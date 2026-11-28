@@ -259,7 +259,9 @@ test('Khóa / mở khóa tháng: hỏi một câu dưới nút; Thôi hay Esc kh
   const lock = page.locator(`.month-lock[data-month="${todayMonth}"]`);
   await lock.click();
   const ask = page.locator('.lock-ask');
-  assert.match(await ask.innerText(), new RegExp(`Khóa tháng ${short}\\/${key.slice(0, 4)}\\? Sau khi khóa, sửa tiền trong tháng sẽ thành dòng điều chỉnh\\.`));
+  // Khóa tháng 24/10/2026: tháng khóa không còn "sửa tiền thành dòng điều chỉnh"; muốn sửa thì mở khóa, phiếu thu vẫn ghi.
+  assert.match(await ask.innerText(), new RegExp(`Khóa tháng ${short}\\/${key.slice(0, 4)}\\? Sau khi khóa, sửa giá, phụ phí, chuyến hay điều chỉnh phải mở khóa lại; phiếu thu vẫn ghi được\\.`));
+  assert.doesNotMatch(await ask.innerText(), /dòng điều chỉnh/);
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('lock-yes')), true);
   await ask.locator('.lock-no').click();
   assert.equal(await page.locator('.lock-ask').count(), 0);
