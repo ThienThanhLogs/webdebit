@@ -92,7 +92,10 @@ test('phụ phí phát sinh trong ô Khác: nhãn cam, bấm mở hộp nhỏ, c
   assert.match(items[1], /Bảng chi phí ghi số lẻ[\s\S]*Phí khác ở CHI PHI PS THANG 9 · dòng 73 là 315\.789,5 đ \(trên Sheet hiện tròn 315\.790\), không phải số đồng nguyên nên máy không đọc được\.[\s\S]*Khoản này có tính khách không\?[\s\S]*Trả lời luôn cho OLDU0000001 \(cùng khoản\)[\s\S]*Không tính khách[\s\S]*Tính khách…/);
   assert.equal(await pop.locator('.ps-how').first().isHidden(), true, 'cách làm khi có tính chỉ hiện khi bấm');
   await pop.locator('.ps-yes').click();
-  assert.match(await pop.locator('.ps-how').first().innerText(), /Ghi phụ phí \(số đồng nguyên\) trên tab khách ở Sheet/);
+  // R4 (specs/go-ma-theo-sheet-so-no.md): phụ phí nhập ngay trên sổ, không còn chỉ sang tab khách ở Sheet sổ nợ.
+  const how = await pop.locator('.ps-how').first().innerText();
+  assert.equal(how, 'Nhập phụ phí (số đồng nguyên) ngay trên sổ: bấm vào ô Khác của chuyến này (chỗ ngoài nhãn cam) để mở Chi tiết phụ phí, rồi Thêm khoản.');
+  assert.doesNotMatch(how, /Sheet/);
   await settled(page);
   assert.equal(world.requests.length, 0, 'mở hộp, bấm "Tính khách…" không gửi lệnh nào');
   await shot('ps-hop-nho');
@@ -143,6 +146,22 @@ test('phụ phí phát sinh: bỏ tick cùng khoản thì chỉ trả lời chuy
   await page.locator('.ps-pop .ps-fee-open').click();
   assert.equal(await page.locator('.ps-pop').count(), 0);
   await page.waitForFunction(() => document.querySelector('.fee-other.open[data-fee-target]'));
+}, setup));
+
+test('câu "Tính khách…" làm theo được: bấm ô Khác chỗ ngoài nhãn cam mở Chi tiết phụ phí, không mở hộp (R4)', async () => withPage(async ({ page }) => {
+  const cell = page.locator('[data-row="trip-11"] td.fee-other');
+  const label = cell.locator('.ps-chip');
+  await label.waitFor();
+  const [box, chipBox] = [await cell.boundingBox(), await label.boundingBox()];
+  // Dải trống quanh nhãn trong ô (đo 29/11/2026 ở khổ 1280 trên Windows: ô 100px, nhãn 80px, chừa khoảng 10px mỗi bên; font Linux rộng
+  // hơn thì hẹp lại, padding ô vẫn giữ ít nhất 4px). Bấm giữa dải rộng nhất.
+  const left = chipBox.x - box.x, right = box.x + box.width - chipBox.x - chipBox.width, below = box.y + box.height - chipBox.y - chipBox.height;
+  const strips = [[left, left / 2, box.height / 2], [right, box.width - right / 2, box.height / 2], [below, box.width / 2, box.height - below / 2]];
+  const [size, x, y] = strips.sort((a, b) => b[0] - a[0])[0];
+  assert.ok(size >= 4, `còn chỗ bấm trong ô Khác ngoài nhãn cam (${size}px)`);
+  await cell.click({ position: { x: Math.floor(x), y: Math.floor(y) } });
+  await page.waitForFunction(() => document.querySelector('.fee-other.open[data-fee-target]'));
+  assert.equal(await page.locator('.ps-pop').count(), 0, 'không mở hộp phụ phí phát sinh');
 }, setup));
 
 test('phụ phí phát sinh ở tháng khác: Đến cont mở đúng tháng, hộp có ba số', async () => withPage(async ({ page }) => {
