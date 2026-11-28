@@ -193,6 +193,70 @@ test('ô cột riêng: gõ số + Enter gửi một lệnh đặt loại; Esc tr
   assert.deepEqual(strip(feePosts(world).at(-1)[1]), { target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: null });
 }, world => { world.feeColumns = [1]; }));
 
+// Diễn tập đường nhập tiền 29/11/2026: đứng ở ô cột riêng gõ số thì không có gì xảy ra, khác ô Đơn giá ngay cạnh (GIA-O-01 A).
+test('ô cột riêng nhận bàn phím như ô Đơn giá: gõ số là mở với số đó, Enter gửi đúng lệnh như bấm chuột; Esc, chữ cái, Ctrl, ô Khác không mở', async () => withPage(async ({ page, world }) => {
+  const cell = own(page, 'trip:11', 1);
+  const input = page.locator('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"] .fee-own-input');
+  // Đường gõ phím: chữ số đầu tiên thay số cũ (không cộng vào sau), Enter ghi một lệnh "đặt loại = số".
+  await cell.focus();
+  await page.keyboard.press('4');
+  assert.equal(await input.inputValue(), '4');
+  await page.keyboard.type('50000');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]')?.textContent === '450.000');
+  await settled(page);
+  assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
+    [['/api/v7/trips/fees/set', { target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: '450000' }]]);
+  await page.waitForFunction(() => /50\.450\.000/.test(document.querySelector('tr[data-row="trip-11"]')?.innerText ?? ''));   // Thành tiền từ server
+  // Đường bấm chuột giữ như cũ: ô mở với số đang có, cùng một lệnh khi gõ số mới.
+  await cell.click();
+  assert.equal(await input.inputValue(), '450.000');
+  await input.fill('300.000');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]')?.textContent === '300.000');
+  await settled(page);
+  assert.deepEqual(strip(feePosts(world).at(-1)[1]), { target: { trip_id: 11 }, fee_type_id: 1, amount_vnd: '300000' });
+  // Esc sau khi gõ: không gửi, ô giữ số cũ.
+  await cell.focus();
+  await page.keyboard.press('9');
+  await page.keyboard.press('Escape');
+  await settled(page);
+  assert.equal(await cell.innerText(), '300.000');
+  assert.equal(feePosts(world).length, 2);
+  // Chữ cái và phím có Ctrl không mở ô.
+  await cell.focus();
+  await page.keyboard.press('a');
+  await page.keyboard.press('Control+1');
+  assert.equal(await input.count(), 0);
+  // Ô Khác là khung nhiều dòng: gõ số không mở gì (Enter vẫn mở khung như trước).
+  await other(page, 'trip:11').focus();
+  await page.keyboard.press('5');
+  assert.equal(await page.locator('.fee-drawer').isHidden(), true);
+  await settled(page);
+  assert.equal(feePosts(world).length, 2);
+}, world => { world.feeColumns = [1]; }));
+
+test('ô cột riêng gõ phím: dấu trừ mở ô Giảm trừ với số âm; ô chỉ đọc (sổ gốc chưa đơn giá) không nhận tiêu điểm, gõ không mở gì', async () => withPage(async ({ page, world }) => {
+  const discount = own(page, 'trip:11', 8);
+  await discount.focus();
+  await page.keyboard.press('-');
+  assert.equal(await page.locator('td.fee.own[data-fee-target="trip:11"][data-fee-type="8"] .fee-own-input').inputValue(), '-');
+  await page.keyboard.type('200000');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:11"][data-fee-type="8"]')?.textContent === '-200.000');
+  await settled(page);
+  assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
+    [['/api/v7/trips/fees/set', { target: { trip_id: 11 }, fee_type_id: 8, amount_vnd: '-200000' }]]);
+  // Dòng sổ gốc 21 chưa có đơn giá: ô cột riêng chỉ đọc như trước (không tabindex), nên phím gõ không tới; không mở, không gửi.
+  const legacy = own(page, 'legacy:21', 1);
+  assert.equal(await legacy.getAttribute('tabindex'), null);
+  await legacy.focus();
+  await page.keyboard.press('7');
+  assert.equal(await page.locator('.fee-own-input').count(), 0);
+  await settled(page);
+  assert.equal(feePosts(world).length, 1);
+}, world => { world.feeColumns = [1, 8]; }));
+
 test('khung Chi tiết phụ phí: thêm, đổi loại sang cột riêng, sửa số, xóa; Giảm trừ dương bị chặn tại form', async () => withPage(async ({ page, world }) => {
   await other(page, 'trip:11').click();
   const drawer = page.locator('.fee-drawer');
