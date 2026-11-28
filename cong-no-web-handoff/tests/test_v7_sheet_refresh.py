@@ -106,6 +106,30 @@ class SheetRefreshApiTest(unittest.TestCase):
                 self.assertEqual((status, result["state"]), (200, "running"))
                 self.assertTrue((base / "refresh.request").exists())
 
+    def test_after_debt_sheet_off_only_trip_snapshot_counts(self):
+        """WEB-CHINH-01, R1 của specs/go-ma-theo-sheet-so-no.md: từ 1/12 runner giá bị mask, `prices.json` đứng yên. Có file công tắc
+        thì nút chỉ theo bản chụp chuyến: bấm xong, bản chụp chuyến mới hơn lần bấm là `idle`, không báo "Chưa lấy được"."""
+        with tempfile.TemporaryDirectory() as directory:
+            base, now = Path(directory), time.time()
+            for name, age in (("snapshot.json", 60), ("prices.json", 3 * 86400)):
+                (base / name).write_text("{}", encoding="utf-8")
+                os.utime(base / name, (now - age, now - age))
+            signal, marker = base / "refresh.request", base / "debt-sheet-off"
+            signal.write_text("{}", encoding="utf-8")
+            os.utime(signal, (now - 300, now - 300))   # bấm 5 phút trước; bản chụp chuyến đã chạy sau lần bấm
+            with patch.object(v7_api_sheet, "SHEET_REFRESH_PATH", str(signal)), \
+                    patch.object(v7_api_sheet, "SHEET_SNAPSHOT_PATH", str(base / "snapshot.json")), \
+                    patch.object(v7_api_sheet, "PRICE_SNAPSHOT_PATH", str(base / "prices.json")), \
+                    patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+                # Chưa có file công tắc: như trước, giá cũ 3 ngày nghĩa là runner giá hỏng, nút báo chưa lấy được.
+                self.assertEqual(self.call("GET", "/api/v7/sheet/refresh")[1]["state"], "failed")
+                marker.write_text("2026-12-01\n", encoding="utf-8")
+                status = self.call("GET", "/api/v7/sheet/refresh")[1]
+                self.assertEqual(status["state"], "idle")
+                self.assertEqual(status["sheet_at"], refresh._iso(os.stat(base / "snapshot.json").st_mtime))
+                (base / "prices.json").unlink()   # thiếu luôn bản chụp giá cũng không sao
+                self.assertEqual(self.call("GET", "/api/v7/sheet/refresh")[1]["state"], "idle")
+
     def test_unconfigured_and_bad_requests(self):
         with patch.object(v7_api_sheet, "SHEET_REFRESH_PATH", None):
             self.assertEqual(self.call("GET", "/api/v7/sheet/refresh")[1]["state"], "unavailable")

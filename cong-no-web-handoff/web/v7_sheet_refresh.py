@@ -31,7 +31,7 @@ def status(signal_path: str | None, snapshot_paths: tuple[str, ...], now: float)
     if not signal_path:
         return {"state": "unavailable", "sheet_at": None, "requested_at": None}
     times = [_mtime(path) for path in snapshot_paths]
-    # Giờ của bản đang dùng là bản cũ hơn trong hai file: chuyến và giá phải cùng mới.
+    # Giờ của bản đang dùng là bản cũ nhất trong các file: chuyến và giá phải cùng mới (danh sách file: `refresh_snapshot_paths`).
     sheet_at = None if any(value is None for value in times) else min(times)
     requested_at = _mtime(signal_path)
     if requested_at is not None and (sheet_at is None or requested_at > sheet_at):
