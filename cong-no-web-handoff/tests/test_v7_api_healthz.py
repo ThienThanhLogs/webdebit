@@ -72,6 +72,18 @@ class HealthzTest(unittest.TestCase):
         self.assertEqual(self.runner.calls, [("healthz", {}, "healthz")])
         self.assertEqual(api.SQL["healthz"], "SELECT 1;")
 
+    def test_healthz_after_debt_sheet_off_counts_trip_snapshot_only(self):
+        """WEB-CHINH-01, R1 của specs/go-ma-theo-sheet-so-no.md: từ 1/12 `prices.json` đứng yên. Chưa có file công tắc thì tuổi vẫn theo
+        bản cũ hơn trong hai file; có file thì chỉ theo bản chụp chuyến, kể cả khi không còn `prices.json`."""
+        os.utime(self.prices, (900_000, 900_000))
+        marker = self.sheet.with_name("debt-sheet-off")
+        with patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+            self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 100_900)
+            marker.write_text("2026-12-01\n", encoding="utf-8")
+            self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
+            self.prices.unlink()
+            self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
+
     def test_healthz_db_failure_is_503_and_missing_snapshot_is_null(self):
         self.prices.unlink()
         status, body = api.healthz(FakeRunner(fail=True), 1_000_900)

@@ -187,12 +187,13 @@ def healthz(runner: Psql, now: float) -> tuple[int, dict]:
     """`SELECT 1` qua đúng runner psql của app, kèm tuổi bản chụp Sheet và tình trạng hộp việc (chỉ số đếm); DB lỗi thì 503
     (audit DevOps #6, #14). Hộp việc không làm đỏ kiểm sống: máy canh đọc và tự quyết báo (CANH-BAO-01, bổ sung 18/11/2026)."""
     times = []
-    for path in (v7_api_sheet.SHEET_SNAPSHOT_PATH, v7_api_sheet.PRICE_SNAPSHOT_PATH):
+    for path in v7_api_sheet.refresh_snapshot_paths():
         try:
             times.append(os.stat(path).st_mtime)
         except OSError:
             times.append(None)
-    # Như nút Làm mới: tuổi tính theo bản cũ hơn trong hai file; thiếu file thì null. Không làm đỏ kiểm sống.
+    # Như nút Làm mới: tuổi tính theo bản cũ nhất trong các file (đã thôi dùng Sheet sổ nợ thì chỉ bản chụp chuyến); thiếu file thì null.
+    # Không làm đỏ kiểm sống.
     age = None if None in times else max(0, int(now - min(times)))
     try:
         db_ok = runner.run("healthz", {}, "healthz") == 1

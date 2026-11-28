@@ -791,9 +791,19 @@ def write_header_items(items: list[dict], customer: int, version: int, digest: s
     return 200, {"written": written, "remaining": 0, "complete": True, "version": version}
 
 
+def refresh_snapshot_paths() -> tuple[str, ...]:
+    """Các bản chụp mà nút Làm mới và `/healthz` lấy giờ (giờ của file cũ nhất: chuyến và giá phải cùng mới).
+
+    Đã thôi dùng Sheet sổ nợ (WEB-CHINH-01, file `debt-sheet-off`) thì runner giá bị mask và `prices.json` đứng yên: chỉ còn bản chụp
+    chuyến CHAU_HAO. Không vậy thì mỗi lần bấm, nút báo "Chưa lấy được từ Sheet" (R1 của specs/go-ma-theo-sheet-so-no.md)."""
+    if debt_sheet_off() is not None:
+        return (SHEET_SNAPSHOT_PATH,)
+    return (SHEET_SNAPSHOT_PATH, PRICE_SNAPSHOT_PATH)
+
+
 def refresh_sheet(method: str, raw: bytes, actor: str) -> tuple[int, dict]:
     """Status of, or a request for, an immediate read-only Sheet run (specs/v7-sheet-refresh.md)."""
-    paths = (SHEET_SNAPSHOT_PATH, PRICE_SNAPSHOT_PATH)
+    paths = refresh_snapshot_paths()
     if method == "GET":
         return 200, v7_sheet_refresh.status(SHEET_REFRESH_PATH, paths, time.time())
     try:
