@@ -309,25 +309,13 @@ function ruleTripDateRequired(files) {
 // miễn trừ, vì mẫu rộng ("file nào tên *_db.py") chính là cách luật bị lách
 // bằng cách đặt tên.
 // 18/11/2026 bỏ code đời M1 (`web/db.py`, `web/app.py`, `web/ledger_app.py`, `tools/m1_release.py`
-// cùng test): mục của chúng rút khỏi danh sách. `web/ledger_db.py` và nhóm `pg_m1_*` còn vì
-// job CI `postgres-m1-history-queries` vẫn gọi `test_pg_m1_queries.py`.
+// cùng test): mục của chúng rút khỏi danh sách. 28/11/2026 gỡ nốt phần sổ cũ trước V7 cùng ba job CI
+// của nó (`web/ledger_db.py`, `tools/pg_m1_report.py`, các harness `test_pg_ledger_schema.py`,
+// `test_pg_versioned_approval.py`, `test_pg_m1_queries.py` và `tests/test_m1_export_verify.py`):
+// sáu mục của chúng rút khỏi danh sách, chỉ còn tầng DB và công cụ của V7.
 const PSQL_ALLOWED = {
-  "cong-no-web-handoff/web/ledger_db.py":
-    "adapter sổ cái M1 — nơi duy nhất dựng lệnh psql cho truy vấn lịch sử M1, còn giữ cho harness test_pg_m1_queries.py",
-  "cong-no-web-handoff/tools/pg_m1_report.py":
-    "công cụ vận hành xuất báo cáo M1, chạy tay ngoài tiến trình web",
-  "cong-no-web-handoff/tools/test_pg_ledger_schema.py":
-    "harness kiểm schema trong Docker, phải nói chuyện với psql để kiểm chính psql",
-  // Các mục dưới đây thêm 19/10/2026 khi nhập `main`: chúng đã có từ trước trên
-  // `main` và thật sự dựng lệnh psql, cùng loại với các mục ngay trên.
-  "cong-no-web-handoff/tools/test_pg_versioned_approval.py":
-    "harness kiểm approval theo revision trong Docker, phải nói chuyện với psql để kiểm chính psql",
-  "cong-no-web-handoff/tools/test_pg_m1_queries.py":
-    "harness kiểm truy vấn M1 trong Docker, cùng lý do với harness schema",
-  "cong-no-web-handoff/tests/test_m1_export_verify.py":
-    "test của công cụ M1, truyền tên chương trình giả vào hàm đã được patch",
-  // Sáu mục dưới đây thêm 21/10/2026 khi gom V7: tầng DB và công cụ của V7 thật sự
-  // dựng lệnh psql (docker exec ... psql); cùng loại với adapter/harness ở trên.
+  // Các mục dưới đây thêm 21/10/2026 khi gom V7: tầng DB và công cụ của V7 thật sự
+  // dựng lệnh psql (docker exec ... psql).
   // 31/10/2026 tách `web/v7_ledger_api.py`: lớp Psql/PsqlDirect chuyển nguyên sang `web/v7_psql.py`,
   // file API không còn dựng lệnh psql nên mục của nó thay bằng mục dưới đây.
   "cong-no-web-handoff/web/v7_psql.py":
@@ -390,7 +378,7 @@ function ruleDbLayerOnlyPsql(files) {
       if (!invokesPsql) return;
       found.push({
         file: f.rel, line: i + 1,
-        detail: "gọi `psql` ngoài tầng DB — đây là ranh giới kiến trúc, không phải sở thích: mọi truy vấn đi qua adapter `cong-no-web-handoff/web/v7_psql.py` (V7) hoặc `cong-no-web-handoff/web/ledger_db.py` (lịch sử M1). Thêm hàm vào adapter rồi gọi hàm đó; nếu thật sự cần một tầng DB mới thì mở rộng `PSQL_ALLOWED` kèm lý do",
+        detail: "gọi `psql` ngoài tầng DB — đây là ranh giới kiến trúc, không phải sở thích: mọi truy vấn đi qua adapter `cong-no-web-handoff/web/v7_psql.py`. Thêm hàm vào adapter rồi gọi hàm đó; nếu thật sự cần một tầng DB mới thì mở rộng `PSQL_ALLOWED` kèm lý do",
       });
     });
   }

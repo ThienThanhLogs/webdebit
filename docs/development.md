@@ -174,7 +174,6 @@ chạy trên máy của GitHub (`ubuntu-latest`, `windows-latest`), thay cho run
 | Job | Runner | Chạy gì |
 |---|---|---|
 | `python` | `ubuntu-latest` | unittest `cong-no-web-handoff/tests`, Python 3.12, 3.13 và 3.14 qua `uv` |
-| `postgres-ledger`, `postgres-m1-history-queries`, `pg18-versioned-approval-fixture` | `ubuntu-latest` | ba harness `tools/test_pg_*.py`, mỗi lần dựng một container PostgreSQL 18.6 dùng một lần bằng Docker |
 | `postgres-v7-backend`, `postgres-v7-p0`, `postgres-v7-grants-direct`, `postgres-v7-fifo`, `postgres-v7-bat-bien`, `postgres-v7-luoi-an-toan`, `postgres-doixe` | `ubuntu-latest` | harness V7, mỗi job một container PostgreSQL 18.6 dùng một lần; `postgres-v7-fifo` chạy chuỗi lệnh ghi tiền ngẫu nhiên so với mô hình tham chiếu ([spec](../specs/v7-fifo-ngau-nhien.md)), cần Hypothesis từ `requirements-dev.txt`; `postgres-v7-bat-bien` chạy chuỗi lệnh ghi tiền ngẫu nhiên seed cố định trên ba sổ giả và kiểm bất biến tiền sau mỗi lệnh ([spec](../specs/v7-bat-bien-tien.md)); `postgres-v7-luoi-an-toan` kiểm lưới an toàn của máy canh bằng vi phạm cố ý ([spec](../specs/v7-luoi-an-toan.md)); `postgres-doixe` kiểm schema đội xe `doixe` ([spec](../specs/chi-phi-xe-01.md)) |
 | `javascript` | `ubuntu-latest` và `windows-latest` | `npm run check` với Python 3.14 qua `uv` (bản `hao` chạy). Bản ubuntu gọi `--skip=test:py` vì job `python` đã chạy unittest trên ubuntu; bản Windows chạy đủ để giữ unittest trên Windows. Không test JS nào gọi Python (đo 18/11/2026), nên một bản Python là đủ |
 | `ci-ok` | `ubuntu-latest` | gom kết quả mọi job trên; **required check duy nhất** của `main` |
@@ -315,9 +314,14 @@ Bảng dưới đây có hai loại luật, và cột "Nguồn" phân biệt ch�
 | `DATE-01` | "Hôm nay" phải theo `Asia/Ho_Chi_Minh`: chặn `current_date`, `localtimestamp`, `now()::date` trong SQL và `date.today()`, `datetime.now()` trần trong Python. `now()` cho cột timestamptz và `datetime.now(UTC)` cho provenance không bị chặn | `FUTURE-01`, người dùng chốt 16/10/2026 |
 | `FUTURE-01` | Mỗi hàm ghi tiền (INSERT vào `proposal`/`posting`) có dính `posting_date` phải so với hôm nay theo giờ VN rồi RAISE ngay trong hàm đó — mọi hàm ghi sổ tự chặn, không trông vào hàm khác. Luật quét từng hàm, không theo bước của luồng, nên vẫn đúng sau khi `V6-DB` (19/10/2026) bỏ bước duyệt | `FUTURE-01` + `specs/p0-fixture-future-posting-date.md` |
 | `TRIP-DATE-01` | Hàm ghi tiền nhận `p_event_date` phải chặn NULL — ngày nghiệp vụ chuyến là bắt buộc, blank/NULL giữ là chưa biết | `DATE`, người dùng làm rõ 14/10/2026 |
-| `ARCH-01` | Chỉ tầng DB được gọi `psql`. Danh sách cho phép viết tường minh trong `PSQL_ALLOWED` kèm lý do từng file, chính là `web/v7_psql.py` (V7), `web/ledger_db.py` (lịch sử M1, còn cho harness `test_pg_m1_queries.py`), các công cụ và harness PostgreSQL trong `tools/` cùng test của chúng. `scripts/` ngoài phạm vi vì là mã của chính bộ kiểm | Ranh giới kiến trúc — hiện trạng đã kiểm 19/10/2026 |
+| `ARCH-01` | Chỉ tầng DB được gọi `psql`. Danh sách cho phép viết tường minh trong `PSQL_ALLOWED` kèm lý do từng file, chính là `web/v7_psql.py` (V7), các công cụ và harness PostgreSQL của V7 trong `tools/` cùng test của chúng (adapter lịch sử M1 `web/ledger_db.py` và các harness sổ cũ đã gỡ 28/11/2026). `scripts/` ngoài phạm vi vì là mã của chính bộ kiểm | Ranh giới kiến trúc — hiện trạng đã kiểm 19/10/2026 |
 | `ARCH-02` | Tầng web (`web/*.py`) không import ngược vào `tools/` hay `pilot/`: kiểm câu import, `importlib.import_module` và vá `sys.path`. Chiều ngược lại được phép — phụ thuộc chạy một chiều | như trên |
 | `ARCH-03` | Tính tiền chỉ ở model: chặn `+ - *` và `+= -= *=` trên tên tiền (`*_vnd`/`*Vnd`), hằng BigInt và `BigInt(...)` trong file `*-ui.js`; so sánh và định dạng được phép. Chỉ tầng JS — xem giới hạn ngay dưới | như trên |
+
+Ghi chú 28/11/2026: harness `test_pg_ledger_schema.py` cùng job CI `postgres-ledger` đã gỡ (schema sổ cũ trước V7
+không còn chạy); hai đoạn dưới giữ làm hồ sơ lần kiểm 19/10/2026, lệnh chạy trong đó không còn dùng được. Bản cuối
+của harness: [`test_pg_ledger_schema.py` @ `d33abc1`](https://github.com/ThienThanhLogs/webdebit/blob/d33abc143b0e6423cc1b2172c4577c684505eb5c/cong-no-web-handoff/tools/test_pg_ledger_schema.py).
+Luật tĩnh `FUTURE-01` trong `lint:biz` không đổi.
 
 **Mức bằng chứng của `FUTURE-01`** — luật này có *hai* lớp kiểm, và chúng chứng minh hai việc khác
 nhau. `lint:biz` là check **tĩnh**: nó chỉ xác nhận guard *có mặt* trong văn bản SQL, không chứng
@@ -384,8 +388,9 @@ Phần **CÒN MỞ không được code hóa**, và đây là giới hạn của
   tên cột qua linter là tự đặt chính sách người dùng chưa duyệt.
 - Cấm import cross-layer *nói chung*. Ba ranh giới đo được đã code hóa thành `ARCH-01`/`ARCH-02`/
   `ARCH-03` (19/10/2026); một đồ hình tầng đầy đủ cho cả repo thì vẫn CÒN MỞ — xem mục dưới.
-- `json.loads` không có `parse_float=Decimal` ở đường đọc tiền (`web/ledger_db.py`,
-  `tools/pg_m1_verify.py`; `web/db.py` đã xóa 18/11/2026). Hiện vô hại vì `numeric(20,0)` ra JSON
+- `json.loads` không có `parse_float=Decimal` ở đường đọc tiền (đo 19/10/2026 ở `web/ledger_db.py`,
+  `tools/pg_m1_verify.py` và `web/db.py`; cả ba đã xóa, ngày 18/11 và 28/11/2026; đường đọc V7 `web/v7_psql.py`
+  cũng vậy, chưa đo riêng). Hiện vô hại vì `numeric(20,0)` ra JSON
   không có dấu thập phân. Chưa bật thành luật vì lúc ghi (19/10/2026) sẽ đỏ trên các file đang có
   thay đổi chưa commit của người khác.
 
@@ -393,7 +398,8 @@ Phần **CÒN MỞ không được code hóa**, và đây là giới hạn của
 
 Ghi chú 18/11/2026: các file đời M1 nhắc trong mục này và hai mục "Mức bằng chứng" ở trên
 (`web/app.py`, `web/db.py`, `web/ledger_app.py`, `pilot/reconcile.py`, `customer-ledger-workbench*`)
-đã xóa khỏi repo; đoạn dưới giữ làm hồ sơ của lần kiểm 19/10/2026.
+đã xóa khỏi repo; đoạn dưới giữ làm hồ sơ của lần kiểm 19/10/2026. Ngày 28/11/2026 gỡ nốt `web/ledger_db.py`,
+`tools/pg_m1_report.py`, `tools/pg_m1_verify.py` và harness `tools/test_pg_ledger_schema.py`.
 
 **Cập nhật 19/10/2026:** ba ranh giới nêu ở cuối mục này đã code hóa thành `ARCH-01`/`ARCH-02`/
 `ARCH-03` trong `scripts/business-rules.js`, chạy trong bước `lint:biz` của `npm run check`. Phần

@@ -40,7 +40,7 @@ Sếp hay ai khác muốn tự xem web thì cần thêm login vào danh sách ch
 - Thu chi tự sinh: bản bấm thử ThienThanhLogs/webdebit#632.
 - Đội xe đợt 3 (dầu, sửa chữa, định phí, lãi lỗ): chưa làm, câu hỏi mở trong [spec](specs/chi-phi-xe-01.md).
 - Bot Zalo hỏi đáp ([`ZALO-BOT-01`](docs/decisions/zalo-bot-01.md)): mã đã merge, chưa cài trên `hao`. Báo thu chi qua Telegram ([`TELEGRAM-01`](docs/decisions/telegram-01.md)): code xong, cờ tắt.
-- Mã cũ thời V6/M1 (`pg_ledger_schema.sql`, `pg_versioned_approval_fixture.sql`, `pg_m1_*`, `webdebit_export_connector.py`) và các job CI của nó: đánh dấu lịch sử hoặc gỡ.
+- Mã cũ thời V6/M1 trong repo đã gỡ 28/11/2026 cùng ba job CI của nó. Còn giữ `pg_ledger_schema.sql` (đã ghi đầu file là lịch sử): diễn tập triển khai V7 (`rehearse_v7_deploy.py`) dựng DB cũ giả từ nó. Trên `hao` còn DB cũ `webdebit_ledger`, `webdebit_pilot_system`, role của chúng và hai trang xem cũ trong `/opt` (đã tắt từ 18/11): giữ nguyên, chưa quyết gỡ. `webdebit_export_connector.py` **không** phải mã cũ: máy chụp Sheet trên `hao` (15 phút một lần) nạp nó.
 - Mục chưa đạt khác của [checklist chuyển hẳn](docs/chuyen-han-checklist.md): hai người cùng sửa một sổ, tốc độ khi dán nhiều chuyến, dựng lại trên máy thật.
 
 Cập nhật bảng khi trạng thái đổi.
