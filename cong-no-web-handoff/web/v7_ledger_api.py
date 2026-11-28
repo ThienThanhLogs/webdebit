@@ -117,8 +117,9 @@ INBOX = v7_inbox.Inbox(
              v7_api_sheet.RECEIPT_SNAPSHOT_PATH, v7_api_sheet.PS_SNAPSHOT_PATH)
     # road.json (chuyến bộ, NGUON-CHUYEN-01) chỉ có khi runner bật: thiếu file không được làm hộp thành "chưa đọc được".
     + tuple(path for path in (v7_api_sheet.ROAD_SNAPSHOT_PATH,) if os.path.exists(path)),
-    lambda: v7_sheet_refresh.status(v7_api_sheet.SHEET_REFRESH_PATH,
-                                    (v7_api_sheet.SHEET_SNAPSHOT_PATH, v7_api_sheet.PRICE_SNAPSHOT_PATH), time.time()),
+    # Giờ "Sheet lúc …" ở Việc cần làm: cùng bộ bản chụp với nút Làm mới và /healthz (R1). Đã thôi Sheet sổ nợ thì `prices.json` đứng
+    # yên; tính theo cặp cũ thì đồng hồ kẹt ở giờ 30/11 (diễn tập tắt máy trên bản sao, 29/11/2026).
+    lambda: v7_sheet_refresh.status(v7_api_sheet.SHEET_REFRESH_PATH, v7_api_sheet.refresh_snapshot_paths(), time.time()),
     insurance=v7_api_sheet.insurance_orphans) # BAO-HIEM-ZALO-01: không vào khóa làm mới của hộp (bản chụp riêng)
 STREAM_PING = 15.0
 STREAM_MAX_SECONDS = 600.0          # luồng SSE tự đóng, trình duyệt tự nối lại
