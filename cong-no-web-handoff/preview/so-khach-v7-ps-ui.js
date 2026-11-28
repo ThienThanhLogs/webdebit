@@ -47,7 +47,9 @@
   const big = value => value == null || value === '' ? null : BigInt(value);
   const money = value => `${model.formatVnd(value)} đ`;
   const signed = value => `${value > 0n ? '+' : ''}${model.formatVnd(value)}`;
-  const SHEET_HOW = 'Ghi phụ phí trên tab khách ở Sheet; web tự cập nhật ở lần đọc Sheet sau.';
+  // Phụ phí nhập ngay trên Sổ khách: web là sổ chính thức (WEB-CHINH-01), từ 1/12/2026 không máy nào chép phụ phí từ Sheet sổ nợ nữa
+  // (R4 của specs/go-ma-theo-sheet-so-no.md). Bấm nhãn cam chỉ mở hộp này; bấm chỗ khác trong ô Khác mới mở khung Chi tiết phụ phí.
+  const FEE_WHERE = 'bấm vào ô Khác của chuyến này (chỗ ngoài nhãn cam) để mở Chi tiết phụ phí';
   // Ô PS số lẻ: nói đúng tab, dòng, số thật và số Sheet đang hiện để người dùng tìm được ô (model.psOddText).
   function badAmountText(item) {
     const odd = model.psOddText(item.ps_value);
@@ -62,13 +64,13 @@
     const cell = item.ps_value != null ? `${item.ps_field ?? ''} ${item.ps_value}`.trim() : null;
     switch (item.status) {
       case 'WEB_NO_FEE': return ps === null ? null : { chip: signed(ps), title: 'Phụ phí phát sinh chưa tính khách', nums: nums(ps),
-        no: 'Không tính khách', yes: 'Tính khách…', how: SHEET_HOW };
+        no: 'Không tính khách', yes: 'Tính khách…', how: `Nhập phụ phí ngay trên sổ: ${FEE_WHERE}, rồi Thêm khoản.` };
       case 'TOTAL_DIFF': return ps === null ? null : { chip: signed(ps - web), title: 'Phụ phí phát sinh khác sổ khách', nums: nums(ps),
-        no: 'Sổ khách đúng', yes: 'Theo bảng chi phí…', how: 'Sửa phụ phí trên tab khách ở Sheet; web tự cập nhật ở lần đọc Sheet sau.' };
+        no: 'Sổ khách đúng', yes: 'Theo bảng chi phí…', how: `Sửa phụ phí ngay trên sổ: ${FEE_WHERE}, rồi sửa các khoản cho bằng bảng chi phí.` };
       case 'PS_BAD_AMOUNT': return { chip: `${model.psOddText(item.ps_value)?.exact ?? item.ps_value ?? 'số lẻ'} ?`, title: 'Bảng chi phí ghi số lẻ',
         text: badAmountText(item),
         ask: 'Khoản này có tính khách không?', no: 'Không tính khách', yes: 'Tính khách…',
-        how: 'Ghi phụ phí (số đồng nguyên) trên tab khách ở Sheet; web tự cập nhật ở lần đọc Sheet sau.' };
+        how: `Nhập phụ phí (số đồng nguyên) ngay trên sổ: ${FEE_WHERE}, rồi Thêm khoản.` };
       case 'PS_TYPO': return { chip: `${cell ?? 'số lạ'} ?`, title: 'Bảng chi phí có thể gõ sai',
         text: cell ? `Ô ${cell} nhỏ bất thường.` : item.message, ask: 'Số này có đúng không?', no: 'Số đúng, bỏ qua', yes: 'Gõ sai…',
         how: 'Sửa trên bảng chi phí; lần đọc sau web tự cập nhật.' };
