@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import threading
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -83,6 +84,19 @@ class HealthzTest(unittest.TestCase):
             self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
             self.prices.unlink()
             self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
+
+    def test_inbox_sheet_clock_after_debt_sheet_off_counts_trip_snapshot_only(self):
+        """Diễn tập tắt máy trên bản sao 29/11/2026: giờ "Sheet lúc …" ở Việc cần làm (hộp việc) theo cùng bộ bản chụp với nút Làm mới (R1).
+        Chưa có file công tắc thì vẫn bản cũ hơn trong hai file; có file thì chỉ bản chụp chuyến, vì `prices.json` đứng yên từ 1/12."""
+        os.utime(self.prices, (900_000, 900_000))
+        marker = self.sheet.with_name("debt-sheet-off")
+        signal = self.sheet.with_name("refresh.request")   # chưa ai bấm Làm mới: file tín hiệu chưa có
+        with patch.object(v7_api_sheet, "SHEET_REFRESH_PATH", str(signal)), patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+            self.assertEqual(api.INBOX.sheet_status()["sheet_at"], datetime.fromtimestamp(900_000, UTC).isoformat())
+            marker.write_text("2026-12-01\n", encoding="utf-8")
+            status = api.INBOX.sheet_status()
+            self.assertEqual(status["sheet_at"], datetime.fromtimestamp(1_000_000, UTC).isoformat())
+            self.assertEqual(status["state"], "idle")
 
     def test_healthz_db_failure_is_503_and_missing_snapshot_is_null(self):
         self.prices.unlink()
