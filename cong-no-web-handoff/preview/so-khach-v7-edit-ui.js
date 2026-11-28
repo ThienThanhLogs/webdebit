@@ -521,7 +521,9 @@
     function askLock(button, month, lock) {
       root.querySelectorAll('.lock-ask').forEach(item => item.remove());
       const key = monthKey(month), label = monthLabel(key);
-      const text = lock ? `Khóa tháng ${label}? Sau khi khóa, sửa tiền trong tháng sẽ thành dòng điều chỉnh.`
+      // Khóa tháng 24/10/2026 (thay V7-SO "sửa giá tháng khóa bằng điều chỉnh"): tháng khóa chỉ đọc phần tiền, muốn sửa thì mở khóa;
+      // phiếu thu vẫn ghi. Câu cũ "sửa tiền … thành dòng điều chỉnh" làm người nhập tưởng khóa rồi vẫn sửa tiền được (diễn tập 29/11/2026).
+      const text = lock ? `Khóa tháng ${label}? Sau khi khóa, sửa giá, phụ phí, chuyến hay điều chỉnh phải mở khóa lại; phiếu thu vẫn ghi được.`
         : `Mở khóa tháng ${label}? Trong tháng mở, sửa ô sẽ ghi đè (vẫn có Lịch sử).`;
       const body = `<span>${escape(text)}</span> <button type="button" class="lock-yes" data-month="${escape(month)}" data-lock="${lock}">`
         + `${lock ? 'Khóa' : 'Mở khóa'} tháng ${Number(key.slice(5))}</button> <button type="button" class="lock-no">Thôi</button>`;
