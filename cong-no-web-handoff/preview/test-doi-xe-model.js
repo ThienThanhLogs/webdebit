@@ -72,7 +72,7 @@ test('dán khối 29 cột: tiêu đề và dòng trống bỏ, loại đoán t�
   assert.match(lai.cau, /bỏ 7 dòng đã có/);
   const daLuu = new Set([M.khoaChang(a)]);
   assert.equal(M.danKhoi(text, CTX, PHI, XE, daLuu, []).drafts.length, 6, 'chặng đã lưu không thành nháp');
-  const ngan = M.danKhoi(['11/17/2026', 'MAUU9999999', '', 'Đắk Lắk', 'KHO', 'TX', '', 'A', 'B', 'SR'].concat(Array(13).fill(''), [''], [''], ['']).join('\t').replace(/^/, ''), CTX, PHI, XE, new Set(), []);
+  const ngan = M.danKhoi(['11/17/2026', 'MAUU9999999', '', 'Đắk Lắk', 'KHO', 'TX', '', 'A', 'B', 'SR'].concat(Array(13).fill(''), [''], [''], ['']).join('\t'), CTX, PHI, XE, new Set(), []);
   assert.equal(ngan.drafts[0].container, 'MAUU9999999', 'khối bắt đầu từ cột NGÀY');
 });
 

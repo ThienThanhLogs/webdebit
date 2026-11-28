@@ -73,8 +73,10 @@ function summarizeRound(rows) {
   return { tests, fails, retries };
 }
 
+// Ô bảng Markdown (GFM): nhân đôi \ trước rồi mới thoát |. Không thế thì chữ có sẵn "\|" (đường dẫn Windows,
+// regex trong lỗi) thành "\\|": bảng không vỡ nhưng mất dấu \ khi hiện.
 function escapeCell(text) {
-  return String(text ?? '').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
+  return String(text ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
 }
 
 function tally(list) {
