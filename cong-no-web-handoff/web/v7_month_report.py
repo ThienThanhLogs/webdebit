@@ -6,6 +6,11 @@ ra 3 ngày hai đầu tháng). File này ghép chuyến web với dòng Sheet th
 đếm theo khách. Chuyến booking Sheet chưa ghi thì tab chỉ là sổ đoán: lấy chuyến web cùng container, lệch không quá 3 ngày ở bất kỳ
 sổ nào và xếp dòng vào sổ đó, vì máy đặt chuyến theo mặt hàng hay chủ hàng (BAO-CAO-THANG-02). Chỉ đọc; số tiền là chuỗi VND
 nguyên như mọi API, cộng bằng int.
+
+Đã thôi dùng Sheet sổ nợ (WEB-CHINH-01, có file công tắc `debt-sheet-off`): chỉ so booking với sổ web (R2 của
+specs/go-ma-theo-sheet-so-no.md, specs/v7-bao-cao-thang.md). File là `booking-report-web.json` do lượt so sổ web với booking ghi mỗi
+giờ, `"compare": "web"`: mỗi dòng là một chuyến web (kèm mã sổ) hoặc một chuyến booking web chưa có. Dòng chuyến web ghép lại với
+chuyến web lúc mở trang theo chính ngày chuyến web; chuyến web ghi sau lượt so là "chờ lượt so", không đếm là cần xem.
 """
 
 from __future__ import annotations
@@ -22,15 +27,26 @@ import v7_booking_view
 import v7_machine
 import v7_normalize as normalize
 from v7_api_validate import bad
+from v7_price_queue import debt_sheet_off
 
 MONTH = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])")
 PAIR_DAYS = 3   # cùng luật ghép của NGUON-CHUYEN-01 (1)
 SHEET_TRIP = ("khop", "lech_ngay", "khong_booking", "ngoai")   # dòng Sheet là một chuyến có ngày
 BOOKING_TRIP = ("khop", "lech_ngay", "thieu")
+# Chuyến booking có thể "web chưa có". Báo cáo sổ web: dòng lệch ngày vốn là một chuyến web (chỉ lệch ngày), nên không bao giờ là web
+# chưa có, kể cả khi ngày web rơi sang tháng khác và lúc mở trang không lấy lại được chuyến của nó.
+WEB_MISSING = ("khop", "thieu")
 FAMILY_OF_MODE = {"CANG": "BIEN", "BO": "BO"}
+# Thứ tự lấy chuyến web lúc mở trang. Báo cáo Sheet: dòng có ngày trước, dòng không ngày sau, bản chép 0đ cuối. Báo cáo sổ web: dòng
+# vốn là chuyến web lấy lại đúng chuyến của nó trước; chuyến booking web chưa có (`thieu`) chỉ lấy phần còn lại (chuyến ghi sau lượt so).
+SHEET_ORDER = (("khop", "lech_ngay", "khong_booking", "ngoai", "thieu"), ("khong_ngay",), ("chep",))
+WEB_ORDER = (("khop", "lech_ngay", "khong_booking", "ngoai"), ("khong_ngay",), ("thieu",))
 
 
 def path() -> Path:
+    """File báo cáo của lượt máy: đã thôi dùng Sheet sổ nợ thì báo cáo sổ web ↔ booking, chưa thôi thì Sheet ↔ booking như cũ."""
+    if debt_sheet_off() is not None:
+        return Path(os.getenv("WEBDEBIT_BOOKING_REPORT_WEB_PATH") or v7_machine.base_dir() / "booking-report-web.json")
     return Path(os.getenv("WEBDEBIT_BOOKING_REPORT_PATH") or v7_machine.base_dir() / "booking-report.json")
 
 
@@ -86,6 +102,7 @@ def _row_day(row: dict[str, Any]) -> str | None:
 def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: datetime) -> dict[str, Any]:
     state = report_state(report, now)
     covered = report is not None and str(report.get("start", "9999")) <= month <= str(report.get("end", ""))
+    web_mode = report is not None and report.get("compare") == "web"   # báo cáo sổ web ↔ booking (đã thôi Sheet sổ nợ)
     rows = [dict(row) for row in (report or {}).get("months", {}).get(month, [])] if covered else []
     books = {book["id"]: book for book in web.get("books", [])}
     by_name: dict[str, Any] = {}
@@ -104,8 +121,12 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
     def near(pool: list[dict[str, Any]], day: str | None) -> list[dict[str, Any]]:
         return [t for t in pool if (_gap(t["date"], day) <= PAIR_DAYS if day else t["date"][:7] == month)]
 
+    def day_of(row: dict[str, Any]) -> str | None:
+        """Dòng vốn là chuyến web (báo cáo sổ web) lấy lại chuyến theo chính ngày của nó, kể cả khi lệch ngày với booking."""
+        return row.get("date") if web_mode and row["status"] != "thieu" else _row_day(row)
+
     def take(book: int | None, row: dict[str, Any]) -> dict[str, Any] | None:
-        pool, day = trips.get((book, row["cont"])), _row_day(row)
+        pool, day = trips.get((book, row["cont"])), day_of(row)
         found = near(pool or [], day)
         if not found:
             return None
@@ -125,10 +146,11 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
         return book
 
     for row in rows:
-        row["book_id"] = by_name.get(name_key(row["tab"])) if row.get("tab") else None
+        own = row.get("customer_id")   # báo cáo sổ web: dòng chuyến web mang sẵn mã sổ
+        row["book_id"] = own if own is not None else (by_name.get(name_key(row["tab"])) if row.get("tab") else None)
     # Dòng có ngày lấy chuyến web trước; dòng Sheet không ngày (ghép theo tháng) sau, để không giành chuyến của dòng có ngày cùng
     # container (đo 16/11/2026: dòng không ngày ở khối cũ lấy mất chuyến web của dòng đã tính ở khối sau); bản chép 0đ lấy phần còn lại.
-    for status_group in (("khop", "lech_ngay", "khong_booking", "ngoai", "thieu"), ("khong_ngay",), ("chep",)):
+    for status_group in WEB_ORDER if web_mode else SHEET_ORDER:
         for row in rows:
             if row["status"] in status_group:
                 row["web"] = take(row["book_id"], row)
@@ -153,15 +175,16 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
     customers = []
     for group in groups.values():
         info = books.get(group["book_id"]) or {}
-        counts = summary(group["rows"], covered, month)
+        counts = summary(group["rows"], covered, month, web_mode)
         families = sorted({row["family"] for row in group["rows"] if row["family"]}) or (
             [FAMILY_OF_MODE[info["transport_mode"]]] if info.get("transport_mode") in FAMILY_OF_MODE else [])
         group["rows"].sort(key=lambda row: (_row_day(row) or (row.get("web") or {}).get("date") or "9999", row["cont"]))
         customers.append({**group, **counts, "commodity": info.get("commodity"), "families": families})
     customers.sort(key=lambda item: (-item["issues"], -(item["booking"] or 0), -item["web"], name_key(item["name"] or item["owner"])))
-    totals = {family: summary([row for row in rows if row["family"] == family], covered, month) for family in ("BIEN", "BO")}
-    totals["ALL"] = summary(rows, covered, month)
+    totals = {family: summary([row for row in rows if row["family"] == family], covered, month, web_mode) for family in ("BIEN", "BO")}
+    totals["ALL"] = summary(rows, covered, month, web_mode)
     return {"month": month, "state": state if covered else ("none" if report is None else "outside"),
+            **({"compare": "web"} if web_mode else {}),
             "checked_at": (report or {}).get("checked_at"), "now": now.isoformat(timespec="seconds"),
             "start": (report or {}).get("start"), "end": (report or {}).get("end"),
             "current": month == now.astimezone(v7_machine.VN).date().isoformat()[:7],
@@ -169,25 +192,35 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
             "totals": totals, "customers": customers}
 
 
-def summary(rows: list[dict[str, Any]], covered: bool, month: str) -> dict[str, Any]:
-    """Booking và Sheet đếm chuyến (bản chép 0đ và dòng không ngày không là chuyến); Web đếm chuyến web có ngày trong tháng."""
+def missing_statuses(web: bool) -> tuple[str, ...]:
+    """Trạng thái của chuyến booking được đếm "web chưa có" khi không có chuyến web nào ghép (bảng tổng và danh sách lý do dùng chung)."""
+    return WEB_MISSING if web else BOOKING_TRIP
+
+
+def summary(rows: list[dict[str, Any]], covered: bool, month: str, web: bool = False) -> dict[str, Any]:
+    """Booking và Sheet đếm chuyến (bản chép 0đ và dòng không ngày không là chuyến); Web đếm chuyến web có ngày trong tháng.
+
+    Báo cáo sổ web (`web`): không có số Sheet; cần xem là chuyến booking web chưa có, chuyến web booking không có, lệch ngày, không
+    ngày. Chuyến web ghi sau lượt so (`chi_web`) chỉ chờ lượt so sau, không phải việc cần xem."""
     def count(*statuses: str) -> int:
         return sum(1 for row in rows if row["status"] in statuses)
 
     out = {
         "booking": count(*BOOKING_TRIP) if covered else None,
-        "sheet": count(*SHEET_TRIP) if covered else None,
+        "sheet": count(*SHEET_TRIP) if covered and not web else None,
         "web": sum(1 for row in rows if row.get("web") and row["web"]["date"][:7] == month),
         "thieu": count("thieu"), "khong_booking": count("khong_booking"), "lech_ngay": count("lech_ngay"),
         "khong_ngay": count("khong_ngay"), "chep": count("chep"), "ngoai": count("ngoai"), "chi_web": count("chi_web"),
         "web_thieu": sum(1 for row in rows if row["status"] in SHEET_TRIP and not row.get("web")),
         # Chuyến booking không có chuyến web nào ghép (BAO-CAO-THANG-02); `thieu_web` là phần Sheet cũng chưa ghi, chưa nằm ở `web_thieu`.
-        "web_chua": sum(1 for row in rows if row["status"] in BOOKING_TRIP and not row.get("web")),
+        "web_chua": sum(1 for row in rows if row["status"] in missing_statuses(web) and not row.get("web")),
         "thieu_web": sum(1 for row in rows if row["status"] == "thieu" and not row.get("web")),
         "amount_vnd": str(sum(int(row["amount_vnd"]) for row in rows
                               if row["status"] in (*SHEET_TRIP, "khong_ngay") and row.get("amount_vnd"))),
     }
-    out["issues"] = sum(out[key] for key in ("thieu", "khong_booking", "lech_ngay", "khong_ngay", "chi_web", "web_thieu"))
+    issues = ("web_chua", "khong_booking", "lech_ngay", "khong_ngay") if web else (
+        "thieu", "khong_booking", "lech_ngay", "khong_ngay", "chi_web", "web_thieu")
+    out["issues"] = sum(out[key] for key in issues)
     return out
 
 
@@ -195,4 +228,7 @@ def handle_get(query: str, runner, reads, actor: str, now: datetime | None = Non
     now = now or datetime.now(v7_machine.VN)
     month = parse_month(query, now)
     web = reads.run(runner, "get_trip_month", {"month": f"{month}-01"}, actor)
-    return build(month, read_report(), web if isinstance(web, dict) else {}, now)
+    body = build(month, read_report(), web if isinstance(web, dict) else {}, now)
+    if debt_sheet_off() is not None:   # chưa có báo cáo sổ web (lượt đầu chưa chạy): trang vẫn nói đúng là so booking với sổ web
+        body["compare"] = "web"
+    return body

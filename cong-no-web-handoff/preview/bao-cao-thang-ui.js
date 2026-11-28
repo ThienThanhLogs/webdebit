@@ -2,6 +2,7 @@
   'use strict';
   // BAO-CAO-THANG-01 (specs/v7-bao-cao-thang.md): tháng này có những khách nào, đi bao nhiêu cont, đối chiếu booking (CONT_NGUON,
   // CONT_BO), Sheet sổ nợ và sổ web. Chỉ xem. Số đếm do GET /api/v7/report/month tính; chữ và lọc ở bao-cao-thang-model.js.
+  // Body có `compare: 'web'` (đã thôi Sheet sổ nợ, R2 của specs/go-ma-theo-sheet-so-no.md): chỉ so booking với web, không cột Sheet.
   const F = CongNoFormat;
   const M = BaoCaoThangModel;
   const { esc, dateText, monthTitle } = F;
@@ -55,23 +56,28 @@
       step('month-newer', 'Tháng sau', ICON.next, newer, 'Đang ở tháng mới nhất')}`;
   }
 
+  const webOnly = body => body.compare === 'web';
+
   function notice(body) {
     const at = timeText(body.checked_at);
-    if (body.state === 'none') return '<p class="note bad">Chưa có kết quả đối chiếu Sheet với booking. Máy chạy mỗi giờ từ 7 tới 22 giờ; bảng dưới chỉ có số web.</p>';
+    const web = webOnly(body);
+    if (body.state === 'none') return `<p class="note bad">Chưa có kết quả ${web ? 'so booking với sổ web' : 'đối chiếu Sheet với booking'}. Máy chạy mỗi giờ từ 7 tới 22 giờ; bảng dưới chỉ có số web.</p>`;
     if (body.state === 'outside') return `<p class="note warn">Tháng này trước khi có đủ hai bảng booking (biển từ 12/2025) nên chỉ có số web.</p>`;
-    if (body.state === 'stale') return `<p class="note warn">Số Sheet và booking là của lượt ${esc(at)}, cũ hơn một giờ: lượt máy gần nhất chưa chạy xong hoặc bị lỗi.</p>`;
+    if (body.state === 'stale') return `<p class="note warn">${web ? 'Số so booking' : 'Số Sheet và booking'} là của lượt ${esc(at)}, cũ hơn một giờ: lượt máy gần nhất chưa chạy xong hoặc bị lỗi.</p>`;
     return '';
   }
 
   function summary(body) {
-    const rows = M.summaryRows(body.totals, body.current);
+    const web = webOnly(body);
+    const rows = M.summaryRows(body.totals, body.current, web);
     const cell = (value, flag) => `<td class="num${flag && value ? ' flag' : ''}">${number(value)}</td>`;
     const label = row => (row.list && row.values[2] ? `<button type="button" class="sum-open" id="show-missing" aria-expanded="${state.showMissing}" aria-controls="missing"><span class="caret" aria-hidden="true"></span>${esc(row.label)}</button>` : esc(row.label));
     const at = timeText(body.checked_at);
     const notes = [
-      at ? `Booking và Sheet theo lượt máy lúc ${esc(at)}; web theo lúc mở trang.` : 'Web theo lúc mở trang.',
+      !at ? 'Web theo lúc mở trang.' : web ? `So booking với sổ web theo lượt máy lúc ${esc(at)}; web theo lúc mở trang.`
+        : `Booking và Sheet theo lượt máy lúc ${esc(at)}; web theo lúc mở trang.`,
       'Booking là hai tab CONT_NGUON (biển) và CONT_BO (bộ). Tháng theo ngày chuyến.',
-      body.current ? 'Tháng đang chạy: chuyến mới thường lên Sheet chậm một hai ngày.' : '',
+      body.current && !web ? 'Tháng đang chạy: chuyến mới thường lên Sheet chậm một hai ngày.' : '',
       body.before_book ? `${number(body.before_book)} chuyến booking trước khi có sổ khách nằm trong số dư đầu kỳ, không tính.` : '',
     ].filter(Boolean);
     return `<section class="sum" aria-label="Tổng tháng"><table class="sum-table"><thead><tr><th scope="col">${esc(monthTitle(body.month))}</th><th scope="col">Biển</th><th scope="col">Bộ</th><th scope="col">Tổng</th></tr></thead>
@@ -136,22 +142,25 @@
   }
 
   function tripRows(item, body) {
-    const head = '<tr><th scope="col">Container</th><th scope="col">Ngày chuyến</th><th scope="col">Booking</th><th scope="col">Sheet</th><th scope="col">Web</th><th scope="col">Tình trạng</th></tr>';
+    const onlyWeb = webOnly(body);
+    const head = `<tr><th scope="col">Container</th><th scope="col">Ngày chuyến</th><th scope="col">Booking</th>${onlyWeb ? '' : '<th scope="col">Sheet</th>'}<th scope="col">Web</th><th scope="col">Tình trạng</th></tr>`;
     const lines = item.rows.map(row => {
-      const status = M.statusOf(row, body.current);
+      const status = M.statusOf(row, body.current, onlyWeb);
       const booking = row.booking ? `${dayMonth(row.booking.date)}${row.booking.ref ? ` · ${esc(row.booking.ref)}` : ''}` : '—';
       const sheet = row.row ? `dòng ${esc(row.row)}${row.block && row.block !== body.month ? ` · khối ${esc(row.block.slice(5, 7))}/${esc(row.block.slice(0, 4))}` : ''}${row.amount_vnd ? ` · ${esc(F.short(row.amount_vnd, 'tr'))}` : row.status === 'chep' ? ' · 0đ' : ''}` : '—';
       const web = row.web ? `${dayMonth(row.web.date)}${row.web.source === 'legacy' ? ' · sổ gốc' : ''}` : '—';
       const day = row.booking?.date ?? row.date ?? row.web?.date;
       return `<tr class="t-${status.tone}"><td class="cont">${esc(row.cont)}</td><td class="day">${day ? esc(dateText(day)) : '<span class="muted">không ngày</span>'}</td>
-        <td>${booking}</td><td>${sheet}</td><td>${web}</td><td>${chipHtml(status)}</td></tr>`;
+        <td>${booking}</td>${onlyWeb ? '' : `<td>${sheet}</td>`}<td>${web}</td><td>${chipHtml(status)}</td></tr>`;
     }).join('');
+    const noBook = item.name ? (onlyWeb ? 'Chưa có sổ web cùng tên' : 'Chưa có sổ web cùng tên tab Sheet') : `Chủ hàng trên booking: ${esc(item.owner || '—')}; máy chưa đoán được sổ`;
     const link = item.book_id ? `<a class="open-book" href="${ledgerHref(item.book_id, body.month)}">Mở sổ ${esc(monthTitle(body.month).toLowerCase())} ${ICON.open}</a>`
-      : `<span class="muted">${item.name ? 'Chưa có sổ web cùng tên tab Sheet' : `Chủ hàng trên booking: ${esc(item.owner || '—')}; máy chưa đoán được sổ`}</span>`;
-    return `<tr class="trips"><td colspan="7"><div class="trips-box"><table class="trip-table"><thead>${head}</thead><tbody>${lines}</tbody></table>${link}</div></td></tr>`;
+      : `<span class="muted">${noBook}</span>`;
+    return `<tr class="trips"><td colspan="${onlyWeb ? 5 : 7}"><div class="trips-box"><table class="trip-table"><thead>${head}</thead><tbody>${lines}</tbody></table>${link}</div></td></tr>`;
   }
 
   function customers(body) {
+    const onlyWeb = webOnly(body);
     const list = M.filter(body.customers, state);
     const all = body.customers.length;
     const issues = body.customers.filter(item => item.issues > 0).length;
@@ -160,18 +169,20 @@
       const key = M.customerKey(item);
       const open = state.open.has(key);
       const name = item.name ? esc(item.name) : `<span class="muted">Chưa rõ sổ · ${esc(item.owner || '—')}</span>`;
-      const chips = M.chips(item, body.current);
+      const chips = M.chips(item, body.current, onlyWeb);
+      const sheet = onlyWeb ? '' : `<td class="num">${number(item.sheet)}</td>`;
+      const money = onlyWeb ? '' : `<td class="num money">${item.amount_vnd && item.amount_vnd !== '0' ? esc(F.short(item.amount_vnd, 'tr')) : '—'}</td>`;
       return `<tr class="cust${item.issues ? ' has-issue' : ''}${open ? ' open' : ''}" data-key="${esc(key)}">
         <th scope="row"><button type="button" class="cust-btn" aria-expanded="${open}"><span class="caret" aria-hidden="true"></span><span class="who">${name}</span>${item.commodity ? `<span class="com">${esc(item.commodity)}</span>` : ''}</button></th>
-        <td>${esc(M.familyText(item.families))}</td><td class="num">${number(item.booking)}</td><td class="num">${number(item.sheet)}</td><td class="num">${number(item.web)}</td>
-        <td><div class="chips">${chips.length ? chips.map(chipHtml).join('') : '<span class="chip ok">Khớp</span>'}</div></td>
-        <td class="num money">${item.amount_vnd && item.amount_vnd !== '0' ? esc(F.short(item.amount_vnd, 'tr')) : '—'}</td></tr>${open ? tripRows(item, body) : ''}`;
+        <td>${esc(M.familyText(item.families))}</td><td class="num">${number(item.booking)}</td>${sheet}<td class="num">${number(item.web)}</td>
+        <td><div class="chips">${chips.length ? chips.map(chipHtml).join('') : '<span class="chip ok">Khớp</span>'}</div></td>${money}</tr>${open ? tripRows(item, body) : ''}`;
     }).join('');
+    const head = `<th scope="col">Khách</th><th scope="col">Loại</th><th scope="col" class="num">Booking</th>${onlyWeb ? '' : '<th scope="col" class="num">Sheet</th>'}<th scope="col" class="num">Web</th><th scope="col">Cần xem</th>${onlyWeb ? '' : '<th scope="col" class="num">Tiền trên Sheet</th>'}`;
     return `<section class="cust-box" aria-label="Theo khách"><div class="cust-tools"><h2>Khách <span class="muted">(${number(list.length)}${list.length !== all ? `/${number(all)}` : ''})</span></h2>
       <label class="only"><input type="checkbox" id="only-issues"${state.onlyIssues ? ' checked' : ''}> Chỉ khách cần xem <span class="muted">(${number(issues)})</span></label>
       <div class="segs" role="group" aria-label="Lọc biển hay bộ">${seg(null, 'Tất cả')}${seg('BIEN', 'Biển')}${seg('BO', 'Bộ')}</div></div>
-      <table class="cust-table"><thead><tr><th scope="col">Khách</th><th scope="col">Loại</th><th scope="col" class="num">Booking</th><th scope="col" class="num">Sheet</th><th scope="col" class="num">Web</th><th scope="col">Cần xem</th><th scope="col" class="num">Tiền trên Sheet</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="7" class="empty">Không có khách nào khớp bộ lọc.</td></tr>'}</tbody></table></section>`;
+      <table class="cust-table"><thead><tr>${head}</tr></thead>
+      <tbody>${rows || `<tr><td colspan="${onlyWeb ? 5 : 7}" class="empty">Không có khách nào khớp bộ lọc.</td></tr>`}</tbody></table></section>`;
   }
 
   function paint() {

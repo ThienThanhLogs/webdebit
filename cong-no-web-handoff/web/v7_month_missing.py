@@ -32,11 +32,13 @@ AUTO_LOCKED_FROM = "2026-10"
 
 
 def missing_rows(body: dict[str, Any]) -> list[dict[str, Any]]:
-    """Mọi chuyến booking của tháng chưa có chuyến web, kèm khách (tên sổ hoặc chủ hàng) như bảng theo khách."""
+    """Mọi chuyến booking của tháng chưa có chuyến web, kèm khách (tên sổ hoặc chủ hàng) như bảng theo khách. Cùng luật đếm với
+    hàng "Booking có, web chưa có" của bảng tổng (`missing_statuses`), cả khi chỉ so booking với sổ web."""
+    statuses = report.missing_statuses(body.get("compare") == "web")
     out = []
     for customer in body.get("customers", []):
         for row in customer["rows"]:
-            if row["status"] in report.BOOKING_TRIP and not row.get("web"):
+            if row["status"] in statuses and not row.get("web"):
                 booking = row.get("booking") or {}
                 out.append({"name": customer.get("name"), "owner": booking.get("owner") or customer.get("owner"),
                             "book_id": customer.get("book_id"), "cont": row["cont"], "family": row.get("family"),

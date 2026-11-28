@@ -5,15 +5,25 @@ const BaoCaoThangModel = (() => {
   const FAMILY = { BIEN: 'Biển', BO: 'Bộ' };
   const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-  // Trạng thái một chuyến → chữ người dùng quen và mức màu (ok, warn, bad, muted).
-  function statusOf(row, current = false) {
-    const web = Boolean(row.web);
+  // Trạng thái một chuyến → chữ người dùng quen và mức màu (ok, warn, bad, muted). `web`: báo cáo chỉ so booking với sổ web (đã thôi
+  // Sheet sổ nợ, R2 của specs/go-ma-theo-sheet-so-no.md): không chữ nào nói về Sheet nữa.
+  function statusOf(row, current = false, web = false) {
+    const onWeb = Boolean(row.web);
+    if (web) {
+      switch (row.status) {
+        case 'khop': case 'thieu':   // thieu mà đã có chuyến web: web vừa ghi sau lượt so, cùng luật ghép là khớp
+          return onWeb ? { text: 'Khớp', tone: 'ok' } : { text: 'Web chưa có', tone: row.status === 'thieu' ? 'bad' : 'warn' };
+        case 'khong_ngay': return { text: 'Web không ghi ngày', tone: 'warn' };
+        case 'chi_web': return { text: 'Web mới ghi, chờ lượt so', tone: 'muted' };
+        default: break;   // lệch ngày, booking không có, không thuộc biển/bộ: cùng chữ như báo cáo Sheet
+      }
+    }
     switch (row.status) {
-      case 'khop': return web ? { text: 'Khớp', tone: 'ok' } : { text: 'Web chưa có', tone: 'warn' };
+      case 'khop': return onWeb ? { text: 'Khớp', tone: 'ok' } : { text: 'Web chưa có', tone: 'warn' };
       case 'lech_ngay': return { text: `Lệch ngày ${dayGap(row.date, row.booking?.date)}`, tone: 'warn' };
       case 'thieu': {   // BAO-CAO-THANG-02: nói rõ web đã có chưa, vì máy đưa chuyến booking vào web trước khi Sheet ghi
         const sheet = current ? 'Chưa lên Sheet' : 'Sheet chưa ghi';
-        return web ? { text: sheet, tone: current ? 'warn' : 'bad' } : { text: `${sheet}, web chưa có`, tone: 'bad' };
+        return onWeb ? { text: sheet, tone: current ? 'warn' : 'bad' } : { text: `${sheet}, web chưa có`, tone: 'bad' };
       }
       case 'khong_booking': return { text: 'Booking không có', tone: 'bad' };
       case 'khong_ngay': return { text: 'Sheet không ghi ngày', tone: 'warn' };
@@ -31,9 +41,17 @@ const BaoCaoThangModel = (() => {
   }
 
   // Ô "Cần xem" của một khách: mỗi loại lệch một chip, thứ tự theo mức đụng tiền. Bản chép 0đ chỉ để biết.
-  function chips(customer, current = false) {
+  function chips(customer, current = false, web = false) {
     const out = [];
     const add = (count, text, tone) => { if (count) out.push({ text: `${text} ${count}`, tone }); };
+    if (web) {   // chỉ so booking với sổ web: chuyến web ghi sau lượt so chỉ chờ lượt sau, không là việc cần xem
+      add(customer.web_chua, 'Web chưa có', 'bad');
+      add(customer.khong_booking, 'Booking không có', 'bad');
+      add(customer.lech_ngay, 'Lệch ngày', 'warn');
+      add(customer.khong_ngay, 'Không ngày', 'warn');
+      add(customer.chi_web, 'Chờ lượt so', 'muted');
+      return out;
+    }
     add(customer.thieu, current ? 'Chưa lên Sheet' : 'Sheet chưa ghi', current ? 'warn' : 'bad');
     add(customer.khong_booking, 'Booking không có', 'bad');
     add(customer.chi_web, 'Chỉ trên web', 'bad');
@@ -50,15 +68,19 @@ const BaoCaoThangModel = (() => {
     return (customers ?? []).filter(item => (!onlyIssues || item.issues > 0) && (!family || (item.families ?? []).includes(family)));
   }
 
-  // Bảng tổng trên cùng: mỗi hàng ba ô Biển, Bộ, Tổng; null là chưa có số (hiện "—", không như 0).
-  function summaryRows(totals, current = false) {
+  // Bảng tổng trên cùng: mỗi hàng ba ô Biển, Bộ, Tổng; null là chưa có số (hiện "—", không như 0). `web`: chỉ ba hàng booking và web.
+  function summaryRows(totals, current = false, web = false) {
     const pick = key => ['BIEN', 'BO', 'ALL'].map(family => totals?.[family]?.[key] ?? null);
+    const booking = { key: 'booking', label: 'Booking có', values: pick('booking') };
+    const onWeb = { key: 'web', label: 'Web đã ghi', values: pick('web') };
+    const missing = { key: 'web_chua', label: 'Booking có, web chưa có', values: pick('web_chua'), flag: true, list: true };
+    if (web) return [booking, onWeb, missing];
     return [
-      { key: 'booking', label: 'Booking có', values: pick('booking') },
+      booking,
       { key: 'sheet', label: 'Sheet sổ nợ đã ghi', values: pick('sheet') },
-      { key: 'web', label: 'Web đã ghi', values: pick('web') },
+      onWeb,
       { key: 'thieu', label: current ? 'Booking có, chưa lên Sheet' : 'Booking có, Sheet chưa ghi', values: pick('thieu'), flag: true },
-      { key: 'web_chua', label: 'Booking có, web chưa có', values: pick('web_chua'), flag: true, list: true },
+      missing,
       { key: 'web_thieu', label: 'Sheet có, web chưa có', values: pick('web_thieu'), flag: true },
     ];
   }

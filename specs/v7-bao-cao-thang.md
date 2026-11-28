@@ -1,6 +1,6 @@
 # Báo cáo tháng: khách, cont, đối chiếu booking ↔ Sheet ↔ web
 
-Trạng thái: ĐÃ CHỐT (người dùng, 16/11/2026, [`BAO-CAO-THANG-01`](../docs/decisions/bao-cao-thang-01.md)): bố cục, cột Web, tháng theo ngày chuyến, bản chép 0đ. Thêm 19/11/2026 ([`BAO-CAO-THANG-02`](../docs/decisions/bao-cao-thang-02.md)): hàng "Booking có, web chưa có" và lý do máy giữ, chỗ hiện do người dùng chốt. Cách làm là ĐỀ XUẤT của Claude.
+Trạng thái: ĐÃ CHỐT (người dùng, 16/11/2026, [`BAO-CAO-THANG-01`](../docs/decisions/bao-cao-thang-01.md)): bố cục, cột Web, tháng theo ngày chuyến, bản chép 0đ. Thêm 19/11/2026 ([`BAO-CAO-THANG-02`](../docs/decisions/bao-cao-thang-02.md)): hàng "Booking có, web chưa có" và lý do máy giữ, chỗ hiện do người dùng chốt. Thêm 29/11/2026: từ khi thôi Sheet sổ nợ, bỏ cột Sheet, chỉ so booking với web (người dùng đồng ý; mục [Sau khi thôi Sheet sổ nợ](#sau-khi-thôi-sheet-sổ-nợ-chỉ-so-booking-với-web-r2-từ-1122026)). Cách làm là ĐỀ XUẤT của Claude.
 
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)
 
@@ -92,6 +92,51 @@ Lỗi tải thì trang hiện câu theo mẫu `loadError` và nút Thử lại.
 
 Chiếu sổ dùng đúng `sheet_projection` / `road_projection` của tab Việc cần làm, mỗi sổ một lần.
 
+## Sau khi thôi Sheet sổ nợ: chỉ so booking với web (R2, từ 1/12/2026)
+
+Trạng thái: người dùng đồng ý ngày 29/11/2026 (chat, qua phiên audit bàn giao): "bỏ cột Sheet ở Báo cáo tháng, chỉ so booking với web". Cách làm dưới đây là ĐỀ XUẤT của Claude ([R2 của spec gỡ mã](go-ma-theo-sheet-so-no.md)). Chỉ có hiệu lực khi có file công tắc `/etc/webdebit/debt-sheet-off` (runbook tắt máy, bước 6); trước đó trang như cũ.
+
+**Bài toán.** Từ 1/12 không ai gõ Sheet sổ nợ, nên cột Sheet thành số chết. Thêm nữa, `booking-report.json` chỉ do phép kiểm Sheet ghi, chế độ `--booking-only` không ghi, nên trang sẽ hiện số cũ, rồi báo sai "tháng ngoài khoảng". Câu hỏi số 1 đổi thành: tháng này booking có bao nhiêu cont, web đã ghi bao nhiêu, thiếu mấy. Hành động chính giữ nguyên: mở danh sách "Booking có, web chưa có", mở khách, mở sổ. Không thêm khối, không đổi bố cục; chỉ bỏ cột và hàng Sheet, đổi chữ.
+
+**Dữ liệu.**
+
+- Job `tools/v7_booking_check.py`: lượt so sổ web với booking (`run_web_safely`, `DU-CHUYEN-01`, mỗi giờ, cả trước và sau 1/12) ghi thêm `booking-report-web.json` cạnh `booking-web.json`, cùng lượt đạt.
+  - Cùng dạng `booking-report.json`, thêm `"compare": "web"`.
+  - Mỗi dòng là một chuyến web (chuyến web hay dòng chuyến sổ gốc, kèm `customer_id` là mã sổ), hoặc một chuyến booking chưa có trên web (`thieu`).
+  - Ghép bằng đúng luật của `evaluate_web`: cùng container, lệch không quá 3 ngày, một đối một; lệch 4–31 ngày là lệch ngày.
+  - Không có "bản chép 0đ": chuyến web chưa giá vẫn là chuyến.
+- API `GET /api/v7/report/month`: có file công tắc thì đọc `booking-report-web.json`, chưa có thì `booking-report.json` như cũ. `/missing` dùng cùng nguồn. Body thêm `compare: "web"`; `sheet` là null.
+  - Dòng chuyến web ghép lại với chuyến web lúc mở trang theo chính ngày chuyến web.
+  - Chuyến web ghi sau lượt so là `chi_web`. Ở chế độ này nó là "chờ lượt so", không đếm vào `issues`.
+
+**Trang** (chỉ khi `compare` là `web`):
+
+| Chỗ | Hiện |
+| --- | --- |
+| Bảng tổng (Biển, Bộ, Tổng) | Booking có · Web đã ghi · Booking có, web chưa có (bấm mở danh sách như cũ). Bỏ "Sheet sổ nợ đã ghi", "Booking có, Sheet chưa ghi", "Sheet có, web chưa có" |
+| Ghi chú dưới bảng tổng | "So booking với sổ web theo lượt máy lúc HH:MM dd/mm; web theo lúc mở trang." Giữ câu hai tab booking và câu số dư đầu kỳ; bỏ câu "chuyến mới thường lên Sheet chậm" |
+| Bảng theo khách | Khách · Loại · Booking · Web · Cần xem. Bỏ cột Sheet và "Tiền trên Sheet" (tiền xem ở Sổ khách) |
+| Danh sách cont | Container · Ngày chuyến · Booking · Web · Tình trạng |
+| Chip Cần xem | Web chưa có N (đỏ) · Booking không có N (đỏ) · Lệch ngày N · Không ngày N (vàng) · Chờ lượt so N (xám) |
+
+Tình trạng một chuyến:
+
+| Mã | Chữ | Màu |
+| --- | --- | --- |
+| `khop` | Khớp; chuyến web đã xóa sau lượt so thì "Web chưa có" | xanh; vàng |
+| `lech_ngay` | Lệch ngày N ngày | vàng |
+| `thieu` | Web chưa có; web vừa ghi sau lượt so thì "Khớp" | đỏ; xanh |
+| `khong_booking` | Booking không có | đỏ |
+| `khong_ngay` | Web không ghi ngày | vàng |
+| `ngoai` | Không thuộc biển/bộ | xám |
+| `chi_web` | Web mới ghi, chờ lượt so | xám |
+
+Câu báo trạng thái:
+
+- `none`: "Chưa có kết quả so booking với sổ web. Máy chạy mỗi giờ từ 7 tới 22 giờ; bảng dưới chỉ có số web."
+- `stale`: "Số so booking là của lượt HH:MM dd/mm, cũ hơn một giờ: lượt máy gần nhất chưa chạy xong hoặc bị lỗi."
+- `outside`: giữ câu cũ (tháng trước khi có đủ hai bảng booking).
+
 ## Hành vi và bất biến
 
 - Chỉ đọc: không ghi DB, sổ hay Sheet. Không đổi luật tiền, luật ghép hay điều kiện máy ghi.
@@ -113,3 +158,9 @@ Chiếu sổ dùng đúng `sheet_projection` / `road_projection` của tab Việ
 - [ ] Trên `hao`: tháng 10/2026 ra cùng số với lần đối chiếu tay; tháng 11 có "Chưa lên Sheet".
 - [ ] Người dùng tự đi hết trang trên `hao` và xác nhận.
 - [ ] Trên `hao` sau triển khai: tháng 11/2026 hàng "Booking có, web chưa có" khớp lần đối chiếu tay 19/11 (13 chuyến, cùng lý do), trừ chuyến máy đã đưa vào sau đó.
+- [x] R2 (thôi Sheet sổ nợ), test:
+  - `tests/test_v7_booking_check.py`: báo cáo sổ web từ cùng lần ghép, không bản chép 0đ, dòng mang mã sổ, file riêng giữ khi lượt lỗi;
+  - `tests/test_v7_month_report.py`: chọn file theo công tắc, chuyến lệch ngày ghép theo ngày web, chuyến web xóa sau lượt so, "chờ lượt so" không là cần xem, báo cáo Sheet không đổi;
+  - `preview/test-bao-cao-thang-model.js`, `preview/test-bao-cao-thang-browser.js`: không cột hay chữ Sheet, bảng tổng ba hàng, chip, không cuộn ngang; ảnh render 1280×720 và 1265×560 (dữ liệu giả).
+- [ ] R2 trên `hao` trước 1/12 (chỉ đếm): `booking-report-web.json` có sau lượt mỗi giờ đầu tiên; số chuyến booking tháng 11 bằng số trong `booking-report.json`.
+- [ ] R2 trên `hao` sau khi tắt máy 1/12: Báo cáo tháng 12 có bảng tổng ba hàng, không cột Sheet.

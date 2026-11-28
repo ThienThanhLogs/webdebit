@@ -266,6 +266,13 @@ def evaluate_web(books: list[dict[str, Any]], sea_path: Path, road_path: Path, n
 
     `booking`: số chuyến booking trong khoảng kiểm (trừ chuyến trước tháng đầu của sổ, nằm trong số dư đầu kỳ) và số đã có trên web.
     `web`: số dòng chuyến web trong khoảng kiểm và số ghép được booking."""
+    return evaluate_web_report(books, sea_path, road_path, now, window)[0]
+
+
+def evaluate_web_report(books: list[dict[str, Any]], sea_path: Path, road_path: Path, now: dt.datetime,
+                        window: dict[str, str] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Như `evaluate_web`, kèm báo cáo tháng sổ web ↔ booking từ cùng một lần ghép (`month_report(..., compare="web")`). Báo cáo tháng
+    đọc báo cáo này khi đã thôi dùng Sheet sổ nợ (WEB-CHINH-01; R2 của specs/go-ma-theo-sheet-so-no.md)."""
     window = window or WINDOW
     sea, road = read_snapshot(sea_path, "SEA", now), read_snapshot(road_path, "ROAD", now)
     source, stats, fix = snapshot_sources(sea, road)
@@ -281,7 +288,7 @@ def evaluate_web(books: list[dict[str, Any]], sea_path: Path, road_path: Path, n
     book_ids(rows, books)
     early = {id(b) for code, s, b, _note in found if s is None and code == "TRUOC_KHI_CO_SO"}
     counted = [j for j, b in enumerate(source) if match.in_window(b["family"], b["date"][:7], end, window) and id(b) not in early]
-    return {
+    result = {
         **head(now, window, end, sea, road, source, stats), "compare": "web",
         "booking": {"trips": len(counted), "on_web": sum(1 for j in counted if j in b_pair)},
         "web": {"rows": len(in_window), "paired": sum(1 for i in in_window if i in s_pair)},
@@ -289,6 +296,7 @@ def evaluate_web(books: list[dict[str, Any]], sea_path: Path, road_path: Path, n
         "dup_groups": dup_counts.get("nhom_trung", 0), "hidden": dict(hidden),
         "rows": rows, "booking_fix": fix,
     }
+    return result, month_report(sheet, source, s_pair, found, now, window, compare="web")
 
 
 def book_ids(rows: list[dict[str, Any]], books: list[dict[str, Any]]) -> None:
@@ -308,14 +316,21 @@ def web_path(output: Path) -> Path:
     return output.with_name("booking-web.json")
 
 
+def web_report_path(output: Path) -> Path:
+    """Báo cáo tháng sổ web ↔ booking, cạnh `booking-web.json`; Báo cáo tháng đọc file này khi đã thôi dùng Sheet sổ nợ."""
+    return output.with_name("booking-report-web.json")
+
+
 def run_web_safely(books: list[dict[str, Any]], output: Path, sea_path: Path, road_path: Path,
                    now: dt.datetime | None = None) -> dict[str, Any]:
     """Cho lượt đối soát, sau khi đọc sổ mọi khách: ghép ngay trong tiến trình (vài giây, không đọc xlsx). Lỗi thành mã và
-    `last_error`, kết quả lượt đạt trước vẫn giữ; không bao giờ ném ra (lượt có thể đã ghi tiền)."""
+    `last_error`, kết quả lượt đạt trước vẫn giữ; không bao giờ ném ra (lượt có thể đã ghi tiền). Cùng lượt đạt ghi cả báo cáo
+    tháng sổ web ↔ booking (`web_report_path`); lượt lỗi giữ nguyên báo cáo cũ."""
     now, started = now or now_vn(), time.monotonic()
     try:
-        result = evaluate_web(books, sea_path, road_path, now)
+        result, report = evaluate_web_report(books, sea_path, road_path, now)
         snapshots.write(result, output)
+        snapshots.write(report, web_report_path(output))
     except Exception as exc:  # noqa: BLE001  (lỗi thành mã, không in dữ liệu)
         code = failure_code(exc)
         print(f"V7 kiểm booking với sổ web: không kiểm được ({code})", file=sys.stderr, flush=True)
@@ -327,7 +342,7 @@ def run_web_safely(books: list[dict[str, Any]], output: Path, sea_path: Path, ro
 
 
 def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], found: list, now: dt.datetime,
-                 window: dict[str, str]) -> dict[str, Any]:
+                 window: dict[str, str], compare: str = "sheet") -> dict[str, Any]:
     """Báo cáo tháng (BAO-CAO-THANG-01): mọi chuyến theo tháng NGÀY CHUYẾN, từ tháng cả hai bản chụp cùng phủ tới tháng hiện tại.
 
     Mỗi dòng là một chuyến (hoặc một dòng Sheet không thành chuyến), trạng thái:
@@ -340,7 +355,11 @@ def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], 
       là một chuyến ở cả hai bên, chỉ lệch ngày; tháng theo ngày booking.
     - `thieu`: chuyến booking không dòng Sheet nào ghép; tab là sổ máy đoán (có thể trống). Chuyến trước tháng đầu của tab khách nằm
       trong số dư đầu kỳ, không cộng lại (AGENTS.md): chỉ đếm ở `before_book`, không thành dòng.
+
+    `compare="web"` (sau WEB-CHINH-01, R2 của specs/go-ma-theo-sheet-so-no.md): `sheet` là dòng sổ web (`web_rows`), "tab" là tên sổ;
+    mỗi dòng mang `customer_id` (mã sổ) và báo cáo mang `"compare": "web"`. Không có bản chép 0đ: chuyến web chưa giá vẫn là chuyến.
     """
+    copies = compare != "web"
     start, end = max(window.values()), now.date().isoformat()[:7]
     early = {id(b) for code, s, b, _note in found if s is None and b is not None and code == "TRUOC_KHI_CO_SO"}
     unpaired = {id(s) for i, s in enumerate(sheet) if i not in s_pair}
@@ -349,7 +368,7 @@ def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], 
     for code, s, b, _note in found:
         if code == "LECH_NGAY" and s is not None and id(s) in unpaired:
             near[id(s)] = b
-            if id(b) in holder:   # a 0đ copy took the trip and this row charges it: the trip is this row's, the copy is `chep`
+            if copies and id(b) in holder:   # a 0đ copy took the trip and this row charges it: the trip is this row's, the copy is `chep`
                 copied.add(id(holder[id(b)]))
     paired_at = defaultdict(list)   # container -> ngày của các dòng Sheet đã ghép, để nhận bản chép 0đ
     for i, j in s_pair.items():
@@ -364,7 +383,8 @@ def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], 
     for i, s in enumerate(sheet):
         family = match.family_of(s["mode"])
         row = {"tab": s["tab"], "row": s["row"], "block": s["month"], "cont": s["cont"], "family": family,
-               "amount_vnd": str(s["amount"]) if s["amount"] else None, "date": s["date"]}
+               "amount_vnd": str(s["amount"]) if s["amount"] else None, "date": s["date"],
+               **({"customer_id": s["customer_id"]} if "customer_id" in s else {})}
         if i in s_pair and id(s) not in copied:
             b = source[s_pair[i]]
             put(b["date"][:7], {**row, "status": "khop", "family": b["family"], "booking": {"date": b["date"], "owner": b["owner"], "ref": b["ref"]}})
@@ -375,7 +395,7 @@ def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], 
             put(s["month"], {**row, "status": "khong_ngay"})
         elif family is None:
             put(s["date"][:7], {**row, "status": "ngoai"})
-        elif not s["amount"] and any(match.days(s["date"], day) <= COPY_DAYS for day in paired_at.get(s["cont"], ())):
+        elif copies and not s["amount"] and any(match.days(s["date"], day) <= COPY_DAYS for day in paired_at.get(s["cont"], ())):
             put(s["date"][:7], {**row, "status": "chep"})
         else:
             put(s["date"][:7], {**row, "status": "khong_booking"})
@@ -392,6 +412,7 @@ def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], 
     for rows in months.values():
         rows.sort(key=lambda row: (row["tab"] or "", (row.get("booking") or {}).get("date") or row["date"] or "", row["cont"]))
     return {"version": 1, "checked_at": now.isoformat(timespec="seconds"), "start": start, "end": end,
+            **({"compare": compare} if compare != "sheet" else {}),
             "before_book": {month: count for month, count in sorted(before.items()) if start <= month <= end},
             "months": dict(sorted(months.items()))}
 

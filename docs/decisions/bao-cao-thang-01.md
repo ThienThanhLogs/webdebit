@@ -40,12 +40,23 @@ Số đo chỉ đọc trên `hao` ngày 16/11/2026 (luật ở trên, trước k
 - 12 dòng chép 0đ; 2 dòng không ngày.
 - 12/2025–11/2026: file báo cáo khoảng 1,9 MB.
 
+## Sau khi thôi Sheet sổ nợ (29/11/2026)
+
+Người dùng đồng ý ngày 29/11/2026 (chat, qua phiên audit bàn giao). Câu hỏi: "Bạn có đồng ý bỏ cột Sheet ở Báo cáo tháng, chỉ so booking với web không?"; trả lời: "đồng ý". Nội dung: **từ khi thôi Sheet sổ nợ ([`WEB-CHINH-01`](web-chinh-01.md), 1/12/2026), Báo cáo tháng bỏ cột Sheet, chỉ so booking với sổ web.** Điểm 2 ở trên ("có cột Web để vẫn dùng được khi bỏ Sheet") nay thành cách dùng chính.
+
+Phạm vi: chỉ Báo cáo tháng (`GET /api/v7/report/month`, `/missing` và trang). Chỉ đọc. Luật ghép không đổi: dùng đúng luật của `evaluate_web` ([`DU-CHUYEN-01`](du-chuyen-01.md)).
+
+Cách làm (ĐỀ XUẤT của Claude) ở [spec trang](../../specs/v7-bao-cao-thang.md#sau-khi-thôi-sheet-sổ-nợ-chỉ-so-booking-với-web-r2-từ-1122026):
+- job ghi thêm `booking-report-web.json`;
+- API đọc file này khi có file công tắc `debt-sheet-off`;
+- trước đó trang như cũ.
+
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT bốn điểm của người dùng. Phần cách làm là ĐỀ XUẤT. ĐÃ TRIỂN KHAI trên `hao` 16/11/2026 ([nhật ký](../deploys/2026-11-16-bao-cao-thang.md)). Chỉ đọc: không ghi sổ, không ghi DB, không ghi Sheet. Không đổi luật tiền, luật ghép hay điều kiện máy ghi.
 
 Mã:
-- job `tools/v7_booking_check.py` (`month_report`, file `booking-report.json`);
+- job `tools/v7_booking_check.py` (`month_report`, file `booking-report.json`; từ 29/11/2026 thêm `month_report(..., compare="web")` trong lượt so sổ web, file `booking-report-web.json`);
 - hàm đọc `sokhach.get_trip_month(date)` (migration `2026-11-16-v7-bao-cao-thang.sql`);
 - API `GET /api/v7/report/month?month=YYYY-MM` (`web/v7_month_report.py`), sau xác thực danh tính;
 - trang `preview/bao-cao-thang.html`.

@@ -46,6 +46,24 @@ test('bảng tổng: null là chưa có số, không thành 0', () => {
   assert.equal(M.summaryRows({}, true)[3].label, 'Booking có, chưa lên Sheet');
 });
 
+test('chỉ so booking với web (đã thôi Sheet sổ nợ, R2): không chữ nào nói về Sheet', () => {
+  const web = { date: '2026-12-03', source: 'web' };
+  assert.deepEqual(M.statusOf({ status: 'khop', web }, false, true), { text: 'Khớp', tone: 'ok' });
+  assert.deepEqual(M.statusOf({ status: 'khop' }, false, true), { text: 'Web chưa có', tone: 'warn' }, 'chuyến web xóa sau lượt so');
+  assert.deepEqual(M.statusOf({ status: 'thieu' }, true, true), { text: 'Web chưa có', tone: 'bad' });
+  assert.deepEqual(M.statusOf({ status: 'thieu', web }, true, true), { text: 'Khớp', tone: 'ok' }, 'web vừa ghi sau lượt so');
+  assert.equal(M.statusOf({ status: 'khong_ngay' }, false, true).text, 'Web không ghi ngày');
+  assert.deepEqual(M.statusOf({ status: 'chi_web', web }, false, true), { text: 'Web mới ghi, chờ lượt so', tone: 'muted' });
+  assert.equal(M.statusOf({ status: 'lech_ngay', date: '2026-12-20', booking: { date: '2026-12-05' } }, false, true).text, 'Lệch ngày 15 ngày');
+  assert.deepEqual(M.chips(customer('A', { web_chua: 2, khong_booking: 1, chi_web: 3, thieu: 2 }), true, true).map(chip => chip.text),
+    ['Web chưa có 2', 'Booking không có 1', 'Chờ lượt so 3']);
+  const rows = M.summaryRows({ ALL: { booking: 470, web: 468, web_chua: 2, sheet: null } }, true, true);
+  assert.deepEqual(rows.map(row => row.label), ['Booking có', 'Web đã ghi', 'Booking có, web chưa có']);
+  assert.deepEqual(rows[2].values, [null, null, 2]);
+  assert.equal(rows[2].list, true, 'hàng web chưa có vẫn mở được danh sách');
+  for (const row of rows) assert.doesNotMatch(row.label, /Sheet/);
+});
+
 test('tháng chọn được từ tháng đầu tới tháng hiện tại, qua năm', () => {
   assert.deepEqual(M.months('2025-12', '2026-02'), ['2026-02', '2026-01', '2025-12']);
   assert.deepEqual(M.months(null, '2026-11'), ['2026-11']);
