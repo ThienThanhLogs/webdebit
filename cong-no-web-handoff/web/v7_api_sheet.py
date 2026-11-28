@@ -1074,6 +1074,10 @@ def review_sheet_receipt(raw: bytes, runner: Psql, actor: str) -> tuple[int, dic
 
 
 def detail_projection(_runner: Psql, ledger: dict, _actor: str) -> dict:
+    # WEB-CHINH-01: đã thôi dùng Sheet sổ nợ thì runner giá bị mask, bảng kê từ tab "CHI TIET ..." đứng yên ở ngày tắt máy; chiếu tiếp
+    # thì chuyến sửa trên web sau đó bị báo lệch kèm câu "dán lại trên Sheet". Sổ không hiện bảng (R3 của specs/go-ma-theo-sheet-so-no.md).
+    if (off := debt_sheet_off()) is not None:
+        return {"unavailable": True, "rows": [], "months": {}, "sheet_off": off}
     return project_details(cached_load(load_detail_snapshot, DETAIL_SNAPSHOT_PATH), ledger)
 
 

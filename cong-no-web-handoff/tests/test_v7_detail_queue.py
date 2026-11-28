@@ -104,6 +104,25 @@ class Rows(unittest.TestCase):
                 load_detail_snapshot(path)
 
 
+class SheetOff(unittest.TestCase):
+    """WEB-CHINH-01, R3 của specs/go-ma-theo-sheet-so-no.md: từ 1/12 runner giá bị mask, `details.json` đứng yên ở ngày tắt máy."""
+
+    def test_da_thoi_dung_sheet_so_no_thi_so_khong_con_bang_chi_tiet(self):
+        import v7_api_sheet
+        rows = [legacy(1, 12, "2026-03-01", "FAKU0000001", 12000000), legacy(2, 13, "2026-03-01", "", 31320000),
+                legacy(3, 14, "2026-03-01", "", 20000000), legacy(4, 15, "2026-03-01", "FAKU0000002", 0)]
+        ledger = {"legacy_rows": rows, "trips": [], "months": [{"month": "2026-03-01", "charges_vnd": "63320000"}]}
+        with tempfile.TemporaryDirectory() as folder:
+            path, marker = Path(folder) / "details.json", Path(folder) / "debt-sheet-off"
+            snapshots.write(snapshots.snapshot(rows_from_tabs(TABS), {"kind": "test"}), path)
+            with patch.object(v7_api_sheet, "DETAIL_SNAPSHOT_PATH", str(path)), patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+                # Chưa có file công tắc: bảng như cũ.
+                self.assertEqual(len(v7_api_sheet.detail_projection(None, ledger, "khach@test")["rows"]), 2)
+                marker.write_text("2026-12-01\n", encoding="utf-8")
+                self.assertEqual(v7_api_sheet.detail_projection(None, ledger, "khach@test"),
+                                 {"unavailable": True, "rows": [], "months": {}, "sheet_off": "2026-12-01"})
+
+
 class Project(unittest.TestCase):
     def setUp(self):
         self.snapshot = {"rows": rows_from_tabs(TABS)}
