@@ -1,3 +1,8 @@
+-- SỔ CŨ TRƯỚC V7 — lịch sử, không phải chính sách hiện hành. Role ledger_maker/ledger_checker và bước duyệt
+-- dưới đây trái V6-DB (19/10/2026): không tách người nhập/duyệt. Sổ khách thật chạy ở V7 (schema sokhach).
+-- File chỉ còn giữ vì tools/rehearse_v7_deploy.py dựng DB cũ giả từ nó để diễn tập triển khai V7 bên cạnh DB cũ;
+-- test đặc tả và job CI `postgres-ledger` của file này đã gỡ 28/11/2026.
+--
 -- Independent AR ledger. Run in a new, empty webdebit_ledger database.
 -- Historical replay belongs only in the opening import, never in new postings.
 \set ON_ERROR_STOP on

@@ -262,9 +262,8 @@ test("ARCH-01 bắt file ngoài tầng DB gọi psql", () => {
 test("ARCH-01 cho qua đúng các file tầng DB, và không tính chữ trong chú thích", () => {
   const found = check("ARCH-01", {
     "cong-no-web-handoff/web/v7_psql.py": "import subprocess\nCMD = ['psql', '-X']\n",
-    "cong-no-web-handoff/web/ledger_db.py": "CMD = ['psql', '-X', '-w']\n",
-    "cong-no-web-handoff/tools/pg_m1_report.py": "command = [psql, '-X']\n",
-    "cong-no-web-handoff/tools/test_pg_ledger_schema.py": "run(['psql', '-qAt'])\n",
+    "cong-no-web-handoff/tools/v7_backup.py": "command = ['psql', '-X', '-w']\n",
+    "cong-no-web-handoff/tools/pg_v7_harness.py": "run(['psql', '-qAt'])\n",
     "cong-no-web-handoff/tests/test_v7_ledger_api.py": "def test_psql_quoting(self):\n    pass\n",
     "cong-no-web-handoff/web/v7_ledger_api.py": "# Dữ liệu tới từ adapter, không gọi psql thẳng.\nfrom v7_psql import Psql\n",
   });

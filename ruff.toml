@@ -35,18 +35,7 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
-# Harness dựng/dỡ container Docker để đặc tả schema PostgreSQL. Hai ngoại lệ ở
-# đây là cố ý, không phải sơ suất:
-#   BLE001  bắt BaseException để container và volume luôn được dọn, kể cả khi
-#           người chạy bấm Ctrl+C giữa chừng.
-#   PLW0603 `global CONTAINER` để tên container sinh theo run-id đến được hàm
-#           dọn dẹp ở nhánh finally.
-"cong-no-web-handoff/tools/test_pg_ledger_schema.py" = ["BLE001", "PLW0603"]
-
-# Hai harness Docker còn lại, thêm 19/10/2026 khi nhập `main`. Cùng một lý do
-# với harness schema ở trên: dọn container và volume phải chạy được kể cả khi
-# bị ngắt giữa chừng, và tên container sinh theo run-id phải tới được nhánh
-# finally. Ghi riêng từng file chứ không dùng mẫu `test_pg_*.py`, để lần sau
-# thêm harness thì phải nêu lý do chứ không tự rơi vào ngoại lệ.
-"cong-no-web-handoff/tools/test_pg_versioned_approval.py" = ["BLE001"]
-"cong-no-web-handoff/tools/test_pg_m1_queries.py" = ["BLE001", "PLW0603"]
+# Hiện không file nào được miễn. Ba harness sổ cũ trước V7 từng miễn BLE001/PLW0603
+# (dọn container khi bị ngắt giữa chừng) đã gỡ 28/11/2026. Harness mới cần ngoại lệ
+# thì ghi riêng từng file kèm lý do, không dùng mẫu `test_pg_*.py`, để không file
+# nào tự rơi vào ngoại lệ.
