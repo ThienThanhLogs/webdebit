@@ -4,6 +4,7 @@ Vai trò của Claude: từ 29/10/2026 Claude làm hết — spec, backend, fron
 
 ## Harness cho Claude Code
 
+- Từ 29/11/2026 đóng băng tính năng mới ([`DONG-BANG-01`](docs/decisions/dong-bang-01.md)): chỉ sửa lỗi, việc cho ngày 1/12/2026 và các việc người dùng đã giao ngày 28/11. Trang, luồng, module, máy mới hay đổi quy tắc tiền phải chờ người dùng bỏ đóng băng; ca không rõ là lỗi hay tính năng thì hỏi trước.
 - Trước nhiệm vụ lớn, đọc [MAP.md](MAP.md). Chỉ đọc file trong `contexte/` liên quan nhiệm vụ. Mục tiêu và tiêu chí xong: [SPEC.md](SPEC.md); kế hoạch hiện tại: [PLAN.md](PLAN.md).
 - Đổi cấu trúc thư mục hoặc thành phần Harness thì cập nhật MAP.md cùng lúc.
 - Quyết định nghiệp vụ ổn định ghi ở `docs/decisions/<id>.md`, mục lục ở `docs/decisions.md` (nguồn sống duy nhất); `contexte/` chỉ giữ bối cảnh và con trỏ, không chép lại quyết định.

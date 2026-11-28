@@ -17,7 +17,9 @@ revision và môi trường, ghi ngày. Việc từng tuần ở [PLAN](../PLAN.
 
 ## Các mảng khác trên cùng web
 
-Trạng thái lấy theo nhật ký triển khai; dòng trạng thái trong vài file quyết định có thể chậm hơn nhật ký.
+Trạng thái lấy theo nhật ký triển khai; dòng trạng thái của các file quyết định đã đối chiếu với nhật ký ngày 28/11/2026
+(ThienThanhLogs/webdebit#698). Từ 29/11/2026 tính năng mới đóng băng ([`DONG-BANG-01`](decisions/dong-bang-01.md)): việc còn
+dở của các mảng dưới đây dừng tới khi người dùng bỏ đóng băng.
 
 | Mảng | Quyết định | Trạng thái 28/11/2026 |
 | --- | --- | --- |
