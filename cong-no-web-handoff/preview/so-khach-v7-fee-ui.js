@@ -314,6 +314,20 @@
   root.addEventListener('keydown', event => {
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('td.fee[role="button"]')) { event.preventDefault(); event.target.click(); }
   });
+  // Như ô Đơn giá (GIA-O-01 A): đứng ở ô cột riêng gõ một chữ số (hoặc dấu trừ: Giảm trừ nhận số âm) là mở ô với đúng ký tự đó,
+  // thay số cũ; Enter vẫn mở với số đang có. Đi đúng đường bấm chuột (click → openOwn): ô bị chặn thì báo như bấm, lệnh ghi
+  // "đặt loại = số" không đổi. Ô Khác mở khung nhiều dòng nên không mở bằng phím gõ (diễn tập đường nhập tiền 29/11/2026).
+  root.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || !/^[0-9-]$/.test(event.key)) return;
+    const cell = event.target;
+    if (!cell.matches?.('td.fee.own.fee-edit[data-fee-type]') || cell.querySelector('input')) return;
+    event.preventDefault();
+    cell.click();
+    const input = cell.querySelector('input.fee-own-input');
+    if (!input) return;
+    input.value = event.key;
+    input.setSelectionRange(1, 1);
+  });
 
   // ---- Cài đặt loại phụ phí ----
   function usedHere(typeId) {

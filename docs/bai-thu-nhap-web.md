@@ -52,7 +52,7 @@ Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, 
 
 ## Bài 4 — Phụ phí
 
-1. **Gõ một ô:** bấm ô ở cột phụ phí riêng (nâng, hạ, lưu bãi…), gõ số, Enter. Ô phụ phí phải bấm mới mở ô nhập; khác ô giá, đứng ở ô rồi gõ số thì chưa có gì xảy ra.
+1. **Gõ một ô:** bấm ô ở cột phụ phí riêng (nâng, hạ, lưu bãi…), gõ số, Enter. Như ô giá, đứng ở ô rồi gõ số (Giảm trừ thì gõ dấu trừ trước) là mở ô với số đó. Ô **Khác** gồm nhiều khoản: Enter hoặc bấm để mở khung, chọn loại, gõ số, bấm Thêm.
 2. **Dán cả cột phụ phí:** như bài 3, đứng ở ô phụ phí của chuyến đầu, Ctrl+V. Khung xem lại hiện nợ trước → sau; ô nào ngoài khoảng 10 nghìn tới 100 triệu đồng thì có cờ "nghi sai đơn vị", đọc kỹ trước khi ghi. Giảm trừ là số âm.
 3. Chuyến chưa có giá thì phụ phí ghi được nhưng chưa cộng vào nợ; khung nói rõ.
 
