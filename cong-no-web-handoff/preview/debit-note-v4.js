@@ -138,17 +138,34 @@ const DebitNoteV4 = (() => {
 
   // Số một dòng góp vào Total: Amount của sổ; dòng chưa có giá (Amount trống) góp các ô phí đang in (12/11/2026: Total cộng mọi ô in ra).
   const rowTotal = row => row.amount ?? sum(Object.values(row.cells).filter(value => value !== null));
-  // Ô in ở một cột phí: ô Unit price của phí lẻ và của chuyến chưa có giá để trống, ô phí không có thì in "–" (0).
-  const cellValue = (row, code) => row.cells[code] ?? (code === 'LUMP_SUM' && (row.feeOnly || row.amount === null || row.missingPrice) ? null : 0n);
+  // Ô in ở một cột phí: ô Unit price (và VAT) của phí lẻ và của chuyến chưa có giá để trống, ô phí không có thì in "–" (0).
+  const cellValue = (row, code) => row.cells[code] ?? ((code === 'LUMP_SUM' || code === 'VAT') && (row.feeOnly || row.amount === null || row.missingPrice) ? null : 0n);
+
+  // ---- VAT 8% (VAT-DEBIT-01, người dùng 29/11/2026) ----
+  // Người xuất chọn ở hộp: không VAT | 'price' (8% × Unit price) | 'row' (8% × cả dòng: giá + phí). VAT làm tròn tới đồng ở
+  // từng dòng (nửa lên, số âm đối xứng), là một cột trước Amount; Amount và Total đã gồm VAT. Dòng chưa có giá: ô VAT trống.
+  const VAT_RATE = 8n;
+  const VAT_BASES = ['price', 'row'];
+  const vatOf = base => (base < 0n ? -1n : 1n) * ((((base < 0n ? -base : base) * VAT_RATE) + 50n) / 100n);
+  function addVat(rows, base) {
+    return rows.map(row => {
+      if (row.amount === null) return { ...row, cells: { ...row.cells, VAT: null } };
+      const vat = vatOf(base === 'price' ? row.cells.LUMP_SUM ?? 0n : row.amount);
+      return { ...row, cells: { ...row.cells, VAT: vat }, amount: row.amount + vat };
+    });
+  }
 
   // Phần chung: xếp dòng, đánh số, chọn cột (cột trong always luôn hiện; cột phí khác có ô khác 0 trên cả chứng từ mới hiện), cộng Total.
-  function assemble({ rows, codes, always = ['LUMP_SUM'], config, monthKey, form }) {
+  function assemble({ rows: source, codes: baseCodes, always: baseAlways = ['LUMP_SUM'], config, monthKey, form }) {
+    const vat = VAT_BASES.includes(form.vat) ? form.vat : null;
+    const rows = vat ? addVat(source, vat) : source;
+    const codes = vat ? [...baseCodes, 'VAT'] : baseCodes, always = vat ? [...baseAlways, 'VAT'] : baseAlways;
     const key = row => row.date ?? '9999-99-99';
     const containers = rows.filter(row => !row.feeOnly).sort((a, b) => key(a).localeCompare(key(b)) || a.container.localeCompare(b.container));
     const extras = rows.filter(row => row.feeOnly).sort((a, b) => key(a).localeCompare(key(b)));
     const ordered = [...containers.map((row, index) => ({ ...row, no: index + 1 })), ...extras.map(row => ({ ...row, no: null }))];
     const used = codes.filter(code => always.includes(code) || ordered.some(row => row.cells[code] != null && row.cells[code] !== 0n));
-    const columns = used.map(code => feeLabel(config, code));
+    const columns = used.map(code => code === 'VAT' ? { code, en: `VAT ${VAT_RATE}%`, cn: '增值税', width: 84 } : feeLabel(config, code));
     const columnTotal = code => sum(ordered.map(row => row.cells[code] ?? 0n));
     const customer = form.customer ?? {};
     const company = config?.company ?? {}, payment = config?.payment ?? {};
@@ -162,7 +179,8 @@ const DebitNoteV4 = (() => {
       customer: { nameEn: latin(customer.nameEn), nameZh: String(customer.nameZh ?? '').trim(), legal: latin(customer.legal) },
       showPlaceCn: config?.show_place_cn === true,
       // ACCOUNT STATUS tùy chọn (người dùng 12/11/2026: người xuất muốn thì tích). Không truyền thì in như trước.
-      showAccount: form.accountStatus !== false,
+      // Sổ web chưa cộng VAT: có VAT thì số của sổ không khớp chứng từ, nên không in khối này (VAT-DEBIT-01).
+      showAccount: form.accountStatus !== false && !vat, vat,
       columns, rows: ordered,
       total: { cells: Object.fromEntries(used.map(code => [code, columnTotal(code)])), amount: sum(ordered.map(rowTotal)),
         count: containers.length },
