@@ -4,6 +4,7 @@
 | --- | --- |
 | [Vận hành](van-hanh.md) | Đọc đầu tiên khi phải trông hệ thống: cái gì chạy ở đâu trên `hao`, ai biết khi nó dừng, cách dừng mọi máy ghi tiền |
 | [Sổ tay bảo trì](so-tay-bao-tri.md) | Cho người nhận dự án (bàn giao 29/11/2026), làm tiếp bằng tay hay bằng Claude Code: kiến trúc một trang, cách làm việc hay gặp, bẫy đã gặp, thứ ngoài repo phải xin chủ dự án |
+| [Ngày 1/12: tắt máy theo Sheet](tat-may-theo-sheet-ngay-1-12.md) | Từng lệnh cho agent (Codex) hoặc người chạy ngày 1/12/2026: kiểm trước, 7 bước, kiểm sau, lùi lại, ghi nhật ký |
 | [Roadmap](roadmap.md) | Các mốc của sổ nợ và trạng thái từng mảng khác trên web |
 | [Dựng lại `hao`](rebuild-hao.md) | Dựng lại máy từ bản sao lưu; mất bao nhiêu dữ liệu và bao lâu, theo số đo diễn tập |
 | [Nghiệp vụ](business-rules.md) | Quy tắc đã xác nhận và bất biến |
