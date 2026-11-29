@@ -45,6 +45,12 @@ test('gộp hai máy: mỗi máy một cột đỏ/lượt, ô có dấu | khôn
   assert.match(renderMerged([one('ubuntu', 0)]), /Không ca nào đỏ ở máy nào\./);
 });
 
+test('ô có sẵn dấu \\ trước | (đường dẫn Windows, regex trong lỗi): \\ nhân đôi rồi mới thoát |, không mất dấu \\', () => {
+  const result = { label: 'windows', rounds: 2, perRound: [{ round: 1, exit: 1, tests: 1, fails: [] }],
+    table: [{ file: 'x.js', name: 'ca C:\\tmp\\| lạ', count: 1, error: 'khớp /a\\|b/' }], retryTable: [] };
+  assert.ok(renderMarkdown(result).includes('| ca C:\\\\tmp\\\\\\| lạ | x.js | 1/2 | khớp /a\\\\\\|b/ |'));
+});
+
 test('chạy thật một lượt trên file mẫu: thoát mã 1, summary.json có đúng ca đỏ và đúng file dù test() khai qua file khác', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaky-repeat-'));
   try {
