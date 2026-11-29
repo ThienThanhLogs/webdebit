@@ -28,4 +28,4 @@ khi có VAT do Claude chọn theo [`CLAUDE-ALL-01`](claude-all-01.md) cho tới 
 
 CÒN MỞ: người dùng muốn **sổ web cũng cộng VAT** (khi hỏi về ACCOUNT STATUS). Đây là đổi quy tắc tiền ở DB và đường ghi tiền,
 cần spec riêng trước khi làm: VAT gắn theo khách hay theo chuyến, từ tháng nào, phiếu thu đã ghi xử lý ra sao. Khi sổ đã cộng
-VAT thì bỏ khóa ACCOUNT STATUS ở điểm 4.
+VAT thì bỏ khóa ACCOUNT STATUS ở điểm 4. Spec đề xuất: [`specs/v7-so-vat.md`](../../specs/v7-so-vat.md).
