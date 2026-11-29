@@ -176,10 +176,11 @@ Chạy trước khi dựng PDF. Phép nào sai thì không xuất, báo lỗi n�
 
 - Người thụ hưởng là công ty đang ghi trên mẫu (khác HTH) hay HTH.
 - Tài khoản ghi `USD Account` trong khi số tiền là VND.
-- Các ô đang để `[...]`: Issue date, Tax ID, Phone, tên pháp lý và địa chỉ khách, người liên hệ.
+- Các ô đang để `[...]`: Tax ID, Phone, tên pháp lý và địa chỉ khách, người liên hệ. (Issue date và số debit note đã chốt
+  29/11/2026 theo [VAT-DEBIT-01](../decisions/vat-debit-01.md).)
 - Địa chỉ HTH (có thể đã đổi đơn vị hành chính sau 01/07/2025).
 - Tên phí tiếng Trung (`单价`, `早装产生费用`, `拼柜` có thể đổi thành `包干价`, `堆存费`, `拖车费`). Giữ tên hiện tại.
-- Chưa đưa vào mẫu: hạn thanh toán (Due date), số tiền bằng chữ, câu về VAT.
+- Chưa đưa vào mẫu: hạn thanh toán (Due date), số tiền bằng chữ. Cột VAT 8% tùy chọn theo [VAT-DEBIT-01](../decisions/vat-debit-01.md).
 
 Đưa thông tin công ty, thông tin ngân hàng và nhãn phí (Anh/Trung) vào **cấu hình**, không viết cứng trong template, để team sửa được mà không cần sửa code.
 

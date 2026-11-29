@@ -375,3 +375,48 @@ test('ACCOUNT STATUS tùy chọn (người dùng 12/11/2026): không tích thì 
   for (const label of ['ACCOUNT STATUS', 'Opening balance · 期初余额', 'For reference only']) assert.ok(!sheet.find(label), label);
   assert.ok(sheet.find('Debit Note HTH-2611-001 · Billing queries 账单查询: hth.logs@gmail.com'));
 });
+
+test('VAT 8% (VAT-DEBIT-01): cột VAT trước Amount, tính trên Unit price hoặc cả dòng, tròn từng dòng, Amount gồm VAT, không in ACCOUNT STATUS', () => {
+  const withVat = (vat, data = ledger()) => v4.fromLedger(data, '2026-11', { model, feeTypes, feeColumnIds: [2, 1], config,
+    form: { number: 'HTH-2611-001', issueDate: '2026-11-30', customer: { nameEn: 'SAMPLE' }, accountStatus: true, vat } });
+  assert.ok(!build().columns.some(column => column.code === 'VAT'));   // không chọn thì như trước
+  const price = withVat('price');
+  assert.deepEqual(price.columns.slice(-2).map(column => `${column.en} ${column.cn}`), ['Other fees 其他费用', 'VAT 8% 增值税']);
+  // Trên Unit price: phí không chịu VAT, dòng phí lẻ VAT 0.
+  assert.deepEqual(price.rows.map(row => [row.cells.VAT, row.amount]), [[4800000n, 64800000n], [6400000n, 88400000n], [5600000n, 80600000n], [0n, 300000n]]);
+  assert.equal(price.total.cells.VAT, 16800000n);
+  assert.equal(price.total.amount, 234100000n);
+  assert.equal(price.showAccount, false);
+  assert.deepEqual(blocks(price), []);
+  // Trên cả dòng: giá + phí.
+  const row = withVat('row');
+  assert.deepEqual(row.rows.map(item => item.cells.VAT), [4800000n, 6560000n, 6000000n, 24000n]);
+  assert.equal(row.total.amount, 217300000n + 17384000n);
+  assert.deepEqual(blocks(row), []);
+  // Tròn tới đồng ở từng dòng, nửa lên: 8% × 60.000.007 = 4.800.000,56 → 4.800.001.
+  const odd = ledger();
+  Object.assign(odd.legacy_rows[0], { source_total_vnd: '60000007' });
+  odd.legacy_rows[0].display.unit_price = '60000007';
+  assert.equal(withVat('price', odd).rows[0].cells.VAT, 4800001n);
+  // Chuyến chưa có giá: ô VAT trống như Unit price và Amount.
+  const missing = ledger();
+  missing.legacy_rows[0].display.flags = ['MISSING_PRICE'];
+  const blank = withVat('row', missing).rows[0];
+  assert.equal(blank.amount, null);
+  assert.equal(v4.money(v4.cellValue(blank, 'VAT')), '');
+  // Bản in và Excel có cột VAT, không có ACCOUNT STATUS.
+  const html = v4.pageHtml(price, 'single', price.rows, 1, 1);
+  assert.match(html, /VAT 8%/);
+  assert.doesNotMatch(html, /ACCOUNT STATUS/);
+  const xlsx = require('./debit-note-v4-xlsx.js');
+  const sheet = readSheet(unzip(xlsx.xlsx(price))['xl/worksheets/sheet1.xml']);
+  assert.ok(sheet.find('VAT 8%\n增值税'));
+  assert.ok(!sheet.find('ACCOUNT STATUS'));
+});
+
+test('Số debit note (VAT-DEBIT-01): đuôi là số cuối tên sổ, không có số thì 001', () => {
+  assert.equal(model.suggestNumber('HTH', '2026-11', 'DUONG BO KHACH 324'), 'HTH-2611-324');
+  assert.equal(model.suggestNumber('HTH', '2026-11', 'KHACH 7 '), 'HTH-2611-007');
+  assert.equal(model.suggestNumber('HTH', '2026-11', 'KHACH A'), 'HTH-2611-001');
+  assert.equal(model.suggestNumber('HTH', '2026-11'), 'HTH-2611-001');
+});

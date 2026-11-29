@@ -95,7 +95,7 @@ Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm c
 4. Nút chính **Tải Excel**; trên điện thoại (dưới 760px) là **Gửi Excel**: trình duyệt hỗ trợ chia sẻ file thì mở khung chia sẻ của máy (chọn Zalo/WeChat), không thì tải về. Nút phụ **PDF** mở hộp in như trước.
 5. Xuất xong: cột trái hiện tên file, lời nhắn hai thứ tiếng (Việt, Trung) với tháng, số container, tổng tiền, nút **Copy lời nhắn** và **Sửa lại**.
 6. **Không có ô xác nhận, không chặn theo dữ liệu**: bảng có gì xuất nấy. Chuyến chưa có giá in ô Unit price và Amount trống; dòng Total cộng mọi ô đang in. Chỉ chặn khi không có chuyến, không đọc được cấu hình, hoặc phép kiểm cộng của chính chứng từ sai (lỗi code).
-7. Bỏ khỏi hộp: số debit note và ngày phát hành (giữ gợi ý `HTH-yymm-001`, ngày trống in `[Issue date]` như trước), tên khách Latin/Trung (lấy tên sổ hoặc giá trị đã nhớ), danh sách Chặn/Cảnh báo/Lưu ý.
+7. Bỏ khỏi hộp: số debit note và ngày phát hành (số theo gợi ý; từ 29/11/2026 theo [VAT-DEBIT-01](../docs/decisions/vat-debit-01.md) đuôi số là số cuối tên sổ, không có thì `001`, và ngày phát hành là ngày xuất theo giờ VN; hộp có thêm ô chọn VAT 8%), tên khách Latin/Trung (lấy tên sổ hoặc giá trị đã nhớ), danh sách Chặn/Cảnh báo/Lưu ý.
 
 ### Đối chiếu dữ liệu
 

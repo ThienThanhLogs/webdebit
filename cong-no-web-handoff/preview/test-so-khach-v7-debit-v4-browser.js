@@ -6,7 +6,9 @@ const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { withPage, settled } = require('./so-khach-v7-browser-world');
+const { withPage, settled, clock } = require('./so-khach-v7-browser-world');
+const v4 = require('./debit-note-v4.js');
+const today = v4.dateText(clock);   // ngày phát hành = ngày xuất, giờ VN (VAT-DEBIT-01)
 
 const config = { ...JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'debit-note-config.default.json'), 'utf8')), template: 'v4' };
 // Đủ giá cho cả tháng 9: dòng sổ gốc OLDU0000001 có giá 40.000.000, số container đúng ISO 6346.
@@ -55,7 +57,7 @@ test('Debit note v4: bảng có gì xuất nấy — chuyến chưa có giá kh�
   assert.doesNotMatch(row, /\d{1,3}(,\d{3})+/);   // Unit price và Amount trống, không in 0
   assert.match(row, /Noi D(\n–){8}$/);             // bảy cột phí luôn in (DEBIT-NOTE-04) + Other fees, đều "–" (không có phí)
   assert.match(await view.locator('[data-total]').innerText(), /140,000,000(\s+–){7}\s+3,000,000\s+143,000,000/);
-  assert.match(await view.locator('[data-blk="INFO"]').innerText(), /HTH-2609-001[\s\S]*\[Issue date\]/);   // số theo gợi ý, ngày chưa chốt
+  assert.match(await view.locator('[data-blk="INFO"]').innerText(), new RegExp(`HTH-2609-001[\\s\\S]*${today}`));   // tên sổ không tận cùng bằng số: đuôi 001
   // Tiêu đề "DEBIT-tên sổ-tháng" (27/11/2026): tên sổ trên web bỏ dấu, chữ hoa.
   assert.equal(await view.locator('[data-title]').first().textContent(), 'DEBIT-KHACH THU SUA-SEP');
   assert.equal(await dialog.locator('.dn4-month').inputValue(), '2026-09');
@@ -90,7 +92,7 @@ test('Debit note v4: đủ giá; In PDF dựng trang A4 ngang; ACCOUNT STATUS t�
   assert.equal(await dialog.locator('[name="accountStatus"]').isChecked(), false);
   assert.doesNotMatch(await view.locator('[data-blk="BOTTOM"]').innerText(), /ACCOUNT STATUS/);
   await dialog.locator('[name="accountStatus"]').check();
-  assert.match(await view.locator('[data-blk="BOTTOM"]').innerText(), /\[Beneficiary\][\s\S]*ACCOUNT STATUS[\s\S]*This debit note · 本期账单\s+\[Issue date\]\s+183,000,000/);
+  assert.match(await view.locator('[data-blk="BOTTOM"]').innerText(), /\[Beneficiary\][\s\S]*ACCOUNT STATUS[\s\S]*This debit note · 本期账单\s+\d{2} [A-Z][a-z]{2} \d{4}\s+183,000,000/);
   assert.doesNotMatch(await view.locator('[data-page]').innerText(), /[À-ỹ]/u);
   await page.evaluate(() => {
     window.__printed = 0;
@@ -107,6 +109,23 @@ test('Debit note v4: đủ giá; In PDF dựng trang A4 ngang; ACCOUNT STATUS t�
   await dialog.locator('.debit-close').click();
   await page.locator('#thang-2026-09 .debit-open').click();
   assert.equal(await dialog.locator('[name="accountStatus"]').isChecked(), true);   // nhớ theo sổ
+  // VAT 8% (VAT-DEBIT-01): chọn mức thì có cột VAT trước Amount, Amount gồm VAT; ACCOUNT STATUS tắt và khóa; nhớ theo sổ.
+  assert.equal(await dialog.locator('[name="vat"]').inputValue(), '');
+  await dialog.locator('[name="vat"]').selectOption('price');
+  assert.equal(await dialog.locator('[name="accountStatus"]').isChecked(), false);
+  assert.equal(await dialog.locator('[name="accountStatus"]').isDisabled(), true);
+  assert.equal(await dialog.locator('.debit-status').innerText(), '3 container · 197.400.000 đ');
+  const vatHead = await view.locator('[data-reftop] > span > span:first-child').allInnerTexts();
+  assert.deepEqual(vatHead.slice(-3), ['Other fees', 'VAT 8%', 'Amount']);
+  assert.match(await view.locator('[data-total]').innerText(), /180,000,000(\s+–){7}\s+3,000,000\s+14,400,000\s+197,400,000/);
+  assert.doesNotMatch(await view.locator('[data-blk="BOTTOM"]').innerText(), /ACCOUNT STATUS/);
+  await dialog.locator('[name="vat"]').selectOption('row');
+  assert.equal(await dialog.locator('.debit-status').innerText(), '3 container · 197.640.000 đ');
+  await dialog.locator('.debit-close').click();
+  await page.locator('#thang-2026-09 .debit-open').click();
+  assert.equal(await dialog.locator('[name="vat"]').inputValue(), 'row');   // nhớ theo sổ
+  await dialog.locator('[name="vat"]').selectOption('');
+  assert.equal(await dialog.locator('[name="accountStatus"]').isChecked(), true);   // bỏ VAT thì lựa chọn cũ trở lại
   await dialog.locator('.debit-close').click();
 
   await page.goto(page.url().replace(/&debit=v4|$/, '&debit=v3'));

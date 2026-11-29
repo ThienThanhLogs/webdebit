@@ -1109,7 +1109,9 @@ const SoKhachV7Model = (() => {
     return out;
   }
   // Số debit note gợi ý: <mã bên phát hành>-<yymm của kỳ>-001 (CÒN MỞ: quy tắc đánh số chính thức).
-  const suggestNumber = (code, monthKey) => `${code}-${monthKey.slice(2, 4)}${monthKey.slice(5, 7)}-001`;
+  // Đuôi số debit = số cuối tên sổ ("... 324" → HTH-2611-324, VAT-DEBIT-01); tên sổ không tận cùng bằng số thì 001.
+  const suggestNumber = (code, monthKey, book = '') =>
+    `${code}-${monthKey.slice(2, 4)}${monthKey.slice(5, 7)}-${(/(\d+)\s*$/.exec(String(book))?.[1] ?? '1').padStart(3, '0')}`;
 
   function parseOutgoingOffsets(list) {
     if (!Array.isArray(list)) throw new Error("Invalid outgoing offsets");
