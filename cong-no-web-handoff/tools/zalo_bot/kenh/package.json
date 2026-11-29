@@ -9,6 +9,6 @@
     "node": ">=18"
   },
   "dependencies": {
-    "zca-js": "2.3.0"
+    "zca-js": "2.4.0"
   }
 }
