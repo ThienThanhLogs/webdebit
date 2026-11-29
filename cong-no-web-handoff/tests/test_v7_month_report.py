@@ -140,6 +140,78 @@ class MonthReportTests(unittest.TestCase):
                 self.assertIn(name, api.ASSETS)
 
 
+# R2 của specs/go-ma-theo-sheet-so-no.md: báo cáo sổ web ↔ booking (đã thôi Sheet sổ nợ). Dòng chuyến web mang mã sổ.
+def web_row(cont, status, date=None, booking=None, book=1, tab="KHACH A"):
+    return {**row(tab, cont, status, date=date, booking=booking, line=f"trip:{cont[-1]}"), "customer_id": book}
+
+
+WEB_OCTOBER = [
+    web_row("AAAU1000001", "khop", date="2026-10-03", booking="2026-10-03"),
+    web_row("AAAU1000002", "lech_ngay", date="2026-10-20", booking="2026-10-05"),     # web ghi lệch 15 ngày
+    web_row("AAAU1000003", "khong_booking", date="2026-10-10"),
+    web_row("AAAU1000004", "khop", date="2026-10-12", booking="2026-10-12"),          # chuyến web xóa sau lượt so
+    web_row("DDDU1000008", "khong_ngay"),
+    row(None, "BBBU1000005", "thieu", booking="2026-10-21", line=None),               # không sổ nào có
+    row("KHACH A", "CCCU1000006", "thieu", booking="2026-10-22", line=None),          # web ghi sau lượt so
+]
+WEB_FILE = {**FILE, "compare": "web", "months": {"2026-10": WEB_OCTOBER}}
+WEB_NOW = {"books": WEB["books"],
+           "trips": [{"customer_id": 1, "date": "2026-10-03", "container": "AAAU1000001", "source": "web"},
+                     {"customer_id": 1, "date": "2026-10-20", "container": "AAAU1000002", "source": "web"},
+                     {"customer_id": 1, "date": "2026-10-10", "container": "AAAU1000003", "source": "legacy"},
+                     {"customer_id": 1, "date": "2026-10-22", "container": "CCCU1000006", "source": "web"},
+                     {"customer_id": 3, "date": "2026-10-15", "container": "FFFU1000007", "source": "web"}]}
+
+
+class WebModeTests(unittest.TestCase):
+    """Đã thôi Sheet sổ nợ (WEB-CHINH-01): chỉ so booking với sổ web."""
+
+    setUp, write, request = MonthReportTests.setUp, MonthReportTests.write, MonthReportTests.request
+
+    def test_file_follows_the_debt_sheet_switch(self):
+        marker = self.dir / "debt-sheet-off"
+        with mock.patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+            self.assertEqual(report.path(), self.dir / "booking-report.json", "chưa thôi Sheet: như cũ")
+            marker.write_text("2026-12-01\n", encoding="utf-8")
+            self.assertEqual(report.path(), self.dir / "booking-report-web.json")
+
+    def test_counts_booking_against_the_web_only(self):
+        body = report.build("2026-10", json.loads(json.dumps(WEB_FILE)), WEB_NOW, NOW)
+        self.assertEqual((body["state"], body["compare"]), ("ok", "web"))
+        people = {item["name"] or item["owner"]: item for item in body["customers"]}
+        a = people["KHACH A"]
+        status = {r["cont"]: (r["status"], (r.get("web") or {}).get("date")) for r in a["rows"]}
+        self.assertEqual(status["AAAU1000002"], ("lech_ngay", "2026-10-20"), "chuyến web lệch ngày lấy lại theo chính ngày web")
+        self.assertEqual(status["AAAU1000004"], ("khop", None), "chuyến web xóa sau lượt so: web chưa có")
+        self.assertEqual(status["CCCU1000006"], ("thieu", "2026-10-22"), "chuyến booking web vừa ghi sau lượt so")
+        self.assertEqual((a["book_id"], a["booking"], a["sheet"], a["web"], a["web_chua"]), (1, 4, None, 4, 1))
+        self.assertEqual(a["issues"], 4, "web chưa có, booking không có, lệch ngày, không ngày")
+        c = people["KHACH C"]
+        self.assertEqual((c["chi_web"], c["issues"]), (1, 0), "chuyến web ghi sau lượt so chỉ chờ lượt sau, không là cần xem")
+        self.assertEqual((people["CHU HANG"]["web_chua"], people["CHU HANG"]["issues"]), (1, 1))
+        total = body["totals"]["ALL"]
+        self.assertEqual((total["booking"], total["sheet"], total["web"], total["web_chua"]), (5, None, 5, 2))
+        self.assertNotIn("compare", report.build("2026-10", json.loads(json.dumps(FILE)), WEB, NOW), "báo cáo Sheet không đổi")
+
+    def test_late_web_date_is_a_date_gap_not_a_missing_trip(self):
+        rows = [web_row("LATU1000009", "lech_ngay", date="2026-11-10", booking="2026-10-30")]   # web ghi sang tháng sau 11 ngày
+        body = report.build("2026-10", {**WEB_FILE, "months": {"2026-10": rows}}, {"books": WEB["books"], "trips": []}, NOW)
+        a = body["customers"][0]
+        self.assertEqual((a["lech_ngay"], a["web_chua"], a["issues"]), (1, 0, 1), "chỉ đếm một lần, là lệch ngày")
+        self.assertEqual(missing.missing_rows(body), [], "danh sách web chưa có cùng luật với bảng tổng")
+
+    def test_route_reads_the_web_report_once_the_sheet_is_off(self):
+        self.write()
+        (self.dir / "booking-report-web.json").write_text(json.dumps(WEB_FILE, ensure_ascii=False), encoding="utf-8")
+        marker = self.dir / "debt-sheet-off"
+        with mock.patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+            _, body, _ = self.request("/api/v7/report/month?month=2026-10", WEB_NOW)
+            self.assertEqual((body.get("compare"), body["totals"]["ALL"]["sheet"]), (None, 3), "chưa thôi Sheet: đọc báo cáo Sheet")
+            marker.write_text("2026-12-01\n", encoding="utf-8")
+            _, body, _ = self.request("/api/v7/report/month?month=2026-10", WEB_NOW)
+            self.assertEqual((body["compare"], body["totals"]["ALL"]["web_chua"]), ("web", 2))
+
+
 # BAO-CAO-THANG-02: dữ liệu giả cho MissingReasonTests.
 MISS_ROWS = [row("KHACH A", "REUS1000001", "thieu", booking="2026-11-04"), row("KHACH A", "NOBK1000002", "thieu", booking="2026-11-05"),
              row("KHACH A", "MISM1000003", "thieu", booking="2026-11-06"), row("KHACH A", "NEWT1000004", "thieu", booking="2026-11-07"),

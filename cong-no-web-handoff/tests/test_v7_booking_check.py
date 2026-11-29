@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from collections import defaultdict
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -387,6 +388,42 @@ class WebCheckTests(unittest.TestCase):
         with self.assertRaises(job.CheckError) as caught:
             self.evaluate([book(1, "A", [target("OLDU5555555", "2025-06-10")])])
         self.assertEqual(caught.exception.code, "WEB_EMPTY")
+
+    def test_month_report_compares_booking_with_the_web_only(self):
+        """R2 của specs/go-ma-theo-sheet-so-no.md: Báo cáo tháng sau khi thôi Sheet sổ nợ, từ cùng lần ghép với `evaluate_web`."""
+        books = [*BOOKS, book(4, "C", [target("CCCU2000001", "2026-04-02", price=40_000_000), target("CCCU2000001", "2026-04-12", ident=2)])]
+        result, report = job.evaluate_web_report(books, self.snapshot("snapshot.json", [*SEA, sea("CCCU2000001", "2026-04-02", owner="C")]),
+                                                 self.snapshot("road.json", ROAD), NOW)
+        self.assertEqual((report["compare"], report["start"], report["end"], report["checked_at"]),
+                         ("web", "2025-12", "2026-11", result["checked_at"]))
+        rows = [row for month in report["months"].values() for row in month]
+        by = defaultdict(set)
+        for row in rows:
+            by[row["cont"]].add(row["status"])
+        self.assertEqual(by["DUPU1111111"], {"khop", "khong_booking"}, "hai sổ cùng tính một chuyến: một ghép, một booking không có")
+        self.assertEqual((by["GANU2222222"], by["OTHU8888888"], by["BBBU1212121"], by["ROAU6666666"]), ({"khop"},) * 4)
+        self.assertEqual((by["NONU4444444"], by["BEFU0000000"]), ({"khong_booking"},) * 2)
+        self.assertEqual(by["ROBU7777777"], {"khop"}, "dòng web không ngày ghép chuyến booking cùng tháng")
+        self.assertEqual(by["CCCU2000001"], {"khop", "khong_booking"}, "chuyến web chưa giá vẫn là chuyến, không thành bản chép 0đ")
+        self.assertNotIn("chep", {row["status"] for row in rows})
+        self.assertEqual({row["cont"] for row in rows if row["status"] == "thieu"},
+                         {"MISU9999999", "QQQU1313131", "NEWU1515151", "ROCU7777777"})
+        self.assertTrue(all(row["customer_id"] in (1, 2, 3, 4) for row in rows if row["status"] != "thieu"), "dòng web mang mã sổ")
+        self.assertTrue(all("customer_id" not in row for row in rows if row["status"] == "thieu"))
+        self.assertEqual(report["before_book"], {"2025-12": 1}, "chuyến booking trước tháng đầu của sổ: trong số dư đầu kỳ, chỉ đếm")
+
+    def test_run_writes_the_web_month_report_and_keeps_it_when_a_run_fails(self):
+        sea_path, road_path = self.snapshot("snapshot.json", SEA), self.snapshot("road.json", ROAD)
+        report = job.web_report_path(self.out)
+        with mock.patch("sys.stderr"):
+            job.run_web_safely(BOOKS, self.out, sea_path, road_path, NOW)
+            good = report.read_text(encoding="utf-8")
+            self.assertEqual(job.run_web_safely(None, self.out, sea_path, road_path, NOW + dt.timedelta(hours=1))["error"], "TypeError")
+        self.assertEqual(report.read_text(encoding="utf-8"), good, "lượt lỗi giữ nguyên báo cáo của lượt đạt trước")
+        self.assertEqual((report.name, json.loads(good)["compare"]), ("booking-report-web.json", "web"))
+        self.assertEqual(job.web_report_path(Path("/x/booking-web.json")), Path("/x/booking-report-web.json"))
+        if os.name == "posix":
+            self.assertEqual(report.stat().st_mode & 0o777, 0o600)
 
     def test_run_never_raises_and_keeps_the_last_good_result(self):
         sea_path, road_path = self.snapshot("snapshot.json", SEA), self.snapshot("road.json", ROAD)
