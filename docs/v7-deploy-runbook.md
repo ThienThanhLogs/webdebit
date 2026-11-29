@@ -2971,6 +2971,9 @@ không thay đổi backend hoặc bốn test ngoài phạm vi để né lỗi im
 
 ## Tắt máy theo Sheet sổ nợ ngày 1/12/2026 (WEB-CHINH-01) — CHƯA CHẠY
 
+Bản để agent hoặc người chạy một mạch, lệnh đối chiếu cấu hình thật ngày 29/11/2026, bước 7 kiểm theo Lịch sử thay vì so số dư:
+[tat-may-theo-sheet-ngay-1-12.md](tat-may-theo-sheet-ngay-1-12.md). Ngày 1/12 chạy theo bản đó.
+
 Theo [`WEB-CHINH-01`](decisions/web-chinh-01.md): từ 1/12/2026 người nhập thôi gõ Sheet sổ nợ "2026 debit", web là sổ chính thức. Mục này tắt mọi đường đọc Sheet sổ nợ, **giữ** mọi đường đọc CHAU_HAO (chuyến biển `CONT_NGUON`, chuyến bộ `CONT_BO`, bảng PS của bộ lập bill): đó là nguồn nghiệp vụ, không phải sổ nợ. Chạy **sau** lượt đối soát cuối cùng có giá trị (lượt 22:05 ngày 30/11, hoặc lượt đối soát cuối tháng 11 nếu người dùng chọn giờ khác), trước 07:05 ngày 1/12. Không đổi DB, không đổi release. Nhật ký mới trong `deploys/`.
 
 | Thứ | Đọc từ | Ngày 1/12 |
