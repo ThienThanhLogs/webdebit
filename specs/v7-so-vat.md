@@ -1,8 +1,8 @@
 # Sổ web cộng VAT
 
-Trạng thái: ĐỀ XUẤT (Claude, 30/11/2026). Người dùng muốn sổ web cũng cộng VAT (chat 29/11/2026, khi chốt
-[`VAT-DEBIT-01`](../docs/decisions/vat-debit-01.md)). Đây là đổi quy tắc tiền: chưa code cho tới khi người dùng trả lời
-mục [Câu hỏi cần chốt](#câu-hỏi-cần-chốt) và bỏ đóng băng ([`DONG-BANG-01`](../docs/decisions/dong-bang-01.md)) cho việc này.
+Trạng thái: ĐÃ CHỐT hướng làm theo [`VAT-SO-01`](../docs/decisions/vat-so-01.md) (Claude chọn theo ủy quyền của người
+dùng, 30/11/2026), từ yêu cầu "sổ web cũng cộng VAT" khi chốt [`VAT-DEBIT-01`](../docs/decisions/vat-debit-01.md). Chưa code;
+triển khai lên `hao` sau ngày 1/12/2026.
 
 ## Người dùng và luồng
 
@@ -43,7 +43,7 @@ và debit note bằng nhau tới từng đồng; sổ không bật thì không �
    thay cả 8 chỗ lặp công thức bằng hàm này (một PR riêng trước, không đổi số — harness so tổng trước/sau bằng nhau), rồi
    PR VAT chỉ đổi thân hàm và nối `customer_vat`.
 3. **Phép tính**: `price` → VAT = tròn(8% × đơn giá); `row` → tròn(8% × (đơn giá + phụ phí)), trừ phụ phí loại đã gồm VAT
-   (Bảo hiểm — xem câu 4). Chuyến chưa có giá (đơn giá NULL): không có nợ, không có VAT (NULL không phải 0). Tròn nửa lên
+   (Bảo hiểm, câu 4). Chuyến chưa có giá (đơn giá NULL): không có nợ, không có VAT (NULL không phải 0). Tròn nửa lên
    tới đồng, số âm đối xứng — giống debit note.
 4. **Không áp VAT** cho: số dư đầu, dòng sổ gốc, điều chỉnh, phiếu thu, cấn trừ.
 5. **Lệnh ghi** `set_customer_vat(customer_id, from_month, base, expected_version, idempotency_key)`: kiểm tháng mở,
@@ -55,7 +55,7 @@ và debit note bằng nhau tới từng đồng; sổ không bật thì không �
 - [`VAT-DEBIT-01`](../docs/decisions/vat-debit-01.md) (VAT trên debit note, tròn từng dòng); [`V7-SO`](../docs/decisions/v7-so.md)
   và [khóa tháng 24/10/2026](../docs/decisions/khoa-thang-2026-10-24.md) (tháng khóa, Lịch sử, phân bổ lại);
   [`WEB-CHINH-01`](../docs/decisions/web-chinh-01.md) (từ 1/12 web là nơi nhập chính).
-- CÒN MỞ: toàn bộ mục [Câu hỏi cần chốt](#câu-hỏi-cần-chốt).
+- CÒN MỞ: toàn bộ mục [Các câu đã chốt](#các-câu-đã-chốt-vat-so-01).
 
 ## Hành vi và bất biến
 
@@ -90,13 +90,12 @@ và debit note bằng nhau tới từng đồng; sổ không bật thì không �
 Xóa các dòng `customer_vat` (hoặc thêm mốc `none`) đưa số về như cũ vì VAT không lưu theo chuyến; revert PR; migration có
 file `.rollback.sql` bỏ bảng và hàm.
 
-## Câu hỏi cần chốt
+## Các câu đã chốt (VAT-SO-01)
 
-1. **Khách nào chịu VAT?** Theo từng sổ (bật/tắt ở Cài đặt sổ, đề xuất) hay mọi khách?
-2. **Cơ sở tính**: mỗi sổ chọn `Trên đơn giá` hay `Trên cả chuyến`, hay một cách chung cho mọi sổ?
-3. **Từ tháng nào?** Chỉ từ tháng đang mở trở đi (đề xuất), hay được áp cả tháng cũ (phải mở khóa tháng đó trước)?
-4. **Phụ phí đã gồm VAT** (Bảo hiểm theo giấy, có thể cả loại khác): loại trừ khỏi cơ sở `Trên cả chuyến`? Loại nào?
-5. **Khách đang trả tiền có VAT** chưa? Nếu đã trả số có VAT mà sổ chưa cộng, các sổ đó đang dư thu — có cần đối soát/điều
-   chỉnh tháng cũ khi bật không?
-6. **Mức thuế** cố định 8% hay cần chọn (8%/10%)? Đề xuất lưu `rate_pct` nhưng màn chỉ cho 8% tới khi cần.
-7. **Báo cáo** (Tổng quan, Bảng thu, Báo cáo tháng) cần tách số trước thuế / VAT không, hay chỉ số đã gồm VAT?
+1. Theo từng sổ, mặc định tắt.
+2. Mỗi sổ chọn `Trên đơn giá` (mặc định) hoặc `Trên cả chuyến`.
+3. Chỉ từ tháng đang mở; tháng khóa phải mở khóa trước.
+4. Bảo hiểm không chịu VAT khi tính trên cả chuyến; loại khác chịu.
+5. Không tự đối soát tháng cũ khi bật (giả định chưa kiểm: chưa rõ khách nào đã trả số có VAT).
+6. Cố định 8%; DB lưu `rate_pct` để đổi sau.
+7. Báo cáo chỉ dùng số đã gồm VAT; cột VAT riêng chỉ ở bảng tháng của sổ và debit note.
