@@ -45,7 +45,11 @@ Sếp hay ai khác muốn tự xem web thì cần thêm login vào danh sách ch
   - sổ tiền ([`SO-TIEN-01`](docs/decisions/so-tien-01.md)): P0-a ở hai PR nháp ThienThanhLogs/webdebit#639, ThienThanhLogs/webdebit#649, chưa chạy trên `hao`;
   - thu chi tự sinh: bản bấm thử ThienThanhLogs/webdebit#632;
   - Đội xe đợt 3 (dầu, sửa chữa, định phí, lãi lỗ): chưa làm, câu hỏi mở trong [spec](specs/chi-phi-xe-01.md);
-  - bot Zalo hỏi đáp ([`ZALO-BOT-01`](docs/decisions/zalo-bot-01.md)): mã đã merge, chưa cài trên `hao`; báo thu chi qua Telegram ([`TELEGRAM-01`](docs/decisions/telegram-01.md)): code xong, cờ tắt.
+  - bot Zalo hỏi đáp ([`ZALO-BOT-01`](docs/decisions/zalo-bot-01.md)): mã đã merge, chưa cài trên `hao`; báo thu chi qua Telegram ([`TELEGRAM-01`](docs/decisions/telegram-01.md)): code xong, cờ tắt;
+  - đổi tên sổ khách trên web: chưa có hàm hay màn nào, lần đổi duy nhất (sổ 123, 24/11) làm tay bằng SQL theo
+    [nhật ký](docs/deploys/2026-11-24-lien-ket-khach.md); người dùng 29/11/2026 chọn để sau khi bỏ đóng băng. Lúc làm, giữ các luật
+    tên sổ của [`KHACH-WEB-01`](docs/decisions/khach-web-01.md) (`INVALID_BOOK_NAME`, `BOOK_EXISTS`), ghi Lịch sử trước → sau và kiểm
+    cái gì còn dùng tên sổ làm khóa sau khi gỡ mã theo Sheet. Trước đó, cần đổi gấp thì Claude đổi tay như lần 24/11.
 - Mã cũ thời V6/M1 trong repo đã gỡ 28/11/2026 cùng ba job CI của nó. Còn giữ `pg_ledger_schema.sql` (đã ghi đầu file là lịch sử): diễn tập triển khai V7 (`rehearse_v7_deploy.py`) dựng DB cũ giả từ nó. Trên `hao` còn DB cũ `webdebit_ledger`, `webdebit_pilot_system`, role của chúng và hai trang xem cũ trong `/opt` (đã tắt từ 18/11): giữ nguyên, chưa quyết gỡ. `webdebit_export_connector.py` **không** phải mã cũ: máy chụp Sheet trên `hao` (15 phút một lần) nạp nó.
 - Mục chưa đạt khác của [checklist chuyển hẳn](docs/chuyen-han-checklist.md): hai người cùng sửa một sổ, tốc độ khi dán nhiều chuyến, dựng lại trên máy thật.
 
