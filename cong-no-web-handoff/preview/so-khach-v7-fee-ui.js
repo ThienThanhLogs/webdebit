@@ -240,7 +240,7 @@
   }
   // Thành tiền ngay trong khung (khung che cột Thành tiền của sổ): số server, phép tính chỉ để đọc.
   function calcLine(info, total) {
-    const amount = info.target.startsWith('trip:') ? info.row.amount_vnd : info.counted;
+    const amount = info.target.startsWith('trip:') ? info.row.amount_vnd : model.legacyShown(info.counted, info.row);
     if (info.row.saving) return '<span>Thành tiền</span><b title="Đang lưu, chờ máy chủ tính">…</b>';
     if (amount == null) return '<span>Thành tiền</span><b>chưa tính — thiếu đơn giá</b>';
     if (info.countedDiffers) return `<span>Thành tiền đang là</span><b>${vndText(amount)}</b>`;

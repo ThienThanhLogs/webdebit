@@ -2141,6 +2141,35 @@ Lưới an toàn có phần mới `customer_vat`: lượt đầu sau triển kha
 Rollback: `2026-11-30-v7-vat-so.rollback.sql` (về bản gom nợ chuyến, bỏ lệnh, hàm và bảng; mốc đã đặt mất theo bảng), rồi release
 cũ.
 
+## VAT cả dòng sổ gốc (VAT-SO-02) — nâng DB đang có
+
+Migration `cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql` chạy sau `2026-11-30-v7-vat-so.sql`
+([`VAT-SO-02`](decisions/vat-so-02.md), [spec](../specs/v7-so-vat.md)). Thêm hai hàm VAT, ba view `v_vat_row_web`,
+`v_vat_row_legacy`, `v_charge_computed` (không cấp quyền) và `preview_customer_vat` (`EXECUTE` cho `sokhach_app`); thay
+`v_outstanding_month_raw`, `reallocate`, `get_ledger` (dòng sổ gốc có `vat_vnd`), `get_dashboard_debt`, `get_month_customers`;
+`set_customer_vat` đổi chữ ký (thêm `confirm_typed`); `schema_level` 2026113002. Cuối giao dịch, với từng sổ có dòng
+`customer_vat`, gọi `sokhach.reallocate` (người làm `migration vat-so-goc`, khóa `vat-so-goc-<mã sổ>`). Chạy lại được:
+lượt sau phân bổ đã khớp nên không ghi thêm Lịch sử.
+
+**Đổi số.** Sổ đã có mốc VAT, và tháng đó có dòng chuyến sổ gốc, cộng VAT ngay khi áp. Phiếu chưa hủy của mọi sổ có mốc
+được phân bổ lại theo nợ cũ trước trong cùng giao dịch; phân bổ không đổi thì không ghi Lịch sử. Mốc giữ nguyên: không đặt
+`none`, không gõ lại khoản VAT tay. Sổ không có mốc không đổi một đồng.
+
+Trước cửa sổ, chỉ đọc: sổ nào có mốc, tháng nào có dòng sổ gốc sẽ cộng VAT, tháng đó đang khóa hay không. Migration tự dừng
+cả lượt khi số tháng đó đổi mà tháng đang khóa (`MONTH_LOCKED`), hoặc dòng mới chịu VAT còn khoản phụ phí đúng bằng 8%
+đơn giá (`VAT_ALREADY_TYPED`, VAT gõ tay vẫn nằm trong nợ). Lần chạy lại không đổi số thì không bị chặn. Không xác nhận
+hộ, không gõ lại khoản đó: gỡ khoản gõ tay trước, mở khóa tháng, rồi áp lại.
+
+Thứ tự: migration rồi đổi release ngay, trong cửa sổ dừng API. Release mới với DB cũ: khung VAT không xem trước được nên
+không lưu được. Release cũ với DB mới: lệnh đặt VAT lỗi (thiếu `confirm_typed`), phần còn lại đọc bình thường.
+
+Kiểm: backup; áp hai lượt trên bản sao; sổ không có mốc thì tổng từng khách, từng tháng trước/sau bằng nhau; sổ có mốc thì
+đối chiếu phát sinh, VAT dòng sổ gốc, còn nợ và phân bổ phiếu với số đọc sau khi áp (không đặt lại mốc); đo thời gian
+`get_ledger`, `get_dashboard_debt`; checker có `catalog_manifest` với manifest của commit merge.
+
+Rollback: `2026-11-30-v7-vat-so-goc.rollback.sql` (mốc giữ nguyên, dòng sổ gốc thôi cộng VAT, phân bổ lại phiếu với khóa
+`vat-so-goc-lui-<mã sổ>`, người làm vẫn `migration vat-so-goc`) rồi release trước.
+
 ## Dấu dữ liệu cho bộ nhớ đọc (HIEU-NANG-01) — nâng DB đang có (ĐÃ CHẠY trên hao 13/11/2026, [nhật ký](deploys/2026-11-13-dau-doc.md))
 
 Migration `cong-no-web-handoff/tools/migrations/2026-11-13-v7-dau-doc.sql` chạy sau `2026-11-13-v7-cot-phu-phi-mac-dinh.sql` ([spec](../specs/hieu-nang-01.md)). Chỉ thêm hàm đọc `get_read_stamp` (md5 của số dòng và tổng xmin mọi bảng `sokhach`, ngày VN) và cấp `EXECUTE` cho `sokhach_app`, `sokhach_reader`; không đổi bảng, hàm có sẵn hay dữ liệu. Chạy lại được.

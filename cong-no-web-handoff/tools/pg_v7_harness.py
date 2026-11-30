@@ -379,6 +379,10 @@ GOM_NO_CHUYEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-3
 # VAT-SO-01 30/11/2026: bảng mốc VAT, năm hàm VAT, set_customer_vat và bản view nợ, reallocate, get_ledger, get_dashboard_debt,
 # get_month_customers, adjust_trip, _safety_fingerprints, schema_level hiện hành; chạy sau mỗi lần chạy GOM_NO_CHUYEN_MIGRATION.
 VAT_SO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so.sql"
+# VAT-SO-02 30/11/2026: VAT cả dòng sổ gốc, view v_charge_computed, preview_customer_vat, set_customer_vat có confirm_typed;
+# bản view nợ, reallocate, get_ledger, get_dashboard_debt, get_month_customers, schema_level hiện hành; chạy sau mỗi lần
+# chạy VAT_SO_MIGRATION.
+VAT_SO_GOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql"
 # BANG-GIA-02 5/11/2026: bản save_price_table hiện hành; ai chạy lại 2026-10-29-v7-bang-gia.sql thì chạy file này sau.
 GIA_TU_DOI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-05-v7-gia-tu-doi.sql"
 BANG_GIA_NOI_DEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-10-v7-bang-gia-noi-den.sql"

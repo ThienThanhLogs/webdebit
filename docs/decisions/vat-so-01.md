@@ -22,6 +22,8 @@ Sổ web cộng VAT 8% theo từng sổ. Spec: [`specs/v7-so-vat.md`](../../spec
    xong và bật lại API, timer đối soát trước lượt đối soát 22:05; vẫn diễn tập trên bản sao trước; không đặt VAT cho sổ thật
    nào (người dùng tự bật sau); không đổi các bước của ngày 1/12 (`WEB-CHINH-01`).
 
+30/11/2026, cùng ngày: [`VAT-SO-02`](vat-so-02.md) thay phần thiết kế "dòng sổ gốc không chịu VAT" và cách xét tháng phải mở.
+
 ## Ngày / nguồn
 
 30/11/2026, chat: người dùng giao "xem và chọn hướng tốt nhất cho mình" với 7 câu trong spec. Claude chọn theo

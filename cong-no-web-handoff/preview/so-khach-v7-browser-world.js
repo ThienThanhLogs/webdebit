@@ -61,6 +61,66 @@ function monthsOf(world, keys, trips, legacy) {
   });
 }
 
+// VAT-SO-02: phép VAT của máy chủ giả (bản thật ở SQL _row_vat): tròn tới đồng, nửa lên, số âm đối xứng; 'price' trên đơn giá,
+// 'row' trên số trước thuế trừ Bảo hiểm; dòng chưa có nợ thì null.
+const VAT_INSURANCE = 4;
+const vat8 = value => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * 8n + 50n) / 100n);
+function vatRows(world) {
+  const web = world.trips.filter(trip => !trip.deleted && trip.status === 'confirmed').map(trip => {
+    const unit = trip.unit_price_vnd == null ? null : BigInt(trip.unit_price_vnd);
+    const owed = unit !== null || (!trip.container && trip.other_fee_vnd != null);
+    return { trip, month: trip.month, unit, lines: trip.fee_lines ?? [],
+      pre: owed ? (unit ?? 0n) + BigInt(trip.other_fee_vnd ?? 0) : null };
+  });
+  const old = world.legacy.filter(row => row.kind === 'trip' && !row.current?.deleted).map(row => {
+    const cur = row.current ?? {};
+    const unit = cur.unit_price_vnd == null ? null : BigInt(cur.unit_price_vnd);
+    const counted = BigInt(cur.counted_vnd ?? row.source_total_vnd ?? 0);
+    return { legacy: row, month: cur.month ?? row.month, unit, lines: row.fee_lines ?? [], pre: unit === null && counted === 0n ? null : counted };
+  });
+  return [...web, ...old];
+}
+function rowVat(row, base) {
+  if (row.pre === null) return null;
+  if (base === 'price') return row.unit === null ? 0n : vat8(row.unit);
+  if (base !== 'row') return 0n;
+  return vat8(row.pre - row.lines.filter(line => Number(line.fee_type_id) === VAT_INSURANCE).reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n));
+}
+function vatPreview(world, month, base) {
+  const model = require('./so-khach-v7-model.js');
+  const key = month.slice(0, 7), today = (world.todayMonth ?? todayMonth).slice(0, 7);
+  const until = (world.vat ?? []).map(row => row.from_month.slice(0, 7)).filter(from => from > key).sort()[0] ?? null;
+  const rows = vatRows(world).filter(row => row.month.slice(0, 7) >= key && (!until || row.month.slice(0, 7) < until));
+  const keys = [...new Set([key, ...rows.map(row => row.month.slice(0, 7))])].sort();
+  let delta = 0n;
+  const months = keys.map(monthKey => {
+    const flag = world.locks.find(row => row.month.slice(0, 7) === monthKey);
+    const mine = rows.filter(row => row.month.slice(0, 7) === monthKey);
+    const old = model.vatAt(world.vat, monthKey);
+    const sum = pick => mine.reduce((total, row) => total + (pick(row) ?? 0n), 0n);
+    const before = sum(row => rowVat(row, old)), after = sum(row => rowVat(row, base));
+    delta += after - before;
+    const typed = mine.filter(row => old === null && base !== 'none' && row.unit
+      && row.lines.some(line => BigInt(line.amount_vnd) === vat8(row.unit))).length;
+    return { month: `${monthKey}-01`, locked: flag ? flag.locked : monthKey !== today,
+      web_rows: mine.filter(row => row.trip && row.pre !== null).length, legacy_rows: mine.filter(row => row.legacy && row.pre !== null).length,
+      vat_before_vnd: String(before), vat_after_vnd: String(after), typed_rows: typed };
+  });
+  const total = BigInt(world.total ?? 0);
+  return { from_month: month, base, until_month: until ? `${until}-01` : null, months, delta_vnd: String(delta),
+    typed_rows: months.reduce((sum, row) => sum + row.typed_rows, 0), total_before_vnd: String(total), total_after_vnd: String(total + delta) };
+}
+// Như get_ledger: vat_vnd và Thành tiền theo mốc đang có của sổ giả.
+function applyVat(world) {
+  const model = require('./so-khach-v7-model.js');
+  for (const row of vatRows(world)) {
+    const base = model.vatAt(world.vat, row.month.slice(0, 7));
+    const vat = rowVat(row, base);
+    if (row.legacy) row.legacy.vat_vnd = base === null || vat === null ? null : String(vat);
+    else Object.assign(row.trip, { vat_vnd: vat === null ? null : String(vat), amount_vnd: row.pre === null ? null : String(row.pre + (vat ?? 0n)) });
+  }
+}
+
 // world.todayMonth (tháng hiện tại của server), world.months (cả months[]), world.status và world.total (null khi chưa có số dư
 // đầu) để test thẻ Tình hình dựng sổ nhiều tháng; mặc định như trước.
 function ledger(world) {
@@ -164,21 +224,18 @@ function apply(world, url, body) {
   }
   if (body.expected_version !== world.version) return [409, { error: 'STALE_LEDGER' }];
   if (url.startsWith('/api/v7/trips/fees/')) return applyFee(world, url, body);
-  // VAT-SO-01: máy chủ giả thêm mốc, tính lại VAT và Thành tiền chuyến bằng phép tính của model (cùng phép với SQL), ghi Lịch sử.
+  // VAT-SO-01/02: máy chủ giả kiểm như SQL (tháng khóa, dòng nghi VAT gõ tay), thêm mốc, tính lại VAT chuyến web và dòng
+  // sổ gốc, ghi Lịch sử.
   if (url === '/api/v7/books/vat') {
     const model = require('./so-khach-v7-model.js');
     const key = body.month.slice(0, 7);
-    const flag = world.locks.find(row => row.month.slice(0, 7) === key);
-    if (flag ? flag.locked : key !== (world.todayMonth ?? todayMonth).slice(0, 7)) return [409, { error: 'MONTH_LOCKED', message: 'Tháng đang khóa.' }];
     const before = model.vatAt(world.vat, key) ?? 'none';
     if (before === body.base) return [409, { error: 'NO_CHANGE', message: 'Nội dung không thay đổi.' }];
+    const preview = vatPreview(world, body.month, body.base);
+    if (preview.months.some(row => row.locked)) return [409, { error: 'MONTH_LOCKED', message: 'Tháng đang khóa.' }];
+    if (preview.typed_rows && !body.confirm_typed) return [409, { error: 'VAT_ALREADY_TYPED', message: 'Có dòng đã có khoản phụ phí đúng bằng VAT 8%.' }];
     world.vat = [...(world.vat ?? []), { from_month: body.month, base: body.base, rate_pct: 8 }];
-    world.trips = world.trips.map(trip => {
-      if (trip.status !== 'confirmed' || trip.month.slice(0, 7) < key) return trip;
-      const vat = model.tripVat(trip, model.vatAt(world.vat, trip.month.slice(0, 7)), world.feeTypes);
-      const pre = model.tripAmount({ unitPriceVnd: trip.unit_price_vnd, otherFeeVnd: trip.other_fee_vnd, container: trip.container, status: 'confirmed' }).amountVnd;
-      return { ...trip, vat_vnd: vat === null ? null : vat.toString(), amount_vnd: pre === null ? null : (pre + (vat ?? 0n)).toString() };
-    });
+    applyVat(world);
     world.events.unshift({ kind: 'customer_attr', actor: 'nguoi-thu', at: '2026-10-01T03:00:00Z',
       before: { customer: { id: 1 }, vat: { from_month: body.month, base: before } },
       after: { customer: { id: 1 }, vat: { from_month: body.month, base: body.base, rate_pct: 8 } } });
@@ -507,6 +564,12 @@ async function withPage(fn, setup = () => {}) {
     if (url.pathname === '/api/v7/price-table/status') {
       send(200, world.priceStatus ?? { customer_id: 1, version: world.version, has_table: false, trips: [], ready_count: 0,
         ready_total_vnd: '0', ready_months: [], reapply_count: 0 });
+      return;
+    }
+    if (url.pathname === '/api/v7/books/vat/preview') {   // VAT-SO-02, chỉ đọc
+      (world.vatPreviews ??= []).push(Object.fromEntries(url.searchParams));
+      if (world.previewVatFail) send(503, { error: 'DB_UNAVAILABLE', message: 'Sổ tạm thời không truy cập được.' });
+      else send(200, vatPreview(world, url.searchParams.get('month'), url.searchParams.get('base')));
       return;
     }
     if (url.pathname === '/api/v7/sheet/refresh') {   // nút Làm mới: mặc định server chưa bật

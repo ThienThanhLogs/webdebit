@@ -90,14 +90,31 @@ class FeeApiTest(unittest.TestCase):
         api.validate("/api/v7/books/fee-columns", json.dumps(self.common | {"fee_type_ids": list(range(1, 11))}).encode())
 
     def test_book_vat_route(self):
-        # VAT-SO-01: tháng và cơ sở đi thẳng vào set_customer_vat theo thứ tự; cơ sở lạ hay ngày giữa tháng bị chặn trước SQL.
-        name, payload, _ = self.request("/api/v7/books/vat", self.common | {"month": "2026-12-01", "base": "price"})
-        self.assertEqual((name, payload["month"], payload["base"]), ("set_customer_vat", "2026-12-01", "price"))
-        self.assertIn("(j->>'month')::date,j->>'base'", api.SQL["set_customer_vat"].replace(", ", ","))
+        # VAT-SO-01/02: tháng, cơ sở và xác nhận đi thẳng vào set_customer_vat theo thứ tự; giá trị lạ bị chặn trước SQL.
+        sent = {"month": "2026-12-01", "base": "price", "confirm_typed": False}
+        name, payload, _ = self.request("/api/v7/books/vat", self.common | sent)
+        self.assertEqual((name, payload["month"], payload["base"], payload["confirm_typed"]),
+                         ("set_customer_vat", "2026-12-01", "price", False))
+        self.assertIn("(j->>'month')::date,j->>'base',(j->>'confirm_typed')::boolean",
+                      api.SQL["set_customer_vat"].replace(", ", ","))
         for change, code in (({"base": "half"}, "INVALID_VAT"), ({"base": None}, "INVALID_VAT"),
+                             ({"confirm_typed": "yes"}, "INVALID_VAT"), ({"confirm_typed": None}, "INVALID_VAT"),
                              ({"month": "2026-12-15"}, "INVALID_REQUEST"), ({"month": None}, "INVALID_REQUEST")):
             with self.subTest(change=change), self.assertRaises(api.ApiError) as caught:
-                api.validate("/api/v7/books/vat", json.dumps(self.common | {"month": "2026-12-01", "base": "row"} | change).encode())
+                api.validate("/api/v7/books/vat", json.dumps(self.common | sent | change).encode())
+            self.assertEqual(caught.exception.code, code)
+
+    def test_book_vat_preview_route(self):
+        # VAT-SO-02: xem trước là GET chỉ đọc, đúng ba tham số.
+        self.assertEqual(api.validate_get("/api/v7/books/vat/preview", "customer=7&month=2026-07-01&base=price"),
+                         ("preview_customer_vat", {"customer_id": 7, "month": "2026-07-01", "base": "price"}))
+        self.assertIn("sokhach.preview_customer_vat(", api.SQL["preview_customer_vat"])
+        for query, code in (("customer=7&month=2026-07-02&base=price", "INVALID_VAT"),
+                            ("customer=7&month=2026-07-01&base=half", "INVALID_VAT"),
+                            ("customer=0&month=2026-07-01&base=row", "INVALID_REQUEST"),
+                            ("customer=7&month=2026-07-01", "INVALID_REQUEST")):
+            with self.subTest(query=query), self.assertRaises(api.ApiError) as caught:
+                api.validate_get("/api/v7/books/vat/preview", query)
             self.assertEqual(caught.exception.code, code)
 
     def test_every_spec_error_maps_to_vietnamese(self):
