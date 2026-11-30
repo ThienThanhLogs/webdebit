@@ -248,7 +248,7 @@
   // NHAP-NHANH-01: onPatched nhận bản sổ đã vá (ô vừa gõ) hay bản đọc lại trong lúc hàng đợi ghi nền chạy — trang vẽ khi rảnh,
   // không thay #app lúc đang gõ; thiếu thì vẽ bằng onSnapshot. onSaving: hàng đợi bắt đầu/xong (dòng "Đang lưu…" đầu sổ).
   function create({ customerId, fetcher = fetch, key = () => crypto.randomUUID(), onSnapshot = () => {}, onRedraw = null, onNotice = () => {},
-    onPatched = null, onSaving = () => {} }) {
+    onPatched = null, onSaving = () => {}, onUnchanged = () => {} }) {
     let snapshot = null;
     let pending = null;
     let outcome = null;
@@ -271,10 +271,13 @@
     // Audit 19/11/2026 (A05): lần đọc bắt đầu trước một lần đọc đã cài (thường là lần đọc lại ngay sau lệnh ghi) mà trả về sau
     // thì không cài, kể cả cùng version — phần chiếu (giá Sheet…) đổi được khi version sổ không đổi. Bản có version nhỏ hơn bản
     // đang giữ cũng không cài. Lần đọc bị bỏ vẫn trả về (bản sổ đang giữ) để người chờ không treo, và không vẽ lại.
-    let readStarted = 0, readInstalled = 0;
-    async function readLedger({ gentle = false } = {}) {
+    let readStarted = 0, readInstalled = 0, seenRaw = null;
+    // Phần chiếu không phải số dư. Lượt `book` giữ màu đang có cho tới lượt đọc đầy đủ.
+    const projectionKeys = ['sheet_sync', 'sheet_prices', 'sheet_receipts', 'ps_fees', 'insurance', 'sheet_road', 'sheet_details', 'booking_missing'];
+    async function readLedger({ gentle = false, book = false, paint = false } = {}) {
       const generation = ++readStarted;
-      const response = await (prefetched() ?? fetcher(`/api/v7/ledger?customer=${encodeURIComponent(customerId)}`, { cache: 'no-store' }));
+      const early = book ? null : prefetched();
+      const response = await (early ?? fetcher(`/api/v7/ledger?customer=${encodeURIComponent(customerId)}${book ? '&book=1' : ''}`, { cache: 'no-store' }));
       if (!response.ok) throw Error('Không đọc được sổ khách.');
       const next = await response.json();
       if (!next || next.customer_id !== customerId || !Number.isSafeInteger(next.version)) throw Error('Dữ liệu sổ không hợp lệ.');
@@ -285,9 +288,36 @@
         if (next.real_copy === true) banner.textContent = realCopyText;
         banner.hidden = next.demo !== true && next.real_copy !== true;
       }
-      snapshot = overlay(next);
+      const held = book && snapshot ? Object.fromEntries(projectionKeys.filter(key => snapshot[key] !== undefined && next[key] === undefined).map(key => [key, snapshot[key]])) : {};
+      const merged = Object.keys(held).length ? { ...next, ...held } : next;
+      // Nhịp 60 giây: thân giống hệt (kể cả phần chiếu) và đúng bản đang hiện thì không dựng lại cả sổ.
+      // Bản đang giữ đã vá (ô vừa gõ, lệnh vừa bị từ chối) thì vẫn cài lại thân máy chủ. `paint`: người dùng bấm Làm mới
+      // hoặc Tải lại — dựng lại dù thân không đổi, để đóng khung lỗi và trả tiêu điểm.
+      const packed = JSON.stringify(merged);
+      const shown = overlay(merged);
+      if (!paint && snapshot && packed === seenRaw && JSON.stringify(snapshot) === JSON.stringify(shown)) { onUnchanged(); return snapshot; }
+      seenRaw = packed;
+      snapshot = shown;
       if (gentle && onPatched) onPatched(snapshot); else onSnapshot(snapshot);
       return next;
+    }
+    // Sau khi ghi: số sổ về trước (`book=1`), màu Sheet/phí/booking về lượt sau. `wait` thì người gọi chờ cả hai.
+    let reloading = null;
+    function reloadAfterSave({ gentle = true, wait = false } = {}) {
+      const run = track((async () => {
+        try { await readLedger({ book: true, gentle }); }
+        catch {
+          if (!wait) onNotice('Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.');
+          return false;
+        }
+        try { await readLedger({ gentle }); } catch { /* số sổ đã về; màu Sheet giữ nhịp trước */ }
+        return true;
+      })());
+      reloading = Promise.allSettled([reloading, run]).then(() => {});
+      return wait ? run : undefined;
+    }
+    function adoptVersion(result) {
+      if (snapshot && Number.isSafeInteger(result?.version) && result.version >= snapshot.version) snapshot.version = result.version;
     }
     // MO-SO-NHANH-02: Lịch sử của sổ đọc riêng khi mở khung; không đụng bản sổ đang giữ, không cần lệnh đang chờ.
     async function readEvents() {
@@ -333,11 +363,11 @@
           return result;
         }
         outcome = remember(sentKey, { status: 'saved', result });
-        await read();
-        // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
-        outcome = settled.get(sentKey);
+        adoptVersion(result);
         pending = null;
         onNotice(result.duplicate_reference ? 'Đã lưu. Tham chiếu trùng với phiếu khác trong sổ.' : 'Đã lưu.');
+        // Khung đóng theo kết quả lệnh. Vẽ lại ngay (không chờ rảnh): dòng hỏi vừa xong phải đóng. Ô đang gõ thuộc hàng đợi, không đi lối này.
+        reloadAfterSave({ gentle: false });
       } catch {
         outcome = { status: 'unknown' };
         onNotice(unknown);
@@ -437,7 +467,7 @@
           if (response.ok && Number.isSafeInteger(result?.version)) run.version = result.version;
           else if (response.ok) {
             // Lệnh không trả version: đọc lại sổ lấy version trước khi gửi lệnh sau.
-            try { run.version = (await read({ gentle: true })).version; }
+            try { run.version = (await read({ book: true, gentle: true })).version; }
             catch {
               const later = run.items.slice(run.index);
               queue = null;
@@ -449,8 +479,8 @@
             }
           }
         }
-        let readBack = true;
-        try { await read({ gentle: true }); } catch { readBack = false; }
+        let readBack;
+        try { readBack = await reloadAfterSave({ gentle: true, wait: true }); } catch { readBack = false; }
         if (run.index < run.items.length) continue;   // gõ thêm trong lúc đọc lại: ghi nốt rồi đọc lại lần nữa
         queue = null;
         outcome = { status: 'saved' };
@@ -490,12 +520,12 @@
         }
         run.version = result.version; run.index += 1; pending = null;
       }
-      // Chuỗi còn giữ (đang chạy) tới khi đọc lại sổ xong: lệnh khác gửi vào lúc đó vẫn bị chặn, không đọc nhầm kết quả.
-      let readBack = true;
-      try { await read(); } catch { readBack = false; }
+      // Lệnh cuối đã có version: lệnh sau dùng số đó, không chờ sổ về. Sổ và màu Sheet cập nhật phía sau.
+      adoptVersion({ version: run.version });
       series = null;
       outcome = { status: 'saved', done: total, total };
-      return { notice: readBack ? `Đã ghi ${total} ${run.noun}.` : `Đã ghi ${total} ${run.noun} nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.` };
+      reloadAfterSave({ gentle: false });
+      return { notice: `Đã ghi ${total} ${run.noun}.` };
     }
     // `what`: chữ trong câu báo ("phiếu" cho dán phiếu thu, PHIEU-WEB-01 mục 3); không truyền thì "giá" hay "ô phụ phí" theo lệnh.
     async function submitSeries(action, list, what) {
@@ -652,7 +682,7 @@
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
       hasPending: () => !!series || !!running || (!queueActive() && (!!pending || !!queue)), snapshot: () => snapshot, quick, saving: () => queueActive(),
-      settle: () => Promise.allSettled([inflight, running, queueRun]).then(() => {}),
+      settle: () => Promise.allSettled([inflight, running, queueRun, reloading]).then(() => {}),
       sending: () => !!inflight,   // lệnh thường đang gửi (chưa trả lời): chưa phải "chưa rõ kết quả"
       pendingKey: () => pending?.body?.idempotency_key ?? null, outcomeOf: key => settled.get(key) ?? null,   // khóa của lệnh đang chờ: khung phiếu thu biết lệnh chờ có phải phiếu của mình
       // Chuỗi đang ghi (không phải chưa rõ kết quả): đầu sổ báo tiến độ thay cho nút Thử lại.

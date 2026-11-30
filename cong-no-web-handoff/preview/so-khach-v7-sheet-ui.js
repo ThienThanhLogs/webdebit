@@ -247,7 +247,7 @@
         priceView = null;
         priceApproval = null;
         conflictSelection.clear();
-        await api.read().catch(() => showNotice('Không tải được sổ mới. Thử lại.'));
+        await api.read({ paint: true }).catch(() => showNotice('Không tải được sổ mới. Thử lại.'));
         return;
       }
       if (target.matches('.price-unlock')) { ctx.askLock(target, target.dataset.month, false); return; }

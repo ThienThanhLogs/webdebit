@@ -146,7 +146,9 @@ test('đang ghi: đầu sổ báo tiến độ, không có Thử lại, Thôi kh
   });
   await page.locator('.paste-review').waitFor();
   assert.equal(await page.evaluate(() => document.querySelector('.entry-drawer')?.hidden ?? true), true, 'khung Ghi phiếu thu không mở vì ảnh');
-  await page.route('**/api/v7/trips/price', async route => { await new Promise(resolve => setTimeout(resolve, 400)); return route.continue(); });
+  let releasePrices;
+  const holdPrices = new Promise(done => { releasePrices = done; });
+  await page.route('**/api/v7/trips/price', async route => { await holdPrices; return route.continue(); });
   await page.locator('.paste-write').click();
   assert.equal(await page.locator('.paste-cancel').isDisabled(), true);
   assert.equal(await page.locator('.paste-write').innerText(), 'Đang ghi…');
@@ -155,12 +157,14 @@ test('đang ghi: đầu sổ báo tiến độ, không có Thử lại, Thôi kh
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => /Đang ghi giá đã dán/.test(document.querySelector('.book-status')?.textContent ?? ''));
   assert.equal(await page.locator('.retry-command').count(), 0);
+  assert.equal(posts(w).filter(([path]) => path === '/api/v7/legacy/edit').length, 0, 'đang ghi chuỗi giá thì ô khác không gửi');
+  releasePrices();
   await page.waitForFunction(() => document.querySelector('td.editable[data-trip="15"]')?.textContent.startsWith('42.000.000'));
   assert.deepEqual(pricePosts(w).map(body => body.trip_id), [11, 13, 15]);
   assert.equal(posts(w).filter(([path]) => path === '/api/v7/legacy/edit').length, 0);
 }, world));
 
-test('đang đọc lại sổ sau lệnh giá cuối: Ghi phiếu thu bị chặn, không báo đã ghi phiếu; đọc lại lỗi thì khung đóng, không kẹt', async () => {
+test('đang đọc lại sổ sau lệnh giá cuối: Ghi phiếu thu vẫn gửi được với phiên bản mới; đọc lại lỗi thì khung đóng, không kẹt', async () => {
   await withPage(async ({ page, world: w }) => {
     await paste(page, 11, '45000000\n30000000\n42000000');
     await page.locator('.entry-open').evaluate(node => node.click());
@@ -176,10 +180,10 @@ test('đang đọc lại sổ sau lệnh giá cuối: Ghi phiếu thu bị chặ
     await page.locator('.paste-write').evaluate(node => node.click());
     await third;
     await page.locator('.entry-drawer .receipt-save').click();
-    assert.match(await page.locator('.entry-drawer .entry-error').innerText(), /Còn thao tác khác chưa xong/);
-    await page.waitForFunction(() => document.querySelector('td.editable[data-trip="15"]')?.textContent.startsWith('42.000.000'));
-    assert.equal(posts(w).filter(([path]) => path === '/api/v7/receipts').length, 0);
-    assert.equal(await page.locator('.saved-strip').count(), 0, 'không báo đã ghi phiếu');
+    await page.locator('.saved-strip').waitFor();
+    const receipt = posts(w).filter(([path]) => path === '/api/v7/receipts');
+    assert.equal(receipt.length, 1);
+    assert.equal(receipt[0][1].expected_version, 4);
   }, world);
   await withPage(async ({ page }) => {
     await paste(page, 11, '45000000\n30000000');

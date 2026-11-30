@@ -5,16 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Công nợ HTH · Sổ khách</title>
 <script src="so-khach-v7-prefetch.js"></script>
-<link rel="stylesheet" href="so-khach-v7.css">
-<link rel="stylesheet" href="presence.css">
-<link rel="stylesheet" href="so-khach-v7-ps.css">
-<link rel="stylesheet" href="so-khach-v7-overview.css">
-<link rel="stylesheet" href="so-khach-v7-contact.css">
-<link rel="stylesheet" href="so-khach-v7-priority.css">
-<link rel="stylesheet" href="so-khach-v7-reference.css">
-<link rel="stylesheet" href="so-khach-v7-detail.css">
-<link rel="stylesheet" href="so-khach-v7-phone.css">
-<link rel="stylesheet" href="cong-no-thong-bao.css">
+<link rel="stylesheet" href="so-khach-v7-pack.css">
 </head>
 <body>
 <p id="demo-banner" hidden role="status" style="margin:0;padding:12px;background:#ffe08a;color:#452600;text-align:center;font-weight:800;font-size:18px">Dữ liệu thử · DỮ LIỆU GIẢ · Không phải sổ thật</p>
@@ -22,50 +13,8 @@
 <div id="live-controls" class="live-controls"><time id="updated-at" aria-live="polite">Tự cập nhật mỗi 60 giây</time><button id="refresh-data" type="button">Làm mới</button></div>
 <div id="customer-picker"><a class="dashboard-link" href="/dashboard-v7.html">← Tổng quan</a><label for="customer-search">Tìm kiếm</label><input id="customer-search" type="search" autocomplete="off" aria-controls="customer-list" placeholder="Gõ tên khách, mặt hàng hoặc số cont"><span id="customer-count" role="status"></span><nav id="customer-list" aria-label="Danh sách khách tìm được"></nav></div>
 <main id="app"></main>
-<script src="cong-no-format.js"></script>
-<script src="cong-no-net.js"></script>
-<script src="cong-no-thong-bao.js"></script>
-<script src="cong-no-modal.js"></script>
-<script src="tim-cont.js"></script>
-<script src="app-nav.js"></script>
-<script src="so-khach-v7-model.js"></script>
-<script src="so-khach-v7-tinh-hinh-model.js"></script>
-<script src="so-khach-v7-api.js"></script>
-<script src="sheet-refresh.js"></script>
-<script src="so-khach-v7-ctx.js"></script>
-
-<script src="so-khach-v7-lich-su-cau.js"></script>
-<script src="so-khach-v7-phone-ui.js"></script>
-<script src="so-khach-v7-history-ui.js"></script>
-<script src="so-khach-v7-sheet-ui.js"></script>
-<script src="so-khach-v7-offset-ui.js"></script>
-<script src="so-khach-v7-edit-ui.js"></script>
-<script src="so-khach-v7-fee-ui.js"></script>
-<script src="so-khach-v7-copy-ui.js"></script>
-<script src="presence.js"></script>
-<script src="so-khach-v7-presence-ui.js"></script>
-<script src="so-khach-v7-images-ui.js"></script>
-<script src="debit-note-print.js"></script>
-<script src="debit-note-xlsx.js"></script>
-<script src="debit-note-v4.js"></script>
-<script src="debit-note-v4-xlsx.js"></script>
-<script src="so-khach-v7-debit-ui.js"></script>
-<script src="so-khach-v7-price-ui.js"></script>
-<script src="so-khach-v7-vat-ui.js"></script>
-<script src="so-khach-v7-ps-ui.js"></script>
-<script src="so-khach-v7-receipt-ui.js"></script>
-<script src="so-khach-v7-split-ui.js"></script>
-<script src="so-khach-v7-entry-ui.js"></script>
-<script src="so-khach-v7-detail-ui.js"></script>
-<script src="so-khach-v7-trips-ui.js"></script>
-<script src="so-khach-v7-pay-ui.js"></script>
-<script src="so-khach-v7-month-ui.js"></script>
-<script src="so-khach-v7-loc-ui.js"></script>
-<script src="so-khach-v7-tabs-ui.js"></script>
-<script src="so-khach-v7-overview-ui.js"></script>
-<script src="so-khach-v7-contact-ui.js"></script>
-<!-- Phần mới: thêm một dòng script ngay trên dòng này và khai phần ở so-khach-v7-ctx.js (thứ tự cài theo hợp đồng ctx, không theo thứ tự thẻ); CSS riêng để ở file .css của phần đó. -->
-<script src="so-khach-v7-ui.js"></script>
+<!-- Gói JS/CSS: so-khach-v7-live.pack.json. Thêm file vào đó rồi chạy node scripts/build-so-khach-pack.js. Prefetch đứng riêng để GET sổ chạy trong lúc gói đang tải. -->
+<script src="so-khach-v7-pack.js"></script>
 </body>
 </html>
 

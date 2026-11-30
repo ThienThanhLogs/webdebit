@@ -48,7 +48,10 @@ test('hợp đồng ctx: mỗi trường có một nơi ghi, kiểu hợp lệ, 
 });
 
 test('trang live nạp hợp đồng và mọi phần trước so-khach-v7-ui.js; không có file phần chưa khai', () => {
-  const scripts = [...read('so-khach-v7-live.html').matchAll(/<script src="([^"]+)"><\/script>/g)].map(match => match[1]);
+  const html = read('so-khach-v7-live.html');
+  assert.ok(html.indexOf('so-khach-v7-prefetch.js') >= 0 && html.indexOf('so-khach-v7-prefetch.js') < html.indexOf('so-khach-v7-pack.js'));
+  assert.match(html, /<link rel="stylesheet" href="so-khach-v7-pack.css">/);
+  const scripts = JSON.parse(read('so-khach-v7-live.pack.json')).js;
   const ui = scripts.indexOf('so-khach-v7-ui.js');
   assert.ok(ui > scripts.indexOf('so-khach-v7-ctx.js') && scripts.includes('so-khach-v7-ctx.js'), 'so-khach-v7-ctx.js phải nạp trước so-khach-v7-ui.js');
   for (const [name, file] of PARTS) {

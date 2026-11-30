@@ -273,7 +273,7 @@
     if (target.matches('.ps-reload')) {
       psView = null;
       psApproval = null;
-      await api.read().catch(() => showNotice('Không tải được sổ mới. Thử lại.'));
+      await api.read({ paint: true }).catch(() => showNotice('Không tải được sổ mới. Thử lại.'));
       return;
     }
     if (target.matches('.ps-unlock')) { await submit('lock', { month: target.dataset.month, locked: false }); return; }
