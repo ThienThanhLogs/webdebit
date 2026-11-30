@@ -164,7 +164,7 @@ test('đang ghi: đầu sổ báo tiến độ, không có Thử lại, Thôi kh
   assert.equal(posts(w).filter(([path]) => path === '/api/v7/legacy/edit').length, 0);
 }, world));
 
-test('đang đọc lại sổ sau lệnh giá cuối: Ghi phiếu thu vẫn gửi được với phiên bản mới; đọc lại lỗi thì khung đóng, không kẹt', async () => {
+test('đang đọc lại sổ sau lệnh giá cuối: Ghi phiếu thu bị chặn, không báo đã ghi phiếu; đọc lại lỗi thì khung đóng, không kẹt', async () => {
   await withPage(async ({ page, world: w }) => {
     await paste(page, 11, '45000000\n30000000\n42000000');
     await page.locator('.entry-open').evaluate(node => node.click());
@@ -180,10 +180,10 @@ test('đang đọc lại sổ sau lệnh giá cuối: Ghi phiếu thu vẫn gử
     await page.locator('.paste-write').evaluate(node => node.click());
     await third;
     await page.locator('.entry-drawer .receipt-save').click();
-    await page.locator('.saved-strip').waitFor();
-    const receipt = posts(w).filter(([path]) => path === '/api/v7/receipts');
-    assert.equal(receipt.length, 1);
-    assert.equal(receipt[0][1].expected_version, 4);
+    assert.match(await page.locator('.entry-drawer .entry-error').innerText(), /Còn thao tác khác chưa xong/);
+    await page.waitForFunction(() => document.querySelector('td.editable[data-trip="15"]')?.textContent.startsWith('42.000.000'));
+    assert.equal(posts(w).filter(([path]) => path === '/api/v7/receipts').length, 0);
+    assert.equal(await page.locator('.saved-strip').count(), 0, 'không báo đã ghi phiếu');
   }, world);
   await withPage(async ({ page }) => {
     await paste(page, 11, '45000000\n30000000');

@@ -143,8 +143,6 @@
           box.textContent = '';
           try {
             const outcome = await api.submitOffset('offsetDate', { other_version: otherLedger.version, offset_pair_id: pair, date });
-            // Sổ vẽ lại ở phía sau. Hiện ngày mới ngay, kẻo ô còn câu "không được sau hôm nay" của lần gõ trước.
-            if (outcome?.status === 'saved' && cellEl.isConnected) cellEl.textContent = dateText(date);
             afterOffset(outcome, box, () => showNotice(`Đã đổi ngày cấn trừ ${pid} sang ${dateText(date)} ở cả hai sổ.`));
           } catch (error) { box.textContent = CongNoNet.messageOf(error); }
         });

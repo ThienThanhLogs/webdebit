@@ -457,36 +457,66 @@ test('history: price edit lists only changed fields; typed notes and reasons esc
   assert.doesNotMatch(root.innerHTML, /<script>|price_edit|void_reason|unitPriceVnd/);
 });
 
-test('POST sends intent only; the button returns before the book redraw, then numbers and colors follow', async () => {
+test('POST sends intent only; lệnh chỉ xong khi số sổ đã vẽ và chặn lệnh khác tới lúc đó, màu Sheet đọc sau ở nền', async () => {
   const calls = [], drawn = [];
-  let posts = 0, releaseBook;
-  const bookHeld = new Promise(resolve => { releaseBook = () => resolve(); });
+  let releaseBook, releaseFull, saved = false;
+  const bookHeld = new Promise(resolve => { releaseBook = resolve; });
+  const fullHeld = new Promise(resolve => { releaseFull = resolve; });
+  const after = { ...ledger(3), total_outstanding_vnd: '80' };
   const api = create({ customerId: 7, fetcher: async (url, options) => {
     calls.push([url, options]);
-    if (options?.method === 'POST') {
-      posts += 1;
-      return reply(200, { version: 2 + posts, pid: 'PH-1', allocations: [{ month: '2026-10-01', kind: 'debt', amount_vnd: '10' }] });
-    }
-    if (url.includes('book=1') && posts === 1) return bookHeld.then(() => reply(200, { ...ledger(3), total_outstanding_vnd: '80' }));
-    return reply(200, { ...ledger(posts ? 2 + posts : 2), total_outstanding_vnd: posts ? '80' : '10', sheet_sync: { items: [] } });
-  }, key: () => 'one-key', onSnapshot: row => drawn.push([row.version, row.total_outstanding_vnd]) });
+    if (options?.method === 'POST') { saved = true; return reply(200, { version: 3 }); }
+    if (url.includes('book=1')) { await bookHeld; return reply(200, after); }
+    if (!saved) return reply(200, ledger(2));
+    await fullHeld;
+    return reply(200, { ...after, sheet_sync: { items: [] } });
+  }, key: () => 'one-key', onSnapshot: row => drawn.push([row.version, row.total_outstanding_vnd, Boolean(row.sheet_sync)]) });
+  await api.read();
+  let done = false;
+  const sending = api.submit('receipt', receipt).then(() => { done = true; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(JSON.parse(calls[1][1].body), { customer_id: 7, expected_version: 2, idempotency_key: 'one-key',
+    date: '2026-10-20', method: 'THU TIỀN', amount_vnd: '10' });
+  assert.equal(calls[2][0], '/api/v7/ledger?customer=7&book=1');
+  assert.deepEqual([done, api.hasPending(), drawn], [false, true, [[2, '10', false]]]);
+  await assert.rejects(api.submit('receipt', receipt), /Còn thao tác chưa rõ kết quả/);
+  assert.equal(calls.length, 3, 'số sổ chưa về thì không gửi lệnh thứ hai');
+  releaseBook();
+  await sending;
+  assert.deepEqual([api.hasPending(), drawn.at(-1)], [false, [3, '80', false]]);
+  releaseFull();
+  await api.settle();
+  assert.deepEqual(drawn.at(-1), [3, '80', true]);
+});
+
+test('đã lưu mà không đọc được số sổ: báo rõ, không đổi phiên bản đang giữ nên màn cũ không ghi tiếp được', async () => {
+  const posts = [], notices = [];
+  let reads = 0;
+  const api = create({ customerId: 7, onNotice: text => notices.push(text), fetcher: async (_url, options) => {
+    if (options?.method === 'POST') { posts.push(JSON.parse(options.body)); return reply(200, { version: 3 }); }
+    return ++reads === 1 ? reply(200, ledger(2)) : reply(500, {});
+  } });
   await api.read();
   await api.submit('receipt', receipt);
-  const sent = JSON.parse(calls[1][1].body);
-  assert.deepEqual(sent, { customer_id: 7, expected_version: 2, idempotency_key: 'one-key',
-    date: '2026-10-20', method: 'THU TIỀN', amount_vnd: '10' });
-  assert.equal(api.hasPending(), false);
-  assert.equal(api.snapshot().version, 3);
-  assert.deepEqual(drawn, [[2, '10']]);
-  assert.equal(calls[2][0], '/api/v7/ledger?customer=7&book=1');
-  const next = api.submit('receiptMeta', { pid: 'PH-1', reference: 'CK' });
-  assert.equal(JSON.parse(calls[3][1].body).expected_version, 3);
-  releaseBook();
-  await next;
-  await api.settle();
-  assert.equal(api.snapshot().version, 4);
-  assert.equal(api.snapshot().total_outstanding_vnd, '80');
-  assert.equal(api.snapshot().sheet_sync.items.length, 0);
+  assert.deepEqual([api.lastOutcome().status, api.hasPending(), api.snapshot().version], ['saved', false, 2]);
+  assert.match(notices.at(-1), /Đã lưu nhưng không tải lại được sổ/);
+  await api.submit('receipt', receipt);
+  assert.equal(posts[1].expected_version, 2, 'máy chủ thật trả STALE_LEDGER cho phiên bản này');
+});
+
+test('lượt đọc ở nền về lúc trang đang bận thì bỏ: không vẽ, không đổi phiên bản đang giữ', async () => {
+  let busy = false, version = 1;
+  const drawn = [];
+  const api = create({ customerId: 7, isBusy: () => busy, onSnapshot: row => drawn.push(row.version), fetcher: async () => reply(200, ledger(version)) });
+  await api.read({ background: true });   // lượt đầu chưa có sổ: luôn cài
+  version = 2; busy = true;
+  await api.read({ background: true });
+  assert.deepEqual([drawn, api.snapshot().version], [[1], 1]);
+  await api.read();   // lượt người dùng chờ (sau lệnh, nút Tải lại) vẫn vẽ
+  assert.deepEqual(drawn, [1, 2]);
+  version = 3; busy = false;
+  await api.read({ background: true });
+  assert.deepEqual(drawn, [1, 2, 3]);
 });
 
 test('STALE_LEDGER refreshes once and never resends old intent', async () => {

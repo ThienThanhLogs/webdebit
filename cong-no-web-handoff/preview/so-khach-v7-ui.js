@@ -596,7 +596,8 @@
       // CHO-GHI-01: nhịp vẽ này tính vào việc đang chạy (live.idle) để test chờ tới khi sổ đã vẽ bản đọc lại; đang gõ thì
       // paintWhenFree tự hẹn lần sau, không giữ idle chờ.
       onPatched: data => { snapshot = data; live.track(new Promise(done => { setTimeout(() => { try { paintWhenFree(); } finally { done(); } }); })); },
-      onSaving: paintStatus });
+      onSaving: paintStatus,
+      isBusy: () => busy() });   // lượt đọc ở nền về lúc người dùng đang gõ hay đang mở câu hỏi thì bỏ (busy ở dưới)
     const moneyText = (value, nullable = false) => {
       if (nullable && !value.trim()) return null;
       let number;
@@ -641,7 +642,8 @@
     };
     root.addEventListener('click', event => { if (event.target.closest('.load-retry')) firstRead(); });
     firstRead();
-    // Đang nhập hoặc đang mở chi tiết thì không tự cập nhật (vẽ lại sẽ xóa ô đang gõ hoặc đóng khung đang xem).
+    // Đang nhập hoặc đang mở chi tiết thì không tự cập nhật (vẽ lại sẽ xóa ô đang gõ hoặc đóng khung đang xem), kể cả khi
+    // người dùng bắt đầu gõ lúc lượt đọc đã gửi đi: vẽ đè lúc đó làm ô mất tiêu điểm và tự ghi số gõ dở.
     const BUSY_OPEN = 'input:focus,textarea:focus,select:focus,.offset-backdrop,.sheet-detail,.review-prompt,.month-adjustment-input,'
       + '.void-prompt,.move-ask,.delete-prompt,.lock-ask,.price-panel,.history-panel:not([hidden]),'
       // Menu "Cài đặt ▾" đang mở: vẽ lại (đổi cỡ màn…) đóng mất menu giữa lúc người dùng chọn mục.
@@ -673,7 +675,7 @@
         return;
       }
       refreshing = true;
-      try { await api.read(manual ? { paint: true } : undefined); } catch { showNotice('Không tải được sổ mới. Thử lại.'); }
+      try { await api.read(manual ? { paint: true } : { background: true }); } catch { showNotice('Không tải được sổ mới. Thử lại.'); }
       finally { refreshing = false; }
       if (manual) await sheetRefresh?.trigger();
       else await sheetRefresh?.load();
