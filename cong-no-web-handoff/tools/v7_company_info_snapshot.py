@@ -82,6 +82,31 @@ UNLABELED = {"COMPANY", "COMPANY:"}   # nhãn cột B không in lại (tên côn
 LABELED = re.compile(r"^\s*((?:[^\W\d_]|[ ./'’-]){2,22}?)\s*[:：]\s*(.*)$")
 ADDRESS_LABEL = re.compile(r"ADD|DIA CHI|TRU SO|^D/?C$")   # so trên nhãn đã fold
 PLAIN_ADDRESS = {"ADD", "NEW ADD", "ADDRESS", "DIA CHI", "D/C", "DC"}
+COMPANY_NAME = re.compile(r"\b(COMPANY|CORPORATION|LIMITED|LTD|JSC|JOINT STOCK|CONG TY|CTY|TNHH)\b")   # so trên chữ đã fold
+# Tên bản tiếng Việt phải đứng đầu ô: dòng chức danh ("… - Chủ tịch công ty") cũng chứa "công ty".
+VN_COMPANY = re.compile(r"^(CONG TY|CTY|CHI NHANH|DOANH NGHIEP|HOP TAC XA|HTX|HO KINH DOANH)\b")
+
+
+def line_label(text: str) -> str:
+    """Nhãn (đã fold) ở dòng đầu của ô; không có thì chuỗi rỗng."""
+    match = LABELED.match(text.split("\n", 1)[0])
+    return fold(match.group(1)) if match else ""
+
+
+def follows(text: str) -> bool:
+    """Ô chắc chắn nối tiếp một khách đang đọc (thuế, liên hệ, địa chỉ có nhãn, người đại diện), không mở khách mới."""
+    head, label = fold(text.split("\n", 1)[0]), line_label(text)
+    return bool(TAX_LINE.match(head) or FOLLOW_LINE.match(head) or ADDRESS_LABEL.search(label) or label.startswith("LEGAL REPRESENT"))
+
+
+def field_line(text: str) -> bool:
+    """Dòng có nhãn của một trường ("Address: …", "TAX: …"): không dùng làm tên công ty."""
+    return bool(line_label(text)) and follows(text)
+
+
+def company_line(text: str, pattern: re.Pattern = COMPANY_NAME) -> bool:
+    """Dòng không nhãn ghi tên công ty."""
+    return not line_label(text) and bool(pattern.search(fold(text.split("\n", 1)[0])))
 
 
 def labeled_line(slot: str, text: str) -> str:
@@ -103,8 +128,10 @@ def parse_customers(rows: list[list[Any]]) -> tuple[list[dict], int]:
     """(khách, số khối bỏ vì không có chữ ở cả ba cột). Một khối kết thúc khi:
     - gặp dòng trống ở cả năm cột A–E;
     - gặp dòng có tên ở cột A hoặc nhãn COMPANY ở cột B;
-    - ở phần không nhãn: gặp dòng cột C không phải dòng phụ (TEL, DIRECTOR…) khi khối đã có dòng thuế,
-      hoặc khi giữa dòng C trước và dòng này có dòng C trống (chỉ có D/E)."""
+    - ở phần không nhãn, cột C có chữ không phải dòng nối tiếp (follows): khối đã có dòng thuế hoặc giữa dòng C trước và dòng
+      này có dòng C trống (chỉ có D/E), trừ đuôi chỉ có cột C sau một dòng nối tiếp; hoặc C và D cùng ghi tên công ty khi
+      khối đã có địa chỉ;
+    - ở phần không nhãn, cột C trống: sau chỗ hở mà cột D ghi tên công ty."""
     at = next((index for index, row in enumerate(rows[:6]) if "SHIPPER" in [fold(cell) for cell in row]), None)
     if at is None:
         raise SheetShapeError(f"{CUSTOMERS_TAB}: không thấy dòng tiêu đề có SHIPPER trong 6 dòng đầu")
@@ -127,19 +154,29 @@ def parse_customers(rows: list[list[Any]]) -> tuple[list[dict], int]:
             continue
         if current is None and blocks and not (short or label or texts["shipper"] or texts["invoice"]):
             current = blocks[-1]   # dòng ngân hàng của khách trước, nằm sau một dòng trống
-        head = fold(texts["shipper"])
+        ship, inv = texts["shipper"], texts["invoice"]
         starts = current is None or bool(short) or fold(label) in UNLABELED
-        if not starts and not current["labeled"] and texts["shipper"] and not FOLLOW_LINE.match(head) and not TAX_LINE.match(head):
-            starts = current["tax"] or current["gap"]
+        if not starts and not current["labeled"]:
+            if ship and not follows(ship):
+                tail = current["tail"] and not inv and not company_line(ship)
+                starts = (current["tax"] or current["gap"]) and not tail
+                starts = starts or (current["address"] and company_line(ship) and company_line(inv, VN_COMPANY))
+            elif not ship and current["gap"]:
+                starts = company_line(inv, VN_COMPANY)   # khách mới chỉ ghi tên ở cột xuất hóa đơn
         if starts:
             current = {"row": number, "short": short, "labeled": bool(short or label), "tax": False, "gap": False,
-                       "lines": {"shipper": [], "invoice": [], "bank": []}}
+                       "address": False, "tail": False, "lines": {"shipper": [], "invoice": [], "bank": []}}
             blocks.append(current)
-        if texts["shipper"]:
-            current["tax"] = current["tax"] or bool(TAX_LINE.match(head)) or fold(label).startswith("TAX")
+        if ship:
+            current["tax"] = current["tax"] or bool(TAX_LINE.match(fold(ship))) or fold(label).startswith("TAX")
+            current["address"] = current["address"] or bool(ADDRESS_LABEL.search(line_label(ship)))
             current["gap"] = False
         elif current["lines"]["shipper"]:
             current["gap"] = True
+        else:   # khối chỉ có bản xuất hóa đơn: dòng thuế ở cột đó kết thúc phần thông tin, tên sau ở cột C là khách mới
+            current["tax"] = current["tax"] or bool(TAX_LINE.match(fold(inv)))
+        if ship or inv:
+            current["tail"] = bool(ship) and not inv and follows(ship)
         slot = "" if fold(label) in UNLABELED else label.rstrip(":： ")
         for key, text in texts.items():
             if text:
@@ -154,13 +191,16 @@ def parse_customers(rows: list[list[Any]]) -> tuple[list[dict], int]:
     customers, skipped = [], 0
     for block in blocks:
         lines = block["lines"]
-        first = next((one_line(lines[key][0]) for key in ("shipper", "invoice") if lines[key]), "")
+        heads = [lines[key][0] for key in ("shipper", "invoice") if lines[key]]
+        # Tên là dòng đầu bản shipper; dòng đầu đó là một trường ("Address: …") thì lấy bản xuất hóa đơn.
+        first = one_line(next((head for head in heads if not field_line(head)), heads[0] if heads else ""))
         if not first:
             skipped += 1
             continue
         name = block["short"] or first
         texts = {key: clean("\n".join(lines[key])) for key in lines}
-        header = header_fields(texts["shipper"] or texts["invoice"])
+        source = texts["shipper"] or texts["invoice"]
+        header = header_fields(f"{first}\n{source}" if field_line(source) else source)
         customers.append({"name": name, "company": first, "rows": [block["row"], block["end"]], **texts, "header": header,
                           "accounts": parse_bank_column(block.get("bank_lines", []), header["name"] or first)})
     return customers, skipped

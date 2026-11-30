@@ -126,6 +126,63 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(job.header_fields("THU L CO\nFACTORY ADDRESS: 5 FAKE ST")["address"], "5 FAKE ST")
         self.assertIsNone(job.header_fields("THU M CO\nMã số CVNM: ABC")["address"])
 
+    def test_follow_lines_never_become_a_company_name(self):
+        # Ba hình dạng đo trên Sheet thật ngày 30/11/2026 làm tên công ty lấy nhầm dòng phụ. Dữ liệu giả.
+        rows = [
+            ["", "", "SHIPPER", "THONG TIN XUAT HOA DON", "THONG TIN NGAN HANG"],
+            # Người đại diện viết sau dòng thuế; công ty kế thiếu MST, liền sau lại là một công ty nữa.
+            ["", "", "THU N CO.,LTD", "CÔNG TY TNHH THỬ N", ""],                                    # dòng 2
+            ["", "", "TAX CODE: 0000000011", "MST: 0000000011", ""],
+            ["", "", "Legal representative: Mr. N", "Người đại diện: ÔNG N", ""],
+            ["", "", "THU O COMPANY LIMITED", "CÔNG TY TNHH THỬ O", ""],                            # dòng 5
+            ["", "", "Address: 6 FAKE ST", "Địa chỉ: 6 ĐƯỜNG GIẢ", ""],
+            ["", "", "THU P JOINT STOCK COMPANY", "CÔNG TY CỔ PHẦN THỬ P", "ACC: 333"],             # dòng 7
+            ["", "", "7 FAKE ST", "7 ĐƯỜNG GIẢ", ""],
+            ["", "", "TAX CODE: 0000000012", "MST: 0000000012", ""],
+            # Khối chỉ ghi tên ở cột xuất hóa đơn.
+            ["", "", "THU Q CO.,LTD", "", "ACC: 444"],                                              # dòng 10
+            ["", "", "8 FAKE VILLAGE", "", ""],
+            ["", "", "", "", "SWIFT: GIAQVNVX"],
+            ["", "", "", "CÔNG TY TNHH THỬ R", "ACC: 555"],                                         # dòng 13
+            ["", "", "Address: 9 FAKE ST", "Đ/C: 9 ĐƯỜNG GIẢ", ""],
+            ["", "", "TAX: 0000000013", "MST: 0000000013", ""],
+            # Mấy dòng đuôi chỉ có cột shipper vẫn thuộc khách đang đọc.
+            ["", "", "Địa chỉ cơ sở đóng gói : 10 FAKE ST", "", ""],                                # dòng 16
+            ["", "", "Mã số CVNM: GIA001", "", ""],
+            ["", "", "NGUYEN VAN GIA", "", ""],
+            ["", "", "THU S JOINT STOCK COMPANY", "CÔNG TY CỔ PHẦN THỬ S", ""],                     # dòng 19
+            ["", "", "TAX ID: 0000000014", "MST: 0000000014", ""],
+        ]
+        customers, _ = job.parse_customers(rows)
+        self.assertEqual([(item["company"], item["rows"]) for item in customers],
+                         [("THU N CO.,LTD", [2, 4]), ("THU O COMPANY LIMITED", [5, 6]), ("THU P JOINT STOCK COMPANY", [7, 9]),
+                          ("THU Q CO.,LTD", [10, 12]), ("CÔNG TY TNHH THỬ R", [13, 18]), ("THU S JOINT STOCK COMPANY", [19, 20])])
+        r = customers[4]
+        self.assertEqual(r["name"], "CÔNG TY TNHH THỬ R")
+        self.assertEqual(r["header"], {"name": "CÔNG TY TNHH THỬ R", "address": "9 FAKE ST", "tax_id": "0000000013", "tel": None,
+                                       "email": None})
+        self.assertEqual([[account["account"] for account in item["accounts"]] for item in customers],
+                         [[], [], ["333"], ["444"], ["555"], []])
+
+    def test_invoice_only_customers_are_their_own_blocks(self):
+        # Khách chỉ ghi ở cột xuất hóa đơn nằm giữa hai khách song ngữ; dòng chức danh có chữ "công ty" không mở khách mới.
+        rows = [
+            ["", "", "SHIPPER", "THONG TIN XUAT HOA DON"],
+            ["", "", "THU T CO.,LTD", "CÔNG TY TNHH THỬ T"],                  # dòng 2
+            ["", "", "11 FAKE ST", "11 ĐƯỜNG GIẢ"],
+            ["", "", "", "MST: 0000000015"],
+            ["", "", "", "ÔNG T - Chủ tịch công ty kiêm Giám đốc"],
+            ["", "", "", "CÔNG TY TNHH THỬ U"],                               # dòng 6
+            ["", "", "", "12 ĐƯỜNG GIẢ"],
+            ["", "", "", "MST: 0000000016"],
+            ["", "", "THU V CO.,LTD", "CÔNG TY TNHH THỬ V"],                  # dòng 9
+            ["", "", "TAX CODE: 0000000017", "MST: 0000000017"],
+        ]
+        customers, _ = job.parse_customers(rows)
+        self.assertEqual([(item["company"], item["rows"], item["header"]["tax_id"]) for item in customers],
+                         [("THU T CO.,LTD", [2, 5], None), ("CÔNG TY TNHH THỬ U", [6, 8], "0000000016"),
+                          ("THU V CO.,LTD", [9, 10], "0000000017")])
+
     def test_customers_without_header_is_a_shape_error(self):
         with self.assertRaises(job.SheetShapeError):
             job.parse_customers([["", "", "TEN", "HOA DON"]])
