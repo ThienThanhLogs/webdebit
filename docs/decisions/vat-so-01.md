@@ -35,5 +35,7 @@ triển khai).
 
 ĐÃ CHỐT (điểm 1–7 Claude chọn theo ủy quyền của người dùng, điểm 8 người dùng chốt; 30/11/2026); bỏ đóng băng
 [`DONG-BANG-01`](dong-bang-01.md) cho riêng việc này. Đã code (30/11/2026, hai bước: gom công thức nợ chuyến, rồi VAT, gộp
-một PR), CHƯA TRIỂN KHAI: chạy tay lên `hao` ngày 30/11/2026 theo [runbook](../v7-deploy-runbook.md). ĐÃ KIỂM CHỨNG ở máy: harness PostgreSQL (ca `VAT-SO.01`), unit JS, trình duyệt với máy chủ
-giả; người dùng chưa đi luồng trên bản thử. Câu 5 dựa trên giả định chưa kiểm: chưa biết khách nào đang trả số có VAT; nếu có, người dùng báo để xử lý.
+một PR). ĐÃ TRIỂN KHAI trên `hao` 30/11/2026, release `83688daa` ([nhật ký](../deploys/2026-11-30-vat-so.md)); chưa đặt VAT
+cho sổ nào. ĐÃ KIỂM CHỨNG: harness PostgreSQL (ca `VAT-SO.01`), unit JS, trình duyệt với máy chủ giả; diễn tập trên bản sao
+DB `hao`; trên DB thật số mọi sổ trước bằng sau. Người dùng chưa đi luồng VAT trên `hao`. Câu 5 dựa trên giả định chưa
+kiểm: chưa biết khách nào đang trả số có VAT; nếu có, người dùng báo để xử lý.
