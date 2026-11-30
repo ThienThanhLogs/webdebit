@@ -126,6 +126,134 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(job.header_fields("THU L CO\nFACTORY ADDRESS: 5 FAKE ST")["address"], "5 FAKE ST")
         self.assertIsNone(job.header_fields("THU M CO\nMã số CVNM: ABC")["address"])
 
+    def test_follow_lines_never_become_a_company_name(self):
+        # Ba hình dạng đo trên Sheet thật ngày 30/11/2026 làm tên công ty lấy nhầm dòng phụ. Dữ liệu giả.
+        rows = [
+            ["", "", "SHIPPER", "THONG TIN XUAT HOA DON", "THONG TIN NGAN HANG"],
+            # Người đại diện viết sau dòng thuế; công ty kế thiếu MST, liền sau lại là một công ty nữa.
+            ["", "", "THU N CO.,LTD", "CÔNG TY TNHH THỬ N", ""],                                    # dòng 2
+            ["", "", "TAX CODE: 0000000011", "MST: 0000000011", ""],
+            ["", "", "Legal representative: Mr. N", "Người đại diện: ÔNG N", ""],
+            ["", "", "THU O COMPANY LIMITED", "CÔNG TY TNHH THỬ O", ""],                            # dòng 5
+            ["", "", "Address: 6 FAKE ST", "Địa chỉ: 6 ĐƯỜNG GIẢ", ""],
+            ["", "", "THU P JOINT STOCK COMPANY", "CÔNG TY CỔ PHẦN THỬ P", "ACC: 333"],             # dòng 7
+            ["", "", "7 FAKE ST", "7 ĐƯỜNG GIẢ", ""],
+            ["", "", "TAX CODE: 0000000012", "MST: 0000000012", ""],
+            # Khối chỉ ghi tên ở cột xuất hóa đơn.
+            ["", "", "THU Q CO.,LTD", "", "ACC: 444"],                                              # dòng 10
+            ["", "", "8 FAKE VILLAGE", "", ""],
+            ["", "", "", "", "SWIFT: GIAQVNVX"],
+            ["", "", "", "CÔNG TY TNHH THỬ R", "ACC: 555"],                                         # dòng 13
+            ["", "", "Address: 9 FAKE ST", "Đ/C: 9 ĐƯỜNG GIẢ", ""],
+            ["", "", "TAX: 0000000013", "MST: 0000000013", ""],
+            # Mấy dòng đuôi chỉ có cột shipper vẫn thuộc khách đang đọc.
+            ["", "", "Địa chỉ cơ sở đóng gói : 10 FAKE ST", "", ""],                                # dòng 16
+            ["", "", "Mã số CVNM: GIA001", "", ""],
+            ["", "", "NGUYEN VAN GIA", "", ""],
+            ["", "", "THU S JOINT STOCK COMPANY", "CÔNG TY CỔ PHẦN THỬ S", ""],                     # dòng 19
+            ["", "", "TAX ID: 0000000014", "MST: 0000000014", ""],
+        ]
+        customers, _ = job.parse_customers(rows)
+        self.assertEqual([(item["company"], item["rows"]) for item in customers],
+                         [("THU N CO.,LTD", [2, 4]), ("THU O COMPANY LIMITED", [5, 6]), ("THU P JOINT STOCK COMPANY", [7, 9]),
+                          ("THU Q CO.,LTD", [10, 12]), ("CÔNG TY TNHH THỬ R", [13, 18]), ("THU S JOINT STOCK COMPANY", [19, 20])])
+        r = customers[4]
+        self.assertEqual(r["name"], "CÔNG TY TNHH THỬ R")
+        self.assertEqual(r["header"], {"name": "CÔNG TY TNHH THỬ R", "address": "9 FAKE ST", "tax_id": "0000000013", "tel": None,
+                                       "email": None})
+        self.assertEqual([[account["account"] for account in item["accounts"]] for item in customers],
+                         [[], [], ["333"], ["444"], ["555"], []])
+
+    def test_invoice_only_customers_are_their_own_blocks(self):
+        # Khách chỉ ghi ở cột xuất hóa đơn nằm giữa hai khách song ngữ; dòng chức danh có chữ "công ty" không mở khách mới.
+        rows = [
+            ["", "", "SHIPPER", "THONG TIN XUAT HOA DON"],
+            ["", "", "THU T CO.,LTD", "CÔNG TY TNHH THỬ T"],                  # dòng 2
+            ["", "", "11 FAKE ST", "11 ĐƯỜNG GIẢ"],
+            ["", "", "", "MST: 0000000015"],
+            ["", "", "", "ÔNG T - Chủ tịch công ty kiêm Giám đốc"],
+            ["", "", "", "CÔNG TY TNHH THỬ U"],                               # dòng 6
+            ["", "", "", "12 ĐƯỜNG GIẢ"],
+            ["", "", "", "MST: 0000000016"],
+            ["", "", "THU V CO.,LTD", "CÔNG TY TNHH THỬ V"],                  # dòng 9
+            ["", "", "TAX CODE: 0000000017", "MST: 0000000017"],
+        ]
+        customers, _ = job.parse_customers(rows)
+        self.assertEqual([(item["company"], item["rows"], item["header"]["tax_id"]) for item in customers],
+                         [("THU T CO.,LTD", [2, 5], "0000000015"), ("CÔNG TY TNHH THỬ U", [6, 8], "0000000016"),
+                          ("THU V CO.,LTD", [9, 10], "0000000017")])
+
+    def test_director_and_code_lines_stay_with_their_company(self):
+        # Rà toàn Sheet ngày 30/11/2026: dòng giám đốc, tên người, mã CVNM sau dòng thuế bị hiểu là khách mới và lấy mất
+        # phần ngân hàng của công ty. Dữ liệu giả.
+        rows = [
+            ["", "", "SHIPPER", "THONG TIN XUAT HOA DON", "THONG TIN NGAN HANG"],
+            ["", "", "THU A CO.,LTD", "CÔNG TY TNHH THỬ A", "BENEFICIARY NAME: THU A CO.,LTD"],        # dòng 2
+            ["", "", "TAX ID: 0000000021", "MST: 0000000021", "ACCOUNT NUMBER: 21000001"],
+            ["", "", "NGUYEN VAN GIA", "NGUYỄN VĂN GIẢ - GIÁM ĐỐC", "BANK : NH GIA A"],
+            ["", "", "A TAG - CVNM00000000000001", "", "SWIFT: GIAAVNVX"],
+            ["", "", "TRAN THI GIA", "Điện thoại: 0900 000 021", ""],
+            ["", "", "PHUNG VAN GIA", "PHÙNG VĂN GIẢ", ""],
+            ["", "", "THU B JOINT STOCK COMPANY", "CÔNG TY CỔ PHẦN THỬ B", ""],                        # dòng 8
+            ["", "", "NO. 5, GIA WARD, GIA PROVINCE, VIETNAM", "", ""],
+            ["", "", "TAX ID: 0000000022", "MST: 0000000022", ""],
+            [],
+            ["", "", "B TAG - CVNM00000000000002", "", ""],                                           # sau hàng trống vẫn của B
+            [],
+            ["", "", "", "26215", ""],                                                                # số lạc, không phải khách
+        ]
+        customers, skipped = job.parse_customers(rows)
+        self.assertEqual([(item["company"], item["rows"]) for item in customers],
+                         [("THU A CO.,LTD", [2, 7]), ("THU B JOINT STOCK COMPANY", [8, 12])])
+        self.assertEqual(skipped, 1)
+        self.assertEqual([(a["bank"], a["account"], a["swift"]) for a in customers[0]["accounts"]],
+                         [("NH GIA A", "21000001", "GIAAVNVX")])
+
+    def test_header_joins_wrapped_address_and_prefers_registered_or_new(self):
+        def address(text):
+            return job.header_fields(text)["address"]
+        self.assertEqual(address("THU C CO\nADD: 1 GIA ST, GIA DISTRICT,\nNEW ADD: GIA PROVINCE, VIETNAM\nTAX CODE: 0000000023"),
+                         "1 GIA ST, GIA DISTRICT, GIA PROVINCE, VIETNAM")
+        self.assertEqual(address("THU D CO\n2 GIA ST, GIA COMMUNE,\nGIA PROVINCE, VIETNAM"), "2 GIA ST, GIA COMMUNE, GIA PROVINCE, VIETNAM")
+        self.assertEqual(address("THU E CO\nADD: 3 GIA ST\nNEW ADD: FACTORY ADDRESS: 4 NHA MAY"), "3 GIA ST")
+        self.assertEqual(address("THU E2 CO\nNEW ADD: FACTORY ADDRESS: 4 NHA MAY"), "4 NHA MAY")
+        self.assertEqual(address("CÔNG TY F\nĐịa chỉ cũ: 5 CŨ\nĐ/C mới: 6 MỚI"), "6 MỚI")
+        self.assertIsNone(job.header_fields("THU G CO\nPHONE/MAIL: UPDATE 25/8/2025")["tel"])
+
+    def test_header_takes_missing_fields_from_invoice_copy(self):
+        rows = [
+            ["", "", "SHIPPER", "THONG TIN XUAT HOA DON"],
+            ["", "", "THU H CO.,LTD", "CÔNG TY TNHH THỬ H"],
+            ["", "", "", "ĐỊA CHỈ: 7 ĐƯỜNG GIẢ"],
+            ["", "", "TRADE REGISTER NO: 0000000024", "MÃ SỐ DOANH NGHIỆP: 0000000024"],
+            ["", "", "", "Điện thoại: 0900 000 024"],
+        ]
+        ((h,), _) = job.parse_customers(rows)
+        self.assertEqual(h["header"], {"name": "THU H CO.,LTD", "address": "7 ĐƯỜNG GIẢ", "tax_id": "0000000024",
+                                       "tel": "0900 000 024", "email": None})
+
+    def test_bank_column_branch_alias_and_trailing_bank_line(self):
+        def one(lines):
+            return [(item["beneficiary"], item["bank"], item["account"]) for item in job.parse_bank_column(lines, "THU CO")]
+        self.assertEqual(one(["ACCOUNT NAME: THU I", "BANK BRANCH：NH GIA I BANK", "BANK ACCOUNT INFO (USD): 31000001"]),
+                         [("THU I", "NH GIA I BANK", "31000001")])
+        self.assertEqual(one(["COMPANY NAME: BRANCH 5 - THU CO", "BANK NAME: NH GIA K", "ACCOUNT NAME: CHI NHANH 5 - CONG TY THU",
+                              "ACCOUNT NUMBER: 31000002"]), [("CHI NHANH 5 - CONG TY THU", "NH GIA K", "31000002")])
+        self.assertEqual(one(["ACC NAME: THU L", "STK: 31000003", "Ngân hàng Giả L"]), [("THU L", "Ngân hàng Giả L", "31000003")])
+        self.assertEqual(one(["BANK: NH GIA M", "BANK TELEPHONE NUMBER: (8400) 31 000 004"]), [])
+        # Loại tiền viết trước số tài khoản không phải một phần của số (nút Chép và debit note lấy đúng số).
+        for value in ("(USD) 3100 0005", "USD 3100 0005", "3100 0005 (USD)"):
+            (item,) = job.parse_bank_column(["BANK: NH GIA N", f"Account number: {value}"], "THU N CO")
+            self.assertEqual((item["account"], item["currency"]), ("3100 0005", "USD"))
+
+    def test_account_rows_without_label_continue_the_line_above(self):
+        accounts, _ = job.parse_accounts([
+            ["", "KHOI (CNY)", "ACCOUNT NUMBER", "41000001"],
+            ["", "", "BANK IN COOPERATION", "NH DOI TAC 1"],
+            ["", "", "", "NH DOI TAC 2"],
+        ])
+        self.assertEqual(accounts[0]["lines"][-1], {"label": "BANK IN COOPERATION", "value": "NH DOI TAC 1\nNH DOI TAC 2"})
+
     def test_customers_without_header_is_a_shape_error(self):
         with self.assertRaises(job.SheetShapeError):
             job.parse_customers([["", "", "TEN", "HOA DON"]])
