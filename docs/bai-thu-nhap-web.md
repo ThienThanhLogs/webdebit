@@ -21,7 +21,7 @@ Claude đã đi trước bài 1–9 trên bản sao DB thật ngày 29/11/2026, 
 
 ## Bước 0 — Vào web
 
-Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, Tổng quan, Công nợ theo tháng, Sổ khách, Bảng thu, Báo cáo tháng, Thu chi. Không có Việc cần làm, Máy chạy hay Quản trị là **đúng** (đó là trang của quản lý, [`QUYEN-01`](decisions/quyen-01.md)).
+Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, Tổng quan, Công nợ theo tháng, Sổ khách, Bảng thu, Báo cáo tháng. Không có Việc cần làm, Máy chạy, Thu chi hay Quản trị là **đúng** (đó là trang của quản lý, [`QUYEN-01`](decisions/quyen-01.md)).
 
 ## Bài 1 — Tìm sổ và đọc sổ (không ghi gì)
 
@@ -75,7 +75,7 @@ Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, 
 | Không biết khách trả ngày nào | Trong khung Ghi phiếu thu, đánh dấu **Không rõ ngày trả**, chọn tháng. Phiếu ghi ngày cuối tháng đó, tham chiếu có đuôi "(ngày tượng trưng)" ([`PHIEU-WEB-01`](decisions/phieu-web-01.md) mục 1) |
 | Một lần chuyển trả cho nhiều sổ | **Chia cho nhiều sổ…**: nhập tổng tiền, thêm sổ, chia từng phần. Tổng các phần phải bằng tổng chuyển. Mỗi sổ thành một phiếu riêng. Đang chia dở mà đóng thì chọn "Đóng, ghi sau", đừng bỏ rồi chia lại |
 | Nhiều phiếu một sổ | **Dán nhiều phiếu…**: chép từ Sheet các cột Ngày trả · Số tiền · Hình thức · Tham chiếu, dán, xem trước, ghi. Còn dòng lỗi thì không ghi dòng nào |
-| Khách gửi ảnh chuyển khoản trong Zalo | Trang **Thu chi**: khoản đã gắn sổ có nút **Ghi phiếu**, mở Sổ khách với khung điền sẵn. Vẫn tự xem lại rồi mới bấm ghi |
+| Khách gửi ảnh chuyển khoản trong Zalo | Mở sổ của khách, bấm **+ Ghi phiếu thu** (bài 5), gõ ngày, số tiền, tham chiếu theo ảnh. Trang Thu chi chỉ quản lý ([`QUYEN-01`](decisions/quyen-01.md), từ 30/11/2026) |
 | Cấn trừ giữa hai sổ | Khung Ghi phiếu thu, hình thức CẤN TRỪ, chọn sổ lấy tiền. Cần ngày cụ thể |
 
 ## Bài 7 — Sửa ở tháng đã khóa (chỉ khi có ca thật)

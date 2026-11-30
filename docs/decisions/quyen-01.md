@@ -11,9 +11,9 @@ Web V7 có hai vai trò theo login Tailscale:
    có **Tìm khách, Tổng quan, Công nợ theo tháng, Sổ khách, Bảng thu, Báo cáo tháng**. Không có số Việc cần làm trên
    menu. Chat Zalo vẫn mở vì người dùng vào đó từ thẻ Liên hệ của Sổ khách.
 3. **Máy chủ chặn, menu chỉ phản ánh.** Người dùng gõ địa chỉ trang quản lý (Việc cần làm, Máy chạy, Đội xe, Thông tin
-   cty, Nhật ký công việc, cùng các trang ẩn Đòi nợ và Chuyến từ Sheet) thì nhận trang 403 "Mục này chỉ dành cho quản
-   lý." và link về Tổng quan. API chỉ trang quản lý gọi (`/api/v7/machine…`, `/api/v7/doixe…`, `/api/v7/nhat-ky`) trả
-   403 `ADMIN_ONLY` trước khi đụng DB.
+   cty, Nhật ký công việc, Thu chi, cùng các trang ẩn Đòi nợ và Chuyến từ Sheet) thì nhận trang 403 "Mục này chỉ dành cho
+   quản lý." và link về Tổng quan. API chỉ trang quản lý gọi (`/api/v7/machine…`, `/api/v7/doixe…`, `/api/v7/nhat-ky`,
+   `/api/v7/cash-chat…`) trả 403 `ADMIN_ONLY` trước khi đụng DB.
 4. **API mà trang người dùng cần vẫn mở**: `company-info` cho hộp xuất debit note, `inbox` cho việc Sheet trong Sổ
    khách, cùng mọi API đọc/ghi sổ.
 5. **Quyền ghi tiền không đổi**: người dùng sửa, dán lô, ghi thu trong Sổ khách như trước. Vai trò chỉ chia màn hình.
@@ -28,7 +28,20 @@ Danh sách quản lý là cấu hình vận hành trên máy chạy, **ngoài Gi
 phải có trong danh sách ACCESS-01, và danh sách đã đặt thì không được rỗng; sai một trong hai thì API từ chối khởi động.
 **Không đặt danh sách thì mọi login được vào đều là quản lý**, nên dev, test và bản cài cũ giữ nguyên.
 
-### Sửa đổi 25/11/2026: Thu chi mở cho người dùng
+### Sửa đổi 30/11/2026: Thu chi trở lại chỉ quản lý
+
+Người dùng chốt ngày 30/11/2026 trong chat, thay sửa đổi 25/11/2026 bên dưới: **"Ẩn khỏi nhân viên"**. Người dùng xem màn nhân viên, thấy thừa bảng thu chi; Claude nêu trước khi hỏi: ẩn thì nhân viên mất nút "Ghi phiếu" điền sẵn từ ảnh chuyển khoản, vẫn ghi phiếu trong Sổ khách và vẫn xem Chat Zalo.
+
+Phạm vi:
+
+- `/thu-chi.html` và mọi đường `/api/v7/cash-chat…` (đọc và ghi kết luận) chỉ quản lý: trang trả 403 "Mục này chỉ dành cho quản lý.", API trả 403 `ADMIN_ONLY`. Chặn bằng tiền tố `/api/v7/cash-chat` trong `ADMIN_API_PREFIXES`; `ADMIN_API_PATHS` bỏ vì không còn đường nào cần.
+- Menu người dùng bỏ mục Thu chi (cả menu viết sẵn của Sổ khách). Quản lý vẫn vào từ dải thẻ Quản trị, không đổi gì.
+- Chat Zalo và `GET /api/v7/zalo/media/…` vẫn mở như trước. Người dùng mở link Chat Zalo có `?from=thu-chi` thì nút quay lại về Sổ khách.
+- Không đổi quyền ghi tiền, không đổi SQL.
+
+Là thay đổi quyền do người dùng giao trong thời gian đóng băng tính năng ([`DONG-BANG-01`](dong-bang-01.md)).
+
+### Sửa đổi 25/11/2026: Thu chi mở cho người dùng (đã thay 30/11/2026)
 
 Người dùng chốt ngày 25/11/2026, trong hộp câu hỏi của phiên kiểm toàn bộ website. Câu hỏi nói rõ trang có tin chat nhóm nội bộ và các khoản chi. Người dùng chọn **"Mở cả trang cho user"**. Lý do: từ 1/12/2026 người nhập ghi mọi phiếu thu trên web ([`WEB-CHINH-01`](web-chinh-01.md)), và nút "Ghi phiếu" ở Thu chi dẫn sang khung Ghi phiếu thu (`PHIEU-WEB-01` mục 4, PR #676).
 
@@ -52,7 +65,7 @@ Thay điểm (4) "ai cũng thấy" của [`NHAT-KY-01`](nhat-ky-01.md): từ nay
 
 ## Cách chạy
 
-- Máy chủ: `web/v7_role.py` (`USER_PAGES`, `ADMIN_API_PREFIXES`, `ADMIN_API_PATHS`, `role`, `allowed`, `mark_html`); `web/v7_ledger_api.py`
+- Máy chủ: `web/v7_role.py` (`USER_PAGES`, `ADMIN_API_PREFIXES`, `role`, `allowed`, `mark_html`); `web/v7_ledger_api.py`
   kiểm vai trò ngay sau khi giải danh tính, trước mọi route.
 - Trang HTML trả cho người dùng có `<html lang="vi" data-role="user">`. Bản này giữ riêng trong bộ nhớ đệm, có ETag
   khác bản quản lý, nên trình duyệt không lấy nhầm bản của vai trò kia. Menu vẽ đúng ngay lần đầu, không phải hỏi
@@ -65,5 +78,5 @@ Thay điểm (4) "ai cũng thấy" của [`NHAT-KY-01`](nhat-ky-01.md): từ nay
 ## Giới hạn
 
 - Chặn theo bảng tra trong `v7_role.py`. Trang mới mặc định **chỉ quản lý** cho tới khi thêm vào `USER_PAGES`. API mới
-  mặc định **mở** cho mọi login được vào, trừ khi thêm tiền tố vào `ADMIN_API_PREFIXES` hay đường đúng tên vào `ADMIN_API_PATHS`.
+  mặc định **mở** cho mọi login được vào, trừ khi thêm tiền tố vào `ADMIN_API_PREFIXES`.
 - Như ACCESS-01: đổi danh sách phải sửa drop-in trên `hao`, rồi `daemon-reload` và restart unit.

@@ -62,9 +62,10 @@
   }
 
   // Trang nằm dưới Sổ khách (NHAC-NO-01), nhưng mở từ Thu chi thì nút quay lại về Thu chi (`?from=thu-chi`, giữ khi đổi hội thoại).
+  // Thu chi chỉ quản lý (QUYEN-01): người dùng mở link đó thì nút quay lại vẫn về Sổ khách.
   const FROM = { 'thu-chi': ['/thu-chi.html', '← Thu chi'] };
   const asked = new URLSearchParams(location.search).get('from') ?? '';
-  const from = Object.hasOwn(FROM, asked) ? asked : '';
+  const from = (globalThis.AppNav?.isAdmin() ?? true) && Object.hasOwn(FROM, asked) ? asked : '';
   if (from) {
     const back = document.querySelector('a.back');
     [back.href, back.textContent] = FROM[from];
