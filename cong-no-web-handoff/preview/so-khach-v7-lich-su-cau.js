@@ -21,6 +21,8 @@ globalThis.LichSuCau = (() => {
         : event.kind === 'rewrite_trip_fees' && event.after?.source?.kind === 'sheet_total' ? 'Bù phụ phí theo Sheet'
         // KHACH-WEB-01: gán/bỏ tên chủ hàng booking cũng là customer_attr (đổi thông tin sổ, không đụng tiền).
         : event.kind === 'customer_attr' && (event.after?.booking_name_added || event.after?.booking_name_removed) ? 'Tên trên booking'
+        // VAT-SO-01: đặt VAT 8% của sổ cũng là customer_attr, nhưng đổi tiền nên nằm ở nhóm Giá/phụ phí.
+        : event.kind === 'customer_attr' && event.after?.vat ? 'VAT 8%'
         : Object.hasOwn(eventLabels, event.kind) ? eventLabels[event.kind] : 'Thao tác khác';
     // Lọc theo loại: Thu · Chuyến · Giá/phụ phí · Khóa tháng · Tất cả. Nhập số dư đầu và thao tác lạ chỉ ở Tất cả.
     const GROUPS = [['thu', 'Thu'], ['chuyen', 'Chuyến'], ['gia', 'Giá/phụ phí'], ['khoa', 'Khóa tháng'], ['all', 'Tất cả']];
@@ -33,6 +35,7 @@ globalThis.LichSuCau = (() => {
       // Dòng sổ gốc: khoản thu thuộc Thu, sửa đơn giá/phụ phí thuộc Giá/phụ phí.
       const legacy = event.before?.legacy;
       if (['legacy_edit', 'legacy_delete'].includes(event.kind) && legacy?.kind === 'receipt') return 'thu';
+      if (event.kind === 'customer_attr' && event.after?.vat) return 'gia';
       if (event.kind === 'legacy_edit' && ['unit_price_vnd', 'other_fee_vnd'].includes(legacy?.field)) return 'gia';
       return Object.keys(kindGroups).find(group => kindGroups[group].includes(event.kind)) ?? '';
     }
@@ -146,6 +149,10 @@ globalThis.LichSuCau = (() => {
     // Câu đi sau tên thao tác; thao tác lạ không có câu (không lộ mã hay khóa JSON).
     function describeEvent(event) {
       const before = event.before ?? {}, after = event.after ?? {};
+      if (event.kind === 'customer_attr' && after.vat) {
+        const name = base => ({ none: 'Không', price: 'Trên đơn giá', row: 'Trên cả chuyến' })[base] ?? '—';
+        return `${name(before.vat?.base)} → ${name(after.vat.base)} · từ tháng ${monthLabel(monthKey(after.vat.from_month))}`;
+      }
       if (event.kind === 'customer_attr' && after.commodity_name) return `Mặt hàng: ${after.commodity_name} · nợ không đổi`;
       if (event.kind === 'customer_attr' && after.transport_mode) return `Cảng/bộ: ${{ CANG: 'Cảng', BO: 'Bộ' }[after.transport_mode] ?? '—'} · nợ không đổi`;
       if (event.kind === 'customer_attr' && after.booking_name_added) return `thêm ${after.booking_name_added} · nợ không đổi`;

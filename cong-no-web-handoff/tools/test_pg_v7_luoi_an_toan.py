@@ -24,9 +24,11 @@ from pg_v7_harness import (
     AUDIT_SQL_MIGRATION,
     DATABASE,
     DIEU_CHINH_THEO_GIA_MIGRATION,
+    GOM_NO_CHUYEN_MIGRATION,
     IMAGE,
     SO_GON_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
+    VAT_SO_MIGRATION,
     HarnessError,
     Pg,
     actor_sql,
@@ -199,6 +201,8 @@ def scenario(pg: Pg, folder: Path, cases: list[str]) -> None:
     pg.sql(DIEU_CHINH_THEO_GIA_MIGRATION.read_text(encoding="utf-8"))  # DIEU-CHINH-THEO-GIA-01: v_adjustment_current, schema_level hiện hành
     pg.sql(SO_GON_MIGRATION.read_text(encoding="utf-8"))  # audit SQL F4: get_ledger, ba lệnh ghi Sheet, schema_level hiện hành
     pg.sql(THANG_HIEN_TAI_MIGRATION.read_text(encoding="utf-8"))  # SK-C1: get_ledger hiện hành
+    pg.sql(GOM_NO_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # gom nợ chuyến: bản hiện hành
+    pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     probe.quiet("sau migration")
     require(pg.value("SELECT has_function_privilege('v7_app','sokhach.get_safety_net(jsonb)','EXECUTE') AND NOT "
                      "has_function_privilege('v7_app','sokhach._safety_events(bigint,interval)','EXECUTE')") == "t",

@@ -8,8 +8,10 @@ from pg_v7_harness import (
     AUDIT_KIEN_TRUC_MIGRATION,
     AUDIT_SQL_MIGRATION,
     DIEU_CHINH_THEO_GIA_MIGRATION,
+    GOM_NO_CHUYEN_MIGRATION,
     SO_GON_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
+    VAT_SO_MIGRATION,
     call,
     fixture_open_month,
     new_book,
@@ -62,6 +64,8 @@ def check_audit_kien_truc(pg) -> str:
     pg.sql(DIEU_CHINH_THEO_GIA_MIGRATION.read_text(encoding="utf-8"))  # DIEU-CHINH-THEO-GIA-01: v_adjustment_current, schema_level hiện hành
     pg.sql(SO_GON_MIGRATION.read_text(encoding="utf-8"))  # audit SQL F4: get_ledger, ba lệnh ghi Sheet, schema_level hiện hành
     pg.sql(THANG_HIEN_TAI_MIGRATION.read_text(encoding="utf-8"))  # SK-C1: get_ledger hiện hành
+    pg.sql(GOM_NO_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # gom nợ chuyến: bản hiện hành
+    pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     require(pg.value(CATALOG) == fresh, "audit migration rerun changed function catalog")
 
     # A12 — hai đường vào cùng một trạng thái cuối: sửa container, sửa ngày sang tháng có dòng sổ gốc không ngày.

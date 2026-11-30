@@ -17,8 +17,10 @@ Sổ web cộng VAT 8% theo từng sổ. Spec: [`specs/v7-so-vat.md`](../../spec
 6. **Mức cố định 8%**. DB lưu mức thuế để đổi sau, màn chưa cho chọn.
 7. **Báo cáo chỉ dùng số đã gồm VAT** (Tổng quan, Bảng thu, Báo cáo tháng). Cột VAT riêng chỉ có ở bảng tháng của sổ và
    trên debit note.
-8. **Triển khai sau ngày 1/12/2026**: không đổi DB trước buổi chuyển sang nhập trên web (`WEB-CHINH-01`); code và diễn tập
-   trên bản sao trước, lên `hao` khi việc ngày 1/12 đã ổn.
+8. **Triển khai ngay ngày 30/11/2026** (người dùng chốt trong chat ngày 30/11/2026: "mình muốn chuyển ngay hôm nay luôn";
+   thay điểm cũ "triển khai sau ngày 1/12/2026"). Phạm vi lời chốt: đưa hai migration và release lên `hao` trong ngày 30/11,
+   xong và bật lại API, timer đối soát trước lượt đối soát 22:05; vẫn diễn tập trên bản sao trước; không đặt VAT cho sổ thật
+   nào (người dùng tự bật sau); không đổi các bước của ngày 1/12 (`WEB-CHINH-01`).
 
 ## Ngày / nguồn
 
@@ -26,7 +28,12 @@ Sổ web cộng VAT 8% theo từng sổ. Spec: [`specs/v7-so-vat.md`](../../spec
 [`CLAUDE-ALL-01`](claude-all-01.md). Lý do chính: an toàn nhất cho số đã có (mặc định tắt, không sửa tháng khóa, không đánh
 thuế hai lần), ít việc nhất (một mức thuế, báo cáo không đổi bố cục), và không chồng rủi ro lên ngày 1/12.
 
+30/11/2026, chat, sau đó trong ngày: người dùng chốt "mình muốn chuyển ngay hôm nay luôn" (điểm 8, phạm vi chỉ là ngày
+triển khai).
+
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT (Claude chọn theo ủy quyền của người dùng, 30/11/2026); bỏ đóng băng [`DONG-BANG-01`](dong-bang-01.md) cho riêng việc
-này. Chưa code. Câu 5 dựa trên giả định chưa kiểm: chưa biết khách nào đang trả số có VAT; nếu có, người dùng báo để xử lý.
+ĐÃ CHỐT (điểm 1–7 Claude chọn theo ủy quyền của người dùng, điểm 8 người dùng chốt; 30/11/2026); bỏ đóng băng
+[`DONG-BANG-01`](dong-bang-01.md) cho riêng việc này. Đã code (30/11/2026, hai bước: gom công thức nợ chuyến, rồi VAT, gộp
+một PR), CHƯA TRIỂN KHAI: chạy tay lên `hao` ngày 30/11/2026 theo [runbook](../v7-deploy-runbook.md). ĐÃ KIỂM CHỨNG ở máy: harness PostgreSQL (ca `VAT-SO.01`), unit JS, trình duyệt với máy chủ
+giả; người dùng chưa đi luồng trên bản thử. Câu 5 dựa trên giả định chưa kiểm: chưa biết khách nào đang trả số có VAT; nếu có, người dùng báo để xử lý.

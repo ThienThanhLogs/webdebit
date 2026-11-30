@@ -89,6 +89,17 @@ class FeeApiTest(unittest.TestCase):
         # COT-PHU-PHI-01: không giới hạn số cột riêng của sổ.
         api.validate("/api/v7/books/fee-columns", json.dumps(self.common | {"fee_type_ids": list(range(1, 11))}).encode())
 
+    def test_book_vat_route(self):
+        # VAT-SO-01: tháng và cơ sở đi thẳng vào set_customer_vat theo thứ tự; cơ sở lạ hay ngày giữa tháng bị chặn trước SQL.
+        name, payload, _ = self.request("/api/v7/books/vat", self.common | {"month": "2026-12-01", "base": "price"})
+        self.assertEqual((name, payload["month"], payload["base"]), ("set_customer_vat", "2026-12-01", "price"))
+        self.assertIn("(j->>'month')::date,j->>'base'", api.SQL["set_customer_vat"].replace(", ", ","))
+        for change, code in (({"base": "half"}, "INVALID_VAT"), ({"base": None}, "INVALID_VAT"),
+                             ({"month": "2026-12-15"}, "INVALID_REQUEST"), ({"month": None}, "INVALID_REQUEST")):
+            with self.subTest(change=change), self.assertRaises(api.ApiError) as caught:
+                api.validate("/api/v7/books/vat", json.dumps(self.common | {"month": "2026-12-01", "base": "row"} | change).encode())
+            self.assertEqual(caught.exception.code, code)
+
     def test_every_spec_error_maps_to_vietnamese(self):
         codes = ("MONTH_LOCKED", "FEE_AMOUNT_INVALID", "FEE_SIGN_INVALID", "FEE_TYPE_INACTIVE", "FEE_TYPE_SYSTEM",
                  "FEE_TYPE_DUPLICATE", "FEE_LINES_TYPED", "FEE_COLUMNS_MAX", "VERSION_CONFLICT", "IDEMPOTENCY_CONFLICT",

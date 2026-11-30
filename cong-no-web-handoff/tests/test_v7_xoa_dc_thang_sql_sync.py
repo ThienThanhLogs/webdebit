@@ -10,7 +10,7 @@ FUNCTIONS = ROOT / "cong-no-web-handoff/tools/v7_backend_functions.sql"
 SCHEMA = ROOT / "specs/v7-backend/schema-draft.sql"
 EVENT_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-ps-fee.sql"
 # DIEU-CHINH-THEO-GIA-01 (23/11/2026) thay v_adjustment_current sau XOA-DC-THANG-01: khối view so với migration đó.
-VIEW_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-23-v7-dieu-chinh-theo-gia.sql"
+VIEW_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-gom-no-chuyen.sql"  # bản view mới nhất
 
 
 def text(path: Path) -> str:

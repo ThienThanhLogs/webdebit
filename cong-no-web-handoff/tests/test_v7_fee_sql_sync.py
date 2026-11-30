@@ -23,6 +23,12 @@ VIEW_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-23-v7-dieu
 # Audit SQL F4 23/11/2026: get_ledger, _ledger_events và schema_level bằng migration này thay các bản trước.
 SO_GON_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-23-v7-so-gon.sql"
 THANG_HIEN_TAI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-25-v7-thang-hien-tai.sql"
+# Gom nợ chuyến 30/11/2026 (spec v7-so-vat): hai view, delete_trip, adjust_trip, get_ledger, get_dashboard_debt,
+# get_month_customers gọi sokhach._trip_amount; bản mới nhất của chúng ở migration này.
+GOM_NO_CHUYEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-gom-no-chuyen.sql"
+# VAT-SO-01 30/11/2026: view nợ, adjust_trip, reallocate, get_ledger, get_dashboard_debt, get_month_customers,
+# _safety_fingerprints, schema_level cộng VAT; bản mới nhất ở migration này.
+VAT_SO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so.sql"
 # Rà đường ghi tiền 29/10/2026: bản chuẩn của sáu hàm này bằng migration mới nhất thay chúng.
 AUDIT_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-ra-ghi-tien.sql"
 # CAN-DU-01 30/10/2026: record_receipt, get_receivables_detail và hai view nợ tháng bằng migration mới nhất thay chúng.
@@ -98,10 +104,23 @@ class FeeSqlSync(unittest.TestCase):
         canonical = FUNCTIONS.read_text(encoding="utf-8")
         for name in ("_fee_cache_check", "_sync_trip_fee", "v7_fee_migration_dry_run",
                      "_compat_trip_fee",
-                     "edit_trip_price", "adjust_trip"):
+                     "edit_trip_price"):
             with self.subTest(name=name):
                 self.assertEqual(definition(migration, "FUNCTION", name),
                                  definition(canonical, "FUNCTION", name))
+        gom = GOM_NO_CHUYEN_MIGRATION.read_text(encoding="utf-8")
+        for kind, name in (("FUNCTION", "_trip_amount"), ("FUNCTION", "delete_trip"), ("VIEW", "v_adjustment_current")):
+            with self.subTest(name=name, latest="gom-no-chuyen"):
+                self.assertEqual(definition(gom, kind, name), definition(canonical, kind, name))
+        vat = VAT_SO_MIGRATION.read_text(encoding="utf-8")
+        for kind, name in (("FUNCTION", "_vat_at"), ("FUNCTION", "_vat_exempt"), ("FUNCTION", "_vat"), ("FUNCTION", "_trip_vat"),
+                           ("FUNCTION", "_trip_total"), ("FUNCTION", "set_customer_vat"), ("FUNCTION", "adjust_trip"),
+                           ("FUNCTION", "get_month_customers"), ("FUNCTION", "_safety_fingerprints"),
+                           ("VIEW", "v_outstanding_month_raw")):
+            with self.subTest(name=name, latest="vat-so"):
+                self.assertEqual(definition(vat, kind, name), definition(canonical, kind, name))
+        self.assertIn("sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.base,vat.rate_pct)",
+                      definition(vat, "FUNCTION", "reallocate"))
         audit = AUDIT_MIGRATION.read_text(encoding="utf-8")
         for name in ("list_sheet_trip_refs", "guard_sheet_cross_customer"):
             with self.subTest(name=name):
@@ -127,17 +146,17 @@ class FeeSqlSync(unittest.TestCase):
         with self.subTest(name="find_container"):
             self.assertEqual(definition(tim_cont, "FUNCTION", "find_container"), definition(canonical, "FUNCTION", "find_container"))
         with self.subTest(name="get_month_customers", latest="so-thang"):
-            self.assertEqual(definition(SO_THANG_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_month_customers"),
-                             definition(canonical, "FUNCTION", "get_month_customers"))
+            self.assertNotEqual(definition(SO_THANG_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_month_customers"),
+                                definition(canonical, "FUNCTION", "get_month_customers"))   # bản KHACH-THANG-02 đã bị gom nợ chuyến thay
         safety = LUOI_AN_TOAN_MIGRATION.read_text(encoding="utf-8")
         audit_sql = AUDIT_SQL_MIGRATION.read_text(encoding="utf-8")
         for name in ("paste_trips", "edit_trip_info", "get_safety_net", "_trip_dup_reason", "_catalog_manifest"):
             with self.subTest(name=name, latest="audit-sql"):
                 self.assertEqual(definition(audit_sql, "FUNCTION", name), definition(canonical, "FUNCTION", name))
-        with self.subTest(name="schema_level", latest="so-gon"):   # mỗi migration tăng mức: bản mới nhất thắng
-            self.assertEqual(definition(SO_GON_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "schema_level"),
+        with self.subTest(name="schema_level", latest="vat-so"):   # mỗi migration tăng mức: bản mới nhất thắng
+            self.assertEqual(definition(VAT_SO_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "schema_level"),
                              definition(canonical, "FUNCTION", "schema_level"))
-        for name in ("_safety_fingerprints", "_safety_events"):
+        for name in ("_safety_events",):   # _safety_fingerprints: bản mới ở vat-so
             with self.subTest(name=name):
                 self.assertEqual(definition(safety, "FUNCTION", name), definition(canonical, "FUNCTION", name))
         optional = NOI_DEN_TUY_CHON_MIGRATION.read_text(encoding="utf-8")
@@ -173,7 +192,7 @@ class FeeSqlSync(unittest.TestCase):
                          re.search(overload, canonical).group().replace("\r\n", "\n"))
         can_du = CAN_DU_MIGRATION.read_text(encoding="utf-8")
         for kind, name in (("FUNCTION", "record_receipt"), ("FUNCTION", "get_receivables_detail"),
-                           ("VIEW", "v_outstanding_month_raw"), ("VIEW", "v_outstanding_month")):
+                           ("VIEW", "v_outstanding_month")):
             with self.subTest(name=name):
                 self.assertEqual(definition(can_du, kind, name), definition(canonical, kind, name))
         ledger_events = LEDGER_EVENTS_MIGRATION.read_text(encoding="utf-8")
@@ -185,9 +204,9 @@ class FeeSqlSync(unittest.TestCase):
                 self.assertEqual(definition(schema_copy, "FUNCTION", name), expected)
                 if name in ("_ledger_events", "get_ledger"):   # audit SQL F4: bản mới nhất ở so-gon, get_ledger giữ SET jit = off
                     latest = SO_GON_MIGRATION
-                    if name == "get_ledger":   # SK-C1: get_ledger mới nhất ở thang-hien-tai
+                    if name == "get_ledger":   # SK-C1, gom nợ chuyến rồi VAT-SO-01: get_ledger mới nhất ở vat-so
                         self.assertEqual(expected.count(jit_off), 1)
-                        latest = THANG_HIEN_TAI_MIGRATION
+                        latest = VAT_SO_MIGRATION
                     self.assertEqual(definition(latest.read_text(encoding="utf-8"), "FUNCTION", name), expected)
                     continue
                 self.assertEqual(definition(ledger_events, "FUNCTION", name), expected)
@@ -196,15 +215,13 @@ class FeeSqlSync(unittest.TestCase):
         with self.subTest(name="get_dashboard_debt"):   # KHACH-MOI-01: migration mới nhất mang cả SET jit = off
             expected = definition(canonical, "FUNCTION", "get_dashboard_debt")
             self.assertEqual(expected.count(jit_off), 1)
-            self.assertEqual(definition(DASHBOARD_DEBT_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_dashboard_debt"),
+            self.assertEqual(definition(VAT_SO_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_dashboard_debt"),
                              expected)
         with self.subTest(name="get_dashboard_debt jit off"):
             self.assertEqual(statements(DASHBOARD_DEBT_JIT_MIGRATION), jit_off_migration("get_dashboard_debt()"))
         with self.subTest(name="get_ledger rollback"):
             self.assertEqual(definition(LEDGER_EVENTS_ROLLBACK.read_text(encoding="utf-8"), "FUNCTION", "get_ledger"),
                              definition(LEDGER_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_ledger"))
-        self.assertEqual(definition(VIEW_MIGRATION.read_text(encoding="utf-8"), "VIEW", "v_adjustment_current"),
-                         definition(canonical, "VIEW", "v_adjustment_current"))
         schema = SCHEMA.read_text(encoding="utf-8")
         for name in ("fee_type", "book_fee_column", "trip_fee_line", "fee_type_audit"):
             with self.subTest(table=name):
@@ -243,7 +260,8 @@ class FeeSqlSync(unittest.TestCase):
                     if m.group(1) == "_change_legacy"]
         self.assertEqual(len(khoa_chu), 1)
         blocks = [m.group() for m in re.finditer(pattern, PR_B_MIGRATION.read_text(encoding="utf-8"))
-                  if m.group(1) not in replaced and not (m.group(1) == "_change_legacy" and "p_fee_event bigint)" in m.group())]
+                  if m.group(1) not in replaced | {"delete_trip"}   # delete_trip: bản mới ở gom-no-chuyen
+                  and not (m.group(1) == "_change_legacy" and "p_fee_event bigint)" in m.group())]
         cot = [m.group() for m in re.finditer(pattern, COT_MAC_DINH_MIGRATION.read_text(encoding="utf-8"))]
         self.assertEqual([re.match(pattern, m).group(1) for m in cot], ["set_book_fee_columns", "create_book_from_sheet"])
         blocks = [b for b in blocks if re.match(pattern, b).group(1) != "set_book_fee_columns"]

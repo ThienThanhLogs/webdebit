@@ -41,6 +41,7 @@
     feeReplace: ['/api/v7/trips/fees/replace', ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note']],
     feeVoid: ['/api/v7/trips/fees/void', ['fee_line_id']],
     feeColumns: ['/api/v7/books/fee-columns', ['fee_type_ids']],
+    bookVat: ['/api/v7/books/vat', ['month', 'base']],   // VAT-SO-01
   };
   // Danh mục loại phụ phí dùng chung mọi sổ: không gắn khách, không version sổ.
   const catalogRoutes = {

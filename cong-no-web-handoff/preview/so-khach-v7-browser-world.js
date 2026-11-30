@@ -71,7 +71,7 @@ function ledger(world) {
   const feeSum = lines => lines.reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n);
   return { status: world.status ?? 'active', customer_id: 1, version: world.version, demo: true, today_month: today,
     fee_columns: world.feeColumns.map((id, index) => ({ fee_type_id: id, position: index + 1 })),
-    month_locks: world.locks,
+    month_locks: world.locks, vat: world.vat ?? [],
     months: world.months ?? monthsOf(world, keys, trips, legacy),
     total_outstanding_vnd: world.total === undefined ? '0' : world.total, trips: trips.map(trip => ({ ...trip, fee_lines: trip.fee_lines ?? [] })), adjustments: world.adjustments, opening: [], source_exceptions: [], receipts: world.receipts, outgoing_offsets: world.outgoing ?? [],
     legacy_rows: legacy.map(row => ({ ...row, month: row.current?.month ?? row.month, fee_lines: row.fee_lines ?? [],
@@ -164,6 +164,27 @@ function apply(world, url, body) {
   }
   if (body.expected_version !== world.version) return [409, { error: 'STALE_LEDGER' }];
   if (url.startsWith('/api/v7/trips/fees/')) return applyFee(world, url, body);
+  // VAT-SO-01: máy chủ giả thêm mốc, tính lại VAT và Thành tiền chuyến bằng phép tính của model (cùng phép với SQL), ghi Lịch sử.
+  if (url === '/api/v7/books/vat') {
+    const model = require('./so-khach-v7-model.js');
+    const key = body.month.slice(0, 7);
+    const flag = world.locks.find(row => row.month.slice(0, 7) === key);
+    if (flag ? flag.locked : key !== (world.todayMonth ?? todayMonth).slice(0, 7)) return [409, { error: 'MONTH_LOCKED', message: 'Tháng đang khóa.' }];
+    const before = model.vatAt(world.vat, key) ?? 'none';
+    if (before === body.base) return [409, { error: 'NO_CHANGE', message: 'Nội dung không thay đổi.' }];
+    world.vat = [...(world.vat ?? []), { from_month: body.month, base: body.base, rate_pct: 8 }];
+    world.trips = world.trips.map(trip => {
+      if (trip.status !== 'confirmed' || trip.month.slice(0, 7) < key) return trip;
+      const vat = model.tripVat(trip, model.vatAt(world.vat, trip.month.slice(0, 7)), world.feeTypes);
+      const pre = model.tripAmount({ unitPriceVnd: trip.unit_price_vnd, otherFeeVnd: trip.other_fee_vnd, container: trip.container, status: 'confirmed' }).amountVnd;
+      return { ...trip, vat_vnd: vat === null ? null : vat.toString(), amount_vnd: pre === null ? null : (pre + (vat ?? 0n)).toString() };
+    });
+    world.events.unshift({ kind: 'customer_attr', actor: 'nguoi-thu', at: '2026-10-01T03:00:00Z',
+      before: { customer: { id: 1 }, vat: { from_month: body.month, base: before } },
+      after: { customer: { id: 1 }, vat: { from_month: body.month, base: body.base, rate_pct: 8 } } });
+    world.version += 1;
+    return [200, { from_month: body.month, base: body.base, rate_pct: 8, reallocated: [], version: world.version }];
+  }
   if (url === '/api/v7/books/fee-columns') {
     world.events.unshift({ kind: 'set_book_fee_columns', actor: 'nguoi-thu', at: '2026-10-01T03:00:00Z',
       before: { fee_columns: world.feeColumns.map((id, index) => ({ fee_type_id: id, position: index + 1 })) }, after: { fee_columns: body.fee_type_ids } });

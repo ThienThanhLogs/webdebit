@@ -256,6 +256,8 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
             bad()
         if not isinstance(body.get("reason"), str) or not body["reason"].strip():
             bad("IMAGE_REMOVE_REASON_REQUIRED", ERRORS["IMAGE_REMOVE_REASON_REQUIRED"][1])
+    if function == "set_customer_vat" and body.get("base") not in ("none", "price", "row"):
+        bad("INVALID_VAT", ERRORS["INVALID_VAT"][1])
     if function == "set_month_lock" and type(body.get("locked")) is not bool:
         bad()
     if function == "review_trip" and body.get("decision") not in ("confirm", "reject"):
