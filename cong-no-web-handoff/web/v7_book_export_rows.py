@@ -11,6 +11,7 @@ import datetime as dt
 import re
 from zoneinfo import ZoneInfo
 
+from v7_normalize import readable_legacy_row
 from v7_xlsx_writer import Month, clean_text
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -144,7 +145,7 @@ def book_rows(customer: dict, ledger: dict, fee_names: dict[int, str]) -> dict[s
                                      "chưa giá" if t.get("is_missing_price") else None,
                                      TRIP_STATUS.get(t.get("status"), text(t.get("status"))), _fees(t.get("fee_lines"), fee_names),
                                      text(t.get("note"))])
-    for row in _legacy(ledger, "trip"):
+    for row in map(readable_legacy_row, _legacy(ledger, "trip")):
         cur = row.get("current") or {}
         amount = legacy_amount(row)
         out["CHUYẾN"].append(head + ["sổ gốc", row["id"], month(row.get("month")), day(cur.get("event_date")),

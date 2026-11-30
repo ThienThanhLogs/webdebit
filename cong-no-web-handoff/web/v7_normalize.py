@@ -1,6 +1,6 @@
 """Chuẩn hóa ở biên, một chỗ duy nhất (KIEM-TAB-01, K4, specs/v7-kiem-tab-truoc-khi-ghi.md).
 
-Hai luật, mọi nơi đọc Sheet hoặc gửi giá trị chữ xuống SQL dùng chung:
+Hai luật, mọi nơi đọc Sheet hoặc gửi giá trị chữ xuống SQL dùng chung (số lớn dạng khoa học xem `plain_number`):
 
 - Chữ mô tả (hãng tàu, chủ hàng, nơi đi, nơi đến): cắt khoảng trắng hai đầu; chuỗi rỗng là NULL (`text_or_none`). Không bao giờ áp cho
   trường tiền: ô tiền trống là NULL, không phải 0, và chuỗi "0" vẫn là chữ "0".
@@ -19,6 +19,31 @@ from typing import Any
 # Không nhận khúc giữa của chuỗi dài hơn ("FAKEU0000001" có năm chữ, "MAUU55000011" tám số): trước mã không có chữ hay số, sau mã không có số.
 ISO_CONTAINER = re.compile(r"(?<![A-Z0-9])[A-Z]{4}[0-9]{7}(?![0-9])")
 NUMBER_CELL = re.compile(r"[0-9]+(?:\.[0-9]+)?(?:E\+?[0-9]{1,2})?")
+# Số từ 10 triệu trở lên như .xlsx ghi: một chữ số khác 0, phần lẻ, "E", số mũ 7–29. Biển số "50E12345" có hai chữ số trước E.
+LARGE_NUMBER = re.compile(r"[1-9](?:\.[0-9]+)?E\+?(?:[7-9]|[12][0-9])")
+# Ô chữ của dòng sổ gốc có thể đã chép từ ô số (nơi đi là dãy 12 chữ số), theo tên trong `display` và trong `current`.
+LEGACY_TEXT_CELLS = (("display", ("container", "from", "to")), ("current", ("container", "origin", "destination")))
+
+
+def plain_number(value: Any) -> Any:
+    """Chuỗi số nguyên lớn viết theo ký hiệu khoa học ("3.0000000001E11") thành đủ chữ số; giá trị khác trả nguyên."""
+    if isinstance(value, str) and LARGE_NUMBER.fullmatch(value):
+        number = Decimal(value)
+        if number == number.to_integral_value():
+            return str(int(number))
+    return value
+
+
+def readable_legacy_row(row: Any) -> Any:
+    """Bản để hiện của một dòng sổ gốc: dòng nạp trước 1/12/2026 còn giữ ô nơi đi, nơi đến, container dạng khoa học.
+    Chỉ đổi chữ hiện ra, không sửa dict vào, không đụng ô tiền."""
+    if not isinstance(row, dict):
+        return row
+    shown = dict(row)
+    for part, keys in LEGACY_TEXT_CELLS:
+        if isinstance(cells := row.get(part), dict):
+            shown[part] = {**cells, **{key: plain_number(cells[key]) for key in keys if key in cells}}
+    return shown
 
 
 def text_or_none(value: Any) -> str | None:

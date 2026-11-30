@@ -196,6 +196,12 @@ class ExportTest(unittest.TestCase):
             [7, "Khách Ba Sao", Month(2026, 10, 1), 500000, 300000, 600000, 200000, 100000, None, "Khóa"],
             [7, "Khách Ba Sao", Month(2026, 11, 1), 200000, 250000, 100000, 350000, 250000, None, "Mở"]])
 
+    def test_legacy_large_numbers_loaded_as_scientific_text_export_in_digits(self):
+        data = world()
+        data["ledgers"][7]["legacy_rows"][0]["current"].update(origin="3.0000000001E11", destination="1.5E7", carrier="50E12345")
+        row = next(r for r in rows_of(run_export(data), "CHUYẾN", 7) if r[3] == 901)
+        self.assertEqual((row[8], row[10], row[11]), ("50E12345", "300000000010", "15000000"))
+
     def test_trip_rows_keep_blank_prices_blank(self):
         trips = rows_of(result := run_export(), "CHUYẾN", 7)
         self.assertEqual(trips[0], [7, "Khách Ba Sao", "web", 501, Month(2026, 11, 1), dt.date(2026, 11, 3), "TEST0000001",

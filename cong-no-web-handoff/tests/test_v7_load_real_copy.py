@@ -694,6 +694,43 @@ class RealCopyTest(unittest.TestCase):
         self.assertEqual(held[0]["reasons"]["AMBIGUOUS_SOURCE_TAB"], 1)
         self.assertEqual(held[0]["legacy"], [])
 
+    def test_large_number_cells_read_as_digits_and_text_cells_stay_as_typed(self):
+        # .xlsx ghi ô số từ 10 triệu trở lên là "3.0000000001E11"; số 12 chữ số ở cột nơi đi từng lên sổ đúng như thế (30/11/2026).
+        fixture(self.folder)
+        path = self.folder / "source-google-export.xlsx"
+        with zipfile.ZipFile(path) as book:
+            entries = {name: book.read(name) for name in book.namelist()}
+        sheet = ET.fromstring(entries["xl/worksheets/sheet1.xml"])
+        header, trip = (sheet.find(f".//m:row[@r='{number}']", loader.NS) for number in (2, 3))
+
+        def add(row, ref, text, kind=None, formula=None):
+            cell = ET.SubElement(row, f"{{{M}}}c", r=ref)
+            if kind:
+                cell.set("t", kind)
+            if formula:
+                ET.SubElement(cell, f"{{{M}}}f").text = formula
+            if kind == "inlineStr":
+                ET.SubElement(ET.SubElement(cell, f"{{{M}}}is"), f"{{{M}}}t").text = text
+            else:
+                ET.SubElement(cell, f"{{{M}}}v").text = text
+
+        add(header, "J2", "FROM", "inlineStr")
+        add(header, "K2", "TO", "inlineStr")
+        add(trip, "J3", "3.0000000001E11")
+        add(trip, "K3", "4.2E7", "n")
+        add(trip, "L3", "1.2345678333E7")
+        add(trip, "M3", "50E12345", "inlineStr")   # biển số: chữ, không phải số
+        add(trip, "N3", "4.2E7", "str", formula="A1")
+        entries["xl/worksheets/sheet1.xml"] = ET.tostring(sheet)
+        with zipfile.ZipFile(path, "w") as book:
+            for name, content in entries.items():
+                book.writestr(name, content)
+        cells = dict(next(iter(loader.workbook_rows(path)))[1])[3]
+        self.assertEqual({column: cells[column] for column in "JKLMN"},
+                         {"J": "300000000010", "K": "42000000", "L": "12345678.333", "M": "50E12345", "N": "4.2E7"})
+        display = loader.source_data(self.folder)[0][0]["legacy"][0]["display"]
+        self.assertEqual((display["from"], display["to"]), ("300000000010", "42000000"))
+
     def test_dates_use_block_and_never_csv_guess(self):
         for value, expected, flag in (("10/03/2026", "2026-10-03", "DATE_SWAPPED"),
                                       ("03/04/2026", None, "DATE_OUT_OF_BLOCK"),

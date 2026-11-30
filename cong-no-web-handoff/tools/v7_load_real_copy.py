@@ -188,6 +188,21 @@ def block_month(value: str) -> re.Match | None:
     return MONTH.search(value)
 
 
+def number_text(raw: str) -> str:
+    """A number cell in plain digits. The .xlsx writes numbers from ten million up as "3.0E11"; copied as text
+    (a 12-digit number in the FROM column) that reached the book as is. Same value, same text as the Sheets API reader
+    for whole numbers; anything unreadable or absurdly large stays as stored."""
+    if "E" not in raw.upper():
+        return raw
+    try:
+        number = Decimal(raw)
+    except InvalidOperation:
+        return raw
+    if not number.is_finite() or abs(number.adjusted()) > 30:
+        return raw
+    return str(int(number)) if number == number.to_integral_value() else format(number, "f")
+
+
 def workbook_rows(path: Path):
     """All tabs/cells, including inline strings and formula caches; no source output."""
     with zipfile.ZipFile(path) as book:
@@ -222,6 +237,8 @@ def workbook_rows(path: Path):
                             text = shared[int(text)]
                         elif cell.attrib.get("t") == "inlineStr":
                             text = "".join(t.text or "" for t in cell.findall(".//m:t", NS))
+                        elif cell.attrib.get("t", "n") == "n":
+                            text = number_text(text)
                         if (cell.find("m:f", NS) is not None and not text
                                 and not (value is not None and cell.attrib.get("t") == "str")):
                             # <v></v> on a string formula is a cached empty result (the formula
