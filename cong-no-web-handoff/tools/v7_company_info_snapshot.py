@@ -4,10 +4,12 @@
 
 Usage: --spreadsheet-id ID --credentials SERVICE_ACCOUNT.json --output /var/lib/webdebit-sheet-sync/company-info.json
 
-Hai tab, chỉ đọc (`spreadsheets.readonly`, cùng tài khoản dịch vụ với sheet_sync_runner.py):
-- `THÔNG TIN CTY`: dòng tiêu đề có ô `SHIPPER`; mỗi khách là một khối nhiều dòng (xem parse_customers), ba cột shipper,
+Đọc Sheet cầu, chỉ đọc (`spreadsheets.readonly`, cùng tài khoản dịch vụ với sheet_sync_runner.py). Ba tab `WEB …` do Apps Script
+`scripts/thong-tin-cty/Code.gs` ghi: bản của Sheet gốc đã bỏ chữ gạch ngang (chữ gạch là không dùng nữa) và giờ đồng bộ.
+Bản đồng bộ cũ hơn 2 giờ thì thoát mã 1 như sai cấu trúc.
+- `WEB THÔNG TIN CTY`: dòng tiêu đề có ô `SHIPPER`; mỗi khách là một khối nhiều dòng (xem parse_customers), ba cột shipper,
   thông tin xuất hóa đơn (tiêu đề có "HOA DON") và ngân hàng của khách (tiêu đề có "NGAN HANG").
-- `TÀI KHOẢN USD`: mỗi tài khoản là một khối; cột B (gộp dọc) là tên khối, cột C nhãn song ngữ, cột D giá trị.
+- `WEB TÀI KHOẢN USD`: mỗi tài khoản là một khối; cột B (gộp dọc) là tên khối, cột C nhãn song ngữ, cột D giá trị.
 Sai cấu trúc (không thấy tiêu đề, không có tài khoản nào có số tài khoản) thì thoát mã 1 và giữ nguyên file cũ.
 File đầu ra có tên khách và số tài khoản: ngoài Git, mode 600. Stdout chỉ có số đếm.
 """
@@ -30,8 +32,10 @@ import sheet_sync_runner as runner
 
 API = "https://sheets.googleapis.com/v4/spreadsheets/"
 DEFAULT_OUTPUT = "/var/lib/webdebit-sheet-sync/company-info.json"
-CUSTOMERS_TAB = "THÔNG TIN CTY"
-ACCOUNTS_TAB = "TÀI KHOẢN USD"
+CUSTOMERS_TAB = "WEB THÔNG TIN CTY"
+ACCOUNTS_TAB = "WEB TÀI KHOẢN USD"
+STAMP_TAB = "WEB ĐỒNG BỘ"
+MAX_COPY_AGE = dt.timedelta(hours=2)   # Apps Script chạy 15 phút một lần; quá 2 giờ là lịch đã hỏng hoặc mất quyền đọc Sheet gốc
 TITLE_COL, LABEL_COL, VALUE_COL = 1, 2, 3   # B, C, D của tab tài khoản
 MAX_TEXT = 2000
 # Nhãn nhận theo chữ Anh của ô nhãn; thứ tự quan trọng: "BANK ADDRESS" trước "ADDRESS", "BANK NAME" trước "ACC NAME".
@@ -520,7 +524,7 @@ def build(customer_rows: list[list[Any]], account_rows: list[list[Any]]) -> dict
             "runner": {"created_at": dt.datetime.now(dt.UTC).isoformat(), "mode": "read-only"}}
 
 
-def fetch(spreadsheet_id: str, token: str, tabs: tuple[str, str],
+def fetch(spreadsheet_id: str, token: str, tabs: tuple[str, ...],
           opener: Callable[..., Any] = urllib.request.urlopen) -> list[list[list[Any]]]:
     """Giá trị của các tab, tìm tab theo tên đã bỏ dấu (tên tab trên Sheet có lúc ở dạng NFD)."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{20,100}", spreadsheet_id):
@@ -552,16 +556,29 @@ def fetch(spreadsheet_id: str, token: str, tabs: tuple[str, str],
     return out
 
 
+def copied_at(rows: list[list[Any]], now: dt.datetime) -> dt.datetime:
+    """Giờ Apps Script chép Sheet gốc (ô A1 tab mốc). Thiếu hoặc quá cũ thì không dùng bản này: web giữ bản cũ và giờ cũ."""
+    try:
+        at = dt.datetime.fromisoformat(one_line(rows[0][0]) if rows and rows[0] else "")
+    except ValueError:
+        raise SheetShapeError(f"{STAMP_TAB}: ô A1 không có giờ đồng bộ") from None
+    if at.tzinfo is None or now - at > MAX_COPY_AGE:
+        raise SheetShapeError(f"{STAMP_TAB}: bản đồng bộ đã quá 2 giờ; kiểm lịch chạy Apps Script của Sheet cầu")
+    return at
+
+
 def run_once(credentials_path: str, spreadsheet_id: str, output_path: str, tabs: tuple[str, str] = (CUSTOMERS_TAB, ACCOUNTS_TAB),
              token_exchange: Callable[[dict[str, str]], str] = runner.exchange_token, opener: Callable[..., Any] | None = None) -> dict:
     credentials = runner.load_credentials(credentials_path)
 
     def read() -> list[list[list[Any]]]:
         token = token_exchange(credentials)
-        return fetch(spreadsheet_id, token, tabs, **({"opener": opener} if opener else {}))
+        return fetch(spreadsheet_id, token, (*tabs, STAMP_TAB), **({"opener": opener} if opener else {}))
 
-    customer_rows, account_rows = runner.with_timeout_retry(read)
+    customer_rows, account_rows, stamp_rows = runner.with_timeout_retry(read)
+    at = copied_at(stamp_rows, dt.datetime.now(dt.UTC))
     snapshot = build(customer_rows, account_rows)   # sai cấu trúc thì ném lỗi trước khi ghi: file cũ còn nguyên
+    snapshot["runner"]["created_at"] = at.isoformat()   # "Theo Sheet lúc" trên trang là giờ chép Sheet gốc, không phải giờ job chạy
     runner.write_snapshot(snapshot, output_path)
     return snapshot
 
