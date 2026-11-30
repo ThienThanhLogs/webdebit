@@ -60,11 +60,12 @@ Dự kiến (khi không có lệnh ghi giữa hai lượt đọc): `dashboard/de
 
 ## Sửa đổi 30/11–1/12/2026: giữ phần chiếu, đọc số sổ trước màu Sheet
 
-Đầu ra của ThienThanhLogs/webdebit#732 (30/11) và bản sửa lỗi ngày 1/12.
+Đầu ra của ThienThanhLogs/webdebit#732 (30/11) và các bản sửa lỗi ngày 1/12.
 
 - `GET /api/v7/ledger?book=1` trả sổ không chiếu Sheet, phụ phí, booking. Sổ khách gọi lượt này ngay sau mỗi lệnh ghi.
 - **Lệnh chỉ xong khi số sổ đã về và đã vẽ**; tới lúc đó lệnh khác bị chặn, nên màn còn số cũ không gửi lại được. Không đọc được số sổ thì báo đã lưu mà chưa tải được, trang giữ phiên bản cũ (lệnh sau nhận `STALE_LEDGER`).
 - Phần chiếu đọc sau ở nền. Lượt nền (kể cả tự cập nhật 60 giây) về lúc người dùng đang gõ, đang mở câu hỏi hay đang gửi lệnh thì bỏ cả lượt, không đổi phiên bản đang giữ: vẽ đè lúc đó làm ô đang gõ mất tiêu điểm và tự ghi số gõ dở.
+- **Vẽ lại không bao giờ tính là rời ô** (1/12). Lượt đọc vẽ ngay (nút duyệt, sổ vừa đổi `STALE_LEDGER`…) gỡ ô đang gõ nhưng không gửi lệnh nào. Ô còn chữ chưa gửi (đơn giá, ô sửa tại chỗ, cột phụ phí riêng) hiện `Chưa lưu "…"` và không nhận lại tiêu điểm, để phần gõ nốt không mở ô mới chỉ với đuôi số.
 - **Bộ nhớ phần chiếu** (`ProjectionCache`, 32 MB): khóa là dấu DB **lấy trước khi đọc sổ**, mã sổ, phiên bản sổ, dấu file nguồn và cờ đọc đủ mọi sổ của bảng tra bảo hiểm. Chỉ giữ khi chiếu xong mà dấu và nguồn không đổi, và không phép chiếu nào lỗi.
 - Kiểm: `tests/test_v7_read_cache.py`, `preview/test-so-khach-v7-api.js`, `preview/test-so-khach-v7-ve-lai-sau-ghi-browser.js`.
 

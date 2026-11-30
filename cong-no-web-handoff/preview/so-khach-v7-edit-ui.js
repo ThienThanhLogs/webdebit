@@ -131,12 +131,12 @@
           return;
         }
         const oldIso = rowValues(kind, before).event_date;
-        state = 'saving';
+        state = 'saving'; input.readOnly = true;
         const result = kind === 'trip'
           ? await submit('tripInfo', { trip_id: Number(id), field, value })
           : await submit('legacyEdit', { legacy_row_id: Number(id), field, value });
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
-        if (result?.message) { state = 'editing'; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
+        if (result?.message) { state = 'editing'; input.readOnly = false; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
         state = 'done';
         // Sau khi lưu, sổ đã tải lại: báo những gì người dùng không thấy ngay trên dòng đang sửa.
         const after = findRow(kind, id);
@@ -310,17 +310,19 @@
             if (down) goDown(editable);
             return;
           }
-          state = 'saving';
+          // Ô đã gửi lệnh (readOnly) không còn là chữ gõ dở: sổ vẽ lại không báo "Chưa lưu" cho nó.
+          const sent = flag => { state = flag ? 'saving' : 'editing'; for (const box of editable.querySelectorAll('input')) box.readOnly = flag; };
+          sent(true);
           try {
             const value = moneyText(input.value, !locked);
             if (locked) {
               const result = await submit('tripAdjust', { trip_id: trip.id, field, new_value_vnd: value,
                 note: editable.querySelector('.adjustment-note').value.trim() });
-              if (result?.message) { state = 'editing'; editable.querySelector('.cell-error').textContent = result.message; return; }
+              if (result?.message) { sent(false); editable.querySelector('.cell-error').textContent = result.message; return; }
             }
             else await submit('price', { trip_id: trip.id, unit_price_vnd: field === 'unit_price_vnd' ? value : trip.unit_price_vnd,
               other_fee_vnd: field === 'other_fee_vnd' ? value : trip.other_fee_vnd });
-          } catch (error) { state = 'editing'; editable.querySelector('.cell-error').textContent = error.message; return; }
+          } catch (error) { sent(false); editable.querySelector('.cell-error').textContent = error.message; return; }
           state = 'done';
           if (down && api.lastOutcome()?.status === 'saved') goDown(findMark(spot));
         };
@@ -636,15 +638,27 @@
     }
     // Lõi gọi quanh mỗi lần vẽ lại: Tab rời ô đang sửa thì tiêu điểm đã sang ô kế, lưu xong vẽ lại không để nó rơi về BODY.
     // Đang gõ trong ô thì giữ chính ô đó. Ô tìm khách và dải Làm mới được dời nguyên sang bảng mới nên để yên.
+    // Ô sửa tại chỗ còn chữ chưa gửi mà bị vẽ đè thì chữ đó không được ghi: ô mới ghi "Chưa lưu …" và không nhận lại tiêu
+    // điểm, kẻo phần gõ nốt mở ô mới chỉ với đuôi số rồi Enter ghi nhầm (GIA-O-01 A: gõ chữ số vào ô là mở ô).
     function focusMark() {
+      const unsent = [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input') ?? []]
+        .filter(input => !input.readOnly && input.value !== input.defaultValue);
+      const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee'));
+      const lost = unsent.map((input, index) => ({ spot: markOf(cells[index]), text: input.value.trim() }));
       let el = document.activeElement;
-      if (!el || !root.contains(el) || el.closest('#customer-picker,#live-controls')) return null;
+      if (!el || !root.contains(el) || el.closest('#customer-picker,#live-controls') || cells.some(cell => cell.contains(el))) return { lost };
       if (el.matches('input:not([type="checkbox"]),select,textarea')) el = el.closest('[tabindex]') ?? el;
-      return markOf(el);
+      return { focus: markOf(el), lost };
     }
-    function focusBack(mark) {
+    function focusBack({ focus, lost }) {
       const now = document.activeElement;
-      if (mark && !(now && now !== document.body && root.contains(now))) findMark(mark)?.focus({ preventScroll: true });
+      if (focus && !(now && now !== document.body && root.contains(now))) findMark(focus)?.focus({ preventScroll: true });
+      for (const { spot, text } of lost) {
+        const note = `Chưa lưu "${text}": sổ vừa vẽ lại. Bấm ô để nhập lại.`;
+        const cell = findMark(spot);
+        if (cell) cell.insertAdjacentHTML('beforeend', `<span class="cell-error" role="status">${escape(note)}</span>`);
+        else showNotice(note);
+      }
     }
     root.addEventListener('keydown', event => {
       if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

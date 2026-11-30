@@ -211,6 +211,14 @@
       + '</table></section>';
   }
 
+  // Thay #app gỡ ô đang có tiêu điểm và trình duyệt bắn blur (có chữ mới thì cả change) cho ô đó. Đó không phải người dùng rời
+  // ô: chặn ngay ở #app, trước trình nghe của ô, để không lần vẽ lại nào gửi chữ đang gõ dở (nút duyệt, STALE_LEDGER…).
+  // Ô sửa trong #app lưu theo blur/change; focusout để nguyên cho presence.js (nghe ở document).
+  let repainting = false;
+  for (const type of ['blur', 'change']) {
+    root.addEventListener?.(type, event => { if (repainting) event.stopImmediatePropagation(); }, true);
+  }
+
   function renderShell(view) {
     const scrollY = window.scrollY;
     // SK-N1: vẽ lại (sau mỗi lần sửa) giữ chỗ cuộn ngang của bảng chuyến rộng, không nhảy về cột đầu.
@@ -244,10 +252,12 @@
       + `<button class="history-close" aria-label="Đóng lịch sử">Đóng</button></header>${view.history}</aside>`;
     const book = `${view.notice ?? ''}<div class="layout"><div class="ledger-book${tight ? ' tight' : ''}${live && feeOver ? ' fee-over' : ''}">${view.chips ?? ''}<table class="ledger ledger-head" aria-label="Cột sổ khách">`
       + `<colgroup>${widths}</colgroup><thead><tr class="columns">${columnHead}</tr></thead></table>${view.sections}</div>`;
-    root.innerHTML = (live
+    const html = (live
       ? [head, '<div id="the-so" class="tab-pane" role="tabpanel" aria-labelledby="tab-so"><div class="book-bar">'
         + `<div class="book-tasks">${view.barButtons}</div><div class="live-slot"></div>${view.settings ?? ''}</div>${book}`, `</div></div>${aside}${view.panes}`]
       : [head, book, `<nav class="months-nav" aria-label="Danh sách tháng"><h2>DANH SÁCH THÁNG</h2>${view.navigation}</nav></div>${aside}`]).join('\n    ');
+    repainting = true;
+    try { root.innerHTML = html; } finally { repainting = false; }
     // "Cập nhật … · Làm mới" giữ trình nghe của sheet-refresh.js: chỉ dời vào dải đầu thẻ Sổ.
     const liveSlot = root.querySelector('.live-slot');
     if (liveControls && liveSlot) liveSlot.append(liveControls);
@@ -543,13 +553,13 @@
       locAfterRender(data);
       ctx.feeAfterRender?.();
       ctx.phoneAfterRender?.();
-      ctx.focusBack(focus);
       // SO-GON-05: cột chữ lấy phần bề ngang dư theo bề ngang thật của vùng sổ; lần đầu hoặc vừa đổi cỡ thì vẽ lại một lần.
       const width = root.querySelector('#the-so .ledger-book')?.clientWidth ?? 0;
       if (width && Math.abs(width - fitWidth) > 1) {
         fitWidth = width;
         renderSnapshot(data);
       }
+      ctx.focusBack(focus);   // sau lần vẽ cuối: trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
     }
     // Menu "Cài đặt ▾" (SO-GON-06): bấm một mục hoặc bấm ra ngoài thì đóng.
     if (typeof document.addEventListener === 'function') {

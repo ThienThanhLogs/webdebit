@@ -461,6 +461,9 @@ function apply(world, url, body) {
     // WEB-CHINH-01: chuyến bộ chờ chọn sổ vào sổ khác; sổ đang mở không đổi tiền, dòng chờ thôi hiện.
     world.sheetRoad = { ...world.sheetRoad, items: world.sheetRoad.items.filter(item => item.source_fingerprint !== body.source_fingerprint) };
     return [200, { approved: 1, remaining: 0, complete: true, review_count: 0, pending_review: [], pasted: [], target_customer_id: body.target_customer_id }];
+  } else if (url === '/api/v7/trips/adjust') {
+    // Chuyến không sửa đè được: server ghi dòng điều chỉnh; sổ giả chỉ cần nhận lệnh và đổi phiên bản.
+    event('adjust_trip', {}, { trip_id: body.trip_id, field: body.field, new_value_vnd: body.new_value_vnd });
   } else if (url === '/api/v7/trips/paste') {
     for (const trip of body.trips) {
       const [d, m, y] = trip.date.split('/');
