@@ -78,6 +78,25 @@ TAX_LINE = re.compile(r"^(TAX|MST|MA SO THUE|MA SO DN)\b")
 FOLLOW_LINE = re.compile(r"^(TEL|TELL|TELEPHONE|PHONE|SDT|FAX|DIRECTOR|GIAM DOC|EMAIL|E-MAIL|MAIL|REPRESENT|POSITION|CHUC VU|"
                          r"GACC|MA SO CVNM|MA CVNM|HEAD OFFICE|UPDATE|CONTACT|ATTN|NGUOI DAI DIEN)")
 UNLABELED = {"COMPANY", "COMPANY:"}   # nhãn cột B không in lại (tên công ty là dòng đầu khối)
+# Nhãn "chữ: giá trị" ở đầu dòng, chữ Anh hoặc Việt có dấu; không chứa chữ số nên giờ, số nhà không thành nhãn.
+LABELED = re.compile(r"^\s*((?:[^\W\d_]|[ ./'’-]){2,22}?)\s*[:：]\s*(.*)$")
+ADDRESS_LABEL = re.compile(r"ADD|DIA CHI|TRU SO|^D/?C$")   # so trên nhãn đã fold
+PLAIN_ADDRESS = {"ADD", "NEW ADD", "ADDRESS", "DIA CHI", "D/C", "DC"}
+
+
+def labeled_line(slot: str, text: str) -> str:
+    """Dòng hiện của một ô shipper hoặc xuất hóa đơn. Cột B (slot) chỉ là nhãn của hàng: ô tự ghi nhãn ("MST: …", "PHONE: …")
+    thì nhãn trong ô thay nhãn cột B, kể cả khi hai bên là hai trường khác nhau. Riêng hàng NEW ADD mà ô ghi địa chỉ: giữ
+    NEW ADD để đầu trang debit note vẫn lấy địa chỉ mới."""
+    if not slot:
+        return text
+    own = LABELED.match(text.split("\n", 1)[0])
+    if own is None:
+        return f"{slot}: {text}"
+    inner = fold(own.group(1))
+    if fold(slot).startswith("NEW ADD") and ADDRESS_LABEL.search(inner):
+        return f"{slot}: {text[own.start(2):].lstrip() if inner in PLAIN_ADDRESS else text}"
+    return text
 
 
 def parse_customers(rows: list[list[Any]]) -> tuple[list[dict], int]:
@@ -121,11 +140,10 @@ def parse_customers(rows: list[list[Any]]) -> tuple[list[dict], int]:
             current["gap"] = False
         elif current["lines"]["shipper"]:
             current["gap"] = True
-        prefix = f"{label}: " if label and fold(label) not in UNLABELED else ""
-        prefix = prefix.replace("::", ":")
+        slot = "" if fold(label) in UNLABELED else label.rstrip(":： ")
         for key, text in texts.items():
             if text:
-                current["lines"][key].append(prefix + text if key != "bank" else text)
+                current["lines"][key].append(labeled_line(slot, text) if key != "bank" else text)
         # Dòng ngân hàng giữ cả chỗ hở (dòng không có chữ ở cột E) để tách tài khoản: "" là một chỗ hở.
         bank_lines = current.setdefault("bank_lines", [])
         if texts["bank"]:
@@ -321,8 +339,15 @@ def parse_bank_column(lines: list[str], company: str) -> list[dict]:
 
 # Đầu trang debit note (tên, địa chỉ, MST, điện thoại, email) tách từ bản shipper (tiếng Anh). Nhãn có thể là cột B đã ghép
 # ("NEW ADD: …") hoặc nằm sẵn trong ô ("TAX CODE: …"); địa chỉ ưu tiên NEW ADD, rồi ADD/ADDRESS, không có nhãn thì dòng thứ hai.
-LABELED = re.compile(r"^\s*([A-Za-zĐđ ./-]{2,22}?)\s*[:：]\s*(.*)$")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+MAIL_TAIL = re.compile(r"[\s/,;|-]*(E-?MAIL|MAIL)\s*[:：].*$", re.I)   # "PHONE: … / EMAIL: …": phần email không thuộc số điện thoại
+PHONE_LABEL = re.compile(r"^(TEL|TELL|TELEPHONE|PHONE|SDT|MOBILE|HOTLINE|DT\b|DIEN THOAI|SO DIEN THOAI)")
+
+
+def _address(value: str) -> str:
+    """Giá trị địa chỉ bỏ nhãn địa chỉ còn nằm trong ô ("NEW ADD: FACTORY ADDRESS: …")."""
+    match = LABELED.match(value)
+    return match.group(2).strip() if match and ADDRESS_LABEL.search(fold(match.group(1))) else value
 
 
 def header_fields(text: str) -> dict:
@@ -340,15 +365,17 @@ def header_fields(text: str) -> dict:
                 addresses.setdefault(3, line)
             continue
         if label.startswith("NEW ADD"):
-            addresses.setdefault(0, value)
-        elif label in {"ADD", "ADDRESS", "DIA CHI", "DC", "HEAD OFFICE"} or label.startswith("ADDRESS"):
-            addresses.setdefault(1, value)
+            addresses.setdefault(0, _address(value))
+        elif label in {"ADD", "ADDRESS", "DIA CHI", "D/C", "DC", "HEAD OFFICE"} or label.startswith("ADDRESS"):
+            addresses.setdefault(1, _address(value))
         elif label.startswith("OLD ADD"):
-            addresses.setdefault(2, value)
-        elif TAX_LINE.match(label) and out["tax_id"] is None:
-            out["tax_id"] = value or None
-        elif re.match(r"^(TEL|TELL|TELEPHONE|PHONE|SDT|MOBILE|HOTLINE)", label) and out["tel"] is None:
-            out["tel"] = EMAIL.sub("", value).strip(" /,;") or None
+            addresses.setdefault(2, _address(value))
+        elif TAX_LINE.match(label):
+            out["tax_id"] = out["tax_id"] or value or None
+        elif PHONE_LABEL.match(label):
+            out["tel"] = out["tel"] or EMAIL.sub("", MAIL_TAIL.sub("", value)).strip(" /,;") or None
+        elif index == 1 and ADDRESS_LABEL.search(label):
+            addresses.setdefault(3, value)
     out["address"] = addresses[min(addresses)] if addresses else None
     email = EMAIL.search(text)
     out["email"] = email.group(0) if email else None

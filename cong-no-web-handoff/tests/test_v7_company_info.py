@@ -81,6 +81,51 @@ class ParseTest(unittest.TestCase):
                          {"name": "THU F CO.,LTD", "address": "5 FAKE AVE, FAKE CITY", "tax_id": "0000000006", "tel": "028 000", "email": None})
         self.assertEqual(job.header_fields(""), dict.fromkeys(("name", "address", "tax_id", "tel", "email")))
 
+    def test_cell_label_replaces_column_b_label(self):
+        # Hình dạng đo trên Sheet thật ngày 30/11/2026 (chỉ nhãn và số đếm): cột B có nhãn mà ô cũng tự ghi nhãn. Dữ liệu giả.
+        rows = [
+            ["", "", "SHIPPER", "THONG TIN XUAT HOA DON", "THONG TIN NGAN HANG"],
+            ["THU G", "COMPANY:", "THU G COMPANY LIMITED", "CÔNG TY TNHH THU G", ""],
+            ["", "NEW ADD", "ADD: 1 FAKE ST", "Địa chỉ nhà máy: 1 ĐƯỜNG GIẢ", ""],
+            ["", "ADD", "2 OLD ST", "Đ/C: 2 ĐƯỜNG CŨ", ""],
+            ["", "TAX CODE", "TAX CODE: 0000000007", "MST: 0000000007", ""],
+            ["", "PHONE/MAIL", "PHONE: 0900 000 007", "ĐT: 0900 000 007", ""],
+            ["", "CONTACT PERSON", "DIRECTOR: MR G\nGHI CHU", "Giám đốc: ÔNG G", ""],
+        ]
+        ((g,), _) = job.parse_customers(rows)
+        self.assertEqual(g["shipper"], "THU G COMPANY LIMITED\nNEW ADD: 1 FAKE ST\nADD: 2 OLD ST\nTAX CODE: 0000000007\n"
+                                       "PHONE: 0900 000 007\nDIRECTOR: MR G\nGHI CHU")
+        self.assertEqual(g["invoice"], "CÔNG TY TNHH THU G\nNEW ADD: Địa chỉ nhà máy: 1 ĐƯỜNG GIẢ\nĐ/C: 2 ĐƯỜNG CŨ\nMST: 0000000007\n"
+                                       "ĐT: 0900 000 007\nGiám đốc: ÔNG G")
+        self.assertEqual(g["header"], {"name": "THU G COMPANY LIMITED", "address": "1 FAKE ST", "tax_id": "0000000007",
+                                       "tel": "0900 000 007", "email": None})
+
+    def test_header_takes_the_value_the_cell_label_names(self):
+        # Cột B ghi một trường, ô lại ghi trường khác: giá trị đi theo nhãn trong ô, không nhét nhầm vào đầu trang debit note.
+        rows = [
+            ["", "", "SHIPPER", "THONG TIN XUAT HOA DON"],
+            ["THU H", "COMPANY:", "THU H CO", ""],
+            ["", "ADD", "3 FAKE ST", ""],
+            ["", "NEW ADD", "TAX CODE: 0000000008", ""],
+            ["", "TAX CODE", "PHONE: 0900 000 008 / EMAIL: h@thu.test", ""],
+            ["", "TAX CODE", "Chức vụ: Giám đốc", ""],
+            ["THU I", "COMPANY:", "THU I CO", ""],
+            ["", "PHONE/MAIL", "CONTACT PERSON: MR I", ""],
+            ["", "TAX CODE", "TAX CODE:", ""],
+        ]
+        ((h, i), _) = job.parse_customers(rows)
+        self.assertEqual(h["header"], {"name": "THU H CO", "address": "3 FAKE ST", "tax_id": "0000000008", "tel": "0900 000 008",
+                                       "email": "h@thu.test"})
+        self.assertEqual(i["shipper"], "THU I CO\nCONTACT PERSON: MR I\nTAX CODE:")
+        self.assertEqual(i["header"], {"name": "THU I CO", "address": None, "tax_id": None, "tel": None, "email": None})
+
+    def test_header_fields_read_vietnamese_labels(self):
+        self.assertEqual(job.header_fields("CÔNG TY THỬ K\nĐịa chỉ: 4 ĐƯỜNG GIẢ\nMã số thuế: 0000000009\nSố điện thoại: 028 000 009"),
+                         {"name": "CÔNG TY THỬ K", "address": "4 ĐƯỜNG GIẢ", "tax_id": "0000000009", "tel": "028 000 009", "email": None})
+        # Dòng địa chỉ có nhãn lạ ở vị trí địa chỉ vẫn là địa chỉ (bỏ nhãn); nhãn không phải địa chỉ thì không.
+        self.assertEqual(job.header_fields("THU L CO\nFACTORY ADDRESS: 5 FAKE ST")["address"], "5 FAKE ST")
+        self.assertIsNone(job.header_fields("THU M CO\nMã số CVNM: ABC")["address"])
+
     def test_customers_without_header_is_a_shape_error(self):
         with self.assertRaises(job.SheetShapeError):
             job.parse_customers([["", "", "TEN", "HOA DON"]])
