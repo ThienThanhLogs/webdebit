@@ -2143,6 +2143,8 @@ cũ.
 
 ## VAT cả dòng sổ gốc (VAT-SO-02) — nâng DB đang có
 
+Đã nâng DB và đổi release 30/11/2026, xem [nhật ký](deploys/2026-11-30-vat-so-goc.md).
+
 Migration `cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql` chạy sau `2026-11-30-v7-vat-so.sql`
 ([`VAT-SO-02`](decisions/vat-so-02.md), [spec](../specs/v7-so-vat.md)). Thêm hai hàm VAT, ba view `v_vat_row_web`,
 `v_vat_row_legacy`, `v_charge_computed` (không cấp quyền) và `preview_customer_vat` (`EXECUTE` cho `sokhach_app`); thay
