@@ -1,5 +1,8 @@
 # Ngày 1/12/2026: tắt máy theo Sheet sổ nợ (bản cho agent chạy)
 
+**Bước 1–6 đã chạy sáng 1/12/2026**, xem [nhật ký](deploys/2026-12-01-tat-may-theo-sheet.md). Không chạy lại. Lệnh bước 4,
+bước 6 và lùi bước 4 dưới đây đã sửa theo lượt chạy đó.
+
 Người dùng chốt 29/11/2026 (chat): từ tối 29/11 không còn dùng Claude. Ngày 1/12 người dùng giao Codex, hoặc một người biết
 dòng lệnh, chạy đúng file này. Nội dung lấy từ [runbook](v7-deploy-runbook.md#tắt-máy-theo-sheet-sổ-nợ-ngày-1122026-web-chinh-01--chưa-chạy)
 và [nhật ký diễn tập 29/11](deploys/2026-11-29-dien-tap-duong-nhap-tien.md), nơi 7 bước đã được chạy thử trên bản sao dữ liệu
@@ -128,7 +131,14 @@ EOF
 ssh hao 'sudo -n bash -s' <<'EOF'
 set -euo pipefail
 D=/var/lib/webdebit-sheet-sync
+E=/srv/v7/backup-20261201-tat-may
+U=/etc/systemd/system/webdebit-sheet-prices.service
+[ -f "$U" ] && [ ! -L "$U" ] || { echo "DUNG: file unit khong nhu mong doi"; exit 1; }
+[ ! -e "$E/webdebit-sheet-prices.service.truoc" ] || { echo "DUNG: ban luu da co"; exit 1; }
 systemctl disable --now webdebit-sheet-prices.timer
+for i in $(seq 1 40); do case "$(systemctl is-active webdebit-sheet-prices.service || true)" in active|activating) sleep 10;; *) break;; esac; done
+mv "$U" "$E/webdebit-sheet-prices.service.truoc"
+systemctl daemon-reload
 systemctl mask webdebit-sheet-prices.service
 echo "trang thai: $(systemctl is-enabled webdebit-sheet-prices.service || true)"
 p0=$(stat -c %Y "$D/prices.json"); s0=$(stat -c %Y "$D/snapshot.json")
@@ -141,7 +151,7 @@ EOF
 ```
 
 Phải `mask`, không chỉ tắt timer: nút "↻ Làm mới" trên web kéo cả máy chép giá chạy lại. Lệnh `start webdebit-sheet-refresh`
-làm đúng việc của nút đó.
+làm đúng việc của nút đó. File unit là file thật nên phải chuyển đi trước, không thì `mask` báo file đã tồn tại.
 
 **Đạt khi:**
 - `trang thai: masked`;
@@ -191,7 +201,7 @@ chown v7app:v7app /etc/webdebit/debt-sheet-off
 chmod 600 /etc/webdebit/debt-sheet-off
 ls -l /etc/webdebit/debt-sheet-off
 echo "--- may canh chay thu (khong gui email):"
-systemd-run --wait --pipe --quiet -p EnvironmentFile=/etc/webdebit/alert.env /usr/bin/python3 /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_watchdog.py --dry-run 2>&1 | tail -5
+systemd-run --wait --pipe --quiet -p User=v7app -p Group=v7app -p SupplementaryGroups=systemd-journal -p StateDirectory=v7-watchdog -p StateDirectoryMode=0700 -p EnvironmentFile=/etc/webdebit/alert.env /usr/bin/python3 /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_watchdog.py --dry-run 2>&1 | tail -5
 EOF
 ```
 
@@ -262,7 +272,14 @@ ssh hao 'sudo -n rm -f /etc/webdebit/debt-sheet-off'
 # Lùi bước 5
 ssh hao 'sudo -n rm -f /etc/systemd/system/v7-reconcile-auto.service.d/60-booking-only.conf && sudo -n systemctl daemon-reload'
 # Lùi bước 4
-ssh hao 'sudo -n systemctl unmask webdebit-sheet-prices.service && sudo -n systemctl enable --now webdebit-sheet-prices.timer'
+ssh hao 'sudo -n bash -s' <<'EOF'
+set -euo pipefail
+f=/srv/v7/backup-20261201-tat-may/webdebit-sheet-prices.service.truoc
+systemctl unmask webdebit-sheet-prices.service
+if [ -f "$f" ]; then mv "$f" /etc/systemd/system/webdebit-sheet-prices.service; fi
+systemctl daemon-reload
+systemctl enable --now webdebit-sheet-prices.timer
+EOF
 # Lùi bước 3
 ssh hao 'sudo -n cp /srv/v7/backup-20261201-tat-may/auto-sheet.conf.truoc /etc/systemd/system/v7-ledger-api.service.d/auto-sheet.conf && sudo -n systemctl daemon-reload && sudo -n systemctl restart v7-ledger-api.service'
 ```
