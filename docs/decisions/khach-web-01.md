@@ -16,13 +16,34 @@ Claude chọn phần cách làm (ĐỀ XUẤT, áp dụng trong phạm vi trên)
 2. **Chuyến biển** (`CONT_NGUON`): tên gán ở sổ không ghi là đi bộ thắng bảng `WEB_GHEP_KHACH` khi trùng tên. Dòng PS của các chuyến đó gắn cùng sổ (`MAY-PS-01`). Từ đó luật chọn sổ của P3b giữ nguyên: máy chỉ tự dán khi mặt hàng booking trùng mặt hàng sổ (`COMMODITY_OK`); không trùng thì chuyến hiện ở Việc cần làm của sổ để người bấm Duyệt.
 3. **Chuyến bộ** (`CONT_BO`) chưa ở tab nào: chủ hàng đã gán tên ở sổ không ghi là đi biển thì vào sổ đó (tab Sheet đã đưa chủ hàng này vào sổ khác thì tên web không thắng), không cần đủ `OWNER_MIN_TRIPS` chuyến tab đã xếp như luật chủ hàng (`CHUYEN-BO-CHU-HANG-01`). Tab xếp được thì tab vẫn thắng. Tab có dòng cùng container lệch ngày chưa ai nhận thì vẫn chờ (`TAB_FAR`). Hai dòng cùng container cách nhau không quá 3 ngày thì không thành hai chuyến (`AMBIGUOUS_SOURCE`).
 4. **Sổ mới:** khách mới chưa có nợ, nên mốc riêng có một số dư đầu 0 ở tháng tạo (giờ VN), qua đủ chuỗi cổng của mốc như sổ máy tạo (`MAY-TAO-SO-01`). **Tên sổ phải sạch như tên tab trong file Sheet xuất ra** (NFC, khoảng trắng gộp, không có `/ \ ? * [ ] : '` hay ký tự lạ; `INVALID_BOOK_NAME`), vì máy đối soát so tên sổ với tên tab trong file đó. **Sổ có sẵn trùng theo khóa gộp mọi khóa tên của các máy** (bỏ các dấu đó, gộp khoảng trắng, không phân biệt hoa thường), kể cả trùng tên khách của sổ khác, là `BOOK_EXISTS`: máy đối soát gặp hai sổ một tên thì dừng cả lượt mỗi giờ, bảng ghép giá bỏ tab đó. Sheet có tab cùng khóa thì sổ lấy đúng chữ tab. Tên sổ mới không được là tên booking của sổ khác hay tên `WEB_GHEP_KHACH` đang ghép vào sổ khác. Trang điền sẵn tên sổ máy sẽ tạo cho tab Sheet đang ghi các chuyến của chủ hàng đó, nếu tab chưa có sổ. Phương thức (biển/bộ) bắt buộc. **Mặt hàng chỉ chọn trong danh mục** (`INVALID_COMMODITY`): gõ tự do thì danh mục thêm nhóm lạ và sổ không bao giờ trùng mặt hàng booking. Mặt hàng không bắt buộc, nhưng chuyến biển chỉ tự vào sổ khi có mặt hàng trùng booking.
-   **Không tạo tay sổ trùng tên một tab Sheet đã có dòng từ tháng trước** (`SHEET_TAB_HAS_HISTORY`, không phân biệt hoa thường). Sổ tạo tay bắt đầu từ nợ 0 nên sẽ mất số dư cũ; tab đó để máy tạo sổ theo Sheet. Tab chỉ có dòng tháng này (khách mới tháng này) thì cho tạo. Khi đã thôi đọc Sheet (không còn bản chụp giá) thì không chặn.
+   **Không tạo tay sổ trùng tên một tab Sheet đã có dòng từ tháng trước** (`SHEET_TAB_HAS_HISTORY`, không phân biệt hoa thường). Sổ tạo tay bắt đầu từ nợ 0 nên sẽ mất số dư cũ; tab đó để máy tạo sổ theo Sheet. Tab chỉ có dòng tháng này (khách mới tháng này) thì cho tạo. Khi đã thôi đọc Sheet (không còn bản chụp giá) thì không chặn. **Từ khi thôi dùng Sheet sổ nợ, thay bằng [cập nhật 1/12/2026](#cập-nhật-1122026-thôi-sheet-sổ-nợ-thì-hỏi-lại-không-chặn).**
 5. **Không đụng tiền.** Chuyến vào sổ ở lượt máy sau, chưa có giá. Giá vẫn theo các đường đang có (`MAY-GIA-01` khi Sheet còn chạy, hoặc người ghi ở Việc cần làm).
 6. **Sổ lưu trữ** không nhận tên mới (`CUSTOMER_ARCHIVED`), tên cũ của nó không dẫn chuyến; bỏ tên vẫn được.
 
 ## Review độc lập (24/11/2026)
 
 Review trước merge nêu một điểm nặng: DB chỉ chặn trùng tên sổ bằng `lower()`, trong khi máy đối soát, bảng ghép giá và hàng chờ so tên theo ba khóa khác nhau. Một sổ gõ thêm dấu cách đôi hay khác hoa thường sẽ làm máy đối soát dừng cả lượt. Đã sửa bằng khóa gộp ở cả API và DB (mục 4), cùng các điểm vừa: tên đang vào sổ khác, tên kho, biển/bộ, danh mục mặt hàng, sổ lưu trữ, dòng PS, khóa chống ghi trùng ở trang khi chưa rõ đã ghi. Số đo chỉ đọc trên `hao` cùng ngày: 0 cặp sổ trùng khóa gộp (luật mới không chặn sổ nào có sẵn); 22 tên chủ hàng biển trùng đúng tên một sổ (rủi ro gán nhầm có thật); 1 chủ hàng bộ đã vào từ hai sổ; 2/252 tab có dấu file bỏ và 3 tab có chữ thường. Locale DB `en_US.UTF-8` nên `lower()` đúng với chữ Việt.
+
+## Cập nhật 1/12/2026: thôi Sheet sổ nợ thì hỏi lại, không chặn
+
+Người dùng chốt (1/12/2026, chat, chọn "B" giữa hai phương án Claude nêu): **khi đã thôi dùng Sheet sổ nợ, quản lý được tạo sổ trùng tên tab Sheet, kèm cảnh báo phải nhập nợ cũ.** Phương án không chọn (A, Claude đề xuất): giữ chặn, đổi câu báo, người bảo trì tạo sổ kèm nợ cũ từ Sheet đã khóa.
+
+Lý do hỏi: sáng 1/12 máy tạo sổ ([`MAY-TAO-SO-01`](may-tao-so-01.md)) tắt cùng lượt đối soát, còn bản chụp giá `prices.json` được giữ đóng băng, nên câu "Để máy tạo sổ theo Sheet" dẫn vào ngõ cụt (lỗi R5 của [spec gỡ mã](../../specs/go-ma-theo-sheet-so-no.md)).
+
+Phần cách làm là ĐỀ XUẤT của Claude:
+
+- Có file công tắc (`debt_sheet_off`) và bản chụp giá đứng yên có tab cùng khóa tên (dòng tháng nào cũng tính): API trả `SHEET_TAB_NEEDS_CONFIRM` (409) kèm câu nhắc; chỉ tạo khi thân lệnh có `confirm_old_debt: true`. Trang hiện câu nhắc, người đánh dấu "Tôi sẽ nhập nợ cũ sau khi tạo sổ" rồi mới tạo được; đổi tên thì hỏi lại.
+- Đường nhập nợ cũ nêu trong câu nhắc là đường đã có: ở tháng tạo sổ, "+ Điều chỉnh cả tháng", nhập số còn nợ trên Sheet (khách trả trước thì số âm).
+- Chưa có file công tắc thì giữ nguyên: chặn `SHEET_TAB_HAS_HISTORY`, xác nhận không vượt được.
+
+Tác động tiền (quên nhập, gộp vào tháng tạo sổ và tính hai lần ở sổ đổi tên đã nêu cho người dùng trước khi chọn; ý về chuyến booking thấy khi làm, nêu sau):
+
+- Web **không** chép nợ cũ và không kiểm việc đã nhập. Quên nhập thì sổ web thiếu khoản đó.
+- Nhập gộp một dòng thì cả số nợ cũ tính là nợ của tháng tạo sổ: tuổi nợ, hạn trả và báo cáo tháng không thấy tháng gốc.
+- Chuyến booking từ 10/2026 của sổ mới có thể tự vào sổ, chưa có giá. Chuyến hay phiếu thu đã nằm trong số gộp mà ghi giá, ghi phiếu lần nữa là tính hai lần.
+- Khách đã có sổ tên khác (đổi tên, tách sổ) mà tạo thêm sổ thì nợ nằm hai nơi; web chỉ nhắc bằng chữ.
+
+Không đổi DB, quyền, phân bổ hay khóa tháng. Lịch sử của sổ không ghi riêng việc người đã xác nhận. Tên không có trong bản chụp giá (khác tên tab, hay tab không có dòng chuyến) thì không hỏi, như trước.
 
 ## Ngày / nguồn
 
@@ -47,3 +68,5 @@ Giới hạn:
 - **Sổ tạo nhầm** chưa có lệnh xóa trên web. Sổ không có chuyến thì không tính vào nợ.
 
 **Cập nhật 25/11/2026 (máy đối soát):** sổ tạo trên web không có tab Sheet nên máy đối soát mỗi giờ xếp vào "Có sổ trên web, không thấy trên Sheet" và đưa lên tab Sổ nợ lệch, dù đó là đúng thiết kế (hai sổ đầu tiên tạo sáng 25/11 hiện ngay ở đó). Người dùng hỏi Claude xử lý giúp danh sách lệch và chọn "Làm luôn". Từ nay sổ có tên booking gán trên web mà không có tab mang kết luận `WEB_BOOK` ("Sổ tạo trên web, không cần tab Sheet"), không vào danh sách Sổ nợ lệch. Trạng thái so vẫn là `CHI_CO_WEB` nên số "x/y khách khớp Sheet" không đổi. Sổ không có tên booking mà mất tab vẫn báo như cũ, vì có thể là tab bị đổi tên còn giữ nợ. Không đổi DB, quyền, tiền.
+
+Cập nhật 1/12/2026: ĐÃ CHỐT lựa chọn B của người dùng; phần cách làm là ĐỀ XUẤT. Trạng thái triển khai xem PR của thay đổi và job `Deploy hao` (chỉ đổi API và giao diện, không migration).

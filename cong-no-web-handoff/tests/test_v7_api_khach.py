@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -14,6 +15,7 @@ sys.path.insert(0, str(ROOT / "web"))
 
 import v7_api_khach as khach  # noqa: E402
 import v7_api_sheet  # noqa: E402
+import v7_price_queue  # noqa: E402
 import v7_role  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
 
@@ -38,7 +40,8 @@ def body(**fields):
 
 
 class Snapshots:
-    """Bản chụp giả trong thư mục tạm; thiếu file nào thì đường dẫn trỏ vào file không có (đã thôi đọc Sheet)."""
+    """Bản chụp giả trong thư mục tạm; thiếu file nào thì đường dẫn trỏ vào file không có (đã thôi đọc Sheet). `off`: nội dung file
+    công tắc thôi dùng Sheet sổ nợ; None là chưa thôi (không có file)."""
 
     def __init__(self, test):
         folder = tempfile.TemporaryDirectory()
@@ -53,7 +56,8 @@ class Snapshots:
         path.write_text(payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         return str(path)
 
-    def patch(self, sea=None, road=None, tabs=None, aliases=None, created=CREATED):
+    @contextmanager
+    def patch(self, sea=None, road=None, tabs=None, aliases=None, created=CREATED, off=None):
         none = str(self.dir / "none.json")
         sea_payload = None if sea is None and aliases is None else {
             "sha256": SHA, "row_count": len(sea or []), "rows": sea or [], "runner": created, **({"customer_aliases": aliases} if aliases else {})}
@@ -65,7 +69,9 @@ class Snapshots:
             "ROAD_SNAPSHOT_PATH": self.write("road.json", {"sha256": SHA, "row_count": len(road), "rows": road, "runner": created})
             if road is not None else none,
         }
-        return patch.multiple(v7_api_sheet, **paths)
+        switch = self.write("debt-sheet-off", off) if off is not None else none
+        with patch.multiple(v7_api_sheet, **paths), patch.object(v7_price_queue, "DEBT_SHEET_OFF_PATH", switch):
+            yield
 
 
 def tab(name, line, month, container, date=None):
@@ -175,7 +181,31 @@ class CreateTests(unittest.TestCase):
             self.create(body(book_name="KHACH MOI TAB", **ok), tabs=tabs)                    # khách mới tháng này trên Sheet
             self.create(body(book_name="KHACH CHUA CO TAB", **ok), tabs=tabs)
             self.error(body(book_name="KHACH X", **ok), "SHEET_SNAPSHOT_UNAVAILABLE", tabs=self.snap.write("bad.json", "{"))
-            self.create(body(book_name="KHACH CU TAB", **ok))                                # đã thôi đọc Sheet: không chặn
+            self.create(body(book_name="KHACH CU TAB", **ok))                                # không có bản chụp giá: không chặn
+            self.error(body(book_name="khach cu tab", confirm_old_debt=True, **ok), "SHEET_TAB_HAS_HISTORY", tabs=tabs)   # chưa tắt: không vượt
+
+    def test_after_debt_sheet_off_a_tab_book_is_created_after_confirming_the_old_debt(self):
+        """Đã thôi dùng Sheet sổ nợ: máy tạo sổ đã tắt, bản chụp giá đứng yên. Tab có trong đó (kể cả chỉ có dòng tháng này) thì hỏi lại
+        một lần, nói đường nhập nợ cũ, rồi tạo khi người xác nhận."""
+        tabs = [tab("Khach Cu Tab", 3, "2026-11", "FAKU1000001", "2026-11-02"), tab("KHACH MOI TAB", 4, "2026-12", "FAKU1000002", "2026-12-01")]
+        ok = {"transport_mode": "CANG", "booking_names": [], "idempotency_key": "k"}
+        with patch.object(khach, "datetime", wraps=khach.datetime) as clock:
+            clock.now.return_value = khach.datetime(2026, 12, 1, 9, 0, tzinfo=khach.VN)
+            for off in ("2026-12-01", ""):                                                     # file hỏng ngày vẫn là đã thôi
+                asked = self.error(body(book_name="khach cu tab", **ok), "SHEET_TAB_NEEDS_CONFIRM", tabs=tabs, off=off)
+                self.assertEqual((asked.status, asked.extra), (409, {"name": "Khach Cu Tab"}))
+                for part in ("«Khach Cu Tab»", "0 đồng", "«+ Điều chỉnh cả tháng»", "nợ tháng 12/2026", "số âm", "tính hai lần"):
+                    self.assertIn(part, asked.message)
+                self.assertNotIn("Để máy tạo sổ", asked.message)
+            self.error(body(book_name="KHACH MOI TAB", **ok), "SHEET_TAB_NEEDS_CONFIRM", tabs=tabs, off="2026-12-01")
+            self.error(body(book_name="khach cu tab", confirm_old_debt=False, **ok), "SHEET_TAB_NEEDS_CONFIRM", tabs=tabs, off="2026-12-01")
+            calls, result = self.create(body(book_name="khach cu tab", confirm_old_debt=True, **ok), tabs=tabs, off="2026-12-01")
+            self.assertEqual((calls[0][0], calls[0][1]["book_name"], result["name"]), ("create_customer", "Khach Cu Tab", "Khach Cu Tab"))
+            self.assertNotIn("confirm_old_debt", calls[0][1])                                  # lệnh SQL không đổi
+            self.create(body(book_name="KHACH CHUA CO TAB", **ok), tabs=tabs, off="2026-12-01")   # không có trên Sheet: không hỏi
+            self.create(body(book_name="KHACH CU TAB", **ok), off="2026-12-01")                # không có bản chụp giá: không biết tab nào
+            for bad in ("true", 1, None):
+                self.error(body(book_name="khach cu tab", confirm_old_debt=bad, **ok), "INVALID_REQUEST", tabs=tabs, off="2026-12-01")
 
 
 class BookingNameTests(unittest.TestCase):
