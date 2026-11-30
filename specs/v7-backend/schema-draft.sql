@@ -990,8 +990,7 @@ BEGIN
           AND NOT EXISTS (SELECT 1 FROM sokhach.adjustment x WHERE x.trip_id=t.id AND x.field='other_fee_vnd' AND NOT x.fee_absorbed)
         THEN NULL ELSE coalesce(p.other_fee_vnd,0)
           +coalesce((SELECT sum(x.amount_vnd) FROM sokhach.adjustment x WHERE x.trip_id=t.id AND x.field='other_fee_vnd' AND NOT x.fee_absorbed),0) END AS fee_display) f ON true
-    CROSS JOIN LATERAL (SELECT (CASE WHEN p.unit_price_vnd IS NOT NULL THEN p.unit_price_vnd+coalesce(p.other_fee_vnd,0)
-        WHEN coalesce(t.container,'')='' THEN p.other_fee_vnd END)
+    CROSS JOIN LATERAL (SELECT sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container)
         +coalesce((SELECT sum(x.amount_vnd) FROM sokhach.adjustment x WHERE x.trip_id=t.id AND NOT x.fee_absorbed),0) AS amount_vnd) a;
     INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
       VALUES(customer_id,'trip_delete',sokhach._actor(),jsonb_build_object('trip',to_jsonb(t)||coalesce(v_price,'{}')||jsonb_build_object('fee_lines',sokhach._fee_lines(t.id,NULL))),
@@ -1564,9 +1563,7 @@ BEGIN
         coalesce(s.source_charge_vnd,(SELECT sum(o.amount_vnd) FROM sokhach.opening_balance o
             JOIN active_cutover a ON a.cutover_id=o.cutover_id
             WHERE o.customer_id=get_ledger.customer_id AND o.debt_month=k.debt_month),0)
-        +coalesce((SELECT sum(CASE WHEN p.unit_price_vnd IS NOT NULL
-            THEN p.unit_price_vnd+coalesce(p.other_fee_vnd,0)
-            WHEN t.container IS NULL OR t.container='' THEN p.other_fee_vnd END)
+        +coalesce((SELECT sum(sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container))
             FROM sokhach.v_trip_current t LEFT JOIN LATERAL
               (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
                WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true
@@ -1611,9 +1608,7 @@ BEGIN
         'has_typed_fee',EXISTS (SELECT 1 FROM sokhach.trip_fee_line fl JOIN sokhach.fee_type ft ON ft.id=fl.fee_type_id
             WHERE fl.trip_id=t.id AND fl.voided_by_event IS NULL
               AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial')),
-        'amount_vnd',CASE WHEN t.status<>'confirmed' THEN NULL WHEN p.unit_price_vnd IS NOT NULL
-            THEN (p.unit_price_vnd+coalesce(p.other_fee_vnd,0))::text
-            WHEN t.container IS NULL OR t.container='' THEN p.other_fee_vnd::text END,
+        'amount_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container)::text END,
         'is_fee_only',p.unit_price_vnd IS NULL AND p.other_fee_vnd IS NOT NULL
             AND (t.container IS NULL OR t.container=''),
         'is_missing_price',p.unit_price_vnd IS NULL AND NOT
@@ -1740,8 +1735,7 @@ BEGIN
           AND NOT EXISTS (SELECT 1 FROM sokhach.adjustment x WHERE x.trip_id=t.id AND x.field='other_fee_vnd' AND NOT x.fee_absorbed)
         THEN NULL ELSE coalesce(p.other_fee_vnd,0)
           +coalesce((SELECT sum(x.amount_vnd) FROM sokhach.adjustment x WHERE x.trip_id=t.id AND x.field='other_fee_vnd' AND NOT x.fee_absorbed),0) END AS fee_display) f ON true
-    CROSS JOIN LATERAL (SELECT (CASE WHEN p.unit_price_vnd IS NOT NULL THEN p.unit_price_vnd+coalesce(p.other_fee_vnd,0)
-        WHEN coalesce(t.container,'')='' THEN p.other_fee_vnd END)
+    CROSS JOIN LATERAL (SELECT sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container)
         +coalesce((SELECT sum(x.amount_vnd) FROM sokhach.adjustment x WHERE x.trip_id=t.id AND NOT x.fee_absorbed),0) AS amount_vnd) a;
     INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
       VALUES(customer_id,'trip_delete',sokhach._actor(),jsonb_build_object('trip',to_jsonb(t)||coalesce(v_price,'{}')||jsonb_build_object('fee_lines',sokhach._fee_lines(t.id,NULL))),

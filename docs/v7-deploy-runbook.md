@@ -2112,6 +2112,16 @@ Kiểm: backup; áp hai lượt trên bản sao (dấu vân tay không đổi); 
 
 Rollback: chạy lại `2026-11-28-v7-tim-cont-khach-thang.sql` (thay lại hai hàm bằng bản cũ, chạy lại được), rồi release cũ.
 
+## Gom công thức nợ chuyến (bước 1 của sổ cộng VAT) — nâng DB đang có (CHƯA CHẠY; chỉ sau 1/12/2026 theo [`VAT-SO-01`](decisions/vat-so-01.md))
+
+Migration `cong-no-web-handoff/tools/migrations/2026-11-30-v7-gom-no-chuyen.sql` chạy sau `2026-11-28-v7-khach-thang-so-thang.sql` ([spec](../specs/v7-so-vat.md), thiết kế điểm 2). Thêm hàm `sokhach._trip_amount(bigint,bigint,text)` (không cấp `EXECUTE` cho vai nào) và thay hai view `v_adjustment_current`, `v_outstanding_month_raw`, sáu hàm `delete_trip`, `adjust_trip`, `reallocate`, `get_ledger`, `get_dashboard_debt`, `get_month_customers` bằng bản gọi hàm đó thay công thức chép tay. Cùng phép tính, nên không đổi một đồng nào; không đổi bảng, dữ liệu, quyền, chữ ký hay `schema_level`. `get_ledger`, `get_dashboard_debt`, `get_month_customers` mang sẵn `SET jit = off` trong định nghĩa. Chạy lại được.
+
+Thứ tự: chạy migration rồi đổi release ngay (lưới an toàn so md5 với `v7_catalog_manifest.json` của release đang chạy). Release nào cũng chạy được với DB nào: không đổi trường API.
+
+Kiểm: backup; áp hai lượt trên bản sao (dấu vân tay không đổi); tổng từng khách, từng tháng (`get_ledger` mọi sổ: `months[]`, `amount_vnd` từng chuyến) và `get_dashboard_debt()` trước/sau bằng nhau tới từng đồng; checker có `catalog_manifest` với manifest của commit merge. Hàm ghi `delete_trip`, `adjust_trip`, `reallocate` cũng thay nên dừng API trong lúc áp như các đợt sửa hàm ghi.
+
+Rollback: `2026-11-30-v7-gom-no-chuyen.rollback.sql` (đưa tám đối tượng về bản trước, bỏ hàm; chạy lại được), rồi release cũ.
+
 ## Dấu dữ liệu cho bộ nhớ đọc (HIEU-NANG-01) — nâng DB đang có (ĐÃ CHẠY trên hao 13/11/2026, [nhật ký](deploys/2026-11-13-dau-doc.md))
 
 Migration `cong-no-web-handoff/tools/migrations/2026-11-13-v7-dau-doc.sql` chạy sau `2026-11-13-v7-cot-phu-phi-mac-dinh.sql` ([spec](../specs/hieu-nang-01.md)). Chỉ thêm hàm đọc `get_read_stamp` (md5 của số dòng và tổng xmin mọi bảng `sokhach`, ngày VN) và cấp `EXECUTE` cho `sokhach_app`, `sokhach_reader`; không đổi bảng, hàm có sẵn hay dữ liệu. Chạy lại được.

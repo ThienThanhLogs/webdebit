@@ -5,6 +5,7 @@ import json
 
 from pg_v7_harness import (
     CAN_DU_MIGRATION,
+    GOM_NO_CHUYEN_MIGRATION,
     actor_sql,
     allocations,
     call,
@@ -34,6 +35,7 @@ def check_can_du(pg) -> str:
     migration = CAN_DU_MIGRATION.read_text(encoding="utf-8")
     pg.sql(migration)
     pg.sql(migration)
+    pg.sql(GOM_NO_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # gom nợ chuyến 30/11/2026: bản view nợ hiện hành
     require((pg.value(CATALOG), pg.value(VIEWS)) == fresh, "can-du migration rerun changed catalog or views")
     for role in ("v7_app", "v7_reader"):
         pg.rejects("SELECT * FROM sokhach.v_outstanding_month_raw", user=role)

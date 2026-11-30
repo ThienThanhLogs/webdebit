@@ -372,6 +372,10 @@ DIEU_CHINH_THEO_GIA_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/202
 SO_GON_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-23-v7-so-gon.sql"
 # SK-C1 25/11/2026: bản get_ledger hiện hành (tháng hiện tại luôn có dòng); chạy sau mọi lần chạy SO_GON_MIGRATION.
 THANG_HIEN_TAI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-25-v7-thang-hien-tai.sql"
+# Gom nợ chuyến 30/11/2026 (spec v7-so-vat): bản hai view nợ, delete_trip, adjust_trip, reallocate, get_ledger,
+# get_dashboard_debt, get_month_customers hiện hành; chạy sau THANG_HIEN_TAI_MIGRATION và sau mọi lần chạy lại migration
+# cũ của tám đối tượng đó.
+GOM_NO_CHUYEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-gom-no-chuyen.sql"
 # BANG-GIA-02 5/11/2026: bản save_price_table hiện hành; ai chạy lại 2026-10-29-v7-bang-gia.sql thì chạy file này sau.
 GIA_TU_DOI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-05-v7-gia-tu-doi.sql"
 BANG_GIA_NOI_DEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-10-v7-bang-gia-noi-den.sql"

@@ -1,8 +1,9 @@
 # Sổ web cộng VAT
 
 Trạng thái: ĐÃ CHỐT hướng làm theo [`VAT-SO-01`](../docs/decisions/vat-so-01.md) (Claude chọn theo ủy quyền của người
-dùng, 30/11/2026), từ yêu cầu "sổ web cũng cộng VAT" khi chốt [`VAT-DEBIT-01`](../docs/decisions/vat-debit-01.md). Chưa code;
-triển khai lên `hao` sau ngày 1/12/2026.
+dùng, 30/11/2026), từ yêu cầu "sổ web cũng cộng VAT" khi chốt [`VAT-DEBIT-01`](../docs/decisions/vat-debit-01.md). Bước 1
+(gom công thức, thiết kế điểm 2) đã code: migration `2026-11-30-v7-gom-no-chuyen.sql`, không đổi số. Bước 2 (VAT) chưa code.
+Triển khai lên `hao` sau ngày 1/12/2026, hai bước cùng một đợt.
 
 ## Người dùng và luồng
 

@@ -910,7 +910,7 @@ CREATE VIEW sokhach.v_adjustment_current AS
           WHERE (trip_price_rev.trip_id = a.trip_id)
           ORDER BY trip_price_rev.id DESC
          LIMIT 1) p ON ((a.trip_id IS NOT NULL)))
-  WHERE ((NOT a.fee_absorbed) AND ((a.trip_id IS NULL) OR ((NOT t.deleted) AND (t.status = 'confirmed'::text) AND ((p.unit_price_vnd IS NOT NULL) OR (((t.container IS NULL) OR (t.container = ''::text)) AND (p.other_fee_vnd IS NOT NULL))))) AND (a.reverses_adjustment_id IS NULL) AND (NOT (EXISTS ( SELECT 1
+  WHERE ((NOT a.fee_absorbed) AND ((a.trip_id IS NULL) OR ((NOT t.deleted) AND (t.status = 'confirmed'::text) AND (sokhach._trip_amount(p.unit_price_vnd, p.other_fee_vnd, t.container) IS NOT NULL))) AND (a.reverses_adjustment_id IS NULL) AND (NOT (EXISTS ( SELECT 1
            FROM sokhach.adjustment r
           WHERE (r.reverses_adjustment_id = a.id)))));
 ALTER VIEW sokhach.v_adjustment_current OWNER TO sokhach_owner;
@@ -966,11 +966,7 @@ CREATE VIEW sokhach.v_outstanding_month_raw AS
         ), latest_price AS (
          SELECT t.customer_id,
             t.debt_month,
-                CASE
-                    WHEN (p.unit_price_vnd IS NOT NULL) THEN (p.unit_price_vnd + COALESCE(p.other_fee_vnd, (0)::bigint))
-                    WHEN ((t.container IS NULL) OR (t.container = ''::text)) THEN p.other_fee_vnd
-                    ELSE NULL::bigint
-                END AS amount_vnd
+            sokhach._trip_amount(p.unit_price_vnd, p.other_fee_vnd, t.container) AS amount_vnd
            FROM ((sokhach.v_trip_current t
              JOIN active_customer ac ON ((ac.customer_id = t.customer_id)))
              LEFT JOIN LATERAL ( SELECT trip_price_rev.unit_price_vnd,
@@ -1091,7 +1087,7 @@ ALTER VIEW sokhach.v_trip_current OWNER TO sokhach_owner;
 
 
 -- ------------------------------------------------------------------------------------------------------------
--- HÀM (153), sắp theo tên + chữ ký
+-- HÀM (154), sắp theo tên + chữ ký
 -- ------------------------------------------------------------------------------------------------------------
 
 -- FUNCTION sokhach._actor()
@@ -2705,6 +2701,18 @@ END $function$;
 ALTER FUNCTION sokhach._sync_trip_fee(bigint,bigint) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach._sync_trip_fee(bigint,bigint) FROM PUBLIC;
 
+-- FUNCTION sokhach._trip_amount(bigint,bigint,text)
+CREATE OR REPLACE FUNCTION sokhach._trip_amount(p_unit bigint, p_fee bigint, p_container text)
+ RETURNS bigint
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE
+AS $function$
+ SELECT CASE WHEN p_unit IS NOT NULL THEN p_unit+coalesce(p_fee,0)
+             WHEN coalesce(p_container,'')='' THEN p_fee END
+$function$;
+ALTER FUNCTION sokhach._trip_amount(bigint,bigint,text) OWNER TO sokhach_owner;
+REVOKE ALL ON FUNCTION sokhach._trip_amount(bigint,bigint,text) FROM PUBLIC;
+
 -- FUNCTION sokhach._trip_current_row(bigint,bigint)
 CREATE OR REPLACE FUNCTION sokhach._trip_current_row(p_customer bigint, p_trip bigint)
  RETURNS jsonb
@@ -2960,9 +2968,7 @@ BEGIN
     PERFORM sokhach._month_open(customer_id,v_trip.debt_month,clock_timestamp());
     SELECT * INTO v_price FROM sokhach.trip_price_rev p
     WHERE p.trip_id=adjust_trip.trip_id ORDER BY p.id DESC LIMIT 1;
-    v_base := CASE WHEN v_price.unit_price_vnd IS NOT NULL
-        THEN v_price.unit_price_vnd+coalesce(v_price.other_fee_vnd,0)
-        WHEN v_trip.container IS NULL OR v_trip.container='' THEN v_price.other_fee_vnd END;
+    v_base := sokhach._trip_amount(v_price.unit_price_vnd,v_price.other_fee_vnd,v_trip.container);
     IF v_base IS NULL THEN RAISE EXCEPTION 'TRIP_HAS_NO_PRICE'; END IF;
     SELECT v_base+coalesce(sum(amount_vnd),0)::bigint INTO v_old
     FROM sokhach.v_adjustment_current a WHERE a.customer_id=adjust_trip.customer_id
@@ -3538,8 +3544,7 @@ BEGIN
           AND NOT EXISTS (SELECT 1 FROM sokhach.adjustment x WHERE x.trip_id=t.id AND x.field='other_fee_vnd' AND NOT x.fee_absorbed)
         THEN NULL ELSE coalesce(p.other_fee_vnd,0)
           +coalesce((SELECT sum(x.amount_vnd) FROM sokhach.adjustment x WHERE x.trip_id=t.id AND x.field='other_fee_vnd' AND NOT x.fee_absorbed),0) END AS fee_display) f ON true
-    CROSS JOIN LATERAL (SELECT (CASE WHEN p.unit_price_vnd IS NOT NULL THEN p.unit_price_vnd+coalesce(p.other_fee_vnd,0)
-        WHEN coalesce(t.container,'')='' THEN p.other_fee_vnd END)
+    CROSS JOIN LATERAL (SELECT sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container)
         +coalesce((SELECT sum(x.amount_vnd) FROM sokhach.adjustment x WHERE x.trip_id=t.id AND NOT x.fee_absorbed),0) AS amount_vnd) a;
     INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
       VALUES(customer_id,'trip_delete',sokhach._actor(),jsonb_build_object('trip',to_jsonb(t)||coalesce(v_price,'{}')||jsonb_build_object('fee_lines',sokhach._fee_lines(t.id,NULL))),
@@ -4025,8 +4030,7 @@ BEGIN
           FROM sokhach.v_adjustment_current a JOIN newb n ON n.customer_id=a.customer_id
          WHERE a.trip_id IS NOT NULL OR a.legacy_row_id IS NOT NULL GROUP BY a.trip_id,a.legacy_row_id),
     new_trip AS (SELECT t.customer_id,coalesce(t.event_date,least((t.debt_month+interval '1 month')::date-1,d)) AS dt,t.id AS k,
-               CASE WHEN p.unit_price_vnd IS NOT NULL THEN p.unit_price_vnd+coalesce(p.other_fee_vnd,0)
-                    WHEN t.container IS NULL OR t.container='' THEN p.other_fee_vnd END+coalesce(j.amt,0) AS amt
+               sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container)+coalesce(j.amt,0) AS amt
           FROM sokhach.v_trip_current t JOIN newb n ON n.customer_id=t.customer_id
           LEFT JOIN LATERAL (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
               WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true
@@ -4068,8 +4072,7 @@ BEGIN
     flow_c AS (SELECT k.id,
         coalesce(s.source_charge_vnd,(SELECT sum(o.amount_vnd) FROM sokhach.opening_balance o
             WHERE o.customer_id=k.id AND o.cutover_id=k.cutover_id AND o.debt_month=m),0)
-          +coalesce((SELECT sum(CASE WHEN p.unit_price_vnd IS NOT NULL THEN p.unit_price_vnd+coalesce(p.other_fee_vnd,0)
-              WHEN t.container IS NULL OR t.container='' THEN p.other_fee_vnd END)
+          +coalesce((SELECT sum(sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container))
               FROM sokhach.v_trip_current t LEFT JOIN LATERAL
                 (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
                  WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true
@@ -4196,9 +4199,7 @@ BEGIN
         coalesce(s.source_charge_vnd,(SELECT sum(o.amount_vnd) FROM sokhach.opening_balance o
             JOIN active_cutover a ON a.cutover_id=o.cutover_id
             WHERE o.customer_id=get_ledger.customer_id AND o.debt_month=k.debt_month),0)
-        +coalesce((SELECT sum(CASE WHEN p.unit_price_vnd IS NOT NULL
-            THEN p.unit_price_vnd+coalesce(p.other_fee_vnd,0)
-            WHEN t.container IS NULL OR t.container='' THEN p.other_fee_vnd END)
+        +coalesce((SELECT sum(sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container))
             FROM sokhach.v_trip_current t LEFT JOIN LATERAL
               (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
                WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true
@@ -4243,9 +4244,7 @@ BEGIN
         'has_typed_fee',EXISTS (SELECT 1 FROM sokhach.trip_fee_line fl JOIN sokhach.fee_type ft ON ft.id=fl.fee_type_id
             WHERE fl.trip_id=t.id AND fl.voided_by_event IS NULL
               AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial')),
-        'amount_vnd',CASE WHEN t.status<>'confirmed' THEN NULL WHEN p.unit_price_vnd IS NOT NULL
-            THEN (p.unit_price_vnd+coalesce(p.other_fee_vnd,0))::text
-            WHEN t.container IS NULL OR t.container='' THEN p.other_fee_vnd::text END,
+        'amount_vnd',CASE WHEN t.status='confirmed' THEN sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container)::text END,
         'is_fee_only',p.unit_price_vnd IS NULL AND p.other_fee_vnd IS NOT NULL
             AND (t.container IS NULL OR t.container=''),
         'is_missing_price',p.unit_price_vnd IS NULL AND NOT
@@ -4419,8 +4418,7 @@ BEGIN
     flow_c AS (SELECT k.id,k.dm,
         coalesce(s.source_charge_vnd,(SELECT sum(o.amount_vnd) FROM sokhach.opening_balance o
             WHERE o.customer_id=k.id AND o.cutover_id=k.cutover_id AND o.debt_month=k.dm),0)
-          +coalesce((SELECT sum(CASE WHEN p.unit_price_vnd IS NOT NULL THEN p.unit_price_vnd+coalesce(p.other_fee_vnd,0)
-              WHEN t.container IS NULL OR t.container='' THEN p.other_fee_vnd END)
+          +coalesce((SELECT sum(sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container))
               FROM sokhach.v_trip_current t LEFT JOIN LATERAL
                 (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
                  WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true
@@ -5704,10 +5702,7 @@ BEGIN
             JOIN sokhach.cutover c ON c.id=cc.cutover_id
             WHERE o.customer_id=p_customer AND cc.status='active' AND c.status='active'
             UNION ALL
-            SELECT t.debt_month,
-                CASE WHEN p.unit_price_vnd IS NOT NULL
-                     THEN p.unit_price_vnd + coalesce(p.other_fee_vnd,0)
-                     WHEN t.container IS NULL OR t.container='' THEN p.other_fee_vnd END
+            SELECT t.debt_month,sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container)
             FROM sokhach.v_trip_current t LEFT JOIN LATERAL (
                 SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
                 WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true
