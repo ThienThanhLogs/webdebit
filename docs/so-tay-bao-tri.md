@@ -186,6 +186,8 @@ Chép từ ghi chép của Claude trên PC chủ dự án, kiểm lại với m�
 - **Release ngay sau migration.** Thứ tự ghi ở mục runbook của từng đợt, thường là migration trước. Lưới an toàn của máy
   canh so md5 hàm trong DB với `v7_catalog_manifest.json` của release đang chạy; để lâu giữa hai bước thì nhóm lưới an toàn
   báo đỏ.
+- **Chờ máy đối soát chạy xong** sau khi dừng timer: service `oneshot` đang chạy ở trạng thái `activating`, `systemctl
+  is-active` trả khác 0 nên vòng chờ theo lệnh đó không chờ. Xem `systemctl show <service> -p ActiveState --value`.
 - **Checker báo `manifest is not JSON`.** `v7_post_deploy_check.sql` đọc manifest bằng `cat` dưới user chạy `psql`
   (`postgres`). Manifest của commit merge lấy vào thư mục bằng chứng (quyền 700) thì `postgres` không đọc được. Chép bằng
   `install -m 644 <file> /tmp/<tên>-manifest.json` rồi trỏ `-v manifest=` vào đó.
