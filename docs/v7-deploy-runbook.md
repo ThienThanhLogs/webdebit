@@ -2112,7 +2112,7 @@ Kiểm: backup; áp hai lượt trên bản sao (dấu vân tay không đổi); 
 
 Rollback: chạy lại `2026-11-28-v7-tim-cont-khach-thang.sql` (thay lại hai hàm bằng bản cũ, chạy lại được), rồi release cũ.
 
-## Gom công thức nợ chuyến (bước 1 của sổ cộng VAT) — nâng DB đang có (CHƯA CHẠY; chỉ sau 1/12/2026 theo [`VAT-SO-01`](decisions/vat-so-01.md))
+## Gom công thức nợ chuyến (bước 1 của sổ cộng VAT) — nâng DB đang có (CHƯA CHẠY; ngày 30/11/2026 theo [`VAT-SO-01`](decisions/vat-so-01.md))
 
 Migration `cong-no-web-handoff/tools/migrations/2026-11-30-v7-gom-no-chuyen.sql` chạy sau `2026-11-28-v7-khach-thang-so-thang.sql` ([spec](../specs/v7-so-vat.md), thiết kế điểm 2). Thêm hàm `sokhach._trip_amount(bigint,bigint,text)` (không cấp `EXECUTE` cho vai nào) và thay hai view `v_adjustment_current`, `v_outstanding_month_raw`, sáu hàm `delete_trip`, `adjust_trip`, `reallocate`, `get_ledger`, `get_dashboard_debt`, `get_month_customers` bằng bản gọi hàm đó thay công thức chép tay. Cùng phép tính, nên không đổi một đồng nào; không đổi bảng, dữ liệu, quyền, chữ ký hay `schema_level`. `get_ledger`, `get_dashboard_debt`, `get_month_customers` mang sẵn `SET jit = off` trong định nghĩa. Chạy lại được.
 
@@ -2122,7 +2122,7 @@ Kiểm: backup; áp hai lượt trên bản sao (dấu vân tay không đổi); 
 
 Rollback: `2026-11-30-v7-gom-no-chuyen.rollback.sql` (đưa tám đối tượng về bản trước, bỏ hàm; chạy lại được), rồi release cũ.
 
-## Sổ cộng VAT (VAT-SO-01) — nâng DB đang có (CHƯA CHẠY; chỉ sau 1/12/2026)
+## Sổ cộng VAT (VAT-SO-01) — nâng DB đang có (CHƯA CHẠY; ngày 30/11/2026, trước lượt đối soát 22:05)
 
 Migration `cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so.sql` chạy ngay sau `2026-11-30-v7-gom-no-chuyen.sql`
 ([`VAT-SO-01`](decisions/vat-so-01.md), [spec](../specs/v7-so-vat.md)). Thêm bảng `sokhach.customer_vat` (chỉ thêm dòng, trigger
