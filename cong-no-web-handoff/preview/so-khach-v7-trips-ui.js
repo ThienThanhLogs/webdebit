@@ -140,19 +140,27 @@
   // DUYET-TAI-HANG-01: máy tự duyệt chuyến mới chắc chắn (v7_inbox._auto_trips); hàng còn lại ghi vì sao máy chưa duyệt
   // và có nút Duyệt ngay ở cột Thành tiền. Ngày sau hôm nay thì không có nút (máy chặn FUTURE_DATE), tới ngày máy tự duyệt.
   const todayVn = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  // Câu ngắn vì sao máy chưa tự duyệt (cùng điều kiện với _auto_trips); câu đủ ở chữ rê chuột.
-  const newWhy = (row, today) => String(row.event_date ?? '') > today ? ['Ngày sau hôm nay', 'Tới ngày máy tự duyệt; chưa duyệt tay được.']
+  // Tháng đầu máy tự đưa chuyến vào sổ cả khi tháng khóa (v7_inbox.AUTO_LOCKED_TRIPS_FROM).
+  const AUTO_TRIPS_FROM = '2026-10';
+  // Câu ngắn vì sao máy chưa tự duyệt (cùng điều kiện với _auto_trips); câu đủ ở chữ rê chuột. Dòng khớp mặt hàng mà
+  // không vướng tháng cũ khóa là dòng máy chưa tới lượt: trang thấy dòng Sheet ngay, máy chạy theo đợt đọc Sheet.
+  const matchedWhy = (row, locked) => locked && String(row.event_date ?? '').slice(0, 7) < AUTO_TRIPS_FROM
+    ? ['Tháng cũ đang khóa', 'Máy không tự thêm chuyến vào tháng khóa trước 10/2026. Bấm Duyệt nếu đúng.']
+    : ['Chờ máy duyệt', 'Máy tự đưa vào sổ sau lần đọc Sheet kế tiếp (15 phút một lần). Cần ngay thì bấm Duyệt.'];
+  const newWhy = (row, today, locked) => String(row.event_date ?? '') > today ? ['Ngày sau hôm nay', 'Tới ngày máy tự duyệt; chưa duyệt tay được.']
     : row.book_match === 'COMMODITY_UNKNOWN' ? ['Sheet chưa ghi mặt hàng', 'Máy chỉ tự duyệt khi mặt hàng trên Sheet khớp sổ. Đúng khách này thì bấm Duyệt.']
       : row.book_match === 'COMMODITY_MISMATCH' ? [`Sheet ghi ${row.commodity ?? 'mặt hàng khác'}`, 'Mặt hàng trên Sheet khác sổ này. Chỉ duyệt khi chắc chuyến thuộc sổ này.']
-        : row.book_match === 'COMMODITY_OK' ? ['Tháng cũ đang khóa', 'Máy không tự thêm chuyến vào tháng khóa trước 10/2026. Bấm Duyệt nếu đúng.']
+        : row.book_match === 'COMMODITY_OK' ? matchedWhy(row, locked)
           : ['Chưa chắc sổ này', 'Máy chưa chắc chuyến thuộc sổ này. Đúng khách này thì bấm Duyệt.'];
-  const sheetPendingRows = rows => {
+  // `rows` là dòng Sheet của một tháng, `locked` là khóa của tháng đó.
+  const sheetPendingRows = (rows, locked) => {
     const today = todayVn();
     return rows.map(row => {
       const isNew = row.sync_state === 'NEW';
       const waiting = row.sync_state === 'WAITING';
       const canApprove = isNew && row.source_row != null && String(row.event_date ?? '') <= today;
-      const tag = isNew ? `<small class="sheet-tag">CHỜ DUYỆT</small><small class="sheet-why" title="${escape(newWhy(row, today)[1])}">${escape(newWhy(row, today)[0])}</small>`
+      const [why, whyTip] = isNew ? newWhy(row, today, locked) : [];
+      const tag = isNew ? `<small class="sheet-tag">CHỜ DUYỆT</small><small class="sheet-why" title="${escape(whyTip)}">${escape(why)}</small>`
         : waiting ? `<small class="sheet-tag">CHỜ TAB SHEET</small><small class="sheet-why" title="${escape(WAITING_WHY)}">Không cần làm gì</small>`
           : `<small class="sheet-tag">KHÁC: ${conflictFields(row)}</small>`;
       const act = canApprove ? `<td class="num sheet-new-act"><button type="button" class="sheet-row-approve" data-source-row="${escape(row.source_row)}" `
@@ -168,7 +176,7 @@
   // DONG-MO-BOOKING-01: chuyến booking có mà sổ chưa có, theo lượt so sổ web mỗi giờ. Chỉ để xem, không nút ghi: "Xem" mở
   // danh sách "web chưa có" của Báo cáo tháng, nơi ghi vì sao máy chưa đưa vào sổ. Tháng trước 10/2026 máy không tự thêm (DU-CHUYEN-01 (3)).
   // Chỉ một nhãn trên màn (góp ý 25/11/2026: bớt chữ); câu giải thích ở chữ rê chuột.
-  const bookingTip = month => month < '2026-10'
+  const bookingTip = month => month < AUTO_TRIPS_FROM
     ? 'Booking có chuyến này mà sổ chưa có. Tháng cũ máy không tự thêm: chủ sổ kết luận sót tiền, booking ghi lặp hay không tính.'
     : 'Booking có chuyến này mà sổ chưa có. Máy thường tự đưa vào sổ ở lượt mỗi giờ; bấm Xem để biết vì sao chưa.';
   const bookingMissingRows = rows => rows.map(row => {
