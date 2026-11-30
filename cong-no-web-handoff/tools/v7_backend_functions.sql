@@ -23,6 +23,31 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
              WHEN coalesce(p_container,'')='' THEN p_fee END
 $$;
 REVOKE ALL ON FUNCTION sokhach._trip_amount(bigint,bigint,text) FROM PUBLIC, sokhach_app, sokhach_reader;
+-- Source display is evidence, never trusted input: unreadable cells stay NULL.
+CREATE OR REPLACE FUNCTION sokhach._legacy_current(p_id bigint) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog,sokhach,pg_temp AS $$
+DECLARE l sokhach.legacy_row%ROWTYPE; r sokhach.legacy_trip_rev%ROWTYPE;
+    v_date date; v_unit bigint; v_fee bigint;
+BEGIN
+    SELECT * INTO l FROM sokhach.legacy_row WHERE id=p_id;
+    SELECT * INTO r FROM sokhach.legacy_trip_rev WHERE legacy_row_id=p_id ORDER BY id DESC LIMIT 1;
+    IF FOUND THEN RETURN to_jsonb(r)||jsonb_build_object('month',r.debt_month,'unit_price_vnd',r.unit_price_vnd::text,'other_fee_vnd',r.other_fee_vnd::text,'counted_vnd',r.counted_vnd::text); END IF;
+    BEGIN
+      IF l.display->>'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN v_date:=(l.display->>'date')::date;
+      ELSIF l.display->>'date' ~ '^[0-9]{2}/[0-9]{2}/[0-9]{4}$' THEN
+        v_date:=to_date(l.display->>'date','DD/MM/YYYY');
+        IF to_char(v_date,'DD/MM/YYYY')<>l.display->>'date' THEN v_date:=NULL; END IF;
+      END IF;
+    EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow THEN v_date:=NULL; END;
+    BEGIN IF l.display->>'unit_price' ~ '^[0-9]+$' THEN v_unit:=(l.display->>'unit_price')::bigint; END IF;
+    EXCEPTION WHEN numeric_value_out_of_range THEN v_unit:=NULL; END;
+    BEGIN IF l.display->>'fee_vnd' ~ '^[0-9]+$' THEN v_fee:=(l.display->>'fee_vnd')::bigint; END IF;
+    EXCEPTION WHEN numeric_value_out_of_range THEN v_fee:=NULL; END;
+    RETURN jsonb_build_object('legacy_row_id',l.id,'customer_id',l.customer_id,'month',l.debt_month,'debt_month',l.debt_month,
+      'event_date',v_date,'container',l.display->>'container','carrier',l.display->>'carrier','shipper',l.display->>'shipper','origin',l.display->>'from','destination',l.display->>'to',
+      'unit_price_vnd',v_unit::text,'other_fee_vnd',v_fee::text,'counted_vnd',coalesce(l.source_total_vnd,0)::text,'deleted',false);
+END $$;
+
 -- VAT-SO-01 (30/11/2026, specs/v7-so-vat.md): VAT của sổ theo tháng, tính lúc đọc như nợ chuyến (không lưu theo chuyến: sửa giá,
 -- phụ phí thì VAT tự theo; xóa mốc là số về như cũ). Các hàm dưới là SQL một câu, không SET search_path để planner inline vào
 -- truy vấn gọi; không cấp EXECUTE cho vai nào.
@@ -45,14 +70,27 @@ CREATE OR REPLACE FUNCTION sokhach._vat(p_base bigint,p_rate integer) RETURNS bi
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
  SELECT CASE WHEN p_base<0 THEN -((-p_base*p_rate+50)/100) ELSE (p_base*p_rate+50)/100 END
 $$;
--- VAT một chuyến web: 'price' trên đơn giá (chuyến chỉ phụ phí: 0); 'row' trên đơn giá + phụ phí, trừ phụ phí đã gồm VAT.
--- Chuyến chưa có nợ thì NULL (NULL không phải 0); sổ hay tháng không VAT thì 0.
+-- Phần đã gồm VAT của một dòng chuyến sổ gốc: cùng luật với chuyến web.
+CREATE OR REPLACE FUNCTION sokhach._vat_exempt_legacy(p_row bigint) RETURNS bigint
+LANGUAGE sql STABLE PARALLEL SAFE AS $$
+ SELECT coalesce(sum(l.amount_vnd),0)::bigint FROM sokhach.trip_fee_line l JOIN sokhach.fee_type f ON f.id=l.fee_type_id
+  WHERE l.legacy_row_id=p_row AND l.voided_by_event IS NULL AND f.system_key IS NULL AND f.name_key='bảo hiểm'
+$$;
+-- VAT-SO-02 (30/11/2026): phép VAT duy nhất cho mọi dòng chuyến (web và sổ gốc). p_pretax là số trước thuế đang tính nợ của
+-- dòng; NULL (chưa có giá) thì VAT NULL. 'price' trên đơn giá (không có đơn giá: 0); 'row' trên số trước thuế trừ phần đã gồm
+-- VAT; sổ hay tháng không VAT thì 0.
+CREATE OR REPLACE FUNCTION sokhach._row_vat(p_unit bigint,p_pretax bigint,p_exempt bigint,p_base text,p_rate integer)
+RETURNS bigint LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+ SELECT CASE WHEN p_pretax IS NULL THEN NULL
+   WHEN p_base='price' THEN coalesce(sokhach._vat(p_unit,p_rate),0)
+   WHEN p_base='row' THEN sokhach._vat(p_pretax-p_exempt,p_rate)
+   ELSE 0 END
+$$;
+-- VAT một chuyến web: _row_vat với số trước thuế là _trip_amount.
 CREATE OR REPLACE FUNCTION sokhach._trip_vat(p_unit bigint,p_fee bigint,p_container text,p_trip bigint,p_base text,p_rate integer)
 RETURNS bigint LANGUAGE sql STABLE PARALLEL SAFE AS $$
- SELECT CASE WHEN sokhach._trip_amount(p_unit,p_fee,p_container) IS NULL THEN NULL
-   WHEN p_base='price' THEN coalesce(sokhach._vat(p_unit,p_rate),0)
-   WHEN p_base='row' THEN sokhach._vat(coalesce(p_unit,0)+coalesce(p_fee,0)-sokhach._vat_exempt(p_trip),p_rate)
-   ELSE 0 END
+ SELECT sokhach._row_vat(p_unit,sokhach._trip_amount(p_unit,p_fee,p_container),
+   CASE WHEN p_base='row' THEN sokhach._vat_exempt(p_trip) ELSE 0 END,p_base,p_rate)
 $$;
 -- Nợ một chuyến web = trước thuế + VAT. Mọi view và hàm cộng nợ chuyến gọi hàm này (v_adjustment_current chỉ cần biết chuyến có
 -- nợ hay không nên gọi _trip_amount).
@@ -61,8 +99,45 @@ RETURNS bigint LANGUAGE sql STABLE PARALLEL SAFE AS $$
  SELECT sokhach._trip_amount(p_unit,p_fee,p_container)+sokhach._trip_vat(p_unit,p_fee,p_container,p_trip,p_base,p_rate)
 $$;
 REVOKE ALL ON FUNCTION sokhach._vat_at(bigint,date), sokhach._vat_exempt(bigint), sokhach._vat(bigint,integer),
-  sokhach._trip_vat(bigint,bigint,text,bigint,text,integer), sokhach._trip_total(bigint,bigint,text,bigint,text,integer)
+  sokhach._trip_vat(bigint,bigint,text,bigint,text,integer), sokhach._trip_total(bigint,bigint,text,bigint,text,integer),
+  sokhach._vat_exempt_legacy(bigint), sokhach._row_vat(bigint,bigint,bigint,text,integer)
   FROM PUBLIC, sokhach_app, sokhach_reader;
+
+-- VAT-SO-02: dòng chuyến có thể chịu VAT, kèm đúng các số đầu vào của _row_vat. Chuyến web đã xác nhận: số trước thuế tính lúc
+-- đọc. Dòng chuyến sổ gốc của mốc nạp đang hiệu lực: số đang tính nợ của dòng, đã nằm trong số dư đầu và điều chỉnh nên không
+-- cộng lại; OFFSET 0 giữ _legacy_current chạy một lần mỗi dòng.
+CREATE OR REPLACE VIEW sokhach.v_vat_row_web AS
+SELECT t.customer_id,t.debt_month,t.id AS trip_id,p.unit_price_vnd,
+       sokhach._trip_amount(p.unit_price_vnd,p.other_fee_vnd,t.container) AS pre_tax_vnd
+FROM sokhach.v_trip_current t LEFT JOIN LATERAL (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
+    WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true
+WHERE NOT t.deleted AND t.status='confirmed';
+CREATE OR REPLACE VIEW sokhach.v_vat_row_legacy AS
+SELECT l.customer_id,(cur.data->>'month')::date AS debt_month,l.id AS legacy_row_id,
+       (cur.data->>'unit_price_vnd')::bigint AS unit_price_vnd,
+       -- Dòng chưa có đơn giá và đang tính 0 là chưa có nợ: NULL như chuyến web chưa giá (NULL không phải 0).
+       CASE WHEN cur.data->>'unit_price_vnd' IS NULL AND (cur.data->>'counted_vnd')::bigint=0 THEN NULL
+            ELSE (cur.data->>'counted_vnd')::bigint END AS pre_tax_vnd
+FROM sokhach.legacy_row l
+JOIN sokhach.cutover_customer cc ON (cc.customer_id,cc.cutover_id)=(l.customer_id,l.cutover_id) AND cc.status='active'
+JOIN sokhach.cutover c ON c.id=cc.cutover_id AND c.status='active'
+CROSS JOIN LATERAL (SELECT sokhach._legacy_current(l.id) AS data OFFSET 0) cur
+WHERE l.kind='trip' AND NOT (cur.data->>'deleted')::boolean;
+-- Một chỗ duy nhất cho phát sinh TÍNH LÚC ĐỌC của sổ: chuyến web (trước thuế + VAT) và VAT của dòng chuyến sổ gốc (chỉ sổ có
+-- mốc VAT). Mọi view và hàm cộng nợ đọc view này; thêm loại dòng hay đổi phép thuế thì chỉ sửa ở đây.
+CREATE OR REPLACE VIEW sokhach.v_charge_computed AS
+SELECT r.customer_id,r.debt_month,r.trip_id,NULL::bigint AS legacy_row_id,x.vat_vnd,r.pre_tax_vnd+x.vat_vnd AS amount_vnd
+FROM sokhach.v_vat_row_web r LEFT JOIN LATERAL sokhach._vat_at(r.customer_id,r.debt_month) vat ON true
+CROSS JOIN LATERAL (SELECT sokhach._row_vat(r.unit_price_vnd,r.pre_tax_vnd,
+    CASE WHEN vat.base='row' THEN sokhach._vat_exempt(r.trip_id) ELSE 0 END,vat.base,vat.rate_pct) AS vat_vnd) x
+UNION ALL
+SELECT r.customer_id,r.debt_month,NULL::bigint,r.legacy_row_id,x.vat_vnd,x.vat_vnd
+FROM (SELECT DISTINCT v.customer_id FROM sokhach.customer_vat v) m
+JOIN sokhach.v_vat_row_legacy r ON r.customer_id=m.customer_id
+JOIN LATERAL sokhach._vat_at(r.customer_id,r.debt_month) vat ON true
+CROSS JOIN LATERAL (SELECT sokhach._row_vat(r.unit_price_vnd,r.pre_tax_vnd,
+    CASE WHEN vat.base='row' THEN sokhach._vat_exempt_legacy(r.legacy_row_id) ELSE 0 END,vat.base,vat.rate_pct) AS vat_vnd) x;
+REVOKE ALL ON sokhach.v_vat_row_web, sokhach.v_vat_row_legacy, sokhach.v_charge_computed FROM PUBLIC, sokhach_app, sokhach_reader;
 
 -- Trip adjustments follow current information; pending/deleted trips contribute nothing.
 -- A deleted month adjustment and its reversal sum to 0 in the same month, so both are hidden (XOA-DC-THANG-01).
@@ -88,17 +163,13 @@ WITH active_customer AS (
     SELECT cc.customer_id,cc.cutover_id FROM sokhach.cutover_customer cc
     JOIN sokhach.cutover c ON c.id=cc.cutover_id
     WHERE cc.status='active' AND c.status='active'
-), latest_price AS (
-    SELECT t.customer_id,t.debt_month,
-        sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.base,vat.rate_pct) AS amount_vnd
-    FROM sokhach.v_trip_current t JOIN active_customer ac ON ac.customer_id=t.customer_id
-    LEFT JOIN LATERAL (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
-        WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true LEFT JOIN LATERAL sokhach._vat_at(t.customer_id,t.debt_month) vat ON true
-    WHERE NOT t.deleted AND t.status='confirmed'
+), computed AS (
+    SELECT t.customer_id,t.debt_month,t.amount_vnd
+    FROM sokhach.v_charge_computed t JOIN active_customer ac ON ac.customer_id=t.customer_id
 ), movements AS (
     SELECT o.customer_id,o.debt_month,o.amount_vnd FROM sokhach.opening_balance o
     JOIN active_customer ac ON (ac.customer_id,ac.cutover_id)=(o.customer_id,o.cutover_id)
-    UNION ALL SELECT customer_id,debt_month,amount_vnd FROM latest_price WHERE amount_vnd IS NOT NULL
+    UNION ALL SELECT customer_id,debt_month,amount_vnd FROM computed WHERE amount_vnd IS NOT NULL
     UNION ALL SELECT a.customer_id,a.debt_month,a.amount_vnd FROM sokhach.v_adjustment_current a
         JOIN active_customer ac ON ac.customer_id=a.customer_id
     UNION ALL SELECT o.customer_id,o.debt_month,o.amount_vnd FROM sokhach.v_offset_outgoing o
@@ -531,31 +602,6 @@ BEGIN
       VALUES(t.id,customer_id,t.debt_month,t.event_date,t.container,t.carrier,t.shipper,t.origin,t.destination,t.status,true,v_event);
     v_changes:=sokhach.reallocate(customer_id,idempotency_key);
     RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,jsonb_build_object('trip_id',t.id,'deleted',true,'reallocated',v_changes));
-END $$;
-
--- Source display is evidence, never trusted input: unreadable cells stay NULL.
-CREATE FUNCTION sokhach._legacy_current(p_id bigint) RETURNS jsonb
-LANGUAGE plpgsql STABLE SET search_path=pg_catalog,sokhach,pg_temp AS $$
-DECLARE l sokhach.legacy_row%ROWTYPE; r sokhach.legacy_trip_rev%ROWTYPE;
-    v_date date; v_unit bigint; v_fee bigint;
-BEGIN
-    SELECT * INTO l FROM sokhach.legacy_row WHERE id=p_id;
-    SELECT * INTO r FROM sokhach.legacy_trip_rev WHERE legacy_row_id=p_id ORDER BY id DESC LIMIT 1;
-    IF FOUND THEN RETURN to_jsonb(r)||jsonb_build_object('month',r.debt_month,'unit_price_vnd',r.unit_price_vnd::text,'other_fee_vnd',r.other_fee_vnd::text,'counted_vnd',r.counted_vnd::text); END IF;
-    BEGIN
-      IF l.display->>'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN v_date:=(l.display->>'date')::date;
-      ELSIF l.display->>'date' ~ '^[0-9]{2}/[0-9]{2}/[0-9]{4}$' THEN
-        v_date:=to_date(l.display->>'date','DD/MM/YYYY');
-        IF to_char(v_date,'DD/MM/YYYY')<>l.display->>'date' THEN v_date:=NULL; END IF;
-      END IF;
-    EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow THEN v_date:=NULL; END;
-    BEGIN IF l.display->>'unit_price' ~ '^[0-9]+$' THEN v_unit:=(l.display->>'unit_price')::bigint; END IF;
-    EXCEPTION WHEN numeric_value_out_of_range THEN v_unit:=NULL; END;
-    BEGIN IF l.display->>'fee_vnd' ~ '^[0-9]+$' THEN v_fee:=(l.display->>'fee_vnd')::bigint; END IF;
-    EXCEPTION WHEN numeric_value_out_of_range THEN v_fee:=NULL; END;
-    RETURN jsonb_build_object('legacy_row_id',l.id,'customer_id',l.customer_id,'month',l.debt_month,'debt_month',l.debt_month,
-      'event_date',v_date,'container',l.display->>'container','carrier',l.display->>'carrier','shipper',l.display->>'shipper','origin',l.display->>'from','destination',l.display->>'to',
-      'unit_price_vnd',v_unit::text,'other_fee_vnd',v_fee::text,'counted_vnd',coalesce(l.source_total_vnd,0)::text,'deleted',false);
 END $$;
 
 CREATE OR REPLACE FUNCTION sokhach._change_legacy(customer_id bigint,expected_version bigint,idempotency_key text,
@@ -1042,11 +1088,7 @@ BEGIN
             JOIN sokhach.cutover c ON c.id=cc.cutover_id
             WHERE o.customer_id=p_customer AND cc.status='active' AND c.status='active'
             UNION ALL
-            SELECT t.debt_month,sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.base,vat.rate_pct)
-            FROM sokhach.v_trip_current t LEFT JOIN LATERAL (
-                SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
-                WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true LEFT JOIN LATERAL sokhach._vat_at(t.customer_id,t.debt_month) vat ON true
-            WHERE t.customer_id=p_customer AND NOT t.deleted AND t.status='confirmed'
+            SELECT debt_month,amount_vnd FROM sokhach.v_charge_computed WHERE customer_id=p_customer
             UNION ALL
             SELECT debt_month,amount_vnd FROM sokhach.v_adjustment_current WHERE customer_id=p_customer
             UNION ALL SELECT debt_month,amount_vnd FROM sokhach.v_offset_outgoing WHERE customer_id=p_customer
@@ -1201,6 +1243,9 @@ BEGIN
       -- SK-C1 (25/11/2026): tháng hiện tại (giờ VN) luôn có dòng để thẻ tháng có Nợ đầu tháng và Còn nợ cuối tháng;
       -- tháng chưa có gì thì phát sinh, đã thu, còn nợ của kỳ đều 0 nên tổng và các tháng khác không đổi.
       UNION SELECT date_trunc('month',clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+    ), computed AS MATERIALIZED (
+      SELECT c.debt_month,sum(c.amount_vnd) AS amount_vnd FROM sokhach.v_charge_computed c
+       WHERE c.customer_id=get_ledger.customer_id GROUP BY c.debt_month
     ), figures AS (
       SELECT k.debt_month,
         coalesce((SELECT v.outstanding_vnd FROM sokhach.v_outstanding_month v
@@ -1208,11 +1253,7 @@ BEGIN
         coalesce(s.source_charge_vnd,(SELECT sum(o.amount_vnd) FROM sokhach.opening_balance o
             JOIN active_cutover a ON a.cutover_id=o.cutover_id
             WHERE o.customer_id=get_ledger.customer_id AND o.debt_month=k.debt_month),0)
-        +coalesce((SELECT sum(sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.base,vat.rate_pct))
-            FROM sokhach.v_trip_current t LEFT JOIN LATERAL
-              (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
-               WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true LEFT JOIN LATERAL sokhach._vat_at(t.customer_id,t.debt_month) vat ON true
-            WHERE t.customer_id=get_ledger.customer_id AND t.debt_month=k.debt_month AND NOT t.deleted AND t.status='confirmed'),0)
+        +coalesce((SELECT c.amount_vnd FROM computed c WHERE c.debt_month=k.debt_month),0)
         +coalesce((SELECT sum(a.amount_vnd) FROM sokhach.v_adjustment_current a
             LEFT JOIN sokhach.legacy_row lr ON lr.id=a.legacy_row_id
             WHERE a.customer_id=get_ledger.customer_id AND a.debt_month=k.debt_month
@@ -1314,9 +1355,13 @@ BEGIN
             AND (cur.data->>'counted_vnd')::bigint<>(cur.data->>'unit_price_vnd')::bigint
               +coalesce((SELECT sum(fl.amount_vnd) FROM sokhach.trip_fee_line fl
                 WHERE fl.legacy_row_id=l.id AND fl.voided_by_event IS NULL),0),
+        -- VAT-SO-02: VAT của dòng sổ gốc (NULL khi tháng của dòng không VAT); Thành tiền trên màn = counted_vnd + số này.
+        'vat_vnd',lv.vat_vnd::text,
         'historical',true,'editable',l.kind='trip','current',CASE WHEN l.kind='trip' THEN cur.data END) ORDER BY l.debt_month,l.id),'[]'::jsonb)
     INTO v_legacy FROM sokhach.legacy_row l
     CROSS JOIN LATERAL (SELECT sokhach._legacy_current(l.id) AS data) cur
+    LEFT JOIN (SELECT c.legacy_row_id,c.vat_vnd FROM sokhach.v_charge_computed c
+        WHERE c.customer_id=get_ledger.customer_id AND c.legacy_row_id IS NOT NULL) lv ON lv.legacy_row_id=l.id
     JOIN sokhach.cutover_customer cc ON (cc.customer_id,cc.cutover_id)=(l.customer_id,l.cutover_id)
     JOIN sokhach.cutover c ON c.id=cc.cutover_id
     WHERE l.customer_id=get_ledger.customer_id AND cc.status='active' AND c.status='active' AND NOT (cur.data->>'deleted')::boolean;
@@ -2454,6 +2499,8 @@ BEGIN
     new_adj AS (SELECT a.trip_id,a.legacy_row_id,sum(a.amount_vnd) AS amt
           FROM sokhach.v_adjustment_current a JOIN newb n ON n.customer_id=a.customer_id
          WHERE a.trip_id IS NOT NULL OR a.legacy_row_id IS NOT NULL GROUP BY a.trip_id,a.legacy_row_id),
+    computed AS MATERIALIZED (SELECT c.customer_id,c.debt_month,c.legacy_row_id,c.amount_vnd
+          FROM sokhach.v_charge_computed c JOIN act ON act.id=c.customer_id),
     new_trip AS (SELECT t.customer_id,coalesce(t.event_date,least((t.debt_month+interval '1 month')::date-1,d)) AS dt,t.id AS k,
                sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.base,vat.rate_pct)+coalesce(j.amt,0) AS amt
           FROM sokhach.v_trip_current t JOIN newb n ON n.customer_id=t.customer_id
@@ -2462,8 +2509,10 @@ BEGIN
           LEFT JOIN new_adj j ON j.trip_id=t.id
          WHERE NOT t.deleted AND t.status='confirmed'
         UNION ALL
-        SELECT l.customer_id,coalesce(l.dt,least((l.mon+interval '1 month')::date-1,d)),-l.id,l.amt+coalesce(j.amt,0)
-          FROM leg_trip l JOIN newb n ON n.customer_id=l.customer_id LEFT JOIN new_adj j ON j.legacy_row_id=l.id),
+        SELECT l.customer_id,coalesce(l.dt,least((l.mon+interval '1 month')::date-1,d)),-l.id,
+               l.amt+coalesce(j.amt,0)+coalesce(v.amount_vnd,0)
+          FROM leg_trip l JOIN newb n ON n.customer_id=l.customer_id LEFT JOIN new_adj j ON j.legacy_row_id=l.id
+          LEFT JOIN computed v ON v.legacy_row_id=l.id),
     -- Đi từ chuyến mới nhất về cũ: chuyến đầu tiên làm tổng vừa phủ số còn nợ là chuyến cũ nhất chưa trả đủ;
     -- không phủ nổi (còn nợ từ mốc hay điều chỉnh) thì là chuyến cũ nhất.
     new_unpaid AS (SELECT DISTINCT ON (customer_id) customer_id,dt FROM (
@@ -2497,11 +2546,7 @@ BEGIN
     flow_c AS (SELECT k.id,
         coalesce(s.source_charge_vnd,(SELECT sum(o.amount_vnd) FROM sokhach.opening_balance o
             WHERE o.customer_id=k.id AND o.cutover_id=k.cutover_id AND o.debt_month=m),0)
-          +coalesce((SELECT sum(sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.base,vat.rate_pct))
-              FROM sokhach.v_trip_current t LEFT JOIN LATERAL
-                (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
-                 WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true LEFT JOIN LATERAL sokhach._vat_at(t.customer_id,t.debt_month) vat ON true
-              WHERE t.customer_id=k.id AND t.debt_month=m AND NOT t.deleted AND t.status='confirmed'),0)
+          +coalesce((SELECT sum(c.amount_vnd) FROM computed c WHERE c.customer_id=k.id AND c.debt_month=m),0)
           +coalesce((SELECT sum(a.amount_vnd) FROM sokhach.v_adjustment_current a
               LEFT JOIN sokhach.legacy_row lr ON lr.id=a.legacy_row_id
               WHERE a.customer_id=k.id AND a.debt_month=m AND lr.kind IS DISTINCT FROM 'receipt'),0) AS charges,
@@ -4399,14 +4444,12 @@ BEGIN
         UNION SELECT t.debt_month FROM sokhach.v_trip_current t WHERE NOT t.deleted AND t.customer_id=k.id AND t.debt_month>=m
         UNION SELECT date_trunc('month',r.date)::date FROM sokhach.receipt r
           WHERE r.customer_id=k.id AND r.voided_on IS NULL AND r.date>=m) x),
+    computed AS MATERIALIZED (SELECT c.customer_id,c.debt_month,sum(c.amount_vnd) AS amount_vnd
+        FROM sokhach.v_charge_computed c WHERE c.debt_month>=m GROUP BY c.customer_id,c.debt_month),
     flow_c AS (SELECT k.id,k.dm,
         coalesce(s.source_charge_vnd,(SELECT sum(o.amount_vnd) FROM sokhach.opening_balance o
             WHERE o.customer_id=k.id AND o.cutover_id=k.cutover_id AND o.debt_month=k.dm),0)
-          +coalesce((SELECT sum(sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.base,vat.rate_pct))
-              FROM sokhach.v_trip_current t LEFT JOIN LATERAL
-                (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
-                 WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true LEFT JOIN LATERAL sokhach._vat_at(t.customer_id,t.debt_month) vat ON true
-              WHERE t.customer_id=k.id AND t.debt_month=k.dm AND NOT t.deleted AND t.status='confirmed'),0)
+          +coalesce((SELECT c.amount_vnd FROM computed c WHERE c.customer_id=k.id AND c.debt_month=k.dm),0)
           +coalesce((SELECT sum(a.amount_vnd) FROM sokhach.v_adjustment_current a
               LEFT JOIN sokhach.legacy_row lr ON lr.id=a.legacy_row_id
               WHERE a.customer_id=k.id AND a.debt_month=k.dm AND lr.kind IS DISTINCT FROM 'receipt'),0) AS charges,
@@ -4615,7 +4658,7 @@ REVOKE ALL ON FUNCTION sokhach.set_customer_archived(bigint,bigint,text,boolean)
 -- Audit SQL 23/11/2026 (F1): mức lược đồ. Mỗi migration đổi lược đồ `sokhach` tăng hằng này (YYYYMMDDnn của migration), để API và
 -- máy canh biết DB đang ở bản nào mà không phải đoán từ thân hàm.
 CREATE OR REPLACE FUNCTION sokhach.schema_level() RETURNS integer
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, sokhach, pg_temp AS $$ SELECT 2026113001 $$;
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, sokhach, pg_temp AS $$ SELECT 2026113002 $$;
 REVOKE ALL ON FUNCTION sokhach.schema_level() FROM PUBLIC, sokhach_app, sokhach_reader;
 GRANT EXECUTE ON FUNCTION sokhach.schema_level() TO sokhach_app;
 
@@ -4800,35 +4843,106 @@ COMMIT;
 
 BEGIN;
 SET ROLE sokhach_owner;
--- VAT-SO-01 (30/11/2026, specs/v7-so-vat.md): đặt VAT 8% của sổ từ một tháng: 'none' (tắt), 'price' (trên đơn giá), 'row' (trên
--- cả chuyến, trừ Bảo hiểm). Tháng áp và mọi tháng sau có chuyến phải đang mở: không sửa ngầm tháng khóa. Một dòng mốc mới, Lịch
--- sử customer_attr trước → sau, phân bổ lại phiếu theo nợ cũ trước như khi sửa giá. Giống mốc đang hiệu lực ở tháng đó là NO_CHANGE.
+-- VAT-SO-02 (30/11/2026): tác động của mốc VAT `base` đặt từ `from_month`, tính bằng đúng view dòng chịu VAT và _row_vat nên
+-- khung xem trước và lệnh ghi không thể lệch nhau. Mốc mới chỉ hiệu lực tới trước mốc kế tiếp đã có (`until_month`). Mỗi tháng
+-- trong khoảng đó có dòng chuyến (cộng tháng áp): đang khóa không, số chuyến web, số dòng sổ gốc, VAT trước → sau, và
+-- `typed_rows`: dòng từ không VAT thành có VAT mà đã có khoản phụ phí đúng bằng 8% đơn giá (nghi VAT gõ tay: tính hai lần).
+CREATE OR REPLACE FUNCTION sokhach.preview_customer_vat(customer_id bigint, from_month date, base text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, sokhach, pg_temp SET jit = off AS $$
+DECLARE v_next date; v_months jsonb; v_delta numeric; v_typed numeric; v_total numeric;
+        v_today date := date_trunc('month',clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date;
+BEGIN
+    PERFORM sokhach._actor();
+    PERFORM sokhach._baseline(customer_id);
+    IF from_month IS NULL OR extract(day FROM from_month) <> 1 OR base IS NULL OR base NOT IN ('none','price','row')
+    THEN RAISE EXCEPTION 'INVALID_VAT'; END IF;
+    SELECT min(v.from_month) INTO v_next FROM sokhach.customer_vat v
+    WHERE v.customer_id=preview_customer_vat.customer_id AND v.from_month>preview_customer_vat.from_month;
+    WITH all_rows AS (
+        SELECT r.debt_month,r.trip_id,NULL::bigint AS legacy_row_id,r.unit_price_vnd,r.pre_tax_vnd
+        FROM sokhach.v_vat_row_web r WHERE r.customer_id=preview_customer_vat.customer_id
+        UNION ALL
+        SELECT r.debt_month,NULL,r.legacy_row_id,r.unit_price_vnd,r.pre_tax_vnd
+        FROM sokhach.v_vat_row_legacy r WHERE r.customer_id=preview_customer_vat.customer_id
+    ), scoped AS (
+        SELECT r.*,cur.base AS old_base,cur.rate_pct,
+            CASE WHEN r.trip_id IS NULL THEN sokhach._vat_exempt_legacy(r.legacy_row_id)
+                 ELSE sokhach._vat_exempt(r.trip_id) END AS exempt
+        FROM all_rows r LEFT JOIN LATERAL sokhach._vat_at(preview_customer_vat.customer_id,r.debt_month) cur ON true
+        WHERE r.debt_month>=preview_customer_vat.from_month AND (v_next IS NULL OR r.debt_month<v_next)
+    ), priced AS (
+        SELECT s.*,sokhach._row_vat(s.unit_price_vnd,s.pre_tax_vnd,s.exempt,s.old_base,s.rate_pct) AS old_vat,
+            sokhach._row_vat(s.unit_price_vnd,s.pre_tax_vnd,s.exempt,preview_customer_vat.base,8) AS new_vat
+        FROM scoped s
+    ), flagged AS (
+        SELECT p.*,(p.old_base IS NULL AND preview_customer_vat.base<>'none' AND p.unit_price_vnd<>0
+            AND EXISTS (SELECT 1 FROM sokhach.trip_fee_line f WHERE f.voided_by_event IS NULL
+                AND (f.trip_id=p.trip_id OR f.legacy_row_id=p.legacy_row_id)
+                AND f.amount_vnd=sokhach._vat(p.unit_price_vnd,8))) IS TRUE AS typed
+        FROM priced p
+    ), month_keys AS (
+        SELECT preview_customer_vat.from_month AS debt_month
+        UNION SELECT r.debt_month FROM flagged r
+        -- Chuyến chờ kiểm hay đã loại chưa chịu VAT nhưng nằm trong khoảng đổi: tháng của nó cũng phải đang mở.
+        UNION SELECT t.debt_month FROM sokhach.v_trip_current t
+            WHERE t.customer_id=preview_customer_vat.customer_id AND NOT t.deleted
+              AND t.debt_month>=preview_customer_vat.from_month AND (v_next IS NULL OR t.debt_month<v_next)
+    ), summary AS (
+        SELECT k.debt_month,
+            coalesce((SELECT ms.locked FROM sokhach.month_state ms
+                WHERE ms.customer_id=preview_customer_vat.customer_id AND ms.month=k.debt_month),k.debt_month<>v_today) AS locked,
+            count(f.trip_id) FILTER (WHERE f.new_vat IS NOT NULL) AS web_rows,
+            count(f.legacy_row_id) FILTER (WHERE f.new_vat IS NOT NULL) AS legacy_rows,
+            coalesce(sum(f.old_vat),0) AS before_vnd,coalesce(sum(f.new_vat),0) AS after_vnd,
+            count(*) FILTER (WHERE f.typed) AS typed_rows
+        FROM month_keys k LEFT JOIN flagged f ON f.debt_month=k.debt_month GROUP BY k.debt_month
+    )
+    SELECT jsonb_agg(jsonb_build_object('month',debt_month,'locked',locked,'web_rows',web_rows,'legacy_rows',legacy_rows,
+            'vat_before_vnd',before_vnd::text,'vat_after_vnd',after_vnd::text,'typed_rows',typed_rows) ORDER BY debt_month),
+        sum(after_vnd-before_vnd),sum(typed_rows)
+    INTO v_months,v_delta,v_typed FROM summary;
+    SELECT coalesce(sum(v.outstanding_vnd),0) INTO v_total FROM sokhach.v_outstanding_month v
+    WHERE v.customer_id=preview_customer_vat.customer_id;
+    RETURN jsonb_build_object('from_month',from_month,'base',base,'until_month',v_next,'months',v_months,
+        'delta_vnd',v_delta::bigint::text,'typed_rows',v_typed::bigint,
+        'total_before_vnd',v_total::bigint::text,'total_after_vnd',(v_total+v_delta)::bigint::text);
+END $$;
+REVOKE ALL ON FUNCTION sokhach.preview_customer_vat(bigint,date,text) FROM PUBLIC, sokhach_reader;
+GRANT EXECUTE ON FUNCTION sokhach.preview_customer_vat(bigint,date,text) TO sokhach_app;
+
+-- VAT-SO-01/02 (30/11/2026, specs/v7-so-vat.md): đặt VAT 8% của sổ từ một tháng: 'none' (tắt), 'price' (trên đơn giá), 'row'
+-- (trên cả chuyến, trừ Bảo hiểm). Áp cho chuyến web và dòng chuyến sổ gốc, tới trước mốc kế tiếp. Tháng áp và mọi tháng trong
+-- khoảng đó có dòng chuyến phải đang mở: không sửa ngầm tháng khóa. Có dòng nghi VAT gõ tay thì chỉ ghi khi confirm_typed.
+-- Một dòng mốc mới, Lịch sử customer_attr trước → sau, phân bổ lại phiếu theo nợ cũ trước như khi sửa giá. Giống mốc đang hiệu
+-- lực ở tháng đó là NO_CHANGE.
 CREATE OR REPLACE FUNCTION sokhach.set_customer_vat(customer_id bigint, expected_version bigint, idempotency_key text,
-    from_month date, base text) RETURNS jsonb
+    from_month date, base text, confirm_typed boolean) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, sokhach, pg_temp AS $$
-DECLARE v_payload jsonb := jsonb_build_object('command','set_customer_vat','from_month',from_month,'base',base);
-        v_retry jsonb; v_before text; v_month date; v_event bigint; v_changes jsonb; v_rate integer := 8;
+DECLARE v_payload jsonb := jsonb_build_object('command','set_customer_vat','from_month',from_month,'base',base,
+            'confirm_typed',confirm_typed);
+        v_retry jsonb; v_before text; v_effect jsonb; v_event bigint; v_changes jsonb; v_rate integer := 8;
 BEGIN
     v_retry := sokhach._begin_command(customer_id,expected_version,idempotency_key,v_payload);
     IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
     PERFORM sokhach._baseline(customer_id);
     IF from_month IS NULL OR extract(day FROM from_month) <> 1 OR base IS NULL OR base NOT IN ('none','price','row')
+       OR confirm_typed IS NULL
     THEN RAISE EXCEPTION 'INVALID_VAT'; END IF;
     SELECT coalesce((SELECT x.base FROM sokhach._vat_at(set_customer_vat.customer_id,set_customer_vat.from_month) x),'none')
     INTO v_before;
     IF v_before = base THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
-    PERFORM sokhach._month_open(customer_id,from_month,clock_timestamp());
-    FOR v_month IN SELECT DISTINCT t.debt_month FROM sokhach.v_trip_current t
-        WHERE t.customer_id=set_customer_vat.customer_id AND NOT t.deleted AND t.debt_month>set_customer_vat.from_month
-    LOOP
-        PERFORM sokhach._month_open(customer_id,v_month,clock_timestamp());
-    END LOOP;
+    v_effect := sokhach.preview_customer_vat(customer_id,from_month,base);
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_effect->'months') x WHERE (x->>'locked')::boolean)
+    THEN RAISE EXCEPTION 'MONTH_LOCKED'; END IF;
+    IF NOT confirm_typed AND (v_effect->>'typed_rows')::bigint>0 THEN RAISE EXCEPTION 'VAT_ALREADY_TYPED'; END IF;
     INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
     VALUES (customer_id,'customer_attr',sokhach._actor(),
         jsonb_build_object('customer',jsonb_build_object('id',customer_id),
             'vat',jsonb_build_object('from_month',from_month,'base',v_before)),
         jsonb_build_object('customer',jsonb_build_object('id',customer_id),
-            'vat',jsonb_build_object('from_month',from_month,'base',base,'rate_pct',v_rate)),idempotency_key)
+            'vat',jsonb_build_object('from_month',from_month,'base',base,'rate_pct',v_rate,
+                'until_month',v_effect->'until_month','delta_vnd',v_effect->'delta_vnd','typed_rows',v_effect->'typed_rows')),
+        idempotency_key)
     RETURNING id INTO v_event;
     INSERT INTO sokhach.customer_vat(customer_id,from_month,base,rate_pct,created_by_event)
     VALUES (customer_id,from_month,base,v_rate,v_event);
@@ -4836,7 +4950,7 @@ BEGIN
     RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,
         jsonb_build_object('from_month',from_month,'base',base,'rate_pct',v_rate,'reallocated',v_changes));
 END $$;
-REVOKE ALL ON FUNCTION sokhach.set_customer_vat(bigint,bigint,text,date,text) FROM PUBLIC, sokhach_reader;
-GRANT EXECUTE ON FUNCTION sokhach.set_customer_vat(bigint,bigint,text,date,text) TO sokhach_app;
+REVOKE ALL ON FUNCTION sokhach.set_customer_vat(bigint,bigint,text,date,text,boolean) FROM PUBLIC, sokhach_reader;
+GRANT EXECUTE ON FUNCTION sokhach.set_customer_vat(bigint,bigint,text,date,text,boolean) TO sokhach_app;
 RESET ROLE;
 COMMIT;

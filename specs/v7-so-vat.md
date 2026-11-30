@@ -12,6 +12,23 @@ Khác thiết kế ban đầu khi code: nợ chuyến = `_trip_amount` (trước
 này (chỉ dùng ở tháng khóa, mà tháng khóa đã bị chặn) trả `INVALID_ADJUSTMENT` ở tháng có VAT. Ảnh chụp Lịch sử khi xóa chuyến
 giữ số trước thuế. Việc cần làm vẫn tính trước số tạm khi sửa giá bằng phép không VAT; sổ đọc lại số máy chủ ngay sau đó.
 
+**Sửa đổi VAT-SO-02 (30/11/2026, [quyết định](../docs/decisions/vat-so-02.md)), thay các đoạn dưới khi mâu thuẫn:** dòng
+chuyến sổ gốc cũng chịu VAT; mọi số nợ đọc view `sokhach.v_charge_computed`, phép VAT chỉ ở `sokhach._row_vat`; khung đặt VAT
+lấy số trước → sau từ `preview_customer_vat` (`GET /api/v7/books/vat/preview`), ghi rõ khoảng áp tới trước mốc kế tiếp,
+tháng đang khóa và dòng đã có khoản đúng bằng 8% đơn giá (phải xác nhận, `confirm_typed`); tháng áp và mọi tháng trong
+khoảng có dòng chuyến phải đang mở. Migration `2026-11-30-v7-vat-so-goc.sql` giữ mốc đã đặt, cộng VAT dòng sổ gốc ngay
+khi áp và phân bổ lại phiếu chưa hủy của sổ có mốc trong cùng giao dịch. Tháng đang khóa, hoặc dòng còn khoản đúng bằng
+8% đơn giá, thì cả lượt bị hủy. Có file `.rollback.sql` (cũng dừng nếu tháng đang khóa, rồi phân bổ lại theo số cũ).
+
+Tiêu chí thêm (ca harness `VAT-SO.02`, `test-so-khach-v7-vat-browser.js`):
+
+- [x] Dòng sổ gốc: VAT trên đơn giá và cả dòng (trừ Bảo hiểm), sửa giá thì VAT theo, xóa dòng thì mất cả hai, chưa giá
+  thì trống.
+- [x] Số xem trước bằng đúng số lệnh ghi; sổ, kỳ nợ và khách theo tháng cùng số; phiếu phân bổ lại theo nợ cũ trước.
+- [x] Thiếu xác nhận tính hai lần hoặc có tháng khóa trong khoảng thì không ghi; mốc sau đè thì tháng sau không bị đổi.
+- [ ] Diễn tập trên bản sao DB `hao` trước migration; đối soát tổng mọi sổ trước/sau.
+- [ ] Người dùng đặt VAT cho sổ cần bật trên `hao` và xác nhận số.
+
 ## Người dùng và luồng
 
 - **Người lập sổ** (kế toán công nợ): mở sổ khách → menu Cài đặt → chọn *VAT 8%*: `Không` / `Trên đơn giá` / `Trên cả

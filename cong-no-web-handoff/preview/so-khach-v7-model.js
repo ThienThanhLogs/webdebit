@@ -764,48 +764,19 @@ const SoKhachV7Model = (() => {
     }
     return best?.base === 'price' || best?.base === 'row' ? best.base : null;
   }
-  // VAT 8% một chuyến web như máy chủ (sokhach._trip_vat): tròn tới đồng, nửa lên, số âm đối xứng. "price" trên đơn giá; "row" trên
-  // đơn giá + phụ phí trừ khoản Bảo hiểm (đã gồm VAT). Chuyến chưa có nợ thì null. Chỉ dùng để xem trước khi đặt VAT.
-  const VAT_RATE = 8n;
-  const vatOf = value => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * VAT_RATE + 50n) / 100n);
-  function tripVat(trip, base, feeTypes = []) {
-    // Chuyến có nợ như sokhach._trip_amount: có đơn giá, hoặc dòng không số cont có phụ phí (phụ phí âm vẫn là có nợ).
-    const owed = trip.unit_price_vnd != null || (!trip.container && trip.other_fee_vnd != null);
-    if (trip.status !== 'confirmed' || trip.deleted || !owed) return null;
-    const unit = trip.unit_price_vnd == null ? null : vnd(String(trip.unit_price_vnd));
-    if (base === 'price') return unit === null ? 0n : vatOf(unit);
-    if (base !== 'row') return 0n;
-    const insured = new Set(feeTypes.filter(type => type.system_key == null && String(type.name ?? '').trim().toLowerCase() === 'bảo hiểm')
-      .map(type => Number(type.id)));
-    const exempt = (trip.fee_lines ?? []).filter(line => insured.has(Number(line.fee_type_id)))
-      .reduce((sum, line) => sum + vnd(String(line.amount_vnd), true), 0n);
-    return vatOf((unit ?? 0n) + (trip.other_fee_vnd == null ? 0n : vnd(String(trip.other_fee_vnd), true)) - exempt);
-  }
-  // Xem trước một mốc VAT mới (đặt `base` từ tháng `fromKey`): mỗi tháng từ đó trở đi có chuyến đổi VAT thì một dòng
-  // { monthKey, trips, beforeVnd, afterVnd } (VAT của tháng trước → sau; số trước lấy nguyên vat_vnd của GET), kèm tổng chênh.
-  function vatPreview(ledger, fromKey, base, feeTypes = []) {
-    const after = [...(ledger?.vat ?? []), { from_month: `${fromKey}-01`, base }];
-    const months = new Map();
-    for (const trip of ledger?.trips ?? []) {
-      const key = String(trip.month ?? '').slice(0, 7);
-      if (key < fromKey || trip.status !== 'confirmed' || trip.deleted) continue;
-      const before = trip.vat_vnd == null ? null : vnd(String(trip.vat_vnd), true);
-      const next = tripVat(trip, vatAt(after, key), feeTypes);
-      if (before === null && next === null) continue;
-      const row = months.get(key) ?? { monthKey: key, trips: 0, beforeVnd: 0n, afterVnd: 0n };
-      row.trips += 1;
-      row.beforeVnd += before ?? 0n;
-      row.afterVnd += next ?? 0n;
-      months.set(key, row);
-    }
-    const rows = [...months.values()].filter(row => row.beforeVnd !== row.afterVnd).sort((a, b) => a.monthKey.localeCompare(b.monthKey));
-    return { rows, deltaVnd: rows.reduce((sum, row) => sum + row.afterVnd - row.beforeVnd, 0n) };
-  }
   const hasVat = settings => (Array.isArray(settings) ? settings : []).some(row => row.base === 'price' || row.base === 'row');
-  // Tổng cột VAT của tháng: cộng vat_vnd máy chủ trả cho chuyến đã tính tiền; không chuyến nào có VAT thì null (ô trống).
-  function vatTotal(trips) {
-    const values = trips.filter(row => row.status === 'confirmed' && !row.deleted && row.vat_vnd != null).map(row => row.vat_vnd);
+  // Tổng cột VAT của tháng: cộng vat_vnd máy chủ trả cho chuyến web đã tính tiền và dòng sổ gốc (VAT-SO-02); không dòng nào
+  // có VAT thì null (ô trống). Trang không tự tính VAT.
+  function vatTotal(trips, legacyRows = []) {
+    const values = [...trips.filter(row => row.status === 'confirmed' && !row.deleted),
+      ...legacyRows.filter(row => row.kind === 'trip' && !row.current?.deleted)]
+      .filter(row => row.vat_vnd != null).map(row => row.vat_vnd);
     return values.length ? values.reduce((sum, value) => sum + vnd(String(value), true), 0n) : null;
+  }
+  // Thành tiền hiện trên sổ của một dòng sổ gốc: số đang tính nợ (hay số chép từ Sheet) cộng VAT của tháng, giữ dạng chuỗi VND.
+  function legacyShown(baseVnd, row) {
+    if (baseVnd == null || row?.vat_vnd == null || !/^-?\d+$/.test(String(baseVnd))) return baseVnd;
+    return (BigInt(baseVnd) + BigInt(row.vat_vnd)).toString();
   }
   function unitPriceTotal(trips, legacyRows) {
     const prices = [...trips.filter(row => row.status === 'confirmed' && !row.deleted).map(row => row.unit_price_vnd),
@@ -1397,7 +1368,7 @@ const SoKhachV7Model = (() => {
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, monthSeries, creditOf, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    sheetPriceAmount, sheetVnd, priceTableChange, planSheetPrices, planSheetPriceConflicts, planSheetReceipts, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, hasVat, vatTotal, tripVat, vatPreview, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
+    sheetPriceAmount, sheetVnd, priceTableChange, planSheetPrices, planSheetPriceConflicts, planSheetReceipts, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();

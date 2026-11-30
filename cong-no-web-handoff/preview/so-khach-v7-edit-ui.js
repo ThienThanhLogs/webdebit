@@ -175,7 +175,7 @@
       const paid = kind === 'legacy' && data?.kind === 'receipt';
       const amount = kind === 'trip'
         ? data?.status === 'confirmed' || data?.status === undefined ? `thành tiền ${fmt(data?.amount_vnd)}` : 'chưa tính vào số dư'
-        : `đang tính ${fmt(values.counted_vnd)}`;
+        : `đang tính ${fmt(model.legacyShown(values.counted_vnd, data))}`;
       const what = paid
         ? `khoản thu sổ gốc ${fmt(data.source_total_vnd)}${data.display?.container ? ` (${data.display.container})` : ''}`
         : `${kind === 'trip' ? 'chuyến' : 'dòng sổ gốc'} ${values.container || 'phí lẻ'} (${values.event_date ? dateText(values.event_date) : 'không ngày'}, ${amount})`;

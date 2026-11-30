@@ -11,7 +11,7 @@ import base64
 import json
 import re
 from datetime import datetime
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 from zoneinfo import ZoneInfo
 
 from v7_api_tables import (
@@ -256,7 +256,8 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
             bad()
         if not isinstance(body.get("reason"), str) or not body["reason"].strip():
             bad("IMAGE_REMOVE_REASON_REQUIRED", ERRORS["IMAGE_REMOVE_REASON_REQUIRED"][1])
-    if function == "set_customer_vat" and body.get("base") not in ("none", "price", "row"):
+    if function == "set_customer_vat" and (body.get("base") not in ("none", "price", "row")
+                                           or type(body.get("confirm_typed")) is not bool):
         bad("INVALID_VAT", ERRORS["INVALID_VAT"][1])
     if function == "set_month_lock" and type(body.get("locked")) is not bool:
         bad()
@@ -381,6 +382,18 @@ def _find_image(parts_query: str) -> tuple[str, dict]:
     return "find_receipt_image", {"sha256": query["sha256"][0]}
 
 
+def _vat_preview(parts_query: str) -> tuple[str, dict]:
+    """VAT-SO-02: đúng ba tham số customer, month (ngày 1), base; SQL kiểm lại cùng luật."""
+    query = parse_qs(parts_query, keep_blank_values=True)
+    if set(query) != {"customer", "month", "base"} or any(len(values) != 1 for values in query.values()):
+        bad()
+    month, base = query["month"][0], query["base"][0]
+    if not valid_date(month, month=True) or base not in ("none", "price", "row"):
+        bad("INVALID_VAT", ERRORS["INVALID_VAT"][1])
+    customer = _by_customer("preview_customer_vat", "customer_id")(urlencode({"customer": query["customer"][0]}))[1]
+    return "preview_customer_vat", {**customer, "month": month, "base": base}
+
+
 def _by_customer(function: str, key: str):
     def parse(parts_query: str) -> tuple[str, dict]:
         query = parse_qs(parts_query, keep_blank_values=True)
@@ -415,6 +428,7 @@ GET_ROUTES = {
     "/api/v7/offset-sources": _by_customer("list_offset_sources", "target_customer_id"),
     "/api/v7/price-table": _by_customer("get_price_table", "customer_id"),
     "/api/v7/price-table/status": _by_customer("get_price_status", "customer_id"),
+    "/api/v7/books/vat/preview": _vat_preview,      # VAT-SO-02, chỉ đọc
 }
 
 

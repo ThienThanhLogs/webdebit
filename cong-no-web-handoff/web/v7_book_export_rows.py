@@ -88,9 +88,13 @@ def money_text(amount: int | None) -> str:
     return "—" if amount is None else f"{amount:,}".replace(",", ".")
 
 
-def legacy_amount(current: dict) -> int | None:
+def legacy_amount(row: dict) -> int | None:
+    """Thành tiền của một dòng sổ gốc như trên sổ: số đang tính nợ của dòng cộng VAT của tháng (VAT-SO-02)."""
+    current = row.get("current") or {}
     unit, counted = vnd(current.get("unit_price_vnd")), vnd(current.get("counted_vnd"))
-    return None if unit is None and counted in (None, 0) else counted
+    if unit is None and counted in (None, 0):
+        return None
+    return None if counted is None else counted + (vnd(row.get("vat_vnd")) or 0)
 
 
 def current_lines(receipt: dict) -> list[dict]:
@@ -142,7 +146,7 @@ def book_rows(customer: dict, ledger: dict, fee_names: dict[int, str]) -> dict[s
                                      text(t.get("note"))])
     for row in _legacy(ledger, "trip"):
         cur = row.get("current") or {}
-        amount = legacy_amount(cur)
+        amount = legacy_amount(row)
         out["CHUYẾN"].append(head + ["sổ gốc", row["id"], month(row.get("month")), day(cur.get("event_date")),
                                      text(cur.get("container")), None, text(cur.get("carrier")), text(cur.get("shipper")),
                                      text(cur.get("origin")), text(cur.get("destination")), vnd(cur.get("unit_price_vnd")),
@@ -190,7 +194,7 @@ def expected(ledger: dict) -> dict:
         "THÁNG": [(month(m["month"]), vnd(m.get("prior_months_vnd")), vnd(m.get("charges_vnd")), vnd(m.get("received_vnd")),
                    vnd(m.get("end_of_month_vnd")), vnd(m.get("outstanding_vnd"))) for m in ledger.get("months") or []],
         "CHUYẾN": _count_sum([vnd(t.get("amount_vnd")) for t in ledger.get("trips") or []]
-                             + [legacy_amount(row.get("current") or {}) for row in _legacy(ledger, "trip")]),
+                             + [legacy_amount(row) for row in _legacy(ledger, "trip")]),
         "PHIẾU THU": _count_sum([vnd(r.get("amount_vnd")) for r in receipts]
                                 + [vnd(row.get("source_total_vnd")) for row in _legacy(ledger, "receipt")]
                                 + [vnd(o.get("amount_vnd")) for o in ledger.get("outgoing_offsets") or []]),

@@ -84,7 +84,9 @@ const DebitNoteV4 = (() => {
         : (d.flags ?? []).includes('MISSING_PRICE') ? null : big(row.source_total_vnd);
       const info = cur ? { container: cur.container, carrier: cur.carrier, shipper: cur.shipper, date: cur.event_date, origin: cur.origin, destination: cur.destination }
         : { container: d.container, carrier: d.carrier, shipper: d.shipper, date: d.date, origin: d.from, destination: d.to };
-      add(info, row.fee_lines, unitVnd, ledgerVnd, !info.container);
+      // VAT-SO-02: dòng sổ gốc của tháng có VAT: Amount của sổ = số đang tính của dòng + VAT máy chủ trả.
+      const vatVnd = ledgerVnd === null ? null : big(row.vat_vnd);
+      add(info, row.fee_lines, unitVnd, ledgerVnd === null ? null : ledgerVnd + (vatVnd ?? 0n), !info.container, vatVnd);
     }
     let pendingCount = 0;
     for (const trip of ledger.trips ?? []) {

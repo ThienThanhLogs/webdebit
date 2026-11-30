@@ -1,5 +1,6 @@
-/* Trình duyệt (Playwright) cho VAT 8% của sổ (VAT-SO-01, specs/v7-so-vat.md): nút trong menu Cài đặt, khung xem trước → sau,
- * cột VAT trên bảng tháng, Lịch sử và debit note lấy VAT theo sổ. Máy chủ giả (tính VAT bằng phép của model), dữ liệu giả. */
+/* Trình duyệt (Playwright) cho VAT 8% của sổ (VAT-SO-01/02, specs/v7-so-vat.md): nút trong menu Cài đặt, khung xem trước → sau do
+ * máy chủ tính, cảnh báo tính hai lần và tháng khóa, cột VAT trên cả chuyến web lẫn dòng sổ gốc, Lịch sử và debit note lấy VAT theo
+ * sổ. Máy chủ giả (cùng luật với SQL), dữ liệu giả. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,8 +14,17 @@ const openSettings = async page => {
   await page.locator('.book-settings > summary').click();
   return page.locator('.vat-settings-open');
 };
+const openDialog = async page => {
+  await page.locator('#thang-2026-09').waitFor();
+  await (await openSettings(page)).click();
+  const dialog = page.getByRole('dialog', { name: 'VAT 8% của sổ' });
+  await dialog.waitFor();
+  return dialog;
+};
+const saves = world => world.requests.filter(item => item.path === '/api/v7/books/vat')
+  .map(item => [item.body.month, item.body.base, item.body.confirm_typed]);
 
-test('Sổ chưa VAT: nút ghi "Không", bảng không có cột VAT; bật trên đơn giá có xem trước → sau, cột VAT và Lịch sử', async () => withPage(async ({ page, world }) => {
+test('Sổ chưa VAT: bật trên đơn giá có xem trước của máy chủ, VAT cả chuyến web lẫn dòng sổ gốc, Lịch sử', async () => withPage(async ({ page, world }) => {
   await page.locator('#thang-2026-09').waitFor();
   assert.equal(await page.locator('.ledger-head th', { hasText: 'VAT' }).count(), 0);
   const button = await openSettings(page);
@@ -22,27 +32,32 @@ test('Sổ chưa VAT: nút ghi "Không", bảng không có cột VAT; bật trê
   await button.click();
   const dialog = page.getByRole('dialog', { name: 'VAT 8% của sổ' });
   await dialog.waitFor();
-  // Chỉ tháng đang mở: 9/2026 (cờ mở) và tháng hiện tại; chưa đổi lựa chọn thì nút Lưu khóa.
+  // Chỉ chọn được tháng đang mở: 9/2026 (cờ mở) và tháng hiện tại; chưa đổi lựa chọn thì nút Lưu khóa.
   const months = await dialog.locator('select[name="month"] option').allInnerTexts();
   assert.ok(months.includes('9/2026'), months.join(','));
   assert.equal(await dialog.locator('.vat-save').isDisabled(), true);
   await dialog.locator('select[name="month"]').selectOption('2026-09');
   await dialog.getByLabel('Trên đơn giá').check();
-  // 8% của 50.000.000 = 4.000.000; tổng còn nợ cộng đúng số đó.
-  assert.match(await dialog.locator('.vat-preview').innerText(), /Tháng 9\/2026: 1 chuyến, VAT 0 → 4\.000\.000/);
-  assert.match(await dialog.innerText(), /Tổng còn nợ: 0 → 4\.000\.000/);
+  // 8% của chuyến web 50.000.000 và của dòng sổ gốc đơn giá 90.000.000; dòng chưa có giá không tính.
+  await dialog.locator('.vat-preview li', { hasText: '11.200.000' }).waitFor();
+  assert.match(await dialog.locator('.vat-preview').innerText(), /Tháng 9\/2026: 1 chuyến web, 1 dòng sổ gốc · VAT 0 → 11\.200\.000/);
+  assert.match(await dialog.innerText(), /Áp cho tháng này và mọi tháng sau/);
+  assert.match(await dialog.innerText(), /Tổng còn nợ: 0 → 11\.200\.000/);
+  assert.deepEqual(world.vatPreviews.at(-1), { customer: '1', month: '2026-09-01', base: 'price' });
   await dialog.locator('.vat-save').click();
   await dialog.waitFor({ state: 'hidden' });
   await settled(page);
-  const posted = world.requests.filter(item => item.path === '/api/v7/books/vat').map(item => [item.body.month, item.body.base]);
-  assert.deepEqual(posted, [['2026-09-01', 'price']]);
-  // Cột VAT 8% trước Thành tiền; Thành tiền đã gồm VAT; dòng Tổng tháng cộng cột VAT; dòng sổ gốc để trống.
+  assert.deepEqual(saves(world), [['2026-09-01', 'price', false]]);
+  // Cột VAT 8% trước Thành tiền; Thành tiền đã gồm VAT ở cả hai loại dòng; dòng Tổng tháng cộng cột VAT.
   await page.locator('.ledger-head th', { hasText: 'VAT 8%' }).waitFor();
   const row = page.locator('#thang-2026-09 tr[data-row="trip-11"]');
   assert.equal(await row.locator('td.vat').innerText(), '4.000.000');
   assert.match(await row.innerText(), /54\.000\.000/);
-  assert.equal(await page.locator('#thang-2026-09 tr[data-row="legacy-22"] td.vat').innerText(), '');
-  assert.equal(await page.locator('#thang-2026-09 .subtotal td.vat').innerText(), '4.000.000');
+  const old = page.locator('#thang-2026-09 tr[data-row="legacy-22"]');
+  assert.equal(await old.locator('td.vat').innerText(), '7.200.000');
+  assert.match(await old.innerText(), /100\.200\.000/);
+  assert.equal(await page.locator('#thang-2026-09 tr[data-row="legacy-21"] td.vat').innerText(), '');
+  assert.equal(await page.locator('#thang-2026-09 .subtotal td.vat').innerText(), '11.200.000');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   // Mốc từ 9/2026 cũng áp cho các tháng sau, nên nút (trạng thái tháng hiện tại) đổi theo.
   assert.equal(await (await openSettings(page)).innerText(), 'VAT 8%: Trên đơn giá');
@@ -50,6 +65,53 @@ test('Sổ chưa VAT: nút ghi "Không", bảng không có cột VAT; bật trê
   await page.locator('.history-toggle').evaluate(element => element.click());
   await page.locator('.history-items li', { hasText: 'VAT 8%' }).waitFor();
   assert.match(await page.locator('.history-items li', { hasText: 'VAT 8%' }).innerText(), /Không → Trên đơn giá · từ tháng 9\/2026/);
+}));
+
+test('Dòng đã có khoản phụ phí đúng bằng VAT: khung cảnh báo tính hai lần, chỉ lưu khi tích xác nhận', async () => withPage(async ({ page, world }) => {
+  const dialog = await openDialog(page);
+  await dialog.locator('select[name="month"]').selectOption('2026-09');
+  await dialog.getByLabel('Trên đơn giá').check();
+  await dialog.locator('.vat-preview', { hasText: '1 dòng đã có khoản phụ phí đúng bằng VAT 8%' }).waitFor();
+  assert.equal(await dialog.locator('.vat-save').isDisabled(), true);
+  await dialog.locator('.vat-typed input').check();
+  assert.equal(await dialog.locator('.vat-save').isDisabled(), false);
+  // Đổi cách tính thì lời xác nhận cũ không còn hiệu lực.
+  await dialog.getByLabel('Trên cả chuyến', { exact: false }).check();
+  await dialog.locator('.vat-typed input').waitFor();
+  assert.equal(await dialog.locator('.vat-typed input').isChecked(), false);
+  await dialog.locator('.vat-typed input').check();
+  await dialog.locator('.vat-save').click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(saves(world), [['2026-09-01', 'row', true]]);
+}, world => {
+  world.legacy[1].fee_lines = [{ id: 501, fee_type_id: 9, amount_vnd: '7200000', note: null }];
+}));
+
+test('Khung nói rõ khoảng bị đổi và tháng khóa trong khoảng: nút Lưu khóa; không xem trước được thì cũng khóa', async () => withPage(async ({ page, world }) => {
+  let dialog = await openDialog(page);
+  await dialog.locator('select[name="month"]').selectOption('2026-09');
+  await dialog.getByLabel('Trên đơn giá').check();
+  await dialog.locator('.vat-blocked', { hasText: 'Mở khóa tháng 10/2026 rồi mới lưu được.' }).waitFor();
+  assert.equal(await dialog.locator('.vat-save').isDisabled(), true);
+  await page.keyboard.press('Escape');
+  // Đã có cài đặt riêng từ 10/2026: đặt từ 9/2026 chỉ đổi tới trước tháng đó, tháng 10 khóa không còn chặn.
+  world.vat = [{ from_month: '2026-10-01', base: 'row', rate_pct: 8 }];
+  world.version += 1;
+  await reload(page);
+  dialog = await openDialog(page);
+  await dialog.locator('select[name="month"]').selectOption('2026-09');
+  await dialog.getByLabel('Trên đơn giá').check();
+  await dialog.locator('.vat-range', { hasText: 'Chỉ đổi tới trước tháng 10/2026' }).waitFor();
+  assert.equal(await dialog.locator('.vat-blocked').count(), 0);
+  assert.equal(await dialog.locator('.vat-save').isDisabled(), false);
+  world.previewVatFail = true;
+  await dialog.getByLabel('Trên cả chuyến', { exact: false }).check();
+  await dialog.locator('.fee-error', { hasText: 'Sổ tạm thời không truy cập được.' }).waitFor();
+  assert.equal(await dialog.locator('.vat-save').isDisabled(), true);
+}, world => {
+  world.todayMonth = '2026-10-01';
+  world.locks = [{ month: '2026-09-01', locked: false }, { month: '2026-10-01', locked: true }];
+  world.trips.push({ ...world.trips[0], id: 12, month: '2026-10-01', container: 'DEMU7654321', event_date: '2026-10-02' });
 }));
 
 test('Khung VAT: Esc đóng và trả tiêu điểm về nút; tháng khóa không có trong danh sách; máy chủ báo tháng khóa thì hiện câu báo', async () => withPage(async ({ page, world }) => {
@@ -67,13 +129,14 @@ test('Khung VAT: Esc đóng và trả tiêu điểm về nút; tháng khóa khô
   assert.equal(await page.evaluate(() => document.activeElement?.matches('.vat-settings-open, .book-settings > summary, .page-more > summary') && document.activeElement.getClientRects().length > 0), true);
   await (await openSettings(page)).click();
   await dialog.getByLabel('Trên cả chuyến', { exact: false }).check();
+  await dialog.locator('.vat-range').waitFor();
   world.failNext = { error: 'MONTH_LOCKED', message: 'Tháng đang khóa.' };
   await dialog.locator('.vat-save').click();
   await dialog.locator('.fee-error', { hasText: 'Tháng đang khóa.' }).waitFor();
   assert.equal(await dialog.isVisible(), true);
 }));
 
-test('Debit note của tháng sổ có VAT: ô VAT khóa theo sổ, cột VAT lấy số của sổ, ACCOUNT STATUS in được', async () => withPage(async ({ page }) => {
+test('Debit note của tháng sổ có VAT: ô VAT khóa theo sổ, VAT cả dòng sổ gốc, ACCOUNT STATUS in được', async () => withPage(async ({ page }) => {
   await page.locator('#thang-2026-09 .debit-open').click();
   const dialog = page.locator('.debit-dialog');
   const view = page.frameLocator('.debit-preview');
@@ -82,9 +145,13 @@ test('Debit note của tháng sổ có VAT: ô VAT khóa theo sổ, cột VAT l�
   assert.equal(await select.isDisabled(), true);
   assert.equal(await select.locator('option:checked').innerText(), 'Theo sổ: trên đơn giá');
   assert.equal(await dialog.locator('[name="accountStatus"]').isDisabled(), false);
-  assert.match(await view.locator('[data-page]').first().innerText(), /VAT 8%[\s\S]*4,000,000[\s\S]*54,000,000/);
+  const text = await view.locator('[data-page]').first().innerText();
+  assert.match(text, /VAT 8%[\s\S]*4,000,000[\s\S]*54,000,000/);
+  assert.match(text, /7,200,000/);
+  assert.match(text, /100,200,000/);
 }, world => {
   world.debitConfig = V4;
   world.vat = [{ from_month: '2026-09-01', base: 'price', rate_pct: 8 }];
   world.trips = world.trips.map(trip => ({ ...trip, vat_vnd: '4000000', amount_vnd: '54000000' }));
+  world.legacy[1].vat_vnd = '7200000';
 }));
