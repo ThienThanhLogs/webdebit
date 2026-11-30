@@ -31,6 +31,9 @@ function fresh(extra = {}) {
   };
 }
 
+const OLD_DEBT = `Sheet đã có tab «TAB NO CU GIA». Sổ mới bắt đầu từ 0 đồng.
+Tạo xong, mở sổ và bấm «+ Điều chỉnh cả tháng».`;
+
 function makeServer(state) {
   const versions = new Map([[9, 4], [10, 7], [12, 2], [13, 1]]);
   const done = new Map();   // khóa chống ghi trùng -> kết quả
@@ -52,6 +55,10 @@ function makeServer(state) {
         state.posts.push({ route, body });
         if (done.has(body.idempotency_key)) return state.drop ? request.socket.destroy() : out(done.get(body.idempotency_key));
         if (state.reject) { const [status, code, message] = state.reject; state.reject = null; return out({ error: code, message }, status); }
+        // Đã thôi Sheet sổ nợ: tên trùng tab Sheet (state.tabName) bị hỏi lại tới khi thân lệnh có xác nhận.
+        if (state.tabName && body.book_name === state.tabName && body.confirm_old_debt !== true) {
+          return out({ error: 'SHEET_TAB_NEEDS_CONFIRM', message: OLD_DEBT }, 409);
+        }
         const data = state.data;
         let result;
         if (route === '/api/v7/admin/customers') {
@@ -199,6 +206,42 @@ test('Khách: máy chủ từ chối thì báo trong hộp và bỏ khóa; Thêm
   assert.equal(state.posts[1].body.transport_mode, 'BO');
   assert.equal(state.posts[1].body.commodity, null);
 }));
+
+test('Khách: tên trùng tab Sheet sau khi thôi Sheet sổ nợ thì nhắc nhập nợ cũ; chỉ tạo khi đã đánh dấu, đúng tên đã hỏi',
+  () => withPage({ tabName: 'TAB NO CU GIA' }, async (page, state) => {
+    const warning = page.locator('#create-old-debt'), submit = page.locator('#create-submit'), ok = page.locator('#create-old-debt-ok');
+    await page.locator('#create-open').click();
+    assert.equal(await warning.isVisible(), false);
+    await page.locator('#create-name').fill('TAB NO CU GIA');
+    await submit.click();
+    await warning.waitFor();
+    assert.equal(await page.locator('#create-old-debt-text').innerText(), OLD_DEBT, 'mỗi ý một dòng như máy chủ gửi');
+    assert.ok((await warning.innerText()).includes('bắt đầu từ 0 đồng') && (await warning.innerText()).includes('«+ Điều chỉnh cả tháng»'));
+    assert.equal(await submit.innerText(), 'Vẫn tạo sổ 0 đồng');
+    assert.equal(await ok.isChecked(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'create-old-debt-ok');
+    assert.equal(await page.locator('#create-error').isVisible(), false);
+    await submit.click();   // bấm đúp hay bấm tiếp khi chưa đánh dấu: không gửi
+    assert.ok((await page.locator('#create-error').innerText()).includes('Đánh dấu ô'));
+    assert.equal(state.posts.length, 1);
+    await page.locator('#create-name').fill('TAB NO CU GIA 2');   // đổi tên: câu nhắc của tên cũ không còn
+    assert.equal(await warning.isVisible(), false);
+    assert.equal(await submit.innerText(), 'Tạo sổ');
+    await page.locator('#create-name').fill('TAB NO CU GIA');
+    await submit.click();
+    await warning.waitFor();
+    assert.equal(state.data.customers.filter(item => item.name === 'TAB NO CU GIA').length, 0, 'chưa xác nhận thì chưa có sổ');
+    await ok.check();
+    assert.ok(await noSideScroll(page));
+    await submit.click();
+    await page.locator('#flash').filter({ hasText: 'Sổ đang 0 đồng' }).waitFor();
+    assert.equal(state.posts.length, 3);
+    assert.deepEqual(state.posts.map(post => post.body.confirm_old_debt), [undefined, undefined, true]);
+    assert.equal(state.data.customers.filter(item => item.name === 'TAB NO CU GIA').length, 1);
+    await page.locator('#create-open').click();
+    assert.equal(await warning.isVisible(), false);
+    assert.equal(await submit.innerText(), 'Tạo sổ');
+  }));
 
 test('Khách: máy chủ lỗi hay khóa đã dùng cho nội dung khác thì chưa rõ đã ghi: giữ khóa, đọc lại danh sách, nói rõ', () => withPage({}, async (page, state) => {
   await page.locator('#create-open').click();

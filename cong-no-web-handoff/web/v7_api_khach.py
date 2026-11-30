@@ -25,7 +25,14 @@ import v7_api_sheet as sheet
 from v7_api_tables import ERRORS
 from v7_api_validate import ApiError, bad, no_duplicates, positive_int
 from v7_machine import VN
-from v7_price_queue import XLSX_DROPPED, container_key, iso, name_key, owners
+from v7_price_queue import (
+    XLSX_DROPPED,
+    container_key,
+    debt_sheet_off,
+    iso,
+    name_key,
+    owners,
+)
 from v7_road_queue import owner_key
 from v7_sheet_queue import _name
 
@@ -35,7 +42,7 @@ MAX_SAMPLES = 3
 MAX_BIGINT = 9223372036854775807
 STALE_MINUTES = 60   # như SNAPSHOT_MAX_AGE_SECONDS: runner chạy 15 phút một lần
 EMPTY_PRICES: dict[str, Any] = {"rows": []}   # đã thôi đọc Sheet: một đối tượng cố định để bộ nhớ đệm hàng chờ bộ nhận ra
-CREATE_FIELDS = {"book_name", "commodity", "transport_mode", "booking_names", "idempotency_key"}
+CREATE_FIELDS = {"book_name", "commodity", "transport_mode", "booking_names", "idempotency_key", "confirm_old_debt"}
 NAME_FIELDS = {"customer_id", "expected_version", "idempotency_key", "name", "remove"}
 # Ký tự điều khiển, vô hình (ZWSP, BOM), dùng riêng, nửa cặp, ngắt dòng/đoạn: không có trong tên gõ tay, mà làm tên không bao giờ khớp.
 BAD_CATEGORIES = {"Cc", "Cf", "Co", "Cs", "Zl", "Zp"}
@@ -109,17 +116,31 @@ def _labels(customer: dict[str, Any]) -> list[str]:
             if isinstance(label, str) and label.strip()]
 
 
-def sheet_history(book: str, today_month: str, prices: dict[str, Any] | None) -> None:
-    """Chặn tạo tay một sổ trùng tên tab khách trên Sheet đã có dòng từ tháng trước: sổ web bắt đầu từ nợ 0 thì mất số dư cũ.
+def sheet_history(book: str, today_month: str, prices: dict[str, Any] | None, off: str | None, confirmed: bool) -> None:
+    """Giữ nợ cũ khi tạo tay một sổ trùng tên tab khách trên Sheet: sổ web bắt đầu từ nợ 0.
 
-    Khi Sheet còn là sổ chính thức (SONG-SONG-01), tab đó phải để máy tạo sổ theo Sheet (MAY-TAO-SO-01, qua đủ số dư từng tháng).
-    Tab chỉ có dòng tháng này (khách mới tháng này) thì cho tạo: chuyến, giá, phiếu về sau đi theo các máy như mọi sổ. Chưa có bản
-    chụp giá (đã thôi đọc Sheet) thì không chặn.
+    Khi Sheet còn là sổ chính thức (`off` None, SONG-SONG-01): tab đã có dòng từ tháng trước thì chặn, để máy tạo sổ theo Sheet
+    (MAY-TAO-SO-01, qua đủ số dư từng tháng). Tab chỉ có dòng tháng này (khách mới tháng này) thì cho tạo: chuyến, giá, phiếu về sau đi
+    theo các máy như mọi sổ.
+
+    Đã thôi dùng Sheet sổ nợ (`off` có ngày, `debt_sheet_off`): không còn máy nào tạo sổ hay chép nợ, nên chặn là ngõ cụt. Bản chụp giá
+    đứng yên có tab này (bất kể tháng) thì hỏi lại một lần, nói đường nhập nợ cũ, rồi cho tạo khi người bấm xác nhận (`confirmed`).
+    Chưa có bản chụp giá thì không biết tab nào, không hỏi.
     """
     key = book_key(book)
-    if any(book_key(row.get("customer_tab")) == key and str(row.get("debt_month") or "")[:7] < today_month for row in (prices or {}).get("rows") or []):
-        raise ApiError(409, "SHEET_TAB_HAS_HISTORY", "Sheet đã có tab tên này với nợ từ tháng trước. Để máy tạo sổ theo Sheet (giữ đúng số dư cũ); "
-                                                       "chỉ tạo ở đây khi khách chưa có trên Sheet hoặc mới từ tháng này.")
+    months = [str(row.get("debt_month") or "")[:7] for row in (prices or {}).get("rows") or [] if book_key(row.get("customer_tab")) == key]
+    if off is None:
+        if any(month < today_month for month in months):
+            raise ApiError(409, "SHEET_TAB_HAS_HISTORY", "Sheet đã có tab tên này với nợ từ tháng trước. Để máy tạo sổ theo Sheet (giữ đúng số dư cũ); "
+                                                           "chỉ tạo ở đây khi khách chưa có trên Sheet hoặc mới từ tháng này.")
+    elif months and not confirmed:
+        month = f"{today_month[5:7]}/{today_month[:4]}"
+        raise ApiError(409, "SHEET_TAB_NEEDS_CONFIRM", "\n".join((
+            f"Sheet đã có tab «{book}». Sổ mới bắt đầu từ 0 đồng: web không chép nợ cũ từ Sheet sang.",
+            f"Tạo xong, mở sổ, ở tháng {month} bấm «+ Điều chỉnh cả tháng» và nhập số còn nợ trên Sheet (khách trả trước thì nhập số âm). "
+            f"Số đó sẽ tính là nợ tháng {month}.",
+            "Chuyến và phiếu thu đã nằm trong số đó thì không ghi giá, không ghi phiếu lần nữa (tính hai lần).",
+            "Khách này đã có sổ tên khác thì đừng tạo thêm.")), {"name": book})
 
 
 class Routes:
@@ -183,6 +204,8 @@ def _refuse(reason: str, name: str) -> None:
 def handle_create(raw: bytes, runner, actor: str) -> tuple[int, dict]:
     """POST /api/v7/admin/customers: `{book_name, commodity, transport_mode, booking_names, idempotency_key}` → sổ mới, nợ 0.
 
+    `confirm_old_debt: true` (tùy chọn): người đã đọc câu nhắc nhập nợ cũ (`SHEET_TAB_NEEDS_CONFIRM`, chỉ sau khi thôi dùng Sheet sổ nợ).
+
     Tên sổ sạch như tên tab Sheet trong file xuất; Sheet có tab cùng khóa (khác hoa thường, khoảng trắng, dấu bị bỏ) thì sổ lấy đúng chữ
     tab để máy đối soát và bảng ghép giá ghép được. Mặt hàng trống là chưa gán, có thì phải có trong danh mục (DB kiểm); phương thức
     bắt buộc (CANG/BO). Tên booking chuẩn hóa, bỏ trùng, tối đa MAX_NAMES, không tên nào đang vào sổ khác. Đã có sổ đúng tên này
@@ -202,7 +225,8 @@ def handle_create(raw: bytes, runner, actor: str) -> tuple[int, dict]:
     else:
         commodity = None
     mode = body.get("transport_mode")
-    if mode not in ("CANG", "BO"):
+    confirmed = body.get("confirm_old_debt", False)
+    if mode not in ("CANG", "BO") or type(confirmed) is not bool:
         bad()
     raw_names = body.get("booking_names", [])
     if not isinstance(raw_names, list) or len(raw_names) > MAX_NAMES:
@@ -234,7 +258,7 @@ def handle_create(raw: bytes, runner, actor: str) -> tuple[int, dict]:
         for name in names:
             if (reason := routes.booking(name, None, book)) is not None:
                 _refuse(reason, name)
-        sheet_history(book, datetime.now(VN).date().isoformat()[:7], prices)
+        sheet_history(book, datetime.now(VN).date().isoformat()[:7], prices, debt_sheet_off(), confirmed)
     payload = {"book_name": book, "commodity_name": commodity, "book_mode": mode, "booking_names": names, "idempotency_key": key}
     return 200, {**runner.run("create_customer", payload, actor), "name": book}
 

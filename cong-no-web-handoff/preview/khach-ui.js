@@ -14,7 +14,8 @@
   const UNKNOWN = 'Mất kết nối hoặc máy chủ lỗi, chưa rõ đã lưu chưa. Đã đọc lại danh sách: xem lại rồi mới bấm; bấm lại thì không ghi hai lần.';
   const dialog = $('create-dialog');
   // pending: thao tác đang hỏi xác nhận hay đang gõ, một chỗ một lúc. keys: khóa chống ghi trùng theo ý định, xóa khi biết chắc kết quả.
-  let data = null, pending = null, busy = false, toastTimer = 0, createKey = null;
+  // oldDebtName: tên sổ máy chủ vừa hỏi lại vì trùng tab Sheet (đã thôi Sheet sổ nợ), chờ người đánh dấu sẽ nhập nợ cũ.
+  let data = null, pending = null, busy = false, toastTimer = 0, createKey = null, oldDebtName = null;
   const keys = new Map();
 
   const day = iso => F.dateText(String(iso ?? '').slice(0, 10));
@@ -219,10 +220,22 @@
     }
   }
 
+  const typedName = () => $('create-name').value.normalize('NFC').trim().replace(/\s+/g, ' ');
+  // Câu nhắc nhập nợ cũ của một tên (name null: ẩn). Xác nhận chỉ tính cho đúng tên đã hỏi và khi ô được đánh dấu, nên bấm đúp
+  // hay đổi tên không tạo sổ 0 đồng khi chưa đọc.
+  function askOldDebt(name, text = '') {
+    oldDebtName = name;
+    $('create-old-debt').hidden = !name;
+    $('create-old-debt-text').textContent = text;
+    $('create-old-debt-ok').checked = false;
+    $('create-submit').textContent = name ? 'Vẫn tạo sổ 0 đồng' : 'Tạo sổ';
+  }
+
   function openCreate(owner = null) {
     pending = null;
     draw();
     $('create-form').reset();
+    askOldDebt(null);
     createError('');
     createKey = null;
     if (owner) {
@@ -293,28 +306,44 @@
   $('create-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (busy) return;
-    const book = $('create-name').value.normalize('NFC').trim().replace(/\s+/g, ' ');
+    const book = typedName();
     if (!book) { createError('Gõ tên sổ.'); $('create-name').focus(); return; }
+    const confirmed = oldDebtName === book;
+    if (confirmed && !$('create-old-debt-ok').checked) {
+      createError('Đánh dấu ô «Tôi sẽ nhập nợ cũ» rồi mới tạo sổ.');
+      $('create-old-debt-ok').focus();
+      return;
+    }
     const names = [...new Set($('create-booking').value.split(/\n/).map(upperName).filter(Boolean))];
     if (names.length > 20) { createError('Tối đa 20 tên trên booking.'); return; }
     const mode = document.querySelector('input[name="create-mode"]:checked').value;
     const commodity = $('create-commodity').value;
     createKey = createKey ?? newKey();
+    createError('');
+    let asked = false;
     setBusy(true);
     try {
-      await post(URL_DATA, { book_name: book, commodity: commodity || null, transport_mode: mode, booking_names: names, idempotency_key: createKey },
-        createKey, result => `Đã tạo sổ ${result?.name ?? book}.${names.length ? ' Chuyến booking của tên đã gán sẽ vào sổ ở lượt máy sau.' : ''}`);
+      await post(URL_DATA, { book_name: book, commodity: commodity || null, transport_mode: mode, booking_names: names, idempotency_key: createKey,
+        ...(confirmed ? { confirm_old_debt: true } : {}) }, createKey,
+      result => `Đã tạo sổ ${result?.name ?? book}.${confirmed ? ' Sổ đang 0 đồng: mở sổ, nhập nợ cũ bằng «+ Điều chỉnh cả tháng».' : ''}`
+        + `${names.length ? ' Chuyến booking của tên đã gán sẽ vào sổ ở lượt máy sau.' : ''}`);
       createKey = null;
       dialog.close();
     } catch (error) {
       if (error.server) createKey = null;
       if (error.unknown) await load();
-      createError(error.server ? error.message
+      asked = error.server && error.code === 'SHEET_TAB_NEEDS_CONFIRM';
+      if (asked) askOldDebt(book, error.message);
+      else createError(error.server ? error.message
         : error.code === 'IDEMPOTENCY_CONFLICT' ? 'Lần bấm trước có thể đã tạo sổ (nội dung lúc đó khác bây giờ). Đã đọc lại danh sách sổ: xem lại; muốn tạo sổ khác thì đóng hộp này rồi mở lại.'
           : 'Mất kết nối hoặc máy chủ lỗi, chưa rõ sổ đã tạo chưa. Đã đọc lại danh sách sổ: xem lại; bấm Tạo sổ lần nữa thì không tạo hai sổ.');
     } finally {
       setBusy(false);
+      if (asked) $('create-old-debt-ok').focus();   // sau khi mở khóa: ô đang khóa thì không nhận tiêu điểm
     }
+  });
+  $('create-name').addEventListener('input', () => {
+    if (oldDebtName !== null && typedName() !== oldDebtName) { askOldDebt(null); createError(''); }
   });
   $('refresh-data').addEventListener('click', () => { flash(''); load(); });
 
