@@ -1573,48 +1573,19 @@ const SoKhachV7Model = (() => {
     }
     return best?.base === 'price' || best?.base === 'row' ? best.base : null;
   }
-  // VAT 8% một chuyến web như máy chủ (sokhach._trip_vat): tròn tới đồng, nửa lên, số âm đối xứng. "price" trên đơn giá; "row" trên
-  // đơn giá + phụ phí trừ khoản Bảo hiểm (đã gồm VAT). Chuyến chưa có nợ thì null. Chỉ dùng để xem trước khi đặt VAT.
-  const VAT_RATE = 8n;
-  const vatOf = value => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * VAT_RATE + 50n) / 100n);
-  function tripVat(trip, base, feeTypes = []) {
-    // Chuyến có nợ như sokhach._trip_amount: có đơn giá, hoặc dòng không số cont có phụ phí (phụ phí âm vẫn là có nợ).
-    const owed = trip.unit_price_vnd != null || (!trip.container && trip.other_fee_vnd != null);
-    if (trip.status !== 'confirmed' || trip.deleted || !owed) return null;
-    const unit = trip.unit_price_vnd == null ? null : vnd(String(trip.unit_price_vnd));
-    if (base === 'price') return unit === null ? 0n : vatOf(unit);
-    if (base !== 'row') return 0n;
-    const insured = new Set(feeTypes.filter(type => type.system_key == null && String(type.name ?? '').trim().toLowerCase() === 'bảo hiểm')
-      .map(type => Number(type.id)));
-    const exempt = (trip.fee_lines ?? []).filter(line => insured.has(Number(line.fee_type_id)))
-      .reduce((sum, line) => sum + vnd(String(line.amount_vnd), true), 0n);
-    return vatOf((unit ?? 0n) + (trip.other_fee_vnd == null ? 0n : vnd(String(trip.other_fee_vnd), true)) - exempt);
-  }
-  // Xem trước một mốc VAT mới (đặt `base` từ tháng `fromKey`): mỗi tháng từ đó trở đi có chuyến đổi VAT thì một dòng
-  // { monthKey, trips, beforeVnd, afterVnd } (VAT của tháng trước → sau; số trước lấy nguyên vat_vnd của GET), kèm tổng chênh.
-  function vatPreview(ledger, fromKey, base, feeTypes = []) {
-    const after = [...(ledger?.vat ?? []), { from_month: `${fromKey}-01`, base }];
-    const months = new Map();
-    for (const trip of ledger?.trips ?? []) {
-      const key = String(trip.month ?? '').slice(0, 7);
-      if (key < fromKey || trip.status !== 'confirmed' || trip.deleted) continue;
-      const before = trip.vat_vnd == null ? null : vnd(String(trip.vat_vnd), true);
-      const next = tripVat(trip, vatAt(after, key), feeTypes);
-      if (before === null && next === null) continue;
-      const row = months.get(key) ?? { monthKey: key, trips: 0, beforeVnd: 0n, afterVnd: 0n };
-      row.trips += 1;
-      row.beforeVnd += before ?? 0n;
-      row.afterVnd += next ?? 0n;
-      months.set(key, row);
-    }
-    const rows = [...months.values()].filter(row => row.beforeVnd !== row.afterVnd).sort((a, b) => a.monthKey.localeCompare(b.monthKey));
-    return { rows, deltaVnd: rows.reduce((sum, row) => sum + row.afterVnd - row.beforeVnd, 0n) };
-  }
   const hasVat = settings => (Array.isArray(settings) ? settings : []).some(row => row.base === 'price' || row.base === 'row');
-  // Tổng cột VAT của tháng: cộng vat_vnd máy chủ trả cho chuyến đã tính tiền; không chuyến nào có VAT thì null (ô trống).
-  function vatTotal(trips) {
-    const values = trips.filter(row => row.status === 'confirmed' && !row.deleted && row.vat_vnd != null).map(row => row.vat_vnd);
+  // Tổng cột VAT của tháng: cộng vat_vnd máy chủ trả cho chuyến web đã tính tiền và dòng sổ gốc (VAT-SO-02); không dòng nào
+  // có VAT thì null (ô trống). Trang không tự tính VAT.
+  function vatTotal(trips, legacyRows = []) {
+    const values = [...trips.filter(row => row.status === 'confirmed' && !row.deleted),
+      ...legacyRows.filter(row => row.kind === 'trip' && !row.current?.deleted)]
+      .filter(row => row.vat_vnd != null).map(row => row.vat_vnd);
     return values.length ? values.reduce((sum, value) => sum + vnd(String(value), true), 0n) : null;
+  }
+  // Thành tiền hiện trên sổ của một dòng sổ gốc: số đang tính nợ (hay số chép từ Sheet) cộng VAT của tháng, giữ dạng chuỗi VND.
+  function legacyShown(baseVnd, row) {
+    if (baseVnd == null || row?.vat_vnd == null || !/^-?\d+$/.test(String(baseVnd))) return baseVnd;
+    return (BigInt(baseVnd) + BigInt(row.vat_vnd)).toString();
   }
   function unitPriceTotal(trips, legacyRows) {
     const prices = [...trips.filter(row => row.status === 'confirmed' && !row.deleted).map(row => row.unit_price_vnd),
@@ -2206,7 +2177,7 @@ const SoKhachV7Model = (() => {
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, monthSeries, creditOf, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    sheetPriceAmount, sheetVnd, priceTableChange, planSheetPrices, planSheetPriceConflicts, planSheetReceipts, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, hasVat, vatTotal, tripVat, vatPreview, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
+    sheetPriceAmount, sheetVnd, priceTableChange, planSheetPrices, planSheetPriceConflicts, planSheetReceipts, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();
@@ -2363,7 +2334,7 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
     feeReplace: ['/api/v7/trips/fees/replace', ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note']],
     feeVoid: ['/api/v7/trips/fees/void', ['fee_line_id']],
     feeColumns: ['/api/v7/books/fee-columns', ['fee_type_ids']],
-    bookVat: ['/api/v7/books/vat', ['month', 'base']],   // VAT-SO-01
+    bookVat: ['/api/v7/books/vat', ['month', 'base', 'confirm_typed']],   // VAT-SO-01/02
   };
   // Danh mục loại phụ phí dùng chung mọi sổ: không gắn khách, không version sổ.
   const catalogRoutes = {
@@ -2983,6 +2954,14 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
       if (!Array.isArray(data?.price_table?.periods)) throw Error('Bảng giá không hợp lệ.');
       return data.price_table;
     }
+    // VAT-SO-02: số trước → sau của một mốc VAT do máy chủ tính (cùng phép với lệnh ghi), chỉ đọc.
+    async function readVatPreview(month, base) {
+      const query = new URLSearchParams({ customer: customerId, month, base });
+      const response = await net().fetchResponse(`/api/v7/books/vat/preview?${query}`, { fetcher, what: 'xem trước VAT' });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(data?.months)) throw Error(data?.message || 'Không xem trước được VAT.');
+      return data;
+    }
     // Debit note (DEBIT-NOTE-03): mẫu đang dùng (v3/v4), thông tin công ty, ngân hàng, tên phí Anh/Trung; file cấu hình máy chủ.
     async function readDebitConfig() {
       const response = await net().fetchResponse('/api/v7/debit-note/config', { fetcher, what: 'cấu hình debit note' });
@@ -2998,7 +2977,7 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
       return data;
     }
     redraw = () => { if (snapshot) (onRedraw ? onRedraw() : onSnapshot(snapshot)); };
-    return { read, readEvents, submit, submitSeries, submitOffset, submitCatalog, loadFeeTypes, readOther, loadOffsetSources, readDebt, findChats, readPrices,
+    return { read, readEvents, submit, submitSeries, submitOffset, submitCatalog, loadFeeTypes, readOther, loadOffsetSources, readDebt, findChats, readPrices, readVatPreview,
       readMarks, readZaloLinks, readZaloGroups, readDebitConfig, readCompanyInfo,
       lastOutcome: () => outcome, retry: async () => { if (series) await runSeries(); else if (queue) await runQueue(); else if (pending) await send(); },
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
@@ -3147,7 +3126,7 @@ const SoKhachV7Ctx = (() => {
     submit: ['core', 'hàm', 'edit entry fee images ps sheet vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit month price trips', 'khung cột hiện tại: count, trip, feeStart, unitPrice, tags, all, shipper, shipperCell'],
     feeTypeName: ['core', 'hàm', 'contact edit fee history ps trips', 'mã loại phụ phí → tên'],
-    feeTypes: ['core+fee', 'đọc/ghi', 'debit edit fee vat', 'danh mục loại phụ phí (fee nạp)'],
+    feeTypes: ['core+fee', 'đọc/ghi', 'debit edit fee', 'danh mục loại phụ phí (fee nạp)'],
     feeColumnIds: ['core', 'đọc', 'contact debit fee', 'loại phụ phí có cột riêng của sổ, theo bản GET đang vẽ'],
     shownFeeIds: ['core', 'đọc', 'fee month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
     feeEmpty: ['core', 'đọc', 'month', 'số cột riêng trống cả tháng đang xem (SO-GON-07)'],
@@ -4651,7 +4630,7 @@ globalThis.LichSuCau = (() => {
       const paid = kind === 'legacy' && data?.kind === 'receipt';
       const amount = kind === 'trip'
         ? data?.status === 'confirmed' || data?.status === undefined ? `thành tiền ${fmt(data?.amount_vnd)}` : 'chưa tính vào số dư'
-        : `đang tính ${fmt(values.counted_vnd)}`;
+        : `đang tính ${fmt(model.legacyShown(values.counted_vnd, data))}`;
       const what = paid
         ? `khoản thu sổ gốc ${fmt(data.source_total_vnd)}${data.display?.container ? ` (${data.display.container})` : ''}`
         : `${kind === 'trip' ? 'chuyến' : 'dòng sổ gốc'} ${values.container || 'phí lẻ'} (${values.event_date ? dateText(values.event_date) : 'không ngày'}, ${amount})`;
@@ -5384,7 +5363,7 @@ globalThis.LichSuCau = (() => {
   }
   // Thành tiền ngay trong khung (khung che cột Thành tiền của sổ): số server, phép tính chỉ để đọc.
   function calcLine(info, total) {
-    const amount = info.target.startsWith('trip:') ? info.row.amount_vnd : info.counted;
+    const amount = info.target.startsWith('trip:') ? info.row.amount_vnd : model.legacyShown(info.counted, info.row);
     if (info.row.saving) return '<span>Thành tiền</span><b title="Đang lưu, chờ máy chủ tính">…</b>';
     if (amount == null) return '<span>Thành tiền</span><b>chưa tính — thiếu đơn giá</b>';
     if (info.countedDiffers) return `<span>Thành tiền đang là</span><b>${vndText(amount)}</b>`;
@@ -6903,7 +6882,9 @@ const DebitNoteV4 = (() => {
         : (d.flags ?? []).includes('MISSING_PRICE') ? null : big(row.source_total_vnd);
       const info = cur ? { container: cur.container, carrier: cur.carrier, shipper: cur.shipper, date: cur.event_date, origin: cur.origin, destination: cur.destination }
         : { container: d.container, carrier: d.carrier, shipper: d.shipper, date: d.date, origin: d.from, destination: d.to };
-      add(info, row.fee_lines, unitVnd, ledgerVnd, !info.container);
+      // VAT-SO-02: dòng sổ gốc của tháng có VAT: Amount của sổ = số đang tính của dòng + VAT máy chủ trả.
+      const vatVnd = ledgerVnd === null ? null : big(row.vat_vnd);
+      add(info, row.fee_lines, unitVnd, ledgerVnd === null ? null : ledgerVnd + (vatVnd ?? 0n), !info.container, vatVnd);
     }
     let pendingCount = 0;
     for (const trip of ledger.trips ?? []) {
@@ -9251,16 +9232,18 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   });
 };
 ;
-/* Sổ khách V7 bản live — VAT 8% của sổ (VAT-SO-01, specs/v7-so-vat.md): nút ở menu Cài đặt và khung đặt mốc VAT.
- * Khung cho chọn Không / Trên đơn giá / Trên cả chuyến (trừ Bảo hiểm) và tháng áp (chỉ tháng đang mở), hiện trước → sau VAT của
- * từng tháng bị đổi rồi mới ghi. Số trước lấy nguyên vat_vnd của GET; số sau model tính như máy chủ chỉ để xem, máy chủ tính lại khi
- * ghi. Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
+/* Sổ khách V7 bản live — VAT 8% của sổ (VAT-SO-01/02, specs/v7-so-vat.md): nút ở menu Cài đặt và khung đặt mốc VAT.
+ * Khung cho chọn Không / Trên đơn giá / Trên cả chuyến (trừ Bảo hiểm) và tháng áp (tháng đang mở). Mọi số xem trước do máy chủ
+ * tính (GET /api/v7/books/vat/preview, cùng phép với lệnh ghi): từng tháng bị đổi, số chuyến web và dòng sổ gốc, VAT trước → sau,
+ * tháng đang khóa, dòng đã có khoản phụ phí đúng bằng VAT (phải tích xác nhận) và tháng mà cài đặt VAT khác bắt đầu đè.
+ * Trang không tự tính VAT. Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).vat = ctx => {
   'use strict';
   const { root, model, api, escape, monthLabel, submit } = ctx;
   const CHOICES = [['none', 'Không VAT'], ['price', 'Trên đơn giá'], ['row', 'Trên cả chuyến (đơn giá + phụ phí, trừ Bảo hiểm)']];
   const NAMES = { none: 'Không', price: 'Trên đơn giá', row: 'Trên cả chuyến' };
-  let form = null;   // { month, base, error, saving }
+  let form = null;   // { month, base, preview, confirmTyped, error, saving }
+  let asked = 0;     // lượt xem trước mới nhất: câu trả lời của lựa chọn cũ về sau thì bỏ
   const dialog = typeof document.createElement === 'function' ? Object.assign(document.createElement('div'), {
     className: 'vat-settings', hidden: true }) : null;
   if (dialog) {
@@ -9270,46 +9253,91 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     document.body.append(dialog);
   }
   const data = () => ctx.snapshot ?? {};
-  const today = () => String(data().today_month ?? '').slice(0, 7);
-  // Tháng đặt được: tháng hiện tại và các tháng sổ có dòng mà cờ khóa ghi là mở (như máy chủ, thiếu cờ thì chỉ tháng hiện tại mở).
+  const key = value => String(value ?? '').slice(0, 7);
+  const today = () => key(data().today_month);
+  // Tháng chọn được: tháng hiện tại và các tháng sổ có dòng mà cờ khóa ghi là mở (như máy chủ, thiếu cờ thì chỉ tháng hiện tại mở).
   function openMonths() {
-    const flags = new Map((data().month_locks ?? []).map(row => [String(row.month).slice(0, 7), row.locked]));
-    const keys = new Set([today(), ...(data().months ?? []).map(row => String(row.month).slice(0, 7)), ...flags.keys()]);
-    return [...keys].filter(key => key && (flags.has(key) ? flags.get(key) === false : key === today())).sort();
+    const flags = new Map((data().month_locks ?? []).map(row => [key(row.month), row.locked]));
+    const keys = new Set([today(), ...(data().months ?? []).map(row => key(row.month)), ...flags.keys()]);
+    return [...keys].filter(month => month && (flags.has(month) ? flags.get(month) === false : month === today())).sort();
   }
   const current = month => model.vatAt(data().vat, month) ?? 'none';
   // Nút trong menu Cài đặt ghi luôn trạng thái của tháng hiện tại, để biết sổ đang có VAT hay không mà không phải mở khung.
   ctx.vatSetting = () => `<button class="vat-settings-open" aria-haspopup="dialog">VAT 8%: ${escape(NAMES[current(today())])}</button>`;
 
+  const money = value => escape(model.formatVnd(BigInt(value)));
+  const label = value => escape(monthLabel(key(value)));
+  const lockedMonths = preview => preview.months.filter(row => row.locked).map(row => monthLabel(key(row.month)));
+  function monthLine(row) {
+    const counts = [row.web_rows ? `${row.web_rows} chuyến web` : '', row.legacy_rows ? `${row.legacy_rows} dòng sổ gốc` : '']
+      .filter(Boolean).join(', ') || 'chưa có chuyến tính tiền';
+    const typed = row.typed_rows ? `<small class="vat-warn">${row.typed_rows} dòng đã có khoản phụ phí đúng bằng VAT 8%</small>` : '';
+    return `<li>Tháng ${label(row.month)}: ${counts} · VAT ${money(row.vat_before_vnd)} → <b>${money(row.vat_after_vnd)}</b>`
+      + `${row.locked ? '<small class="vat-warn">Đang khóa</small>' : ''}${typed}</li>`;
+  }
+  function previewHtml() {
+    const preview = form.preview;
+    if (!preview) return '<p class="fee-muted" aria-live="polite">Đang tính số trước → sau…</p>';
+    const range = preview.until_month
+      ? `Chỉ đổi tới trước tháng ${label(preview.until_month)}: từ tháng đó sổ có cài đặt VAT riêng.`
+      : 'Áp cho tháng này và mọi tháng sau, kể cả chuyến nhập thêm.';
+    // Tháng không đổi đồng nào và không vướng gì thì không cần một dòng riêng.
+    const rows = preview.months.filter(row => row.locked || row.typed_rows || row.vat_before_vnd !== row.vat_after_vnd);
+    const locked = lockedMonths(preview);
+    return `<p class="vat-range">${range}</p><ul class="vat-preview">${rows.map(monthLine).join('')
+      || '<li>Chưa có chuyến tính tiền nào đổi VAT: số nợ chưa đổi.</li>'}</ul>`
+      + `<p>Tổng còn nợ: ${money(preview.total_before_vnd)} → <b>${money(preview.total_after_vnd)}</b></p>`
+      + (locked.length ? `<p class="vat-blocked" role="alert">Mở khóa tháng ${escape(locked.join(', '))} rồi mới lưu được.</p>` : '')
+      + (preview.typed_rows ? `<label class="vat-typed"><input type="checkbox" name="confirm"${form.confirmTyped ? ' checked' : ''}> `
+        + `Vẫn cộng VAT lên ${preview.typed_rows} dòng đã có khoản đúng bằng VAT. Khoản đó là VAT gõ tay thì khách bị tính hai lần: `
+        + 'nên xóa khoản đó hoặc đặt tháng ấy Không VAT.</label>' : '');
+  }
   function render() {
     const months = openMonths();
     const before = current(form.month);
-    const preview = form.base === before ? null : model.vatPreview(data(), form.month, form.base, ctx.feeTypes ?? []);
-    const lines = preview?.rows.map(row => `<li>Tháng ${escape(monthLabel(row.monthKey))}: ${row.trips} chuyến, VAT `
-      + `${escape(model.formatVnd(row.beforeVnd))} → <b>${escape(model.formatVnd(row.afterVnd))}</b></li>`).join('') ?? '';
-    const total = data().total_outstanding_vnd;
-    const change = preview === null ? '<p class="fee-muted">Đang là lựa chọn này: không có gì để lưu.</p>'
-      : `<ul class="vat-preview">${lines || '<li>Chưa có chuyến tính tiền từ tháng này: số nợ chưa đổi.</li>'}</ul>`
-        + (total == null || !preview.rows.length ? '' : `<p>Tổng còn nợ: ${escape(model.formatVnd(BigInt(total)))} → `
-          + `<b>${escape(model.formatVnd(BigInt(total) + preview.deltaVnd))}</b></p>`);
+    const same = form.base === before;
+    const preview = form.preview;
+    const blocked = same || !months.length || !preview || lockedMonths(preview).length > 0 || (preview.typed_rows > 0 && !form.confirmTyped);
+    const change = same ? '<p class="fee-muted">Đang là lựa chọn này: không có gì để lưu.</p>' : form.error && !preview ? '' : previewHtml();
     dialog.innerHTML = `<div class="fee-panel vat-panel"><header><h2>VAT 8% của sổ</h2><button type="button" class="vat-close">Đóng</button></header>
       <form class="fee-panel-body vat-form">
-      <p class="fee-muted">Cộng VAT vào nợ từng chuyến web từ tháng chọn trở đi, tròn từng chuyến. Không áp cho số dư đầu, dòng sổ gốc,
-      điều chỉnh và phiếu thu. Chỉ chọn được tháng đang mở; tháng sau có chuyến cũng phải đang mở.</p>
-      ${months.length ? `<label class="vat-month">Áp từ tháng <select name="month">${months.map(key =>
-        `<option value="${escape(key)}"${key === form.month ? ' selected' : ''}>${escape(monthLabel(key))}</option>`).join('')}</select></label>`
+      <p class="fee-muted">Cộng VAT vào từng chuyến, kể cả dòng sổ gốc, tròn từng chuyến. Không áp cho số dư đầu, điều chỉnh và phiếu
+      thu. Tháng mà đơn giá đã gồm sẵn VAT thì để Không VAT.</p>
+      ${months.length ? `<label class="vat-month">Áp từ tháng <select name="month">${months.map(month =>
+        `<option value="${escape(month)}"${month === form.month ? ' selected' : ''}>${escape(monthLabel(month))}</option>`).join('')}</select></label>`
         : '<p role="alert">Không có tháng nào đang mở. Mở khóa tháng cần áp VAT trước.</p>'}
       <fieldset class="vat-base"><legend>Tính VAT</legend>${CHOICES.map(([value, text]) => `<label><input type="radio" name="base" value="${value}"`
         + `${value === form.base ? ' checked' : ''}> ${escape(text)}${value === before ? ' <span class="fee-muted">(đang dùng)</span>' : ''}</label>`).join('')}</fieldset>
       ${months.length ? change : ''}
       <p class="fee-error" role="alert">${escape(form.error)}</p>
-      <div class="vat-actions"><button type="submit" class="vat-save"${preview === null || !months.length || form.saving ? ' disabled' : ''}>`
+      <div class="vat-actions"><button type="submit" class="vat-save"${blocked || form.saving ? ' disabled' : ''}>`
         + `${form.saving ? 'Đang lưu…' : 'Lưu'}</button></div></form></div>`;
+  }
+  // Đổi tháng hay cách tính: bỏ số cũ và lời xác nhận cũ, hỏi máy chủ số mới.
+  async function ask() {
+    const turn = ++asked;
+    form.preview = null;
+    form.confirmTyped = false;
+    if (form.base === current(form.month) || !openMonths().length) return;
+    try {
+      const preview = await api.readVatPreview(`${form.month}-01`, form.base);
+      if (!form || turn !== asked) return;
+      form.preview = preview;
+    } catch (problem) {
+      if (!form || turn !== asked) return;
+      form.error = problem.message;
+    }
+    redrawKeepingFocus();
+  }
+  function redrawKeepingFocus() {
+    const name = dialog.contains(document.activeElement) ? document.activeElement.getAttribute('name') : null;
+    render();
+    if (name) dialog.querySelector(`[name="${name}"]${name === 'base' ? ':checked' : ''}`)?.focus();
   }
   function open() {
     const months = openMonths();
     const month = months.includes(today()) ? today() : months.at(-1) ?? today();
-    form = { month, base: current(month), error: '', saving: false };
+    form = { month, base: current(month), preview: null, confirmTyped: false, error: '', saving: false };
     dialog.hidden = false;
     render();
     dialog.querySelector('input[name="base"]:checked')?.focus();
@@ -9326,12 +9354,18 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     form.saving = true;
     form.error = '';
     render();
-    const result = await submit('bookVat', { month: `${form.month}-01`, base: form.base });
+    const sent = { month: `${form.month}-01`, base: form.base, confirm_typed: form.confirmTyped };
+    const result = await submit('bookVat', sent);
     const outcome = api.lastOutcome();
     if (outcome?.status === 'saved') { close(); return; }
+    if (!form) return;
     form.saving = false;
-    form.error = result?.message || outcome?.result?.message || 'Chưa lưu được. Thử lại.';
+    const message = result?.message || outcome?.result?.message || 'Chưa lưu được. Thử lại.';
+    // Máy chủ từ chối (tháng vừa khóa, dòng vừa đổi): đọc lại số xem trước rồi mới cho bấm tiếp.
+    const refreshed = ask();
+    form.error = message;
     render();
+    await refreshed;
   }
   root.addEventListener('click', event => {
     if (event.target.closest('.vat-settings-open')) open();
@@ -9341,11 +9375,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   });
   dialog?.addEventListener('change', event => {
     if (!form) return;
+    if (event.target.name === 'confirm') { form.confirmTyped = event.target.checked; redrawKeepingFocus(); return; }
     if (event.target.name === 'month') { form.month = event.target.value; form.base = current(form.month); }
     if (event.target.name === 'base') form.base = event.target.value;
     form.error = '';
-    render();
-    dialog.querySelector(`[name="${event.target.name}"]${event.target.name === 'base' ? ':checked' : ''}`)?.focus();
+    const waiting = ask();
+    redrawKeepingFocus();
+    return waiting;
   });
   dialog?.addEventListener('submit', event => {
     event.preventDefault();
@@ -11224,10 +11260,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       + `${count ? `title="Phụ phí khác${count}" ` : ''}aria-label="Chi tiết phụ phí ${escape(what)}${count}">${other}</td>`;
   };
   const feeEmpty = () => ctx.shownFeeIds.map(() => empty('num fee')).join('') + empty('num fee') + vatEmpty();
-  // VAT-SO-01: ô VAT của chuyến web lấy nguyên vat_vnd của GET; dòng sổ gốc không có VAT (số chốt từ Sheet).
+  // VAT-SO-01/02: ô VAT lấy nguyên vat_vnd của GET, cả chuyến web lẫn dòng sổ gốc.
   function vatEmpty() { return columns.vat() ? empty('num vat') : ''; }
-  const vatCell = trip => !columns.vat() ? '' : trip?.status === 'confirmed' && trip.vat_vnd != null && !trip.saving
-    ? num(fmt(trip.vat_vnd), 'vat') : empty('num vat');
+  const vatValue = (row, shown) => !columns.vat() ? '' : shown && row.vat_vnd != null && !row.saving
+    ? num(fmt(row.vat_vnd), 'vat') : empty('num vat');
+  const vatCell = trip => vatValue(trip, trip?.status === 'confirmed');
   const feePick = (target, what, editable) => editable
     ? `<input type="checkbox" class="fee-pick" data-fee-target="${target}" aria-label="Chọn ${escape(what)} để thêm phụ phí">` : '';
 
@@ -11237,13 +11274,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const curDay = (cur, t) => cur.event_date ? dateText(cur.event_date) : sheetDay(t.raw_date);
   // NHAP-NHANH-01: dòng vừa sửa còn đang ghi nền (`saving` do bản vá đặt) — Thành tiền chờ số máy chủ, trang không tự tính.
   const savingCell = () => '<td class="num is-saving" title="Đang lưu, chờ máy chủ tính">…</td>';
-  const countedCell = (cur, saving = false) => (saving ? savingCell()
-    : num(cur.unit_price_vnd == null && cur.counted_vnd === '0' ? '–' : fmt(cur.counted_vnd)));
+  const countedCell = (cur, trip) => (trip.saving ? savingCell()
+    : num(cur.unit_price_vnd == null && cur.counted_vnd === '0' ? '–' : fmt(model.legacyShown(cur.counted_vnd, trip))));
   // KHOA-CHU-01 (1/11/2026): tháng khóa vẫn sửa được bốn ô chữ (hãng tàu, shipper, nơi đi, nơi đến); container, ngày, tiền, xóa thì không.
   const legacyLocked = (trip, cur, t, stt, unitText) => [cell(stt || '–'), cell(cur.container || 'Phí lẻ'),
     infoCell('legacy', trip.id, 'carrier', cur.carrier ?? ''), shipperCell(infoCell('legacy', trip.id, 'shipper', cur.shipper ?? '')),
     cell(curDay(cur, t)), route(infoCell('legacy', trip.id, 'origin', cur.origin ?? ''), infoCell('legacy', trip.id, 'destination', cur.destination ?? '')),
-    num(unitText[0]), feeCells(`legacy:${trip.id}`, cur.container || 'phí lẻ', trip.fee_lines, false), vatEmpty(), countedCell(cur, trip.saving)].join('');
+    num(unitText[0]), feeCells(`legacy:${trip.id}`, cur.container || 'phí lẻ', trip.fee_lines, false), vatValue(trip, true), countedCell(cur, trip)].join('');
   const legacyEditable = (trip, cur, t, stt, unitText) => {
     const what = cur.container || 'phí lẻ';
     const edit = (field, text, classes) => infoCell('legacy', trip.id, field, text, classes);
@@ -11251,12 +11288,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       edit('container', cur.container || 'Phí lẻ'), edit('carrier', cur.carrier ?? ''), shipperCell(edit('shipper', cur.shipper ?? '')),
       edit('event_date', curDay(cur, t)), route(edit('origin', cur.origin ?? ''), edit('destination', cur.destination ?? '')),
       edit('unit_price_vnd', unitText[0], `num ${unitText[1]}`), feeCells(`legacy:${trip.id}`, what, trip.fee_lines, cur.unit_price_vnd != null),
-      vatEmpty(), countedCell(cur, trip.saving)].join('');
+      vatValue(trip, true), countedCell(cur, trip)].join('');
   };
   const legacySheet = (trip, t, stt) => [cell(stt), cell(t.container || 'Phí lẻ'), cell(t.carrier ?? ''), shipperCell(cell(t.shipper ?? '')),
     cell(t.date ? dateText(t.date) : sheetDay(t.raw_date)), routeText(t.from ?? '', t.to ?? ''),
     !t.unit_price && (t.flags ?? []).includes('MISSING_PRICE') ? '<td class="num missing">chưa có giá</td>' : num(moneyCell(t.unit_price)),
-    feeCells(`legacy:${trip.id}`, t.container || 'phí lẻ', trip.fee_lines, false), vatEmpty(), num(fmt(trip.source_total_vnd))].join('');
+    feeCells(`legacy:${trip.id}`, t.container || 'phí lẻ', trip.fee_lines, false), vatValue(trip, true),
+    num(fmt(model.legacyShown(trip.source_total_vnd, trip)))].join('');
   function legacyTripRow(trip, locked) {
     const t = trip.d;
     const cur = trip.editable && trip.current ? trip.current : null;
@@ -11695,7 +11733,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       + `<tbody>${tripRows}</tbody></table>`) + '</td></tr>';
     const feeTotals = model.feeColumnTotals([...legacyRows.filter(row => row.kind === 'trip'),
       ...trips.filter(trip => trip.status === 'confirmed')].map(row => row.fee_lines ?? []), ctx.shownFeeIds);
-    const vatTotal = model.vatTotal(trips);
+    const vatTotal = model.vatTotal(trips, legacyRows);
     const feeTotalCells = [...feeTotals.own, feeTotals.otherVnd].map(value => num(value === null ? '' : model.formatVnd(value), 'fee')).join('')
       + (columns.vat() ? num(vatTotal === null ? '' : model.formatVnd(vatTotal), 'vat') : '');
     return [`<section id="thang-${escape(key)}"><table class="ledger${locked ? ' locked' : ''}" aria-label="Sổ khách tháng ${monthLabel(key)}">`
