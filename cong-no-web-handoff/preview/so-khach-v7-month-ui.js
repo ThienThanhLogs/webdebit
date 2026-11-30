@@ -216,7 +216,7 @@
     return [`<section id="thang-${escape(key)}"><table class="ledger${locked ? ' locked' : ''}" aria-label="Sổ khách tháng ${monthLabel(key)}">`
       + `<colgroup>${columns.all()}</colgroup><tbody>`,
     monthBar(item, key, { locked, active, debit, totals }).replace('Phát sinh <b>', `Phát sinh ${badge}<b>`),
-    detailed ? body : `${body}${sheetPendingRows(sheetRows)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, openHere)}${ghostRows(key)}`,
+    detailed ? body : `${body}${sheetPendingRows(sheetRows, locked)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, openHere)}${ghostRows(key)}`,
     `${detailed ? '' : subtotalRow(item, key, { locked, active, feeTotalCells, totals })}</tbody></table>${toolbar}</section>`].join(GAP);
   }
 

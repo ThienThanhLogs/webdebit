@@ -65,6 +65,25 @@ test('chuyến mới hiện vàng; dòng khác hiện đỏ; duyệt lô giữ g
   ] };
 }));
 
+test('DUYET-TAI-HANG-01: chuyến mới khớp mặt hàng chỉ ghi "Tháng cũ đang khóa" khi tháng khóa thật và trước 10/2026', async () => withPage(async ({ page, shot }) => {
+  // Cùng điều kiện với v7_inbox._auto_trips: máy chỉ bỏ qua tháng vừa khóa vừa trước 10/2026, còn lại là máy chưa tới lượt.
+  const cases = [['2026-08', 'Chờ máy duyệt'], ['2026-09', 'Tháng cũ đang khóa'], ['2026-10', 'Chờ máy duyệt'], [clock, 'Chờ máy duyệt']];
+  for (const [month, why] of cases) {
+    await viewMonth(page, month);
+    assert.equal(await page.locator('tr.sheet-new .sheet-why').innerText(), why, month);
+    assert.equal(await page.locator('tr.sheet-new .sheet-row-approve').count(), 1, month);
+  }
+  assert.match(await page.locator('tr.sheet-new .sheet-why').getAttribute('title'), /sau lần đọc Sheet kế tiếp[\s\S]*bấm Duyệt/);
+  await shot('cho-may-duyet');
+}, world => {
+  // Tháng 8 trước 10/2026 nhưng đang mở; tháng 10 khóa nhưng máy vẫn tự mở, dán, khóa lại (MAY-KHOA-01).
+  world.locks = [{ month: '2026-08-01', locked: false }, { month: '2026-09-01', locked: true }, { month: '2026-10-01', locked: true }];
+  const row = (source_row, event_date) => ({ sync_state: 'NEW', source_row, book_match: 'COMMODITY_OK', event_date,
+    container: `NEWU000000${source_row}`, carrier: 'WH', origin: 'A', destination: 'B' });
+  world.sheetSync = { snapshot_sha256: 'a'.repeat(64), new_count: 4, conflict_count: 0,
+    items: [row(1, '2026-08-20'), row(2, '2026-09-20'), row(3, '2026-10-20'), row(4, clock)] };
+}));
+
 test('CHUYEN-KHONG-HOI-01: dòng chờ tab Sheet hiện xám ở tháng của nó, không nút, không tính là việc', async () => withPage(async ({ page, shot }) => {
   await viewMonth(page, '2026-09');
   const row = page.locator('tr.sheet-waiting');
