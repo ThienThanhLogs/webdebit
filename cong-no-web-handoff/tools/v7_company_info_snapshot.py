@@ -208,6 +208,7 @@ def parse_customers(rows: list[list[Any]]) -> tuple[list[dict], int]:
 BANK_LABEL = re.compile(r"^([^:：]{2,70}?)\s*[:：]\s*(.*)$")
 CURRENCY_ONLY = re.compile(r"^(USD|VND|CNY|RMB|EUR)\s+(ACCOUNT|ACC)$")
 SKIP_LINE = re.compile(r"^(NEW UPDATE|UPDATE|CAP NHAT)\b")
+BANK_CUT = re.compile(r"\b(COMMERCIAL|JOINT STOCK|JOINT|STOCK|FOR|AND|OF)$")   # tên ngân hàng bỏ dở, dòng dưới là phần còn lại
 SWIFT_VALUE = re.compile(r"[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?")
 SPLIT_KEYS = ("beneficiary", "bank", "account", "swift")
 COMPANY_WORDS = re.compile(r"\b(COMPANY|CO|CORP|CORPORATION|LTD|LIMITED|JSC|JOINT STOCK|CONG TY|CTY|TNHH|HTX|DNTN|HKD|GROUP|ENTERPRISE)\b")
@@ -308,6 +309,11 @@ def parse_bank_column(lines: list[str], company: str) -> list[dict]:
             # còn lại là ghi chú ("DTC TK MỚI", "SẦU ĐÔNG") và bỏ qua, không mở tài khoản mới.
             company_like = bool(COMPANY_WORDS.search(folded))
             bank_like = not company_like and bool(re.search(r"BANK|NGAN HANG", folded))
+            if (current is not None and last == "bank" and BANK_CUT.search(fold(current["bank"]))
+                    and (not company_like or "BANK" in folded)):
+                current["bank"] = f"{current['bank']} {line}"   # tên ngân hàng xuống dòng
+                current["lines"].append(line)
+                continue
             if (current is not None and last in ("address", "bank_address") and not current["account"]
                     and not company_like and not bank_like):
                 current[last] = f"{current[last]} {line}"   # địa chỉ xuống dòng
