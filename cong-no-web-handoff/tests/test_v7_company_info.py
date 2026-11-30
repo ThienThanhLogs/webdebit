@@ -1,5 +1,6 @@
 """THONG-TIN-CTY-01: job đọc Sheet thông tin khách hàng và route GET /api/v7/company-info. Dữ liệu giả."""
 
+import datetime as dt
 import io
 import json
 import os
@@ -378,14 +379,16 @@ class RunTest(unittest.TestCase):
         self.credentials.write_text(json.dumps({"type": "service_account", "client_email": "x@y", "private_key": "k"}), encoding="utf-8")
         self.output = self.dir / "company-info.json"
 
-    def opener(self, customers, accounts, titles=("THÔNG TIN CTY", "TÀI KHOẢN USD", "KHAC")):
+    def opener(self, customers, accounts, titles=("WEB THÔNG TIN CTY", "WEB TÀI KHOẢN USD", "WEB ĐỒNG BỘ", "KHAC"), stamp=None):
         seen = []
+        stamp = dt.datetime.now(dt.UTC).isoformat().replace("+00:00", "Z") if stamp is None else stamp
 
         def open_(request, timeout):
             seen.append(request.full_url)
             if "values:batchGet" in request.full_url:
-                body = {"valueRanges": [{"range": "'THÔNG TIN CTY'!A1:Z9", "values": customers},
-                                        {"range": "'TÀI KHOẢN USD'!A1:Z9", "values": accounts}]}
+                body = {"valueRanges": [{"range": "'WEB THÔNG TIN CTY'!A1:Z9", "values": customers},
+                                        {"range": "'WEB TÀI KHOẢN USD'!A1:Z9", "values": accounts},
+                                        {"range": "'WEB ĐỒNG BỘ'!A1", "values": [[stamp]] if stamp else []}]}
             else:
                 body = {"sheets": [{"properties": {"title": title}} for title in titles]}
             return io.BytesIO(json.dumps(body).encode())
@@ -407,9 +410,23 @@ class RunTest(unittest.TestCase):
         with self.assertRaises(job.SheetShapeError):
             job.run_once(str(self.credentials), "s" * 30, str(self.output), token_exchange=lambda _c: "tok", opener=opener)
         self.assertEqual(self.output.read_text(encoding="utf-8"), '{"old": true}')
-        opener, _ = self.opener(CUSTOMERS, ACCOUNTS, titles=("THÔNG TIN CTY",))
+        opener, _ = self.opener(CUSTOMERS, ACCOUNTS, titles=("WEB THÔNG TIN CTY", "THÔNG TIN CTY", "TÀI KHOẢN USD", "WEB ĐỒNG BỘ"))   # tab thô không thay được tab WEB
         with self.assertRaises(job.SheetShapeError):
             job.run_once(str(self.credentials), "s" * 30, str(self.output), token_exchange=lambda _c: "tok", opener=opener)
+
+    def test_read_at_is_copy_time_and_a_stale_or_missing_copy_keeps_previous_file(self):
+        def once(opener):
+            return job.run_once(str(self.credentials), "s" * 30, str(self.output), token_exchange=lambda _c: "tok", opener=opener)
+        recent = (dt.datetime.now(dt.UTC) - dt.timedelta(minutes=50)).isoformat()
+        opener, _ = self.opener(CUSTOMERS, ACCOUNTS, stamp=recent)
+        self.assertEqual(once(opener)["runner"]["created_at"], recent)
+        kept = self.output.read_text(encoding="utf-8")
+        old = (dt.datetime.now(dt.UTC) - dt.timedelta(hours=3)).isoformat()
+        for stamp in (old, "", "hom qua", "2026-11-30T10:00:00"):
+            opener, _ = self.opener(CUSTOMERS, ACCOUNTS, stamp=stamp)
+            with self.subTest(stamp=stamp), self.assertRaises(job.SheetShapeError):
+                once(opener)
+        self.assertEqual(self.output.read_text(encoding="utf-8"), kept)
 
     def test_main_prints_counts_only(self):
         opener, _ = self.opener(CUSTOMERS, ACCOUNTS)
