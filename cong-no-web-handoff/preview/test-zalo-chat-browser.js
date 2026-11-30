@@ -189,7 +189,7 @@ function makeServer({ unavailable = false, requests = [], drop = new Set(), bund
   });
 }
 
-async function withPage(options, fn, { query = '', viewport = { width: 1280, height: 720 }, clock = false } = {}) {
+async function withPage(options, fn, { query = '', viewport = { width: 1280, height: 720 }, clock = false, role = null } = {}) {
   const server = makeServer(options);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
@@ -199,6 +199,12 @@ async function withPage(options, fn, { query = '', viewport = { width: 1280, hei
     const logs = [];
     tab.on('console', message => logs.push(message.text()));
     if (clock) await tab.clock.install();   // đồng hồ giả từ đầu: nhịp 5 giây của trang chỉ chạy khi test gọi runFor
+    if (role === 'user') {   // QUYEN-01: máy chủ thật gắn data-role="user" cho login không phải quản lý
+      await tab.route(/\/zalo-chat\.html/, async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replace('<html lang="vi"', '<html lang="vi" data-role="user"') });
+      });
+    }
     await tab.goto(`http://127.0.0.1:${server.address().port}/zalo-chat.html${query}`);
     await fn(tab, logs);
   } finally {
@@ -255,6 +261,12 @@ test('Chat Zalo: mở từ Thu chi thì nút quay lại về Thu chi, vẫn gi�
     await page.locator('.conv').first().waitFor();
     assert.equal(await page.locator('a.back').getAttribute('href'), '/so-khach-v7-live.html');
   }, { query: '?from=https://x.example.test' });
+  await withPage({}, async page => {   // QUYEN-01: người dùng không vào được Thu chi, link gửi cho nhau vẫn quay về Sổ khách
+    await page.locator('.conv').first().waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-role'), 'user');
+    assert.equal(await page.locator('a.back').getAttribute('href'), '/so-khach-v7-live.html');
+    assert.equal(await page.locator('a[href="/thu-chi.html"]').count(), 0);
+  }, { query: `?c=${CONV_A}&from=thu-chi`, role: 'user' });
 });
 
 test('Chat Zalo: phân trang tải tin cũ hơn và tìm trong hội thoại qua API', async () => {

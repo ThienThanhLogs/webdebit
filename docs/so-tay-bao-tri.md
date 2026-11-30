@@ -49,7 +49,7 @@ Trình duyệt trên máy trong tailnet
   - [`ACCESS-01`](decisions/access-01.md): chỉ login trong danh sách được vào. Danh sách là drop-in trên `hao`
     (`WEBDEBIT_ALLOWED_LOGINS`), không nằm trong Git; chế độ Serve thiếu danh sách thì API không khởi động.
   - [`QUYEN-01`](decisions/quyen-01.md), [`v7_role.py`](../cong-no-web-handoff/web/v7_role.py): quản lý thấy mọi trang,
-    người dùng chỉ các trang trong `USER_PAGES`. API chỉ cho quản lý nằm dưới `ADMIN_API_PREFIXES` hoặc `ADMIN_API_PATHS`;
+    người dùng chỉ các trang trong `USER_PAGES`. API chỉ cho quản lý nằm dưới `ADMIN_API_PREFIXES`;
     API khác mở cho mọi login được vào. Vai trò chỉ chia màn, không đổi quyền ghi tiền.
   - [`QUYEN-02`](decisions/quyen-02.md), [`v7_access.py`](../cong-no-web-handoff/web/v7_access.py): trang Người dùng sửa
     danh sách trong file `WEBDEBIT_ACCESS_FILE`, gộp với danh sách cố định. File hỏng thì chỉ dùng phần cố định và không

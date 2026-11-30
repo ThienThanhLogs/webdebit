@@ -842,7 +842,7 @@ class LedgerApiTest(unittest.TestCase):
                 return response.status, response.getheader("Content-Type"), response.getheader("ETag"), data
             try:
                 for path in ("/may-chay.html", "/viec-can-lam.html", "/doi-xe.html", "/thong-tin-cty.html",
-                             "/nhat-ky-cong-viec.html", "/doi-no.html", "/sheet-trip-queue.html"):
+                             "/nhat-ky-cong-viec.html", "/doi-no.html", "/sheet-trip-queue.html", "/thu-chi.html"):
                     with self.subTest(path=path):
                         status, kind, _, data = request("staff@example.test", path)
                         self.assertEqual((status, kind), (403, "text/html; charset=utf-8"))
@@ -850,14 +850,16 @@ class LedgerApiTest(unittest.TestCase):
                         self.assertEqual(request("boss@example.test", path)[0], 200)
                 self.runner.calls.clear()
                 for path in ("/api/v7/nhat-ky", "/api/v7/machine", "/api/v7/machine/booking", "/api/v7/doixe/xe",
-                             "/api/v7/doixe/bang-ke.xlsx?thang=2026-10"):
+                             "/api/v7/doixe/bang-ke.xlsx?thang=2026-10",
+                             # QUYEN-01 sửa đổi 30/11/2026: Thu chi chỉ quản lý, cả hai đường đọc.
+                             "/api/v7/cash-chat", "/api/v7/cash-chat/targets", "/api/v7/cash-chat/review"):
                     with self.subTest(path=path):
                         status, _, _, data = request("staff@example.test", path)
                         self.assertEqual((status, json.loads(data)["error"]), (403, "ADMIN_ONLY"))
                 self.assertEqual(self.runner.calls, [])
                 self.assertEqual(request("boss@example.test", "/api/v7/nhat-ky")[0], 200)
                 for path in ("/", "/dashboard-v7.html", "/so-khach-v7-live.html", "/bang-thu.html", "/bao-cao-thang.html",
-                             "/cong-no-theo-thang.html", "/zalo-chat.html", "/thu-chi.html"):
+                             "/cong-no-theo-thang.html", "/zalo-chat.html"):
                     with self.subTest(path=path):
                         status, _, user_tag, user_page = request("staff@example.test", path)
                         _, _, boss_tag, boss_page = request("boss@example.test", path)
@@ -915,15 +917,12 @@ class LedgerApiTest(unittest.TestCase):
                 status, page = call(staff, "/dashboard-v7.html")
                 self.assertIn(b'data-role="user"', page)
                 self.assertEqual(call(staff, "/api/v7/admin/users")[1]["error"], "ADMIN_ONLY")
-                # QUYEN-01 sửa đổi 25/11/2026: người dùng xem trang Thu chi và hai đường đọc của nó; lệnh ghi kết luận vẫn chỉ quản lý.
-                status, page = call(staff, "/thu-chi.html")
-                self.assertEqual(status, 200)
-                self.assertIn(b'data-role="user"', page)
-                with patch.object(api.v7_cash_chat, "handle_get", return_value={"items": []}), \
-                        patch.object(api.v7_cash_chat, "handle_targets", return_value={"so": [], "xe": [], "tai_xe": []}):
-                    for path in ("/api/v7/cash-chat", "/api/v7/cash-chat/targets"):
-                        with self.subTest(path=path):
-                            self.assertEqual(call(staff, path)[0], 200)
+                # QUYEN-01 sửa đổi 30/11/2026: Thu chi chỉ quản lý, cả trang, hai đường đọc và lệnh ghi kết luận.
+                self.assertEqual(call(staff, "/thu-chi.html")[0], 403)
+                for path in ("/api/v7/cash-chat", "/api/v7/cash-chat/", "/api/v7/cash-chat/targets"):
+                    with self.subTest(path=path):
+                        status, body = call(staff, path)
+                        self.assertEqual((status, body["error"]), (403, "ADMIN_ONLY"))
                 for path in ("/api/v7/cash-chat/review", "/api/v7/cash-chat/review/", "/api/v7/cash-chat/review/x"):
                     with self.subTest(path=path, method="POST"):
                         status, body = call(staff, path, {"action": "confirm"})
