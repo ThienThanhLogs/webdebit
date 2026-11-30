@@ -22,6 +22,7 @@ Người nhập trên 40 tuổi, nhập theo lô, một lô một khách, 10–5
 | Phân loại khoản dán từ Sheet (đang là Khác) | Trong khung, chọn loại mới ở ô loại của dòng | **1** |
 | Sửa số một khoản | Trong khung, bấm ô số tiền của dòng → gõ đè → Enter | **1** |
 | Xóa một khoản | Trong khung, bấm thùng rác của dòng | **1** |
+| Xóa khoản của nhiều chuyến | Chọn vùng ô phụ phí → **Delete** hoặc **Backspace** → **Xóa N khoản** | **3** |
 | Một khoản cho cả lô | Đánh dấu các chuyến → **Thêm một khoản phụ phí cho N chuyến** → chọn loại, số tiền → **Thêm cho N chuyến** | **3 + số chuyến đánh dấu** |
 | Phí theo lô/tháng không gắn container | Dòng phí lẻ như hiện nay (để trống container, đơn giá) → khung phụ phí của dòng đó → chọn loại, số tiền | như dòng phí lẻ + **3** |
 | Dán lô từ Sheet | Như [`v7-nhap-kieu-sheet.md`](v7-nhap-kieu-sheet.md); mỗi ô phí có số thành một dòng **Khác** | không đổi |
@@ -81,6 +82,8 @@ Ngừng dùng một loại thì không chọn được cho dòng mới; dòng c�
 **Ô Khác.** Hiện tổng các dòng không có cột riêng + nhãn "n khoản", hoặc "+ thêm" khi chưa có. Bấm → mở khung chi tiết của chuyến, viền xanh ô đang mở.
 
 **Khung chi tiết.** Mỗi dòng: ô chọn loại (đổi là lưu), số tiền (bấm để sửa, Enter lưu, Esc trả lại), ghi chú, nhãn "cột riêng" nếu loại đó có cột riêng ở sổ này, "chi hộ" nếu loại là chi hộ, nút xóa. Dưới cùng: tổng phụ phí, form thêm. Chi hộ chỉ là nhãn, vẫn cộng nợ (`PHU-PHI-01` (1)).
+
+**Xóa bằng phím** (người dùng báo lỗi trong chat 30/11/2026: chọn hàng loạt mà không xóa được). Đứng ở một ô phụ phí hoặc chọn vùng ([`v7-chep-vung-o.md`](v7-chep-vung-o.md)) rồi bấm Delete hay Backspace. Ô cột riêng gồm các khoản loại đó; ô Khác gồm mọi khoản không có cột riêng đang hiện. Luôn hỏi một hộp (số khoản, tổng tiền, từng chuyến; tiêu điểm ở **Thôi**; dòng sổ gốc lệch Thành tiền thì hiện thêm số trước → sau). Đồng ý thì mỗi khoản một lệnh `void_trip_fee`, đi lần lượt theo hàng đợi ghi nền, **không phải** một lệnh chung: lệnh bị từ chối thì các khoản sau chưa xóa và trang báo số khoản. Vùng có ô không phải phụ phí thì chỉ báo, không xóa. Ô trống không làm gì; tháng khóa, chuyến chờ kiểm báo lý do.
 
 **Áp cho nhiều chuyến.** Đánh dấu bằng ô chọn đầu dòng (chuyến ở tháng đang mở). Thanh trên bảng: "Đã chọn N chuyến · Thêm một khoản phụ phí cho N chuyến · Bỏ chọn". Thêm = **một lệnh**, mỗi chuyến một dòng cùng loại, cùng số, cùng ghi chú; tất cả vào hoặc không chuyến nào. Xong thì bỏ chọn, báo "Đã thêm <loại> <số> cho N chuyến".
 

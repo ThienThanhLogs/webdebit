@@ -428,3 +428,116 @@ test('cài đặt phụ phí: Tắt tất cả, Bật tất cả giữ thứ t�
   assert.equal(await panel.locator('.fee-col-default').isDisabled(), true);
   assert.match(await panel.locator('.fee-types thead').innerText(), /Cột riêng trên sổ này \(3\)/);
 }, world => { world.feeColumns = [1, 3]; }));
+
+// ---- Xóa khoản phụ phí bằng Delete/Backspace và trong khung (người dùng báo 30/11/2026) ----
+// Sổ giả: chuyến 11 và 12 mỗi chuyến một khoản Khác 880.000; dòng sổ gốc 22 có khoản "Phụ phí ban đầu" 3.000.000.
+const twoOther = world => {
+  const line = id => [{ id, fee_type_id: 7, amount_vnd: '880000', note: null }];
+  Object.assign(world.trips[0], { fee_lines: line(701), other_fee_vnd: '880000', amount_vnd: '50880000' });
+  world.trips.push({ ...world.trips[0], id: 12, container: 'DEMU7654321', event_date: '2026-09-16', fee_lines: line(702) });
+};
+// Giữ mọi lệnh xóa khoản tới khi test cho đi, để thấy ô đổi trước khi máy chủ trả lời.
+async function holdVoid(page) {
+  let release;
+  const gate = new Promise(done => { release = done; });
+  await page.route(url => url.pathname === '/api/v7/trips/fees/void', async route => { await gate; await route.continue(); });
+  return release;
+}
+const voids = world => feePosts(world).filter(([path]) => path.endsWith('/void')).map(([, body]) => [body.fee_line_id, body.expected_version]);
+async function dragCells(page, from, to) {
+  const center = async locator => { await locator.scrollIntoViewIfNeeded(); const box = await locator.boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
+  await page.mouse.move(...await center(from));
+  await page.mouse.down();
+  await page.mouse.move(...await center(to), { steps: 6 });
+  await page.mouse.up();
+}
+const dash = locator => locator.locator('.fee-sum').count();
+
+for (const key of ['Delete', 'Backspace']) {
+  test(`chọn vùng ô phụ phí rồi ${key}: hỏi một câu; đồng ý thì mọi khoản mất ngay, lệnh xóa đi lần lượt`, async () => withPage(async ({ page, world }) => {
+    const release = await holdVoid(page);
+    await dragCells(page, other(page, 'legacy:22'), other(page, 'trip:12'));
+    await page.keyboard.press(key);
+    const box = page.locator('.fee-confirm');
+    await box.waitFor();
+    assert.match(await box.innerText(), /Xóa 3 khoản phụ phí\?[\s\S]*4\.760\.000/);
+    await box.getByRole('button', { name: 'Xóa 3 khoản' }).click();
+    await page.waitForFunction(() => !document.querySelector('td.fee-other .fee-sum'));
+    assert.equal(await page.locator('tr[data-row="trip-11"] > td:last-child').innerText(), '…', 'Thành tiền chờ máy chủ');
+    release();
+    await settled(page);
+    assert.deepEqual(voids(world), [[501, 1], [701, 2], [702, 3]]);
+    assert.equal(await page.locator('tr[data-row="trip-11"] > td:last-child').innerText(), '50.000.000');
+  }, twoOther));
+}
+
+test('vùng nhiều cột phí: đếm theo dòng sổ, ô cột riêng và ô Khác mỗi ô giữ đúng khoản của mình', async () => withPage(async ({ page }) => {
+  await dragCells(page, own(page, 'trip:11', 1), other(page, 'trip:12'));
+  await page.keyboard.press('Delete');
+  const text = await page.locator('.fee-confirm').innerText();
+  assert.match(text, /Xóa 3 khoản phụ phí\?\s*2 dòng, tổng 1\.860\.000/);
+  assert.match(text, /DEMU1234567 · Neo 100\.000[\s\S]*DEMU1234567 · Khác 880\.000[\s\S]*DEMU7654321 · Khác 880\.000/);
+}, world => { twoOther(world); world.feeColumns = [1]; world.trips[0].fee_lines.push({ id: 703, fee_type_id: 1, amount_vnd: '100000', note: null }); }));
+
+test('Delete rồi Thôi hoặc Esc: không gửi gì; vùng có ô không phải phụ phí thì chỉ báo, không hỏi', async () => withPage(async ({ page, world }) => {
+  await dragCells(page, other(page, 'trip:11'), other(page, 'trip:12'));
+  await page.keyboard.press('Delete');
+  await page.locator('.fee-confirm .fee-no').click();
+  assert.equal(await page.locator('.fee-confirm').isHidden(), true);
+  await dragCells(page, other(page, 'trip:11'), other(page, 'trip:12'));
+  await page.keyboard.press('Delete');
+  await page.locator('.fee-confirm').waitFor();
+  await page.waitForFunction(() => document.activeElement?.classList.contains('fee-no'));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.fee-confirm').isHidden(), true);
+  await dragCells(page, page.locator('td.editable[data-trip="11"]'), other(page, 'trip:12'));
+  await page.keyboard.press('Delete');
+  assert.match(await page.locator('.cn-toast').innerText(), /chỉ xóa khoản phụ phí/);
+  assert.equal(await page.locator('.fee-confirm').isHidden(), true);
+  await settled(page);
+  assert.equal(feePosts(world).length, 0);
+}, twoOther));
+
+test('đứng ở một ô phụ phí bấm Delete: hỏi rồi xóa đúng khoản của ô đó; ô trống không làm gì', async () => withPage(async ({ page, world }) => {
+  await own(page, 'trip:11', 1).focus();
+  await page.keyboard.press('Delete');
+  assert.equal(await page.locator('.fee-confirm').isHidden(), true, 'ô trống');
+  await other(page, 'trip:12').focus();
+  await page.keyboard.press('Delete');
+  await page.locator('.fee-confirm').getByRole('button', { name: 'Xóa 1 khoản' }).click();
+  await settled(page);
+  assert.deepEqual(voids(world), [[702, 1]]);
+  assert.deepEqual([await dash(other(page, 'trip:11')), await dash(other(page, 'trip:12'))], [1, 0]);
+}, world => { twoOther(world); world.feeColumns = [1]; }));
+
+test('tháng khóa: Delete không hỏi, không gửi, báo phải mở khóa', async () => withPage(async ({ page, world }) => {
+  await other(page, 'trip:12').focus();
+  await page.keyboard.press('Delete');
+  assert.match(await page.locator('.cn-toast').innerText(), /Tháng đã khóa/);
+  assert.equal(await page.locator('.fee-confirm').isHidden(), true);
+  await settled(page);
+  assert.equal(feePosts(world).length, 0);
+}, world => { twoOther(world); world.locks = [{ month: '2026-09-01', locked: true }]; }));
+
+test('khung phụ phí: xóa thì khoản mất ngay, xóa tiếp chuyến sau trong lúc còn đang lưu không báo lỗi', async () => withPage(async ({ page, world }) => {
+  const release = await holdVoid(page);
+  const drawer = page.locator('.fee-drawer');
+  for (const target of ['trip:11', 'trip:12']) {
+    await other(page, target).click();
+    await drawer.locator('.fee-del').click();
+    await page.waitForFunction(() => document.querySelector('.fee-drawer')?.textContent.includes('Chưa có khoản phụ phí nào'));
+    assert.equal(await drawer.locator('.fee-error').innerText(), '');
+    assert.match(await drawer.locator('.fee-sumline.calc').innerText(), /Thành tiền\s*…/);
+    // Khung che cột Khác: đóng rồi mới mở chuyến sau, như người dùng.
+    if (target === 'trip:11') await drawer.locator('.fee-close').click();
+  }
+  release();
+  await settled(page);
+  assert.deepEqual(voids(world), [[701, 1], [702, 2]]);
+  await page.waitForFunction(() => /50\.000\.000\s*$/.test(document.querySelector('.fee-drawer .fee-sumline.calc')?.textContent ?? ''));
+}, twoOther));
+
+test('khung phụ phí của chuyến có VAT: phép tính ghi cả VAT cho khớp Thành tiền', async () => withPage(async ({ page }) => {
+  await other(page, 'trip:11').click();
+  assert.match(await page.locator('.fee-drawer .fee-sumline.calc').innerText(), /50\.000\.000 \+ 880\.000 \+ VAT 4\.000\.000\s*54\.880\.000/);
+}, world => { twoOther(world); Object.assign(world.trips[0], { vat_vnd: '4000000', amount_vnd: '54880000' }); world.vat = [{ from_month: '2026-09-01', base: 'price', rate_pct: 8 }]; }));

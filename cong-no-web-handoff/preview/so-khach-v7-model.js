@@ -1342,14 +1342,14 @@ const SoKhachV7Model = (() => {
   // Không đổi bản gốc; lệnh có thể đổi tiền (đơn giá, phụ phí, ô *_vnd) thì dòng mang `saving: true` (ô Thành tiền hiện "…");
   // sửa chữ, ngày thì không. Không tính tiền: Thành tiền, số tổng tháng
   // và còn nợ giữ nguyên số máy chủ tới lần đọc lại. Lệnh không vá được (không thấy dòng, loại lệnh khác) thì trả null.
-  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "feeSet"];
+  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "feeSet", "feeVoid"];
   function patchLedger(ledger, action, fields) {
     if (!ledger || !QUICK_ACTIONS.includes(action)) return null;
     const copy = { ...ledger, trips: [...(ledger.trips ?? [])], legacy_rows: [...(ledger.legacy_rows ?? [])] };
     const same = (a, b) => a != null && b != null && String(a) === String(b);
     const tripAt = id => copy.trips.findIndex(row => same(row.id, id));
     const legacyAt = id => copy.legacy_rows.findIndex(row => same(row.id, id));
-    const money = action === "price" || action === "feeSet" || String(fields?.field ?? "").endsWith("_vnd");
+    const money = action === "price" || action === "feeSet" || action === "feeVoid" || String(fields?.field ?? "").endsWith("_vnd");
     const mark = row => (money ? { saving: true } : row.saving ? { saving: true } : {});
     const editTrip = (id, change) => {
       const at = tripAt(id);
@@ -1382,6 +1382,13 @@ const SoKhachV7Model = (() => {
         const at = legacyAt(target.legacy_row_id);
         done = at >= 0 && editLegacy(target.legacy_row_id, {}, { fee_lines: setFee(copy.legacy_rows[at].fee_lines, fields.fee_type_id, fields.amount_vnd) });
       }
+    }
+    // Xóa một khoản (feeVoid): lệnh chỉ mang id khoản, tìm chuyến hay dòng sổ gốc đang giữ khoản đó.
+    else if (action === "feeVoid") {
+      const holds = row => (row.fee_lines ?? []).some(line => same(line.id, fields.fee_line_id));
+      const without = row => ({ fee_lines: row.fee_lines.filter(line => !same(line.id, fields.fee_line_id)) });
+      const trip = copy.trips.find(holds), legacy = trip ? null : copy.legacy_rows.find(holds);
+      done = trip ? editTrip(trip.id, without(trip)) : Boolean(legacy) && editLegacy(legacy.id, {}, without(legacy));
     }
     return done ? copy : null;
   }

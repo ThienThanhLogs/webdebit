@@ -120,7 +120,7 @@ body{margin:0;background:#eef3f8;color:#162d48;font:14px/1.35 "Segoe UI",system-
 .fee-muted{color:#5d6f82;font-size:13px}
 .fee-confirm{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:#162d4855}
 .fee-confirm-box{width:480px;padding:16px;background:#fff;border-radius:8px;box-shadow:0 8px 30px #0004}
-.fee-confirm-box h2{margin:0 0 8px;font-size:16px}.fee-confirm-box ul{margin:6px 0;padding-left:20px}
+.fee-confirm-box h2{margin:0 0 8px;font-size:16px}.fee-confirm-box ul{margin:6px 0;padding-left:20px}.fee-confirm-box ul.fee-voidlist{max-height:40vh;overflow:auto}
 .fee-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .fee-actions button{min-height:38px;padding:0 16px;border:1px solid #8daac9;border-radius:4px;background:#fff;font:inherit;cursor:pointer}.fee-actions .fee-yes{background:#145fa9;border-color:#145fa9;color:#fff;font-weight:700}
 .fee-settings,.vat-settings{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:60px;background:#162d4855}
