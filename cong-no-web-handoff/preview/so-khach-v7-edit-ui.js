@@ -137,7 +137,6 @@
           : await submit('legacyEdit', { legacy_row_id: Number(id), field, value });
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
         if (result?.message) { state = 'editing'; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
-        await api.settle();
         state = 'done';
         // Sau khi lưu, sổ đã tải lại: báo những gì người dùng không thấy ngay trên dòng đang sửa.
         const after = findRow(kind, id);

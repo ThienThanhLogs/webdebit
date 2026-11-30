@@ -40,7 +40,7 @@ Dự kiến (khi không có lệnh ghi giữa hai lượt đọc): `dashboard/de
 - Không phải mọi lệnh ghi đều tăng `customer.version` (loại phí `_change_fee_type`, `create_book_from_sheet`, `link_zalo`, `record_mark`, `record_reminder`… không qua `_begin_command`), nên dấu không dựa vào `version` mà vào mọi bảng.
 - WAL (`pg_current_wal_lsn`) không dùng được: đo 13/11 nó nhích cả khi không lệnh ghi nào (cluster có DB khác).
 - Runner (`web/v7_psql.py`) chạy mỗi hàm một lần psql trong `BEGIN … COMMIT`; thêm `run_text()` trả chữ JSON thô để bộ nhớ khỏi `dumps` lại.
-- `GET /api/v7/ledger` vẫn chạy `ledger_projections` (chiếu Sheet/PS) mỗi lượt như nay: phụ thuộc file bản chụp Sheet, không giữ ở bước này.
+- `GET /api/v7/ledger` chạy `ledger_projections` (chiếu Sheet/PS) theo file bản chụp Sheet. Bước 13/11 không giữ phần chiếu; từ 30/11 có giữ, xem mục Sửa đổi dưới đây.
 - Hộp thư nền (`Inbox.refresh_all`), máy theo Sheet, mọi lệnh ghi và đường POST **không** đi qua bộ nhớ: máy đọc `version` ngay sau khi ghi, phải luôn đọc DB.
 
 ## Nguồn quyết định
@@ -50,13 +50,23 @@ Dự kiến (khi không có lệnh ghi giữa hai lượt đọc): `dashboard/de
 
 ## Hành vi và bất biến
 
-- **Đọc ngay sau ghi thấy bản mới**: lượt GET đến sau khi lệnh ghi trả về luôn lấy dấu mới trong một giao dịch mới, nên dấu khác và đọc lại DB. Không dùng chung lần lấy dấu giữa các lượt.
+- **Đọc ngay sau ghi thấy bản mới**: lệnh ghi của API bỏ dấu đang dùng chung, nên lượt GET đến sau khi lệnh trả về lấy dấu mới trong một giao dịch mới và đọc lại DB. Các GET tới trong cùng một giây dùng chung một lần lấy dấu (từ 30/11/2026): máy khác ghi thẳng DB thì web chậm thấy tối đa một giây.
 - Dấu lấy **trước** khi đọc dữ liệu và lấy lại **sau** khi đọc; chỉ giữ khi hai dấu trùng. Có lệnh ghi xen giữa thì không giữ (tránh trường hợp dữ liệu quay về đúng dấu cũ, như thêm rồi xóa tay); lượt đang chờ vẫn nhận bản vừa đọc vì nó không cũ hơn dấu của chúng.
 - Đổi ngày VN là đổi khóa (kết quả phụ thuộc ngày/tháng).
 - DB chưa có hàm dấu, hàm dấu lỗi hoặc trả sai dạng: đọc thẳng DB như hôm nay, không lỗi cho người dùng (release mới chạy được với DB cũ).
 - Lỗi của hàm đọc (ví dụ `CUSTOMER_NOT_FOUND`) không được giữ; mọi lượt đang chờ cùng khóa nhận đúng lỗi đó.
 - Bản giữ là chữ JSON; mỗi lượt trả dict mới, sửa dict (như `public_ledger`, `ledger_projections`) không đụng bản giữ.
 - Không đổi số lần chạy, thứ tự hay kết quả của đường ghi tiền.
+
+## Sửa đổi 30/11–1/12/2026: giữ phần chiếu, đọc số sổ trước màu Sheet
+
+Đầu ra của ThienThanhLogs/webdebit#732 (30/11) và bản sửa lỗi ngày 1/12.
+
+- `GET /api/v7/ledger?book=1` trả sổ không chiếu Sheet, phụ phí, booking. Sổ khách gọi lượt này ngay sau mỗi lệnh ghi.
+- **Lệnh chỉ xong khi số sổ đã về và đã vẽ**; tới lúc đó lệnh khác bị chặn, nên màn còn số cũ không gửi lại được. Không đọc được số sổ thì báo đã lưu mà chưa tải được, trang giữ phiên bản cũ (lệnh sau nhận `STALE_LEDGER`).
+- Phần chiếu đọc sau ở nền. Lượt nền (kể cả tự cập nhật 60 giây) về lúc người dùng đang gõ, đang mở câu hỏi hay đang gửi lệnh thì bỏ cả lượt, không đổi phiên bản đang giữ: vẽ đè lúc đó làm ô đang gõ mất tiêu điểm và tự ghi số gõ dở.
+- **Bộ nhớ phần chiếu** (`ProjectionCache`, 32 MB): khóa là dấu DB **lấy trước khi đọc sổ**, mã sổ, phiên bản sổ, dấu file nguồn và cờ đọc đủ mọi sổ của bảng tra bảo hiểm. Chỉ giữ khi chiếu xong mà dấu và nguồn không đổi, và không phép chiếu nào lỗi.
+- Kiểm: `tests/test_v7_read_cache.py`, `preview/test-so-khach-v7-api.js`, `preview/test-so-khach-v7-ve-lai-sau-ghi-browser.js`.
 
 ## Tiêu chí nghiệm thu
 

@@ -1136,7 +1136,8 @@ def ledger_projections(runner: Psql, ledger: dict, actor: str) -> dict:
 
 
 def projection_sources() -> tuple:
-    """Dấu các file mà tám phép chiếu đọc. File chưa có vẫn là một dấu, để lúc file xuất hiện thì chiếu lại."""
+    """Dấu các nguồn ngoài DB mà tám phép chiếu đọc: file (chưa có vẫn là một dấu, để lúc file xuất hiện thì chiếu lại) và
+    cờ "đã đọc đủ mọi sổ" của bảng tra bảo hiểm trong RAM."""
     paths = [
         SHEET_SNAPSHOT_PATH, SHEET_BASELINE_PATH, PRICE_SNAPSHOT_PATH, PS_SNAPSHOT_PATH, RECEIPT_SNAPSHOT_PATH,
         DETAIL_SNAPSHOT_PATH, INSURANCE_SNAPSHOT_PATH, ROAD_SNAPSHOT_PATH, DEBT_SHEET_OFF_PATH,
@@ -1152,11 +1153,12 @@ def projection_sources() -> tuple:
             found.append((path, None))
         else:
             found.append((path, stat.st_mtime_ns, stat.st_size))
+    found.append(("insurance_index_complete", INSURANCE_INDEX.complete))
     return tuple(found)
 
 
 class ProjectionCache:
-    """Kết quả chiếu của một sổ. Khóa là dấu DB, mã sổ và dấu file. Hỏng một phần thì không giữ."""
+    """Kết quả chiếu của một sổ. Khóa là dấu DB, mã sổ, phiên bản sổ và dấu nguồn ngoài DB. Hỏng một phần thì không giữ."""
 
     MAX_BYTES = 32 * 1024 * 1024
 
@@ -1188,14 +1190,15 @@ class ProjectionCache:
 PROJECTIONS = ProjectionCache()
 
 
-def attach_projections(runner: Psql, ledger: dict, actor: str, reads) -> dict:
-    """Gắn chiếu vào sổ. Trùng dấu DB, mã sổ và file chụp thì trả bản đã giữ, không chạy lại tám phép chiếu.
+def attach_projections(runner: Psql, ledger: dict, actor: str, reads, stamp: str | None) -> dict:
+    """Gắn chiếu vào sổ. Trùng dấu DB, mã sổ, phiên bản sổ và nguồn thì trả bản đã giữ, không chạy lại tám phép chiếu.
 
-    Hộp thư và đường ghi gọi `ledger_projections` thẳng, không qua đây. Bản thiếu vì lỗi không được giữ.
+    `stamp` là dấu DB người gọi lấy **trước khi đọc** `ledger` (None: không dùng bộ nhớ). Chiếu xong mà dấu vẫn thế thì cả sổ
+    lẫn phần chiếu thuộc đúng dấu đó mới giữ; lấy dấu sau khi đọc sổ thì lệnh ghi xen giữa làm phần chiếu của sổ cũ nằm dưới
+    dấu mới. Hộp thư và đường ghi gọi `ledger_projections` thẳng, không qua đây. Bản thiếu vì lỗi không được giữ.
     """
-    stamp = reads.current_stamp(runner, actor) if reads is not None else None
     sources = projection_sources()
-    key = (stamp, ledger.get("customer_id"), sources) if stamp is not None else None
+    key = (stamp, ledger.get("customer_id"), ledger.get("version"), sources) if stamp is not None else None
     flight: Future | None = None
     owner = False
     if key is not None:

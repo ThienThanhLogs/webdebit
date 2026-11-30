@@ -302,6 +302,54 @@ class ApiWiringTests(unittest.TestCase):
             self.get(runner, "/api/v7/ledger?customer=7")
             self.assertEqual(again.call_count, 1)
 
+    def test_a_write_between_the_ledger_read_and_the_projection_is_not_kept(self):
+        class Writing(Runner):
+            """Máy khác ghi xong ngay sau khi lượt GET này đọc xong sổ, trước khi chiếu."""
+
+            def run(self, function, payload, actor):
+                body = super().run(function, payload, actor)
+                if function == "get_ledger" and self.version == 1:
+                    self.stamp, self.version = STAMP_B, 2
+                return body
+
+        def project(_runner, ledger, _actor):
+            return {**ledger, **{name: {"from": ledger["version"]} for name, _, _ in v7_api_sheet.PROJECTION_PARTS}}
+
+        runner = Writing()
+        # Nhịp dùng chung dấu để 0: lượt sau thấy ngay dấu mới, như khi hai lượt cách nhau quá một nhịp.
+        with patch.object(api, "READS", v7_read_cache.ReadCache(stamp_reuse_s=0)), \
+                patch.object(v7_api_sheet, "ledger_projections", side_effect=project), \
+                patch.object(v7_api_sheet, "projection_sources", return_value=(("snap", 1),)):
+            bodies = [self.get(runner, "/api/v7/ledger?customer=7")[1] for _ in range(3)]
+        self.assertEqual([(body["version"], body["sheet_prices"]["from"]) for body in bodies], [(1, 1), (2, 2), (2, 2)])
+
+    def test_a_newer_ledger_never_gets_the_projection_of_an_older_one(self):
+        runner = Runner()
+
+        def project(_runner, ledger, _actor):
+            return {**ledger, **{name: {"from": ledger["version"]} for name, _, _ in v7_api_sheet.PROJECTION_PARTS}}
+
+        stamp = f"{runner.day}:{runner.stamp}"
+        with patch.object(v7_api_sheet, "ledger_projections", side_effect=project), \
+                patch.object(v7_api_sheet, "projection_sources", return_value=(("snap", 1),)):
+            reads = v7_read_cache.ReadCache()
+            first = v7_api_sheet.attach_projections(runner, {"customer_id": 7, "version": 1}, "fake", reads, stamp)
+            # Dấu lấy trước lệnh ghi, sổ đọc sau lệnh ghi: phiên bản sổ mới hơn thì phải chiếu lại.
+            second = v7_api_sheet.attach_projections(runner, {"customer_id": 7, "version": 2}, "fake", reads, stamp)
+        self.assertEqual((first["sheet_prices"]["from"], second["sheet_prices"]["from"]), (1, 2))
+
+    def test_projection_is_redone_when_the_insurance_index_becomes_complete(self):
+        runner = Runner()
+        parts = {name: {"n": 1} for name, _, _ in v7_api_sheet.PROJECTION_PARTS}
+        with patch.object(v7_api_sheet, "ledger_projections", side_effect=lambda r, ledger, actor: {**ledger, **parts}) as project, \
+                patch.object(v7_api_sheet, "INSURANCE_INDEX", v7_api_sheet.ContainerIndex()):
+            self.get(runner, "/api/v7/ledger?customer=7")
+            self.get(runner, "/api/v7/ledger?customer=7")
+            self.assertEqual(project.call_count, 1)
+            v7_api_sheet.INSURANCE_INDEX.complete = True   # hộp việc vừa đọc đủ mọi sổ: khớp theo container tính được
+            self.get(runner, "/api/v7/ledger?customer=7")
+            self.assertEqual(project.call_count, 2)
+
     def test_a_write_drops_the_reused_stamp(self):
         runner = Runner()
         self.get(runner, "/api/v7/dashboard")

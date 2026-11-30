@@ -504,8 +504,12 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         return status, body
     else:
         function, payload = validate_get(parts.path, parts.query)
-    # HIEU-NANG-01: GET đọc nặng qua bộ nhớ theo dấu dữ liệu (dấu mới mỗi lượt: đọc ngay sau ghi thấy bản mới); POST đi thẳng.
+    # HIEU-NANG-01: GET đọc nặng qua bộ nhớ theo dấu dữ liệu (các GET trong một nhịp ngắn dùng chung dấu, lệnh ghi của API bỏ
+    # dấu đó nên đọc ngay sau ghi thấy bản mới); POST đi thẳng.
+    stamp = None
     if method == "GET":
+        if function == "get_ledger" and not book_only(method, parts.path, parts.query):
+            stamp = READS.current_stamp(runner, actor)   # trước khi đọc sổ: bộ nhớ chiếu khóa theo dấu này (attach_projections)
         result = READS.run(runner, function, payload, actor)
     else:
         try:
@@ -522,7 +526,7 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         if book_only(method, parts.path, parts.query):
             result = public_ledger(result)
         else:
-            result = public_ledger(v7_api_sheet.attach_projections(runner, result, actor, READS))
+            result = public_ledger(v7_api_sheet.attach_projections(runner, result, actor, READS, stamp))
     if function in ("get_ledger_events", "get_activity"):
         result = with_actor_names(result)
     if function == "list_offset_sources":

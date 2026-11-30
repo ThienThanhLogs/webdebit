@@ -2541,7 +2541,7 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
   // NHAP-NHANH-01: onPatched nhận bản sổ đã vá (ô vừa gõ) hay bản đọc lại trong lúc hàng đợi ghi nền chạy — trang vẽ khi rảnh,
   // không thay #app lúc đang gõ; thiếu thì vẽ bằng onSnapshot. onSaving: hàng đợi bắt đầu/xong (dòng "Đang lưu…" đầu sổ).
   function create({ customerId, fetcher = fetch, key = () => crypto.randomUUID(), onSnapshot = () => {}, onRedraw = null, onNotice = () => {},
-    onPatched = null, onSaving = () => {}, onUnchanged = () => {} }) {
+    onPatched = null, onSaving = () => {}, onUnchanged = () => {}, isBusy = () => false }) {
     let snapshot = null;
     let pending = null;
     let outcome = null;
@@ -2566,8 +2566,10 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
     // đang giữ cũng không cài. Lần đọc bị bỏ vẫn trả về (bản sổ đang giữ) để người chờ không treo, và không vẽ lại.
     let readStarted = 0, readInstalled = 0, seenRaw = null;
     // Phần chiếu không phải số dư. Lượt `book` giữ màu đang có cho tới lượt đọc đầy đủ.
+    // `background` (màu Sheet sau khi ghi, tự cập nhật 60 giây): trong lúc chờ mà người dùng đã gõ, mở câu hỏi hay gửi lệnh
+    // (isBusy) thì bỏ bản này. Không đổi cả bản đang giữ, để lệnh gửi từ màn cũ vẫn mang phiên bản của màn cũ.
     const projectionKeys = ['sheet_sync', 'sheet_prices', 'sheet_receipts', 'ps_fees', 'insurance', 'sheet_road', 'sheet_details', 'booking_missing'];
-    async function readLedger({ gentle = false, book = false, paint = false } = {}) {
+    async function readLedger({ gentle = false, book = false, paint = false, background = false } = {}) {
       const generation = ++readStarted;
       const early = book ? null : prefetched();
       const response = await (early ?? fetcher(`/api/v7/ledger?customer=${encodeURIComponent(customerId)}${book ? '&book=1' : ''}`, { cache: 'no-store' }));
@@ -2575,6 +2577,7 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
       const next = await response.json();
       if (!next || next.customer_id !== customerId || !Number.isSafeInteger(next.version)) throw Error('Dữ liệu sổ không hợp lệ.');
       if (snapshot && (generation < readInstalled || (snapshot.customer_id === next.customer_id && next.version < snapshot.version))) return snapshot;
+      if (background && snapshot && isBusy()) return snapshot;
       readInstalled = generation;
       const banner = typeof document !== 'undefined' && document.querySelector('#demo-banner');
       if (banner) {
@@ -2594,23 +2597,15 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
       if (gentle && onPatched) onPatched(snapshot); else onSnapshot(snapshot);
       return next;
     }
-    // Sau khi ghi: số sổ về trước (`book=1`), màu Sheet/phí/booking về lượt sau. `wait` thì người gọi chờ cả hai.
+    // Sau khi ghi: lệnh chỉ xong khi số sổ đã về và đã vẽ (`book=1`, không chiếu Sheet nên nhanh). Tới lúc đó lệnh khác vẫn bị
+    // chặn, nên màn còn số cũ không gửi thêm được (Enter lần nữa ghi hai dòng điều chỉnh) và ô gõ dở bị vẽ đè không tự ghi.
+    // Màu Sheet, phí và booking đọc sau ở nền. Trả false khi không đọc được số sổ: bản giữ vẫn mang phiên bản cũ.
     let reloading = null;
-    function reloadAfterSave({ gentle = true, wait = false } = {}) {
-      const run = track((async () => {
-        try { await readLedger({ book: true, gentle }); }
-        catch {
-          if (!wait) onNotice('Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.');
-          return false;
-        }
-        try { await readLedger({ gentle }); } catch { /* số sổ đã về; màu Sheet giữ nhịp trước */ }
-        return true;
-      })());
-      reloading = Promise.allSettled([reloading, run]).then(() => {});
-      return wait ? run : undefined;
-    }
-    function adoptVersion(result) {
-      if (snapshot && Number.isSafeInteger(result?.version) && result.version >= snapshot.version) snapshot.version = result.version;
+    async function reloadAfterSave({ gentle = false } = {}) {
+      try { await readLedger({ book: true, gentle }); } catch { return false; }
+      const rest = track(readLedger({ background: true }).catch(() => { /* số sổ đã về; màu Sheet giữ nhịp trước */ }));
+      reloading = Promise.allSettled([reloading, rest]).then(() => {});
+      return true;
     }
     // MO-SO-NHANH-02: Lịch sử của sổ đọc riêng khi mở khung; không đụng bản sổ đang giữ, không cần lệnh đang chờ.
     async function readEvents() {
@@ -2656,11 +2651,13 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
           return result;
         }
         outcome = remember(sentKey, { status: 'saved', result });
-        adoptVersion(result);
+        // Vẽ ngay (không chờ rảnh): dòng hỏi vừa xong phải đóng. Ô đang gõ thuộc hàng đợi, không đi lối này.
+        const readBack = await reloadAfterSave();
+        // Lệnh khác bị từ chối trong lúc đọc lại sổ đã xóa kết quả dùng chung: gán lại cho đúng lệnh này trước khi nó trả về.
+        outcome = settled.get(sentKey);
         pending = null;
-        onNotice(result.duplicate_reference ? 'Đã lưu. Tham chiếu trùng với phiếu khác trong sổ.' : 'Đã lưu.');
-        // Khung đóng theo kết quả lệnh. Vẽ lại ngay (không chờ rảnh): dòng hỏi vừa xong phải đóng. Ô đang gõ thuộc hàng đợi, không đi lối này.
-        reloadAfterSave({ gentle: false });
+        onNotice(!readBack ? 'Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.'
+          : result.duplicate_reference ? 'Đã lưu. Tham chiếu trùng với phiếu khác trong sổ.' : 'Đã lưu.');
       } catch {
         outcome = { status: 'unknown' };
         onNotice(unknown);
@@ -2772,8 +2769,7 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
             }
           }
         }
-        let readBack;
-        try { readBack = await reloadAfterSave({ gentle: true, wait: true }); } catch { readBack = false; }
+        const readBack = await reloadAfterSave({ gentle: true });
         if (run.index < run.items.length) continue;   // gõ thêm trong lúc đọc lại: ghi nốt rồi đọc lại lần nữa
         queue = null;
         outcome = { status: 'saved' };
@@ -2813,12 +2809,11 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
         }
         run.version = result.version; run.index += 1; pending = null;
       }
-      // Lệnh cuối đã có version: lệnh sau dùng số đó, không chờ sổ về. Sổ và màu Sheet cập nhật phía sau.
-      adoptVersion({ version: run.version });
+      // Chuỗi còn giữ (đang chạy) tới khi số sổ về: lệnh khác gửi vào lúc đó vẫn bị chặn, không đọc nhầm kết quả.
+      const readBack = await reloadAfterSave();
       series = null;
       outcome = { status: 'saved', done: total, total };
-      reloadAfterSave({ gentle: false });
-      return { notice: `Đã ghi ${total} ${run.noun}.` };
+      return { notice: readBack ? `Đã ghi ${total} ${run.noun}.` : `Đã ghi ${total} ${run.noun} nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.` };
     }
     // `what`: chữ trong câu báo ("phiếu" cho dán phiếu thu, PHIEU-WEB-01 mục 3); không truyền thì "giá" hay "ô phụ phí" theo lệnh.
     async function submitSeries(action, list, what) {
@@ -4379,8 +4374,6 @@ globalThis.LichSuCau = (() => {
           box.textContent = '';
           try {
             const outcome = await api.submitOffset('offsetDate', { other_version: otherLedger.version, offset_pair_id: pair, date });
-            // Sổ vẽ lại ở phía sau. Hiện ngày mới ngay, kẻo ô còn câu "không được sau hôm nay" của lần gõ trước.
-            if (outcome?.status === 'saved' && cellEl.isConnected) cellEl.textContent = dateText(date);
             afterOffset(outcome, box, () => showNotice(`Đã đổi ngày cấn trừ ${pid} sang ${dateText(date)} ở cả hai sổ.`));
           } catch (error) { box.textContent = CongNoNet.messageOf(error); }
         });
@@ -4586,7 +4579,6 @@ globalThis.LichSuCau = (() => {
           : await submit('legacyEdit', { legacy_row_id: Number(id), field, value });
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
         if (result?.message) { state = 'editing'; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
-        await api.settle();
         state = 'done';
         // Sau khi lưu, sổ đã tải lại: báo những gì người dùng không thấy ngay trên dòng đang sửa.
         const after = findRow(kind, id);
@@ -13304,7 +13296,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       // CHO-GHI-01: nhịp vẽ này tính vào việc đang chạy (live.idle) để test chờ tới khi sổ đã vẽ bản đọc lại; đang gõ thì
       // paintWhenFree tự hẹn lần sau, không giữ idle chờ.
       onPatched: data => { snapshot = data; live.track(new Promise(done => { setTimeout(() => { try { paintWhenFree(); } finally { done(); } }); })); },
-      onSaving: paintStatus });
+      onSaving: paintStatus,
+      isBusy: () => busy() });   // lượt đọc ở nền về lúc người dùng đang gõ hay đang mở câu hỏi thì bỏ (busy ở dưới)
     const moneyText = (value, nullable = false) => {
       if (nullable && !value.trim()) return null;
       let number;
@@ -13349,7 +13342,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     };
     root.addEventListener('click', event => { if (event.target.closest('.load-retry')) firstRead(); });
     firstRead();
-    // Đang nhập hoặc đang mở chi tiết thì không tự cập nhật (vẽ lại sẽ xóa ô đang gõ hoặc đóng khung đang xem).
+    // Đang nhập hoặc đang mở chi tiết thì không tự cập nhật (vẽ lại sẽ xóa ô đang gõ hoặc đóng khung đang xem), kể cả khi
+    // người dùng bắt đầu gõ lúc lượt đọc đã gửi đi: vẽ đè lúc đó làm ô mất tiêu điểm và tự ghi số gõ dở.
     const BUSY_OPEN = 'input:focus,textarea:focus,select:focus,.offset-backdrop,.sheet-detail,.review-prompt,.month-adjustment-input,'
       + '.void-prompt,.move-ask,.delete-prompt,.lock-ask,.price-panel,.history-panel:not([hidden]),'
       // Menu "Cài đặt ▾" đang mở: vẽ lại (đổi cỡ màn…) đóng mất menu giữa lúc người dùng chọn mục.
@@ -13381,7 +13375,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
         return;
       }
       refreshing = true;
-      try { await api.read(manual ? { paint: true } : undefined); } catch { showNotice('Không tải được sổ mới. Thử lại.'); }
+      try { await api.read(manual ? { paint: true } : { background: true }); } catch { showNotice('Không tải được sổ mới. Thử lại.'); }
       finally { refreshing = false; }
       if (manual) await sheetRefresh?.trigger();
       else await sheetRefresh?.load();
