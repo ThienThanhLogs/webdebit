@@ -586,6 +586,12 @@
     // NHAP-NHANH-01: bản sổ vá ngay sau khi gõ và bản đọc lại của hàng đợi ghi nền vẽ khi rảnh (không đang gõ, không đang nhấn
     // chuột), để không thay #app giữa lúc mở ô kế tiếp; ô vừa lưu đã đổi chữ tại chỗ (so-khach-v7-edit-ui.js).
     const api = live.create({ customerId, onSnapshot: renderSnapshot, onRedraw: () => redrawWhenFree(), onNotice: showNotice,
+      onUnchanged: () => {
+        const updated = document.querySelector('#updated-at');
+        const time = new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+        if (updated?.id === 'updated-at') updated.textContent = `Cập nhật ${time} · tự tải mỗi 60 giây`;
+        sheetRefresh?.paint();
+      },
       // Hoãn một nhịp: Tab/Enter đang dời tiêu điểm sang ô kế, vẽ sau khi tiêu điểm đã tới để giữ đúng ô đó.
       // CHO-GHI-01: nhịp vẽ này tính vào việc đang chạy (live.idle) để test chờ tới khi sổ đã vẽ bản đọc lại; đang gõ thì
       // paintWhenFree tự hẹn lần sau, không giữ idle chờ.
@@ -667,7 +673,7 @@
         return;
       }
       refreshing = true;
-      try { await api.read(); } catch { showNotice('Không tải được sổ mới. Thử lại.'); }
+      try { await api.read(manual ? { paint: true } : undefined); } catch { showNotice('Không tải được sổ mới. Thử lại.'); }
       finally { refreshing = false; }
       if (manual) await sheetRefresh?.trigger();
       else await sheetRefresh?.load();

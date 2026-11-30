@@ -14,7 +14,8 @@
   let step = 'form';     // 'form' | 'review' | 'paste'
   let review = null;     // { date, method, amount, reference } đã kiểm, chờ bấm Ghi phiếu
   let saving = false;
-  let lastSaved = null;  // { pid, date, amount, duplicate, imageText } cho băng kết quả
+  let lastSaved = null;  // { pid, date, amount, duplicate, imageText, allocations, untilBook } cho băng kết quả
+  let highlightPid = null;
   const drawer = typeof document.createElement === 'function' ? document.createElement('aside') : null;
   if (drawer) {
     drawer.className = 'entry-drawer';
@@ -386,16 +387,24 @@
     const imageText = pid ? await ctx.afterReceiptSaved?.(KEY, pid) ?? '' : '';
     resetForm();
     drawer.hidden = true;
-    lastSaved = { pid, date: sent.date, amount: sent.amount, duplicate: Boolean(result?.duplicate_reference), imageText };
+    highlightPid = pid;
+    lastSaved = { pid, date: sent.date, amount: sent.amount, duplicate: Boolean(result?.duplicate_reference), imageText,
+      allocations: Array.isArray(result?.allocations) ? result.allocations : [], untilBook: true };
     showNotice('');   // băng kết quả thay câu "Đã lưu."
-    if (!ctx.showMonth(monthKey(sent.date))) paintStrip();
-    const row = pid ? root.querySelector(`td.receipt[data-pid="${CSS.escape(pid)}"][data-field="date"]`)?.closest('tr') : null;
-    if (row) {
-      row.classList.add('just-saved');
-      row.scrollIntoView({ block: 'center' });
-      setTimeout(() => row.classList.remove('just-saved'), 3000);
-    }
+    ctx.showMonth(monthKey(sent.date));
+    paintStrip();
+    markJustSaved();
     root.querySelector('.entry-open')?.focus({ preventScroll: true });
+  }
+  // Dòng phiếu chỉ có sau khi sổ về. Tô một lần khi dòng xuất hiện.
+  function markJustSaved() {
+    if (!highlightPid || typeof root.querySelector !== 'function') return;
+    const row = root.querySelector(`td.receipt[data-pid="${CSS.escape(highlightPid)}"][data-field="date"]`)?.closest('tr');
+    if (!row) return;
+    highlightPid = null;
+    row.classList.add('just-saved');
+    row.scrollIntoView({ block: 'center' });
+    setTimeout(() => row.classList.remove('just-saved'), 3000);
   }
 
   // Băng kết quả ngay dưới đầu sổ: phần trừ nợ lấy từ phiếu trong sổ vừa tải (đúng số server); phiếu đã hủy thì băng tự tắt.
@@ -403,8 +412,11 @@
     root.querySelector('.saved-strip')?.remove();
     if (!lastSaved || typeof root.querySelector !== 'function') return;
     const receipt = (ctx.snapshot?.receipts ?? []).find(row => row.pid === lastSaved.pid);
-    if (lastSaved.pid && (!receipt || receipt.voided_by_event != null)) { lastSaved = null; return; }
-    const lines = (receipt?.allocations ?? []).filter(line => line.superseded_by_event == null);
+    if (receipt?.voided_by_event != null) { lastSaved = null; return; }
+    // Phiếu chưa có trong sổ: băng dùng phần trừ nợ của chính lệnh ghi. Sổ về rồi mà không thấy phiếu thì tắt băng.
+    if (!receipt && !lastSaved.untilBook) { lastSaved = null; return; }
+    if (receipt) lastSaved.untilBook = false;
+    const lines = (receipt ? receipt.allocations ?? [] : lastSaved.allocations ?? []).filter(line => line.superseded_by_event == null);
     const debt = lines.filter(line => line.kind !== 'advance').map(line => `T${monthLabel(monthKey(line.month))} ${fmt(line.amount_vnd)}`);
     const advance = lines.filter(line => line.kind === 'advance').map(line => `ứng trước ${fmt(line.amount_vnd)}`);
     const text = [`Đã ghi phiếu${lastSaved.pid ? ` ${lastSaved.pid}` : ''}`, `${fmt(lastSaved.amount)} đ`, `ngày ${dateText(lastSaved.date)}`,
@@ -546,7 +558,7 @@
     note.hidden = false;
     $('.receipt-amount').focus();
   }
-  function entryAfterRender() { paintStrip(); paintImages(); if (fromThuChi) openFromThuChi(); }
+  function entryAfterRender() { paintStrip(); markJustSaved(); paintImages(); if (fromThuChi) openFromThuChi(); }
   // Ảnh dán khi không đứng ở ô nhập nào: vào khung Ghi phiếu thu (mở khung nếu đang đóng); sổ chưa ghi được thì null.
   function entryImageKey() {
     if (!active() || !drawer) return null;

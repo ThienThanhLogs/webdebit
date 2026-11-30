@@ -359,7 +359,7 @@ test('Trang chọn khách: tên trùng ở hai nhóm giữ mặt hàng trên dò
 test('Đang tải sổ: không hiện băng tìm khách và dải cập nhật kiểu cũ', async () => withPage(async ({ page }) => {
   const url = page.url();
   // Giữ file JS chính và GET sổ (cả GET đọc sớm ở đầu <head>) cho tới khi test thả từng cái.
-  const script = '**/so-khach-v7-ui.js', ledger = /\/api\/v7\/ledger\?/;
+  const script = '**/so-khach-v7-pack.js', ledger = /\/api\/v7\/ledger\?/;
   const held = { script: [], ledger: [] };
   await page.route(script, route => (held.script ? held.script.push(route) : route.continue()));
   await page.route(ledger, route => (held.ledger ? held.ledger.push(route) : route.continue()));
@@ -374,7 +374,7 @@ test('Đang tải sổ: không hiện băng tìm khách và dải cập nhật k
   }));
   try {
     await page.goto(url, { waitUntil: 'commit' });
-    await page.waitForFunction(() => document.querySelector('#app') && document.styleSheets.length >= 10);
+    await page.waitForFunction(() => document.querySelector('#app') && document.styleSheets.length >= 1);
     assert.deepEqual(await visible(), [], 'JS chưa tải: không có băng cũ');
     await release('script');
     await page.locator('#app > p[role="status"]').waitFor();

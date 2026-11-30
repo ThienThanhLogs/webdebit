@@ -71,7 +71,7 @@
     if (target.matches('.receipt-reload')) {
       view = null;
       approval = null;
-      await api.read().catch(() => showNotice('Không tải được sổ mới. Thử lại.'));
+      await api.read({ paint: true }).catch(() => showNotice('Không tải được sổ mới. Thử lại.'));
       return;
     }
     // Ghi cả lô: giữ nguyên khóa khi chưa rõ kết quả để bấm lại không ghi trùng.
