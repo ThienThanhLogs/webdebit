@@ -240,6 +240,14 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(one(["COMPANY NAME: BRANCH 5 - THU CO", "BANK NAME: NH GIA K", "ACCOUNT NAME: CHI NHANH 5 - CONG TY THU",
                               "ACCOUNT NUMBER: 31000002"]), [("CHI NHANH 5 - CONG TY THU", "NH GIA K", "31000002")])
         self.assertEqual(one(["ACC NAME: THU L", "STK: 31000003", "Ngân hàng Giả L"]), [("THU L", "Ngân hàng Giả L", "31000003")])
+        # Tên ngân hàng ngắt hai dòng: dòng trên bỏ dở thì ghép dòng dưới.
+        self.assertEqual(one(["Bank Name: NH GIA P JOINT STOCK COMMERCIAL", "BANK FOR GIA TRADE", "Account Number: 31000006"]),
+                         [("THU CO", "NH GIA P JOINT STOCK COMMERCIAL BANK FOR GIA TRADE", "31000006")])
+        self.assertEqual(one(["BANK: NH GIA Q COMMERCIAL BANK FOR", "INDUSTRY GIA – CHI NHANH Q.", "Account Number: 31000007"]),
+                         [("THU CO", "NH GIA Q COMMERCIAL BANK FOR INDUSTRY GIA – CHI NHANH Q.", "31000007")])
+        # Dòng trên bỏ dở nhưng dòng dưới là trường khác thì không ghép.
+        self.assertEqual(one(["BANK: NH GIA R JOINT STOCK", "SWIFT CODE: GIARVNVX", "Account Number: 31000008"]),
+                         [("THU CO", "NH GIA R JOINT STOCK", "31000008")])
         self.assertEqual(one(["BANK: NH GIA M", "BANK TELEPHONE NUMBER: (8400) 31 000 004"]), [])
         # Loại tiền viết trước số tài khoản không phải một phần của số (nút Chép và debit note lấy đúng số).
         for value in ("(USD) 3100 0005", "USD 3100 0005", "3100 0005 (USD)"):
