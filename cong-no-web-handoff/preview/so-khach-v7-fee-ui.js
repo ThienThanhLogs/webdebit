@@ -74,19 +74,21 @@
   function confirmRecount(items) {
     const changing = items.filter(item => item.info.countedDiffers);
     if (!changing.length) return Promise.resolve(true);
+    const rows = changing.map(({ info, change }) => recountItem(info, model.recountPreview(info.counted, info.unitPrice, info.lines, change))).join('');
+    return ask(`<h2>Thành tiền sẽ đổi</h2>
+      <p>${changing.length > 1 ? `${changing.length} dòng có` : 'Dòng này có'} Thành tiền khác đơn giá + phụ phí. Sau lệnh này Thành tiền tính lại = đơn giá + các khoản phụ phí:</p>
+      <ul>${rows}</ul><p class="fee-muted">Số dư đầu không đổi; phần chênh ghi ở Lịch sử.</p>`, 'Ghi', '.fee-yes');
+  }
+  const recountItem = (info, preview) => `<li><b>${escape(info.what)}</b>: Thành tiền đang là <b>${model.formatVnd(preview.beforeVnd)}</b> → <b>${model.formatVnd(preview.afterVnd)}</b>
+    (${preview.deltaVnd >= 0n ? '+' : ''}${model.formatVnd(preview.deltaVnd)})</li>`;
+  // Hộp hỏi một câu: trả true khi bấm nút ghi; Thôi, Esc hoặc bấm ra nền là false.
+  function ask(body, yes, focus) {
     return new Promise(resolve => {
-      const rows = changing.map(({ info, change }) => {
-        const preview = model.recountPreview(info.counted, info.unitPrice, info.lines, change);
-        return `<li><b>${escape(info.what)}</b>: Thành tiền đang là <b>${model.formatVnd(preview.beforeVnd)}</b> → <b>${model.formatVnd(preview.afterVnd)}</b>
-          (${preview.deltaVnd >= 0n ? '+' : ''}${model.formatVnd(preview.deltaVnd)})</li>`;
-      }).join('');
-      confirmEl.innerHTML = `<div class="fee-confirm-box"><h2>Thành tiền sẽ đổi</h2>
-        <p>${changing.length > 1 ? `${changing.length} dòng có` : 'Dòng này có'} Thành tiền khác đơn giá + phụ phí. Sau lệnh này Thành tiền tính lại = đơn giá + các khoản phụ phí:</p>
-        <ul>${rows}</ul><p class="fee-muted">Số dư đầu không đổi; phần chênh ghi ở Lịch sử.</p>
-        <div class="fee-actions"><button type="button" class="fee-no">Thôi</button><button type="button" class="fee-yes">Ghi</button></div></div>`;
+      confirmEl.innerHTML = `<div class="fee-confirm-box">${body}
+        <div class="fee-actions"><button type="button" class="fee-no">Thôi</button><button type="button" class="fee-yes">${yes}</button></div></div>`;
       confirmEl.hidden = false;
-      // Đặt con trỏ sau một nhịp: phím Enter vừa lưu ô không được bấm luôn nút Ghi.
-      setTimeout(() => confirmEl.querySelector('.fee-yes')?.focus(), 0);
+      // Đặt con trỏ sau một nhịp: phím Enter vừa lưu ô không được bấm luôn nút ghi.
+      setTimeout(() => confirmEl.querySelector(focus)?.focus(), 0);
       const close = answer => { confirmEl.hidden = true; confirmEl.innerHTML = ''; confirmEl.onclick = null; confirmEl.onkeydown = null; resolve(answer); };
       confirmEl.onclick = event => {
         if (event.target.closest('.fee-yes')) close(true);
@@ -96,8 +98,10 @@
     });
   }
 
+  const waitText = 'Lệnh trước đang lưu. Đợi một chút rồi làm lại.';
   // Gửi một lệnh sổ; trả '' khi đã lưu, thông báo lỗi khi không.
   async function send(action, fields) {
+    if (api.sending?.()) return waitText;   // gửi lúc này bị từ chối ngay, chưa tới máy chủ: đừng báo "Chưa lưu được"
     const result = await submit(action, fields);
     const outcome = api.lastOutcome();
     if (outcome?.status === 'saved') return '';
@@ -140,6 +144,70 @@
     });
   }
 
+  // ---- Xóa khoản: mất ngay trên sổ, lệnh đi lần lượt ở nền như ô cột riêng (NHAP-NHANH-01) ----
+  // Trước 30/11/2026 mỗi lần xóa chờ gửi lệnh rồi đọc lại cả sổ (vài giây), bấm xóa tiếp trong lúc đó thì không gửi được.
+  // Trả '' khi đã xếp hàng; máy chủ từ chối thì hàng đợi báo khoản nào chưa xóa và đọc lại sổ.
+  function queueVoids(items) {
+    if (api.sending?.()) return waitText;
+    try {
+      for (const { info, line } of items) {
+        const fields = { fee_line_id: Number(line.id) };
+        api.quick('feeVoid', fields, { patch: data => model.patchLedger(data, 'feeVoid', fields), label: `lệnh xóa ${ctx.feeTypeName(line.fee_type_id)} của ${info.what}` });
+      }
+    } catch (problem) { return problem.message; }
+    return '';
+  }
+  // Delete/Backspace như Sheet: vùng ô đã chọn (CHEP-O-01) hoặc ô phụ phí đang đứng. Ô cột riêng gồm các khoản loại đó, ô Khác
+  // gồm mọi khoản không có cột riêng đang hiện (như model.feeCells). Xóa tiền nên luôn hỏi một câu, tiêu điểm ở Thôi.
+  async function deleteCells(cells) {
+    if (cells.some(td => !td.matches('td.fee'))) { showNotice('Phím Delete chỉ xóa khoản phụ phí. Chọn vùng chỉ gồm ô phụ phí.'); return; }
+    const items = [], blocked = new Map();
+    let saving = false;
+    for (const td of cells) {
+      const info = td.dataset.feeTarget && findTarget(td.dataset.feeTarget);
+      if (!info) continue;
+      const own = td.dataset.feeType, shown = ctx.shownFeeIds.map(Number);
+      const lines = info.lines.filter(line => own === undefined ? !shown.includes(Number(line.fee_type_id)) : Number(line.fee_type_id) === Number(own));
+      if (!lines.length) continue;
+      if (info.blocked) blocked.set(info.target, info.blocked);
+      else if (lines.some(line => line.id == null)) saving = true;   // khoản vừa gõ, máy chủ chưa trả id
+      else items.push(...lines.map(line => ({ info, line })));
+    }
+    if (saving) { showNotice('Ô vừa sửa còn đang lưu. Đợi lưu xong rồi xóa.'); return; }
+    if (!items.length) { if (blocked.size) showNotice([...blocked.values()][0]); return; }
+    const spot = ctx.markOf(cells[0]);
+    const rows = [...new Map(items.map(item => [item.info.target, item.info])).values()];   // một dòng sổ có thể chọn nhiều ô
+    const list = items.map(({ info, line }) => `<li><b>${escape(info.what)}</b> · ${escape(ctx.feeTypeName(line.fee_type_id))} ${vndText(line.amount_vnd)}</li>`).join('');
+    const recount = rows.filter(info => info.countedDiffers).map(info => {
+      const kept = info.lines.filter(line => !items.some(item => item.line.id === line.id));
+      return recountItem(info, model.recountPreview(info.counted, info.unitPrice, kept, {}));
+    }).join('');
+    const total = model.feeCells(items.map(item => item.line), []).totalVnd;
+    const yes = await ask(`<h2>Xóa ${items.length} khoản phụ phí?</h2>
+      <p>${rows.length} dòng, tổng <b>${model.formatVnd(total)}</b>. Lịch sử vẫn ghi.</p><ul class="fee-voidlist">${list}</ul>
+      ${recount ? `<p>Thành tiền tính lại = đơn giá + các khoản còn lại:</p><ul>${recount}</ul>` : ''}
+      ${blocked.size ? `<p class="fee-info">${blocked.size} dòng không xóa được: ${escape([...new Set(blocked.values())].join(' '))}</p>` : ''}`,
+    `Xóa ${items.length} khoản`, '.fee-no');
+    ctx.findMark(spot)?.focus();
+    if (!yes) return;
+    const error = queueVoids(items);
+    if (error) showNotice(error);
+  }
+  document.addEventListener('keydown', event => {
+    if ((event.key !== 'Delete' && event.key !== 'Backspace') || event.defaultPrevented || event.repeat) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || !confirmEl.hidden) return;
+    if (event.target.matches?.('input:not([type="checkbox"]),select,textarea')) return;   // đang gõ: phím thuộc ô nhập
+    if (event.target !== document.body && !root.contains(event.target)) return;   // khung, hộp ngoài sổ: không đụng
+    let cells = [...(root.querySelectorAll?.('table.trip-list td.cell-range') ?? [])];
+    if (!cells.length) {
+      const here = event.target.closest?.('table.trip-list td.fee');
+      if (!here) return;
+      cells = [here];
+    }
+    event.preventDefault();
+    deleteCells(cells);
+  });
+
   // ---- Khung Chi tiết phụ phí ----
   function drawerHtml() {
     if (drawer.batch) {
@@ -153,7 +221,7 @@
       const type = typeOf(line.fee_type_id);
       const tags = (ctx.feeColumnIds.includes(Number(line.fee_type_id)) ? '<span class="fee-tag">cột riêng</span>' : '')
         + (type?.kind === 'pass_through' ? '<span class="fee-tag pass">chi hộ</span>' : '');
-      if (frozen) return `<tr><td>${escape(type?.name ?? ctx.feeTypeName(line.fee_type_id))}${tags ? `<br>${tags}` : ''}</td><td class="num"><b>${vndText(line.amount_vnd)}</b></td><td>${escape(line.note ?? '')}</td><td></td></tr>`;
+      if (frozen || line.id == null) return `<tr><td>${escape(type?.name ?? ctx.feeTypeName(line.fee_type_id))}${tags ? `<br>${tags}` : ''}</td><td class="num"><b>${vndText(line.amount_vnd)}</b></td><td>${escape(line.note ?? '')}</td><td></td></tr>`;
       const amount = editingLine === line.id
         ? `<input class="fee-line-amount" data-line="${line.id}" inputmode="numeric" value="${vndText(line.amount_vnd)}" aria-label="Số tiền mới">`
         : vndText(line.amount_vnd);
@@ -173,9 +241,12 @@
   // Thành tiền ngay trong khung (khung che cột Thành tiền của sổ): số server, phép tính chỉ để đọc.
   function calcLine(info, total) {
     const amount = info.target.startsWith('trip:') ? info.row.amount_vnd : info.counted;
+    if (info.row.saving) return '<span>Thành tiền</span><b title="Đang lưu, chờ máy chủ tính">…</b>';
     if (amount == null) return '<span>Thành tiền</span><b>chưa tính — thiếu đơn giá</b>';
     if (info.countedDiffers) return `<span>Thành tiền đang là</span><b>${vndText(amount)}</b>`;
-    return `<span>Thành tiền${info.unitPrice != null ? ` = ${vndText(info.unitPrice)} + ${total === null ? '0' : model.formatVnd(total)}` : ''}</span><b>${vndText(amount)}</b>`;
+    // VAT-SO-01: chuyến của sổ cộng VAT thì phép tính có cả số VAT máy chủ trả, cho khớp Thành tiền.
+    const vat = info.row.vat_vnd != null && String(info.row.vat_vnd) !== '0' ? ` + VAT ${vndText(info.row.vat_vnd)}` : '';
+    return `<span>Thành tiền${info.unitPrice != null ? ` = ${vndText(info.unitPrice)} + ${total === null ? '0' : model.formatVnd(total)}${vat}` : ''}</span><b>${vndText(amount)}</b>`;
   }
   function addForm(label) {
     const other = types().find(type => type.system_key === 'other');
@@ -206,7 +277,7 @@
   }
   const lineOf = id => findTarget(drawer.target)?.lines.find(line => line.id === Number(id));
 
-  drawerEl.addEventListener('click', event => {
+  drawerEl.addEventListener('click', async event => {
     if (event.target.closest('.fee-close')) { closeDrawer(); return; }
     const amount = event.target.closest('.fee-amt');
     if (amount && !amount.querySelector('input')) {
@@ -215,8 +286,12 @@
     }
     const remove = event.target.closest('.fee-del');
     if (remove) {
-      const info = findTarget(drawer.target);
-      drawerCommand('feeVoid', { fee_line_id: Number(remove.dataset.line) }, [{ info, change: { void: { lineId: remove.dataset.line } } }]);
+      const info = findTarget(drawer.target), line = lineOf(remove.dataset.line);
+      if (!line || !await confirmRecount([{ info, change: { void: { lineId: line.id } } }])) return;
+      drawerError = queueVoids([{ info, line }]);
+      editingLine = null;
+      renderDrawer();
+      drawerEl.querySelector('.fee-close')?.focus();
     }
   });
   drawerEl.addEventListener('change', event => {

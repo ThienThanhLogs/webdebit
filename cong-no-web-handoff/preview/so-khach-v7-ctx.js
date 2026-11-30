@@ -49,7 +49,7 @@ const SoKhachV7Ctx = (() => {
     feeTypeName: ['core', 'hàm', 'contact edit fee history ps trips', 'mã loại phụ phí → tên'],
     feeTypes: ['core+fee', 'đọc/ghi', 'debit edit fee vat', 'danh mục loại phụ phí (fee nạp)'],
     feeColumnIds: ['core', 'đọc', 'contact debit fee', 'loại phụ phí có cột riêng của sổ, theo bản GET đang vẽ'],
-    shownFeeIds: ['core', 'đọc', 'month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
+    shownFeeIds: ['core', 'đọc', 'fee month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
     feeEmpty: ['core', 'đọc', 'month', 'số cột riêng trống cả tháng đang xem (SO-GON-07)'],
     feeShowAll: ['core', 'đọc', 'month', 'đang hiện cả cột phí trống: tháng mở, hoặc đã bấm nút (SO-GON-07 sửa đổi 25/11/2026)'],
     toggleFeeColumns: ['core', 'hàm', 'month', 'đổi tạm hiện/ẩn cột phí trống của tháng đang xem rồi vẽ lại (SO-GON-07)'],

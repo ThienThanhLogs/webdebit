@@ -823,6 +823,14 @@ test('NHAP-NHANH-01: patchLedger vá đúng dòng, không đổi bản gốc; ch
   const cleared = model.patchLedger(ledger, 'feeSet', { target: { legacy_row_id: 21 }, fee_type_id: 2, amount_vnd: null });
   assert.deepEqual([cleared.legacy_rows[0].fee_lines, cleared.legacy_rows[0].saving], [[], true]);
 
+  // Xóa một khoản: chỉ khoản đó mất ở đúng chuyến (hay dòng sổ gốc) đang giữ nó; không thấy khoản thì không vá.
+  const voided = model.patchLedger(ledger, 'feeVoid', { fee_line_id: 1 });
+  assert.deepEqual([voided.trips[0].fee_lines.map(line => line.id), voided.trips[0].saving, voided.trips[0].amount_vnd], [[2], true, '50']);
+  const withLegacyFee = { ...ledger, legacy_rows: [{ ...ledger.legacy_rows[0], fee_lines: [{ id: 9, fee_type_id: 2, amount_vnd: '4', note: null }] }] };
+  const legacyVoided = model.patchLedger(withLegacyFee, 'feeVoid', { fee_line_id: 9 });
+  assert.deepEqual([legacyVoided.legacy_rows[0].fee_lines, legacyVoided.legacy_rows[0].saving], [[], true]);
+  assert.equal(model.patchLedger(ledger, 'feeVoid', { fee_line_id: 99 }), null);
+
   assert.deepEqual(model.patchLedger(ledger, 'tripDelete', { trip_id: 12 }).trips.map(row => row.id), [11]);
   assert.deepEqual(model.patchLedger(ledger, 'legacyDelete', { legacy_row_id: 21 }).legacy_rows, []);
 

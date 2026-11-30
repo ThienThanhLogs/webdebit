@@ -35,7 +35,9 @@ Ngày nay, mỗi lần sửa một ô thì web gửi lệnh ghi, **đọc lại 
 - Đổi ngày sang tháng khác (hỏi trước, dòng chuyển tháng).
 - Sửa tiền ở tháng khóa (dòng điều chỉnh có ghi chú).
 - Phụ phí cần xác nhận "Thành tiền sẽ đổi", sau khi người dùng bấm Ghi.
-- Khung Chi tiết phụ phí, dán dòng mới, phiếu thu, cấn trừ.
+- Khung Chi tiết phụ phí (trừ xóa khoản, xem dưới), dán dòng mới, phiếu thu, cấn trừ.
+
+Từ 30/11/2026 **xóa khoản phụ phí** (thùng rác trong khung, hay Delete trên bảng) đi cùng hàng đợi này: khoản mất ngay, Thành tiền hiện "…". Người dùng báo xóa chậm; trước đó mỗi lần xóa chờ gửi lệnh rồi đọc lại cả sổ, bấm xóa tiếp trong lúc đó thì lệnh không được gửi và khung báo "Chưa lưu được".
 
 ## Đối chiếu dữ liệu và code hiện có
 
