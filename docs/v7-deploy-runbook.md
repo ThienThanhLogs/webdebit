@@ -2122,6 +2122,24 @@ Kiểm: backup; áp hai lượt trên bản sao (dấu vân tay không đổi); 
 
 Rollback: `2026-11-30-v7-gom-no-chuyen.rollback.sql` (đưa tám đối tượng về bản trước, bỏ hàm; chạy lại được), rồi release cũ.
 
+## Sổ cộng VAT (VAT-SO-01) — nâng DB đang có (CHƯA CHẠY; chỉ sau 1/12/2026)
+
+Migration `cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so.sql` chạy ngay sau `2026-11-30-v7-gom-no-chuyen.sql`
+([`VAT-SO-01`](decisions/vat-so-01.md), [spec](../specs/v7-so-vat.md)). Thêm bảng `sokhach.customer_vat` (chỉ thêm dòng, trigger
+chặn sửa/xóa), năm hàm VAT không cấp quyền, lệnh `set_customer_vat` (`EXECUTE` cho `sokhach_app`); thay `v_outstanding_month_raw`,
+`adjust_trip`, `reallocate`, `get_ledger` (thêm `vat`, `vat_vnd`), `get_dashboard_debt`, `get_month_customers`,
+`_safety_fingerprints` (phần `customer_vat`), `schema_level` 2026113001. Bảng mới rỗng nên không đổi một đồng nào. Chạy lại được.
+
+Thứ tự: hai migration rồi đổi release ngay. Release mới với DB cũ: mục VAT 8% trong Cài đặt báo lỗi khi lưu (chưa có lệnh), còn
+lại không đổi. Release cũ với DB mới: trường thừa không ai đọc; không được đặt VAT khi release cũ còn chạy (bảng không có cột VAT).
+
+Kiểm: backup; áp hai lượt trên bản sao; tổng từng khách, từng tháng trước/sau bằng nhau (chưa sổ nào có mốc); trên bản sao đặt VAT
+cho một sổ giả lập rồi xem tổng sổ, Tổng quan, debit note khớp; checker có `catalog_manifest` với manifest của commit merge.
+Lưới an toàn có phần mới `customer_vat`: lượt đầu sau triển khai không báo vì bảng rỗng.
+
+Rollback: `2026-11-30-v7-vat-so.rollback.sql` (về bản gom nợ chuyến, bỏ lệnh, hàm và bảng; mốc đã đặt mất theo bảng), rồi release
+cũ.
+
 ## Dấu dữ liệu cho bộ nhớ đọc (HIEU-NANG-01) — nâng DB đang có (ĐÃ CHẠY trên hao 13/11/2026, [nhật ký](deploys/2026-11-13-dau-doc.md))
 
 Migration `cong-no-web-handoff/tools/migrations/2026-11-13-v7-dau-doc.sql` chạy sau `2026-11-13-v7-cot-phu-phi-mac-dinh.sql` ([spec](../specs/hieu-nang-01.md)). Chỉ thêm hàm đọc `get_read_stamp` (md5 của số dòng và tổng xmin mọi bảng `sokhach`, ngày VN) và cấp `EXECUTE` cho `sokhach_app`, `sokhach_reader`; không đổi bảng, hàm có sẵn hay dữ liệu. Chạy lại được.

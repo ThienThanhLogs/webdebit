@@ -74,7 +74,7 @@ DECLARE
       'rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb)',
       'add_fee_type(text,text,text)', 'rename_fee_type(text,bigint,text)',
       'set_fee_type_kind(text,bigint,text)', 'set_fee_type_active(text,bigint,boolean)',
-      'set_book_fee_columns(bigint,bigint,text,jsonb)', 'get_fee_types()',
+      'set_book_fee_columns(bigint,bigint,text,jsonb)', 'set_customer_vat(bigint,bigint,text,date,text)', 'get_fee_types()',
       'attach_receipt_image(bigint,bigint,text,text,text,bytea)', 'remove_receipt_image(bigint,bigint,text,bigint,text)',
       'list_receipt_images(bigint)', 'get_receipt_image(bigint,bigint)', 'find_receipt_image(text)',
       'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',

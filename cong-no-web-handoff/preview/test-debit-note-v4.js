@@ -414,6 +414,26 @@ test('VAT 8% (VAT-DEBIT-01): cột VAT trước Amount, tính trên Unit price h
   assert.ok(!sheet.find('ACCOUNT STATUS'));
 });
 
+test('VAT theo sổ (VAT-SO-01): ô VAT là vat_vnd của sổ, Amount đã gồm VAT không cộng lại, dòng sổ gốc VAT 0, ACCOUNT STATUS in được', () => {
+  // Sổ cộng VAT trên đơn giá: máy chủ trả amount_vnd đã gồm VAT và vat_vnd từng chuyến.
+  const data = ledger();
+  const vat = { 1: '5600000', 2: '6400000', 4: '0' };
+  data.trips = data.trips.map(trip => vat[trip.id] === undefined ? trip
+    : { ...trip, vat_vnd: vat[trip.id], amount_vnd: String(BigInt(trip.amount_vnd) + BigInt(vat[trip.id])) });
+  data.months[0].charges_vnd = String(218300000n + 12000000n);
+  data.months[0].end_of_month_vnd = String(718300000n + 12000000n);
+  const doc = v4.fromLedger(data, '2026-11', { model, feeTypes, feeColumnIds: [2, 1], config,
+    form: { number: 'HTH-2611-001', issueDate: '2026-11-30', customer: { nameEn: 'SAMPLE' }, accountStatus: true, vat: 'book' } });
+  assert.equal(doc.columns.at(-1).code, 'VAT');
+  assert.deepEqual(doc.rows.map(row => [row.container, v4.cellValue(row, 'VAT'), row.amount]), [['ABCU1234560', 0n, 60000000n],
+    ['TGHU2222222', 6400000n, 88400000n], ['TGHU1111111', 5600000n, 80600000n], ['', 0n, 300000n]]);
+  assert.equal(doc.total.cells.VAT, 12000000n);
+  assert.equal(doc.total.amount, 217300000n + 12000000n);
+  assert.equal(doc.showAccount, true);
+  assert.deepEqual(blocks(doc), [], 'phép 1–6 đều đạt: số sổ và chứng từ cùng gồm VAT');
+  assert.match(v4.pageHtml(doc, 'single', doc.rows, 1, 1), /ACCOUNT STATUS/);
+});
+
 test('Số debit note (VAT-DEBIT-01): đuôi là số cuối tên sổ, không có số thì 001', () => {
   assert.equal(model.suggestNumber('HTH', '2026-11', 'DUONG BO KHACH 324'), 'HTH-2611-324');
   assert.equal(model.suggestNumber('HTH', '2026-11', 'KHACH 7 '), 'HTH-2611-007');

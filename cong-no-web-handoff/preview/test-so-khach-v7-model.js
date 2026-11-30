@@ -920,3 +920,25 @@ test('parseReceiptPaste: số nghi nhầm đơn vị cùng luật ô giá; ngày
     `24/11/2026${T}3.000.000${T}${T}UNC 9`].join('\n'), '2026-11-25');
   assert.deepEqual(twin.rows.map(row => row.duplicate), [null, { line: 1, date: '2026-11-20' }, null, { line: 2, date: '2026-11-21' }], 'dòng 4 cách dòng 1 bốn ngày, cách dòng 2 ba ngày');
 });
+
+test('VAT-SO-01: mốc VAT theo tháng, VAT một chuyến như máy chủ (tròn nửa lên, trừ Bảo hiểm), xem trước và tổng cột', () => {
+  const settings = [{ from_month: '2026-11-01', base: 'price' }, { from_month: '2027-01-01', base: 'none' }, { from_month: '2026-11-01', base: 'row' }];
+  assert.deepEqual(['2026-10', '2026-11', '2026-12', '2027-01'].map(key => model.vatAt(settings, key)), [null, 'row', 'row', null]);
+  assert.equal(model.hasVat([{ from_month: '2026-11-01', base: 'none' }]), false);
+  const types = [{ id: 4, name: 'Bảo hiểm', system_key: null }, { id: 9, name: 'Khác', system_key: 'other' }];
+  const trip = extra => ({ status: 'confirmed', container: 'TSTU1000024', unit_price_vnd: '60000007', other_fee_vnd: '140',
+    fee_lines: [{ fee_type_id: 4, amount_vnd: '40' }, { fee_type_id: 9, amount_vnd: '100' }], ...extra });
+  assert.equal(model.tripVat(trip(), 'price', types), 4800001n);   // 4.800.000,56 → 4.800.001
+  assert.equal(model.tripVat(trip(), 'row', types), 4800009n);     // (60.000.007 + 140 − 40 Bảo hiểm) × 8%
+  assert.equal(model.tripVat(trip(), null, types), 0n);
+  assert.equal(model.tripVat(trip({ unit_price_vnd: null }), 'row', types), null);   // chưa có giá: không có nợ, không VAT
+  assert.equal(model.tripVat(trip({ unit_price_vnd: null, container: '', fee_lines: [] }), 'price', types), 0n);   // phí lẻ trên đơn giá
+  assert.equal(model.tripVat(trip({ unit_price_vnd: '0', other_fee_vnd: '-25', fee_lines: [] }), 'row', types), -2n);   // âm đối xứng
+  const ledger = { vat: [], trips: [trip({ id: 1, month: '2026-11-01', vat_vnd: '0' }), trip({ id: 2, month: '2026-10-01', vat_vnd: '0' }),
+    trip({ id: 3, month: '2026-11-01', status: 'pending_review', vat_vnd: null })] };
+  assert.deepEqual(model.vatPreview(ledger, '2026-11', 'price', types),
+    { rows: [{ monthKey: '2026-11', trips: 1, beforeVnd: 0n, afterVnd: 4800001n }], deltaVnd: 4800001n });
+  assert.deepEqual(model.vatPreview(ledger, '2026-11', 'none', types), { rows: [], deltaVnd: 0n });
+  assert.equal(model.vatTotal([{ status: 'confirmed', vat_vnd: '5' }, { status: 'confirmed', vat_vnd: null }, { status: 'rejected', vat_vnd: '9' }]), 5n);
+  assert.equal(model.vatTotal([{ status: 'confirmed', vat_vnd: null }]), null);
+});

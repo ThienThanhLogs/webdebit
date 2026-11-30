@@ -2,8 +2,14 @@
 
 Trạng thái: ĐÃ CHỐT hướng làm theo [`VAT-SO-01`](../docs/decisions/vat-so-01.md) (Claude chọn theo ủy quyền của người
 dùng, 30/11/2026), từ yêu cầu "sổ web cũng cộng VAT" khi chốt [`VAT-DEBIT-01`](../docs/decisions/vat-debit-01.md). Bước 1
-(gom công thức, thiết kế điểm 2) đã code: migration `2026-11-30-v7-gom-no-chuyen.sql`, không đổi số. Bước 2 (VAT) chưa code.
-Triển khai lên `hao` sau ngày 1/12/2026, hai bước cùng một đợt.
+(gom công thức, thiết kế điểm 2) đã code: migration `2026-11-30-v7-gom-no-chuyen.sql`, không đổi số. Bước 2 (VAT) đã code:
+migration `2026-11-30-v7-vat-so.sql`. Triển khai lên `hao` sau ngày 1/12/2026, hai bước cùng một đợt.
+
+Khác thiết kế ban đầu khi code: nợ chuyến = `_trip_amount` (trước thuế, giữ nguyên từ bước 1) + `_trip_vat`, gói trong
+`_trip_total`; mốc lấy qua `_vat_at(sổ, tháng)` trong `LEFT JOIN LATERAL`. Lịch sử dùng loại có sẵn `customer_attr` (trường
+`vat` trước → sau), không thêm loại sự kiện. `adjust_trip` so với Thành tiền đã gồm VAT; sửa theo ô đơn giá/phụ phí của lệnh
+này (chỉ dùng ở tháng khóa, mà tháng khóa đã bị chặn) trả `INVALID_ADJUSTMENT` ở tháng có VAT. Ảnh chụp Lịch sử khi xóa chuyến
+giữ số trước thuế. Việc cần làm vẫn tính trước số tạm khi sửa giá bằng phép không VAT; sổ đọc lại số máy chủ ngay sau đó.
 
 ## Người dùng và luồng
 

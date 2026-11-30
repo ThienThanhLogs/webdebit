@@ -49,7 +49,11 @@
     return `${own}<td class="num fee fee-other" data-field="other_fee_vnd" data-fee-target="${target}" tabindex="0" role="button" `
       + `${count ? `title="Phụ phí khác${count}" ` : ''}aria-label="Chi tiết phụ phí ${escape(what)}${count}">${other}</td>`;
   };
-  const feeEmpty = () => ctx.shownFeeIds.map(() => empty('num fee')).join('') + empty('num fee');
+  const feeEmpty = () => ctx.shownFeeIds.map(() => empty('num fee')).join('') + empty('num fee') + vatEmpty();
+  // VAT-SO-01: ô VAT của chuyến web lấy nguyên vat_vnd của GET; dòng sổ gốc không có VAT (số chốt từ Sheet).
+  function vatEmpty() { return columns.vat() ? empty('num vat') : ''; }
+  const vatCell = trip => !columns.vat() ? '' : trip?.status === 'confirmed' && trip.vat_vnd != null && !trip.saving
+    ? num(fmt(trip.vat_vnd), 'vat') : empty('num vat');
   const feePick = (target, what, editable) => editable
     ? `<input type="checkbox" class="fee-pick" data-fee-target="${target}" aria-label="Chọn ${escape(what)} để thêm phụ phí">` : '';
 
@@ -65,7 +69,7 @@
   const legacyLocked = (trip, cur, t, stt, unitText) => [cell(stt || '–'), cell(cur.container || 'Phí lẻ'),
     infoCell('legacy', trip.id, 'carrier', cur.carrier ?? ''), shipperCell(infoCell('legacy', trip.id, 'shipper', cur.shipper ?? '')),
     cell(curDay(cur, t)), route(infoCell('legacy', trip.id, 'origin', cur.origin ?? ''), infoCell('legacy', trip.id, 'destination', cur.destination ?? '')),
-    num(unitText[0]), feeCells(`legacy:${trip.id}`, cur.container || 'phí lẻ', trip.fee_lines, false), countedCell(cur, trip.saving)].join('');
+    num(unitText[0]), feeCells(`legacy:${trip.id}`, cur.container || 'phí lẻ', trip.fee_lines, false), vatEmpty(), countedCell(cur, trip.saving)].join('');
   const legacyEditable = (trip, cur, t, stt, unitText) => {
     const what = cur.container || 'phí lẻ';
     const edit = (field, text, classes) => infoCell('legacy', trip.id, field, text, classes);
@@ -73,12 +77,12 @@
       edit('container', cur.container || 'Phí lẻ'), edit('carrier', cur.carrier ?? ''), shipperCell(edit('shipper', cur.shipper ?? '')),
       edit('event_date', curDay(cur, t)), route(edit('origin', cur.origin ?? ''), edit('destination', cur.destination ?? '')),
       edit('unit_price_vnd', unitText[0], `num ${unitText[1]}`), feeCells(`legacy:${trip.id}`, what, trip.fee_lines, cur.unit_price_vnd != null),
-      countedCell(cur, trip.saving)].join('');
+      vatEmpty(), countedCell(cur, trip.saving)].join('');
   };
   const legacySheet = (trip, t, stt) => [cell(stt), cell(t.container || 'Phí lẻ'), cell(t.carrier ?? ''), shipperCell(cell(t.shipper ?? '')),
     cell(t.date ? dateText(t.date) : sheetDay(t.raw_date)), routeText(t.from ?? '', t.to ?? ''),
     !t.unit_price && (t.flags ?? []).includes('MISSING_PRICE') ? '<td class="num missing">chưa có giá</td>' : num(moneyCell(t.unit_price)),
-    feeCells(`legacy:${trip.id}`, t.container || 'phí lẻ', trip.fee_lines, false), num(fmt(trip.source_total_vnd))].join('');
+    feeCells(`legacy:${trip.id}`, t.container || 'phí lẻ', trip.fee_lines, false), vatEmpty(), num(fmt(trip.source_total_vnd))].join('');
   function legacyTripRow(trip, locked) {
     const t = trip.d;
     const cur = trip.editable && trip.current ? trip.current : null;
@@ -127,7 +131,7 @@
     return `<tr${rowKey ? ` data-row="${rowKey}"` : ''}${moved.has(rowKey) ? ' class="moved"' : ''}>${stt}
             ${infoCells}
             ${price}
-            ${trip ? feeCells(`trip:${trip.id}`, what, trip.fee_lines, feeEditable) : feeEmpty()}
+            ${trip ? feeCells(`trip:${trip.id}`, what, trip.fee_lines, feeEditable) + vatCell(trip) : feeEmpty()}
             ${amount}
             </tr>${movedTag(rowKey)}`;
   }

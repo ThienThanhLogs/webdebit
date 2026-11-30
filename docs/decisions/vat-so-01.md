@@ -29,4 +29,6 @@ thuế hai lần), ít việc nhất (một mức thuế, báo cáo không đổ
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT (Claude chọn theo ủy quyền của người dùng, 30/11/2026); bỏ đóng băng [`DONG-BANG-01`](dong-bang-01.md) cho riêng việc
-này. Chưa code. Câu 5 dựa trên giả định chưa kiểm: chưa biết khách nào đang trả số có VAT; nếu có, người dùng báo để xử lý.
+này. Đã code (30/11/2026, hai PR: gom công thức nợ chuyến, rồi VAT), CHƯA TRIỂN KHAI: chạy tay lên `hao` sau 1/12/2026 theo
+[runbook](../v7-deploy-runbook.md). ĐÃ KIỂM CHỨNG ở máy: harness PostgreSQL (ca `VAT-SO.01`), unit JS, trình duyệt với máy chủ
+giả; người dùng chưa đi luồng trên bản thử. Câu 5 dựa trên giả định chưa kiểm: chưa biết khách nào đang trả số có VAT; nếu có, người dùng báo để xử lý.

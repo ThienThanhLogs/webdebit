@@ -56,7 +56,7 @@ VN = ZoneInfo("Asia/Ho_Chi_Minh")
 PARTS = {"opening_balance": "số dư đầu", "legacy_row": "dòng sổ gốc", "legacy_trip_rev": "bản sửa dòng sổ gốc", "trip": "chuyến",
          "trip_info_rev": "bản sửa chuyến", "trip_price_rev": "giá chuyến", "trip_fee_line": "phụ phí", "adjustment": "điều chỉnh",
          "receipt": "phiếu thu", "receipt_line": "dòng chia phiếu thu", "offset_pair": "cấn trừ hai sổ", "month_state": "khóa tháng",
-         "cutover_customer": "mốc nạp sổ"}
+         "cutover_customer": "mốc nạp sổ", "customer_vat": "VAT của sổ"}
 ALLOCATION = {"ALLOCATION_INVARIANT": "Phiếu thu chia không khớp tiền phiếu",
               "ADVANCE_MONTH_INVARIANT": "Tiền ứng trước nằm sai tháng",
               "ALLOCATION_EVENT_INVARIANT": "Dòng chia phiếu thu không khớp Lịch sử"}

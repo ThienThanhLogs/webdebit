@@ -12,6 +12,7 @@ from pg_v7_harness import (
     KIEM_TAB_MIGRATION,
     SO_GON_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
+    VAT_SO_MIGRATION,
     actor_sql,
     call,
     fixture_open_month,
@@ -57,6 +58,7 @@ def check_khoa_chu(pg) -> str:
     pg.sql(SO_GON_MIGRATION.read_text(encoding="utf-8"))  # audit SQL F4: get_ledger, ba lệnh ghi Sheet, schema_level hiện hành
     pg.sql(THANG_HIEN_TAI_MIGRATION.read_text(encoding="utf-8"))  # SK-C1: get_ledger hiện hành
     pg.sql(GOM_NO_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # gom nợ chuyến: bản hiện hành
+    pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     require(pg.value(CATALOG) == fresh, "khoa-chu migration rerun changed function catalog")
 
     c = new_book(pg, ("2026-01-01", 100))

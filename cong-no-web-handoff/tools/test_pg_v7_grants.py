@@ -76,6 +76,7 @@ WRITE = {
     'add_fee_type(text,text,text)', 'rename_fee_type(text,bigint,text)',
     'set_fee_type_kind(text,bigint,text)', 'set_fee_type_active(text,bigint,boolean)',
     'set_book_fee_columns(bigint,bigint,text,jsonb)',
+    'set_customer_vat(bigint,bigint,text,date,text)',  # VAT-SO-01
     'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',
     'preview_price_table(bigint,bigint,text,jsonb)',  # BANG-GIA-05: xem trước gọi lệnh lưu rồi hoàn tác, chỉ app
     'edit_trip_info(bigint,bigint,text,bigint,text,text)',
@@ -148,6 +149,8 @@ KNOWN_FUNCTIONS.update({'schema_level', '_catalog_manifest', '_catalog_view_text
                         'set_customer_archived'})  # audit SQL 23/11/2026 (F1, F8, F10)
 KNOWN_FUNCTIONS.add('_trip_current_row')  # audit SQL 23/11/2026 (F4): một chuyến cho ba lệnh ghi theo Sheet
 KNOWN_FUNCTIONS.update({'get_ledger_events', '_ledger_events'})  # MO-SO-NHANH-02
+KNOWN_FUNCTIONS.update({'_vat_at', '_vat_exempt', '_vat', '_trip_vat', '_trip_total',
+                        'set_customer_vat'})  # VAT-SO-01
 KNOWN_FUNCTIONS.add('_trip_amount')  # gom nợ chuyến 30/11/2026: không cấp EXECUTE cho vai nào
 KNOWN_FUNCTIONS.update({'keep_sheet_task', 'apply_sheet_price', 'set_customer_commodity', 'set_customer_transport', 'assign_sheet_trip',
                         'undo_sheet_batch'})  # Việc cần làm xử lý tại dòng 2/11/2026
