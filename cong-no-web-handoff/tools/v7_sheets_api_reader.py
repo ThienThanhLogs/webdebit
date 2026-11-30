@@ -1,7 +1,7 @@
 """Read every customer tab through the Sheets API into the loader's cell grid (read-only).
 
-The XLSX reader (`v7_load_real_copy.workbook_rows`) yields raw stored cell values: numbers as
-stored, dates as serial numbers, formulas as cached results. `values:batchGet` with
+The XLSX reader (`v7_load_real_copy.workbook_rows`) yields stored cell values: numbers in plain
+digits, dates as serial numbers, formulas as cached results. `values:batchGet` with
 UNFORMATTED_VALUE and SERIAL_NUMBER returns the same values, so `scan_tabs` parses both alike.
 Only `spreadsheets.readonly` is needed; a full XLSX export (about 32MB) exceeds the Drive
 export limit, which is why the price runner uses this path.

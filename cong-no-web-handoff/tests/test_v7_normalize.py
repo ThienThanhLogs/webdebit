@@ -52,6 +52,17 @@ class ContainerTests(unittest.TestCase):
         self.assertEqual(month_report.container_key("FAKE-C"), "FAKEC")   # bản booking vẫn bỏ dấu, như trước
 
 
+class PlainNumberTests(unittest.TestCase):
+    def test_only_large_numbers_in_scientific_form_are_rewritten(self):
+        for raw, shown in (("3.0000000001E11", "300000000010"), ("4.2E7", "42000000"), ("1E+8", "100000000")):
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize.plain_number(raw), shown)
+        # Biển số, mã kho, chữ thường, số lẻ, số mũ nhỏ hay quá lớn, không phải chuỗi: giữ nguyên.
+        for raw in ("50E12345", "29E45716", "5E10A", "2E5", "1.234567891E7", "4.2e7", " 4.2E7", "1E999", "FAKE A", "", None, 42):
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize.plain_number(raw), raw)
+
+
 class SheetMatchTests(unittest.TestCase):
     """Ca thật 16/11/2026 (mã giả thay mã thật): ô `MAUU5500001-mã chưa up` (tab đã tính tiền) không khớp container, dòng nguồn cùng container hiện là chuyến mới."""
 

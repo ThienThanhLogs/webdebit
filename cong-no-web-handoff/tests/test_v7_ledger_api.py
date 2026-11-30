@@ -288,6 +288,19 @@ class LedgerApiTest(unittest.TestCase):
         self.assertEqual(api.public_ledger({"status": "NO_BASELINE"}), {"status": "NO_BASELINE"})
         self.assertEqual(api.public_ledger({"legacy_rows": [{"id": 1, "display": None}, 7]}), {"legacy_rows": [{"id": 1, "display": None}, 7]})
 
+    def test_ledger_body_shows_large_numbers_loaded_as_scientific_text_in_digits(self):
+        # Dòng sổ gốc đã nạp còn giữ "3.0000000001E11" ở nơi đi/nơi đến/container; trang và debit note đọc thân này.
+        display = {"from": "3.0000000001E11", "to": "BAI GIA", "container": "4.2E7", "carrier": "50E12345", "unit_price": "1.0E7"}
+        current = {"origin": "3.0000000001E11", "destination": "1.5E7", "container": "4.2E7", "carrier": "50E12345",
+                   "unit_price_vnd": None, "counted_vnd": "0"}
+        row = {"id": 5, "kind": "trip", "display": display, "current": current}
+        shown = api.public_ledger({"legacy_rows": [row]})["legacy_rows"][0]
+        self.assertEqual(shown["display"], {**display, "from": "300000000010", "container": "42000000"})
+        self.assertEqual(shown["current"], {**current, "origin": "300000000010", "destination": "15000000", "container": "42000000"})
+        self.assertEqual((row["display"]["from"], row["current"]["origin"]), ("3.0000000001E11",) * 2)   # không sửa dict vào
+        receipt = {"id": 6, "kind": "receipt", "display": None, "current": None}
+        self.assertEqual(api.public_ledger({"legacy_rows": [receipt]})["legacy_rows"], [receipt])
+
     def test_sheet_conflict_resolution_uses_server_values_and_rejects_stale(self):
         class Runner:
             def __init__(self):

@@ -91,6 +91,7 @@ from v7_api_validate import (
     validate_get,
     vnd,  # noqa: F401
 )
+from v7_normalize import readable_legacy_row
 from v7_psql import (
     Psql,
     PsqlDirect,
@@ -233,12 +234,14 @@ def public_ledger(ledger: dict) -> dict:
     """MO-SO-NHANH-02: thân GET sổ không có Lịch sử (nạp riêng khi mở khung) và ô Sheet thô `display.cells` (không màn nào đọc).
 
     Chỉ cắt ở tầng HTTP, sau khi chiếu hàng chờ: `sheet_projection` cần `events`, công cụ đọc `cells` qua runner. Không sửa dict vào.
+    Cùng chỗ này, ô chữ của dòng sổ gốc còn dạng "3.0E11" hiện đủ chữ số (`readable_legacy_row`), cho trang và debit note.
     """
     body = {key: value for key, value in ledger.items() if key != "events"}
     rows = ledger.get("legacy_rows")
     if isinstance(rows, list):
         body["legacy_rows"] = [{**row, "display": {key: value for key, value in row["display"].items() if key != "cells"}}
-                               if isinstance(row, dict) and isinstance(row.get("display"), dict) else row for row in rows]
+                               if isinstance(row, dict) and isinstance(row.get("display"), dict) else row
+                               for row in map(readable_legacy_row, rows)]
     return body
 
 
