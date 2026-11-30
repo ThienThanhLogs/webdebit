@@ -27,6 +27,24 @@ bộ, bảng PS) và phép so sổ web với booking. Không đổi DB, không �
 - Muộn hơn vẫn được. Máy theo Sheet chỉ *thêm* cái web chưa có, không bao giờ ghi đè, nên chạy trễ vài giờ không hại số liệu.
   Nếu làm trong khoảng 7–22 giờ: chạy bước 2 tới bước 5 liền nhau, tránh mấy phút quanh phút :05.
 
+## Sổ có VAT báo lệch là đúng (thêm 30/11/2026)
+
+Sổ web đã cộng VAT được từ 30/11/2026 ([nhật ký](deploys/2026-11-30-vat-so.md), [`VAT-SO-01`](decisions/vat-so-01.md)). Sổ
+bật VAT thì Còn nợ trên web gồm VAT còn Sheet sổ nợ không có, nên đối soát xếp sổ đó vào `LECH_TONG`.
+
+- Lúc 10:35 ngày 30/11 chỉ sổ mã 82 có mốc VAT (từ tháng 11/2026, trên đơn giá, bật lúc 09:44). Ở lượt 10:05, độ lệch web −
+  Sheet đúng bằng tổng VAT của sổ, và máy không ghi gì.
+- Sổ có mốc VAT lệch ở lượt 22:05 và trong `reconcile.json.truoc` (bước 1) là dự kiến: không phải điều kiện dừng, không ghi
+  hay điều chỉnh web cho khớp Sheet.
+- Phiếu thu gõ trên Sheet cho sổ đó: máy đối soát chỉ ghi khi các thay đổi cộng lại đúng bằng độ lệch, nên gần như không tự
+  ghi; người dùng nhập trên web. Giá gõ trên Sheet cho chuyến web chưa có giá vẫn được máy 15 phút chép như trước (tới bước
+  3), VAT tự tính theo mốc của sổ.
+- Xem sổ nào đang có mốc (chỉ đọc; dòng sau thay dòng trước cùng sổ, cùng tháng; `none` là đã tắt):
+
+```bash
+ssh hao 'sudo -n -u postgres psql -XAt -h /var/run/postgresql -d webdebit_v7 -c "SELECT customer_id, from_month, base FROM sokhach.customer_vat ORDER BY id"'
+```
+
 ## Bước 0 — kiểm trước (chỉ đọc)
 
 ```bash
