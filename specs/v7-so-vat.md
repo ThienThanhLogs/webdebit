@@ -26,7 +26,7 @@ Tiêu chí thêm (ca harness `VAT-SO.02`, `test-so-khach-v7-vat-browser.js`):
   thì trống.
 - [x] Số xem trước bằng đúng số lệnh ghi; sổ, kỳ nợ và khách theo tháng cùng số; phiếu phân bổ lại theo nợ cũ trước.
 - [x] Thiếu xác nhận tính hai lần hoặc có tháng khóa trong khoảng thì không ghi; mốc sau đè thì tháng sau không bị đổi.
-- [ ] Diễn tập trên bản sao DB `hao` trước migration; đối soát tổng mọi sổ trước/sau.
+- [x] Diễn tập trên bản sao DB `hao` trước migration; đối soát tổng mọi sổ trước/sau ([nhật ký](../docs/deploys/2026-11-30-vat-so-goc.md)).
 - [ ] Người dùng đặt VAT cho sổ cần bật trên `hao` và xác nhận số.
 
 ## Người dùng và luồng
