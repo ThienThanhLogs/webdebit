@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
+import v7_api_sheet
 import v7_ledger_api as api
 import v7_read_cache
 from v7_api_validate import ApiError
@@ -38,7 +39,8 @@ class Runner:
 
 class ReadCacheTests(unittest.TestCase):
     def setUp(self):
-        self.cache = v7_read_cache.ReadCache()
+        # Nhịp dùng chung dấu được thử ở ApiWiringTests. Ở đây mỗi lần đọc lấy dấu mới, như trước nhịp đó.
+        self.cache = v7_read_cache.ReadCache(stamp_reuse_s=0)
 
     def read(self, runner, customer=7):
         return self.cache.run(runner, "get_ledger", {"customer_id": customer}, "fake")
@@ -154,7 +156,7 @@ class ReadCacheTests(unittest.TestCase):
         self.assertEqual((runner.reads("get_ledger"), results, errors), (1, [], ["DB_UNAVAILABLE"] * 3))
 
     def three_at_once(self, fail):
-        cache, started, release, results, errors = v7_read_cache.ReadCache(), threading.Event(), threading.Event(), [], []
+        cache, started, release, results, errors = v7_read_cache.ReadCache(stamp_reuse_s=0), threading.Event(), threading.Event(), [], []
 
         class Slow(Runner):
             def run(self, function, payload, actor):
@@ -253,6 +255,8 @@ class ApiWiringTests(unittest.TestCase):
         self.reads = patch.object(api, "READS", v7_read_cache.ReadCache())
         self.reads.start()
         self.addCleanup(self.reads.stop)
+        v7_api_sheet.PROJECTIONS.clear()
+        self.addCleanup(v7_api_sheet.PROJECTIONS.clear)
 
     def get(self, runner, target):
         return api.handle("GET", target, {"Host": "127.0.0.1:8780"}, b"", runner, port=8780, host="127.0.0.1", actor="fake")
@@ -266,7 +270,7 @@ class ApiWiringTests(unittest.TestCase):
 
     def test_ledger_get_matches_uncached_and_projections_still_run(self):
         runner = Runner()
-        with patch.object(api, "ledger_projections", side_effect=lambda r, ledger, actor: {**ledger, "sheet_sync": {}}) as project:
+        with patch.object(v7_api_sheet, "ledger_projections", side_effect=lambda r, ledger, actor: {**ledger, "sheet_sync": {}}) as project:
             cached = [self.get(runner, "/api/v7/ledger?customer=7") for _ in range(2)]
             with patch.object(api, "READS", v7_read_cache.ReadCache(max_bytes=0)):
                 plain = self.get(Runner(), "/api/v7/ledger?customer=7")
@@ -276,6 +280,38 @@ class ApiWiringTests(unittest.TestCase):
         self.assertEqual(runner.reads("get_ledger"), 1)
         # Phép chiếu nhận đủ events dù bản trước đã bị cắt events cho trình duyệt.
         self.assertEqual(project.call_args_list[1].args[1]["events"], [{"id": 1}])
+
+    def test_same_sheet_files_reuse_the_projection(self):
+        runner = Runner()
+        parts = {name: {"n": 1} for name, _, _ in v7_api_sheet.PROJECTION_PARTS}
+
+        def project(_runner, ledger, _actor):
+            return {**ledger, **parts}
+
+        with patch.object(v7_api_sheet, "ledger_projections", side_effect=project) as seen, \
+                patch.object(v7_api_sheet, "projection_sources", return_value=(("snap", 1),)):
+            first = self.get(runner, "/api/v7/ledger?customer=7")
+            second = self.get(runner, "/api/v7/ledger?customer=7")
+            self.assertEqual(seen.call_count, 1)
+            self.assertEqual(first, second)
+            self.assertEqual(first[1]["sheet_sync"], {"n": 1})
+            self.assertNotIn("events", first[1])
+            self.assertEqual(seen.call_args.args[1]["events"], [{"id": 1}])
+        with patch.object(v7_api_sheet, "ledger_projections", side_effect=project) as again, \
+                patch.object(v7_api_sheet, "projection_sources", return_value=(("snap", 2),)):
+            self.get(runner, "/api/v7/ledger?customer=7")
+            self.assertEqual(again.call_count, 1)
+
+    def test_a_write_drops_the_reused_stamp(self):
+        runner = Runner()
+        self.get(runner, "/api/v7/dashboard")
+        self.get(runner, "/api/v7/dashboard")
+        before = runner.reads("get_read_stamp")
+        self.get(runner, "/api/v7/dashboard")
+        self.assertEqual(runner.reads("get_read_stamp"), before)
+        api.READS.forget_stamp()
+        self.get(runner, "/api/v7/dashboard")
+        self.assertEqual(runner.reads("get_read_stamp"), before + 1)
 
     def test_post_does_not_use_the_cache(self):
         runner = Runner()

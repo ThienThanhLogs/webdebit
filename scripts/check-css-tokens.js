@@ -157,7 +157,9 @@ function toBaseline(measured) {
 function shippedFiles() {
   return fs
     .readdirSync(PREVIEW)
-    .filter((name) => name.endsWith(".css") || name.endsWith(".html"))
+    // so-khach-v7-pack.css là bản dựng từ các file CSS nguồn (scripts/build-so-khach-pack.js).
+    // Đếm gói sẽ đếm trùng, và file mới có trần 0. Luật token xét file nguồn.
+    .filter((name) => (name.endsWith(".css") || name.endsWith(".html")) && name !== "so-khach-v7-pack.css")
     .sort()
     .map((name) => ({ name, text: fs.readFileSync(path.join(PREVIEW, name), "utf-8") }));
 }

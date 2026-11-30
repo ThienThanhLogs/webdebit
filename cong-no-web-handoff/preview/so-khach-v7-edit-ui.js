@@ -114,7 +114,12 @@
           const what = rowValues(kind, before).container || 'phí lẻ';
           let done;
           try { done = quickSave(action, fields, `ô ${fieldNames[field]} của ${kind === 'trip' ? 'chuyến' : 'dòng'} ${what}`); }
-          catch (error) { box.textContent = error.message; return; }
+          catch (error) {
+            // Đang ghi chuỗi giá: trả ô về chữ cũ. Để ô mở thì lúc sổ vẽ lại, rời ô sẽ gửi nhầm lệnh vừa bị chặn.
+            if (error.message === 'Đang ghi các giá vừa dán. Chờ xong rồi làm tiếp.') restore();
+            else box.textContent = error.message;
+            return;
+          }
           state = 'done';
           savedInPlace(td, shownValue(field, value));
           if (down) goDown(td);
@@ -132,6 +137,7 @@
           : await submit('legacyEdit', { legacy_row_id: Number(id), field, value });
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
         if (result?.message) { state = 'editing'; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
+        await api.settle();
         state = 'done';
         // Sau khi lưu, sổ đã tải lại: báo những gì người dùng không thấy ngay trên dòng đang sửa.
         const after = findRow(kind, id);

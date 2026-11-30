@@ -111,8 +111,15 @@ EXPORT_LOCK = threading.Lock()
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 # Hộp ngoại lệ P1 (specs/v7-hop-ngoai-le-p1.md): kết quả chiếu của mọi sổ, tính nền, chỉ trong RAM của tiến trình.
+def _inbox_projections(runner, ledger, actor):
+    """Hộp thư chiếu thẳng, không qua bộ nhớ chiếu của GET, và không mang cờ nội bộ `_projection_failed`."""
+    body = ledger_projections(runner, ledger, actor)
+    body.pop("_projection_failed", None)
+    return body
+
+
 INBOX = v7_inbox.Inbox(
-    ledger_projections,
+    _inbox_projections,
     lambda: (v7_api_sheet.SHEET_SNAPSHOT_PATH, v7_api_sheet.PRICE_SNAPSHOT_PATH,
              v7_api_sheet.RECEIPT_SNAPSHOT_PATH, v7_api_sheet.PS_SNAPSHOT_PATH)
     # road.json (chuyến bộ, NGUON-CHUYEN-01) chỉ có khi runner bật: thiếu file không được làm hộp thành "chưa đọc được".
@@ -213,6 +220,13 @@ def with_actor_names(ledger: dict) -> dict:
     return {**ledger, "events": [{**event, "actor_name": v7_presence.display_name(event["actor"], names)}
                                  if isinstance(event, dict) and isinstance(event.get("actor"), str) else event
                                  for event in events]}
+
+
+def book_only(method: str, path: str, query: str) -> bool:
+    """`GET /api/v7/ledger?book=1`: trả số sổ ngay, không chờ tám phần chiếu Sheet/phí/booking.
+
+    Lượt đọc ngay sau khi ghi dùng cờ này. Phần chiếu về ở lượt GET đầy đủ kế tiếp. Mở sổ và nhịp 60 giây vẫn đọc đủ."""
+    return method == "GET" and path == "/api/v7/ledger" and parse_qs(query).get("book") == ["1"]
 
 
 def public_ledger(ledger: dict) -> dict:
@@ -376,14 +390,19 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
                                           behind_tailscale_serve=behind_tailscale_serve, allowed_logins=allowed_logins,
                                           local_port=local_port, read_only_uids=read_only_uids, write=method != "GET")
     if method == "POST":
-        if parts.path == "/api/v7/ai/explain":
-            return v7_ai_explain.explain(raw, runner, actor)
-        special = POST_HANDLERS.get(parts.path)
-        if special is not None:
-            status, body = special(raw, runner, actor)
-            touch_inbox(raw)
-            return status, body
-        function, payload = validate(parts.path, raw)
+        # Bỏ dấu đọc lấy trước lệnh ghi. Bỏ lần nữa sau khi ghi xong, kể cả khi ghi lỗi, để GET sau không dùng dấu cũ.
+        READS.forget_stamp()
+        try:
+            if parts.path == "/api/v7/ai/explain":
+                return v7_ai_explain.explain(raw, runner, actor)
+            special = POST_HANDLERS.get(parts.path)
+            if special is not None:
+                status, body = special(raw, runner, actor)
+                touch_inbox(raw)
+                return status, body
+            function, payload = validate(parts.path, raw)
+        finally:
+            READS.forget_stamp()
     elif parts.path == "/api/v7/sheet/refresh":
         if parts.query:
             bad()
@@ -483,7 +502,13 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
     else:
         function, payload = validate_get(parts.path, parts.query)
     # HIEU-NANG-01: GET đọc nặng qua bộ nhớ theo dấu dữ liệu (dấu mới mỗi lượt: đọc ngay sau ghi thấy bản mới); POST đi thẳng.
-    result = READS.run(runner, function, payload, actor) if method == "GET" else runner.run(function, payload, actor)
+    if method == "GET":
+        result = READS.run(runner, function, payload, actor)
+    else:
+        try:
+            result = runner.run(function, payload, actor)
+        finally:
+            READS.forget_stamp()
     if method == "POST" and function != "preview_price_table":   # xem trước không ghi gì
         touch_inbox(raw)
     if function == "list_customers" and parts.path == "/api/v7/customers":
@@ -491,7 +516,10 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
     if parts.path == "/api/v7/sheet-queue":
         return 200, sheet_queue(result, parts.query)
     if function == "get_ledger":
-        result = public_ledger(ledger_projections(runner, result, actor))
+        if book_only(method, parts.path, parts.query):
+            result = public_ledger(result)
+        else:
+            result = public_ledger(v7_api_sheet.attach_projections(runner, result, actor, READS))
     if function in ("get_ledger_events", "get_activity"):
         result = with_actor_names(result)
     if function == "list_offset_sources":

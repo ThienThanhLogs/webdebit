@@ -354,7 +354,8 @@ function apply(world, url, body) {
       allocations: [{ id: 1, month: monthOf(body.date), kind: 'debt', amount_vnd: body.amount_vnd, superseded_by_event: null }] });
     event('receipt', {}, { pid, date: body.date, amount_vnd: body.amount_vnd });
     world.version += 1;
-    return [200, { pid, receipt_id: world.receipts.length, version: world.version }];
+    return [200, { pid, receipt_id: world.receipts.length, version: world.version,
+      allocations: world.receipts.at(-1).allocations }];
   }
   // Hủy phiếu: phiếu và phần trừ nợ của nó bị thay bằng sự kiện hủy, như void_receipt.
   if (url === '/api/v7/receipts/void') {

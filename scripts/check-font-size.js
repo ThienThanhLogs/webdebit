@@ -93,7 +93,8 @@ function findSmallFonts(files, pending = PENDING) {
 function shippedFiles() {
   return fs
     .readdirSync(PREVIEW)
-    .filter((name) => name.endsWith(".css") || name.endsWith(".html"))
+    // Gói CSS dựng từ file nguồn; cỡ chữ đã được xét ở từng file nguồn.
+    .filter((name) => (name.endsWith(".css") || name.endsWith(".html")) && name !== "so-khach-v7-pack.css")
     .sort()
     .map((name) => ({ name, text: fs.readFileSync(path.join(PREVIEW, name), "utf-8") }));
 }

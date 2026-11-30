@@ -9,8 +9,9 @@
  *
  * install() cài theo PARTS, không theo thứ tự thẻ <script>, và dừng ngay (lỗi nêu tên trường/phần) khi lõi đưa thiếu
  * hoặc thừa trường, thiếu phần, phần đọc lúc cài trường chưa có, hay phần ghi trường không khai.
- * test-so-khach-v7-ctx.js đối chiếu hợp đồng này với mã từng file (đọc, ghi, thẻ script). Thêm phần mới: khai trường nó
- * ghi/đọc ở FIELDS, thêm một dòng ở PARTS, rồi thêm thẻ script trong so-khach-v7-live.html. */
+ * test-so-khach-v7-ctx.js đối chiếu hợp đồng này với mã từng file (đọc, ghi, thứ tự gói). Thêm phần mới: khai trường nó
+ * ghi/đọc ở FIELDS, thêm một dòng ở PARTS, thêm file vào so-khach-v7-live.pack.json rồi chạy
+ * `node scripts/build-so-khach-pack.js`. */
 const SoKhachV7Ctx = (() => {
   'use strict';
   const FIELDS = {

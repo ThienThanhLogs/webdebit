@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { create, stale, unknown } = require('./so-khach-v7-api.js');
 // File sổ khách (và cong-no-format.js dùng chung) nạp theo đúng thứ tự thẻ <script> của trang live (bỏ sheet-refresh.js: test không có ô Cập nhật).
-const liveScripts = [...fs.readFileSync(require.resolve('./so-khach-v7-live.html'), 'utf8').matchAll(/<script src="((?:cong-no-format|cong-no-net|so-khach-v7-[a-z0-9-]+)\.js)"><\/script>/g)].map(match => match[1]);
+const packOrder = JSON.parse(fs.readFileSync(require.resolve('./so-khach-v7-live.pack.json'), 'utf8')).js;
+const liveScripts = ['so-khach-v7-prefetch.js', ...packOrder.filter(name => /^(?:cong-no-format|cong-no-net|so-khach-v7-[a-z0-9-]+)\.js$/.test(name))];
 
 const reply = (status, body) => ({ ok: status === 200, json: async () => body });
 const ledger = version => ({ status: 'active', customer_id: 7, version, months: [], total_outstanding_vnd: '10' });
@@ -50,6 +51,45 @@ test('first read takes the prefetched ledger response once; other customer or la
     assert.equal((await retry.read()).version, 2);
     assert.equal(calls.length, 3);
   } finally { delete global.window; }
+});
+
+test('lần đọc sau với cùng một thân không vẽ lại sổ', async () => {
+  const painted = [];
+  let body = ledger(3);
+  const api = create({
+    customerId: 7,
+    onSnapshot: next => painted.push(next.version),
+    onUnchanged: () => painted.push('same'),
+    fetcher: async () => reply(200, body),
+  });
+  await api.read();
+  await api.read();
+  await api.read({ paint: true });
+  body = { ...ledger(4), sheet_sync: { items: [1] } };
+  await api.read();
+  assert.deepEqual(painted, [3, 'same', 3, 4]);
+});
+
+test('lệnh bị từ chối: đọc lại cùng thân vẫn vẽ lại vì bản đang giữ đã vá', async () => {
+  const painted = [], notices = [];
+  const body = ledger(3);
+  const api = create({
+    customerId: 7,
+    onSnapshot: () => painted.push('snap'),
+    onPatched: () => painted.push('patch'),
+    onUnchanged: () => painted.push('same'),
+    onNotice: text => notices.push(text),
+    fetcher: async (_url, options) => options?.method === 'POST'
+      ? reply(422, { error: 'INVALID_TRIP_INPUT', message: 'Thiếu thông tin chuyến.' })
+      : reply(200, body),
+  });
+  await api.read();
+  await api.quick('tripInfo', { trip_id: 1, field: 'container', value: '' }, {
+    patch: data => ({ ...data, patched: true }),
+    label: 'ô container của chuyến DEMU',
+  });
+  assert.deepEqual(painted, ['snap', 'patch', 'patch']);
+  assert.match(notices.at(-1), /Chưa lưu ô container của chuyến DEMU: Thiếu thông tin chuyến\./);
 });
 
 // MO-SO-NHANH-02: Lịch sử đọc riêng, không đụng bản sổ đang giữ; thân sai khách hay lỗi thì ném để khung Lịch sử báo.
@@ -417,19 +457,36 @@ test('history: price edit lists only changed fields; typed notes and reasons esc
   assert.doesNotMatch(root.innerHTML, /<script>|price_edit|void_reason|unitPriceVnd/);
 });
 
-test('POST sends intent only; redraw follows successful GET', async () => {
+test('POST sends intent only; the button returns before the book redraw, then numbers and colors follow', async () => {
   const calls = [], drawn = [];
-  const responses = [reply(200, ledger(2)), reply(200, { version: 3 }), reply(200, ledger(3))];
-  const api = create({ customerId: 7, fetcher: async (...args) => { calls.push(args); return responses.shift(); },
-    key: () => 'one-key', onSnapshot: row => drawn.push(row.version) });
+  let posts = 0, releaseBook;
+  const bookHeld = new Promise(resolve => { releaseBook = () => resolve(); });
+  const api = create({ customerId: 7, fetcher: async (url, options) => {
+    calls.push([url, options]);
+    if (options?.method === 'POST') {
+      posts += 1;
+      return reply(200, { version: 2 + posts, pid: 'PH-1', allocations: [{ month: '2026-10-01', kind: 'debt', amount_vnd: '10' }] });
+    }
+    if (url.includes('book=1') && posts === 1) return bookHeld.then(() => reply(200, { ...ledger(3), total_outstanding_vnd: '80' }));
+    return reply(200, { ...ledger(posts ? 2 + posts : 2), total_outstanding_vnd: posts ? '80' : '10', sheet_sync: { items: [] } });
+  }, key: () => 'one-key', onSnapshot: row => drawn.push([row.version, row.total_outstanding_vnd]) });
   await api.read();
   await api.submit('receipt', receipt);
   const sent = JSON.parse(calls[1][1].body);
   assert.deepEqual(sent, { customer_id: 7, expected_version: 2, idempotency_key: 'one-key',
     date: '2026-10-20', method: 'THU TIỀN', amount_vnd: '10' });
-  assert.deepEqual(drawn, [2, 3]);
   assert.equal(api.hasPending(), false);
-  assert.equal(calls[2][0], '/api/v7/ledger?customer=7');
+  assert.equal(api.snapshot().version, 3);
+  assert.deepEqual(drawn, [[2, '10']]);
+  assert.equal(calls[2][0], '/api/v7/ledger?customer=7&book=1');
+  const next = api.submit('receiptMeta', { pid: 'PH-1', reference: 'CK' });
+  assert.equal(JSON.parse(calls[3][1].body).expected_version, 3);
+  releaseBook();
+  await next;
+  await api.settle();
+  assert.equal(api.snapshot().version, 4);
+  assert.equal(api.snapshot().total_outstanding_vnd, '80');
+  assert.equal(api.snapshot().sheet_sync.items.length, 0);
 });
 
 test('STALE_LEDGER refreshes once and never resends old intent', async () => {
@@ -474,6 +531,7 @@ for (const failure of ['network', 'unknown']) test(`${failure} keeps same payloa
   assert.equal(api.hasPending(), true);
   assert.deepEqual(drawn, [1]);
   await api.retry();
+  await api.settle();
   assert.equal(calls[1][1].body, calls[2][1].body);
   assert.equal(api.hasPending(), false);
   assert.deepEqual(drawn, [1, 2]);
@@ -855,7 +913,7 @@ test('A05: lần đọc bắt đầu trước lần đọc lại sau lệnh ghi 
       if (options?.method === 'POST') return reply(200, { version: 2 });
       get += 1;
       if (get === 2) return new Promise(resolve => { release = () => resolve(reply(200, page(1, '100'))); });
-      return reply(200, get === 1 ? page(1, '100') : get === 3 ? page(2, '80') : page(2, '70'));
+      return reply(200, get === 1 ? page(1, '100') : get < 5 ? page(2, '80') : page(2, '70'));
     } });
   await api.read();
   const older = api.read();   // tự cập nhật đang chạy thì người dùng ghi phiếu
@@ -863,6 +921,7 @@ test('A05: lần đọc bắt đầu trước lần đọc lại sau lệnh ghi 
   assert.equal(api.snapshot().version, 2);
   release();
   const late = await older;   // vẫn trả về (không treo), là bản đang giữ
+  await api.settle();
   assert.equal(late.version, 2);
   assert.equal(api.snapshot().total_outstanding_vnd, '80');
   assert.deepEqual(paints, [[1, '100'], [2, '80']]);

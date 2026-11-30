@@ -14,7 +14,8 @@ import os
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from collections import OrderedDict
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -35,6 +36,7 @@ from v7_insurance_queue import (
     project_insurance,
 )
 from v7_price_queue import (
+    DEBT_SHEET_OFF_PATH,
     SNAPSHOT_MAX_AGE_SECONDS,
     book_rows,
     debt_sheet_off,
@@ -1086,30 +1088,158 @@ def booking_projection(_runner: Psql, ledger: dict, _actor: str) -> dict:
     return v7_booking_view.book_missing(ledger, cached_load(v7_booking_view.load_web, v7_booking_view.web_path()))
 
 
-def ledger_projections(runner: Psql, ledger: dict, actor: str) -> dict:
-    """`GET /api/v7/ledger`: gắn các hàng chờ Sheet/PS vào sổ; nguồn nào hỏng chỉ đánh dấu `unavailable`, không chặn đọc sổ.
+# Tên hàm, không phải hàm đã gắn: test và chỗ vá module phải thấy bản đang dùng lúc gọi.
+PROJECTION_PARTS = (
+    ("sheet_sync", "sheet_projection", {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0,
+                                        "removed_items": [], "removed_count": 0, "booking_prices": {}}),
+    ("sheet_prices", "price_projection", {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
+    ("sheet_receipts", "receipt_projection", {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
+    ("ps_fees", "ps_projection", {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
+    ("insurance", "insurance_projection", {"unavailable": True, "review": [], "done": [], "review_count": 0}),
+    ("sheet_road", "road_projection", {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0}),
+    ("sheet_details", "detail_projection", {"unavailable": True, "rows": [], "months": {}}),
+    ("booking_missing", "booking_projection", {"unavailable": True, "items": []}),
+)
 
-    Các hàm chiếu độc lập (không hàm nào đọc kết quả của hàm khác), nên chạy song song trên cùng một runner đọc chung;
-    phần lớn thời gian là chờ psql. Đo trên `hao` 1/11/2026: nối tiếp 0,75 giây, `list_customers` bị gọi 4 lần.
-    """
+
+def _run_projections(runner: Psql, ledger: dict, actor: str) -> tuple[dict, bool]:
+    """Chiếu tám phần. Phần nào ném lỗi thì đánh dấu thiếu và `failed`, để bộ nhớ không giữ bản đó."""
     shared = SharedReads(runner)
-    parts = (
-        ("sheet_sync", sheet_projection, {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0,
-                                          "removed_items": [], "removed_count": 0, "booking_prices": {}}),
-        ("sheet_prices", price_projection, {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
-        ("sheet_receipts", receipt_projection, {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
-        ("ps_fees", ps_projection, {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
-        ("insurance", insurance_projection, {"unavailable": True, "review": [], "done": [], "review_count": 0}),
-        ("sheet_road", road_projection, {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0}),
-        ("sheet_details", detail_projection, {"unavailable": True, "rows": [], "months": {}}),
-        ("booking_missing", booking_projection, {"unavailable": True, "items": []}),
-    )
-    with ThreadPoolExecutor(max_workers=len(parts)) as pool:
-        futures = [(key, pool.submit(project, shared, ledger, actor), empty) for key, project, empty in parts]
+    with ThreadPoolExecutor(max_workers=len(PROJECTION_PARTS)) as pool:
+        futures = [(key, pool.submit(globals()[name], shared, ledger, actor), empty)
+                   for key, name, empty in PROJECTION_PARTS]
     result = dict(ledger)
+    failed = False
     for key, future, empty in futures:
         try:
             result[key] = future.result()
         except (ValueError, ApiError):
             result[key] = empty
+            failed = True
+    return result, failed
+
+
+_PROJECTION_FAILED = "_projection_failed"
+
+
+def ledger_projections(runner: Psql, ledger: dict, actor: str) -> dict:
+    """`GET /api/v7/ledger`: gắn các hàng chờ Sheet/PS vào sổ; nguồn nào hỏng chỉ đánh dấu `unavailable`, không chặn đọc sổ.
+
+    Các hàm chiếu độc lập (không hàm nào đọc kết quả của hàm khác), nên chạy song song trên cùng một runner đọc chung;
+    phần lớn thời gian là chờ psql. Đo trên `hao` 1/11/2026: nối tiếp 0,75 giây, `list_customers` bị gọi 4 lần.
+    `_projection_failed` chỉ để bộ nhớ chiếu bỏ bản thiếu; người gọi khác phải bỏ khóa này.
+    """
+    result, failed = _run_projections(runner, ledger, actor)
+    if failed:
+        result[_PROJECTION_FAILED] = True
     return result
+
+
+def projection_sources() -> tuple:
+    """Dấu các file mà tám phép chiếu đọc. File chưa có vẫn là một dấu, để lúc file xuất hiện thì chiếu lại."""
+    paths = [
+        SHEET_SNAPSHOT_PATH, SHEET_BASELINE_PATH, PRICE_SNAPSHOT_PATH, PS_SNAPSHOT_PATH, RECEIPT_SNAPSHOT_PATH,
+        DETAIL_SNAPSHOT_PATH, INSURANCE_SNAPSHOT_PATH, ROAD_SNAPSHOT_PATH, DEBT_SHEET_OFF_PATH,
+        str(v7_booking_view.web_path()),
+    ]
+    if CUSTOMER_NAME_MAPPING_PATH:
+        paths.append(CUSTOMER_NAME_MAPPING_PATH)
+    found = []
+    for path in paths:
+        try:
+            stat = os.stat(path)
+        except OSError:
+            found.append((path, None))
+        else:
+            found.append((path, stat.st_mtime_ns, stat.st_size))
+    return tuple(found)
+
+
+class ProjectionCache:
+    """Kết quả chiếu của một sổ. Khóa là dấu DB, mã sổ và dấu file. Hỏng một phần thì không giữ."""
+
+    MAX_BYTES = 32 * 1024 * 1024
+
+    def __init__(self, max_bytes: int = MAX_BYTES):
+        self.max_bytes = max_bytes
+        self.lock = threading.Lock()
+        self.entries: OrderedDict[tuple, str] = OrderedDict()
+        self.size = 0
+        self.flights: dict[tuple, Future] = {}
+
+    def clear(self) -> None:
+        with self.lock:
+            self.entries.clear()
+            self.size = 0
+
+    def _keep(self, key: tuple, text: str) -> None:
+        if len(text) > self.max_bytes:
+            return
+        old = self.entries.pop(key, None)
+        if old is not None:
+            self.size -= len(old)
+        self.entries[key] = text
+        self.size += len(text)
+        while self.size > self.max_bytes and self.entries:
+            _, dropped = self.entries.popitem(last=False)
+            self.size -= len(dropped)
+
+
+PROJECTIONS = ProjectionCache()
+
+
+def attach_projections(runner: Psql, ledger: dict, actor: str, reads) -> dict:
+    """Gắn chiếu vào sổ. Trùng dấu DB, mã sổ và file chụp thì trả bản đã giữ, không chạy lại tám phép chiếu.
+
+    Hộp thư và đường ghi gọi `ledger_projections` thẳng, không qua đây. Bản thiếu vì lỗi không được giữ.
+    """
+    stamp = reads.current_stamp(runner, actor) if reads is not None else None
+    sources = projection_sources()
+    key = (stamp, ledger.get("customer_id"), sources) if stamp is not None else None
+    flight: Future | None = None
+    owner = False
+    if key is not None:
+        with PROJECTIONS.lock:
+            held = PROJECTIONS.entries.get(key)
+            if held is not None:
+                PROJECTIONS.entries.move_to_end(key)
+            else:
+                flight = PROJECTIONS.flights.get(key)
+                owner = flight is None
+                if owner:
+                    flight = PROJECTIONS.flights[key] = Future()
+        if held is not None:
+            return {**ledger, **json.loads(held)}
+        if not owner:
+            shared = flight.result()
+            return {**ledger, **json.loads(shared)} if shared is not None else _project(runner, ledger, actor)
+    try:
+        body = ledger_projections(runner, ledger, actor)
+        failed = body.pop(_PROJECTION_FAILED, False)
+    except BaseException as exc:
+        if owner and flight is not None and key is not None:
+            with PROJECTIONS.lock:
+                PROJECTIONS.flights.pop(key, None)
+            flight.set_exception(exc)
+        raise
+    if key is None or flight is None:
+        return body
+    stored = None
+    if not failed:
+        try:
+            stored = json.dumps({name: body[name] for name, _, _ in PROJECTION_PARTS}, ensure_ascii=False, separators=(",", ":"))
+        except (TypeError, ValueError, KeyError):
+            stored = None
+    keep = stored is not None and reads.current_stamp(runner, actor, fresh=True) == stamp and projection_sources() == sources
+    with PROJECTIONS.lock:
+        PROJECTIONS.flights.pop(key, None)
+        if keep:
+            PROJECTIONS._keep(key, stored)
+    flight.set_result(stored if keep else None)
+    return body
+
+
+def _project(runner: Psql, ledger: dict, actor: str) -> dict:
+    body = ledger_projections(runner, ledger, actor)
+    body.pop(_PROJECTION_FAILED, None)
+    return body

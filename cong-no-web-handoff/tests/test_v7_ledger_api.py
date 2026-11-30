@@ -272,7 +272,7 @@ class LedgerApiTest(unittest.TestCase):
             seen.update(events=result["events"], cells=result["legacy_rows"][0]["display"]["cells"])
             return {**result, "sheet_sync": {"items": []}}
 
-        with patch.object(api, "ledger_projections", side_effect=projections), patch.object(self.runner, "run", return_value=ledger):
+        with patch.object(v7_api_sheet, "ledger_projections", side_effect=projections), patch.object(self.runner, "run", return_value=ledger):
             status, result = api.handle("GET", "/api/v7/ledger?customer=7", self.headers, b"", self.runner,
                                         port=8780, host="127.0.0.1", actor="server")
         self.assertEqual(status, 200)
@@ -1082,7 +1082,8 @@ class LedgerApiTest(unittest.TestCase):
         status, data = api.handle("GET", "/api/v7/ledger?customer=1", self.headers, b"", self.runner,
                                   port=8780, host="127.0.0.1", default_actor="ignored", source_ip="127.0.0.1", source_port=43210, real_copy=True)
         self.assertEqual((status, data["real_copy"]), (200, True))
-        self.assertEqual(self.runner.calls[-1], ("get_ledger", {"customer_id": 1}, "configured"))
+        ledger_calls = [call for call in self.runner.calls if call[0] == "get_ledger"]
+        self.assertEqual(ledger_calls, [("get_ledger", {"customer_id": 1}, "configured")] * 3)
         self.runner.calls.clear()
         body = self.common | {"date": "2026-10-20", "method": "THU TIỀN", "amount_vnd": "10"}
         self.error(400, "INVALID_HOST", lambda: self.call("/api/v7/receipts", body,
@@ -1091,6 +1092,14 @@ class LedgerApiTest(unittest.TestCase):
                    self.headers | {"Origin": "http://attacker.test"}))
         self.error(403, "INVALID_ORIGIN", lambda: self.call("/api/v7/receipts", body,
                    {key: val for key, val in self.headers.items() if key != "Origin"}))
+        with patch.object(v7_api_sheet, "attach_projections") as project:
+            status, data = api.handle("GET", "/api/v7/ledger?customer=1&book=1", self.headers, b"", self.runner,
+                                      port=8780, host="127.0.0.1", default_actor="ignored", source_ip="127.0.0.1", source_port=43210)
+            self.assertEqual((status, data["function"]), (200, "get_ledger"))
+            project.assert_not_called()
+        self.runner.calls.clear()
+        self.error(422, "INVALID_REQUEST", lambda: api.handle("GET", "/api/v7/ledger?customer=1&book=2",
+                   self.headers, b"", self.runner, port=8780, host="127.0.0.1", default_actor="ignored", source_ip="127.0.0.1", source_port=43210))
         self.error(422, "INVALID_REQUEST", lambda: api.handle("GET", "/api/v7/ledger?customer=1&customer=2",
                    self.headers, b"", self.runner, port=8780, host="127.0.0.1", default_actor="ignored", source_ip="127.0.0.1", source_port=43210))
         self.error(422, "INVALID_REQUEST", lambda: api.handle("GET", "/api/v7/ledger?customer=" + "9" * 5000,
@@ -1508,8 +1517,8 @@ class LedgerHttpTest(unittest.TestCase):
             return response, body
 
         try:
-            raw = (api.PREVIEW / "so-khach-v7-ui.js").read_bytes()
-            response, body = get("/so-khach-v7-ui.js")
+            raw = (api.PREVIEW / "so-khach-v7-pack.js").read_bytes()
+            response, body = get("/so-khach-v7-pack.js")
             etag = response.getheader("ETag")
             self.assertEqual((response.status, body), (200, raw))
             self.assertRegex(etag, r'^"[0-9a-f]{32}"$')
@@ -1518,20 +1527,20 @@ class LedgerHttpTest(unittest.TestCase):
             self.assertIsNone(response.getheader("Content-Encoding"))
             self.assertIn("default-src 'none'", response.getheader("Content-Security-Policy"))
             # Trình duyệt hỏi lại với ETag đã có: 304, không thân, ETag giữ nguyên.
-            response, body = get("/so-khach-v7-ui.js", **{"If-None-Match": etag})
+            response, body = get("/so-khach-v7-pack.js", **{"If-None-Match": etag})
             self.assertEqual((response.status, body, response.getheader("ETag")), (304, b"", etag))
-            response, body = get("/so-khach-v7-ui.js", **{"If-None-Match": '"stale", ' + etag})
+            response, body = get("/so-khach-v7-pack.js", **{"If-None-Match": '"stale", ' + etag})
             self.assertEqual(response.status, 304)
-            response, body = get("/so-khach-v7-ui.js", **{"If-None-Match": '"stale"'})
+            response, body = get("/so-khach-v7-pack.js", **{"If-None-Match": '"stale"'})
             self.assertEqual((response.status, body), (200, raw))
             # Nhận gzip: thân nén, ETag riêng cho biểu diễn gzip, hỏi lại bằng ETag đó cũng 304.
-            response, body = get("/so-khach-v7-ui.js", **{"Accept-Encoding": "gzip, deflate"})
+            response, body = get("/so-khach-v7-pack.js", **{"Accept-Encoding": "gzip, deflate"})
             self.assertEqual((response.status, response.getheader("Content-Encoding")), (200, "gzip"))
             self.assertEqual(gzip.decompress(body), raw)
             self.assertLess(len(body), len(raw) // 2)
             self.assertEqual(response.getheader("Content-Length"), str(len(body)))
             self.assertEqual(response.getheader("ETag"), etag[:-1] + '-gz"')
-            response, body = get("/so-khach-v7-ui.js", **{"Accept-Encoding": "gzip", "If-None-Match": etag[:-1] + '-gz"'})
+            response, body = get("/so-khach-v7-pack.js", **{"Accept-Encoding": "gzip", "If-None-Match": etag[:-1] + '-gz"'})
             self.assertEqual((response.status, body), (304, b""))
             # File đổi nội dung thì ETag đổi và thân mới được gửi (bộ nhớ theo mtime + kích thước).
             with tempfile.TemporaryDirectory() as folder:
@@ -1600,7 +1609,7 @@ class LedgerHttpTest(unittest.TestCase):
             self.assertEqual((response.status, json.loads(response.read())["error"]), (413, "BODY_TOO_LARGE"))
             conn.close()
             # Tài sản lấy từ thẻ <script>/<link> của các trang; mất một file quen là regex đã hỏng.
-            self.assertLessEqual({"/", "/dashboard-v7.css", "/so-khach-v7-ui.js", "/so-khach-v7-edit-ui.js", "/so-khach-v7.css",
+            self.assertLessEqual({"/", "/dashboard-v7.css", "/so-khach-v7-pack.js", "/so-khach-v7-pack.css",
                                   "/cong-no-format.js", "/sheet-refresh.js", "/sheet-trip-queue-live.js"}, set(api.ASSETS))
             for path in api.ASSETS:
                 conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)

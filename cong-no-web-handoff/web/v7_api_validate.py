@@ -394,6 +394,19 @@ def _vat_preview(parts_query: str) -> tuple[str, dict]:
     return "preview_customer_vat", {**customer, "month": month, "base": base}
 
 
+def _ledger_customer(parts_query: str) -> tuple[str, dict]:
+    """GET sổ. `book=1` chỉ xin số sổ (không chiếu Sheet); cờ này không vào payload SQL."""
+    query = parse_qs(parts_query, keep_blank_values=True)
+    if query.pop("book", None) not in (None, ["1"]):
+        bad()
+    if set(query) != {"customer"} or len(query["customer"]) != 1 or not re.fullmatch(r"[1-9][0-9]*", query["customer"][0]):
+        bad()
+    customer_text = query["customer"][0]
+    if len(customer_text) > 19 or (len(customer_text) == 19 and customer_text > str(MAX_BIGINT)):
+        bad()
+    return "get_ledger", {"customer_id": int(customer_text)}
+
+
 def _by_customer(function: str, key: str):
     def parse(parts_query: str) -> tuple[str, dict]:
         query = parse_qs(parts_query, keep_blank_values=True)
@@ -423,7 +436,7 @@ GET_ROUTES = {
     "/api/v7/receipt-images": lambda parts_query: _receipt_images(parts_query, with_id=False),
     "/api/v7/receipt-image": lambda parts_query: _receipt_images(parts_query, with_id=True),
     "/api/v7/receipt-images/find": _find_image,
-    "/api/v7/ledger": _by_customer("get_ledger", "customer_id"),
+    "/api/v7/ledger": _ledger_customer,
     "/api/v7/ledger/events": _by_customer("get_ledger_events", "customer_id"),
     "/api/v7/offset-sources": _by_customer("list_offset_sources", "target_customer_id"),
     "/api/v7/price-table": _by_customer("get_price_table", "customer_id"),
