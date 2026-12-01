@@ -2589,7 +2589,7 @@ Máy canh thêm mục "lưới an toàn": bốn phép kiểm chỉ đọc trên 
    Lệnh in các mục được chấp nhận rồi lấy mốc mới. **Sau mỗi migration hay loader đổi dữ liệu sổ hoặc Lịch sử mà không qua lệnh:** ngay sau đợt nâng chạy `--dry-run`, danh sách phải đúng phạm vi migration, rồi `--accept`. Lượt máy canh lỡ chạy trước thì có một email; chấp nhận xong lượt kế báo ổn lại.
 6. **Tắt:** xóa drop-in rồi `daemon-reload`: kiểm 3, 4 nghỉ, kiểm 1, 2 vẫn chạy. Gỡ hẳn mục: quay release. Gỡ hàm: `DROP FUNCTION sokhach.get_safety_net(jsonb), sokhach._safety_fingerprints(), sokhach._safety_events(bigint,interval);` (không gì phụ thuộc, không đụng dữ liệu); `/var/lib/v7-watchdog` xóa được.
 
-## Mở sổ lớn tính nợ tháng một lần (SO-DOC-NHANH) — nâng DB đang có
+## Mở sổ lớn tính nợ tháng một lần (SO-DOC-NHANH) — nâng DB đang có (ĐÃ CHẠY trên hao 1/12/2026, [nhật ký](deploys/2026-12-01-so-doc-nhanh.md))
 
 Kiểm tra Sổ khách 1/12/2026: `get_ledger` của sổ có nhiều dòng sổ gốc mất ~1,3 s vì mỗi tháng tính lại cả view
 `v_outstanding_month` (sổ 595 dòng gọi `_legacy_current` ~13.500 lần). Người dùng duyệt sửa trong đóng băng `DONG-BANG-01`
