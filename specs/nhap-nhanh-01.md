@@ -58,6 +58,28 @@ Từ 30/11/2026 **xóa khoản phụ phí** (thùng rác trong khung, hay Delete
 - [x] Trình duyệt: ghi phiếu thu trong lúc hàng đợi còn lệnh thì chờ hàng đợi xong rồi gửi, không báo "chưa rõ kết quả".
 - [ ] `npm run check` xanh. Đo lại trên `hao` sau triển khai: thời gian từ Enter tới khi ô hiện số mới.
 
+## Sửa mất hàng đợi khi rời trang (1/12/2026)
+
+Người dùng giao sửa sau khi tái hiện trên trình duyệt với máy chủ giả: mất mạng khi đang ghi nhiều ô, tải lại trang không
+cảnh báo, hàng đợi mất và ô quay về số cũ. Phạm vi là lệnh đang gửi/đợi gửi hoặc chưa rõ kết quả, không phải lưu nháp qua
+phiên trình duyệt.
+
+- Tải lại/đóng trang khi còn lệnh: yêu cầu trình duyệt hiện cảnh báo rời trang. Chọn ở lại giữ nguyên hàng đợi và khóa chống trùng.
+- Bấm link rời sổ hoặc chọn khách bằng Enter: giữ trang, báo chờ lưu xong hoặc dùng nút Thử lại đang có. Không tự gửi lại lệnh.
+- Lưu xong hoặc máy chủ đã từ chối lệnh và hàng đợi dừng: không giữ cảnh báo. Neo trong trang, link mở tab khác và tải file
+  vẫn dùng được. Người dùng vẫn có thể chọn rời đi trong cảnh báo của trình duyệt; đây không phải cơ chế phục hồi sau đóng tab.
+- Không đổi API ghi, DB, công thức tiền, phân bổ hay dữ liệu thật. Chưa triển khai lên `hao`.
+
+| Thao tác | Đường xử lý | Kiểm |
+| --- | --- | --- |
+| Rời trang khi lưu nền/phiếu thu đang gửi | `so-khach-v7-ui.js`, trạng thái `hasPending`/`saving` của API | `test-so-khach-v7-leave-browser.js`: cảnh báo, chặn link, sau lưu đi được |
+| Mất mạng rồi tải lại | cùng đường, nút Thử lại hiện có | cùng file: hộp `beforeunload` thật, ở lại giữ hai ô, gửi lại cùng khóa và đủ lệnh |
+| Đổi khách bằng Enter | `so-khach-v7-api.js`: kích hoạt link như bấm chuột | cùng file: không điều hướng, không cần dựa vào hộp `beforeunload` |
+
+ĐÃ KIỂM CHỨNG cục bộ trên Chromium bằng dữ liệu giả: bốn ca đạt; các ca mất mạng/đổi khách/phiếu thu cảnh báo đã thất bại
+trên mã trước sửa. Test máy chủ giả không chứng minh lưu tiền trên production. Trình duyệt quyết định nội dung và việc hiện
+cảnh báo đóng trang; đóng cưỡng bức tiến trình/mất điện nằm ngoài khả năng của cảnh báo này.
+
 ## Phạm vi file
 
 `cong-no-web-handoff/preview/`:

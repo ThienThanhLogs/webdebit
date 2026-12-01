@@ -2,6 +2,25 @@
 
 Trạng thái: ĐÃ CHỐT (người dùng, 4/11/2026, "Làm bước 1"; phạm vi tầng HTTP và thứ tự tải của trang Sổ khách, không đổi luật tiền, không đổi SQL)
 
+## Bổ sung tải sớm danh sách khách (1/12/2026)
+
+Người dùng giao tối ưu mở Sổ khách sau lượt đo chỉ đọc trên `hao`. Danh sách khách trước đây chờ gói JavaScript chạy
+xong mới bắt đầu đọc; sau đó dùng cho tên sổ, nhóm khách, menu và presence. `so-khach-v7-prefetch.js` nay bắt đầu GET
+`/api/v7/customers` ngay trong head cùng lượt đọc sổ. `CongNoNet.customers()` dùng phản hồi đó một lần rồi giữ cơ chế
+dùng chung hiện có; không gọi trùng. Lượt `fresh`, phản hồi quá 60 giây và fetcher riêng không dùng bản tải sớm.
+Lỗi vẫn đi qua kiểm HTTP/JSON và bỏ cache để lần sau đọc mới. Không đổi dữ liệu trả về hoặc API/DB.
+
+| Thao tác | Module | Kiểm |
+| --- | --- | --- |
+| Mở sổ/trang chọn khách | `so-khach-v7-prefetch.js`, `cong-no-net.js` | `test-so-khach-v7-customer-prefetch.js`: dùng một lần, lỗi, hết hạn, fresh, fetcher riêng |
+| Gói JavaScript tải chậm | cùng module qua gói đã build | `test-so-khach-v7-customer-prefetch-browser.js`: giữ gói chưa trả, danh sách khách đã gửi; cả trang chỉ đọc một lần |
+
+ĐÃ KIỂM CHỨNG cục bộ: bảy ca unit và một ca Chromium bằng máy chủ giả đạt. So sánh đọc API thật với JS trước/sau
+được thay riêng trong trình duyệt thử, ba lượt xen kẽ mỗi bản: hai lượt trước ổn định khoảng 0,84–0,87 giây, ba lượt sau
+0,75–0,82 giây; lượt trước đầu tiên khoảng 4 giây, chậm chủ yếu trước lúc tải JS. Lượt đo chạy cùng bộ kiểm cục bộ,
+số mẫu nhỏ và không cách ly tải máy/mạng, nên chỉ chứng minh lượt khách chạy sớm, chưa chứng minh mức tăng tốc ổn định.
+Không lưu ảnh/dữ liệu khách thật vào repo. Chưa triển khai mã mới lên `hao`; chưa xác định gốc các lượt mở 5–8 giây.
+
 ## Người dùng và luồng
 
 Người nhập mở Sổ khách (từ Tổng quan, Việc cần làm hoặc đổi khách ở tên) và đợi bảng hiện. Mỗi lần mở là một lần tải trang, nên mọi khoản cố định của trang cộng vào thời gian chờ.
