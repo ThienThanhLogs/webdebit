@@ -3031,7 +3031,7 @@ không thay đổi backend hoặc bốn test ngoài phạm vi để né lỗi im
 
 ## Tắt máy theo Sheet sổ nợ ngày 1/12/2026 (WEB-CHINH-01) — CHƯA CHẠY
 
-ĐÃ CHẠY 1/12/2026 (bước 1–6; tiêu đề giữ nguyên chữ để link không gãy), xem
+ĐÃ CHẠY 1/12/2026 (bước 1–7; tiêu đề giữ nguyên chữ để link không gãy), xem
 [nhật ký](deploys/2026-12-01-tat-may-theo-sheet.md).
 
 Bản để agent hoặc người chạy một mạch, lệnh đối chiếu cấu hình thật ngày 29/11/2026, bước 7 kiểm theo Lịch sử thay vì so số dư:

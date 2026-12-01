@@ -1,7 +1,7 @@
 # Ngày 1/12/2026: tắt máy theo Sheet sổ nợ (bản cho agent chạy)
 
-**Bước 1–6 đã chạy sáng 1/12/2026**, xem [nhật ký](deploys/2026-12-01-tat-may-theo-sheet.md). Không chạy lại. Lệnh bước 4,
-bước 6 và lùi bước 4 dưới đây đã sửa theo lượt chạy đó.
+**Bước 1–7 đã chạy và đạt sáng 1/12/2026**, xem [nhật ký](deploys/2026-12-01-tat-may-theo-sheet.md). Không chạy lại. Lệnh
+bước 4, bước 6 và lùi bước 4 dưới đây đã sửa theo lượt chạy đó.
 
 Người dùng chốt 29/11/2026 (chat): từ tối 29/11 không còn dùng Claude. Ngày 1/12 người dùng giao Codex, hoặc một người biết
 dòng lệnh, chạy đúng file này. Nội dung lấy từ [runbook](v7-deploy-runbook.md#tắt-máy-theo-sheet-sổ-nợ-ngày-1122026-web-chinh-01--chưa-chạy)
