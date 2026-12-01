@@ -14,9 +14,10 @@ canh. Người dùng mở web qua Tailscale Serve (cổng 8443 → API `127.0.0.
 | Việc | Ở đâu, nhịp | Ghi tiền? | Ai biết khi nó dừng (check healthchecks.io) | Dừng bằng |
 | --- | --- | --- | --- | --- |
 | API + web (`v7-ledger-api`) | `hao`, luôn chạy | qua nút bấm của người dùng | tiền (`/healthz` không 200) | `systemctl stop v7-ledger-api` (web tắt hẳn) |
-| Máy 15 phút trong API (dán chuyến, ghi giá, phí PS, chữ, tách phí) | `hao`, nhịp nền mỗi phút, tính lại mỗi đợt bản chụp | **có** | tiền (hộp việc không tính được, cũ quá 90 phút, máy lỗi hai lượt liền, thiếu cờ) | bỏ cờ trong `WEBDEBIT_AUTO_SHEET` (drop-in `auto-sheet.conf` của API), `daemon-reload`, restart |
-| Máy đối soát (`v7-reconcile-auto`) | `hao`, mỗi giờ :05 từ 7 tới 22 giờ | **có** (`--fix`) | tiền (cũ quá 3 giờ trong ngày, lỗi ghi, chạy không `--fix`, cầu dao 40 khách hai lượt) | `systemctl disable --now v7-reconcile-auto.timer` |
-| Bản chụp Sheet (`webdebit-sheet-sync`, `-sheet-prices`, `-ps-snapshot`) | `hao`, 15 phút | không | tiền (file cũ quá 60 phút, nguồn booking trống 3 ngày) | `systemctl disable --now <tên>.timer` |
+| Máy 15 phút trong API (dán chuyến, phí PS, chữ, tách phí; chép giá từ Sheet sổ nợ tắt từ 1/12/2026) | `hao`, nhịp nền mỗi phút, tính lại mỗi đợt bản chụp | **có** | tiền (hộp việc không tính được, cũ quá 90 phút, máy lỗi hai lượt liền, thiếu cờ) | bỏ cờ trong `WEBDEBIT_AUTO_SHEET` (drop-in `auto-sheet.conf` của API), `daemon-reload`, restart |
+| So sổ web với booking (`v7-reconcile-auto --booking-only`; trước 1/12/2026 là máy đối soát Sheet) | `hao`, mỗi giờ :05 từ 7 tới 22 giờ | không | tiền (`booking-web.json` cũ hoặc lỗi) | `systemctl disable --now v7-reconcile-auto.timer` |
+| Bản chụp CHAU_HAO (`webdebit-sheet-sync`, `-ps-snapshot`) | `hao`, 15 phút | không | tiền (file cũ quá 60 phút, nguồn booking trống 3 ngày) | `systemctl disable --now <tên>.timer` |
+| Bản chụp giá, phiếu từ Sheet sổ nợ (`webdebit-sheet-prices`) | TẮT từ 1/12/2026 ([nhật ký](deploys/2026-12-01-tat-may-theo-sheet.md)) | — | không canh | service đã `mask` |
 | Thông tin cty (`webdebit-company-info`), nút Làm mới (`.path`) | `hao`, mỗi giờ :20 / khi bấm | không | không ai (chỉ chữ trên trang) | `systemctl disable --now` |
 | Sao lưu DB (`v7-backup-hourly`, `-daily`), gói cấu hình (`-config`), hộp chờ ngoài máy (`-offsite`, bản giờ `-offsite-hourly`) | `hao`, mỗi giờ 6–22 / 02:40 / 02:50 / 03:00 / :20 mỗi giờ 6–22 | không | sao lưu (timer tắt, lỗi, quá 12/26 giờ; đĩa dưới 10%) | `systemctl disable --now <tên>.timer` |
 | PC kéo bản sao (`Webdebit V7 Backup Pull`, bản giờ `… Hourly`) | các PC, mỗi ngày 04:30/04:40/04:50; bản giờ :35/:40/:45 từ 6 tới 22 giờ | không | sao lưu (không khóa kéo nào đăng nhập 48 giờ), check riêng của từng PC (kéo ngày không `PASS`), check chung `webdebit kéo bản giờ` (không PC nào kéo bản giờ 3 giờ trong ngày) | `Disable-ScheduledTask` trên PC |
@@ -45,15 +46,15 @@ Không có email cho: khách cần xem, web đi trước Sheet, tab chưa tạo 
 
 Theo thứ tự, trên `hao` (sudo); nhớ ghi nhật ký vào `docs/deploys/`:
 
-1. `systemctl disable --now v7-reconcile-auto.timer` — máy đối soát.
+1. Máy đối soát không còn ghi từ 1/12/2026 (chạy `--booking-only`). Đã lùi về `--fix` thì
+   `systemctl disable --now v7-reconcile-auto.timer`.
 2. Sửa `/etc/systemd/system/v7-ledger-api.service.d/auto-sheet.conf` thành `Environment=WEBDEBIT_AUTO_SHEET=` (chép bản cũ ra
    trước), `systemctl daemon-reload`, `systemctl restart v7-ledger-api` — máy 15 phút trong API. Web vẫn mở, người vẫn bấm được.
    Máy canh sẽ báo nhóm tiền vì thiếu cờ: đúng ý. Dừng lâu thì thêm `WEBDEBIT_ALERT_AUTO_FLAGS=` (trống) vào `alert.env`,
    bật lại thì bỏ dòng đó.
 3. Muốn chặn cả người bấm: `systemctl stop v7-ledger-api` (web tắt). Máy canh sẽ báo nhóm tiền: là đúng.
 
-Bản chụp Sheet, sao lưu, máy canh, Zalo không ghi tiền, để chạy. Bật lại theo thứ tự ngược, đối soát tổng khách trước khi bật
-máy đối soát. Máy chỉ báo không ghi: bỏ `--fix` khỏi `ExecStart` của `v7-reconcile-auto` (máy canh sẽ báo chế độ `report`).
+Bản chụp, so sổ với booking, sao lưu, máy canh, Zalo không ghi tiền, để chạy. Bật lại theo thứ tự ngược.
 
 ## Đưa mã lên
 
