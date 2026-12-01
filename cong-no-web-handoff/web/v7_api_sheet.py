@@ -1190,6 +1190,20 @@ class ProjectionCache:
 PROJECTIONS = ProjectionCache()
 
 
+class _LedgersThroughCache:
+    """HIEU-NANG-03: runner cho phép chiếu ở đường GET. Phép chiếu đọc `get_ledger` của sổ khác (kiểm container); đi qua bộ nhớ
+    đọc theo sổ thay vì DB (đo trên `hao` 1/12/2026: 0,2–0,6 giây mỗi lần mở sổ lớn). Hàm khác đi thẳng như trước. Hộp thư và
+    đường ghi không dùng lớp này, vẫn đọc thẳng DB."""
+
+    def __init__(self, runner, reads):
+        self.runner, self.reads = runner, reads
+
+    def run(self, function: str, payload: dict, actor: str) -> dict:
+        if function == "get_ledger":
+            return self.reads.run(self.runner, function, payload, actor)
+        return self.runner.run(function, payload, actor)
+
+
 def attach_projections(runner: Psql, ledger: dict, actor: str, reads, stamp: str | None) -> dict:
     """Gắn chiếu vào sổ. Trùng dấu DB, mã sổ, phiên bản sổ và nguồn thì trả bản đã giữ, không chạy lại tám phép chiếu.
 
@@ -1199,6 +1213,7 @@ def attach_projections(runner: Psql, ledger: dict, actor: str, reads, stamp: str
     """
     sources = projection_sources()
     key = (stamp, ledger.get("customer_id"), ledger.get("version"), sources) if stamp is not None else None
+    runner = _LedgersThroughCache(runner, reads) if reads is not None else runner
     flight: Future | None = None
     owner = False
     if key is not None:

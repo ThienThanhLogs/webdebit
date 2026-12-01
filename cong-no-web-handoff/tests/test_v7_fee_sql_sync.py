@@ -53,6 +53,8 @@ XEM_TRUOC_BANG_GIA_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026
 COT_MAC_DINH_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-cot-phu-phi-mac-dinh.sql"
 # HIEU-NANG-01 13/11/2026: get_read_stamp chỉ có ở migration này.
 DAU_DOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-dau-doc.sql"
+# HIEU-NANG-03 1/12/2026: get_ledger_stamp chỉ có ở migration này.
+DAU_THEO_SO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-dau-theo-so.sql"
 BAO_CAO_THANG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-16-v7-bao-cao-thang.sql"
 TIM_CONT_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-28-v7-tim-cont-khach-thang.sql"  # TIM-CONT-01, KHACH-THANG-01
 # KHACH-THANG-02 28/11/2026: get_month_customers (thêm nợ đầu tháng, còn nợ cuối tháng) bằng migration này thay bản KHACH-THANG-01.
@@ -149,6 +151,10 @@ class FeeSqlSync(unittest.TestCase):
         stamp = DAU_DOC_MIGRATION.read_text(encoding="utf-8")
         with self.subTest(name="get_read_stamp"):
             self.assertEqual(definition(stamp, "FUNCTION", "get_read_stamp"), definition(canonical, "FUNCTION", "get_read_stamp"))
+        book_stamp = DAU_THEO_SO_MIGRATION.read_text(encoding="utf-8")
+        with self.subTest(name="get_ledger_stamp"):
+            self.assertEqual(definition(book_stamp, "FUNCTION", "get_ledger_stamp"),
+                             definition(canonical, "FUNCTION", "get_ledger_stamp"))
         report = BAO_CAO_THANG_MIGRATION.read_text(encoding="utf-8")
         with self.subTest(name="get_trip_month"):
             self.assertEqual(definition(report, "FUNCTION", "get_trip_month"), definition(canonical, "FUNCTION", "get_trip_month"))

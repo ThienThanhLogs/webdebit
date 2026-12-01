@@ -59,7 +59,14 @@ việc ngày 1/12?"; người dùng chọn "Ghi quyết định". Số commit v�
 ĐÃ CHỐT 28/11/2026: đóng băng tính năng mới từ bàn giao 29/11/2026, chỉ sửa lỗi và việc cho ngày 1/12. Danh sách được làm và
 không làm ở trên là ĐỀ XUẤT của Claude.
 
+Ngoại lệ đã chốt:
+
+- 1/12/2026 21:55, chat: người dùng bỏ đóng băng cho việc tăng tốc tải dữ liệu của web
+  ([HIEU-NANG-03](../../specs/hieu-nang-03.md): bộ nhớ đọc theo từng sổ, tính sẵn Tổng quan, trả 304 cho lượt tự đọc lại; phần 304 sau đó bỏ, lý do ở spec).
+  Claude hỏi "Bạn có muốn bỏ đóng băng cho bước 1–3 để mình viết spec rồi làm không?"; người dùng trả lời "Bỏ đóng băng, làm".
+  Claude hiểu là bỏ cho phạm vi của câu hỏi; các việc khác vẫn đóng băng.
+
 CÒN MỞ:
 
-- Ngày bỏ đóng băng.
+- Ngày bỏ đóng băng (cho mọi việc).
 - Sau bàn giao, ai được quyết bỏ đóng băng: người dùng hay người nhận dự án.

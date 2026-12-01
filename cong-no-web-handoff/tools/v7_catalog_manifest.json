@@ -369,6 +369,7 @@
   "get_fee_types()": "b6156847eaa93488686606b4e43367dd",
   "get_ledger(bigint)": "7d282ecea8a40e018995bcd6b4fd4a6a",
   "get_ledger_events(bigint)": "d0b75d8cb152d69fe6450c7f43da7129",
+  "get_ledger_stamp(bigint)": "047a93b60c9d01ac2a504a8585221727",
   "get_marks(bigint,text)": "6319c809215d721fd15e2b6258a8a6ab",
   "get_month_customers(date)": "f3f46b8d90cdf88d1d4f13ebc9476583",
   "get_price_status(bigint)": "3a26aecf3e2c3a9052817524cd39bcb4",
