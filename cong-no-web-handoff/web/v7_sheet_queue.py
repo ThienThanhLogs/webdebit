@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import json
 import re
 import unicodedata
@@ -49,8 +50,18 @@ def _name(value: Any) -> str:
     return " ".join(unicodedata.normalize("NFC", str(value or "")).strip().upper().split())
 
 
-def _container(value: Any) -> str:
+@functools.lru_cache(maxsize=1 << 16, typed=True)
+def _container_cached(value: Any) -> str:
     return normalize.container_key(value)
+
+
+def _container(value: Any) -> str:
+    """Khóa container của ô. HIEU-NANG-03: nhớ theo giá trị và kiểu (`typed`: True, 1, 1.0 không lẫn nhau), vì một lần chiếu
+    sổ lớn chuẩn hóa cùng vài nghìn ô hàng trăm nghìn lần (đo trên `hao` 1/12/2026). Ô không băm được thì tính thẳng."""
+    try:
+        return _container_cached(value)
+    except TypeError:
+        return normalize.container_key(value)
 
 
 def _existing_text(value: Any) -> Any:
@@ -311,6 +322,11 @@ def project_customer(queue: dict[str, Any], ledger: dict[str, Any], other_custom
             resolved[(target["kind"], target["id"], field)] = (after.get("target_value"), after.get("sheet_value"))
     visible, waiting = [], []
     matched = []
+    # HIEU-NANG-03: dòng sổ theo khóa container, giữ thứ tự của `existing`. Vòng ghép dưới chỉ xét dòng cùng container, nên đi
+    # thẳng tới nhóm đó cho cùng kết quả mà không so mọi dòng sổ với mọi dòng nguồn (sổ lớn: hàng trăm nghìn lần so).
+    by_container: dict[str, list[dict[str, Any]]] = {}
+    for old in existing:
+        by_container.setdefault(_container(old.get("container")), []).append(old)
     first = _first_month(ledger)
     booked = Counter(_container(row.get("container")) for row in queue["items"]
                      if row.get("customer_id") == ledger.get("customer_id") and row.get("review_status") == "NEEDS_PRICE"
@@ -325,11 +341,9 @@ def project_customer(queue: dict[str, Any], ledger: dict[str, Any], other_custom
         booking = _container(row.get("booking"))
         direct_matches = [old for old in existing if old.get("source_row") == row.get("source_row")]
         matches = direct_matches if len(direct_matches) == 1 else []
-        candidates = [] if matches else existing
+        candidates = [] if matches else by_container.get(container, ())
         same_container = []
         for old in candidates:
-            if _container(old.get("container")) != container:
-                continue
             same_container.append(old)
             if not old.get("event_date"):
                 continue

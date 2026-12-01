@@ -44,6 +44,7 @@ import v7_month_report
 import v7_nhat_ky
 import v7_presence
 import v7_read_cache
+import v7_read_warm
 import v7_role
 import v7_sheet_refresh
 import v7_telegram
@@ -106,6 +107,7 @@ from v7_psql import (
 
 PRESENCE = v7_presence.Presence()   # PRESENCE-01: chỉ trong RAM của tiến trình
 READS = v7_read_cache.ReadCache()   # HIEU-NANG-01: kết quả đọc nặng theo dấu dữ liệu, chỉ cho GET
+WARMER = v7_read_warm.Warmer(READS)   # HIEU-NANG-03: tính sẵn Tổng quan sau lệnh ghi và khi dữ liệu đổi
 # XUAT-SO-01: file cả sổ, một lượt mỗi lúc trong tiến trình (mỗi lượt đọc mọi sổ trong một giao dịch).
 EXPORT_PATH = "/api/v7/xuat-so.xlsx"
 EXPORT_LOCK = threading.Lock()
@@ -402,6 +404,7 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
             if special is not None:
                 status, body = special(raw, runner, actor)
                 touch_inbox(raw)
+                WARMER.poke()
                 return status, body
             function, payload = validate(parts.path, raw)
         finally:
@@ -518,6 +521,7 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
             READS.forget_stamp()
     if method == "POST" and function != "preview_price_table":   # xem trước không ghi gì
         touch_inbox(raw)
+        WARMER.poke()
     if function == "list_customers" and parts.path == "/api/v7/customers":
         result = with_display_names(result)
     if parts.path == "/api/v7/sheet-queue":
@@ -1230,6 +1234,7 @@ def main() -> None:
     plain = ThreadingHTTPServer((args.host, args.port), Handler)
     INBOX.start(Handler.runner)   # tính sẵn hộp ngoại lệ ở nền ngay khi khởi động
     INBOX.keep_fresh(Handler.runner)   # rồi tính lại theo từng đợt Sheet, kể cả khi không ai mở Việc cần làm
+    WARMER.start(Handler.runner)       # HIEU-NANG-03: tính sẵn Tổng quan
     v7_nhat_ky.journal().start()       # NHAT-KY-01: hỏi GitHub PR mới mỗi 5 phút
     v7_telegram.start(Handler.runner)  # TELEGRAM-01: chỉ chạy khi WEBDEBIT_TELEGRAM=1 và có /etc/webdebit/telegram.env (mặc định tắt)
     if secure is not None:

@@ -39,6 +39,7 @@ READ = {'get_ledger(bigint)', 'list_offset_sources(bigint)', 'list_customers()',
         'get_dashboard()', 'get_receivables_matrix(integer)', 'get_receivables_detail(bigint,date)'}
 READ.add('get_dashboard_debt()')  # DASH-03
 READ.add('get_read_stamp()')  # HIEU-NANG-01: dấu dữ liệu cho bộ nhớ đọc của API
+READ.add('get_ledger_stamp(bigint)')  # HIEU-NANG-03: dấu theo sổ
 APP_READ = {'list_sheet_trip_refs()', 'list_legacy_trip_refs(jsonb)'}
 READ.add('get_fee_types()')
 # CHUNG-TU-01: mọi người vào app xem được ảnh chứng từ; đính/gỡ chỉ qua app.
@@ -145,6 +146,7 @@ KNOWN_FUNCTIONS.add('create_book_from_sheet')  # MAY-TAO-SO-01
 KNOWN_FUNCTIONS.update({'create_customer', 'set_booking_name', '_booking_names'})  # KHACH-WEB-01
 KNOWN_FUNCTIONS.add('get_activity')  # HOAT-DONG-01
 KNOWN_FUNCTIONS.add('get_read_stamp')  # HIEU-NANG-01
+KNOWN_FUNCTIONS.add('get_ledger_stamp')  # HIEU-NANG-03
 KNOWN_FUNCTIONS.update({'get_safety_net', '_safety_fingerprints', '_safety_events'})  # LUOI-AN-TOAN-01
 KNOWN_FUNCTIONS.update({'schema_level', '_catalog_manifest', '_catalog_view_text', '_trip_dup_reason', '_legacy_edited_date_match',
                         'set_customer_archived'})  # audit SQL 23/11/2026 (F1, F8, F10)

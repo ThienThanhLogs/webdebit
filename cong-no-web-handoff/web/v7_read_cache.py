@@ -1,12 +1,12 @@
-"""Bộ nhớ đọc của API theo dấu dữ liệu (HIEU-NANG-01, specs/hieu-nang-01.md).
+"""Bộ nhớ đọc của API theo dấu dữ liệu (HIEU-NANG-01, specs/hieu-nang-01.md; theo từng sổ từ HIEU-NANG-03).
 
-Năm hàm đọc nặng (`CACHED`) chỉ chạy lại khi dữ liệu `sokhach` đổi hoặc sang ngày VN mới. Lượt đọc lấy dấu bằng
-`get_read_stamp` (một lần psql, ~30 ms trong DB). Các GET tới trong cùng một nhịp dùng chung dấu vừa lấy; lệnh ghi của
-API bỏ dấu đó, nên lượt GET đến sau một lệnh ghi luôn thấy bản mới. Chỉ dùng ở đường GET:
-lệnh ghi, máy theo Sheet và hộp thư nền đọc thẳng runner.
+Năm hàm đọc nặng (`CACHED`) chỉ chạy lại khi dữ liệu chúng đọc đổi hoặc sang ngày VN mới. `get_ledger` khóa theo dấu của chính
+sổ (`get_ledger_stamp`, 8–23 ms trên `hao`); bốn hàm Tổng quan đọc mọi sổ nên khóa theo dấu chung (`get_read_stamp`). Các GET tới
+trong cùng một nhịp dùng chung dấu vừa lấy; lệnh ghi của API bỏ mọi dấu đó, nên lượt GET đến sau một lệnh ghi luôn thấy bản mới.
+Chỉ dùng ở đường GET: lệnh ghi, máy theo Sheet và hộp thư nền đọc thẳng runner.
 
 Giữ chữ JSON, không giữ dict: mỗi lượt `json.loads` một bản mới, nơi gọi sửa dict thoải mái. Dấu hỏng hoặc DB chưa có hàm dấu
-thì đọc thẳng như trước bộ nhớ.
+thì đọc thẳng như trước bộ nhớ; dấu theo sổ hỏng thì sổ dùng dấu chung.
 """
 
 from __future__ import annotations
@@ -32,6 +32,11 @@ MAX_BYTES = 96 * 1024 * 1024   # tính theo ký tự của chữ JSON (chữ có
 STAMP_REUSE_S = 1.0
 _STAMP = re.compile(r"[0-9a-f]{32}")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+# HIEU-NANG-03: hàm khóa theo dấu của sổ trong `customer_id`. Phạm vi dấu: None là dấu chung, số là mã sổ.
+BOOK_SCOPED = frozenset({"get_ledger"})
+BOOK_RETRY_S = 60.0   # DB chưa có get_ledger_stamp (release chạy trước migration): thử lại sau chừng này giây
+GLOBAL_KIND, BOOK_KIND = "chung", "sổ"
+Scope = int | None
 
 
 def _takes_consistent(method) -> bool:
@@ -63,106 +68,135 @@ def _text(runner, function: str, payload: dict, actor: str) -> str:
 
 
 class ReadCache:
+    """Bản giữ theo (hàm, tham số), mỗi bản kèm dấu lúc đọc. Lượt đọc so dấu hiện tại với dấu của bản.
+
+    HIEU-NANG-03: `get_ledger` dùng dấu của chính sổ (`get_ledger_stamp`), nên lệnh ghi ở sổ khác không làm sổ này trượt; các
+    hàm còn lại đọc mọi sổ nên dùng dấu chung (`get_read_stamp`). Dấu đổi không xóa hàng loạt: bản cũ bị thay ở lượt đọc kế,
+    hoặc rơi ra khi vượt giới hạn byte (cũ nhất trước).
+    """
+
     def __init__(self, max_bytes: int = MAX_BYTES, stamp_reuse_s: float = STAMP_REUSE_S):
         self.max_bytes = max_bytes
         self.stamp_reuse_s = stamp_reuse_s
         self.lock = threading.Lock()
-        self.stamp: str | None = None                   # dấu của các bản đang giữ
-        self.entries: OrderedDict[tuple, str] = OrderedDict()
+        self.entries: OrderedDict[tuple, tuple[str, str]] = OrderedDict()   # (hàm, tham số) → (dấu, chữ JSON)
         self.size = 0
         self.flights: dict[tuple, Future] = {}
         self.hits = self.misses = 0
-        self.broken: str | None = None   # lý do dấu hỏng gần nhất, để ghi journal một lần mỗi lần đổi trạng thái
+        # Lý do dấu hỏng gần nhất theo loại dấu, để ghi journal một lần mỗi lần đổi trạng thái.
+        self.broken: dict[str, str | None] = {GLOBAL_KIND: None, BOOK_KIND: None}
         self._epoch = 0
-        self._reuse_value: str | None = None
-        self._reuse_until = 0.0
-        self._stamp_flight: tuple[int, Future] | None = None
+        self._reuse: dict[Scope, tuple[str, float]] = {}         # dấu vừa lấy theo phạm vi, tới hết nhịp dùng chung
+        self._stamp_flights: dict[Scope, tuple[int, Future]] = {}
+        self._book_off_until = 0.0   # dấu theo sổ hỏng (DB chưa có hàm): dùng dấu chung tới lúc này rồi thử lại
 
-    def _note(self, problem: str | None) -> None:
-        if problem != self.broken:
-            print("V7 bộ nhớ đọc: " + (f"tắt, dấu dữ liệu hỏng ({problem})" if problem else "bật lại"), file=sys.stderr, flush=True)
-            self.broken = problem
+    def _note(self, kind: str, problem: str | None) -> None:
+        if problem == self.broken[kind]:
+            return
+        if kind == GLOBAL_KIND:
+            text = f"tắt, dấu dữ liệu hỏng ({problem})" if problem else "bật lại"
+        else:
+            text = f"dấu theo sổ không dùng được ({problem}), sổ dùng dấu chung" if problem else "dấu theo sổ bật lại"
+        print("V7 bộ nhớ đọc: " + text, file=sys.stderr, flush=True)
+        self.broken[kind] = problem
 
     def forget_stamp(self) -> None:
-        """Lệnh ghi của API vừa bắt đầu hoặc vừa xong: lần đọc sau không dùng dấu lấy trước lúc ghi."""
+        """Lệnh ghi của API vừa bắt đầu hoặc vừa xong: lần đọc sau không dùng dấu (chung hay theo sổ) lấy trước lúc ghi."""
         with self.lock:
             self._epoch += 1
-            self._reuse_value = None
-            self._reuse_until = 0.0
+            self._reuse.clear()
 
-    def _load_stamp(self, runner, actor: str) -> str | None:
-        """`as_of:stamp` mới đọc từ DB, hoặc None (DB cũ chưa có hàm, lỗi, sai dạng) để đọc thẳng."""
+    def _load_stamp(self, runner, actor: str, scope: Scope) -> str | None:
+        """`as_of:stamp` mới đọc từ DB, hoặc None (DB cũ chưa có hàm, lỗi, sai dạng)."""
+        kind = GLOBAL_KIND if scope is None else BOOK_KIND
+        function, payload = ("get_read_stamp", {}) if scope is None else ("get_ledger_stamp", {"customer_id": scope})
         try:
-            body = runner.run("get_read_stamp", {}, actor)
+            body = runner.run(function, payload, actor)
         except Exception as exc:  # noqa: BLE001  dấu hỏng không được làm hỏng lượt đọc
-            self._note(getattr(exc, "code", None) or type(exc).__name__)
+            self._note(kind, getattr(exc, "code", None) or type(exc).__name__)
             return None
         day, stamp = (body.get("as_of"), body.get("stamp")) if isinstance(body, dict) else (None, None)
         if not (isinstance(day, str) and _DAY.fullmatch(day) and isinstance(stamp, str) and _STAMP.fullmatch(stamp)):
-            self._note("BAD_SHAPE")
+            self._note(kind, "BAD_SHAPE")
             return None
-        self._note(None)
-        return f"{day}:{stamp}"
+        self._note(kind, None)
+        return f"{day}:{stamp}" if scope is None else f"{day}:{scope}:{stamp}"
 
-    def _remember(self, value: str | None, epoch: int) -> None:
+    def _remember(self, scope: Scope, value: str | None, epoch: int) -> None:
         if value is None:
             return
         with self.lock:
             if epoch == self._epoch:
-                self._reuse_value = value
-                self._reuse_until = time.monotonic() + self.stamp_reuse_s
+                self._reuse[scope] = (value, time.monotonic() + self.stamp_reuse_s)
 
-    def current_stamp(self, runner, actor: str, *, fresh: bool = False) -> str | None:
-        """Dấu để khóa bộ nhớ. `fresh` đọc DB ngay (kiểm sau khi đọc xong); không thì dùng dấu vừa lấy trong nhịp.
-
-        Các GET tới cùng lúc chỉ chạy một lần psql. Lệnh ghi tăng `_epoch` nên kết quả đang bay không được giữ làm dấu dùng lại."""
+    def stamp_of(self, runner, actor: str, scope: Scope, *, fresh: bool = False) -> str | None:
+        """Dấu của phạm vi (`None` là dấu chung, số là mã sổ). `fresh` đọc DB ngay (kiểm sau khi đọc xong); không thì dùng dấu
+        vừa lấy trong nhịp. Các lượt tới cùng lúc cho một phạm vi chỉ chạy một lần psql. Lệnh ghi tăng `_epoch` nên kết quả đang
+        bay không được giữ làm dấu dùng lại."""
         if fresh or self.stamp_reuse_s <= 0:
             with self.lock:
                 epoch = self._epoch
-            value = self._load_stamp(runner, actor)
-            self._remember(value, epoch)
+            value = self._load_stamp(runner, actor, scope)
+            self._remember(scope, value, epoch)
             return value
         with self.lock:
             epoch = self._epoch
-            if self._reuse_value is not None and time.monotonic() < self._reuse_until:
-                return self._reuse_value
-            flight = self._stamp_flight
+            held = self._reuse.get(scope)
+            if held is not None and time.monotonic() < held[1]:
+                return held[0]
+            flight = self._stamp_flights.get(scope)
             if flight is None or flight[0] != epoch:
                 flight = (epoch, Future())
-                self._stamp_flight = flight
+                self._stamp_flights[scope] = flight
                 owner = True
             else:
                 owner = False
         if not owner:
             return flight[1].result()
         try:
-            value = self._load_stamp(runner, actor)
+            value = self._load_stamp(runner, actor, scope)
         except BaseException as exc:
             with self.lock:
-                if self._stamp_flight == flight:
-                    self._stamp_flight = None
+                if self._stamp_flights.get(scope) == flight:
+                    del self._stamp_flights[scope]
             flight[1].set_exception(exc)
             raise
         with self.lock:
-            if self._stamp_flight == flight:
-                self._stamp_flight = None
-        self._remember(value, epoch)
+            if self._stamp_flights.get(scope) == flight:
+                del self._stamp_flights[scope]
+        self._remember(scope, value, epoch)
         flight[1].set_result(value)
         return value
+
+    def current_stamp(self, runner, actor: str, *, fresh: bool = False) -> str | None:
+        """Dấu chung (mọi bảng `sokhach`): Tổng quan, bộ nhớ phần chiếu."""
+        return self.stamp_of(runner, actor, None, fresh=fresh)
+
+    def _key_stamp(self, runner, function: str, payload: dict, actor: str, *, fresh: bool = False) -> str | None:
+        """Dấu khóa bản giữ của một lượt: dấu của sổ cho `BOOK_SCOPED`, dấu chung cho phần còn lại hoặc khi dấu sổ hỏng."""
+        customer = payload.get("customer_id")
+        if function in BOOK_SCOPED and type(customer) is int and time.monotonic() >= self._book_off_until:
+            value = self.stamp_of(runner, actor, customer, fresh=fresh)
+            if value is not None:
+                return value
+            with self.lock:
+                self._book_off_until = time.monotonic() + BOOK_RETRY_S
+        return self.current_stamp(runner, actor, fresh=fresh)
 
     def run(self, runner, function: str, payload: dict, actor: str) -> Any:
         if function not in CACHED:
             return _consistent(runner.run, function, payload, actor)
-        stamp = self.current_stamp(runner, actor)
+        stamp = self._key_stamp(runner, function, payload, actor)
         if stamp is None:
             return _consistent(runner.run, function, payload, actor)
-        key = (stamp, function, json.dumps(payload, sort_keys=True, separators=(",", ":")))
+        slot = (function, json.dumps(payload, sort_keys=True, separators=(",", ":")))
+        key = (stamp, *slot)
         with self.lock:
-            text = self.entries.get(key)
-            if text is not None:
-                self.entries.move_to_end(key)
+            held = self.entries.get(slot)
+            if held is not None and held[0] == stamp:
+                self.entries.move_to_end(slot)
                 self.hits += 1
-                return json.loads(text)
+                return json.loads(held[1])
             flight = self.flights.get(key)
             owner = flight is None
             if owner:
@@ -184,27 +218,24 @@ class ReadCache:
         # Chỉ giữ khi dấu chưa đổi trong lúc đọc: nếu có lệnh ghi xen giữa, bản vừa đọc có thể mới hơn dấu `stamp`, và nếu
         # dữ liệu sau đó quay về đúng dấu cũ (thêm rồi xóa tay) thì bản giữ dưới dấu cũ sẽ sai. Lượt đang chờ vẫn nhận bản này:
         # nó không cũ hơn dấu chúng đã lấy.
-        keep = self.current_stamp(runner, actor, fresh=True) == stamp
+        keep = self._key_stamp(runner, function, payload, actor, fresh=True) == stamp
         with self.lock:
             self.flights.pop(key, None)
             if keep:
-                self._keep(key, text)
+                self._keep(slot, stamp, text)
         flight.set_result(text)
         return value
 
-    def _keep(self, key: tuple, text: str) -> None:
-        if key[0] != self.stamp:   # dấu mới: bản của dấu cũ không bao giờ trúng nữa
-            self.entries.clear()
-            self.size, self.stamp = 0, key[0]
+    def _keep(self, slot: tuple, stamp: str, text: str) -> None:
+        old = self.entries.pop(slot, None)
+        if old is not None:
+            self.size -= len(old[1])
         if len(text) > self.max_bytes:
             return
-        old = self.entries.pop(key, None)
-        if old is not None:
-            self.size -= len(old)
-        self.entries[key] = text
+        self.entries[slot] = (stamp, text)
         self.size += len(text)
         while self.size > self.max_bytes:
-            _, dropped = self.entries.popitem(last=False)
+            _, (_, dropped) = self.entries.popitem(last=False)
             self.size -= len(dropped)
 
 

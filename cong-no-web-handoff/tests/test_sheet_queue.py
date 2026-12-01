@@ -144,15 +144,16 @@ class SheetQueueTests(unittest.TestCase):
         def bounded_container(value):
             nonlocal calls
             calls += 1
-            if calls > 4:
+            if calls > 5:
                 raise AssertionError("container matcher looped")
             return original_container(value)
 
         with patch.object(sheet_queue, "_container", side_effect=bounded_container):
             result = project_customer(queue, ledger)
 
-        # Một lần đếm dòng booking theo container (DU-CHUYEN-01), rồi container và booking của dòng.
-        self.assertEqual(calls, 3)
+        # Một lần nhóm dòng sổ theo container (HIEU-NANG-03), một lần đếm dòng booking theo container (DU-CHUYEN-01), rồi
+        # container và booking của dòng.
+        self.assertEqual(calls, 4)
         self.assertEqual(result["items"][0]["existing_id"], 9)
         self.assertEqual(result["items"][0]["changed_fields"], ["carrier"])
 
@@ -228,6 +229,34 @@ class SheetQueueTests(unittest.TestCase):
         row["carrier"] = "COSCO"
         ledger["trips"][0]["carrier"] = "ONE"
         self.assertEqual(project_customer(queue, ledger)["conflict_count"], 1)
+
+    def test_rows_match_book_containers_written_differently(self):
+        # HIEU-NANG-03: vòng ghép đi theo nhóm khóa container; ô ghi khác dạng vẫn vào đúng nhóm, thứ tự dòng sổ giữ nguyên.
+        def row(source, container, day):
+            return {"source_row": source, "customer_id": 7, "container": container, "event_date": day, "carrier": "WH",
+                    "origin": "A", "destination": "B", "review_status": "NEEDS_PRICE"}
+        queue = {"snapshot_sha256": "a" * 64, "items": [
+            row(2, "tcnu 1234567", "2026-10-05"),           # chữ thường, có khoảng trắng
+            row(3, "chờ - MSKU7654321", "2026-10-06"),      # mã ISO kèm chữ
+            row(4, "4.2E7", "2026-10-07"),                  # ô số dạng khoa học
+            row(5, "DUP1", "2026-10-08"),                   # hai chuyến sổ cùng container, cùng gần ngày: hỏi lại
+            row(6, "NONE1", "2026-10-09")]}                 # sổ chưa có: chuyến mới
+        trip = {"carrier": "WH", "origin": "A", "destination": "B"}
+        ledger = {"customer_id": 7, "legacy_rows": [], "events": [], "trips": [
+            {"id": 11, "container": "TCNU1234567", "event_date": "2026-10-05", **trip},
+            {"id": 12, "container": "MSKU 7654321", "event_date": "2026-10-06", **trip},
+            {"id": 13, "container": "42000000", "event_date": "2026-10-07", **trip},
+            {"id": 14, "container": "dup1", "event_date": "2026-10-08", **trip},
+            {"id": 15, "container": "DUP1", "event_date": "2026-10-09", **trip}]}
+        result = project_customer(queue, ledger)
+        self.assertEqual([(item["source_row"], item["sync_state"], item["sync_reason"]) for item in result["items"]],
+                         [(5, "CONFLICT", "AMBIGUOUS_MATCH"), (6, "NEW", "")])
+
+    def test_container_key_memo_keeps_types_apart_and_accepts_unhashable(self):
+        self.assertEqual(sheet_queue._container(1), "1")
+        self.assertEqual(sheet_queue._container(True), "TRUE")   # không lẫn với khóa của 1 đã nhớ
+        self.assertEqual(sheet_queue._container(" tcnu 1234567 "), "TCNU1234567")
+        self.assertEqual(sheet_queue._container(["TCNU1234567"]), sheet_queue.normalize.container_key(["TCNU1234567"]))
 
     def test_container_reuse_is_reviewed_not_auto_approved(self):
         queue = {"snapshot_sha256": "a" * 64, "items": [{"source_row": 2, "customer_id": 7,

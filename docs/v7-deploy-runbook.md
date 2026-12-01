@@ -2589,6 +2589,27 @@ Máy canh thêm mục "lưới an toàn": bốn phép kiểm chỉ đọc trên 
    Lệnh in các mục được chấp nhận rồi lấy mốc mới. **Sau mỗi migration hay loader đổi dữ liệu sổ hoặc Lịch sử mà không qua lệnh:** ngay sau đợt nâng chạy `--dry-run`, danh sách phải đúng phạm vi migration, rồi `--accept`. Lượt máy canh lỡ chạy trước thì có một email; chấp nhận xong lượt kế báo ổn lại.
 6. **Tắt:** xóa drop-in rồi `daemon-reload`: kiểm 3, 4 nghỉ, kiểm 1, 2 vẫn chạy. Gỡ hẳn mục: quay release. Gỡ hàm: `DROP FUNCTION sokhach.get_safety_net(jsonb), sokhach._safety_fingerprints(), sokhach._safety_events(bigint,interval);` (không gì phụ thuộc, không đụng dữ liệu); `/var/lib/v7-watchdog` xóa được.
 
+## Dấu dữ liệu theo từng sổ (HIEU-NANG-03) — nâng DB đang có (CHƯA CHẠY)
+
+Đo trên `hao` 1/12/2026: một lệnh ghi ở bất kỳ sổ nào làm bộ nhớ đọc của API bỏ mọi sổ, nên lượt mở sổ lớn kế tiếp tính lại
+0,8–2 s. Người dùng bỏ đóng băng cho việc này (chat 1/12/2026, `DONG-BANG-01`). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-01-v7-dau-theo-so.sql` chỉ thêm hàm đọc `get_ledger_stamp(bigint)` (cấp cho
+`sokhach_app`, `sokhach_reader`). Không đổi bảng, view, dữ liệu, hàm có sẵn; không tăng `schema_level`. Chạy lại được.
+[Spec](../specs/hieu-nang-03.md).
+
+Thứ tự với release: chạy migration trước. Release mới trên DB chưa có hàm vẫn chạy (sổ dùng dấu chung, journal ghi một dòng),
+nhưng bảng băm hàm của release mới bắt DB thiếu hàm. Release cũ trên DB mới: như cũ (không gọi hàm mới).
+
+1. **Bản sao trước:** dump `webdebit_v7`, restore vào DB thử (thu `CONNECT` của PUBLIC), `ANALYZE`; áp migration hai lượt;
+   `get_ledger_stamp` mọi sổ trả md5 và giống nhau giữa hai lần gọi; dấu vân tiền trước/sau trùng; rollback rồi áp lại;
+   `v7_post_deploy_check.sql` với bảng băm của release mới đạt.
+2. **DB thật:** hàm đọc, không cần dừng ghi; dump kèm hash ngay trước, áp với `ON_ERROR_STOP`, so dấu vân trước/sau, checker.
+3. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`. Sau khi API chạy lại: journal
+   không có dòng "dấu theo sổ không dùng được"; đo lại bảng số đo của spec.
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-01-v7-dau-theo-so.rollback.sql` (bỏ hàm; API tự dùng dấu chung); lùi DB thì lùi code cùng lúc.
+
 ## Mở sổ lớn tính nợ tháng một lần (SO-DOC-NHANH) — nâng DB đang có (ĐÃ CHẠY trên hao 1/12/2026, [nhật ký](deploys/2026-12-01-so-doc-nhanh.md))
 
 Kiểm tra Sổ khách 1/12/2026: `get_ledger` của sổ có nhiều dòng sổ gốc mất ~1,3 s vì mỗi tháng tính lại cả view
