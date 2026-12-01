@@ -220,7 +220,7 @@
           setActive(all[at < 0 ? 0 : Math.min(all.length - 1, Math.max(0, at + (event.key === 'ArrowDown' ? 1 : -1)))]);
         } else if (event.key === 'Enter') {
           const target = list.querySelector('a.is-active');
-          if (target) location.href = target.href;
+          if (target) target.click();
         } else if (event.key === 'Escape' && !inPopover() && search.value) {   // trong hộp đổi khách, Esc đóng hộp (trình duyệt lo)
           search.value = '';
           render();

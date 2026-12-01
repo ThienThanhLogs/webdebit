@@ -598,6 +598,27 @@
       onPatched: data => { snapshot = data; live.track(new Promise(done => { setTimeout(() => { try { paintWhenFree(); } finally { done(); } }); })); },
       onSaving: paintStatus,
       isBusy: () => busy() });   // lượt đọc ở nền về lúc người dùng đang gõ hay đang mở câu hỏi thì bỏ (busy ở dưới)
+    // Hàng đợi chỉ sống trong trang. Rời đi khi đang ghi hoặc chưa rõ kết quả sẽ mất các lệnh chưa gửi.
+    const unsaved = () => api.hasPending() || api.saving();
+    window.addEventListener?.('beforeunload', event => {
+      if (!unsaved()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
+    document.addEventListener('click', event => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+        || link.hasAttribute('download') || link.target && link.target !== '_self') return;
+      const next = new URL(link.href, location.href), here = new URL(location.href);
+      if (!['http:', 'https:'].includes(next.protocol)) return;
+      if (next.hash && next.origin === here.origin && next.pathname === here.pathname && next.search === here.search) return;
+      if (!unsaved()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.CongNoThongBao?.show(api.saving() || api.sending() || api.progress()?.running
+        ? 'Sổ đang lưu. Chờ lưu xong rồi chuyển trang.'
+        : 'Có thao tác chưa rõ đã lưu chưa. Bấm Thử lại thao tác vừa gửi trước khi chuyển trang.');
+    }, true);
     const moneyText = (value, nullable = false) => {
       if (nullable && !value.trim()) return null;
       let number;

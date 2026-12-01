@@ -389,7 +389,14 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
   function customers({ fresh = false, fetcher } = {}) {
     const now = Date.now();
     if (!fresh && customersCache && now - customersCache.at < 60_000) return customersCache.promise;
-    const promise = fetchJson('/api/v7/customers', { what: 'danh sách khách', fetcher });
+    // Sổ khách bắt đầu đọc từ head; vẫn qua cùng đường kiểm HTTP/JSON và chỉ dùng phản hồi một lần.
+    const early = globalThis.SoKhachV7Prefetch;
+    let prefetched = null;
+    if (!fetcher && early?.customers) {
+      if (!fresh && now - early.startedAt < 60_000) prefetched = early.customers;
+      early.customers = null;
+    }
+    const promise = fetchJson('/api/v7/customers', { what: 'danh sách khách', fetcher: prefetched ? () => prefetched : fetcher });
     customersCache = { at: now, promise };
     promise.catch(() => { if (customersCache?.promise === promise) customersCache = null; });
     return promise;
@@ -2513,7 +2520,7 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
           setActive(all[at < 0 ? 0 : Math.min(all.length - 1, Math.max(0, at + (event.key === 'ArrowDown' ? 1 : -1)))]);
         } else if (event.key === 'Enter') {
           const target = list.querySelector('a.is-active');
-          if (target) location.href = target.href;
+          if (target) target.click();
         } else if (event.key === 'Escape' && !inPopover() && search.value) {   // trong hộp đổi khách, Esc đóng hộp (trình duyệt lo)
           search.value = '';
           render();
@@ -13298,6 +13305,27 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       onPatched: data => { snapshot = data; live.track(new Promise(done => { setTimeout(() => { try { paintWhenFree(); } finally { done(); } }); })); },
       onSaving: paintStatus,
       isBusy: () => busy() });   // lượt đọc ở nền về lúc người dùng đang gõ hay đang mở câu hỏi thì bỏ (busy ở dưới)
+    // Hàng đợi chỉ sống trong trang. Rời đi khi đang ghi hoặc chưa rõ kết quả sẽ mất các lệnh chưa gửi.
+    const unsaved = () => api.hasPending() || api.saving();
+    window.addEventListener?.('beforeunload', event => {
+      if (!unsaved()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
+    document.addEventListener('click', event => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+        || link.hasAttribute('download') || link.target && link.target !== '_self') return;
+      const next = new URL(link.href, location.href), here = new URL(location.href);
+      if (!['http:', 'https:'].includes(next.protocol)) return;
+      if (next.hash && next.origin === here.origin && next.pathname === here.pathname && next.search === here.search) return;
+      if (!unsaved()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      window.CongNoThongBao?.show(api.saving() || api.sending() || api.progress()?.running
+        ? 'Sổ đang lưu. Chờ lưu xong rồi chuyển trang.'
+        : 'Có thao tác chưa rõ đã lưu chưa. Bấm Thử lại thao tác vừa gửi trước khi chuyển trang.');
+    }, true);
     const moneyText = (value, nullable = false) => {
       if (nullable && !value.trim()) return null;
       let number;

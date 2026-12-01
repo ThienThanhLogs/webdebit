@@ -106,7 +106,14 @@
   function customers({ fresh = false, fetcher } = {}) {
     const now = Date.now();
     if (!fresh && customersCache && now - customersCache.at < 60_000) return customersCache.promise;
-    const promise = fetchJson('/api/v7/customers', { what: 'danh sách khách', fetcher });
+    // Sổ khách bắt đầu đọc từ head; vẫn qua cùng đường kiểm HTTP/JSON và chỉ dùng phản hồi một lần.
+    const early = globalThis.SoKhachV7Prefetch;
+    let prefetched = null;
+    if (!fetcher && early?.customers) {
+      if (!fresh && now - early.startedAt < 60_000) prefetched = early.customers;
+      early.customers = null;
+    }
+    const promise = fetchJson('/api/v7/customers', { what: 'danh sách khách', fetcher: prefetched ? () => prefetched : fetcher });
     customersCache = { at: now, promise };
     promise.catch(() => { if (customersCache?.promise === promise) customersCache = null; });
     return promise;
