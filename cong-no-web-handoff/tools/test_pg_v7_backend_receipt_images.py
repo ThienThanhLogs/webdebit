@@ -13,6 +13,7 @@ from pg_v7_harness import (
     SO_GON_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
     VAT_SO_GOC_MIGRATION,
+    SO_DOC_NHANH_MIGRATION,
     VAT_SO_MIGRATION,
     Pg,
     actor_sql,
@@ -131,5 +132,6 @@ def check_receipt_images(pg: Pg) -> None:
     pg.sql(GOM_NO_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # gom nợ chuyến: bản hiện hành
     pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     pg.sql(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
+    pg.sql(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
     # Hoàn tác từ chối khi đã có ảnh.
     pg.rejects(ROLLBACK.read_text(encoding="utf-8"), message="RECEIPT_IMAGES_PRESENT")

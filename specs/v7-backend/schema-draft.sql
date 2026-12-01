@@ -1555,8 +1555,12 @@ BEGIN
     WITH active_cutover AS (
       SELECT cc.cutover_id FROM sokhach.cutover_customer cc JOIN sokhach.cutover c ON c.id=cc.cutover_id
       WHERE cc.customer_id=get_ledger.customer_id AND cc.status='active' AND c.status='active'
+    ), outstanding AS MATERIALIZED (
+      -- SO-DOC-NHANH (1/12/2026): nợ còn lại của sổ theo tháng tính một lần. Trước đó mỗi tháng tính lại cả view, sổ gốc
+      -- lớn gọi _legacy_current hàng chục nghìn lần mỗi lần mở sổ. Số trả về không đổi.
+      SELECT v.debt_month,v.outstanding_vnd FROM sokhach.v_outstanding_month v WHERE v.customer_id=get_ledger.customer_id
     ), month_keys AS (
-      SELECT v.debt_month FROM sokhach.v_outstanding_month v WHERE v.customer_id=get_ledger.customer_id
+      SELECT o.debt_month FROM outstanding o
       UNION SELECT t.debt_month FROM sokhach.v_trip_current t
         WHERE NOT t.deleted AND t.customer_id=get_ledger.customer_id
       UNION SELECT date_trunc('month',r.date)::date FROM sokhach.receipt r
@@ -1569,8 +1573,7 @@ BEGIN
        WHERE c.customer_id=get_ledger.customer_id GROUP BY c.debt_month
     ), figures AS (
       SELECT k.debt_month,
-        coalesce((SELECT v.outstanding_vnd FROM sokhach.v_outstanding_month v
-            WHERE v.customer_id=get_ledger.customer_id AND v.debt_month=k.debt_month),0)::bigint AS outstanding_vnd,
+        coalesce((SELECT o.outstanding_vnd FROM outstanding o WHERE o.debt_month=k.debt_month),0)::bigint AS outstanding_vnd,
         coalesce(s.source_charge_vnd,(SELECT sum(o.amount_vnd) FROM sokhach.opening_balance o
             JOIN active_cutover a ON a.cutover_id=o.cutover_id
             WHERE o.customer_id=get_ledger.customer_id AND o.debt_month=k.debt_month),0)
