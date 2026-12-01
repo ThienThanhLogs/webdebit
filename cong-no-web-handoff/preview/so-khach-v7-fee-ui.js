@@ -115,13 +115,16 @@
     if (!info) return;
     if (info.blocked) { showNotice(info.blocked); return; }
     const typeId = Number(td.dataset.feeType), spot = ctx.markOf(td);
+    td.querySelector('.cell-error')?.remove();   // câu "Chưa lưu …" trong ô không phải số của ô
     td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(ctx.feeTypeName(typeId))} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
     const input = td.querySelector('input');
     input.focus(); input.select();
     // SO-GON-04 (L5): Enter lưu rồi tiêu điểm xuống ô cùng cột hàng dưới; Esc/Thôi về lại chính ô này.
     const down = () => ctx.stepRow(ctx.findMark(spot), 1);
+    // readOnly: ô đã đóng hay đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
+    const close = () => { input.readOnly = true; redraw(); };
     input.addEventListener('keydown', async event => {
-      if (event.key === 'Escape') { event.preventDefault(); redraw(); return; }
+      if (event.key === 'Escape') { event.preventDefault(); close(); return; }
       if (event.key !== 'Enter') return;
       event.preventDefault();
       const error = td.querySelector('.cell-error');
@@ -129,12 +132,13 @@
       try { amount = model.parseFeeInput(input.value, typeOf(typeId)?.sign, { allowBlank: true }); }
       catch (problem) { error.textContent = problem.message; return; }
       const current = model.feeCells(info.lines, [typeId]).own[0];
-      if (current === amount) { redraw(); down(); return; }
-      if (!await confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }])) { redraw(); ctx.findMark(spot)?.focus(); return; }
+      if (current === amount) { close(); down(); return; }
+      input.readOnly = true;
+      if (!await confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }])) { close(); ctx.findMark(spot)?.focus(); return; }
       // NHAP-NHANH-01: ô hiện số ngay, Thành tiền của dòng "…" tới khi máy chủ tính; lệnh "đặt loại = số" ghi nền.
       const fields = { target: info.payload, fee_type_id: typeId, amount_vnd: amount === null ? null : amount.toString() };
       try { api.quick('feeSet', fields, { patch: data => model.patchLedger(data, 'feeSet', fields), label: `${ctx.feeTypeName(typeId)} của ${info.what}` }); }
-      catch (problem) { showNotice(problem.message); if (td.isConnected) td.querySelector('.cell-error').textContent = problem.message; return; }
+      catch (problem) { input.readOnly = false; showNotice(problem.message); if (td.isConnected) td.querySelector('.cell-error').textContent = problem.message; return; }
       if (!td.isConnected) { ctx.findMark(spot)?.focus(); return; }
       td.textContent = amount === null ? '' : model.formatVnd(amount);
       td.classList.add('is-saving');

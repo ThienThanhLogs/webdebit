@@ -4573,12 +4573,12 @@ globalThis.LichSuCau = (() => {
           return;
         }
         const oldIso = rowValues(kind, before).event_date;
-        state = 'saving';
+        state = 'saving'; input.readOnly = true;
         const result = kind === 'trip'
           ? await submit('tripInfo', { trip_id: Number(id), field, value })
           : await submit('legacyEdit', { legacy_row_id: Number(id), field, value });
         if (result?.error === 'NO_CHANGE') { if (td.isConnected) restore(); if (down) goDown(findMark(spot)); return; }
-        if (result?.message) { state = 'editing'; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
+        if (result?.message) { state = 'editing'; input.readOnly = false; if (td.isConnected) { box.textContent = result.message; input.focus(); } return; }
         state = 'done';
         // Sau khi lưu, sổ đã tải lại: báo những gì người dùng không thấy ngay trên dòng đang sửa.
         const after = findRow(kind, id);
@@ -4752,17 +4752,19 @@ globalThis.LichSuCau = (() => {
             if (down) goDown(editable);
             return;
           }
-          state = 'saving';
+          // Ô đã gửi lệnh (readOnly) không còn là chữ gõ dở: sổ vẽ lại không báo "Chưa lưu" cho nó.
+          const sent = flag => { state = flag ? 'saving' : 'editing'; for (const box of editable.querySelectorAll('input')) box.readOnly = flag; };
+          sent(true);
           try {
             const value = moneyText(input.value, !locked);
             if (locked) {
               const result = await submit('tripAdjust', { trip_id: trip.id, field, new_value_vnd: value,
                 note: editable.querySelector('.adjustment-note').value.trim() });
-              if (result?.message) { state = 'editing'; editable.querySelector('.cell-error').textContent = result.message; return; }
+              if (result?.message) { sent(false); editable.querySelector('.cell-error').textContent = result.message; return; }
             }
             else await submit('price', { trip_id: trip.id, unit_price_vnd: field === 'unit_price_vnd' ? value : trip.unit_price_vnd,
               other_fee_vnd: field === 'other_fee_vnd' ? value : trip.other_fee_vnd });
-          } catch (error) { state = 'editing'; editable.querySelector('.cell-error').textContent = error.message; return; }
+          } catch (error) { sent(false); editable.querySelector('.cell-error').textContent = error.message; return; }
           state = 'done';
           if (down && api.lastOutcome()?.status === 'saved') goDown(findMark(spot));
         };
@@ -5078,15 +5080,27 @@ globalThis.LichSuCau = (() => {
     }
     // Lõi gọi quanh mỗi lần vẽ lại: Tab rời ô đang sửa thì tiêu điểm đã sang ô kế, lưu xong vẽ lại không để nó rơi về BODY.
     // Đang gõ trong ô thì giữ chính ô đó. Ô tìm khách và dải Làm mới được dời nguyên sang bảng mới nên để yên.
+    // Ô sửa tại chỗ còn chữ chưa gửi mà bị vẽ đè thì chữ đó không được ghi: ô mới ghi "Chưa lưu …" và không nhận lại tiêu
+    // điểm, kẻo phần gõ nốt mở ô mới chỉ với đuôi số rồi Enter ghi nhầm (GIA-O-01 A: gõ chữ số vào ô là mở ô).
     function focusMark() {
+      const unsent = [...root.querySelectorAll?.('.info-input,td.editable input,.fee-own-input') ?? []]
+        .filter(input => !input.readOnly && input.value !== input.defaultValue);
+      const cells = unsent.map(input => input.closest('.info-edit,td.editable,td.fee'));
+      const lost = unsent.map((input, index) => ({ spot: markOf(cells[index]), text: input.value.trim() }));
       let el = document.activeElement;
-      if (!el || !root.contains(el) || el.closest('#customer-picker,#live-controls')) return null;
+      if (!el || !root.contains(el) || el.closest('#customer-picker,#live-controls') || cells.some(cell => cell.contains(el))) return { lost };
       if (el.matches('input:not([type="checkbox"]),select,textarea')) el = el.closest('[tabindex]') ?? el;
-      return markOf(el);
+      return { focus: markOf(el), lost };
     }
-    function focusBack(mark) {
+    function focusBack({ focus, lost }) {
       const now = document.activeElement;
-      if (mark && !(now && now !== document.body && root.contains(now))) findMark(mark)?.focus({ preventScroll: true });
+      if (focus && !(now && now !== document.body && root.contains(now))) findMark(focus)?.focus({ preventScroll: true });
+      for (const { spot, text } of lost) {
+        const note = `Chưa lưu "${text}": sổ vừa vẽ lại. Bấm ô để nhập lại.`;
+        const cell = findMark(spot);
+        if (cell) cell.insertAdjacentHTML('beforeend', `<span class="cell-error" role="status">${escape(note)}</span>`);
+        else showNotice(note);
+      }
     }
     root.addEventListener('keydown', event => {
       if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -5230,13 +5244,16 @@ globalThis.LichSuCau = (() => {
     if (!info) return;
     if (info.blocked) { showNotice(info.blocked); return; }
     const typeId = Number(td.dataset.feeType), spot = ctx.markOf(td);
+    td.querySelector('.cell-error')?.remove();   // câu "Chưa lưu …" trong ô không phải số của ô
     td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(ctx.feeTypeName(typeId))} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
     const input = td.querySelector('input');
     input.focus(); input.select();
     // SO-GON-04 (L5): Enter lưu rồi tiêu điểm xuống ô cùng cột hàng dưới; Esc/Thôi về lại chính ô này.
     const down = () => ctx.stepRow(ctx.findMark(spot), 1);
+    // readOnly: ô đã đóng hay đã nhận số, lần vẽ lại sau đó không coi là chữ gõ dở (focusMark, so-khach-v7-edit-ui.js).
+    const close = () => { input.readOnly = true; redraw(); };
     input.addEventListener('keydown', async event => {
-      if (event.key === 'Escape') { event.preventDefault(); redraw(); return; }
+      if (event.key === 'Escape') { event.preventDefault(); close(); return; }
       if (event.key !== 'Enter') return;
       event.preventDefault();
       const error = td.querySelector('.cell-error');
@@ -5244,12 +5261,13 @@ globalThis.LichSuCau = (() => {
       try { amount = model.parseFeeInput(input.value, typeOf(typeId)?.sign, { allowBlank: true }); }
       catch (problem) { error.textContent = problem.message; return; }
       const current = model.feeCells(info.lines, [typeId]).own[0];
-      if (current === amount) { redraw(); down(); return; }
-      if (!await confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }])) { redraw(); ctx.findMark(spot)?.focus(); return; }
+      if (current === amount) { close(); down(); return; }
+      input.readOnly = true;
+      if (!await confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }])) { close(); ctx.findMark(spot)?.focus(); return; }
       // NHAP-NHANH-01: ô hiện số ngay, Thành tiền của dòng "…" tới khi máy chủ tính; lệnh "đặt loại = số" ghi nền.
       const fields = { target: info.payload, fee_type_id: typeId, amount_vnd: amount === null ? null : amount.toString() };
       try { api.quick('feeSet', fields, { patch: data => model.patchLedger(data, 'feeSet', fields), label: `${ctx.feeTypeName(typeId)} của ${info.what}` }); }
-      catch (problem) { showNotice(problem.message); if (td.isConnected) td.querySelector('.cell-error').textContent = problem.message; return; }
+      catch (problem) { input.readOnly = false; showNotice(problem.message); if (td.isConnected) td.querySelector('.cell-error').textContent = problem.message; return; }
       if (!td.isConnected) { ctx.findMark(spot)?.focus(); return; }
       td.textContent = amount === null ? '' : model.formatVnd(amount);
       td.classList.add('is-saving');
@@ -12911,6 +12929,14 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       + '</table></section>';
   }
 
+  // Thay #app gỡ ô đang có tiêu điểm và trình duyệt bắn blur (có chữ mới thì cả change) cho ô đó. Đó không phải người dùng rời
+  // ô: chặn ngay ở #app, trước trình nghe của ô, để không lần vẽ lại nào gửi chữ đang gõ dở (nút duyệt, STALE_LEDGER…).
+  // Ô sửa trong #app lưu theo blur/change; focusout để nguyên cho presence.js (nghe ở document).
+  let repainting = false;
+  for (const type of ['blur', 'change']) {
+    root.addEventListener?.(type, event => { if (repainting) event.stopImmediatePropagation(); }, true);
+  }
+
   function renderShell(view) {
     const scrollY = window.scrollY;
     // SK-N1: vẽ lại (sau mỗi lần sửa) giữ chỗ cuộn ngang của bảng chuyến rộng, không nhảy về cột đầu.
@@ -12944,10 +12970,12 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       + `<button class="history-close" aria-label="Đóng lịch sử">Đóng</button></header>${view.history}</aside>`;
     const book = `${view.notice ?? ''}<div class="layout"><div class="ledger-book${tight ? ' tight' : ''}${live && feeOver ? ' fee-over' : ''}">${view.chips ?? ''}<table class="ledger ledger-head" aria-label="Cột sổ khách">`
       + `<colgroup>${widths}</colgroup><thead><tr class="columns">${columnHead}</tr></thead></table>${view.sections}</div>`;
-    root.innerHTML = (live
+    const html = (live
       ? [head, '<div id="the-so" class="tab-pane" role="tabpanel" aria-labelledby="tab-so"><div class="book-bar">'
         + `<div class="book-tasks">${view.barButtons}</div><div class="live-slot"></div>${view.settings ?? ''}</div>${book}`, `</div></div>${aside}${view.panes}`]
       : [head, book, `<nav class="months-nav" aria-label="Danh sách tháng"><h2>DANH SÁCH THÁNG</h2>${view.navigation}</nav></div>${aside}`]).join('\n    ');
+    repainting = true;
+    try { root.innerHTML = html; } finally { repainting = false; }
     // "Cập nhật … · Làm mới" giữ trình nghe của sheet-refresh.js: chỉ dời vào dải đầu thẻ Sổ.
     const liveSlot = root.querySelector('.live-slot');
     if (liveControls && liveSlot) liveSlot.append(liveControls);
@@ -13243,13 +13271,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       locAfterRender(data);
       ctx.feeAfterRender?.();
       ctx.phoneAfterRender?.();
-      ctx.focusBack(focus);
       // SO-GON-05: cột chữ lấy phần bề ngang dư theo bề ngang thật của vùng sổ; lần đầu hoặc vừa đổi cỡ thì vẽ lại một lần.
       const width = root.querySelector('#the-so .ledger-book')?.clientWidth ?? 0;
       if (width && Math.abs(width - fitWidth) > 1) {
         fitWidth = width;
         renderSnapshot(data);
       }
+      ctx.focusBack(focus);   // sau lần vẽ cuối: trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
     }
     // Menu "Cài đặt ▾" (SO-GON-06): bấm một mục hoặc bấm ra ngoài thì đóng.
     if (typeof document.addEventListener === 'function') {
