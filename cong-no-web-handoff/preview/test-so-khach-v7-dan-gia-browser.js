@@ -319,3 +319,15 @@ test('ô có giá booking: Tab rời ô mà chưa sửa không ghi; gõ chữ s�
 test('ô chưa giá luôn ghi "chưa có giá", kể cả chuyến máy dán từ booking (trước đây để trống)', async () => withPage(async ({ page }) => {
   assert.equal((await price(page, 13).innerText()).trim(), 'chưa có giá');
 }, wb => { world(wb); wb.trips.find(trip => trip.id === 13).note = 'Chuyến đồng bộ'; }));
+
+// VAT-SO-02: chuyến 11 có VAT 8% theo đơn giá (50 triệu → Thành tiền 54 triệu). Dán 45 triệu: nợ giảm 5 triệu trước thuế, khung báo chưa
+// gồm VAT của phần đổi; trước đây lấy 45 triệu trừ 54 triệu nên số sau thấp hơn thật cả phần VAT cũ.
+test('dán giá vào tháng có VAT: nợ trước → sau theo phần đổi trước thuế, có câu chưa gồm VAT', async () => withPage(async ({ page }) => {
+  await paste(page, 11, '45000000');
+  const text = await page.locator('.paste-review').innerText();
+  assert.match(text, /Tổng còn nợ 100\.000\.000 đ → 95\.000\.000 đ \(chưa gồm VAT của phần đổi, máy chủ cộng khi ghi\)/);
+}, w => {
+  world(w);
+  w.vat = [{ from_month: '2026-09-01', base: 'price', rate_pct: 8 }];
+  Object.assign(w.trips[0], { amount_vnd: '54000000', vat_vnd: '4000000' });
+}));
