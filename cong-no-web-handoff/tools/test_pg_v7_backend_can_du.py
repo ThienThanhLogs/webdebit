@@ -6,8 +6,8 @@ import json
 from pg_v7_harness import (
     CAN_DU_MIGRATION,
     GOM_NO_CHUYEN_MIGRATION,
-    VAT_SO_GOC_MIGRATION,
     SO_DOC_NHANH_MIGRATION,
+    VAT_SO_GOC_MIGRATION,
     VAT_SO_MIGRATION,
     actor_sql,
     allocations,
