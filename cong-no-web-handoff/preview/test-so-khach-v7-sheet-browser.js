@@ -408,3 +408,14 @@ test('WEB-CHINH-01: chuyến bộ chờ chọn sổ hiện ở sổ ứng viên 
     container: 'MAUU0000041', event_date: `${clock.slice(0, 7)}-05`, message: 'Tab Sheet ghi container này ở nhiều dòng hoặc nhiều sổ · chọn sổ nhận chuyến',
     candidate_books: [{ id: 1, name: 'Khách Thử Sửa' }, { id: 2, name: 'Công ty Mẫu Phú Gia' }] }] };
 }));
+
+// VAT-SO-02: giá Sheet là trước thuế; tháng có VAT thì khung xác nhận nói rõ số sau chưa gồm VAT (máy chủ cộng khi ghi).
+test('Ghi giá từ Sheet vào tháng có VAT: khung xác nhận báo chưa gồm VAT; tháng không VAT thì không', async () => withPage(async ({ page, world }) => {
+  await page.locator('.price-approve').click();
+  assert.match(await page.locator('.price-panel.confirm').innerText(), /\(chưa gồm VAT của phần đổi, máy chủ cộng khi ghi\)/);
+  await page.locator('.price-cancel').click();
+  world.vat = [{ from_month: '2026-10-01', base: 'price', rate_pct: 8 }];
+  await reload(page);
+  await page.locator('.price-approve').click();
+  assert.doesNotMatch(await page.locator('.price-panel.confirm').innerText(), /chưa gồm VAT/);
+}, world => { withPrices(world); world.vat = [{ from_month: '2026-09-01', base: 'price', rate_pct: 8 }]; }));

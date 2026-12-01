@@ -1580,6 +1580,8 @@ const SoKhachV7Model = (() => {
     }
     return best?.base === 'price' || best?.base === 'row' ? best.base : null;
   }
+  // Khung xem trước giá/phụ phí của tháng có VAT: số trước → sau chỉ cộng phần trước thuế; VAT do máy chủ tính khi ghi.
+  const VAT_PREVIEW_NOTE = "(chưa gồm VAT của phần đổi, máy chủ cộng khi ghi)";
   const hasVat = settings => (Array.isArray(settings) ? settings : []).some(row => row.base === 'price' || row.base === 'row');
   // Tổng cột VAT của tháng: cộng vat_vnd máy chủ trả cho chuyến web đã tính tiền và dòng sổ gốc (VAT-SO-02); không dòng nào
   // có VAT thì null (ô trống). Trang không tự tính VAT.
@@ -2050,9 +2052,11 @@ const SoKhachV7Model = (() => {
       const oldPriceVnd = row.unit_price_vnd ?? null;
       if (oldPriceVnd === pasted.priceVnd) return { ...info, status: "same", tripId: row.id, oldPriceVnd };
       const fee = row.other_fee_vnd == null ? 0n : vnd(row.other_fee_vnd, true);
-      const oldAmountVnd = oldPriceVnd === null ? 0n : vnd(row.amount_vnd ?? "0", true);
+      // amount_vnd của máy chủ đã gồm VAT (VAT-SO-02): so trước thuế với trước thuế, phần VAT đổi theo giá do máy chủ tính.
+      const oldAmountVnd = oldPriceVnd === null ? 0n : vnd(row.amount_vnd ?? "0", true) - (row.vat_vnd == null ? 0n : vnd(String(row.vat_vnd), true));
       const newAmountVnd = vnd(pasted.priceVnd) + fee;
       return { ...info, status: "write", tripId: row.id, oldPriceVnd, otherFeeVnd: row.other_fee_vnd ?? null, deltaVnd: newAmountVnd - oldAmountVnd,
+        vat: vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)) !== null,
         doubt: priceDoubt(pasted.priceVnd), small: priceDoubt(pasted.priceVnd) === "small", overwrite: oldPriceVnd !== null };
     });
     // Hai dòng dán cùng một chuyến (ghép container), kể cả một dòng trùng giá đang có: nguồn có hai giá, không đoán dòng nào đúng, bỏ cả hai.
@@ -2063,7 +2067,7 @@ const SoKhachV7Model = (() => {
     const finalWrites = items.filter(item => item.status === "write");
     const beforeVnd = vnd(snapshot?.total_outstanding_vnd ?? "0", true);
     const deltaVnd = finalWrites.reduce((sum, item) => sum + item.deltaVnd, 0n);
-    return { items, writes: finalWrites, beforeVnd, afterVnd: beforeVnd + deltaVnd, deltaVnd };
+    return { items, writes: finalWrites, beforeVnd, afterVnd: beforeVnd + deltaVnd, deltaVnd, vatExcluded: finalWrites.some(item => item.vat) };
   }
 
   // Kế hoạch dán cột phụ phí riêng `typeId`: cùng cách chọn dòng và cùng luật bỏ qua như dán giá (chỉ chuyến web đã duyệt, có container,
@@ -2100,7 +2104,9 @@ const SoKhachV7Model = (() => {
       const amount = vnd(pasted.priceVnd, true);
       if (oldVnd === amount) return { ...info, status: "same", tripId: row.id };
       const counted = row.unit_price_vnd != null;
+      // VAT tính trên cả dòng ('row') đổi theo phụ phí; VAT theo đơn giá thì không. Phần VAT đó do máy chủ tính.
       return { ...info, status: "write", tripId: row.id, oldVnd, counted, deltaVnd: counted ? amount - (oldVnd ?? 0n) : 0n,
+        vat: counted && vatAt(snapshot?.vat, String(row.month ?? "").slice(0, 7)) === "row",
         doubt: feeDoubt(amount), overwrite: oldVnd !== null };
     });
     const matched = items.filter(item => item.status === "write" || item.status === "same");
@@ -2110,7 +2116,7 @@ const SoKhachV7Model = (() => {
     const writes = items.filter(item => item.status === "write");
     const beforeVnd = vnd(snapshot?.total_outstanding_vnd ?? "0", true);
     const deltaVnd = writes.reduce((sum, item) => sum + item.deltaVnd, 0n);
-    return { items, writes, beforeVnd, afterVnd: beforeVnd + deltaVnd, deltaVnd };
+    return { items, writes, beforeVnd, afterVnd: beforeVnd + deltaVnd, deltaVnd, vatExcluded: writes.some(item => item.vat) };
   }
 
   // GIA-BOOKING-01: gợi ý giá booking của một chuyến (`sheet_sync.booking_prices` của GET sổ). `unit` là đơn giá (đồng) khi máy
@@ -2184,7 +2190,7 @@ const SoKhachV7Model = (() => {
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, monthSeries, creditOf, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    sheetPriceAmount, sheetVnd, priceTableChange, planSheetPrices, planSheetPriceConflicts, planSheetReceipts, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
+    sheetPriceAmount, sheetVnd, priceTableChange, planSheetPrices, planSheetPriceConflicts, planSheetReceipts, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();
@@ -3780,16 +3786,22 @@ globalThis.LichSuCau = (() => {
       const keys = [...new Set(items.map(item => monthKey(rows.get(`${item.target_kind}-${item.target_id}`)?.month)).filter(Boolean))].sort();
       return keys.map(key => `tháng ${monthLabel(key)}`).join(', ');
     }
+    // Số Sheet là trước thuế; tháng sổ có VAT thì máy chủ cộng thêm VAT khi ghi, trang không tự tính (VAT-SO-02).
+    const vatNote = (data, items) => {
+      const rows = priceRows(data);
+      return items.some(item => model.vatAt(data.vat, monthKey(rows.get(`${item.target_kind}-${item.target_id}`)?.month)) !== null)
+        ? ` ${model.VAT_PREVIEW_NOTE}` : '';
+    };
     function pricePanel(data) {
       const ready = data.sheet_prices?.ready ?? [];
       if (priceView === 'confirm' && ready.length) {
         const plan = model.planSheetPrices(ready, data.total_outstanding_vnd);
-        return `<div class="price-panel confirm" role="region" aria-label="Xác nhận ghi giá từ Sheet"><p><strong>Ghi giá Sheet cho ${plan.count} chuyến ${escape(priceMonths(data, ready))}?</strong> Tổng còn nợ tăng <strong>${model.formatVnd(plan.increaseVnd)} đ</strong> (từ ${model.formatVnd(plan.beforeVnd)} lên ${model.formatVnd(plan.afterVnd)}). Phiếu thu tự phân bổ lại theo nợ cũ trước.</p><div class="price-actions"><button type="button" class="price-write primary">Ghi ${plan.count} giá</button><button type="button" class="price-cancel">Thôi</button></div></div>`;
+        return `<div class="price-panel confirm" role="region" aria-label="Xác nhận ghi giá từ Sheet"><p><strong>Ghi giá Sheet cho ${plan.count} chuyến ${escape(priceMonths(data, ready))}?</strong> Tổng còn nợ tăng <strong>${model.formatVnd(plan.increaseVnd)} đ</strong> (từ ${model.formatVnd(plan.beforeVnd)} lên ${model.formatVnd(plan.afterVnd)})${vatNote(data, ready)}. Phiếu thu tự phân bổ lại theo nợ cũ trước.</p><div class="price-actions"><button type="button" class="price-write primary">Ghi ${plan.count} giá</button><button type="button" class="price-cancel">Thôi</button></div></div>`;
       }
       if (priceView === 'conflict-confirm') {
         const chosen = selectedConflicts(data);
         const plan = model.planSheetPriceConflicts(chosen, data.total_outstanding_vnd);
-        return `<div class="price-panel confirm" role="region" aria-label="Xác nhận lấy giá Sheet đã chọn"><p><strong>Lấy Sheet cho ${chosen.length} dòng đã chọn?</strong> Tổng còn nợ dự kiến ${model.formatVnd(plan.beforeVnd)} đ → ${model.formatVnd(plan.afterVnd)} đ (chênh ${model.formatVnd(plan.deltaVnd)} đ). Phiếu thu tự phân bổ lại theo nợ cũ trước.</p><ul>${chosen.map(item => `<li><div class="what">${escape(item.container)} · ${escape(dateText(item.date))} · giá Web ${vndText(item.web_unit_price_vnd)} đ → Sheet ${vndText(item.sheet_unit_price_vnd)} đ<small>Phụ phí Web ${vndText(item.web_other_fee_vnd ?? '0')} đ → Sheet ${vndText(item.sheet_other_fee_vnd ?? '0')} đ</small></div></li>`).join('')}</ul><div class="price-actions"><button type="button" class="price-conflict-write primary">Ghi ${chosen.length} giá</button><button type="button" class="price-conflict-cancel">Quay lại</button></div></div>`;
+        return `<div class="price-panel confirm" role="region" aria-label="Xác nhận lấy giá Sheet đã chọn"><p><strong>Lấy Sheet cho ${chosen.length} dòng đã chọn?</strong> Tổng còn nợ dự kiến ${model.formatVnd(plan.beforeVnd)} đ → ${model.formatVnd(plan.afterVnd)} đ (chênh ${model.formatVnd(plan.deltaVnd)} đ)${vatNote(data, chosen)}. Phiếu thu tự phân bổ lại theo nợ cũ trước.</p><ul>${chosen.map(item => `<li><div class="what">${escape(item.container)} · ${escape(dateText(item.date))} · giá Web ${vndText(item.web_unit_price_vnd)} đ → Sheet ${vndText(item.sheet_unit_price_vnd)} đ<small>Phụ phí Web ${vndText(item.web_other_fee_vnd ?? '0')} đ → Sheet ${vndText(item.sheet_other_fee_vnd ?? '0')} đ</small></div></li>`).join('')}</ul><div class="price-actions"><button type="button" class="price-conflict-write primary">Ghi ${chosen.length} giá</button><button type="button" class="price-conflict-cancel">Quay lại</button></div></div>`;
       }
       if (priceView?.error) return `<div class="price-panel err" role="alert"><p><strong>${priceView.unknown ? 'Chưa rõ kết quả.' : 'Chưa ghi giá nào.'}</strong> ${escape(priceView.error)}</p><div class="price-actions"><button type="button" class="price-reload primary">Tải lại sổ</button></div></div>`;
       if (priceView !== 'review') return '';
@@ -4892,7 +4904,7 @@ globalThis.LichSuCau = (() => {
         doubt ? `${doubt} ${fee ? 'số' : 'giá'} ngoài khoảng thường gặp, nghi sai đơn vị` : ''].filter(Boolean).join(', ');
       const label = fee ? `Ghi ${writes.length} ô ${fee.name}` : `Ghi ${writes.length} giá`;
       return `<div class="price-panel confirm" role="region" aria-label="Xem lại ${escape(noun)} dán"><p><strong>Ghi ${escape(noun)} cho ${writes.length} chuyến?</strong> ${how} Tổng còn nợ `
-        + `${escape(model.formatVnd(plan.beforeVnd))} đ → <strong>${escape(model.formatVnd(plan.afterVnd))} đ</strong>.${rest ? ` Bỏ qua ${escape(rest)}.` : ''} Mỗi chuyến ghi Lịch sử riêng.</p>${flags ? `<p class="paste-flags">Lưu ý: ${escape(flags)}.</p>` : ''}`
+        + `${escape(model.formatVnd(plan.beforeVnd))} đ → <strong>${escape(model.formatVnd(plan.afterVnd))} đ</strong>${plan.vatExcluded ? ` ${model.VAT_PREVIEW_NOTE}` : ''}.${rest ? ` Bỏ qua ${escape(rest)}.` : ''} Mỗi chuyến ghi Lịch sử riêng.</p>${flags ? `<p class="paste-flags">Lưu ý: ${escape(flags)}.</p>` : ''}`
         + `<ul class="paste-list">${list}</ul><div class="price-actions"><button type="button" class="paste-write primary">${escape(label)}</button>`
         + '<button type="button" class="paste-cancel">Thôi</button></div></div>';
     }
