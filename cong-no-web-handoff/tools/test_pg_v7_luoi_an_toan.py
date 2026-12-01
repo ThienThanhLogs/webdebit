@@ -26,6 +26,7 @@ from pg_v7_harness import (
     DIEU_CHINH_THEO_GIA_MIGRATION,
     GOM_NO_CHUYEN_MIGRATION,
     IMAGE,
+    SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
     VAT_SO_GOC_MIGRATION,
@@ -205,6 +206,7 @@ def scenario(pg: Pg, folder: Path, cases: list[str]) -> None:
     pg.sql(GOM_NO_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # gom nợ chuyến: bản hiện hành
     pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     pg.sql(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
+    pg.sql(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
     probe.quiet("sau migration")
     require(pg.value("SELECT has_function_privilege('v7_app','sokhach.get_safety_net(jsonb)','EXECUTE') AND NOT "
                      "has_function_privilege('v7_app','sokhach._safety_events(bigint,interval)','EXECUTE')") == "t",

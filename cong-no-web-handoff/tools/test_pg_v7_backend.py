@@ -466,7 +466,7 @@ def check_migration(pg: Pg) -> None:
                      "2026-11-23-v7-dieu-chinh-theo-gia.sql",
                      "2026-11-23-v7-so-gon.sql", "2026-11-24-v7-doi-xe-sau-khoa.sql", "2026-11-24-v7-khach-web.sql",
                      "2026-11-25-v7-thang-hien-tai.sql", "2026-11-28-v7-tim-cont-khach-thang.sql",
-                     "2026-11-28-v7-khach-thang-so-thang.sql", "2026-11-30-v7-gom-no-chuyen.sql", "2026-11-30-v7-vat-so.sql", "2026-11-30-v7-vat-so-goc.sql"):
+                     "2026-11-28-v7-khach-thang-so-thang.sql", "2026-11-30-v7-gom-no-chuyen.sql", "2026-11-30-v7-vat-so.sql", "2026-11-30-v7-vat-so-goc.sql", "2026-12-01-v7-so-doc-nhanh.sql"):
         source = (ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8")
         copy.sql(source)
         copy.sql(source)
@@ -504,7 +504,15 @@ def check_migration(pg: Pg) -> None:
               "to_regprocedure('sokhach.set_customer_vat(bigint,bigint,text,date,text)') IS NULL", "vat rollback left objects")
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so.sql").read_text(encoding="utf-8"))
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql").read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql").read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql").read_text(encoding="utf-8"))
+    # SO-DOC-NHANH: rollback trả get_ledger bản vat-so-goc, rồi nâng lại; catalog so ở dưới.
+    so_doc_nhanh = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql").read_text(encoding="utf-8")
+    copy.sql(so_doc_nhanh)
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("position('outstanding AS MATERIALIZED' in pg_get_functiondef('sokhach.get_ledger(bigint)'::regprocedure))=0",
+              "so-doc-nhanh rollback left the new get_ledger")
+    copy.sql(so_doc_nhanh)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này
@@ -559,6 +567,7 @@ def check_migration(pg: Pg) -> None:
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-gom-no-chuyen.sql").read_text(encoding="utf-8"))  # gom nợ chuyến: bản hiện hành
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so.sql").read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql").read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql").read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
     copy.sql(f"\\set db_v7 {db}\n\\set loader_role v7_loader\n\\set manifest /tmp/v7_catalog_manifest.json\n" + checker)
     # Loader conflict/retry and balance checks use isolated reference-only cutover.
     copy.sql("ALTER TABLE sokhach.baseline_trip_ref DISABLE TRIGGER baseline_trip_ref_immutable; "

@@ -2589,6 +2589,28 @@ Máy canh thêm mục "lưới an toàn": bốn phép kiểm chỉ đọc trên 
    Lệnh in các mục được chấp nhận rồi lấy mốc mới. **Sau mỗi migration hay loader đổi dữ liệu sổ hoặc Lịch sử mà không qua lệnh:** ngay sau đợt nâng chạy `--dry-run`, danh sách phải đúng phạm vi migration, rồi `--accept`. Lượt máy canh lỡ chạy trước thì có một email; chấp nhận xong lượt kế báo ổn lại.
 6. **Tắt:** xóa drop-in rồi `daemon-reload`: kiểm 3, 4 nghỉ, kiểm 1, 2 vẫn chạy. Gỡ hẳn mục: quay release. Gỡ hàm: `DROP FUNCTION sokhach.get_safety_net(jsonb), sokhach._safety_fingerprints(), sokhach._safety_events(bigint,interval);` (không gì phụ thuộc, không đụng dữ liệu); `/var/lib/v7-watchdog` xóa được.
 
+## Mở sổ lớn tính nợ tháng một lần (SO-DOC-NHANH) — nâng DB đang có
+
+Kiểm tra Sổ khách 1/12/2026: `get_ledger` của sổ có nhiều dòng sổ gốc mất ~1,3 s vì mỗi tháng tính lại cả view
+`v_outstanding_month` (sổ 595 dòng gọi `_legacy_current` ~13.500 lần). Người dùng duyệt sửa trong đóng băng `DONG-BANG-01`
+(chat 1/12/2026). Migration `cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql` chỉ thay thân
+`get_ledger(bigint)`: CTE `outstanding AS MATERIALIZED` tính nợ còn lại theo tháng một lần, `month_keys` và `figures` đọc từ
+đó. Giữ `SET jit = off`, chủ, quyền. Không đổi bảng, view, dữ liệu, hàm ghi; JSON trả về trùng từng byte. Không tăng
+`schema_level`. Chạy lại được. **Chạy lại `2026-11-30-v7-vat-so-goc.sql` (hoặc migration cũ hơn có `CREATE OR REPLACE`
+cho `get_ledger`) thì phải chạy lại file này.**
+
+Thứ tự với release: chạy migration trước (bảng băm hàm của release mới bắt DB thiếu bản này). Release cũ trên DB mới: như cũ.
+
+1. **Bản sao trước:** dump `webdebit_v7`, restore vào DB thử (thu `CONNECT` của PUBLIC), `ANALYZE`. Lưu `get_ledger` mọi
+   sổ, áp migration hai lượt, so: `get_ledger` mọi sổ trùng từng byte, dấu vân tiền trùng; rollback rồi áp lại cho cùng
+   kết quả; `v7_post_deploy_check.sql` với bảng băm của release mới đạt; đo thời gian sổ chậm nhất trước/sau.
+2. **DB thật:** hàm đọc, không cần dừng ghi; vẫn dump kèm hash ngay trước, áp với `ON_ERROR_STOP`, so dấu vân và
+   `get_ledger` mọi sổ trước/sau (phải trùng từng byte), checker.
+3. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`.
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-01-v7-so-doc-nhanh.rollback.sql` (trả `get_ledger` bản `vat-so-goc`); lùi DB thì lùi code cùng lúc.
+
 ## Tháng hiện tại luôn có dòng trong GET sổ (SK-C1) — nâng DB đang có (ĐÃ CHẠY trên hao 25/11/2026)
 
 Đã nâng DB và đổi release 25/11/2026, xem [nhật ký](deploys/2026-11-25-thang-hien-tai.md).

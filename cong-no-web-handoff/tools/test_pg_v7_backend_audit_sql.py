@@ -10,6 +10,7 @@ from pg_v7_harness import (
     DIEU_CHINH_THEO_GIA_MIGRATION,
     GOM_NO_CHUYEN_MIGRATION,
     ROOT,
+    SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
     VAT_SO_GOC_MIGRATION,
@@ -63,6 +64,7 @@ def _check_catalog(pg: Pg) -> None:
     pg.sql(GOM_NO_CHUYEN_MIGRATION.read_text(encoding="utf-8"))  # gom nợ chuyến: bản hiện hành
     pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     pg.sql(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
+    pg.sql(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
     require(pg.value(CATALOG) == fresh, "audit SQL migration rerun changed function catalog")
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     live = json.loads(pg.value("SELECT sokhach._catalog_manifest()"))

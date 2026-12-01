@@ -30,6 +30,8 @@ GOM_NO_CHUYEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-3
 # _safety_fingerprints, schema_level cộng VAT; bản mới nhất ở migration này.
 VAT_SO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so.sql"
 VAT_SO_GOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql"
+SO_DOC_NHANH_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql"
+SO_DOC_NHANH_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.rollback.sql"
 # Rà đường ghi tiền 29/10/2026: bản chuẩn của sáu hàm này bằng migration mới nhất thay chúng.
 AUDIT_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-ra-ghi-tien.sql"
 # CAN-DU-01 30/10/2026: record_receipt, get_receivables_detail và hai view nợ tháng bằng migration mới nhất thay chúng.
@@ -212,9 +214,12 @@ class FeeSqlSync(unittest.TestCase):
                 self.assertEqual(definition(schema_copy, "FUNCTION", name), expected)
                 if name in ("_ledger_events", "get_ledger"):   # audit SQL F4: bản mới nhất ở so-gon, get_ledger giữ SET jit = off
                     latest = SO_GON_MIGRATION
-                    if name == "get_ledger":   # SK-C1, gom nợ chuyến, VAT-SO-01 rồi VAT-SO-02: get_ledger mới nhất ở vat-so-goc
+                    if name == "get_ledger":   # SK-C1, gom nợ chuyến, VAT-SO-01, VAT-SO-02 rồi SO-DOC-NHANH: mới nhất ở so-doc-nhanh
                         self.assertEqual(expected.count(jit_off), 1)
-                        latest = VAT_SO_GOC_MIGRATION
+                        latest = SO_DOC_NHANH_MIGRATION
+                        # Hoàn tác trả đúng bản vat-so-goc.
+                        self.assertEqual(definition(SO_DOC_NHANH_ROLLBACK.read_text(encoding="utf-8"), "FUNCTION", name),
+                                         definition(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", name))
                     self.assertEqual(definition(latest.read_text(encoding="utf-8"), "FUNCTION", name), expected)
                     continue
                 self.assertEqual(definition(ledger_events, "FUNCTION", name), expected)

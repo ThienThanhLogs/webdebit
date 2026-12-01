@@ -272,3 +272,4 @@ def check_vat_so_goc_migration(pg) -> None:
     require(_outstanding(pg, customer) == cleared, "rollback left the old-row VAT in place")
     pg.true("to_regclass('sokhach.v_charge_computed') IS NULL", "rollback left the charge view")
     pg.sql(forward)
+    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql").read_text(encoding="utf-8"))  # get_ledger hiện hành
