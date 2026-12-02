@@ -76,6 +76,8 @@ Ngoại lệ đã chốt:
   (máy đồng bộ chuyến đọc thẳng file booking của đối tác, ThienThanhLogs/webdebit#751). Claude hỏi "Bạn có bỏ đóng băng cho 2b
   để mình merge PR #751 ngay không, hay để PR nằm chờ tới khi bỏ đóng băng?"; người dùng trả lời "Bỏ đóng băng, merge". Claude
   hiểu là bỏ cho 2b, gồm cả PR đổi mặc định sau khi đối chiếu hai nguồn đạt; các việc khác vẫn đóng băng.
+- 2/12/2026 23:00, chat: người dùng giao máy canh Sheet ([`CANH-SHEET-01`](canh-sheet-01.md): hỏi Google giờ sửa file, file đổi
+  thì đọc Sheet ngay). Claude hỏi "Bạn cho phép làm cách B ngoài đóng băng không?"; người dùng so sánh B với C rồi trả lời "LÀM b".
 
 CÒN MỞ:
 

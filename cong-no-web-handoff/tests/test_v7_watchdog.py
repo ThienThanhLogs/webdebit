@@ -176,6 +176,18 @@ class SnapshotTests(Base):
         os.utime(self.root / "prices.json", (now - 95 * 60, now - 95 * 60))
         self.assertIn("Bản chụp Sheet prices.json đã cũ 95 phút.", dog.check_snapshots(self.root, now))
 
+    def test_sheet_watch_is_quiet_until_installed_then_must_keep_polling(self):
+        path, now = self.root / dog.SHEET_WATCH, NOON.timestamp()
+        self.assertEqual(dog.check_sheet_watch(path, now), [])   # chưa cài máy canh Sheet
+        path.write_text(json.dumps({"polled_at": (NOON - dt.timedelta(minutes=9)).isoformat(), "error": None}), encoding="utf-8")
+        self.assertEqual(dog.check_sheet_watch(path, now), [])
+        path.write_text(json.dumps({"polled_at": (NOON - dt.timedelta(minutes=11)).isoformat(), "error": "HTTPError: HTTP Error 403"}),
+                        encoding="utf-8")
+        self.assertEqual(dog.check_sheet_watch(path, now), ["Máy canh Sheet quá 10 phút chưa hỏi được Google, Sheet chỉ lên web theo "
+                                                            "lượt 15 phút (lỗi gần nhất: HTTPError: HTTP Error 403)."])
+        path.write_text("[]", encoding="utf-8")
+        self.assertEqual(dog.check_sheet_watch(path, now), ["Không đọc được trạng thái máy canh Sheet."])
+
 
 class SourceTests(Base):
     """Diễn tập 1/12 (18/11/2026): tab tháng mới chưa vào tab gộp thì bản chụp vẫn mới mà không thêm chuyến."""
