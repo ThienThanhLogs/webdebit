@@ -108,7 +108,8 @@ Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm c
 | B/L no. | không có (sổ chưa có số B/L) |
 | Opening balance | `months[].prior_months_vnd` của tháng |
 | This debit note | Total Amount |
-| Payments received | `received_vnd − (charges_vnd − Total)`: thu + cấn trừ + điều chỉnh của tháng; ngày = phiếu thu/cấn trừ đi muộn nhất trong tháng |
+| Adjustments | `charges_vnd − Total`: điều chỉnh cả tháng và phát sinh khác của tháng không lên bảng; dòng riêng, chỉ in khi khác 0 ([`DEBIT-NOTE-05`](../docs/decisions/debit-note-05.md)) |
+| Payments received | `received_vnd`: thu + cấn trừ của tháng; ngày = phiếu thu/cấn trừ đi muộn nhất trong tháng |
 | Outstanding balance | `months[].end_of_month_vnd` |
 | Công ty, ngân hàng, tên phí | `GET /api/v7/debit-note/config` (`web/debit-note-config.default.json` + file `WEBDEBIT_DEBIT_NOTE_CONFIG` ngoài repo) |
 
