@@ -7,7 +7,8 @@ import unittest
 import urllib.parse
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
+# Append, not insert: tools/ also has test_pg_v7_grants.py, and discovery must keep loading tests/'s copy.
+sys.path.append(str(Path(__file__).parents[1] / "tools"))
 import booking_file_source as booking
 import webdebit_export_connector as connector
 
