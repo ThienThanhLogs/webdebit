@@ -18,15 +18,25 @@
   let nextUid = 1;
 
   // ---- Trạng thái giá: tải lại khi phiên bản sổ đổi; server cũ chưa có đường này thì coi như sổ chưa có bảng giá ----
+  // MO-SO-NHANH-04: trạng thái cho bản GET đầu đã đọc từ đầu trang (so-khach-v7-prefetch.js), song song với sổ; bản GET đầu
+  // không đọc lại. Chỉ dùng cho bản đầu: sổ chưa hiệu lực lúc mở rồi mới có số dư đầu thì bản sau đọc như thường.
+  const early = globalThis.SoKhachV7Prefetch?.take?.('prices', customerId) ?? null;
+  let fromEarly = Boolean(early);
   ctx.priceOnSnapshot = data => {
-    if (!data || data.status !== 'active' || data.version === loadedVersion) return;
+    if (!data) return;
+    const first = fromEarly;
+    fromEarly = false;
+    if (data.status !== 'active' || data.version === loadedVersion) return;
     loadedVersion = data.version;
-    loadStatus();
+    if (!first) loadStatus();
   };
+  if (early) loadStatus(early);
   ctx.busyChecks.push(() => form !== null || confirm !== null);
-  async function loadStatus() {
+  async function loadStatus(first = null) {
     try {
-      const response = await fetch(`/api/v7/price-table/status?customer=${encodeURIComponent(customerId)}`, { cache: 'no-store' });
+      const url = `/api/v7/price-table/status?customer=${encodeURIComponent(customerId)}`;
+      // Bản đọc sớm lỗi mạng thì đọc lại một lần như thường.
+      const response = await (first ? first.catch(() => fetch(url, { cache: 'no-store' })) : fetch(url, { cache: 'no-store' }));
       if (!response.ok) return;
       const data = await response.json();
       if (typeof data?.ready_count !== 'number' || !Array.isArray(data.trips)) return;

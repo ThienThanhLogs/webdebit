@@ -65,6 +65,10 @@ Ngoại lệ đã chốt:
   ([HIEU-NANG-03](../../specs/hieu-nang-03.md): bộ nhớ đọc theo từng sổ, tính sẵn Tổng quan, trả 304 cho lượt tự đọc lại; phần 304 sau đó bỏ, lý do ở spec).
   Claude hỏi "Bạn có muốn bỏ đóng băng cho bước 1–3 để mình viết spec rồi làm không?"; người dùng trả lời "Bỏ đóng băng, làm".
   Claude hiểu là bỏ cho phạm vi của câu hỏi; các việc khác vẫn đóng băng.
+- 2/12/2026 09:26, chat: người dùng giao tăng tốc mở Sổ khách phía trình duyệt ([MO-SO-NHANH-04](../../specs/mo-so-nhanh-04.md):
+  gộp các lần vẽ lại, đọc ảnh và trạng thái giá song song với sổ, sửa bề ngang cột tại chỗ). Claude hỏi "Bạn muốn tôi làm mục 1
+  và 2 ngay (coi như sửa lỗi giật khi mở sổ), hay để sau khi bỏ đóng băng?"; người dùng trả lời "Làm 1 và 2 ngay". Mục 3 (tách
+  gói JS) chưa giao.
 
 CÒN MỞ:
 
