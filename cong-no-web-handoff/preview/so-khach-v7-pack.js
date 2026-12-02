@@ -6028,6 +6028,13 @@ globalThis.LichSuCau = (() => {
       stream.addEventListener('presence', event => {
         try { update(JSON.parse(event.data).people); } catch { /* gói hỏng: chờ gói sau */ }
       });
+      // SO-DOI-TUC-THI-01: máy chủ báo sổ vừa đổi (customers: mã sổ, null = mọi sổ). Trang nào cần thì nghe 'v7:books-changed'.
+      stream.addEventListener('books', event => {
+        let customers;
+        try { customers = JSON.parse(event.data).customers; } catch { return; }
+        if (customers !== null && !Array.isArray(customers)) return;
+        window.dispatchEvent(new CustomEvent('v7:books-changed', { detail: { customers } }));
+      });
       stream.onerror = () => {
         if (stream.readyState !== EventSource.CLOSED) return;   // đang tự nối lại
         stream = null;
@@ -13536,6 +13543,24 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (refreshButton?.id === 'refresh-data') refreshButton.addEventListener('click', () => refresh(true));
     setInterval(() => { if (!document.hidden) refresh(); }, 60_000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    // SO-DOI-TUC-THI-01: người khác hoặc máy vừa ghi sổ này thì đọc lại ngay, không đợi nhịp 60 giây. Đang nhập hoặc xem chi tiết
+    // thì nhớ lại và đọc khi rảnh (luật cũ: không vẽ đè ô đang gõ). Tab ẩn thì thôi: quay lại tab đã tự đọc lại.
+    let changed = false, changeTimer = 0;
+    function applyChange() {
+      clearTimeout(changeTimer);
+      if (!changed) return;
+      if (document.hidden) { changed = false; return; }
+      if (refreshing || busy()) { changeTimer = setTimeout(applyChange, 2000); return; }
+      changed = false;
+      refresh();
+    }
+    if (typeof window.addEventListener === 'function') window.addEventListener('v7:books-changed', event => {
+      const customers = event.detail?.customers;
+      if (customers !== null && !customers?.includes(customerId)) return;
+      changed = true;
+      clearTimeout(changeTimer);
+      changeTimer = setTimeout(applyChange, 300);   // gộp các tín hiệu sát nhau (lệnh ghi rồi máy) thành một lượt đọc
+    });
   }
 
   function startEdit(cell) {

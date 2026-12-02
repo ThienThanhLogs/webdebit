@@ -13,6 +13,7 @@ import re
 import secrets
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
 # Trang báo mỗi 10 giây, nhưng Chrome cho tab ẩn lâu chạy hẹn giờ một lần mỗi phút: hạn ngắn hơn 60 giây
@@ -26,6 +27,8 @@ MAX_STREAMS_PER_ACTOR = 6
 MAX_ENTRIES = 200
 MAX_TABS_PER_ACTOR = 20
 COLORS = 8
+# SO-DOI-TUC-THI-01: tín hiệu "sổ X vừa đổi" giữ trong RAM để luồng SSE đẩy cho trang; luồng tụt quá số này thì báo mọi sổ.
+CHANGE_LOG = 200
 # Mỗi trang khai <body data-presence="…"> phải có ở đây, không thì API trả 400 và trang lặng lẽ không hiện ai (test_pages_cover_html).
 PAGES = ("dashboard", "cong-no-theo-thang", "so-khach", "sheet-queue", "viec-can-lam", "doi-no", "bang-thu", "bao-cao-thang", "zalo-chat", "may-chay",
          "thong-tin-cty", "nguoi-dung", "khach", "doi-xe", "doi-xe-bang-ke")
@@ -140,6 +143,8 @@ class Presence:
         self.entries: dict[tuple[str, str], dict] = {}
         self.dev_numbers: dict[str, int] = {}
         self.streams: dict[str, int] = {}
+        self.change_seq = 0
+        self.changes: deque[tuple[int, int | None]] = deque(maxlen=CHANGE_LOG)
 
     def _id(self, actor: str, tab: str) -> str:
         return hashlib.sha256(self.salt + f"{actor}\0{tab}".encode()).hexdigest()[:12]
@@ -203,6 +208,37 @@ class Presence:
             if self.version == version:
                 self.cond.wait(timeout)
             return self.version
+
+    def mark_changed(self, *customer_ids) -> None:
+        """SO-DOI-TUC-THI-01: lệnh ghi (người hoặc máy) vừa đổi các sổ này. Không có mã sổ hợp lệ thì ghi "không rõ sổ nào"."""
+        ids = sorted({c for c in customer_ids if type(c) is int and c > 0})
+        with self.cond:
+            for customer_id in ids or [None]:
+                self.change_seq += 1
+                self.changes.append((self.change_seq, customer_id))
+            self.version += 1
+            self.cond.notify_all()
+
+    def change_mark(self) -> int:
+        with self.cond:
+            return self.change_seq
+
+    def changes_since(self, seq: int) -> tuple[int, list[int] | None]:
+        """(mốc mới, các sổ đổi sau `seq`). None: không rõ sổ nào (lệnh không mang mã sổ, hoặc luồng tụt quá CHANGE_LOG)."""
+        with self.cond:
+            if self.change_seq == seq:
+                return seq, []
+            oldest = self.changes[0][0] if self.changes else self.change_seq + 1
+            if seq + 1 < oldest:
+                return self.change_seq, None
+            ids: set[int] = set()
+            for at, customer_id in self.changes:
+                if at <= seq:
+                    continue
+                if customer_id is None:
+                    return self.change_seq, None
+                ids.add(customer_id)
+            return self.change_seq, sorted(ids)
 
     def open_stream(self, actor: str) -> bool:
         with self.cond:

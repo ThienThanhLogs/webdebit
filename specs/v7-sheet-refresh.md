@@ -74,7 +74,9 @@ API **không** chạy runner và **không** cần quyền `sudo`/`systemctl`:
 Thêm 2/12/2026 theo [`CANH-SHEET-01`](../docs/decisions/canh-sheet-01.md). Câu "chỉ bấm tay mới đọc" ở trên có thêm một đường:
 máy canh Sheet (`tools/v7_sheet_watch.py`, service `webdebit-sheet-watch` trên `hao`) ghi cùng file tín hiệu khi file nguồn đổi.
 
-**Kết quả:** chuyến và PS vừa sửa trên file booking hoặc CHAU_HAO lên web sau khoảng 1,5–3 phút, không cần ai bấm. Trong lúc đọc,
+**Kết quả:** chuyến và PS vừa sửa trên file booking hoặc CHAU_HAO lên web sau khoảng 1,5–2,5 phút, không cần ai bấm (từ
+3/12/2026, [`SO-DOI-TUC-THI-01`](../docs/decisions/so-doi-tuc-thi-01.md): hộp việc dán chuyến 15 giây sau khi lượt đọc theo tín
+hiệu xong, thay 90 giây; trang đang mở sổ tải lại ngay khi máy dán xong). Trong lúc đọc,
 chữ cạnh nút hiện "Đang lấy từ Sheet…" như khi bấm tay. Đọc xong thì sổ tự tải lại, trừ khi đang nhập dở (cùng cách chặn của nút).
 
 | Tình huống | Máy canh làm |

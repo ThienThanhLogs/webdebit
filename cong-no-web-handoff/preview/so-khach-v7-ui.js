@@ -752,6 +752,24 @@
     if (refreshButton?.id === 'refresh-data') refreshButton.addEventListener('click', () => refresh(true));
     setInterval(() => { if (!document.hidden) refresh(); }, 60_000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    // SO-DOI-TUC-THI-01: người khác hoặc máy vừa ghi sổ này thì đọc lại ngay, không đợi nhịp 60 giây. Đang nhập hoặc xem chi tiết
+    // thì nhớ lại và đọc khi rảnh (luật cũ: không vẽ đè ô đang gõ). Tab ẩn thì thôi: quay lại tab đã tự đọc lại.
+    let changed = false, changeTimer = 0;
+    function applyChange() {
+      clearTimeout(changeTimer);
+      if (!changed) return;
+      if (document.hidden) { changed = false; return; }
+      if (refreshing || busy()) { changeTimer = setTimeout(applyChange, 2000); return; }
+      changed = false;
+      refresh();
+    }
+    if (typeof window.addEventListener === 'function') window.addEventListener('v7:books-changed', event => {
+      const customers = event.detail?.customers;
+      if (customers !== null && !customers?.includes(customerId)) return;
+      changed = true;
+      clearTimeout(changeTimer);
+      changeTimer = setTimeout(applyChange, 300);   // gộp các tín hiệu sát nhau (lệnh ghi rồi máy) thành một lượt đọc
+    });
   }
 
   function startEdit(cell) {

@@ -79,7 +79,7 @@ Ngoại lệ đã chốt:
 - 2/12/2026 23:00, chat: người dùng giao máy canh Sheet ([`CANH-SHEET-01`](canh-sheet-01.md): hỏi Google giờ sửa file, file đổi
   thì đọc Sheet ngay). Claude hỏi "Bạn cho phép làm cách B ngoài đóng băng không?"; người dùng so sánh B với C rồi trả lời "LÀM b".
 
-CÒN MỞ:
-
-- Ngày bỏ đóng băng (cho mọi việc).
-- Sau bàn giao, ai được quyết bỏ đóng băng: người dùng hay người nhận dự án.
+**BỎ ĐÓNG BĂNG 3/12/2026**, chat: Claude hỏi "Bạn cho phép làm ý 1 ngoài đóng băng không, hay chỉ làm ý 2 trước?" (ý tăng thời
+gian thực, [`SO-DOI-TUC-THI-01`](so-doi-tuc-thi-01.md)); người dùng trả lời "ok bỏ đóng băng và làm ý 1 và 2". Claude hiểu là bỏ
+đóng băng cho mọi việc, không chỉ hai ý đó. Các việc mới từng dừng (sổ tiền P0-a, thu chi tự sinh, Đội xe đợt 3, bot Zalo, báo
+Telegram, đổi tên sổ) không tự chạy lại: chờ người dùng giao từng việc. Quyết định này chỉ còn là lịch sử.

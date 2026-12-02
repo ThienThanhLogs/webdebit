@@ -147,6 +147,7 @@ INBOX = v7_inbox.Inbox(
     # yên; tính theo cặp cũ thì đồng hồ kẹt ở giờ 30/11 (diễn tập tắt máy trên bản sao, 29/11/2026).
     lambda: v7_sheet_refresh.status(v7_api_sheet.SHEET_REFRESH_PATH, v7_api_sheet.refresh_snapshot_paths(), time.time()),
     insurance=v7_api_sheet.insurance_orphans) # BAO-HIEM-ZALO-01: không vào khóa làm mới của hộp (bản chụp riêng)
+INBOX.on_written = PRESENCE.mark_changed   # SO-DOI-TUC-THI-01: máy dán chuyến, ghi giá, khóa lại tháng cũng báo trang
 STREAM_PING = 15.0
 STREAM_MAX_SECONDS = 600.0          # luồng SSE tự đóng, trình duyệt tự nối lại
 STREAM_MIN_GAP = 0.1                # tối đa 10 lần đẩy mỗi giây
@@ -325,13 +326,17 @@ def report_presence(raw: bytes, actor: str) -> tuple[int, dict]:
 
 
 def touch_inbox(raw: bytes) -> None:
-    """Sau một lệnh ghi thành công: đánh dấu các sổ trong thân lệnh để hộp ngoại lệ tính lại ở lần đọc sau."""
+    """Sau một lệnh ghi thành công: đánh dấu các sổ trong thân lệnh để hộp ngoại lệ tính lại ở lần đọc sau, và báo các trang
+    đang mở sổ đó qua luồng SSE (SO-DOI-TUC-THI-01). Lệnh không mang mã sổ thì báo mọi sổ: sổ không đổi đọc lại trúng bộ nhớ."""
     try:
         body = json.loads(raw)
     except ValueError:
-        return
+        body = None
+    ids: tuple = ()
     if isinstance(body, dict):
-        INBOX.mark_dirty(*(body.get(key) for key in ("customer_id", "source_customer_id", "target_customer_id")))
+        ids = tuple(body.get(key) for key in ("customer_id", "source_customer_id", "target_customer_id"))
+        INBOX.mark_dirty(*ids)
+    PRESENCE.mark_changed(*ids)
 
 
 def handle_reminder(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
@@ -802,19 +807,26 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header(name, field)
             self.end_headers()
             started = last_write = time.monotonic()
-            version, last = -1, None
+            version, last, seen = -1, None, presence.change_mark()
             while time.monotonic() - started < STREAM_MAX_SECONDS:
                 version = presence.wait(version, 1.0)
                 people = presence.view(actor, tab)
+                seen, books = presence.changes_since(seen)
                 now = time.monotonic()
+                chunks = []
+                if books is None or books:
+                    # SO-DOI-TUC-THI-01: trang đang mở sổ trong danh sách (null: mọi sổ) đọc lại ngay, không đợi nhịp 60 giây.
+                    data = json.dumps({"customers": books}, separators=(",", ":"))
+                    chunks.append(f"event: books\ndata: {data}\n\n".encode())
                 if people != last:
                     data = json.dumps({"people": people}, ensure_ascii=False, separators=(",", ":"))
-                    self.wfile.write(f"event: presence\ndata: {data}\n\n".encode())
+                    chunks.append(f"event: presence\ndata: {data}\n\n".encode())
                     last = people
-                elif now - last_write >= STREAM_PING:
-                    self.wfile.write(b": ping\n\n")
-                else:
+                if not chunks and now - last_write >= STREAM_PING:
+                    chunks.append(b": ping\n\n")
+                if not chunks:
                     continue
+                self.wfile.write(b"".join(chunks))
                 self.wfile.flush()
                 last_write = now
                 time.sleep(STREAM_MIN_GAP)

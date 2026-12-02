@@ -2,7 +2,7 @@
 
 Repo là nơi phát triển chung code và tài liệu đã loại nhạy cảm. Đọc `README.md`, `docs/README.md`, `docs/business-rules.md`, `docs/decisions.md` và spec liên quan trước khi sửa. Quy tắc cộng tác: `docs/development.md`; nguồn và phiên bản: `docs/source-register.md`.
 
-- Từ 29/11/2026 đóng băng tính năng mới ([`DONG-BANG-01`](docs/decisions/dong-bang-01.md)): chỉ sửa lỗi và việc cho ngày 1/12. Việc ngày 1/12/2026 (tắt máy theo Sheet sổ nợ) làm đúng từng bước của [docs/tat-may-theo-sheet-ngay-1-12.md](docs/tat-may-theo-sheet-ngay-1-12.md).
+- Đóng băng tính năng mới từ 29/11/2026 ([`DONG-BANG-01`](docs/decisions/dong-bang-01.md)) đã bỏ ngày 3/12/2026; việc từng dừng chờ người dùng giao lại từng việc. Việc ngày 1/12/2026 (tắt máy theo Sheet sổ nợ) làm đúng từng bước của [docs/tat-may-theo-sheet-ngay-1-12.md](docs/tat-may-theo-sheet-ngay-1-12.md).
 - Một checkout/nhánh có một người hoặc agent ghi cùng phạm vi. Kiểm `git status`/diff trước khi sửa, giữ thay đổi của người khác. Không đồng bộ ngược từ release hoặc handoff cũ. Không stage/commit/push thay đổi ngoài nhiệm vụ.
 - Tạo spec có đầu ra/tiêu chí cho thay đổi đáng kể. Map thao tác → module → kiểm → bằng chứng. Model, browser, DB test và live là các phạm vi riêng. Không cài framework/installer chỉ vì tài liệu gợi ý.
 - Frontend mới hoặc đổi luồng đáng kể theo [quy trình frontend](docs/development.md#quy-trình-frontend): spec có luồng người dùng và đối chiếu dữ liệu trước khi code, rồi nối backend, kiểm trình duyệt/tích hợp và người dùng tự đi hết luồng trên bản thử. Từ 29/10/2026 (`CLAUDE-ALL-01`) Claude làm hết, không còn bắt buộc mockup Penpot; fixture/bản xem không thay nghiệm thu backend hoặc quyền ghi tiền.

@@ -21,6 +21,10 @@ Cách làm do Claude đặt (ĐỀ XUẤT, trong phạm vi câu đã chốt):
 Trễ dự kiến từ lúc sửa xong tới lúc lên web: khoảng 1,5–3 phút. Gồm 60 giây đứng yên, nhịp hỏi 30 giây, lượt đọc khoảng 22 giây
 (đo trên `hao` 2/12/2026) và nhịp nền dán chuyến của API mỗi phút.
 
+Sửa 3/12/2026: con số trên bỏ sót 90 giây hộp việc chờ bản chụp đứng yên, lượt nền và nhịp 60 giây của trang; thực tế ước 3–6
+phút. [`SO-DOI-TUC-THI-01`](so-doi-tuc-thi-01.md) rút 90 giây xuống 15 giây cho lượt đọc theo tín hiệu, nhịp nền xuống 5 giây và
+cho trang tải lại ngay khi máy dán xong: còn khoảng 1,5–2,5 phút.
+
 **Vì sao không dùng cách C** (Apps Script bắt sự kiện sửa ô rồi gọi về web):
 
 - Chỉ nhanh hơn B khoảng 30 giây, vì lượt đọc và nhịp dán chuyến cách nào cũng phải qua.
