@@ -38,14 +38,22 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from booking_file_source import month_key
+
 HEALTHZ = "http://127.0.0.1:8780/healthz"
 RECONCILE = "/var/lib/webdebit-sheet-sync/reconcile.json"
 SNAPSHOT_DIR = "/var/lib/webdebit-sheet-sync"
 SNAPSHOTS = ("snapshot.json", "prices.json", "receipts.json", "road.json", "ps.json")
 SNAPSHOT_MAX_MINUTES = 60   # runner 15 phút một lần, lỗi lẻ tự lành ở lượt sau (audit DevOps #14: 5 lần trong 2 ngày)
-# Nguồn booking là tab gộp phía Sheet (CONT_NGUON, CONT_BO): tab tháng mới chưa vào tab gộp thì bản chụp vẫn mới mà không thêm chuyến.
-# Đo 18/11/2026 từ 1/5/2026: cả hai nguồn chưa từng trống quá 2 ngày liền, nên khung 3 ngày không báo nhầm; Tết thì báo là đúng.
-SOURCES = (("snapshot.json", "chuyến biển (CONT_NGUON)"), ("road.json", "chuyến bộ (CONT_BO)"))
+# Nguồn chuyến: tab tháng mới chưa vào nguồn thì bản chụp vẫn mới mà không thêm chuyến. Đo 18/11/2026 từ 1/5/2026: cả hai nguồn chưa
+# từng trống quá 2 ngày liền, nên khung 3 ngày không báo nhầm; Tết thì báo là đúng. (file, nhãn, nguồn khi bản chụp chưa ghi nguồn).
+SOURCES = (("snapshot.json", "chuyến biển", "cont_nguon"), ("road.json", "chuyến bộ", "cont_bo"))
+# Theo `runner.source` của bản chụp: chỗ máy đọc, và nguyên nhân hay gặp khi nguồn ngừng thêm chuyến. Từ 2/12/2026 nguồn là file
+# booking của đối tác (giai đoạn 2b, specs/v7-sheet-contract.md); CONT_NGUON/CONT_BO của CHAU_HAO là đường quay lại.
+ORIGINS = {"booking": ("file booking", "tab của file booking có thể chưa tạo hoặc bị đổi tên (máy đọc tab \"THÁNG m/yyyy\" và "
+                                       "\"CONT BỘ\")"),
+           "cont_nguon": ("CONT_NGUON", "tab tháng mới có thể chưa vào tab gộp"),
+           "cont_bo": ("CONT_BO", "tab tháng mới có thể chưa vào tab gộp")}
 SOURCE_DAYS = int(os.getenv("WEBDEBIT_ALERT_SOURCE_DAYS") or 3)
 # Hộp việc tính lại mỗi đợt bản chụp (15 phút): quá 90 phút là nhịp nền đã dừng. Sổ lỗi phải lặp 2 lượt liền mới báo (lỗi lẻ tự lành).
 INBOX_MAX_MINUTES = 90
@@ -218,11 +226,13 @@ def check_sources(folder: Path, today: dt.date, days: int = SOURCE_DAYS) -> list
     và hộp việc đã báo; ở đây chỉ xét nội dung. Diễn tập 1/12 (18/11/2026): máy canh trước đây không thấy nguồn ngừng thêm dòng."""
     found = []
     since = today - dt.timedelta(days=days)
-    for name, label in SOURCES:
+    for name, label, legacy in SOURCES:
         try:
-            rows = json.loads((folder / name).read_text(encoding="utf-8")).get("rows") or []
+            snapshot = json.loads((folder / name).read_text(encoding="utf-8"))
+            rows = snapshot.get("rows") or []
         except (OSError, ValueError, AttributeError):
             continue
+        where, cause = ORIGINS.get(snapshot_source(snapshot), ORIGINS[legacy])
         dates = []
         for row in rows:
             try:
@@ -233,22 +243,50 @@ def check_sources(folder: Path, today: dt.date, days: int = SOURCE_DAYS) -> list
             continue
         newest = max((day for day in dates if day <= today), default=None)
         since_text = f" từ {newest:%d/%m}" if newest else ""
-        found.append(f"Nguồn {label} không có chuyến mới{since_text}, {days} ngày gần nhất trống: tab tháng mới có thể chưa vào tab gộp.")
+        found.append(f"Nguồn {label} ({where}) không có chuyến mới{since_text}, {days} ngày gần nhất trống: {cause}.")
     return found
 
 
+def snapshot_source(snapshot: Any) -> str | None:
+    """`runner.source` của bản chụp; bản chụp cũ hoặc hỏng thì None."""
+    runner = snapshot.get("runner") if isinstance(snapshot, dict) else None
+    return runner.get("source") if isinstance(runner, dict) else None
+
+
 def check_source_drop(folder: Path) -> list[str]:
-    """Bản chụp CONT_NGUON còn `source_drop` (tools/sheet_source_drop.py): nguồn vừa mất nhiều dòng chuyến cùng lúc, thường là một tab
-    tháng chưa vào tab gộp. Web đang tạm không báo "Sheet đã xóa" cho các chuyến đó; người phải xem cấu hình tab của file nguồn."""
+    """Bản chụp chuyến biển còn `source_drop` (tools/sheet_source_drop.py): nguồn vừa mất nhiều dòng chuyến cùng lúc, thường là một tab
+    tháng không còn đọc được. Web đang tạm không báo "Sheet đã xóa" cho các chuyến đó; người phải xem tab của file nguồn."""
     try:
-        drop = json.loads((folder / "snapshot.json").read_text(encoding="utf-8")).get("source_drop")
+        snapshot = json.loads((folder / "snapshot.json").read_text(encoding="utf-8"))
+        drop = snapshot.get("source_drop")
         since = dt.datetime.fromisoformat(drop["since"]).astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
         until = dt.datetime.fromisoformat(drop["until"]).astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
         count = int(drop["count"])
     except (OSError, ValueError, AttributeError, KeyError, TypeError):
         return []   # thiếu hay hỏng file: phần bản chụp đã báo; không có `source_drop` là bình thường
-    return [f"Nguồn chuyến biển (CONT_NGUON) mất {count} dòng chuyến cùng lúc từ {since:%H:%M %d/%m}: tab tháng của file booking "
-            f"có thể chưa vào tab gộp (CAU_HINH). Web tạm không báo \"Sheet đã xóa\" cho các chuyến đó tới {until:%H:%M %d/%m}."]
+    if snapshot_source(snapshot) == "booking":
+        where, cause = "file booking", "tab tháng của file booking có thể vừa bị đổi tên, xóa hoặc dời dòng sang tab khác"
+    else:
+        where, cause = "CONT_NGUON", "tab tháng của file booking có thể chưa vào tab gộp (CAU_HINH)"
+    return [f"Nguồn chuyến biển ({where}) mất {count} dòng chuyến cùng lúc từ {since:%H:%M %d/%m}: {cause}. "
+            f"Web tạm không báo \"Sheet đã xóa\" cho các chuyến đó tới {until:%H:%M %d/%m}."]
+
+
+def check_booking_month(folder: Path, today: dt.date) -> list[str]:
+    """Nguồn file booking phải có tab tháng hiện tại (giờ VN) từ ngày 2: đối tác tạo tab tháng trước khi sang tháng (2/12/2026 đã có
+    tab tháng 12 chứa cả dòng cuối tháng 11). Tab đặt tên khác dạng "THÁNG m/yyyy" thì máy bỏ qua mà không lỗi; không có phép này thì
+    chỉ thấy khi nguồn trống 3 ngày (`check_sources`), mà dòng đầu tháng gõ vào tab tháng trước còn che cả phép đó."""
+    try:
+        snapshot = json.loads((folder / "snapshot.json").read_text(encoding="utf-8"))
+        tabs = snapshot["source"]["tabs"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []   # thiếu hay hỏng file: phần bản chụp đã báo
+    if snapshot_source(snapshot) != "booking" or today.day < 2 or not isinstance(tabs, dict):
+        return []
+    if any(month_key(str(title)) == (today.year, today.month) for title in tabs):
+        return []
+    return [f"File booking chưa có tab tháng {today:%m/%Y} mà máy đọc được (tên dạng \"THÁNG {today.month}/{today.year}\"): "
+            f"chuyến biển tháng này chưa vào web."]
 
 
 def check_inbox(url: str, opener: Callable = urllib.request.urlopen, flags_needed: tuple[str, ...] | None = None) -> list[str]:
@@ -572,6 +610,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("tien", "bản chụp", lambda: check_snapshots(snapshots, moment, snapshot_names(off))),
         ("tien", "nguồn chuyến", lambda: check_sources(snapshots, now.date())),
         ("tien", "nguồn mất dòng", lambda: check_source_drop(snapshots)),
+        ("tien", "tab tháng booking", lambda: check_booking_month(snapshots, now.date())),
         ("tien", "hộp việc", lambda: check_inbox(healthz, flags_needed=auto_flags(off))), ("tien", "timer", lambda: check_units(show, moment, money_timers(off))),
         ("saoluu", "timer sao lưu", lambda: check_units(show, moment, BACKUP_TIMERS)), ("saoluu", "đĩa", lambda: check_disks(DISKS)),
         ("luoi", "lưới an toàn", lambda: safety(now)), ("saoluu", "bản sao ngoài máy", lambda: offsite(now)),

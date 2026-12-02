@@ -227,6 +227,36 @@ class SourceTests(Base):
         (self.root / "snapshot.json").write_text(json.dumps({"rows": [], "source_drop": {"since": "sai"}}), encoding="utf-8")
         self.assertEqual(dog.check_source_drop(self.root), [])
 
+    def test_booking_source_names_the_booking_file_not_the_merged_tabs(self):
+        # Từ 2/12/2026 nguồn là file booking (giai đoạn 2b): không còn tab gộp, CAU_HINH để chỉ người xem.
+        booking = {"runner": {"source": "booking"}}
+        for name in ("snapshot.json", "road.json"):
+            (self.root / name).write_text(json.dumps({**booking, "rows": [{"event_date": "2026-11-30"}]}), encoding="utf-8")
+        cause = "tab của file booking có thể chưa tạo hoặc bị đổi tên (máy đọc tab \"THÁNG m/yyyy\" và \"CONT BỘ\")."
+        self.assertEqual(dog.check_sources(self.root, dt.date(2026, 12, 4)), [
+            f"Nguồn chuyến biển (file booking) không có chuyến mới từ 30/11, 3 ngày gần nhất trống: {cause}",
+            f"Nguồn chuyến bộ (file booking) không có chuyến mới từ 30/11, 3 ngày gần nhất trống: {cause}"])
+        held = {"since": "2026-12-02T07:15:20+00:00", "until": "2026-12-05T07:15:20+00:00", "count": 63, "missing": []}
+        (self.root / "snapshot.json").write_text(json.dumps({**booking, "rows": [], "source_drop": held}), encoding="utf-8")
+        self.assertEqual(dog.check_source_drop(self.root), [
+            "Nguồn chuyến biển (file booking) mất 63 dòng chuyến cùng lúc từ 14:15 02/12: tab tháng của file booking có thể vừa bị "
+            "đổi tên, xóa hoặc dời dòng sang tab khác. Web tạm không báo \"Sheet đã xóa\" cho các chuyến đó tới 14:15 05/12."])
+
+    def test_booking_file_without_a_readable_tab_for_this_month_is_reported_from_day_two(self):
+        def snapshot(source, *tabs):
+            data = {"runner": {"source": source}, "source": {"tabs": dict.fromkeys(tabs, 1)}, "rows": []}
+            (self.root / "snapshot.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(dog.check_booking_month(self.root, dt.date(2027, 1, 5)), [])   # chưa có file: phần bản chụp đã báo
+        snapshot("booking", "THÁNG 11/2026", "THÁNG 12/2026")
+        self.assertEqual(dog.check_booking_month(self.root, dt.date(2026, 12, 2)), [])
+        self.assertEqual(dog.check_booking_month(self.root, dt.date(2027, 1, 1)), [])   # ngày 1: đối tác có thể chưa tạo tab
+        self.assertEqual(dog.check_booking_month(self.root, dt.date(2027, 1, 2)), [
+            "File booking chưa có tab tháng 01/2027 mà máy đọc được (tên dạng \"THÁNG 1/2027\"): chuyến biển tháng này chưa vào web."])
+        snapshot("booking", "THÁNG 12/2026", "Tháng 01/2027")
+        self.assertEqual(dog.check_booking_month(self.root, dt.date(2027, 1, 2)), [])
+        snapshot("cont_nguon", "THÁNG 12/2026")   # nguồn khác không có danh sách tab của file booking
+        self.assertEqual(dog.check_booking_month(self.root, dt.date(2027, 1, 2)), [])
+
 
 class InboxTests(unittest.TestCase):
     """Hộp việc hỏng im lặng: bản chụp hỏng làm mọi sổ lỗi, máy ngừng dán chuyến và ghi giá (diễn tập 1/12, 18/11/2026)."""

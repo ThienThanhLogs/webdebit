@@ -3,7 +3,8 @@
 Cho ra bản chụp cùng dạng `read_source` (CONT_NGUON → snapshot.json) và `read_road` (CONT_BO → road.json), theo công thức của
 tab CONT_NGUON đọc ngày 2/12/2026, để đổi nguồn là thay đổi 0 chuyến READY:
 
-- tab tháng "THÁNG mm/yyyy" từ tháng `FIRST_MONTH`, xếp theo tháng; tab tháng mới tự vào, không phải khai như CAU_HINH;
+- tab tháng "THÁNG mm/yyyy" từ tháng `FIRST_MONTH`, xếp theo tháng; tab tháng mới tự vào, không phải khai như CAU_HINH; tên tab
+  không phân biệt hoa thường, dấu, số 0 đầu, dấu "/", "-" hay "." (`month_key`), vì đối tác gõ tay tên tab mỗi tháng;
 - cột tìm theo tên ở dòng 1 (viết hoa, gộp khoảng trắng) vì tab 12/2025 lệch vị trí cột; thiếu cột bắt buộc thì dừng;
 - giữ dòng có số cont, chủ hàng hoặc ngày đóng như bộ lọc CONT_NGUON; bảng đếm cuối mỗi tab không có số cont nên thành INVALID;
 - chủ hàng là chữ gốc làm sạch như TRIM(CLEAN()) của Sheet; DANH_MUC_KHACH rỗng ngày 2/12/2026 nên không đọc, đổi tên cho web
@@ -11,7 +12,9 @@ tab CONT_NGUON đọc ngày 2/12/2026, để đổi nguồn là thay đổi 0 ch
 - mặt hàng theo từ khóa ở cột TEN HANG (`COMMODITY_KEYWORDS`, chép từ CAU_HINH cột X:Y);
 - ô đọc chữ hiển thị (FORMATTED_VALUE): IMPORTRANGE mang cả định dạng số sang, nên ô chữ mà Sheet tự hiểu thành ngày (nhiệt độ
   "7/30", chủ hàng gõ như ngày) hiện ở CONT_NGUON đúng như ở file booking; riêng cột "NGÀY…" đọc giá trị gốc (UNFORMATTED_VALUE,
-  ngày là số) rồi đổi ra dd/mm/yyyy như cột ngày của CONT_NGUON, kể cả số 0 thành 30/12/1899 ở bảng đếm cuối tab.
+  ngày là số) rồi đổi ra dd/mm/yyyy như cột ngày của CONT_NGUON, kể cả số 0 thành 30/12/1899 ở bảng đếm cuối tab;
+- hai lượt đọc đó không cùng một lúc: cột "SỐ CONT" của hai lượt phải khớp từng dòng, không thì file vừa chèn, xóa hay xếp lại dòng
+  giữa hai lượt và ghép lại sẽ gán ngày của dòng này cho chuyến khác; đọc lại một lần, vẫn lệch thì dừng (`read_grids`).
 
 Chuyến bộ: tab "CONT BỘ" (CONT_BO trên CHAU_HAO là IMPORTRANGE A1:X của tab này), qua đúng `parse_road_values`.
 """
@@ -33,7 +36,10 @@ import webdebit_export_connector as connector
 API = "https://sheets.googleapis.com/v4/spreadsheets"
 # Tháng đầu: như dòng đầu danh sách tab của CAU_HINH và WINDOW["BIEN"] của v7_booking_check (2/12/2026).
 FIRST_MONTH = (2025, 12)
-MONTH_TAB = re.compile(r"THÁNG\s+(\d{1,2})/(\d{4})")
+# Tên tab tháng sau khi bỏ dấu, viết hoa (`month_key`): "THÁNG 12/2026", "Tháng 01/2027", "THANG 1-2027" đều là một tháng.
+MONTH_TAB = re.compile(r"THANG\s*(\d{1,2})\s*[/.-]\s*(\d{4})")
+CONTAINER_HEADER = "SỐ CONT"   # cột so giữa hai lượt đọc; có ở cả tab tháng lẫn tab "CONT BỘ"
+READ_ATTEMPTS = 2   # file đổi giữa hai lượt đọc thì đọc lại cả hai một lần
 MONTH_RANGE = "A1:AZ"   # như IMPORTRANGE của CONT_NGUON
 ROAD_TAB, ROAD_RANGE = "CONT BỘ", "A1:X"   # như IMPORTRANGE của CONT_BO
 # Cột bắt buộc của tab tháng, đủ ở cả 13 tab 12/2025–12/2026 (đo 2/12/2026). Tên sau khi viết hoa, gộp khoảng trắng.
@@ -105,14 +111,25 @@ def commodity(product_name: str) -> str:
     return next((name for pattern, name in COMMODITY_KEYWORDS if re.search(pattern, text, re.ASCII)), "KHÁC")
 
 
+def month_key(title: str) -> tuple[int, int] | None:
+    """(năm, tháng) của tab tháng; tên khác hẳn dạng "THÁNG m/yyyy" (bản sao, tab tổng hợp) thì None.
+
+    Bỏ dấu, viết hoa trước khi so: đối tác gõ tay tên tab mỗi tháng, gõ "Tháng 01/2027" hay "THANG 1-2027" mà máy bỏ qua là cả tháng
+    không vào web, chỉ máy canh báo sau vài ngày."""
+    plain = "".join(ch for ch in unicodedata.normalize("NFD", title) if not unicodedata.combining(ch))
+    match = MONTH_TAB.fullmatch(plain.strip().upper())
+    if not match or not 1 <= int(match[1]) <= 12:
+        return None
+    return int(match[2]), int(match[1])
+
+
 def month_tabs(titles: list[str]) -> list[str]:
     """Tab tháng từ FIRST_MONTH, xếp theo tháng. Hai tab cùng tháng thì dừng: đọc cả hai là mọi chuyến tháng đó thành trùng."""
     found: dict[tuple[int, int], str] = {}
     for title in titles:
-        match = MONTH_TAB.fullmatch(title.strip())
-        if not match or not 1 <= int(match[1]) <= 12 or (int(match[2]), int(match[1])) < FIRST_MONTH:
+        key = month_key(title)
+        if key is None or key < FIRST_MONTH:
             continue
-        key = (int(match[2]), int(match[1]))
         if key in found:
             raise ValueError(f"booking month tab repeated: {title.strip()}")
         found[key] = title
@@ -184,12 +201,39 @@ def a1(tab: str, cells: str) -> str:
     return "'" + tab.replace("'", "''") + "'!" + cells
 
 
+def moved_line(shown: list[list[Any]], raw: list[list[Any]]) -> int | None:
+    """Số dòng trên tab đầu tiên mà cột "SỐ CONT" của hai lượt đọc khác nhau, hoặc None khi khớp.
+
+    Chỉ so ô có giá trị gốc là chữ (số cont luôn là chữ), sau khi chuẩn hóa như khóa chuyến (`normalize_container`: bỏ khoảng trắng,
+    viết hoa): ô nhãn ở bảng đếm cuối tab có định dạng kiểu kế toán, chữ hiển thị đệm dấu cách hai đầu (đo trên file thật 2/12/2026).
+    Chèn, xóa hay xếp lại dòng giữa hai lượt làm các dòng phía dưới lệch nhau; chèn, xóa cột thì ô tiêu đề ở vị trí đó lệch. Dòng thêm
+    ở cuối không làm lệch dòng nào nên không chặn. Không có cột "SỐ CONT" thì không so được: bước đọc tiêu đề sau đó tự dừng."""
+    header = [header_name(cell) for cell in shown[0]] if shown else []
+    if CONTAINER_HEADER not in header:
+        return None
+    column = header.index(CONTAINER_HEADER)
+    for r in range(min(len(shown), len(raw))):
+        value = _cell(raw, r, column)
+        if (isinstance(value, str) and connector.normalize_container(cell_text(_cell(shown, r, column)))
+                != connector.normalize_container(value)):
+            return r + 1
+    return None
+
+
 def read_grids(spreadsheet_id: str, access_token: str, opener: Callable[..., Any],
                ranges: list[str]) -> tuple[list[list[list[str]]], list[Any]]:
-    """Lưới `text_grid` của từng vùng (hai lượt đọc: chữ hiển thị, giá trị gốc) và dữ liệu đã đọc để tính sha256."""
-    shown = batch_values(spreadsheet_id, access_token, opener, ranges, "shown")
-    raw = batch_values(spreadsheet_id, access_token, opener, ranges, "raw")
-    return [text_grid(s, r) for s, r in zip(shown, raw, strict=True)], [shown, raw]
+    """Lưới `text_grid` của từng vùng (hai lượt đọc: chữ hiển thị, giá trị gốc) và dữ liệu đã đọc để tính sha256.
+
+    Hai lượt cách nhau vài giây; người nhập sửa file giữa hai lượt thì cột "SỐ CONT" lệch (`moved_line`): đọc lại cả hai lượt, quá
+    READ_ATTEMPTS vẫn lệch thì dừng, bản chụp trước giữ nguyên, lượt timer sau đọc lại."""
+    for _ in range(READ_ATTEMPTS):
+        shown = batch_values(spreadsheet_id, access_token, opener, ranges, "shown")
+        raw = batch_values(spreadsheet_id, access_token, opener, ranges, "raw")
+        moved = [(item, line) for item, s, r in zip(ranges, shown, raw, strict=True) if (line := moved_line(s, r))]
+        if not moved:
+            return [text_grid(s, r) for s, r in zip(shown, raw, strict=True)], [shown, raw]
+    item, line = moved[0]
+    raise ValueError(f"booking file changed between reads: {item} row {line}")
 
 
 def _sha256(sources: dict[str, Any]) -> str:
