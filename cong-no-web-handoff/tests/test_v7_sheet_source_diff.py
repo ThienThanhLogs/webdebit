@@ -33,6 +33,17 @@ class SheetSourceDiffTests(unittest.TestCase):
         self.assertEqual(result["only_old"], {"READY": 1})
         self.assertEqual(result["_detail"]["differing"][0]["fields"], ["booking"])
 
+    def test_phase_2b_compares_commodity_source_line_and_road_fields(self):
+        old = [row("ABCU1234567", "2026-10-01", commodity="SẦU RIÊNG", source_tab="THÁNG 10/2026", source_line="7")]
+        self.assertTrue(diff.compare(old, [dict(old[0], source_row=99, source_flag="")])["identical_ready"])
+        changed = diff.compare(old, [dict(old[0], commodity="KHÁC", source_line="8")])
+        self.assertEqual(changed["field_diffs"], {"commodity": 1, "source_line": 1})
+        self.assertFalse(changed["identical_ready"])
+        road = {"container": "FAKU1000001", "event_date": "2026-11-30", "status": "READY", "plate": "64C-00001", "gate": "Cửa",
+                "warehouse": "", "owner": "Khách A", "shipper": "Ship"}
+        self.assertTrue(diff.compare([road], [dict(road, source_date="30/11/2026")])["identical_ready"])
+        self.assertEqual(diff.compare([road], [dict(road, plate="64C-00002")])["field_diffs"], {"plate": 1})
+
     def test_cli_prints_counts_only_and_writes_detail(self):
         with tempfile.TemporaryDirectory() as directory:
             paths = []

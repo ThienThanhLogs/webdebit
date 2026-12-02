@@ -173,8 +173,14 @@ def parse_source_values(values: list[list[Any]]) -> list[dict[str, Any]]:
             "source_flag": str(cell["flag"] or "").strip(),
             **{field: more.get(field, "") for field in OPTIONAL_SOURCE_COLUMNS},
         }
-        item["status"] = _row_status(item)
         rows.append(item)
+    return mark_source_statuses(rows)
+
+
+def mark_source_statuses(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Trạng thái chuyến biển, chung cho CONT_NGUON và file booking (GĐ 2b): INVALID, DUPLICATE, NO_CUSTOMER, còn lại READY."""
+    for item in rows:
+        item["status"] = _row_status(item)
     by_key: dict[tuple[str, str | None], list[dict[str, Any]]] = {}
     for item in rows:
         if item["status"] == "READY":

@@ -92,11 +92,52 @@ class SheetSyncRunnerTests(unittest.TestCase):
                                           source="export")
                 with self.assertRaisesRegex(ValueError, "unknown sheet source"):
                     runner.run_once(str(credential_path), "sheet-id", str(Path(directory) / "c.json"), lambda _: "t",
-                                    source="booking")
+                                    source="bogus")
             finally:
                 runner.read_export, runner.read_source = originals
             self.assertEqual(calls, ["cont_nguon", "export"])
             self.assertEqual((default["runner"]["source"], central["runner"]["source"]), ("cont_nguon", "export"))
+
+    def test_booking_source_reads_the_partner_file_with_mapping_from_the_sheet_and_road_from_cont_bo_tab(self):
+        # GĐ 2b: file booking đọc thẳng; tab ghép khách vẫn ở CHAU_HAO (--spreadsheet-id); chuyến bộ từ "CONT BỘ" cùng file.
+        with tempfile.TemporaryDirectory() as directory:
+            credential_path = Path(directory) / "credential.json"
+            credential_path.write_text(json.dumps({
+                "type": "service_account", "client_email": "reader@example.com", "private_key": "unused",
+            }), encoding="utf-8")
+            calls = []
+            with patch.object(runner, "read_booking", lambda booking, token, mapping: calls.append(("sea", booking, mapping)) or {
+                    "row_count": 0, "sha256": "a" * 64, "rows": [], "source": {}}), \
+                    patch.object(runner, "read_booking_road", lambda booking, token: calls.append(("road", booking)) or {
+                        "row_count": 0, "sha256": "b" * 64, "rows": [], "source": {}}):
+                sea = runner.run_once(str(credential_path), "sheet-id", str(Path(directory) / "s.json"), lambda _: "t",
+                                      source="booking", booking_id="booking-id")
+                road = runner.run_road_once(str(credential_path), "sheet-id", str(Path(directory) / "r.json"), lambda _: "t",
+                                            booking_id="booking-id")
+                with self.assertRaisesRegex(ValueError, "needs --booking-id"):
+                    runner.run_once(str(credential_path), "sheet-id", str(Path(directory) / "x.json"), lambda _: "t",
+                                    source="booking")
+            self.assertEqual(calls, [("sea", "booking-id", "sheet-id"), ("road", "booking-id")])
+            self.assertEqual((sea["runner"]["source"], road["runner"]["source"]), ("booking", "booking"))
+
+    def test_main_passes_the_booking_id_only_for_the_booking_source(self):
+        seen = []
+        argv = ["runner", "--credentials", "c.json", "--spreadsheet-id", "sheet-id", "--output", "s.json", "--road-output", "r.json"]
+        with patch.object(runner, "run_once", lambda *a, **k: seen.append(("sea", k["source"], k["booking_id"])) or
+                          {"row_count": 0, "sha256": "a" * 64}), \
+                patch.object(runner, "run_road_once", lambda *a, **k: seen.append(("road", k["booking_id"])) or
+                             {"row_count": 0, "sha256": "b" * 64, "runner": {"source": "x"}}), \
+                patch.dict("os.environ", {"WEBDEBIT_BOOKING_SHEET_ID": "booking-id"}, clear=True), \
+                patch("sys.stdout", io.StringIO()):
+            with patch.object(sys, "argv", argv):
+                self.assertEqual(runner.main(), 0)
+            with patch.object(sys, "argv", argv + ["--source", "booking"]):
+                self.assertEqual(runner.main(), 0)
+        self.assertEqual(seen, [("sea", "cont_nguon", None), ("road", None), ("sea", "booking", "booking-id"), ("road", "booking-id")])
+        with patch.dict("os.environ", {}, clear=True), patch.object(sys, "argv", argv + ["--source", "booking"]), \
+                patch("sys.stderr", io.StringIO()) as err, self.assertRaises(SystemExit):
+            runner.main()
+        self.assertIn("needs --booking-id", err.getvalue())
 
     def test_timeout_retries_twice_with_backoff_then_writes(self):
         # Audit DevOps 31/10 (#14): TimeoutError khi đọc Google API được thử lại 2 lần, chờ 5 rồi 15 giây.

@@ -1791,6 +1791,20 @@ Spec [`v7-sheet-contract`](../specs/v7-sheet-contract.md) mục "Giai đoạn 2a
 
 Rollback: trước bước 3 không có gì phải trả. Sau bước 3, drop-in cho unit `webdebit-sheet-sync.service` với `[Service]` `Environment=WEBDEBIT_SHEET_SOURCE=export`, `daemon-reload`, chạy một lượt; chỉ còn tác dụng khi `BOOKING_DATA` và `WEBDEBIT_EXPORT` chưa bị xóa trên Sheet.
 
+## Đổi nguồn đồng bộ chuyến sang file booking (giai đoạn 2b, CHƯA CHẠY)
+
+Spec [`v7-sheet-contract`](../specs/v7-sheet-contract.md) mục "Giai đoạn 2b". Không migration, không đổi DB, không ghi Sheet. Cần trước: chủ file booking đã chia sẻ quyền Xem cho tài khoản dịch vụ (đọc thử `spreadsheets.get` bằng `sheet_sync_runner.exchange_token` không còn 403).
+
+1. **Env:** thêm `WEBDEBIT_BOOKING_SHEET_ID=<ID file booking>` vào `/etc/webdebit/sheet-sync.env` (ID ở `CAU_HINH!B3` của CHAU_HAO; sao lưu file env trước). Runner `cont_nguon` bỏ qua biến này.
+2. **Chụp thử**, cùng user và env của runner, ra file tạm (có tên khách: xóa sau khi so). Trước khi merge thì chạy bản code của nhánh từ thư mục tạm thay cho `<current>`:
+   ```text
+   sudo systemd-run --quiet --wait --pipe --collect -p User=v7app -p Group=v7app      -p EnvironmentFile=/etc/webdebit/sheet-sync.env -p ProtectHome=true      /usr/bin/python3 <current>/cong-no-web-handoff/tools/sheet_sync_runner.py --source booking      --output /var/lib/webdebit-sheet-sync/export/booking-thu.json --road-output /var/lib/webdebit-sheet-sync/export/booking-road-thu.json
+   ```
+3. **So với bản chụp đang dùng**, cách nhau dưới 15 phút: `v7_sheet_source_diff.py snapshot.json export/booking-thu.json --detail export/booking-lech.json` và `v7_sheet_source_diff.py road.json export/booking-road-thu.json --detail export/booking-road-lech.json`. Đạt khi cả hai mã thoát 0 (`identical_ready: true`). Số dòng `INVALID` có thể khác: bản `booking` báo tab thiếu cột bằng lỗi thay vì để trống. Ghi số đếm vào nhật ký `docs/deploys/`, xóa file tạm.
+4. **Đổi mặc định** bằng PR: `DEFAULT_SOURCE = "booking"`. Sau `Deploy hao` và một lượt timer: `snapshot.json`, `road.json` có `runner.source = booking`, số `READY` như bước 3 (± chuyến mới), `booking-check.json` lượt kế không có nhóm mới.
+
+Rollback: drop-in `[Service]` `Environment=WEBDEBIT_SHEET_SOURCE=cont_nguon` cho `webdebit-sheet-sync.service`, `daemon-reload`, chạy một lượt; còn tác dụng khi CHAU_HAO giữ `CONT_NGUON` và `CONT_BO`.
+
 ## Group Zalo: gắn sổ và dấu tin — nâng DB đang có (ĐÃ CHẠY trên hao 1/11/2026, [nhật ký](deploys/2026-11-01-zalo-group.md))
 
 Migration `cong-no-web-handoff/tools/migrations/2026-11-01-v7-zalo-group.sql` ([`ZALO-GROUP-01`](decisions/zalo-group-01.md), spec [`v7-zalo-group-web`](../specs/v7-zalo-group-web.md)) chỉ THÊM, ngoài đường tiền. Không đổi bảng tiền, ràng buộc, loại event, view nợ, dòng phân bổ, dữ liệu hay quyền cũ.

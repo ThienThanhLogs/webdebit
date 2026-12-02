@@ -18,14 +18,17 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
+from booking_file_source import read_booking, read_booking_road
 from webdebit_export_connector import read_export, read_road, read_source
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
 # "cont_nguon": the central tab (specs/v7-sheet-contract.md, phase 2a), default since 30/10/2026 after the
 # two snapshots compared identical on hao. "export": WEBDEBIT_EXPORT joined with BOOKING_DATA, kept only as
-# the rollback path until the Sheet side drops BOOKING_DATA; remove it then.
-SOURCES = ("export", "cont_nguon")
+# the rollback path until the Sheet side drops BOOKING_DATA; remove it then. "booking": the partner booking file read
+# directly (phase 2b, booking_file_source.py), CONT BỘ included; needs --booking-id. Not the default until it compares
+# identical on hao.
+SOURCES = ("export", "cont_nguon", "booking")
 DEFAULT_SOURCE = "cont_nguon"
 # Hai lượt thử lại khi hết giờ; lượt đọc ~21 giây, cả ba lượt vẫn trong TimeoutStartSec=300 của unit.
 RETRY_DELAYS = (5.0, 15.0)
@@ -115,13 +118,18 @@ def with_timeout_retry(action: Callable[[], Any], delays: tuple[float, ...] = RE
 
 def run_once(credentials_path: str, spreadsheet_id: str, output_path: str,
              token_exchange: Callable[[dict[str, str]], str] = exchange_token,
-             source: str = DEFAULT_SOURCE, sleep: Callable[[float], None] = time.sleep) -> dict[str, Any]:
+             source: str = DEFAULT_SOURCE, sleep: Callable[[float], None] = time.sleep,
+             booking_id: str | None = None) -> dict[str, Any]:
     if source not in SOURCES:
         raise ValueError("unknown sheet source")
+    if source == "booking" and not booking_id:
+        raise ValueError("booking source needs --booking-id/WEBDEBIT_BOOKING_SHEET_ID")
     credentials = load_credentials(credentials_path)
 
     def read() -> dict[str, Any]:
         token = token_exchange(credentials)
+        if source == "booking":
+            return read_booking(booking_id, token, spreadsheet_id)
         if source == "cont_nguon":
             return read_source(spreadsheet_id, token, include_mapping=True)
         return read_export(spreadsheet_id, token, include_booking=True, include_mapping=True)
@@ -134,11 +142,18 @@ def run_once(credentials_path: str, spreadsheet_id: str, output_path: str,
 
 def run_road_once(credentials_path: str, spreadsheet_id: str, output_path: str,
                   token_exchange: Callable[[dict[str, str]], str] = exchange_token,
-                  sleep: Callable[[float], None] = time.sleep) -> dict[str, Any]:
-    """CONT_BO into `road.json` (NGUON-CHUYEN-01 GĐ2). A failed read leaves the previous file as it was."""
+                  sleep: Callable[[float], None] = time.sleep, booking_id: str | None = None) -> dict[str, Any]:
+    """CONT_BO into `road.json` (NGUON-CHUYEN-01 GĐ2), or with `booking_id` the booking file's "CONT BỘ" tab (phase 2b).
+    A failed read leaves the previous file as it was."""
     credentials = load_credentials(credentials_path)
-    snapshot = with_timeout_retry(lambda: read_road(spreadsheet_id, token_exchange(credentials)), sleep=sleep)
-    snapshot["runner"] = {"created_at": dt.datetime.now(dt.UTC).isoformat(), "mode": "read-only", "source": "cont_bo"}
+
+    def read() -> dict[str, Any]:
+        token = token_exchange(credentials)
+        return read_booking_road(booking_id, token) if booking_id else read_road(spreadsheet_id, token)
+
+    snapshot = with_timeout_retry(read, sleep=sleep)
+    snapshot["runner"] = {"created_at": dt.datetime.now(dt.UTC).isoformat(), "mode": "read-only",
+                          "source": "booking" if booking_id else "cont_bo"}
     write_snapshot(snapshot, output_path)
     return snapshot
 
@@ -168,20 +183,26 @@ def main() -> int:
                         help="which tab(s) to read; env WEBDEBIT_SHEET_SOURCE")
     parser.add_argument("--road-output", default=os.getenv("WEBDEBIT_ROAD_SNAPSHOT_PATH"),
                         help="also read CONT_BO into this file (road.json); env WEBDEBIT_ROAD_SNAPSHOT_PATH, unset = skip")
+    parser.add_argument("--booking-id", default=os.getenv("WEBDEBIT_BOOKING_SHEET_ID"),
+                        help="partner booking file for --source booking; env WEBDEBIT_BOOKING_SHEET_ID")
     args = parser.parse_args()
     if not args.credentials or not args.spreadsheet_id:
         parser.error("set --credentials/WEBDEBIT_GOOGLE_CREDENTIALS and --spreadsheet-id/WEBDEBIT_SHEET_ID")
-    snapshot = run_once(args.credentials, args.spreadsheet_id, args.output, source=args.source)
+    if args.source == "booking" and not args.booking_id:
+        parser.error("--source booking needs --booking-id/WEBDEBIT_BOOKING_SHEET_ID")
+    # Nguồn booking đọc cả chuyến bộ từ cùng file; nguồn khác giữ CONT_BO trên CHAU_HAO.
+    booking_id = args.booking_id if args.source == "booking" else None
+    snapshot = run_once(args.credentials, args.spreadsheet_id, args.output, source=args.source, booking_id=booking_id)
     print(json.dumps({"output": args.output, "source": args.source, "row_count": snapshot["row_count"],
                       "sha256": snapshot["sha256"]}))
     if args.road_output:
         try:
-            road = run_road_once(args.credentials, args.spreadsheet_id, args.road_output)
+            road = run_road_once(args.credentials, args.spreadsheet_id, args.road_output, booking_id=booking_id)
         except (OSError, ValueError, urllib.error.URLError) as exc:
             # Bản chụp biển đã ghi; road.json giữ bản trước. Thoát lỗi để unit báo failed.
             print(f"sheet-sync: đọc CONT_BO lỗi: {exc}", file=sys.stderr, flush=True)
             return 1
-        print(json.dumps({"output": args.road_output, "source": "cont_bo", "row_count": road["row_count"],
+        print(json.dumps({"output": args.road_output, "source": "booking" if booking_id else "cont_bo", "row_count": road["row_count"],
                           "sha256": road["sha256"]}))
     return 0
 
