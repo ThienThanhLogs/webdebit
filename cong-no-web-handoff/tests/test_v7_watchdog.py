@@ -214,6 +214,19 @@ class SourceTests(Base):
         (self.root / "snapshot.json").write_text("{không phải json", encoding="utf-8")
         self.assertEqual(dog.check_sources(self.root, dt.date(2026, 12, 6)), [])
 
+    def test_mass_row_loss_held_in_the_snapshot_is_reported_in_vn_time(self):
+        # Sự cố 2/12/2026: tab tháng mới chưa vào CONT_NGUON, một lượt mất 63 dòng; web tạm không báo "Sheet đã xóa".
+        self.assertEqual(dog.check_source_drop(self.root), [])   # chưa có file
+        self.rows("snapshot.json", "2026-12-02")
+        self.assertEqual(dog.check_source_drop(self.root), [])   # không có source_drop
+        held = {"since": "2026-12-02T07:15:20+00:00", "until": "2026-12-05T07:15:20+00:00", "count": 63, "missing": []}
+        (self.root / "snapshot.json").write_text(json.dumps({"rows": [], "source_drop": held}), encoding="utf-8")
+        self.assertEqual(dog.check_source_drop(self.root), [
+            "Nguồn chuyến biển (CONT_NGUON) mất 63 dòng chuyến cùng lúc từ 14:15 02/12: tab tháng của file booking có thể chưa "
+            "vào tab gộp (CAU_HINH). Web tạm không báo \"Sheet đã xóa\" cho các chuyến đó tới 14:15 05/12."])
+        (self.root / "snapshot.json").write_text(json.dumps({"rows": [], "source_drop": {"since": "sai"}}), encoding="utf-8")
+        self.assertEqual(dog.check_source_drop(self.root), [])
+
 
 class InboxTests(unittest.TestCase):
     """Hộp việc hỏng im lặng: bản chụp hỏng làm mọi sổ lỗi, máy ngừng dán chuyến và ghi giá (diễn tập 1/12, 18/11/2026)."""

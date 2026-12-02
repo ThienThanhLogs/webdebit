@@ -589,9 +589,19 @@ class RemovedSheetTripTests(unittest.TestCase):
         return {"id": trip_id, "month": date[:7] + "-01", "container": container, "event_date": date, "booking": booking,
                 "note": "Chuyến đồng bộ", "status": "confirmed", "amount_vnd": "5000000", "info_editable": True, **extra}
 
-    def project(self, rows, trips, legacy=()):
-        queue = {"snapshot_sha256": "c" * 64, "items": rows}
+    def project(self, rows, trips, legacy=(), source_drop=None):
+        queue = {"snapshot_sha256": "c" * 64, "items": rows, "source_drop": source_drop}
         return project_customer(queue, {"customer_id": 7, "trips": trips, "legacy_rows": list(legacy)})
+
+    def test_rows_lost_in_a_mass_source_drop_keep_their_trips(self):
+        """Sự cố 2/12/2026: một tab tháng chưa vào CONT_NGUON, cả loạt dòng mất trong một lượt chụp: không báo "Sheet đã xóa"."""
+        rows = [self.ready("KEEP1", "2026-10-20")]
+        trips = [self.trip(9, "MOVED1", "2026-11-25"), self.trip(10, "moved 2", "2026-11-28"), self.trip(11, "GONE1", "2026-11-25")]
+        held = {"since": "2026-12-02T07:15:00+00:00", "until": "2026-12-05T07:15:00+00:00", "count": 3,
+                "missing": [["MOVED1", "2026-11-25"], ["MOVED2", "2026-11-26"], ["GONE1", "2026-10-01"], ["sai"], "sai"]}
+        self.assertEqual([item["trip_id"] for item in self.project(rows, trips)["removed_items"]], [9, 10, 11])
+        # Ghép như dòng nguồn: cùng container, ngày lệch không quá 3 ngày; GONE1 mất ngày khác nên vẫn báo.
+        self.assertEqual([item["trip_id"] for item in self.project(rows, trips, source_drop=held)["removed_items"]], [11])
 
     def test_trip_without_sheet_row_is_reported_with_amount_and_lock(self):
         result = self.project([self.ready("KEEP1", "2026-10-20")], [

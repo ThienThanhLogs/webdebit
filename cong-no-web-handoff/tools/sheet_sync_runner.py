@@ -19,6 +19,7 @@ from collections.abc import Callable
 from typing import Any
 
 from booking_file_source import read_booking, read_booking_road
+from sheet_source_drop import source_drop
 from webdebit_export_connector import read_export, read_road, read_source
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -135,9 +136,23 @@ def run_once(credentials_path: str, spreadsheet_id: str, output_path: str,
         return read_export(spreadsheet_id, token, include_booking=True, include_mapping=True)
 
     snapshot = with_timeout_retry(read, sleep=sleep)
-    snapshot["runner"] = {"created_at": dt.datetime.now(dt.UTC).isoformat(), "mode": "read-only", "source": source}
+    now = dt.datetime.now(dt.UTC)
+    snapshot["runner"] = {"created_at": now.isoformat(), "mode": "read-only", "source": source}
+    # Nguồn mất nhiều dòng cùng lúc: ghi các dòng mất để web không báo "Sheet đã xóa" (sheet_source_drop).
+    drop = source_drop(read_previous(output_path), snapshot, now)
+    if drop:
+        snapshot["source_drop"] = drop
     write_snapshot(snapshot, output_path)
     return snapshot
+
+
+def read_previous(output_path: str) -> dict[str, Any] | None:
+    """Bản chụp đang nằm trên đĩa; chưa có hay hỏng thì None (không so được thì không chặn gì)."""
+    try:
+        previous = json.loads(pathlib.Path(output_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return previous if isinstance(previous, dict) else None
 
 
 def run_road_once(credentials_path: str, spreadsheet_id: str, output_path: str,
@@ -193,8 +208,9 @@ def main() -> int:
     # Nguồn booking đọc cả chuyến bộ từ cùng file; nguồn khác giữ CONT_BO trên CHAU_HAO.
     booking_id = args.booking_id if args.source == "booking" else None
     snapshot = run_once(args.credentials, args.spreadsheet_id, args.output, source=args.source, booking_id=booking_id)
+    lost = {"source_drop": snapshot["source_drop"]["count"]} if snapshot.get("source_drop") else {}
     print(json.dumps({"output": args.output, "source": args.source, "row_count": snapshot["row_count"],
-                      "sha256": snapshot["sha256"]}))
+                      "sha256": snapshot["sha256"], **lost}))
     if args.road_output:
         try:
             road = run_road_once(args.credentials, args.spreadsheet_id, args.road_output, booking_id=booking_id)
