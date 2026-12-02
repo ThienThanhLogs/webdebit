@@ -291,6 +291,11 @@
     const lock = (data.month_locks ?? []).find(row => monthKey(row.month) === key);
     const locked = lock ? lock.locked : key !== (monthKey(data.today_month) || liveOpenMonth);
     const images = drawer.querySelectorAll('.entry-images .image-thumb').length;
+    // Phiếu nghi trùng (PHIEU-TRUNG-01): sổ đã có phiếu chưa hủy cùng số tiền, ngày cách ≤ 31 ngày. Tính lại mỗi lần vẽ (sổ đổi
+    // dưới tay thì có thể có phiếu mới); "Vẫn ghi" gắn với đúng phiếu đã hiện, phiếu nghi trùng khác thì hỏi lại.
+    const dup = model.nearReceipt(data.receipts ?? [], review.amount, review.date);
+    review.dup = dup ? dup.pid ?? String(dup.id) : null;
+    const dupNote = dup ? CongNoFormat.receiptNote(dup.reference, dup.date).label : '';
     $('.entry-review').innerHTML = `<p class="entry-sum" tabindex="-1">Ghi phiếu <b>${fmt(review.amount)} đ</b> · ${escape(review.method)} · ngày ${escape(dateText(review.date))}${review.symbolic ? ' (ngày tượng trưng)' : ''}, nằm ở tháng ${monthLabel(key)}.</p>`
       + (review.symbolic ? '<p class="entry-note">Không rõ ngày trả: ghi ngày cuối tháng (không sau hôm nay), tham chiếu có chữ "ngày tượng trưng". Biết ngày thật thì sửa ngày ở dòng phiếu.</p>' : '')
       + `<p>Tổng còn nợ: ${model.formatVnd(plan.beforeVnd)} đ → <b>${model.formatVnd(plan.afterVnd)} đ</b>.</p>`
@@ -298,6 +303,7 @@
       + (locked ? `<p class="entry-note">Tháng ${monthLabel(key)} đang khóa; phiếu vẫn ghi được.</p>` : '')
       + (review.reference ? `<p>Tham chiếu: ${escape(review.reference)}</p>` : '')
       + (images ? `<p>Kèm ${images} ảnh chứng từ.</p>` : '')
+      + (dup ? `<label class="paste-flag entry-dup"><input type="checkbox" class="entry-dup-ok"${review.dupOk === review.dup ? ' checked' : ''}> Vẫn ghi: có thể đã ghi rồi (${escape(review.dup)} cùng số tiền, ngày ${escape(dateText(dup.date))}${dup.method ? ` · ${escape(dup.method)}` : ''}${dupNote ? ` · ${escape(dupNote)}` : ''}). Chỉ bấm khi đây là một lần trả khác.</label>` : '')
       // Cùng luật hỏi lại số nghi nhầm đơn vị với dán nhiều phiếu (receiptDoubt): phải bấm "Đúng số này" mới ghi.
       + (model.receiptDoubt(review.amount) ? `<label class="paste-flag entry-doubt"><input type="checkbox" class="entry-doubt-ok"${review.doubtOk ? ' checked' : ''}> Đúng số này. ${escape(model.receiptDoubtText(review.amount))}</label>` : '')
       + '<p class="entry-hint">Phần trừ nợ từng tháng hiện ngay sau khi ghi.</p><p class="cell-error entry-error" role="alert"></p>'
@@ -334,6 +340,12 @@
     if (own) {
       if (api.pendingKey() !== own.key) await resolveOwn();
       else $('.entry-error').innerHTML = ownWaiting;
+      return;
+    }
+    // Phiếu nghi trùng (PHIEU-TRUNG-01, cùng luật dán nhiều phiếu): phải bấm "Vẫn ghi" cho đúng phiếu đang hiện mới gửi.
+    if (review.dup && review.dupOk !== review.dup) {
+      $('.entry-error').textContent = `Sổ đã có ${review.dup} cùng số tiền trong vòng ${model.RECEIPT_DUPLICATE_DAYS} ngày. Kiểm lại; là lần trả khác thì bấm "Vẫn ghi" rồi mới ghi.`;
+      $('.entry-dup-ok')?.focus();
       return;
     }
     // Số nghi nhầm đơn vị (receiptDoubt, cùng luật dán nhiều phiếu): phải bấm "Đúng số này" mới gửi. Xác nhận giữ trong phiếu đang
@@ -506,6 +518,7 @@
       // Sửa ô thì lỗi cũ của ô đó tắt ngay (không đợi lần Xem lại sau); số tiền hiện số đã hiểu có nhóm nghìn.
       if (event.target.matches('.paste-receipts')) { pasteOk.clear(); pasteDup.clear(); paintPaste(); return; }
       if (event.target.matches('.entry-doubt-ok') && review) { review.doubtOk = event.target.checked; $('.entry-error').textContent = ''; return; }
+      if (event.target.matches('.entry-dup-ok') && review) { review.dupOk = event.target.checked ? review.dup : null; $('.entry-error').textContent = ''; return; }
       if (event.target.matches('.paste-ok,.paste-dup')) {
         const set = event.target.matches('.paste-ok') ? pasteOk : pasteDup, line = Number(event.target.dataset.line);
         if (event.target.checked) set.add(line); else set.delete(line);

@@ -33,9 +33,10 @@ Từ 1/12/2026 mọi phiếu thu nhập trên web ([`WEB-CHINH-01`](web-chinh-01
    - **Còn dòng lỗi thì không ghi phiếu nào**: ngày sai, ngày sau hôm nay, số tiền không đọc được, hình thức không hiểu. CẤN TRỪ phải ghi từng phiếu vì cần chọn sổ lấy tiền.
    - Theo review độc lập 25/11/2026:
      - **Số nghi nhầm đơn vị**: dưới 100.000 đ hay trên 1 tỷ đ. Khoản trả lẻ dưới 1 triệu là thật nên không hỏi (review lần 2 đổi ngưỡng từ luật ô giá sang luật riêng của phiếu thu, `receiptDoubt`). Số đọc bằng bộ đọc chung: "1,500" là 1.500 đ. Phải bấm "Đúng số này" từng dòng, hoặc "Đúng cả bảng" một lần, mới ghi được. **Khung một phiếu dùng cùng luật**: số ngoài khoảng đó phải bấm "Đúng số này" ở bước xem lại.
-     - **Dòng có thể đã ghi** mặc định **không ghi**, người bấm "Vẫn ghi" mới ghi. Hai trường hợp:
-       - sổ đã có phiếu chưa hủy cùng số tiền, ngày cách không quá 3 ngày (như hàng chờ phiếu Sheet);
-       - một dòng trước trong cùng bảng cùng số tiền, cùng tham chiếu, ngày cách không quá 3 ngày.
+     - **Dòng có thể đã ghi** mặc định **không ghi**, người bấm "Vẫn ghi" mới ghi. Hai trường hợp (khoảng 31 ngày từ 2/12/2026,
+       trước đó 3 ngày; khung một phiếu cũng hỏi, theo [`PHIEU-TRUNG-01`](phieu-trung-01.md)):
+       - sổ đã có phiếu chưa hủy cùng số tiền, ngày cách không quá 31 ngày;
+       - một dòng trước trong cùng bảng cùng số tiền, cùng tham chiếu, ngày cách không quá 31 ngày.
      - Bản xem trước ghi ngày bằng chữ cạnh ngày số ("1 tháng 11"): bảng ghi tháng trước ngày mà cả hai phần ≤ 12 thì máy không nhận ra, người nhìn chữ thì thấy. Bản xem trước còn nhắc khi bảng có dòng kiểu tháng/ngày (phần sau lớn hơn 12), khi lô trải nhiều tháng, hay khi có dòng nằm ở tháng đang khóa. Các nhắc này không chặn.
      - **Ghi đúng bản đã xem trước**: lúc bấm Ghi, nếu danh sách dòng sẽ ghi hay phiên bản sổ khác lúc vẽ bản xem trước, trang dừng, vẽ lại bản xem trước, người bấm lại.
    - Ghi bằng chuỗi lệnh của sổ như dán cột giá (`submitSeries`): mỗi dòng một lệnh `record_receipt` theo thứ tự, lệnh sau dùng phiên bản lệnh trước. Máy chủ từ chối thì dừng: dòng đã ghi rời khỏi ô, dòng lỗi và các dòng sau ở lại để sửa. Mất mạng thì ô dán được xóa (bấm Ghi lần nữa sẽ thành hai phiếu). Nút Thử lại ngay trong khung gửi lại đúng lệnh đó rồi ghi nốt, không ghi hai lần; Thử lại vẫn mất kết nối thì nút vẫn còn.

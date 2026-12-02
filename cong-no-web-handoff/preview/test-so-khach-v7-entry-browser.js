@@ -290,3 +290,39 @@ test('Dán ảnh khi chưa mở khung: khung Ghi phiếu thu tự mở và giữ
   await drawer(page).locator('.image-thumb').waitFor();
   assert.equal(await drawer(page).isVisible(), true);
 }));
+
+// PHIEU-TRUNG-01: sổ đã có phiếu chưa hủy cùng số tiền, ngày trả cách ≤ 31 ngày (ca thật 1/12/2026: lệch 21 ngày, hủy sau 3 phút).
+const daysBefore = days => new Date(Date.parse(`${clock}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
+const oldReceipt = (id, date, amount, extra = {}) => ({ id, pid: `PH-00${id}`, date, method: 'THU TIỀN', amount_vnd: amount, reference: 'CK cũ',
+  voided_by_event: null, void_reason: null, allocations: [{ id, month: `${date.slice(0, 7)}-01`, kind: 'debt', amount_vnd: amount, superseded_by_event: null }], ...extra });
+
+test('PHIEU-TRUNG-01: phiếu cùng số tiền trong 31 ngày thì bước xem lại hỏi "Vẫn ghi"; chưa bấm không gửi; bấm rồi ghi đúng một lệnh', async () => withPage(async ({ page, world, shot }) => {
+  await fill(page, today, '5.000.000');
+  const reviewBox = drawer(page).locator('.entry-review');
+  const oldDay = daysBefore(21).split('-').reverse().join('/');
+  assert.ok((await reviewBox.innerText()).includes(`Vẫn ghi: có thể đã ghi rồi (PH-001 cùng số tiền, ngày ${oldDay} · THU TIỀN · CK cũ).`));
+  assert.doesNotMatch(await reviewBox.innerText(), /PH-002|PH-003/, 'phiếu đã hủy và phiếu cách 32 ngày không hỏi');
+  await shot('phieu-nghi-trung');
+  // Enter rồi bấm Ghi phiếu khi chưa bấm "Vẫn ghi": không gửi, tiêu điểm về ô "Vẫn ghi".
+  await drawer(page).locator('.receipt-save').click();
+  assert.match(await drawer(page).locator('.entry-error').innerText(), /^Sổ đã có PH-001 cùng số tiền trong vòng 31 ngày\. .*bấm "Vẫn ghi"/);
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('entry-dup-ok')), true);
+  await settled(page);
+  assert.equal(receiptPosts(world).length, 0);
+  // Sửa lại số khác thì không hỏi; quay lại số cũ thì hỏi lại từ đầu (chưa bấm).
+  await drawer(page).locator('.entry-back').click();
+  await fill(page, today, '4.000.000');
+  assert.equal(await reviewBox.locator('.entry-dup-ok').count(), 0);
+  await drawer(page).locator('.entry-back').click();
+  await fill(page, today, '5.000.000');
+  await drawer(page).locator('.entry-dup-ok').check();
+  assert.equal(await drawer(page).locator('.entry-error').innerText(), '');
+  await drawer(page).locator('.receipt-save').click();
+  await page.locator('.saved-strip').waitFor();
+  await settled(page);
+  assert.deepEqual(receiptPosts(world).map(([, body]) => body.amount_vnd), ['5000000']);
+}, world => {
+  world.total = '20000000';
+  world.receipts.push(oldReceipt(1, daysBefore(21), '5000000'), oldReceipt(2, daysBefore(32), '5000000'),
+    oldReceipt(3, daysBefore(1), '5000000', { voided_on: clock, voided_by_event: 9, void_reason: 'Ghi nhầm' }));
+}));
