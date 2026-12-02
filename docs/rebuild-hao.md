@@ -139,8 +139,8 @@ Diễn tập: E (cả hai lần sửa) khoảng 2 phút.
     [mục post-deploy của runbook](v7-deploy-runbook.md) (`-v db_v7=… -v loader_role=v7_loader -v manifest=…`). Rồi so tổng nợ
     từng khách với `customer_totals` của `MANIFEST.json`: `get_ledger(id)->'total_outstanding_vnd'` trong giao dịch
     `BEGIN READ ONLY; SET LOCAL sokhach.actor='…'`. **Đạt khi** checker thoát 0 và 0 khách lệch (25/11: 246/246).
-26. Bật runner chỉ đọc: `webdebit-sheet-sync`, `webdebit-ps-snapshot`, `webdebit-company-info`, `.path` làm mới
-    (`webdebit-sheet-prices` chỉ khi chưa tắt Sheet sổ nợ theo `WEB-CHINH-01`). **Đạt khi** bản chụp trong
+26. Bật runner chỉ đọc: `webdebit-sheet-sync`, `webdebit-ps-snapshot`, `webdebit-company-info`, `.path` làm mới, máy canh
+    Sheet `webdebit-sheet-watch` (`CANH-SHEET-01`; `webdebit-sheet-prices` chỉ khi chưa tắt Sheet sổ nợ theo `WEB-CHINH-01`). **Đạt khi** bản chụp trong
     `/var/lib/webdebit-sheet-sync` mới dưới 15 phút.
 27. Bật sao lưu (`v7-backup-hourly`, `-daily`, `-config`, `-offsite`, `-offsite-hourly`), chạy tay mỗi cái một lượt.
     `-config` cần Tailscale (`tailscale serve status`), nên sau C. **Đạt khi** mọi `Result=success` và hộp chờ có
