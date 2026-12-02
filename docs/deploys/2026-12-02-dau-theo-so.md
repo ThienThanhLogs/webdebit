@@ -71,5 +71,7 @@ DB thật, log checker, kịch bản `thu.sh`, `ap.sh`, `do-dau.sql`.
 ## Còn mở
 
 - Đo lại Tổng quan sau khi bản sửa presence lên `hao`: lượt đầu sau lệnh ghi hơn 2 giây phải trúng.
-- Sổ đầy đủ (có phần chiếu Sheet/đường bộ) vẫn khóa theo dấu chung, nên tính lại phần chiếu sau mọi lệnh ghi ở bất kỳ sổ nào.
-  Bỏ tầng chiếu Sheet là việc riêng đã lên lịch (không sớm hơn 4/12/2026).
+- Sổ đầy đủ vẫn khóa phần chiếu theo dấu chung, nên lượt mở sổ đầu tiên sau lệnh ghi ở bất kỳ sổ nào tính lại phần chiếu
+  (0,6–0,7 s ở sổ lớn; lượt đọc ngay sau lệnh ghi dùng `?book=1` nên không chờ phần này). Đợt gỡ mã theo Sheet sổ nợ
+  ([spec](../../specs/go-ma-theo-sheet-so-no.md), A4) giữ bốn phần chiếu `text,trips,road,ps` vì chúng đọc CHAU_HAO, nên chỗ này
+  không tự hết sau đợt gỡ.
