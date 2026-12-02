@@ -96,6 +96,18 @@ class BookingFileSourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "repeated: THÁNG 01/2027"):
             booking.month_tabs(["THÁNG 1/2027", "THÁNG 01/2027"])
 
+    def test_month_tab_names_typed_by_hand_still_count(self):
+        # Đối tác gõ tay tên tab mỗi tháng: bỏ qua là cả tháng không vào web mà không lỗi.
+        for title in ("THÁNG 1/2027", "Tháng 01/2027", "tháng 1 / 2027", "THANG 1-2027", "THÁNG 01.2027", " THÁNG  1/2027 ",
+                      "THÁNG 1/2027"):   # chữ "Á" tách dấu (NFD) như khi gõ từ một số bộ gõ
+            self.assertEqual(booking.month_key(title), (2027, 1), title)
+        for title in ("TỔNG HỢP THÁNG 1/2027", "Copy of THÁNG 1/2027", "THÁNG 1/2027 (1)", "THÁNG 13/2027", "THÁNG 0/2027", "T1/2027",
+                      "CONT BỘ"):
+            self.assertIsNone(booking.month_key(title), title)
+        self.assertEqual(booking.month_tabs(["Tháng 02/2026", "THÁNG 01/2026", "THÁNG 1/2026 (1)"]), ["THÁNG 01/2026", "Tháng 02/2026"])
+        with self.assertRaisesRegex(ValueError, "repeated: Tháng 01/2027"):
+            booking.month_tabs(["THÁNG 1/2027", "Tháng 01/2027"])
+
     def test_cells_dates_owner_and_commodity_follow_the_cont_nguon_formula(self):
         self.assertEqual([booking.cell_text(v) for v in (None, 12, 12.0, 1.5, True, " x ")], ["", "12", "12", "1.5", "TRUE", " x "])
         self.assertEqual(booking.date_text(serial("2026-11-03")), "03/11/2026")
@@ -182,6 +194,69 @@ class BookingFileSourceTests(unittest.TestCase):
                           ("FAKU1000003", None, "", "", "INVALID")])
         self.assertEqual((snapshot["row_count"], snapshot["source"]["range"]), (3, "'CONT BỘ'!A1:X"))
         self.assertRegex(snapshot["sha256"], "^[0-9a-f]{64}$")
+
+
+class Editing(Sheets):
+    """Người nhập sửa file ngay sau lượt đọc chữ hiển thị (`times` lượt đầu), trước lượt đọc giá trị gốc."""
+
+    def __init__(self, tabs, edit, times=1):
+        super().__init__(tabs)
+        self.edit, self.left = edit, times
+
+    def __call__(self, request, timeout):
+        response = super().__call__(request, timeout)
+        if self.left and "valueRenderOption=FORMATTED_VALUE" in request.full_url:   # không khớp "UNFORMATTED_VALUE"
+            self.left -= 1
+            self.edit(self.tabs)
+        return response
+
+
+class TwoReadsTests(unittest.TestCase):
+    """Hai lượt batchGet cách nhau vài giây: file đổi giữa hai lượt thì ghép lại sẽ gán ngày của dòng này cho chuyến khác."""
+
+    TAB = "THÁNG 11/2026"
+
+    def tabs(self, *extra):
+        rows = [trip(NEW_HEADER, container=f"FAKU100000{n}", owner="Khách A", date=serial(f"2026-11-0{n}")) for n in (1, 2, 3)]
+        return {self.TAB: [list(NEW_HEADER), *rows, *extra]}   # bản sao tiêu đề: có test chèn cột vào mọi dòng
+
+    def read(self, sheets):
+        snapshot = booking.read_booking("booking-id", "token", "mapping-id", opener=sheets)
+        return [(row["container"], row["event_date"]) for row in snapshot["rows"]], sum(":batchGet" in url for url in sheets.urls)
+
+    def test_a_row_deleted_between_the_two_reads_is_read_again(self):
+        sheets = Editing(self.tabs(), lambda tabs: tabs[self.TAB].pop(1))
+        rows, calls = self.read(sheets)
+        self.assertEqual(rows, [("FAKU1000002", "2026-11-02"), ("FAKU1000003", "2026-11-03")])   # không lệch ngày sang chuyến khác
+        self.assertEqual(calls, 4)
+
+    def test_a_file_still_changing_on_the_second_try_stops_and_keeps_the_previous_snapshot(self):
+        sheets = Editing(self.tabs(), lambda tabs: tabs[self.TAB].pop(1), times=2)
+        with self.assertRaisesRegex(ValueError, r"changed between reads: 'THÁNG 11/2026'!A1:AZ row 2"):
+            booking.read_booking("booking-id", "token", "mapping-id", opener=sheets)
+        self.assertEqual(sum(":batchGet" in url for url in sheets.urls), 2 * booking.READ_ATTEMPTS)
+
+    def test_a_column_inserted_between_the_two_reads_is_read_again(self):
+        sheets = Editing(self.tabs(), lambda tabs: [row.insert(0, "") for row in tabs[self.TAB]])
+        rows, calls = self.read(sheets)
+        self.assertEqual(rows[0], ("FAKU1000001", "2026-11-01"))
+        self.assertEqual(calls, 4)
+
+    def test_a_row_added_at_the_end_or_a_padded_label_does_not_force_a_second_read(self):
+        # Ô nhãn bảng đếm cuối tab có định dạng kiểu kế toán: chữ hiển thị đệm dấu cách hai đầu (file thật, 2/12/2026).
+        label = trip(NEW_HEADER, container=Shown("Tổng cont", " Tổng cont "), count=1)
+        late = trip(NEW_HEADER, container="FAKU1000009", owner="Khách A", date=serial("2026-11-09"))
+        rows, calls = self.read(Editing(self.tabs(label), lambda tabs: tabs[self.TAB].append(late)))
+        self.assertEqual(rows[:3], [("FAKU1000001", "2026-11-01"), ("FAKU1000002", "2026-11-02"), ("FAKU1000003", "2026-11-03")])
+        self.assertEqual(calls, 2)
+
+    def test_moved_line_compares_only_the_container_column(self):
+        header = ["SỐ CONT", "CHỦ HÀNG"]
+        self.assertIsNone(booking.moved_line([header, ["FAKU1", "Khách A"]], [header, ["FAKU1", 46000.0]]))
+        self.assertIsNone(booking.moved_line([header, ["faku 1 ", ""]], [header, ["FAKU1", ""]]))
+        self.assertEqual(booking.moved_line([header, ["FAKU1"], ["FAKU2"]], [header, ["FAKU2"]]), 2)
+        self.assertIsNone(booking.moved_line([["KHÁC"], ["x"]], [["KHÁC"], ["y"]]))   # không có cột: bước đọc tiêu đề tự dừng
+        self.assertIsNone(booking.moved_line([], []))
 
 
 if __name__ == "__main__":

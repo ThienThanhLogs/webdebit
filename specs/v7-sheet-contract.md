@@ -128,6 +128,17 @@ chỉ im khi bản chụp trống hẳn, nên báo 66 chuyến thật ở khoả
   - năm cột đội xe và giá chữ;
   - trường chuyến bộ (số xe, cửa khẩu, kho, chủ hàng).
 
+**Sửa lỗi sau khi chạy (2/12/2026, PR sau PR đổi mặc định; không đổi quy tắc tiền):**
+- **Hai lượt đọc lệch dòng.** Hai lượt `batchGet` cách nhau vài giây. Người nhập xóa, chèn hay xếp lại dòng giữa hai lượt thì ghép lại
+  gán ngày của dòng này cho chuyến ở dòng khác, và máy tự dán chuyến mới với ngày sai. Giờ `read_grids` so cột "SỐ CONT" của hai lượt
+  từng dòng (`moved_line`, chuẩn hóa như khóa chuyến). Lệch thì đọc lại cả hai lượt một lần; vẫn lệch thì dừng với
+  `booking file changed between reads`, bản chụp trước giữ nguyên. Dòng thêm ở cuối không chặn. Đo trên file thật (chỉ đọc): 14 vùng
+  khớp, không lượt nào phải đọc lại. Ô nhãn bảng đếm cuối tab hiện đệm dấu cách hai đầu (định dạng kiểu kế toán), nên phải so sau chuẩn
+  hóa; so mọi ô chữ thì lệch nhầm khoảng 11 ô mỗi tab.
+- **Tab tháng gõ tên khác.** `month_key` bỏ dấu, viết hoa, nhận số 0 đầu và "/", "-", "." ("Tháng 01/2027", "THANG 1-2027"). Tên khác
+  hẳn (bản sao, tab tổng hợp) vẫn bỏ qua. Máy canh báo khi từ ngày 2 không có tab tháng hiện tại ([spec máy canh](v7-canh-bao.md)).
+  Câu báo nguồn ngừng thêm chuyến hay mất dòng nêu "file booking" theo `runner.source`, không còn chỉ sang `CAU_HINH`.
+
 **Khác `CONT_NGUON`, cố ý:**
 - Tab tháng tự thấy, từ 12/2025 (`FIRST_MONTH`, như `WINDOW` biển của `v7_booking_check`). Không phải thêm dòng ở `CAU_HINH` mỗi tháng. Hai tab cùng tháng thì dừng.
 - Thiếu cột bắt buộc thì dừng với `booking tab header mismatch: <tab>` và giữ bản chụp trước. `CONT_NGUON` lặng lẽ để trống cả cột. Tab chưa có dòng nào không phải lỗi.
