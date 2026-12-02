@@ -30,6 +30,27 @@ class SheetSyncRunnerTests(unittest.TestCase):
             self.assertEqual(json.loads(output_path.read_text(encoding="utf-8"))["row_count"], 2)
             self.assertFalse((output_path.with_name("snapshot.json.tmp")).exists())
 
+    def test_run_once_records_a_mass_row_loss_against_the_previous_snapshot(self):
+        # Sự cố 2/12/2026: một lượt CONT_NGUON mất 63 dòng; bản chụp ghi `source_drop` để web không báo "Sheet đã xóa".
+        def rows(count):
+            return [{"container": f"FAKU{index:07d}", "event_date": "2026-11-25", "status": "READY"} for index in range(count)]
+        with tempfile.TemporaryDirectory() as directory:
+            credential_path = Path(directory) / "credential.json"
+            credential_path.write_text(json.dumps({
+                "type": "service_account", "client_email": "reader@example.com", "private_key": "unused",
+            }), encoding="utf-8")
+            output_path = Path(directory) / "snapshot.json"
+            reads = iter([rows(30), rows(15), rows(30)])
+            with patch.object(runner, "read_source", lambda sheet, token, **kwargs: (
+                    lambda found: {"row_count": len(found), "sha256": "a" * 64, "rows": found})(next(reads))):
+                first = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token")
+                lost = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token")
+                saved = json.loads(output_path.read_text(encoding="utf-8"))
+                back = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token")
+            self.assertNotIn("source_drop", first)
+            self.assertEqual((lost["source_drop"]["count"], saved["source_drop"]["count"]), (15, 15))
+            self.assertNotIn("source_drop", back)
+
     def test_road_output_is_atomic_mode_600_and_a_failed_read_keeps_the_previous_file(self):
         # GĐ2 NGUON-CHUYEN-01: road.json cạnh snapshot.json, cùng lượt timer.
         with tempfile.TemporaryDirectory() as directory:

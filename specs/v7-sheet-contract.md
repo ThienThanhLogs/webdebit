@@ -81,6 +81,26 @@ Web chỉ đọc, qua ba runner trên `hao` (mỗi 15 phút và khi bấm "↻ L
 
 **Không đổi:** luật tiền, DB, nút duyệt, hợp đồng `WEB_GHEP_KHACH` (tiêu đề cột A vẫn "Chủ hàng từ BOOKING_DATA"), `CONT_MASTER` cho PS, nguồn đơn giá.
 
+## Nguồn mất nhiều dòng cùng lúc: không báo "Sheet đã xóa" (2/12/2026)
+
+**Sự cố:** chiều 2/12/2026 các dòng booking cuối tháng 11 nằm ở tab `THÁNG 12/2026` của file booking, mà `CONT_NGUON` chưa lấy được
+tab đó (14:15 tới khoảng 16:50). Lượt chụp 14:15 mất 63 dòng (5.920 → 5.857). Bộ dò "Sheet đã xóa" (`v7_sheet_queue.removed_trips`)
+chỉ im khi bản chụp trống hẳn, nên báo 66 chuyến thật ở khoảng 20 sổ; người dùng xóa 16 chuyến của một sổ trước khi nguồn đọc lại
+được. Máy dán lại 16 chuyến lúc 17:03 (chưa giá), Claude ghi lại giá cũ ([nhật ký](../docs/deploys/2026-12-02-chuyen-mat-nguon.md)).
+
+**Luật (sửa lỗi, không đổi quy tắc tiền):**
+- `sheet_sync_runner.run_once` so bản chụp mới với bản đang nằm trên đĩa, cùng `runner.source` (`tools/sheet_source_drop.py`). Một
+  lượt mất từ 10 cặp (container, ngày) của dòng `READY` trở lên thì ghi `source_drop` = `{since, until, count, missing}` vào bản chụp;
+  `until` là 72 giờ sau lần mất gần nhất. Lượt sau giữ các cặp còn mất; cặp có lại thì bỏ; hết cặp hoặc quá `until` thì bỏ hẳn.
+  Mất dưới 10 cặp là sửa thường, không ghi.
+- `build_queue` chuyển `source_drop` vào hàng chờ; `removed_trips` coi mỗi cặp trong `missing` như một dòng nguồn còn đó (cùng luật
+  ghép: cùng container, ngày lệch không quá 3 ngày, mọi sổ), nên chuyến đó không vào Việc cần làm. Dòng mất lẻ vẫn được báo.
+- Máy canh (`check_source_drop`, nhóm tiền) báo khi bản chụp còn `source_drop`: số dòng, giờ mất, giờ hết giữ (giờ VN).
+- Quá 72 giờ mà dòng chưa về thì chuyến được báo lại như thường: người xem file nguồn trước khi xóa.
+
+**Kiểm:** `tests/test_sheet_source_drop.py`, ca mới trong `test_sheet_sync_runner.py`, `test_sheet_queue.py`
+(`RemovedSheetTripTests`), `test_v7_watchdog.py` (`SourceTests`).
+
 ## Hướng sau (chưa làm)
 
 - **Giai đoạn 2b:** runner đọc thẳng file booking của đối tác và file PS, bỏ phụ thuộc vào chuỗi `IMPORTRANGE` của CHAU_HAO. Khi đó CHAU_HAO hỏng thì web vẫn có chuyến. Cần quyền đọc hai file đó cho tài khoản dịch vụ và đối chiếu lại logic chuẩn hóa tên (`DANH_MUC_KHACH`) trong code.

@@ -18,6 +18,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
+from sheet_source_drop import source_drop
 from webdebit_export_connector import read_export, read_road, read_source
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -127,9 +128,23 @@ def run_once(credentials_path: str, spreadsheet_id: str, output_path: str,
         return read_export(spreadsheet_id, token, include_booking=True, include_mapping=True)
 
     snapshot = with_timeout_retry(read, sleep=sleep)
-    snapshot["runner"] = {"created_at": dt.datetime.now(dt.UTC).isoformat(), "mode": "read-only", "source": source}
+    now = dt.datetime.now(dt.UTC)
+    snapshot["runner"] = {"created_at": now.isoformat(), "mode": "read-only", "source": source}
+    # Nguồn mất nhiều dòng cùng lúc: ghi các dòng mất để web không báo "Sheet đã xóa" (sheet_source_drop).
+    drop = source_drop(read_previous(output_path), snapshot, now)
+    if drop:
+        snapshot["source_drop"] = drop
     write_snapshot(snapshot, output_path)
     return snapshot
+
+
+def read_previous(output_path: str) -> dict[str, Any] | None:
+    """Bản chụp đang nằm trên đĩa; chưa có hay hỏng thì None (không so được thì không chặn gì)."""
+    try:
+        previous = json.loads(pathlib.Path(output_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return previous if isinstance(previous, dict) else None
 
 
 def run_road_once(credentials_path: str, spreadsheet_id: str, output_path: str,
@@ -172,8 +187,9 @@ def main() -> int:
     if not args.credentials or not args.spreadsheet_id:
         parser.error("set --credentials/WEBDEBIT_GOOGLE_CREDENTIALS and --spreadsheet-id/WEBDEBIT_SHEET_ID")
     snapshot = run_once(args.credentials, args.spreadsheet_id, args.output, source=args.source)
+    lost = {"source_drop": snapshot["source_drop"]["count"]} if snapshot.get("source_drop") else {}
     print(json.dumps({"output": args.output, "source": args.source, "row_count": snapshot["row_count"],
-                      "sha256": snapshot["sha256"]}))
+                      "sha256": snapshot["sha256"], **lost}))
     if args.road_output:
         try:
             road = run_road_once(args.credentials, args.spreadsheet_id, args.road_output)
