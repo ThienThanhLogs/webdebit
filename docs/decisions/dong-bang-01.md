@@ -69,6 +69,9 @@ Ngoại lệ đã chốt:
   gộp các lần vẽ lại, đọc ảnh và trạng thái giá song song với sổ, sửa bề ngang cột tại chỗ). Claude hỏi "Bạn muốn tôi làm mục 1
   và 2 ngay (coi như sửa lỗi giật khi mở sổ), hay để sau khi bỏ đóng băng?"; người dùng trả lời "Làm 1 và 2 ngay". Mục 3 (tách
   gói JS) chưa giao.
+- 2/12/2026 10:38, chat: người dùng giao tính sẵn các sổ vừa mở ([HIEU-NANG-04](../../specs/hieu-nang-04.md)). Claude
+  tìm hiểu vì sao sổ lớn đôi khi chờ 1–2 giây, nêu ba cách sửa và hỏi "Bạn có muốn tôi làm cách 1 không?"; người dùng trả lời
+  "Làm cách 1". Cách 2, 3 chưa giao.
 
 CÒN MỞ:
 

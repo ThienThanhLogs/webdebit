@@ -45,6 +45,7 @@ import v7_nhat_ky
 import v7_presence
 import v7_read_cache
 import v7_read_warm
+import v7_read_warm_books
 import v7_role
 import v7_sheet_refresh
 import v7_telegram
@@ -108,6 +109,21 @@ from v7_psql import (
 PRESENCE = v7_presence.Presence()   # PRESENCE-01: chỉ trong RAM của tiến trình
 READS = v7_read_cache.ReadCache()   # HIEU-NANG-01: kết quả đọc nặng theo dấu dữ liệu, chỉ cho GET
 WARMER = v7_read_warm.Warmer(READS)   # HIEU-NANG-03: tính sẵn Tổng quan sau lệnh ghi và khi dữ liệu đổi
+
+
+def full_ledger(runner: Psql, payload: dict, actor: str) -> dict:
+    """GET sổ đầy đủ: số sổ qua bộ nhớ theo sổ, rồi tám phần chiếu qua bộ nhớ chiếu. Luồng tính sẵn sổ (HIEU-NANG-04) gọi đúng
+    hàm này nên lượt mở sổ của người dùng sau đó trúng cả hai bộ nhớ."""
+    stamp = READS.current_stamp(runner, actor)   # trước khi đọc sổ: bộ nhớ chiếu khóa theo dấu này (attach_projections)
+    return v7_api_sheet.attach_projections(runner, READS.run(runner, "get_ledger", payload, actor), actor, READS, stamp)
+
+
+# HIEU-NANG-04: tính sẵn các sổ vừa có người mở khi phần chiếu trượt (lệnh ghi, lượt chụp Sheet, máy khác ghi DB, khởi động).
+BOOKS = v7_read_warm_books.BookWarmer(
+    stamp=lambda runner: READS.current_stamp(runner, v7_read_warm.ACTOR, fresh=True),
+    sources=v7_api_sheet.projection_sources,
+    warm=lambda runner, customer_id: full_ledger(runner, {"customer_id": customer_id}, v7_read_warm.ACTOR))
+
 # XUAT-SO-01: file cả sổ, một lượt mỗi lúc trong tiến trình (mỗi lượt đọc mọi sổ trong một giao dịch).
 EXPORT_PATH = "/api/v7/xuat-so.xlsx"
 EXPORT_LOCK = threading.Lock()
@@ -297,6 +313,8 @@ def report_presence(raw: bytes, actor: str) -> tuple[int, dict]:
     try:
         report = v7_presence.parse(raw)
         PRESENCE.report(actor, report)
+        if report["page"] == "so-khach":
+            BOOKS.seen(report["customer_id"])   # HIEU-NANG-04: tab đang mở sổ (cả ngay sau khi API khởi động lại)
     except v7_presence.PresenceError as exc:
         if str(exc) == "BODY_TOO_LARGE":
             raise ApiError(413, "BODY_TOO_LARGE", "Dữ liệu gửi quá lớn.") from exc
@@ -409,6 +427,7 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
                 status, body = special(raw, runner, actor)
                 touch_inbox(raw)
                 WARMER.poke()
+                BOOKS.poke()
                 return status, body
             function, payload = validate(parts.path, raw)
         finally:
@@ -513,11 +532,12 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         function, payload = validate_get(parts.path, parts.query)
     # HIEU-NANG-01: GET đọc nặng qua bộ nhớ theo dấu dữ liệu (các GET trong một nhịp ngắn dùng chung dấu, lệnh ghi của API bỏ
     # dấu đó nên đọc ngay sau ghi thấy bản mới); POST đi thẳng.
-    stamp = None
     if method == "GET":
         if function == "get_ledger" and not book_only(method, parts.path, parts.query):
-            stamp = READS.current_stamp(runner, actor)   # trước khi đọc sổ: bộ nhớ chiếu khóa theo dấu này (attach_projections)
-        result = READS.run(runner, function, payload, actor)
+            result = full_ledger(runner, payload, actor)
+            BOOKS.seen(payload["customer_id"])
+        else:
+            result = READS.run(runner, function, payload, actor)
     else:
         try:
             result = runner.run(function, payload, actor)
@@ -526,15 +546,13 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
     if method == "POST" and function != "preview_price_table":   # xem trước không ghi gì
         touch_inbox(raw)
         WARMER.poke()
+        BOOKS.poke()
     if function == "list_customers" and parts.path == "/api/v7/customers":
         result = with_display_names(result)
     if parts.path == "/api/v7/sheet-queue":
         return 200, sheet_queue(result, parts.query)
     if function == "get_ledger":
-        if book_only(method, parts.path, parts.query):
-            result = public_ledger(result)
-        else:
-            result = public_ledger(v7_api_sheet.attach_projections(runner, result, actor, READS, stamp))
+        result = public_ledger(result)   # bản đầy đủ đã gắn phần chiếu ở full_ledger
     if function in ("get_ledger_events", "get_activity"):
         result = with_actor_names(result)
     if function == "list_offset_sources":
@@ -1239,6 +1257,7 @@ def main() -> None:
     INBOX.start(Handler.runner)   # tính sẵn hộp ngoại lệ ở nền ngay khi khởi động
     INBOX.keep_fresh(Handler.runner)   # rồi tính lại theo từng đợt Sheet, kể cả khi không ai mở Việc cần làm
     WARMER.start(Handler.runner)       # HIEU-NANG-03: tính sẵn Tổng quan
+    BOOKS.start(Handler.runner)        # HIEU-NANG-04: tính sẵn sổ vừa mở
     v7_nhat_ky.journal().start()       # NHAT-KY-01: hỏi GitHub PR mới mỗi 5 phút
     v7_telegram.start(Handler.runner)  # TELEGRAM-01: chỉ chạy khi WEBDEBIT_TELEGRAM=1 và có /etc/webdebit/telegram.env (mặc định tắt)
     if secure is not None:
