@@ -68,6 +68,10 @@ test('CSM: optional reference, inline edit/clear, duplicate warns but saves, loc
     await page.locator('.entry-drawer .receipt-amount').fill('10');
     await page.locator('.entry-drawer .receipt-amount').press('Enter');
     await page.locator('.entry-drawer .entry-doubt-ok').check();   // số dưới 100.000 đ phải xác nhận (PHIEU-WEB-01)
+    // Từ phiếu thứ hai: sổ đã có phiếu cùng số tiền trong 31 ngày, phải bấm "Vẫn ghi" (PHIEU-TRUNG-01).
+    const dup = page.locator('.entry-drawer .entry-dup-ok');
+    assert.equal(await dup.count(), expected > 1 ? 1 : 0);
+    if (expected > 1) await dup.check();
     await page.locator('.entry-drawer .receipt-save').click();
     await page.waitForFunction(count => document.querySelectorAll('[data-field="reference"]').length === count, expected);
     await page.waitForFunction(() => /Đã ghi phiếu PH-/.test(document.querySelector('.saved-strip')?.textContent ?? ''));

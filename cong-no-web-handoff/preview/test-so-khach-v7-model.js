@@ -921,12 +921,33 @@ test('parseReceiptPaste: số nghi nhầm đơn vị cùng luật ô giá; ngày
   const receipts = [{ pid: 'PH-001', date: '2026-11-18', amount_vnd: '5000000', voided_by_event: null },
     { pid: 'PH-002', date: '2026-11-20', amount_vnd: '7000000', voided_by_event: 9 }];
   const dup = model.parseReceiptPaste(`20/11/2026${T}5.000.000\n22/11/2026${T}5.000.000\n20/11/2026${T}7.000.000`, '2026-11-25', { receipts });
-  assert.deepEqual(dup.rows.map(row => row.duplicate), [{ pid: 'PH-001', date: '2026-11-18' }, { line: 1, date: '2026-11-20' }, null],
-    '±3 ngày, cùng số; phiếu đã hủy không tính; dòng 2 giống dòng 1 của chính bảng');
-  // Hai dòng giống nhau trong cùng bảng (cùng số tiền, tham chiếu, ngày cách ≤ 3): dòng sau là "có thể trùng"; khác tham chiếu thì không.
+  assert.deepEqual(dup.rows.map(row => row.duplicate), [{ pid: 'PH-001', date: '2026-11-18' }, { pid: 'PH-001', date: '2026-11-18' }, null],
+    'PHIEU-TRUNG-01: ±31 ngày, cùng số; phiếu trong sổ đứng trước dòng giống trong bảng; phiếu đã hủy không tính');
+  // Hai dòng giống nhau trong cùng bảng (cùng số tiền, tham chiếu, ngày cách ≤ 31): dòng sau là "có thể trùng", chỉ dòng gần ngày nhất;
+  // khác tham chiếu thì không.
   const twin = model.parseReceiptPaste([`20/11/2026${T}3.000.000${T}${T}UNC 9`, `21/11/2026${T}3.000.000${T}${T}UNC 9`, `21/11/2026${T}3.000.000${T}${T}UNC 8`,
-    `24/11/2026${T}3.000.000${T}${T}UNC 9`].join('\n'), '2026-11-25');
-  assert.deepEqual(twin.rows.map(row => row.duplicate), [null, { line: 1, date: '2026-11-20' }, null, { line: 2, date: '2026-11-21' }], 'dòng 4 cách dòng 1 bốn ngày, cách dòng 2 ba ngày');
+    `24/11/2026${T}3.000.000${T}${T}UNC 9`, `25/12/2026${T}3.000.000${T}${T}UNC 9`].join('\n'), '2026-12-31');
+  assert.deepEqual(twin.rows.map(row => row.duplicate), [null, { line: 1, date: '2026-11-20' }, null, { line: 2, date: '2026-11-21' }, { line: 4, date: '2026-11-24' }],
+    'dòng 4 gần dòng 2 hơn dòng 1; dòng 5 cách dòng 4 đúng 31 ngày');
+  assert.deepEqual(model.parseReceiptPaste(`24/11/2026${T}3.000.000${T}${T}UNC 9\n26/12/2026${T}3.000.000${T}${T}UNC 9`, '2026-12-31').rows.map(row => row.duplicate),
+    [null, null], 'cách 32 ngày thì không hỏi');
+});
+
+test('PHIEU-TRUNG-01: nearReceipt tìm phiếu chưa hủy cùng số tiền, ngày cách ≤ 31 ngày, lấy phiếu gần ngày nhất', () => {
+  assert.equal(model.RECEIPT_DUPLICATE_DAYS, 31);
+  const receipts = [{ pid: 'PH-001', date: '2026-11-18', amount_vnd: '5000000', voided_by_event: null },
+    { pid: 'PH-002', date: '2026-11-10', amount_vnd: '5000000', voided_by_event: null },
+    { pid: 'PH-003', date: '2026-11-12', amount_vnd: '5000000', voided_on: '2026-11-13', voided_by_event: 7 },
+    { pid: 'PH-004', date: '2026-11-12', amount_vnd: '5000000', voided_on: '2026-11-13' },
+    { pid: 'PH-005', date: '2026-11-12', amount_vnd: '6000000', voided_by_event: null }];
+  const pid = (amount, date) => model.nearReceipt(receipts, amount, date)?.pid ?? null;
+  assert.equal(pid('5000000', '2026-12-09'), 'PH-001', 'ca thật 1/12/2026: lệch 21 ngày vẫn hỏi');
+  assert.equal(pid(5000000n, '2026-11-12'), 'PH-002', 'gần ngày nhất (cách 2 ngày), bỏ hai phiếu đã hủy; nhận cả BigInt');
+  assert.equal(pid('5000000', '2026-12-19'), 'PH-001', 'cách đúng 31 ngày');
+  assert.equal(pid('5000000', '2026-12-20'), null, 'cách 32 ngày');
+  assert.equal(pid('5000000', '2026-10-10'), 'PH-002', 'ngày trả trước phiếu cũ cũng tính');
+  assert.equal(pid('5000001', '2026-11-18'), null, 'khác số tiền');
+  assert.equal(model.nearReceipt(undefined, '5000000', '2026-11-18'), null);
 });
 
 test('VAT-SO-01/02: mốc VAT theo tháng, tổng cột cộng cả dòng sổ gốc, Thành tiền dòng sổ gốc gồm VAT máy chủ trả', () => {
