@@ -6956,22 +6956,20 @@ const DebitNoteV4 = (() => {
     // Không còn cảnh báo nơi/cảng ngoài danh mục hay số container sai ISO 6346 (người dùng 12/11/2026: "bảng có gì thì xuất đó").
 
     // ACCOUNT STATUS: số của tháng lấy nguyên từ máy chủ (months[]). Opening = nợ trước tháng công nợ; Payments received =
-    // phiếu thu, cấn trừ và điều chỉnh trong tháng = đã thu − (phát sinh của tháng − số của chứng từ); Outstanding = còn nợ
-    // cuối tháng. Người dùng chốt 10/11/2026.
+    // phiếu thu và cấn trừ của tháng (received_vnd); Adjustments = phát sinh của tháng trên sổ − số của chứng từ (điều chỉnh
+    // cả tháng…), dòng riêng, chỉ in khi khác 0 (DEBIT-NOTE-05, người dùng 02/12/2026, thay việc gộp vào Payments của
+    // DEBIT-NOTE-03); Outstanding = còn nợ cuối tháng.
     const item = (ledger.months ?? []).find(row => month(row) === monthKey);
     // Máy chủ không có số của tháng thì các ô ACCOUNT STATUS để trống, không chặn (12/11/2026).
     const opening = big(item?.prior_months_vnd), charges = big(item?.charges_vnd), received = big(item?.received_vnd), end = big(item?.end_of_month_vnd);
     const total = doc.total.amount;
     const adjustments = charges === null || total === null ? null : charges - total;
-    const payments = received === null || adjustments === null ? null : received - adjustments;
+    const payments = received;
     const inMonth = value => String(value ?? '').slice(0, 7) === monthKey;
     const paidDays = [...(ledger.receipts ?? []).filter(row => inMonth(row.date) && row.voided_by_event == null && row.void_reason == null),
       ...(ledger.outgoing_offsets ?? []).filter(row => inMonth(row.date) && row.voided_by_event == null && row.void_reason == null)]
       .map(row => isoDay(row.date)).filter(Boolean).sort();
-    doc.account = { opening, openingDate: `${monthKey}-01`, thisNote: total, payments, paymentsDate: paidDays.at(-1) ?? null, outstanding: end,
-      received, adjustments };
-    if (doc.showAccount && adjustments !== null && adjustments !== 0n)
-      doc.issues.push({ level: 'info', text: `Tháng có điều chỉnh ${money(adjustments)} đ (phát sinh của sổ khác số chứng từ): đã tính vào Payments received.` });
+    doc.account = { opening, openingDate: `${monthKey}-01`, thisNote: total, adjustments, payments, paymentsDate: paidDays.at(-1) ?? null, outstanding: end };
     return doc;
   }
 
@@ -6987,8 +6985,8 @@ const DebitNoteV4 = (() => {
         customer: { nameEn: data.customer.name_en, nameZh: data.customer.name_zh, legal: data.customer.legal_name_address } } });
     const status = data.account_status;
     const opening = big(status.opening_balance), payments = big(status.payments_received), total = doc.total.amount;
-    doc.account = { opening, openingDate: parseDateText(status.opening_date), thisNote: total, payments, paymentsDate: parseDateText(status.payments_date),
-      outstanding: opening + total - payments, received: payments, adjustments: 0n };
+    doc.account = { opening, openingDate: parseDateText(status.opening_date), thisNote: total, adjustments: 0n, payments, paymentsDate: parseDateText(status.payments_date),
+      outstanding: opening + total - payments };
     return doc;
   }
 
@@ -6996,6 +6994,8 @@ const DebitNoteV4 = (() => {
   const rowTotal = row => row.amount ?? sum(Object.values(row.cells).filter(value => value !== null));
   // Ô in ở một cột phí: ô Unit price (và VAT) của phí lẻ và của chuyến chưa có giá để trống, ô phí không có thì in "–" (0).
   const cellValue = (row, code) => row.cells[code] ?? ((code === 'LUMP_SUM' || code === 'VAT') && (row.feeOnly || row.amount === null || row.missingPrice) ? null : 0n);
+  // Dòng Adjustments của ACCOUNT STATUS chỉ in khi tháng có chênh (khác 0); bản in và Excel dùng chung (DEBIT-NOTE-05).
+  const hasAdjustments = account => typeof account?.adjustments === 'bigint' && account.adjustments !== 0n;
 
   // ---- VAT 8% (VAT-DEBIT-01, người dùng 29/11/2026) ----
   // Người xuất chọn ở hộp: không VAT | 'price' (8% × Unit price) | 'row' (8% × cả dòng: giá + phí) | 'book' (tháng sổ có VAT,
@@ -7075,11 +7075,12 @@ const DebitNoteV4 = (() => {
     // Phép 5 và 6 kiểm số của ACCOUNT STATUS: không in khối đó thì không kiểm.
     if (doc.showAccount !== false && (account.thisNote === null || account.thisNote === undefined || account.thisNote !== doc.total.amount))
       fail(5, `This debit note ${money(account.thisNote) || '(trống)'} ≠ Total Amount ${money(doc.total.amount) || '(trống)'}.`);
-    const parts = [account.opening, account.thisNote, account.payments, account.outstanding];
+    const parts = [account.opening, account.thisNote, account.adjustments, account.payments, account.outstanding];
     // Máy chủ thiếu số của tháng (ô trống) thì không kiểm phép 6.
-    if (doc.showAccount !== false && !parts.some(value => value === null || value === undefined) && account.opening + account.thisNote - account.payments !== account.outstanding)
-      fail(6, `Opening ${money(account.opening) || '(trống)'} + This debit note ${money(account.thisNote) || '(trống)'} − Payments ${money(account.payments) || '(trống)'}`
-        + ` ≠ Outstanding ${money(account.outstanding) || '(trống)'}.`);
+    if (doc.showAccount !== false && !parts.some(value => value === null || value === undefined)
+        && account.opening + account.thisNote + account.adjustments - account.payments !== account.outstanding)
+      fail(6, `Opening ${money(account.opening) || '(trống)'} + This debit note ${money(account.thisNote) || '(trống)'}`
+        + `${hasAdjustments(account) ? ` + Adjustments ${money(account.adjustments)}` : ''} − Payments ${money(account.payments) || '(trống)'} ≠ Outstanding ${money(account.outstanding) || '(trống)'}.`);
     if (!doc.rows.length) out.push({ level: 'block', rule: 0, text: 'Tháng này không có chuyến nào để lập chứng từ.' });
     return [...doc.issues, ...out];
   }
@@ -7281,6 +7282,7 @@ const DebitNoteV4 = (() => {
     const paid = a.payments === null || a.payments === undefined ? null : -a.payments;
     const account = status('Opening balance · 期初余额', dateText(a.openingDate) ?? '', a.opening)
       + status('This debit note · 本期账单', dateText(doc.issueDate) ?? '[Issue date]', a.thisNote)
+      + (hasAdjustments(a) ? status('Adjustments · 本期调整', '', a.adjustments) : '')
       + status('Payments received · 本期已收款', dateText(a.paymentsDate) ?? '', paid)
       + status('Outstanding balance<span style="font-weight: 400"> · 未结余额</span>', '', a.outstanding, '; margin-top: 3px; padding-top: 3px; border-top: 1px solid #5F6B7A; font-weight: 700');
     return '<div data-blk="BOTTOM" style="flex: none; padding: 0 40px; margin-top: -5.43px; margin-bottom: -4.95px"><div style="display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; align-items: start">'
@@ -7352,7 +7354,7 @@ const DebitNoteV4 = (() => {
   const documentHtml = (doc, pages, title = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>`
     + `<style>${PRINT_CSS}</style></head><body>${pagesHtml(doc, pages)}</body></html>`;
 
-  return { fromLedger, fromSample, checks, cellValue, rowTotal, pageHtml, paginate, measurer, split, columnLayout, fitColumns, pagesHtml, documentHtml, money, dateText, periodText, latin, splitName,
+  return { fromLedger, fromSample, checks, cellValue, hasAdjustments, rowTotal, pageHtml, paginate, measurer, split, columnLayout, fitColumns, pagesHtml, documentHtml, money, dateText, periodText, latin, splitName,
     PRINT_CSS, TEXT_COLUMNS };
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4;
@@ -7473,7 +7475,7 @@ const DebitNoteV4Xlsx = (() => {
     const moneyWidth = (values, en, cn, px) => Math.ceil(Math.max(px / 5.8, ...values.map(value => money(value).length * 1.05 + 2.5), en.length * 0.95 + 2, textWidth(cn) + 1.5));
     for (const column of doc.columns) cols.push(moneyWidth([...doc.rows.map(row => row.cells[column.code] ?? null), doc.total.cells[column.code]], column.en, column.cn, column.width));
     cols.push(moneyWidth([...doc.rows.map(row => row.amount), doc.total.amount, doc.account?.opening, doc.account?.outstanding,
-      doc.account?.payments === null || doc.account?.payments === undefined ? null : -doc.account.payments], 'Amount', '金额', 84));
+      core.hasAdjustments(doc.account) ? doc.account.adjustments : null, doc.account?.payments === null || doc.account?.payments === undefined ? null : -doc.account.payments], 'Amount', '金额', 84));
     const width = (from, to) => cols.slice(from, to + 1).reduce((sum, value) => sum + value, 0);
     const need = (from, to, min) => { const gap = min - width(from, to); if (gap > 0) cols[to] += Math.ceil(gap); };
     const p = doc.payment ?? {};
@@ -7612,6 +7614,7 @@ const DebitNoteV4Xlsx = (() => {
       .forEach(([label, value, style], index) => pair(payStart + index, leftField, leftField + 1, leftValue, R - 1, label, col => cell.text(payStart + index, col, value, style), style));
     const paid = a.payments === null || a.payments === undefined ? null : -a.payments;
     const status = [['Opening balance · 期初余额', a.openingDate, a.opening], ['This debit note · 本期账单', doc.issueDate ?? '[Issue date]', a.thisNote],
+      ...(core.hasAdjustments(a) ? [['Adjustments · 本期调整', '', a.adjustments]] : []),
       ['Payments received · 本期已收款', a.paymentsDate, paid]];
     let out = payStart + 4;
     if (withStatus) {
@@ -7621,7 +7624,7 @@ const DebitNoteV4Xlsx = (() => {
         if (day && /^\d{4}-/.test(day)) cell.date(r, last - 1, day, 'statusDate'); else cell.text(r, last - 1, day ?? '', 'status');
         cell.num(r, amountCol, value, 'statusMoney');
       });
-      out = statusStart + 3;
+      out = statusStart + status.length;
       span(out, rightField, last - 2, col => cell.rich(out, col, [run('Outstanding balance', FONTS.bold), run(' · 未结余额', FONTS.body)], 'outText'), 'outText');
       cell.blank(out, last - 1, 'outText');
       cell.num(out, amountCol, a.outstanding, 'outMoney');
