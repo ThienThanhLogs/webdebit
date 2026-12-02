@@ -1,4 +1,5 @@
 """HIEU-NANG-03: tính sẵn Tổng quan ở nền (web/v7_read_warm.py) và chỗ nối ở lệnh ghi của API."""
+import json
 import sys
 import threading
 import time
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
 import v7_ledger_api as api
+import v7_presence
 import v7_read_cache
 import v7_read_warm
 from v7_api_validate import ApiError
@@ -111,6 +113,19 @@ class ApiWiringTests(unittest.TestCase):
             api.handle("POST", "/api/v7/price-table/preview", headers, b"{}", Runner(), port=8780, host="127.0.0.1",
                        actor="fake")
         poke.assert_not_called()
+
+    def test_presence_keeps_the_read_stamp_and_does_not_poke(self):
+        # Presence chỉ ghi RAM, đến gần mỗi giây: không được bỏ dấu đọc, đánh dấu hộp hay đánh thức tính sẵn.
+        headers = {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780", "Content-Type": "application/json"}
+        raw = json.dumps({"tab": "tab-aaaaaaaa", "page": "so-khach", "customer_id": 1}).encode()
+        with patch.object(api.WARMER, "poke") as poke, patch.object(api.READS, "forget_stamp") as forget, \
+                patch.object(api, "touch_inbox") as touch, patch.object(api, "PRESENCE", v7_presence.Presence()):
+            status, _ = api.handle("POST", "/api/v7/presence", headers, raw, None, port=8780, host="127.0.0.1",
+                                   actor="fake@example.test")
+        self.assertEqual(status, 200)
+        poke.assert_not_called()
+        forget.assert_not_called()
+        touch.assert_not_called()
 
 
 if __name__ == "__main__":

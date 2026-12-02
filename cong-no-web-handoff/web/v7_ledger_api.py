@@ -346,7 +346,6 @@ POST_HANDLERS = {
     "/api/v7/sheet/receipts": approve_receipts,
     "/api/v7/ps/fees": approve_ps_fees,
     "/api/v7/sheet/refresh": lambda raw, runner, actor: refresh_sheet("POST", raw, actor),
-    "/api/v7/presence": lambda raw, runner, actor: report_presence(raw, actor),
     "/api/v7/reminders": handle_reminder,
     "/api/v7/zalo/link": v7_api_zalo.handle_link,
     "/api/v7/zalo/unlink": lambda raw, runner, actor: v7_api_zalo.handle_link(raw, runner, actor, unlink=True),
@@ -394,6 +393,11 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         actor = v7_identity.resolve_actor(source_ip, headers, localapi, source_port=source_port,
                                           behind_tailscale_serve=behind_tailscale_serve, allowed_logins=allowed_logins,
                                           local_port=local_port, read_only_uids=read_only_uids, write=method != "GET")
+    if method == "POST" and parts.path == "/api/v7/presence":
+        # PRESENCE-01 chỉ giữ trong RAM, không ghi DB; trang gửi gần mỗi giây khi có người mở (đo trên hao 2/12/2026). Không bỏ
+        # dấu đọc, không đánh dấu hộp ngoại lệ, không đánh thức luồng tính sẵn (HIEU-NANG-03): nếu không, luồng nền không bao
+        # giờ có 2 giây yên và Tổng quan chờ tới 15 giây mới được tính sẵn sau một lệnh ghi thật.
+        return report_presence(raw, actor)
     if method == "POST":
         # Bỏ dấu đọc lấy trước lệnh ghi. Bỏ lần nữa sau khi ghi xong, kể cả khi ghi lỗi, để GET sau không dùng dấu cũ.
         READS.forget_stamp()
