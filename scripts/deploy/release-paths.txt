@@ -13,6 +13,7 @@ cong-no-web-handoff/preview
 
 # Máy chạy từ release (timer, máy canh, bot Zalo) và module chúng nạp
 :(glob)cong-no-web-handoff/tools/v7_*.py
+cong-no-web-handoff/tools/sheet_source_drop.py
 cong-no-web-handoff/tools/sheet_sync_runner.py
 cong-no-web-handoff/tools/webdebit_export_connector.py
 cong-no-web-handoff/tools/zalo_bot

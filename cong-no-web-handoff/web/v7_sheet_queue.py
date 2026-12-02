@@ -224,7 +224,8 @@ def build_queue(snapshot: dict[str, Any], customers: list[dict[str, Any]], basel
             "snapshot_created_at": (snapshot.get("runner") or {}).get("created_at"),
             "baseline_cutover_id": baseline["cutover_id"], "items": items,
             "row_count": len(items), "ready_count": 0, "review_count": len(items),
-            "skipped_out_of_scope": skipped_out_of_scope, "booking_prices": booking_prices}
+            "skipped_out_of_scope": skipped_out_of_scope, "booking_prices": booking_prices,
+            "source_drop": snapshot.get("source_drop")}
 
 
 def _same_legacy_trip(ref: dict[str, Any], container: str, date: dt.date) -> bool:
@@ -453,6 +454,12 @@ def removed_trips(queue: dict[str, Any], ledger: dict[str, Any], *, include_kept
     source_ids = {trip_identity(row) for row in queue["items"]} if assignments else set()
     assigned = {after.get("target", {}).get("id") for after in assignments if after.get("sheet_value") in source_ids}
     rows = []
+    # Dòng nguồn mất hàng loạt trong một lượt chụp (tools/sheet_source_drop.py): lỗi nguồn, không phải dòng bị xóa, nên giữ chuyến.
+    for pair in (queue.get("source_drop") or {}).get("missing") or []:
+        try:
+            rows.append((_container(pair[0]), dt.date.fromisoformat(str(pair[1])[:10]), ""))
+        except (ValueError, TypeError, IndexError):
+            continue
     for row in ready:
         # An unmapped row (name not matched) still exists on the Sheet: it keeps the trip, not flags it.
         if row.get("customer_id") not in (ledger.get("customer_id"), None):

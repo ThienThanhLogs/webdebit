@@ -237,6 +237,20 @@ def check_sources(folder: Path, today: dt.date, days: int = SOURCE_DAYS) -> list
     return found
 
 
+def check_source_drop(folder: Path) -> list[str]:
+    """Bản chụp CONT_NGUON còn `source_drop` (tools/sheet_source_drop.py): nguồn vừa mất nhiều dòng chuyến cùng lúc, thường là một tab
+    tháng chưa vào tab gộp. Web đang tạm không báo "Sheet đã xóa" cho các chuyến đó; người phải xem cấu hình tab của file nguồn."""
+    try:
+        drop = json.loads((folder / "snapshot.json").read_text(encoding="utf-8")).get("source_drop")
+        since = dt.datetime.fromisoformat(drop["since"]).astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
+        until = dt.datetime.fromisoformat(drop["until"]).astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
+        count = int(drop["count"])
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        return []   # thiếu hay hỏng file: phần bản chụp đã báo; không có `source_drop` là bình thường
+    return [f"Nguồn chuyến biển (CONT_NGUON) mất {count} dòng chuyến cùng lúc từ {since:%H:%M %d/%m}: tab tháng của file booking "
+            f"có thể chưa vào tab gộp (CAU_HINH). Web tạm không báo \"Sheet đã xóa\" cho các chuyến đó tới {until:%H:%M %d/%m}."]
+
+
 def check_inbox(url: str, opener: Callable = urllib.request.urlopen, flags_needed: tuple[str, ...] | None = None) -> list[str]:
     """Hộp việc của API (dán chuyến, ghi giá, phí PS) qua phần `inbox` của /healthz. Web không trả lời thì phần web đã báo, ở đây im;
     API cũ chưa có phần này thì cũng im."""
@@ -557,6 +571,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("tien", "web", lambda: check_api(healthz)), ("tien", "so booking" if off else "đối soát", run_check),
         ("tien", "bản chụp", lambda: check_snapshots(snapshots, moment, snapshot_names(off))),
         ("tien", "nguồn chuyến", lambda: check_sources(snapshots, now.date())),
+        ("tien", "nguồn mất dòng", lambda: check_source_drop(snapshots)),
         ("tien", "hộp việc", lambda: check_inbox(healthz, flags_needed=auto_flags(off))), ("tien", "timer", lambda: check_units(show, moment, money_timers(off))),
         ("saoluu", "timer sao lưu", lambda: check_units(show, moment, BACKUP_TIMERS)), ("saoluu", "đĩa", lambda: check_disks(DISKS)),
         ("luoi", "lưới an toàn", lambda: safety(now)), ("saoluu", "bản sao ngoài máy", lambda: offsite(now)),
