@@ -1,6 +1,6 @@
 # V7: hợp đồng đọc Sheet ↔ web (giai đoạn 1)
 
-Trạng thái: giai đoạn 1 **ĐÃ TRIỂN KHAI trên `hao` và CHAU_HAO 29/10/2026** (người dùng cho làm cả A, B, C trong chat; [nhật ký](../docs/deploys/2026-10-29-sheet-contract.md)). Đề xuất ban đầu của Claude cùng ngày, theo yêu cầu đề xuất kiến trúc nối CHAU_HAO với web. Nguồn đơn giá đã chốt ở [`GIA-NGUON-01`](../docs/decisions/gia-nguon-01.md). Giai đoạn 2a (đọc `CONT_NGUON`) **ĐÃ TRIỂN KHAI trên `hao` 30/10/2026** sau khi đối chiếu hai bản chụp giống hệt phần READY ([nhật ký](../docs/deploys/2026-10-30-cont-nguon.md)). Giai đoạn 2b (đọc thẳng file booking): code merge 2/12/2026 (ThienThanhLogs/webdebit#751), mặc định chưa đổi, chờ quyền đọc file và đối chiếu ([mục 2b](#giai-đoạn-2b-đọc-thẳng-file-booking-của-đối-tác-2122026)). Giai đoạn 3 chỉ là hướng.
+Trạng thái: giai đoạn 1 **ĐÃ TRIỂN KHAI trên `hao` và CHAU_HAO 29/10/2026** (người dùng cho làm cả A, B, C trong chat; [nhật ký](../docs/deploys/2026-10-29-sheet-contract.md)). Đề xuất ban đầu của Claude cùng ngày, theo yêu cầu đề xuất kiến trúc nối CHAU_HAO với web. Nguồn đơn giá đã chốt ở [`GIA-NGUON-01`](../docs/decisions/gia-nguon-01.md). Giai đoạn 2a (đọc `CONT_NGUON`) **ĐÃ TRIỂN KHAI trên `hao` 30/10/2026** sau khi đối chiếu hai bản chụp giống hệt phần READY ([nhật ký](../docs/deploys/2026-10-30-cont-nguon.md)). Giai đoạn 2b (đọc thẳng file booking): code merge 2/12/2026 (ThienThanhLogs/webdebit#751); **nguồn mặc định từ 2/12/2026** sau khi đối chiếu hai nguồn giống hệt ([nhật ký](../docs/deploys/2026-12-02-nguon-booking.md)) ([mục 2b](#giai-đoạn-2b-đọc-thẳng-file-booking-của-đối-tác-2122026)). Giai đoạn 3 chỉ là hướng.
 
 ## Bối cảnh: CHAU_HAO đang chạy thế nào (đọc 29/10/2026, chỉ đọc)
 
@@ -103,11 +103,11 @@ chỉ im khi bản chụp trống hẳn, nên báo 66 chuyến thật ở khoả
 
 ## Giai đoạn 2b: đọc thẳng file booking của đối tác (2/12/2026)
 
-**Bối cảnh:** 2/12/2026 người dùng nhờ so CHAU_HAO với file booking tháng 11 (0 lệch), rồi hỏi nên tái cấu trúc thế nào. Claude đề xuất 2b và nêu vướng đóng băng ([`DONG-BANG-01`](../docs/decisions/dong-bang-01.md)): "Bạn chọn hướng nào: xin quyền đọc booking để làm 2b sau đóng băng, hay giữ CHAU_HAO làm trạm và chỉ gia cố?". Người dùng trả lời "Xin quyền, làm 2b". Vì câu hỏi nói "sau đóng băng", Claude để PR ở dạng nháp và hỏi lại; người dùng trả lời "Bỏ đóng băng, merge" (18:38, ghi ở `DONG-BANG-01`). PR chỉ thêm đường đọc, mặc định vẫn `cont_nguon`.
+**Bối cảnh:** 2/12/2026 người dùng nhờ so CHAU_HAO với file booking tháng 11 (0 lệch), rồi hỏi nên tái cấu trúc thế nào. Claude đề xuất 2b và nêu vướng đóng băng ([`DONG-BANG-01`](../docs/decisions/dong-bang-01.md)): "Bạn chọn hướng nào: xin quyền đọc booking để làm 2b sau đóng băng, hay giữ CHAU_HAO làm trạm và chỉ gia cố?". Người dùng trả lời "Xin quyền, làm 2b". Vì câu hỏi nói "sau đóng băng", Claude để PR ở dạng nháp và hỏi lại; người dùng trả lời "Bỏ đóng băng, merge" (18:38, ghi ở `DONG-BANG-01`). PR đó chỉ thêm đường đọc, mặc định vẫn `cont_nguon`. Tối 2/12 người dùng báo "đã add vào" (đã chia sẻ quyền); đối chiếu đạt nên Claude đổi mặc định bằng PR thứ hai, trong phạm vi ngoại lệ đóng băng đã ghi.
 
 **Vì sao đổi:** chuyến của web đi qua một trạm: chuỗi `IMPORTRANGE` của CHAU_HAO (tab tháng → `CONT_NGUON`, `CONT BỘ` → `CONT_BO`). Công thức hỏng, mất quyền `IMPORTRANGE` hay quên thêm tab tháng mới vào `CAU_HINH` là web thiếu chuyến mà không biết. Chiều 2/12/2026 đã xảy ra đúng như vậy (mục trên): `CONT_NGUON` chưa lấy được tab `THÁNG 12/2026` khoảng 2,5 giờ, web báo nhầm "Sheet đã xóa". Đọc thẳng file booking bỏ trạm đó cho cả chuyến biển lẫn chuyến bộ; phần chặn báo nhầm (`source_drop`) vẫn chạy với nguồn mới.
 
-**Điều kiện:** chủ file booking chia sẻ quyền **Xem** cho tài khoản dịch vụ của `hao`. Ngày 2/12/2026 tài khoản này bị 403; người dùng chỉ có quyền xem nên không tự chia sẻ được.
+**Điều kiện:** chủ file booking chia sẻ quyền **Xem** cho tài khoản dịch vụ của `hao`. Chiều 2/12/2026 tài khoản này bị 403; tối cùng ngày đã đọc được.
 
 **Đo trước khi viết code (2/12/2026, chỉ đọc):**
 - Công thức `CONT_NGUON` đọc qua API (`valueRenderOption=FORMULA`). Nó tìm cột theo tên ở dòng 1, giữ dòng có số cont, chủ hàng hoặc ngày đóng, rồi làm sạch chủ hàng bằng `TRIM(CLEAN())`. Mặt hàng lấy theo từ khóa ở `CAU_HINH` cột X:Y (12 dòng), cột bảo hiểm đổi thành "CÓ"/trống. Dòng nguồn là số dòng trên tab.
@@ -118,10 +118,10 @@ chỉ im khi bản chụp trống hẳn, nên báo 66 chuyến thật ở khoả
 - `tools/booking_file_source.py`:
   - `read_booking` cho ra `snapshot.json` cùng khóa và cùng luật trạng thái với `read_source`; luật trạng thái nằm ở hàm chung `mark_source_statuses`.
   - `read_booking_road` cho ra `road.json` qua đúng `parse_road_values`.
-  - Một lượt `values:batchGet` cho mọi tab tháng. Đọc giá trị gốc như `IMPORTRANGE` mang sang, ngày là số rồi đổi ra dd/mm/yyyy.
+  - Hai lượt `values:batchGet` cho mọi tab tháng. Ô đọc chữ hiển thị, vì `IMPORTRANGE` mang cả định dạng số sang: ô chữ mà Sheet tự hiểu thành ngày (nhiệt độ gõ "7/30", chủ hàng gõ như ngày) hiện ở `CONT_NGUON` y như ở file booking. Riêng cột "NGÀY…" đọc giá trị gốc (số ngày) rồi đổi ra dd/mm/yyyy như cột ngày của `CONT_NGUON`, kể cả số 0 thành 30/12/1899 ở bảng đếm cuối tab. Bản đầu chỉ đọc giá trị gốc nên lượt đối chiếu đầu lệch đúng các ô đó (nhật ký).
   - `source_row` đánh như số dòng `CONT_NGUON`: cùng bộ lọc, cùng thứ tự tab.
   - Ghép tên khách vẫn đọc `WEB_GHEP_KHACH` trên CHAU_HAO. Đây là tab người dùng điền, không qua `IMPORTRANGE`.
-- `sheet_sync_runner.py --source booking --booking-id` (env `WEBDEBIT_BOOKING_SHEET_ID`, đặt trong `/etc/webdebit/sheet-sync.env`, không ghi ID vào repo). Nguồn `booking` đọc luôn chuyến bộ từ tab `CONT BỘ` của cùng file, `runner.source = booking`; nguồn khác giữ `CONT_BO`. `DEFAULT_SOURCE` vẫn `cont_nguon`.
+- `sheet_sync_runner.py --source booking --booking-id` (env `WEBDEBIT_BOOKING_SHEET_ID`, đặt trong `/etc/webdebit/sheet-sync.env`, không ghi ID vào repo). Nguồn `booking` đọc luôn chuyến bộ từ tab `CONT BỘ` của cùng file, `runner.source = booking`; nguồn khác giữ `CONT_BO`. `DEFAULT_SOURCE` là `booking` từ PR đổi mặc định (2/12/2026).
 - `v7_sheet_source_diff.py` so thêm các trường sau. Thiếu ở cả hai bên thì coi là trống:
   - mặt hàng (chọn sổ, `V7-MH`);
   - tab và dòng nguồn;
@@ -135,10 +135,10 @@ chỉ im khi bản chụp trống hẳn, nên báo 66 chuyến thật ở khoả
 - `source_date` luôn dd/mm/yyyy. `CONT_BO` hiện d/m/yyyy, nhưng `event_date` như nhau.
 - Không đọc `DANH_MUC_KHACH` (rỗng) và cột bảo hiểm (web không dùng). Đổi tên khách cho web ghi ở `WEB_GHEP_KHACH`.
 
-**Trình tự ([runbook](../docs/v7-deploy-runbook.md#đổi-nguồn-đồng-bộ-chuyến-sang-file-booking-giai-đoạn-2b-chưa-chạy)):**
+**Trình tự ([runbook](../docs/v7-deploy-runbook.md#đổi-nguồn-đồng-bộ-chuyến-sang-file-booking-giai-đoạn-2b-đã-chạy-2122026)):**
 1. PR này, mặc định không đổi (merge 2/12/2026).
-2. Có quyền đọc: chụp thử `--source booking` ra file tạm. So với `snapshot.json` và `road.json` đang dùng bằng `v7_sheet_source_diff.py`; đạt khi cả hai cặp `identical_ready: true`.
-3. PR đổi `DEFAULT_SOURCE = "booking"` sau khi env đã có `WEBDEBIT_BOOKING_SHEET_ID`. `cont_nguon` giữ làm đường quay lại.
+2. Có quyền đọc: chụp thử `--source booking` ra file tạm. So với `snapshot.json` và `road.json` đang dùng bằng `v7_sheet_source_diff.py`; đạt khi cả hai cặp `identical_ready: true` (đạt 2/12/2026, không lệch trường nào).
+3. PR đổi `DEFAULT_SOURCE = "booking"` sau khi env đã có `WEBDEBIT_BOOKING_SHEET_ID` (2/12/2026). `cont_nguon` giữ làm đường quay lại.
 
 **Tiêu chí xong:** `snapshot.json` và `road.json` có `runner.source = booking`, số `READY` bằng lượt `cont_nguon` trước đó (± chuyến mới); máy kiểm booking (`v7_booking_check`) không báo nhóm mới; một sổ khách có chuyến đồng bộ không có chuyến nào bị báo "không còn trên Sheet".
 

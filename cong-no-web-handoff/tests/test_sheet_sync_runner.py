@@ -23,7 +23,8 @@ class SheetSyncRunnerTests(unittest.TestCase):
                 "row_count": 2, "sha256": "a" * 64, "rows": [], "source": {"spreadsheet_id": sheet},
             }
             try:
-                snapshot = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token")
+                snapshot = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token",
+                                          source="cont_nguon")
             finally:
                 runner.read_source = original
             self.assertEqual(snapshot["runner"]["mode"], "read-only")
@@ -43,10 +44,10 @@ class SheetSyncRunnerTests(unittest.TestCase):
             reads = iter([rows(30), rows(15), rows(30)])
             with patch.object(runner, "read_source", lambda sheet, token, **kwargs: (
                     lambda found: {"row_count": len(found), "sha256": "a" * 64, "rows": found})(next(reads))):
-                first = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token")
-                lost = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token")
+                first = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token", source="cont_nguon")
+                lost = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token", source="cont_nguon")
                 saved = json.loads(output_path.read_text(encoding="utf-8"))
-                back = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token")
+                back = runner.run_once(str(credential_path), "sheet-id", str(output_path), lambda _: "token", source="cont_nguon")
             self.assertNotIn("source_drop", first)
             self.assertEqual((lost["source_drop"]["count"], saved["source_drop"]["count"]), (15, 15))
             self.assertNotIn("source_drop", back)
@@ -77,7 +78,7 @@ class SheetSyncRunnerTests(unittest.TestCase):
     def test_main_reads_road_only_when_asked_and_exits_1_when_it_fails(self):
         calls = []
         sea = {"row_count": 0, "sha256": "a" * 64}
-        argv = ["runner", "--credentials", "c.json", "--spreadsheet-id", "sheet-id", "--output", "s.json"]
+        argv = ["runner", "--credentials", "c.json", "--spreadsheet-id", "sheet-id", "--output", "s.json", "--source", "cont_nguon"]
         with patch.object(runner, "run_once", lambda *a, **k: calls.append("sea") or sea), \
                 patch.object(runner, "run_road_once", lambda *a, **k: calls.append("road") or {"row_count": 2, "sha256": "b" * 64}), \
                 patch("sys.stdout", io.StringIO()):
@@ -108,7 +109,8 @@ class SheetSyncRunnerTests(unittest.TestCase):
             runner.read_source = lambda sheet, token, **kwargs: calls.append("cont_nguon") or {
                 "row_count": 0, "sha256": "b" * 64, "rows": [], "source": {}}
             try:
-                default = runner.run_once(str(credential_path), "sheet-id", str(Path(directory) / "a.json"), lambda _: "t")
+                default = runner.run_once(str(credential_path), "sheet-id", str(Path(directory) / "a.json"), lambda _: "t",
+                                          source="cont_nguon")
                 central = runner.run_once(str(credential_path), "sheet-id", str(Path(directory) / "b.json"), lambda _: "t",
                                           source="export")
                 with self.assertRaisesRegex(ValueError, "unknown sheet source"):
@@ -118,6 +120,8 @@ class SheetSyncRunnerTests(unittest.TestCase):
                 runner.read_export, runner.read_source = originals
             self.assertEqual(calls, ["cont_nguon", "export"])
             self.assertEqual((default["runner"]["source"], central["runner"]["source"]), ("cont_nguon", "export"))
+        # GĐ 2b: file booking là nguồn mặc định từ 2/12/2026; cont_nguon là đường quay lại.
+        self.assertEqual(runner.DEFAULT_SOURCE, "booking")
 
     def test_booking_source_reads_the_partner_file_with_mapping_from_the_sheet_and_road_from_cont_bo_tab(self):
         # GĐ 2b: file booking đọc thẳng; tab ghép khách vẫn ở CHAU_HAO (--spreadsheet-id); chuyến bộ từ "CONT BỘ" cùng file.
@@ -150,12 +154,12 @@ class SheetSyncRunnerTests(unittest.TestCase):
                              {"row_count": 0, "sha256": "b" * 64, "runner": {"source": "x"}}), \
                 patch.dict("os.environ", {"WEBDEBIT_BOOKING_SHEET_ID": "booking-id"}, clear=True), \
                 patch("sys.stdout", io.StringIO()):
-            with patch.object(sys, "argv", argv):
+            with patch.object(sys, "argv", argv + ["--source", "cont_nguon"]):
                 self.assertEqual(runner.main(), 0)
-            with patch.object(sys, "argv", argv + ["--source", "booking"]):
+            with patch.object(sys, "argv", argv):   # mặc định: nguồn booking
                 self.assertEqual(runner.main(), 0)
         self.assertEqual(seen, [("sea", "cont_nguon", None), ("road", None), ("sea", "booking", "booking-id"), ("road", "booking-id")])
-        with patch.dict("os.environ", {}, clear=True), patch.object(sys, "argv", argv + ["--source", "booking"]), \
+        with patch.dict("os.environ", {}, clear=True), patch.object(sys, "argv", argv), \
                 patch("sys.stderr", io.StringIO()) as err, self.assertRaises(SystemExit):
             runner.main()
         self.assertIn("needs --booking-id", err.getvalue())
@@ -181,7 +185,7 @@ class SheetSyncRunnerTests(unittest.TestCase):
             try:
                 with patch.object(sys, "stderr", io.StringIO()) as errors:
                     snapshot = runner.run_once(str(credential_path), "sheet-id", str(output_path),
-                                               lambda _: tokens.append(1) or "t", sleep=waits.append)
+                                               lambda _: tokens.append(1) or "t", sleep=waits.append, source="cont_nguon")
             finally:
                 runner.read_source = original
             self.assertEqual(snapshot["row_count"], 1)

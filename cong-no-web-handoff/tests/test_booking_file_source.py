@@ -31,6 +31,20 @@ def serial(day: str) -> int:
     return (dt.date.fromisoformat(day) - dt.date(1899, 12, 30)).days
 
 
+class Shown:
+    """Ô mà chữ hiển thị khác giá trị gốc, như ô chữ "7/30" Sheet tự hiểu thành ngày."""
+
+    def __init__(self, raw, text):
+        self.raw, self.text = raw, text
+
+
+def render(values, mode):
+    """Lưới như values:batchGet trả: "raw" là giá trị gốc, "shown" là chữ hiển thị (số không định dạng thì hiện như số)."""
+    if mode == "raw":
+        return [[cell.raw if isinstance(cell, Shown) else cell for cell in row] for row in values]
+    return [[cell.text if isinstance(cell, Shown) else booking.cell_text(cell) for cell in row] for row in values]
+
+
 def trip(header, **cells):
     """Một dòng tab tháng theo tên cột: container, owner, date, product, booking, carrier, origin, destination, shipper..."""
     names = {"container": "SỐ CONT", "owner": "CHỦ HÀNG", "date": "Ngày đóng hàng", "product": "TEN HANG", "booking": "BOOKING",
@@ -45,7 +59,7 @@ def trip(header, **cells):
 
 
 class Sheets:
-    """Opener giả của Sheets API: tên tab, values:batchGet (giá trị gốc), tab ghép khách."""
+    """Opener giả của Sheets API: tên tab, values:batchGet (chữ hiển thị hoặc giá trị gốc), tab ghép khách."""
 
     def __init__(self, tabs, mapping=MAPPING):
         self.tabs, self.mapping, self.urls = tabs, mapping, []
@@ -56,10 +70,11 @@ class Sheets:
         url = urllib.parse.urlsplit(request.full_url)
         query = urllib.parse.parse_qs(url.query)
         if url.path.endswith(":batchGet"):
-            assert query["valueRenderOption"] == ["UNFORMATTED_VALUE"] and query["dateTimeRenderOption"] == ["SERIAL_NUMBER"]
-            body = {"valueRanges": [{"range": item, **({"values": self.tabs[item.split("'!")[0][1:].replace("''", "'")]}
-                                                        if self.tabs[item.split("'!")[0][1:].replace("''", "'")] else {})}
-                                    for item in query["ranges"]]}
+            mode = {"FORMATTED_VALUE": "shown", "UNFORMATTED_VALUE": "raw"}[query["valueRenderOption"][0]]
+            assert query.get("dateTimeRenderOption") == (["SERIAL_NUMBER"] if mode == "raw" else None)
+            grids = [self.tabs[item.split("'!")[0][1:].replace("''", "'")] for item in query["ranges"]]
+            body = {"valueRanges": [{"range": item, **({"values": render(grid, mode)} if grid else {})}
+                                    for item, grid in zip(query["ranges"], grids, strict=True)]}
         elif "/values/" in url.path:
             body = {"values": self.mapping}
         else:
@@ -85,7 +100,8 @@ class BookingFileSourceTests(unittest.TestCase):
         self.assertEqual([booking.cell_text(v) for v in (None, 12, 12.0, 1.5, True, " x ")], ["", "12", "12", "1.5", "TRUE", " x "])
         self.assertEqual(booking.date_text(serial("2026-11-03")), "03/11/2026")
         self.assertEqual(booking.date_text(serial("2026-11-03") + 0.75), "03/11/2026")
-        self.assertEqual([booking.date_text(v) for v in ("13/11/2026", 0, 10 ** 9, "")], ["13/11/2026", "0", "1000000000", ""])
+        self.assertEqual([booking.date_text(v) for v in ("13/11/2026", 0, -1, 10 ** 9, "")],
+                         ["13/11/2026", "30/12/1899", "-1", "1000000000", ""])
         self.assertEqual(booking.clean_owner("  Khách\xa0\xa0A\n "), "Khách A")
         cases = {"FROZEN DURIAN": "SẦU RIÊNG", " banana  cavendish ": "CHUỐI", "WHITE PITAYA": "THANH LONG",
                  "RED FLESH": "THANH LONG", "REDWOOD": "KHÁC", "SWEET POTATO": "KHOAI LANG", "SWEET  POTATO": "KHOAI LANG",
@@ -101,7 +117,9 @@ class BookingFileSourceTests(unittest.TestCase):
                trip(NEW_HEADER, container="FAKU1000003", owner="Khách A", date="13/11/2026", product="FRESH DURIAN", seal=34196990,
                     truck="Xe Thử", ship="Tàu Thử", temp="-1/0", booking=263012345),
                [],
-               trip(NEW_HEADER, container="FAKU1000004", owner="Khách A", date=serial("2026-11-14"), origin=""),
+               # nhiệt độ gõ "7/30" bị Sheet hiểu thành ngày: CONT_NGUON hiện chữ hiển thị, không phải số ngày
+               trip(NEW_HEADER, container="FAKU1000004", owner="Khách A", date=serial("2026-11-14"), origin="",
+                    temp=Shown(serial("2026-07-30"), "7/30")),
                trip(NEW_HEADER, container="FAKU1000005", owner="Khách A", date=serial("2026-11-15")),
                trip(NEW_HEADER, container="FAKU1000005", owner="Khách A", date=serial("2026-11-15")),
                trip(NEW_HEADER, count=3, date=0),   # bảng đếm cuối tab: không số cont, ô ngày là số 0
@@ -122,7 +140,8 @@ class BookingFileSourceTests(unittest.TestCase):
         self.assertEqual((third["event_date"], third["source_date"], third["durian_type"], third["seal"], third["nha_xe"],
                           third["ten_tau"], third["booking"], third["source_flag"]),
                          ("2026-11-13", "13/11/2026", "fresh", "34196990", "Xe Thử", "Tàu Thử", "263012345", ""))
-        self.assertEqual((rows[6]["container"], rows[6]["source_date"], rows[6]["commodity"]), ("", "0", "(CHƯA GHI)"))
+        self.assertEqual(rows[3]["nhiet_do"], "7/30")
+        self.assertEqual((rows[6]["container"], rows[6]["source_date"], rows[6]["commodity"]), ("", "30/12/1899", "(CHƯA GHI)"))
         # Cùng khóa với bản chụp CONT_NGUON để API, máy kiểm booking và công cụ so hai nguồn đọc như nhau.
         cont_nguon = connector.parse_source_values([
             list(connector.SOURCE_COLUMNS.values()) + list(connector.OPTIONAL_SOURCE_COLUMNS.values()),
@@ -134,7 +153,7 @@ class BookingFileSourceTests(unittest.TestCase):
         self.assertEqual((snapshot["row_count"], snapshot["customer_aliases"]), (7, {"KHÁCH A": "KHÁCH A"}))
         self.assertRegex(snapshot["sha256"], "^[0-9a-f]{64}$")
         self.assertTrue(any("/mapping-id/values/WEB_GHEP_KHACH" in url for url in sheets.urls))
-        self.assertEqual(sum(":batchGet" in url for url in sheets.urls), 1)   # mọi tab tháng trong một lượt đọc
+        self.assertEqual(sum(":batchGet" in url for url in sheets.urls), 2)   # mọi tab tháng, một lượt mỗi cách hiện
 
     def test_missing_required_column_or_month_tabs_stops_the_read(self):
         broken = [h if h != "HÃNG TÀU" else "HÃNG" for h in NEW_HEADER]
