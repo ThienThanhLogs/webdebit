@@ -38,9 +38,12 @@ Drive API của dự án Google đã bật, tài khoản dịch vụ đọc đư
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT 2/12/2026 (cách B), là ngoại lệ của [`DONG-BANG-01`](dong-bang-01.md). Mã triển khai tự động khi merge qua `Deploy hao`;
-unit cài tay theo [runbook](../v7-deploy-runbook.md#máy-canh-sheet--đọc-sheet-ngay-khi-file-nguồn-đổi-canh-sheet-01). Không đổi
-DB, quyền ghi hay quy tắc tiền.
+ĐÃ CHỐT 2/12/2026 (cách B), là ngoại lệ của [`DONG-BANG-01`](dong-bang-01.md). Unit cài tay theo
+[runbook](../v7-deploy-runbook.md#máy-canh-sheet--đọc-sheet-ngay-khi-file-nguồn-đổi-canh-sheet-01). Không đổi DB, quyền ghi hay
+quy tắc tiền.
+
+ĐÃ TRIỂN KHAI trên `hao` 3/12/2026 (release `475afcf`, [nhật ký](../deploys/2026-12-03-may-canh-sheet.md)). ĐÃ KIỂM CHỨNG bằng
+một lượt giả đổi mốc: máy phát tín hiệu, runner chạy ngoài lịch, bản chụp mới sau 14 giây. Chưa có lượt người sửa thật.
 
 Giới hạn:
 

@@ -94,9 +94,10 @@ không thêm đường ghi tiền.
 - [x] `tests/test_v7_sheet_watch.py`: ghi mốc lần đầu, đợi đứng yên, gõ liền tay, từng file xét riêng, lỗi rồi tự lành, token dùng
   lại và đổi sau 45 phút, sau khởi động lại, tín hiệu đưa trạng thái nút về `running`.
 - [x] `tests/test_v7_watchdog.py`: chưa cài thì không báo, quá 10 phút không hỏi được thì báo kèm lỗi gần nhất.
-- [ ] `npm run check` xanh.
-- [ ] Trên `hao`: cài unit theo [runbook](../docs/v7-deploy-runbook.md#máy-canh-sheet--đọc-sheet-ngay-khi-file-nguồn-đổi-canh-sheet-01);
-  `sheet-watch.json` có `polled_at` mới; có lượt sửa thật thì journal có `"signal"` và runner chạy ngoài lịch.
+- [x] `npm run check` xanh (PR ThienThanhLogs/webdebit#754).
+- [x] Trên `hao` 3/12/2026: cài unit theo [runbook](../docs/v7-deploy-runbook.md#máy-canh-sheet--đọc-sheet-ngay-khi-file-nguồn-đổi-canh-sheet-01);
+  `sheet-watch.json` có `polled_at` mới; lượt giả đổi mốc cho ra `"signal"` và runner chạy ngoài lịch
+  ([nhật ký](../docs/deploys/2026-12-03-may-canh-sheet.md)). Lượt người sửa thật chưa có.
 - [ ] Người dùng sửa một ô trên Sheet và thấy lên web mà không cần bấm.
 
 ## CÒN MỞ
