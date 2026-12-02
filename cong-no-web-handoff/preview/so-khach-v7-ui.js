@@ -72,6 +72,21 @@
     widths = colTags(0, wide.length);
   }
   let fitWidth = 0;
+  // MO-SO-NHANH-04: vùng sổ đo được bề ngang khác (lần vẽ đầu chưa biết, mở/đóng khung bên) thì chỉ bề ngang cột đổi: sửa tại chỗ
+  // các <col class="col-N"> thay vì dựng lại cả sổ. Bảng chuyển sang hay thôi cuộn ngang (fee-over đổi cấu trúc khung bảng chuyến,
+  // renderShell) thì trả false để vẽ lại như cũ.
+  function refitColumns(width, args) {
+    const wasOver = feeOver;
+    fitWidth = width;
+    useLiveColumns(...args);
+    if (feeOver !== wasOver) return false;
+    for (const col of root.querySelectorAll('col[class^="col-"]')) {
+      const index = Number(col.className.slice(4));
+      if (Number.isInteger(index) && wide[index] !== undefined) col.style.width = `${wide[index]}px`;
+    }
+    pinReceipts();   // chữ rê chuột của ô bị cắt "…" tính lại theo bề ngang mới
+    return true;
+  }
   // Chỉ số cột: chuyến 0..tripCols-1 (cụm phụ phí từ feeStart()). Bản fixture còn ba cột phiếu thu ở cuối; bản live không
   // (SO-GON-06: phiếu thu là khối riêng ở đầu tháng).
   const tripCols = () => live ? labels.length : labels.length - 3;
@@ -463,13 +478,28 @@
     // #app nên xóa dòng hỏi, ô đang gõ, chi tiết đang mở trong #app: có những thứ đó thì hoãn, hết mới vẽ. Khung nằm ngoài #app
     // (Ghi phiếu thu, phụ phí, bảng giá) không mất gì nên không phải chờ. Lần vẽ khác chen vào trong lúc hoãn đã dùng bố cục và
     // dữ liệu mới nhất nên không vẽ thêm.
+    // MO-SO-NHANH-04: vẽ ở khung hình kế tiếp, không vẽ ngay: danh sách khách, danh mục phụ phí, trạng thái giá, ảnh chứng từ
+    // về sát nhau (thường ngay sau sổ) chỉ dựng lại sổ một lần, và lần vẽ cả sổ chen vào trước đó (bản GET mới) thì khỏi vẽ.
+    // Tab đang ẩn không có khung hình: hẹn bằng setTimeout. Việc hẹn tính vào live.idle như nhịp vẽ của onPatched.
     let redrawDue = false;
     let redrawWait = 0;
+    let redrawFrame = false;
     function redrawWhenFree() {
       clearTimeout(redrawWait);
       redrawDue = true;
-      if (openInBook()) redrawWait = setTimeout(() => { if (redrawDue) redrawWhenFree(); }, 300);
-      else redraw();
+      if (redrawFrame) return;
+      redrawFrame = true;
+      const later = typeof requestAnimationFrame === 'function' && !document.hidden ? requestAnimationFrame : setTimeout;
+      live.track(new Promise(done => {
+        later(() => {
+          redrawFrame = false;
+          try {
+            if (!redrawDue) return;
+            if (openInBook()) redrawWait = setTimeout(() => { if (redrawDue) redrawWhenFree(); }, 300);
+            else redraw();
+          } finally { done(); }
+        });
+      }));
     }
     // Đầu trang: tổng còn nợ, băng thông báo, nút chính "Ghi phiếu thu" (so-khach-v7-entry-ui.js) và dải nút của các phần ngay
     // dưới đầu trang ở thẻ Sổ (phụ phí, bảng giá, duyệt Sheet, giá và phiếu thu Sheet) — SO-GON-04 L7. Tên khách và thanh thẻ:
@@ -525,8 +555,9 @@
       shownFeeIds = feeShowAll ? feeColumnIds : used;
       const road = live.customerRow?.(customerId)?.transport_mode === 'BO';
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
-      useLiveColumns(shownFeeIds.map(feeTypeName), shipperRows.some(row => String(row?.shipper ?? '').trim() !== ''),
-        shownFeeIds.map(id => usedTypes.has(id)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat));
+      const columnArgs = [shownFeeIds.map(feeTypeName), shipperRows.some(row => String(row?.shipper ?? '').trim() !== ''),
+        shownFeeIds.map(id => usedTypes.has(id)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat)];
+      useLiveColumns(...columnArgs);
       const updated = document.querySelector('#updated-at');
       const time = new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
       if (updated?.id === 'updated-at') updated.textContent = `Cập nhật ${time} · tự tải mỗi 60 giây`;
@@ -553,11 +584,12 @@
       locAfterRender(data);
       ctx.feeAfterRender?.();
       ctx.phoneAfterRender?.();
-      // SO-GON-05: cột chữ lấy phần bề ngang dư theo bề ngang thật của vùng sổ; lần đầu hoặc vừa đổi cỡ thì vẽ lại một lần.
-      const width = root.querySelector('#the-so .ledger-book')?.clientWidth ?? 0;
-      if (width && Math.abs(width - fitWidth) > 1) {
-        fitWidth = width;
-        renderSnapshot(data);
+      // SO-GON-05: cột chữ lấy phần bề ngang dư theo bề ngang thật của vùng sổ; lần đầu hoặc vừa đổi cỡ thì tính lại cột.
+      // MO-SO-NHANH-04: chỉ bề ngang cột đổi thì sửa tại chỗ (refitColumns); bảng chuyển sang/thôi cuộn ngang thì vẽ lại.
+      for (let pass = 0; pass < 3; pass++) {
+        const width = root.querySelector('#the-so .ledger-book')?.clientWidth ?? 0;
+        if (!width || Math.abs(width - fitWidth) <= 1) break;
+        if (!refitColumns(width, columnArgs)) { renderSnapshot(data); break; }
       }
       ctx.focusBack(focus);   // sau lần vẽ cuối: trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
     }

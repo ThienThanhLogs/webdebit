@@ -62,3 +62,17 @@ for (const mode of ['network', 'http']) {
     assert.equal(calls.length, firstCount + 1);
   });
 }
+
+// MO-SO-NHANH-04: ảnh chứng từ và trạng thái giá của sổ đọc song song với sổ từ đầu head; mỗi phần lấy đúng một lần.
+test('ảnh chứng từ và trạng thái giá đọc từ đầu head, take trả một lần cho đúng mã khách', () => {
+  const { context, calls } = setup();
+  assert.deepEqual(calls, ['/api/v7/customers', '/api/v7/ledger?customer=7', '/api/v7/receipt-images?customer=7',
+    '/api/v7/price-table/status?customer=7']);
+  const early = context.SoKhachV7Prefetch;
+  assert.ok(early.take('images', 7), 'ảnh của đúng khách');
+  assert.equal(early.take('images', 7), null, 'chỉ một lần');
+  assert.equal(early.take('prices', 8), null, 'khác khách thì không dùng');
+  assert.equal(early.take('prices', 7), null, 'khác khách cũng bỏ luôn bản đọc sớm');
+  assert.equal(early.take('response', 7), null, 'take chỉ cho ảnh và giá; sổ đi đường riêng');
+  assert.ok(early.response, 'phản hồi sổ vẫn dành cho lần đọc sổ');
+});

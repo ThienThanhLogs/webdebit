@@ -18,14 +18,22 @@
   const isVoided = receipt => receipt?.voided_by_event != null;
 
   // Danh sách ảnh tải lại khi phiên bản sổ đổi; server cũ chưa có đường này thì coi như chưa có ảnh.
+  // MO-SO-NHANH-04: danh sách cho bản GET đầu đã đọc từ đầu trang (so-khach-v7-prefetch.js), song song với sổ, nên thường về
+  // trước sổ và lần vẽ đầu đã có ảnh; bản GET đầu không đọc lại.
+  const early = globalThis.SoKhachV7Prefetch?.take?.('images', customerId) ?? null;
+  let fromEarly = Boolean(early);
   ctx.imagesOnSnapshot = data => {
     if (!data || data.version === loadedVersion) return;
     loadedVersion = data.version;
+    if (fromEarly) { fromEarly = false; return; }
     loadList();
   };
-  async function loadList() {
+  if (early) loadList(early);
+  async function loadList(first = null) {
     try {
-      const response = await fetch(`/api/v7/receipt-images?customer=${encodeURIComponent(customerId)}`, { cache: 'no-store' });
+      const url = `/api/v7/receipt-images?customer=${encodeURIComponent(customerId)}`;
+      // Bản đọc sớm lỗi mạng thì đọc lại một lần như thường.
+      const response = await (first ? first.catch(() => fetch(url, { cache: 'no-store' })) : fetch(url, { cache: 'no-store' }));
       if (!response.ok) return;
       const data = await response.json();
       if (!Array.isArray(data?.images)) return;

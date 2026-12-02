@@ -1,0 +1,102 @@
+/* Trình duyệt (Playwright): mở sổ dựng #app một lần, dữ liệu phụ về sát nhau chỉ vẽ lại một lần (MO-SO-NHANH-04,
+ * specs/mo-so-nhanh-04.md). Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
+const { test } = require('./shared-browser.js');
+const assert = require('node:assert/strict');
+const { withPage, settled } = require('./so-khach-v7-browser-world');
+
+// Đếm số lần #app được dựng lại cả sổ (gán innerHTML có .ledger-book), cài trước khi trang chạy.
+function countPaints() {
+  const own = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  window.bookPaints = 0;
+  Object.defineProperty(Element.prototype, 'innerHTML', { ...own, set(value) {
+    if (this.id === 'app' && String(value).includes('ledger-book')) window.bookPaints += 1;
+    own.set.call(this, value);
+  } });
+}
+const paints = page => page.evaluate(() => window.bookPaints);
+const AUX = ['/api/v7/receipt-images', '/api/v7/price-table/status', '/api/v7/fee-types'];
+const isPath = paths => url => paths.includes(new URL(url).pathname);
+const delay = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+const arrived = (page, path) => page.waitForResponse(response => new URL(response.url()).pathname === path).then(response => response.finished());
+
+// Giữ GET sổ tới khi các lượt đọc `paths` đã về và trang đã xử lý; không về thì thả sau 3 giây để test đỏ chứ không treo
+// (bản cũ chỉ gọi ảnh và trạng thái giá sau khi có sổ).
+async function holdLedgerUntil(page, paths) {
+  let open;
+  const gate = new Promise(resolve => { open = resolve; });
+  await page.route(url => url.pathname === '/api/v7/ledger', async route => { await gate; await route.continue(); });
+  Promise.race([Promise.all(paths.map(path => arrived(page, path))), delay(3000)]).then(() => delay(150)).then(open);
+}
+
+// Phiếu có ảnh chứng từ, chuyến lệch bảng giá, một cột phụ phí riêng: cả ba chỉ hiện khi dữ liệu phụ đã về.
+function withAuxData(world) {
+  world.feeColumns = [1];
+  world.receipts.push({ id: 1, pid: 'PH-001', date: '2026-09-11', method: 'THU TIỀN', amount_vnd: '2000000', reference: null, voided_by_event: null,
+    void_reason: null, allocations: [{ id: 1, month: '2026-09-01', kind: 'debt', amount_vnd: '2000000', superseded_by_event: null }] });
+  world.images.push({ id: 901, pid: 'PH-001', sha256: 'a'.repeat(64), content_type: 'image/png', data: 'iVBORw0KGgo=', removed: false });
+  world.priceStatus = { customer_id: 1, version: 1, has_table: true, ready_count: 0, ready_total_vnd: '0', ready_months: [], reapply_count: 0,
+    trips: [{ trip_id: 11, ready: false, differs: true, from_table: false, unit_price_vnd: '50000000', lookup: { unit_price_vnd: '40000000', tier: 'tt' } }] };
+}
+async function auxShown(page) {
+  assert.equal(await page.locator('.price-diff').count(), 1, 'thiếu nhãn lệch bảng giá');
+  assert.equal(await page.locator('.image-clip[data-pid="PH-001"]:not(.none)').count(), 1, 'thiếu ảnh chứng từ của phiếu');
+  assert.equal(await page.locator('.ledger-head th:text-is("Neo")').count(), 1, 'thiếu cột phụ phí riêng');
+}
+
+test('Ảnh, trạng thái giá, danh mục phí đọc song song với sổ: về trước sổ thì #app dựng đúng một lần, đã đủ dữ liệu', async () => withPage(async ({ page }) => {
+  await settled(page);
+  assert.equal(await paints(page), 1, 'mở sổ dựng #app hơn một lần');
+  await auxShown(page);
+}, world => {
+  withAuxData(world);
+  world.beforeOpen = async page => {
+    await page.addInitScript(countPaints);
+    await holdLedgerUntil(page, [...AUX, '/api/v7/customers']);
+  };
+}));
+
+test('Dữ liệu phụ về sau sổ, sát nhau: sổ chỉ vẽ lại một lần ở khung hình kế', async () => {
+  let release;
+  await withPage(async ({ page }) => {
+    await settled(page);   // danh sách khách về sau sổ thì đã vẽ lại: đếm từ đây
+    const before = await paints(page);
+    await page.clock.install();   // khung hình chỉ chạy khi test cho chạy: ba phản hồi chắc chắn về trước khung hình kế
+    await release();
+    await page.clock.runFor(100);
+    await settled(page);
+    assert.equal(await paints(page), before + 1, 'mỗi phản hồi phụ vẽ lại cả sổ một lần');
+    await auxShown(page);
+  }, world => {
+    withAuxData(world);
+    world.beforeOpen = async page => {
+      await page.addInitScript(countPaints);
+      let open;
+      const gate = new Promise(resolve => { open = resolve; });
+      await page.route(isPath(AUX), async route => { await gate; await route.continue(); });
+      release = async () => {
+        const done = AUX.map(path => arrived(page, path));
+        open();
+        await Promise.all(done);
+        await delay(200);   // đồng hồ Node: trang xử lý phản hồi (không qua hẹn giờ của trang)
+      };
+    };
+  });
+});
+
+test('Cột tính theo bề ngang vùng sổ ngay lần dựng đầu: cộng đủ bề ngang, mọi bảng cùng cột', async () => withPage(async ({ page }) => {
+  await settled(page);
+  assert.equal(await paints(page), 1);
+  const cols = await page.evaluate(() => {
+    const widths = table => [...table.querySelectorAll(':scope > colgroup > col[class^="col-"]')].map(col => Number.parseFloat(col.style.width));
+    return { book: Math.floor(document.querySelector('#the-so .ledger-book').clientWidth), head: widths(document.querySelector('.ledger-head')),
+      trips: widths(document.querySelector('table.trip-list')) };
+  });
+  // SO-GON-05: phần dư chia hết cho Tuyến và Shipper, nên tổng cột + 28 bằng bề ngang vùng sổ.
+  assert.equal(cols.head.reduce((sum, width) => sum + width, 0) + 28, cols.book);
+  assert.deepEqual(cols.trips, cols.head);
+}, world => {
+  world.beforeOpen = async page => {
+    await page.addInitScript(countPaints);
+    await holdLedgerUntil(page, [...AUX, '/api/v7/customers']);
+  };
+}));
