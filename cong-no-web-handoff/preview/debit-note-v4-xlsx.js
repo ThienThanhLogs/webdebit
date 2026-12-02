@@ -114,7 +114,7 @@ const DebitNoteV4Xlsx = (() => {
     const moneyWidth = (values, en, cn, px) => Math.ceil(Math.max(px / 5.8, ...values.map(value => money(value).length * 1.05 + 2.5), en.length * 0.95 + 2, textWidth(cn) + 1.5));
     for (const column of doc.columns) cols.push(moneyWidth([...doc.rows.map(row => row.cells[column.code] ?? null), doc.total.cells[column.code]], column.en, column.cn, column.width));
     cols.push(moneyWidth([...doc.rows.map(row => row.amount), doc.total.amount, doc.account?.opening, doc.account?.outstanding,
-      doc.account?.payments === null || doc.account?.payments === undefined ? null : -doc.account.payments], 'Amount', '金额', 84));
+      core.hasAdjustments(doc.account) ? doc.account.adjustments : null, doc.account?.payments === null || doc.account?.payments === undefined ? null : -doc.account.payments], 'Amount', '金额', 84));
     const width = (from, to) => cols.slice(from, to + 1).reduce((sum, value) => sum + value, 0);
     const need = (from, to, min) => { const gap = min - width(from, to); if (gap > 0) cols[to] += Math.ceil(gap); };
     const p = doc.payment ?? {};
@@ -253,6 +253,7 @@ const DebitNoteV4Xlsx = (() => {
       .forEach(([label, value, style], index) => pair(payStart + index, leftField, leftField + 1, leftValue, R - 1, label, col => cell.text(payStart + index, col, value, style), style));
     const paid = a.payments === null || a.payments === undefined ? null : -a.payments;
     const status = [['Opening balance · 期初余额', a.openingDate, a.opening], ['This debit note · 本期账单', doc.issueDate ?? '[Issue date]', a.thisNote],
+      ...(core.hasAdjustments(a) ? [['Adjustments · 本期调整', '', a.adjustments]] : []),
       ['Payments received · 本期已收款', a.paymentsDate, paid]];
     let out = payStart + 4;
     if (withStatus) {
@@ -262,7 +263,7 @@ const DebitNoteV4Xlsx = (() => {
         if (day && /^\d{4}-/.test(day)) cell.date(r, last - 1, day, 'statusDate'); else cell.text(r, last - 1, day ?? '', 'status');
         cell.num(r, amountCol, value, 'statusMoney');
       });
-      out = statusStart + 3;
+      out = statusStart + status.length;
       span(out, rightField, last - 2, col => cell.rich(out, col, [run('Outstanding balance', FONTS.bold), run(' · 未结余额', FONTS.body)], 'outText'), 'outText');
       cell.blank(out, last - 1, 'outText');
       cell.num(out, amountCol, a.outstanding, 'outMoney');
