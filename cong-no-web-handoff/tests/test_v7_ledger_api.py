@@ -1426,7 +1426,7 @@ class LedgerHttpTest(unittest.TestCase):
              patch.object(sys, "argv", ["api", "--container", "fake"]), patch.object(api, "Psql"), \
              patch.object(api, "ThreadingHTTPServer"), patch.object(api.Handler, "default_actor"), \
              patch.object(api.Handler, "dev_actor_mode"), patch.object(api.Handler, "behind_tailscale_serve"), \
-             patch.object(api.Handler, "allowed_logins"), patch.object(api.INBOX, "start"), patch.object(api.WARMER, "start"), \
+             patch.object(api.Handler, "allowed_logins"), patch.object(api.INBOX, "start"), patch.object(api.WARMER, "start"), patch.object(api.BOOKS, "start"), \
              patch.object(api.INBOX, "keep_fresh"), patch.object(api.v7_nhat_ky, "journal"), \
              patch.object(api.v7_telegram, "start"), patch.object(api.v7_zalo_chat, "warm"):
             api.main()
