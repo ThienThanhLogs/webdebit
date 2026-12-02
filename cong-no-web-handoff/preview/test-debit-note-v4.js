@@ -158,11 +158,30 @@ test('Bảy cột phí vừa A4 ngang: cột phí co theo số, tiêu đề xu�
   assert.doesNotMatch(v4.pageHtml(few, 'single', few.rows), /font-weight: 700">Unit price</);
 });
 
-test('ACCOUNT STATUS từ months[] của máy chủ: Opening = nợ trước tháng; Payments = thu + cấn trừ + điều chỉnh; Outstanding = cuối tháng', () => {
+test('ACCOUNT STATUS từ months[] của máy chủ: Opening = nợ trước tháng; Adjustments = phát sinh sổ − chứng từ, dòng riêng (DEBIT-NOTE-05); Payments = thu + cấn trừ; Outstanding = cuối tháng', () => {
   const doc = build();
-  assert.deepEqual(doc.account, { opening: 1000000000n, openingDate: '2026-11-01', thisNote: 217300000n, payments: 499000000n, paymentsDate: '2026-11-10',
-    outstanding: 718300000n, received: 500000000n, adjustments: 1000000n });
-  assert.ok(v4.checks(doc).some(item => item.level === 'info' && /điều chỉnh 1,000,000 đ.*Payments received/.test(item.text)));
+  assert.deepEqual(doc.account, { opening: 1000000000n, openingDate: '2026-11-01', thisNote: 217300000n, adjustments: 1000000n, payments: 500000000n,
+    paymentsDate: '2026-11-10', outstanding: 718300000n });
+  assert.deepEqual(blocks(doc), [], 'phép 6: Opening + This debit note + Adjustments − Payments = Outstanding');
+  const skewed = build();
+  skewed.account.outstanding += 1n;
+  assert.ok(blocks(skewed).some(item => item.rule === 6 && /\+ This debit note 217,300,000 \+ Adjustments 1,000,000 − Payments 500,000,000 ≠ Outstanding 718,300,001\./.test(item.text)));
+  assert.ok(!v4.checks(doc).some(item => /điều chỉnh/.test(item.text)), 'không còn câu "đã tính vào Payments received"');
+  // Bản in và Excel: dòng Adjustments nằm giữa This debit note và Payments received, số dương; Payments là tiền thu thật.
+  const html = v4.pageHtml(doc, 'single', doc.rows, 1, 1);
+  assert.match(html, /This debit note · 本期账单<\/span>.*Adjustments · 本期调整<\/span><span><\/span><span[^>]*>1,000,000<\/span>.*Payments received · 本期已收款/);
+  const sheet = readSheet(unzip(require('./debit-note-v4-xlsx.js').xlsx(doc))['xl/worksheets/sheet1.xml']);
+  const opening = rowOf(sheet.find('Opening balance · 期初余额')), amountCol = sheet.find('Amount\n金额').replace(/\d+/, '');
+  assert.deepEqual([1, 2, 3].map(k => rowOf(sheet.find(['This debit note · 本期账单', 'Adjustments · 本期调整', 'Payments received · 本期已收款'][k - 1]))), [opening + 1, opening + 2, opening + 3]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(k => sheet.text(`${amountCol}${opening + k}`)), ['1000000000', '217300000', '1000000', '-500000000', '718300000']);
+  // Tháng không có chênh: không in dòng Adjustments.
+  const even = ledger();
+  Object.assign(even.months[0], { charges_vnd: '217300000', end_of_month_vnd: '717300000' });
+  const plain = build(even);
+  assert.equal(plain.account.adjustments, 0n);
+  assert.deepEqual(blocks(plain), []);
+  assert.doesNotMatch(v4.pageHtml(plain, 'single', plain.rows, 1, 1), /Adjustments/);
+  assert.ok(!readSheet(unzip(require('./debit-note-v4-xlsx.js').xlsx(plain))['xl/worksheets/sheet1.xml']).find('Adjustments · 本期调整'));
   // Máy chủ trả số cuối tháng không khớp: phép 6 chặn.
   const data = ledger();
   data.months[0].end_of_month_vnd = '718300001';
@@ -207,7 +226,7 @@ test('HTML trang: đủ 4 khối ở trang đơn, ô trống in [Tên trường]
   const rows = html.match(/<div data-row [^>]*>/g);
   assert.equal(rows.length, 4);
   assert.ok(rows.slice(0, -1).every(row => row.includes('border-bottom: 1px solid #B8C0CB')) && !rows.at(-1).includes('border-bottom'));
-  assert.match(html, /Payments received · 本期已收款<\/span><span>10 Nov 2026<\/span><span style="text-align: right; padding-left: 0; margin-right: -0.333em">\(499,000,000\)/);
+  assert.match(html, /Payments received · 本期已收款<\/span><span>10 Nov 2026<\/span><span style="text-align: right; padding-left: 0; margin-right: -0.333em">\(500,000,000\)/);
   assert.match(html, /Page 1 of 1/);
   assert.doesNotMatch(html, /[À-ỹ]/u);   // không chữ tiếng Việt có dấu
   // Trang đầu: không Total, không khối thanh toán, chân trang "Continued"; trang giữa: đầu trang rút gọn.
@@ -362,7 +381,7 @@ test('ACCOUNT STATUS tùy chọn (người dùng 12/11/2026): không tích thì 
   const html = v4.pageHtml(doc, 'single', doc.rows, 1, 1);
   assert.match(html, /PAYMENT/);
   assert.doesNotMatch(html, /ACCOUNT STATUS|Opening balance|Outstanding balance/);
-  assert.ok(!v4.checks(doc).some(item => /điều chỉnh .*Payments received/.test(item.text)));
+  assert.doesNotMatch(html, /Adjustments/);
   // Thiếu số tháng của máy chủ hay số cuối tháng lệch: không chặn vì không in khối đó.
   assert.deepEqual(blocks(off({ ...ledger(), months: [] })), []);
   const data = ledger();
