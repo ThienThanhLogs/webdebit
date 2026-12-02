@@ -38,7 +38,7 @@ class BookWarmer:
         self.poked = threading.Event()
         self.stopped = threading.Event()
         self.db_stamp: str | None = None
-        self.stamp_at = float("-inf")   # lúc đọc dấu chung lần cuối
+        self.stamp_at: float | None = None   # lúc đọc dấu chung lần cuối; None: phải đọc ngay
         self.key: tuple | None = None   # (dấu chung, dấu file) mà các sổ trong `done` đã tính theo
         self.done: set[int] = set()
         self.warmed = 0
@@ -77,7 +77,7 @@ class BookWarmer:
 
     def warm_pending(self, runner) -> int:
         """Tính các sổ chưa tính theo khóa hiện tại; trả số sổ đã tính. Có lệnh ghi mới (poke) thì dừng giữa chừng."""
-        if self.clock() - self.stamp_at >= self.every_s:
+        if self.stamp_at is None or self.clock() - self.stamp_at >= self.every_s:
             self.db_stamp = self.stamp(runner)
             self.stamp_at = self.clock()
         if self.db_stamp is None:
@@ -110,7 +110,7 @@ class BookWarmer:
         """Một nhịp: chờ lệnh ghi hoặc hết `check_s`, rồi tính các sổ còn thiếu theo khóa hiện tại."""
         if self.poked.wait(self.check_s):
             self._settle()
-            self.stamp_at = float("-inf")   # sau lệnh ghi: đọc lại dấu chung ngay
+            self.stamp_at = None   # sau lệnh ghi: đọc lại dấu chung ngay
         if self.stopped.is_set():
             return
         try:
