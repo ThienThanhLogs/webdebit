@@ -2589,7 +2589,7 @@ Máy canh thêm mục "lưới an toàn": bốn phép kiểm chỉ đọc trên 
    Lệnh in các mục được chấp nhận rồi lấy mốc mới. **Sau mỗi migration hay loader đổi dữ liệu sổ hoặc Lịch sử mà không qua lệnh:** ngay sau đợt nâng chạy `--dry-run`, danh sách phải đúng phạm vi migration, rồi `--accept`. Lượt máy canh lỡ chạy trước thì có một email; chấp nhận xong lượt kế báo ổn lại.
 6. **Tắt:** xóa drop-in rồi `daemon-reload`: kiểm 3, 4 nghỉ, kiểm 1, 2 vẫn chạy. Gỡ hẳn mục: quay release. Gỡ hàm: `DROP FUNCTION sokhach.get_safety_net(jsonb), sokhach._safety_fingerprints(), sokhach._safety_events(bigint,interval);` (không gì phụ thuộc, không đụng dữ liệu); `/var/lib/v7-watchdog` xóa được.
 
-## Dấu dữ liệu theo từng sổ (HIEU-NANG-03) — nâng DB đang có (CHƯA CHẠY)
+## Dấu dữ liệu theo từng sổ (HIEU-NANG-03) — nâng DB đang có (ĐÃ CHẠY trên hao 2/12/2026, [nhật ký](deploys/2026-12-02-dau-theo-so.md))
 
 Đo trên `hao` 1/12/2026: một lệnh ghi ở bất kỳ sổ nào làm bộ nhớ đọc của API bỏ mọi sổ, nên lượt mở sổ lớn kế tiếp tính lại
 0,8–2 s. Người dùng bỏ đóng băng cho việc này (chat 1/12/2026, `DONG-BANG-01`). Migration

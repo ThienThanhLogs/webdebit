@@ -1,6 +1,6 @@
 # Tải nhanh hơn sau mỗi lệnh ghi: chiếu Sheet không so lồng, bộ nhớ đọc theo từng sổ, tính sẵn Tổng quan (HIEU-NANG-03)
 
-Trạng thái: ĐÃ CHỐT. Người dùng bỏ đóng băng cho phạm vi này lúc 21:55 ngày 1/12/2026 qua chat
+Trạng thái: ĐÃ CHỐT, ĐÃ TRIỂN KHAI trên `hao` 2/12/2026 ([nhật ký](../docs/deploys/2026-12-02-dau-theo-so.md)). Người dùng bỏ đóng băng cho phạm vi này lúc 21:55 ngày 1/12/2026 qua chat
 ([`DONG-BANG-01`](../docs/decisions/dong-bang-01.md), mục Ngoại lệ đã chốt). Cách làm do Claude chọn theo
 [`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md). Phạm vi: tầng đọc của API và một hàm SQL chỉ đọc mới. Không đổi luật tiền, thân hàm SQL có sẵn, bảng, dữ liệu hay bố cục màn. Phần 3 (304) đã bỏ, lý do ở dưới.
 
@@ -68,6 +68,9 @@ Phần chiếu của một sổ (đo từng phần, mỗi phần một lần):
 - Luồng nền tính sẵn `get_dashboard`, `get_dashboard_debt` qua bộ nhớ: 2 giây sau mỗi lệnh ghi của API (gom lệnh dồn dập), và mỗi
   60 giây nếu dấu chung đã đổi (máy khác ghi thẳng DB). Lượt nền và lượt của người dùng cùng khóa thì chỉ chạy một lần.
 - DB chưa có hàm mới (release chạy trước migration): `get_ledger` dùng dấu chung như hôm nay, journal ghi một dòng.
+- `POST /api/v7/presence` (chỉ giữ trong RAM, trang gửi gần mỗi giây khi có người mở) không bỏ dấu đọc, không đánh dấu hộp
+  ngoại lệ, không đánh thức luồng tính sẵn. Thêm 2/12/2026 sau khi đo trên `hao`: 231 lượt presence trong 5 phút làm luồng nền
+  không có 2 giây yên, Tổng quan phải chờ mốc 15 giây.
 
 ### Phần 3: 304 cho lượt tự đọc lại — BỎ
 
@@ -115,18 +118,18 @@ nhánh lệnh đang chờ. 304 chỉ bớt truyền 46 KB và vài mili giây n�
 
 ## Tiêu chí nghiệm thu
 
-- [ ] Phần 1: `tests/test_sheet_queue.py` xanh; test mới: ô container khác dạng (khoảng trắng, chữ thường, mã ISO kèm chữ, số dạng
+- [x] Phần 1: `tests/test_sheet_queue.py` xanh; test mới: ô container khác dạng (khoảng trắng, chữ thường, mã ISO kèm chữ, số dạng
   khoa học) vẫn ghép đúng dòng; `True` và `1` không lẫn khóa; ô không băm được vẫn chạy.
-- [ ] Phần 1 trên `hao`: so mã cũ và mới 253/253 sổ trùng (đã làm 1/12/2026, số ở trên).
-- [ ] Phần 2, harness `tools/test_pg_v7_backend_read_stamp.py`: dấu sổ đứng yên khi chỉ đọc; đổi sau mỗi loại lệnh ghi lên sổ
+- [x] Phần 1 trên `hao`: so mã cũ và mới 253/253 sổ trùng (đã làm 1/12/2026, số ở trên).
+- [x] Phần 2, harness `tools/test_pg_v7_backend_read_stamp.py`: dấu sổ đứng yên khi chỉ đọc; đổi sau mỗi loại lệnh ghi lên sổ
   (phiếu thu, chuyến, giá, phụ phí, điều chỉnh và đảo, sửa/xóa dòng sổ gốc, khóa tháng, VAT, cột phụ phí, cấn trừ ở cả hai sổ,
   đổi tên loại phí, đổi tên sổ đối tác); không đổi khi ghi sổ khác không liên quan; quyền như `get_read_stamp`.
-- [ ] Phần 2, test tĩnh: mọi bảng `sokhach` mà `get_ledger` đọc (qua hàm và view) có trong thân `get_ledger_stamp`.
-- [ ] Phần 2, `tests/test_v7_read_cache.py`: `get_ledger` khóa theo dấu sổ; ghi sổ khác không làm trượt; dấu sổ đổi thì đọc lại;
+- [x] Phần 2, test tĩnh: mọi bảng `sokhach` mà `get_ledger` đọc (qua hàm và view) có trong thân `get_ledger_stamp`.
+- [x] Phần 2, `tests/test_v7_read_cache.py`: `get_ledger` khóa theo dấu sổ; ghi sổ khác không làm trượt; dấu sổ đổi thì đọc lại;
   thiếu hàm dấu sổ thì dùng dấu chung; hàm khác giữ dấu chung; bản cũ không bị xóa hàng loạt; lượt nền tính sẵn chạy sau lệnh
   ghi, gom lệnh dồn dập, không chạy trùng.
-- [ ] `npm run check` xanh; `node scripts/check-secrets.js` sạch; `test_pg_v7_backend.py --migration-test` xanh.
-- [ ] Sau triển khai trên `hao`: đo lại bảng trên cùng cách, ghi vào nhật ký triển khai.
+- [x] `npm run check` xanh; `node scripts/check-secrets.js` sạch; `test_pg_v7_backend.py --migration-test` xanh.
+- [x] Sau triển khai trên `hao`: đo lại bảng trên cùng cách, ghi vào nhật ký triển khai.
 
 ## Phạm vi agent
 
