@@ -69,6 +69,36 @@ API **không** chạy runner và **không** cần quyền `sudo`/`systemctl`:
 - [x] Trên `hao` (người dùng cho phép 28/10/2026): cài unit `.path`, drop-in thứ tự, đổi release; bấm thử một lần, log hai runner có lượt ngoài lịch, số dư khách không đổi.
 - [ ] Người dùng bấm thử và xác nhận.
 
+## Tự đọc khi file nguồn đổi (CANH-SHEET-01)
+
+Thêm 2/12/2026 theo [`CANH-SHEET-01`](../docs/decisions/canh-sheet-01.md). Câu "chỉ bấm tay mới đọc" ở trên có thêm một đường:
+máy canh Sheet (`tools/v7_sheet_watch.py`, service `webdebit-sheet-watch` trên `hao`) ghi cùng file tín hiệu khi file nguồn đổi.
+
+**Kết quả:** chuyến và PS vừa sửa trên file booking hoặc CHAU_HAO lên web sau khoảng 1,5–3 phút, không cần ai bấm. Trong lúc đọc,
+chữ cạnh nút hiện "Đang lấy từ Sheet…" như khi bấm tay. Đọc xong thì sổ tự tải lại, trừ khi đang nhập dở (cùng cách chặn của nút).
+
+| Tình huống | Máy canh làm |
+| --- | --- |
+| Lần đầu thấy file (mới cài, file trạng thái hỏng) | Chỉ ghi mốc giờ sửa, không đọc |
+| File đổi và đã đứng yên ≥ 60 giây | Ghi tín hiệu, nhớ giờ sửa đã báo |
+| File đổi liên tục, không nghỉ đủ 60 giây | Ghi tín hiệu sau 5 phút kể từ lúc thấy đổi |
+| Google lỗi hoặc mất mạng | Ghi lỗi vào journal một lần, thử lại lượt sau; quá 10 phút thì máy canh lớn báo |
+| Máy tắt rồi bật lại | So với giờ sửa đã báo, lưu trong `sheet-watch.json`: sửa lúc máy tắt vẫn được đọc |
+| Đổi release | Tự thoát sau lượt hỏi kế tiếp, systemd chạy lại bằng mã mới |
+
+**Không đổi:** lịch 15 phút, nút Làm mới, quyền đọc Sheet (chỉ thêm scope đọc thông tin file của Drive). Không có đường ghi Sheet,
+không thêm đường ghi tiền.
+
+**Tiêu chí nghiệm thu:**
+
+- [x] `tests/test_v7_sheet_watch.py`: ghi mốc lần đầu, đợi đứng yên, gõ liền tay, từng file xét riêng, lỗi rồi tự lành, token dùng
+  lại và đổi sau 45 phút, sau khởi động lại, tín hiệu đưa trạng thái nút về `running`.
+- [x] `tests/test_v7_watchdog.py`: chưa cài thì không báo, quá 10 phút không hỏi được thì báo kèm lỗi gần nhất.
+- [ ] `npm run check` xanh.
+- [ ] Trên `hao`: cài unit theo [runbook](../docs/v7-deploy-runbook.md#máy-canh-sheet--đọc-sheet-ngay-khi-file-nguồn-đổi-canh-sheet-01);
+  `sheet-watch.json` có `polled_at` mới; có lượt sửa thật thì journal có `"signal"` và runner chạy ngoài lịch.
+- [ ] Người dùng sửa một ô trên Sheet và thấy lên web mà không cần bấm.
+
 ## CÒN MỞ
 
 - Trang "Công nợ theo tháng" chưa có nút "Làm mới"; không thêm trong phạm vi này.

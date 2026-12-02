@@ -1767,6 +1767,67 @@ sudo systemctl restart v7-ledger-api.service
 
 - `sudo systemctl disable --now webdebit-sheet-refresh.path`, xóa drop-in của API rồi `daemon-reload` và restart API: nút về cách cũ. Lịch 15 phút không bị ảnh hưởng.
 
+## Máy canh Sheet — đọc Sheet ngay khi file nguồn đổi (CANH-SHEET-01)
+
+Phạm vi: [`CANH-SHEET-01`](decisions/canh-sheet-01.md), spec [`v7-sheet-refresh`](../specs/v7-sheet-refresh.md#tự-đọc-khi-file-nguồn-đổi-canh-sheet-01).
+Không migration, không đổi DB. Tài khoản dịch vụ chỉ xin thêm scope `drive.metadata.readonly` (giờ sửa file, không đọc nội dung);
+Drive API của dự án Google đã bật sẵn (kiểm 2/12/2026). Cần unit `.path` của nút Làm mới ở mục trên. Mã lên `hao` theo
+`Deploy hao`; các bước dưới cài unit một lần.
+
+### W1. Unit
+
+`/etc/systemd/system/webdebit-sheet-watch.service`:
+
+```ini
+[Unit]
+Description=V7 Sheet watch: read the Sheet soon after a source file changes (Drive file metadata only)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=v7app
+Group=v7app
+EnvironmentFile=/etc/webdebit/sheet-sync.env
+WorkingDirectory=/srv/v7/auto-releases/current/cong-no-web-handoff/tools
+ExecStart=/usr/bin/python3 /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_sheet_watch.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/webdebit-sheet-sync
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Hạn chế quyền như runner Sheet: chép drop-in của runner.
+
+```bash
+sudo mkdir -p /etc/systemd/system/webdebit-sheet-watch.service.d && sudo cp /etc/systemd/system/webdebit-sheet-sync.service.d/50-hardening.conf /etc/systemd/system/webdebit-sheet-watch.service.d/
+```
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl enable --now webdebit-sheet-watch.service
+```
+
+Đổi release thì máy tự thoát sau lượt hỏi kế tiếp và systemd chạy lại bằng mã mới, nên `hao-release.sh` không cần restart nó.
+
+### W2. Kiểm
+
+- `systemctl is-active webdebit-sheet-watch` ra `active`; `/var/lib/webdebit-sheet-sync/sheet-watch.json` có `polled_at` mới dưới
+  1 phút và `error` rỗng. Lượt đầu chỉ ghi mốc giờ sửa, không báo đọc.
+- Có người sửa file booking hoặc CHAU_HAO: `journalctl -u webdebit-sheet-watch` có dòng `"signal"` kèm `lag_seconds`, rồi
+  `webdebit-sheet-sync` có một lượt ngoài phút 00/15/30/45.
+- Máy canh lớn không báo phần "máy canh Sheet".
+
+### Rollback
+
+`sudo systemctl disable --now webdebit-sheet-watch.service`, rồi xóa `/var/lib/webdebit-sheet-sync/sheet-watch.json` để máy canh
+lớn thôi canh. Sheet về lên web theo lịch 15 phút và nút Làm mới như cũ.
+
 ## Hợp đồng đọc Sheet giai đoạn 1 — runner đồng bộ theo release, đổi tên tab ghép khách (ĐÃ CHẠY trên hao 29/10/2026)
 
 Spec [`v7-sheet-contract`](../specs/v7-sheet-contract.md), nhật ký [`deploys/2026-10-29-sheet-contract.md`](deploys/2026-10-29-sheet-contract.md). Không migration, không đổi DB. Code đã bỏ đường đọc tên cũ; rollback bước 2 nay phải trả code về cùng lúc. **Thứ tự bắt buộc:** deploy code đọc được tên `WEB_GHEP_KHACH` (bản cũ vẫn đọc được tên cũ) → bước 1 → bước 2 → bước 3. Đổi tên tab trước bước 1 thì runner đồng bộ cũ ở `/opt` hỏng, vì nó chỉ biết tên cũ.

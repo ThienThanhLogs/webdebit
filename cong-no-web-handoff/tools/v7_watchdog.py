@@ -45,6 +45,8 @@ RECONCILE = "/var/lib/webdebit-sheet-sync/reconcile.json"
 SNAPSHOT_DIR = "/var/lib/webdebit-sheet-sync"
 SNAPSHOTS = ("snapshot.json", "prices.json", "receipts.json", "road.json", "ps.json")
 SNAPSHOT_MAX_MINUTES = 60   # runner 15 phút một lần, lỗi lẻ tự lành ở lượt sau (audit DevOps #14: 5 lần trong 2 ngày)
+SHEET_WATCH = "sheet-watch.json"   # trạng thái máy canh Sheet (CANH-SHEET-01)
+SHEET_WATCH_MAX_MINUTES = 10       # hỏi 30 giây một lần: lỗi mạng lẻ tự lành trong vài lượt
 # Nguồn chuyến: tab tháng mới chưa vào nguồn thì bản chụp vẫn mới mà không thêm chuyến. Đo 18/11/2026 từ 1/5/2026: cả hai nguồn chưa
 # từng trống quá 2 ngày liền, nên khung 3 ngày không báo nhầm; Tết thì báo là đúng. (file, nhãn, nguồn khi bản chụp chưa ghi nguồn).
 SOURCES = (("snapshot.json", "chuyến biển", "cont_nguon"), ("road.json", "chuyến bộ", "cont_bo"))
@@ -219,6 +221,22 @@ def check_snapshots(folder: Path, now: float, names: tuple[str, ...] = SNAPSHOTS
         if minutes > SNAPSHOT_MAX_MINUTES:
             found.append(f"Bản chụp Sheet {name} đã cũ {int(minutes)} phút.")
     return found
+
+
+def check_sheet_watch(path: Path, now: float) -> list[str]:
+    """Máy canh Sheet (CANH-SHEET-01, `v7_sheet_watch.py`) hỏi Drive 30 giây một lần. Quá 10 phút chưa hỏi được thì Sheet chỉ lên web
+    theo lượt 15 phút. Chưa cài (không có file trạng thái) thì không báo."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        polled = dt.datetime.fromisoformat(data["polled_at"]).timestamp() if data.get("polled_at") else None
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError, TypeError, AttributeError):
+        return ["Không đọc được trạng thái máy canh Sheet."]
+    tail = f" (lỗi gần nhất: {str(data['error'])[:120]})" if data.get("error") else ""
+    if polled is None or (now - polled) / 60 > SHEET_WATCH_MAX_MINUTES:
+        return [f"Máy canh Sheet quá {SHEET_WATCH_MAX_MINUTES} phút chưa hỏi được Google, Sheet chỉ lên web theo lượt 15 phút{tail}."]
+    return []
 
 
 def check_sources(folder: Path, today: dt.date, days: int = SOURCE_DAYS) -> list[str]:
@@ -608,6 +626,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
     checks: tuple[tuple[str, str, Callable[[], list[str]]], ...] = (
         ("tien", "web", lambda: check_api(healthz)), ("tien", "so booking" if off else "đối soát", run_check),
         ("tien", "bản chụp", lambda: check_snapshots(snapshots, moment, snapshot_names(off))),
+        ("tien", "máy canh Sheet", lambda: check_sheet_watch(snapshots / SHEET_WATCH, moment)),
         ("tien", "nguồn chuyến", lambda: check_sources(snapshots, now.date())),
         ("tien", "nguồn mất dòng", lambda: check_source_drop(snapshots)),
         ("tien", "tab tháng booking", lambda: check_booking_month(snapshots, now.date())),
