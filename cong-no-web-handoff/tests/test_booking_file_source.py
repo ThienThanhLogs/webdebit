@@ -1,0 +1,169 @@
+"""GĐ 2b (specs/v7-sheet-contract.md): đọc thẳng file booking ra bản chụp cùng dạng CONT_NGUON / CONT_BO. Dữ liệu giả."""
+
+import datetime as dt
+import json
+import sys
+import unittest
+import urllib.parse
+from pathlib import Path
+
+# Append, not insert: tools/ also has test_pg_v7_grants.py, and discovery must keep loading tests/'s copy.
+sys.path.append(str(Path(__file__).parents[1] / "tools"))
+import booking_file_source as booking
+import webdebit_export_connector as connector
+
+MAPPING = [["Chủ hàng từ BOOKING_DATA", "", "", "", "", "Khách chuẩn trên hao (bạn điền)"], ["Khách A", "", "", "", "", "KHÁCH A"]]
+# Tab mới (11/2026): cột như file thật từ 01/2026. Tab 12/2025 lệch một cột và ghi "TEM/VENT".
+NEW_HEADER = ["STT", "", "TT", "BK", "GIÁ + NEO +\n ĐIỆN + GHÉP", "BOOKING", "CẢNG ĐẾN", "TÊN TÀU", "ETD", "ETA", "CHECK TEM",
+              "MÃ VƯỜN / TEM", "HOLD - NHẢ", "TEMP/VENT", "HÃNG TÀU", "SỐ CONT", "SỐ SEAL", "KHO", "CHỦ HÀNG", "SHIPPER",
+              "CONSIGNEE", "NOTIFY", "Ngày đóng hàng", "NHÀ XE", "TEN HANG", "SO LUONG", "BRAND", "ĐƠN GIÁ/DATE HD", "CUS",
+              "BẢO HIỂM"]
+OLD_HEADER = ["", "", "NOTE TT", "HOLD - NHẢ", " ", "GIÁ + NEO +\n ĐIỆN + GHÉP", "BOOKING", "CẢNG ĐẾN", "TÊN TÀU", "ETD", "ETA",
+              "MÃ VƯỜN / TEMP", "DOI CHIEU TEM VOI KHO", "TEM/VENT", "HÃNG TÀU", "SỐ CONT", "SỐ SEAL", "KHO", "CHỦ HÀNG",
+              "SHIPPER", "CONSIGNEE", "NOTIFY", "Ngày đóng hàng", "NHÀ XE", "TEN HANG", "SO LUONG", "BRAND", "USD/KG", "CUS",
+              "BẢO HIỂM"]
+ROAD_HEADER = ["STT", "GIÁ", "NOTE", "CỬA KHẨU", "XE", "MÃ TEM", "DC", "SỐ CONT", "SỐ XE", "SỐ MOOC", "KHO", "CHỦ HÀNG", "SHIPPER",
+               "CONSIGNEE", "NOTIFY", "NGÀY ĐÓNG HÀNG", "NGÀY KHỞI HÀNH", "NHÀ XE", "TEN HANG", "SO LUONG", "BRAND",
+               "SO HD - INV", "NGÀY HĐ-INV", "CUS"]
+
+
+def serial(day: str) -> int:
+    return (dt.date.fromisoformat(day) - dt.date(1899, 12, 30)).days
+
+
+def trip(header, **cells):
+    """Một dòng tab tháng theo tên cột: container, owner, date, product, booking, carrier, origin, destination, shipper..."""
+    names = {"container": "SỐ CONT", "owner": "CHỦ HÀNG", "date": "Ngày đóng hàng", "product": "TEN HANG", "booking": "BOOKING",
+             "carrier": "HÃNG TÀU", "origin": "KHO", "destination": "CẢNG ĐẾN", "shipper": "SHIPPER", "price": "GIÁ + NEO +\n ĐIỆN + GHÉP",
+             "temp": "TEMP/VENT" if "TEMP/VENT" in header else "TEM/VENT", "seal": "SỐ SEAL", "truck": "NHÀ XE", "ship": "TÊN TÀU",
+             "count": "STT"}
+    base = {"carrier": "WH", "origin": "Kho Thử", "destination": "Cảng Thử", "shipper": "Ship Thử", "booking": "bk 01"}
+    row = [""] * len(header)
+    for key, value in {**base, **cells}.items():
+        row[header.index(names[key])] = value
+    return row
+
+
+class Sheets:
+    """Opener giả của Sheets API: tên tab, values:batchGet (giá trị gốc), tab ghép khách."""
+
+    def __init__(self, tabs, mapping=MAPPING):
+        self.tabs, self.mapping, self.urls = tabs, mapping, []
+
+    def __call__(self, request, timeout):
+        self.urls.append(request.full_url)
+        assert request.get_header("Authorization") == "Bearer token"
+        url = urllib.parse.urlsplit(request.full_url)
+        query = urllib.parse.parse_qs(url.query)
+        if url.path.endswith(":batchGet"):
+            assert query["valueRenderOption"] == ["UNFORMATTED_VALUE"] and query["dateTimeRenderOption"] == ["SERIAL_NUMBER"]
+            body = {"valueRanges": [{"range": item, **({"values": self.tabs[item.split("'!")[0][1:].replace("''", "'")]}
+                                                        if self.tabs[item.split("'!")[0][1:].replace("''", "'")] else {})}
+                                    for item in query["ranges"]]}
+        elif "/values/" in url.path:
+            body = {"values": self.mapping}
+        else:
+            body = {"sheets": [{"properties": {"title": title}} for title in self.tabs]}
+        payload = json.dumps(body).encode()
+
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self): return payload
+        return Response()
+
+
+class BookingFileSourceTests(unittest.TestCase):
+    def test_month_tabs_from_first_month_in_month_order_and_a_repeated_month_stops(self):
+        titles = ["CONT BỘ", "THÁNG 01/2026", "THÁNG 11/2025", "THÁNG 12/2025", "2026", "THÁNG 1/2027 ", "THÁNG 13/2026",
+                  "Copy of THÁNG 02/2026", "THÁNG 02/2026"]
+        self.assertEqual(booking.month_tabs(titles), ["THÁNG 12/2025", "THÁNG 01/2026", "THÁNG 02/2026", "THÁNG 1/2027 "])
+        with self.assertRaisesRegex(ValueError, "repeated: THÁNG 01/2027"):
+            booking.month_tabs(["THÁNG 1/2027", "THÁNG 01/2027"])
+
+    def test_cells_dates_owner_and_commodity_follow_the_cont_nguon_formula(self):
+        self.assertEqual([booking.cell_text(v) for v in (None, 12, 12.0, 1.5, True, " x ")], ["", "12", "12", "1.5", "TRUE", " x "])
+        self.assertEqual(booking.date_text(serial("2026-11-03")), "03/11/2026")
+        self.assertEqual(booking.date_text(serial("2026-11-03") + 0.75), "03/11/2026")
+        self.assertEqual([booking.date_text(v) for v in ("13/11/2026", 0, 10 ** 9, "")], ["13/11/2026", "0", "1000000000", ""])
+        self.assertEqual(booking.clean_owner("  Khách\xa0\xa0A\n "), "Khách A")
+        cases = {"FROZEN DURIAN": "SẦU RIÊNG", " banana  cavendish ": "CHUỐI", "WHITE PITAYA": "THANH LONG",
+                 "RED FLESH": "THANH LONG", "REDWOOD": "KHÁC", "SWEET POTATO": "KHOAI LANG", "SWEET  POTATO": "KHOAI LANG",
+                 "POMELO": "BƯỞI", "": "(CHƯA GHI)", "  ": "(CHƯA GHI)", "ĐỒ KHÔ": "KHÁC"}
+        self.assertEqual({text: booking.commodity(text) for text in cases}, cases)
+
+    def test_read_booking_matches_the_cont_nguon_snapshot_shape_and_statuses(self):
+        old = [OLD_HEADER,
+               trip(OLD_HEADER, container=" faku 1000001 ", owner="Khách\xa0A", date=serial("2025-12-30"), product="FROZEN DURIAN",
+                    temp="-18C", price="38TR+1"),
+               trip(OLD_HEADER, container="FAKU1000002", owner="", date=serial("2025-12-31"))]
+        new = [NEW_HEADER,
+               trip(NEW_HEADER, container="FAKU1000003", owner="Khách A", date="13/11/2026", product="FRESH DURIAN", seal=34196990,
+                    truck="Xe Thử", ship="Tàu Thử", temp="-1/0", booking=263012345),
+               [],
+               trip(NEW_HEADER, container="FAKU1000004", owner="Khách A", date=serial("2026-11-14"), origin=""),
+               trip(NEW_HEADER, container="FAKU1000005", owner="Khách A", date=serial("2026-11-15")),
+               trip(NEW_HEADER, container="FAKU1000005", owner="Khách A", date=serial("2026-11-15")),
+               trip(NEW_HEADER, count=3, date=0),   # bảng đếm cuối tab: không số cont, ô ngày là số 0
+               trip(NEW_HEADER, count=4, carrier="", origin="", destination="", shipper="", booking="")]   # bỏ: không cont/chủ/ngày
+        sheets = Sheets({"THÁNG 11/2026": new, "CONT BỘ": [ROAD_HEADER], "THÁNG 12/2025": old, "THÁNG 01/2026": [NEW_HEADER],
+                         "THÁNG 02/2026": []})
+        snapshot = booking.read_booking("booking-id", "token", "mapping-id", opener=sheets)
+        rows = snapshot["rows"]
+        self.assertEqual([row["status"] for row in rows], ["READY", "NO_CUSTOMER", "READY", "INVALID", "DUPLICATE", "DUPLICATE", "INVALID"])
+        self.assertEqual([row["source_row"] for row in rows], list(range(2, 9)))
+        self.assertEqual([(row["source_tab"], row["source_line"]) for row in rows],
+                         [("THÁNG 12/2025", "2"), ("THÁNG 12/2025", "3"), ("THÁNG 11/2026", "2"), ("THÁNG 11/2026", "4"),
+                          ("THÁNG 11/2026", "5"), ("THÁNG 11/2026", "6"), ("THÁNG 11/2026", "7")])
+        first, third = rows[0], rows[2]
+        self.assertEqual((first["container"], first["event_date"], first["source_date"], first["customer_name"], first["booking"],
+                          first["durian_type"], first["commodity"], first["nhiet_do"], first["booking_price"]),
+                         ("FAKU1000001", "2025-12-30", "30/12/2025", "Khách A", "BK01", "frozen", "SẦU RIÊNG", "-18C", "38TR+1"))
+        self.assertEqual((third["event_date"], third["source_date"], third["durian_type"], third["seal"], third["nha_xe"],
+                          third["ten_tau"], third["booking"], third["source_flag"]),
+                         ("2026-11-13", "13/11/2026", "fresh", "34196990", "Xe Thử", "Tàu Thử", "263012345", ""))
+        self.assertEqual((rows[6]["container"], rows[6]["source_date"], rows[6]["commodity"]), ("", "0", "(CHƯA GHI)"))
+        # Cùng khóa với bản chụp CONT_NGUON để API, máy kiểm booking và công cụ so hai nguồn đọc như nhau.
+        cont_nguon = connector.parse_source_values([
+            list(connector.SOURCE_COLUMNS.values()) + list(connector.OPTIONAL_SOURCE_COLUMNS.values()),
+            ["FAKU1000001", "30/12/2025", "BK01", "Khách A", "Ship", "WH", "Kho", "Cảng", "FROZEN DURIAN", "SẦU RIÊNG", "BIỂN",
+             "THÁNG 12/2025", "2", ""]])
+        self.assertEqual(list(first), list(cont_nguon[0]))
+        self.assertEqual(snapshot["columns"], sorted(connector.OPTIONAL_SOURCE_COLUMNS))
+        self.assertEqual(snapshot["source"]["tabs"], {"THÁNG 12/2025": 2, "THÁNG 01/2026": 0, "THÁNG 02/2026": 0, "THÁNG 11/2026": 5})
+        self.assertEqual((snapshot["row_count"], snapshot["customer_aliases"]), (7, {"KHÁCH A": "KHÁCH A"}))
+        self.assertRegex(snapshot["sha256"], "^[0-9a-f]{64}$")
+        self.assertTrue(any("/mapping-id/values/WEB_GHEP_KHACH" in url for url in sheets.urls))
+        self.assertEqual(sum(":batchGet" in url for url in sheets.urls), 1)   # mọi tab tháng trong một lượt đọc
+
+    def test_missing_required_column_or_month_tabs_stops_the_read(self):
+        broken = [h if h != "HÃNG TÀU" else "HÃNG" for h in NEW_HEADER]
+        with self.assertRaisesRegex(ValueError, "header mismatch: THÁNG 11/2026"):
+            booking.read_booking("booking-id", "token", "mapping-id",
+                                 opener=Sheets({"THÁNG 11/2026": [broken, trip(NEW_HEADER, container="FAKU1000001", owner="A", date=1)]}))
+        with self.assertRaisesRegex(ValueError, "month tabs missing"):
+            booking.read_booking("booking-id", "token", "mapping-id", opener=Sheets({"CONT BỘ": [ROAD_HEADER]}))
+        with self.assertRaisesRegex(ValueError, "invalid spreadsheet ID"):
+            booking.read_booking("bad/id", "token", "mapping-id", opener=Sheets({}))
+
+    def test_read_booking_road_reads_cont_bo_with_serial_dates(self):
+        def road(container, packed, departed, plate="64C-00001", gate="Cửa Thử"):
+            row = [""] * len(ROAD_HEADER)
+            for name, value in (("SỐ CONT", container), ("NGÀY ĐÓNG HÀNG", packed), ("NGÀY KHỞI HÀNH", departed), ("SỐ XE", plate),
+                                ("CỬA KHẨU", gate), ("KHO", "/"), ("CHỦ HÀNG", "Khách A"), ("SHIPPER", "Ship Thử")):
+                row[ROAD_HEADER.index(name)] = value
+            return row
+        sheets = Sheets({"CONT BỘ": [ROAD_HEADER, road("FAKU1000001", "/", serial("2026-11-30")),
+                                     road("FAKU1000002", serial("2026-11-29"), serial("2026-11-30")),
+                                     road("FAKU1000003", "/", "/")]})
+        snapshot = booking.read_booking_road("booking-id", "token", opener=sheets)
+        self.assertEqual([(r["container"], r["event_date"], r["source_date"], r["warehouse"], r["status"]) for r in snapshot["rows"]],
+                         [("FAKU1000001", "2026-11-30", "30/11/2026", "", "READY"),
+                          ("FAKU1000002", "2026-11-29", "29/11/2026", "", "READY"),
+                          ("FAKU1000003", None, "", "", "INVALID")])
+        self.assertEqual((snapshot["row_count"], snapshot["source"]["range"]), (3, "'CONT BỘ'!A1:X"))
+        self.assertRegex(snapshot["sha256"], "^[0-9a-f]{64}$")
+
+
+if __name__ == "__main__":
+    unittest.main()

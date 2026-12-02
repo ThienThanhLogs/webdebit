@@ -3,7 +3,9 @@
 
 Usage: v7_sheet_source_diff.py OLD.json NEW.json [--detail PATH]
 
-OLD is the WEBDEBIT_EXPORT + BOOKING_DATA snapshot, NEW the CONT_NGUON one (or any two runs).
+OLD is the WEBDEBIT_EXPORT + BOOKING_DATA snapshot, NEW the CONT_NGUON one (or any two runs). Phase 2b compares
+CONT_NGUON with the booking file read directly, and road.json (CONT_BO) with the booking file's "CONT BỘ" tab: road rows
+have no carrier/origin/destination, so they pair on container + date and the road fields below.
 Rows pair on the trip itself (container, date, carrier, origin, destination), never on row numbers,
 because the two tabs number rows differently. Prints counts only, so the output may go into a
 deploy log. --detail writes the differing keys (they carry customer names) to a file outside Git.
@@ -19,7 +21,9 @@ import unicodedata
 from collections import Counter
 from typing import Any
 
-FIELDS = ("status", "booking", "customer_name", "shipper", "durian_type")
+# Phase 2b adds the commodity (picks the book, V7-MH), the source tab + row, the truck-team columns and the road fields.
+FIELDS = ("status", "booking", "customer_name", "shipper", "durian_type", "commodity", "source_tab", "source_line",
+          "nha_xe", "seal", "nhiet_do", "ten_tau", "booking_price", "plate", "gate", "warehouse", "owner")
 
 
 def _text(value: Any) -> str:

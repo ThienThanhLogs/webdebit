@@ -72,6 +72,10 @@ Ngoại lệ đã chốt:
 - 2/12/2026 10:38, chat: người dùng giao tính sẵn các sổ vừa mở ([HIEU-NANG-04](../../specs/hieu-nang-04.md)). Claude
   tìm hiểu vì sao sổ lớn đôi khi chờ 1–2 giây, nêu ba cách sửa và hỏi "Bạn có muốn tôi làm cách 1 không?"; người dùng trả lời
   "Làm cách 1". Cách 2, 3 chưa giao.
+- 2/12/2026 18:38, chat: người dùng bỏ đóng băng cho giai đoạn 2b của [v7-sheet-contract](../../specs/v7-sheet-contract.md)
+  (máy đồng bộ chuyến đọc thẳng file booking của đối tác, ThienThanhLogs/webdebit#751). Claude hỏi "Bạn có bỏ đóng băng cho 2b
+  để mình merge PR #751 ngay không, hay để PR nằm chờ tới khi bỏ đóng băng?"; người dùng trả lời "Bỏ đóng băng, merge". Claude
+  hiểu là bỏ cho 2b, gồm cả PR đổi mặc định sau khi đối chiếu hai nguồn đạt; các việc khác vẫn đóng băng.
 
 CÒN MỞ:
 
