@@ -9,7 +9,9 @@ tab CONT_NGUON đọc ngày 2/12/2026, để đổi nguồn là thay đổi 0 ch
 - chủ hàng là chữ gốc làm sạch như TRIM(CLEAN()) của Sheet; DANH_MUC_KHACH rỗng ngày 2/12/2026 nên không đọc, đổi tên cho web
   vẫn ghi ở WEB_GHEP_KHACH (đọc từ CHAU_HAO như trước);
 - mặt hàng theo từ khóa ở cột TEN HANG (`COMMODITY_KEYWORDS`, chép từ CAU_HINH cột X:Y);
-- đọc giá trị gốc (UNFORMATTED_VALUE, ngày là số) như IMPORTRANGE chỉ mang giá trị, rồi đổi ngày ra dd/mm/yyyy.
+- ô đọc chữ hiển thị (FORMATTED_VALUE): IMPORTRANGE mang cả định dạng số sang, nên ô chữ mà Sheet tự hiểu thành ngày (nhiệt độ
+  "7/30", chủ hàng gõ như ngày) hiện ở CONT_NGUON đúng như ở file booking; riêng cột "NGÀY…" đọc giá trị gốc (UNFORMATTED_VALUE,
+  ngày là số) rồi đổi ra dd/mm/yyyy như cột ngày của CONT_NGUON, kể cả số 0 thành 30/12/1899 ở bảng đếm cuối tab.
 
 Chuyến bộ: tab "CONT BỘ" (CONT_BO trên CHAU_HAO là IMPORTRANGE A1:X của tab này), qua đúng `parse_road_values`.
 """
@@ -52,7 +54,7 @@ _LAST_SERIAL = (dt.date(9999, 12, 31) - _EPOCH).days
 
 
 def cell_text(value: Any) -> str:
-    """Ô UNFORMATTED_VALUE thành chữ; số nguyên không kèm ".0", như ô CONT_NGUON hiện giá trị IMPORTRANGE mang sang."""
+    """Ô thành chữ; số nguyên không kèm ".0"."""
     if value is None:
         return ""
     if isinstance(value, bool):
@@ -63,8 +65,9 @@ def cell_text(value: Any) -> str:
 
 
 def date_text(value: Any) -> str:
-    """Ô ngày: số ngày của Sheet thành dd/mm/yyyy; chữ gõ tay ("13/11/2026") giữ nguyên để parse_date đọc như trước."""
-    if isinstance(value, (int, float)) and not isinstance(value, bool) and 1 <= value <= _LAST_SERIAL:
+    """Ô ngày: số ngày của Sheet thành dd/mm/yyyy, số 0 là 30/12/1899 như CONT_NGUON hiện; chữ gõ tay ("13/11/2026") giữ nguyên
+    để parse_date đọc như trước."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= _LAST_SERIAL:
         return (_EPOCH + dt.timedelta(days=int(value))).strftime("%d/%m/%Y")
     return cell_text(value)
 
@@ -73,13 +76,20 @@ def header_name(value: Any) -> str:
     return connector._SPACE_RE.sub(" ", unicodedata.normalize("NFC", cell_text(value))).strip().upper()
 
 
-def text_grid(values: list[list[Any]]) -> list[list[str]]:
-    """Lưới giá trị gốc thành chữ; cột có tên bắt đầu "NGÀY" đổi số ngày ra dd/mm/yyyy."""
-    if not values:
+def _cell(grid: list[list[Any]], r: int, c: int) -> Any:
+    return grid[r][c] if r < len(grid) and c < len(grid[r]) else None
+
+
+def text_grid(shown: list[list[Any]], raw: list[list[Any]]) -> list[list[str]]:
+    """Lưới chữ như CONT_NGUON hiện: chữ hiển thị (`shown`), riêng cột có tên bắt đầu "NGÀY" lấy số ngày gốc (`raw`) ra dd/mm/yyyy."""
+    if not shown:
         return []
-    dates = {i for i, cell in enumerate(values[0]) if header_name(cell).startswith("NGÀY")}
-    return [[cell_text(cell) for cell in values[0]]] + [
-        [date_text(cell) if i in dates else cell_text(cell) for i, cell in enumerate(row)] for row in values[1:]]
+    dates = {i for i, cell in enumerate(shown[0]) if header_name(cell).startswith("NGÀY")}
+    grid = [[cell_text(cell) for cell in shown[0]]]
+    for r in range(1, max(len(shown), len(raw))):
+        width = max(len(shown[r]) if r < len(shown) else 0, len(raw[r]) if r < len(raw) else 0)
+        grid.append([date_text(_cell(raw, r, c)) if c in dates else cell_text(_cell(shown, r, c)) for c in range(width)])
+    return grid
 
 
 def clean_owner(text: str) -> str:
@@ -109,9 +119,8 @@ def month_tabs(titles: list[str]) -> list[str]:
     return [found[key] for key in sorted(found)]
 
 
-def parse_month_rows(tab: str, values: list[list[Any]]) -> tuple[list[dict[str, Any]], set[str]]:
-    """Dòng chuyến của một tab tháng (chưa gán source_row và trạng thái) và các cột tùy chọn tab có."""
-    grid = text_grid(values)
+def parse_month_rows(tab: str, grid: list[list[str]]) -> tuple[list[dict[str, Any]], set[str]]:
+    """Dòng chuyến của một tab tháng từ lưới `text_grid` (chưa gán source_row và trạng thái) và các cột tùy chọn tab có."""
     if len(grid) < 2:   # tab mới tạo chưa có dòng: không có chuyến, không phải lỗi
         return [], set()
     header = [header_name(cell) for cell in grid[0]]
@@ -156,10 +165,14 @@ def sheet_titles(spreadsheet_id: str, access_token: str, opener: Callable[..., A
     return [sheet["properties"]["title"] for sheet in payload.get("sheets", [])]
 
 
-def batch_values(spreadsheet_id: str, access_token: str, opener: Callable[..., Any], ranges: list[str]) -> list[list[list[Any]]]:
-    """Một lượt values:batchGet, giá trị gốc (ngày là số), đúng thứ tự `ranges`."""
-    query = urllib.parse.urlencode([("ranges", item) for item in ranges] + [
-        ("valueRenderOption", "UNFORMATTED_VALUE"), ("dateTimeRenderOption", "SERIAL_NUMBER")])
+RENDERS = {"shown": [("valueRenderOption", "FORMATTED_VALUE")],
+           "raw": [("valueRenderOption", "UNFORMATTED_VALUE"), ("dateTimeRenderOption", "SERIAL_NUMBER")]}
+
+
+def batch_values(spreadsheet_id: str, access_token: str, opener: Callable[..., Any], ranges: list[str],
+                 render: str) -> list[list[list[Any]]]:
+    """Một lượt values:batchGet theo cách hiện `RENDERS[render]`, đúng thứ tự `ranges`."""
+    query = urllib.parse.urlencode([("ranges", item) for item in ranges] + RENDERS[render])
     payload = _get_json(f"{API}/{_check_id(spreadsheet_id)}/values:batchGet?{query}", access_token, opener)
     found = payload.get("valueRanges")
     if not isinstance(found, list) or len(found) != len(ranges):
@@ -169,6 +182,14 @@ def batch_values(spreadsheet_id: str, access_token: str, opener: Callable[..., A
 
 def a1(tab: str, cells: str) -> str:
     return "'" + tab.replace("'", "''") + "'!" + cells
+
+
+def read_grids(spreadsheet_id: str, access_token: str, opener: Callable[..., Any],
+               ranges: list[str]) -> tuple[list[list[list[str]]], list[Any]]:
+    """Lưới `text_grid` của từng vùng (hai lượt đọc: chữ hiển thị, giá trị gốc) và dữ liệu đã đọc để tính sha256."""
+    shown = batch_values(spreadsheet_id, access_token, opener, ranges, "shown")
+    raw = batch_values(spreadsheet_id, access_token, opener, ranges, "raw")
+    return [text_grid(s, r) for s, r in zip(shown, raw, strict=True)], [shown, raw]
 
 
 def _sha256(sources: dict[str, Any]) -> str:
@@ -181,12 +202,12 @@ def read_booking(booking_id: str, access_token: str, mapping_id: str,
     tabs = month_tabs(sheet_titles(booking_id, access_token, opener))
     if not tabs:
         raise ValueError("booking month tabs missing")
-    grids = batch_values(booking_id, access_token, opener, [a1(tab, MONTH_RANGE) for tab in tabs])
+    grids, read = read_grids(booking_id, access_token, opener, [a1(tab, MONTH_RANGE) for tab in tabs])
     rows: list[dict[str, Any]] = []
     present: set[str] = set()
     per_tab: dict[str, int] = {}
-    for tab, values in zip(tabs, grids, strict=True):
-        tab_rows, extra = parse_month_rows(tab, values)
+    for tab, grid in zip(tabs, grids, strict=True):
+        tab_rows, extra = parse_month_rows(tab, grid)
         rows += tab_rows
         present |= extra
         per_tab[tab] = len(tab_rows)
@@ -199,14 +220,14 @@ def read_booking(booking_id: str, access_token: str, mapping_id: str,
         "columns": sorted(present),
         "rows": rows,
         "row_count": len(rows),
-        "sha256": _sha256({"booking": dict(zip(tabs, grids, strict=True)), "customer_mapping": mapping_values}),
+        "sha256": _sha256({"booking": {"tabs": tabs, "values": read}, "customer_mapping": mapping_values}),
         "customer_aliases": connector.parse_review_mapping(mapping_values),
     }
 
 
 def read_booking_road(booking_id: str, access_token: str, opener: Callable[..., Any] = urllib.request.urlopen) -> dict[str, Any]:
     """road.json từ tab "CONT BỘ" của file booking; cùng khóa với `read_road`."""
-    values = batch_values(booking_id, access_token, opener, [a1(ROAD_TAB, ROAD_RANGE)])[0]
-    rows = connector.parse_road_values(text_grid(values))
+    grids, read = read_grids(booking_id, access_token, opener, [a1(ROAD_TAB, ROAD_RANGE)])
+    rows = connector.parse_road_values(grids[0])
     return {"source": {"spreadsheet_id": booking_id, "range": a1(ROAD_TAB, ROAD_RANGE)}, "rows": rows,
-            "row_count": len(rows), "sha256": _sha256({"road": values})}
+            "row_count": len(rows), "sha256": _sha256({"road": read})}

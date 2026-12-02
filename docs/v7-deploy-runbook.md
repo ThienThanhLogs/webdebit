@@ -1791,7 +1791,9 @@ Spec [`v7-sheet-contract`](../specs/v7-sheet-contract.md) mục "Giai đoạn 2a
 
 Rollback: trước bước 3 không có gì phải trả. Sau bước 3, drop-in cho unit `webdebit-sheet-sync.service` với `[Service]` `Environment=WEBDEBIT_SHEET_SOURCE=export`, `daemon-reload`, chạy một lượt; chỉ còn tác dụng khi `BOOKING_DATA` và `WEBDEBIT_EXPORT` chưa bị xóa trên Sheet.
 
-## Đổi nguồn đồng bộ chuyến sang file booking (giai đoạn 2b, CHƯA CHẠY)
+## Đổi nguồn đồng bộ chuyến sang file booking (giai đoạn 2b, ĐÃ CHẠY 2/12/2026)
+
+**ĐÃ CHẠY 2/12/2026** ([nhật ký](deploys/2026-12-02-nguon-booking.md)): bước 1–3 trên `hao`, bước 4 bằng PR đổi mặc định rồi `Deploy hao`.
 
 Spec [`v7-sheet-contract`](../specs/v7-sheet-contract.md) mục "Giai đoạn 2b". Không migration, không đổi DB, không ghi Sheet. Cần trước: chủ file booking đã chia sẻ quyền Xem cho tài khoản dịch vụ (đọc thử `spreadsheets.get` bằng `sheet_sync_runner.exchange_token` không còn 403).
 

@@ -24,13 +24,13 @@ from webdebit_export_connector import read_export, read_road, read_source
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
-# "cont_nguon": the central tab (specs/v7-sheet-contract.md, phase 2a), default since 30/10/2026 after the
-# two snapshots compared identical on hao. "export": WEBDEBIT_EXPORT joined with BOOKING_DATA, kept only as
-# the rollback path until the Sheet side drops BOOKING_DATA; remove it then. "booking": the partner booking file read
-# directly (phase 2b, booking_file_source.py), CONT BỘ included; needs --booking-id. Not the default until it compares
-# identical on hao.
+# "booking": the partner booking file read directly (specs/v7-sheet-contract.md, phase 2b, booking_file_source.py),
+# CONT BỘ included; needs --booking-id. Default since 2/12/2026 after both snapshots compared identical with
+# "cont_nguon" on hao (READY rows and every compared field). "cont_nguon": the central tab of CHAU_HAO (phase 2a),
+# kept as the rollback path (WEBDEBIT_SHEET_SOURCE=cont_nguon) while CHAU_HAO keeps CONT_NGUON and CONT_BO.
+# "export": WEBDEBIT_EXPORT joined with BOOKING_DATA, older rollback path; remove it once the Sheet side drops them.
 SOURCES = ("export", "cont_nguon", "booking")
-DEFAULT_SOURCE = "cont_nguon"
+DEFAULT_SOURCE = "booking"
 # Hai lượt thử lại khi hết giờ; lượt đọc ~21 giây, cả ba lượt vẫn trong TimeoutStartSec=300 của unit.
 RETRY_DELAYS = (5.0, 15.0)
 
