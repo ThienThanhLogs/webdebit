@@ -74,7 +74,7 @@ const DebitNoteV4 = (() => {
       const place = model.dnPlace(info.origin, model.DN_PLACES), pod = model.dnPlace(info.destination, model.DN_PORTS);
       rows.push({ feeOnly, container: feeOnly ? '' : model.containerCheck(info.container).id, line: latin(info.carrier), shipper: latin(info.shipper),
         date: isoDay(info.date), place: { text: latin(place.text), cn: place.cn, known: place.known }, pod: { text: latin(pod.text), cn: pod.cn, known: pod.known },
-        cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null });
+        cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note) });
     };
     for (const row of ledger.legacy_rows ?? []) {
       if (row.kind !== 'trip' || month(row) !== monthKey || row.current?.deleted) continue;
@@ -98,11 +98,12 @@ const DebitNoteV4 = (() => {
     }
     // DEBIT-NOTE-06 (người dùng 03/12/2026): điều chỉnh cả tháng là khoản ngoài container người dùng thêm riêng, Sổ khách đã
     // hiện nó thành một dòng của tháng; chứng từ cũng vậy: mỗi điều chỉnh một dòng phí lẻ (Additional charge, không ngày), số
-    // vào cột Other fees và cộng vào Total. Điều chỉnh của một chuyến hay dòng sổ gốc không thuộc loại này.
+    // vào cột Other fees và cộng vào Total; ghi chú của điều chỉnh in sau nhãn, bỏ dấu (người dùng 03/12/2026). Điều chỉnh của
+    // một chuyến hay dòng sổ gốc không thuộc loại này.
     for (const adjustment of ledger.adjustments ?? []) {
       if (month(adjustment) !== monthKey || adjustment.trip_id != null || adjustment.legacy_row_id != null) continue;
       const amount = big(adjustment.amount_vnd);
-      add({ container: '' }, [{ code: 'OTHER', amount_vnd: amount }], null, amount, true);
+      add({ container: '', note: adjustment.note }, [{ code: 'OTHER', amount_vnd: amount }], null, amount, true);
     }
     // Bảng có gì xuất nấy (người dùng 12/11/2026): chuyến chưa có giá không chặn, in Unit price và Amount trống.
     if (pendingCount) issues.push({ level: 'info', text: `${pendingCount} chuyến đang CHỜ KIỂM không lên chứng từ.` });
@@ -152,6 +153,8 @@ const DebitNoteV4 = (() => {
   const rowTotal = row => row.amount ?? sum(Object.values(row.cells).filter(value => value !== null));
   // Ô in ở một cột phí: ô Unit price (và VAT) của phí lẻ và của chuyến chưa có giá để trống, ô phí không có thì in "–" (0).
   const cellValue = (row, code) => row.cells[code] ?? ((code === 'LUMP_SUM' || code === 'VAT') && (row.feeOnly || row.amount === null || row.missingPrice) ? null : 0n);
+  // Chữ của dòng phí lẻ (không container): nhãn chung, dòng điều chỉnh cả tháng có ghi chú thì thêm ghi chú (DEBIT-NOTE-06).
+  const extraLabel = row => `Additional charge · 附加费用${row.note ? ` · ${row.note}` : ''}`;
   // Dòng Adjustments của ACCOUNT STATUS chỉ in khi tháng có chênh (khác 0); bản in và Excel dùng chung (DEBIT-NOTE-05).
   const hasAdjustments = account => typeof account?.adjustments === 'bigint' && account.adjustments !== 0n;
 
@@ -252,6 +255,9 @@ const DebitNoteV4 = (() => {
   const LABEL = 'font-size: 11px; line-height: 16px; color: #5F6B7A';
   const SEC = 'font-weight: 700; letter-spacing: 0.6px';
   const NUM = 'text-align: right; padding-left: 8px';
+  // Nền dòng không container (phí lẻ, điều chỉnh cả tháng), người dùng 03/12/2026 (DEBIT-NOTE-06): nhạt hơn nền tiêu đề
+  // #E6EBF2 để khách thấy nhóm khoản ngoài container mà tiêu đề bảng vẫn nổi nhất.
+  const EXTRA_BG = '#F2F5F8';
   // Ô chữ: chữ dài xuống dòng trong ô (dòng cao lên, phép đo chia trang tính được), không tràn sang cột bên.
   const TEXT = 'min-width: 0; overflow-wrap: anywhere';
   const COL_GAP = 12;   // khoảng hở bên phải mỗi cột chữ
@@ -415,10 +421,10 @@ const DebitNoteV4 = (() => {
     const line = (row, last) => {
       const border = last ? '' : '; border-bottom: 1px solid #B8C0CB';
       const lead = row.feeOnly
-        ? `<span style="text-align: right"></span><span style="grid-column: 2 / 5; padding-left: 10px; ${CELL}">Additional charge · 附加费用</span><span style="${CELL}">${esc(dateText(row.date) ?? '')}</span><span></span><span></span>`
+        ? `<span style="text-align: right"></span><span style="grid-column: 2 / 5; padding-left: 10px; ${CELL}">${esc(extraLabel(row))}</span><span style="${CELL}">${esc(dateText(row.date) ?? '')}</span><span></span><span></span>`
         : `<span style="text-align: right">${row.no}</span><span style="padding-left: 10px; ${CELL}">${esc(row.container)}</span><span style="${CELL}">${esc(row.line)}</span>`
           + `<span style="${CELL}">${esc(row.shipper)}</span><span style="${CELL}">${esc(dateText(row.date) ?? '')}</span><span style="${CELL}">${placeText(doc, row.place)}</span><span style="${CELL}">${placeText(doc, row.pod)}</span>`;
-      return `<div data-row style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 3px 8px 3px 0${border}">${lead}`
+      return `<div data-row style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 3px 8px 3px 0${border}${row.feeOnly ? `; background: ${EXTRA_BG}` : ''}">${lead}`
         + `${doc.columns.map(column => moneySpan(cellValue(row, column.code))).join('')}${moneySpan(row.amount)}</div>`;
     };
     const body = rows.map((row, index) => line(row, index === rows.length - 1)).join('');
@@ -512,7 +518,7 @@ const DebitNoteV4 = (() => {
   const documentHtml = (doc, pages, title = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>`
     + `<style>${PRINT_CSS}</style></head><body>${pagesHtml(doc, pages)}</body></html>`;
 
-  return { fromLedger, fromSample, checks, cellValue, hasAdjustments, rowTotal, pageHtml, paginate, measurer, split, columnLayout, fitColumns, pagesHtml, documentHtml, money, dateText, periodText, latin, splitName,
+  return { fromLedger, fromSample, checks, cellValue, hasAdjustments, extraLabel, rowTotal, pageHtml, paginate, measurer, split, columnLayout, fitColumns, pagesHtml, documentHtml, money, dateText, periodText, latin, splitName,
     PRINT_CSS, TEXT_COLUMNS };
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4;

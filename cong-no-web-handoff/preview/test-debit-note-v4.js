@@ -213,7 +213,7 @@ test('ACCOUNT STATUS từ months[] của máy chủ: Opening = nợ trước th�
   assert.deepEqual(v4.checks(build(odd)).filter(item => item.level === 'warn'), []);
 });
 
-test('Điều chỉnh cả tháng lên bảng như dòng phí lẻ (DEBIT-NOTE-06): Additional charge, cột Other fees, cộng vào Total; ACCOUNT STATUS hết chênh', () => {
+test('Điều chỉnh cả tháng lên bảng như dòng phí lẻ (DEBIT-NOTE-06): Additional charge kèm ghi chú bỏ dấu, cột Other fees, cộng vào Total; ACCOUNT STATUS hết chênh', () => {
   // Fixture: phát sinh tháng của sổ 218,300,000 = bảng 217,300,000 + điều chỉnh cả tháng 1,500,000 − 500,000.
   const data = ledger();
   data.adjustments = [
@@ -231,20 +231,35 @@ test('Điều chỉnh cả tháng lên bảng như dòng phí lẻ (DEBIT-NOTE-0
     [null, null, { LUMP_SUM: null, OTHER: 1500000n }, 1500000n],
     [null, null, { LUMP_SUM: null, OTHER: -500000n }, -500000n],
   ]);
+  // Ghi chú của điều chỉnh in sau nhãn, bỏ dấu; không ghi chú (và chuyến chỉ có phí) giữ nhãn chung.
+  const labels = ['Additional charge · 附加费用', 'Additional charge · 附加费用 · phi nang ha', 'Additional charge · 附加费用'];
+  assert.deepEqual(extras.map(v4.extraLabel), labels);
   assert.equal(doc.total.count, 3);
   assert.equal(doc.total.amount, 218300000n);
   assert.equal(doc.total.cells.OTHER, 2800000n);
   assert.equal(doc.account.thisNote, 218300000n);
   assert.equal(doc.account.adjustments, 0n);
   assert.deepEqual(blocks(doc), []);
-  // Bản in: dòng như phí lẻ, không in ghi chú tiếng Việt; không còn dòng Adjustments ở ACCOUNT STATUS.
+  // Bản in: dòng như phí lẻ kèm ghi chú, không tiếng Việt có dấu; không còn dòng Adjustments ở ACCOUNT STATUS.
   const html = v4.pageHtml(doc, 'single', doc.rows, 1, 1);
   assert.equal(html.match(/Additional charge · 附加费用/g).length, 3);
+  assert.match(html, />Additional charge · 附加费用 · phi nang ha</);
   assert.match(html, /\(500,000\)/);
-  assert.doesNotMatch(html, /Adjustments|nâng|nang ha/);
+  assert.doesNotMatch(html, /Adjustments|nâng/);
+  // Mọi dòng không container có nền nhạt (người dùng 03/12/2026), dòng container không có.
+  const rowBg = [...html.matchAll(/<div data-row style="([^"]*)">/g)].map(match => /background: #F2F5F8/.test(match[1]));
+  assert.deepEqual(rowBg, doc.rows.map(row => row.feeOnly));
   // Excel: cùng các dòng, Total cộng điều chỉnh.
   const sheet = readSheet(unzip(require('./debit-note-v4-xlsx.js').xlsx(doc))['xl/worksheets/sheet1.xml']);
-  assert.equal([...sheet.cells.values()].filter(cell => cell.text === 'Additional charge · 附加费用').length, 3);
+  assert.deepEqual([...sheet.cells.values()].filter(cell => cell.text.startsWith('Additional charge')).map(cell => cell.text), labels);
+  // Excel: ô của dòng không container dùng kiểu có nền F2F5F8, ô dòng container không.
+  const files = unzip(require('./debit-note-v4-xlsx.js').xlsx(doc));
+  const fills = [...files['xl/styles.xml'].matchAll(/<fill>([\s\S]*?)<\/fill>/g)].map(match => /F2F5F8/.test(match[1]));
+  const xfFill = [...files['xl/styles.xml'].split('<cellXfs')[1].matchAll(/<xf [^>]*fillId="(\d+)"/g)].map(match => fills[Number(match[1])]);
+  const styleOf = ref => Number(new RegExp(`<c r="${ref}" s="(\\d+)"`).exec(files['xl/worksheets/sheet1.xml'])[1]);
+  const extraRef = sheet.find(labels[1]), containerRef = sheet.find('TGHU1111111');
+  for (const col of ['A', 'B', 'E', 'P']) assert.equal(xfFill[styleOf(col + rowOf(extraRef))], true, `ô ${col} dòng điều chỉnh`);
+  assert.equal(xfFill[styleOf('A' + rowOf(containerRef))], false);
   assert.ok(sheet.find('-500000') && sheet.find('218300000'));
   assert.ok(!sheet.find('Adjustments · 本期调整'));
   // VAT 8% trên cả dòng: dòng điều chỉnh chịu VAT như dòng phí lẻ.
