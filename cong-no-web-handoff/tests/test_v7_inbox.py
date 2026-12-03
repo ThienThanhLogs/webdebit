@@ -1179,6 +1179,92 @@ class MachineAfterRestartTests(unittest.TestCase):
         self.assertIn("dán chuyến mới sổ 8 lỗi INCOMPLETE", lines)
 
 
+class InboxRestartCacheTests(unittest.TestCase):
+    """KHOI-DONG-LAI-01: API khởi động lại hiện ngay kết quả lượt trước (đang tính lại), không "đang tính" khoảng 46 giây."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.snapshot = Path(self.dir.name) / "s.json"
+        self.snapshot.write_text("{}", encoding="utf-8")
+        self.cache = Path(self.dir.name) / v7_inbox.CACHE_FILE_NAME
+        self.outputs = {1: projection(sheet_sync={"items": [{"sync_state": "NEW"}], "removed_items": []}), 2: projection()}
+
+    def inbox(self, clock=None):
+        inbox = v7_inbox.Inbox(lambda runner, ledger, actor: self.outputs[ledger["customer_id"]], lambda: (str(self.snapshot),),
+                               clock=clock)
+        inbox.cache_path = self.cache
+        return inbox
+
+    def saved_round(self) -> float:
+        before = self.inbox()
+        before.refresh_all(Runner([1, 2, 5]))   # sổ 5 lỗi đọc
+        self.assertTrue(self.cache.exists())
+        self.assertFalse(Path(str(self.cache) + ".tmp").exists())
+        return before.computed_at
+
+    def test_new_process_shows_the_last_round_while_it_recomputes(self):
+        saved = self.saved_round()
+        after = self.inbox(clock=lambda: saved + 60)
+        self.assertTrue(after.restore())
+        health = after.health(saved + 60)
+        self.assertEqual((health["state"], health["books"], health["failed"], health["computed_age_seconds"]), ("ready", 3, 1, 60))
+        gate = threading.Event()
+
+        class Slow(Runner):
+            def run(self, function, payload, actor):
+                if function == "list_customers":
+                    gate.wait(5)
+                return super().run(function, payload, actor)
+
+        after.start(Slow([1, 2, 5]))   # như API vừa khởi động: lượt đầu chạy nền
+        try:
+            view = after.view(Slow([1, 2, 5]))
+            self.assertEqual((view["state"], view["refreshing"]), ("ready", True))
+            self.assertEqual([book["customer_id"] for book in view["books"]], [1])
+            self.assertEqual(view["failed"], [5])
+            self.assertEqual(view["computed_at"], datetime.fromtimestamp(saved, UTC).isoformat())
+        finally:
+            gate.set()
+        wait_idle(after)
+        self.assertGreater(after.computed_at, saved)   # lượt thật xong thì thay kết quả cũ
+
+    def test_missing_old_broken_or_foreign_cache_keeps_computing_as_before(self):
+        saved = self.saved_round()
+        good = json.loads(self.cache.read_text(encoding="utf-8"))
+        self.assertFalse(self.inbox(clock=lambda: saved + v7_inbox.RESTORE_MAX_SECONDS + 1).restore())   # API tắt lâu
+        self.assertFalse(self.inbox(clock=lambda: saved - 5).restore())                                  # giờ lùi
+        no_path = self.inbox(clock=lambda: saved)
+        no_path.cache_path = None
+        self.assertFalse(no_path.restore())
+        for broken in ("{", json.dumps({**good, "version": 2}), json.dumps({**good, "books": [{"customer_id": "1"}]}),
+                       json.dumps({**good, "failed": [0]}), json.dumps({**good, "unavailable": "false"}),
+                       json.dumps({**good, "books": ["x"]}), json.dumps({k: v for k, v in good.items() if k != "total"})):
+            with self.subTest(broken=broken[:60]):
+                self.cache.write_text(broken, encoding="utf-8")
+                inbox = self.inbox(clock=lambda: saved)
+                self.assertFalse(inbox.restore())
+                self.assertEqual(inbox.health(saved)["state"], "computing")
+        self.cache.unlink()
+        self.assertFalse(self.inbox(clock=lambda: saved).restore())
+
+    def test_restore_never_overwrites_a_finished_round(self):
+        saved = self.saved_round()
+        inbox = self.inbox(clock=lambda: saved + 1)
+        inbox.refresh_all(Runner([1, 2]))
+        self.assertFalse(inbox.restore())
+        self.assertEqual(inbox.failed, set())
+
+    def test_unwritable_cache_only_logs(self):
+        inbox = self.inbox()
+        inbox.cache_path = Path(self.dir.name) / "missing-dir" / v7_inbox.CACHE_FILE_NAME
+        err = io.StringIO()
+        with redirect_stderr(err):
+            inbox.refresh_all(Runner([1, 2]))
+        self.assertEqual(inbox.health(inbox.computed_at)["state"], "ready")
+        self.assertIn("không lưu được", err.getvalue())
+
+
 class ApiInboxRoute(unittest.TestCase):
     def call(self, method, target, raw=b""):
         headers = {"Host": "127.0.0.1:8780"}

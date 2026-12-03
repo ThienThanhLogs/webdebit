@@ -81,6 +81,12 @@ RELOCK_RETRY_SECONDS = 300   # khóa lại lỗi (ví dụ người đang sửa 
 # tới được đây; tháng của chúng được khóa lại khi lượt nền sau đọc sổ.
 _RELOCK_FAILED: set[int] = set()
 _RELOCK_FAILED_LOCK = threading.Lock()
+# KHOI-DONG-LAI-01: kết quả lượt nền lưu ra file để API khởi động lại hiện ngay (đang tính lại) thay vì "đang tính" khoảng 46 giây
+# (đo trên `hao` 3/12/2026, mỗi lượt deploy một lần). Bản lưu cũ hơn RESTORE_MAX_SECONDS thì bỏ: API tắt lâu thì báo đang tính như
+# trước, và tuổi hộp không chạm ngưỡng 90 phút của máy canh (INBOX_MAX_MINUTES) chỉ vì một bản lưu cũ.
+CACHE_VERSION = 1
+CACHE_FILE_NAME = "hop-viec.json"
+RESTORE_MAX_SECONDS = 1800
 # MAY-DOI-SOAT-01: kết quả lượt đối soát gần nhất của máy (tools/v7_reconcile_auto.py, timer mỗi giờ), API chỉ đọc.
 RECONCILE_PATH = os.getenv("WEBDEBIT_RECONCILE_PATH") or "/var/lib/webdebit-sheet-sync/reconcile.json"
 
@@ -412,6 +418,7 @@ class Inbox:
         self.header_todo: set[int] = set()   # sổ có chuyến tách được theo tên cột (lượt nền vừa đọc), khi bật `headers`
         self.seeded_day: str | None = None
         self.stopped = threading.Event()   # đặt để dừng nhịp nền (test)
+        self.cache_path: str | os.PathLike | None = None   # KHOI-DONG-LAI-01: API đặt; None thì chỉ giữ trong RAM
 
     def _key(self) -> tuple | None:
         try:
@@ -645,6 +652,53 @@ class Inbox:
             self.auto_error_rounds = self.auto_error_rounds + 1 if self.auto_errors_last_round else 0
             self.computed_at, self.key, self.running = self.clock(), key, False
             self.unavailable = key is None
+        self.save()
+
+    def save(self) -> None:
+        """Ghi kết quả lượt nền vừa xong (qua file tạm rồi đổi tên). Lỗi chỉ in một dòng: hộp vẫn chạy trong RAM như trước."""
+        if self.cache_path is None:
+            return
+        with self.lock:
+            if self.computed_at is None:
+                return
+            data = {"version": CACHE_VERSION, "computed_at": self.computed_at, "total": self.total,
+                    "failed": sorted(self.failed), "unavailable": self.unavailable,
+                    "books": [self.books[customer_id] for customer_id in sorted(self.books)]}
+        path = os.fspath(self.cache_path)
+        try:
+            with open(path + ".tmp", "w", encoding="utf-8") as handle:
+                json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
+            os.replace(path + ".tmp", path)
+        except OSError as exc:
+            print(f"Hộp việc: không lưu được kết quả ra file ({type(exc).__name__})", file=sys.stderr, flush=True)
+
+    def restore(self) -> bool:
+        """Nạp bản lưu trước lượt nền đầu tiên sau khởi động: hộp `ready` với kết quả cũ, `refreshing` tới khi lượt đó xong.
+
+        Bỏ qua (giữ "đang tính" như trước) khi chưa đặt đường dẫn, không có file, file hỏng hay khác dạng, bản lưu quá cũ, hoặc lượt
+        thật đã xong trước. Nút duyệt trên trang vẫn gửi phiên bản sổ, máy chủ từ chối khi sổ đã đổi (như lúc đang tính lại)."""
+        if self.cache_path is None:
+            return False
+        try:
+            with open(self.cache_path, encoding="utf-8") as handle:
+                data = json.load(handle)
+            books = {book["customer_id"]: book for book in data["books"]}
+            failed, computed_at, total, unavailable = set(data["failed"]), data["computed_at"], data["total"], data["unavailable"]
+            ids = [*books, *failed]
+            if (data["version"] != CACHE_VERSION or not all(type(c) is int and c > 0 for c in ids)
+                    or not isinstance(computed_at, float | int) or type(total) is not int or type(unavailable) is not bool
+                    or not all(isinstance(book, dict) for book in books.values())):
+                return False
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return False
+        if not 0 <= self.clock() - computed_at <= RESTORE_MAX_SECONDS:
+            return False
+        with self.lock:
+            if self.computed_at is not None:
+                return False
+            self.books, self.failed, self.total, self.done = books, failed, total, total
+            self.computed_at, self.unavailable = computed_at, unavailable
+        return True
 
     def health(self, now: float) -> dict[str, Any]:
         """Tình trạng hộp việc cho /healthz, chỉ số đếm, không mã sổ (CANH-BAO-01, bổ sung 18/11/2026).
