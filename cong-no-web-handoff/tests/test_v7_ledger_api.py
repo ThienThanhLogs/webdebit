@@ -673,6 +673,18 @@ class LedgerApiTest(unittest.TestCase):
             api.main()
             self.assertIsNone(api.Handler.allowed_logins)
 
+    def test_main_returns_instead_of_ending_the_process(self):
+        # KHOI-DONG-LAI-01: chỉ điểm vào tiến trình (`__main__`) mới thoát cứng sau dừng êm. Trước đây main() gọi os._exit(0):
+        # test gọi main() với server giả làm cả lượt unittest dừng giữa chừng mà vẫn báo xanh (3/12/2026, sau #779).
+        with patch.dict(os.environ, {}, clear=True), patch.object(sys, "argv", ["api", "--container", "fake"]), \
+                patch.object(api, "Psql"), patch.object(api, "ThreadingHTTPServer") as server, \
+                patch.object(api.Handler, "allowed_logins", None), patch.object(api.Handler, "default_actor", None), \
+                patch.object(api.Handler, "dev_actor_mode", None), patch.object(api.Handler, "behind_tailscale_serve", False), \
+                patch.object(api.Handler, "serve_hosts", ()), patch.object(sys, "stderr", io.StringIO()), \
+                patch.object(api.v7_api_restart.os, "_exit", side_effect=AssertionError("main() thoát cứng cả tiến trình")):
+            api.main()
+        server.return_value.serve_forever.assert_called_once()
+
     def test_get_opening_and_void_contract_sql(self):
         # Static contract only; money identities run in the PostgreSQL harness.
         sql = (ROOT / "tools/v7_backend_functions.sql").read_text(encoding="utf-8")
