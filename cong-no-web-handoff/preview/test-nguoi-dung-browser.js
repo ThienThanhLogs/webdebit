@@ -11,10 +11,11 @@ function fresh(extra = {}) {
   return {
     configured: true, broken: false, version: 2,
     users: [
-      { login: BOSS, name: null, role: 'admin', fixed: true, added_by: null, added_at: null },
-      { login: 'lan.ketoan@example.test', name: 'Lan', role: 'user', fixed: false, added_by: BOSS, added_at: at },
-      { login: 'mot-login-rat-dai-cua-nhan-vien-moi-vao-lam@example-company-domain.test', name: null, role: 'user', fixed: false, added_by: BOSS, added_at: at },
+      { login: BOSS, name: null, role: 'admin', fixed: true, added_by: null, added_at: null, last_seen: '2026-12-03T14:29:50+07:00', online: true },
+      { login: 'lan.ketoan@example.test', name: 'Lan', role: 'user', fixed: false, added_by: BOSS, added_at: at, last_seen: '2026-12-02T17:13:00+07:00', online: false },
+      { login: 'mot-login-rat-dai-cua-nhan-vien-moi-vao-lam@example-company-domain.test', name: null, role: 'user', fixed: false, added_by: BOSS, added_at: at, last_seen: null, online: false },
     ],
+    seen_since: '2026-11-23',
     denied: [{ login: 'la@example.test', count: 3, last_at: at }],
     history: [{ at, actor: BOSS, action: 'add', login: 'lan.ketoan@example.test', before: null, after: { role: 'user', name: 'Lan' } }],
     ...extra,
@@ -81,6 +82,8 @@ async function withPage(options, fn, viewport = { width: 1265, height: 560 }) {
   const browser = await launchShared();
   try {
     const page = await (await browser.newContext({ viewport })).newPage();
+    // LAN-VAO-01: chữ "Hôm nay/Hôm qua" theo ngày của trình duyệt; test có `now` thì đặt giờ cố định.
+    if (options.now) await page.clock.setFixedTime(new Date(options.now));
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -95,6 +98,9 @@ async function withPage(options, fn, viewport = { width: 1265, height: 560 }) {
 const rowOf = (page, login) => page.locator(`#users .nd-row[data-login="${login}"]`);
 const noSideScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 const openMenu = (page, name) => page.getByRole('button', { name: `Thao tác với ${name}` }).click();
+const NOW = '2026-12-03T14:30:00+07:00';
+// Chữ của ô Lần vào gần nhất, không kể nhãn "Vào lần cuối:" (nhãn chỉ để đọc khi không có dòng tiêu đề cột).
+const seenOf = row => row.locator('.nd-seen').evaluate(node => node.lastChild.textContent);
 
 test('Người dùng: menu sáu mục có Quản trị sáng, dải thẻ chín thẻ, dòng cố định và dòng của mình không đổi được', () => withPage({}, async page => {
   await page.locator('#users .nd-row').first().waitFor();
@@ -206,6 +212,43 @@ test('Người dùng: hộp thoại Thêm người kiểm dạng login trước 
   assert.match(await rowOf(page, 'moi@example.test').innerText(), /Hoa kế toán/);
 }));
 
+test('Người dùng: cột Lần vào gần nhất ghi Đang mở, hôm nay, hôm qua, ngày, năm khác hoặc — theo giờ VN; câu mốc dưới thẻ', () => {
+  const user = (login, last_seen, online = false) => ({ login, name: null, role: 'user', fixed: false, added_by: BOSS, added_at: at, last_seen, online });
+  const users = [
+    { ...user(BOSS, '2026-12-03T14:29:50+07:00', true), role: 'admin', fixed: true },
+    user('sang@example.test', '2026-12-03T09:05:00+07:00'),
+    user('khuya@example.test', '2026-12-02T18:30:00+00:00'),   // 01:30 sáng 3/12 giờ VN
+    user('homqua@example.test', '2026-12-02T17:13:00+07:00'),
+    user('tuancu@example.test', '2026-11-30T15:58:00+07:00'),
+    user('namcu@example.test', '2025-12-31T23:59:00+07:00'),
+    user('chuavao@example.test', null),
+    user('dangmo@example.test', '2026-11-30T08:00:00+07:00', true),
+  ];
+  return withPage({ now: NOW, data: { users, denied: [] } }, async page => {
+    await page.locator('#users .nd-row').first().waitFor();
+    assert.deepEqual(await page.locator('.nd-cols span').allInnerTexts(), ['Người', 'Lần vào gần nhất', 'Vai trò', '']);
+    const texts = {};
+    for (const { login } of users) texts[login] = await seenOf(rowOf(page, login));
+    assert.deepEqual(texts, {
+      [BOSS]: 'Đang mở', 'sang@example.test': 'Hôm nay 09:05', 'khuya@example.test': 'Hôm nay 01:30',
+      'homqua@example.test': 'Hôm qua 17:13', 'tuancu@example.test': '30/11 15:58', 'namcu@example.test': '31/12/2025',
+      'chuavao@example.test': '—', 'dangmo@example.test': 'Đang mở',
+    });
+    assert.equal(await rowOf(page, 'homqua@example.test').locator('.nd-seen').getAttribute('title'), 'Lần cuối còn mở web: 02/12/2026 17:13');
+    assert.equal(await rowOf(page, 'chuavao@example.test').locator('.nd-seen').getAttribute('title'), 'Chưa ghi nhận lần vào nào');
+    assert.equal(await rowOf(page, 'dangmo@example.test').locator('.nd-seen.on').count(), 1);
+    assert.equal(await page.locator('#seen-note').innerText(), 'Lần vào gần nhất tính từ 23/11/2026, theo lúc web còn mở trên máy (mở để đó cũng tính).');
+    // Màn rộng: nhãn không chiếm chỗ; cột thẳng hàng giữa dòng khóa và dòng có ô chọn, nằm giữa Người và Vai trò.
+    assert.ok((await rowOf(page, 'sang@example.test').locator('.lbl').boundingBox()).width <= 1);
+    const xs = await page.locator('#users .nd-seen').evaluateAll(cells => cells.map(cell => Math.round(cell.getBoundingClientRect().x)));
+    assert.equal(new Set(xs).size, 1, JSON.stringify(xs));
+    const head = await page.locator('.nd-cols span').nth(1).boundingBox();
+    assert.ok(Math.abs(head.x - xs[0]) <= 1, `tiêu đề ${head.x} ô ${xs[0]}`);
+    assert.ok(await noSideScroll(page));
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, 'nguoi-dung-lan-vao-1280.png') });
+  });
+});
+
 test('Người dùng: bản cũ thì đọc lại và nói rõ; đọc lỗi có Thử lại; máy chủ chưa bật thì chỉ xem', async () => {
   // Lượt đọc lại chậm như máy CI bận (lượt `main` ngày 22/11/2026 đỏ hai lần ở đây): câu "vừa được người khác đổi" chỉ được hiện khi
   // bảng đã đọc lại và vẽ xong, nên lúc thấy câu thì ô chọn đã về giá trị của máy chủ.
@@ -228,11 +271,21 @@ test('Người dùng: bản cũ thì đọc lại và nói rõ; đọc lỗi có
     assert.equal(await page.locator('#users button, #users select').count(), 0);
     assert.match(await page.locator('#users-note').innerText(), /chỉ xem/);
   });
+  // Máy chủ chưa có mốc (bản API cũ hoặc chưa ai mở web): không câu mốc, ô ghi —.
+  await withPage({ data: { seen_since: null } }, async page => {
+    await page.locator('#users .nd-row').first().waitFor();
+    assert.equal(await page.locator('#seen-note').isHidden(), true);
+  });
 });
 
-test('Người dùng: điện thoại 390px không cuộn ngang, login dài xuống dòng, hộp thoại vừa màn', () => withPage({}, async page => {
+test('Người dùng: điện thoại 390px không cuộn ngang, login dài xuống dòng, hộp thoại vừa màn', () => withPage({ now: NOW }, async page => {
   await page.locator('#users .nd-row').first().waitFor();
   assert.ok(await noSideScroll(page));
+  // Màn hẹp không có dòng tiêu đề cột: Lần vào gần nhất xuống dòng riêng dưới tên, có nhãn.
+  const lan = rowOf(page, 'lan.ketoan@example.test');
+  assert.equal(await lan.locator('.nd-seen').innerText(), 'Vào lần cuối: Hôm qua 17:13');
+  const who = await lan.locator('.nd-who').boundingBox(), seen = await lan.locator('.nd-seen').boundingBox();
+  assert.ok(seen.y >= who.y + who.height - 1, `ô ${JSON.stringify(seen)} tên ${JSON.stringify(who)}`);
   const long = rowOf(page, 'mot-login-rat-dai-cua-nhan-vien-moi-vao-lam@example-company-domain.test').locator('.sub');
   assert.ok((await long.boundingBox()).width <= 390);
   if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, 'nguoi-dung-390.png'), fullPage: true });

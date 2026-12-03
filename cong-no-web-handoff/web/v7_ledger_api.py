@@ -38,6 +38,7 @@ import v7_doixe_xlsx
 import v7_identity
 import v7_inbox
 import v7_insurance_queue
+import v7_last_seen
 import v7_machine
 import v7_month_missing
 import v7_month_report
@@ -315,6 +316,7 @@ def report_presence(raw: bytes, actor: str) -> tuple[int, dict]:
     try:
         report = v7_presence.parse(raw)
         PRESENCE.report(actor, report)
+        v7_last_seen.SEEN.touch(actor)   # LAN-VAO-01: lần vào gần nhất trên trang Người dùng
         if report["page"] == "so-khach":
             BOOKS.seen(report["customer_id"])   # HIEU-NANG-04: tab đang mở sổ (cả ngay sau khi API khởi động lại)
     except v7_presence.PresenceError as exc:
@@ -514,7 +516,8 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         # QUYEN-02: danh sách login được vào sổ, ngoài DB; v7_role chặn người không phải quản lý trước khi tới đây.
         if parts.query:
             bad()
-        return 200, v7_access.view_users(actor)
+        # LAN-VAO-01: kèm lần vào gần nhất và ai đang có tab mở (theo nhịp "đang xem").
+        return 200, v7_last_seen.SEEN.annotate(v7_access.view_users(actor), PRESENCE.online())
     elif parts.path == "/api/v7/admin/customers":
         # KHACH-WEB-01: mọi sổ kèm tên chủ hàng booking và chủ hàng chưa có sổ; v7_role chặn người không phải quản lý trước khi tới đây.
         if parts.query:
@@ -1267,6 +1270,7 @@ def main() -> None:
     if args.access_file and not os.path.isdir(os.path.dirname(os.path.abspath(args.access_file))):
         parser.error("access file folder does not exist (QUYEN-02)")
     v7_access.STORE = v7_access.AccessStore(args.access_file, allowed_logins, admin_logins)
+    v7_last_seen.SEEN = v7_last_seen.LastSeen(v7_last_seen.file_next_to(args.access_file))
     Handler.demo = args.demo
     Handler.real_copy = args.real_copy
     v7_zalo_chat.warm()

@@ -203,6 +203,12 @@ class Presence:
                 people.append(person)
             return people
 
+    def online(self) -> set[str]:
+        """Login đang có ít nhất một tab còn hạn (LAN-VAO-01: chữ "Đang mở" trên trang Người dùng)."""
+        with self.cond:
+            self._expire(self.clock())
+            return {actor for actor, _ in self.entries}
+
     def wait(self, version: int, timeout: float) -> int:
         with self.cond:
             if self.version == version:

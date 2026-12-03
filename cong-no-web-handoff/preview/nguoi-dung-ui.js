@@ -3,6 +3,7 @@
   // QUYEN-02 (specs/quyen-02.md): trang Người dùng, chỉ quản lý. Đọc GET /api/v7/admin/users, ghi POST cùng đường với
   // `version` vừa đọc (lệch thì máy chủ trả STALE, trang đọc lại). Login cố định trên máy chủ và dòng của chính mình không
   // có ô đổi vai trò hay nút ⋯. Bố cục 20/11/2026: thẻ Thành viên (dòng xin vào ở đầu), thẻ Lịch sử, hộp thoại Thêm người.
+  // Cột Lần vào gần nhất từ 3/12/2026 (LAN-VAO-01).
   const F = CongNoFormat;
   const { esc } = F;
   const $ = id => document.getElementById(id);
@@ -22,6 +23,24 @@
     const get = type => part.find(item => item.type === type)?.value ?? '';
     return `${get('day')}/${get('month')} ${get('hour')}:${get('minute')}`;
   };
+  // LAN-VAO-01: lần vào gần nhất. "Đang mở" khi người đó còn tab báo "đang xem"; không thì giờ VN kiểu hôm nay / hôm qua / ngày.
+  const vn = at => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at).map(part => [part.type, part.value]));
+  const dayOf = parts => `${parts.year}-${parts.month}-${parts.day}`;
+  function seenCell(user) {
+    const at = new Date(user.last_seen ?? '');
+    const known = Boolean(user.last_seen) && !Number.isNaN(at.getTime());
+    let text = '—', title = 'Chưa ghi nhận lần vào nào';
+    if (known) {
+      const seen = vn(at), today = vn(Date.now()), yesterday = vn(Date.now() - 86400000);   // vn(): ngày theo giờ VN (DATE-01)
+      const time = `${seen.hour}:${seen.minute}`;
+      title = `Lần cuối còn mở web: ${seen.day}/${seen.month}/${seen.year} ${time}`;
+      text = dayOf(seen) === dayOf(today) ? `Hôm nay ${time}` : dayOf(seen) === dayOf(yesterday) ? `Hôm qua ${time}`
+        : seen.year === today.year ? `${seen.day}/${seen.month} ${time}` : `${seen.day}/${seen.month}/${seen.year}`;
+    }
+    if (user.online) { text = 'Đang mở'; title = 'Đang có tab web mở'; }
+    return `<div class="nd-seen${user.online ? ' on' : ''}" title="${esc(title)}"><span class="lbl">Vào lần cuối: </span>${esc(text)}</div>`;
+  }
   const shown = user => user.name || short(user.login);
   // Tên trên Lịch sử: tên gọi của người còn trong danh sách, không thì phần trước @ của login; rê chuột thấy login đủ.
   const who = login => {
@@ -96,13 +115,18 @@
         ? `<div class="nd-rename"><input type="text" maxlength="40" value="${esc(user.name ?? '')}" aria-label="Tên gọi của ${login}" placeholder="Tên gọi">`
           + '<button type="button" class="nd-btn primary" data-act="save-name">Lưu</button><button type="button" class="nd-btn" data-act="cancel">Thôi</button></div>'
         : `<div class="text"><div class="name">${esc(shown(user))}${user.me ? '<span class="nd-me">Bạn</span>' : ''}</div><div class="sub">${login}</div></div>`;
-      return `<div class="nd-grid nd-row" data-login="${login}"><div class="nd-who"><span class="nd-av" aria-hidden="true">${esc(initial(user))}</span>${body}</div>${roleCell(user)}</div>`;
+      return `<div class="nd-grid nd-row" data-login="${login}"><div class="nd-who"><span class="nd-av" aria-hidden="true">${esc(initial(user))}</span>${body}</div>`
+        + `${seenCell(user)}${roleCell(user)}</div>`;
     }).join('') : '<p class="nd-empty">Chưa có ai trong danh sách.</p>';
     const note = $('users-note');
     note.textContent = data.broken ? 'File danh sách trên máy chủ bị hỏng: đang chỉ dùng danh sách cố định, chưa sửa được trên web.'
       : data.configured ? '' : 'Máy chủ chưa bật quản lý người dùng trên web: danh sách này chỉ xem.';
     note.classList.toggle('bad', Boolean(data.broken));
     note.hidden = !note.textContent;
+    const since = /^(\d{4})-(\d\d)-(\d\d)$/.exec(data.seen_since ?? '');
+    $('seen-note').textContent = since && users.length
+      ? `Lần vào gần nhất tính từ ${since[3]}/${since[2]}/${since[1]}, theo lúc web còn mở trên máy (mở để đó cũng tính).` : '';
+    $('seen-note').hidden = !$('seen-note').textContent;
     const input = document.querySelector('.nd-rename input');
     if (input) { input.focus(); input.select(); }
   }
