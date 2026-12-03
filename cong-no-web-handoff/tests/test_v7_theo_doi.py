@@ -168,7 +168,7 @@ class BoardTest(unittest.TestCase):
 
     def test_github_errors_read_as_plain_sentences(self):
         reset = self.now[0] + 1800   # 09:30 giờ VN
-        limited = HTTPError("u", 403, "rate", {"X-RateLimit-Reset": str(reset)}, None)
+        limited = HTTPError("u", 403, "rate", {"X-RateLimit-Reset": str(reset), "X-RateLimit-Remaining": "0"}, None)
         self.addCleanup(limited.close)
         board = td.Board(self.dir.name, opener=Mock(side_effect=limited), clock=lambda: self.now[0], merged=dict)
         with self.assertRaises(HTTPError) as caught:
