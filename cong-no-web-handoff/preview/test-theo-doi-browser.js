@@ -7,7 +7,8 @@ const { vnDay } = require('./cong-no-format.js');
 
 // THEO-DOI-01: màn Theo dõi việc (bảng cột). Máy chủ giả giữ bảng trong bộ nhớ, ghi lại mọi POST. Dữ liệu giả.
 const API = '/api/v7/admin/viec';
-// Ngày theo giờ Việt Nam như màn (DATE-01): CI chạy giờ UTC, 0–7 giờ sáng VN ngày máy khác ngày VN.
+// Ngày theo giờ VN như trang ("Hôm nay" dùng vnDay), không theo múi giờ máy chạy test: runner CI là UTC,
+// từ 00:00 tới 07:00 giờ VN ngày UTC còn là hôm trước.
 const stamp = daysAgo => `${vnDay(Date.now() - daysAgo * 864e5)} 10:00`;
 const NOW = Math.floor(Date.now() / 1000);
 // Ảnh PNG 1×1 cho ảnh Trước/Sau giả.
