@@ -12,13 +12,24 @@ Trạng thái: ĐÃ CHỐT (người dùng, 3/12/2026, chat). Quyết định: [
 - Luồng: mở màn → thấy dải **Cần sếp quyết** (chỉ khi có), dưới là 4 cột **Sắp làm · Đang làm · Tạm dừng · Đã lên web**.
   Bấm thẻ mở hộp sửa (tên, mảng, cột, số PR, ghi chú, lịch sử). Kéo thẻ sang cột hoặc dải khác để đổi trạng thái. Nút
   **+ Thêm việc** mở hộp trống. Việc đã lên web quá 14 ngày ẩn sau một nút; chi tiết đầy đủ ở Nhật ký.
+- Giao diện bảng (người dùng chọn chiều 3/12/2026 qua hai lượt: chê bản đầu "nhìn cùi" → "Gọn kiểu Linear"; chê tiếp "màu
+  còn chán, chữ còn technical" → "Cột màu theo trạng thái" và bỏ chữ kỹ thuật): mỗi cột một nền nhạt theo trạng thái (Sắp làm
+  xám, Đang làm xanh dương, Tạm dừng cam, Đã lên web xanh lá), tên cột, biểu tượng và số đếm cùng sắc đậm; dải Cần sếp quyết
+  đỏ nhạt. Màn rộng thì bảng cao vừa khung nhìn, mỗi cột tự cuộn, đầu cột dính. Thẻ: tên tối đa 2 dòng (đủ tên khi rê chuột
+  và trong hộp sửa), dưới là một dòng nhỏ: **nhãn mảng có màu** · **số ngày ở cột** (từ dòng lịch sử "Thêm vào/Chuyển sang"
+  gần nhất, theo ngày giờ Việt Nam; Đang làm từ 7 ngày đổi màu cảnh báo) · dấu có ghi chú. Mặt thẻ và đầu màn không có chữ kỹ
+  thuật: không số PR (chỉ trong hộp sửa, ô "Số PR"), không chữ GitHub (đầu màn "Cập nhật HH:MM"). Đã lên web xếp theo ngày xong
+  với dòng nhóm Hôm nay / Hôm qua / dd/mm. Lý do tạm dừng không in lên thẻ, vẫn ở ghi chú trong hộp sửa.
+- Tên mảng nói theo lời người dùng, đổi cả ở Nhật ký cho khớp (3/12/2026): Sổ khách · Báo cáo & theo dõi · Tự động hóa · Giá &
+  debit note · Ổn định & bảo mật · Đội xe. Mã mảng giữ nguyên.
 - Bị chặn: login vai người dùng (người nhập sổ) không thấy màn, máy chủ trả 403 như mọi trang quản lý (`QUYEN-01`).
 
 ## Đầu ra
 
 Một màn quản lý trên `hao` (`/theo-doi-viec.html`, thẻ "Theo dõi việc" trong dải Quản trị, trước "Nhật ký"). Thẻ có số PR tự
-sang **Đang làm** khi PR mở và sang **Đã lên web** khi PR merge, trong vòng khoảng 5 phút. PR đang mở chưa có thẻ hiện ở cuối
-cột Đang làm (PR nháp ở cuối cột Tạm dừng) với nút **Tạo thẻ**, để không việc nào bị giấu.
+sang **Đang làm** khi PR mở và sang **Đã lên web** khi PR merge, trong vòng khoảng 5 phút. PR chưa gắn việc nào thì máy tự
+thêm thẻ, tự xếp mảng và Claude viết lại tên bằng lời thường (bổ sung chiều 3/12/2026, xem "Máy tự thêm việc"), để không việc
+nào bị giấu và người dùng không phải gõ.
 
 ## Đối chiếu dữ liệu và code hiện có (bước 2, bắt buộc với frontend)
 
@@ -33,11 +44,13 @@ cột Đang làm (PR nháp ở cuối cột Tạm dừng) với nút **Tạo th�
 
 ## Giao tiếp frontend–backend (bước 5, khi có)
 
-- `GET /api/v7/admin/viec` (không tham số) → `{cards: [...], open_prs: [{n, t, draft}], checked_at, error}`. Mỗi thẻ:
+- `GET /api/v7/admin/viec` (không tham số) → `{cards: [...], checked_at, error}` (bỏ `open_prs` từ 3/12/2026 chiều: PR chưa có
+  việc đã thành thẻ máy thêm). Mỗi thẻ:
   `{id, title, note, col, lane, prs: [{n, state}], created, updated, done_at, log: [[giây, tên, câu]]}`; `col` là một trong
   `quyet, sap, dang, dung, xong`; `state` là `open | draft | merged | unknown`.
 - `POST /api/v7/admin/viec` thân JSON:
-  - `{op: "add", title, note?, col?, lane?, prs?}`; `{op: "edit", id, title?, note?, lane?, prs?, col?}`;
+  - `{op: "add", title, note?, col?, lane?, prs?}` (không có `lane` hoặc rỗng thì máy xếp theo luật mảng của Nhật ký);
+    `{op: "edit", id, title?, note?, lane?, prs?, col?}`;
     `{op: "move", id, col}`; `{op: "delete", id}`. Trả lại cả bảng như GET (thêm `id` của thẻ vừa thêm).
   - Sai dữ liệu: 422 `INVALID_REQUEST` "Dữ liệu gửi không hợp lệ."; không thấy thẻ: 404 `CARD_NOT_FOUND` "Không thấy việc này,
     có thể người khác vừa xóa. Tải lại trang."; giới hạn: tên ≤ 160 ký tự, ghi chú ≤ 2000, tối đa 10 PR, tối đa 500 thẻ.
@@ -59,20 +72,39 @@ cột Đang làm (PR nháp ở cuối cột Tạm dừng) với nút **Tạo th�
 - Suy ra: có PR nào đang mở (kể cả nháp) → `dang`; mọi PR đã merge → `xong` (ngày xong là giờ merge muộn nhất); còn lại
   (PR đóng không merge, PR chưa thấy) → không đổi.
 - Kéo tay sang `xong` thì ngày xong là lúc kéo; kéo ra khỏi `xong` thì xóa ngày xong.
-- Hỏi GitHub hỏng thì đầu màn thay giờ hỏi bằng câu thường: hết lượt (403/429) "GitHub tạm hết lượt hỏi, máy tự hỏi lại sau
-  HH:MM" theo giờ GitHub đặt lại lượt (chưa tới giờ đó thì không hỏi); lỗi khác báo mã lỗi hoặc chưa tới được. Thẻ vẫn xem, sửa
+- Hỏi GitHub hỏng thì đầu màn thay giờ cập nhật bằng câu thường, không chữ GitHub: hết lượt (403/429) "Tạm chưa cập nhật được
+  tiến độ, máy tự thử lại lúc HH:MM" theo giờ GitHub đặt lại lượt (chưa tới giờ đó thì không hỏi); lỗi khác "Tạm chưa cập nhật
+  được tiến độ (lỗi NNN), …" hoặc "Chưa kết nối được để cập nhật tiến độ, …". Thẻ vẫn xem, sửa
   được; chỉ việc tự chạy theo PR bị chậm. GitHub không token cho 60 lượt/giờ cho cả địa chỉ IP, dùng chung với Nhật ký;
   có `WEBDEBIT_GITHUB_TOKEN_FILE` (file chỉ chủ đọc được) thì gửi `Authorization: Bearer`, 5.000 lượt/giờ.
 - Mỗi thay đổi ghi vào lịch sử thẻ: lúc, login, câu ngắn; giữ 20 dòng gần nhất.
+
+## Máy tự thêm việc (người dùng chốt 3/12/2026 chiều: "Đang làm + đã lên từ 3/12")
+
+Code: `web/v7_theo_doi_tu_them.py` (lớp trộn vào `Board`), chạy trong mỗi nhịp 5 phút sau khi đọc PR đang mở.
+
+- PR chưa gắn việc nào và không thuộc mẫu `NOISE` của Nhật ký: PR đang mở → thẻ ở **Đang làm** (PR nháp → **Tạm dừng**); PR đã
+  merge mà Nhật ký đếm là việc, merge từ ngày mở bảng `AUTO_SINCE = 2026-12-03` → thẻ ở **Đã lên web**, ngày xong là giờ merge.
+  Việc trước ngày đó xem ở Nhật ký. Thẻ ghi lịch sử "Máy: Thêm vào <cột> theo PR", rồi chạy theo PR như mọi thẻ.
+- Mảng: luật `lane_of` của Nhật ký trên tên PR. Tên tạm: tên PR bỏ mã trong ngoặc ("(GHI-CAU-BAO-01)", "(#739)").
+- Tên lời thường: cùng key Claude với Nhật ký (`v7_ai_explain._key`, model mặc định Haiku 5.5), mỗi nhịp tối đa 20 thẻ; Claude
+  trả tên ≤ khoảng 12 chữ, không số PR, mã, chữ kỹ thuật, không tên khách, số tiền, container, biển số; được chọn lại mảng.
+  Không có key thì giữ tên tạm; lượt hỏi hỏng thì thẻ đó đợi 30 phút rồi hỏi lại. Người sửa tên thẻ thì máy không viết lại nữa.
+- Gộp: thêm hoặc sửa một việc gắn PR (người trên màn, Claude qua `the_viec.py`) thì thẻ máy thêm chỉ chứa các PR đó tự bỏ.
+- Xóa việc có PR thì các PR đó vào danh sách `dismissed` (giữ 500 số gần nhất): máy không thêm lại.
+- Thẻ máy thêm vẫn tính trong giới hạn 500 thẻ; đầy thì máy thôi thêm.
 - Không có đường ghi tiền, không đọc DB.
 
 ## Tiêu chí nghiệm thu
 
 - `tests/test_v7_theo_doi.py`: thêm/sửa/kéo/xóa và kiểm dữ liệu; tự chuyển khi PR mở rồi merge; kéo tay không bị kéo ngược
-  khi PR chưa đổi; PR nháp chưa có thẻ nằm ở `open_prs` với `draft`; ETag 304 không đổi gì; route GET/POST và trang được
+  khi PR chưa đổi; máy thêm thẻ cho PR chưa có việc (bỏ PR bot, PR nhật ký triển khai, PR merge trước 3/12), nháp vào Tạm
+  dừng; thẻ máy thêm tự bỏ khi PR được gắn vào việc khác; xóa thì không thêm lại; Claude viết lại tên trừ thẻ người đã đổi
+  tên; thêm việc không chọn mảng thì máy xếp mảng; ETag 304 không đổi gì, không thêm trùng; route GET/POST và trang được
   phục vụ; người không phải quản lý bị 403.
 - `preview/test-theo-doi-browser.js` (API giả): dải Cần sếp quyết chỉ hiện khi có thẻ; 4 cột đúng số; thêm thẻ gửi POST đúng
-  thân; kéo thẻ sang cột gửi `move`; PR chưa có thẻ có nút Tạo thẻ điền sẵn; việc xong cũ ẩn sau nút; thẻ Theo dõi việc sáng
-  trong dải Quản trị; không cuộn ngang ở 1280 và 390.
+  thân; kéo thẻ sang cột gửi `move`; số PR không lên mặt thẻ mà ở hộp sửa; mỗi cột một nền màu; việc xong cũ ẩn sau nút; thẻ Theo dõi việc sáng
+  trong dải Quản trị; không cuộn ngang ở 1280 và 390; thẻ có số ngày ở cột, số PR không kèm chữ trạng thái; Đã lên web có
+  dòng nhóm theo ngày; ở 1280×560 trang không cuộn dọc, cột dài cuộn trong cột, đầu cột dính.
 - Trên `hao` sau triển khai: `GET /api/v7/admin/viec` trả 200, `theo-doi.json` được tạo sau lệnh ghi đầu tiên, thẻ có PR
   đang mở hiện ở Đang làm.

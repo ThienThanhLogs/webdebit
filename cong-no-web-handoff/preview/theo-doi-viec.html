@@ -23,14 +23,14 @@
     </div>
     <div id="error" role="alert" hidden></div>
     <section class="td-quyet" id="quyet" data-col="quyet" aria-labelledby="quyet-title" hidden>
-      <h2 id="quyet-title">Cần sếp quyết <span class="td-count" id="quyet-count"></span></h2>
+      <h2 id="quyet-title"><svg class="td-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.6v4M8 11.2v.2"/></svg>Cần sếp quyết <span class="td-count" id="quyet-count"></span></h2>
       <div class="td-quyet-list" id="quyet-list"></div>
     </section>
     <div class="td-board" id="board">
-      <section class="td-col" data-col="sap" aria-labelledby="h-sap"><h2 id="h-sap">Sắp làm <span class="td-count"></span></h2><div class="td-list"></div></section>
-      <section class="td-col" data-col="dang" aria-labelledby="h-dang"><h2 id="h-dang">Đang làm <span class="td-count"></span></h2><div class="td-list"></div></section>
-      <section class="td-col" data-col="dung" aria-labelledby="h-dung"><h2 id="h-dung">Tạm dừng <span class="td-count"></span></h2><div class="td-list"></div></section>
-      <section class="td-col" data-col="xong" aria-labelledby="h-xong"><h2 id="h-xong">Đã lên web <span class="td-count"></span></h2><div class="td-list"></div>
+      <section class="td-col" data-col="sap" aria-labelledby="h-sap"><h2 id="h-sap"><svg class="td-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke-dasharray="2.4 2.2"/></svg>Sắp làm <span class="td-count"></span></h2><div class="td-list"></div></section>
+      <section class="td-col" data-col="dang" aria-labelledby="h-dang"><h2 id="h-dang"><svg class="td-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path class="fill" d="M8 3.6a4.4 4.4 0 0 1 0 8.8z"/></svg>Đang làm <span class="td-count"></span></h2><div class="td-list"></div></section>
+      <section class="td-col" data-col="dung" aria-labelledby="h-dung"><h2 id="h-dung"><svg class="td-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M6.4 5.8v4.4M9.6 5.8v4.4"/></svg>Tạm dừng <span class="td-count"></span></h2><div class="td-list"></div></section>
+      <section class="td-col" data-col="xong" aria-labelledby="h-xong"><h2 id="h-xong"><svg class="td-ico" viewBox="0 0 16 16" aria-hidden="true"><circle class="fill" cx="8" cy="8" r="7"/><path class="tick" d="M5 8.3l2 2 4-4.3"/></svg>Đã lên web <span class="td-count"></span></h2><div class="td-list"></div>
         <a class="td-link" href="/nhat-ky-cong-viec.html">Mọi việc đã làm theo ngày: Nhật ký →</a></section>
     </div>
   </main>
@@ -51,7 +51,7 @@
             <input id="f-prs" type="text" inputmode="numeric" autocomplete="off" placeholder="758, 760" aria-describedby="f-prs-hint">
           </label>
         </div>
-        <p class="td-hint" id="f-prs-hint">Có số PR thì thẻ tự chạy: PR mở → Đang làm, PR merge → Đã lên web.</p>
+        <p class="td-hint" id="f-prs-hint">Số thay đổi phần mềm của việc. Có số thì thẻ tự đi theo: đang làm → Đang làm, lên web xong → Đã lên web.</p>
         <label class="nd-field"><span>Ghi chú <span class="nd-optional">(không bắt buộc)</span></span>
           <textarea id="f-note" rows="3" maxlength="2000"></textarea>
         </label>

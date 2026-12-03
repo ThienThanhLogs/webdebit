@@ -2,59 +2,90 @@
 'use strict';
 // THEO-DOI-01 (specs/theo-doi-01.md): màn Theo dõi việc, bảng cột (chọn A, 3/12/2026). Đọc GET /api/v7/admin/viec, ghi POST
 // cùng đường (add | edit | move | delete). Thẻ có số PR do máy chủ tự chuyển cột theo PR; màn chỉ vẽ lại. Đọc lại mỗi 60 giây
-// khi tab đang mở và khi tab quay lại. PR đang mở chưa có thẻ hiện cuối cột Đang làm (nháp: Tạm dừng) với nút Tạo thẻ.
+// khi tab đang mở và khi tab quay lại. PR chưa có việc thì máy chủ tự thêm thẻ (v7_theo_doi_tu_them.py), màn không còn khối
+// "PR chưa có thẻ". Mặt thẻ không có chữ kỹ thuật (số PR, GitHub): chỉ tên, mảng, số ngày ở cột; số PR nằm trong hộp sửa.
 const API = '/api/v7/admin/viec';
 const COLS = { quyet: 'Cần sếp quyết', sap: 'Sắp làm', dang: 'Đang làm', dung: 'Tạm dừng', xong: 'Đã lên web' };
-// Sáu mảng và màu trùng Nhật ký (nhat-ky-cong-viec-ui.js) để hai màn khớp nhau.
-const LANES = [['so-khach', 'Sổ khách'], ['quan-ly', 'Màn quản lý'], ['may', 'Máy tự làm'], ['gia', 'Giá & debit note'],
-  ['an-toan', 'An toàn & nền tảng'], ['doi-xe', 'Đội xe']];
+// Sáu mảng, tên và màu trùng Nhật ký (nhat-ky-cong-viec-ui.js) để hai màn khớp nhau; tên nói theo lời người dùng (3/12/2026).
+const LANES = [['so-khach', 'Sổ khách'], ['quan-ly', 'Báo cáo & theo dõi'], ['may', 'Tự động hóa'], ['gia', 'Giá & debit note'],
+  ['an-toan', 'Ổn định & bảo mật'], ['doi-xe', 'Đội xe']];
 const LANE = Object.fromEntries(LANES.map(([id, name], i) => [id, { name, color: `var(--l${i + 1})` }]));
-const PR_TEXT = { open: 'đang mở', draft: 'nháp', merged: 'đã merge', unknown: 'chưa thấy' };
-const RECENT_DAYS = 14, POLL_MS = 60000;
+// Việc nằm Đang làm từ OLD_DAYS ngày trở lên thì số ngày đổi màu cảnh báo (như chấm "số ngày ở cột" của Jira).
+const RECENT_DAYS = 14, POLL_MS = 60000, OLD_DAYS = 7;
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const button = (cls, text) => { const b = el('button', cls, text); b.type = 'button'; return b; };
 const pad = n => String(n).padStart(2, '0');
+// Ngày "YYYY-MM-DD" theo giờ Việt Nam (DATE-01): "hôm nay", "hôm qua", số ngày ở cột không theo múi giờ của máy xem.
+const vnDay = ms => CongNoFormat.vnDay(ms);
+const dayGap = (from, to) => Math.round((Date.parse(vnDay(to)) - Date.parse(vnDay(from))) / 864e5);
 const dm = stamp => `${stamp.slice(8, 10)}/${stamp.slice(5, 7)}`;   // "YYYY-MM-DD HH:MM" → dd/mm
 const when = sec => { const d = new Date(sec * 1000); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const recent = card => !card.done_at || (Date.now() - new Date(card.done_at.replace(' ', 'T')).getTime()) / 864e5 <= RECENT_DAYS;
+const NOTE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10M3 8h10M3 12.5h6"/></svg>';
 let DATA = null, editing = null, showOld = false, dragging = null, flashTimer = 0;
 
+// Lúc thẻ vào cột hiện tại: dòng lịch sử "Thêm vào …"/"Chuyển sang …" gần nhất (máy chủ ghi cả lượt tự chuyển theo PR);
+// lịch sử chỉ giữ 20 dòng nên không thấy thì lấy lúc tạo thẻ.
+function since(card) {
+  const entry = card.log.slice().reverse().find(([, , text]) => /^(Thêm vào|Chuyển sang) /.test(text));
+  return entry ? entry[0] : card.created;
+}
+
+// Số ngày lịch (giờ Việt Nam) từ lúc vào cột tới hôm nay: vào chiều qua là "1 ngày", không phải "hôm nay".
+function ageNode(card) {
+  const at = since(card), days = Math.max(0, dayGap(at * 1000, Date.now()));
+  const node = el('span', card.col === 'dang' && days >= OLD_DAYS ? 'td-age old' : 'td-age', days ? `${days} ngày` : 'hôm nay');
+  node.title = `Ở cột này từ ${when(at)}`;
+  return node;
+}
+
 function cardNode(card) {
-  const node = button('td-card');
+  const node = button(card.col === 'xong' ? 'td-card td-done' : 'td-card');
   node.draggable = true;
   node.dataset.id = card.id;
+  node.title = card.title;   // tên dài bị cắt ở dòng thứ hai: rê chuột thấy đủ
   node.append(el('span', 'td-card-title', card.title));
   const meta = el('span', 'td-meta');
   const lane = LANE[card.lane];
   if (lane) {
-    const tag = el('span', 'td-lane'), dot = el('span', 'td-dot');
-    dot.style.background = lane.color;
-    tag.append(dot, lane.name);
+    const tag = el('span', 'td-lane', lane.name);   // nhãn màu của mảng: nền nhạt, chữ đậm cùng màu
+    tag.style.setProperty('--lane', lane.color);
     meta.append(tag);
   }
-  for (const pr of card.prs) meta.append(el('span', `td-pr ${pr.state}`, `#${pr.n} ${PR_TEXT[pr.state] || ''}`));
-  if (card.col === 'xong' && card.done_at) meta.append(el('span', null, `xong ${dm(card.done_at)}`));
-  if (card.note) meta.append(el('span', 'td-note', 'có ghi chú'));
+  if (card.col !== 'xong') meta.append(ageNode(card));
+  if (card.note) {
+    const mark = el('span', 'td-note-mark');
+    mark.innerHTML = NOTE_ICON;
+    mark.title = 'Có ghi chú';
+    mark.setAttribute('role', 'img');
+    mark.setAttribute('aria-label', 'Có ghi chú');
+    meta.append(mark);
+  }
   if (meta.childNodes.length) node.append(meta);
   return node;
 }
 
-function githubBlock(col) {
-  const prs = DATA.open_prs.filter(pr => (col === 'dang' && !pr.draft) || (col === 'dung' && pr.draft));
-  if (!prs.length) return null;
-  const box = el('div', 'td-gh');
-  box.append(el('h3', null, 'Trên GitHub, chưa có thẻ'));
-  for (const pr of prs) {
-    const row = el('div', 'td-gh-row'), make = button('nd-btn', 'Tạo thẻ');
-    const text = el('span', null, `#${pr.n} ${pr.t}`);
-    text.title = pr.t;
-    make.dataset.pr = pr.n;
-    row.append(text, make);
-    box.append(row);
+// Đã lên web xếp theo ngày xong, có dòng nhóm "Hôm nay", "Hôm qua", rồi dd/mm.
+function dayLabel(stamp) {
+  if (!stamp) return 'Chưa rõ ngày';
+  const day = stamp.slice(0, 10);
+  if (day === vnDay(Date.now())) return 'Hôm nay';
+  if (day === vnDay(Date.now() - 864e5)) return 'Hôm qua';
+  return dm(stamp);
+}
+
+function doneNodes(cards) {
+  const nodes = [];
+  let last = null;
+  for (const card of cards) {
+    const label = dayLabel(card.done_at);
+    if (label !== last) nodes.push(el('h3', 'td-day', label));
+    last = label;
+    nodes.push(cardNode(card));
   }
-  return box;
+  return nodes;
 }
 
 function render() {
@@ -68,7 +99,7 @@ function render() {
     const col = section.dataset.col, list = of(col);
     if (col === 'xong') list.sort((a, b) => (b.done_at || '').localeCompare(a.done_at || ''));
     const shown = col === 'xong' && !showOld ? list.filter(recent) : list;
-    const nodes = shown.map(cardNode);
+    const nodes = col === 'xong' ? doneNodes(shown) : shown.map(cardNode);
     if (!list.length) nodes.push(el('p', 'td-empty', col === 'xong' ? `Chưa có việc lên web trong ${RECENT_DAYS} ngày` : 'Chưa có việc'));
     if (col === 'xong' && (showOld || shown.length < list.length)) {
       const more = button('td-more', showOld ? 'Chỉ hiện 14 ngày gần nhất' : `Xem ${list.length - shown.length} việc cũ hơn`);
@@ -77,12 +108,12 @@ function render() {
     }
     section.querySelector('.td-count').textContent = list.length;
     section.querySelector('.td-list').replaceChildren(...nodes);
-    section.querySelector('.td-gh')?.remove();
-    const gh = githubBlock(col);
-    if (gh) section.querySelector('.td-list').after(gh);
   }
+  // checked_at "dd/mm/yyyy HH:MM" giờ Việt Nam: hôm nay thì chỉ giờ.
+  const at = DATA.checked_at || '', today = vnDay(Date.now());
+  const sameDay = at.slice(0, 10) === `${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(0, 4)}`;
   const checked = $('checked');
-  checked.textContent = DATA.error || (DATA.checked_at ? `GitHub lúc ${DATA.checked_at}` : 'Chưa hỏi GitHub');
+  checked.textContent = DATA.error || (at ? `Cập nhật ${sameDay ? at.slice(11) : at.slice(0, 5) + ' ' + at.slice(11)}` : 'Chưa cập nhật tiến độ');
   checked.className = DATA.error ? 'sheet-error' : '';
 }
 
@@ -119,15 +150,15 @@ $('f-col').append(...Object.entries(COLS).map(([id, name]) => {
   label.append(input, name);
   return label;
 }));
-$('f-lane').append(new Option('Chưa chọn', ''), ...LANES.map(([id, name]) => new Option(name, id)));
+$('f-lane').append(new Option('Để máy tự xếp', ''), ...LANES.map(([id, name]) => new Option(name, id)));
 
-function openDialog(card, preset = {}) {
+function openDialog(card) {
   editing = card ? card.id : null;
   $('card-title').textContent = card ? 'Sửa việc' : 'Việc mới';
-  $('f-title').value = card ? card.title : preset.title || '';
-  $('card-form').elements.namedItem('col').value = card ? card.col : preset.col || 'sap';
+  $('f-title').value = card ? card.title : '';
+  $('card-form').elements.namedItem('col').value = card ? card.col : 'sap';
   $('f-lane').value = card ? card.lane : '';
-  $('f-prs').value = (card ? card.prs.map(pr => pr.n) : preset.prs || []).join(', ');
+  $('f-prs').value = (card ? card.prs.map(pr => pr.n) : []).join(', ');
   $('f-note').value = card ? card.note : '';
   $('f-error').hidden = true;
   $('f-delete').hidden = !card;
@@ -192,12 +223,8 @@ $('card-dialog').addEventListener('click', event => {
 // ---------- bấm trên bảng ----------
 document.querySelector('main').addEventListener('click', event => {
   const card = event.target.closest('.td-card');
-  const make = event.target.closest('[data-pr]');
   if (card) openDialog(DATA.cards.find(c => c.id === card.dataset.id));
-  else if (make) {
-    const pr = DATA.open_prs.find(p => String(p.n) === make.dataset.pr);
-    openDialog(null, { title: pr.t, prs: [pr.n], col: pr.draft ? 'dung' : 'dang' });
-  } else if (event.target.closest('[data-act="old"]')) { showOld = !showOld; render(); }
+  else if (event.target.closest('[data-act="old"]')) { showOld = !showOld; render(); }
 });
 $('add-open').addEventListener('click', () => openDialog(null));
 

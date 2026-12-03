@@ -4,6 +4,7 @@ Thẻ lưu ở `WEBDEBIT_NHAT_KY_DIR/theo-doi.json` (thư mục Nhật ký đã 
 tiền. Claude gõ thẻ qua `tools/the_viec.py`; quản lý thêm, sửa, kéo trên màn. Luồng nền mỗi 5 phút đọc PR đang mở từ GitHub
 (ETag, 304 không tốn lượt); PR đã merge lấy từ bộ nhớ Nhật ký. Thẻ có PR tự sang Đang làm khi PR mở và Đã lên web khi mọi PR
 đã merge, chỉ khi trạng thái suy ra từ PR ĐỔI so với lần trước (`auto`), nên người kéo tay không bị máy kéo ngược.
+PR chưa gắn việc nào thì máy tự thêm thẻ và xếp mảng, Claude viết lại tên bằng lời thường (`v7_theo_doi_tu_them`).
 """
 
 from __future__ import annotations
@@ -19,8 +20,10 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
+import v7_ai_explain
 import v7_nhat_ky as nk
 from v7_api_validate import ApiError, bad
+from v7_theo_doi_tu_them import AutoCards
 
 FILE = "theo-doi.json"
 COLS = {"quyet": "Cần sếp quyết", "sap": "Sắp làm", "dang": "Đang làm", "dung": "Tạm dừng", "xong": "Đã lên web"}
@@ -68,12 +71,21 @@ def _journal_merged() -> dict[int, str | None]:
     return merged
 
 
-class Board:
-    _get = nk.Journal._get      # cùng cách hỏi GitHub (header, 304, hết lượt) với Nhật ký; chỉ dùng opener và next_allowed
+def _journal_done() -> dict[int, dict]:
+    """PR đã merge mà Nhật ký đếm là việc: số → tên PR, giờ merge (để máy thêm thẻ Đã lên web)."""
+    journal = nk.journal()
+    with journal.lock:
+        return {int(n): {"t": p["t"], "m": p["m"]} for n, p in journal.state["prs"].items() if p.get("m")}
 
-    def __init__(self, directory: str | None = None, *, opener=urlopen, clock=time.time, merged=_journal_merged):
+
+class Board(AutoCards):
+    _get = nk.Journal._get      # cùng cách hỏi GitHub (header, 304, hết lượt) với Nhật ký; chỉ dùng opener và next_allowed
+    max_title = MAX_TITLE
+
+    def __init__(self, directory: str | None = None, *, opener=urlopen, clock=time.time, merged=_journal_merged, done=_journal_done,
+                 key=v7_ai_explain._key):
         self.path = Path(directory or os.getenv("WEBDEBIT_NHAT_KY_DIR", nk.DEFAULT_DIR)) / FILE
-        self.opener, self.clock, self.merged = opener, clock, merged
+        self.opener, self.clock, self.merged, self.done, self.key = opener, clock, merged, done, key
         self.lock = threading.Lock()
         self.wake = threading.Event()
         self.next_allowed = 0
@@ -141,13 +153,13 @@ class Board:
                 card["updated"] = int(self.clock())
 
     def sync(self) -> None:
-        """Một nhịp: đọc PR đang mở (ETag), rồi cho thẻ chạy theo trạng thái PR."""
+        """Một nhịp: đọc PR đang mở (ETag), thêm thẻ cho PR chưa có việc, cho thẻ chạy theo PR, rồi viết lại tên thẻ máy thêm."""
         if self.clock() < self.next_allowed:
             return
         with self.lock:
             etag = self.state.get("etag")
         status, new_etag, listing = self._get(f"{nk.API}/pulls?state=open&per_page=100", etag)
-        merged = self.merged()
+        merged, done = self.merged(), self.done()
         with self.lock:
             if status != 304 and isinstance(listing, list):
                 self.state["open"] = {str(p["number"]): {"t": " ".join(str(p.get("title", "")).split())[:200], "draft": bool(p.get("draft"))}
@@ -155,8 +167,10 @@ class Board:
                 self.state["etag"] = new_etag
             self.state["checked_at"] = datetime.fromtimestamp(self.clock(), nk.VN).strftime("%d/%m/%Y %H:%M")
             self.state.pop("error", None)
+            self._auto_add(merged, done, MAX_CARDS, COLS)
             self._follow_prs(merged)
             self._save()
+        self.rewrite_titles()
 
     # ---------- lệnh ghi từ màn và từ tools/the_viec.py ----------
     def apply(self, actor: str, body, namer=str) -> dict:
@@ -173,17 +187,21 @@ class Board:
                 derived = self._derive(prs, merged)
                 col = _col(body["col"]) if "col" in body else derived or "sap"
                 done_at = (self._merged_at(prs, merged) if derived == "xong" else None) or self._stamp()
-                card = {"id": f"v{self.state['seq'] + 1}", "title": _title(body.get("title")), "note": _note(body.get("note", "")),
-                        "col": col, "lane": _lane(body.get("lane", "")), "prs": prs, "auto": derived,
+                title = _title(body.get("title"))
+                # Không chọn mảng thì máy xếp theo cùng luật với Nhật ký.
+                card = {"id": f"v{self.state['seq'] + 1}", "title": title, "note": _note(body.get("note", "")),
+                        "col": col, "lane": _lane(body.get("lane", "")) or nk.lane_of(title), "prs": prs, "auto": derived,
                         "created": now, "updated": now, "done_at": done_at if col == "xong" else None, "log": []}
                 self.state["seq"] += 1
                 self._log(card, actor, f"Thêm vào {COLS[col]}")
                 cards[card["id"]] = card
+                self._absorb(card)
             else:
                 card = cards.get(body.get("id")) if isinstance(body.get("id"), str) else None
                 if card is None:
                     raise ApiError(404, "CARD_NOT_FOUND", "Không thấy việc này, có thể người khác vừa xóa. Tải lại trang.")
                 if op == "delete":
+                    self._dismiss(card)
                     del cards[card["id"]]
                 elif op == "move":
                     self._move(card, _col(body.get("col")), actor)
@@ -205,6 +223,10 @@ class Board:
                 changed.append(label)
         if changed:
             self._log(card, actor, "Sửa " + ", ".join(changed))
+            if "tên" in changed:
+                card["plain"] = True      # người đã đặt tên: máy không viết lại nữa
+            if "PR" in changed:
+                self._absorb(card)
         if col != card["col"]:
             # Người chọn cột khác: theo người; PR đổi lần sau thẻ mới chạy tiếp.
             card["auto"] = self._derive(card["prs"], merged)
@@ -223,13 +245,10 @@ class Board:
             return "merged" if n in merged else "unknown"
 
         cards = sorted(self.state["cards"].values(), key=lambda c: c["created"])
-        linked = {n for card in cards for n in card["prs"]}
         return {
             "cards": [{**{k: card[k] for k in ("id", "title", "note", "col", "lane", "created", "updated", "done_at")},
                        "prs": [{"n": n, "state": pr_state(n)} for n in card["prs"]],
                        "log": [[at, namer(who) if who else "Máy", text] for at, who, text in card.get("log") or []]} for card in cards],
-            "open_prs": [{"n": int(n), "t": p["t"], "draft": p["draft"]} for n, p in sorted(opened.items(), key=lambda kv: -int(kv[0]))
-                         if int(n) not in linked and not nk.NOISE.search(p["t"])],
             "checked_at": self.state.get("checked_at"), "error": self.state.get("error"),
         }
 
@@ -243,10 +262,10 @@ class Board:
         """Câu cho sếp đọc ở đầu màn khi lượt hỏi GitHub hỏng (thẻ vẫn xem, sửa được; chỉ việc tự chạy theo PR bị chậm)."""
         if isinstance(exc, HTTPError) and exc.code in (403, 429) and self.next_allowed > self.clock():
             at = datetime.fromtimestamp(self.next_allowed, nk.VN).strftime("%H:%M")
-            return f"GitHub tạm hết lượt hỏi, máy tự hỏi lại sau {at}"
+            return f"Tạm chưa cập nhật được tiến độ, máy tự thử lại lúc {at}"
         if isinstance(exc, HTTPError):
-            return f"GitHub trả lỗi {exc.code}, máy tự hỏi lại sau 5 phút"
-        return "Chưa tới được GitHub, máy tự hỏi lại sau 5 phút"
+            return f"Tạm chưa cập nhật được tiến độ (lỗi {exc.code}), máy tự thử lại sau 5 phút"
+        return "Chưa kết nối được để cập nhật tiến độ, máy tự thử lại sau 5 phút"
 
     def run_forever(self) -> None:
         while True:

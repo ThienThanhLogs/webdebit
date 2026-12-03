@@ -53,9 +53,11 @@ class BoardTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         self.net, self.merged, self.now = FakeGitHub(), {}, [1_796_263_200]   # 3/12/2026 09:00 giờ VN
+        self.done, self.key = {}, None
 
     def board(self):
-        return td.Board(self.dir.name, opener=self.net, clock=lambda: self.now[0], merged=lambda: dict(self.merged))
+        return td.Board(self.dir.name, opener=self.net, clock=lambda: self.now[0], merged=lambda: dict(self.merged),
+                        done=lambda: dict(self.done), key=lambda: self.key)
 
     def add(self, board, **body):
         return board.apply("an@x", {"op": "add", "title": "Báo cáo tháng: link sang trang Khách", **body})
@@ -155,34 +157,91 @@ class BoardTest(unittest.TestCase):
         card = self.card(board.view(), cid)
         self.assertEqual((card["col"], card["prs"]), ("dung", [{"n": 639, "state": "draft"}]))
 
-    def test_unlinked_open_prs_listed_without_bot_bumps(self):
-        self.net.listing = [pr(764, "Nhật ký, Theo dõi việc: 403"), pr(763, "Nhật ký: X lên hao"), pr(758, "Báo cáo tháng"),
+    def test_machine_adds_cards_for_prs_without_one(self):
+        self.net.listing = [pr(764, "Nhật ký, Theo dõi việc: 403"), pr(763, "Nhật ký: X lên hao"), pr(758, "Báo cáo tháng: link (BAO-CAO-02)"),
                             pr(720, "Bump anthropic from 2.12.0 to 2.14.0"), pr(632, "Thu chi tự sinh", draft=True), pr(649)]
+        self.done = {700: {"t": "Giá: bảng giá theo tuyến", "m": "2026-12-02 10:00"},
+                     770: {"t": "Đội xe: chi phí dầu (sửa #765)", "m": "2026-12-03 08:10"}}
+        board = self.board()
+        self.add(board, prs=[649])
+        board.sync()
+        made = {c["prs"][0]["n"]: c for c in board.view()["cards"] if c["prs"] and c["prs"][0]["n"] != 649}
+        # PR bot nâng thư viện, PR ghi nhật ký triển khai, PR đã có việc, PR merge trước ngày mở bảng: không thêm
+        self.assertEqual(sorted(made), [632, 758, 764, 770])
+        self.assertEqual({n: (c["col"], c["lane"], c["title"]) for n, c in made.items()}, {
+            632: ("dung", "so-khach", "Thu chi tự sinh"), 758: ("dang", "quan-ly", "Báo cáo tháng: link"),
+            764: ("dang", "quan-ly", "Nhật ký, Theo dõi việc: 403"), 770: ("xong", "doi-xe", "Đội xe: chi phí dầu")})
+        self.assertEqual(made[770]["done_at"], "2026-12-03 08:10")
+        self.assertEqual(made[758]["log"][-1][1:], ["Máy", "Thêm vào Đang làm theo PR"])
+        self.assertNotIn("open_prs", board.view())
+        calls, count = self.net.calls, len(board.view()["cards"])
+        board.sync()   # không đổi gì: GitHub trả 304, không thêm trùng
+        self.assertEqual((self.net.calls, len(board.view()["cards"])), (calls + 1, count))
+        self.assertIsNotNone(board.view()["checked_at"])
+
+    def test_machine_card_gives_way_to_person_and_stays_deleted(self):
+        self.net.listing = [pr(780, "Sổ khách: ô ghi chú"), pr(781, "Đội xe: dầu")]
         board = self.board()
         board.sync()
-        self.add(board, prs=[649])
-        self.assertEqual(board.view()["open_prs"], [{"n": 764, "t": "Nhật ký, Theo dõi việc: 403", "draft": False},
-                                                    {"n": 758, "t": "Báo cáo tháng", "draft": False}, {"n": 632, "t": "Thu chi tự sinh", "draft": True}])
-        calls = self.net.calls
-        board.sync()   # không đổi gì: GitHub trả 304
-        self.assertEqual((self.net.calls, len(board.view()["open_prs"])), (calls + 1, 3))
-        self.assertIsNotNone(board.view()["checked_at"])
+        self.assertEqual({c["title"] for c in board.view()["cards"]}, {"Sổ khách: ô ghi chú", "Đội xe: dầu"})
+        # Claude thêm việc gắn PR 780: thẻ máy thêm cho 780 tự bỏ
+        mine = self.add(board, title="Sổ khách gọn hơn", prs=[780])["id"]
+        self.assertEqual([c["id"] for c in board.view()["cards"] if any(p["n"] == 780 for p in c["prs"])], [mine])
+        # Gắn PR 781 vào một việc có sẵn bằng lệnh sửa: thẻ máy thêm cho 781 cũng bỏ
+        other = self.add(board, title="Đội xe đợt 3")["id"]
+        board.apply("an@x", {"op": "edit", "id": other, "prs": [781]})
+        self.assertEqual(sorted(c["id"] for c in board.view()["cards"]), sorted([mine, other]))
+        # Người xóa việc có PR: máy không thêm lại PR đó
+        board.apply("an@x", {"op": "delete", "id": mine})
+        board.sync()
+        self.assertEqual([c["id"] for c in board.view()["cards"]], [other])
+
+    def test_claude_rewrites_machine_titles_unless_person_renamed(self):
+        self.net.listing = [pr(790, "Sổ khách: ghi về log API câu báo chặn thao tác (GHI-CAU-BAO-01)"), pr(791, "CI: chia test")]
+        board = self.board()
+        board.sync()   # chưa có key: giữ tên tạm, không hỏi Claude
+        self.assertEqual(self.net.calls, 1)
+        first, second = (c["id"] for c in board.view()["cards"])
+        board.apply("sep@x", {"op": "edit", "id": second, "title": "Máy kiểm nhanh hơn"})
+        asked = []
+
+        def opener(request, timeout):
+            if "anthropic" not in request.full_url:
+                return self.net(request, timeout)
+            asked.append(json.loads(request.data)["messages"][0]["content"])
+            text = json.dumps({first: ["quan-ly", "Sổ khách: báo rõ vì sao bị chặn"], "v9": ["gia", "bỏ qua"]})
+            return Response({"content": [{"type": "text", "text": text}]})
+
+        board.opener, self.key = opener, "khoa-thu"
+        board.sync()
+        self.assertEqual(asked, [f"{first} | so-khach | Sổ khách: ghi về log API câu báo chặn thao tác (GHI-CAU-BAO-01)"])
+        cards = {c["id"]: c for c in board.view()["cards"]}
+        self.assertEqual((cards[first]["title"], cards[first]["lane"]), ("Sổ khách: báo rõ vì sao bị chặn", "quan-ly"))
+        self.assertEqual(cards[second]["title"], "Máy kiểm nhanh hơn")
+        board.sync()   # đã có tên lời thường: không hỏi lại
+        self.assertEqual(len(asked), 1)
+
+    def test_add_without_lane_is_sorted_by_journal_rules(self):
+        board = self.board()
+        view = self.add(board, title="Đội xe: điều độ đợt 3")
+        self.assertEqual(self.card(view, view["id"])["lane"], "doi-xe")
 
     def test_github_errors_read_as_plain_sentences(self):
         reset = self.now[0] + 1800   # 09:30 giờ VN
         limited = HTTPError("u", 403, "rate", {"X-RateLimit-Reset": str(reset), "X-RateLimit-Remaining": "0"}, None)
         self.addCleanup(limited.close)
-        board = td.Board(self.dir.name, opener=Mock(side_effect=limited), clock=lambda: self.now[0], merged=dict)
+        board = td.Board(self.dir.name, opener=Mock(side_effect=limited), clock=lambda: self.now[0], merged=dict, done=dict,
+                         key=lambda: None)
         with self.assertRaises(HTTPError) as caught:
             board.sync()
-        self.assertEqual(board._why(caught.exception), "GitHub tạm hết lượt hỏi, máy tự hỏi lại sau 09:30")
+        self.assertEqual(board._why(caught.exception), "Tạm chưa cập nhật được tiến độ, máy tự thử lại lúc 09:30")
         self.assertEqual(board.next_allowed, reset)
         board.sync()   # chưa tới giờ đặt lại lượt: không hỏi GitHub nữa
         self.assertEqual(board.opener.call_count, 1)
         broken = HTTPError("u", 502, "bad", {}, None)
         self.addCleanup(broken.close)
-        self.assertEqual(board._why(broken), "GitHub trả lỗi 502, máy tự hỏi lại sau 5 phút")
-        self.assertEqual(board._why(TimeoutError()), "Chưa tới được GitHub, máy tự hỏi lại sau 5 phút")
+        self.assertEqual(board._why(broken), "Tạm chưa cập nhật được tiến độ (lỗi 502), máy tự thử lại sau 5 phút")
+        self.assertEqual(board._why(TimeoutError()), "Chưa kết nối được để cập nhật tiến độ, máy tự thử lại sau 5 phút")
 
     def test_route_get_post_and_admin_only(self):
         board = self.board()
