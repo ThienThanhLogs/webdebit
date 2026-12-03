@@ -1,7 +1,7 @@
 """NHAT-KY-01: trang Nhật ký công việc — việc đã đưa lên hệ thống, đọc từ các PR đã merge của repo (public).
 
-Một luồng nền trong tiến trình API, mỗi 5 phút hỏi GitHub danh sách PR mới merge (không cần token; dùng ETag nên
-lần không có gì mới không tốn lượt), lấy thêm số dòng/số file của PR mới, xếp vào 6 mảng theo từ khóa trong tên,
+Một luồng nền trong tiến trình API, mỗi 5 phút hỏi GitHub danh sách PR mới merge (dùng ETag; có token chỉ đọc thì lượt
+304 không tính, xem `github_token`), lấy thêm số dòng/số file của PR mới, xếp vào 6 mảng theo từ khóa trong tên,
 bỏ PR không phải việc (nhật ký triển khai, bot nâng thư viện). Ngày nào có PR mới thì nhờ Claude (key có sẵn trên
 máy chủ, `v7_ai_explain._key`) viết lại tiêu đề và vài câu lời thường cho ngày đó, tối đa mỗi 30 phút một lần.
 
@@ -15,6 +15,7 @@ import functools
 import json
 import os
 import re
+import stat
 import tempfile
 import threading
 import time
@@ -28,6 +29,26 @@ import v7_ai_explain
 REPO = "ThienThanhLogs/webdebit"
 API = f"https://api.github.com/repos/{REPO}"
 DEFAULT_DIR = "/var/lib/webdebit-sheet-sync/nhat-ky"
+
+
+def github_token() -> str | None:
+    """Token GitHub chỉ đọc (3/12/2026): `WEBDEBIT_GITHUB_TOKEN_FILE` trỏ file chỉ chủ đọc được, như key Anthropic.
+
+    Không token thì GitHub cho 60 lượt/giờ cho cả địa chỉ IP (Nhật ký và Theo dõi việc dùng chung, sáng 3/12/2026 đã hết lượt);
+    có token thì 5.000 lượt/giờ và lượt 304 không tính. Thiếu file, file trống hoặc nhóm/người khác đọc được thì chạy như cũ.
+    """
+    path = os.getenv("WEBDEBIT_GITHUB_TOKEN_FILE")
+    if not path:
+        return None
+    try:
+        source = Path(path)
+        if os.name == "posix" and stat.S_IMODE(source.stat().st_mode) & 0o077:
+            return None
+        return source.read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+
+
 SEED = Path(__file__).with_name("nhat-ky-seed.json")
 VN = timezone(timedelta(hours=7))
 POLL_SECONDS = 300          # nhịp hỏi GitHub
@@ -116,6 +137,8 @@ class Journal:
         headers = {"Accept": "application/vnd.github+json", "User-Agent": "webdebit-nhat-ky", "X-GitHub-Api-Version": "2022-11-28"}
         if etag:
             headers["If-None-Match"] = etag
+        if token := github_token():
+            headers["Authorization"] = f"Bearer {token}"
         try:
             with self.opener(Request(url, headers=headers), timeout=20) as response:
                 return response.status, response.headers.get("ETag"), json.loads(response.read(2_000_001))
