@@ -14,12 +14,6 @@ import v7_ledger_api as api  # noqa: E402
 import v7_psql  # noqa: E402
 
 
-def setUpModule():
-    stop = patch.object(api.v7_api_restart, "exit_now")   # main() kết thúc bằng os._exit(0): không để nó giết tiến trình test
-    stop.start()
-    unittest.addModuleCleanup(stop.stop)
-
-
 class DirectTests(unittest.TestCase):
     def setUp(self):
         self.handler = patch.object(api, "Handler", type("DirectHandler", (api.Handler,), {}))
