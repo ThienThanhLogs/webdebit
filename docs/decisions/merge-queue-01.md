@@ -17,7 +17,7 @@ Thiết lập kèm theo khi chuyển (người dùng duyệt "Làm hết 1–5",
 - Hàng đợi: squash, nhóm ALLGREEN, tối đa 5 PR mỗi lượt, chờ gom 1 phút, quá 60 phút không có `ci-ok` thì PR bị đẩy ra.
 - Bảo mật bật lại vì không theo repo sang org: CodeQL (default setup), secret scanning, chặn push có secret, Dependabot vá lỗi bảo mật.
 - Org bắt buộc 2FA. Không bật "chỉ phương thức 2FA an toàn" để không khóa tài khoản đang dùng SMS.
-- Bản nâng patch/minor của Dependabot tự vào hàng đợi khi `ci-ok` xanh (`dependabot-auto-merge.yml`); bản nâng major để người xem.
+- Bản nâng patch/minor của Dependabot tự vào hàng đợi khi `ci-ok` xanh (`dependabot-auto-merge.yml`); bản nâng major để người xem. Từ 4/12/2026 auto-merge bật bằng token của GitHub App riêng của org, không bằng `GITHUB_TOKEN` (xem CÒN MỞ).
 
 Tên cũ `FinanceBullkk/webdebit` được GitHub tự chuyển hướng (git và API). Link trong tài liệu cũ giữ nguyên; code đọc API (`v7_nhat_ky.py`) dùng tên mới.
 
@@ -32,4 +32,4 @@ Tên cũ `FinanceBullkk/webdebit` được GitHub tự chuyển hướng (git v�
 CÒN MỞ (kiểm ở lượt chạy thật):
 
 - Commit hàng đợi đẩy lên `main` trùng SHA với lượt `merge_group` đã kiểm. Nếu không trùng, đường push của `Deploy hao` báo không qua hàng đợi và deploy đi đường `workflow_run` như cũ, chỉ chậm hơn.
-- PR Dependabot được bật auto-merge bằng `GITHUB_TOKEN`: GitHub có thể không chạy workflow cho sự kiện do token này gây ra. Nếu vậy PR vẫn vào `main`, nhưng lên `hao` ở lượt merge sau.
+- PR Dependabot tự vào hàng đợi. Đã quan sát (3/12/2026): auto-merge bật bằng `GITHUB_TOKEN` không bao giờ đưa PR vào hàng đợi. Tài liệu Dependabot của GitHub ghi `GITHUB_TOKEN` không thêm được PR vào merge queue, phải dùng PAT hoặc token GitHub App. #719, #720, #771 đều có auto-merge do `github-actions` bật ngay khi mở, nhưng chỉ vào hàng khi người dùng enqueue tay; #719, #720 kẹt hơn ba ngày. Sửa 4/12/2026 (người dùng chọn GitHub App, không PAT): App `webdebit-dependabot-merge` của org, chỉ cài cho repo này, ba quyền ghi Contents, Pull requests, Merge queues; private key ở Dependabot secret `DEPENDABOT_MERGE_APP_KEY` (workflow do Dependabot kích không đọc Actions secrets); workflow xin token sống một giờ. Còn kiểm ở PR Dependabot patch/minor kế tiếp: timeline phải có `AddedToMergeQueueEvent` do bot của App, không do người bấm tay. PR nhóm `actions` đổi file workflow; nếu App bị từ chối ở PR đó thì cân nhắc thêm quyền Workflows.
