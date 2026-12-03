@@ -31,7 +31,8 @@ Danh sách ban đầu: **một login chủ sổ**, là login người duy nhất
 restart unit; xem journal để biết login nào đang bị từ chối. Quy trình trong [runbook mục 5](../v7-deploy-runbook.md#5-service-api-và-danh-tính).
 
 CÒN MỞ: (1) Tailscale ACL cho người dùng được chia sẻ vẫn phải thu hẹp về cổng Vaultwarden (lớp mạng; danh sách
-này là lớp ứng dụng); (2) ở chế độ Serve, API tin header danh tính từ mọi tiến trình loopback trên `hao`, danh sách
+này là lớp ứng dụng) (đối chiếu 3/12/2026: ACL đã áp, người được chia sẻ chỉ vào 8443/8445; luật mọi cổng còn hai thiết
+bị của một login khác chủ sổ, chờ người dùng xem — [nhật ký](../deploys/2026-12-03-bao-mat-hao.md)); (2) ở chế độ Serve, API tin header danh tính từ mọi tiến trình loopback trên `hao`, danh sách
 chỉ giới hạn *ai* chứ chưa chặn giả danh từ tiến trình cục bộ (đã đóng 23/11/2026, audit API F4: header chỉ được tin
 khi socket client loopback thuộc uid 0, tức `tailscaled`, tra trong `/proc/net/tcp*`; tiến trình khác nhận 403
 `UNTRUSTED_LOCAL_PEER`, uid ghi vào journal. Ngoại lệ duy nhất là uid khai trong `WEBDEBIT_READ_ONLY_PEER_UIDS` /
