@@ -40,6 +40,32 @@ viên), Thôi và Thêm người. Login sai dạng hoặc máy chủ từ chối
 Sau mỗi thao tác, trang đọc lại danh sách rồi hiện câu báo nhỏ ở đáy màn ("Đã cho X vào làm Nhân viên."), tự tắt sau 4
 giây. Thay đổi có hiệu lực ngay ở yêu cầu tiếp theo, không cần restart.
 
+## Lần vào gần nhất (LAN-VAO-01)
+
+Quyết định: [`docs/decisions/lan-vao-01.md`](../docs/decisions/lan-vao-01.md), 3/12/2026. Người dùng hỏi "ai login web khi
+nào"; câu trả lời cần thấy ngay trên trang này, không phải nhờ người tra journal.
+
+- **Cột** giữa Người và Vai trò, rộng 150px, tiêu đề "Lần vào gần nhất". Lưới thành `1fr 150px 168px 44px`; dòng xin vào và
+  dòng hỏi bỏ quyền vẫn để nút về bên phải (từ cột 2 tới hết).
+- **Chữ**: "Đang mở" (đậm, màu nhấn) khi người đó có tab còn trong danh sách "đang xem" (hạn 90 giây). Nếu không: "Hôm nay
+  14:02", "Hôm qua 21:07", "30/11 15:58", khác năm "30/11/2025". Không có thì `—`. Rê chuột thấy ngày giờ đủ. Ngày tính theo
+  giờ VN.
+- **Câu dưới thẻ**: "Lần vào gần nhất tính từ 23/11/2026, theo lúc web còn mở trên máy (mở để đó cũng tính)." Ngày lấy từ
+  `seen_since`; chưa có thì không hiện câu.
+- **Màn hẹp (≤ 760px)**: ô xuống một dòng riêng dưới tên, có nhãn "Vào lần cuối:".
+- **API**: `GET /api/v7/admin/users` thêm `seen_since` (ngày `YYYY-MM-DD` hoặc `null`) và mỗi người thêm `last_seen` (ISO
+  giờ VN hoặc `null`) và `online` (bool). Không thêm route.
+- **Ghi**: `v7_last_seen.SEEN.touch(actor)` sau mỗi `POST /api/v7/presence` hợp lệ. Bộ nhớ giữ lần mới nhất; file
+  `lan-vao.json` cạnh `WEBDEBIT_ACCESS_FILE` (ghi tạm rồi đổi tên, mode 600) được ghi tối đa một lần mỗi 60 giây. Chưa đặt
+  file danh sách thì chỉ giữ trong bộ nhớ. File hỏng thì journal một dòng và bắt đầu lại từ trống. Ghi lỗi thì journal một dòng
+  (không lặp tới khi ghi được lại), yêu cầu vẫn trả 200.
+- **Nạp sẵn trên `hao`** (một lần, trước khi deploy): lấy lần cuối của từng login từ các dòng
+  `V7 API: POST /api/v7/presence -> 200` trong journal, `since` = `2026-11-23`, file thuộc `v7app`, mode 600.
+
+Kiểm: `tests/test_v7_last_seen.py` (ghi theo nhịp, đọc lại, file hỏng, ghi lỗi không làm hỏng yêu cầu, gắn vào danh sách),
+`tests/test_v7_ledger_api.py` (HTTP thật: báo đang xem rồi đọc danh sách thì có `last_seen` và `online`),
+`preview/test-nguoi-dung-browser.js` (bốn kiểu chữ, `—`, câu dưới thẻ, không cuộn ngang ở 1280 và 390).
+
 ## Dữ liệu và an toàn
 
 - **Hai nguồn.** Cố định: `WEBDEBIT_ALLOWED_LOGINS` / `WEBDEBIT_ADMIN_LOGINS` như ACCESS-01, QUYEN-01, là đường cứu khi

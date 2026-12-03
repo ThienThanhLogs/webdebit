@@ -1,5 +1,5 @@
 /* QUYEN-02, làm lại 20/11/2026 theo canvas "Người dùng (Quản trị)": một trục căn trái theo dải thẻ, hai thẻ cùng khuôn
-   (Thành viên, Lịch sử thay đổi), cột cố định Người | Vai trò 168px | ⋯ 44px, login xin vào là một dòng trong thẻ Thành
+   (Thành viên, Lịch sử thay đổi), cột cố định Người | Lần vào gần nhất 150px (LAN-VAO-01) | Vai trò 168px | ⋯ 44px, login xin vào là một dòng trong thẻ Thành
    viên, Thêm người là hộp thoại. Hai màu chữ (--ink, chữ phụ #5f6b78); một màu nhấn cho nút chính; cam chỉ cho dòng xin
    vào, đỏ chỉ khi hỏi bỏ quyền. */
 html:has(body.nd){background:#eef1f5}
@@ -34,7 +34,7 @@ body.nd{background:#eef1f5;font-size:15px;line-height:1.45}
 .nd-note.bad{color:var(--critical);font-weight:600}
 
 /* Dòng thành viên: cùng lưới cho tiêu đề cột, dòng xin vào, dòng hỏi bỏ quyền. */
-.nd-grid{display:grid;grid-template-columns:minmax(0,1fr) 168px 44px;align-items:center;column-gap:12px}
+.nd-grid{display:grid;grid-template-columns:minmax(0,1fr) 150px 168px 44px;align-items:center;column-gap:12px}
 .nd-cols{padding:8px 12px 8px 20px;background:#f7f9fb;border-bottom:1px solid #dde2e8;color:#5f6b78;font-size:13px;font-weight:600}
 .nd-row{min-height:68px;padding:12px 12px 12px 20px;border-top:1px solid #edf0f4}
 #denied .nd-row:first-child{border-top:0}
@@ -49,7 +49,12 @@ body.nd{background:#eef1f5;font-size:15px;line-height:1.45}
 .nd-who .name{display:flex;align-items:center;gap:8px;font-weight:600;overflow-wrap:anywhere}
 .nd-who .sub{color:#5f6b78;font-size:14px;overflow-wrap:anywhere}
 .nd-me{padding:1px 8px;border-radius:999px;background:#edf0f4;color:#4a5562;font-size:13px;font-weight:600}
-.nd-acts{grid-column:2 / 4;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.nd-acts{grid-column:2 / -1;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+/* Lần vào gần nhất: chữ phụ; "Đang mở" đậm, màu nhấn. Nhãn chỉ hiện trên màn hẹp (không có dòng tiêu đề cột), màn rộng vẫn
+   để trình đọc màn hình đọc được. */
+.nd-seen{color:var(--ink-2);font-size:14px;font-variant-numeric:tabular-nums}
+.nd-seen.on{color:var(--accent-ink);font-weight:600}
+.nd-seen .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .nd-box{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;height:40px;padding:0 10px;border:1px solid #c3cbd4;border-radius:8px;
   background:#fff;color:var(--ink);font:inherit;font-weight:600}
 select.nd-box{cursor:pointer}
@@ -106,7 +111,9 @@ select.nd-box{cursor:pointer}
   .nd-count{display:block;margin:2px 0 0;font-size:14px}
   .nd-cols{display:none}
   .nd-grid{grid-template-columns:minmax(0,1fr) 44px;row-gap:10px}
-  .nd-grid > .nd-who,.nd-grid > .ask{grid-column:1 / -1}
+  .nd-grid > .nd-who,.nd-grid > .ask,.nd-grid > .nd-seen{grid-column:1 / -1}
+  .nd-seen{padding-left:50px}
+  .nd-seen .lbl{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
   .nd-row{padding:12px 8px 12px 14px}
   .nd-acts{grid-column:1 / -1}
   .nd-acts .nd-btn{flex:1}

@@ -921,7 +921,8 @@ class LedgerApiTest(unittest.TestCase):
         UsersHandler.localapi = self.localapi
         with api.ThreadingHTTPServer(("127.0.0.1", 0), UsersHandler) as server, \
                 patch.object(api.v7_access, "STORE", store), patch.object(api.v7_access, "DENIED", api.v7_access.DeniedLog()), \
-                patch.object(sys, "stderr", io.StringIO()):
+                patch.object(api.v7_last_seen, "SEEN", api.v7_last_seen.LastSeen(Path(folder.name) / "lan-vao.json")), \
+                patch.object(api, "PRESENCE", api.v7_presence.Presence()), patch.object(sys, "stderr", io.StringIO()):
             UsersHandler.port = server.server_port
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
@@ -947,6 +948,16 @@ class LedgerApiTest(unittest.TestCase):
                 status, page = call(staff, "/dashboard-v7.html")
                 self.assertIn(b'data-role="user"', page)
                 self.assertEqual(call(staff, "/api/v7/admin/users")[1]["error"], "ADMIN_ONLY")
+                # LAN-VAO-01: tab của nhân viên báo "đang xem" thì trang Người dùng thấy Đang mở và giờ vào; quản lý chưa báo thì trống.
+                self.assertEqual(call(staff, "/api/v7/presence", {"tab": "tab-staff-1", "page": "dashboard"})[0], 200)
+                view = call(boss, "/api/v7/admin/users")[1]
+                rows = {row["login"]: row for row in view["users"]}
+                self.assertTrue(rows[staff]["online"])
+                self.assertRegex(rows[staff]["last_seen"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+07:00$")
+                self.assertEqual((rows[boss]["online"], rows[boss]["last_seen"]), (False, None))
+                self.assertEqual(view["seen_since"], rows[staff]["last_seen"][:10])
+                saved = json.loads((Path(folder.name) / "lan-vao.json").read_text(encoding="utf-8"))
+                self.assertEqual(saved["logins"], {staff: rows[staff]["last_seen"]})
                 # QUYEN-01 sửa đổi 30/11/2026: Thu chi chỉ quản lý, cả trang, hai đường đọc và lệnh ghi kết luận.
                 self.assertEqual(call(staff, "/thu-chi.html")[0], 403)
                 for path in ("/api/v7/cash-chat", "/api/v7/cash-chat/", "/api/v7/cash-chat/targets"):
@@ -980,16 +991,20 @@ class LedgerApiTest(unittest.TestCase):
         def run(env):
             with patch.dict(os.environ, env, clear=True), patch.object(sys, "argv", base), ExitStack() as stack:
                 for item in (patch.object(api, "Psql"), patch.object(api, "ThreadingHTTPServer"), patch.object(api.v7_access, "STORE", None),
+                             patch.object(api.v7_last_seen, "SEEN", None),
                              patch.object(api.Handler, "allowed_logins", None), patch.object(api.Handler, "admin_logins", None),
                              patch.object(api.Handler, "behind_tailscale_serve", False), patch.object(api.Handler, "serve_hosts", ()),
                              patch.object(api.Handler, "default_actor", None), patch.object(api.Handler, "dev_actor_mode", None)):
                     stack.enter_context(item)
                 api.main()
-                return api.v7_access.STORE
-        store = run({"WEBDEBIT_ACCESS_FILE": str(Path(folder.name) / "access.json")})
+                return api.v7_access.STORE, api.v7_last_seen.SEEN
+        store, seen = run({"WEBDEBIT_ACCESS_FILE": str(Path(folder.name) / "access.json")})
         self.assertEqual(store.path, Path(folder.name) / "access.json")
+        self.assertEqual(seen.path, Path(folder.name) / "lan-vao.json")   # LAN-VAO-01: cạnh file danh sách, không cần cấu hình mới
         self.assertEqual(store.fixed_allowed, frozenset({"boss@example.test"}))
-        self.assertIsNone(run({}).path)   # không đặt: chỉ xem, ghi trả ACCESS_NOT_CONFIGURED
+        store, seen = run({})
+        self.assertIsNone(store.path)   # không đặt: chỉ xem, ghi trả ACCESS_NOT_CONFIGURED
+        self.assertIsNone(seen.path)    # lần vào chỉ giữ trong bộ nhớ
         with self.assertRaises(SystemExit) as caught:
             run({"WEBDEBIT_ACCESS_FILE": str(Path(folder.name) / "khong-co" / "access.json")})
         self.assertEqual(caught.exception.code, 2)
