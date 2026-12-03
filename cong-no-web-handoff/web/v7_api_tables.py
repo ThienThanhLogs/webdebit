@@ -36,6 +36,7 @@ PAGES = {
     "/thong-tin-cty.html": "thong-tin-cty.html",
     "/zalo-chat.html": "zalo-chat.html",
     "/nhat-ky-cong-viec.html": "nhat-ky-cong-viec.html",   # NHAT-KY-01
+    "/theo-doi-viec.html": "theo-doi-viec.html",   # THEO-DOI-01, chỉ quản lý
     "/nguoi-dung.html": "nguoi-dung.html",   # QUYEN-02, chỉ quản lý
     "/thu-chi.html": "thu-chi.html",   # ZALO-THU-CHI-01, chỉ quản lý
     "/khach.html": "khach.html",   # KHACH-WEB-01, chỉ quản lý

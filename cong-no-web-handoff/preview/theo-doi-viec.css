@@ -1,0 +1,84 @@
+/* THEO-DOI-01: màn Theo dõi việc (bảng cột, chọn A ngày 3/12/2026). Hộp thoại, nút, ô nhập dùng lại nd-* của nguoi-dung.css;
+   luật riêng nằm dưới .td. Thứ tự chú ý trong khung 1280×560: dải Cần sếp quyết (chỉ khi có) → 4 cột Sắp làm, Đang làm, Tạm
+   dừng, Đã lên web. Màu mảng lấy đúng sáu màu của Nhật ký (nhat-ky-cong-viec.css, đã kiểm cho người mù màu); tên mảng luôn in
+   cạnh chấm nên không dựa vào màu. */
+.td {
+  --l1: #2a78d6; --l2: #eb6834; --l3: #1baf7a; --l4: #eda100; --l5: #e87ba4; --l6: #008300;
+}
+.td .page-head .live-controls time { font-size: 13px; }
+.td #error { margin-bottom: 12px; }
+.td h2 { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: baseline; gap: 8px; }
+.td-count { color: var(--ink-3); font-size: 14px; font-weight: 600; }
+
+/* Dải Cần sếp quyết: nền cảnh báo nhạt, thẻ xếp ngang và xuống dòng. Trống thì ẩn; đang kéo thẻ thì hiện nổi phía trên
+   (td-floating) để thả vào mà các cột không bị đẩy xuống. */
+.td-quyet { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--warning); border-radius: var(--radius); background: var(--warning-soft); }
+.td-quyet h2 { color: var(--warning); margin-bottom: 10px; }
+.td-quyet-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.td-quyet.td-floating { position: fixed; z-index: 30; top: 16px; left: 50%; width: min(560px, calc(100vw - 32px)); transform: translateX(-50%);
+  box-shadow: var(--shadow); }
+.td-quyet-list:empty::before { content: "Thả thẻ vào đây nếu việc cần sếp quyết"; color: var(--ink-3); font-size: 14px; }
+
+.td-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.td-col { min-height: 160px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--head); }
+.td-col h2 { padding: 2px 4px 10px; }
+.td-list { display: flex; flex-direction: column; gap: 8px; }
+.td-over { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.td-empty { margin: 4px; color: var(--ink-3); font-size: 14px; }
+
+/* Thẻ việc: cả thẻ là nút mở hộp sửa; kéo được sang cột khác. */
+.td-card { display: block; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  box-shadow: var(--shadow); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.td-card:hover { border-color: var(--ink-3); }
+.td-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.td-card.td-drag { opacity: .45; }
+.td-card-title { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.td-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; color: var(--ink-2); font-size: 13px; }
+.td-lane { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.td-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.td-pr { padding: 0 7px; border-radius: 999px; background: var(--line-soft); white-space: nowrap; }
+.td-pr.open { background: var(--accent-soft); color: var(--accent-ink); }
+.td-pr.merged { background: var(--credit-soft); color: var(--credit); }
+.td-note { white-space: nowrap; color: var(--ink-3); }
+
+/* PR đang mở chưa có thẻ: dòng nhạt cuối cột, có nút Tạo thẻ. */
+.td-gh { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.td-gh h3 { margin: 0 4px 6px; color: var(--ink-3); font-size: 13px; font-weight: 600; }
+.td-gh-row { display: flex; align-items: center; gap: 8px; padding: 4px; font-size: 14px; color: var(--ink-2); }
+.td-gh-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-gh-row .nd-btn { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.td-more { width: 100%; min-height: 36px; border: 1px dashed var(--line); border-radius: var(--radius); background: transparent; color: var(--ink-2);
+  font: inherit; font-size: 14px; cursor: pointer; }
+.td-more:hover { color: var(--accent-ink); border-color: var(--accent); }
+.td-link { display: block; margin: 10px 4px 0; color: var(--accent-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
+.td-link:hover { text-decoration: underline; }
+
+/* Hộp sửa việc. */
+.td-dialog { width: min(560px, calc(100vw - 32px)); }
+/* Khung 1280×560 không chứa hết hộp: đầu và chân hộp dính lại, chỉ phần giữa cuộn, nút Lưu luôn thấy. */
+.td-dialog .nd-dialog-head, .td-dialog .nd-dialog-foot { position: sticky; z-index: 1; background: var(--surface); }
+.td-dialog .nd-dialog-head { top: 0; }
+.td-dialog .nd-dialog-foot { bottom: 0; }
+.td-seg { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
+.td-seg legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.td-seg label { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border: 1px solid var(--line);
+  border-radius: var(--radius); cursor: pointer; font-weight: 400; }
+.td-seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.td-seg label:has(input:checked) { border-color: var(--accent-ink); background: var(--accent-ink); color: var(--surface); font-weight: 600; }
+.td-seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.td-row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.td-dialog select, .td-dialog textarea { min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); font: inherit;
+  font-weight: 400; color: var(--ink); background: var(--surface); }
+.td-dialog textarea { resize: vertical; }
+.td-hint { margin: -6px 0 0; color: var(--ink-3); font-size: 13px; }
+.td-log summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.td-log ol { margin: 6px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 14px; }
+.td-del { margin-right: auto; color: var(--critical); }
+.td-del[data-armed] { border-color: var(--critical); background: var(--critical); color: var(--surface); }
+
+@media (max-width: 1100px) { .td-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .td-board, .td-row2 { grid-template-columns: minmax(0, 1fr); }
+  .td-col { min-height: 0; }
+  .td .page-head { flex-wrap: wrap; }
+}

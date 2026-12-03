@@ -18,6 +18,7 @@ Người dùng đã chốt thêm các mảng chạy trên cùng web, ngoài sổ
 - Zalo và thu chi: [`ZALO-GROUP-01`](docs/decisions/zalo-group-01.md), [`ZALO-AGENT-01`](docs/decisions/zalo-agent-01.md),
   [`ZALO-THU-CHI-01`](docs/decisions/zalo-thu-chi-01.md).
 - Nhật ký công việc: [`NHAT-KY-01`](docs/decisions/nhat-ky-01.md).
+- Theo dõi việc cho sếp: [`THEO-DOI-01`](docs/decisions/theo-doi-01.md).
 - Sổ tiền: [`SO-TIEN-01`](docs/decisions/so-tien-01.md), đang làm, chưa chạy trên `hao`.
 
 ## Ngoài phạm vi

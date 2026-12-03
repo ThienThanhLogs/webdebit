@@ -49,6 +49,7 @@ import v7_read_warm_books
 import v7_role
 import v7_sheet_refresh
 import v7_telegram
+import v7_theo_doi
 import v7_todo_badge
 import v7_zalo_chat
 from v7_api_sheet import (
@@ -416,6 +417,11 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         actor = v7_identity.resolve_actor(source_ip, headers, localapi, source_port=source_port,
                                           behind_tailscale_serve=behind_tailscale_serve, allowed_logins=allowed_logins,
                                           local_port=local_port, read_only_uids=read_only_uids, write=method != "GET")
+    if method == "POST" and parts.path == "/api/v7/admin/viec":
+        # THEO-DOI-01: bảng việc cho sếp, ngoài DB (theo-doi.json cạnh Nhật ký); không đụng sổ nên không bỏ dấu đọc hay đánh thức
+        # luồng tính sẵn. v7_role đã chặn người không phải quản lý trước khi tới đây.
+        names = PRESENCE.names()
+        return v7_theo_doi.post(raw, actor, lambda login: v7_presence.display_name(login, names))
     if method == "POST" and parts.path == "/api/v7/presence":
         # PRESENCE-01 chỉ giữ trong RAM, không ghi DB; trang gửi gần mỗi giây khi có người mở (đo trên hao 2/12/2026). Không bỏ
         # dấu đọc, không đánh dấu hộp ngoại lệ, không đánh thức luồng tính sẵn (HIEU-NANG-03): nếu không, luồng nền không bao
@@ -514,6 +520,12 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         if parts.query:
             bad()
         return 200, v7_api_khach.view(runner, actor)
+    elif parts.path == "/api/v7/admin/viec":
+        # THEO-DOI-01: thẻ việc + PR đang mở (luồng nền đọc GitHub), ngoài DB; chỉ quản lý (v7_role).
+        if parts.query:
+            bad()
+        names = PRESENCE.names()
+        return 200, v7_theo_doi.view(lambda login: v7_presence.display_name(login, names))
     elif parts.path == "/api/v7/nhat-ky":
         # NHAT-KY-01: PR đã merge của repo do luồng nền đọc từ GitHub, ngoài DB; vẫn sau xác thực danh tính.
         if parts.query:
@@ -1271,6 +1283,7 @@ def main() -> None:
     WARMER.start(Handler.runner)       # HIEU-NANG-03: tính sẵn Tổng quan
     BOOKS.start(Handler.runner)        # HIEU-NANG-04: tính sẵn sổ vừa mở
     v7_nhat_ky.journal().start()       # NHAT-KY-01: hỏi GitHub PR mới mỗi 5 phút
+    v7_theo_doi.board().start()        # THEO-DOI-01: hỏi GitHub PR đang mở mỗi 5 phút, thẻ chạy theo PR
     v7_telegram.start(Handler.runner)  # TELEGRAM-01: chỉ chạy khi WEBDEBIT_TELEGRAM=1 và có /etc/webdebit/telegram.env (mặc định tắt)
     if secure is not None:
         threading.Thread(target=secure.serve_forever, daemon=True).start()

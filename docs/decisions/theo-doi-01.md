@@ -1,0 +1,32 @@
+# THEO-DOI-01
+
+[← Sổ quyết định](../decisions.md)
+
+## Quyết định
+
+Web có màn **Theo dõi việc** (chỉ quản lý) để sếp thấy việc sắp làm, đang làm, tạm dừng, cần sếp quyết và đã lên web. Spec:
+[`specs/theo-doi-01.md`](../../specs/theo-doi-01.md).
+
+1. **Bảng cột** (phương án A): dải "Cần sếp quyết" ở trên, chỉ hiện khi có thẻ; dưới là 4 cột Sắp làm · Đang làm · Tạm dừng ·
+   Đã lên web. Kéo thả được. Việc đã xong dẫn sang [Nhật ký](nhat-ky-01.md), không chép lại.
+2. **Thẻ do Claude gõ hộ**: phiên Claude nhận việc đáng kể thì thêm thẻ bằng lời thường cho sếp qua
+   `cong-no-web-handoff/tools/the_viec.py`, mở PR thì gắn số PR. Người làm và sếp vẫn thêm, sửa, kéo được.
+3. **Thẻ chạy theo PR**: máy chủ đọc PR đang mở mỗi 5 phút (PR đã merge lấy từ Nhật ký); thẻ có PR tự sang Đang làm khi PR mở,
+   sang Đã lên web khi mọi PR của thẻ đã merge. Chỉ chuyển khi trạng thái PR đổi, nên kéo tay không bị kéo ngược.
+4. **Mọi quản lý được sửa**; người nhập sổ (vai người dùng) không thấy màn ([`QUYEN-01`](quyen-01.md)). Mỗi thay đổi ghi ai
+   làm vào lịch sử thẻ.
+5. **Lưu ngoài DB**: `theo-doi.json` trong thư mục của Nhật ký trên `hao` (đã có quyền ghi), không đụng tiền.
+6. Lịch họp **chưa** đưa lên màn này; họp vẫn ở bảng Artifact trên claude.ai nếu cần.
+
+## Ngày / nguồn
+
+3/12/2026, chat. Người dùng muốn một nơi để sếp theo dõi tính năng làm cho webdebit; Claude nêu hai hướng (bảng trên claude.ai
+hoặc màn trên `hao`), người dùng chọn "tạo 1 màn mới riêng". Câu hỏi nguồn thẻ: người dùng hỏi "có cách nào để claude hiểu và
+gõ cho mình luôn ko?" → Claude chọn gõ hộ từ phiên làm việc + tự chạy theo PR. Quyền: "Mọi quản lý". Họp: "Chưa, chỉ theo dõi
+việc". Bố cục: "A. Bảng cột". Đóng băng đã bỏ hẳn sáng 3/12/2026 ([`DONG-BANG-01`](dong-bang-01.md)).
+
+## Hiệu lực và giới hạn
+
+ĐÃ CHỐT 3/12/2026. Thẻ chỉ đúng khi phiên Claude nhớ gõ (luật trong `CLAUDE.md`); PR đang mở chưa có thẻ vẫn hiện ở cuối cột
+để không bị giấu. GitHub không token cho 60 lượt/giờ mỗi máy; Nhật ký và bảng này mỗi bên hỏi 12 lượt/giờ (cộng vài lượt
+Nhật ký đọc chi tiết PR mới merge).

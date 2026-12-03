@@ -27,6 +27,7 @@ dở của các mảng dưới đây dừng tới khi người dùng bỏ đóng
 | Zalo | [`ZALO-GROUP-01`](decisions/zalo-group-01.md), [`ZALO-AGENT-01`](decisions/zalo-agent-01.md), [`ZALO-BOT-01`](decisions/zalo-bot-01.md) | Agent đọc Zalo/WeChat chạy trên PC `msi` từ 20/11, bản ghim theo SHA từ 23/11 ([nhật ký](deploys/2026-11-23-zalo-agent-ban-ghim.md)). Bot hỏi đáp: mã đã merge, chưa cài |
 | Thu chi | [`ZALO-THU-CHI-01`](decisions/zalo-thu-chi-01.md), [`TELEGRAM-01`](decisions/telegram-01.md) | Trang Thu chi đã có trên web; báo Telegram code xong, cờ tắt; thu chi tự sinh mới ở bản bấm thử |
 | Nhật ký công việc | [`NHAT-KY-01`](decisions/nhat-ky-01.md) | Chạy trên `hao` từ 20/11 |
+| Theo dõi việc | [`THEO-DOI-01`](decisions/theo-doi-01.md) | Thêm 3/12/2026, lên `hao` cùng PR của màn; Claude gõ thẻ bằng `tools/the_viec.py` |
 | Sổ tiền | [`SO-TIEN-01`](decisions/so-tien-01.md) | ĐÃ CHỐT hướng P0-a; mã ở PR nháp, chưa chạy trên `hao` |
 
 ## Cách cập nhật
