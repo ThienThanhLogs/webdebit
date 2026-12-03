@@ -77,10 +77,11 @@ class CardFiles:
             bad()
         folder = os.path.join(os.path.realpath(self.path.parent / FOLDER), card_id)
         target = os.path.realpath(os.path.join(folder, name))
+        # `raise` viết thẳng (không qua bad()) để công cụ quét CodeQL nhận ra đây là chốt chặn đường file.
         if not target.startswith(folder):
-            bad()
+            raise ApiError(422, "INVALID_REQUEST", "Dữ liệu gửi không hợp lệ.")
         if target != folder and target[len(folder)] != os.sep:   # v1 không lọt sang thư mục v12
-            bad()
+            raise ApiError(422, "INVALID_REQUEST", "Dữ liệu gửi không hợp lệ.")
         return Path(target)
 
     def drop_files(self, card_id: str) -> None:
