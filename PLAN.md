@@ -1,13 +1,13 @@
-# PLAN — hiện tại (cập nhật 29/11/2026)
+# PLAN — hiện tại (cập nhật 29/11/2026; đoạn đầu sửa 4/12/2026)
 
 Mục tiêu gần nhất: **từ 1/12/2026 web là nơi nhập duy nhất của sổ nợ** ([`WEB-CHINH-01`](docs/decisions/web-chinh-01.md)).
 Web đã là sổ chính thức từ 25/11/2026. Tới hết 30/11 người nhập vẫn gõ Sheet, máy chép theo nhưng chỉ *thêm* cái web chưa có,
 không đè cái web đã có. Cái gì chạy ở đâu, ai biết khi nó dừng: [van-hanh.md](docs/van-hanh.md). Lộ trình theo mốc:
 [roadmap](docs/roadmap.md).
 
-Người dùng chốt 29/11/2026: từ tối 29/11 không còn dùng Claude. Việc ngày 1/12 giao Codex hoặc một người chạy theo
-[docs/tat-may-theo-sheet-ngay-1-12.md](docs/tat-may-theo-sheet-ngay-1-12.md). Đóng băng tính năng mới
-([`DONG-BANG-01`](docs/decisions/dong-bang-01.md)) đã bỏ ngày 3/12/2026.
+Câu chốt 29/11/2026 "từ tối 29/11 không còn dùng Claude" không còn đúng: từ 1/12 người dùng lại giao việc cho Claude (P4 và
+các PR sau đó). Tắt máy theo Sheet sổ nợ đã chạy xong 1/12/2026 ([nhật ký](docs/deploys/2026-12-01-tat-may-theo-sheet.md)).
+Đóng băng tính năng mới ([`DONG-BANG-01`](docs/decisions/dong-bang-01.md)) đã bỏ ngày 3/12/2026.
 
 Mỗi dòng ghi trạng thái kèm ngày của chính nó; dòng nào ngày cũ thì kiểm lại trước khi dựa vào. Bản 23/11/2026 (web chạy theo
 Sheet, chờ xét cuối tháng) xem lịch sử Git.

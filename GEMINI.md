@@ -1,5 +1,7 @@
 # Hướng dẫn cho Gemini/Antigravity
 
+Chỉ còn là lịch sử: từ 29/10/2026 Claude làm hết, không giao Gemini ([`CLAUDE-ALL-01`](docs/decisions/claude-all-01.md)).
+
 Đọc và tuân theo [AGENTS.md](AGENTS.md) trước mọi thay đổi; file này chỉ bổ sung vai trò, không bãi bỏ lan can ở đó.
 
 Vai trò: phụ trách chính mockup Penpot và frontend/preview theo spec trong `specs/` có `Agent: gemini`. Xem [docs/multi-agent.md](docs/multi-agent.md).
