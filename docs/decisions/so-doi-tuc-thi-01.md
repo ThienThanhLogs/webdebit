@@ -26,12 +26,12 @@ Trễ ước theo mã (chưa đo trên `hao`):
 
 | Đường | Trước | Sau |
 | --- | --- | --- |
-| Web sang web (người ghi, người khác đang mở cùng sổ) | tới 60 giây | khoảng 1–2 giây |
+| Web sang web (người ghi, người khác đang mở cùng sổ) | tới 60 giây | khoảng 1–2 giây; đo được tin tới trong vòng 1 giây (mục dưới) |
 | Sheet sang web (máy canh Sheet) | khoảng 3–6 phút: 60 giây đứng yên, 0–30 giây hỏi, ~22 giây đọc, 90 giây chờ, 0–60 giây nhịp, lượt nền, 0–60 giây trang | khoảng 1,5–2,5 phút; đo được 2,3–2,7 phút (mục dưới) |
 
 ## Số đo trên `hao` 3/12/2026
 
-Claude đo trong buổi sáng: journal của máy canh Sheet và runner, `GET /api/v7/inbox` mỗi giây, một kết nối nghe luồng SSE (tab
+Claude đo trong buổi sáng và đầu giờ chiều: journal của máy canh Sheet, runner và API, `GET /api/v7/inbox` mỗi giây, một kết nối nghe luồng SSE (tab
 riêng, không báo online). Chỉ ghi giờ và số đếm.
 
 - **Máy canh Sheet**, 7:00–11:50: 75 lần báo, đều do file booking (người ta sửa gần như liên tục), khoảng 3 phút một lần.
@@ -60,6 +60,12 @@ nhận tin ngay sau đó.
 - **Sửa cùng ngày:** máy báo sổ đổi cho mọi sổ có việc, kể cả khi không ghi được gì (chuyến sau hôm nay, vướng sổ khác). Đo được
   5 sổ bị báo ở mỗi lượt theo tín hiệu trong khi số việc máy làm hôm nay đứng yên. Từ bản sửa, máy chỉ báo khi phiên bản sổ đổi sau
   các bước máy, hoặc khi đọc lại sổ lỗi nên không biết.
+- **Sau bản sửa** (PR #766, chạy trên `hao` từ 12:44): nghe trọn bốn lượt nền (12:46, 12:58, 13:02 và 13:10, lượt đầu sau khi API
+  khởi động lại), máy không phát tin `books` nào.
+- **Web sang web**: ba lệnh ghi từ web lúc 13:03 và 13:10 (ghi phiếu thu, sửa giá chuyến, sửa phụ phí). Mỗi lệnh có đúng một tin
+  `books`, tới máy nghe khoảng 1 giây trước dòng log API của lệnh đó. Dòng log ghi khi lệnh đã trả lời xong; giờ PC và `hao` có
+  thể lệch vài trăm mili giây, nên chỉ kết luận tin tới trong vòng 1 giây. Phần trang nhận tin rồi đọc lại sổ (chờ 0,3 giây, rồi
+  một lượt đọc sổ) chưa đo trên trình duyệt.
 
 ## Ngày / nguồn
 
@@ -78,6 +84,6 @@ Giới hạn:
 
 CÒN MỞ:
 
-- Đo trễ web sang web trên `hao`: sáng 3/12/2026 không có lệnh ghi nào từ web để đo. Đường Sheet sang web đã đo (mục trên).
+- Đo trên trình duyệt thật từ lúc trang nhận tin `books` tới lúc sổ vẽ lại. Phần máy chủ của cả hai đường đã đo (mục trên).
 - Rút 60 giây đứng yên của máy canh Sheet xuống 30 giây: chờ số đo của [`CANH-SHEET-01`](canh-sheet-01.md).
 - Tổng quan, Công nợ theo tháng, Đòi nợ có nghe sự kiện `books` không.
