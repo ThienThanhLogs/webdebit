@@ -213,6 +213,46 @@ test('ACCOUNT STATUS từ months[] của máy chủ: Opening = nợ trước th�
   assert.deepEqual(v4.checks(build(odd)).filter(item => item.level === 'warn'), []);
 });
 
+test('Điều chỉnh cả tháng lên bảng như dòng phí lẻ (DEBIT-NOTE-06): Additional charge, cột Other fees, cộng vào Total; ACCOUNT STATUS hết chênh', () => {
+  // Fixture: phát sinh tháng của sổ 218,300,000 = bảng 217,300,000 + điều chỉnh cả tháng 1,500,000 − 500,000.
+  const data = ledger();
+  data.adjustments = [
+    { id: 11, month: '2026-11-01', trip_id: null, legacy_row_id: null, amount_vnd: '1500000', note: 'phí nâng hạ' },
+    { id: 12, month: '2026-11-01', trip_id: null, legacy_row_id: null, amount_vnd: '-500000', note: null },
+    { id: 13, month: '2026-10-01', trip_id: null, legacy_row_id: null, amount_vnd: '7000000', note: null },   // tháng khác
+    { id: 14, month: '2026-11-01', trip_id: null, legacy_row_id: 1, amount_vnd: '2000000', note: null },     // sửa dòng sổ gốc, đã ở trong dòng
+    { id: 15, month: '2026-11-01', trip_id: 1, legacy_row_id: null, amount_vnd: '3000000', note: null },     // điều chỉnh một chuyến
+  ];
+  const doc = build(data);
+  const extras = doc.rows.filter(row => row.feeOnly);
+  // Sau dòng phí lẻ có ngày; không ngày, không số thứ tự, không đếm vào số container.
+  assert.deepEqual(extras.map(row => [row.no, row.date, row.cells, row.amount]), [
+    [null, '2026-11-20', { LUMP_SUM: null, OTHER: 300000n }, 300000n],
+    [null, null, { LUMP_SUM: null, OTHER: 1500000n }, 1500000n],
+    [null, null, { LUMP_SUM: null, OTHER: -500000n }, -500000n],
+  ]);
+  assert.equal(doc.total.count, 3);
+  assert.equal(doc.total.amount, 218300000n);
+  assert.equal(doc.total.cells.OTHER, 2800000n);
+  assert.equal(doc.account.thisNote, 218300000n);
+  assert.equal(doc.account.adjustments, 0n);
+  assert.deepEqual(blocks(doc), []);
+  // Bản in: dòng như phí lẻ, không in ghi chú tiếng Việt; không còn dòng Adjustments ở ACCOUNT STATUS.
+  const html = v4.pageHtml(doc, 'single', doc.rows, 1, 1);
+  assert.equal(html.match(/Additional charge · 附加费用/g).length, 3);
+  assert.match(html, /\(500,000\)/);
+  assert.doesNotMatch(html, /Adjustments|nâng|nang ha/);
+  // Excel: cùng các dòng, Total cộng điều chỉnh.
+  const sheet = readSheet(unzip(require('./debit-note-v4-xlsx.js').xlsx(doc))['xl/worksheets/sheet1.xml']);
+  assert.equal([...sheet.cells.values()].filter(cell => cell.text === 'Additional charge · 附加费用').length, 3);
+  assert.ok(sheet.find('-500000') && sheet.find('218300000'));
+  assert.ok(!sheet.find('Adjustments · 本期调整'));
+  // VAT 8% trên cả dòng: dòng điều chỉnh chịu VAT như dòng phí lẻ.
+  const vat = v4.fromLedger(data, '2026-11', { model, feeTypes, feeColumnIds: [2, 1], config, form: { vat: 'row' } });
+  assert.deepEqual(vat.rows.filter(row => row.feeOnly).map(row => [row.cells.VAT, row.amount]), [[24000n, 324000n], [120000n, 1620000n], [-40000n, -540000n]]);
+  assert.deepEqual(blocks(vat), []);
+});
+
 test('HTML trang: đủ 4 khối ở trang đơn, ô trống in [Tên trường], không cột B/L, dòng cuối trang không kẻ, Total chữ navy', () => {
   const doc = build();
   const html = v4.pageHtml(doc, 'single', doc.rows, 1, 1);

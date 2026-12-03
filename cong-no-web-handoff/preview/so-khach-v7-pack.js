@@ -6920,7 +6920,7 @@ const DebitNoteV4 = (() => {
     const always = model.DN_FEES.filter(fee => !fee.extra && fee.code !== 'LUMP_SUM').map(fee => fee.code);
     const own = [...new Set(feeColumnIds.map(codeOfType))].filter(code => code !== 'OTHER' && !always.includes(code));
     const named = [...always, ...own];
-    const lineCode = line => named.includes(codeOfType(line.fee_type_id)) ? codeOfType(line.fee_type_id) : 'OTHER';
+    const lineCode = line => line.code ?? (named.includes(codeOfType(line.fee_type_id)) ? codeOfType(line.fee_type_id) : 'OTHER');
     const issues = [];
     const rows = [];
     const add = (info, lines, unitVnd, ledgerVnd, feeOnly, vatVnd = null) => {
@@ -6956,6 +6956,14 @@ const DebitNoteV4 = (() => {
       add(info, trip.fee_lines, trip.is_missing_price ? null : big(trip.unit_price_vnd), trip.is_missing_price ? null : big(trip.amount_vnd), trip.is_fee_only === true,
         trip.is_missing_price ? null : big(trip.vat_vnd));
     }
+    // DEBIT-NOTE-06 (người dùng 03/12/2026): điều chỉnh cả tháng là khoản ngoài container người dùng thêm riêng, Sổ khách đã
+    // hiện nó thành một dòng của tháng; chứng từ cũng vậy: mỗi điều chỉnh một dòng phí lẻ (Additional charge, không ngày), số
+    // vào cột Other fees và cộng vào Total. Điều chỉnh của một chuyến hay dòng sổ gốc không thuộc loại này.
+    for (const adjustment of ledger.adjustments ?? []) {
+      if (month(adjustment) !== monthKey || adjustment.trip_id != null || adjustment.legacy_row_id != null) continue;
+      const amount = big(adjustment.amount_vnd);
+      add({ container: '' }, [{ code: 'OTHER', amount_vnd: amount }], null, amount, true);
+    }
     // Bảng có gì xuất nấy (người dùng 12/11/2026): chuyến chưa có giá không chặn, in Unit price và Amount trống.
     if (pendingCount) issues.push({ level: 'info', text: `${pendingCount} chuyến đang CHỜ KIỂM không lên chứng từ.` });
 
@@ -6965,9 +6973,10 @@ const DebitNoteV4 = (() => {
     // Không còn cảnh báo nơi/cảng ngoài danh mục hay số container sai ISO 6346 (người dùng 12/11/2026: "bảng có gì thì xuất đó").
 
     // ACCOUNT STATUS: số của tháng lấy nguyên từ máy chủ (months[]). Opening = nợ trước tháng công nợ; Payments received =
-    // phiếu thu và cấn trừ của tháng (received_vnd); Adjustments = phát sinh của tháng trên sổ − số của chứng từ (điều chỉnh
-    // cả tháng…), dòng riêng, chỉ in khi khác 0 (DEBIT-NOTE-05, người dùng 02/12/2026, thay việc gộp vào Payments của
-    // DEBIT-NOTE-03); Outstanding = còn nợ cuối tháng.
+    // phiếu thu và cấn trừ của tháng (received_vnd); Adjustments = phát sinh của tháng trên sổ − số của chứng từ, dòng riêng,
+    // chỉ in khi khác 0 (DEBIT-NOTE-05, người dùng 02/12/2026, thay việc gộp vào Payments của DEBIT-NOTE-03). Điều chỉnh cả
+    // tháng đã lên bảng (DEBIT-NOTE-06) nên không còn nằm ở đây; dòng này chỉ còn phần phát sinh khác không lên bảng (như điều
+    // chỉnh của một chuyến). Outstanding = còn nợ cuối tháng.
     const item = (ledger.months ?? []).find(row => month(row) === monthKey);
     // Máy chủ không có số của tháng thì các ô ACCOUNT STATUS để trống, không chặn (12/11/2026).
     const opening = big(item?.prior_months_vnd), charges = big(item?.charges_vnd), received = big(item?.received_vnd), end = big(item?.end_of_month_vnd);
