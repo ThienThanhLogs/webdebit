@@ -61,6 +61,26 @@ class JournalTest(unittest.TestCase):
     def journal(self, net, key="k", seed=None, clock=lambda: 10_000.0):
         return nk.Journal(self.dir.name, opener=net, clock=clock, key=lambda: key, seed=seed or self.empty_seed)
 
+    def test_github_token_sent_only_when_file_is_private(self):
+        token = Path(self.dir.name) / "github.token"
+        token.write_text("tok-gia\n", encoding="utf-8")
+        os.chmod(token, 0o600)
+        net = Mock(side_effect=HTTPError("u", 304, "Not Modified", {}, None))
+        self.addCleanup(net.side_effect.close)
+        sent = lambda: net.call_args.args[0].headers.get("Authorization")   # noqa: E731
+        with patch.dict(os.environ, {"WEBDEBIT_GITHUB_TOKEN_FILE": str(token)}):
+            self.journal(net).poll_once()
+            self.assertEqual(sent(), "Bearer tok-gia")
+            if os.name == "posix":   # file nhóm/người khác đọc được: không dùng
+                os.chmod(token, 0o644)
+                self.journal(net).poll_once()
+                self.assertIsNone(sent())
+        with patch.dict(os.environ, {"WEBDEBIT_GITHUB_TOKEN_FILE": str(Path(self.dir.name) / "khong-co")}):
+            self.journal(net).poll_once()
+            self.assertIsNone(sent())
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(nk.github_token())
+
     def test_lanes_and_noise(self):
         self.assertEqual(nk.lane_of("Đội xe: phiếu chi mới"), "doi-xe")
         self.assertEqual(nk.lane_of("Debit note v4: một trang A4"), "gia")
