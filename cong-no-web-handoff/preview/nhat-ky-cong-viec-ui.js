@@ -14,10 +14,10 @@ function clean(d) {
 let DATA = null;
 const LANES = [
   { id: "so-khach", name: "Sổ khách", areas: ["so-khach"] },
-  { id: "quan-ly", name: "Màn quản lý", areas: ["tong-quan", "dien-thoai", "zalo"] },
-  { id: "may", name: "Máy tự làm", areas: ["may"] },
+  { id: "quan-ly", name: "Báo cáo & theo dõi", areas: ["tong-quan", "dien-thoai", "zalo"] },
+  { id: "may", name: "Tự động hóa", areas: ["may"] },
   { id: "gia", name: "Giá & debit note", areas: ["gia", "debit"] },
-  { id: "an-toan", name: "An toàn & nền tảng", areas: ["an-toan", "nen"] },
+  { id: "an-toan", name: "Ổn định & bảo mật", areas: ["an-toan", "nen"] },
   { id: "doi-xe", name: "Đội xe", areas: ["doi-xe"] }
 ];
 LANES.forEach((l, i) => l.color = `var(--l${i + 1})`);

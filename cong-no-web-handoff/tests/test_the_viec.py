@@ -15,8 +15,7 @@ import the_viec  # noqa: E402
 
 URL = "https://may.example.test:8443"
 BOARD = {"cards": [{"id": "v3", "title": "Báo cáo tháng", "col": "dang", "prs": [{"n": 758, "state": "open"}], "done_at": None},
-                   {"id": "v4", "title": "Đội xe đợt 3", "col": "dang", "prs": [], "done_at": None}],
-         "open_prs": [{"n": 760, "t": "Thu chi", "draft": False}]}
+                   {"id": "v4", "title": "Đội xe đợt 3", "col": "dang", "prs": [], "done_at": None}]}
 
 
 class Response(io.BytesIO):

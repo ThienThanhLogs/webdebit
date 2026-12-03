@@ -107,6 +107,25 @@ def _clean_summary(raw) -> dict | None:
     return {"headline": headline, "items": items} if headline and items else None
 
 
+def ask_json(opener, key: str, system: str, content: str):
+    """Hỏi Claude một lần (Nhật ký, Theo dõi việc), trả đối tượng JSON trong câu trả lời; lỗi mạng hay sai dạng thì None."""
+    model = os.getenv("ANTHROPIC_MODEL", v7_ai_explain.MODEL)
+    payload = {"model": model, "max_tokens": 4000, "output_config": {"effort": "low"}, "system": system,
+               "messages": [{"role": "user", "content": content}]}
+    if model in THINKING_OFF:
+        payload["thinking"] = THINKING_OFF[model]
+    request = Request("https://api.anthropic.com/v1/messages", data=json.dumps(payload).encode(), method="POST",
+                      headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    try:
+        with opener(request, timeout=40) as response:
+            result = json.loads(response.read(200_001))
+        text = "".join(block.get("text", "") for block in result.get("content", []) if block.get("type") == "text")
+        match = re.search(r"\{.*\}", text, re.S)
+        return json.loads(match.group(0)) if match else None
+    except (HTTPError, URLError, TimeoutError, ValueError, AttributeError):
+        return None
+
+
 class Journal:
     def __init__(self, directory: str | None = None, *, opener=urlopen, clock=time.time, key=v7_ai_explain._key, seed: Path = SEED):
         self.path = Path(directory or os.getenv("WEBDEBIT_NHAT_KY_DIR", DEFAULT_DIR)) / "store.json"
@@ -233,22 +252,8 @@ class Journal:
                     day.update(summary, prs=numbers, by="claude")
 
     def _ask(self, key: str, date: str, titles: list[tuple[str, str]]) -> dict | None:
-        model = os.getenv("ANTHROPIC_MODEL", v7_ai_explain.MODEL)
-        payload = {"model": model, "max_tokens": 4000, "output_config": {"effort": "low"}, "system": SYSTEM,
-                   "messages": [{"role": "user", "content": f"Ngày {date}, các thay đổi (mảng gợi ý | tên PR):\n"
-                                 + "\n".join(f"{lane} | {title}" for lane, title in titles)}]}
-        if model in THINKING_OFF:
-            payload["thinking"] = THINKING_OFF[model]
-        request = Request("https://api.anthropic.com/v1/messages", data=json.dumps(payload).encode(), method="POST",
-                          headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
-        try:
-            with self.opener(request, timeout=40) as response:
-                result = json.loads(response.read(200_001))
-            text = "".join(block.get("text", "") for block in result.get("content", []) if block.get("type") == "text")
-            match = re.search(r"\{.*\}", text, re.S)
-            return _clean_summary(json.loads(match.group(0))) if match else None
-        except (HTTPError, URLError, TimeoutError, ValueError, AttributeError):
-            return None
+        return _clean_summary(ask_json(self.opener, key, SYSTEM, f"Ngày {date}, các thay đổi (mảng gợi ý | tên PR):\n"
+                                       + "\n".join(f"{lane} | {title}" for lane, title in titles)))
 
     # ---------- đọc cho trang ----------
     def view(self) -> dict:

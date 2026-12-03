@@ -17,6 +17,11 @@ Web có màn **Theo dõi việc** (chỉ quản lý) để sếp thấy việc s
    làm vào lịch sử thẻ.
 5. **Lưu ngoài DB**: `theo-doi.json` trong thư mục của Nhật ký trên `hao` (đã có quyền ghi), không đụng tiền.
 6. Lịch họp **chưa** đưa lên màn này; họp vẫn ở bảng Artifact trên claude.ai nếu cần.
+7. **Máy tự thêm và xếp việc** (bổ sung chiều 3/12/2026): PR chưa gắn việc nào thì máy tự thêm thẻ — PR đang mở vào Đang làm
+   (nháp vào Tạm dừng), PR đã merge từ 3/12/2026 vào Đã lên web — tự xếp mảng theo luật của Nhật ký, Claude viết lại tên bằng
+   lời thường cho sếp. Gắn PR vào một việc khác thì thẻ máy thêm tự bỏ; xóa việc thì PR đó không bị thêm lại.
+8. **Không chữ kỹ thuật, có màu** (bổ sung chiều 3/12/2026): mặt thẻ và đầu màn không số PR, không chữ GitHub; mỗi cột một màu
+   trạng thái, mảng là nhãn màu; tên mảng nói theo lời người dùng, đổi cả ở Nhật ký.
 
 ## Ngày / nguồn
 
@@ -27,7 +32,9 @@ việc". Bố cục: "A. Bảng cột". Đóng băng đã bỏ hẳn sáng 3/12/
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT 3/12/2026. Thẻ chỉ đúng khi phiên Claude nhớ gõ (luật trong `CLAUDE.md`); PR đang mở chưa có thẻ vẫn hiện ở cuối cột
+ĐÃ CHỐT 3/12/2026; mục 7–8 người dùng chốt chiều cùng ngày sau khi xem bản đầu ("kanban này nhìn cùi quá", "màu sắc còn
+hơi chán, chữ còn technical quá, với chưa tự tạo và phân loại cho mình"), chọn trong hộp hỏi: "Cột màu theo trạng thái",
+"Đang làm + đã lên từ 3/12", bỏ cả bốn loại chữ kỹ thuật. Thẻ chỉ đúng khi phiên Claude nhớ gõ (luật trong `CLAUDE.md`); PR đang mở chưa có thẻ vẫn hiện ở cuối cột
 để không bị giấu. GitHub không token cho 60 lượt/giờ mỗi máy; Nhật ký và bảng này mỗi bên hỏi 12 lượt/giờ (cộng vài lượt
 Nhật ký đọc chi tiết PR mới merge). Sáng 3/12/2026 hết lượt (chung IP), người dùng chốt cấp token: token GitHub chỉ đọc
 repo public trong `/etc/webdebit/github.token` (`v7app`, mode 600), drop-in `github-token.conf` đặt

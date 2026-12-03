@@ -15,13 +15,13 @@ const card = (id, title, col, extra = {}) => ({ id, title, note: '', col, lane: 
 function board() {
   return {
     cards: [
-      card('v1', 'Báo cáo tháng: link sang trang Khách', 'dang', { lane: 'quan-ly', prs: [{ n: 758, state: 'open' }] }),
+      card('v1', 'Báo cáo tháng: link sang trang Khách', 'dang', { lane: 'quan-ly', prs: [{ n: 758, state: 'open' }],
+        log: [[NOW - 9 * 86400, 'Máy', 'Chuyển sang Đang làm theo PR']] }),
       card('v2', 'Sổ tiền: chuyển tiền giữa hai quỹ', 'dung', { lane: 'an-toan', prs: [{ n: 639, state: 'draft' }], note: 'Chờ sếp xem bản thử' }),
       card('v3', 'Đội xe: điều độ đợt 3', 'sap', { lane: 'doi-xe' }),
       card('v4', 'Ô số lớn hiện đủ chữ số', 'xong', { lane: 'so-khach', prs: [{ n: 735, state: 'merged' }], done_at: stamp(2) }),
       card('v5', 'Sổ khách: phiếu thu gọn', 'xong', { lane: 'so-khach', done_at: stamp(40) }),
     ],
-    open_prs: [{ n: 760, t: 'Thu chi: gợi ý khách theo chuyển khoản', draft: false }, { n: 632, t: 'Thu chi tự sinh', draft: true }],
     checked_at: '03/12/2026 09:30', error: null,
   };
 }
@@ -83,30 +83,39 @@ async function withPage(state, fn, { viewport = { width: 1280, height: 800 } } =
 const col = (page, id) => page.locator(`.td-col[data-col="${id}"]`);
 const titles = locator => locator.locator('.td-card-title').allInnerTexts();
 
-test('Theo dõi việc: bốn cột, dải Cần sếp quyết ẩn khi trống, PR chưa có thẻ, việc lên web cũ thu lại', () => withPage({}, async page => {
+test('Theo dõi việc: bốn cột, dải Cần sếp quyết ẩn khi trống, thẻ không chữ kỹ thuật, việc lên web cũ thu lại', () => withPage({}, async page => {
   await page.locator('body[data-loaded]').waitFor({ state: 'attached' });
   assert.equal(await page.locator('nav.admin-tabs a.active').innerText(), 'Theo dõi việc');   // thẻ trong dải Quản trị
   assert.equal(await page.locator('#quyet').isHidden(), true, 'không việc cần quyết thì không chiếm chỗ');
-  assert.match(await page.locator('#checked').innerText(), /GitHub lúc 03\/12\/2026 09:30/);
+  assert.match(await page.locator('#checked').innerText(), /^Cập nhật (03\/12 )?09:30$/);   // hôm nay thì chỉ giờ
   assert.deepEqual((await page.locator('.td-col h2').allInnerTexts()).map(text => text.replace(/\s+/g, ' ')), ['Sắp làm 1', 'Đang làm 1', 'Tạm dừng 1', 'Đã lên web 2']);
   assert.deepEqual(await titles(col(page, 'dang')), ['Báo cáo tháng: link sang trang Khách']);
+  // Thẻ gọn: nhãn mảng màu · số ngày ở cột; không số PR, không chữ GitHub trên mặt thẻ (số PR chỉ trong hộp sửa)
   const dang = col(page, 'dang').locator('.td-card');
-  assert.match(await dang.innerText(), /Màn quản lý[\s\S]*#758 đang mở/);
-  assert.match(await col(page, 'dung').locator('.td-card').innerText(), /#639 nháp[\s\S]*có ghi chú/);
+  assert.match(await dang.innerText(), /Báo cáo & theo dõi[\s\S]*9 ngày/);
+  assert.doesNotMatch(await page.locator('#board').innerText(), /#\d|PR|GitHub|merge|đang mở/);
+  assert.notEqual(await dang.locator('.td-lane').evaluate(node => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)', 'nhãn mảng có nền màu');
+  assert.equal(await dang.locator('.td-age.old').count(), 1, 'Đang làm từ 7 ngày thì số ngày đổi màu cảnh báo');
+  assert.match(await dang.locator('.td-age').getAttribute('title'), /^Ở cột này từ \d\d\/\d\d \d\d:\d\d$/);
+  const dung = col(page, 'dung').locator('.td-card');
+  assert.equal(await dung.locator('.td-note-mark').getAttribute('aria-label'), 'Có ghi chú');
+  assert.equal(await dung.locator('.td-age.old').count(), 0, 'Tạm dừng lâu là bình thường, không cảnh báo');
+  // Mỗi cột một nền màu trạng thái
+  const bg = id => col(page, id).evaluate(node => getComputedStyle(node).backgroundColor);
+  assert.equal(new Set(await Promise.all(['sap', 'dang', 'dung', 'xong'].map(bg))).size, 4);
 
-  // PR đang mở chưa có thẻ: PR thường cuối Đang làm, PR nháp cuối Tạm dừng
-  assert.match(await col(page, 'dang').locator('.td-gh').innerText(), /#760 Thu chi: gợi ý khách/);
-  assert.match(await col(page, 'dung').locator('.td-gh').innerText(), /#632 Thu chi tự sinh/);
-  assert.equal(await col(page, 'sap').locator('.td-gh').count(), 0);
-
-  // Đã lên web: chỉ 14 ngày gần nhất, việc cũ sau nút
+  // Đã lên web: chỉ 14 ngày gần nhất, việc cũ sau nút; xếp theo ngày xong, có dòng nhóm, thẻ không có số ngày ở cột
+  const day = daysAgo => stamp(daysAgo).slice(8, 10) + '/' + stamp(daysAgo).slice(5, 7);
   assert.deepEqual(await titles(col(page, 'xong')), ['Ô số lớn hiện đủ chữ số']);
+  assert.deepEqual(await col(page, 'xong').locator('.td-day').allInnerTexts(), [day(2)]);
+  assert.equal(await col(page, 'xong').locator('.td-age').count(), 0);
   await col(page, 'xong').locator('.td-more').click();
   assert.deepEqual(await titles(col(page, 'xong')), ['Ô số lớn hiện đủ chữ số', 'Sổ khách: phiếu thu gọn']);
+  assert.deepEqual(await col(page, 'xong').locator('.td-day').allInnerTexts(), [day(2), day(40)]);
   assert.equal(await col(page, 'xong').locator('.td-link').getAttribute('href'), '/nhat-ky-cong-viec.html');
 }));
 
-test('Theo dõi việc: Thêm việc, Tạo thẻ từ PR điền sẵn, máy chủ từ chối thì báo trong hộp', () => withPage({}, async (page, shared) => {
+test('Theo dõi việc: Thêm việc, sửa thẻ thấy số PR, máy chủ từ chối thì báo trong hộp', () => withPage({}, async (page, shared) => {
   await page.locator('body[data-loaded]').waitFor({ state: 'attached' });
   await page.locator('#add-open').click();
   assert.equal(await page.locator('#card-title').innerText(), 'Việc mới');
@@ -128,10 +137,9 @@ test('Theo dõi việc: Thêm việc, Tạo thẻ từ PR điền sẵn, máy ch
   assert.deepEqual(await titles(page.locator('#quyet')), ['Bot Zalo: trả lời công nợ']);
   assert.match(await page.locator('#flash').innerText(), /Đã thêm việc/);
 
-  // Tạo thẻ từ PR nháp: tên, số PR, cột Tạm dừng điền sẵn
-  await col(page, 'dung').locator('.td-gh button', { hasText: 'Tạo thẻ' }).click();
-  assert.equal(await page.locator('#f-title').inputValue(), 'Thu chi tự sinh');
-  assert.equal(await page.locator('#f-prs').inputValue(), '632');
+  // Số PR không lên mặt thẻ nhưng vẫn ở hộp sửa cho người làm
+  await col(page, 'dung').locator('.td-card').click();
+  assert.equal(await page.locator('#f-prs').inputValue(), '639');
   assert.equal(await page.locator('#f-col input:checked').inputValue(), 'dung');
   shared.refuse = true;
   await page.locator('#f-save').click();
@@ -178,6 +186,21 @@ test('Theo dõi việc: kéo thẻ sang cột khác, sửa việc có lịch s�
   assert.deepEqual(shared.posts.at(-1), { op: 'delete', id: 'v2' });
   assert.deepEqual(await titles(col(page, 'dung')), []);
 }));
+
+test('Theo dõi việc: bảng vừa khung 1280×560, cột dài tự cuộn, việc xong hôm nay và hôm qua có dòng nhóm', () => withPage({
+  board: { ...board(), cards: [...board().cards, ...Array.from({ length: 12 }, (_, i) => card(`v${30 + i}`, `Việc đã xong số ${i + 1}`, 'xong',
+    { lane: 'may', done_at: stamp(i < 6 ? 0 : 1) }))] },
+}, async page => {
+  await page.locator('body[data-loaded]').waitFor({ state: 'attached' });
+  const fit = await page.evaluate(() => ({ page: document.documentElement.scrollHeight - innerHeight,
+    col: (c => c.scrollHeight - c.clientHeight)(document.querySelector('.td-col[data-col="xong"]')) }));
+  assert.ok(fit.page <= 0, `trang không cuộn dọc (thừa ${fit.page}px)`);
+  assert.ok(fit.col > 0, 'cột Đã lên web dài thì cuộn trong cột');
+  assert.deepEqual((await col(page, 'xong').locator('.td-day').allInnerTexts()).slice(0, 2), ['Hôm nay', 'Hôm qua']);
+  const head = col(page, 'xong').locator('h2');
+  await col(page, 'xong').evaluate(c => { c.scrollTop = c.scrollHeight; });
+  assert.ok((await head.boundingBox()).y >= (await col(page, 'xong').boundingBox()).y - 1, 'đầu cột dính khi cuộn');
+}, { viewport: { width: 1280, height: 560 } }));
 
 test('Theo dõi việc: máy chủ lỗi thì báo, tự đọc lại khi tab quay lại; không cuộn ngang ở 1280 và 390', async () => {
   await withPage({ down: true }, async (page, shared) => {

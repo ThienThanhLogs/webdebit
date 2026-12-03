@@ -74,8 +74,6 @@ def show(board: dict) -> str:
         for card in cards:
             prs = " ".join(f"#{p['n']}:{p['state']}" for p in card["prs"])
             lines.append(f"  {card['id']:>4}  {card['title']}" + (f"  [{prs}]" if prs else ""))
-    if board.get("open_prs"):
-        lines.append("PR đang mở chưa có thẻ: " + ", ".join(f"#{p['n']} {p['t']}" for p in board["open_prs"]))
     return "\n".join(lines)
 
 

@@ -5,52 +5,70 @@
 .td {
   --l1: #2a78d6; --l2: #eb6834; --l3: #1baf7a; --l4: #eda100; --l5: #e87ba4; --l6: #008300;
 }
+/* Mỗi cột một màu trạng thái (người dùng chọn 3/12/2026 chiều): nền nhạt cho cả cột, tên cột, biểu tượng và dòng nhóm cùng sắc
+   đậm. Sắp làm xám, Đang làm xanh dương, Tạm dừng cam, Đã lên web xanh lá; Cần sếp quyết đỏ nhạt cho khác Tạm dừng. Tên cột
+   luôn in kèm nên không dựa riêng vào màu. */
+.td-col[data-col="sap"] { --col-bg: var(--head); --col-ink: var(--ink-2); }
+.td-col[data-col="dang"] { --col-bg: var(--accent-soft); --col-ink: var(--accent-ink); }
+.td-col[data-col="dung"] { --col-bg: var(--warning-soft); --col-ink: var(--warning); }
+.td-col[data-col="xong"] { --col-bg: var(--credit-soft); --col-ink: var(--credit); }
 .td .page-head .live-controls time { font-size: 13px; }
 .td #error { margin-bottom: 12px; }
-.td h2 { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: baseline; gap: 8px; }
-.td-count { color: var(--ink-3); font-size: 14px; font-weight: 600; }
+.td h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.td-count { color: inherit; font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; opacity: .8; }
 
-/* Dải Cần sếp quyết: nền cảnh báo nhạt, thẻ xếp ngang và xuống dòng. Trống thì ẩn; đang kéo thẻ thì hiện nổi phía trên
+/* Biểu tượng trạng thái đầu cột, như bảng của Linear: vòng nét đứt (chưa bắt đầu), nửa vòng (đang làm), hai vạch (dừng), dấu
+   tích (xong). Chữ tên cột luôn đi kèm nên không dựa vào màu. */
+.td-ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.td-ico .fill { fill: currentColor; stroke: none; }
+.td-ico .tick { stroke: var(--surface); stroke-width: 1.8; }
+
+/* Dải Cần sếp quyết: nền đỏ nhạt, thẻ xếp ngang và xuống dòng. Trống thì ẩn; đang kéo thẻ thì hiện nổi phía trên
    (td-floating) để thả vào mà các cột không bị đẩy xuống. */
-.td-quyet { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--warning); border-radius: var(--radius); background: var(--warning-soft); }
-.td-quyet h2 { color: var(--warning); margin-bottom: 10px; }
+.td-quyet { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--critical); border-radius: var(--radius); background: var(--critical-soft); }
+.td-quyet h2 { color: var(--critical); margin-bottom: 10px; }
 .td-quyet-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
 .td-quyet.td-floating { position: fixed; z-index: 30; top: 16px; left: 50%; width: min(560px, calc(100vw - 32px)); transform: translateX(-50%);
   box-shadow: var(--shadow); }
 .td-quyet-list:empty::before { content: "Thả thẻ vào đây nếu việc cần sếp quyết"; color: var(--ink-3); font-size: 14px; }
 
+/* Bảng: cột là một mảng màu trạng thái không viền, thẻ trắng nổi trên đó. Màn rộng thì bảng cao vừa khung nhìn và mỗi cột tự
+   cuộn, đầu cột dính lại (xem @media cuối file). */
 .td-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.td-col { min-height: 160px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--head); }
-.td-col h2 { padding: 2px 4px 10px; }
+.td-col { min-width: 0; padding: 0 8px 10px; border-radius: var(--radius); background: var(--col-bg); }
+.td-col h2 { padding: 12px 4px 10px; color: var(--col-ink); background: var(--col-bg); }
 .td-list { display: flex; flex-direction: column; gap: 8px; }
-.td-over { outline: 2px dashed var(--accent); outline-offset: -2px; }
-.td-empty { margin: 4px; color: var(--ink-3); font-size: 14px; }
+.td-over { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.td-empty { margin: 0; padding: 14px 12px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--ink-3); font-size: 14px;
+  background: var(--surface); }
 
-/* Thẻ việc: cả thẻ là nút mở hộp sửa; kéo được sang cột khác. */
-.td-card { display: block; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
-  box-shadow: var(--shadow); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.td-card:hover { border-color: var(--ink-3); }
+/* Thẻ việc: cả thẻ là nút mở hộp sửa; kéo được sang cột khác. Tên tối đa hai dòng (đủ tên trong hộp sửa và khi rê chuột),
+   dưới là một dòng nhỏ: nhãn mảng · số ngày ở cột · dấu có ghi chú. Số PR không lên mặt thẻ (chữ kỹ thuật), chỉ ở hộp sửa. */
+.td-card { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.td-card:hover { border-color: var(--ink-3); box-shadow: var(--shadow); }
 .td-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .td-card.td-drag { opacity: .45; }
-.td-card-title { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.td-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; color: var(--ink-2); font-size: 13px; }
-.td-lane { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.td-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.td-pr { padding: 0 7px; border-radius: 999px; background: var(--line-soft); white-space: nowrap; }
-.td-pr.open { background: var(--accent-soft); color: var(--accent-ink); }
-.td-pr.merged { background: var(--credit-soft); color: var(--credit); }
-.td-note { white-space: nowrap; color: var(--ink-3); }
+.td-card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; font-weight: 600;
+  line-height: 1.35; overflow-wrap: anywhere; }
+.td-meta { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ink-3); font-size: 13px; line-height: 18px; white-space: nowrap; }
+/* Nhãn mảng: nền là màu mảng pha 16% vào trắng, chữ là màu mảng pha 55% vào chữ đậm (đo ≥ 4,5:1 với cả sáu màu). */
+.td-lane { min-width: 0; padding: 1px 8px; overflow: hidden; border-radius: 999px; text-overflow: ellipsis; font-weight: 600;
+  background: color-mix(in srgb, var(--lane) 16%, var(--surface)); color: color-mix(in srgb, var(--lane) 55%, var(--ink)); }
+.td-age { font-variant-numeric: tabular-nums; }
+.td-age.old { color: var(--warning); font-weight: 600; }
+.td-note-mark { display: inline-flex; }
+.td-note-mark svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+/* Đã lên web: ngày đã nằm ở dòng nhóm nên thẻ nhẹ hơn, không có số ngày ở cột. */
+.td-done .td-card-title { font-size: 14px; font-weight: 400; }
+.td-day { margin: 8px 2px 0; color: var(--col-ink); font-size: 13px; font-weight: 600; }
+.td-day:first-child { margin-top: 0; }
 
-/* PR đang mở chưa có thẻ: dòng nhạt cuối cột, có nút Tạo thẻ. */
-.td-gh { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
-.td-gh h3 { margin: 0 4px 6px; color: var(--ink-3); font-size: 13px; font-weight: 600; }
-.td-gh-row { display: flex; align-items: center; gap: 8px; padding: 4px; font-size: 14px; color: var(--ink-2); }
-.td-gh-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.td-gh-row .nd-btn { min-height: 32px; padding: 0 10px; font-size: 13px; }
-.td-more { width: 100%; min-height: 36px; border: 1px dashed var(--line); border-radius: var(--radius); background: transparent; color: var(--ink-2);
-  font: inherit; font-size: 14px; cursor: pointer; }
+.td-more { width: 100%; min-height: 36px; margin-top: 4px; border: 1px dashed var(--line); border-radius: var(--radius); background: transparent;
+  color: var(--ink-2); font: inherit; font-size: 14px; cursor: pointer; }
 .td-more:hover { color: var(--accent-ink); border-color: var(--accent); }
-.td-link { display: block; margin: 10px 4px 0; color: var(--accent-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
+.td-more:focus-visible, .td-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.td-link { display: block; margin: 12px 2px 4px; color: var(--accent-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
 .td-link:hover { text-decoration: underline; }
 
 /* Hộp sửa việc. */
@@ -76,9 +94,16 @@
 .td-del { margin-right: auto; color: var(--critical); }
 .td-del[data-armed] { border-color: var(--critical); background: var(--critical); color: var(--surface); }
 
+/* Màn rộng: bảng vừa khung nhìn (khung 1280×560 thấy cả bốn cột tới đáy), mỗi cột tự cuộn, đầu cột dính. 128px = dải Quản trị
+   40 + đầu trang 52 + khoảng cách 20 + đệm đáy 16. Dải Cần sếp quyết hiện thì trang cuộn thêm đúng chiều cao dải. */
+@media (min-width: 1101px) {
+  .td .page.app-page { padding-bottom: 16px; }
+  .td-board { height: calc(100vh - 128px); min-height: 320px; align-items: stretch; }
+  .td-col { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .td-col h2 { position: sticky; top: 0; z-index: 1; }
+}
 @media (max-width: 1100px) { .td-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .td-board, .td-row2 { grid-template-columns: minmax(0, 1fr); }
-  .td-col { min-height: 0; }
   .td .page-head { flex-wrap: wrap; }
 }
