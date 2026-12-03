@@ -23,7 +23,8 @@ Trễ dự kiến từ lúc sửa xong tới lúc lên web: khoảng 1,5–3 ph�
 
 Sửa 3/12/2026: con số trên bỏ sót 90 giây hộp việc chờ bản chụp đứng yên, lượt nền và nhịp 60 giây của trang; thực tế ước 3–6
 phút. [`SO-DOI-TUC-THI-01`](so-doi-tuc-thi-01.md) rút 90 giây xuống 15 giây cho lượt đọc theo tín hiệu, nhịp nền xuống 5 giây và
-cho trang tải lại ngay khi máy dán xong: còn khoảng 1,5–2,5 phút.
+cho trang tải lại ngay khi máy dán xong: còn khoảng 1,5–2,5 phút. Đo trên `hao` cùng ngày: 2,3–2,7 phút, vì hộp việc đọc lại cả
+253 sổ mất khoảng 35 giây trước khi dán ([số đo](so-doi-tuc-thi-01.md#số-đo-trên-hao-3122026)).
 
 **Vì sao không dùng cách C** (Apps Script bắt sự kiện sửa ô rồi gọi về web):
 

@@ -27,7 +27,39 @@ Trễ ước theo mã (chưa đo trên `hao`):
 | Đường | Trước | Sau |
 | --- | --- | --- |
 | Web sang web (người ghi, người khác đang mở cùng sổ) | tới 60 giây | khoảng 1–2 giây |
-| Sheet sang web (máy canh Sheet) | khoảng 3–6 phút: 60 giây đứng yên, 0–30 giây hỏi, ~22 giây đọc, 90 giây chờ, 0–60 giây nhịp, lượt nền, 0–60 giây trang | khoảng 1,5–2,5 phút |
+| Sheet sang web (máy canh Sheet) | khoảng 3–6 phút: 60 giây đứng yên, 0–30 giây hỏi, ~22 giây đọc, 90 giây chờ, 0–60 giây nhịp, lượt nền, 0–60 giây trang | khoảng 1,5–2,5 phút; đo được 2,3–2,7 phút (mục dưới) |
+
+## Số đo trên `hao` 3/12/2026
+
+Claude đo trong buổi sáng: journal của máy canh Sheet và runner, `GET /api/v7/inbox` mỗi giây, một kết nối nghe luồng SSE (tab
+riêng, không báo online). Chỉ ghi giờ và số đếm.
+
+- **Máy canh Sheet**, 7:00–11:50: 75 lần báo, đều do file booking (người ta sửa gần như liên tục), khoảng 3 phút một lần.
+  Từ giờ sửa cuối Drive ghi tới lúc báo: trung vị 81 giây, 90% dưới 148 giây, một lần 453 giây (7:39, chưa rõ vì sao).
+- **Đọc Sheet** (runner chuyến): 89 lượt, trung vị 9 giây, chậm nhất 55 giây.
+- **Hộp việc**: lượt nền bắt đầu khoảng 17 giây sau bản chụp cuối (15 giây chờ cộng nhịp 5 giây), đúng thiết kế. Lượt đó đọc lại
+  cả 253 sổ bằng 2 luồng mất 34,5–36 giây (ba lượt đo) rồi máy mới xét các sổ có việc, mỗi lượt 4–5 giây. Bảng ước trên bỏ sót
+  35 giây này.
+- **Hai lượt đo trọn**:
+
+| Bước | Lượt 11:41 | Lượt 11:43 |
+| --- | --- | --- |
+| Giờ sửa cuối theo Drive | 11:39:58 | 11:42:05 |
+| Máy canh báo | 11:41:19 | 11:43:23 |
+| Đọc Sheet xong | 11:41:45 | 11:43:31 |
+| Lượt nền bắt đầu | 11:41:59 | 11:43:46 |
+| Đọc xong 253 sổ | 11:42:35 | 11:44:20 |
+| Máy xét xong các sổ có việc | 11:42:40 | 11:44:25 |
+| Từ giờ sửa cuối tới lúc máy xét xong | 2 phút 42 giây | 2 phút 20 giây |
+
+Hai lượt này máy không ghi gì (năm tin `books` mỗi lượt là tin thừa, sửa ở dưới); lượt có chuyến mới thì dán ở cùng bước, trang
+nhận tin ngay sau đó.
+
+- Từ khi có máy canh Sheet, lượt nền 35 giây chạy khoảng 3 phút một lần trong giờ làm thay vì 15 phút một lần. Thêm luồng thì nhanh
+  hơn nhưng làm người đang mở sổ chờ lâu hơn (đo 1/11/2026: 4 luồng làm mở sổ chậm 1,36 giây, 2 luồng 0,84 giây). ĐỀ XUẤT giữ 2 luồng.
+- **Sửa cùng ngày:** máy báo sổ đổi cho mọi sổ có việc, kể cả khi không ghi được gì (chuyến sau hôm nay, vướng sổ khác). Đo được
+  5 sổ bị báo ở mỗi lượt theo tín hiệu trong khi số việc máy làm hôm nay đứng yên. Từ bản sửa, máy chỉ báo khi phiên bản sổ đổi sau
+  các bước máy, hoặc khi đọc lại sổ lỗi nên không biết.
 
 ## Ngày / nguồn
 
@@ -46,6 +78,6 @@ Giới hạn:
 
 CÒN MỞ:
 
-- Đo trễ thật trên `hao` cho cả hai đường.
+- Đo trễ web sang web trên `hao`: sáng 3/12/2026 không có lệnh ghi nào từ web để đo. Đường Sheet sang web đã đo (mục trên).
 - Rút 60 giây đứng yên của máy canh Sheet xuống 30 giây: chờ số đo của [`CANH-SHEET-01`](canh-sheet-01.md).
 - Tổng quan, Công nợ theo tháng, Đòi nợ có nghe sự kiện `books` không.
