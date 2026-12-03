@@ -315,6 +315,15 @@ def presence_tab(query: str) -> str:
     return values["tab"][0]
 
 
+def presence_stream_query(query: str) -> tuple[str, str | None]:
+    """`tab`, và `browser` khi cả trình duyệt dùng chung một luồng (MOT-DUONG-01)."""
+    values = parse_qs(query, keep_blank_values=True)
+    if set(values) not in ({"tab"}, {"tab", "browser"}) or any(
+            len(value) != 1 or not v7_presence.TAB.fullmatch(value[0]) for value in values.values()):
+        bad()
+    return values["tab"][0], values.get("browser", [None])[0]
+
+
 def report_presence(raw: bytes, actor: str) -> tuple[int, dict]:
     try:
         report = v7_presence.parse(raw)
@@ -814,8 +823,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.send_body(body)
 
-    def stream(self, actor: str, tab: str) -> None:
-        """SSE: đẩy toàn bộ danh sách người khác mỗi khi đổi, ping khi im lặng (PRESENCE-01)."""
+    def stream(self, actor: str, tab: str, browser: str | None = None) -> None:
+        """SSE: đẩy toàn bộ danh sách người khác mỗi khi đổi, ping khi im lặng (PRESENCE-01). Có `browser` (MOT-DUONG-01) thì
+        một luồng cho mọi tab của trình duyệt đó: gói presence là `{"tabs": {mã tab: danh sách của tab đó}}`."""
         presence = PRESENCE
         if not presence.open_stream(actor):
             raise ApiError(503, "PRESENCE_BUSY", "Quá nhiều kết nối. Trang sẽ tự hỏi định kỳ.")
@@ -834,7 +844,7 @@ class Handler(BaseHTTPRequestHandler):
                 version = presence.wait(version, 1.0)
                 if self.stream_client_gone():
                     break
-                people = presence.view(actor, tab)
+                people = {"tabs": presence.views(actor, browser)} if browser else {"people": presence.view(actor, tab)}
                 seen, books = presence.changes_since(seen)
                 now = time.monotonic()
                 chunks = []
@@ -843,7 +853,7 @@ class Handler(BaseHTTPRequestHandler):
                     data = json.dumps({"customers": books}, separators=(",", ":"))
                     chunks.append(f"event: books\ndata: {data}\n\n".encode())
                 if people != last:
-                    data = json.dumps({"people": people}, ensure_ascii=False, separators=(",", ":"))
+                    data = json.dumps(people, ensure_ascii=False, separators=(",", ":"))
                     chunks.append(f"event: presence\ndata: {data}\n\n".encode())
                     last = people
                 if not chunks and now - last_write >= STREAM_PING:
@@ -978,7 +988,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 raise ApiError(403, "ADMIN_ONLY", v7_role.FORBIDDEN_MESSAGE)
             if self.command == "GET" and route.path == "/api/v7/presence/stream":
-                self.stream(actor, presence_tab(route.query))
+                self.stream(actor, *presence_stream_query(route.query))
                 return
             if self.asset(role):
                 return

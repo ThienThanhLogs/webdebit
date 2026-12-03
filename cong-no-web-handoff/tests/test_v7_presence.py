@@ -17,6 +17,7 @@ import v7_ledger_api as api  # noqa: E402
 import v7_presence as presence  # noqa: E402
 
 TAB_A, TAB_B, TAB_C = "tab-aaaaaaaa", "tab-bbbbbbbb", "tab-cccccccc"
+BROWSER, OTHER_BROWSER = "a1" * 12, "b2" * 12
 
 
 def body(tab, **fields):
@@ -45,6 +46,8 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(report["cell"], CELL)
         self.assertEqual(report["pointer"], POINTER)
         self.assertEqual(presence.parse(body(TAB_A))["page"], None)
+        self.assertEqual(presence.parse(body(TAB_A))["browser"], None)   # trình duyệt không chia luồng: như trước
+        self.assertEqual(presence.parse(body(TAB_A, browser=BROWSER))["browser"], BROWSER)
 
     def test_pages_cover_html(self):
         # Trang khai data-presence mà API không nhận thì POST trả 400, thanh "đang xem" của trang đó lặng lẽ trống.
@@ -61,6 +64,7 @@ class ParseTest(unittest.TestCase):
             body(TAB_A, cell={**CELL, "editing": 1}), body(TAB_A, cell={**CELL, "row": "<script>"}),
             body(TAB_A, pointer={**POINTER, "fx": 0.5}), body(TAB_A, pointer={**POINTER, "fy": 1001}),
             body(TAB_A, pointer={**POINTER, "fx": True}),
+            body(TAB_A, browser="short"), body(TAB_A, browser=12), body(TAB_A, browser="<script>alert(1)</script>"),
         ]
         for raw in bad:
             with self.subTest(raw=raw), self.assertRaises(presence.PresenceError):
@@ -94,6 +98,25 @@ class PresenceTest(unittest.TestCase):
         self.assertEqual(people[0]["name"], "lan")
         self.assertNotIn("example.test", json.dumps(people))
         self.assertEqual(people[0]["color"], next(iter(self.p.view("lan@example.test", TAB_B)))["color"])
+
+    def test_views_give_each_tab_of_one_browser_its_own_list(self):
+        # MOT-DUONG-01: một luồng cho cả trình duyệt mang danh sách riêng từng tab; chỉ tab cùng login, cùng trình duyệt.
+        def tab_of(tab, browser, customer=12, cell=None):
+            return presence.parse(body(tab, browser=browser, page="so-khach", customer_id=customer, month="2026-09", cell=cell))
+
+        self.p.report("lan@example.test", tab_of(TAB_A, BROWSER))
+        self.p.report("lan@example.test", tab_of(TAB_B, BROWSER, customer=99))
+        self.p.report("lan@example.test", tab_of(TAB_C, OTHER_BROWSER))
+        self.p.report("minh@example.test", tab_of("tab-dddddddd", BROWSER, cell=CELL))   # máy khác trùng mã: không lẫn
+        views = self.p.views("lan@example.test", BROWSER)
+        self.assertEqual(sorted(views), [TAB_A, TAB_B])
+        for tab, people in views.items():
+            self.assertEqual(people, self.p.view("lan@example.test", tab))
+        minh_on_a = next(person for person in views[TAB_A] if person["name"] == "minh")
+        minh_on_b = next(person for person in views[TAB_B] if person["name"] == "minh")
+        self.assertEqual((minh_on_a["cell"], minh_on_b["cell"]), (CELL, None))   # ô chỉ cho tab cùng sổ
+        self.assertEqual(self.p.views("lan@example.test", "c3" * 12), {})
+        self.assertEqual(self.p.views("hoa@example.test", BROWSER), {})
 
     def test_pointer_and_entry_expire(self):
         self.p.report("lan@example.test", book(TAB_A, cell=CELL, pointer=POINTER))
@@ -246,6 +269,15 @@ class PresenceApiTest(unittest.TestCase):
                     self.call(method, path, raw, headers=headers)
                 self.assertEqual(caught.exception.status, status)
 
+    def test_stream_query_takes_tab_and_optional_browser(self):
+        self.assertEqual(api.presence_stream_query(f"tab={TAB_A}"), (TAB_A, None))
+        self.assertEqual(api.presence_stream_query(f"tab={TAB_A}&browser={BROWSER}"), (TAB_A, BROWSER))
+        for query in ("", f"browser={BROWSER}", f"tab={TAB_A}&browser=short", f"tab={TAB_A}&browser={BROWSER}&browser={BROWSER}",
+                      f"tab={TAB_A}&browser={BROWSER}&x=1", f"tab={TAB_A}&tab={TAB_B}"):
+            with self.subTest(query=query), self.assertRaises(api.ApiError) as caught:
+                api.presence_stream_query(query)
+            self.assertEqual(caught.exception.status, 422)
+
 
 class PresenceStreamTest(unittest.TestCase):
     def test_stream_pushes_reports_from_other_tab(self):
@@ -304,6 +336,54 @@ class PresenceStreamTest(unittest.TestCase):
                     reply = busy.getresponse()
                     self.assertEqual((reply.status, json.loads(reply.read())["error"]), (503, "PRESENCE_BUSY"))
                     busy.close()
+            finally:
+                server.shutdown()
+                worker.join(timeout=3)
+
+    def test_one_stream_carries_every_tab_of_the_browser(self):
+        # MOT-DUONG-01: tab giữ luồng chung nhận danh sách riêng của từng tab cùng trình duyệt, kể cả tab mở sau.
+        class TrialHandler(api.Handler):
+            runner = None
+            default_actor = "presence-test"
+            dev_actor_mode = True
+
+        with patch.object(api, "PRESENCE", presence.Presence()), \
+                api.ThreadingHTTPServer(("127.0.0.1", 0), TrialHandler) as server:
+            TrialHandler.port = server.server_port
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            origin = f"http://127.0.0.1:{server.server_port}"
+
+            def post(tab, **fields):
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+                connection.request("POST", "/api/v7/presence", body(tab, browser=BROWSER, page="dashboard", **fields),
+                                   {"Origin": origin, "Content-Type": "application/json"})
+                self.assertEqual(connection.getresponse().status, 200)
+                connection.close()
+
+            try:
+                post(TAB_A)
+                post(TAB_B)
+                stream = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+                stream.request("GET", f"/api/v7/presence/stream?tab={TAB_A}&browser={BROWSER}")
+                response = stream.getresponse()
+                self.assertEqual(response.status, 200)
+
+                def next_tabs():
+                    while True:
+                        line = response.fp.readline().decode().strip()
+                        if line.startswith("data: ") and '"tabs"' in line:
+                            return json.loads(line.removeprefix("data: "))["tabs"]
+
+                tabs = next_tabs()
+                self.assertEqual(sorted(tabs), [TAB_A, TAB_B])
+                self.assertEqual([person["name"] for person in tabs[TAB_A]], ["Người dùng 2"])   # tab B, không có chính nó
+                self.assertEqual([person["name"] for person in tabs[TAB_B]], ["Người dùng 1"])
+                post(TAB_C)   # tab mở sau: luồng đang chạy mang luôn danh sách của nó, không phải nối lại
+                self.assertEqual(sorted(next_tabs()), [TAB_A, TAB_B, TAB_C])
+                self.assertEqual(api.PRESENCE.streams, {"dev:presence-test": 1})
+                response.close()
+                stream.close()
             finally:
                 server.shutdown()
                 worker.join(timeout=3)
