@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 
 import v7_access
 import v7_ai_explain
+import v7_api_restart
 import v7_api_doi_chieu
 import v7_api_doixe
 import v7_api_khach
@@ -828,7 +829,8 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             started = last_write = time.monotonic()
             version, last, seen = -1, None, presence.change_mark()
-            while time.monotonic() - started < STREAM_MAX_SECONDS:
+            # KHOI-DONG-LAI-01: API đang dừng êm thì đóng luồng, trình duyệt tự nối lại vào tiến trình mới.
+            while time.monotonic() - started < STREAM_MAX_SECONDS and not v7_api_restart.STOPPING.is_set():
                 version = presence.wait(version, 1.0)
                 if self.stream_client_gone():
                     break
@@ -1292,14 +1294,34 @@ def main() -> None:
     Handler.demo = args.demo
     Handler.real_copy = args.real_copy
     v7_zalo_chat.warm()
+    # KHOI-DONG-LAI-01: cổng systemd giữ (v7-ledger-api.socket) thì nhận socket đó, không thì tự bind như trước.
+    inherited = v7_api_restart.inherited_sockets()
     secure = None
     if args.tailnet_https_ip:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(args.tailnet_tls_cert, args.tailnet_tls_key)
         # F1: socket nghe để trần; mỗi kết nối bắt tay TLS trong luồng của nó, có hạn (TailnetHTTPSServer).
-        secure = TailnetHTTPSServer((args.tailnet_https_ip, args.tailnet_https_port), Handler, context)
-    plain = ThreadingHTTPServer((args.host, args.port), Handler)
+        held = v7_api_restart.take(inherited, args.tailnet_https_ip, args.tailnet_https_port)
+        secure = TailnetHTTPSServer((args.tailnet_https_ip, args.tailnet_https_port), Handler, context,
+                                    bind_and_activate=held is None)
+        if held is not None:
+            v7_api_restart.adopt(secure, held)
+    held = v7_api_restart.take(inherited, args.host, args.port)
+    plain = ThreadingHTTPServer((args.host, args.port), Handler, bind_and_activate=held is None)
+    if held is not None:
+        v7_api_restart.adopt(plain, held)
+    for sock in inherited:   # unit nghe địa chỉ API không dùng: báo rồi trả, không giữ cổng im
+        print(f"V7 API: bỏ socket systemd trao mà không dùng {sock.getsockname()}", file=sys.stderr, flush=True)
+        sock.close()
+    servers = [plain] if secure is None else [plain, secure]
+    v7_api_restart.stop_on_term(servers)
+    if args.access_file:
+        # KHOI-DONG-LAI-01: kết quả hộp việc lưu cạnh file người dùng (thư mục API đã được ghi, như lan-vao.json); vừa khởi động
+        # thì hiện ngay kết quả lượt trước trong lúc tính lại, không để Việc cần làm trống khoảng 46 giây sau mỗi lượt deploy.
+        INBOX.cache_path = os.path.join(os.path.dirname(os.path.abspath(args.access_file)), v7_inbox.CACHE_FILE_NAME)
+        print(f"V7 API: hộp việc {'hiện kết quả lượt trước trong lúc tính lại' if INBOX.restore() else 'tính từ đầu'}",
+              file=sys.stderr, flush=True)
     INBOX.start(Handler.runner)   # tính sẵn hộp ngoại lệ ở nền ngay khi khởi động
     INBOX.keep_fresh(Handler.runner)   # rồi tính lại theo từng đợt Sheet, kể cả khi không ai mở Việc cần làm
     WARMER.start(Handler.runner)       # HIEU-NANG-03: tính sẵn Tổng quan
@@ -1310,6 +1332,11 @@ def main() -> None:
     if secure is not None:
         threading.Thread(target=secure.serve_forever, daemon=True).start()
     plain.serve_forever()
+    # Tới đây là đã nhận SIGTERM: chờ yêu cầu đang chạy xong. Kết nối mới nằm ở hàng đợi của socket systemd chờ tiến trình sau.
+    started = time.monotonic()
+    finished = v7_api_restart.finish(servers, WORKERS)
+    print(f"V7 API: dừng êm {'xong' if finished else 'hết hạn chờ, còn yêu cầu dở'} sau {time.monotonic() - started:.1f} giây",
+          file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":
