@@ -1356,8 +1356,10 @@ def main() -> None:
     finished = v7_api_restart.finish(servers, WORKERS)
     print(f"V7 API: dừng êm {'xong' if finished else 'hết hạn chờ, còn yêu cầu dở'} sau {time.monotonic() - started:.1f} giây",
           file=sys.stderr, flush=True)
-    v7_api_restart.exit_now()
 
 
 if __name__ == "__main__":
     main()
+    # Thoát cứng chỉ ở điểm vào của tiến trình, không trong main(): test gọi main() với server giả, os._exit(0) ở đó làm cả
+    # lượt unittest dừng giữa chừng mà vẫn báo xanh (3/12/2026, #779 → mọi test sau test_v7_ledger_api không chạy).
+    v7_api_restart.exit_now()
