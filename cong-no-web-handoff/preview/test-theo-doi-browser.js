@@ -9,6 +9,9 @@ const API = '/api/v7/admin/viec';
 const pad = n => String(n).padStart(2, '0');
 const stamp = daysAgo => { const d = new Date(Date.now() - daysAgo * 864e5); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 10:00`; };
 const NOW = Math.floor(Date.now() / 1000);
+// Ảnh PNG 1×1 cho ảnh Trước/Sau giả.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+const SHOT = slot => `${API}/tep/v6/${slot}?v=1`;
 const card = (id, title, col, extra = {}) => ({ id, title, note: '', col, lane: '', prs: [], created: NOW - Number(id.slice(1)) * 60, updated: NOW,
   done_at: null, log: [[NOW - 3600, 'Máy', `Thêm vào ${col}`]], ...extra });
 
@@ -53,6 +56,7 @@ function makeServer(state) {
       return undefined;
     }
     if (route === API) return state.down ? out({ error: 'X', message: 'Máy chủ đang bận.' }, 503) : out(state.board);
+    if (route.startsWith(`${API}/tep/`)) return send(200, 'image/png', PNG);
     if (route === '/api/v7/customers') return out({ customers: [] });
     if (route.startsWith('/api/')) return out({}, 503);
     const file = path.join(__dirname, route.replace(/^\//, ''));
@@ -132,13 +136,14 @@ test('Theo dõi việc: Thêm việc, sửa thẻ thấy số PR, máy chủ t�
   await page.locator('#f-prs').fill('#770, 771');
   await page.locator('#f-save').click();
   await page.locator('#card-dialog').waitFor({ state: 'hidden' });
-  assert.deepEqual(shared.posts.at(-1), { op: 'add', title: 'Bot Zalo: trả lời công nợ', note: '', lane: 'may', prs: [770, 771], col: 'quyet' });
+  assert.deepEqual(shared.posts.at(-1), { op: 'add', title: 'Bot Zalo: trả lời công nợ', summary: '', note: '', lane: 'may', prs: [770, 771], col: 'quyet' });
   assert.equal(await page.locator('#quyet').isVisible(), true, 'có việc cần quyết thì dải hiện');
   assert.deepEqual(await titles(page.locator('#quyet')), ['Bot Zalo: trả lời công nợ']);
   assert.match(await page.locator('#flash').innerText(), /Đã thêm việc/);
 
-  // Số PR không lên mặt thẻ nhưng vẫn ở hộp sửa cho người làm
+  // Số PR không lên mặt thẻ nhưng vẫn ở hộp sửa cho người làm (bấm thẻ ra hộp xem, "Sửa" ra form)
   await col(page, 'dung').locator('.td-card').click();
+  await page.locator('#v-edit').click();
   assert.equal(await page.locator('#f-prs').inputValue(), '639');
   assert.equal(await page.locator('#f-col input:checked').inputValue(), 'dung');
   shared.refuse = true;
@@ -146,6 +151,70 @@ test('Theo dõi việc: Thêm việc, sửa thẻ thấy số PR, máy chủ t�
   await page.locator('#f-error:not([hidden])').waitFor();
   assert.match(await page.locator('#f-error').innerText(), /Tên việc cần có/);
   assert.equal(await page.locator('#card-dialog').isVisible(), true, 'lỗi thì hộp còn mở, không mất chữ đã gõ');
+}));
+
+test('Theo dõi việc: bấm thẻ mở hộp xem kiểu PR (mô tả, Trước/Sau, Bấm thử, kỹ thuật đóng sẵn), Sửa gửi mô tả', () => withPage({
+  board: { ...board(), cards: [...board().cards, card('v6', 'Theo dõi việc: mở thẻ thấy ảnh trước sau', 'dang', {
+    lane: 'quan-ly', summary: 'Bấm vào việc thấy ảnh trước và sau.', page: '/theo-doi-viec.html',
+    files: { truoc: SHOT('truoc'), sau: SHOT('sau'), 'ban-thu': SHOT('ban-thu') },
+    prs: [{ n: 790, state: 'open', title: 'Theo dõi việc: mở thẻ kiểu PR' }], tech_auto: true,
+    tech: '## PR #790\n## Máy chủ\n- file cạnh `theo-doi.json`\n<img src=x onerror="window.hacked=1">' })] },
+}, async (page, shared) => {
+  await page.locator('body[data-loaded]').waitFor({ state: 'attached' });
+  const face = page.locator('.td-card[data-id="v6"]');
+  assert.equal(await face.locator('.td-note-mark').getAttribute('aria-label'), 'Có ảnh trước/sau hoặc bản bấm thử');
+  assert.doesNotMatch(await face.innerText(), /PR|#790|Bấm vào việc|GitHub/, 'mặt thẻ vẫn gọn, không số PR');
+  await face.click();
+  const view = page.locator('#view-dialog');
+  await view.waitFor();
+  assert.equal(await page.locator('#card-dialog').isVisible(), false, 'bấm thẻ ra hộp xem, không ra form');
+  assert.equal(await page.locator('#v-title').innerText(), 'Theo dõi việc: mở thẻ thấy ảnh trước sau');
+  assert.match(await page.locator('#v-meta').innerText(), /Đang làm\s*Báo cáo & theo dõi\s*hôm nay/);
+  assert.equal(await page.locator('#v-summary').innerText(), 'Bấm vào việc thấy ảnh trước và sau.');
+  assert.equal(await page.locator('#v-note').isHidden(), true, 'không ghi chú thì không chiếm chỗ');
+  assert.deepEqual(await view.locator('.td-shots figcaption').allInnerTexts(), ['Trước', 'Sau']);
+  assert.deepEqual(await view.locator('.td-shots img').evaluateAll(imgs => imgs.map(img => img.getAttribute('src'))), [SHOT('truoc'), SHOT('sau')]);
+  const shots = await view.locator('.td-shots figure').evaluateAll(figs => figs.map(f => f.getBoundingClientRect().top));
+  assert.equal(shots[0], shots[1], 'Trước và Sau đặt cạnh nhau');
+  const tryIt = view.locator('#v-actions a');
+  assert.deepEqual(await tryIt.allInnerTexts(), ['Bấm thử'], 'việc chưa lên web thì chưa có nút Xem trên web');
+  assert.deepEqual([await tryIt.getAttribute('href'), await tryIt.getAttribute('target'), await tryIt.getAttribute('rel')],
+    [SHOT('ban-thu'), '_blank', 'noopener']);
+  // Chi tiết kỹ thuật đóng sẵn; mở ra thấy PR có link và chữ Markdown vẽ an toàn (thẻ HTML trong nội dung PR không chạy)
+  assert.equal(await page.locator('#v-tech-box').evaluate(d => d.open), false);
+  assert.equal(await page.locator('#v-tech').isVisible(), false);
+  await page.locator('#v-tech-box summary').click();
+  assert.equal(await page.locator('#v-tech .td-pr-link').getAttribute('href'), 'https://github.com/ThienThanhLogs/webdebit/pull/790');
+  assert.match(await page.locator('#v-tech .td-prs').innerText(), /PR #790\s*· đang mở · Theo dõi việc: mở thẻ kiểu PR/);
+  assert.deepEqual(await page.locator('#v-tech h4').allInnerTexts(), ['PR #790', 'Máy chủ']);
+  assert.equal(await page.locator('#v-tech li code').innerText(), 'theo-doi.json');
+  assert.match(await page.locator('#v-tech').innerText(), /<img src=x onerror/);
+  assert.equal(await page.evaluate(() => window.hacked), undefined);
+  // Sửa: form có mô tả, gửi summary
+  await page.locator('#v-edit').click();
+  await page.locator('#card-dialog').waitFor();
+  assert.equal(await view.isVisible(), false);
+  assert.equal(await page.locator('#f-summary').inputValue(), 'Bấm vào việc thấy ảnh trước và sau.');
+  await page.locator('#f-summary').fill('Mở việc là thấy ngay thay đổi.');
+  await page.locator('#f-save').click();
+  await page.locator('#card-dialog').waitFor({ state: 'hidden' });
+  assert.equal(shared.posts.at(-1).summary, 'Mở việc là thấy ngay thay đổi.');
+  // Việc đã lên web có trang thì thêm nút Xem trên web
+  await page.evaluate(() => document.querySelector('#view-dialog').close());
+  shared.board.cards.find(c => c.id === 'v6').col = 'xong';
+  shared.board.cards.find(c => c.id === 'v6').done_at = stamp(0);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.locator('.td-col[data-col="xong"] .td-card[data-id="v6"]').click();
+  assert.deepEqual(await view.locator('#v-actions a').allInnerTexts(), ['Bấm thử', 'Xem trên web']);
+  assert.equal(await view.locator('#v-actions a').nth(1).getAttribute('href'), '/theo-doi-viec.html');
+  // Thẻ không có gì để xem thì hộp xem không có khối trống
+  await page.locator('#view-dialog [data-close]').first().click();
+  await col(page, 'sap').locator('.td-card').click();
+  assert.equal(await page.locator('#v-shots').isHidden(), true);
+  assert.equal(await page.locator('#v-actions').isHidden(), true);
+  assert.equal(await page.locator('#v-summary').isHidden(), true);
+  await page.locator('#v-tech-box summary').click();
+  assert.equal(await page.locator('#v-tech').innerText(), 'Chưa có chi tiết kỹ thuật.');
 }));
 
 test('Theo dõi việc: kéo thẻ sang cột khác, sửa việc có lịch sử, xóa phải bấm hai lần', () => withPage({}, async (page, shared) => {
@@ -174,6 +243,7 @@ test('Theo dõi việc: kéo thẻ sang cột khác, sửa việc có lịch s�
   assert.equal(await page.locator('#quyet').isHidden(), true, 'thả xong dải trống ẩn lại');
 
   await col(page, 'dung').locator('.td-card').click();
+  await page.locator('#v-edit').click();
   assert.equal(await page.locator('#card-title').innerText(), 'Sửa việc');
   assert.equal(await page.locator('#f-prs').inputValue(), '639');
   assert.equal(await page.locator('#f-note').inputValue(), 'Chờ sếp xem bản thử');

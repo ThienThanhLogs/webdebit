@@ -74,6 +74,8 @@ module.exports = [
         SO_KHACH_V7_MAU: "readonly",
         SoKhachV7Ctx: "readonly",
         SoKhachV7Model: "readonly",
+        TheoDoiXem: "readonly",   // THEO-DOI-01 mục 9: hộp xem thẻ việc
+        BanThu: "readonly",       // lớp giả của bản bấm thử (ban-thu-shim.js)
       },
     },
   },

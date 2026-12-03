@@ -1,8 +1,10 @@
 """THEO-DOI-01: công cụ gõ thẻ từ PC (tools/the_viec.py). Máy chủ giả, không gọi mạng."""
 
+import base64
 import io
 import json
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
@@ -37,7 +39,7 @@ class Server:
         self.requests.append((request.get_method(), request.full_url, dict(request.header_items()), body))
         if self.fail:
             raise self.fail
-        return Response(json.dumps({**BOARD, "id": "v4"} if body and body["op"] == "add" else BOARD).encode())
+        return Response(json.dumps({**BOARD, "id": "v4"} if body and body.get("op") == "add" else BOARD).encode())
 
 
 def run(argv, server):
@@ -72,6 +74,34 @@ class TheViecTest(unittest.TestCase):
         with self.assertRaises(the_viec.Fail):
             run(["pr", "v99", "1"], server)
         self.assertIn("Đang làm (2)\n    v3  Báo cáo tháng  [#758:open]\n    v4  Đội xe đợt 3\n", run(["xem"], server))
+
+    def test_pr_style_fields_and_files(self):
+        """Mục 9: mô tả, chi tiết kỹ thuật (@file), trang trên web; ảnh Trước/Sau và bản thử gửi base64 tới đường tep."""
+        server = Server()
+        with tempfile.TemporaryDirectory() as folder:
+            tech, shot, page = Path(folder, "kt.md"), Path(folder, "sau.PNG"), Path(folder, "ban-thu.html")
+            tech.write_text("## Máy chủ\n- file cạnh theo-doi.json", encoding="utf-8")
+            shot.write_bytes(b"\x89PNG\r\n\x1a\nxx")
+            page.write_text("<!doctype html><p>Bản thử</p>", encoding="utf-8")
+            run(["sua", "v3", "--mo-ta", "Mở việc thấy ảnh", "--ky-thuat", f"@{tech}", "--trang", "/theo-doi-viec.html"], server)
+            self.assertEqual(server.requests[-1][3], {"op": "edit", "id": "v3", "summary": "Mở việc thấy ảnh",
+                                                      "tech": "## Máy chủ\n- file cạnh theo-doi.json", "page": "/theo-doi-viec.html"})
+            run(["them", "Việc mới", "--mo-ta", "Một dòng"], server)
+            self.assertEqual(server.requests[-1][3]["summary"], "Một dòng")
+            out = run(["tep", "v3", "--sau", str(shot), "--ban-thu", str(page), "--xoa", "truoc"], server)
+            self.assertEqual(out, "v3: đưa lên ảnh sau, đưa lên bản bấm thử, xóa ảnh trước.")
+            sent = server.requests[-3:]
+            self.assertEqual({url for _, url, _, _ in sent}, {URL + "/api/v7/admin/viec/tep"})
+            self.assertEqual(sent[0][3], {"id": "v3", "slot": "sau", "content_type": "image/png",
+                                          "data_base64": base64.b64encode(b"\x89PNG\r\n\x1a\nxx").decode()})
+            self.assertEqual((sent[1][3]["slot"], sent[1][3]["content_type"]), ("ban-thu", "text/html"))
+            self.assertEqual(sent[2][3], {"id": "v3", "slot": "truoc", "content_type": "", "data_base64": ""})
+            with self.assertRaises(the_viec.Fail):
+                run(["tep", "v3", "--sau", str(tech)], server)   # .md không phải ảnh
+            with self.assertRaises(the_viec.Fail):
+                run(["tep", "v3"], server)
+            with self.assertRaises(the_viec.Fail):
+                run(["sua", "v3", "--ky-thuat", f"@{folder}/khong-co.md"], server)
 
     def test_errors_are_plain_sentences(self):
         refused = HTTPError(URL, 403, "Forbidden", {}, io.BytesIO(json.dumps({"error": "ADMIN_ONLY", "message": "Chỉ quản lý."}).encode()))

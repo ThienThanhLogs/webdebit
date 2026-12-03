@@ -54,6 +54,7 @@ import v7_role
 import v7_sheet_refresh
 import v7_telegram
 import v7_theo_doi
+import v7_theo_doi_tep
 import v7_todo_badge
 import v7_zalo_chat
 from v7_api_sheet import (
@@ -158,7 +159,7 @@ STREAM_MAX_SECONDS = 600.0          # luồng SSE tự đóng, trình duyệt t�
 STREAM_MIN_GAP = 0.1                # tối đa 10 lần đẩy mỗi giây
 # Từ chối mà chưa đọc thân lệnh: đóng socket ngay thì phần thân tới sau làm Windows hủy luôn phản hồi lỗi đang
 # chờ ở client (WinError 10053). Nên trả lời, gửi FIN rồi xả bỏ thân, có trần để từ chối không tốn tài nguyên.
-DISCARD_MAX_BYTES = MAX_IMAGE_BODY  # thân hợp lệ lớn nhất vẫn nhận được phản hồi
+DISCARD_MAX_BYTES = max(MAX_IMAGE_BODY, v7_theo_doi_tep.MAX_BODY)  # thân hợp lệ lớn nhất vẫn nhận được phản hồi
 DISCARD_SECONDS = 2.0               # hạn tổng, client nhỏ giọt cũng không giữ luồng lâu hơn
 DISCARD_CHUNK = 64 * 1024
 # Media trang Chat (23/11/2026): gửi từng khúc, hạn đặt lại cho từng khúc (~4 KB/s trở lên vẫn nhận đủ), không phải cho cả file.
@@ -190,7 +191,9 @@ def declared_length(value: str, limit: int) -> int | None:
 
 
 def body_limit(path: str) -> int:
-    """Trần thân POST: ảnh chứng từ lớn nhất, lệnh lưu chặng đội xe (tới 200 dòng dán) lớn hơn lệnh thường."""
+    """Trần thân POST: bản bấm thử của thẻ việc lớn nhất, rồi ảnh chứng từ, lệnh lưu chặng đội xe (tới 200 dòng dán)."""
+    if path == v7_theo_doi_tep.PATH:
+        return v7_theo_doi_tep.MAX_BODY
     return MAX_IMAGE_BODY if path == IMAGE_PATH else v7_api_doixe.MAX_CHANG_BODY if path == v7_api_doixe.CHANG_PATH else MAX_BODY
 
 
@@ -436,6 +439,10 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         # luồng tính sẵn. v7_role đã chặn người không phải quản lý trước khi tới đây.
         names = PRESENCE.names()
         return v7_theo_doi.post(raw, actor, lambda login: v7_presence.display_name(login, names))
+    if method == "POST" and parts.path == v7_theo_doi_tep.PATH:
+        # THEO-DOI-01 mục 9: ảnh Trước/Sau, bản bấm thử của thẻ việc; file cạnh theo-doi.json, ngoài DB, chỉ quản lý (v7_role).
+        names = PRESENCE.names()
+        return v7_theo_doi.post_file(raw, actor, lambda login: v7_presence.display_name(login, names))
     if method == "POST" and parts.path == "/api/v7/presence":
         # PRESENCE-01 chỉ giữ trong RAM, không ghi DB; trang gửi gần mỗi giây khi có người mở (đo trên hao 2/12/2026). Không bỏ
         # dấu đọc, không đánh dấu hộp ngoại lệ, không đánh thức luồng tính sẵn (HIEU-NANG-03): nếu không, luồng nền không bao
@@ -1000,6 +1007,16 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(exc.status, exc.code, exc.message) from exc
                 ranges = self.headers.get_all("Range", [])
                 self.send_media(kind, media, ranges[0] if len(ranges) == 1 else None)
+                return
+            if self.command == "GET" and route.path.startswith(v7_theo_doi_tep.PREFIX):
+                # THEO-DOI-01 mục 9: ảnh Trước/Sau và bản bấm thử của thẻ việc; v7_role đã chặn người không phải quản lý.
+                kind, source = v7_theo_doi.board().file_for(route.path.removeprefix(v7_theo_doi_tep.PREFIX), route.query)
+                data = source.read_bytes()
+                self.send_response(200)
+                for name, field in v7_theo_doi_tep.headers_for(kind, len(data)):
+                    self.send_header(name, field)
+                self.end_headers()
+                self.send_body(data)
                 return
             if self.command == "GET" and route.path.startswith(v7_insurance_queue.CERT_PREFIX):
                 # BAO-HIEM-ZALO-01: PDF giấy bảo hiểm, sau xác thực danh tính như mọi /api/v7/*; chỉ giấy trong bản chụp hiện tại.

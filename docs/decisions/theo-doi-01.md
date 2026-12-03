@@ -22,6 +22,11 @@ Web có màn **Theo dõi việc** (chỉ quản lý) để sếp thấy việc s
    lời thường cho sếp. Gắn PR vào một việc khác thì thẻ máy thêm tự bỏ; xóa việc thì PR đó không bị thêm lại.
 8. **Không chữ kỹ thuật, có màu** (bổ sung chiều 3/12/2026): mặt thẻ và đầu màn không số PR, không chữ GitHub; mỗi cột một màu
    trạng thái, mảng là nhãn màu; tên mảng nói theo lời người dùng, đổi cả ở Nhật ký.
+9. **Mở thẻ xem như một PR gọn** (bổ sung tối 3/12/2026): bấm thẻ mở trang xem (bấm "Sửa" mới ra form): tên và một dòng mô
+   tả, ảnh **Trước/Sau**, nút **Bấm thử**, khối **Chi tiết kỹ thuật** thu gọn (ai cần thì mở), lịch sử. Ảnh chụp trên máy
+   chủ giả, dữ liệu bịa. Bản bấm thử dựng từ chính giao diện thật với dữ liệu giả, đặt trên `hao` (chỉ quản lý mở được, chạy
+   trong hộp cát, không gọi được sổ thật); việc đã lên web có thêm nút sang đúng trang thật. Thẻ máy tự thêm lấy chi tiết kỹ
+   thuật từ nội dung PR, Claude viết thêm một dòng mô tả lời thường; ảnh và bản thử do phiên Claude làm việc đó đưa lên.
 
 ## Ngày / nguồn
 
@@ -34,7 +39,10 @@ việc". Bố cục: "A. Bảng cột". Đóng băng đã bỏ hẳn sáng 3/12/
 
 ĐÃ CHỐT 3/12/2026; mục 7–8 người dùng chốt chiều cùng ngày sau khi xem bản đầu ("kanban này nhìn cùi quá", "màu sắc còn
 hơi chán, chữ còn technical quá, với chưa tự tạo và phân loại cho mình"), chọn trong hộp hỏi: "Cột màu theo trạng thái",
-"Đang làm + đã lên từ 3/12", bỏ cả bốn loại chữ kỹ thuật. Thẻ chỉ đúng khi phiên Claude nhớ gõ (luật trong `CLAUDE.md`); PR đang mở chưa có thẻ vẫn hiện ở cuối cột
+"Đang làm + đã lên từ 3/12", bỏ cả bốn loại chữ kỹ thuật. Mục 9 người dùng chốt tối 3/12/2026: gửi bài về cách một nhóm
+viết PR khi làm với AI (tên và một dòng, ảnh Trước/Sau, link bản thử, phần kỹ thuật do AI viết thu gọn) kèm câu "khi check
+tasks mình muốn nó phải như vậy nè", rồi chọn trong hộp hỏi: "Bản thử trên hao", "Dữ liệu giả", "Trang xem kiểu PR", "Đọc từ
+PR". Thẻ chỉ đúng khi phiên Claude nhớ gõ (luật trong `CLAUDE.md`); PR đang mở chưa có thẻ vẫn hiện ở cuối cột
 để không bị giấu. GitHub không token cho 60 lượt/giờ mỗi máy; Nhật ký và bảng này mỗi bên hỏi 12 lượt/giờ (cộng vài lượt
 Nhật ký đọc chi tiết PR mới merge). Sáng 3/12/2026 hết lượt (chung IP), người dùng chốt cấp token: token GitHub chỉ đọc
 repo public trong `/etc/webdebit/github.token` (`v7app`, mode 600), drop-in `github-token.conf` đặt

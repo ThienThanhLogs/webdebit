@@ -5,6 +5,8 @@ tiền. Claude gõ thẻ qua `tools/the_viec.py`; quản lý thêm, sửa, kéo 
 (ETag, 304 không tốn lượt); PR đã merge lấy từ bộ nhớ Nhật ký. Thẻ có PR tự sang Đang làm khi PR mở và Đã lên web khi mọi PR
 đã merge, chỉ khi trạng thái suy ra từ PR ĐỔI so với lần trước (`auto`), nên người kéo tay không bị máy kéo ngược.
 PR chưa gắn việc nào thì máy tự thêm thẻ và xếp mảng, Claude viết lại tên bằng lời thường (`v7_theo_doi_tu_them`).
+Mở thẻ xem như một PR gọn (mục 9): mô tả một dòng, ảnh Trước/Sau và bản bấm thử (`v7_theo_doi_tep`), chi tiết kỹ thuật lấy từ
+nội dung PR khi chưa ai gõ (`v7_theo_doi_pr`).
 """
 
 from __future__ import annotations
@@ -23,11 +25,14 @@ from urllib.request import urlopen
 import v7_ai_explain
 import v7_nhat_ky as nk
 from v7_api_validate import ApiError, bad
+from v7_theo_doi_pr import PrText
+from v7_theo_doi_tep import CardFiles
 from v7_theo_doi_tu_them import AutoCards
 
 FILE = "theo-doi.json"
 COLS = {"quyet": "Cần sếp quyết", "sap": "Sắp làm", "dang": "Đang làm", "dung": "Tạm dừng", "xong": "Đã lên web"}
 MAX_TITLE, MAX_NOTE, MAX_PRS, MAX_CARDS, MAX_LOG = 160, 2000, 10, 500, 20
+MAX_SUMMARY, MAX_TECH, MAX_PAGE = 300, 12000, 200
 
 
 def _title(value) -> str:
@@ -41,6 +46,27 @@ def _note(value) -> str:
     if not isinstance(value, str) or len(value) > MAX_NOTE:
         bad("INVALID_REQUEST", f"Ghi chú tối đa {MAX_NOTE} ký tự.")
     return value.replace("\r\n", "\n").strip()
+
+
+def _summary(value) -> str:
+    text = " ".join(value.split()) if isinstance(value, str) else None
+    if text is None or len(text) > MAX_SUMMARY:
+        bad("INVALID_REQUEST", f"Mô tả một dòng tối đa {MAX_SUMMARY} ký tự.")
+    return text
+
+
+def _tech(value) -> str:
+    if not isinstance(value, str) or len(value) > MAX_TECH:
+        bad("INVALID_REQUEST", f"Chi tiết kỹ thuật tối đa {MAX_TECH} ký tự.")
+    return value.replace("\r\n", "\n").strip()
+
+
+def _page(value) -> str:
+    """Đường trang trên web của việc (nút "Xem trên web"): rỗng, hoặc một đường cùng máy chủ như /so-khach-v7-live.html."""
+    if not isinstance(value, str) or len(value) > MAX_PAGE or (value and (not value.startswith("/") or value.startswith("//")
+                                                                            or any(ch.isspace() or ch == "\\" for ch in value))):
+        bad("INVALID_REQUEST", "Trang trên web là một đường bắt đầu bằng /, ví dụ /so-khach-v7-live.html.")
+    return value
 
 
 def _col(value) -> str:
@@ -78,7 +104,7 @@ def _journal_done() -> dict[int, dict]:
         return {int(n): {"t": p["t"], "m": p["m"]} for n, p in journal.state["prs"].items() if p.get("m")}
 
 
-class Board(AutoCards):
+class Board(AutoCards, PrText, CardFiles):
     _get = nk.Journal._get      # cùng cách hỏi GitHub (header, 304, hết lượt) với Nhật ký; chỉ dùng opener và next_allowed
     max_title = MAX_TITLE
 
@@ -162,6 +188,7 @@ class Board(AutoCards):
         merged, done = self.merged(), self.done()
         with self.lock:
             if status != 304 and isinstance(listing, list):
+                self.keep_open_bodies(listing)
                 self.state["open"] = {str(p["number"]): {"t": " ".join(str(p.get("title", "")).split())[:200], "draft": bool(p.get("draft"))}
                                       for p in listing if isinstance(p, dict) and isinstance(p.get("number"), int)}
                 self.state["etag"] = new_etag
@@ -170,6 +197,7 @@ class Board(AutoCards):
             self._auto_add(merged, done, MAX_CARDS, COLS)
             self._follow_prs(merged)
             self._save()
+        self.fetch_bodies()
         self.rewrite_titles()
 
     # ---------- lệnh ghi từ màn và từ tools/the_viec.py ----------
@@ -190,6 +218,8 @@ class Board(AutoCards):
                 title = _title(body.get("title"))
                 # Không chọn mảng thì máy xếp theo cùng luật với Nhật ký.
                 card = {"id": f"v{self.state['seq'] + 1}", "title": title, "note": _note(body.get("note", "")),
+                        "summary": _summary(body.get("summary", "")), "tech": _tech(body.get("tech", "")),
+                        "page": _page(body.get("page", "")),
                         "col": col, "lane": _lane(body.get("lane", "")) or nk.lane_of(title), "prs": prs, "auto": derived,
                         "created": now, "updated": now, "done_at": done_at if col == "xong" else None, "log": []}
                 self.state["seq"] += 1
@@ -203,6 +233,7 @@ class Board(AutoCards):
                 if op == "delete":
                     self._dismiss(card)
                     del cards[card["id"]]
+                    self.drop_files(card["id"])
                 elif op == "move":
                     self._move(card, _col(body.get("col")), actor)
                 else:
@@ -217,8 +248,10 @@ class Board(AutoCards):
     def _edit(self, card: dict, body: dict, actor: str, merged: dict) -> None:
         col = _col(body["col"]) if "col" in body else card["col"]
         changed = []
-        for key, clean, label in (("title", _title, "tên"), ("note", _note, "ghi chú"), ("lane", _lane, "mảng"), ("prs", _prs, "PR")):
-            if key in body and (value := clean(body[key])) != card[key]:
+        for key, clean, label in (("title", _title, "tên"), ("summary", _summary, "mô tả"), ("note", _note, "ghi chú"),
+                                  ("lane", _lane, "mảng"), ("prs", _prs, "PR"), ("tech", _tech, "chi tiết kỹ thuật"),
+                                  ("page", _page, "trang trên web")):
+            if key in body and (value := clean(body[key])) != card.get(key, ""):
                 card[key] = value
                 changed.append(label)
         if changed:
@@ -244,13 +277,16 @@ class Board(AutoCards):
                 return "draft" if opened[str(n)]["draft"] else "open"
             return "merged" if n in merged else "unknown"
 
+        def shown(card: dict) -> dict:
+            tech, auto = self.tech_of(card)
+            return {**{k: card[k] for k in ("id", "title", "note", "col", "lane", "created", "updated", "done_at")},
+                    **{k: card.get(k, "") for k in ("summary", "page")}, "tech": tech, "tech_auto": auto,
+                    "files": self.file_urls(card),
+                    "prs": [{"n": n, "state": pr_state(n), "title": self.pr_title(n)} for n in card["prs"]],
+                    "log": [[at, namer(who) if who else "Máy", text] for at, who, text in card.get("log") or []]}
+
         cards = sorted(self.state["cards"].values(), key=lambda c: c["created"])
-        return {
-            "cards": [{**{k: card[k] for k in ("id", "title", "note", "col", "lane", "created", "updated", "done_at")},
-                       "prs": [{"n": n, "state": pr_state(n)} for n in card["prs"]],
-                       "log": [[at, namer(who) if who else "Máy", text] for at, who, text in card.get("log") or []]} for card in cards],
-            "checked_at": self.state.get("checked_at"), "error": self.state.get("error"),
-        }
+        return {"cards": [shown(card) for card in cards], "checked_at": self.state.get("checked_at"), "error": self.state.get("error")}
 
     def view(self, namer=str) -> dict:
         merged = self.merged()
@@ -299,3 +335,12 @@ def post(raw: bytes, actor: str, namer=str) -> tuple[int, dict]:
     except ValueError:
         bad()
     return 200, board().apply(actor, body, namer)
+
+
+def post_file(raw: bytes, actor: str, namer=str) -> tuple[int, dict]:
+    """POST /api/v7/admin/viec/tep: đưa lên, thay hoặc xóa ảnh Trước/Sau, bản bấm thử của một việc."""
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        bad()
+    return 200, board().put_file(actor, body, namer)

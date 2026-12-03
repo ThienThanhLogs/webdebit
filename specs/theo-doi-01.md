@@ -24,6 +24,41 @@ Trạng thái: ĐÃ CHỐT (người dùng, 3/12/2026, chat). Quyết định: [
   debit note · Ổn định & bảo mật · Đội xe. Mã mảng giữ nguyên.
 - Bị chặn: login vai người dùng (người nhập sổ) không thấy màn, máy chủ trả 403 như mọi trang quản lý (`QUYEN-01`).
 
+## Mở thẻ xem như một PR gọn (bổ sung tối 3/12/2026, quyết định mục 9)
+
+Người dùng gửi bài về cách viết PR khi làm với AI và chọn: "Bản thử trên hao", "Dữ liệu giả", "Trang xem kiểu PR", "Đọc từ PR".
+
+- **Bấm thẻ** mở hộp **xem** (không phải form): tên; dưới tên là chip cột, nhãn mảng, số ngày ở cột; **một dòng mô tả** lời
+  thường; ghi chú (nếu có); bảng **Trước | Sau** hai ảnh cạnh nhau (chỉ có một ảnh thì một ô; bấm ảnh mở cỡ thật ở tab mới);
+  nút **Bấm thử** (mở bản thử ở tab mới) và, khi việc đã lên web và có trang, **Xem trên web**; khối **Chi tiết kỹ thuật**
+  đóng sẵn (số PR kèm trạng thái và link GitHub, rồi phần chữ kỹ thuật); khối **Lịch sử** đóng sẵn. Chân hộp: Đóng · **Sửa**
+  (ra form như trước, thêm ô "Mô tả một dòng"; Xóa việc vẫn ở form). "+ Thêm việc" vào thẳng form.
+- Mặt thẻ thêm một dấu nhỏ "Có ảnh/bản thử" cạnh dấu ghi chú; vẫn không chữ kỹ thuật.
+- **Chi tiết kỹ thuật**: chữ do người hoặc Claude gõ (`tech`); để trống thì máy ghép nội dung các PR của thẻ (mỗi PR tối đa
+  6.000 ký tự). Vẽ an toàn bằng `textContent`: dòng `#`/`##` thành tiêu đề nhỏ, `- `/`* ` thành gạch đầu dòng, `` `mã` `` thành
+  chữ mã; thẻ HTML trong nội dung PR hiện nguyên chữ, không chạy.
+- **Ảnh và bản thử** do phiên Claude đưa lên qua `the_viec.py tep`; màn chỉ hiện, không có nút tải lên.
+  - Ảnh png/jpeg/webp tối đa 3 MB; bản thử là một file HTML tự chứa tối đa 5 MB.
+  - Lưu ở `WEBDEBIT_NHAT_KY_DIR/theo-doi-tep/<mã việc>/` (mode 600), xóa việc thì xóa thư mục.
+  - Ảnh chụp trên máy chủ giả, không chụp sổ thật.
+- **Bản thử** dựng bằng `preview/ban-thu.js`. Công cụ đọc trang thật trong `preview/` (hoặc bản của một nhánh git, để chụp
+  "Trước"), nhúng CSS/JS vào một file. Chèn trước mọi script một lớp giả:
+  - `fetch` tới `/api/` trả từ file dữ liệu giả của bản thử, không ra mạng;
+  - `EventSource`, `sendBeacon` và bộ nhớ trình duyệt giả trong RAM;
+  - link sang trang khác chỉ báo "Bản thử chỉ có trang này";
+  - nhãn nổi "Bản thử · dữ liệu giả".
+
+  Dữ liệu giả mỗi trang ở `preview/ban-thu-du-lieu/<trang>.js`. Cùng công cụ chụp ảnh `--anh` (Chromium không giao diện).
+- **Máy chủ phục vụ bản thử trong hộp cát**:
+  - CSP `sandbox allow-scripts allow-forms allow-modals` (nguồn mờ, không đọc cookie hay bộ nhớ của web thật);
+  - `connect-src 'none'`, `form-action 'none'`, `frame-ancestors 'none'`.
+
+  Nên bản thử không gọi được API sổ thật dù chạy trong trình duyệt của quản lý.
+- **Thẻ máy thêm**: lượt Claude viết lại tên trả thêm `mo_ta` (một câu ≤ khoảng 25 chữ, cùng luật chữ như tên); thẻ máy thêm
+  chưa có mô tả thì được hỏi kể cả khi tên đã viết lại, tên người đã sửa thì giữ. Lời hỏi kèm 600 ký tự đầu nội dung PR.
+- **Nội dung PR**: máy giữ nội dung các PR đang gắn thẻ (`bodies`, mỗi PR tối đa 6.000 ký tự). PR đang mở cập nhật theo danh
+  sách PR mở; PR chưa có nội dung thì hỏi `GET /pulls/<số>` tối đa 10 PR mỗi nhịp; PR không còn gắn thẻ nào thì bỏ khỏi bộ nhớ.
+
 ## Đầu ra
 
 Một màn quản lý trên `hao` (`/theo-doi-viec.html`, thẻ "Theo dõi việc" trong dải Quản trị, trước "Nhật ký"). Thẻ có số PR tự
@@ -54,6 +89,24 @@ nào bị giấu và người dùng không phải gõ.
     `{op: "move", id, col}`; `{op: "delete", id}`. Trả lại cả bảng như GET (thêm `id` của thẻ vừa thêm).
   - Sai dữ liệu: 422 `INVALID_REQUEST` "Dữ liệu gửi không hợp lệ."; không thấy thẻ: 404 `CARD_NOT_FOUND` "Không thấy việc này,
     có thể người khác vừa xóa. Tải lại trang."; giới hạn: tên ≤ 160 ký tự, ghi chú ≤ 2000, tối đa 10 PR, tối đa 500 thẻ.
+- Từ mục 9 (3/12/2026 tối), mỗi thẻ thêm:
+  - `summary` (mô tả một dòng, ≤ 300 ký tự);
+  - `tech` (chi tiết kỹ thuật: chữ người gõ, trống thì máy ghép từ nội dung PR);
+  - `tech_auto` (true khi `tech` là máy ghép);
+  - `page` (đường trang trên web, ví dụ `/so-khach-v7-live.html`, ≤ 200 ký tự);
+  - `files` `{truoc?, sau?, "ban-thu"?: đường GET}`.
+
+  Mỗi `prs[]` thêm `title`. `add`/`edit` nhận thêm `summary`, `tech` (≤ 12.000 ký tự), `page` (rỗng hoặc bắt đầu bằng một
+  `/`, không `//`, không khoảng trắng).
+- `POST /api/v7/admin/viec/tep` thân JSON `{id, slot, content_type, data_base64}`:
+  - `slot` là `truoc | sau | ban-thu`;
+  - `data_base64` rỗng là xóa;
+  - ảnh kiểm chữ ký file như ảnh phiếu thu; bản thử phải là `text/html` UTF-8 bắt đầu bằng `<!doctype html`;
+  - trần thân 8 MB; trả lại cả bảng.
+- `GET /api/v7/admin/viec/tep/<mã việc>/<slot>?v=<số>` trả file:
+  - ảnh: `private, max-age=86400` (đổi ảnh thì `v` đổi);
+  - bản thử: HTML với CSP hộp cát ở trên;
+  - không có: 404 `FILE_NOT_FOUND`.
 - Cả hai nằm dưới `/api/v7/admin` nên `v7_role` đã chặn người không phải quản lý (403).
 - Công cụ `tools/the_viec.py` gọi đúng hai đường trên qua Tailscale Serve (URL lấy từ biến `WEBDEBIT_WEB_URL`, ngoài repo), gửi
   `Origin` bằng chính URL đó như trình duyệt; danh tính là login Tailscale của máy chạy lệnh.
@@ -108,5 +161,14 @@ Code: `web/v7_theo_doi_tu_them.py` (lớp trộn vào `Board`), chạy trong m�
   thân; kéo thẻ sang cột gửi `move`; số PR không lên mặt thẻ mà ở hộp sửa; mỗi cột một nền màu; việc xong cũ ẩn sau nút; thẻ Theo dõi việc sáng
   trong dải Quản trị; không cuộn ngang ở 1280 và 390; thẻ có số ngày ở cột, số PR không kèm chữ trạng thái; Đã lên web có
   dòng nhóm theo ngày; ở 1280×560 trang không cuộn dọc, cột dài cuộn trong cột, đầu cột dính.
+- Mục 9:
+  - `tests/test_v7_theo_doi_tep.py`: tải lên, thay, xóa ảnh và bản thử; từ chối sai chữ ký, sai loại, quá cỡ, mã việc lạ;
+    xóa việc thì xóa file; GET trả đúng loại và CSP hộp cát; người không phải quản lý bị 403. Chi tiết kỹ thuật ghép từ
+    nội dung PR (mở từ danh sách, đã merge hỏi từng PR, tối đa 10 mỗi nhịp); người gõ `tech` thì máy không ghép; Claude
+    viết `mo_ta` cho thẻ máy thêm.
+  - `preview/test-theo-doi-browser.js`: bấm thẻ mở hộp xem (mô tả, hai ảnh Trước/Sau, Bấm thử mở tab mới, Chi tiết kỹ
+    thuật đóng sẵn); "Sửa" ra form có ô mô tả và gửi `summary`.
+  - `preview/test-ban-thu-browser.js`: dựng bản thử Theo dõi việc, chạy dưới đúng CSP hộp cát, thấy bảng từ dữ liệu giả,
+    không có lượt mạng nào tới `/api/`.
 - Trên `hao` sau triển khai: `GET /api/v7/admin/viec` trả 200, `theo-doi.json` được tạo sau lệnh ghi đầu tiên, thẻ có PR
   đang mở hiện ở Đang làm.
