@@ -32,11 +32,6 @@ def setUpModule():
     peer = patch.object(api.v7_identity, "loopback_peer_uid", return_value=0)
     peer.start()
     unittest.addModuleCleanup(peer.stop)
-    # KHOI-DONG-LAI-01: main() kết thúc bằng os._exit(0) sau khi dừng êm. Test gọi main() với máy chủ giả mà không chặn thì
-    # giết luôn tiến trình unittest, mã thoát 0: các test sau không chạy mà check vẫn xanh.
-    stop = patch.object(api.v7_api_restart, "exit_now")
-    stop.start()
-    unittest.addModuleCleanup(stop.stop)
 
 
 class FeeApiTest(unittest.TestCase):

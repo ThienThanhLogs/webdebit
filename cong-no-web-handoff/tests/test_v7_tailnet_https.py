@@ -18,9 +18,6 @@ def setUpModule():
     peer = patch.object(identity, "loopback_peer_uid", return_value=0)
     peer.start()
     unittest.addModuleCleanup(peer.stop)
-    stop = patch.object(api.v7_api_restart, "exit_now")   # main() kết thúc bằng os._exit(0): không để nó giết tiến trình test
-    stop.start()
-    unittest.addModuleCleanup(stop.stop)
 
 
 class TailnetHttpsTest(unittest.TestCase):
