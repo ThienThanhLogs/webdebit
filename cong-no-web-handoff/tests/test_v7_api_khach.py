@@ -251,6 +251,16 @@ class BookingNameTests(unittest.TestCase):
         self.assertEqual(len(self.send("CHU HANG BANG", sea=[], aliases={"CHU HANG BANG": "KHACH DICH GIA"})), 1)   # bảng ghép đúng sổ này
         self.assertEqual(self.send("KHACH CU GIA", remove=True)[0][1]["remove"], True)    # bỏ tên không kiểm
 
+    def test_name_the_machine_takes_for_a_book_goes_only_to_that_book(self):
+        """MAY-NHAN-TEN-01: tên chỉ viết khác tên một sổ biển, cùng số, máy đang tự nhận vào sổ đó: như tên sổ, không gán sổ khác."""
+        customers = [{"id": 7, "name": "KHACH DICH GIA", "status": "active", "transport_mode": "CANG", "booking_names": []},
+                     {"id": 8, "name": "KHACH MOT GIA 318", "status": "active", "transport_mode": "CANG", "booking_names": []}]
+        self.assertIn("Máy đang nhận «KHACH MOT GIA 阿 318» vào sổ «KHACH MOT GIA 318»", self.refused("khach mot gia 阿 318", customers=customers))
+        self.assertEqual(len(self.send("KHACH MOT GIA 阿 318", customer_id=8, customers=customers)), 1)   # gán đúng sổ máy nhận: được
+        self.assertEqual(len(self.send("KHACH MOT GIA 325", customers=customers)), 1)                       # khác số: máy không nhận
+        self.assertEqual(len(self.send("KHACH MOT GIA 阿 318", customers=customers, sea=[],
+                                       aliases={"KHACH MOT GIA 阿 318": "KHACH DICH GIA"})), 1)             # bảng ghép đưa vào sổ này
+
     def test_road_owner_already_placed_by_sheet_tabs_is_refused(self):
         """Chủ hàng bộ mà tab Sheet đã đưa vào sổ khác (hay nhiều sổ: kho) thì không gán; chỉ vào đúng sổ đó thì gán được."""
         customers = [{"id": 7, "name": "KHACH BO GIA 1", "status": "active", "transport_mode": "BO", "booking_names": []},
@@ -320,6 +330,24 @@ class UnmappedTests(unittest.TestCase):
             owners = {owner["name"]: owner for owner in khach.unmapped(customers, self.NOW)["owners"]}
         self.assertEqual((owners["KHO GIA"]["many_books"], owners["KHO GIA"]["suggest_customer_id"], owners["KHO GIA"]["trips"]), (2, None, 1))
         self.assertEqual(owners["CHU HANG HAI DUONG"]["assigned_to"], {"id": 9, "name": "KHACH BIEN GIA"}, "tên ở sổ biển không dẫn chuyến bộ")
+
+    def test_suggestion_by_name_commodity_origin_and_names_the_machine_took(self):
+        """MAY-NHAN-TEN-01: không có tab Sheet gợi ý thì gợi ý theo tên gốc, mặt hàng, nơi đi, shipper kèm lý do; số khác thì nêu hai số.
+        Tên máy tự nhận (cùng tên gốc, cùng số) không còn ở danh sách chưa có sổ, mà ở `variants`."""
+        customers = [{"id": 20, "name": "KHACH GIA 318", "status": "active", "commodity": "Dừa", "transport_mode": "CANG", "booking_names": []},
+                     {"id": 21, "name": "KHACH KHAC GIA", "status": "active", "commodity": "Dừa", "transport_mode": "CANG", "booking_names": []}]
+        rows = [sea(2, "FAKU1000001", "2026-11-02", "KHACH GIA 318"), sea(3, "FAKU1000002", "2026-11-03", "KHACH KHAC GIA"),
+                sea(4, "FAKU1000003", "2026-12-02", "KHACH GIA 325"), sea(5, "FAKU1000004", "2026-12-02", "KHACH GIA 阿 318"),
+                sea(6, "FAKU1000005", "2026-12-02", "DONG GIA 322")]
+        with self.snap.patch(sea=rows):
+            result = khach.unmapped(customers, self.NOW)
+        got = {owner["name"]: owner for owner in result["owners"]}
+        self.assertEqual(set(got), {"KHACH GIA 325", "DONG GIA 322"})
+        self.assertEqual((got["KHACH GIA 325"]["suggest_customer_id"], got["KHACH GIA 325"]["suggest_reasons"], got["KHACH GIA 325"]["suggest_numbers"]),
+                         (20, ["name", "commodity", "origin"], {"book": ["318"], "owner": ["325"]}))
+        self.assertEqual((got["DONG GIA 322"]["suggest_customer_id"], got["DONG GIA 322"]["suggest_reasons"]), (None, None),
+                         "cùng nơi đi với sổ khác tên thì không gợi ý")
+        self.assertEqual(result["variants"], [{"name": "KHACH GIA 阿 318", "customer_id": 20}])
 
     def test_missing_or_broken_snapshots_are_reported_not_guessed(self):
         self.assertEqual(khach.unmapped([], self.NOW), {"state": "unavailable", "owners": []})   # mọi đường dẫn mặc định đều không có

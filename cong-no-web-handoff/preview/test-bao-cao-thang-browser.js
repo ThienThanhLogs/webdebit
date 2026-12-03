@@ -51,6 +51,31 @@ const MISSING = [
   { name: null, owner: 'CHU HANG LA', book_id: null, machine_book: null, cont: 'GIAU3000001', family: 'BIEN', date: '2026-10-03', ref: 'BKGIA1', status: 'thieu', reason: 'NO_BOOK' },
 ];
 
+// Chuyến máy giữ vì tên chủ hàng chưa gắn sổ (NO_BOOK): báo cáo đoán sổ theo tên bỏ số đuôi (KHACH GIA C 418 ← KHACH GIA C 425),
+// hoặc chưa đoán được sổ. Máy chỉ nhận đúng tên đã gán ở trang Khách.
+const REPORT_HELD = month => {
+  const base = REPORT_WEB(month);
+  const held = (cont, owner) => webTrip(cont, 'thieu', { tab: null, customer_id: undefined, row: null, block: null, date: null, web: null,
+    booking: { date: '2026-12-02', owner, ref: 'BKGIA9' } });
+  return { ...base,
+    totals: { ...base.totals, BIEN: { ...base.totals.BIEN, web_chua: 4 }, ALL: { ...base.totals.ALL, web_chua: 4 } },
+    customers: [
+      { name: 'KHACH GIA C 418', owner: null, book_id: 9, commodity: 'Sầu riêng', families: ['BIEN'],
+        ...counts({ booking: 2, sheet: null, web: 1, web_chua: 1, issues: 1 }),
+        rows: [webTrip('GIAU4000001', 'khop', { tab: 'KHACH GIA C 418', customer_id: 9 }), held('GIAU4000002', 'KHACH GIA C 425')] },
+      { name: 'KHACH GIA D 430', owner: null, book_id: 10, commodity: null, families: ['BIEN'],
+        ...counts({ booking: 1, sheet: null, web: 0, web_chua: 1, issues: 1 }), rows: [held('GIAU6000001', 'KHACH GIA D 431')] },
+      { name: null, owner: 'CHU HANG MOI 422', book_id: null, commodity: null, families: ['BIEN'],
+        ...counts({ booking: 1, sheet: null, web: 0, web_chua: 1, issues: 1 }), rows: [held('GIAU5000001', 'CHU HANG MOI 422')] },
+      ...base.customers] };
+};
+const MISSING_HELD = [
+  { name: 'KHACH GIA A', owner: 'CHU HANG GIA', book_id: 7, machine_book: 7, cont: 'GIAU1000003', family: 'BIEN', date: '2026-12-01', ref: 'BKGIA2', status: 'thieu', reason: 'NEXT_RUN' },
+  { name: 'KHACH GIA C 418', owner: 'KHACH GIA C 425', book_id: 9, machine_book: null, cont: 'GIAU4000002', family: 'BIEN', date: '2026-12-02', ref: 'BKGIA9', status: 'thieu', reason: 'NO_BOOK' },
+  { name: null, owner: 'CHU HANG MOI 422', book_id: null, machine_book: null, cont: 'GIAU5000001', family: 'BIEN', date: '2026-12-02', ref: 'BKGIA9', status: 'thieu', reason: 'NO_BOOK' },
+  { name: 'KHACH GIA D 430', owner: 'KHACH GIA D 431', book_id: 10, machine_book: null, cont: 'GIAU6000001', family: 'BIEN', date: '2026-12-02', ref: 'BKGIA9', status: 'thieu', reason: 'NO_BOOK' },
+];
+
 function makeServer(state) {
   return http.createServer((request, response) => {
     const url = new URL(request.url, 'http://x'), route = url.pathname;
@@ -59,11 +84,11 @@ function makeServer(state) {
     state.calls.push(`${request.method} ${route}${url.search}`);
     if (route === '/api/v7/report/month') {
       if (state.down) return out({ error: 'X', message: 'x' }, 503);
-      return out((state.web ? REPORT_WEB : REPORT)(url.searchParams.get('month') ?? '2026-11'));
+      return out((state.held ? REPORT_HELD : state.web ? REPORT_WEB : REPORT)(url.searchParams.get('month') ?? '2026-11'));
     }
     if (route === '/api/v7/report/month/missing') {
       if (state.missingDown) return out({ error: 'X', message: 'x' }, 503);
-      return out({ month: url.searchParams.get('month'), state: 'ok', rows: MISSING });
+      return out({ month: url.searchParams.get('month'), state: 'ok', rows: state.held ? MISSING_HELD : MISSING });
     }
     if (route === '/api/v7/customers') return out({ customers: [] });
     if (route.startsWith('/api/v7/presence')) return out({ people: [] });
@@ -71,7 +96,8 @@ function makeServer(state) {
     const file = path.join(__dirname, route.replace(/^\//, ''));
     if (!file.startsWith(__dirname) || !fs.existsSync(file)) return send(404, 'text/plain', 'not found');
     const type = file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'text/javascript';
-    return send(200, type, fs.readFileSync(file));
+    const body = fs.readFileSync(file);   // QUYEN-01: máy chủ thật gắn data-role="user" cho login không phải quản lý
+    return send(200, type, state.role === 'user' && type === 'text/html' ? String(body).replace('<html lang="vi"', '<html lang="vi" data-role="user"') : body);
   });
 }
 
@@ -204,7 +230,8 @@ test('Báo cáo tháng: bấm "Booking có, web chưa có" mới tải lý do; m
     assert.match(text, /03\/10\/2026\s+GIAU1000002\s+Biển\s+CHU HANG GIA · sổ KHACH GIA A\s+Sổ đã có container này ở ngày khác[^\n]*\s+Xem trong sổ · Mở sổ/);
     assert.ok(await page.evaluate(() => document.getElementById('missing').getBoundingClientRect().top < 560), 'bấm mở thì danh sách vào khung');
     assert.match(text, /GIAU1000003[\s\S]*Mặt hàng trên booking khác mặt hàng của sổ\s+Cần người · Việc cần làm/);
-    assert.match(text, /GIAU3000001\s+Biển\s+CHU HANG LA\s+Tên chủ hàng chưa gắn sổ web[^\n]*\s+Cần người$/m);
+    assert.match(text, /GIAU3000001\s+Biển\s+CHU HANG LA\s+Tên chủ hàng chưa gắn sổ web[^\n]*\s+Cần người · Trang Khách$/m);
+    assert.equal(await page.locator('#missing a', { hasText: 'Trang Khách' }).getAttribute('href'), '/khach.html');
     assert.equal(await page.locator('#missing a', { hasText: 'Mở sổ' }).getAttribute('href'), '/so-khach-v7-live.html?customer=7&month=2026-10');
     await page.locator('#show-missing').click();
     assert.equal(await page.locator('#missing').count(), 0);
@@ -218,4 +245,43 @@ test('Báo cáo tháng: bấm "Booking có, web chưa có" mới tải lý do; m
     await page.locator('#retry-missing').click();
     await page.locator('.miss-table').waitFor();
   }, { query: '?month=2026-10&webchua=1' });
+});
+
+test('Báo cáo tháng: chuyến máy giữ vì tên chủ hàng chưa gắn sổ thì link dẫn tới trang Khách, không mở sổ trống; người dùng chỉ thấy chữ', async () => {
+  await withPage({ held: true }, async (page, shared) => {
+    const box = key => page.locator('tr.cust', { hasText: key });
+    const links = () => page.locator('tr.trips .trip-links').innerText();
+    await box('KHACH GIA C 418').locator('.cust-btn').click();   // khách còn chuyến trên web: giữ cả link Mở sổ
+    await page.locator('a.open-book', { hasText: 'Gán tên' }).waitFor();
+    assert.match(await links(), /^Gán tên «KHACH GIA C 425» vào sổ ở trang Khách\s+Mở sổ tháng 12\/2026$/);
+    assert.equal(await page.locator('a.open-book', { hasText: 'Gán tên' }).getAttribute('href'), '/khach.html');
+    assert.ok(await page.evaluate(() => document.activeElement?.closest('tr.cust')?.textContent.includes('KHACH GIA C 418')),
+      'lý do tải xong vẽ lại mà tiêu điểm vẫn ở nút khách');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('tr.trips').count(), 0);
+    await box('KHACH GIA D 430').locator('.cust-btn').click();   // sổ chưa có chuyến nào trên web: mở sổ không thấy gì, bỏ link
+    assert.equal(await links(), 'Gán tên «KHACH GIA D 431» vào sổ ở trang Khách');
+    await box('KHACH GIA D 430').locator('.cust-btn').click();
+    await box('CHU HANG MOI 422').locator('.cust-btn').click();   // chưa rõ sổ: thay câu "máy chưa đoán được sổ"
+    assert.equal(await links(), 'Gán tên «CHU HANG MOI 422» vào sổ ở trang Khách');
+    await box('CHU HANG MOI 422').locator('.cust-btn').click();
+    await box('KHACH GIA A').locator('.cust-btn').click();   // lý do khác (máy đưa vào ở lượt tới): link Mở sổ như cũ
+    assert.equal(await links(), 'Mở sổ tháng 12/2026');
+    assert.equal(shared.calls.filter(call => call.includes('/missing')).length, 1, 'mở nhiều khách chỉ đọc lý do một lần');
+    if (shots) {   // bản render cho người xem: ba khách bị giữ cùng mở
+      await box('KHACH GIA A').locator('.cust-btn').click();
+      for (const key of ['KHACH GIA C 418', 'KHACH GIA D 430', 'CHU HANG MOI 422']) await box(key).locator('.cust-btn').click();
+      await page.screenshot({ path: path.join(shots, 'bao-cao-thang-gan-ten-1265.png'), fullPage: true });
+    }
+  }, { query: '?month=2026-12' });
+  await withPage({ held: true, role: 'user' }, async page => {
+    await page.locator('tr.cust', { hasText: 'KHACH GIA C 418' }).locator('.cust-btn').click();
+    await page.locator('.trip-links', { hasText: 'chưa gắn sổ web' }).waitFor();
+    assert.match(await page.locator('.trip-links').innerText(), /^Tên «KHACH GIA C 425» chưa gắn sổ web: quản lý gán ở trang Khách\s+Mở sổ tháng 12\/2026$/);
+    assert.equal(await page.locator('a[href="/khach.html"]').count(), 0, 'QUYEN-01: người dùng không có link trang quản lý');
+    await page.locator('#show-missing').click();
+    await page.locator('.miss-table').waitFor();
+    assert.match(await page.locator('#missing').innerText(), /GIAU4000002[\s\S]*Cần người · quản lý gán tên ở trang Khách/);
+    assert.equal(await page.locator('a[href="/khach.html"]').count(), 0);
+  }, { query: '?month=2026-12' });
 });

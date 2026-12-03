@@ -89,6 +89,23 @@ class SheetQueueTests(unittest.TestCase):
                  {"id": 16, "name": "KHACH TRUNG 2", "status": "active", "booking_names": ["chu hang  trung"]}]
         self.assertEqual(sheet_queue.web_aliases(books + extra), {"CHU HANG GIA 413": "KHACH GIA NONG+ 413", "CHU HANG NHAP": "KHACH CU"})
 
+    def test_name_written_another_way_with_the_same_number_goes_to_that_book(self):
+        """MAY-NHAN-TEN-01: tên chưa ứng sổ mà chỉ viết khác tên một sổ biển (cùng tên gốc, cùng số) thì nhận vào sổ đó, vẫn qua luật
+        mặt hàng; khác số thì chờ người; tên gán trên web luôn thắng."""
+        def row(line, owner, commodity="Dừa"):
+            return {"source_row": line, "container": f"FAKU100000{line}", "event_date": "2026-12-02", "status": "READY",
+                    "customer_name": owner, "commodity": commodity}
+        rows = [row(2, "KHACH GIA 阿 321"), row(3, "KHACH GIA 322"), row(4, "KHACH GIA HTH321", "Xoài"), row(5, "TRUC GIA 640")]
+        books = [{"id": 1, "name": "KHACH GIA 321- DUA", "status": "active", "commodity": "Dừa"},
+                 {"id": 2, "name": "TRUC GIA 640-SR", "status": "active", "commodity": "Dừa"},
+                 {"id": 3, "name": "SO KHAC GIA", "status": "active", "commodity": "Dừa", "booking_names": ["TRUC GIA 640"]}]
+        queue = build_queue({"sha256": "a" * 64, "row_count": len(rows), "rows": rows}, books, BASELINE)
+        self.assertEqual([(item["customer_id"], item["review_status"], item["book_match"]) for item in queue["items"]],
+                         [(1, "NEEDS_PRICE", "COMMODITY_OK"), (None, "NEEDS_CUSTOMER", None), (1, "NEEDS_PRICE", "COMMODITY_MISMATCH"),
+                          (3, "NEEDS_PRICE", "COMMODITY_OK")])
+        self.assertEqual(queue["name_variants"], {"KHACH GIA 阿 321": 1, "KHACH GIA HTH321": 1})
+        self.assertNotIn("name_variants", queue["items"][0], "dấu vân dòng hàng chờ không đổi")
+
     def test_name_tied_to_one_book_still_picks_sibling_by_commodity(self):
         """Tên Sheet nối thẳng tới tên sổ sầu riêng (bí danh) vẫn tìm sổ mít cùng tên khách (đo trên hao 3/11/2026)."""
         books = [{"id": 1, "name": "KHÁCH H-SR", "display_name": "KHÁCH H", "status": "active", "commodity": "Sầu riêng"},

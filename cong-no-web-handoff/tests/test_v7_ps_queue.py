@@ -198,6 +198,18 @@ class QueueTest(unittest.TestCase):
         self.assertEqual((ready("chu hang  web", 7), ready("chu hang  web", 8)), (1, 0))
         self.assertEqual((ready("CHU HANG A 101", 8), ready("CHU HANG A 101", 7)), (1, 0))
 
+    def test_owner_written_another_way_with_the_same_number_attaches_like_the_trip(self):
+        """MAY-NHAN-TEN-01: tên hàng chờ tự nhận vào sổ biển (chỉ viết khác tên sổ, cùng số) thì dòng PS cũng gắn sổ đó; khác số thì không."""
+        lines = [line(91, 1, 1500000)]
+        customers = [{"id": 7, "name": "KHACH MOT GIA 318", "status": "active", "transport_mode": "CANG", "booking_names": []},
+                     {"id": 8, "name": "KHACH KHAC GIA", "status": "active", "transport_mode": "CANG", "booking_names": []}]
+
+        def ready(owner, book):
+            snapshot = {"sha256": "a" * 64, "row_count": 1, "rows": [ps_row(neo="1500000", owner=owner)], "customer_aliases": {}}
+            return project_ps(snapshot, ledger([trip(lines=lines)], customer_id=book), customers, TYPES)["ready_count"]
+        self.assertEqual((ready("KHACH MOT GIA 阿 318", 7), ready("KHACH MOT GIA 阿 318", 8)), (1, 0))
+        self.assertEqual(ready("KHACH MOT GIA 325", 7), 0)
+
     def test_matching_rules(self):
         lines = [line(91, 1, 1500000)]
         near = ledger([trip(date="2026-10-05", lines=lines)])

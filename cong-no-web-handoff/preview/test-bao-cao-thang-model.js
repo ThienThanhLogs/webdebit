@@ -86,5 +86,26 @@ test('lý do máy chưa đưa chuyến booking vào web: câu nghiệp vụ và 
   assert.match(M.reasonOf('ROAD_NO_TAB').text, /thẻ Khách/);
   assert.match(M.reasonOf('ROAD_TAB_FAR').text, /chọn sổ ở Sổ khách hoặc Việc cần làm/);
   assert.equal(M.reasonOf('NEXT_RUN').whoText, 'Máy tự làm');
-  assert.deepEqual(M.reasonOf('UNKNOWN'), { text: 'Chưa đọc được lý do', who: null, whoText: '—' }, 'mã lạ không đoán');
+  assert.deepEqual(M.reasonOf('UNKNOWN'), { text: 'Chưa đọc được lý do', who: null, whoText: '—', needsName: false }, 'mã lạ không đoán');
+});
+
+test('tên chủ hàng máy giữ vì chưa gắn sổ: chỉ NO_BOOK và ROAD_NO_TAB, ghép theo container và ngày booking, không trùng', () => {
+  assert.equal(M.reasonOf('NO_BOOK').needsName, true);
+  assert.equal(M.reasonOf('ROAD_NO_TAB').needsName, true);
+  assert.equal(M.reasonOf('ROAD_TAB_FAR').needsName, false, 'chọn sổ, không phải gán tên');
+  assert.equal(M.reasonOf('XYZ').needsName, false);
+  const trip = (cont, date, web = null) => ({ cont, web, booking: { date, owner: 'X' } });
+  const item = { rows: [trip('GIAU1', '2026-12-02'), trip('GIAU2', '2026-12-02'), trip('GIAU3', '2026-12-03'),
+    trip('GIAU4', '2026-12-02', { date: '2026-12-02' }), { cont: 'GIAU5', web: null }, trip('GIAU6', '2026-12-05')] };
+  const missing = [
+    { cont: 'GIAU1', date: '2026-12-02', owner: 'CHU HANG 425', reason: 'NO_BOOK' },
+    { cont: 'GIAU2', date: '2026-12-02', owner: 'CHU HANG 425', reason: 'ROAD_NO_TAB' },
+    { cont: 'GIAU3', date: '2026-12-01', owner: 'KHAC NGAY', reason: 'NO_BOOK' },   // cùng cont khác ngày booking: chuyến khác
+    { cont: 'GIAU4', date: '2026-12-02', owner: 'DA CO WEB', reason: 'NO_BOOK' },   // web vừa ghi sau lượt so
+    { cont: 'GIAU5', date: null, owner: 'KHONG BOOKING', reason: 'NO_BOOK' },
+    { cont: 'GIAU6', date: '2026-12-05', owner: 'LUOT TOI', reason: 'NEXT_RUN' },
+  ];
+  assert.deepEqual(M.unnamedOwners(item, missing), ['CHU HANG 425']);
+  assert.deepEqual(M.unnamedOwners(item, null), []);
+  assert.deepEqual(M.unnamedOwners({}, missing), []);
 });

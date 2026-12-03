@@ -42,6 +42,7 @@ Với tên Sheet `N` (sau bảng ghép tên `customer_aliases`):
    - `ROAD_BOOK`: dòng rơi vào sổ đường bộ (nhóm chỉ có sổ đó).
 
    Chỉ `COMMODITY_OK` cho máy tự vào sổ.
+5. Không nhóm nào (tên không ứng sổ): từ 3/12/2026 ([`MAY-NHAN-TEN-01`](../docs/decisions/may-nhan-ten-01.md)), tên chỉ viết khác tên đúng một sổ đi biển và cùng số thì `N` lấy tên sổ đó rồi chạy lại các bước trên. Không thì dòng chờ chủ hàng (`NEEDS_CUSTOMER`).
 
 ## Hành vi và bất biến
 

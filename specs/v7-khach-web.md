@@ -17,7 +17,7 @@ Trạng thái: ĐÃ CHỐT (người dùng, 24/11/2026): quản lý tạo sổ v
    - "Sheet ghi ở tab: …" khi tab khách trên Sheet đang ghi các chuyến đó (khi còn chạy song song);
    - ô chọn sổ (chuyến biển: sổ không ghi đi bộ; chuyến bộ: sổ không ghi đi biển; không sổ lưu trữ) và hai nút: "Gán vào sổ", "Tạo sổ mới".
    - Không gán được thì dòng nói lý do thay cho nút: chuyến bộ của tên đã vào từ hai sổ theo tab (thường là kho), hoặc tên đã gán cho một sổ không nhận chuyến này.
-2. **Gán vào sổ:** chọn sổ. Sổ gợi ý (tab Sheet ứng sổ đó) đã chọn sẵn và nút Gán là nút chính. Bấm Gán, dòng hỏi lại "Gán tên X vào sổ Y? Chuyến … sẽ tự vào sổ đó ở lượt máy sau, chưa có giá." Bấm Gán lần nữa: lệnh ghi có Lịch sử, tên rời danh sách và hiện ở sổ.
+2. **Gán vào sổ:** chọn sổ. Sổ gợi ý (tab Sheet ứng sổ đó, không thì sổ cùng tên gốc theo [mục dưới](#máy-nhận-tên-viết-khác-gợi-ý-sổ)) đã chọn sẵn và nút Gán là nút chính. Bấm Gán, dòng hỏi lại "Gán tên X vào sổ Y? Chuyến … sẽ tự vào sổ đó ở lượt máy sau, chưa có giá." Bấm Gán lần nữa: lệnh ghi có Lịch sử, tên rời danh sách và hiện ở sổ.
 3. **Tạo sổ mới:** hộp thoại điền sẵn:
    - tên sổ: tên sổ máy sẽ tạo cho tab Sheet chưa có sổ (bỏ `/ \ ? * [ ] : '`), không thì tên chủ hàng;
    - biển/bộ;
@@ -59,9 +59,10 @@ Số đo 24/11/2026 (chỉ đọc, báo cáo tháng 11 trên `hao`): booking 220
 
 ## Giao tiếp frontend–backend
 
-- `GET /api/v7/admin/customers` → `{customers: [...list_customers...], unmapped: {state, road_state, sheet_state, snapshot_created_at, snapshot_stale_minutes, owners: [{name, family, trips, first, last, commodities, containers, sheet_tabs: [{tab, book_name, trips, customer_id}], suggest_customer_id, many_books, assigned_to}]}}`.
+- `GET /api/v7/admin/customers` → `{customers: [...list_customers...], unmapped: {state, road_state, sheet_state, snapshot_created_at, snapshot_stale_minutes, owners: [{name, family, trips, first, last, commodities, containers, sheet_tabs: [{tab, book_name, trips, customer_id}], suggest_customer_id, suggest_reasons, suggest_numbers, many_books, assigned_to}], variants: [{name, customer_id}]}}`.
   - `state: "unavailable"` khi bản chụp `CONT_NGUON` đọc lỗi hay hàng chờ dựng lỗi; `road_state` riêng cho `CONT_BO`.
   - `sheet_state`: `ok`, `none` (chưa có bản chụp giá: không gợi ý tab, chuyến bộ chỉ theo chủ hàng như hàng chờ thật), `unavailable` (file có mà đọc lỗi: bỏ phần chuyến bộ, không đoán).
+  - `suggest_reasons` (`name`, `number`, `commodity`, `origin`, `shipper`) và `suggest_numbers` (`{book, owner}` khi tên sổ ghi số khác số booking) chỉ có khi gợi ý theo tên gốc; gợi ý theo tab Sheet thì hai trường là `null`. `variants`: tên máy đang tự nhận vào sổ (MAY-NHAN-TEN-01).
   - `snapshot_stale_minutes` khi bản chụp booking cũ hơn 60 phút. `many_books`: số sổ tab đã đưa chuyến bộ của tên vào (từ 2 là kho). `assigned_to`: sổ đã có tên này mà không nhận chuyến này.
 - `POST /api/v7/admin/customers` `{book_name, commodity, transport_mode: CANG|BO, booking_names: [≤20], idempotency_key, confirm_old_debt?: true|false}` → `{customer_id, cutover_id, booking_names, version, name}` (`name`: tên sổ cuối cùng, có thể theo đúng chữ tab Sheet). Lỗi: `INVALID_BOOK_NAME`, `INVALID_BOOKING_NAME`, `INVALID_COMMODITY`, `BOOK_EXISTS`, `BOOKING_NAME_TAKEN`, `BOOKING_NAME_ROUTED`, `IDEMPOTENCY_CONFLICT`, `SHEET_TAB_HAS_HISTORY` (409, chưa thôi Sheet sổ nợ), `SHEET_TAB_NEEDS_CONFIRM` (409, đã thôi; gửi lại với `confirm_old_debt: true` thì tạo), `SHEET_SNAPSHOT_UNAVAILABLE` (503, bản chụp có mà đọc lỗi). Đã có sổ đúng tên này thì API để DB quyết (bấm lại cùng khóa trả kết quả cũ, kể cả khi đã sang tháng).
 - `POST /api/v7/admin/booking-names` `{customer_id, expected_version (0…2^63−1), idempotency_key, name, remove}` → `{booking_names, version}`. Lỗi thêm: `NO_CHANGE`, `STALE_LEDGER`, `BOOKING_NAME_ROUTED` (chỉ khi gán), `CUSTOMER_ARCHIVED`. Trang đọc `version` bằng `GET /api/v7/ledger/events?customer=` ngay trước khi gửi.
@@ -74,6 +75,7 @@ Số đo 24/11/2026 (chỉ đọc, báo cáo tháng 11 trên `hao`): booking 220
 - [`NGUON-CHUYEN-01`](../docs/decisions/nguon-chuyen-01.md): chuyến biển lấy khách theo booking; [`CHUYEN-BO-CHU-HANG-01`](../docs/decisions/chuyen-bo-chu-hang-01.md): chuyến bộ theo chủ hàng.
 - [`MAY-TAO-SO-01`](../docs/decisions/may-tao-so-01.md): đường tạo sổ qua mốc; [`QUYEN-01`](../docs/decisions/quyen-01.md): chỉ quản lý.
 - [`SONG-SONG-01`](../docs/decisions/song-song-01.md): Sheet vẫn là sổ chính thức, máy đối soát vẫn theo Sheet.
+- [`MAY-NHAN-TEN-01`](../docs/decisions/may-nhan-ten-01.md): máy nhận tên viết khác cùng số, gợi ý sổ (3/12/2026).
 
 ## Hành vi và bất biến
 
@@ -83,6 +85,23 @@ Số đo 24/11/2026 (chỉ đọc, báo cáo tháng 11 trên `hao`): booking 220
 - Lệnh tạo sổ trong một giao dịch: lỗi ở bước nào thì không còn khách, mốc, Lịch sử hay tên nào của lần đó.
 - Bấm lại cùng khóa: kết quả lần đầu; cùng khóa khác nội dung bị từ chối.
 - Máy vẫn chỉ tự dán chuyến biển khi mặt hàng booking trùng mặt hàng sổ.
+
+## Máy nhận tên viết khác, gợi ý sổ
+
+[`MAY-NHAN-TEN-01`](../docs/decisions/may-nhan-ten-01.md), 3/12/2026, mã ở `web/v7_booking_name_match.py`. Chỉ chuyến biển; không đổi DB hay tiền.
+
+1. **Máy tự nhận** (`Matcher.variant_book`, gọi trong `build_queue`): tên chủ hàng không ra sổ nào qua tên sổ, tên khách, tên web hay `WEB_GHEP_KHACH` thì máy thử nhận. Điều kiện: cùng tên gốc với một tên của đúng một sổ đi biển, và mọi số của tên booking có trong tên đó.
+   - Nhận xong thì luật mặt hàng của P3b chạy như thường. `build_queue` trả `name_variants` (tên → mã sổ), không thêm trường vào dòng hàng chờ, nên dấu vân `removed_identity` không đổi.
+   - Dòng PS của chủ hàng đó gắn cùng sổ (`v7_ps_queue.project_ps`).
+   - Gán tên đó cho sổ khác bị chặn `BOOKING_NAME_ROUTED` ("Máy đang nhận … vào sổ …"); gán cho đúng sổ máy nhận thì được.
+2. **Gợi ý** (`suggest_book`, gọi trong `unmapped` khi không có gợi ý theo tab Sheet): sổ đúng đường, cùng tên gốc.
+   - Chuyến biển còn xét thêm hồ sơ sổ dựng từ các dòng hàng chờ đã ứng sổ: bỏ sổ khác mặt hàng; sổ đã có chuyến phải trùng nơi đi hoặc shipper.
+   - Xếp theo số lý do, cùng số, số chuyến. Hai sổ ngang nhau thì không gợi ý.
+3. **Trang:**
+   - dưới tên chủ hàng có câu "Gợi ý sổ X: cùng tên, cùng mặt hàng, …";
+   - số khác thì thêm câu nhắc màu cảnh báo "Sổ ghi số A, booking ghi B: nếu khách có sổ riêng cho mỗi số thì bấm Tạo sổ mới.";
+   - không gợi ý và không có tab Sheet thì "Máy chưa thấy sổ nào khớp tên này: bấm Tạo sổ mới (tên, đường đã điền sẵn) hoặc tự chọn sổ.";
+   - khối dưới: tên máy nhận ở dòng sổ là thẻ viền gạch "máy nhận", không nút bỏ; ô tìm tìm cả tên này.
 
 ## Tiêu chí nghiệm thu
 
@@ -113,6 +132,12 @@ Số đo 24/11/2026 (chỉ đọc, báo cáo tháng 11 trên `hao`): booking 220
 
   `test-so-khach-v7-api.js`: câu Lịch sử "Tên trên booking". `test-nguoi-dung-browser.js`: dải thẻ tám thẻ.
 - [x] Xem ảnh render (dữ liệu giả) ở 1265×1400, hộp thoại và 390.
+- [x] MAY-NHAN-TEN-01 (3/12/2026):
+  - `test_v7_booking_name_match`: khóa tên gốc, chỉ hết một từ, cùng số, hai sổ, sổ đi bộ, lưu trữ, bảng ghép, gợi ý kèm lý do và hai số, lọc mặt hàng, sổ chưa có chuyến, hai sổ ngang nhau, chuyến bộ;
+  - `test_sheet_queue`: tên viết khác cùng số vào đúng sổ, khác số thì chờ, luật mặt hàng giữ nguyên, `name_variants`;
+  - `test_v7_api_khach`: gợi ý theo tên gốc, mặt hàng, nơi đi kèm hai số; không gợi ý; `variants`; tên máy nhận không gán được sổ khác;
+  - `test_v7_ps_queue`: dòng PS của tên máy nhận gắn đúng sổ;
+  - `test-khach-browser.js`: câu gợi ý, câu nhắc số, câu không đoán được, thẻ "máy nhận" và tìm; ảnh render 1280×720 và 390 (dữ liệu giả).
 - [x] Sau triển khai trên `hao` (24/11/2026, [nhật ký](../docs/deploys/2026-11-24-khach-web.md)): migration theo runbook; checker 10/10; dấu vân tiền trước = sau; trang Khách liệt kê 3 chủ hàng chưa có sổ, 246 sổ.
 - [ ] Người dùng tự gán một tên và tạo một sổ trên `hao`, thấy chuyến vào sổ ở lượt máy sau.
 
@@ -120,7 +145,7 @@ Số đo 24/11/2026 (chỉ đọc, báo cáo tháng 11 trên `hao`): booking 220
 
 - Agent: claude
 - Review: opus (lệnh ghi mới, DB, quyền)
-- Được sửa: migration, `v7_backend_functions.sql`, `schema-draft.sql`, checker sau triển khai, bảng băm và bản chụp lược đồ, các harness liên quan, `web/v7_api_khach.py`, `web/v7_api_tables.py`, `web/v7_ledger_api.py`, `web/v7_sheet_queue.py`, `web/v7_road_queue.py`, `web/v7_ps_queue.py`, `web/v7_api_sheet.py` (tên web ở phần chiếu sổ), `web/v7_presence.py` (trang Khách báo "đang xem"), trang `khach.*`, `app-nav.js`, `so-khach-v7-lich-su-cau.js`, test và tài liệu của các file đó.
+- Được sửa: migration, `v7_backend_functions.sql`, `schema-draft.sql`, checker sau triển khai, bảng băm và bản chụp lược đồ, các harness liên quan, `web/v7_api_khach.py`, `web/v7_api_tables.py`, `web/v7_ledger_api.py`, `web/v7_sheet_queue.py`, `web/v7_road_queue.py`, `web/v7_ps_queue.py`, `web/v7_api_sheet.py` (tên web ở phần chiếu sổ), `web/v7_presence.py` (trang Khách báo "đang xem"), `web/v7_booking_name_match.py` (MAY-NHAN-TEN-01), trang `khach.*`, `app-nav.js`, `so-khach-v7-lich-su-cau.js`, test và tài liệu của các file đó.
 - Cấm: đổi quy tắc tiền, phân bổ, khóa tháng; ghi Sheet hay file booking; dữ liệu khách thật trong repo.
 
 ## Hoàn tác
