@@ -34,6 +34,25 @@
         <a class="td-link" href="/nhat-ky-cong-viec.html">Mọi việc đã làm theo ngày: Nhật ký →</a></section>
     </div>
   </main>
+  <dialog id="view-dialog" class="nd-dialog td-dialog td-view" aria-labelledby="v-title">
+    <div class="nd-dialog-head">
+      <h2 id="v-title"></h2>
+      <button type="button" class="nd-icon" data-close aria-label="Đóng"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+    </div>
+    <div class="nd-dialog-body">
+      <p class="td-v-meta" id="v-meta"></p>
+      <p class="td-v-summary" id="v-summary"></p>
+      <p class="td-v-note" id="v-note"></p>
+      <div id="v-shots"></div>
+      <p class="td-v-actions" id="v-actions"></p>
+      <details class="td-log td-tech" id="v-tech-box"><summary>Chi tiết kỹ thuật</summary><div id="v-tech"></div></details>
+      <details class="td-log" id="v-log-box"><summary>Lịch sử</summary><ol id="v-log"></ol></details>
+    </div>
+    <div class="nd-dialog-foot">
+      <button type="button" class="nd-btn" data-close>Đóng</button>
+      <button type="button" class="nd-btn primary" id="v-edit">Sửa</button>
+    </div>
+  </dialog>
   <dialog id="card-dialog" class="nd-dialog td-dialog" aria-labelledby="card-title">
     <form id="card-form" novalidate>
       <div class="nd-dialog-head">
@@ -43,6 +62,9 @@
       <div class="nd-dialog-body">
         <label class="nd-field">Tên việc
           <input id="f-title" type="text" maxlength="160" autocomplete="off" required aria-describedby="f-error">
+        </label>
+        <label class="nd-field"><span>Mô tả một dòng <span class="nd-optional">(không bắt buộc)</span></span>
+          <input id="f-summary" type="text" maxlength="300" autocomplete="off" placeholder="Người dùng thấy gì khác sau việc này">
         </label>
         <fieldset class="td-seg" id="f-col"><legend>Ở cột</legend></fieldset>
         <div class="td-row2">
@@ -72,6 +94,7 @@
   <script src="viec-can-lam-table.js"></script>
   <script src="tim-cont.js"></script>
   <script src="app-nav.js"></script>
+  <script src="theo-doi-viec-xem.js"></script>
   <script src="theo-doi-viec-ui.js"></script>
 </body>
 </html>

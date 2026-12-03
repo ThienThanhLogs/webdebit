@@ -4,6 +4,7 @@
 // cùng đường (add | edit | move | delete). Thẻ có số PR do máy chủ tự chuyển cột theo PR; màn chỉ vẽ lại. Đọc lại mỗi 60 giây
 // khi tab đang mở và khi tab quay lại. PR chưa có việc thì máy chủ tự thêm thẻ (v7_theo_doi_tu_them.py), màn không còn khối
 // "PR chưa có thẻ". Mặt thẻ không có chữ kỹ thuật (số PR, GitHub): chỉ tên, mảng, số ngày ở cột; số PR nằm trong hộp sửa.
+// Bấm thẻ mở hộp xem kiểu PR (theo-doi-viec-xem.js, mục 9); nút "Sửa" ở đó mở form của file này.
 const API = '/api/v7/admin/viec';
 const COLS = { quyet: 'Cần sếp quyết', sap: 'Sắp làm', dang: 'Đang làm', dung: 'Tạm dừng', xong: 'Đã lên web' };
 // Sáu mảng, tên và màu trùng Nhật ký (nhat-ky-cong-viec-ui.js) để hai màn khớp nhau; tên nói theo lời người dùng (3/12/2026).
@@ -24,6 +25,7 @@ const dm = stamp => `${stamp.slice(8, 10)}/${stamp.slice(5, 7)}`;   // "YYYY-MM-
 const when = sec => { const d = new Date(sec * 1000); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const recent = card => !card.done_at || (Date.now() - new Date(card.done_at.replace(' ', 'T')).getTime()) / 864e5 <= RECENT_DAYS;
 const NOTE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10M3 8h10M3 12.5h6"/></svg>';
+const SHOT_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2.5 11l3.5-3.5 3 3 2-2 2.5 2.5"/></svg>';
 let DATA = null, editing = null, showOld = false, dragging = null, flashTimer = 0;
 
 // Lúc thẻ vào cột hiện tại: dòng lịch sử "Thêm vào …"/"Chuyển sang …" gần nhất (máy chủ ghi cả lượt tự chuyển theo PR);
@@ -55,14 +57,16 @@ function cardNode(card) {
     meta.append(tag);
   }
   if (card.col !== 'xong') meta.append(ageNode(card));
-  if (card.note) {
-    const mark = el('span', 'td-note-mark');
-    mark.innerHTML = NOTE_ICON;
-    mark.title = 'Có ghi chú';
-    mark.setAttribute('role', 'img');
-    mark.setAttribute('aria-label', 'Có ghi chú');
-    meta.append(mark);
-  }
+  const mark = (icon, label) => {
+    const node = el('span', 'td-note-mark');
+    node.innerHTML = icon;
+    node.title = label;
+    node.setAttribute('role', 'img');
+    node.setAttribute('aria-label', label);
+    meta.append(node);
+  };
+  if (card.note) mark(NOTE_ICON, 'Có ghi chú');
+  if (Object.keys(card.files || {}).length) mark(SHOT_ICON, 'Có ảnh trước/sau hoặc bản bấm thử');
   if (meta.childNodes.length) node.append(meta);
   return node;
 }
@@ -156,6 +160,7 @@ function openDialog(card) {
   editing = card ? card.id : null;
   $('card-title').textContent = card ? 'Sửa việc' : 'Việc mới';
   $('f-title').value = card ? card.title : '';
+  $('f-summary').value = card ? card.summary || '' : '';
   $('card-form').elements.namedItem('col').value = card ? card.col : 'sap';
   $('f-lane').value = card ? card.lane : '';
   $('f-prs').value = (card ? card.prs.map(pr => pr.n) : []).join(', ');
@@ -186,7 +191,7 @@ $('card-form').addEventListener('submit', async event => {
   if (!title) { fieldError('Cần có tên việc.'); $('f-title').focus(); return; }
   const parts = $('f-prs').value.split(/[\s,;#]+/).filter(Boolean);
   if (!parts.every(part => /^\d{1,6}$/.test(part))) { fieldError('Số PR chỉ gồm chữ số, cách nhau bằng dấu phẩy.'); $('f-prs').focus(); return; }
-  const body = { title, note: $('f-note').value, lane: $('f-lane').value, prs: parts.map(Number), col: $('card-form').elements.namedItem('col').value };
+  const body = { title, summary: $('f-summary').value, note: $('f-note').value, lane: $('f-lane').value, prs: parts.map(Number), col: $('card-form').elements.namedItem('col').value };
   $('f-save').disabled = true;
   try {
     await send(editing ? { op: 'edit', id: editing, ...body } : { op: 'add', ...body });
@@ -223,10 +228,11 @@ $('card-dialog').addEventListener('click', event => {
 // ---------- bấm trên bảng ----------
 document.querySelector('main').addEventListener('click', event => {
   const card = event.target.closest('.td-card');
-  if (card) openDialog(DATA.cards.find(c => c.id === card.dataset.id));
+  if (card) TheoDoiXem.open(DATA.cards.find(c => c.id === card.dataset.id));
   else if (event.target.closest('[data-act="old"]')) { showOld = !showOld; render(); }
 });
 $('add-open').addEventListener('click', () => openDialog(null));
+TheoDoiXem.init({ cols: COLS, lanes: LANE, age: ageNode, when, edit: openDialog });
 
 // ---------- kéo thả: thả vào cột hoặc dải Cần sếp quyết ----------
 const zones = () => document.querySelectorAll('[data-col]');

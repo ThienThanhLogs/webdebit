@@ -44,8 +44,8 @@ class FakeGitHub:
         return Response(self.listing, etag)
 
 
-def pr(number, title="Việc", draft=False):
-    return {"number": number, "title": title, "draft": draft}
+def pr(number, title="Việc", draft=False, body=None):
+    return {"number": number, "title": title, "draft": draft, "body": body}
 
 
 class BoardTest(unittest.TestCase):
@@ -73,7 +73,7 @@ class BoardTest(unittest.TestCase):
         self.assertEqual((card["col"], card["lane"], card["note"], card["prs"]), ("sap", "quan-ly", "Cho sếp xem", []))
         view = board.apply("sep@x", {"op": "edit", "id": cid, "title": "Báo cáo   tháng", "prs": [758, 758]}, namer=lambda who: who.upper())
         card = self.card(view, cid)
-        self.assertEqual((card["title"], card["prs"]), ("Báo cáo tháng", [{"n": 758, "state": "unknown"}]))
+        self.assertEqual((card["title"], card["prs"]), ("Báo cáo tháng", [{"n": 758, "state": "unknown", "title": ""}]))
         view = board.apply("sep@x", {"op": "move", "id": cid, "col": "xong"})
         self.assertEqual(self.card(view, cid)["done_at"], "2026-12-03 09:00")
         view = board.apply("sep@x", {"op": "move", "id": cid, "col": "dang"})
@@ -106,7 +106,7 @@ class BoardTest(unittest.TestCase):
         self.net.listing = [pr(760, "Theo dõi việc")]
         board.sync()
         card = self.card(board.view(), cid)
-        self.assertEqual((card["col"], card["prs"]), ("dang", [{"n": 760, "state": "open"}]))
+        self.assertEqual((card["col"], card["prs"]), ("dang", [{"n": 760, "state": "open", "title": "Theo dõi việc"}]))
         self.assertEqual(card["log"][-1][1:], ["Máy", "Chuyển sang Đang làm theo PR"])
         self.net.listing, self.merged = [], {760: "2026-12-03 15:42"}
         board.sync()
@@ -155,7 +155,7 @@ class BoardTest(unittest.TestCase):
         cid = self.add(board, col="dung", prs=[639])["id"]
         board.sync()
         card = self.card(board.view(), cid)
-        self.assertEqual((card["col"], card["prs"]), ("dung", [{"n": 639, "state": "draft"}]))
+        self.assertEqual((card["col"], card["prs"]), ("dung", [{"n": 639, "state": "draft", "title": "SO-TIEN nháp"}]))
 
     def test_machine_adds_cards_for_prs_without_one(self):
         self.net.listing = [pr(764, "Nhật ký, Theo dõi việc: 403"), pr(763, "Nhật ký: X lên hao"), pr(758, "Báo cáo tháng: link (BAO-CAO-02)"),
@@ -197,7 +197,9 @@ class BoardTest(unittest.TestCase):
         self.assertEqual([c["id"] for c in board.view()["cards"]], [other])
 
     def test_claude_rewrites_machine_titles_unless_person_renamed(self):
-        self.net.listing = [pr(790, "Sổ khách: ghi về log API câu báo chặn thao tác (GHI-CAU-BAO-01)"), pr(791, "CI: chia test")]
+        """Lượt hỏi Claude viết tên và một dòng mô tả (mục 9); thẻ người đã đổi tên vẫn được hỏi mô tả nhưng giữ tên."""
+        self.net.listing = [pr(790, "Sổ khách: ghi về log API câu báo chặn thao tác (GHI-CAU-BAO-01)",
+                               body="Người nhập thấy câu báo | máy ghi lại\r\nđể biết vì sao bị chặn."), pr(791, "CI: chia test")]
         board = self.board()
         board.sync()   # chưa có key: giữ tên tạm, không hỏi Claude
         self.assertEqual(self.net.calls, 1)
@@ -211,17 +213,23 @@ class BoardTest(unittest.TestCase):
             body = json.loads(request.data)
             asked.append(body["messages"][0]["content"])
             schema = body["output_config"]["format"]["schema"]["properties"]["items"]["items"]["properties"]
-            self.assertEqual(schema["id"]["enum"], [first])   # khuôn chỉ cho mã thẻ của lượt hỏi
-            text = json.dumps({"items": [{"id": "v9", "mang": "gia", "ten": "bỏ qua"},
-                                         {"id": first, "mang": "quan-ly", "ten": "Sổ khách: báo rõ vì sao bị chặn"}]})
+            self.assertEqual(schema["id"]["enum"], [first, second])   # khuôn chỉ cho mã thẻ của lượt hỏi
+            self.assertIn("mo_ta", schema)
+            text = json.dumps({"items": [{"id": "v9", "mang": "gia", "ten": "bỏ qua", "mo_ta": "bỏ qua"},
+                                         {"id": first, "mang": "quan-ly", "ten": "Sổ khách: báo rõ vì sao bị chặn",
+                                          "mo_ta": "Bị chặn thì   thấy lý do."},
+                                         {"id": second, "mang": "may", "ten": "Đổi tên", "mo_ta": "Kiểm máy xong sớm hơn."}]})
             return Response({"content": [{"type": "text", "text": text}]})
 
         board.opener, self.key = opener, "khoa-thu"
         board.sync()
-        self.assertEqual(asked, [f"{first} | so-khach | Sổ khách: ghi về log API câu báo chặn thao tác"])
+        self.assertEqual(asked, [f"{first} | so-khach | Sổ khách: ghi về log API câu báo chặn thao tác | "
+                                 "Người nhập thấy câu báo / máy ghi lại để biết vì sao bị chặn.\n"
+                                 f"{second} | an-toan | CI: chia test | "])
         cards = {c["id"]: c for c in board.view()["cards"]}
-        self.assertEqual((cards[first]["title"], cards[first]["lane"]), ("Sổ khách: báo rõ vì sao bị chặn", "quan-ly"))
-        self.assertEqual(cards[second]["title"], "Máy kiểm nhanh hơn")
+        self.assertEqual((cards[first]["title"], cards[first]["lane"], cards[first]["summary"]),
+                         ("Sổ khách: báo rõ vì sao bị chặn", "quan-ly", "Bị chặn thì thấy lý do."))
+        self.assertEqual((cards[second]["title"], cards[second]["summary"]), ("Máy kiểm nhanh hơn", "Kiểm máy xong sớm hơn."))
         board.sync()   # đã có tên lời thường: không hỏi lại
         self.assertEqual(len(asked), 1)
 

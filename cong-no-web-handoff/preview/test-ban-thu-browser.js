@@ -1,0 +1,74 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { launchShared, test } = require('./shared-browser.js');
+const { build, sandboxCsp, ORIGIN } = require('./ban-thu.js');
+
+// THEO-DOI-01 mục 9: bản bấm thử dựng từ giao diện thật + dữ liệu giả, chạy dưới đúng CSP hộp cát máy chủ gửi. Không lượt
+// mạng nào ra ngoài trang: mọi /api/ do lớp giả trả. Dữ liệu giả.
+const DATA = fs.readFileSync(path.join(__dirname, 'ban-thu-du-lieu', 'theo-doi-viec.js'), 'utf8');
+
+async function withPrototype(html, fn) {
+  const browser = await launchShared();
+  const requests = [], errors = [];
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => {
+      if (route.request().url() === `${ORIGIN}/`) {
+        return route.fulfill({ status: 200, body: html, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': sandboxCsp() } });
+      }
+      requests.push(route.request().url());
+      return route.abort();
+    });
+    await page.goto(`${ORIGIN}/`);
+    await fn(page);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(requests.filter(url => !url.startsWith('data:')), [], 'bản thử không ra mạng');
+  } finally {
+    await browser.close();
+  }
+}
+
+test('Bản thử: CSP hộp cát lấy từ máy chủ, không cho cùng nguồn, không cho gọi mạng', () => {
+  const csp = sandboxCsp();
+  assert.match(csp, /^sandbox allow-scripts allow-forms allow-modals; default-src 'none';/);
+  assert.match(csp, /connect-src 'none'/);
+  assert.doesNotMatch(csp, /allow-same-origin|allow-top-navigation/);
+});
+
+test('Bản thử: nhúng đủ CSS/JS của trang, lớp giả đứng trước mọi script, chuỗi đóng thẻ trong mã không cắt trang', () => {
+  const html = build({ page: 'theo-doi-viec.html', data: "BanThu.on('GET', '/x', () => ({ s: '</script><b>' }));" });
+  assert.doesNotMatch(html, /<script\s+src=|<link\s+rel="stylesheet"/, 'không còn file ngoài');
+  assert.ok(html.indexOf('window.BanThu') < html.indexOf("TheoDoiXem.init"), 'lớp giả chạy trước script của trang');
+  assert.match(html, /s: '<\\\/script><b>'/);
+  assert.ok(Buffer.byteLength(html) < 5 * 1024 * 1024);
+});
+
+test('Bản thử Theo dõi việc: bảng từ dữ liệu giả, mở thẻ, thêm việc trong RAM, link sang trang khác chỉ báo', () => withPrototype(
+  build({ page: 'theo-doi-viec.html', data: DATA }), async page => {
+    await page.locator('body[data-loaded]').waitFor({ state: 'attached' });
+    assert.match(await page.locator('[data-ban-thu]').innerText(), /Bản thử · dữ liệu giả/);
+    assert.equal(await page.locator('.td-card').count(), 7);
+    await page.locator('.td-card[data-id="v1"]').click();
+    assert.deepEqual(await page.locator('.td-shots figcaption').allInnerTexts(), ['Trước', 'Sau']);
+    assert.equal(await page.locator('.td-shots img').first().evaluate(img => img.complete && img.naturalWidth > 0), true, 'ảnh data: hiện được trong hộp cát');
+    await page.locator('#v-edit').click();
+    await page.locator('#f-title').fill('Việc thử thêm trong bản thử');
+    await page.locator('#f-save').click();
+    await page.locator('#card-dialog').waitFor({ state: 'hidden' });
+    await page.locator('#add-open').click();
+    await page.locator('#f-title').fill('Việc mới trong bản thử');
+    await page.locator('#f-save').click();
+    await page.locator('.td-card-title', { hasText: 'Việc mới trong bản thử' }).waitFor();
+    await page.locator('.td-link').click();   // "Mọi việc đã làm theo ngày: Nhật ký →"
+    await page.locator('[data-ban-thu]', { hasText: 'Bản thử chỉ có trang này.' }).waitFor();
+    assert.equal(page.url(), `${ORIGIN}/`);
+    assert.equal(await page.evaluate(() => { localStorage.setItem('k', 'v'); return localStorage.getItem('k'); }), 'v');
+  }));
+
+test('Bản thử: ảnh "Trước" dựng được từ một nhánh git cùng dữ liệu giả', () => {
+  const html = build({ page: 'theo-doi-viec.html', data: DATA, ref: 'HEAD' });
+  assert.match(html, /window\.BanThu/);
+  assert.match(html, /<title>Công nợ HTH · Theo dõi việc<\/title>/);
+});
