@@ -3,6 +3,11 @@ name: Dependabot auto-merge
 # Bản nâng patch/minor của Dependabot tự vào merge queue khi `ci-ok` xanh (MERGE-QUEUE-01, 25/11/2026).
 # Không bỏ qua cổng nào: PR vẫn chạy đủ Tests ở PR và ở hàng đợi, merge xong đi Deploy hao như PR khác.
 # Bản nâng major (hoặc nhóm có một gói nâng major) để người xem.
+#
+# Auto-merge bật bằng `GITHUB_TOKEN` không bao giờ đưa PR vào merge queue (tài liệu Dependabot của GitHub;
+# #719, #720, #771 kẹt nhiều ngày tới 3/12/2026), nên bật bằng token của GitHub App riêng của org
+# (người dùng chọn 4/12/2026): App chỉ cài cho repo này, token sống một giờ, chỉ ba quyền dưới đây.
+# Workflow do Dependabot kích chỉ đọc được Dependabot secrets, nên private key nằm ở đó.
 on: pull_request
 
 permissions:
@@ -14,14 +19,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+      pull-requests: read
     steps:
       - id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      - name: Bật auto-merge cho patch/minor
+      - id: app-token
         if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23liJFS5opDOdbTTAn # App webdebit-dependabot-merge (org ThienThanhLogs)
+          private-key: ${{ secrets.DEPENDABOT_MERGE_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-merge-queues: write
+      - name: Bật auto-merge cho patch/minor
+        if: steps.app-token.outcome == 'success'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: gh pr merge --auto "$PR_URL"
