@@ -168,8 +168,10 @@ Diễn tập: E (cả hai lần sửa) khoảng 2 phút.
 | App | Compose / dữ liệu | Bản sao |
 | --- | --- | --- |
 | Vaultwarden (`:443`, `127.0.0.1:8080`) | `/opt/vaultwarden/compose.yaml` (trong gói từ 25/11/2026), dữ liệu `/srv/appdata/vaultwarden` | `vaultwarden-backup.timer` 03:30 niêm age vào `/srv/backups/vaultwarden` (khóa age riêng), PC kéo bằng task riêng; phục hồi theo hướng dẫn của bản đó |
-| Uptime Kuma, AdGuard Home | `/srv/services/compose.yaml` (trong gói từ 25/11/2026), dữ liệu `/srv/appdata/uptime-kuma`, `/srv/appdata/adguard` | không có: dựng mới, cấu hình lại tay |
-| pgAdmin | container không có compose, dữ liệu `/srv/appdata/pgadmin` | không có |
+| Uptime Kuma, AdGuard Home | `/srv/services/compose.yaml` (trong gói từ 25/11/2026), dữ liệu `/srv/appdata/uptime-kuma`, `/srv/appdata/adguard`; Kuma dừng từ 3/12/2026 ([nhật ký](deploys/2026-12-03-bao-mat-hao.md)) | không có: dựng mới, cấu hình lại tay |
+| pgAdmin | container không có compose, dữ liệu `/srv/appdata/pgadmin`; dừng từ 3/12/2026 | không có |
+| Trang hoạt động Vaultwarden (`127.0.0.1:3002`) | container `vaultwarden-dashboard`, trang sinh bởi cron của `aohanh` | không có |
+| Runner GitHub của hai repo riêng | `gh-runner-<repo>.service` dưới `ghrunner`, Docker rootless trong user manager (linger), drop-in giam `user@<uid>.service` ([nhật ký](deploys/2026-12-03-bao-mat-hao.md)) | không có trong gói: đăng ký lại runner bằng token của repo |
 | techies-bcm (`:10000`) | `/home/aohanh/techies-bcm` (dự án riêng) | không có trong gói; hỏi chủ dự án |
 | tailfleet (`:8444`) | `tailfleet.service` của `aohanh`, Node trong `~/.nvm` | không có trong gói |
 
