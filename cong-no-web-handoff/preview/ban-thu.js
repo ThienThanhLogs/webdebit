@@ -41,7 +41,7 @@ function build({ page, data, ref }) {
   let html = read(page);
   const own = name => !/^(?:[a-z]+:)?\/\//i.test(name) && !name.startsWith('data:');
   html = html.replace(/<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>/g, (all, name) => (own(name) ? inlineStyle(read(name)) : all));
-  html = html.replace(/<script\s+src="([^"]+)"\s*><\/script>/g, (all, name) => (own(name) ? inlineScript(read(name)) : all));
+  html = html.replace(/<script\s+src="([^"]+)"[^>]*>\s*<\/script[^>]*>/gi, (all, name) => (own(name) ? inlineScript(read(name)) : all));
   const head = /<meta charset="utf-8">/i;
   if (!head.test(html)) throw new Error(`${page} không có <meta charset="utf-8">.`);
   const shim = fs.readFileSync(path.join(PREVIEW, 'ban-thu-shim.js'), 'utf8');

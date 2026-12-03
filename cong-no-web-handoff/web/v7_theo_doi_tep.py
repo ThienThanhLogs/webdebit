@@ -70,12 +70,20 @@ def _decode(body: dict) -> tuple[str, bytes]:
 
 
 class CardFiles:
-    def _folder(self, card_id: str) -> Path:
-        return self.path.parent / FOLDER / card_id
+    def _inside(self, card_id: str, name: str = "") -> Path:
+        """Thư mục của một việc, hoặc file `name` trong đó. Mã việc và ô đã kiểm trước khi tới đây; chặn thêm một lớp: đường
+        thật phải nằm trong `theo-doi-tep/<mã việc>/`, nên dữ liệu người gửi không bao giờ dẫn ra ngoài thư mục của việc đó."""
+        if not CARD_ID.fullmatch(card_id):
+            bad()
+        folder = os.path.join(os.path.realpath(self.path.parent / FOLDER), card_id)
+        target = os.path.realpath(os.path.join(folder, name))
+        if target != folder and not target.startswith(folder + os.sep):
+            bad()
+        return Path(target)
 
     def drop_files(self, card_id: str) -> None:
         """Xóa việc: bỏ cả thư mục file của việc đó (không có thì thôi)."""
-        shutil.rmtree(self._folder(card_id), ignore_errors=True)
+        shutil.rmtree(self._inside(card_id), ignore_errors=True)
 
     def _write(self, target: Path, data: bytes) -> None:
         try:
@@ -101,9 +109,9 @@ class CardFiles:
             slot, files = body["slot"], card.setdefault("files", {})
             old = files.get(slot)
             if old:
-                (self._folder(card["id"]) / f"{slot}.{old['ext']}").unlink(missing_ok=True)
+                self._inside(card["id"], f"{slot}.{old['ext']}").unlink(missing_ok=True)
             if ext:
-                self._write(self._folder(card["id"]) / f"{slot}.{ext}", data)
+                self._write(self._inside(card["id"], f"{slot}.{ext}"), data)
                 files[slot] = {"ext": ext, "v": int(self.clock())}
                 self._log(card, actor, ("Thay " if old else "Thêm ") + SLOTS[slot])
             elif old:
@@ -121,7 +129,7 @@ class CardFiles:
         with self.lock:
             card = self.state["cards"].get(card_id)
             entry = (card or {}).get("files", {}).get(slot)
-        target = self._folder(card_id) / f"{slot}.{entry['ext']}" if entry else None
+        target = self._inside(card_id, f"{slot}.{entry['ext']}") if entry else None
         if target is None or not target.is_file():
             raise ApiError(404, "FILE_NOT_FOUND", "Việc này chưa có file đó.")
         return KIND[entry["ext"]], target

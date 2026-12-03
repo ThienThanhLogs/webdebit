@@ -108,6 +108,9 @@ class CardFilesTest(unittest.TestCase):
                             (f"{self.cid}/truoc.png", "")):
             with self.subTest(rest=rest), self.assertRaises(ApiError):
                 self.board.file_for(rest, query)
+        for card_id, name in (("..", ""), ("v1/..", ""), (self.cid, "../../theo-doi.json"), (self.cid, "../v2/sau.png")):
+            with self.subTest(card_id=card_id, name=name), self.assertRaises(ApiError):   # lớp chặn cuối: ra ngoài thư mục việc
+                self.board._inside(card_id, name)
         self.assertEqual(self.card(self.board.view())["files"], {})   # không lệnh nào ở trên để lại file
 
     def test_headers_sandbox_the_prototype(self):
