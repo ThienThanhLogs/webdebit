@@ -208,18 +208,44 @@ class BoardTest(unittest.TestCase):
         def opener(request, timeout):
             if "anthropic" not in request.full_url:
                 return self.net(request, timeout)
-            asked.append(json.loads(request.data)["messages"][0]["content"])
-            text = json.dumps({first: ["quan-ly", "Sổ khách: báo rõ vì sao bị chặn"], "v9": ["gia", "bỏ qua"]})
+            body = json.loads(request.data)
+            asked.append(body["messages"][0]["content"])
+            schema = body["output_config"]["format"]["schema"]["properties"]["items"]["items"]["properties"]
+            self.assertEqual(schema["id"]["enum"], [first])   # khuôn chỉ cho mã thẻ của lượt hỏi
+            text = json.dumps({"items": [{"id": "v9", "mang": "gia", "ten": "bỏ qua"},
+                                         {"id": first, "mang": "quan-ly", "ten": "Sổ khách: báo rõ vì sao bị chặn"}]})
             return Response({"content": [{"type": "text", "text": text}]})
 
         board.opener, self.key = opener, "khoa-thu"
         board.sync()
-        self.assertEqual(asked, [f"{first} | so-khach | Sổ khách: ghi về log API câu báo chặn thao tác (GHI-CAU-BAO-01)"])
+        self.assertEqual(asked, [f"{first} | so-khach | Sổ khách: ghi về log API câu báo chặn thao tác"])
         cards = {c["id"]: c for c in board.view()["cards"]}
         self.assertEqual((cards[first]["title"], cards[first]["lane"]), ("Sổ khách: báo rõ vì sao bị chặn", "quan-ly"))
         self.assertEqual(cards[second]["title"], "Máy kiểm nhanh hơn")
         board.sync()   # đã có tên lời thường: không hỏi lại
         self.assertEqual(len(asked), 1)
+
+    def test_claude_answer_keyed_wrong_keeps_temporary_title_until_next_try(self):
+        """3/12/2026 trên hao: Claude trả khóa là mã quyết định thay vì mã thẻ; thẻ giữ tên tạm, 30 phút sau hỏi lại."""
+        self.net.listing = [pr(790, "Debit note v4: dòng Adjustments riêng (DEBIT-NOTE-05)")]
+        board = self.board()
+        board.sync()
+        card_id = board.view()["cards"][0]["id"]
+        replies = [{"DEBIT-NOTE-05": ["gia", "Phiếu ghi nợ: tách dòng điều chỉnh"]},
+                   {"items": [{"id": card_id, "mang": "gia", "ten": "Phiếu ghi nợ: tách dòng điều chỉnh"}]}]
+
+        def opener(request, timeout):
+            if "anthropic" not in request.full_url:
+                return self.net(request, timeout)
+            return Response({"content": [{"type": "text", "text": json.dumps(replies.pop(0))}]})
+
+        board.opener, self.key = opener, "khoa-thu"
+        board.sync()
+        self.assertEqual(board.view()["cards"][0]["title"], "Debit note v4: dòng Adjustments riêng")
+        self.now[0] += 1800
+        board.sync()
+        self.assertEqual(board.view()["cards"][0]["title"], "Phiếu ghi nợ: tách dòng điều chỉnh")
+        self.assertEqual(replies, [])
 
     def test_add_without_lane_is_sorted_by_journal_rules(self):
         board = self.board()
