@@ -11,7 +11,7 @@
   let saved = new Map();        // mã phiếu → [{ id, sha256, content_type }]
   let loadedVersion = null;
   const blobs = new Map();      // mã ảnh → object URL đã tải
-  let view = null;              // { pid } phiếu đã ghi | { month } phiếu đang nhập; kèm index, zoom, removing
+  let view = null;              // { pid } phiếu đã ghi | { month } phiếu đang nhập; kèm index, zoom (mức phóng), wide (Mở lớn), removing
   let panel = null;
 
   const receiptOf = pid => (ctx.snapshot?.receipts ?? []).find(row => row.pid === pid);
@@ -136,7 +136,7 @@
       } catch (error) { problems.set(month, CongNoNet.messageOf(error)); }
     }
     if (list.length) drafts.set(month, list);
-    if (list.length) view = { month, index: list.length - 1, zoom: false };
+    if (list.length) view = { month, index: list.length - 1, zoom: 0 };
     ctx.redraw();
     renderView();
   }
@@ -197,7 +197,31 @@
     blobs.set(image.id, url);
     return url;
   }
+  // Tên tệp khi tải ảnh về: mã phiếu, ngày phiếu, thứ tự ảnh; đuôi theo kiểu ảnh đã lưu (thường là WebP).
+  const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+  function fileName(image) {
+    const date = view.pid ? receiptOf(view.pid)?.date : null;
+    const head = view.pid ? `phieu-${view.pid}${date ? `-ngay-${dateText(date).replaceAll('/', '-')}` : ''}` : 'phieu-dang-nhap';
+    return `${head}-anh-${view.index + 1}.${EXT[image.content_type ?? image.type] ?? 'webp'}`;
+  }
+  async function downloadImage() {
+    const image = images()[view.index];
+    if (!image) return;
+    try { SoKhachV7ImageZoom.download(await imageUrl(image), fileName(image)); }
+    catch { showNotice('Không tải được ảnh. Đóng khung rồi mở lại.'); }
+  }
+  // Mở lớn: khung phủ gần cả màn để đọc chữ nhỏ; về cạnh sổ để vừa nhìn vừa gõ. Ảnh tự tính lại cỡ vừa khung (image-zoom).
+  function setWide(wide) {
+    view.wide = wide;
+    panel.classList.toggle('wide', wide);
+    const button = panel.querySelector('.image-wide');
+    if (button) button.textContent = wide ? 'Về cạnh sổ' : 'Mở lớn';
+  }
+
+  let zoomer = null;   // bộ phóng/kéo của ảnh đang hiện (so-khach-v7-image-zoom.js)
   function renderView() {
+    SoKhachV7ImageZoom.release();
+    zoomer = null;
     if (!view) { if (panel) panel.hidden = true; return; }
     if (!panel) {
       panel = document.createElement('aside');
@@ -215,30 +239,48 @@
     const title = view.pid ? `Phiếu ${view.pid}${voided ? ' (đã hủy)' : ''}` : 'Phiếu đang nhập';
     const foot = voided ? 'Phiếu đã hủy: chỉ xem ảnh, không đính thêm.'
       : `Ảnh chỉ để đối chiếu, web không đọc số. Ảnh RMB: Số tiền ghi <b>VND thực nhận</b>, RMB và tỷ giá ghi ở Tham chiếu.${view.pid ? ' Khung này đang mở: bấm Ctrl+V để <b>đính thêm ảnh vào phiếu này</b>.' : ''}`;
+    const has = list.length > 0;
+    // Hàng 1: phiếu nào, ảnh mấy; Mở lớn, Đóng. Hàng 2 (khi có ảnh): chuyển ảnh, phóng/thu, tải về, gỡ.
+    // Phiếu chưa có ảnh: khung gọn (không kéo dài hết màn), chỉ còn ô báo chỗ dán.
+    const tools = has ? `<div class="image-viewer-tools">
+        ${list.length > 1 ? `<button type="button" class="image-prev" aria-label="Ảnh trước" ${view.index > 0 ? '' : 'disabled'}>‹</button>
+        <button type="button" class="image-next" aria-label="Ảnh sau" ${view.index < list.length - 1 ? '' : 'disabled'}>›</button>` : ''}
+        <button type="button" class="image-zoom-out" aria-label="Thu nhỏ ảnh" title="Thu nhỏ (Ctrl + lăn chuột)" disabled>−</button>
+        <button type="button" class="image-zoom-level">Vừa ngang</button>
+        <button type="button" class="image-zoom-in" aria-label="Phóng to ảnh" title="Phóng to (bấm vào ảnh, hoặc Ctrl + lăn chuột)">+</button>
+        <button type="button" class="image-download">Tải ảnh</button>
+        ${view.pid && !voided ? '<button type="button" class="image-remove-open danger">Gỡ ảnh</button>' : ''}</div>` : '';
     panel.hidden = false;
-    panel.innerHTML = `<div class="image-viewer-bar"><strong>${escape(title)}${list.length ? ` · ảnh ${view.index + 1}/${list.length}` : ''}</strong>
-      <button type="button" class="image-prev" aria-label="Ảnh trước" ${view.index > 0 ? '' : 'disabled'}>‹</button>
-      <button type="button" class="image-next" aria-label="Ảnh sau" ${view.index < list.length - 1 ? '' : 'disabled'}>›</button>
-      <button type="button" class="image-zoom">${view.zoom ? 'Vừa khung' : 'Phóng to'}</button>
-      ${view.pid && !voided && list.length ? '<button type="button" class="image-remove-open danger">Gỡ ảnh</button>' : ''}
-      <button type="button" class="image-close">Đóng</button></div>
-      <div class="image-viewer-body${view.zoom ? ' zoom' : ''}">${list.length ? '<p class="image-loading">Đang tải ảnh…</p><img alt="Ảnh chứng từ" hidden>' : `<p class="image-empty">Phiếu chưa có ảnh.${voided ? '' : ' Bấm Ctrl+V hoặc kéo thả ảnh vào khung này.'}</p>`}</div>
+    panel.classList.toggle('empty', !has);
+    panel.classList.toggle('wide', has && Boolean(view.wide));
+    panel.innerHTML = `<div class="image-viewer-bar"><strong>${escape(title)}${has ? ` · ảnh ${view.index + 1}/${list.length}` : ''}</strong>
+      ${has ? `<button type="button" class="image-wide">${view.wide ? 'Về cạnh sổ' : 'Mở lớn'}</button>` : ''}
+      <button type="button" class="image-close">Đóng</button>${tools}</div>
+      <div class="image-viewer-body">${has ? `<p class="image-loading">Đang tải ảnh…</p><img alt="Ảnh chứng từ ${escape(title)}" draggable="false" hidden>` : `<p class="image-empty">Phiếu chưa có ảnh.${voided ? '' : ' Bấm Ctrl+V hoặc kéo thả ảnh vào khung này.'}</p>`}</div>
       ${view.removing ? '<div class="image-remove"><label>Lý do gỡ ảnh (bắt buộc) <input class="image-reason" maxlength="200" placeholder="Ví dụ: đính nhầm ảnh của khách khác"></label><span class="image-reason-error" role="alert"></span><div class="image-remove-actions"><button type="button" class="image-remove-cancel">Thôi</button><button type="button" class="image-remove-confirm danger">Gỡ ảnh</button></div></div>' : ''}
       <p class="image-viewer-foot">${foot}</p>`;
     if (view.removing) panel.querySelector('.image-reason').focus();
     const image = list[view.index];
     if (!image) return;
     const shown = view;
+    const failed = () => {
+      const loading = panel?.querySelector('.image-loading');
+      if (loading && view === shown) loading.textContent = 'Không tải được ảnh. Đóng rồi mở lại.';
+    };
     imageUrl(image).then(url => {
       if (view !== shown || !panel) return;
       const img = panel.querySelector('.image-viewer-body img');
       if (!img) return;
-      img.src = url; img.hidden = false;
-      panel.querySelector('.image-loading')?.remove();
-    }).catch(() => {
-      const loading = panel?.querySelector('.image-loading');
-      if (loading && view === shown) loading.textContent = 'Không tải được ảnh. Đóng rồi mở lại.';
-    });
+      img.addEventListener('error', failed, { once: true });
+      img.addEventListener('load', () => {
+        if (view !== shown || !img.isConnected) return;
+        panel.querySelector('.image-loading')?.remove();
+        img.hidden = false;
+        zoomer = SoKhachV7ImageZoom.bind({ body: img.parentElement, img, bar: panel.querySelector('.image-viewer-bar'),
+          step: shown.zoom ?? 0, onStep: step => { shown.zoom = step; } });
+      }, { once: true });
+      img.src = url;
+    }).catch(failed);
   }
   function closeView() { view = null; renderView(); ctx.redraw(); }
   async function confirmRemove() {
@@ -254,9 +296,13 @@
     const button = event.target.closest('button');
     if (!button || !view) return;
     if (button.matches('.image-close')) closeView();
-    else if (button.matches('.image-prev')) { view = { ...view, index: view.index - 1, removing: false }; renderView(); }
-    else if (button.matches('.image-next')) { view = { ...view, index: view.index + 1, removing: false }; renderView(); }
-    else if (button.matches('.image-zoom')) { view = { ...view, zoom: !view.zoom }; renderView(); }
+    else if (button.matches('.image-prev')) { view = { ...view, index: view.index - 1, removing: false, zoom: 0 }; renderView(); }
+    else if (button.matches('.image-next')) { view = { ...view, index: view.index + 1, removing: false, zoom: 0 }; renderView(); }
+    else if (button.matches('.image-zoom-in')) zoomer?.zoomBy(1);
+    else if (button.matches('.image-zoom-out')) zoomer?.zoomBy(-1);
+    else if (button.matches('.image-zoom-level')) zoomer?.fit();
+    else if (button.matches('.image-wide')) setWide(!view.wide);
+    else if (button.matches('.image-download')) downloadImage();
     else if (button.matches('.image-remove-open')) { view = { ...view, removing: true }; renderView(); }
     else if (button.matches('.image-remove-cancel')) { view = { ...view, removing: false }; renderView(); }
     else if (button.matches('.image-remove-confirm')) confirmRemove();
@@ -298,8 +344,9 @@
       take(files, event.target);
     });
     document.addEventListener('keydown', event => {
-      // Esc trong ô nhập ngoài khung xem giữ việc riêng của ô đó (bỏ sửa), không đóng khung.
-      if (event.key === 'Escape' && view && !(event.target.matches?.('input,select,textarea') && !panel?.contains(event.target))) closeView();
+      // Esc trong ô nhập ngoài khung xem giữ việc riêng của ô đó (bỏ sửa), không đóng khung. Đang Mở lớn thì Esc về cạnh sổ trước.
+      if (event.key !== 'Escape' || !view || (event.target.matches?.('input,select,textarea') && !panel?.contains(event.target))) return;
+      if (view.wide && !panel.hidden && panel.classList.contains('wide')) setWide(false); else closeView();
     });
     // Nút 📎 nằm trong sổ, chỗ dán ảnh nằm trong khung Ghi phiếu thu (ngoài #app): nghe ở document.
     document.addEventListener('click', onClick);
@@ -311,8 +358,8 @@
   function onClick(event) {
     const button = event.target.closest?.('button');
     if (!button) return;
-    if (button.matches('.image-clip')) { view = { pid: button.dataset.pid, index: 0, zoom: false }; renderView(); ctx.redraw(); }
-    else if (button.matches('.image-thumb-open')) { view = { month: button.dataset.month, index: Number(button.dataset.index), zoom: false }; renderView(); ctx.redraw(); }
+    if (button.matches('.image-clip')) { view = { pid: button.dataset.pid, index: 0, zoom: 0 }; renderView(); ctx.redraw(); }
+    else if (button.matches('.image-thumb-open')) { view = { month: button.dataset.month, index: Number(button.dataset.index), zoom: 0 }; renderView(); ctx.redraw(); }
     else if (button.matches('.image-thumb-drop')) {
       const list = drafts.get(button.dataset.month) ?? [];
       const [item] = list.splice(Number(button.dataset.index), 1);

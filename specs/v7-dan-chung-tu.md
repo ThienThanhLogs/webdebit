@@ -23,6 +23,8 @@ Trạng thái: ĐÃ CHỐT luồng ([`CHUNG-TU-01`](../docs/decisions.md#chung-t
 
 **Luồng đính ảnh vào phiếu đã ghi:** bấm nút 📎 của phiếu chưa hủy (phiếu chưa có ảnh hiện "＋📎") để mở khung xem, rồi Ctrl+V hoặc kéo thả. Dùng khi khách gửi ảnh sau, hoặc khi người nhập muốn bổ sung chứng từ cho phiếu cũ, kể cả phiếu ở tháng khóa: ảnh không đổi số tiền.
 
+**Xem ảnh (sửa 4/12/2026, người dùng báo khung xem không phóng to được, không tải về được):** khung xem nằm cạnh sổ. Ảnh mở ở mức **Vừa ngang**: ảnh rộng bằng khung, ảnh dọc chụp màn hình điện thoại thì cuộn xuống để xem tiếp. Mức này chọn vì nếu thu cả ảnh dọc vào khung (cao khoảng 250px trên màn 1280×560) thì chữ quá nhỏ, không đọc được. Nút **−** thu về **Cả ảnh**; nút **+**, bấm vào ảnh hoặc Ctrl + lăn chuột phóng 150–600% quanh chỗ bấm. Đang phóng thì kéo ảnh để xem chỗ khác; bấm nút mức (ví dụ "200%") để về Vừa ngang. **Mở lớn** cho khung phủ gần cả màn; Esc hoặc **Về cạnh sổ** đưa khung về chỗ cũ. **Tải ảnh** tải đúng tệp đã lưu, tên `phieu-<mã phiếu>-ngay-<dd-mm-yyyy>-anh-<thứ tự>.<đuôi>`. Phiếu chưa có ảnh thì khung gọn, chỉ còn ô báo chỗ dán. Mã ở `preview/so-khach-v7-image-zoom.js`.
+
 **Gỡ ảnh nhầm:** bấm "Gỡ" trên ảnh. Bắt buộc ghi lý do. Ảnh không bị xóa hẳn, chỉ ẩn khỏi phiếu và ghi Lịch sử (giống hủy phiếu).
 
 **Cảnh báo (không chặn):**

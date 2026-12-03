@@ -8,22 +8,22 @@ const section = '.entry-drawer';
 const today = `${clock.slice(8, 10)}/${clock.slice(5, 7)}/${clock.slice(0, 4)}`;
 
 // Dán một ảnh giả (hoặc file không phải ảnh) như Ctrl+V vào phần tử đang chọn.
-const paste = (page, { color = '#2a6', kind = 'image' } = {}) => page.evaluate(async ({ color, kind }) => {
+const paste = (page, { color = '#2a6', kind = 'image', width = 300, height = 600 } = {}) => page.evaluate(async ({ color, kind, width, height }) => {
   let file;
   if (kind === 'pdf') file = new File(['%PDF-1.7 fake'], 'bang-ke.pdf', { type: 'application/pdf' });
   else {
     const canvas = document.createElement('canvas');
-    canvas.width = 300; canvas.height = 600;
+    canvas.width = width; canvas.height = height;
     const draw = canvas.getContext('2d');
-    draw.fillStyle = color; draw.fillRect(0, 0, 300, 600);
-    draw.fillStyle = '#fff'; draw.font = '28px sans-serif'; draw.fillText('ẢNH GIẢ 50.000.000', 10, 300);
+    draw.fillStyle = color; draw.fillRect(0, 0, width, height);
+    draw.fillStyle = '#fff'; draw.font = '28px sans-serif'; draw.fillText('ẢNH GIẢ 50.000.000', 10, height / 2);
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     file = new File([blob], 'anh-gia.png', { type: 'image/png' });
   }
   const data = new DataTransfer();
   data.items.add(file);
   (document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-}, { color, kind });
+}, { color, kind, width, height });
 
 test('dán ảnh vào khung Ghi phiếu thu, ghi phiếu: phiếu trước, ảnh sau; xem và gỡ ảnh có lý do', async () => withPage(async ({ page, world, shot }) => {
   const entry = page.locator(section);
@@ -106,6 +106,103 @@ test('ảnh đã đính ở sổ khác: cảnh báo, không chặn; mở khung p
   assert.equal(world.requests.at(-1).path, '/api/v7/receipts/images');
   await settled(page);
   assert.equal(world.requests.at(-1).body.pid, 'PH-001');
+}, world => {
+  world.receipts.push({ id: 1, pid: 'PH-001', date: `${clock}`, method: 'THU TIỀN', amount_vnd: '10', reference: null, voided_by_event: null,
+    void_reason: null, allocations: [{ id: 1, month: todayMonth, kind: 'debt', amount_vnd: '10', superseded_by_event: null }] });
+}));
+
+test('khung xem ảnh: phiếu chưa có ảnh khung gọn; phóng/thu, bấm và kéo ảnh, Ctrl + lăn, Mở lớn, tải ảnh về', async () => withPage(async ({ page, shot }) => {
+  const viewer = page.locator('.image-viewer');
+  const level = () => viewer.locator('.image-zoom-level').innerText();
+  const size = () => page.evaluate(() => {
+    const body = document.querySelector('.image-viewer-body'), img = body.querySelector('img');
+    return { img: img.offsetWidth, body: body.clientWidth, height: body.clientHeight, imgHeight: img.offsetHeight, left: body.scrollLeft, wide: body.scrollWidth };
+  });
+  await viewMonth(page, todayMonth);
+  await page.locator('.pay-row').first().hover();
+  await page.locator('.image-clip').first().click();
+  // Chưa có ảnh: khung gọn chỉ còn ô báo chỗ dán, không có nút phóng hay tải.
+  assert.equal(await viewer.evaluate(node => node.classList.contains('empty')), true);
+  assert.ok((await viewer.boundingBox()).height < 260, 'khung trống không kéo dài hết màn');
+  assert.equal(await viewer.locator('.image-zoom-in, .image-download, .image-wide').count(), 0);
+  await shot('xem-anh-phieu-chua-co-anh');
+
+  // Ảnh ngang to hơn khung (ảnh chuyển khoản chụp trên máy tính): vừa ngang là cả ảnh nằm trong khung, không có mức Cả ảnh.
+  await paste(page, { color: '#25a', width: 1600, height: 500 });
+  await page.waitForFunction(() => document.querySelector('.image-viewer-body img')?.style.width);
+  assert.equal(await viewer.evaluate(node => node.classList.contains('empty')), false);
+  assert.equal(await level(), 'Vừa ngang');
+  assert.equal(await viewer.locator('.image-zoom-out').isDisabled(), true);
+  assert.equal(await viewer.locator('.image-prev').count(), 0, 'một ảnh thì không có nút chuyển ảnh');
+  const fit = await size();
+  assert.ok(fit.img <= fit.body && fit.imgHeight <= fit.height, `vừa khung: ${JSON.stringify(fit)}`);
+  await shot('xem-anh-vua-khung');
+
+  await viewer.locator('.image-zoom-in').click();
+  assert.equal(await level(), '150%');
+  assert.ok(Math.abs((await size()).img - fit.img * 1.5) <= 2);
+  await viewer.locator('.image-zoom-level').click();
+  assert.equal(await level(), 'Vừa ngang');
+
+  // Bấm vào ảnh: phóng 200% quanh chỗ bấm; kéo ảnh sang trái thì xem phần bên phải; bấm lần nữa về vừa khung.
+  const box = await viewer.locator('.image-viewer-body img').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+  assert.equal(await level(), '200%');
+  const zoomed = await size();
+  assert.ok(Math.abs(zoomed.img - fit.img * 2) <= 2 && zoomed.wide > zoomed.body, `phóng 200%: ${JSON.stringify(zoomed)}`);
+  assert.ok(zoomed.left > 0, 'chỗ bấm ở nửa phải: khung cuộn sang phải');
+  const left = Math.max(0, zoomed.left - 80);
+  await page.evaluate(value => { document.querySelector('.image-viewer-body').scrollLeft = value; }, left);
+  const center = await viewer.locator('.image-viewer-body').boundingBox();
+  await page.mouse.move(center.x + center.width / 2, center.y + center.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(center.x + center.width / 2 - 60, center.y + center.height / 2, { steps: 5 });
+  await page.mouse.up();
+  assert.ok(Math.abs((await size()).left - (left + 60)) <= 2, 'kéo 60px thì cuộn 60px');
+  assert.equal(await level(), '200%', 'kéo không đổi mức phóng');
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+  assert.equal(await level(), '300%');
+
+  // Mở lớn: khung phủ gần cả màn, ảnh vừa khung lớn hơn; Esc về cạnh sổ (khung còn mở), Esc lần nữa mới đóng.
+  await viewer.locator('.image-zoom-level').click();
+  await viewer.locator('.image-wide').click();
+  assert.equal(await viewer.locator('.image-wide').innerText(), 'Về cạnh sổ');
+  assert.ok((await viewer.boundingBox()).width > 1200);
+  await page.waitForFunction(width => document.querySelector('.image-viewer-body img').offsetWidth > width, fit.img);
+  await shot('xem-anh-mo-lon');
+  await page.keyboard.press('Escape');
+  assert.equal(await viewer.isVisible(), true);
+  assert.ok((await viewer.boundingBox()).width < 500);
+  assert.equal(await viewer.locator('.image-wide').innerText(), 'Mở lớn');
+
+  // Tải ảnh: đúng tệp đã lưu, tên theo mã phiếu, ngày phiếu, thứ tự ảnh.
+  const [download] = await Promise.all([page.waitForEvent('download'), viewer.locator('.image-download').click()]);
+  const day = today.replaceAll('/', '-');
+  assert.ok([`phieu-PH-001-ngay-${day}-anh-1.webp`, `phieu-PH-001-ngay-${day}-anh-1.jpg`].includes(download.suggestedFilename()),
+    download.suggestedFilename());
+
+  // Ảnh thứ hai chụp màn hình điện thoại (ảnh dọc): vừa ngang rộng bằng khung, mép trên ảnh, cuộn xuống xem tiếp; − ra Cả ảnh.
+  await paste(page, { color: '#a52', width: 600, height: 2000 });
+  await page.waitForFunction(() => document.querySelector('.image-viewer')?.innerText.includes('ảnh 1/2'));
+  await viewer.locator('.image-next').click();
+  await page.waitForFunction(() => document.querySelector('.image-viewer')?.innerText.includes('ảnh 2/2')
+    && document.querySelector('.image-viewer-body img')?.style.width);
+  assert.equal(await level(), 'Vừa ngang');
+  const tall = await page.evaluate(() => {
+    const body = document.querySelector('.image-viewer-body'), img = body.querySelector('img');
+    return { img: img.offsetWidth, body: body.clientWidth, top: body.scrollTop, overflow: body.scrollHeight > body.clientHeight };
+  });
+  assert.ok(Math.abs(tall.img - (tall.body - 16)) <= 2 && tall.overflow && tall.top === 0, `ảnh dọc vừa ngang: ${JSON.stringify(tall)}`);
+  await shot('xem-anh-doc-vua-ngang');
+  await viewer.locator('.image-zoom-out').click();
+  assert.equal(await level(), 'Cả ảnh');
+  const whole = await size();
+  assert.ok(whole.imgHeight <= whole.height, `cả ảnh nằm trong khung: ${JSON.stringify(whole)}`);
+  assert.equal(await viewer.locator('.image-zoom-out').isDisabled(), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await viewer.isVisible(), false);
 }, world => {
   world.receipts.push({ id: 1, pid: 'PH-001', date: `${clock}`, method: 'THU TIỀN', amount_vnd: '10', reference: null, voided_by_event: null,
     void_reason: null, allocations: [{ id: 1, month: todayMonth, kind: 'debt', amount_vnd: '10', superseded_by_event: null }] });

@@ -37,6 +37,7 @@
     "so-khach-v7-copy-ui.js",
     "presence.js",
     "so-khach-v7-presence-ui.js",
+    "so-khach-v7-image-zoom.js",
     "so-khach-v7-images-ui.js",
     "debit-note-print.js",
     "debit-note-xlsx.js",

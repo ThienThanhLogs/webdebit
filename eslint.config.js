@@ -73,6 +73,7 @@ module.exports = [
         MonthlyLedgerPreview: "readonly",
         SO_KHACH_V7_MAU: "readonly",
         SoKhachV7Ctx: "readonly",
+        SoKhachV7ImageZoom: "readonly",   // phóng/kéo/tải ảnh chứng từ (so-khach-v7-image-zoom.js)
         SoKhachV7Model: "readonly",
         TheoDoiXem: "readonly",   // THEO-DOI-01 mục 9: hộp xem thẻ việc
         BanThu: "readonly",       // lớp giả của bản bấm thử (ban-thu-shim.js)
