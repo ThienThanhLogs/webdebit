@@ -55,7 +55,7 @@ test('"+ thêm" chỉ hiện khi rê chuột vào dòng, đứng ở ô, hoặc 
   assert.equal(await plus.isVisible(), true);
   await page.locator('#customer-search').focus();
   await page.mouse.move(5, 5);
-  await row.locator('.fee-pick').check();
+  await row.locator('.row-pick').check();   // ô tích ở cột STT (NUT-XOA-DONG-02)
   await page.mouse.move(5, 5);
   assert.equal(await plus.isVisible(), true);
 }));

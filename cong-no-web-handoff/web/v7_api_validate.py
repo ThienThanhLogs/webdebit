@@ -268,6 +268,20 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
     # Bảng giá: chỉ kiểm hình dạng; nội dung (ngày, giá, kho, chồng ngày) do save_price_table kiểm.
     if function in ("save_price_table", "preview_price_table") and type(body.get("price_table")) is not dict:
         bad()
+    # NUT-XOA-DONG-02: 1–50 dòng {kind, id} không trùng; xem trước nhận thêm đúng một phiếu {kind: receipt, pid}.
+    if function in ("delete_rows", "preview_delete_rows"):
+        rows = body.get("rows")
+        receipt = (function == "preview_delete_rows" and type(rows) is list and len(rows) == 1 and type(rows[0]) is dict
+                   and rows[0].get("kind") == "receipt")
+        if receipt:
+            pid = rows[0].get("pid")
+            if set(rows[0]) != {"kind", "pid"} or not isinstance(pid, str) or not pid.strip() or len(pid) > 500 or CONTROL_CHARS.search(pid):
+                bad()
+        elif (type(rows) is not list or not 1 <= len(rows) <= 50
+              or any(type(row) is not dict or set(row) != {"kind", "id"} or row["kind"] not in ("trip", "legacy", "adjustment")
+                     or not positive_int(row["id"]) for row in rows)
+              or len({(row["kind"], row["id"]) for row in rows}) != len(rows)):
+            bad()
     if function == "apply_price_table":
         ids = body.get("trip_ids")
         if (type(ids) is not list or not 1 <= len(ids) <= 500

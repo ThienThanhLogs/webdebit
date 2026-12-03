@@ -32,11 +32,13 @@ test('Đổi cỡ màn lúc đang hỏi khóa tháng: dòng hỏi còn nguyên; 
 
 test('Đổi cỡ màn lúc đang gõ lý do hủy phiếu: chữ đang gõ còn nguyên', async () => withPage(async ({ page }) => {
   await page.clock.install();
-  await page.locator('td.pay-act.receipt[data-pid="PH-001"]').click();   // thùng rác cuối dòng (NUT-XOA-DONG-01)
-  await page.locator('.void-reason').fill('ghi trùng');
+  // NUT-XOA-DONG-02: ⋯ cuối dòng phiếu → "Hủy phiếu…" mở hộp hỏi giữa màn có ô lý do.
+  await page.locator('.row-more[data-more="receipt:PH-001"]').click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
+  await page.locator('.row-ask-reason-input').fill('ghi trùng');
   await resize(page, 1200);
   await page.clock.runFor(2000);
-  assert.equal(await page.locator('.void-reason').inputValue(), 'ghi trùng');
+  assert.equal(await page.locator('.row-ask-reason-input').inputValue(), 'ghi trùng');
 }, world => {
   world.receipts.push({ id: 1, pid: 'PH-001', date: '2026-09-11', method: 'THU TIỀN', amount_vnd: '2000000', reference: null, voided_by_event: null, void_reason: null,
     allocations: [{ id: 1, month: '2026-09-01', kind: 'debt', amount_vnd: '2000000', superseded_by_event: null }] });

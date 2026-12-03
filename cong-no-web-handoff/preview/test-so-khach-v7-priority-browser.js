@@ -46,8 +46,10 @@ test('Handoff: kích thước, vị trí, năm cột phiếu và một cột tuy
     const colors = await page.locator('.ledger-head th:is(.unit-h,.fee-h,.amount-h)').evaluateAll(nodes =>
       nodes.map(node => getComputedStyle(node).backgroundColor));
     assert.equal(new Set(colors).size, 3);
+    // Cột Thành tiền chừa 42px bên phải cho nút ⋯ (NUT-XOA-DONG-02) ở cả tiêu đề, dòng và tổng: số vẫn thẳng cột.
     const padding = await page.locator('.ledger-head th.num,.trip-list td.num,.subtotal td.num').evaluateAll(cells =>
-      cells.every(cell => getComputedStyle(cell).paddingLeft === '10px' && getComputedStyle(cell).paddingRight === '10px'));
+      cells.every(cell => getComputedStyle(cell).paddingLeft === '10px'
+        && getComputedStyle(cell).paddingRight === (cell.matches('.amount-h,.trip-amount,.amount-total') ? '42px' : '10px')));
     assert.equal(padding, true, 'tiêu đề, ô tiền và tổng có cùng khoảng đệm hai bên');
     const warningColor = await page.locator('.trip-list td.unit-price:not(.missing)').first().evaluate(cell => {
       cell.classList.add('price-differs');
@@ -219,7 +221,7 @@ test('Phiếu thu: ngày và ghi chú tách đúng cột, Trừ nợ mỗi thán
         clipped: cells.map(cell => cell.scrollWidth > cell.clientWidth).some(Boolean) };
     }));
     assert.deepEqual(rows.map(row => [row.day, row.note]), [
-      ['16/09/2026', 'tt'], ['không ghi ngày', 'đã tt'], ['không ghi ngày', ''], ['30/09/2026', '+ Tham chiếu'], ['30/09/2026', 'da tt · ngày tượng trưng'], ['04/09/2026', 'TT'],
+      ['16/09/2026', 'tt'], ['không ghi ngày', 'đã tt'], ['không ghi ngày', ''], ['30/09/2026', ''], ['30/09/2026', 'da tt · ngày tượng trưng'], ['04/09/2026', 'TT'],
       ['30/09/2026', 'khách chuyển thay cho công ty bên kia đợt hai · ngày tượng trưng']]);
     // SK-N9: khoản thu sổ gốc không có ô "–" không tên — hình thức ghi "Sổ gốc", thiếu ngày ghi "không ghi ngày".
     assert.deepEqual(rows.slice(0, 3).map(row => row.method), ['Sổ gốc', 'Sổ gốc', 'Sổ gốc']);

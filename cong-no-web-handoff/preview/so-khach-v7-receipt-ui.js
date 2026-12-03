@@ -62,10 +62,12 @@
     if (target.matches('.receipt-goto')) {
       // SO-GON-04: khoản cũ nằm trong tháng đang thu gọn thì hiện chi tiết tháng đó trước.
       ctx.showMonth(monthKey((ctx.snapshot.legacy_rows ?? []).find(row => String(row.id) === target.dataset.id)?.month));
-      const cell = root.querySelector(`td.row-delete[data-kind="legacy"][data-id="${CSS.escape(target.dataset.id)}"]`);
-      if (!cell) { showNotice('Tháng của khoản cũ đang khóa. Mở khóa tháng rồi bấm thùng rác cuối dòng để xóa.'); return; }
-      cell.scrollIntoView({ block: 'center' });
-      cell.focus();
+      // Nút ⋯ của khoản cũ (NUT-XOA-DONG-02): tháng khóa thì mục xóa trong đó mờ, nên báo mở khóa trước.
+      const more = root.querySelector(`.row-more[data-more="legacy:${CSS.escape(target.dataset.id)}"]`);
+      if (!more || more.dataset.locked === '1') showNotice('Tháng của khoản cũ đang khóa. Mở khóa tháng rồi bấm ⋯ cuối dòng để xóa.');
+      if (!more) return;
+      more.scrollIntoView({ block: 'center' });
+      more.focus();
       return;
     }
     if (target.matches('.receipt-reload')) {

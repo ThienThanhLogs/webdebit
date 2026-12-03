@@ -438,17 +438,13 @@
       + (lastSaved.pid ? `<button type="button" class="saved-void" data-pid="${escape(lastSaved.pid)}">Hủy phiếu vừa ghi</button>` : '')
       + '<button type="button" class="saved-close">Đóng</button></div>');
   }
-  // "Hủy phiếu vừa ghi" (H3): mở dòng hủy phiếu sẵn có (so-khach-v7-edit-ui.js, lý do bắt buộc) với lý do điền sẵn, sửa được.
+  // "Hủy phiếu vừa ghi" (H3): hộp hủy phiếu giữa màn (NUT-XOA-DONG-02, lý do bắt buộc) với lý do điền sẵn, sửa được.
   function voidJustSaved(pid) {
     const receipt = (ctx.snapshot?.receipts ?? []).find(row => row.pid === pid);
     if (!receipt) return;
     ctx.showMonth(monthKey(receipt.date));
-    const cell = root.querySelector(`td.receipt[data-pid="${CSS.escape(pid)}"]:not([data-field])`);
-    if (!cell) return;
-    cell.scrollIntoView({ block: 'center' });
-    cell.click();
-    const reason = root.querySelector(`.void-prompt[data-pid="${CSS.escape(pid)}"] .void-reason`);
-    if (reason) { reason.value = VOID_REASON; reason.select(); }
+    root.querySelector(`.row-more[data-more="receipt:${CSS.escape(pid)}"]`)?.scrollIntoView({ block: 'center' });
+    ctx.askRows({ receipt: pid, reason: VOID_REASON }, { back: '.saved-void' });
   }
 
   root.addEventListener('click', event => {

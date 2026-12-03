@@ -337,18 +337,23 @@ test('Sheet không còn dòng: báo trên dòng chuyến, Xóa trên web qua l�
   await shot('sheet-khong-con-dong');
   await page.locator('.sheet-removed-delete').click();
   assert.equal(await page.locator('.info-input').count(), 0, 'bấm nút không mở sửa ô container');
-  const prompt = page.locator('.delete-prompt');
-  assert.match(await prompt.innerText(), /Sheet không còn dòng này\. Xóa hẳn chuyến DEMU1234567 \(15\/09\/2026, thành tiền 50\.000\.000\)/);
+  // NUT-XOA-DONG-02: cùng hộp hỏi giữa màn và cùng lệnh rows/delete như ⋯ → "Xóa chuyến…".
+  const prompt = page.locator('.row-ask');
+  await prompt.locator('.row-ask-month').waitFor();
+  assert.match((await prompt.innerText()).replace(/\s+/g, ' '), /^Xóa chuyến\? Chuyến DEMU1234567 · 15\/09\/2026 50\.000\.000 đ/);
   await shot('sheet-khong-con-dong-hoi-xoa');
-  await prompt.locator('.cancel-delete').click();
-  assert.equal(await page.locator('.delete-prompt').count(), 0);
+  await prompt.locator('.row-ask-no').click();
+  assert.equal(await page.locator('.row-ask-layer').isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'sheet-removed-delete', 'Thôi: tiêu điểm về nút Xóa trên web');
+  const writes = () => posts(world).filter(([url]) => !url.endsWith('/preview'));   // tính thử không ghi gì
   await settled(page);
-  assert.deepEqual(posts(world), []);
+  assert.deepEqual(writes(), []);
   await page.locator('.sheet-removed-delete').click();
-  await page.locator('.delete-prompt .confirm-delete').click();
+  await prompt.locator('.row-ask-month').waitFor();
+  await prompt.locator('.row-ask-yes').click();
   await page.waitForFunction(() => !document.querySelector('[data-row="trip-11"]'));
   await settled(page);
-  assert.deepEqual(posts(world).map(([url, body]) => [url, body.trip_id]), [['/api/v7/trips/delete', 11]]);
+  assert.deepEqual(writes().map(([url, body]) => [url, body.rows]), [['/api/v7/rows/delete', [{ kind: 'trip', id: 11 }]]]);
 }, world => removedTrip(world)));
 
 test('Sheet không còn dòng: tháng khóa phải mở khóa trước; Giữ lưu server; bản chụp khác vẫn giữ, dòng liên quan đổi thì hiện lại', async () => withPage(async ({ page, world }) => {

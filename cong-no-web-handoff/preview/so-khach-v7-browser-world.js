@@ -51,7 +51,8 @@ function monthsOf(world, keys, trips, legacy) {
   return keys.map(month => {
     const charges = sum([...trips.filter(trip => trip.month === month && trip.status === 'confirmed').map(trip => trip.amount_vnd),
       ...legacy.filter(row => (row.current?.month ?? row.month) === month && row.kind !== 'receipt').map(row => row.current?.counted_vnd ?? row.source_total_vnd),
-      ...world.adjustments.filter(row => row.month === month).map(row => row.amount_vnd)]);
+      // Điều chỉnh gắn dòng sổ gốc (legacy_row_id) là phần chênh đã nằm trong counted_vnd của dòng: cộng nữa là tính hai lần.
+      ...world.adjustments.filter(row => row.month === month && row.legacy_row_id == null).map(row => row.amount_vnd)]);
     const received = sum(world.receipts.filter(row => row.voided_by_event == null && `${row.date.slice(0, 7)}-01` === month).map(row => row.amount_vnd));
     const end = prior + charges - received;
     const row = { month, prior_months_vnd: String(prior), charges_vnd: String(charges), received_vnd: String(received),
@@ -203,6 +204,40 @@ function applyBook(book, body) {
   book.keys.set(body.idempotency_key, result);
   if (book.dropNext) { book.dropNext = false; return [503, { error: 'RESULT_UNKNOWN', message: 'Chưa rõ kết quả.' }]; }
   return [200, result];
+}
+
+// NUT-XOA-DONG-02: như delete_rows — kiểm mọi dòng trước, một dòng không còn thì không xóa dòng nào; rồi gọi lần lượt lệnh xóa
+// từng loại của sổ giả.
+function deleteRows(world, rows) {
+  const route = { trip: ['/api/v7/trips/delete', 'trip_id'], legacy: ['/api/v7/legacy/delete', 'legacy_row_id'],
+    adjustment: ['/api/v7/months/adjust/delete', 'adjustment_id'] };
+  const live = ({ kind, id }) => (kind === 'trip' ? world.trips.some(row => row.id === id && !row.deleted)
+    : kind === 'legacy' ? world.legacy.some(row => row.id === id && !row.current?.deleted)
+      : kind === 'adjustment' && world.adjustments.some(row => row.id === id && row.trip_id == null && row.legacy_row_id == null));
+  if (!Array.isArray(rows) || !rows.length || rows.length > 50) return [400, { error: 'INVALID_COMMAND', message: 'Lệnh không hợp lệ.' }];
+  const missing = rows.find(row => !live(row));
+  if (missing) return [422, { error: 'ROW_NOT_FOUND', message: 'Có dòng không còn trong sổ, có thể đã xóa. Tải lại sổ.' }];
+  for (const row of rows) {
+    const [path, field] = route[row.kind];
+    apply(world, path, { [field]: row.id, expected_version: world.version });   // như khóa con nối phiên bản của delete_rows
+  }
+  return [200, {}];
+}
+// Tính thử: chạy lệnh trên bản sao các dòng của sổ giả, so months[] trước/sau; trả các tháng có số đổi.
+function previewDeleteRows(world, rows) {
+  const copy = { ...world, trips: structuredClone(world.trips), legacy: structuredClone(world.legacy), adjustments: structuredClone(world.adjustments),
+    receipts: structuredClone(world.receipts), events: [], failNext: null, nextEvent: world.nextEvent };
+  const voidOne = rows?.length === 1 && rows[0].kind === 'receipt';
+  const [status, result] = voidOne ? apply(copy, '/api/v7/receipts/void', { pid: rows[0].pid, reason: 'xem trước', expected_version: copy.version }) : deleteRows(copy, rows);
+  if (status !== 200) return [status, result];
+  const live = w => [w.trips.filter(trip => !trip.deleted), w.legacy.filter(row => !row.current?.deleted)];
+  const keys = [...new Set([...world.trips, ...world.legacy.map(row => ({ month: row.current?.month ?? row.month }))].map(row => row.month)
+    .concat(world.todayMonth ?? todayMonth))].sort();
+  const before = monthsOf(world, keys, ...live(world)), after = monthsOf(copy, keys, ...live(copy));
+  const months = before.map((old, index) => ({ month: old.month, charges_before: old.charges_vnd, charges_after: after[index].charges_vnd,
+    received_before: old.received_vnd, received_after: after[index].received_vnd, end_before: old.end_of_month_vnd, end_after: after[index].end_of_month_vnd }))
+    .filter(row => row.charges_before !== row.charges_after || row.received_before !== row.received_after || row.end_before !== row.end_after);
+  return [200, { months, total_before: before.at(-1).end_of_month_vnd, total_after: after.at(-1).end_of_month_vnd, version: world.version }];
 }
 
 function apply(world, url, body) {
@@ -367,6 +402,14 @@ function apply(world, url, body) {
     event('void', { pid: body.pid }, { pid: body.pid, reason: body.reason });
     world.version += 1;
     return [200, { pid: body.pid, version: world.version }];
+  }
+  // NUT-XOA-DONG-02: xóa nhiều dòng một lệnh (delete_rows) và tính thử (preview_delete_rows, không ghi gì).
+  if (url === '/api/v7/rows/delete' || url === '/api/v7/rows/delete/preview') {
+    if (url.endsWith('/preview')) return previewDeleteRows(world, body.rows);
+    const result = deleteRows(world, body.rows);
+    if (result[0] !== 200) return result;
+    world.version += 1;
+    return [200, { ok: true, deleted: body.rows.length, version: world.version }];
   }
   if (url === '/api/v7/receipts/images') {
     const data = Buffer.from(body.data_base64, 'base64');

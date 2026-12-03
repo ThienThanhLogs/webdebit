@@ -109,10 +109,13 @@ class ApiWiringTests(unittest.TestCase):
 
     def test_a_preview_does_not_poke(self):
         headers = {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780", "Content-Type": "application/json"}
-        with patch.object(api.WARMER, "poke") as poke, patch.object(api, "validate", return_value=("preview_price_table", {})):
-            api.handle("POST", "/api/v7/price-table/preview", headers, b"{}", Runner(), port=8780, host="127.0.0.1",
-                       actor="fake")
-        poke.assert_not_called()
+        for function, path in (("preview_price_table", "/api/v7/price-table/preview"),
+                               ("preview_delete_rows", "/api/v7/rows/delete/preview")):   # NUT-XOA-DONG-02
+            with self.subTest(function=function), patch.object(api.WARMER, "poke") as poke, \
+                    patch.object(api, "validate", return_value=(function, {})), patch.object(api, "touch_inbox") as touch:
+                api.handle("POST", path, headers, b"{}", Runner(), port=8780, host="127.0.0.1", actor="fake")
+            poke.assert_not_called()
+            touch.assert_not_called()
 
     def test_presence_keeps_the_read_stamp_and_does_not_poke(self):
         # Presence chỉ ghi RAM, đến gần mỗi giây: không được bỏ dấu đọc, đánh dấu hộp hay đánh thức tính sẵn.

@@ -88,13 +88,9 @@ body{margin:0;background:#eef3f8;color:#162d48;font:14px/1.35 "Segoe UI",system-
 .ledger td.fee.fee-edit:hover,.ledger td.fee.fee-edit:focus-visible,.ledger td.fee-other:hover,.ledger td.fee-other:focus-visible,.ledger td.fee-other.open{outline:2px solid #145fa9;outline-offset:-2px}
 .ledger td.fee-other small{display:block;color:#5d6f82;font-size:14px;line-height:1.1;font-weight:400}
 .ledger td.fee-other .fee-plus{display:none;color:#1d4ed8;font-size:14px}.ledger td.fee-other .fee-dash{color:#8193a6}
-.trip-list tr:is(:hover,:focus-within,:has(.fee-pick:checked)) td.fee-other .fee-plus{display:inline}
-.trip-list tr:is(:hover,:focus-within,:has(.fee-pick:checked)) td.fee-other .fee-dash{display:none}
+.trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other .fee-plus{display:inline}
+.trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other .fee-dash{display:none}
 .ledger td.fee input.fee-own-input{width:100%;height:28px;border:1px solid #145fa9;border-radius:3px;text-align:right;padding:0 4px;font:inherit}
-.ledger .row-delete .fee-pick{width:16px;height:16px;margin:0 4px 0 0;vertical-align:-3px;cursor:pointer}
-.fee-selbar{display:flex;align-items:center;gap:12px;padding:6px 14px;background:#e3effc;border-bottom:1px solid #9eb4ca;position:sticky;top:calc(var(--banner) + var(--bar) + var(--head));z-index:35}
-.fee-selbar button{min-height:36px;padding:0 14px;border:1px solid #8daac9;border-radius:4px;background:#fff;color:#173d65;font:inherit;cursor:pointer}
-.fee-selbar .fee-batch{background:#145fa9;border-color:#145fa9;color:#fff;font-weight:700}
 .fee-drawer{position:fixed;top:0;right:0;width:360px;height:100vh;z-index:70;display:flex;flex-direction:column;background:#fff;border-left:3px solid #145fa9;box-shadow:-6px 0 18px #162d4833;font-size:14px}
 .fee-drawer[hidden],.fee-confirm[hidden],.fee-settings[hidden]{display:none}
 .fee-drawer header,.fee-panel header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#eaf1fa;border-bottom:1px solid #9eb4ca}
@@ -185,7 +181,6 @@ body{margin:0;background:#eef3f8;color:#162d48;font:14px/1.35 "Segoe UI",system-
 .fee-newtype{display:flex;gap:8px;align-items:center;margin-top:12px;padding:10px;border:1px dashed #8daac9;border-radius:6px}
 .fee-newtype input{width:260px;height:36px;padding:0 8px;font:inherit}.fee-newtype select{height:36px;font:inherit}
 .fee-newtype button{min-height:36px;padding:0 14px;border:1px solid #145fa9;border-radius:4px;background:#145fa9;color:#fff;font:inherit;font-weight:700;cursor:pointer}
-.receipt-ref.empty{display:inline-block;min-width:24px;min-height:22px;padding:0 4px;border:1px solid #c4d3e3;border-radius:4px;background:#fff;color:#3e5871;font-weight:700;line-height:20px;text-align:center}
 /* Góp ý 29/10/2026: vùng phiếu thu. Phiếu đã ghi: số tiền một dòng, tham chiếu · tháng trừ nợ · ảnh gom một dòng nhỏ bên dưới.
    Hộp hủy phiếu xếp dọc cho vừa vùng hẹp. Ghi phiếu mới ở khung "Ghi phiếu thu" bên phải (SO-GON-04). */
 .receipt-sum{display:block;font-size:16px;font-weight:700;color:#162d48}.ledger-book.tight .receipt-sum{font-size:15px}.ledger .voided .receipt-sum{color:#475d73}
@@ -257,13 +252,6 @@ div.lock-ask button,li.lock-ask button{margin-left:0}
 .lock-ask .lock-yes{border-color:#145fa9;background:#145fa9;color:#fff}
 .lock-ask button:focus-visible{outline:3px solid #145fa9;outline-offset:2px}
 .pay-list .void-prompt td{height:auto;padding:6px;background:transparent}
-.void-box{display:grid;gap:6px;padding:8px 10px;border:1px solid #e0a46b;border-radius:6px;background:#fff8f1;font-size:14px;color:#162d48}
-.void-head{font-size:15px}.void-note{margin:0;color:#5d4a36;font-size:14px;line-height:1.4}
-.void-label{display:flex;flex-direction:column;gap:2px;font-size:14px;font-weight:600;color:#3e5871}
-.void-prompt .void-label input{width:100%;min-width:0;height:34px;padding:0 8px;border:1px solid #c98a55;border-radius:4px;background:#fff;font-size:15px;font-weight:400}
-.void-actions{display:flex;justify-content:flex-end;gap:12px}
-.void-prompt .void-actions button{min-height:40px;padding:0 14px;border:1px solid #8daac9;border-radius:4px;background:#fff;color:#173d65;font-size:14px}
-.void-prompt .void-actions :is(.confirm-void,.confirm-delete){border-color:#a01616;background:#a01616;color:#fff;font-weight:700}
 .void-summary td,.pay-list .void-trace td{height:30px;background:#f6f7f9;color:#475d73;font-size:14px}
 .pay-list .void-trace s{color:#5d6f82}
 .void-toggle{min-height:28px;margin-left:6px;padding:0 4px;border:0;background:none;color:#1d4ed8;text-decoration:underline;font:inherit;cursor:pointer}
@@ -286,18 +274,8 @@ div.lock-ask button,li.lock-ask button{margin-left:0}
 /* Nút xóa/hủy của dòng (sửa nút ẩn 3/12/2026): thùng rác hiện khi rê chuột hoặc đứng ở dòng; ô STT đổi số thành thùng rác.
    Chọn con trực tiếp (tr>td>) vì danh sách phiếu thu nằm trong một hàng của sổ: rê vào khối phiếu không bật nút mọi dòng.
    Màn không rê chuột được (cảm ứng) thì luôn hiện. Dòng đang rê có vạch trên dưới để biết nút thuộc dòng nào. */
-.ledger td.row-delete,.pay-list td.pay-act.receipt{cursor:pointer}
-.ledger td.row-delete{white-space:nowrap}
-.row-del-mark{display:none;align-items:center;justify-content:center;box-sizing:border-box;width:26px;height:26px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--critical);vertical-align:middle}
-.row-del-mark svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-tr:is(:hover,:focus-within)>td>.row-del-mark{display:inline-flex}
-tr:is(:hover,:focus-within)>td.row-delete>.stt-num{display:none}
-:is(td.row-delete,td.pay-act.receipt):is(:hover,:focus-visible)>.row-del-mark{border-color:var(--critical);background:var(--critical-soft)}
-.ledger :is(td.row-delete,td.pay-act.receipt):focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 :is(.trip-list,.pay-list)>tbody>tr:is([data-row],.adjustment,.pay-row):hover>td{box-shadow:inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent)}
-@media (hover:none){td>.row-del-mark{display:inline-flex}td.row-delete>.stt-num{display:none}}
-.delete-prompt td{font-size:16px}.delete-prompt button{min-height:40px;padding:0 16px;font:inherit;cursor:pointer}.delete-prompt button+button,.void-prompt button+button{margin-left:12px}.void-actions button+button{margin-left:0}
-.delete-prompt td:has(>.void-box){background:transparent}.delete-prompt .void-box{max-width:720px}
+.delete-prompt td{font-size:16px}.delete-prompt button{min-height:40px;padding:0 16px;font:inherit;cursor:pointer}.delete-prompt button+button,.void-prompt button+button{margin-left:12px}
 .adjustment-note{min-width:250px;min-height:28px;font:inherit}
 .ledger .subtotal td{height:44px;background:#e8f1fc;font-weight:700;border-top:2px solid #9bb8d5}
 .ledger .subtotal td.pay{background:#e2efff}
@@ -610,7 +588,7 @@ a:focus-visible{outline:3px solid #145fa9;outline-offset:2px}
 .page-tab:hover{background:#eef3f8;color:#123f79}.page-tab[aria-selected="true"]{border-bottom-color:#145fa9;color:#123f79}
 .page-tab:focus-visible,.page-back:focus-visible,.tab-go:focus-visible{outline:3px solid #145fa9;outline-offset:-3px}
 .tab-work{min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#c2410c;color:#fff;font-size:13px;font-weight:700;line-height:20px;text-align:center}
-body[data-the]:not([data-the="so"]) :is(#the-so,.fee-selbar,.entry-drawer,.split-drawer,.fee-drawer,.image-viewer),
+body[data-the]:not([data-the="so"]) :is(#the-so,.row-bar,.row-menu,.entry-drawer,.split-drawer,.fee-drawer,.image-viewer),
 body:not([data-the="tinh-hinh"]) #the-tinh-hinh,body:not([data-the="trao-doi"]) #the-trao-doi,body:not([data-the="ho-so"]) #the-ho-so{display:none}
 .tab-go{min-height:40px;padding:0 16px;border:1px solid #145fa9;border-radius:4px;background:#fff;color:#145fa9;font:inherit;font-weight:700;cursor:pointer}
 /* SO-GON-06: phiếu thu là khối riêng ở đầu tháng (bảng 3 cột, rộng vừa nội dung); bảng chuyến bên dưới dùng hết bề ngang. */

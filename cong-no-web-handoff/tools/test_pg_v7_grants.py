@@ -81,6 +81,8 @@ WRITE = {
     'preview_customer_vat(bigint,date,text)',  # VAT-SO-02: xem trước, chỉ đọc, chỉ app
     'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',
     'preview_price_table(bigint,bigint,text,jsonb)',  # BANG-GIA-05: xem trước gọi lệnh lưu rồi hoàn tác, chỉ app
+    'delete_rows(bigint,bigint,text,jsonb)',  # NUT-XOA-DONG-02: xóa nhiều dòng một lệnh, chỉ app
+    'preview_delete_rows(bigint,bigint,text,jsonb)',  # NUT-XOA-DONG-02: tính thử rồi hoàn tác, chỉ app
     'edit_trip_info(bigint,bigint,text,bigint,text,text)',
     'delete_trip(bigint,bigint,text,bigint)',
     'edit_legacy_trip(bigint,bigint,text,bigint,text,text)',
@@ -138,6 +140,7 @@ KNOWN_FUNCTIONS.update({'record_reminder', 'get_reminders'})  # NHAC-NO-01
 KNOWN_FUNCTIONS.update({'get_receipt_book', '_legacy_pay_date'})  # BANG-THU-01
 KNOWN_FUNCTIONS.add('get_trip_month')  # BAO-CAO-THANG-01
 KNOWN_FUNCTIONS.update({'find_container', 'get_month_customers'})  # TIM-CONT-01, KHACH-THANG-01
+KNOWN_FUNCTIONS.update({'delete_rows', 'preview_delete_rows'})  # NUT-XOA-DONG-02
 KNOWN_FUNCTIONS.update({'_legacy_undated_match', 'list_legacy_trip_refs'})  # chặn trùng hàng chờ 1/11/2026
 KNOWN_FUNCTIONS.update({'link_zalo', 'unlink_zalo', 'get_zalo_links', '_mark_json', 'record_mark', 'cancel_mark',
                         'get_marks'})  # ZALO-GROUP-01

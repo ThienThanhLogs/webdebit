@@ -80,7 +80,9 @@ test('CSM: optional reference, inline edit/clear, duplicate warns but saves, loc
   assert.equal(world.books[1].receipts[0].reference, null);
   await pay('FAKE USD/rate text');
   const reference = page.locator('.receipt[data-pid="PH-021"][data-field="reference"]');
-  await reference.click();
+  // NUT-XOA-DONG-02: phiếu chưa có tham chiếu thì thêm bằng ⋯ → "Thêm tham chiếu" (không còn chữ chỉ hiện khi rê chuột).
+  await page.locator('.row-more[data-more="receipt:PH-021"]').click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Thêm tham chiếu' }).click();
   await reference.locator('input').fill('FAKE USD/rate text');
   await reference.locator('input').press('Enter');
   await page.waitForFunction(() => /Tham chiếu trùng/.test(document.querySelector('.live-notice')?.textContent ?? ''));
@@ -356,8 +358,8 @@ test('ghi cấn trừ: khung xác nhận có số trước → sau, gửi versio
   await shot('4-ghi-xong-so-nhan');
   await open(2);
   assert.equal(await page.locator('.offset-link').innerText(), 'sang Khách Thử Một');
-  // Số tiền cấn trừ đi đứng trước nút hủy (td.receipt[data-pair] là thùng rác cuối dòng, NUT-XOA-DONG-01).
-  assert.equal(await page.locator('tr.pay-row').filter({ has: page.locator('td.receipt[data-pair]') }).last().locator('.receipt-sum').innerText(), '-50.000.000');
+  // Số tiền cấn trừ đi đứng trước nút ⋯ cuối dòng (nút mang cặp cấn trừ, NUT-XOA-DONG-02).
+  assert.equal(await page.locator('tr.pay-row').filter({ has: page.locator('.row-more[data-pair]') }).last().locator('.receipt-sum').innerText(), '-50.000.000');
   assert.equal(await page.locator('.head-item.total strong').textContent(), '-50.000.000 đ');
   await shot('5-so-nguon-sau-khi-ghi');
 }));
@@ -441,7 +443,8 @@ test('hủy cấn trừ từ sổ nguồn: bắt buộc lý do, hủy cả hai s
   await page.locator('.offset-confirm').click();
   await page.waitForFunction(() => !document.querySelector('.offset-dialog'));
   await open(2);
-  await page.locator('td.receipt[data-pair]').last().click();
+  await page.locator('.row-more[data-pair]').last().click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Hủy cấn trừ…' }).click();
   const prompt = page.locator('.offset-void-prompt');
   await prompt.waitFor();
   const head = await prompt.locator('.offset-void-head').innerText();

@@ -1,7 +1,7 @@
 /* Trình duyệt (Playwright) cho sửa/xóa tại ô (NHAP-SHEET-01) trên sổ khách V7. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, todayMonth, withPage, tripCell, legacyCell, posts, viewMonth, reload, settled } = require('./so-khach-v7-browser-world');
+const { clock, todayMonth, withPage, tripCell, legacyCell, posts, viewMonth, reload, settled, focused } = require('./so-khach-v7-browser-world');
 
 // SO-GON-06: phiếu thu là khối riêng ở đầu tháng (ngay dưới thanh tháng, trên bảng chuyến); không chung hàng với chuyến;
 // tiêu đề cột không còn ba cột thu, bảng chuyến dùng hết bề ngang.
@@ -54,7 +54,7 @@ test('Sổ khách làm mới thủ công nhưng giữ dữ liệu đang gõ',asy
 
 test('tháng khóa: chỉ bốn ô chữ sửa được (KHOA-CHU-01); tiền, ngày, container, xóa chỉ đọc; phiếu thu vẫn ghi được', async () => withPage(async ({ page, world }) => {
   const sept = page.locator('#thang-2026-09');
-  assert.equal(await sept.locator('td.row-delete,td.editable').count(), 0);
+  assert.equal(await sept.locator('.row-pick,td.editable').count(), 0);
   const fields = await sept.locator('.info-edit').evaluateAll(cells => [...new Set(cells.map(cell => cell.dataset.field))].sort());
   assert.deepEqual(fields.filter(field => !['carrier', 'shipper', 'origin', 'destination'].includes(field)), []);
   assert.equal(fields.includes('carrier'), true);
@@ -210,69 +210,209 @@ test('dòng sổ gốc: điền giá dòng thiếu giá, sửa giá; dòng đi�
   await shot('sua-dong-so-goc');
 }));
 
-// NUT-XOA-DONG-01 (3/12/2026): ô STT hiện số; rê chuột hoặc đứng ở dòng thì số đổi thành thùng rác, bấm mới hỏi xóa.
-test('thùng rác ở ô STT hiện khi rê/đứng ở dòng: hỏi xác nhận có ngày và số tiền; Thôi giữ nguyên; Xóa hẳn gửi một lệnh', async () => withPage(async ({ page, world, shot }) => {
-  const stt = page.locator('td.row-delete[data-kind="trip"][data-id="11"]');
+// NUT-XOA-DONG-02 (3/12/2026, thay thùng rác hiện khi rê chuột của NUT-XOA-DONG-01): mỗi dòng xóa được có nút ⋯ cuối dòng,
+// luôn hiện; danh sách việc → hộp hỏi giữa màn có số nợ trước → sau do máy chủ tính thử; nút đỏ gửi một lệnh rows/delete
+// qua hàng đợi ghi nền (NHAP-NHANH-01: dòng mất ngay, không có tin "đã xóa").
+const writes = world => posts(world).filter(([url]) => !url.endsWith('/preview'));
+const ask = page => page.locator('.row-ask');
+const askReady = page => ask(page).locator('.row-ask-numbers :is(.row-ask-month, .row-ask-same, .row-ask-error)').first().waitFor();
+
+test('nút ⋯ cuối dòng: danh sách việc, hộp hỏi có số nợ trước → sau; Thôi giữ nguyên; Xóa chuyến gửi một lệnh', async () => withPage(async ({ page, world, shot }) => {
+  const more = page.locator('.row-more[data-more="trip:11"]');
   await page.mouse.move(1, 1);
-  assert.equal(await stt.locator('.row-del-mark').isVisible(), false);
-  assert.equal(await stt.locator('.stt-num').isVisible(), true);
-  await page.locator('tr[data-row="trip-11"] td').nth(3).hover();
-  assert.equal(await stt.locator('.row-del-mark').isVisible(), true);
-  assert.equal(await stt.locator('.stt-num').isVisible(), false);
-  // Dòng khác không bật nút.
-  assert.equal(await page.locator('td.row-delete[data-kind="legacy"][data-id="22"] .row-del-mark').isVisible(), false);
-  await stt.click();
-  const prompt = page.locator('.delete-prompt');
-  assert.match(await prompt.innerText(), /Xóa hẳn chuyến DEMU1234567 \(15\/09\/2026, thành tiền 50\.000\.000\)\?/);
-  await shot('xoa-chuyen-xac-nhan');
-  // Audit giao diện 23/11 (F5): nút an toàn trước, hai nút cao ≥ 40px, cách nhau ≥ 12px (bấm nhầm trên iPhone/bàn rê).
-  const pair = await prompt.locator('button').evaluateAll(buttons => buttons.map(button => {
+  assert.equal(await more.isVisible(), true, 'nút ⋯ luôn hiện, không cần rê chuột');
+  assert.equal(await page.locator('.row-del-mark, td.row-delete').count(), 0, 'không còn thùng rác hiện khi rê');
+  await more.click();
+  const menu = page.locator('.row-menu');
+  assert.equal(await more.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(await menu.locator('.row-menu-item').allInnerTexts(), ['Thêm phụ phí', 'Xóa chuyến…']);
+  assert.equal(await focused(menu.locator('.row-menu-item').first()), true, 'mở danh sách thì tiêu điểm vào mục đầu');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await focused(menu.getByRole('menuitem', { name: 'Xóa chuyến…' })), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await menu.isVisible(), false);
+  assert.equal(await more.getAttribute('aria-expanded'), 'false');
+  assert.equal(await focused(more), true, 'Esc đóng danh sách, tiêu điểm về ⋯');
+
+  await more.click();
+  await menu.getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await askReady(page);
+  const text = (await ask(page).innerText()).replace(/\s+/g, ' ');
+  assert.match(text, /^Xóa chuyến\? Chuyến DEMU1234567 · 15\/09\/2026 50\.000\.000 đ Sau khi xóa/);
+  assert.match(text, /Tháng 9\/2026 Phát sinh 143\.000\.000 đ → 93\.000\.000 đ Còn nợ cuối tháng 143\.000\.000 đ → 93\.000\.000 đ/);
+  assert.match(text, /Tháng sau trở đi tính lại từ số mới\. Tổng còn nợ 143\.000\.000 đ → 93\.000\.000 đ\./);
+  await shot('xoa-chuyen-hop-hoi');
+  // Audit giao diện 23/11 (F5): nút an toàn trước và nhận tiêu điểm, hai nút cao ≥ 40px, cách nhau ≥ 12px.
+  assert.equal(await focused(ask(page).locator('.row-ask-no')), true);
+  // Hộp modal: Tab đi vòng trong hộp, không lọt ra sổ phía sau.
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await focused(ask(page).locator('.row-ask-yes')), true, 'Shift+Tab ở Thôi sang nút đỏ');
+  await page.keyboard.press('Tab');
+  assert.equal(await focused(ask(page).locator('.row-ask-no')), true, 'Tab ở nút đỏ về Thôi');
+  const pair = await ask(page).locator('.row-ask-actions button').evaluateAll(buttons => buttons.map(button => {
     const box = button.getBoundingClientRect();
     return { text: button.textContent, left: box.left, right: box.right, height: box.height };
   }));
-  assert.deepEqual(pair.map(item => item.text), ['Thôi', 'Xóa hẳn']);
+  assert.deepEqual(pair.map(item => item.text), ['Thôi', 'Xóa chuyến']);
   assert.ok(pair.every(item => item.height >= 40) && pair[1].left - pair[0].right >= 12, JSON.stringify(pair));
-  await prompt.locator('.cancel-delete').click();
-  assert.equal(await page.locator('.delete-prompt').count(), 0);
+  // Tính thử không ghi gì: phiên bản sổ giữ nguyên.
+  assert.equal(world.version, 1);
+  await ask(page).locator('.row-ask-no').click();
+  assert.equal(await page.locator('.row-ask-layer').isVisible(), false);
+  assert.equal(await focused(more), true, 'Thôi: tiêu điểm về ⋯ của dòng');
   await settled(page);
-  assert.equal(world.requests.length, 0);
+  assert.deepEqual(writes(world), []);
+  assert.equal(await more.count(), 1);
 
-  await stt.click();
-  await page.locator('.confirm-delete').click();
-  await page.waitForFunction(() => !document.querySelector('td.row-delete[data-kind="trip"]'));
-  await settled(page);
-  assert.deepEqual(posts(world).map(([url, body]) => [url, body.trip_id]), [['/api/v7/trips/delete', 11]]);
+  // Esc trong hộp cũng như Thôi.
+  await more.click();
+  await menu.getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await askReady(page);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.row-ask-layer').isVisible(), false);
+  assert.equal(await focused(more), true);
 
-  await page.locator('td.row-delete[data-kind="legacy"][data-id="22"]').click();
-  assert.match(await page.locator('.delete-prompt').innerText(), /Xóa hẳn dòng sổ gốc OLDU0000002 \(03\/09\/2026, đang tính 93\.000\.000\)\?\s+Số dư đầu không đổi/);
-  await page.locator('.confirm-delete').click();
-  await page.waitForFunction(() => !document.querySelector('td.row-delete[data-id="22"]'));
+  await more.click();
+  await menu.getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await askReady(page);
+  await ask(page).locator('.row-ask-yes').click();
+  await page.waitForFunction(() => !document.querySelector('.row-more[data-more="trip:11"]'));
   await settled(page);
-  assert.equal(world.requests.at(-1).path, '/api/v7/legacy/delete');
+  assert.deepEqual(writes(world), [['/api/v7/rows/delete', { customer_id: 1, expected_version: 1, idempotency_key: writes(world)[0][1].idempotency_key, rows: [{ kind: 'trip', id: 11 }] }]]);
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('row-more')), true, 'xóa xong: tiêu điểm sang ⋯ của dòng gần nhất');
+
+  const legacy = page.locator('.row-more[data-more="legacy:22"]');
+  await legacy.click();
+  assert.deepEqual(await menu.locator('.row-menu-item').allInnerTexts(), ['Thêm phụ phí', 'Xóa dòng…']);
+  await menu.getByRole('menuitem', { name: 'Xóa dòng…' }).click();
+  await askReady(page);
+  assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Xóa dòng\? Dòng sổ gốc OLDU0000002 · 03\/09\/2026 93\.000\.000 đ[\s\S]*Số dư đầu không đổi/);
+  await ask(page).locator('.row-ask-yes').click();
+  await page.waitForFunction(() => !document.querySelector('.row-more[data-more="legacy:22"]'));
+  await settled(page);
+  assert.deepEqual(writes(world).at(-1)[1].rows, [{ kind: 'legacy', id: 22 }]);
   assert.equal(await page.locator('.legacy-adjustment').count(), 0);
 }));
 
-test('XOA-DC-THANG-01: thùng rác ở ô STT của dòng điều chỉnh cả tháng để xóa hẳn, số tiền chỉ đọc; tháng khóa không có nút', async () => withPage(async ({ page, world }) => {
-  // Tháng 9 (khóa, đang xem): dòng điều chỉnh có nhưng không có nút xóa.
+test('ô tích ở cột STT: thanh "Đã chọn N dòng · cộng", Bỏ chọn, Xóa N dòng gửi một lệnh cho cả lô', async () => withPage(async ({ page, world, shot }) => {
+  const trip = page.locator('.row-pick[data-row-target="trip:11"]');
+  const legacy = page.locator('.row-pick[data-row-target="legacy:22"]');
+  assert.equal(await trip.isVisible(), true, 'ô tích luôn hiện');
+  // Bấm cả ô STT (nhãn bọc ô tích và số) là tích.
+  await page.locator('tr[data-row="trip-11"] .row-pick-hit .stt-num').click();
+  assert.equal(await trip.isChecked(), true);
+  const bar = page.locator('.row-bar');
+  assert.equal((await bar.innerText()).replace(/\s+/g, ' ').trim(), 'Đã chọn 1 dòng · cộng 50.000.000 đ Thêm phụ phí cho 1 chuyến Xóa 1 dòng Bỏ chọn');
+  await legacy.check();
+  assert.match((await bar.innerText()).replace(/\s+/g, ' '), /^Đã chọn 2 dòng · cộng 143\.000\.000 đ Thêm phụ phí cho 2 chuyến Xóa 2 dòng Bỏ chọn/);
+  await shot('chon-nhieu-dong');
+  await bar.locator('.row-bar-clear').click();
+  assert.equal(await bar.count(), 0);
+  assert.equal(await trip.isChecked(), false);
+
+  await trip.check();
+  await legacy.check();
+  await page.locator('.row-bar-delete').click();
+  await askReady(page);
+  const text = (await ask(page).innerText()).replace(/\s+/g, ' ');
+  assert.match(text, /^Xóa 2 dòng\? Chuyến DEMU1234567 · 15\/09\/2026 50\.000\.000 đ Dòng sổ gốc OLDU0000002 · 03\/09\/2026 93\.000\.000 đ/);
+  assert.equal(await ask(page).locator('.row-ask-yes').innerText(), 'Xóa 2 dòng');
+  await ask(page).locator('.row-ask-yes').click();
+  await page.waitForFunction(() => !document.querySelector('.row-pick[data-row-target="trip:11"]'));
+  await settled(page);
+  assert.deepEqual(writes(world).map(([url, body]) => [url, body.rows]), [['/api/v7/rows/delete', [{ kind: 'trip', id: 11 }, { kind: 'legacy', id: 22 }]]]);
+  assert.equal(await page.locator('.row-bar').count(), 0, 'xóa xong: dòng tích không còn, thanh ẩn');
+}));
+
+test('hộp hỏi: máy chủ từ chối thì báo trong hộp, nút đỏ tắt; mất mạng khi tính thử thì có Tính lại', async () => withPage(async ({ page, world }) => {
+  const more = page.locator('.row-more[data-more="trip:11"]');
+  world.failNext = { error: 'MONTH_LOCKED', message: 'Tháng 9/2026 đã khóa. Mở khóa tháng rồi xóa.' };
+  await more.click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await askReady(page);
+  assert.equal(await ask(page).locator('.row-ask-error').innerText(), 'Tháng 9/2026 đã khóa. Mở khóa tháng rồi xóa.');
+  assert.equal(await ask(page).locator('.row-ask-yes').isDisabled(), true);
+  assert.equal(await ask(page).locator('.row-ask-retry').count(), 0);
+  await page.keyboard.press('Escape');
+
+  await page.route('**/api/v7/rows/delete/preview', route => route.abort('failed'), { times: 1 });
+  await more.click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await askReady(page);
+  assert.match(await ask(page).locator('.row-ask-error').innerText(), /^Chưa tính được số nợ sau khi xóa: mất kết nối tới máy chủ\./);
+  assert.equal(await ask(page).locator('.row-ask-yes').isDisabled(), true);
+  await ask(page).locator('.row-ask-retry').click();
+  await ask(page).locator('.row-ask-month').waitFor();
+  assert.equal(await ask(page).locator('.row-ask-yes').isDisabled(), false);
+  await page.keyboard.press('Escape');
+  await settled(page);
+  assert.deepEqual(writes(world), []);
+}));
+
+// Ảnh bản chạy 3/12/2026: dòng có nhãn trạng thái (chưa có giá) bị phần điện thoại bọc ⋯ vào span nên lệch cột; ⋯ phiếu thu
+// không được đặt tuyệt đối nên bị đẩy lên mép trên hàng.
+test('nút ⋯ là con trực tiếp của ô, nằm trọn và giữa hàng; ⋯ của bảng chuyến thẳng một cột', async () => withPage(async ({ page }) => {
+  const spots = await page.evaluate(() => [...document.querySelectorAll('.row-more')].map(button => {
+    const b = button.getBoundingClientRect(), td = button.closest('td').getBoundingClientRect(), tr = button.closest('tr').getBoundingClientRect();
+    return { key: button.dataset.more, direct: button.parentElement.tagName === 'TD', right: Math.round(b.right),
+      inside: b.left >= td.left && b.right <= td.right && b.top >= tr.top && b.bottom <= tr.bottom,
+      middle: Math.abs((b.top + b.bottom) / 2 - (tr.top + tr.bottom) / 2) <= 1 };
+  }));
+  assert.ok(spots.some(spot => spot.key === 'legacy:21') && spots.some(spot => spot.key === 'receipt:PH-001'), JSON.stringify(spots));
+  assert.ok(spots.every(spot => spot.direct && spot.inside && spot.middle), JSON.stringify(spots));
+  const trips = spots.filter(spot => !spot.key.startsWith('receipt:'));
+  assert.equal(new Set(trips.map(spot => spot.right)).size, 1, JSON.stringify(trips));
+}, world => {
+  world.receipts.push({ id: 1, pid: 'PH-001', date: '2026-09-11', method: 'THU TIỀN', amount_vnd: '2000000', reference: null,
+    voided_by_event: null, void_reason: null, allocations: [{ id: 1, month: '2026-09-01', kind: 'debt', amount_vnd: '2000000', superseded_by_event: null }] });
+}));
+
+// Máy chủ thật (preview_delete_rows) trả số "sau" null cho tháng thôi có trong sổ (xóa/hủy dòng cuối của tháng): hộp ghi
+// Phát sinh/Khách trả về 0 và câu "không còn dòng nào", không in "–" như thiếu số.
+test('hộp hỏi: tháng không còn dòng nào sau khi xóa thì nói rõ, không in dấu thiếu số', async () => withPage(async ({ page }) => {
+  await page.route('**/api/v7/rows/delete/preview', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+    months: [{ month: '2026-09-01', charges_before: '50000000', charges_after: null, received_before: '0', received_after: null,
+      end_before: '50000000', end_after: null }, { month: '2026-10-01', charges_before: '0', charges_after: '0', received_before: '0',
+      received_after: '0', end_before: '50000000', end_after: '0' }],
+    total_before: '50000000', total_after: '0' }) }), { times: 1 });
+  await page.locator('.row-more[data-more="trip:11"]').click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await askReady(page);
+  const text = (await ask(page).locator('.row-ask-numbers').innerText()).replace(/\s+/g, ' ');
+  assert.match(text, /Tháng 9\/2026 Phát sinh 50\.000\.000 đ → 0 đ Tháng này không còn dòng nào nên thôi hiện trong sổ\./);
+  assert.match(text, /Tổng còn nợ 50\.000\.000 đ → 0 đ\./);
+  assert.doesNotMatch(text, /–|Còn nợ cuối tháng/);
+  assert.equal(await ask(page).locator('.row-ask-yes').isDisabled(), false);
+  await page.keyboard.press('Escape');
+}));
+
+test('XOA-DC-THANG-01: điều chỉnh cả tháng xóa bằng ⋯ hoặc ô tích; tháng khóa: không ô tích, mục xóa mờ', async () => withPage(async ({ page, world }) => {
+  // Tháng 9 (khóa, đang xem): dòng điều chỉnh có ⋯, mục xóa mờ; bấm thì báo mở khóa, không gửi lệnh.
   assert.equal(await page.locator('#thang-2026-09 tr.adjustment').count(), 1);
-  assert.equal(await page.locator('td.row-delete[data-kind="adjustment"][data-id="32"]').count(), 0);
+  assert.equal(await page.locator('#thang-2026-09 .row-pick').count(), 0);
+  await page.locator('.row-more[data-more="adjustment:32"]').click();
+  const locked = page.locator('.row-menu').getByRole('menuitem', { name: /Xóa điều chỉnh…/ });
+  assert.equal(await locked.getAttribute('aria-disabled'), 'true');
+  assert.match(await locked.innerText(), /Tháng đã khóa · mở khóa tháng trước/);
+  // Mục mờ vẫn bấm được (aria-disabled, không disabled) để nói vì sao; bàn phím: Enter trên mục đang đứng.
+  assert.equal(await focused(locked), true);
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('.cn-toast-text').innerText(), /Tháng này đang khóa/);
+  assert.equal(await page.locator('.row-ask-layer:not([hidden])').count(), 0);
   await viewMonth(page, todayMonth);
-  assert.equal(await page.locator('td.row-delete[data-kind="adjustment"][data-id="33"]').count(), 0);
-  const amount = page.locator('td.row-delete[data-kind="adjustment"][data-id="31"]');
-  const row = page.locator('tr.adjustment').filter({ has: amount });
+  // Điều chỉnh của một chuyến (trip_id) không xóa ở đây.
+  assert.equal(await page.locator('[data-more="adjustment:33"], [data-row-target="adjustment:33"]').count(), 0);
+  const row = page.locator('tr.adjustment').filter({ has: page.locator('[data-more="adjustment:31"]') });
   assert.equal(await row.locator('td.num').innerText(), '100');
-  assert.equal(await row.locator('td.num.row-delete').count(), 0, 'số tiền không còn là nút xóa');
-  await amount.click();
-  const prompt = page.locator('.delete-prompt');
-  assert.match(await prompt.innerText(), /Xóa hẳn điều chỉnh cả tháng 100 \(test\)\?\s+Nợ tháng bỏ đúng số này/);
-  await prompt.locator('.cancel-delete').click();
+  assert.equal(await row.locator('.row-pick[data-row-target="adjustment:31"]').count(), 1);
+  await row.locator('.row-more').click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa điều chỉnh…' }).click();
+  await askReady(page);
+  assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Xóa điều chỉnh\? Điều chỉnh cả tháng · test 100 đ/);
+  await ask(page).locator('.row-ask-yes').click();
+  await page.waitForFunction(() => !document.querySelector('[data-more="adjustment:31"]'));
   await settled(page);
-  assert.equal(world.requests.length, 0);
-  await amount.click();
-  await page.locator('.confirm-delete').click();
-  await page.waitForFunction(() => !document.querySelector('td.row-delete[data-id="31"]'));
-  await settled(page);
-  assert.deepEqual(posts(world).map(([url, body]) => [url, body.adjustment_id]), [['/api/v7/months/adjust/delete', 31]]);
+  assert.deepEqual(writes(world).map(([url, body]) => [url, body.rows]), [['/api/v7/rows/delete', [{ kind: 'adjustment', id: 31 }]]]);
 }, world => {
   world.locks = [{ month: '2026-09-01', locked: true }];
   world.adjustments.push({ id: 31, month: todayMonth, trip_id: null, legacy_row_id: null, amount_vnd: '100', note: 'test' },
@@ -280,21 +420,22 @@ test('XOA-DC-THANG-01: thùng rác ở ô STT của dòng điều chỉnh cả t
     { id: 33, month: todayMonth, trip_id: 11, legacy_row_id: null, amount_vnd: '5', note: null });
 }));
 
-test('XOA-THU-GOC-01: tháng mở có thùng rác cuối dòng khoản thu sổ gốc để xóa hẳn, số tiền chỉ đọc; tháng khóa không có nút', async () => withPage(async ({ page, world }) => {
-  // Tháng 9 (khóa, đang xem): khoản thu sổ gốc có nhưng không có nút xóa.
+test('XOA-THU-GOC-01: khoản thu sổ gốc xóa bằng ⋯ ở cột cuối; tháng khóa thì mục xóa mờ', async () => withPage(async ({ page, world }) => {
   await page.locator('#thang-2026-09 .pay-list').waitFor();
-  assert.equal(await page.locator('td.row-delete[data-kind="legacy"][data-id="25"]').count(), 0);
+  await page.locator('.row-more[data-more="legacy:25"]').click();
+  assert.equal(await page.locator('.row-menu').getByRole('menuitem', { name: /Xóa khoản thu…/ }).getAttribute('aria-disabled'), 'true');
+  await page.keyboard.press('Escape');
   await viewMonth(page, todayMonth);
-  const amount = page.locator('td.row-delete[data-kind="legacy"][data-id="24"]');
-  const row = page.locator('tr.legacy-pay').filter({ has: amount });
+  const row = page.locator('tr.legacy-pay').filter({ has: page.locator('[data-more="legacy:24"]') });
   assert.equal(await row.locator('td.num').innerText(), '1.234.567');
-  assert.equal(await row.locator('td.num.row-delete').count(), 0, 'số tiền không còn là nút xóa');
-  await amount.click();
-  assert.match(await page.locator('.delete-prompt').innerText(), /Xóa hẳn khoản thu sổ gốc 1\.234\.567 \(TTNU0000009\)\?\s+Nợ tăng lại 1\.234\.567/);
-  await page.locator('.confirm-delete').click();
-  await page.waitForFunction(() => !document.querySelector('td.row-delete[data-id="24"]'));
+  await row.locator('.row-more').click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa khoản thu…' }).click();
+  await askReady(page);
+  assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Xóa khoản thu\? Khoản thu sổ gốc 1\.234\.567 đ/);
+  await ask(page).locator('.row-ask-yes').click();
+  await page.waitForFunction(() => !document.querySelector('[data-more="legacy:24"]'));
   await settled(page);
-  assert.deepEqual(posts(world).map(([url, body]) => [url, body.legacy_row_id]), [['/api/v7/legacy/delete', 24]]);
+  assert.deepEqual(writes(world).map(([url, body]) => [url, body.rows]), [['/api/v7/rows/delete', [{ kind: 'legacy', id: 24 }]]]);
 }, world => {
   world.locks = [{ month: '2026-09-01', locked: true }];
   world.legacy.push({ id: 24, month: todayMonth, kind: 'receipt', source_total_vnd: '1234567', editable: false,
@@ -434,25 +575,28 @@ test('danh sách phiếu thu: khoản thu Sheet trước, phiếu web sau; ngày
   assert.equal(await reference.locator('input').inputValue(), 'REF-A');
   await reference.locator('input').press('Escape');
   assert.equal(await reference.innerText(), 'REF-A');
-  // NUT-XOA-DONG-01: bấm số tiền không mở hộp hủy; thùng rác cuối dòng (hiện khi rê chuột) mới mở.
+  // NUT-XOA-DONG-02: bấm số tiền không mở hộp hủy; ⋯ cuối dòng (luôn hiện) → "Hủy phiếu…" mở hộp có ô lý do bắt buộc.
   const amount = page.locator('#thang-2026-09 tr.pay-row').filter({ has: page.locator('[data-pid="PH-002"]') }).locator('.receipt-sum');
   await amount.click();
-  assert.equal(await page.locator('.void-prompt').count(), 0);
-  const bin = page.locator('td.pay-act.receipt[data-pid="PH-002"]');
+  assert.equal(await page.locator('.row-ask-layer:not([hidden])').count(), 0);
+  const more = page.locator('.row-more[data-more="receipt:PH-002"]');
   await page.mouse.move(1, 1);
-  assert.equal(await bin.locator('.row-del-mark').isVisible(), false);
-  await bin.click();
-  assert.equal(await page.locator('.void-prompt[data-pid="PH-002"]').count(), 1);
-  await page.locator('.cancel-void').click();
-  // Góp ý 29/10/2026: hộp hủy xếp dọc; Enter ở ô lý do như bấm "Hủy phiếu", thiếu lý do thì báo và không gửi lệnh.
-  await bin.click();
-  const before = world.requests.length;
-  await page.locator('.void-reason').press('Enter');
-  assert.equal(await page.locator('.void-prompt .cell-error').innerText(), 'Cần nhập lý do');
+  assert.equal(await more.isVisible(), true);
+  await more.click();
+  const items = await page.locator('.row-menu .row-menu-item').allInnerTexts();
+  assert.deepEqual(items.filter(item => !/ảnh chứng từ/.test(item)), ['Thêm tham chiếu', 'Hủy phiếu…']);
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
+  await askReady(page);
+  assert.match((await ask(page).innerText()).replace(/\s+/g, ' '), /^Hủy phiếu PH-002\? Phiếu PH-002 · THU TIỀN · 12\/09\/2026 3\.000\.000 đ Lý do hủy \(bắt buộc\) Sau khi hủy Tháng 9\/2026 Khách trả 9\.000\.000 đ → 6\.000\.000 đ Còn nợ cuối tháng 134\.000\.000 đ → 137\.000\.000 đ/);
+  assert.equal(await focused(ask(page).locator('.row-ask-reason-input')), true, 'hủy phiếu: tiêu điểm ở ô lý do');
+  // Enter ở ô lý do như bấm "Hủy phiếu"; thiếu lý do thì báo và không gửi lệnh.
+  await page.keyboard.press('Enter');
+  assert.equal(await ask(page).locator('.row-ask-reason-error').innerText(), 'Cần nhập lý do hủy.');
   await settled(page);
-  assert.equal(world.requests.length, before);
-  await page.locator('.cancel-void').click();
-  assert.equal(await page.locator('.void-prompt').count(), 0);
+  assert.deepEqual(writes(world), []);
+  await ask(page).locator('.row-ask-no').click();
+  assert.equal(await page.locator('.row-ask-layer').isVisible(), false);
+  assert.equal(await focused(more), true);
   await shot('phieu-thu-hang-ke-tiep');
   // Tháng chưa có phiếu: danh sách trống.
   world.receipts.length = 0; world.legacy.pop();

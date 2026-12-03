@@ -511,6 +511,14 @@ test("legacy edit adjustments sum signed digit strings exactly; none is null, no
   assert.throws(() => model.sumAdjustments([{ amount_vnd: "1.5" }]));
 });
 
+test("NUT-XOA-DONG-02: tổng các dòng đang tích cộng chính xác, bỏ dòng chưa có số; không dòng nào có số là null, không phải 0", () => {
+  assert.equal(model.sumVnd([]), null);
+  assert.equal(model.sumVnd([null, undefined, "chưa có giá"]), null);
+  assert.equal(model.sumVnd(["4500000", null, "-500000"]), 4000000n);
+  assert.equal(model.sumVnd(["9007199254740993", "1"]), 9007199254740994n);
+  assert.equal(model.sumVnd(["0"]), 0n);
+});
+
 test('Ghi giá từ Sheet: tổng tăng tính bằng BigInt, phụ phí null là 0, tổng âm vẫn đọc được', () => {
   const ready = [{ sheet_unit_price_vnd: '12500000', sheet_other_fee_vnd: '300000' }, { sheet_unit_price_vnd: '13000000', sheet_other_fee_vnd: null }];
   assert.equal(model.sheetPriceAmount(ready[0]), 12800000n);
@@ -833,6 +841,13 @@ test('NHAP-NHANH-01: patchLedger vá đúng dòng, không đổi bản gốc; ch
 
   assert.deepEqual(model.patchLedger(ledger, 'tripDelete', { trip_id: 12 }).trips.map(row => row.id), [11]);
   assert.deepEqual(model.patchLedger(ledger, 'legacyDelete', { legacy_row_id: 21 }).legacy_rows, []);
+  // NUT-XOA-DONG-02: xóa cả lô — mọi dòng của lệnh mất cùng lúc, bản gốc không đổi; thiếu một dòng thì không vá.
+  const withAdjust = { ...ledger, adjustments: [{ id: 31, month: '2026-09-01', trip_id: null, legacy_row_id: null, amount_vnd: '5' }] };
+  const batch = model.patchLedger(withAdjust, 'rowsDelete', { rows: [{ kind: 'trip', id: 12 }, { kind: 'legacy', id: 21 }, { kind: 'adjustment', id: 31 }] });
+  assert.deepEqual([batch.trips.map(row => row.id), batch.legacy_rows, batch.adjustments], [[11], [], []]);
+  assert.equal(withAdjust.adjustments.length, 1);
+  assert.equal(model.patchLedger(withAdjust, 'rowsDelete', { rows: [{ kind: 'trip', id: 12 }, { kind: 'trip', id: 99 }] }), null);
+  assert.equal(model.patchLedger(withAdjust, 'rowsDelete', { rows: [] }), null);
 
   // Vá chồng: lần vá sau giữ dấu đang lưu của lần trước.
   assert.equal(model.patchLedger(price, 'tripInfo', { trip_id: 11, field: 'carrier', value: 'Z' }).trips[0].saving, true);

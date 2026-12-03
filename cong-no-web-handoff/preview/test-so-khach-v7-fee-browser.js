@@ -301,16 +301,18 @@ test('khung Chi tiết phụ phí: thêm, đổi loại sang cột riêng, sửa
 }, world => { world.feeColumns = [1]; }));
 
 test('thêm một khoản cho nhiều chuyến: một lệnh cho mọi chuyến đã chọn, bấm lặp không gửi hai lần', async () => withPage(async ({ page, world }) => {
-  await page.locator('.fee-pick[data-fee-target="trip:11"]').check();
-  await page.locator('.fee-pick[data-fee-target="legacy:22"]').check();
-  assert.equal(await page.locator('.delete-prompt').count(), 0, 'bấm ô chọn không mở hỏi xóa dòng');
-  assert.match(await page.locator('.fee-selbar').innerText(), /Đã chọn 2 chuyến/);
+  // NUT-XOA-DONG-02: ô tích ở cột STT dùng chung cho xóa và phụ phí; thanh việc làm có nút "Thêm phụ phí cho K chuyến".
+  await page.locator('.row-pick[data-row-target="trip:11"]').check();
+  await page.locator('.row-pick[data-row-target="legacy:22"]').check();
+  assert.equal(await page.locator('.row-ask-layer:not([hidden])').count(), 0, 'tích ô không mở hỏi xóa dòng');
+  assert.match(await page.locator('.row-bar').innerText(), /Đã chọn 2 dòng/);
+  assert.equal(await page.locator('.row-bar .fee-batch').innerText(), 'Thêm phụ phí cho 2 chuyến');
   await page.locator('.fee-batch').click();
   const drawer = page.locator('.fee-drawer');
   await drawer.locator('.fee-add-type').selectOption('4');
   await drawer.locator('.fee-add-amount').fill('300000');
   await drawer.locator('.fee-add button[type="submit"]').dblclick();
-  await page.waitForFunction(() => !document.querySelector('.fee-selbar'));
+  await page.waitForFunction(() => !document.querySelector('.row-bar'));
   await settled(page);
   assert.deepEqual(feePosts(world).map(([path, body]) => [path, strip(body)]),
     [['/api/v7/trips/fees/add', { targets: [{ trip_id: 11 }, { legacy_row_id: 22 }], fee_type_id: 4, amount_vnd: '300000' }]]);
@@ -322,12 +324,13 @@ test('tháng khóa: ô cột riêng chỉ đọc, khung không có form, không 
   assert.match(await page.locator('.fee-drawer .fee-info').innerText(), /chưa có đơn giá/);
   assert.equal(await page.locator('.fee-drawer .fee-add').count(), 0);
   await page.locator('.fee-drawer .fee-close').click();
-  assert.equal(await page.locator('.fee-pick[data-fee-target="legacy:21"]').count(), 0);
+  // Dòng chưa đơn giá vẫn tích được để xóa nhưng không vào lô phụ phí.
+  assert.equal(await page.locator('.row-more[data-more="legacy:21"]').getAttribute('data-fee'), null);
   world.locks = [{ month: '2026-09-01', locked: true }];
   world.version += 1;
   await reload(page);
   await other(page, 'trip:11').waitFor();
-  assert.equal(await page.locator('#thang-2026-09 .fee-pick').count(), 0);
+  assert.equal(await page.locator('#thang-2026-09 .row-pick').count(), 0);
   // SO-GON-07 sửa đổi 25/11/2026: tháng khóa ẩn cột riêng trống; mở lại để thấy ô đó vẫn chỉ đọc.
   assert.equal(await own(page, 'trip:11', 1).count(), 0);
   await page.getByRole('button', { name: 'Hiện 1 cột phí trống' }).click();
