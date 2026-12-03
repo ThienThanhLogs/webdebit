@@ -8,8 +8,9 @@ chuyến bộ) thì từ chối, kể cả tên kho đã vào nhiều sổ.
 
 Danh sách "chủ hàng chưa có sổ" tính từ hai bản chụp booking: chuyến biển READY từ tháng nạp V7 mà hàng chờ chưa ứng sổ nào
 (NEEDS_CUSTOMER), chuyến bộ chưa ở tab nào mà chủ hàng chưa rõ sổ (NO_TAB). Mỗi tên kèm tab Sheet đang ghi các container đó (cùng
-container, lệch không quá 3 ngày) để gợi ý sổ khi Sheet vẫn chạy song song; chưa có bản chụp giá thì bỏ gợi ý. Chỉ đọc bản chụp; ghi
-chỉ qua hai lệnh SQL có Lịch sử.
+container, lệch không quá 3 ngày) để gợi ý sổ khi Sheet vẫn chạy song song; chưa có bản chụp giá thì bỏ gợi ý. Không có tab gợi ý
+thì gợi ý theo tên gốc, mặt hàng, nơi đi, shipper (MAY-NHAN-TEN-01, `v7_booking_name_match.suggest_book`), kèm lý do. Tên máy tự
+nhận vì chỉ là cách viết khác của tên sổ (cùng số) nằm ở `variants`. Chỉ đọc bản chụp; ghi chỉ qua hai lệnh SQL có Lịch sử.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from typing import Any
 import v7_api_sheet as sheet
 from v7_api_tables import ERRORS
 from v7_api_validate import ApiError, bad, no_duplicates, positive_int
+from v7_booking_name_match import Matcher, book_labels, profiles, suggest_book
 from v7_machine import VN
 from v7_price_queue import (
     XLSX_DROPPED,
@@ -34,7 +36,7 @@ from v7_price_queue import (
     owners,
 )
 from v7_road_queue import owner_key
-from v7_sheet_queue import _name
+from v7_sheet_queue import UNKNOWN_COMMODITY, _name, web_aliases
 
 FROM_MONTH = "2026-10"   # như AUTO_LOCKED_TRIPS_FROM / ROAD_FROM: máy chỉ đưa chuyến vào sổ từ tháng nạp V7
 MAX_NAMES = 20
@@ -153,6 +155,8 @@ class Routes:
         self.aliases = {_name(key): book for key, book in ((snapshot or {}).get("customer_aliases") or {}).items()
                         if isinstance(key, str) and isinstance(book, str)}
         self.owner_books = (sheet.cached_road_queue(road, prices, customers).get("owner_books") or {}) if road and prices else {}
+        # MAY-NHAN-TEN-01: tên máy đang tự nhận vào một sổ biển (cùng tên, cùng số) cũng là đường đưa chuyến vào sổ đó.
+        self.matcher = Matcher(self.customers, {**self.aliases, **web_aliases(self.customers)})
 
     def name_of(self, customer_id: Any) -> str:
         return next((c["name"] for c in self.customers if c["id"] == customer_id), f"#{customer_id}")
@@ -173,6 +177,11 @@ class Routes:
         alias = self.aliases.get(key)
         if alias is not None and _name(alias) != _name(target_name):
             return f"Bảng WEB_GHEP_KHACH trên Sheet đang ghép «{name}» vào sổ «{alias}». Sửa bảng đó trước nếu muốn đổi."
+        target = next((c for c in self.active if c["id"] == target_id), {})
+        own = [*_labels(target), *(name for name in target.get("booking_names") or () if isinstance(name, str))]
+        variant = None if alias is not None or any(_name(label) == key for label in own) else self.matcher.variant_book(key)
+        if variant is not None and variant["id"] != target_id:
+            return f"Máy đang nhận «{name}» vào sổ «{variant['name']}» (chỉ viết khác tên sổ, cùng số), nên chuyến biển của tên này đang tự vào sổ đó."
         others = [book for book in self.owner_books.get(road_key, []) if book != target_id]
         if len(self.owner_books.get(road_key, [])) > 1:
             return f"Chuyến bộ của «{name}» đã vào {len(self.owner_books[road_key])} sổ khác nhau theo tab Sheet (thường là kho), nên không gán vào một sổ."
@@ -341,19 +350,23 @@ def unmapped(customers: list[dict[str, Any]], now: datetime | None = None) -> di
         prices, sheet_state = None, "none" if missing else "unavailable"
     groups: dict[tuple[str, str], dict[str, Any]] = {}
 
-    def add(family: str, owner: Any, container: str, day: str, commodity: str = "") -> None:
+    def add(family: str, owner: Any, container: str, day: str, row: dict[str, Any] | None = None) -> None:
         name = booking_name(owner)
         if name is None or not container or not day or day[:7] < FROM_MONTH:
             return
-        group = groups.setdefault((family, name), {"name": name, "family": family, "trips": [], "commodities": Counter()})
+        group = groups.setdefault((family, name), {"name": name, "family": family, "trips": [], "commodities": Counter(),
+                                                   "origins": set(), "shippers": set()})
         group["trips"].append((container, day))
-        if commodity:
+        row = row or {}
+        if commodity := str(row.get("commodity") or "").strip():
             group["commodities"][commodity] += 1
+        for field, bucket in (("origin", "origins"), ("shipper", "shippers")):
+            if row.get(field):
+                group[bucket].add(row[field])
 
     for row in queue["items"]:
         if row.get("status") == "READY" and row.get("review_status") == "NEEDS_CUSTOMER":
-            add("BIEN", row.get("customer_name"), container_key(row.get("container")), str(row.get("event_date") or ""),
-                str(row.get("commodity") or "").strip())
+            add("BIEN", row.get("customer_name"), container_key(row.get("container")), str(row.get("event_date") or ""), row)
     road_state, owner_books = "ok", {}
     try:
         if sheet_state == "unavailable":
@@ -372,6 +385,9 @@ def unmapped(customers: list[dict[str, Any]], now: datetime | None = None) -> di
     by_id = {c["id"]: c for c in customers if type(c.get("id")) is int}
     books = owners([{**c, "key": c["id"]} for c in customers if type(c.get("id")) is int and c.get("status") == "active"])
     assigned = {name: c for c in customers for name in c.get("booking_names") or () if isinstance(name, str)}
+    # MAY-NHAN-TEN-01: hồ sơ sổ từ chuyến biển đã ứng sổ; tên dẫn chuyến như hàng chờ (tên sổ, tên khách, tên gán, bảng ghép).
+    books_seen = profiles(queue["items"], UNKNOWN_COMMODITY)
+    labels = book_labels(customers, {**(snapshot.get("customer_aliases") or {}), **web_aliases(customers)})
     result = []
     for group in groups.values():
         trips = sorted(group["trips"], key=lambda trip: trip[1])
@@ -381,18 +397,26 @@ def unmapped(customers: list[dict[str, Any]], now: datetime | None = None) -> di
                       for tab, count in tabs.most_common()]
         history = owner_books.get(owner_key(group["name"]), []) if group["family"] == "BO" else []
         suggest = history[0] if len(history) == 1 else next((tab["customer_id"] for tab in sheet_tabs if tab["customer_id"] is not None), None)
+        hint = None
+        if not fits(by_id.get(suggest), group["family"]):
+            seen = {"commodities": {name for name in group["commodities"] if _name(name) not in UNKNOWN_COMMODITY},
+                    "origins": group["origins"], "shippers": group["shippers"]}
+            hint = suggest_book(group["name"], group["family"], customers, books_seen, labels, seen)
+            suggest = hint["customer_id"] if hint else None
         owner = assigned.get(group["name"])
         result.append({"name": group["name"], "family": group["family"], "trips": len(trips), "first": trips[0][1], "last": trips[-1][1],
                        "commodities": [name for name, _ in group["commodities"].most_common()],
                        "containers": [container for container, _ in trips[-MAX_SAMPLES:]],
                        "sheet_tabs": sheet_tabs, "suggest_customer_id": suggest if fits(by_id.get(suggest), group["family"]) else None,
+                       "suggest_reasons": hint["reasons"] if hint else None, "suggest_numbers": hint["numbers"] if hint else None,
                        "many_books": len(history) if len(history) > 1 else 0,
                        "assigned_to": {"id": owner["id"], "name": owner["name"]} if owner else None})
     result.sort(key=lambda item: (-item["trips"], item["name"]))
     created = (snapshot.get("runner") or {}).get("created_at")
     age = _age_minutes(created, now)
-    return {"state": "ok", "road_state": road_state, "sheet_state": sheet_state, "owners": result, "snapshot_created_at": created,
-            "snapshot_stale_minutes": age if age is not None and age > STALE_MINUTES else None}
+    variants = [{"name": name, "customer_id": book} for name, book in sorted((queue.get("name_variants") or {}).items())]
+    return {"state": "ok", "road_state": road_state, "sheet_state": sheet_state, "owners": result, "variants": variants,
+            "snapshot_created_at": created, "snapshot_stale_minutes": age if age is not None and age > STALE_MINUTES else None}
 
 
 def view(runner, actor: str) -> dict[str, Any]:

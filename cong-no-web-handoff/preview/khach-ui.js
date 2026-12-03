@@ -27,6 +27,9 @@
   const upperName = text => String(text ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toUpperCase();
   const newKey = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
   const ownerId = owner => `${owner.family}|${owner.name}`;
+  // MAY-NHAN-TEN-01: lý do máy chủ gợi ý một sổ (v7_booking_name_match.suggest_book), theo thứ tự đó.
+  const REASON = { name: 'cùng tên', number: 'cùng số', commodity: 'cùng mặt hàng', origin: 'cùng nơi đi', shipper: 'cùng shipper' };
+  const variantsOf = book => (data?.unmapped?.variants ?? []).filter(item => item.customer_id === book.id).map(item => item.name);
   // Danh mục mặt hàng đang dùng (sổ nào có mặt hàng đó). Mặt hàng gõ trên booking ("SẦU RIÊNG") ứng tên trong danh mục khi cùng chữ.
   const catalog = () => [...new Set((data?.customers ?? []).map(book => book.commodity).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
   const catalogName = text => catalog().find(name => upperName(name) === upperName(text)) ?? '';
@@ -60,6 +63,21 @@
       `<option value="${book.id}"${book.id === suggest ? ' selected' : ''}>${esc(book.name)}${book.id === suggest ? ' · gợi ý' : ''}</option>`).join('');
   }
 
+  // Câu dưới tên chủ hàng: sổ gợi ý và vì sao (tên sổ ghi số khác số booking thì nhắc: nhiều khách có sổ riêng từng số), hoặc nói rõ
+  // máy không đoán được sổ (không sổ cùng tên, khác mặt hàng hay hai sổ ngang nhau). Gợi ý theo tab Sheet đã có dòng "Sheet ghi ở tab".
+  function hintHtml(owner) {
+    const book = owner.suggest_reasons?.length ? bookById(owner.suggest_customer_id) : null;
+    if (book) {
+      const why = owner.suggest_reasons.map(code => REASON[code]).filter(Boolean).join(', ');
+      const numbers = owner.suggest_numbers;
+      const warn = numbers ? ` <span class="kh-sug-warn">Sổ ghi số ${esc(numbers.book.join(', '))}, booking ghi ${esc(numbers.owner.join(', '))}: `
+        + 'nếu khách có sổ riêng cho mỗi số thì bấm Tạo sổ mới.</span>' : '';
+      return `<div class="sub kh-sug">Gợi ý sổ <b>${esc(book.name)}</b>: ${esc(why)}.${warn}</div>`;
+    }
+    return owner.suggest_customer_id || owner.sheet_tabs?.length ? ''
+      : '<div class="sub kh-sug">Máy chưa thấy sổ nào khớp tên này: bấm Tạo sổ mới (tên, đường đã điền sẵn) hoặc tự chọn sổ.</div>';
+  }
+
   // Không gán được ở đây: tên kho đã vào nhiều sổ theo tab, hay tên đã gán cho một sổ chưa nhận chuyến này (một tên chỉ gán một sổ).
   function blockedText(owner) {
     if (owner.many_books) return `Chuyến bộ của tên này đã vào ${owner.many_books} sổ khác nhau theo tab Sheet (thường là kho), nên không gán vào một sổ. Chuyến chờ tab Sheet.`;
@@ -83,11 +101,11 @@
       ? `<div class="sub">Sheet ghi ở tab: ${owner.sheet_tabs.map(tab => `${esc(tab.tab)} (${esc(tab.trips)})`).join(', ')}</div>` : '';
     const goods = owner.commodities?.length ? ` · ${esc(owner.commodities.join(', '))}` : '';
     const head = `<div class="kh-owner-main"><div class="name">${esc(owner.name)}<span class="kh-tag">${FAMILY[owner.family] ?? '—'}</span></div>`
-      + `<div class="sub">${esc(owner.trips)} chuyến · ${esc(day(owner.first))}${owner.last !== owner.first ? ` – ${esc(day(owner.last))}` : ''}${goods}</div>${tabs}</div>`;
+      + `<div class="sub">${esc(owner.trips)} chuyến · ${esc(day(owner.first))}${owner.last !== owner.first ? ` – ${esc(day(owner.last))}` : ''}${goods}</div>${tabs}`;
     const blocked = blockedText(owner);
-    if (blocked) return `<div class="kh-owner kh-blocked" data-owner="${id}">${head}<p class="kh-why">${esc(blocked)}</p></div>`;
+    if (blocked) return `<div class="kh-owner kh-blocked" data-owner="${id}">${head}</div><p class="kh-why">${esc(blocked)}</p></div>`;
     const suggested = Boolean(owner.suggest_customer_id && bookById(owner.suggest_customer_id));
-    return `<div class="kh-owner" data-owner="${id}">${head}`
+    return `<div class="kh-owner" data-owner="${id}">${head}${hintHtml(owner)}</div>`
       + `<div class="nd-acts"><select class="nd-box kh-pick" aria-label="Sổ để gán ${esc(owner.name)}">${bookOptions(owner)}</select>`
       + `<button type="button" class="nd-btn${suggested ? ' primary' : ''}" data-act="assign">Gán vào sổ</button>`
       + `<button type="button" class="nd-btn${suggested ? '' : ' primary'}" data-act="create">Tạo sổ mới</button></div></div>`;
@@ -113,7 +131,10 @@
   function namesHtml(book) {
     const chips = (book.booking_names ?? []).map(name => `<span class="kh-chip">${esc(name)}`
       + `<button type="button" class="kh-x" data-act="ask-remove" data-name="${esc(name)}" aria-label="Bỏ tên ${esc(name)} khỏi sổ ${esc(book.name)}">`
-      + '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8"/></svg></button></span>').join('');
+      + '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8"/></svg></button></span>').join('')
+      // MAY-NHAN-TEN-01: tên máy tự nhận (chỉ viết khác tên sổ, cùng số). Như tên sổ: không nút bỏ, máy chủ không cho gán sổ khác.
+      + variantsOf(book).map(name => `<span class="kh-chip kh-auto" title="Máy tự nhận vì tên này chỉ viết khác tên sổ, cùng số. Chuyến biển mang tên này vào sổ này; không gán được cho sổ khác.">`
+        + `${esc(name)}<span class="kh-auto-tag">máy nhận</span></span>`).join('');
     if (pending?.kind === 'add' && pending.book === book.id) {
       return `${chips}<span class="kh-add-box"><input type="text" maxlength="200" spellcheck="false" aria-label="Tên trên booking thêm vào sổ ${esc(book.name)}" placeholder="Tên chủ hàng trên booking">`
         + '<button type="button" class="nd-btn primary" data-act="add-confirm">Gán</button><button type="button" class="nd-btn" data-act="cancel">Thôi</button></span>';
@@ -136,7 +157,8 @@
   function drawBooks() {
     const query = fold($('book-search').value.trim());
     const all = books();
-    const shown = query ? all.filter(book => fold(book.name).includes(query) || (book.booking_names ?? []).some(name => fold(name).includes(query))) : all;
+    const shown = query ? all.filter(book => fold(book.name).includes(query)
+      || [...(book.booking_names ?? []), ...variantsOf(book)].some(name => fold(name).includes(query))) : all;
     const named = all.filter(book => book.booking_names?.length).length;
     $('book-count').textContent = `${all.length} sổ · ${named} sổ có tên booking`;
     $('books').innerHTML = shown.length ? shown.map(bookHtml).join('') : `<p class="nd-empty">${query ? 'Không có sổ hay tên booking nào khớp.' : 'Chưa có sổ nào.'}</p>`;

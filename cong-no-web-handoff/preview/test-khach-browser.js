@@ -283,6 +283,49 @@ test('Khách: bỏ tên hỏi lại kiểu nguy hiểm; thêm tên gõ thường
   assert.deepEqual(await page.locator('#books .kh-row').evaluateAll(rows => rows.map(row => row.dataset.id)), ['12']);
 }));
 
+// MAY-NHAN-TEN-01: máy chủ gợi ý sổ theo tên gốc, mặt hàng, nơi đi (kèm hai số khi khác) và kể tên máy đã tự nhận vào sổ.
+function suggested() {
+  const base = fresh();
+  return {
+    customers: [...base.customers, { id: 15, name: 'KHACH GIA MOT 318', status: 'active', commodity: 'Dừa', transport_mode: 'CANG', booking_names: [] }],
+    unmapped: { ...base.unmapped, variants: [{ name: 'KHACH GIA MOT 阿 318', customer_id: 15 }], owners: [...base.unmapped.owners,
+      { name: 'KHACH GIA MOT 325', family: 'BIEN', trips: 2, first: '2026-12-01', last: '2026-12-02', commodities: ['DỪA'], containers: ['FAKU1000006'],
+        sheet_tabs: [], suggest_customer_id: 15, suggest_reasons: ['name', 'commodity', 'origin'], suggest_numbers: { book: ['318'], owner: ['325'] },
+        many_books: 0, assigned_to: null }] },
+  };
+}
+
+test('Khách: gợi ý sổ kèm lý do, nhắc khi số khác; không đoán được thì nói rõ; tên máy nhận hiện ở sổ, tìm được', () => withPage({ data: suggested() }, async page => {
+  const tu = owner(page, 'KHACH GIA MOT 325');
+  assert.equal(await tu.locator('.kh-sug').innerText(),
+    'Gợi ý sổ KHACH GIA MOT 318: cùng tên, cùng mặt hàng, cùng nơi đi. Sổ ghi số 318, booking ghi 325: nếu khách có sổ riêng cho mỗi số thì bấm Tạo sổ mới.');
+  assert.equal(await tu.locator('.kh-pick').inputValue(), '15', 'sổ gợi ý chọn sẵn');
+  assert.deepEqual(await tu.locator('.nd-btn.primary').allInnerTexts(), ['Gán vào sổ']);
+  assert.ok((await owner(page, 'CHU HANG BO GIA', 'BO').locator('.kh-sug').innerText()).startsWith('Máy chưa thấy sổ nào khớp tên này'));
+  assert.equal(await owner(page, 'CHU HANG GIA 413').locator('.kh-sug').count(), 0, 'gợi ý theo tab Sheet: dòng tab đã nói');
+  assert.equal(await owner(page, 'CHU HANG LA GIA').locator('.kh-sug').count(), 0, 'có tab Sheet chưa ứng sổ: không nói máy chưa thấy');
+  assert.equal(await page.locator('#owners .kh-blocked .kh-sug').count(), 0, 'dòng không gán được: chỉ lý do');
+  // Khung dòng: tên + gợi ý một cột, nút một cột; dòng không gán được: lý do là cột thứ hai.
+  assert.equal(await page.locator('#owners > .kh-owner > .kh-owner-main > .kh-sug').count(), 2);
+  assert.equal(await page.locator('#owners > .kh-owner:not(.kh-blocked) > .nd-acts').count(), 4);
+  assert.equal(await page.locator('#owners > .kh-blocked > .kh-why').count(), 2);
+  const auto = book(page, 15).locator('.kh-chip.kh-auto');
+  assert.equal(await auto.textContent(), 'KHACH GIA MOT 阿 318máy nhận');
+  assert.equal(await auto.locator('button').count(), 0, 'tên máy nhận không có nút bỏ');
+  assert.ok((await auto.getAttribute('title')).includes('không gán được cho sổ khác'));
+  await page.locator('#book-search').fill('阿');
+  assert.deepEqual(await page.locator('#books .kh-row').evaluateAll(rows => rows.map(row => row.dataset.id)), ['15']);
+  await page.locator('#book-search').fill('');
+  assert.ok(await noSideScroll(page));
+  if (process.env.SHOTS_DIR) {   // ảnh soát bằng mắt (dữ liệu giả), chỉ khi xin
+    fs.mkdirSync(process.env.SHOTS_DIR, { recursive: true });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.screenshot({ path: path.join(process.env.SHOTS_DIR, 'khach-goi-y-1280x720.png'), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.screenshot({ path: path.join(process.env.SHOTS_DIR, 'khach-goi-y-390.png'), fullPage: true });
+  }
+}));
+
 test('Khách: bản chụp booking đọc lỗi hay cũ thì nói rõ; chữ lạ không chèn HTML; khổ điện thoại không tràn ngang', async () => {
   await withPage({ data: { unmapped: { state: 'unavailable', owners: [] } } }, async page => {
     assert.ok((await page.locator('#owners').innerText()).includes('Không đọc được bản chụp booking'));

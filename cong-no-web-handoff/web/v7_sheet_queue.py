@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import v7_normalize as normalize
+from v7_booking_name_match import Matcher
 
 # Rows before this year sit in the opening balance; later years stay in scope with no upper bound.
 QUEUE_FIRST_YEAR = 2026
@@ -179,6 +180,11 @@ def build_queue(snapshot: dict[str, Any], customers: list[dict[str, Any]], basel
                 owners.setdefault(_name(customer["display_name"]), []).append(customer)
     # KHACH-WEB-01: tên booking gán trên web thắng bảng WEB_GHEP_KHACH của file booking khi cùng một tên.
     aliases = {**(snapshot.get("customer_aliases") or {}), **web_aliases(customers)}
+    # MAY-NHAN-TEN-01: tên không ứng sổ nào mà chỉ là cách viết khác của tên một sổ đi biển, cùng số, thì nhận vào sổ đó. Tên gán
+    # trên web hay trong bảng ghép luôn thắng, vì đã ứng sổ trước bước này. Ghi riêng ở `name_variants` (tên → mã sổ), không thêm
+    # trường vào dòng (dấu vân `removed_identity`, xem dưới).
+    matcher = Matcher(customers, aliases)
+    name_variants: dict[str, int] = {}
     items = []
     # GIA-BOOKING-01: chữ giá booking của dòng READY theo số dòng nguồn. Để ngoài `items`: `removed_identity` băm cả dòng hàng
     # chờ, nên thêm một trường vào dòng là đổi dấu vân mọi chuyến "Giữ" đã chốt (và mỗi lần ô giá trên Sheet đổi).
@@ -199,8 +205,12 @@ def build_queue(snapshot: dict[str, Any], customers: list[dict[str, Any]], basel
             item["shipper"] = source.get("shipper")
         status = source.get("status") or "INVALID"
         reasons: list[str] = []
-        match, book_match = _pick_book(_name(aliases.get(_name(source.get("customer_name")), source.get("customer_name"))),
-                                       _name(source.get("commodity")), names, owners)
+        owner = _name(aliases.get(_name(source.get("customer_name")), source.get("customer_name")))
+        match, book_match = _pick_book(owner, _name(source.get("commodity")), names, owners)
+        if match is None and owner and (variant := matcher.variant_book(owner)) is not None:
+            match, book_match = _pick_book(_name(variant["name"]), _name(source.get("commodity")), names, owners)
+            if match is not None:
+                name_variants[owner] = variant["id"]
         item["book_match"] = book_match or None
         if status != "READY":
             review_status = status
@@ -225,7 +235,7 @@ def build_queue(snapshot: dict[str, Any], customers: list[dict[str, Any]], basel
             "baseline_cutover_id": baseline["cutover_id"], "items": items,
             "row_count": len(items), "ready_count": 0, "review_count": len(items),
             "skipped_out_of_scope": skipped_out_of_scope, "booking_prices": booking_prices,
-            "source_drop": snapshot.get("source_drop")}
+            "source_drop": snapshot.get("source_drop"), "name_variants": name_variants}
 
 
 def _same_legacy_trip(ref: dict[str, Any], container: str, date: dt.date) -> bool:
