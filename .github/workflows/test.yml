@@ -51,13 +51,23 @@ jobs:
           if grep -qvE '\.md$|^docs/|^contexte/|^livrables/' changed.txt; then v7=true; else v7=false; fi
           echo "pg_v7=$v7" >> "$GITHUB_OUTPUT"
 
+  # unittest không cần DB: ubuntu với 3.12/3.13/3.14, thêm Windows với 3.14 (bản `hao` chạy) để giữ phép kiểm trên
+  # Windows. Từ 3/12/2026 bản Windows chạy ở đây, song song với job `javascript`, thay vì nối đuôi trong `npm run check`
+  # của `javascript (windows-latest, …)` (job đó mất ~6 phút, giờ còn khoảng 4). Tên check ubuntu giữ "python (3.x)".
+  # Bản Windows cài thêm requirements-dev.txt như `npm run check` cũ: 5 test cần Pillow chỉ chạy ở bản này.
   python:
-    runs-on: ubuntu-latest
+    name: python (${{ matrix.python }}${{ matrix.os == 'windows-latest' && ', windows' || '' }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python: ['3.12', '3.13', '3.14']
+        include:
+          - os: windows-latest
+            python: '3.14'
+            dev: --with-requirements ../requirements-dev.txt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -68,7 +78,7 @@ jobs:
       - name: Unit and HTTP fixture tests (no database)
         working-directory: cong-no-web-handoff
         run: >-
-          uv run --python ${{ matrix.python }} --with-requirements ../requirements.txt
+          uv run --python ${{ matrix.python }} --with-requirements ../requirements.txt ${{ matrix.dev }}
           python -m unittest discover -s tests -v
 
   postgres-v7-backend:
@@ -228,10 +238,8 @@ jobs:
 
   javascript:
     # CI gọi đúng `npm run check` như ở máy. Windows giữ lại vì người dùng chạy trên Windows.
-    # Chỉ Python 3.14 (bản `hao` chạy): không test JS nào gọi Python, Python ở đây chỉ để cài ruff
-    # và chạy unittest trên Windows. Trên ubuntu bỏ `test:py` vì job `python` đã chạy unittest
-    # 3.12/3.13/3.14 trên ubuntu; Windows vẫn chạy để giữ phép kiểm unittest trên Windows.
-    # Đặt tên tay để `include.skip` không chen vào tên check (vẫn là "javascript (<os>, <python>)").
+    # Chỉ Python 3.14 (bản `hao` chạy): không test JS nào gọi Python, Python ở đây chỉ để cài ruff.
+    # Cả hai bản bỏ `test:py`: job `python` đã chạy unittest trên ubuntu (3.12/3.13/3.14) và Windows (3.14).
     name: javascript (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -240,9 +248,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         python: ['3.14']
-        include:
-          - os: ubuntu-latest
-            skip: --skip=test:py
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
     steps:
@@ -282,14 +287,14 @@ jobs:
           exit 1
       # Gọi thẳng `node scripts/check.js` (chính là `npm run check`): trên
       # windows-latest, `uv run` không spawn được `npm` vì đó là file npm.cmd.
-      - name: ruff + luat nghiep vu + eslint + unittest (chi Windows) + node --test + browser
+      - name: ruff + luat nghiep vu + eslint + node --test + browser
         env:
           # Danh sách tên khách cho mẫu customer-name của check-secrets; `scripts/check.js` chỉ đưa cho
           # bước lint:sec. PR từ fork và Dependabot không nhận secret: mẫu đó in BỎ QUA (docs/development.md).
           WEBDEBIT_TEN_KHACH: ${{ secrets.WEBDEBIT_TEN_KHACH }}
         run: >-
           uv run --python ${{ matrix.python }} --with-requirements requirements.txt
-          --with-requirements requirements-dev.txt node scripts/check.js ${{ matrix.skip }}
+          --with-requirements requirements-dev.txt node scripts/check.js --skip=test:py
 
   # Required check duy nhất của main. Job bị path-filter bỏ qua (skipped) vẫn tính là qua;
   # chỉ failure/cancelled mới chặn. Thêm job mới thì thêm vào `needs`, không phải sửa luật nhánh.

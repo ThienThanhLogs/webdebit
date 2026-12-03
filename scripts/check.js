@@ -9,8 +9,8 @@
 //   node scripts/check.js            chạy tất cả
 //   node scripts/check.js --lint     chỉ lint (nhanh, dùng khi đang sửa)
 //   node scripts/check.js --skip=test:py[,test:browser]
-//                                    bỏ bước theo mã (chữ đầu tên bước). CI dùng: job JS trên ubuntu
-//                                    bỏ test:py vì job `python` đã chạy unittest 3.12–3.14.
+//                                    bỏ bước theo mã (chữ đầu tên bước). CI dùng: job JS (ubuntu, Windows)
+//                                    bỏ test:py vì job `python` đã chạy unittest (ubuntu 3.12–3.14, Windows 3.14).
 //
 // Mã thoát khác 0 nếu bất kỳ bước nào hỏng. Thiếu công cụ bước cần (Python, Chromium) là hỏng, không
 // phải bỏ qua (audit 19/11/2026, A11): trước đó máy thiếu công cụ vẫn thoát 0 dù không chạy tầng test.
