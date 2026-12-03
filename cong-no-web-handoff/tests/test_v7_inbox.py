@@ -809,6 +809,17 @@ class AutoRoadTests(unittest.TestCase):
         self.assertEqual((auto["today_trips"], auto["errors"]), (2, 0))
         self.assertTrue(all(entry["road"] for entry in auto["trip_items"]))
 
+    def test_no_signal_when_machine_writes_nothing(self):
+        """SO-DOI-TUC-THI-01: sổ có việc mà máy không ghi được gì (chuyến sau hôm nay, vướng sổ khác) thì không báo trang đọc
+        lại. Đo trên `hao` 3/12/2026: 5 sổ bị báo ở mỗi lượt theo tín hiệu, khoảng 3 phút một lần, dù máy không ghi."""
+        self.road["items"] = [item for item in self.items if item["container"] in ("FUTU0000001", "OTHU0000001")]
+        written = []
+        self.inbox.on_written = written.append
+        view = self.run_once("road")
+        self.assertFalse([c for c in self.calls if c[0] in ("paste_trips", "set_month_lock")])
+        self.assertEqual(view["books"][0]["road_new"], 1, "sổ vẫn có việc, máy đã xét sổ này")
+        self.assertEqual(written, [])
+
 
 class AutoDateFillTests(unittest.TestCase):
     """MAY-KHOA-01 nhóm A: dòng sổ gốc không ngày, cùng tháng nợ, máy điền ngày theo Sheet (tháng khóa thì mở rồi khóa lại)."""

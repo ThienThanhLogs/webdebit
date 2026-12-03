@@ -379,8 +379,10 @@ class Inbox:
                  insurance: Callable[[], dict] | None = None):
         self.project = project                  # ledger_projections
         self.insurance = insurance              # BAO-HIEM-ZALO-01: giấy chưa có chuyến (chỉ đọc); ValueError khi chưa tính được
-        # SO-DOI-TUC-THI-01: gọi với mã sổ sau khi máy làm việc trên sổ đó, để trang đang mở sổ đọc lại ngay (API gắn PRESENCE).
+        # SO-DOI-TUC-THI-01: gọi với mã sổ sau khi máy ghi vào sổ đó, để trang đang mở sổ đọc lại ngay (API gắn PRESENCE).
         self.on_written: Callable[[int], None] = lambda customer_id: None
+        # Phiên bản sổ ở lần `_one` đọc gần nhất: so trước và sau các bước máy để chỉ báo trang khi máy đã ghi (3/12/2026).
+        self.versions: dict[int, Any] = {}
         self.snapshot_paths = snapshot_paths    # đọc lúc gọi để test vá được đường dẫn
         self.sheet_status = sheet_status or (lambda: {})
         self.clock = clock or (lambda: datetime.now(UTC).timestamp())
@@ -439,6 +441,8 @@ class Inbox:
     def _one(self, runner, customer_id: int) -> tuple[int, dict | None, bool]:
         try:
             ledger = runner.run("get_ledger", {"customer_id": customer_id}, ACTOR)
+            with self.lock:
+                self.versions[customer_id] = ledger.get("version")
             with contextlib.suppress(Exception):   # đọc Lịch sử của máy hỏng không làm sổ thành `failed`
                 self._note_machine(customer_id, ledger)
             self._note_headers(runner, customer_id, ledger)
@@ -605,6 +609,8 @@ class Inbox:
             for customer_id in todo:
                 # Sổ chỉ có việc tách theo tên cột thì không có trong `books` (việc máy không cộng vào việc của sổ).
                 book = books.get(customer_id) or NO_WORK
+                with self.lock:
+                    before = self.versions.get(customer_id)
                 if text and book["text_diff"]:
                     self._auto_text(shared, customer_id)
                 # Đọc lại chuyến web mọi sổ cho từng sổ: chuyến máy vừa thêm ở sổ trước phải chặn được ở sổ sau.
@@ -620,8 +626,13 @@ class Inbox:
                 if headers:
                     # Sau giá: chuyến máy vừa ghi giá (phụ phí một khoản Khác) được tách theo tên cột ngay trong lượt này.
                     self._auto_headers(shared, customer_id)
-                self._written(customer_id)
                 result = self._one(shared, customer_id)
+                with self.lock:
+                    after = self.versions.get(customer_id)
+                # Chỉ báo trang khi phiên bản sổ đã đổi (máy đã ghi), hoặc đọc lại lỗi nên không biết. Đo trên `hao` 3/12/2026: báo mọi
+                # sổ có việc làm 5 sổ máy không ghi được gì bị báo ở mỗi lượt theo tín hiệu, khoảng 3 phút một lần.
+                if not result[2] or after != before:
+                    self._written(customer_id)
                 if result[2]:
                     books.pop(customer_id, None)
                     if result[1] is not None:
