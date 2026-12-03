@@ -89,7 +89,9 @@ Code: `web/v7_theo_doi_tu_them.py` (lớp trộn vào `Board`), chạy trong m�
 - Mảng: luật `lane_of` của Nhật ký trên tên PR. Tên tạm: tên PR bỏ mã trong ngoặc ("(GHI-CAU-BAO-01)", "(#739)").
 - Tên lời thường: cùng key Claude với Nhật ký (`v7_ai_explain._key`, model mặc định Haiku 5.5), mỗi nhịp tối đa 20 thẻ; Claude
   trả tên ≤ khoảng 12 chữ, không số PR, mã, chữ kỹ thuật, không tên khách, số tiền, container, biển số; được chọn lại mảng.
-  Không có key thì giữ tên tạm; lượt hỏi hỏng thì thẻ đó đợi 30 phút rồi hỏi lại. Người sửa tên thẻ thì máy không viết lại nữa.
+  Câu trả lời bị khóa theo khuôn (structured outputs: `id` chỉ được là mã thẻ của lượt hỏi, `mang` là một mảng có sẵn); tên PR
+  gửi đi đã bỏ mã trong ngoặc. Lý do: bản đầu chỉ dặn khuôn trong lời nhắc, hỏi 9 thẻ một lượt thì Claude lấy mã quyết định hay
+  tên mảng làm khóa nên không thẻ nào được đổi tên (đo trên `hao` 3/12/2026). Không có key thì giữ tên tạm; lượt hỏi hỏng thì thẻ đó đợi 30 phút rồi hỏi lại. Người sửa tên thẻ thì máy không viết lại nữa.
 - Gộp: thêm hoặc sửa một việc gắn PR (người trên màn, Claude qua `the_viec.py`) thì thẻ máy thêm chỉ chứa các PR đó tự bỏ.
 - Xóa việc có PR thì các PR đó vào danh sách `dismissed` (giữ 500 số gần nhất): máy không thêm lại.
 - Thẻ máy thêm vẫn tính trong giới hạn 500 thẻ; đầy thì máy thôi thêm.

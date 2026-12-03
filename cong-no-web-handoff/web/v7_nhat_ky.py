@@ -107,11 +107,14 @@ def _clean_summary(raw) -> dict | None:
     return {"headline": headline, "items": items} if headline and items else None
 
 
-def ask_json(opener, key: str, system: str, content: str):
-    """Hỏi Claude một lần (Nhật ký, Theo dõi việc), trả đối tượng JSON trong câu trả lời; lỗi mạng hay sai dạng thì None."""
+def ask_json(opener, key: str, system: str, content: str, schema: dict | None = None):
+    """Hỏi Claude một lần (Nhật ký, Theo dõi việc), trả đối tượng JSON trong câu trả lời; lỗi mạng hay sai dạng thì None.
+    Có `schema` thì bắt câu trả lời đúng khuôn (structured outputs) thay vì chỉ dặn trong lời nhắc."""
     model = os.getenv("ANTHROPIC_MODEL", v7_ai_explain.MODEL)
     payload = {"model": model, "max_tokens": 4000, "output_config": {"effort": "low"}, "system": system,
                "messages": [{"role": "user", "content": content}]}
+    if schema:
+        payload["output_config"]["format"] = {"type": "json_schema", "schema": schema}
     if model in THINKING_OFF:
         payload["thinking"] = THINKING_OFF[model]
     request = Request("https://api.anthropic.com/v1/messages", data=json.dumps(payload).encode(), method="POST",
