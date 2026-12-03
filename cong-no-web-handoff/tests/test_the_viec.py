@@ -86,6 +86,10 @@ class TheViecTest(unittest.TestCase):
             run(["sua", "v3", "--mo-ta", "Mở việc thấy ảnh", "--ky-thuat", f"@{tech}", "--trang", "/theo-doi-viec.html"], server)
             self.assertEqual(server.requests[-1][3], {"op": "edit", "id": "v3", "summary": "Mở việc thấy ảnh",
                                                       "tech": "## Máy chủ\n- file cạnh theo-doi.json", "page": "/theo-doi-viec.html"})
+            run(["sua", "v3", "--trang", "so-khach-v7-live.html"], server)   # không gạch đầu: công cụ tự thêm
+            self.assertEqual(server.requests[-1][3], {"op": "edit", "id": "v3", "page": "/so-khach-v7-live.html"})
+            with self.assertRaises(the_viec.Fail):   # Git Bash đã đổi /theo-doi-viec.html thành đường Windows
+                run(["sua", "v3", "--trang", "C:/Program Files/Git/theo-doi-viec.html"], server)
             run(["them", "Việc mới", "--mo-ta", "Một dòng"], server)
             self.assertEqual(server.requests[-1][3]["summary"], "Một dòng")
             out = run(["tep", "v3", "--sau", str(shot), "--ban-thu", str(page), "--xoa", "truoc"], server)

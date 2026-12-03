@@ -49,7 +49,8 @@ class PrText:
             bodies = self.state.setdefault("bodies", {})
             for gone in set(bodies) - self._card_prs():
                 del bodies[gone]
-            todo = sorted(self._card_prs() - set(bodies), key=int)[:FETCH_PER_SYNC]
+            # PR mới nhất trước: việc vừa xong có chi tiết kỹ thuật ngay nhịp đầu, PR cũ trên bảng lấp dần các nhịp sau.
+            todo = sorted(self._card_prs() - set(bodies), key=int, reverse=True)[:FETCH_PER_SYNC]
         for number in todo:
             try:
                 _, _, detail = self._get(f"{nk.API}/pulls/{int(number)}")
