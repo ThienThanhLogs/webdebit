@@ -32,7 +32,7 @@ test('Đổi cỡ màn lúc đang hỏi khóa tháng: dòng hỏi còn nguyên; 
 
 test('Đổi cỡ màn lúc đang gõ lý do hủy phiếu: chữ đang gõ còn nguyên', async () => withPage(async ({ page }) => {
   await page.clock.install();
-  await page.locator('td.receipt[data-pid="PH-001"] .receipt-sum').click();
+  await page.locator('td.pay-act.receipt[data-pid="PH-001"]').click();   // thùng rác cuối dòng (NUT-XOA-DONG-01)
   await page.locator('.void-reason').fill('ghi trùng');
   await resize(page, 1200);
   await page.clock.runFor(2000);

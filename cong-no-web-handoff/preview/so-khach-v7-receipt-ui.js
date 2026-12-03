@@ -34,7 +34,7 @@
       if (item.status === 'WEB_VOIDED') return `<li><div class="what">${what}<small>Phiếu ghi từ dòng này đã bị hủy trên web, Sheet vẫn còn. Máy không ghi lại. Hủy đúng thì xóa dòng thu trên Sheet; muốn trừ lại thì nhập phiếu tay.</small></div></li>`;
       const old = (item.web_legacy ?? []).map(entry => `${money(entry.amount_vnd)} đ`).join(', ');
       const first = item.web_legacy?.[0]?.id;
-      return `<li><div class="what">${what}<small>Sheet đã sửa phiếu thu tháng ${month(item.debt_month)}: web còn khoản thu sổ gốc ${old} không thấy trên Sheet. Xóa khoản cũ (bấm ô số tiền của nó) thì lần lấy Sheet sau phiếu này vào lô ghi.</small></div>${first == null ? '' : `<button type="button" class="receipt-goto" data-id="${escape(first)}">Xem khoản cũ</button>`}</li>`;
+      return `<li><div class="what">${what}<small>Sheet đã sửa phiếu thu tháng ${month(item.debt_month)}: web còn khoản thu sổ gốc ${old} không thấy trên Sheet. Xóa khoản cũ (thùng rác cuối dòng của nó) thì lần lấy Sheet sau phiếu này vào lô ghi.</small></div>${first == null ? '' : `<button type="button" class="receipt-goto" data-id="${escape(first)}">Xem khoản cũ</button>`}</li>`;
     };
     return `<div class="price-panel receipt-panel" role="region" aria-label="Phiếu thu từ Sheet cần xem"><ul>${(data.sheet_receipts?.review ?? []).map(line).join('')}</ul></div>`;
   }
@@ -63,7 +63,7 @@
       // SO-GON-04: khoản cũ nằm trong tháng đang thu gọn thì hiện chi tiết tháng đó trước.
       ctx.showMonth(monthKey((ctx.snapshot.legacy_rows ?? []).find(row => String(row.id) === target.dataset.id)?.month));
       const cell = root.querySelector(`td.row-delete[data-kind="legacy"][data-id="${CSS.escape(target.dataset.id)}"]`);
-      if (!cell) { showNotice('Tháng của khoản cũ đang khóa. Mở khóa tháng rồi bấm ô số tiền để xóa.'); return; }
+      if (!cell) { showNotice('Tháng của khoản cũ đang khóa. Mở khóa tháng rồi bấm thùng rác cuối dòng để xóa.'); return; }
       cell.scrollIntoView({ block: 'center' });
       cell.focus();
       return;

@@ -65,7 +65,7 @@ Mỗi quyết định là một file trong [`decisions/`](decisions/); bảng d�
 | <a id="so-chi-tiet-01"></a>[SO-CHI-TIET-01](decisions/so-chi-tiet-01.md) | Sổ hai dòng hiện một dòng mỗi container, chỉ xem; mặc định bảng gọn (phí + cước mình thu = Tổng), có chế độ Đủ cột theo file; nguồn là tab `CHI TIET ...` trên Sheet |  |
 | <a id="ct-2so"></a>[CT-2SO](decisions/ct-2so.md) | Cấn trừ giữa hai sổ |  |
 | <a id="phu-phi-01"></a>[PHU-PHI-01](decisions/phu-phi-01.md) | Phụ phí nhiều loại |  |
-| <a id="xoa-thu-goc-01"></a>[XOA-THU-GOC-01](decisions/xoa-thu-goc-01.md) | Xóa khoản thu sổ gốc |  |
+| <a id="xoa-thu-goc-01"></a>[XOA-THU-GOC-01](decisions/xoa-thu-goc-01.md) | Xóa khoản thu sổ gốc | Lối "bấm ô số tiền" thay bởi [NUT-XOA-DONG-01](#nut-xoa-dong-01) |
 | <a id="da-thu-01"></a>[DA-THU-01](decisions/da-thu-01.md) | Đã thu theo ngày thu, như Sheet |  |
 | <a id="claude-all-01"></a>[CLAUDE-ALL-01](decisions/claude-all-01.md) | Claude làm hết, bỏ bắt buộc mockup Penpot |  |
 | <a id="bang-gia-01"></a>[BANG-GIA-01](decisions/bang-gia-01.md) | Bảng giá theo ngày hiệu lực, giá TT/giá khách |  |
@@ -76,7 +76,7 @@ Mỗi quyết định là một file trong [`decisions/`](decisions/); bảng d�
 | <a id="chung-tu-01"></a>[CHUNG-TU-01](decisions/chung-tu-01.md) | Dán chứng từ vào phiếu thu |  |
 | <a id="presence-01"></a>[PRESENCE-01](decisions/presence-01.md) | Thấy ai đang online, ô đang chọn, con trỏ chuột |  |
 | <a id="debit-note-01"></a>[DEBIT-NOTE-01](decisions/debit-note-01.md) | Xuất debit note theo tháng công nợ (Excel + PDF) |  |
-| <a id="xoa-dc-thang-01"></a>[XOA-DC-THANG-01](decisions/xoa-dc-thang-01.md) | Xóa dòng điều chỉnh cả tháng |  |
+| <a id="xoa-dc-thang-01"></a>[XOA-DC-THANG-01](decisions/xoa-dc-thang-01.md) | Xóa dòng điều chỉnh cả tháng | Lối "bấm ô số tiền" thay bởi [NUT-XOA-DONG-01](#nut-xoa-dong-01) |
 | <a id="deploy-claude-01"></a>[DEPLOY-CLAUDE-01](decisions/deploy-claude-01.md) | Claude tự triển khai SQL/migration lên hao |  |
 | <a id="gia-nguon-01"></a>[GIA-NGUON-01](decisions/gia-nguon-01.md) | Đơn giá web lấy từ sổ gốc tới ngày chuyển hẳn |  |
 | <a id="dash-03"></a>[DASH-03](decisions/dash-03.md) | Tổng quan quản lý công nợ: hạn trả, rủi ro, tab Việc cần làm | Cách trình bày thay bởi [DASH-04](#dash-04) rồi [DASH-05](#dash-05); mục 2 (mức rủi ro) và mục 4 (không so tháng trước) thay bởi [DASH-06](#dash-06), quy tắc khác giữ |
@@ -201,3 +201,4 @@ Probe DDL đơn phiên đã tái hiện thiếu guard. Không coi fixture, CHECK
 | <a id="debit-note-06"></a>[DEBIT-NOTE-06](decisions/debit-note-06.md) | Debit note v4 đưa điều chỉnh cả tháng vào bảng như chi phí ngoài container: mỗi điều chỉnh một dòng `Additional charge` kèm ghi chú (bỏ dấu) cuối bảng, số ở cột Other fees, cộng vào Total; mọi dòng không container nền nhạt | Chốt 3/12/2026; nhãn, cột, mã màu là ĐỀ XUẤT; thay câu "bảng và Total không đổi" của [DEBIT-NOTE-05](#debit-note-05); Sổ, DB và mẫu v3 không đổi |
 | <a id="lan-vao-01"></a>[LAN-VAO-01](decisions/lan-vao-01.md) | Trang Người dùng có cột Lần vào gần nhất: "Đang mở" khi người đó có tab web đang mở, không thì giờ lần cuối tab còn mở; nguồn là nhịp "đang xem" (bot chỉ đọc không tính); chỉ giữ lần gần nhất mỗi login trong `lan-vao.json` cạnh file danh sách người dùng, ngoài DB; nạp sẵn từ journal tính từ 23/11/2026 | Chốt 3/12/2026; cách hiện và nơi lưu là ĐỀ XUẤT; bổ sung [QUYEN-02](#quyen-02); không đổi tiền, DB hay quyền |
 | <a id="ghi-cau-bao-01"></a>[GHI-CAU-BAO-01](decisions/ghi-cau-bao-01.md) | Sổ khách ghi về log API mỗi câu báo chặn thao tác, câu báo dồn xuống dòng trạng thái, trả lời hộp hỏi phụ phí (phím hay chuột) và lỗi JS; số từ 5 chữ số đổi thành `#`; không ghi DB | Chốt 3/12/2026 ("Cho làm"); cách làm là ĐỀ XUẤT; không đổi DB hay tiền |
+| <a id="nut-xoa-dong-01"></a>[NUT-XOA-DONG-01](decisions/nut-xoa-dong-01.md) | Sổ khách: nút xóa/hủy của dòng là thùng rác hiện khi rê chuột/đứng ở dòng (thôi bấm STT hay số tiền), một kiểu hộp hỏi xóa/hủy | Chốt 3/12/2026; cách làm là ĐỀ XUẤT; không đổi lệnh, quyền hay tiền; thay lối bấm của [XOA-THU-GOC-01](#xoa-thu-goc-01), [XOA-DC-THANG-01](#xoa-dc-thang-01), NHAP-SHEET-01 |

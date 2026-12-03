@@ -169,10 +169,16 @@
       root.querySelectorAll('.delete-prompt').forEach(item => item.remove());
       if (wasOpen) return;
       const { kind, id } = td.dataset;
+      // Một kiểu hộp cho mọi dòng xóa được (ctx.askBox): "Thôi" đứng trước và nhận tiêu điểm, "Xóa hẳn" màu đỏ.
+      const ask = (head, note = '') => {
+        row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt" data-kind="${escape(kind)}" data-id="${escape(id)}"><td colspan="${spanOf(row)}">`
+          + `${ctx.askBox({ head, note, cancel: 'cancel-delete', confirm: 'confirm-delete', yes: 'Xóa hẳn', error: 'delete-error' })}</td></tr>`);
+        row.nextElementSibling.querySelector('.cancel-delete').focus();
+      };
       if (kind === 'adjustment') {
         const adjustment = (ctx.snapshot?.adjustments ?? []).find(row => String(row.id) === id);
-        row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt" data-kind="adjustment" data-id="${escape(id)}"><td colspan="${spanOf(row)}">Xóa hẳn điều chỉnh cả tháng ${escape(fmt(adjustment?.amount_vnd))}${adjustment?.note ? ` (${escape(adjustment.note)})` : ''}? Nợ tháng bỏ đúng số này; Lịch sử vẫn ghi. <button type="button" class="cancel-delete">Thôi</button> <button type="button" class="confirm-delete">Xóa hẳn</button><span class="cell-error delete-error" role="alert"></span></td></tr>`);
-        row.nextElementSibling.querySelector('.cancel-delete').focus();
+        ask(`<b>Xóa hẳn điều chỉnh cả tháng ${escape(fmt(adjustment?.amount_vnd))}</b>${adjustment?.note ? ` (${escape(adjustment.note)})` : ''}?`,
+          'Nợ tháng bỏ đúng số này; Lịch sử vẫn ghi.');
         return;
       }
       const data = findRow(kind, id);
@@ -181,13 +187,13 @@
       const amount = kind === 'trip'
         ? data?.status === 'confirmed' || data?.status === undefined ? `thành tiền ${fmt(data?.amount_vnd)}` : 'chưa tính vào số dư'
         : `đang tính ${fmt(model.legacyShown(values.counted_vnd, data))}`;
-      const what = paid
-        ? `khoản thu sổ gốc ${fmt(data.source_total_vnd)}${data.display?.container ? ` (${data.display.container})` : ''}`
-        : `${kind === 'trip' ? 'chuyến' : 'dòng sổ gốc'} ${values.container || 'phí lẻ'} (${values.event_date ? dateText(values.event_date) : 'không ngày'}, ${amount})`;
-      const extra = paid ? ` Nợ tăng lại ${fmt(data.source_total_vnd)}; số dư đầu không đổi, phần cộng ghi ở dòng điều chỉnh sổ gốc của tháng.`
-        : kind === 'legacy' ? ' Số dư đầu không đổi; phần trừ ghi ở dòng điều chỉnh sổ gốc của tháng.' : '';
-      row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt" data-kind="${escape(kind)}" data-id="${escape(id)}"><td colspan="${spanOf(row)}">Xóa hẳn ${escape(what)}?${escape(extra)} <button type="button" class="cancel-delete">Thôi</button> <button type="button" class="confirm-delete">Xóa hẳn</button><span class="cell-error delete-error" role="alert"></span></td></tr>`);
-      row.nextElementSibling.querySelector('.cancel-delete').focus();
+      const [what, detail] = paid
+        ? [`khoản thu sổ gốc ${fmt(data.source_total_vnd)}`, data.display?.container ?? '']
+        : [`${kind === 'trip' ? 'chuyến' : 'dòng sổ gốc'} ${values.container || 'phí lẻ'}`,
+          `${values.event_date ? dateText(values.event_date) : 'không ngày'}, ${amount}`];
+      const note = paid ? `Nợ tăng lại ${fmt(data.source_total_vnd)}; số dư đầu không đổi, phần cộng ghi ở dòng điều chỉnh sổ gốc của tháng.`
+        : kind === 'legacy' ? 'Số dư đầu không đổi; phần trừ ghi ở dòng điều chỉnh sổ gốc của tháng.' : '';
+      ask(`<b>Xóa hẳn ${escape(what)}</b>${detail ? ` (${escape(detail)})` : ''}?`, escape(note));
     }
     async function confirmDelete(promptRow) {
       const { kind, id } = promptRow.dataset;
@@ -343,7 +349,7 @@
         return;
       }
       const receipt = event.target.closest('small.receipt-ref') ?? event.target.closest('td.receipt[data-pid]');
-      // Ô số tiền (không có data-field) chứa cả ô sửa tham chiếu: ô tham chiếu đang mở không được chặn việc hủy phiếu.
+      // Nút hủy ở cột cuối (td.receipt không có data-field, sửa nút ẩn 3/12/2026): ô tham chiếu đang mở không chặn việc hủy phiếu.
       const editorOpen = () => (receipt.dataset?.field ? receipt.querySelector('input,select') : event.target.closest?.('input,select'));
       if (receipt && !receipt.classList.contains('voided') && !receipt.classList.contains('voided-method') && !editorOpen()) {
         if (receipt.dataset.pair && receipt.dataset.field !== 'reference') { await openOffsetReceipt(receipt); return; }
@@ -354,11 +360,13 @@
           const row = receipt.closest('tr');
           root.querySelector('.void-prompt')?.remove();
           const saved = ctx.snapshot.receipts.find(item => item.pid === pid);
-          // Góp ý 29/10/2026: hộp hủy xếp dọc (tiêu đề, ô lý do đủ rộng, hai nút) cho vừa vùng phiếu thu hẹp.
-          row.insertAdjacentHTML('afterend', `<tr class="void-prompt" data-pid="${escape(pid)}"><td colspan="${spanOf(row)}"><div class="void-box"><div class="void-head"><b>Hủy phiếu ${escape(pid)}</b> · ${fmt(saved.amount_vnd)} đ</div>`
-            + `<p class="void-note">Số tiền phiếu không sửa được. Ghi sai thì hủy phiếu này rồi ghi phiếu mới.</p>`
-            + `<label class="void-label">Lý do hủy (bắt buộc)<input class="void-reason" aria-label="Lý do hủy phiếu" placeholder="Ví dụ: ghi trùng, sai số tiền"></label><span class="cell-error" role="status"></span>`
-            + `<div class="void-actions"><button type="button" class="cancel-void">Bỏ qua</button><button type="button" class="confirm-void">Hủy phiếu</button></div></div></td></tr>`);
+          // Góp ý 29/10/2026: hộp hủy xếp dọc (tiêu đề, ô lý do đủ rộng, hai nút) cho vừa vùng phiếu thu hẹp. Cùng kiểu hộp
+          // với xóa dòng (ctx.askBox, 3/12/2026).
+          const field = '<label class="void-label">Lý do hủy (bắt buộc)<input class="void-reason" aria-label="Lý do hủy phiếu" placeholder="Ví dụ: ghi trùng, sai số tiền"></label>';
+          row.insertAdjacentHTML('afterend', `<tr class="void-prompt" data-pid="${escape(pid)}"><td colspan="${spanOf(row)}">`
+            + ctx.askBox({ head: `<b>Hủy phiếu ${escape(pid)}</b> · ${fmt(saved.amount_vnd)} đ`,
+              note: 'Số tiền phiếu không sửa được. Ghi sai thì hủy phiếu này rồi ghi phiếu mới.', field,
+              cancel: 'cancel-void', confirm: 'confirm-void', yes: 'Hủy phiếu', error: 'void-error' }) + '</td></tr>');
           row.nextElementSibling.querySelector('input').focus(); return;
         }
         receipt.innerHTML = field === 'reference' ? `<input class="saved-receipt-input" aria-label="Sửa tham chiếu" maxlength="500" value="${escape(CongNoFormat.receiptNote(ctx.snapshot.receipts.find(item => item.pid === pid)?.reference).text)}">` : field === 'date' ? `<input class="saved-receipt-input" aria-label="Sửa ngày trả" value="${escape(receipt.textContent)}"><span class="cell-error receipt-date-error" role="status"></span>` :

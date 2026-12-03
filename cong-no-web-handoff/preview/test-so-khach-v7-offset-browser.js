@@ -356,7 +356,8 @@ test('ghi cấn trừ: khung xác nhận có số trước → sau, gửi versio
   await shot('4-ghi-xong-so-nhan');
   await open(2);
   assert.equal(await page.locator('.offset-link').innerText(), 'sang Khách Thử Một');
-  assert.equal(await page.locator('td.receipt[data-pair]').last().innerText(), '-50.000.000');
+  // Số tiền cấn trừ đi đứng trước nút hủy (td.receipt[data-pair] là thùng rác cuối dòng, NUT-XOA-DONG-01).
+  assert.equal(await page.locator('tr.pay-row').filter({ has: page.locator('td.receipt[data-pair]') }).last().locator('.receipt-sum').innerText(), '-50.000.000');
   assert.equal(await page.locator('.head-item.total strong').textContent(), '-50.000.000 đ');
   await shot('5-so-nguon-sau-khi-ghi');
 }));

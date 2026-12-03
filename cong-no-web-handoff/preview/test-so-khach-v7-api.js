@@ -209,11 +209,11 @@ test('void keeps only allocations superseded by void event, with struck date/mon
         { month: '2026-02-01', amount_vnd: '123456', superseded_by_event: 30 }] }] }, '?customer=7&month=2026-03');
   // SO-GON-02: phiếu đã hủy không nằm trong danh sách phiếu; gom một dòng mờ, bấm Xem mới hiện số gạch, ngày, lý do.
   assert.doesNotMatch(root.innerHTML, /ĐÃ HỦY|data-pid="PH-001"/);
-  assert.match(root.innerHTML, /<tr class="void-summary"><td colspan="5">1 phiếu đã hủy, không tính tiền <button type="button" class="void-toggle" data-month="2026-03" aria-expanded="false">Xem<\/button>/);
+  assert.match(root.innerHTML, /<tr class="void-summary"><td colspan="6">1 phiếu đã hủy, không tính tiền <button type="button" class="void-toggle" data-month="2026-03" aria-expanded="false">Xem<\/button>/);
   assert.doesNotMatch(root.innerHTML, /nhập trùng/);
   root.querySelectorAll = () => [];
   await listeners.click({ target: { closest: selector => selector === '.void-toggle' ? { dataset: { month: '2026-03' } } : null } });
-  assert.match(root.innerHTML, /<tr class="void-trace"><td colspan="5"><s>123\.456<\/s> · 01\/03\/2026 · hủy 20\/10\/2026 · nhập trùng<\/td><\/tr>/);
+  assert.match(root.innerHTML, /<tr class="void-trace"><td colspan="6"><s>123\.456<\/s> · 01\/03\/2026 · hủy 20\/10\/2026 · nhập trùng<\/td><\/tr>/);
   assert.doesNotMatch(root.innerHTML, /999/);
   const deadCell = { classList: { contains: name => name === 'voided' }, querySelector() { throw Error('voided receipt edited'); } };
   await listeners.click({ target: { closest: selector => selector === 'td.receipt[data-pid]' ? deadCell : null } });
@@ -242,12 +242,13 @@ test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền, gh
   const block = key => blocks[key];
   assert.doesNotMatch(block('2026-08'), /data-pid="PH-/);
   assert.match(block('2026-09'), /<span class="alloc-label">Trừ nợ<\/span> <span class="alloc-lines"><span class="alloc-line"><span>T8\/2026<\/span><\/span><\/span><\/small>/);
-  assert.match(block('2026-09'), /data-pid="PH-001"[^>]*><span class="receipt-money"><span class="receipt-sum">30<\/span>/);
+  // Số tiền chỉ để đọc; nút hủy (thùng rác) ở ô cuối cùng hàng mang mã phiếu (sửa nút ẩn 3/12/2026).
+  assert.match(block('2026-09'), /<span class="receipt-sum">30<\/span>(?:(?!<tr).)*<td class="pay pay-act receipt" data-pid="PH-001"/);
   assert.doesNotMatch(block('2026-09'), /PH-002/);
   assert.match(block('2026-10'), /<span>T8\/2026<\/span> <span class="alloc-sum">70<\/span><\/span> <span class="alloc-line"><span>T9\/2026<\/span> <span class="alloc-sum">30<\/span>/);
-  assert.match(block('2026-10'), /data-pid="PH-002"[^>]*><span class="receipt-money"><span class="receipt-sum">100<\/span>/);
+  assert.match(block('2026-10'), /<span class="receipt-sum">100<\/span>(?:(?!<tr).)*<td class="pay pay-act receipt" data-pid="PH-002"/);
   // Phiếu trừ đúng nợ tháng của mình: không ghi thêm chữ.
-  assert.match(block('2026-10'), /data-pid="PH-003"[^>]*><span class="receipt-money"><span class="receipt-sum">5<\/span>/);
+  assert.match(block('2026-10'), /<span class="receipt-sum">5<\/span>(?:(?!<tr).)*<td class="pay pay-act receipt" data-pid="PH-003"/);
   assert.match(block('2026-10'), /<button type="button" class="image-clip none" data-pid="PH-003"[^>]*>📎<\/button>/);
   // SO-GON-05: thanh tháng có dòng tóm tắt Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng, số nguyên từ GET.
   // SO-GON-06: phiếu thu là khối đầu tháng; dòng Tổng tháng chỉ còn phụ phí và Thành tiền (Đã thu ở dòng tóm tắt).

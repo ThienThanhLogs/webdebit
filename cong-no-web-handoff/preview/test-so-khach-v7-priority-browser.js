@@ -29,7 +29,8 @@ test('Handoff: kích thước, vị trí, năm cột phiếu và một cột tuy
       }), true, 'icon cạnh số tiền, cách 8px, cùng hàng và không che tiền');
     }
     assert.deepEqual(await page.locator('.ledger-head th').allTextContents(), ['STT', 'Số container', 'Hãng tàu', 'Shipper', 'Ngày chuyến', 'Tuyến', 'Đơn giá', 'Nâng hạ', 'Khác', 'Thành tiền']);
-    assert.equal(await page.locator('.pay-list tr').first().locator('td').count(), 5);
+    // Năm cột phiếu và cột nút hủy/xóa ở cuối (NUT-XOA-DONG-01).
+    assert.equal(await page.locator('.pay-list tr').first().locator('td').count(), 6);
     assert.equal(await page.locator('.trip-list .route-cell').count(), 8);
     assert.equal(await page.locator('.trip-tools button').count(), 3);
     assert.equal(await page.locator('.month-missing').innerText(), 'ⓘ 2 chưa giá');
@@ -218,7 +219,7 @@ test('Phiếu thu: ngày và ghi chú tách đúng cột, Trừ nợ mỗi thán
         clipped: cells.map(cell => cell.scrollWidth > cell.clientWidth).some(Boolean) };
     }));
     assert.deepEqual(rows.map(row => [row.day, row.note]), [
-      ['16/09/2026', 'tt'], ['không ghi ngày', 'đã tt'], ['không ghi ngày', ''], ['30/09/2026', '+'], ['30/09/2026', 'da tt · ngày tượng trưng'], ['04/09/2026', 'TT'],
+      ['16/09/2026', 'tt'], ['không ghi ngày', 'đã tt'], ['không ghi ngày', ''], ['30/09/2026', '+ Tham chiếu'], ['30/09/2026', 'da tt · ngày tượng trưng'], ['04/09/2026', 'TT'],
       ['30/09/2026', 'khách chuyển thay cho công ty bên kia đợt hai · ngày tượng trưng']]);
     // SK-N9: khoản thu sổ gốc không có ô "–" không tên — hình thức ghi "Sổ gốc", thiếu ngày ghi "không ghi ngày".
     assert.deepEqual(rows.slice(0, 3).map(row => row.method), ['Sổ gốc', 'Sổ gốc', 'Sổ gốc']);
