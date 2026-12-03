@@ -179,6 +179,11 @@ BODY_CHUNK_SECONDS = 30.0
 BODY_MIN_SECONDS = 60.0             # trần tổng một thân trả lời = max(60 giây, cỡ / 32 KB/s)
 BODY_MIN_RATE = 32 * 1024
 WORKERS = 96                        # luồng xử lý tối đa mỗi cổng; SSE tối đa 40 (v7_presence) vẫn còn chỗ cho trang
+# GIU-KET-NOI-01 (3/12/2026): cổng 8445 giữ kết nối giữa các yêu cầu, khỏi nối TCP và bắt tay TLS lại cho từng file. Kết nối rảnh
+# chờ yêu cầu kế tối đa KEEP_ALIVE_SECONDS (hơn nhịp presence 10 giây), xem socket mỗi IDLE_POLL_SECONDS để đóng ngay khi API
+# dừng êm hoặc server cần suất cho kết nối mới.
+KEEP_ALIVE_SECONDS = 30.0
+IDLE_POLL_SECONDS = 0.5
 
 
 def declared_length(value: str, limit: int) -> int | None:
@@ -614,6 +619,8 @@ class _DeadlineReader(io.RawIOBase):
         return True
 
     def readinto(self, buffer) -> int:
+        if self.handler.idle and not self.handler.next_request_arrived():
+            return 0   # GIU-KET-NOI-01: kết nối rảnh đóng lặng lẽ, như khi client tự đóng
         left = self.handler.read_deadline - time.monotonic()
         if left <= 0:
             raise TimeoutError("request read deadline")
@@ -640,22 +647,86 @@ class Handler(BaseHTTPRequestHandler):
     status_sent: int | None = None
     actor: str | None = None
     read_deadline = 0.0
+    served = False       # GIU-KET-NOI-01: kết nối đã xong ít nhất một yêu cầu
+    idle = False         # đang chờ yêu cầu kế trên kết nối giữ mở
+    said_close = False   # trả lời đang dựng đã có header Connection
     # Audit 19/11/2026 (A10): StreamRequestHandler.setup đặt hạn này cho socket TRƯỚC khi đọc dòng đầu và header. Trước đây
     # hạn 5 giây chỉ đặt trong _request, tức sau khi header đã đọc xong: client gửi header dở dang giữ một luồng mãi mãi.
-    # Hết hạn lúc đọc header thì handle_one_request đóng kết nối; kết nối keep-alive rảnh quá hạn cũng đóng như vậy.
+    # Hết hạn lúc đọc header thì handle_one_request đóng kết nối. Lúc chờ yêu cầu kế trên kết nối giữ mở (GIU-KET-NOI-01)
+    # thì hạn là KEEP_ALIVE_SECONDS, xem next_request_arrived.
     timeout = 5
 
     def setup(self) -> None:
         super().setup()
+        if getattr(self.server, "keep_alive", False):
+            self.protocol_version = "HTTP/1.1"   # GIU-KET-NOI-01: chỉ cổng 8445; 8780 và bot Zalo vẫn HTTP/1.0
         self.read_deadline = time.monotonic() + HEAD_SECONDS
         self.rfile.close()
         self.rfile = io.BufferedReader(_DeadlineReader(self))
 
+    def handle_one_request(self) -> None:
+        if self.served:
+            # GIU-KET-NOI-01: yêu cầu kế trên cùng kết nối; trạng thái của lượt trước không được rớt sang lượt này.
+            self.headers = None
+            self.body_taken = self.response_started = False
+            self.status_sent = self.actor = None
+            self.idle = True
+        self.served = True
+        try:
+            super().handle_one_request()
+        except OSError:   # client đi lúc đang gửi dòng đầu/header hoặc lúc kết nối rảnh (RST): đóng lặng lẽ, không traceback
+            self.close_connection = True
+            return
+        if self.status_sent is None or self.status_sent >= 400 or self.unread_body_bytes():
+            self.close_connection = True   # lỗi hoặc thân chưa đọc hết: phần còn lại không được đọc thành yêu cầu kế
+
+    def parse_request(self) -> bool:
+        self.idle = False   # dòng đầu đã tới: header và thân đọc theo hạn thường
+        return super().parse_request()
+
+    def next_request_arrived(self) -> bool:
+        """GIU-KET-NOI-01: kết nối giữ mở chờ yêu cầu kế tối đa KEEP_ALIVE_SECONDS; False (đóng) sớm hơn khi API đang dừng êm
+        hoặc server hết suất cho kết nối mới. Có dữ liệu thì hạn đọc phần đầu (HEAD_SECONDS) tính từ lúc này."""
+        self.idle = False
+        squeezed = getattr(self.server, "squeezed", None)
+        pending = getattr(self.connection, "pending", None)   # TLS: dữ liệu đã giải mã nằm trong SSL, select không thấy
+        deadline = time.monotonic() + KEEP_ALIVE_SECONDS
+        while not (pending is not None and pending()):
+            left = deadline - time.monotonic()
+            if v7_api_restart.STOPPING.is_set() or (squeezed is not None and squeezed.is_set()) or left <= 0:
+                return False
+            try:
+                readable, _, _ = select.select([self.connection], [], [], min(IDLE_POLL_SECONDS, left))
+            except (OSError, ValueError):
+                return False
+            if readable:
+                break
+        self.read_deadline = time.monotonic() + HEAD_SECONDS
+        return True
+
+    def handle_expect_100(self) -> bool:
+        # 100 Continue là trả lời tạm: không tính là đầu trả lời đã gửi, không gắn Connection: close.
+        self.send_response_only(100)
+        BaseHTTPRequestHandler.end_headers(self)
+        return True
+
     def send_response(self, code: int, message: str | None = None) -> None:
         self.status_sent = code
+        self.said_close = False
         super().send_response(code, message)
 
+    def send_header(self, keyword: str, value: str) -> None:
+        if keyword.lower() == "connection":
+            self.said_close = True
+        super().send_header(keyword, value)
+
     def end_headers(self) -> None:
+        # GIU-KET-NOI-01: sắp đóng kết nối thì báo trước, client không gửi yêu cầu kế vào kết nối đó (send_header đặt
+        # close_connection). Cổng HTTP/1.0 luôn đóng nên không cần.
+        if (self.protocol_version >= "HTTP/1.1" and not self.said_close
+                and (v7_api_restart.STOPPING.is_set() or self.close_connection
+                     or (self.status_sent or 0) >= 400 or self.unread_body_bytes())):
+            self.send_header("Connection", "close")
         self.response_started = True   # trước khi gửi: lỗi giữa chừng vẫn coi như client đã nhận một phần
         super().end_headers()
 
@@ -903,6 +974,9 @@ class Handler(BaseHTTPRequestHandler):
                 fields.append(("Content-Range", f"bytes */{size}"))
             elif status == 206:
                 fields.append(("Content-Range", f"bytes {first}-{last}/{size}"))
+            # Đã hứa Content-Length: bỏ dở giữa chừng thì chỉ có đóng kết nối là báo được cho client. Đặt trước đầu trả lời để
+            # cổng giữ kết nối (GIU-KET-NOI-01) báo Connection: close.
+            self.close_connection = True
             self.send_response(status)
             for name, field in fields:
                 self.send_header(name, field)
@@ -912,7 +986,6 @@ class Handler(BaseHTTPRequestHandler):
             handle.seek(first)
             remaining = length
             deadline = MEDIA_CLOCK() + max(MEDIA_MIN_SECONDS, length / MEDIA_MIN_RATE)
-            self.close_connection = True   # đã hứa Content-Length: bỏ dở giữa chừng thì chỉ có đóng kết nối là báo được cho client
             try:
                 while remaining:
                     left = deadline - MEDIA_CLOCK()
@@ -925,7 +998,7 @@ class Handler(BaseHTTPRequestHandler):
             except TimeoutError:
                 pass   # client đứng quá hạn khúc: đầu trả lời đã đi, không chèn JSON 408 vào thân
             finally:
-                self.connection.settimeout(self.timeout)   # máy chủ chạy HTTP/1.0: kết nối đóng sau yêu cầu, đặt lại hạn thường cho phần dọn dẹp
+                self.connection.settimeout(self.timeout)   # kết nối đóng sau trả lời media, đặt lại hạn thường cho phần dọn dẹp
 
     def request(self) -> None:
         started = time.monotonic()
@@ -1091,6 +1164,7 @@ class ThreadingHTTPServer(HTTPServer):
     # socketserver mặc định chỉ xếp hàng 5 kết nối; trang sổ nạp 33 file cùng lúc qua Tailscale Serve, kết nối thứ 6
     # trở đi bị bỏ rồi chờ 1 giây mới kết nối lại (đo trên `hao` 1/11/2026: 3.842 lần bỏ, trang chờ 1,9 giây).
     request_queue_size = 128
+    keep_alive = False   # GIU-KET-NOI-01: chỉ TailnetHTTPSServer (8445) giữ kết nối giữa các yêu cầu
 
     def __init__(self, server_address, handler, *, default_actor=None, dev_actor_mode=None,
                  bind_and_activate=True, tailnet_https=False):
@@ -1112,6 +1186,7 @@ class ThreadingHTTPServer(HTTPServer):
                 raise ValueError("invalid dev actor")
             self.dev_actor = "dev:" + name.strip()
         self.slots = threading.BoundedSemaphore(WORKERS)
+        self.squeezed = threading.Event()   # đặt khi kết nối mới chờ suất: kết nối giữ mở đang rảnh nhường chỗ
         super().__init__(server_address, handler, bind_and_activate=bind_and_activate)
         if enabled:
             print("WARNING: insecure dev actor enabled; identity verification bypassed (loopback only)", file=sys.stderr)
@@ -1119,7 +1194,14 @@ class ThreadingHTTPServer(HTTPServer):
     def process_request(self, request, client_address) -> None:
         # F3: tối đa WORKERS luồng xử lý. Hết chỗ thì luồng nhận kết nối chờ: kết nối mới nằm ở hàng đợi của kernel
         # (request_queue_size) thay vì mở luồng không giới hạn; mọi hạn đọc/ghi bảo đảm chỗ được trả lại.
-        self.slots.acquire()
+        # GIU-KET-NOI-01: trong lúc chờ, kết nối giữ mở đang rảnh thấy `squeezed` và đóng (trong IDLE_POLL_SECONDS), không bắt
+        # kết nối mới đợi hết KEEP_ALIVE_SECONDS. Chỉ luồng nhận kết nối chờ ở đây nên một Event là đủ.
+        if not self.slots.acquire(blocking=False):
+            self.squeezed.set()
+            try:
+                self.slots.acquire()
+            finally:
+                self.squeezed.clear()
         try:
             super().process_request(request, client_address)
         except BaseException:
@@ -1139,7 +1221,11 @@ class TailnetHTTPSServer(ThreadingHTTPServer):
     Audit 23/11/2026 (F1): trước đây socket nghe được bọc TLS, nên accept() bắt tay ngay trong luồng nhận kết nối, không
     có hạn: một kết nối TCP im (máy quét cổng, điện thoại mất sóng giữa chừng) làm treo cả cổng cho mọi người. Nay mỗi
     bắt tay có hạn tuyệt đối TLS_HANDSHAKE_SECONDS (hạn của socket tính cho cả lần do_handshake), hỏng thì đóng lặng lẽ.
+
+    GIU-KET-NOI-01 (3/12/2026): cổng này nói HTTP/1.1 và giữ kết nối giữa các yêu cầu (xem Handler.next_request_arrived).
     """
+
+    keep_alive = True
 
     def __init__(self, server_address, handler, context: ssl.SSLContext, *, bind_and_activate=True):
         self.tls_context = context
