@@ -6,8 +6,9 @@ const { launchShared, test } = require('./shared-browser.js');
 
 // THEO-DOI-01: màn Theo dõi việc (bảng cột). Máy chủ giả giữ bảng trong bộ nhớ, ghi lại mọi POST. Dữ liệu giả.
 const API = '/api/v7/admin/viec';
-const pad = n => String(n).padStart(2, '0');
-const stamp = daysAgo => { const d = new Date(Date.now() - daysAgo * 864e5); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 10:00`; };
+// done_at do máy chủ ghi theo giờ VN (v7_theo_doi._stamp) và trang so với ngày VN: ngày giả cũng phải theo giờ VN,
+// không theo múi giờ máy chạy test (runner UTC từ 0 tới 7 giờ sáng VN còn ở ngày hôm trước)
+const stamp = daysAgo => `${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(Date.now() - daysAgo * 864e5)} 10:00`;
 const NOW = Math.floor(Date.now() / 1000);
 // Ảnh PNG 1×1 cho ảnh Trước/Sau giả.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
