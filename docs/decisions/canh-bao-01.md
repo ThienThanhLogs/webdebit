@@ -110,4 +110,5 @@ quyền hay tiền.
   Chưa canh nhiệt độ và chưa đặt lịch tự kiểm (self-test) của ổ.
 
 Chi tiết ở [spec](../../specs/v7-canh-bao.md), cách cài ở
-[runbook](../v7-deploy-runbook.md#ổ-cứng-bổ-sung-3122026--timer-webdebit-smart).
+[runbook](../v7-deploy-runbook.md#ổ-cứng-bổ-sung-3122026--timer-webdebit-smart). ĐÃ TRIỂN KHAI trên `hao` 3/12/2026:
+[nhật ký](../deploys/2026-12-03-canh-bao-o-cung.md).
