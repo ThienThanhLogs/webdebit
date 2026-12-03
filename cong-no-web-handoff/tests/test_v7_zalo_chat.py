@@ -779,7 +779,10 @@ class ZaloMediaRangeTest(unittest.TestCase):
         (self.root / "media" / f"{self.BIG}.mp4").write_bytes(big)
         sock = socket.create_connection(("127.0.0.1", self.server.server_port), timeout=30)
         try:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+            # Không thu SO_RCVBUF: trên Linux bộ đệm nhận 4 KB nhỏ hơn MSS loopback (~64 KB), cửa sổ TCP gần như đóng
+            # và 24 MB tải mất ~8 phút (CI 3/12/2026: 486 giây/2243 test; nới lại sau khi thu cũng không cứu được).
+            # Bộ đệm mặc định khi bên đọc đứng im chỉ giữ ~2,7 MB (Linux) và ~0,5 MB (Windows) — đo 3/12/2026 —
+            # nên lượt gửi 24 MB vẫn kẹt suốt 6,5 giây dưới đây, đủ bắt lại lỗi hạn 5 giây cho cả lần sendall.
             sock.sendall(f"GET {chat.MEDIA_PREFIX}{self.BIG} HTTP/1.1\r\nHost: 127.0.0.1:{self.server.server_port}\r\n\r\n".encode())
             time.sleep(6.5)   # không đọc một byte nào, lâu hơn hạn 5 giây cũ
             received = b""

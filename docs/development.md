@@ -174,9 +174,9 @@ chạy trên máy của GitHub (`ubuntu-latest`, `windows-latest`), thay cho run
 
 | Job | Runner | Chạy gì |
 |---|---|---|
-| `python` | `ubuntu-latest` | unittest `cong-no-web-handoff/tests`, Python 3.12, 3.13 và 3.14 qua `uv` |
+| `python` | `ubuntu-latest` và `windows-latest` | unittest `cong-no-web-handoff/tests` qua `uv`: ubuntu với Python 3.12, 3.13 và 3.14; Windows với 3.14 và thêm `requirements-dev.txt` (test cần Pillow chỉ chạy ở bản này). Từ 3/12/2026 bản Windows là job riêng chạy song song, không còn nối đuôi trong `npm run check` của job `javascript` |
 | `postgres-v7-backend`, `postgres-v7-p0`, `postgres-v7-grants-direct`, `postgres-v7-fifo`, `postgres-v7-bat-bien`, `postgres-v7-luoi-an-toan`, `postgres-doixe` | `ubuntu-latest` | harness V7, mỗi job một container PostgreSQL 18.6 dùng một lần; `postgres-v7-fifo` chạy chuỗi lệnh ghi tiền ngẫu nhiên so với mô hình tham chiếu ([spec](../specs/v7-fifo-ngau-nhien.md)), cần Hypothesis từ `requirements-dev.txt`; `postgres-v7-bat-bien` chạy chuỗi lệnh ghi tiền ngẫu nhiên seed cố định trên ba sổ giả và kiểm bất biến tiền sau mỗi lệnh ([spec](../specs/v7-bat-bien-tien.md)); `postgres-v7-luoi-an-toan` kiểm lưới an toàn của máy canh bằng vi phạm cố ý ([spec](../specs/v7-luoi-an-toan.md)); `postgres-doixe` kiểm schema đội xe `doixe` ([spec](../specs/chi-phi-xe-01.md)) |
-| `javascript` | `ubuntu-latest` và `windows-latest` | `npm run check` với Python 3.14 qua `uv` (bản `hao` chạy). Bản ubuntu gọi `--skip=test:py` vì job `python` đã chạy unittest trên ubuntu; bản Windows chạy đủ để giữ unittest trên Windows. Không test JS nào gọi Python (đo 18/11/2026), nên một bản Python là đủ |
+| `javascript` | `ubuntu-latest` và `windows-latest` | `npm run check` với Python 3.14 qua `uv` (bản `hao` chạy). Cả hai bản gọi `--skip=test:py` vì job `python` đã chạy unittest trên ubuntu và Windows. Không test JS nào gọi Python (đo 18/11/2026), nên một bản Python là đủ |
 | `ci-ok` | `ubuntu-latest` | gom kết quả mọi job trên; **required check duy nhất** của `main` |
 
 **Luật nhánh `main`** (từ 29/10/2026): required check chỉ còn `ci-ok`, chỉ cho squash merge và lịch sử thẳng.
