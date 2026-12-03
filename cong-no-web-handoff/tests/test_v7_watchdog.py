@@ -387,6 +387,23 @@ class CollectTests(Base):
                             safety=lambda now: seen.append(now) or ["Phiếu thu chia không khớp tiền phiếu ở 1 sổ (sổ 4)."])
         self.assertEqual((found, seen), (["Phiếu thu chia không khớp tiền phiếu ở 1 sổ (sổ 4)."], [NOON]))
 
+    def test_disk_health_goes_to_the_backup_group_and_a_failure_hides_nothing(self):
+        """Bổ sung 3/12/2026: ổ cứng (SMART) báo về nhóm sao lưu; module hỏng chỉ thành một dòng."""
+        quiet = {name: patch.object(dog, name, return_value=[]) for name in
+                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units")}
+        for item in quiet.values():
+            item.start()
+            self.addCleanup(item.stop)
+        rest = {"safety": lambda now: [], "offsite": lambda now: [], "zalo": lambda now: [], "zalo_bot": lambda now: []}
+        with patch.object(dog, "check_disks", return_value=["Đĩa / chỉ còn 5% trống."]):
+            groups = dog.collect_groups(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                                        disk=lambda now: ["Ổ cứng sda có 8 sector đang đọc không được."], **rest)
+            self.assertIn(("saoluu", ["Ổ cứng sda có 8 sector đang đọc không được."]), groups)
+            found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                                disk=lambda now: (_ for _ in ()).throw(ImportError("v7_smart_watch")), **rest)
+        self.assertEqual([line for line in found if "ổ cứng" in line.lower() or "Đĩa" in line],
+                         ["Đĩa / chỉ còn 5% trống.", "Không kiểm được phần ổ cứng (ImportError)."])
+
 
 class ZaloTests(Base):
     """ZALO-AGENT-01 Phần 6: phép kiểm `zalo` đọc status.json do máy Zalo đẩy lên. Dữ liệu bịa."""
@@ -812,8 +829,10 @@ class MainTests(Base):
                 redirect_stdout(io.StringIO()):
             dog.main(["--dry-run"])
             dog.main([])
-        # --dry-run cũng không ghi mốc của lưới an toàn; lượt thường thì ghi.
+        # --dry-run cũng không ghi mốc của lưới an toàn và của ổ cứng (bổ sung 3/12/2026); lượt thường thì ghi.
         self.assertEqual([call.kwargs["safety"].keywords for call in collect.call_args_list],
+                         [{"save_state": False}, {"save_state": True}])
+        self.assertEqual([call.kwargs["disk"].keywords for call in collect.call_args_list],
                          [{"save_state": False}, {"save_state": True}])
         code, send, _ = self.run_main(url="http://ping.test/x")
         self.assertEqual((code, send.call_count), (2, 0))

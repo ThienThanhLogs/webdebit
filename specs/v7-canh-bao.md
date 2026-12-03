@@ -24,6 +24,7 @@ Trạng thái: ĐÃ CHỐT (người dùng chọn email, 4/11/2026, [`CANH-BAO-0
 | Timer | `systemctl show`: đối soát, đồng bộ Sheet, giá Sheet, PS, 5 sao lưu (bản giờ ra ngoài `v7-backup-offsite-hourly` từ 25/11/2026) | Không `active` |
 | Sao lưu | `Result` của service; `LastTriggerUSec` của timer | `Result` khác `success`; hourly quá 12 giờ, ba loại còn lại quá 26 giờ |
 | Đĩa | `/`, `/srv`, `/var/lib/postgresql` | Dưới 10% trống |
+| Ổ cứng (bổ sung 3/12/2026, nhóm sao lưu) | `/var/lib/webdebit-smart/<ổ>.json`: `smartctl --json -H -A -l error` do timer root `webdebit-smart` ghi mỗi giờ (máy canh không đọc thẳng ổ được: chạy dưới `v7app`, `PrivateDevices`). Mốc số đếm ở `/var/lib/v7-watchdog/smart.json` | `smart_status.passed` là `false` hoặc bit 3 của `exit_status`; bit 0–1 (không mở được ổ); thuộc tính 197 hay 198 khác 0, báo tới khi về 0; thuộc tính 5 hay `ata_smart_error_log.summary.count` lớn hơn mốc (chưa có mốc thì 0), báo 24 giờ kể từ lúc thấy tăng rồi tự hết để ổ đã thay vài sector mà vẫn ổn không làm nhóm sao lưu đỏ mãi; `local_time` cũ quá 3 giờ. Thư mục không có hay trống thì chưa cài: im |
 | Lưới an toàn (bổ sung 18/11/2026, [`LUOI-AN-TOAN-01`](../docs/decisions/luoi-an-toan-01.md)) | Hàm `sokhach.get_safety_net` qua `v7_app`, giao dịch chỉ đọc; mốc ở `/var/lib/v7-watchdog` | Phiếu thu chia không đủ, Tổng quan khác tổng các sổ, sổ đổi mà không qua lệnh, Lịch sử bị sửa. Chi tiết ở [spec riêng](v7-luoi-an-toan.md) |
 
 Cấu hình trên healthchecks.io: một check, chu kỳ 15 phút, thời gian chờ 45 phút. Gói miễn phí có 20 check, giữ 100 sự kiện mỗi check. Đo trên `hao` 4/11/2026: gọi được ra ngoài qua HTTPS, chưa có dịch vụ gửi thư.
@@ -35,7 +36,7 @@ Cấu hình trên healthchecks.io: một check, chu kỳ 15 phút, thời gian c
 
 ## Hành vi và bất biến
 
-- Chỉ đọc. Không ghi DB. Từ 18/11/2026 chỉ ghi một file: mốc của lưới an toàn trong thư mục riêng của máy canh (`/var/lib/v7-watchdog`, systemd `StateDirectory`); `--dry-run` không ghi cả file đó.
+- Chỉ đọc. Không ghi DB. Từ 18/11/2026 chỉ ghi file mốc trong thư mục riêng của máy canh (`/var/lib/v7-watchdog`, systemd `StateDirectory`): của lưới an toàn, và từ 3/12/2026 của ổ cứng (`smart.json`); `--dry-run` không ghi các file đó.
 - Một phép kiểm hỏng không che các phép kiểm khác: nó thành một dòng "Không kiểm được phần …".
 - Nội dung gửi đi không có tên khách, số tiền. Link ping là bí mật: không in ra journal, không vào Git.
 - Mạng chập chờn thì thử lại 3 lần. Vẫn không được thì thoát khác 0 và để dịch vụ tự báo khi quá giờ.
@@ -54,3 +55,5 @@ Cấu hình trên healthchecks.io: một check, chu kỳ 15 phút, thời gian c
 - [x] `--test-fail`: email tới hộp thư chủ sổ; lượt kế có email hết lỗi (23/11/2026, 5 check: [nhật ký](../docs/deploys/2026-11-23-van-hanh-canh-bao.md)).
 - [x] Bổ sung 23/11/2026 (O4, hộp việc): `tests/test_v7_inbox.py` (lỗi máy theo lượt, đếm lượt liền, tự về 0, cờ đang bật, lần ghi cuối, chỉ giá trị đơn), `tests/test_v7_api_healthz.py` (đủ trường), `tests/test_v7_watchdog.py` (thiếu cờ, lỗi phải lặp hai lượt, API cũ im, cố ý tắt cờ thì sửa `WEBDEBIT_ALERT_AUTO_FLAGS`).
 - [ ] Dừng thử: ngừng timer máy canh quá thời gian chờ thì có email, bật lại thì có email hết lỗi.
+- [x] Bổ sung 3/12/2026 (ổ cứng): `tests/test_v7_smart_watch.py` (chưa cài thì im; ổ khỏe lấy mốc; ổ tự báo hỏng theo trạng thái hay bit thoát; sector đọc không được báo tới khi hết; số đếm tăng báo 24 giờ rồi tự hết, tăng tiếp báo lại từ mốc mới; không mở được ổ giữ mốc cũ; kết quả cũ; file hỏng không che ổ khác; `--dry-run` và thiếu thư mục mốc không ghi gì), `tests/test_v7_watchdog.py` (về nhóm sao lưu, module hỏng thành một dòng, `--dry-run` không ghi mốc).
+- [ ] Bổ sung 3/12/2026: trên `hao`, timer `webdebit-smart` ghi JSON đọc được, máy canh lượt thật `"ok": true` và có mốc; `--dry-run` với JSON giả báo hỏng ra đúng câu.
