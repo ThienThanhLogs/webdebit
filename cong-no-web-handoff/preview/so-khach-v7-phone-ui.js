@@ -49,11 +49,12 @@
       for (const [name, index] of marks) row.cells[index].classList.add(name);
       const status = statusOf(row);
       if (status) {
-        // Nội dung cũ của ô (dấu –, nút Duyệt) bọc lại để chỉ ẩn trên điện thoại; trình đọc màn hình chỉ đọc nhãn.
+        // Nội dung cũ của ô (dấu –, nút Duyệt) bọc lại để chỉ ẩn trên điện thoại; trình đọc màn hình chỉ đọc nhãn. Nút ⋯
+        // (NUT-XOA-DONG-02) ở lại làm con trực tiếp của ô: CSS đặt nó tuyệt đối theo ô, bọc vào span thì lệch khỏi cột.
         const amount = row.cells[labels.length - 1];
         const original = document.createElement('span');
         original.className = 'ph-orig';
-        original.append(...amount.childNodes);
+        original.append(...[...amount.childNodes].filter(node => !node.classList?.contains('row-more')));
         amount.append(original);
         row.classList.add('ph-tagged');
         amount.insertAdjacentHTML('beforeend', `<span class="ph-tag ${status}">${TAGS[status]}</span>`);

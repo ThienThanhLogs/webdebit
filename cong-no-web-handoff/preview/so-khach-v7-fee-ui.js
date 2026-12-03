@@ -6,7 +6,9 @@
   'use strict';
   const { root, model, api, escape, monthKey, showNotice, redraw, submit } = ctx;
   const vndText = value => value === null || value === undefined ? '–' : model.formatVnd(BigInt(value));
-  const selected = new Set();          // đích đang đánh dấu ("trip:12", "legacy:5")
+  // Chuyến đang tích để thêm một khoản cho nhiều chuyến: ô tích và thanh việc làm chung của sổ (NUT-XOA-DONG-02,
+  // so-khach-v7-row-act-ui.js); ở đây chỉ lấy các chuyến thêm phụ phí được.
+  const selected = () => ctx.rowPicks({ fee: true });
   let drawer = null;                   // { target } | { batch: true }
   let drawerError = '';
   let settingsError = '';
@@ -222,7 +224,7 @@
   // ---- Khung Chi tiết phụ phí ----
   function drawerHtml() {
     if (drawer.batch) {
-      const targets = [...selected].map(findTarget).filter(Boolean);
+      const targets = selected().map(findTarget).filter(Boolean);
       return `<header><h2>Thêm một khoản cho ${targets.length} chuyến<small>${targets.map(info => escape(info.what)).join(', ')}</small></h2><button type="button" class="fee-close">Đóng</button></header>
         <div class="fee-body"><p>Mỗi chuyến nhận một khoản giống nhau. Tất cả cùng vào, hoặc không chuyến nào vào.</p>${addForm(`Thêm cho ${targets.length} chuyến`)}</div>`;
     }
@@ -267,7 +269,7 @@
   }
   function renderDrawer() {
     if (drawer && !drawer.batch && !findTarget(drawer.target)) drawer = null;
-    if (drawer?.batch && !selected.size) drawer = null;
+    if (drawer?.batch && !selected().length) drawer = null;
     drawerEl.hidden = !drawer;
     drawerEl.innerHTML = drawer ? drawerHtml() : '';
     root.querySelectorAll('.fee-other.open').forEach(cell => cell.classList.remove('open'));
@@ -345,12 +347,12 @@
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;   // bấm lặp không gửi hai lệnh
     if (drawer.batch) {
-      const infos = [...selected].map(findTarget).filter(Boolean);
+      const infos = selected().map(findTarget).filter(Boolean);
       const ok = await drawerCommand('feeAdd', { targets: infos.map(info => info.payload), fee_type_id: typeId, amount_vnd: amount.toString(), ...(note ? { note } : {}) },
         infos.map(info => ({ info, change: { add: { typeId, amountVnd: amount } } })));
       if (ok) {
         showNotice(`Đã thêm ${ctx.feeTypeName(typeId)} ${model.formatVnd(amount)} cho ${infos.length} chuyến.`);
-        selected.clear(); drawer = null; renderDrawer(); renderSelection();
+        drawer = null; renderDrawer(); ctx.rowPicksClear();
       } else if (button.isConnected) button.disabled = false;
       return;
     }
@@ -361,30 +363,7 @@
     else if (button.isConnected) button.disabled = false;
   });
 
-  // ---- Đánh dấu nhiều chuyến ----
-  function renderSelection() {
-    for (const target of [...selected]) {
-      const info = findTarget(target);
-      if (!info || info.blocked) selected.delete(target);
-    }
-    root.querySelectorAll('.fee-pick').forEach(box => { box.checked = selected.has(box.dataset.feeTarget); });
-    root.querySelector('.fee-selbar')?.remove();
-    if (!selected.size) return;
-    const bar = document.createElement('div');
-    bar.className = 'fee-selbar';
-    bar.setAttribute('role', 'region');
-    bar.setAttribute('aria-label', 'Chuyến đã chọn');
-    bar.innerHTML = `<strong>Đã chọn ${selected.size} chuyến</strong><button type="button" class="fee-batch">Thêm một khoản phụ phí cho ${selected.size} chuyến</button><button type="button" class="fee-unselect">Bỏ chọn</button>`;
-    root.querySelector('.book-head')?.after(bar);
-  }
-  root.addEventListener('change', event => {
-    if (!event.target.matches('.fee-pick')) return;
-    if (event.target.checked) selected.add(event.target.dataset.feeTarget); else selected.delete(event.target.dataset.feeTarget);
-    renderSelection();
-    if (drawer?.batch) renderDrawer();
-  });
   root.addEventListener('click', event => {
-    if (event.target.closest('.fee-pick')) return;
     const own = event.target.closest('td.fee.own[data-fee-type]');
     if (own && !own.querySelector('input')) {
       const info = findTarget(own.dataset.feeTarget);
@@ -394,7 +373,6 @@
     const other = event.target.closest('td.fee-other');
     if (other) { openDrawer({ target: other.dataset.feeTarget }); return; }
     if (event.target.closest('.fee-batch')) { openDrawer({ batch: true }); return; }
-    if (event.target.closest('.fee-unselect')) { selected.clear(); renderSelection(); if (drawer?.batch) closeDrawer(); return; }
     if (event.target.closest('.fee-settings-open')) openSettings();
   });
   root.addEventListener('keydown', event => {
@@ -518,12 +496,16 @@
   // ---- Gắn vào vòng vẽ của sổ ----
   ctx.feeAfterRender = () => {
     if (typeof document.createElement !== 'function') return;   // trang thử không có DOM thật
-    renderSelection();
     renderDrawer();
     if (!settingsEl.hidden) renderSettings();
   };
-  // Đang mở khung, hộp hỏi lại, cài đặt hoặc còn chuyến đánh dấu: tạm dừng tự tải lại sổ.
-  ctx.busyChecks.push(() => Boolean(drawer) || !confirmEl.hidden || !settingsEl.hidden || selected.size > 0 || Boolean(root.querySelector?.('.fee-own-input')));
+  // Đổi dòng tích: khung thêm một khoản cho nhiều chuyến vẽ lại (bỏ tích hết chuyến thì khung đóng).
+  ctx.rowPicksChanged = () => {
+    if (!drawer?.batch) return;
+    if (selected().length) renderDrawer(); else closeDrawer();
+  };
+  // Đang mở khung, hộp hỏi lại, cài đặt: tạm dừng tự tải lại sổ (còn dòng tích thì phần việc làm với dòng tự báo).
+  ctx.busyChecks.push(() => Boolean(drawer) || !confirmEl.hidden || !settingsEl.hidden || Boolean(root.querySelector?.('.fee-own-input')));
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !confirmEl.hidden || drawerEl.contains(event.target) || settingsEl.contains(event.target)) return;
     if (!settingsEl.hidden) closeSettings(); else if (drawer) closeDrawer();

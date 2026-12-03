@@ -35,6 +35,8 @@
     tripDelete: ['/api/v7/trips/delete', ['trip_id']],
     legacyEdit: ['/api/v7/legacy/edit', ['legacy_row_id', 'field', 'value']],
     legacyDelete: ['/api/v7/legacy/delete', ['legacy_row_id']],
+    // NUT-XOA-DONG-02: xóa nhiều dòng (chuyến, dòng sổ gốc, điều chỉnh cả tháng) trong một lệnh, tất cả hoặc không dòng nào.
+    rowsDelete: ['/api/v7/rows/delete', ['rows']],
     // PHU-PHI-01: khoản phụ phí theo chuyến ({trip_id}) hoặc dòng sổ gốc ({legacy_row_id}); cột riêng của sổ.
     feeAdd: ['/api/v7/trips/fees/add', ['targets', 'fee_type_id', 'amount_vnd', 'note']],
     feeSet: ['/api/v7/trips/fees/set', ['target', 'fee_type_id', 'amount_vnd']],
@@ -664,6 +666,17 @@
       if (!response.ok || !Array.isArray(data?.months)) throw Error(data?.message || 'Không xem trước được VAT.');
       return data;
     }
+    // NUT-XOA-DONG-02: số tháng trước → sau khi xóa các dòng `rows` (hoặc hủy một phiếu: [{kind:'receipt', pid}]). Máy chủ chạy
+    // đúng lệnh xóa/hủy rồi hoàn tác, không ghi gì: không đổi phiên bản sổ, không cần giữ khóa. Lỗi của lệnh thật (tháng khóa,
+    // sổ vừa đổi) ném ra với `code` của máy chủ để hộp hỏi hiện trước khi bấm.
+    async function previewDelete(rows) {
+      if (queueRun) await queueRun;   // lệnh ghi nền chưa xong thì phiên bản sổ chưa phải bản mới
+      if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
+      const data = await net().postJson('/api/v7/rows/delete/preview', { customer_id: customerId, expected_version: snapshot.version,
+        idempotency_key: key(), rows }, { fetcher, what: 'số nợ sau khi xóa' });
+      if (!Array.isArray(data?.months)) throw Object.assign(Error('Không đọc được số nợ sau khi xóa. Bấm Tính lại.'), { code: 'BAD_BODY' });
+      return data;
+    }
     // Debit note (DEBIT-NOTE-03): mẫu đang dùng (v3/v4), thông tin công ty, ngân hàng, tên phí Anh/Trung; file cấu hình máy chủ.
     async function readDebitConfig() {
       const response = await net().fetchResponse('/api/v7/debit-note/config', { fetcher, what: 'cấu hình debit note' });
@@ -679,7 +692,7 @@
       return data;
     }
     redraw = () => { if (snapshot) (onRedraw ? onRedraw() : onSnapshot(snapshot)); };
-    return { read, readEvents, submit, submitSeries, submitOffset, submitCatalog, loadFeeTypes, readOther, loadOffsetSources, readDebt, findChats, readPrices, readVatPreview,
+    return { read, readEvents, submit, submitSeries, submitOffset, submitCatalog, loadFeeTypes, readOther, loadOffsetSources, readDebt, findChats, readPrices, readVatPreview, previewDelete,
       readMarks, readZaloLinks, readZaloGroups, readDebitConfig, readCompanyInfo,
       lastOutcome: () => outcome, retry: async () => { if (series) await runSeries(); else if (queue) await runQueue(); else if (pending) await send(); },
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được

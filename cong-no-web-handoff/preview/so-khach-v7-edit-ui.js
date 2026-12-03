@@ -1,5 +1,6 @@
-/* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến/phiếu, xóa dòng, chuyển tháng, hỏi trước khi khóa/mở khóa tháng.
- * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04).
+/* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến/phiếu, chuyển tháng, hỏi trước khi khóa/mở khóa tháng.
+ * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04); xóa/hủy dòng ở so-khach-v7-row-act-ui.js và
+ * so-khach-v7-row-ask-ui.js (NUT-XOA-DONG-02).
  * Tách từ so-khach-v7-ui.js (29/10/2026) để các PR ít đụng nhau; nạp trước so-khach-v7-ui.js,
  * dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).edit = ctx => {
@@ -163,61 +164,6 @@
       // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do.
       input.addEventListener('blur', () => { save(); });
     }
-    function openDelete(td) {
-      const row = td.closest('tr');
-      const wasOpen = row.nextElementSibling?.classList.contains('delete-prompt');
-      root.querySelectorAll('.delete-prompt').forEach(item => item.remove());
-      if (wasOpen) return;
-      const { kind, id } = td.dataset;
-      // Một kiểu hộp cho mọi dòng xóa được (ctx.askBox): "Thôi" đứng trước và nhận tiêu điểm, "Xóa hẳn" màu đỏ.
-      const ask = (head, note = '') => {
-        row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt" data-kind="${escape(kind)}" data-id="${escape(id)}"><td colspan="${spanOf(row)}">`
-          + `${ctx.askBox({ head, note, cancel: 'cancel-delete', confirm: 'confirm-delete', yes: 'Xóa hẳn', error: 'delete-error' })}</td></tr>`);
-        row.nextElementSibling.querySelector('.cancel-delete').focus();
-      };
-      if (kind === 'adjustment') {
-        const adjustment = (ctx.snapshot?.adjustments ?? []).find(row => String(row.id) === id);
-        ask(`<b>Xóa hẳn điều chỉnh cả tháng ${escape(fmt(adjustment?.amount_vnd))}</b>${adjustment?.note ? ` (${escape(adjustment.note)})` : ''}?`,
-          'Nợ tháng bỏ đúng số này; Lịch sử vẫn ghi.');
-        return;
-      }
-      const data = findRow(kind, id);
-      const values = rowValues(kind, data);
-      const paid = kind === 'legacy' && data?.kind === 'receipt';
-      const amount = kind === 'trip'
-        ? data?.status === 'confirmed' || data?.status === undefined ? `thành tiền ${fmt(data?.amount_vnd)}` : 'chưa tính vào số dư'
-        : `đang tính ${fmt(model.legacyShown(values.counted_vnd, data))}`;
-      const [what, detail] = paid
-        ? [`khoản thu sổ gốc ${fmt(data.source_total_vnd)}`, data.display?.container ?? '']
-        : [`${kind === 'trip' ? 'chuyến' : 'dòng sổ gốc'} ${values.container || 'phí lẻ'}`,
-          `${values.event_date ? dateText(values.event_date) : 'không ngày'}, ${amount}`];
-      const note = paid ? `Nợ tăng lại ${fmt(data.source_total_vnd)}; số dư đầu không đổi, phần cộng ghi ở dòng điều chỉnh sổ gốc của tháng.`
-        : kind === 'legacy' ? 'Số dư đầu không đổi; phần trừ ghi ở dòng điều chỉnh sổ gốc của tháng.' : '';
-      ask(`<b>Xóa hẳn ${escape(what)}</b>${detail ? ` (${escape(detail)})` : ''}?`, escape(note));
-    }
-    async function confirmDelete(promptRow) {
-      const { kind, id } = promptRow.dataset;
-      // NHAP-NHANH-01: xóa chuyến/dòng sổ gốc thì dòng biến mất ngay, lệnh xóa ghi nền; lệnh bị từ chối thì sổ đọc lại, dòng về.
-      if (kind === 'trip' || kind === 'legacy') {
-        const action = kind === 'trip' ? 'tripDelete' : 'legacyDelete';
-        const fields = kind === 'trip' ? { trip_id: Number(id) } : { legacy_row_id: Number(id) };
-        const what = rowValues(kind, findRow(kind, id)).container || 'phí lẻ';
-        try { quickSave(action, fields, `lệnh xóa ${kind === 'trip' ? 'chuyến' : 'dòng'} ${what}`); }
-        catch (error) { promptRow.querySelector('.delete-error').textContent = error.message; return; }
-        const row = promptRow.previousElementSibling;
-        const below = row ? (stepRow(row.querySelector('td'), 1) ?? stepRow(row.querySelector('td'), -1)) : null;
-        promptRow.remove();
-        if (row?.matches?.('tr[data-row]')) row.remove();
-        if (!below) root.querySelector('table.trip-list')?.focus?.();
-        return;
-      }
-      const result = kind === 'trip'
-        ? await submit('tripDelete', { trip_id: Number(id) })
-        : kind === 'adjustment'
-          ? await submit('monthAdjustDelete', { adjustment_id: Number(id) })
-          : await submit('legacyDelete', { legacy_row_id: Number(id) });
-      if (result?.message && promptRow.isConnected) promptRow.querySelector('.delete-error').textContent = result.message;
-    }
     // Bảng Lịch sử: mở/đóng vẽ lại sổ (giữ ô đang gõ), tiêu điểm về nút "Lịch sử". Esc đóng bảng (audit UX 31/10/2026),
     // trừ khi Esc thuộc ô đang sửa ngoài bảng hoặc một hộp khác đang mở (hộp đó tự đóng trước).
     const setHistory = open => {
@@ -235,15 +181,6 @@
     root.addEventListener('click', async event => {
       const infoEdit = event.target.closest('.info-edit');
       if (infoEdit) { openInfoEdit(infoEdit); return; }
-      const rowDelete = event.target.closest('td.row-delete');
-      // Ô chọn chuyến để thêm phụ phí cho nhiều chuyến (PHU-PHI-01) nằm trong ô STT: bấm ô chọn không phải xóa dòng.
-      if (rowDelete && !event.target.closest('.fee-pick')) { openDelete(rowDelete); return; }
-      const deleteRow = event.target.closest('.delete-prompt');
-      if (deleteRow) {
-        if (event.target.closest('.cancel-delete')) { deleteRow.remove(); return; }
-        if (event.target.closest('.confirm-delete')) { event.target.disabled = true; await confirmDelete(deleteRow); event.target.disabled = false; return; }
-        return;
-      }
       const reviewOpen = event.target.closest('.review-open');
       if (reviewOpen) { openReview(reviewOpen); return; }
       const reviewRow = event.target.closest('.review-prompt');
@@ -348,27 +285,13 @@
         editable.querySelector('.adjustment-note')?.addEventListener('blur', away);
         return;
       }
+      // Ô ngày, hình thức, tham chiếu của phiếu: bấm để sửa tại chỗ. Hủy phiếu ở nút ⋯ cuối dòng (NUT-XOA-DONG-02, hộp giữa màn).
       const receipt = event.target.closest('small.receipt-ref') ?? event.target.closest('td.receipt[data-pid]');
-      // Nút hủy ở cột cuối (td.receipt không có data-field, sửa nút ẩn 3/12/2026): ô tham chiếu đang mở không chặn việc hủy phiếu.
-      const editorOpen = () => (receipt.dataset?.field ? receipt.querySelector('input,select') : event.target.closest?.('input,select'));
-      if (receipt && !receipt.classList.contains('voided') && !receipt.classList.contains('voided-method') && !editorOpen()) {
+      if (receipt && !receipt.classList.contains('voided') && !receipt.classList.contains('voided-method') && !receipt.querySelector('input,select')) {
         if (receipt.dataset.pair && receipt.dataset.field !== 'reference') { await openOffsetReceipt(receipt); return; }
         // Mỗi lần chỉ một ô sửa: đóng các ô sửa phiếu đang mở dở trước khi mở ô mới.
         root.querySelectorAll?.('.receipt-cancel-edit').forEach(open => open.dispatchEvent(new Event('cancel-edit')));
         const original = receipt.innerHTML, field = receipt.dataset.field, pid = receipt.dataset.pid;
-        if (!field) {
-          const row = receipt.closest('tr');
-          root.querySelector('.void-prompt')?.remove();
-          const saved = ctx.snapshot.receipts.find(item => item.pid === pid);
-          // Góp ý 29/10/2026: hộp hủy xếp dọc (tiêu đề, ô lý do đủ rộng, hai nút) cho vừa vùng phiếu thu hẹp. Cùng kiểu hộp
-          // với xóa dòng (ctx.askBox, 3/12/2026).
-          const field = '<label class="void-label">Lý do hủy (bắt buộc)<input class="void-reason" aria-label="Lý do hủy phiếu" placeholder="Ví dụ: ghi trùng, sai số tiền"></label>';
-          row.insertAdjacentHTML('afterend', `<tr class="void-prompt" data-pid="${escape(pid)}"><td colspan="${spanOf(row)}">`
-            + ctx.askBox({ head: `<b>Hủy phiếu ${escape(pid)}</b> · ${fmt(saved.amount_vnd)} đ`,
-              note: 'Số tiền phiếu không sửa được. Ghi sai thì hủy phiếu này rồi ghi phiếu mới.', field,
-              cancel: 'cancel-void', confirm: 'confirm-void', yes: 'Hủy phiếu', error: 'void-error' }) + '</td></tr>');
-          row.nextElementSibling.querySelector('input').focus(); return;
-        }
         receipt.innerHTML = field === 'reference' ? `<input class="saved-receipt-input" aria-label="Sửa tham chiếu" maxlength="500" value="${escape(CongNoFormat.receiptNote(ctx.snapshot.receipts.find(item => item.pid === pid)?.reference).text)}">` : field === 'date' ? `<input class="saved-receipt-input" aria-label="Sửa ngày trả" value="${escape(receipt.textContent)}"><span class="cell-error receipt-date-error" role="status"></span>` :
           `<select class="saved-receipt-input" aria-label="Sửa hình thức">${methods.map(method => `<option${method === receipt.textContent ? ' selected' : ''}>${method}</option>`).join('')}</select>`;
         const input = receipt.querySelector('.saved-receipt-input'); input.focus();
@@ -385,13 +308,6 @@
           }
         }); return;
       }
-      if (event.target.closest('.confirm-void')) {
-        const row = event.target.closest('tr');
-        const reason = row.querySelector('input').value.trim();
-        if (!reason) { row.querySelector('.cell-error').textContent = 'Cần nhập lý do'; return; }
-        await submit('receiptVoid', { pid: row.dataset.pid, reason });
-      }
-      if (event.target.closest('.cancel-void')) event.target.closest('tr').remove();
     });
     // GIA-O-01 (A): như Sheet, đứng ở ô Đơn giá gõ một chữ số là mở ô với chữ số đó, thay giá cũ. Enter vẫn mở với giá đang có.
     // Chỉ ô Đơn giá (ô chuyến lưu bằng Enter/Tab; ô sổ gốc như mọi ô chữ). Ô chữ khác lưu khi rời ô nên không mở bằng phím gõ.
@@ -514,7 +430,7 @@
     });
     root.addEventListener('keydown', async event => {
       if (event.key !== 'Enter') return;
-      if (event.target.matches('td.editable,td.receipt,.info-edit,td.row-delete,small.receipt-ref')) { event.preventDefault(); event.target.click(); return; }
+      if (event.target.matches('td.editable,td.receipt,.info-edit,small.receipt-ref')) { event.preventDefault(); event.target.click(); return; }
       if (event.target.matches('.month-amount,.month-note')) {
         event.preventDefault();
         const row = event.target.closest('tr');
@@ -528,7 +444,6 @@
         }
         catch (error) { showNotice(error.message); }
       }
-      if (event.target.matches('.void-reason')) { event.preventDefault(); event.target.closest('tr').querySelector('.confirm-void').click(); }
     });
     // ---- Khóa / mở khóa tháng (SO-GON-04, H6): hỏi một câu ngay dưới nút; Thôi hoặc Esc không gửi lệnh ----
     // Dùng cho ổ khóa trên thanh tháng và các nút "Mở khóa tháng" của phần khác (giá Sheet, chuyến Sheet không còn).
@@ -674,21 +589,23 @@
       const td = event.target.closest('.route-cell .info-edit,table.trip-list td');
       if (td && stepRow(td, event.key === 'ArrowDown' ? 1 : -1)) event.preventDefault();
     });
-    // Esc đóng dòng hỏi trong bảng (hủy phiếu, xóa, chờ kiểm, chuyển tháng, điều chỉnh cả tháng; khóa tháng ở askLock) và trả
-    // tiêu điểm về ô/nút đã mở nó. preventDefault để cùng lần Esc này không đóng luôn khung Lịch sử.
+    // Esc đóng dòng hỏi trong bảng (hủy cấn trừ, chờ kiểm, chuyển tháng, điều chỉnh cả tháng, câu "tháng đang khóa" của chuyến
+    // Sheet không còn; khóa tháng ở askLock; xóa/hủy dòng là hộp giữa màn của so-khach-v7-row-ask-ui.js) và trả tiêu điểm về
+    // ô/nút đã mở nó. preventDefault để cùng lần Esc này không đóng luôn khung Lịch sử.
     root.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       const ask = event.target.closest?.('.move-ask,.review-prompt,.delete-prompt,.void-prompt,.month-adjustment-input');
       if (!ask) return;
       event.preventDefault();
       if (ask.matches('.move-ask')) { ask.querySelector('.move-no').click(); return; }
-      const { trip, kind, id, pid, month } = ask.dataset;
+      const { trip, pair, month } = ask.dataset;
       const back = ask.matches('.review-prompt') ? `.review-open[data-trip="${CSS.escape(trip)}"]`
-        : ask.matches('.delete-prompt') ? `td.row-delete[data-kind="${CSS.escape(kind)}"][data-id="${CSS.escape(id)}"]`
-          : ask.matches('.void-prompt') ? `td.receipt[data-pid="${CSS.escape(pid)}"]:not([data-field])`
+        : ask.matches('.offset-void-prompt') ? `.row-more[data-pair="${CSS.escape(pair)}"]`
+          : ask.matches('.delete-prompt,.void-prompt') ? null
             : `.add-month-adjustment[data-month="${CSS.escape(month)}"]`;
+      const before = ask.previousElementSibling;
       if (ask.matches('.review-prompt')) closeReview(); else ask.remove();
-      root.querySelector(back)?.focus();
+      (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
     Object.assign(ctx, { openInfoEdit, askLock, markOf, findMark, stepRow, focusMark, focusBack });
 };

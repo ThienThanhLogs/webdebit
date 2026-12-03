@@ -77,7 +77,7 @@ test('Màn 1280 trên Chrome Windows (thanh cuộn dọc 15px, khung nhìn 1265)
   const geo = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     money: [...document.querySelectorAll('.ledger-head col')].slice(-3).map(col => parseInt(col.style.width, 10)) }));
   assert.equal(geo.overflow, 0);
-  assert.deepEqual(geo.money, [136, 100, 120]);   // Đơn giá (136 cho số + nhãn "≠ bảng" một dòng, SO-GON-07), Khác, Thành tiền giữ khổ 1280 (SO-GON-06: không còn cột thu); Khác 82 từng làm tổng đậm dính mép
+  assert.deepEqual(geo.money, [136, 100, 160]);   // NUT-XOA-DONG-02: Thành tiền 160 chừa chỗ nút ⋯ cuối dòng   // Đơn giá (136 cho số + nhãn "≠ bảng" một dòng, SO-GON-07), Khác, Thành tiền giữ khổ 1280 (SO-GON-06: không còn cột thu); Khác 82 từng làm tổng đậm dính mép
 }, nineMonths));
 
 test('Bấm chip: sổ đổi sang tháng đó, cuộn tới ngay dưới phần dính, chip được tô; không gọi API', async () => withPage(async ({ page, world }) => {
@@ -99,14 +99,14 @@ test('Không sang tháng khác khi tháng đang xem có dòng hỏi; số tiền
   const key = MONTHS[8];
   const total = await page.locator('.head-item.total strong').textContent();
   const chip = page.locator(`.month-chip[data-month="${MONTHS[7]}"]`);
-  // Dòng hỏi "Xóa hẳn" đang mở trong tháng: sang tháng khác sẽ làm mất nó, nên chặn và báo.
-  await page.locator(`#thang-${key} td.row-delete[data-kind="trip"]`).first().focus();
-  await page.keyboard.press('Enter');
-  await page.locator(`#thang-${key} .delete-prompt`).waitFor();
+  // Dòng hỏi "Điều chỉnh cả tháng" đang mở trong tháng: sang tháng khác sẽ làm mất nó, nên chặn và báo. (Xóa dòng hỏi bằng hộp
+  // giữa màn, NUT-XOA-DONG-02: hộp chặn cả trang nên không bấm được chip.)
+  await page.locator(`.add-month-adjustment[data-month="${key}-01"]`).click();
+  await page.locator(`#thang-${key} .month-adjustment-input`).waitFor();
   await chip.click();
   assert.match(await page.locator('.live-notice').innerText(), /còn ô đang sửa hoặc câu hỏi chưa trả lời/);
   assert.equal(await page.locator(`#thang-${key} .month-body`).count(), 1);
-  await page.locator(`#thang-${key} .cancel-delete`).click();
+  await page.locator(`#thang-${key} .month-adjustment-input .month-amount`).press('Escape');
   await chip.click();
   await page.locator(`#thang-${MONTHS[7]} .month-body`).waitFor();
   assert.ok(await chip.evaluate(link => document.activeElement === link), 'tiêu điểm ở lại chip vừa bấm');

@@ -114,13 +114,15 @@ test('hai tab cùng trình duyệt chung một luồng SSE; tab giữ luồng �
 
 test('đang gõ dở thì không đọc lại; thôi gõ thì đọc, chữ không bị vẽ đè lúc đang gõ', async () => withPage(async ({ page, world }) => {
   await settled(page);
-  await page.locator('td.pay-act.receipt[data-pid="PH-001"]').click();   // thùng rác cuối dòng (NUT-XOA-DONG-01)
-  await page.locator('.void-reason').fill('ghi trùng');
+  // NUT-XOA-DONG-02: ⋯ cuối dòng phiếu → "Hủy phiếu…" mở hộp hỏi giữa màn có ô lý do.
+  await page.locator('.row-more[data-more="receipt:PH-001"]').click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Hủy phiếu…' }).click();
+  await page.locator('.row-ask-reason-input').fill('ghi trùng');
   const before = world.reads;
   await page.evaluate(() => window.__emitBooks([1]));
   await quiet(page, 2500);
   assert.equal(world.reads, before, 'đọc lại khi đang gõ lý do hủy');
-  assert.equal(await page.locator('.void-reason').inputValue(), 'ghi trùng');
+  assert.equal(await page.locator('.row-ask-reason-input').inputValue(), 'ghi trùng');
   const read = page.waitForResponse(ledgerRead);
   await page.keyboard.press('Escape');
   await read;

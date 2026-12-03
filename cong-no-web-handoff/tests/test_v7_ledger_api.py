@@ -189,6 +189,46 @@ class PriceApiTest(unittest.TestCase):
                 self.assertTrue(any(ord(char) > 127 for char in caught.exception.message))
 
 
+class DeleteRowsApiTest(unittest.TestCase):
+    """NUT-XOA-DONG-02: xóa nhiều dòng một lệnh và tính thử trước → sau."""
+    setUp = FeeApiTest.setUp
+    request = FeeApiTest.request
+
+    def test_routes_and_sql(self):
+        rows = [{"kind": "trip", "id": 3}, {"kind": "legacy", "id": 3}, {"kind": "adjustment", "id": 9}]
+        for path, function in (("/api/v7/rows/delete", "delete_rows"), ("/api/v7/rows/delete/preview", "preview_delete_rows")):
+            with self.subTest(path=path):
+                name, payload, _ = self.request(path, self.common | {"rows": rows})
+                self.assertEqual((name, payload["rows"], payload["expected_version"]), (function, rows, 0))
+                self.assertIn(f"SELECT sokhach.{function}(", api.SQL[function])
+                self.assertIn("(j->'rows')::jsonb", api.SQL[function])
+        receipt = [{"kind": "receipt", "pid": "PH-001"}]
+        name, payload, _ = self.request("/api/v7/rows/delete/preview", self.common | {"rows": receipt})
+        self.assertEqual((name, payload["rows"]), ("preview_delete_rows", receipt))
+
+    def test_boundaries(self):
+        bad_rows = ([], None, {"kind": "trip", "id": 1}, [{"kind": "trip", "id": 0}], [{"kind": "trip", "id": "1"}],
+                    [{"kind": "trip", "id": True}], [{"kind": "trip", "id": 1.5}], [{"kind": "receipt", "id": 1}],
+                    [{"kind": "trip", "id": 1}, {"kind": "trip", "id": 1}], [{"kind": "trip", "id": 1, "x": 1}],
+                    [{"kind": "trip", "id": n} for n in range(1, 52)])
+        for rows in bad_rows:
+            for path in ("/api/v7/rows/delete", "/api/v7/rows/delete/preview"):
+                with self.subTest(rows=rows, path=path), self.assertRaises(api.ApiError):
+                    api.validate(path, json.dumps(self.common | {"rows": rows}).encode())
+        # Phiếu chỉ ở xem trước, đúng một phiếu, có mã phiếu.
+        for rows in ([{"kind": "receipt", "pid": "PH-001"}], [{"kind": "receipt", "pid": "PH-001"}, {"kind": "trip", "id": 1}],
+                     [{"kind": "receipt", "pid": ""}], [{"kind": "receipt", "pid": 5}], [{"kind": "receipt", "pid": "P", "x": 1}]):
+            with self.subTest(rows=rows), self.assertRaises(api.ApiError):
+                api.validate("/api/v7/rows/delete", json.dumps(self.common | {"rows": rows}).encode())
+        for rows in ([{"kind": "receipt", "pid": "PH-001"}, {"kind": "trip", "id": 1}], [{"kind": "receipt", "pid": ""}],
+                     [{"kind": "receipt", "pid": 5}], [{"kind": "receipt", "pid": "P\x01"}]):
+            with self.subTest(rows=rows, path="preview"), self.assertRaises(api.ApiError):
+                api.validate("/api/v7/rows/delete/preview", json.dumps(self.common | {"rows": rows}).encode())
+        # Đủ 50 dòng thì nhận.
+        function, body = api.validate("/api/v7/rows/delete", json.dumps(self.common | {"rows": [{"kind": "trip", "id": n} for n in range(1, 51)]}).encode())
+        self.assertEqual((function, len(body["rows"])), ("delete_rows", 50))
+
+
 class FakePsql:
     def __init__(self):
         self.calls = []

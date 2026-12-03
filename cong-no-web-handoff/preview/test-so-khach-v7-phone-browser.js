@@ -79,7 +79,7 @@ test('điện thoại 390px: bấm hàng mở khung chi tiết, không mở ô s
   assert.equal(await page.locator('.ph-sheet button', { hasText: 'Duyệt' }).count(), 0);
   await page.locator('.ph-veil').click({ position: { x: 20, y: 20 } });
   assert.equal(await panel.isHidden(), true);
-  assert.equal(await page.locator('#app td input:not(.fee-pick), #app .delete-prompt, #app .review-prompt').count(), 0, 'không mở ô sửa hay hỏi xóa');
+  assert.equal(await page.locator('#app td input:not(.row-pick), #app .review-prompt, .row-ask-layer:not([hidden])').count(), 0, 'không mở ô sửa hay hỏi xóa');
   await settled(page);
   assert.deepEqual(world.requests, [], 'không gửi lệnh nào');
 }, allStates));

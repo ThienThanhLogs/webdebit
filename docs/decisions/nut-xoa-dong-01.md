@@ -36,12 +36,15 @@ lối "bấm STT để xóa" của [`NHAP-SHEET-01`](nhap-sheet-01.md).
 
 ## Trạng thái
 
+THAY BỞI [`NUT-XOA-DONG-02`](nut-xoa-dong-02.md) cùng ngày 3/12/2026 ở phần nút (1)–(5): thùng rác hiện khi rê chuột và hộp
+chèn dưới dòng thành nút ⋯ cuối dòng, ô tích đầu dòng và hộp giữa màn có số nợ trước → sau; "+ Tham chiếu" của dòng phiếu thu
+thành mục "Thêm tham chiếu" trong ⋯. Giữ: STT và số tiền không là nút, một kiểu hộp hỏi cho mọi xóa/hủy.
+
 ĐÃ CHỐT hướng 3/12/2026. ĐÃ TRIỂN KHAI: xem PR và lượt `Deploy hao`. ĐÃ KIỂM CHỨNG: test trình duyệt và ảnh chụp bản chạy dữ
 liệu giả ở 1280×720.
 
 CÒN MỞ:
 
-- Hộp hỏi chưa ghi số nợ trước → sau (có trong phác thảo người dùng xem). Số đúng cho tháng có VAT và dòng sổ gốc cần máy chủ
-  tính thử như bảng giá; đó là việc mới, chờ người dùng giao (đóng băng đã bỏ cùng ngày).
+- Hộp hỏi chưa ghi số nợ trước → sau: làm ở [`NUT-XOA-DONG-02`](nut-xoa-dong-02.md).
 - Trang mẫu `so-khach-v7.html` (bản fixture, không chạy trên `hao`) vẫn lối cũ.
 - Người dùng thật chưa đi lại luồng xóa/hủy trên bản mới.

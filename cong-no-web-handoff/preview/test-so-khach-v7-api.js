@@ -242,13 +242,13 @@ test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền, gh
   const block = key => blocks[key];
   assert.doesNotMatch(block('2026-08'), /data-pid="PH-/);
   assert.match(block('2026-09'), /<span class="alloc-label">Trừ nợ<\/span> <span class="alloc-lines"><span class="alloc-line"><span>T8\/2026<\/span><\/span><\/span><\/small>/);
-  // Số tiền chỉ để đọc; nút hủy (thùng rác) ở ô cuối cùng hàng mang mã phiếu (sửa nút ẩn 3/12/2026).
-  assert.match(block('2026-09'), /<span class="receipt-sum">30<\/span>(?:(?!<tr).)*<td class="pay pay-act receipt" data-pid="PH-001"/);
+  // Số tiền chỉ để đọc; việc với phiếu (hủy, tham chiếu, ảnh) ở nút ⋯ cột cuối cùng hàng (NUT-XOA-DONG-02).
+  assert.match(block('2026-09'), /<span class="receipt-sum">30<\/span>(?:(?!<tr).)*<td class="pay pay-act"><button type="button" class="row-more" data-more="receipt:PH-001"/);
   assert.doesNotMatch(block('2026-09'), /PH-002/);
   assert.match(block('2026-10'), /<span>T8\/2026<\/span> <span class="alloc-sum">70<\/span><\/span> <span class="alloc-line"><span>T9\/2026<\/span> <span class="alloc-sum">30<\/span>/);
-  assert.match(block('2026-10'), /<span class="receipt-sum">100<\/span>(?:(?!<tr).)*<td class="pay pay-act receipt" data-pid="PH-002"/);
+  assert.match(block('2026-10'), /<span class="receipt-sum">100<\/span>(?:(?!<tr).)*<td class="pay pay-act"><button type="button" class="row-more" data-more="receipt:PH-002"/);
   // Phiếu trừ đúng nợ tháng của mình: không ghi thêm chữ.
-  assert.match(block('2026-10'), /<span class="receipt-sum">5<\/span>(?:(?!<tr).)*<td class="pay pay-act receipt" data-pid="PH-003"/);
+  assert.match(block('2026-10'), /<span class="receipt-sum">5<\/span>(?:(?!<tr).)*<td class="pay pay-act"><button type="button" class="row-more" data-more="receipt:PH-003"/);
   assert.match(block('2026-10'), /<button type="button" class="image-clip none" data-pid="PH-003"[^>]*>📎<\/button>/);
   // SO-GON-05: thanh tháng có dòng tóm tắt Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng, số nguyên từ GET.
   // SO-GON-06: phiếu thu là khối đầu tháng; dòng Tổng tháng chỉ còn phụ phí và Thành tiền (Đã thu ở dòng tóm tắt).
@@ -376,7 +376,7 @@ test('locked month: only the text cells open (KHOA-CHU-01); money, date, contain
   const fields = [...block.matchAll(/data-kind="trip" data-id="1" data-field="(\w+)"/g)].map(match => match[1]);
   assert.deepEqual(fields.sort(), ['carrier', 'destination', 'origin']);   // shipper ẩn cột khi sổ không có dữ liệu shipper
   assert.doesNotMatch(block, /data-kind="trip"[^>]*data-field="(container|event_date)"/);
-  assert.doesNotMatch(block, /class="row-delete" data-kind="trip"/);
+  assert.doesNotMatch(block, /class="row-pick"|data-more="trip:1"/);   // tháng khóa: không ô tích; chuyến này không có ⋯ (NUT-XOA-DONG-02)
   assert.doesNotMatch(block, /receipt-amount|receipt-date/);
   assert.match(block, /class="add-month-adjustment"[^>]*disabled/);
   assert.match(root.innerHTML, /<button type="button" class="entry-open" >\+ Ghi phiếu thu<\/button>/);

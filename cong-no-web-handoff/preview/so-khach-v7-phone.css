@@ -127,6 +127,10 @@
   #the-so .pay-list tr.pay-row>td:not(.pay-start):not(.num){order:4;color:#52514e;font-size:14px}
   #the-so .pay-list tr.pay-row>td.pay-allocation{flex-basis:100%}
   #the-so .pay-list tr.pay-row>td:empty{display:none}
+  /* Nút ⋯ (NUT-XOA-DONG-02): ở màn rộng đặt tuyệt đối giữa ô; hàng flex ở đây làm ô co về 0, nên ⋯ nằm trong dòng, cuối dòng
+     đầu cạnh số tiền. */
+  #the-so .pay-list tr.pay-row>td.pay.pay-act{order:2;display:flex;align-items:center;min-height:32px;padding:0}
+  #the-so .pay-list tr.pay-row>td.pay-act>.row-more{position:static;transform:none}
   #the-so .pay-list .receipt-sum{font-size:16px;font-weight:700}
   #the-so .pay-list tr.void-summary,#the-so .pay-list tr.void-trace{display:block}
   #the-so .pay-list tr.void-summary>td,#the-so .pay-list tr.void-trace>td{display:block;height:auto;padding:6px 0}

@@ -127,8 +127,22 @@ test('Esc đóng mọi dòng hỏi trong bảng, không gửi lệnh, tiêu đi�
     assert.equal(await page.locator(prompt).count(), 0, prompt);
     assert.equal(await page.evaluate(selector => document.activeElement.matches(selector), opener), true, `${prompt}: ${await focused(page)}`);
   };
-  const stt13 = 'td.row-delete[data-kind="trip"][data-id="13"]';
-  await esc(stt13, '.delete-prompt');
+  // NUT-XOA-DONG-02: ⋯ → Enter mở danh sách việc, End tới mục xóa/hủy (mục cuối), Enter mở hộp hỏi giữa màn; Esc đóng hộp,
+  // tiêu điểm về ⋯ của dòng.
+  const escAsk = async key => {
+    const more = `.row-more[data-more="${key}"]`;
+    await page.locator(more).focus();
+    await page.keyboard.press('Enter');
+    await page.locator('.row-menu .row-menu-item').first().waitFor();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.locator('.row-ask .row-ask-no').waitFor();
+    await page.waitForFunction(() => document.activeElement?.closest('.row-ask'));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.row-ask-layer').isVisible(), false, key);
+    assert.equal(await page.evaluate(selector => document.activeElement.matches(selector), more), true, `${key}: ${await focused(page)}`);
+  };
+  await escAsk('trip:13');
   await esc('.review-open[data-trip="14"]', '.review-prompt');
   assert.equal(await page.locator('.review-open[data-trip="14"]').getAttribute('aria-expanded'), 'false');
   await tripCell(page, 'event_date', 13).click();
@@ -139,18 +153,18 @@ test('Esc đóng mọi dòng hỏi trong bảng, không gửi lệnh, tiêu đi�
   assert.equal(await page.locator('.move-ask').count(), 0);
   assert.equal(await focused(page), 'trip-13:4:event_date');
   assert.equal(await tripCell(page, 'event_date', 13).innerText(), '20/09/2026');
-  await esc('td.receipt[data-pid="PH-001"]:not([data-field])', '.void-prompt');
+  await escAsk('receipt:PH-001');
   await esc('.add-month-adjustment[data-month="2026-09-01"]', '.month-adjustment-input');
   await esc('.month-lock[data-month="2026-09-01"]', '.lock-ask');
   await settled(page);
-  assert.deepEqual(posts(world), []);
+  assert.deepEqual(posts(world).filter(([path]) => !path.endsWith('/preview')), []);   // tính thử của hộp hỏi không ghi gì
 
   if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
   await page.locator('.history-toggle').click();
   const panel = page.locator('#history-panel');
   await panel.waitFor();
-  await esc(stt13, '.delete-prompt');
-  assert.equal(await panel.isVisible(), true, 'Esc của dòng hỏi không đóng Lịch sử');
+  await escAsk('trip:13');
+  assert.equal(await panel.isVisible(), true, 'Esc của hộp hỏi không đóng Lịch sử');
   await page.keyboard.press('Escape');
   await panel.waitFor({ state: 'hidden' });
   assert.equal(await focused(page), 'BUTTON.history-toggle');

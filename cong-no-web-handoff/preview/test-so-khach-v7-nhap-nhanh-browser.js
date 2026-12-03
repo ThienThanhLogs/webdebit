@@ -4,7 +4,7 @@ const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const { withPage, tripCell, posts, settled } = require('./so-khach-v7-browser-world');
 
-const WRITES = /\/api\/v7\/(trips\/(info|price|delete)|legacy\/(edit|delete))$/;
+const WRITES = /\/api\/v7\/(trips\/(info|price|delete)|legacy\/(edit|delete)|rows\/delete)$/;   // rows/delete/preview không ghi
 // CHO-GHI-01: giữ mọi lệnh ghi tới khi test gọi hàm trả về. Trước đây là chậm cố định 400 ms: máy bận gõ ba ô lâu hơn thế thì
 // lệnh đầu đã xong và sổ đọc lại trước khi ô sau vào hàng đợi, test đỏ dù trang đúng.
 async function hold(page) {
@@ -54,13 +54,18 @@ test('gõ ba ô liên tiếp: cả ba hiện ngay, lệnh đi lần lượt vớ
 
 test('xóa dòng: dòng biến mất ngay, lệnh xóa ghi nền một lần', async () => withPage(async ({ page, world }) => {
   const release = await hold(page);
-  await page.locator('td.row-delete[data-kind="trip"][data-id="11"]').click();
-  await page.locator('.delete-prompt .confirm-delete').click();
-  assert.equal(await page.locator('tr[data-row="trip-11"], .delete-prompt').count(), 0, 'mất ngay, chưa chờ máy chủ');
+  // NUT-XOA-DONG-02: ⋯ → Xóa chuyến… → hộp hỏi (số tính thử đi thẳng, không vào hàng đợi) → Xóa chuyến: hộp đóng, dòng mất ngay.
+  await page.locator('.row-more[data-more="trip:11"]').click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
+  await page.locator('.row-ask .row-ask-month').waitFor();
+  await page.locator('.row-ask .row-ask-yes').click();
+  assert.equal(await page.locator('tr[data-row="trip-11"]').count(), 0, 'mất ngay, chưa chờ máy chủ');
+  assert.equal(await page.locator('.row-ask-layer').isVisible(), false);
   release();
   await settled(page);
   assert.equal(await page.locator('tr[data-row="trip-11"]').count(), 0);
-  assert.deepEqual(writes(world).map(([path, body]) => [path, body.trip_id]), [['/api/v7/trips/delete', 11]]);
+  assert.deepEqual(writes(world).map(([path, body]) => [path, body.rows]),
+    [['/api/v7/rows/delete', [{ kind: 'trip', id: 11 }]]]);
 }));
 
 test('lệnh thứ hai bị từ chối: ô đó và ô gõ sau về số cũ, tin báo nói ô nào chưa lưu và bao nhiêu ô sau đó', async () => withPage(async ({ page, world }) => {

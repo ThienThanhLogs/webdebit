@@ -2666,6 +2666,31 @@ Máy canh thêm mục "lưới an toàn": bốn phép kiểm chỉ đọc trên 
    Lệnh in các mục được chấp nhận rồi lấy mốc mới. **Sau mỗi migration hay loader đổi dữ liệu sổ hoặc Lịch sử mà không qua lệnh:** ngay sau đợt nâng chạy `--dry-run`, danh sách phải đúng phạm vi migration, rồi `--accept`. Lượt máy canh lỡ chạy trước thì có một email; chấp nhận xong lượt kế báo ổn lại.
 6. **Tắt:** xóa drop-in rồi `daemon-reload`: kiểm 3, 4 nghỉ, kiểm 1, 2 vẫn chạy. Gỡ hẳn mục: quay release. Gỡ hàm: `DROP FUNCTION sokhach.get_safety_net(jsonb), sokhach._safety_fingerprints(), sokhach._safety_events(bigint,interval);` (không gì phụ thuộc, không đụng dữ liệu); `/var/lib/v7-watchdog` xóa được.
 
+## Xóa nhiều dòng và số nợ trước → sau (NUT-XOA-DONG-02) — nâng DB đang có
+
+Người dùng chốt phương án C cho việc xóa/hủy dòng ở Sổ khách (chat 3/12/2026, sửa lỗi UX trong đóng băng `DONG-BANG-01`).
+Migration `cong-no-web-handoff/tools/migrations/2026-12-03-v7-xoa-nhieu-dong.sql` chỉ thêm hai hàm, cấp cho `sokhach_app`:
+`delete_rows(bigint,bigint,text,jsonb)` xóa 1–50 dòng (chuyến web, dòng sổ gốc, điều chỉnh cả tháng) trong một giao dịch bằng
+chính `delete_trip`, `delete_legacy_trip`, `delete_month_adjustment` (khóa con `<khóa>#<thứ tự>`), và
+`preview_delete_rows(bigint,bigint,text,jsonb)` chạy lệnh đó (hoặc hủy một phiếu) rồi hoàn tác để trả số tháng trước → sau.
+Không đổi bảng, view, dữ liệu, hàm có sẵn; không tăng `schema_level`. Chạy lại được. [Spec](../specs/v7-xoa-dong-c.md).
+
+Thứ tự với release: chạy migration trước. Release mới trên DB chưa có hàm: hộp hỏi không ra số nợ và lệnh xóa lỗi; bảng băm
+hàm của release mới bắt DB thiếu hàm. Release cũ trên DB mới: như cũ (không gọi hàm mới).
+
+1. **Bản sao trước:** dump `webdebit_v7`, restore vào DB thử (thu `CONNECT` của PUBLIC); áp migration hai lượt; với một sổ thử
+   có tháng mở: `preview_delete_rows` không đổi `version`, số sự kiện, khóa idempotency, `get_ledger`; dấu vân tiền trước/sau
+   trùng; rollback rồi áp lại; `v7_post_deploy_check.sql` với bảng băm của release mới đạt. Không gọi `delete_rows` trên
+   bản sao của sổ thật ngoài DB thử.
+2. **DB thật:** chỉ thêm hàm, không cần dừng ghi; dump kèm hash ngay trước, áp với `ON_ERROR_STOP`, so dấu vân tiền
+   trước/sau (phải trùng), checker. Không gọi thử `delete_rows` trên DB thật.
+3. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`. Sau khi API chạy lại: mở
+   một sổ, bấm ⋯ của một chuyến → "Xóa chuyến…": hộp ra số trước → sau, rồi "Thôi" (không xóa).
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-03-v7-xoa-nhieu-dong.rollback.sql` (bỏ hai hàm; các dòng đã xóa bằng `delete_rows` là sự kiện của lệnh xóa
+một dòng như cũ); lùi DB thì lùi code cùng lúc.
+
 ## Dấu dữ liệu theo từng sổ (HIEU-NANG-03) — nâng DB đang có (ĐÃ CHẠY trên hao 2/12/2026, [nhật ký](deploys/2026-12-02-dau-theo-so.md))
 
 Đo trên `hao` 1/12/2026: một lệnh ghi ở bất kỳ sổ nào làm bộ nhớ đọc của API bỏ mọi sổ, nên lượt mở sổ lớn kế tiếp tính lại

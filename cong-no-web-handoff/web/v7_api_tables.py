@@ -91,6 +91,10 @@ ROUTES = {
     # BANG-GIA-05: xem trước lệnh lưu; cùng thân lệnh, server chạy save_price_table rồi hoàn tác, không ghi gì.
     "/api/v7/price-table/preview": ("preview_price_table", {"price_table"}),
     "/api/v7/price-table/apply": ("apply_price_table", {"trip_ids"}),
+    # NUT-XOA-DONG-02: xóa nhiều dòng (chuyến web, dòng sổ gốc, điều chỉnh cả tháng) một lệnh, tất cả hoặc không; xem trước
+    # chạy lệnh đó (hoặc hủy một phiếu) rồi hoàn tác, trả số tháng trước → sau, không ghi gì.
+    "/api/v7/rows/delete": ("delete_rows", {"rows"}),
+    "/api/v7/rows/delete/preview": ("preview_delete_rows", {"rows"}),
 }
 COMMON = {"customer_id", "expected_version", "idempotency_key"}
 TRIP_FIELDS = {"date", "booking", "container", "carrier", "shipper", "from", "to", "note", "src", "unitPriceVnd", "otherFeeVnd", "fees"}
@@ -323,6 +327,8 @@ ARGUMENTS = {
     "save_price_table": ("price_table",),
     "preview_price_table": ("price_table",),
     "apply_price_table": ("trip_ids",),
+    "delete_rows": ("rows",),
+    "preview_delete_rows": ("rows",),
 }
 CAST = {"command_keys": "jsonb", "debt_month": "date", "month": "date", "date": "date", "trip_id": "bigint",
         "legacy_row_id": "bigint", "adjustment_id": "bigint",
@@ -331,7 +337,7 @@ CAST = {"command_keys": "jsonb", "debt_month": "date", "month": "date", "date": 
         "unit_price_vnd": "bigint", "other_fee_vnd": "bigint", "new_amount_vnd": "bigint",
         "amount_vnd": "bigint", "new_value_vnd": "bigint", "trips": "jsonb", "locked": "boolean",
         "targets": "jsonb", "target": "jsonb", "fee_type_id": "bigint", "fee_line_id": "bigint", "fee_type_ids": "jsonb", "active": "boolean",
-        "image_id": "bigint", "price_table": "jsonb", "trip_ids": "jsonb",
+        "image_id": "bigint", "price_table": "jsonb", "trip_ids": "jsonb", "rows": "jsonb",
         "expected_line_ids": "jsonb", "lines": "jsonb", "source": "jsonb", "confirm_typed": "boolean"}
 for _name, _fields in ARGUMENTS.items():
     _args = ["(j->>'customer_id')::bigint", "(j->>'expected_version')::bigint", "j->>'idempotency_key'"]

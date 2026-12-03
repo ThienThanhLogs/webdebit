@@ -55,8 +55,8 @@
     // Cột phụ phí đủ cho tổng in đậm cỡ "117.000.000" cộng đệm hai bên; cột riêng chưa có khoản nào trong sổ chỉ cần chỗ cho
     // tên loại (xuống hai dòng) và dấu "–" (COT-PHU-PHI-01). Thiếu chỗ thì Tuyến và Shipper nhường, hai cột đó có "…".
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
-    // Cột STT 56px: khi rê chuột/đứng ở dòng, ô hiện ô chọn phụ phí và thùng rác cạnh nhau (sửa nút ẩn 3/12/2026).
-    wide = [56, 116, 88, ...(shipper ? [90] : []), 92, 150, 136, ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 120];
+    // NUT-XOA-DONG-02: cột STT có ô tích trước số thứ tự; cột Thành tiền chừa lề phải cho nút ⋯ cuối dòng (36px + đệm).
+    wide = [60, 116, 88, ...(shipper ? [90] : []), 92, 150, 136, ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 160];
     const route = labels.indexOf('Tuyến');
     const spare = Math.floor(fitWidth) - 28 - wide.reduce((sum, value) => sum + value, 0);
     const extra = Math.max(0, spare);
@@ -583,6 +583,7 @@
       ctx.entryAfterRender();
       monthsAfterRender();
       locAfterRender(data);
+      ctx.rowActAfterRender?.();
       ctx.feeAfterRender?.();
       ctx.phoneAfterRender?.();
       // SO-GON-05: cột chữ lấy phần bề ngang dư theo bề ngang thật của vùng sổ; lần đầu hoặc vừa đổi cỡ thì tính lại cột.
@@ -678,19 +679,10 @@
     // Dòng hỏi/chi tiết chèn sau một hàng trải hết bảng chứa hàng đó (bảng chuyến, danh sách phiếu thu 3 cột, cả sổ).
     const spanOf = row => (typeof row?.closest === 'function' && row.closest('table')?.querySelector(':scope > colgroup')?.children.length)
       || labels.length;
-    // Nút xóa/hủy của một dòng (sửa nút ẩn 3/12/2026): thùng rác hiện khi rê chuột hoặc đứng ở dòng, màn cảm ứng luôn hiện
-    // (CSS .row-del-mark). Số tiền và STT không còn là nút xóa.
-    const deleteMark = '<span class="row-del-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>';
-    // Hộp hỏi trước khi xóa/hủy, một kiểu cho mọi dòng: việc + đối tượng in đậm, chi tiết, hệ quả, ô lý do nếu cần, rồi "Thôi"
-    // (an toàn, đứng trước) và nút làm màu đỏ. Các phần truyền vào là HTML đã thoát.
-    const askBox = ({ head, note = '', field = '', cancel, confirm, yes, error }) => `<div class="void-box">`
-      + `<div class="void-head">${head}</div>${note ? `<p class="void-note">${note}</p>` : ''}${field}`
-      + `<div class="void-actions"><button type="button" class="${cancel}">Thôi</button><button type="button" class="${confirm}">${yes}</button></div>`
-      + `<span class="cell-error ${error}" role="alert"></span></div>`;
     // Hợp đồng ctx (trường, ai ghi, ai đọc, thứ tự cài các phần): so-khach-v7-ctx.js. install() cài các phần đã đăng ký vào
     // window.SoKhachV7LiveParts theo thứ tự trong hợp đồng — cũng là thứ tự trình nghe sự kiện trên #app — rồi mới tới
     // trình nghe của lõi bên dưới; phần đọc trường chưa có hoặc ghi trường không khai thì dừng ngay.
-    const ctx = { root, model, api, live, customerId, escape, fmt, cell, num, empty, spanOf, deleteMark, askBox, dateText, sheetDay, dateInput, monthKey, monthLabel,
+    const ctx = { root, model, api, live, customerId, escape, fmt, cell, num, empty, spanOf, dateText, sheetDay, dateInput, monthKey, monthLabel,
       liveOpenMonth, methods, fieldNames, moved, ghosts, sheetFieldLabel, resolvableSheetFields, moneyText, referenceFields,
       showNotice, renderSnapshot, redraw, redrawWhenFree, submit, columns, feeTypeName,
       get feeTypes() { return feeTypes; }, set feeTypes(value) { feeTypes = value; },

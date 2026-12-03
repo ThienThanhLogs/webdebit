@@ -417,13 +417,8 @@
         row.nextElementSibling.querySelector('.sheet-removed-unlock').focus();
         return;
       }
-      const amount = item.status !== 'confirmed' ? 'chưa tính vào số dư'
-        : item.amount_vnd == null ? 'chưa có giá' : `thành tiền ${escape(ctx.fmt(item.amount_vnd))}`;
-      // Dòng hỏi cùng kiểu hộp xóa dòng (ctx.askBox): nút Xóa hẳn/Thôi do so-khach-v7-edit-ui.js xử lý (lệnh tripDelete).
-      row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt" data-kind="trip" data-id="${escape(item.trip_id)}"><td colspan="${spanOf(row)}">`
-        + ctx.askBox({ head: `Sheet không còn dòng này. <b>Xóa hẳn ${what}, ${amount})</b> trên web?`, note: 'Lịch sử ghi người xóa.',
-          cancel: 'cancel-delete', confirm: 'confirm-delete', yes: 'Xóa hẳn', error: 'delete-error' }) + '</td></tr>');
-      row.nextElementSibling.querySelector('.cancel-delete').focus();
+      // Cùng hộp hỏi giữa màn với xóa dòng (NUT-XOA-DONG-02): số nợ trước → sau, rồi lệnh xóa nhiều dòng với một dòng.
+      ctx.askRows({ rows: [`trip:${item.trip_id}`] }, { back: `.sheet-removed-delete[data-trip="${CSS.escape(String(item.trip_id))}"]` });
     }));
     // ---- Chuyến bộ chờ chọn sổ (WEB-CHINH-01): tab Sheet ghi container ở nhiều dòng/sổ hay lệch ngày nên máy không tự đưa vào.
     // Hiện ở sổ ứng viên đầu (server chọn), cùng lệnh với Việc cần làm (`/api/v7/sheet/road/assign`), để login người nhập cũng làm được.

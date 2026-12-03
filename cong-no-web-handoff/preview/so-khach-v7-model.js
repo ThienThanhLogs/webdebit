@@ -250,6 +250,13 @@ const SoKhachV7Model = (() => {
     } catch { return null; }
   }
 
+  // NUT-XOA-DONG-02: tổng số tiền các dòng đang tích, chỉ để hiện trên thanh việc làm ("cộng X đ"). Chuỗi VND có dấu;
+  // dòng chưa có số (null, "chưa có giá") bỏ qua. null khi không dòng nào có số.
+  function sumVnd(values) {
+    const known = values.filter(value => typeof value === "string" && /^-?\d+$/.test(value));
+    return known.length ? known.reduce((sum, value) => sum + vnd(value, true), 0n) : null;
+  }
+
   // Total of server adjustment rows (digit strings, signed) shown as one line per month; null when none.
   function sumAdjustments(rows) {
     if (!rows.length) return null;
@@ -1335,7 +1342,7 @@ const SoKhachV7Model = (() => {
   // Không đổi bản gốc; lệnh có thể đổi tiền (đơn giá, phụ phí, ô *_vnd) thì dòng mang `saving: true` (ô Thành tiền hiện "…");
   // sửa chữ, ngày thì không. Không tính tiền: Thành tiền, số tổng tháng
   // và còn nợ giữ nguyên số máy chủ tới lần đọc lại. Lệnh không vá được (không thấy dòng, loại lệnh khác) thì trả null.
-  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "feeSet", "feeVoid"];
+  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "rowsDelete", "feeSet", "feeVoid"];
   function patchLedger(ledger, action, fields) {
     if (!ledger || !QUICK_ACTIONS.includes(action)) return null;
     const copy = { ...ledger, trips: [...(ledger.trips ?? [])], legacy_rows: [...(ledger.legacy_rows ?? [])] };
@@ -1366,6 +1373,19 @@ const SoKhachV7Model = (() => {
     else if (action === "legacyEdit") done = editLegacy(fields.legacy_row_id, { [fields.field]: fields.value });
     else if (action === "tripDelete") { done = tripAt(fields.trip_id) >= 0; copy.trips = copy.trips.filter(row => !same(row.id, fields.trip_id)); }
     else if (action === "legacyDelete") { done = legacyAt(fields.legacy_row_id) >= 0; copy.legacy_rows = copy.legacy_rows.filter(row => !same(row.id, fields.legacy_row_id)); }
+    // NUT-XOA-DONG-02: xóa cả lô (rowsDelete, {rows: [{kind, id}]}) — mọi dòng của lệnh mất cùng lúc; thiếu một dòng thì không vá
+    // (máy chủ sẽ từ chối cả lô, sổ đọc lại).
+    else if (action === "rowsDelete") {
+      const rows = fields?.rows ?? [];
+      const ids = kind => new Set(rows.filter(row => row.kind === kind).map(row => String(row.id)));
+      const trips = ids("trip"), legacy = ids("legacy"), adjustments = ids("adjustment");
+      const has = { trip: id => tripAt(id) >= 0, legacy: id => legacyAt(id) >= 0,
+        adjustment: id => (ledger.adjustments ?? []).some(row => same(row.id, id)) };
+      done = rows.length > 0 && rows.every(row => has[row.kind]?.(row.id) === true);
+      copy.trips = copy.trips.filter(row => !trips.has(String(row.id)));
+      copy.legacy_rows = copy.legacy_rows.filter(row => !legacy.has(String(row.id)));
+      copy.adjustments = (ledger.adjustments ?? []).filter(row => !adjustments.has(String(row.id)));
+    }
     else if (action === "feeSet") {
       const target = fields.target ?? {};
       if (target.trip_id != null) {
@@ -1386,7 +1406,7 @@ const SoKhachV7Model = (() => {
     return done ? copy : null;
   }
 
-  return { patchLedger, QUICK_ACTIONS, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
+  return { patchLedger, QUICK_ACTIONS, tripAmount, amountWith, parsePastedTrips, tripKey, sameTrip, classifyPastedTrips, parseVnd, MONEY_INPUT_HELP, readMoneyInput, sumVnd, priceDoubt, priceDoubtText, PRICE_LOW, PRICE_HIGH, receiptDoubt, receiptDoubtText, RECEIPT_LOW, nearReceipt, RECEIPT_DUPLICATE_DAYS, feeDoubt, FEE_LOW, FEE_HIGH, parsePricePaste, planPricePaste, parseFeePaste, planFeePaste, bookingHint, parsePositiveVnd, formatVnd, formatOutstanding, monthChain, outstandingByMonth, planReceipt, planReallocation,
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, monthSeries, creditOf, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,

@@ -95,7 +95,7 @@ test('không mở khi: Esc trả lại, chữ cái, phím Ctrl, ô chỉ đọc 
   await price(page, 13).focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('5');
-  assert.equal(await page.locator('tr[data-row="trip-14"] input').count(), 0);
+  assert.equal(await page.locator('tr[data-row="trip-14"] input:not(.row-pick)').count(), 0);   // ô tích cột STT không tính
   await settled(page);
   assert.equal(pricePosts(world).length, 0);
 }, moreTrips));

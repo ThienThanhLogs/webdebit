@@ -28,14 +28,14 @@ test('Cảnh báo Sheet, ba cột phí và số dư lớn: hành động không 
   await page.locator('.sheet-removed-next').click();
   assert.equal(await page.locator('.sheet-removed-delete').first().evaluate(node => node === document.activeElement), true);
   await page.locator('.sheet-removed-delete').first().click();
-  assert.equal(await page.locator('.delete-prompt .confirm-delete').count(), 1);
-  await page.locator('.delete-prompt .cancel-delete').click();
+  // NUT-XOA-DONG-02: "Xóa trên web" mở hộp hỏi giữa màn (có số nợ trước → sau); Thôi đóng, không ghi gì.
+  await page.locator('.row-ask .row-ask-yes').waitFor();
+  await page.locator('.row-ask .row-ask-no').click();
   await page.locator('.sheet-removed-keep').first().click();
   await page.waitForFunction(() => document.querySelectorAll('.sheet-removed-notice').length === 5);
   await settled(page);
-  assert.equal(world.requests.length, 1);
-  await settled(page);
-  assert.equal(world.requests[0].path, '/api/v7/sheet/tasks/keep');
+  const writes = world.requests.filter(item => !item.path.endsWith('/preview'));   // tính thử của hộp hỏi không ghi gì
+  assert.deepEqual(writes.map(item => item.path), ['/api/v7/sheet/tasks/keep']);
 }, world => {
   handoff(world);
   world.feeColumns = [1, 2, 3];

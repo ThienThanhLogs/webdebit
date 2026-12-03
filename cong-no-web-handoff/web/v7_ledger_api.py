@@ -585,7 +585,7 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
             result = runner.run(function, payload, actor)
         finally:
             READS.forget_stamp()
-    if method == "POST" and function != "preview_price_table":   # xem trước không ghi gì
+    if method == "POST" and function not in ("preview_price_table", "preview_delete_rows"):   # xem trước không ghi gì
         touch_inbox(raw)
         WARMER.poke()
         BOOKS.poke()

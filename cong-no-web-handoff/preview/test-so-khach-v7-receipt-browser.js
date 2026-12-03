@@ -68,7 +68,7 @@ test('Phiếu thu Sheet cần xem: không ngày, ngày tương lai, web đã xó
   assert.match(text, /Sheet đã sửa phiếu thu tháng 9\/2026: web còn khoản thu sổ gốc 48\.000\.000 đ không thấy trên Sheet\./);
   await shot('thu-sheet-3-can-xem');
   await panel.locator('.receipt-goto').click();
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.id), '31');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.more), 'legacy:31');   // nút ⋯ của khoản cũ (NUT-XOA-DONG-02)
   await settled(page);
   assert.equal(world.requests.length, 0);
 }, world => {

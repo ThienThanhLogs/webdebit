@@ -236,11 +236,13 @@ test('Hủy phiếu vừa ghi: mở dòng hủy có lý do điền sẵn; lý do
   await fill(page, today, '3000');
   await drawer(page).locator('.receipt-save').click();
   await page.locator('.saved-strip .saved-void').click();
-  const reason = page.locator('.void-prompt[data-pid="PH-001"] .void-reason');
+  // NUT-XOA-DONG-02: cùng hộp hỏi giữa màn như ⋯ → "Hủy phiếu…", lý do điền sẵn; nút đỏ bấm được khi đã có số tính thử.
+  const reason = page.locator('.row-ask[aria-labelledby] .row-ask-reason-input');
   assert.equal(await reason.inputValue(), 'Ghi nhầm, hủy ngay sau khi ghi');
+  await page.locator('.row-ask .row-ask-month').waitFor();
   await reason.fill('');
   await reason.press('Enter');
-  assert.equal(await page.locator('.void-prompt .cell-error').innerText(), 'Cần nhập lý do');
+  assert.equal(await page.locator('.row-ask .row-ask-reason-error').innerText(), 'Cần nhập lý do hủy.');
   await settled(page);
   assert.equal(posts(world).some(([path]) => path === '/api/v7/receipts/void'), false);
   await reason.fill('Ghi nhầm, hủy ngay sau khi ghi');

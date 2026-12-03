@@ -3,8 +3,8 @@
   /* Token cùng tên, cùng giá trị với cong-no-theme.css (trang này chưa nạp file đó, SK-N13): dùng dần khi đụng tới. */
   --surface:#fff;--line:#d7dce3;--line-soft:#e9ecf0;--ink:#1a1a19;--ink-2:#52514e;--accent-ink:#1c5cab;--accent-soft:#eaf2fc;
   --warning-soft:#fdf3e1;--radius:10px;
-  /* Nút xóa/hủy dòng và vạch dòng đang rê (3/12/2026). */
-  --accent:#2a78d6;--critical:#c8322f;--critical-soft:#fdecea;
+  /* Việc làm với dòng (NUT-XOA-DONG-02): nút đỏ, nền đỏ nhạt, đỏ đậm khi rê; bóng của danh sách việc và hộp; nền mờ sau hộp. */
+  --accent:#2a78d6;--critical:#c8322f;--critical-soft:#fdecea;--critical-ink:#a3221f;--shadow-pop:#1f293733;--scrim:#0d1b2a59;
   /* Nền hàng tiêu đề và dòng Tổng tháng của bảng chuyến (--head của cong-no-theme.css, ở đây --head là chiều cao); viền cột ghim phải. */
   --col-head:#f3f5f8;--pin-line:#c9d3de;
   /* Nền tô vàng của dòng ?loc= (so-khach-v7.css .loc-hit) và của chuyến mới chờ duyệt: mục tương ứng trên thanh việc cùng màu. */
@@ -65,7 +65,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-head .entry-open{margin-left:auto;height:36px;min-height:36px;padding:0 16px;border:0;border-radius:8px;background:var(--accent-ink);color:#fff;font-size:14px;font-weight:700;white-space:nowrap}
 .pay-block .pay-list{width:100%;border:0;table-layout:fixed}.pay-list td{height:32px;min-height:32px;padding:4px 10px 4px 0;border:0;border-top:1px solid var(--line-soft)!important;background:#fff!important;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pay-list .receipt-sum{font-size:14px;font-weight:400}.pay-list .receipt-ref,.pay-list .receipt-allocation{font-size:14px;font-weight:400;color:var(--ink-2);display:inline}.pay-list .receipt-allocation{font-size:13px}
-.pay-list td:last-child{padding-right:0}.pay-list .receipt>.image-clip{display:none}.pay-list .receipt:hover>.image-clip,.pay-list .receipt:focus-within>.image-clip{display:inline-flex}.pay-list .receipt-ref.empty{visibility:hidden}.pay-list tr:hover .receipt-ref.empty,.pay-list .receipt-ref.empty:focus{visibility:visible}
+.pay-list td:last-child{padding-right:0}.pay-list .receipt>.image-clip{display:none}.pay-list .receipt:hover>.image-clip,.pay-list .receipt:focus-within>.image-clip{display:inline-flex}
 .trip-card{margin-top:10px;border:1px solid var(--line);border-radius:8px;overflow:clip;background:#fff}.trip-toolbar{display:flex;align-items:center;gap:10px;padding:6px 14px}.trip-toolbar h3{margin:0;font-size:15px;font-weight:700}.trip-toolbar h3 span{font-size:13px;font-weight:400;color:#6f6d67}.trip-tools{display:flex;align-items:center;gap:6px;margin-left:auto}
 .trip-tools button{margin:0;display:inline-flex;align-items:center;justify-content:center;min-width:36px;width:36px;min-height:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink-2);cursor:pointer}.trip-tools button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.trip-tools .month-lock[aria-pressed=true]{border-color:#a7d8cf;background:#e3f4f1;color:#0f766e}
 #refresh-data{font-size:0}
@@ -73,7 +73,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger{color:var(--ink)}.ledger th,.ledger td{border-right:0;border-color:var(--line-soft)}.ledger .columns th{height:34px;padding:0 5px;background:var(--col-head);color:var(--ink-2);font-size:14px;font-weight:600;line-height:1.2;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ledger .columns th.num{text-align:right}.ledger td{height:34px;min-height:34px;padding:4px 5px;font-size:14px}.ledger td.num{font-size:14px}.ledger-book.tight .ledger td.num{font-size:14px}.ledger .month-body>.trip-side{padding:0;border:0}.ledger-inner td{background:#fff}.ledger tr.subtotal td{height:40px;background:var(--col-head);border:0;font-size:14px}
 .subtotal td:first-child{position:relative}.add-month-adjustment{margin:0 0 0 8px;min-height:30px;padding:0 10px;border:1px solid var(--line);border-radius:6px;font-size:13px}
-.trip-list td:nth-child(2){font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:.2px}.trip-list .row-delete{color:#6f6d67}.fee-pick{position:absolute;width:1px;height:1px;opacity:0}.trip-list tr:is(:hover,:focus-within) .fee-pick,.fee-pick:focus{position:static;width:auto;height:auto;opacity:1}
+.trip-list td:nth-child(2){font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:.2px}
 .ledger td.missing{background:var(--warning-soft);color:#6b4000;font-size:14px;font-weight:600}
 /* GIA-BOOKING-01: giá booking gợi ý dưới chữ "chưa có giá"; bấm ô là điền sẵn, Enter mới ghi. */
 .ledger td.missing>.booking-fill{display:block;color:var(--ink-2);font-size:13px;font-weight:400;white-space:nowrap;text-decoration:underline dotted;text-underline-offset:3px}
@@ -120,8 +120,6 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 #refresh-data svg{flex:none;width:18px;height:18px}.month-stats{align-items:stretch}
 .ledger .columns th.fee-h{background:var(--col-head);color:var(--ink-2)}.ledger td.fee,.ledger.locked td.fee{background:#fff}
 .book-bar{min-height:0;padding:0;border:0;background:transparent}
-.pay-list .receipt-ref.empty{visibility:visible;opacity:0}.pay-list tr:is(:hover,:focus-within) .receipt-ref.empty,.pay-list .receipt-ref.empty:focus{opacity:1}
-@media (hover:none){.pay-list .receipt-ref.empty{opacity:1}.trip-list .fee-pick{position:static;width:auto;height:auto;opacity:1}}
 
 .pay-list tr:not(.pay-row) td{height:auto;white-space:normal;overflow:visible;text-overflow:clip}
 .pay-list .receipt>.image-clip:not(.none){display:inline-flex}

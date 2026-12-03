@@ -6,8 +6,8 @@
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).month = ctx => {
   'use strict';
-  const { root, model, escape, fmt, num, dateText, monthKey, monthLabel, liveOpenMonth, columns, ghosts, redraw, showNotice, deleteMark,
-    legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, payRows } = ctx;
+  const { root, model, escape, fmt, num, dateText, monthKey, monthLabel, liveOpenMonth, columns, ghosts, redraw, showNotice,
+    legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, payRows, rowPick, rowMore } = ctx;
   const { short } = CongNoFormat;
   // Chuyến Sheet chưa vào sổ: dòng mới, hoặc lệch mà chưa nối được dòng nào trong sổ.
   const sheetPending = row => row.sync_state === 'NEW' || !row.existing_id;
@@ -133,17 +133,19 @@
 
   // Góp ý 23/10/2026: không hiện dòng số dư đầu, dòng "Theo sổ gốc" và dòng chênh do sửa dòng cũ.
   // Các dòng đó vẫn nằm trong số tiền: dòng Tổng tháng lấy phát sinh/đã thu của Sheet từ server (DA-THU-01), chênh ghi ở Lịch sử.
-  // XOA-DC-THANG-01: điều chỉnh cả tháng xóa được khi tháng đang mở. Nút xóa ở ô cột STT như dòng chuyến, hiện khi rê chuột
-  // hoặc đứng ở dòng (sửa nút ẩn 3/12/2026); ô số tiền chỉ để đọc.
-  function adjustmentRows(adjustments, openHere) {
+  // XOA-DC-THANG-01: điều chỉnh cả tháng xóa được khi tháng đang mở: ô tích ở cột STT và nút ⋯ trong ô số tiền như dòng chuyến
+  // (NUT-XOA-DONG-02); tháng khóa thì ⋯ có mục xóa mờ. Ô số tiền chỉ để đọc.
+  function adjustmentRows(adjustments, { openHere, lockedHere }) {
     const label = row => `Điều chỉnh ${row.trip_id ? 'chuyến' : 'cả tháng'}${row.note ? ` · ${escape(row.note)}` : ''}`;
+    const what = row => `điều chỉnh cả tháng ${fmt(row.amount_vnd)}`;
     const start = row => (row.trip_id == null && openHere
-      ? `<td class="row-delete" data-kind="adjustment" data-id="${escape(row.id)}" tabindex="0" role="button" `
-        + `aria-label="Xóa hẳn điều chỉnh cả tháng ${escape(fmt(row.amount_vnd))}" title="Xóa hẳn dòng điều chỉnh này">${deleteMark}</td>`
+      ? `<td class="row-stt"><label class="row-pick-hit">${rowPick('adjustment', row.id, what(row))}</label></td>`
         + `<td colspan="${columns.trip() - 2}">${label(row)}</td>`
       : `<td colspan="${columns.trip() - 1}">${label(row)}</td>`);
+    const more = row => (row.trip_id != null || !(openHere || lockedHere) ? ''
+      : rowMore('adjustment', row.id, what(row), { locked: !openHere }));
     return adjustments.filter(row => row.legacy_row_id == null)
-      .map(row => `<tr class="adjustment">${start(row)}${num(fmt(row.amount_vnd))}</tr>`).join('');
+      .map(row => `<tr class="adjustment">${start(row)}${num(fmt(row.amount_vnd)).replace(/<\/td>$/, `${more(row)}</td>`)}</tr>`).join('');
   }
 
   // Tháng cũ của dòng vừa đổi ngày sang tháng khác: một dòng mờ có Xem / Hoàn tác (ctx.ghosts, so-khach-v7-edit-ui.js).
@@ -219,7 +221,7 @@
     return [`<section id="thang-${escape(key)}"><table class="ledger${locked ? ' locked' : ''}" aria-label="Sổ khách tháng ${monthLabel(key)}">`
       + `<colgroup>${columns.all()}</colgroup><tbody>`,
     monthBar(item, key, { locked, active, debit, totals }).replace('Phát sinh <b>', `Phát sinh ${badge}<b>`),
-    detailed ? body : `${body}${sheetPendingRows(sheetRows, locked)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, openHere)}${ghostRows(key)}`,
+    detailed ? body : `${body}${sheetPendingRows(sheetRows, locked)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, { openHere, lockedHere: active && locked })}${ghostRows(key)}`,
     `${detailed ? '' : subtotalRow(item, key, { locked, active, feeTotalCells, totals })}</tbody></table>${toolbar}</section>`].join(GAP);
   }
 
