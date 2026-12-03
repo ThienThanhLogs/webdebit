@@ -60,7 +60,7 @@ Bốn khối, mỗi khối trả lời một câu hỏi:
 - ACCOUNT STATUS `账户情况` · `For reference only` `仅供参考`:
   - `Opening balance · 期初余额`
   - `This debit note · 本期账单`
-  - `Adjustments · 本期调整` (chỉ khi khác 0, [DEBIT-NOTE-05](../decisions/debit-note-05.md))
+  - `Adjustments · 本期调整` (chỉ khi khác 0, [DEBIT-NOTE-05](../decisions/debit-note-05.md); điều chỉnh cả tháng không còn ở đây mà lên bảng thành dòng `Additional charge · 附加费用`, [DEBIT-NOTE-06](../decisions/debit-note-06.md))
   - `Payments received · 本期已收款`
   - `Outstanding balance · 未结余额` (dòng đậm)
 - Dòng tổng: `Total, {n} containers · 合计`.

@@ -13,6 +13,8 @@ Khối ACCOUNT STATUS của debit note v4 (bản in/PDF và Excel) có **dòng r
 
 Không đổi: bảng chứng từ, Total Amount và số phải trả (vẫn không cộng điều chỉnh cả tháng, [`specs/v7-debit-note.md`](../../specs/v7-debit-note.md)); khối ACCOUNT STATUS vẫn tùy chọn và chỉ để tham khảo; mẫu v3.
 
+> Từ 03/12/2026 [`DEBIT-NOTE-06`](debit-note-06.md) thay câu trên về bảng và Total: điều chỉnh cả tháng lên bảng thành dòng `Additional charge` và cộng vào Total, nên không còn nằm ở dòng Adjustments. Cách tính dòng Adjustments (điểm 1–4) giữ nguyên cho phần chênh còn lại.
+
 ## Ngày / nguồn
 
 02/12/2026, chat: người dùng hỏi "khi xuất debit thì nó ko có tính cái điều chỉnh cả tháng vào hả". Claude báo bảng không cộng điều chỉnh (đúng spec), còn ACCOUNT STATUS gộp điều chỉnh vào Payments received nên tháng điều chỉnh tăng mà chưa thu thì Payments in số âm; câu báo "đã tính vào Payments received" không hiện trong hộp v4. Người dùng chọn **"Dòng riêng ACCOUNT"**. Việc này làm trong đóng băng [DONG-BANG-01](dong-bang-01.md) theo lựa chọn trực tiếp của người dùng. Nhãn tiếng Trung `本期调整` là Claude chọn.

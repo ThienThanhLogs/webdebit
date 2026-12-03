@@ -59,7 +59,7 @@ Không có lệnh mới. Chứng từ dựng từ bản sổ trang đã tải (`
 - Số container chỉ đếm dòng container; dòng phí không gắn container không đánh số.
 - USD: chia tổng VND cho một tỷ giá một lần, làm tròn nửa lên 2 số lẻ; không quy đổi từng dòng.
 - Hạn thanh toán = ngày phát hành + số ngày thanh toán. Ngày in "01 Dec 2025" ở mọi nơi; 0 in "–", số âm trong ngoặc đơn.
-- Không cộng phiếu thu, nợ cũ, điều chỉnh cả tháng vào chứng từ.
+- Không cộng phiếu thu, nợ cũ, điều chỉnh cả tháng vào chứng từ (mẫu v3; mẫu v4 đưa điều chỉnh cả tháng vào bảng theo [`DEBIT-NOTE-06`](../docs/decisions/debit-note-06.md)).
 
 ## Module và kiểm
 
@@ -104,11 +104,12 @@ Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm c
 | Dòng container | như v3: chuyến web `confirmed` chưa xóa + dòng sổ gốc `kind='trip'` của tháng công nợ; xếp theo ngày đóng hàng rồi số container |
 | Cột phí | `LUMP_SUM` (Unit price) + các cột riêng của sổ (`fee_columns`, theo thứ tự) + Khác (mọi loại còn lại); mã loại qua `dnFeeCode`, tên Anh/Trung và bề rộng ở `config.fees[mã]`; cột chỉ hiện khi có ô khác 0 trên cả chứng từ |
 | Amount của dòng | thành tiền của sổ (`amount_vnd`, `counted_vnd`, `source_total_vnd`); phép 1 so với Unit price + phí; chuyến chưa có giá thì trống và phép 1 bỏ qua dòng đó |
-| Total Amount | cộng mọi ô phí đang in (= cộng Amount khi không có dòng trống) |
+| Dòng điều chỉnh cả tháng | `adjustments[]` của tháng có `trip_id` và `legacy_row_id` trống: mỗi khoản một dòng `Additional charge` cuối bảng, không ngày, số ở cột Other fees, không in ghi chú ([`DEBIT-NOTE-06`](../docs/decisions/debit-note-06.md)) |
+| Total Amount | cộng mọi ô phí đang in (= cộng Amount khi không có dòng trống), gồm dòng điều chỉnh cả tháng |
 | B/L no. | không có (sổ chưa có số B/L) |
 | Opening balance | `months[].prior_months_vnd` của tháng |
 | This debit note | Total Amount |
-| Adjustments | `charges_vnd − Total`: điều chỉnh cả tháng và phát sinh khác của tháng không lên bảng; dòng riêng, chỉ in khi khác 0 ([`DEBIT-NOTE-05`](../docs/decisions/debit-note-05.md)) |
+| Adjustments | `charges_vnd − Total`: phát sinh của tháng không lên bảng (như điều chỉnh của một chuyến; điều chỉnh cả tháng đã lên bảng từ [`DEBIT-NOTE-06`](../docs/decisions/debit-note-06.md)); dòng riêng, chỉ in khi khác 0 ([`DEBIT-NOTE-05`](../docs/decisions/debit-note-05.md)) |
 | Payments received | `received_vnd`: thu + cấn trừ của tháng; ngày = phiếu thu/cấn trừ đi muộn nhất trong tháng |
 | Outstanding balance | `months[].end_of_month_vnd` |
 | Công ty, ngân hàng, tên phí | `GET /api/v7/debit-note/config` (`web/debit-note-config.default.json` + file `WEBDEBIT_DEBIT_NOTE_CONFIG` ngoài repo) |
