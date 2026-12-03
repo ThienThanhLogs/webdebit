@@ -616,11 +616,13 @@
     function showNotice(value) {
       const message = ctx.presenceStale ? ctx.presenceStale(value) : value;
       const toast = window.CongNoThongBao;
-      if (api.hasPending() && !api.saving?.()) { pendingText = message; toast?.hide(); }
+      // GHI-CAU-BAO-01: câu không phải "đã xong" thì ghi về log API, kể cả câu dồn xuống băng đầu sổ (dễ bị bỏ sót).
+      const log = kind => { if (message && toast?.kindOf?.(String(message)) !== 'ok') window.CongNoGhiCauBao?.report(kind, message); };
+      if (api.hasPending() && !api.saving?.()) { pendingText = message; toast?.hide(); log('status'); }
       else {
         pendingText = '';
         // "Đã lưu." trơn không báo: kết quả đã thấy ngay trên dòng (góp ý 23/10/2026).
-        if (message === 'Đã lưu.') toast?.hide(); else toast?.show(message);
+        if (message === 'Đã lưu.') toast?.hide(); else { toast?.show(message); log('notice'); }
       }
       paintStatus();
     }

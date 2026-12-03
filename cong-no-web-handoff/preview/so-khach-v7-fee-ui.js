@@ -89,12 +89,19 @@
       confirmEl.hidden = false;
       // Đặt con trỏ sau một nhịp: phím Enter vừa lưu ô không được bấm luôn nút ghi.
       setTimeout(() => confirmEl.querySelector(focus)?.focus(), 0);
-      const close = answer => { confirmEl.hidden = true; confirmEl.innerHTML = ''; confirmEl.onclick = null; confirmEl.onkeydown = null; resolve(answer); };
-      confirmEl.onclick = event => {
-        if (event.target.closest('.fee-yes')) close(true);
-        else if (event.target.closest('.fee-no') || event.target === confirmEl) close(false);
+      // GHI-CAU-BAO-01: ghi tiêu đề hộp và cách trả lời; click có detail 0 là do phím Enter/Space trên nút đang có tiêu điểm.
+      const title = confirmEl.querySelector('h2')?.textContent ?? 'Hộp hỏi phụ phí';
+      const close = (answer, how) => {
+        window.CongNoGhiCauBao?.report('ask', `${title} → ${how}`);
+        confirmEl.hidden = true; confirmEl.innerHTML = ''; confirmEl.onclick = null; confirmEl.onkeydown = null; resolve(answer);
       };
-      confirmEl.onkeydown = event => { if (event.key === 'Escape') close(false); };
+      const by = event => (event.detail === 0 ? 'phím' : 'chuột');
+      confirmEl.onclick = event => {
+        if (event.target.closest('.fee-yes')) close(true, `${yes} (${by(event)})`);
+        else if (event.target.closest('.fee-no')) close(false, `Thôi (${by(event)})`);
+        else if (event.target === confirmEl) close(false, 'Thôi (bấm ra nền)');
+      };
+      confirmEl.onkeydown = event => { if (event.key === 'Escape') close(false, 'Thôi (Esc)'); };
     });
   }
 
