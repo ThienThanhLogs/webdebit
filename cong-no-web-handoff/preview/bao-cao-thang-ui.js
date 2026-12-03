@@ -57,6 +57,9 @@
   }
 
   const webOnly = body => body.compare === 'web';
+  // QUYEN-01: người dùng không mở được trang quản lý (Việc cần làm, Khách); link vẽ sau lúc tải nên tự hỏi quyền.
+  const isAdmin = () => globalThis.AppNav?.isAdmin() ?? true;
+  const quote = names => names.map(name => `«${esc(name)}»`).join(', ');
 
   function notice(body) {
     const at = timeText(body.checked_at);
@@ -95,12 +98,13 @@
     const head = `<h2>Chuyến booking có, web chưa có <span class="muted">(${number(count)})</span></h2>`;
     if (!data || data.loading) return `${open}${head}<p class="loading">Đang xem máy giữ các chuyến này vì sao…</p></section>`;
     if (data.error) return `${open}${head}<p class="note bad">${esc(F.loadError('lý do'))} <button type="button" class="btn" id="retry-missing">Thử lại</button></p></section>`;
-    // QUYEN-01: người dùng không mở được Việc cần làm; việc này để quản lý xử lý.
-    const todo = globalThis.AppNav?.isAdmin() ?? true ? '<a href="/viec-can-lam.html">Việc cần làm</a>' : 'quản lý xử lý';
+    const admin = isAdmin();
+    const todo = admin ? '<a href="/viec-can-lam.html">Việc cần làm</a>' : 'quản lý xử lý';
+    const khach = admin ? '<a href="/khach.html">Trang Khách</a>' : 'quản lý gán tên ở trang Khách';
     const lines = data.rows.map(row => {
       const why = M.reasonOf(row.reason);
       const book = row.machine_book ?? null;
-      const where = why.who === 'person' && book ? ` · ${todo}`
+      const where = why.needsName ? ` · ${khach}` : why.who === 'person' && book ? ` · ${todo}`
         : book && (why.who === 'book' || why.who === 'sheet') ? ` · <a href="${ledgerHref(book, body.month)}">Mở sổ</a>` : '';
       // Chỉ nêu sổ khi máy đã chọn đúng sổ đó; sổ báo cáo đoán theo tên mà máy chưa gắn thì không nêu, tránh nói ngược lý do.
       const named = book && book === row.book_id && row.name && row.name !== row.owner ? `<span class="muted"> · sổ ${esc(row.name)}</span>` : '';
@@ -132,9 +136,11 @@
     paint();
   }
 
+  // Đọc lý do khi mở danh sách, hoặc khi mở một khách có chuyến web chưa có (link dưới bảng chuyến theo lý do); mỗi tháng một lần.
   function needMissing(reveal = false) {
     const body = state.body;
-    if (state.showMissing && body?.totals?.ALL?.web_chua && state.missing?.month !== body.month) loadMissing(body.month, reveal);
+    const want = state.showMissing || (body?.customers ?? []).some(item => item.web_chua && state.open.has(M.customerKey(item)));
+    if (want && body?.totals?.ALL?.web_chua && state.missing?.month !== body.month) loadMissing(body.month, reveal);
   }
 
   function chipHtml(chip) {
@@ -153,10 +159,17 @@
       return `<tr class="t-${status.tone}"><td class="cont">${esc(row.cont)}</td><td class="day">${day ? esc(dateText(day)) : '<span class="muted">không ngày</span>'}</td>
         <td>${booking}</td>${onlyWeb ? '' : `<td>${sheet}</td>`}<td>${web}</td><td>${chipHtml(status)}</td></tr>`;
     }).join('');
+    // Chuyến máy giữ vì tên chủ hàng chưa gắn sổ: chỗ sửa là trang Khách. Sổ báo cáo đoán theo tên (bỏ số đuôi) mở ra không có
+    // chuyến đó, nên chỉ còn link Mở sổ khi khách đã có chuyến trên web. Lý do chưa tải xong hay lỗi thì giữ link như cũ.
+    const missing = state.missing?.month === body.month ? state.missing.rows : null;
+    const owners = missing ? M.unnamedOwners(item, missing) : [];
+    const assign = !owners.length ? '' : isAdmin() ? `<a class="open-book" href="/khach.html">Gán tên ${quote(owners)} vào sổ ở trang Khách ${ICON.open}</a>`
+      : `<span class="muted">Tên ${quote(owners)} chưa gắn sổ web: quản lý gán ở trang Khách</span>`;
+    const openBook = item.book_id && (!owners.length || item.rows.some(row => row.web))
+      ? `<a class="open-book" href="${ledgerHref(item.book_id, body.month)}">Mở sổ ${esc(monthTitle(body.month).toLowerCase())} ${ICON.open}</a>` : '';
     const noBook = item.name ? (onlyWeb ? 'Chưa có sổ web cùng tên' : 'Chưa có sổ web cùng tên tab Sheet') : `Chủ hàng trên booking: ${esc(item.owner || '—')}; máy chưa đoán được sổ`;
-    const link = item.book_id ? `<a class="open-book" href="${ledgerHref(item.book_id, body.month)}">Mở sổ ${esc(monthTitle(body.month).toLowerCase())} ${ICON.open}</a>`
-      : `<span class="muted">${noBook}</span>`;
-    return `<tr class="trips"><td colspan="${onlyWeb ? 5 : 7}"><div class="trips-box"><table class="trip-table"><thead>${head}</thead><tbody>${lines}</tbody></table>${link}</div></td></tr>`;
+    const link = assign || openBook ? `${assign}${openBook}` : `<span class="muted">${noBook}</span>`;
+    return `<tr class="trips"><td colspan="${onlyWeb ? 5 : 7}"><div class="trips-box"><table class="trip-table"><thead>${head}</thead><tbody>${lines}</tbody></table><div class="trip-links">${link}</div></div></td></tr>`;
   }
 
   function customers(body) {
@@ -192,7 +205,12 @@
     if (signature === state.painted) return;
     state.painted = signature;
     paintMonthNav(body);
+    // Lý do tải xong thì vẽ lại cả vùng: giữ tiêu điểm ở nút khách (hay nút có id) người vừa bấm bằng phím.
+    const active = root.contains(document.activeElement) ? document.activeElement : null;
+    const activeKey = active?.classList.contains('cust-btn') ? active.closest('tr.cust')?.dataset.key : null;
     root.innerHTML = `${notice(body)}${summary(body)}${missingSection(body)}${customers(body)}`;
+    if (activeKey) root.querySelector(`tr.cust[data-key="${CSS.escape(activeKey)}"] .cust-btn`)?.focus({ preventScroll: true });
+    else if (active?.id) $(active.id)?.focus({ preventScroll: true });
     document.body.dataset.loaded = '1';
   }
 
@@ -252,6 +270,7 @@
       if (state.open.has(key)) state.open.delete(key); else state.open.add(key);
       paint();
       document.querySelector(`tr.cust[data-key="${CSS.escape(key)}"] .cust-btn`)?.focus();
+      needMissing();
     }
   });
   document.addEventListener('change', event => {
