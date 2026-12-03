@@ -182,9 +182,9 @@ class PrTextTest(unittest.TestCase):
         for start in (700, 710):
             self.board.apply("an@x", {"op": "add", "title": f"Lô {start}", "prs": list(range(start, min(start + 10, 712)))})
         self.board.sync()
-        self.assertEqual(len(self.asked), 10)
+        self.assertEqual(self.asked, list(range(711, 701, -1)))   # PR mới nhất trước: việc vừa xong có kỹ thuật ngay nhịp đầu
         self.board.sync()
-        self.assertEqual(len(self.asked), 12)
+        self.assertEqual(self.asked[10:], [701, 700])
 
 
 class FileRouteTest(unittest.TestCase):

@@ -8,13 +8,13 @@ ghi được. Địa chỉ web lấy từ biến môi trường `WEBDEBIT_WEB_UR
     python cong-no-web-handoff/tools/the_viec.py pr v3 760            # gắn thêm số PR; thẻ tự chạy theo PR
     python cong-no-web-handoff/tools/the_viec.py chuyen v3 quyet       # quyet | sap | dang | dung | xong
     python cong-no-web-handoff/tools/the_viec.py sua v3 --ghi-chu "Chờ sếp chọn A hay B"
-    python cong-no-web-handoff/tools/the_viec.py sua v3 --mo-ta "Bấm vào việc thấy ảnh trước và sau" --trang /theo-doi-viec.html
+    python cong-no-web-handoff/tools/the_viec.py sua v3 --mo-ta "Bấm vào việc thấy ảnh trước và sau" --trang theo-doi-viec.html
     python cong-no-web-handoff/tools/the_viec.py tep v3 --truoc truoc.png --sau sau.png --ban-thu ban-thu.html
     python cong-no-web-handoff/tools/the_viec.py tep v3 --xoa sau
 
 Thẻ là lời thường cho sếp đọc: không ghi tên khách, số tiền, số container. Mở thẻ trên màn là hộp xem kiểu PR (mục 9): mô tả
 một dòng (`--mo-ta`), ảnh Trước/Sau và bản bấm thử (`tep`, dựng bằng preview/ban-thu.js với dữ liệu giả), chi tiết kỹ thuật
-(`--ky-thuat`, chữ hoặc @file; bỏ trống thì máy lấy nội dung PR), trang trên web cho việc đã lên (`--trang`).
+(`--ky-thuat`, chữ hoặc @file; bỏ trống thì máy lấy nội dung PR), trang trên web cho việc đã lên (`--trang`, tên trang không cần gạch đầu).
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -97,9 +98,19 @@ def tech_text(value: str | None) -> str | None:
         raise Fail(f"Không đọc được {value[1:]} ({exc.__class__.__name__}).") from exc
 
 
+def page_path(value: str | None) -> str | None:
+    """--trang: tên trang (theo-doi-viec.html) hoặc đường (/theo-doi-viec.html); công cụ tự thêm gạch đầu. Git Bash đổi đối số
+    bắt đầu bằng / thành đường Windows (C:/Program Files/Git/...) trước khi tới Python, nên gõ không gạch là cách chắc."""
+    if not value or value.startswith("/"):
+        return value
+    if re.match(r"[A-Za-z]:[\\/]", value):
+        raise Fail("Git Bash đã đổi /<trang> thành đường Windows. Gõ --trang <trang>.html, không có gạch đầu.")
+    return "/" + value
+
+
 def extras(args: argparse.Namespace) -> dict:
     """Ba ô của hộp xem kiểu PR: mô tả một dòng, chi tiết kỹ thuật, trang trên web; chỉ gửi ô có nói."""
-    pairs = (("summary", args.mo_ta), ("tech", tech_text(args.ky_thuat)), ("page", args.trang))
+    pairs = (("summary", args.mo_ta), ("tech", tech_text(args.ky_thuat)), ("page", page_path(args.trang)))
     return {key: value for key, value in pairs if value is not None}
 
 
@@ -184,7 +195,7 @@ def parser() -> argparse.ArgumentParser:
     for sub_parser in (add, edit):
         sub_parser.add_argument("--mo-ta", help="một dòng mô tả lời thường: người dùng thấy gì khác")
         sub_parser.add_argument("--ky-thuat", help="chi tiết kỹ thuật (chữ hoặc @file); để trống thì máy lấy nội dung PR")
-        sub_parser.add_argument("--trang", help="đường trang trên web, ví dụ /so-khach-v7-live.html")
+        sub_parser.add_argument("--trang", help="trang trên web, ví dụ so-khach-v7-live.html (tự thêm /)")
     return top
 
 

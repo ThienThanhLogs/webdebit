@@ -57,7 +57,7 @@ Người dùng gửi bài về cách viết PR khi làm với AI và chọn: "B�
 - **Thẻ máy thêm**: lượt Claude viết lại tên trả thêm `mo_ta` (một câu ≤ khoảng 25 chữ, cùng luật chữ như tên); thẻ máy thêm
   chưa có mô tả thì được hỏi kể cả khi tên đã viết lại, tên người đã sửa thì giữ. Lời hỏi kèm 600 ký tự đầu nội dung PR.
 - **Nội dung PR**: máy giữ nội dung các PR đang gắn thẻ (`bodies`, mỗi PR tối đa 6.000 ký tự). PR đang mở cập nhật theo danh
-  sách PR mở; PR chưa có nội dung thì hỏi `GET /pulls/<số>` tối đa 10 PR mỗi nhịp; PR không còn gắn thẻ nào thì bỏ khỏi bộ nhớ.
+  sách PR mở; PR chưa có nội dung thì hỏi `GET /pulls/<số>` tối đa 10 PR mỗi nhịp, PR mới nhất trước; PR không còn gắn thẻ nào thì bỏ khỏi bộ nhớ.
 
 ## Đầu ra
 
@@ -164,7 +164,7 @@ Code: `web/v7_theo_doi_tu_them.py` (lớp trộn vào `Board`), chạy trong m�
 - Mục 9:
   - `tests/test_v7_theo_doi_tep.py`: tải lên, thay, xóa ảnh và bản thử; từ chối sai chữ ký, sai loại, quá cỡ, mã việc lạ;
     xóa việc thì xóa file; GET trả đúng loại và CSP hộp cát; người không phải quản lý bị 403. Chi tiết kỹ thuật ghép từ
-    nội dung PR (mở từ danh sách, đã merge hỏi từng PR, tối đa 10 mỗi nhịp); người gõ `tech` thì máy không ghép; Claude
+    nội dung PR (mở từ danh sách, đã merge hỏi từng PR, tối đa 10 mỗi nhịp, mới nhất trước); người gõ `tech` thì máy không ghép; Claude
     viết `mo_ta` cho thẻ máy thêm.
   - `preview/test-theo-doi-browser.js`: bấm thẻ mở hộp xem (mô tả, hai ảnh Trước/Sau, Bấm thử mở tab mới, Chi tiết kỹ
     thuật đóng sẵn); "Sửa" ra form có ô mô tả và gửi `summary`.
