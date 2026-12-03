@@ -77,7 +77,9 @@ class CardFiles:
             bad()
         folder = os.path.join(os.path.realpath(self.path.parent / FOLDER), card_id)
         target = os.path.realpath(os.path.join(folder, name))
-        if target != folder and not target.startswith(folder + os.sep):
+        if not target.startswith(folder):
+            bad()
+        if target != folder and target[len(folder)] != os.sep:   # v1 không lọt sang thư mục v12
             bad()
         return Path(target)
 

@@ -33,7 +33,8 @@ function reader(ref) {
 }
 
 // Chữ đặt trong <script>/<style>: không để chuỗi bên trong đóng thẻ sớm.
-const inlineScript = code => `<script>\n${code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}\n</script>`;
+const scriptText = code => code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+const inlineScript = code => `<script>\n${scriptText(code)}\n</script>`;
 const inlineStyle = css => `<style>\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>`;
 
 function build({ page, data, ref }) {
@@ -41,7 +42,8 @@ function build({ page, data, ref }) {
   let html = read(page);
   const own = name => !/^(?:[a-z]+:)?\/\//i.test(name) && !name.startsWith('data:');
   html = html.replace(/<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>/g, (all, name) => (own(name) ? inlineStyle(read(name)) : all));
-  html = html.replace(/<script\s+src="([^"]+)"[^>]*>\s*<\/script[^>]*>/gi, (all, name) => (own(name) ? inlineScript(read(name)) : all));
+  // Chỉ thay thẻ mở <script src="…">: thẻ đóng có sẵn ngay sau nó trong trang đóng luôn đoạn mã nhúng.
+  html = html.replace(/<script\s+src="([^"]+)"\s*>/gi, (all, name) => (own(name) ? `<script>\n${scriptText(read(name))}\n` : all));
   const head = /<meta charset="utf-8">/i;
   if (!head.test(html)) throw new Error(`${page} không có <meta charset="utf-8">.`);
   const shim = fs.readFileSync(path.join(PREVIEW, 'ban-thu-shim.js'), 'utf8');
