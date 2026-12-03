@@ -872,14 +872,14 @@ class LedgerApiTest(unittest.TestCase):
                 return response.status, response.getheader("Content-Type"), response.getheader("ETag"), data
             try:
                 for path in ("/may-chay.html", "/viec-can-lam.html", "/doi-xe.html", "/thong-tin-cty.html",
-                             "/nhat-ky-cong-viec.html", "/doi-no.html", "/sheet-trip-queue.html", "/thu-chi.html"):
+                             "/nhat-ky-cong-viec.html", "/theo-doi-viec.html", "/doi-no.html", "/sheet-trip-queue.html", "/thu-chi.html"):
                     with self.subTest(path=path):
                         status, kind, _, data = request("staff@example.test", path)
                         self.assertEqual((status, kind), (403, "text/html; charset=utf-8"))
                         self.assertIn("chỉ dành cho quản lý", data.decode("utf-8"))
                         self.assertEqual(request("boss@example.test", path)[0], 200)
                 self.runner.calls.clear()
-                for path in ("/api/v7/nhat-ky", "/api/v7/machine", "/api/v7/machine/booking", "/api/v7/doixe/xe",
+                for path in ("/api/v7/nhat-ky", "/api/v7/admin/viec", "/api/v7/machine", "/api/v7/machine/booking", "/api/v7/doixe/xe",
                              "/api/v7/doixe/bang-ke.xlsx?thang=2026-10",
                              # QUYEN-01 sửa đổi 30/11/2026: Thu chi chỉ quản lý, cả hai đường đọc.
                              "/api/v7/cash-chat", "/api/v7/cash-chat/targets", "/api/v7/cash-chat/review"):

@@ -75,7 +75,8 @@ class TailnetHttpsTest(unittest.TestCase):
                 patch.object(api.ssl, "SSLContext") as context, patch.object(api.threading, "Thread") as thread, \
                 patch.object(api.Handler, "serve_hosts", ()), \
                 patch.object(api.INBOX, "start"), patch.object(api.INBOX, "keep_fresh"), patch.object(api.WARMER, "start"), patch.object(api.BOOKS, "start"), \
-                patch.object(api.v7_zalo_chat, "warm"), patch.object(api.v7_nhat_ky, "journal"):   # NHAT-KY-01: luồng nền riêng
+                patch.object(api.v7_zalo_chat, "warm"), patch.object(api.v7_nhat_ky, "journal"), \
+                patch.object(api.v7_theo_doi, "board"):   # NHAT-KY-01, THEO-DOI-01: luồng nền riêng
             api.main()
             self.assertIn("congno.example.test:8445", api.Handler.serve_hosts)
         # F1 (audit 23/11/2026): socket nghe không bị bọc TLS; mỗi kết nối bắt tay trong luồng xử lý của nó.

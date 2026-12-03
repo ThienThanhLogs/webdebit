@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Theo dõi việc: việc cần sếp quyết, sắp làm, đang làm, tạm dừng và đã lên web. Thẻ tự chạy theo PR. Chỉ quản lý.">
+  <title>Công nợ HTH · Theo dõi việc</title>
+  <link rel="stylesheet" href="cong-no-theme.css">
+  <link rel="stylesheet" href="nguoi-dung.css">
+  <link rel="stylesheet" href="theo-doi-viec.css">
+  <link rel="stylesheet" href="app-nav.css">
+</head>
+<body class="nd td">
+  <div id="demo-banner" hidden role="status"></div>
+  <aside class="app-nav" data-active="theo-doi"></aside>
+  <main class="page app-page">
+    <div class="page-head topbar">
+      <h1>Theo dõi việc</h1>
+      <div class="live-controls">
+        <time id="checked"></time>
+        <button type="button" class="nd-btn primary" id="add-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Thêm việc</button>
+      </div>
+    </div>
+    <div id="error" role="alert" hidden></div>
+    <section class="td-quyet" id="quyet" data-col="quyet" aria-labelledby="quyet-title" hidden>
+      <h2 id="quyet-title">Cần sếp quyết <span class="td-count" id="quyet-count"></span></h2>
+      <div class="td-quyet-list" id="quyet-list"></div>
+    </section>
+    <div class="td-board" id="board">
+      <section class="td-col" data-col="sap" aria-labelledby="h-sap"><h2 id="h-sap">Sắp làm <span class="td-count"></span></h2><div class="td-list"></div></section>
+      <section class="td-col" data-col="dang" aria-labelledby="h-dang"><h2 id="h-dang">Đang làm <span class="td-count"></span></h2><div class="td-list"></div></section>
+      <section class="td-col" data-col="dung" aria-labelledby="h-dung"><h2 id="h-dung">Tạm dừng <span class="td-count"></span></h2><div class="td-list"></div></section>
+      <section class="td-col" data-col="xong" aria-labelledby="h-xong"><h2 id="h-xong">Đã lên web <span class="td-count"></span></h2><div class="td-list"></div>
+        <a class="td-link" href="/nhat-ky-cong-viec.html">Mọi việc đã làm theo ngày: Nhật ký →</a></section>
+    </div>
+  </main>
+  <dialog id="card-dialog" class="nd-dialog td-dialog" aria-labelledby="card-title">
+    <form id="card-form" novalidate>
+      <div class="nd-dialog-head">
+        <h2 id="card-title">Việc mới</h2>
+        <button type="button" class="nd-icon" data-close aria-label="Đóng"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+      </div>
+      <div class="nd-dialog-body">
+        <label class="nd-field">Tên việc
+          <input id="f-title" type="text" maxlength="160" autocomplete="off" required aria-describedby="f-error">
+        </label>
+        <fieldset class="td-seg" id="f-col"><legend>Ở cột</legend></fieldset>
+        <div class="td-row2">
+          <label class="nd-field">Mảng<select id="f-lane"></select></label>
+          <label class="nd-field"><span>Số PR <span class="nd-optional">(không bắt buộc)</span></span>
+            <input id="f-prs" type="text" inputmode="numeric" autocomplete="off" placeholder="758, 760" aria-describedby="f-prs-hint">
+          </label>
+        </div>
+        <p class="td-hint" id="f-prs-hint">Có số PR thì thẻ tự chạy: PR mở → Đang làm, PR merge → Đã lên web.</p>
+        <label class="nd-field"><span>Ghi chú <span class="nd-optional">(không bắt buộc)</span></span>
+          <textarea id="f-note" rows="3" maxlength="2000"></textarea>
+        </label>
+        <p class="nd-field-error" id="f-error" hidden></p>
+        <details class="td-log" id="f-log-box" hidden><summary>Lịch sử</summary><ol id="f-log"></ol></details>
+      </div>
+      <div class="nd-dialog-foot">
+        <button type="button" class="nd-btn td-del" id="f-delete">Xóa việc</button>
+        <button type="button" class="nd-btn" data-close>Đóng</button>
+        <button type="submit" class="nd-btn primary" id="f-save">Lưu</button>
+      </div>
+    </form>
+  </dialog>
+  <p id="flash" class="nd-toast" role="status" hidden></p>
+  <script src="cong-no-format.js"></script>
+  <script src="cong-no-net.js"></script>
+  <script src="dashboard-v7-model.js"></script>
+  <script src="viec-can-lam-table.js"></script>
+  <script src="tim-cont.js"></script>
+  <script src="app-nav.js"></script>
+  <script src="theo-doi-viec-ui.js"></script>
+</body>
+</html>
