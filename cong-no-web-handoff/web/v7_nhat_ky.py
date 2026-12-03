@@ -54,6 +54,10 @@ VN = timezone(timedelta(hours=7))
 POLL_SECONDS = 300          # nhịp hỏi GitHub
 DETAILS_PER_POLL = 20       # số PR mới lấy chi tiết mỗi nhịp (GitHub cho 60 lượt/giờ khi không có token)
 SUMMARY_GAP = 1800          # một ngày tối đa viết lại tóm tắt mỗi 30 phút
+# Model đời 5.5 tự nghĩ trước khi trả lời; ngày 3/12/2026 Haiku nghĩ hết 700 token đầu ra nên tóm tắt ngày trống nhiều ngày.
+# Câu tóm tắt ngắn không cần nghĩ: Haiku tắt bằng "disabled", Sonnet bằng "between_tools" (cả hai chỉ nhận khi effort <= high);
+# Opus 5.5 không tắt được, để effort low và chừa đủ token.
+THINKING_OFF = {"claude-haiku-5-5": {"type": "disabled"}, "claude-sonnet-5-5": {"type": "between_tools"}}
 LANES = ("so-khach", "quan-ly", "may", "gia", "an-toan", "doi-xe")
 # Thứ tự quan trọng: luật đầu tiên khớp thì thắng; không khớp luật nào thì vào Sổ khách
 LANE_RULES = [
@@ -215,7 +219,9 @@ class Journal:
             for date in dates:
                 numbers = sorted(int(n) for n, _ in self._day_prs(date))
                 old = self.state["days"].get(date) or {}
-                if old.get("prs") != numbers and (date in touched or not old.get("headline")) \
+                # Ngày đã có tóm tắt máy viết ("prs" ghi PR đã tóm) mà nay thêm PR thì viết lại dù nhịp này không chạm ngày đó:
+                # PR merge trong 30 phút sau lần tóm tắt trước không bị bỏ sót. Ngày của bản khởi đầu (không có "prs") giữ nguyên.
+                if old.get("prs") != numbers and (date in touched or not old.get("headline") or "prs" in old) \
                         and self.clock() - old.get("at", 0) >= SUMMARY_GAP:
                     stale.append((date, numbers, [(p["l"], p["t"]) for _, p in self._day_prs(date)]))
         for date, numbers, titles in stale[-3:]:     # mỗi nhịp tối đa 3 ngày, ngày gần nhất trước
@@ -227,9 +233,12 @@ class Journal:
                     day.update(summary, prs=numbers, by="claude")
 
     def _ask(self, key: str, date: str, titles: list[tuple[str, str]]) -> dict | None:
-        payload = {"model": os.getenv("ANTHROPIC_MODEL", v7_ai_explain.MODEL), "max_tokens": 700, "system": SYSTEM,
+        model = os.getenv("ANTHROPIC_MODEL", v7_ai_explain.MODEL)
+        payload = {"model": model, "max_tokens": 4000, "output_config": {"effort": "low"}, "system": SYSTEM,
                    "messages": [{"role": "user", "content": f"Ngày {date}, các thay đổi (mảng gợi ý | tên PR):\n"
                                  + "\n".join(f"{lane} | {title}" for lane, title in titles)}]}
+        if model in THINKING_OFF:
+            payload["thinking"] = THINKING_OFF[model]
         request = Request("https://api.anthropic.com/v1/messages", data=json.dumps(payload).encode(), method="POST",
                           headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
         try:
