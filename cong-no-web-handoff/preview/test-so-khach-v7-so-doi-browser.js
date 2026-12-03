@@ -26,6 +26,7 @@ function fakeStream(world) {
     window.__emitBooks = customers => {
       for (const stream of streams) for (const handler of stream.handlers.books ?? []) handler({ data: JSON.stringify({ customers }) });
     };
+    window.__openStreams = () => streams.filter(stream => stream.readyState === 1).length;
   });
 }
 
@@ -50,6 +51,28 @@ test('sổ khác đổi thì thôi; sổ đang mở hoặc "mọi sổ" thì đ�
   await page.evaluate(() => window.__emitBooks(null));
   await read;
   assert.equal(world.reads, before + 2);
+}, fakeStream));
+
+// Cổng 8445 là HTTP/1.0 và Chrome chỉ mở 6 kết nối tới một địa chỉ: tab nền mà giữ luồng SSE thì đủ 6 tab là mọi yêu cầu
+// khác của mọi tab phải chờ (3/12/2026, Báo cáo tháng treo). Tab ẩn trả luồng; hiện lại thì mở đúng một luồng và đọc lại sổ.
+test('tab ẩn trả luồng SSE, hiện lại mở đúng một luồng và đọc lại sổ', async () => withPage(async ({ page, world }) => {
+  await settled(page);
+  const visible = shown => page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => !value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, shown);
+  assert.equal(await page.evaluate(() => window.__openStreams()), 1);
+  await visible(false);
+  assert.equal(await page.evaluate(() => window.__openStreams()), 0, 'tab ẩn vẫn giữ luồng SSE');
+  await visible(false);   // báo ẩn lần nữa: không lỗi, không mở lại
+  assert.equal(await page.evaluate(() => window.__openStreams()), 0);
+  const before = world.reads;
+  const read = page.waitForResponse(ledgerRead);
+  await visible(true);
+  await read;
+  assert.equal(world.reads, before + 1);
+  await visible(true);   // báo hiện lần nữa: không mở luồng thứ hai
+  assert.equal(await page.evaluate(() => window.__openStreams()), 1);
 }, fakeStream));
 
 test('đang gõ dở thì không đọc lại; thôi gõ thì đọc, chữ không bị vẽ đè lúc đang gõ', async () => withPage(async ({ page, world }) => {

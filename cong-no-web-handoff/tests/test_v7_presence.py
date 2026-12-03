@@ -179,6 +179,10 @@ class PresenceTest(unittest.TestCase):
             self.assertTrue(self.p.open_stream("minh"))
             self.p.close_stream("lan")
             self.assertTrue(self.p.open_stream("lan"))
+        # Chrome chỉ mở 6 kết nối HTTP/1.x tới một địa chỉ; trần mỗi người phải chừa chỗ cho yêu cầu thường (3/12/2026).
+        self.assertLessEqual(presence.MAX_STREAMS_PER_ACTOR, 4)
+        fresh = presence.Presence()
+        self.assertEqual([fresh.open_stream("lan") for _ in range(5)], [True] * 4 + [False])
 
 
 HEADERS = {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780", "Content-Type": "application/json"}
@@ -287,7 +291,13 @@ class PresenceStreamTest(unittest.TestCase):
                 api.PRESENCE.mark_changed(7)   # SO-DOI-TUC-THI-01: lệnh ghi sổ 7 tới trang ngay
                 self.assertEqual(next_event(), ["event: books", 'data: {"customers":[7]}'])
                 self.assertLess(time.monotonic() - started, 1.0)
+                response.close()   # HTTP/1.0: http.client trao socket cho response, đóng cả hai mới thật đóng kết nối
                 stream.close()
+                # Tab đóng luồng (tab ẩn, đổi trang): máy chủ trả suất ngay, không đợi lần ping sau (15–30 giây).
+                deadline = time.monotonic() + 3
+                while api.PRESENCE.streams and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertEqual(api.PRESENCE.streams, {})
                 with patch.object(presence, "MAX_STREAMS", 0):
                     busy = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
                     busy.request("GET", f"/api/v7/presence/stream?tab={TAB_C}")

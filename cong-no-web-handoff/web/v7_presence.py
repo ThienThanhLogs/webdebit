@@ -23,7 +23,9 @@ TTL = 90.0
 POINTER_TTL = 15.0
 MAX_BODY = 2048
 MAX_STREAMS = 40
-MAX_STREAMS_PER_ACTOR = 6
+# Dưới 6 kết nối/địa chỉ của Chrome (cổng 8445 là HTTP/1.0, mỗi luồng giữ một kết nối): một trình duyệt luôn còn ít nhất
+# 2 kết nối cho yêu cầu thường. Tab thứ 5 trở đi hỏi định kỳ (3/12/2026: đủ 6 luồng thì Báo cáo tháng treo).
+MAX_STREAMS_PER_ACTOR = 4
 MAX_ENTRIES = 200
 MAX_TABS_PER_ACTOR = 20
 COLORS = 8

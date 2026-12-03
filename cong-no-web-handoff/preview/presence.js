@@ -177,26 +177,42 @@
       if (!on && polling) { clearInterval(polling); polling = null; }
     }
 
+    // Chỉ tab đang hiện giữ luồng SSE. Cổng 8445 là HTTP/1.0: mỗi luồng chiếm hẳn một kết nối, mà Chrome chỉ mở 6 kết nối
+    // tới một địa chỉ. Đủ 6 tab mở web (kể cả tab nền) là mọi yêu cầu khác của mọi tab phải chờ một luồng đóng (tới 10 phút):
+    // 3/12/2026 Báo cáo tháng đứng ở "Đang xem máy giữ…" dù máy chủ trả trong 0,4 giây. Tab hiện lại thì trang tự đọc lại.
+    let retry = null;
     function openStream() {
+      clearTimeout(retry);
+      retry = null;
+      if (stream || document.hidden) return;
       if (typeof EventSource !== 'function') { poll(true); return; }
-      stream = new EventSource(`/api/v7/presence/stream?tab=${tab}`);
-      stream.onopen = () => { poll(false); lastOk = Date.now(); };
-      stream.addEventListener('presence', event => {
+      const source = new EventSource(`/api/v7/presence/stream?tab=${tab}`);
+      stream = source;
+      source.onopen = () => { poll(false); lastOk = Date.now(); };
+      source.addEventListener('presence', event => {
         try { update(JSON.parse(event.data).people); } catch { /* gói hỏng: chờ gói sau */ }
       });
       // SO-DOI-TUC-THI-01: máy chủ báo sổ vừa đổi (customers: mã sổ, null = mọi sổ). Trang nào cần thì nghe 'v7:books-changed'.
-      stream.addEventListener('books', event => {
+      source.addEventListener('books', event => {
         let customers;
         try { customers = JSON.parse(event.data).customers; } catch { return; }
         if (customers !== null && !Array.isArray(customers)) return;
         window.dispatchEvent(new CustomEvent('v7:books-changed', { detail: { customers } }));
       });
-      stream.onerror = () => {
-        if (stream.readyState !== EventSource.CLOSED) return;   // đang tự nối lại
+      source.onerror = () => {
+        if (source !== stream || source.readyState !== EventSource.CLOSED) return;   // luồng cũ, hoặc đang tự nối lại
         stream = null;
         poll(true);
-        setTimeout(openStream, RETRY_STREAM);
+        retry = setTimeout(openStream, RETRY_STREAM);
       };
+    }
+
+    function closeStream() {
+      clearTimeout(retry);
+      retry = null;
+      stream?.close();
+      stream = null;
+      poll(false);   // tab ẩn chỉ còn nhịp giữ chỗ 10 giây
     }
 
     bar.addEventListener('click', event => {
@@ -219,7 +235,11 @@
     document.addEventListener('focusout', report);
     // Rời tab: mũi tên biến ngay. Quay lại: báo ngay, không đợi nhịp; tab ẩn lâu bị trình duyệt làm chậm hẹn giờ nên đừng coi là mất kết nối.
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) lastOk = Date.now();
+      if (document.hidden) closeStream();
+      else {
+        lastOk = Date.now();
+        openStream();
+      }
       send();
     });
     addEventListener('pagehide', () => {

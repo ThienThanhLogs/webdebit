@@ -10,6 +10,7 @@ import ipaddress
 import json
 import os
 import re
+import select
 import socket
 import ssl
 import subprocess
@@ -829,6 +830,8 @@ class Handler(BaseHTTPRequestHandler):
             version, last, seen = -1, None, presence.change_mark()
             while time.monotonic() - started < STREAM_MAX_SECONDS:
                 version = presence.wait(version, 1.0)
+                if self.stream_client_gone():
+                    break
                 people = presence.view(actor, tab)
                 seen, books = presence.changes_since(seen)
                 now = time.monotonic()
@@ -853,6 +856,17 @@ class Handler(BaseHTTPRequestHandler):
             pass
         finally:
             presence.close_stream(actor)
+
+    def stream_client_gone(self) -> bool:
+        """Luồng SSE: sau yêu cầu trình duyệt không gửi gì nữa, nên socket đọc được tức là nó đã đóng (FIN, close_notify).
+
+        Trước đây chỉ biết khi lần ghi ping sau hỏng (15–30 giây), trong lúc đó luồng chết vẫn chiếm suất MAX_STREAMS_PER_ACTOR;
+        tab ẩn trả luồng (presence.js) nên đổi tab nhanh dễ chạm trần. Nay mỗi vòng (≤ 1 giây) xem socket một lần."""
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+        except (OSError, ValueError):
+            return True
+        return bool(readable)
 
     def send_media(self, kind: str, path: os.PathLike[str], range_header: str | None) -> None:
         """Media của trang Chat: một khoảng Range → 206, ngoài cỡ → 416, còn lại 200; gửi từng khúc từ file.

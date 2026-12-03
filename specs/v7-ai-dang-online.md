@@ -72,8 +72,12 @@ data: {"people":[{"id":"a1","name":"lan","color":3,"page":"so-khach","customer_i
 - Hết hạn: không nghe báo 90 giây thì người đó biến mất; `pointer` cũ hơn 15 giây thì ẩn mũi tên, chuột đứng yên vẫn được nhịp 10 giây giữ lại. Sửa 5/11/2026: số cũ 30 giây và 3 giây làm tab ẩn lâu có 30 giây, mất 30 giây (Chrome chạy hẹn giờ của tab đó mỗi phút một lần, đo trên `hao` chu kỳ đúng 60 giây) và mũi tên đứng yên hiện 3 giây, tắt 7 giây.
 - Danh sách theo thứ tự vào web, không theo lần báo gần nhất, để dãy vòng tròn không xáo khi có người di chuột.
 - Cột của `cell`/`pointer` kèm chữ cho biết bảng: `c` bảng sổ, `g` chi tiết gọn, `d` chi tiết đủ cột. Hai người xem hai bảng khác nhau thì mũi tên chỉ về ô container của đúng dòng. Khác tháng thì không có dòng trên màn nên không có mũi tên; chú thích vòng tròn ghi tháng họ đang xem.
-- Giới hạn 40 luồng SSE cả server, 6 luồng mỗi actor; vượt thì trả `503`. Trình duyệt mất SSE thì chuyển sang hỏi `GET /api/v7/presence?tab=…` (cùng dữ liệu, JSON) mỗi 2 giây, chỉ còn mức 1, thử nối lại SSE sau 30 giây.
+- Giới hạn 40 luồng SSE cả server, 4 luồng mỗi actor (trước 3/12/2026 là 6, xem dưới); vượt thì trả `503`. Trình duyệt mất SSE thì chuyển sang hỏi `GET /api/v7/presence?tab=…` (cùng dữ liệu, JSON) mỗi 2 giây, chỉ còn mức 1, thử nối lại SSE sau 30 giây.
 - Luồng SSE là luồng daemon; tắt server không chờ chúng.
+- Chỉ tab đang hiện giữ luồng SSE (sửa lỗi 3/12/2026). Cổng 8445 là HTTP/1.0: mỗi luồng chiếm hẳn một kết nối, mà Chrome chỉ mở 6 kết nối tới một địa chỉ, nên đủ 6 tab mở web (kể cả tab nền) là mọi yêu cầu khác của mọi tab phải chờ một luồng đóng, tới 10 phút (Báo cáo tháng đứng ở "Đang xem máy giữ…" dù máy chủ trả trong 0,4 giây). Ba lớp chặn:
+  - Tab ẩn đóng luồng, chỉ còn nhịp giữ chỗ 10 giây; hiện lại thì mở lại luồng và trang tự đọc lại (sổ khách vốn bỏ tín hiệu "sổ vừa đổi" khi tab ẩn).
+  - Server xem socket mỗi vòng (≤ 1 giây): trình duyệt không gửi gì sau yêu cầu SSE, nên socket đọc được tức là đã đóng, server trả suất ngay. Trước đó chỉ biết khi lần ghi ping sau hỏng (15–30 giây), luồng chết vẫn chiếm suất của người đó.
+  - Trần 4 luồng mỗi actor, dưới 6 kết nối của Chrome: dù mở bao nhiêu cửa sổ, một trình duyệt luôn còn ít nhất 2 kết nối cho yêu cầu thường; tab vượt trần hỏi định kỳ như khi mất SSE.
 
 **Phía trình duyệt:** một file dùng chung `preview/presence.js` + `presence.css`, nạp bằng thẻ `<script>`/`<link>` trong bốn trang của `PAGES`. Sổ khách cài thêm một phần `SoKhachV7LiveParts.presence` để đọc ô đang chọn, khóa dòng và vẽ lớp phủ (viền ô, mũi tên) bằng một lớp `position:absolute; pointer-events:none` trên bảng. Mũi tên trượt giữa hai vị trí bằng `transition` 200 ms. Không tính tiền ở đây (ARCH-03 không bị đụng).
 
