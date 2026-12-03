@@ -89,10 +89,14 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(nk.lane_of("test: chờ đúng tín hiệu"), "an-toan")
         self.assertEqual(nk.lane_of("Sổ khách: ô Đơn giá"), "gia")   # luật trước thắng: "giá"
         self.assertEqual(nk.lane_of("Sổ khách: phiếu thu gọn"), "so-khach")
-        for title in ("Nhật ký triển khai: X lên hao", "docs(deploys): nhật ký", "Bump the pip group", "chore(deps): bump x",
-                      "Record BANG-GIA-03 deployment on hao"):
+        for title in ("Nhật ký triển khai: X lên hao", "Nhật ký: cờ khách mới lên hao", "Nhật ký 25/11: sổ theo web",
+                      "docs(deploys): nhật ký", "Bump the pip group", "chore(deps): bump x", "Record BANG-GIA-03 deployment on hao"):
             self.assertTrue(nk.NOISE.search(title), title)
-        self.assertFalse(nk.NOISE.search("Đội xe: chốt chặng"))
+        # PR làm chính trang Nhật ký / Theo dõi việc là việc thật (3/12/2026: #762, #764 bị bỏ nhầm)
+        for title in ("Đội xe: chốt chặng", "Nhật ký công việc: lưới ô ngày", "Nhật ký, Theo dõi việc: hỏi GitHub bằng token"):
+            self.assertFalse(nk.NOISE.search(title), title)
+        self.assertEqual(nk.lane_of("Nhật ký, Theo dõi việc: hỏi GitHub bằng token"), "quan-ly")
+        self.assertEqual(nk.lane_of("Theo dõi việc: báo lỗi GitHub bằng câu thường"), "quan-ly")
 
     def test_poll_adds_merged_prs_skips_noise_then_uses_etag(self):
         net = FakeNet([pr(7, "Đội xe: phiếu chi mới"), pr(8, "Nhật ký triển khai: đội xe lên hao"),
@@ -113,6 +117,14 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(len(net.calls), 1)
         if os.name == "posix":
             self.assertEqual(Path(self.dir.name, "store.json").stat().st_mode & 0o777, 0o600)
+
+    def test_pr_skipped_by_old_noise_rule_is_read_again(self):
+        Path(self.dir.name, "store.json").write_text(json.dumps({"prs": {}, "days": {}, "skip": [12, 8], "meta": {}}), encoding="utf-8")
+        net = FakeNet([pr(12, "Nhật ký, Theo dõi việc: hỏi GitHub bằng token"), pr(8, "Nhật ký triển khai: đội xe lên hao")])
+        journal = self.journal(net, key=None)
+        self.assertEqual(journal.poll_once(), 1)
+        self.assertEqual((list(journal.state["prs"]), journal.state["skip"]), (["12"], [8]))
+        self.assertEqual(journal.state["prs"]["12"]["l"], "quan-ly")
 
     def test_summary_rewritten_only_after_gap_and_bad_answers_dropped(self):
         now = [10_000.0]

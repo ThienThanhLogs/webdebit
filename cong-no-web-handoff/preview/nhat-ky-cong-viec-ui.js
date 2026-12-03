@@ -4,7 +4,8 @@
 // Thứ tự đọc: tuần này mấy thay đổi và mảng nào đang chạy (lưới ô ngày từng mảng) → dòng thời gian từng ngày → giờ làm.
 // Ít chữ (20/11 chiều): ô không in số, câu lời thường chỉ hiện khi bấm dòng mảng. Bộ lọc chung: mảng, tuần, ngày, giờ. Mỗi khối không tự lọc theo chiều của chính nó để vẫn thấy và đổi được lựa chọn.
 // Không đếm là việc: PR chỉ ghi nhật ký/trạng thái triển khai và PR bot nâng thư viện (máy chủ đã lọc, lọc lại cho chắc)
-const NOISE = /^(Nhật ký|docs\(deploys?\)|docs: .*(triển khai|hao)|Record .*deployment)|[Bb]ump |chore\(deps/;
+// PR làm chính trang Nhật ký ("Nhật ký công việc: …", "Nhật ký, Theo dõi việc: …") là việc thật, giữ khớp v7_nhat_ky.NOISE
+const NOISE = /^(Nhật ký(?! công việc|,)|docs\(deploys?\)|docs: .*(triển khai|hao)|Record .*deployment)|[Bb]ump |chore\(deps/;
 function clean(d) {
   const days = {};
   for (const k in d.days) { const ch = d.days[k].changes.filter(c => !NOISE.test(c[1])); if (ch.length) days[k] = { ...d.days[k], changes: ch }; }
