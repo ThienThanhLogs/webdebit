@@ -27,6 +27,8 @@ const SoKhachV7Ctx = (() => {
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
     empty: ['core', 'hàm', 'trips', 'ô <td> trống'],
     spanOf: ['core', 'hàm', 'edit offset sheet', 'số cột của bảng chứa một hàng (để chèn hàng trải hết bảng)'],
+    deleteMark: ['core', 'giá trị', 'month pay trips', 'thùng rác của nút xóa/hủy dòng, hiện khi rê chuột/đứng ở dòng'],
+    askBox: ['core', 'hàm', 'edit sheet', 'hộp hỏi trước khi xóa/hủy dòng, một kiểu cho mọi dòng (tiêu đề, hệ quả, Thôi, nút đỏ)'],
     dateText: ['core', 'hàm', 'contact edit entry fee history images month offset pay price ps sheet split trips', 'yyyy-mm-dd → dd/mm/yyyy'],
     sheetDay: ['core', 'hàm', 'trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
     dateInput: ['core', 'hàm', 'edit offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],

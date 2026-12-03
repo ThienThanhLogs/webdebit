@@ -3198,6 +3198,8 @@ const SoKhachV7Ctx = (() => {
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
     empty: ['core', 'hàm', 'trips', 'ô <td> trống'],
     spanOf: ['core', 'hàm', 'edit offset sheet', 'số cột của bảng chứa một hàng (để chèn hàng trải hết bảng)'],
+    deleteMark: ['core', 'giá trị', 'month pay trips', 'thùng rác của nút xóa/hủy dòng, hiện khi rê chuột/đứng ở dòng'],
+    askBox: ['core', 'hàm', 'edit sheet', 'hộp hỏi trước khi xóa/hủy dòng, một kiểu cho mọi dòng (tiêu đề, hệ quả, Thôi, nút đỏ)'],
     dateText: ['core', 'hàm', 'contact edit entry fee history images month offset pay price ps sheet split trips', 'yyyy-mm-dd → dd/mm/yyyy'],
     sheetDay: ['core', 'hàm', 'trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
     dateInput: ['core', 'hàm', 'edit offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
@@ -4264,8 +4266,10 @@ globalThis.LichSuCau = (() => {
       }
       const amount = item.status !== 'confirmed' ? 'chưa tính vào số dư'
         : item.amount_vnd == null ? 'chưa có giá' : `thành tiền ${escape(ctx.fmt(item.amount_vnd))}`;
-      // Dòng hỏi cùng dạng xóa chuyến ở ô STT: nút Xóa hẳn/Thôi do so-khach-v7-edit-ui.js xử lý (lệnh tripDelete).
-      row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt" data-kind="trip" data-id="${escape(item.trip_id)}"><td colspan="${spanOf(row)}">Sheet không còn dòng này. Xóa hẳn ${what}, ${amount}) trên web? Lịch sử ghi người xóa. <button type="button" class="cancel-delete">Thôi</button> <button type="button" class="confirm-delete">Xóa hẳn</button><span class="cell-error delete-error" role="alert"></span></td></tr>`);
+      // Dòng hỏi cùng kiểu hộp xóa dòng (ctx.askBox): nút Xóa hẳn/Thôi do so-khach-v7-edit-ui.js xử lý (lệnh tripDelete).
+      row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt" data-kind="trip" data-id="${escape(item.trip_id)}"><td colspan="${spanOf(row)}">`
+        + ctx.askBox({ head: `Sheet không còn dòng này. <b>Xóa hẳn ${what}, ${amount})</b> trên web?`, note: 'Lịch sử ghi người xóa.',
+          cancel: 'cancel-delete', confirm: 'confirm-delete', yes: 'Xóa hẳn', error: 'delete-error' }) + '</td></tr>');
       row.nextElementSibling.querySelector('.cancel-delete').focus();
     }));
     // ---- Chuyến bộ chờ chọn sổ (WEB-CHINH-01): tab Sheet ghi container ở nhiều dòng/sổ hay lệch ngày nên máy không tự đưa vào.
@@ -4715,10 +4719,16 @@ globalThis.LichSuCau = (() => {
       root.querySelectorAll('.delete-prompt').forEach(item => item.remove());
       if (wasOpen) return;
       const { kind, id } = td.dataset;
+      // Một kiểu hộp cho mọi dòng xóa được (ctx.askBox): "Thôi" đứng trước và nhận tiêu điểm, "Xóa hẳn" màu đỏ.
+      const ask = (head, note = '') => {
+        row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt" data-kind="${escape(kind)}" data-id="${escape(id)}"><td colspan="${spanOf(row)}">`
+          + `${ctx.askBox({ head, note, cancel: 'cancel-delete', confirm: 'confirm-delete', yes: 'Xóa hẳn', error: 'delete-error' })}</td></tr>`);
+        row.nextElementSibling.querySelector('.cancel-delete').focus();
+      };
       if (kind === 'adjustment') {
         const adjustment = (ctx.snapshot?.adjustments ?? []).find(row => String(row.id) === id);
-        row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt" data-kind="adjustment" data-id="${escape(id)}"><td colspan="${spanOf(row)}">Xóa hẳn điều chỉnh cả tháng ${escape(fmt(adjustment?.amount_vnd))}${adjustment?.note ? ` (${escape(adjustment.note)})` : ''}? Nợ tháng bỏ đúng số này; Lịch sử vẫn ghi. <button type="button" class="cancel-delete">Thôi</button> <button type="button" class="confirm-delete">Xóa hẳn</button><span class="cell-error delete-error" role="alert"></span></td></tr>`);
-        row.nextElementSibling.querySelector('.cancel-delete').focus();
+        ask(`<b>Xóa hẳn điều chỉnh cả tháng ${escape(fmt(adjustment?.amount_vnd))}</b>${adjustment?.note ? ` (${escape(adjustment.note)})` : ''}?`,
+          'Nợ tháng bỏ đúng số này; Lịch sử vẫn ghi.');
         return;
       }
       const data = findRow(kind, id);
@@ -4727,13 +4737,13 @@ globalThis.LichSuCau = (() => {
       const amount = kind === 'trip'
         ? data?.status === 'confirmed' || data?.status === undefined ? `thành tiền ${fmt(data?.amount_vnd)}` : 'chưa tính vào số dư'
         : `đang tính ${fmt(model.legacyShown(values.counted_vnd, data))}`;
-      const what = paid
-        ? `khoản thu sổ gốc ${fmt(data.source_total_vnd)}${data.display?.container ? ` (${data.display.container})` : ''}`
-        : `${kind === 'trip' ? 'chuyến' : 'dòng sổ gốc'} ${values.container || 'phí lẻ'} (${values.event_date ? dateText(values.event_date) : 'không ngày'}, ${amount})`;
-      const extra = paid ? ` Nợ tăng lại ${fmt(data.source_total_vnd)}; số dư đầu không đổi, phần cộng ghi ở dòng điều chỉnh sổ gốc của tháng.`
-        : kind === 'legacy' ? ' Số dư đầu không đổi; phần trừ ghi ở dòng điều chỉnh sổ gốc của tháng.' : '';
-      row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt" data-kind="${escape(kind)}" data-id="${escape(id)}"><td colspan="${spanOf(row)}">Xóa hẳn ${escape(what)}?${escape(extra)} <button type="button" class="cancel-delete">Thôi</button> <button type="button" class="confirm-delete">Xóa hẳn</button><span class="cell-error delete-error" role="alert"></span></td></tr>`);
-      row.nextElementSibling.querySelector('.cancel-delete').focus();
+      const [what, detail] = paid
+        ? [`khoản thu sổ gốc ${fmt(data.source_total_vnd)}`, data.display?.container ?? '']
+        : [`${kind === 'trip' ? 'chuyến' : 'dòng sổ gốc'} ${values.container || 'phí lẻ'}`,
+          `${values.event_date ? dateText(values.event_date) : 'không ngày'}, ${amount}`];
+      const note = paid ? `Nợ tăng lại ${fmt(data.source_total_vnd)}; số dư đầu không đổi, phần cộng ghi ở dòng điều chỉnh sổ gốc của tháng.`
+        : kind === 'legacy' ? 'Số dư đầu không đổi; phần trừ ghi ở dòng điều chỉnh sổ gốc của tháng.' : '';
+      ask(`<b>Xóa hẳn ${escape(what)}</b>${detail ? ` (${escape(detail)})` : ''}?`, escape(note));
     }
     async function confirmDelete(promptRow) {
       const { kind, id } = promptRow.dataset;
@@ -4889,7 +4899,7 @@ globalThis.LichSuCau = (() => {
         return;
       }
       const receipt = event.target.closest('small.receipt-ref') ?? event.target.closest('td.receipt[data-pid]');
-      // Ô số tiền (không có data-field) chứa cả ô sửa tham chiếu: ô tham chiếu đang mở không được chặn việc hủy phiếu.
+      // Nút hủy ở cột cuối (td.receipt không có data-field, sửa nút ẩn 3/12/2026): ô tham chiếu đang mở không chặn việc hủy phiếu.
       const editorOpen = () => (receipt.dataset?.field ? receipt.querySelector('input,select') : event.target.closest?.('input,select'));
       if (receipt && !receipt.classList.contains('voided') && !receipt.classList.contains('voided-method') && !editorOpen()) {
         if (receipt.dataset.pair && receipt.dataset.field !== 'reference') { await openOffsetReceipt(receipt); return; }
@@ -4900,11 +4910,13 @@ globalThis.LichSuCau = (() => {
           const row = receipt.closest('tr');
           root.querySelector('.void-prompt')?.remove();
           const saved = ctx.snapshot.receipts.find(item => item.pid === pid);
-          // Góp ý 29/10/2026: hộp hủy xếp dọc (tiêu đề, ô lý do đủ rộng, hai nút) cho vừa vùng phiếu thu hẹp.
-          row.insertAdjacentHTML('afterend', `<tr class="void-prompt" data-pid="${escape(pid)}"><td colspan="${spanOf(row)}"><div class="void-box"><div class="void-head"><b>Hủy phiếu ${escape(pid)}</b> · ${fmt(saved.amount_vnd)} đ</div>`
-            + `<p class="void-note">Số tiền phiếu không sửa được. Ghi sai thì hủy phiếu này rồi ghi phiếu mới.</p>`
-            + `<label class="void-label">Lý do hủy (bắt buộc)<input class="void-reason" aria-label="Lý do hủy phiếu" placeholder="Ví dụ: ghi trùng, sai số tiền"></label><span class="cell-error" role="status"></span>`
-            + `<div class="void-actions"><button type="button" class="cancel-void">Bỏ qua</button><button type="button" class="confirm-void">Hủy phiếu</button></div></div></td></tr>`);
+          // Góp ý 29/10/2026: hộp hủy xếp dọc (tiêu đề, ô lý do đủ rộng, hai nút) cho vừa vùng phiếu thu hẹp. Cùng kiểu hộp
+          // với xóa dòng (ctx.askBox, 3/12/2026).
+          const field = '<label class="void-label">Lý do hủy (bắt buộc)<input class="void-reason" aria-label="Lý do hủy phiếu" placeholder="Ví dụ: ghi trùng, sai số tiền"></label>';
+          row.insertAdjacentHTML('afterend', `<tr class="void-prompt" data-pid="${escape(pid)}"><td colspan="${spanOf(row)}">`
+            + ctx.askBox({ head: `<b>Hủy phiếu ${escape(pid)}</b> · ${fmt(saved.amount_vnd)} đ`,
+              note: 'Số tiền phiếu không sửa được. Ghi sai thì hủy phiếu này rồi ghi phiếu mới.', field,
+              cancel: 'cancel-void', confirm: 'confirm-void', yes: 'Hủy phiếu', error: 'void-error' }) + '</td></tr>');
           row.nextElementSibling.querySelector('input').focus(); return;
         }
         receipt.innerHTML = field === 'reference' ? `<input class="saved-receipt-input" aria-label="Sửa tham chiếu" maxlength="500" value="${escape(CongNoFormat.receiptNote(ctx.snapshot.receipts.find(item => item.pid === pid)?.reference).text)}">` : field === 'date' ? `<input class="saved-receipt-input" aria-label="Sửa ngày trả" value="${escape(receipt.textContent)}"><span class="cell-error receipt-date-error" role="status"></span>` :
@@ -9952,7 +9964,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       if (item.status === 'WEB_VOIDED') return `<li><div class="what">${what}<small>Phiếu ghi từ dòng này đã bị hủy trên web, Sheet vẫn còn. Máy không ghi lại. Hủy đúng thì xóa dòng thu trên Sheet; muốn trừ lại thì nhập phiếu tay.</small></div></li>`;
       const old = (item.web_legacy ?? []).map(entry => `${money(entry.amount_vnd)} đ`).join(', ');
       const first = item.web_legacy?.[0]?.id;
-      return `<li><div class="what">${what}<small>Sheet đã sửa phiếu thu tháng ${month(item.debt_month)}: web còn khoản thu sổ gốc ${old} không thấy trên Sheet. Xóa khoản cũ (bấm ô số tiền của nó) thì lần lấy Sheet sau phiếu này vào lô ghi.</small></div>${first == null ? '' : `<button type="button" class="receipt-goto" data-id="${escape(first)}">Xem khoản cũ</button>`}</li>`;
+      return `<li><div class="what">${what}<small>Sheet đã sửa phiếu thu tháng ${month(item.debt_month)}: web còn khoản thu sổ gốc ${old} không thấy trên Sheet. Xóa khoản cũ (thùng rác cuối dòng của nó) thì lần lấy Sheet sau phiếu này vào lô ghi.</small></div>${first == null ? '' : `<button type="button" class="receipt-goto" data-id="${escape(first)}">Xem khoản cũ</button>`}</li>`;
     };
     return `<div class="price-panel receipt-panel" role="region" aria-label="Phiếu thu từ Sheet cần xem"><ul>${(data.sheet_receipts?.review ?? []).map(line).join('')}</ul></div>`;
   }
@@ -9981,7 +9993,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       // SO-GON-04: khoản cũ nằm trong tháng đang thu gọn thì hiện chi tiết tháng đó trước.
       ctx.showMonth(monthKey((ctx.snapshot.legacy_rows ?? []).find(row => String(row.id) === target.dataset.id)?.month));
       const cell = root.querySelector(`td.row-delete[data-kind="legacy"][data-id="${CSS.escape(target.dataset.id)}"]`);
-      if (!cell) { showNotice('Tháng của khoản cũ đang khóa. Mở khóa tháng rồi bấm ô số tiền để xóa.'); return; }
+      if (!cell) { showNotice('Tháng của khoản cũ đang khóa. Mở khóa tháng rồi bấm thùng rác cuối dòng để xóa.'); return; }
       cell.scrollIntoView({ block: 'center' });
       cell.focus();
       return;
@@ -11395,7 +11407,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  * Mọi số tiền lấy nguyên từ GET; phần này chỉ định dạng (ARCH-03). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).trips = ctx => {
   'use strict';
-  const { root, model, escape, fmt, cell, num, empty, columns, dateText, sheetDay, fieldNames, moved, feeTypeName } = ctx;
+  const { root, model, escape, fmt, cell, num, empty, columns, dateText, sheetDay, fieldNames, moved, feeTypeName, deleteMark } = ctx;
   const { shipperCell } = columns;
   const moneyCell = value => /^-?\d+$/.test(value ?? '') ? fmt(value) : (value ?? '');
   // 45000000 → "45 tr", 45500000 → "45,5 tr": nhãn ngắn trong ô giá hẹp.
@@ -11411,7 +11423,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   // CHUYEN-KHONG-HOI-01: container đã có trong sổ, tab khách chưa có dòng riêng. Chỉ để xem: không nút, không tính là việc.
   const WAITING_WHY = 'Container này đã có trong sổ và tab khách trên Sheet chưa có dòng riêng cho chuyến này. '
     + 'Không cần làm gì trên web: tab có dòng riêng thì dòng này thành chuyến mới như thường.';
-  // NHAP-SHEET-01: mọi ô chuyến (web và sổ gốc) sửa đè tại ô, kể cả tháng khóa; bấm STT để xóa hẳn.
+  // NHAP-SHEET-01: mọi ô chuyến (web và sổ gốc) sửa đè tại ô, kể cả tháng khóa; xóa hẳn bằng thùng rác ở ô STT (NUT-XOA-DONG-01).
   // Đổi ngày sang tháng khác (góp ý 23/10/2026): dòng vừa chuyển tô vàng ở tháng mới (ctx.moved, so-khach-v7-edit-ui.js).
   const movedTag = rowKey => moved.has(rowKey)
     ? `<tr class="moved-note"><td colspan="${columns.trip()}"><span class="moved-tag">↪ Vừa chuyển từ T${Number(moved.get(rowKey).slice(5))}</span></td></tr>`
@@ -11424,8 +11436,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   // Ô Tuyến giữ là ô bảng (cao theo dòng, nhận màu nền của dòng); hộp flex cắt nơi đi trước nằm ở div bên trong (SK-N5).
   const route = (origin, destination) => `<td class="route-cell"><div class="route-in">${origin}<span class="route-arrow" aria-hidden="true"> → </span>${destination}</div></td>`;
   const routeText = (origin, destination) => route(`<span data-field="origin">${escape(origin)}</span>`, `<span data-field="destination">${escape(destination)}</span>`);
+  // Ô STT của dòng xóa được: rê chuột hoặc đứng ở dòng thì số đổi thành thùng rác (sửa nút ẩn 3/12/2026, CSS .row-del-mark).
   const deleteCell = (kind, id, text, what, pick = '') => `<td class="row-delete" data-kind="${kind}" data-id="${escape(id)}" tabindex="0" `
-    + `role="button" aria-label="Xóa hẳn ${escape(what)}" title="Bấm để xóa hẳn dòng này">${pick}${escape(text)}</td>`;
+    + `role="button" aria-label="Xóa hẳn ${escape(what)}" title="Xóa hẳn dòng này">${pick}<span class="stt-num">${escape(text)}</span>${deleteMark}</td>`;
   // PHU-PHI-01: cụm cột phụ phí = cột riêng của sổ (0–3, theo fee_columns) + Khác. Số lấy từ fee_lines của server,
   // model cộng để hiện (ARCH-03). Ô cột riêng: bấm gõ số; ô Khác: mở khung chi tiết (so-khach-v7-fee-ui.js).
   const feeCells = (target, what, lines, editable) => {
@@ -11608,7 +11621,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  * chỉ định dạng (ARCH-03). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).pay = ctx => {
   'use strict';
-  const { root, escape, fmt, cell, num, dateText, monthKey, monthLabel, redraw } = ctx;
+  const { root, escape, fmt, cell, num, dateText, monthKey, monthLabel, redraw, deleteMark } = ctx;
   const { sheetDate, receiptNote } = CongNoFormat;
   // Tháng (yyyy-mm) đang mở danh sách phiếu đã hủy; chỉ sống trong tab.
   const openVoided = new Set();
@@ -11618,7 +11631,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const offsetLink = receipt => receipt.offset_pair_id == null || receipt.voided_by_event != null ? ''
     : `<a class="offset-link" href="/so-khach-v7-live.html?customer=${encodeURIComponent(receipt.counterparty_customer_id)}">`
       + `${receipt.outgoing ? 'sang' : 'từ'} ${escape(receipt.counterparty_name)}</a>`;
-  // Phiếu chưa có tham chiếu chỉ còn dấu "+" nhỏ để thêm (bấm như cũ); có thì ghi chữ đọc được (receiptNote), không có mã máy.
+  // Phiếu chưa có tham chiếu: nút "+ Tham chiếu" (chữ như ô của khung Ghi phiếu thu) hiện khi rê chuột/đứng ở dòng, không còn
+  // dấu "+" trơn (sửa nút ẩn 3/12/2026); có thì ghi chữ đọc được (receiptNote), không có mã máy.
   const referenceInline = receipt => {
     const voided = receipt.voided_by_event != null;
     const { label } = receiptNote(receipt.reference, receipt.date);
@@ -11626,7 +11640,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       ? `<small class="receipt receipt-edit receipt-ref${voided ? ' voided' : ''}" data-pid="${escape(receipt.pid)}" data-field="reference" `
         + `tabindex="${voided ? '-1' : '0'}" role="button" aria-label="Sửa tham chiếu ${escape(receipt.pid)}">${escape(label)}</small>`
       : `<small class="receipt receipt-edit receipt-ref empty" data-pid="${escape(receipt.pid)}" data-field="reference" tabindex="0" role="button" `
-        + `aria-label="Thêm tham chiếu ${escape(receipt.pid)}" title="Thêm tham chiếu">+</small>`;
+        + `aria-label="Thêm tham chiếu ${escape(receipt.pid)}" title="Thêm tham chiếu">+ Tham chiếu</small>`;
   };
   // DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền một lần (như Sheet); phần trừ nợ từng tháng chỉ ghi chữ nhỏ,
   // và chỉ ghi khi phiếu trừ nợ tháng khác tháng của ngày thu hoặc chia nhiều tháng. Mỗi tháng một dòng, số thẳng cột để cộng nhẩm.
@@ -11648,40 +11662,45 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       ? `<td class="pay offset-method${voided ? ' voided-method' : ''}">${escape(methodText(receipt, voided, 'CẤN TRỪ'))}${offsetLink(receipt)}</td>`
       : `<td class="pay receipt receipt-edit${voided ? ' voided-method' : ''}" data-pid="${escape(receipt.pid)}" data-field="method" tabindex="${tab}">`
         + `${escape(methodText(receipt, voided, receipt.method))}</td>`;
-    const amountCell = `<td class="pay num receipt${voided ? ' voided' : ''}" data-pid="${escape(receipt.pid)}"${offsetAttrs(receipt)} tabindex="${tab}">`
+    const amountCell = `<td class="pay num pay-amount${voided ? ' voided' : ''}">`
       + `<span class="receipt-money"><span class="receipt-sum">${fmt(receipt.line.amount_vnd)}</span>${ctx.imageClip?.(receipt) ?? ''}</span></td>`;
+    // Nút hủy ở cột cuối, hiện khi rê chuột hoặc đứng ở dòng (sửa nút ẩn 3/12/2026); bấm số tiền không còn mở hộp hủy.
+    const what = receipt.offset_pair_id != null ? `Hủy cấn trừ ${receipt.pid}` : `Hủy phiếu ${receipt.pid}`;
+    const voidCell = voided ? '<td class="pay pay-act"></td>'
+      : `<td class="pay pay-act receipt" data-pid="${escape(receipt.pid)}"${offsetAttrs(receipt)} tabindex="0" role="button" `
+        + `aria-label="${escape(what)}" title="${escape(what)}">${deleteMark}</td>`;
     return dateCell + methodCell
       + `<td class="pay pay-reference">${receipt.outgoing ? '' : referenceInline(receipt)}</td>`
-      + `<td class="pay pay-allocation">${allocationInline(receipt, key)}</td>` + amountCell;
+      + `<td class="pay pay-allocation">${allocationInline(receipt, key)}</td>` + amountCell + voidCell;
   }
   // Khoản thu Sheet (dòng sổ gốc): ngày, ghi chú, số tiền. Ô ngày trên Sheet hay gõ lẫn chữ ("16/9/2026 tt", "đã tt"): ngày vào cột ngày,
   // chữ vào cột ghi chú; không đọc được ngày thì cột ngày ghi "không ghi ngày". Hình thức thu không suy từ ghi chú (V7-MIG còn mở): cột
-  // hình thức ghi "Sổ gốc"; ghi chú chỉ hiện khi không lặp lại ô ngày. XOA-THU-GOC-01: tháng mở thì bấm số tiền để xóa hẳn.
+  // hình thức ghi "Sổ gốc"; ghi chú chỉ hiện khi không lặp lại ô ngày. XOA-THU-GOC-01: tháng mở thì xóa hẳn được, bằng nút
+  // thùng rác ở cột cuối như phiếu web (sửa nút ẩn 3/12/2026).
   function legacyPayRow(receipt, locked) {
     const r = receipt.d;
     const read = sheetDate(r.raw_date);
     const day = r.date ? dateText(r.date) : read.day;
     const note = sheetDate(r.note);
     const noteText = [read.rest, r.note && r.note !== r.raw_date && (note.day !== day || note.rest) ? r.note : ''].filter(Boolean).join(' · ');
-    const payAmount = !locked
-      ? `<td class="pay num row-delete" data-kind="legacy" data-id="${escape(receipt.id)}" tabindex="0" role="button" `
-        + `aria-label="Xóa hẳn khoản thu sổ gốc ${escape(fmt(receipt.source_total_vnd))}" title="Bấm để xóa hẳn khoản thu này">`
-        + `${fmt(receipt.source_total_vnd)}</td>`
-      : num(fmt(receipt.source_total_vnd), 'pay');
+    const deleteCell = !locked
+      ? `<td class="pay pay-act row-delete" data-kind="legacy" data-id="${escape(receipt.id)}" tabindex="0" role="button" `
+        + `aria-label="Xóa hẳn khoản thu sổ gốc ${escape(fmt(receipt.source_total_vnd))}" title="Xóa hẳn khoản thu này">${deleteMark}</td>`
+      : '<td class="pay pay-act"></td>';
     // SK-N9 (audit 25/11/2026): ô trống ghi rõ thay hai dấu "–" không tên — bảng phiếu không có hàng tiêu đề.
     const dayCell = day ? cell(day, 'pay pay-start')
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
     const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu">Sổ gốc</td>';
-    return `<tr class="pay-row legacy-pay">${dayCell}${methodCell}${cell(noteText, 'pay pay-reference')}${cell('', 'pay pay-allocation')}${payAmount}</tr>`;
+    return `<tr class="pay-row legacy-pay">${dayCell}${methodCell}${cell(noteText, 'pay pay-reference')}${cell('', 'pay pay-allocation')}${num(fmt(receipt.source_total_vnd), 'pay')}${deleteCell}</tr>`;
   }
   // Audit P0 29/10/2026: phiếu đã hủy không chiếm chỗ phiếu thật — gom một dòng mờ, bấm Xem mới hiện từng phiếu.
   function voidRows(key, voided) {
     if (!voided.length) return '';
     const open = openVoided.has(key);
-    const trace = row => `<tr class="void-trace"><td colspan="5"><s>${fmt(row.line.amount_vnd)}</s> · `
+    const trace = row => `<tr class="void-trace"><td colspan="6"><s>${fmt(row.line.amount_vnd)}</s> · `
       + [escape(dateText(row.date)), row.outgoing ? '' : `hủy ${escape(dateText(row.voided_on))}`, escape(row.void_reason)].filter(Boolean).join(' · ')
       + `${ctx.imageClip?.(row) ?? ''}</td></tr>`;
-    return `<tr class="void-summary"><td colspan="5">${voided.length} phiếu đã hủy, không tính tiền <button type="button" class="void-toggle" `
+    return `<tr class="void-summary"><td colspan="6">${voided.length} phiếu đã hủy, không tính tiền <button type="button" class="void-toggle" `
       + `data-month="${escape(key)}" aria-expanded="${open}">${open ? 'Ẩn' : 'Xem'}</button></td></tr>`
       + (open ? voided.map(trace).join('') : '');
   }
@@ -11711,7 +11730,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).month = ctx => {
   'use strict';
-  const { root, model, escape, fmt, num, dateText, monthKey, monthLabel, liveOpenMonth, columns, ghosts, redraw, showNotice,
+  const { root, model, escape, fmt, num, dateText, monthKey, monthLabel, liveOpenMonth, columns, ghosts, redraw, showNotice, deleteMark,
     legacyTripRow, webTripRow, sheetPendingRows, bookingMissingRows, payRows } = ctx;
   const { short } = CongNoFormat;
   // Chuyến Sheet chưa vào sổ: dòng mới, hoặc lệch mà chưa nối được dòng nào trong sổ.
@@ -11838,14 +11857,17 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 
   // Góp ý 23/10/2026: không hiện dòng số dư đầu, dòng "Theo sổ gốc" và dòng chênh do sửa dòng cũ.
   // Các dòng đó vẫn nằm trong số tiền: dòng Tổng tháng lấy phát sinh/đã thu của Sheet từ server (DA-THU-01), chênh ghi ở Lịch sử.
-  // XOA-DC-THANG-01: điều chỉnh cả tháng xóa được khi tháng đang mở — bấm ô số tiền như xóa dòng chuyến.
+  // XOA-DC-THANG-01: điều chỉnh cả tháng xóa được khi tháng đang mở. Nút xóa ở ô cột STT như dòng chuyến, hiện khi rê chuột
+  // hoặc đứng ở dòng (sửa nút ẩn 3/12/2026); ô số tiền chỉ để đọc.
   function adjustmentRows(adjustments, openHere) {
-    const amount = row => row.trip_id == null && openHere
-      ? `<td class="num row-delete" data-kind="adjustment" data-id="${escape(row.id)}" tabindex="0" role="button" `
-        + `aria-label="Xóa hẳn điều chỉnh cả tháng ${escape(fmt(row.amount_vnd))}" title="Bấm để xóa hẳn dòng điều chỉnh này">${fmt(row.amount_vnd)}</td>`
-      : num(fmt(row.amount_vnd));
-    return adjustments.filter(row => row.legacy_row_id == null).map(row => `<tr class="adjustment"><td colspan="${columns.trip() - 1}">`
-      + `Điều chỉnh ${row.trip_id ? 'chuyến' : 'cả tháng'}${row.note ? ` · ${escape(row.note)}` : ''}</td>${amount(row)}</tr>`).join('');
+    const label = row => `Điều chỉnh ${row.trip_id ? 'chuyến' : 'cả tháng'}${row.note ? ` · ${escape(row.note)}` : ''}`;
+    const start = row => (row.trip_id == null && openHere
+      ? `<td class="row-delete" data-kind="adjustment" data-id="${escape(row.id)}" tabindex="0" role="button" `
+        + `aria-label="Xóa hẳn điều chỉnh cả tháng ${escape(fmt(row.amount_vnd))}" title="Xóa hẳn dòng điều chỉnh này">${deleteMark}</td>`
+        + `<td colspan="${columns.trip() - 2}">${label(row)}</td>`
+      : `<td colspan="${columns.trip() - 1}">${label(row)}</td>`);
+    return adjustments.filter(row => row.legacy_row_id == null)
+      .map(row => `<tr class="adjustment">${start(row)}${num(fmt(row.amount_vnd))}</tr>`).join('');
   }
 
   // Tháng cũ của dòng vừa đổi ngày sang tháng khác: một dòng mờ có Xem / Hoàn tác (ctx.ghosts, so-khach-v7-edit-ui.js).
@@ -11897,7 +11919,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const payBlock = `<tr class="month-pay"><td colspan="${columns.count()}"><div class="pay-block">`
       + `<div class="pay-head">Khách trả trong tháng <span class="pay-count">· ${legacy.filter(line => line.receipt).length + receipts.filter(row => row.voided_by_event == null).length} phiếu</span>${pays ? '' : '<span class="pay-empty">Chưa có phiếu thu</span>'}</div>`
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
-      + `<colgroup><col style="width:84px"><col style="width:104px"><col><col style="width:112px"><col style="width:104px"></colgroup><tbody>${pays}</tbody></table></div></td></tr>`;
+      + `<colgroup><col style="width:84px"><col style="width:104px"><col><col style="width:112px"><col style="width:104px"><col class="pay-act-col"></colgroup><tbody>${pays}</tbody></table></div></td></tr>`;
     // SO-CHI-TIET-01: sổ có bảng chi tiết thì bảng đó thay bảng chuyến, chỉ để xem; sửa ở bảng sổ (nút trên thanh chuyến).
     const detailed = ctx.detailOn(data);
     const missing = detailed ? ctx.detailMissing(data, key) : trips.filter(row => row.is_missing_price && row.status === 'confirmed').length
@@ -12945,7 +12967,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // Cột phụ phí đủ cho tổng in đậm cỡ "117.000.000" cộng đệm hai bên; cột riêng chưa có khoản nào trong sổ chỉ cần chỗ cho
     // tên loại (xuống hai dòng) và dấu "–" (COT-PHU-PHI-01). Thiếu chỗ thì Tuyến và Shipper nhường, hai cột đó có "…".
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
-    wide = [40, 116, 88, ...(shipper ? [90] : []), 92, 150, 136, ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 120];
+    // Cột STT 56px: khi rê chuột/đứng ở dòng, ô hiện ô chọn phụ phí và thùng rác cạnh nhau (sửa nút ẩn 3/12/2026).
+    wide = [56, 116, 88, ...(shipper ? [90] : []), 92, 150, 136, ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 120];
     const route = labels.indexOf('Tuyến');
     const spare = Math.floor(fitWidth) - 28 - wide.reduce((sum, value) => sum + value, 0);
     const extra = Math.max(0, spare);
@@ -13567,10 +13590,19 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // Dòng hỏi/chi tiết chèn sau một hàng trải hết bảng chứa hàng đó (bảng chuyến, danh sách phiếu thu 3 cột, cả sổ).
     const spanOf = row => (typeof row?.closest === 'function' && row.closest('table')?.querySelector(':scope > colgroup')?.children.length)
       || labels.length;
+    // Nút xóa/hủy của một dòng (sửa nút ẩn 3/12/2026): thùng rác hiện khi rê chuột hoặc đứng ở dòng, màn cảm ứng luôn hiện
+    // (CSS .row-del-mark). Số tiền và STT không còn là nút xóa.
+    const deleteMark = '<span class="row-del-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>';
+    // Hộp hỏi trước khi xóa/hủy, một kiểu cho mọi dòng: việc + đối tượng in đậm, chi tiết, hệ quả, ô lý do nếu cần, rồi "Thôi"
+    // (an toàn, đứng trước) và nút làm màu đỏ. Các phần truyền vào là HTML đã thoát.
+    const askBox = ({ head, note = '', field = '', cancel, confirm, yes, error }) => `<div class="void-box">`
+      + `<div class="void-head">${head}</div>${note ? `<p class="void-note">${note}</p>` : ''}${field}`
+      + `<div class="void-actions"><button type="button" class="${cancel}">Thôi</button><button type="button" class="${confirm}">${yes}</button></div>`
+      + `<span class="cell-error ${error}" role="alert"></span></div>`;
     // Hợp đồng ctx (trường, ai ghi, ai đọc, thứ tự cài các phần): so-khach-v7-ctx.js. install() cài các phần đã đăng ký vào
     // window.SoKhachV7LiveParts theo thứ tự trong hợp đồng — cũng là thứ tự trình nghe sự kiện trên #app — rồi mới tới
     // trình nghe của lõi bên dưới; phần đọc trường chưa có hoặc ghi trường không khai thì dừng ngay.
-    const ctx = { root, model, api, live, customerId, escape, fmt, cell, num, empty, spanOf, dateText, sheetDay, dateInput, monthKey, monthLabel,
+    const ctx = { root, model, api, live, customerId, escape, fmt, cell, num, empty, spanOf, deleteMark, askBox, dateText, sheetDay, dateInput, monthKey, monthLabel,
       liveOpenMonth, methods, fieldNames, moved, ghosts, sheetFieldLabel, resolvableSheetFields, moneyText, referenceFields,
       showNotice, renderSnapshot, redraw, redrawWhenFree, submit, columns, feeTypeName,
       get feeTypes() { return feeTypes; }, set feeTypes(value) { feeTypes = value; },

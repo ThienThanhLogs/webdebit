@@ -54,7 +54,7 @@ test('sổ khác đổi thì thôi; sổ đang mở hoặc "mọi sổ" thì đ�
 
 test('đang gõ dở thì không đọc lại; thôi gõ thì đọc, chữ không bị vẽ đè lúc đang gõ', async () => withPage(async ({ page, world }) => {
   await settled(page);
-  await page.locator('td.receipt[data-pid="PH-001"] .receipt-sum').click();
+  await page.locator('td.pay-act.receipt[data-pid="PH-001"]').click();   // thùng rác cuối dòng (NUT-XOA-DONG-01)
   await page.locator('.void-reason').fill('ghi trùng');
   const before = world.reads;
   await page.evaluate(() => window.__emitBooks([1]));
