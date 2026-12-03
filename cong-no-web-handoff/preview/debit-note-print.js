@@ -34,6 +34,8 @@ const DebitNotePrint = (() => {
     const extra = note.additionalVnd !== null || note.charges.length
       ? `<tr><td>Additional charges  附加费用</td><td class="num">–</td><td class="num">–</td><td class="num">${money(note.additionalVnd)}</td></tr>` : '';
     const account = pay.currency === 'VND' ? ['VND Account', '越南盾账号'] : ['USD Account', '美元账号'];
+    // Nhãn cố định cũng qua escape (HTML không đổi): dòng tài khoản dựng bằng spread nên CodeQL không tách được nhãn khỏi số
+    // tài khoản người dùng gõ (js/xss-through-dom #20, #21).
     const payRows = [['Beneficiary', '收款人', pay.beneficiary, true], ['Address', '地址', pay.address], ['Bank', '开户银行', pay.bank], ['Bank Address', '银行地址', pay.bankAddress],
       [...account, pay.account, true], ['SWIFT Code', 'SWIFT代码', pay.swift, true], ['Payment Ref.', '汇款附言', doc.number, true]];
     const email = issuer.email ? escape(issuer.email) : '';
@@ -59,7 +61,7 @@ const DebitNotePrint = (() => {
       <div class="dn-words"><span>Amount in words  英文大写</span><b>${escape(d.words)}</b></div>
       ${d.usd ? `<div class="dn-words"><span>Equivalent  折合美元</span><b>${d.usd} USD at ${escape(d.rateText)}${doc.usd?.source ? `  ·  ${escape(doc.usd.source)}` : ''}${model.dnDate(doc.usd?.date) ? `  ·  ${escape(model.dnDate(doc.usd.date))}` : ''}</b></div>` : ''}
       <div class="dn-sec dn-paysec">PAYMENT INFORMATION  ·  付款信息</div>
-      <table class="dn-pay">${payRows.map(([en, cn, value, bold]) => `<tr><th>${en}  <span>${cn}</span></th><td${bold ? ' class="b"' : ''}>${escape(value)}</td></tr>`).join('')}</table>
+      <table class="dn-pay">${payRows.map(([en, cn, value, bold]) => `<tr><th>${escape(en)}  <span>${escape(cn)}</span></th><td${bold ? ' class="b"' : ''}>${escape(value)}</td></tr>`).join('')}</table>
       <div class="dn-sign"><div class="dn-sec">FOR AND ON BEHALF OF  ·  代表</div><div class="dn-signname">${escape(issuer.name)}</div>
         <div class="dn-signline">Authorized Signature &amp; Stamp  ·  授权签字及盖章</div></div>
       <div class="dn-notes"><div>Container details on the following page(s)  ·  Please quote the debit note no. with your payment${email ? `  ·  Billing queries: ${email}` : ''}</div>
