@@ -46,8 +46,11 @@ Diễn tập 25/11: A mất khoảng 1 phút.
    và cụm tạo trước locale sẽ không cùng locale với DB cũ. Rồi cài theo `apt-manual.txt`; tối thiểu `postgresql-18` (từ kho
    Ubuntu 26.04, không phải PGDG), `python3` (3.14), `age`, `curl`, `sudo`, `ufw`, `openssh-server`, `jq`, `certbot`,
    `python3-certbot-dns-cloudflare`, `tailscale` (kho theo `files/etc/apt/sources.list.d/tailscale.list`), `docker.io`,
-   `docker-compose-v2` (app Docker, mục H). **Đạt khi** `psql --version` 18.x, `python3 --version` 3.14.x, `locale -a` có
-   `en_US.utf8`.
+   `docker-compose-v2` (app Docker, mục H). Dời giờ tự cài bản vá sang 03:05 giờ VN bằng drop-in
+   `/etc/systemd/system/apt-daily-upgrade.timer.d/webdebit-gio-dem.conf` (không nằm trong gói; nội dung ở
+   [nhật ký 3/12](deploys/2026-12-03-gio-tu-cap-nhat-hao.md)): để mặc định thì bản vá `openssl` khởi động lại API khoảng 13:30
+   giờ VN. **Đạt khi** `psql --version` 18.x, `python3 --version` 3.14.x, `locale -a` có `en_US.utf8`, `systemctl show
+   apt-daily-upgrade.timer -p TimersCalendar` chỉ có lịch `03:05 Asia/Ho_Chi_Minh`.
 7. User và nhóm theo `passwd.txt` / `group.txt`; tên phải giữ, UID thì không (ảnh Ubuntu có sẵn user `ubuntu` UID 1000):
    `aohanh` (nhóm `sudo`, `docker`), `v7app` (hệ thống, `nologin`), `webdebit-deploy`. **Đạt khi** `id` từng user đúng nhóm.
 
