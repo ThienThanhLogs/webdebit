@@ -39,8 +39,9 @@ test('báo vị trí của mình: khóa dòng + cột, đang sửa khi mở ô n
   await cell.click();
   await page.locator('.info-input').waitFor();
   const last = await reportWhere(page, world, report => report?.cell?.editing);
-  const { pointer: _pointer, ...report } = last;   // chuột vừa bấm ô cũng được báo (mức 2), kiểm riêng ở test dưới
+  const { pointer: _pointer, browser, ...report } = last;   // chuột vừa bấm ô cũng được báo (mức 2), kiểm riêng ở test dưới
   assert.deepEqual({ ...report, tab: 'x' }, { tab: 'x', page: 'so-khach', customer_id: 1, month: '2026-09', cell: { row: 'trip:11', col, editing: true } });
+  assert.match(browser, /^[a-f0-9]{24}$/);   // MOT-DUONG-01: mã trình duyệt để luồng SSE dùng chung
   await settled(page);
   assert.equal(world.requests.length, 0);   // báo vị trí không lẫn vào lệnh ghi sổ
 }));
@@ -170,3 +171,19 @@ test('quay lại tab: báo ngay, không đợi nhịp 10 giây', async () => wit
   assert.ok(sent, 'không gửi báo vị trí khi tab hiện lại');
   await reportWhere(page, world, report => report?.month === KEY);   // lệnh vừa gửi về tới máy chủ, đúng tháng đang xem
 }, world => withDetail(world)));
+
+// MOT-DUONG-01: cả trình duyệt một luồng SSE do một tab giữ. Luồng đó hỏng (máy chủ giả không có SSE) thì tab không giữ luồng
+// cũng hỏi định kỳ (2 giây), không đứng chờ gói từ tab kia rồi chỉ còn nhịp 10 giây. Đếm 3 lần báo của tab đó: hỏi định kỳ thì
+// xong trong vài giây; chỉ có nhịp 10 giây thì phải hơn 20 giây.
+test('luồng chung hỏng thì tab không giữ luồng cũng hỏi định kỳ', async () => withPage(async ({ page }) => {
+  await page.locator('.presence-avatar').first().waitFor();
+  const second = await page.context().newPage();
+  await second.goto(page.url());
+  await second.waitForSelector('.book-head');
+  const reported = () => second.waitForResponse(response => new URL(response.url()).pathname === '/api/v7/presence'
+    && response.request().method() === 'POST', { timeout: 12000 });
+  await reported();
+  const started = Date.now();
+  for (let count = 0; count < 3; count += 1) await reported();
+  assert.ok(Date.now() - started < 9000, `tab thứ hai chỉ báo theo nhịp 10 giây (${Date.now() - started} ms cho 3 lần)`);
+}, world => { world.people = [lan]; }));

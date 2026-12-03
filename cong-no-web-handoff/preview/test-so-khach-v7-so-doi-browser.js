@@ -23,10 +23,13 @@ function fakeStream(world) {
       close() { this.readyState = 2; }
     };
     window.EventSource.CLOSED = 2;
-    window.__emitBooks = customers => {
-      for (const stream of streams) for (const handler of stream.handlers.books ?? []) handler({ data: JSON.stringify({ customers }) });
+    const emit = (name, data) => {
+      for (const stream of streams.filter(item => item.readyState === 1)) for (const handler of stream.handlers[name] ?? []) handler({ data: JSON.stringify(data) });
     };
+    window.__emitBooks = customers => emit('books', { customers });
+    window.__emitPresence = data => emit('presence', data);
     window.__openStreams = () => streams.filter(stream => stream.readyState === 1).length;
+    window.__streamUrls = () => streams.map(stream => stream.url);
   });
 }
 
@@ -73,6 +76,40 @@ test('tab ẩn trả luồng SSE, hiện lại mở đúng một luồng và đ�
   assert.equal(world.reads, before + 1);
   await visible(true);   // báo hiện lần nữa: không mở luồng thứ hai
   assert.equal(await page.evaluate(() => window.__openStreams()), 1);
+}, fakeStream));
+
+// MOT-DUONG-01: cả trình duyệt một luồng SSE, dù mở bao nhiêu tab. Tab giữ luồng chuyển "sổ vừa đổi" và danh sách người của
+// từng tab cho tab khác; tab giữ luồng ẩn đi thì tab đang hiện còn lại nhận luồng.
+test('hai tab cùng trình duyệt chung một luồng SSE; tab giữ luồng ẩn thì tab kia nhận', async () => withPage(async ({ page, world }) => {
+  await settled(page);
+  const second = await page.context().newPage();
+  const errors = [];
+  second.on('pageerror', error => errors.push(error.message));
+  await world.beforeOpen(second);
+  await second.goto(page.url());
+  await second.waitForSelector('.book-head');
+  await settled(second);
+  const open = async () => [await page.evaluate(() => window.__openStreams()), await second.evaluate(() => window.__openStreams())];
+  assert.deepEqual(await open(), [1, 0], 'tab thứ hai mở luồng riêng');
+  assert.match((await page.evaluate(() => window.__streamUrls())).at(-1), /[?&]browser=[a-f0-9]{24}(&|$)/);
+
+  const read = second.waitForResponse(ledgerRead);   // tab không giữ luồng vẫn đọc lại sổ ngay khi sổ đổi
+  await page.evaluate(() => window.__emitBooks([1]));
+  await read;
+
+  const tabOf = target => target.evaluate(() => sessionStorage.getItem('presence-tab'));
+  const tabs = { [await tabOf(page)]: [], [await tabOf(second)]: [{ id: 'p9', name: 'Mai', color: 1, page: 'dashboard', customer_id: null, month: null, cell: null, pointer: null }] };
+  await page.evaluate(data => window.__emitPresence({ tabs: data }), tabs);
+  await second.locator('.presence-avatar[aria-label="Mai · đang ở Tổng quan"]').waitFor();   // tab kia thấy đúng danh sách của nó
+  assert.equal(await page.locator('.presence-avatar[aria-label^="Mai"]').count(), 0);
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await second.waitForFunction(() => window.__openStreams() === 1);
+  assert.deepEqual(await open(), [0, 1]);
+  assert.deepEqual(errors, []);
 }, fakeStream));
 
 test('đang gõ dở thì không đọc lại; thôi gõ thì đọc, chữ không bị vẽ đè lúc đang gõ', async () => withPage(async ({ page, world }) => {

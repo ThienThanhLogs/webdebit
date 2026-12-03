@@ -78,6 +78,11 @@ data: {"people":[{"id":"a1","name":"lan","color":3,"page":"so-khach","customer_i
   - Tab ẩn đóng luồng, chỉ còn nhịp giữ chỗ 10 giây; hiện lại thì mở lại luồng và trang tự đọc lại (sổ khách vốn bỏ tín hiệu "sổ vừa đổi" khi tab ẩn).
   - Server xem socket mỗi vòng (≤ 1 giây): trình duyệt không gửi gì sau yêu cầu SSE, nên socket đọc được tức là đã đóng, server trả suất ngay. Trước đó chỉ biết khi lần ghi ping sau hỏng (15–30 giây), luồng chết vẫn chiếm suất của người đó.
   - Trần 4 luồng mỗi actor, dưới 6 kết nối của Chrome: dù mở bao nhiêu cửa sổ, một trình duyệt luôn còn ít nhất 2 kết nối cho yêu cầu thường; tab vượt trần hỏi định kỳ như khi mất SSE.
+- **MOT-DUONG-01 — cả trình duyệt một luồng SSE** (3/12/2026, người dùng chọn "làm việc 1 trước" sau khi Claude nêu ba lớp trên vẫn để mỗi tab đang hiện giữ một kết nối). Nhiều cửa sổ cạnh nhau vẫn chỉ tốn một kết nối và một luồng máy chủ:
+  - Mỗi trình duyệt có mã `browser` (24 ký tự hex, `localStorage`), gửi kèm mọi lần `POST /api/v7/presence`. Tab đang hiện xin khóa `v7-presence-line` (Web Locks); tab giữ khóa mở `GET /api/v7/presence/stream?tab=…&browser=…` và chuyển mọi gói cho các tab khác qua `BroadcastChannel` cùng tên. Tab ẩn trả khóa (tab đang hiện kế tiếp nhận luồng) hoặc thôi xin; tab ẩn không vẽ gói, hiện lại thì đọc lại như trên.
+  - Luồng có `browser` thì gói presence là `{"tabs": {mã tab: [danh sách của tab đó]}}`: mỗi tab cùng login, cùng `browser` một danh sách như `view` của chính nó (bỏ chính nó, `cell`/`pointer` theo sổ của nó). Tab mở sau có ngay trong gói kế tiếp, không phải nối lại luồng. Gói `books` không đổi.
+  - Luồng của tab giữ khóa hỏng thì tab đó báo `line: false` qua kênh, các tab khác cũng hỏi định kỳ 2 giây; luồng mở lại thì báo `line: true`. Tab mới xin khóa gửi `hello`, tab đang giữ trả lời luồng có chạy không.
+  - Trình duyệt không có Web Locks, `BroadcastChannel` hay chặn `localStorage` thì không gửi `browser`, mỗi tab đang hiện một luồng như trước; trần 4 luồng mỗi actor vẫn giữ chỗ cho yêu cầu thường.
 
 **Phía trình duyệt:** một file dùng chung `preview/presence.js` + `presence.css`, nạp bằng thẻ `<script>`/`<link>` trong bốn trang của `PAGES`. Sổ khách cài thêm một phần `SoKhachV7LiveParts.presence` để đọc ô đang chọn, khóa dòng và vẽ lớp phủ (viền ô, mũi tên) bằng một lớp `position:absolute; pointer-events:none` trên bảng. Mũi tên trượt giữa hai vị trí bằng `transition` 200 ms. Không tính tiền ở đây (ARCH-03 không bị đụng).
 
@@ -102,6 +107,7 @@ data: {"people":[{"id":"a1","name":"lan","color":3,"page":"so-khach","customer_i
 - [ ] Test luồng SSE trên server thật cục bộ: hai client, một bên POST, bên kia nhận `event: presence` ≤ 1 giây; ngắt client không giữ luồng quá 15 giây.
 - [ ] Test trình duyệt (Playwright, máy chủ giả): hai trang cùng sổ, khác cỡ cửa sổ (1280×720 và 1920×1080) và vị trí cuộn; mũi tên và viền ô của trang A hiện đúng ô ở trang B; tháng đang thu gọn ở B thì hiện ở tiêu đề tháng; nút Ẩn con trỏ nhớ sau tải lại; mất SSE chuyển sang hỏi định kỳ.
 - [ ] `npm run check` xanh.
+- [x] MOT-DUONG-01 (3/12/2026): `test_views_give_each_tab_of_one_browser_its_own_list`, `test_stream_query_takes_tab_and_optional_browser`, `test_one_stream_carries_every_tab_of_the_browser` (một luồng mang danh sách từng tab, tab mở sau có ngay); trình duyệt: hai tab cùng trình duyệt chỉ một luồng, tab không giữ luồng vẫn đọc lại sổ khi sổ đổi và thấy đúng danh sách của nó, tab giữ luồng ẩn thì tab kia nhận; luồng chung hỏng thì tab kia cũng hỏi định kỳ (bỏ dòng đó thì test đỏ).
 - [ ] Bản xem HTML dữ liệu giả (dãy vòng tròn, viền ô, đang sửa, mũi tên, chấm màu ở Tổng quan) được người dùng duyệt trước khi code frontend.
 - [ ] Sau `Deploy hao`: hai người dùng thật mở cùng sổ qua Tailscale thấy nhau. Kiểm riêng là `tailscale serve` chuyển SSE ngay, không gom đệm (CÒN MỞ tới lúc đó).
 

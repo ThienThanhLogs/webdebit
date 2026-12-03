@@ -24,7 +24,8 @@ POINTER_TTL = 15.0
 MAX_BODY = 2048
 MAX_STREAMS = 40
 # Dưới 6 kết nối/địa chỉ của Chrome (cổng 8445 là HTTP/1.0, mỗi luồng giữ một kết nối): một trình duyệt luôn còn ít nhất
-# 2 kết nối cho yêu cầu thường. Tab thứ 5 trở đi hỏi định kỳ (3/12/2026: đủ 6 luồng thì Báo cáo tháng treo).
+# 2 kết nối cho yêu cầu thường (3/12/2026: đủ 6 luồng thì Báo cáo tháng treo). Từ MOT-DUONG-01 mỗi trình duyệt chỉ một luồng
+# cho mọi tab, nên trần này là số máy/trình duyệt một người mở cùng lúc; trình duyệt cũ không chia được thì tab thứ 5 hỏi định kỳ.
 MAX_STREAMS_PER_ACTOR = 4
 MAX_ENTRIES = 200
 MAX_TABS_PER_ACTOR = 20
@@ -79,9 +80,13 @@ def parse(raw: bytes) -> dict:
         body = json.loads(raw.decode("utf-8"))
     except (UnicodeError, ValueError, RecursionError):
         _bad()
-    if type(body) is not dict or not set(body) <= {"tab", "page", "customer_id", "month", "cell", "pointer"}:
+    if type(body) is not dict or not set(body) <= {"tab", "browser", "page", "customer_id", "month", "cell", "pointer"}:
         _bad()
     if not isinstance(body.get("tab"), str) or not TAB.fullmatch(body["tab"]):
+        _bad()
+    # MOT-DUONG-01: mã trình duyệt (chung mọi tab), để luồng SSE dùng chung mang danh sách riêng của từng tab.
+    browser = body.get("browser")
+    if browser is not None and (not isinstance(browser, str) or not TAB.fullmatch(browser)):
         _bad()
     page = body.get("page")
     if page is not None and page not in PAGES:
@@ -92,7 +97,7 @@ def parse(raw: bytes) -> dict:
     month = body.get("month")
     if month is not None and (not isinstance(month, str) or not MONTH.fullmatch(month)):
         _bad()
-    return {"tab": body["tab"], "page": page, "customer_id": customer, "month": month,
+    return {"tab": body["tab"], "browser": browser, "page": page, "customer_id": customer, "month": month,
             "cell": _anchor(body.get("cell"), {"row", "col", "editing"}),
             "pointer": _anchor(body.get("pointer"), {"row", "col", "fx", "fy"})}
 
@@ -186,24 +191,35 @@ class Presence:
         with self.cond:
             now = self.clock()
             self._expire(now)
-            me = self.entries.get((actor, tab))
-            book = me["customer_id"] if me and me["page"] == "so-khach" else None
+            return self._view(now, actor, tab, self.names())
+
+    def views(self, actor: str, browser: str) -> dict[str, list[dict]]:
+        """MOT-DUONG-01: `view` của từng tab cùng login, cùng trình duyệt, cho luồng SSE cả trình duyệt dùng chung."""
+        with self.cond:
+            now = self.clock()
+            self._expire(now)
             names = self.names()
-            people = []
-            # Theo thứ tự vào web (dict giữ chỗ khi báo lại), không theo lần báo gần nhất: dãy vòng tròn không xáo khi có người di chuột.
-            for (other, other_tab), entry in self.entries.items():
-                if (other, other_tab) == (actor, tab):
-                    continue
-                person = {"id": self._id(other, other_tab), "name": self._name(other, other_tab, names),
-                          "color": int(hashlib.sha256(other.encode()).hexdigest(), 16) % COLORS,
-                          "page": entry["page"], "customer_id": entry["customer_id"], "month": entry["month"],
-                          "cell": None, "pointer": None}
-                if book is not None and entry["page"] == "so-khach" and entry["customer_id"] == book:
-                    person["cell"] = entry["cell"]
-                    if entry["pointer"] is not None and now - entry["pointer_at"] <= POINTER_TTL:
-                        person["pointer"] = entry["pointer"]
-                people.append(person)
-            return people
+            return {tab: self._view(now, actor, tab, names) for (other, tab), entry in self.entries.items()
+                    if other == actor and entry.get("browser") == browser}
+
+    def _view(self, now: float, actor: str, tab: str, names: dict[str, str]) -> list[dict]:
+        me = self.entries.get((actor, tab))
+        book = me["customer_id"] if me and me["page"] == "so-khach" else None
+        people = []
+        # Theo thứ tự vào web (dict giữ chỗ khi báo lại), không theo lần báo gần nhất: dãy vòng tròn không xáo khi có người di chuột.
+        for (other, other_tab), entry in self.entries.items():
+            if (other, other_tab) == (actor, tab):
+                continue
+            person = {"id": self._id(other, other_tab), "name": self._name(other, other_tab, names),
+                      "color": int(hashlib.sha256(other.encode()).hexdigest(), 16) % COLORS,
+                      "page": entry["page"], "customer_id": entry["customer_id"], "month": entry["month"],
+                      "cell": None, "pointer": None}
+            if book is not None and entry["page"] == "so-khach" and entry["customer_id"] == book:
+                person["cell"] = entry["cell"]
+                if entry["pointer"] is not None and now - entry["pointer_at"] <= POINTER_TTL:
+                    person["pointer"] = entry["pointer"]
+            people.append(person)
+        return people
 
     def online(self) -> set[str]:
         """Login đang có ít nhất một tab còn hạn (LAN-VAO-01: chữ "Đang mở" trên trang Người dùng)."""

@@ -1,24 +1,37 @@
 /* PRESENCE-01: ai đang online, đang ở đâu, ô đang chọn (mức 1), mũi tên chuột người khác (mức 2) — specs/v7-ai-dang-online.md.
  * Dùng chung cho mọi trang V7 có .topbar. Báo vị trí qua POST /api/v7/presence, nhận danh sách qua SSE
- * /api/v7/presence/stream; mất SSE thì hỏi định kỳ. Chỉ là chỉ báo: lỗi mạng không ảnh hưởng sổ. */
+ * /api/v7/presence/stream; mất SSE thì hỏi định kỳ. Chỉ là chỉ báo: lỗi mạng không ảnh hưởng sổ.
+ * MOT-DUONG-01: cả trình duyệt chỉ một luồng SSE: một tab đang hiện giữ luồng, chuyển gói cho các tab khác (BroadcastChannel). */
 (() => {
   'use strict';
   const COLORS = ['#c2410c', '#15803d', '#7c3aed', '#0e7490', '#be185d', '#a16207', '#1d4ed8', '#4b5563'];
   const HEARTBEAT = 10000, POLL = 2000, RETRY_STREAM = 30000, LOST_AFTER = 30000, DEBOUNCE = 150, MOVE_GAP = 200;
   const HIDE_KEY = 'presence-hide-pointers';
+  const LINE = 'v7-presence-line';   // MOT-DUONG-01: tên khóa (Web Locks) và kênh (BroadcastChannel) của luồng dùng chung
   const PAGE_NAMES = { dashboard: 'Tổng quan', 'cong-no-theo-thang': 'Công nợ theo tháng', 'sheet-queue': 'Chuyến từ Sheet', 'viec-can-lam': 'Việc cần làm', 'doi-no': 'Đòi nợ', 'bang-thu': 'Bảng thu', 'zalo-chat': 'Chat Zalo', 'may-chay': 'Máy chạy', 'thong-tin-cty': 'Thông tin cty', 'nguoi-dung': 'Người dùng' };
   const BOOK_LINK = /so-khach-v7-live\.html\?customer=([1-9][0-9]*)/;
   const { esc } = CongNoFormat;
 
+  const fresh = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+
+  // Mã giữ trong `storage`: sessionStorage là mã tab, localStorage là mã trình duyệt (chung mọi tab).
+  function savedId(storage, key) {
+    const saved = storage.getItem(key);
+    if (saved && /^[a-f0-9]{24}$/.test(saved)) return saved;
+    const id = fresh();
+    storage.setItem(key, id);
+    return id;
+  }
+
   function tabId() {
-    const fresh = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
-    try {
-      const saved = sessionStorage.getItem('presence-tab');
-      if (saved && /^[a-f0-9]{24}$/.test(saved)) return saved;
-      const id = fresh();
-      sessionStorage.setItem('presence-tab', id);
-      return id;
-    } catch { return fresh(); }
+    try { return savedId(sessionStorage, 'presence-tab'); } catch { return fresh(); }
+  }
+
+  // Trình duyệt chia được một luồng cho mọi tab (Web Locks, BroadcastChannel, localStorage); không thì mỗi tab một luồng như trước.
+  function browserId() {
+    if (typeof EventSource !== 'function' || typeof BroadcastChannel !== 'function' || typeof navigator === 'undefined'
+      || typeof navigator.locks?.request !== 'function') return null;
+    try { return savedId(localStorage, 'presence-browser'); } catch { return null; }
   }
 
   function monthText(month) { return month ? `tháng ${Number(month.slice(5, 7))}/${month.slice(0, 4)}` : ''; }
@@ -30,6 +43,8 @@
     const topbar = document.querySelector('.topbar');
     if (!topbar || typeof fetch !== 'function') return null;
     const tab = tabId();
+    const browser = browserId();
+    const channel = browser ? new BroadcastChannel(LINE) : null;
     const names = new Map();
     let people = [], lastOk = Date.now(), lost = false, stream = null, polling = null, pending = null, namesAsked = false;
     let avatarsKey = '', lastMove = 0, moveTimer = null, hidePointers = false;
@@ -145,7 +160,7 @@
 
     function body(page = options.page) {
       const position = page ? (options.position?.() ?? {}) : {};
-      return JSON.stringify({ tab, page, customer_id: page ? options.customerId ?? null : null,
+      return JSON.stringify({ tab, ...(browser ? { browser } : {}), page, customer_id: page ? options.customerId ?? null : null,
         month: position.month ?? null, cell: position.cell ?? null,
         pointer: page && !document.hidden ? options.pointer?.() ?? null : null });
     }
@@ -177,32 +192,52 @@
       if (!on && polling) { clearInterval(polling); polling = null; }
     }
 
-    // Chỉ tab đang hiện giữ luồng SSE. Cổng 8445 là HTTP/1.0: mỗi luồng chiếm hẳn một kết nối, mà Chrome chỉ mở 6 kết nối
-    // tới một địa chỉ. Đủ 6 tab mở web (kể cả tab nền) là mọi yêu cầu khác của mọi tab phải chờ một luồng đóng (tới 10 phút):
-    // 3/12/2026 Báo cáo tháng đứng ở "Đang xem máy giữ…" dù máy chủ trả trong 0,4 giây. Tab hiện lại thì trang tự đọc lại.
-    let retry = null;
+    // Gói presence: luồng riêng của tab {people}, luồng chung của trình duyệt {tabs: {mã tab: people}} (MOT-DUONG-01).
+    function onPresence(data) {
+      if (!data || typeof data !== 'object') return;
+      if (!data.tabs) update(data.people);
+      else if (Object.hasOwn(data.tabs, tab)) update(data.tabs[tab]);
+    }
+
+    // SO-DOI-TUC-THI-01: máy chủ báo sổ vừa đổi (customers: mã sổ, null = mọi sổ). Trang nào cần thì nghe 'v7:books-changed'.
+    function onBooks(customers) {
+      if (customers !== null && !Array.isArray(customers)) return;
+      window.dispatchEvent(new CustomEvent('v7:books-changed', { detail: { customers } }));
+    }
+
+    // Cổng 8445 là HTTP/1.0: mỗi luồng SSE chiếm hẳn một kết nối, mà Chrome chỉ mở 6 kết nối tới một địa chỉ. Đủ 6 tab mở web
+    // (kể cả tab nền) là mọi yêu cầu khác của mọi tab phải chờ một luồng đóng (tới 10 phút): 3/12/2026 Báo cáo tháng đứng ở
+    // "Đang xem máy giữ…" dù máy chủ trả trong 0,4 giây. Nên cả trình duyệt chỉ một luồng (MOT-DUONG-01): tab đang hiện xin
+    // khóa LINE; tab giữ khóa mở luồng và chuyển mọi gói qua kênh LINE; tab ẩn trả khóa cho tab đang hiện khác (hoặc thôi
+    // xin) và chỉ còn nhịp giữ chỗ 10 giây. Trình duyệt không chia được (browser null) thì mỗi tab đang hiện một luồng.
+    let retry = null, leading = null;
+    const share = message => { if (leading?.held) channel.postMessage(message); };
+
     function openStream() {
       clearTimeout(retry);
       retry = null;
-      if (stream || document.hidden) return;
+      if (stream || document.hidden || (channel && !leading?.held)) return;
       if (typeof EventSource !== 'function') { poll(true); return; }
-      const source = new EventSource(`/api/v7/presence/stream?tab=${tab}`);
+      const source = new EventSource(`/api/v7/presence/stream?tab=${tab}${browser ? `&browser=${browser}` : ''}`);
       stream = source;
-      source.onopen = () => { poll(false); lastOk = Date.now(); };
+      source.onopen = () => { poll(false); lastOk = Date.now(); share({ kind: 'line', ok: true }); };
       source.addEventListener('presence', event => {
-        try { update(JSON.parse(event.data).people); } catch { /* gói hỏng: chờ gói sau */ }
+        let data;
+        try { data = JSON.parse(event.data); } catch { return; }   // gói hỏng: chờ gói sau
+        onPresence(data);
+        if (data?.tabs) share({ kind: 'presence', tabs: data.tabs });
       });
-      // SO-DOI-TUC-THI-01: máy chủ báo sổ vừa đổi (customers: mã sổ, null = mọi sổ). Trang nào cần thì nghe 'v7:books-changed'.
       source.addEventListener('books', event => {
         let customers;
         try { customers = JSON.parse(event.data).customers; } catch { return; }
-        if (customers !== null && !Array.isArray(customers)) return;
-        window.dispatchEvent(new CustomEvent('v7:books-changed', { detail: { customers } }));
+        onBooks(customers);
+        share({ kind: 'books', customers });
       });
       source.onerror = () => {
         if (source !== stream || source.readyState !== EventSource.CLOSED) return;   // luồng cũ, hoặc đang tự nối lại
         stream = null;
         poll(true);
+        share({ kind: 'line', ok: false });   // các tab khác cũng hỏi định kỳ tới khi luồng mở lại
         retry = setTimeout(openStream, RETRY_STREAM);
       };
     }
@@ -214,6 +249,44 @@
       stream = null;
       poll(false);   // tab ẩn chỉ còn nhịp giữ chỗ 10 giây
     }
+
+    function lead() {
+      if (document.hidden) return;
+      if (!channel) { openStream(); return; }
+      if (leading) return;
+      const me = { abort: new AbortController(), release: null, held: false };
+      leading = me;
+      navigator.locks.request(LINE, { signal: me.abort.signal }, () => new Promise(release => {
+        if (leading !== me) { release(); return; }   // vừa thôi xin đúng lúc tới lượt
+        me.release = release;
+        me.held = true;
+        openStream();
+      })).catch(() => { /* thôi xin trước khi tới lượt (tab ẩn) */ }).finally(() => { if (leading === me) leading = null; });
+      channel.postMessage({ kind: 'hello' });   // tab đang giữ luồng báo lại luồng có chạy không
+    }
+
+    function stepDown() {
+      const me = leading;
+      leading = null;
+      closeStream();
+      me?.abort.abort();   // chưa tới lượt: thôi xin
+      me?.release?.();     // đang giữ: trả khóa, tab đang hiện kế tiếp mở luồng
+    }
+
+    channel?.addEventListener('message', ({ data }) => {
+      if (!data) return;
+      if (leading?.held) {
+        if (data.kind === 'hello') share({ kind: 'line', ok: stream?.readyState === 1 });
+        return;
+      }
+      if (document.hidden) return;   // tab ẩn không vẽ, không đọc sổ; hiện lại thì trang tự đọc lại
+      if (data.kind === 'presence' && data.tabs) onPresence(data);
+      else if (data.kind === 'books') onBooks(data.customers);
+      else if (data.kind === 'line') {
+        poll(!data.ok);
+        if (data.ok) lastOk = Date.now();
+      }
+    });
 
     bar.addEventListener('click', event => {
       const button = event.target.closest('.presence-avatar');
@@ -235,10 +308,10 @@
     document.addEventListener('focusout', report);
     // Rời tab: mũi tên biến ngay. Quay lại: báo ngay, không đợi nhịp; tab ẩn lâu bị trình duyệt làm chậm hẹn giờ nên đừng coi là mất kết nối.
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) closeStream();
+      if (document.hidden) stepDown();
       else {
         lastOk = Date.now();
-        openStream();
+        lead();
       }
       send();
     });
@@ -249,7 +322,7 @@
     setInterval(() => { if ((Date.now() - lastOk > LOST_AFTER) !== lost) render(); }, 5000);
     render();
     send();
-    openStream();
+    lead();
     return { report, move, people: () => people, sameBook };
   }
 
