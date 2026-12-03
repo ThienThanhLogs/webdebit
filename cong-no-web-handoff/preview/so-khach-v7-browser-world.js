@@ -501,6 +501,12 @@ async function withPage(fn, setup = () => {}) {
       });
       return;
     }
+    if (url.pathname === '/api/v7/client-log') {   // GHI-CAU-BAO-01: không vào world.requests (không phải lệnh sổ)
+      const chunks = [];
+      req.on('data', chunk => chunks.push(chunk));
+      req.on('end', () => { (world.clientLogs ??= []).push(JSON.parse(Buffer.concat(chunks).toString('utf8'))); send(200, { ok: true }); });
+      return;
+    }
     // PHIEU-WEB-01 mục 2: sổ khác do test đặt (world.books, khóa là mã sổ: { version, total }) cho một lần chuyển chia nhiều sổ;
     // Bảng thu giả (world.receiptBook) để cảnh báo tham chiếu đã dùng ở sổ khác.
     const otherBook = world.books?.[url.searchParams.get('customer')];

@@ -32,6 +32,7 @@ import v7_api_zalo
 import v7_book_export
 import v7_booking_view
 import v7_cash_chat
+import v7_client_log
 import v7_company_info
 import v7_debit_note_config
 import v7_doixe_xlsx
@@ -429,6 +430,9 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         # dấu đọc, không đánh dấu hộp ngoại lệ, không đánh thức luồng tính sẵn (HIEU-NANG-03): nếu không, luồng nền không bao
         # giờ có 2 giây yên và Tổng quan chờ tới 15 giây mới được tính sẵn sau một lệnh ghi thật.
         return report_presence(raw, actor)
+    if method == "POST" and parts.path == v7_client_log.PATH:
+        # GHI-CAU-BAO-01: chỉ in một dòng vào log, như presence không bỏ dấu đọc, không đánh thức hộp ngoại lệ hay luồng tính sẵn.
+        return v7_client_log.post(raw, actor)
     if method == "POST":
         # Bỏ dấu đọc lấy trước lệnh ghi. Bỏ lần nữa sau khi ghi xong, kể cả khi ghi lỗi, để GET sau không dùng dấu cũ.
         READS.forget_stamp()
