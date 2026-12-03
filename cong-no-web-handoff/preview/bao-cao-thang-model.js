@@ -111,10 +111,26 @@ const BaoCaoThangModel = (() => {
     SOURCE_INCOMPLETE: ['Dòng booking thiếu thông tin', 'sheet'],
   };
   const WHO = { sheet: 'Tự hết khi Sheet ghi', person: 'Cần người', machine: 'Máy tự làm', book: 'Xem trong sổ' };
+  // Máy giữ chuyến vì tên chủ hàng trên booking chưa gắn sổ web: chỗ sửa là trang Khách (gán tên vào sổ hoặc tạo sổ, KHACH-WEB-01),
+  // không phải sổ báo cáo đoán theo tên (bỏ số đuôi), vì máy chỉ nhận đúng tên đã gán.
+  const NAME_REASONS = new Set(['NO_BOOK', 'ROAD_NO_TAB']);
 
   function reasonOf(code) {
     const [text, who] = REASONS[code] ?? ['Chưa đọc được lý do', null];
-    return { text, who, whoText: who ? WHO[who] : '—' };
+    return { text, who, whoText: who ? WHO[who] : '—', needsName: NAME_REASONS.has(code) };
+  }
+
+  // Tên chủ hàng (không trùng) của các chuyến trong một khách mà máy giữ vì tên chưa gắn sổ. `missing`: rows của
+  // GET /api/v7/report/month/missing; ghép theo container và ngày booking như hàm dựng danh sách đó ở máy chủ.
+  function unnamedOwners(customer, missing) {
+    const held = new Map((missing ?? []).filter(row => NAME_REASONS.has(row.reason) && row.owner)
+      .map(row => [`${row.cont}|${row.date ?? ''}`, row.owner]));
+    const out = new Set();
+    for (const row of customer?.rows ?? []) {
+      const owner = !row.web && row.booking ? held.get(`${row.cont}|${row.booking.date ?? ''}`) : null;
+      if (owner) out.add(owner);
+    }
+    return [...out];
   }
 
   // Các tháng chọn được: từ tháng đầu báo cáo tới tháng hiện tại, mới nhất trước.
@@ -133,6 +149,6 @@ const BaoCaoThangModel = (() => {
 
   const customerKey = item => `${item.book_id ?? ''}|${item.name ?? ''}|${item.owner ?? ''}`;
 
-  return { statusOf, chips, familyText, filter, summaryRows, reasonOf, months, shift, customerKey, MONTH };
+  return { statusOf, chips, familyText, filter, summaryRows, reasonOf, unnamedOwners, months, shift, customerKey, MONTH };
 })();
 if (typeof module !== 'undefined') module.exports = BaoCaoThangModel;

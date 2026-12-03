@@ -83,6 +83,7 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bc .trip-table .day{font-variant-numeric:tabular-nums;white-space:nowrap}
 .bc .trip-table .cont{font-family:Consolas,"Cascadia Mono",monospace;font-weight:600}
 .bc .trip-table tr.t-bad td{background:#fff7f6}
+.bc .trip-links{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:24px}
 .bc .open-book{display:inline-flex;align-items:center;gap:4px;margin-top:8px;color:var(--blue);font-weight:700}
 .bc .open-book:hover{text-decoration:underline}
 
