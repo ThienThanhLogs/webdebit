@@ -18,6 +18,9 @@
 /* Chủ hàng không gán được ở đây (tên kho đã vào nhiều sổ, tên đã gán cho sổ khác đường): lý do thay cho nút. */
 .kh-owner.kh-blocked{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .kh-why{margin:0;color:#4a5562;font-size:14px;overflow-wrap:anywhere}
+/* MAY-NHAN-TEN-01: câu gợi ý sổ dưới tên chủ hàng (chữ đậm hơn dòng số chuyến), nhắc khi tên sổ ghi số khác số booking. */
+.kh-owner .kh-sug{margin-top:2px;color:var(--ink-2)}
+.kh-sug-warn{color:var(--warning);font-weight:600}
 .kh-dialog select.nd-box{width:100%}
 /* Tên sổ trùng tab Sheet sau khi thôi Sheet sổ nợ: câu nhắc nhập nợ cũ và ô xác nhận, trước khi tạo sổ 0 đồng. */
 .kh-old-debt{padding:12px 14px;border-radius:var(--radius);background:var(--warning-soft);font-size:14px}
@@ -37,6 +40,9 @@
 .kh-kind{color:#4a5562;font-size:14px}
 .kh-names{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .kh-chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:2px 2px 2px 10px;border-radius:999px;background:#edf0f4;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+/* Tên máy tự nhận (cùng tên, cùng số với tên sổ): viền gạch, không nút bỏ, khác tên người đã gán. */
+.kh-chip.kh-auto{padding-right:10px;background:transparent;border:1px dashed var(--ink-3);font-weight:400}
+.kh-auto-tag{margin-left:6px;color:var(--ink-3);font-size:13px}
 .kh-x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:#4a5562;cursor:pointer}
 .kh-x:hover{background:#dde2e8;color:var(--critical)}
 .kh-x svg{width:14px;height:14px}
