@@ -156,14 +156,16 @@ class BoardTest(unittest.TestCase):
         self.assertEqual((card["col"], card["prs"]), ("dung", [{"n": 639, "state": "draft"}]))
 
     def test_unlinked_open_prs_listed_without_bot_bumps(self):
-        self.net.listing = [pr(758, "Báo cáo tháng"), pr(720, "Bump anthropic from 2.12.0 to 2.14.0"), pr(632, "Thu chi tự sinh", draft=True), pr(649)]
+        self.net.listing = [pr(764, "Nhật ký, Theo dõi việc: 403"), pr(763, "Nhật ký: X lên hao"), pr(758, "Báo cáo tháng"),
+                            pr(720, "Bump anthropic from 2.12.0 to 2.14.0"), pr(632, "Thu chi tự sinh", draft=True), pr(649)]
         board = self.board()
         board.sync()
         self.add(board, prs=[649])
-        self.assertEqual(board.view()["open_prs"], [{"n": 758, "t": "Báo cáo tháng", "draft": False}, {"n": 632, "t": "Thu chi tự sinh", "draft": True}])
+        self.assertEqual(board.view()["open_prs"], [{"n": 764, "t": "Nhật ký, Theo dõi việc: 403", "draft": False},
+                                                    {"n": 758, "t": "Báo cáo tháng", "draft": False}, {"n": 632, "t": "Thu chi tự sinh", "draft": True}])
         calls = self.net.calls
         board.sync()   # không đổi gì: GitHub trả 304
-        self.assertEqual((self.net.calls, len(board.view()["open_prs"])), (calls + 1, 2))
+        self.assertEqual((self.net.calls, len(board.view()["open_prs"])), (calls + 1, 3))
         self.assertIsNotNone(board.view()["checked_at"])
 
     def test_github_errors_read_as_plain_sentences(self):
