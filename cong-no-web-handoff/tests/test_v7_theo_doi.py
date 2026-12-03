@@ -166,6 +166,22 @@ class BoardTest(unittest.TestCase):
         self.assertEqual((self.net.calls, len(board.view()["open_prs"])), (calls + 1, 2))
         self.assertIsNotNone(board.view()["checked_at"])
 
+    def test_github_errors_read_as_plain_sentences(self):
+        reset = self.now[0] + 1800   # 09:30 giờ VN
+        limited = HTTPError("u", 403, "rate", {"X-RateLimit-Reset": str(reset)}, None)
+        self.addCleanup(limited.close)
+        board = td.Board(self.dir.name, opener=Mock(side_effect=limited), clock=lambda: self.now[0], merged=dict)
+        with self.assertRaises(HTTPError) as caught:
+            board.sync()
+        self.assertEqual(board._why(caught.exception), "GitHub tạm hết lượt hỏi, máy tự hỏi lại sau 09:30")
+        self.assertEqual(board.next_allowed, reset)
+        board.sync()   # chưa tới giờ đặt lại lượt: không hỏi GitHub nữa
+        self.assertEqual(board.opener.call_count, 1)
+        broken = HTTPError("u", 502, "bad", {}, None)
+        self.addCleanup(broken.close)
+        self.assertEqual(board._why(broken), "GitHub trả lỗi 502, máy tự hỏi lại sau 5 phút")
+        self.assertEqual(board._why(TimeoutError()), "Chưa tới được GitHub, máy tự hỏi lại sau 5 phút")
+
     def test_route_get_post_and_admin_only(self):
         board = self.board()
         args = {"port": 8780, "host": "127.0.0.1", "actor": "an@x"}
