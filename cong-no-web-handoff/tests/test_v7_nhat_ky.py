@@ -126,6 +126,34 @@ class JournalTest(unittest.TestCase):
         self.assertEqual((list(journal.state["prs"]), journal.state["skip"]), (["12"], [8]))
         self.assertEqual(journal.state["prs"]["12"]["l"], "quan-ly")
 
+    def test_summary_request_turns_thinking_off_per_model(self):
+        # 3/12/2026: Haiku 5.5 nghĩ hết 700 token, tóm tắt ngày trống. Tắt nghĩ theo cách từng model nhận (Opus 5.5 không tắt được).
+        net = FakeNet([], answer={"headline": "Việc", "items": [["so-khach", "Câu."]]})
+        journal = self.journal(net)
+        for model, thinking in (("claude-haiku-5-5", {"type": "disabled"}), ("claude-sonnet-5-5", {"type": "between_tools"}),
+                                ("claude-opus-5-5", None)):
+            with self.subTest(model=model), patch.dict(os.environ, {"ANTHROPIC_MODEL": model}):
+                self.assertIsNotNone(journal._ask("k", "2026-11-20", [("so-khach", "Sổ khách: phiếu thu")]))
+                self.assertEqual((net.prompt["model"], net.prompt.get("thinking"), net.prompt["output_config"]),
+                                 (model, thinking, {"effort": "low"}))
+                self.assertGreaterEqual(net.prompt["max_tokens"], 1500)
+
+    def test_untouched_day_with_outdated_summary_is_rewritten(self):
+        prs = {"7": {"t": "Sổ khách: phiếu thu", "l": "so-khach", "a": 1, "d": 0, "f": 1, "m": "2026-11-20 09:15"},
+               "8": {"t": "Sổ khách: dán cột", "l": "so-khach", "a": 1, "d": 0, "f": 1, "m": "2026-11-20 09:40"},
+               "5": {"t": "Bảng giá theo tuyến", "l": "gia", "a": 1, "d": 0, "f": 1, "m": "2026-11-19 08:00"}}
+        days = {"2026-11-20": {"headline": "Phiếu thu", "items": [["so-khach", "Cũ."]], "prs": [7], "at": 0, "by": "claude"},
+                "2026-11-19": {"headline": "Bảng giá", "items": [["gia", "Bản khởi đầu."]]}}
+        Path(self.dir.name, "store.json").write_text(json.dumps({"prs": prs, "days": days, "skip": [], "meta": {}, "etag": '"v1"'}),
+                                                     encoding="utf-8")
+        net = FakeNet([], answer={"headline": "Phiếu thu và dán cột", "items": [["so-khach", "Mới."]]})
+        journal = self.journal(net)
+        self.assertEqual(journal.poll_once(), 0)   # GitHub trả 304: nhịp này không chạm ngày nào
+        self.assertEqual(journal.view()["days"]["2026-11-20"]["headline"], "Phiếu thu và dán cột")
+        self.assertEqual(journal.state["days"]["2026-11-20"]["prs"], [7, 8])
+        self.assertEqual(journal.view()["days"]["2026-11-19"]["headline"], "Bảng giá")   # ngày bản khởi đầu giữ nguyên
+        self.assertEqual(sum("anthropic" in url for url in net.calls), 1)
+
     def test_summary_rewritten_only_after_gap_and_bad_answers_dropped(self):
         now = [10_000.0]
         net = FakeNet([pr(7, "Sổ khách: phiếu thu gọn")], answer={"headline": "Phiếu thu", "items": [["so-khach", "Phiếu thu gọn hơn."]]})
