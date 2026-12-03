@@ -25,10 +25,10 @@ from zoneinfo import ZoneInfo
 
 import v7_access
 import v7_ai_explain
-import v7_api_restart
 import v7_api_doi_chieu
 import v7_api_doixe
 import v7_api_khach
+import v7_api_restart
 import v7_api_sheet
 import v7_api_zalo
 import v7_book_export
@@ -1294,8 +1294,10 @@ def main() -> None:
     Handler.demo = args.demo
     Handler.real_copy = args.real_copy
     v7_zalo_chat.warm()
-    # KHOI-DONG-LAI-01: cổng systemd giữ (v7-ledger-api.socket) thì nhận socket đó, không thì tự bind như trước.
+    # KHOI-DONG-LAI-01: systemd còn giữ cổng từ tiến trình trước (fd store) thì nhận lại socket đó, không thì tự bind như trước
+    # rồi gửi cho systemd giữ, để lần `restart` sau cổng không đóng.
     inherited = v7_api_restart.inherited_sockets()
+    bound = []
     secure = None
     if args.tailnet_https_ip:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -1307,13 +1309,19 @@ def main() -> None:
                                     bind_and_activate=held is None)
         if held is not None:
             v7_api_restart.adopt(secure, held)
+        else:
+            bound.append(secure.socket)
     held = v7_api_restart.take(inherited, args.host, args.port)
     plain = ThreadingHTTPServer((args.host, args.port), Handler, bind_and_activate=held is None)
     if held is not None:
         v7_api_restart.adopt(plain, held)
-    for sock in inherited:   # unit nghe địa chỉ API không dùng: báo rồi trả, không giữ cổng im
+    else:
+        bound.append(plain.socket)
+    for sock in inherited:   # địa chỉ API không còn nghe (đổi IP tailnet): `systemctl stop` rồi `start` để systemd bỏ hẳn
         print(f"V7 API: bỏ socket systemd trao mà không dùng {sock.getsockname()}", file=sys.stderr, flush=True)
         sock.close()
+    if v7_api_restart.keep_in_systemd(bound):
+        print(f"V7 API: systemd giữ {len(bound)} cổng qua lần khởi động lại", file=sys.stderr, flush=True)
     servers = [plain] if secure is None else [plain, secure]
     v7_api_restart.stop_on_term(servers)
     if args.access_file:
@@ -1332,11 +1340,13 @@ def main() -> None:
     if secure is not None:
         threading.Thread(target=secure.serve_forever, daemon=True).start()
     plain.serve_forever()
-    # Tới đây là đã nhận SIGTERM: chờ yêu cầu đang chạy xong. Kết nối mới nằm ở hàng đợi của socket systemd chờ tiến trình sau.
+    # Tới đây là đã nhận SIGTERM: chờ yêu cầu đang chạy xong. Lúc `restart`, kết nối mới nằm ở hàng đợi của socket systemd giữ
+    # chờ tiến trình sau.
     started = time.monotonic()
     finished = v7_api_restart.finish(servers, WORKERS)
     print(f"V7 API: dừng êm {'xong' if finished else 'hết hạn chờ, còn yêu cầu dở'} sau {time.monotonic() - started:.1f} giây",
           file=sys.stderr, flush=True)
+    v7_api_restart.exit_now()
 
 
 if __name__ == "__main__":

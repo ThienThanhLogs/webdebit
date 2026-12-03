@@ -2,8 +2,10 @@
 
 import http.client
 import os
+import shutil
 import socket
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -12,9 +14,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
 
-import v7_api_restart as restart  # noqa: E402
-import v7_ledger_api as api  # noqa: E402
-import v7_presence as presence  # noqa: E402
+import v7_api_restart as restart
+import v7_ledger_api as api
+import v7_presence as presence
 
 TAB = "a" * 24
 
@@ -59,7 +61,7 @@ class InheritedSocketsTest(unittest.TestCase):
     def test_takes_the_fds_systemd_passed_and_clears_the_env(self):
         with listener() as source:
             fd = source.dup().detach()
-            env = {"LISTEN_FDS": "1", "LISTEN_PID": str(os.getpid()), "LISTEN_FDNAMES": "v7-ledger-api.socket", "PATH": "x"}
+            env = {"LISTEN_FDS": "1", "LISTEN_PID": str(os.getpid()), "LISTEN_FDNAMES": "v7-api", "PATH": "x"}
             got = restart.inherited_sockets(env, start=fd)
             try:
                 self.assertEqual([sock.getsockname() for sock in got], [source.getsockname()])
@@ -76,6 +78,46 @@ class InheritedSocketsTest(unittest.TestCase):
             self.assertEqual(pool, [first])
             self.assertIsNone(restart.take(pool, host, port))
 
+
+
+@unittest.skipUnless(hasattr(socket, "send_fds") and hasattr(socket, "AF_UNIX"), "send_fds chỉ có trên Unix")
+class KeepInSystemdTest(unittest.TestCase):
+    def notify_socket(self) -> tuple[socket.socket, str]:
+        folder = tempfile.mkdtemp()
+        self.addCleanup(lambda: shutil.rmtree(folder, ignore_errors=True))
+        path = os.path.join(folder, "notify")
+        receiver = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        receiver.bind(path)
+        receiver.settimeout(3)
+        self.addCleanup(receiver.close)
+        return receiver, path
+
+    def test_sends_bound_listeners_to_the_fd_store(self):
+        receiver, path = self.notify_socket()
+        with listener() as first, listener() as second:
+            self.assertTrue(restart.keep_in_systemd([first, second], {"NOTIFY_SOCKET": path}))
+            message, fds, _flags, _addr = socket.recv_fds(receiver, 4096, 4)
+            kept = [socket.socket(fileno=fd) for fd in fds]
+            try:
+                self.assertEqual(message.decode().splitlines(), ["FDSTORE=1", "FDPOLL=0", f"FDNAME={restart.FD_NAME}"])
+                self.assertEqual([sock.getsockname() for sock in kept], [first.getsockname(), second.getsockname()])
+            finally:
+                for sock in kept:
+                    sock.close()
+
+    def test_without_notify_socket_or_sockets_nothing_is_sent(self):
+        receiver, path = self.notify_socket()
+        with listener() as sock:
+            self.assertFalse(restart.keep_in_systemd([sock], {}))
+            self.assertFalse(restart.keep_in_systemd([], {"NOTIFY_SOCKET": path}))
+        receiver.settimeout(0.1)
+        with self.assertRaises(TimeoutError):
+            receiver.recv(64)
+
+    def test_unreachable_notify_socket_only_logs(self):
+        with listener() as sock, patch("sys.stderr") as stderr:
+            self.assertFalse(restart.keep_in_systemd([sock], {"NOTIFY_SOCKET": "/nonexistent/notify"}))
+        self.assertIn("không gửi được cổng", "".join(call.args[0] for call in stderr.write.call_args_list))
 
 class AdoptAndDrainTest(unittest.TestCase):
     def setUp(self):
@@ -151,7 +193,7 @@ class AdoptAndDrainTest(unittest.TestCase):
         install.call_args.args[1](15, None)
 
     def test_restart_hands_waiting_connections_to_the_next_process(self):
-        # Như `systemctl restart` có v7-ledger-api.socket: systemd giữ một bản socket (held), mỗi tiến trình API nhận một bản sao.
+        # Như `systemctl restart` có fd store: systemd giữ một bản socket (held), mỗi tiến trình API nhận một bản sao.
         held = listener()
         self.addCleanup(held.close)
         processes = []
@@ -182,7 +224,7 @@ class AdoptAndDrainTest(unittest.TestCase):
         busy.join(timeout=5)
         self.assertEqual(result, {"busy": 200, "late": 200})
 
-    def test_without_the_socket_unit_the_port_closes_instead_of_stranding_connections(self):
+    def test_without_the_fd_store_the_port_closes_instead_of_stranding_connections(self):
         server, port = self.server()
         self.serve(server)
         self.sigterm(server)

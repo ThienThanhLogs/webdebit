@@ -81,13 +81,13 @@ RELOCK_RETRY_SECONDS = 300   # khóa lại lỗi (ví dụ người đang sửa 
 # tới được đây; tháng của chúng được khóa lại khi lượt nền sau đọc sổ.
 _RELOCK_FAILED: set[int] = set()
 _RELOCK_FAILED_LOCK = threading.Lock()
-# MAY-DOI-SOAT-01: kết quả lượt đối soát gần nhất của máy (tools/v7_reconcile_auto.py, timer mỗi giờ), API chỉ đọc.
 # KHOI-DONG-LAI-01: kết quả lượt nền lưu ra file để API khởi động lại hiện ngay (đang tính lại) thay vì "đang tính" khoảng 46 giây
 # (đo trên `hao` 3/12/2026, mỗi lượt deploy một lần). Bản lưu cũ hơn RESTORE_MAX_SECONDS thì bỏ: API tắt lâu thì báo đang tính như
 # trước, và tuổi hộp không chạm ngưỡng 90 phút của máy canh (INBOX_MAX_MINUTES) chỉ vì một bản lưu cũ.
 CACHE_VERSION = 1
 CACHE_FILE_NAME = "hop-viec.json"
 RESTORE_MAX_SECONDS = 1800
+# MAY-DOI-SOAT-01: kết quả lượt đối soát gần nhất của máy (tools/v7_reconcile_auto.py, timer mỗi giờ), API chỉ đọc.
 RECONCILE_PATH = os.getenv("WEBDEBIT_RECONCILE_PATH") or "/var/lib/webdebit-sheet-sync/reconcile.json"
 
 
@@ -697,7 +697,7 @@ class Inbox:
             if self.computed_at is not None:
                 return False
             self.books, self.failed, self.total, self.done = books, failed, total, total
-            self.computed_at, self.unavailable = float(computed_at), unavailable
+            self.computed_at, self.unavailable = computed_at, unavailable
         return True
 
     def health(self, now: float) -> dict[str, Any]:

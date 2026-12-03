@@ -1,9 +1,9 @@
-# API khởi động lại không đứt: cổng do systemd giữ, dừng êm, hộp việc giữ kết quả (KHOI-DONG-LAI-01)
+# API khởi động lại không đứt: systemd giữ cổng, dừng êm, hộp việc giữ kết quả (KHOI-DONG-LAI-01)
 
 Trạng thái: ĐÃ CHỐT. Người dùng hỏi 3/12/2026 "architect lại cho tải ok hơn dc ko?", rồi "đã bỏ đóng băng r mà" sau khi
 Claude nêu chỗ yếu là mỗi lượt deploy làm API khởi động lại. Cách làm do Claude chọn theo
-[`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md). Phạm vi: vòng đời tiến trình API, một file lưu của hộp việc, một socket
-unit trên `hao`. Không đổi SQL, luật tiền, thân JSON hay giao diện.
+[`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md). Phạm vi: vòng đời tiến trình API, một file lưu của hộp việc, một drop-in
+của `v7-ledger-api.service` trên `hao`. Không đổi SQL, luật tiền, thân JSON hay giao diện.
 
 ## Người dùng và luồng
 
@@ -28,14 +28,17 @@ ghi có khóa chống trùng thì báo "chưa rõ đã ghi" và giữ khóa đ�
 
 ## Thiết kế
 
-1. **Cổng do systemd giữ** (socket activation): `v7-ledger-api.socket` nghe `127.0.0.1:8780` (Tailscale Serve 8443 đi vào
-   đây) và IP tailnet `:8445`, trao fd cho API qua `LISTEN_FDS`. API nhận fd theo địa chỉ (`v7_api_restart.take`), thứ tự
-   `ListenStream` không quan trọng. Không có `LISTEN_FDS` thì tự bind như trước (máy dev, test, `hao` trước khi cài unit).
-   Trong lúc tiến trình cũ dừng và tiến trình mới khởi động, kernel vẫn nhận kết nối vào hàng đợi của socket systemd giữ.
+1. **systemd giữ cổng qua lần khởi động lại** (fd store): API tự bind `127.0.0.1:8780` (Tailscale Serve 8443 đi vào đây) và
+   IP tailnet `:8445` như trước, rồi gửi hai socket nghe cho systemd giữ (`FDSTORE=1`, `v7_api_restart.keep_in_systemd`). Lần
+   `systemctl restart` sau, systemd trao lại hai socket đó qua `LISTEN_FDS`; API nhận theo địa chỉ (`v7_api_restart.take`) và
+   không gửi lại. Trong lúc tiến trình cũ dừng và tiến trình mới khởi động, kernel vẫn nhận kết nối vào hàng đợi của socket
+   systemd giữ. `systemctl stop` thì systemd bỏ socket (`FileDescriptorStorePreserve=restart`): cổng đóng hẳn, web tắt như
+   trước. Không chọn socket unit: với socket unit, kết nối tới sau `systemctl stop` (Tailscale Serve, bot, máy canh) tự bật lại
+   API, kể cả giữa cửa sổ dừng ghi lúc sao lưu. Không có drop-in (máy dev, test) thì không có `NOTIFY_SOCKET`, API chạy như cũ.
 2. **Dừng êm** (`v7_api_restart.stop_on_term`, `finish`): SIGTERM thì thôi nhận, đóng bản socket của tiến trình, báo luồng SSE
    thoát vòng (trình duyệt tự nối lại vào tiến trình mới), chờ mọi luồng xử lý trả suất, tối đa 25 giây (dưới `TimeoutStopSec`
-   90 giây), rồi thoát. Không có socket unit thì cổng đóng ngay lúc SIGTERM: kết nối mới bị từ chối như trước, không nằm chờ rồi
-   bị cắt. Lượt nền của hộp việc không chờ (luồng daemon; lượt sau làm lại, như trước).
+   90 giây), rồi thoát. Không có fd store thì cổng đóng ngay lúc SIGTERM: kết nối mới bị từ chối như trước, không nằm chờ rồi bị
+   cắt. Lượt nền của hộp việc không chờ (luồng daemon; lượt sau làm lại, như trước).
 3. **Hộp việc giữ kết quả** (`Inbox.save`, `restore`): mỗi lượt nền xong ghi `hop-viec.json` cạnh file người dùng
    (`/var/lib/webdebit-sheet-sync/access/`, thư mục API đã được ghi, như `lan-vao.json`), qua file tạm rồi đổi tên. Khởi động thì
    nạp bản lưu trước lượt đầu: hộp `ready`, `refreshing: true`, `computed_at` là giờ của lượt cũ, như lúc đang tính lại thường
@@ -50,44 +53,33 @@ sổ sau khởi động).
 Theo [`TU-LAM-01`](../docs/decisions/tu-lam-01.md): chép trạng thái trước, làm, kiểm, ghi nhật ký `docs/deploys/`.
 
 ```ini
-# /etc/systemd/system/v7-ledger-api.socket
-[Unit]
-Description=V7 ledger API: giữ cổng khi API khởi động lại (KHOI-DONG-LAI-01)
-After=tailscaled.service
-
-[Socket]
-ListenStream=127.0.0.1:8780
-ListenStream=<IP tailnet của hao>:8445
-# IP tailnet có thể chưa gắn lúc khởi động máy
-FreeBind=true
-# bằng request_queue_size của API
-Backlog=128
-
-[Install]
-WantedBy=sockets.target
+# /etc/systemd/system/v7-ledger-api.service.d/giu-cong.conf
+# KHOI-DONG-LAI-01: API gửi socket nghe cho systemd giữ, `restart` không đóng cổng; `stop` vẫn đóng hẳn.
+[Service]
+FileDescriptorStoreMax=4
+FileDescriptorStorePreserve=restart
+NotifyAccess=main
 ```
 
-```ini
-# /etc/systemd/system/v7-ledger-api.service.d/socket.conf
-[Unit]
-Requires=v7-ledger-api.socket
-After=v7-ledger-api.socket
-```
+Thứ tự: `daemon-reload`, `systemctl restart v7-ledger-api.service` (lần này API tự bind như mọi lần, rồi gửi socket cho
+systemd). Kiểm `systemctl show v7-ledger-api -p NFileDescriptorStore` là 2 (hai cổng). Từ lần `restart` sau, cổng không đóng.
+Đổi IP tailnet thì `systemctl stop` rồi `start` (không `restart`), để systemd bỏ socket cũ.
 
-Thứ tự: `daemon-reload`; `systemctl stop v7-ledger-api.service` (API đang tự giữ cổng); `systemctl enable --now
-v7-ledger-api.socket`; `systemctl start v7-ledger-api.service`. Cổng đứt vài giây một lần duy nhất.
-
-Gỡ: `systemctl disable --now v7-ledger-api.socket`, xóa `socket.conf`, `daemon-reload`, `systemctl restart
-v7-ledger-api.service` (API tự bind lại). Bỏ phần hộp việc: xóa `hop-viec.json` (API không có file thì tính từ đầu).
+Gỡ: xóa `giu-cong.conf`, `daemon-reload`, `systemctl stop` rồi `start v7-ledger-api.service` (stop để systemd bỏ socket đang
+giữ). Bỏ phần hộp việc: xóa `hop-viec.json` (API không có file thì tính từ đầu).
 
 ## Tiêu chí nghiệm thu
 
 - [x] `tests/test_v7_api_restart.py`: nhận fd systemd trao và xóa biến `LISTEN_*`; env thiếu, sai PID, hỏng thì tự bind; lấy
-  socket theo địa chỉ; kết nối tới lúc chưa ai nhận được tiến trình sau trả lời; SIGTERM thôi nhận nhưng yêu cầu đang chạy được trả
-  lời đủ; hết hạn chờ thì thôi; không có socket unit thì cổng đóng ngay; luồng SSE đóng khi đang dừng.
+  socket theo địa chỉ; gửi socket tự bind cho systemd (`FDSTORE=1`, chỉ chạy trên Linux), không có `NOTIFY_SOCKET` thì không gửi,
+  gửi lỗi chỉ in một dòng; kết nối tới lúc chưa ai nhận được tiến trình sau trả lời; SIGTERM thôi nhận nhưng yêu cầu đang chạy được
+  trả lời đủ; hết hạn chờ thì thôi; không có fd store thì cổng đóng ngay; luồng SSE đóng khi đang dừng.
+- [x] systemd thật trên `hao` (3/12/2026, unit tạm cổng 18990 chạy `Handler` thật, không đụng API): 131/131 yêu cầu 200 qua hai
+  lần `restart`, lâu nhất 1,87 giây (bản thử cố ý chờ 1,5 giây trước khi nhận); journal "nghe: systemd trao lai" và "dung em:
+  True" mỗi lần; fd store giữ 1 socket, không nhân đôi; sau `systemctl stop` cổng bị từ chối ngay, không còn nghe.
 - [x] `tests/test_v7_inbox.py` (`InboxRestartCacheTests`): tiến trình mới hiện kết quả lượt trước, `refreshing` tới khi lượt đầu
   xong; bản lưu thiếu, cũ, giờ lùi, hỏng, khác dạng thì `computing` như trước; không đè lượt đã xong; không ghi được file chỉ in một
   dòng.
-- [ ] Trên `hao` sau khi cài unit: `/proc/<pid>/fd` của API có socket do systemd trao; journal có `hộp việc hiện kết quả lượt
-  trước`; `/healthz` 200 qua loopback.
+- [ ] Trên `hao` sau khi cài drop-in: `NFileDescriptorStore` là 2; journal có `systemd giữ 2 cổng`, rồi sau lần `restart` kế
+  có `hộp việc hiện kết quả lượt trước`; `/healthz` 200 qua loopback.
 - [ ] Máy đo từ PC trong một lần `systemctl restart`: không lần nào bị từ chối, hộp việc không về `computing`.
