@@ -31,5 +31,5 @@ việc". Bố cục: "A. Bảng cột". Đóng băng đã bỏ hẳn sáng 3/12/
 để không bị giấu. GitHub không token cho 60 lượt/giờ mỗi máy; Nhật ký và bảng này mỗi bên hỏi 12 lượt/giờ (cộng vài lượt
 Nhật ký đọc chi tiết PR mới merge). Sáng 3/12/2026 hết lượt (chung IP), người dùng chốt cấp token: token GitHub chỉ đọc
 repo public trong `/etc/webdebit/github.token` (`v7app`, mode 600), drop-in `github-token.conf` đặt
-`WEBDEBIT_GITHUB_TOKEN_FILE`; có token thì 5.000 lượt/giờ, lượt 304 không tính. Người dùng tự tạo và tự đặt token; hết hạn thì
+`WEBDEBIT_GITHUB_TOKEN_FILE`; có token thì 5.000 lượt/giờ, lượt 304 không tính. Người dùng tự tạo và tự đặt token (tổ chức chỉ nhận token fine-grained hạn tối đa 366 ngày); hết hạn thì
 hai màn quay về 60 lượt/giờ và đầu màn báo hết lượt.

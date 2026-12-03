@@ -145,8 +145,11 @@ class Journal:
         except HTTPError as exc:
             if exc.code == 304:
                 return 304, etag, None
+            # Chỉ là hết lượt khi GitHub báo còn 0 lượt (hoặc 429); 403 khác (token bị tổ chức chặn, 3/12/2026) vẫn mang
+            # X-RateLimit-Reset nhưng không được chờ tới giờ đặt lại lượt, phải hỏi lại nhịp sau.
             reset = exc.headers.get("X-RateLimit-Reset") if exc.headers else None
-            if exc.code in (403, 429) and reset and reset.isdigit():
+            limited = exc.code == 429 or (exc.code == 403 and exc.headers.get("X-RateLimit-Remaining") == "0")
+            if limited and reset and reset.isdigit():
                 self.next_allowed = int(reset)
             raise
 

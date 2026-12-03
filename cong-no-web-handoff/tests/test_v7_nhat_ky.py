@@ -148,13 +148,20 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(body["days"]["2026-11-20"]["headline"], "")   # chưa có tóm tắt: trang hiện tên PR
 
     def test_rate_limit_waits_until_reset(self):
-        net = Mock(side_effect=HTTPError("u", 403, "rate", {"X-RateLimit-Reset": "20000"}, None))
+        net = Mock(side_effect=HTTPError("u", 403, "rate", {"X-RateLimit-Reset": "20000", "X-RateLimit-Remaining": "0"}, None))
         journal = self.journal(net)
         with self.assertRaises(HTTPError):
             journal.poll_once()
         self.assertEqual(journal.next_allowed, 20000.0)
         self.assertEqual(journal.poll_once(), 0)   # chưa tới giờ mở lại: không gọi mạng
         self.assertEqual(net.call_count, 1)
+        # 403 không phải hết lượt (tổ chức chặn token, 3/12/2026): vẫn có giờ đặt lại nhưng không chờ, nhịp sau hỏi lại
+        forbidden = Mock(side_effect=HTTPError("u", 403, "forbidden", {"X-RateLimit-Reset": "20000", "X-RateLimit-Remaining": "4990"}, None))
+        journal = self.journal(forbidden)
+        for _ in range(2):
+            with self.assertRaises(HTTPError):
+                journal.poll_once()
+        self.assertEqual((journal.next_allowed, forbidden.call_count), (0, 2))
 
     def test_route_and_page(self):
         journal = self.journal(FakeNet([pr(7, "Đội xe: phiếu chi mới")]), key=None)
