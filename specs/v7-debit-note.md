@@ -104,7 +104,7 @@ Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm c
 | Dòng container | như v3: chuyến web `confirmed` chưa xóa + dòng sổ gốc `kind='trip'` của tháng công nợ; xếp theo ngày đóng hàng rồi số container |
 | Cột phí | `LUMP_SUM` (Unit price) + các cột riêng của sổ (`fee_columns`, theo thứ tự) + Khác (mọi loại còn lại); mã loại qua `dnFeeCode`, tên Anh/Trung và bề rộng ở `config.fees[mã]`; cột chỉ hiện khi có ô khác 0 trên cả chứng từ |
 | Amount của dòng | thành tiền của sổ (`amount_vnd`, `counted_vnd`, `source_total_vnd`); phép 1 so với Unit price + phí; chuyến chưa có giá thì trống và phép 1 bỏ qua dòng đó |
-| Dòng điều chỉnh cả tháng | `adjustments[]` của tháng có `trip_id` và `legacy_row_id` trống: mỗi khoản một dòng `Additional charge` cuối bảng, không ngày, số ở cột Other fees, không in ghi chú ([`DEBIT-NOTE-06`](../docs/decisions/debit-note-06.md)) |
+| Dòng điều chỉnh cả tháng | `adjustments[]` của tháng có `trip_id` và `legacy_row_id` trống: mỗi khoản một dòng `Additional charge · <ghi chú bỏ dấu>` cuối bảng, không ngày, số ở cột Other fees ([`DEBIT-NOTE-06`](../docs/decisions/debit-note-06.md)) |
 | Total Amount | cộng mọi ô phí đang in (= cộng Amount khi không có dòng trống), gồm dòng điều chỉnh cả tháng |
 | B/L no. | không có (sổ chưa có số B/L) |
 | Opening balance | `months[].prior_months_vnd` của tháng |

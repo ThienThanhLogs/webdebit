@@ -60,7 +60,7 @@ Bốn khối, mỗi khối trả lời một câu hỏi:
 - ACCOUNT STATUS `账户情况` · `For reference only` `仅供参考`:
   - `Opening balance · 期初余额`
   - `This debit note · 本期账单`
-  - `Adjustments · 本期调整` (chỉ khi khác 0, [DEBIT-NOTE-05](../decisions/debit-note-05.md); điều chỉnh cả tháng không còn ở đây mà lên bảng thành dòng `Additional charge · 附加费用`, [DEBIT-NOTE-06](../decisions/debit-note-06.md))
+  - `Adjustments · 本期调整` (chỉ khi khác 0, [DEBIT-NOTE-05](../decisions/debit-note-05.md); điều chỉnh cả tháng không còn ở đây mà lên bảng thành dòng `Additional charge · 附加费用 · <ghi chú>`, [DEBIT-NOTE-06](../decisions/debit-note-06.md))
   - `Payments received · 本期已收款`
   - `Outstanding balance · 未结余额` (dòng đậm)
 - Dòng tổng: `Total, {n} containers · 合计`.
@@ -101,7 +101,7 @@ Bốn khối, mỗi khối trả lời một câu hỏi:
 - Ngày: `04 Nov 2026`. Kỳ: `Nov 2026`.
 - Trường chưa có dữ liệu ghi `[Tên trường]`, ví dụ `[Issue date]`, `[Tax ID]`, `[Contact]`.
 - Bản gửi khách: chỉ tiếng Anh và tiếng Trung. Không tiếng Việt, không mã QR, không chữ ký, không dấu.
-- Góc vuông, không bo tròn, không khung, không kẻ dọc. Màu nền duy nhất là `#E6EBF2` ở tiêu đề bảng; thanh navy 6px ở mép trên.
+- Góc vuông, không bo tròn, không khung, không kẻ dọc. Màu nền là `#E6EBF2` ở tiêu đề bảng và `#F2F5F8` ở dòng không container (phí lẻ, điều chỉnh cả tháng; người dùng 03/12/2026, [DEBIT-NOTE-06](../decisions/debit-note-06.md)); thanh navy 6px ở mép trên.
 
 ### 4.4 Màu
 
@@ -112,6 +112,7 @@ Bốn khối, mỗi khối trả lời một câu hỏi:
 | `#5F6B7A` | Nhãn, chú thích, chân trang, kẻ dòng Outstanding |
 | `#B8C0CB` | Kẻ dòng, kẻ chân trang |
 | `#E6EBF2` | Nền hàng tiêu đề bảng |
+| `#F2F5F8` | Nền dòng không container (phí lẻ, điều chỉnh cả tháng), bản in và Excel ([DEBIT-NOTE-06](../decisions/debit-note-06.md)) |
 
 ## 5. Khoảng trống dọc (giữ đúng như mẫu)
 

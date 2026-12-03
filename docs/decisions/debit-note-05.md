@@ -13,7 +13,7 @@ Khối ACCOUNT STATUS của debit note v4 (bản in/PDF và Excel) có **dòng r
 
 Không đổi: bảng chứng từ, Total Amount và số phải trả (vẫn không cộng điều chỉnh cả tháng, [`specs/v7-debit-note.md`](../../specs/v7-debit-note.md)); khối ACCOUNT STATUS vẫn tùy chọn và chỉ để tham khảo; mẫu v3.
 
-> Từ 03/12/2026 [`DEBIT-NOTE-06`](debit-note-06.md) thay câu trên về bảng và Total: điều chỉnh cả tháng lên bảng thành dòng `Additional charge` và cộng vào Total, nên không còn nằm ở dòng Adjustments. Cách tính dòng Adjustments (điểm 1–4) giữ nguyên cho phần chênh còn lại.
+> Từ 03/12/2026 [`DEBIT-NOTE-06`](debit-note-06.md) thay câu trên về bảng và Total: điều chỉnh cả tháng lên bảng thành dòng `Additional charge` (kèm ghi chú) và cộng vào Total, nên không còn nằm ở dòng Adjustments. Cách tính dòng Adjustments (điểm 1–4) giữ nguyên cho phần chênh còn lại.
 
 ## Ngày / nguồn
 

@@ -16,6 +16,7 @@ const DebitNoteV4Xlsx = (() => {
 
   // ---- Kiểu (màu, cỡ chữ theo SPEC 4.4; cỡ Excel tính theo pt) ----
   const NAVY = 'FF14304F', TEXT = 'FF1F2933', GRAY = 'FF5F6B7A', LINE = 'FFB8C0CB', HEAD = 'FFE6EBF2';
+  const EXTRA = 'FFF2F5F8';   // nền dòng không container, như bản in (DEBIT-NOTE-06)
   const FONT = 'Times New Roman';
   const FONTS = { body: [10, TEXT], bold: [10, TEXT, true], label: [9, GRAY], fieldLabel: [10, GRAY], section: [9, GRAY, true], company: [13, NAVY, true],
     title: [20, NAVY, true], head: [9, NAVY, true], navyBold: [10, NAVY, true] };
@@ -23,7 +24,7 @@ const DebitNoteV4Xlsx = (() => {
     total: `<top style="thin"><color rgb="${NAVY}"/></top><bottom style="double"><color rgb="${NAVY}"/></bottom>`,
     outstanding: `<top style="thin"><color rgb="${GRAY}"/></top>`, rule: `<bottom style="medium"><color rgb="${NAVY}"/></bottom>`,
     footer: `<top style="thin"><color rgb="${LINE}"/></top>` };
-  const FILLS = { none: 0, gray125: 1, navy: 2, head: 3 };
+  const FILLS = { none: 0, gray125: 1, navy: 2, head: 3, extra: 4 };
   const FMT = { money: 164, date: 165 };
   // Tên kiểu → [font, border, fill, numFmt, căn ngang, căn dọc, xuống dòng, lùi vào].
   const XF = {
@@ -47,6 +48,10 @@ const DebitNoteV4Xlsx = (() => {
     outText: ['bold', 'outstanding', 'none', 0, 'left', 'top'], outMoney: ['bold', 'outstanding', 'none', FMT.money, 'right', 'top'],
     footer: ['label', 'footer', 'none', 0, 'left', 'center'], footerRight: ['label', 'footer', 'none', 0, 'right', 'center'],
   };
+  // Dòng không container: cùng kiểu ô của dòng bảng, thêm nền EXTRA (tên kiểu + "Extra").
+  for (const key of ['no', 'container', 'text', 'date', 'money']) {
+    for (const name of [key, `${key}End`]) XF[`${name}Extra`] = XF[name].map((value, index) => index === 2 ? 'extra' : value);
+  }
   const FONT_KEYS = Object.keys(FONTS), BORDER_KEYS = Object.keys(BORDERS), XF_KEYS = Object.keys(XF);
   const S = Object.fromEntries(XF_KEYS.map((key, index) => [key, index]));
   const fontXml = ([size, color, bold]) => `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="${color}"/><name val="${FONT}"/></font>`;
@@ -54,7 +59,7 @@ const DebitNoteV4Xlsx = (() => {
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="2"><numFmt numFmtId="${FMT.money}" formatCode="#,##0;(#,##0);&quot;–&quot;"/><numFmt numFmtId="${FMT.date}" formatCode="[$-409]dd mmm yyyy"/></numFmts>
 <fonts count="${FONT_KEYS.length}">${FONT_KEYS.map(key => fontXml(FONTS[key])).join('')}</fonts>
-<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="${NAVY}"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="${HEAD}"/></patternFill></fill></fills>
+<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="${NAVY}"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="${HEAD}"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="${EXTRA}"/></patternFill></fill></fills>
 <borders count="${BORDER_KEYS.length}">${BORDER_KEYS.map(key => `<border>${BORDERS[key]}</border>`).join('')}</borders>
 <cellStyleXfs count="1"><xf/></cellStyleXfs>
 <cellXfs count="${XF_KEYS.length}">${XF_KEYS.map(key => {
@@ -208,9 +213,9 @@ const DebitNoteV4Xlsx = (() => {
     heads.forEach(([en, cn], col) => cell.rich(header, col, [run(en, FONTS.head), run(`\n${cn}`, [9, NAVY])], col === 0 || col >= 7 ? 'headNum' : col === 1 ? 'headIndent' : 'head'));
     g.height(header, 30);
     doc.rows.forEach((item, index) => {
-      const r = header + 1 + index, end = index === doc.rows.length - 1 ? 'End' : '';
+      const r = header + 1 + index, end = `${index === doc.rows.length - 1 ? 'End' : ''}${item.feeOnly ? 'Extra' : ''}`;
       if (item.feeOnly) {
-        cell.blank(r, 0, `no${end}`); cell.text(r, 1, 'Additional charge · 附加费用', `container${end}`); cell.blank(r, 2, `text${end}`); cell.blank(r, 3, `text${end}`);
+        cell.blank(r, 0, `no${end}`); cell.text(r, 1, core.extraLabel(item), `container${end}`); cell.blank(r, 2, `text${end}`); cell.blank(r, 3, `text${end}`);
       } else {
         cell.num(r, 0, item.no, `no${end}`); cell.text(r, 1, item.container, `container${end}`); cell.text(r, 2, item.line, `text${end}`); cell.text(r, 3, item.shipper, `text${end}`);
       }
