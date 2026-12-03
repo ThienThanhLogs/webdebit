@@ -1,6 +1,6 @@
 # Cổng 8445 giữ kết nối giữa các yêu cầu (GIU-KET-NOI-01)
 
-Trạng thái: ĐÃ CHỐT 3/12/2026; chờ triển khai. Người dùng hỏi "vậy giờ nên nâng cấp gì tiếp", Claude đo rồi đề xuất ba việc;
+Trạng thái: ĐÃ CHỐT, ĐÃ TRIỂN KHAI trên `hao` 3/12/2026 18:39 giờ VN (#786, `Deploy hao` theo SHA `0af28ba`), ĐÃ KIỂM CHỨNG (số đo cuối spec). Người dùng hỏi "vậy giờ nên nâng cấp gì tiếp", Claude đo rồi đề xuất ba việc;
 người dùng chọn việc này ("Làm luôn"). Cách làm do Claude chọn theo [`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md).
 Phạm vi: tầng HTTP của `v7_ledger_api.py` trên cổng HTTPS trực tiếp 8445. Không đổi SQL, luật tiền, thân JSON, giao diện, cổng
 8780 (Tailscale Serve 8443 đi vào đây) hay cấu hình `hao`.
@@ -46,12 +46,29 @@ Số này tính từ độ trễ đo được, chưa đo trên chính máy đó.
 
 ## Tiêu chí xong
 
-- [ ] Test (socket thật trên loopback): hai yêu cầu trên một kết nối dùng chung socket, trả lời HTTP/1.1; GET sau POST cũng vậy;
+- [x] Test (socket thật trên loopback): hai yêu cầu trên một kết nối dùng chung socket, trả lời HTTP/1.1; GET sau POST cũng vậy;
       `Expect: 100-continue` không làm hỏng trả lời sau.
-- [ ] Test: yêu cầu lỗi sau một yêu cầu thành công vẫn nhận đúng JSON lỗi (trạng thái không rớt), rồi kết nối đóng có báo trước.
-- [ ] Test: thân chưa đọc hết thì đóng; rảnh quá hạn thì đóng; `STOPPING` thì kết nối rảnh đóng dưới 1,5 giây và trả lời có
+- [x] Test: yêu cầu lỗi sau một yêu cầu thành công vẫn nhận đúng JSON lỗi (trạng thái không rớt), rồi kết nối đóng có báo trước.
+- [x] Test: thân chưa đọc hết thì đóng; rảnh quá hạn thì đóng; `STOPPING` thì kết nối rảnh đóng dưới 1,5 giây và trả lời có
       `Connection: close`; hết suất thì kết nối rảnh nhường, kết nối mới được trả lời dưới 2 giây.
-- [ ] Test: cổng thường (8780) vẫn HTTP/1.0, đóng sau mỗi trả lời; cổng TLS thật giữ kết nối qua hai yêu cầu.
-- [ ] `npm run check` và `node scripts/check-secrets.js` xanh; CI xanh.
-- [ ] Trên `hao` sau deploy: curl hai yêu cầu một lệnh thấy dùng lại kết nối; đo lại trọn lượt đọc sổ và file tĩnh từ PC, ghi số
+- [x] Test: cổng thường (8780) vẫn HTTP/1.0, đóng sau mỗi trả lời; cổng TLS thật giữ kết nối qua hai yêu cầu.
+- [x] `npm run check` và `node scripts/check-secrets.js` xanh; CI xanh.
+- [x] Trên `hao` sau deploy: curl hai yêu cầu một lệnh thấy dùng lại kết nối; đo lại trọn lượt đọc sổ và file tĩnh từ PC, ghi số
       vào spec này; lượt restart kế (deploy) vẫn dừng êm, journal không có traceback.
+
+## Số đo sau triển khai (3/12/2026)
+
+Cùng cách đo như trước (`node` từ PC cùng mạng văn phòng, mỗi 2 giây một vòng: hộp việc, một sổ 5 KB, một file tĩnh). `fetch`
+của node giữ kết nối khi máy chủ cho; trước đó cổng HTTP/1.0 nên vòng nào cũng nối lại.
+
+| Lúc rảnh (trung vị / p90) | Trước (581 mẫu) | Sau (82 mẫu) |
+| --- | --- | --- |
+| File tĩnh nhỏ | 17 / 89 ms | 4 / 5 ms |
+| `GET /api/v7/inbox` | 25 / 111 ms | 13 / 14 ms |
+| `GET /api/v7/ledger` một sổ | 126 / 188 ms | 117 / 151 ms |
+
+- curl ba URL trong một lệnh: chỉ lượt đầu nối mới (32–145 ms với file tĩnh), hai lượt sau đi trên cùng kết nối (5 ms).
+- Phần nhanh lên lớn nhất là đuôi chậm (p90) và các yêu cầu nhỏ; đọc sổ giờ gần như toàn là thời gian máy chủ làm (~110 ms).
+  Node và trình duyệt giữ DNS và nối lại TLS nhanh nên phần mở kết nối với chúng nhỏ hơn số curl ở bảng đầu spec.
+- Restart tay lúc 11:41:16 UTC khi đang có kết nối giữ mở: dừng êm 0,4 giây; một lượt đọc sổ chờ 1,4 giây, không lượt nào lỗi.
+- Máy ngoài văn phòng đi qua trạm chuyển tiếp: chưa đo trên chính máy đó.

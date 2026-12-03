@@ -1,6 +1,6 @@
 # Sổ khách — xóa/hủy dòng: nút ⋯, ô tích, hộp hỏi có số nợ trước → sau (NUT-XOA-DONG-02)
 
-Trạng thái: hướng **ĐÃ CHỐT** (người dùng, 3/12/2026, "Chốt C" trên bản thiết kế); cách làm dưới đây là **ĐỀ XUẤT** (Claude).
+Trạng thái: hướng **ĐÃ CHỐT** (người dùng, 3/12/2026, "Chốt C" trên bản thiết kế); cách làm dưới đây là **ĐỀ XUẤT** (Claude). **ĐÃ TRIỂN KHAI** trên `hao` 3/12/2026 (#782, [nhật ký](../docs/deploys/2026-12-03-xoa-nhieu-dong.md)).
 Quyết định: [`NUT-XOA-DONG-02`](../docs/decisions/nut-xoa-dong-02.md).
 
 ## Mục tiêu và tiêu chí xong
