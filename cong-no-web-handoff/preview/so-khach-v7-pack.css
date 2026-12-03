@@ -961,7 +961,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
    thêm và bảng không nhảy. Chữ nhắc do so-khach-v7-edit-ui.js unitHint() đặt. */
 .trip-list td:has(>.cell-unit){position:relative;overflow:visible}
 .trip-list td>.cell-unit{position:absolute;top:calc(100% - 2px);right:0;z-index:5;margin:0;padding:2px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink-2);font-size:13px;white-space:nowrap;pointer-events:none}
-.pay-list col:nth-child(5){width:148px!important}.pay-list col.pay-act-col{width:46px}.pay-list td.pay.pay-act{padding:0 2px;text-align:center;vertical-align:middle}
+.pay-list col:nth-child(5){width:148px!important}.pay-list col.pay-act-col{width:40px}.pay-list td.pay.pay-act{padding:0 2px;text-align:center;vertical-align:middle}
 .pay-list .receipt-money{display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
 .pay-list .pay-amount .receipt-money>.image-clip{display:inline-flex;position:static;align-items:center;justify-content:center;flex:none;min-width:24px;min-height:24px;margin:0;padding:0 3px;border:0;border-radius:4px;background:transparent;color:#174579;font-size:16px;line-height:24px}
 .pay-list .receipt-money>.image-clip:hover{background:#e3edf9}

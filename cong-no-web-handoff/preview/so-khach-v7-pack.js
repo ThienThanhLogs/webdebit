@@ -10079,9 +10079,18 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const chip = openKey && root.querySelector(`.ps-chip[data-ps-row="${CSS.escape(openKey)}"]`);
     if (!pop || !chip) return;
     const rect = chip.getBoundingClientRect();
+    pop.style.maxHeight = '';
     const width = pop.offsetWidth, height = pop.offsetHeight;
+    // Hộp không che dải "Đến cont tiếp" (người dùng bấm tiếp khi hộp đang mở): trần là mép dưới dải. Dưới nhãn không đủ chỗ thì
+    // mở lên trên nếu trên rộng hơn; không phía nào đủ thì hộp cao bằng khoảng trống của phía đó và cuộn bên trong.
+    const strip = root.querySelector('.ps-strip')?.getBoundingClientRect();
+    const ceiling = strip && strip.bottom > 0 ? strip.bottom + 8 : 8;
+    const below = innerHeight - 8 - (rect.bottom + 8), above = rect.top - 8 - ceiling;
+    const up = height > below && above > below;
+    const room = Math.max(up ? above : below, 120);
+    if (height > room) pop.style.maxHeight = `${room}px`;
     pop.style.left = `${Math.max(8, Math.min(rect.right - width, innerWidth - width - 8))}px`;
-    pop.style.top = `${rect.bottom + 8 + height > innerHeight - 8 && rect.top - height - 8 > 0 ? rect.top - height - 8 : rect.bottom + 8}px`;
+    pop.style.top = `${up ? rect.top - 8 - Math.min(height, room) : rect.bottom + 8}px`;
   }
   function renderPop() {
     root.querySelectorAll('.ps-pop').forEach(node => node.remove());

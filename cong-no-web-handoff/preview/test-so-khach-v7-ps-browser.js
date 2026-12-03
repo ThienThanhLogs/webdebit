@@ -134,6 +134,26 @@ test('phụ phí phát sinh trong ô Khác: nhãn cam, bấm mở hộp nhỏ, c
   assert.deepEqual(posts(world).filter(([path]) => path === '/api/v7/months/lock').map(([, body]) => [body.month, body.locked]), [['2026-09-01', false]]);
 }, setup));
 
+// CI ubuntu 3/12/2026: font Linux làm hộp mở lên trên và che nút "Đến cont tiếp" (cột Khác lùi trái khi cột Thành tiền chừa chỗ cho ⋯).
+// Đẩy bảng chuyến xuống từng nấc để nhãn nằm ở các độ cao khác nhau: hộp không bao giờ đè lên dải, không tràn khỏi màn.
+test('hộp phụ phí phát sinh không che dải "Đến cont tiếp", không tràn khỏi màn; thiếu chỗ thì cuộn bên trong', async () => withPage(async ({ page }) => {
+  await page.waitForSelector('.ps-next');
+  for (const push of [0, 40, 80, 120]) {
+    await page.addStyleTag({ content: `.trip-card{margin-top:${push}px!important}` });
+    await page.locator('[data-row="trip-11"] td.fee-other .ps-chip').click();
+    const box = await page.evaluate(() => {
+      const pop = document.querySelector('.ps-pop').getBoundingClientRect();
+      const strip = document.querySelector('.ps-strip').getBoundingClientRect();
+      return { pop: [pop.top, pop.bottom], strip: [strip.top, strip.bottom], height: innerHeight };
+    });
+    assert.ok(box.pop[0] >= box.strip[1] || box.pop[1] <= box.strip[0], `hộp không đè dải (đẩy ${push}px): ${JSON.stringify(box)}`);
+    assert.ok(box.pop[0] >= 0 && box.pop[1] <= box.height, `hộp nằm trọn trong màn (đẩy ${push}px): ${JSON.stringify(box)}`);
+    await page.click('.ps-next', { timeout: 3000 });
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.ps-pop').count(), 0);
+  }
+}, setup));
+
 test('phụ phí phát sinh: bỏ tick cùng khoản thì chỉ trả lời chuyến đang mở; "Có tính" mở chi tiết phụ phí', async () => withPage(async ({ page, world }) => {
   const chip = key => page.locator(`[data-row="${key}"] td.fee-other .ps-chip`);
   await chip('legacy-21').click();
