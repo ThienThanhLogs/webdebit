@@ -9,6 +9,7 @@ import threading
 import time
 import unittest
 from contextlib import redirect_stderr
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -321,6 +322,35 @@ class InboxTests(unittest.TestCase):
         self.assertEqual(self.inbox.view(runner)["state"], "ready")
         wait_idle(self.inbox)
         self.assertEqual(self.inbox.view(runner)["books"], [])
+
+    def test_signal_run_settles_after_short_wait_schedule_run_keeps_full_wait(self):
+        """SO-DOI-TUC-THI-01: bản chụp của lượt đọc theo tín hiệu (máy canh Sheet, nút Làm mới) đã xong thì dán sau 15 giây."""
+        def iso(seconds):
+            return datetime.fromtimestamp(seconds, UTC).isoformat()
+        runner = Runner([1])
+        now = [time.time()]
+        status = {}
+        self.inbox.clock = lambda: now[0]
+        self.inbox.sheet_status = lambda: status
+        self.assertTrue(self.inbox.tick(runner))
+        wait_idle(self.inbox)
+        before = max(self.inbox.key) / 1e9
+        stamp = now[0] + 30
+        os.utime(self.paths[0], (stamp, stamp))
+        now[0] = stamp + v7_inbox.SIGNAL_SETTLE_SECONDS + 1
+        status.update(state="idle", requested_at=iso(before - 100), sheet_at=iso(stamp))
+        self.assertFalse(self.inbox.tick(runner), "lượt 15 phút: tín hiệu cũ, vẫn chờ đủ 90 giây")
+        status.update(state="running", requested_at=iso(stamp - 5), sheet_at=iso(before))
+        self.assertFalse(self.inbox.tick(runner), "lượt đọc theo tín hiệu chưa xong")
+        status.update(state="idle", requested_at=iso(stamp - 5), sheet_at=iso(stamp))
+        now[0] = stamp + v7_inbox.SIGNAL_SETTLE_SECONDS - 1
+        self.assertFalse(self.inbox.tick(runner), "runner chạy kèm còn có thể đang ghi")
+        status.clear()
+        now[0] = stamp + v7_inbox.SIGNAL_SETTLE_SECONDS + 1
+        self.assertFalse(self.inbox.tick(runner), "không đọc được trạng thái: chờ như lượt 15 phút")
+        status.update(state="idle", requested_at=iso(stamp - 5), sheet_at=iso(stamp))
+        self.assertTrue(self.inbox.tick(runner))
+        wait_idle(self.inbox)
 
     def test_background_tick_refreshes_new_snapshot_without_any_view(self):
         """Máy chạy theo đợt Sheet kể cả khi không ai mở Việc cần làm: nhịp nền tự tính lại khi bản chụp đã yên."""
@@ -762,7 +792,10 @@ class AutoRoadTests(unittest.TestCase):
         self.assertEqual((view["books"][0]["trips_new"], view["books"][0]["road_new"]), (1, 1))
 
     def test_pastes_new_road_trips_by_month_and_relocks_october(self):
+        written = []
+        self.inbox.on_written = written.append   # SO-DOI-TUC-THI-01: trang đang mở sổ 1 đọc lại ngay sau lượt máy
         view = self.run_once("road")
+        self.assertEqual(written, [1])
         writes = [(c[0], c[1].get("month") or c[1].get("debt_month"), c[1].get("locked"), c[1]["expected_version"], c[2])
                   for c in self.calls if c[0] in ("paste_trips", "set_month_lock")]
         machine = v7_inbox.AUTO_ACTOR
@@ -986,10 +1019,12 @@ class MachineAfterRestartTests(unittest.TestCase):
         inbox = v7_inbox.Inbox(lambda *args: projection(), lambda: (), clock=lambda: self.NOW)
         inbox.computed_at, inbox.key = self.NOW - 60, ()
         inbox.machine_open = {1: ["2026-10"]}
-        calls = []
+        calls, written = [], []
+        inbox.on_written = written.append
         with patch("sys.stderr"):
             self.assertFalse(inbox.tick(self.runner(ledger, calls)))
             self.assertTrue(inbox.relock_if_due(self.runner(ledger, calls)))
+        self.assertEqual(written, [1])
         self.assertEqual([(c[1]["month"], c[1]["locked"]) for c in calls if c[0] == "set_month_lock"], [("2026-10-01", True)])
         self.assertEqual(inbox.machine_open, {})
         self.assertFalse(inbox.relock_if_due(self.runner(ledger, calls)), "nothing left: no further reads")

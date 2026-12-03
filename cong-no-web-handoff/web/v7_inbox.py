@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import threading
+import time
 from collections import deque
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -44,7 +45,11 @@ DIRTY_INLINE_LIMIT = 5   # quá số này thì tính lại nền, không giữ G
 # Ba runner (chuyến, giá, PS) ghi bản chụp cách nhau vài chục giây mỗi 15 phút; chờ file mới nhất cũ hơn chừng này
 # mới tính lại, để mỗi đợt Sheet chỉ một lượt thay vì ba (đo trên `hao` 1/11/2026).
 SETTLE_SECONDS = 90
-TICK_SECONDS = 60   # nhịp nền: xem bản chụp Sheet đã đổi chưa (runner 15 phút một lần)
+# SO-DOI-TUC-THI-01 (bổ sung CANH-SHEET-01): bản chụp đến từ lượt đọc theo tín hiệu (máy canh Sheet hoặc nút Làm mới) đã xong thì
+# không cần đoán ba runner xong chưa: chỉ chờ chừng này cho runner chạy kèm (PS) kịp ghi. Runner nào ghi muộn hơn thì thêm một lượt.
+SIGNAL_SETTLE_SECONDS = 15
+TICK_SECONDS = 5   # nhịp nền: xem bản chụp Sheet đã đổi chưa (chỉ stat vài file); trước 3/12/2026 là 60 giây
+RELOCK_EVERY_SECONDS = 60   # khóa lại tháng máy bỏ ngỏ vẫn theo nhịp phút như trước
 # P3a (HANG-CHO-01 Q1, KHOA-CHU-01): máy tự lấy theo Sheet khi dòng lệch chỉ ở các ô chữ này (không đụng tiền). Bật bằng
 # WEBDEBIT_AUTO_SHEET=text trên `hao`; mặc định tắt. Người làm trong Lịch sử là AUTO_ACTOR ("Máy (theo Sheet)").
 AUTO_ACTOR = "may-theo-sheet"
@@ -374,6 +379,8 @@ class Inbox:
                  insurance: Callable[[], dict] | None = None):
         self.project = project                  # ledger_projections
         self.insurance = insurance              # BAO-HIEM-ZALO-01: giấy chưa có chuyến (chỉ đọc); ValueError khi chưa tính được
+        # SO-DOI-TUC-THI-01: gọi với mã sổ sau khi máy làm việc trên sổ đó, để trang đang mở sổ đọc lại ngay (API gắn PRESENCE).
+        self.on_written: Callable[[int], None] = lambda customer_id: None
         self.snapshot_paths = snapshot_paths    # đọc lúc gọi để test vá được đường dẫn
         self.sheet_status = sheet_status or (lambda: {})
         self.clock = clock or (lambda: datetime.now(UTC).timestamp())
@@ -410,8 +417,24 @@ class Inbox:
         except OSError:
             return None
 
-    def _settled(self, key: tuple | None) -> bool:
-        return key is None or self.clock() - max(key) / 1e9 >= SETTLE_SECONDS
+    def _settled(self, key: tuple | None, previous: tuple | None = None) -> bool:
+        if key is None:
+            return True
+        age = self.clock() - max(key) / 1e9
+        return age >= SETTLE_SECONDS or (age >= SIGNAL_SETTLE_SECONDS and self._signal_done(previous))
+
+    def _signal_done(self, previous: tuple | None) -> bool:
+        """Có lượt đọc theo tín hiệu xin sau bản chụp của lượt nền trước, và lượt đọc đó đã xong (mọi bản chụp của nút Làm mới
+        mới hơn giờ xin). Lượt 15 phút không có tín hiệu mới nên vẫn chờ đủ SETTLE_SECONDS như trước."""
+        if not previous:
+            return False
+        try:
+            status = self.sheet_status()
+            requested = datetime.fromisoformat(status["requested_at"]).timestamp()
+            sheet = datetime.fromisoformat(status["sheet_at"]).timestamp()
+        except Exception:  # noqa: BLE001  không đọc được trạng thái: chờ như lượt 15 phút
+            return False
+        return status.get("state") == "idle" and sheet >= requested > max(previous) / 1e9
 
     def _one(self, runner, customer_id: int) -> tuple[int, dict | None, bool]:
         try:
@@ -456,6 +479,10 @@ class Inbox:
             self.relock_due[customer_id] = min(young) + RELOCK_AFTER_SECONDS
         else:
             self.relock_due.pop(customer_id, None)
+
+    def _written(self, customer_id: int) -> None:
+        with contextlib.suppress(Exception):   # báo trang hỏng không chặn máy
+            self.on_written(customer_id)
 
     def relock_if_due(self, runner) -> bool:
         """Nhịp nền (audit 19/11/2026, A03): khóa lại tháng máy bỏ ngỏ khi tới hạn, không chờ bản chụp Sheet đổi. Trước đây
@@ -507,6 +534,7 @@ class Inbox:
                     version = result["version"] if type(result.get("version")) is int else version + 1
                     print(f"V7 máy (theo Sheet): khóa lại tháng {month} sổ {customer_id} (máy đã mở mà chưa khóa)",
                           file=sys.stderr, flush=True)
+                    self._written(customer_id)
                 with self.lock:
                     self.machine_open.pop(customer_id, None)
                     self._note_due(customer_id, ledger, now)
@@ -592,6 +620,7 @@ class Inbox:
                 if headers:
                     # Sau giá: chuyến máy vừa ghi giá (phụ phí một khoản Khác) được tách theo tên cột ngay trong lượt này.
                     self._auto_headers(shared, customer_id)
+                self._written(customer_id)
                 result = self._one(shared, customer_id)
                 if result[2]:
                     books.pop(customer_id, None)
@@ -959,16 +988,21 @@ class Inbox:
         key = self._key()
         with self.lock:
             stale = self.computed_at is None or key != self.key
-        return stale and (self.computed_at is None or self._settled(key)) and self.start(runner)
+            previous = self.key
+        return stale and (self.computed_at is None or self._settled(key, previous)) and self.start(runner)
 
     def keep_fresh(self, runner, every: float = TICK_SECONDS) -> None:
-        """Luồng nền chạy suốt đời API: `tick` mỗi `every` giây; lỗi một nhịp không dừng luồng."""
+        """Luồng nền chạy suốt đời API: `tick` mỗi `every` giây, khóa lại tháng mỗi RELOCK_EVERY_SECONDS; lỗi một nhịp không dừng
+        luồng."""
         def loop():
+            relocked = time.monotonic()
             while not self.stopped.wait(every):
                 with contextlib.suppress(Exception):   # nhịp sau thử lại
                     self.tick(runner)
-                with contextlib.suppress(Exception):
-                    self.relock_if_due(runner)
+                if time.monotonic() - relocked >= min(RELOCK_EVERY_SECONDS, every * 12):
+                    relocked = time.monotonic()
+                    with contextlib.suppress(Exception):
+                        self.relock_if_due(runner)
         threading.Thread(target=loop, daemon=True, name="hop-viec-nhip").start()
 
     def view(self, runner) -> dict:

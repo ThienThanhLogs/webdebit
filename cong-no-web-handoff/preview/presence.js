@@ -184,6 +184,13 @@
       stream.addEventListener('presence', event => {
         try { update(JSON.parse(event.data).people); } catch { /* gói hỏng: chờ gói sau */ }
       });
+      // SO-DOI-TUC-THI-01: máy chủ báo sổ vừa đổi (customers: mã sổ, null = mọi sổ). Trang nào cần thì nghe 'v7:books-changed'.
+      stream.addEventListener('books', event => {
+        let customers;
+        try { customers = JSON.parse(event.data).customers; } catch { return; }
+        if (customers !== null && !Array.isArray(customers)) return;
+        window.dispatchEvent(new CustomEvent('v7:books-changed', { detail: { customers } }));
+      });
       stream.onerror = () => {
         if (stream.readyState !== EventSource.CLOSED) return;   // đang tự nối lại
         stream = null;

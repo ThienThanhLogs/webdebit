@@ -184,6 +184,36 @@ class PresenceTest(unittest.TestCase):
 HEADERS = {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780", "Content-Type": "application/json"}
 
 
+class BookChangeTest(unittest.TestCase):
+    """SO-DOI-TUC-THI-01: tín hiệu sổ vừa đổi cho luồng SSE."""
+
+    def test_changes_since_lists_books_and_null_when_unknown_or_too_far_behind(self):
+        p = presence.Presence()
+        start = p.change_mark()
+        self.assertEqual(p.changes_since(start), (start, []))
+        p.mark_changed(7, None, "x", 3, 7)
+        seq, books = p.changes_since(start)
+        self.assertEqual(books, [3, 7])
+        self.assertEqual(p.changes_since(seq), (seq, []))
+        p.mark_changed()   # lệnh không mang mã sổ
+        self.assertEqual(p.changes_since(seq)[1], None)
+        with patch.object(presence, "CHANGE_LOG", 2):
+            small = presence.Presence()
+            small.mark_changed(1, 2, 3)
+            self.assertEqual(small.changes_since(0)[1], None)   # đã rơi khỏi sổ ghi: báo mọi sổ
+            self.assertEqual(small.changes_since(1)[1], [2, 3])
+
+    def test_write_marks_books_from_body_and_all_books_without_id(self):
+        with patch.object(api, "PRESENCE", presence.Presence()) as p, patch.object(api.INBOX, "mark_dirty") as dirty:
+            api.touch_inbox(json.dumps({"source_customer_id": 4, "target_customer_id": 9}).encode())
+            dirty.assert_called_once_with(None, 4, 9)
+            seq, books = p.changes_since(0)
+            self.assertEqual(books, [4, 9])
+            api.touch_inbox(b"not json")
+            self.assertEqual(p.changes_since(seq)[1], None)
+        self.assertEqual(api.INBOX.on_written, api.PRESENCE.mark_changed)   # máy dán chuyến cũng báo trang
+
+
 class PresenceApiTest(unittest.TestCase):
     headers = HEADERS
 
@@ -253,6 +283,10 @@ class PresenceStreamTest(unittest.TestCase):
                 self.assertLess(time.monotonic() - started, 1.0)
                 people = json.loads(event[1].removeprefix("data: "))["people"]
                 self.assertEqual([(person["name"], person["customer_id"]) for person in people], [("Người dùng 1", 5)])
+                started = time.monotonic()
+                api.PRESENCE.mark_changed(7)   # SO-DOI-TUC-THI-01: lệnh ghi sổ 7 tới trang ngay
+                self.assertEqual(next_event(), ["event: books", 'data: {"customers":[7]}'])
+                self.assertLess(time.monotonic() - started, 1.0)
                 stream.close()
                 with patch.object(presence, "MAX_STREAMS", 0):
                     busy = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)

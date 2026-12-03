@@ -6,8 +6,8 @@ không đè cái web đã có. Cái gì chạy ở đâu, ai biết khi nó dừ
 [roadmap](docs/roadmap.md).
 
 Người dùng chốt 29/11/2026: từ tối 29/11 không còn dùng Claude. Việc ngày 1/12 giao Codex hoặc một người chạy theo
-[docs/tat-may-theo-sheet-ngay-1-12.md](docs/tat-may-theo-sheet-ngay-1-12.md). Tính năng mới đang đóng băng
-([`DONG-BANG-01`](docs/decisions/dong-bang-01.md)).
+[docs/tat-may-theo-sheet-ngay-1-12.md](docs/tat-may-theo-sheet-ngay-1-12.md). Đóng băng tính năng mới
+([`DONG-BANG-01`](docs/decisions/dong-bang-01.md)) đã bỏ ngày 3/12/2026.
 
 Mỗi dòng ghi trạng thái kèm ngày của chính nó; dòng nào ngày cũ thì kiểm lại trước khi dựa vào. Bản 23/11/2026 (web chạy theo
 Sheet, chờ xét cuối tháng) xem lịch sử Git.
@@ -41,7 +41,7 @@ Sếp hay ai khác muốn tự xem web thì cần thêm login vào danh sách ch
 - Người dùng tự đi hết luồng trên `hao`: xuất debit note đối chiếu mẫu ([`DEBIT-NOTE-02`](docs/decisions/debit-note-02.md)), xóa một dòng điều chỉnh ([`XOA-DC-THANG-01`](docs/decisions/xoa-dc-thang-01.md)), kết luận CHỜ KIỂM, cấn trừ hai sổ.
 - 17 tháng cũ đang mở ở 9 sổ (đo 28/11): khóa lại.
 - Khách còn mở của [`SONG-SONG-03`](docs/decisions/song-song-03.md) mục (2): chủ nghiệp vụ xác định số phải thu.
-- Đang dừng theo đóng băng, vì là tính năng mới:
+- Đã dừng trong thời đóng băng (bỏ 3/12/2026), chờ người dùng giao lại từng việc:
   - sổ tiền ([`SO-TIEN-01`](docs/decisions/so-tien-01.md)): P0-a ở hai PR nháp ThienThanhLogs/webdebit#639, ThienThanhLogs/webdebit#649, chưa chạy trên `hao`;
   - thu chi tự sinh: bản bấm thử ThienThanhLogs/webdebit#632;
   - Đội xe đợt 3 (dầu, sửa chữa, định phí, lãi lỗ): chưa làm, câu hỏi mở trong [spec](specs/chi-phi-xe-01.md);
