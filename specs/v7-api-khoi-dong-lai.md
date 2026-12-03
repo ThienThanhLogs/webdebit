@@ -1,6 +1,6 @@
 # API khởi động lại không đứt: systemd giữ cổng, dừng êm, hộp việc giữ kết quả (KHOI-DONG-LAI-01)
 
-Trạng thái: ĐÃ CHỐT. Người dùng hỏi 3/12/2026 "architect lại cho tải ok hơn dc ko?", rồi "đã bỏ đóng băng r mà" sau khi
+Trạng thái: ĐÃ CHỐT, ĐÃ TRIỂN KHAI trên `hao` 3/12/2026 (#779, drop-in giữ cổng; [nhật ký](../docs/deploys/2026-12-03-api-khoi-dong-lai.md)). Người dùng hỏi 3/12/2026 "architect lại cho tải ok hơn dc ko?", rồi "đã bỏ đóng băng r mà" sau khi
 Claude nêu chỗ yếu là mỗi lượt deploy làm API khởi động lại. Cách làm do Claude chọn theo
 [`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md). Phạm vi: vòng đời tiến trình API, một file lưu của hộp việc, một drop-in
 của `v7-ledger-api.service` trên `hao`. Không đổi SQL, luật tiền, thân JSON hay giao diện.
@@ -80,6 +80,8 @@ giữ). Bỏ phần hộp việc: xóa `hop-viec.json` (API không có file thì
 - [x] `tests/test_v7_inbox.py` (`InboxRestartCacheTests`): tiến trình mới hiện kết quả lượt trước, `refreshing` tới khi lượt đầu
   xong; bản lưu thiếu, cũ, giờ lùi, hỏng, khác dạng thì `computing` như trước; không đè lượt đã xong; không ghi được file chỉ in một
   dòng.
-- [ ] Trên `hao` sau khi cài drop-in: `NFileDescriptorStore` là 2; journal có `systemd giữ 2 cổng`, rồi sau lần `restart` kế
-  có `hộp việc hiện kết quả lượt trước`; `/healthz` 200 qua loopback.
-- [ ] Máy đo từ PC trong một lần `systemctl restart`: không lần nào bị từ chối, hộp việc không về `computing`.
+- [x] Trên `hao` sau khi cài drop-in: `NFileDescriptorStore` là 2; journal có `systemd giữ 2 cổng`, rồi sau lần `restart` kế
+  có `hộp việc hiện kết quả lượt trước`; `/healthz` 200 qua loopback (3/12/2026, 244/244 lần trong lúc restart,
+  [nhật ký](../docs/deploys/2026-12-03-api-khoi-dong-lai.md)).
+- [x] Máy đo từ PC trong một lần `systemctl restart`: không lần nào bị từ chối, hộp việc không về `computing` (3/12/2026, lâu
+  nhất chờ 1,95 giây).
