@@ -59,6 +59,9 @@ cột Đang làm (PR nháp ở cuối cột Tạm dừng) với nút **Tạo th�
 - Suy ra: có PR nào đang mở (kể cả nháp) → `dang`; mọi PR đã merge → `xong` (ngày xong là giờ merge muộn nhất); còn lại
   (PR đóng không merge, PR chưa thấy) → không đổi.
 - Kéo tay sang `xong` thì ngày xong là lúc kéo; kéo ra khỏi `xong` thì xóa ngày xong.
+- Hỏi GitHub hỏng thì đầu màn thay giờ hỏi bằng câu thường: hết lượt (403/429) "GitHub tạm hết lượt hỏi, máy tự hỏi lại sau
+  HH:MM" theo giờ GitHub đặt lại lượt (chưa tới giờ đó thì không hỏi); lỗi khác báo mã lỗi hoặc chưa tới được. Thẻ vẫn xem, sửa
+  được; chỉ việc tự chạy theo PR bị chậm. GitHub không token cho 60 lượt/giờ cho cả địa chỉ IP, dùng chung với Nhật ký.
 - Mỗi thay đổi ghi vào lịch sử thẻ: lúc, login, câu ngắn; giữ 20 dòng gần nhất.
 - Không có đường ghi tiền, không đọc DB.
 

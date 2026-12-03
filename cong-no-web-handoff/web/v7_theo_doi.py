@@ -239,13 +239,22 @@ class Board:
             return self._view(merged, namer)
 
     # ---------- luồng nền ----------
+    def _why(self, exc: Exception) -> str:
+        """Câu cho sếp đọc ở đầu màn khi lượt hỏi GitHub hỏng (thẻ vẫn xem, sửa được; chỉ việc tự chạy theo PR bị chậm)."""
+        if isinstance(exc, HTTPError) and exc.code in (403, 429) and self.next_allowed > self.clock():
+            at = datetime.fromtimestamp(self.next_allowed, nk.VN).strftime("%H:%M")
+            return f"GitHub tạm hết lượt hỏi, máy tự hỏi lại sau {at}"
+        if isinstance(exc, HTTPError):
+            return f"GitHub trả lỗi {exc.code}, máy tự hỏi lại sau 5 phút"
+        return "Chưa tới được GitHub, máy tự hỏi lại sau 5 phút"
+
     def run_forever(self) -> None:
         while True:
             try:
                 self.sync()
             except (HTTPError, URLError, TimeoutError, ValueError, OSError, ApiError) as exc:
                 with self.lock:
-                    self.state["error"] = f"Chưa hỏi được GitHub: {exc.__class__.__name__}"
+                    self.state["error"] = self._why(exc)
             self.wake.wait(nk.POLL_SECONDS)
             self.wake.clear()
 
