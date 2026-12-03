@@ -2460,6 +2460,80 @@ Máy 15 phút trong API (O4): `/healthz` phần `inbox` có `auto_flags`, `auto_
 `text,trips,prices,road,ps,headers`, đúng drop-in `auto-sheet.conf`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
 trong `alert.env` cùng lúc. Xem cờ đang chạy: `curl -s http://127.0.0.1:8780/healthz | python3 -m json.tool`.
 
+### Ổ cứng (bổ sung 3/12/2026) — timer `webdebit-smart`
+
+Mã đọc (`tools/v7_smart_watch.py`) lên bằng `Deploy hao`; chưa cài timer thì thư mục kết quả không có và phép kiểm im. Đọc SMART
+cần root trên thiết bị ổ, máy canh thì chạy dưới `v7app` với `PrivateDevices`, nên một unit root riêng đọc rồi ghi JSON cho máy
+canh. Unit chạy script shell trong `/usr/local/sbin` (gói cấu hình đã chép thư mục này và `webdebit-*` của systemd), không chạy
+mã của release dưới root. `smartmontools` đã có sẵn trên `hao`.
+
+`/usr/local/sbin/webdebit-smart-read` (root, 755):
+
+```sh
+#!/bin/sh
+# CANH-BAO-01 (bo sung 3/12/2026): doc SMART tung o cho may canh. Chay duoi root boi webdebit-smart.service.
+# Chi doc o; ghi /var/lib/webdebit-smart/<o>.json cho may canh (v7app) doc. Khong chay ma cua release duoi root.
+set -u
+out=/var/lib/webdebit-smart
+for disk in $(lsblk -dno NAME,TYPE,TRAN | awk '$2 == "disk" && $3 != "usb" {print $1}'); do
+    timeout 120 smartctl --json=c -H -A -l error "/dev/$disk" > "$out/$disk.json.tmp"
+    mv -f "$out/$disk.json.tmp" "$out/$disk.json"
+done
+```
+
+`smartctl` thoát khác 0 cả khi đọc được (mã là bit trạng thái), nên script không dừng theo mã; máy canh đọc `exit_status` trong
+JSON. Không lấy `-i` để file không có số serial. Ổ USB bị bỏ qua để cắm USB không thành báo "không mở được ổ".
+
+`/etc/systemd/system/webdebit-smart.service`:
+
+```ini
+[Unit]
+Description=Doc SMART o cung cho may canh (CANH-BAO-01, bo sung 3/12/2026)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/webdebit-smart-read
+StateDirectory=webdebit-smart
+StateDirectoryMode=0755
+UMask=0022
+TimeoutStartSec=600
+NoNewPrivileges=true
+PrivateNetwork=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+```
+
+`/etc/systemd/system/webdebit-smart.timer`:
+
+```ini
+[Unit]
+Description=Doc SMART o cung moi gio (CANH-BAO-01)
+
+[Timer]
+OnCalendar=*:50
+AccuracySec=1min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+Cài: đặt ba file, `systemd-analyze verify webdebit-smart.service webdebit-smart.timer`, `daemon-reload`,
+`systemctl start webdebit-smart.service`. **Đạt khi** `/var/lib/webdebit-smart/sda.json` có (644 root, thư mục 755) và
+`smart_status.passed` là `true`. Rồi `systemctl enable --now webdebit-smart.timer`. Máy canh không cần đổi unit: mốc nằm ở
+`/var/lib/v7-watchdog/smart.json` (thư mục riêng đã có từ lưới an toàn), lượt đầu lấy mốc.
+
+Máy canh báo về nhóm **sao lưu** khi: ổ tự báo hỏng (SMART FAILED) hoặc smartctl không mở được ổ; có sector đang đọc không được
+(197) hay hỏng không sửa được (198), báo tới khi về 0; số sector đã thay (5) hay số lỗi trong nhật ký lỗi của ổ tăng so với mốc,
+báo 24 giờ rồi tự hết (tăng tiếp thì báo lại); kết quả cũ quá 3 giờ. Xem tay: `sudo smartctl -H -A -l error /dev/sda`.
+
+**Thử không gửi email:** dưới `v7app` trong sandbox của máy canh, trỏ `WEBDEBIT_SMART_DIR` vào một thư mục có JSON giả báo
+hỏng rồi chạy `--dry-run`; dòng "Ổ cứng … tự báo sắp hỏng" phải có trong kết quả.
+
+**Tắt:** `systemctl disable --now webdebit-smart.timer`, xóa ba file, `daemon-reload`, `rm -r /var/lib/webdebit-smart` (thư mục
+không có thì phép kiểm im). `/var/lib/v7-watchdog/smart.json` để lại cũng không sao.
+
 ## Bot Zalo hỏi đáp (ZALO-BOT-01) — unit `v7-zalo-bot` và `v7-zalo-kenh` (CHƯA CHẠY)
 
 Spec: [`specs/zalo-bot.md`](../specs/zalo-bot.md). PR-1 chỉ trả câu cố định; trả lời số từ PR-2. Cài lần đầu theo [`TU-LAM-01`](decisions/tu-lam-01.md), ghi nhật ký trong `docs/deploys/`.

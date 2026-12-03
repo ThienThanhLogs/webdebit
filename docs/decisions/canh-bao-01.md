@@ -92,3 +92,22 @@ tiết. Không đổi kênh, DB, quyền hay tiền. Timer mới `v7-backup-offs
 như bản giờ). PC kéo bản giờ ping **một check chung** `webdebit kéo bản giờ` (một PC kéo được là đủ; lịch cron mỗi giờ
 6–22, chờ 3 giờ), không thêm check theo từng PC. Mọi PC tắt cả ngày thì có email: là đúng, vì không bản giờ nào rời `hao`.
 Cách cài: [O7 của runbook](../v7-deploy-runbook.md#o7-bản-giờ-ra-ngoài--timer-v7-backup-offsite-hourly-bổ-sung-25112026).
+
+## Bổ sung 3/12/2026: ổ cứng sắp hỏng
+
+Người dùng hỏi có cần thuê VPS không; Claude khuyên chưa cần (tải nhỏ), chỗ yếu là `hao` (laptop 2011, một ổ HDD, không pin,
+chưa UPS) và web là sổ duy nhất từ 1/12/2026 ([`WEB-CHINH-01`](web-chinh-01.md)). SMART đọc tay cùng ngày: ổ khỏe, không sector
+hỏng, không lỗi. `smartd` đã chạy trên `hao` nhưng không báo ra ngoài. Người dùng chưa có tiền thuê VPS, chọn "Có, nối cảnh báo"
+khi Claude nêu đây là việc mới trong lúc đóng băng ([`DONG-BANG-01`](dong-bang-01.md)); Claude đặt chi tiết. Không đổi kênh, DB,
+quyền hay tiền.
+
+- Timer root `webdebit-smart` mỗi giờ ghi `smartctl --json` từng ổ (không USB) ra `/var/lib/webdebit-smart`; máy canh chỉ đọc file
+  đó, vì nó chạy dưới `v7app` không có quyền đọc thẳng ổ. Unit chạy script shell, không chạy mã của release dưới root.
+- Báo về nhóm **sao lưu** (không thêm check trên healthchecks.io): ổ tự báo hỏng, có sector đọc không được, kết quả cũ quá 3 giờ;
+  số sector đã thay hay lỗi của ổ tăng thì báo 24 giờ rồi tự hết, để ổ đã thay vài sector mà vẫn chạy không làm nhóm sao lưu đỏ
+  mãi và che lỗi sao lưu.
+- Giới hạn: SMART không bắt được mọi kiểu hỏng (ổ có thể chết đột ngột không báo trước); lưới thật vẫn là bản sao kéo về PC.
+  Chưa canh nhiệt độ và chưa đặt lịch tự kiểm (self-test) của ổ.
+
+Chi tiết ở [spec](../../specs/v7-canh-bao.md), cách cài ở
+[runbook](../v7-deploy-runbook.md#ổ-cứng-bổ-sung-3122026--timer-webdebit-smart).
