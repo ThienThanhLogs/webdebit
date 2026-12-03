@@ -25,6 +25,12 @@ LOGIN = "owner@example.test"
 ALLOWED = frozenset({LOGIN})
 
 
+def setUpModule():
+    stop = patch.object(api.v7_api_restart, "exit_now")   # main() kết thúc bằng os._exit(0): không để nó giết tiến trình test
+    stop.start()
+    unittest.addModuleCleanup(stop.stop)
+
+
 def v4(ip: str, port: int) -> str:
     """Địa chỉ như kernel little-endian in trong /proc/net/tcp."""
     return bytes(reversed(socket.inet_aton(ip))).hex().upper() + f":{port:04X}"
