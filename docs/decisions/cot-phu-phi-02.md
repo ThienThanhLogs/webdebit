@@ -35,6 +35,10 @@ Chỉ đổi cách hiện: không đổi dòng phụ phí, tiền, số dư, ph�
 
 ĐÃ CHỐT (1)–(5), (7), (8) theo lời người dùng; (6) và cách làm là ĐỀ XUẤT. [Spec](../../specs/v7-cot-phu-phi-chung.md).
 
+ĐÃ TRIỂN KHAI trên `hao` 4/12/2026 ([nhật ký](../deploys/2026-12-04-cot-phu-phi-chung.md)): migration và release `50a94f19`; 3/254 sổ
+có cột riêng ngoài bộ chung, khoản của các loại đó nay hiện ở cột Khác. ĐÃ KIỂM CHỨNG phía máy chủ (dấu vân tiền trùng, checker,
+lưới an toàn sạch). CÒN MỞ: người dùng tự đi hết luồng trên web.
+
 Thay:
 - (3), (4), (5) của [COT-PHU-PHI-01](cot-phu-phi-01.md): bộ cột riêng mỗi sổ, ba nút Bật/Tắt tất cả, Về mặc định, máy thêm cột cho sổ;
 - (3) của [MAY-PS-01](may-ps-01.md): máy tự chọn cột;
