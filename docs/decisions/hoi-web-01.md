@@ -25,6 +25,6 @@ Bật trên `hao` cần đủ điều kiện của ZALO-BOT-01 trừ phần kên
 
 **ĐÃ TRIỂN KHAI trên `hao` 4/12/2026** ([nhật ký](../deploys/2026-12-04-hoi-dap-web.md)): bộ não cài theo runbook, dùng lại khóa Anthropic đã có trên `hao` (người dùng giao "setup hết"), bộ câu mẫu chạy trên ba model với sự đồng ý về chi phí, bật Sonnet 5.5. ĐÃ KIỂM CHỨNG bằng trình duyệt headless trên web thật; người dùng chưa tự thử.
 
-Mục 6: người dùng nói "mở cho mọi người trên web" (chat, 4/12/2026). Triển khai trên `hao`: [nhật ký](../deploys/2026-12-04-hoi-dap-web.md#mở-cho-mọi-người-trên-web).
+Mục 6: người dùng nói "mở cho mọi người trên web" (chat, 4/12/2026). ĐÃ TRIỂN KHAI trên `hao` 4/12/2026 ([nhật ký](../deploys/2026-12-04-hoi-dap-web.md#mở-cho-mọi-người-trên-web)).
 
 CÒN MỞ: hạn mức riêng từng người nếu một người dùng hết phần chung trong ngày; hạn mức 3 USD/ngày đang chặn cứng trong mã, nâng cần quyết định mới.
