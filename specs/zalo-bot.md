@@ -1,6 +1,6 @@
 # Bot Zalo hỏi đáp công nợ (ZALO-BOT-01)
 
-Trạng thái: **ĐÃ CHỐT hướng làm** ngày 22/11/2026 ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md)). Mã PR-1 đến PR-3c đã merge, **chưa cài trên `hao`, chưa bật**. Ngày 23/11/2026 sửa theo audit (bộ kiểm số danh sách trắng, dòng sổ và kỳ, ngày hôm nay, dữ liệu gửi ra theo danh sách giữ lại): xem [Điều kiện bật](#điều-kiện-bật-audit-23112026). Q4 và Q5 ĐÃ CHỐT ngày 24/11/2026 (người dùng nhờ Claude chốt, đúng đề xuất).
+Trạng thái: **ĐÃ CHỐT hướng làm** ngày 22/11/2026 ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md)). Mã PR-1 đến PR-3c đã merge. Bộ não **ĐÃ CÀI trên `hao` 4/12/2026**, bật cho ô chat web ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md)) với Sonnet 5.5 theo số đo Q1 ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md)); kênh Zalo **chưa cài** (chờ nick phụ, P0). Ngày 23/11/2026 sửa theo audit (bộ kiểm số danh sách trắng, dòng sổ và kỳ, ngày hôm nay, dữ liệu gửi ra theo danh sách giữ lại): xem [Điều kiện bật](#điều-kiện-bật-audit-23112026). Q4 và Q5 ĐÃ CHỐT ngày 24/11/2026 (người dùng nhờ Claude chốt, đúng đề xuất).
 
 Người dùng đã chọn bốn điều trong chat ngày 22/11/2026:
 
@@ -217,7 +217,7 @@ Chỗ thiếu đã biết:
 - **Khách khớp Sheet mà sổ đổi sau lần đối soát:** `/inbox` chỉ trả danh sách mã khách khớp, không kèm tổng lúc khớp, nên bot chưa biết sổ đã đổi sau giờ đối soát. Hai cách (CÒN MỞ): so giờ thao tác cuối trong lịch sử sổ với giờ đối soát, hoặc API trả thêm tổng lúc khớp.
 - **Số theo mặt hàng của Tổng quan** tính trong JS của trang (gộp mặt hàng dưới 1% vào "Khác", tách sầu riêng cảng/bộ); `by_commodity` của máy chủ không gộp như vậy. Công cụ `tong_quan` chưa trả số theo mặt hàng cho tới khi có bản Python cùng test so với model JS.
 - **Dữ liệu gửi model theo danh sách giữ lại** (`KEEP` trong `tools.py`, từ 23/11/2026 thay danh sách bỏ): mỗi công cụ chỉ gửi các khóa đã liệt kê, cộng khóa tiền `*_vnd`. Khóa API mới thêm không tự đi ra ngoài. Danh sách thật ở câu hỏi [Q5](#câu-hỏi-cần-chốt).
-- **Vai trò người hỏi lấy từ web** mỗi câu hỏi (giữ 60 giây): bot gọi `GET /api/v7/admin/zalo-bot-role`, đường không có thật dưới tiền tố admin. Web kiểm vai trò trước khi tìm đường, nên login user nhận 403, admin nhận 404; không handler nào chạy. Không hỏi được web thì coi là user. `role` trong `/etc/webdebit/zalo-bot.json` không bắt buộc và chỉ hạ được quyền.
+- **Vai trò người hỏi lấy từ web** mỗi câu hỏi (giữ 60 giây): bot gọi `GET /api/v7/admin/zalo-bot-role`, đường không có thật dưới tiền tố admin. Web kiểm vai trò trước khi tìm đường, nên login user nhận 403, admin nhận 404; không handler nào chạy. Không hỏi được web thì coi là user. `role` trong `/etc/webdebit-zalo-bot/zalo-bot.json` không bắt buộc và chỉ hạ được quyền.
 
 ### Phần 4: Kiểm số trước khi gửi
 
@@ -242,7 +242,7 @@ Chỗ thiếu đã biết:
 
 ### Phần 5: Quyền, bí mật, dữ liệu gửi ra ngoài
 
-- **Danh sách người hỏi:** `/etc/webdebit/zalo-bot.json`, ánh xạ Zalo user id → login web → quyền admin hoặc user như [`QUYEN-01`](../docs/decisions/quyen-01.md).
+- **Danh sách người hỏi:** `/etc/webdebit-zalo-bot/zalo-bot.json`, ánh xạ Zalo user id → login web → quyền admin hoặc user như [`QUYEN-01`](../docs/decisions/quyen-01.md).
   - Giai đoạn đầu chỉ có người dùng.
   - P0 lấy id từ tin đầu tiên người dùng nhắn nick phụ. Thêm người về sau thì dùng mã ghép một lần (PR-5).
 - **Bot đọc với danh tính của người hỏi.**
@@ -312,23 +312,23 @@ Bảng go-live của audit chỉ đọc ngày 23/11/2026 (mục 4), cập nhật
 | Tiến trình kênh không tới được API và tailnet; tự thử khi khởi động | MET trong runbook; chưa biết trên `hao` tới khi cài và thử |
 | Số tiền bịa bị chặn ở mọi kiểu viết thường gặp (F1) | MET (danh sách trắng; mọi dòng phép thử của audit là test đơn vị) |
 | Số không thể gán sai sổ mà không lộ ra (F2) | MET (dòng "Sổ: tên (mã) · kỳ"; trộn nhiều sổ phải ghi tên; tên mơ hồ chặn công cụ theo khách; test) |
-| Model biết hôm nay; ngày tương đối có ca đo (F3) | MET về mã (dòng "Hôm nay" + kỳ ở chân + 3 ca `ngay_tuong_doi`); số đo với model thật: NOT MET (chưa chạy eval) |
+| Model biết hôm nay; ngày tương đối có ca đo (F3) | MET (dòng "Hôm nay" + kỳ ở chân + 3 ca `ngay_tuong_doi`; eval 4/12/2026 trên ba model thật) |
 | Câu không có nguồn không mang dòng nguồn (F4) | MET (test) |
 | Số làm tròn kiểm chiều và độ chính xác (F5) | MET (test) |
 | Chữ người ngoài không chèn được số hay link vào câu trả lời (F6) | MET (trường chữ không trích được, link bị bỏ, ca `ten_chen`; test qua vòng model giả) |
 | Q5 chốt trên danh sách trường thật gửi Anthropic (F7) | MET: chốt 24/11/2026; `KEEP` + lý do/lỗi chỉ mang mã + test trường cấm |
 | Q4 hạn mức ngày; trần chi tiêu của khóa ở Anthropic | Hạn mức ngày MET (3 USD, chốt 24/11/2026, cấu hình chặn trên 3; test). Trần chi tiêu của khóa ở Anthropic: đặt lúc tạo khóa ở P0, chưa biết |
 | Email khi hết hạn mức hay bộ kiểm chặn nhiều (F8) | MET về mã (`check_zalo_bot`, test); chưa thử email thật |
-| Eval trên model đã chọn, không câu nào sai số, có ca tên gần giống, ngày tương đối, công cụ lỗi, chữ chèn | NOT MET: ca đã có (`eval.py`), **chưa chạy** (tốn tiền model, cần người dùng đồng ý từng lần) |
+| Eval trên model đã chọn, không câu nào sai số, có ca tên gần giống, ngày tương đối, công cụ lỗi, chữ chèn | MET 4/12/2026 với Sonnet 5.5: 24/25 đúng, câu còn lại là ca tháng 13 đưa số đúng có nguồn mà bộ chấm tính sai ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md#bộ-câu-mẫu-chọn-model-q1)) |
 | Mã model, bảng giá, khuôn yêu cầu đúng (F10) | MET |
 | `max_tokens` đủ cho suy nghĩ luôn bật (F10) | MET (16000; `effort` chỉ `low/medium/high`) |
 | Hàng chờ có giới hạn, thử lại ít, chi phí an toàn khi nhiều người hỏi (F9) | MET (3 câu chờ, `max_retries=1`, chờ theo phần còn lại của 90 giây, khóa quanh `Budget.add`, file tạm riêng; test) |
-| Khóa API riêng cho bot, 0600, không vào nhật ký | MET trong runbook; chưa biết trên `hao` |
+| Khóa API riêng cho bot, 0600, không vào nhật ký | Trên `hao` 4/12/2026: file 0600 chủ root, không vào nhật ký; đang dùng chung khóa của nút "Giải thích với AI", chưa tách khóa riêng có trần chi tiêu |
 | Vai trò bot không lệch vai trò web (F11) | MET (dò vai trò trên web mỗi câu, giữ 60 giây; file chỉ hạ quyền; test) |
 | Nick phụ không vào nhóm khách; nick chính không dùng với zca-js | Chưa biết (vận hành) |
 | Số đo P0 (tin sót/trùng, thời gian giữ phiên) | NOT MET (chưa có nick phụ) |
 
-Còn phải làm trước khi bật: P0; cài trên `hao`; chạy eval trên ba model với sự đồng ý về chi phí; người dùng dùng thử.
+Còn phải làm trước khi bật kênh Zalo: P0; người dùng dùng thử. Cài trên `hao` và eval ba model xong 4/12/2026.
 
 ## Hành vi và bất biến
 
@@ -390,7 +390,7 @@ Tắt cờ, dừng và gỡ hai unit, revert PR. Bot không ghi dữ liệu nên
 
 Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt theo quyền người dùng trao 21/10 ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md)).
 
-- **Q1, model:** ĐÃ CHỐT. Claude qua API, chọn bằng số đo: chạy bộ 30 câu mẫu trên Haiku 5.5, Sonnet 5.5 và Opus 5.5, người dùng chọn model rẻ nhất không sai số tiền nào. Phương án khác là Gemini (repo có đường gọi Gemini cho ảnh, chưa có khóa chạy thật).
+- **Q1, model:** ĐÃ CHỐT. Claude qua API, chọn bằng số đo: chạy bộ 30 câu mẫu trên Haiku 5.5, Sonnet 5.5 và Opus 5.5, người dùng chọn model rẻ nhất không sai số tiền nào. Đo 4/12/2026: chọn Sonnet 5.5 ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md#bộ-câu-mẫu-chọn-model-q1)). Phương án khác là Gemini (repo có đường gọi Gemini cho ảnh, chưa có khóa chạy thật).
 - **Q2, ai chạy vòng gọi công cụ:** ĐÃ CHỐT. Tiến trình bộ não trên `hao`, gọi Messages API bằng SDK chính thức trong venv riêng. Không dùng Managed Agents vì lịch sử phiên nằm ở Anthropic tới khi xóa và đang beta.
 - **Q3, kênh:** ĐÃ CHỌN ngày 22/11/2026: zca-js với nick phụ ([Phần 1](#phần-1-kênh-zalo)).
 - **Q4, chi phí:** **ĐÃ CHỐT 24/11/2026** (người dùng nhờ Claude chốt): trần 3 USD mỗi ngày giờ VN trong lúc thử; chạm trần thì không gọi model, trả "Hôm nay đã hết hạn mức hỏi, mai hỏi lại giúp mình.", đếm `over_budget`. Nâng trần cần quyết định mới (cấu hình chặn trên 3). Ước tính thô với bảng giá hiện hành, chưa đo. Kênh zca-js không tốn phí ngoài SIM cho nick phụ; tiền nằm ở model (giá vào / ra mỗi triệu token):

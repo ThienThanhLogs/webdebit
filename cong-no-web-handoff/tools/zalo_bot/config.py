@@ -1,6 +1,7 @@
 """Cấu hình bộ não: cờ bật, danh sách người hỏi, đường dẫn. Không in hay ghi giá trị bí mật.
 
-Danh sách người hỏi `/etc/webdebit/zalo-bot.json` (chủ root, nhóm của bộ não, 0640):
+Danh sách người hỏi `/etc/webdebit-zalo-bot/zalo-bot.json` (thư mục 0750 và file 0640, chủ root, nhóm của bộ não;
+không để trong `/etc/webdebit` vì thư mục đó 0700 của `v7app`, bộ não không vào được):
 
     {"users": [{"zalo_id": "<uid Zalo>", "login": "<login Tailscale>", "role": "user"}],
      "web": [{"login": "<login Tailscale>", "role": "user"}]}
@@ -36,7 +37,7 @@ CAP_MAX = 3                                      # Q4 chốt 24/11/2026: tối �
 LINK_ENV = "WEBDEBIT_ZALO_BOT_LINK_BASE"         # gốc link trang web (địa chỉ Tailscale Serve), không ghi vào repo
 API_ENV = "WEBDEBIT_ZALO_BOT_API"
 DOCS_ENV = "WEBDEBIT_ZALO_BOT_DOCS"              # gốc có docs/ và specs/ cho công cụ tra tài liệu (mặc định: bản phát hành)
-USERS_FILE = "/etc/webdebit/zalo-bot.json"
+USERS_FILE = "/etc/webdebit-zalo-bot/zalo-bot.json"
 SOCKET_FILE = "/run/v7-zalo-sock/kenh.sock"
 WEB_SOCKET_FILE = "/run/v7-zalo-web/web.sock"
 STATE_DIR = "/srv/v7/zalo-bot"

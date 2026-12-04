@@ -2534,7 +2534,9 @@ hỏng rồi chạy `--dry-run`; dòng "Ổ cứng … tự báo sắp hỏng" p
 **Tắt:** `systemctl disable --now webdebit-smart.timer`, xóa ba file, `daemon-reload`, `rm -r /var/lib/webdebit-smart` (thư mục
 không có thì phép kiểm im). `/var/lib/v7-watchdog/smart.json` để lại cũng không sao.
 
-## Bot Zalo hỏi đáp (ZALO-BOT-01) — unit `v7-zalo-bot` và `v7-zalo-kenh` (CHƯA CHẠY)
+## Bot Zalo hỏi đáp (ZALO-BOT-01) — unit `v7-zalo-bot` và `v7-zalo-kenh`
+
+Bộ não `v7-zalo-bot` ĐÃ CÀI trên `hao` 4/12/2026 cho ô chat trên web ([nhật ký](deploys/2026-12-04-hoi-dap-web.md)); kênh Zalo `v7-zalo-kenh` và user `v7zalokenh` CHƯA CÀI (chờ nick phụ, P0): làm các dòng của kênh khi tới bước đó.
 
 Spec: [`specs/zalo-bot.md`](../specs/zalo-bot.md). PR-1 chỉ trả câu cố định; trả lời số từ PR-2. Cài lần đầu theo [`TU-LAM-01`](decisions/tu-lam-01.md), ghi nhật ký trong `docs/deploys/`.
 
@@ -2556,8 +2558,12 @@ install -d -o v7zalokenh -g v7zalokenh -m 0700 /srv/v7/zalo-kenh      # credenti
 # setgid: socket bộ não tạo trong thư mục này mang nhóm v7zalosock, kênh nối được mà không vào nhóm v7zalobot
 printf 'd /run/v7-zalo-sock 2750 v7zalobot v7zalosock -\n' > /etc/tmpfiles.d/v7-zalo-sock.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/v7-zalo-sock.conf
-printf '{"users": []}\n' | install -o root -g v7zalobot -m 0640 /dev/stdin /etc/webdebit/zalo-bot.json
+# Danh sách người hỏi không để trong /etc/webdebit: thư mục đó 0700 của v7app, bộ não không vào được.
+install -d -o root -g v7zalobot -m 0750 /etc/webdebit-zalo-bot
+printf '{"users": []}\n' | install -o root -g v7zalobot -m 0640 /dev/stdin /etc/webdebit-zalo-bot/zalo-bot.json
 ```
+
+`/etc/webdebit-zalo-bot/` và `/etc/tmpfiles.d/v7-zalo-*.conf` không nằm trong gói cấu hình `v7-config-…` (unit và drop-in `v7-*` có): dựng lại máy thì làm lại các dòng trên.
 
 Danh sách người hỏi: `{"users": [{"zalo_id": "<uid>", "login": "<login Tailscale>", "role": "admin" | "user"}]}`. Lấy `<uid>` ở dòng `"outcome": "stranger"` trong `/srv/v7/zalo-bot/log/<tháng>.jsonl` sau khi người dùng nhắn nick phụ lần đầu (dòng đó có id, không có chữ tin), rồi `systemctl restart v7-zalo-bot`.
 
@@ -2675,6 +2681,8 @@ install -o root -g root -m 0600 /dev/null /etc/webdebit/zalo-bot.env
 
 Người dùng tự gõ khóa API vào terminal của mình (không dán vào chat): `sudo sh -c 'read -rs k; printf "ANTHROPIC_API_KEY=%s\n" "$k" > /etc/webdebit/zalo-bot.env'`. File 0600 chủ root: systemd đọc rồi đưa vào biến môi trường của tiến trình; user của bộ não không đọc được file.
 
+Cách đã làm 4/12/2026: dùng lại khóa Anthropic đã có của nút "Giải thích với AI" (`/etc/webdebit/anthropic.key`, chỉ có khóa, không xuống dòng), khóa không qua chat hay dòng lệnh: `{ printf 'ANTHROPIC_API_KEY='; tr -d '\r\n' < /etc/webdebit/anthropic.key; printf '\n'; } > /etc/webdebit/zalo-bot.env`. Muốn tách tiền của bot ra khóa riêng có trần chi tiêu ở Anthropic thì ghi đè file bằng lệnh `read -rs` ở trên rồi `systemctl restart v7-zalo-bot`. `apt-get install python3-venv` làm needrestart khởi động lại `v7-ledger-api` một lần.
+
 Drop-in `/etc/systemd/system/v7-zalo-bot.service.d/model.conf`:
 
 ```ini
@@ -2701,7 +2709,9 @@ Lượt đầu chỉ in số câu và ước tính USD; thêm `--yes` để ch�
 
 **Hoàn tác:** `systemctl disable --now v7-zalo-kenh v7-zalo-bot`, xóa hai unit và `/etc/tmpfiles.d/v7-zalo-sock.conf`, `rm -rf /srv/v7/zalo-kenh` (file đăng nhập nick phụ).
 
-### Ô chat hỏi đáp trên web (HOI-WEB-01) — kênh web của bộ não (CHƯA CHẠY)
+### Ô chat hỏi đáp trên web (HOI-WEB-01) — kênh web của bộ não
+
+ĐÃ CÀI trên `hao` 4/12/2026 ([nhật ký](deploys/2026-12-04-hoi-dap-web.md)).
 
 Spec: [`specs/hoi-web.md`](../specs/hoi-web.md). Kênh web chỉ cần bộ não `v7-zalo-bot` có model (mục "Bật trả lời bằng model" ở trên); không cần kênh Zalo `v7-zalo-kenh` hay nick phụ. API nối socket `/run/v7-zalo-web/web.sock` và khai login người đang mở web, nên chỉ API (`v7app`) được vào thư mục socket; kênh `v7zalokenh` không vào nhóm `v7zaloweb`.
 
@@ -2729,7 +2739,7 @@ Drop-in `/etc/systemd/system/v7-ledger-api.service.d/hoi-web.conf` (API nối đ
 SupplementaryGroups=v7zaloweb
 ```
 
-Người hỏi trên web: mọi login ở mục `users` của `/etc/webdebit/zalo-bot.json`, cộng mục `web` cho người chỉ hỏi trên web: `{"users": [], "web": [{"login": "<login Tailscale>", "role": "admin" | "user"}]}`. Sửa file thì `systemctl restart v7-zalo-bot`; API giữ trạng thái "được hỏi" 60 giây.
+Người hỏi trên web: mọi login ở mục `users` của `/etc/webdebit-zalo-bot/zalo-bot.json`, cộng mục `web` cho người chỉ hỏi trên web: `{"users": [], "web": [{"login": "<login Tailscale>", "role": "admin" | "user"}]}`. Sửa file thì `systemctl restart v7-zalo-bot`; API giữ trạng thái "được hỏi" 60 giây.
 
 ```bash
 systemctl daemon-reload
