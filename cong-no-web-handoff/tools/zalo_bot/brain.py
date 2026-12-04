@@ -1,5 +1,6 @@
 """Tiến trình bộ não `v7-zalo-bot` (ZALO-BOT-01): nghe socket Unix của kênh, trả lời theo `core.Brain`, ghi nhịp tim mỗi phút.
-Có thư mục socket kênh web thì nghe thêm socket đó cho ô chat trên web (HOI-WEB-01, `web.py`).
+Có thư mục socket kênh web thì nghe thêm socket đó cho ô chat trên web (HOI-WEB-01, `web.py`). Có cấu hình Hermes web
+(HERMES-WEB-01) thì login trong mục `hermes_web` được Hermes web trả lời, và bộ não nghe thêm socket công cụ cho container đó.
 
     v7_zalo_bot.py [--check]
 
@@ -23,7 +24,18 @@ import sys
 import time
 from collections.abc import Callable
 
-from . import VERSION, config, core, model, protocol, state, tools, web
+from . import (
+    VERSION,
+    config,
+    core,
+    hermes,
+    hermes_tools,
+    model,
+    protocol,
+    state,
+    tools,
+    web,
+)
 from .budget import Budget
 from .core import BUSY_REPLY, MAX_PENDING, RESET_REPLY, RESET_WORDS
 from .webapi import WebApi
@@ -38,12 +50,15 @@ TOOL_CHECK_AT = (6, 30)   # giờ VN tự kiểm công cụ đọc API mỗi ng�
 
 class Service:
     def __init__(self, cfg: config.Config, users: dict[str, config.User], memory: core.Memory, clock: Callable[[], float] = time.time,
-                 answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None):
+                 answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
+                 hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset()):
         self.cfg = cfg
         self.users = users
         self.web = web.WebChannel(self, web_users or {})
         self.clock = clock
         self.answerer = answerer
+        self.hermes = hermes_answerer
+        self.hermes_logins = hermes_logins
         self.brain = core.Brain(users, enabled=cfg.enabled, memory=memory, answering=answerer is not None)
         self.kenh = state.KenhView(since=clock())
         self.counters = state.Counters()
@@ -65,6 +80,12 @@ class Service:
         task = asyncio.get_running_loop().create_task(coroutine)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+
+    def web_answerer(self, login: str):
+        """Bộ trả lời cho một câu trên web: Hermes web nếu login nằm trong `hermes_web` (hay mục có `"*"`), không thì bộ cũ."""
+        if self.hermes is not None and (login in self.hermes_logins or config.EVERYONE in self.hermes_logins):
+            return self.hermes
+        return self.answerer
 
     def recent(self, zalo_id: str, now: float) -> list[tuple[str, str]]:
         """Ngữ cảnh của một người: tối đa 10 lượt trả lời được trong 2 giờ qua, cũ trước mới sau."""
@@ -283,6 +304,26 @@ def make_answerer(cfg: config.Config) -> model.Answerer | None:
                           api=WebApi(cfg.api_base), link_base=cfg.link_base, docs_root=cfg.docs_root)
 
 
+def make_hermes(cfg: config.Config, answerer: model.Answerer | None) -> hermes.HermesAnswerer | None:
+    """Hermes web (HERMES-WEB-01) khi có URL và khóa. Cần bộ trả lời cũ: dùng chung hạn mức ngày và làm dự phòng khi Hermes tắt."""
+    if not cfg.hermes_url or answerer is None:
+        return None
+    return hermes.HermesAnswerer(cfg.hermes_url, cfg.hermes_key, sessions=hermes_tools.Sessions(), budget=answerer.budget,
+                                 api=WebApi(cfg.api_base), model_name=answerer.model, link_base=cfg.link_base,
+                                 docs_root=cfg.docs_root, fallback=answerer)
+
+
+async def _serve_hermes(service: Service, path: os.PathLike | None) -> hermes_tools.ToolSocket | None:
+    """Socket công cụ sổ cho container hermes-web, chỉ khi có Hermes web và thư mục socket đã cài theo runbook."""
+    if service.hermes is None or path is None:
+        return None
+    if not os.path.isdir(os.path.dirname(path)):
+        print("zalo-bot: chưa có thư mục socket công cụ Hermes web, Hermes web không tra được sổ", file=sys.stderr)
+        return None
+    _clear_socket(path)
+    return await hermes_tools.ToolSocket(service.hermes.sessions).start(str(path))
+
+
 async def _serve_web(service: Service, path: os.PathLike | None) -> asyncio.AbstractServer | None:
     """Socket kênh web (HOI-WEB-01), chỉ khi thư mục của nó đã được cài theo runbook (nhóm của API, setgid)."""
     if path is None:
@@ -297,13 +338,16 @@ async def _serve_web(service: Service, path: os.PathLike | None) -> asyncio.Abst
 
 
 async def serve(cfg: config.Config, users: dict[str, config.User], *, ready: Callable[[Service], None] | None = None,
-                answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None) -> int:
+                answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
+                hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset()) -> int:
     """Chạy tới khi nhận SIGTERM/SIGINT hoặc bản phát hành đổi. `ready` (cho test) nhận `Service` khi socket đã nghe."""
-    service = Service(cfg, users, state.load_memory(cfg.memory_file), answerer=answerer, web_users=web_users)
+    service = Service(cfg, users, state.load_memory(cfg.memory_file), answerer=answerer, web_users=web_users,
+                      hermes_answerer=hermes_answerer, hermes_logins=hermes_logins)
     _clear_socket(cfg.socket)
     server = await asyncio.start_unix_server(service.handle, path=str(cfg.socket), limit=protocol.MAX_LINE + 1)
     os.chmod(cfg.socket, 0o660)
     web_server = await _serve_web(service, cfg.web_socket)
+    hermes_server = await _serve_hermes(service, cfg.hermes_socket)
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, service.stop.set)
@@ -323,6 +367,10 @@ async def serve(cfg: config.Config, users: dict[str, config.User], *, ready: Cal
         await web_server.wait_closed()
         with contextlib.suppress(FileNotFoundError):
             os.unlink(cfg.web_socket)
+    if hermes_server is not None:
+        await hermes_server.close()
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(cfg.hermes_socket)
     await beat
     with contextlib.suppress(FileNotFoundError):
         os.unlink(cfg.socket)
@@ -340,6 +388,7 @@ def main(argv: list[str] | None = None) -> int:
         cfg = config.from_env()
         users = config.load_users(cfg.users_file)
         web_users = config.load_web_users(cfg.users_file)
+        hermes_logins = config.load_hermes_logins(cfg.users_file)
     except config.ConfigError as error:
         print(f"zalo-bot: cấu hình sai ({error})", file=sys.stderr)
         return 2
@@ -347,14 +396,18 @@ def main(argv: list[str] | None = None) -> int:
         brain_mode = f"model {cfg.model}, mức {cfg.effort}, trần {cfg.cap_usd} USD/ngày" if cfg.model else "câu cố định"
         named = len(web_users) - (config.EVERYONE in web_users)
         askers = f"mọi login web cho vào ({named} login có dòng riêng)" if config.EVERYONE in web_users else f"{named} login"
+        hermes_mode = ("tắt" if not cfg.hermes_url else "mọi người hỏi web" if config.EVERYONE in hermes_logins
+                       else f"{len(hermes_logins)} login")
         print(f"zalo-bot: {len(users)} người trong danh sách, {askers} hỏi trên web; "
-              f"trả lời {'bật' if cfg.enabled else 'tắt'}; {brain_mode}")
+              f"trả lời {'bật' if cfg.enabled else 'tắt'}; {brain_mode}; Hermes web: {hermes_mode}")
         return 0
     if os.name != "posix":
         print("zalo-bot: chỉ chạy trên Linux (socket Unix)", file=sys.stderr)
         return 2
     try:
-        return asyncio.run(serve(cfg, users, answerer=make_answerer(cfg), web_users=web_users))
+        answerer = make_answerer(cfg)
+        return asyncio.run(serve(cfg, users, answerer=answerer, web_users=web_users,
+                                 hermes_answerer=make_hermes(cfg, answerer), hermes_logins=hermes_logins))
     except config.ConfigError as error:
         print(f"zalo-bot: cấu hình sai ({error})", file=sys.stderr)
         return 2

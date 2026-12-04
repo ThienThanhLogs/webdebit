@@ -1,0 +1,42 @@
+# Cấu hình Hermes web của webdebit (HERMES-WEB-01, specs/hermes-web.md). boot.py chép đè file này vào volume mỗi lần container khởi
+# động: sửa ở đây rồi triển khai, đừng sửa trong volume. Khóa (ANTHROPIC_API_KEY, API_SERVER_KEY) nằm trong file môi trường trên hao.
+# Phiên bản khuôn cấu hình của Hermes v0.23.6 (cùng số với cấu hình Hermes Telegram); thiếu thì Hermes coi là cấu hình rất cũ.
+_config_version: 56
+model:
+  provider: anthropic
+  default: claude-sonnet-5-5
+timezone: Asia/Ho_Chi_Minh
+agent:
+  # Bộ não chờ mỗi câu 90 giây và chặn công cụ sau 8 lần; Hermes dừng sớm hơn chút để kịp trả bản nháp.
+  max_turns: 12
+  run_budget_seconds: 80
+# Mỗi câu là một cuộc ngắn, bộ não giữ ngữ cảnh 10 lượt; Hermes không nhớ gì về người hỏi giữa các câu.
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+  nudge_interval: 0
+compression:
+  enabled: false
+skills:
+  project_discovery: false
+auxiliary:
+  title_generation:
+    enabled: false
+# Chỉ công cụ sổ của bộ não (máy chủ MCP `so`), không lệnh máy, file, web, trình duyệt, trí nhớ hay giao việc con.
+toolsets: [mcp-so]
+# Hai mươi công cụ sổ đưa thẳng cho model (có nhớ đệm), không qua bước "tìm công cụ" tốn thêm một lượt gọi model mỗi câu.
+tools:
+  tool_search:
+    enabled: "off"
+platform_toolsets:
+  api_server: [mcp-so]
+  cli: [mcp-so]
+mcp_servers:
+  so:
+    command: /opt/hermes/.venv/bin/python3
+    args: [/office/so_bridge.py]
+    env:
+      SO_SOCKET: /office/so/so.sock
+      # Bộ não mở socket này và khởi động lại mỗi lần đổi bản phát hành: cầu nối chờ tới 20 giây thay vì báo hỏng ngay.
+      SO_WAIT_SECONDS: "20"
+      PYTHONUTF8: "1"

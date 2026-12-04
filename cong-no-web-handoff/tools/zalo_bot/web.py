@@ -200,15 +200,18 @@ class WebChannel:
             service.write_log({**base, "outcome": "reset"}, started)
             return reply(event.ref, "reset", core.RESET_REPLY)
         history = service.recent(key, started)
+        answerer = service.web_answerer(user.login)   # Hermes web cho login trong `hermes_web` (HERMES-WEB-01)
         try:
-            result = await asyncio.to_thread(service.answerer.answer, user, event.text, history, link_base="")
+            result = await asyncio.to_thread(answerer.answer, user, event.text, history, link_base="")
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
             result = model.Answer(model.FAILED, "error", problems=["unexpected"])
         now = service.clock()
         service.counters.add(f"web_{result.outcome}", now)
+        if answerer is not service.answerer:
+            service.counters.add("web_hermes" if result.engine == "hermes" else "web_hermes_down", now)
         if result.outcome == "answered" and result.body:
             service._history.setdefault(key, []).append((now, event.text, result.body))
-        service.write_log({**base, "outcome": result.outcome, "question": event.text, "tools": result.tools,
+        service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
                            "problems": result.problems, "model": service.cfg.model, "cost_nano_usd": result.cost_nano_usd,
                            "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history)}, now)
         text, notes, link = split(result)

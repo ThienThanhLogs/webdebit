@@ -21,7 +21,7 @@ import json
 import os
 import re
 import stat
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .protocol import ID
@@ -38,10 +38,14 @@ CAP_ENV = "WEBDEBIT_ZALO_BOT_CAP_USD"            # trần chi phí ngày (Q4), U
 CAP_MAX = 3                                      # Q4 chốt 24/11/2026: tối đa 3 USD/ngày lúc thử; nâng cần quyết định mới
 LINK_ENV = "WEBDEBIT_ZALO_BOT_LINK_BASE"         # gốc link trang web (địa chỉ Tailscale Serve), không ghi vào repo
 API_ENV = "WEBDEBIT_ZALO_BOT_API"
+HERMES_URL_ENV = "WEBDEBIT_ZALO_BOT_HERMES_URL"      # HERMES-WEB-01: API của container hermes-web (http://<IP>:<cổng>)
+HERMES_KEY_ENV = "WEBDEBIT_ZALO_BOT_HERMES_KEY"      # API_SERVER_KEY của container đó, file môi trường trên hao
+HERMES_SOCKET_ENV = "WEBDEBIT_ZALO_BOT_HERMES_SOCKET"
 DOCS_ENV = "WEBDEBIT_ZALO_BOT_DOCS"              # gốc có docs/ và specs/ cho công cụ tra tài liệu (mặc định: bản phát hành)
 USERS_FILE = "/etc/webdebit-zalo-bot/zalo-bot.json"
 SOCKET_FILE = "/run/v7-zalo-sock/kenh.sock"
 WEB_SOCKET_FILE = "/run/v7-zalo-web/web.sock"
+HERMES_SOCKET_FILE = "/run/v7-hermes-web/so.sock"   # công cụ sổ cho container hermes-web
 STATE_DIR = "/srv/v7/zalo-bot"
 RELEASE_LINK = "/srv/v7/auto-releases/current"
 ROLES = ("admin", "user")
@@ -50,6 +54,8 @@ LOGIN = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}$")
 MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")   # phải trùng bảng giá ở budget.py
 EFFORTS = ("low", "medium", "high")   # xhigh/max chưa đo: suy nghĩ dài hơn dễ chạm MAX_TOKENS (F10)
 LINK = re.compile(r"^https://[A-Za-z0-9.-]{1,253}(:\d{1,5})?$")
+HERMES_URL = re.compile(r"^http://\d{1,3}(\.\d{1,3}){3}:\d{1,5}$")   # chỉ IP: không phân giải tên, không đi qua proxy
+HERMES_KEY = re.compile(r"^[A-Za-z0-9._~+/=-]{16,256}$")
 
 
 class ConfigError(ValueError):
@@ -77,6 +83,9 @@ class Config:
     api_base: str = "http://127.0.0.1:8780"
     docs_root: Path | None = None
     web_socket: Path | None = None
+    hermes_url: str = ""
+    hermes_key: str = field(default="", repr=False)
+    hermes_socket: Path | None = None
 
     @property
     def status_file(self) -> Path:
@@ -106,12 +115,16 @@ def from_env(env: dict[str, str] | None = None) -> Config:
     link = env.get(LINK_ENV) or ""
     if link and not LINK.fullmatch(link):
         raise ConfigError("link_base")
+    hermes_url, hermes_key = env.get(HERMES_URL_ENV) or "", env.get(HERMES_KEY_ENV) or ""
+    if bool(hermes_url) != bool(hermes_key) or (hermes_url and not (HERMES_URL.fullmatch(hermes_url) and HERMES_KEY.fullmatch(hermes_key))):
+        raise ConfigError("hermes_config")
     return Config(enabled=env.get(ENABLED_ENV) == "1", users_file=Path(env.get(USERS_ENV) or USERS_FILE),
                   socket=Path(env.get(SOCKET_ENV) or SOCKET_FILE), state_dir=Path(env.get(STATE_ENV) or STATE_DIR),
                   release_link=Path(env.get(RELEASE_ENV) or RELEASE_LINK), model=model, effort=effort, cap_usd=int(cap),
                   link_base=link, api_base=env.get(API_ENV) or "http://127.0.0.1:8780",
                   docs_root=Path(env.get(DOCS_ENV) or env.get(RELEASE_ENV) or RELEASE_LINK),
-                  web_socket=Path(env.get(WEB_SOCKET_ENV) or WEB_SOCKET_FILE))
+                  web_socket=Path(env.get(WEB_SOCKET_ENV) or WEB_SOCKET_FILE), hermes_url=hermes_url, hermes_key=hermes_key,
+                  hermes_socket=Path(env.get(HERMES_SOCKET_ENV) or HERMES_SOCKET_FILE))
 
 
 def _read(path: Path) -> object:
@@ -195,3 +208,13 @@ def web_asker(people: dict[str, User], login: str) -> User | None:
         return people[login]
     everyone = people.get(EVERYONE)
     return User("", login, everyone.role) if everyone else None
+
+
+def load_hermes_logins(path: Path) -> frozenset[str]:
+    """Login được Hermes web trả lời trên ô chat (HERMES-WEB-01, mục `hermes_web` của file danh sách): login riêng hoặc `"*"` (mọi
+    người hỏi web). Không có mục hay không có file: rỗng, mọi câu giữ bộ trả lời cũ. Sai khuôn: `ConfigError`."""
+    data = _read(path)
+    rows = data.get("hermes_web", []) if isinstance(data, dict) else []
+    if not isinstance(rows, list) or not all(isinstance(row, str) and (row == EVERYONE or LOGIN.fullmatch(row)) for row in rows):
+        raise ConfigError("hermes_web")
+    return frozenset(rows)
