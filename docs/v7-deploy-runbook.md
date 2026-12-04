@@ -2791,6 +2791,36 @@ Máy canh thêm mục "lưới an toàn": bốn phép kiểm chỉ đọc trên 
    Lệnh in các mục được chấp nhận rồi lấy mốc mới. **Sau mỗi migration hay loader đổi dữ liệu sổ hoặc Lịch sử mà không qua lệnh:** ngay sau đợt nâng chạy `--dry-run`, danh sách phải đúng phạm vi migration, rồi `--accept`. Lượt máy canh lỡ chạy trước thì có một email; chấp nhận xong lượt kế báo ổn lại.
 6. **Tắt:** xóa drop-in rồi `daemon-reload`: kiểm 3, 4 nghỉ, kiểm 1, 2 vẫn chạy. Gỡ hẳn mục: quay release. Gỡ hàm: `DROP FUNCTION sokhach.get_safety_net(jsonb), sokhach._safety_fingerprints(), sokhach._safety_events(bigint,interval);` (không gì phụ thuộc, không đụng dữ liệu); `/var/lib/v7-watchdog` xóa được.
 
+## Bộ cột phụ phí chung (COT-PHU-PHI-02) — nâng DB đang có
+
+Người dùng chốt bản C 4/12/2026: mọi sổ dùng một bộ cột phụ phí, đổi ở tên cột trên Sổ khách; máy thôi tự thêm cột
+([quyết định](decisions/cot-phu-phi-02.md), [spec](../specs/v7-cot-phu-phi-chung.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-04-v7-cot-phu-phi-chung.sql`:
+- thay `_fee_columns` (đọc `fee_type.default_position`, bỏ qua mã sổ) và `_change_fee_type` (ngừng dùng thì bỏ cột);
+- thêm `set_fee_columns(text,jsonb,jsonb)` (cấp `sokhach_app`) và `get_fee_type_overview()` (cấp `sokhach_app`, `sokhach_reader`);
+- bỏ `set_book_fee_columns`;
+- bỏ `default_position` của loại đã ngừng dùng hay loại hệ thống (bộ chung chỉ gồm loại đang dùng).
+
+Không đổi bảng, dòng phụ phí, tiền hay `version` sổ; `book_fee_column` giữ nguyên để hoàn tác. Không tăng `schema_level`. Chạy lại được.
+Sổ có bộ cột riêng khác bảy cột mặc định sẽ hiện bộ chung (chỉ đổi cách hiện; tiền loại không có cột vào cột Khác).
+
+Thứ tự với release: chạy migration rồi đổi release ngay. Release cũ trên DB mới: hộp Cài đặt cũ đổi cột lỗi, máy nhận PS ghi lỗi
+"chọn cột phụ phí" (lệnh ghi chuyến không ảnh hưởng). Release mới trên DB cũ: menu cột và trang Loại phụ phí lỗi; bảng băm hàm
+của release mới bắt DB thiếu hàm.
+
+1. **Đo chỉ đọc trước:** `default_position` đúng bảy loại đang dùng; đếm sổ có bộ `book_fee_column` khác bảy cột đó (ghi số
+   đếm vào nhật ký, không ghi tên sổ).
+2. **DB thật:** dump kèm hash ngay trước, áp với `ON_ERROR_STOP`, so dấu vân tiền trước/sau (phải trùng), checker
+   `v7_post_deploy_check.sql` với bảng băm của release mới, đối soát tổng khách trước = sau. Máy canh: `--dry-run` rồi `--accept`
+   nếu có mục (chỉ `fee_type`).
+3. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`. Sau khi API chạy lại:
+   `get_ledger` của hai sổ trả cùng `fee_columns`; mở Quản trị › Loại phụ phí thấy bảy cột; trên sổ bấm tên một cột rồi Esc
+   (không đổi).
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-04-v7-cot-phu-phi-chung.rollback.sql` (trả ba hàm cũ, bỏ hai hàm mới; mỗi sổ về bộ `book_fee_column` cũ);
+lùi DB thì lùi code cùng lúc.
+
 ## Xóa nhiều dòng và số nợ trước → sau (NUT-XOA-DONG-02) — nâng DB đang có
 
 Người dùng chốt phương án C cho việc xóa/hủy dòng ở Sổ khách (chat 3/12/2026, sửa lỗi UX trong đóng băng `DONG-BANG-01`).

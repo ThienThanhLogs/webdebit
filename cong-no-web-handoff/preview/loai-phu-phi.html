@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Loại phụ phí: danh mục dùng chung mọi sổ, bộ cột phụ phí trên sổ, lịch sử đổi. Chỉ quản lý.">
+  <title>Công nợ HTH · Loại phụ phí</title>
+  <link rel="stylesheet" href="cong-no-theme.css">
+  <link rel="stylesheet" href="nguoi-dung.css">
+  <link rel="stylesheet" href="loai-phu-phi.css">
+  <link rel="stylesheet" href="presence.css">
+  <link rel="stylesheet" href="app-nav.css">
+<link rel="stylesheet" href="hoi-dap.css">
+</head>
+<body class="nd lpp" data-presence="loai-phu-phi">
+  <div id="demo-banner" hidden role="status"></div>
+  <aside class="app-nav" data-active="loai-phu-phi"></aside>
+  <main class="page app-page">
+    <div class="page-head topbar">
+      <h1>Loại phụ phí</h1>
+      <div class="live-controls"><button id="refresh-data" class="nd-icon" type="button" aria-label="Đọc lại"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
+    </div>
+    <div class="nd-main lpp-main">
+      <div id="error" role="alert" hidden></div>
+      <section class="nd-card" aria-labelledby="cols-title">
+        <div class="nd-card-head"><h2 id="cols-title">Có cột trên sổ <span class="nd-count" id="cols-count"></span></h2></div>
+        <p class="lpp-lead">Mọi sổ dùng chung các cột này, đúng thứ tự này. Dời, ẩn hay thêm cột: bấm tên cột trên Sổ khách.</p>
+        <div id="cols"><p class="nd-empty">Đang tải…</p></div>
+      </section>
+      <section class="nd-card" aria-labelledby="other-title">
+        <div class="nd-card-head">
+          <h2 id="other-title">Cộng vào cột Khác <span class="nd-count" id="other-count"></span></h2>
+          <button type="button" class="nd-btn primary" id="add-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Thêm loại</button>
+        </div>
+        <p class="lpp-lead">Loại chưa có cột: tiền cộng vào cột Khác của sổ, bấm ô Khác thấy từng khoản.</p>
+        <div id="other"></div>
+      </section>
+      <section class="nd-card" aria-labelledby="off-title" id="off-card" hidden>
+        <div class="nd-card-head"><h2 id="off-title">Đã ngừng dùng <span class="nd-count" id="off-count"></span></h2></div>
+        <p class="lpp-lead">Không chọn được cho khoản mới; khoản đã ghi giữ nguyên.</p>
+        <div id="off"></div>
+      </section>
+      <section class="nd-card" aria-labelledby="hist-title">
+        <div class="nd-card-head"><h2 id="hist-title">Lịch sử <span class="nd-count">50 lần đổi gần nhất</span></h2></div>
+        <div id="history"></div>
+      </section>
+    </div>
+  </main>
+  <p id="flash" class="nd-toast" role="status" hidden></p>
+  <script src="cong-no-format.js"></script>
+  <script src="cong-no-net.js"></script>
+  <script src="dashboard-v7-model.js"></script>
+  <script src="viec-can-lam-table.js"></script>
+  <script src="tim-cont.js"></script>
+  <script src="app-nav.js"></script>
+  <script src="loai-phu-phi-ui.js"></script>
+  <script src="presence.js"></script>
+  <script src="hoi-dap.js"></script>
+</body>
+</html>

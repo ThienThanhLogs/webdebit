@@ -1,0 +1,35 @@
+/* COT-PHU-PHI-02: Quản trị › Loại phụ phí. Cùng khuôn trang Người dùng (nguoi-dung.css: thẻ, nút, Lịch sử, báo đáy màn); file này
+   chỉ thêm dòng loại: số thứ tự cột | tên + chữ phụ | nút. Dòng đang sửa hay đang hỏi mở ngay tại chỗ, không hộp thoại. Màu từ
+   cong-no-theme.css; đỏ chỉ khi hỏi ngừng dùng. */
+.lpp{--lpp-pill:999px;--lpp-input-radius:8px}
+.lpp-lead{margin:0;padding:10px 20px;color:var(--ink-2);font-size:14px}
+.lpp-row{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 12px 10px 20px;border-top:1px solid var(--line-soft)}
+.lpp-row .nd-acts{flex:none}
+.lpp-pos{flex:none;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:var(--lpp-pill);
+  background:var(--accent-soft);color:var(--accent-ink);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.lpp-what{flex:1;min-width:0}
+.lpp-what .name{display:flex;align-items:center;gap:8px;font-weight:600;overflow-wrap:anywhere}
+.lpp-what .sub{color:var(--ink-2);font-size:14px;overflow-wrap:anywhere}
+.lpp-row.system .name{color:var(--ink-2)}
+.lpp-tag{padding:1px 8px;border-radius:var(--lpp-pill);background:var(--warning-soft);color:var(--warning);font-size:13px;font-weight:600}
+
+/* Dòng đang sửa, đang thêm, đang hỏi ngừng dùng: ô gõ và nút một hàng, ghi chú và lỗi xuống hàng dưới. */
+.lpp-ask{flex-wrap:wrap;row-gap:8px;background:var(--zebra)}
+.lpp-ask .nd-rename{flex:1;min-width:0}
+.lpp-ask .lpp-name-input{border-radius:var(--lpp-input-radius)}
+.lpp-kind.nd-box{width:auto;min-width:150px;border-radius:var(--lpp-input-radius)}
+.lpp-ask .ask{flex:1;min-width:0;overflow-wrap:anywhere}
+.lpp-ask.danger{background:var(--critical-soft)}
+.lpp-ask.danger .ask{color:var(--critical);font-weight:600}
+/* Ngừng dùng ở dòng sửa: chữ đỏ, tách khỏi cặp Thôi / Lưu. */
+.lpp-off.nd-btn{margin-right:12px;color:var(--critical)}
+.lpp-ask-note,.lpp-error{flex-basis:100%;margin:0}
+.lpp-ask-note{color:var(--ink-2);font-size:14px}
+
+@media (max-width:760px){
+  .lpp-lead{padding:10px 14px}
+  .lpp-row{flex-wrap:wrap;padding:10px 8px 10px 14px}
+  .lpp-row .nd-acts{flex-basis:100%}
+  .lpp-row .nd-acts .nd-btn{flex:1}
+  .lpp-kind.nd-box{flex:1}
+}

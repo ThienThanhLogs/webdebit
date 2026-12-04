@@ -15,7 +15,8 @@ globalThis.AppNav = (() => {
   // Chỉ máy chủ quyết vai trò; thiếu thuộc tính là quản lý (dev, test, bản cài chưa đặt danh sách quản lý).
   const isAdmin = () => document.documentElement.dataset.role !== 'user';
   const ADMIN_PAGES = ['/viec-can-lam.html', '/may-chay.html', '/doi-xe.html', '/doi-xe-bang-ke.html', '/thong-tin-cty.html',
-    '/nhat-ky-cong-viec.html', '/theo-doi-viec.html', '/nguoi-dung.html', '/thu-chi.html', '/doi-no.html', '/sheet-trip-queue.html', '/khach.html'];
+    '/nhat-ky-cong-viec.html', '/theo-doi-viec.html', '/nguoi-dung.html', '/thu-chi.html', '/doi-no.html', '/sheet-trip-queue.html', '/khach.html',
+    '/loai-phu-phi.html'];
   // Bánh răng (25/11/2026, nét theo bộ Lucide, giấy phép ISC): hình mặt trời cũ khó nhận ra là Quản trị.
   const ICON_QUAN_TRI = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle>';
   // QUYEN-02 (20/11/2026): năm trang làm sổ cho mọi người; quản lý có thêm một mục Quản trị (vào thẳng Việc cần làm, mang số
@@ -34,6 +35,7 @@ globalThis.AppNav = (() => {
     ['theo-doi', '/theo-doi-viec.html', 'Theo dõi việc'],   // THEO-DOI-01: việc sắp làm, đang làm, cần sếp quyết
     ['nhat-ky', '/nhat-ky-cong-viec.html', 'Nhật ký'], ['nguoi-dung', '/nguoi-dung.html', 'Người dùng'],
     ['khach', '/khach.html', 'Khách'],   // KHACH-WEB-01: tạo sổ, gán tên chủ hàng booking
+    ['loai-phu-phi', '/loai-phu-phi.html', 'Loại phụ phí'],   // COT-PHU-PHI-02: danh mục phụ phí, lịch sử bộ cột chung
   ];
   const UNDER_ADMIN = new Set(ADMIN_TABS.map(([id]) => id));   // trang ẩn (Đòi nợ, Chuyến từ Sheet) không sáng mục nào
   const ledgerHref = id => `/so-khach-v7-live.html?customer=${encodeURIComponent(id)}`;

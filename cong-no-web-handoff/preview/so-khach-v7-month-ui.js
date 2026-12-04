@@ -211,7 +211,9 @@
     // (bảng chi tiết có cột riêng của nó). Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
     const feeToggle = detailed || !ctx.feeEmpty ? ''
       : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}">${ctx.feeShowAll ? `Ẩn ${ctx.feeEmpty} cột phí trống` : `Hiện ${ctx.feeEmpty} cột phí trống`}</button>`;
-    const toolbar = `<div class="trip-toolbar">${heading}${feeToggle}${ctx.detailTools(data, key)}<div class="trip-tools"></div></div>`;
+    // COT-PHU-PHI-02: "+ Cột phí" thêm cột ở mọi sổ (so-khach-v7-cot-phi-ui.js); bảng chi tiết không có cột riêng.
+    const feeAdd = detailed ? '' : ctx.feeColumnAdd?.() ?? '';
+    const toolbar = `<div class="trip-toolbar">${heading}${feeToggle}${feeAdd}${ctx.detailTools(data, key)}<div class="trip-tools"></div></div>`;
     const body = `${payBlock}<tr class="month-body"><td class="trip-side" colspan="${columns.trip()}">`
       + (detailed ? ctx.detailTable(data, key) : `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`
       + `<tbody>${tripRows}</tbody></table>`) + '</td></tr>';

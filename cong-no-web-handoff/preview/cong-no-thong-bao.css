@@ -18,6 +18,13 @@
 .cn-toast-close:hover{background:#16324f14;color:#1a1a19}
 .cn-toast-close:focus-visible{outline:2px solid #2a78d6;outline-offset:1px}
 .cn-toast-close svg{width:18px;height:18px}
+/* COT-PHU-PHI-02: nút việc (Hoàn tác) đứng trước nút ×, kiểu nút phụ của sổ. */
+.cn-toast-host{--cn-act:#1f5fa8;--cn-act-line:#9db9dc;--cn-act-hover:#eef4fb;--cn-act-radius:6px}
+.cn-toast-action{flex:none;align-self:center;min-height:34px;margin:-6px 0 -6px 4px;padding:0 14px;border:1px solid var(--cn-act-line);
+  border-radius:var(--cn-act-radius);background:#fff;color:var(--cn-act);font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+.cn-toast-action[hidden]{display:none}
+.cn-toast-action:hover{background:var(--cn-act-hover)}
+.cn-toast-action:focus-visible{outline:2px solid var(--cn-act);outline-offset:1px}
 /* Thanh đếm mỏng ở đáy: chỉ thông báo tự tắt mới có; rê chuột thì dừng cùng lúc với đồng hồ của JS. */
 .cn-toast-timer{display:none;position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ok);opacity:.55;transform-origin:left}
 .cn-toast.is-ok .cn-toast-timer{display:block}

@@ -224,7 +224,7 @@ CASES = [
     case("7.26", "BEHAVIOR", "Shipper survives paste, review and edits in the ledger reader", check="shipper_write_sync", functions=("paste_trips", "edit_trip_info", "review_trip")),
     case("7.27", "BEHAVIOR", "Typed fee intent lands on the effective fee after a price revision", check="fee_intent_after_price", functions=("adjust_trip", "edit_trip_price")),
     case("PRB.01", "BEHAVIOR", "PR-B fee commands atomic batch, signs, locks, legacy delta and cache", check="fee_commands", functions=("add_trip_fees", "set_trip_fee_type", "replace_trip_fee", "void_trip_fee")),
-    case("PRB.02", "BEHAVIOR", "PR-B catalog audit, columns, idempotency and grants", check="fee_catalog", functions=("add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active", "set_book_fee_columns", "get_fee_types")),
+    case("PRB.02", "BEHAVIOR", "PR-B catalog audit, columns, idempotency and grants", check="fee_catalog", functions=("add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active", "set_fee_columns", "get_fee_types", "get_fee_type_overview")),
     case("BANG-GIA.01", "BEHAVIOR", "Price table by effective date: lookup, save guards, batch apply, source, migration",
          check="price_table", functions=("save_price_table", "preview_price_table", "apply_price_table", "get_price_table", "get_price_status")),
     case("DA-THU.01", "BEHAVIOR", "Month totals like the Sheet: received by receipt date, cumulative not rewritten", check="da_thu",
@@ -475,11 +475,15 @@ def check_migration(pg: Pg) -> None:
                      "2026-11-23-v7-so-gon.sql", "2026-11-24-v7-doi-xe-sau-khoa.sql", "2026-11-24-v7-khach-web.sql",
                      "2026-11-25-v7-thang-hien-tai.sql", "2026-11-28-v7-tim-cont-khach-thang.sql",
                      "2026-11-28-v7-khach-thang-so-thang.sql", "2026-11-30-v7-gom-no-chuyen.sql", "2026-11-30-v7-vat-so.sql", "2026-11-30-v7-vat-so-goc.sql", "2026-12-01-v7-so-doc-nhanh.sql",
-                     "2026-12-01-v7-dau-theo-so.sql", "2026-12-03-v7-xoa-nhieu-dong.sql"):
+                     "2026-12-01-v7-dau-theo-so.sql", "2026-12-03-v7-xoa-nhieu-dong.sql", "2026-12-04-v7-cot-phu-phi-chung.sql"):
         source = (ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8")
         copy.sql(source)
         copy.sql(source)
-    # COT-PHU-PHI-01: mọi sổ có đúng bảy cột mặc định theo thứ tự chứng từ.
+    # COT-PHU-PHI-02: mọi sổ đọc cùng bộ cột chung, đúng bảy cột mặc định theo thứ tự chứng từ.
+    require(copy.value("SELECT count(*) FROM sokhach.customer c WHERE (SELECT string_agg(f.name,',' ORDER BY (x->>'position')::int) "
+                       "FROM jsonb_array_elements(sokhach._fee_columns(c.id)) x JOIN sokhach.fee_type f ON f.id=(x->>'fee_type_id')::bigint)"
+                       " IS DISTINCT FROM 'Lưu bãi,Ghép,Điện,Neo,Health + KĐ,Phí hủy,Sửa bill'") == "0", "shared fee columns")
+    # COT-PHU-PHI-01: book_fee_column (thôi đọc từ COT-PHU-PHI-02, giữ để hoàn tác) vẫn đúng bảy cột mặc định.
     require(copy.value("SELECT count(*) FROM sokhach.customer c WHERE (SELECT string_agg(f.name,',' ORDER BY b.position) "
                        "FROM sokhach.book_fee_column b JOIN sokhach.fee_type f ON f.id=b.fee_type_id WHERE b.customer_id=c.id)"
                        " IS DISTINCT FROM 'Lưu bãi,Ghép,Điện,Neo,Health + KĐ,Phí hủy,Sửa bill'") == "0", "default fee columns")
@@ -534,6 +538,14 @@ def check_migration(pg: Pg) -> None:
               "to_regprocedure('sokhach.preview_delete_rows(bigint,bigint,text,jsonb)') IS NULL",
               "xoa-nhieu-dong rollback left objects")
     copy.sql(xoa_nhieu_dong)
+    # COT-PHU-PHI-02: rollback trả lệnh đổi cột theo sổ và bỏ hai hàm mới, rồi nâng lại; catalog so ở dưới.
+    cot_chung = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-04-v7-cot-phu-phi-chung.sql").read_text(encoding="utf-8")
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-04-v7-cot-phu-phi-chung.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("to_regprocedure('sokhach.set_fee_columns(text,jsonb,jsonb)') IS NULL AND "
+              "to_regprocedure('sokhach.get_fee_type_overview()') IS NULL AND "
+              "to_regprocedure('sokhach.set_book_fee_columns(bigint,bigint,text,jsonb)') IS NOT NULL",
+              "cot-phu-phi-chung rollback left objects")
+    copy.sql(cot_chung)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này

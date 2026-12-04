@@ -286,22 +286,3 @@ def auto_ps(ps: dict[str, Any]) -> list[dict[str, Any]]:
         return not notes - Counter(x.get("note") for x in row.get("after") or [] if x.get("note"))
     rows = list(ps.get("ready") or []) + [row for row in ps.get("review") or [] if row.get("status") == "MONTH_LOCKED"]
     return [row for row in rows if keeps_notes(row)]
-
-
-def best_columns(ledger: dict, fee_types: list[dict], top_n: int = 3) -> list[int] | None:
-    """Own columns after a machine split (MAY-PS-01): the book's largest typed fees get a column if they lack one.
-
-    No column limit since COT-PHU-PHI-01, so existing columns are never replaced or reordered. None when nothing changes.
-    """
-    typed = {t["id"] for t in fee_types if t.get("active") and not t.get("system_key")}
-    money: Counter = Counter()
-    rows = [t for t in ledger.get("trips") or [] if not t.get("deleted") and t.get("status") != "rejected"]
-    rows += [r for r in ledger.get("legacy_rows") or [] if r.get("kind") == "trip" and not (r.get("current") or {}).get("deleted")]
-    for row in rows:
-        for fee in row.get("fee_lines") or []:
-            if fee.get("fee_type_id") in typed:
-                money[fee["fee_type_id"]] += abs(int(fee["amount_vnd"]))
-    top = sorted(money, key=lambda type_id: (-money[type_id], type_id))[:top_n]
-    current = [c["fee_type_id"] for c in sorted(ledger.get("fee_columns") or [], key=lambda c: c.get("position") or 0)]
-    columns = current + [type_id for type_id in top if type_id not in current]
-    return None if columns == current else columns

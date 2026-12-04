@@ -653,9 +653,9 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   assert.match(newMonth.innerHTML, /class="customer-switch"[^>]*popovertarget="customer-picker"/);
   assert.match(newMonth.innerHTML, /<details class="page-more">.*class="history-toggle"/);
   assert.match(newMonth.innerHTML, /<button type="button" role="tab" class="page-tab" id="tab-so" data-the="so" aria-controls="the-so" aria-selected="true" tabindex="0">Sổ<\/button>/);
-  // SO-GON-06: một thanh việc — việc cần làm, chỗ cho giờ Sheet và Làm mới. Sửa đổi 4/12/2026: cài đặt sổ là ba nút hình (phụ
-  // phí, bảng giá, VAT ghi trạng thái ở tên đọc); trên trình duyệt chúng dời lên thanh chuyến (test-so-khach-v7-chu-browser.js).
-  assert.match(newMonth.innerHTML, /<div id="the-so" class="tab-pane" role="tabpanel" aria-labelledby="tab-so"><div class="book-bar"><div class="book-tasks">(?:(?!<\/div>).)*<\/div><div class="live-slot"><\/div><div class="book-tools" role="group" aria-label="Cài đặt sổ"><button class="fee-settings-open" aria-haspopup="dialog" aria-label="Cài đặt phụ phí" title="Cài đặt phụ phí"><svg[^>]*>(?:(?!<\/button>).)*<\/svg><\/button><button class="price-table-open" aria-haspopup="dialog" aria-label="Bảng giá" title="Bảng giá"><svg[^>]*>(?:(?!<\/button>).)*<\/svg><\/button><button class="vat-settings-open" aria-haspopup="dialog" aria-label="VAT 8%: Không" title="VAT 8%: Không">VAT<\/button><\/div><\/div>/s);
+  // SO-GON-06: một thanh việc — việc cần làm, chỗ cho giờ Sheet và Làm mới. Sửa đổi 4/12/2026: cài đặt sổ là nút hình (bảng
+  // giá, VAT ghi trạng thái ở tên đọc; COT-PHU-PHI-02 bỏ nút phụ phí); trên trình duyệt chúng dời lên thanh chuyến (test-so-khach-v7-chu-browser.js).
+  assert.match(newMonth.innerHTML, /<div id="the-so" class="tab-pane" role="tabpanel" aria-labelledby="tab-so"><div class="book-bar"><div class="book-tasks">(?:(?!<\/div>).)*<\/div><div class="live-slot"><\/div><div class="book-tools" role="group" aria-label="Cài đặt sổ"><button class="price-table-open" aria-haspopup="dialog" aria-label="Bảng giá" title="Bảng giá"><svg[^>]*>(?:(?!<\/button>).)*<\/svg><\/button><button class="vat-settings-open" aria-haspopup="dialog" aria-label="VAT 8%: Không" title="VAT 8%: Không">VAT<\/button><\/div><\/div>/s);
   assert.doesNotMatch(newMonth.innerHTML, /book-settings|settings-menu|Cài đặt ▾/);
   assert.doesNotMatch(newMonth.innerHTML, /receipt-amount|receipt-date|pay-entry|Ghi phiếu mới/);
   const block = (root, key) => root.innerHTML.match(new RegExp(`<section id="thang-${key}">.*?</section>`, 's'))[0];

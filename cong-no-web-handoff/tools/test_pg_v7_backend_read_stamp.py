@@ -145,7 +145,11 @@ def check_ledger_stamp(pg: Pg) -> None:
     pid = json.loads(ledger(a))["receipts"][0]["pid"]
     on_a("void receipt", "void_receipt", pid, "nhập nhầm", key="ls-void")
     on_a("vat", "set_customer_vat", month, "price", True, key="ls-vat")   # sổ đã có phụ phí gõ tay
-    on_a("fee columns", "set_book_fee_columns", json.dumps([fee]), key="ls-cols")
+    # COT-PHU-PHI-02: bộ cột chung đổi fee_columns của mọi sổ; trả bộ cũ cho các case sau.
+    shared = [x["fee_type_id"] for x in call(pg, "get_ledger", a)["fee_columns"]]
+    step("fee columns", lambda: call(pg, "set_fee_columns", "ls-cols", json.dumps(shared), json.dumps(shared + [fee])), moved=books)
+    step("fee columns back", lambda: call(pg, "set_fee_columns", "ls-cols-back", json.dumps(shared + [fee]), json.dumps(shared)),
+         moved=books)
     legacy = step("legacy row", lambda: _legacy_row(pg, a), moved=(a,), still=(b, c))
     on_a("legacy edit", "edit_legacy_trip", legacy, "destination", "FAKE-LS-X", key="ls-legacy")
     # Cấn trừ đổi cả hai sổ; tên sổ đối tác hiện trên sổ kia. Sổ nguồn phải có tiền thừa trước.

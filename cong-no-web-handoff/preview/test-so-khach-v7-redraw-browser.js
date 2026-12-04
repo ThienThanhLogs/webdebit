@@ -75,7 +75,8 @@ function lateData(name, pattern, prepare, arrived) {
   }));
 }
 
-lateData('Danh mục phụ phí', /\/api\/v7\/fee-types/, world => { world.feeColumns = [1]; }, '.ledger-head th:text-is("Neo")');
+// COT-PHU-PHI-02: tên cột phí là nút mở menu cột, nên tìm chữ ở nút.
+lateData('Danh mục phụ phí', /\/api\/v7\/fee-types/, world => { world.feeColumns = [1]; }, '.ledger-head th.fee-h .fee-col-menu:text-is("Neo")');
 lateData('Trạng thái bảng giá', /\/api\/v7\/price-table\/status/, world => {
   world.priceStatus = { customer_id: 1, version: 1, has_table: true, ready_count: 0, ready_total_vnd: '0', ready_months: [], reapply_count: 0,
     trips: [{ trip_id: 11, ready: false, differs: true, from_table: false, unit_price_vnd: '50000000', lookup: { unit_price_vnd: '40000000', tier: 'tt' } }] };

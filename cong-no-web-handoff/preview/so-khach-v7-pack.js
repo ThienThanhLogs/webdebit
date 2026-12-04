@@ -410,7 +410,9 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
  * Loại theo câu: "Đã …" không kèm lưu ý → xong, tự tắt sau 5–12 giây theo độ dài (rê chuột hoặc tab vào thì dừng đếm);
  * "Đã …" kèm lưu ý (chưa, không tải được, trùng, chờ kiểm…) → cần xem; câu "Không … được", "Chưa rõ …" → lỗi; câu khác
  * (bị chặn, sổ vừa đổi) → cần xem. Cần xem và lỗi giữ tới khi bấm × hoặc Esc. Không lấy tiêu điểm khi hiện để không cắt ngang ô đang gõ.
- * Chữ nằm ở .live-notice (giữ tên cũ cho test và trình đọc màn hình); tắt chỉ ẩn, chữ còn tới lần báo sau. */
+ * Chữ nằm ở .live-notice (giữ tên cũ cho test và trình đọc màn hình); tắt chỉ ẩn, chữ còn tới lần báo sau.
+ * COT-PHU-PHI-02 (4/12/2026): show(text, { action: { label, run }, onHide }) thêm một nút việc (Hoàn tác) trước nút ×; bấm nút
+ * thì tắt rồi chạy run. onHide chạy một lần khi thông báo này tắt (hết giờ, ×, Esc, nút việc, hay bị câu khác thay). */
 (() => {
   'use strict';
   const ERROR = /^(Không|Chưa rõ|Lỗi)|không (lưu|tải|ghi|duyệt|đọc|giữ|đính|tách)[^.]* được|không hợp lệ/i;
@@ -422,7 +424,7 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
     error: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
   };
   const svg = paths => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-  let host = null, box = null, timer = 0, left = 0, started = 0, paused = false;
+  let host = null, box = null, timer = 0, left = 0, started = 0, paused = false, action = null, onHide = null;
 
   function build() {
     if (host || typeof document.createElement !== 'function' || !document.body) return host;
@@ -431,11 +433,13 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
     host.setAttribute('aria-live', 'polite');
     host.hidden = true;
     host.innerHTML = '<div class="cn-toast" role="status"><span class="cn-toast-icon"></span><p class="cn-toast-text live-notice"></p>'
+      + '<button type="button" class="cn-toast-action" hidden></button>'
       + `<button type="button" class="cn-toast-close" aria-label="Đóng thông báo" title="Đóng">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button>`
       + '<span class="cn-toast-timer" aria-hidden="true"></span></div>';
     document.body.append(host);
     box = host.firstElementChild;
     box.querySelector('.cn-toast-close').addEventListener('click', hide);
+    box.querySelector('.cn-toast-action').addEventListener('click', () => { const run = action; hide(); run?.(); });
     box.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); hide(); } });
     box.addEventListener('mouseenter', pause);
     box.addEventListener('mouseleave', resume);
@@ -469,6 +473,12 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
     const kind = options.kind || kindOf(value);
     clearTimeout(timer);
     left = 0; paused = false;
+    ended();
+    action = typeof options.action?.run === 'function' ? options.action.run : null;
+    onHide = typeof options.onHide === 'function' ? options.onHide : null;
+    const button = box.querySelector('.cn-toast-action');
+    button.hidden = !action;
+    button.textContent = action ? String(options.action.label ?? 'Hoàn tác') : '';
     box.className = `cn-toast is-${kind}`;
     box.setAttribute('role', kind === 'error' ? 'alert' : 'status');
     box.querySelector('.cn-toast-icon').innerHTML = svg(ICONS[kind]);
@@ -479,15 +489,23 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
     void box.offsetWidth;
     box.classList.add('entering');
     if (kind === 'ok') {
-      const ms = Math.min(12000, Math.max(5000, 3000 + value.length * 60));
+      // Có nút việc thì để lâu hơn (ít nhất 10 giây) cho người kịp bấm Hoàn tác.
+      const ms = Math.min(12000, Math.max(action ? 10000 : 5000, 3000 + value.length * 60));
       box.style.setProperty('--cn-toast-ms', `${ms}ms`);
       count(ms);
     }
+  }
+  // Báo cho người gọi của thông báo đang hiện (một lần) rằng nó đã tắt hoặc bị thay.
+  function ended() {
+    const done = onHide;
+    onHide = null; action = null;
+    done?.();
   }
   function hide() {
     clearTimeout(timer);
     left = 0; paused = false;
     if (host) host.hidden = true;
+    ended();
   }
   window.CongNoThongBao = { show, hide, kindOf };
 })();
@@ -703,7 +721,8 @@ globalThis.AppNav = (() => {
   // Chỉ máy chủ quyết vai trò; thiếu thuộc tính là quản lý (dev, test, bản cài chưa đặt danh sách quản lý).
   const isAdmin = () => document.documentElement.dataset.role !== 'user';
   const ADMIN_PAGES = ['/viec-can-lam.html', '/may-chay.html', '/doi-xe.html', '/doi-xe-bang-ke.html', '/thong-tin-cty.html',
-    '/nhat-ky-cong-viec.html', '/theo-doi-viec.html', '/nguoi-dung.html', '/thu-chi.html', '/doi-no.html', '/sheet-trip-queue.html', '/khach.html'];
+    '/nhat-ky-cong-viec.html', '/theo-doi-viec.html', '/nguoi-dung.html', '/thu-chi.html', '/doi-no.html', '/sheet-trip-queue.html', '/khach.html',
+    '/loai-phu-phi.html'];
   // Bánh răng (25/11/2026, nét theo bộ Lucide, giấy phép ISC): hình mặt trời cũ khó nhận ra là Quản trị.
   const ICON_QUAN_TRI = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle>';
   // QUYEN-02 (20/11/2026): năm trang làm sổ cho mọi người; quản lý có thêm một mục Quản trị (vào thẳng Việc cần làm, mang số
@@ -722,6 +741,7 @@ globalThis.AppNav = (() => {
     ['theo-doi', '/theo-doi-viec.html', 'Theo dõi việc'],   // THEO-DOI-01: việc sắp làm, đang làm, cần sếp quyết
     ['nhat-ky', '/nhat-ky-cong-viec.html', 'Nhật ký'], ['nguoi-dung', '/nguoi-dung.html', 'Người dùng'],
     ['khach', '/khach.html', 'Khách'],   // KHACH-WEB-01: tạo sổ, gán tên chủ hàng booking
+    ['loai-phu-phi', '/loai-phu-phi.html', 'Loại phụ phí'],   // COT-PHU-PHI-02: danh mục phụ phí, lịch sử bộ cột chung
   ];
   const UNDER_ADMIN = new Set(ADMIN_TABS.map(([id]) => id));   // trang ẩn (Đòi nợ, Chuyến từ Sheet) không sáng mục nào
   const ledgerHref = id => `/so-khach-v7-live.html?customer=${encodeURIComponent(id)}`;
@@ -2448,18 +2468,19 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
     legacyDelete: ['/api/v7/legacy/delete', ['legacy_row_id']],
     // NUT-XOA-DONG-02: xóa nhiều dòng (chuyến, dòng sổ gốc, điều chỉnh cả tháng) trong một lệnh, tất cả hoặc không dòng nào.
     rowsDelete: ['/api/v7/rows/delete', ['rows']],
-    // PHU-PHI-01: khoản phụ phí theo chuyến ({trip_id}) hoặc dòng sổ gốc ({legacy_row_id}); cột riêng của sổ.
+    // PHU-PHI-01: khoản phụ phí theo chuyến ({trip_id}) hoặc dòng sổ gốc ({legacy_row_id}).
     feeAdd: ['/api/v7/trips/fees/add', ['targets', 'fee_type_id', 'amount_vnd', 'note']],
     feeSet: ['/api/v7/trips/fees/set', ['target', 'fee_type_id', 'amount_vnd']],
     feeReplace: ['/api/v7/trips/fees/replace', ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note']],
     feeVoid: ['/api/v7/trips/fees/void', ['fee_line_id']],
-    feeColumns: ['/api/v7/books/fee-columns', ['fee_type_ids']],
     bookVat: ['/api/v7/books/vat', ['month', 'base', 'confirm_typed']],   // VAT-SO-01/02
   };
-  // Danh mục loại phụ phí dùng chung mọi sổ: không gắn khách, không version sổ.
+  // Danh mục loại phụ phí và bộ cột phụ phí dùng chung mọi sổ: không gắn khách, không version sổ. Bộ cột (COT-PHU-PHI-02) mang
+  // bộ người gửi đang thấy; máy chủ có bộ khác thì từ chối FEE_COLUMNS_CHANGED.
   const catalogRoutes = {
     feeTypeAdd: ['/api/v7/fee-types', ['name', 'kind']],
     feeTypeUpdate: ['/api/v7/fee-types/update', ['command', 'fee_type_id', 'name', 'kind', 'active']],
+    feeColumns: ['/api/v7/fee-columns', ['expected_fee_type_ids', 'fee_type_ids']],
   };
   // Cấn trừ hai sổ (CT-2SO): một lệnh ghi cả hai sổ, cần version của cả hai. 'target' = sổ đang mở là sổ nhận.
   const offsetRoutes = {
@@ -3220,12 +3241,12 @@ const SoKhachV7Ctx = (() => {
   'use strict';
   const FIELDS = {
     // Lõi: dữ liệu và hàm dùng chung.
-    root: ['core', 'giá trị', 'act ask contact copy debit detail edit entry fee history loc month offset overview pay phone presence price ps receipts sheet split tabs trips vat', 'phần tử #app chứa cả sổ'],
-    model: ['core', 'giá trị', 'act ask debit edit entry fee history month offset overview price ps receipts sheet split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
-    api: ['core', 'giá trị', 'ask contact debit edit entry fee history images offset overview price ps receipts sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
+    root: ['core', 'giá trị', 'act ask cols contact copy debit detail edit entry fee history loc month offset overview pay phone presence price ps receipts sheet split tabs trips vat', 'phần tử #app chứa cả sổ'],
+    model: ['core', 'giá trị', 'act ask cols debit edit entry fee history month offset overview price ps receipts sheet split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
+    api: ['core', 'giá trị', 'ask cols contact debit edit entry fee history images offset overview price ps receipts sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'contact debit edit entry offset presence price split tabs', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'contact debit entry images offset presence price ps receipts sheet split tabs', 'mã khách của sổ đang mở'],
-    escape: ['core', 'hàm', 'act ask contact debit detail edit entry fee history images month offset overview pay phone price ps receipts sheet split tabs trips vat', 'thoát HTML (CongNoFormat.esc)'],
+    escape: ['core', 'hàm', 'act ask cols contact debit detail edit entry fee history images month offset overview pay phone price ps receipts sheet split tabs trips vat', 'thoát HTML (CongNoFormat.esc)'],
     fmt: ['core', 'hàm', 'ask detail edit entry history month pay price trips', 'chuỗi VND nguyên → "1.234.567"; trống → "–"'],
     cell: ['core', 'hàm', 'pay trips', 'ô <td> chữ đã thoát'],
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
@@ -3234,7 +3255,7 @@ const SoKhachV7Ctx = (() => {
     dateText: ['core', 'hàm', 'ask contact edit entry fee history images month offset pay price ps sheet split trips', 'yyyy-mm-dd → dd/mm/yyyy'],
     sheetDay: ['core', 'hàm', 'trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
     dateInput: ['core', 'hàm', 'edit offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
-    monthKey: ['core', 'hàm', 'ask contact edit entry fee history loc month overview pay price ps receipts sheet', 'ngày/tháng → "yyyy-mm"'],
+    monthKey: ['core', 'hàm', 'ask cols contact edit entry fee history loc month overview pay price ps receipts sheet', 'ngày/tháng → "yyyy-mm"'],
     monthLabel: ['core', 'hàm', 'ask contact debit edit entry history month overview pay price ps sheet split vat', '"yyyy-mm" → "7/2026"'],
     liveOpenMonth: ['core', 'giá trị', 'edit entry month overview', 'tháng hiện tại theo đồng hồ máy (giờ VN), khi server chưa trả today_month'],
     methods: ['core', 'giá trị', 'edit entry split', 'các hình thức thu'],
@@ -3245,22 +3266,22 @@ const SoKhachV7Ctx = (() => {
     resolvableSheetFields: ['core', 'giá trị', 'sheet', 'cột lệch Sheet được lấy theo Sheet'],
     moneyText: ['core', 'hàm', 'edit entry', 'chữ gõ vào → chuỗi VND nguyên (qua model)'],
     referenceFields: ['core', 'hàm', 'entry offset', 'ô Tham chiếu của khung Ghi phiếu thu → { reference }'],
-    showNotice: ['core', 'hàm', 'act ask copy edit entry fee images month offset price ps receipts sheet split', 'băng thông báo trên sổ'],
+    showNotice: ['core', 'hàm', 'act ask cols copy edit entry fee images month offset price ps receipts sheet split', 'băng thông báo trên sổ'],
     renderSnapshot: ['core', 'hàm', 'ps receipts sheet', 'vẽ cả sổ từ một bản GET'],
     redraw: ['core', 'hàm', 'detail edit fee images loc month pay price', 'vẽ lại từ bản đang có (không tải lại)'],
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
     submit: ['core', 'hàm', 'ask edit entry fee images ps sheet vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit month price trips', 'khung cột hiện tại: count, trip, feeStart, unitPrice, tags, all, shipper, shipperCell'],
-    feeTypeName: ['core', 'hàm', 'contact edit fee history ps trips', 'mã loại phụ phí → tên'],
-    feeTypes: ['core+fee', 'đọc/ghi', 'debit edit fee', 'danh mục loại phụ phí (fee nạp)'],
-    feeColumnIds: ['core', 'đọc', 'contact debit fee', 'loại phụ phí có cột riêng của sổ, theo bản GET đang vẽ'],
-    shownFeeIds: ['core', 'đọc', 'fee month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
+    feeTypeName: ['core', 'hàm', 'cols contact edit fee history ps trips', 'mã loại phụ phí → tên'],
+    feeTypes: ['core+fee', 'đọc/ghi', 'cols debit edit fee', 'danh mục loại phụ phí (fee nạp)'],
+    feeColumnIds: ['core', 'đọc', 'cols contact debit fee', 'bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02), theo bản GET đang vẽ'],
+    shownFeeIds: ['core', 'đọc', 'cols fee month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
     feeEmpty: ['core', 'đọc', 'month', 'số cột riêng trống cả tháng đang xem (SO-GON-07)'],
     feeShowAll: ['core', 'đọc', 'month', 'đang hiện cả cột phí trống: tháng mở, hoặc đã bấm nút (SO-GON-07 sửa đổi 25/11/2026)'],
     toggleFeeColumns: ['core', 'hàm', 'month', 'đổi tạm hiện/ẩn cột phí trống của tháng đang xem rồi vẽ lại (SO-GON-07)'],
-    snapshot: ['core', 'đọc', 'ask contact debit edit entry fee history images month offset overview price ps receipts sheet split trips vat', 'bản GET đang vẽ'],
+    snapshot: ['core', 'đọc', 'ask cols contact debit edit entry fee history images month offset overview price ps receipts sheet split trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
-    busyChecks: ['core', 'danh sách', 'act ask core debit entry fee images price split', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
+    busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images price split', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     // Phần vẽ vùng màn hình.
     pageHead: ['tabs', 'hàm', 'core', 'phần trái đầu trang khách: Sổ khách / tên khách ▾, thanh bốn thẻ (TRANG-KHACH-01)'],
     tabPanes: ['tabs', 'hàm', 'core', 'khung các thẻ ngoài thẻ Sổ (Tình hình, Trao đổi, Hồ sơ)'],
@@ -3280,7 +3301,7 @@ const SoKhachV7Ctx = (() => {
     conflictsAfterRender: ['trips', 'hàm', 'core', 'tô KHÁC + nút Xem trên dòng lệch Sheet sau khi vẽ'],
     payRows: ['pay', 'hàm', 'month', 'các hàng của danh sách phiếu thu một tháng'],
     monthSections: ['month', 'hàm', 'core', 'các bảng tháng và thanh chip tháng'],
-    shownMonthKey: ['month', 'hàm', 'core', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
+    shownMonthKey: ['month', 'hàm', 'cols core', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
     shownMonthOpen: ['month', 'hàm', 'core', 'tháng sẽ vẽ có sửa được không: tháng mở hiện đủ cột phí (SO-GON-07 sửa đổi 25/11/2026)'],
     monthsAfterRender: ['month', 'hàm', 'core', 'cuộn tới tháng của ?month= và tô chip tháng đang xem sau khi vẽ'],
     showMonth: ['month', 'hàm', 'edit entry overview ps receipts sheet', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
@@ -3320,6 +3341,8 @@ const SoKhachV7Ctx = (() => {
     removedAfterRender: ['sheet', 'móc', 'core', 'báo dòng Sheet không còn, sau khi vẽ'],
     roadChoicesAfterRender: ['sheet', 'móc', 'core', 'chuyến bộ chờ chọn sổ (WEB-CHINH-01): dải và khung chọn sổ, sau khi vẽ'],
     feeAfterRender: ['fee', 'móc', 'core', 'khôi phục khung phụ phí sau khi vẽ'],
+    colsAfterRender: ['cols', 'móc', 'core', 'cột phí vừa đổi sáng lại và menu cột bám lại nút của nó sau khi vẽ (COT-PHU-PHI-02)'],
+    feeColumnAdd: ['cols', 'móc', 'month', 'nút "+ Cột phí" trên thanh bảng chuyến: thêm cột phụ phí ở mọi sổ (COT-PHU-PHI-02)'],
     rowActAfterRender: ['act', 'móc', 'ask core', 'tích lại dòng đã chọn còn trên màn và vẽ thanh việc làm sau khi vẽ'],
     rowPicksChanged: ['fee', 'móc', 'act', 'vừa đổi dòng tích: khung thêm phụ phí nhiều chuyến vẽ lại'],
     presenceStale: ['presence', 'móc', 'core', 'thêm tên người cùng mở sổ vào câu "Sổ vừa thay đổi"'],
@@ -3348,6 +3371,7 @@ const SoKhachV7Ctx = (() => {
     ['act', 'so-khach-v7-row-act-ui.js', []],
     ['edit', 'so-khach-v7-edit-ui.js', ['reviewReasonText', 'todayIso', 'openOffsetReceipt']],
     ['fee', 'so-khach-v7-fee-ui.js', []],
+    ['cols', 'so-khach-v7-cot-phi-ui.js', []],
     ['copy', 'so-khach-v7-copy-ui.js', []],
     ['presence', 'so-khach-v7-presence-ui.js', []],
     ['images', 'so-khach-v7-images-ui.js', []],
@@ -5627,7 +5651,8 @@ globalThis.LichSuCau = (() => {
 ;
 /* Sổ khách V7 bản live — Phụ phí nhiều loại (PHU-PHI-01, specs/v7-phu-phi-nhieu-loai.md), theo mockup
  * preview/mockups/phu-phi-nhieu-loai đã duyệt 29/10/2026: ô cột riêng gõ số, khung Chi tiết phụ phí, thêm một khoản
- * cho nhiều chuyến, Cài đặt loại phụ phí. Nạp trước so-khach-v7-ui.js, dùng chung phạm vi initLive qua ctx (hợp đồng: so-khach-v7-ctx.js).
+ * cho nhiều chuyến. COT-PHU-PHI-02 (4/12/2026) bỏ hộp Cài đặt loại phụ phí: đổi cột ở tiêu đề cột (so-khach-v7-cot-phi-ui.js),
+ * danh mục ở Quản trị › Loại phụ phí. Nạp trước so-khach-v7-ui.js, dùng chung phạm vi initLive qua ctx (hợp đồng: so-khach-v7-ctx.js).
  * Mọi số tiền lấy từ server; model chỉ cộng các khoản để hiện và tính trước Thành tiền khi hỏi lại. */
 (window.SoKhachV7LiveParts ??= {}).fee = ctx => {
   'use strict';
@@ -5638,12 +5663,10 @@ globalThis.LichSuCau = (() => {
   const selected = () => ctx.rowPicks({ fee: true });
   let drawer = null;                   // { target } | { batch: true }
   let drawerError = '';
-  let settingsError = '';
   let editingLine = null;              // id khoản đang sửa số trong khung
-  let renaming = null;                 // id loại đang đổi tên trong cài đặt
 
   let typesError = '';
-  // Khung, hộp hỏi và cài đặt nằm ngoài #app (sổ vẽ lại #app mỗi lần đọc); trang thử không có DOM thật thì dùng vỏ rỗng.
+  // Khung và hộp hỏi nằm ngoài #app (sổ vẽ lại #app mỗi lần đọc); trang thử không có DOM thật thì dùng vỏ rỗng.
   const layer = (tag, className, attrs = []) => {
     if (typeof document.createElement !== 'function') {
       return { hidden: true, innerHTML: '', onclick: null, onkeydown: null, addEventListener() {}, setAttribute() {},
@@ -5658,11 +5681,9 @@ globalThis.LichSuCau = (() => {
   };
   const drawerEl = layer('aside', 'fee-drawer', [['aria-label', 'Chi tiết phụ phí']]);
   const confirmEl = layer('div', 'fee-confirm', [['role', 'dialog'], ['aria-modal', 'true'], ['aria-label', 'Hỏi lại trước khi ghi phụ phí']]);
-  const settingsEl = layer('div', 'fee-settings', [['role', 'dialog'], ['aria-modal', 'true'], ['aria-label', 'Cài đặt loại phụ phí']]);
 
   const types = () => ctx.feeTypes ?? [];
   const typeOf = id => types().find(type => Number(type.id) === Number(id));
-  const isSystem = type => type?.system_key != null;
   // Khoản mới chọn được: loại đang dùng, trừ "Phụ phí ban đầu" (chỉ migration tạo). Khoản cũ giữ được loại hiện có.
   const usable = keep => types().filter(type => type.active && type.system_key !== 'initial' || Number(type.id) === Number(keep));
   const options = (selectedId, keep) => usable(keep).map(type =>
@@ -5715,8 +5736,8 @@ globalThis.LichSuCau = (() => {
     return new Promise(resolve => {
       confirmEl.innerHTML = `<div class="fee-confirm-box">${body}
         <div class="fee-actions"><button type="button" class="fee-no">Thôi</button><button type="button" class="fee-yes">${yes}</button></div></div>`;
-      // cong-no-modal.js coi hộp aria-modal đứng sau cùng trong trang là hộp trên cùng, còn lại thành inert. Hộp hỏi tạo trước
-      // hộp Cài đặt nên khi hỏi đè lên Cài đặt thì chính nó bị inert: đưa xuống cuối <body> trước khi hiện.
+      // cong-no-modal.js coi hộp aria-modal đứng sau cùng trong trang là hộp trên cùng, còn lại thành inert: đưa hộp hỏi xuống
+      // cuối <body> trước khi hiện, để hộp mở sau nó (khung khác) không làm nó bị inert.
       if (confirmEl.isConnected) document.body.append(confirmEl);
       confirmEl.hidden = false;
       // Đặt con trỏ sau một nhịp: phím Enter vừa lưu ô không được bấm luôn nút ghi.
@@ -5733,7 +5754,7 @@ globalThis.LichSuCau = (() => {
         else if (event.target.closest('.fee-no')) close(false, `Thôi (${by(event)})`);
         else if (event.target === confirmEl) close(false, 'Thôi (bấm ra nền)');
       };
-      // Esc chỉ đóng hộp hỏi: không lan lên document, nơi Esc đóng tiếp khung chi tiết hay hộp Cài đặt nằm dưới.
+      // Esc chỉ đóng hộp hỏi: không lan lên document, nơi Esc đóng tiếp khung chi tiết nằm dưới.
       confirmEl.onkeydown = event => { if (event.key === 'Escape') { event.stopPropagation(); close(false, 'Thôi (Esc)'); } };
     });
   }
@@ -6003,8 +6024,7 @@ globalThis.LichSuCau = (() => {
     }
     const other = event.target.closest('td.fee-other');
     if (other) { openDrawer({ target: other.dataset.feeTarget }); return; }
-    if (event.target.closest('.fee-batch')) { openDrawer({ batch: true }); return; }
-    if (event.target.closest('.fee-settings-open')) openSettings();
+    if (event.target.closest('.fee-batch')) openDrawer({ batch: true });
   });
   root.addEventListener('keydown', event => {
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('td.fee[role="button"]')) { event.preventDefault(); event.target.click(); }
@@ -6024,179 +6044,245 @@ globalThis.LichSuCau = (() => {
     input.setSelectionRange(1, 1);
   });
 
-  // ---- Cài đặt loại phụ phí ----
-  function usedHere(typeId) {
-    const snapshot = ctx.snapshot;
-    return [...(snapshot?.trips ?? []), ...(snapshot?.legacy_rows ?? [])]
-      .filter(row => (row.fee_lines ?? []).some(line => Number(line.fee_type_id) === Number(typeId))).length;
-  }
-  // Vẽ lại hộp thay cả HTML (sau mỗi lần lưu và khi sổ tải lại), nên giữ vị trí cuộn, ô đang đứng (theo lớp fee-* + data-id,
-  // data-step) và chữ đang gõ ở Thêm loại. Trước đây bấm một ô ở dòng dưới là hộp nhảy về đầu, focus rơi ra ngoài trang và
-  // tên vừa gõ mất khi báo trùng (audit hộp Cài đặt loại phụ phí 4/12/2026).
-  function keepPlace() {
-    const active = settingsEl.contains(document.activeElement) ? document.activeElement : null;
-    return {
-      top: settingsEl.querySelector('.fee-panel')?.scrollTop ?? 0,
-      cls: active ? [...active.classList].find(name => name.startsWith('fee-')) : null,
-      id: active?.dataset.id, step: active?.dataset.step,
-      draft: settingsEl.querySelector('.fee-new-name')?.value ?? '', draftKind: settingsEl.querySelector('.fee-new-kind')?.value,
-    };
-  }
-  function restorePlace(place) {
-    const panel = settingsEl.querySelector('.fee-panel');
-    if (panel) panel.scrollTop = place.top;
-    const draft = settingsEl.querySelector('.fee-new-name');
-    if (draft) draft.value = place.draft;
-    if (place.draftKind) settingsEl.querySelector('.fee-new-kind').value = place.draftKind;
-    if (!place.cls) return;
-    const attr = (name, value) => (value == null ? '' : `[data-${name}="${value}"]`);
-    let target = settingsEl.querySelector(`.${place.cls}${attr('id', place.id)}${attr('step', place.step)}`);
-    // Nút vừa bấm không còn hoặc bị mờ (đưa cột lên đầu thì ← mờ, lưu tên xong ô sửa tên đóng): đứng vào ô khác cùng dòng.
-    if ((!target || target.disabled) && place.id != null) {
-      target = [...settingsEl.querySelectorAll(`tr[data-id="${place.id}"] :is(button, input, select)`)].find(el => !el.disabled) ?? null;
-    }
-    target?.focus({ preventScroll: true });
-  }
-  function renderSettings() {
-    const place = keepPlace();
-    const columns = ctx.feeColumnIds;
-    const rows = types().map(type => {
-      const id = Number(type.id), position = columns.indexOf(id), system = isSystem(type);
-      // Tên đổi được là nút (bàn phím Tab tới và Enter được; trước là ô bảng chỉ bấm chuột được, audit giao diện 23/11 F4).
-      const name = renaming === id ? `<input class="fee-rename" data-id="${id}" value="${escape(type.name)}" aria-label="Tên mới" maxlength="200">`
-        : system ? escape(type.name) : `<button type="button" class="fee-name-btn" data-id="${id}" aria-label="Đổi tên ${escape(type.name)}">${escape(type.name)}</button>`;
-      const column = type.system_key === 'other' ? '<span class="fee-muted">luôn là cột Khác</span>'
-        : system ? '<span class="fee-muted">hiện ở cột Khác</span>'
-        : `<label class="fee-colbox"><input type="checkbox" class="fee-col" data-id="${id}"${position >= 0 ? ' checked' : ''}${position < 0 && !type.active ? ' disabled' : ''} aria-label="Cột riêng ${escape(type.name)}">${position >= 0 ? `<span class="fee-pos">${position + 1}</span>` : ''}</label>`;
-      const move = position >= 0 ? `<button type="button" class="fee-move" data-id="${id}" data-step="-1" ${position === 0 ? 'disabled' : ''} aria-label="Đưa ${escape(type.name)} sang trái">←</button> <button type="button" class="fee-move" data-id="${id}" data-step="1" ${position === columns.length - 1 ? 'disabled' : ''} aria-label="Đưa ${escape(type.name)} sang phải">→</button>` : '';
-      const kind = type.system_key === 'discount' ? 'số âm' : system ? '–'
-        : `<select class="fee-kind" data-id="${id}" aria-label="Tính chất ${escape(type.name)}"><option value="service"${type.kind === 'service' ? ' selected' : ''}>Phí dịch vụ</option><option value="pass_through"${type.kind === 'pass_through' ? ' selected' : ''}>Chi hộ</option></select>`;
-      return `<tr class="${type.active ? '' : 'off'}" data-id="${id}"><td class="fee-name"${system ? '' : ` data-id="${id}" title="Bấm để đổi tên"`}>${name}${system ? '<br><span class="fee-muted">loại hệ thống — không đổi tên, không ngừng dùng</span>' : ''}${type.active ? '' : ' <span class="fee-muted">(ngừng dùng)</span>'}</td>
-        <td>${kind}</td><td class="num">${usedHere(id)}</td><td>${column}</td><td>${move}</td>
-        <td>${system ? '' : `<button type="button" class="fee-active" data-id="${id}" data-active="${type.active ? 'false' : 'true'}">${type.active ? 'Ngừng dùng' : 'Dùng lại'}</button>`}</td></tr>`;
-    }).join('');
-    settingsEl.innerHTML = `<div class="fee-panel"><header><h2>Cài đặt loại phụ phí</h2><button type="button" class="fee-settings-close">Đóng</button></header><div class="fee-panel-body">
-      <p class="fee-muted">Danh mục dùng chung cho mọi sổ. <b>Cột riêng</b> chỉ áp cho sổ đang mở; loại không bật cột riêng hiện ở cột Khác. Bỏ cột riêng không mất số. <b>Chi hộ</b> chỉ là nhãn, vẫn cộng nợ khách.</p>
-      <div class="fee-colall" role="group" aria-label="Bật tắt cột riêng của sổ này"><button type="button" class="fee-col-all"${pickable().every(id => columns.includes(id)) ? ' disabled' : ''}>Bật tất cả</button><button type="button" class="fee-col-none"${columns.length ? '' : ' disabled'}>Tắt tất cả</button><button type="button" class="fee-col-default"${sameIds(columns, defaults()) || !defaults().length ? ' disabled' : ''} title="${escape(defaults().map(typeName).join(', '))}">Về mặc định</button></div>
-      <p class="fee-error" role="alert">${escape(settingsError || typesError)}</p>
-      <table class="fee-types"><thead><tr><th>Loại</th><th>Tính chất</th><th class="num">Chuyến dùng ở sổ này</th><th>Cột riêng trên sổ này (${columns.length})</th><th>Thứ tự</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-      <form class="fee-newtype"><b>Thêm loại</b><input class="fee-new-name" placeholder="Tên loại, ví dụ Nâng hạ" aria-label="Tên loại mới" maxlength="200"><select class="fee-new-kind" aria-label="Tính chất loại mới"><option value="service">Phí dịch vụ</option><option value="pass_through">Chi hộ</option></select><button type="submit">Thêm loại</button></form>
-    </div></div>`;
-    restorePlace(place);
-  }
-  // Đổi danh mục chung (áp cho mọi sổ) thì hỏi lại trước khi lưu, nút mặc định là Thôi; Thôi thì ô về như cũ. Ô chọn Tính
-  // chất trên Windows đổi giá trị ngay khi bấm phím mũi tên, trước đây là lưu luôn cho mọi sổ (audit 4/12/2026).
-  async function askCatalog(control, body, yes, fields) {
-    const back = `.${control.classList[0]}[data-id="${control.dataset.id}"]`;
-    if (await ask(body, yes, '.fee-no')) await catalog(fields); else renderSettings();
-    settingsEl.querySelector(back)?.focus({ preventScroll: true });
-  }
-  // COT-PHU-PHI-01: không giới hạn số cột riêng; bật tất cả giữ thứ tự đang có rồi thêm theo danh mục.
-  const pickable = () => types().filter(type => type.active && !isSystem(type)).map(type => Number(type.id));
-  const defaults = () => types().filter(type => type.active && type.default_position != null)
-    .sort((a, b) => a.default_position - b.default_position).map(type => Number(type.id));
-  const sameIds = (a, b) => a.length === b.length && a.every((id, index) => id === b[index]);
-  const typeName = id => typeOf(id)?.name ?? `Loại #${id}`;
-  function openSettings() { settingsError = ''; renaming = null; settingsEl.hidden = false; renderSettings(); settingsEl.querySelector('.fee-settings-close')?.focus(); }
-  function closeSettings() { settingsEl.hidden = true; settingsEl.innerHTML = ''; renaming = null; root.querySelector('.fee-settings-open')?.focus(); }
-  async function reloadTypes() {
-    try { ctx.feeTypes = await api.loadFeeTypes(); typesError = ''; } catch (problem) { settingsError = problem.message; }
-    redraw();
-  }
-  async function catalog(fields) {
-    let outcome;
-    try { outcome = await api.submitCatalog(fields.command ? 'feeTypeUpdate' : 'feeTypeAdd', fields); }
-    catch (problem) { settingsError = problem.message; renderSettings(); return false; }
-    settingsError = outcome.status === 'saved' ? '' : outcome.result?.message || 'Chưa lưu được. Thử lại.';
-    renaming = null;
-    await reloadTypes();
-    return outcome.status === 'saved';
-  }
-  async function setColumns(ids) {
-    settingsError = await send('feeColumns', { fee_type_ids: ids });
-    if (!settingsEl.hidden) renderSettings();
-  }
-  settingsEl.addEventListener('click', event => {
-    if (event.target.closest('.fee-settings-close') || event.target === settingsEl) { closeSettings(); return; }
-    const move = event.target.closest('.fee-move');
-    if (move) {
-      const ids = [...ctx.feeColumnIds], index = ids.indexOf(Number(move.dataset.id)), next = index + Number(move.dataset.step);
-      [ids[index], ids[next]] = [ids[next], ids[index]];
-      setColumns(ids); return;
-    }
-    if (event.target.closest('.fee-col-all')) { setColumns([...ctx.feeColumnIds, ...pickable().filter(id => !ctx.feeColumnIds.includes(id))]); return; }
-    if (event.target.closest('.fee-col-none')) { setColumns([]); return; }
-    if (event.target.closest('.fee-col-default')) { setColumns(defaults()); return; }
-    const active = event.target.closest('.fee-active');
-    if (active) {
-      const fields = { command: 'set_fee_type_active', fee_type_id: Number(active.dataset.id), active: active.dataset.active === 'true' };
-      if (fields.active) { catalog(fields); return; }   // Dùng lại: không mất gì, không hỏi
-      const name = escape(typeName(fields.fee_type_id));
-      askCatalog(active, `<h2>Ngừng dùng loại ${name}?</h2><p>Áp cho <b>mọi sổ</b>, không riêng sổ này: không chọn được ${name} cho khoản mới.</p>
-        <p class="fee-muted">Khoản đã ghi giữ nguyên, tiền không đổi. Bấm Dùng lại để mở lại.</p>`, 'Ngừng dùng ở mọi sổ', fields);
-      return;
-    }
-    const name = event.target.closest('td.fee-name[data-id]');
-    if (name && !name.querySelector('input')) { renaming = Number(name.dataset.id); renderSettings(); const input = settingsEl.querySelector('.fee-rename'); input.focus(); input.select(); }
-  });
-  settingsEl.addEventListener('change', event => {
-    if (event.target.matches('.fee-col')) {
-      const id = Number(event.target.dataset.id);
-      setColumns(event.target.checked ? [...ctx.feeColumnIds, id] : ctx.feeColumnIds.filter(item => item !== id)); return;
-    }
-    if (event.target.matches('.fee-kind')) {
-      const id = Number(event.target.dataset.id), kind = event.target.value;
-      const label = kind === 'pass_through' ? 'Chi hộ' : 'Phí dịch vụ', name = escape(typeName(id));
-      askCatalog(event.target, `<h2>Đổi ${name} thành ${label}?</h2><p>Áp cho <b>mọi sổ</b>, không riêng sổ này.</p>
-        <p class="fee-muted">Chỉ đổi nhãn: tiền, số dư và nợ khách không đổi.</p>`, 'Đổi ở mọi sổ', { command: 'set_fee_type_kind', fee_type_id: id, kind });
-    }
-  });
-  settingsEl.addEventListener('keydown', event => {
-    if (event.target.matches('.fee-rename')) {
-      if (event.key === 'Escape') { event.preventDefault(); renaming = null; renderSettings(); return; }
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      const value = event.target.value.trim(), type = typeOf(event.target.dataset.id);
-      if (!value) { settingsError = 'Nhập tên loại'; renderSettings(); return; }
-      if (value === type.name) { renaming = null; renderSettings(); return; }
-      catalog({ command: 'rename_fee_type', fee_type_id: Number(type.id), name: value });
-      return;
-    }
-    // Hộp hỏi lại đang mở đè lên (ngay trước khi nó nhận focus): Esc không đóng Cài đặt bên dưới.
-    if (event.key === 'Escape' && confirmEl.hidden) { event.preventDefault(); closeSettings(); }
-  });
-  settingsEl.addEventListener('submit', async event => {
-    event.preventDefault();
-    const name = settingsEl.querySelector('.fee-new-name').value.trim();
-    if (!name) { settingsError = 'Nhập tên loại'; renderSettings(); return; }
-    if (types().some(type => type.name.toLowerCase() === name.toLowerCase())) { settingsError = `Đã có loại ${name}`; renderSettings(); return; }
-    // Vẽ lại hộp giữ chữ đang gõ (restorePlace); thêm được rồi thì xóa ô cho loại kế tiếp.
-    if (await catalog({ name, kind: settingsEl.querySelector('.fee-new-kind').value })) {
-      settingsEl.querySelector('.fee-new-name').value = '';
-      settingsEl.querySelector('.fee-new-kind').value = 'service';
-    }
-  });
-
   // ---- Gắn vào vòng vẽ của sổ ----
   ctx.feeAfterRender = () => {
     if (typeof document.createElement !== 'function') return;   // trang thử không có DOM thật
     renderDrawer();
-    if (!settingsEl.hidden) renderSettings();
   };
   // Đổi dòng tích: khung thêm một khoản cho nhiều chuyến vẽ lại (bỏ tích hết chuyến thì khung đóng).
   ctx.rowPicksChanged = () => {
     if (!drawer?.batch) return;
     if (selected().length) renderDrawer(); else closeDrawer();
   };
-  // Đang mở khung, hộp hỏi lại, cài đặt: tạm dừng tự tải lại sổ (còn dòng tích thì phần việc làm với dòng tự báo).
-  ctx.busyChecks.push(() => Boolean(drawer) || !confirmEl.hidden || !settingsEl.hidden || Boolean(root.querySelector?.('.fee-own-input')));
+  // Đang mở khung, hộp hỏi lại: tạm dừng tự tải lại sổ (còn dòng tích thì phần việc làm với dòng tự báo).
+  ctx.busyChecks.push(() => Boolean(drawer) || !confirmEl.hidden || Boolean(root.querySelector?.('.fee-own-input')));
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !confirmEl.hidden || drawerEl.contains(event.target) || settingsEl.contains(event.target)) return;
-    if (!settingsEl.hidden) closeSettings(); else if (drawer) closeDrawer();
+    if (event.key !== 'Escape' || !confirmEl.hidden || drawerEl.contains(event.target)) return;
+    if (drawer) closeDrawer();
   });
   // Danh mục dùng tên cho cột riêng và ô chọn loại; đọc lỗi thì cột hiện "Loại #id" và khung báo lỗi, sổ vẫn dùng được.
   api.loadFeeTypes().then(list => { ctx.feeTypes = list; typesError = ''; ctx.redrawWhenFree(); })
     .catch(() => { typesError = 'Không đọc được danh mục phụ phí. Tải lại trang.'; });
+};
+;
+/* Sổ khách V7 bản live — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02, specs/v7-cot-phu-phi-chung.md).
+ * Tên cột phí trên tiêu đề là nút mở menu "Cột X · áp dụng cho mọi sổ": Dời sang trái, Dời sang phải, Ẩn cột. Nút "+ Cột phí"
+ * trên thanh bảng chuyến mở danh sách loại chưa có cột, loại có tiền trong tháng đang xem đứng đầu. Mỗi lệnh gửi bộ cột đang
+ * thấy và bộ mới; máy chủ đang có bộ khác thì từ chối FEE_COLUMNS_CHANGED và sổ tải bộ mới. Xong thì thông báo có Hoàn tác
+ * (gửi lại bộ cũ), cột vừa đổi sáng lên tới khi thông báo tắt. Ẩn cột không xóa khoản nào: tiền của loại đó cộng vào cột Khác.
+ * Danh mục (loại mới, đổi tên, chi hộ, ngừng dùng) ở Quản trị › Loại phụ phí. Hợp đồng ctx: so-khach-v7-ctx.js. */
+(window.SoKhachV7LiveParts ??= {}).cols = ctx => {
+  'use strict';
+  const { root, model, api, escape, monthKey } = ctx;
+  let pop = null;        // menu đang mở: { el, kind: 'col' | 'add', typeId }
+  let sending = false;
+  let flash = null;      // mã loại vừa đổi, hoặc 'other' khi vừa ẩn cột (tiền sang cột Khác)
+  let focusTarget = null; // chọn nút nhận focus sau khi sổ vẽ lại (refocus)
+  const isAdmin = () => document.documentElement?.dataset?.role !== 'user';
+  const money = value => `${model.formatVnd(value)} đ`;
+
+  // Tổng từng loại của tháng đang xem (chuyến tính tiền và dòng sổ gốc), để menu nói trước tiền nào đi đâu.
+  function monthSums() {
+    const data = ctx.snapshot;
+    if (!data) return new Map();
+    const key = ctx.shownMonthKey(data);
+    const lists = [...(data.trips ?? []).filter(row => !row.deleted && row.status === 'confirmed' && monthKey(row.month) === key),
+      ...(data.legacy_rows ?? []).filter(row => row.kind !== 'receipt' && !row.current?.deleted && monthKey(row.current?.month ?? row.month) === key)]
+      .map(row => row.fee_lines ?? []);
+    const ids = [...new Set(lists.flat().map(line => Number(line.fee_type_id)))];
+    const own = model.feeColumnTotals(lists, ids).own;
+    return new Map(ids.map((id, index) => [id, own[index]]).filter(([, sum]) => sum !== null));
+  }
+  // Dời một cột qua cột đang hiện kế bên (tháng khóa ẩn cột trống: dời qua cột trống không thấy gì đổi). null ở hai đầu.
+  function movedSet(id, step) {
+    const shown = ctx.shownFeeIds, at = shown.indexOf(id), near = shown[at + step];
+    if (at < 0 || near === undefined) return null;
+    const next = ctx.feeColumnIds.filter(other => other !== id);
+    next.splice(next.indexOf(near) + (step > 0 ? 1 : 0), 0, id);
+    return next;
+  }
+
+  const item = (act, label, { disabled = false, note = '', typeId = '' } = {}) =>
+    `<button type="button" role="menuitem" class="fee-col-item" data-act="${act}"${typeId === '' ? '' : ` data-fee-type="${typeId}"`}`
+    + `${disabled ? ' disabled' : ''}><span>${label}</span>${note ? `<small>${escape(note)}</small>` : ''}</button>`;
+  const footer = () => `<p class="fee-col-pop-foot">${isAdmin()
+    ? '<a href="/loai-phu-phi.html">Loại mới, đổi tên, chi hộ: Quản trị › Loại phụ phí</a>'
+    : 'Loại mới, đổi tên, chi hộ: nhờ quản lý sửa ở Quản trị › Loại phụ phí.'}</p>`;
+  function columnMenu(id) {
+    const shown = ctx.shownFeeIds, at = shown.indexOf(id), name = escape(ctx.feeTypeName(id)), sum = monthSums().get(id);
+    return `<p class="fee-col-pop-head">Cột <b>${name}</b> · áp dụng cho mọi sổ</p>`
+      + item('left', '← Dời sang trái', { disabled: at <= 0 })
+      + item('right', 'Dời sang phải →', { disabled: at < 0 || at >= shown.length - 1 })
+      + '<div class="fee-col-pop-sep" role="separator"></div>'
+      + item('hide', `Ẩn cột ${name}`, { note: sum === undefined ? 'Tháng này cột trống' : `Tháng này ${money(sum)} → cột Khác` })
+      + footer();
+  }
+  function addMenu() {
+    const sums = monthSums(), have = new Set(ctx.feeColumnIds);
+    const list = (ctx.feeTypes ?? []).filter(type => type.active && !type.system_key && !have.has(Number(type.id)))
+      .map(type => ({ id: Number(type.id), name: String(type.name), sum: sums.get(Number(type.id)) }))
+      .sort((a, b) => (a.sum === undefined) - (b.sum === undefined)
+        || (a.sum !== undefined && b.sum !== a.sum ? (b.sum > a.sum ? 1 : -1) : 0) || a.name.localeCompare(b.name, 'vi'));
+    const items = list.map(type => item('add', escape(type.name),
+      { typeId: type.id, note: type.sum === undefined ? 'tháng này chưa có' : `trong Khác: ${money(type.sum)}` })).join('');
+    return '<p class="fee-col-pop-head">Thêm cột ở mọi sổ</p>'
+      + (items ? `<div class="fee-col-grid">${items}</div>` : '<p class="fee-col-pop-empty">Mọi loại đang dùng đã có cột.</p>') + footer();
+  }
+
+  // ---- Menu nổi (ngoài #app: sổ vẽ lại #app không làm mất menu) ----
+  const opener = () => !pop ? null : root.querySelector(pop.kind === 'add' ? '.fee-col-add' : `.fee-col-menu[data-fee-type="${pop.typeId}"]`);
+  const items = () => [...pop?.el.querySelectorAll('.fee-col-item:not([disabled]), .fee-col-pop-foot a') ?? []];
+  function place() {
+    const button = opener();
+    if (!button) { close(false); return; }
+    button.setAttribute('aria-expanded', 'true');
+    const box = button.getBoundingClientRect(), width = pop.el.offsetWidth, height = pop.el.offsetHeight;
+    pop.el.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - width - 8))}px`;
+    pop.el.style.top = `${box.bottom + 4 + height > window.innerHeight - 8 ? Math.max(8, box.top - height - 4) : box.bottom + 4}px`;
+  }
+  function open(kind, typeId) {
+    close(false);
+    const el = document.createElement('div');
+    el.className = `fee-col-pop${kind === 'add' ? ' is-add' : ''}`;
+    el.setAttribute('role', 'menu');
+    el.setAttribute('aria-label', kind === 'add' ? 'Thêm cột phụ phí ở mọi sổ' : `Cột ${ctx.feeTypeName(typeId)}`);
+    el.innerHTML = kind === 'add' ? addMenu() : columnMenu(typeId);
+    document.body.append(el);
+    pop = { el, kind, typeId };
+    el.addEventListener('click', choose);
+    el.addEventListener('keydown', keys);
+    place();
+    items()[0]?.focus();
+  }
+  function close(refocus = true) {
+    if (!pop) return;
+    const button = opener();
+    pop.el.remove();
+    pop = null;
+    button?.setAttribute('aria-expanded', 'false');
+    if (refocus) button?.focus();
+  }
+  function keys(event) {
+    const list = items(), at = list.indexOf(document.activeElement);
+    const go = index => { event.preventDefault(); list[(index + list.length) % list.length]?.focus(); };
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
+    else if (event.key === 'Tab') close(false);
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') go(at + 1);
+    else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') go(at - 1);
+    else if (event.key === 'Home') go(0);
+    else if (event.key === 'End') go(list.length - 1);
+  }
+  function choose(event) {
+    const button = event.target.closest('.fee-col-item');
+    if (!button || button.disabled) return;
+    const id = pop.typeId, act = button.dataset.act;
+    if (act === 'add') {
+      const added = Number(button.dataset.feeType);
+      close();
+      change([...ctx.feeColumnIds, added], added, sum => `Đã thêm cột ${ctx.feeTypeName(added)} ở mọi sổ${sum === undefined
+        ? '.' + (ctx.shownFeeIds.includes(added) ? '' : ' Tháng đang xem khóa và không có khoản loại này nên cột chưa hiện.')
+        : `: ${money(sum)} tách khỏi cột Khác.`}`, added, columnButton(added));
+      return;
+    }
+    close();
+    if (act === 'hide') {
+      change(ctx.feeColumnIds.filter(other => other !== id), 'other', sum => `Đã ẩn cột ${ctx.feeTypeName(id)} ở mọi sổ.${sum === undefined
+        ? '' : ` ${money(sum)} của ${ctx.feeTypeName(id)} nay nằm trong cột Khác.`}`, id, '.fee-col-add');
+      return;
+    }
+    const next = movedSet(id, act === 'left' ? -1 : 1);
+    if (next) change(next, id, () => `Đã dời cột ${ctx.feeTypeName(id)} sang ${act === 'left' ? 'trái' : 'phải'} ở mọi sổ.`, id, columnButton(id));
+  }
+  const columnButton = id => `.fee-col-menu[data-fee-type="${id}"]`;
+  // Sổ vẽ lại sau khi lưu nên nút vừa bấm mất: đưa focus về nút tiêu đề của cột vừa đổi (ẩn cột thì nút + Cột phí), chỉ khi focus
+  // đang không ở đâu (người dùng chưa bấm sang chỗ khác). Giữ tới khi đóng thông báo hay bấm chuột, vì sổ có thể vẽ lại hai lần.
+  function refocus() {
+    const now = document.activeElement;
+    if (!focusTarget || (now && now !== document.body && now.isConnected)) return;
+    (root.querySelector(focusTarget) ?? root.querySelector('.fee-col-add'))?.focus();
+  }
+
+  // ---- Gửi lệnh, Hoàn tác, làm sáng cột vừa đổi ----
+  // Gửi bộ mới kèm bộ đang thấy. Lỗi đã hiện ở thông báo (api.send); bộ đã đổi ở nơi khác thì tải lại sổ để thấy bộ mới.
+  async function send(next) {
+    if (sending) return null;
+    const before = [...ctx.feeColumnIds];
+    sending = true;
+    try {
+      const reply = await api.submitCatalog('feeColumns', { expected_fee_type_ids: before, fee_type_ids: next });
+      if (reply.status === 'error' && reply.result?.error === 'FEE_COLUMNS_CHANGED') await api.read({ paint: true }).catch(() => {});
+      return reply.status === 'saved' ? before : null;
+    } catch (error) { ctx.showNotice(error.message); return null; }
+    finally { sending = false; }
+  }
+  async function change(next, lit, text, sumOf, target) {
+    const sum = monthSums().get(sumOf);
+    const before = await send(next);
+    if (!before) return;
+    light(lit);
+    focusTarget = target;
+    refocus();
+    window.CongNoThongBao?.show(text(sum), { kind: 'ok', onHide: unlight, action: { label: 'Hoàn tác', run: async () => {
+      if (!await send(before)) return;
+      focusTarget = target;
+      refocus();
+      window.CongNoThongBao?.show('Đã hoàn tác.', { kind: 'ok' });
+    } } });
+  }
+  const litCells = () => {
+    if (flash === null) return [];
+    if (flash !== 'other') return [...root.querySelectorAll(`td.fee[data-fee-type="${flash}"]`),
+      ...[...root.querySelectorAll(`.fee-col-menu[data-fee-type="${flash}"]`)].map(button => button.closest('th'))];
+    return [...root.querySelectorAll('td.fee-other'), ...[...root.querySelectorAll('th.fee-h')].filter(th => !th.querySelector('.fee-col-menu'))];
+  };
+  function light(lit) {
+    unlight();
+    flash = lit;
+    const cells = litCells();
+    for (const cell of cells) cell?.classList.add('fee-col-lit');
+    // Bảng rộng hơn khung thì cuộn ngang tới cột vừa đổi (hai khung tiêu đề và thân cuộn theo nhau).
+    const head = cells.find(cell => cell?.tagName === 'TH'), box = head?.closest('.trip-head-scroll');
+    if (box && (head.offsetLeft < box.scrollLeft || head.offsetLeft + head.offsetWidth > box.scrollLeft + box.clientWidth)) {
+      const left = Math.max(0, head.offsetLeft - (box.clientWidth - head.offsetWidth) / 2);
+      box.scrollLeft = left;
+      const body = box.parentElement?.querySelector('.trip-body-scroll');
+      if (body) body.scrollLeft = left;
+    }
+  }
+  function unlight() {
+    for (const cell of root.querySelectorAll('.fee-col-lit')) cell.classList.remove('fee-col-lit');
+    flash = null;
+    focusTarget = null;
+  }
+
+  // ---- Gắn vào sổ ----
+  // Nút "+ Cột phí" trên thanh bảng chuyến của bảng sổ (bảng chi tiết không có cột riêng nên không có nút).
+  ctx.feeColumnAdd = () => '<button type="button" class="fee-col-add" aria-haspopup="menu" aria-expanded="false" '
+    + 'title="Thêm cột phụ phí ở mọi sổ">+ Cột phí</button>';
+  ctx.colsAfterRender = () => {
+    if (flash !== null) for (const cell of litCells()) cell?.classList.add('fee-col-lit');
+    if (pop) place();
+    refocus();
+  };
+  ctx.busyChecks.push(() => Boolean(pop) || sending);
+  root.addEventListener('click', event => {
+    const head = event.target.closest('.fee-col-menu'), add = event.target.closest('.fee-col-add');
+    if (!head && !add) return;
+    const same = pop && (add ? pop.kind === 'add' : pop.kind === 'col' && pop.typeId === Number(head.dataset.feeType));
+    if (same) close(); else open(add ? 'add' : 'col', add ? null : Number(head.dataset.feeType));
+  });
+  document.addEventListener('pointerdown', event => {
+    focusTarget = null;
+    if (pop &&!pop.el.contains(event.target) && !event.target.closest?.('.fee-col-menu, .fee-col-add')) close(false);
+  }, true);
+  // Cuộn (người cuộn, hay sổ vẽ lại tự đặt lại chỗ cuộn của bảng): menu đi theo nút; nút ra khỏi màn thì đóng.
+  window.addEventListener?.('scroll', event => {
+    if (!pop || pop.el.contains(event.target)) return;
+    const box = opener()?.getBoundingClientRect();
+    if (!box || box.bottom < 0 || box.top > window.innerHeight || box.right < 0 || box.left > window.innerWidth) close(false);
+    else place();
+  }, true);
+  window.addEventListener?.('resize', () => close(false));
 };
 ;
 /* Sổ khách V7 bản live — chọn vùng ô và chép như Sheet (CHEP-O-01, specs/v7-chep-vung-o.md).
@@ -12814,7 +12900,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // (bảng chi tiết có cột riêng của nó). Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
     const feeToggle = detailed || !ctx.feeEmpty ? ''
       : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}">${ctx.feeShowAll ? `Ẩn ${ctx.feeEmpty} cột phí trống` : `Hiện ${ctx.feeEmpty} cột phí trống`}</button>`;
-    const toolbar = `<div class="trip-toolbar">${heading}${feeToggle}${ctx.detailTools(data, key)}<div class="trip-tools"></div></div>`;
+    // COT-PHU-PHI-02: "+ Cột phí" thêm cột ở mọi sổ (so-khach-v7-cot-phi-ui.js); bảng chi tiết không có cột riêng.
+    const feeAdd = detailed ? '' : ctx.feeColumnAdd?.() ?? '';
+    const toolbar = `<div class="trip-toolbar">${heading}${feeToggle}${feeAdd}${ctx.detailTools(data, key)}<div class="trip-tools"></div></div>`;
     const body = `${payBlock}<tr class="month-body"><td class="trip-side" colspan="${columns.trip()}">`
       + (detailed ? ctx.detailTable(data, key) : `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`
       + `<tbody>${tripRows}</tbody></table>`) + '</td></tr>';
@@ -13527,8 +13615,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const MARK = { promise: 'Hứa trả', paid_claim: 'Khách báo đã chuyển', note: 'Ghi chú' };
   const MARK_STATUS = { pending: 'đang chờ', kept: 'giữ lời', missed: 'lỡ hẹn', waiting: 'chờ đối chiếu',
     received: 'đã có phiếu thu', not_seen: 'chưa thấy phiếu thu' };
-  // Nút ở thẻ Sổ mà thẻ Hồ sơ mở tới: bảng giá và cột phụ phí sửa ở thẻ Sổ (SO-GON-04 L7).
-  const OPEN = { 'bang-gia': '.price-table-open', 'phu-phi': '.fee-settings-open' };
+  // Nút ở thẻ Sổ mà thẻ Hồ sơ mở tới: bảng giá và cột phụ phí sửa ở thẻ Sổ (SO-GON-04 L7). Cột phụ phí dùng chung mọi sổ
+  // (COT-PHU-PHI-02): mở danh sách "+ Cột phí"; dời, ẩn ở tên cột.
+  const OPEN = { 'bang-gia': '.price-table-open', 'phu-phi': '.fee-col-add' };
   // Nguồn phụ đọc qua so-khach-v7-api.js và thẻ cần chúng; `what` là chữ trong câu đang đọc, câu lỗi.
   const side = { chats: { read: 'findChats', what: 'hội thoại Zalo' },
     marks: { read: 'readMarks', what: 'dấu tin Zalo' }, links: { read: 'readZaloLinks', what: 'group Zalo đã gắn' },
@@ -13745,8 +13834,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
         + term('Hạn mức công nợ', `<div class="hs-line"><div><b>Chưa đặt hạn mức</b><span class="hs-sub">Chưa đặt nghĩa là chưa giới hạn, không phải 0 đ.</span></div>${later('han-muc')}</div>`)
         + term('Hợp đồng', `<div class="hs-line"><b>Chưa lưu hợp đồng trên web</b>${later('hop-dong')}</div>`))
       + section('Giá và phụ phí áp dụng', source('prices', table => prices(table, today))
-        + `<div class="hs-line"><p class="hs-fees">Phụ phí riêng trên sổ: <b>${escape(fees.length ? fees.join(', ') : 'chưa chọn')}</b>`
-        + `${fees.length ? '' : ', mọi phụ phí vào cột Khác'}</p>${action('mo:phu-phi', 'Cài đặt phụ phí', 'sang thẻ Sổ, mở khung cài đặt phụ phí')}</div>`,
+        + `<div class="hs-line"><p class="hs-fees">Cột phụ phí (chung mọi sổ): <b>${escape(fees.length ? fees.join(', ') : 'chưa có')}</b>`
+        + `${fees.length ? '' : ', mọi phụ phí vào cột Khác'}</p>${action('mo:phu-phi', 'Thêm cột phụ phí', 'sang thẻ Sổ, mở danh sách thêm cột; dời, ẩn cột ở tên cột')}</div>`,
       action('mo:bang-gia', 'Xem bảng giá ›', 'sang thẻ Sổ, mở khung Bảng giá'));
     const right = section('Người liên hệ', '<p class="hs-empty">Chưa có người liên hệ. Thêm người quyết định để biết gọi ai khi cần.</p>', later('lien-he', '+ Thêm'))
       + groups()
@@ -13834,6 +13923,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const colTags = (from, to) => wide.slice(from, to).map((width, index) => `<col style="width:${width}px" class="col-${from + index}">`).join('');
   let widths = colTags(0, wide.length);
   let ownCount = 0;
+  let ownTypeIds = [];   // mã loại của từng cột riêng đang hiện: tên cột là nút mở menu cột (COT-PHU-PHI-02)
   let ownEmpty = [];   // cột riêng chưa có khoản nào trong sổ: hẹp, tên loại chữ nhỏ hai dòng (COT-PHU-PHI-01)
   let feeOver = false;   // cột vẫn không vừa vùng sổ: bảng chuyến cuộn ngang trong khung, không cắt mất cột
   const tight = false;
@@ -13841,10 +13931,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   let showVat = false;   // VAT-SO-01: sổ có mốc VAT thì thêm cột "VAT 8%" trước Thành tiền
   const shipperCell = html => showShipper ? html : '';
   // SK-N5: sổ chuyến bộ (transport_mode BO của khách) ghi biển số ở ô carrier nên cột tên "Xe"; chưa biết loại sổ thì giữ "Hãng tàu".
-  function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false) {
+  function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = []) {
     showShipper = shipper;
     showVat = vat;
     ownCount = ownNames.length;
+    ownTypeIds = ownIds;
     labels = ['STT', 'Số container', carrier, ...(shipper ? ['Shipper'] : []), 'Ngày chuyến', 'Tuyến', 'Đơn giá', ...ownNames, 'Khác',
       ...(vat ? ['VAT 8%'] : []), 'Thành tiền'];
     // Cột phụ phí đủ cho tổng in đậm cỡ "117.000.000" cộng đệm hai bên; cột riêng chưa có khoản nào trong sổ chỉ cần chỗ cho
@@ -14051,10 +14142,15 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
         + `<div class="page-more-menu">${history}<div class="head-item total"><span>Tổng còn nợ (mọi tháng)</span><strong>${view.total}</strong></div></div></details>${view.entryButton}</div>`
       : `<div class="book-head"><h1>Sổ khách · ${escape(view.customer)}</h1>${history}${view.sheetButton ?? ''}${total}`;
     const pay = index => !live && index >= 9 && index <= 11;
+    // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Cột X · áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ.
     const columnHead = labels.map((label, index) => {
       const fee = live && index >= feeStart() && index <= feeStart() + ownCount;
+      const typeId = fee ? ownTypeIds[index - feeStart()] : undefined;
+      const text = typeId === undefined ? escape(label)
+        : `<button type="button" class="fee-col-menu" data-fee-type="${typeId}" aria-haspopup="menu" aria-expanded="false" `
+          + `title="Cột ${escape(label)}: dời, ẩn ở mọi sổ">${escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
-        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${fee ? ' title="Phụ phí"' : ''}>${escape(label)}</th>`;
+        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${fee && typeId === undefined ? ' title="Phụ phí"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài thẻ Sổ (mở được ở
@@ -14248,7 +14344,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const ghosts = [];         // { kind, id, month, to, container, oldIso }
     const fieldNames = { container: 'số container', carrier: 'hãng tàu', shipper: 'shipper', event_date: 'ngày chuyến', origin: 'nơi đi',
       destination: 'nơi đến', unit_price_vnd: 'đơn giá', other_fee_vnd: 'phụ phí' };
-    // PHU-PHI-01: cột phụ phí riêng của sổ (fee_columns, đọc lại mỗi lần vẽ) và danh mục loại phụ phí (so-khach-v7-fee-ui.js nạp).
+    // PHU-PHI-01: cột phụ phí riêng (fee_columns, đọc lại mỗi lần vẽ) và danh mục loại phụ phí (so-khach-v7-fee-ui.js nạp).
+    // COT-PHU-PHI-02 (4/12/2026): fee_columns là bộ cột dùng chung mọi sổ, đổi ở tiêu đề cột (so-khach-v7-cot-phi-ui.js).
     let feeColumnIds = [];
     // SO-GON-07 (sửa đổi 25/11/2026, người dùng chọn A; SK-G7): tháng đang mở hiện đủ cột phụ phí riêng để gõ thẳng vào lưới như
     // Sheet; tháng khóa ẩn cột riêng không có khoản nào trong tháng. Cấu hình cột của sổ (feeColumnIds) giữ nguyên. Nút ở thanh
@@ -14330,9 +14427,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       // Chuyến mới từ Sheet duyệt tại hàng (DUYET-TAI-HANG-01); dải "n chuyến mới chờ duyệt" do so-khach-v7-sheet-ui.js chèn.
       const barButtons = (active && data.sheet_prices?.ready_count ? `<button class="price-approve">Ghi ${data.sheet_prices.ready_count} giá từ Sheet</button>` : '')
         + (ctx.receiptButton?.(data, active) ?? '') + price.task;
-      const feeButton = '<button class="fee-settings-open" aria-haspopup="dialog" aria-label="Cài đặt phụ phí" title="Cài đặt phụ phí">'
-        + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg></button>';
-      const bookTools = `<div class="book-tools" role="group" aria-label="Cài đặt sổ">${feeButton}${price.setting}${ctx.vatSetting?.() ?? ''}</div>`;
+      // COT-PHU-PHI-02: không còn nút Cài đặt phụ phí; cột phí đổi ngay trên tiêu đề cột (so-khach-v7-cot-phi-ui.js).
+      const bookTools = `<div class="book-tools" role="group" aria-label="Cài đặt sổ">${price.setting}${ctx.vatSetting?.() ?? ''}</div>`;
       return { total: `${fmt(data.total_outstanding_vnd)}${data.total_outstanding_vnd == null ? '' : ' đ'}`, notice,
         entryButton: ctx.entryButton(active), barButtons, bookTools };
     }
@@ -14361,7 +14457,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       const road = live.customerRow?.(customerId)?.transport_mode === 'BO';
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
       const columnArgs = [shownFeeIds.map(feeTypeName), shipperRows.some(row => String(row?.shipper ?? '').trim() !== ''),
-        shownFeeIds.map(id => usedTypes.has(id)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat)];
+        shownFeeIds.map(id => usedTypes.has(id)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownFeeIds];
       useLiveColumns(...columnArgs);
       const updated = document.querySelector('#updated-at');
       const time = new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -14389,6 +14485,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       locAfterRender(data);
       ctx.rowActAfterRender?.();
       ctx.feeAfterRender?.();
+      ctx.colsAfterRender?.();
       ctx.phoneAfterRender?.();
       // SO-GON-05: cột chữ lấy phần bề ngang dư theo bề ngang thật của vùng sổ; lần đầu hoặc vừa đổi cỡ thì tính lại cột.
       // MO-SO-NHANH-04: chỉ bề ngang cột đổi thì sửa tại chỗ (refitColumns); bảng chuyển sang/thôi cuộn ngang thì vẽ lại.

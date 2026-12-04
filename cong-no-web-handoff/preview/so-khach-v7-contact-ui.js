@@ -18,8 +18,9 @@
   const MARK = { promise: 'Hứa trả', paid_claim: 'Khách báo đã chuyển', note: 'Ghi chú' };
   const MARK_STATUS = { pending: 'đang chờ', kept: 'giữ lời', missed: 'lỡ hẹn', waiting: 'chờ đối chiếu',
     received: 'đã có phiếu thu', not_seen: 'chưa thấy phiếu thu' };
-  // Nút ở thẻ Sổ mà thẻ Hồ sơ mở tới: bảng giá và cột phụ phí sửa ở thẻ Sổ (SO-GON-04 L7).
-  const OPEN = { 'bang-gia': '.price-table-open', 'phu-phi': '.fee-settings-open' };
+  // Nút ở thẻ Sổ mà thẻ Hồ sơ mở tới: bảng giá và cột phụ phí sửa ở thẻ Sổ (SO-GON-04 L7). Cột phụ phí dùng chung mọi sổ
+  // (COT-PHU-PHI-02): mở danh sách "+ Cột phí"; dời, ẩn ở tên cột.
+  const OPEN = { 'bang-gia': '.price-table-open', 'phu-phi': '.fee-col-add' };
   // Nguồn phụ đọc qua so-khach-v7-api.js và thẻ cần chúng; `what` là chữ trong câu đang đọc, câu lỗi.
   const side = { chats: { read: 'findChats', what: 'hội thoại Zalo' },
     marks: { read: 'readMarks', what: 'dấu tin Zalo' }, links: { read: 'readZaloLinks', what: 'group Zalo đã gắn' },
@@ -236,8 +237,8 @@
         + term('Hạn mức công nợ', `<div class="hs-line"><div><b>Chưa đặt hạn mức</b><span class="hs-sub">Chưa đặt nghĩa là chưa giới hạn, không phải 0 đ.</span></div>${later('han-muc')}</div>`)
         + term('Hợp đồng', `<div class="hs-line"><b>Chưa lưu hợp đồng trên web</b>${later('hop-dong')}</div>`))
       + section('Giá và phụ phí áp dụng', source('prices', table => prices(table, today))
-        + `<div class="hs-line"><p class="hs-fees">Phụ phí riêng trên sổ: <b>${escape(fees.length ? fees.join(', ') : 'chưa chọn')}</b>`
-        + `${fees.length ? '' : ', mọi phụ phí vào cột Khác'}</p>${action('mo:phu-phi', 'Cài đặt phụ phí', 'sang thẻ Sổ, mở khung cài đặt phụ phí')}</div>`,
+        + `<div class="hs-line"><p class="hs-fees">Cột phụ phí (chung mọi sổ): <b>${escape(fees.length ? fees.join(', ') : 'chưa có')}</b>`
+        + `${fees.length ? '' : ', mọi phụ phí vào cột Khác'}</p>${action('mo:phu-phi', 'Thêm cột phụ phí', 'sang thẻ Sổ, mở danh sách thêm cột; dời, ẩn cột ở tên cột')}</div>`,
       action('mo:bang-gia', 'Xem bảng giá ›', 'sang thẻ Sổ, mở khung Bảng giá'));
     const right = section('Người liên hệ', '<p class="hs-empty">Chưa có người liên hệ. Thêm người quyết định để biết gọi ai khi cần.</p>', later('lien-he', '+ Thêm'))
       + groups()

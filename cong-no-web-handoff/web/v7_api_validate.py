@@ -83,7 +83,7 @@ def validate_fee(function: str, body: dict) -> tuple[str, dict]:
         function = body.get("command")
         if type(function) is not str or function not in ("rename_fee_type", "set_fee_type_kind", "set_fee_type_active"):
             bad()
-    catalog = function in ("add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active")
+    catalog = function in ("add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active", "set_fee_columns")
     required = set(ARGUMENTS[function]) | (set() if catalog else COMMON)
     optional = {"note"} if function in ("add_trip_fees", "replace_trip_fee") else set()
     if set(body) - (required | ({"command"} if update else set())) or not set(body) >= required - optional:
@@ -111,10 +111,11 @@ def validate_fee(function: str, body: dict) -> tuple[str, dict]:
             bad()
     if len({json.dumps(t, sort_keys=True) for t in targets}) != len(targets):
         bad()
-    if function == "set_book_fee_columns":
-        ids = body["fee_type_ids"]
-        if type(ids) is not list or any(not positive_int(i) for i in ids) or len(set(ids)) != len(ids):
-            bad()
+    if function == "set_fee_columns":   # COT-PHU-PHI-02: bộ mới và bộ người gửi đang thấy, mỗi bộ là mã loại không trùng
+        for field in ("expected_fee_type_ids", "fee_type_ids"):
+            ids = body[field]
+            if type(ids) is not list or any(not positive_int(i) for i in ids) or len(set(ids)) != len(ids):
+                bad()
     if "name" in required and (type(body["name"]) is not str or not body["name"].strip() or len(body["name"]) > 200):
         bad()
     if "kind" in required and body["kind"] not in ("service", "pass_through"):
@@ -435,6 +436,7 @@ def _by_customer(function: str, key: str):
 
 GET_ROUTES = {
     "/api/v7/fee-types": _no_query("get_fee_types"),
+    "/api/v7/admin/fee-types": _no_query("get_fee_type_overview"),   # COT-PHU-PHI-02: trang Loại phụ phí, chỉ quản lý (v7_role)
     "/api/v7/dashboard": _no_query("get_dashboard"),
     "/api/v7/dashboard/debt": _no_query("get_dashboard_debt"),
     "/api/v7/reminders": _no_query("get_reminders"),

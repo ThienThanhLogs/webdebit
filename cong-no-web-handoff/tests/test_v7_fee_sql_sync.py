@@ -51,6 +51,8 @@ NOI_DEN_TUY_CHON_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-1
 XEM_TRUOC_BANG_GIA_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-xem-truoc-bang-gia.sql"
 # COT-PHU-PHI-01 13/11/2026: bỏ giới hạn 3 cột, cột mặc định; set_book_fee_columns và create_book_from_sheet bằng migration này.
 COT_MAC_DINH_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-cot-phu-phi-mac-dinh.sql"
+# COT-PHU-PHI-02 4/12/2026: bộ cột chung; _fee_columns, _change_fee_type bằng migration này, set_book_fee_columns bị bỏ.
+COT_CHUNG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-04-v7-cot-phu-phi-chung.sql"
 # HIEU-NANG-01 13/11/2026: get_read_stamp chỉ có ở migration này.
 DAU_DOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-dau-doc.sql"
 # HIEU-NANG-03 1/12/2026: get_ledger_stamp chỉ có ở migration này.
@@ -289,10 +291,16 @@ class FeeSqlSync(unittest.TestCase):
                   and not (m.group(1) == "_change_legacy" and "p_fee_event bigint)" in m.group())]
         cot = [m.group() for m in re.finditer(pattern, COT_MAC_DINH_MIGRATION.read_text(encoding="utf-8"))]
         self.assertEqual([re.match(pattern, m).group(1) for m in cot], ["set_book_fee_columns", "create_book_from_sheet"])
-        blocks = [b for b in blocks if re.match(pattern, b).group(1) != "set_book_fee_columns"]
-        blocks += [m.group() for m in re.finditer(pattern, later) if m.group(1) != "get_ledger"] + khoa_chu + cot[:1]
+        chung = [m.group() for m in re.finditer(pattern, COT_CHUNG_MIGRATION.read_text(encoding="utf-8"))]
+        self.assertEqual([re.match(pattern, m).group(1) for m in chung],
+                         ["_fee_columns", "_change_fee_type", "set_fee_columns", "get_fee_type_overview"])
+        replaced_later = {"set_book_fee_columns", "_fee_columns", "_change_fee_type"}
+        blocks = [b for b in blocks if re.match(pattern, b).group(1) not in replaced_later]
+        blocks += [m.group() for m in re.finditer(pattern, later) if m.group(1) != "get_ledger"] + khoa_chu + chung
         with self.subTest(signature="create_book_from_sheet"):
             self.assertIn(cot[1], canonical)
+        for text in (canonical, schema):   # COT-PHU-PHI-02 bỏ lệnh đổi cột theo sổ
+            self.assertNotIn("FUNCTION sokhach.set_book_fee_columns", text)
         self.assertGreaterEqual(len(blocks), 17)
         for block in blocks:
             with self.subTest(signature=block.split(" RETURNS")[0]):

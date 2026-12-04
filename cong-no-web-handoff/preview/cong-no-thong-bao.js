@@ -3,7 +3,9 @@
  * Loại theo câu: "Đã …" không kèm lưu ý → xong, tự tắt sau 5–12 giây theo độ dài (rê chuột hoặc tab vào thì dừng đếm);
  * "Đã …" kèm lưu ý (chưa, không tải được, trùng, chờ kiểm…) → cần xem; câu "Không … được", "Chưa rõ …" → lỗi; câu khác
  * (bị chặn, sổ vừa đổi) → cần xem. Cần xem và lỗi giữ tới khi bấm × hoặc Esc. Không lấy tiêu điểm khi hiện để không cắt ngang ô đang gõ.
- * Chữ nằm ở .live-notice (giữ tên cũ cho test và trình đọc màn hình); tắt chỉ ẩn, chữ còn tới lần báo sau. */
+ * Chữ nằm ở .live-notice (giữ tên cũ cho test và trình đọc màn hình); tắt chỉ ẩn, chữ còn tới lần báo sau.
+ * COT-PHU-PHI-02 (4/12/2026): show(text, { action: { label, run }, onHide }) thêm một nút việc (Hoàn tác) trước nút ×; bấm nút
+ * thì tắt rồi chạy run. onHide chạy một lần khi thông báo này tắt (hết giờ, ×, Esc, nút việc, hay bị câu khác thay). */
 (() => {
   'use strict';
   const ERROR = /^(Không|Chưa rõ|Lỗi)|không (lưu|tải|ghi|duyệt|đọc|giữ|đính|tách)[^.]* được|không hợp lệ/i;
@@ -15,7 +17,7 @@
     error: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
   };
   const svg = paths => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-  let host = null, box = null, timer = 0, left = 0, started = 0, paused = false;
+  let host = null, box = null, timer = 0, left = 0, started = 0, paused = false, action = null, onHide = null;
 
   function build() {
     if (host || typeof document.createElement !== 'function' || !document.body) return host;
@@ -24,11 +26,13 @@
     host.setAttribute('aria-live', 'polite');
     host.hidden = true;
     host.innerHTML = '<div class="cn-toast" role="status"><span class="cn-toast-icon"></span><p class="cn-toast-text live-notice"></p>'
+      + '<button type="button" class="cn-toast-action" hidden></button>'
       + `<button type="button" class="cn-toast-close" aria-label="Đóng thông báo" title="Đóng">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button>`
       + '<span class="cn-toast-timer" aria-hidden="true"></span></div>';
     document.body.append(host);
     box = host.firstElementChild;
     box.querySelector('.cn-toast-close').addEventListener('click', hide);
+    box.querySelector('.cn-toast-action').addEventListener('click', () => { const run = action; hide(); run?.(); });
     box.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); hide(); } });
     box.addEventListener('mouseenter', pause);
     box.addEventListener('mouseleave', resume);
@@ -62,6 +66,12 @@
     const kind = options.kind || kindOf(value);
     clearTimeout(timer);
     left = 0; paused = false;
+    ended();
+    action = typeof options.action?.run === 'function' ? options.action.run : null;
+    onHide = typeof options.onHide === 'function' ? options.onHide : null;
+    const button = box.querySelector('.cn-toast-action');
+    button.hidden = !action;
+    button.textContent = action ? String(options.action.label ?? 'Hoàn tác') : '';
     box.className = `cn-toast is-${kind}`;
     box.setAttribute('role', kind === 'error' ? 'alert' : 'status');
     box.querySelector('.cn-toast-icon').innerHTML = svg(ICONS[kind]);
@@ -72,15 +82,23 @@
     void box.offsetWidth;
     box.classList.add('entering');
     if (kind === 'ok') {
-      const ms = Math.min(12000, Math.max(5000, 3000 + value.length * 60));
+      // Có nút việc thì để lâu hơn (ít nhất 10 giây) cho người kịp bấm Hoàn tác.
+      const ms = Math.min(12000, Math.max(action ? 10000 : 5000, 3000 + value.length * 60));
       box.style.setProperty('--cn-toast-ms', `${ms}ms`);
       count(ms);
     }
+  }
+  // Báo cho người gọi của thông báo đang hiện (một lần) rằng nó đã tắt hoặc bị thay.
+  function ended() {
+    const done = onHide;
+    onHide = null; action = null;
+    done?.();
   }
   function hide() {
     clearTimeout(timer);
     left = 0; paused = false;
     if (host) host.hidden = true;
+    ended();
   }
   window.CongNoThongBao = { show, hide, kindOf };
 })();
