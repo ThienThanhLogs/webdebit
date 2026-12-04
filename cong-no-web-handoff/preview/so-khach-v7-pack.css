@@ -1732,6 +1732,12 @@ body:has(.book-status-row.is-saving) .hoi-dap-nut{bottom:72px}
 .hoi-dap-viec a,.hoi-dap-viec button{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--hd-line);
   border-radius:var(--radius);background:var(--hd-surface);color:var(--hd-accent-ink);font-weight:600;text-decoration:none}
 .hoi-dap-viec a:hover,.hoi-dap-viec button:hover{border-color:var(--hd-accent)}
+/* "Báo sai": việc phụ, nhẹ hơn "Mở trang" (không viền, chữ xám), nằm cuối hàng. Đã báo thì mờ, không đổi khi rê chuột. */
+.hoi-dap-viec .hoi-dap-bao{margin-left:auto;border-color:transparent;background:none;color:var(--hd-ink-2);font-weight:400}
+.hoi-dap-viec .hoi-dap-bao:hover{border-color:var(--hd-line);background:var(--hd-surface)}
+.hoi-dap-viec .hoi-dap-bao[aria-disabled="true"]{color:var(--hd-ink-3);cursor:default;border-color:transparent;background:none}
+.hoi-dap-bao .hoi-dap-quay{width:10px;height:10px}
+.hoi-dap-bao-loi{margin:6px 0 0;color:var(--hd-critical);font-size:13px}
 .hoi-dap-dap.loi{border-color:var(--hd-critical)}
 .hoi-dap-dap.loi .hoi-dap-chu{color:var(--hd-critical)}
 .hoi-dap-cho{color:var(--hd-ink-2)}

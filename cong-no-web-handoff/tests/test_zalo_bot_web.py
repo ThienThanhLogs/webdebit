@@ -51,6 +51,7 @@ class WebLineTests(unittest.TestCase):
         self.assertEqual(web.parse(wire(type="web_ping", login=LOGIN)), web.Ping(LOGIN))
         self.assertEqual(web.parse(wire(type="web_ask", ref=REF, login=LOGIN, text="  khách A nợ bao nhiêu ")),
                          web.Ask(REF, LOGIN, "khách A nợ bao nhiêu"))
+        self.assertEqual(web.parse(wire(type="web_flag", ref=REF, login=LOGIN)), web.Flag(REF, LOGIN))
 
     def test_rejects_off_shape_lines_with_a_short_code(self):
         ask = {"type": "web_ask", "ref": REF, "login": LOGIN, "text": "hỏi"}
@@ -64,6 +65,9 @@ class WebLineTests(unittest.TestCase):
             wire(**{**ask, "role": "admin"}): "bad_type",   # khóa lạ: không cho tự nâng quyền qua dòng
             wire(type="web_ping", login=LOGIN, extra=1): "bad_type",
             wire(type="send", login=LOGIN): "bad_type",
+            wire(type="web_flag", ref="ABC", login=LOGIN): "bad_ref",
+            wire(type="web_flag", ref=REF, login=LOGIN, text="sai"): "bad_type",
+            wire(type="web_flag", ref=REF, login="x"): "bad_login",
             b"x" * 20_000: "line_too_long",
         }
         for raw, code in cases.items():
@@ -153,6 +157,29 @@ class WebChannelTests(unittest.TestCase):
         log = json.loads((self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8"))
         self.assertEqual((log["kenh"], log["login"], log["outcome"]), ("web", LOGIN, "answered"))
 
+    def test_flag_logs_a_line_pointing_at_the_answer_and_counts_it(self):
+        # Nút "Báo sai" (chốt 4/12/2026): một dòng nhật ký cùng ref của lượt trả lời, đếm web_flagged; bot tắt vẫn ghi được.
+        service = self.service(enabled=False)
+        out = json.loads(service.web.flag(web.Flag(REF, LOGIN)))
+        self.assertEqual(out, {"v": 1, "type": "web_flagged", "ref": REF, "ok": True})
+        self.assertEqual(service.counters.snapshot(NOW), {"web_flagged": 1})
+        log = json.loads((self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8"))
+        self.assertEqual({key: log[key] for key in ("kenh", "login", "ref", "outcome")},
+                         {"kenh": "web", "login": LOGIN, "ref": REF, "outcome": "flagged"})
+
+    def test_flag_from_a_login_outside_the_list_is_not_logged(self):
+        service = self.service()
+        out = json.loads(service.web.flag(web.Flag(REF, "la@example.com")))
+        self.assertFalse(out["ok"])
+        self.assertFalse(self.cfg.log_dir.exists())
+        self.assertEqual(service.counters.snapshot(NOW), {"web_off": 1})
+
+    def test_flag_says_not_ok_when_the_log_cannot_be_written(self):
+        service = self.service()
+        with patch.object(service.logbook, "write", side_effect=OSError("disk")):
+            self.assertFalse(json.loads(service.web.flag(web.Flag(REF, LOGIN)))["ok"])
+        self.assertEqual(service.error, "log_write_failed")
+
     def test_follow_up_gets_context_and_reset_clears_it(self):
         service = self.service(answered(), answered(), answered())
         self.ask(service)
@@ -231,6 +258,7 @@ class WebSocketTests(unittest.TestCase):
                 if body["xong"]:
                     results["answer"] = body
                     break
+            results["flag"] = await asyncio.to_thread(hoi.flag, json.dumps({"ma": posted["ma"]}).encode(), LOGIN)
             started[0].stop.set()
             self.assertEqual(await asyncio.wait_for(task, 5), 0)
 
@@ -239,6 +267,10 @@ class WebSocketTests(unittest.TestCase):
         self.assertEqual(results["stranger"], {"bat": False})
         self.assertEqual(results["answer"]["ket_qua"], "answered")
         self.assertEqual(results["answer"]["mo"], "/so-khach-v7-live.html?customer=7")
+        self.assertEqual(results["flag"], (200, {"da_bao": True}))
+        lines = [json.loads(line) for line in next(cfg.log_dir.glob("*.jsonl")).read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([line["outcome"] for line in lines], ["answered", "flagged"])
+        self.assertEqual(lines[0]["ref"], lines[1]["ref"])
         self.assertFalse(cfg.web_socket.exists())
 
     def test_brain_runs_without_web_channel_when_folder_is_missing(self):
@@ -263,11 +295,12 @@ class WebSocketTests(unittest.TestCase):
 class FakeBrain:
     """Bộ não giả cho API: trả lời theo hàm `answer(payload)`; `gate` giữ câu trả lời tới khi test cho đi."""
 
-    def __init__(self, answer=None, on=True):
+    def __init__(self, answer=None, on=True, flag=None):
         self.answer = answer or (lambda payload: {"v": 1, "type": "web_answer", "ref": payload["ref"], "outcome": "answered",
                                                   "text": "Khách A còn nợ 350.000.000 đ.", "notes": ["Nguồn: Sổ khách"],
                                                   "link": "/so-khach-v7-live.html?customer=7"})
         self.on = on
+        self.flag = flag or (lambda payload: {"v": 1, "type": "web_flagged", "ref": payload["ref"], "ok": True})
         self.gate = threading.Event()
         self.gate.set()
         self.payloads = []
@@ -278,12 +311,18 @@ class FakeBrain:
             if self.on is None:
                 raise OSError("no socket")
             return {"v": 1, "type": "web_pong", "bat": self.on}
+        if payload["type"] == "web_flag":
+            return self.flag(payload)
         self.gate.wait(5)
         return self.answer(payload)
 
 
 def ask(hoi, text="khách A nợ bao nhiêu", login=LOGIN):
     return hoi.post(json.dumps({"cau_hoi": text}).encode(), login)[1]["ma"]
+
+
+def flag(hoi, ma, login=LOGIN):
+    return hoi.flag(json.dumps({"ma": ma}).encode(), login)
 
 
 class HoiApiTests(unittest.TestCase):
@@ -360,6 +399,66 @@ class HoiApiTests(unittest.TestCase):
             body = hoi.answer(f"ma={ask(hoi)}", LOGIN)[1]
             self.assertEqual((body["ket_qua"], body["tra_loi"]), ("loi", v7_hoi.LOST))
 
+    def test_flag_only_by_the_asker_after_the_answer_and_only_once(self):
+        brain_ = FakeBrain()
+        hoi = v7_hoi.Hoi(brain_)
+        ma = ask(hoi)
+        with self.assertRaises(api.ApiError) as caught:
+            flag(hoi, ma)   # chưa nhận câu trả lời: chưa có gì để báo
+        self.assertEqual(caught.exception.code, "HOI_KHONG_CO")
+        hoi.answer(f"ma={ma}", LOGIN)
+        with self.assertRaises(api.ApiError) as caught:
+            flag(hoi, ma, "khac@example.com")
+        self.assertEqual((caught.exception.status, caught.exception.code), (404, "HOI_KHONG_CO"))
+        self.assertEqual(flag(hoi, ma), (200, {"da_bao": True}))
+        self.assertEqual(flag(hoi, ma), (200, {"da_bao": True}))
+        sent = [payload for payload in brain_.payloads if payload["type"] == "web_flag"]
+        self.assertEqual(sent, [{"v": 1, "type": "web_flag", "ref": ma, "login": LOGIN}])   # bấm lại không gửi lần hai
+
+    def test_flag_is_only_for_real_answers_and_expires_after_a_day(self):
+        clock = [1000.0]
+        busy = FakeBrain(lambda payload: {"v": 1, "type": "web_answer", "ref": payload["ref"], "outcome": "busy", "text": "Đợi",
+                                          "notes": [], "link": None})
+        hoi = v7_hoi.Hoi(busy, clock=lambda: clock[0])
+        ma = ask(hoi)
+        hoi.answer(f"ma={ma}", LOGIN)
+        with self.assertRaises(api.ApiError):
+            flag(hoi, ma)
+        hoi = v7_hoi.Hoi(FakeBrain(), clock=lambda: clock[0])
+        ma = ask(hoi)
+        hoi.answer(f"ma={ma}", LOGIN)
+        clock[0] += v7_hoi.FLAG_KEEP_SECONDS + 1
+        with self.assertRaises(api.ApiError):
+            flag(hoi, ma)
+
+    def test_answered_codes_are_capped(self):
+        hoi = v7_hoi.Hoi(FakeBrain())
+        with patch.object(v7_hoi, "MAX_ANSWERED", 2):
+            codes = []
+            for _ in range(3):
+                codes.append(ask(hoi))
+                hoi.answer(f"ma={codes[-1]}", LOGIN)
+            self.assertEqual(list(hoi.answered), codes[1:])
+
+    def test_flag_brain_failure_can_be_retried_and_bad_bodies_are_refused(self):
+        for broken in (lambda payload: (_ for _ in ()).throw(OSError("gone")),
+                       lambda payload: {"v": 1, "type": "web_flagged", "ref": payload["ref"], "ok": False},
+                       lambda payload: {"v": 1, "type": "web_flagged", "ref": "ffffffffffffffff", "ok": True}):
+            brain_ = FakeBrain(flag=broken)
+            hoi = v7_hoi.Hoi(brain_)
+            ma = ask(hoi)
+            hoi.answer(f"ma={ma}", LOGIN)
+            with self.assertRaises(api.ApiError) as caught:
+                flag(hoi, ma)
+            self.assertEqual((caught.exception.status, caught.exception.code), (503, "HOI_BAO_SAI_LOI"))
+            brain_.flag = FakeBrain().flag
+            self.assertEqual(flag(hoi, ma), (200, {"da_bao": True}))
+        hoi = v7_hoi.Hoi(FakeBrain())
+        for raw in (b"rac", b"{}", b'{"ma": "XYZ"}', json.dumps({"ma": REF, "login": "sep@example.com"}).encode()):
+            with self.subTest(raw=raw), self.assertRaises(api.ApiError) as caught:
+                hoi.flag(raw, LOGIN)
+            self.assertEqual((caught.exception.status, caught.exception.code), (400, "HOI_SAI"))
+
     def test_open_link_is_dropped_unless_it_is_a_page_of_this_web(self):
         for link, kept in (("/so-khach-v7-live.html?customer=7&month=2026-10", True), ("/zalo-chat.html?q=kh%C3%A1ch", True),
                            ("https://evil.example/x.html", False), ("//evil.example/x.html", False),
@@ -381,6 +480,8 @@ class HoiApiTests(unittest.TestCase):
                     break
                 time.sleep(0.01)
             self.assertEqual(brain_.payloads[-1]["login"], LOGIN)
+            self.assertEqual(call("POST", "/api/v7/hoi/bao-sai", json.dumps({"ma": body["ma"]}).encode()), (200, {"da_bao": True}))
+            self.assertEqual(brain_.payloads[-1], {"v": 1, "type": "web_flag", "ref": body["ma"], "login": LOGIN})
             with self.assertRaises(api.ApiError) as caught:
                 call("GET", "/api/v7/hoi?x=1")
             self.assertEqual(caught.exception.status, 422)

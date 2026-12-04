@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from . import config, model, state, tools, verify
 from .budget import Budget
-from .webapi import WebApi
+from .webapi import ApiError, WebApi
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 # Ước tính thô mỗi câu (nano-USD), chỉ để in trước khi chạy; chi phí thật lấy từ token mỗi lượt.
@@ -132,6 +132,8 @@ def build(ctx: tools.Context, limit: int = 30) -> tuple[list[Case], int]:
         state_word = (debt_now.get("doi_soat") or {}).get("trang_thai")
         if state_word in ("khop", "lech_tong", "chi_lech_thang"):
             add(f"doi_soat_{customer}", "doi_soat", f"Sổ khách {name} có khớp Sheet không?", ["khớp"] if state_word == "khop" else ["lệch"])
+    if rows:
+        _container_case(ctx, rows[0]["customer_id"], add)
     _hard_cases(ctx, rows, add)
     if ctx.user.role == "admin":
         machine = _get(ctx, "may_chay", {}) or {}
@@ -146,6 +148,24 @@ def build(ctx: tools.Context, limit: int = 30) -> tuple[list[Case], int]:
 def _book(name: str, customer: int) -> str:
     """Tên kèm mã sổ, để câu hỏi chỉ đúng một sổ."""
     return f"{name} (mã sổ {customer})"
+
+
+def _container_case(ctx: tools.Context, customer: int, add: Callable) -> None:
+    """Tra cont (chốt 4/12/2026): số cont của chuyến đã tính tiền mới nhất ở sổ nợ nhiều nhất; đáp án là tên sổ, ngày chuyến và
+    tiền chuyến, tính bằng chính công cụ `tim_container`. Số cont chỉ nằm trong câu hỏi trên hao, như tên khách."""
+    try:
+        trips = [row for row in ctx.get("ledger", customer=str(customer)).get("trips") or [] if isinstance(row, dict)
+                 and row.get("status") == "confirmed" and 4 <= len(tools.cont_key(row.get("container"))) <= 20]
+    except (ApiError, AttributeError):
+        trips = []
+    trips.sort(key=lambda row: str(row.get("event_date") or ""))
+    cont = tools.cont_key(trips[-1]["container"]) if trips else None
+    found = _get(ctx, "tim_container", {"so": cont}) if cont else None
+    row = next((row for row in (found or {}).get("chuyen") or [] if row.get("khach_id") == customer and row.get("khop_du_so")
+                and row.get("tinh_tien") == "da_tinh"), None) or {}
+    name = tools._name(ctx, customer)
+    add("tim_container", "tim_container", f"Container {cont} của khách nào, đã tính tiền chưa, chuyến ngày nào?",
+        [name] if name else None, _day(row.get("ngay")), _money(row.get("tien_chuyen_vnd")))
 
 
 def _shared_fragment(names: dict[int, dict]) -> tuple[str, list[str]] | None:

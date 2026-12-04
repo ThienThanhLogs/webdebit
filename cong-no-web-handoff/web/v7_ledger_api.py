@@ -457,6 +457,9 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
     if method == "POST" and parts.path == v7_hoi.PATH:
         # HOI-WEB-01: câu hỏi ô chat chuyển cho bộ não bot, không ghi sổ; như presence không bỏ dấu đọc, không đánh thức luồng nền.
         return v7_hoi.HOI.post(raw, actor)
+    if method == "POST" and parts.path == v7_hoi.FLAG_PATH:
+        # HOI-WEB-01: nút "Báo sai" chỉ ghi nhật ký của bộ não, không ghi sổ; như câu hỏi không bỏ dấu đọc, không đánh thức luồng nền.
+        return v7_hoi.HOI.flag(raw, actor)
     if method == "POST" and parts.path == v7_client_log.PATH:
         # GHI-CAU-BAO-01: chỉ in một dòng vào log, như presence không bỏ dấu đọc, không đánh thức hộp ngoại lệ hay luồng tính sẵn.
         return v7_client_log.post(raw, actor)

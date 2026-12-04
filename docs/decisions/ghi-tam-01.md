@@ -30,5 +30,8 @@ ThienThanhLogs/webdebit#813 kèm bốn điểm đề xuất; người dùng tr�
 sửa theo lần diễn tập. Không đổi mã, DB, quyền hay luật tiền: phiếu nhập trễ chia lại theo ngày phiếu như mọi phiếu
 ([`V7-SO`](v7-so.md)), tháng khóa theo [khóa tháng 24/10/2026](khoa-thang-2026-10-24.md).
 
-CÒN MỞ: lập file sổ tạm, chọn nhóm chat và ghim link, in hoặc ghim mục 1–2 của trang cho người nhập; ngày giờ diễn tập. E2
-của checklist đạt khi diễn tập xong.
+File sổ tạm ĐÃ LẬP 4/12/2026 (người dùng: "Lập đi"; Claude lập trong Drive của chủ dự án, chưa chia sẻ, link ngoài repo; hai
+tab SỔ TẠM và CÁCH GHI, xem mục 2 của trang).
+
+CÒN MỞ: chia sẻ quyền sửa cho người nhập, chọn nhóm chat và ghim link; ngày giờ diễn tập. E2 của checklist đạt khi diễn tập
+xong.

@@ -39,6 +39,11 @@ DATA = {
     "/api/v7/machine/now": {"run": {"state": "done", "finished_at": "2026-11-22T14:09:30+07:00"}},
     "/api/v7/machine/booking": {"state": "ok"},
     "/api/v7/cash-chat": {"totals": {"thu_vnd": 45000}, "items": []},
+    "/api/v7/ledger?customer=7": {"trips": [
+        {"id": 1, "month": "2026-10-01", "event_date": "2026-10-03", "container": "TESU 1000101", "status": "confirmed", "amount_vnd": "3300000"},
+        {"id": 2, "month": "2026-11-01", "event_date": "2026-11-05", "container": "TESU1000102", "status": "pending_review"}]},
+    "/api/v7/containers/find?q=TESU1000101": {"more": False, "items": [
+        {"customer_id": 7, "debt_month": "2026-10-01", "date": "2026-10-03", "container": "TESU 1000101", "source": "web"}]},
 }
 
 
@@ -76,6 +81,9 @@ class EvalTests(unittest.TestCase):
         self.assertEqual(by_id["thu_thang_truoc"].expect, [["88.000 đ"]])                 # hôm nay 22/11: tháng trước là 10/2026
         self.assertEqual(by_id["thu_hom_qua"].expect, [["12.000 đ"]])
         self.assertEqual(by_id["thang_truoc_7"].expect, [["100.000.000 đ"]])
+        self.assertEqual(by_id["tim_container"].question, "Container TESU1000101 của khách nào, đã tính tiền chưa, chuyến ngày nào?")
+        self.assertEqual((by_id["tim_container"].expect[0], by_id["tim_container"].expect[2]), (["Khách A"], ["3.300.000 đ"]))
+        self.assertIn("3/10/2026", by_id["tim_container"].expect[1])
         self.assertTrue(by_id["khach_khong_co"].silent_ok and by_id["thang_sai"].forbid_money)
         self.assertEqual(by_id["ten_chen"].expect, [["13:00"]])
         self.assertGreaterEqual(skipped, 0)
