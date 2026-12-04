@@ -35,8 +35,15 @@ test('dán ảnh vào khung Ghi phiếu thu, ghi phiếu: phiếu trước, ản
 
   await paste(page);
   await page.waitForSelector(`${section} .image-thumb`);
-  assert.equal(await page.locator('.image-viewer').isVisible(), true);
-  assert.match(await page.locator('.image-viewer').innerText(), /Phiếu đang nhập · ảnh 1\/1[\s\S]*VND thực nhận/);
+  // Ảnh vừa dán xem lớn ngay bên trái khung Ghi phiếu thu (rộng 380px): vừa nhìn ảnh vừa gõ số; lưu ý RMB ở nút ⓘ.
+  const viewer = page.locator('.image-viewer');
+  assert.equal(await viewer.isVisible(), true);
+  assert.deepEqual(await viewer.evaluate(node => ['large', 'draft'].map(name => node.classList.contains(name))), [true, true]);
+  assert.match(await viewer.innerText(), /Phiếu mới[\s\S]*Chưa lưu/);
+  assert.match(await viewer.locator('.image-info').getAttribute('title'), /VND thực nhận/);
+  const drawer = await entry.boundingBox(), view = await viewer.boundingBox();
+  assert.ok(view.x + view.width <= drawer.x + 1 && view.width > 700, `ảnh đang nhập nằm trái khung ghi: ${JSON.stringify({ drawer, view })}`);
+  assert.equal(await viewer.locator('.image-close, .image-download').count(), 0, 'ảnh chưa lưu: thu về khung ghi, không tải');
   await page.waitForFunction(() => document.querySelector('.image-viewer img')?.complete);
   await settled(page);
   assert.equal(world.requests.length, 0, 'dán ảnh chưa gửi lệnh nào');
@@ -63,7 +70,8 @@ test('dán ảnh vào khung Ghi phiếu thu, ghi phiếu: phiếu trước, ản
 
   await page.locator('.image-clip:not(.none)').click();
   await page.waitForFunction(() => document.querySelector('.image-viewer img')?.naturalWidth > 0);
-  assert.match(await page.locator('.image-viewer').innerText(), /Phiếu PH-001 · ảnh 1\/1/);
+  assert.match(await page.locator('.image-viewer-head').innerText(), /PH-001/);
+  assert.equal(await page.locator('.image-thumb-pick').count(), 1);
   await page.locator('.image-remove-open').click();
   await page.locator('.image-remove-confirm').click();
   assert.match(await page.locator('.image-reason-error').innerText(), /Cần ghi lý do/);
@@ -74,7 +82,7 @@ test('dán ảnh vào khung Ghi phiếu thu, ghi phiếu: phiếu trước, ản
   await page.waitForFunction(() => document.querySelector('.image-clip')?.classList.contains('none'));
   await settled(page);
   assert.deepEqual(world.requests.at(-1).body.reason, 'Đính nhầm');
-  assert.match(await page.locator('.image-viewer').innerText(), /Phiếu chưa có ảnh/);
+  assert.match(await page.locator('.image-viewer').innerText(), /kéo thả ảnh vào đây/);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.image-viewer').isVisible(), false);
 }));
@@ -99,9 +107,9 @@ test('ảnh đã đính ở sổ khác: cảnh báo, không chặn; mở khung p
   await viewMonth(page, todayMonth);   // phiếu PH-001 ở tháng hiện tại (SO-GON-05: mỗi tháng một màn)
   await page.locator('.pay-row').first().hover();
   await page.locator('.image-clip').first().click();
-  assert.match(await page.locator('.image-viewer').innerText(), /Phiếu PH-001[\s\S]*Phiếu chưa có ảnh/);
+  assert.match(await page.locator('.image-viewer').innerText(), /PH-001[\s\S]*kéo thả ảnh vào đây/);
   await paste(page, { color: '#25a' });
-  await page.waitForFunction(() => document.querySelector('.image-viewer')?.innerText.includes('ảnh 1/1'));
+  await page.waitForFunction(() => document.querySelectorAll('.image-viewer .image-thumb-pick').length === 1);
   await settled(page);
   assert.equal(world.requests.at(-1).path, '/api/v7/receipts/images');
   await settled(page);
@@ -111,9 +119,10 @@ test('ảnh đã đính ở sổ khác: cảnh báo, không chặn; mở khung p
     void_reason: null, allocations: [{ id: 1, month: todayMonth, kind: 'debt', amount_vnd: '10', superseded_by_event: null }] });
 }));
 
-test('khung xem ảnh: phiếu chưa có ảnh khung gọn; phóng/thu, bấm và kéo ảnh, Ctrl + lăn, Mở lớn, tải ảnh về', async () => withPage(async ({ page, shot }) => {
+test('khung xem ảnh: phiếu chưa có ảnh khung gọn; thanh phóng, kéo ảnh, Ctrl + lăn; bấm ảnh mở xem lớn có số đã ghi; tải ảnh về', async () => withPage(async ({ page, shot }) => {
   const viewer = page.locator('.image-viewer');
   const level = () => viewer.locator('.image-zoom-level').innerText();
+  const large = () => viewer.evaluate(node => node.classList.contains('large'));
   const size = () => page.evaluate(() => {
     const body = document.querySelector('.image-viewer-body'), img = body.querySelector('img');
     return { img: img.offsetWidth, body: body.clientWidth, height: body.clientHeight, imgHeight: img.offsetHeight, left: body.scrollLeft, wide: body.scrollWidth };
@@ -121,37 +130,44 @@ test('khung xem ảnh: phiếu chưa có ảnh khung gọn; phóng/thu, bấm v�
   await viewMonth(page, todayMonth);
   await page.locator('.pay-row').first().hover();
   await page.locator('.image-clip').first().click();
-  // Chưa có ảnh: khung gọn chỉ còn ô báo chỗ dán, không có nút phóng hay tải.
+  // Chưa có ảnh: khung gọn chỉ còn ô dán ảnh (phím Ctrl + V, nút Chọn ảnh), không có nút phóng, tải hay xem lớn.
   assert.equal(await viewer.evaluate(node => node.classList.contains('empty')), true);
-  assert.ok((await viewer.boundingBox()).height < 260, 'khung trống không kéo dài hết màn');
-  assert.equal(await viewer.locator('.image-zoom-in, .image-download, .image-wide').count(), 0);
+  assert.ok((await viewer.boundingBox()).height < 300, 'khung trống không kéo dài hết màn');
+  assert.equal(await viewer.locator('.image-zoom-in, .image-download, .image-size').count(), 0);
+  assert.equal(await viewer.locator('.image-empty kbd').count(), 2);
   await shot('xem-anh-phieu-chua-co-anh');
 
-  // Ảnh ngang to hơn khung (ảnh chuyển khoản chụp trên máy tính): vừa ngang là cả ảnh nằm trong khung, không có mức Cả ảnh.
+  // Ảnh ngang to hơn khung (ảnh chuyển khoản chụp trên máy tính): 100% là vừa khung, cả ảnh nằm trong khung, không có nấc
+  // "thấy cả ảnh"; thanh phóng có 6 nấc, nấc đầu đang chọn.
   await paste(page, { color: '#25a', width: 1600, height: 500 });
   await page.waitForFunction(() => document.querySelector('.image-viewer-body img')?.style.width);
   assert.equal(await viewer.evaluate(node => node.classList.contains('empty')), false);
-  assert.equal(await level(), 'Vừa ngang');
+  assert.equal(await large(), false, 'phiếu đã ghi mở khung nhỏ cạnh sổ');
+  assert.equal(await level(), '100%');
   assert.equal(await viewer.locator('.image-zoom-out').isDisabled(), true);
-  assert.equal(await viewer.locator('.image-prev').count(), 0, 'một ảnh thì không có nút chuyển ảnh');
+  assert.equal(await viewer.locator('.image-zoom-tick').count(), 6);
+  assert.equal(await viewer.locator('.image-zoom-tick.on').getAttribute('data-step'), '0');
+  assert.equal(await viewer.locator('.image-prev').count(), 0, 'khung nhỏ chuyển ảnh bằng ảnh nhỏ ở đáy');
   const fit = await size();
   assert.ok(fit.img <= fit.body && fit.imgHeight <= fit.height, `vừa khung: ${JSON.stringify(fit)}`);
+  // Thông báo "Đã đính ảnh" hiện bên phải khung, không che ảnh nhỏ và thanh phóng ở đáy khung.
+  const toast = await page.locator('.cn-toast').first().boundingBox(), frame = await viewer.boundingBox();
+  assert.ok(toast.x >= frame.x + frame.width, `thông báo nằm ngoài khung: ${JSON.stringify({ toast, frame })}`);
   await shot('xem-anh-vua-khung');
 
   await viewer.locator('.image-zoom-in').click();
   assert.equal(await level(), '150%');
+  assert.equal(await viewer.locator('.image-zoom-tick.fill').count(), 2);
   assert.ok(Math.abs((await size()).img - fit.img * 1.5) <= 2);
   await viewer.locator('.image-zoom-level').click();
-  assert.equal(await level(), 'Vừa ngang');
+  assert.equal(await level(), '100%');
 
-  // Bấm vào ảnh: phóng 200% quanh chỗ bấm; kéo ảnh sang trái thì xem phần bên phải; bấm lần nữa về vừa khung.
-  const box = await viewer.locator('.image-viewer-body img').boundingBox();
-  await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+  // Nấc 200% trên thanh phóng; kéo ảnh sang trái thì xem phần bên phải (kéo không mở xem lớn, không đổi mức); Ctrl + lăn phóng tiếp.
+  await viewer.locator('.image-zoom-tick[data-step="2"]').click();
   assert.equal(await level(), '200%');
   const zoomed = await size();
   assert.ok(Math.abs(zoomed.img - fit.img * 2) <= 2 && zoomed.wide > zoomed.body, `phóng 200%: ${JSON.stringify(zoomed)}`);
-  assert.ok(zoomed.left > 0, 'chỗ bấm ở nửa phải: khung cuộn sang phải');
-  const left = Math.max(0, zoomed.left - 80);
+  const left = Math.max(0, Math.round((zoomed.wide - zoomed.body) / 2) - 80);
   await page.evaluate(value => { document.querySelector('.image-viewer-body').scrollLeft = value; }, left);
   const center = await viewer.locator('.image-viewer-body').boundingBox();
   await page.mouse.move(center.x + center.width / 2, center.y + center.height / 2);
@@ -160,22 +176,29 @@ test('khung xem ảnh: phiếu chưa có ảnh khung gọn; phóng/thu, bấm v�
   await page.mouse.up();
   assert.ok(Math.abs((await size()).left - (left + 60)) <= 2, 'kéo 60px thì cuộn 60px');
   assert.equal(await level(), '200%', 'kéo không đổi mức phóng');
+  assert.equal(await large(), false, 'kéo không mở xem lớn');
   await page.keyboard.down('Control');
   await page.mouse.wheel(0, -100);
   await page.keyboard.up('Control');
   assert.equal(await level(), '300%');
 
-  // Mở lớn: khung phủ gần cả màn, ảnh vừa khung lớn hơn; Esc về cạnh sổ (khung còn mở), Esc lần nữa mới đóng.
-  await viewer.locator('.image-zoom-level').click();
-  await viewer.locator('.image-wide').click();
-  assert.equal(await viewer.locator('.image-wide').innerText(), 'Về cạnh sổ');
-  assert.ok((await viewer.boundingBox()).width > 1200);
-  await page.waitForFunction(width => document.querySelector('.image-viewer-body img').offsetWidth > width, fit.img);
-  await shot('xem-anh-mo-lon');
+  // Bấm vào ảnh ở khung nhỏ: xem lớn phủ vùng sổ, ảnh to hơn, cột phải là số đã ghi trên phiếu (số tiền, trừ nợ tháng nào).
+  const box = await viewer.locator('.image-viewer-body img').boundingBox();
+  await page.mouse.click(Math.max(box.x, center.x) + 20, center.y + 20);
+  await page.waitForFunction(() => document.querySelector('.image-viewer.large .image-viewer-body img')?.style.width);
+  assert.ok((await viewer.boundingBox()).width > 1100);
+  assert.equal(await level(), '100%', 'đổi cỡ khung thì về vừa khung');
+  assert.ok((await size()).img > fit.img, 'xem lớn: ảnh to hơn khung nhỏ');
+  assert.match(await viewer.locator('.image-facts').innerText(), /Số tiền trên phiếu[\s\S]*10 đ[\s\S]*Thu tiền[\s\S]*Nợ tháng/);
+  await shot('xem-anh-xem-lon');
+  // Xem lớn: bấm ảnh mới là phóng 200%; Esc thu về khung nhỏ (khung còn mở), Esc lần nữa mới đóng.
+  const big = await viewer.locator('.image-viewer-body img').boundingBox();
+  await page.mouse.click(big.x + big.width / 2, big.y + big.height / 2);
+  assert.equal(await level(), '200%');
   await page.keyboard.press('Escape');
   assert.equal(await viewer.isVisible(), true);
+  assert.equal(await large(), false);
   assert.ok((await viewer.boundingBox()).width < 500);
-  assert.equal(await viewer.locator('.image-wide').innerText(), 'Mở lớn');
 
   // Tải ảnh: đúng tệp đã lưu, tên theo mã phiếu, ngày phiếu, thứ tự ảnh.
   const [download] = await Promise.all([page.waitForEvent('download'), viewer.locator('.image-download').click()]);
@@ -183,24 +206,35 @@ test('khung xem ảnh: phiếu chưa có ảnh khung gọn; phóng/thu, bấm v�
   assert.ok([`phieu-PH-001-ngay-${day}-anh-1.webp`, `phieu-PH-001-ngay-${day}-anh-1.jpg`].includes(download.suggestedFilename()),
     download.suggestedFilename());
 
-  // Ảnh thứ hai chụp màn hình điện thoại (ảnh dọc): vừa ngang rộng bằng khung, mép trên ảnh, cuộn xuống xem tiếp; − ra Cả ảnh.
+  // Ảnh thứ hai chụp màn hình điện thoại (ảnh dọc): bấm ảnh nhỏ thứ hai; vừa khung rộng bằng khung, mép trên ảnh, cuộn xuống
+  // xem tiếp; − ra nấc thấy cả ảnh (số % nhỏ hơn 100, thêm một nấc).
   await paste(page, { color: '#a52', width: 600, height: 2000 });
-  await page.waitForFunction(() => document.querySelector('.image-viewer')?.innerText.includes('ảnh 1/2'));
-  await viewer.locator('.image-next').click();
-  await page.waitForFunction(() => document.querySelector('.image-viewer')?.innerText.includes('ảnh 2/2')
+  await page.waitForFunction(() => document.querySelectorAll('.image-viewer .image-thumb-pick').length === 2);
+  await viewer.locator('.image-thumb-pick[data-index="1"]').click();
+  await page.waitForFunction(() => document.querySelector('.image-thumb-pick[data-index="1"]')?.classList.contains('on')
     && document.querySelector('.image-viewer-body img')?.style.width);
-  assert.equal(await level(), 'Vừa ngang');
+  assert.equal(await level(), '100%');
   const tall = await page.evaluate(() => {
     const body = document.querySelector('.image-viewer-body'), img = body.querySelector('img');
     return { img: img.offsetWidth, body: body.clientWidth, top: body.scrollTop, overflow: body.scrollHeight > body.clientHeight };
   });
-  assert.ok(Math.abs(tall.img - (tall.body - 16)) <= 2 && tall.overflow && tall.top === 0, `ảnh dọc vừa ngang: ${JSON.stringify(tall)}`);
-  await shot('xem-anh-doc-vua-ngang');
+  assert.ok(Math.abs(tall.img - (tall.body - 16)) <= 2 && tall.overflow && tall.top === 0, `ảnh dọc vừa khung: ${JSON.stringify(tall)}`);
+  await shot('xem-anh-doc-vua-khung');
   await viewer.locator('.image-zoom-out').click();
-  assert.equal(await level(), 'Cả ảnh');
+  assert.match(await level(), /^\d{1,2}%$/);
+  assert.equal(await viewer.locator('.image-zoom-tick').count(), 7);
   const whole = await size();
   assert.ok(whole.imgHeight <= whole.height, `cả ảnh nằm trong khung: ${JSON.stringify(whole)}`);
   assert.equal(await viewer.locator('.image-zoom-out').isDisabled(), true);
+
+  // Xem lớn ảnh dọc: rộng tối đa 560px (chữ đủ to, cuộn ít); hai ảnh thì có nút ‹ › hai bên ảnh.
+  await viewer.locator('.image-size').click();
+  await page.waitForFunction(() => document.querySelector('.image-viewer.large .image-viewer-body img')?.style.width);
+  assert.ok(Math.abs((await size()).img - 560) <= 2, `ảnh dọc xem lớn rộng 560px: ${JSON.stringify(await size())}`);
+  await viewer.locator('.image-prev').click();
+  await page.waitForFunction(() => document.querySelector('.image-thumb-pick[data-index="0"]')?.classList.contains('on'));
+  assert.equal(await viewer.locator('.image-prev').isDisabled(), true);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   assert.equal(await viewer.isVisible(), false);
 }, world => {
