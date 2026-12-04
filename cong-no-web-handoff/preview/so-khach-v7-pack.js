@@ -3329,8 +3329,8 @@ const SoKhachV7Ctx = (() => {
     imageEntryBox: ['images', 'móc', 'entry', 'chỗ dán ảnh trong khung Ghi phiếu thu'],
     afterReceiptSaved: ['images', 'móc', 'entry', 'đính ảnh đã dán sau khi ghi phiếu; trả một câu cho băng kết quả'],
     priceOnSnapshot: ['price', 'móc', 'core', 'nạp trạng thái bảng giá khi có bản GET mới'],
-    vatSetting: ['vat', 'móc', 'core', 'nút VAT 8% trong menu Cài đặt sổ, ghi trạng thái tháng hiện tại (VAT-SO-01)'],
-    priceButtons: ['price', 'móc', 'core', 'nút của bảng giá ở đầu sổ: { task: Điền giá theo bảng (thanh việc), setting: Bảng giá (menu Cài đặt) }'],
+    vatSetting: ['vat', 'móc', 'core', 'nút VAT trên thanh chuyến (cài đặt sổ), ghi trạng thái tháng hiện tại (VAT-SO-01)'],
+    priceButtons: ['price', 'móc', 'core', 'nút của bảng giá ở đầu sổ: { task: Điền giá theo bảng (thanh việc), setting: nút Bảng giá trên thanh chuyến }'],
     priceAfterRender: ['price', 'móc', 'core', 'chữ nhỏ giá theo bảng ở ô Đơn giá sau khi vẽ'],
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
     receiptButton: ['receipts', 'móc', 'core', 'nút ghi phiếu thu từ Sheet ở đầu sổ'],
@@ -8909,11 +8909,14 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       : row.differs && row.from_table && trips.get(row.trip_id)?.editable === true).map(row => row.trip_id);
   }
 
-  // SO-GON-06: "Điền giá theo bảng" là việc (thanh việc), "Bảng giá" là cài đặt (menu Cài đặt ▾).
+  // SO-GON-06: "Điền giá theo bảng" là việc (thanh việc), "Bảng giá" là cài đặt của sổ (nút hình trên thanh chuyến, sửa đổi
+  // 4/12/2026).
   ctx.priceButtons = active => {
     if (!active) return { task: '', setting: '' };
     const ready = status?.ready_count ?? 0;
-    return { setting: '<button class="price-table-open" aria-haspopup="dialog">Bảng giá</button>',
+    return { setting: '<button class="price-table-open" aria-haspopup="dialog" aria-label="Bảng giá" title="Bảng giá"><svg viewBox="0 0 24 24" aria-hidden="true">'
+      + '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/>'
+      + '<circle cx="7.5" cy="7.5" r="1.2"/></svg></button>',
       task: ready && !confirm ? `<button class="price-table-apply">Điền giá theo bảng (${ready} chuyến)</button>` : '' };
   };
 
@@ -9902,8 +9905,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     return [...keys].filter(month => month && (flags.has(month) ? flags.get(month) === false : month === today())).sort();
   }
   const current = month => model.vatAt(data().vat, month) ?? 'none';
-  // Nút trong menu Cài đặt ghi luôn trạng thái của tháng hiện tại, để biết sổ đang có VAT hay không mà không phải mở khung.
-  ctx.vatSetting = () => `<button class="vat-settings-open" aria-haspopup="dialog">VAT 8%: ${escape(NAMES[current(today())])}</button>`;
+  // Nút "VAT" trên thanh chuyến (SO-GON-06 sửa đổi 4/12/2026): tên đọc và chữ rê chuột ghi trạng thái của tháng hiện tại; sổ
+  // đang tính VAT thì nút xanh như ổ khóa đang mở, để biết sổ có VAT hay không mà không phải mở khung.
+  ctx.vatSetting = () => {
+    const base = current(today());
+    const say = `VAT 8%: ${escape(NAMES[base])}`;
+    return `<button class="vat-settings-open${base === 'none' ? '' : ' is-on'}" aria-haspopup="dialog" aria-label="${say}" title="${say}">VAT</button>`;
+  };
 
   const money = value => escape(model.formatVnd(BigInt(value)));
   const label = value => escape(monthLabel(key(value)));
@@ -9986,9 +9994,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     form = null;
     dialog.hidden = true;
     dialog.innerHTML = '';
-    // Menu Cài đặt tự đóng khi bấm nút trong đó: trả tiêu điểm về chỗ còn thấy được trên đường đã mở khung.
-    [...root.querySelectorAll('.vat-settings-open, .book-settings > summary, .page-more > summary')]
-      .find(element => element.getClientRects().length > 0)?.focus();
+    // Trả tiêu điểm về nút VAT; nút không còn thấy được thì về nút ⋯.
+    [root.querySelector('.vat-settings-open'), root.querySelector('.page-more > summary')]
+      .find(element => element?.getClientRects().length > 0)?.focus();
   }
   async function save() {
     form.saving = true;
@@ -13628,12 +13636,12 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const moreOpen = root.querySelector('.page-more')?.open;
     const liveControls = live && document.querySelector('#live-controls');
     const refreshButton = live && document.querySelector('#refresh-data');
-    // Nút "Ẩn con trỏ" của presence.js: giữ đúng nút đó (có trình nghe) và dời vào menu Cài đặt mỗi lần vẽ (SO-GON-06).
+    // Nút "Ẩn con trỏ" của presence.js: giữ đúng nút đó (có trình nghe) và dời vào menu ⋯ mỗi lần vẽ (SO-GON-06, sửa đổi 4/12/2026).
     const pointerToggle = live && document.querySelector('.presence-toggle');
     const history = `<button class="history-toggle" aria-expanded="${historyOpen}" aria-controls="history-panel">Lịch sử</button>`;
     const total = `<div class="head-item total"><span>Tổng còn nợ (mọi tháng)</span><strong>${view.total}</strong></div></div>`;
     const head = live
-      ? `<div class="book-head">${view.pageHead}<details class="page-more"${moreOpen ? ' open' : ''}><summary aria-label="Thêm: Lịch sử, Cài đặt">⋯</summary>`
+      ? `<div class="book-head">${view.pageHead}<details class="page-more"${moreOpen ? ' open' : ''}><summary aria-label="Thêm: Lịch sử, Tổng còn nợ">⋯</summary>`
         + `<div class="page-more-menu">${history}<div class="head-item total"><span>Tổng còn nợ (mọi tháng)</span><strong>${view.total}</strong></div></div></details>${view.entryButton}</div>`
       : `<div class="book-head"><h1>Sổ khách · ${escape(view.customer)}</h1>${history}${view.sheetButton ?? ''}${total}`;
     const pay = index => !live && index >= 9 && index <= 11;
@@ -13651,18 +13659,15 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       + `<colgroup>${widths}</colgroup><thead><tr class="columns">${columnHead}</tr></thead></table>${view.sections}</div>`;
     const html = (live
       ? [head, '<div id="the-so" class="tab-pane" role="tabpanel" aria-labelledby="tab-so"><div class="book-bar">'
-        + `<div class="book-tasks">${view.barButtons}</div><div class="live-slot"></div>${view.settings ?? ''}</div>${book}`, `</div></div>${aside}${view.panes}`]
+        + `<div class="book-tasks">${view.barButtons}</div><div class="live-slot"></div>${view.bookTools ?? ''}</div>${book}`, `</div></div>${aside}${view.panes}`]
       : [head, book, `<nav class="months-nav" aria-label="Danh sách tháng"><h2>DANH SÁCH THÁNG</h2>${view.navigation}</nav></div>${aside}`]).join('\n    ');
     repainting = true;
     try { root.innerHTML = html; } finally { repainting = false; }
     // "Cập nhật … · Làm mới" giữ trình nghe của sheet-refresh.js: chỉ dời vào dải đầu thẻ Sổ.
     const liveSlot = root.querySelector('.live-slot');
     if (liveControls && liveSlot) liveSlot.append(liveControls);
-    const settingsMenu = root.querySelector('.settings-menu');
-    if (pointerToggle && settingsMenu) settingsMenu.append(pointerToggle);
     const more = root.querySelector('.page-more-menu');
-    const settings = root.querySelector('.book-settings');
-    if (more && settings) more.append(settings);
+    if (pointerToggle && more) more.append(pointerToggle);
     if (live && typeof root.querySelectorAll === 'function') {
       // Giữ phần vẽ và trình nghe hiện có; chỉ đổi nơi đặt các khối trong sổ live.
       const section = root.querySelector('.ledger-book > section');
@@ -13723,6 +13728,16 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
           controls.prepend(refresh);
         }
         if (liveControls) controls?.prepend(liveControls);
+        // SO-GON-06 sửa đổi 4/12/2026: nút cài đặt của sổ (Phụ phí, Bảng giá, VAT) đứng trước Làm mới, Khóa, In, cách bằng một
+        // vạch mờ. Tháng không có bảng chuyến thì nhóm nút ở lại dải đầu thẻ Sổ.
+        const tools = root.querySelector('.book-bar > .book-tools');
+        if (tools && controls) {
+          const gap = document.createElement('span');
+          gap.className = 'tools-sep';
+          gap.setAttribute('aria-hidden', 'true');
+          controls.prepend(...tools.children, gap);
+          tools.remove();
+        }
       }
     }
     pinReceipts();
@@ -13902,16 +13917,18 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     }
     function headView(data, active) {
       const notice = `<div class="book-status" role="status">${statusRows(data)}</div>`;
-      // SO-GON-06: một thanh việc — bên trái việc cần làm (nút ghi/duyệt và các ô "cần xem" phần khác chèn vào), bên phải giờ
-      // Sheet, Làm mới và menu "Cài đặt ▾" (cài đặt phụ phí, bảng giá, ẩn con trỏ).
+      // SO-GON-06: một thanh việc — bên trái việc cần làm (nút ghi/duyệt và các ô "cần xem" phần khác chèn vào). Sửa đổi
+      // 4/12/2026: cài đặt của sổ là nút hình (Phụ phí, Bảng giá, VAT); renderShell dời chúng lên thanh chuyến cạnh Làm mới,
+      // Khóa, In. Không còn menu "Cài đặt ▾".
       const price = ctx.priceButtons?.(active) ?? { task: '', setting: '' };
       // Chuyến mới từ Sheet duyệt tại hàng (DUYET-TAI-HANG-01); dải "n chuyến mới chờ duyệt" do so-khach-v7-sheet-ui.js chèn.
       const barButtons = (active && data.sheet_prices?.ready_count ? `<button class="price-approve">Ghi ${data.sheet_prices.ready_count} giá từ Sheet</button>` : '')
         + (ctx.receiptButton?.(data, active) ?? '') + price.task;
-      const settings = '<details class="book-settings"><summary>Cài đặt</summary><div class="settings-menu" role="group" aria-label="Cài đặt sổ">'
-        + `<button class="fee-settings-open" aria-haspopup="dialog">Cài đặt phụ phí</button>${price.setting}${ctx.vatSetting?.() ?? ''}</div></details>`;
+      const feeButton = '<button class="fee-settings-open" aria-haspopup="dialog" aria-label="Cài đặt phụ phí" title="Cài đặt phụ phí">'
+        + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg></button>';
+      const bookTools = `<div class="book-tools" role="group" aria-label="Cài đặt sổ">${feeButton}${price.setting}${ctx.vatSetting?.() ?? ''}</div>`;
       return { total: `${fmt(data.total_outstanding_vnd)}${data.total_outstanding_vnd == null ? '' : ' đ'}`, notice,
-        entryButton: ctx.entryButton(active), barButtons, settings };
+        entryButton: ctx.entryButton(active), barButtons, bookTools };
     }
     // Vẽ cả sổ từ một bản GET; mọi số tiền lấy nguyên từ GET, trang không cộng trừ tiền. Bảng tháng: so-khach-v7-month-ui.js
     // (bảng chuyến: trips-ui, phiếu thu: pay-ui); Lịch sử: history-ui; thanh ?loc: loc-ui; móc sau khi vẽ của các phần khác.
@@ -13975,13 +13992,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
         if (!refitColumns(width, columnArgs)) { renderSnapshot(data); break; }
       }
       ctx.focusBack(focus);   // sau lần vẽ cuối: trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
-    }
-    // Menu "Cài đặt ▾" (SO-GON-06): bấm một mục hoặc bấm ra ngoài thì đóng.
-    if (typeof document.addEventListener === 'function') {
-      document.addEventListener('click', event => {
-        const menu = root.querySelector('.book-settings[open]');
-        if (menu && (!menu.contains(event.target) || event.target.closest('.settings-menu button'))) menu.open = false;
-      });
     }
     let resizing = 0;
     if (typeof window.addEventListener === 'function') {
@@ -14093,9 +14103,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // Đang nhập hoặc đang mở chi tiết thì không tự cập nhật (vẽ lại sẽ xóa ô đang gõ hoặc đóng khung đang xem), kể cả khi
     // người dùng bắt đầu gõ lúc lượt đọc đã gửi đi: vẽ đè lúc đó làm ô mất tiêu điểm và tự ghi số gõ dở.
     const BUSY_OPEN = 'input:focus,textarea:focus,select:focus,.offset-backdrop,.sheet-detail,.review-prompt,.month-adjustment-input,'
-      + '.void-prompt,.move-ask,.delete-prompt,.lock-ask,.price-panel,.history-panel:not([hidden]),'
-      // Menu "Cài đặt ▾" đang mở: vẽ lại (đổi cỡ màn…) đóng mất menu giữa lúc người dùng chọn mục.
-      + '.book-settings[open]';
+      + '.void-prompt,.move-ask,.delete-prompt,.lock-ask,.price-panel,.history-panel:not([hidden])';
     // NHAP-NHANH-01: bản sổ của hàng đợi ghi nền vẽ khi không đang gõ trong sổ và không đang nhấn chuột (vẽ lúc đó thay mất ô
     // vừa nhấn, cú bấm không tới). Khung đang mở (Lịch sử, chi tiết…) không chặn: lần đọc sau khi ghi vẫn vẽ ngay như trước.
     let pointerHeld = false, paintWait = 0;

@@ -16,3 +16,9 @@ Sổ khách live (UX bước 04, đợt 2; spec [`v7-so-khach-mot-thang.md`](../
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT. Thay vế "phiếu thu là danh sách riêng **bên phải**, dính khi cuộn" của [`SO-GON-02`](so-gon-02.md) và [`SO-GON-04`](so-gon-04.md) (vẫn là danh sách riêng, không chung hàng với chuyến). Thay sửa (a) của `SO-GON-04` (Cài đặt phụ phí, Bảng giá luôn thấy ở dải dưới đầu sổ, không có menu): nay nằm trong "Cài đặt ▾". Chỉ đổi giao diện trang live; không đổi luật tiền, phân bổ, khóa tháng hay lệnh ghi. Trang mẫu fixture `so-khach-v7.html` giữ nguyên.
+
+## Sửa đổi 4/12/2026: cài đặt sổ lên thanh chuyến
+
+Bỏ menu "Cài đặt ▾" của mục 2. Cài đặt phụ phí, Bảng giá và VAT 8% là ba nút hình trên thanh "Chuyến trong tháng", đứng trước Làm mới, ổ khóa tháng và Debit note, cách bằng một vạch mờ; cùng cỡ, cùng kiểu với ba nút đó. Rê chuột (và tên đọc cho trình đọc màn hình) ghi tên nút; nút VAT ghi trạng thái tháng hiện tại ("VAT 8%: Không / Trên đơn giá / Trên cả chuyến") và xanh khi sổ đang tính VAT, như ổ khóa tháng đang mở. "Hiện/Ẩn con trỏ" nằm thẳng trong menu ⋯ (còn Lịch sử, Tổng còn nợ). Sổ chưa có số dư đầu hiệu lực vẫn không có nút Bảng giá. Điện thoại: hàng nút xuống dưới tiêu đề. Tháng không có bảng chuyến thì ba nút ở lại dải đầu thẻ Sổ.
+
+Nguồn: chat 4/12/2026. Người dùng gửi ảnh menu và ảnh ba nút, nói "những cái này phải đưa ra để cùng thanh với ảnh 2 mới hợp lý", xin dựng canvas trước khi code. Claude dựng trang "Sổ khách: nút cài đặt lên thanh chuyến" trên canvas thiết kế (A nút hình, B nút chữ); người dùng chọn A. Chỉ đổi chỗ đặt nút; các hộp mở ra, luật tiền và lệnh ghi không đổi.

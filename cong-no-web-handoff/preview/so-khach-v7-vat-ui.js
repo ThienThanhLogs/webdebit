@@ -28,8 +28,13 @@
     return [...keys].filter(month => month && (flags.has(month) ? flags.get(month) === false : month === today())).sort();
   }
   const current = month => model.vatAt(data().vat, month) ?? 'none';
-  // Nút trong menu Cài đặt ghi luôn trạng thái của tháng hiện tại, để biết sổ đang có VAT hay không mà không phải mở khung.
-  ctx.vatSetting = () => `<button class="vat-settings-open" aria-haspopup="dialog">VAT 8%: ${escape(NAMES[current(today())])}</button>`;
+  // Nút "VAT" trên thanh chuyến (SO-GON-06 sửa đổi 4/12/2026): tên đọc và chữ rê chuột ghi trạng thái của tháng hiện tại; sổ
+  // đang tính VAT thì nút xanh như ổ khóa đang mở, để biết sổ có VAT hay không mà không phải mở khung.
+  ctx.vatSetting = () => {
+    const base = current(today());
+    const say = `VAT 8%: ${escape(NAMES[base])}`;
+    return `<button class="vat-settings-open${base === 'none' ? '' : ' is-on'}" aria-haspopup="dialog" aria-label="${say}" title="${say}">VAT</button>`;
+  };
 
   const money = value => escape(model.formatVnd(BigInt(value)));
   const label = value => escape(monthLabel(key(value)));
@@ -112,9 +117,9 @@
     form = null;
     dialog.hidden = true;
     dialog.innerHTML = '';
-    // Menu Cài đặt tự đóng khi bấm nút trong đó: trả tiêu điểm về chỗ còn thấy được trên đường đã mở khung.
-    [...root.querySelectorAll('.vat-settings-open, .book-settings > summary, .page-more > summary')]
-      .find(element => element.getClientRects().length > 0)?.focus();
+    // Trả tiêu điểm về nút VAT; nút không còn thấy được thì về nút ⋯.
+    [root.querySelector('.vat-settings-open'), root.querySelector('.page-more > summary')]
+      .find(element => element?.getClientRects().length > 0)?.focus();
   }
   async function save() {
     form.saving = true;

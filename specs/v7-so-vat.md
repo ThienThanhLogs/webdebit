@@ -31,7 +31,7 @@ Tiêu chí thêm (ca harness `VAT-SO.02`, `test-so-khach-v7-vat-browser.js`):
 
 ## Người dùng và luồng
 
-- **Người lập sổ** (kế toán công nợ): mở sổ khách → menu Cài đặt → chọn *VAT 8%*: `Không` / `Trên đơn giá` / `Trên cả
+- **Người lập sổ** (kế toán công nợ): mở sổ khách → nút **VAT** trên thanh chuyến (trước 4/12/2026: menu Cài đặt) → chọn *VAT 8%*: `Không` / `Trên đơn giá` / `Trên cả
   chuyến (giá + phụ phí)`, kèm *Áp từ tháng* (mặc định tháng đang mở). Lưu thì Lịch sử ghi "Bật VAT 8% trên … từ tháng …,
   trước → sau". Tháng áp phải đang mở; tháng khóa thì báo "Mở khóa tháng MM/YYYY trước" như các thao tác tiền khác.
 - **Trên bảng tháng**: chuyến của tháng có VAT có thêm cột `VAT` (chỉ đọc) trước `Thành tiền`; `Thành tiền` = trước thuế +

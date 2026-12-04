@@ -9,11 +9,8 @@ const { withPage, reload, settled } = require('./so-khach-v7-browser-world');
 // Hộp debit note mẫu v4 (cấu hình mặc định, như test-so-khach-v7-debit-v4-browser.js).
 const V4 = { ...JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'debit-note-config.default.json'), 'utf8')), template: 'v4' };
 
-const openSettings = async page => {
-  if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
-  await page.locator('.book-settings > summary').click();
-  return page.locator('.vat-settings-open');
-};
+// SO-GON-06 sửa đổi 4/12/2026: nút VAT nằm trên thanh chuyến, cạnh Làm mới, Khóa, In; không phải mở menu.
+const openSettings = async page => page.locator('.trip-tools .vat-settings-open');
 const openDialog = async page => {
   await page.locator('#thang-2026-09').waitFor();
   await (await openSettings(page)).click();
@@ -28,7 +25,10 @@ test('Sổ chưa VAT: bật trên đơn giá có xem trước của máy chủ, 
   await page.locator('#thang-2026-09').waitFor();
   assert.equal(await page.locator('.ledger-head th', { hasText: 'VAT' }).count(), 0);
   const button = await openSettings(page);
-  assert.equal(await button.innerText(), 'VAT 8%: Không');
+  assert.equal(await button.innerText(), 'VAT');
+  assert.equal(await button.getAttribute('aria-label'), 'VAT 8%: Không');
+  assert.equal(await button.getAttribute('title'), 'VAT 8%: Không');
+  assert.equal(await button.evaluate(node => node.classList.contains('is-on')), false);
   await button.click();
   const dialog = page.getByRole('dialog', { name: 'VAT 8% của sổ' });
   await dialog.waitFor();
@@ -60,7 +60,10 @@ test('Sổ chưa VAT: bật trên đơn giá có xem trước của máy chủ, 
   assert.equal(await page.locator('#thang-2026-09 .subtotal td.vat').innerText(), '11.200.000');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   // Mốc từ 9/2026 cũng áp cho các tháng sau, nên nút (trạng thái tháng hiện tại) đổi theo.
-  assert.equal(await (await openSettings(page)).innerText(), 'VAT 8%: Trên đơn giá');
+  assert.equal(await (await openSettings(page)).getAttribute('aria-label'), 'VAT 8%: Trên đơn giá');
+  // Sổ đang tính VAT: nút xanh như ổ khóa tháng đang mở.
+  assert.equal(await (await openSettings(page)).evaluate(node => node.classList.contains('is-on')
+    && getComputedStyle(node).backgroundColor === getComputedStyle(document.querySelector('.trip-tools .month-lock[aria-pressed=true]') ?? node).backgroundColor), true);
   await page.keyboard.press('Escape');
   await page.locator('.history-toggle').evaluate(element => element.click());
   await page.locator('.history-items li', { hasText: 'VAT 8%' }).waitFor();
@@ -125,8 +128,8 @@ test('Khung VAT: Esc đóng và trả tiêu điểm về nút; tháng khóa khô
   assert.equal((await dialog.locator('select[name="month"] option').allInnerTexts()).includes('9/2026'), false);
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
-  // Menu Cài đặt đã đóng sau khi bấm nút: tiêu điểm về chỗ còn thấy được của đường mở (nút, Cài đặt hoặc ⋯).
-  assert.equal(await page.evaluate(() => document.activeElement?.matches('.vat-settings-open, .book-settings > summary, .page-more > summary') && document.activeElement.getClientRects().length > 0), true);
+  // Đóng khung thì tiêu điểm về nút VAT trên thanh chuyến.
+  assert.equal(await page.evaluate(() => document.activeElement?.matches('.trip-tools .vat-settings-open') && document.activeElement.getClientRects().length > 0), true);
   await (await openSettings(page)).click();
   await dialog.getByLabel('Trên cả chuyến', { exact: false }).check();
   await dialog.locator('.vat-range').waitFor();
