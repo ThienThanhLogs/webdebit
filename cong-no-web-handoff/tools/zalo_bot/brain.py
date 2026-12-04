@@ -24,7 +24,18 @@ import sys
 import time
 from collections.abc import Callable
 
-from . import VERSION, config, core, hermes, hermes_tools, model, protocol, state, tools, web
+from . import (
+    VERSION,
+    config,
+    core,
+    hermes,
+    hermes_tools,
+    model,
+    protocol,
+    state,
+    tools,
+    web,
+)
 from .budget import Budget
 from .core import BUSY_REPLY, MAX_PENDING, RESET_REPLY, RESET_WORDS
 from .webapi import WebApi

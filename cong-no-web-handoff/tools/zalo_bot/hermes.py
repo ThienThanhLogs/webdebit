@@ -59,7 +59,7 @@ def http_json(method: str, url: str, key: str, body: dict | None = None, *, time
     request = urllib.request.Request(url, data=data, method=method, headers={
         "Authorization": f"Bearer {key}", "Content-Type": "application/json", **(headers or {})})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:   # noqa: S310 (URL do cấu hình đặt, chỉ http IP)
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             raw = response.read(MAX_REPLY + 1)
             got = {name.lower(): value for name, value in response.headers.items()}
     except urllib.error.HTTPError as error:

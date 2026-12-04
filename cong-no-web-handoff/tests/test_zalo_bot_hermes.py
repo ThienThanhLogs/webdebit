@@ -20,7 +20,18 @@ sys.path.insert(0, str(ROOT / "tools"))
 import v7_office_mcp  # noqa: E402
 from test_zalo_bot_model import ADMIN, NOW, Opener  # noqa: E402
 from test_zalo_bot_web import FakeAnswerer, answered  # noqa: E402
-from zalo_bot import brain, budget, config, core, hermes, hermes_tools, model, tools, web, webapi  # noqa: E402
+from zalo_bot import (  # noqa: E402
+    brain,
+    budget,
+    config,
+    core,
+    hermes,
+    hermes_tools,
+    model,
+    tools,
+    web,
+    webapi,
+)
 
 USER = config.User("", "nv@example.com", "user")
 TOTALS = {"input_tokens": 1000, "output_tokens": 200, "cache_read_tokens": 0, "cache_write_tokens": 0}
@@ -258,7 +269,7 @@ class ConfigTests(unittest.TestCase):
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    def do_POST(self):  # noqa: N802 (tên của http.server)
+    def do_POST(self):
         code = 503 if self.path == "/ban" else 200
         self.send_response(code)
         self.send_header("X-Hermes-Session-Id", "s9")
