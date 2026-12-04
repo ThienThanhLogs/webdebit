@@ -26,7 +26,7 @@ Claude đặt các nguyên tắc dưới đây để áp quyết định vào vi
 | Phiếu thu | Máy chép ([`THU-SHEET-01`](thu-sheet-01.md), [`THAY-PHIEU-SHEET-01`](thay-phieu-sheet-01.md)) | Khung Ghi phiếu thu ở Sổ khách; sau này tiền về từ sổ tiền ([`SO-TIEN-01`](so-tien-01.md)) | Khi người nhập ghi phiếu trên web |
 | Lưới an toàn | Đối soát khớp Sheet mỗi giờ, `KIEM-TONG-01` | Mục 5 ở trên | Cuối cùng, cùng lúc khóa Sheet |
 
-Việc khác phải làm trước khi khóa Sheet (phiên kiểm toàn bộ website nêu 25/11/2026 từ audit 23/11, chưa đo lại sau các PR 23–24/11): [`KIEM-BOOKING-01`](kiem-booking-01.md) còn lấy workbook Sheet làm đầu vào, phải đổi sang so booking với sổ web; bot Zalo gắn chân "khớp Sheet" vào câu trả lời, phải đổi tiêu chí; các nút và tab đặt Sheet làm chuẩn ("Lấy Sheet / Giữ web", "Sheet cần sửa") đổi chữ theo nguyên tắc 3; khi web là sổ duy nhất, mất máy `hao` là mất tới bản backup gần nhất, nên diễn tập dựng lại trên máy khác (mục E1 của checklist) thành việc bắt buộc.
+Việc khác phải làm trước khi khóa Sheet (phiên kiểm toàn bộ website nêu 25/11/2026 từ audit 23/11, chưa đo lại sau các PR 23–24/11): [`KIEM-BOOKING-01`](kiem-booking-01.md) còn lấy workbook Sheet làm đầu vào, phải đổi sang so booking với sổ web; bot Zalo gắn chân "khớp Sheet" vào câu trả lời, phải đổi tiêu chí (bỏ chân đó và công cụ đối chiếu ngày 5/12/2026, [`ZALO-BOT-01`](zalo-bot-01.md#q5-nới--đã-chốt-5122026)); các nút và tab đặt Sheet làm chuẩn ("Lấy Sheet / Giữ web", "Sheet cần sửa") đổi chữ theo nguyên tắc 3; khi web là sổ duy nhất, mất máy `hao` là mất tới bản backup gần nhất, nên diễn tập dựng lại trên máy khác (mục E1 của checklist) thành việc bắt buộc.
 
 ## Ngày / nguồn
 

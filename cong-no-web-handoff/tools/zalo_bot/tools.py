@@ -1,12 +1,15 @@
 """Công cụ tầng A của bot (ZALO-BOT-01 Phần 3): mỗi công cụ đọc API web đang chạy qua `WebApi` (chỉ GET) và rút gọn kết quả.
 
 Mỗi kết quả có `trang`, `link`, `du_lieu_luc` (giờ bot đọc, giờ VN) và `as_of` của máy chủ nếu có; kết quả về một khách có
-thêm `doi_soat` (khớp Sheet hay lệch, lần đối soát, có cũ không). Tiền là chuỗi số nguyên trong trường tên `*_vnd`, để bộ kiểm
-số điền và đối chiếu (verify.py). Dữ liệu gửi model đi qua danh sách khóa giữ lại của từng công cụ (`KEEP`, spec Phần 5,
-Q5): chỉ mã, tiền, ngày, trạng thái, số đếm và tên sổ khách; số container, booking, biển số, tên tài xế, tên người thao tác,
-chữ tự do và mọi khóa API mới thêm đều không đi ra ngoài nếu không thêm vào `KEEP`. Tên trò chuyện Zalo (`lan_cuoi_noi_chuyen`)
-và tên địa điểm trong bảng giá (`bang_gia`) là hai ngoại lệ có ghi trong câu hỏi Q5.
-Công cụ admin chỉ được đưa cho người quyền admin (QUYEN-01); API còn mở `/inbox`, `/activity`, `/sheet/doi-chieu` cho mọi
+thêm mã và tên sổ. Tiền là chuỗi số nguyên trong trường tên `*_vnd`, để bộ kiểm số điền và đối chiếu (verify.py). Dữ liệu gửi
+model đi qua danh sách khóa giữ lại của từng công cụ (`KEEP`, spec Phần 5, Q5): mã, tiền, ngày, trạng thái, số đếm, tên sổ
+khách, và từ 5/12/2026 (Q5 nới, ZALO-BOT-01) chữ nghiệp vụ: số container, booking, nơi đi/nơi đến, shipper, hãng tàu
+(`TRIP_TEXT`), tên ngắn người làm (`actor_name`, không phải email), tên tài xế, biển số, giá trị trước → sau của thao tác
+sửa sổ. Vẫn không đi ra ngoài: email/login, ghi chú, lý do và số tham chiếu gõ tay, chữ tin chat, ảnh, và mọi khóa API mới thêm
+nếu không thêm vào `KEEP`. Tên trò chuyện Zalo (`lan_cuoi_noi_chuyen`) và tên địa điểm bảng giá (`bang_gia`) như Q5 cũ.
+Web là sổ chính thức và máy đã thôi đối chiếu với Sheet sổ nợ từ 1/12/2026 (WEB-CHINH-01), nên bot không còn công cụ hay chân
+"khớp Sheet".
+Công cụ admin chỉ được đưa cho người quyền admin (QUYEN-01); API còn mở `/inbox`, `/activity` cho mọi
 login nên bot tự giữ quyền theo trang. Mỗi kết quả tối đa khoảng 12 KB; dài hơn thì cắt danh sách và báo `da_cat`.
 """
 
@@ -37,32 +40,43 @@ DAY = re.compile(r"\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])")
 MONTH01 = re.compile(r"\d{4}-(0[1-9]|1[0-2])-01")
 YEAR = re.compile(r"20\d{2}")
 # Khóa giữ lại khi gửi model, theo công cụ (F7): mọi khóa khác bị bỏ, kể cả khóa API thêm sau này. Khóa `*_vnd` (tiền) luôn giữ.
-# Không có trong danh sách: container, booking, origin/destination của chuyến, biển số, tên tài xế, tên người thao tác
-# (actor_name), mã tin/trò chuyện Zalo, ghi chú, lý do gõ tay.
+# Không có trong danh sách: email/login người làm (`actor`), mã tin/trò chuyện Zalo, ghi chú (`note`, `ghi_chu`), lý do gõ tay
+# (`void_reason`, `review_reason`, `ly_do`), số tham chiếu phiếu (`reference`), ảnh.
 KEEP_COMMON = frozenset({"id", "pid", "customer_id", "month", "date", "event_date", "status", "kind", "label", "at", "count", "total"})
+# Chữ nghiệp vụ của chuyến, gửi từ 5/12/2026 (Q5 nới, ZALO-BOT-01): người dùng muốn bot trả lời đủ như trên web.
+TRIP_TEXT = frozenset({"container", "booking", "origin", "destination", "shipper", "carrier"})
+# Phần "trước → sau" của Lịch sử sổ: khung của các loại thao tác (như so-khach-v7-lich-su-cau.js đọc), không có chữ gõ tay.
+EVENT_SHAPE = frozenset({"before", "after", "trip", "trips", "price", "receipt", "legacy", "field", "value", "target_value", "targets",
+                         "vat", "locked", "decision", "method", "unit", "transport_mode", "commodity_name", "booking_name_added",
+                         "booking_name_removed", "moved_to_month", "moved_from_month", "debt_month", "trip_id", "adjustment",
+                         "batch_count", "fee_type_id", "price_table", "openings", "source"})
 KEEP = {
     "tong_quan": frozenset({"tier", "name", "commodity", "transport_mode", "oldest_open_month", "trips", "receipts", "voids",
                             "missing_price", "pending_review", "no_baseline", "credit"}),
     "no_khach": frozenset(),
-    "no_theo_thang": frozenset({"counterparty_customer_id", "counterparty_name", "historical"}),
+    "no_theo_thang": frozenset({"counterparty_customer_id", "counterparty_name", "historical", "method"}) | TRIP_TEXT,
     "so_khach_thang": frozenset({"counterparty_customer_id", "counterparty_name", "voided_on", "offset_pair_id", "trip_id",
-                                 "fee_lines", "fee_type_id", "has_typed_fee", "is_fee_only", "is_missing_price"}),
-    "lich_su_so": frozenset({"counterparty_customer_id", "counterparty_name"}),
+                                 "fee_lines", "fee_type_id", "has_typed_fee", "is_fee_only", "is_missing_price", "method"}) | TRIP_TEXT,
+    "lich_su_so": frozenset({"counterparty_customer_id", "counterparty_name", "actor_name"}) | EVENT_SHAPE | TRIP_TEXT,
     "bang_gia": frozenset({"valid_from", "valid_to", "rates", "tier", "location", "destination", "any_destination", "trip_id",
-                           "from_table", "ready", "differs", "lookup", "reason"}),
-    "bang_thu": frozenset({"customers", "undated_count", "today_count", "has_sheet", "rows", "name", "book_month", "source"}),
-    "hua_tra": frozenset({"on_date", "message_at", "created_at", "created_on", "cancelled_at", "receipt_pid"}),
+                           "from_table", "ready", "differs", "lookup", "reason"}) | TRIP_TEXT,
+    "bang_thu": frozenset({"customers", "undated_count", "today_count", "has_sheet", "rows", "name", "book_month", "source", "method"}),
+    "hua_tra": frozenset({"on_date", "message_at", "created_at", "created_on", "cancelled_at", "receipt_pid", "actor_name"}),
     "bao_cao_thang": frozenset({"BIEN", "BO", "ALL", "booking", "sheet", "web", "thieu", "khong_booking", "lech_ngay", "khong_ngay",
                                 "chep", "ngoai", "chi_web", "web_thieu", "web_chua", "thieu_web", "issues", "name", "book_id",
-                                "commodity", "family", "reason", "machine_book"}),
-    "doi_soat": frozenset({"reason", "sheet_editing", "checked_at"}),
-    "viec_da_lam": frozenset({"customer"}),
+                                "commodity", "family", "reason", "machine_book", "cont", "owner"}),
+    "viec_da_lam": frozenset({"customer", "actor_name"}),
     "may_chay": frozenset({"state", "mode", "started_at", "finished_at", "stage", "done", "reason", "name", "every", "last", "next",
                            "started", "ended", "silent_minutes", "selected_groups", "quiet_minutes", "push_error_minutes",
                            "processors", "lag", "minutes", "error", "error_minutes", "pending", "done_1h", "stalled_minutes"}),
     "doi_xe": frozenset({"vai", "xe_id", "chua_hoan", "nhom", "thue_ngoai", "tai_xe_id", "chang", "chua_phi", "the", "ung", "dot",
-                         "ngay", "luc", "so_dong", "loai", "tra", "km", "sau_khoa", "da_bo"}),
+                         "ngay", "luc", "so_dong", "loai", "tra", "km", "sau_khoa", "da_bo",
+                         # Q5 nới 5/12/2026: tên tài xế, biển số, cont, nơi lấy/hạ, khách của chặng, người ghi (tên ngắn).
+                         "nguoi", "xe", "ten", "ten_day_du", "bien_so", "container", "noi_lay", "noi_ha", "kho", "khach", "tu", "den",
+                         "loai_phi", "actor_name"}),
 }
+# Trường chữ tự do có thể nằm trong "trước → sau" của thao tác sửa ô (field = tên ô): giá trị của các ô này không gửi.
+FREE_TEXT_FIELDS = frozenset({"note", "ghi_chu", "reference", "void_reason", "review_reason", "ly_do"})
 
 
 ROUTES = {
@@ -82,7 +96,6 @@ ROUTES = {
     "conversations": Route("/api/v7/zalo/conversations", {"q": re.compile(r"[^\x00-\x1f&#]{1,100}")}),
     "containers": Route("/api/v7/containers/find", {"q": re.compile(r"[A-Z0-9.-]{4,20}")}),
     "inbox": Route("/api/v7/inbox"),
-    "doi_chieu": Route("/api/v7/sheet/doi-chieu", {"customer": DIGITS}, admin=True),
     "activity": Route("/api/v7/activity", {"day": DAY}, admin=True),
     "machine": Route("/api/v7/machine/now", admin=True),
     "booking": Route("/api/v7/machine/booking", admin=True),
@@ -204,7 +217,11 @@ def compact(node: object, tool: str, rows: int = MAX_ROWS) -> object:
 
     def walk(value: object) -> object:
         if isinstance(value, dict):
-            return {key: _code_only(key, walk(child)) for key, child in value.items() if key in keep or str(key).endswith("_vnd")}
+            # Sửa một ô chữ tự do (ghi chú, số tham chiếu…): bỏ giá trị, giữ tên ô để vẫn biết "đã sửa ghi chú".
+            field_name = value.get("field")
+            hidden = {"value", "target_value"} if isinstance(field_name, str) and field_name in FREE_TEXT_FIELDS else set()
+            return {key: _code_only(key, walk(child)) for key, child in value.items()
+                    if (key in keep or str(key).endswith("_vnd")) and key not in hidden}
         if isinstance(value, list):
             kept = [walk(item) for item in value[:rows]]
             return kept if len(value) <= rows else [*kept, {"con_lai": len(value) - rows}]
@@ -283,36 +300,8 @@ def _name(ctx: Context, customer: int) -> str | None:
     return (row.get("display_name") or row.get("name")) if row else None
 
 
-def reconcile(ctx: Context, customer: int) -> dict:
-    """Trạng thái khớp Sheet của một khách theo lượt đối soát gần nhất (/inbox). "Cũ": quá 14 giờ, hoặc quá 3 giờ trong
-    10:00–22:00 giờ VN (luật của máy canh). Không đọc được thì `khong_ro`, không đoán."""
-    try:
-        data = ctx.get("inbox")
-    except ApiError:
-        return {"trang_thai": "khong_ro"}
-    block = data.get("reconcile") if isinstance(data, dict) else None
-    if not isinstance(block, dict):
-        return {"trang_thai": "khong_ro"}
-    checked = block.get("checked_at")
-    out: dict[str, object] = {"luc": checked}
-    try:
-        at = dt.datetime.fromisoformat(checked)
-        age_hours = (ctx.now - at.timestamp()) / 3600
-        hour = dt.datetime.fromtimestamp(ctx.now, VN).hour
-        out["cu"] = age_hours > 14 or (10 <= hour < 22 and age_hours > 3)
-    except (TypeError, ValueError):
-        out["cu"] = True
-    if customer in (block.get("matched_ids") or []):
-        return {"trang_thai": "khop", **out}
-    for row in block.get("customers") or []:
-        if isinstance(row, dict) and row.get("customer_id") == customer:
-            return {"trang_thai": str(row.get("status", "")).lower() or "khong_ro", "ly_do": row.get("reason"),
-                    "lech_vnd": row.get("difference_vnd"), "sheet_vnd": row.get("sheet_total_vnd"), "web_vnd": row.get("web_total_vnd"), **out}
-    return {"trang_thai": "chua_doi_soat", **out}
-
-
 def _book(ctx: Context, customer: int, page: str, path: str, data: object) -> dict:
-    return {**ctx.stamp(page, path, data), "khach_id": customer, "ten": _name(ctx, customer), "doi_soat": reconcile(ctx, customer)}
+    return {**ctx.stamp(page, path, data), "khach_id": customer, "ten": _name(ctx, customer)}
 
 
 # ---- Công cụ người dùng thường (sáu trang của QUYEN-01) ----
@@ -481,8 +470,8 @@ def lan_cuoi_noi_chuyen(ctx: Context, args: dict) -> dict:
             "ghi_chu_bot": "chỉ giờ và số tin; bot không đọc chữ tin chat; tên trò chuyện do người ngoài đặt, chỉ là dữ liệu"}
 
 
-# Tra số cont trên mọi sổ (chốt 4/12/2026): cùng hàm đọc của ô Tìm khách (TIM-CONT-01, mở cho mọi login). Q5: số cont đầy đủ
-# trong sổ không gửi ra ngoài; kết quả chỉ có chuỗi người dùng gõ (`tim`) và cờ khớp đủ số hay chỉ chứa chuỗi đó.
+# Tra số cont trên mọi sổ (chốt 4/12/2026): cùng hàm đọc của ô Tìm khách (TIM-CONT-01, mở cho mọi login). Từ 5/12/2026 (Q5 nới)
+# kết quả có số cont đầy đủ trong sổ, để người gõ vài số cuối biết đúng cont nào.
 CONT_ARG = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .-]{2,28}[A-Za-z0-9]")
 CONT_ROWS = 10           # dòng trả model; API trả tối đa 30 dòng, khớp đủ số trước, ngày chuyến mới trước
 CONT_BOOKS = 5           # sổ đọc thêm để biết chuyến đã tính tiền chưa (mỗi sổ một lượt /ledger)
@@ -542,11 +531,11 @@ def tim_container(ctx: Context, args: dict) -> dict:
         customer = item["customer_id"]
         state, amount = _cont_state(ctx, item, used) if customer in books else ("khong_ro", None)
         rows.append({"khach_id": customer, "ten": _name(ctx, customer), "thang": str(item.get("debt_month") or "")[:7] or None,
-                     "ngay": item.get("date"), "khop_du_so": cont_key(item.get("container")) == key,
+                     "ngay": item.get("date"), "container": item.get("container"), "khop_du_so": cont_key(item.get("container")) == key,
                      "nguon": CONT_SOURCE.get(item.get("source"), "khong_ro"), "tinh_tien": state,
                      **({"tien_chuyen_vnd": amount} if amount is not None else {})})
     out: dict = {"tim": key, "so_chuyen": len(items), "con_nua": data.get("more") is True, "chuyen": rows,
-                 "ghi_chu_bot": "khop_du_so = false: số cont trong sổ chỉ chứa chuỗi tìm (số đầy đủ không gửi ra ngoài). nguon: so_web "
+                 "ghi_chu_bot": "container: số cont trong sổ; khop_du_so = false: số đó chỉ chứa chuỗi tìm. nguon: so_web "
                                 "chuyến nhập trên web, cho_kiem chuyến chờ kiểm, so_goc dòng chuyến sổ gốc (có trong bản mốc lúc chuyển "
                                 "sổ). tinh_tien: da_tinh đã cộng vào nợ (tien_chuyen_vnd gồm VAT), chua_co_gia chưa có giá nên chưa "
                                 "cộng, cho_kiem chờ kiểm (ngoài số dư), so_goc tiền tính theo sổ gốc (xem trên Sổ khách), khong_ro "
@@ -624,23 +613,6 @@ def tra_tai_lieu(ctx: Context, args: dict) -> dict:
 
 # ---- Công cụ admin ----
 
-def doi_soat(ctx: Context, args: dict) -> dict:
-    data = ctx.get("inbox")
-    block = data.get("reconcile") if isinstance(data, dict) and isinstance(data.get("reconcile"), dict) else {}
-    out = {**ctx.stamp("Việc cần làm: đối chiếu Sheet", "/viec-can-lam.html"), "doi_soat_luc": block.get("checked_at"),
-           "dem": counts(block.get("counts")), "loi_luot_gan_nhat": bool(block.get("last_error")),
-           "khach_lech": compact([{key: row.get(key) for key in ("customer_id", "status", "reason", "sheet_total_vnd", "web_total_vnd", "difference_vnd")}
-                                  for row in block.get("customers") or [] if isinstance(row, dict)], "doi_soat")}
-    if args.get("khach_id") is not None:
-        customer = _customer_id(args)
-        detail = ctx.get("doi_chieu", customer=str(customer))
-        out["khach"] = {"khach_id": customer, "ten": _name(ctx, customer),
-                        **compact({key: detail.get(key) for key in ("web_vnd", "sheet_total_vnd", "checked_at", "reason", "sheet_editing", "web_ahead_vnd")},
-                                  "doi_soat"),
-                        "nhom_lech": [{key: g.get(key) for key in ("kind", "month", "count", "delta_vnd")} for g in detail.get("groups", []) if isinstance(g, dict)]}
-    return out
-
-
 def viec_da_lam(ctx: Context, args: dict) -> dict:
     day = _pattern(args, "ngay", DAY)
     data = ctx.get("activity", **({"day": day} if day else {}))
@@ -652,7 +624,8 @@ def viec_da_lam(ctx: Context, args: dict) -> dict:
     # LICH-SU-GHI-SO-01: màn là trang Lịch sử ghi sổ trên menu; link mở đúng ngày đã hỏi.
     return {**ctx.stamp("Lịch sử ghi sổ", "/lich-su-ghi-so.html" + (f"?ngay={day}" if day else "")), "ngay": data.get("day"), "tong": data.get("total"), "theo_loai": kinds,
             "so_viec_nguoi_lam": by_person, "so_viec_may_lam": len(events) - by_person,
-            "thao_tac": compact([{key: row.get(key) for key in ("customer_id", "customer", "kind", "at")} for row in events], "viec_da_lam")}
+            "thao_tac": compact([{key: row.get(key) for key in ("customer_id", "customer", "kind", "at", "actor_name")} for row in events],
+                                "viec_da_lam")}
 
 
 def may_chay(ctx: Context, args: dict) -> dict:
@@ -675,7 +648,8 @@ def doi_xe(ctx: Context, args: dict) -> dict:
             raise ToolError("id_sai")
         data = ctx.get("doixe_so", loai=kind, id=str(ident), thang=f"{month}-01")
         return {**ctx.stamp("Đội xe", f"{path}&{kind}={ident}"), "thang": month,
-                **compact({k: data.get(k) for k in ("the", "ung", "dot", "chang")}, "doi_xe")}
+                **compact({k: data.get(k) for k in ("nguoi", "xe", "the", "ung", "dot", "chang")}, "doi_xe"),
+                **({"so_du_vnd": data["so_du_vnd"]} if "so_du_vnd" in data else {})}
     data, bang_ke = ctx.get("doixe", thang=f"{month}-01"), ctx.get("doixe_bang_ke", thang=f"{month}-01")
     return {**ctx.stamp("Đội xe", path), "thang": month, "tai_xe": compact(data.get("nguoi"), "doi_xe"), "xe": compact(data.get("xe"), "doi_xe"),
             "cong_no_bang_ke_vnd": bang_ke.get("cong_no_vnd")}
@@ -696,9 +670,11 @@ def thu_chi(ctx: Context, args: dict) -> dict:
 def _target(target: object) -> dict | None:
     if not isinstance(target, dict):
         return None
+    # Loại đối tượng do web đặt (v7_cash_chat.TARGET_KINDS: so, xe, tai_xe); nhãn là tên sổ, biển số hay tên tài xế theo danh
+    # mục của web, không phải chữ tin chat. Q5 nới 5/12/2026 cho gửi cả ba (trước đó chỉ định gửi tên sổ).
     out = {"loai": target.get("kind"), "id": target.get("id")}
-    if target.get("kind") == "customer":
-        out["ten"] = target.get("label")
+    if target.get("kind") in ("so", "xe", "tai_xe") and isinstance(target.get("label"), str):
+        out["ten"] = target["label"]
     return out
 
 
@@ -712,24 +688,6 @@ def nhat_ky_web(ctx: Context, args: dict) -> dict:
 
 
 # Hôm nay cần sửa gì (chốt 4/12/2026): đếm như menu Quản trị và trang Việc cần làm (so_con_viec.py, test so với JS).
-SHEET_FIX_BOOKS = 3      # sổ "Sheet cần sửa" đọc thêm ô cần sửa (mỗi sổ một lượt /sheet/doi-chieu)
-SHEET_FIX_CELLS = 5
-
-
-def _sheet_fix(ctx: Context, customer: int) -> list[dict] | None:
-    """Ô cần sửa trên tab Sheet của một khách máy đang giữ (KIEM-TAB-01): loại lỗi, mức, tháng, ô. Không gửi câu giải thích
-    (có số tiền) hay tên tab. Không đọc được thì None."""
-    try:
-        detail = ctx.get("doi_chieu", customer=str(customer))
-    except ApiError:
-        return None
-    blocked = detail.get("blocked") if isinstance(detail, dict) else None
-    findings = blocked.get("findings") if isinstance(blocked, dict) else None
-    return [{"loai": _code_only("reason", item.get("kind")), "muc": _code_only("reason", item.get("level")), "thang": item.get("month"),
-             "o": [cell for cell in item.get("cells") or [] if isinstance(cell, str) and re.fullmatch(r"[A-Z]{1,3}\d{1,6}", cell)][:SHEET_FIX_CELLS]}
-            for item in findings or [] if isinstance(item, dict)][:10]
-
-
 def viec_can_lam(ctx: Context, args: dict) -> dict:
     inbox, board, debt = ctx.get("inbox"), ctx.get("dashboard"), ctx.get("debt")
     rows = so_con_viec.books(inbox, board, so_con_viec.unsorted(debt))
@@ -740,26 +698,15 @@ def viec_can_lam(ctx: Context, args: dict) -> dict:
     top = [{"khach_id": book.get("customer_id"), "ten": _name(ctx, book.get("customer_id")),
             "viec": {f"so_{so_con_viec.WORDS[key]}": so_con_viec.count(book, key) for key in so_con_viec.KEYS if so_con_viec.count(book, key)}}
            for book in rows[:10]]
-    reconcile = inbox.get("reconcile") if isinstance(inbox.get("reconcile"), dict) else {}
-    held = [row for row in reconcile.get("customers") or [] if isinstance(row, dict) and row.get("reason") == "HELD"
-            and isinstance(row.get("customer_id"), int)]
-    sheet_off = inbox.get("debt_sheet_off")
     auto = inbox.get("auto") if isinstance(inbox.get("auto"), dict) else {}
     return {**ctx.stamp("Việc cần làm", "/viec-can-lam.html", board),
             "dang_tinh": inbox.get("state") == "computing", "so_so_chua_tinh_duoc": len(inbox.get("failed") or []),
             "so_so_con_viec": len(rows), "theo_viec": by_key, "so_nhieu_viec_nhat": top,
-            "so_khach_lech_sheet": None if sheet_off else len(so_con_viec.open_ids(reconcile)),
-            "sheet_can_sua": {"so_khach": len(held), "khach": [
-                {"khach_id": row["customer_id"], "ten": _name(ctx, row["customer_id"]), "so_cho": row.get("sheet_fix_count"),
-                 "cho": _sheet_fix(ctx, row["customer_id"]) if index < SHEET_FIX_BOOKS else None}
-                for index, row in enumerate(held[:10])]},
             "may_hom_nay": {"so_o_chu": auto.get("today_count"), "so_chuyen_moi": auto.get("today_trips"),
                             "so_gia_theo_sheet": auto.get("today_prices"), "so_gia_theo_bang_gia": auto.get("today_table"),
                             "so_phu_phi_ps": auto.get("today_ps")},
-            "ghi_chu_bot": "so_so_con_viec là số sổ trên menu Quản trị (bỏ sổ đã khớp Sheet); theo_viec: so_so là số sổ có việc đó, so_viec "
-                           "là số mục. so_khach_lech_sheet là số khách tab Số nợ lệch (null: đã thôi đối chiếu với Sheet sổ nợ). "
-                           "sheet_can_sua: tab Sheet của khách có chỗ sai, máy giữ khách lại; cho: loại lỗi, ô cần sửa trên tab của khách "
-                           "(chỉ 3 khách đầu). dang_tinh = true hay so_so_chua_tinh_duoc > 0: số có thể thiếu."}
+            "ghi_chu_bot": "so_so_con_viec là số sổ trên menu Quản trị; theo_viec: so_so là số sổ có việc đó, so_viec là số mục. "
+                           "dang_tinh = true hay so_so_chua_tinh_duoc > 0: số có thể thiếu."}
 
 
 ID_PARAM = {"khach_id": {"type": "integer", "description": "mã sổ khách (lấy bằng tim_khach)"}}
@@ -770,13 +717,14 @@ TOOLS: tuple[Tool, ...] = (
          {"ten": {"type": "string"}}, ("ten",), tim_khach),
     Tool("tong_quan", "Tổng nợ mọi khách, nợ theo hạn trả, quá hạn, nợ theo mặt hàng, khách nợ nhiều nhất, việc chờ, hôm nay "
          "(trang Tổng quan).", {}, (), tong_quan),
-    Tool("no_khach", "Một khách còn nợ bao nhiêu, quá hạn bao nhiêu, trả lần cuối khi nào, nợ từng tháng, kèm trạng thái khớp Sheet.",
+    Tool("no_khach", "Một khách còn nợ bao nhiêu, quá hạn bao nhiêu, trả lần cuối khi nào, chuyến gần nhất, nợ từng tháng.",
          ID_PARAM, ("khach_id",), no_khach),
-    Tool("no_theo_thang", "Nợ của một khách theo tháng trong năm nay; có `thang` thì chi tiết tháng đó (phát sinh, đã thu, chuyến, phiếu).",
-         {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id",), no_theo_thang),
-    Tool("so_khach_thang", "Chuyến, phiếu thu, điều chỉnh của một khách trong một tháng (trang Sổ khách).",
-         {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
-    Tool("lich_su_so", "Ai sửa gì trong sổ một khách, mặc định 7 ngày gần nhất, tối đa 50 thao tác.",
+    Tool("no_theo_thang", "Nợ của một khách theo tháng trong năm nay; có `thang` thì chi tiết tháng đó (phát sinh, đã thu, chuyến "
+         "kèm số cont, nơi đi/đến, phiếu).", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id",), no_theo_thang),
+    Tool("so_khach_thang", "Chuyến (số cont, booking, nơi đi/đến, shipper, hãng tàu, giá), phiếu thu, điều chỉnh của một khách trong "
+         "một tháng (trang Sổ khách).", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
+    Tool("lich_su_so", "Ai sửa gì trong sổ một khách: tên người làm (Máy là máy tự ghi), loại thao tác, giá trị trước → sau, lúc nào; "
+         "mặc định 7 ngày gần nhất, tối đa 50 thao tác. Không có chữ ghi chú hay lý do gõ tay.",
          {**ID_PARAM, "tu_ngay": DAY_PARAM, "den_ngay": DAY_PARAM}, ("khach_id",), lich_su_so),
     Tool("bang_gia", "Bảng giá của một khách và các chuyến khác bảng giá.", ID_PARAM, ("khach_id",), bang_gia),
     Tool("bang_thu", "Tiền thu theo ngày tiền về: tổng tháng, một ngày, hoặc phiếu của một khách trong tháng (trang Bảng thu).",
@@ -786,23 +734,24 @@ TOOLS: tuple[Tool, ...] = (
          {"thang": MONTH_PARAM, "thieu": {"type": "boolean"}}, (), bao_cao_thang),
     Tool("lan_cuoi_noi_chuyen", "Lần cuối nhắn với khách trên Zalo (chỉ giờ và số tin, không có chữ tin).",
          {"ten": {"type": "string"}}, ("ten",), lan_cuoi_noi_chuyen),
-    Tool("tim_container", "Tra một số cont trên mọi sổ (gõ đủ số hoặc vài số cuối, ít nhất 4 ký tự): của khách nào, tháng nợ, ngày "
-         "chuyến, đã tính tiền chưa. Không cần tim_khach trước.",
+    Tool("tim_container", "Tra một số cont trên mọi sổ (gõ đủ số hoặc vài số cuối, ít nhất 4 ký tự): số cont đầy đủ, của khách nào, "
+         "tháng nợ, ngày chuyến, đã tính tiền chưa. Không cần tim_khach trước.",
          {"so": {"type": "string", "description": "số cont hoặc vài số cuối"}}, ("so",), tim_container),
     Tool("tra_tai_lieu", "Tra quy tắc nghiệp vụ, quyết định và spec của dự án theo từ khóa (không cần dấu): dùng cho câu hỏi "
          "'vì sao', 'luật là gì', 'trang này dùng làm gì', 'làm thế nào'. Trả đoạn trích kèm file nguồn và mã quyết định.",
          {"tu_khoa": {"type": "string"}}, ("tu_khoa",), tra_tai_lieu),
-    Tool("doi_soat", "Web có khớp Sheet không, khách nào lệch và vì sao; có khach_id thì chi tiết lệch của khách đó.",
-         ID_PARAM, (), doi_soat, admin=True),
-    Tool("viec_da_lam", "Máy và người đã ghi gì trong một ngày (mặc định hôm nay).", {"ngay": DAY_PARAM}, (), viec_da_lam, admin=True),
-    Tool("may_chay", "Máy có chạy không: lượt đối soát, các việc định kỳ, máy Zalo, kiểm booking.", {}, (), may_chay, admin=True),
-    Tool("doi_xe", "Đội xe trong tháng: tài xế còn ứng, xe còn phí; có `loai` (nguoi|xe) và `id` thì sổ của người hay xe đó.",
+    Tool("viec_da_lam", "Ai (tên người làm, hay máy) đã ghi gì vào sổ nào trong một ngày (mặc định hôm nay).", {"ngay": DAY_PARAM}, (),
+         viec_da_lam, admin=True),
+    Tool("may_chay", "Máy có chạy không: lượt kiểm booking, các việc định kỳ, máy Zalo.", {}, (), may_chay, admin=True),
+    Tool("doi_xe", "Đội xe trong tháng: từng tài xế (tên) còn ứng bao nhiêu, từng xe (biển số) còn chặng chưa phí; có `loai` (nguoi|xe) "
+         "và `id` thì sổ của người hay xe đó (chặng kèm cont, nơi lấy/hạ). Hỏi theo tên tài xế hay biển số: gọi không có `loai` "
+         "để tìm id trước.",
          {"thang": MONTH_PARAM, "loai": {"type": "string", "enum": ["nguoi", "xe"]}, "id": {"type": "integer"}}, (), doi_xe, admin=True),
-    Tool("thu_chi", "Khoản thu, chi, ứng khách báo qua Zalo và trạng thái đối chiếu với sổ (không có chữ tin hay ảnh).",
-         {"tu_ngay": DAY_PARAM, "den_ngay": DAY_PARAM}, (), thu_chi, admin=True),
+    Tool("thu_chi", "Khoản thu, chi, ứng khách báo qua Zalo, gắn với sổ, xe hay tài xế nào, và trạng thái đối chiếu với sổ (không có "
+         "chữ tin hay ảnh).", {"tu_ngay": DAY_PARAM, "den_ngay": DAY_PARAM}, (), thu_chi, admin=True),
     Tool("nhat_ky_web", "Web mới thêm gì trong 7 ngày gần nhất.", {}, (), nhat_ky_web, admin=True),
     Tool("viec_can_lam", "Hôm nay cần sửa gì (trang Việc cần làm): bao nhiêu sổ còn việc như số trên menu, từng loại việc, sổ nhiều "
-         "việc nhất, số khách lệch Sheet, khách có tab Sheet cần sửa kèm ô cần sửa, máy đã làm gì hôm nay.", {}, (), viec_can_lam, admin=True),
+         "việc nhất, máy đã làm gì hôm nay.", {}, (), viec_can_lam, admin=True),
 )
 BY_NAME = {tool.name: tool for tool in TOOLS}
 

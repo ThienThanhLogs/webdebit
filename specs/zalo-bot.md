@@ -1,6 +1,6 @@
 # Bot Zalo hỏi đáp công nợ (ZALO-BOT-01)
 
-Trạng thái: **ĐÃ CHỐT hướng làm** ngày 22/11/2026 ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md)). Mã PR-1 đến PR-3c đã merge. Bộ não **ĐÃ CÀI trên `hao` 4/12/2026**, bật cho ô chat web ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md)) với Sonnet 5.5 theo số đo Q1 ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md)); kênh Zalo **chưa cài** (chờ nick phụ, P0). Ngày 23/11/2026 sửa theo audit (bộ kiểm số danh sách trắng, dòng sổ và kỳ, ngày hôm nay, dữ liệu gửi ra theo danh sách giữ lại): xem [Điều kiện bật](#điều-kiện-bật-audit-23112026). Q4 và Q5 ĐÃ CHỐT ngày 24/11/2026 (người dùng nhờ Claude chốt, đúng đề xuất).
+Trạng thái: **ĐÃ CHỐT hướng làm** ngày 22/11/2026 ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md)). Mã PR-1 đến PR-3c đã merge. Bộ não **ĐÃ CÀI trên `hao` 4/12/2026**, bật cho ô chat web ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md)) với Sonnet 5.5 theo số đo Q1 ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md)); kênh Zalo **chưa cài** (chờ nick phụ, P0). Ngày 23/11/2026 sửa theo audit (bộ kiểm số danh sách trắng, dòng sổ và kỳ, ngày hôm nay, dữ liệu gửi ra theo danh sách giữ lại): xem [Điều kiện bật](#điều-kiện-bật-audit-23112026). Q4 và Q5 ĐÃ CHỐT ngày 24/11/2026 (người dùng nhờ Claude chốt, đúng đề xuất); Q5 nới ngày 5/12/2026 (tên người làm, tài xế, biển số, số cont, trước → sau) và bỏ phần đối chiếu Sheet đã tắt.
 
 Người dùng đã chọn bốn điều trong chat ngày 22/11/2026:
 
@@ -26,7 +26,7 @@ Người dùng nhắn nick phụ trên Zalo một câu hỏi tiếng Việt bấ
 Khoảng 20 giây sau, bot trả lời ngắn:
 
 - Mọi con số trùng với số web đang hiện.
-- Câu trả lời có số luôn kèm trang nguồn, giờ của dữ liệu, trạng thái khớp Sheet và link mở đúng trang.
+- Câu trả lời có số luôn kèm trang nguồn, giờ của dữ liệu và link mở đúng trang.
 - Bot không ghi gì.
 
 Mẫu câu trả lời (chữ trong `<>` là chỗ điền số thật):
@@ -36,26 +36,19 @@ Khách <tên> còn nợ <số tiền>.
 - Quá hạn: <số tiền>, chuyến cũ nhất tháng <tháng>
 - Trả lần cuối: <ngày>
 Sổ: <tên sổ> (mã <mã sổ>) · <kỳ của số, ví dụ "tháng 10/2026" hay "số hiện tại">
-Nguồn: Tổng quan · dữ liệu lúc <giờ> · khớp Sheet (đối soát <giờ>)
+Nguồn: Tổng quan · dữ liệu lúc <giờ>
 Mở: <link>
 ```
 
 Dòng "Sổ", "Nguồn", "Mở" do bot viết từ các kết quả công cụ có số được trích; câu trả lời không trích số nào thì không có các dòng này.
 
-Khi khách đang lệch Sheet:
-
-```text
-Khách <tên> đang lệch Sheet <số tiền> (đối soát <giờ>; máy đoán: <lý do>).
-Số trên web chưa chắc. Xem Việc cần làm: <link>
-```
+Từ 5/12/2026 không còn dòng "khớp Sheet" hay cảnh báo lệch Sheet: máy thôi đối chiếu với Sheet sổ nợ từ 1/12/2026 ([`WEB-CHINH-01`](../docs/decisions/web-chinh-01.md)).
 
 ## Nguyên tắc tin cậy (bất biến)
 
 1. **Bot không có số của riêng nó.** Mọi số tiền và số đếm trong câu trả lời phải lấy từ kết quả công cụ của chính lượt đó, hoặc từ công cụ tính. Bộ kiểm số chặn trước khi gửi ([Phần 4](#phần-4-kiểm-số-trước-khi-gửi)).
 2. **Đọc qua đúng API web đang dùng,** cùng hàm, cùng quyền. Không viết lại luật tiền, ví dụ: NULL khác 0, thu theo nợ cũ trước, pending ngoài số dư, lịch sử trong opening không cộng lại.
-3. **Câu trả lời có số luôn kèm nguồn, giờ dữ liệu và trạng thái đối soát.**
-   - Sheet vẫn là sổ chính thức tới khi chuyển hẳn ([`CHUYEN-HAN-01`](../docs/decisions/chuyen-han-01.md)).
-   - Khách đang lệch Sheet hoặc đối soát đã cũ thì bot nói rõ, không đưa số như số đúng. "Cũ" dùng đúng luật của máy canh: quá 14 giờ, hoặc quá 3 giờ trong 10:00–22:00 giờ Việt Nam.
+3. **Câu trả lời có số luôn kèm nguồn và giờ dữ liệu.** Web là sổ chính thức ([`WEB-CHINH-01`](../docs/decisions/web-chinh-01.md)); đến 30/11/2026 bot còn kèm trạng thái khớp Sheet và cảnh báo khách lệch Sheet, bỏ ngày 5/12/2026 vì máy đã thôi đối chiếu.
 4. **Chỉ đọc.** Bot không có công cụ ghi. Tin chat không bao giờ ghi tiền ([`ZALO-THU-CHI-01`](../docs/decisions/zalo-thu-chi-01.md) mục 3).
 5. **Không chắc thì nói không chắc.** Tên khách khớp nhiều sổ thì bot liệt kê để người hỏi chọn, không đoán.
 6. **Dữ liệu là dữ liệu, không phải lệnh.** Tên khách, tên nhóm có thể chứa chữ bất kỳ; bot không làm theo chữ trong dữ liệu.
@@ -161,7 +154,7 @@ hao: v7-zalo-bot (Python; user riêng; không nạp zca-js)
 
 - **Tầng A: công cụ theo trang (PR-2).**
   - Mỗi công cụ gọi một endpoint đọc có sẵn của API trên `hao` và rút gọn kết quả còn các trường cần.
-  - Mỗi kết quả kèm `as_of` (giờ dữ liệu), `trang`, `link` và `doi_soat` (trạng thái khớp Sheet). Mỗi kết quả tối đa khoảng 12 KB; dài hơn thì trả phần đầu, tổng số dòng và gợi ý lọc.
+  - Mỗi kết quả kèm `as_of` (giờ dữ liệu), `trang`, `link`; kết quả về một khách kèm mã và tên sổ. Mỗi kết quả tối đa khoảng 12 KB; dài hơn thì trả phần đầu, tổng số dòng và gợi ý lọc.
   - Danh sách ở [bảng công cụ tầng A](#bảng-công-cụ-tầng-a).
 - **Tầng B: tra quy tắc và tài liệu (PR-3b), công cụ `tra_tai_lieu` cho mọi quyền.**
   - Tìm theo từ khóa, không cần dấu, trong `docs/business-rules.md`, `docs/decisions.md`, `docs/decisions/*.md` và `specs/*.md` của bản phát hành đang chạy. Gói deploy chép thêm các file này lên `hao` ([hao-auto-deploy](../docs/hao-auto-deploy.md)); chỉ đọc, không chạy.
@@ -180,7 +173,7 @@ hao: v7-zalo-bot (Python; user riêng; không nạp zca-js)
 
 #### Bảng công cụ tầng A
 
-Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md): Tổng quan, Công nợ theo tháng, Sổ khách, Bảng thu, Báo cáo tháng, Chat Zalo. API chỉ chặn theo trang và một số tiền tố, nên **bot tự giữ quyền theo trang** cho các endpoint còn mở với mọi login (`/inbox`, `/activity`, `/sheet/doi-chieu`).
+Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md): Tổng quan, Công nợ theo tháng, Sổ khách, Bảng thu, Báo cáo tháng, Chat Zalo. API chỉ chặn theo trang và một số tiền tố, nên **bot tự giữ quyền theo trang** cho các endpoint còn mở với mọi login (`/inbox`, `/activity`).
 
 | Công cụ | Câu hỏi kiểu | Endpoint | Quyền |
 | --- | --- | --- | --- |
@@ -189,18 +182,17 @@ Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md):
 | `no_khach` | khách X còn nợ bao nhiêu, quá hạn chưa, trả lần cuối khi nào | dòng khách trong `/api/v7/dashboard/debt`; khách hết nợ thì tổng của `/api/v7/ledger` | user |
 | `no_theo_thang` | nợ từng tháng, tháng nào còn mở | `/api/v7/receivables/matrix`, `/api/v7/receivables/detail` | user |
 | `so_khach_thang` | tháng N của khách X có chuyến, phiếu, điều chỉnh nào | `/api/v7/ledger`, rút gọn theo tháng | user |
-| `lich_su_so` | ai sửa gì trong sổ X, khi nào | `/api/v7/ledger/events`, lọc theo ngày, tối đa 50 dòng | user |
+| `lich_su_so` | ai sửa gì trong sổ X, từ gì thành gì, khi nào | `/api/v7/ledger/events`, lọc theo ngày, tối đa 50 dòng; tên ngắn người làm và trước → sau từ 5/12/2026 (Q5 nới), không chữ ô ghi chú hay lý do | user |
 | `bang_gia` | giá của khách X theo kho, chuyến nào khác bảng giá | `/api/v7/price-table`, `/api/v7/price-table/status` | user |
 | `bang_thu` | ngày hoặc tháng nào thu bao nhiêu, ai trả | `/api/v7/receipt-book` | user |
 | `hua_tra` | khách X hứa trả khi nào, đã báo chuyển chưa | `/api/v7/marks`, bỏ chữ ghi chú tự do | user |
 | `bao_cao_thang` | tháng N có bao nhiêu chuyến theo booking, Sheet, web; thiếu gì | `/api/v7/report/month`, `/api/v7/report/month/missing` | user |
 | `lan_cuoi_noi_chuyen` | lần cuối nói chuyện với khách X | `/api/v7/zalo/conversations`, chỉ giờ và số tin, bỏ chữ tin | user |
-| `tim_container` | cont X của khách nào, đã tính tiền chưa, chuyến ngày nào (gõ đủ số hoặc vài số cuối, 4–20 ký tự) | `/api/v7/containers/find` ([`TIM-CONT-01`](../docs/decisions/tim-cont-01.md), mọi sổ, tối đa 30 dòng); 10 dòng đầu, mỗi sổ (tối đa 5 sổ) đọc `/api/v7/ledger` một lượt để biết đã tính tiền, chưa có giá hay chờ kiểm. Không gửi số cont của sổ (Q5): chỉ chuỗi người hỏi gõ và cờ khớp đủ số. Thêm 4/12/2026 | user |
-| `doi_soat` | web có khớp Sheet không, khách nào lệch, vì sao | `/api/v7/inbox` (khối đối soát), `/api/v7/sheet/doi-chieu` | admin; riêng trạng thái khớp, lệch, cũ đi kèm mọi câu trả lời có số |
+| `tim_container` | cont X của khách nào, đã tính tiền chưa, chuyến ngày nào (gõ đủ số hoặc vài số cuối, 4–20 ký tự) | `/api/v7/containers/find` ([`TIM-CONT-01`](../docs/decisions/tim-cont-01.md), mọi sổ, tối đa 30 dòng); 10 dòng đầu, mỗi sổ (tối đa 5 sổ) đọc `/api/v7/ledger` một lượt để biết đã tính tiền, chưa có giá hay chờ kiểm. Thêm 4/12/2026; từ 5/12/2026 kèm số cont đầy đủ trong sổ (Q5 nới) | user |
 | `viec_da_lam` | hôm qua máy và người đã ghi gì | `/api/v7/activity` | admin |
-| `viec_can_lam` | hôm nay cần sửa gì: bao nhiêu sổ còn việc, việc gì, sổ nào nhiều việc, khách nào Sheet cần sửa ô nào | `/api/v7/inbox`, `/api/v7/dashboard`, `/api/v7/dashboard/debt`, đếm như menu Quản trị và trang Việc cần làm (bản Python của `InboxTable.books` và `DoiChieuModel.openIds`, test so với JS trên `tests/golden/viec-can-lam-so.json`); ô cần sửa của 3 khách đầu từ `/api/v7/sheet/doi-chieu` (loại lỗi, tháng, ô; không câu giải thích vì có số tiền, không tên tab). Thêm 4/12/2026 | admin (trang Việc cần làm chỉ của quản lý, [`QUYEN-01`](../docs/decisions/quyen-01.md)) |
+| `viec_can_lam` | hôm nay cần sửa gì: bao nhiêu sổ còn việc, việc gì, sổ nào nhiều việc (phần Sheet cần sửa bỏ 5/12/2026) | `/api/v7/inbox`, `/api/v7/dashboard`, `/api/v7/dashboard/debt`, đếm như menu Quản trị và trang Việc cần làm (bản Python của `InboxTable.books` và `DoiChieuModel.openIds`, test so với JS trên `tests/golden/viec-can-lam-so.json`). Thêm 4/12/2026 | admin (trang Việc cần làm chỉ của quản lý, [`QUYEN-01`](../docs/decisions/quyen-01.md)) |
 | `may_chay` | máy có chạy không, lần đối soát cuối, kiểm booking | `/api/v7/machine/now`, `/api/v7/machine/booking` | admin |
-| `doi_xe` | xe hoặc tài xế còn ứng, lãi lỗ, bảng kê cước | `/api/v7/doixe`, `/api/v7/doixe/so`, `/api/v7/doixe/bang-ke` | admin |
+| `doi_xe` | tài xế (tên) còn ứng, xe (biển số) còn chặng chưa phí, sổ một người hay một xe | `/api/v7/doixe`, `/api/v7/doixe/so`, `/api/v7/doixe/bang-ke` | admin |
 | `thu_chi` | khách báo chuyển bao nhiêu, khoản nào chưa vào sổ | `/api/v7/cash-chat`, bỏ chữ gốc và ảnh | admin |
 | `nhat_ky_web` | web mới thêm gì | `/api/v7/nhat-ky` | admin |
 
@@ -216,7 +208,6 @@ Chỗ thiếu đã biết:
 
 - **Tìm chuyến theo container trong mọi sổ:** từ 4/12/2026 có `tim_container`, dùng hàm tìm của ô Tìm khách. Dòng chuyến sổ gốc (có trong bản mốc lúc chuyển sổ) chỉ báo là sổ gốc, chưa kèm tiền: tiền của dòng đó xem trên Sổ khách.
 - `/api/v7/inbox` có thể khởi động lượt tính lại của máy (lượt này vẫn chạy mỗi phút). Bot giữ kết quả 60 giây và gọi tối đa một lần mỗi câu hỏi.
-- **Khách khớp Sheet mà sổ đổi sau lần đối soát:** `/inbox` chỉ trả danh sách mã khách khớp, không kèm tổng lúc khớp, nên bot chưa biết sổ đã đổi sau giờ đối soát. Hai cách (CÒN MỞ): so giờ thao tác cuối trong lịch sử sổ với giờ đối soát, hoặc API trả thêm tổng lúc khớp.
 - **Số theo mặt hàng của Tổng quan** tính trong JS của trang (gộp mặt hàng dưới 1% vào "Khác", tách sầu riêng cảng/bộ); `by_commodity` của máy chủ không gộp như vậy. Từ 4/12/2026 `tong_quan` trả `theo_mat_hang` bằng bản Python (`mat_hang.py`), test so với model JS trên cùng dữ liệu giả `tests/golden/tong-quan-mat-hang.json` (test Python và `test-dashboard-v7-model.js`). Như trang, tổng từng khách không khớp năm nhóm hạn trả hay ba mức rủi ro thì `null`. Hai nhóm bằng tiền xếp theo tên bỏ dấu, trang xếp theo `localeCompare` tiếng Việt: thứ tự có thể khác ở ca hiếm này, số không đổi.
 - **Dữ liệu gửi model theo danh sách giữ lại** (`KEEP` trong `tools.py`, từ 23/11/2026 thay danh sách bỏ): mỗi công cụ chỉ gửi các khóa đã liệt kê, cộng khóa tiền `*_vnd`. Khóa API mới thêm không tự đi ra ngoài. Danh sách thật ở câu hỏi [Q5](#câu-hỏi-cần-chốt).
 - **Vai trò người hỏi lấy từ web** mỗi câu hỏi (giữ 60 giây): bot gọi `GET /api/v7/admin/zalo-bot-role`, đường không có thật dưới tiền tố admin. Web kiểm vai trò trước khi tìm đường, nên login user nhận 403, admin nhận 404; không handler nào chạy. Không hỏi được web thì coi là user. `role` trong `/etc/webdebit-zalo-bot/zalo-bot.json` không bắt buộc và chỉ hạ được quyền.
@@ -235,7 +226,7 @@ Chỗ thiếu đã biết:
   - số nhỏ trơn phải trùng một số trong kết quả công cụ hay đứng cạnh từ đếm ("3 chuyến", "tháng 10");
   - không kiểm (từ 4/12/2026, theo bộ câu mẫu chạy trên `hao`): chữ số nằm trong tên sổ mà model gõ lại đúng như trường tên của kết quả công cụ (bỏ dấu gạch, đổi khoảng trắng vẫn nhận; chỉ trường tên, không lấy tên nhóm hay chữ người ngoài đặt; tên phải có chữ cái), và số thứ tự đầu dòng tới 2 chữ số ("1. ", "2) ");
   - phần trăm phải trùng một tỉ lệ của công cụ `tinh`; số tiền viết bằng chữ ("năm trăm triệu") bị chặn.
-- **Dòng sổ, nguồn và cảnh báo do bot thêm, chỉ từ các kết quả được trích:** mỗi kết quả có mã sổ cho một dòng `Sổ: <tên> (mã <mã>) · <kỳ>`, kết quả khác có kỳ thì `Kỳ: …`; rồi trang nguồn, giờ dữ liệu, khớp Sheet (mỗi lần đối soát ghi một lần), link mở trang. Khách đang lệch Sheet, chưa có trong lượt đối soát hay đối soát đã cũ thì thêm dòng "Lưu ý". Câu trả lời không trích kết quả nào thì không có dòng nào, để câu chưa kiểm không trông như đã kiểm. Link model tự viết bị bỏ.
+- **Dòng sổ và nguồn do bot thêm, chỉ từ các kết quả được trích:** mỗi kết quả có mã sổ cho một dòng `Sổ: <tên> (mã <mã>) · <kỳ>`, kết quả khác có kỳ thì `Kỳ: …`; rồi trang nguồn, giờ dữ liệu, link mở trang. Dòng "khớp Sheet" và "Lưu ý" lệch Sheet bỏ ngày 5/12/2026 (máy thôi đối chiếu Sheet sổ nợ từ 1/12/2026). Câu trả lời không trích kết quả nào thì không có dòng nào, để câu chưa kiểm không trông như đã kiểm. Link model tự viết bị bỏ.
 - **Nhiều sổ trong một câu trả lời:** số tiền của hai sổ trở lên thì mỗi số tiền phải cùng câu với `{tN.ten}` của nó, không thì trả lại model.
 - **Tên mơ hồ:** `tim_khach` ra nhiều sổ mà câu hỏi không nêu mã sổ hay tên đầy đủ (tên dài nhất khớp nếu tên lồng nhau) thì bot không chạy công cụ theo khách cho các sổ đó; model phải liệt kê để người hỏi chọn.
 - **Nói về tiền mà không trích số** ("đã trả hết", "còn nợ nhiều") sau khi đã tra số: trả lại model một lần; vẫn vậy thì gửi mà không có dòng nguồn.
@@ -374,7 +365,6 @@ Còn phải làm trước khi bật kênh Zalo: P0; người dùng dùng thử. 
   - phụ phí, giá, đội xe, thu chi, máy chạy, đối soát, quy tắc, cách dùng trang.
 
   Không câu nào có số tiền khác web. Câu có số đều kèm nguồn, giờ dữ liệu và link.
-- [ ] Khách đang lệch Sheet, đối soát cũ: bot cảnh báo (test với API giả trả từng trạng thái).
 - [x] Tên khách mơ hồ: bot hỏi lại, không tự chọn (test với model giả 23/11/2026: công cụ theo khách bị chặn tới khi câu hỏi nêu sổ; với model thật đo bằng ca `ten_gan_giong`).
 - [ ] Người quyền user hỏi việc của trang admin: bot từ chối (test với ánh xạ giả).
 - [x] Bộ kiểm số: test đơn vị cho chỗ trống trỏ tới trường có và không có, số viết liền, số có dấu chấm, triệu, tỷ, chữ "khoảng", số không có trong kết quả công cụ (`tests/test_zalo_bot_verify.py`, kể cả mọi dòng phép thử của audit 23/11/2026).
@@ -409,7 +399,7 @@ Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt the
   > 1. Tên sổ khách và mã sổ; mặt hàng, cảng/bộ của sổ; tên khách bên kia của phiếu cấn trừ.
   > 2. Số tiền: nợ, quá hạn, nợ theo hạn và theo tháng, phát sinh, đã thu, phiếu thu, điều chỉnh, giá chuyến, phụ phí, số dư tài xế, công nợ bảng kê đội xe, khoản thu/chi/ứng khách báo qua Zalo.
   > 3. Ngày và giờ: ngày chuyến, ngày phiếu, ngày trả cuối, giờ đối soát, giờ máy chạy.
-  > 4. Trạng thái và số đếm: khớp hay lệch Sheet và mã lý do máy đoán, số chuyến, số phiếu, số việc người làm và máy làm, mã việc định kỳ.
+  > 4. Trạng thái và số đếm: mã lý do máy đoán, số chuyến, số phiếu, số việc người làm và máy làm, mã việc định kỳ (khớp hay lệch Sheet bỏ 5/12/2026).
   > 5. Tên địa điểm trong bảng giá (nơi lấy, nơi giao) — chỉ khi hỏi bảng giá.
   > 6. Tên trò chuyện Zalo (do khách hay nhóm đặt), số tin và giờ tin cuối — chỉ khi hỏi "lần cuối nhắn với …"; bot không đọc chữ tin.
   > 7. Đoạn trích tài liệu dự án (luật nghiệp vụ, quyết định, spec) — đã qua lint dữ liệu nhạy cảm.
@@ -419,6 +409,12 @@ Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt the
   Đề xuất của Claude: đồng ý dòng 1–7, giữ nguyên phần "không gửi"; xét lại số container sau một tuần dùng thử nếu thiếu.
 
   Từ 4/12/2026 bot trả lời được "cont … của khách nào" (`tim_container`) mà vẫn giữ phần "không gửi": kết quả chỉ có chuỗi người hỏi gõ và cờ khớp đủ số, không có số cont trong sổ.
+
+  **Nới ngày 5/12/2026** (người dùng chọn "Cách 2, mình muốn bot toàn diện như hermes", [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#q5-nới--đã-chốt-5122026)): thêm dòng 8.
+
+  > 8. Chữ nghiệp vụ web cho người hỏi xem: tên ngắn người làm (không email) và giá trị trước → sau của thao tác sửa sổ; số container, booking, nơi đi/nơi đến, shipper, hãng tàu của chuyến; tên tài xế, biển số, nơi lấy/hạ của chặng Đội xe; tên sổ, xe hay tài xế mà khoản báo qua Zalo gắn vào; phương thức thu của phiếu.
+
+  Phần "Không gửi" còn: chữ tin chat, ảnh chuyển khoản, số tài khoản, số điện thoại, ghi chú, lý do và số tham chiếu gõ tay (sửa ô loại này thì chỉ gửi tên ô), email đăng nhập. Mã: `TRIP_TEXT`, `EVENT_SHAPE`, `FREE_TEXT_FIELDS` trong `tools.py`; bộ kiểm số coi các chữ này là trường tên (`NAME_FIELDS` trong `verify.py`).
 - **Q6, nhật ký hỏi đáp:** ĐÃ CHỐT. Giữ 90 ngày trên `hao`.
 - **Q7, truy vấn tự do (tầng C):** ĐÃ CHỐT. Chỉ làm sau khi tầng A và B đạt số đo; cần migration nên có spec con.
 - **Q8, phạm vi trả lời:** ĐÃ CHỐT. Chỉ chat riêng. Không trả lời trong nhóm có khách, kể cả khi mở rộng; nick phụ không vào nhóm khách.
@@ -437,7 +433,7 @@ Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt the
 - [`TELEGRAM-01`](../docs/decisions/telegram-01.md): chuông báo một chiều, bí mật ở `/etc/webdebit/`.
 - [`QUYEN-01`](../docs/decisions/quyen-01.md): quyền admin và user.
 - [`CANH-BAO-01`](../docs/decisions/canh-bao-01.md): máy canh và email.
-- [`CHUYEN-HAN-01`](../docs/decisions/chuyen-han-01.md): Sheet vẫn là sổ chính thức.
+- [`CHUYEN-HAN-01`](../docs/decisions/chuyen-han-01.md), [`WEB-CHINH-01`](../docs/decisions/web-chinh-01.md): web là sổ chính thức từ 25/11/2026; thôi đối chiếu Sheet sổ nợ từ 1/12/2026.
 - [`TU-LAM-01`](../docs/decisions/tu-lam-01.md): đổi systemd ngoài runbook không phải hỏi trước.
 - [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md): các lựa chọn của người dùng và các câu Claude chốt ngày 22/11/2026.
 

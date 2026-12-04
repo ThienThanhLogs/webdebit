@@ -73,7 +73,7 @@ class EvalTests(unittest.TestCase):
         gate = model.BookGate(by_id["no_khach_7"].question)   # tìm ra hai sổ: câu nêu mã sổ 7 thì sổ kia bị chặn, sổ 7 thì không
         gate.seen("tim_khach", {"khach": [{"khach_id": 7, "ten": "Khách A"}, {"khach_id": 70, "ten": "Khách Anh"}]})
         self.assertEqual(gate.blocked, {70})
-        self.assertEqual(by_id["doi_soat_7"].expect, [["khớp"]])
+        self.assertFalse(any(case.id.startswith("doi_soat_") and case.id != "doi_soat_cuoi" for case in cases))   # thôi đối chiếu Sheet
         self.assertEqual(by_id["doi_soat_cuoi"].expect, [["14:09"]])
         self.assertEqual(by_id["bao_chuyen"].expect, [["45.000 đ"]])
         self.assertEqual(by_id["viec_can_lam"].expect, [["2"]])                       # hai sổ nợ chưa ghi mặt hàng

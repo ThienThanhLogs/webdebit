@@ -63,7 +63,11 @@ LIST_MARK = re.compile(r"[.)][ \t]")
 LIST_BULLET = " \t-*•"
 
 # Trường trích được qua chỗ trống (theo tên khóa cuối của đường dẫn).
-NAME_FIELDS = frozenset({"ten", "name", "display_name", "customer_name", "mat_hang", "van_chuyen"})
+NAME_FIELDS = frozenset({"ten", "name", "display_name", "customer_name", "mat_hang", "van_chuyen",
+                         # Q5 nới 5/12/2026: chữ nghiệp vụ do web, booking hay người nhập đặt (người làm, tài xế, xe, chuyến). Trích
+                         # được qua chỗ trống; chép đúng như kết quả thì chữ số trong đó (biển số, số booking) không là số liệu.
+                         "actor_name", "ten_day_du", "tai_xe", "bien_so", "so_xe", "container", "cont", "booking", "origin",
+                         "destination", "shipper", "carrier", "noi_lay", "noi_ha", "kho", "khach"})
 DATE_FIELDS = frozenset({"thang", "ngay", "tu_ngay", "den_ngay", "tra_lan_cuoi", "chuyen_gan_nhat", "thang_no_cu_nhat", "luc",
                          "as_of", "month", "date", "day", "at", "checked_at", "finished_at", "started_at"})
 COUNT_FIELDS = frozenset({"nam", "tong", "khach_id", "customer_id", "count", "total", "ready_count", "reapply_count"})
