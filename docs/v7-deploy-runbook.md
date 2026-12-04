@@ -2752,6 +2752,137 @@ ls -l /run/v7-zalo-web/        # web.sock: srw-rw---- v7zalobot v7zaloweb
 
 **Hoàn tác:** xóa hai drop-in và `/etc/tmpfiles.d/v7-zalo-web.conf`, `daemon-reload`, restart `v7-zalo-bot` và `v7-ledger-api`; bộ não thôi mở kênh web, trang không vẽ nút.
 
+## Hermes chat Telegram (HERMES-HAO-01)
+
+Hermes Agent riêng của người dùng (chat Telegram) chạy 24/7 trên `hao` trong container khóa và tra sổ chỉ đọc qua socket. Quyết định: [`HERMES-HAO-01`](decisions/hermes-hao-01.md). Cài lần đầu theo [`TU-LAM-01`](decisions/tu-lam-01.md), ghi nhật ký trong `docs/deploys/`.
+
+| Phần | Chạy ở đâu | Cập nhật |
+| --- | --- | --- |
+| Công cụ tra sổ `v7_hermes_so.py` | `v7-hermes-so.socket` + `v7-hermes-so@.service`, user `v7hermes`, mỗi kết nối một tiến trình từ bản phát hành | Theo `Deploy hao`: kết nối mới chạy mã mới; kết nối đang mở tự đóng sau tối đa một giờ (`RuntimeMaxSec`) và Hermes tự nối lại |
+| Cổng ra và Hermes | Docker compose `hermes-telegram` từ bản cài `/opt/webdebit-hermes` | Tay, có chủ đích: image bên thứ ba ghim digest trong `scripts/hermes-hao/compose.yaml` |
+| Cấu hình, trí nhớ, kỹ năng, khóa của Hermes | volume Docker `hermes-telegram-home` | Hermes tự ghi; không vào repo |
+
+**Vì sao không ghi được sổ:** công cụ gọi API qua `127.0.0.1:8780` kèm header login như bộ não bot, dưới uid `v7hermes` được khai là peer chỉ đọc, nên mọi lệnh không phải GET nhận 403 `READ_ONLY_PEER`. Container không có đường nào khác tới sổ: mạng internal, ra ngoài chỉ qua `egress` (máy công khai cổng 443, địa chỉ nội bộ/loopback/tailnet bị chặn, một cổng chuyển thẳng tới router model); chỉ gắn volume của nó, cầu nối `so_bridge.py` và thư mục socket.
+
+Provision một lần (root):
+
+```bash
+useradd --system --no-create-home --shell /usr/sbin/nologin v7hermes
+groupadd --system v7hermessock
+install -d -o root -g v7hermes -m 0750 /etc/webdebit-hermes
+# Login quản lý mà Hermes dùng để đọc (phải có trong danh sách ACCESS-01); không ghi vào repo.
+printf 'WEBDEBIT_HERMES_LOGIN=<login>\n' | install -o root -g v7hermes -m 0640 /dev/stdin /etc/webdebit-hermes/so.env
+# Biến của compose, chỉ root đọc.
+printf 'HERMES_SO_DIR=/run/v7-hermes\nHERMES_SO_GID=%s\n' \
+  "$(getent group v7hermessock | cut -d: -f3)" | install -o root -g root -m 0600 /dev/stdin /etc/webdebit-hermes/compose.env
+# Router model nghe 0.0.0.0:20128 nhưng ufw mặc định chặn vào: mở cổng này cho đúng mạng hermes-out (subnet cố định trong compose.yaml).
+ufw allow from 172.30.20.0/24 to any port 20128 proto tcp comment 'Hermes Telegram egress -> 9router (HERMES-HAO-01)'
+```
+
+Trước khi cài, kiểm `172.30.20.0/24` chưa trùng mạng Docker hay mạng nào của `hao` (`docker network inspect`, `ip route`); trùng thì đổi subnet trong `compose.yaml` bằng PR, cùng luật ufw.
+
+Khai uid cho API: sửa drop-in `/etc/systemd/system/v7-ledger-api.service.d/zalo-bot-peer.conf` thành `Environment=WEBDEBIT_READ_ONLY_PEER_UIDS=<id -u v7zalobot>,<id -u v7hermes>` (một dòng, cách nhau bằng **dấu phẩy**: systemd tách `Environment=` theo dấu cách nên `982 983` chỉ giữ uid đầu; hai dòng `Environment=` cùng tên thì dòng sau đè dòng trước). Kiểm: `systemctl show v7-ledger-api -p Environment` có đủ hai uid, rồi `systemctl daemon-reload && systemctl restart v7-ledger-api`.
+
+`/etc/systemd/system/v7-hermes-so.socket`:
+
+```ini
+[Unit]
+Description=Hermes: socket tra sổ chỉ đọc (HERMES-HAO-01)
+
+[Socket]
+ListenStream=/run/v7-hermes/so.sock
+SocketUser=root
+SocketGroup=v7hermessock
+SocketMode=0660
+DirectoryMode=0755
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target
+```
+
+`/etc/systemd/system/v7-hermes-so@.service`:
+
+```ini
+[Unit]
+Description=Hermes: công cụ tra sổ chỉ đọc, một kết nối (HERMES-HAO-01)
+
+[Service]
+Type=simple
+User=v7hermes
+Group=v7hermes
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+EnvironmentFile=/etc/webdebit-hermes/so.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/srv/v7/auto-releases/current
+ExecStart=/usr/bin/python3 /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_hermes_so.py
+RuntimeMaxSec=3600
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+```
+
+```bash
+systemctl daemon-reload
+systemctl enable --now v7-hermes-so.socket
+```
+
+Kiểm công cụ trước khi có Hermes (root): gửi `tools/list` và một lượt `tong_quan` vào socket, xem journal.
+
+```bash
+python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect("/run/v7-hermes/so.sock"); s.sendall(sys.stdin.buffer.read()); s.shutdown(1); print(s.makefile().read()[:300])' <<'EOF'
+{"jsonrpc":"2.0","id":1,"method":"tools/list"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"tong_quan","arguments":{}}}
+EOF
+journalctl -u 'v7-hermes-so@*' --since -5min -o cat | grep hermes-so    # "hermes-so: tong_quan ok"
+sudo -u v7zalobot python3 -c 'import socket; socket.socket(socket.AF_UNIX).connect("/run/v7-hermes/so.sock")'   # PermissionError
+```
+
+Bản cài compose: chép từ repo theo SHA đã merge, ví dụ từ PC `git archive <sha> scripts/hermes-hao scripts/hermes-office/egress_proxy.py | ssh hao sudo tar -x -C /opt/webdebit-hermes` (thư mục `install -d -m 0755`, chủ root). Đổi bản Hermes thì đổi digest trong `compose.yaml` bằng PR, chép lại rồi `up -d`.
+
+**Chuyển dữ liệu từ PC, một lần:**
+
+1. Dừng Hermes trên PC trước khi chép, để SQLite không đang ghi và Telegram không có hai nơi cùng nhận tin: tắt tiến trình gateway, `schtasks /Change /TN Hermes_Gateway /DISABLE`.
+2. `docker volume create hermes-telegram-home`, rồi từ thư mục Hermes trên PC (`%LOCALAPPDATA%\hermes`, Git Bash) chép mọi thứ trừ mã cài, bản sao lưu, log, cache và file khóa/pid của PC:
+
+   ```bash
+   tar -cf - --exclude=./hermes-agent --exclude=./bin --exclude=./installs --exclude=./hermes-setup.exe --exclude=./backups --exclude=./logs \
+     --exclude=./cache --exclude=./audio_cache --exclude=./image_cache --exclude=./bootstrap-cache --exclude=./tools \
+     --exclude=./tmp-gemini-cli --exclude=./gateway-service --exclude=./desktop-plugins --exclude=./sandboxes \
+     --exclude=./terminal-sessions --exclude=./runtime --exclude='*.lock' --exclude='*_cache.json' --exclude=./gateway.pid \
+     --exclude=./processes.json . |
+     ssh hao 'sudo docker run --rm -i -v hermes-telegram-home:/opt/data --entrypoint tar <image> -x -C /opt/data'
+   ssh hao 'sudo docker run --rm -v hermes-telegram-home:/opt/data --entrypoint chown <image> -R 10000:10000 /opt/data'
+   ```
+
+   `<image>` là đúng tên kèm digest trong `compose.yaml`. Không in hay mở `.env`, `auth.json`, file token: chỉ chép nguyên khối.
+3. Sửa cấu hình cho container (model qua `egress`, thêm MCP `so`, bật `mcp-so` cho Telegram và CLI); giữ bản cũ ở `config.yaml.bak-pc`:
+
+   ```bash
+   cd /opt/webdebit-hermes/scripts/hermes-hao
+   docker compose --env-file /etc/webdebit-hermes/compose.env run --rm --no-deps -v ./adapt_config.py:/office/adapt_config.py:ro \
+     --entrypoint /opt/hermes/.venv/bin/python3 hermes /office/adapt_config.py
+   ```
+
+**Chạy:** `docker compose --env-file /etc/webdebit-hermes/compose.env up -d` trong `/opt/webdebit-hermes/scripts/hermes-hao`. Hai container `restart: unless-stopped`: Docker tự chạy lại sau khi `hao` khởi động (socket `v7-hermes-so` có từ lúc boot).
+
+**Kiểm sau khi chạy:**
+
+- `docker compose ... logs --tail 50 hermes`: gateway nối Telegram, không lỗi model; `docker compose ... logs egress | grep DENY` không có máy cần dùng.
+- Trong container `hermes`: `id` là uid 10000; không có `/var/run/docker.sock`, `/root/.ssh`; nối thẳng ra Internet, tới IP tailnet của `hao` hay tới `172.30.20.1:20128` đều hỏng (mạng internal); CONNECT qua egress tới tên máy trỏ về địa chỉ nội bộ bị từ chối; `http://egress:20128/v1/models` trả lời.
+- Một câu thử bằng CLI trong container (`hermes chat -q "Tổng nợ hiện tại bao nhiêu?"`) gọi công cụ `so`; journal có dòng `hermes-so: tong_quan ok`.
+- Người dùng nhắn Hermes trên Telegram, Hermes trả lời.
+
+**Hoàn tác:** `docker compose ... down` (giữ volume); bật lại Hermes trên PC: `schtasks /Change /TN Hermes_Gateway /ENABLE` rồi chạy tác vụ. Gỡ hẳn: `ufw delete allow from 172.30.20.0/24 to any port 20128 proto tcp`; `systemctl disable --now v7-hermes-so.socket`, xóa hai unit, bỏ uid `v7hermes` khỏi drop-in API, `daemon-reload`, restart `v7-ledger-api`. Volume chỉ xóa khi người dùng muốn bỏ hẳn dữ liệu Hermes trên `hao`.
+
 ## Lưới an toàn (LUOI-AN-TOAN-01) — nâng DB và drop-in cho máy canh
 
 ĐÃ CHẠY trên `hao` 18/11/2026 ([nhật ký](deploys/2026-11-18-luoi-an-toan.md)).

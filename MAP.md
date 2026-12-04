@@ -17,7 +17,8 @@ Cập nhật file này mỗi khi cấu trúc hoặc thành phần Harness thay �
 | `.claude/skills/kiem-chung-truoc-khi-bao-xong/` | Cổng bằng chứng trước mỗi câu báo xong/xanh/đã triển khai (phỏng theo obra/superpowers, MIT) |
 | `.claude/skills/bang-viec-cho-sep/` | Gõ thẻ màn Theo dõi việc ([`THEO-DOI-01`](docs/decisions/theo-doi-01.md)): thêm việc, gắn PR, chờ chọn, dừng, ảnh Trước/Sau và bản bấm thử; tách khỏi `CLAUDE.md` 4/12/2026 để chỉ nạp khi cần |
 | `scripts/check-secrets.js` | Quét secrets và dữ liệu thật trong tài liệu (số tiền nhóm chấm từ 7 chữ số, số container; stdlib Node) trên diff đã stage hoặc toàn bộ file đã theo dõi; `npm run check` chạy bản `--all` |
-| `scripts/hermes-office/` | Quản lý Hermes của tab Máy chạy (`MAY-CHAY-01`): cấu hình container khóa, cổng ra danh sách trắng, script kiểm cách ly, dữ liệu mẫu |
+| `scripts/hermes-office/` | Quản lý Hermes của tab Máy chạy (`MAY-CHAY-01`): cấu hình container khóa, cổng ra danh sách trắng (thêm chế độ công khai và chuyển thẳng cho `HERMES-HAO-01`), script kiểm cách ly, dữ liệu mẫu |
+| `scripts/hermes-hao/` | Hermes chat Telegram của người dùng trên `hao` (`HERMES-HAO-01`): compose container khóa, cầu nối tới socket tra sổ chỉ đọc (`tools/v7_hermes_so.py`) |
 | `scripts/deploy/` | `hao-release.sh` (lệnh bắt buộc của khóa deploy trên `hao`: nhận gói, đổi symlink, kiểm sống, tự quay lại) và `release-paths.txt` (danh sách file được vào gói release; `cong-no-web-handoff/tests/test_release_paths.py` kiểm đủ module mà unit trên `hao` nạp) |
 | `scripts/sheet-capture/` | Apps Script chỉ ghi vết sửa Sheet nguồn vào log riêng (`Code.gs`) và test giả lập (`test.js`); spec `specs/sheet-capture.md` |
 | `scripts/thong-tin-cty/` | Apps Script của Sheet cầu Thông tin cty: bỏ chữ gạch ngang, ghi tab `WEB …` cho job đọc (`Code.gs`) và test giả lập (`test.js`); spec `specs/v7-thong-tin-cty.md` |
