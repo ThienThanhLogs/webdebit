@@ -380,6 +380,15 @@ const headsAre = (page, names) => page.waitForFunction(want => JSON.stringify([.
   .map(th => th.textContent)) === JSON.stringify(want), names);
 const toastText = page => page.locator('.cn-toast .live-notice').innerText();
 const columnPosts = world => world.catalogRequests.filter(body => 'fee_type_ids' in body).map(({ idempotency_key: _key, ...rest }) => rest);
+// Chờ tên cột loại `id` có mặt và là (hay không là) cột riêng; lúc sổ đang vẽ lại thì nút có thể chưa có.
+const bookColumnIs = (page, id, want) => page.waitForFunction(([type, book]) =>
+  document.querySelector(`.fee-col-menu[data-fee-type="${type}"]`)?.classList.contains('is-book') === book, [id, want]);
+// Lệnh cột riêng của sổ (COT-PHU-PHI-03) là lệnh sổ: gắn khách, mang version sổ; trả danh sách cột riêng gửi đi.
+const bookPosts = world => world.requests.filter(request => request.path === '/api/v7/books/fee-columns').map(({ body }) => {
+  assert.equal(body.customer_id, 1);
+  assert.equal(typeof body.expected_version, 'number');
+  return body.fee_type_ids;
+});
 const menuItems = page => page.locator('.fee-col-pop .fee-col-item').evaluateAll(list => list.map(item =>
   `${item.querySelector('span').textContent}${item.querySelector('small') ? ` | ${item.querySelector('small').textContent}` : ''}${item.disabled ? ' (tắt)' : ''}`));
 
@@ -419,21 +428,82 @@ test('COT-PHU-PHI-02: tên cột phí mở menu "áp dụng cho mọi sổ"; d�
   assert.equal(await toastText(page), 'Đã ẩn cột Ghép ở mọi sổ. 500.000 đ của Ghép nay nằm trong cột Khác.');
   assert.equal(await page.evaluate(() => document.activeElement?.className), 'fee-col-add', 'ẩn cột: tiêu điểm về + Cột phí');
   assert.equal(await page.locator('td.fee-other.fee-col-lit[data-fee-target="trip:11"]').innerText(), '700.000');
-  // + Cột phí: loại có tiền trong tháng đứng đầu, nhiều tiền trước; loại hệ thống (Khác, Giảm trừ, Phụ phí ban đầu) không có.
+  // + Cột phí (COT-PHU-PHI-03): thêm cột cho sổ này. Loại có tiền trong tháng đứng đầu, nhiều tiền trước; loại hệ thống
+  // (Khác, Giảm trừ, Phụ phí ban đầu) không có.
   await page.locator('.fee-col-add').click();
-  assert.equal(await pop.locator('.fee-col-pop-head').innerText(), 'Thêm cột ở mọi sổ');
+  assert.equal(await pop.locator('.fee-col-pop-head').innerText(), 'Thêm cột cho sổ này\nMuốn có ở mọi sổ: thêm rồi bấm tên cột › Dùng cho mọi sổ.');
   assert.deepEqual(await menuItems(page), ['Ghép | trong Khác: 500.000 đ', 'Bảo hiểm | trong Khác: 200.000 đ', 'Điện | tháng này chưa có']);
   await pop.getByRole('menuitem', { name: /Bảo hiểm/ }).click();
   await headsAre(page, ['Neo', 'Bảo hiểm', 'Khác']);
   await settled(page);
-  assert.equal(await toastText(page), 'Đã thêm cột Bảo hiểm ở mọi sổ: 200.000 đ tách khỏi cột Khác.');
+  assert.equal(await toastText(page), 'Đã thêm cột Bảo hiểm cho sổ này: 200.000 đ tách khỏi cột Khác.');
   assert.equal(await own(page, 'trip:11', 4).innerText(), '200.000');
-  // Lệnh bộ cột không gắn khách, không version sổ; mỗi lệnh mang bộ người gửi đang thấy.
+  assert.equal(await page.locator('.fee-col-menu.is-book[data-fee-type="4"]').count(), 1, 'cột vừa thêm là cột riêng của sổ');
+  // Lệnh bộ chung không gắn khách, không version sổ; mỗi lệnh mang bộ người gửi đang thấy. Thêm cột là lệnh sổ.
   assert.deepEqual(columnPosts(world), [
     { expected_fee_type_ids: [1, 3], fee_type_ids: [3, 1] }, { expected_fee_type_ids: [3, 1], fee_type_ids: [1, 3] },
-    { expected_fee_type_ids: [1, 3], fee_type_ids: [1] }, { expected_fee_type_ids: [1], fee_type_ids: [1, 4] }]);
+    { expected_fee_type_ids: [1, 3], fee_type_ids: [1] }]);
   assert.equal(world.catalogRequests.some(body => 'customer_id' in body || 'expected_version' in body), false);
+  assert.deepEqual(bookPosts(world), [[4]]);
+  assert.deepEqual(world.feeColumns, [1], 'bộ chung không đổi khi thêm cột cho sổ');
 }, someFees));
+
+test('COT-PHU-PHI-03: cột riêng của sổ gạch đứt dưới tên; menu "chỉ sổ này" dời, bỏ, Dùng cho mọi sổ; Hoàn tác trả đúng chỗ', async () => withPage(async ({ page, world }) => {
+  await page.locator('.fee-col-menu').first().waitFor();
+  assert.deepEqual(await heads(page), ['Neo', 'Ghép', 'Bảo hiểm', 'Điện', 'Khác'], 'cột riêng đứng sau bộ chung');
+  assert.deepEqual(await page.locator('.fee-col-menu.is-book').evaluateAll(list => list.map(button => button.dataset.feeType)), ['4', '2']);
+  assert.equal(await page.locator('.fee-col-menu.is-book .fee-col-name').first().evaluate(el => getComputedStyle(el).textDecorationStyle), 'dashed');
+  assert.match(await page.locator('.fee-col-menu[data-fee-type="4"]').getAttribute('title'), /chỉ sổ này/);
+  // Menu cột riêng: dời trong các cột riêng (Bảo hiểm đứng đầu nhóm nên không dời trái được qua cột chung).
+  await page.locator('.fee-col-menu[data-fee-type="4"]').click();
+  const pop = page.locator('.fee-col-pop[role="menu"]');
+  assert.equal(await pop.locator('.fee-col-pop-head').innerText(), 'Cột Bảo hiểm · chỉ sổ này');
+  assert.deepEqual(await menuItems(page), ['← Dời sang trái (tắt)', 'Dời sang phải →', 'Dùng cho mọi sổ | Thêm vào bộ cột chung, hiện ở mọi sổ',
+    'Bỏ cột Bảo hiểm khỏi sổ này | Tháng này 200.000 đ → cột Khác']);
+  await pop.getByRole('menuitem', { name: 'Dời sang phải →' }).click();
+  await headsAre(page, ['Neo', 'Ghép', 'Điện', 'Bảo hiểm', 'Khác']);
+  await settled(page);
+  assert.equal(await toastText(page), 'Đã dời cột Bảo hiểm sang phải ở sổ này.');
+  // Bỏ khỏi sổ này: tiền sang cột Khác, Hoàn tác trả cột về chỗ cũ.
+  await page.locator('.fee-col-menu[data-fee-type="4"]').click();
+  await pop.getByRole('menuitem', { name: /Bỏ cột Bảo hiểm/ }).click();
+  await headsAre(page, ['Neo', 'Ghép', 'Điện', 'Khác']);
+  await settled(page);
+  assert.equal(await toastText(page), 'Đã bỏ cột Bảo hiểm khỏi sổ này. 200.000 đ của Bảo hiểm nay nằm trong cột Khác.');
+  assert.equal(await other(page, 'trip:11').innerText(), '200.000');
+  await page.locator('.cn-toast-action').click();
+  await headsAre(page, ['Neo', 'Ghép', 'Điện', 'Bảo hiểm', 'Khác']);
+  await settled(page);
+  // Dùng cho mọi sổ: Điện vào cuối bộ chung, thôi là cột riêng; Hoàn tác trả bộ chung rồi trả cột riêng của sổ.
+  await page.locator('.fee-col-menu[data-fee-type="2"]').click();
+  await pop.getByRole('menuitem', { name: /Dùng cho mọi sổ/ }).click();
+  await bookColumnIs(page, 2, false);
+  await settled(page);
+  assert.equal(await toastText(page), 'Đã dùng cột Điện cho mọi sổ.');
+  assert.deepEqual(world.feeColumns, [1, 3, 2]);
+  assert.deepEqual(await heads(page), ['Neo', 'Ghép', 'Điện', 'Bảo hiểm', 'Khác']);
+  await page.locator('.cn-toast-action').click();
+  // Giữa hai lệnh hoàn tác, sổ có thể vẽ lại một nhịp không có cột Điện (bộ chung đã trả, cột riêng chưa trả).
+  await bookColumnIs(page, 2, true);
+  await settled(page);
+  assert.equal(await toastText(page), 'Đã hoàn tác.');
+  assert.deepEqual([world.feeColumns, world.bookColumns], [[1, 3], [2, 4]]);
+  assert.deepEqual(columnPosts(world), [{ expected_fee_type_ids: [1, 3], fee_type_ids: [1, 3, 2] }, { expected_fee_type_ids: [1, 3, 2], fee_type_ids: [1, 3] }]);
+  assert.deepEqual(bookPosts(world), [[2, 4], [2], [2, 4], [2, 4]]);
+}, world => { someFees(world); world.bookColumns = [4, 2]; }));
+
+test('COT-PHU-PHI-03: loại vừa được người khác đưa vào bộ chung thì lệnh cột riêng bị từ chối, sổ tải bộ mới', async () => withPage(async ({ page, world }) => {
+  await page.locator('.fee-col-menu.is-book').first().waitFor();
+  world.feeColumns = [1, 3, 4];   // máy khác vừa Dùng cho mọi sổ cột Bảo hiểm; trang này còn thấy nó là cột riêng
+  await page.locator('.fee-col-menu[data-fee-type="4"]').click();
+  await page.locator('.fee-col-pop').getByRole('menuitem', { name: 'Dời sang phải →' }).click();
+  await bookColumnIs(page, 4, false);
+  await settled(page);
+  assert.match(await toastText(page), /Bộ cột phụ phí vừa được người khác đổi/);
+  assert.deepEqual(await heads(page), ['Neo', 'Ghép', 'Bảo hiểm', 'Điện', 'Khác']);
+  assert.deepEqual(world.bookColumns, [4, 2], 'cột riêng của máy chủ giữ nguyên');
+  assert.equal(await page.locator('.cn-toast-action').isVisible(), false, 'lệnh bị từ chối không có Hoàn tác');
+}, world => { someFees(world); world.bookColumns = [4, 2]; }));
 
 test('COT-PHU-PHI-02: menu cột đi bằng phím, Esc trả về tên cột; tháng khóa dời qua cột đang hiện; người dùng thường không có link Quản trị', async () => withPage(async ({ page, world }) => {
   await page.locator('.fee-col-menu').first().waitFor();

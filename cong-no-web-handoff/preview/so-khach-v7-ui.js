@@ -40,6 +40,7 @@
   let widths = colTags(0, wide.length);
   let ownCount = 0;
   let ownTypeIds = [];   // mã loại của từng cột riêng đang hiện: tên cột là nút mở menu cột (COT-PHU-PHI-02)
+  let bookOnly = [];   // cột đang hiện nào là cột chỉ của sổ này, sau bộ chung (COT-PHU-PHI-03)
   let ownEmpty = [];   // cột riêng chưa có khoản nào trong sổ: hẹp, tên loại chữ nhỏ hai dòng (COT-PHU-PHI-01)
   let feeOver = false;   // cột vẫn không vừa vùng sổ: bảng chuyến cuộn ngang trong khung, không cắt mất cột
   const tight = false;
@@ -47,11 +48,13 @@
   let showVat = false;   // VAT-SO-01: sổ có mốc VAT thì thêm cột "VAT 8%" trước Thành tiền
   const shipperCell = html => showShipper ? html : '';
   // SK-N5: sổ chuyến bộ (transport_mode BO của khách) ghi biển số ở ô carrier nên cột tên "Xe"; chưa biết loại sổ thì giữ "Hãng tàu".
-  function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = []) {
+  function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = [],
+    ownBook = ownNames.map(() => false)) {
     showShipper = shipper;
     showVat = vat;
     ownCount = ownNames.length;
     ownTypeIds = ownIds;
+    bookOnly = ownBook;
     labels = ['STT', 'Số container', carrier, ...(shipper ? ['Shipper'] : []), 'Ngày chuyến', 'Tuyến', 'Đơn giá', ...ownNames, 'Khác',
       ...(vat ? ['VAT 8%'] : []), 'Thành tiền'];
     // Cột phụ phí đủ cho tổng in đậm cỡ "117.000.000" cộng đệm hai bên; cột riêng chưa có khoản nào trong sổ chỉ cần chỗ cho
@@ -259,12 +262,15 @@
       : `<div class="book-head"><h1>Sổ khách · ${escape(view.customer)}</h1>${history}${view.sheetButton ?? ''}${total}`;
     const pay = index => !live && index >= 9 && index <= 11;
     // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Cột X · áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ.
+    // COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung) gạch chân nét đứt, menu "Cột X · chỉ sổ này".
     const columnHead = labels.map((label, index) => {
       const fee = live && index >= feeStart() && index <= feeStart() + ownCount;
       const typeId = fee ? ownTypeIds[index - feeStart()] : undefined;
+      const book = typeId !== undefined && bookOnly[index - feeStart()];
       const text = typeId === undefined ? escape(label)
-        : `<button type="button" class="fee-col-menu" data-fee-type="${typeId}" aria-haspopup="menu" aria-expanded="false" `
-          + `title="Cột ${escape(label)}: dời, ẩn ở mọi sổ">${escape(label)}</button>`;
+        : `<button type="button" class="fee-col-menu${book ? ' is-book' : ''}" data-fee-type="${typeId}" aria-haspopup="menu" aria-expanded="false" `
+          + `title="Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}">`
+          + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
         + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${fee && typeId === undefined ? ' title="Phụ phí"' : ''}>${text}</th>`;
     }).join('');
@@ -462,7 +468,9 @@
       destination: 'nơi đến', unit_price_vnd: 'đơn giá', other_fee_vnd: 'phụ phí' };
     // PHU-PHI-01: cột phụ phí riêng (fee_columns, đọc lại mỗi lần vẽ) và danh mục loại phụ phí (so-khach-v7-fee-ui.js nạp).
     // COT-PHU-PHI-02 (4/12/2026): fee_columns là bộ cột dùng chung mọi sổ, đổi ở tiêu đề cột (so-khach-v7-cot-phi-ui.js).
+    // COT-PHU-PHI-03: sau bộ chung là cột riêng của sổ ("book": true), bookFeeIds theo thứ tự.
     let feeColumnIds = [];
+    let bookFeeIds = [];
     // SO-GON-07 (sửa đổi 25/11/2026, người dùng chọn A; SK-G7): tháng đang mở hiện đủ cột phụ phí riêng để gõ thẳng vào lưới như
     // Sheet; tháng khóa ẩn cột riêng không có khoản nào trong tháng. Cấu hình cột của sổ (feeColumnIds) giữ nguyên. Nút ở thanh
     // bảng chuyến đổi tạm cho tháng đang xem (feeOverride), đổi tháng hay tải lại thì về mặc định; không nhớ theo trình duyệt nữa
@@ -557,6 +565,7 @@
       ctx.imagesOnSnapshot?.(data);
       ctx.priceOnSnapshot?.(data);
       feeColumnIds = (data.fee_columns ?? []).map(column => Number(column.fee_type_id));
+      bookFeeIds = (data.fee_columns ?? []).filter(column => column.book === true).map(column => Number(column.fee_type_id));
       // Cột Shipper chỉ hiện khi có dòng có shipper: chuyến web, dòng sổ gốc, chuyến Sheet chờ duyệt (các dòng sổ vẽ ra).
       const shipperRows = [...(data.trips ?? []).filter(row => !row.deleted),
         ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted).flatMap(row => [row.current, row.display]),
@@ -573,7 +582,8 @@
       const road = live.customerRow?.(customerId)?.transport_mode === 'BO';
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
       const columnArgs = [shownFeeIds.map(feeTypeName), shipperRows.some(row => String(row?.shipper ?? '').trim() !== ''),
-        shownFeeIds.map(id => usedTypes.has(id)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownFeeIds];
+        shownFeeIds.map(id => usedTypes.has(id)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownFeeIds,
+        shownFeeIds.map(id => bookFeeIds.includes(id))];
       useLiveColumns(...columnArgs);
       const updated = document.querySelector('#updated-at');
       const time = new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -696,7 +706,7 @@
       liveOpenMonth, methods, fieldNames, moved, ghosts, sheetFieldLabel, resolvableSheetFields, moneyText, referenceFields,
       showNotice, renderSnapshot, redraw, redrawWhenFree, submit, columns, feeTypeName,
       get feeTypes() { return feeTypes; }, set feeTypes(value) { feeTypes = value; },
-      get feeColumnIds() { return feeColumnIds; }, get shownFeeIds() { return shownFeeIds; }, get feeEmpty() { return feeEmpty; }, get feeShowAll() { return feeShowAll; },
+      get feeColumnIds() { return feeColumnIds; }, get bookFeeIds() { return bookFeeIds; }, get shownFeeIds() { return shownFeeIds; }, get feeEmpty() { return feeEmpty; }, get feeShowAll() { return feeShowAll; },
       toggleFeeColumns: () => {
         feeOverride = { month: ctx.shownMonthKey(snapshot), showAll: !feeShowAll };
         redraw();

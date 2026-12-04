@@ -63,7 +63,8 @@ globalThis.LichSuCau = (() => {
     const feeTotalText = lines => { const total = model.feeCells(lines ?? [], []).totalVnd; return total === null ? '–' : model.formatVnd(total); };
     function describeFeeEvent(event) {
       if (event.kind === 'set_book_fee_columns') {
-        const names = list => (list ?? []).map(item => ctx.feeTypeName(item?.fee_type_id ?? item)).join(', ') || 'chỉ Khác';
+        // COT-PHU-PHI-03: trước → sau là cột chỉ của sổ này (sau bộ chung); rỗng là sổ không có cột riêng.
+        const names = list => (list ?? []).map(item => ctx.feeTypeName(item?.fee_type_id ?? item)).join(', ') || 'không có';
         return `Cột riêng: ${names(event.before?.fee_columns)} → ${names(event.after?.fee_columns)}`;
       }
       const before = event.before?.targets ?? [], after = event.after?.targets ?? [];

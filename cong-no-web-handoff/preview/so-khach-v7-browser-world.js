@@ -23,6 +23,9 @@ const feeCatalog = () => [
   { id: 9, name: 'Phụ phí ban đầu', kind: 'service', sign: 'any', system_key: 'initial', active: true, sort: 102 },
 ];
 
+// COT-PHU-PHI-03: cột riêng của sổ đọc được (như SQL _fee_columns): loại đang dùng, không ở bộ chung.
+const bookColumns = world => (world.bookColumns ?? []).filter(id => !world.feeColumns.includes(id)
+  && world.feeTypes.some(type => type.id === id && type.active));
 // Sổ giả: chuyến web và dòng sổ gốc tháng 9 đang mở; mỗi test có thể khóa riêng.
 function makeWorld() {
   return {
@@ -131,7 +134,8 @@ function ledger(world) {
   const keys = [...new Set([...trips, ...legacy].map(row => row.month).concat(today))].sort();
   const feeSum = lines => lines.reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n);
   return { status: world.status ?? 'active', customer_id: 1, version: world.version, demo: true, today_month: today,
-    fee_columns: world.feeColumns.map((id, index) => ({ fee_type_id: id, position: index + 1 })),
+    fee_columns: [...world.feeColumns.map(id => ({ fee_type_id: id })), ...bookColumns(world).map(id => ({ fee_type_id: id, book: true }))]
+      .map((column, index) => ({ ...column, position: index + 1 })),
     month_locks: world.locks, vat: world.vat ?? [],
     months: world.months ?? monthsOf(world, keys, trips, legacy),
     total_outstanding_vnd: world.total === undefined ? '0' : world.total, trips: trips.map(trip => ({ ...trip, fee_lines: trip.fee_lines ?? [] })), adjustments: world.adjustments, opening: [], source_exceptions: [], receipts: world.receipts, outgoing_offsets: world.outgoing ?? [],
@@ -264,11 +268,24 @@ function apply(world, url, body) {
       return [409, { error: 'FEE_COLUMNS_CHANGED', message: 'Bộ cột phụ phí vừa được người khác đổi. Đã tải bộ mới, xem lại rồi thử tiếp.' }];
     }
     if (JSON.stringify(body.fee_type_ids) === JSON.stringify(world.feeColumns)) return [409, { error: 'NO_CHANGE', message: 'Nội dung không thay đổi.' }];
+    // COT-PHU-PHI-03: loại rời bộ chung thì bỏ luôn cột riêng của nó (dòng của loại đang ở bộ chung không phải cột sổ chọn).
+    const left = world.feeColumns.filter(id => !body.fee_type_ids.includes(id));
+    world.bookColumns = (world.bookColumns ?? []).filter(id => !left.includes(id));
     world.feeColumns = [...body.fee_type_ids];
     return [200, { fee_columns: world.feeColumns }];
   }
   if (body.expected_version !== world.version) return [409, { error: 'STALE_LEDGER' }];
   if (url.startsWith('/api/v7/trips/fees/')) return applyFee(world, url, body);
+  // COT-PHU-PHI-03: cột riêng của sổ, lệnh sổ như SQL set_book_fee_columns (loại đang ở bộ chung thì FEE_COLUMNS_CHANGED).
+  if (url === '/api/v7/books/fee-columns') {
+    if (body.fee_type_ids.some(id => world.feeColumns.includes(id))) {
+      return [409, { error: 'FEE_COLUMNS_CHANGED', message: 'Bộ cột phụ phí vừa được người khác đổi. Đã tải bộ mới, xem lại rồi thử tiếp.' }];
+    }
+    if (JSON.stringify(body.fee_type_ids) === JSON.stringify(bookColumns(world))) return [409, { error: 'NO_CHANGE', message: 'Nội dung không thay đổi.' }];
+    world.bookColumns = [...body.fee_type_ids];
+    world.version += 1;
+    return [200, { fee_columns: world.bookColumns, version: world.version }];
+  }
   // VAT-SO-01/02: máy chủ giả kiểm như SQL (tháng khóa, dòng nghi VAT gõ tay), thêm mốc, tính lại VAT chuyến web và dòng
   // sổ gốc, ghi Lịch sử.
   if (url === '/api/v7/books/vat') {

@@ -2474,6 +2474,7 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
     feeReplace: ['/api/v7/trips/fees/replace', ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note']],
     feeVoid: ['/api/v7/trips/fees/void', ['fee_line_id']],
     bookVat: ['/api/v7/books/vat', ['month', 'base', 'confirm_typed']],   // VAT-SO-01/02
+    bookFeeColumns: ['/api/v7/books/fee-columns', ['fee_type_ids']],     // COT-PHU-PHI-03: cột riêng của sổ
   };
   // Danh mục loại phụ phí và bộ cột phụ phí dùng chung mọi sổ: không gắn khách, không version sổ. Bộ cột (COT-PHU-PHI-02) mang
   // bộ người gửi đang thấy; máy chủ có bộ khác thì từ chối FEE_COLUMNS_CHANGED.
@@ -3274,7 +3275,8 @@ const SoKhachV7Ctx = (() => {
     columns: ['core', 'giá trị', 'edit month price trips', 'khung cột hiện tại: count, trip, feeStart, unitPrice, tags, all, shipper, shipperCell'],
     feeTypeName: ['core', 'hàm', 'cols contact edit fee history ps trips', 'mã loại phụ phí → tên'],
     feeTypes: ['core+fee', 'đọc/ghi', 'cols debit edit fee', 'danh mục loại phụ phí (fee nạp)'],
-    feeColumnIds: ['core', 'đọc', 'cols contact debit fee', 'bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02), theo bản GET đang vẽ'],
+    feeColumnIds: ['core', 'đọc', 'cols contact debit fee', 'cột phụ phí của sổ theo bản GET đang vẽ: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ'],
+    bookFeeIds: ['core', 'đọc', 'cols', 'cột riêng của sổ (sau bộ chung, chỉ sổ này; COT-PHU-PHI-03), theo thứ tự'],
     shownFeeIds: ['core', 'đọc', 'cols fee month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
     feeEmpty: ['core', 'đọc', 'month', 'số cột riêng trống cả tháng đang xem (SO-GON-07)'],
     feeShowAll: ['core', 'đọc', 'month', 'đang hiện cả cột phí trống: tháng mở, hoặc đã bấm nút (SO-GON-07 sửa đổi 25/11/2026)'],
@@ -3342,7 +3344,7 @@ const SoKhachV7Ctx = (() => {
     roadChoicesAfterRender: ['sheet', 'móc', 'core', 'chuyến bộ chờ chọn sổ (WEB-CHINH-01): dải và khung chọn sổ, sau khi vẽ'],
     feeAfterRender: ['fee', 'móc', 'core', 'khôi phục khung phụ phí sau khi vẽ'],
     colsAfterRender: ['cols', 'móc', 'core', 'cột phí vừa đổi sáng lại và menu cột bám lại nút của nó sau khi vẽ (COT-PHU-PHI-02)'],
-    feeColumnAdd: ['cols', 'móc', 'month', 'nút "+ Cột phí" trên thanh bảng chuyến: thêm cột phụ phí ở mọi sổ (COT-PHU-PHI-02)'],
+    feeColumnAdd: ['cols', 'móc', 'month', 'nút "+ Cột phí" trên thanh bảng chuyến: thêm cột phụ phí cho sổ này (COT-PHU-PHI-03)'],
     rowActAfterRender: ['act', 'móc', 'ask core', 'tích lại dòng đã chọn còn trên màn và vẽ thanh việc làm sau khi vẽ'],
     rowPicksChanged: ['fee', 'móc', 'act', 'vừa đổi dòng tích: khung thêm phụ phí nhiều chuyến vẽ lại'],
     presenceStale: ['presence', 'móc', 'core', 'thêm tên người cùng mở sổ vào câu "Sổ vừa thay đổi"'],
@@ -3485,7 +3487,8 @@ globalThis.LichSuCau = (() => {
     const feeTotalText = lines => { const total = model.feeCells(lines ?? [], []).totalVnd; return total === null ? '–' : model.formatVnd(total); };
     function describeFeeEvent(event) {
       if (event.kind === 'set_book_fee_columns') {
-        const names = list => (list ?? []).map(item => ctx.feeTypeName(item?.fee_type_id ?? item)).join(', ') || 'chỉ Khác';
+        // COT-PHU-PHI-03: trước → sau là cột chỉ của sổ này (sau bộ chung); rỗng là sổ không có cột riêng.
+        const names = list => (list ?? []).map(item => ctx.feeTypeName(item?.fee_type_id ?? item)).join(', ') || 'không có';
         return `Cột riêng: ${names(event.before?.fee_columns)} → ${names(event.after?.fee_columns)}`;
       }
       const before = event.before?.targets ?? [], after = event.after?.targets ?? [];
@@ -6066,21 +6069,74 @@ globalThis.LichSuCau = (() => {
     .catch(() => { typesError = 'Không đọc được danh mục phụ phí. Tải lại trang.'; });
 };
 ;
-/* Sổ khách V7 bản live — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02, specs/v7-cot-phu-phi-chung.md).
- * Tên cột phí trên tiêu đề là nút mở menu "Cột X · áp dụng cho mọi sổ": Dời sang trái, Dời sang phải, Ẩn cột. Nút "+ Cột phí"
- * trên thanh bảng chuyến mở danh sách loại chưa có cột, loại có tiền trong tháng đang xem đứng đầu. Mỗi lệnh gửi bộ cột đang
- * thấy và bộ mới; máy chủ đang có bộ khác thì từ chối FEE_COLUMNS_CHANGED và sổ tải bộ mới. Xong thì thông báo có Hoàn tác
- * (gửi lại bộ cũ), cột vừa đổi sáng lên tới khi thông báo tắt. Ẩn cột không xóa khoản nào: tiền của loại đó cộng vào cột Khác.
+/* Sổ khách V7 bản live — chữ và thứ tự của menu cột phụ phí (so-khach-v7-cot-phi-ui.js dùng). Hàm thuần: nhận số đã tính,
+ * trả HTML đã thoát; không đọc ctx hay DOM.
+ * Cột chung (COT-PHU-PHI-02): "Cột X · áp dụng cho mọi sổ" — dời, ẩn ở mọi sổ. Cột riêng của sổ (COT-PHU-PHI-03, sau bộ chung):
+ * "Cột X · chỉ sổ này" — dời trong các cột riêng, Dùng cho mọi sổ, Bỏ khỏi sổ này. "+ Cột phí" thêm cột cho sổ đang mở. */
+globalThis.SoKhachV7ColMenu = (() => {
+  'use strict';
+  // Dời một cột qua cột đang hiện kế bên trong cùng nhóm (tháng khóa ẩn cột trống: dời qua cột trống không thấy gì đổi).
+  // list: cả nhóm theo thứ tự; shown: phần đang hiện của nhóm. null ở hai đầu.
+  function moved(list, shown, id, step) {
+    const at = shown.indexOf(id), near = shown[at + step];
+    if (at < 0 || near === undefined) return null;
+    const next = list.filter(other => other !== id);
+    next.splice(next.indexOf(near) + (step > 0 ? 1 : 0), 0, id);
+    return next;
+  }
+  const item = (escape, act, label, { disabled = false, note = '', typeId = '' } = {}) =>
+    `<button type="button" role="menuitem" class="fee-col-item" data-act="${act}"${typeId === '' ? '' : ` data-fee-type="${typeId}"`}`
+    + `${disabled ? ' disabled' : ''}><span>${label}</span>${note ? `<small>${escape(note)}</small>` : ''}</button>`;
+  const footer = admin => `<p class="fee-col-pop-foot">${admin
+    ? '<a href="/loai-phu-phi.html">Loại mới, đổi tên, chi hộ: Quản trị › Loại phụ phí</a>'
+    : 'Loại mới, đổi tên, chi hộ: nhờ quản lý sửa ở Quản trị › Loại phụ phí.'}</p>`;
+  const sumNote = (sum, money) => sum === undefined ? 'Tháng này cột trống' : `Tháng này ${money(sum)} → cột Khác`;
+
+  // Menu một cột. book: cột riêng của sổ; at/count: chỗ của cột trong nhóm đang hiện; sum: tiền loại đó tháng đang xem.
+  function column({ escape, money, name, book, at, count, sum, admin }) {
+    const label = escape(name);
+    return `<p class="fee-col-pop-head">Cột <b>${label}</b> · ${book ? 'chỉ sổ này' : 'áp dụng cho mọi sổ'}</p>`
+      + item(escape, 'left', '← Dời sang trái', { disabled: at <= 0 })
+      + item(escape, 'right', 'Dời sang phải →', { disabled: at < 0 || at >= count - 1 })
+      + '<div class="fee-col-pop-sep" role="separator"></div>'
+      + (book
+        ? item(escape, 'share', 'Dùng cho mọi sổ', { note: 'Thêm vào bộ cột chung, hiện ở mọi sổ' })
+          + item(escape, 'drop', `Bỏ cột ${label} khỏi sổ này`, { note: sumNote(sum, money) })
+        : item(escape, 'hide', `Ẩn cột ${label}`, { note: sumNote(sum, money) }))
+      + footer(admin);
+  }
+  // Menu "+ Cột phí": loại đang dùng chưa có cột ở sổ này, loại có tiền trong tháng đang xem đứng đầu (nhiều tiền trước).
+  function add({ escape, money, types, admin }) {
+    const list = [...types].sort((a, b) => (a.sum === undefined) - (b.sum === undefined)
+      || (a.sum !== undefined && b.sum !== a.sum ? (b.sum > a.sum ? 1 : -1) : 0) || a.name.localeCompare(b.name, 'vi'));
+    const items = list.map(type => item(escape, 'add', escape(type.name),
+      { typeId: type.id, note: type.sum === undefined ? 'tháng này chưa có' : `trong Khác: ${money(type.sum)}` })).join('');
+    return '<p class="fee-col-pop-head">Thêm cột cho sổ này<small>Muốn có ở mọi sổ: thêm rồi bấm tên cột › Dùng cho mọi sổ.</small></p>'
+      + (items ? `<div class="fee-col-grid">${items}</div>` : '<p class="fee-col-pop-empty">Mọi loại đang dùng đã có cột.</p>') + footer(admin);
+  }
+  return { moved, column, add };
+})();
+if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
+;
+/* Sổ khách V7 bản live — cột phụ phí: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ (COT-PHU-PHI-03), spec
+ * specs/v7-cot-phu-phi-chung.md. Tên cột phí trên tiêu đề là nút mở menu (chữ ở so-khach-v7-cot-phi-menu.js): cột chung dời, ẩn
+ * ở mọi sổ (gửi bộ đang thấy và bộ mới; máy chủ đang có bộ khác thì FEE_COLUMNS_CHANGED, sổ tải bộ mới); cột riêng dời, bỏ chỉ ở
+ * sổ này (lệnh sổ có version, ghi Lịch sử sổ) hay Dùng cho mọi sổ. "+ Cột phí" thêm cột cho sổ đang mở. Xong thì thông báo có
+ * Hoàn tác, cột vừa đổi sáng lên tới khi thông báo tắt. Ẩn hay bỏ cột không xóa khoản nào: tiền loại đó cộng vào cột Khác.
  * Danh mục (loại mới, đổi tên, chi hộ, ngừng dùng) ở Quản trị › Loại phụ phí. Hợp đồng ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).cols = ctx => {
   'use strict';
   const { root, model, api, escape, monthKey } = ctx;
+  const menus = window.SoKhachV7ColMenu;
   let pop = null;        // menu đang mở: { el, kind: 'col' | 'add', typeId }
   let sending = false;
-  let flash = null;      // mã loại vừa đổi, hoặc 'other' khi vừa ẩn cột (tiền sang cột Khác)
+  let flash = null;      // mã loại vừa đổi, hoặc 'other' khi vừa ẩn/bỏ cột (tiền sang cột Khác)
   let focusTarget = null; // chọn nút nhận focus sau khi sổ vẽ lại (refocus)
   const isAdmin = () => document.documentElement?.dataset?.role !== 'user';
   const money = value => `${model.formatVnd(value)} đ`;
+  const bookIds = () => [...ctx.bookFeeIds];
+  const sharedIds = () => ctx.feeColumnIds.filter(id => !ctx.bookFeeIds.includes(id));
+  const name = id => ctx.feeTypeName(id);
 
   // Tổng từng loại của tháng đang xem (chuyến tính tiền và dòng sổ gốc), để menu nói trước tiền nào đi đâu.
   function monthSums() {
@@ -6094,44 +6150,22 @@ globalThis.LichSuCau = (() => {
     const own = model.feeColumnTotals(lists, ids).own;
     return new Map(ids.map((id, index) => [id, own[index]]).filter(([, sum]) => sum !== null));
   }
-  // Dời một cột qua cột đang hiện kế bên (tháng khóa ẩn cột trống: dời qua cột trống không thấy gì đổi). null ở hai đầu.
-  function movedSet(id, step) {
-    const shown = ctx.shownFeeIds, at = shown.indexOf(id), near = shown[at + step];
-    if (at < 0 || near === undefined) return null;
-    const next = ctx.feeColumnIds.filter(other => other !== id);
-    next.splice(next.indexOf(near) + (step > 0 ? 1 : 0), 0, id);
-    return next;
-  }
-
-  const item = (act, label, { disabled = false, note = '', typeId = '' } = {}) =>
-    `<button type="button" role="menuitem" class="fee-col-item" data-act="${act}"${typeId === '' ? '' : ` data-fee-type="${typeId}"`}`
-    + `${disabled ? ' disabled' : ''}><span>${label}</span>${note ? `<small>${escape(note)}</small>` : ''}</button>`;
-  const footer = () => `<p class="fee-col-pop-foot">${isAdmin()
-    ? '<a href="/loai-phu-phi.html">Loại mới, đổi tên, chi hộ: Quản trị › Loại phụ phí</a>'
-    : 'Loại mới, đổi tên, chi hộ: nhờ quản lý sửa ở Quản trị › Loại phụ phí.'}</p>`;
+  const groupOf = id => ctx.bookFeeIds.includes(id) ? bookIds() : sharedIds();
+  const shownIn = list => ctx.shownFeeIds.filter(id => list.includes(id));
   function columnMenu(id) {
-    const shown = ctx.shownFeeIds, at = shown.indexOf(id), name = escape(ctx.feeTypeName(id)), sum = monthSums().get(id);
-    return `<p class="fee-col-pop-head">Cột <b>${name}</b> · áp dụng cho mọi sổ</p>`
-      + item('left', '← Dời sang trái', { disabled: at <= 0 })
-      + item('right', 'Dời sang phải →', { disabled: at < 0 || at >= shown.length - 1 })
-      + '<div class="fee-col-pop-sep" role="separator"></div>'
-      + item('hide', `Ẩn cột ${name}`, { note: sum === undefined ? 'Tháng này cột trống' : `Tháng này ${money(sum)} → cột Khác` })
-      + footer();
+    const shown = shownIn(groupOf(id));
+    return menus.column({ escape, money, name: name(id), book: ctx.bookFeeIds.includes(id), at: shown.indexOf(id),
+      count: shown.length, sum: monthSums().get(id), admin: isAdmin() });
   }
   function addMenu() {
     const sums = monthSums(), have = new Set(ctx.feeColumnIds);
-    const list = (ctx.feeTypes ?? []).filter(type => type.active && !type.system_key && !have.has(Number(type.id)))
-      .map(type => ({ id: Number(type.id), name: String(type.name), sum: sums.get(Number(type.id)) }))
-      .sort((a, b) => (a.sum === undefined) - (b.sum === undefined)
-        || (a.sum !== undefined && b.sum !== a.sum ? (b.sum > a.sum ? 1 : -1) : 0) || a.name.localeCompare(b.name, 'vi'));
-    const items = list.map(type => item('add', escape(type.name),
-      { typeId: type.id, note: type.sum === undefined ? 'tháng này chưa có' : `trong Khác: ${money(type.sum)}` })).join('');
-    return '<p class="fee-col-pop-head">Thêm cột ở mọi sổ</p>'
-      + (items ? `<div class="fee-col-grid">${items}</div>` : '<p class="fee-col-pop-empty">Mọi loại đang dùng đã có cột.</p>') + footer();
+    const types = (ctx.feeTypes ?? []).filter(type => type.active && !type.system_key && !have.has(Number(type.id)))
+      .map(type => ({ id: Number(type.id), name: String(type.name), sum: sums.get(Number(type.id)) }));
+    return menus.add({ escape, money, types, admin: isAdmin() });
   }
 
   // ---- Menu nổi (ngoài #app: sổ vẽ lại #app không làm mất menu) ----
-  const opener = () => !pop ? null : root.querySelector(pop.kind === 'add' ? '.fee-col-add' : `.fee-col-menu[data-fee-type="${pop.typeId}"]`);
+  const opener = () => !pop ? null : root.querySelector(pop.kind === 'add' ? '.fee-col-add' : columnButton(pop.typeId));
   const items = () => [...pop?.el.querySelectorAll('.fee-col-item:not([disabled]), .fee-col-pop-foot a') ?? []];
   function place() {
     const button = opener();
@@ -6146,7 +6180,7 @@ globalThis.LichSuCau = (() => {
     const el = document.createElement('div');
     el.className = `fee-col-pop${kind === 'add' ? ' is-add' : ''}`;
     el.setAttribute('role', 'menu');
-    el.setAttribute('aria-label', kind === 'add' ? 'Thêm cột phụ phí ở mọi sổ' : `Cột ${ctx.feeTypeName(typeId)}`);
+    el.setAttribute('aria-label', kind === 'add' ? 'Thêm cột phụ phí cho sổ này' : `Cột ${name(typeId)}`);
     el.innerHTML = kind === 'add' ? addMenu() : columnMenu(typeId);
     document.body.append(el);
     pop = { el, kind, typeId };
@@ -6173,30 +6207,35 @@ globalThis.LichSuCau = (() => {
     else if (event.key === 'Home') go(0);
     else if (event.key === 'End') go(list.length - 1);
   }
+  const notShown = id => ctx.shownFeeIds.includes(id) ? '' : ' Tháng đang xem khóa và không có khoản loại này nên cột chưa hiện.';
   function choose(event) {
     const button = event.target.closest('.fee-col-item');
     if (!button || button.disabled) return;
-    const id = pop.typeId, act = button.dataset.act;
+    const id = pop.typeId, act = button.dataset.act, shared = sharedIds(), book = bookIds();
+    close();
     if (act === 'add') {
       const added = Number(button.dataset.feeType);
-      close();
-      change([...ctx.feeColumnIds, added], added, sum => `Đã thêm cột ${ctx.feeTypeName(added)} ở mọi sổ${sum === undefined
-        ? '.' + (ctx.shownFeeIds.includes(added) ? '' : ' Tháng đang xem khóa và không có khoản loại này nên cột chưa hiện.')
-        : `: ${money(sum)} tách khỏi cột Khác.`}`, added, columnButton(added));
-      return;
+      change(bookStep([...book, added], book), added, sum => `Đã thêm cột ${name(added)} cho sổ này${sum === undefined
+        ? '.' + notShown(added) : `: ${money(sum)} tách khỏi cột Khác.`}`, added, columnButton(added));
+    } else if (act === 'hide' || act === 'drop') {
+      const step = act === 'hide' ? sharedStep(shared.filter(other => other !== id), shared) : bookStep(book.filter(other => other !== id), book);
+      change(step, 'other', sum => `Đã ${act === 'hide' ? `ẩn cột ${name(id)} ở mọi sổ` : `bỏ cột ${name(id)} khỏi sổ này`}.${sum === undefined
+        ? '' : ` ${money(sum)} của ${name(id)} nay nằm trong cột Khác.`}`, id, '.fee-col-add');
+    } else if (act === 'share') {
+      // Dùng cho mọi sổ: cột vào cuối bộ chung (máy chủ thôi đọc nó là cột riêng). Hoàn tác: trả bộ chung rồi trả cột riêng.
+      const step = { run: () => sendShared([...shared, id]), undo: async () => await sendShared(shared) && await sendBook(book) };
+      change(step, id, () => `Đã dùng cột ${name(id)} cho mọi sổ.${notShown(id)}`, id, columnButton(id));
+    } else {
+      const inBook = book.includes(id), list = inBook ? book : shared;
+      const next = menus.moved(list, shownIn(list), id, act === 'left' ? -1 : 1);
+      const where = inBook ? 'ở sổ này' : 'ở mọi sổ';
+      if (next) change(inBook ? bookStep(next, book) : sharedStep(next, shared), id,
+        () => `Đã dời cột ${name(id)} sang ${act === 'left' ? 'trái' : 'phải'} ${where}.`, id, columnButton(id));
     }
-    close();
-    if (act === 'hide') {
-      change(ctx.feeColumnIds.filter(other => other !== id), 'other', sum => `Đã ẩn cột ${ctx.feeTypeName(id)} ở mọi sổ.${sum === undefined
-        ? '' : ` ${money(sum)} của ${ctx.feeTypeName(id)} nay nằm trong cột Khác.`}`, id, '.fee-col-add');
-      return;
-    }
-    const next = movedSet(id, act === 'left' ? -1 : 1);
-    if (next) change(next, id, () => `Đã dời cột ${ctx.feeTypeName(id)} sang ${act === 'left' ? 'trái' : 'phải'} ở mọi sổ.`, id, columnButton(id));
   }
   const columnButton = id => `.fee-col-menu[data-fee-type="${id}"]`;
-  // Sổ vẽ lại sau khi lưu nên nút vừa bấm mất: đưa focus về nút tiêu đề của cột vừa đổi (ẩn cột thì nút + Cột phí), chỉ khi focus
-  // đang không ở đâu (người dùng chưa bấm sang chỗ khác). Giữ tới khi đóng thông báo hay bấm chuột, vì sổ có thể vẽ lại hai lần.
+  // Sổ vẽ lại sau khi lưu nên nút vừa bấm mất: đưa focus về nút tiêu đề của cột vừa đổi (ẩn/bỏ cột thì nút + Cột phí), chỉ khi
+  // focus đang không ở đâu (người dùng chưa bấm sang chỗ khác). Giữ tới khi đóng thông báo hay bấm chuột, vì sổ có thể vẽ lại hai lần.
   function refocus() {
     const now = document.activeElement;
     if (!focusTarget || (now && now !== document.body && now.isConnected)) return;
@@ -6204,27 +6243,34 @@ globalThis.LichSuCau = (() => {
   }
 
   // ---- Gửi lệnh, Hoàn tác, làm sáng cột vừa đổi ----
-  // Gửi bộ mới kèm bộ đang thấy. Lỗi đã hiện ở thông báo (api.send); bộ đã đổi ở nơi khác thì tải lại sổ để thấy bộ mới.
-  async function send(next) {
-    if (sending) return null;
-    const before = [...ctx.feeColumnIds];
-    sending = true;
-    try {
-      const reply = await api.submitCatalog('feeColumns', { expected_fee_type_ids: before, fee_type_ids: next });
-      if (reply.status === 'error' && reply.result?.error === 'FEE_COLUMNS_CHANGED') await api.read({ paint: true }).catch(() => {});
-      return reply.status === 'saved' ? before : null;
-    } catch (error) { ctx.showNotice(error.message); return null; }
-    finally { sending = false; }
+  // Lỗi đã hiện ở thông báo (api); bộ chung đã đổi ở nơi khác thì tải lại sổ để thấy bộ mới. Trả true khi đã lưu.
+  const reloadIfChanged = error => error === 'FEE_COLUMNS_CHANGED' ? api.read({ paint: true }).catch(() => {}) : null;
+  async function sendShared(next) {
+    const reply = await api.submitCatalog('feeColumns', { expected_fee_type_ids: sharedIds(), fee_type_ids: next });
+    if (reply.status === 'error') await reloadIfChanged(reply.result?.error);
+    return reply.status === 'saved';
   }
-  async function change(next, lit, text, sumOf, target) {
+  async function sendBook(next) {
+    const reply = await api.submit('bookFeeColumns', { fee_type_ids: next });
+    const outcome = api.lastOutcome();
+    if (outcome?.status === 'error') await reloadIfChanged(reply?.error ?? outcome.result?.error);
+    return outcome?.status === 'saved';
+  }
+  const sharedStep = (next, before) => ({ run: () => sendShared(next), undo: () => sendShared(before) });
+  const bookStep = (next, before) => ({ run: () => sendBook(next), undo: () => sendBook(before) });
+  async function guarded(run) {
+    if (sending) return false;
+    sending = true;
+    try { return await run(); } catch (error) { ctx.showNotice(error.message); return false; } finally { sending = false; }
+  }
+  async function change(step, lit, text, sumOf, target) {
     const sum = monthSums().get(sumOf);
-    const before = await send(next);
-    if (!before) return;
+    if (!await guarded(step.run)) return;
     light(lit);
     focusTarget = target;
     refocus();
     window.CongNoThongBao?.show(text(sum), { kind: 'ok', onHide: unlight, action: { label: 'Hoàn tác', run: async () => {
-      if (!await send(before)) return;
+      if (!await guarded(step.undo)) return;
       focusTarget = target;
       refocus();
       window.CongNoThongBao?.show('Đã hoàn tác.', { kind: 'ok' });
@@ -6233,7 +6279,7 @@ globalThis.LichSuCau = (() => {
   const litCells = () => {
     if (flash === null) return [];
     if (flash !== 'other') return [...root.querySelectorAll(`td.fee[data-fee-type="${flash}"]`),
-      ...[...root.querySelectorAll(`.fee-col-menu[data-fee-type="${flash}"]`)].map(button => button.closest('th'))];
+      ...[...root.querySelectorAll(columnButton(flash))].map(button => button.closest('th'))];
     return [...root.querySelectorAll('td.fee-other'), ...[...root.querySelectorAll('th.fee-h')].filter(th => !th.querySelector('.fee-col-menu'))];
   };
   function light(lit) {
@@ -6259,7 +6305,7 @@ globalThis.LichSuCau = (() => {
   // ---- Gắn vào sổ ----
   // Nút "+ Cột phí" trên thanh bảng chuyến của bảng sổ (bảng chi tiết không có cột riêng nên không có nút).
   ctx.feeColumnAdd = () => '<button type="button" class="fee-col-add" aria-haspopup="menu" aria-expanded="false" '
-    + 'title="Thêm cột phụ phí ở mọi sổ">+ Cột phí</button>';
+    + 'title="Thêm cột phụ phí cho sổ này">+ Cột phí</button>';
   ctx.colsAfterRender = () => {
     if (flash !== null) for (const cell of litCells()) cell?.classList.add('fee-col-lit');
     if (pop) place();
@@ -6274,7 +6320,7 @@ globalThis.LichSuCau = (() => {
   });
   document.addEventListener('pointerdown', event => {
     focusTarget = null;
-    if (pop &&!pop.el.contains(event.target) && !event.target.closest?.('.fee-col-menu, .fee-col-add')) close(false);
+    if (pop && !pop.el.contains(event.target) && !event.target.closest?.('.fee-col-menu, .fee-col-add')) close(false);
   }, true);
   // Cuộn (người cuộn, hay sổ vẽ lại tự đặt lại chỗ cuộn của bảng): menu đi theo nút; nút ra khỏi màn thì đóng.
   window.addEventListener?.('scroll', event => {
@@ -12902,7 +12948,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // (bảng chi tiết có cột riêng của nó). Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
     const feeToggle = detailed || !ctx.feeEmpty ? ''
       : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}">${ctx.feeShowAll ? `Ẩn ${ctx.feeEmpty} cột phí trống` : `Hiện ${ctx.feeEmpty} cột phí trống`}</button>`;
-    // COT-PHU-PHI-02: "+ Cột phí" thêm cột ở mọi sổ (so-khach-v7-cot-phi-ui.js); bảng chi tiết không có cột riêng.
+    // COT-PHU-PHI-03: "+ Cột phí" thêm cột cho sổ này (so-khach-v7-cot-phi-ui.js); bảng chi tiết không có cột riêng.
     const feeAdd = detailed ? '' : ctx.feeColumnAdd?.() ?? '';
     const toolbar = `<div class="trip-toolbar">${heading}${feeToggle}${feeAdd}${ctx.detailTools(data, key)}<div class="trip-tools"></div></div>`;
     const body = `${payBlock}<tr class="month-body"><td class="trip-side" colspan="${columns.trip()}">`
@@ -13926,6 +13972,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   let widths = colTags(0, wide.length);
   let ownCount = 0;
   let ownTypeIds = [];   // mã loại của từng cột riêng đang hiện: tên cột là nút mở menu cột (COT-PHU-PHI-02)
+  let bookOnly = [];   // cột đang hiện nào là cột chỉ của sổ này, sau bộ chung (COT-PHU-PHI-03)
   let ownEmpty = [];   // cột riêng chưa có khoản nào trong sổ: hẹp, tên loại chữ nhỏ hai dòng (COT-PHU-PHI-01)
   let feeOver = false;   // cột vẫn không vừa vùng sổ: bảng chuyến cuộn ngang trong khung, không cắt mất cột
   const tight = false;
@@ -13933,11 +13980,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   let showVat = false;   // VAT-SO-01: sổ có mốc VAT thì thêm cột "VAT 8%" trước Thành tiền
   const shipperCell = html => showShipper ? html : '';
   // SK-N5: sổ chuyến bộ (transport_mode BO của khách) ghi biển số ở ô carrier nên cột tên "Xe"; chưa biết loại sổ thì giữ "Hãng tàu".
-  function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = []) {
+  function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = [],
+    ownBook = ownNames.map(() => false)) {
     showShipper = shipper;
     showVat = vat;
     ownCount = ownNames.length;
     ownTypeIds = ownIds;
+    bookOnly = ownBook;
     labels = ['STT', 'Số container', carrier, ...(shipper ? ['Shipper'] : []), 'Ngày chuyến', 'Tuyến', 'Đơn giá', ...ownNames, 'Khác',
       ...(vat ? ['VAT 8%'] : []), 'Thành tiền'];
     // Cột phụ phí đủ cho tổng in đậm cỡ "117.000.000" cộng đệm hai bên; cột riêng chưa có khoản nào trong sổ chỉ cần chỗ cho
@@ -14145,12 +14194,15 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       : `<div class="book-head"><h1>Sổ khách · ${escape(view.customer)}</h1>${history}${view.sheetButton ?? ''}${total}`;
     const pay = index => !live && index >= 9 && index <= 11;
     // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Cột X · áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ.
+    // COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung) gạch chân nét đứt, menu "Cột X · chỉ sổ này".
     const columnHead = labels.map((label, index) => {
       const fee = live && index >= feeStart() && index <= feeStart() + ownCount;
       const typeId = fee ? ownTypeIds[index - feeStart()] : undefined;
+      const book = typeId !== undefined && bookOnly[index - feeStart()];
       const text = typeId === undefined ? escape(label)
-        : `<button type="button" class="fee-col-menu" data-fee-type="${typeId}" aria-haspopup="menu" aria-expanded="false" `
-          + `title="Cột ${escape(label)}: dời, ẩn ở mọi sổ">${escape(label)}</button>`;
+        : `<button type="button" class="fee-col-menu${book ? ' is-book' : ''}" data-fee-type="${typeId}" aria-haspopup="menu" aria-expanded="false" `
+          + `title="Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}">`
+          + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
         + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${fee && typeId === undefined ? ' title="Phụ phí"' : ''}>${text}</th>`;
     }).join('');
@@ -14348,7 +14400,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       destination: 'nơi đến', unit_price_vnd: 'đơn giá', other_fee_vnd: 'phụ phí' };
     // PHU-PHI-01: cột phụ phí riêng (fee_columns, đọc lại mỗi lần vẽ) và danh mục loại phụ phí (so-khach-v7-fee-ui.js nạp).
     // COT-PHU-PHI-02 (4/12/2026): fee_columns là bộ cột dùng chung mọi sổ, đổi ở tiêu đề cột (so-khach-v7-cot-phi-ui.js).
+    // COT-PHU-PHI-03: sau bộ chung là cột riêng của sổ ("book": true), bookFeeIds theo thứ tự.
     let feeColumnIds = [];
+    let bookFeeIds = [];
     // SO-GON-07 (sửa đổi 25/11/2026, người dùng chọn A; SK-G7): tháng đang mở hiện đủ cột phụ phí riêng để gõ thẳng vào lưới như
     // Sheet; tháng khóa ẩn cột riêng không có khoản nào trong tháng. Cấu hình cột của sổ (feeColumnIds) giữ nguyên. Nút ở thanh
     // bảng chuyến đổi tạm cho tháng đang xem (feeOverride), đổi tháng hay tải lại thì về mặc định; không nhớ theo trình duyệt nữa
@@ -14443,6 +14497,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       ctx.imagesOnSnapshot?.(data);
       ctx.priceOnSnapshot?.(data);
       feeColumnIds = (data.fee_columns ?? []).map(column => Number(column.fee_type_id));
+      bookFeeIds = (data.fee_columns ?? []).filter(column => column.book === true).map(column => Number(column.fee_type_id));
       // Cột Shipper chỉ hiện khi có dòng có shipper: chuyến web, dòng sổ gốc, chuyến Sheet chờ duyệt (các dòng sổ vẽ ra).
       const shipperRows = [...(data.trips ?? []).filter(row => !row.deleted),
         ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted).flatMap(row => [row.current, row.display]),
@@ -14459,7 +14514,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       const road = live.customerRow?.(customerId)?.transport_mode === 'BO';
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
       const columnArgs = [shownFeeIds.map(feeTypeName), shipperRows.some(row => String(row?.shipper ?? '').trim() !== ''),
-        shownFeeIds.map(id => usedTypes.has(id)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownFeeIds];
+        shownFeeIds.map(id => usedTypes.has(id)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownFeeIds,
+        shownFeeIds.map(id => bookFeeIds.includes(id))];
       useLiveColumns(...columnArgs);
       const updated = document.querySelector('#updated-at');
       const time = new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -14582,7 +14638,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       liveOpenMonth, methods, fieldNames, moved, ghosts, sheetFieldLabel, resolvableSheetFields, moneyText, referenceFields,
       showNotice, renderSnapshot, redraw, redrawWhenFree, submit, columns, feeTypeName,
       get feeTypes() { return feeTypes; }, set feeTypes(value) { feeTypes = value; },
-      get feeColumnIds() { return feeColumnIds; }, get shownFeeIds() { return shownFeeIds; }, get feeEmpty() { return feeEmpty; }, get feeShowAll() { return feeShowAll; },
+      get feeColumnIds() { return feeColumnIds; }, get bookFeeIds() { return bookFeeIds; }, get shownFeeIds() { return shownFeeIds; }, get feeEmpty() { return feeEmpty; }, get feeShowAll() { return feeShowAll; },
       toggleFeeColumns: () => {
         feeOverride = { month: ctx.shownMonthKey(snapshot), showAll: !feeShowAll };
         redraw();

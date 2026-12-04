@@ -36,6 +36,7 @@
     "so-khach-v7-row-act-ui.js",
     "so-khach-v7-edit-ui.js",
     "so-khach-v7-fee-ui.js",
+    "so-khach-v7-cot-phi-menu.js",
     "so-khach-v7-cot-phi-ui.js",
     "so-khach-v7-copy-ui.js",
     "presence.js",
