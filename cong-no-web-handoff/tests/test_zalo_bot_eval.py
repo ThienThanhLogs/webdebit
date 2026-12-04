@@ -89,6 +89,16 @@ class EvalTests(unittest.TestCase):
         self.assertGreaterEqual(skipped, 0)
         self.assertLessEqual(len(bot_eval.build(self.ctx, limit=3)[0]), 3)
 
+    def test_commodity_case_needs_the_page_numbers(self):
+        """Câu theo mặt hàng chỉ có khi `tong_quan` có số theo mặt hàng (khớp tổng như trang); nhóm xám không làm câu hỏi."""
+        self.assertNotIn("mat_hang", {case.id for case in bot_eval.build(self.ctx)[0]})
+        golden = json.loads((ROOT / "tests" / "golden" / "tong-quan-mat-hang.json").read_text(encoding="utf-8"))
+        tools.reset_cache()
+        with patch.dict(DATA, {"/api/v7/dashboard/debt": golden["debt"]}):
+            ctx = tools.Context(webapi.WebApi(opener=Opener()), ADMIN, now=NOW)
+            case = {case.id: case for case in bot_eval.build(ctx, limit=100)[0]}["mat_hang"]
+        self.assertEqual((case.question, case.expect), ("Hàng Sầu riêng cảng còn phải thu bao nhiêu?", [["600.000.000 đ"]]))
+
     def test_scoring(self):
         case = bot_eval.Case("x", "no_khach", "?", [["395.000.000 đ"]])
         self.assertEqual(bot_eval.score(model.Answer("Khách A còn nợ 395.000.000 đ.", "answered", body="…"), case), "dung")

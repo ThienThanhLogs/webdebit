@@ -185,7 +185,7 @@ Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md):
 | Công cụ | Câu hỏi kiểu | Endpoint | Quyền |
 | --- | --- | --- | --- |
 | `tim_khach` | khách X là sổ nào, mặt hàng gì | `/api/v7/customers` | user |
-| `tong_quan` | tổng nợ, nợ theo hạn trả, khách cần đòi, thu tháng này | `/api/v7/dashboard`, `/api/v7/dashboard/debt` | user |
+| `tong_quan` | tổng nợ, nợ theo hạn trả, nợ theo mặt hàng, khách cần đòi, thu tháng này | `/api/v7/dashboard`, `/api/v7/dashboard/debt`; nợ theo mặt hàng là bản Python của khối Tổng quan (`tools/zalo_bot/mat_hang.py`, từ 4/12/2026) | user |
 | `no_khach` | khách X còn nợ bao nhiêu, quá hạn chưa, trả lần cuối khi nào | dòng khách trong `/api/v7/dashboard/debt`; khách hết nợ thì tổng của `/api/v7/ledger` | user |
 | `no_theo_thang` | nợ từng tháng, tháng nào còn mở | `/api/v7/receivables/matrix`, `/api/v7/receivables/detail` | user |
 | `so_khach_thang` | tháng N của khách X có chuyến, phiếu, điều chỉnh nào | `/api/v7/ledger`, rút gọn theo tháng | user |
@@ -216,7 +216,7 @@ Chỗ thiếu đã biết:
 - **Tìm chuyến theo container trong mọi sổ:** từ 4/12/2026 có `tim_container`, dùng hàm tìm của ô Tìm khách. Dòng chuyến sổ gốc (có trong bản mốc lúc chuyển sổ) chỉ báo là sổ gốc, chưa kèm tiền: tiền của dòng đó xem trên Sổ khách.
 - `/api/v7/inbox` có thể khởi động lượt tính lại của máy (lượt này vẫn chạy mỗi phút). Bot giữ kết quả 60 giây và gọi tối đa một lần mỗi câu hỏi.
 - **Khách khớp Sheet mà sổ đổi sau lần đối soát:** `/inbox` chỉ trả danh sách mã khách khớp, không kèm tổng lúc khớp, nên bot chưa biết sổ đã đổi sau giờ đối soát. Hai cách (CÒN MỞ): so giờ thao tác cuối trong lịch sử sổ với giờ đối soát, hoặc API trả thêm tổng lúc khớp.
-- **Số theo mặt hàng của Tổng quan** tính trong JS của trang (gộp mặt hàng dưới 1% vào "Khác", tách sầu riêng cảng/bộ); `by_commodity` của máy chủ không gộp như vậy. Công cụ `tong_quan` chưa trả số theo mặt hàng cho tới khi có bản Python cùng test so với model JS.
+- **Số theo mặt hàng của Tổng quan** tính trong JS của trang (gộp mặt hàng dưới 1% vào "Khác", tách sầu riêng cảng/bộ); `by_commodity` của máy chủ không gộp như vậy. Từ 4/12/2026 `tong_quan` trả `theo_mat_hang` bằng bản Python (`mat_hang.py`), test so với model JS trên cùng dữ liệu giả `tests/golden/tong-quan-mat-hang.json` (test Python và `test-dashboard-v7-model.js`). Như trang, tổng từng khách không khớp năm nhóm hạn trả hay ba mức rủi ro thì `null`. Hai nhóm bằng tiền xếp theo tên bỏ dấu, trang xếp theo `localeCompare` tiếng Việt: thứ tự có thể khác ở ca hiếm này, số không đổi.
 - **Dữ liệu gửi model theo danh sách giữ lại** (`KEEP` trong `tools.py`, từ 23/11/2026 thay danh sách bỏ): mỗi công cụ chỉ gửi các khóa đã liệt kê, cộng khóa tiền `*_vnd`. Khóa API mới thêm không tự đi ra ngoài. Danh sách thật ở câu hỏi [Q5](#câu-hỏi-cần-chốt).
 - **Vai trò người hỏi lấy từ web** mỗi câu hỏi (giữ 60 giây): bot gọi `GET /api/v7/admin/zalo-bot-role`, đường không có thật dưới tiền tố admin. Web kiểm vai trò trước khi tìm đường, nên login user nhận 403, admin nhận 404; không handler nào chạy. Không hỏi được web thì coi là user. `role` trong `/etc/webdebit-zalo-bot/zalo-bot.json` không bắt buộc và chỉ hạ được quyền.
 
@@ -377,7 +377,7 @@ Còn phải làm trước khi bật kênh Zalo: P0; người dùng dùng thử. 
 - [x] Tên khách mơ hồ: bot hỏi lại, không tự chọn (test với model giả 23/11/2026: công cụ theo khách bị chặn tới khi câu hỏi nêu sổ; với model thật đo bằng ca `ten_gan_giong`).
 - [ ] Người quyền user hỏi việc của trang admin: bot từ chối (test với ánh xạ giả).
 - [x] Bộ kiểm số: test đơn vị cho chỗ trống trỏ tới trường có và không có, số viết liền, số có dấu chấm, triệu, tỷ, chữ "khoảng", số không có trong kết quả công cụ (`tests/test_zalo_bot_verify.py`, kể cả mọi dòng phép thử của audit 23/11/2026).
-- [ ] Số gộp ARCH-03: test so công cụ Python với model JS trên cùng fixture.
+- [x] Số gộp ARCH-03: test so công cụ Python với model JS trên cùng fixture (nợ theo mặt hàng của Tổng quan, 4/12/2026; số gộp khác chưa có test so thì công cụ chưa trả).
 - [ ] Model hoặc Zalo lỗi, mạng đứt, nick phụ mất đăng nhập: bot báo ngắn hoặc gửi email, không treo; nhịp tim chuyển đỏ.
 - [ ] Vượt trần chi phí: bot dừng gọi model và báo email. Mã và test có (23/11/2026); chưa thử email thật trên `hao`.
 - [ ] `npm run check` xanh; `requirements.txt` và `package.json` gốc không đổi.

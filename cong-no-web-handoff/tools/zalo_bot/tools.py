@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from . import mat_hang
 from .config import User
 from .webapi import ApiError, Route, WebApi
 
@@ -341,7 +342,12 @@ def tong_quan(ctx: Context, args: dict) -> dict:
             "so_khach_qua_han": summary.get("overdue_customers"), "theo_han": compact(debt.get("due_tiers"), "tong_quan"),
             "khach_no_nhieu_nhat": compact(board.get("top_debtors"), "tong_quan", 10),
             "thu_thang_nay_theo_thang_sheet_vnd": (debt.get("this_month") or {}).get("received_vnd"),
-            "hom_nay": compact(board.get("today"), "tong_quan"), "viec_cho": compact(board.get("todo"), "tong_quan")}
+            "hom_nay": compact(board.get("today"), "tong_quan"), "viec_cho": compact(board.get("todo"), "tong_quan"),
+            "theo_mat_hang": mat_hang.by_commodity(debt),
+            "ghi_chu_bot": "theo_mat_hang như khối Công nợ theo mặt hàng của Tổng quan: chỉ sầu riêng tách cảng/bộ; mặt hàng có tổng "
+                           "dưới 1% tổng nợ gộp vào 'Khác' (gom = các mặt hàng trong đó); 'Chưa phân loại' là sổ thiếu mặt hàng hay sầu "
+                           "riêng chưa ghi cảng/bộ; qua_han_vnd là phần quá hạn dương. null: trang không vẽ khối (tổng không khớp), "
+                           "không có số theo mặt hàng."}
 
 
 def no_khach(ctx: Context, args: dict) -> dict:
@@ -710,7 +716,8 @@ DAY_PARAM = {"type": "string", "description": "ngày YYYY-MM-DD"}
 TOOLS: tuple[Tool, ...] = (
     Tool("tim_khach", "Tìm sổ khách theo tên (không cần dấu). Dùng trước mọi công cụ cần khach_id. Nhiều sổ khớp thì hỏi lại người dùng.",
          {"ten": {"type": "string"}}, ("ten",), tim_khach),
-    Tool("tong_quan", "Tổng nợ mọi khách, nợ theo hạn trả, quá hạn, khách nợ nhiều nhất, việc chờ, hôm nay (trang Tổng quan).", {}, (), tong_quan),
+    Tool("tong_quan", "Tổng nợ mọi khách, nợ theo hạn trả, quá hạn, nợ theo mặt hàng, khách nợ nhiều nhất, việc chờ, hôm nay "
+         "(trang Tổng quan).", {}, (), tong_quan),
     Tool("no_khach", "Một khách còn nợ bao nhiêu, quá hạn bao nhiêu, trả lần cuối khi nào, nợ từng tháng, kèm trạng thái khớp Sheet.",
          ID_PARAM, ("khach_id",), no_khach),
     Tool("no_theo_thang", "Nợ của một khách theo tháng trong năm nay; có `thang` thì chi tiết tháng đó (phát sinh, đã thu, chuyến, phiếu).",
