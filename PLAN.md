@@ -1,4 +1,4 @@
-# PLAN — hiện tại (cập nhật 29/11/2026; đoạn đầu sửa 4/12/2026)
+# PLAN — hiện tại (cập nhật 29/11/2026; đoạn đầu và bảng P1–P6 sửa 4/12/2026)
 
 Mục tiêu gần nhất: **từ 1/12/2026 web là nơi nhập duy nhất của sổ nợ** ([`WEB-CHINH-01`](docs/decisions/web-chinh-01.md)).
 Web đã là sổ chính thức từ 25/11/2026. Tới hết 30/11 người nhập vẫn gõ Sheet, máy chép theo nhưng chỉ *thêm* cái web chưa có,
@@ -14,14 +14,17 @@ Sheet, chờ xét cuối tháng) xem lịch sử Git.
 
 ## Trước và trong ngày 1/12
 
-| # | Việc | Ai | Trạng thái 28/11 | Bằng chứng cần |
+Kiểm 4/12/2026 khoảng 07:10 giờ VN, chỉ đọc: Lịch sử trên DB của `hao`, timer, journal API, log sửa Sheet, quyền chia sẻ của
+file Sheet sổ nợ. Không ghi tên người, tên khách hay số tiền vào đây.
+
+| # | Việc | Ai | Trạng thái 4/12 | Bằng chứng cần |
 | --- | --- | --- | --- | --- |
-| P1 | Người nhập đi thử từng đường nhập trên `hao` bằng login của mình | Người nhập, chủ sổ ở cạnh | CHƯA: bảng kết quả của [bài làm thử](docs/bai-thu-nhap-web.md) còn trống. Lịch sử 7 ngày tới 28/11: 14/208 dòng do người, cùng 1 login; danh sách cho phép có 3 login | Bảng kết quả điền đủ; Lịch sử ra đúng tên từng người |
-| P2 | Đối soát cuối tháng 11, lượt so Sheet cuối cùng còn giá trị | Máy mỗi giờ; chủ sổ đọc kết quả | 1/12: lượt cuối 22:05 ngày 30/11 có 237 sổ khớp, 9 lệch tổng, 7 chỉ có trên web, 1 chỉ có trên Sheet; file đã chép. Chủ sổ chưa rà | `reconcile.json` của lượt cuối 30/11 chép vào thư mục bằng chứng (bước 1 của runbook ở P4) |
-| P3 | Giữ tháng 11 mở ở sổ còn chuyến chưa giá, khóa lại sau 15/12 | Máy: timer `webdebit-giu-mo-thang`, `webdebit-khoa-lai-thang` | Lịch đặt 25/11, cả hai timer đang bật (kiểm 28/11); lượt ghi đầu 23:30 ngày 30/11 ([nhật ký](docs/deploys/2026-11-25-giu-mo-thang-11.md)) | Dòng Lịch sử người làm `giu-mo-thang` |
-| P4 | Tắt máy theo Sheet sổ nợ, giữ máy theo booking | Codex (người dùng giao) hoặc người biết dòng lệnh, từ PC có `ssh hao` và `sudo` | 1/12: ĐÃ CHẠY trên `hao` (Claude, người dùng cho chạy bước 1–6), bước 7 đạt lúc 07:16 ([nhật ký](docs/deploys/2026-12-01-tat-may-theo-sheet.md)). Từng lệnh, kiểm và cách lùi: [file cho ngày 1/12](docs/tat-may-theo-sheet-ngay-1-12.md). Đã diễn tập trên bản sao 29/11, tổng nợ không đổi ([nhật ký](docs/deploys/2026-11-29-dien-tap-duong-nhap-tien.md)) | Nhật ký trong `docs/deploys/`; bước 7 của file đạt |
-| P5 | Khóa Sheet sổ nợ, chỉ cho xem | Chủ sổ | CÒN MỞ, đề xuất làm cùng ngày 1/12 | Quyền chia sẻ của file |
-| P6 | Chỗ ghi tạm khi `hao` sập giữa ngày | Chủ sổ chọn cách và viết thành trang | CHƯA có quy trình (E2 của [checklist chuyển hẳn](docs/chuyen-han-checklist.md)). Ngày 28/11 `hao` tắt từ 04:48 tới 13:38 sau một lần mất điện | Quy trình một trang |
+| P1 | Người nhập đi thử từng đường nhập trên `hao` bằng login của mình | Người nhập, chủ sổ ở cạnh | ĐANG DÙNG THẬT, chưa có bảng kết quả. Lịch sử từ 1/12 tới sáng 4/12: một login khác chủ dự án ghi 70 dòng (1–3/12) trên 15 sổ, đúng tên mình, gồm gõ giá (43), phụ phí, phiếu thu, ảnh phiếu, hủy phiếu, mở/khóa tháng, sửa dòng sổ gốc; chủ dự án ghi 49 dòng. Journal API: 4 login đã mở web từ 1/12, 2 login có ghi. Bảng kết quả của [bài làm thử](docs/bai-thu-nhap-web.md) vẫn trống, nên chưa biết người nhập vướng chỗ nào | Bảng kết quả điền đủ, hoặc người nhập nói chỗ vướng |
+| P2 | Đối soát cuối tháng 11, lượt so Sheet cuối cùng còn giá trị | Chủ sổ rà | CHƯA RÀ. Lượt cuối 22:05 ngày 30/11: 237 sổ khớp, 9 lệch tổng, 7 chỉ có trên web, 1 chỉ có trên Sheet; `reconcile.json` đã chép vào thư mục bằng chứng trên `hao` lúc 04:26 ngày 1/12. Từ 1/12 sổ 64, 82, 134, 252 không có dòng Lịch sử nào; không có ghi chép rà sổ nào ở các sổ còn lại. Máy không còn so Sheet, mà Sheet vẫn đang được gõ (P5) | Kết luận từng sổ ở bảng "Còn gì đụng tới Sheet sổ nợ" của [nhật ký 1/12](docs/deploys/2026-12-01-tat-may-theo-sheet.md) |
+| P3 | Giữ tháng 11 mở ở sổ còn chuyến chưa giá, khóa lại sau 15/12 | Máy: timer `webdebit-giu-mo-thang`, `webdebit-khoa-lai-thang` | ĐANG CHẠY. Hai timer bật. Lượt 23:30 ngày 30/11 mở tháng 11 ở 24 sổ còn chuyến chưa giá (24 dòng Lịch sử `giu-mo-thang`); các lượt sau không phải ghi, không lỗi. Số sổ còn chuyến chưa giá: 22 (1/12), 20 (2/12), 14 (3/12). Lượt khóa lại chạy 00:30 ngày 16/12 ([nhật ký](docs/deploys/2026-11-25-giu-mo-thang-11.md)) | Journal và Lịch sử của lượt khóa lại 16/12 |
+| P4 | Tắt máy theo Sheet sổ nợ, giữ máy theo booking | Claude, người dùng cho chạy | XONG 1/12, bước 7 đạt lúc 07:16 ([nhật ký](docs/deploys/2026-12-01-tat-may-theo-sheet.md)). Kiểm lại 4/12: từ 1/12 người làm `may-theo-sheet` chỉ thêm chuyến theo booking (41 dòng `paste`) và hai lần lấy chữ nơi đi theo booking lúc 22:33 ngày 1/12 (`sheet_conflict_resolved`, cờ `text` giữ ở bước 3, bản chụp là CONT_NGUON); không `price_edit`, không `receipt`. Phép kiểm ở bước 7 đếm cả `sheet_conflict_resolved` nên nay sẽ báo nhầm | Nhật ký trong `docs/deploys/` |
+| P5 | Khóa Sheet sổ nợ, chỉ cho xem | Chủ file Sheet hoặc chủ sổ | CHƯA, và Sheet vẫn đang được gõ. Quyền chia sẻ như cũ: chủ file là login người nhập, thêm một người quyền sửa, còn lại xem. Log sửa Sheet 1–3/12: 476 lần sửa trên 30 tab (gồm TONG và một tab bản sao), lần cuối 20:57 ngày 3/12; log không gồm lần sửa qua API. Máy đã thôi chép, nên gì chỉ gõ trên Sheet thì web không có. Chủ file không tự hạ mình thành người xem được: muốn khóa phải chuyển chủ file hoặc bảo vệ các tab | Không ai còn quyền sửa, hoặc các tab được bảo vệ; log sửa Sheet không còn dòng mới |
+| P6 | Chỗ ghi tạm khi `hao` sập giữa ngày | Chủ sổ chọn cách và viết thành trang | CHƯA có quy trình (E2 của [checklist chuyển hẳn](docs/chuyen-han-checklist.md)). `hao` chạy liền từ 06:38 ngày 28/11, sau lần mất điện cùng ngày | Quy trình một trang |
 
 Sếp hay ai khác muốn tự xem web thì cần thêm login vào danh sách cho phép ([`ACCESS-01`](docs/decisions/access-01.md)).
 
