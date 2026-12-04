@@ -30,7 +30,9 @@
 ## Thấy khi chạy
 
 - MCP `rea` của PC (lệnh là đường Windows) không chạy trong container: Hermes ghi cảnh báo rồi bỏ qua, không ảnh hưởng phần khác.
-- WeChat không chạy: bản Hermes trong image báo `'weixin' is not a valid Platform`. Webhook nội bộ của Hermes khởi động.
+- Lần chạy đầu Hermes tự tải plugin nền tảng (Telegram, WeChat) từ github.com qua cổng ra; trước khi tải xong, log báo `'weixin' is not a valid Platform`. Sau đó WeChat nối được (`✓ weixin connected`), nhưng gửi tin chủ động báo `session not ready` và lấy tin có lỗi HTTP 524 từng lúc; chưa kiểm người dùng nhắn qua WeChat.
+- Webhook của Hermes khởi động nhưng tuyến `progression-github` (plugin của người dùng) báo lỗi cấu hình `deliver_only`; trong container không có gì từ ngoài gọi tới webhook này.
+- Sau khi PR #835 lên (`0ad56c6`), khởi động lại container `hermes`: Telegram nối lại (`polling confirmed healthy`), công cụ sổ chạy từ bản `0ad56c6`. Unit công cụ trên `hao` đã bỏ `RuntimeMaxSec` (bản cũ trong thư mục backup).
 - Unit công cụ ban đầu có `RuntimeMaxSec=3600`. Hermes chỉ hồi hạn mức nối lại MCP sau một lượt gọi thành công, nên tiến trình chết lúc ngồi không nhiều lần có thể làm Hermes bỏ hẳn công cụ sổ. PR theo sau bỏ `RuntimeMaxSec`; công cụ tự thoát ngay sau lượt trả lời đầu tiên kể từ khi `current` đổi.
 
 ## Rollback

@@ -30,4 +30,4 @@ Cách làm ở các mục 1–4 (container, cổng ra, socket, uid chỉ đọc)
 
 ĐÃ CHỐT 5/12/2026. ĐÃ TRIỂN KHAI trên `hao` 5/12/2026 ([nhật ký](../deploys/2026-12-05-hermes-hao.md)). Không đổi luật tiền, quyền ghi, DB, danh sách đăng nhập web hay vai trò của bộ não bot. Cài đặt theo [runbook](../v7-deploy-runbook.md#hermes-chat-telegram-hermes-hao-01) và [`TU-LAM-01`](tu-lam-01.md).
 
-CÒN MỞ: WeChat không chạy trong bản Hermes của image, MCP `rea` của PC không chạy trong container; giọng nói và trình duyệt chưa kiểm; điều khoản gói ChatGPT như trên.
+CÒN MỞ: WeChat nối được nhưng có lỗi phiên khi gửi, chưa kiểm nhắn thật; MCP `rea` của PC không chạy trong container; giọng nói và trình duyệt chưa kiểm; điều khoản gói ChatGPT như trên.
