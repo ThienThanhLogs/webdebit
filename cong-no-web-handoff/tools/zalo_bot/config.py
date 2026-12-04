@@ -2,7 +2,10 @@
 
 Danh sách người hỏi `/etc/webdebit/zalo-bot.json` (chủ root, nhóm của bộ não, 0640):
 
-    {"users": [{"zalo_id": "<uid Zalo>", "login": "<login Tailscale>", "role": "user"}]}
+    {"users": [{"zalo_id": "<uid Zalo>", "login": "<login Tailscale>", "role": "user"}],
+     "web": [{"login": "<login Tailscale>", "role": "user"}]}
+
+Mục `web` (HOI-WEB-01, không bắt buộc): login chỉ hỏi qua ô chat trên web. Người ở mục `users` cũng hỏi được trên web.
 
 Vai trò lấy từ web mỗi câu hỏi (trang Người dùng, QUYEN-02; `tools.web_role`), nên hạ quyền trên web là bot theo ngay.
 `role` trong file không bắt buộc và chỉ hạ được quyền: ghi "user" thì bot luôn coi là user dù web là admin. Bộ não chỉ trả lời
@@ -23,6 +26,7 @@ from .protocol import ID
 ENABLED_ENV = "WEBDEBIT_ZALO_BOT"                 # "1" mới trả lời; khác "1" thì chỉ đếm (cờ tắt hẳn của spec)
 USERS_ENV = "WEBDEBIT_ZALO_BOT_USERS"
 SOCKET_ENV = "WEBDEBIT_ZALO_BOT_SOCKET"
+WEB_SOCKET_ENV = "WEBDEBIT_ZALO_BOT_WEB_SOCKET"   # HOI-WEB-01: socket kênh web, chỉ API web nối được
 STATE_ENV = "WEBDEBIT_ZALO_BOT_STATE"
 RELEASE_ENV = "WEBDEBIT_ZALO_BOT_RELEASE"
 MODEL_ENV = "WEBDEBIT_ZALO_BOT_MODEL"            # trống: chưa gọi model, trả câu cố định (PR-1)
@@ -34,6 +38,7 @@ API_ENV = "WEBDEBIT_ZALO_BOT_API"
 DOCS_ENV = "WEBDEBIT_ZALO_BOT_DOCS"              # gốc có docs/ và specs/ cho công cụ tra tài liệu (mặc định: bản phát hành)
 USERS_FILE = "/etc/webdebit/zalo-bot.json"
 SOCKET_FILE = "/run/v7-zalo-sock/kenh.sock"
+WEB_SOCKET_FILE = "/run/v7-zalo-web/web.sock"
 STATE_DIR = "/srv/v7/zalo-bot"
 RELEASE_LINK = "/srv/v7/auto-releases/current"
 ROLES = ("admin", "user")
@@ -67,6 +72,7 @@ class Config:
     link_base: str = ""
     api_base: str = "http://127.0.0.1:8780"
     docs_root: Path | None = None
+    web_socket: Path | None = None
 
     @property
     def status_file(self) -> Path:
@@ -100,21 +106,29 @@ def from_env(env: dict[str, str] | None = None) -> Config:
                   socket=Path(env.get(SOCKET_ENV) or SOCKET_FILE), state_dir=Path(env.get(STATE_ENV) or STATE_DIR),
                   release_link=Path(env.get(RELEASE_ENV) or RELEASE_LINK), model=model, effort=effort, cap_usd=int(cap),
                   link_base=link, api_base=env.get(API_ENV) or "http://127.0.0.1:8780",
-                  docs_root=Path(env.get(DOCS_ENV) or env.get(RELEASE_ENV) or RELEASE_LINK))
+                  docs_root=Path(env.get(DOCS_ENV) or env.get(RELEASE_ENV) or RELEASE_LINK),
+                  web_socket=Path(env.get(WEB_SOCKET_ENV) or WEB_SOCKET_FILE))
+
+
+def _read(path: Path) -> object:
+    """Nội dung file danh sách. Không có file: None. File người khác ghi được hoặc không đọc được: `ConfigError`."""
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except FileNotFoundError:
+        return None
+    if os.name == "posix" and mode & 0o022:
+        raise ConfigError("users_file_writable")    # nhóm hay người khác ghi được thì ai cũng tự thêm mình vào
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ConfigError("users_file_unreadable") from None
 
 
 def load_users(path: Path) -> dict[str, User]:
     """Đọc danh sách người hỏi theo Zalo id. Không có file: rỗng. File người khác ghi được hoặc sai khuôn: `ConfigError`."""
-    try:
-        mode = stat.S_IMODE(path.stat().st_mode)
-    except FileNotFoundError:
+    data = _read(path)
+    if data is None:
         return {}
-    if os.name == "posix" and mode & 0o022:
-        raise ConfigError("users_file_writable")    # nhóm hay người khác ghi được thì ai cũng tự thêm mình vào
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise ConfigError("users_file_unreadable") from None
     rows = data.get("users") if isinstance(data, dict) else None
     if not isinstance(rows, list):
         raise ConfigError("users_missing")
@@ -133,3 +147,35 @@ def load_users(path: Path) -> dict[str, User]:
             raise ConfigError("user_duplicate")
         users[zalo_id] = User(zalo_id, login, role)
     return users
+
+
+def load_web_users(path: Path) -> dict[str, User]:
+    """Người hỏi qua ô chat trên web (HOI-WEB-01), theo login: mọi login ở mục `users` cộng mục `web`. Không có file: rỗng.
+
+    Một login có nhiều dòng mà vai trò khác nhau thì lấy vai trò thấp hơn (`role` chỉ hạ được quyền)."""
+    people: dict[str, User] = {}
+
+    def add(login: str, role: str) -> None:
+        held = people.get(login)
+        people[login] = User("", login, "user" if "user" in (role, held.role if held else role) else "admin")
+
+    for user in load_users(path).values():
+        add(user.login, user.role)
+    data = _read(path)
+    rows = data.get("web", []) if isinstance(data, dict) else []
+    if not isinstance(rows, list):
+        raise ConfigError("web_users_shape")
+    seen: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict) or not {"login"} <= set(row) <= {"login", "role"}:
+            raise ConfigError("web_user_shape")
+        login, role = row["login"], row.get("role", "admin")   # "admin": trần, web quyết
+        if not isinstance(login, str) or not LOGIN.fullmatch(login):
+            raise ConfigError("user_login")
+        if role not in ROLES:
+            raise ConfigError("user_role")
+        if login in seen:
+            raise ConfigError("user_duplicate")
+        seen.add(login)
+        add(login, role)
+    return people

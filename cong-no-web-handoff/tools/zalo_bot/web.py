@@ -1,0 +1,182 @@
+"""Kênh web của bộ não (HOI-WEB-01, specs/hoi-web.md): API web hỏi thay người đang mở web, qua một socket riêng.
+
+Mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
+
+    API → bộ não  {"v":1,"type":"web_ping","login":"…"}
+    bộ não → API  {"v":1,"type":"web_pong","bat":true}
+    API → bộ não  {"v":1,"type":"web_ask","ref":"<16 hex>","login":"…","text":"…"}
+    bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null}
+
+Ai nối được socket là khai được login, nên socket nằm trong thư mục chỉ nhóm của API vào được (runbook); kênh Zalo (mã bên
+thứ ba) không ở nhóm đó. Dòng sai khuôn thì đóng kết nối, đếm `web_bad_line`, không trả lời.
+
+Kênh web dùng chung với kênh Zalo: vòng model (`model.Answerer`), hạn mức ngày, ngữ cảnh 10 lượt, tối đa 3 câu chờ mỗi người,
+nhật ký và bộ đếm của `brain.Service`. Khóa của một người là `web:<login>`, tách khỏi Zalo id.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import re
+from dataclasses import dataclass
+
+from . import config, core, model, protocol, tools
+from .protocol import ProtocolError
+
+REF = re.compile(r"^[0-9a-f]{16}$")
+MAX_TEXT_IN = 1000          # API web đã chặn câu dài hơn; bộ não kiểm lại
+READ_SECONDS = 5            # API gửi dòng ngay khi nối; chậm hơn là kết nối lạ
+OFF = "Ô hỏi đáp chưa bật cho tài khoản này."
+
+
+@dataclass(frozen=True)
+class Ping:
+    login: str
+
+
+@dataclass(frozen=True)
+class Ask:
+    ref: str
+    login: str
+    text: str
+
+
+def parse(line: bytes) -> Ping | Ask:
+    """Một dòng từ API → `Ping` hoặc `Ask`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
+    if len(line) > protocol.MAX_LINE:
+        raise ProtocolError("line_too_long")
+    try:
+        data = json.loads(line)
+    except (ValueError, UnicodeDecodeError):
+        raise ProtocolError("bad_json") from None
+    if not isinstance(data, dict) or data.get("v") != protocol.VERSION:
+        raise ProtocolError("bad_version")
+    login = data.get("login")
+    if not isinstance(login, str) or not config.LOGIN.fullmatch(login):
+        raise ProtocolError("bad_login")
+    kind = data.get("type")
+    if kind == "web_ping" and set(data) == {"v", "type", "login"}:
+        return Ping(login)
+    if kind == "web_ask" and set(data) == {"v", "type", "ref", "login", "text"}:
+        ref, text = data["ref"], data["text"]
+        if not isinstance(ref, str) or not REF.fullmatch(ref):
+            raise ProtocolError("bad_ref")
+        if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT_IN:
+            raise ProtocolError("bad_text")
+        return Ask(ref, login, text.strip())
+    raise ProtocolError("bad_type")
+
+
+def _line(payload: dict) -> bytes:
+    return (json.dumps({"v": protocol.VERSION, **payload}, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def pong(on: bool) -> bytes:
+    return _line({"type": "web_pong", "bat": on})
+
+
+def reply(ref: str, outcome: str, text: str, notes: list[str] | tuple = (), link: str | None = None) -> bytes:
+    return _line({"type": "web_answer", "ref": ref, "outcome": outcome, "text": text, "notes": list(notes), "link": link})
+
+
+def split(answer: model.Answer) -> tuple[str, list[str], str | None]:
+    """Chữ trả lời, các dòng chân (sổ, nguồn, lưu ý) và đường "Mở" trong web. Đường không bắt đầu bằng một "/" thì bỏ."""
+    if answer.outcome != "answered":
+        return answer.text, [], None
+    notes: list[str] = []
+    link: str | None = None
+    for raw in answer.footer.splitlines():
+        row = raw.strip()
+        if row.startswith("Mở:"):
+            path = row.removeprefix("Mở:").strip()
+            if link is None and path.startswith("/") and not path.startswith("//"):
+                link = path
+        elif row:
+            notes.append(row)
+    return answer.body or answer.text, notes, link
+
+
+class WebChannel:
+    """Xử lý socket kênh web. `service` là `brain.Service`; `users` là người hỏi web theo login (`config.load_web_users`)."""
+
+    def __init__(self, service, users: dict[str, config.User]):
+        self.service = service
+        self.users = users
+
+    def user(self, login: str) -> config.User | None:
+        """Người được hỏi: bộ não bật, có model và login trong danh sách hỏi web."""
+        service = self.service
+        if not service.cfg.enabled or service.answerer is None:
+            return None
+        return self.users.get(login)
+
+    async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        service = self.service
+        try:
+            try:
+                line = await asyncio.wait_for(reader.readline(), READ_SECONDS)
+                event = parse(line)
+            except (ProtocolError, ValueError, asyncio.LimitOverrunError, TimeoutError):
+                service.counters.add("web_bad_line", service.clock())
+                return
+            if isinstance(event, Ping):
+                writer.write(pong(self.user(event.login) is not None))
+            else:
+                writer.write(await self.ask(event))
+            await writer.drain()
+        except (ConnectionError, OSError):
+            service.counters.add("web_reply_lost", service.clock())
+        finally:
+            writer.close()
+            with contextlib.suppress(ConnectionError, OSError):
+                await writer.wait_closed()
+
+    async def ask(self, event: Ask) -> bytes:
+        service = self.service
+        asked_at = service.clock()
+        user = self.user(event.login)
+        if user is None:
+            service.counters.add("web_off", asked_at)
+            return reply(event.ref, "off", OFF)
+        key = f"web:{user.login}"
+        if service._pending.get(key, 0) >= core.MAX_PENDING:
+            service.counters.add("web_busy", asked_at)
+            service.write_log({"kenh": "web", "login": user.login, "ref": event.ref, "outcome": "busy"}, asked_at)
+            return reply(event.ref, "busy", core.BUSY_REPLY)
+        service._pending[key] = service._pending.get(key, 0) + 1
+        try:
+            async with service._locks.setdefault(key, asyncio.Lock()):
+                return await self._answer(user, key, event, asked_at)
+        finally:
+            service._pending[key] = max(service._pending.get(key, 1) - 1, 0)
+
+    async def _answer(self, user: config.User, key: str, event: Ask, asked_at: float) -> bytes:
+        service = self.service
+        started = service.clock()
+        base = {"kenh": "web", "login": user.login, "ref": event.ref}
+        if started - asked_at > core.STALE_SECONDS:
+            # Câu chờ sau câu khác quá 10 phút: không trả lời số cũ, nhờ hỏi lại (như kênh Zalo, F9).
+            service.counters.add("web_late_queued", started)
+            service.write_log({**base, "outcome": "late_queued"}, started)
+            return reply(event.ref, "late_queued", core.LATE)
+        if tools.fold(event.text).strip(" .!?") in core.RESET_WORDS:
+            service._history.pop(key, None)
+            service.counters.add("web_reset", started)
+            service.write_log({**base, "outcome": "reset"}, started)
+            return reply(event.ref, "reset", core.RESET_REPLY)
+        history = service.recent(key, started)
+        try:
+            result = await asyncio.to_thread(service.answerer.answer, user, event.text, history, link_base="")
+        except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
+            result = model.Answer(model.FAILED, "error", problems=["unexpected"])
+        now = service.clock()
+        service.counters.add(f"web_{result.outcome}", now)
+        if result.outcome == "answered" and result.body:
+            service._history.setdefault(key, []).append((now, event.text, result.body))
+        service.write_log({**base, "outcome": result.outcome, "question": event.text, "tools": result.tools,
+                           "problems": result.problems, "model": service.cfg.model, "cost_nano_usd": result.cost_nano_usd,
+                           "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history)}, now)
+        text, notes, link = split(result)
+        return reply(event.ref, result.outcome, text, notes, link)

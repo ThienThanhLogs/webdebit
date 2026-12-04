@@ -25,6 +25,11 @@ RATE_WINDOW = 60
 RATE_MAX = 6               # chặn vòng lặp do lỗi: tối đa 6 tin gửi mỗi phút cho một người
 SEEN_KEEP = 86_400         # nhớ mã tin 24 giờ để chống trùng qua khởi động lại
 SEEN_MAX = 2000
+# Dùng chung cho kênh Zalo (brain.py) và kênh web (web.py, HOI-WEB-01).
+RESET_WORDS = frozenset({"moi", "moi nhe", "cau moi", "hoi moi", "xoa ngu canh"})
+RESET_REPLY = "Đã xóa ngữ cảnh. Bạn hỏi câu mới nhé."
+MAX_PENDING = 3           # mỗi người tối đa 3 câu chờ tra (kể cả câu đang tra); hơn nữa thì nhờ đợi, không xếp hàng (F9)
+BUSY_REPLY = "Mình đang tra câu trước của bạn, đợi chút rồi hỏi tiếp nhé."
 
 
 @dataclass

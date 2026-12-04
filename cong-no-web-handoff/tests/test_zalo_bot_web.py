@@ -1,0 +1,377 @@
+"""Ô chat hỏi đáp trên web (HOI-WEB-01): khuôn dòng kênh web, danh sách hỏi web, bộ não trả lời qua kênh web với model giả,
+API nhận câu hỏi, chờ có hạn và chỉ trả cho đúng login. Không cần model, mạng hay systemd thật; socket Unix chỉ chạy trên Linux."""
+
+import asyncio
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "web"))
+import v7_hoi  # noqa: E402
+import v7_ledger_api as api  # noqa: E402
+from test_zalo_bot_model import NOW, FakeClient, Opener, final, tool_use  # noqa: E402
+from zalo_bot import brain, budget, config, core, model, tools, web, webapi  # noqa: E402
+
+LOGIN = "chu@example.com"
+REF = "0123456789abcdef"
+HEADERS = {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780", "Content-Type": "application/json"}
+
+
+def wire(**payload) -> bytes:
+    return json.dumps({"v": 1, **payload}).encode()
+
+
+class FakeAnswerer:
+    """Thay `model.Answerer`: trả `Answer` định sẵn, ghi lại câu hỏi, ngữ cảnh và link_base nhận được."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.calls = []
+
+    def answer(self, user, question, history=(), *, link_base=None):
+        self.calls.append((user.login, question, list(history), link_base))
+        return self.answers.pop(0)
+
+
+def answered(body="Khách A còn nợ 350.000.000 đ.", footer="Sổ: Khách A (mã 7) · số hiện tại\nNguồn: Sổ khách · dữ liệu lúc 15:00\n"
+             "Mở: /so-khach-v7-live.html?customer=7"):
+    return model.Answer(f"{body}\n\n{footer}", "answered", body=body, footer=footer, tools=["no_khach"])
+
+
+class WebLineTests(unittest.TestCase):
+    def test_parses_ping_and_ask(self):
+        self.assertEqual(web.parse(wire(type="web_ping", login=LOGIN)), web.Ping(LOGIN))
+        self.assertEqual(web.parse(wire(type="web_ask", ref=REF, login=LOGIN, text="  khách A nợ bao nhiêu ")),
+                         web.Ask(REF, LOGIN, "khách A nợ bao nhiêu"))
+
+    def test_rejects_off_shape_lines_with_a_short_code(self):
+        ask = {"type": "web_ask", "ref": REF, "login": LOGIN, "text": "hỏi"}
+        cases = {
+            b"rac": "bad_json",
+            json.dumps({**ask, "v": 2}).encode(): "bad_version",
+            wire(**{**ask, "login": "khong-co-a-cong"}): "bad_login",
+            wire(**{**ask, "ref": "ABC"}): "bad_ref",
+            wire(**{**ask, "text": " "}): "bad_text",
+            wire(**{**ask, "text": "x" * 1001}): "bad_text",
+            wire(**{**ask, "role": "admin"}): "bad_type",   # khóa lạ: không cho tự nâng quyền qua dòng
+            wire(type="web_ping", login=LOGIN, extra=1): "bad_type",
+            wire(type="send", login=LOGIN): "bad_type",
+            b"x" * 20_000: "line_too_long",
+        }
+        for raw, code in cases.items():
+            with self.subTest(code=code), self.assertRaises(web.ProtocolError) as caught:
+                web.parse(raw)
+            self.assertEqual(str(caught.exception), code)
+
+    def test_split_takes_the_open_line_out_and_keeps_only_web_paths(self):
+        self.assertEqual(web.split(answered()), ("Khách A còn nợ 350.000.000 đ.",
+                                                 ["Sổ: Khách A (mã 7) · số hiện tại", "Nguồn: Sổ khách · dữ liệu lúc 15:00"],
+                                                 "/so-khach-v7-live.html?customer=7"))
+        for link in ("https://web.example/so-khach-v7-live.html", "//evil.example/x.html"):
+            with self.subTest(link=link):
+                self.assertIsNone(web.split(answered(footer=f"Nguồn: Sổ khách\nMở: {link}"))[2])
+        self.assertEqual(web.split(model.Answer(model.OVER_BUDGET, "over_budget")), (model.OVER_BUDGET, [], None))
+
+
+class WebUsersTests(unittest.TestCase):
+    def setUp(self):
+        self.file = Path(tempfile.mkdtemp()) / "zalo-bot.json"
+
+    def write(self, data):
+        self.file.write_text(json.dumps(data), encoding="utf-8")
+        if os.name == "posix":
+            os.chmod(self.file, 0o640)
+
+    def test_zalo_askers_and_web_rows_may_ask_and_role_only_goes_down(self):
+        self.write({"users": [{"zalo_id": "1111", "login": LOGIN}, {"zalo_id": "2222", "login": LOGIN, "role": "user"}],
+                    "web": [{"login": "sep@example.com"}, {"login": "nv@example.com", "role": "user"}]})
+        people = config.load_web_users(self.file)
+        self.assertEqual({login: user.role for login, user in people.items()},
+                         {LOGIN: "user", "sep@example.com": "admin", "nv@example.com": "user"})
+        self.assertEqual(config.load_users(self.file).keys(), {"1111", "2222"})   # kênh Zalo không đổi
+
+    def test_missing_file_and_bad_web_rows(self):
+        self.assertEqual(config.load_web_users(self.file), {})
+        for rows, code in (({"login": LOGIN}, "web_users_shape"), ([{"login": LOGIN, "zalo_id": "1"}], "web_user_shape"),
+                           ([{"login": "x"}], "user_login"), ([{"login": LOGIN, "role": "root"}], "user_role"),
+                           ([{"login": LOGIN}, {"login": LOGIN}], "user_duplicate")):
+            with self.subTest(code=code):
+                self.write({"users": [], "web": rows})
+                with self.assertRaises(config.ConfigError) as caught:
+                    config.load_web_users(self.file)
+                self.assertEqual(str(caught.exception), code)
+
+    def test_web_socket_path_comes_from_env(self):
+        self.assertEqual(config.from_env({}).web_socket, Path("/run/v7-zalo-web/web.sock"))
+        self.assertEqual(config.from_env({config.WEB_SOCKET_ENV: "/tmp/w.sock"}).web_socket, Path("/tmp/w.sock"))
+
+
+class WebChannelTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.cfg = config.Config(enabled=True, users_file=self.dir / "u.json", socket=self.dir / "s.sock", state_dir=self.dir / "state",
+                                 release_link=self.dir / "current", model="claude-haiku-5-5")
+        self.clock = [NOW]
+
+    def service(self, *answers, enabled=True, users=None):
+        cfg = config.Config(**{**self.cfg.__dict__, "enabled": enabled})
+        self.answerer = FakeAnswerer(*answers) if answers is not None else None
+        return brain.Service(cfg, {}, core.Memory(), clock=lambda: self.clock[0], answerer=self.answerer,
+                             web_users={LOGIN: config.User("", LOGIN, "admin")} if users is None else users)
+
+    def ask(self, service, text="khách A còn nợ bao nhiêu", login=LOGIN):
+        return json.loads(asyncio.run(service.web.ask(web.Ask(REF, login, text))))
+
+    def test_answer_carries_text_notes_and_web_link_and_is_logged_as_web(self):
+        service = self.service(answered())
+        out = self.ask(service)
+        self.assertEqual((out["type"], out["ref"], out["outcome"]), ("web_answer", REF, "answered"))
+        self.assertEqual(out["text"], "Khách A còn nợ 350.000.000 đ.")
+        self.assertEqual(out["link"], "/so-khach-v7-live.html?customer=7")
+        self.assertEqual(len(out["notes"]), 2)
+        self.assertEqual(self.answerer.calls[0][3], "")   # kênh web tra với link trong web, không phải link Tailscale Serve
+        self.assertEqual(service.counters.snapshot(NOW), {"web_answered": 1})
+        log = json.loads((self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8"))
+        self.assertEqual((log["kenh"], log["login"], log["outcome"]), ("web", LOGIN, "answered"))
+
+    def test_follow_up_gets_context_and_reset_clears_it(self):
+        service = self.service(answered(), answered(), answered())
+        self.ask(service)
+        self.ask(service, "tháng trước thì sao")
+        self.assertEqual(self.answerer.calls[1][2], [("khách A còn nợ bao nhiêu", "Khách A còn nợ 350.000.000 đ.")])
+        self.assertEqual(self.ask(service, "Câu mới")["outcome"], "reset")
+        self.ask(service, "khách B")
+        self.assertEqual(self.answerer.calls[2][2], [])
+        self.assertNotIn(LOGIN, service._history)   # ngữ cảnh web khóa theo "web:<login>", không lẫn Zalo id
+
+    def test_strangers_off_switch_and_no_model_get_off(self):
+        self.assertEqual(self.ask(self.service(), login="la@example.com")["outcome"], "off")
+        self.assertEqual(self.ask(self.service(enabled=False))["outcome"], "off")
+        no_model = brain.Service(self.cfg, {}, core.Memory(), clock=lambda: NOW, web_users={LOGIN: config.User("", LOGIN, "admin")})
+        self.assertIsNone(no_model.web.user(LOGIN))
+
+    def test_fourth_waiting_question_is_told_to_wait(self):
+        service = self.service()
+        service._pending[f"web:{LOGIN}"] = core.MAX_PENDING
+        out = self.ask(service)
+        self.assertEqual((out["outcome"], out["text"]), ("busy", core.BUSY_REPLY))
+
+    def test_unexpected_error_in_model_loop_gives_fixed_sentence(self):
+        class Broken:
+            def answer(self, *args, **kwargs):
+                raise RuntimeError("x")
+
+        service = brain.Service(self.cfg, {}, core.Memory(), clock=lambda: NOW, answerer=Broken(),
+                                web_users={LOGIN: config.User("", LOGIN, "admin")})
+        out = self.ask(service)
+        self.assertEqual((out["outcome"], out["text"]), ("error", model.FAILED))
+
+    def test_real_answerer_builds_web_links_when_link_base_is_empty(self):
+        tools.reset_cache()
+        client = FakeClient(tool_use(("no_khach", {"khach_id": 7})), final("Khách A còn nợ {t1.no_vnd}."))
+        answerer = model.Answerer(client, model="claude-haiku-5-5", effort="low", budget=budget.Budget(self.dir / "b.json", cap_usd=3),
+                                  api=webapi.WebApi(opener=Opener()), link_base="https://web.example", clock=lambda: NOW)
+        out = answerer.answer(config.User("", LOGIN, "admin"), "khách A còn nợ bao nhiêu", link_base="")
+        text, notes, link = web.split(out)
+        self.assertEqual(link, "/so-khach-v7-live.html?customer=7")
+        self.assertNotIn("Mở:", text + "".join(notes))
+        self.assertIn("350.000.000", text)
+
+
+@unittest.skipUnless(os.name == "posix", "socket Unix chỉ có trên Linux; hao chạy Linux")
+class WebSocketTests(unittest.TestCase):
+    def test_ping_and_ask_round_trip_through_the_brain_and_the_api(self):
+        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        (base / "web").mkdir()
+        cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "k.sock", state_dir=base / "state",
+                            release_link=base / "cur", model="claude-haiku-5-5", web_socket=base / "web" / "w.sock")
+        fake = FakeAnswerer(answered())
+        hoi = v7_hoi.Hoi(v7_hoi.unix_transport(str(cfg.web_socket)))
+        results = {}
+
+        async def scenario():
+            started: list[brain.Service] = []
+            task = asyncio.create_task(brain.serve(cfg, {}, ready=started.append, answerer=fake,
+                                                   web_users={LOGIN: config.User("", LOGIN, "admin")}))
+            for _ in range(200):
+                if started:
+                    break
+                await asyncio.sleep(0.01)
+            self.assertEqual(cfg.web_socket.stat().st_mode & 0o777, 0o660)
+            results["status"] = await asyncio.to_thread(hoi.status, LOGIN)
+            results["stranger"] = await asyncio.to_thread(hoi.status, "la@example.com")
+            _, posted = await asyncio.to_thread(hoi.post, json.dumps({"cau_hoi": "khách A nợ bao nhiêu"}).encode(), LOGIN)
+            for _ in range(50):
+                _status, body = await asyncio.to_thread(hoi.answer, f"ma={posted['ma']}", LOGIN)
+                if body["xong"]:
+                    results["answer"] = body
+                    break
+            started[0].stop.set()
+            self.assertEqual(await asyncio.wait_for(task, 5), 0)
+
+        asyncio.run(scenario())
+        self.assertEqual(results["status"], {"bat": True})
+        self.assertEqual(results["stranger"], {"bat": False})
+        self.assertEqual(results["answer"]["ket_qua"], "answered")
+        self.assertEqual(results["answer"]["mo"], "/so-khach-v7-live.html?customer=7")
+        self.assertFalse(cfg.web_socket.exists())
+
+    def test_brain_runs_without_web_channel_when_folder_is_missing(self):
+        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "k.sock", state_dir=base / "state",
+                            release_link=base / "cur", web_socket=base / "khong-co" / "w.sock")
+
+        async def scenario():
+            started: list[brain.Service] = []
+            task = asyncio.create_task(brain.serve(cfg, {}, ready=started.append))
+            for _ in range(200):
+                if started:
+                    break
+                await asyncio.sleep(0.01)
+            started[0].stop.set()
+            return await asyncio.wait_for(task, 5)
+
+        with patch("sys.stderr"):
+            self.assertEqual(asyncio.run(scenario()), 0)
+
+
+class FakeBrain:
+    """Bộ não giả cho API: trả lời theo hàm `answer(payload)`; `gate` giữ câu trả lời tới khi test cho đi."""
+
+    def __init__(self, answer=None, on=True):
+        self.answer = answer or (lambda payload: {"v": 1, "type": "web_answer", "ref": payload["ref"], "outcome": "answered",
+                                                  "text": "Khách A còn nợ 350.000.000 đ.", "notes": ["Nguồn: Sổ khách"],
+                                                  "link": "/so-khach-v7-live.html?customer=7"})
+        self.on = on
+        self.gate = threading.Event()
+        self.gate.set()
+        self.payloads = []
+
+    def __call__(self, payload, timeout):
+        self.payloads.append(payload)
+        if payload["type"] == "web_ping":
+            if self.on is None:
+                raise OSError("no socket")
+            return {"v": 1, "type": "web_pong", "bat": self.on}
+        self.gate.wait(5)
+        return self.answer(payload)
+
+
+def ask(hoi, text="khách A nợ bao nhiêu", login=LOGIN):
+    return hoi.post(json.dumps({"cau_hoi": text}).encode(), login)[1]["ma"]
+
+
+class HoiApiTests(unittest.TestCase):
+    def test_status_is_cached_per_login_and_false_without_brain(self):
+        clock = [1000.0]
+        brain_ = FakeBrain()
+        hoi = v7_hoi.Hoi(brain_, clock=lambda: clock[0])
+        self.assertEqual(hoi.status(LOGIN), {"bat": True})
+        self.assertEqual(hoi.status(LOGIN), {"bat": True})
+        self.assertEqual(len(brain_.payloads), 1)
+        clock[0] += v7_hoi.STATUS_TTL
+        brain_.on = None
+        self.assertEqual(hoi.status(LOGIN), {"bat": False})
+        self.assertEqual(v7_hoi.Hoi(v7_hoi.unix_transport("/khong/co/w.sock")).status(LOGIN), {"bat": False})
+
+    def test_answer_goes_only_to_the_asker_and_only_once(self):
+        hoi = v7_hoi.Hoi(FakeBrain())
+        ma = ask(hoi)
+        with self.assertRaises(api.ApiError) as caught:
+            hoi.answer(f"ma={ma}", "khac@example.com")
+        self.assertEqual(caught.exception.status, 404)
+        status, body = hoi.answer(f"ma={ma}", LOGIN)
+        self.assertEqual((status, body["xong"], body["ket_qua"], body["mo"]), (200, True, "answered", "/so-khach-v7-live.html?customer=7"))
+        with self.assertRaises(api.ApiError):
+            hoi.answer(f"ma={ma}", LOGIN)
+
+    def test_waits_a_bounded_time_then_says_not_done(self):
+        brain_ = FakeBrain()
+        brain_.gate.clear()
+        hoi = v7_hoi.Hoi(brain_)
+        ma = ask(hoi)
+        with patch.object(v7_hoi, "WAIT_SECONDS", 0.05):
+            self.assertEqual(hoi.answer(f"ma={ma}", LOGIN), (200, {"xong": False}))
+        brain_.gate.set()
+        self.assertTrue(hoi.answer(f"ma={ma}", LOGIN)[1]["xong"])
+
+    def test_rejects_bad_questions_and_codes(self):
+        hoi = v7_hoi.Hoi(FakeBrain())
+        for raw in (b"rac", b"{}", json.dumps({"cau_hoi": "  "}).encode(), json.dumps({"cau_hoi": "x" * 1001}).encode(),
+                    json.dumps({"cau_hoi": "hỏi", "login": "sep@example.com"}).encode()):
+            with self.subTest(raw=raw[:30]), self.assertRaises(api.ApiError) as caught:
+                hoi.post(raw, LOGIN)
+            self.assertEqual((caught.exception.status, caught.exception.code), (400, "HOI_SAI"))
+        for query in ("", "ma=XYZ", "ma=0123456789abcdef&ma=0123456789abcdef", "ma=0123456789abcdef&x=1", "a=1&b=2&c=3"):
+            with self.subTest(query=query), self.assertRaises(api.ApiError) as caught:
+                hoi.answer(query, LOGIN)
+            self.assertEqual(caught.exception.status, 400)
+
+    def test_three_waiting_questions_per_login_and_twenty_per_machine(self):
+        brain_ = FakeBrain()
+        brain_.gate.clear()
+        hoi = v7_hoi.Hoi(brain_)
+        for _ in range(3):
+            ask(hoi)
+        with self.assertRaises(api.ApiError) as caught:
+            ask(hoi)
+        self.assertEqual(caught.exception.code, "HOI_DANG_TRA")
+        for index in range(17):
+            ask(hoi, login=f"n{index}@example.com")
+        with self.assertRaises(api.ApiError) as caught:
+            ask(hoi, login="n99@example.com")
+        self.assertEqual(caught.exception.code, "HOI_QUA_TAI")
+        brain_.gate.set()
+
+    def test_broken_or_odd_brain_replies_become_ask_again(self):
+        odd = [
+            lambda payload: (_ for _ in ()).throw(OSError("gone")),
+            lambda payload: {"v": 1, "type": "web_answer", "ref": "ffffffffffffffff", "outcome": "answered", "text": "x", "notes": [], "link": None},
+            lambda payload: {"v": 1, "type": "web_answer", "ref": payload["ref"], "outcome": "<b>", "text": "x", "notes": [], "link": None},
+            lambda payload: {"v": 1, "type": "web_answer", "ref": payload["ref"], "outcome": "answered", "text": "x", "notes": "n", "link": None},
+        ]
+        for answer in odd:
+            hoi = v7_hoi.Hoi(FakeBrain(answer))
+            body = hoi.answer(f"ma={ask(hoi)}", LOGIN)[1]
+            self.assertEqual((body["ket_qua"], body["tra_loi"]), ("loi", v7_hoi.LOST))
+
+    def test_open_link_is_dropped_unless_it_is_a_page_of_this_web(self):
+        for link, kept in (("/so-khach-v7-live.html?customer=7&month=2026-10", True), ("/zalo-chat.html?q=kh%C3%A1ch", True),
+                           ("https://evil.example/x.html", False), ("//evil.example/x.html", False),
+                           ("/x.html?a=<script>", False), ("javascript:alert(1)", False), ("/api/v7/export", False)):
+            with self.subTest(link=link):
+                body = v7_hoi.clean_answer({"v": 1, "type": "web_answer", "ref": REF, "outcome": "answered", "text": "x",
+                                            "notes": [], "link": link}, REF)
+                self.assertEqual(body["mo"], link if kept else None)
+
+    def test_routes_use_the_login_the_api_resolved(self):
+        brain_ = FakeBrain()
+        with patch.object(v7_hoi, "HOI", v7_hoi.Hoi(brain_)):
+            call = lambda method, path, raw=b"": api.handle(method, path, HEADERS, raw, None, port=8780, host="127.0.0.1", actor=LOGIN)  # noqa: E731
+            self.assertEqual(call("GET", "/api/v7/hoi"), (200, {"bat": True}))
+            status, body = call("POST", "/api/v7/hoi", json.dumps({"cau_hoi": "hỏi"}).encode())
+            self.assertEqual(status, 200)
+            for _ in range(50):
+                if call("GET", f"/api/v7/hoi/tra-loi?ma={body['ma']}")[1]["xong"]:
+                    break
+                time.sleep(0.01)
+            self.assertEqual(brain_.payloads[-1]["login"], LOGIN)
+            with self.assertRaises(api.ApiError) as caught:
+                call("GET", "/api/v7/hoi?x=1")
+            self.assertEqual(caught.exception.status, 422)
+            with self.assertRaises(api.ApiError) as caught:
+                api.handle("POST", "/api/v7/hoi", {**HEADERS, "Origin": "http://evil.test"}, b'{"cau_hoi":"x"}', None,
+                           port=8780, host="127.0.0.1", actor=LOGIN)
+            self.assertEqual(caught.exception.status, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

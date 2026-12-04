@@ -1,0 +1,83 @@
+# Ô chat hỏi đáp trên web (HOI-WEB-01)
+
+Trạng thái: **ĐÃ CHỐT hướng làm** 4/12/2026 ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md)): người dùng nói "Làm đi" sau đề xuất của Claude. Cách hiện, khuôn API và socket dưới đây là ĐỀ XUẤT của Claude. Bộ não, công cụ, bộ kiểm số, hạn mức là của [`specs/zalo-bot.md`](zalo-bot.md); spec này chỉ thêm kênh web.
+
+## Người dùng và luồng
+
+- **Ai:** giai đoạn đầu chỉ người dùng (chủ sổ), mở web trên PC (1280×560 thấy được) hoặc điện thoại. Người khác chưa thấy nút.
+- **Khi nào:** đang xem một trang mà cần một con số ở trang khác, hoặc câu ghép nhiều trang: "tháng này thu bao nhiêu", "ai quá hạn lâu nhất", "sao khách này lệch Sheet". Câu "khách X nợ bao nhiêu" thì ô Tìm kiếm ở menu đã trả lời được; chat không thay ô đó.
+- **Luồng:**
+  1. Góc phải dưới có nút "Hỏi đáp". Bấm thì mở khung chat; ô gõ đã có con trỏ.
+  2. Khung trống có ba câu mẫu bấm được và một dòng: máy chỉ đọc, số lấy từ web, có nguồn ở cuối câu.
+  3. Gõ câu, Enter gửi (Shift+Enter xuống dòng). Câu hỏi hiện bên phải, bên dưới là "Đang tra… N giây".
+  4. Câu trả lời hiện bên trái: chữ trả lời, các dòng Sổ, Nguồn, Lưu ý chữ nhỏ hơn, nút "Mở trang" nếu kết quả có trang.
+  5. Hỏi tiếp được ("khách đó tháng trước"): bộ não nhớ 10 lượt trong 2 giờ, theo login. Nút "Câu mới" xóa ngữ cảnh.
+  6. Chuyển trang khác: khung giữ nguyên lịch sử trong tab, câu đang tra vẫn được trả lời. Đóng tab là hết.
+- **Bị chặn:** không trong danh sách hỏi, bộ não chưa chạy hay chưa có model: không có nút. Đang tra 3 câu: nhờ đợi. Hết hạn mức ngày, tra lâu, lỗi: câu cố định của bộ não. Mất mạng: dòng báo kèm nút Thử lại.
+
+## Đầu ra
+
+Trên mọi trang V7 (năm trang làm sổ và các trang quản trị), người trong danh sách hỏi thấy nút "Hỏi đáp", hỏi bằng tiếng Việt và nhận câu trả lời có số kiểm được, như bot Zalo, mà không cần nick Zalo phụ.
+
+## Đối chiếu dữ liệu và code hiện có
+
+- Bộ não `tools/zalo_bot/` (ZALO-BOT-01): `model.Answerer.answer(user, câu hỏi, ngữ cảnh)` không phụ thuộc kênh; trả `Answer` (chữ, kết quả, phần thân, dòng chân). Dòng chân có `Mở: <link>` dựng từ `link_base` + đường trang của công cụ.
+- `brain.Service`: ngữ cảnh theo người, tối đa 3 câu chờ mỗi người, khóa từng người, nhật ký, bộ đếm, nhịp tim. Kênh web dùng lại các phần này với khóa `web:<login>`.
+- API web (`web/v7_ledger_api.py`): giải login ở `_request` (ACCESS-01), vai trò QUYEN-01. `/api/v7/hoi` không thuộc tiền tố quản lý nên mở cho mọi login được vào; bộ não quyết ai được hỏi.
+- Trang: `app-nav.js` có trên mọi trang trừ Sổ khách (gói `so-khach-v7-pack.*`). File tĩnh chỉ được phục vụ khi trang có thẻ `<script src>`/`<link>` đúng khuôn (`v7_api_tables.page_assets`).
+
+## Giao tiếp
+
+### Trình duyệt ↔ API
+
+| Yêu cầu | Trả về |
+| --- | --- |
+| `GET /api/v7/hoi` | `{"bat": true\|false}`: login này có được hỏi không. API giữ kết quả 60 giây mỗi login; không nối được bộ não là `false`. |
+| `POST /api/v7/hoi` `{"cau_hoi": "…"}` | `{"ma": "<16 ký tự hex>"}` ngay, bộ não tra ở luồng nền. Lỗi: 400 `HOI_SAI` (thân sai, câu trống hay quá 1000 ký tự), 429 `HOI_DANG_TRA` (đã 3 câu đang chờ), 503 `HOI_QUA_TAI` (quá 20 câu chờ trên cả máy). |
+| `GET /api/v7/hoi/tra-loi?ma=…` | Chờ tối đa 15 giây: `{"xong": false}` hoặc `{"xong": true, "ket_qua": "answered\|not_sure\|…", "tra_loi": "…", "ghi_chu": ["…"], "mo": "/trang.html?…"\|null}`. Mã lạ, của login khác hay quá 10 phút: 404 `HOI_KHONG_CO`. Đã trả `xong` thì mã bị bỏ. |
+
+POST không bỏ dấu đọc, không đánh thức hộp ngoại lệ hay luồng tính sẵn (như presence): câu hỏi không ghi gì vào sổ.
+
+### API ↔ bộ não
+
+Socket Unix `/run/v7-zalo-web/web.sock`, mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
+
+```text
+API → bộ não  {"v":1,"type":"web_ping","login":"<login>"}
+bộ não → API  {"v":1,"type":"web_pong","bat":true}
+API → bộ não  {"v":1,"type":"web_ask","ref":"<mã>","login":"<login>","text":"…"}
+bộ não → API  {"v":1,"type":"web_answer","ref":"<mã>","outcome":"answered","text":"…","notes":["…"],"link":"/…"|null}
+```
+
+- Thư mục `/run/v7-zalo-web` mang nhóm `v7zaloweb`, bit setgid, quyền 2750; socket 0660. API (`v7app`) vào nhóm này bằng drop-in; kênh Zalo `v7zalokenh` không vào. Ai nối được socket là khai được login, nên chỉ API được nối.
+- `bat` = bộ não bật (`WEBDEBIT_ZALO_BOT=1`), có model, và login nằm trong danh sách hỏi web.
+- Danh sách hỏi web = login ở mục `users` (người hỏi qua Zalo) cộng mục mới `web`: `{"users": [...], "web": [{"login": "<login>", "role": "user"}]}`. `role` chỉ hạ quyền, như mục `users`.
+- `outcome` ngoài các kết quả của `Answer`: `busy` (3 câu chờ), `off` (không được hỏi), `reset` (đã xóa ngữ cảnh), `late_queued` (chờ quá 10 phút).
+- Kênh web tra với `link_base` rỗng, nên `link` là đường trong web (`/so-khach-v7-live.html?…`). Bộ não tách dòng `Mở:` khỏi chữ; các dòng chân khác thành `notes`.
+- Thư mục socket chưa có (chưa cài theo runbook) thì bộ não chạy như cũ, không mở kênh web.
+
+## Hành vi và bất biến
+
+- Chỉ đọc: kênh web không thêm công cụ, không thêm đường ghi. Câu hỏi không bao giờ ghi tiền.
+- Mọi số trong câu trả lời đi qua bộ kiểm số của ZALO-BOT-01 Phần 4.
+- Danh tính do API đặt từ login đã giải; trình duyệt không gửi login.
+- Trang hiện câu trả lời bằng `textContent`, không HTML, không markdown. `mo` chỉ nhận đường bắt đầu bằng `/`, không `//`, tới một trang `.html` của web; khác thì không có nút.
+- Lịch sử khung chat nằm trong `sessionStorage` của tab (như bảng Việc cần làm), tối đa 30 dòng; không lưu lên máy chủ ngoài nhật ký 90 ngày của bộ não.
+- Nhật ký bộ não ghi thêm `"kenh": "web"`; bộ đếm `web_*` hiện trong `status.json`.
+- Không in nút và khung khi in trang (debit note).
+
+## Tiêu chí nghiệm thu
+
+- [ ] Unit Python: khuôn dòng web, danh sách hỏi web, bộ não trả `web_pong`/`web_answer` (model giả), tách dòng `Mở:`, giới hạn 3 câu, người ngoài danh sách nhận `off`; API: kiểm thân, mã theo login, chờ có hạn, socket không có thì `bat: false`.
+- [ ] Unit Python (chỉ Linux): khứ hồi qua socket Unix thật của bộ não.
+- [ ] Browser: không `bat` thì không có nút; mở/đóng bằng chuột và phím (Esc, focus trả về nút); câu mẫu; đang tra rồi trả lời có ghi chú và nút Mở trang; link lạ không thành nút; chữ có thẻ HTML hiện nguyên chữ; mất mạng có Thử lại; chuyển trang giữ lịch sử và câu đang tra; màn hẹp chiếm cả màn.
+- [ ] `npm run check` xanh; ảnh Trước/Sau bằng dữ liệu giả cho thẻ việc.
+- [ ] Trên `hao` (sau khi người dùng đặt khóa API và chọn model): người dùng tự hỏi vài câu và xác nhận.
+
+## Hoàn tác
+
+Revert PR. Trên `hao`: xóa drop-in nhóm của API và dòng tmpfiles `/run/v7-zalo-web`; bộ não tự bỏ kênh web khi thư mục không còn.
+
+## Bằng chứng
+
+Ghi ở PR và nhật ký triển khai khi bật.
