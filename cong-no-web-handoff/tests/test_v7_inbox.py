@@ -1411,6 +1411,9 @@ class InboxRestartCacheTests(unittest.TestCase):
             gate.set()
         wait_idle(after)
         self.assertGreater(after.computed_at, saved)   # lượt thật xong thì thay kết quả cũ
+        # Lượt chỉ xong khi đã lưu file: hết `running` thì file đã có lượt mới, không còn file tạm cho dọn thư mục vấp phải.
+        self.assertEqual(json.loads(self.cache.read_text(encoding="utf-8"))["computed_at"], after.computed_at)
+        self.assertFalse(Path(str(self.cache) + ".tmp").exists())
 
     def test_missing_old_broken_or_foreign_cache_keeps_computing_as_before(self):
         saved = self.saved_round()
