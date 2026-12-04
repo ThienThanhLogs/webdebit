@@ -16,12 +16,20 @@ Trạng thái: ĐÃ CHỐT luồng ([`CHUNG-TU-01`](../docs/decisions.md#chung-t
 
 1. Trong Zalo hoặc WeChat, người nhập bấm chuột phải vào ảnh rồi chọn **Sao chép** (hoặc lưu ảnh về máy).
 2. Trên web, mở sổ khách rồi tới hàng nhập phiếu ở tháng đang mở (như hiện nay, `SO-GON-01`/`SO-GON-02`).
-3. Người nhập bấm **Ctrl+V** ở bất kỳ đâu trên trang sổ khách, kéo thả file ảnh vào trang, hoặc bấm nút **"Chọn ảnh…"**. Ảnh vào phiếu đang nhập, trừ khi khung xem ảnh của một phiếu đã ghi đang mở thì vào phiếu đó. Dán chữ vào ô nhập vẫn như bình thường.
+3. Người nhập bấm **Ctrl+V** ở bất kỳ đâu trên trang sổ khách, kéo thả file ảnh vào trang, hoặc bấm ô **thêm ảnh** (ô nét đứt có hình ảnh và dấu +, chú thích "Chọn ảnh chuyển khoản trong máy"). Ảnh vào phiếu đang nhập, trừ khi khung xem ảnh của một phiếu đã ghi đang mở thì vào phiếu đó. Dán chữ vào ô nhập vẫn như bình thường.
 4. Ảnh hiện **phóng to cạnh ô nhập** để vừa nhìn vừa gõ. Không phải chuyển cửa sổ qua lại.
 5. Người nhập gõ ngày trả, hình thức, số tiền, tham chiếu như hiện nay. Với ảnh RMB: **số tiền là VND thực nhận**, còn số RMB và tỷ giá ghi ở ô tham chiếu (`V7-CSM` (2)). Ảnh không thay cho việc ghi số.
 6. Người nhập bấm Ghi. Phiếu được ghi trước, ảnh lưu ngay sau (một lần bấm). Phiếu đã ghi có biểu tượng 📎, bấm vào thì xem ảnh.
 
 **Luồng đính ảnh vào phiếu đã ghi:** bấm nút 📎 của phiếu chưa hủy (phiếu chưa có ảnh hiện "＋📎") để mở khung xem, rồi Ctrl+V hoặc kéo thả. Dùng khi khách gửi ảnh sau, hoặc khi người nhập muốn bổ sung chứng từ cho phiếu cũ, kể cả phiếu ở tháng khóa: ảnh không đổi số tiền.
+
+**Xem ảnh (sửa 4/12/2026, người dùng báo khung xem không phóng to được, không tải về được; bố cục là phương án C người dùng chọn trên canvas thiết kế cùng ngày):** khung có hai cỡ, nút vẽ bằng hình, chú thích ở title.
+
+- **Khung nhỏ** cạnh sổ (bên trái, rộng 470px) để vừa xem ảnh vừa đối chiếu sổ; phiếu đã ghi mở ở cỡ này. Đầu khung: mã phiếu, ngày, ⓘ (lưu ý ảnh chỉ để đối chiếu), rồi các nút tải ảnh, gỡ ảnh, xem lớn, đóng. Đáy khung: ảnh nhỏ từng ảnh (viền xanh là ảnh đang xem), ô nét đứt đính thêm ảnh khi chưa đủ 5, thanh phóng **− nấc + %**.
+- **Xem lớn** phủ vùng sổ, nền tối; cột phải là số đã ghi trên phiếu: số tiền, chip hình thức / ngày / tham chiếu, thanh màu trừ vào nợ tháng nào hoặc ứng trước (phân bổ đang hiệu lực trong snapshot, không gọi thêm API). Mở bằng nút xem lớn hoặc bấm vào ảnh ở khung nhỏ (kéo ảnh không tính là bấm). Esc hoặc nút thu về đưa về khung nhỏ; Esc lần nữa mới đóng. Có hơn một ảnh thì có nút ‹ › hai bên ảnh. Ảnh của phiếu đang nhập (chưa ghi) luôn xem lớn, bên trái khung Ghi phiếu thu, không có cột số vì chưa có số đã ghi.
+- **Mức phóng:** ảnh mở ở **100% là vừa khung**: ảnh rộng bằng khung, ảnh dọc chụp màn hình điện thoại thì cuộn xuống để xem tiếp. Chọn mức này vì nếu thu cả ảnh dọc vào khung (cao khoảng 250px trên màn 1280×560) thì chữ quá nhỏ, không đọc được. Nấc 150/200/300/400/600%; ảnh cao hơn khung có thêm một nấc **thấy cả ảnh** (số % dưới 100). Ở xem lớn, ảnh dọc rộng tối đa 560px để chữ đủ to mà cuộn ít. Bấm ảnh ở xem lớn để phóng 200% quanh chỗ bấm, bấm lần nữa để về; Ctrl + lăn chuột phóng quanh con trỏ; đang phóng thì kéo ảnh để xem chỗ khác; bấm số % để về 100%.
+- **Tải ảnh** tải đúng tệp đã lưu, tên `phieu-<mã phiếu>-ngay-<dd-mm-yyyy>-anh-<thứ tự>.<đuôi>`. Phiếu chưa có ảnh thì khung gọn: ô dán vẽ phím Ctrl + V và nút Chọn ảnh. Thông báo nổi dời sang phải khung nhỏ (xem lớn thì nâng lên trên thanh đáy) để không che thanh phóng.
+- Mã: khung ở `preview/so-khach-v7-images-ui.js`, mảnh HTML (hình nút, thanh phóng, ảnh nhỏ, cột số) ở `preview/so-khach-v7-image-viewer-html.js`, phóng/kéo/tải ở `preview/so-khach-v7-image-zoom.js`.
 
 **Gỡ ảnh nhầm:** bấm "Gỡ" trên ảnh. Bắt buộc ghi lý do. Ảnh không bị xóa hẳn, chỉ ẩn khỏi phiếu và ghi Lịch sử (giống hủy phiếu).
 
