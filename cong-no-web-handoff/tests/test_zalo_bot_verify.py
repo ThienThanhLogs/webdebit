@@ -188,5 +188,36 @@ class WrongPlaceTests(unittest.TestCase):
         self.assertNotIn("KHACH A", tail)
 
 
+# Tên giả có chữ số (bộ câu mẫu 4/12/2026): hai sổ, cộng tên nhóm do người ngoài đặt và một mã chỉ toàn số.
+NAMED = [{"rows": [{"ten": "KHACH Z - KHO 402", "khach_id": 147, "no_vnd": "350000000"},
+                   {"display_name": "SO THU 汉字 77", "khach_id": 149, "no_vnd": "45000"}],
+          "nhom": "NHOM NGOAI 999", "ma_so": "12345"}]
+
+
+class NameAndListTests(unittest.TestCase):
+    """Bộ câu mẫu 4/12/2026: tên sổ có chữ số gõ lại và số thứ tự đầu dòng từng bị chặn như số bịa. Tên dưới đây là tên giả."""
+
+    def test_digits_inside_a_typed_book_name_are_not_figures(self):
+        self.assertEqual(codes("Khách KHACH Z - KHO 402 còn nợ {t1.rows.0.no_vnd}.", NAMED), [])
+        self.assertEqual(codes('Bạn hỏi "khach z kho 402" hay SO THU 汉字 77?', NAMED), [])
+
+    def test_the_name_does_not_vouch_for_the_same_digits_elsewhere(self):
+        self.assertEqual(codes("KHACH Z KHO 402 còn nợ 402.", NAMED), ["unknown_number"])
+        self.assertEqual(codes("Kho 402 còn nợ.", NAMED), ["unknown_number"])          # thiếu phần đầu tên: không phải tên
+        self.assertEqual(codes("KHACH Z KHO 402 đ.", NAMED), ["unknown_amount"])        # tên ngay trước đơn vị tiền: không che
+        self.assertEqual(codes("KHACH Z KHO 402 triệu.", NAMED), ["unknown_amount"])
+
+    def test_only_name_fields_count_and_a_name_needs_letters(self):
+        self.assertEqual(codes("Nhóm NHOM NGOAI 999 báo.", NAMED), ["unknown_number"])  # chữ người ngoài đặt
+        self.assertEqual(verify.name_patterns([{"ten": "12345"}, {"ten": "Khách A"}]), [])
+
+    def test_list_numbers_at_line_start_are_not_figures(self):
+        self.assertEqual(codes("Có hai sổ:\n1. {t1.rows.0.ten}, mã sổ 147\n2) {t1.rows.1.display_name}, mã sổ 149", NAMED), [])
+        self.assertEqual(codes("- 1. Khách A\n  2. Khách B"), [])
+        self.assertEqual(codes("Khách A trả 5. Hết."), ["unknown_number"])                  # giữa dòng: vẫn kiểm
+        self.assertEqual(codes("100. Khách A"), ["unknown_number"])                        # số thứ tự không quá 2 chữ số
+        self.assertEqual(codes("1. 900 đ"), ["unknown_amount"])                            # số sau số thứ tự vẫn kiểm
+
+
 if __name__ == "__main__":
     unittest.main()

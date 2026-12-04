@@ -15,6 +15,8 @@
    - số nhỏ (tới 3 chữ số) trơn phải trùng một số trong kết quả công cụ, hoặc đứng cạnh từ đếm ("3 chuyến", "tháng 10");
    - phần trăm phải trùng một tỉ lệ trong kết quả công cụ (công cụ `tinh`).
    Phần bot vừa điền từ trường tiền và tên được che trước khi kiểm; ngày, giờ dạng dd/mm/yyyy, hh:mm, yyyy-mm-dd cũng được che.
+   Tên sổ có chữ số mà model gõ lại đúng như trường tên trong kết quả công cụ cũng được che (`name_patterns`, 4/12/2026), và số
+   thứ tự đầu dòng ("1. ", "2) ") không phải số liệu.
 
 Giới hạn (spec Phần 4): bộ kiểm chặn số không có nguồn, không bắt được số thật đặt sai chỗ khi model chọn sai trường; dòng
 "Sổ: …" và "Kỳ: …" bot tự thêm (model.py) để người đọc thấy số đó của sổ nào, kỳ nào.
@@ -56,6 +58,9 @@ COUNT_AFTER = re.compile(
 COUNT_BEFORE = re.compile(r"(thang|ngay|nam|quy|tuan|lan|lan thu|ma|so|top|hang|buoc|muc|ky|thu|phien|tab|trang|nhom|lo)\s*$")
 YEARS = range(2000, 2100)
 URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
+# Số thứ tự đầu dòng của danh sách ("1. Tên", "2) Tên"): không phải số liệu. Chỉ tới 2 chữ số, ngay sau là ". " hay ") ".
+LIST_MARK = re.compile(r"[.)][ \t]")
+LIST_BULLET = " \t-*•"
 
 # Trường trích được qua chỗ trống (theo tên khóa cuối của đường dẫn).
 NAME_FIELDS = frozenset({"ten", "name", "display_name", "customer_name", "mat_hang", "van_chuyen"})
@@ -230,6 +235,47 @@ def _collect(results: Iterable[object]) -> tuple[set[int], set[int], set[int], s
     return money, numbers, signed, percents
 
 
+def name_patterns(results: Iterable[object]) -> list[re.Pattern[str]]:
+    """Mẫu tìm tên sổ có chữ số trong kết quả công cụ (chỉ trường tên `NAME_FIELDS`, không lấy chữ người ngoài đặt): model gõ
+    lại tên (kể cả bỏ dấu gạch hay đổi khoảng trắng) thì chữ số trong tên không phải số liệu. Tên phải có ít nhất một từ có chữ
+    cái, để một chuỗi chỉ toàn số không thành giấy thông hành cho số trơn."""
+    names: set[str] = set()
+
+    def walk(node: object, key: str = "") -> None:
+        if isinstance(node, dict):
+            for child_key, child in node.items():
+                walk(child, str(child_key))
+        elif isinstance(node, list):
+            for child in node:
+                walk(child, key)
+        elif key in NAME_FIELDS and isinstance(node, str) and len(node) <= 200 and any(ch.isdigit() for ch in node):
+            names.add(node)
+
+    for result in results:
+        walk(result)
+    patterns = []
+    for name in sorted(names):
+        tokens = re.findall(r"\w+", "".join(_fold_char(ch) for ch in name))
+        if any(ch.isdigit() for token in tokens for ch in token) and any(not token.isdigit() for token in tokens):
+            patterns.append(re.compile(r"(?<!\w)" + r"\W+".join(map(re.escape, tokens)) + r"(?!\w)"))
+    return patterns
+
+
+def _blank(text: str, spans: Iterable[tuple[int, int]]) -> str:
+    chars = list(text)
+    for start, end in spans:
+        chars[start:end] = " " * (end - start)
+    return "".join(chars)
+
+
+def _list_mark(fold: str, item: _Number) -> bool:
+    """`item` là số thứ tự đầu dòng: trước nó trong dòng chỉ có khoảng trắng hay gạch đầu dòng, sau là ". " hay ") "."""
+    if item.currency or item.percent or item.grouped or item.unit > 1 or item.decimals or len(item.digits) > 2:
+        return False
+    line_start = fold.rfind("\n", 0, item.start) + 1
+    return not fold[line_start:item.start].strip(LIST_BULLET) and LIST_MARK.match(fold, item.end) is not None
+
+
 def _fold_char(ch: str) -> str:
     """Một ký tự → một ký tự: chữ số toàn khổ về ASCII, chữ thường, bỏ dấu tiếng Việt (đ → d). Giữ nguyên độ dài để vị trí khớp."""
     norm = unicodedata.normalize("NFKC", ch)
@@ -310,10 +356,16 @@ def _numbers(low: str, fold: str) -> list[_Number]:
 
 
 def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set[int], *,
-          signed: set[int] | None = None, percents: set[Decimal] | None = None) -> list[Problem]:
-    """Các số gõ tay không có nguồn trong `text` đã điền, theo thứ tự xuất hiện. Rỗng là qua."""
+          signed: set[int] | None = None, percents: set[Decimal] | None = None,
+          names: Iterable[re.Pattern[str]] = ()) -> list[Problem]:
+    """Các số gõ tay không có nguồn trong `text` đã điền, theo thứ tự xuất hiện. Rỗng là qua. `names`: tên sổ có chữ số
+    (`name_patterns`) được che như phần bot điền."""
     low = _masked(text, spans)
     fold = "".join(_fold_char(ch) for ch in low)
+    # Tên ngay trước đơn vị tiền ("KHO 402 đ") không che: số trong tên không được mượn làm số tiền.
+    named = [match.span() for pattern in names for match in pattern.finditer(fold) if not AMOUNT_AFTER.match(low, match.end())]
+    if named:
+        low, fold = _blank(low, named), _blank(fold, named)
     signed = signed if signed is not None else set(money)
     percents = percents or set()
     found: list[tuple[int, Problem]] = []
@@ -345,6 +397,8 @@ def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set
             add(item.start, [Problem("unknown_number", snippet(item))])
             continue
         if value is not None and value in numbers:
+            continue
+        if _list_mark(fold, item):
             continue
         if COUNT_AFTER.match(fold, item.end) or COUNT_BEFORE.search(fold[max(item.start - 12, 0):item.start]):
             continue
@@ -393,5 +447,6 @@ def typed_amounts(text: str) -> set[int]:
 
 def check_text(text: str, spans: list[tuple[int, int]], results: Iterable[object]) -> list[Problem]:
     """Gọn cho model.py: gom giá trị từ kết quả công cụ rồi kiểm."""
+    results = list(results)
     money, numbers, signed, percents = _collect(results)
-    return check(text, spans, money, numbers, signed=signed, percents=percents)
+    return check(text, spans, money, numbers, signed=signed, percents=percents, names=name_patterns(results))
