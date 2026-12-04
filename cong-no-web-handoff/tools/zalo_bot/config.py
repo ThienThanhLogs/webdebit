@@ -7,6 +7,8 @@ không để trong `/etc/webdebit` vì thư mục đó 0700 của `v7app`, bộ 
      "web": [{"login": "<login Tailscale>", "role": "user"}]}
 
 Mục `web` (HOI-WEB-01, không bắt buộc): login chỉ hỏi qua ô chat trên web. Người ở mục `users` cũng hỏi được trên web.
+Dòng `{"login": "*"}` (người dùng chốt 4/12/2026 "mở cho mọi người trên web") cho mọi login mà web đã cho vào (ACCESS-01,
+QUYEN-02) hỏi trên web: API chỉ khai login đã qua danh sách của web. Login có dòng riêng thì theo dòng riêng.
 
 Vai trò lấy từ web mỗi câu hỏi (trang Người dùng, QUYEN-02; `tools.web_role`), nên hạ quyền trên web là bot theo ngay.
 `role` trong file không bắt buộc và chỉ hạ được quyền: ghi "user" thì bot luôn coi là user dù web là admin. Bộ não chỉ trả lời
@@ -43,6 +45,7 @@ WEB_SOCKET_FILE = "/run/v7-zalo-web/web.sock"
 STATE_DIR = "/srv/v7/zalo-bot"
 RELEASE_LINK = "/srv/v7/auto-releases/current"
 ROLES = ("admin", "user")
+EVERYONE = "*"                                   # mục `web`: mọi login web cho vào (HOI-WEB-01, chốt 4/12/2026)
 LOGIN = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}$")
 MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")   # phải trùng bảng giá ở budget.py
 EFFORTS = ("low", "medium", "high")   # xhigh/max chưa đo: suy nghĩ dài hơn dễ chạm MAX_TOKENS (F10)
@@ -153,7 +156,8 @@ def load_users(path: Path) -> dict[str, User]:
 def load_web_users(path: Path) -> dict[str, User]:
     """Người hỏi qua ô chat trên web (HOI-WEB-01), theo login: mọi login ở mục `users` cộng mục `web`. Không có file: rỗng.
 
-    Một login có nhiều dòng mà vai trò khác nhau thì lấy vai trò thấp hơn (`role` chỉ hạ được quyền)."""
+    Một login có nhiều dòng mà vai trò khác nhau thì lấy vai trò thấp hơn (`role` chỉ hạ được quyền). Dòng `"*"` nằm ở khóa
+    `EVERYONE`; tra người hỏi theo login bằng `web_asker`."""
     people: dict[str, User] = {}
 
     def add(login: str, role: str) -> None:
@@ -171,7 +175,7 @@ def load_web_users(path: Path) -> dict[str, User]:
         if not isinstance(row, dict) or not {"login"} <= set(row) <= {"login", "role"}:
             raise ConfigError("web_user_shape")
         login, role = row["login"], row.get("role", "admin")   # "admin": trần, web quyết
-        if not isinstance(login, str) or not LOGIN.fullmatch(login):
+        if not isinstance(login, str) or not (login == EVERYONE or LOGIN.fullmatch(login)):
             raise ConfigError("user_login")
         if role not in ROLES:
             raise ConfigError("user_role")
@@ -180,3 +184,14 @@ def load_web_users(path: Path) -> dict[str, User]:
         seen.add(login)
         add(login, role)
     return people
+
+
+def web_asker(people: dict[str, User], login: str) -> User | None:
+    """Người hỏi web của một login: dòng riêng của login trước; không có thì dòng `"*"` (vai trò của dòng đó) mang đúng login
+    này, vì bộ não tra API bằng danh tính người hỏi. Không có cả hai: None (không được hỏi)."""
+    if login == EVERYONE:
+        return None
+    if login in people:
+        return people[login]
+    everyone = people.get(EVERYONE)
+    return User("", login, everyone.role) if everyone else None

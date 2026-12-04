@@ -102,12 +102,23 @@ class WebUsersTests(unittest.TestCase):
         self.assertEqual(config.load_web_users(self.file), {})
         for rows, code in (({"login": LOGIN}, "web_users_shape"), ([{"login": LOGIN, "zalo_id": "1"}], "web_user_shape"),
                            ([{"login": "x"}], "user_login"), ([{"login": LOGIN, "role": "root"}], "user_role"),
-                           ([{"login": LOGIN}, {"login": LOGIN}], "user_duplicate")):
+                           ([{"login": LOGIN}, {"login": LOGIN}], "user_duplicate"), ([{"login": "**"}], "user_login"),
+                           ([{"login": "*"}, {"login": "*", "role": "user"}], "user_duplicate")):
             with self.subTest(code=code):
                 self.write({"users": [], "web": rows})
                 with self.assertRaises(config.ConfigError) as caught:
                     config.load_web_users(self.file)
                 self.assertEqual(str(caught.exception), code)
+
+    def test_everyone_row_lets_any_web_login_ask_and_own_rows_win(self):
+        # Người dùng chốt 4/12/2026 "mở cho mọi người trên web": dòng "*" = mọi login web cho vào; dòng riêng thắng dòng "*".
+        self.write({"users": [], "web": [{"login": "*", "role": "user"}, {"login": LOGIN}]})
+        people = config.load_web_users(self.file)
+        self.assertEqual(config.web_asker(people, LOGIN), config.User("", LOGIN, "admin"))
+        self.assertEqual(config.web_asker(people, "nv@example.com"), config.User("", "nv@example.com", "user"))
+        self.assertIsNone(config.web_asker(people, "*"))
+        self.write({"users": [], "web": [{"login": LOGIN}]})
+        self.assertIsNone(config.web_asker(config.load_web_users(self.file), "nv@example.com"))   # chưa mở: người lạ không hỏi được
 
     def test_web_socket_path_comes_from_env(self):
         self.assertEqual(config.from_env({}).web_socket, Path("/run/v7-zalo-web/web.sock"))
@@ -151,6 +162,12 @@ class WebChannelTests(unittest.TestCase):
         self.ask(service, "khách B")
         self.assertEqual(self.answerer.calls[2][2], [])
         self.assertNotIn(LOGIN, service._history)   # ngữ cảnh web khóa theo "web:<login>", không lẫn Zalo id
+
+    def test_everyone_row_answers_any_login_with_its_own_identity(self):
+        service = self.service(answered(), users={config.EVERYONE: config.User("", config.EVERYONE, "admin")})
+        self.assertEqual(self.ask(service, login="nv@example.com")["outcome"], "answered")
+        self.assertEqual(self.answerer.calls[0][0], "nv@example.com")   # bộ não tra API bằng login người hỏi, không phải "*"
+        self.assertEqual(service.web.user("sep@example.com"), config.User("", "sep@example.com", "admin"))
 
     def test_strangers_off_switch_and_no_model_get_off(self):
         self.assertEqual(self.ask(self.service(), login="la@example.com")["outcome"], "off")

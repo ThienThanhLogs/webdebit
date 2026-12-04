@@ -14894,7 +14894,8 @@ globalThis.HoiDap = (() => {
   const MAX_ITEMS = 30;
   const MAX_QUESTION = 1000;
   const STALE_MS = 10 * 60 * 1000;          // máy chủ giữ câu trả lời 10 phút
-  const SAMPLES = ['Khách nào đang nợ nhiều nhất?', 'Tháng này thu được bao nhiêu tiền?', 'Khách nào đang lệch với Sheet?'];
+  // Câu mẫu mọi vai trò hỏi được (QUYEN-01): đối soát Sheet là công cụ quản lý, người dùng hỏi sẽ nhận "không có quyền".
+  const SAMPLES = ['Khách nào đang nợ nhiều nhất?', 'Tháng này thu được bao nhiêu tiền?', 'Bao nhiêu khách đang quá hạn?'];
   const LINK = /^\/[a-z0-9-]+\.html(\?[A-Za-z0-9_.~%&=+-]*)?$/;
   const ERRORS = new Set(['loi', 'error']);
   const ICON = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" '

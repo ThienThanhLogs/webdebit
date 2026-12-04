@@ -106,11 +106,11 @@ class WebChannel:
         self.users = users
 
     def user(self, login: str) -> config.User | None:
-        """Người được hỏi: bộ não bật, có model và login trong danh sách hỏi web."""
+        """Người được hỏi: bộ não bật, có model và login trong danh sách hỏi web (dòng riêng hoặc dòng `"*"`)."""
         service = self.service
         if not service.cfg.enabled or service.answerer is None:
             return None
-        return self.users.get(login)
+        return config.web_asker(self.users, login)
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         service = self.service

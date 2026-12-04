@@ -4,7 +4,7 @@ Trạng thái: **ĐÃ CHỐT hướng làm** 4/12/2026 ([`HOI-WEB-01`](../docs/d
 
 ## Người dùng và luồng
 
-- **Ai:** giai đoạn đầu chỉ người dùng (chủ sổ), mở web trên PC (1280×560 thấy được) hoặc điện thoại. Người khác chưa thấy nút.
+- **Ai:** từ 4/12/2026 mọi người được vào web ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md) mục 6; trước đó chỉ chủ sổ), mở web trên PC (1280×560 thấy được) hoặc điện thoại. Người vai trò người dùng hỏi được những gì trang của họ có; câu cần trang quản lý thì bot báo không có quyền.
 - **Khi nào:** đang xem một trang mà cần một con số ở trang khác, hoặc câu ghép nhiều trang: "tháng này thu bao nhiêu", "ai quá hạn lâu nhất", "sao khách này lệch Sheet". Câu "khách X nợ bao nhiêu" thì ô Tìm kiếm ở menu đã trả lời được; chat không thay ô đó.
 - **Luồng:**
   1. Góc phải dưới có nút "Hỏi đáp". Bấm thì mở khung chat; ô gõ đã có con trỏ.
@@ -51,7 +51,7 @@ bộ não → API  {"v":1,"type":"web_answer","ref":"<mã>","outcome":"answered"
 
 - Thư mục `/run/v7-zalo-web` mang nhóm `v7zaloweb`, bit setgid, quyền 2750; socket 0660. API (`v7app`) vào nhóm này bằng drop-in; kênh Zalo `v7zalokenh` không vào. Ai nối được socket là khai được login, nên chỉ API được nối.
 - `bat` = bộ não bật (`WEBDEBIT_ZALO_BOT=1`), có model, và login nằm trong danh sách hỏi web.
-- Danh sách hỏi web = login ở mục `users` (người hỏi qua Zalo) cộng mục mới `web`: `{"users": [...], "web": [{"login": "<login>", "role": "user"}]}`. `role` chỉ hạ quyền, như mục `users`.
+- Danh sách hỏi web = login ở mục `users` (người hỏi qua Zalo) cộng mục mới `web`: `{"users": [...], "web": [{"login": "<login>", "role": "user"}]}`. `role` chỉ hạ quyền, như mục `users`. Dòng `{"login": "*"}` = mọi login API khai (đã qua danh sách của web); login có dòng riêng thì theo dòng riêng (`config.web_asker`). Bộ não vẫn tra API bằng login thật của người hỏi.
 - `outcome` ngoài các kết quả của `Answer`: `busy` (3 câu chờ), `off` (không được hỏi), `reset` (đã xóa ngữ cảnh), `late_queued` (chờ quá 10 phút).
 - Kênh web tra với `link_base` rỗng, nên `link` là đường trong web (`/so-khach-v7-live.html?…`). Bộ não tách dòng `Mở:` khỏi chữ; các dòng chân khác thành `notes`.
 - Thư mục socket chưa có (chưa cài theo runbook) thì bộ não chạy như cũ, không mở kênh web.
