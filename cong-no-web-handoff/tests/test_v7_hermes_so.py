@@ -6,6 +6,7 @@ import io
 import json
 import os
 import sys
+import tempfile
 import unittest
 import urllib.error
 import urllib.parse
@@ -103,6 +104,25 @@ class HermesSoTests(unittest.TestCase):
         self.assertEqual(first["id"], 5)
         self.assertIn("Khách A", first["result"]["content"][0]["text"])
         self.assertEqual(second["error"]["code"], -32700)
+
+    def test_stops_right_after_a_reply_once_told_to(self) -> None:
+        """Bản phát hành đổi: trả xong lượt đang làm rồi mới dừng, lượt sau để tiến trình mới (Hermes nối lại) trả lời."""
+        table, _ = self.table()
+        lines = "".join(json.dumps({"jsonrpc": "2.0", "id": n, "method": "ping"}) + "\n" for n in (1, 2))
+        stream_out = io.StringIO()
+        asked: list[int] = []
+        self.assertEqual(office.serve(io.StringIO(lines), stream_out, table, so.SERVER, lambda: not asked.append(1)), 0)
+        self.assertEqual([json.loads(line)["id"] for line in stream_out.getvalue().splitlines()], [1])
+        self.assertEqual(len(asked), 1)
+
+    def test_release_moved_only_when_current_points_elsewhere(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new = Path(tmp, "a"), Path(tmp, "b")
+            old.mkdir()
+            new.mkdir()
+            self.assertFalse(so.release_moved(Path(tmp, "khong-co"), old), "không có current (chạy thử) thì không thoát")
+            self.assertFalse(so.release_moved(old, old))
+            self.assertTrue(so.release_moved(new, old))
 
     def test_refuses_to_start_without_a_valid_login(self) -> None:
         for value in ("", "khong co a cong"):

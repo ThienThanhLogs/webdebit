@@ -161,8 +161,10 @@ def handle(message: dict[str, Any], tools: Table | None = None, server: dict[str
     return reply
 
 
-def serve(stream_in: TextIO, stream_out: TextIO, tools: Table | None = None, server: dict[str, str] | None = None) -> int:
-    """Đọc từng dòng JSON-RPC tới khi hết đầu vào, trả lời từng dòng."""
+def serve(stream_in: TextIO, stream_out: TextIO, tools: Table | None = None, server: dict[str, str] | None = None,
+          done: Callable[[], bool] | None = None) -> int:
+    """Đọc từng dòng JSON-RPC tới khi hết đầu vào, trả lời từng dòng. `done` (nếu có) được hỏi sau mỗi lượt trả lời: đúng thì dừng,
+    lượt vừa rồi đã gửi xong."""
     for line in stream_in:
         if not line.strip():
             continue
@@ -173,6 +175,8 @@ def serve(stream_in: TextIO, stream_out: TextIO, tools: Table | None = None, ser
         if reply is not None:
             stream_out.write(json.dumps(reply, ensure_ascii=False) + "\n")
             stream_out.flush()
+            if done is not None and done():
+                break
     return 0
 
 
