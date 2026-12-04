@@ -653,6 +653,40 @@ class RemovedSheetTripTests(unittest.TestCase):
                  self.trip(11, "OLDYEAR", "2025-12-30")]
         self.assertEqual(self.project(rows, trips, legacy)["removed_items"], [])
 
+    def test_booking_container_fix_points_the_new_row_at_the_old_trip(self):
+        """MAY-SUA-CONT-01 (ca thật 4/12/2026): booking gõ nhầm container, máy đưa chuyến vào sổ, ba phút sau booking sửa số."""
+        rows = [self.ready("FIXED1", "2026-12-04", "BK1"), self.ready("OTHER1", "2026-12-04", "BK1")]
+        trips = [self.trip(806, "TYPO1", "2026-12-03", "bk 1"), self.trip(5, "OTHER1", "2026-12-04", "BK1")]
+        result = self.project(rows, trips)
+        self.assertEqual((result["removed_items"], result["new_count"], result["conflict_count"]), ([], 0, 1))
+        item = result["items"][0]
+        self.assertEqual({key: item[key] for key in ("container", "sync_state", "sync_reason", "changed_fields", "existing_kind",
+                                                     "existing_id", "existing_debt_month", "existing_values")},
+                         {"container": "FIXED1", "sync_state": "CONFLICT", "sync_reason": "CONTAINER_CHANGED",
+                          "changed_fields": ["container"], "existing_kind": "trip", "existing_id": 806,
+                          "existing_debt_month": "2026-12-01", "existing_values": {"container": "TYPO1"}})
+
+    def test_container_fix_needs_one_row_and_one_trip_of_the_same_booking_within_three_days(self):
+        """Booking chung nhiều container là thường: hai bên không đúng một-một thì giữ như cũ (chuyến mới + "Sheet không còn")."""
+        def states(rows, trips):
+            result = self.project(rows, trips)
+            return ([item["sync_state"] for item in result["items"]], [item["trip_id"] for item in result["removed_items"]])
+        gone = self.trip(9, "TYPO1", "2026-12-04", "BK1")
+        cases = {
+            "hai dòng mới cùng booking": ([self.ready("NEW1", "2026-12-04", "BK1"), self.ready("NEW2", "2026-12-04", "BK1")],
+                                          [gone], (["NEW", "NEW"], [9])),
+            "hai chuyến mất cùng booking": ([self.ready("NEW1", "2026-12-04", "BK1")],
+                                            [gone, self.trip(10, "TYPO2", "2026-12-05", "BK1")], (["NEW"], [9, 10])),
+            "khác booking": ([self.ready("NEW1", "2026-12-04", "BK2")], [gone], (["NEW"], [9])),
+            "dòng không booking": ([self.ready("NEW1", "2026-12-04")], [gone], (["NEW"], [9])),
+            "chuyến không booking": ([self.ready("NEW1", "2026-12-04", "BK1")], [self.trip(9, "TYPO1", "2026-12-04")],
+                                     (["NEW"], [9])),
+            "lệch 4 ngày": ([self.ready("NEW1", "2026-12-08", "BK1")], [gone], (["NEW"], [9])),
+        }
+        for name, (rows, trips, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(states(rows, trips), expected)
+
     def test_non_ready_row_does_not_keep_trip_but_empty_snapshot_reports_nothing(self):
         invalid = {**self.ready("ABC1", "2026-10-20"), "status": "INVALID", "review_status": "INVALID"}
         trips = [self.trip(9, "ABC1", "2026-10-20")]
