@@ -8,13 +8,15 @@
    đậm, số việc đè biểu tượng. Nay còn sáu mục: mọi ô cùng khuôn tối thiểu 56px cách đều 4px, ☰ không nền, một vạch mảnh tách công cụ
    (☰, Tìm khách) với các trang, Quản trị xuống đáy dải vì khác loại với năm trang làm sổ. Sáu mục + ☰ + Tìm khách lọt 1280×560
    kể cả khi nhãn xuống hai dòng (CI Ubuntu không có Segoe UI, chữ rộng hơn).
-   4/12/2026 thêm mục Lịch sử (LICH-SU-GHI-SO-01), bảy mục: ô tối thiểu hạ còn 50px (vẫn cách đều 4px) để Quản trị không ra ngoài
-   khung 560 với chữ rộng kiểu Verdana (đo: đáy mục cuối 556px; Segoe UI 550px). */
+   4/12/2026 thêm mục Lịch sử (LICH-SU-GHI-SO-01), bảy mục: ô tối thiểu hạ còn 50px, đệm trên dưới 2px, cách đều 3px, để Quản trị
+   không ra ngoài khung 560 khi máy không có Segoe UI. Đo bằng DejaVu Sans như CI Ubuntu: bốn nhãn xuống hai dòng, "Công nợ theo
+   tháng" ba dòng; với đệm 4px cách 4px đáy mục cuối là 570px, nay lọt và Quản trị nằm đáy dải (550px). Segoe UI: nhãn ít xuống
+   dòng, ô một dòng vẫn cao 50px. */
 .app-nav>button{display:flex;flex:none;align-items:center;justify-content:center;width:68px;height:40px;margin:0 4px 2px;border:0;border-radius:10px;background:transparent;color:#c3d1e0;cursor:pointer}
 .app-nav>button:hover{background:#21405f;color:#fff}
-.app-nav nav{display:flex;flex:1;flex-direction:column;gap:4px;margin-top:4px;padding-top:6px;
+.app-nav nav{display:flex;flex:1;flex-direction:column;gap:3px;margin-top:4px;padding-top:6px;
   background:linear-gradient(#ffffff24,#ffffff24) 14px 0/calc(100% - 28px) 1px no-repeat}
-.app-nav nav a{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:50px;margin:0 4px;padding:4px 1px;
+.app-nav nav a{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:50px;margin:0 4px;padding:2px 1px;
   border-radius:10px;font-size:13px;line-height:1.15;font-weight:600;text-align:center;text-wrap:balance;color:#c3d1e0;text-decoration:none}
 .app-nav nav a:hover{--ring:#21405f;background:#21405f;color:#fff}
 .app-nav nav a.active{--ring:#2a5179;background:#2a5179;color:#fff}
