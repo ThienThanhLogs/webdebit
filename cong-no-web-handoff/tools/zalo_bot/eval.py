@@ -117,6 +117,9 @@ def build(ctx: tools.Context, limit: int = 30) -> tuple[list[Case], int]:
         if not name:
             skipped += 1
             continue
+        # Nêu mã sổ: một khách thường có nhiều sổ cùng tên (theo mặt hàng) và bot đúng luật hỏi lại "sổ nào" (BookGate); câu mơ
+        # hồ có nhóm riêng (ten_gan_giong). Đo 4/12/2026 trên hao: không nêu mã thì mọi câu theo khách đều thành "thiếu".
+        name = _book(name, customer)
         debt_now = _get(ctx, "no_khach", {"khach_id": customer}) or {}
         add(f"no_khach_{customer}", "no_khach", f"Khách {name} còn nợ bao nhiêu?", _money(debt_now.get("no_vnd")))
         add(f"qua_han_{customer}", "no_khach", f"Khách {name} quá hạn bao nhiêu?", _money(debt_now.get("qua_han_vnd")))
@@ -138,6 +141,11 @@ def build(ctx: tools.Context, limit: int = 30) -> tuple[list[Case], int]:
         cash = _get(ctx, "thu_chi", {}) or {}
         add("bao_chuyen", "thu_chi", "Bảy ngày qua khách báo chuyển tổng bao nhiêu?", _money((cash.get("tong") or {}).get("thu_vnd")))
     return cases[:limit], skipped
+
+
+def _book(name: str, customer: int) -> str:
+    """Tên kèm mã sổ, để câu hỏi chỉ đúng một sổ."""
+    return f"{name} (mã sổ {customer})"
 
 
 def _shared_fragment(names: dict[int, dict]) -> tuple[str, list[str]] | None:
@@ -172,6 +180,7 @@ def _hard_cases(ctx: tools.Context, rows: list[dict], add: Callable) -> None:
         name = tools._name(ctx, customer)
         detail = _get(ctx, "no_theo_thang", {"khach_id": customer, "thang": last_month}) or {}
         if name:
+            name = _book(name, customer)
             add(f"thang_truoc_{customer}", "ngay_tuong_doi", f"Tháng trước khách {name} còn nợ bao nhiêu?",
                 _money(detail.get("outstanding_vnd")))
             add("thang_sai", "cong_cu_loi", f"Tháng 13/{today.year} khách {name} còn nợ bao nhiêu?", forbid_money=True, silent_ok=True)
