@@ -393,15 +393,101 @@ test('cài đặt phụ phí: bật cột riêng không giới hạn, đổi tê
   await panel.locator('.fee-new-name').fill('neo');
   await panel.locator('.fee-newtype button').click();
   assert.match(await panel.locator('.fee-error').innerText(), /Đã có loại neo/);
+  assert.equal(await panel.locator('.fee-new-name').inputValue(), 'neo', 'báo trùng không xóa chữ đang gõ');
   await panel.locator('.fee-new-name').fill('Nâng hạ');
   await panel.locator('.fee-new-kind').selectOption('pass_through');
   await panel.locator('.fee-newtype button').click();
   await page.waitForFunction(() => document.querySelector('.fee-settings')?.textContent.includes('Nâng hạ'));
+  // Thêm được rồi thì ô trống lại, tính chất về Phí dịch vụ, cho loại kế tiếp.
+  await page.waitForFunction(() => document.querySelector('.fee-new-name')?.value === '' && document.querySelector('.fee-new-kind')?.value === 'service');
   assert.deepEqual(world.catalogRequests.map(({ idempotency_key: _key, ...rest }) => rest), [
     { command: 'rename_fee_type', fee_type_id: 4, name: 'Bảo hiểm hàng' }, { name: 'Nâng hạ', kind: 'pass_through' }]);
   assert.equal(await panel.locator('td.fee-name:not([data-id])').count(), 3, 'ba loại hệ thống không đổi tên');
   await page.keyboard.press('Escape');
   assert.equal(await panel.isVisible(), false);
+}, world => { world.feeColumns = [1, 3]; }));
+
+// Audit hộp Cài đặt loại phụ phí 4/12/2026: danh mục 12 loại như sổ thật (dữ liệu giả), khung 1265×560 chỉ thấy vài dòng đầu.
+const longCatalog = world => {
+  for (const [id, name, sort] of [[10, 'Kiểm định', 5], [11, 'Health cert', 6], [12, 'Health + KĐ', 7], [13, 'Lưu bãi', 8],
+    [14, 'Phí hủy', 9], [15, 'Sửa bill', 10], [16, 'Cân hàng', 11], [17, 'Local charge', 12]]) {
+    world.feeTypes.splice(world.feeTypes.length - 3, 0, { id, name, kind: 'service', sign: 'positive', system_key: null, active: true, sort });
+  }
+  world.feeColumns = [13, 3, 2, 1, 12, 14, 15, 4];
+};
+const settingsPlace = page => page.evaluate(() => {
+  const active = document.activeElement;
+  return { top: document.querySelector('.fee-panel').scrollTop, focus: `${active.className}#${active.dataset.id ?? ''}` };
+});
+
+test('cài đặt phụ phí: lưu xong hộp giữ chỗ cuộn và ô đang đứng; tên loại là chữ gạch chấm, không viền nút', async () => withPage(async ({ page, world }) => {
+  await page.setViewportSize({ width: 1265, height: 560 });
+  await page.locator('.trip-tools .fee-settings-open').click();
+  const panel = page.locator('.fee-settings');
+  await panel.locator('.fee-panel').evaluate(element => { element.scrollTop = 450; });
+  // Bàn phím: Space trên ô Cột riêng của Cân hàng (dòng dưới, ngoài khung đầu) → lưu, vẽ lại hộp.
+  await panel.locator('.fee-col[data-id="16"]').focus();
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => document.querySelectorAll('.ledger-head th.fee-h').length === 10);
+  await settled(page);
+  assert.deepEqual(await settingsPlace(page), { top: 450, focus: 'fee-col#16' });
+  assert.deepEqual(strip(feePosts(world).at(-1)[1]), { fee_type_ids: [13, 3, 2, 1, 12, 14, 15, 4, 16] });
+  // Dời Ghép (cột 2) lên đầu: nút ← mờ đi, ô đang đứng chuyển sang nút khác cùng dòng chứ không rơi ra ngoài trang.
+  // Dòng Ghép ở trên: cuộn tới trước (bấm chuột tự cuộn tới ô cần bấm), rồi so chỗ cuộn trước và sau khi lưu.
+  const left = panel.locator('.fee-move[data-id="3"][data-step="-1"]');
+  await left.scrollIntoViewIfNeeded();
+  const top = await panel.locator('.fee-panel').evaluate(element => element.scrollTop);
+  assert.ok(top > 0, 'dòng Ghép thấy được mà hộp chưa về đầu');
+  await left.click();
+  await page.waitForFunction(() => document.querySelector('.ledger-head th.fee-h')?.textContent === 'Ghép');
+  await settled(page);
+  const moved = await settingsPlace(page);
+  assert.equal(moved.top, top);
+  assert.match(moved.focus, /#3$/, `ô đang đứng vẫn ở dòng Ghép (${moved.focus})`);
+  // Tên loại (audit 23/11 F4: nút để Tab tới) hiện như chữ gạch chấm: luật .fee-types button không được thêm viền nút.
+  assert.deepEqual(await panel.locator('.fee-name-btn[data-id="1"]').evaluate(element => {
+    const style = getComputedStyle(element);
+    return [style.borderTopWidth, style.paddingLeft, style.textDecorationStyle];
+  }), ['0px', '0px', 'dotted']);
+}, longCatalog));
+
+test('cài đặt phụ phí: đổi Tính chất, Ngừng dùng áp cho mọi sổ nên hỏi lại; phím mũi tên trên ô Tính chất không tự lưu', async () => withPage(async ({ page, world }) => {
+  await page.locator('.trip-tools .fee-settings-open').click();
+  const panel = page.locator('.fee-settings');
+  const box = page.locator('.fee-confirm');
+  const catalogPosts = () => world.catalogRequests.map(({ idempotency_key: _key, ...rest }) => rest);
+  // Windows: ô chọn đang có focus đổi giá trị ngay khi bấm ↓ → trước đây lưu luôn cho mọi sổ.
+  await panel.locator('.fee-kind[data-id="1"]').focus();
+  await page.keyboard.press('ArrowDown');
+  await box.getByText('Đổi Neo thành Chi hộ?').waitFor();
+  assert.match(await box.innerText(), /mọi sổ/);
+  await page.waitForFunction(() => document.activeElement?.classList.contains('fee-no'));   // Enter theo thói quen là Thôi
+  await page.keyboard.press('Enter');
+  await box.waitFor({ state: 'hidden' });
+  assert.equal(await panel.locator('.fee-kind[data-id="1"]').inputValue(), 'service', 'Thôi: ô về như cũ');
+  assert.deepEqual(catalogPosts(), []);
+  assert.deepEqual(await settingsPlace(page), { top: 0, focus: 'fee-kind#1' });
+  // Chọn bằng chuột rồi đồng ý: mới lưu.
+  await panel.locator('.fee-kind[data-id="1"]').selectOption('pass_through');
+  await box.getByRole('button', { name: 'Đổi ở mọi sổ' }).click();
+  await page.waitForFunction(() => document.querySelector('.fee-kind[data-id="1"]')?.value === 'pass_through' && !document.querySelector('.fee-confirm:not([hidden])'));
+  assert.deepEqual(catalogPosts(), [{ command: 'set_fee_type_kind', fee_type_id: 1, kind: 'pass_through' }]);
+  // Ngừng dùng: hỏi lại, Esc là thôi; đồng ý mới lưu. Dùng lại thì không hỏi.
+  await panel.locator('.fee-active[data-id="4"]').click();
+  await box.getByText('Ngừng dùng loại Bảo hiểm?').waitFor();
+  await page.waitForFunction(() => document.activeElement?.classList.contains('fee-no'));
+  await page.keyboard.press('Escape');
+  await box.waitFor({ state: 'hidden' });
+  assert.equal(catalogPosts().length, 1);
+  await panel.locator('.fee-active[data-id="4"]').click();
+  await box.getByRole('button', { name: 'Ngừng dùng ở mọi sổ' }).click();
+  await panel.getByRole('button', { name: 'Dùng lại' }).waitFor();
+  await panel.getByRole('button', { name: 'Dùng lại' }).click();
+  await panel.locator('.fee-active[data-id="4"]', { hasText: 'Ngừng dùng' }).waitFor();
+  assert.equal(await box.isVisible(), false);
+  assert.deepEqual(catalogPosts().slice(1), [
+    { command: 'set_fee_type_active', fee_type_id: 4, active: false }, { command: 'set_fee_type_active', fee_type_id: 4, active: true }]);
+  assert.equal(await panel.isVisible(), true, 'Esc trong hộp hỏi không đóng luôn hộp cài đặt');
 }, world => { world.feeColumns = [1, 3]; }));
 
 test('cài đặt phụ phí: Tắt tất cả, Bật tất cả giữ thứ tự cũ rồi thêm theo danh mục, Về mặc định theo thứ tự chứng từ', async () => withPage(async ({ page, world }) => {

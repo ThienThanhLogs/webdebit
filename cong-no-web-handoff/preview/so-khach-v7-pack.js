@@ -5715,6 +5715,9 @@ globalThis.LichSuCau = (() => {
     return new Promise(resolve => {
       confirmEl.innerHTML = `<div class="fee-confirm-box">${body}
         <div class="fee-actions"><button type="button" class="fee-no">Thôi</button><button type="button" class="fee-yes">${yes}</button></div></div>`;
+      // cong-no-modal.js coi hộp aria-modal đứng sau cùng trong trang là hộp trên cùng, còn lại thành inert. Hộp hỏi tạo trước
+      // hộp Cài đặt nên khi hỏi đè lên Cài đặt thì chính nó bị inert: đưa xuống cuối <body> trước khi hiện.
+      if (confirmEl.isConnected) document.body.append(confirmEl);
       confirmEl.hidden = false;
       // Đặt con trỏ sau một nhịp: phím Enter vừa lưu ô không được bấm luôn nút ghi.
       setTimeout(() => confirmEl.querySelector(focus)?.focus(), 0);
@@ -5730,7 +5733,8 @@ globalThis.LichSuCau = (() => {
         else if (event.target.closest('.fee-no')) close(false, `Thôi (${by(event)})`);
         else if (event.target === confirmEl) close(false, 'Thôi (bấm ra nền)');
       };
-      confirmEl.onkeydown = event => { if (event.key === 'Escape') close(false, 'Thôi (Esc)'); };
+      // Esc chỉ đóng hộp hỏi: không lan lên document, nơi Esc đóng tiếp khung chi tiết hay hộp Cài đặt nằm dưới.
+      confirmEl.onkeydown = event => { if (event.key === 'Escape') { event.stopPropagation(); close(false, 'Thôi (Esc)'); } };
     });
   }
 
@@ -6026,20 +6030,48 @@ globalThis.LichSuCau = (() => {
     return [...(snapshot?.trips ?? []), ...(snapshot?.legacy_rows ?? [])]
       .filter(row => (row.fee_lines ?? []).some(line => Number(line.fee_type_id) === Number(typeId))).length;
   }
+  // Vẽ lại hộp thay cả HTML (sau mỗi lần lưu và khi sổ tải lại), nên giữ vị trí cuộn, ô đang đứng (theo lớp fee-* + data-id,
+  // data-step) và chữ đang gõ ở Thêm loại. Trước đây bấm một ô ở dòng dưới là hộp nhảy về đầu, focus rơi ra ngoài trang và
+  // tên vừa gõ mất khi báo trùng (audit hộp Cài đặt loại phụ phí 4/12/2026).
+  function keepPlace() {
+    const active = settingsEl.contains(document.activeElement) ? document.activeElement : null;
+    return {
+      top: settingsEl.querySelector('.fee-panel')?.scrollTop ?? 0,
+      cls: active ? [...active.classList].find(name => name.startsWith('fee-')) : null,
+      id: active?.dataset.id, step: active?.dataset.step,
+      draft: settingsEl.querySelector('.fee-new-name')?.value ?? '', draftKind: settingsEl.querySelector('.fee-new-kind')?.value,
+    };
+  }
+  function restorePlace(place) {
+    const panel = settingsEl.querySelector('.fee-panel');
+    if (panel) panel.scrollTop = place.top;
+    const draft = settingsEl.querySelector('.fee-new-name');
+    if (draft) draft.value = place.draft;
+    if (place.draftKind) settingsEl.querySelector('.fee-new-kind').value = place.draftKind;
+    if (!place.cls) return;
+    const attr = (name, value) => (value == null ? '' : `[data-${name}="${value}"]`);
+    let target = settingsEl.querySelector(`.${place.cls}${attr('id', place.id)}${attr('step', place.step)}`);
+    // Nút vừa bấm không còn hoặc bị mờ (đưa cột lên đầu thì ← mờ, lưu tên xong ô sửa tên đóng): đứng vào ô khác cùng dòng.
+    if ((!target || target.disabled) && place.id != null) {
+      target = [...settingsEl.querySelectorAll(`tr[data-id="${place.id}"] :is(button, input, select)`)].find(el => !el.disabled) ?? null;
+    }
+    target?.focus({ preventScroll: true });
+  }
   function renderSettings() {
+    const place = keepPlace();
     const columns = ctx.feeColumnIds;
     const rows = types().map(type => {
       const id = Number(type.id), position = columns.indexOf(id), system = isSystem(type);
       // Tên đổi được là nút (bàn phím Tab tới và Enter được; trước là ô bảng chỉ bấm chuột được, audit giao diện 23/11 F4).
       const name = renaming === id ? `<input class="fee-rename" data-id="${id}" value="${escape(type.name)}" aria-label="Tên mới" maxlength="200">`
-        : system ? escape(type.name) : `<button type="button" class="fee-name-btn" aria-label="Đổi tên ${escape(type.name)}">${escape(type.name)}</button>`;
+        : system ? escape(type.name) : `<button type="button" class="fee-name-btn" data-id="${id}" aria-label="Đổi tên ${escape(type.name)}">${escape(type.name)}</button>`;
       const column = type.system_key === 'other' ? '<span class="fee-muted">luôn là cột Khác</span>'
         : system ? '<span class="fee-muted">hiện ở cột Khác</span>'
         : `<label class="fee-colbox"><input type="checkbox" class="fee-col" data-id="${id}"${position >= 0 ? ' checked' : ''}${position < 0 && !type.active ? ' disabled' : ''} aria-label="Cột riêng ${escape(type.name)}">${position >= 0 ? `<span class="fee-pos">${position + 1}</span>` : ''}</label>`;
       const move = position >= 0 ? `<button type="button" class="fee-move" data-id="${id}" data-step="-1" ${position === 0 ? 'disabled' : ''} aria-label="Đưa ${escape(type.name)} sang trái">←</button> <button type="button" class="fee-move" data-id="${id}" data-step="1" ${position === columns.length - 1 ? 'disabled' : ''} aria-label="Đưa ${escape(type.name)} sang phải">→</button>` : '';
       const kind = type.system_key === 'discount' ? 'số âm' : system ? '–'
         : `<select class="fee-kind" data-id="${id}" aria-label="Tính chất ${escape(type.name)}"><option value="service"${type.kind === 'service' ? ' selected' : ''}>Phí dịch vụ</option><option value="pass_through"${type.kind === 'pass_through' ? ' selected' : ''}>Chi hộ</option></select>`;
-      return `<tr class="${type.active ? '' : 'off'}"><td class="fee-name"${system ? '' : ` data-id="${id}" title="Bấm để đổi tên"`}>${name}${system ? '<br><span class="fee-muted">loại hệ thống — không đổi tên, không ngừng dùng</span>' : ''}${type.active ? '' : ' <span class="fee-muted">(ngừng dùng)</span>'}</td>
+      return `<tr class="${type.active ? '' : 'off'}" data-id="${id}"><td class="fee-name"${system ? '' : ` data-id="${id}" title="Bấm để đổi tên"`}>${name}${system ? '<br><span class="fee-muted">loại hệ thống — không đổi tên, không ngừng dùng</span>' : ''}${type.active ? '' : ' <span class="fee-muted">(ngừng dùng)</span>'}</td>
         <td>${kind}</td><td class="num">${usedHere(id)}</td><td>${column}</td><td>${move}</td>
         <td>${system ? '' : `<button type="button" class="fee-active" data-id="${id}" data-active="${type.active ? 'false' : 'true'}">${type.active ? 'Ngừng dùng' : 'Dùng lại'}</button>`}</td></tr>`;
     }).join('');
@@ -6050,6 +6082,14 @@ globalThis.LichSuCau = (() => {
       <table class="fee-types"><thead><tr><th>Loại</th><th>Tính chất</th><th class="num">Chuyến dùng ở sổ này</th><th>Cột riêng trên sổ này (${columns.length})</th><th>Thứ tự</th><th></th></tr></thead><tbody>${rows}</tbody></table>
       <form class="fee-newtype"><b>Thêm loại</b><input class="fee-new-name" placeholder="Tên loại, ví dụ Nâng hạ" aria-label="Tên loại mới" maxlength="200"><select class="fee-new-kind" aria-label="Tính chất loại mới"><option value="service">Phí dịch vụ</option><option value="pass_through">Chi hộ</option></select><button type="submit">Thêm loại</button></form>
     </div></div>`;
+    restorePlace(place);
+  }
+  // Đổi danh mục chung (áp cho mọi sổ) thì hỏi lại trước khi lưu, nút mặc định là Thôi; Thôi thì ô về như cũ. Ô chọn Tính
+  // chất trên Windows đổi giá trị ngay khi bấm phím mũi tên, trước đây là lưu luôn cho mọi sổ (audit 4/12/2026).
+  async function askCatalog(control, body, yes, fields) {
+    const back = `.${control.classList[0]}[data-id="${control.dataset.id}"]`;
+    if (await ask(body, yes, '.fee-no')) await catalog(fields); else renderSettings();
+    settingsEl.querySelector(back)?.focus({ preventScroll: true });
   }
   // COT-PHU-PHI-01: không giới hạn số cột riêng; bật tất cả giữ thứ tự đang có rồi thêm theo danh mục.
   const pickable = () => types().filter(type => type.active && !isSystem(type)).map(type => Number(type.id));
@@ -6088,7 +6128,14 @@ globalThis.LichSuCau = (() => {
     if (event.target.closest('.fee-col-none')) { setColumns([]); return; }
     if (event.target.closest('.fee-col-default')) { setColumns(defaults()); return; }
     const active = event.target.closest('.fee-active');
-    if (active) { catalog({ command: 'set_fee_type_active', fee_type_id: Number(active.dataset.id), active: active.dataset.active === 'true' }); return; }
+    if (active) {
+      const fields = { command: 'set_fee_type_active', fee_type_id: Number(active.dataset.id), active: active.dataset.active === 'true' };
+      if (fields.active) { catalog(fields); return; }   // Dùng lại: không mất gì, không hỏi
+      const name = escape(typeName(fields.fee_type_id));
+      askCatalog(active, `<h2>Ngừng dùng loại ${name}?</h2><p>Áp cho <b>mọi sổ</b>, không riêng sổ này: không chọn được ${name} cho khoản mới.</p>
+        <p class="fee-muted">Khoản đã ghi giữ nguyên, tiền không đổi. Bấm Dùng lại để mở lại.</p>`, 'Ngừng dùng ở mọi sổ', fields);
+      return;
+    }
     const name = event.target.closest('td.fee-name[data-id]');
     if (name && !name.querySelector('input')) { renaming = Number(name.dataset.id); renderSettings(); const input = settingsEl.querySelector('.fee-rename'); input.focus(); input.select(); }
   });
@@ -6097,7 +6144,12 @@ globalThis.LichSuCau = (() => {
       const id = Number(event.target.dataset.id);
       setColumns(event.target.checked ? [...ctx.feeColumnIds, id] : ctx.feeColumnIds.filter(item => item !== id)); return;
     }
-    if (event.target.matches('.fee-kind')) catalog({ command: 'set_fee_type_kind', fee_type_id: Number(event.target.dataset.id), kind: event.target.value });
+    if (event.target.matches('.fee-kind')) {
+      const id = Number(event.target.dataset.id), kind = event.target.value;
+      const label = kind === 'pass_through' ? 'Chi hộ' : 'Phí dịch vụ', name = escape(typeName(id));
+      askCatalog(event.target, `<h2>Đổi ${name} thành ${label}?</h2><p>Áp cho <b>mọi sổ</b>, không riêng sổ này.</p>
+        <p class="fee-muted">Chỉ đổi nhãn: tiền, số dư và nợ khách không đổi.</p>`, 'Đổi ở mọi sổ', { command: 'set_fee_type_kind', fee_type_id: id, kind });
+    }
   });
   settingsEl.addEventListener('keydown', event => {
     if (event.target.matches('.fee-rename')) {
@@ -6110,14 +6162,19 @@ globalThis.LichSuCau = (() => {
       catalog({ command: 'rename_fee_type', fee_type_id: Number(type.id), name: value });
       return;
     }
-    if (event.key === 'Escape') { event.preventDefault(); closeSettings(); }
+    // Hộp hỏi lại đang mở đè lên (ngay trước khi nó nhận focus): Esc không đóng Cài đặt bên dưới.
+    if (event.key === 'Escape' && confirmEl.hidden) { event.preventDefault(); closeSettings(); }
   });
   settingsEl.addEventListener('submit', async event => {
     event.preventDefault();
     const name = settingsEl.querySelector('.fee-new-name').value.trim();
     if (!name) { settingsError = 'Nhập tên loại'; renderSettings(); return; }
     if (types().some(type => type.name.toLowerCase() === name.toLowerCase())) { settingsError = `Đã có loại ${name}`; renderSettings(); return; }
-    await catalog({ name, kind: settingsEl.querySelector('.fee-new-kind').value });
+    // Vẽ lại hộp giữ chữ đang gõ (restorePlace); thêm được rồi thì xóa ô cho loại kế tiếp.
+    if (await catalog({ name, kind: settingsEl.querySelector('.fee-new-kind').value })) {
+      settingsEl.querySelector('.fee-new-name').value = '';
+      settingsEl.querySelector('.fee-new-kind').value = 'service';
+    }
   });
 
   // ---- Gắn vào vòng vẽ của sổ ----
