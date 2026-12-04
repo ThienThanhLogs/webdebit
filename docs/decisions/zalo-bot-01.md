@@ -15,7 +15,7 @@ Người dùng chọn ngày 22/11/2026:
 
 Claude chốt theo quyền người dùng trao 21/10, đúng đề xuất trong spec:
 
-- **Q1:** chọn model bằng số đo. Chạy bộ câu hỏi mẫu trên Haiku 5.5, Sonnet 5.5 và Opus 5.5; người dùng chọn model khi có số.
+- **Q1:** chọn model bằng số đo. Chạy bộ câu hỏi mẫu trên Haiku 5.5, Sonnet 5.5 và Opus 5.5; người dùng chọn model khi có số. Đo 4/12/2026, người dùng giao luật "rẻ nhất không sai số tiền nào": Sonnet 5.5 ([nhật ký](../deploys/2026-12-04-hoi-dap-web.md#bộ-câu-mẫu-chọn-model-q1)).
 - **Q2:** vòng gọi công cụ chạy ở tiến trình bộ não trên `hao`, gọi Messages API bằng SDK chính thức trong venv riêng; không dùng Managed Agents.
 - **Q6:** nhật ký hỏi đáp giữ 90 ngày trên `hao`, không vào repo.
 - **Q7:** truy vấn tự do (tầng C) chỉ làm sau khi tầng A và B đạt số đo, có spec con.
@@ -37,7 +37,7 @@ Claude chốt theo quyền người dùng trao 21/10, đúng đề xuất trong 
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT hướng làm ngày 22/11/2026. Mã đã merge (PR-1 đến PR-3c, sửa theo audit 23/11/2026), **chưa cài trên `hao`, chưa bật** (chờ nick phụ, P0).
+ĐÃ CHỐT hướng làm ngày 22/11/2026. Mã đã merge (PR-1 đến PR-3c, sửa theo audit 23/11/2026), bộ não **ĐÃ CÀI trên `hao` 4/12/2026** và trả lời ô chat web ([`HOI-WEB-01`](hoi-web-01.md)); kênh Zalo **chưa cài** (chờ nick phụ, P0).
 
 - Không thay [`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 1: thu tin vẫn qua `zalo-agent`. Đưa nick phụ vào nhóm khách hoặc dùng nick phụ để thu tin thì cần quyết định riêng.
 - Không bao giờ chạy zca-js bằng nick làm việc với khách.

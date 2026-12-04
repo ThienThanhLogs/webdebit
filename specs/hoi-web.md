@@ -1,6 +1,6 @@
 # Ô chat hỏi đáp trên web (HOI-WEB-01)
 
-Trạng thái: **ĐÃ CHỐT hướng làm** 4/12/2026 ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md)): người dùng nói "Làm đi" sau đề xuất của Claude. Cách hiện, khuôn API và socket dưới đây là ĐỀ XUẤT của Claude. Bộ não, công cụ, bộ kiểm số, hạn mức là của [`specs/zalo-bot.md`](zalo-bot.md); spec này chỉ thêm kênh web.
+Trạng thái: **ĐÃ CHỐT hướng làm** 4/12/2026 ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md)): người dùng nói "Làm đi" sau đề xuất của Claude. Cách hiện, khuôn API và socket dưới đây là ĐỀ XUẤT của Claude. Bộ não, công cụ, bộ kiểm số, hạn mức là của [`specs/zalo-bot.md`](zalo-bot.md); spec này chỉ thêm kênh web. **ĐÃ BẬT trên `hao`** 4/12/2026 với Sonnet 5.5 ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md)).
 
 ## Người dùng và luồng
 
@@ -72,7 +72,7 @@ bộ não → API  {"v":1,"type":"web_answer","ref":"<mã>","outcome":"answered"
 - [ ] Unit Python (chỉ Linux): khứ hồi qua socket Unix thật của bộ não.
 - [ ] Browser: không `bat` thì không có nút; mở/đóng bằng chuột và phím (Esc, focus trả về nút); câu mẫu; đang tra rồi trả lời có ghi chú và nút Mở trang; link lạ không thành nút; chữ có thẻ HTML hiện nguyên chữ; mất mạng có Thử lại; chuyển trang giữ lịch sử và câu đang tra; màn hẹp chiếm cả màn.
 - [ ] `npm run check` xanh; ảnh Trước/Sau bằng dữ liệu giả cho thẻ việc.
-- [ ] Trên `hao` (sau khi người dùng đặt khóa API và chọn model): người dùng tự hỏi vài câu và xác nhận.
+- [ ] Trên `hao` (bật 4/12/2026; Claude đã thử một câu bằng trình duyệt headless): người dùng tự hỏi vài câu và xác nhận.
 
 ## Hoàn tác
 
@@ -80,4 +80,4 @@ Revert PR. Trên `hao`: xóa drop-in nhóm của API và dòng tmpfiles `/run/v7
 
 ## Bằng chứng
 
-Ghi ở PR và nhật ký triển khai khi bật.
+PR ThienThanhLogs/webdebit#802 và [nhật ký triển khai](../docs/deploys/2026-12-04-hoi-dap-web.md).
