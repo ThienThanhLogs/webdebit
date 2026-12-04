@@ -29,6 +29,8 @@ Như COT-PHU-PHI-02, đây chỉ là đổi cách hiện: không đổi dòng ph
 
 ĐÃ CHỐT (1), (2), (4) theo lời người dùng; (3), (5), (6) và cách làm là ĐỀ XUẤT. [Spec](../../specs/v7-cot-phu-phi-chung.md#cột-riêng-của-sổ-cot-phu-phi-03).
 
+ĐÃ TRIỂN KHAI trên `hao` 4/12/2026 ([nhật ký](../deploys/2026-12-04-cot-rieng-cua-so.md)): migration và release `3aaee188`. 3/254 sổ có lại 4 cột riêng, migration không xóa dòng nào. ĐÃ KIỂM CHỨNG phía máy chủ: dấu vân tiền trùng, checker đạt, lưới an toàn sạch. CÒN MỞ: người dùng tự đi hết luồng trên web.
+
 Thay (1) "bộ cột riêng của từng sổ thôi dùng" và (2) "+ Cột phí thêm vào cuối bộ cột" của COT-PHU-PHI-02. Phần còn lại của COT-PHU-PHI-02 giữ nguyên.
 
 Lưu trữ:
