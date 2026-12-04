@@ -2918,7 +2918,7 @@ ReadWritePaths=/run/v7-hermes-web
 EnvironmentFile=/etc/webdebit-hermes-web/brain.env
 ```
 
-Ai được Hermes web trả lời: mục `hermes_web` trong `/etc/webdebit-zalo-bot/zalo-bot.json`, danh sách login hoặc `["*"]` (mọi người hỏi web). Sao lưu file trước khi sửa, giữ quyền 600; bộ não kiểm khuôn khi khởi động (`v7_zalo_bot.py --check` in "Hermes web: N login").
+Ai được Hermes web trả lời: mục `hermes_web` trong `/etc/webdebit-zalo-bot/zalo-bot.json`, danh sách login hoặc `["*"]` (mọi người hỏi web). Sao lưu file trước khi sửa, giữ chủ `root:v7zalobot` và quyền 640 (600 thì bộ não không đọc được); bộ não kiểm khuôn khi khởi động (`v7_zalo_bot.py --check` in "Hermes web: N login").
 
 ```bash
 systemctl daemon-reload && systemctl restart v7-zalo-bot
