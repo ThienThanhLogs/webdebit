@@ -80,8 +80,19 @@ test('Hỏi đáp: không được hỏi thì không có nút, không gửi gì'
   await page.waitForFunction(() => performance.getEntriesByType('resource').some(entry => entry.name.endsWith('/api/v7/hoi')));
   await page.waitForTimeout(100);
   assert.equal(await page.locator('.hoi-dap').count(), 0);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body, '::after').content), 'none');   // không có nút thì không có khoảng đệm cuối trang
   assert.deepEqual(state.posts, []);
 }));
+
+for (const viewport of [{ width: 1265, height: 560 }, { width: 390, height: 700 }]) {
+  test(`Hỏi đáp: cuộn hết trang thì nội dung cuối (cột tiền, dòng tổng ở góc phải dưới) nằm trên nút, không bị che (${viewport.width}px)`, () => withPage({}, async (page) => {
+    await nut(page).waitFor();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const [cuoi, tren] = await page.evaluate(() => [document.querySelector('main').getBoundingClientRect().bottom,
+      document.querySelector('.hoi-dap-nut').getBoundingClientRect().top]);
+    assert.ok(cuoi <= tren, `cuối trang ${cuoi}px, đỉnh nút ${tren}px`);
+  }, viewport));
+}
 
 test('Hỏi đáp: mở bằng nút, đóng bằng Esc trả focus về nút; câu mẫu ra câu trả lời có nguồn và nút Mở trang', () => withPage({ release: false }, async (page, state) => {
   await nut(page).click();

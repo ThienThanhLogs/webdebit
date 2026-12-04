@@ -19,6 +19,13 @@
 .hoi-dap-nut svg{flex:none}
 /* Sổ khách: dòng "Đang lưu" nằm đúng góc này trong lúc ghi; nút nhường chỗ lên trên. */
 body:has(.book-status-row.is-saving) .hoi-dap-nut{bottom:72px}
+/* Nút nổi che góc phải dưới; cuối trang có khoảng trống cao bằng nút + lề dưới + 8px, cuộn hết thì dòng cuối (thường là
+   cột tiền, dòng tổng) nằm trên nút. Đặt ở body::after để luôn là phần tử cuối, kể cả khi trang thêm phần tử sau ô chat. */
+body:has(>.hoi-dap)::after{content:"";display:block;height:76px}
+/* Màn chọn khách của Sổ khách vừa khít màn hình, danh sách tự cuộn: đệm cuối trang ở đây chỉ sinh thanh cuộn thừa, nên đệm
+   đáy danh sách thay (đáy danh sách cách đáy màn 24px, nút cao 68px tính từ đáy: 44px chồng + 8px hở). */
+body.picker-home:has(>.hoi-dap)::after{content:none}
+body.picker-home:has(>.hoi-dap) #customer-list{padding-bottom:52px}
 
 .hoi-dap-khung{position:fixed;right:16px;bottom:16px;z-index:48;display:flex;flex-direction:column;width:400px;max-width:calc(100vw - 32px);
   height:min(600px,calc(100vh - 32px));background:var(--hd-surface);border:1px solid var(--hd-line);border-radius:var(--radius);
@@ -72,6 +79,7 @@ body:has(.book-status-row.is-saving) .hoi-dap-nut{bottom:72px}
 
 @media (max-width:600px){
   .hoi-dap-nut{right:12px;bottom:12px}
+  body:has(>.hoi-dap)::after{height:68px}
   .hoi-dap-khung{inset:0;width:auto;max-width:none;height:auto;border:0;border-radius:0}
 }
-@media print{.hoi-dap{display:none !important}}
+@media print{.hoi-dap{display:none !important}body:has(>.hoi-dap)::after{content:none}}
