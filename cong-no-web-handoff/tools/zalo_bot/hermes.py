@@ -1,0 +1,202 @@
+"""Bộ trả lời Hermes web (HERMES-WEB-01, specs/hermes-web.md): câu hỏi trên web của login trong `hermes_web` do Hermes thứ hai soạn.
+
+Cùng khuôn với `model.Answerer.answer`, nên kênh web chỉ chọn bộ trả lời. Hermes (container `hermes-web` trên hao) chỉ suy nghĩ và
+gọi công cụ; các cổng vẫn ở đây:
+
+- vai trò dò trên web mỗi câu, công cụ chạy theo mã phiên mang login người hỏi (`hermes_tools.Sessions`);
+- lời dặn là của bot (`model.SYSTEM`) cộng phần Hermes, không đổi giữa các câu để Hermes nhớ đệm; mã phiên nằm ở lượt người dùng;
+- bản nháp qua bộ kiểm số của bot (`model.check_draft`), sai thì trả lại Hermes một lần trong cùng phiên Hermes (header
+  `X-Hermes-Session-Id`, Hermes nạp lại kết quả công cụ đã có), dòng Sổ/Nguồn/Mở do bộ não thêm (`model.footer`);
+- tiền tính vào cùng `Budget` của bot (3 USD/ngày chung): đọc token cộng dồn của phiên Hermes sau mỗi lượt, cộng phần tăng, nhớ
+  đệm tính theo giá 1 giờ (cao hơn) cho chắc;
+- Hermes không nối được thì câu đó do bộ trả lời cũ trả lời (`fallback`).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import errno
+import json
+import re
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from urllib.parse import quote
+
+from . import model, tools, verify
+from .budget import Budget
+from .config import User
+from .hermes_tools import Sessions
+from .webapi import WebApi
+
+NOTE = """
+Riêng Hermes web của webdebit:
+- Công cụ sổ là các công cụ của máy chủ MCP `so`. Mọi công cụ đó cần tham số `phien` bằng mã ở dòng "Mã phiên" đầu câu hỏi mới
+  nhất. Công cụ báo `phien_sai` thì gọi lại với đúng mã đó.
+- Bạn không có công cụ nào khác: không lệnh máy, không file, không web, không trí nhớ.
+- Công cụ báo `khong_co_cong_cu_nay` nghĩa là người hỏi không có quyền xem phần đó trên web: nói rõ như vậy.
+"""
+SYSTEM = model.SYSTEM + NOTE
+DOWN_ERRNO = {errno.ECONNREFUSED, errno.EHOSTUNREACH, errno.ENETUNREACH}
+DOWN_HTTP = {502, 503}
+SESSION_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
+STATUS_SECONDS = 5
+MAX_REPLY = 1 << 20
+
+Http = Callable[..., tuple[dict, dict]]
+
+
+class HermesDown(OSError):
+    """Không tới được Hermes web (container tắt, API chưa nghe): dùng bộ trả lời cũ."""
+
+
+def http_json(method: str, url: str, key: str, body: dict | None = None, *, timeout: float,
+              headers: dict[str, str] | None = None) -> tuple[dict, dict]:
+    """Một yêu cầu JSON tới Hermes → (thân, header chữ thường). Không tới được: `HermesDown`; quá giờ: `TimeoutError`."""
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+    request = urllib.request.Request(url, data=data, method=method, headers={
+        "Authorization": f"Bearer {key}", "Content-Type": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:   # noqa: S310 (URL do cấu hình đặt, chỉ http IP)
+            raw = response.read(MAX_REPLY + 1)
+            got = {name.lower(): value for name, value in response.headers.items()}
+    except urllib.error.HTTPError as error:
+        if error.code in DOWN_HTTP:
+            raise HermesDown(f"http_{error.code}") from None
+        raise
+    except urllib.error.URLError as error:
+        reason = error.reason
+        if isinstance(reason, TimeoutError):
+            raise TimeoutError("hermes") from None
+        if isinstance(reason, OSError) and reason.errno in DOWN_ERRNO:
+            raise HermesDown(type(reason).__name__) from None
+        raise
+    if len(raw) > MAX_REPLY:
+        raise ValueError("reply too large")
+    reply = json.loads(raw)
+    if not isinstance(reply, dict):
+        raise ValueError("reply shape")
+    return reply, got
+
+
+def _draft(reply: dict) -> str:
+    choices = reply.get("choices")
+    message = choices[0].get("message") if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+    content = message.get("content") if isinstance(message, dict) else None
+    return content if isinstance(content, str) else ""
+
+
+class HermesAnswerer:
+    def __init__(self, url: str, key: str, *, sessions: Sessions, budget: Budget, api: WebApi, model_name: str,
+                 link_base: str = "", clock: Callable[[], float] = time.time, docs_root=None, fallback=None,
+                 http: Http = http_json):
+        self.url = url.rstrip("/")
+        self.key = key
+        self.sessions = sessions
+        self.budget = budget
+        self.api = api
+        self.model = model_name
+        self.link_base = link_base
+        self.clock = clock
+        self.docs_root = docs_root
+        self.fallback = fallback
+        self.http = http
+
+    def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
+               link_base: str | None = None) -> model.Answer:
+        started = self.clock()
+        asker = dataclasses.replace(user, role=tools.web_role(self.api, user, started))
+        base = self.link_base if link_base is None else link_base
+        ctx = tools.Context(self.api, asker, now=started, link_base=base, docs_root=self.docs_root)
+        out = model.Answer("", "error", engine="hermes")
+        if not self.budget.allows(started):
+            out.text, out.outcome = model.OVER_BUDGET, "over_budget"
+            return out
+        ticket = self.sessions.open(ctx, question)
+        try:
+            return self._run(ticket, question, history, started, out)
+        except HermesDown:
+            if self.fallback is None or out.steps > 1:
+                out.text, out.outcome, out.problems = model.FAILED, "error", ["hermes_down"]
+                return out
+            self.sessions.close(ticket)
+            return self.fallback.answer(user, question, history, link_base=link_base)
+        finally:
+            held = self.sessions.close(ticket)
+            if held is not None:
+                out.tools = list(held.tools)
+
+    def _run(self, ticket: str, question: str, history, started: float, out: model.Answer) -> model.Answer:
+        first = f"Mã phiên: {ticket}\n\n{model.with_history(question, history, started)}"
+        messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": first}]
+        session_id: str | None = None
+        charged: dict[str, dict[str, int]] = {}
+        retried = False
+        for step in (1, 2):
+            out.steps = step
+            left = model.DEADLINE - (self.clock() - started)
+            if left <= 0:
+                out.text, out.outcome = model.TOO_SLOW, "too_slow"
+                return out
+            if step > 1 and not self.budget.allows(self.clock()):
+                out.text, out.outcome = model.OVER_BUDGET, "over_budget"
+                return out
+            headers = {"X-Hermes-Session-Id": session_id} if session_id else None
+            try:
+                reply, got = self.http("POST", f"{self.url}/v1/chat/completions", self.key,
+                                       {"model": "hermes-agent", "stream": False, "messages": messages},
+                                       timeout=max(left, model.MIN_CALL_SECONDS), headers=headers)
+            except (HermesDown, TimeoutError) as error:
+                if isinstance(error, HermesDown):
+                    raise
+                out.text, out.outcome = model.TOO_SLOW, "too_slow"
+                return out
+            except (OSError, ValueError) as error:
+                out.text, out.outcome, out.problems = model.FAILED, "error", [type(error).__name__]
+                return out
+            named = got.get("x-hermes-session-id")
+            session_id = named if isinstance(named, str) and SESSION_ID.fullmatch(named) else session_id
+            out.cost_nano_usd += self._charge(session_id, reply.get("usage"), charged)
+            held = self.sessions.get(ticket)
+            results = held.results if held is not None else []
+            draft = verify.strip_urls(_draft(reply)).strip()
+            text, problems = model.check_draft(draft, results)
+            if not problems or (retried and problems == ["chua_trich_so"]):
+                tail = model.footer(results, draft) if not problems else ""
+                out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text
+                out.footer, out.problems = tail, problems
+                return out
+            out.problems = problems
+            if retried or not session_id:
+                break
+            retried = True
+            messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": model.retry_note(problems)}]
+        out.text, out.outcome = model.NOT_SURE, "not_sure"
+        return out
+
+    def _charge(self, session_id: str | None, usage: object, charged: dict[str, dict[str, int]]) -> int:
+        """Tiền của lượt vừa rồi vào hạn mức chung. Token lấy từ phiên Hermes (cộng dồn) trừ phần đã tính; không đọc được thì tính
+        cả `prompt_tokens` theo giá đầu vào (cao nhất)."""
+        totals: dict[str, int] | None = None
+        if session_id:
+            try:
+                reply, _ = self.http("GET", f"{self.url}/api/sessions/{quote(session_id, safe='')}", self.key, timeout=STATUS_SECONDS)
+                row = reply.get("session")
+                if isinstance(row, dict):
+                    totals = {key: row.get(key) if isinstance(row.get(key), int) and row.get(key) > 0 else 0 for key in TOKENS}
+            except (OSError, ValueError):
+                totals = None
+        if totals is None:
+            usage = usage if isinstance(usage, dict) else {}
+            spent = {"input_tokens": usage.get("prompt_tokens"), "output_tokens": usage.get("completion_tokens")}
+        else:
+            seen = charged.setdefault(session_id or "", {})
+            delta = {key: max(totals[key] - seen.get(key, 0), 0) for key in TOKENS}
+            seen.update(totals)
+            spent = {"input_tokens": delta["input_tokens"], "output_tokens": delta["output_tokens"],
+                     "cache_read_input_tokens": delta["cache_read_tokens"],
+                     "cache_creation_input_tokens": delta["cache_write_tokens"],
+                     "cache_creation": {"ephemeral_1h_input_tokens": delta["cache_write_tokens"]}}
+        return self.budget.add(self.model, spent, self.clock())

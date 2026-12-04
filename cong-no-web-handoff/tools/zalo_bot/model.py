@@ -92,6 +92,7 @@ class Answer:
     problems: list[str] = field(default_factory=list)
     cost_nano_usd: int = 0
     steps: int = 0
+    engine: str = "bot"           # "hermes": Hermes web soạn (HERMES-WEB-01); nhật ký kênh web ghi `bo`
 
 
 def make_client():  # pragma: no cover - cần SDK và khóa thật, chỉ chạy trên hao
@@ -263,7 +264,7 @@ class Answerer:
                         continue
                     calls += 1
                     out.tools.append(block.name)
-                    result, error = self._run(ctx, block.name, block.input, results, calls, gate)
+                    result, error = run_tool(ctx, block.name, block.input, results, calls, gate)
                     if not error:
                         results.append(result)
                         gate.seen(block.name, result)
@@ -277,7 +278,7 @@ class Answerer:
                 return out
             draft = verify.strip_urls("".join(getattr(block, "text", "") for block in response.content
                                               if getattr(block, "type", None) == "text")).strip()
-            text, problems = self._check(draft, results)
+            text, problems = check_draft(draft, results)
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = footer(results, draft) if not problems else ""
                 out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text
@@ -289,42 +290,49 @@ class Answerer:
                 break
             retried = True
             messages.append({"role": "assistant", "content": response.content})
-            messages.append({"role": "user", "content": "Bộ kiểm số chặn bản nháp: " + "; ".join(problems)
-                             + ". Viết lại: mọi số tiền phải là chỗ trống {tN.truong_vnd} trỏ tới kết quả công cụ có thật; "
-                             "nhiều sổ thì mỗi số tiền đi cùng {tN.ten} của nó."})
+            messages.append({"role": "user", "content": retry_note(problems)})
         out.text, out.outcome = NOT_SURE, "not_sure"
         return out
 
-    def _run(self, ctx: tools.Context, name: str, args: object, results: list[dict], calls: int,
-             gate: BookGate | None = None) -> tuple[dict, bool]:
-        if calls > MAX_TOOL_CALLS:
-            return {"loi": "qua_so_lan_tra", "goi_y": "trả lời bằng kết quả đã có"}, True
-        if name == "tinh":
-            if not isinstance(args, dict):
-                return {"loi": "tham_so_sai"}, True
-            money, _numbers = verify.collect_values(results)
-            try:
-                return calc.calculate(args.get("phep"), args.get("so"), money), False
-            except calc.CalcError as error:
-                return {"loi": str(error)}, True
-        if gate is not None and gate.blocks(name, args):
-            return {"loi": "chua_chon_so", "goi_y": "nhiều sổ khớp tên: liệt kê tên và mã sổ để người hỏi chọn, chưa tra sổ nào"}, True
-        return tools.run(ctx, name, args)
 
-    @staticmethod
-    def _check(draft: str, results: list[dict]) -> tuple[str, list[str]]:
-        if not draft:
-            return "", ["empty_draft"]
+def retry_note(problems: list[str]) -> str:
+    """Lượt trả lại model khi bộ kiểm số chặn bản nháp (một lần)."""
+    return ("Bộ kiểm số chặn bản nháp: " + "; ".join(problems) + ". Viết lại: mọi số tiền phải là chỗ trống {tN.truong_vnd} trỏ tới "
+            "kết quả công cụ có thật; nhiều sổ thì mỗi số tiền đi cùng {tN.ten} của nó.")
+
+
+def run_tool(ctx: tools.Context, name: str, args: object, results: list[dict], calls: int,
+             gate: BookGate | None = None) -> tuple[dict, bool]:
+    """Một lần gọi công cụ của model: trần số lần, `tinh` chỉ với số đã có, `BookGate`, rồi công cụ của bot. Dùng chung cho vòng
+    model của bot và công cụ của Hermes web (HERMES-WEB-01)."""
+    if calls > MAX_TOOL_CALLS:
+        return {"loi": "qua_so_lan_tra", "goi_y": "trả lời bằng kết quả đã có"}, True
+    if name == "tinh":
+        if not isinstance(args, dict):
+            return {"loi": "tham_so_sai"}, True
+        money, _numbers = verify.collect_values(results)
         try:
-            text, spans = verify.fill(draft, results)
-        except verify.FillError as error:
-            return "", [f"cho_trong_sai {error}"]
-        problems = [f"{problem.code} «{problem.text}»" for problem in verify.check_text(text, spans, results)]
-        problems += mixed_books(draft, results)
-        if not problems and not verify.PLACEHOLDER.search(draft) and MONEY_WORDS.search(draft) \
-                and any(_has_money_field(result) for result in results):
-            problems.append("chua_trich_so")
-        return text, problems
+            return calc.calculate(args.get("phep"), args.get("so"), money), False
+        except calc.CalcError as error:
+            return {"loi": str(error)}, True
+    if gate is not None and gate.blocks(name, args):
+        return {"loi": "chua_chon_so", "goi_y": "nhiều sổ khớp tên: liệt kê tên và mã sổ để người hỏi chọn, chưa tra sổ nào"}, True
+    return tools.run(ctx, name, args)
+
+
+def check_draft(draft: str, results: list[dict]) -> tuple[str, list[str]]:
+    """Bản nháp của model → (chữ đã điền, danh sách lỗi). Lỗi rỗng là qua bộ kiểm số."""
+    if not draft:
+        return "", ["empty_draft"]
+    try:
+        text, spans = verify.fill(draft, results)
+    except verify.FillError as error:
+        return "", [f"cho_trong_sai {error}"]
+    problems = [f"{problem.code} «{problem.text}»" for problem in verify.check_text(text, spans, results)]
+    problems += mixed_books(draft, results)
+    if not problems and not verify.PLACEHOLDER.search(draft) and MONEY_WORDS.search(draft)             and any(_has_money_field(result) for result in results):
+        problems.append("chua_trich_so")
+    return text, problems
 
 
 def _has_money_field(node: object) -> bool:

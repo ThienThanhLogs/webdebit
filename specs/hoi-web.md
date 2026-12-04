@@ -2,6 +2,8 @@
 
 Trạng thái: **ĐÃ CHỐT hướng làm** 4/12/2026 ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md)): người dùng nói "Làm đi" sau đề xuất của Claude. Cách hiện, khuôn API và socket dưới đây là ĐỀ XUẤT của Claude. Bộ não, công cụ, bộ kiểm số, hạn mức là của [`specs/zalo-bot.md`](zalo-bot.md); spec này chỉ thêm kênh web. **ĐÃ BẬT trên `hao`** 4/12/2026 với Sonnet 5.5 ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md)).
 
+Từ 5/12/2026 bộ não có bộ trả lời thứ hai, Hermes web, cho login trong mục `hermes_web` ([`hermes-web.md`](hermes-web.md)); trang, API và socket dưới đây không đổi.
+
 ## Người dùng và luồng
 
 - **Ai:** từ 4/12/2026 mọi người được vào web ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md) mục 6; trước đó chỉ chủ sổ), mở web trên PC (1280×560 thấy được) hoặc điện thoại. Người vai trò người dùng hỏi được những gì trang của họ có; câu cần trang quản lý thì bot báo không có quyền.

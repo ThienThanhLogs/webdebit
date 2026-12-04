@@ -2882,6 +2882,59 @@ Bản cài compose: chép từ repo theo SHA đã merge, ví dụ từ PC `git a
 
 **Hoàn tác:** `docker compose ... down` (giữ volume); bật lại Hermes trên PC: `schtasks /Change /TN Hermes_Gateway /ENABLE` rồi chạy tác vụ. Gỡ hẳn: `ufw delete allow from 172.30.20.0/24 to any port 20128 proto tcp`; `systemctl disable --now v7-hermes-so.socket`, xóa hai unit, bỏ uid `v7hermes` khỏi drop-in API, `daemon-reload`, restart `v7-ledger-api`. Volume chỉ xóa khi người dùng muốn bỏ hẳn dữ liệu Hermes trên `hao`.
 
+## Hermes web (HERMES-WEB-01)
+
+Hermes thứ hai, dựng riêng cho webdebit, làm bộ trả lời của ô chat hỏi đáp cho login trong mục `hermes_web`. Quyết định: [`HERMES-WEB-01`](decisions/hermes-web-01.md), spec [`hermes-web.md`](../specs/hermes-web.md). Cài theo [`TU-LAM-01`](decisions/tu-lam-01.md), nhật ký trong `docs/deploys/`. Tách hẳn Hermes Telegram: bản cài, compose, volume, nhóm và khóa riêng.
+
+| Phần | Chạy ở đâu | Cập nhật |
+| --- | --- | --- |
+| Chọn bộ trả lời, phiên công cụ, kiểm số, hạn mức | bộ não `v7-zalo-bot` (`zalo_bot/hermes.py`, `hermes_tools.py`) | Theo `Deploy hao` (bộ não tự thoát khi `current` đổi) |
+| Socket công cụ `/run/v7-hermes-web/so.sock` | bộ não mở, thư mục `2750 v7zalobot:v7hermesweb` (tmpfiles) | Cùng bộ não |
+| Cổng ra và Hermes web | Docker compose `hermes-web` từ bản cài `/opt/webdebit-hermes-web` | Tay: `config.yaml`, `SOUL.md` chép vào volume mỗi lần container khởi động, nên đổi bot = chép bản cài mới rồi `up -d` |
+| Khóa | `/etc/webdebit-hermes-web/` (root 600): `hermes.env` (ANTHROPIC_API_KEY, API_SERVER_KEY), `brain.env` (URL và khóa cho bộ não), `compose.env` (gid nhóm socket) | Tay |
+
+Provision một lần (root), không in khóa:
+
+```bash
+groupadd --system v7hermesweb
+printf 'd /run/v7-hermes-web 2750 v7zalobot v7hermesweb -\n' > /etc/tmpfiles.d/v7-hermes-web.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/v7-hermes-web.conf
+install -d -m 700 /etc/webdebit-hermes-web
+umask 077
+key=$(openssl rand -hex 32)
+{ grep '^ANTHROPIC_API_KEY=' /etc/webdebit/zalo-bot.env; echo "API_SERVER_KEY=$key"; } > /etc/webdebit-hermes-web/hermes.env
+printf 'WEBDEBIT_ZALO_BOT_HERMES_URL=http://172.30.21.10:8642\nWEBDEBIT_ZALO_BOT_HERMES_KEY=%s\n' "$key" > /etc/webdebit-hermes-web/brain.env
+echo "HERMES_WEB_SO_GID=$(getent group v7hermesweb | cut -d: -f3)" > /etc/webdebit-hermes-web/compose.env
+```
+
+Trước khi cài, kiểm `172.30.21.0/24` chưa trùng mạng nào (`docker network inspect`, `ip route`); trùng thì đổi subnet và IP trong `compose.yaml` bằng PR, cùng URL trong `brain.env`. Mạng kín vẫn cho máy `hao` gọi vào container (Docker 29), không cần luật ufw: container không gọi ra cổng nào của `hao`.
+
+Drop-in bộ não `/etc/systemd/system/v7-zalo-bot.service.d/hermes-web.conf` (bộ não chạy mã cũ vẫn bỏ qua các biến này):
+
+```ini
+[Service]
+SupplementaryGroups=v7hermesweb
+ReadWritePaths=/run/v7-hermes-web
+EnvironmentFile=/etc/webdebit-hermes-web/brain.env
+```
+
+Ai được Hermes web trả lời: mục `hermes_web` trong `/etc/webdebit-zalo-bot/zalo-bot.json`, danh sách login hoặc `["*"]` (mọi người hỏi web). Sao lưu file trước khi sửa, giữ quyền 600; bộ não kiểm khuôn khi khởi động (`v7_zalo_bot.py --check` in "Hermes web: N login").
+
+```bash
+systemctl daemon-reload && systemctl restart v7-zalo-bot
+```
+
+Bản cài compose: `git archive <sha> scripts/hermes-web scripts/hermes-hao/so_bridge.py scripts/hermes-office/egress_proxy.py | ssh hao sudo tar -x -C /opt/webdebit-hermes-web` (thư mục `install -d -m 0755`, chủ root), rồi trong `/opt/webdebit-hermes-web/scripts/hermes-web`: `docker compose --env-file /etc/webdebit-hermes-web/compose.env up -d`. Gateway mất gần một phút mới nghe API; trong lúc đó câu hỏi rơi về bộ trả lời cũ (`web_hermes_down` trong `status.json`).
+
+**Kiểm sau khi chạy:**
+
+- `curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer <khóa trong brain.env>" http://172.30.21.10:8642/v1/models` → 200; không khóa → 401.
+- `docker exec hermes-web-hermes-1 tail /opt/data/logs/gateway.log`: `api_server connected`; `errors.log` không có `MCP server 'so' ... parking`. Hermes đã "đỗ" công cụ (socket vắng lâu hơn một phút, ví dụ cài container trước bộ não) thì `docker restart hermes-web-hermes-1`.
+- Hỏi một câu trên web bằng login trong `hermes_web`: nhật ký bộ não (`/srv/v7/zalo-bot/log/<tháng>.jsonl`) có `"bo": "hermes"`; login khác vẫn `"bo": "bot"`.
+- Trong container: nối thẳng ra Internet hỏng (mạng kín); CONNECT qua egress tới máy khác `api.anthropic.com` bị từ chối.
+
+**Hoàn tác:** bỏ mục `hermes_web` (hay để `[]`) rồi restart `v7-zalo-bot`: mọi câu về bộ trả lời cũ. Gỡ hẳn: `docker compose ... down -v`, xóa drop-in `hermes-web.conf`, `/etc/tmpfiles.d/v7-hermes-web.conf`, `/etc/webdebit-hermes-web`, nhóm `v7hermesweb`, `daemon-reload`, restart bộ não.
+
 ## Lưới an toàn (LUOI-AN-TOAN-01) — nâng DB và drop-in cho máy canh
 
 ĐÃ CHẠY trên `hao` 18/11/2026 ([nhật ký](deploys/2026-11-18-luoi-an-toan.md)).

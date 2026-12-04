@@ -1,0 +1,344 @@
+"""Hermes web (HERMES-WEB-01, specs/hermes-web.md): công cụ theo mã phiên, bộ trả lời Hermes với Hermes giả (kiểm số, gửi lại
+một lần, tiền vào hạn mức chung, dự phòng khi Hermes tắt), kênh web chọn Hermes theo login, cấu hình. Không cần Hermes, mạng hay
+model thật; khứ hồi MCP qua socket Unix thật chỉ chạy trên Linux."""
+
+import asyncio
+import http.server
+import json
+import os
+import re
+import socket
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import v7_office_mcp  # noqa: E402
+from test_zalo_bot_model import ADMIN, NOW, Opener  # noqa: E402
+from test_zalo_bot_web import FakeAnswerer, answered  # noqa: E402
+from zalo_bot import brain, budget, config, core, hermes, hermes_tools, model, tools, web, webapi  # noqa: E402
+
+USER = config.User("", "nv@example.com", "user")
+TOTALS = {"input_tokens": 1000, "output_tokens": 200, "cache_read_tokens": 0, "cache_write_tokens": 0}
+
+
+class LoginOpener(Opener):
+    """API giả ghi login của mỗi lời gọi (trừ đường dò vai trò)."""
+
+    def __init__(self):
+        super().__init__()
+        self.logins = []
+
+    def open(self, request, timeout=None):
+        if not request.full_url.endswith("/zalo-bot-role"):
+            self.logins.append(request.get_header("Tailscale-user-login"))
+        return super().open(request, timeout)
+
+
+def context(user=ADMIN, opener=None):
+    api = webapi.WebApi(opener=opener or Opener())
+    return tools.Context(api, user, now=NOW)
+
+
+class SessionTests(unittest.TestCase):
+    def setUp(self):
+        tools.reset_cache()
+        self.clock = [NOW]
+        self.sessions = hermes_tools.Sessions(clock=lambda: self.clock[0])
+
+    def call(self, ticket, name, **args):
+        return self.sessions.table()[name][2]({**args, "phien": ticket})
+
+    def test_every_tool_needs_the_ticket(self):
+        table = self.sessions.table()
+        self.assertEqual(set(table), {tool.name for tool in tools.TOOLS} | {"tinh"})
+        for _text, schema, _run in table.values():
+            self.assertIn("phien", schema["required"])
+            self.assertEqual(schema["properties"]["phien"]["type"], "string")
+
+    def test_wrong_old_or_closed_ticket_is_refused(self):
+        ticket = self.sessions.open(context(), "khách A nợ bao nhiêu")
+        for bad in ("0" * 16, "khong-phai-ma", None):
+            with self.assertRaises(v7_office_mcp.ToolError) as caught:
+                self.sessions.table()["tong_quan"][2]({"phien": bad} if bad else {})
+            self.assertEqual(json.loads(str(caught.exception))["loi"], "phien_sai")
+        self.clock[0] += hermes_tools.TTL + 1
+        with self.assertRaises(v7_office_mcp.ToolError):
+            self.call(ticket, "no_khach", khach_id=7)
+        fresh = self.sessions.open(context(), "hỏi")
+        self.sessions.close(fresh)
+        with self.assertRaises(v7_office_mcp.ToolError):
+            self.call(fresh, "no_khach", khach_id=7)
+
+    def test_tools_run_as_the_asker_and_number_results(self):
+        opener = LoginOpener()
+        ticket = self.sessions.open(context(USER, opener), "khách A nợ bao nhiêu")
+        first = self.call(ticket, "no_khach", khach_id=7)
+        second = self.call(ticket, "tinh", phep="cong", so=["350000000", "120500000"])
+        self.assertEqual((first["ma"], second["ma"]), ("t1", "t2"))
+        self.assertEqual(set(opener.logins), {USER.login})
+        with self.assertRaises(v7_office_mcp.ToolError) as caught:
+            self.call(ticket, "may_chay")          # công cụ quản lý: người vai trò user không gọi được
+        self.assertEqual(json.loads(str(caught.exception))["loi"], "khong_co_cong_cu_nay")
+        held = self.sessions.get(ticket)
+        self.assertEqual(held.tools, ["no_khach", "tinh", "may_chay"])
+        self.assertEqual(len(held.results), 2)
+
+    def test_call_cap_and_open_cap(self):
+        ticket = self.sessions.open(context(), "khách A nợ bao nhiêu")
+        for _ in range(model.MAX_TOOL_CALLS):
+            self.call(ticket, "no_khach", khach_id=7)
+        with self.assertRaises(v7_office_mcp.ToolError) as caught:
+            self.call(ticket, "no_khach", khach_id=7)
+        self.assertEqual(json.loads(str(caught.exception))["loi"], "qua_so_lan_tra")
+        for _ in range(hermes_tools.MAX_OPEN + 5):
+            self.sessions.open(context(), "hỏi")
+        self.assertEqual(len(self.sessions._open), hermes_tools.MAX_OPEN)
+
+
+class FakeHermes:
+    """Thay `hermes.http_json`: mỗi POST chạy các lần gọi công cụ định sẵn qua `Sessions` (như Hermes gọi MCP) rồi trả bản nháp;
+    GET phiên trả token cộng dồn định sẵn. Phần tử là Exception thì ném ra."""
+
+    def __init__(self, sessions, turns, totals=()):
+        self.sessions = sessions
+        self.turns = list(turns)
+        self.totals = list(totals)
+        self.requests = []
+        self.ticket = None
+
+    def __call__(self, method, url, key, body=None, *, timeout, headers=None):
+        self.requests.append({"method": method, "url": url, "key": key, "body": body, "headers": headers, "timeout": timeout})
+        if method == "GET":
+            item = self.totals.pop(0)
+            if isinstance(item, Exception):
+                raise item
+            return {"object": "hermes.session", "session": item}, {}
+        item = self.turns.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        found = re.search(r"Mã phiên: ([0-9a-f]{16})", body["messages"][-1]["content"])
+        self.ticket = found.group(1) if found else self.ticket
+        calls, draft = item
+        table = self.sessions.table()
+        for name, args in calls:
+            table[name][2]({**args, "phien": self.ticket})
+        return ({"choices": [{"message": {"role": "assistant", "content": draft}}], "usage": {"prompt_tokens": 1000, "completion_tokens": 200}},
+                {"x-hermes-session-id": "s1"})
+
+
+class AnswererTests(unittest.TestCase):
+    def setUp(self):
+        tools.reset_cache()
+        self.budget = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
+        self.sessions = hermes_tools.Sessions(clock=lambda: NOW)
+
+    def answer(self, turns, totals=(), fallback=None, user=ADMIN):
+        self.hermes = FakeHermes(self.sessions, turns, totals)
+        answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions, budget=self.budget,
+                                         api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5",
+                                         link_base="https://web.example", clock=lambda: NOW, fallback=fallback, http=self.hermes)
+        return answerer.answer(user, "khách A còn nợ bao nhiêu")
+
+    def test_tools_then_filled_answer_with_bot_lines(self):
+        out = self.answer([([("tim_khach", {"ten": "khach a"}), ("no_khach", {"khach_id": 7})], "Khách {t2.ten} còn nợ {t2.no_vnd}.")],
+                          [TOTALS])
+        self.assertEqual((out.outcome, out.engine), ("answered", "hermes"))
+        self.assertEqual(out.text, "Khách Khách A còn nợ 350.000.000 đ.\n\nSổ: Khách A (mã 7) · số hiện tại\n"
+                                   "Nguồn: Sổ khách · dữ liệu lúc 15:00 22/11\nMở: https://web.example/so-khach-v7-live.html?customer=7")
+        self.assertEqual(out.tools, ["tim_khach", "no_khach"])
+        post = self.hermes.requests[0]
+        self.assertEqual((post["url"], post["headers"]), ("http://172.30.21.10:8642/v1/chat/completions", None))
+        self.assertEqual(post["body"]["messages"][0], {"role": "system", "content": hermes.SYSTEM})
+        self.assertTrue(post["body"]["messages"][1]["content"].startswith(f"Mã phiên: {self.hermes.ticket}\n\nHôm nay: 2026-11-22"))
+        self.assertTrue(model.MIN_CALL_SECONDS <= post["timeout"] <= model.DEADLINE)
+        self.assertEqual(self.hermes.requests[1]["url"], "http://172.30.21.10:8642/api/sessions/s1")
+        self.assertEqual(out.cost_nano_usd, 1000 * 2000 + 200 * 10000)
+        self.assertEqual(self.budget.spent, out.cost_nano_usd)
+        self.assertEqual(self.sessions._open, {})
+
+    def test_typed_number_is_sent_back_once_in_the_same_hermes_session(self):
+        out = self.answer([([("no_khach", {"khach_id": 7})], "Khách nợ 351.000.000 đ."), ([], "Khách nợ {t1.no_vnd}.")],
+                          [TOTALS, {**TOTALS, "input_tokens": 1500, "output_tokens": 300}])
+        self.assertEqual(out.outcome, "answered")
+        self.assertTrue(out.text.startswith("Khách nợ 350.000.000 đ."))
+        again = self.hermes.requests[2]
+        self.assertEqual(again["headers"], {"X-Hermes-Session-Id": "s1"})
+        self.assertIn("Bộ kiểm số chặn bản nháp", again["body"]["messages"][-1]["content"])
+        self.assertEqual(out.cost_nano_usd, (1000 * 2000 + 200 * 10000) + (500 * 2000 + 100 * 10000))   # chỉ phần tăng
+
+    def test_wrong_twice_says_not_sure(self):
+        out = self.answer([([("no_khach", {"khach_id": 7})], "Nợ 1 tỷ."), ([], "Nợ {t1.khong_co_vnd}.")], [TOTALS, TOTALS])
+        self.assertEqual((out.outcome, out.text), ("not_sure", model.NOT_SURE))
+
+    def test_cache_writes_charged_at_hour_price_and_missing_totals_at_input_price(self):
+        out = self.answer([([], "Chưa tra được, bạn xem trên web nhé.")],
+                          [{"input_tokens": 100, "output_tokens": 10, "cache_read_tokens": 1000, "cache_write_tokens": 500}])
+        self.assertEqual(out.cost_nano_usd, 100 * 2000 + 10 * 10000 + 1000 * 100 + 500 * 4000)
+        out = self.answer([([], "Chưa tra được, bạn xem trên web nhé.")], [OSError("down")])
+        self.assertEqual(out.cost_nano_usd, 1000 * 2000 + 200 * 10000)
+
+    def test_over_budget_does_not_call_hermes(self):
+        self.budget.day, self.budget.spent = "2026-11-22", self.budget.cap
+        out = self.answer([])
+        self.assertEqual((out.outcome, self.hermes.requests, self.sessions._open), ("over_budget", [], {}))
+
+    def test_hermes_down_falls_back_to_the_bot(self):
+        fallback = FakeAnswerer(answered())
+        out = self.answer([hermes.HermesDown("ConnectionRefusedError")], fallback=fallback)
+        self.assertEqual((out.outcome, out.engine), ("answered", "bot"))
+        self.assertEqual(fallback.calls[0][:2], (ADMIN.login, "khách A còn nợ bao nhiêu"))
+        self.assertEqual(self.sessions._open, {})
+        out = self.answer([hermes.HermesDown("x")])
+        self.assertEqual((out.outcome, out.problems), ("error", ["hermes_down"]))
+
+    def test_slow_or_broken_hermes(self):
+        self.assertEqual(self.answer([TimeoutError()]).outcome, "too_slow")
+        out = self.answer([urllib.error.HTTPError("http://x", 401, "", {}, None)])
+        self.assertEqual((out.outcome, out.problems), ("error", ["HTTPError"]))
+        self.assertEqual(self.sessions._open, {})
+
+
+class WebChoiceTests(unittest.TestCase):
+    def setUp(self):
+        base = Path(tempfile.mkdtemp())
+        self.cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "s.sock", state_dir=base / "state",
+                                 release_link=base / "current", model="claude-sonnet-5-5")
+
+    def test_only_logins_in_hermes_web_go_to_hermes(self):
+        old, new = FakeAnswerer(answered()), FakeAnswerer(model.Answer("Hermes trả lời.", "answered", body="Hermes trả lời.",
+                                                                       engine="hermes"))
+        people = {ADMIN.login: config.User("", ADMIN.login, "admin"), USER.login: USER}
+        service = brain.Service(self.cfg, {}, core.Memory(), clock=lambda: NOW, answerer=old, web_users=people,
+                                hermes_answerer=new, hermes_logins=frozenset({ADMIN.login}))
+        for login in (ADMIN.login, USER.login):
+            asyncio.run(service.web.ask(web.Ask("0123456789abcdef", login, "khách A nợ bao nhiêu")))
+        self.assertEqual(([call[0] for call in new.calls], [call[0] for call in old.calls]), ([ADMIN.login], [USER.login]))
+        lines = [json.loads(line) for line in (self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([line["bo"] for line in lines], ["hermes", "bot"])
+        self.assertEqual(service.counters.snapshot(NOW), {"web_answered": 2, "web_hermes": 1})
+        everyone = brain.Service(self.cfg, {}, core.Memory(), answerer=old, hermes_answerer=new, hermes_logins=frozenset({"*"}))
+        self.assertIs(everyone.web_answerer(USER.login), new)
+        self.assertIs(brain.Service(self.cfg, {}, core.Memory(), answerer=old).web_answerer(ADMIN.login), old)
+
+
+class ConfigTests(unittest.TestCase):
+    def users_file(self, data):
+        path = Path(tempfile.mkdtemp()) / "u.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        if os.name == "posix":
+            path.chmod(0o600)
+        return path
+
+    def test_hermes_web_list(self):
+        self.assertEqual(config.load_hermes_logins(self.users_file({"users": []})), frozenset())
+        self.assertEqual(config.load_hermes_logins(self.users_file({"hermes_web": ["*", ADMIN.login]})), frozenset({"*", ADMIN.login}))
+        for bad in ("*", [""], ["khong-phai-login"], [5]):
+            with self.assertRaises(config.ConfigError):
+                config.load_hermes_logins(self.users_file({"hermes_web": bad}))
+
+    def test_hermes_url_and_key_go_together(self):
+        good = {"WEBDEBIT_ZALO_BOT_HERMES_URL": "http://172.30.21.10:8642", "WEBDEBIT_ZALO_BOT_HERMES_KEY": "k" * 32}
+        cfg = config.from_env(good)
+        self.assertEqual((cfg.hermes_url, cfg.hermes_socket), ("http://172.30.21.10:8642", Path(config.HERMES_SOCKET_FILE)))
+        self.assertNotIn("k" * 32, repr(cfg))
+        self.assertEqual(config.from_env({}).hermes_url, "")
+        for bad in ({"WEBDEBIT_ZALO_BOT_HERMES_URL": good["WEBDEBIT_ZALO_BOT_HERMES_URL"]},
+                    {**good, "WEBDEBIT_ZALO_BOT_HERMES_URL": "http://hermes:8642"},
+                    {**good, "WEBDEBIT_ZALO_BOT_HERMES_KEY": "ngan"}):
+            with self.assertRaises(config.ConfigError):
+                config.from_env(bad)
+
+    def test_no_hermes_without_url_or_bot_answerer(self):
+        self.assertIsNone(brain.make_hermes(config.from_env({}), object()))
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):  # noqa: N802 (tên của http.server)
+        code = 503 if self.path == "/ban" else 200
+        self.send_response(code)
+        self.send_header("X-Hermes-Session-Id", "s9")
+        self.end_headers()
+        self.wfile.write(json.dumps({"ok": self.headers["Authorization"] == "Bearer " + "k" * 32}).encode())
+
+    def log_message(self, *args):
+        pass
+
+
+class HttpTests(unittest.TestCase):
+    def test_reply_down_and_refused(self):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        try:
+            reply, got = hermes.http_json("POST", f"{url}/v1/chat/completions", "k" * 32, {"a": 1}, timeout=5)
+            self.assertEqual((reply, got["x-hermes-session-id"]), ({"ok": True}, "s9"))
+            with self.assertRaises(hermes.HermesDown):
+                hermes.http_json("POST", f"{url}/ban", "k" * 32, {}, timeout=5)
+        finally:
+            server.shutdown()
+            server.server_close()
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            closed = probe.getsockname()[1]
+        with self.assertRaises(hermes.HermesDown):
+            hermes.http_json("POST", f"http://127.0.0.1:{closed}/v1/chat/completions", "k" * 32, {}, timeout=5)
+
+
+@unittest.skipUnless(os.name == "posix", "socket Unix chỉ có trên Linux; hao chạy Linux")
+class SocketTests(unittest.TestCase):
+    def test_mcp_round_trip_through_the_brain_socket(self):
+        tools.reset_cache()
+        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        path = str(base / "so.sock")
+        sessions = hermes_tools.Sessions(clock=lambda: NOW)
+        ticket = sessions.open(context(), "khách A nợ bao nhiêu")
+
+        async def scenario():
+            server = await hermes_tools.ToolSocket(sessions).start(path)
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o660)
+            reader, writer = await asyncio.open_unix_connection(path)
+            replies = []
+            for message in ({"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+                            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "no_khach",
+                                                                                            "arguments": {"khach_id": 7, "phien": ticket}}}):
+                writer.write((json.dumps(message) + "\n").encode())
+                await writer.drain()
+                replies.append(json.loads(await reader.readline()))
+            # Hermes giữ kết nối mở: đóng socket không được chờ Hermes (bộ não tắt kịp khi đổi bản phát hành).
+            await asyncio.wait_for(server.close(), 5)
+            self.assertEqual(await reader.read(), b"")
+            return replies
+
+        listed, called = asyncio.run(scenario())
+        self.assertIn("no_khach", [tool["name"] for tool in listed["result"]["tools"]])
+        self.assertEqual(json.loads(called["result"]["content"][0]["text"])["ma"], "t1")
+
+    def test_brain_stops_while_hermes_holds_the_tool_socket(self):
+        base = Path(tempfile.mkdtemp(dir="/tmp"))
+        (base / "hw").mkdir()
+        cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "k.sock", state_dir=base / "state",
+                            release_link=base / "cur", hermes_socket=base / "hw" / "so.sock")
+        stand_in = type("StandIn", (), {"sessions": hermes_tools.Sessions()})()
+
+        async def scenario():
+            started: list[brain.Service] = []
+            task = asyncio.create_task(brain.serve(cfg, {}, ready=started.append, hermes_answerer=stand_in))
+            for _ in range(200):
+                if started:
+                    break
+                await asyncio.sleep(0.01)
+            _reader, _writer = await asyncio.open_unix_connection(str(cfg.hermes_socket))
+            started[0].stop.set()
+            return await asyncio.wait_for(task, 5)
+
+        self.assertEqual(asyncio.run(scenario()), 0)
+        self.assertFalse(cfg.hermes_socket.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

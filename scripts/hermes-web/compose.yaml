@@ -1,0 +1,82 @@
+# Hermes web của webdebit trên hao (HERMES-WEB-01, specs/hermes-web.md): bộ trả lời thứ hai của ô chat hỏi đáp, tách hẳn Hermes
+# Telegram của người dùng (HERMES-HAO-01). Container là bức tường: uid 10000 không quyền đặc biệt, ổ chỉ đọc, không docker socket, không
+# khóa SSH, mạng kín. Ra ngoài chỉ qua egress tới api.anthropic.com:443. Không có đường tới sổ ngoài socket công cụ của bộ não
+# (/run/v7-hermes-web/so.sock), và công cụ chỉ chạy với mã phiên của câu đang hỏi. Bộ não gọi API của Hermes ở IP cố định trong mạng kín.
+#
+# Chạy từ bản cài /opt/webdebit-hermes (runbook, mục Hermes web), biến trong /etc/webdebit-hermes-web/compose.env, khóa trong
+# /etc/webdebit-hermes-web/hermes.env:
+#   docker compose --env-file /etc/webdebit-hermes-web/compose.env -f /opt/webdebit-hermes/scripts/hermes-web/compose.yaml up -d
+name: hermes-web
+
+x-locked: &locked
+  # Cùng bản với Hermes Telegram (v0.23.6); đổi bản thì đổi digest có chủ đích rồi chạy lại phép kiểm ở runbook.
+  image: nousresearch/hermes-agent@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
+  user: "10000:10000"
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+
+services:
+  egress:
+    <<: *locked
+    pids_limit: 128
+    mem_limit: 128m
+    entrypoint: ["/opt/hermes/.venv/bin/python3", "/office/egress_proxy.py"]
+    environment:
+      # Chỉ đúng một máy; không bật chế độ công khai, không cổng chuyển thẳng.
+      EGRESS_ALLOW: "api.anthropic.com"
+    volumes:
+      - ../hermes-office/egress_proxy.py:/office/egress_proxy.py:ro
+    networks: [hermes-web-internal, hermes-web-out]
+    restart: unless-stopped
+
+  hermes:
+    <<: *locked
+    pids_limit: 256
+    mem_limit: 1g
+    entrypoint: ["/opt/hermes/.venv/bin/python3", "/office/hermes-web/boot.py"]
+    env_file: [/etc/webdebit-hermes-web/hermes.env]
+    environment:
+      HERMES_HOME: /opt/data
+      HOME: /opt/data/home
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      TZ: Asia/Ho_Chi_Minh
+      # API cho bộ não: nghe trong mạng kín, có khóa API_SERVER_KEY (file môi trường).
+      API_SERVER_HOST: 0.0.0.0
+      API_SERVER_PORT: "8642"
+      HTTPS_PROXY: http://egress:3128
+      HTTP_PROXY: http://egress:3128
+      https_proxy: http://egress:3128
+      http_proxy: http://egress:3128
+      NO_PROXY: 127.0.0.1,localhost,egress
+      no_proxy: 127.0.0.1,localhost,egress
+    # Nhóm của thư mục socket công cụ trên hao (2750 v7zalobot:v7hermesweb): chỉ container này và bộ não vào được.
+    group_add: ["${HERMES_WEB_SO_GID:?đặt HERMES_WEB_SO_GID}"]
+    volumes:
+      - hermes-web-home:/opt/data
+      - ./boot.py:/office/hermes-web/boot.py:ro
+      - ./config.yaml:/office/hermes-web/config.yaml:ro
+      - ./SOUL.md:/office/hermes-web/SOUL.md:ro
+      - ../hermes-hao/so_bridge.py:/office/so_bridge.py:ro
+      - /run/v7-hermes-web:/office/so:ro
+    networks:
+      hermes-web-internal:
+        ipv4_address: 172.30.21.10
+    depends_on: [egress]
+    restart: unless-stopped
+
+networks:
+  # Kín: không ra ngoài trực tiếp. Subnet và IP cố định để bộ não (WEBDEBIT_ZALO_BOT_HERMES_URL) gọi đúng địa chỉ.
+  hermes-web-internal:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.21.0/24
+          gateway: 172.30.21.1
+  hermes-web-out: {}
+
+volumes:
+  hermes-web-home: {}

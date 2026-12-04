@@ -1,0 +1,171 @@
+"""Công cụ sổ cho Hermes web (HERMES-WEB-01, specs/hermes-web.md): công cụ của bot chạy trong bộ não, theo mã phiên của từng câu.
+
+Hermes web là một tiến trình phục vụ mọi người hỏi, nên công cụ không thể mang một login cố định như Hermes Telegram
+(`v7_hermes_so.py`). Thay vào đó, mỗi câu hỏi bộ não mở một phiên (`Sessions.open`) mang login và vai trò của người hỏi câu đó, đưa
+mã phiên vào lượt người dùng gửi Hermes, và mọi công cụ đòi tham số `phien`. Mã sai, cũ hay đã đóng thì công cụ báo `phien_sai`,
+không tra gì. Hermes không khai được login: nó chỉ chọn công cụ và tham số.
+
+Mỗi lần gọi đi qua đúng đường của vòng model của bot (`model.run_tool`: trần 8 lần, `tinh` chỉ với số đã có, `BookGate`, công cụ
+quản lý chỉ cho vai trò admin). Kết quả có mã `tN` và được giữ trong phiên để bộ kiểm số của bộ não dùng khi Hermes viết xong.
+
+Container nối tới đây qua socket `/run/v7-hermes-web/so.sock` (cầu nối `scripts/hermes-hao/so_bridge.py`), mỗi dòng một thông điệp
+JSON-RPC của MCP (`v7_office_mcp.handle`). Không log tham số hay kết quả.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+import v7_office_mcp
+
+from . import model, tools
+
+SERVER = {"name": "webdebit-so-web", "version": "1"}
+TICKET = re.compile(r"^[0-9a-f]{16}$")
+TTL = 120                  # phiên tự hết sau 2 phút, kể cả khi bộ não quên đóng (câu chỉ được 90 giây)
+MAX_OPEN = 64              # trần RAM; mỗi người tối đa 3 câu chờ và hỏi từng câu một
+MAX_LINE = 1 << 20
+CLOSE_SECONDS = 2
+PHIEN = {"type": "string", "description": "Mã phiên ở dòng \"Mã phiên\" đầu câu hỏi đang trả lời (16 ký tự)."}
+WRONG = {"loi": "phien_sai", "goi_y": "dùng đúng mã phiên ở đầu câu hỏi mới nhất"}
+
+
+@dataclass
+class Session:
+    ctx: tools.Context
+    gate: model.BookGate
+    expires: float
+    results: list[dict] = field(default_factory=list)
+    tools: list[str] = field(default_factory=list)
+    calls: int = 0
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+def with_phien(schema: dict) -> dict:
+    """Khuôn tham số của một công cụ, thêm `phien` bắt buộc."""
+    return {**schema, "properties": {**schema.get("properties", {}), "phien": PHIEN},
+            "required": [*schema.get("required", []), "phien"]}
+
+
+class Sessions:
+    def __init__(self, clock: Callable[[], float] = time.time):
+        self.clock = clock
+        self._open: dict[str, Session] = {}
+        self._lock = threading.Lock()
+
+    def open(self, ctx: tools.Context, question: str) -> str:
+        """Phiên mới cho một câu hỏi, mang login và vai trò trong `ctx`. Trả mã phiên."""
+        now = self.clock()
+        ticket = secrets.token_hex(8)
+        with self._lock:
+            for old in [key for key, held in self._open.items() if held.expires <= now]:
+                del self._open[old]
+            while len(self._open) >= MAX_OPEN:
+                del self._open[min(self._open, key=lambda key: self._open[key].expires)]
+            self._open[ticket] = Session(ctx, model.BookGate(question), now + TTL)
+        return ticket
+
+    def get(self, ticket: object) -> Session | None:
+        if not isinstance(ticket, str) or not TICKET.fullmatch(ticket):
+            return None
+        with self._lock:
+            held = self._open.get(ticket)
+        return held if held is not None and held.expires > self.clock() else None
+
+    def close(self, ticket: str) -> Session | None:
+        with self._lock:
+            return self._open.pop(ticket, None)
+
+    def call(self, name: str, args: dict[str, Any]) -> dict:
+        """Một lần Hermes gọi công cụ `name`. Lỗi trả về model đọc (`ToolError` mang JSON mã lỗi)."""
+        args = dict(args)
+        session = self.get(args.pop("phien", None))
+        if session is None:
+            raise v7_office_mcp.ToolError(json.dumps(WRONG, ensure_ascii=False))
+        with session.lock:
+            session.calls += 1
+            session.tools.append(name)
+            result, error = model.run_tool(session.ctx, name, args, session.results, session.calls, session.gate)
+            if error:
+                raise v7_office_mcp.ToolError(json.dumps(result, ensure_ascii=False))
+            session.results.append(result)
+            session.gate.seen(name, result)
+            return {"ma": f"t{len(session.results)}", **result}
+
+    def table(self) -> v7_office_mcp.Table:
+        """Mọi công cụ của bot và `tinh`. Công cụ quản lý vẫn liệt kê vì một Hermes phục vụ mọi người; người vai trò user gọi thì
+        `tools.run` trả `khong_co_cong_cu_nay`."""
+        definitions = [tool.schema() for tool in tools.TOOLS] + [model.CALC_TOOL]
+
+        def make(name: str) -> Callable[[dict[str, Any]], Any]:
+            return lambda args: self.call(name, args)
+
+        return {item["name"]: (item["description"], with_phien(item["input_schema"]), make(item["name"])) for item in definitions}
+
+
+def _parse(line: bytes) -> dict | None:
+    try:
+        message = json.loads(line)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return message if isinstance(message, dict) else None
+
+
+class ToolSocket:
+    """Socket MCP cho container Hermes web. Mỗi kết nối là một phiên MCP mà Hermes giữ mở lâu dài; mỗi lượt chạy ở luồng riêng vì
+    công cụ gọi API. `close` đóng cả các kết nối đang mở, không thì bộ não chờ Hermes mãi khi tắt."""
+
+    def __init__(self, sessions: Sessions):
+        self.table = sessions.table()
+        self.writers: set[asyncio.StreamWriter] = set()
+        self.server: asyncio.AbstractServer | None = None
+
+    async def start(self, path: str) -> ToolSocket:
+        self.server = await asyncio.start_unix_server(self.handle, path=path, limit=MAX_LINE)
+        os.chmod(path, 0o660)
+        return self
+
+    async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        self.writers.add(writer)
+        try:
+            while line := await reader.readline():
+                if not line.strip():
+                    continue
+                message = _parse(line)
+                if message is None:
+                    reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON hỏng"}}
+                else:
+                    reply = await asyncio.to_thread(v7_office_mcp.handle, message, self.table, SERVER)
+                if reply is not None:
+                    writer.write((json.dumps(reply, ensure_ascii=False) + "\n").encode("utf-8"))
+                    await writer.drain()
+        except (ConnectionError, OSError, ValueError, asyncio.LimitOverrunError):
+            pass
+        finally:
+            self.writers.discard(writer)
+            writer.close()
+            with contextlib.suppress(ConnectionError, OSError):
+                await writer.wait_closed()
+
+    async def close(self) -> None:
+        """Đóng socket và mọi kết nối. Kết nối vừa nhận mà luồng xử lý chưa chạy thì chưa nằm trong `writers`: Python 3.13+ đóng
+        được bằng `close_clients`, bản cũ hơn thì chờ có hạn rồi thôi (bộ não đang thoát)."""
+        if self.server is None:
+            return
+        self.server.close()
+        if hasattr(self.server, "close_clients"):
+            self.server.close_clients()
+        for writer in list(self.writers):
+            writer.close()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(self.server.wait_closed(), CLOSE_SECONDS)
