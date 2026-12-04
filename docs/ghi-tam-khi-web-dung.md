@@ -41,6 +41,12 @@ chép vào file. File này không phải sổ: không ai đọc số nợ từ �
 | Ghi chú | ví dụ "chưa rõ đã vào sổ chưa", "khoảng mất" (mục 5) |
 | Đã nhập web | điền khi nhập xong: giờ, người nhập; hoặc "đã có sẵn" |
 
+**File đã lập 4/12/2026** (Claude, trong Drive của chủ dự án, chưa chia sẻ cho ai; link ngoài repo), cài vùng Việt Nam và giờ
+VN nên ngày gõ dạng ngày/tháng/năm. Tab SỔ TẠM có các cột trên, Giờ ghi/Người ghi và Hình thức/Tham chiếu tách thành cột
+riêng; Việc và Hình thức có ô chọn; gõ sai kiểu ở Ngày, Số tiền thì cảnh báo, không chặn; dòng đã điền Đã nhập web tự mờ đi.
+Tab CÁCH GHI chép mục 1, bảng cột và phần người nhập của mục 4 để người nhập đọc ngay trong file: sửa các phần đó ở trang
+này thì sửa cả tab CÁCH GHI.
+
 ## 3. Chủ sổ và người trông máy: trong lúc dừng
 
 1. Biết tin từ người nhập, hoặc từ email DOWN của check **nhịp sống** (tới khoảng một giờ sau khi `hao` tắt,
@@ -109,5 +115,6 @@ Người dùng chốt 4/12/2026 ([`GHI-TAM-01`](decisions/ghi-tam-01.md)):
 4. **Diễn tập một lần:** tắt API ngoài giờ cao điểm khoảng 15 phút, báo trước; người nhập ghi vài việc thật vào sổ tạm rồi
    nhập lại; Claude đếm Lịch sử. Máy canh sẽ gửi email nhóm tiền: là đúng.
 
-Còn mở: lập file sổ tạm; chọn nhóm chat và ghim link; in hoặc ghim mục 1–2 cho người nhập (lúc web dừng họ không mở trang
-này); ngày giờ diễn tập, hỏi người dùng trước khi tắt API. E2 đạt khi diễn tập xong.
+File sổ tạm đã lập 4/12/2026 (mục 2). Còn mở: chia sẻ quyền sửa cho người nhập; chọn nhóm chat và ghim link (tab CÁCH GHI
+thay cho bản in mục 1–2: lúc web dừng người nhập không mở trang này); ngày giờ diễn tập, hỏi người dùng trước khi tắt API.
+E2 đạt khi diễn tập xong.

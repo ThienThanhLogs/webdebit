@@ -107,11 +107,14 @@ class Service:
             self._spawn(self.answer(user, event))
         return outcome.commands
 
-    def write_log(self, record: dict, now: float) -> None:
+    def write_log(self, record: dict, now: float) -> bool:
+        """Một dòng nhật ký hỏi đáp; ghi không được thì đặt lỗi cho nhịp tim và trả False."""
         try:
             self.logbook.write(record, now)
         except OSError:
             self.error = "log_write_failed"
+            return False
+        return True
 
     async def send(self, commands: list[bytes]) -> None:
         """Gửi lệnh qua kết nối kênh hiện tại; kênh đang đứt thì câu trả lời mất (đếm `reply_lost`), người dùng hỏi lại."""

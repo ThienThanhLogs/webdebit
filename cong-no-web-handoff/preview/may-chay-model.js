@@ -217,8 +217,10 @@ const MayChayModel = (() => {
     return parts.join(' ');
   }
 
-  // `table` (BANG-GIA-06): máy điền giá theo bảng giá của sổ, không theo Sheet.
-  const WROTE_AUTO = { price: ['Ghi giá', 'chuyến'], ps: ['Tách phụ phí', 'chuyến'], trip: ['Thêm chuyến', 'chuyến'], event_date: ['Điền ngày', 'chuyến'], table: ['Điền giá theo bảng', 'chuyến'] };
+  // `table` (BANG-GIA-06): máy điền giá theo bảng giá của sổ, không theo Sheet. `container` (MAY-SUA-CONT-01): booking sửa số cont;
+  // `removed` (MAY-XOA-CHUYEN-01): booking xóa dòng.
+  const WROTE_AUTO = { price: ['Ghi giá', 'chuyến'], ps: ['Tách phụ phí', 'chuyến'], trip: ['Thêm chuyến', 'chuyến'], event_date: ['Điền ngày', 'chuyến'], table: ['Điền giá theo bảng', 'chuyến'],
+    container: ['Sửa số container', 'chuyến'], removed: ['Xóa chuyến booking đã bỏ', 'chuyến'] };
   function autoCards(entries) {
     const groups = new Map();
     for (const entry of entries) {

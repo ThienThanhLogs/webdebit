@@ -195,6 +195,7 @@ Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md):
 | `hua_tra` | khách X hứa trả khi nào, đã báo chuyển chưa | `/api/v7/marks`, bỏ chữ ghi chú tự do | user |
 | `bao_cao_thang` | tháng N có bao nhiêu chuyến theo booking, Sheet, web; thiếu gì | `/api/v7/report/month`, `/api/v7/report/month/missing` | user |
 | `lan_cuoi_noi_chuyen` | lần cuối nói chuyện với khách X | `/api/v7/zalo/conversations`, chỉ giờ và số tin, bỏ chữ tin | user |
+| `tim_container` | cont X của khách nào, đã tính tiền chưa, chuyến ngày nào (gõ đủ số hoặc vài số cuối, 4–20 ký tự) | `/api/v7/containers/find` ([`TIM-CONT-01`](../docs/decisions/tim-cont-01.md), mọi sổ, tối đa 30 dòng); 10 dòng đầu, mỗi sổ (tối đa 5 sổ) đọc `/api/v7/ledger` một lượt để biết đã tính tiền, chưa có giá hay chờ kiểm. Không gửi số cont của sổ (Q5): chỉ chuỗi người hỏi gõ và cờ khớp đủ số. Thêm 4/12/2026 | user |
 | `doi_soat` | web có khớp Sheet không, khách nào lệch, vì sao | `/api/v7/inbox` (khối đối soát), `/api/v7/sheet/doi-chieu` | admin; riêng trạng thái khớp, lệch, cũ đi kèm mọi câu trả lời có số |
 | `viec_da_lam` | hôm qua máy và người đã ghi gì | `/api/v7/activity` | admin |
 | `may_chay` | máy có chạy không, lần đối soát cuối, kiểm booking | `/api/v7/machine/now`, `/api/v7/machine/booking` | admin |
@@ -212,7 +213,7 @@ Không làm công cụ cho:
 
 Chỗ thiếu đã biết:
 
-- **Tìm chuyến theo container trong mọi sổ** chưa có endpoint gọn. PR-2 chỉ tìm trong sổ đã biết; tìm toàn bộ cần endpoint mới (CÒN MỞ).
+- **Tìm chuyến theo container trong mọi sổ:** từ 4/12/2026 có `tim_container`, dùng hàm tìm của ô Tìm khách. Dòng chuyến sổ gốc (có trong bản mốc lúc chuyển sổ) chỉ báo là sổ gốc, chưa kèm tiền: tiền của dòng đó xem trên Sổ khách.
 - `/api/v7/inbox` có thể khởi động lượt tính lại của máy (lượt này vẫn chạy mỗi phút). Bot giữ kết quả 60 giây và gọi tối đa một lần mỗi câu hỏi.
 - **Khách khớp Sheet mà sổ đổi sau lần đối soát:** `/inbox` chỉ trả danh sách mã khách khớp, không kèm tổng lúc khớp, nên bot chưa biết sổ đã đổi sau giờ đối soát. Hai cách (CÒN MỞ): so giờ thao tác cuối trong lịch sử sổ với giờ đối soát, hoặc API trả thêm tổng lúc khớp.
 - **Số theo mặt hàng của Tổng quan** tính trong JS của trang (gộp mặt hàng dưới 1% vào "Khác", tách sầu riêng cảng/bộ); `by_commodity` của máy chủ không gộp như vậy. Công cụ `tong_quan` chưa trả số theo mặt hàng cho tới khi có bản Python cùng test so với model JS.
@@ -270,14 +271,14 @@ Chỗ thiếu đã biết:
   - độ trễ, số token, chi phí ước tính.
 
   Giữ 90 ngày. Không vào repo vì có tên khách và số tiền.
-- **Báo sai:** người dùng nhắn "sai" ngay sau câu trả lời thì lượt đó được đánh dấu để xem lại.
+- **Báo sai:** người dùng nhắn "sai" ngay sau câu trả lời thì lượt đó được đánh dấu để xem lại. Kênh web làm từ 4/12/2026 ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md) mục 7): nút "Báo sai" dưới mỗi câu đã trả lời, bộ não ghi một dòng `outcome: "flagged"` cùng `ref` của lượt trả lời, đếm `web_flagged`. Kênh Zalo (nhắn "sai") chưa làm.
 - **Bộ câu hỏi mẫu** trong repo:
   - mẫu câu có chỗ trống (`{khach}`, `{thang}`), kèm hàm tính đáp án bằng cách gọi thẳng API;
   - điền khách thật lúc chạy trên `hao`, kết quả chỉ ở `hao`;
   - chạy đủ bộ khi đổi model, lời dặn hoặc công cụ, và trước khi mở cho người khác. Không chạy theo lịch vì mỗi lần tốn tiền model; Claude báo ước tính chi phí trước, người dùng đồng ý mới chạy;
   - chấm mỗi câu (PR-3c): `dung` có đủ đáp án; `thieu` trả lời mà không có đáp án; `sai_so` có số tiền khác đáp án; `khong_tra_loi` chưa chắc, lỗi, từ chối hay hết hạn mức. API không tính được đáp án lúc dựng câu thì câu đó bị bỏ qua;
   - lệnh `v7_zalo_bot_eval.py [--limit N] [--model M] [--cap-usd K] [--yes]`: không có `--yes` thì chỉ in số câu và ước tính chi phí, không gọi model; kết quả quyền 0600 ở `/srv/v7/zalo-bot/eval/`, có tên khách nên không rời `hao`; trần riêng cho lần chạy (mặc định 15 USD).
-- **Tự kiểm công cụ mỗi ngày, không gọi model:** 6:30 giờ VN, bộ não chạy từng công cụ trên API thật với một khách mẫu đang nợ, bằng login admin đầu tiên trong danh sách. Kết quả ("công_cụ:mã_lỗi") nằm trong `status.json`; còn công cụ lỗi trong 26 giờ thì máy canh báo email. Bỏ `lan_cuoi_noi_chuyen` (thiếu bản xuất chat thì API trả 503 mà không phải lỗi) và danh sách chuyến thiếu (chậm).
+- **Tự kiểm công cụ mỗi ngày, không gọi model:** 6:30 giờ VN, bộ não chạy từng công cụ trên API thật với một khách mẫu đang nợ, bằng login admin đầu tiên trong danh sách. Kết quả ("công_cụ:mã_lỗi") nằm trong `status.json`; còn công cụ lỗi trong 26 giờ thì máy canh báo email. `tim_container` tra một số cont không có thật, chỉ để biết API còn trả đúng khuôn. Bỏ `lan_cuoi_noi_chuyen` (thiếu bản xuất chat thì API trả 503 mà không phải lỗi) và danh sách chuyến thiếu (chậm).
 - **Nhịp tim:** bộ não ghi `/srv/v7/zalo-bot/status.json` mỗi phút, gồm trạng thái kênh do kênh tự báo (đang nhận tin, cần quét QR, bị đá, mất kết nối) và bộ đếm trong ngày; chỉ mã, số và giờ. Bộ não im quá 15 phút, hay (khi cờ trả lời bật) kênh không nhận tin quá 15 phút trong 7:00–20:00, thì máy canh báo email. Nhóm "Bot Zalo" ở tab Máy chạy đọc chung file này (PR-1b).
 
 ### Chạy ở đâu
@@ -415,6 +416,8 @@ Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt the
   > **Không gửi:** chữ tin chat, ảnh chuyển khoản, số tài khoản, ghi chú và lý do gõ tay, email đăng nhập, tên người thao tác, **tên tài xế, biển số xe, số container, số booking, nơi đi/nơi đến của chuyến**. Muốn bot trả lời được "chuyến container … của khách nào" hay "tài xế … còn ứng bao nhiêu" thì phải thêm dòng tương ứng vào danh sách; hiện bot chỉ nói được theo mã (tài xế mã 3, xe mã 4).
 
   Đề xuất của Claude: đồng ý dòng 1–7, giữ nguyên phần "không gửi"; xét lại số container sau một tuần dùng thử nếu thiếu.
+
+  Từ 4/12/2026 bot trả lời được "cont … của khách nào" (`tim_container`) mà vẫn giữ phần "không gửi": kết quả chỉ có chuỗi người hỏi gõ và cờ khớp đủ số, không có số cont trong sổ.
 - **Q6, nhật ký hỏi đáp:** ĐÃ CHỐT. Giữ 90 ngày trên `hao`.
 - **Q7, truy vấn tự do (tầng C):** ĐÃ CHỐT. Chỉ làm sau khi tầng A và B đạt số đo; cần migration nên có spec con.
 - **Q8, phạm vi trả lời:** ĐÃ CHỐT. Chỉ chat riêng. Không trả lời trong nhóm có khách, kể cả khi mở rộng; nick phụ không vào nhóm khách.

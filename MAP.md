@@ -8,13 +8,14 @@ Cập nhật file này mỗi khi cấu trúc hoặc thành phần Harness thay �
 | `SPEC.md`, `PLAN.md` | Mục tiêu/tiêu chí nghiệm thu và kế hoạch hiện tại |
 | `contexte/` | Bối cảnh dự án và con trỏ tới quyết định còn hiệu lực theo từng mảng (không chép nội dung quyết định). Đọc theo nhiệm vụ |
 | `livrables/` | Chỗ đặt sản phẩm bàn giao đã loại dữ liệu nhạy cảm |
-| `.claude/settings.json` | Quyền: cho phép lệnh kiểm, commit/push/mở và merge PR (Claude tự merge từ 28/10/2026), hỏi trước psql/xóa file (ssh không hỏi từ 30/10/2026, lệnh có psql vẫn hỏi), cấm force push và đọc secrets |
+| `.claude/settings.json` | Quyền: cho phép lệnh kiểm, commit/push/mở và merge PR (Claude tự merge từ 28/10/2026), hỏi trước psql/xóa file (ssh không hỏi từ 30/10/2026, lệnh có psql vẫn hỏi), cấm force push, đọc secrets và sửa tay ba file sinh (`so-khach-v7-pack.js`/`.css`, `v7_schema_current.pgsql`) |
 | `.claude/agents/` | `planner.md` (chỉ đọc), `implementer.md` (sửa theo phạm vi), `reviewer.md` (review, không sửa) |
 | `.claude/skills/kiem-tra-truoc-pr/` | Quy trình kiểm trước khi mở PR |
 | `.claude/skills/thiet-ke-ux/` | Quy trình thiết kế, sửa, review giao diện: bài toán → cấu trúc → thị giác → trạng thái → kiểm bản render; `reference/` có danh sách chống giao diện "AI" và nền tảng học thuật UX/UI kèm nguồn |
 | `scripts/check-css-tokens.js` | Bước `lint:tok`: màu viết thẳng, cỡ chữ ngoài thang, bo góc tự đặt, viền một bên trong CSS giao diện không vượt mức trần từng file (`scripts/css-tokens-baseline.json`, chỉ được hạ bằng `--update`) |
 | `.claude/skills/go-loi-co-he-thong/` | Gỡ lỗi: nguyên nhân gốc → so mẫu → giả thuyết → test đỏ rồi sửa; bẫy môi trường đã biết (phỏng theo obra/superpowers, MIT) |
 | `.claude/skills/kiem-chung-truoc-khi-bao-xong/` | Cổng bằng chứng trước mỗi câu báo xong/xanh/đã triển khai (phỏng theo obra/superpowers, MIT) |
+| `.claude/skills/bang-viec-cho-sep/` | Gõ thẻ màn Theo dõi việc ([`THEO-DOI-01`](docs/decisions/theo-doi-01.md)): thêm việc, gắn PR, chờ chọn, dừng, ảnh Trước/Sau và bản bấm thử; tách khỏi `CLAUDE.md` 4/12/2026 để chỉ nạp khi cần |
 | `scripts/check-secrets.js` | Quét secrets và dữ liệu thật trong tài liệu (số tiền nhóm chấm từ 7 chữ số, số container; stdlib Node) trên diff đã stage hoặc toàn bộ file đã theo dõi; `npm run check` chạy bản `--all` |
 | `scripts/hermes-office/` | Quản lý Hermes của tab Máy chạy (`MAY-CHAY-01`): cấu hình container khóa, cổng ra danh sách trắng, script kiểm cách ly, dữ liệu mẫu |
 | `scripts/deploy/` | `hao-release.sh` (lệnh bắt buộc của khóa deploy trên `hao`: nhận gói, đổi symlink, kiểm sống, tự quay lại) và `release-paths.txt` (danh sách file được vào gói release; `cong-no-web-handoff/tests/test_release_paths.py` kiểm đủ module mà unit trên `hao` nạp) |

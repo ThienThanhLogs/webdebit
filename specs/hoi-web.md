@@ -10,7 +10,7 @@ Trạng thái: **ĐÃ CHỐT hướng làm** 4/12/2026 ([`HOI-WEB-01`](../docs/d
   1. Góc phải dưới có nút "Hỏi đáp". Bấm thì mở khung chat; ô gõ đã có con trỏ.
   2. Khung trống có ba câu mẫu bấm được và một dòng: máy chỉ đọc, số lấy từ web, có nguồn ở cuối câu.
   3. Gõ câu, Enter gửi (Shift+Enter xuống dòng). Câu hỏi hiện bên phải, bên dưới là "Đang tra… N giây".
-  4. Câu trả lời hiện bên trái: chữ trả lời, các dòng Sổ, Nguồn, Lưu ý chữ nhỏ hơn, nút "Mở trang" nếu kết quả có trang.
+  4. Câu trả lời hiện bên trái: chữ trả lời, các dòng Sổ, Nguồn, Lưu ý chữ nhỏ hơn, nút "Mở trang" nếu kết quả có trang, và nút "Báo sai" nhẹ hơn ở cuối hàng (chỉ câu đã trả lời; mục 7 của HOI-WEB-01). Bấm thì đổi thành "Đã báo", không bấm lại được; chưa báo được thì một dòng đỏ nhỏ bên dưới, bấm lại được.
   5. Hỏi tiếp được ("khách đó tháng trước"): bộ não nhớ 10 lượt trong 2 giờ, theo login. Nút "Câu mới" xóa ngữ cảnh.
   6. Chuyển trang khác: khung giữ nguyên lịch sử trong tab, câu đang tra vẫn được trả lời. Đóng tab là hết.
 - **Bị chặn:** không trong danh sách hỏi, bộ não chưa chạy hay chưa có model: không có nút. Đang tra 3 câu: nhờ đợi. Hết hạn mức ngày, tra lâu, lỗi: câu cố định của bộ não. Mất mạng: dòng báo kèm nút Thử lại.
@@ -35,8 +35,9 @@ Trên mọi trang V7 (năm trang làm sổ và các trang quản trị), ngườ
 | `GET /api/v7/hoi` | `{"bat": true\|false}`: login này có được hỏi không. API giữ kết quả 60 giây mỗi login; không nối được bộ não là `false`. |
 | `POST /api/v7/hoi` `{"cau_hoi": "…"}` | `{"ma": "<16 ký tự hex>"}` ngay, bộ não tra ở luồng nền. Lỗi: 400 `HOI_SAI` (thân sai, câu trống hay quá 1000 ký tự), 429 `HOI_DANG_TRA` (đã 3 câu đang chờ), 503 `HOI_QUA_TAI` (quá 20 câu chờ trên cả máy). |
 | `GET /api/v7/hoi/tra-loi?ma=…` | Chờ tối đa 15 giây: `{"xong": false}` hoặc `{"xong": true, "ket_qua": "answered\|not_sure\|…", "tra_loi": "…", "ghi_chu": ["…"], "mo": "/trang.html?…"\|null}`. Mã lạ, của login khác hay quá 10 phút: 404 `HOI_KHONG_CO`. Đã trả `xong` thì mã bị bỏ. |
+| `POST /api/v7/hoi/bao-sai` `{"ma": "…"}` | `{"da_bao": true}`. Chỉ mã của câu `answered` mà chính login này đã nhận, trong một ngày (API giữ tối đa 500 mã trong RAM; khởi động lại là mất). Lỗi: 400 `HOI_SAI` (thân sai), 404 `HOI_KHONG_CO` (mã lạ, của login khác, câu chưa trả lời hay không phải `answered`, quá hạn), 503 `HOI_BAO_SAI_LOI` (bộ não không nhận; bấm lại được). Đã báo rồi thì trả `da_bao` ngay, không gửi bộ não lần hai. |
 
-POST không bỏ dấu đọc, không đánh thức hộp ngoại lệ hay luồng tính sẵn (như presence): câu hỏi không ghi gì vào sổ.
+Hai POST không bỏ dấu đọc, không đánh thức hộp ngoại lệ hay luồng tính sẵn (như presence): câu hỏi không ghi gì vào sổ.
 
 ### API ↔ bộ não
 
@@ -47,7 +48,11 @@ API → bộ não  {"v":1,"type":"web_ping","login":"<login>"}
 bộ não → API  {"v":1,"type":"web_pong","bat":true}
 API → bộ não  {"v":1,"type":"web_ask","ref":"<mã>","login":"<login>","text":"…"}
 bộ não → API  {"v":1,"type":"web_answer","ref":"<mã>","outcome":"answered","text":"…","notes":["…"],"link":"/…"|null}
+API → bộ não  {"v":1,"type":"web_flag","ref":"<mã>","login":"<login>"}
+bộ não → API  {"v":1,"type":"web_flagged","ref":"<mã>","ok":true|false}
 ```
+
+- `web_flag` (nút "Báo sai"): bộ não ghi nhật ký một dòng `{"kenh":"web","login":…,"ref":…,"outcome":"flagged"}` (cùng `ref` với dòng trả lời, để người xem lại tìm được câu hỏi và câu trả lời), đếm `web_flagged`. Login ngoài danh sách hỏi web hay ghi nhật ký lỗi thì `ok: false`. Không cần cờ trả lời hay model.
 
 - Thư mục `/run/v7-zalo-web` mang nhóm `v7zaloweb`, bit setgid, quyền 2750; socket 0660. API (`v7app`) vào nhóm này bằng drop-in; kênh Zalo `v7zalokenh` không vào. Ai nối được socket là khai được login, nên chỉ API được nối.
 - `bat` = bộ não bật (`WEBDEBIT_ZALO_BOT=1`), có model, và login nằm trong danh sách hỏi web.
@@ -71,6 +76,7 @@ bộ não → API  {"v":1,"type":"web_answer","ref":"<mã>","outcome":"answered"
 - [ ] Unit Python: khuôn dòng web, danh sách hỏi web, bộ não trả `web_pong`/`web_answer` (model giả), tách dòng `Mở:`, giới hạn 3 câu, người ngoài danh sách nhận `off`; API: kiểm thân, mã theo login, chờ có hạn, socket không có thì `bat: false`.
 - [ ] Unit Python (chỉ Linux): khứ hồi qua socket Unix thật của bộ não.
 - [ ] Browser: không `bat` thì không có nút; mở/đóng bằng chuột và phím (Esc, focus trả về nút); câu mẫu; đang tra rồi trả lời có ghi chú và nút Mở trang; link lạ không thành nút; chữ có thẻ HTML hiện nguyên chữ; mất mạng có Thử lại; chuyển trang giữ lịch sử và câu đang tra; màn hẹp chiếm cả màn.
+- [x] Báo sai (4/12/2026): unit Python cho dòng `web_flag`, bộ não ghi nhật ký và đếm, API chỉ đúng login đã nhận câu `answered`, bấm lại không gửi lần hai, bộ não lỗi thì bấm lại được; browser: lỗi hiện dòng đỏ và bấm lại, báo xong thành "Đã báo" giữ focus, câu "chưa chắc" không có nút, chuyển trang vẫn nhớ đã báo.
 - [ ] `npm run check` xanh; ảnh Trước/Sau bằng dữ liệu giả cho thẻ việc.
 - [ ] Trên `hao` (bật 4/12/2026; Claude đã thử một câu bằng trình duyệt headless): người dùng tự hỏi vài câu và xác nhận.
 

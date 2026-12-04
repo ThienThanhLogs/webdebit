@@ -4270,7 +4270,8 @@ globalThis.LichSuCau = (() => {
         : result.review_count ? `Đã duyệt ${what}, nhưng nghi trùng với chuyến đã có nên thành "chờ kiểm": bấm nhãn chờ kiểm ở hàng đó để kết luận.`
           : `Đã duyệt ${what} vào tháng ${monthLabel(monthKey(item.event_date))}. Chưa có giá nên chưa tính tiền; có giá trên Sheet thì máy tự điền.`);
     }));
-    // ---- Sheet không còn dòng này (specs/v7-sheet-removed-trips.md): chỉ báo; xóa qua lệnh xóa chuyến có sẵn ----
+    // ---- Sheet không còn dòng này (specs/v7-sheet-removed-trips.md): xóa qua lệnh xóa chuyến có sẵn. MAY-XOA-CHUYEN-01: máy (cờ
+    // `trips`) tự xóa sau REMOVE_AFTER_SECONDS của v7_inbox nếu booking vẫn không có; Giữ là cách người giữ chuyến có thật. ----
     const removedRows = data => data.sheet_sync?.removed_items ?? [];
     const keepRequests = new Map();
     let removedJump = 0;
@@ -4280,10 +4281,10 @@ globalThis.LichSuCau = (() => {
         const row = root.querySelector(`[data-row="trip-${CSS.escape(String(item.trip_id))}"]`);
         if (!row) continue;
         row.classList.add('sheet-removed');
-        row.title = 'Sheet không còn dòng này. Web vẫn tính chuyến cho tới khi xóa.';
+        row.title = 'Booking không còn dòng này. Máy tự xóa chuyến sau khoảng 1 giờ nếu booking vẫn không có; chuyến có thật thì bấm Giữ.';
         row.insertAdjacentHTML('afterend', `<tr class="sheet-removed-notice" data-sheet-trip="${escape(item.trip_id)}"><td colspan="${spanOf(row)}"><div class="sheet-removed-content"><span class="sheet-removed-tag">Sheet không còn dòng này</span><span class="sheet-removed-actions"><button type="button" class="sheet-removed-delete" data-trip="${escape(item.trip_id)}">Xóa trên web</button><button type="button" class="sheet-removed-keep" data-trip="${escape(item.trip_id)}">Giữ</button></span></div></td></tr>`);
       }
-      if (items.length) root.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', `<div class="price-strip sheet-removed-strip">Sheet không còn dòng của <strong>${items.length}</strong> chuyến đang tính trên web <button type="button" class="sheet-removed-next">Xem</button></div>`);
+      if (items.length) root.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', `<div class="price-strip sheet-removed-strip">Sheet không còn dòng của <strong>${items.length}</strong> chuyến đang tính trên web. Máy tự xóa sau khoảng 1 giờ nếu booking vẫn không có; chuyến có thật thì bấm Giữ. <button type="button" class="sheet-removed-next">Xem</button></div>`);
     }
     root.addEventListener('click', api.tracked(async event => {
       const button = event.target.closest('.sheet-removed-delete,.sheet-removed-keep,.sheet-removed-next,.sheet-removed-unlock');
@@ -12385,7 +12386,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   };
   const conflictFields = row => row.changed_fields?.length
     ? row.changed_fields.map(field => ({ event_date: 'ngày', carrier: 'hãng tàu', shipper: 'shipper',
-      shipper_unavailable: 'thiếu shipper Sheet', origin: 'nơi đi', destination: 'nơi đến', booking: 'booking' })[field] || field).join(', ')
+      shipper_unavailable: 'thiếu shipper Sheet', origin: 'nơi đi', destination: 'nơi đến', booking: 'booking',
+      container: 'booking sửa số container' })[field] || field).join(', ')
     : ({ OTHER_CUSTOMER: 'khách khác', OTHER_BOOK_LEGACY: 'đã có ở sổ gốc của sổ khác', BASELINE_MATCH_UNRESOLVED: 'bản mốc chưa nối',
       AMBIGUOUS_MATCH: 'nhiều chuyến trùng' })[row.sync_reason] || 'chưa rõ';
   // CHUYEN-KHONG-HOI-01: container đã có trong sổ, tab khách chưa có dòng riêng. Chỉ để xem: không nút, không tính là việc.
@@ -14891,7 +14893,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  *
  * Chữ trả lời luôn gán bằng textContent: không HTML, không markdown. Nút "Mở trang" chỉ nhận trang .html của chính web.
  * Lịch sử khung và câu đang tra nằm trong sessionStorage của tab, nên chuyển trang vẫn thấy và vẫn nhận được câu trả lời;
- * đóng tab là hết. Không ghi gì lên sổ. Cần cong-no-net.js nạp trước. */
+ * đóng tab là hết. Không ghi gì lên sổ. Cần cong-no-net.js nạp trước.
+ *
+ * Nút "Báo sai" dưới câu đã trả lời (chốt 4/12/2026): POST /api/v7/hoi/bao-sai theo mã câu, bộ não ghi nhật ký để người xem lại.
+ * Báo xong thành "Đã báo", không bấm lại; nút đổi tại chỗ, không vẽ lại khung, để focus và chỗ cuộn giữ nguyên. */
 globalThis.HoiDap = (() => {
   'use strict';
   const KEY = 'hoi-dap-v1';
@@ -14910,6 +14915,7 @@ globalThis.HoiDap = (() => {
   let els = null;
   let polling = false;
   let ticker = null;
+  const flagging = new Set();                // mã câu đang gửi "Báo sai"
 
   function load() {
     try {
@@ -15052,6 +15058,12 @@ globalThis.HoiDap = (() => {
       link.href = item.link;
       actions.append(link);
     }
+    let flagError = null;
+    if (item.ma && !item.error) {
+      flagError = el('p', 'hoi-dap-bao-loi');
+      flagError.hidden = true;
+      actions.append(flagButton(item, flagError));
+    }
     if (item.retry && index === state.items.length - 1 && !state.pending) {
       const again = el('button', '', 'Hỏi lại');
       again.type = 'button';
@@ -15059,7 +15071,45 @@ globalThis.HoiDap = (() => {
       actions.append(again);
     }
     if (actions.childElementCount) box.append(actions);
+    if (flagError) box.append(flagError);
     return box;
+  }
+
+  // Đang gửi hay đã báo thì nút giữ focus (aria-disabled, không disabled) nhưng bấm không gửi lại.
+  function showFlag(button, item) {
+    const busy = flagging.has(item.ma);
+    button.textContent = item.flagged ? 'Đã báo' : 'Báo sai';
+    if (busy) button.prepend(el('span', 'hoi-dap-quay'));
+    button.title = item.flagged ? 'Đã báo câu này sai, sẽ có người xem lại' : 'Báo câu trả lời này sai để người xem lại';
+    button.setAttribute('aria-disabled', String(Boolean(item.flagged) || busy));
+    if (busy) button.setAttribute('aria-busy', 'true'); else button.removeAttribute('aria-busy');
+  }
+
+  function flagButton(item, flagError) {
+    const button = el('button', 'hoi-dap-bao');
+    button.type = 'button';
+    showFlag(button, item);
+    button.addEventListener('click', async () => {
+      if (item.flagged || flagging.has(item.ma)) return;
+      flagging.add(item.ma);
+      flagError.hidden = true;
+      showFlag(button, item);
+      let problem = null;
+      try {
+        await net.postJson('/api/v7/hoi/bao-sai', { ma: item.ma }, { what: 'báo sai' });
+        item.flagged = true;
+        save();
+      } catch (error) {
+        problem = net.messageOf(error, 'Chưa báo được. Bấm Báo sai lại.');
+      } finally {
+        flagging.delete(item.ma);
+      }
+      if (!button.isConnected) { render(); return; }   // khung vừa vẽ lại (có câu trả lời mới): vẽ lại theo trạng thái mới
+      showFlag(button, item);
+      flagError.textContent = problem ?? '';
+      flagError.hidden = !problem;
+    });
+    return button;
   }
 
   function waitingText() {
@@ -15124,7 +15174,8 @@ globalThis.HoiDap = (() => {
           state.pending = null;
           const error = ERRORS.has(body.ket_qua);
           state.items.push({ k: 'a', text: String(body.tra_loi ?? ''), notes: Array.isArray(body.ghi_chu) ? body.ghi_chu.map(String) : [],
-            link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null });
+            link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null,
+            ma: body.ket_qua === 'answered' ? ma : null });   // chỉ câu đã trả lời mới báo sai được
           save();
           render();
         } catch (error) {

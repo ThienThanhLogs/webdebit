@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import urllib.parse
 from pathlib import Path
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +44,21 @@ DATA = {
                   {"container": "MAUU1000102", "event_date": "2026-11-01", "amount_vnd": "250000000"}],
         "receipts": [{"pid": 5, "date": "2026-10-20", "amount_vnd": "45000", "reference": "STK 0123456789", "void_reason": None}],
         "adjustments": [], "legacy_rows": [{"display": "chữ thô"}], "sheet_sync": {"x": 1}},
+    "/api/v7/ledger?customer=8": {"total_outstanding_vnd": "3300000", "months": [], "receipts": [], "adjustments": [], "trips": [
+        {"id": 41, "month": "2026-11-01", "event_date": "2026-11-05", "container": "TESU 2000201", "status": "confirmed",
+         "is_missing_price": False, "amount_vnd": "3300000", "origin": "Kho riêng"},
+        {"id": 42, "month": "2026-11-01", "event_date": "2026-11-06", "container": "TESU2000202", "status": "confirmed",
+         "is_missing_price": True, "amount_vnd": None},
+        {"id": 43, "month": "2026-11-01", "event_date": "2026-11-07", "container": "TESU2000203", "status": "pending_review",
+         "is_missing_price": True, "amount_vnd": None}]},
+    "/api/v7/containers/find?q=TESU2000201": {"query": "TESU2000201", "more": False, "items": [
+        {"customer_id": 8, "debt_month": "2026-11-01", "date": "2026-11-05", "container": "TESU2000201", "origin": "Kho riêng",
+         "destination": "Cửa khẩu", "source": "web"}]},
+    "/api/v7/containers/find?q=0020": {"query": "0020", "more": True, "items": [
+        {"customer_id": 8, "debt_month": "2026-11-01", "date": "2026-11-06", "container": "TESU2000202", "source": "web"},
+        {"customer_id": 8, "debt_month": "2026-11-01", "date": "2026-11-07", "container": "TESU2000203", "source": "pending"},
+        {"customer_id": 9, "debt_month": "2026-10-01", "date": "2026-10-09", "container": "MAUU0020999", "source": "legacy"},
+        {"customer_id": 9, "debt_month": "2026-11-01", "date": "2026-11-02", "container": "MAUU0020777", "source": "web"}]},
     "/api/v7/ledger/events?customer=7": {"events": [
         {"id": 1, "kind": "trip", "label": "Thêm chuyến", "actor": "nv@example.com", "actor_name": "Nhân viên", "at": "2026-11-20T09:00:00+07:00",
          "before": {"note": "a"}, "after": {"amount_vnd": "1"}},
@@ -103,10 +119,10 @@ class ToolTests(unittest.TestCase):
 
     def test_staff_only_get_the_six_user_pages_tools(self):
         staff = {tool.name for tool in tools.for_role("user")}
-        self.assertEqual(len(staff), 12)                  # 11 công cụ theo trang + tra tài liệu
+        self.assertEqual(len(staff), 13)                  # 12 công cụ theo trang + tra tài liệu
         self.assertIn("tra_tai_lieu", staff)
         self.assertFalse(staff & {"doi_soat", "viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web"})
-        self.assertEqual(len(tools.for_role("admin")), 18)
+        self.assertEqual(len(tools.for_role("admin")), 19)
         for tool in tools.TOOLS:
             schema = tool.schema()["input_schema"]
             self.assertEqual((schema["type"], schema["additionalProperties"]), ("object", False))
@@ -215,7 +231,8 @@ class ToolTests(unittest.TestCase):
         self.assertNotIn("Nhân viên", json.dumps(done, ensure_ascii=False))
         news, _ = self.run_tool("nhat_ky_web", {})
         self.assertEqual(news["ngay"], [{"ngay": "2026-11-22", "so_thay_doi": 2, "tom_tat": "Hai thay đổi"}])
-        self.assertEqual(set(tools.KEEP), {tool.name for tool in tools.TOOLS} - {"tim_khach", "lan_cuoi_noi_chuyen", "tra_tai_lieu", "thu_chi", "nhat_ky_web"})
+        self.assertEqual(set(tools.KEEP), {tool.name for tool in tools.TOOLS} - {"tim_khach", "lan_cuoi_noi_chuyen", "tra_tai_lieu", "thu_chi", "nhat_ky_web",
+                                                                                     "tim_container"})
 
     def test_bad_arguments_are_short_errors_and_make_no_call(self):
         self.assertEqual(self.run_tool("no_khach", {"khach_id": "7"}), ({"loi": "khach_id_sai"}, True))
@@ -258,6 +275,52 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(tools.run(with_docs, "tra_tai_lieu", {"tu_khoa": 5}), ({"loi": "tu_khoa_sai"}, True))
         no_docs = tools.Context(self.api, STAFF, now=NOW, docs_root=Path(tempfile.mkdtemp()))
         self.assertEqual(tools.run(no_docs, "tra_tai_lieu", {"tu_khoa": "công nợ"}), ({"loi": "khong_co_tai_lieu"}, True))
+
+    def test_container_full_number_one_book_with_charged_amount_and_highlight_link(self):
+        """Tra cont (chốt 4/12/2026): khớp đủ số ở một sổ → sổ, tháng, ngày, đã tính tiền kèm tiền chuyến; link mở đúng tháng và tô dòng.
+        Người dùng thường dùng được; gõ có khoảng trắng hay chữ thường vẫn ra cùng chuỗi tìm."""
+        result, error = self.run_tool("tim_container", {"so": " tesu 2000201 "}, user=STAFF)
+        self.assertFalse(error)
+        self.assertEqual((result["tim"], result["so_chuyen"], result["con_nua"], result["khach_id"]), ("TESU2000201", 1, False, 8))
+        self.assertEqual(result["chuyen"], [{"khach_id": 8, "ten": "KHACH A2", "thang": "2026-11", "ngay": "2026-11-05", "khop_du_so": True,
+                                             "nguon": "so_web", "tinh_tien": "da_tinh", "tien_chuyen_vnd": "3300000"}])
+        self.assertEqual(result["link"], "https://web.example/so-khach-v7-live.html?customer=8&month=2026-11&cont=TESU2000201")
+        self.assertIn("doi_soat", result)
+        self.assertNotIn("Kho riêng", json.dumps(result, ensure_ascii=False))
+
+    def test_container_partial_number_across_books_hides_full_numbers(self):
+        """Vài số cuối khớp nhiều sổ: không có sổ chính, không link; chưa giá, chờ kiểm, sổ gốc, không thấy chuyến đều nói rõ;
+        số cont đầy đủ trong sổ không đi ra ngoài (Q5)."""
+        result, error = self.run_tool("tim_container", {"so": "0020"})
+        self.assertFalse(error)
+        self.assertNotIn("khach_id", result)
+        self.assertEqual((result["trang"], result["link"], result["so_chuyen"], result["con_nua"]), ("Tìm khách (số cont)", None, 4, True))
+        self.assertEqual([(row["khach_id"], row["thang"], row["nguon"], row["tinh_tien"], row["khop_du_so"]) for row in result["chuyen"]],
+                         [(8, "2026-11", "so_web", "chua_co_gia", False), (8, "2026-11", "cho_kiem", "cho_kiem", False),
+                          (9, "2026-10", "so_goc", "so_goc", False), (9, "2026-11", "so_web", "khong_ro", False)])
+        self.assertFalse(any("tien_chuyen_vnd" in row for row in result["chuyen"]))
+        text = json.dumps(result, ensure_ascii=False)
+        for full in ("TESU2000202", "TESU2000203", "MAUU0020999", "MAUU0020777"):
+            self.assertNotIn(full, text)
+        self.assertEqual(sum(1 for _m, url in self.opener.calls if "/api/v7/ledger?customer=9" in url), 1)   # một lượt cho cả sổ
+
+    def test_container_reads_at_most_five_books(self):
+        """Mỗi sổ một lượt đọc sổ: quá năm sổ thì sổ thứ sáu là `khong_ro`, không gọi API."""
+        found = {"query": "9999", "more": False, "items": [{"customer_id": 100 + i, "debt_month": "2026-11-01", "date": "2026-11-0" + str(i),
+                                                           "container": f"ZZZU000999{i}", "source": "web"} for i in range(1, 7)]}
+        books = {f"/api/v7/ledger?customer={100 + i}": {"trips": [{"id": i, "month": "2026-11-01", "event_date": "2026-11-0" + str(i),
+                                                                    "container": f"ZZZU000999{i}", "status": "confirmed", "amount_vnd": "1000"}]}
+                 for i in range(1, 6)}
+        with mock.patch.dict(DATA, {"/api/v7/containers/find?q=9999": found, **books}):
+            result, error = self.run_tool("tim_container", {"so": "9999"})
+        self.assertFalse(error)
+        self.assertEqual([row["tinh_tien"] for row in result["chuyen"]], ["da_tinh"] * 5 + ["khong_ro"])
+
+    def test_container_bad_numbers_make_no_call(self):
+        for bad in ("12", "AB&C1234", 1234, "x" * 21, "ABC 1234 !", "- 1234"):
+            with self.subTest(so=bad):
+                self.assertEqual(self.run_tool("tim_container", {"so": bad}), ({"loi": "so_sai"}, True))
+        self.assertEqual(self.opener.calls, [])
 
     def test_long_results_are_cut_under_the_limit(self):
         big = {"trang": "x", "rows": [{"amount_vnd": str(i), "pad": "y" * 50} for i in range(1000)]}

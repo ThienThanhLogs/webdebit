@@ -65,9 +65,10 @@ class SummarizeTests(unittest.TestCase):
         self.assertEqual(book, {
             "customer_id": 7,
             "receipts": {"ready": 1, "review": 2, "amount_vnd": "150"},   # phiếu không có số tiền không cộng như 0
-            "removed": {"count": 2, "amount_vnd": "300"},
+            "removed": {"count": 2, "amount_vnd": "300", "trip_ids": []},   # dòng không có mã chuyến: không vào danh sách xóa
             "trips_new": 2,
             "road_new": 0,
+            "container_fix": 0,
             "trips_check": {"count": 3, "reasons": {"FIELDS": 1, "OTHER_BOOK_LEGACY": 2}},
             "text_diff": 1,
             "prices": {"ready": 0, "review": 1},
@@ -908,6 +909,188 @@ class AutoDateFillTests(unittest.TestCase):
         self.assertFalse([c for c in self.calls if c[0] == "edit_legacy_trip" and c[1]["legacy_row_id"] == 6])  # dừng sổ
         self.assertEqual(self.inbox.auto_errors, 1)
         self.assertEqual([i["container"] for i in self.inbox.auto_log if i["field"] == "event_date"], ["D1"])
+
+
+class AutoContainerTests(unittest.TestCase):
+    """MAY-SUA-CONT-01: booking sửa số container của chuyến máy đã đưa vào sổ thì máy sửa ô container, không thêm chuyến."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = Path(self.dir.name) / "s.json"
+        self.path.write_text("{}", encoding="utf-8")
+        self.calls = []
+        fix = {"sync_state": "CONFLICT", "sync_reason": "CONTAINER_CHANGED", "changed_fields": ["container"],
+               "existing_kind": "trip"}
+        self.items = [
+            dict(fix, container="FIXED12", existing_id=12, existing_debt_month="2026-12-01", existing_values={"container": "TYPO12"}),
+            dict(fix, container="FIXED10", existing_id=10, existing_debt_month="2026-10-01", existing_values={"container": "TYPO10"}),
+            dict(fix, container="FIXED9", existing_id=9, existing_debt_month="2026-09-01", existing_values={"container": "TYPO9"}),
+            {"sync_state": "NEW", "container": "NEW1"},
+        ]
+        self.inbox = v7_inbox.Inbox(lambda runner, ledger, actor: projection(sheet_sync={"items": self.items, "removed_items": []}),
+                                    lambda: (str(self.path),))
+        test = self
+
+        class Runner:
+            version = 3
+
+            def run(self, function, payload, actor):
+                test.calls.append((function, payload, actor))
+                if function == "list_customers":
+                    return {"customers": [{"id": 1, "status": "active"}]}
+                if function == "get_ledger":
+                    return {"customer_id": 1, "version": self.version, "today_month": "2026-12-01", "month_locks": []}
+                if function in ("set_month_lock", "edit_trip_info"):
+                    self.version += 1
+                    return {"version": self.version}
+                raise AssertionError(function)
+        self.runner = Runner()
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_summary_counts_fix_as_check_and_machine_work(self):
+        book = v7_inbox.summarize(1, projection(sheet_sync={"items": self.items, "removed_items": []}))
+        self.assertEqual((book["container_fix"], book["trips_check"], book["trips_new"]),
+                         (3, {"count": 3, "reasons": {"CONTAINER_CHANGED": 3}}, 1))
+
+    def test_edits_container_in_open_and_machine_locked_months_only(self):
+        with patch.object(v7_inbox, "sheet_projection", return_value={"snapshot_sha256": "e" * 64, "items": self.items}):
+            self.inbox._auto_container(self.runner, 1)
+        writes = [(c[0], c[1].get("trip_id"), c[1].get("field"), c[1].get("value"), c[1].get("month"), c[1].get("locked"),
+                   c[1]["expected_version"]) for c in self.calls if c[0] != "get_ledger"]
+        self.assertEqual(writes, [
+            ("set_month_lock", None, None, None, "2026-10-01", False, 3),   # tháng 10 khóa, từ mốc máy: mở, sửa, khóa lại
+            ("edit_trip_info", 10, "container", "FIXED10", None, None, 4),
+            ("set_month_lock", None, None, None, "2026-10-01", True, 5),
+            ("edit_trip_info", 12, "container", "FIXED12", None, None, 6),   # tháng hiện tại mở: sửa thẳng; tháng 9 để người
+        ])
+        self.assertTrue(all(c[2] == v7_inbox.AUTO_ACTOR for c in self.calls))
+        self.assertEqual(self.inbox.auto_errors, 0)
+        self.assertEqual([(i["kind"], i["before"], i["after"]) for i in self.inbox.auto_log],
+                         [("container", "TYPO12", "FIXED12"), ("container", "TYPO10", "FIXED10")])
+        keys = [c[1]["idempotency_key"] for c in self.calls if c[0] == "edit_trip_info"]
+        self.assertEqual(len(set(keys)), 2)
+
+    def test_round_fixes_containers_before_pasting_new_trips_only_with_trips_flag(self):
+        order = []
+        with patch.object(v7_inbox.Inbox, "_auto_container", lambda inbox, runner, c: order.append("container")), \
+                patch.object(v7_inbox.Inbox, "_auto_trips", lambda inbox, runner, c: order.append("trips")):
+            with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "text"}):
+                self.inbox.refresh_all(self.runner)
+            self.assertEqual(order, [])
+            self.inbox.key = None
+            with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "trips"}):
+                self.inbox.refresh_all(self.runner)
+        self.assertEqual(order, ["container", "trips"])
+
+    def test_history_rebuilds_machine_container_edits(self):
+        at = datetime(2026, 12, 4, 1, 32, tzinfo=UTC).isoformat()
+        edit = {"kind": "trip_edit", "actor": v7_inbox.AUTO_ACTOR, "at": at,
+                "before": {"trip": {"id": 806, "field": "container", "value": "TYPO1"}},
+                "after": {"trip": {"id": 806, "field": "container", "value": "FIXED1"}}}
+        person = {**edit, "actor": "nguoi@vi.du"}
+        other = {**edit, "after": {"trip": {"id": 806, "field": "origin", "value": "KHO B"}}}
+        entries = v7_inbox.machine_entries(1, {"events": [edit, person, other]}, "2026-12-04")
+        self.assertEqual([{k: e[k] for k in ("kind", "container", "field", "before", "after")} for e in entries],
+                         [{"kind": "container", "container": "FIXED1", "field": "container", "before": "TYPO1", "after": "FIXED1"}])
+
+
+class AutoRemovedTests(unittest.TestCase):
+    """MAY-XOA-CHUYEN-01: booking xóa dòng thì máy xóa chuyến, sau một giờ thấy mất, không quá REMOVE_MAX_PER_ROUND một lượt."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = Path(self.dir.name) / "s.json"
+        self.path.write_text("{}", encoding="utf-8")
+        self.now, self.calls = 1_800_000_000.0, []
+        gone = [{"trip_id": 12, "container": "GONE12", "event_date": "2026-12-03", "month": "2026-12-01"},
+                {"trip_id": 10, "container": "GONE10", "event_date": "2026-10-03", "month": "2026-10-01"},
+                {"trip_id": 9, "container": "GONE9", "event_date": "2026-09-03", "month": "2026-09-01"}]
+        self.removed = {1: gone}
+        self.inbox = v7_inbox.Inbox(
+            lambda runner, ledger, actor: projection(sheet_sync={"items": [], "removed_items": self.removed.get(ledger["customer_id"], [])}),
+            lambda: (str(self.path),), clock=lambda: self.now)
+        test = self
+
+        class Runner:
+            version = 3
+
+            def run(self, function, payload, actor):
+                test.calls.append((function, payload, actor))
+                if function == "list_customers":
+                    return {"customers": [{"id": c, "status": "active"} for c in (1, 2)]}
+                if function == "get_ledger":
+                    return {"customer_id": payload["customer_id"], "version": self.version, "today_month": "2026-12-01",
+                            "month_locks": []}
+                if function in ("set_month_lock", "delete_trip"):
+                    self.version += 1
+                    return {"version": self.version}
+                raise AssertionError(function)
+        self.runner = Runner()
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def books(self, *ids):
+        return {1: {"removed": {"trip_ids": list(ids)}}}
+
+    def test_due_only_after_an_hour_and_a_trip_back_on_booking_starts_over(self):
+        self.assertEqual(self.inbox._removal_due(self.books(12, 10)), {})
+        self.now += v7_inbox.REMOVE_AFTER_SECONDS - 1
+        self.assertEqual(self.inbox._removal_due(self.books(12, 10)), {})
+        self.assertEqual(self.inbox._removal_due(self.books(10)), {})        # 12 có lại trên booking: thôi đếm
+        self.now += 1
+        self.assertEqual(self.inbox._removal_due(self.books(12, 10)), {1: [10]})   # 12 mất lại: đếm từ đầu
+
+    def test_too_many_missing_at_once_deletes_nothing(self):
+        many = {cid: {"removed": {"trip_ids": [cid * 10 + n for n in range(2)]}} for cid in (1, 2, 3)}
+        self.inbox._removal_due(many)
+        self.now += v7_inbox.REMOVE_AFTER_SECONDS
+        with redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(self.inbox._removal_due(many), {})
+        self.assertIn("nghi lỗi nguồn", err.getvalue())
+        del many[3]
+        self.assertEqual(self.inbox._removal_due(many), {1: [10, 11], 2: [20, 21]})
+
+    def test_deletes_due_trips_in_open_and_machine_locked_months_only(self):
+        with patch.object(v7_inbox, "sheet_projection",
+                          return_value={"snapshot_sha256": "e" * 64, "items": [], "removed_items": self.removed[1]}):
+            self.inbox._auto_removed(self.runner, 1, {12, 10, 9, 99})
+        writes = [(c[0], c[1].get("trip_id"), c[1].get("month"), c[1].get("locked"), c[1]["expected_version"])
+                  for c in self.calls if c[0] != "get_ledger"]
+        self.assertEqual(writes, [
+            ("set_month_lock", None, "2026-10-01", False, 3),   # tháng 10 khóa, từ mốc máy: mở, xóa, khóa lại
+            ("delete_trip", 10, None, None, 4),
+            ("set_month_lock", None, "2026-10-01", True, 5),
+            ("delete_trip", 12, None, None, 6),                  # tháng hiện tại mở; tháng 9 để người; 99 không còn trong danh sách
+        ])
+        self.assertTrue(all(c[2] == v7_inbox.AUTO_ACTOR for c in self.calls))
+        self.assertEqual([(i["kind"], i["container"]) for i in self.inbox.auto_log], [("removed", "GONE12"), ("removed", "GONE10")])
+
+    def test_round_deletes_after_the_wait_only_with_trips_flag(self):
+        deleted = []
+        with patch.object(v7_inbox.Inbox, "_auto_removed", lambda inbox, runner, c, due: deleted.append((c, sorted(due)))):
+            with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "trips"}):
+                self.inbox.refresh_all(self.runner)
+                self.assertEqual(deleted, [])                    # lượt đầu chỉ ghi lúc thấy mất
+                self.now += v7_inbox.REMOVE_AFTER_SECONDS
+                self.inbox.refresh_all(self.runner)
+            self.assertEqual(deleted, [(1, [9, 10, 12])])
+            deleted.clear()
+            with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "text,prices"}):
+                self.inbox.refresh_all(self.runner)
+        self.assertEqual(deleted, [])
+
+    def test_history_rebuilds_machine_deletes(self):
+        at = datetime.fromtimestamp(self.now, UTC).isoformat()
+        delete = {"kind": "trip_delete", "actor": v7_inbox.AUTO_ACTOR, "at": at,
+                  "before": {"trip": {"id": 9, "container": "GONE9", "event_date": "2026-12-03"}},
+                  "after": {"trip": {"id": 9, "deleted": True}}}
+        day = v7_inbox._vn_day(self.now)
+        entries = v7_inbox.machine_entries(1, {"events": [delete, {**delete, "actor": "nguoi@vi.du"}]}, day)
+        self.assertEqual([{k: e[k] for k in ("kind", "container", "event_date")} for e in entries],
+                         [{"kind": "removed", "container": "GONE9", "event_date": "2026-12-03"}])
 
 
 class MachineAfterRestartTests(unittest.TestCase):

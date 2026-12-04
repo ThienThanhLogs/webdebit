@@ -42,7 +42,7 @@ hơi chán, chữ còn technical quá, với chưa tự tạo và phân loại c
 "Đang làm + đã lên từ 3/12", bỏ cả bốn loại chữ kỹ thuật. Mục 9 người dùng chốt tối 3/12/2026: gửi bài về cách một nhóm
 viết PR khi làm với AI (tên và một dòng, ảnh Trước/Sau, link bản thử, phần kỹ thuật do AI viết thu gọn) kèm câu "khi check
 tasks mình muốn nó phải như vậy nè", rồi chọn trong hộp hỏi: "Bản thử trên hao", "Dữ liệu giả", "Trang xem kiểu PR", "Đọc từ
-PR". Thẻ chỉ đúng khi phiên Claude nhớ gõ (luật trong `CLAUDE.md`); PR đang mở chưa có thẻ vẫn hiện ở cuối cột
+PR". Thẻ chỉ đúng khi phiên Claude nhớ gõ (`CLAUDE.md` trỏ skill `.claude/skills/bang-viec-cho-sep/`, từ 4/12/2026); PR đang mở chưa có thẻ vẫn hiện ở cuối cột
 để không bị giấu. GitHub không token cho 60 lượt/giờ mỗi máy; Nhật ký và bảng này mỗi bên hỏi 12 lượt/giờ (cộng vài lượt
 Nhật ký đọc chi tiết PR mới merge). Sáng 3/12/2026 hết lượt (chung IP), người dùng chốt cấp token: token GitHub chỉ đọc
 repo public trong `/etc/webdebit/github.token` (`v7app`, mode 600), drop-in `github-token.conf` đặt

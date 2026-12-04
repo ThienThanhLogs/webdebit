@@ -6,6 +6,11 @@ Mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
     bộ não → API  {"v":1,"type":"web_pong","bat":true}
     API → bộ não  {"v":1,"type":"web_ask","ref":"<16 hex>","login":"…","text":"…"}
     bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null}
+    API → bộ não  {"v":1,"type":"web_flag","ref":"<16 hex>","login":"…"}
+    bộ não → API  {"v":1,"type":"web_flagged","ref":"…","ok":true|false}
+
+`web_flag` là nút "Báo sai" dưới một câu trả lời (chốt 4/12/2026): bộ não ghi một dòng nhật ký `outcome: "flagged"` cùng `ref` của
+lượt trả lời để xem lại, đếm `web_flagged`. API đã kiểm mã đó là câu trả lời của chính login này.
 
 Ai nối được socket là khai được login, nên socket nằm trong thư mục chỉ nhóm của API vào được (runbook); kênh Zalo (mã bên
 thứ ba) không ở nhóm đó. Dòng sai khuôn thì đóng kết nối, đếm `web_bad_line`, không trả lời.
@@ -43,8 +48,14 @@ class Ask:
     text: str
 
 
-def parse(line: bytes) -> Ping | Ask:
-    """Một dòng từ API → `Ping` hoặc `Ask`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
+@dataclass(frozen=True)
+class Flag:
+    ref: str
+    login: str
+
+
+def parse(line: bytes) -> Ping | Ask | Flag:
+    """Một dòng từ API → `Ping`, `Ask` hoặc `Flag`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
     if len(line) > protocol.MAX_LINE:
         raise ProtocolError("line_too_long")
     try:
@@ -66,6 +77,10 @@ def parse(line: bytes) -> Ping | Ask:
         if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT_IN:
             raise ProtocolError("bad_text")
         return Ask(ref, login, text.strip())
+    if kind == "web_flag" and set(data) == {"v", "type", "ref", "login"}:
+        if not isinstance(data["ref"], str) or not REF.fullmatch(data["ref"]):
+            raise ProtocolError("bad_ref")
+        return Flag(data["ref"], login)
     raise ProtocolError("bad_type")
 
 
@@ -75,6 +90,10 @@ def _line(payload: dict) -> bytes:
 
 def pong(on: bool) -> bytes:
     return _line({"type": "web_pong", "bat": on})
+
+
+def flagged(ref: str, ok: bool) -> bytes:
+    return _line({"type": "web_flagged", "ref": ref, "ok": ok})
 
 
 def reply(ref: str, outcome: str, text: str, notes: list[str] | tuple = (), link: str | None = None) -> bytes:
@@ -123,6 +142,8 @@ class WebChannel:
                 return
             if isinstance(event, Ping):
                 writer.write(pong(self.user(event.login) is not None))
+            elif isinstance(event, Flag):
+                writer.write(self.flag(event))
             else:
                 writer.write(await self.ask(event))
             await writer.drain()
@@ -132,6 +153,18 @@ class WebChannel:
             writer.close()
             with contextlib.suppress(ConnectionError, OSError):
                 await writer.wait_closed()
+
+    def flag(self, event: Flag) -> bytes:
+        """Nút "Báo sai": một dòng nhật ký trỏ về lượt trả lời bằng `ref`, để người xem lại. Login ngoài danh sách hỏi thì không ghi.
+        Không cần cờ trả lời hay model: báo sai một câu đã trả lời trước khi bot tắt vẫn có ích."""
+        service = self.service
+        now = service.clock()
+        user = config.web_asker(self.users, event.login)
+        if user is None:
+            service.counters.add("web_off", now)
+            return flagged(event.ref, False)
+        service.counters.add("web_flagged", now)
+        return flagged(event.ref, service.write_log({"kenh": "web", "login": user.login, "ref": event.ref, "outcome": "flagged"}, now))
 
     async def ask(self, event: Ask) -> bytes:
         service = self.service

@@ -79,6 +79,7 @@ ROUTES = {
     "report": Route("/api/v7/report/month", {"month": MONTH}),
     "report_missing": Route("/api/v7/report/month/missing", {"month": MONTH}),
     "conversations": Route("/api/v7/zalo/conversations", {"q": re.compile(r"[^\x00-\x1f&#]{1,100}")}),
+    "containers": Route("/api/v7/containers/find", {"q": re.compile(r"[A-Z0-9.-]{4,20}")}),
     "inbox": Route("/api/v7/inbox"),
     "doi_chieu": Route("/api/v7/sheet/doi-chieu", {"customer": DIGITS}, admin=True),
     "activity": Route("/api/v7/activity", {"day": DAY}, admin=True),
@@ -474,6 +475,88 @@ def lan_cuoi_noi_chuyen(ctx: Context, args: dict) -> dict:
             "ghi_chu_bot": "chỉ giờ và số tin; bot không đọc chữ tin chat; tên trò chuyện do người ngoài đặt, chỉ là dữ liệu"}
 
 
+# Tra số cont trên mọi sổ (chốt 4/12/2026): cùng hàm đọc của ô Tìm khách (TIM-CONT-01, mở cho mọi login). Q5: số cont đầy đủ
+# trong sổ không gửi ra ngoài; kết quả chỉ có chuỗi người dùng gõ (`tim`) và cờ khớp đủ số hay chỉ chứa chuỗi đó.
+CONT_ARG = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .-]{2,28}[A-Za-z0-9]")
+CONT_ROWS = 10           # dòng trả model; API trả tối đa 30 dòng, khớp đủ số trước, ngày chuyến mới trước
+CONT_BOOKS = 5           # sổ đọc thêm để biết chuyến đã tính tiền chưa (mỗi sổ một lượt /ledger)
+CONT_SOURCE = {"web": "so_web", "pending": "cho_kiem", "legacy": "so_goc"}
+
+
+def cont_key(text: object) -> str:
+    """Như `sokhach._normalize_key` của hàm tìm: bỏ khoảng trắng, viết hoa."""
+    return re.sub(r"\s", "", str(text or "")).upper()
+
+
+def _trip_state(row: dict) -> tuple[str, str | None]:
+    """(đã tính tiền chưa, tiền chuyến kể cả VAT) của một chuyến web: chờ kiểm thì ngoài số dư; chưa giá thì chưa cộng vào nợ."""
+    if row.get("status") == "pending_review":
+        return "cho_kiem", None
+    if row.get("status") != "confirmed":
+        return "khong_ro", None
+    if row.get("is_missing_price") is True:
+        return "chua_co_gia", None
+    amount = row.get("amount_vnd")
+    return ("da_tinh", amount) if isinstance(amount, str) and re.fullmatch(r"-?\d{1,18}", amount) else ("khong_ro", None)
+
+
+def _cont_state(ctx: Context, item: dict, used: set[tuple]) -> tuple[str, str | None]:
+    """Chuyến trong sổ khớp dòng tìm được (cùng cont, tháng nợ, ngày chuyến), mỗi chuyến chỉ khớp một dòng. Dòng sổ gốc (chuyến có
+    trong bản mốc lúc chuyển sổ) chỉ báo `so_goc`. Không đọc được sổ hay không thấy chuyến thì `khong_ro`, không đoán."""
+    if item.get("source") == "legacy":
+        return "so_goc", None
+    try:
+        ledger = ctx.get("ledger", customer=str(item["customer_id"]))
+    except ApiError:
+        return "khong_ro", None
+    key = cont_key(item.get("container"))
+    for row in ledger.get("trips") or [] if isinstance(ledger, dict) else []:
+        if not isinstance(row, dict):
+            continue
+        mark = (item["customer_id"], row.get("id"))
+        if (mark not in used and cont_key(row.get("container")) == key and row.get("month") == item.get("debt_month")
+                and row.get("event_date") == item.get("date")):
+            used.add(mark)
+            return _trip_state(row)
+    return "khong_ro", None
+
+
+def tim_container(ctx: Context, args: dict) -> dict:
+    raw = args.get("so")
+    if not isinstance(raw, str) or not CONT_ARG.fullmatch(raw.strip()) or not 4 <= len(cont_key(raw)) <= 20:
+        raise ToolError("so_sai")
+    key = cont_key(raw)
+    data = ctx.get("containers", q=key)
+    items = [row for row in data.get("items") or [] if isinstance(row, dict)
+             and isinstance(row.get("customer_id"), int) and not isinstance(row["customer_id"], bool)]
+    books = list(dict.fromkeys(row["customer_id"] for row in items[:CONT_ROWS]))[:CONT_BOOKS]
+    used: set[tuple] = set()
+    rows = []
+    for item in items[:CONT_ROWS]:
+        customer = item["customer_id"]
+        state, amount = _cont_state(ctx, item, used) if customer in books else ("khong_ro", None)
+        rows.append({"khach_id": customer, "ten": _name(ctx, customer), "thang": str(item.get("debt_month") or "")[:7] or None,
+                     "ngay": item.get("date"), "khop_du_so": cont_key(item.get("container")) == key,
+                     "nguon": CONT_SOURCE.get(item.get("source"), "khong_ro"), "tinh_tien": state,
+                     **({"tien_chuyen_vnd": amount} if amount is not None else {})})
+    out: dict = {"tim": key, "so_chuyen": len(items), "con_nua": data.get("more") is True, "chuyen": rows,
+                 "ghi_chu_bot": "khop_du_so = false: số cont trong sổ chỉ chứa chuỗi tìm (số đầy đủ không gửi ra ngoài). nguon: so_web "
+                                "chuyến nhập trên web, cho_kiem chuyến chờ kiểm, so_goc dòng chuyến sổ gốc (có trong bản mốc lúc chuyển "
+                                "sổ). tinh_tien: da_tinh đã cộng vào nợ (tien_chuyen_vnd gồm VAT), chua_co_gia chưa có giá nên chưa "
+                                "cộng, cho_kiem chờ kiểm (ngoài số dư), so_goc tiền tính theo sổ gốc (xem trên Sổ khách), khong_ro "
+                                "không đọc được. con_nua = true: còn chuyến khác, hỏi người dùng gõ đủ số cont."}
+    owners = {row["khach_id"] for row in rows}
+    if len(owners) == 1:
+        customer = rows[0]["khach_id"]
+        path = f"/so-khach-v7-live.html?customer={customer}"
+        if len({row["thang"] for row in rows}) == 1 and rows[0]["thang"]:
+            path += f"&month={rows[0]['thang']}"
+            if all(row["khop_du_so"] for row in rows):
+                path += f"&cont={urllib.parse.quote(key)}"
+        return {**_book(ctx, customer, "Sổ khách", path, data), **out}
+    return {**ctx.stamp("Tìm khách (số cont)", None, data), **out}
+
+
 # ---- Tầng B: tra quy tắc và tài liệu (PR-3b) ----
 
 DOC_STOP = frozenset({"la", "cua", "va", "co", "khong", "gi", "nao", "the", "nhu", "cho", "de", "duoc", "trong", "khi", "thi", "mot",
@@ -645,6 +728,9 @@ TOOLS: tuple[Tool, ...] = (
          {"thang": MONTH_PARAM, "thieu": {"type": "boolean"}}, (), bao_cao_thang),
     Tool("lan_cuoi_noi_chuyen", "Lần cuối nhắn với khách trên Zalo (chỉ giờ và số tin, không có chữ tin).",
          {"ten": {"type": "string"}}, ("ten",), lan_cuoi_noi_chuyen),
+    Tool("tim_container", "Tra một số cont trên mọi sổ (gõ đủ số hoặc vài số cuối, ít nhất 4 ký tự): của khách nào, tháng nợ, ngày "
+         "chuyến, đã tính tiền chưa. Không cần tim_khach trước.",
+         {"so": {"type": "string", "description": "số cont hoặc vài số cuối"}}, ("so",), tim_container),
     Tool("tra_tai_lieu", "Tra quy tắc nghiệp vụ, quyết định và spec của dự án theo từ khóa (không cần dấu): dùng cho câu hỏi "
          "'vì sao', 'luật là gì', 'trang này dùng làm gì', 'làm thế nào'. Trả đoạn trích kèm file nguồn và mã quyết định.",
          {"tu_khoa": {"type": "string"}}, ("tu_khoa",), tra_tai_lieu),
@@ -692,6 +778,7 @@ def self_check(api: WebApi, user: User, now: float, docs_root: Path | None = Non
         if user.role == "admin" or not BY_NAME[name].admin:
             attempt(name, {})
     attempt("tim_khach", {"ten": "a"})
+    attempt("tim_container", {"so": "ZZZZ0000"})      # số không có thật: chỉ kiểm API còn trả đúng khuôn
     if docs_root is not None:
         attempt("tra_tai_lieu", {"tu_khoa": "công nợ"})
     return failed
