@@ -4,6 +4,8 @@
 - `GET /api/v7/hoi` → `{"bat": bool}`: login này được hỏi không; giữ 60 giây mỗi login. Không nối được bộ não là false.
 - `POST /api/v7/hoi` `{"cau_hoi": "…"}` → `{"ma": "<16 hex>"}` ngay; một luồng nền chờ bộ não trả lời.
 - `GET /api/v7/hoi/tra-loi?ma=…` → chờ tối đa 15 giây: `{"xong": false}` hoặc kết quả; trả xong thì mã bị bỏ.
+- `POST /api/v7/hoi/bao-sai` `{"ma": "…"}` → `{"da_bao": true}`: nút "Báo sai" dưới một câu đã trả lời (chốt 4/12/2026). Chỉ login đã
+  hỏi, trong một ngày sau khi nhận câu trả lời; bộ não ghi nhật ký để xem lại. Bấm lần nữa không gửi lại.
 
 Login là người API đã giải (ACCESS-01), không lấy từ thân yêu cầu. Câu hỏi và câu trả lời chỉ nằm trong RAM tới khi trình duyệt
 lấy, tối đa 10 phút; khởi động lại API là mất (trang báo hỏi lại). Nhật ký hỏi đáp là của bộ não. Không đụng DB hay sổ.
@@ -26,6 +28,7 @@ from v7_api_validate import ApiError
 
 PATH = "/api/v7/hoi"
 ANSWER_PATH = "/api/v7/hoi/tra-loi"
+FLAG_PATH = "/api/v7/hoi/bao-sai"
 SOCKET_ENV = "WEBDEBIT_HOI_SOCKET"
 SOCKET_FILE = "/run/v7-zalo-web/web.sock"
 MAX_QUESTION = 1000
@@ -38,6 +41,8 @@ STATUS_TTL = 60
 CONNECT_SECONDS = 2
 PING_SECONDS = 3
 ANSWER_SECONDS = 300         # bộ não: 90 giây mỗi câu, câu sau chờ câu trước của cùng người
+FLAG_KEEP_SECONDS = 86_400   # mã câu đã trả lời còn báo sai được một ngày (khung chat giữ lịch sử tới khi đóng tab)
+MAX_ANSWERED = 500           # trần RAM của các mã đó; quá thì bỏ mã cũ nhất
 MAX_REPLY_BYTES = 65_536
 MA = re.compile(r"^[0-9a-f]{16}$")
 OUTCOME = re.compile(r"^[a-z_]{1,40}$")
@@ -91,6 +96,14 @@ def clean_answer(reply: dict, ma: str) -> dict:
 
 
 @dataclass
+class Answered:
+    """Câu đã trả lời xong, giữ để nút "Báo sai" kiểm đúng người hỏi."""
+    login: str
+    at: float
+    flagged: bool = False
+
+
+@dataclass
 class Job:
     ma: str
     login: str
@@ -106,6 +119,7 @@ class Hoi:
         self.lock = threading.Lock()
         self.jobs: dict[str, Job] = {}
         self.status_cache: dict[str, tuple[float, bool]] = {}
+        self.answered: dict[str, Answered] = {}
         self.waiters = threading.BoundedSemaphore(MAX_WAITERS)
 
     def status(self, login: str) -> dict:
@@ -126,6 +140,10 @@ class Hoi:
     def _prune(self, now: float) -> None:
         for ma in [ma for ma, job in self.jobs.items() if now - job.created > KEEP_SECONDS]:
             del self.jobs[ma]
+        for ma in [ma for ma, done in self.answered.items() if now - done.at > FLAG_KEEP_SECONDS]:
+            del self.answered[ma]
+        for ma in list(self.answered)[:max(len(self.answered) - MAX_ANSWERED, 0)]:   # dict giữ thứ tự thêm: cũ nhất trước
+            del self.answered[ma]
 
     def post(self, raw: bytes, login: str) -> tuple[int, dict]:
         try:
@@ -184,7 +202,37 @@ class Hoi:
             return 200, {"xong": False}
         with self.lock:
             self.jobs.pop(job.ma, None)
+            if job.result.get("ket_qua") == "answered":
+                self.answered[job.ma] = Answered(job.login, self.clock())
+                self._prune(self.clock())
         return 200, {"xong": True, **job.result}
+
+    def flag(self, raw: bytes, login: str) -> tuple[int, dict]:
+        """Nút "Báo sai": chỉ mã của câu đã trả lời cho chính login này. Gửi bộ não một lần; bộ não không nhận thì cho bấm lại."""
+        try:
+            body = json.loads(raw)
+        except (ValueError, UnicodeDecodeError):
+            body = None
+        ma = body.get("ma") if isinstance(body, dict) and set(body) == {"ma"} else None
+        if not isinstance(ma, str) or not MA.fullmatch(ma):
+            raise ApiError(400, "HOI_SAI", "Mã câu trả lời không hợp lệ.")
+        with self.lock:
+            self._prune(self.clock())
+            done = self.answered.get(ma)
+            if done is None or done.login != login:
+                raise ApiError(404, "HOI_KHONG_CO", "Câu trả lời này đã cũ hoặc máy chủ vừa khởi động lại, không báo được nữa.")
+            if done.flagged:
+                return 200, {"da_bao": True}
+            done.flagged = True   # giữ chỗ: hai lần bấm cùng lúc chỉ gửi bộ não một lần
+        try:
+            reply = self.transport({"v": 1, "type": "web_flag", "ref": ma, "login": login}, PING_SECONDS)
+            ok = reply.get("type") == "web_flagged" and reply.get("ref") == ma and reply.get("ok") is True
+        except (OSError, ValueError):
+            ok = False
+        if not ok:
+            done.flagged = False
+            raise ApiError(503, "HOI_BAO_SAI_LOI", "Chưa báo được. Bạn bấm Báo sai lại sau ít phút.")
+        return 200, {"da_bao": True}
 
 
 HOI = Hoi()
