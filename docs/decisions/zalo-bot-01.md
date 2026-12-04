@@ -49,3 +49,9 @@ Người dùng nhờ Claude chốt (24/11/2026, qua phiên điều phối "Kiể
 
 - **Q4, trần chi phí:** 3 USD mỗi ngày trong lúc thử, tính theo ngày giờ Việt Nam. Chạm trần thì bot không gọi model, trả câu "Hôm nay đã hết hạn mức hỏi, mai hỏi lại giúp mình.", nhật ký và bộ đếm ghi `over_budget`, máy canh báo email. Mã: `Budget` (`tools/zalo_bot/budget.py`) cộng chi phí theo token thật mỗi lượt gọi; cấu hình chặn trần trên 3 USD (`CAP_MAX`). Một câu đang chạy có thể vượt trần tối đa một lượt gọi, vì trần kiểm trước mỗi lượt.
 - **Q5, dữ liệu gửi Anthropic:** mỗi câu hỏi chỉ gửi đúng các trường cần để trả lời: tên khách, mã sổ, số tiền, ngày, trạng thái (kèm số đếm, mã lý do máy, tên địa điểm bảng giá, tên trò chuyện Zalo và đoạn trích tài liệu dự án như danh sách trong [spec Q5](../../specs/zalo-bot.md#câu-hỏi-cần-chốt)). Không gửi số điện thoại, số tài khoản ngân hàng, ảnh, tin chat của khách, ghi chú hay lý do gõ tay. Mã: danh sách giữ lại `KEEP` (`tools/zalo_bot/tools.py`, từ #608); khóa `reason`/`error` chỉ mang mã máy, chữ khác thành rỗng; test chặn các trường cấm ở mọi công cụ.
+
+## Công cụ thêm — ĐÃ CHỐT 4/12/2026
+
+Claude đưa danh sách việc thêm cho bot; người dùng trả lời "làm 1 3 4 5" (chat, 4/12/2026). Việc 1 là nút Báo sai của ô chat web ([`HOI-WEB-01`](hoi-web-01.md) mục 7). Việc 2 (công cụ trang Đòi nợ) người dùng không chọn. Mỗi việc một PR; cách làm cụ thể là ĐỀ XUẤT của Claude trong [spec](../../specs/zalo-bot.md#bảng-công-cụ-tầng-a).
+
+- **Việc 3, tra số cont trên mọi sổ** (`tim_container`, mọi quyền): "cont X của khách nào, đã tính tiền chưa, chuyến ngày nào". Đọc cùng hàm tìm của ô Tìm khách ([`TIM-CONT-01`](tim-cont-01.md)), không thêm SQL. Theo Q5, số cont đầy đủ trong sổ vẫn không gửi Anthropic: kết quả chỉ có chuỗi người hỏi gõ và cờ khớp đủ số hay chỉ chứa chuỗi đó.
