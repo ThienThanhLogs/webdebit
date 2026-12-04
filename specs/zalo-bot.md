@@ -231,6 +231,7 @@ Chỗ thiếu đã biết:
   - số làm tròn phải có ít nhất hai chữ số có nghĩa ("khoảng 1,2 tỷ", không "khoảng 1 tỷ"), có chữ "khoảng/gần/hơn…" ngay trước và đúng chiều: "hơn" thì số thật không nhỏ hơn số ghi và chưa tới bậc kế tiếp, "gần" thì ngược lại;
   - số nhóm chữ số không kèm đơn vị, và số trơn từ 4 chữ số, phải trùng một giá trị trong kết quả công cụ (năm 2000–2099 được);
   - số nhỏ trơn phải trùng một số trong kết quả công cụ hay đứng cạnh từ đếm ("3 chuyến", "tháng 10");
+  - không kiểm (từ 4/12/2026, theo bộ câu mẫu chạy trên `hao`): chữ số nằm trong tên sổ mà model gõ lại đúng như trường tên của kết quả công cụ (bỏ dấu gạch, đổi khoảng trắng vẫn nhận; chỉ trường tên, không lấy tên nhóm hay chữ người ngoài đặt; tên phải có chữ cái), và số thứ tự đầu dòng tới 2 chữ số ("1. ", "2) ");
   - phần trăm phải trùng một tỉ lệ của công cụ `tinh`; số tiền viết bằng chữ ("năm trăm triệu") bị chặn.
 - **Dòng sổ, nguồn và cảnh báo do bot thêm, chỉ từ các kết quả được trích:** mỗi kết quả có mã sổ cho một dòng `Sổ: <tên> (mã <mã>) · <kỳ>`, kết quả khác có kỳ thì `Kỳ: …`; rồi trang nguồn, giờ dữ liệu, khớp Sheet (mỗi lần đối soát ghi một lần), link mở trang. Khách đang lệch Sheet, chưa có trong lượt đối soát hay đối soát đã cũ thì thêm dòng "Lưu ý". Câu trả lời không trích kết quả nào thì không có dòng nào, để câu chưa kiểm không trông như đã kiểm. Link model tự viết bị bỏ.
 - **Nhiều sổ trong một câu trả lời:** số tiền của hai sổ trở lên thì mỗi số tiền phải cùng câu với `{tN.ten}` của nó, không thì trả lại model.
