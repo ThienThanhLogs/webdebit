@@ -30,4 +30,4 @@ Người dùng chốt: **sổ có bảng giá thì máy tự điền giá theo b
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT chính sách. Cái giá: bảng giá nhập sai thì nợ sai luôn mà không ai xem trước, cùng loại rủi ro `BANG-GIA-02` đã nhận khi lưu bảng giá. Dòng sổ gốc vẫn ngoài phạm vi bảng giá. Tiêu chí và hợp đồng API: [`specs/v7-bang-gia-hieu-luc.md`](../../specs/v7-bang-gia-hieu-luc.md).
+ĐÃ CHỐT chính sách. ĐÃ TRIỂN KHAI trên `hao` 4/12/2026 07:16 (cờ `table` bật, 18 chuyến ở 3 sổ được điền ở lượt đầu, tổng nợ tăng đúng bằng giá bảng của các chuyến đó; [nhật ký](../deploys/2026-12-04-may-dien-gia-bang.md)). Cái giá: bảng giá nhập sai thì nợ sai luôn mà không ai xem trước, cùng loại rủi ro `BANG-GIA-02` đã nhận khi lưu bảng giá. Dòng sổ gốc vẫn ngoài phạm vi bảng giá. Tiêu chí và hợp đồng API: [`specs/v7-bang-gia-hieu-luc.md`](../../specs/v7-bang-gia-hieu-luc.md).
