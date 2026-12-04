@@ -7,7 +7,7 @@
 | [Ngày 1/12: tắt máy theo Sheet](tat-may-theo-sheet-ngay-1-12.md) | Đã chạy xong 1/12/2026, không chạy lại; giữ làm hồ sơ từng lệnh và cách lùi lại |
 | [Roadmap](roadmap.md) | Các mốc của sổ nợ và trạng thái từng mảng khác trên web |
 | [Dựng lại `hao`](rebuild-hao.md) | Dựng lại máy từ bản sao lưu; mất bao nhiêu dữ liệu và bao lâu, theo số đo diễn tập |
-| [Ghi tạm khi web dừng](ghi-tam-khi-web-dung.md) | Web không vào được thì người nhập ghi gì, vào đâu; web chạy lại thì nhập lại và tìm phần mất (ĐỀ XUẤT) |
+| [Ghi tạm khi web dừng](ghi-tam-khi-web-dung.md) | Web không vào được thì người nhập ghi gì, vào đâu; web chạy lại thì nhập lại và tìm phần mất (GHI-TAM-01) |
 | [Nghiệp vụ](business-rules.md) | Quy tắc đã xác nhận và bất biến |
 | [Quyết định](decisions.md) | Phạm vi được chốt và gate còn mở |
 | [Kiến trúc](architecture.md) | Đường đọc/test hiện có, ranh giới thiết kế nháp |

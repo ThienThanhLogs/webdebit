@@ -94,7 +94,7 @@ Chủ sổ và người nhập cùng mở một sổ. Mỗi người thấy ngư
 
 - **Khách mới, chủ hàng mới chưa có sổ:** chỉ quản lý tạo sổ hoặc gán tên chủ hàng ở thẻ Khách trong Quản trị ([`KHACH-WEB-01`](decisions/khach-web-01.md)). Người nhập gặp chủ hàng lạ thì báo chủ sổ.
 - **Kết luận chuyến chờ kiểm, xử lý danh sách lệch, Việc cần làm:** của quản lý.
-- **Web không vào được:** báo chủ sổ ngay, ghi việc chưa nhập được vào sổ tạm rồi nhập lại khi web chạy lại, theo [trang ghi tạm khi web dừng](ghi-tam-khi-web-dung.md) (mục E2 của checklist; ĐỀ XUẤT, chủ sổ chưa chọn).
+- **Web không vào được:** báo chủ sổ ngay, ghi việc chưa nhập được vào sổ tạm rồi nhập lại khi web chạy lại, theo [trang ghi tạm khi web dừng](ghi-tam-khi-web-dung.md) (mục E2 của checklist, [`GHI-TAM-01`](decisions/ghi-tam-01.md)).
 
 ## Bảng kết quả
 

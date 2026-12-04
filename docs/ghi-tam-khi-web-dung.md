@@ -1,8 +1,9 @@
 # Khi web dừng: ghi tạm rồi nhập lại
 
 Lập 4/12/2026 (Claude) cho mục E2 của [checklist chuyển hẳn](chuyen-han-checklist.md) và việc P6 của [PLAN](../PLAN.md).
-**ĐỀ XUẤT**: cách làm do Claude đặt, chủ sổ chưa chọn (bốn điểm ở cuối trang), chưa diễn tập. Từ 1/12/2026 web là nơi nhập
-duy nhất ([`WEB-CHINH-01`](decisions/web-chinh-01.md)), nên khi `hao` dừng thì việc phải nhập không còn chỗ nào giữ.
+**ĐÃ CHỐT** bốn điểm ở cuối trang ([`GHI-TAM-01`](decisions/ghi-tam-01.md), người dùng chốt 4/12/2026); các bước chi tiết là
+cách Claude đặt, sửa theo lần diễn tập; chưa diễn tập. Từ 1/12/2026 web là nơi nhập duy nhất
+([`WEB-CHINH-01`](decisions/web-chinh-01.md)), nên khi `hao` dừng thì việc phải nhập không còn chỗ nào giữ.
 
 **Web dừng** là khi web không mở được, hoặc bấm Thử lại vẫn lỗi, kéo dài quá 5 phút. Lỗi một lần rồi Thử lại được là chuyện
 thường, không cần trang này.
@@ -23,7 +24,7 @@ thường, không cần trang này.
 
 ## 2. Sổ tạm
 
-**Ở đâu (ĐỀ XUẤT):** một file Google Sheet riêng tên "SỔ TẠM – chỉ dùng khi web dừng", lập sẵn từ trước, người nhập và chủ
+**Ở đâu:** một file Google Sheet riêng tên "SỔ TẠM – chỉ dùng khi web dừng", lập sẵn từ trước, người nhập và chủ
 sổ có quyền sửa; link ghim ở kênh báo của mục 3, không ghi vào repo. Mất cả mạng thì ghi giấy theo cùng các cột, có mạng lại
 chép vào file. File này không phải sổ: không ai đọc số nợ từ đó, không máy nào chép từ đó.
 
@@ -98,12 +99,15 @@ Người trông máy, khi mọi dòng đã có cột Đã nhập web:
 - Ghi nhật ký `docs/deploys/<ngày>-web-dung.md`: giờ dừng, giờ chạy lại, nguyên nhân, cùng máy hay dựng lại, khoảng mất, số
   dòng sổ tạm và số đã nhập. Không tên khách, không số tiền.
 
-## Chủ sổ chọn
+## Đã chốt, còn mở
 
-1. **Sổ tạm:** file Google Sheet riêng như mục 2 (đề xuất) hay giấy; ai lập file, ai có quyền sửa. Mục 1–2 in ra hoặc ghim
-   cùng link sổ tạm cho người nhập: lúc web dừng họ không mở trang này.
-2. **Kênh báo** "web dừng" và "web chạy lại": nhóm chat nào, ai báo.
-3. **Khi nào dựng lại:** chỉ khi ổ hỏng như mục 3 (đề xuất), hay cả khi chờ quá một mốc giờ; máy dự phòng là máy nào (x86_64,
-   ổ từ 250 GB).
-4. **Diễn tập:** tắt API ngoài giờ cao điểm khoảng 15 phút, báo trước; người nhập ghi vài việc thật vào sổ tạm rồi nhập lại;
-   Claude đếm Lịch sử. Máy canh sẽ gửi email nhóm tiền: là đúng. E2 đạt khi diễn tập xong.
+Người dùng chốt 4/12/2026 ([`GHI-TAM-01`](decisions/ghi-tam-01.md)):
+
+1. **Sổ tạm** là file Google Sheet riêng như mục 2; mất mạng thì ghi giấy.
+2. **Chủ sổ báo** "web dừng" và "web chạy lại" trong nhóm chat văn phòng đang dùng; link sổ tạm ghim ở đó.
+3. **Chỉ dựng lại từ bản sao khi ổ hỏng** như mục 3, không dựng chỉ vì chờ lâu.
+4. **Diễn tập một lần:** tắt API ngoài giờ cao điểm khoảng 15 phút, báo trước; người nhập ghi vài việc thật vào sổ tạm rồi
+   nhập lại; Claude đếm Lịch sử. Máy canh sẽ gửi email nhóm tiền: là đúng.
+
+Còn mở: lập file sổ tạm; chọn nhóm chat và ghim link; in hoặc ghim mục 1–2 cho người nhập (lúc web dừng họ không mở trang
+này); ngày giờ diễn tập, hỏi người dùng trước khi tắt API. E2 đạt khi diễn tập xong.
