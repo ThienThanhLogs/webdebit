@@ -320,6 +320,19 @@ class ToolTests(unittest.TestCase):
                 self.assertEqual(self.run_tool("tim_container", {"so": bad}), ({"loi": "so_sai"}, True))
         self.assertEqual(self.opener.calls, [])
 
+    def test_overview_by_commodity_only_when_the_page_would_draw_it(self):
+        """Luật ARCH-03: nợ theo mặt hàng là bản Python của khối Tổng quan (test_zalo_bot_mat_hang so với model JS); tổng không
+        khớp thì null, không có số."""
+        board, _ = self.run_tool("tong_quan", {})
+        self.assertIsNone(board["theo_mat_hang"])
+        golden = json.loads((ROOT / "tests" / "golden" / "tong-quan-mat-hang.json").read_text(encoding="utf-8"))
+        tools.reset_cache()
+        with mock.patch.dict(DATA, {"/api/v7/dashboard/debt": golden["debt"]}):
+            board, error = self.run_tool("tong_quan", {})
+        self.assertFalse(error)
+        self.assertEqual(board["theo_mat_hang"], golden["cases"][0]["expect"])
+        self.assertEqual(board["theo_mat_hang"][-2]["gom"], ["Mít · cảng", "Thanh long"])
+
     def test_long_results_are_cut_under_the_limit(self):
         big = {"trang": "x", "rows": [{"amount_vnd": str(i), "pad": "y" * 50} for i in range(1000)]}
         cut = tools.fit(big, limit=2000)
