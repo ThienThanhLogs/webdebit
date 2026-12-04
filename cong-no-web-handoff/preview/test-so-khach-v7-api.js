@@ -272,7 +272,7 @@ test('history formats every SQL event kind, snapshots and VN timestamp; hides un
       after: { targets: [{ trip_id: 4, fee_lines: [{ id: 1, fee_type_id: 7, amount_vnd: '500' }, { fee_type_id: 7, amount_vnd: '1200', note: 'neo<1>' }] }], batch_count: 1, fee_columns: [7] } }] });
     assert.ok(fee.root.innerHTML.includes(label), kind);
     assert.ok(!fee.root.innerHTML.includes(kind), kind);
-    assert.match(fee.root.innerHTML, kind === 'set_book_fee_columns' ? /Cột riêng: chỉ Khác → Loại #7/ : /#4: phụ phí 500 → 1\.700 \(Loại #7 1\.200 \(neo&lt;1&gt;\)\)/, kind);
+    assert.match(fee.root.innerHTML, kind === 'set_book_fee_columns' ? /Cột riêng: không có → Loại #7/ : /#4: phụ phí 500 → 1\.700 \(Loại #7 1\.200 \(neo&lt;1&gt;\)\)/, kind);
   }
   // PHU-PHI-BU-01: cùng lệnh rewrite_trip_fees nhưng không phải tách theo PS thì không ghi nhãn PS.
   const gapFill = await livePage({ ...ledger(1), events: [{ id: 1, kind: 'rewrite_trip_fees', actor: 'Người thử', at: '2026-10-20T01:02:00Z',

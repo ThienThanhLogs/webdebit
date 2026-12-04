@@ -1,6 +1,6 @@
 # Bộ cột phụ phí chung, sửa trên tiêu đề cột (COT-PHU-PHI-02)
 
-Trạng thái: ĐÃ CHỐT hướng (người dùng, 4/12/2026, "Chốt bản C" và ba câu trả lời); cách làm dưới đây là ĐỀ XUẤT của Claude ([quyết định](../docs/decisions/cot-phu-phi-02.md)).
+Trạng thái: ĐÃ CHỐT hướng (người dùng, 4/12/2026, "Chốt bản C" và ba câu trả lời); cách làm dưới đây là ĐỀ XUẤT của Claude ([quyết định](../docs/decisions/cot-phu-phi-02.md)). Cùng ngày, + Cột phí đổi thành thêm cột riêng cho sổ đang mở: xem [Cột riêng của sổ](#cột-riêng-của-sổ-cot-phu-phi-03) ([COT-PHU-PHI-03](../docs/decisions/cot-phu-phi-03.md)); chỗ nào bên dưới nói + Cột phí thêm vào bộ chung thì theo mục đó.
 
 ## Người dùng và luồng
 
@@ -121,3 +121,56 @@ Sau khi chạy:
 - `get_ledger` của hai sổ trả cùng `fee_columns`.
 
 Hoàn tác: `tools/migrations/2026-12-04-v7-cot-phu-phi-chung.rollback.sql` trả `_fee_columns`, `_change_fee_type`, `set_book_fee_columns` bản trước và bỏ hai hàm mới. `book_fee_column` vẫn còn nên mỗi sổ về bộ cũ. Hoàn tác DB thì phải trả cả code web bản trước (API mới gọi hàm mới).
+
+## Cột riêng của sổ (COT-PHU-PHI-03)
+
+ĐÃ CHỐT hướng (người dùng, 4/12/2026: "cái thêm cột thì chỉ thêm cho sổ đó thôi", chọn "Menu của cột riêng" và "Trả lại"); cách làm là ĐỀ XUẤT ([quyết định](../docs/decisions/cot-phu-phi-03.md)).
+
+**Luồng trên Sổ khách:**
+1. **+ Cột phí** mở menu "Thêm cột cho sổ này", dòng nhỏ dưới: "Muốn có ở mọi sổ: thêm rồi bấm tên cột › Dùng cho mọi sổ." Danh sách, thứ tự, chữ "trong Khác: …" như luồng (2) ở trên. Bấm một loại thì loại đó thành cột riêng cuối cùng của sổ. Thông báo: "Đã thêm cột Bảo hiểm cho sổ này: <số tiền> đ tách khỏi cột Khác."
+2. Cột riêng đứng sau bộ chung, tên có gạch chân đứt, chữ rê chuột "Cột X · chỉ sổ này: dời, bỏ, dùng cho mọi sổ".
+3. Bấm tên cột riêng: menu "Cột **X** · chỉ sổ này":
+   - Dời sang trái, Dời sang phải: chỉ trong các cột riêng (cột riêng đầu tiên không dời trái qua cột chung);
+   - **Dùng cho mọi sổ**, dòng nhỏ "Thêm vào bộ cột chung, hiện ở mọi sổ";
+   - **Bỏ cột X khỏi sổ này**, dòng nhỏ "Tháng này <số tiền> đ → cột Khác" hoặc "Tháng này cột trống".
+4. Thông báo và Hoàn tác như luồng (3), (4) ở trên: "Đã dời cột X sang phải ở sổ này.", "Đã bỏ cột X khỏi sổ này. <số tiền> đ của X nay nằm trong cột Khác.", "Đã dùng cột X cho mọi sổ." Hoàn tác Dùng cho mọi sổ gửi hai lệnh: trả bộ chung, rồi trả cột riêng của sổ.
+5. Cột chung giữ nguyên luồng (1) ở trên; thông báo dời ghi "ở mọi sổ".
+
+**Bị chặn:**
+- Loại vừa được người khác đưa vào bộ chung: lệnh cột riêng nhận `FEE_COLUMNS_CHANGED`, sổ tải lại và báo, không có Hoàn tác.
+- Sổ vừa đổi ở máy khác: `STALE_LEDGER` như mọi lệnh sổ.
+- Loại đã ngừng dùng, loại hệ thống, mã không có: `FEE_TYPE_INACTIVE`. Mã trùng, không phải số dương: `INVALID_COMMAND`. Không đổi gì: `NO_CHANGE`.
+
+**Quản trị › Loại phụ phí:** hai thẻ đầu đổi tên thành "Có cột ở mọi sổ" và "Không có cột chung". Câu dẫn thẻ sau: tiền cộng vào cột Khác, trừ sổ đã thêm cột riêng cho loại đó. Chữ phụ của loại có cột riêng thêm " · cột riêng ở N sổ". Câu hỏi Ngừng dùng loại đó thêm "Cột riêng ở N sổ cũng bỏ, tiền cộng vào cột Khác." Lời nhắc sau Thêm loại, Dùng lại: "bấm + Cột phí trên Sổ khách".
+
+**Đối chiếu dữ liệu:**
+
+| Cần | Có sẵn (sau COT-PHU-PHI-02) | Đổi / thêm |
+| --- | --- | --- |
+| Cột riêng | `book_fee_column` còn nguyên, thôi đọc | `_fee_columns(customer)`: bộ chung theo `default_position`, rồi dòng `book_fee_column` của loại đang dùng, không phải loại hệ thống, `default_position` NULL, theo `position`, gắn `"book": true`; đánh lại số 1..n |
+| Đổi cột riêng | không có | `set_book_fee_columns(customer, version, key, ids)` lệnh sổ (`_begin_command`/`_finish_command`, event `set_book_fee_columns` trước → sau `{fee_columns}`); loại đang ở bộ chung thì `FEE_COLUMNS_CHANGED` |
+| Loại rời bộ chung | `set_fee_columns`, `_change_fee_type` | Xóa dòng `book_fee_column` của loại rời bộ chung (ẩn) hay ngừng dùng |
+| Đếm sổ có cột riêng | `get_fee_type_overview` | Thêm `own_books` cho mỗi loại |
+| Lịch sử sổ | câu `set_book_fee_columns` cũ | Danh sách trống ghi "không có" |
+
+**Giao tiếp:** `POST /api/v7/books/fee-columns` → `set_book_fee_columns`; vào `customer_id`, `expected_version`, `idempotency_key`, `fee_type_ids` (mảng số); ra `{fee_columns: [ids], version}`.
+
+**Kiểm:**
+
+| Thao tác | Kiểm | Bằng chứng |
+| --- | --- | --- |
+| Thêm, dời, bỏ cột riêng; loại chung, hệ thống, ngừng dùng, trùng, cũ; gửi lại; Dùng cho mọi sổ và hoàn tác; ẩn, ngừng dùng bỏ cột riêng; `own_books` | `tools/test_pg_v7_backend_fee_commands.py` | harness PostgreSQL |
+| Migration trả cột riêng cũ, chạy lại được, rollback | `tools/test_pg_v7_backend.py --migration-test`, `test_pg_v7_backend_fee_commands.py` (dựng lại sau migration 02) | harness |
+| Quyền hàm | `test_pg_v7_grants.py`, `v7_post_deploy_check.sql`, manifest | harness |
+| Route, kiểm thân lệnh | `tests/test_v7_ledger_api.py` | unittest |
+| Menu cột riêng, + Cột phí cho sổ, Hoàn tác, lỗi bộ chung vừa đổi | `preview/test-so-khach-v7-fee-browser.js` (phần COT-PHU-PHI-03) | Playwright |
+| Tên thẻ, "cột riêng ở N sổ", câu hỏi Ngừng dùng | `preview/test-loai-phu-phi-browser.js` | Playwright |
+
+**Triển khai:** migration `2026-12-04-v7-cot-rieng-cua-so.sql`, chạy sau `2026-12-04-v7-cot-phu-phi-chung.sql`.
+- Chỉ lần chạy đầu (khi chưa có `set_book_fee_columns`): xóa dòng `book_fee_column` của loại hiện không ở bộ chung mà từng ở bộ chung (theo `fee_type_audit`). Các dòng còn lại của loại không ở bộ chung là cột riêng được trả lại.
+- Thay `_fee_columns`, `_change_fee_type`, `set_fee_columns`, `get_fee_type_overview`; thêm `set_book_fee_columns` (quyền `sokhach_app`).
+- Không đổi bảng, dòng phụ phí, tiền hay version sổ; không tăng `schema_level`.
+
+Trước khi chạy, đo chỉ đọc trên `hao`: số sổ và số loại có dòng `book_fee_column` ngoài bộ chung, số dòng migration sẽ xóa. Sau khi chạy: `v7_post_deploy_check.sql`, đối soát tổng khách trước = sau, `get_ledger` của một sổ có cột riêng trả cột đó với `"book": true`.
+
+Hoàn tác: `2026-12-04-v7-cot-rieng-cua-so.rollback.sql` trả bốn hàm bản COT-PHU-PHI-02 và bỏ `set_book_fee_columns`. Dòng đã xóa lúc dọn không trả lại (đó là loại đã rời bộ chung). Hoàn tác DB thì trả cả code web bản trước.

@@ -99,6 +99,61 @@ def check_fee_commands(pg):
     pg.true("NOT EXISTS(SELECT 1 FROM sokhach.v_trip_current t LEFT JOIN LATERAL (SELECT sum(amount_vnd)::bigint total FROM sokhach.trip_fee_line WHERE trip_id=t.id AND voided_by_event IS NULL) f ON true WHERE (SELECT other_fee_vnd FROM sokhach.trip_price_rev WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) IS DISTINCT FROM f.total)", "FEE_CACHE_MISMATCH")
 
 
+def check_book_columns(pg, c, d, ft, defaults, columns, set_columns):
+    """COT-PHU-PHI-03: cột riêng của một sổ, sau bộ chung; lệnh sổ (version, Lịch sử sổ), không đổi sổ khác."""
+    ft2 = call(pg, "add_fee_type", "own-second-type", "FAKE OWN", "service")["id"]
+    other = int(pg.value("SELECT id FROM sokhach.fee_type WHERE system_key='other'"))
+    def own(book=c):
+        return [x["fee_type_id"] for x in call(pg, "get_ledger", book)["fee_columns"] if x.get("book")]
+    def set_own(key, ids, book=c, **kw):
+        return call(pg, "set_book_fee_columns", book, version(pg, book), key, json.dumps(ids), **kw)
+    def own_books():
+        return {t["id"]: t["own_books"] for t in call(pg, "get_fee_type_overview")["fee_types"]}
+    v, vd, stamp = version(pg, c), version(pg, d), call(pg, "get_ledger_stamp", c)["stamp"]
+    result = set_own("own-add", [ft], actor="own-actor")
+    require(result == {"fee_columns": [ft], "version": v + 1}, f"own result {result}")
+    require(call(pg, "set_book_fee_columns", c, v, "own-add", json.dumps([ft])) == result, "own retry")
+    reject_call(pg, "set_book_fee_columns", c, v, "own-add", json.dumps([ft2]), error="IDEMPOTENCY_CONFLICT")
+    require(columns() == defaults + [ft] and own() == [ft] and columns(d) == defaults and version(pg, d) == vd,
+            "own column only on its book")
+    cols = call(pg, "get_ledger", c)["fee_columns"]
+    require([x["position"] for x in cols] == list(range(1, len(defaults) + 2)) and "book" not in cols[0]
+            and cols[-1]["book"] is True, "own column positions")
+    require(call(pg, "get_ledger_stamp", c)["stamp"] != stamp, "own column kept the book stamp")
+    event = json.loads(pg.value(f"SELECT to_jsonb(e) FROM sokhach.event e WHERE customer_id={c} AND idempotency_key='own-add'"))
+    require(event["kind"] == "set_book_fee_columns" and event["actor"] == "own-actor"
+            and event["before"] == {"fee_columns": []} and event["after"] == {"fee_columns": [ft]}, "own event")
+    for key, ids, error in (("own-shared", [defaults[0]], "FEE_COLUMNS_CHANGED"), ("own-system", [other], "FEE_TYPE_INACTIVE"),
+                            ("own-missing", [999999999], "FEE_TYPE_INACTIVE"), ("own-same", [ft], "NO_CHANGE"),
+                            ("own-dup", [ft, ft], "INVALID_COMMAND"), ("own-text", [str(ft)], "INVALID_COMMAND"),
+                            ("own-zero", [0], "INVALID_COMMAND")):
+        reject_call(pg, "set_book_fee_columns", c, version(pg, c), key, json.dumps(ids), error=error)
+    reject_call(pg, "set_book_fee_columns", c, version(pg, c), "own-object", "{}", error="INVALID_COMMAND")
+    reject_call(pg, "set_book_fee_columns", c, version(pg, c) - 1, "own-stale", "[]", error="STALE_LEDGER")
+    set_own("own-two", [ft, ft2])
+    set_own("own-move", [ft2, ft])
+    require(own() == [ft2, ft] and columns() == defaults + [ft2, ft], "own column order")
+    counts = own_books()
+    require((counts[ft], counts[ft2], counts[defaults[0]]) == (1, 1, 0), f"overview own books {counts[ft]}/{counts[ft2]}")
+    # Dùng cho mọi sổ: loại vào bộ chung thì thôi là cột riêng; ẩn ở mọi sổ thì không hiện lại thành cột riêng.
+    set_columns("own-promote", defaults, defaults + [ft])
+    require(columns() == defaults + [ft, ft2] and own() == [ft2] and columns(d) == defaults + [ft], "promoted column")
+    require(own_books()[ft] == 0, "promoted own books")
+    reject_call(pg, "set_book_fee_columns", c, version(pg, c), "own-stale-shared", json.dumps([ft2, ft]), error="FEE_COLUMNS_CHANGED")
+    set_columns("own-unpromote", defaults + [ft], defaults)
+    require(own() == [ft2] and columns(d) == defaults, "hidden shared column came back as own")
+    require(pg.value(f"SELECT count(*) FROM sokhach.book_fee_column WHERE fee_type_id={ft}") == "0", "hidden shared column rows")
+    # Ngừng dùng bỏ cột riêng ở mọi sổ; dùng lại không tự thêm.
+    set_own("own-again", [ft2, ft])
+    call(pg, "set_fee_type_active", "own-off", ft2, False)
+    require(own() == [ft], "inactive own column")
+    call(pg, "set_fee_type_active", "own-on", ft2, True)
+    require(own() == [ft], "reactivated own column")
+    set_own("own-clear", [])
+    require(own() == [] and columns() == defaults, "own columns cleared")
+    return ft2
+
+
 def check_fee_catalog(pg):
     result = call(pg, "add_fee_type", "catalog-key", "FAKE CATALOG", "service", actor="catalog-actor")
     ft = result["id"]
@@ -159,11 +214,12 @@ def check_fee_catalog(pg):
     set_columns("no-columns", defaults, [])
     require(columns() == [], "zero columns")
     set_columns("columns-back", [], defaults)   # các case sau dùng bộ mặc định
+    ft2 = check_book_columns(pg, c, d, ft, defaults, columns, set_columns)
     for name in ("trip_fee_line", "fee_type", "book_fee_column", "fee_type_audit"):
         pg.rejects(f"INSERT INTO sokhach.{name} DEFAULT VALUES", user="v7_app", message="permission denied")
-    for name in ("add_trip_fees", "set_trip_fee_type", "replace_trip_fee", "void_trip_fee", "add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active", "set_fee_columns", "get_fee_types", "get_fee_type_overview"):
+    for name in ("add_trip_fees", "set_trip_fee_type", "replace_trip_fee", "void_trip_fee", "add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active", "set_fee_columns", "set_book_fee_columns", "get_fee_types", "get_fee_type_overview"):
         pg.true(f"(SELECT has_function_privilege('v7_app',oid,'EXECUTE') FROM pg_proc WHERE pronamespace='sokhach'::regnamespace AND proname={lit(name)})", "new command not executable")
-    pg.true("to_regprocedure('sokhach.set_book_fee_columns(bigint,bigint,text,jsonb)') IS NULL", "set_book_fee_columns still exists")
+    pg.true("NOT has_function_privilege('v7_reader','sokhach.set_book_fee_columns(bigint,bigint,text,jsonb)','EXECUTE')", "reader can set book columns")
     require(json.loads(pg.value(actor_sql("SELECT sokhach.get_fee_types()"), user="v7_app"))["fee_types"], "app catalog read")
     require(json.loads(pg.value(actor_sql("SELECT sokhach.get_fee_type_overview()"), user="v7_app"))["fee_types"], "app overview read")
     # Migration reruns preserve financial rows and definitions.
@@ -206,6 +262,19 @@ def check_fee_catalog(pg):
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-05-v7-gia-tu-doi.sql").read_text(encoding="utf-8"))  # bang-gia trả save_price_table cũ; BANG-GIA-02 trả về bản 5/11
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-10-v7-bang-gia-noi-den.sql").read_text(encoding="utf-8"))
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-noi-den-tuy-chon.sql").read_text(encoding="utf-8"))  # BANG-GIA-04 thay _lookup_price, save_price_table
-    # PR-B trả set_book_fee_columns, _fee_columns, _change_fee_type bản cũ; COT-PHU-PHI-02 bỏ lệnh đó và trả hai hàm về bản hiện hành.
+    # PR-B trả set_book_fee_columns, _fee_columns, _change_fee_type bản cũ; COT-PHU-PHI-02 bỏ lệnh đó, COT-PHU-PHI-03 trả lệnh cột
+    # riêng và bốn hàm về bản hiện hành.
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-04-v7-cot-phu-phi-chung.sql").read_text(encoding="utf-8"))
+    # COT-PHU-PHI-03 lần đầu (lệnh cột riêng chưa có) bỏ dòng của loại từng ở bộ chung mà nay không còn (ft qua own-promote),
+    # giữ cột riêng thật (ft2 chưa từng ở bộ chung); chạy lại khi lệnh đã có thì không bỏ gì.
+    cot_rieng = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-04-v7-cot-rieng-cua-so.sql").read_text(encoding="utf-8")
+    def own(book):
+        return [x["fee_type_id"] for x in call(pg, "get_ledger", book)["fee_columns"] if x.get("book")]
+    pg.sql(f"INSERT INTO sokhach.book_fee_column(customer_id,fee_type_id,position) VALUES({c},{ft2},1),({d},{ft},1)")
+    pg.sql(cot_rieng)
+    require((own(c), own(d)) == ([ft2], []), "cot-rieng migration cleanup")
+    pg.sql(f"INSERT INTO sokhach.book_fee_column(customer_id,fee_type_id,position) VALUES({d},{ft},1)")
+    pg.sql(cot_rieng)
+    require((own(c), own(d)) == ([ft2], [ft]), "cot-rieng migration rerun removed own columns")
+    pg.sql(f"DELETE FROM sokhach.book_fee_column WHERE customer_id IN ({c},{d}) AND fee_type_id IN ({ft},{ft2})")
     require(pg.value("SELECT jsonb_agg(to_jsonb(v) ORDER BY customer_id,debt_month) FROM sokhach.v_outstanding_month v") == snapshot, "migration changed money")

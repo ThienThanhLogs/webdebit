@@ -2821,6 +2821,34 @@ của release mới bắt DB thiếu hàm.
 Rollback: `2026-12-04-v7-cot-phu-phi-chung.rollback.sql` (trả ba hàm cũ, bỏ hai hàm mới; mỗi sổ về bộ `book_fee_column` cũ);
 lùi DB thì lùi code cùng lúc.
 
+## Cột riêng của sổ (COT-PHU-PHI-03) — nâng DB đang có
+
+Người dùng 4/12/2026: + Cột phí chỉ thêm cho sổ đang mở; ba sổ có lại cột riêng cũ
+([quyết định](decisions/cot-phu-phi-03.md), [spec](../specs/v7-cot-phu-phi-chung.md#cột-riêng-của-sổ-cot-phu-phi-03)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-04-v7-cot-rieng-cua-so.sql`, chạy sau COT-PHU-PHI-02:
+- lần chạy đầu (chưa có `set_book_fee_columns`): xóa dòng `book_fee_column` của loại hiện không ở bộ chung mà từng ở bộ chung
+  theo `fee_type_audit`; dòng còn lại của loại ngoài bộ chung là cột riêng được trả lại;
+- thay `_fee_columns` (bộ chung rồi cột riêng của sổ, `"book": true`), `_change_fee_type`, `set_fee_columns` (loại rời bộ chung
+  thì xóa cột riêng của nó), `get_fee_type_overview` (thêm `own_books`);
+- thêm `set_book_fee_columns(bigint,bigint,text,jsonb)` (lệnh sổ, cấp `sokhach_app`).
+
+Không đổi bảng, dòng phụ phí, tiền hay `version` sổ. Không tăng `schema_level`. Chạy lại được (bước dọn chỉ chạy lần đầu).
+
+Thứ tự với release: chạy migration rồi đổi release ngay. Release cũ trên DB mới: sổ có cột riêng thấy thêm cột đó, + Cột phí vẫn
+thêm vào bộ chung. Release mới trên DB cũ: + Cột phí lỗi (thiếu hàm); bảng băm hàm của release mới bắt DB thiếu hàm.
+
+1. **Đo chỉ đọc trước:** số dòng `fee_type_audit` từ COT-PHU-PHI-02 (đổi bộ chung, ngừng dùng); số sổ, số loại có dòng
+   `book_fee_column` ngoài bộ chung; số dòng bước dọn sẽ xóa. Ghi số đếm, không ghi tên sổ.
+2. **DB thật:** như COT-PHU-PHI-02 (dump kèm hash, `ON_ERROR_STOP`, dấu vân tiền trùng, checker, đối soát tổng khách trước = sau,
+   máy canh `--dry-run` rồi `--accept` nếu có mục).
+3. **Đổi release** như COT-PHU-PHI-02. Sau khi API chạy lại: `get_ledger` của một sổ được trả cột có cột đó với `"book": true`,
+   sổ khác không có.
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-04-v7-cot-rieng-cua-so.rollback.sql` (trả bốn hàm bản COT-PHU-PHI-02, bỏ `set_book_fee_columns`); lùi DB thì
+lùi code cùng lúc. Lệnh cột riêng thay mọi dòng `book_fee_column` của sổ bằng đúng các cột riêng, nên sổ nào đã đổi cột riêng thì
+rollback tiếp COT-PHU-PHI-02 không còn bộ cột cũ đầy đủ cho sổ đó.
+
 ## Xóa nhiều dòng và số nợ trước → sau (NUT-XOA-DONG-02) — nâng DB đang có
 
 Người dùng chốt phương án C cho việc xóa/hủy dòng ở Sổ khách (chat 3/12/2026, sửa lỗi UX trong đóng băng `DONG-BANG-01`).

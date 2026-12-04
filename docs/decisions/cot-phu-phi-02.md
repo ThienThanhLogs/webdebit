@@ -33,6 +33,8 @@ Chỉ đổi cách hiện: không đổi dòng phụ phí, tiền, số dư, ph�
 
 ## Hiệu lực và giới hạn
 
+Sửa đổi 4/12/2026 bởi [COT-PHU-PHI-03](cot-phu-phi-03.md): + Cột phí thêm cột riêng cho sổ đang mở (sau bộ chung), không thêm vào bộ chung; ba sổ có lại cột riêng cũ. Phần dưới đây giữ nguyên.
+
 ĐÃ CHỐT (1)–(5), (7), (8) theo lời người dùng; (6) và cách làm là ĐỀ XUẤT. [Spec](../../specs/v7-cot-phu-phi-chung.md).
 
 ĐÃ TRIỂN KHAI trên `hao` 4/12/2026 ([nhật ký](../deploys/2026-12-04-cot-phu-phi-chung.md)): migration và release `50a94f19`; 3/254 sổ

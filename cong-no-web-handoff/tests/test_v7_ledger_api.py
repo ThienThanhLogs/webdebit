@@ -54,6 +54,7 @@ class FeeApiTest(unittest.TestCase):
             ("/api/v7/trips/fees/replace", "replace_trip_fee", self.common | {"fee_line_id": 1, "fee_type_id": 1, "amount_vnd": "-5"}),
             ("/api/v7/trips/fees/void", "void_trip_fee", self.common | {"fee_line_id": 1}),
             ("/api/v7/fee-columns", "set_fee_columns", {"idempotency_key": "cols", "expected_fee_type_ids": [1], "fee_type_ids": [3, 1]}),
+            ("/api/v7/books/fee-columns", "set_book_fee_columns", self.common | {"fee_type_ids": [9]}),
             ("/api/v7/fee-types", "add_fee_type", {"idempotency_key": "catalog", "name": "FAKE", "kind": "service"}),
             ("/api/v7/fee-types/update", "rename_fee_type", {"command": "rename_fee_type", "idempotency_key": "catalog", "fee_type_id": 1, "name": "FAKE RENAMED"}),
             ("/api/v7/fee-types/update", "set_fee_type_kind", {"command": "set_fee_type_kind", "idempotency_key": "catalog", "fee_type_id": 1, "kind": "pass_through"}),
@@ -73,8 +74,9 @@ class FeeApiTest(unittest.TestCase):
         # COT-PHU-PHI-02: lệnh bộ cột chung không theo sổ, không mang customer_id/expected_version.
         self.assertIn("sokhach.set_fee_columns(j->>'idempotency_key', (j->'expected_fee_type_ids')::jsonb, (j->'fee_type_ids')::jsonb)",
                       api.SQL["set_fee_columns"])
-        self.assertNotIn("set_book_fee_columns", api.SQL)
-        self.assertNotIn("/api/v7/books/fee-columns", api.ROUTES)
+        # COT-PHU-PHI-03: cột riêng của một sổ là lệnh sổ (customer_id, expected_version), ghi Lịch sử sổ.
+        self.assertIn("sokhach.set_book_fee_columns((j->>'customer_id')::bigint, (j->>'expected_version')::bigint, "
+                      "j->>'idempotency_key', (j->'fee_type_ids')::jsonb)", api.SQL["set_book_fee_columns"])
 
     def test_fee_boundaries(self):
         path = "/api/v7/trips/fees/add"
@@ -103,6 +105,17 @@ class FeeApiTest(unittest.TestCase):
         for missing in ("expected_fee_type_ids", "fee_type_ids", "idempotency_key"):
             with self.subTest(missing=missing), self.assertRaises(api.ApiError):
                 api.validate("/api/v7/fee-columns", json.dumps({k: v for k, v in columns.items() if k != missing}).encode())
+        # COT-PHU-PHI-03: cột riêng của sổ được rỗng (bỏ hết cột riêng); mã dương không trùng; phải kèm sổ và version.
+        own = self.common | {"fee_type_ids": [7, 9]}
+        self.assertEqual(api.validate("/api/v7/books/fee-columns", json.dumps(own).encode())[0], "set_book_fee_columns")
+        api.validate("/api/v7/books/fee-columns", json.dumps(own | {"fee_type_ids": []}).encode())
+        for change in ({"fee_type_ids": [7, 7]}, {"fee_type_ids": [0]}, {"fee_type_ids": ["7"]}, {"fee_type_ids": None},
+                       {"expected_fee_type_ids": []}, {"customer_id": 0}, {"expected_version": -1}):
+            with self.subTest(own=change), self.assertRaises(api.ApiError):
+                api.validate("/api/v7/books/fee-columns", json.dumps(own | change).encode())
+        for missing in ("customer_id", "expected_version", "fee_type_ids"):
+            with self.subTest(own_missing=missing), self.assertRaises(api.ApiError):
+                api.validate("/api/v7/books/fee-columns", json.dumps({k: v for k, v in own.items() if k != missing}).encode())
 
     def test_book_vat_route(self):
         # VAT-SO-01/02: tháng, cơ sở và xác nhận đi thẳng vào set_customer_vat theo thứ tự; giá trị lạ bị chặn trước SQL.

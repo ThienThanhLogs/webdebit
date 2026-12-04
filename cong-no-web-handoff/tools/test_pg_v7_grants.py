@@ -78,6 +78,7 @@ WRITE = {
     'add_fee_type(text,text,text)', 'rename_fee_type(text,bigint,text)',
     'set_fee_type_kind(text,bigint,text)', 'set_fee_type_active(text,bigint,boolean)',
     'set_fee_columns(text,jsonb,jsonb)',  # COT-PHU-PHI-02: bộ cột chung, app ghi
+    'set_book_fee_columns(bigint,bigint,text,jsonb)',  # COT-PHU-PHI-03: cột riêng của một sổ, app ghi
     'set_customer_vat(bigint,bigint,text,date,text,boolean)',  # VAT-SO-01, VAT-SO-02
     'preview_customer_vat(bigint,date,text)',  # VAT-SO-02: xem trước, chỉ đọc, chỉ app
     'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',
@@ -129,7 +130,7 @@ KNOWN_FUNCTIONS.update({'_compat_trip_fee', '_sync_trip_fee', '_guard_fee_line',
 KNOWN_FUNCTIONS.update({'_fee_lines', '_fee_columns', '_fee_target', '_change_trip_fees', '_change_fee_type',
                         'add_trip_fees', 'set_trip_fee_type', 'replace_trip_fee', 'void_trip_fee',
                         'add_fee_type', 'rename_fee_type', 'set_fee_type_kind', 'set_fee_type_active',
-                        'set_fee_columns', 'get_fee_types', 'get_fee_type_overview'})
+                        'set_fee_columns', 'set_book_fee_columns', 'get_fee_types', 'get_fee_type_overview'})
 KNOWN_FUNCTIONS.update({'_guard_receipt_image', '_receipt_image_matches', 'attach_receipt_image',
                         'remove_receipt_image', 'list_receipt_images', 'get_receipt_image', 'find_receipt_image'})
 KNOWN_FUNCTIONS.update({'_price_key', '_price_table', '_lookup_price', '_price_trip_rows', '_price_text', '_price_date',

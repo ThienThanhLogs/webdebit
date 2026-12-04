@@ -3,7 +3,8 @@
   // COT-PHU-PHI-02 (specs/v7-cot-phu-phi-chung.md): Quản trị › Loại phụ phí, chỉ quản lý. Đọc GET /api/v7/admin/fee-types (danh
   // mục kèm số chuyến, số sổ và 50 lần đổi gần nhất). Ba nhóm: có cột trên sổ (theo thứ tự cột chung), cộng vào cột Khác, đã ngừng
   // dùng. Sửa tên, tính chất; ngừng dùng (hỏi lại), dùng lại; thêm loại. Đổi cột (dời, ẩn, thêm) ở tên cột trên Sổ khách, không ở
-  // đây. Loại hệ thống (Khác, Giảm trừ, Phụ phí ban đầu) chỉ xem. Không đụng tiền: khoản đã ghi giữ nguyên loại và số.
+  // đây; COT-PHU-PHI-03: loại có cột riêng ở vài sổ ghi số sổ (own_books). Loại hệ thống (Khác, Giảm trừ, Phụ phí ban đầu) chỉ
+  // xem. Không đụng tiền: khoản đã ghi giữ nguyên loại và số.
   const { esc } = CongNoFormat;
   const $ = id => document.getElementById(id);
   const URL_DATA = '/api/v7/admin/fee-types';
@@ -18,7 +19,8 @@
   const types = () => data?.fee_types ?? [];
   const typeName = id => types().find(type => type.id === id)?.name ?? `Loại #${id}`;
   const columns = () => types().filter(type => type.default_position != null).sort((a, b) => a.default_position - b.default_position);
-  const usage = type => type.trips ? `${type.trips} chuyến · ${type.books} sổ có khoản` : 'Chưa có khoản nào';
+  const usage = type => (type.trips ? `${type.trips} chuyến · ${type.books} sổ có khoản` : 'Chưa có khoản nào')
+    + (type.own_books ? ` · cột riêng ở ${type.own_books} sổ` : '');
   const at = iso => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   function flash(text) {
@@ -52,7 +54,8 @@
       + `<p class="lpp-ask-note">Tên và tính chất đổi ở mọi sổ, cả khoản đã ghi; số tiền không đổi.</p>${error()}</div>`;
   }
   function offHtml(type) {
-    const column = type.default_position != null ? ` Cột ${type.name} bỏ khỏi mọi sổ, tiền của loại này cộng vào cột Khác.` : '';
+    const column = type.default_position != null ? ` Cột ${type.name} bỏ khỏi mọi sổ, tiền của loại này cộng vào cột Khác.`
+      : type.own_books ? ` Cột riêng ở ${type.own_books} sổ cũng bỏ, tiền cộng vào cột Khác.` : '';
     return `<div class="lpp-row lpp-ask danger" data-id="${type.id}" role="group" aria-label="Xác nhận ngừng dùng">`
       + `<span class="ask">Ngừng dùng <b>${esc(type.name)}</b>? Khoản mới ở mọi sổ không chọn được loại này.${esc(column)} Khoản đã ghi giữ nguyên.</span>`
       + '<div class="nd-acts"><button type="button" class="nd-btn" data-act="cancel">Thôi</button>'
@@ -74,7 +77,7 @@
       + `<div class="nd-rename"><input class="lpp-name-input" type="text" maxlength="200" placeholder="Tên loại, ví dụ Nâng hạ" aria-label="Tên loại mới" value="${esc(pending.name ?? '')}">`
       + `${kindSelect(pending.value ?? 'service', 'Tính chất loại mới')}</div>`
       + '<div class="nd-acts"><button type="button" class="nd-btn" data-act="cancel">Thôi</button><button type="button" class="nd-btn primary" data-act="add-confirm">Thêm</button></div>'
-      + `<p class="lpp-ask-note">Loại mới cộng vào cột Khác; muốn có cột riêng thì thêm ở tên cột trên Sổ khách.</p>${error()}</div>`;
+      + `<p class="lpp-ask-note">Loại mới cộng vào cột Khác; muốn có cột thì bấm + Cột phí trên Sổ khách.</p>${error()}</div>`;
   }
   // Một dòng Lịch sử: đổi danh mục (trước → sau của dòng loại) hay đổi bộ cột (bộ trước → bộ sau).
   function eventText(event) {
@@ -184,7 +187,7 @@
     else if (act === 'cancel') { pending = null; draw(); }
     else if (act === 'save') save(row, type);
     else if (act === 'off-confirm') update(type.id, { command: 'set_fee_type_active', active: false }, `Đã ngừng dùng ${type.name} ở mọi sổ.`);
-    else if (act === 'on') update(type.id, { command: 'set_fee_type_active', active: true }, `Đã dùng lại ${type.name}. Muốn có cột thì thêm ở tên cột trên Sổ khách.`);
+    else if (act === 'on') update(type.id, { command: 'set_fee_type_active', active: true }, `Đã dùng lại ${type.name}. Muốn có cột thì bấm + Cột phí trên Sổ khách.`);
     else if (act === 'add-confirm') {
       const name = typed(row), kind = row.querySelector('.lpp-kind').value;
       Object.assign(pending, { name, value: kind });
