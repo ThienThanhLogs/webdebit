@@ -42,7 +42,10 @@
       "Bash(rm -rf*)",
       "Read(./.env)",
       "Read(./.env.*)",
-      "Read(//d/webdebit/.codex/**)"
+      "Read(//d/webdebit/.codex/**)",
+      "Edit(//**/so-khach-v7-pack.js)",
+      "Edit(//**/so-khach-v7-pack.css)",
+      "Edit(//**/v7_schema_current.pgsql)"
     ]
   }
 }
