@@ -1202,7 +1202,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 
 /* Phiếu chưa có tham chiếu: không còn chữ "+ Tham chiếu" chỉ hiện khi rê chuột; thêm bằng mục trong ⋯ của phiếu. */
 .pay-list .receipt-ref.empty:not(:has(input)){display:none}
-/* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02, so-khach-v7-cot-phi-ui.js): tên cột phí là nút mở menu,
+/* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02) và cột riêng của sổ (COT-PHU-PHI-03), so-khach-v7-cot-phi-ui.js: tên cột phí là nút mở menu,
  * nút "+ Cột phí" trên thanh bảng chuyến, menu nổi, cột vừa đổi sáng lên. Màu và bo góc qua token của so-khach-v7-priority.css
  * (lint:tok); nạp sau file đó để cột sáng lên đè nền tiêu đề phí. */
 :root{--col-btn-radius:6px;--col-btn-line:#8daac9;--col-btn-ink:#173d65;--col-btn-hover:#eef4fb}
@@ -1217,6 +1217,9 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .fee-col-menu:hover{border-color:var(--col-btn-line);background:var(--surface)}
 .fee-col-menu[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
 .fee-col-menu:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+/* COT-PHU-PHI-03: cột chỉ của sổ này (sau bộ chung): tên gạch chân nét đứt, đọc được mà không cần màu. */
+.fee-col-menu.is-book .fee-col-name{text-decoration:underline dashed var(--col-btn-line);text-decoration-thickness:2px;text-underline-offset:3px}
+.fee-col-pop-head small{display:block;margin-top:2px;font-size:13px}
 
 /* "+ Cột phí": cùng kiểu nút "Hiện cột phí trống" bên cạnh. */
 .fee-col-add{min-height:36px;padding:0 12px;border:1px solid var(--col-btn-line);border-radius:var(--col-btn-radius);background:var(--surface);

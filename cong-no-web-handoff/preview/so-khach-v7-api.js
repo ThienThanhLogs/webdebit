@@ -43,6 +43,7 @@
     feeReplace: ['/api/v7/trips/fees/replace', ['fee_line_id', 'fee_type_id', 'amount_vnd', 'note']],
     feeVoid: ['/api/v7/trips/fees/void', ['fee_line_id']],
     bookVat: ['/api/v7/books/vat', ['month', 'base', 'confirm_typed']],   // VAT-SO-01/02
+    bookFeeColumns: ['/api/v7/books/fee-columns', ['fee_type_ids']],     // COT-PHU-PHI-03: cột riêng của sổ
   };
   // Danh mục loại phụ phí và bộ cột phụ phí dùng chung mọi sổ: không gắn khách, không version sổ. Bộ cột (COT-PHU-PHI-02) mang
   // bộ người gửi đang thấy; máy chủ có bộ khác thì từ chối FEE_COLUMNS_CHANGED.

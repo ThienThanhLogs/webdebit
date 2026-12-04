@@ -14,7 +14,7 @@ function fresh() {
     fee_types: [
       type(1, 'Neo', { default_position: 1, trips: 12, books: 3 }),
       type(2, 'Điện', { default_position: 2 }),
-      type(3, 'Ghép', { trips: 4, books: 2 }),
+      type(3, 'Ghép', { trips: 4, books: 2, own_books: 2 }),
       type(4, 'Bảo hiểm', { kind: 'pass_through', trips: 2, books: 1 }),
       type(5, 'Cân hàng cũ', { active: false, trips: 1, books: 1 }),
       type(7, 'Khác', { system_key: 'other', trips: 5, books: 2 }),
@@ -102,15 +102,18 @@ const idle = page => page.waitForFunction(() => !document.querySelector('#refres
 test('Loại phụ phí: ba nhóm theo cột chung, loại hệ thống chỉ xem, Lịch sử ghi câu ngắn, thẻ Quản trị sáng, không cuộn ngang', () => withPage({}, async page => {
   assert.equal(await page.locator('nav.admin-tabs a.active').innerText(), 'Loại phụ phí');
   assert.equal(await page.locator('body').getAttribute('data-presence'), 'loai-phu-phi');
-  // Có cột trên sổ: đúng thứ tự cột, đánh số 1, 2.
+  // Có cột ở mọi sổ: đúng thứ tự cột, đánh số 1, 2.
   assert.deepEqual(await names(page, 'cols'), ['Neo', 'Điện']);
   assert.deepEqual(await page.locator('#cols .lpp-pos').allInnerTexts(), ['1', '2']);
   assert.equal(await page.locator('#cols-count').innerText(), '2 cột');
   assert.equal(await row(page, 1).locator('.sub').innerText(), '12 chuyến · 3 sổ có khoản');
   assert.equal(await row(page, 2).locator('.sub').innerText(), 'Chưa có khoản nào');
-  // Cộng vào cột Khác: loại thường theo danh mục, loại hệ thống cuối, không có nút.
+  // Không có cột chung: loại thường theo danh mục, loại hệ thống cuối, không có nút; sổ nào có cột riêng thì ghi số sổ (COT-PHU-PHI-03).
+  assert.match(await page.locator('#cols-title').innerText(), /^Có cột ở mọi sổ/);
+  assert.match(await page.locator('#other-title').innerText(), /^Không có cột chung/);
   assert.deepEqual(await names(page, 'other'), ['Ghép', 'Bảo hiểmChi hộ', 'Khác']);
   assert.equal(await page.locator('#other-count').innerText(), '3 loại');
+  assert.equal(await row(page, 3).locator('.sub').innerText(), '4 chuyến · 2 sổ có khoản · cột riêng ở 2 sổ');
   assert.equal(await row(page, 7).locator('button').count(), 0);
   assert.equal(await row(page, 7).locator('.sub').innerText(), 'Loại hệ thống, không sửa · 5 chuyến · 2 sổ có khoản');
   // Mỗi dòng một nút; Ngừng dùng nằm trong dòng sửa.
@@ -172,6 +175,12 @@ test('Ngừng dùng (trong dòng sửa) hỏi trên dòng, đứng ở Thôi; xo
   await page.keyboard.press('Enter');
   assert.equal(await ask.count(), 0);
   assert.deepEqual(state.posts, []);
+  // Loại có cột riêng ở vài sổ (COT-PHU-PHI-03): câu hỏi nói trước cột riêng cũng bỏ.
+  await row(page, 3).getByRole('button', { name: 'Sửa' }).click();
+  await row(page, 3).getByRole('button', { name: 'Ngừng dùng' }).click();
+  assert.match(await ask.innerText(), /Ngừng dùng Ghép\? .*Cột riêng ở 2 sổ cũng bỏ, tiền cộng vào cột Khác\. Khoản đã ghi giữ nguyên\./);
+  await page.keyboard.press('Enter');
+  assert.equal(await ask.count(), 0);
   await stop();
   await ask.getByRole('button', { name: 'Ngừng dùng' }).click();
   await page.locator('#flash:has-text("Đã ngừng dùng Neo")').waitFor();

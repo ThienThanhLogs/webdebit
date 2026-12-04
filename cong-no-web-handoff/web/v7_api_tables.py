@@ -86,6 +86,8 @@ ROUTES = {
     "/api/v7/fee-types/update": ("fee_type_update", {"command", "fee_type_id", "name", "kind", "active"}),
     # COT-PHU-PHI-02: bộ cột phụ phí chung của mọi sổ, không theo sổ; expected_fee_type_ids là bộ người gửi đang thấy.
     "/api/v7/fee-columns": ("set_fee_columns", {"expected_fee_type_ids", "fee_type_ids"}),
+    # COT-PHU-PHI-03: cột riêng của một sổ (loại không có trong bộ chung), lệnh sổ có version, ghi Lịch sử sổ.
+    "/api/v7/books/fee-columns": ("set_book_fee_columns", {"fee_type_ids"}),
     # VAT-SO-01/02: VAT 8% của sổ từ một tháng (base none/price/row) tới trước mốc kế tiếp; các tháng đó phải đang mở;
     # confirm_typed: vẫn ghi khi có dòng đã có khoản phụ phí đúng bằng VAT (xem trước: GET /api/v7/books/vat/preview).
     "/api/v7/books/vat": ("set_customer_vat", {"month", "base", "confirm_typed"}),
@@ -323,6 +325,7 @@ ARGUMENTS = {
     # Không có đường POST riêng: chỉ /api/v7/ps/fees gọi, với kế hoạch server tự tính từ bảng PS.
     "rewrite_trip_fees": ("target", "expected_line_ids", "lines", "source"),
     "set_fee_columns": ("idempotency_key", "expected_fee_type_ids", "fee_type_ids"),
+    "set_book_fee_columns": ("fee_type_ids",),
     "set_customer_vat": ("month", "base", "confirm_typed"),
     "add_fee_type": ("idempotency_key", "name", "kind"),
     "rename_fee_type": ("idempotency_key", "fee_type_id", "name"),
