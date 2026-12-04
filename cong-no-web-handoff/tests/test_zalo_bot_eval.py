@@ -61,10 +61,13 @@ class EvalTests(unittest.TestCase):
         by_id = {case.id: case for case in cases}
         self.assertEqual(by_id["tong_no"].expect, [["395.045.000 đ"]])
         self.assertEqual(by_id["no_nhieu_nhat"].expect, [["Khách A"]])
-        self.assertEqual(by_id["no_khach_7"].question, "Khách Khách A còn nợ bao nhiêu?")
+        self.assertEqual(by_id["no_khach_7"].question, "Khách Khách A (mã sổ 7) còn nợ bao nhiêu?")
         self.assertEqual(by_id["qua_han_7"].expect, [["120.500.000 đ"]])
         self.assertIn("20/10/2026", by_id["tra_cuoi_7"].expect[0])
-        self.assertEqual(by_id["thang_7"].question, "Tháng 8/2026 khách Khách A còn nợ bao nhiêu?")
+        self.assertEqual(by_id["thang_7"].question, "Tháng 8/2026 khách Khách A (mã sổ 7) còn nợ bao nhiêu?")
+        gate = model.BookGate(by_id["no_khach_7"].question)   # tìm ra hai sổ: câu nêu mã sổ 7 thì sổ kia bị chặn, sổ 7 thì không
+        gate.seen("tim_khach", {"khach": [{"khach_id": 7, "ten": "Khách A"}, {"khach_id": 70, "ten": "Khách Anh"}]})
+        self.assertEqual(gate.blocked, {70})
         self.assertEqual(by_id["doi_soat_7"].expect, [["khớp"]])
         self.assertEqual(by_id["doi_soat_cuoi"].expect, [["14:09"]])
         self.assertEqual(by_id["bao_chuyen"].expect, [["45.000 đ"]])
