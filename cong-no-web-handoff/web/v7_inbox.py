@@ -64,6 +64,13 @@ AUTO_LOG = 2000
 # Lịch sử) để điền ngày cho dòng sổ gốc không ngày ở mọi tháng, và đưa chuyến mới vào tháng khóa từ tháng này trở đi
 # (trước đó sổ gốc là chuẩn).
 AUTO_LOCKED_TRIPS_FROM = "2026-10"
+# MAY-XOA-CHUYEN-01 (4/12/2026): chuyến máy lấy từ booking mà booking đã xóa dòng ("Sheet không còn dòng này", chưa ai bấm Giữ)
+# thì máy xóa, cùng cờ `trips`, khi đã thấy mất từ REMOVE_AFTER_SECONDS (người cắt rồi dán lại dòng, sửa số container hai bước
+# không bị xóa nhầm). Lần đầu thấy mất nhớ trong RAM: API khởi động lại thì đếm lại, chỉ chậm hơn. Một lượt thấy hơn
+# REMOVE_MAX_PER_ROUND chuyến mất ở mọi sổ thì nghi lỗi nguồn (sự cố 2/12/2026, chốt mất hàng loạt của tools/sheet_source_drop.py
+# chỉ bắt từ 10 dòng một lượt): không xóa chuyến nào, để người xem.
+REMOVE_AFTER_SECONDS = 3600
+REMOVE_MAX_PER_ROUND = 5
 # MAY-GIA-01 (3/11/2026): máy ghi giá Sheet sẵn sàng (READY, và dòng chỉ vướng tháng khóa) như nút "Ghi N giá từ Sheet",
 # ở mọi tháng nợ từ mốc này, tháng mở hay khóa; tháng khóa thì mở, ghi, khóa lại. Bật bằng WEBDEBIT_AUTO_SHEET=prices.
 AUTO_PRICES_FROM = AUTO_LOCKED_TRIPS_FROM
@@ -267,6 +274,9 @@ def machine_entries(customer_id: int, ledger: dict[str, Any], day: str) -> list[
             new = after["trip"]
             entries.append(base | {"kind": "container", "container": new.get("value"), "field": "container",
                                    "before": (before.get("trip") or {}).get("value"), "after": new.get("value")})
+        elif kind == "trip_delete":   # MAY-XOA-CHUYEN-01
+            trip = before.get("trip") or {}
+            entries.append(base | {"kind": "removed", "container": trip.get("container"), "event_date": trip.get("event_date")})
         elif kind == "legacy_edit" and isinstance(after.get("legacy"), dict):
             new, old = after["legacy"], before.get("legacy") or {}
             if new.get("field") == "event_date":
@@ -372,7 +382,8 @@ def summarize(customer_id: int, ledger: dict[str, Any]) -> dict[str, Any] | None
                      "items": [_receipt_item(r, True) for r in ready_rows]
                      + [_receipt_item(r, False) for r in receipts.get("review") or []],
                      "locked_months": _locked_months(ledger, {str(r.get("date") or "")[:7] for r in ready_rows if r.get("date")})},
-        "removed": {"count": len(removed), "amount_vnd": str(sum(a for a in removed_amounts if a is not None))},
+        "removed": {"count": len(removed), "amount_vnd": str(sum(a for a in removed_amounts if a is not None)),
+                    "trip_ids": [row["trip_id"] for row in removed if type(row.get("trip_id")) is int]},   # MAY-XOA-CHUYEN-01
         "trips_new": trips_new,
         "road_new": road_new,   # phần chuyến bộ trong `trips_new`: máy đưa vào khi bật `road`; không cộng vào `busy`
         "container_fix": container_fix,   # phần "booking sửa container" trong `trips_check`; không cộng vào `busy`
@@ -416,6 +427,7 @@ class Inbox:
         self.dirty: set[int] = set()
         self.unavailable = False
         self.auto_log: deque = deque(maxlen=AUTO_LOG)
+        self.removed_seen: dict[int, float] = {}   # MAY-XOA-CHUYEN-01: chuyến booking không còn dòng → lúc máy thấy mất lần đầu
         self.auto_errors = 0
         # Lỗi máy của lượt nền vừa xong và số lượt liền có lỗi (audit vận hành 23/11/2026, O4): máy canh báo khi lỗi lặp hai lượt.
         self.auto_errors_last_round = 0
@@ -636,9 +648,10 @@ class Inbox:
             self.header_todo &= set(customers)
             table_todo = set(self.table_todo) & set(customers) if table else set()
             self.table_todo &= set(customers)
+        due = self._removal_due(books) if trips else {}
         todo = sorted({cid for cid, book in books.items() if (text and book["text_diff"]) or pasting(book)
                        or (trips and book["container_fix"])
-                       or (prices and book["prices_auto"]) or (ps and book["ps_auto"])} | header_todo | table_todo)
+                       or (prices and book["prices_auto"]) or (ps and book["ps_auto"])} | header_todo | table_todo | set(due))
         if todo and key is not None:
             for customer_id in todo:
                 # Sổ chỉ có việc tách theo tên cột thì không có trong `books` (việc máy không cộng vào việc của sổ).
@@ -650,6 +663,8 @@ class Inbox:
                 if trips and book["container_fix"]:
                     # Trước bước dán: dòng booking đã sửa container ghép vào chuyến cũ, không thành chuyến thứ hai.
                     self._auto_container(shared, customer_id)
+                if customer_id in due:
+                    self._auto_removed(shared, customer_id, set(due[customer_id]))
                 # Đọc lại chuyến web mọi sổ cho từng sổ: chuyến máy vừa thêm ở sổ trước phải chặn được ở sổ sau.
                 if trips and book["trips_new"] - book["road_new"]:
                     self._auto_trips(SharedReads(shared.runner), customer_id)
@@ -862,6 +877,63 @@ class Inbox:
                 version = in_month(runner, customer_id, version, ledger, month, f"{AUTO_ACTOR}:container:{customer_id}", edit_all)
             except ApiError as exc:
                 self._error("sửa container", customer_id, exc)
+                return
+
+    def _removal_due(self, books: dict[int, dict]) -> dict[int, list[int]]:
+        """MAY-XOA-CHUYEN-01: chuyến booking không còn dòng đã mất đủ lâu, theo sổ. Cập nhật lúc thấy mất lần đầu của mọi chuyến."""
+        now = self.clock()
+        missing = {trip_id: cid for cid, book in books.items() for trip_id in (book.get("removed") or {}).get("trip_ids") or ()}
+        with self.lock:
+            self.removed_seen = {trip_id: self.removed_seen.get(trip_id, now) for trip_id in missing}
+            seen = dict(self.removed_seen)
+        if len(missing) > REMOVE_MAX_PER_ROUND:
+            print(f"V7 máy (theo Sheet): {len(missing)} chuyến booking không còn dòng, quá {REMOVE_MAX_PER_ROUND}: nghi lỗi nguồn, "
+                  "không tự xóa", file=sys.stderr, flush=True)
+            return {}
+        due: dict[int, list[int]] = {}
+        for trip_id, cid in missing.items():
+            if now - seen[trip_id] >= REMOVE_AFTER_SECONDS:
+                due.setdefault(cid, []).append(trip_id)
+        return due
+
+    def _auto_removed(self, runner, customer_id: int, due: set[int]) -> None:
+        """MAY-XOA-CHUYEN-01: xóa các chuyến `due` mà booking vẫn không còn dòng ở lần đọc này, bằng lệnh xóa chuyến của người.
+
+        `delete_trip` ghi Lịch sử (ảnh trước của chuyến) và phân bổ lại phiếu thu. Gom theo tháng nợ: tháng mở xóa thẳng; tháng
+        khóa từ AUTO_LOCKED_TRIPS_FROM thì máy mở, xóa, khóa lại (MAY-KHOA-01); tháng khóa cũ hơn để người. Lỗi dừng sổ đó.
+        """
+        try:
+            ledger = runner.run("get_ledger", {"customer_id": customer_id}, AUTO_ACTOR)
+            projection = sheet_projection(runner, ledger, AUTO_ACTOR)
+        except (ApiError, ValueError) as exc:
+            self._error("đọc chuyến booking đã bỏ", customer_id, exc)
+            return
+        months: dict[str, list[dict[str, Any]]] = {}
+        for item in projection.get("removed_items") or []:
+            if item.get("trip_id") in due:
+                months.setdefault(str(item.get("month") or "")[:7], []).append(item)
+        locked = set(_locked_months(ledger, set(months)))
+        version, digest = ledger.get("version"), projection.get("snapshot_sha256")
+        for month in sorted(months):
+            if not month or (month in locked and month < AUTO_LOCKED_TRIPS_FROM):
+                continue
+
+            def delete_all(at, rows=months[month]):
+                for item in rows:
+                    key = f"auto:{digest}:trip:{item['trip_id']}:delete"
+                    at = runner.run("delete_trip", {
+                        "customer_id": customer_id, "expected_version": at,
+                        "idempotency_key": hashlib.sha256(key.encode()).hexdigest(), "trip_id": item["trip_id"]},
+                        AUTO_ACTOR).get("version", at)
+                    with self.lock:
+                        self.removed_seen.pop(item["trip_id"], None)
+                        self.auto_log.appendleft({"at": self.clock(), "customer_id": customer_id, "kind": "removed",
+                                                  "container": item.get("container"), "event_date": item.get("event_date")})
+                return at
+            try:
+                version = in_month(runner, customer_id, version, ledger, month, f"{AUTO_ACTOR}:xoa:{customer_id}", delete_all)
+            except ApiError as exc:
+                self._error("xóa chuyến booking đã bỏ", customer_id, exc)
                 return
 
     def _auto_trips(self, runner, customer_id: int) -> None:
