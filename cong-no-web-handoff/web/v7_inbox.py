@@ -698,9 +698,15 @@ class Inbox:
             self.failed_rounds = self.failed_rounds + 1 if failed else 0
             self.auto_errors_last_round = self.auto_errors - errors_before
             self.auto_error_rounds = self.auto_error_rounds + 1 if self.auto_errors_last_round else 0
-            self.computed_at, self.key, self.running = self.clock(), key, False
+            self.computed_at, self.key = self.clock(), key
             self.unavailable = key is None
-        self.save()
+        # Lượt chỉ xong (`running` tắt) khi đã lưu file: ai chờ `running` tắt (lượt nền kế, test dọn thư mục tạm) không gặp
+        # file đang ghi dở (CI Windows 4/12/2026: WinError 145 khi dọn thư mục lúc file tạm vừa sinh).
+        try:
+            self.save()
+        finally:
+            with self.lock:
+                self.running = False
 
     def save(self) -> None:
         """Ghi kết quả lượt nền vừa xong (qua file tạm rồi đổi tên). Lỗi chỉ in một dòng: hộp vẫn chạy trong RAM như trước."""

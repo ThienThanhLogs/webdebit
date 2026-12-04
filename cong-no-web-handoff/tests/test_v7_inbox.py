@@ -1400,10 +1400,7 @@ class InboxRestartCacheTests(unittest.TestCase):
                     gate.wait(5)
                 return super().run(function, payload, actor)
 
-        before = set(threading.enumerate())
         after.start(Slow([1, 2, 5]))   # như API vừa khởi động: lượt đầu chạy nền
-        background = [thread for thread in threading.enumerate() if thread not in before and thread.name == "hop-viec"]
-        self.assertEqual(len(background), 1)
         try:
             view = after.view(Slow([1, 2, 5]))
             self.assertEqual((view["state"], view["refreshing"]), ("ready", True))
@@ -1414,11 +1411,9 @@ class InboxRestartCacheTests(unittest.TestCase):
             gate.set()
         wait_idle(after)
         self.assertGreater(after.computed_at, saved)   # lượt thật xong thì thay kết quả cũ
-        # refresh_all hạ cờ running rồi mới save() ghi file vào thư mục tạm: chờ luồng nền dừng hẳn, không thì addCleanup dọn thư mục
-        # lúc luồng còn ghi (Windows: WinError 145 "directory is not empty").
-        background[0].join(5)
-        self.assertFalse(background[0].is_alive())
+        # Lượt chỉ xong khi đã lưu file: hết `running` thì file đã có lượt mới, không còn file tạm cho dọn thư mục vấp phải.
         self.assertEqual(json.loads(self.cache.read_text(encoding="utf-8"))["computed_at"], after.computed_at)
+        self.assertFalse(Path(str(self.cache) + ".tmp").exists())
 
     def test_missing_old_broken_or_foreign_cache_keeps_computing_as_before(self):
         saved = self.saved_round()
