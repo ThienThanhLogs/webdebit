@@ -103,7 +103,7 @@ def parse(raw: bytes) -> dict:
 
 
 # Người làm không phải người (HANG-CHO-01 Q1, P3): máy tự lấy chữ mô tả theo Sheet.
-MACHINE_NAMES = {"may-theo-sheet": "Máy (theo Sheet)"}
+MACHINE_NAMES = {"may-theo-sheet": "Máy (theo Sheet)", "may-theo-bang-gia": "Máy (theo bảng giá)"}   # BANG-GIA-06
 
 
 def display_name(actor: str, names: dict[str, str] | None = None) -> str:

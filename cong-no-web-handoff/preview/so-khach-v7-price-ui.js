@@ -59,11 +59,14 @@
       : row.differs && row.from_table && trips.get(row.trip_id)?.editable === true).map(row => row.trip_id);
   }
 
-  // SO-GON-06: "Điền giá theo bảng" là việc (thanh việc), "Bảng giá" là cài đặt (menu Cài đặt ▾).
+  // SO-GON-06: "Điền giá theo bảng" là việc (thanh việc), "Bảng giá" là cài đặt của sổ (nút hình trên thanh chuyến, sửa đổi
+  // 4/12/2026).
   ctx.priceButtons = active => {
     if (!active) return { task: '', setting: '' };
     const ready = status?.ready_count ?? 0;
-    return { setting: '<button class="price-table-open" aria-haspopup="dialog">Bảng giá</button>',
+    return { setting: '<button class="price-table-open" aria-haspopup="dialog" aria-label="Bảng giá" title="Bảng giá"><svg viewBox="0 0 24 24" aria-hidden="true">'
+      + '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/>'
+      + '<circle cx="7.5" cy="7.5" r="1.2"/></svg></button>',
       task: ready && !confirm ? `<button class="price-table-apply">Điền giá theo bảng (${ready} chuyến)</button>` : '' };
   };
 

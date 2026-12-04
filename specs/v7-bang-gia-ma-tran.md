@@ -28,7 +28,7 @@ Thứ tự nhìn trong khung 1280×560: (1) thanh trên — tên sổ, trạng t
 
 | Việc | Thao tác | Kết quả trên màn |
 | --- | --- | --- |
-| Mở | Cài đặt ▾ → **Bảng giá** | "Đang đọc bảng giá…" rồi lưới; lỗi đọc thì báo và không cho sửa |
+| Mở | Nút **Bảng giá** (hình nhãn giá) trên thanh chuyến; trước 4/12/2026 là Cài đặt ▾ → Bảng giá | "Đang đọc bảng giá…" rồi lưới; lỗi đọc thì báo và không cho sửa |
 | Nạp lần đầu | Bảng trống hiện hướng dẫn và hình vùng Sheet → bấm vào ô dán (hoặc **Dán từ Sheet**) → Ctrl+V | Dòng phẳng tự gộp: cùng (Từ, Đến) thành một đợt, cùng (Nơi đi, Nơi đến) thành một hàng. Báo "Đã dán N dòng giá vào M đợt[, K shipper áp giá TT]" |
 | Dán lại vùng đã sửa trên Sheet | Như trên khi bảng đã có | Ô cùng đợt + cùng hàng bị thay giá mới (tô vàng); đợt/hàng mới thêm vào |
 | Dán một cột giá | Đứng ở ô giá, Ctrl+V khối 1–2 cột nhiều dòng | Điền xuống từ hàng đang đứng (cột 1 → ô đó, cột 2 → ô bên phải) theo thứ tự hàng đang hiện |

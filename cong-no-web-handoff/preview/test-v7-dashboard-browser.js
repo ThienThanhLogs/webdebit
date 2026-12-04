@@ -671,7 +671,7 @@ test('Việc cần làm MAY-PS-01: chip Máy đếm phụ phí đã phân loại
     ps_items: [{ at: '2026-11-01T12:00:00+00:00', kind: 'ps', customer_id: 2, container: 'MAUU0000004', date: '2026-06-11', month: '2026-06', locked: true }] };
   await withPage({ inbox: { ...INBOX_EMPTY, auto, books: [] } }, async page => {
     await page.locator('[data-tab="may"]').click();
-    assert.equal(await page.locator('.actor-chip', { hasText: 'Máy' }).getAttribute('title'), 'Máy theo Sheet hôm nay: 0 chuyến mới, 0 ô chữ, 0 giá, 1 phụ phí phân loại');
+    assert.equal(await page.locator('.actor-chip', { hasText: 'Máy' }).getAttribute('title'), 'Máy hôm nay: 0 chuyến mới, 0 ô chữ, 0 giá theo Sheet, 1 phụ phí phân loại');
   }, '/viec-can-lam.html');
 });
 
@@ -688,7 +688,7 @@ test('Việc cần làm MAY-GIA-01: chip Máy đếm giá riêng', async () => {
   await withPage({ inbox: { ...INBOX_EMPTY, auto, books: [] } }, async page => {
     await page.locator('[data-tab="may"]').click();
     const chip = page.locator('.actor-chip', { hasText: 'Máy' });
-    assert.equal(await chip.getAttribute('title'), 'Máy theo Sheet hôm nay: 0 chuyến mới, 0 ô chữ, 3 giá');
+    assert.equal(await chip.getAttribute('title'), 'Máy hôm nay: 0 chuyến mới, 0 ô chữ, 3 giá theo Sheet');
   }, '/viec-can-lam.html');
 });
 

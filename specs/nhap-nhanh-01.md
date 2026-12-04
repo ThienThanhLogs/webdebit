@@ -96,5 +96,5 @@ Không đổi máy chủ, SQL hay quy tắc tiền.
 ## Thay đổi đi kèm (tìm ra khi làm)
 
 - `hasPending()` chỉ còn nghĩa "còn lệnh chưa rõ kết quả hoặc lệnh thường đang gửi". Hàng đợi đang ghi bình thường là `saving()`, nên Ghi phiếu thu, duyệt Sheet… không bị chặn. Tự làm mới 60 giây tạm dừng cả khi `saving()`.
-- Menu "Cài đặt ▾" đang mở thì không vẽ lại nền. Lần vẽ lại sau khi đổi cỡ màn đóng mất menu giữa lúc chọn mục; test ma trận bảng giá 1280×560 lộ ra lỗi này.
+- Menu "Cài đặt ▾" đang mở thì không vẽ lại nền. Lần vẽ lại sau khi đổi cỡ màn đóng mất menu giữa lúc chọn mục; test ma trận bảng giá 1280×560 lộ ra lỗi này. (Menu này bỏ từ 4/12/2026, `SO-GON-06` sửa đổi.)
 - Câu "Sổ vừa thay đổi" vẫn kèm tên người cùng mở sổ khi đứng sau "Chưa lưu ô …:".

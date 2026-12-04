@@ -79,8 +79,9 @@ dòng cron; trang :3002: dừng container mới, đổi tên bản rollback về
 
 ## CÒN MỞ
 
-- ACL: hai thiết bị của một login khác chủ sổ vào được mọi cổng của `hao`. Người dùng xác nhận, hoặc thu hẹp trong trang
-  quản trị Tailscale (Claude không có quyền đó).
+- ~~ACL: hai thiết bị của một login khác chủ sổ vào được mọi cổng của `hao`.~~ Đóng 4/12/2026: người dùng xác nhận trong
+  chat hai thiết bị đó là của người tin được, giữ luật "mọi cổng", không đổi ACL. Lớp ứng dụng vẫn chặn login đó khỏi sổ
+  ([`ACCESS-01`](../decisions/access-01.md)). Thêm thiết bị hay login mới vào luật "mọi cổng" thì hỏi lại.
 - Hai repo của runner: mọi lượt `startup_failure`. Job sao lưu DB production của một trong hai repo không có lượt thành công
   từ 6/10/2026 (đọc qua API; chưa mở trang lỗi).
 - File chờ nạp trong `/tmp` và `/var/tmp` vẫn đọc được bởi mọi user (bước triển khai có lúc cần `postgres` đọc chúng); runner

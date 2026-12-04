@@ -143,6 +143,9 @@
   #the-so .month-chip,#the-so .month-chip.locked,#the-so .month-empty{height:40px}
   #the-so .month-chip.on,#the-so .month-chip.locked.on{height:46px}
   #the-so .trip-tools button,#the-so .trip-tools #refresh-data{width:40px;min-width:40px;height:40px;min-height:40px}
+  /* Thanh chuyến có sáu nút (SO-GON-06 sửa đổi 4/12/2026): nút xuống hàng riêng dưới tiêu đề, không tràn khỏi khung. */
+  #the-so .trip-toolbar{flex-wrap:wrap;row-gap:8px}
+  #the-so .trip-tools{flex-basis:100%;margin-left:0}
   #the-so .pay-head .entry-open{height:44px;min-height:44px}
   #the-so .price-strip button,#the-so .receipt-strip button{min-height:40px;padding:0 12px}
   /* Điện thoại chỉ để xem (DIEN-THOAI-CHUYEN-01): không có ô Khác nên không có nút đến cont. */

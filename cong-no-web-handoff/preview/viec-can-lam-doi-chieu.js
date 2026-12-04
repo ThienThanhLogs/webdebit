@@ -252,11 +252,11 @@ globalThis.DoiChieuView = (() => {
     return `${empty}${chips}${table}${aheadNote}${months}`;
   }
 
-  const machineCount = (auto, reconcile) => (auto?.today_count ?? 0) + (auto?.today_trips ?? 0) + (auto?.today_prices ?? 0) + (auto?.today_ps ?? 0) + M.fixedRows(reconcile).length;
+  const machineCount = (auto, reconcile) => (auto?.today_count ?? 0) + (auto?.today_trips ?? 0) + (auto?.today_prices ?? 0) + (auto?.today_ps ?? 0) + (auto?.today_table ?? 0) + M.fixedRows(reconcile).length;
 
   // Tab Đã làm (HOAT-DONG-01): việc đã ghi của một ngày, mọi sổ, cả máy lẫn người, đọc từ Lịch sử trong DB (GET /api/v7/activity).
   // Câu chữ dùng chung với khung Lịch sử của sổ (so-khach-v7-lich-su-cau.js). Hôm nay thêm dòng "Đã ghi hôm nay" như trước.
-  const MACHINE_ACTORS = new Set(['may-theo-sheet']);
+  const MACHINE_ACTORS = new Set(['may-theo-sheet', 'may-theo-bang-gia']);
   const isMachine = event => MACHINE_ACTORS.has(event.actor);
   const dayText = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
   const VND = value => (value === null || value === undefined ? '–' : BigInt(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'));

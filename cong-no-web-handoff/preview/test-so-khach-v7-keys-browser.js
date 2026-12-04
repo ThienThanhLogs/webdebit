@@ -271,9 +271,7 @@ test('Lịch sử: mỗi sự kiện một câu có tên ngắn người làm; l
 }));
 
 test('bảng giá (ma trận): mũi tên lên/xuống sang ô cùng cột hàng trên/dưới, giữ chữ đã gõ; hàng đầu đứng yên', async () => withPage(async ({ page }) => {
-  if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
-  await page.locator('.book-settings > summary').click();   // SO-GON-06: menu Cài đặt ▾
-  await page.click('.price-table-open');
+  await page.click('.trip-tools .price-table-open');   // SO-GON-06 sửa đổi 4/12/2026: nút trên thanh chuyến
   const dialog = page.locator('.price-table-dialog');
   await dialog.locator('.pm-grid').waitFor();
   const uids = await dialog.locator('.pm-grid tbody tr').evaluateAll(nodes => nodes.map(node => node.dataset.row));

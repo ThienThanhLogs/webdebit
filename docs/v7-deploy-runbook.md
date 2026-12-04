@@ -2457,7 +2457,7 @@ Rollback: xóa bốn dòng, mọi nhóm về lại check chính.
 
 Máy 15 phút trong API (O4): `/healthz` phần `inbox` có `auto_flags`, `auto_errors_last_round`, `auto_error_rounds`,
 `last_write_at`. Nhóm tiền báo khi máy lỗi hai lượt liền, hay khi thiếu cờ so với `WEBDEBIT_ALERT_AUTO_FLAGS` (mặc định
-`text,trips,prices,road,ps,headers`, đúng drop-in `auto-sheet.conf`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
+`text,trips,prices,road,ps,headers,table`, đúng drop-in `auto-sheet.conf`; đã thôi Sheet sổ nợ thì bỏ `prices,headers`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
 trong `alert.env` cùng lúc. Xem cờ đang chạy: `curl -s http://127.0.0.1:8780/healthz | python3 -m json.tool`.
 
 ### Ổ cứng (bổ sung 3/12/2026) — timer `webdebit-smart`
@@ -2700,6 +2700,47 @@ systemd-run --uid=v7zalobot --gid=v7zalobot --pipe --wait -p EnvironmentFile=/et
 Lượt đầu chỉ in số câu và ước tính USD; thêm `--yes` để chạy thật. Kết quả nằm ở `/srv/v7/zalo-bot/eval/<giờ>-<model>.json` (0600, có tên khách, không chép ra ngoài); báo người dùng chỉ số đếm theo mức chấm và chi phí.
 
 **Hoàn tác:** `systemctl disable --now v7-zalo-kenh v7-zalo-bot`, xóa hai unit và `/etc/tmpfiles.d/v7-zalo-sock.conf`, `rm -rf /srv/v7/zalo-kenh` (file đăng nhập nick phụ).
+
+### Ô chat hỏi đáp trên web (HOI-WEB-01) — kênh web của bộ não (CHƯA CHẠY)
+
+Spec: [`specs/hoi-web.md`](../specs/hoi-web.md). Kênh web chỉ cần bộ não `v7-zalo-bot` có model (mục "Bật trả lời bằng model" ở trên); không cần kênh Zalo `v7-zalo-kenh` hay nick phụ. API nối socket `/run/v7-zalo-web/web.sock` và khai login người đang mở web, nên chỉ API (`v7app`) được vào thư mục socket; kênh `v7zalokenh` không vào nhóm `v7zaloweb`.
+
+Provision một lần (root):
+
+```bash
+groupadd --system v7zaloweb
+usermod -aG v7zaloweb v7zalobot
+printf 'd /run/v7-zalo-web 2750 v7zalobot v7zaloweb -\n' > /etc/tmpfiles.d/v7-zalo-web.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/v7-zalo-web.conf
+```
+
+Drop-in `/etc/systemd/system/v7-zalo-bot.service.d/web.conf` (bộ não tạo socket trong thư mục này):
+
+```ini
+[Service]
+SupplementaryGroups=v7zaloweb
+ReadWritePaths=/run/v7-zalo-web
+```
+
+Drop-in `/etc/systemd/system/v7-ledger-api.service.d/hoi-web.conf` (API nối được socket):
+
+```ini
+[Service]
+SupplementaryGroups=v7zaloweb
+```
+
+Người hỏi trên web: mọi login ở mục `users` của `/etc/webdebit/zalo-bot.json`, cộng mục `web` cho người chỉ hỏi trên web: `{"users": [], "web": [{"login": "<login Tailscale>", "role": "admin" | "user"}]}`. Sửa file thì `systemctl restart v7-zalo-bot`; API giữ trạng thái "được hỏi" 60 giây.
+
+```bash
+systemctl daemon-reload
+systemctl restart v7-zalo-bot v7-ledger-api
+sudo -u v7zalobot /opt/webdebit-zalo-bot/venv/bin/python /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_zalo_bot.py --check
+ls -l /run/v7-zalo-web/        # web.sock: srw-rw---- v7zalobot v7zaloweb
+```
+
+`--check` in số login hỏi trên web. Journal bộ não có dòng "chưa có thư mục socket kênh web" nghĩa là thiếu bước tmpfiles. Kiểm trên trình duyệt bằng login trong danh sách: góc phải dưới có nút "Hỏi đáp"; login khác không thấy nút.
+
+**Hoàn tác:** xóa hai drop-in và `/etc/tmpfiles.d/v7-zalo-web.conf`, `daemon-reload`, restart `v7-zalo-bot` và `v7-ledger-api`; bộ não thôi mở kênh web, trang không vẽ nút.
 
 ## Lưới an toàn (LUOI-AN-TOAN-01) — nâng DB và drop-in cho máy canh
 

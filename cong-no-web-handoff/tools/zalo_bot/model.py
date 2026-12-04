@@ -85,6 +85,7 @@ class Answer:
     text: str
     outcome: str                 # answered | not_sure | refused | over_budget | too_slow | error
     body: str = ""               # câu trả lời đã điền, không kèm dòng nguồn: lưu làm ngữ cảnh cho câu sau
+    footer: str = ""             # dòng sổ, nguồn, lưu ý, "Mở:" do bot thêm; kênh web tách riêng (HOI-WEB-01)
     tools: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
     cost_nano_usd: int = 0
@@ -238,12 +239,15 @@ class Answerer:
             system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}], messages=messages,
             cache_control={"type": "ephemeral"}, timeout=timeout)
 
-    def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = ()) -> Answer:
+    def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
+               link_base: str | None = None) -> Answer:
         """`history`: các cặp (câu hỏi, câu trả lời) gần đây của người này, chỉ để hiểu "khách đó", "tháng trước". Lượt cũ đưa
-        vào dưới dạng chữ, không đưa lại kết quả công cụ cũ; số trong đó không qua được bộ kiểm số nếu không tra lại."""
+        vào dưới dạng chữ, không đưa lại kết quả công cụ cũ; số trong đó không qua được bộ kiểm số nếu không tra lại.
+        `link_base`: gốc link của kênh này; kênh web truyền "" để link là đường trong web (HOI-WEB-01)."""
         started = self.clock()
         user = dataclasses.replace(user, role=tools.web_role(self.api, user, started))   # vai trò theo web (F11)
-        ctx = tools.Context(self.api, user, now=started, link_base=self.link_base, docs_root=self.docs_root)
+        base = self.link_base if link_base is None else link_base
+        ctx = tools.Context(self.api, user, now=started, link_base=base, docs_root=self.docs_root)
         results: list[dict] = []
         out = Answer("", "error")
         messages: list = [{"role": "user", "content": with_history(question, history, started)}]
@@ -295,6 +299,7 @@ class Answerer:
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = footer(results, draft) if not problems else ""
                 out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text
+                out.footer = tail
                 out.problems = problems
                 return out
             out.problems = problems
