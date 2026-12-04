@@ -69,8 +69,9 @@ async function withPage(opts, fn) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 560 } });
     await page.goto(`http://127.0.0.1:${server.address().port}/viec-can-lam.html`);
     await page.locator('.viec-status').waitFor();
-    // File này kiểm bảng sổ × loại việc và phần ghi của nó (tab Dọn chi tiết); hai tab kia ở test-viec-can-lam-doi-chieu-browser.js.
-    await page.locator('[data-tab="don"]').click();
+    // File này kiểm bảng sổ × loại việc và phần ghi của nó (tab Dọn chi tiết); tab Số nợ lệch ở test-viec-can-lam-doi-chieu-browser.js.
+    // Đã thôi dùng Sheet sổ nợ thì chỉ còn Dọn chi tiết, không có dải tab để bấm.
+    if (await page.locator('[data-tab="don"]').count()) await page.locator('[data-tab="don"]').click();
     await fn(page);
   } finally { await browser.close(); server.close(); }
 }
@@ -124,8 +125,8 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     await withPage({ inbox: off }, async page => {
       assert.match(await page.locator('.viec-status').innerText(), /Sheet sổ nợ đã thôi dùng từ 01\/12\/2026/);
       assert.doesNotMatch(await page.locator('.viec-status').innerText(), /khớp Sheet/);
-      assert.deepEqual(await page.locator('[data-tab]').evaluateAll(nodes => nodes.map(n => n.dataset.tab)), ['don', 'may']);
-      assert.equal(await page.locator('[data-tab="don"]').getAttribute('aria-selected'), 'true');
+      // Chỉ còn Dọn chi tiết (việc đã ghi là trang Lịch sử ghi sổ, LICH-SU-GHI-SO-01) nên không vẽ dải tab một nút.
+      assert.equal(await page.locator('[data-tab], [role="tablist"], [role="tabpanel"]').count(), 0);
       const head = await page.locator('.work-table thead').innerText();
       assert.doesNotMatch(head, /Phiếu thu/);
       assert.match(head, /Giá chuyến[\s\S]*Chuyến cần xử lý[\s\S]*Thiết lập sổ/);
@@ -150,22 +151,6 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     await input.fill('9,2'); await page.locator('[data-command="price"]').first().click();
     assert.doesNotMatch(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị/);
   }));
-  test('đã ghi hôm nay: máy chỉ một chip, không hiện tên kỹ thuật', async () => {
-    const machine = { actor: 'may-theo-sheet', trips: 13, receipts: 0, voids: 0, received_vnd: '0' };
-    const today = { ...dashboard.today, by_actor: [dashboard.today.by_actor[0], machine] };
-    await withPage({ dashboard: { ...dashboard, today } }, async page => {
-      await page.locator('[data-tab="may"]').click();
-      const chips = await page.locator('.actor-chip').allInnerTexts();
-      assert.equal(chips.length, 2);
-      assert.doesNotMatch(chips.join(' '), /may-theo-sheet/);
-      assert.equal(chips.filter(text => /Máy/.test(text)).length, 1);
-    });
-    await withPage({ dashboard: { ...dashboard, today }, inbox: { ...sample, auto: {} } }, async page => {   // API vừa khởi động, chưa có chip máy
-      await page.locator('[data-tab="may"]').click();
-      assert.match((await page.locator('.actor-chip').allInnerTexts()).join(' '), /Máy[\s\S]*13/);
-    });
-  });
-
   test('bảng bốn cột: gộp đúng ID, lọc sổ, chữ Hán/tên dài, 1280 có scrollbar và màn hẹp', async () => withPage({}, async page => {
     await page.waitForFunction(() => document.querySelectorAll('.work-row').length === 8);
     assert.deepEqual(await page.locator('.work-table thead th').allTextContents(), ['Khách', 'Phiếu thu tr', 'Giá chuyến', 'Chuyến cần xử lý', 'Thiết lập sổ', 'Mở']);
@@ -724,7 +709,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       assert.deepEqual(await shown(), { status: false, clock: true, text: 'Sheet vừa lấy lúc 16:40', spin: 'none' });
     });
   });
-  // Việc máy đã ghi xem ở tab Đã làm, đọc từ Lịch sử DB (HOAT-DONG-01, test-viec-can-lam-doi-chieu-browser.js).
+  // Việc máy đã ghi xem ở trang Lịch sử ghi sổ, đọc từ Lịch sử DB (LICH-SU-GHI-SO-01, test-lich-su-ghi-so-browser.js).
   test('tìm khách và bàn phím', async () => withPage({}, async page => {
     await page.locator('#customer-search').fill('明珠'); await page.locator('#customer-results a').waitFor();
     assert.equal(await page.locator('#customer-results a').getAttribute('href'), '/so-khach-v7-live.html?customer=2');

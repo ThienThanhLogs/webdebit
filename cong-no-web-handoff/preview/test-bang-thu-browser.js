@@ -490,7 +490,7 @@ test('Bảng thu: bố cục ở khung thấy thật 1280×560 có thanh cuộn:
   const overflow = await page.locator('tr.pay .note').last().evaluate(node => ({ height: node.closest('tr').getBoundingClientRect().height }));
   assert.ok(overflow.height <= 48, `dòng cao ${overflow.height}`);
   const links = page.locator('.app-nav nav a');
-  assert.deepEqual((await links.allInnerTexts()).map(text => text.split('\n')[0]), ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Quản trị']);
+  assert.deepEqual((await links.allInnerTexts()).map(text => text.split('\n')[0]), ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử', 'Quản trị']);
   const last = await links.last().boundingBox();
   assert.ok(last.y + last.height <= 560, `mục cuối ra ngoài khung 560: ${last.y + last.height}`);
   // Đo với font mặc định, rồi với font rộng hơn như máy không có Segoe UI.
@@ -551,10 +551,10 @@ test('Bảng thu: dữ liệu thử có băng báo', () => withPage({ book: () =
   assert.match(await page.locator('#demo-banner').innerText(), /Dữ liệu thử/);
 }));
 
-test('Menu riêng của Sổ khách cũng có Bảng thu, Báo cáo tháng, Quản trị (QUYEN-02) và lọt khung 1280×560', () => withPage({ book: byMonth }, async (page, base) => {
+test('Menu riêng của Sổ khách cũng có Bảng thu, Báo cáo tháng, Lịch sử, Quản trị (QUYEN-02, LICH-SU-GHI-SO-01) và lọt khung 1280×560', () => withPage({ book: byMonth }, async (page, base) => {
   const html = fs.readFileSync(path.join(__dirname, 'so-khach-v7-live.html'), 'utf8');
   const order = [...html.match(/<nav aria-label="Điều hướng chính">.*?<\/nav>/s)[0].matchAll(/<span>([^<]+)<\/span>/g)].map(match => match[1]);
-  assert.deepEqual(order, ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Quản trị']);
+  assert.deepEqual(order, ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử', 'Quản trị']);
   await page.goto(`${base}/test-fixture-none`);
   await page.setContent(`<!doctype html><link rel="stylesheet" href="${base}/so-khach-v7.css"><link rel="stylesheet" href="${base}/so-khach-v7-priority.css">${html.match(/<header class="topbar">.*?<\/header>/s)[0]}`);
   await page.waitForLoadState('load');
@@ -562,11 +562,11 @@ test('Menu riêng của Sổ khách cũng có Bảng thu, Báo cáo tháng, Qu�
   assert.ok(last.y + last.height <= 560, `mục cuối ra ngoài khung 560: ${last.y + last.height}`);
 }));
 
-test('QUYEN-01: người dùng chỉ thấy năm trang làm sổ, không số Việc cần làm; chip phiếu Sheet chỉ để đọc', () => withPage({ book: byMonth, role: 'user' }, async (page, base) => {
+test('QUYEN-01: người dùng chỉ thấy sáu trang làm sổ (thêm Lịch sử, LICH-SU-GHI-SO-01), không số Việc cần làm; chip phiếu Sheet chỉ để đọc', () => withPage({ book: byMonth, role: 'user' }, async (page, base) => {
   await page.locator('tr.pay').first().waitFor();
   assert.equal(await page.locator('html').getAttribute('data-role'), 'user');
   const texts = (await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]);
-  assert.deepEqual(texts, ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng']);
+  assert.deepEqual(texts, ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử']);
   assert.equal(await page.locator('.app-nav .nav-extra, #todo-badge').count(), 0);
   const chip = page.locator('span#pending');
   assert.equal(clean(await chip.innerText()), '3 · 85 tr phiếu trên Sheet chưa ghi');
@@ -582,7 +582,7 @@ test('QUYEN-01: người dùng chỉ thấy năm trang làm sổ, không số Vi
     + `<script src="${base}/cong-no-format.js"></script><script src="${base}/app-nav.js"></script></body></html>`);
   await ledger.waitForLoadState('load');
   const order = [...await ledger.locator('.topbar > nav a span').allInnerTexts()];
-  assert.deepEqual(order, ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng']);
+  assert.deepEqual(order, ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử']);
   assert.deepEqual(errors, []);
 }));
 

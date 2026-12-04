@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Lịch sử ghi sổ: mọi lần ghi vào sổ trong một ngày, của máy và của người. Chỉ xem.">
+  <title>Công nợ HTH · Lịch sử ghi sổ</title>
+  <link rel="stylesheet" href="cong-no-theme.css">
+  <link rel="stylesheet" href="lich-su-ghi-so.css">
+  <link rel="stylesheet" href="presence.css">
+  <link rel="stylesheet" href="app-nav.css">
+  <link rel="stylesheet" href="hoi-dap.css">
+</head>
+<body class="ls" data-presence="lich-su-ghi-so">
+  <aside class="app-nav" data-active="lich-su-ghi-so"></aside>
+  <main class="page app-page">
+    <div class="page-head topbar">
+      <h1>Lịch sử ghi sổ</h1>
+      <div class="live-controls"><time id="as-of" class="asof"></time><button id="refresh-data" class="ls-icon" type="button" aria-label="Đọc lại" title="Đọc lại"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
+    </div>
+    <p class="ls-lead">Mọi lần ghi vào sổ trong ngày, của máy và của người. Thấy sai thì bấm Mở sổ để sửa.</p>
+    <div id="lich-su" aria-live="polite"></div>
+  </main>
+  <script src="cong-no-format.js"></script>
+  <script src="cong-no-net.js"></script>
+  <script src="so-khach-v7-model.js"></script>
+  <script src="so-khach-v7-lich-su-cau.js"></script>
+  <script src="tim-cont.js"></script>
+  <script src="app-nav.js"></script>
+  <script src="lich-su-ghi-so-view.js"></script>
+  <script src="lich-su-ghi-so.js"></script>
+  <script src="presence.js"></script>
+  <script src="hoi-dap.js"></script>
+</body>
+</html>

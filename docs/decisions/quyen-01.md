@@ -28,6 +28,10 @@ Danh sách quản lý là cấu hình vận hành trên máy chạy, **ngoài Gi
 phải có trong danh sách ACCESS-01, và danh sách đã đặt thì không được rỗng; sai một trong hai thì API từ chối khởi động.
 **Không đặt danh sách thì mọi login được vào đều là quản lý**, nên dev, test và bản cài cũ giữ nguyên.
 
+### Sửa đổi 4/12/2026: thêm trang Lịch sử ghi sổ
+
+Theo [`LICH-SU-GHI-SO-01`](lich-su-ghi-so-01.md): `/lich-su-ghi-so.html` vào `USER_PAGES`; menu người dùng (cả menu viết sẵn của Sổ khách) thêm mục Lịch sử sau Báo cáo tháng. API `/api/v7/activity` vốn mở cho mọi login, không đổi. Không đổi quyền ghi tiền, không đổi SQL.
+
 ### Sửa đổi 30/11/2026: Thu chi trở lại chỉ quản lý
 
 Người dùng chốt ngày 30/11/2026 trong chat, thay sửa đổi 25/11/2026 bên dưới: **"Ẩn khỏi nhân viên"**. Người dùng xem màn nhân viên, thấy thừa bảng thu chi; Claude nêu trước khi hỏi: ẩn thì nhân viên mất nút "Ghi phiếu" điền sẵn từ ảnh chuyển khoản, vẫn ghi phiếu trong Sổ khách và vẫn xem Chat Zalo.

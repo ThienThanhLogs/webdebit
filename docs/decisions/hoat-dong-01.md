@@ -14,6 +14,10 @@ Tab **"Máy đã làm"** của Việc cần làm đổi thành **"Đã làm"**: 
 
 Backend: hàm đọc `get_activity(date)` cấp cho app (không cấp reader, như `get_ledger_events`), route `GET /api/v7/activity[?day=yyyy-mm-dd]`. Migration `2026-11-09-v7-hoat-dong.sql` chỉ thêm hàm, triển khai tay theo [`DEPLOY-CLAUDE-01`](deploy-claude-01.md). Spec: [`specs/v7-viec-can-lam-doi-chieu.md`](../../specs/v7-viec-can-lam-doi-chieu.md), mục Tab Đã làm.
 
+### Sửa đổi 4/12/2026: thành trang Lịch sử ghi sổ
+
+Theo [`LICH-SU-GHI-SO-01`](lich-su-ghi-so-01.md), tab này rời Việc cần làm thành trang **Lịch sử ghi sổ** (`/lich-su-ghi-so.html`), mục Lịch sử trên menu cho mọi người. Nội dung (1)–(3), (5) giữ nguyên; lọc Máy/Người thành Máy và từng người; bỏ dòng "Đã ghi hôm nay" và số trên nhãn tab (4).
+
 ## Ngày / nguồn
 
 9/11/2026, người dùng trong chat: hỏi tab Máy đã làm "có thể check toàn bộ lịch sử các ngày khác luôn không, để sếp biết là đã có những gì được nhập và sửa vào"; chọn "Làm, cả máy và người". Cùng ngày người dùng yêu cầu "format lại theo các column … group theo dán chuyến, sửa, thêm giá" nên đổi danh sách thành bảng chia nhóm. Cách hiện (ngày gần nhất có việc, lọc, dùng chung câu chữ Lịch sử) do Claude quyết theo [`CLAUDE-ALL-01`](claude-all-01.md).

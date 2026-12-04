@@ -4,7 +4,7 @@
 (window.SoKhachV7LiveParts ??= {}).history = ctx => {
   'use strict';
   const { root, api, escape, dateText, fmt, monthKey, monthLabel, model } = ctx;
-    // Câu chữ dùng chung với tab Đã làm của Việc cần làm (so-khach-v7-lich-su-cau.js, HOAT-DONG-01).
+    // Câu chữ dùng chung với trang Lịch sử ghi sổ (so-khach-v7-lich-su-cau.js, LICH-SU-GHI-SO-01).
     const { labelOf, GROUPS, groupOf, describeEvent, noteOf, eventTime, actorName, reviewReasonText } = globalThis.LichSuCau.create({
       fmt, dateText, monthKey, monthLabel, model, feeTypeName: id => ctx.feeTypeName(id), snapshot: () => ctx.snapshot });
     // Khung Lịch sử (nút "Lịch sử" ở đầu sổ). Bộ lọc giữ qua các lần vẽ lại; bấm lọc chỉ đổi thuộc tính, không vẽ lại sổ.

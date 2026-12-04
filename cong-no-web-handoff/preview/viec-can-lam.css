@@ -28,14 +28,6 @@ svg{flex:none;vertical-align:middle}
 .band-count strong{font-size:18px;font-weight:800;color:#0d2a4d}
 .band-count .all-done{color:#0f766e}
 .pick-ready{border-color:#1c5cab;color:#1c5cab}
-.today-inline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
-.today-inline>span:first-child{color:#52514e;font-weight:600}
-.actor-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 4px;border:1px solid #e3e7ec;border-radius:16px;background:#fff;font-variant-numeric:tabular-nums}
-.actor-chip i{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:12px;background:#dbe8f7;color:#1c5cab;font-style:normal;font-size:13px;font-weight:700}
-.actor-chip>b{font-weight:600}.actor-chip>span{display:inline-flex;align-items:center;gap:3px;color:#52514e}.actor-chip strong{color:#1a1a19}
-.actor-1 i{background:#e6e0f5;color:#5b3fa6}.actor-2 i{background:#eef1f5;color:#52514e}
-.auto-list{padding:10px 14px;background:#fff;border:1px solid #e3e7ec;border-radius:10px}
-.auto-list ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.auto-list li{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.auto-list .auto-kind{padding:0 8px;border-radius:10px;background:#eef1f5;color:#52514e;font-size:13px;font-weight:600}.auto-list a{margin-left:auto;color:#1c5cab;font-weight:600}.auto-list time{min-width:42px;color:#52514e;font-variant-numeric:tabular-nums}
 .computing{padding:4px 12px;border:1px solid #f1dfb8;border-radius:15px;background:#fdf0d8;color:#8a5300;font-weight:700}
 .work-card{min-width:0;padding:12px 20px;border:1px solid #e3e7ec;border-radius:12px;background:#fff}
 .work-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
@@ -131,29 +123,8 @@ svg{flex:none;vertical-align:middle}
 .dc-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:8px}.dc-actions>.btn{height:44px;padding:0 18px}.dc-actions>.btn:disabled{border-color:#d7dce3;background:#eef1f5;color:#52514e;opacity:1;cursor:default}
 .dc-open-book{margin-left:auto;color:#1c5cab;font-weight:700;white-space:nowrap}.dc-loading{margin:0;padding:8px 0}.dc-failed{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0;color:#b42318}
 .dc-side{margin-top:10px;color:#3a3936}.dc-side summary{min-height:32px;cursor:pointer}.dc-side ul{margin:4px 0 0;padding-left:20px}
-.may-panel .dc-lead{margin-top:0}
-/* HOAT-DONG-01: tab Đã làm chọn ngày, lọc máy/người; dòng dài xuống hàng, giờ và người làm thẳng cột. */
-.act-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}.act-bar .btn{display:inline-flex;align-items:center;gap:2px;font-variant-numeric:tabular-nums}
-.act-date{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:#52514e}.act-date input{height:36px;padding:0 8px;border:1px solid #d7dce3;border-radius:8px;font:inherit;color:#1a1a19}
 .dc-filter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.dc-filter .filter-chip{height:36px}
 .dc-tag{display:inline-block;margin-right:4px;padding:1px 8px;border:1px solid var(--critical);border-radius:10px;background:var(--critical-soft);color:var(--critical);font-size:13px;font-weight:700;white-space:nowrap}
-.act-filter{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}.act-filter .filter-chip{height:36px}
-.act-scroll{background:#fff;border:1px solid #e3e7ec;border-radius:10px}
-.act-table{width:100%;min-width:900px;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.act-table thead th{padding:7px 8px;background:#f7f9fb;border-bottom:1px solid #d7dce3;color:#3a3936;font-size:14px;text-align:left;white-space:nowrap}
-.act-table thead th:first-child,.act-table td:first-child{padding-left:14px}
-.act-table td,.act-table tbody th{padding:6px 8px;border-bottom:1px solid #f0f2f5;text-align:left;vertical-align:top;font-weight:400}
-.act-group-head th{padding:12px 14px 6px!important;background:#fff;border-bottom:1px solid #d7dce3!important}
-.act-group+.act-group .act-group-head th{border-top:6px solid #f3f5f8}
-.act-group-title{font-size:15px;font-weight:700;color:#1a1a19}.act-group-title b{margin-left:4px;color:#1c5cab}
-.act-group-kinds{margin-left:12px;font-size:13px;color:#52514e;font-weight:400}
-.act-time{width:52px;color:#52514e;white-space:nowrap}
-.act-table .auto-kind{display:inline-block;min-width:44px;padding:0 8px;border-radius:10px;background:#eef1f5;color:#52514e;font-size:13px;font-weight:600;text-align:center;white-space:nowrap}
-.act-table .auto-kind.machine{background:#dbe8f7;color:#1c5cab}
-.act-book{width:190px;max-width:190px;font-weight:600!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.act-label{width:150px;font-weight:600;white-space:nowrap}
-.act-what{min-width:260px;overflow-wrap:anywhere}.act-note{width:170px;color:#52514e;font-size:13px}
-.act-open{width:64px;text-align:right!important;white-space:nowrap}.act-open a{color:#1c5cab;font-weight:600}
 
 
 .page-head .presence:empty{display:none}
@@ -166,24 +137,6 @@ svg{flex:none;vertical-align:middle}
 .tong-list{margin:2px 0 8px}.tong-list .work-scroll{margin-top:0;border:1px solid #d7dce3;border-radius:10px;background:#fff}.tong-list .inbox-note{margin:6px 2px 0}
 .tong-table{min-width:720px}.tong-table tbody>tr>*{padding:7px 8px;border-top:1px solid #e9edf1;vertical-align:top}.tong-table td.num{white-space:nowrap}
 .tong-table tbody th{padding-left:14px;max-width:260px;font-size:15px;text-align:left;overflow-wrap:anywhere}.tong-alias{display:block;font-size:13px;font-weight:400;color:#52514e}
-/* Tab Đã làm trên điện thoại (DIEN-THOAI-SEP-01): bảng 7 cột rộng 900px làm cột Việc ra ngoài màn. Mỗi việc thành một khối:
-   dòng 1 giờ · người làm · sổ · Mở sổ; dòng 2 việc và chi tiết; dòng 3 ghi chú. */
-@media (max-width:760px){
-  .act-table{min-width:0}
-  .act-table,.act-table tbody{display:block}
-  .act-table thead{display:none}
-  .act-table tr.act-group-head{display:block}
-  .act-table tr.act-group-head th{display:block}
-  .act-table tbody tr:not(.act-group-head){display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:baseline;gap:4px 8px;padding:10px 12px;border-bottom:1px solid #f0f2f5}
-  .act-table tbody tr:not(.act-group-head)>*{display:block;padding:0!important;border:0}
-  .act-table .act-book{white-space:normal;overflow-wrap:anywhere;font-weight:700}
-  .act-table .act-label{grid-column:1/-1;grid-row:2;font-weight:600}
-  .act-table .act-what{grid-column:1/-1;grid-row:3}
-  .act-table .act-note{grid-column:1/-1;grid-row:4}
-  .act-table .act-note:empty{display:none}
-  .act-table .act-open{width:auto;text-align:right}
-  .act-table .act-open a{display:inline-flex;align-items:center;min-height:32px}
-}
 /* GIA-TUYEN-01: hàng tuyến gõ giá một lần cho các chuyến bên dưới; chuyến của tuyến thụt vào. Cột thao tác của hàng tuyến
    co theo nội dung (nút giá gần nhất + ô + nút ghi) nên tên tuyến không bị cắt; ô và nút vẫn thẳng mép phải với các chuyến. */
 .detail-items li.price-group{grid-template-columns:150px 0 minmax(0,1fr) 0 auto;background:#f7f9fc;border-top-color:#dfe5ec}

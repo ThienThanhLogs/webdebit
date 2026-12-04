@@ -30,7 +30,6 @@ function serverFor(tong) {
     if (route.startsWith('/api/v7/presence')) return send(200, { people: [] });
     if (route === '/api/v7/inbox') return send(200, inbox(tong));
     if (route === '/api/v7/sheet/doi-chieu') return send(200, statement);
-    if (route === '/api/v7/activity') return send(200, { day: '2026-11-06', today: '2026-11-06', prev_day: null, next_day: null, total: 0, events: [], trips: [], receipts: [], legacy_rows: [], fee_types: [] });
     if (route === '/api/v7/dashboard') return send(200, dashboard);
     if (route === '/api/v7/dashboard/debt') return send(200, { customers: [] });
     if (route === '/api/v7/customers') return send(200, { customers });

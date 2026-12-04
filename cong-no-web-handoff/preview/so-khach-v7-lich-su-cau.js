@@ -1,5 +1,5 @@
 /* Câu chữ của Lịch sử: mỗi sự kiện một nhãn và một câu "trước → sau", ghi chú, giờ, tên ngắn người làm.
- * Dùng chung cho khung Lịch sử của sổ (so-khach-v7-history-ui.js) và tab Đã làm của Việc cần làm (HOAT-DONG-01), để hai nơi
+ * Dùng chung cho khung Lịch sử của sổ (so-khach-v7-history-ui.js) và trang Lịch sử ghi sổ (LICH-SU-GHI-SO-01), để hai nơi
  * nói cùng một câu. Container của chuyến và số phiếu tra theo id trong `snapshot()` ({ trips, receipts, legacy_rows }). */
 globalThis.LichSuCau = (() => {
   'use strict';
