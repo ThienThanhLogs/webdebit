@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
+import v7_auto_price_table as auto_table
 from v7_api_sheet import (  # hàm đọc dùng chung chỉ chạy một lần mỗi lượt
     INSURANCE_INDEX,
     SharedReads,
@@ -112,7 +113,8 @@ def date_fill(item: dict[str, Any]) -> bool:
             and month != "" and str(item.get("existing_debt_month") or "")[:7] == month)
 
 
-AUTO_KINDS = ("text", "trips", "prices", "road", "ps", "headers")
+# BANG-GIA-06 (4/12/2026): `table` = máy điền giá theo bảng giá cho chuyến chưa có giá ở tháng đang mở (v7_auto_price_table).
+AUTO_KINDS = ("text", "trips", "prices", "road", "ps", "headers", "table")
 
 
 def auto_enabled(kind: str) -> bool:
@@ -416,6 +418,7 @@ class Inbox:
         self.relocking = False
         self.machine_seen: dict[int, list[dict]] = {}   # việc máy làm hôm nay theo Lịch sử, chờ nạp vào auto_log
         self.header_todo: set[int] = set()   # sổ có chuyến tách được theo tên cột (lượt nền vừa đọc), khi bật `headers`
+        self.table_todo: set[int] = set()   # sổ có chuyến chưa giá ở tháng mở (lượt nền vừa đọc), khi bật `table`
         self.seeded_day: str | None = None
         self.stopped = threading.Event()   # đặt để dừng nhịp nền (test)
         self.cache_path: str | os.PathLike | None = None   # KHOI-DONG-LAI-01: API đặt; None thì chỉ giữ trong RAM
@@ -453,6 +456,7 @@ class Inbox:
             with contextlib.suppress(Exception):   # đọc Lịch sử của máy hỏng không làm sổ thành `failed`
                 self._note_machine(customer_id, ledger)
             self._note_headers(runner, customer_id, ledger)
+            self._note_table(customer_id, ledger)
             return customer_id, summarize(customer_id, self.project(runner, ledger, ACTOR)), True
         except Exception:  # noqa: BLE001  một sổ lỗi không chặn sổ khác; sổ đó vào `failed`
             return customer_id, None, False
@@ -468,6 +472,18 @@ class Inbox:
                 self.header_todo.add(customer_id)
             else:
                 self.header_todo.discard(customer_id)
+
+    def _note_table(self, customer_id: int, ledger: dict[str, Any]) -> None:
+        """Nhớ sổ có chuyến chưa giá ở tháng mở để máy tra bảng giá (BANG-GIA-06); không cộng vào việc của sổ."""
+        found = False
+        if auto_enabled("table"):
+            with contextlib.suppress(Exception):   # sổ đọc lạ: không có việc điền giá, sổ vẫn tính
+                found = auto_table.has_candidates(ledger)
+        with self.lock:
+            if found:
+                self.table_todo.add(customer_id)
+            else:
+                self.table_todo.discard(customer_id)
 
     def _note_machine(self, customer_id: int, ledger: dict[str, Any]) -> None:
         now = self.clock()
@@ -603,15 +619,17 @@ class Inbox:
         self._seed_log()   # trước các bước máy của lượt này, để RAM chưa có việc nào của lượt
         errors_before = self.auto_errors
         self._relock(shared)
-        text, trips, prices, road, ps, headers = (auto_enabled(kind) for kind in AUTO_KINDS)
+        text, trips, prices, road, ps, headers, table = (auto_enabled(kind) for kind in AUTO_KINDS)
 
         def pasting(book: dict) -> bool:
             return bool((trips and book["trips_new"] - book["road_new"]) or (road and book["road_new"]))
         with self.lock:
             header_todo = set(self.header_todo) & set(customers) if headers else set()   # sổ thôi active thì bỏ
             self.header_todo &= set(customers)
+            table_todo = set(self.table_todo) & set(customers) if table else set()
+            self.table_todo &= set(customers)
         todo = sorted({cid for cid, book in books.items() if (text and book["text_diff"]) or pasting(book)
-                       or (prices and book["prices_auto"]) or (ps and book["ps_auto"])} | header_todo)
+                       or (prices and book["prices_auto"]) or (ps and book["ps_auto"])} | header_todo | table_todo)
         if todo and key is not None:
             for customer_id in todo:
                 # Sổ chỉ có việc tách theo tên cột thì không có trong `books` (việc máy không cộng vào việc của sổ).
@@ -628,6 +646,9 @@ class Inbox:
                 if prices and (book["prices_auto"] or pasting(book)):
                     # Sau lượt dán: chuyến máy vừa đưa vào sổ (chưa giá) nhận giá Sheet ngay trong lượt này.
                     self._auto_prices(shared, customer_id)
+                if table and (customer_id in table_todo or pasting(book)):
+                    # Sau giá Sheet: chuyến máy vừa đưa vào sổ, hay chuyến chưa giá ở tháng mở, nhận giá theo bảng giá (BANG-GIA-06).
+                    self._auto_table(shared, customer_id)
                 if ps and book["ps_auto"]:
                     self._auto_ps(shared, customer_id)
                 if headers:
@@ -907,6 +928,20 @@ class Inbox:
                 self._error("ghi giá", customer_id, out.get("error") or "INCOMPLETE")
                 return
 
+    def _auto_table(self, runner, customer_id: int) -> None:
+        """Điền giá theo bảng giá cho chuyến chưa có giá ở tháng mở, bằng đúng lệnh của nút "Điền giá theo bảng" (BANG-GIA-06).
+
+        Không mở tháng khóa. Lỗi ở một sổ dừng sổ đó (chuyến đã ghi trước lỗi vẫn vào `auto_log`), lượt sau thử lại."""
+        written, error = auto_table.fill(runner, customer_id)
+        with self.lock:
+            for trip in written:
+                rate = trip.get("rate") or {}
+                self.auto_log.appendleft({"at": self.clock(), "kind": "table", "customer_id": customer_id,
+                                          "trip_id": trip.get("trip_id"), "container": trip.get("container"),
+                                          "unit_price_vnd": trip.get("unit_price_vnd"), "tier": rate.get("tier")})
+        if error is not None:
+            self._error("điền giá theo bảng", customer_id, error)
+
     def _auto_ps(self, runner, customer_id: int) -> None:
         """Tách phụ phí theo PS của một sổ bằng đúng đường của nút Tách (`write_ps_items`), rồi chọn cột (MAY-PS-01).
 
@@ -1114,19 +1149,22 @@ class Inbox:
             trip_done = [entry for entry in done_today if entry.get("kind") == "trip"]
             price_done = [entry for entry in done_today if entry.get("kind") == "price"]
             ps_done = [entry for entry in done_today if entry.get("kind") == "ps"]
+            table_done = [entry for entry in done_today if entry.get("kind") == "table"]
             auto = {"text_enabled": auto_enabled("text"), "trips_enabled": auto_enabled("trips"),
                     "prices_enabled": auto_enabled("prices"), "ps_enabled": auto_enabled("ps"),
-                    "headers_enabled": auto_enabled("headers"),
+                    "headers_enabled": auto_enabled("headers"), "table_enabled": auto_enabled("table"),
                     "last_run": iso(self.auto_run_at), "errors": self.auto_errors,
                     "today_count": len(text_done), "today_books": len({entry["customer_id"] for entry in text_done}),
                     "today_trips": len(trip_done), "today_trip_books": len({entry["customer_id"] for entry in trip_done}),
                     "today_trips_pending": sum(1 for entry in trip_done if entry.get("pending")),
                     "today_prices": len(price_done), "today_price_books": len({entry["customer_id"] for entry in price_done}),
                     "today_ps": len(ps_done), "today_ps_books": len({entry["customer_id"] for entry in ps_done}),
+                    "today_table": len(table_done), "today_table_books": len({entry["customer_id"] for entry in table_done}),
                     "items": [{**entry, "at": iso(entry["at"])} for entry in text_done[:100]],
                     "trip_items": [{**entry, "at": iso(entry["at"])} for entry in trip_done[:100]],
                     "price_items": [{**entry, "at": iso(entry["at"])} for entry in price_done[:100]],
-                    "ps_items": [{**entry, "at": iso(entry["at"])} for entry in ps_done[:100]]}
+                    "ps_items": [{**entry, "at": iso(entry["at"])} for entry in ps_done[:100]],
+                    "table_items": [{**entry, "at": iso(entry["at"])} for entry in table_done[:100]]}
             # Sổ đã khớp Sheet ở lượt đối soát gần nhất và tổng chưa đổi từ đó: việc còn treo của sổ không làm số đúng hơn. Riêng giá
             # khác giá Sheet vẫn hiện: tổng khớp mà giá từng chuyến lệch là hai chỗ bù trừ nhau, phép khớp tổng không thấy.
             reconcile = reconcile_result()

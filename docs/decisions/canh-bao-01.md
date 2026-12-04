@@ -79,7 +79,7 @@ Audit vận hành chỉ đọc 23/11/2026 (mục O2, O4, O8) kết luận: mọi
   [checklist chuyển hẳn](../chuyen-han-checklist.md) đạt).
 - **Máy 15 phút trong API** (O4, sau khi phiên sửa máy giá merge): `/healthz` phần `inbox` thêm số lỗi của máy ở lượt nền
   vừa xong và số lượt liền có lỗi, cờ đang bật (`WEBDEBIT_AUTO_SHEET`) và lần ghi cuối. Nhóm tiền báo khi lỗi lặp hai lượt
-  liền, hay khi thiếu một cờ trong `WEBDEBIT_ALERT_AUTO_FLAGS` (mặc định đủ sáu cờ như `hao` đang bật). Cố ý tắt cờ thì sửa
+  liền, hay khi thiếu một cờ trong `WEBDEBIT_ALERT_AUTO_FLAGS` (mặc định đủ các cờ như `hao` đang bật; từ 4/12/2026 thêm `table` của [`BANG-GIA-06`](bang-gia-06.md)). Cố ý tắt cờ thì sửa
   biến này trong `alert.env` cùng lúc; không sửa thì email là đúng ý (drop-in sửa tay làm rơi cờ là chuyến, giá ngừng vào web
   mà web vẫn 200).
 
