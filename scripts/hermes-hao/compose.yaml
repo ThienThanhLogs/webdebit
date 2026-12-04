@@ -1,0 +1,78 @@
+# Hermes chat Telegram của người dùng chạy 24/7 trên hao (HERMES-HAO-01). Container là bức tường: không gắn ổ đĩa máy, không khóa SSH,
+# không docker socket, chạy uid 10000 không quyền đặc biệt, mạng internal. Ra ngoài chỉ qua egress: máy công khai cổng 443 (Telegram,
+# web) và một cổng chuyển thẳng tới router model trên hao. Sổ chỉ đọc qua socket tra sổ (systemd `v7-hermes-so.socket`), không có
+# đường ghi. Cấu hình, trí nhớ và khóa của Hermes nằm trong volume `hermes-telegram-home`, không trong repo.
+#
+# Chạy từ bản cài /opt/webdebit-hermes (runbook, mục Hermes chat Telegram), biến trong /etc/webdebit-hermes/compose.env:
+#   docker compose --env-file /etc/webdebit-hermes/compose.env -f /opt/webdebit-hermes/scripts/hermes-hao/compose.yaml up -d
+name: hermes-telegram
+
+x-locked: &locked
+  # v0.23.6, kéo 5/12/2026; đổi bản thì đổi digest có chủ đích rồi chạy lại phép kiểm ở runbook.
+  image: nousresearch/hermes-agent@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
+  user: "10000:10000"
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+
+services:
+  egress:
+    <<: *locked
+    read_only: true
+    pids_limit: 256
+    mem_limit: 256m
+    entrypoint: ["/opt/hermes/.venv/bin/python3", "/office/egress_proxy.py"]
+    environment:
+      EGRESS_ALLOW: ""
+      # Máy công khai cổng 443: Telegram, trang web Hermes đọc. Địa chỉ nội bộ, loopback, tailnet bị chặn.
+      EGRESS_PUBLIC: "1"
+      # Router model nghe 0.0.0.0:20128 trên hao; tới được qua gateway của mạng hermes-out, ufw chỉ mở 20128 cho subnet này.
+      # Hermes gọi model qua http://egress:20128/v1.
+      EGRESS_RELAY: "20128=172.30.20.1:20128"
+    volumes:
+      - ../hermes-office/egress_proxy.py:/office/egress_proxy.py:ro
+    networks: [hermes-internal, hermes-out]
+    restart: unless-stopped
+
+  hermes:
+    <<: *locked
+    # Không read_only: Hermes là trợ lý đủ công cụ (lệnh, file, kỹ năng) và ghi vào lớp container của chính nó; bức tường là user,
+    # quyền, mạng và chỗ gắn, không phải ổ chỉ đọc.
+    pids_limit: 512
+    mem_limit: 3g
+    entrypoint: ["/opt/hermes/.venv/bin/hermes"]
+    command: ["gateway", "run"]
+    environment:
+      HERMES_HOME: /opt/data
+      HOME: /opt/data/home
+      PYTHONUTF8: "1"
+      HTTPS_PROXY: http://egress:3128
+      HTTP_PROXY: http://egress:3128
+      https_proxy: http://egress:3128
+      http_proxy: http://egress:3128
+      NO_PROXY: 127.0.0.1,localhost,egress
+      no_proxy: 127.0.0.1,localhost,egress
+    # Nhóm của socket tra sổ trên hao (0660 root:v7hermessock): chỉ container này và root nối được.
+    group_add: ["${HERMES_SO_GID:?đặt HERMES_SO_GID}"]
+    volumes:
+      - hermes-telegram-home:/opt/data
+      - ./so_bridge.py:/office/so_bridge.py:ro
+      - ${HERMES_SO_DIR:?đặt HERMES_SO_DIR}:/office/so:ro
+    networks: [hermes-internal]
+    depends_on: [egress]
+    restart: unless-stopped
+
+networks:
+  hermes-internal:
+    internal: true
+  # Subnet cố định để luật ufw cho router chỉ mở đúng mạng này (runbook).
+  hermes-out:
+    ipam:
+      config:
+        - subnet: 172.30.20.0/24
+          gateway: 172.30.20.1
+
+volumes:
+  hermes-telegram-home:
+    external: true

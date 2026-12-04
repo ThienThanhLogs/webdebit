@@ -18,7 +18,7 @@ import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 SERVER = {"name": "webdebit-office", "version": "1"}
 DEFAULT_PROTOCOL = "2025-06-18"
@@ -128,21 +128,27 @@ def _result(content: Any, *, error: bool = False) -> dict[str, Any]:
     return {"content": [{"type": "text", "text": json.dumps(content, ensure_ascii=False)}], "isError": error}
 
 
-def handle(message: dict[str, Any]) -> dict[str, Any] | None:
-    """Một thông điệp JSON-RPC của MCP; thông báo (không có id) thì không trả lời."""
+Table = dict[str, tuple[str, dict[str, Any], Callable[[dict[str, Any]], Any]]]
+
+
+def handle(message: dict[str, Any], tools: Table | None = None, server: dict[str, str] | None = None) -> dict[str, Any] | None:
+    """Một thông điệp JSON-RPC của MCP; thông báo (không có id) thì không trả lời. `tools`/`server` mặc định là bộ công cụ văn
+    phòng; công cụ tra sổ của Hermes trên hao (`v7_hermes_so.py`) dùng lại vòng này với bảng công cụ riêng."""
+    tools = TOOLS if tools is None else tools
     method, request_id = message.get("method"), message.get("id")
     if request_id is None:
         return None
     reply: dict[str, Any] = {"jsonrpc": "2.0", "id": request_id}
     params = message.get("params") or {}
     if method == "initialize":
-        reply["result"] = {"protocolVersion": params.get("protocolVersion") or DEFAULT_PROTOCOL, "capabilities": {"tools": {}}, "serverInfo": SERVER}
+        reply["result"] = {"protocolVersion": params.get("protocolVersion") or DEFAULT_PROTOCOL, "capabilities": {"tools": {}},
+                           "serverInfo": server or SERVER}
     elif method == "ping":
         reply["result"] = {}
     elif method == "tools/list":
-        reply["result"] = {"tools": [{"name": name, "description": text, "inputSchema": schema} for name, (text, schema, _) in TOOLS.items()]}
+        reply["result"] = {"tools": [{"name": name, "description": text, "inputSchema": schema} for name, (text, schema, _) in tools.items()]}
     elif method == "tools/call":
-        tool = TOOLS.get(params.get("name"))
+        tool = tools.get(params.get("name"))
         if tool is None:
             reply["error"] = {"code": -32602, "message": "không có công cụ này"}
             return reply
@@ -155,21 +161,26 @@ def handle(message: dict[str, Any]) -> dict[str, Any] | None:
     return reply
 
 
+def serve(stream_in: TextIO, stream_out: TextIO, tools: Table | None = None, server: dict[str, str] | None = None) -> int:
+    """Đọc từng dòng JSON-RPC tới khi hết đầu vào, trả lời từng dòng."""
+    for line in stream_in:
+        if not line.strip():
+            continue
+        try:
+            reply = handle(json.loads(line), tools, server)
+        except ValueError:
+            reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON hỏng"}}
+        if reply is not None:
+            stream_out.write(json.dumps(reply, ensure_ascii=False) + "\n")
+            stream_out.flush()
+    return 0
+
+
 def main() -> int:
     # MCP là UTF-8; không theo bảng mã của máy, nếu không tiếng Việt làm hỏng lượt trả lời.
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
-    for line in sys.stdin:
-        if not line.strip():
-            continue
-        try:
-            reply = handle(json.loads(line))
-        except ValueError:
-            reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON hỏng"}}
-        if reply is not None:
-            sys.stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
-            sys.stdout.flush()
-    return 0
+    return serve(sys.stdin, sys.stdout)
 
 
 if __name__ == "__main__":

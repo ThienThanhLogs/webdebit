@@ -7,7 +7,7 @@
 Thêm ô chat hỏi đáp công nợ ngay trên web, theo spec [`hoi-web.md`](../../specs/hoi-web.md):
 
 1. **Dùng bộ não của bot hỏi đáp [`ZALO-BOT-01`](zalo-bot-01.md), không dùng Hermes.** Web là một kênh mới của cùng bộ não: cùng công cụ chỉ đọc, cùng bộ kiểm số, cùng danh sách trường gửi Anthropic (Q5), cùng hạn mức ngày (Q4, 3 USD chung cho mọi kênh).
-2. **Hermes giữ đúng vai quản lý ở tab Máy chạy** ([`MAY-CHAY-01`](may-chay-01.md)): chỉ thấy mã khách và số đếm, không có đường đọc tên hay tiền. Không nới bức tường đó để Hermes trả lời câu hỏi.
+2. **Hermes giữ đúng vai quản lý ở tab Máy chạy** ([`MAY-CHAY-01`](may-chay-01.md)): chỉ thấy mã khách và số đếm, không có đường đọc tên hay tiền. Không nới bức tường đó để Hermes trả lời câu hỏi. (Hermes chat Telegram riêng của người dùng là bản khác, được tra sổ từ 5/12/2026 theo [`HERMES-HAO-01`](hermes-hao-01.md).)
 3. **Ai được hỏi:** login có trong danh sách người hỏi của bộ não (`/etc/webdebit-zalo-bot/zalo-bot.json`, mục `users` hoặc mục mới `web`). Giai đoạn đầu chỉ người dùng, như ZALO-BOT-01 mục 2. Người ngoài danh sách, hoặc khi bộ não chưa chạy hay chưa có model, không thấy nút chat.
 4. **Danh tính lấy từ web**, không do người hỏi khai: API giải login Tailscale như mọi yêu cầu (ACCESS-01) rồi chuyển câu hỏi cho bộ não qua một socket riêng mà chỉ API nối được. Kênh Zalo (mã bên thứ ba) không nối được socket này.
 5. **Câu trả lời hiện dạng chữ thường,** không link hay ảnh do model viết. Nút "Mở trang" chỉ trỏ tới trang của chính web, lấy từ kết quả công cụ.
