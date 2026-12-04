@@ -271,7 +271,7 @@ Chỗ thiếu đã biết:
   - độ trễ, số token, chi phí ước tính.
 
   Giữ 90 ngày. Không vào repo vì có tên khách và số tiền.
-- **Báo sai:** người dùng nhắn "sai" ngay sau câu trả lời thì lượt đó được đánh dấu để xem lại.
+- **Báo sai:** người dùng nhắn "sai" ngay sau câu trả lời thì lượt đó được đánh dấu để xem lại. Kênh web làm từ 4/12/2026 ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md) mục 7): nút "Báo sai" dưới mỗi câu đã trả lời, bộ não ghi một dòng `outcome: "flagged"` cùng `ref` của lượt trả lời, đếm `web_flagged`. Kênh Zalo (nhắn "sai") chưa làm.
 - **Bộ câu hỏi mẫu** trong repo:
   - mẫu câu có chỗ trống (`{khach}`, `{thang}`), kèm hàm tính đáp án bằng cách gọi thẳng API;
   - điền khách thật lúc chạy trên `hao`, kết quả chỉ ở `hao`;

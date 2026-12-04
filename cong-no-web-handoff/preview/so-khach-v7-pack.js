@@ -14888,7 +14888,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  *
  * Chữ trả lời luôn gán bằng textContent: không HTML, không markdown. Nút "Mở trang" chỉ nhận trang .html của chính web.
  * Lịch sử khung và câu đang tra nằm trong sessionStorage của tab, nên chuyển trang vẫn thấy và vẫn nhận được câu trả lời;
- * đóng tab là hết. Không ghi gì lên sổ. Cần cong-no-net.js nạp trước. */
+ * đóng tab là hết. Không ghi gì lên sổ. Cần cong-no-net.js nạp trước.
+ *
+ * Nút "Báo sai" dưới câu đã trả lời (chốt 4/12/2026): POST /api/v7/hoi/bao-sai theo mã câu, bộ não ghi nhật ký để người xem lại.
+ * Báo xong thành "Đã báo", không bấm lại; nút đổi tại chỗ, không vẽ lại khung, để focus và chỗ cuộn giữ nguyên. */
 globalThis.HoiDap = (() => {
   'use strict';
   const KEY = 'hoi-dap-v1';
@@ -14907,6 +14910,7 @@ globalThis.HoiDap = (() => {
   let els = null;
   let polling = false;
   let ticker = null;
+  const flagging = new Set();                // mã câu đang gửi "Báo sai"
 
   function load() {
     try {
@@ -15049,6 +15053,12 @@ globalThis.HoiDap = (() => {
       link.href = item.link;
       actions.append(link);
     }
+    let flagError = null;
+    if (item.ma && !item.error) {
+      flagError = el('p', 'hoi-dap-bao-loi');
+      flagError.hidden = true;
+      actions.append(flagButton(item, flagError));
+    }
     if (item.retry && index === state.items.length - 1 && !state.pending) {
       const again = el('button', '', 'Hỏi lại');
       again.type = 'button';
@@ -15056,7 +15066,45 @@ globalThis.HoiDap = (() => {
       actions.append(again);
     }
     if (actions.childElementCount) box.append(actions);
+    if (flagError) box.append(flagError);
     return box;
+  }
+
+  // Đang gửi hay đã báo thì nút giữ focus (aria-disabled, không disabled) nhưng bấm không gửi lại.
+  function showFlag(button, item) {
+    const busy = flagging.has(item.ma);
+    button.textContent = item.flagged ? 'Đã báo' : 'Báo sai';
+    if (busy) button.prepend(el('span', 'hoi-dap-quay'));
+    button.title = item.flagged ? 'Đã báo câu này sai, sẽ có người xem lại' : 'Báo câu trả lời này sai để người xem lại';
+    button.setAttribute('aria-disabled', String(Boolean(item.flagged) || busy));
+    if (busy) button.setAttribute('aria-busy', 'true'); else button.removeAttribute('aria-busy');
+  }
+
+  function flagButton(item, flagError) {
+    const button = el('button', 'hoi-dap-bao');
+    button.type = 'button';
+    showFlag(button, item);
+    button.addEventListener('click', async () => {
+      if (item.flagged || flagging.has(item.ma)) return;
+      flagging.add(item.ma);
+      flagError.hidden = true;
+      showFlag(button, item);
+      let problem = null;
+      try {
+        await net.postJson('/api/v7/hoi/bao-sai', { ma: item.ma }, { what: 'báo sai' });
+        item.flagged = true;
+        save();
+      } catch (error) {
+        problem = net.messageOf(error, 'Chưa báo được. Bấm Báo sai lại.');
+      } finally {
+        flagging.delete(item.ma);
+      }
+      if (!button.isConnected) { render(); return; }   // khung vừa vẽ lại (có câu trả lời mới): vẽ lại theo trạng thái mới
+      showFlag(button, item);
+      flagError.textContent = problem ?? '';
+      flagError.hidden = !problem;
+    });
+    return button;
   }
 
   function waitingText() {
@@ -15121,7 +15169,8 @@ globalThis.HoiDap = (() => {
           state.pending = null;
           const error = ERRORS.has(body.ket_qua);
           state.items.push({ k: 'a', text: String(body.tra_loi ?? ''), notes: Array.isArray(body.ghi_chu) ? body.ghi_chu.map(String) : [],
-            link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null });
+            link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null,
+            ma: body.ket_qua === 'answered' ? ma : null });   // chỉ câu đã trả lời mới báo sai được
           save();
           render();
         } catch (error) {

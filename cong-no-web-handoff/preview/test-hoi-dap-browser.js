@@ -28,6 +28,11 @@ function makeServer(state) {
         if (state.postFails > 0) { state.postFails -= 1; return out({ error: 'HOI_QUA_TAI', message: 'Nhiều người đang hỏi. Đợi chút rồi hỏi lại.' }, 503); }
         return out({ ma: `000000000000000${state.posts.length}` });
       }
+      if (route === '/api/v7/hoi/bao-sai' && request.method === 'POST') {
+        state.flags.push(JSON.parse(raw));
+        if (state.flagFails > 0) { state.flagFails -= 1; return out({ error: 'HOI_BAO_SAI_LOI', message: 'Chưa báo được. Bạn bấm Báo sai lại sau ít phút.' }, 503); }
+        return out({ da_bao: true });
+      }
       if (route === '/api/v7/hoi/tra-loi') {
         if (!state.release) return setTimeout(() => out({ xong: false }), 50);
         return out(state.answer());
@@ -41,7 +46,7 @@ function makeServer(state) {
 }
 
 async function withPage(state, fn, viewport = { width: 1265, height: 560 }) {
-  const shared = { calls: [], posts: [], on: true, release: true, postFails: 0, answer: () => ANSWER, ...state };
+  const shared = { calls: [], posts: [], flags: [], on: true, release: true, postFails: 0, flagFails: 0, answer: () => ANSWER, ...state };
   const server = makeServer(shared);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
@@ -130,6 +135,40 @@ test('Hỏi đáp: gửi lỗi thì báo câu của máy chủ và Hỏi lại g
   assert.deepEqual(state.posts.map(post => post.cau_hoi), ['Tháng này thu bao nhiêu?', 'Tháng này thu bao nhiêu?']);
   assert.equal(await page.locator('.hoi-dap-hoi').count(), 1);
   assert.equal(await page.locator('.hoi-dap-dap.loi').count(), 0);
+}));
+
+test('Hỏi đáp: Báo sai dưới câu đã trả lời; lỗi thì báo và bấm lại được; báo xong thành "Đã báo", giữ focus, không gửi lại', () => withPage({
+  flagFails: 1,
+  answer: (() => { let turn = 0; return () => (turn++ === 0 ? ANSWER : { xong: true, ket_qua: 'not_sure', tra_loi: 'Chưa chắc số này.', ghi_chu: [], mo: null }); })(),
+}, async (page, state) => {
+  await nut(page).click();
+  const input = page.getByRole('textbox', { name: 'Câu hỏi' });
+  await input.fill('khách bảy nợ bao nhiêu');
+  await input.press('Enter');
+  const bao = page.locator('.hoi-dap-bao');
+  await bao.waitFor();
+  assert.equal(await bao.innerText(), 'Báo sai');
+  assert.equal(await page.locator('.hoi-dap-viec a').innerText(), 'Mở trang');   // Báo sai đứng cạnh, không thay Mở trang
+  await bao.click();
+  await page.locator('.hoi-dap-bao-loi').waitFor();
+  assert.equal(await page.locator('.hoi-dap-bao-loi').innerText(), 'Chưa báo được. Bạn bấm Báo sai lại sau ít phút.');
+  assert.equal(await bao.getAttribute('aria-disabled'), 'false');
+  await bao.click();
+  await page.waitForFunction(() => document.querySelector('.hoi-dap-bao')?.textContent === 'Đã báo');
+  assert.equal(await bao.getAttribute('aria-disabled'), 'true');
+  assert.equal(await page.locator('.hoi-dap-bao-loi').isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'hoi-dap-bao');   // nút đổi tại chỗ, focus không mất
+  await bao.click({ force: true });   // aria-disabled: Playwright coi là tắt, bấm thẳng để chắc không gửi lại
+  await page.waitForTimeout(100);
+  assert.deepEqual(state.flags, [{ ma: '0000000000000001' }, { ma: '0000000000000001' }]);
+  await input.fill('còn khách tám');
+  await input.press('Enter');
+  await page.locator('.hoi-dap-dap:not(.hoi-dap-cho)').nth(1).waitFor();
+  assert.equal(await page.locator('.hoi-dap-bao').count(), 1);   // câu "chưa chắc" không có nút Báo sai
+  await page.goto(state.url);
+  await page.locator('.hoi-dap-bao').waitFor();
+  assert.equal(await page.locator('.hoi-dap-bao').innerText(), 'Đã báo');   // chuyển trang vẫn nhớ đã báo
+  assert.equal(state.flags.length, 2);
 }));
 
 test('Hỏi đáp: chuyển trang giữa lúc tra vẫn thấy khung, câu hỏi và nhận được câu trả lời; Câu mới xóa khung và báo máy chủ', () => withPage({ release: false }, async (page, state) => {
