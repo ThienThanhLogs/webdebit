@@ -11,7 +11,7 @@ Chủ sổ (trên 40 tuổi, màn thấy 1280×560) mở tab khi được báo c
 2. Khách nào lệch, bao nhiêu, vì sao? → tab Số nợ lệch, bảng khách.
 3. Do khoản nào, ghi khoản đó thì còn lệch bao nhiêu? → bảng đối chiếu.
 4. Tiền đúng rồi còn gì chưa gọn? → tab Dọn chi tiết.
-5. Máy và người đã ghi gì, hôm nay hay ngày khác? → tab Đã làm ([`HOAT-DONG-01`](../docs/decisions/hoat-dong-01.md)).
+5. Máy và người đã ghi gì, hôm nay hay ngày khác? → từ 4/12/2026 là trang Lịch sử ghi sổ trên menu, không còn là tab ([`LICH-SU-GHI-SO-01`](../docs/decisions/lich-su-ghi-so-01.md); trước là tab Đã làm, [`HOAT-DONG-01`](../docs/decisions/hoat-dong-01.md)).
 
 Luồng chính: mở trang → khách lệch lớn nhất đã mở sẵn → tích khoản, số Còn lệch đổi ngay → Ghi → xem nợ trước → sau và tháng khóa → Xác nhận → số mới, có Hoàn tác. Không làm gì thì máy xem lại ở lượt sau.
 
@@ -28,7 +28,7 @@ Luồng chính: mở trang → khách lệch lớn nhất đã mở sẵn → t�
 | Giữ số web | `keep_sheet_task` từng dòng | Nợ không đổi |
 | Hoàn tác | `undo_sheet_batch` trong `in_month` | Chỉ giá và phiếu; không thêm hàm SQL |
 | Đã làm (HOAT-DONG-01) | `GET /api/v7/activity?day=` → `get_activity(date)`: event của ngày (giờ VN), mọi sổ, kèm tên sổ, container, số phiếu, tên loại phụ phí | Thêm 9/11/2026 |
-| Số trên nhãn tab Đã làm | `inbox.auto.today_*`, `reconcile` khách `FIXED` | Đã có, giữ |
+| Số trên nhãn tab Đã làm | `inbox.auto.today_*`, `reconcile` khách `FIXED` | Bỏ 4/12/2026 cùng tab (LICH-SU-GHI-SO-01) |
 | Tab TONG cộng đủ không (KIEM-TONG-01) | `reconcile.tong` của máy đối soát: tháng, `matched`, `blank_on_tong`, `differs`, `unknown_names`, `gap_vnd` ([spec máy](v7-may-doi-soat.md#kiểm-tab-tong-kiem-tong-01)) | Không thêm API; gộp "chỉ khác tên" và xếp thứ tự ở model |
 
 ## Đầu ra
@@ -81,7 +81,10 @@ Chỉ đọc: việc sửa nằm trên Sheet, web không ghi gì. Số lấy t�
 - **Không đọc được tab TONG** hoặc lượt đó lỗi: chỉ một ý "chưa đọc được tab TONG" / "lượt này chưa kiểm được tab TONG" trong dòng đầu, không lộ mã. Quá nhiều khách lệch hoặc file cũ chưa có `tong`: không nói gì về TONG.
 - Danh sách mở hay đóng giữ qua các lần tự tải lại; nút giữ chỗ bấm sau khi vẽ lại, bấm được cả khi đang hiện bản gần nhất.
 
-## Tab Đã làm (HOAT-DONG-01)
+## Lịch sử ghi sổ (LICH-SU-GHI-SO-01, trước là tab Đã làm theo HOAT-DONG-01)
+
+Từ 4/12/2026 là trang `/lich-su-ghi-so.html` (`preview/lich-su-ghi-so*.{html,js,css}`), mục Lịch sử trên menu cho mọi người; Việc cần làm bỏ tab này. Khác tab cũ: lọc Tất cả · Máy · từng người (mọi tên `may-…` là Máy); bỏ dòng "Đã ghi hôm nay" và số trên nhãn tab; ngày đang xem trên địa chỉ `?ngay=yyyy-mm-dd` (ngày sau hôm nay hay sai dạng thì mở hôm nay); đọc lại hôm nay mỗi 60 giây và khi quay lại tab, không vẽ lại khi không có gì mới. Test: `preview/test-lich-su-ghi-so-browser.js`; bản thử: `preview/ban-thu-du-lieu/lich-su-ghi-so.js`. Các ý dưới giữ nguyên.
+
 
 - `GET /api/v7/activity` (hôm nay) hoặc `?day=yyyy-mm-dd`; sai dạng hoặc ngày sau hôm nay → 422 `INVALID_DAY`. Trả `{day, today, prev_day, next_day, total, events[], trips[], legacy_rows[], receipts[], fee_types[]}`; `events` mới trước, tối đa 2.000, cùng hình dạng Lịch sử của sổ, thêm `customer`, `actor_name`. `prev_day`/`next_day` là ngày gần nhất có việc.
 - Lô dán chỉ giữ `trip_id, container, event_date, date, unitPriceVnd, status, note` từng chuyến.

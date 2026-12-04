@@ -60,7 +60,7 @@ test('Nhật ký công việc: tuần, lưới ô ngày từng mảng, dòng th�
   assert.equal(await page.locator('#weekNum').innerText(), '4');   // PR "Nhật ký triển khai" không đếm
   assert.match(await page.locator('#liveTxt').innerText(), /Trực tiếp · GitHub lúc 20\/11\/2026 09:30/);
   assert.equal(await page.locator('nav.admin-tabs a.active').innerText(), 'Nhật ký');   // QUYEN-02: thẻ trong dải Quản trị
-  assert.equal(await page.locator('.app-nav nav a').count(), 6, 'năm trang làm sổ + Quản trị');
+  assert.equal(await page.locator('.app-nav nav a').count(), 7, 'năm trang làm sổ + Lịch sử + Quản trị');
   assert.match(await page.locator('#next').innerText(), /Đội xe: điều độ/);
 
   // Lưới: hàng Tất cả + sáu mảng, ô không in số, số bên phải là tuần đang xem

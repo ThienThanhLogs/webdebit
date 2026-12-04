@@ -1,0 +1,73 @@
+/* Lịch sử ghi sổ (LICH-SU-GHI-SO-01): thanh chọn ngày + lọc người làm, rồi bảng việc chia nhóm theo loại. Bảng và cách xếp trên
+   điện thoại giữ như tab Đã làm cũ của Việc cần làm (HOAT-DONG-01, DIEN-THOAI-SEP-01); màu, bo góc lấy từ cong-no-theme.css.
+   Khung thấy thật 1280×560: thanh đầu 52px, một dòng giải thích, thanh ngày, rồi bảng — nhóm đầu và các dòng đầu nằm trong màn. */
+.ls{--ls-pill:999px;--ls-ctl:8px}
+.ls svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ls .page.app-page{padding:20px 28px 32px}
+.ls .page.app-page > .page-head.topbar{margin:-20px -28px 12px}
+.ls .live-controls{display:flex;align-items:center;gap:8px}
+.ls-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--ls-ctl);background:transparent;color:var(--accent-ink);cursor:pointer}
+.ls-icon svg{width:18px;height:18px}
+.ls-icon:hover{background:var(--head)}
+.ls-lead{max-width:1144px;margin:0 0 10px;color:var(--ink-2)}
+#lich-su{max-width:1144px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Thanh ngày: về ngày gần nhất có việc · ô ngày · ngày sau · Hôm nay; nút lọc người làm dồn phải. */
+.ls-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.ls-btn{display:inline-flex;align-items:center;gap:2px;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:var(--ls-ctl);background:var(--surface);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}
+.ls-btn:hover:not(:disabled){border-color:var(--ink-3)}
+.ls-btn:disabled{opacity:.45;cursor:default}
+.ls-date{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink-2)}
+.ls-date input{height:40px;padding:0 8px;border:1px solid var(--line);border-radius:var(--ls-ctl);background:var(--surface);color:var(--ink)}
+.ls-filter{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.ls-chip{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:var(--ls-pill);background:var(--surface);color:var(--ink);font-weight:600;cursor:pointer}
+.ls-chip b{font-variant-numeric:tabular-nums}
+.ls-chip[aria-pressed=true]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
+.ls-btn:focus-visible,.ls-chip:focus-visible,.ls-icon:focus-visible,.ls-date input:focus-visible,.act-open a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.ls-state{margin:0;padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink-2)}
+.ls-failed{display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:var(--critical)}
+.ls-note{margin:8px 2px 0;font-size:14px;color:var(--ink-2)}
+
+/* Bảng: Giờ · Người làm · Sổ · Việc · Chi tiết · Ghi chú · Mở sổ; mỗi nhóm loại việc có dòng tiêu đề kèm số việc. */
+.act-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.act-table{width:100%;min-width:900px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.act-table thead th{padding:7px 8px;background:var(--head);border-bottom:1px solid var(--line);color:var(--ink-2);text-align:left;white-space:nowrap}
+.act-table thead th:first-child,.act-table td:first-child{padding-left:14px}
+.act-table td,.act-table tbody th{padding:6px 8px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:top;font-weight:400}
+.act-table .act-group-head th{padding:12px 14px 6px;background:var(--surface);border-bottom:1px solid var(--line)}
+.act-group+.act-group .act-group-head th{border-top:6px solid var(--head)}
+.act-group-title{font-size:15px;font-weight:700;color:var(--ink)}
+.act-group-title b{margin-left:4px;color:var(--accent-ink)}
+.act-group-kinds{margin-left:12px;font-size:13px;color:var(--ink-2);font-weight:400}
+.act-time{width:52px;color:var(--ink-2);white-space:nowrap}
+.act-who{display:inline-block;min-width:44px;padding:0 8px;border-radius:var(--ls-pill);background:var(--head);color:var(--ink-2);font-size:13px;font-weight:600;text-align:center;white-space:nowrap}
+.act-who.machine{background:var(--accent-soft);color:var(--accent-ink)}
+.act-table .act-book{width:190px;max-width:190px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.act-label{width:150px;font-weight:600;white-space:nowrap}
+.act-what{min-width:260px;overflow-wrap:anywhere}
+.act-note{width:170px;color:var(--ink-2);font-size:13px}
+.act-open{width:64px;text-align:right;white-space:nowrap}
+.act-table .act-open{text-align:right}
+.act-open a{color:var(--accent-ink);font-weight:600}
+
+/* Điện thoại (DIEN-THOAI-SEP-01): mỗi việc là một khối nhiều dòng — giờ, người, sổ, Mở sổ; rồi việc, chi tiết, ghi chú. */
+@media (max-width:760px){
+  .ls .page.app-page > .page-head.topbar{margin:-16px -12px 12px}
+  .ls .page.app-page{padding:16px 12px 32px}
+  .ls-filter{margin-left:0}
+  .act-table{min-width:0}
+  .act-table,.act-table tbody{display:block}
+  .act-table thead{display:none}
+  .act-table tr.act-group-head,.act-table tr.act-group-head th{display:block}
+  .act-table tbody tr:not(.act-group-head){display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:baseline;gap:4px 8px;padding:10px 12px;border-bottom:1px solid var(--line-soft)}
+  .act-table tbody tr:not(.act-group-head)>*{display:block;padding:0;border:0}
+  .act-table .act-book{width:auto;max-width:none;white-space:normal;overflow-wrap:anywhere;font-weight:700}
+  .act-table .act-label{grid-column:1/-1;grid-row:2;width:auto}
+  .act-table .act-what{grid-column:1/-1;grid-row:3;min-width:0}
+  .act-table .act-note{grid-column:1/-1;grid-row:4;width:auto}
+  .act-table .act-note:empty{display:none}
+  .act-table .act-open{width:auto}
+  .act-table .act-open a{display:inline-flex;align-items:center;min-height:32px}
+}

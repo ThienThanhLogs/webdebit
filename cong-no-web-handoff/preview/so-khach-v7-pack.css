@@ -897,8 +897,8 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .nav-toggle{display:flex;flex:none;align-items:center;justify-content:center;gap:12px;min-height:40px;margin:0 4px 2px;padding:0;border:0;border-radius:10px;background:transparent;color:#c3d1e0;font:inherit;cursor:pointer}
 .nav-toggle:hover{background:#21405f;color:#fff}
 .topbar>nav{display:flex;flex:1;flex-direction:column;align-self:auto;gap:4px;margin-top:4px;padding-top:6px;background:linear-gradient(#ffffff24,#ffffff24) 14px 0/calc(100% - 28px) 1px no-repeat}
-/* Cùng khuôn với menu chung app-nav.css (25/11/2026): ô tối thiểu 56px cách đều 4px, Quản trị ở đáy dải. */
-.topbar>nav a,.topbar .picker-open{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-height:56px;margin:0 4px;padding:4px 1px;border:0;border-radius:10px;background:transparent;color:#c3d1e0;text-decoration:none}
+/* Cùng khuôn với menu chung app-nav.css (25/11/2026): ô tối thiểu 50px (56px tới khi thêm mục Lịch sử 4/12/2026) cách đều 4px, Quản trị ở đáy dải. */
+.topbar>nav a,.topbar .picker-open{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-height:50px;margin:0 4px;padding:4px 1px;border:0;border-radius:10px;background:transparent;color:#c3d1e0;text-decoration:none}
 .topbar>nav a.nav-admin,.topbar.expanded>nav a.nav-admin{margin-top:auto}
 .topbar .picker-open{min-height:52px;padding:4px 1px}
 .topbar>nav a span,.picker-open span{position:static;width:auto;height:auto;max-width:none;overflow:visible;clip-path:none;white-space:normal;font-size:13px;font-weight:600;line-height:1.15;text-align:center;text-wrap:balance}

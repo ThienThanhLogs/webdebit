@@ -8,7 +8,7 @@
   const HEARTBEAT = 10000, POLL = 2000, RETRY_STREAM = 30000, LOST_AFTER = 30000, DEBOUNCE = 150, MOVE_GAP = 200;
   const HIDE_KEY = 'presence-hide-pointers';
   const LINE = 'v7-presence-line';   // MOT-DUONG-01: tên khóa (Web Locks) và kênh (BroadcastChannel) của luồng dùng chung
-  const PAGE_NAMES = { dashboard: 'Tổng quan', 'cong-no-theo-thang': 'Công nợ theo tháng', 'sheet-queue': 'Chuyến từ Sheet', 'viec-can-lam': 'Việc cần làm', 'doi-no': 'Đòi nợ', 'bang-thu': 'Bảng thu', 'zalo-chat': 'Chat Zalo', 'may-chay': 'Máy chạy', 'thong-tin-cty': 'Thông tin cty', 'nguoi-dung': 'Người dùng' };
+  const PAGE_NAMES = { dashboard: 'Tổng quan', 'cong-no-theo-thang': 'Công nợ theo tháng', 'sheet-queue': 'Chuyến từ Sheet', 'viec-can-lam': 'Việc cần làm', 'doi-no': 'Đòi nợ', 'bang-thu': 'Bảng thu', 'zalo-chat': 'Chat Zalo', 'may-chay': 'Máy chạy', 'thong-tin-cty': 'Thông tin cty', 'nguoi-dung': 'Người dùng', 'lich-su-ghi-so': 'Lịch sử ghi sổ' };
   const BOOK_LINK = /so-khach-v7-live\.html\?customer=([1-9][0-9]*)/;
   const { esc } = CongNoFormat;
 

@@ -725,7 +725,8 @@ globalThis.AppNav = (() => {
     '/loai-phu-phi.html'];
   // Bánh răng (25/11/2026, nét theo bộ Lucide, giấy phép ISC): hình mặt trời cũ khó nhận ra là Quản trị.
   const ICON_QUAN_TRI = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle>';
-  // QUYEN-02 (20/11/2026): năm trang làm sổ cho mọi người; quản lý có thêm một mục Quản trị (vào thẳng Việc cần làm, mang số
+  const ICON_LICH_SU = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path>';
+  // QUYEN-02 (20/11/2026): các trang làm sổ cho mọi người (năm trang, thêm Lịch sử ghi sổ từ 4/12/2026); quản lý có thêm một mục Quản trị (vào thẳng Việc cần làm, mang số
   // "sổ còn việc"), các màn quản lý chuyển nhau bằng dải thẻ ở đầu trang.
   const PAGES = [
     ['tong-quan', '/dashboard-v7.html', 'Tổng quan', '<rect x="4" y="4" width="7" height="7" rx="1"></rect><rect x="13" y="4" width="7" height="7" rx="1"></rect><rect x="4" y="13" width="7" height="7" rx="1"></rect><rect x="13" y="13" width="7" height="7" rx="1"></rect>'],
@@ -733,6 +734,9 @@ globalThis.AppNav = (() => {
     ['so-khach', '/so-khach-v7-live.html', 'Sổ khách', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"></path><path d="M5 17a3 3 0 0 1 3-3h11"></path>'],
     ['bang-thu', '/bang-thu.html', 'Bảng thu', '<rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6.5 9.5v.01M17.5 14.5v.01"></path>'],
     ['bao-cao-thang', '/bao-cao-thang.html', 'Báo cáo tháng', '<path d="M5 3h10l4 4v14H5z"></path><path d="M15 3v4h4M8 17v-3M12 17v-6M16 17v-4"></path>'],
+    // LICH-SU-GHI-SO-01 (4/12/2026): mọi lần ghi vào sổ theo ngày, cho mọi người; trước là tab Đã làm trong Việc cần làm (chỉ quản lý).
+    // Đồng hồ quay ngược theo bộ Lucide "history" (giấy phép ISC).
+    ['lich-su-ghi-so', '/lich-su-ghi-so.html', 'Lịch sử', ICON_LICH_SU],
     ...(isAdmin() ? [['quan-tri', '/viec-can-lam.html', 'Quản trị', ICON_QUAN_TRI]] : []),
   ];
   const ADMIN_TABS = [
@@ -748,7 +752,7 @@ globalThis.AppNav = (() => {
   const root = document.querySelector('aside.app-nav');
   let customers = null, loadingCustomers = null;
 
-  // Quản trị mang lớp nav-admin để xuống đáy dải menu (app-nav.css), tách khỏi năm trang làm sổ.
+  // Quản trị mang lớp nav-admin để xuống đáy dải menu (app-nav.css), tách khỏi các trang làm sổ.
   const navClass = (id, active) => {
     const names = [id === active && 'active', id === 'quan-tri' && 'nav-admin'].filter(Boolean);
     return (names.length ? ` class="${names.join(' ')}"` : '') + (id === active ? ' aria-current="page"' : '');
@@ -3421,7 +3425,7 @@ const SoKhachV7Ctx = (() => {
 if (typeof module !== 'undefined') module.exports = SoKhachV7Ctx;
 ;
 /* Câu chữ của Lịch sử: mỗi sự kiện một nhãn và một câu "trước → sau", ghi chú, giờ, tên ngắn người làm.
- * Dùng chung cho khung Lịch sử của sổ (so-khach-v7-history-ui.js) và tab Đã làm của Việc cần làm (HOAT-DONG-01), để hai nơi
+ * Dùng chung cho khung Lịch sử của sổ (so-khach-v7-history-ui.js) và trang Lịch sử ghi sổ (LICH-SU-GHI-SO-01), để hai nơi
  * nói cùng một câu. Container của chuyến và số phiếu tra theo id trong `snapshot()` ({ trips, receipts, legacy_rows }). */
 globalThis.LichSuCau = (() => {
   'use strict';
@@ -3838,7 +3842,7 @@ globalThis.LichSuCau = (() => {
 (window.SoKhachV7LiveParts ??= {}).history = ctx => {
   'use strict';
   const { root, api, escape, dateText, fmt, monthKey, monthLabel, model } = ctx;
-    // Câu chữ dùng chung với tab Đã làm của Việc cần làm (so-khach-v7-lich-su-cau.js, HOAT-DONG-01).
+    // Câu chữ dùng chung với trang Lịch sử ghi sổ (so-khach-v7-lich-su-cau.js, LICH-SU-GHI-SO-01).
     const { labelOf, GROUPS, groupOf, describeEvent, noteOf, eventTime, actorName, reviewReasonText } = globalThis.LichSuCau.create({
       fmt, dateText, monthKey, monthLabel, model, feeTypeName: id => ctx.feeTypeName(id), snapshot: () => ctx.snapshot });
     // Khung Lịch sử (nút "Lịch sử" ở đầu sổ). Bộ lọc giữ qua các lần vẽ lại; bấm lọc chỉ đổi thuộc tính, không vẽ lại sổ.
@@ -6447,7 +6451,7 @@ globalThis.LichSuCau = (() => {
   const HEARTBEAT = 10000, POLL = 2000, RETRY_STREAM = 30000, LOST_AFTER = 30000, DEBOUNCE = 150, MOVE_GAP = 200;
   const HIDE_KEY = 'presence-hide-pointers';
   const LINE = 'v7-presence-line';   // MOT-DUONG-01: tên khóa (Web Locks) và kênh (BroadcastChannel) của luồng dùng chung
-  const PAGE_NAMES = { dashboard: 'Tổng quan', 'cong-no-theo-thang': 'Công nợ theo tháng', 'sheet-queue': 'Chuyến từ Sheet', 'viec-can-lam': 'Việc cần làm', 'doi-no': 'Đòi nợ', 'bang-thu': 'Bảng thu', 'zalo-chat': 'Chat Zalo', 'may-chay': 'Máy chạy', 'thong-tin-cty': 'Thông tin cty', 'nguoi-dung': 'Người dùng' };
+  const PAGE_NAMES = { dashboard: 'Tổng quan', 'cong-no-theo-thang': 'Công nợ theo tháng', 'sheet-queue': 'Chuyến từ Sheet', 'viec-can-lam': 'Việc cần làm', 'doi-no': 'Đòi nợ', 'bang-thu': 'Bảng thu', 'zalo-chat': 'Chat Zalo', 'may-chay': 'Máy chạy', 'thong-tin-cty': 'Thông tin cty', 'nguoi-dung': 'Người dùng', 'lich-su-ghi-so': 'Lịch sử ghi sổ' };
   const BOOK_LINK = /so-khach-v7-live\.html\?customer=([1-9][0-9]*)/;
   const { esc } = CongNoFormat;
 

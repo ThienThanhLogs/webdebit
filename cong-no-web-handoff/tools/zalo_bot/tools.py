@@ -560,7 +560,8 @@ def viec_da_lam(ctx: Context, args: dict) -> dict:
     for row in events:
         kinds[str(row.get("kind"))] = kinds.get(str(row.get("kind")), 0) + 1
     by_person = sum(1 for row in events if row.get("actor_name"))
-    return {**ctx.stamp("Đã làm", None), "ngay": data.get("day"), "tong": data.get("total"), "theo_loai": kinds,
+    # LICH-SU-GHI-SO-01: màn là trang Lịch sử ghi sổ trên menu; link mở đúng ngày đã hỏi.
+    return {**ctx.stamp("Lịch sử ghi sổ", "/lich-su-ghi-so.html" + (f"?ngay={day}" if day else "")), "ngay": data.get("day"), "tong": data.get("total"), "theo_loai": kinds,
             "so_viec_nguoi_lam": by_person, "so_viec_may_lam": len(events) - by_person,
             "thao_tac": compact([{key: row.get(key) for key in ("customer_id", "customer", "kind", "at")} for row in events], "viec_da_lam")}
 

@@ -210,6 +210,8 @@ class ToolTests(unittest.TestCase):
         self.assertNotIn("99C", json.dumps(fleet, ensure_ascii=False))
         done, _ = self.run_tool("viec_da_lam", {})
         self.assertEqual((done["so_viec_nguoi_lam"], done["so_viec_may_lam"]), (1, 1))
+        self.assertEqual(done["trang"], "Lịch sử ghi sổ")   # LICH-SU-GHI-SO-01: màn trên menu, không còn là tab Đã làm
+        self.assertTrue(done["link"].endswith("/lich-su-ghi-so.html"), done["link"])
         self.assertNotIn("Nhân viên", json.dumps(done, ensure_ascii=False))
         news, _ = self.run_tool("nhat_ky_web", {})
         self.assertEqual(news["ngay"], [{"ngay": "2026-11-22", "so_thay_doi": 2, "tom_tat": "Hai thay đổi"}])

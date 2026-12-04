@@ -216,7 +216,7 @@ test('QUYEN-01 + WEB-CHINH-01: người dùng không có link sang Việc cần 
   assert.equal(await page.locator('#missing-list').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'missing-price', 'Esc trả tiêu điểm về viên');
   assert.deepEqual((await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]),
-    ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng']);
+    ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử']);
 }));
 
 test('WEB-CHINH-01: danh sách chưa giá nhiều sổ xếp theo hàng, cuộn dọc, không tràn ngang (25 sổ như hao 25/11)', async () => withDashboard({ role: 'user',
@@ -549,7 +549,7 @@ test('điện thoại 390px: menu thu về nút ☰, năm người online nằm 
   assert.deepEqual(table, { cells: ['who', 'num', 'num', 'go'], inside: true, wrap: true });
   assert.match((await page.locator('.owe-row .pill').first().innerText()).replace(/\s+/g, ' ').trim(), /^\d+ khách đang nợ$/);
   await page.locator('#nav-toggle').click();
-  assert.equal(await page.locator('.app-nav nav a').evaluateAll(links => links.filter(a => a.getBoundingClientRect().width > 0).length), 6);   // QUYEN-02
+  assert.equal(await page.locator('.app-nav nav a').evaluateAll(links => links.filter(a => a.getBoundingClientRect().width > 0).length), 7);   // QUYEN-02, thêm Lịch sử (LICH-SU-GHI-SO-01)
   await page.setViewportSize({ width: 1280, height: 720 });
   assert.equal(await page.locator('.dtable td.bar').first().isVisible(), true, 'màn rộng vẫn có thanh hạn trả');
   await page.locator('#nav-toggle').click();
@@ -648,7 +648,7 @@ test('Việc cần làm P2: mất kết nối khi ghi thì Thử lại gửi đ�
   }, '/viec-can-lam.html');
 });
 
-test('Việc cần làm P3a: lệch chữ còn lại ghi rõ máy bật hay chưa (việc máy đã ghi xem ở tab Đã làm, HOAT-DONG-01)', async () => {
+test('Việc cần làm P3a: lệch chữ còn lại ghi rõ máy bật hay chưa (việc máy đã ghi xem ở trang Lịch sử ghi sổ, LICH-SU-GHI-SO-01)', async () => {
   const auto = { text_enabled: true, last_run: '2026-11-01T12:00:00+00:00', errors: 0, today_count: 2, today_books: 1,
     items: [{ at: '2026-11-01T12:00:00+00:00', customer_id: 2, container: 'MAUU0000001', field: 'destination', before: 'CANG C', after: 'CANG D' },
       { at: '2026-11-01T12:00:00+00:00', customer_id: 2, container: 'MAUU0000001', field: 'origin', before: null, after: 'KHO B' }] };
@@ -661,34 +661,6 @@ test('Việc cần làm P3a: lệch chữ còn lại ghi rõ máy bật hay chư
     await page.locator('.inbox .inbox-note').waitFor();
     assert.match(await page.locator('.inbox .inbox-note').innerText(), /máy chưa bật tự lấy theo Sheet/);
     assert.equal(await page.locator('.auto-list').count(), 0);
-  }, '/viec-can-lam.html');
-});
-
-test('Việc cần làm MAY-PS-01: chip Máy đếm phụ phí đã phân loại hôm nay', async () => {
-  const auto = { text_enabled: true, trips_enabled: true, prices_enabled: true, ps_enabled: true, last_run: '2026-11-01T12:00:00+00:00', errors: 0,
-    today_count: 0, today_books: 0, items: [], today_trips: 0, today_trip_books: 0, today_trips_pending: 0, trip_items: [],
-    today_prices: 0, today_price_books: 0, price_items: [], today_ps: 1, today_ps_books: 1,
-    ps_items: [{ at: '2026-11-01T12:00:00+00:00', kind: 'ps', customer_id: 2, container: 'MAUU0000004', date: '2026-06-11', month: '2026-06', locked: true }] };
-  await withPage({ inbox: { ...INBOX_EMPTY, auto, books: [] } }, async page => {
-    await page.locator('[data-tab="may"]').click();
-    assert.equal(await page.locator('.actor-chip', { hasText: 'Máy' }).getAttribute('title'), 'Máy hôm nay: 0 chuyến mới, 0 ô chữ, 0 giá theo Sheet, 1 phụ phí phân loại');
-  }, '/viec-can-lam.html');
-});
-
-test('Việc cần làm MAY-GIA-01: chip Máy đếm giá riêng', async () => {
-  const auto = { text_enabled: true, trips_enabled: true, prices_enabled: true, last_run: '2026-11-01T12:00:00+00:00', errors: 0,
-    today_count: 0, today_books: 0, items: [], today_trips: 0, today_trip_books: 0, today_trips_pending: 0, trip_items: [],
-    today_prices: 3, today_price_books: 1,
-    price_items: [{ at: '2026-11-01T12:00:00+00:00', kind: 'price', customer_id: 2, container: 'MAUU0000004', date: '2026-10-28', month: '2026-10',
-      unit_price_vnd: '52500000', other_fee_vnd: '300000', before_unit_price_vnd: null, before_other_fee_vnd: null, locked: true },
-    { at: '2026-11-01T12:00:00+00:00', kind: 'price', customer_id: 2, container: 'MAUU0000005', date: '2026-11-01', month: '2026-11',
-      unit_price_vnd: '50000000', other_fee_vnd: null, before_unit_price_vnd: null, before_other_fee_vnd: null, locked: false },
-    { at: '2026-11-01T12:00:00+00:00', kind: 'price', customer_id: 2, container: 'MAUU0000006', date: '2026-11-01', month: '2026-11',
-      unit_price_vnd: '50000000', other_fee_vnd: '-500000', before_unit_price_vnd: '50000000', before_other_fee_vnd: '-300000', locked: false }] };
-  await withPage({ inbox: { ...INBOX_EMPTY, auto, books: [] } }, async page => {
-    await page.locator('[data-tab="may"]').click();
-    const chip = page.locator('.actor-chip', { hasText: 'Máy' });
-    assert.equal(await chip.getAttribute('title'), 'Máy hôm nay: 0 chuyến mới, 0 ô chữ, 3 giá theo Sheet');
   }, '/viec-can-lam.html');
 });
 

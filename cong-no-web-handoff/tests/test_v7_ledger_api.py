@@ -959,7 +959,7 @@ class LedgerApiTest(unittest.TestCase):
                 self.assertEqual(self.runner.calls, [])
                 self.assertEqual(request("boss@example.test", "/api/v7/nhat-ky")[0], 200)
                 for path in ("/", "/dashboard-v7.html", "/so-khach-v7-live.html", "/bang-thu.html", "/bao-cao-thang.html",
-                             "/cong-no-theo-thang.html", "/zalo-chat.html"):
+                             "/cong-no-theo-thang.html", "/zalo-chat.html", "/lich-su-ghi-so.html"):
                     with self.subTest(path=path):
                         status, _, user_tag, user_page = request("staff@example.test", path)
                         _, _, boss_tag, boss_page = request("boss@example.test", path)
@@ -969,6 +969,8 @@ class LedgerApiTest(unittest.TestCase):
                         self.assertNotEqual(user_tag, boss_tag)  # trình duyệt không lấy nhầm bản của vai trò kia
                 self.assertEqual(request("staff@example.test", "/app-nav.js")[0], 200)
                 self.assertEqual(request("staff@example.test", "/api/v7/customers")[0], 200)
+                # LICH-SU-GHI-SO-01: trang Lịch sử ghi sổ của người dùng đọc Lịch sử mọi sổ.
+                self.assertEqual(request("staff@example.test", "/api/v7/activity")[0], 200)
             finally:
                 server.shutdown()
                 worker.join(timeout=3)

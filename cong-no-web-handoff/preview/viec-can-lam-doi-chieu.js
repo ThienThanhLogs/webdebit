@@ -1,4 +1,5 @@
-/* Việc cần làm (VIEC-DOI-CHIEU-01): dòng đầu trang, ba tab, bảng khách lệch, bảng đối chiếu, nhật ký máy. Chỉ vẽ; số do DoiChieuModel tính. */
+/* Việc cần làm (VIEC-DOI-CHIEU-01): dòng đầu trang, hai tab, bảng khách lệch, bảng đối chiếu. Chỉ vẽ; số do DoiChieuModel tính.
+ * Việc đã ghi theo ngày (tab Đã làm cũ) nay là trang Lịch sử ghi sổ: lich-su-ghi-so*.js. */
 globalThis.DoiChieuView = (() => {
   'use strict';
   const M = globalThis.DoiChieuModel;
@@ -134,8 +135,11 @@ globalThis.DoiChieuView = (() => {
     return `<section class="viec-status" aria-label="Sheet sổ nợ"><div class="status-line"><i aria-hidden="true"></i><strong>Sheet sổ nợ đã thôi dùng${esc(since)}</strong><span>Web là sổ chính. Máy không còn so hay chép từ Sheet sổ nợ.</span>${working}${refreshing}</div></section>`;
   }
 
+  // Việc đã ghi theo ngày nay là trang Lịch sử ghi sổ trên menu (LICH-SU-GHI-SO-01). Chỉ còn một tab (đã thôi dùng Sheet sổ nợ) thì
+  // không vẽ dải tab: số của tab đã có trên thanh "sổ còn việc".
   function tabsHtml(current, counts, sheetOff = false) {
-    const tabs = [['lech', 'Số nợ lệch', counts.lech], ['don', 'Dọn chi tiết', counts.don], ['may', 'Đã làm', counts.may]].filter(([key]) => !sheetOff || key !== 'lech');
+    const tabs = [['lech', 'Số nợ lệch', counts.lech], ['don', 'Dọn chi tiết', counts.don]].filter(([key]) => !sheetOff || key !== 'lech');
+    if (tabs.length < 2) return '';
     return `<div class="viec-tabs" role="tablist" aria-label="Khu việc">${tabs.map(([key, text, n]) => `<button type="button" role="tab" data-tab="${key}" aria-selected="${current === key}">${text} <span>${n}</span></button>`).join('')}</div>`;
   }
 
@@ -252,71 +256,5 @@ globalThis.DoiChieuView = (() => {
     return `${empty}${chips}${table}${aheadNote}${months}`;
   }
 
-  const machineCount = (auto, reconcile) => (auto?.today_count ?? 0) + (auto?.today_trips ?? 0) + (auto?.today_prices ?? 0) + (auto?.today_ps ?? 0) + (auto?.today_table ?? 0) + M.fixedRows(reconcile).length;
-
-  // Tab Đã làm (HOAT-DONG-01): việc đã ghi của một ngày, mọi sổ, cả máy lẫn người, đọc từ Lịch sử trong DB (GET /api/v7/activity).
-  // Câu chữ dùng chung với khung Lịch sử của sổ (so-khach-v7-lich-su-cau.js). Hôm nay thêm dòng "Đã ghi hôm nay" như trước.
-  const MACHINE_ACTORS = new Set(['may-theo-sheet', 'may-theo-bang-gia']);
-  const isMachine = event => MACHINE_ACTORS.has(event.actor);
-  const dayText = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-  const VND = value => (value === null || value === undefined ? '–' : BigInt(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
-  const isoDay = value => (/^\d{4}-\d\d-\d\d$/.test(value ?? '') ? `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : (value ?? ''));
-  function sentences(body) {
-    const feeTypes = body.fee_types ?? [];
-    const lookup = { trips: body.trips ?? [], receipts: body.receipts ?? [], legacy_rows: body.legacy_rows ?? [] };
-    return globalThis.LichSuCau.create({ fmt: VND, dateText: isoDay, monthKey: value => (typeof value === 'string' ? value.slice(0, 7) : ''),
-      monthLabel: CongNoFormat.monthLabel, model: SoKhachV7Model,
-      feeTypeName: id => feeTypes.find(type => Number(type.id) === Number(id))?.name ?? `Loại #${id}`, snapshot: () => lookup });
-  }
-  // Cột Ghi chú đã có tiêu đề nên bỏ chữ "Ghi chú:" đầu câu; lô nhiều chuyến cùng ghi chú thì chỉ hiện một lần.
-  const noteCell = note => [...new Set(String(note ?? '').replace(/^Ghi chú:\s*/, '').split('; ').filter(Boolean))].join('; ');
-  function activityItems(body, filter) {
-    const cau = sentences(body);
-    return (body.events ?? []).filter(event => filter === 'may' ? isMachine(event) : filter === 'nguoi' ? !isMachine(event) : true)
-      .map(event => ({ event, label: cau.labelOf(event), text: cau.describeEvent(event), note: noteCell(cau.noteOf(event)),
-        who: isMachine(event) ? 'Máy' : cau.actorName(event), group: cau.groupOf(event) }));
-  }
-  // Nhóm theo loại việc, cùng nhóm với bộ lọc Lịch sử của sổ; trong nhóm, cùng việc đứng liền nhau (việc có lần mới nhất lên trước),
-  // mỗi việc mới nhất trước.
-  const ACT_GROUPS = [['chuyen', 'Chuyến'], ['thu', 'Thu tiền'], ['gia', 'Giá và phụ phí'], ['khoa', 'Khóa tháng'], ['', 'Việc khác']];
-  function activityGroups(items) {
-    return ACT_GROUPS.map(([key, title]) => {
-      const rows = items.filter(item => item.group === key);
-      const labels = [...new Set(rows.map(item => item.label))];
-      return { key, title, labels: labels.map(label => [label, rows.filter(item => item.label === label).length]),
-        rows: labels.flatMap(label => rows.filter(item => item.label === label)) };
-    }).filter(group => group.rows.length);
-  }
-  function mayHtml(act, people, { esc, href }) {
-    const { day, today, filter, body } = act;
-    const isToday = day === today;
-    const prev = body?.prev_day, next = isToday ? null : body?.next_day && body.next_day <= today ? body.next_day : today;
-    const events = body?.events ?? [];
-    const machine = events.filter(isMachine).length;
-    const chip = (key, text, n) => `<button type="button" class="filter-chip" data-act-filter="${key}" aria-pressed="${filter === key}">${text} <b>${n}</b></button>`;
-    const chips = body ? `<div class="act-filter" role="group" aria-label="Lọc theo người làm">${chip('all', 'Tất cả', events.length)}${chip('may', 'Máy', machine)}${chip('nguoi', 'Người', events.length - machine)}</div>` : '';
-    const bar = `<div class="act-bar"><button type="button" class="btn" data-act-day="${prev ?? ''}"${prev ? '' : ' disabled'} title="${prev ? `Ngày gần nhất có việc: ${esc(dayText(prev))}` : 'Không có ngày trước có việc'}">${icon('left', 16)}${prev ? esc(dayText(prev).slice(0, 5)) : 'Trước'}</button>`
-      + `<label class="act-date">Ngày <input type="date" data-act-date value="${esc(day)}" max="${esc(today)}"></label>`
-      + `<button type="button" class="btn" data-act-day="${next ?? ''}"${next ? '' : ' disabled'}>${next && next !== today ? esc(dayText(next).slice(0, 5)) : 'Sau'}${icon('right', 16)}</button>`
-      + `${isToday ? '' : '<button type="button" class="btn" data-act-day="today">Hôm nay</button>'}${chips}</div>`;
-    const head = isToday ? `<div class="today-inline"><span>Đã ghi hôm nay</span>${people || '<span class="muted">Chưa có giao dịch nào hôm nay.</span>'}</div>` : '';
-    let list;
-    if (body === undefined) list = '<p class="loading dc-loading">Đang tải việc đã ghi…</p>';
-    else if (body === null) list = `<p class="dc-failed" role="alert">Không tải được việc đã ghi ngày ${esc(dayText(day))}. <button type="button" class="btn" data-act-retry>Thử lại</button></p>`;
-    else {
-      const items = activityItems(body, filter);
-      const more = body.total > events.length ? `<p class="inbox-note">Ngày này có ${body.total} việc, đang hiện ${events.length} việc mới nhất.</p>` : '';
-      const row = ({ event, label, text, note, who }) => `<tr><td class="act-time"><time>${esc(clock(event.at))}</time></td><td><span class="auto-kind${isMachine(event) ? ' machine' : ''}">${esc(who)}</span></td>`
-        + `<th scope="row" class="act-book" title="${esc(event.customer ?? '')}">${esc(event.customer ?? `Sổ #${event.customer_id}`)}</th><td class="act-label">${esc(label)}</td>`
-        + `<td class="act-what">${text ? esc(text) : '<span class="muted">—</span>'}</td><td class="act-note">${note ? esc(note) : ''}</td>`
-        + `<td class="act-open">${event.customer_id ? `<a href="${href(event.customer_id)}">Mở sổ</a>` : ''}</td></tr>`;
-      const group = ({ key, title, labels, rows }) => `<tbody class="act-group" data-act-group="${key || 'khac'}"><tr class="act-group-head"><th scope="rowgroup" colspan="7">`
-        + `<span class="act-group-title">${esc(title)} <b>${rows.length}</b></span>${labels.length > 1 ? `<span class="act-group-kinds">${labels.map(([label, n]) => `${esc(label)} ${n}`).join(' · ')}</span>` : ''}</th></tr>${rows.map(row).join('')}</tbody>`;
-      list = items.length ? `<div class="work-scroll act-scroll"><table class="act-table" aria-label="Việc đã ghi ngày ${esc(dayText(day))}"><thead><tr><th scope="col">Giờ</th><th scope="col">Người làm</th><th scope="col">Sổ</th><th scope="col">Việc</th><th scope="col">Chi tiết</th><th scope="col">Ghi chú</th><th scope="col"><span class="sr-only">Mở sổ</span></th></tr></thead>${activityGroups(items).map(group).join('')}</table></div>${more}`
-        : `<p class="dc-empty">${events.length ? 'Không có việc nào của nhóm này.' : isToday ? 'Hôm nay chưa ai ghi gì.' : `Ngày ${esc(dayText(day))} không ai ghi gì.`}</p>`;
-    }
-    return `<section class="may-panel" aria-label="Việc đã ghi"><p class="dc-lead">Mọi lần ghi vào sổ, của máy và của người, theo ngày. Máy chỉ ghi tiền khi tổng khách khớp Sheet tới từng đồng. Thấy sai thì mở sổ sửa lại.</p>${bar}${head}${list}</section>`;
-  }
-
-  return { statusHtml, sheetOffHtml, tabsHtml, lechHtml, mayHtml, machineCount, money };
+  return { statusHtml, sheetOffHtml, tabsHtml, lechHtml, money };
 })();
