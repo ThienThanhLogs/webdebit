@@ -145,6 +145,9 @@ def build(ctx: tools.Context, limit: int = 30) -> tuple[list[Case], int]:
             [model._clock(finished)[:5]] if finished else None)
         cash = _get(ctx, "thu_chi", {}) or {}
         add("bao_chuyen", "thu_chi", "Bảy ngày qua khách báo chuyển tổng bao nhiêu?", _money((cash.get("tong") or {}).get("thu_vnd")))
+        todo = _get(ctx, "viec_can_lam", {}) or {}
+        add("viec_can_lam", "viec_can_lam", "Hôm nay còn bao nhiêu sổ cần làm việc?",
+            [str(todo["so_so_con_viec"])] if isinstance(todo.get("so_so_con_viec"), int) and not todo.get("dang_tinh") else None)
     return cases[:limit], skipped
 
 

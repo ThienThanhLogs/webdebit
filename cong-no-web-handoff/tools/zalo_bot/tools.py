@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import mat_hang
+from . import mat_hang, so_con_viec
 from .config import User
 from .webapi import ApiError, Route, WebApi
 
@@ -710,6 +710,57 @@ def nhat_ky_web(ctx: Context, args: dict) -> dict:
                      "tom_tat": (info or {}).get("headline")} for day, info in recent]}
 
 
+# Hôm nay cần sửa gì (chốt 4/12/2026): đếm như menu Quản trị và trang Việc cần làm (so_con_viec.py, test so với JS).
+SHEET_FIX_BOOKS = 3      # sổ "Sheet cần sửa" đọc thêm ô cần sửa (mỗi sổ một lượt /sheet/doi-chieu)
+SHEET_FIX_CELLS = 5
+
+
+def _sheet_fix(ctx: Context, customer: int) -> list[dict] | None:
+    """Ô cần sửa trên tab Sheet của một khách máy đang giữ (KIEM-TAB-01): loại lỗi, mức, tháng, ô. Không gửi câu giải thích
+    (có số tiền) hay tên tab. Không đọc được thì None."""
+    try:
+        detail = ctx.get("doi_chieu", customer=str(customer))
+    except ApiError:
+        return None
+    blocked = detail.get("blocked") if isinstance(detail, dict) else None
+    findings = blocked.get("findings") if isinstance(blocked, dict) else None
+    return [{"loai": _code_only("reason", item.get("kind")), "muc": _code_only("reason", item.get("level")), "thang": item.get("month"),
+             "o": [cell for cell in item.get("cells") or [] if isinstance(cell, str) and re.fullmatch(r"[A-Z]{1,3}\d{1,6}", cell)][:SHEET_FIX_CELLS]}
+            for item in findings or [] if isinstance(item, dict)][:10]
+
+
+def viec_can_lam(ctx: Context, args: dict) -> dict:
+    inbox, board, debt = ctx.get("inbox"), ctx.get("dashboard"), ctx.get("debt")
+    rows = so_con_viec.books(inbox, board, so_con_viec.unsorted(debt))
+    by_key = {f"so_{so_con_viec.WORDS[key]}": {"so_so": sum(1 for book in rows if so_con_viec.count(book, key)),
+                                       "so_viec": sum(so_con_viec.count(book, key) for book in rows)}
+              for key in so_con_viec.KEYS if any(so_con_viec.count(book, key) for book in rows)}
+    rows.sort(key=lambda book: (-so_con_viec.rank(book), fold(_name(ctx, book.get("customer_id")) or "")))
+    top = [{"khach_id": book.get("customer_id"), "ten": _name(ctx, book.get("customer_id")),
+            "viec": {f"so_{so_con_viec.WORDS[key]}": so_con_viec.count(book, key) for key in so_con_viec.KEYS if so_con_viec.count(book, key)}}
+           for book in rows[:10]]
+    reconcile = inbox.get("reconcile") if isinstance(inbox.get("reconcile"), dict) else {}
+    held = [row for row in reconcile.get("customers") or [] if isinstance(row, dict) and row.get("reason") == "HELD"
+            and isinstance(row.get("customer_id"), int)]
+    sheet_off = inbox.get("debt_sheet_off")
+    auto = inbox.get("auto") if isinstance(inbox.get("auto"), dict) else {}
+    return {**ctx.stamp("Việc cần làm", "/viec-can-lam.html", board),
+            "dang_tinh": inbox.get("state") == "computing", "so_so_chua_tinh_duoc": len(inbox.get("failed") or []),
+            "so_so_con_viec": len(rows), "theo_viec": by_key, "so_nhieu_viec_nhat": top,
+            "so_khach_lech_sheet": None if sheet_off else len(so_con_viec.open_ids(reconcile)),
+            "sheet_can_sua": {"so_khach": len(held), "khach": [
+                {"khach_id": row["customer_id"], "ten": _name(ctx, row["customer_id"]), "so_cho": row.get("sheet_fix_count"),
+                 "cho": _sheet_fix(ctx, row["customer_id"]) if index < SHEET_FIX_BOOKS else None}
+                for index, row in enumerate(held[:10])]},
+            "may_hom_nay": {"so_o_chu": auto.get("today_count"), "so_chuyen_moi": auto.get("today_trips"),
+                            "so_gia_theo_sheet": auto.get("today_prices"), "so_gia_theo_bang_gia": auto.get("today_table"),
+                            "so_phu_phi_ps": auto.get("today_ps")},
+            "ghi_chu_bot": "so_so_con_viec là số sổ trên menu Quản trị (bỏ sổ đã khớp Sheet); theo_viec: so_so là số sổ có việc đó, so_viec "
+                           "là số mục. so_khach_lech_sheet là số khách tab Số nợ lệch (null: đã thôi đối chiếu với Sheet sổ nợ). "
+                           "sheet_can_sua: tab Sheet của khách có chỗ sai, máy giữ khách lại; cho: loại lỗi, ô cần sửa trên tab của khách "
+                           "(chỉ 3 khách đầu). dang_tinh = true hay so_so_chua_tinh_duoc > 0: số có thể thiếu."}
+
+
 ID_PARAM = {"khach_id": {"type": "integer", "description": "mã sổ khách (lấy bằng tim_khach)"}}
 MONTH_PARAM = {"type": "string", "description": "tháng YYYY-MM"}
 DAY_PARAM = {"type": "string", "description": "ngày YYYY-MM-DD"}
@@ -749,6 +800,8 @@ TOOLS: tuple[Tool, ...] = (
     Tool("thu_chi", "Khoản thu, chi, ứng khách báo qua Zalo và trạng thái đối chiếu với sổ (không có chữ tin hay ảnh).",
          {"tu_ngay": DAY_PARAM, "den_ngay": DAY_PARAM}, (), thu_chi, admin=True),
     Tool("nhat_ky_web", "Web mới thêm gì trong 7 ngày gần nhất.", {}, (), nhat_ky_web, admin=True),
+    Tool("viec_can_lam", "Hôm nay cần sửa gì (trang Việc cần làm): bao nhiêu sổ còn việc như số trên menu, từng loại việc, sổ nhiều "
+         "việc nhất, số khách lệch Sheet, khách có tab Sheet cần sửa kèm ô cần sửa, máy đã làm gì hôm nay.", {}, (), viec_can_lam, admin=True),
 )
 BY_NAME = {tool.name: tool for tool in TOOLS}
 

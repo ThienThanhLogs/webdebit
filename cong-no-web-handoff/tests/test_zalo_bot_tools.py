@@ -121,8 +121,8 @@ class ToolTests(unittest.TestCase):
         staff = {tool.name for tool in tools.for_role("user")}
         self.assertEqual(len(staff), 13)                  # 12 công cụ theo trang + tra tài liệu
         self.assertIn("tra_tai_lieu", staff)
-        self.assertFalse(staff & {"doi_soat", "viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web"})
-        self.assertEqual(len(tools.for_role("admin")), 19)
+        self.assertFalse(staff & {"doi_soat", "viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web", "viec_can_lam"})
+        self.assertEqual(len(tools.for_role("admin")), 20)
         for tool in tools.TOOLS:
             schema = tool.schema()["input_schema"]
             self.assertEqual((schema["type"], schema["additionalProperties"]), ("object", False))
@@ -230,7 +230,7 @@ class ToolTests(unittest.TestCase):
         news, _ = self.run_tool("nhat_ky_web", {})
         self.assertEqual(news["ngay"], [{"ngay": "2026-11-22", "so_thay_doi": 2, "tom_tat": "Hai thay đổi"}])
         self.assertEqual(set(tools.KEEP), {tool.name for tool in tools.TOOLS} - {"tim_khach", "lan_cuoi_noi_chuyen", "tra_tai_lieu", "thu_chi", "nhat_ky_web",
-                                                                                     "tim_container"})
+                                                                                     "tim_container", "viec_can_lam"})
 
     def test_bad_arguments_are_short_errors_and_make_no_call(self):
         self.assertEqual(self.run_tool("no_khach", {"khach_id": "7"}), ({"loi": "khach_id_sai"}, True))
@@ -332,6 +332,31 @@ class ToolTests(unittest.TestCase):
         self.assertFalse(error)
         self.assertEqual(board["theo_mat_hang"], golden["cases"][0]["expect"])
         self.assertEqual(board["theo_mat_hang"][-2]["gom"], ["Mít · cảng", "Thanh long"])
+
+    def test_todo_counts_like_the_menu_and_sheet_cells_without_free_text(self):
+        """Hôm nay cần sửa gì (chốt 4/12/2026): số sổ như menu (so_con_viec, test so với JS), sổ nhiều việc trước, khách Sheet cần
+        sửa kèm ô; không câu giải thích (có số tiền), không tên tab; chỉ quản lý."""
+        golden = json.loads((ROOT / "tests" / "golden" / "viec-can-lam-so.json").read_text(encoding="utf-8"))
+        detail = {"blocked": {"findings": [{"tab": "Tab riêng", "kind": "chain_break", "level": "error", "month": "2026-10-01",
+                                            "cells": ["E11", "ô lạ", "F12"], "message": "lệch 100 đ", "fix": "điền lại"}]}}
+        with mock.patch.dict(DATA, {"/api/v7/inbox": golden["inbox"], "/api/v7/dashboard": {"as_of": "2026-12-04", **golden["dashboard"]},
+                                    "/api/v7/dashboard/debt": golden["debt"], "/api/v7/sheet/doi-chieu?customer=6": detail}):
+            self.assertEqual(self.run_tool("viec_can_lam", {}, user=STAFF), ({"loi": "khong_co_cong_cu_nay"}, True))
+            result, error = self.run_tool("viec_can_lam", {})
+        self.assertFalse(error)
+        self.assertEqual((result["so_so_con_viec"], result["so_khach_lech_sheet"], result["dang_tinh"]), (8, 3, False))
+        self.assertEqual(result["theo_viec"]["so_phieu_thu_tu_sheet"], {"so_so": 1, "so_viec": 3})
+        self.assertEqual(result["theo_viec"]["so_chuyen_cho_kiem"], {"so_so": 1, "so_viec": 2})
+        self.assertNotIn("so_chuyen_sheet_da_xoa", result["theo_viec"])          # sổ đã khớp Sheet không vào số menu
+        self.assertEqual([row["khach_id"] for row in result["so_nhieu_viec_nhat"]], [1, 2, 18, 4, 13, 14, 15, 16])
+        self.assertEqual(result["so_nhieu_viec_nhat"][0]["viec"], {"so_phieu_thu_tu_sheet": 3, "so_chuyen_can_xem": 1})
+        self.assertEqual(result["sheet_can_sua"], {"so_khach": 1, "khach": [
+            {"khach_id": 6, "ten": None, "so_cho": 2, "cho": [{"loai": "chain_break", "muc": "error", "thang": "2026-10-01", "o": ["E11", "F12"]}]}]})
+        self.assertEqual(result["may_hom_nay"]["so_o_chu"], 3)
+        self.assertEqual(result["link"], "https://web.example/viec-can-lam.html")
+        text = json.dumps(result, ensure_ascii=False)
+        for secret in ("Tab riêng", "lệch 100", "điền lại"):
+            self.assertNotIn(secret, text)
 
     def test_long_results_are_cut_under_the_limit(self):
         big = {"trang": "x", "rows": [{"amount_vnd": str(i), "pad": "y" * 50} for i in range(1000)]}

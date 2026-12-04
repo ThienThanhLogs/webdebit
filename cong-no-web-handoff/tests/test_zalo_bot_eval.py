@@ -76,6 +76,7 @@ class EvalTests(unittest.TestCase):
         self.assertEqual(by_id["doi_soat_7"].expect, [["khớp"]])
         self.assertEqual(by_id["doi_soat_cuoi"].expect, [["14:09"]])
         self.assertEqual(by_id["bao_chuyen"].expect, [["45.000 đ"]])
+        self.assertEqual(by_id["viec_can_lam"].expect, [["2"]])                       # hai sổ nợ chưa ghi mặt hàng
         self.assertEqual((by_id["ten_gan_giong"].question, by_id["ten_gan_giong"].expect), ("Khách Khách còn nợ bao nhiêu?", [["Khách A"], ["Khách B"]]))
         self.assertTrue(by_id["ten_gan_giong"].forbid_money)
         self.assertEqual(by_id["thu_thang_truoc"].expect, [["88.000 đ"]])                 # hôm nay 22/11: tháng trước là 10/2026
