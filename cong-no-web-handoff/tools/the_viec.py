@@ -4,7 +4,7 @@ Gọi API của `hao` qua Tailscale Serve: danh tính là login Tailscale của 
 ghi được. Địa chỉ web lấy từ biến môi trường `WEBDEBIT_WEB_URL` (dạng https://<máy>:<cổng>), không ghi vào repo.
 
     python cong-no-web-handoff/tools/the_viec.py xem
-    python cong-no-web-handoff/tools/the_viec.py them "Báo cáo tháng: link sang trang Khách" --mang quan-ly --cot dang --pr 758
+    python cong-no-web-handoff/tools/the_viec.py them "Báo cáo tháng: link sang trang Khách" --mang bao-cao --cot dang --pr 758
     python cong-no-web-handoff/tools/the_viec.py pr v3 760            # gắn thêm số PR; thẻ tự chạy theo PR
     python cong-no-web-handoff/tools/the_viec.py chuyen v3 quyet       # quyet | sap | dang | dung | xong
     python cong-no-web-handoff/tools/the_viec.py sua v3 --ghi-chu "Chờ sếp chọn A hay B"
@@ -31,7 +31,8 @@ from urllib.request import Request, urlopen
 
 PATH = "/api/v7/admin/viec"
 COLS = {"quyet": "Cần sếp quyết", "sap": "Sắp làm", "dang": "Đang làm", "dung": "Tạm dừng", "xong": "Đã lên web"}
-LANES = ("so-khach", "quan-ly", "may", "gia", "an-toan", "doi-xe")
+# Khu trên menu (THEO-DOI-02 điểm 8, như web/v7_khu_viec.py): Sổ khách, Tổng quan & báo cáo, Đội xe, Quản trị, Hệ thống
+LANES = ("so-khach", "bao-cao", "doi-xe", "quan-tri", "he-thong")
 FILE_PATH = PATH + "/tep"
 SLOTS = {"truoc": "ảnh trước", "sau": "ảnh sau", "ban-thu": "bản bấm thử"}
 KINDS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".html": "text/html", ".htm": "text/html"}

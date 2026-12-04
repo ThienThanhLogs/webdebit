@@ -1,0 +1,96 @@
+/* THEO-DOI-02 (bản "khủng", 4/12/2026; kiểu "Tối, một màu nhấn"): các khối của tab Hôm nay — Đang làm lúc này (đồng hồ chạy),
+   Dòng thời gian trong ngày (thanh mảnh), Khối lượng (ô to nhỏ theo dòng code), Đóng góp (lưới tuần kiểu hồ sơ GitHub) — và Màn
+   trực. Một màu nhấn --tdn-acc; mức và bậc lưới là độ đậm của nó (--lv1..4, --q0..4 ở theo-doi-kieu-github.css), ô đậm nhất
+   dùng chữ --tdn-on-acc cho đủ tương phản. */
+
+/* Đang làm lúc này: chấm màu nhấn nhấp nháy, tên, dòng phụ (mảng · lúc bắt đầu); bên phải đồng hồ trắng */
+.tdn-live-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%;
+  padding: 14px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.tdn-live-row:hover .tdn-live-t { color: var(--tdn-acc); }
+.tdn-live-row:focus-visible, .tdn-tl-row:focus-visible, .tdn-tm-tile:focus-visible { outline: 2px solid var(--tdn-acc); outline-offset: 2px; }
+.tdn-live-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tdn-live-t { font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.tdn-live-sub { color: var(--ink-3); font-size: 13px; }
+.tdn-live-time { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; }
+.tdn-timer { color: var(--ink); font-size: 22px; font-weight: 500; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tdn-pulse { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--tdn-acc); }
+.tdn-pulse::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--tdn-acc); animation: tdn-pulse 1.6s ease-out infinite; }
+@keyframes tdn-pulse { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(3); } }
+
+/* Dòng thời gian dạng Gantt gọn: cột tên việc · trục giờ có vạch mảnh mỗi mốc · cột thời gian làm canh phải. Mọi thanh cùng màu,
+   cùng độ dày; việc đang làm màu nhấn có chấm ở vạch bây giờ; việc bắt đầu từ ngày trước mờ dần ở mép trái */
+.tdn-tl-body { padding: 10px 0 4px; }
+.tdn-tl-axis, .tdn-tl-row { display: grid; grid-template-columns: 200px minmax(0, 1fr) 88px; gap: 16px; align-items: center; }
+.tdn-tl-axis { padding-bottom: 4px; border-bottom: 1px solid var(--line-soft); }
+.tdn-tl-scale { position: relative; height: 20px; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tdn-tl-scale span { position: absolute; top: 0; transform: translateX(-50%); }
+.tdn-tl-axis .tdn-tl-dur { color: var(--ink-3); font-weight: 400; }
+.tdn-tl-row { width: 100%; min-height: 32px; padding: 0; border: 0; border-bottom: 1px solid var(--line-soft); background: none;
+  color: var(--ink); font: inherit; text-align: left; }
+button.tdn-tl-row { cursor: pointer; }
+button.tdn-tl-row:hover .tdn-tl-name { color: var(--tdn-acc); }
+.tdn-tl-name { overflow: hidden; color: var(--ink-2); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.tdn-tl-row.dang .tdn-tl-name { color: var(--ink); font-weight: 600; }
+.tdn-tl-track { position: relative; height: 32px; }
+.tdn-tl-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line-soft); }
+.tdn-tl-bar { position: absolute; top: 50%; height: 10px; margin-top: -5px; border-radius: calc(var(--radius) / 2); background: var(--lv3); }
+.tdn-tl-bar.cut { border-top-left-radius: 0; border-bottom-left-radius: 0; background: linear-gradient(90deg, transparent, var(--lv3) 32px); }
+.tdn-tl-bar.dot { width: 10px; margin-left: -5px; border-radius: 50%; }
+.tdn-tl-bar.dang { background: var(--tdn-acc); }
+.tdn-tl-bar.dang.cut { background: linear-gradient(90deg, transparent, var(--tdn-acc) 32px); }
+/* Chấm ở đầu phải thanh đang làm (đúng vạch bây giờ) */
+.tdn-tl-bar.dang::after { content: ""; position: absolute; top: 50%; right: -5px; width: 10px; height: 10px; margin-top: -5px;
+  border-radius: 50%; background: var(--tdn-acc); box-shadow: 0 0 0 3px var(--page); }
+.tdn-tl-now { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--tdn-acc); }
+.tdn-tl-dur { color: var(--ink-2); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.tdn-tl-row.dang .tdn-tl-dur { color: var(--tdn-acc); }
+.tdn-tl-note { margin: 10px 0 0; color: var(--ink-3); font-size: 13px; }
+
+/* Khối lượng: ô to nhỏ theo dòng code, đậm nhạt theo mức, khe là màu nền trang */
+.tdn-tm-body { padding: 12px 0 0; }
+.tdn-tm-map { position: relative; aspect-ratio: 3 / 2; }
+.tdn-tm-tile { position: absolute; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; overflow: hidden;
+  padding: 8px 10px; border: 2px solid var(--page); border-radius: var(--radius); background: var(--lv1); color: var(--ink);
+  font: inherit; text-align: left; }
+button.tdn-tm-tile { cursor: pointer; }
+button.tdn-tm-tile:hover .tdn-tm-t { text-decoration: underline; }
+.tdn-tm-tile.lv2 { background: var(--lv2); }
+.tdn-tm-tile.lv3 { background: var(--lv3); }
+.tdn-tm-tile.lv4 { background: var(--lv4); color: var(--tdn-on-acc); }
+.tdn-tm-t { display: -webkit-box; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.tdn-tm-n { font-size: 18px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.tdn-tm-note { margin: 10px 0 0; color: var(--ink-3); font-size: 13px; }
+
+/* Đóng góp: cột đầu tên thứ, mỗi tuần một cột, ô vuông tự co theo bề rộng khối */
+.tdn-cg-box { padding: 12px 0 0; }
+.tdn-months, .tdn-cg { display: grid; grid-template-columns: 22px repeat(22, minmax(0, 1fr)); column-gap: 3px; }
+.tdn-months { height: 18px; color: var(--ink-3); font-size: 13px; line-height: 18px; }
+.tdn-months span { white-space: nowrap; }
+.tdn-cg { grid-auto-flow: column; grid-template-rows: repeat(7, auto); row-gap: 3px; }
+.tdn-cg span { color: var(--ink-3); font-size: 13px; line-height: 10px; white-space: nowrap; }
+.tdn-cg i, .tdn-cg-scale i { aspect-ratio: 1; border-radius: calc(var(--radius) / 3); background: var(--q0); cursor: pointer; }
+.tdn-cg i.on { outline: 2px solid var(--ink); outline-offset: 1px; }
+.tdn-cg .q1, .tdn-cg-scale .q1 { background: var(--q1); }
+.tdn-cg .q2, .tdn-cg-scale .q2 { background: var(--q2); }
+.tdn-cg .q3, .tdn-cg-scale .q3 { background: var(--q3); }
+.tdn-cg .q4, .tdn-cg-scale .q4 { background: var(--q4); }
+.tdn-cg-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 12px; color: var(--ink-3); font-size: 13px; }
+.tdn-cg-scale { display: inline-flex; align-items: center; gap: 3px; }
+.tdn-cg-scale i { width: 10px; cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tdn-pulse::after { animation: none; }
+}
+
+/* Màn trực: nền tối (đặt ở theo-doi-man-truc.js), bỏ menu, dải tab, chọn ngày và nút sửa; chữ phóng to để đọc từ xa */
+body.td-truc .app-nav, body.td-truc .admin-tabs, body.td-truc .tdn-tabs, body.td-truc .tdn-day,
+body.td-truc #add-open, body.td-truc .nk-mode { display: none; }
+body.td-truc .page.app-page { margin-left: 0; zoom: 1.2; }
+body.td-truc > #demo-banner { margin-left: 0; }
+
+@media (max-width: 640px) {
+  .tdn-tl-axis, .tdn-tl-row { grid-template-columns: 96px minmax(0, 1fr) 64px; gap: 8px; }
+  .tdn-tl-dur { font-size: 13px; }
+  .tdn-live-row { gap: 12px; }
+  .tdn-timer { font-size: 16px; }
+}

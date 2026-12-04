@@ -1,0 +1,119 @@
+/* THEO-DOI-02: màn Theo dõi việc theo kiểu GitHub (người dùng yêu cầu 4/12/2026: "design dùng asset và style của github").
+   Màu, chữ, bo góc theo Primer, hệ thiết kế của GitHub: trang này khai lại token của cong-no-theme.css bằng màu Primer sáng
+   (màu tối đã là GitHub dark ở nhat-ky-cong-viec.css), rồi dựng vài thành phần Primer trên lớp sẵn có: UnderlineNav (dải
+   tab, ở theo-doi-hom-nay.css), Box (thẻ .card), Label và Counter, Button, Dialog, bảng kiểu GitHub Projects, lịch đóng góp
+   màu xanh lá.
+   Biểu tượng là Octicons (octicons-github.js). Cỡ chữ giữ thang của dự án: 13 thay cho 12 của GitHub (người dùng trên 40
+   tuổi). Màu trạng thái của bốn cột giữ như người dùng chọn 3/12/2026 (xám, xanh dương, cam, xanh lá), lấy sắc Primer.
+   Nạp sau cùng để đè các file trước. */
+
+/* ===== Token ===== */
+html:not([data-nk-theme="dark"]):has(> body.td) {
+  --page: #ffffff; --surface: #ffffff; --head: #f6f8fa; --zebra: #f6f8fa; --line: #d1d9e0; --line-soft: #d1d9e0b3;
+  --ink: #1f2328; --ink-2: #424a53; --ink-3: #59636e;
+  --accent: #0969da; --accent-ink: #0969da; --accent-soft: #ddf4ff;
+  --credit: #1a7f37; --credit-soft: #dafbe1; --warning: #9a6700; --warning-soft: #fff8c5; --critical: #d1242f; --critical-soft: #ffebe9;
+  --shadow: 0 1px 0 #1f23280a;
+  --gh-muted-bg: #818b981f; --gh-empty: #eff2f5; --gh-header: #f6f8fa;
+  --gh-btn: #f6f8fa; --gh-btn-hover: #eff2f5; --gh-btn-ink: #25292e;
+  --gh-primary: #1f883d; --gh-primary-hover: #1c8139; --gh-primary-line: #1f232826;
+  --gh-underline: #fd8c73; --gh-severe: #bc4c00; --gh-severe-soft: #fff1e5;
+  --gh-float: 0 3px 6px #42474e26; --gh-overlay: 0 8px 24px #42474e33;
+}
+html[data-nk-theme="dark"]:has(> body.td) {
+  --gh-muted-bg: #656c7633; --gh-empty: #2a313c; --gh-header: #010409;
+  --gh-btn: #212830; --gh-btn-hover: #262c36; --gh-btn-ink: #f0f6fc;
+  --gh-primary: #238636; --gh-primary-hover: #29903b; --gh-primary-line: #f0f6fc1a;
+  --gh-underline: #f78166; --gh-severe: #db6d28; --gh-severe-soft: #2e1a0e;
+  --gh-float: 0 3px 6px #01040966; --gh-overlay: 0 8px 24px #010409cc;
+}
+/* Một màu nhấn (người dùng chọn 4/12/2026, bản "Tối, một màu nhấn"): xanh lá GitHub. Mức phức tạp và lịch đóng góp là độ đậm
+   của chính màu đó pha với nền trang (Nhỏ nhạt nhất, Rất lớn là màu nhấn), chữ mức luôn in kèm nên không dựa riêng vào màu.
+   --tdn-on-acc: chữ trên nền màu nhấn đậm nhất. Cột giờ lên web của tab Lịch sử (--h-in) cùng độ đậm với mức Lớn. */
+.td, .td .nk {
+  --tdn-acc: #1f883d; --tdn-on-acc: #ffffff;
+  --lv1: color-mix(in srgb, var(--tdn-acc) 22%, var(--page)); --lv2: color-mix(in srgb, var(--tdn-acc) 42%, var(--page));
+  --lv3: color-mix(in srgb, var(--tdn-acc) 66%, var(--page)); --lv4: var(--tdn-acc);
+  --q0: var(--gh-empty); --q1: var(--lv1); --q2: var(--lv2); --q3: var(--lv3); --q4: var(--lv4);
+  --h-in: var(--lv3);
+}
+html[data-nk-theme="dark"] .td, html[data-nk-theme="dark"] .td .nk {
+  --tdn-acc: #3fb950; --tdn-on-acc: var(--page);
+  --l1: #3987e5; --l2: #d95926; --l3: #199e70; --l4: #c98500; --l5: #d55181; --l6: #0ca30c;
+}
+
+/* ===== Nền, chữ, biểu tượng ===== */
+html:has(> body.td), body.td { background: var(--page); }
+body.td { --radius: 6px; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  font-size: 14px; line-height: 1.5; }
+.td svg.octicon { display: inline-block; flex: none; width: 16px; height: 16px; fill: currentColor; stroke: none; vertical-align: text-bottom; }
+.td :focus-visible { outline-color: var(--accent); }
+.td .page.app-page > .page-head.topbar { border-bottom-color: var(--line); background: var(--gh-header); color: var(--ink); }
+.td .page.app-page > .page-head.topbar h1 { font-size: 18px; font-weight: 600; }
+
+/* ===== Button ===== */
+.td .nd-btn, .td .btn { min-height: 32px; height: auto; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--gh-btn); color: var(--gh-btn-ink); font-size: 14px; font-weight: 500; box-shadow: var(--shadow); }
+.td .nd-btn:hover, .td .btn:hover { border-color: var(--line); background: var(--gh-btn-hover); color: var(--gh-btn-ink); }
+.td .nd-btn svg.octicon { color: var(--ink-3); }
+.td .nd-btn.primary { border-color: var(--gh-primary-line); background: var(--gh-primary); color: #fff; }
+.td .nd-btn.primary:hover { background: var(--gh-primary-hover); }
+.td .nd-btn.primary svg.octicon { color: #fff; }
+.td .td-del { color: var(--critical); }
+.td .td-del:hover, .td .td-del[data-armed] { border-color: var(--critical); background: var(--critical); color: #fff; }
+.td .nd-icon { width: 32px; height: 32px; border-radius: var(--radius); color: var(--ink-3); }
+.td .nd-icon:hover { background: var(--gh-muted-bg); color: var(--ink); }
+
+/* Sáng / Tối / Theo máy: SegmentedControl */
+.td .nk-mode { padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--gh-empty); }
+.td .nk-mode button { min-height: 30px; padding: 0 12px; color: var(--ink); font-size: 14px; font-weight: 400; }
+.td .nk-mode button + button { border-left-color: var(--line); }
+.td .nk-mode button:hover { background: var(--gh-muted-bg); }
+.td .nk-mode button[aria-pressed="true"] { border-radius: var(--radius); background: var(--surface); color: var(--ink); font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--ink-3); }
+
+/* ===== Counter, Label ===== */
+.td .td-count, .td .tdn-tab-n, .td .tdn-count, .td .tl-head .count { display: inline-block; min-width: 20px; margin: 0; padding: 0 6px;
+  border: 1px solid transparent; border-radius: 999px; background: var(--gh-muted-bg); color: var(--ink); font-size: 13px; font-weight: 500;
+  line-height: 18px; text-align: center; opacity: 1; }
+.td .tdn-tab-n:empty, .td .tdn-count:empty { display: none; }
+.td .td-lane { padding: 0 7px; border: 1px solid color-mix(in srgb, var(--lane) 35%, transparent); font-size: 13px; font-weight: 500; line-height: 18px; }
+.td .nk .tag { padding: 0 7px; border: 1px solid var(--accent); border-radius: 999px; background: transparent; color: var(--accent);
+  font-size: 13px; font-weight: 500; line-height: 18px; }
+
+/* ===== Box: thẻ .card ===== */
+.td .card { border-color: var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: none; }
+.td .card-head { gap: 8px; border-bottom-color: var(--line); background: var(--head); }
+.td .card-head h2 { font-size: 14px; font-weight: 600; }
+.td .card-head .aside { font-size: 13px; color: var(--ink-3); }
+.td .tdn-quyet .card-head { color: var(--ink); }
+
+/* ===== Bảng cột kiểu GitHub Projects: cột có viền, đầu cột là biểu tượng màu + tên + Counter ===== */
+.td .td-col[data-col="dung"], .td .td-chip[data-col="dung"] { --col-bg: var(--gh-severe-soft); --col-ink: var(--gh-severe); }
+.td .td-col { border: 1px solid var(--line); }
+.td .td-col h2, .td .td-quyet h2 { color: var(--ink); font-size: 14px; font-weight: 600; }
+.td .td-ico { color: var(--col-ink); }
+.td .td-quyet .td-ico { color: var(--critical); }
+.td .td-card { gap: 4px; padding: 8px 12px; border-color: var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.td .td-card:hover { border-color: var(--line); box-shadow: var(--gh-float); }
+.td .td-card:hover .td-card-title { color: var(--accent); }
+.td .td-card-title { font-size: 14px; line-height: 1.5; }
+.td .td-note-mark svg.octicon { width: 14px; height: 14px; }
+.td .td-empty { border-color: var(--line); background: transparent; }
+.td .td-more { min-height: 32px; border-style: solid; border-color: transparent; color: var(--ink-3); }
+.td .td-more:hover { border-color: transparent; background: var(--gh-muted-bg); color: var(--ink); }
+.td .td-link, .td .td-pr-link { color: var(--accent); font-weight: 500; }
+.td .td-view a svg.octicon { width: 16px; height: 16px; }
+
+/* ===== Hộp thoại kiểu Primer Dialog, ô nhập kiểu FormControl ===== */
+.td .nd-dialog { border: 1px solid var(--line); background: var(--surface); color: var(--ink); box-shadow: var(--gh-overlay); }
+.td .nd-dialog-head, .td .nd-dialog-foot { border-color: var(--line); background: var(--surface); }
+.td .nd-dialog-head h2 { color: var(--ink); font-size: 16px; font-weight: 600; }
+.td .nd-field input, .td .td-dialog select, .td .td-dialog textarea { min-height: 32px; height: auto; padding: 5px 12px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--surface); color: var(--ink); font-size: 14px; line-height: 20px; }
+.td .nd-field input:focus-visible, .td .td-dialog select:focus-visible, .td .td-dialog textarea:focus-visible { border-color: var(--accent);
+  outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
+.td .nd-optional { color: var(--ink-3); }
+.td .td-seg label { min-height: 32px; border-color: var(--line); border-radius: var(--radius); background: var(--gh-btn); color: var(--ink); }
+.td .td-seg label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.td .td-tech code { border-radius: var(--radius); background: var(--gh-muted-bg); }

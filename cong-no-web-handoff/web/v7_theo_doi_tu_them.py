@@ -1,7 +1,7 @@
 """THEO-DOI-01 (bổ sung chiều 3/12/2026): máy tự thêm và tự xếp việc trên bảng Theo dõi việc.
 
 Người dùng chốt: PR chưa gắn thẻ nào thì máy tự thêm thẻ — PR đang mở vào Đang làm (nháp vào Tạm dừng), PR đã merge từ ngày mở
-bảng (`AUTO_SINCE`) vào Đã lên web; việc trước đó xem ở Nhật ký. Mảng xếp theo luật của Nhật ký (`lane_of`), tên tạm là tên PR
+bảng (`AUTO_SINCE`) vào Đã lên web; việc trước đó xem ở Nhật ký. Khu xếp theo luật của Nhật ký (`lane_of`; PR đã đo thì bảng hiện khu theo file), tên tạm là tên PR
 đã bỏ mã; Claude (cùng key với Nhật ký) viết lại tên thành lời thường cho sếp và chọn lại mảng. Người hoặc Claude gắn PR đó vào
 một việc khác thì thẻ máy thêm tự bỏ; người xóa thẻ có PR thì PR đó không bị thêm lại (`dismissed`). Từ mục 9 (3/12/2026 tối)
 cùng lượt hỏi đó Claude viết thêm một dòng mô tả (`summary`) từ tên và đoạn đầu nội dung PR.
@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 
 import v7_nhat_ky as nk
+from v7_khu_viec import GUIDE
 from v7_theo_doi_pr import excerpt
 
 AUTO_SINCE = "2026-12-03"      # ngày mở bảng Theo dõi việc (THEO-DOI-01)
@@ -30,8 +31,8 @@ TITLE_SYSTEM = (
     "bắt đầu bằng chỗ trên web (Sổ khách, Trang Khách, Báo cáo tháng…) nếu có. Câu mô tả tối đa khoảng 25 chữ, nói người dùng "
     "thấy gì khác trên web sau việc này, không lặp lại tên. Cả tên và mô tả: "
     "không dùng số PR, tên file, mã viết hoa, chữ tiếng Anh kỹ thuật (API, log, token, CI, test, merge, deploy, bug…). mang là "
-    "đúng một trong: so-khach, quan-ly, may, gia, an-toan, doi-xe. Không ghi tên khách hàng, tên người, số tiền, số container, "
-    "biển số xe. Viết tiếng Việt."
+    "khu trên menu, đúng một trong: " + GUIDE + ". Không ghi tên khách hàng, tên người, số tiền, số container, biển số xe. Viết "
+    "tiếng Việt."
 )
 
 
@@ -78,7 +79,8 @@ class AutoCards:
                 continue
             card = {"id": f"v{self.state['seq'] + 1}", "title": tidy(title, self.max_title), "note": "", "col": col,
                     "lane": nk.lane_of(title), "prs": [n], "auto": self._derive([n], merged), "made": "may", "plain": False,
-                    "src": title, "created": now, "updated": now, "done_at": merged_at if col == "xong" else None, "log": []}
+                    "src": title, "created": now, "updated": now, "done_at": merged_at if col == "xong" else None, "log": [],
+                    "started": now if col == "dang" else None}
             self.state["seq"] += 1
             self._log(card, "", f"Thêm vào {cols[col]} theo PR")
             cards[card["id"]] = card

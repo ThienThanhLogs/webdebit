@@ -25,6 +25,7 @@ from urllib.request import urlopen
 import v7_ai_explain
 import v7_nhat_ky as nk
 from v7_api_validate import ApiError, bad
+from v7_khu_viec import LEGACY, lane_id
 from v7_theo_doi_pr import PrText
 from v7_theo_doi_tep import CardFiles
 from v7_theo_doi_tu_them import AutoCards
@@ -76,9 +77,12 @@ def _col(value) -> str:
 
 
 def _lane(value) -> str:
-    if value not in ("", *nk.LANES):
+    """Khu của thẻ (THEO-DOI-02 điểm 8); mã mảng cũ (công cụ gõ thẻ bản trước) vẫn nhận, đổi sang khu mới."""
+    if value == "":
+        return ""
+    if value not in (*nk.LANES, *LEGACY):
         bad()
-    return value
+    return lane_id(value)
 
 
 def _prs(value) -> list[int]:
@@ -97,6 +101,14 @@ def _journal_merged() -> dict[int, str | None]:
     return merged
 
 
+def _journal_lanes() -> dict[int, tuple[str, int]]:
+    """Khu theo file của PR Nhật ký đã đo: số → (khu, số dòng code), để thẻ có PR lấy khu của PR nhiều dòng nhất."""
+    journal = nk.journal()
+    with journal.lock:
+        return {int(n): (p["g"], p["c"]) for n, p in journal.state["prs"].items()
+                if p.get("g") in nk.LANES and isinstance(p.get("c"), int)}
+
+
 def _journal_done() -> dict[int, dict]:
     """PR đã merge mà Nhật ký đếm là việc: số → tên PR, giờ merge (để máy thêm thẻ Đã lên web)."""
     journal = nk.journal()
@@ -109,9 +121,9 @@ class Board(AutoCards, PrText, CardFiles):
     max_title = MAX_TITLE
 
     def __init__(self, directory: str | None = None, *, opener=urlopen, clock=time.time, merged=_journal_merged, done=_journal_done,
-                 key=v7_ai_explain._key):
+                 key=v7_ai_explain._key, lanes=_journal_lanes):
         self.path = Path(directory or os.getenv("WEBDEBIT_NHAT_KY_DIR", nk.DEFAULT_DIR)) / FILE
-        self.opener, self.clock, self.merged, self.done, self.key = opener, clock, merged, done, key
+        self.opener, self.clock, self.merged, self.done, self.key, self.lanes = opener, clock, merged, done, key, lanes
         self.lock = threading.Lock()
         self.wake = threading.Event()
         self.next_allowed = 0
@@ -159,6 +171,8 @@ class Board(AutoCards, PrText, CardFiles):
             return
         card["col"] = col
         card["done_at"] = (done_at or self._stamp()) if col == "xong" else None
+        if col == "dang" and not card.get("started"):
+            card["started"] = int(self.clock())     # THEO-DOI-02: thời gian làm tính từ lần đầu vào Đang làm
         self._log(card, actor, f"Chuyển sang {COLS[col]}" + (" theo PR" if not actor else ""))
 
     @staticmethod
@@ -204,7 +218,7 @@ class Board(AutoCards, PrText, CardFiles):
     def apply(self, actor: str, body, namer=str) -> dict:
         if not isinstance(body, dict) or body.get("op") not in ("add", "edit", "move", "delete"):
             bad()
-        op, merged = body["op"], self.merged()
+        op, merged, lanes = body["op"], self.merged(), self.lanes()
         with self.lock:
             cards, now = self.state["cards"], int(self.clock())
             if op == "add":
@@ -221,7 +235,8 @@ class Board(AutoCards, PrText, CardFiles):
                         "summary": _summary(body.get("summary", "")), "tech": _tech(body.get("tech", "")),
                         "page": _page(body.get("page", "")),
                         "col": col, "lane": _lane(body.get("lane", "")) or nk.lane_of(title), "prs": prs, "auto": derived,
-                        "created": now, "updated": now, "done_at": done_at if col == "xong" else None, "log": []}
+                        "created": now, "updated": now, "done_at": done_at if col == "xong" else None, "log": [],
+                        "started": now if col == "dang" else None}
                 self.state["seq"] += 1
                 self._log(card, actor, f"Thêm vào {COLS[col]}")
                 cards[card["id"]] = card
@@ -240,7 +255,7 @@ class Board(AutoCards, PrText, CardFiles):
                     self._edit(card, body, actor, merged)
                 card["updated"] = now
             self._save()
-            view = self._view(merged, namer)
+            view = self._view(merged, namer, lanes)
         if op == "add":
             view["id"] = card["id"]
         return view
@@ -269,8 +284,20 @@ class Board(AutoCards, PrText, CardFiles):
             self._follow(card, self._derive(card["prs"], merged), merged)
 
     # ---------- đọc cho màn ----------
-    def _view(self, merged: dict, namer) -> dict:
+    @staticmethod
+    def _started(card: dict) -> int | None:
+        """Lúc việc vào Đang làm lần đầu (THEO-DOI-02). Thẻ có trước khi lưu `started` thì lấy dòng lịch sử "… Đang làm" đầu tiên."""
+        if card.get("started"):
+            return card["started"]
+        return next((at for at, _, text in card.get("log") or [] if text.startswith(("Thêm vào Đang làm", "Chuyển sang Đang làm"))), None)
+
+    def _view(self, merged: dict, namer, lanes: dict) -> dict:
         opened = self.state["open"]
+
+        def lane(card: dict) -> str:
+            """Khu theo file của PR nhiều dòng code nhất đã đo; chưa đo thì khu đã chọn khi thêm thẻ."""
+            measured = [lanes[n] for n in card["prs"] if n in lanes]
+            return max(measured, key=lambda m: m[1])[0] if measured else (lane_id(card["lane"]) if card["lane"] else "")
 
         def pr_state(n: int) -> str:
             if str(n) in opened:
@@ -279,8 +306,8 @@ class Board(AutoCards, PrText, CardFiles):
 
         def shown(card: dict) -> dict:
             tech, auto = self.tech_of(card)
-            return {**{k: card[k] for k in ("id", "title", "note", "col", "lane", "created", "updated", "done_at")},
-                    **{k: card.get(k, "") for k in ("summary", "page")}, "tech": tech, "tech_auto": auto,
+            return {**{k: card[k] for k in ("id", "title", "note", "col", "created", "updated", "done_at")}, "lane": lane(card),
+                    **{k: card.get(k, "") for k in ("summary", "page")}, "tech": tech, "tech_auto": auto, "started": self._started(card),
                     "files": self.file_urls(card),
                     "prs": [{"n": n, "state": pr_state(n), "title": self.pr_title(n)} for n in card["prs"]],
                     "log": [[at, namer(who) if who else "Máy", text] for at, who, text in card.get("log") or []]}
@@ -289,9 +316,9 @@ class Board(AutoCards, PrText, CardFiles):
         return {"cards": [shown(card) for card in cards], "checked_at": self.state.get("checked_at"), "error": self.state.get("error")}
 
     def view(self, namer=str) -> dict:
-        merged = self.merged()
+        merged, lanes = self.merged(), self.lanes()
         with self.lock:
-            return self._view(merged, namer)
+            return self._view(merged, namer, lanes)
 
     # ---------- luồng nền ----------
     def _why(self, exc: Exception) -> str:

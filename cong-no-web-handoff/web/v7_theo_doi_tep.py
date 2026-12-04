@@ -104,7 +104,7 @@ class CardFiles:
         if not isinstance(body, dict) or body.get("slot") not in SLOTS or not isinstance(body.get("id"), str):
             bad()
         ext, data = _decode(body)
-        merged = self.merged()
+        merged, lanes = self.merged(), self.lanes()
         with self.lock:
             card = self.state["cards"].get(body["id"])
             if card is None:
@@ -122,7 +122,7 @@ class CardFiles:
                 self._log(card, actor, "Xóa " + SLOTS[slot])
             card["updated"] = int(self.clock())
             self._save()
-            return self._view(merged, namer)
+            return self._view(merged, namer, lanes)
 
     def file_for(self, rest: str, query: str) -> tuple[str, Path]:
         """GET <mã việc>/<ô>: (loại nội dung, đường file). Không có thì 404; đường lạ hay query khác `v=<số>` thì 422."""

@@ -742,8 +742,8 @@ globalThis.AppNav = (() => {
   const ADMIN_TABS = [
     ['viec-can-lam', '/viec-can-lam.html', 'Việc cần làm'], ['may-chay', '/may-chay.html', 'Máy chạy'], ['doi-xe', '/doi-xe.html', 'Đội xe'],
     ['thong-tin-cty', '/thong-tin-cty.html', 'Thông tin cty'], ['thu-chi', '/thu-chi.html', 'Thu chi'],
-    ['theo-doi', '/theo-doi-viec.html', 'Theo dõi việc'],   // THEO-DOI-01: việc sắp làm, đang làm, cần sếp quyết
-    ['nhat-ky', '/nhat-ky-cong-viec.html', 'Nhật ký'], ['nguoi-dung', '/nguoi-dung.html', 'Người dùng'],
+    // THEO-DOI-01/02: hôm nay đã làm gì, việc đang làm, cần sếp quyết; Nhật ký là tab Lịch sử của màn này từ 4/12/2026
+    ['theo-doi', '/theo-doi-viec.html', 'Theo dõi việc'], ['nguoi-dung', '/nguoi-dung.html', 'Người dùng'],
     ['khach', '/khach.html', 'Khách'],   // KHACH-WEB-01: tạo sổ, gán tên chủ hàng booking
     ['loai-phu-phi', '/loai-phu-phi.html', 'Loại phụ phí'],   // COT-PHU-PHI-02: danh mục phụ phí, lịch sử bộ cột chung
   ];

@@ -36,7 +36,7 @@ PAGES = {
     "/may-chay.html": "may-chay.html",
     "/thong-tin-cty.html": "thong-tin-cty.html",
     "/zalo-chat.html": "zalo-chat.html",
-    "/nhat-ky-cong-viec.html": "nhat-ky-cong-viec.html",   # NHAT-KY-01
+    "/nhat-ky-cong-viec.html": "theo-doi-viec.html",   # NHAT-KY-01; từ 4/12/2026 là tab Lịch sử của Theo dõi việc (THEO-DOI-02)
     "/theo-doi-viec.html": "theo-doi-viec.html",   # THEO-DOI-01, chỉ quản lý
     "/nguoi-dung.html": "nguoi-dung.html",   # QUYEN-02, chỉ quản lý
     "/thu-chi.html": "thu-chi.html",   # ZALO-THU-CHI-01, chỉ quản lý

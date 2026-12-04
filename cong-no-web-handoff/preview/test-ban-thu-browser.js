@@ -49,7 +49,8 @@ test('Bản thử Theo dõi việc: bảng từ dữ liệu giả, mở thẻ, t
   build({ page: 'theo-doi-viec.html', data: DATA }), async page => {
     await page.locator('body[data-loaded]').waitFor({ state: 'attached' });
     assert.match(await page.locator('[data-ban-thu]').innerText(), /Bản thử · dữ liệu giả/);
-    assert.equal(await page.locator('.td-card').count(), 7);
+    await page.locator('#t-bang').click();   // THEO-DOI-02: bảng là tab Bảng cột, trang mở ở tab Hôm nay
+    assert.equal(await page.locator('#p-bang .td-card').count(), 11);
     await page.locator('.td-card[data-id="v1"]').click();
     assert.deepEqual(await page.locator('.td-shots figcaption').allInnerTexts(), ['Trước', 'Sau']);
     assert.equal(await page.locator('.td-shots img').first().evaluate(img => img.complete && img.naturalWidth > 0), true, 'ảnh data: hiện được trong hộp cát');
@@ -61,9 +62,12 @@ test('Bản thử Theo dõi việc: bảng từ dữ liệu giả, mở thẻ, t
     await page.locator('#f-title').fill('Việc mới trong bản thử');
     await page.locator('#f-save').click();
     await page.locator('.td-card-title', { hasText: 'Việc mới trong bản thử' }).waitFor();
-    await page.locator('.td-link').click();   // "Mọi việc đã làm theo ngày: Nhật ký →"
+    await page.locator('.td-link').click();   // "Mọi việc đã làm theo ngày: Lịch sử →": tab cùng trang, chạy được trong bản thử
+    await page.locator('#p-lich-su:not([hidden])').waitFor();
+    assert.match(await page.locator('#weekTitle').innerText(), /^Tuần /);
+    await page.locator('.app-nav nav a').first().click();   // trang khác: bản thử chỉ báo, không đi
     await page.locator('[data-ban-thu]', { hasText: 'Bản thử chỉ có trang này.' }).waitFor();
-    assert.equal(page.url(), `${ORIGIN}/`);
+    assert.equal(new URL(page.url()).pathname, '/');
     assert.equal(await page.evaluate(() => { localStorage.setItem('k', 'v'); return localStorage.getItem('k'); }), 'v');
   }));
 

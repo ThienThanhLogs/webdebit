@@ -48,6 +48,10 @@ class FakeNet:
             if request.headers.get("If-none-match") == self.etag:
                 raise HTTPError(url, 304, "Not Modified", {}, None)
             return Response(self.listing, etag=self.etag)
+        if "/files?" in url:     # THEO-DOI-02: một file code và một file tài liệu (không tính)
+            number = int(url.split("/pulls/")[1].split("/")[0])
+            return Response([{"filename": "cong-no-web-handoff/web/x.py", "additions": 10 * number, "deletions": number},
+                             {"filename": "docs/a.md", "additions": 50, "deletions": 0}])
         number = int(url.rsplit("/", 1)[1])
         return Response({"number": number, "additions": 10 * number, "deletions": number, "changed_files": 2})
 
@@ -83,20 +87,21 @@ class JournalTest(unittest.TestCase):
 
     def test_lanes_and_noise(self):
         self.assertEqual(nk.lane_of("Đội xe: phiếu chi mới"), "doi-xe")
-        self.assertEqual(nk.lane_of("Debit note v4: một trang A4"), "gia")
-        self.assertEqual(nk.lane_of("Tổng quan: lọc chéo"), "quan-ly")
-        self.assertEqual(nk.lane_of("Máy đối soát mỗi giờ"), "may")
-        self.assertEqual(nk.lane_of("test: chờ đúng tín hiệu"), "an-toan")
-        self.assertEqual(nk.lane_of("Sổ khách: ô Đơn giá"), "gia")   # luật trước thắng: "giá"
-        self.assertEqual(nk.lane_of("Sổ khách: phiếu thu gọn"), "so-khach")
+        # Khu đoán theo tên khi PR chưa đo (THEO-DOI-02 điểm 8); không khớp luật nào thì Hệ thống
+        self.assertEqual(nk.lane_of("Debit note v4: một trang A4"), "so-khach")
+        self.assertEqual(nk.lane_of("Tổng quan: lọc chéo"), "bao-cao")
+        self.assertEqual(nk.lane_of("Máy đối soát mỗi giờ"), "he-thong")
+        self.assertEqual(nk.lane_of("test: chờ đúng tín hiệu"), "he-thong")
+        self.assertEqual(nk.lane_of("Sổ khách: ô Đơn giá"), "so-khach")
+        self.assertEqual(nk.lane_of("Việc cần làm: hàng chờ giá"), "quan-tri")   # luật trước thắng: Quản trị trước Sổ khách
         for title in ("Nhật ký triển khai: X lên hao", "Nhật ký: cờ khách mới lên hao", "Nhật ký 25/11: sổ theo web",
                       "docs(deploys): nhật ký", "Bump the pip group", "chore(deps): bump x", "Record BANG-GIA-03 deployment on hao"):
             self.assertTrue(nk.NOISE.search(title), title)
         # PR làm chính trang Nhật ký / Theo dõi việc là việc thật (3/12/2026: #762, #764 bị bỏ nhầm)
         for title in ("Đội xe: chốt chặng", "Nhật ký công việc: lưới ô ngày", "Nhật ký, Theo dõi việc: hỏi GitHub bằng token"):
             self.assertFalse(nk.NOISE.search(title), title)
-        self.assertEqual(nk.lane_of("Nhật ký, Theo dõi việc: hỏi GitHub bằng token"), "quan-ly")
-        self.assertEqual(nk.lane_of("Theo dõi việc: báo lỗi GitHub bằng câu thường"), "quan-ly")
+        self.assertEqual(nk.lane_of("Nhật ký, Theo dõi việc: hỏi GitHub bằng token"), "quan-tri")
+        self.assertEqual(nk.lane_of("Theo dõi việc: báo lỗi GitHub bằng câu thường"), "quan-tri")
 
     def test_poll_adds_merged_prs_skips_noise_then_uses_etag(self):
         net = FakeNet([pr(7, "Đội xe: phiếu chi mới"), pr(8, "Nhật ký triển khai: đội xe lên hao"),
@@ -106,7 +111,13 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(journal.poll_once(), 1)
         body = journal.view()
         self.assertTrue(body["available"])
-        self.assertEqual(body["days"]["2026-11-20"]["changes"], [["#7", "Đội xe: phiếu chi mới", "doi-xe", 70, 7, 2, "09:15"]])
+        # THEO-DOI-02: phần tử thứ 8 là số đo; 77 dòng code (file tài liệu không tính) là Vừa
+        self.assertEqual(body["days"]["2026-11-20"]["changes"], [["#7", "Đội xe: phiếu chi mới", "doi-xe", 70, 7, 2, "09:15",
+                                                                  {"lv": 2, "c": 77, "ca": 70, "cr": 7, "cf": 1, "db": False,
+                                                                   "w": "", "o": "", "y": None}]])
+        self.assertEqual(body["levels"], [50, 300, 1000])
+        # File giả không thuộc màn nào: không bỏ phiếu khu (g rỗng), khu đoán theo tên PR
+        self.assertEqual(journal.state["prs"]["7"]["g"], "")
         self.assertEqual(body["days"]["2026-11-20"]["headline"], "Phiếu chi đội xe")   # giờ VN: 02:15Z là 09:15 ngày 20
         self.assertEqual(body["days"]["2026-11-20"]["items"], [["doi-xe", "Ghi phiếu chi xe trên web."]])
         self.assertEqual(json.loads(Path(self.dir.name, "store.json").read_text(encoding="utf-8"))["skip"], [8])
@@ -124,7 +135,7 @@ class JournalTest(unittest.TestCase):
         journal = self.journal(net, key=None)
         self.assertEqual(journal.poll_once(), 1)
         self.assertEqual((list(journal.state["prs"]), journal.state["skip"]), (["12"], [8]))
-        self.assertEqual(journal.state["prs"]["12"]["l"], "quan-ly")
+        self.assertEqual(journal.state["prs"]["12"]["l"], "quan-tri")
 
     def test_summary_request_turns_thinking_off_per_model(self):
         # 3/12/2026: Haiku 5.5 nghĩ hết 700 token, tóm tắt ngày trống. Tắt nghĩ theo cách từng model nhận (Opus 5.5 không tắt được).
@@ -214,13 +225,15 @@ class JournalTest(unittest.TestCase):
             with self.assertRaises(api.ApiError):
                 api.handle("GET", "/api/v7/nhat-ky?x=1", {"Host": "127.0.0.1:8780"}, b"", runner, **args)
         runner.run.assert_not_called()
-        self.assertEqual(api.ASSETS["/nhat-ky-cong-viec.html"][0], "nhat-ky-cong-viec.html")
+        # THEO-DOI-02: đường cũ phục vụ trang Theo dõi việc, trang tự mở tab Lịch sử
+        self.assertEqual(api.ASSETS["/nhat-ky-cong-viec.html"][0], "theo-doi-viec.html")
         self.assertEqual(api.ASSETS["/nhat-ky-cong-viec-ui.js"][0], "nhat-ky-cong-viec-ui.js")
 
     def test_seed_shipped_with_app_is_clean(self):
         seed = json.loads(nk.SEED.read_text(encoding="utf-8"))
         self.assertGreater(len(seed["prs"]), 400)
-        self.assertTrue(all(p["l"] in nk.LANES and not nk.NOISE.search(p["t"]) for p in seed["prs"].values()))
+        # Bản khởi đầu giữ mã mảng cũ (trước 4/12/2026): trang đổi sang khu mới qua LEGACY
+        self.assertTrue(all(p["l"] in (*nk.LANES, *nk.LEGACY) and not nk.NOISE.search(p["t"]) for p in seed["prs"].values()))
         self.assertEqual(seed["meta"]["from"], "2026-10-20")
 
 

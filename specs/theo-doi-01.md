@@ -1,6 +1,7 @@
 # THEO-DOI-01: màn Theo dõi việc cho sếp
 
 Trạng thái: ĐÃ CHỐT (người dùng, 3/12/2026, chat). Quyết định: [`docs/decisions/theo-doi-01.md`](../docs/decisions/theo-doi-01.md).
+Từ 4/12/2026 bảng cột là tab Bảng cột của trang ba tab: [`specs/theo-doi-02.md`](theo-doi-02.md).
 
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)
 
@@ -21,7 +22,8 @@ Trạng thái: ĐÃ CHỐT (người dùng, 3/12/2026, chat). Quyết định: [
   thuật: không số PR (chỉ trong hộp sửa, ô "Số PR"), không chữ GitHub (đầu màn "Cập nhật HH:MM"). Đã lên web xếp theo ngày xong
   với dòng nhóm Hôm nay / Hôm qua / dd/mm. Lý do tạm dừng không in lên thẻ, vẫn ở ghi chú trong hộp sửa.
 - Tên mảng nói theo lời người dùng, đổi cả ở Nhật ký cho khớp (3/12/2026): Sổ khách · Báo cáo & theo dõi · Tự động hóa · Giá &
-  debit note · Ổn định & bảo mật · Đội xe. Mã mảng giữ nguyên.
+  debit note · Ổn định & bảo mật · Đội xe. Mã mảng giữ nguyên. Từ 4/12/2026 thay bằng năm khu theo màn trên menu
+  ([`THEO-DOI-02`](theo-doi-02.md) điểm 8).
 - Bị chặn: login vai người dùng (người nhập sổ) không thấy màn, máy chủ trả 403 như mọi trang quản lý (`QUYEN-01`).
 
 ## Mở thẻ xem như một PR gọn (bổ sung tối 3/12/2026, quyết định mục 9)
@@ -72,7 +74,8 @@ nào bị giấu và người dùng không phải gõ.
   cũng đã merge). Không hỏi GitHub lần hai cho phần này.
 - PR đang mở: chưa có ở đâu. Thêm một lượt `GET /repos/ThienThanhLogs/webdebit/pulls?state=open&per_page=100` mỗi 5 phút, có
   ETag (304 không tốn lượt GitHub). Bỏ PR bot nâng thư viện theo mẫu `NOISE` của Nhật ký.
-- Mảng: dùng đúng 6 mảng và 6 màu của Nhật ký (`so-khach, quan-ly, may, gia, an-toan, doi-xe`) để hai màn khớp nhau.
+- Mảng: dùng đúng 6 mảng và 6 màu của Nhật ký (`so-khach, quan-ly, may, gia, an-toan, doi-xe`) để hai màn khớp nhau. Từ
+  4/12/2026 là năm khu `so-khach, bao-cao, doi-xe, quan-tri, he-thong` ([`THEO-DOI-02`](theo-doi-02.md) điểm 8).
 - Tên người trong lịch sử thẻ: `v7_presence.display_name(login, PRESENCE.names())` như Đội xe.
 - Lưu: `WEBDEBIT_NHAT_KY_DIR/theo-doi.json` (thư mục Nhật ký đã có quyền ghi trên `hao`, drop-in `ReadWritePaths`), ghi tạm rồi
   đổi tên, mode 600. Không đụng DB, không đụng tiền.

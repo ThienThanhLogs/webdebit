@@ -48,3 +48,5 @@ Nhật ký đọc chi tiết PR mới merge). Sáng 3/12/2026 hết lượt (chu
 repo public trong `/etc/webdebit/github.token` (`v7app`, mode 600), drop-in `github-token.conf` đặt
 `WEBDEBIT_GITHUB_TOKEN_FILE`; có token thì 5.000 lượt/giờ, lượt 304 không tính. Người dùng tự tạo và tự đặt token (tổ chức chỉ nhận token fine-grained hạn tối đa 366 ngày); hết hạn thì
 hai màn quay về 60 lượt/giờ và đầu màn báo hết lượt.
+
+**Từ 4/12/2026:** màn có ba tab (Hôm nay · Bảng cột · Lịch sử), bảng cột nằm ở tab Bảng cột; Nhật ký là tab Lịch sử ([`THEO-DOI-02`](theo-doi-02.md)).

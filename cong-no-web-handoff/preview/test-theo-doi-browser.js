@@ -6,6 +6,7 @@ const { launchShared, test } = require('./shared-browser.js');
 const { vnDay } = require('./cong-no-format.js');
 
 // THEO-DOI-01: màn Theo dõi việc (bảng cột). Máy chủ giả giữ bảng trong bộ nhớ, ghi lại mọi POST. Dữ liệu giả.
+// Từ THEO-DOI-02 bảng là tab Bảng cột (#bang) của trang ba tab; tab Hôm nay có test riêng (test-theo-doi-hom-nay-browser.js).
 const API = '/api/v7/admin/viec';
 // Ngày theo giờ VN như trang ("Hôm nay" dùng vnDay), không theo múi giờ máy chạy test: runner CI là UTC,
 // từ 00:00 tới 07:00 giờ VN ngày UTC còn là hôm trước.
@@ -20,9 +21,9 @@ const card = (id, title, col, extra = {}) => ({ id, title, note: '', col, lane: 
 function board() {
   return {
     cards: [
-      card('v1', 'Báo cáo tháng: link sang trang Khách', 'dang', { lane: 'quan-ly', prs: [{ n: 758, state: 'open' }],
+      card('v1', 'Báo cáo tháng: link sang trang Khách', 'dang', { lane: 'bao-cao', prs: [{ n: 758, state: 'open' }],
         log: [[NOW - 9 * 86400, 'Máy', 'Chuyển sang Đang làm theo PR']] }),
-      card('v2', 'Sổ tiền: chuyển tiền giữa hai quỹ', 'dung', { lane: 'an-toan', prs: [{ n: 639, state: 'draft' }], note: 'Chờ sếp xem bản thử' }),
+      card('v2', 'Sổ tiền: chuyển tiền giữa hai quỹ', 'dung', { lane: 'he-thong', prs: [{ n: 639, state: 'draft' }], note: 'Chờ sếp xem bản thử' }),
       card('v3', 'Đội xe: điều độ đợt 3', 'sap', { lane: 'doi-xe' }),
       card('v4', 'Ô số lớn hiện đủ chữ số', 'xong', { lane: 'so-khach', prs: [{ n: 735, state: 'merged' }], done_at: stamp(2) }),
       card('v5', 'Sổ khách: phiếu thu gọn', 'xong', { lane: 'so-khach', done_at: stamp(40) }),
@@ -68,7 +69,7 @@ function makeServer(state) {
   });
 }
 
-async function withPage(state, fn, { viewport = { width: 1280, height: 800 } } = {}) {
+async function withPage(state, fn, { viewport = { width: 1280, height: 800 }, hash = '#bang' } = {}) {
   const shared = { calls: [], posts: [], down: false, refuse: false, board: board(), ...state };
   const server = makeServer(shared);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -77,7 +78,7 @@ async function withPage(state, fn, { viewport = { width: 1280, height: 800 } } =
     const page = await (await browser.newContext({ viewport })).newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}/theo-doi-viec.html`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/theo-doi-viec.html${hash}`);
     await fn(page, shared);
     assert.deepEqual(errors, []);
   } finally {
@@ -98,7 +99,7 @@ test('Theo dõi việc: bốn cột, dải Cần sếp quyết ẩn khi trống,
   assert.deepEqual(await titles(col(page, 'dang')), ['Báo cáo tháng: link sang trang Khách']);
   // Thẻ gọn: nhãn mảng màu · số ngày ở cột; không số PR, không chữ GitHub trên mặt thẻ (số PR chỉ trong hộp sửa)
   const dang = col(page, 'dang').locator('.td-card');
-  assert.match(await dang.innerText(), /Báo cáo & theo dõi[\s\S]*9 ngày/);
+  assert.match(await dang.innerText(), /Tổng quan & báo cáo[\s\S]*9 ngày/);
   assert.doesNotMatch(await page.locator('#board').innerText(), /#\d|PR|GitHub|merge|đang mở/);
   assert.notEqual(await dang.locator('.td-lane').evaluate(node => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)', 'nhãn mảng có nền màu');
   assert.equal(await dang.locator('.td-age.old').count(), 1, 'Đang làm từ 7 ngày thì số ngày đổi màu cảnh báo');
@@ -118,7 +119,10 @@ test('Theo dõi việc: bốn cột, dải Cần sếp quyết ẩn khi trống,
   await col(page, 'xong').locator('.td-more').click();
   assert.deepEqual(await titles(col(page, 'xong')), ['Ô số lớn hiện đủ chữ số', 'Sổ khách: phiếu thu gọn']);
   assert.deepEqual(await col(page, 'xong').locator('.td-day').allInnerTexts(), [day(2), day(40)]);
-  assert.equal(await col(page, 'xong').locator('.td-link').getAttribute('href'), '/nhat-ky-cong-viec.html');
+  assert.equal(await col(page, 'xong').locator('.td-link').getAttribute('href'), '#lich-su');   // tab Lịch sử cùng trang
+  await col(page, 'xong').locator('.td-link').click();
+  await page.locator('#p-lich-su:not([hidden])').waitFor();   // đổi tab theo sự kiện hashchange
+  assert.equal(await page.locator('#p-bang').isHidden(), true);
 }));
 
 test('Theo dõi việc: Thêm việc, sửa thẻ thấy số PR, máy chủ từ chối thì báo trong hộp', () => withPage({}, async (page, shared) => {
@@ -131,14 +135,14 @@ test('Theo dõi việc: Thêm việc, sửa thẻ thấy số PR, máy chủ t�
   assert.match(await page.locator('#f-error').innerText(), /Cần có tên việc/);
   await page.locator('#f-title').fill('Bot Zalo: trả lời công nợ');
   await page.locator('#f-col label', { hasText: 'Cần sếp quyết' }).click();
-  await page.locator('#f-lane').selectOption('may');
+  await page.locator('#f-lane').selectOption('he-thong');
   await page.locator('#f-prs').fill('12a');
   await page.locator('#f-save').click();
   assert.match(await page.locator('#f-error').innerText(), /Số PR chỉ gồm chữ số/);
   await page.locator('#f-prs').fill('#770, 771');
   await page.locator('#f-save').click();
   await page.locator('#card-dialog').waitFor({ state: 'hidden' });
-  assert.deepEqual(shared.posts.at(-1), { op: 'add', title: 'Bot Zalo: trả lời công nợ', summary: '', note: '', lane: 'may', prs: [770, 771], col: 'quyet' });
+  assert.deepEqual(shared.posts.at(-1), { op: 'add', title: 'Bot Zalo: trả lời công nợ', summary: '', note: '', lane: 'he-thong', prs: [770, 771], col: 'quyet' });
   assert.equal(await page.locator('#quyet').isVisible(), true, 'có việc cần quyết thì dải hiện');
   assert.deepEqual(await titles(page.locator('#quyet')), ['Bot Zalo: trả lời công nợ']);
   assert.match(await page.locator('#flash').innerText(), /Đã thêm việc/);
@@ -157,7 +161,7 @@ test('Theo dõi việc: Thêm việc, sửa thẻ thấy số PR, máy chủ t�
 
 test('Theo dõi việc: bấm thẻ mở hộp xem kiểu PR (mô tả, Trước/Sau, Bấm thử, kỹ thuật đóng sẵn), Sửa gửi mô tả', () => withPage({
   board: { ...board(), cards: [...board().cards, card('v6', 'Theo dõi việc: mở thẻ thấy ảnh trước sau', 'dang', {
-    lane: 'quan-ly', summary: 'Bấm vào việc thấy ảnh trước và sau.', page: '/theo-doi-viec.html',
+    lane: 'bao-cao', summary: 'Bấm vào việc thấy ảnh trước và sau.', page: '/theo-doi-viec.html',
     files: { truoc: SHOT('truoc'), sau: SHOT('sau'), 'ban-thu': SHOT('ban-thu') },
     prs: [{ n: 790, state: 'open', title: 'Theo dõi việc: mở thẻ kiểu PR' }], tech_auto: true,
     tech: '## PR #790\n## Máy chủ\n- file cạnh `theo-doi.json`\n<img src=x onerror="window.hacked=1">' })] },
@@ -171,7 +175,7 @@ test('Theo dõi việc: bấm thẻ mở hộp xem kiểu PR (mô tả, Trước
   await view.waitFor();
   assert.equal(await page.locator('#card-dialog').isVisible(), false, 'bấm thẻ ra hộp xem, không ra form');
   assert.equal(await page.locator('#v-title').innerText(), 'Theo dõi việc: mở thẻ thấy ảnh trước sau');
-  assert.match(await page.locator('#v-meta').innerText(), /Đang làm\s*Báo cáo & theo dõi\s*hôm nay/);
+  assert.match(await page.locator('#v-meta').innerText(), /Đang làm\s*Tổng quan & báo cáo\s*hôm nay/);
   assert.equal(await page.locator('#v-summary').innerText(), 'Bấm vào việc thấy ảnh trước và sau.');
   assert.equal(await page.locator('#v-note').isHidden(), true, 'không ghi chú thì không chiếm chỗ');
   assert.deepEqual(await view.locator('.td-shots figcaption').allInnerTexts(), ['Trước', 'Sau']);
