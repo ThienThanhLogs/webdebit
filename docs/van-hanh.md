@@ -72,7 +72,7 @@ khoảng 13 phút từ giải mã tới web đúng số; cả máy thật ước
 ([`WEB-CHINH-01`](decisions/web-chinh-01.md)). Tới hết 30/11 người nhập vẫn gõ Sheet: `hao` sập thì họ tiếp tục trên Sheet,
 máy theo lại sau khi `hao` chạy. Từ 1/12/2026 web là nơi nhập duy nhất: phần sau bản đã kéo phải nhập lại tay. Ghi tạm
 trong lúc dừng, nhập lại và tìm phần mất: [ghi-tam-khi-web-dung.md](ghi-tam-khi-web-dung.md)
-([`GHI-TAM-01`](decisions/ghi-tam-01.md), chốt 4/12/2026, chưa diễn tập; E2 của [checklist chuyển hẳn](chuyen-han-checklist.md)).
+([`GHI-TAM-01`](decisions/ghi-tam-01.md), chốt 4/12/2026, không diễn tập; E2 của [checklist chuyển hẳn](chuyen-han-checklist.md)).
 
 ## Nhìn ở đâu
 
