@@ -26,6 +26,9 @@
     return promise;
   };
   globalThis.ViecCanLam = Object.freeze({ idle: async () => { while (work.size) await Promise.allSettled([...work]); }, busyCount: () => work.size });
+  // Tự tải lại tự đếm ở chính hàm, không ở chỗ gọi: lượt đọc lại sau ghi, Thôi, Làm mới cũng được idle() chờ.
+  const load = () => track(loadNow());
+  const loadInbox = () => track(loadInboxNow());
 
   const json = async url => {
     const response = await fetch(url, { cache: 'no-store' });
@@ -37,7 +40,7 @@
   let customersRead = null;
   const readCustomers = () => (customersRead ??= json('/api/v7/customers').then(body => body.customers ?? []).finally(() => { customersRead = null; }));
 
-  async function load() {
+  async function loadNow() {
     if (loading || inbox.busy || inbox.review || inbox.action) return;
     loading = true;
     try {
@@ -196,7 +199,7 @@
     for (const card of inboxRoot.querySelectorAll('.sf-card')) { const wrap = card.querySelector('.sf-scroll'); if (wrap && gridScroll.has(card.dataset.scFinding)) wrap.scrollLeft = gridScroll.get(card.dataset.scFinding); }
   }
 
-  async function loadInbox() {
+  async function loadInboxNow() {
     if (inboxLoading || !globalThis.InboxCard || inbox.busy || inbox.review || inbox.action) return;   // không vẽ lại khi đang xem lại/ghi
     inboxLoading = true;
     clearTimeout(inboxTimer);
@@ -1019,9 +1022,9 @@
     }
   }
   showSnapshot(globalThis.AppNav?.readTodoSnapshot());
-  track(load());
-  track(loadInbox());
-  const refresh = () => { if (document.activeElement?.id === 'customer-search') return; track(load()); track(loadInbox()); track(sheetRefresh?.load()); };
+  load();
+  loadInbox();
+  const refresh = () => { if (document.activeElement?.id === 'customer-search') return; load(); loadInbox(); track(sheetRefresh?.load()); };
   document.querySelector('#error').addEventListener('click', event => { if (event.target.closest('[data-retry]')) load(); });
   const button = document.querySelector('#refresh-data');
   if (globalThis.SheetRefresh) {

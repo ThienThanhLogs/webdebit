@@ -462,11 +462,21 @@ test('Bảng rộng ở 1280×560: tiêu đề cột dính đầu màn, thanh k�
   // Kéo thanh dưới đáy thì tiêu đề và thân bảng chạy theo; vẽ lại cùng bảng (bấm lọc) vẫn giữ chỗ đang xem.
   await page.evaluate(() => { document.querySelector('.dx-hbar').scrollLeft = 120; });
   await page.waitForFunction(() => Math.round(document.querySelector('.dx-scroll').scrollLeft) === 120 && Math.round(document.querySelector('.dx-hdw').scrollLeft) === 120);
-  await page.locator('[data-loc="chuahoan"]').click();
-  assert.deepEqual(await ngang(), [120, 120, 120]);
+  // Kéo tới cuối ngay trong khung hình của lần vẽ lại đó (máy chậm): chỗ cũ vừa đặt lại cho ba khung không được kéo bảng về 120.
+  const giu = await page.evaluate(() => {
+    document.querySelector('[data-loc="chuahoan"]').click();
+    const truoc = ['.dx-hdw', '.dx-scroll', '.dx-hbar'].map(s => Math.round(document.querySelector(s).scrollLeft));
+    const s = document.querySelector('.dx-scroll');
+    s.scrollLeft = s.scrollWidth;
+    return truoc;
+  });
+  assert.deepEqual(giu, [120, 120, 120]);
+  await page.waitForFunction(() => ['.dx-hdw', '.dx-scroll', '.dx-hbar'].every(s => {
+    const el = document.querySelector(s);
+    return el.scrollLeft > 120 && el.scrollLeft >= el.scrollWidth - el.clientWidth - 1;
+  }), null, { timeout: 5000 });
 
   // Hết đường ngang thì lăn trên tiêu đề nhả cho trang cuộn tiếp.
-  await page.evaluate(() => { const s = document.querySelector('.dx-scroll'); s.scrollLeft = s.scrollWidth; });
   await page.evaluate(() => scrollTo(0, 0));
   k = await khung();
   const hd2 = await page.locator('.dx-hdw').boundingBox();

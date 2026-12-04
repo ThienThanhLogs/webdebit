@@ -45,7 +45,8 @@ function serverFor(opts = {}) {
       });
       return;
     }
-    if (route === '/api/v7/inbox') return send(200, value(opts.inbox ?? inbox()));
+    // inboxDelayMs: lượt đọc việc về chậm, để test thấy idle() có chờ lượt đọc lại sau ghi hay không.
+    if (route === '/api/v7/inbox') return setTimeout(() => send(200, value(opts.inbox ?? inbox())), value(opts.inboxDelayMs ?? 0));
     if (route === '/api/v7/sheet/doi-chieu') return send(opts.statementStatus ?? 200, value(opts.statement ?? statement()));
     if (route === '/api/v7/ai/preview') return send(200, opts.aiPreview ?? { enabled: true, fingerprint: 'f'.repeat(64), packet: { customer_id: 7, customer: 'Mẫu Đông Á', checked_at: reconcile.checked_at, groups: [], partial: false } });
     if (route === '/api/v7/dashboard') return send(200, opts.dashboard ?? dashboard);
@@ -284,8 +285,14 @@ if (process.argv.includes('--preview')) {
     const guess = { ...lech, reason: 'NOTHING_TO_WRITE', sheet_editing: false, sheet_total_vnd: '5208500000', difference_vnd: '-1500000', groups: [], hints, hints_explain: false,
       hints_basis: { version: 12, prices_sha256: sha, receipts_sha256: 'd'.repeat(64), web_total_vnd: '5210000000', sheet_total_vnd: '5208500000' } };
     const closedByServer = [];
+    let rereadAfterWrite = 0;
+    // Sau ghi, lượt đọc việc về chậm 200 ms (máy CI bận): idle() phải chờ cả lượt đọc lại đó và bản đối chiếu nó kéo theo.
     await withPage({ posted, inbox: inbox({ reconcile: { ...reconcile, customers: [guess] }, books: [book(7, { version: 12 })] }),
-      statement: () => statement({ sheet_total_vnd: '5208500000', groups: [], reason: 'NOTHING_TO_WRITE', sheet_editing: false, closed_sources: closedByServer }) }, async page => {
+      inboxDelayMs: () => (posted.length ? 200 : 0),
+      statement: () => {
+        if (posted.length) rereadAfterWrite += 1;
+        return statement({ sheet_total_vnd: '5208500000', groups: [], reason: 'NOTHING_TO_WRITE', sheet_editing: false, closed_sources: closedByServer });
+      } }, async page => {
       await opened(page);
       // Chỉ dòng Sheet không khớp chuyến và dòng phụ phí gõ tay có nút; phiếu trùng và giá CONFLICT thì không.
       assert.equal(await page.locator('.dc-hints [data-dc-dong]').count(), 2);
@@ -297,6 +304,7 @@ if (process.argv.includes('--preview')) {
       await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
       // Sau ghi màn đọc lại bản đối chiếu và tạm ẩn gợi ý chưa kiểm (hintsUnverified); chờ lượt đọc nền vẽ xong rồi mới đếm.
       await page.evaluate(() => window.ViecCanLam.idle());
+      assert.equal(rereadAfterWrite, 1, 'idle() xong khi bản đối chiếu đọc lại sau ghi đã về');
       assert.equal(posted.length, 1);
       assert.equal(posted[0].route, '/api/v7/sheet/tasks/keep');
       assert.deepEqual({ ...posted[0].body, idempotency_key: 'k' }, { customer_id: 7, expected_version: 12, idempotency_key: 'k', task_kind: 'source', scope: 'price', source_fingerprint: missing });

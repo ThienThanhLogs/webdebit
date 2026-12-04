@@ -161,7 +161,9 @@
     // Gỡ ô đang gõ khỏi trang làm Chrome báo blur/change cho ô cũ (lúc ô còn gắn trên trang): cờ này để hai sự kiện đó bỏ qua.
     S.dangVe = true;
     try { root.innerHTML = html; } finally { S.dangVe = false; }
-    if (x && khoaNgang === ngang.bang) for (const el of root.querySelectorAll(NGANG)) el.scrollLeft = x;
+    // Chỗ đặt lại cũng là tiếng vọng (như lúc ba khung kéo theo nhau): sự kiện cuộn của nó tới ở khung hình sau, không được kéo
+    // ngược khung người dùng đã kéo đi trong lúc chờ.
+    if (x && khoaNgang === ngang.bang) for (const el of root.querySelectorAll(NGANG)) { el.scrollLeft = x; ngang.vong.set(el, el.scrollLeft); }
     ngang.bang = khoaNgang;
     // Chỉ hai dải này chặn lăn chuột; gắn cả vùng sổ với passive:false thì Chrome phải chờ JS trước mỗi lần cuộn dọc.
     for (const el of root.querySelectorAll('.dx-hdw, .dx-hbar')) el.addEventListener('wheel', lanNgang, { passive: false });
