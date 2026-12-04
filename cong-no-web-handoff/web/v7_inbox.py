@@ -35,9 +35,9 @@ from v7_api_sheet import (  # hàm đọc dùng chung chỉ chạy một lần m
     write_ps_items,
 )
 from v7_api_validate import ApiError
-from v7_header_fees import added_columns, writable
+from v7_header_fees import writable
 from v7_price_queue import adds_only, debt_sheet_off, snapshot_stale
-from v7_ps_queue import auto_ps, best_columns
+from v7_ps_queue import auto_ps
 from v7_road_queue import NOTE as ROAD_NOTE
 
 ACTOR = "hop-viec"   # đọc nền, không phải người; hàm đọc chỉ cần sokhach.actor khác rỗng
@@ -961,7 +961,7 @@ class Inbox:
         months: dict[str, list[dict[str, Any]]] = {}
         for row in rows:
             months.setdefault(str(row["month"])[:7], []).append(row)
-        version, total = ledger.get("version"), 0
+        version = ledger.get("version")
         locked_months = set(_locked_months(ledger, set(months)))
         for month in sorted(months):
             batch, out = months[month], {}
@@ -975,7 +975,6 @@ class Inbox:
             except ApiError as exc:
                 self._error("tách phụ phí", customer_id, exc)
                 break
-            total += out.get("written", 0)
             with self.lock:
                 for row in batch[:out.get("written", 0)]:
                     self.auto_log.appendleft({"at": self.clock(), "kind": "ps", "customer_id": customer_id,
@@ -984,15 +983,14 @@ class Inbox:
             if not out.get("complete"):
                 self._error("tách phụ phí", customer_id, out.get("error") or "INCOMPLETE")
                 break
-        if total:
-            self._auto_columns(runner, customer_id)
+        # COT-PHU-PHI-02 (7): máy thôi tự thêm cột; khoản của loại chưa có cột nằm ở cột Khác tới khi người bấm + Cột phí.
 
     def _auto_headers(self, runner, customer_id: int) -> None:
         """Tách phụ phí theo tên cột tab khách của một sổ (TACH-PHI-TIEU-DE-01), như `_auto_ps` nhưng nguồn là `prices.json`.
 
         Chỉ dòng `READY`/`MONTH_LOCKED` của `v7_header_fees.plan_rows`: tổng ô phí bằng đúng TOTAL − đơn giá và bằng tổng phụ
-        phí trên web, nên không đổi tiền. Gom theo tháng, tháng khóa chỉ mở rồi khóa lại một lần. Loại vừa ghi mà sổ chưa có cột
-        riêng thì thêm cột. Lỗi ở một sổ dừng sổ đó, lượt sau thử lại.
+        phí trên web, nên không đổi tiền. Gom theo tháng, tháng khóa chỉ mở rồi khóa lại một lần. Không thêm cột (COT-PHU-PHI-02
+        (7)). Lỗi ở một sổ dừng sổ đó, lượt sau thử lại.
         """
         try:
             ledger = runner.run("get_ledger", {"customer_id": customer_id}, AUTO_ACTOR)
@@ -1007,7 +1005,7 @@ class Inbox:
         months: dict[str, list[dict[str, Any]]] = {}
         for item in items:
             months.setdefault(str(item["target"]["month"])[:7], []).append(item)
-        version, types = ledger.get("version"), set()
+        version = ledger.get("version")
         locked_months = set(_locked_months(ledger, set(months)))
         for month in sorted(months):
             batch, out = months[month], {}
@@ -1022,7 +1020,6 @@ class Inbox:
                 self._error("tách phụ phí theo tên cột", customer_id, exc)
                 break
             done = batch[:out.get("written", 0)]
-            types.update(line["fee_type_id"] for item in done for line in item["info"]["after"])
             with self.lock:
                 for item in done:
                     self.auto_log.appendleft({"at": self.clock(), "kind": "ps", "source": "header", "customer_id": customer_id,
@@ -1031,23 +1028,6 @@ class Inbox:
             if not out.get("complete"):
                 self._error("tách phụ phí theo tên cột", customer_id, out.get("error") or "INCOMPLETE")
                 break
-        if types:
-            self._header_columns(runner, customer_id, types)
-
-    def _header_columns(self, runner, customer_id: int, types: set[int]) -> None:
-        """Thêm cột riêng cho loại máy vừa tách mà sổ chưa có (Cân hàng, Local charge...); không đổi cột đang có."""
-        try:
-            typed = {t["id"] for t in runner.run("get_fee_types", {}, AUTO_ACTOR).get("fee_types", [])
-                     if t.get("active") and not t.get("system_key")}
-            ledger = runner.run("get_ledger", {"customer_id": customer_id}, AUTO_ACTOR)
-            columns = added_columns(ledger, types & typed)
-            if columns is None:
-                return
-            digest = hashlib.sha256(f"{AUTO_ACTOR}:cot-ten:{customer_id}:{ledger['version']}:{columns}".encode()).hexdigest()
-            runner.run("set_book_fee_columns", {"customer_id": customer_id, "expected_version": ledger["version"],
-                                                "idempotency_key": digest, "fee_type_ids": columns}, AUTO_ACTOR)
-        except ApiError as exc:
-            self._error("chọn cột phụ phí", customer_id, exc)
 
     def auto_today(self) -> list[dict[str, Any]]:
         """Việc máy đã ghi hôm nay qua hộp chờ, mới trước, cho tab Máy chạy (MAY-CHAY-01). Chỉ đọc trong RAM, không chạm DB. Giờ theo VN."""
@@ -1055,19 +1035,6 @@ class Inbox:
         with self.lock:
             rows = [entry for entry in self.auto_log if _vn_day(entry["at"]) == today]
         return [{**entry, "at": datetime.fromtimestamp(entry["at"] + 7 * 3600, UTC).strftime("%Y-%m-%dT%H:%M:%S+07:00")} for entry in rows]
-
-    def _auto_columns(self, runner, customer_id: int) -> None:
-        """Đưa các loại nhiều tiền nhất của sổ lên cột riêng; không đổi tiền, không vướng khóa tháng (MAY-PS-01)."""
-        try:
-            ledger = runner.run("get_ledger", {"customer_id": customer_id}, AUTO_ACTOR)
-            columns = best_columns(ledger, runner.run("get_fee_types", {}, AUTO_ACTOR).get("fee_types", []))
-            if columns is None:
-                return
-            digest = hashlib.sha256(f"{AUTO_ACTOR}:cot:{customer_id}:{ledger['version']}:{columns}".encode()).hexdigest()
-            runner.run("set_book_fee_columns", {"customer_id": customer_id, "expected_version": ledger["version"],
-                                                "idempotency_key": digest, "fee_type_ids": columns}, AUTO_ACTOR)
-        except ApiError as exc:
-            self._error("chọn cột phụ phí", customer_id, exc)
 
     def start(self, runner) -> bool:
         with self.lock:

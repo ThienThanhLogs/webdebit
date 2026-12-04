@@ -40,6 +40,7 @@ PAGES = {
     "/nguoi-dung.html": "nguoi-dung.html",   # QUYEN-02, chỉ quản lý
     "/thu-chi.html": "thu-chi.html",   # ZALO-THU-CHI-01, chỉ quản lý
     "/khach.html": "khach.html",   # KHACH-WEB-01, chỉ quản lý
+    "/loai-phu-phi.html": "loai-phu-phi.html",   # COT-PHU-PHI-02, chỉ quản lý
     "/sheet-trip-queue.html": "sheet-trip-queue-live.html",
 }
 PAGE_FILE = re.compile(r'<script src="([a-z0-9-]+\.js)"></script>|<link rel="stylesheet" href="([a-z0-9-]+\.css)">')
@@ -83,7 +84,8 @@ ROUTES = {
     "/api/v7/trips/fees/void": ("void_trip_fee", {"fee_line_id"}),
     "/api/v7/fee-types": ("add_fee_type", {"name", "kind"}),
     "/api/v7/fee-types/update": ("fee_type_update", {"command", "fee_type_id", "name", "kind", "active"}),
-    "/api/v7/books/fee-columns": ("set_book_fee_columns", {"fee_type_ids"}),
+    # COT-PHU-PHI-02: bộ cột phụ phí chung của mọi sổ, không theo sổ; expected_fee_type_ids là bộ người gửi đang thấy.
+    "/api/v7/fee-columns": ("set_fee_columns", {"expected_fee_type_ids", "fee_type_ids"}),
     # VAT-SO-01/02: VAT 8% của sổ từ một tháng (base none/price/row) tới trước mốc kế tiếp; các tháng đó phải đang mở;
     # confirm_typed: vẫn ghi khi có dòng đã có khoản phụ phí đúng bằng VAT (xem trước: GET /api/v7/books/vat/preview).
     "/api/v7/books/vat": ("set_customer_vat", {"month", "base", "confirm_typed"}),
@@ -151,6 +153,7 @@ ERRORS = {
     "FEE_TYPE_SYSTEM": (422, "Không được chọn loại phụ phí hệ thống."),
     "FEE_TYPE_DUPLICATE": (409, "Tên loại phụ phí đã tồn tại."),
     "FEE_COLUMNS_MAX": (422, "Sổ chỉ được chọn tối đa 3 cột phụ phí."),
+    "FEE_COLUMNS_CHANGED": (409, "Bộ cột phụ phí vừa được người khác đổi. Đã tải bộ mới, xem lại rồi thử tiếp."),
     "FEE_LINES_TYPED": (409, "Chuyến có phụ phí đã phân loại. Sửa trong khung chi tiết."),
     "FEE_LINES_CHANGED": (409, "Phụ phí chuyến này vừa đổi. Tải lại rồi tách."),
     "FEE_TOTAL_CHANGED": (409, "Tách sẽ đổi tổng phụ phí nên không ghi. Tải lại rồi xem lại."),
@@ -269,6 +272,7 @@ SQL = {
     "get_ledger_events": "SELECT sokhach.get_ledger_events((:'payload'::jsonb->>'customer_id')::bigint);",
     "list_customers": "SELECT sokhach.list_customers();",
     "get_fee_types": "SELECT sokhach.get_fee_types();",
+    "get_fee_type_overview": "SELECT sokhach.get_fee_type_overview();",   # COT-PHU-PHI-02: trang Loại phụ phí, chỉ quản lý
     "get_price_table": "SELECT sokhach.get_price_table((:'payload'::jsonb->>'customer_id')::bigint);",
     "get_price_status": "SELECT sokhach.get_price_status((:'payload'::jsonb->>'customer_id')::bigint);",
     "preview_customer_vat": ("WITH b AS (SELECT :'payload'::jsonb AS j) SELECT sokhach.preview_customer_vat("
@@ -318,7 +322,7 @@ ARGUMENTS = {
     "void_trip_fee": ("fee_line_id",),
     # Không có đường POST riêng: chỉ /api/v7/ps/fees gọi, với kế hoạch server tự tính từ bảng PS.
     "rewrite_trip_fees": ("target", "expected_line_ids", "lines", "source"),
-    "set_book_fee_columns": ("fee_type_ids",),
+    "set_fee_columns": ("idempotency_key", "expected_fee_type_ids", "fee_type_ids"),
     "set_customer_vat": ("month", "base", "confirm_typed"),
     "add_fee_type": ("idempotency_key", "name", "kind"),
     "rename_fee_type": ("idempotency_key", "fee_type_id", "name"),
@@ -336,12 +340,14 @@ CAST = {"command_keys": "jsonb", "debt_month": "date", "month": "date", "date": 
         "customer_id": "bigint", "expected_version": "bigint", "other_version": "bigint", "offset_pair_id": "bigint",
         "unit_price_vnd": "bigint", "other_fee_vnd": "bigint", "new_amount_vnd": "bigint",
         "amount_vnd": "bigint", "new_value_vnd": "bigint", "trips": "jsonb", "locked": "boolean",
-        "targets": "jsonb", "target": "jsonb", "fee_type_id": "bigint", "fee_line_id": "bigint", "fee_type_ids": "jsonb", "active": "boolean",
+        "targets": "jsonb", "target": "jsonb", "fee_type_id": "bigint", "fee_line_id": "bigint", "fee_type_ids": "jsonb",
+        "expected_fee_type_ids": "jsonb", "active": "boolean",
         "image_id": "bigint", "price_table": "jsonb", "trip_ids": "jsonb", "rows": "jsonb",
         "expected_line_ids": "jsonb", "lines": "jsonb", "source": "jsonb", "confirm_typed": "boolean"}
 for _name, _fields in ARGUMENTS.items():
     _args = ["(j->>'customer_id')::bigint", "(j->>'expected_version')::bigint", "j->>'idempotency_key'"]
-    if _name in ("record_offset", "void_offset", "edit_offset_date", "add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active"):
+    if _name in ("record_offset", "void_offset", "edit_offset_date", "add_fee_type", "rename_fee_type", "set_fee_type_kind",
+                 "set_fee_type_active", "set_fee_columns"):
         _args = []
     _args += [f"(j{'->' if CAST.get(field) == 'jsonb' else '->>'}'{field}')::{CAST[field]}" if field in CAST
               else f"j->>'{field}'" for field in _fields]

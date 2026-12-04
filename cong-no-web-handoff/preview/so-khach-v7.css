@@ -51,8 +51,8 @@ body{margin:0;background:#eef3f8;color:#162d48;font:14px/1.35 "Segoe UI",system-
 .month-title{display:flex;align-items:center;gap:12px}.month-title em{margin-left:auto;font-style:normal;font-size:15px;font-weight:400}
 .badge{padding:2px 8px;border-radius:10px;background:#eff4fc;color:#193d64;font-size:13px}.badge.open{background:#dbf5e4;color:#145b32}
 .month-lock{min-width:32px;min-height:28px;border:1px solid #b6d3ed;border-radius:4px;background:#fff;cursor:pointer;font-size:16px}
-.change-customer,.history-toggle,.fee-settings-open,.history-close,.add-month-adjustment{min-height:28px;border:1px solid #8daac9;border-radius:4px;background:#fff;color:#173d65;cursor:pointer;font:inherit}
-.change-customer,.history-toggle,.fee-settings-open{white-space:nowrap}.add-month-adjustment{margin-left:8px;padding:2px 6px;font-weight:400}
+.change-customer,.history-toggle,.history-close,.add-month-adjustment{min-height:28px;border:1px solid #8daac9;border-radius:4px;background:#fff;color:#173d65;cursor:pointer;font:inherit}
+.change-customer,.history-toggle{white-space:nowrap}.add-month-adjustment{margin-left:8px;padding:2px 6px;font-weight:400}
 .history-panel{position:fixed;z-index:50;right:12px;top:66px;bottom:12px;width:min(420px,calc(100vw - 24px));overflow:auto;padding:12px;background:#fff;border:1px solid #8daac9;box-shadow:0 8px 25px #162d4840}
 .history-panel[hidden]{display:none}.history-panel header{display:flex;justify-content:space-between;align-items:center}.history-panel h2{margin:0;font-size:18px}
 .history-panel ol{padding-left:22px}.history-panel li{padding:8px 0;border-bottom:1px solid #d8e1ec}.history-panel li time,.history-panel li span,.history-panel li strong{display:block}.history-panel li p{margin:4px 0}
@@ -92,7 +92,7 @@ body{margin:0;background:#eef3f8;color:#162d48;font:14px/1.35 "Segoe UI",system-
 .trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other .fee-dash{display:none}
 .ledger td.fee input.fee-own-input{width:100%;height:28px;border:1px solid #145fa9;border-radius:3px;text-align:right;padding:0 4px;font:inherit}
 .fee-drawer{position:fixed;top:0;right:0;width:360px;height:100vh;z-index:70;display:flex;flex-direction:column;background:#fff;border-left:3px solid #145fa9;box-shadow:-6px 0 18px #162d4833;font-size:14px}
-.fee-drawer[hidden],.fee-confirm[hidden],.fee-settings[hidden]{display:none}
+.fee-drawer[hidden],.fee-confirm[hidden]{display:none}
 .fee-drawer header,.fee-panel header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#eaf1fa;border-bottom:1px solid #9eb4ca}
 .fee-drawer h2,.fee-panel h2{margin:0;font-size:16px}.fee-drawer h2 small{display:block;color:#3e5871;font-size:13px;font-weight:400}
 .fee-drawer header button,.fee-panel header button{margin-left:auto;min-height:36px;padding:0 14px;border:1px solid #8daac9;border-radius:4px;background:#fff;font:inherit;cursor:pointer}
@@ -119,10 +119,10 @@ body{margin:0;background:#eef3f8;color:#162d48;font:14px/1.35 "Segoe UI",system-
 .fee-confirm-box h2{margin:0 0 8px;font-size:16px}.fee-confirm-box ul{margin:6px 0;padding-left:20px}.fee-confirm-box ul.fee-voidlist{max-height:40vh;overflow:auto}
 .fee-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .fee-actions button{min-height:38px;padding:0 16px;border:1px solid #8daac9;border-radius:4px;background:#fff;font:inherit;cursor:pointer}.fee-actions .fee-yes{background:#145fa9;border-color:#145fa9;color:#fff;font-weight:700}
-.fee-settings,.vat-settings{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:60px;background:#162d4855}
+.vat-settings{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:60px;background:#162d4855}
 .fee-panel{width:900px;max-width:calc(100vw - 32px);max-height:calc(100vh - 80px);overflow-y:auto;background:#fff;border-radius:8px;box-shadow:0 8px 30px #0004}
 .fee-panel-body{padding:12px 16px}
-/* VAT-SO-01: khung VAT 8% của sổ (dùng chung lớp phủ và đầu khung với Cài đặt phụ phí). */
+/* VAT-SO-01: khung VAT 8% của sổ (khung .fee-panel còn từ hộp Cài đặt phụ phí cũ, COT-PHU-PHI-02 đã bỏ hộp đó). */
 .vat-settings[hidden]{display:none}.vat-panel{width:560px}.vat-form{display:grid;gap:10px}.vat-base{display:grid;gap:6px;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius)}.vat-base label,.vat-month{display:flex;align-items:center;gap:8px;min-height:32px}.vat-preview{margin:0;padding-left:20px;max-height:180px;overflow:auto}.vat-preview small{display:block;font-size:13px}.vat-warn,.vat-blocked{color:var(--warning)}.vat-range,.vat-blocked{margin:0}.vat-typed{display:flex;align-items:flex-start;gap:8px}.vat-typed input{margin-top:4px}.vat-actions{display:flex;justify-content:flex-end}.vat-actions button,.vat-month select{min-height:36px;padding:0 14px;font:inherit}
 .debit-open{min-height:34px;padding:0 10px;border:1px solid #8daac9;border-radius:4px;background:#fff;color:#173d65;cursor:pointer;font:inherit;font-size:14px;font-weight:400}
 .debit-dialog{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:24px;background:#162d4855}.debit-dialog[hidden]{display:none}
@@ -169,18 +169,6 @@ body{margin:0;background:#eef3f8;color:#162d48;font:14px/1.35 "Segoe UI",system-
 .dn4-msg{margin:0 0 12px;padding:8px 10px;border-radius:6px;background:#eaf1fa;white-space:pre-line}
 .dn4-done-actions{display:flex;flex-wrap:wrap;gap:8px}.dn4-done-actions button{min-height:44px;padding:0 16px;border:1px solid #8daac9;border-radius:6px;background:#fff;color:#173d65;font:inherit;cursor:pointer}
 .dn4-done-actions .dn4-copy{border-color:#173d65;background:#173d65;color:#fff;font-weight:600}
-.fee-types{width:100%;border-collapse:collapse}.fee-types th{text-align:left;font-size:14px;color:#3e5871;padding:6px;border-bottom:2px solid #d8e1ec}
-.fee-types td{padding:6px;border-bottom:1px solid #edf1f6;height:44px}.fee-types tr.off td{color:#8193a6}
-.fee-types .fee-name{font-weight:700}.fee-types .fee-name[data-id]{cursor:text}.fee-types .fee-name-btn{min-height:36px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-align:left;text-decoration:underline dotted #8193a6;text-underline-offset:3px;cursor:text}.fee-types .fee-name input{width:100%;height:32px;font:inherit}
-.fee-types select{height:32px;font:inherit}.fee-types button{min-height:32px;padding:0 10px;border:1px solid #8daac9;border-radius:4px;background:#fff;font:inherit;white-space:nowrap;cursor:pointer}
-.fee-types button:disabled,.fee-types input:disabled{opacity:.5;cursor:not-allowed}
-.fee-types td:nth-child(5){white-space:nowrap}
-.fee-colall{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.fee-colall button{min-height:36px;padding:0 14px;border:1px solid #8daac9;border-radius:4px;background:#fff;color:#173d65;font:inherit;font-weight:600;cursor:pointer}.fee-colall button:disabled{opacity:.5;cursor:not-allowed}
-.fee-colbox{display:flex;align-items:center;gap:6px}.fee-colbox input{width:18px;height:18px}
-.fee-pos{display:inline-block;min-width:22px;padding:0 6px;border-radius:9px;background:#145fa9;color:#fff;font-size:13px;text-align:center}
-.fee-newtype{display:flex;gap:8px;align-items:center;margin-top:12px;padding:10px;border:1px dashed #8daac9;border-radius:6px}
-.fee-newtype input{width:260px;height:36px;padding:0 8px;font:inherit}.fee-newtype select{height:36px;font:inherit}
-.fee-newtype button{min-height:36px;padding:0 14px;border:1px solid #145fa9;border-radius:4px;background:#145fa9;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 /* Góp ý 29/10/2026: vùng phiếu thu. Phiếu đã ghi: số tiền một dòng, tham chiếu · tháng trừ nợ · ảnh gom một dòng nhỏ bên dưới.
    Hộp hủy phiếu xếp dọc cho vừa vùng hẹp. Ghi phiếu mới ở khung "Ghi phiếu thu" bên phải (SO-GON-04). */
 .receipt-sum{display:block;font-size:16px;font-weight:700;color:#162d48}.ledger-book.tight .receipt-sum{font-size:15px}.ledger .voided .receipt-sum{color:#475d73}

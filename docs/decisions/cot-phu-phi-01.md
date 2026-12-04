@@ -20,4 +20,6 @@ Chỉ đổi cách hiện: không đổi dòng phụ phí, tiền, số dư hay 
 
 ## Hiệu lực và giới hạn
 
+**Sửa đổi 4/12/2026:** [COT-PHU-PHI-02](cot-phu-phi-02.md) thay (3), (4) và (5). Mọi sổ dùng chung một bộ cột, bắt đầu từ bảy cột ở (1). Ba nút Bật tất cả, Tắt tất cả, Về mặc định bỏ cùng hộp Cài đặt. Máy không thêm cột nữa. (1) và (2) giữ.
+
 ĐÃ CHỐT. **ĐÃ TRIỂN KHAI trên `hao` 13/11/2026 12:14 giờ VN** (#415, migration `2026-11-13-v7-cot-phu-phi-mac-dinh.sql`, release `5a720f8`; [nhật ký](../deploys/2026-11-13-cot-phu-phi-mac-dinh.md)): 242/242 sổ có bảy cột, số dư không đổi. Người dùng chưa tự đi luồng trên bản thật. Bố cục (Claude chọn): cột riêng chưa có khoản nào trong sổ hẹp (60 px, tên loại chữ nhỏ hai dòng); thiếu chỗ thì Tuyến/Shipper nhường trước; vẫn không vừa (bảy cột ở màn 1280 khi sổ có Shipper) thì bảng chuyến cuộn ngang trong khung như màn hẹp, tiêu đề cột cuộn cùng bảng và không dính đầu trang nữa. Không cột nào bị cắt mất. Ba cột trở xuống vẫn vừa 1280 như trước.

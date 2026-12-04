@@ -1,0 +1,45 @@
+/* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02, so-khach-v7-cot-phi-ui.js): tên cột phí là nút mở menu,
+ * nút "+ Cột phí" trên thanh bảng chuyến, menu nổi, cột vừa đổi sáng lên. Màu và bo góc qua token của so-khach-v7-priority.css
+ * (lint:tok); nạp sau file đó để cột sáng lên đè nền tiêu đề phí. */
+:root{--col-btn-radius:6px;--col-btn-line:#8daac9;--col-btn-ink:#173d65;--col-btn-hover:#eef4fb}
+
+/* Tên cột phí: trông như chữ tiêu đề, có ▾ nhỏ; rê chuột hoặc menu đang mở thì thành nút. Ô tiêu đề giữ đệm 10px như mọi cột
+   số (số thẳng cột với ô và dòng tổng); nút lấn vào phần đệm (-7px mỗi bên) để vùng bấm rộng, chữ vẫn cách mép 10px. */
+.fee-col-menu{display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;box-sizing:border-box;width:calc(100% + 14px);margin:0 -7px;
+  min-height:30px;padding:2px 6px;
+  border:1px solid transparent;border-radius:var(--col-btn-radius);background:transparent;color:inherit;font:inherit;font-weight:inherit;
+  line-height:1.15;text-align:right;overflow-wrap:normal;cursor:pointer}
+.fee-col-menu::after{content:"▾";flex:none;font-size:13px;opacity:.55}
+.fee-col-menu:hover{border-color:var(--col-btn-line);background:var(--surface)}
+.fee-col-menu[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
+.fee-col-menu:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+
+/* "+ Cột phí": cùng kiểu nút "Hiện cột phí trống" bên cạnh. */
+.fee-col-add{min-height:36px;padding:0 12px;border:1px solid var(--col-btn-line);border-radius:var(--col-btn-radius);background:var(--surface);
+  color:var(--col-btn-ink);font:inherit;font-size:14px;cursor:pointer}
+.fee-col-add:hover{background:var(--col-btn-hover)}
+.fee-col-add[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft)}
+.fee-col-add:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+
+/* Menu nổi: kiểu danh sách việc của dòng (.row-menu), vị trí do JS đặt dưới nút. */
+.fee-col-pop{position:fixed;z-index:80;box-sizing:border-box;width:340px;max-width:calc(100vw - 16px);padding:6px 0;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:15px;line-height:1.4}
+.fee-col-pop.is-add{width:440px}
+.fee-col-pop-head{margin:0;padding:6px 14px 8px;color:var(--ink-2);font-size:14px}
+.fee-col-pop-head b{color:var(--ink)}
+.fee-col-item{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;box-sizing:border-box;width:100%;min-height:42px;
+  padding:6px 14px;border:0;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.fee-col-item:hover:not(:disabled),.fee-col-item:focus-visible{background:var(--col-head);outline:none}
+.fee-col-item:disabled{color:var(--ink-2);opacity:.6;cursor:default}
+.fee-col-item small{color:var(--ink-2);font-size:13px}
+.fee-col-pop-sep{margin:4px 0;border-top:1px solid var(--line-soft)}
+.fee-col-grid{display:grid;grid-template-columns:1fr 1fr;max-height:min(320px,calc(100vh - 160px));overflow:auto}
+.fee-col-pop-empty{margin:0;padding:8px 14px;color:var(--ink-2)}
+.fee-col-pop-foot{margin:6px 0 0;padding:8px 14px 4px;border-top:1px solid var(--line-soft);color:var(--ink-2);font-size:13px}
+.fee-col-pop-foot a{color:var(--accent-ink)}
+.fee-col-pop-foot a:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+
+/* Cột vừa dời, thêm (hay cột Khác vừa nhận tiền của cột ẩn): sáng lên tới khi thông báo tắt. */
+.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{background:var(--hit);transition:background-color .4s}
+@media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{transition:none}}
+@media print{.fee-col-add,.fee-col-pop{display:none}.fee-col-menu::after{content:none}}

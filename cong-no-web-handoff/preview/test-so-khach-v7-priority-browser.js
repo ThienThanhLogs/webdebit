@@ -32,8 +32,10 @@ test('Handoff: kích thước, vị trí, năm cột phiếu và một cột tuy
     // Năm cột phiếu và cột nút hủy/xóa ở cuối (NUT-XOA-DONG-01).
     assert.equal(await page.locator('.pay-list tr').first().locator('td').count(), 6);
     assert.equal(await page.locator('.trip-list .route-cell').count(), 8);
-    // Phụ phí, Bảng giá, VAT | Làm mới, ổ khóa, Debit note (SO-GON-06 sửa đổi 4/12/2026).
-    assert.equal(await page.locator('.trip-tools button').count(), 6);
+    // Bảng giá, VAT | Làm mới, ổ khóa, Debit note (SO-GON-06 sửa đổi 4/12/2026); nút Phụ phí thôi có từ COT-PHU-PHI-02,
+    // "+ Cột phí" đứng ngoài nhóm công cụ, cạnh tên bảng.
+    assert.equal(await page.locator('.trip-tools button').count(), 5);
+    assert.equal(await page.locator('.trip-toolbar > .fee-col-add').count(), 1);
     assert.equal(await page.locator('.month-missing').innerText(), 'ⓘ 2 chưa giá');
     assert.equal(await page.locator('#demo-banner').isVisible(), true);
     assert.equal(await page.locator('.history-toggle').isVisible(), false);

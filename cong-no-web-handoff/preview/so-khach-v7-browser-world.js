@@ -257,6 +257,16 @@ function apply(world, url, body) {
     }
     return [200, { ok: true }];
   }
+  // COT-PHU-PHI-02: bộ cột phụ phí chung mọi sổ, không version sổ; lệnh mang bộ người gửi đang thấy, khác bộ máy chủ thì từ chối.
+  if (url === '/api/v7/fee-columns') {
+    world.catalogRequests.push(body);
+    if (JSON.stringify(body.expected_fee_type_ids) !== JSON.stringify(world.feeColumns)) {
+      return [409, { error: 'FEE_COLUMNS_CHANGED', message: 'Bộ cột phụ phí vừa được người khác đổi. Đã tải bộ mới, xem lại rồi thử tiếp.' }];
+    }
+    if (JSON.stringify(body.fee_type_ids) === JSON.stringify(world.feeColumns)) return [409, { error: 'NO_CHANGE', message: 'Nội dung không thay đổi.' }];
+    world.feeColumns = [...body.fee_type_ids];
+    return [200, { fee_columns: world.feeColumns }];
+  }
   if (body.expected_version !== world.version) return [409, { error: 'STALE_LEDGER' }];
   if (url.startsWith('/api/v7/trips/fees/')) return applyFee(world, url, body);
   // VAT-SO-01/02: máy chủ giả kiểm như SQL (tháng khóa, dòng nghi VAT gõ tay), thêm mốc, tính lại VAT chuyến web và dòng
@@ -276,13 +286,6 @@ function apply(world, url, body) {
       after: { customer: { id: 1 }, vat: { from_month: body.month, base: body.base, rate_pct: 8 } } });
     world.version += 1;
     return [200, { from_month: body.month, base: body.base, rate_pct: 8, reallocated: [], version: world.version }];
-  }
-  if (url === '/api/v7/books/fee-columns') {
-    world.events.unshift({ kind: 'set_book_fee_columns', actor: 'nguoi-thu', at: '2026-10-01T03:00:00Z',
-      before: { fee_columns: world.feeColumns.map((id, index) => ({ fee_type_id: id, position: index + 1 })) }, after: { fee_columns: body.fee_type_ids } });
-    world.feeColumns = [...body.fee_type_ids];
-    world.version += 1;
-    return [200, { ok: true }];
   }
   if (url === '/api/v7/sheet/approve') {
     if (body.snapshot_sha256 !== world.sheetSync.snapshot_sha256) return [409, { error: 'STALE_SHEET' }];

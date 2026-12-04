@@ -63,7 +63,7 @@ class AutoHeadersTest(unittest.TestCase):
                 if function == "get_ledger":
                     return {"customer_id": 1, "version": self.version, "today_month": "2026-11-01", "month_locks": [],
                             "fee_columns": [{"fee_type_id": 4, "position": 1}], "trips": [], "legacy_rows": []}
-                if function in ("set_month_lock", "rewrite_trip_fees", "set_book_fee_columns"):
+                if function in ("set_month_lock", "rewrite_trip_fees"):
                     if function == "rewrite_trip_fees":
                         if payload["target"]["trip_id"] == test.fail:
                             raise ApiError(409, "FEE_LINES_CHANGED", "x")
@@ -92,8 +92,6 @@ class AutoHeadersTest(unittest.TestCase):
                 out.append((function, payload["month"], payload["locked"], actor))
             elif function == "rewrite_trip_fees":
                 out.append((function, payload["target"]["trip_id"], actor))
-            elif function == "set_book_fee_columns":
-                out.append((function, payload["fee_type_ids"], actor))
         return out
 
     def test_off_by_default(self):
@@ -102,15 +100,14 @@ class AutoHeadersTest(unittest.TestCase):
         self.assertEqual(self.writes(), [])
         self.assertFalse(view["auto"]["headers_enabled"])
 
-    def test_splits_every_month_relocks_and_adds_columns(self):
+    def test_splits_every_month_relocks_and_leaves_columns_alone(self):
         with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "headers"}):
             view = self.run_once()
         machine = v7_inbox.AUTO_ACTOR
         # Tháng 6 khóa: mở, ghi, khóa lại; tháng 11 mở ghi thẳng; TOTAL_DIFF để nguyên (vẫn Khác như trước).
         self.assertEqual(self.writes(), [
             ("set_month_lock", "2026-06-01", False, machine), ("rewrite_trip_fees", 21, machine),
-            ("set_month_lock", "2026-06-01", True, machine), ("rewrite_trip_fees", 11, machine),
-            ("set_book_fee_columns", [4, 11, 12], machine)])
+            ("set_month_lock", "2026-06-01", True, machine), ("rewrite_trip_fees", 11, machine)])
         payload = next(p for f, p, _ in self.calls if f == "rewrite_trip_fees")
         self.assertEqual(payload["source"]["kind"], "sheet_header")
         self.assertEqual(payload["expected_line_ids"], [121])
@@ -136,8 +133,7 @@ class AutoHeadersTest(unittest.TestCase):
             view = self.run_once()
         self.assertEqual([w[:3] for w in self.writes()], [
             ("set_month_lock", "2026-06-01", False), ("rewrite_trip_fees", 21, v7_inbox.AUTO_ACTOR),
-            ("rewrite_trip_fees", 22, v7_inbox.AUTO_ACTOR), ("set_month_lock", "2026-06-01", True),
-            ("set_book_fee_columns", [4, 11, 12], v7_inbox.AUTO_ACTOR)])
+            ("rewrite_trip_fees", 22, v7_inbox.AUTO_ACTOR), ("set_month_lock", "2026-06-01", True)])
         self.assertEqual((view["auto"]["errors"], view["auto"]["today_ps"]), (1, 1))
 
 

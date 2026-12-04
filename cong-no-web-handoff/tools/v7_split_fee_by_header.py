@@ -7,8 +7,8 @@ Bộ nạp và máy giá cộng mọi ô phí của dòng tab thành một kho�
 tiền. Cột không tên hoặc tên lạ vẫn là Khác. Máy theo Sheet làm cùng việc này cho chuyến mới (bật `headers`).
 
 Một dòng chỉ được tách khi tổng các ô phí bằng đúng TOTAL − đơn giá của dòng tab, tới từng đồng, và có ít nhất một ô mang
-tên nhận ra được. Dòng khác để nguyên. Ghi bằng `rewrite_trip_fees`: Thành tiền, số dư, phân bổ phiếu thu giữ nguyên. Loại
-vừa ghi mà sổ chưa có cột riêng thì thêm cột (chỉ đổi cách hiện).
+tên nhận ra được. Dòng khác để nguyên. Ghi bằng `rewrite_trip_fees`: Thành tiền, số dư, phân bổ phiếu thu giữ nguyên. Không
+thêm cột: mọi sổ dùng chung một bộ cột do người đổi trên Sổ khách (COT-PHU-PHI-02 (7)).
 
 Chạy trên hao dưới user của API, mặc định chỉ đếm, thêm --apply mới ghi:
 
@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I không t�
 import v7_fee_headers as headers
 import v7_load_real_copy as loader
 from v7_api_validate import ApiError  # tools may use the web layer; never the reverse
-from v7_header_fees import added_columns, plan_rows, writable, write_lines
+from v7_header_fees import plan_rows, writable, write_lines
 from v7_inbox import in_month
 from v7_price_queue import name_key, owners
 from v7_ps_queue import fee_type_ids
@@ -64,20 +64,6 @@ def _write_all(runner, customer: int, items: list[dict], result: dict, version: 
     return version
 
 
-def _columns(runner, customer: int, ready: list[dict], ids: dict) -> bool:
-    """Thêm cột riêng cho loại vừa tách mà sổ chưa có; không đổi tiền, không vướng khóa tháng."""
-    skip = set(ids["unclassified"]) | {ids["khac"]}
-    typed = {line["fee_type_id"] for item in ready for line in item["info"]["after"]} - skip
-    ledger = runner.run("get_ledger", {"customer_id": customer}, ACTOR)
-    columns = added_columns(ledger, typed)
-    if columns is None:
-        return False
-    digest = hashlib.sha256(f"tach-phi-tieu-de:cot:{customer}:{ledger['version']}:{columns}".encode()).hexdigest()
-    runner.run("set_book_fee_columns", {"customer_id": customer, "expected_version": ledger["version"],
-                                        "idempotency_key": digest, "fee_type_ids": columns}, ACTOR)
-    return True
-
-
 def read_scan(tabs: list) -> tuple[dict, list]:
     tabs = [(name, list(rows)) for name, rows in tabs]
     return loader.scan_tabs(tabs), tabs
@@ -97,7 +83,7 @@ def run(runner, tabs: list, apply: bool, customers: list[int] | None = None) -> 
         if customer is not None and named and (customers is None or customer in customers):
             by_customer.setdefault(customer, []).extend(named)
     ids = fee_type_ids(runner.run("get_fee_types", {}, ACTOR)["fee_types"])
-    result: dict[str, Any] = {"status": {}, "fields": {}, "written": 0, "columns": 0, "ready_customers": [], "errors": {}}
+    result: dict[str, Any] = {"status": {}, "fields": {}, "written": 0, "ready_customers": [], "errors": {}}
     status, fields, errors = Counter(), Counter(), Counter()
     for customer, rows in sorted(by_customer.items()):
         ledger = runner.run("get_ledger", {"customer_id": customer}, ACTOR)
@@ -117,7 +103,6 @@ def run(runner, tabs: list, apply: bool, customers: list[int] | None = None) -> 
                 batch = [p for p in ready if p["target"]["month"] == month]
                 version = in_month(runner, customer, version, ledger, month, f"tach-phi-tieu-de:{customer}",
                                    partial(_write_all, runner, customer, batch, result))
-            result["columns"] += _columns(runner, customer, ready, ids)
         except ApiError as exc:   # in_month đã khóa lại; sổ khác vẫn chạy, lần sau thử lại sổ này.
             errors[exc.code] += 1
     result.update(status=dict(status), fields=dict(fields), errors=dict(errors))

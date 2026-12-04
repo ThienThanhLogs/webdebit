@@ -1,6 +1,5 @@
 """PR-B behavior; run only through disposable test_pg_v7_backend.py harness."""
 import json
-import re
 
 from pg_v7_harness import (
     AUDIT_KIEN_TRUC_MIGRATION,
@@ -93,6 +92,9 @@ def check_fee_commands(pg):
             and ledger_line["note"] == "batch", "ledger fee line contract")
     call(pg, "set_trip_fee_type", c, version(pg, c), "clear-fee-cell", json.dumps({"trip_id": ids[2]}), ft, None)
     require(next(t for t in call(pg, "get_ledger", c)["trips"] if t["id"] == ids[2])["fee_lines"] == [], "NULL did not clear type")
+    # COT-PHU-PHI-02: trang Loại phụ phí đếm chuyến và sổ có khoản chưa hủy của loại (ids[0] đã đổi loại rồi hủy, ids[2] đã xóa ô).
+    row = next(t for t in call(pg, "get_fee_type_overview")["fee_types"] if t["id"] == ft)
+    require((row["trips"], row["books"]) == (18, 1), f"overview usage {row['trips']}/{row['books']}")
     # Every successful command commits deferred cache checks; additionally compare every trip.
     pg.true("NOT EXISTS(SELECT 1 FROM sokhach.v_trip_current t LEFT JOIN LATERAL (SELECT sum(amount_vnd)::bigint total FROM sokhach.trip_fee_line WHERE trip_id=t.id AND voided_by_event IS NULL) f ON true WHERE (SELECT other_fee_vnd FROM sokhach.trip_price_rev WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) IS DISTINCT FROM f.total)", "FEE_CACHE_MISMATCH")
 
@@ -107,27 +109,63 @@ def check_fee_catalog(pg):
     call(pg, "set_fee_type_kind", "catalog-kind", ft, "pass_through")
     call(pg, "set_fee_type_active", "catalog-off", ft, False)
     require(pg.value(f"SELECT actor FROM sokhach.fee_type_audit WHERE fee_type_id={ft} ORDER BY id LIMIT 1") == "catalog-actor", "catalog actor")
-    c = new_book(pg, ("2026-01-01", 1))
-    reject_call(pg, "set_book_fee_columns", c, 0, "inactive-column", json.dumps([ft]), error="FEE_TYPE_INACTIVE")
-    call(pg, "set_fee_type_active", "catalog-on", ft, True)
-    other = int(pg.value("SELECT id FROM sokhach.fee_type WHERE system_key='other'"))
-    call(pg, "set_book_fee_columns", c, 0, "columns", json.dumps([other, ft]))
-    require([x["fee_type_id"] for x in call(pg, "get_ledger", c)["fee_columns"]] == [other, ft], "column order")
-    # COT-PHU-PHI-01: không giới hạn số cột; bảy loại mặc định cộng thêm loại tự tạo.
+    # COT-PHU-PHI-02: một bộ cột chung cho mọi sổ, bắt đầu từ bảy cột mặc định; sổ mới (kể cả không có dòng book_fee_column) thấy bộ đó.
+    c, d = new_book(pg, ("2026-01-01", 1)), new_book(pg, ("2026-01-01", 1))
+    def columns(book=c):
+        return [x["fee_type_id"] for x in call(pg, "get_ledger", book)["fee_columns"]]
+    def set_columns(key, expected, ids, **kw):
+        return call(pg, "set_fee_columns", key, json.dumps(expected), json.dumps(ids), **kw)
     defaults = [int(x) for x in pg.value("SELECT string_agg(id::text,',' ORDER BY default_position) FROM sokhach.fee_type WHERE default_position IS NOT NULL").split(",")]
-    require(len(defaults) == 7, "seven default columns")
-    call(pg, "set_book_fee_columns", c, version(pg, c), "many-columns", json.dumps(defaults + [ft]))
-    require([x["fee_type_id"] for x in call(pg, "get_ledger", c)["fee_columns"]] == defaults + [ft], "many columns")
-    reject_call(pg, "set_book_fee_columns", c, version(pg, c), "duplicate-columns", json.dumps([ft, ft]), error="INVALID_COMMAND")
+    require(len(defaults) == 7 and columns() == defaults == columns(d), "seven shared columns")
+    other = int(pg.value("SELECT id FROM sokhach.fee_type WHERE system_key='other'"))
+    for key, expected, ids, error in (("inactive-column", defaults, defaults + [ft], "FEE_TYPE_INACTIVE"),
+                                      ("system-column", defaults, defaults + [other], "FEE_TYPE_INACTIVE"),
+                                      ("stale-columns", defaults[1:], defaults + [ft], "FEE_COLUMNS_CHANGED"),
+                                      ("same-columns", defaults, defaults, "NO_CHANGE"),
+                                      ("duplicate-columns", defaults, [defaults[0], defaults[0]], "INVALID_COMMAND"),
+                                      ("text-column", defaults, [str(defaults[0])], "INVALID_COMMAND")):
+        reject_call(pg, "set_fee_columns", key, json.dumps(expected), json.dumps(ids), error=error)
+    reject_call(pg, "set_fee_columns", "object-columns", json.dumps(defaults), "{}", error="INVALID_COMMAND")
+    call(pg, "set_fee_type_active", "catalog-on", ft, True)
+    stamp = call(pg, "get_ledger_stamp", d)["stamp"]
+    versions = (version(pg, c), version(pg, d))
+    added = set_columns("columns-add", defaults, defaults + [ft], actor="columns-actor")
+    require(added == {"fee_columns": defaults + [ft]}, "columns result")
+    require(set_columns("columns-add", defaults, defaults + [ft]) == added, "columns retry")
+    reject_call(pg, "set_fee_columns", "columns-add", json.dumps(defaults), json.dumps(defaults[:1]), error="IDEMPOTENCY_CONFLICT")
+    require(columns() == defaults + [ft] == columns(d), "shared columns on every book")
+    require(call(pg, "get_ledger_stamp", d)["stamp"] != stamp, "column change kept the book stamp")
+    require((version(pg, c), version(pg, d)) == versions, "column change bumped a book version")
+    audit = json.loads(pg.value("SELECT to_jsonb(a) FROM sokhach.fee_type_audit a WHERE idempotency_key='columns-add'"))
+    require(audit["fee_type_id"] is None and audit["actor"] == "columns-actor"
+            and audit["before_value"] == {"fee_columns": defaults} and audit["after_value"] == {"fee_columns": defaults + [ft]},
+            "columns audit")
+    set_columns("columns-move", defaults + [ft], [ft] + defaults)
+    require(columns() == [ft] + defaults, "column order")
+    # Ngừng dùng bỏ cột của loại; dùng lại không tự thêm cột.
+    call(pg, "set_fee_type_active", "catalog-off-again", ft, False)
+    require(columns() == defaults, "inactive type kept its column")
+    call(pg, "set_fee_type_active", "catalog-on-again", ft, True)
+    require(columns() == defaults, "reactivated type got a column")
+    overview = call(pg, "get_fee_type_overview")
+    row = next(t for t in overview["fee_types"] if t["id"] == ft)
+    require(row["name"] == "FAKE RENAMED" and row["kind"] == "pass_through" and (row["trips"], row["books"]) == (0, 0)
+            and "name_key" not in row and row["default_position"] is None, "overview row")
+    require([e["payload"]["command"] for e in overview["events"][:3]] == ["set_fee_type_active", "set_fee_type_active", "set_fee_columns"]
+            and overview["events"][2]["after"] == {"fee_columns": [ft] + defaults}, "overview events newest first")
+    require(len(call(pg, "get_fee_type_overview")["events"]) <= 50, "overview keeps 50 events")
     for name, value in (("rename_fee_type", "SYSTEM"), ("set_fee_type_kind", "pass_through"), ("set_fee_type_active", False)):
         reject_call(pg, name, "system-" + name, other, value, error="FEE_TYPE_SYSTEM")
-    call(pg, "set_book_fee_columns", c, version(pg, c), "no-columns", "[]")
-    require(call(pg, "get_ledger", c)["fee_columns"] == [], "zero columns")
+    set_columns("no-columns", defaults, [])
+    require(columns() == [], "zero columns")
+    set_columns("columns-back", [], defaults)   # các case sau dùng bộ mặc định
     for name in ("trip_fee_line", "fee_type", "book_fee_column", "fee_type_audit"):
         pg.rejects(f"INSERT INTO sokhach.{name} DEFAULT VALUES", user="v7_app", message="permission denied")
-    for name in ("add_trip_fees", "set_trip_fee_type", "replace_trip_fee", "void_trip_fee", "add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active", "set_book_fee_columns", "get_fee_types"):
+    for name in ("add_trip_fees", "set_trip_fee_type", "replace_trip_fee", "void_trip_fee", "add_fee_type", "rename_fee_type", "set_fee_type_kind", "set_fee_type_active", "set_fee_columns", "get_fee_types", "get_fee_type_overview"):
         pg.true(f"(SELECT has_function_privilege('v7_app',oid,'EXECUTE') FROM pg_proc WHERE pronamespace='sokhach'::regnamespace AND proname={lit(name)})", "new command not executable")
+    pg.true("to_regprocedure('sokhach.set_book_fee_columns(bigint,bigint,text,jsonb)') IS NULL", "set_book_fee_columns still exists")
     require(json.loads(pg.value(actor_sql("SELECT sokhach.get_fee_types()"), user="v7_app"))["fee_types"], "app catalog read")
+    require(json.loads(pg.value(actor_sql("SELECT sokhach.get_fee_type_overview()"), user="v7_app"))["fee_types"], "app overview read")
     # Migration reruns preserve financial rows and definitions.
     migration = (ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-phu-phi-b.sql").read_text(encoding="utf-8")
     snapshot = pg.value("SELECT jsonb_agg(to_jsonb(v) ORDER BY customer_id,debt_month) FROM sokhach.v_outstanding_month v")
@@ -168,9 +206,6 @@ def check_fee_catalog(pg):
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-05-v7-gia-tu-doi.sql").read_text(encoding="utf-8"))  # bang-gia trả save_price_table cũ; BANG-GIA-02 trả về bản 5/11
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-10-v7-bang-gia-noi-den.sql").read_text(encoding="utf-8"))
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-noi-den-tuy-chon.sql").read_text(encoding="utf-8"))  # BANG-GIA-04 thay _lookup_price, save_price_table
-    # PR-B trả set_book_fee_columns bản giới hạn 3 cột; COT-PHU-PHI-01 trả về bản hiện hành. Chỉ chạy lại hàm đó, không đặt lại
-    # cột của các sổ thử mà case sau còn dùng.
-    cot = (ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-cot-phu-phi-mac-dinh.sql").read_text(encoding="utf-8")
-    block = re.search(r"(?ms)^CREATE OR REPLACE FUNCTION sokhach\.set_book_fee_columns\(.*?\$\$;", cot).group()
-    pg.sql(f"BEGIN; SET LOCAL ROLE sokhach_owner; {block} COMMIT;")
+    # PR-B trả set_book_fee_columns, _fee_columns, _change_fee_type bản cũ; COT-PHU-PHI-02 bỏ lệnh đó và trả hai hàm về bản hiện hành.
+    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-04-v7-cot-phu-phi-chung.sql").read_text(encoding="utf-8"))
     require(pg.value("SELECT jsonb_agg(to_jsonb(v) ORDER BY customer_id,debt_month) FROM sokhach.v_outstanding_month v") == snapshot, "migration changed money")

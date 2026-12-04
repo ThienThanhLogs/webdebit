@@ -611,7 +611,7 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         return 200, sheet_queue(result, parts.query)
     if function == "get_ledger":
         result = public_ledger(result)   # bản đầy đủ đã gắn phần chiếu ở full_ledger
-    if function in ("get_ledger_events", "get_activity"):
+    if function in ("get_ledger_events", "get_activity", "get_fee_type_overview"):
         result = with_actor_names(result)
     if function == "list_offset_sources":
         result = {"sources": result}

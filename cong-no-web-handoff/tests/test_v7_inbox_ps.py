@@ -66,7 +66,7 @@ class AutoPsTest(unittest.TestCase):
                     return {"customer_id": 1, "version": self.version, "today_month": "2026-11-01", "month_locks": [],
                             "fee_columns": [{"fee_type_id": 4, "position": 1}],
                             "trips": [], "legacy_rows": [{"kind": "trip", "fee_lines": test.lines}]}
-                if function in ("set_month_lock", "rewrite_trip_fees", "set_book_fee_columns"):
+                if function in ("set_month_lock", "rewrite_trip_fees"):
                     if function == "rewrite_trip_fees" and payload["target"].get("legacy_row_id") == test.fail:
                         raise ApiError(409, "FEE_LINES_CHANGED", "x")
                     self.version += 1
@@ -93,8 +93,6 @@ class AutoPsTest(unittest.TestCase):
                 out.append((function, payload["month"], payload["locked"], actor))
             elif function == "rewrite_trip_fees":
                 out.append((function, payload["target"]["legacy_row_id"], actor))
-            elif function == "set_book_fee_columns":
-                out.append((function, payload["fee_type_ids"], actor))
         return out
 
     def test_off_by_default(self):
@@ -103,7 +101,7 @@ class AutoPsTest(unittest.TestCase):
         self.assertEqual(self.writes(), [])
         self.assertEqual((view["auto"]["ps_enabled"], view["books"][0]["ps_auto"]), (False, 3))
 
-    def test_splits_all_months_relocks_and_then_picks_columns(self):
+    def test_splits_all_months_relocks_and_leaves_columns_alone(self):
         with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "ps"}):
             view = self.run_once()
         machine = v7_inbox.AUTO_ACTOR
@@ -113,8 +111,7 @@ class AutoPsTest(unittest.TestCase):
             ("rewrite_trip_fees", 21, machine),
             ("rewrite_trip_fees", 22, machine),
             ("set_month_lock", "2026-06-01", True, machine),
-            ("rewrite_trip_fees", 11, machine),
-            ("set_book_fee_columns", [4, 10], machine)])
+            ("rewrite_trip_fees", 11, machine)])
         auto = view["auto"]
         self.assertEqual((auto["ps_enabled"], auto["today_ps"], auto["today_ps_books"], auto["errors"]), (True, 3, 1, 0))
         self.assertEqual({(i["container"], i["locked"], i["month"]) for i in auto["ps_items"]},
@@ -138,7 +135,7 @@ class AutoPsTest(unittest.TestCase):
         self.assertEqual(self.writes(), [])
         self.assertEqual(view["books"][0]["ps_auto"], 0)
 
-    def test_error_relocks_and_still_picks_columns_for_what_was_written(self):
+    def test_error_relocks_what_was_written(self):
         self.review = [item(21, "2026-05", "MONTH_LOCKED"), item(22, "2026-06", "MONTH_LOCKED")]
         self.fail = 22
         with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "ps"}), patch("sys.stderr"):
@@ -146,8 +143,7 @@ class AutoPsTest(unittest.TestCase):
         self.assertEqual([w[:3] for w in self.writes()], [
             ("set_month_lock", "2026-05-01", False, ), ("rewrite_trip_fees", 21, v7_inbox.AUTO_ACTOR),
             ("set_month_lock", "2026-05-01", True), ("set_month_lock", "2026-06-01", False),
-            ("rewrite_trip_fees", 22, v7_inbox.AUTO_ACTOR), ("set_month_lock", "2026-06-01", True),
-            ("set_book_fee_columns", [4, 10], v7_inbox.AUTO_ACTOR)])
+            ("rewrite_trip_fees", 22, v7_inbox.AUTO_ACTOR), ("set_month_lock", "2026-06-01", True)])
         self.assertEqual((view["auto"]["errors"], view["auto"]["today_ps"]), (1, 1))
 
     def test_history_rebuilds_machine_entries(self):
