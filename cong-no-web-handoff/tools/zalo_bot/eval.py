@@ -132,9 +132,6 @@ def build(ctx: tools.Context, limit: int = 30) -> tuple[list[Case], int]:
             detail = _get(ctx, "no_theo_thang", {"khach_id": customer, "thang": month}) or {}
             add(f"thang_{customer}", "no_theo_thang", f"Tháng {int(month[5:])}/{month[:4]} khách {name} còn nợ bao nhiêu?",
                 _money(detail.get("outstanding_vnd")))
-        state_word = (debt_now.get("doi_soat") or {}).get("trang_thai")
-        if state_word in ("khop", "lech_tong", "chi_lech_thang"):
-            add(f"doi_soat_{customer}", "doi_soat", f"Sổ khách {name} có khớp Sheet không?", ["khớp"] if state_word == "khop" else ["lệch"])
     if rows:
         _container_case(ctx, rows[0]["customer_id"], add)
     _hard_cases(ctx, rows, add)

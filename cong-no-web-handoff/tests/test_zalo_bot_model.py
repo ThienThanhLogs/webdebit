@@ -1,5 +1,5 @@
 """Vòng gọi model của bot Zalo (ZALO-BOT-01 PR-2b) với model giả và API giả: gọi công cụ, điền số, kiểm số, trả lại một lần,
-dòng nguồn và cảnh báo lệch Sheet do bot thêm, trần chi phí, giới hạn lượt gọi; và bộ não gửi câu trả lời qua kênh."""
+dòng sổ và nguồn do bot thêm, trần chi phí, giới hạn lượt gọi; và bộ não gửi câu trả lời qua kênh."""
 
 import asyncio
 import datetime as dt
@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from zalo_bot import brain, budget, config, core, model, protocol, tools, webapi  # noqa: E402
+from zalo_bot import brain, budget, config, core, model, protocol, tools, verify, webapi  # noqa: E402
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 NOW = dt.datetime(2026, 11, 22, 15, 0, tzinfo=VN).timestamp()
@@ -84,7 +84,6 @@ class AnswererTests(unittest.TestCase):
         out = self.answer(client)
         self.assertEqual(out.outcome, "answered")
         self.assertEqual(out.text, "Khách Khách A còn nợ 350.000.000 đ, quá hạn 120.500.000 đ.\n\n"
-                                   "Lưu ý: lần đối soát với Sheet đã cũ (10:05 22/11).\n"
                                    "Sổ: Khách A (mã 7) · số hiện tại\n"
                                    "Nguồn: Sổ khách · dữ liệu lúc 15:00 22/11\nMở: https://web.example/so-khach-v7-live.html?customer=7")
         first = client.requests[0]
@@ -119,9 +118,19 @@ class AnswererTests(unittest.TestCase):
                             final("Phần chưa quá hạn {t2.ket_qua_vnd}."))
         self.assertTrue(self.answer(client).text.startswith("Phần chưa quá hạn 229.500.000 đ."))
 
-    def test_lech_sheet_warning_is_added_by_the_bot(self):
+    def test_no_sheet_note_since_web_is_the_official_book(self):
+        """WEB-CHINH-01: máy thôi đối chiếu Sheet sổ nợ từ 1/12/2026, nên câu trả lời không còn dòng "khớp/lệch Sheet"."""
         out = self.answer(FakeClient(tool_use(("no_khach", {"khach_id": 9})), final("Sổ {t1.ten} nợ {t1.no_vnd}.")))
-        self.assertIn("Lưu ý: KHACH B đang lệch Sheet 45.000 đ (đối soát 10:05 22/11; máy đoán: HELD). Số trên web chưa chắc.", out.text)
+        self.assertTrue(out.text.startswith("Sổ KHACH B nợ 45.000 đ.\n\nSổ: KHACH B (mã 9)"), out.text)
+        self.assertNotIn("Sheet", out.text)
+
+    def test_trip_text_can_be_cited_and_plate_digits_are_not_figures(self):
+        """Q5 nới 5/12/2026: số cont, biển số trích được qua chỗ trống; chép đúng thì chữ số trong đó không bị coi là số liệu."""
+        results = [{"chuyen": [{"container": "MAUU1000101", "bien_so": "51C-12345", "amount_vnd": "100000000"}]}]
+        text, spans = verify.fill("Cont {t1.chuyen.0.container}, xe 51C-12345, tiền {t1.chuyen.0.amount_vnd}.", results)
+        self.assertEqual(text, "Cont MAUU1000101, xe 51C-12345, tiền 100.000.000 đ.")
+        self.assertEqual(verify.check_text(text, spans, results), [])
+        self.assertTrue(verify.check_text("Xe 51C-99999.", [], results))           # biển số không có trong kết quả: vẫn chặn
 
     def test_refusal_budget_and_tool_call_limit(self):
         self.assertEqual(self.answer(FakeClient(final("", stop="refusal"))).outcome, "refused")
@@ -218,16 +227,16 @@ class AnswererTests(unittest.TestCase):
         client = FakeClient(final("Chưa tra được."))
         self.answer(client, user=ADMIN, opener=demoted)
         offered = {tool["name"] for tool in client.requests[0]["tools"]}
-        self.assertNotIn("doi_soat", offered)
+        self.assertNotIn("doi_xe", offered)
         self.assertIn("/api/v7/admin/zalo-bot-role", demoted.paths)
         tools.reset_cache()
         admin = FakeClient(final("Chưa tra được."))
         self.answer(admin, user=ADMIN)
-        self.assertIn("doi_soat", {tool["name"] for tool in admin.requests[0]["tools"]})
+        self.assertIn("doi_xe", {tool["name"] for tool in admin.requests[0]["tools"]})
         tools.reset_cache()
         capped, opener = FakeClient(final("Chưa tra được.")), Opener()
         self.answer(capped, user=config.User("1111", "chu@example.com", "user"), opener=opener)
-        self.assertNotIn("doi_soat", {tool["name"] for tool in capped.requests[0]["tools"]})
+        self.assertNotIn("doi_xe", {tool["name"] for tool in capped.requests[0]["tools"]})
         self.assertEqual(opener.paths, [])                                  # file đã hạ quyền: không cần hỏi web
 
     def test_budget_is_safe_with_two_askers_at_once(self):
@@ -388,7 +397,7 @@ class ServiceAnswerTests(unittest.TestCase):
         check = json.loads(cfg.status_file.read_text(encoding="utf-8"))["tool_check"]
         names = {item.split(":")[0] for item in check["failed"]}
         self.assertIn("tong_quan:api_not_found", check["failed"])
-        self.assertTrue(names.isdisjoint({"no_khach", "doi_soat", "tim_khach"}))          # tuyến có thật thì qua
+        self.assertTrue(names.isdisjoint({"no_khach", "tim_khach"}))          # tuyến có thật thì qua
         self.assertTrue({"so_khach_thang", "thu_chi", "may_chay"} <= names)
         self.assertEqual(check["at"], "2026-11-22T15:00:00+07:00")
 

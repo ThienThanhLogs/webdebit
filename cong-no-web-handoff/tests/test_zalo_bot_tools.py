@@ -1,5 +1,5 @@
-"""Công cụ tầng A của bot Zalo (ZALO-BOT-01 Phần 3): đọc API giả qua lớp chỉ GET thật, giữ quyền theo trang, bỏ chữ tự do,
-kèm trạng thái khớp Sheet, cắt kết quả dài. Dữ liệu là dữ liệu giả."""
+"""Công cụ tầng A của bot Zalo (ZALO-BOT-01 Phần 3): đọc API giả qua lớp chỉ GET thật, giữ quyền theo trang, gửi chữ nghiệp vụ
+theo Q5 nới (5/12/2026) mà bỏ chữ tự do, cắt kết quả dài. Dữ liệu là dữ liệu giả."""
 
 import datetime as dt
 import io
@@ -62,6 +62,12 @@ DATA = {
     "/api/v7/ledger/events?customer=7": {"events": [
         {"id": 1, "kind": "trip", "label": "Thêm chuyến", "actor": "nv@example.com", "actor_name": "Nhân viên", "at": "2026-11-20T09:00:00+07:00",
          "before": {"note": "a"}, "after": {"amount_vnd": "1"}},
+        {"id": 3, "kind": "trip_edit", "label": "Sửa chuyến", "actor": "nv@example.com", "actor_name": "Nhân viên",
+         "at": "2026-11-21T09:00:00+07:00", "before": {"trip": {"id": 31, "field": "note", "value": "gọi 0901 234 567"}},
+         "after": {"trip": {"id": 31, "field": "note", "value": "chữ mới"}}},
+        {"id": 4, "kind": "trip_edit", "label": "Sửa chuyến", "actor_name": "Máy", "at": "2026-11-21T10:00:00+07:00",
+         "before": {"trip": {"id": 31, "field": "container", "value": "MAUU1000100"}},
+         "after": {"trip": {"id": 31, "field": "container", "value": "MAUU1000101"}}},
         {"id": 2, "kind": "receipt", "label": "Thu", "actor_name": "Máy", "at": "2026-10-01T09:00:00+07:00"}]},
     "/api/v7/inbox": {"reconcile": {"checked_at": "2026-11-22T10:05:00+07:00", "counts": {"KHOP": 2, "LECH_TONG": 1}, "matched_ids": [7],
                                     "customers": [{"customer_id": 9, "status": "LECH_TONG", "reason": "HELD", "sheet_total_vnd": "45000",
@@ -72,13 +78,10 @@ DATA = {
                                                   {"pid": 5, "customer_id": 7, "name": "Khách A", "amount_vnd": "45000", "note": "chữ", "method": "CK"}]}]},
     "/api/v7/zalo/conversations?q=Kh%C3%A1ch+A": {"total": 1, "conversations": [
         {"conversation_id": "ab" * 32, "display_name": "Khách A", "is_group": True, "message_count": 12, "last_message_at": 1795316400000}]},
-    "/api/v7/sheet/doi-chieu?customer=9": {"web_vnd": "0", "sheet_total_vnd": "45000", "checked_at": "2026-11-22T10:05:00+07:00",
-                                           "reason": "HELD", "groups": [{"kind": "receipt", "month": "2026-11-01", "count": 1, "delta_vnd": "45000",
-                                                                         "rows": [{"note": "chữ"}]}], "findings": ["chữ"]},
     "/api/v7/cash-chat": {"from": "2026-11-15", "to": "2026-11-22", "totals": {"thu_vnd": 45000, "chi_vnd": 0, "ung_vnd": 0},
-                          "items": [{"direction": "thu", "amount_vnd": 45000, "status": "MATCHED", "target": {"kind": "customer", "id": 7, "label": "Khách A"},
+                          "items": [{"direction": "thu", "amount_vnd": 45000, "status": "MATCHED", "target": {"kind": "so", "id": 7, "label": "Khách A"},
                                      "day": "2026-11-20", "text": "ck 45k", "sender_name": "Người gửi", "image": "x.jpg"},
-                                    {"direction": "ung", "amount_vnd": 5000, "status": "OPEN", "target": {"kind": "driver", "id": 3, "label": "Tài xế Tư"},
+                                    {"direction": "ung", "amount_vnd": 5000, "status": "OPEN", "target": {"kind": "tai_xe", "id": 3, "label": "Tài xế Tư"},
                                      "day": "2026-11-21"}],
                           "counts": {"MATCHED": 1, "Tên lạ": "x"}},
     "/api/v7/doixe?thang=2026-11-01": {"nguoi": [{"id": 3, "ten": "Tài xế Tư", "vai": "tai_xe", "so_du_vnd": "5000"}],
@@ -121,8 +124,9 @@ class ToolTests(unittest.TestCase):
         staff = {tool.name for tool in tools.for_role("user")}
         self.assertEqual(len(staff), 13)                  # 12 công cụ theo trang + tra tài liệu
         self.assertIn("tra_tai_lieu", staff)
-        self.assertFalse(staff & {"doi_soat", "viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web", "viec_can_lam"})
-        self.assertEqual(len(tools.for_role("admin")), 20)
+        self.assertFalse(staff & {"viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web", "viec_can_lam"})
+        self.assertEqual(len(tools.for_role("admin")), 19)
+        self.assertNotIn("doi_soat", tools.BY_NAME)       # WEB-CHINH-01: thôi đối chiếu Sheet sổ nợ từ 1/12/2026
         for tool in tools.TOOLS:
             schema = tool.schema()["input_schema"]
             self.assertEqual((schema["type"], schema["additionalProperties"]), ("object", False))
@@ -138,57 +142,70 @@ class ToolTests(unittest.TestCase):
         self.assertIn("goi_y", result)
         self.assertEqual(self.run_tool("tim_khach", {"ten": "khách á hai"})[0]["khach"][0]["khach_id"], 8)
 
-    def test_debt_answer_carries_money_link_and_matched_sheet_status(self):
+    def test_debt_answer_carries_money_and_link_without_sheet_status(self):
         result, error = self.run_tool("no_khach", {"khach_id": 7})
         self.assertFalse(error)
         self.assertEqual((result["no_vnd"], result["qua_han_vnd"], result["ten"]), ("350000000", "120500000", "Khách A"))
         self.assertEqual(result["link"], "https://web.example/so-khach-v7-live.html?customer=7")
         self.assertEqual(result["du_lieu_luc"], "2026-11-22T15:00+07:00")
-        self.assertEqual(result["doi_soat"], {"trang_thai": "khop", "luc": "2026-11-22T10:05:00+07:00", "cu": True})   # 5 giờ, trong 10–22h
+        self.assertNotIn("doi_soat", result)
+        self.assertFalse(any(url.endswith("/api/v7/inbox") for _, url in self.opener.calls))
 
-    def test_customer_not_owing_reads_ledger_total_and_lech_status(self):
+    def test_customer_not_owing_reads_ledger_total(self):
         result, _ = self.run_tool("no_khach", {"khach_id": 9})
         self.assertEqual(result["no_vnd"], "0")
-        self.assertEqual(result["doi_soat"]["trang_thai"], "lech_tong")
-        self.assertEqual(result["doi_soat"]["lech_vnd"], "45000")
 
-    def test_month_view_keeps_numbers_and_drops_free_text(self):
+    def test_month_view_keeps_trip_text_and_drops_free_text(self):
+        """Q5 nới 5/12/2026: cont, booking, nơi đi/đến, shipper của chuyến đi ra; ghi chú, số tham chiếu phiếu thì không."""
         result, _ = self.run_tool("so_khach_thang", {"khach_id": 7, "thang": "2026-10"})
-        self.assertEqual(result["chuyen"], [{"id": 31, "event_date": "2026-10-03", "amount_vnd": "100000000"}])
+        self.assertEqual(result["chuyen"], [{"id": 31, "container": "MAUU1000101", "booking": "BKG777", "origin": "Kho riêng",
+                                             "destination": "Cửa khẩu", "event_date": "2026-10-03", "amount_vnd": "100000000", "shipper": "X"}])
         self.assertEqual(result["phieu_thu"], [{"pid": 5, "date": "2026-10-20", "amount_vnd": "45000"}])
         text = json.dumps(result, ensure_ascii=False)
-        for secret in ("ghi chú riêng", "STK", "chữ thô", "shipper", "MAUU1000101", "BKG777", "Kho riêng", "Cửa khẩu"):
+        for secret in ("ghi chú riêng", "STK", "chữ thô"):
             self.assertNotIn(secret, text)
 
     def test_q5_reason_and_error_are_codes_only(self):
         """Q5 (24/11/2026): lý do, lỗi gửi model chỉ khi là mã máy; chữ gõ tay thành None."""
         rows = [{"customer_id": 7, "reason": "HELD"}, {"customer_id": 8, "reason": "khách hẹn trả, gọi 0901 234 567"},
                 {"customer_id": 9, "reason": "WEB_AHEAD", "error": "Traceback: kết nối hỏng"}]
-        self.assertEqual(tools.compact(rows, "doi_soat"), [{"customer_id": 7, "reason": "HELD"}, {"customer_id": 8, "reason": None},
-                                                           {"customer_id": 9, "reason": "WEB_AHEAD"}])
+        self.assertEqual(tools.compact(rows, "bao_cao_thang"), [{"customer_id": 7, "reason": "HELD"}, {"customer_id": 8, "reason": None},
+                                                                {"customer_id": 9, "reason": "WEB_AHEAD"}])
         self.assertEqual(tools.compact([{"name": "dong_bo", "error": "mat_ket_noi"}, {"name": "x", "error": "lỗi lạ: xem log"}], "may_chay"),
                          [{"name": "dong_bo", "error": "mat_ket_noi"}, {"name": "x", "error": None}])
 
     def test_q5_forbidden_fields_never_leave(self):
-        """Q5 (24/11/2026): không gửi số điện thoại, số tài khoản, ảnh, tin chat, ghi chú tự do, ở công cụ nào cũng vậy."""
+        """Q5 (24/11/2026, nới 5/12/2026): vẫn không gửi số điện thoại, số tài khoản, ảnh, tin chat, ghi chú, lý do và số tham
+        chiếu gõ tay, email người làm, ở công cụ nào cũng vậy."""
         forbidden = {"phone": "0901234567", "so_dien_thoai": "0901234567", "bank_account": "0123456789", "account_number": "0123456789",
                      "so_tai_khoan": "0123456789", "image": "a.jpg", "image_url": "https://x/a.jpg", "anh": "a.jpg", "text": "tin khách",
                      "message": "tin khách", "message_excerpt": "tin khách", "body": "tin khách", "note": "ghi chú", "ghi_chu": "ghi chú",
-                     "void_reason": "gõ tay", "comment": "ghi chú", "email": "a@example.com", "actor": "a@example.com"}
+                     "void_reason": "gõ tay", "comment": "ghi chú", "email": "a@example.com", "actor": "a@example.com",
+                     "reference": "STK 0123456789", "review_reason": "gõ tay", "ly_do": "gõ tay"}
         for tool in tools.KEEP:
             with self.subTest(tool=tool):
                 self.assertEqual(tools.compact({**forbidden, "amount_vnd": "1000"}, tool), {"amount_vnd": "1000"})
                 self.assertFalse((tools.KEEP_COMMON | tools.KEEP[tool]) & set(forbidden))
 
-    def test_history_is_filtered_by_date_without_actor_emails(self):
+    def test_history_names_who_and_before_after_without_free_text(self):
+        """Q5 nới 5/12/2026: ai sửa (tên ngắn, không email), trước → sau; ô ghi chú sửa thì chỉ biết tên ô, không có chữ."""
         result, _ = self.run_tool("lich_su_so", {"khach_id": 7})
-        self.assertEqual(result["so_thao_tac"], 1)
-        self.assertNotIn("nv@example.com", json.dumps(result))
-        self.assertEqual(result["thao_tac"], [{"id": 1, "kind": "trip", "label": "Thêm chuyến", "at": "2026-11-20T09:00:00+07:00"}])
+        self.assertEqual(result["so_thao_tac"], 3)                                   # thao tác 1/10 ngoài 7 ngày
+        self.assertEqual(result["thao_tac"], [
+            {"id": 4, "kind": "trip_edit", "label": "Sửa chuyến", "actor_name": "Máy", "at": "2026-11-21T10:00:00+07:00",
+             "before": {"trip": {"id": 31, "field": "container", "value": "MAUU1000100"}},
+             "after": {"trip": {"id": 31, "field": "container", "value": "MAUU1000101"}}},
+            {"id": 3, "kind": "trip_edit", "label": "Sửa chuyến", "actor_name": "Nhân viên", "at": "2026-11-21T09:00:00+07:00",
+             "before": {"trip": {"id": 31, "field": "note"}}, "after": {"trip": {"id": 31, "field": "note"}}},
+            {"id": 1, "kind": "trip", "label": "Thêm chuyến", "actor_name": "Nhân viên", "at": "2026-11-20T09:00:00+07:00",
+             "before": {}, "after": {"amount_vnd": "1"}}])
+        text = json.dumps(result, ensure_ascii=False)
+        for secret in ("nv@example.com", "0901", "chữ mới"):
+            self.assertNotIn(secret, text)
 
     def test_receipt_book_by_day_and_by_customer(self):
         day, _ = self.run_tool("bang_thu", {"thang": "2026-11", "ngay": "2026-11-02"})
-        self.assertEqual(day["ngay"]["rows"], [{"pid": 5, "customer_id": 7, "name": "Khách A", "amount_vnd": "45000"}])
+        self.assertEqual(day["ngay"]["rows"], [{"pid": 5, "customer_id": 7, "name": "Khách A", "amount_vnd": "45000", "method": "CK"}])
         self.assertTrue(day["link"].endswith("/bang-thu.html?month=2026-11&ngay=2026-11-02"))
         mine, _ = self.run_tool("bang_thu", {"thang": "2026-11", "khach_id": 7})
         self.assertEqual(len(mine["phieu_cua_khach"]), 1)
@@ -199,36 +216,32 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(result["cuoc_tro_chuyen"][0]["last_message_at"], "2026-11-22T10:00+07:00")
         self.assertTrue(result["link"].endswith("/zalo-chat.html?q=Kh%C3%A1ch%20A"))
 
-    def test_admin_reconcile_detail_without_rows_or_findings(self):
-        result, _ = self.run_tool("doi_soat", {"khach_id": 9})
-        self.assertEqual(result["khach_lech"][0]["difference_vnd"], "45000")
-        self.assertEqual(result["khach"]["nhom_lech"], [{"kind": "receipt", "month": "2026-11-01", "count": 1, "delta_vnd": "45000"}])
-        self.assertNotIn("chữ", json.dumps(result, ensure_ascii=False))
-
     def test_cash_chat_amounts_become_vnd_strings_without_chat_text(self):
         result, _ = self.run_tool("thu_chi", {})
         self.assertEqual(result["tong"], {"thu_vnd": "45000", "chi_vnd": "0", "ung_vnd": "0"})
         self.assertEqual(result["khoan"][0]["so_tien_vnd"], "45000")
         text = json.dumps(result, ensure_ascii=False)
-        for secret in ("ck 45k", "Người gửi", "x.jpg", "Tài xế Tư", "Tên lạ"):
+        for secret in ("ck 45k", "Người gửi", "x.jpg", "Tên lạ"):
             self.assertNotIn(secret, text)
-        self.assertEqual([row["doi_tuong"] for row in result["khoan"]],
-                         [{"loai": "customer", "id": 7, "ten": "Khách A"}, {"loai": "driver", "id": 3}])
+        self.assertEqual([row["doi_tuong"] for row in result["khoan"]],                  # loại thật của web: so, xe, tai_xe
+                         [{"loai": "so", "id": 7, "ten": "Khách A"}, {"loai": "tai_xe", "id": 3, "ten": "Tài xế Tư"}])
         self.assertEqual(result["dem"], {"MATCHED": 1})
 
     def test_only_kept_keys_reach_the_model(self):
-        """F7: khóa API mới, tên tài xế, biển số, tên người thao tác không đi ra ngoài; nhật ký web chỉ đếm số thay đổi."""
+        """F7: khóa API mới và email người làm không đi ra ngoài; từ 5/12/2026 tên tài xế, biển số, tên ngắn người làm thì có
+        (Q5 nới); nhật ký web chỉ đếm số thay đổi."""
         board, _ = self.run_tool("tong_quan", {})
         self.assertEqual(board["khach_no_nhieu_nhat"], [{"customer_id": 7, "name": "Khách A", "outstanding_vnd": "350000000"}])
         self.assertNotIn("nv@example.com", json.dumps(board))
         fleet, _ = self.run_tool("doi_xe", {"thang": "2026-11"})
-        self.assertEqual((fleet["tai_xe"], fleet["xe"]), ([{"id": 3, "vai": "tai_xe", "so_du_vnd": "5000"}], [{"id": 4, "nhom": "dau_keo", "chua_phi": 1}]))
-        self.assertNotIn("99C", json.dumps(fleet, ensure_ascii=False))
+        self.assertEqual((fleet["tai_xe"], fleet["xe"]), ([{"id": 3, "ten": "Tài xế Tư", "vai": "tai_xe", "so_du_vnd": "5000"}],
+                                                          [{"id": 4, "bien_so": "99C-00000", "nhom": "dau_keo", "chua_phi": 1}]))
         done, _ = self.run_tool("viec_da_lam", {})
         self.assertEqual((done["so_viec_nguoi_lam"], done["so_viec_may_lam"]), (1, 1))
         self.assertEqual(done["trang"], "Lịch sử ghi sổ")   # LICH-SU-GHI-SO-01: màn trên menu, không còn là tab Đã làm
         self.assertTrue(done["link"].endswith("/lich-su-ghi-so.html"), done["link"])
-        self.assertNotIn("Nhân viên", json.dumps(done, ensure_ascii=False))
+        self.assertEqual([row.get("actor_name") for row in done["thao_tac"]], ["Nhân viên", None])
+        self.assertNotIn("nv@example.com", json.dumps(done, ensure_ascii=False))
         news, _ = self.run_tool("nhat_ky_web", {})
         self.assertEqual(news["ngay"], [{"ngay": "2026-11-22", "so_thay_doi": 2, "tom_tat": "Hai thay đổi"}])
         self.assertEqual(set(tools.KEEP), {tool.name for tool in tools.TOOLS} - {"tim_khach", "lan_cuoi_noi_chuyen", "tra_tai_lieu", "thu_chi", "nhat_ky_web",
@@ -241,8 +254,8 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(self.opener.calls, [])
 
     def test_inbox_read_once_per_minute_across_questions(self):
-        self.run_tool("no_khach", {"khach_id": 7})
-        tools.run(tools.Context(self.api, ADMIN, now=NOW + 30), "no_khach", {"khach_id": 7})
+        self.run_tool("viec_can_lam", {})
+        tools.run(tools.Context(self.api, ADMIN, now=NOW + 30), "viec_can_lam", {})
         self.assertEqual(sum(url.endswith("/api/v7/inbox") for _, url in self.opener.calls), 1)
         self.assertTrue(all(method == "GET" for method, _ in self.opener.calls))
 
@@ -282,15 +295,14 @@ class ToolTests(unittest.TestCase):
         result, error = self.run_tool("tim_container", {"so": " tesu 2000201 "}, user=STAFF)
         self.assertFalse(error)
         self.assertEqual((result["tim"], result["so_chuyen"], result["con_nua"], result["khach_id"]), ("TESU2000201", 1, False, 8))
-        self.assertEqual(result["chuyen"], [{"khach_id": 8, "ten": "KHACH A2", "thang": "2026-11", "ngay": "2026-11-05", "khop_du_so": True,
-                                             "nguon": "so_web", "tinh_tien": "da_tinh", "tien_chuyen_vnd": "3300000"}])
+        self.assertEqual(result["chuyen"], [{"khach_id": 8, "ten": "KHACH A2", "thang": "2026-11", "ngay": "2026-11-05",
+                                             "container": "TESU2000201", "khop_du_so": True, "nguon": "so_web", "tinh_tien": "da_tinh",
+                                             "tien_chuyen_vnd": "3300000"}])
         self.assertEqual(result["link"], "https://web.example/so-khach-v7-live.html?customer=8&month=2026-11&cont=TESU2000201")
-        self.assertIn("doi_soat", result)
-        self.assertNotIn("Kho riêng", json.dumps(result, ensure_ascii=False))
 
-    def test_container_partial_number_across_books_hides_full_numbers(self):
+    def test_container_partial_number_across_books_gives_full_numbers(self):
         """Vài số cuối khớp nhiều sổ: không có sổ chính, không link; chưa giá, chờ kiểm, sổ gốc, không thấy chuyến đều nói rõ;
-        số cont đầy đủ trong sổ không đi ra ngoài (Q5)."""
+        từ 5/12/2026 (Q5 nới) kèm số cont đầy đủ trong sổ để người hỏi biết đúng cont nào."""
         result, error = self.run_tool("tim_container", {"so": "0020"})
         self.assertFalse(error)
         self.assertNotIn("khach_id", result)
@@ -299,9 +311,7 @@ class ToolTests(unittest.TestCase):
                          [(8, "2026-11", "so_web", "chua_co_gia", False), (8, "2026-11", "cho_kiem", "cho_kiem", False),
                           (9, "2026-10", "so_goc", "so_goc", False), (9, "2026-11", "so_web", "khong_ro", False)])
         self.assertFalse(any("tien_chuyen_vnd" in row for row in result["chuyen"]))
-        text = json.dumps(result, ensure_ascii=False)
-        for full in ("TESU2000202", "TESU2000203", "MAUU0020999", "MAUU0020777"):
-            self.assertNotIn(full, text)
+        self.assertEqual([row["container"] for row in result["chuyen"]], ["TESU2000202", "TESU2000203", "MAUU0020999", "MAUU0020777"])
         self.assertEqual(sum(1 for _m, url in self.opener.calls if "/api/v7/ledger?customer=9" in url), 1)   # một lượt cho cả sổ
 
     def test_container_reads_at_most_five_books(self):
@@ -335,30 +345,25 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(board["theo_mat_hang"], golden["cases"][0]["expect"])
         self.assertEqual(board["theo_mat_hang"][-2]["gom"], ["Mít · cảng", "Thanh long"])
 
-    def test_todo_counts_like_the_menu_and_sheet_cells_without_free_text(self):
-        """Hôm nay cần sửa gì (chốt 4/12/2026): số sổ như menu (so_con_viec, test so với JS), sổ nhiều việc trước, khách Sheet cần
-        sửa kèm ô; không câu giải thích (có số tiền), không tên tab; chỉ quản lý."""
+    def test_todo_counts_like_the_menu_without_sheet_parts(self):
+        """Hôm nay cần sửa gì (chốt 4/12/2026): số sổ như menu (so_con_viec, test so với JS), sổ nhiều việc trước; chỉ quản lý.
+        Từ 5/12/2026 không còn phần lệch Sheet hay tab Sheet cần sửa (máy thôi đối chiếu Sheet sổ nợ 1/12, WEB-CHINH-01)."""
         golden = json.loads((ROOT / "tests" / "golden" / "viec-can-lam-so.json").read_text(encoding="utf-8"))
-        detail = {"blocked": {"findings": [{"tab": "Tab riêng", "kind": "chain_break", "level": "error", "month": "2026-10-01",
-                                            "cells": ["E11", "ô lạ", "F12"], "message": "lệch 100 đ", "fix": "điền lại"}]}}
         with mock.patch.dict(DATA, {"/api/v7/inbox": golden["inbox"], "/api/v7/dashboard": {"as_of": "2026-12-04", **golden["dashboard"]},
-                                    "/api/v7/dashboard/debt": golden["debt"], "/api/v7/sheet/doi-chieu?customer=6": detail}):
+                                    "/api/v7/dashboard/debt": golden["debt"]}):
             self.assertEqual(self.run_tool("viec_can_lam", {}, user=STAFF), ({"loi": "khong_co_cong_cu_nay"}, True))
             result, error = self.run_tool("viec_can_lam", {})
         self.assertFalse(error)
-        self.assertEqual((result["so_so_con_viec"], result["so_khach_lech_sheet"], result["dang_tinh"]), (8, 3, False))
+        self.assertEqual((result["so_so_con_viec"], result["dang_tinh"]), (8, False))
+        self.assertFalse({"so_khach_lech_sheet", "sheet_can_sua"} & set(result))
+        self.assertFalse(any("/sheet/" in url for _, url in self.opener.calls))
         self.assertEqual(result["theo_viec"]["so_phieu_thu_tu_sheet"], {"so_so": 1, "so_viec": 3})
         self.assertEqual(result["theo_viec"]["so_chuyen_cho_kiem"], {"so_so": 1, "so_viec": 2})
         self.assertNotIn("so_chuyen_sheet_da_xoa", result["theo_viec"])          # sổ đã khớp Sheet không vào số menu
         self.assertEqual([row["khach_id"] for row in result["so_nhieu_viec_nhat"]], [1, 2, 18, 4, 13, 14, 15, 16])
         self.assertEqual(result["so_nhieu_viec_nhat"][0]["viec"], {"so_phieu_thu_tu_sheet": 3, "so_chuyen_can_xem": 1})
-        self.assertEqual(result["sheet_can_sua"], {"so_khach": 1, "khach": [
-            {"khach_id": 6, "ten": None, "so_cho": 2, "cho": [{"loai": "chain_break", "muc": "error", "thang": "2026-10-01", "o": ["E11", "F12"]}]}]})
         self.assertEqual(result["may_hom_nay"]["so_o_chu"], 3)
         self.assertEqual(result["link"], "https://web.example/viec-can-lam.html")
-        text = json.dumps(result, ensure_ascii=False)
-        for secret in ("Tab riêng", "lệch 100", "điền lại"):
-            self.assertNotIn(secret, text)
 
     def test_long_results_are_cut_under_the_limit(self):
         big = {"trang": "x", "rows": [{"amount_vnd": str(i), "pad": "y" * 50} for i in range(1000)]}

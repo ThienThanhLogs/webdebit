@@ -15237,7 +15237,7 @@ globalThis.HoiDap = (() => {
 
   function intro() {
     const box = el('div', 'hoi-dap-mo-dau');
-    box.append(el('p', 'hoi-dap-chao', 'Hỏi về công nợ, tiền thu, chuyến, đối soát với Sheet.'),
+    box.append(el('p', 'hoi-dap-chao', 'Hỏi về công nợ, tiền thu, chuyến, số cont, ai sửa sổ.'),
       el('p', '', 'Máy tra trên web rồi trả lời, số luôn kèm nguồn. Thử hỏi:'));
     const list = el('div', 'hoi-dap-mau');
     const name = customer();
