@@ -12,7 +12,9 @@ thì dừng, ghi vào nhật ký, không đoán. Cái gì đang chạy ở đâu
 **Mất gì khi ổ chết (RPO):** dữ liệu sau bản mới nhất mà một PC đã kéo. Trong 6–22 giờ là bản giờ (niêm :20, PC kéo :35–:45,
 [O7 của runbook](v7-deploy-runbook.md#o7-bản-giờ-ra-ngoài--timer-v7-backup-offsite-hourly-bổ-sung-25112026)), tức tối đa
 khoảng 1 giờ 45 phút khi có PC bật; ngoài giờ là bản ngày 02:40. Từ 1/12/2026 web là sổ duy nhất
-([`WEB-CHINH-01`](decisions/web-chinh-01.md)): phần mất phải nhập lại tay. Ghi lại cho người dùng biết khoảng giờ đó.
+([`WEB-CHINH-01`](decisions/web-chinh-01.md)): phần mất phải nhập lại tay. Ghi lại cho người dùng biết khoảng giờ đó; cách
+tìm và nhập lại phần mất ở [mục 5 của trang ghi tạm](ghi-tam-khi-web-dung.md#5-khoảng-mất-khi-dựng-lại-từ-bản-sao). Ổ còn tốt
+thì cho chính ổ đó chạy lại thay vì dựng từ bản sao (mục 3 của trang đó).
 
 **Bao lâu (RTO):** lõi dữ liệu đo được 13 phút khi máy đã có OS. Ước cả máy thật, lần đầu theo trang này: cài OS 30–45 phút, lõi
 30 phút, Tailscale/DNS/GitHub/PC 30–60 phút có người dùng đăng nhập; khoảng 2–3 giờ.
