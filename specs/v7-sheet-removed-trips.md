@@ -18,7 +18,7 @@ Trạng thái: **ĐÃ CHỐT** phạm vi (phiên điều phối giao Claude 30/1
 
 **Kết quả:** người nhập thấy ngay chuyến nào làm web nhiều hơn Sheet và xử lý trong 2–3 cú bấm.
 
-**Không thay đổi:** không tự xóa hay ghi đè theo Sheet; chuyến được báo vẫn tính nợ cho tới khi người nhập xóa; "Giữ" không ghi gì lên server.
+**Không thay đổi:** không tự xóa hay ghi đè theo Sheet; chuyến được báo vẫn tính nợ cho tới khi người nhập xóa; "Giữ" không ghi gì lên server. **Sửa 4/12/2026 ([`MAY-SUA-CONT-01`](../docs/decisions/may-sua-cont-01.md)):** chuyến có đúng một dòng booking mới cùng số booking, lệch không quá 3 ngày (booking sửa số container) không bị báo ở đây; máy sửa ô container của chuyến theo dòng đó.
 
 ## Đầu ra
 

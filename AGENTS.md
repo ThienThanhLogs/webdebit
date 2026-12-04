@@ -2,7 +2,7 @@
 
 Repo là nơi phát triển chung code và tài liệu đã loại nhạy cảm. Đọc `README.md`, `docs/README.md`, `docs/business-rules.md`, `docs/decisions.md` và spec liên quan trước khi sửa. Quy tắc cộng tác: `docs/development.md`; nguồn và phiên bản: `docs/source-register.md`.
 
-- Đóng băng tính năng mới từ 29/11/2026 ([`DONG-BANG-01`](docs/decisions/dong-bang-01.md)) đã bỏ ngày 3/12/2026; việc từng dừng chờ người dùng giao lại từng việc. Tắt máy theo Sheet sổ nợ đã chạy xong 1/12/2026 ([nhật ký](docs/deploys/2026-12-01-tat-may-theo-sheet.md)), không chạy lại.
+- Việc dừng trong đợt đóng băng ([`DONG-BANG-01`](docs/decisions/dong-bang-01.md), bỏ 3/12/2026: sổ tiền P0-a, thu chi tự sinh, Đội xe đợt 3, bot Zalo, báo Telegram, đổi tên sổ) không tự làm tiếp, chờ người dùng giao lại từng việc. Tắt máy theo Sheet sổ nợ đã chạy xong 1/12/2026 ([nhật ký](docs/deploys/2026-12-01-tat-may-theo-sheet.md)), không chạy lại.
 - Một checkout/nhánh có một người hoặc agent ghi cùng phạm vi. Kiểm `git status`/diff trước khi sửa, giữ thay đổi của người khác. Không đồng bộ ngược từ release hoặc handoff cũ. Không stage/commit/push thay đổi ngoài nhiệm vụ.
 - Hiểu một PR, commit hay nhánh bằng code (người dùng chốt 4/12/2026): đọc diff và file thật, cả test. Không đọc mô tả PR, comment hay commit message để hiểu nó làm gì: đó là lời kể, có thể cũ, thiếu hoặc sai. Chú thích trong code cũng đối chiếu với dòng code bên dưới. Kết luận về hành vi phải chỉ ra được `file:dòng`; lời kể lệch code thì tin code và nói rõ chỗ lệch.
 - Tạo spec có đầu ra/tiêu chí cho thay đổi đáng kể. Map thao tác → module → kiểm → bằng chứng. Model, browser, DB test và live là các phạm vi riêng. Không cài framework/installer chỉ vì tài liệu gợi ý.

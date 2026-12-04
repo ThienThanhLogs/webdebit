@@ -130,7 +130,7 @@ def _vn_day(timestamp: float) -> str:
     return datetime.fromtimestamp(timestamp + 7 * 3600, UTC).date().isoformat()
 TEXT_FIELDS = {"origin", "destination", "shipper", "carrier", "shipper_unavailable"}
 # Sổ chỉ có việc máy tách theo tên cột (không có trong `books`).
-NO_WORK = {"text_diff": 0, "trips_new": 0, "road_new": 0, "prices_auto": 0, "ps_auto": 0}
+NO_WORK = {"text_diff": 0, "trips_new": 0, "road_new": 0, "container_fix": 0, "prices_auto": 0, "ps_auto": 0}
 
 
 def _vnd(value: Any) -> int | None:
@@ -263,6 +263,10 @@ def machine_entries(customer_id: int, ledger: dict[str, Any], day: str) -> list[
             row = trips.get(target.get("id")) if target.get("kind") == "trip" else legacy.get(target.get("id"))
             entries.append(base | {"container": (row or {}).get("container"), "field": after.get("field"),
                                    "before": before.get("value"), "after": str(after.get("sheet_value") or "").strip()})
+        elif kind == "trip_edit" and (after.get("trip") or {}).get("field") == "container":   # MAY-SUA-CONT-01
+            new = after["trip"]
+            entries.append(base | {"kind": "container", "container": new.get("value"), "field": "container",
+                                   "before": (before.get("trip") or {}).get("value"), "after": new.get("value")})
         elif kind == "legacy_edit" and isinstance(after.get("legacy"), dict):
             new, old = after["legacy"], before.get("legacy") or {}
             if new.get("field") == "event_date":
@@ -327,6 +331,7 @@ def summarize(customer_id: int, ledger: dict[str, Any]) -> dict[str, Any] | None
     removed_amounts = [_vnd(row.get("amount_vnd")) for row in removed]
     trips_new = 0
     text_diff = 0
+    container_fix = 0
     check_reasons: dict[str, int] = {}
     for item in sync.get("items") or []:
         if item.get("closed"):   # K3: người đã bấm "Đã xem, hết báo" cho dòng Sheet này; dòng Sheet đổi thì không còn đóng
@@ -342,6 +347,8 @@ def summarize(customer_id: int, ledger: dict[str, Any]) -> dict[str, Any] | None
             if reason == "DIFFERENT_FIELDS" and (fill or fields) and fields <= TEXT_FIELDS:
                 text_diff += 1
             else:
+                # MAY-SUA-CONT-01: booking sửa số container; còn là "cần xem" tới khi máy sửa xong (cờ `trips`).
+                container_fix += reason == "CONTAINER_CHANGED"
                 key = "FIELDS" if reason == "DIFFERENT_FIELDS" else reason
                 check_reasons[key] = check_reasons.get(key, 0) + 1
     # Chuyến bộ (NGUON-CHUYEN-01 GĐ3) đếm chung "chuyến mới"/"cần xem"; road.json hỏng thì phần này trống, sổ vẫn tính.
@@ -368,6 +375,7 @@ def summarize(customer_id: int, ledger: dict[str, Any]) -> dict[str, Any] | None
         "removed": {"count": len(removed), "amount_vnd": str(sum(a for a in removed_amounts if a is not None))},
         "trips_new": trips_new,
         "road_new": road_new,   # phần chuyến bộ trong `trips_new`: máy đưa vào khi bật `road`; không cộng vào `busy`
+        "container_fix": container_fix,   # phần "booking sửa container" trong `trips_check`; không cộng vào `busy`
         "trips_check": {"count": sum(check_reasons.values()), "reasons": check_reasons},
         "text_diff": text_diff,
         "prices": {"ready": len(prices.get("ready") or []), "review": len(prices.get("review") or [])},
@@ -629,6 +637,7 @@ class Inbox:
             table_todo = set(self.table_todo) & set(customers) if table else set()
             self.table_todo &= set(customers)
         todo = sorted({cid for cid, book in books.items() if (text and book["text_diff"]) or pasting(book)
+                       or (trips and book["container_fix"])
                        or (prices and book["prices_auto"]) or (ps and book["ps_auto"])} | header_todo | table_todo)
         if todo and key is not None:
             for customer_id in todo:
@@ -638,6 +647,9 @@ class Inbox:
                     before = self.versions.get(customer_id)
                 if text and book["text_diff"]:
                     self._auto_text(shared, customer_id)
+                if trips and book["container_fix"]:
+                    # Trước bước dán: dòng booking đã sửa container ghép vào chuyến cũ, không thành chuyến thứ hai.
+                    self._auto_container(shared, customer_id)
                 # Đọc lại chuyến web mọi sổ cho từng sổ: chuyến máy vừa thêm ở sổ trước phải chặn được ở sổ sau.
                 if trips and book["trips_new"] - book["road_new"]:
                     self._auto_trips(SharedReads(shared.runner), customer_id)
@@ -807,6 +819,49 @@ class Inbox:
                                          f"auto:{digest}:{customer_id}:event_date", edit_all)
             except ApiError as exc:
                 self._error("điền ngày", customer_id, exc)
+                return
+
+    def _auto_container(self, runner, customer_id: int) -> None:
+        """MAY-SUA-CONT-01: booking sửa số container của chuyến máy đã đưa vào sổ thì sửa ô container của chuyến đó theo booking.
+
+        Dùng lệnh sửa ô của người (`edit_trip_info`, ô container; Lịch sử ghi trước → sau), gom theo tháng nợ của chuyến như điền
+        ngày: tháng mở ghi thẳng; tháng khóa từ AUTO_LOCKED_TRIPS_FROM thì máy mở, sửa, khóa lại (MAY-KHOA-01); tháng khóa cũ hơn
+        để người. Khóa chống ghi trùng theo (bản chụp, chuyến, container mới). Lỗi ở một sổ dừng sổ đó, lượt sau thử lại.
+        """
+        try:
+            ledger = runner.run("get_ledger", {"customer_id": customer_id}, AUTO_ACTOR)
+            projection = sheet_projection(runner, ledger, AUTO_ACTOR)
+        except (ApiError, ValueError) as exc:
+            self._error("đọc container", customer_id, exc)
+            return
+        months: dict[str, list[dict[str, Any]]] = {}
+        for item in projection.get("items") or []:
+            if (item.get("sync_reason") == "CONTAINER_CHANGED" and item.get("existing_kind") == "trip"
+                    and type(item.get("existing_id")) is int and isinstance(item.get("container"), str)):
+                months.setdefault(str(item.get("existing_debt_month") or "")[:7], []).append(item)
+        locked = set(_locked_months(ledger, set(months)))
+        version, digest = ledger.get("version"), projection.get("snapshot_sha256")
+        for month in sorted(months):
+            if not month or (month in locked and month < AUTO_LOCKED_TRIPS_FROM):
+                continue
+
+            def edit_all(at, rows=months[month]):
+                for item in rows:
+                    key = f"auto:{digest}:trip:{item['existing_id']}:container:{item['container']}"
+                    at = runner.run("edit_trip_info", {
+                        "customer_id": customer_id, "expected_version": at,
+                        "idempotency_key": hashlib.sha256(key.encode()).hexdigest(), "trip_id": item["existing_id"],
+                        "field": "container", "value": item["container"]}, AUTO_ACTOR).get("version", at)
+                    with self.lock:
+                        self.auto_log.appendleft({"at": self.clock(), "customer_id": customer_id, "kind": "container",
+                                                  "container": item["container"], "field": "container",
+                                                  "before": (item.get("existing_values") or {}).get("container"),
+                                                  "after": item["container"]})
+                return at
+            try:
+                version = in_month(runner, customer_id, version, ledger, month, f"{AUTO_ACTOR}:container:{customer_id}", edit_all)
+            except ApiError as exc:
+                self._error("sửa container", customer_id, exc)
                 return
 
     def _auto_trips(self, runner, customer_id: int) -> None:

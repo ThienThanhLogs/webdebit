@@ -62,15 +62,23 @@ tiền nào). Tổng chi phí sáu lượt đo khoảng 0,89 USD.
 
 ## Mở cho mọi người trên web
 
-Người dùng chốt trong chat chiều 4/12/2026 ("mở cho mọi người trên web", [`HOI-WEB-01`](../decisions/hoi-web-01.md) mục 6).
-Web lúc đó có 5 login được vào: 2 quản lý, 3 người dùng (đếm từ danh sách cố định và file của trang Người dùng, không ghi login).
+**ĐÃ TRIỂN KHAI trên `hao` 4/12/2026, 13:44 giờ VN; ĐÃ KIỂM CHỨNG** (bằng chứng ở bước 3). Người dùng chốt trong chat chiều
+4/12/2026 ("mở cho mọi người trên web", [`HOI-WEB-01`](../decisions/hoi-web-01.md) mục 6). Web lúc đó có 5 login được vào:
+2 quản lý, 3 người dùng (đếm từ danh sách cố định và file của trang Người dùng, không ghi login).
 
-1. Mã nhận dòng `{"login": "*"}` ở mục `web` (PR mở cho mọi người); chờ `Deploy hao` xanh. Bộ não tự chạy lại khi `current` đổi.
-2. Sau khi bộ não chạy mã mới mới sửa file, vì mã cũ coi `"*"` là login sai và dừng bộ não: thêm dòng `{"login": "*"}` vào
-   `/etc/webdebit-zalo-bot/zalo-bot.json`, giữ dòng admin cũ (bộ câu mẫu cần một admin có login thật); quyền file giữ 0640
-   root:v7zalobot; `--check` rồi `systemctl restart v7-zalo-bot`.
-3. Kiểm: ping socket web bằng một login người dùng và một login quản lý (lấy từ danh sách của web, không ghi ra) đều `bat: true`;
-   login ngoài danh sách web không tới được bộ não vì API trả 403 trước.
+1. Mã nhận dòng `{"login": "*"}` ở mục `web`: [#812](https://github.com/ThienThanhLogs/webdebit/pull/812), `Deploy hao` xanh.
+   Bộ não tự chạy lại khi `current` đổi (13:44:24), trước khi sửa file.
+2. Sau khi bộ não chạy mã mới mới sửa file, vì mã cũ coi `"*"` là login sai và dừng bộ não: chép bản cũ ra
+   `zalo-bot.json.bak-<giờ>` cạnh file, thêm dòng `{"login": "*"}` vào `/etc/webdebit-zalo-bot/zalo-bot.json`, giữ dòng admin cũ
+   (bộ câu mẫu cần một admin có login thật); quyền file giữ 0640 root:v7zalobot; `--check` rồi `systemctl restart v7-zalo-bot`.
+3. Kiểm:
+   - `--check`: "mọi login web cho vào (1 login có dòng riêng) hỏi trên web; trả lời bật; model claude-sonnet-5-5".
+   - Ping socket web bằng một login quản lý và một login người dùng (lấy từ danh sách của web, không ghi ra): cả hai `bat: true`.
+     Login ngoài danh sách web không tới được bộ não vì API trả 403 trước.
+   - Trình duyệt headless trên PC (danh tính của người dùng): `GET /api/v7/hoi` `bat: true`; ba câu mẫu đúng bản mới; bấm câu
+     "Bao nhiêu khách đang quá hạn?" có trả lời sau 4 giây, 1 ghi chú nguồn, nút Mở trang `/dashboard-v7.html`; 0 lỗi trang.
+     Nhật ký bộ não: kênh `web`, `answered`, công cụ `tong_quan`, không có lỗi kiểm số, khoảng 0,02 USD.
+   - Chưa thử bằng phiên của người vai trò người dùng (Claude chỉ có danh tính của người dùng); quyền theo vai trò có test.
 
 ## Rollback
 
