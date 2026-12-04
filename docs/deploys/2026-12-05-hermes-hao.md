@@ -34,6 +34,8 @@
 - Webhook của Hermes khởi động nhưng tuyến `progression-github` (plugin của người dùng) báo lỗi cấu hình `deliver_only`; trong container không có gì từ ngoài gọi tới webhook này.
 - Sau khi PR #835 lên (`0ad56c6`), khởi động lại container `hermes`: Telegram nối lại (`polling confirmed healthy`), công cụ sổ chạy từ bản `0ad56c6`. Unit công cụ trên `hao` đã bỏ `RuntimeMaxSec` (bản cũ trong thư mục backup).
 - Unit công cụ ban đầu có `RuntimeMaxSec=3600`. Hermes chỉ hồi hạn mức nối lại MCP sau một lượt gọi thành công, nên tiến trình chết lúc ngồi không nhiều lần có thể làm Hermes bỏ hẳn công cụ sổ. PR theo sau bỏ `RuntimeMaxSec`; công cụ tự thoát ngay sau lượt trả lời đầu tiên kể từ khi `current` đổi.
+- Test 7 câu bằng CLI trong container (`--source tool`, không lẫn vào danh sách phiên của người dùng): tổng nợ, số khách nợ, khách nợ nhiều nhất, nợ một khách, tra container theo số đủ và theo đuôi, nợ quá hạn đều khớp số gọi thẳng công cụ qua socket. Bảo ghi phiếu thu: Hermes hỏi chọn sổ rồi báo kết nối sổ chỉ đọc; không có lượt bị cổng ra chặn, API không nhận lệnh ghi nào.
+- Container chạy giờ UTC: lệnh `date` của Hermes ra ngày hôm trước theo giờ VN, và việc hẹn giờ của Hermes (cấu hình không khai `timezone`, nên theo giờ máy) sẽ lệch 7 tiếng. Thêm `TZ: Asia/Ho_Chi_Minh` vào compose (image có dữ liệu múi giờ).
 
 ## Rollback
 

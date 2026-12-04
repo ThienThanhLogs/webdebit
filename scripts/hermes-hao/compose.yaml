@@ -47,6 +47,9 @@ services:
       HERMES_HOME: /opt/data
       HOME: /opt/data/home
       PYTHONUTF8: "1"
+      # Giờ VN như khi Hermes chạy trên PC: "hôm nay", lệnh `date` và việc hẹn giờ (cron) theo giờ máy khi cấu hình không khai
+      # `timezone`; để mặc định thì container chạy UTC, lệch 7 tiếng.
+      TZ: Asia/Ho_Chi_Minh
       HTTPS_PROXY: http://egress:3128
       HTTP_PROXY: http://egress:3128
       https_proxy: http://egress:3128
