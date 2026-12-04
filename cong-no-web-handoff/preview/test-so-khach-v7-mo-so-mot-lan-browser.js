@@ -40,7 +40,8 @@ function withAuxData(world) {
 async function auxShown(page) {
   assert.equal(await page.locator('.price-diff').count(), 1, 'thiếu nhãn lệch bảng giá');
   assert.equal(await page.locator('.image-clip[data-pid="PH-001"]:not(.none)').count(), 1, 'thiếu ảnh chứng từ của phiếu');
-  assert.equal(await page.locator('.ledger-head th:text-is("Neo")').count(), 1, 'thiếu cột phụ phí riêng');
+  // COT-PHU-PHI-02: tên cột phí là nút mở menu cột, nên tìm chữ ở nút.
+  assert.equal(await page.locator('.ledger-head th.fee-h .fee-col-menu:text-is("Neo")').count(), 1, 'thiếu cột phụ phí riêng');
 }
 
 test('Ảnh, trạng thái giá, danh mục phí đọc song song với sổ: về trước sổ thì #app dựng đúng một lần, đã đủ dữ liệu', async () => withPage(async ({ page }) => {

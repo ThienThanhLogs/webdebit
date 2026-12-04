@@ -74,7 +74,8 @@ DECLARE
       'rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb)',
       'add_fee_type(text,text,text)', 'rename_fee_type(text,bigint,text)',
       'set_fee_type_kind(text,bigint,text)', 'set_fee_type_active(text,bigint,boolean)',
-      'set_book_fee_columns(bigint,bigint,text,jsonb)', 'set_customer_vat(bigint,bigint,text,date,text,boolean)', 'preview_customer_vat(bigint,date,text)', 'get_fee_types()',
+      'set_fee_columns(text,jsonb,jsonb)', 'get_fee_type_overview()',  -- COT-PHU-PHI-02
+      'set_customer_vat(bigint,bigint,text,date,text,boolean)', 'preview_customer_vat(bigint,date,text)', 'get_fee_types()',
       'attach_receipt_image(bigint,bigint,text,text,text,bytea)', 'remove_receipt_image(bigint,bigint,text,bigint,text)',
       'list_receipt_images(bigint)', 'get_receipt_image(bigint,bigint)', 'find_receipt_image(text)',
       'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',
@@ -90,6 +91,7 @@ DECLARE
     actual text[];
     expected_reader text[] := ARRAY['get_ledger(bigint)', 'list_offset_sources(bigint)', 'list_customers()',
       'get_dashboard()', 'get_dashboard_debt()', 'get_read_stamp()', 'get_ledger_stamp(bigint)', 'get_receivables_matrix(integer)', 'get_receivables_detail(bigint,date)', 'get_fee_types()',
+      'get_fee_type_overview()',  -- COT-PHU-PHI-02
       'list_receipt_images(bigint)', 'get_receipt_image(bigint,bigint)', 'find_receipt_image(text)',
       'get_price_table(bigint)', 'get_price_status(bigint)', 'get_reminders()', 'get_receipt_book(date)', 'get_trip_month(date)', 'find_container(text)', 'get_month_customers(date)', 'get_zalo_links()', 'get_marks(bigint,text)',
       'get_cash_reviews(jsonb)'];

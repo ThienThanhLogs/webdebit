@@ -72,10 +72,3 @@ def writable(plans: list[dict]) -> list[dict]:
 
 def write_lines(item: dict) -> list[dict]:
     return [{k: x[k] for k in ("fee_type_id", "amount_vnd", "note")} for x in item["info"]["after"]]
-
-
-def added_columns(ledger: dict, type_ids: set[int]) -> list[int] | None:
-    """Cột riêng sau khi tách: thêm cột cho loại vừa ghi mà sổ chưa có cột, không đổi cột đang có. None khi không đổi."""
-    current = [c["fee_type_id"] for c in sorted(ledger.get("fee_columns") or [], key=lambda c: c.get("position") or 0)]
-    columns = current + sorted(type_id for type_id in type_ids if type_id not in current)
-    return None if columns == current else columns

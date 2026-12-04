@@ -53,7 +53,7 @@ class FeeApiTest(unittest.TestCase):
             ("/api/v7/trips/fees/set", "set_trip_fee_type", self.common | {"target": {"trip_id": 1}, "fee_type_id": 1, "amount_vnd": None}),
             ("/api/v7/trips/fees/replace", "replace_trip_fee", self.common | {"fee_line_id": 1, "fee_type_id": 1, "amount_vnd": "-5"}),
             ("/api/v7/trips/fees/void", "void_trip_fee", self.common | {"fee_line_id": 1}),
-            ("/api/v7/books/fee-columns", "set_book_fee_columns", self.common | {"fee_type_ids": [3, 1]}),
+            ("/api/v7/fee-columns", "set_fee_columns", {"idempotency_key": "cols", "expected_fee_type_ids": [1], "fee_type_ids": [3, 1]}),
             ("/api/v7/fee-types", "add_fee_type", {"idempotency_key": "catalog", "name": "FAKE", "kind": "service"}),
             ("/api/v7/fee-types/update", "rename_fee_type", {"command": "rename_fee_type", "idempotency_key": "catalog", "fee_type_id": 1, "name": "FAKE RENAMED"}),
             ("/api/v7/fee-types/update", "set_fee_type_kind", {"command": "set_fee_type_kind", "idempotency_key": "catalog", "fee_type_id": 1, "kind": "pass_through"}),
@@ -67,9 +67,14 @@ class FeeApiTest(unittest.TestCase):
                 self.assertIn(f"SELECT sokhach.{function}(", api.SQL[name])
                 self.assertNotIn("actor", api.SQL[name])
         self.assertEqual(self.request("/api/v7/fee-types", {}, "GET")[0], "get_fee_types")
+        self.assertEqual(self.request("/api/v7/admin/fee-types", {}, "GET")[0], "get_fee_type_overview")
         self.assertIn("(j->'targets')::jsonb", api.SQL["add_trip_fees"])
         self.assertIn("(j->'target')::jsonb", api.SQL["set_trip_fee_type"])
-        self.assertIn("(j->'fee_type_ids')::jsonb", api.SQL["set_book_fee_columns"])
+        # COT-PHU-PHI-02: lệnh bộ cột chung không theo sổ, không mang customer_id/expected_version.
+        self.assertIn("sokhach.set_fee_columns(j->>'idempotency_key', (j->'expected_fee_type_ids')::jsonb, (j->'fee_type_ids')::jsonb)",
+                      api.SQL["set_fee_columns"])
+        self.assertNotIn("set_book_fee_columns", api.SQL)
+        self.assertNotIn("/api/v7/books/fee-columns", api.ROUTES)
 
     def test_fee_boundaries(self):
         path = "/api/v7/trips/fees/add"
@@ -86,8 +91,18 @@ class FeeApiTest(unittest.TestCase):
         for command in ([], None, "drop_table"):
             with self.assertRaises(api.ApiError):
                 api.validate("/api/v7/fee-types/update", json.dumps({"command": command}).encode())
-        # COT-PHU-PHI-01: không giới hạn số cột riêng của sổ.
-        api.validate("/api/v7/books/fee-columns", json.dumps(self.common | {"fee_type_ids": list(range(1, 11))}).encode())
+        # COT-PHU-PHI-02: bộ cột chung không giới hạn số cột, được rỗng; hai bộ phải là mã dương không trùng, không kèm sổ.
+        columns = {"idempotency_key": "cols", "expected_fee_type_ids": [], "fee_type_ids": list(range(1, 11))}
+        self.assertEqual(api.validate("/api/v7/fee-columns", json.dumps(columns).encode())[0], "set_fee_columns")
+        api.validate("/api/v7/fee-columns", json.dumps(columns | {"fee_type_ids": [], "expected_fee_type_ids": [4]}).encode())
+        for change in ({"fee_type_ids": [1, 1]}, {"expected_fee_type_ids": [2, 2]}, {"fee_type_ids": [0]}, {"fee_type_ids": ["1"]},
+                       {"fee_type_ids": [True]}, {"expected_fee_type_ids": None}, {"fee_type_ids": {"1": 1}},
+                       {"customer_id": 1}, {"expected_version": 1}, {"idempotency_key": ""}):
+            with self.subTest(columns=change), self.assertRaises(api.ApiError):
+                api.validate("/api/v7/fee-columns", json.dumps(columns | change).encode())
+        for missing in ("expected_fee_type_ids", "fee_type_ids", "idempotency_key"):
+            with self.subTest(missing=missing), self.assertRaises(api.ApiError):
+                api.validate("/api/v7/fee-columns", json.dumps({k: v for k, v in columns.items() if k != missing}).encode())
 
     def test_book_vat_route(self):
         # VAT-SO-01/02: tháng, cơ sở và xác nhận đi thẳng vào set_customer_vat theo thứ tự; giá trị lạ bị chặn trước SQL.
@@ -924,7 +939,8 @@ class LedgerApiTest(unittest.TestCase):
                 return response.status, response.getheader("Content-Type"), response.getheader("ETag"), data
             try:
                 for path in ("/may-chay.html", "/viec-can-lam.html", "/doi-xe.html", "/thong-tin-cty.html",
-                             "/nhat-ky-cong-viec.html", "/theo-doi-viec.html", "/doi-no.html", "/sheet-trip-queue.html", "/thu-chi.html"):
+                             "/nhat-ky-cong-viec.html", "/theo-doi-viec.html", "/doi-no.html", "/sheet-trip-queue.html", "/thu-chi.html",
+                             "/loai-phu-phi.html"):
                     with self.subTest(path=path):
                         status, kind, _, data = request("staff@example.test", path)
                         self.assertEqual((status, kind), (403, "text/html; charset=utf-8"))
@@ -934,7 +950,9 @@ class LedgerApiTest(unittest.TestCase):
                 for path in ("/api/v7/nhat-ky", "/api/v7/admin/viec", "/api/v7/machine", "/api/v7/machine/booking", "/api/v7/doixe/xe",
                              "/api/v7/doixe/bang-ke.xlsx?thang=2026-10",
                              # QUYEN-01 sửa đổi 30/11/2026: Thu chi chỉ quản lý, cả hai đường đọc.
-                             "/api/v7/cash-chat", "/api/v7/cash-chat/targets", "/api/v7/cash-chat/review"):
+                             "/api/v7/cash-chat", "/api/v7/cash-chat/targets", "/api/v7/cash-chat/review",
+                             # COT-PHU-PHI-02: trang Loại phụ phí đọc danh mục kèm lịch sử, chỉ quản lý.
+                             "/api/v7/admin/fee-types"):
                     with self.subTest(path=path):
                         status, _, _, data = request("staff@example.test", path)
                         self.assertEqual((status, json.loads(data)["error"]), (403, "ADMIN_ONLY"))

@@ -151,7 +151,7 @@ test('Hồ sơ (HO-SO-01): đầu hồ sơ, hai cột đúng thứ tự mục; h
   assert.deepEqual(rows, [['now', 'TIEN GIANG', 'CẢNG B', '60.000.000', '–', '10/10/2026 – 30/11/2026'], ['now', 'LONG AN', 'CẢNG B', '58.000.000', '66.000.000', '10/10/2026 – 30/11/2026'],
     ['next', 'TIEN GIANG', 'CẢNG B', '62.000.000', '–', 'giá mới từ 01/12/2026'], ['next', 'LONG AN', 'CẢNG B', '60.000.000', '68.000.000', 'giá mới từ 01/12/2026']]);
   assert.equal(await pane.locator('.hs-hint').innerText(), 'Đơn vị: đồng/chuyến. Giá TT áp cho shipper SHIP TT; shipper khác lấy giá khách.');
-  assert.equal(await pane.locator('.hs-fees').innerText(), 'Phụ phí riêng trên sổ: Neo, Điện');
+  assert.equal(await pane.locator('.hs-fees').innerText(), 'Cột phụ phí (chung mọi sổ): Neo, Điện');
   assert.equal(await pane.locator('.image-clip').count(), 0, 'ảnh chứng từ xem ở phiếu thu thẻ Sổ');
   assert.deepEqual(await layout(page, '#the-ho-so'), { overflow: 0, small: [], named: [], font: '15px' });
   const geometry = await page.evaluate(() => {
@@ -174,13 +174,15 @@ test('Hồ sơ (HO-SO-01): đầu hồ sơ, hai cột đúng thứ tự mục; h
   assert.deepEqual(now.map(([place, destination, khach, tt]) => [place, destination, digits(khach), digits(tt)]),
     rows.filter(([kind]) => kind === 'now').map(([, place, destination, khach, tt]) => [place, destination, digits(khach), digits(tt)]));
   await page.locator('.price-table-dialog .price-table-close').click();
-  // Cài đặt phụ phí mở khung có sẵn ở thẻ Sổ; cột phụ phí riêng là các cột ở tiêu đề sổ, trừ Khác.
+  // Thêm cột phụ phí: sang thẻ Sổ, mở danh sách "+ Cột phí" (COT-PHU-PHI-02); cột phụ phí là các cột ở tiêu đề sổ, trừ Khác.
   const heads = await page.locator('.ledger-head th.fee-h').allInnerTexts();
   assert.deepEqual(heads.filter(head => head !== 'Khác'), ['Neo', 'Điện']);
   await page.locator('#tab-ho-so').click();
   await pane.locator('[data-go="mo:phu-phi"]').click();
   assert.deepEqual((await state(page))[0], 'so');
-  await page.locator('.fee-settings:not([hidden])').waitFor();
+  await page.locator('.fee-col-pop.is-add[role="menu"]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.fee-col-pop').waitFor({ state: 'detached' });
   await settled(page);
   assert.deepEqual(world.requests, [], 'xem hồ sơ không gửi lệnh ghi');
 }, profiled));
@@ -193,7 +195,7 @@ test('Hồ sơ: nơi đi chưa có giá và giá hết hạn ghi cam ở đúng 
   assert.deepEqual(rows, [['warn', 'TIEN GIANG', 'CẢNG B', '57.000.000', '–', 'hết hạn 09/10/2026 · chưa có giá mới'],
     ['warn', 'LONG AN', 'CẢNG B', '55.000.000', '70.000.000', 'hết hạn 09/10/2026 · chưa có giá mới'], ['warn', 'BEN LUC', '–', '–', '–', 'chưa có giá']]);
   assert.equal(await pane.locator('.hs-prices tr.warn td:last-child').first().evaluate(cell => getComputedStyle(cell).color), 'rgb(154, 91, 0)');
-  assert.equal(await pane.locator('.hs-fees').innerText(), 'Phụ phí riêng trên sổ: chưa chọn, mọi phụ phí vào cột Khác');
+  assert.equal(await pane.locator('.hs-fees').innerText(), 'Cột phụ phí (chung mọi sổ): chưa có, mọi phụ phí vào cột Khác');
   assert.deepEqual(await pane.locator('.hs-side h3').allInnerTexts(), ['Người liên hệ', 'Nhóm trao đổi', 'Ghi chú khi làm việc', 'Tài liệu']);
   assert.equal(await pane.locator('.hs-person').innerText().then(value => value.replace(/\s+/g, ' ').trim()), 'Z Nhóm giả Hàng bộ Zalo · tin cuối 12/11/2026 Mở nhóm');
   assert.equal(await pane.locator('.hs-person a').getAttribute('href'), `/zalo-chat.html?c=${CHAT}`);

@@ -65,10 +65,6 @@ class Runner:
             return {"customer_id": 7, "version": self.version, "today_month": "2026-10-01", "month_locks": locks,
                     "trips": self.trips, "legacy_rows": [],
                     "fee_columns": [{"fee_type_id": t, "position": i + 1} for i, t in enumerate(self.columns)]}
-        if command == "set_book_fee_columns":
-            self.columns = list(payload["fee_type_ids"])
-            self.version += 1
-            return {"version": self.version}
         if command in ("rewrite_trip_fees", "set_month_lock"):
             self.version += 1
             return {"version": self.version}
@@ -118,7 +114,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(got, [(4, 2000000), (6, 4000000), (7, 3365691), (10, 3500000)])
         self.assertEqual(sum(v for _, v in got), 12865691)
 
-    def test_new_types_split_and_get_own_columns(self):
+    def test_new_types_split_and_columns_stay(self):
         header = {**HEADER, "F": "过磅", "G": "LOCAL CHARGE\n本地费用", "H": "卫生证"}
         row = trip_row(2, "FAKEU0000002", "09/10/2026", 103907280, F=5000000, G="8907280", H=5000000)
         sheet = [("KHACH A", [(1, {"A": "THÁNG 10/2026"}), (2, header), (3, row)])]
@@ -128,8 +124,9 @@ class Plan(unittest.TestCase):
         payload = next(p for c, p in runner.calls if c == "rewrite_trip_fees")
         got = sorted((x["fee_type_id"], int(x["amount_vnd"])) for x in payload["lines"])
         self.assertEqual(got, [(10, 5000000), (11, 5000000), (12, 8907280)])
-        self.assertEqual(runner.columns, [10, 11, 12])   # cột đang có giữ nguyên thứ tự, loại mới thêm sau
-        self.assertEqual(result["columns"], 1)
+        # COT-PHU-PHI-02 (7): công cụ không đổi bộ cột chung; loại mới nằm ở cột Khác tới khi người bấm + Cột phí.
+        self.assertFalse([c for c, _ in runner.calls if "column" in c])
+        self.assertNotIn("columns", result)
 
     def test_count_only_writes_nothing(self):
         web = [trip(11, "FAKEU0000002", "2026-10-03", [fee_line(50, 1, 12865691)])]
@@ -160,7 +157,7 @@ class Plan(unittest.TestCase):
         got = sorted((x["fee_type_id"], int(x["amount_vnd"])) for x in payload["lines"])
         self.assertEqual(got, [(2, -1500000), (4, 2000000)])
         self.assertEqual(sum(v for _, v in got), 500000)
-        self.assertEqual(runner.columns, [10, 4])   # Neo thêm cột; Giảm trừ là loại hệ thống, không có cột riêng
+        self.assertFalse([c for c, _ in runner.calls if "column" in c])   # COT-PHU-PHI-02 (7)
 
     def test_negative_cell_in_named_column_is_still_giam_tru(self):
         row = trip_row(2, "FAKEU0000002", "03/10/2026", 87000000, H=-1000000, I=3000000)

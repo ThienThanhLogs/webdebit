@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import v7_api_sheet  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 import v7_ps_snapshot as reader  # noqa: E402
-from v7_ps_queue import auto_ps, best_columns, load_ps_snapshot, project_ps  # noqa: E402
+from v7_ps_queue import auto_ps, load_ps_snapshot, project_ps  # noqa: E402
 
 HEADER = ["Khóa", "Số cont", "Ngày đóng", "Tháng bill", "Chủ hàng", "Mặt hàng", "Kho", "Cảng đến", "Hãng tàu",
           "Booking", "Tab nguồn", "Dòng nguồn", "Giá+phí ghi trên booking", "Giá WeChat", "PS: số dòng khớp",
@@ -378,33 +378,6 @@ class QueueTest(unittest.TestCase):
         result = project_ps(snapshot, ledger([trip(lines=[line(91, 1, 500000)])]), CUSTOMERS, types)
         self.assertEqual([(r["status"], r["message"]) for r in result["review"]],
                          [("FEE_TYPE_MISSING", "Danh mục chưa có loại Điện")])
-
-
-class BestColumnsTest(unittest.TestCase):
-    def columns(self, current, lines, rows_key="trips"):
-        rows = [{"fee_lines": [line(i, t, a) for i, (t, a) in enumerate(lines)], "kind": "trip"}]
-        book = {"fee_columns": [{"fee_type_id": c, "position": i + 1} for i, c in enumerate(current)], rows_key: rows}
-        return best_columns(book, TYPES)
-
-    def test_appends_missing_top_types_and_never_replaces(self):
-        # COT-PHU-PHI-01: không giới hạn cột, nên cột đang có giữ nguyên chỗ, loại nhiều tiền chưa có cột thêm vào cuối.
-        self.assertEqual(self.columns([4, 6, 5], [(4, 1500000), (10, 3000000)]), [4, 6, 5, 10])
-        self.assertEqual(self.columns([4, 6, 5], [(10, 3000000), (8, 2000000), (4, 1)]), [4, 6, 5, 10, 8])
-
-    def test_appends_when_there_is_room_and_ignores_system_types(self):
-        self.assertEqual(self.columns([], [(10, 10000000), (4, 3500000), (3, 99000000)]), [10, 4])
-        self.assertIsNone(self.columns([], [(3, 99000000), (1, 5)]))
-
-    def test_keeps_columns_in_the_top_and_order(self):
-        self.assertIsNone(self.columns([6, 4], [(4, 1000), (6, 500)]))
-        self.assertIsNone(self.columns([4, 6, 5], [(4, 1000)]))
-        self.assertEqual(self.columns([4, 6, 5], [(4, 5), (6, 6), (5, 7), (10, 8)]), [4, 6, 5, 10])
-        self.assertEqual(self.columns([4], [(10, 5)], rows_key="legacy_rows"), [4, 10])
-
-    def test_deleted_and_rejected_rows_do_not_count(self):
-        book = {"fee_columns": [], "trips": [{"status": "rejected", "fee_lines": [line(1, 4, 5)]}, {"deleted": True, "fee_lines": [line(2, 5, 5)]}],
-                "legacy_rows": [{"kind": "trip", "current": {"deleted": True}, "fee_lines": [line(3, 6, 5)]}]}
-        self.assertIsNone(best_columns(book, TYPES))
 
 
 class Runner:

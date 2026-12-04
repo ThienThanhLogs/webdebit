@@ -78,12 +78,15 @@ test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; đầu 
   assert.equal(await head.locator('.customer-switch').count(), 1);
   assert.equal(await head.locator('.page-more > summary').isVisible(), true);
   assert.match(await page.locator('.trip-tools #refresh-data').getAttribute('aria-label'), /Làm mới từ Sheet/);
-  // SO-GON-06 sửa đổi 4/12/2026: Phụ phí, Bảng giá, VAT là nút hình trên thanh chuyến, luôn thấy, đứng trước Làm mới, ổ khóa
+  // SO-GON-06 sửa đổi 4/12/2026: Bảng giá, VAT là nút hình trên thanh chuyến, luôn thấy, đứng trước Làm mới, ổ khóa
   // tháng và Debit note, cách bằng vạch mờ; không còn menu "Cài đặt ▾". "Hiện/Ẩn con trỏ" nằm thẳng trong menu ⋯.
+  // COT-PHU-PHI-02: không còn nút Cài đặt phụ phí; cột phí đổi ở tên cột và nút "+ Cột phí" cạnh tên bảng chuyến.
   const order = await page.locator('.trip-tools > :is(button, .tools-sep)')
     .evaluateAll(nodes => nodes.map(node => node.classList[0] ?? node.id));
-  assert.deepEqual(order.slice(0, 6), ['fee-settings-open', 'price-table-open', 'vat-settings-open', 'tools-sep', 'refresh-data', 'month-lock']);
-  for (const name of ['Cài đặt phụ phí', 'Bảng giá']) {
+  assert.deepEqual(order.slice(0, 5), ['price-table-open', 'vat-settings-open', 'tools-sep', 'refresh-data', 'month-lock']);
+  assert.equal(await page.locator('.fee-settings-open').count(), 0);
+  assert.equal(await page.locator('.trip-toolbar > .fee-col-add').isVisible(), true);
+  for (const name of ['Bảng giá']) {
     const button = page.locator('.trip-tools').getByRole('button', { name, exact: true });
     assert.equal(await button.isVisible(), true, name);
     assert.equal(await button.getAttribute('title'), name);
