@@ -10,7 +10,7 @@ Người dùng chốt: **booking sửa số container của một chuyến máy 
 2. **Máy sửa.** Khi `WEBDEBIT_AUTO_SHEET` có `trips`, máy sửa ô container của chuyến cũ bằng đúng lệnh sửa ô của người (`edit_trip_info`), Lịch sử ghi "Máy (theo Sheet)" và container trước → sau. Tháng mở sửa thẳng; tháng khóa từ 10/2026 thì máy mở, sửa, khóa lại như [`MAY-KHOA-01`](may-khoa-01.md); tháng khóa cũ hơn để người. Việc này chạy trước bước đưa chuyến mới vào sổ của cùng lượt. Container mới trùng một chuyến khác thì chuyến vào CHỜ KIỂM như mọi lần sửa container.
 3. **Trong lúc chờ máy** (hoặc khi cờ `trips` tắt), dòng là "cần xem" với lý do "Booking sửa số container của chuyến này"; chuyến cũ không còn bị báo "Sheet không còn dòng này".
 
-Không đổi: tiền, giá, phụ phí, booking và ngày của chuyến (ngày lệch thì lượt sau là lệch ngày như cũ); luật ghép chuyến theo container; chuyến người gõ tay; chuyến bộ (CONT_BO); chuyến bị báo "Sheet không còn dòng này" mà không có dòng booking ghép được vẫn chỉ báo, máy không tự xóa. Không đổi DB, quyền, loại lệnh ghi.
+Không đổi: tiền, giá, phụ phí, booking và ngày của chuyến (ngày lệch thì lượt sau là lệch ngày như cũ); luật ghép chuyến theo container; chuyến người gõ tay; chuyến bộ (CONT_BO); chuyến bị báo "Sheet không còn dòng này" mà không có dòng booking ghép được vẫn chỉ báo, máy không tự xóa (**sửa cùng ngày:** máy tự xóa sau một giờ theo [`MAY-XOA-CHUYEN-01`](may-xoa-chuyen-01.md)). Không đổi DB, quyền, loại lệnh ghi.
 
 ## Thay thế
 
