@@ -342,7 +342,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.check:
         brain_mode = f"model {cfg.model}, mức {cfg.effort}, trần {cfg.cap_usd} USD/ngày" if cfg.model else "câu cố định"
-        print(f"zalo-bot: {len(users)} người trong danh sách, {len(web_users)} login hỏi trên web; "
+        named = len(web_users) - (config.EVERYONE in web_users)
+        askers = f"mọi login web cho vào ({named} login có dòng riêng)" if config.EVERYONE in web_users else f"{named} login"
+        print(f"zalo-bot: {len(users)} người trong danh sách, {askers} hỏi trên web; "
               f"trả lời {'bật' if cfg.enabled else 'tắt'}; {brain_mode}")
         return 0
     if os.name != "posix":

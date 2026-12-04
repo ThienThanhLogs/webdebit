@@ -60,7 +60,21 @@ tiền nào). Tổng chi phí sáu lượt đo khoảng 0,89 USD.
   cấu trúc, không chép chữ trả lời (có số thật).
 - Nhật ký bộ não của câu đó: kênh `web`, `answered`, công cụ `tong_quan`, không có lỗi kiểm số, khoảng 0,01 USD.
 
+## Mở cho mọi người trên web
+
+Người dùng chốt trong chat chiều 4/12/2026 ("mở cho mọi người trên web", [`HOI-WEB-01`](../decisions/hoi-web-01.md) mục 6).
+Web lúc đó có 5 login được vào: 2 quản lý, 3 người dùng (đếm từ danh sách cố định và file của trang Người dùng, không ghi login).
+
+1. Mã nhận dòng `{"login": "*"}` ở mục `web` (PR mở cho mọi người); chờ `Deploy hao` xanh. Bộ não tự chạy lại khi `current` đổi.
+2. Sau khi bộ não chạy mã mới mới sửa file, vì mã cũ coi `"*"` là login sai và dừng bộ não: thêm dòng `{"login": "*"}` vào
+   `/etc/webdebit-zalo-bot/zalo-bot.json`, giữ dòng admin cũ (bộ câu mẫu cần một admin có login thật); quyền file giữ 0640
+   root:v7zalobot; `--check` rồi `systemctl restart v7-zalo-bot`.
+3. Kiểm: ping socket web bằng một login người dùng và một login quản lý (lấy từ danh sách của web, không ghi ra) đều `bat: true`;
+   login ngoài danh sách web không tới được bộ não vì API trả 403 trước.
+
 ## Rollback
+
+Thôi mở cho mọi người: xóa dòng `{"login": "*"}` khỏi file danh sách, `systemctl restart v7-zalo-bot`.
 
 `systemctl disable --now v7-zalo-bot`; xóa `/etc/systemd/system/v7-zalo-bot.service*`, hai drop-in API `zalo-bot-peer.conf`,
 `hoi-web.conf`, `/etc/tmpfiles.d/v7-zalo-*.conf`; `daemon-reload`, restart `v7-ledger-api`. Trang tự thôi vẽ nút (API trả
@@ -70,6 +84,6 @@ tiền nào). Tổng chi phí sáu lượt đo khoảng 0,89 USD.
 
 - Người dùng tự hỏi vài câu trên web và xác nhận (tiêu chí cuối của [spec](../../specs/hoi-web.md#tiêu-chí-nghiệm-thu)).
 - ĐỀ XUẤT, chưa làm: bộ chấm ca `thang_sai` nhận số có nguồn khi câu trả lời nói rõ tháng không có.
-- Mở ô chat cho người khác ngoài người dùng, ngân sách riêng cho kênh web ([`HOI-WEB-01`](../decisions/hoi-web-01.md)).
+- Hạn mức riêng từng người khi đã mở cho mọi người (đang chung 3 USD/ngày) ([`HOI-WEB-01`](../decisions/hoi-web-01.md)).
 - Khóa riêng cho bot có trần chi tiêu ở Anthropic (đang dùng chung khóa của nút "Giải thích với AI").
 - Kênh Zalo: P0 (nick phụ), cài `v7-zalo-kenh` theo runbook.

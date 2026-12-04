@@ -2739,7 +2739,7 @@ Drop-in `/etc/systemd/system/v7-ledger-api.service.d/hoi-web.conf` (API nối đ
 SupplementaryGroups=v7zaloweb
 ```
 
-Người hỏi trên web: mọi login ở mục `users` của `/etc/webdebit-zalo-bot/zalo-bot.json`, cộng mục `web` cho người chỉ hỏi trên web: `{"users": [], "web": [{"login": "<login Tailscale>", "role": "admin" | "user"}]}`. Sửa file thì `systemctl restart v7-zalo-bot`; API giữ trạng thái "được hỏi" 60 giây.
+Người hỏi trên web: mọi login ở mục `users` của `/etc/webdebit-zalo-bot/zalo-bot.json`, cộng mục `web` cho người chỉ hỏi trên web: `{"users": [], "web": [{"login": "<login Tailscale>", "role": "admin" | "user"}]}`. Dòng `{"login": "*"}` ở mục `web` mở cho mọi login web cho vào ([`HOI-WEB-01`](decisions/hoi-web-01.md) mục 6, đang dùng trên `hao` từ 4/12/2026); giữ thêm dòng riêng của một admin để bộ câu mẫu có login tra API. Sửa file thì `systemctl restart v7-zalo-bot`; API giữ trạng thái "được hỏi" 60 giây.
 
 ```bash
 systemctl daemon-reload
@@ -2748,7 +2748,7 @@ sudo -u v7zalobot /opt/webdebit-zalo-bot/venv/bin/python /srv/v7/auto-releases/c
 ls -l /run/v7-zalo-web/        # web.sock: srw-rw---- v7zalobot v7zaloweb
 ```
 
-`--check` in số login hỏi trên web. Journal bộ não có dòng "chưa có thư mục socket kênh web" nghĩa là thiếu bước tmpfiles. Kiểm trên trình duyệt bằng login trong danh sách: góc phải dưới có nút "Hỏi đáp"; login khác không thấy nút.
+`--check` in số login hỏi trên web (có dòng `"*"` thì in "mọi login web cho vào"). Journal bộ não có dòng "chưa có thư mục socket kênh web" nghĩa là thiếu bước tmpfiles. Kiểm trên trình duyệt bằng login trong danh sách: góc phải dưới có nút "Hỏi đáp"; login khác không thấy nút.
 
 **Hoàn tác:** xóa hai drop-in và `/etc/tmpfiles.d/v7-zalo-web.conf`, `daemon-reload`, restart `v7-zalo-bot` và `v7-ledger-api`; bộ não thôi mở kênh web, trang không vẽ nút.
 

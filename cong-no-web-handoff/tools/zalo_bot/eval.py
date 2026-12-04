@@ -242,9 +242,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"zalo-bot-eval: cấu hình sai ({error})", file=sys.stderr)
         return 2
     chosen = args.model or cfg.model
-    admin = next((user for user in users.values() if user.role == "admin"), None)
+    # Dòng "*" không phải một người: bộ đo tra API bằng login thật của một admin có dòng riêng.
+    admin = next((user for user in users.values() if user.role == "admin" and user.login != config.EVERYONE), None)
     if not chosen or admin is None:
-        print("zalo-bot-eval: cần model (--model hoặc WEBDEBIT_ZALO_BOT_MODEL) và một người quyền admin trong danh sách (mục users hoặc web)", file=sys.stderr)
+        print("zalo-bot-eval: cần model (--model hoặc WEBDEBIT_ZALO_BOT_MODEL) và một người quyền admin có dòng riêng trong danh sách "
+              "(mục users hoặc web)", file=sys.stderr)
         return 2
     api = WebApi(cfg.api_base)
     cases, skipped = build(tools.Context(api, admin, docs_root=cfg.docs_root), args.limit)
