@@ -2,8 +2,9 @@
 
 Lập 4/12/2026 (Claude) cho mục E2 của [checklist chuyển hẳn](chuyen-han-checklist.md) và việc P6 của [PLAN](../PLAN.md).
 **ĐÃ CHỐT** bốn điểm ở cuối trang ([`GHI-TAM-01`](decisions/ghi-tam-01.md), người dùng chốt 4/12/2026); các bước chi tiết là
-cách Claude đặt, sửa theo lần diễn tập; chưa diễn tập. Từ 1/12/2026 web là nơi nhập duy nhất
-([`WEB-CHINH-01`](decisions/web-chinh-01.md)), nên khi `hao` dừng thì việc phải nhập không còn chỗ nào giữ.
+cách Claude đặt, chưa chạy thật lần nào (không diễn tập, người dùng bỏ cùng ngày), sửa sau lần web dừng thật đầu tiên. Từ
+1/12/2026 web là nơi nhập duy nhất ([`WEB-CHINH-01`](decisions/web-chinh-01.md)), nên khi `hao` dừng thì việc phải nhập không
+còn chỗ nào giữ.
 
 **Web dừng** là khi web không mở được, hoặc bấm Thử lại vẫn lỗi, kéo dài quá 5 phút. Lỗi một lần rồi Thử lại được là chuyện
 thường, không cần trang này.
@@ -41,8 +42,8 @@ chép vào file. File này không phải sổ: không ai đọc số nợ từ �
 | Ghi chú | ví dụ "chưa rõ đã vào sổ chưa", "khoảng mất" (mục 5) |
 | Đã nhập web | điền khi nhập xong: giờ, người nhập; hoặc "đã có sẵn" |
 
-**File đã lập 4/12/2026** (Claude, trong Drive của chủ dự án, chưa chia sẻ cho ai; link ngoài repo), cài vùng Việt Nam và giờ
-VN nên ngày gõ dạng ngày/tháng/năm. Tab SỔ TẠM có các cột trên, Giờ ghi/Người ghi và Hình thức/Tham chiếu tách thành cột
+**File đã lập 4/12/2026** (Claude, trong Drive của chủ dự án; link ngoài repo), cùng ngày chia sẻ quyền sửa cho người nhập,
+không mở cho người có link. File cài vùng Việt Nam và giờ VN nên ngày gõ dạng ngày/tháng/năm. Tab SỔ TẠM có các cột trên, Giờ ghi/Người ghi và Hình thức/Tham chiếu tách thành cột
 riêng; Việc và Hình thức có ô chọn; gõ sai kiểu ở Ngày, Số tiền thì cảnh báo, không chặn; dòng đã điền Đã nhập web tự mờ đi.
 Tab CÁCH GHI chép mục 1, bảng cột và phần người nhập của mục 4 để người nhập đọc ngay trong file: sửa các phần đó ở trang
 này thì sửa cả tab CÁCH GHI.
@@ -112,9 +113,8 @@ Người dùng chốt 4/12/2026 ([`GHI-TAM-01`](decisions/ghi-tam-01.md)):
 1. **Sổ tạm** là file Google Sheet riêng như mục 2; mất mạng thì ghi giấy.
 2. **Chủ sổ báo** "web dừng" và "web chạy lại" trong nhóm chat văn phòng đang dùng; link sổ tạm ghim ở đó.
 3. **Chỉ dựng lại từ bản sao khi ổ hỏng** như mục 3, không dựng chỉ vì chờ lâu.
-4. **Diễn tập một lần:** tắt API ngoài giờ cao điểm khoảng 15 phút, báo trước; người nhập ghi vài việc thật vào sổ tạm rồi
-   nhập lại; Claude đếm Lịch sử. Máy canh sẽ gửi email nhóm tiền: là đúng.
+4. **Không diễn tập** (người dùng bỏ cùng ngày, khi được hỏi giờ). Lần web dừng thật đầu tiên là lần đầu trang này chạy: ghi
+   nhật ký như mục 6, rồi sửa trang và tab CÁCH GHI theo chỗ vướng.
 
-File sổ tạm đã lập 4/12/2026 (mục 2). Còn mở: chia sẻ quyền sửa cho người nhập; chọn nhóm chat và ghim link (tab CÁCH GHI
-thay cho bản in mục 1–2: lúc web dừng người nhập không mở trang này); ngày giờ diễn tập, hỏi người dùng trước khi tắt API.
-E2 đạt khi diễn tập xong.
+File sổ tạm đã lập và đã chia sẻ quyền sửa cho người nhập 4/12/2026 (mục 2). Còn mở: chọn nhóm chat và ghim link (tab CÁCH
+GHI thay cho bản in mục 1–2: lúc web dừng người nhập không mở trang này). E2 của checklist đạt theo tiêu chí của nó.
