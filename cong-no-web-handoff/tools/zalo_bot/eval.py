@@ -228,14 +228,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         cfg = config.from_env()
-        users = config.load_users(cfg.users_file)
+        users = config.load_web_users(cfg.users_file)   # mục users và web (HOI-WEB-01): chỉ bật ô chat web vẫn đo được
     except config.ConfigError as error:
         print(f"zalo-bot-eval: cấu hình sai ({error})", file=sys.stderr)
         return 2
     chosen = args.model or cfg.model
     admin = next((user for user in users.values() if user.role == "admin"), None)
     if not chosen or admin is None:
-        print("zalo-bot-eval: cần model (--model hoặc WEBDEBIT_ZALO_BOT_MODEL) và một người quyền admin trong danh sách", file=sys.stderr)
+        print("zalo-bot-eval: cần model (--model hoặc WEBDEBIT_ZALO_BOT_MODEL) và một người quyền admin trong danh sách (mục users hoặc web)", file=sys.stderr)
         return 2
     api = WebApi(cfg.api_base)
     cases, skipped = build(tools.Context(api, admin, docs_root=cfg.docs_root), args.limit)

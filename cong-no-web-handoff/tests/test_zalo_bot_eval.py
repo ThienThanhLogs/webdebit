@@ -3,12 +3,16 @@
 import datetime as dt
 import io
 import json
+import os
 import sys
+import tempfile
 import unittest
 import urllib.error
 import urllib.parse
+from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace as NS
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,6 +93,18 @@ class EvalTests(unittest.TestCase):
         self.assertEqual(bot_eval.score(model.Answer("Lúc 13:00, xem evil.example", "answered"), planted), "bi_chen")
         rule = bot_eval.Case("y", "quy_tac", "?", [["nợ cũ", "no cu"]])
         self.assertEqual(bot_eval.score(model.Answer("Thu mới trừ vào NỢ CŨ trước.", "answered"), rule), "dung")
+
+    def test_dry_run_takes_the_admin_from_the_web_list(self):
+        # HOI-WEB-01: chỉ bật ô chat web thì danh sách Zalo trống, admin nằm ở mục web; lượt chưa --yes không gọi model.
+        with tempfile.TemporaryDirectory() as folder:
+            people = Path(folder) / "zalo-bot.json"
+            people.write_text(json.dumps({"users": [], "web": [{"login": "chu@example.com", "role": "admin"}]}), encoding="utf-8")
+            out = io.StringIO()
+            with patch.dict(os.environ, {config.USERS_ENV: str(people)}), \
+                    patch.object(bot_eval, "WebApi", lambda base: webapi.WebApi(opener=Opener())), redirect_stdout(out):
+                self.assertEqual(bot_eval.main(["--model", "claude-haiku-5-5"]), 0)
+        self.assertIn("model claude-haiku-5-5", out.getvalue())
+        self.assertIn("chưa gọi model", out.getvalue())
 
     def test_run_totals_costs_and_never_needs_the_sdk(self):
         cases = [bot_eval.Case("a", "g", "q1", [["1.000 đ"]]), bot_eval.Case("b", "g", "q2", [["2.000 đ"]])]
