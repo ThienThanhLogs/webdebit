@@ -1,0 +1,90 @@
+// Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
+// Một sổ bịa: tháng trước có hai chuyến và hai phiếu thu, tháng này một chuyến chưa có phiếu. Tên, số cont, số tiền đều giả.
+// Ghi phiếu thu chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
+(() => {
+'use strict';
+// Trang mở sổ theo ?customer=; bản thử luôn mở sổ giả số 1. Hộp cát không cho đổi địa chỉ thì trang hiện danh sách khách.
+try {
+  if (!new URLSearchParams(location.search).get('customer')) history.replaceState(null, '', '?customer=1');
+} catch (_) {
+  // Nguồn mờ của hộp cát chặn replaceState: bấm tên khách trong danh sách không đi đâu, ảnh chụp vẫn dùng đường này.
+}
+const pad = n => String(n).padStart(2, '0');
+const vnDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' });
+const parts = vnDay.format(Date.now()).split('-').map(Number);   // tháng hiện tại theo giờ Việt Nam (DATE-01)
+const cur = `${parts[0]}-${pad(parts[1])}-01`;
+const prev = parts[1] === 1 ? `${parts[0] - 1}-12-01` : `${parts[0]}-${pad(parts[1] - 1)}-01`;
+const day = (month, d) => `${month.slice(0, 8)}${pad(d)}`;
+
+const trip = (id, month, d, container, price) => ({ id, month, container, carrier: 'Tàu thử', event_date: day(month, d),
+  origin: 'Nơi A', destination: 'Nơi B', unit_price_vnd: price, other_fee_vnd: null, amount_vnd: price, status: 'confirmed',
+  is_missing_price: false, is_fee_only: false, editable: true, info_editable: true, deleted: false, fee_lines: [] });
+const receipt = (id, date, amount) => ({ id, pid: `PH-${pad(id)}`, date, method: 'THU TIỀN', amount_vnd: amount, reference: null,
+  voided_by_event: null, void_reason: null,
+  allocations: [{ id, month: `${date.slice(0, 7)}-01`, kind: 'debt', amount_vnd: amount, superseded_by_event: null }] });
+
+const book = {
+  version: 1,
+  trips: [trip(1, prev, 3, 'DEMU1000001', '12000000'), trip(2, prev, 17, 'DEMU1000002', '15000000'),
+    trip(3, cur, 2, 'DEMU1000003', '13000000')],
+  receipts: [receipt(1, day(prev, 10), '10000000'), receipt(2, day(prev, 25), '12000000')],
+};
+
+// Dòng tháng như máy chủ: phát sinh = Thành tiền chuyến, đã thu = phiếu chưa hủy theo ngày thu, nợ cộng dồn từ tháng đầu.
+function months() {
+  let prior = 0n;
+  return [prev, cur].map(month => {
+    const charges = book.trips.filter(t => t.month === month).reduce((s, t) => s + BigInt(t.amount_vnd), 0n);
+    const received = book.receipts.filter(r => r.voided_by_event == null && `${r.date.slice(0, 7)}-01` === month)
+      .reduce((s, r) => s + BigInt(r.amount_vnd), 0n);
+    const end = prior + charges - received;
+    const row = { month, prior_months_vnd: String(prior), charges_vnd: String(charges), received_vnd: String(received),
+      end_of_month_vnd: String(end), outstanding_vnd: '0' };
+    prior = end;
+    return row;
+  });
+}
+const ledger = () => {
+  const rows = months();
+  return { status: 'active', customer_id: 1, version: book.version, demo: true, today_month: cur, fee_columns: [],
+    month_locks: [{ month: prev, locked: false }, { month: cur, locked: false }], vat: [], months: rows,
+    total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips, adjustments: [], opening: [], source_exceptions: [],
+    receipts: book.receipts, outgoing_offsets: [], legacy_rows: [],
+    sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [] },
+    sheet_prices: { ready: [], review: [], ready_count: 0, review_count: 0 },
+    sheet_receipts: { ready: [], review: [], ready_count: 0, review_count: 0 } };
+};
+const feeTypes = [
+  { id: 7, name: 'Khác', kind: 'service', sign: 'positive', system_key: 'other', active: true, sort: 100 },
+  { id: 8, name: 'Giảm trừ', kind: 'service', sign: 'negative', system_key: 'discount', active: true, sort: 101 },
+];
+
+BanThu.on('GET', '/api/v7/customers', () => ({ customers: [{ id: 1, name: 'Khách Thử', status: 'active' }], demo: true }));
+BanThu.on('GET', '/api/v7/ledger', ledger);
+BanThu.on('GET', '/api/v7/ledger/events', () => ({ customer_id: 1, version: book.version, events: [] }));
+BanThu.on('GET', '/api/v7/presence', () => ({ people: [] }));
+BanThu.on('POST', '/api/v7/presence', () => ({ people: [] }));
+BanThu.on('POST', '/api/v7/client-log', () => ({ ok: true }));
+BanThu.on('GET', '/api/v7/hoi', () => ({ bat: false }));
+BanThu.on('GET', '/api/v7/fee-types', () => ({ fee_types: feeTypes }));
+BanThu.on('GET', '/api/v7/reminders', () => ({ reminders: [] }));
+BanThu.on('GET', '/api/v7/dashboard/debt', () => ({ as_of: cur, receivable_vnd: '0', customers: [],
+  rule: { due_after_months: 1, long_overdue_months: 3, no_pay_days: 60, no_trip_days: 90, active_trip_days: 30 } }));
+BanThu.on('GET', '/api/v7/marks', () => ({ marks: [] }));
+BanThu.on('GET', '/api/v7/zalo/links', () => ({ links: [] }));
+BanThu.on('GET', '/api/v7/company-info', () => ({ available: false }));
+BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
+BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));
+BanThu.on('GET', '/api/v7/price-table/status', () => ({ customer_id: 1, version: book.version, has_table: false, trips: [],
+  ready_count: 0, ready_total_vnd: '0', ready_months: [], reapply_count: 0 }));
+// Ghi phiếu thu: phiếu vào tháng của ngày thu, trừ nợ đúng tháng đó (bản thử không phân bổ theo nợ cũ trước như máy chủ).
+BanThu.on('POST', '/api/v7/receipts', body => {
+  if (!/^\d+$/.test(String(body?.amount_vnd ?? '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(body?.date ?? ''))) {
+    throw BanThu.fail(422, 'BAD_RECEIPT', 'Bản thử cần ngày thu và số tiền nguyên.');
+  }
+  const id = book.receipts.length + 1;
+  book.receipts.push({ ...receipt(id, body.date, String(body.amount_vnd)), method: body.method || 'THU TIỀN', reference: body.reference ?? null });
+  book.version += 1;
+  return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
+});
+})();

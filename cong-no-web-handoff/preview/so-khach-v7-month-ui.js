@@ -194,8 +194,10 @@
     const tripRows = legacy.map(line => line.trip ? legacyTripRow(line.trip, locked) : '').join('')
       + trips.map((trip, index) => webTripRow(trip, index, { locked, sttBase })).join('');
     const pays = payRows(key, { legacy, receipts, locked });
+    // SK-G5 (audit 25/11/2026): tháng chưa có phiếu nói một lần, không kèm cả "· 0 phiếu" lẫn "Chưa có phiếu thu".
+    const payCount = legacy.filter(line => line.receipt).length + receipts.filter(row => row.voided_by_event == null).length;
     const payBlock = `<tr class="month-pay"><td colspan="${columns.count()}"><div class="pay-block">`
-      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count">· ${legacy.filter(line => line.receipt).length + receipts.filter(row => row.voided_by_event == null).length} phiếu</span>${pays ? '' : '<span class="pay-empty">Chưa có phiếu thu</span>'}</div>`
+      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count">· ${payCount ? `${payCount} phiếu` : 'chưa có phiếu thu'}</span></div>`
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
       + `<colgroup><col style="width:84px"><col style="width:104px"><col><col style="width:112px"><col style="width:104px"><col class="pay-act-col"></colgroup><tbody>${pays}</tbody></table></div></td></tr>`;
     // SO-CHI-TIET-01: sổ có bảng chi tiết thì bảng đó thay bảng chuyến, chỉ để xem; sửa ở bảng sổ (nút trên thanh chuyến).

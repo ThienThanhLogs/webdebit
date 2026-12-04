@@ -25,10 +25,10 @@ test('Phiếu thu là khối ở đầu tháng, trên bảng chuyến; không ch
   assert.match(await sept.locator('.pay-head').innerText(), /^Khách trả trong tháng\s*· 1 phiếu\s*\+ Ghi phiếu thu$/);
   assert.deepEqual(await page.locator('.ledger-head th').evaluateAll(cells => cells.map(cell => cell.textContent).slice(-2)), ['Khác', 'Thành tiền']);
   assert.equal(await page.locator('.trip-list td.pay, .ledger-head th.pay, tr.subtotal td.pay').count(), 0);
-  // Tháng không có phiếu: một dòng chữ, không có bảng trống.
+  // Tháng không có phiếu: một dòng chữ nói một lần (SK-G5), không có bảng trống.
   await viewMonth(page, todayMonth);
   const now = page.locator(`#thang-${todayMonth.slice(0, 7)}`);
-  assert.equal((await now.locator('.pay-head').innerText()).replace(/\s+/g, ' ').trim(), 'Khách trả trong tháng · 0 phiếu Chưa có phiếu thu + Ghi phiếu thu');
+  assert.equal((await now.locator('.pay-head').innerText()).replace(/\s+/g, ' ').trim(), 'Khách trả trong tháng · chưa có phiếu thu + Ghi phiếu thu');
   assert.equal(await now.locator('.pay-list').isVisible(), false);
 }));
 

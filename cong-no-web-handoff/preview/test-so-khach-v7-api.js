@@ -241,6 +241,9 @@ test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền, gh
   }
   const block = key => blocks[key];
   assert.doesNotMatch(block('2026-08'), /data-pid="PH-/);
+  // SK-G5: tháng chưa có phiếu nói một lần ở chỗ đếm phiếu, không "· 0 phiếu" kèm dòng "Chưa có phiếu thu".
+  assert.match(block('2026-08'), /class="pay-head">Khách trả trong tháng <span class="pay-count">· chưa có phiếu thu<\/span><\/div>/);
+  assert.doesNotMatch(block('2026-08'), /· 0 phiếu|pay-empty/);
   assert.match(block('2026-09'), /<span class="alloc-label">Trừ nợ<\/span> <span class="alloc-lines"><span class="alloc-line"><span>T8\/2026<\/span><\/span><\/span><\/small>/);
   // Số tiền chỉ để đọc; việc với phiếu (hủy, tham chiếu, ảnh) ở nút ⋯ cột cuối cùng hàng (NUT-XOA-DONG-02).
   assert.match(block('2026-09'), /<span class="receipt-sum">30<\/span>(?:(?!<tr).)*<td class="pay pay-act"><button type="button" class="row-more" data-more="receipt:PH-001"/);
