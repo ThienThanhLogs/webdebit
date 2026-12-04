@@ -4,7 +4,7 @@
    tên mảng luôn in cạnh chấm màu nên không dựa vào màu. Màu giờ làm: một sắc xanh đậm dần từ trong giờ tới cuối tuần. */
 .nk {
   --l1: #2a78d6; --l2: #eb6834; --l3: #1baf7a; --l4: #eda100; --l5: #e87ba4; --l6: #008300;
-  --h-in: #c9d6e6; --h-early: #6da7ec; --h-late: #1c5cab; --h-weekend: #16324f;
+  --h-in: #c9d6e6;
 }
 .nk [hidden] { display: none !important }
 .nk .num { font-variant-numeric: tabular-nums }
@@ -47,7 +47,7 @@
 /* Lưới ô ngày từng mảng (kiểu lịch đóng góp GitHub): một sắc xanh đậm dần, ô không in số */
 .nk { --q0: var(--line-soft); --q1: #b7d3f6; --q2: #6da7ec; --q3: #2a78d6; --q4: #184f95 }
 .nk-cal { display: grid; gap: 5px; margin-top: 2px }
-.cal-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 40px; align-items: center; gap: 12px }
+.cal-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 40px; align-items: center; gap: 12px }
 .cal-lab { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 6px; border: 0; border-radius: 6px; background: none; font-size: 14px; font-weight: 600; color: var(--ink); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 button.cal-lab { cursor: pointer }
 button.cal-lab:hover { background: var(--head) }
@@ -132,7 +132,6 @@ button.cal-lab:hover { background: var(--head) }
 .nk .wdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; align-items: end }
 .nk .wd { display: grid; justify-items: center; gap: 3px; font-size: 13px; color: var(--ink-2); min-height: 72px; align-content: end }
 .nk .wd i { width: 100%; max-width: 30px; border-radius: 3px 3px 0 0; background: var(--h-in) }
-.nk .wd.we i { background: var(--h-weekend) }
 .nk .wd small { font-size: 13px; color: var(--ink-3); font-weight: 600 }
 
 /* Chú thích nổi, báo thay đổi mới */
@@ -179,7 +178,7 @@ html[data-nk-theme="dark"] {
 }
 html[data-nk-theme="dark"] .nk {
   --l1: #3987e5; --l2: #d95926; --l3: #199e70; --l4: #c98500; --l5: #d55181; --l6: #0ca30c;
-  --h-in: #64768f; --h-early: #3987e5; --h-late: #79b8ff; --h-weekend: #cde2fb;
+  --h-in: #64768f;
 }
 html[data-nk-theme="dark"] .nk { --q0: #222a35; --q1: #104281; --q2: #1c5cab; --q3: #3987e5; --q4: #86b6ef }
 html[data-nk-theme="dark"] .nk .tag { color: #9ecbff }
@@ -189,11 +188,11 @@ html[data-nk-theme="dark"] .page.app-page > .page-head.topbar { background: #010
 html[data-nk-theme="dark"] .admin-tabs { background: #010409; border-bottom-color: #262c36 }
 html[data-nk-theme="dark"] .admin-tabs a { color: #9198a1 }
 html[data-nk-theme="dark"] .admin-tabs a:hover { background: #151b23; color: #f0f6fc }
-html[data-nk-theme="dark"] .admin-tabs a.active { background: #172b45; color: #79b8ff; border-bottom-color: #4493f8 }
+html[data-nk-theme="dark"] .admin-tabs a.active { background: var(--head); color: var(--ink); border-bottom-color: var(--ink) }
 html[data-nk-theme="dark"] .app-nav { background: #010409; border-right: 1px solid #262c36 }
 @media (max-width: 760px) { html[data-nk-theme="dark"] .app-nav:not(.menu-open) { background: transparent; border-right: 0 } }
 html[data-nk-theme="dark"] .app-nav nav a:hover, html[data-nk-theme="dark"] .app-nav .search:hover { background: #151b23 }
-html[data-nk-theme="dark"] .app-nav nav a.active { background: #1f3a5f }
+html[data-nk-theme="dark"] .app-nav nav a.active { background: var(--line-soft) }
 html[data-nk-theme="dark"] .app-nav .search:focus-within { background: #010409 }
 html[data-nk-theme="dark"] .app-nav .search #customer-results { background: #151b23; border-color: #3d444d }
 html[data-nk-theme="dark"] .app-nav .search #customer-results a { color: #f0f6fc; border-bottom-color: #262c36 }

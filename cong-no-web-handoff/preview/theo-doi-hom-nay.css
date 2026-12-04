@@ -1,0 +1,151 @@
+/* THEO-DOI-02: màn Theo dõi việc ba tab (bố cục A, 4/12/2026). Kiểu "Tối, một màu nhấn" (người dùng chọn 4/12/2026 sau khi
+   chê bản trước "nhà quê": quá nhiều màu, màu pastel bệt, khung hộp khắp nơi, nhãn mức rườm): nền tối mặc định, không khung hộp
+   (khối cách nhau bằng khoảng trống và đường kẻ mảnh, tên khối chữ nhỏ viết hoa), chữ trắng/xám, một màu nhấn xanh lá cho mọi
+   số đo; mức là độ đậm của màu nhấn (--lv1..4, theo-doi-kieu-github.css) và luôn in chữ kèm. Màu cảnh báo chỉ ở chữ "đổi dữ
+   liệu sổ" và "quá 7 ngày". Đầu trang: nút chọn ngày, dải bốn số lớn của ngày đang chọn, dải tab. Các khối Đang làm, Dòng thời
+   gian, Khối lượng, Đóng góp và Màn trực ở theo-doi-hom-nay-khoi.css. */
+
+/* Chọn ngày ngay cạnh tên trang */
+.tdn-day { display: flex; align-items: center; gap: 4px; margin-left: 4px; }
+.tdn-day button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--gh-btn); color: var(--ink-3); box-shadow: var(--shadow); cursor: pointer; }
+.tdn-day button:hover:not(:disabled) { background: var(--gh-btn-hover); color: var(--ink); }
+.tdn-day button:disabled { opacity: .4; cursor: default; }
+.tdn-day strong { min-width: 148px; text-align: center; font-size: 16px; font-weight: 600; white-space: nowrap; }
+
+/* Dải bốn số lớn: không khung; bốn cột cách nhau bằng đường kẻ mảnh (màu kẻ lộ qua khe 1px nên vẫn đúng khi xuống hai hàng).
+   Tên số chữ nhỏ viết hoa, số to, dưới số một hình nhỏ cùng màu nhấn, dưới cùng một dòng chữ xám */
+.tdn-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 8px 0 24px; background: var(--line-soft); }
+.tdn-kpi { min-width: 0; padding: 2px 24px 4px; background: var(--page); }
+.tdn-kpi:first-child { padding-left: 0; }
+.tdn-kpi h3, .td .tdn .card-head h2 { margin: 0; color: var(--ink-3); font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.tdn-kpi h3 { margin-bottom: 6px; }
+.tdn-kpi p { margin: 8px 0 0; color: var(--ink-3); font-size: 13px; }
+.tdn-num { color: var(--ink); font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+  white-space: nowrap; }
+.tdn-num small { margin-left: 6px; color: var(--ink-3); font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.tdn-diff { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.tdn-add { color: var(--tdn-acc); }
+.tdn-del { color: var(--ink-3); }
+.tdn-kpi.tdn-hot .tdn-num { color: var(--tdn-acc); }
+.tdn-warn { color: var(--warning); font-weight: 600; }
+/* Hình nhỏ: cột 7 ngày (ngày đang chọn là màu nhấn), dải giờ làm chia theo khu, 14 chấm của chuỗi ngày */
+.tdn-spark, .tdn-split, .tdn-streak { display: flex; height: 28px; margin-top: 12px; }
+.tdn-spark { align-items: flex-end; gap: 4px; }
+.tdn-spark i { flex: 1; max-width: 16px; border-radius: calc(var(--radius) / 3); background: var(--lv2); }
+.tdn-spark i.on { background: var(--tdn-acc); }
+/* Dải chia khu: một thanh dày, mỗi khu một đoạn theo số giờ, khe 2px; khu nhiều giờ nhất đậm nhất (cùng thứ tự với chữ dưới) */
+.tdn-split { align-items: flex-end; gap: 2px; }
+.tdn-split i { flex: 1 1 0; min-width: 4px; height: 12px; border-radius: calc(var(--radius) / 3); background: var(--lv1); }
+.tdn-split i.lv2 { background: var(--lv2); }
+.tdn-split i.lv3 { background: var(--lv3); }
+.tdn-split i.lv4 { background: var(--lv4); }
+.tdn-streak { align-items: center; gap: 4px; }
+.tdn-streak i { width: 10px; height: 10px; border-radius: 50%; background: var(--q0); }
+.tdn-streak i.on { background: var(--tdn-acc); }
+
+/* Dải tab: chữ xám, tab đang mở chữ trắng gạch dưới trắng (màu nhấn để dành cho số đo) */
+.tdn-tabs { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-bottom: 24px; border-bottom: 1px solid var(--line-soft); }
+.tdn-tabs button { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0;
+  border-radius: var(--radius); background: none; color: var(--ink-3); font: inherit; font-size: 14px; cursor: pointer; }
+.tdn-tabs button:hover { background: var(--gh-muted-bg); color: var(--ink); }
+.tdn-tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.tdn-tabs button[aria-selected="true"]::after { content: ""; position: absolute; right: 0; bottom: -9px; left: 0; height: 2px;
+  border-radius: var(--radius); background: var(--ink); }
+.tdn-tabs button:focus-visible { outline: 2px solid var(--tdn-acc); outline-offset: -2px; }
+
+/* Tab Hôm nay: hai cột, khối không khung (tên khối chữ nhỏ viết hoa trên một đường kẻ mảnh) */
+.tdn-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40px; align-items: start; }
+.tdn-left, .tdn-rail { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
+.td .tdn .card { overflow: visible; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.td .tdn .card-head { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 0 0 10px; border-bottom: 1px solid var(--line-soft);
+  background: none; }
+.td .tdn .card-head .aside { margin-left: auto; color: var(--ink-3); font-size: 13px; }
+.td .tdn .tdn-count { min-width: 0; padding: 0; background: none; color: var(--ink-3); font-size: 13px; font-weight: 600; }
+.tdn-list, .tdn-mini { list-style: none; margin: 0; padding: 0; }
+.tdn-list > li, .tdn-mini > li { border-bottom: 1px solid var(--line-soft); }
+.tdn-empty { padding: 14px 0; color: var(--ink-3); font-size: 14px; }
+.tdn-muted { color: var(--ink-3); font-weight: 400; }
+.tdn-lane { color: var(--ink-3); }
+/* Đầu nhóm khu trong Việc đã lên web: tên khu chữ hoa nhỏ, bên phải số việc và tổng giờ */
+.tdn-list > li.tdn-group { display: flex; align-items: baseline; gap: 12px; padding: 20px 0 8px; }
+.tdn-list > li.tdn-group:first-child { padding-top: 12px; }
+.tdn-group-t { color: var(--ink); font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.tdn-group-n { margin-left: auto; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* Dòng việc: mức (bốn vạch + tên) · tên kèm loại việc, câu vì sao, dòng phụ · bên phải giờ làm (số to) và dòng code */
+.tdn-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 16px; align-items: start; width: 100%; padding: 14px 0;
+  border: 0; background: none; color: var(--ink); font: inherit; text-align: left; }
+button.tdn-row { cursor: pointer; }
+button.tdn-row:hover .tdn-t { color: var(--tdn-acc); }
+button.tdn-row:focus-visible, .tdn-mini-row:focus-visible { outline: 2px solid var(--tdn-acc); outline-offset: 2px; }
+.tdn-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tdn-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tdn-t { font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+/* Loại việc: nhãn viền mảnh chữ xám, không màu (màu chỉ dành cho số đo) */
+.tdn-type { flex: none; padding: 0 7px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink-3); font-size: 13px;
+  line-height: 20px; white-space: nowrap; }
+.tdn-why { color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+/* Dòng phụ chảy như chữ: dấu "·" dính vào mục trước (khoảng trắng không ngắt) nên xuống hàng thì dấu nằm cuối hàng */
+.tdn-facts { color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tdn-facts > * { white-space: nowrap; }
+.tdn-facts > :not(:last-child)::after { content: "\00a0· "; color: var(--ink-3); font-weight: 400; white-space: normal; }
+.tdn-size { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; color: var(--ink-3); font-size: 13px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tdn-hrs { color: var(--ink); font-size: 16px; font-weight: 600; }
+/* Mức: bốn vạch đứng cùng màu nhấn, vạch sáng = mức; tên mức chữ xám dưới vạch */
+.tdn-lv { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.tdn-meter { display: flex; align-items: flex-end; gap: 3px; height: 16px; }
+.tdn-meter i { width: 5px; border-radius: calc(var(--radius) / 3); background: var(--q0); }
+.tdn-meter i:nth-child(1) { height: 7px; }
+.tdn-meter i:nth-child(2) { height: 10px; }
+.tdn-meter i:nth-child(3) { height: 13px; }
+.tdn-meter i:nth-child(4) { height: 16px; }
+.tdn-meter i.on { background: var(--tdn-acc); }
+.tdn-label { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.tdn-lv[data-lv="3"] .tdn-label, .tdn-lv[data-lv="4"] .tdn-label { color: var(--ink); font-weight: 600; }
+
+/* Cột phải: Cần sếp quyết là danh sách gọn, tuổi việc bên phải */
+.tdn-mini-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 0; border: 0; background: none;
+  color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.tdn-mini-row:hover .tdn-mini-t { color: var(--tdn-acc); }
+.tdn-mini-row svg { color: var(--ink-3); }
+.tdn-mini-t { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.tdn-mini-row .td-age { flex: none; color: var(--ink-3); font-size: 13px; }
+.tdn-mini-row .td-age.old { color: var(--warning); }
+.tdn-mini-more { padding: 10px 0; font-size: 14px; }
+.tdn-mini-more a { color: var(--tdn-acc); font-weight: 500; }
+
+/* Dải số và nút chọn ngày thuộc tab Hôm nay: tab Bảng cột cần cả chiều cao khung 1280×560 cho các cột (để dải số ở trên thì cột
+   chỉ còn khoảng 150px), tab Lịch sử có số tuần của riêng nó. */
+body[data-tab="bang"] .tdn-kpis, body[data-tab="lich-su"] .tdn-kpis,
+body[data-tab="bang"] .tdn-day, body[data-tab="lich-su"] .tdn-day { display: none; }
+/* Tab Bảng cột: bảng cao vừa khung nhìn trừ đầu trang và dải tab (xem @media trong theo-doi-viec.css): 128px của bảng cũ + dải
+   tab 48 + viền 1 + khoảng cách 24 - 1 */
+@media (min-width: 1101px) { .td #p-bang .td-board { height: calc(100vh - 200px); } }
+/* Biểu đồ giờ của tab Lịch sử: nguoi-dung.css đặt mọi svg trong .nd cao 18px, có nét viền (biểu tượng nút) */
+.nd .nk .hist { height: auto; stroke: none; }
+
+/* Tab Lịch sử: chỉ báo cập nhật của Nhật ký nằm đầu tab, lỗi riêng của Nhật ký */
+.nk-live-row { display: flex; justify-content: flex-end; margin: -4px 0 10px; }
+.nk-error { margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--critical); border-radius: var(--radius); background: var(--critical-soft); color: var(--critical); }
+.nk .tl-more .prs li { grid-template-columns: 42px minmax(0, 1fr) auto; }
+.nk .prs .lv { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.nk .prs .lv3, .nk .prs .lv4 { color: var(--ink-2); font-weight: 600; }
+
+@media (max-width: 1011px) {
+  .tdn-kpis { grid-template-columns: 1fr 1fr; }
+  .tdn-kpi:nth-child(3) { padding-left: 0; }
+  .tdn-kpi:nth-child(n + 3) { padding-top: 16px; }
+  .tdn-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .tdn-day strong { min-width: 0; }
+  .tdn-kpi { padding-right: 12px; padding-left: 12px; }
+  .tdn-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .tdn-size { grid-column: 2; flex-direction: row; gap: 8px; }
+  .tdn-tabs { gap: 4px; }
+  .tdn-tabs button { padding: 0 6px; }
+  .tdn-num { white-space: normal; }
+  .td .tdn .card-head .aside { display: none; }
+}

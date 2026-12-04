@@ -7,9 +7,10 @@
 // Bấm thẻ mở hộp xem kiểu PR (theo-doi-viec-xem.js, mục 9); nút "Sửa" ở đó mở form của file này.
 const API = '/api/v7/admin/viec';
 const COLS = { quyet: 'Cần sếp quyết', sap: 'Sắp làm', dang: 'Đang làm', dung: 'Tạm dừng', xong: 'Đã lên web' };
-// Sáu mảng, tên và màu trùng Nhật ký (nhat-ky-cong-viec-ui.js) để hai màn khớp nhau; tên nói theo lời người dùng (3/12/2026).
-const LANES = [['so-khach', 'Sổ khách'], ['quan-ly', 'Báo cáo & theo dõi'], ['may', 'Tự động hóa'], ['gia', 'Giá & debit note'],
-  ['an-toan', 'Ổn định & bảo mật'], ['doi-xe', 'Đội xe']];
+// Năm khu theo màn trên menu (THEO-DOI-02 điểm 8, 4/12/2026; máy chủ xếp theo file code PR, web/v7_khu_viec.py), tên và màu
+// trùng tab Lịch sử (nhat-ky-cong-viec-ui.js). Mã mảng cũ máy chủ đã đổi sang khu mới trước khi gửi.
+const LANES = [['so-khach', 'Sổ khách'], ['bao-cao', 'Tổng quan & báo cáo'], ['doi-xe', 'Đội xe'], ['quan-tri', 'Quản trị'],
+  ['he-thong', 'Hệ thống']];
 const LANE = Object.fromEntries(LANES.map(([id, name], i) => [id, { name, color: `var(--l${i + 1})` }]));
 // Việc nằm Đang làm từ OLD_DAYS ngày trở lên thì số ngày đổi màu cảnh báo (như chấm "số ngày ở cột" của Jira).
 const RECENT_DAYS = 14, POLL_MS = 60000, OLD_DAYS = 7;
@@ -24,8 +25,8 @@ const dayGap = (from, to) => Math.round((Date.parse(vnDay(to)) - Date.parse(vnDa
 const dm = stamp => `${stamp.slice(8, 10)}/${stamp.slice(5, 7)}`;   // "YYYY-MM-DD HH:MM" → dd/mm
 const when = sec => { const d = new Date(sec * 1000); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const recent = card => !card.done_at || (Date.now() - new Date(card.done_at.replace(' ', 'T')).getTime()) / 864e5 <= RECENT_DAYS;
-const NOTE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10M3 8h10M3 12.5h6"/></svg>';
-const SHOT_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2.5 11l3.5-3.5 3 3 2-2 2.5 2.5"/></svg>';
+// Biểu tượng GitHub (octicons-github.js nạp trước, THEO-DOI-02)
+const NOTE_ICON = window.Octicon('note'), SHOT_ICON = window.Octicon('image');
 let DATA = null, editing = null, showOld = false, dragging = null, flashTimer = 0;
 
 // Lúc thẻ vào cột hiện tại: dòng lịch sử "Thêm vào …"/"Chuyển sang …" gần nhất (máy chủ ghi cả lượt tự chuyển theo PR);
@@ -36,8 +37,9 @@ function since(card) {
 }
 
 // Số ngày lịch (giờ Việt Nam) từ lúc vào cột tới hôm nay: vào chiều qua là "1 ngày", không phải "hôm nay".
+const ageDays = card => Math.max(0, dayGap(since(card) * 1000, Date.now()));
 function ageNode(card) {
-  const at = since(card), days = Math.max(0, dayGap(at * 1000, Date.now()));
+  const at = since(card), days = ageDays(card);
   const node = el('span', card.col === 'dang' && days >= OLD_DAYS ? 'td-age old' : 'td-age', days ? `${days} ngày` : 'hôm nay');
   node.title = `Ở cột này từ ${when(at)}`;
   return node;
@@ -119,6 +121,7 @@ function render() {
   const checked = $('checked');
   checked.textContent = DATA.error || (at ? `Cập nhật ${sameDay ? at.slice(11) : at.slice(0, 5) + ' ' + at.slice(11)}` : 'Chưa cập nhật tiến độ');
   checked.className = DATA.error ? 'sheet-error' : '';
+  document.dispatchEvent(new CustomEvent('td:data', { detail: DATA }));   // tab Hôm nay (theo-doi-hom-nay.js) vẽ lại theo bảng
 }
 
 async function load() {
@@ -278,6 +281,9 @@ document.addEventListener('dragend', () => {
   zones().forEach(z => z.classList.remove('td-over'));
   render();
 });
+
+// Tab Hôm nay (THEO-DOI-02) dùng chung cách tính số ngày ở cột, tên cột, mảng.
+window.TheoDoiBang = { ageDays, ageNode, since, OLD_DAYS, COLS, LANE };
 
 load();
 setInterval(() => { if (!document.hidden) load(); }, POLL_MS);

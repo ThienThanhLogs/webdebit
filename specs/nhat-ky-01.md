@@ -1,6 +1,7 @@
 # NHAT-KY-01: trang Nhật ký công việc
 
-Quyết định: [`docs/decisions/nhat-ky-01.md`](../docs/decisions/nhat-ky-01.md).
+Quyết định: [`docs/decisions/nhat-ky-01.md`](../docs/decisions/nhat-ky-01.md). Từ 4/12/2026 trang là tab Lịch sử của màn Theo dõi
+việc, file `nhat-ky-cong-viec.html` đã bỏ: xem [`specs/theo-doi-02.md`](theo-doi-02.md).
 
 ## Mục tiêu
 
@@ -25,7 +26,7 @@ Bản tin theo ngày (chọn A, 20/11/2026), dùng `cong-no-theme.css` và `.car
 2. **Từng ngày** dạng dòng thời gian như "Contribution activity" của GitHub: nút trên đường dọc, ngày, tiêu đề tóm tắt, số thay đổi; mỗi mảng một dòng có **thanh dài theo số thay đổi** (cùng thang cho các ngày đang hiện) và số. Bấm dòng mảng mới bung câu lời thường của mảng đó; tên thay đổi kỹ thuật thu vào "Xem N thay đổi kỹ thuật" (hiện luôn nếu mảng chưa có câu). Lọc mảng hoặc giờ thì dòng mảng tự bung. 7 ngày một lượt ("Xem thêm").
 3. **Cột phải**: Đang làm tiếp; **Giờ làm**: % ngoài giờ hành chính, thanh chia bốn nhóm (trong giờ, sáng sớm trước 8h, buổi tối từ 17h30, thứ Bảy/Chủ nhật) có số, biểu đồ cột theo giờ trong ngày (chồng theo nhóm, nền nhạt 8h–17h30, bấm cột để lọc giờ) và theo thứ trong tuần.
 
-Bộ lọc chung mảng/tuần/giờ, chip bỏ từng lọc, Esc xóa hết; mỗi khối không tự lọc theo chiều của nó. Màu sáu mảng là sáu ô đầu bảng màu phân loại đã kiểm bằng công cụ kiểm bảng màu (phân biệt được cho người mù màu), tên mảng luôn in cạnh chấm màu. Màn dưới 1012px một cột: tuần → đang làm tiếp → từng ngày → giờ làm.
+Bộ lọc chung mảng/tuần/giờ, chip bỏ từng lọc, Esc xóa hết; mỗi khối không tự lọc theo chiều của nó. Màu sáu mảng là sáu ô đầu bảng màu phân loại đã kiểm bằng công cụ kiểm bảng màu (phân biệt được cho người mù màu), tên mảng luôn in cạnh chấm màu. Từ 4/12/2026 sáu mảng thay bằng năm khu, khối Giờ làm in tổng giờ làm chia theo khu thay % ngoài giờ ([`THEO-DOI-02`](theo-doi-02.md) điểm 8). Màn dưới 1012px một cột: tuần → đang làm tiếp → từng ngày → giờ làm.
 
 **Sáng / Tối / Theo máy** (20/11/2026): ba nút ở đầu trang, mặc định Theo máy (`prefers-color-scheme`, đổi theo khi máy đổi), lựa chọn lưu `localStorage` `nk-theme`. `nhat-ky-theme.js` nạp trong `<head>` đặt `data-nk-theme` trên `<html>` trước khi vẽ để không nháy trắng (CSP không cho script inline). Màu tối theo GitHub dark (nền `#0d1117`, thẻ `#151b23`); đổi token của `cong-no-theme.css` và màu cứng của thanh đầu trang, dải thẻ Quản trị, menu trái chỉ trên trang này. Màu mảng dùng cột tối của cùng bảng màu (đã kiểm trên nền thẻ); bảng nhiệt và giờ làm đảo chiều (ít/trong giờ tối gần nền, nhiều/ngoài giờ sáng), chữ trong ô đạt từ 5:1, cột giờ đạt từ 3:1 với nền.
 

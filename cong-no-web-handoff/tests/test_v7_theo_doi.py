@@ -53,11 +53,11 @@ class BoardTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         self.net, self.merged, self.now = FakeGitHub(), {}, [1_796_263_200]   # 3/12/2026 09:00 giờ VN
-        self.done, self.key = {}, None
+        self.done, self.key, self.lanes = {}, None, {}
 
     def board(self):
         return td.Board(self.dir.name, opener=self.net, clock=lambda: self.now[0], merged=lambda: dict(self.merged),
-                        done=lambda: dict(self.done), key=lambda: self.key)
+                        done=lambda: dict(self.done), key=lambda: self.key, lanes=lambda: dict(self.lanes))
 
     def add(self, board, **body):
         return board.apply("an@x", {"op": "add", "title": "Báo cáo tháng: link sang trang Khách", **body})
@@ -67,10 +67,10 @@ class BoardTest(unittest.TestCase):
 
     def test_add_edit_move_delete_and_history(self):
         board = self.board()
-        view = self.add(board, lane="quan-ly", note="  Cho sếp xem  ")
+        view = self.add(board, lane="quan-ly", note="  Cho sếp xem  ")   # mã mảng cũ vẫn nhận, đổi sang khu mới
         cid = view["id"]
         card = self.card(view, cid)
-        self.assertEqual((card["col"], card["lane"], card["note"], card["prs"]), ("sap", "quan-ly", "Cho sếp xem", []))
+        self.assertEqual((card["col"], card["lane"], card["note"], card["prs"]), ("sap", "bao-cao", "Cho sếp xem", []))
         view = board.apply("sep@x", {"op": "edit", "id": cid, "title": "Báo cáo   tháng", "prs": [758, 758]}, namer=lambda who: who.upper())
         card = self.card(view, cid)
         self.assertEqual((card["title"], card["prs"]), ("Báo cáo tháng", [{"n": 758, "state": "unknown", "title": ""}]))
@@ -112,6 +112,23 @@ class BoardTest(unittest.TestCase):
         board.sync()
         card = self.card(board.view(), cid)
         self.assertEqual((card["col"], card["done_at"], card["prs"][0]["state"]), ("xong", "2026-12-03 15:42", "merged"))
+
+    def test_started_is_first_time_card_enters_doing(self):
+        # THEO-DOI-02: thời gian làm tính từ lần đầu việc vào Đang làm; thẻ cũ chưa lưu `started` lấy từ lịch sử
+        board = self.board()
+        cid = self.add(board)["id"]
+        self.assertIsNone(self.card(board.view(), cid)["started"])
+        self.now[0] += 600
+        board.apply("an@x", {"op": "move", "id": cid, "col": "dang"})
+        self.now[0] += 600
+        board.apply("an@x", {"op": "move", "id": cid, "col": "dung"})
+        board.apply("an@x", {"op": "move", "id": cid, "col": "dang"})
+        self.assertEqual(self.card(board.view(), cid)["started"], 1_796_263_800)
+        doing = self.add(board, col="dang")["id"]
+        self.assertEqual(self.card(board.view(), doing)["started"], self.now[0])
+        old = board.state["cards"][cid]
+        del old["started"]
+        self.assertEqual(self.card(board.view(), cid)["started"], 1_796_263_800)   # dòng "Chuyển sang Đang làm" đầu tiên
 
     def test_manual_drag_is_not_pulled_back_until_pr_changes(self):
         board = self.board()
@@ -169,8 +186,8 @@ class BoardTest(unittest.TestCase):
         # PR bot nâng thư viện, PR ghi nhật ký triển khai, PR đã có việc, PR merge trước ngày mở bảng: không thêm
         self.assertEqual(sorted(made), [632, 758, 764, 770])
         self.assertEqual({n: (c["col"], c["lane"], c["title"]) for n, c in made.items()}, {
-            632: ("dung", "so-khach", "Thu chi tự sinh"), 758: ("dang", "quan-ly", "Báo cáo tháng: link"),
-            764: ("dang", "quan-ly", "Nhật ký, Theo dõi việc: 403"), 770: ("xong", "doi-xe", "Đội xe: chi phí dầu")})
+            632: ("dung", "quan-tri", "Thu chi tự sinh"), 758: ("dang", "bao-cao", "Báo cáo tháng: link"),
+            764: ("dang", "quan-tri", "Nhật ký, Theo dõi việc: 403"), 770: ("xong", "doi-xe", "Đội xe: chi phí dầu")})
         self.assertEqual(made[770]["done_at"], "2026-12-03 08:10")
         self.assertEqual(made[758]["log"][-1][1:], ["Máy", "Thêm vào Đang làm theo PR"])
         self.assertNotIn("open_prs", board.view())
@@ -216,7 +233,7 @@ class BoardTest(unittest.TestCase):
             self.assertEqual(schema["id"]["enum"], [first, second])   # khuôn chỉ cho mã thẻ của lượt hỏi
             self.assertIn("mo_ta", schema)
             text = json.dumps({"items": [{"id": "v9", "mang": "gia", "ten": "bỏ qua", "mo_ta": "bỏ qua"},
-                                         {"id": first, "mang": "quan-ly", "ten": "Sổ khách: báo rõ vì sao bị chặn",
+                                         {"id": first, "mang": "bao-cao", "ten": "Sổ khách: báo rõ vì sao bị chặn",
                                           "mo_ta": "Bị chặn thì   thấy lý do."},
                                          {"id": second, "mang": "may", "ten": "Đổi tên", "mo_ta": "Kiểm máy xong sớm hơn."}]})
             return Response({"content": [{"type": "text", "text": text}]})
@@ -225,10 +242,10 @@ class BoardTest(unittest.TestCase):
         board.sync()
         self.assertEqual(asked, [f"{first} | so-khach | Sổ khách: ghi về log API câu báo chặn thao tác | "
                                  "Người nhập thấy câu báo / máy ghi lại để biết vì sao bị chặn.\n"
-                                 f"{second} | an-toan | CI: chia test | "])
+                                 f"{second} | he-thong | CI: chia test | "])
         cards = {c["id"]: c for c in board.view()["cards"]}
         self.assertEqual((cards[first]["title"], cards[first]["lane"], cards[first]["summary"]),
-                         ("Sổ khách: báo rõ vì sao bị chặn", "quan-ly", "Bị chặn thì thấy lý do."))
+                         ("Sổ khách: báo rõ vì sao bị chặn", "bao-cao", "Bị chặn thì thấy lý do."))
         self.assertEqual((cards[second]["title"], cards[second]["summary"]), ("Máy kiểm nhanh hơn", "Kiểm máy xong sớm hơn."))
         board.sync()   # đã có tên lời thường: không hỏi lại
         self.assertEqual(len(asked), 1)
@@ -260,12 +277,20 @@ class BoardTest(unittest.TestCase):
         view = self.add(board, title="Đội xe: điều độ đợt 3")
         self.assertEqual(self.card(view, view["id"])["lane"], "doi-xe")
 
+    def test_card_with_measured_pr_shows_khu_of_biggest_pr(self):
+        """THEO-DOI-02 điểm 8: thẻ có PR đã đo hiện khu theo file của PR nhiều dòng code nhất, không theo khu chọn lúc thêm."""
+        board = self.board()
+        view = self.add(board, title="Sổ khách: phiếu thu", lane="so-khach", prs=[801, 802])
+        self.assertEqual(self.card(view, view["id"])["lane"], "so-khach")
+        self.lanes = {801: ("quan-tri", 40), 802: ("bao-cao", 300)}
+        self.assertEqual(self.card(board.view(), view["id"])["lane"], "bao-cao")
+
     def test_github_errors_read_as_plain_sentences(self):
         reset = self.now[0] + 1800   # 09:30 giờ VN
         limited = HTTPError("u", 403, "rate", {"X-RateLimit-Reset": str(reset), "X-RateLimit-Remaining": "0"}, None)
         self.addCleanup(limited.close)
         board = td.Board(self.dir.name, opener=Mock(side_effect=limited), clock=lambda: self.now[0], merged=dict, done=dict,
-                         key=lambda: None)
+                         key=lambda: None, lanes=dict)
         with self.assertRaises(HTTPError) as caught:
             board.sync()
         self.assertEqual(board._why(caught.exception), "Tạm chưa cập nhật được tiến độ, máy tự thử lại lúc 09:30")

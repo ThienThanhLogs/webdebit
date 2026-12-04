@@ -45,7 +45,7 @@ class CardFilesTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         self.net, self.now = FakeGitHub(), [1_796_263_200]
-        self.board = td.Board(self.dir.name, opener=self.net, clock=lambda: self.now[0], merged=dict, done=dict, key=lambda: None)
+        self.board = td.Board(self.dir.name, opener=self.net, clock=lambda: self.now[0], merged=dict, done=dict, key=lambda: None, lanes=dict)
         self.cid = self.board.apply("an@x", {"op": "add", "title": "Theo dõi việc: mở thẻ như một PR gọn"})["id"]
 
     def put(self, slot, kind, data, cid=None):
@@ -153,7 +153,7 @@ class PrTextTest(unittest.TestCase):
             return self.net(request, timeout)
 
         self.board = td.Board(self.dir.name, opener=opener, clock=lambda: self.now[0], merged=lambda: dict(self.merged),
-                              done=dict, key=lambda: None)
+                              done=dict, key=lambda: None, lanes=dict)
 
     def test_tech_comes_from_pr_bodies_until_someone_types_it(self):
         self.details = {735: {"title": "Sổ khách: ô số lớn", "body": "## Màn\n- hiện đủ chữ số"}}
@@ -191,7 +191,7 @@ class FileRouteTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
-        self.board = td.Board(self.dir.name, opener=FakeGitHub(), merged=dict, done=dict, key=lambda: None)
+        self.board = td.Board(self.dir.name, opener=FakeGitHub(), merged=dict, done=dict, key=lambda: None, lanes=dict)
         patcher = patch.object(td, "board", return_value=self.board)
         patcher.start()
         self.addCleanup(patcher.stop)

@@ -77,6 +77,8 @@ module.exports = [
         SoKhachV7ImageViewerHtml: "readonly",   // mảnh HTML khung xem ảnh chứng từ (so-khach-v7-image-viewer-html.js)
         SoKhachV7Model: "readonly",
         TheoDoiXem: "readonly",   // THEO-DOI-01 mục 9: hộp xem thẻ việc
+        TheoDoiBang: "readonly",  // THEO-DOI-02: số ngày ở cột, màu mảng của bảng cho tab Hôm nay
+        TDN: "readonly",          // THEO-DOI-02: các khối của tab Hôm nay (theo-doi-hom-nay-*.js)
         BanThu: "readonly",       // lớp giả của bản bấm thử (ban-thu-shim.js)
       },
     },

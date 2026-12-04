@@ -4,8 +4,9 @@
 (() => {
   'use strict';
   const KEY = "nk-theme", media = matchMedia("(prefers-color-scheme: dark)"), root = document.documentElement;
-  let pick = "auto";
-  try { pick = ["light", "dark", "auto"].includes(localStorage.getItem(KEY)) ? localStorage.getItem(KEY) : "auto"; } catch { /* trình duyệt chặn lưu: theo máy */ }
+  // Chưa chọn thì Tối (THEO-DOI-02, người dùng chọn 4/12/2026 hướng "Tối, một màu nhấn"); vẫn đổi được Sáng hay Theo máy.
+  let pick = "dark";
+  try { pick = ["light", "dark", "auto"].includes(localStorage.getItem(KEY)) ? localStorage.getItem(KEY) : "dark"; } catch { /* trình duyệt chặn lưu: tối */ }
   const apply = () => { root.dataset.nkTheme = pick === "auto" ? (media.matches ? "dark" : "light") : pick; root.dataset.nkPick = pick; };
   media.addEventListener("change", () => { if (pick === "auto") apply(); });
   apply();

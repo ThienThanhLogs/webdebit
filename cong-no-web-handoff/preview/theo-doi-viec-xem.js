@@ -7,7 +7,7 @@
 const REPO = 'https://github.com/ThienThanhLogs/webdebit/pull/';
 const PR_STATE = { open: 'đang mở', draft: 'nháp', merged: 'đã merge', unknown: 'chưa rõ' };
 const SHOTS = [['truoc', 'Trước'], ['sau', 'Sau']];
-const OPEN_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 3.5h3.5V7M12.5 3.5 7.5 8.5"/></svg>';
+const OPEN_ICON = window.Octicon('link-external');   // biểu tượng GitHub, octicons-github.js nạp trước (THEO-DOI-02)
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 let ctx = null, current = null;

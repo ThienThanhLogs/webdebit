@@ -3,12 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Theo dõi việc: việc cần sếp quyết, sắp làm, đang làm, tạm dừng và đã lên web. Thẻ tự chạy theo PR. Chỉ quản lý.">
+  <meta name="description" content="Theo dõi việc: hôm nay đã lên web những việc gì, mức phức tạp, thời gian làm; bảng cột việc sắp làm, đang làm, cần sếp quyết; lịch sử theo ngày. Chỉ quản lý.">
   <title>Công nợ HTH · Theo dõi việc</title>
   <link rel="stylesheet" href="cong-no-theme.css">
   <link rel="stylesheet" href="nguoi-dung.css">
   <link rel="stylesheet" href="theo-doi-viec.css">
+  <link rel="stylesheet" href="nhat-ky-cong-viec.css">
+  <link rel="stylesheet" href="theo-doi-hom-nay.css">
+  <link rel="stylesheet" href="theo-doi-hom-nay-khoi.css">
   <link rel="stylesheet" href="app-nav.css">
+  <link rel="stylesheet" href="theo-doi-kieu-github.css">
+  <script src="nhat-ky-theme.js"></script>
 <link rel="stylesheet" href="hoi-dap.css">
 </head>
 <body class="nd td">
@@ -17,28 +22,105 @@
   <main class="page app-page">
     <div class="page-head topbar">
       <h1>Theo dõi việc</h1>
+      <div class="tdn-day" role="group" aria-label="Chọn ngày">
+        <button type="button" id="day-prev" aria-label="Ngày trước"><span data-octicon="chevron-left"></span></button>
+        <strong id="day-label" aria-live="polite">Hôm nay</strong>
+        <button type="button" id="day-next" aria-label="Ngày sau"><span data-octicon="chevron-right"></span></button>
+      </div>
       <div class="live-controls">
         <time id="checked"></time>
-        <button type="button" class="nd-btn primary" id="add-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Thêm việc</button>
+        <div class="nk"><div class="nk-mode" id="mode" role="group" aria-label="Giao diện"></div></div>
+        <button type="button" class="nd-btn" id="truc" aria-pressed="false"><span data-octicon="screen-full"></span>Màn trực</button>
+        <button type="button" class="nd-btn primary" id="add-open"><span data-octicon="plus"></span>Thêm việc</button>
       </div>
     </div>
     <div id="error" role="alert" hidden></div>
-    <section class="td-quyet" id="quyet" data-col="quyet" aria-labelledby="quyet-title" hidden>
-      <h2 id="quyet-title"><svg class="td-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.6v4M8 11.2v.2"/></svg>Cần sếp quyết <span class="td-count" id="quyet-count"></span></h2>
-      <div class="td-quyet-list" id="quyet-list"></div>
-    </section>
-    <div class="td-board" id="board">
-      <section class="td-col" data-col="sap" aria-labelledby="h-sap"><h2 id="h-sap"><svg class="td-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke-dasharray="2.4 2.2"/></svg>Sắp làm <span class="td-count"></span></h2><div class="td-list"></div></section>
-      <section class="td-col" data-col="dang" aria-labelledby="h-dang"><h2 id="h-dang"><svg class="td-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path class="fill" d="M8 3.6a4.4 4.4 0 0 1 0 8.8z"/></svg>Đang làm <span class="td-count"></span></h2><div class="td-list"></div></section>
-      <section class="td-col" data-col="dung" aria-labelledby="h-dung"><h2 id="h-dung"><svg class="td-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M6.4 5.8v4.4M9.6 5.8v4.4"/></svg>Tạm dừng <span class="td-count"></span></h2><div class="td-list"></div></section>
-      <section class="td-col" data-col="xong" aria-labelledby="h-xong"><h2 id="h-xong"><svg class="td-ico" viewBox="0 0 16 16" aria-hidden="true"><circle class="fill" cx="8" cy="8" r="7"/><path class="tick" d="M5 8.3l2 2 4-4.3"/></svg>Đã lên web <span class="td-count"></span></h2><div class="td-list"></div>
-        <a class="td-link" href="/nhat-ky-cong-viec.html">Mọi việc đã làm theo ngày: Nhật ký →</a></section>
+    <section class="tdn-kpis" id="kpis" aria-label="Số của ngày đang chọn"></section>
+    <div class="tdn-tabs" role="tablist" aria-label="Xem theo">
+      <button type="button" role="tab" id="t-hom-nay" aria-controls="p-hom-nay" data-tab="hom-nay"><span data-octicon="pulse"></span>Hôm nay</button>
+      <button type="button" role="tab" id="t-bang" aria-controls="p-bang" data-tab="bang"><span data-octicon="project"></span>Bảng cột <span class="tdn-tab-n" id="t-bang-n"></span></button>
+      <button type="button" role="tab" id="t-lich-su" aria-controls="p-lich-su" data-tab="lich-su"><span data-octicon="history"></span>Lịch sử</button>
     </div>
+
+    <section class="tdn" id="p-hom-nay" role="tabpanel" aria-labelledby="t-hom-nay">
+      <div class="tdn-grid">
+        <div class="tdn-left">
+          <section class="card tdn-doing" aria-labelledby="doing-title">
+            <div class="card-head"><h2 id="doing-title">Đang làm lúc này</h2><span class="tdn-count" id="doing-n"></span><span class="aside">đồng hồ tính từ lúc bắt đầu làm</span></div>
+            <ul class="tdn-mini" id="doing-list"><li class="tdn-empty">Đang tải…</li></ul>
+          </section>
+          <section class="card tdn-tl" aria-labelledby="tl-title">
+            <div class="card-head"><h2 id="tl-title">Dòng thời gian hôm nay</h2><span class="aside">mỗi việc một hàng, từ lúc bắt đầu tới lúc lên web</span></div>
+            <div class="tdn-tl-body" id="tl"></div>
+          </section>
+          <section class="card tdn-done" aria-labelledby="done-title">
+            <div class="card-head"><h2 id="done-title">Đã lên web hôm nay</h2><span class="aside">bấm một việc để xem ảnh trước/sau, bản bấm thử</span></div>
+            <ul class="tdn-list" id="done-list"><li class="tdn-empty">Đang tải…</li></ul>
+          </section>
+        </div>
+        <aside class="tdn-rail">
+          <section class="card tdn-quyet" id="r-quyet" aria-labelledby="r-quyet-title" hidden>
+            <div class="card-head"><h2 id="r-quyet-title">Cần sếp quyết</h2><span class="tdn-count" id="r-quyet-n"></span></div>
+            <ul class="tdn-mini" id="r-quyet-list"></ul>
+          </section>
+          <section class="card tdn-tm" aria-labelledby="tm-title">
+            <div class="card-head"><h2 id="tm-title">Khối lượng hôm nay</h2></div>
+            <div class="tdn-tm-body" id="tm"></div>
+          </section>
+          <section class="card tdn-cg-card" aria-labelledby="cg-title">
+            <div class="card-head"><h2 id="cg-title">Đóng góp</h2><span class="aside">bấm một ô để xem ngày đó</span></div>
+            <div class="tdn-cg-box" id="cg"></div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section id="p-bang" role="tabpanel" aria-labelledby="t-bang" hidden>
+      <section class="td-quyet" id="quyet" data-col="quyet" aria-labelledby="quyet-title" hidden>
+        <h2 id="quyet-title"><span data-octicon="question" class="td-ico"></span>Cần sếp quyết <span class="td-count" id="quyet-count"></span></h2>
+        <div class="td-quyet-list" id="quyet-list"></div>
+      </section>
+      <div class="td-board" id="board">
+        <section class="td-col" data-col="sap" aria-labelledby="h-sap"><h2 id="h-sap"><span data-octicon="issue-draft" class="td-ico"></span>Sắp làm <span class="td-count"></span></h2><div class="td-list"></div></section>
+        <section class="td-col" data-col="dang" aria-labelledby="h-dang"><h2 id="h-dang"><span data-octicon="git-pull-request" class="td-ico"></span>Đang làm <span class="td-count"></span></h2><div class="td-list"></div></section>
+        <section class="td-col" data-col="dung" aria-labelledby="h-dung"><h2 id="h-dung"><span data-octicon="pause" class="td-ico"></span>Tạm dừng <span class="td-count"></span></h2><div class="td-list"></div></section>
+        <section class="td-col" data-col="xong" aria-labelledby="h-xong"><h2 id="h-xong"><span data-octicon="check-circle-fill" class="td-ico"></span>Đã lên web <span class="td-count"></span></h2><div class="td-list"></div>
+          <a class="td-link" href="#lich-su">Mọi việc đã làm theo ngày: Lịch sử →</a></section>
+      </div>
+    </section>
+
+    <section class="nk" id="p-lich-su" role="tabpanel" aria-labelledby="t-lich-su" hidden>
+      <div class="nk-live-row"><span class="live" id="live"><i></i><span id="liveTxt">Đang tải…</span></span></div>
+      <div id="nk-error" class="nk-error" role="alert" hidden></div>
+      <div class="nk-grid">
+        <div class="nk-main">
+        <section class="card nk-week" aria-labelledby="weekTitle">
+          <div class="card-head"><h2 id="weekTitle">Đang tải…</h2><span class="aside" id="weekAside"></span></div>
+          <div class="nk-sum" id="weekSum"></div>
+          <div class="nk-cal" id="cal" role="group" aria-label="Số thay đổi theo khu và ngày"></div>
+        </section>
+
+        <section class="nk-feed" aria-labelledby="feedTitle">
+          <div class="nk-feed-head"><h2 id="feedTitle">Từng ngày</h2><div class="fbar" id="fbar" aria-live="polite"></div></div>
+          <div id="feed"></div>
+          <button type="button" class="btn nk-more" id="more" hidden></button>
+        </section>
+        </div>
+        <aside class="nk-rail">
+        <section class="card nk-hours" aria-labelledby="hoursTitle">
+          <div class="card-head"><h2 id="hoursTitle">Giờ làm</h2><span class="aside" id="hoursScope"></span></div>
+          <div id="hours"></div>
+        </section>
+        </aside>
+      </div>
+      <div class="tooltip" id="tooltip" hidden></div>
+      <div class="toast" id="toast" hidden role="status"></div>
+    </section>
   </main>
   <dialog id="view-dialog" class="nd-dialog td-dialog td-view" aria-labelledby="v-title">
     <div class="nd-dialog-head">
       <h2 id="v-title"></h2>
-      <button type="button" class="nd-icon" data-close aria-label="Đóng"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+      <button type="button" class="nd-icon" data-close aria-label="Đóng"><span data-octicon="x"></span></button>
     </div>
     <div class="nd-dialog-body">
       <p class="td-v-meta" id="v-meta"></p>
@@ -58,7 +140,7 @@
     <form id="card-form" novalidate>
       <div class="nd-dialog-head">
         <h2 id="card-title">Việc mới</h2>
-        <button type="button" class="nd-icon" data-close aria-label="Đóng"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+        <button type="button" class="nd-icon" data-close aria-label="Đóng"><span data-octicon="x"></span></button>
       </div>
       <div class="nd-dialog-body">
         <label class="nd-field">Tên việc
@@ -69,7 +151,7 @@
         </label>
         <fieldset class="td-seg" id="f-col"><legend>Ở cột</legend></fieldset>
         <div class="td-row2">
-          <label class="nd-field">Mảng<select id="f-lane"></select></label>
+          <label class="nd-field">Khu<select id="f-lane"></select></label>
           <label class="nd-field"><span>Số PR <span class="nd-optional">(không bắt buộc)</span></span>
             <input id="f-prs" type="text" inputmode="numeric" autocomplete="off" placeholder="758, 760" aria-describedby="f-prs-hint">
           </label>
@@ -95,8 +177,18 @@
   <script src="viec-can-lam-table.js"></script>
   <script src="tim-cont.js"></script>
   <script src="app-nav.js"></script>
+  <script src="octicons-github.js"></script>
   <script src="theo-doi-viec-xem.js"></script>
+  <!-- Tab Hôm nay nạp trước bảng việc và Nhật ký: nghe sự kiện td:data, nk:data trước khi hai bên phát lần đầu -->
+  <script src="theo-doi-hom-nay-chung.js"></script>
+  <script src="theo-doi-hom-nay-so-lon.js"></script>
+  <script src="theo-doi-hom-nay-dong-thoi-gian.js"></script>
+  <script src="theo-doi-hom-nay-khoi-luong.js"></script>
+  <script src="theo-doi-hom-nay.js"></script>
   <script src="theo-doi-viec-ui.js"></script>
+  <script src="nhat-ky-cong-viec-ui.js"></script>
+  <script src="theo-doi-tab.js"></script>
+  <script src="theo-doi-man-truc.js"></script>
   <script src="hoi-dap-chu.js"></script>
   <script src="hoi-dap.js"></script>
 </body>
