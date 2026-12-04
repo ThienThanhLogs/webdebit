@@ -3,7 +3,8 @@
 
 Đây là bộ công cụ của bot hỏi đáp (`zalo_bot.tools`, cùng danh sách trường gửi ra ngoài theo ZALO-BOT-01 Q5 nới) đưa cho Hermes qua MCP.
 Mỗi kết nối một tiến trình: systemd mở socket `/run/v7-hermes/so.sock` (`v7-hermes-so.socket`, Accept=yes) và nối stdin/stdout của
-tiến trình này vào kết nối, nên lần nào cũng chạy mã của bản phát hành hiện tại. Container Hermes chỉ thấy socket đó, qua cầu nối
+tiến trình này vào kết nối, nên kết nối mới chạy mã của bản phát hành hiện tại; kết nối đang mở tự thoát sau lượt trả lời đầu tiên kể
+từ khi bản phát hành đổi (Hermes tự nối lại). Container Hermes chỉ thấy socket đó, qua cầu nối
 `scripts/hermes-hao/so_bridge.py`.
 
 Không ghi được sổ, và ranh giới nằm ở quyền chứ không ở lời dặn: tiến trình chạy dưới user `v7hermes`, uid này được khai cho API là
@@ -26,7 +27,7 @@ from typing import Any
 
 import v7_office_mcp
 from zalo_bot import tools
-from zalo_bot.config import LOGIN, User
+from zalo_bot.config import LOGIN, RELEASE_LINK, User
 from zalo_bot.webapi import WebApi
 
 LOGIN_ENV = "WEBDEBIT_HERMES_LOGIN"
@@ -60,6 +61,11 @@ def table(api: WebApi, login: str, *, clock: Callable[[], float] = time.time, do
             for tool in tools.TOOLS if role == "admin" or not tool.admin}
 
 
+def release_moved(link: Path, release: Path = RELEASE) -> bool:
+    """`current` đã trỏ sang bản phát hành khác bản đang chạy. Không có `current` (chạy thử ngoài hao) thì không tính là đổi."""
+    return link.exists() and os.path.realpath(link) != os.path.realpath(release)
+
+
 def main() -> int:
     login = os.environ.get(LOGIN_ENV, "")
     if not LOGIN.fullmatch(login):
@@ -72,8 +78,19 @@ def main() -> int:
         return 2
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
-    bang = table(api, login, log=lambda line: print(f"hermes-so: {line}", file=sys.stderr, flush=True))
-    return v7_office_mcp.serve(sys.stdin, sys.stdout, bang, SERVER)
+    def log(line: str) -> None:
+        print(f"hermes-so: {line}", file=sys.stderr, flush=True)
+
+    # Hermes giữ một kết nối lâu dài. Sau khi trả lời mà thấy bản phát hành đã đổi thì thoát: lượt gọi sau Hermes thấy tiến trình đã
+    # dừng, tự sinh lại và gọi lại một lần, lần này chạy mã mới. Chỉ thoát ngay sau một lượt trả lời (không thoát lúc ngồi không) để
+    # mỗi lần nối lại đều theo sau một lượt gọi thành công, không làm cạn hạn mức nối lại của Hermes.
+    def moved() -> bool:
+        if release_moved(Path(RELEASE_LINK)):
+            log("bản phát hành đổi, thoát để Hermes nối lại")
+            return True
+        return False
+
+    return v7_office_mcp.serve(sys.stdin, sys.stdout, table(api, login, log=log), SERVER, moved)
 
 
 if __name__ == "__main__":

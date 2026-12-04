@@ -2758,7 +2758,7 @@ Hermes Agent riêng của người dùng (chat Telegram) chạy 24/7 trên `hao`
 
 | Phần | Chạy ở đâu | Cập nhật |
 | --- | --- | --- |
-| Công cụ tra sổ `v7_hermes_so.py` | `v7-hermes-so.socket` + `v7-hermes-so@.service`, user `v7hermes`, mỗi kết nối một tiến trình từ bản phát hành | Theo `Deploy hao`: kết nối mới chạy mã mới; kết nối đang mở tự đóng sau tối đa một giờ (`RuntimeMaxSec`) và Hermes tự nối lại |
+| Công cụ tra sổ `v7_hermes_so.py` | `v7-hermes-so.socket` + `v7-hermes-so@.service`, user `v7hermes`, mỗi kết nối một tiến trình từ bản phát hành | Theo `Deploy hao`: kết nối mới chạy mã mới; kết nối đang mở tự thoát sau lượt trả lời đầu tiên kể từ khi `current` đổi, Hermes tự sinh lại và gọi lại lượt sau |
 | Cổng ra và Hermes | Docker compose `hermes-telegram` từ bản cài `/opt/webdebit-hermes` | Tay, có chủ đích: image bên thứ ba ghim digest trong `scripts/hermes-hao/compose.yaml` |
 | Cấu hình, trí nhớ, kỹ năng, khóa của Hermes | volume Docker `hermes-telegram-home` | Hermes tự ghi; không vào repo |
 
@@ -2819,7 +2819,6 @@ EnvironmentFile=/etc/webdebit-hermes/so.env
 Environment=PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/srv/v7/auto-releases/current
 ExecStart=/usr/bin/python3 /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_hermes_so.py
-RuntimeMaxSec=3600
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
