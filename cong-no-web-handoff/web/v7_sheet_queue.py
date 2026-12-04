@@ -444,11 +444,44 @@ def project_customer(queue: dict[str, Any], ledger: dict[str, Any], other_custom
                 and str(trip.get("event_date") or "")[:10] == row.get("event_date")):
             trip_types[str(trip["id"])] = row["durian_type"]
     removed = removed_trips(queue, ledger)
+    paired = _container_changes(visible, removed, ledger)
+    removed = [item for item in removed if item["trip_id"] not in paired]
     return {"snapshot_sha256": queue["snapshot_sha256"], "items": visible, "trip_types": trip_types,
             "new_count": sum(row["sync_state"] == "NEW" for row in visible),
             "conflict_count": sum(row["sync_state"] == "CONFLICT" for row in visible),
             "waiting_items": waiting, "waiting_count": len(waiting),
             "removed_items": removed, "removed_count": len(removed)}
+
+
+def _container_changes(visible: list[dict[str, Any]], removed: list[dict[str, Any]], ledger: dict[str, Any]) -> set[int]:
+    """MAY-SUA-CONT-01: booking sửa số container của một dòng sau khi máy đã đưa chuyến vào sổ. Trả mã các chuyến đã ghép.
+
+    Dòng chuyến mới (NEW) và chuyến web lấy từ nguồn mà nguồn không còn container của nó (`removed`) là một chuyến khi cùng số
+    booking (khác rỗng) và ngày lệch không quá 3 ngày. Một booking chung nhiều container là thường (đo trên `hao` 4/12/2026: 40
+    nhóm cùng booking cùng ngày), nên chỉ ghép khi mỗi bên có đúng một bên kia. Dòng thành CONFLICT `CONTAINER_CHANGED` trỏ vào
+    chuyến cũ để máy sửa ô container (v7_inbox), không thêm chuyến thứ hai; chuyến cũ thôi báo "Sheet không còn dòng này".
+    """
+    new = [item for item in visible if item["sync_state"] == "NEW"]
+    if not removed or not new:   # thường gặp: không đọc booking của mọi chuyến (HIEU-NANG-03)
+        return set()
+    ids = {gone["trip_id"] for gone in removed}
+    bookings = {trip["id"]: _container(trip.get("booking")) for trip in ledger.get("trips", []) if trip.get("id") in ids}
+
+    def same(item: dict[str, Any], gone: dict[str, Any]) -> bool:
+        booking = bookings.get(gone["trip_id"])
+        return bool(booking) and booking == _container(item.get("booking")) and abs(
+            (dt.date.fromisoformat(str(item["event_date"])[:10]) - dt.date.fromisoformat(gone["event_date"])).days) <= 3
+
+    paired = set()
+    for gone in removed:
+        rows = [item for item in new if same(item, gone)]
+        if len(rows) != 1 or sum(same(rows[0], other) for other in removed) != 1:
+            continue
+        rows[0].update({"sync_state": "CONFLICT", "sync_reason": "CONTAINER_CHANGED", "changed_fields": ["container"],
+                        "existing_kind": "trip", "existing_id": gone["trip_id"], "existing_debt_month": gone.get("month"),
+                        "existing_values": {"container": gone["container"]}})
+        paired.add(gone["trip_id"])
+    return paired
 
 
 def removed_trips(queue: dict[str, Any], ledger: dict[str, Any], *, include_kept=False) -> list[dict[str, Any]]:

@@ -12,4 +12,4 @@ Người dùng/chủ nghiệp vụ chốt: booking bị sửa sau khi chuyến �
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT nguyên tắc. Chi tiết phiếu điều chỉnh/đảo thuộc P0-05/D07, vẫn CÒN MỞ. Chưa triển khai. **Sửa 20/10/2026:** vế "có người duyệt" hết hiệu lực theo `V6-DB`; cách điều chỉnh theo [`V7-SO`](v7-so.md) (tính tiền ngay, có vết người làm). Phần giữ phiếu, mã chuyến và snapshot nguồn lúc ghi vẫn hiệu lực.
+ĐÃ CHỐT nguyên tắc. Chi tiết phiếu điều chỉnh/đảo thuộc P0-05/D07, vẫn CÒN MỞ. Chưa triển khai. **Sửa 20/10/2026:** vế "có người duyệt" hết hiệu lực theo `V6-DB`; cách điều chỉnh theo [`V7-SO`](v7-so.md) (tính tiền ngay, có vết người làm). Phần giữ phiếu, mã chuyến và snapshot nguồn lúc ghi vẫn hiệu lực. **Sửa 4/12/2026:** booking sửa số container của chuyến máy đã đưa vào sổ thì máy sửa ô container theo booking ([`MAY-SUA-CONT-01`](may-sua-cont-01.md)); vế giữ mã chuyến không còn áp cho số container.
