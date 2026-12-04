@@ -114,6 +114,23 @@ test('commodities: under 1% folds into Khác, unsorted last, bigger first', () =
   assert.deepEqual(coms.find(g => g.key === 'Dừa').members, []);
 });
 
+test('commodities: ca chung với bot hỏi đáp (tests/golden/tong-quan-mat-hang.json, luật ARCH-03); trang không vẽ khối thì null', () => {
+  const golden = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'tests', 'golden', 'tong-quan-mat-hang.json'), 'utf8'));
+  assert.ok(golden.cases.length >= 5);
+  for (const c of golden.cases) {
+    const debt = { ...golden.debt, ...c.sua };
+    let groups = null;
+    try {   // như dashboard-v7.js: tiền sai khuôn thì không có dòng; tổng hay chip lệch thì không vẽ khối
+      const rows = M.debtors(debt);
+      if (M.totalsMatch(rows, debt) && M.riskMatches(M.risks(rows), debt.summary)) {
+        groups = M.commodities(rows).map(g => ({ mat_hang: g.key, so_khach: g.count, con_phai_thu_vnd: String(g.total),
+          qua_han_vnd: String(g.late), gom: g.members }));
+      }
+    } catch { groups = null; }
+    assert.deepEqual(groups, c.expect, c.ten);
+  }
+});
+
 test('commodities: late is the positive overdue, so a credit in old debt never makes the bar longer than the total', () => {
   const credit = { ...debt, customers: [customer(1, 'Khách A', ['500', '0', '0', '-50', '0'], { commodity: 'Mít' }),
     customer(2, 'Khách B', ['100', '0', '300', '0', '0'], { commodity: 'Chuối' })] };

@@ -1,0 +1,315 @@
+{
+ "_": "Công nợ theo mặt hàng của Tổng quan (DASH-07): ca chung cho DashboardModel (preview/dashboard-v7-model.js, test-dashboard-v7-model.js) và tools/zalo_bot/mat_hang.py (test_zalo_bot_mat_hang.py), luật ARCH-03. Dữ liệu giả; 'Chanh' đúng 1% tổng nên không gộp vào 'Khác'. Ca có 'sua' thay khóa cấp đầu của 'debt'; expect null là trang không vẽ khối.",
+ "debt": {
+  "as_of": "2026-11-22",
+  "rule": {
+   "due_after_months": 1,
+   "long_overdue_months": 3,
+   "no_pay_days": 60,
+   "no_trip_days": 90,
+   "active_trip_days": 30
+  },
+  "receivable_vnd": "1000000000",
+  "due_tiers": [
+   {
+    "tier": "not_due",
+    "receivable_vnd": "404000000"
+   },
+   {
+    "tier": "due_this_month",
+    "receivable_vnd": "250000000"
+   },
+   {
+    "tier": "late_1_2",
+    "receivable_vnd": "294000000"
+   },
+   {
+    "tier": "late_3_6",
+    "receivable_vnd": "50000000"
+   },
+   {
+    "tier": "late_over_6",
+    "receivable_vnd": "2000000"
+   }
+  ],
+  "summary": {
+   "high_customers": 2,
+   "high_overdue_vnd": "302000000",
+   "overdue_customers": 4,
+   "overdue_vnd": "346000000",
+   "long_overdue_vnd": "52000000"
+  },
+  "customers": [
+   {
+    "customer_id": 1,
+    "name": "Khách thử 1",
+    "commodity": "Sầu riêng",
+    "transport_mode": "CANG",
+    "outstanding_vnd": "600000000",
+    "tiers_vnd": [
+     "100000000",
+     "200000000",
+     "300000000",
+     "0",
+     "0"
+    ],
+    "overdue_vnd": "300000000",
+    "long_overdue_vnd": "0",
+    "risk": "high",
+    "months": []
+   },
+   {
+    "customer_id": 2,
+    "name": "Khách thử 2",
+    "commodity": "Sầu riêng",
+    "transport_mode": "BO",
+    "outstanding_vnd": "206000000",
+    "tiers_vnd": [
+     "206000000",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "overdue_vnd": "0",
+    "long_overdue_vnd": "0",
+    "risk": "ok",
+    "months": []
+   },
+   {
+    "customer_id": 3,
+    "name": "Khách thử 3",
+    "commodity": "Dừa",
+    "transport_mode": null,
+    "outstanding_vnd": "150000000",
+    "tiers_vnd": [
+     "50000000",
+     "50000000",
+     "0",
+     "50000000",
+     "0"
+    ],
+    "overdue_vnd": "50000000",
+    "long_overdue_vnd": "50000000",
+    "risk": "watch",
+    "months": []
+   },
+   {
+    "customer_id": 4,
+    "name": "Khách thử 4",
+    "commodity": "Dừa",
+    "transport_mode": null,
+    "outstanding_vnd": "20000000",
+    "tiers_vnd": [
+     "30000000",
+     "0",
+     "-10000000",
+     "0",
+     "0"
+    ],
+    "overdue_vnd": "-10000000",
+    "long_overdue_vnd": "0",
+    "risk": "ok",
+    "months": []
+   },
+   {
+    "customer_id": 5,
+    "name": "Khách thử 5",
+    "commodity": "Thanh long",
+    "transport_mode": null,
+    "outstanding_vnd": "5000000",
+    "tiers_vnd": [
+     "5000000",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "overdue_vnd": "0",
+    "long_overdue_vnd": "0",
+    "risk": "ok",
+    "months": []
+   },
+   {
+    "customer_id": 6,
+    "name": "Khách thử 6",
+    "commodity": "Mít",
+    "transport_mode": "CANG",
+    "outstanding_vnd": "4000000",
+    "tiers_vnd": [
+     "0",
+     "0",
+     "4000000",
+     "0",
+     "0"
+    ],
+    "overdue_vnd": "4000000",
+    "long_overdue_vnd": "0",
+    "risk": "watch",
+    "months": []
+   },
+   {
+    "customer_id": 7,
+    "name": "Khách thử 7",
+    "commodity": null,
+    "transport_mode": null,
+    "outstanding_vnd": "3000000",
+    "tiers_vnd": [
+     "3000000",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "overdue_vnd": "0",
+    "long_overdue_vnd": "0",
+    "risk": "ok",
+    "months": []
+   },
+   {
+    "customer_id": 8,
+    "name": "Khách thử 8",
+    "commodity": "Sầu riêng",
+    "transport_mode": null,
+    "outstanding_vnd": "2000000",
+    "tiers_vnd": [
+     "0",
+     "0",
+     "0",
+     "0",
+     "2000000"
+    ],
+    "overdue_vnd": "2000000",
+    "long_overdue_vnd": "2000000",
+    "risk": "high",
+    "months": []
+   },
+   {
+    "customer_id": 9,
+    "name": "Khách thử 9",
+    "commodity": "Chanh",
+    "transport_mode": "BO",
+    "outstanding_vnd": "10000000",
+    "tiers_vnd": [
+     "10000000",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "overdue_vnd": "0",
+    "long_overdue_vnd": "0",
+    "risk": "ok",
+    "months": []
+   }
+  ]
+ },
+ "cases": [
+  {
+   "ten": "đủ, khớp tổng và chip",
+   "sua": {},
+   "expect": [
+    {
+     "mat_hang": "Sầu riêng cảng",
+     "so_khach": 1,
+     "con_phai_thu_vnd": "600000000",
+     "qua_han_vnd": "300000000",
+     "gom": []
+    },
+    {
+     "mat_hang": "Sầu riêng bộ",
+     "so_khach": 1,
+     "con_phai_thu_vnd": "206000000",
+     "qua_han_vnd": "0",
+     "gom": []
+    },
+    {
+     "mat_hang": "Dừa",
+     "so_khach": 2,
+     "con_phai_thu_vnd": "170000000",
+     "qua_han_vnd": "40000000",
+     "gom": []
+    },
+    {
+     "mat_hang": "Chanh",
+     "so_khach": 1,
+     "con_phai_thu_vnd": "10000000",
+     "qua_han_vnd": "0",
+     "gom": []
+    },
+    {
+     "mat_hang": "Khác",
+     "so_khach": 2,
+     "con_phai_thu_vnd": "9000000",
+     "qua_han_vnd": "4000000",
+     "gom": [
+      "Mít · cảng",
+      "Thanh long"
+     ]
+    },
+    {
+     "mat_hang": "Chưa phân loại",
+     "so_khach": 2,
+     "con_phai_thu_vnd": "5000000",
+     "qua_han_vnd": "2000000",
+     "gom": []
+    }
+   ]
+  },
+  {
+   "ten": "tổng còn phải thu lệch tổng từng khách",
+   "sua": {
+    "receivable_vnd": "1000000001"
+   },
+   "expect": null
+  },
+  {
+   "ten": "một nhóm hạn trả lệch",
+   "sua": {
+    "due_tiers": [
+     {
+      "tier": "not_due",
+      "receivable_vnd": "404000001"
+     },
+     {
+      "tier": "due_this_month",
+      "receivable_vnd": "250000000"
+     },
+     {
+      "tier": "late_1_2",
+      "receivable_vnd": "294000000"
+     },
+     {
+      "tier": "late_3_6",
+      "receivable_vnd": "50000000"
+     },
+     {
+      "tier": "late_over_6",
+      "receivable_vnd": "2000000"
+     }
+    ]
+   },
+   "expect": null
+  },
+  {
+   "ten": "chip Rủi ro cao lệch summary",
+   "sua": {
+    "summary": {
+     "high_customers": 3,
+     "high_overdue_vnd": "302000000",
+     "overdue_customers": 4,
+     "overdue_vnd": "346000000",
+     "long_overdue_vnd": "52000000"
+    }
+   },
+   "expect": null
+  },
+  {
+   "ten": "tiền sai khuôn",
+   "sua": {
+    "receivable_vnd": "1e9"
+   },
+   "expect": null
+  }
+ ]
+}

@@ -104,6 +104,9 @@ def build(ctx: tools.Context, limit: int = 30) -> tuple[list[Case], int]:
     rows.sort(key=lambda row: -(verify._as_vnd(row.get("outstanding_vnd")) or 0))
     board = _get(ctx, "tong_quan", {})
     add("tong_no", "tong_quan", "Tổng nợ của mọi khách hiện là bao nhiêu?", _money((board or {}).get("tong_no_vnd")))
+    named = next((row for row in (board or {}).get("theo_mat_hang") or [] if row["mat_hang"] not in ("Khác", "Chưa phân loại")), None)
+    add("mat_hang", "tong_quan", f"Hàng {named['mat_hang']} còn phải thu bao nhiêu?" if named else "",
+        _money(named["con_phai_thu_vnd"]) if named else None)
     if rows:
         top = tools._name(ctx, rows[0]["customer_id"])
         add("no_nhieu_nhat", "tong_quan", "Khách nào đang nợ nhiều nhất?", [top] if top else None)
