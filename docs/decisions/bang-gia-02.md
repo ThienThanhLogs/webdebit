@@ -27,3 +27,5 @@ Mọi chuyến đang theo bảng và lệch giá đều được đổi khi lưu
 Khác Sheet: công thức Sheet tính lại mọi chuyến kể cả tháng cũ và giá đã sửa tay; web giữ tháng khóa và giá gõ tay. Trong lúc chạy song song (`SONG-SONG-01`) giá tự đổi trên web không ghi ngược lên Sheet; nếu Sheet giữ giá khác thì lệch được đối soát như mọi lệch khác.
 
 Tiêu chí và hợp đồng API: [`specs/v7-bang-gia-hieu-luc.md`](../../specs/v7-bang-gia-hieu-luc.md).
+
+**Cập nhật 4/12/2026:** hàng "Chưa có giá: vẫn bấm" bị thay bởi [`BANG-GIA-06`](bang-gia-06.md): máy tự điền giá theo bảng cho chuyến chưa có giá ở tháng đang mở; tháng khóa vẫn bấm sau khi mở khóa.

@@ -73,6 +73,7 @@ Mỗi quyết định là một file trong [`decisions/`](decisions/); bảng d�
 | <a id="bang-gia-03"></a>[BANG-GIA-03](decisions/bang-gia-03.md) | Bảng giá tra thêm Nơi đến; dòng cũ thiếu đích chỉ áp khi bổ sung | Thay Q4 của BANG-GIA-01; phần “trống không là mọi nơi đến” bị BANG-GIA-04 thay |
 | <a id="bang-gia-04"></a>[BANG-GIA-04](decisions/bang-gia-04.md) | Nơi đến không bắt buộc: trống là giá chung của nơi đi, giá đúng nơi đến thắng | Thay một phần BANG-GIA-03 (13/11/2026) |
 | <a id="bang-gia-05"></a>[BANG-GIA-05](decisions/bang-gia-05.md) | Khung Bảng giá dạng ma trận nơi đi × đợt giá, xem lại trước khi lưu | Thay bố cục lưới phẳng của BANG-GIA-01; không đổi luật tiền (13/11/2026) |
+| <a id="bang-gia-06"></a>[BANG-GIA-06](decisions/bang-gia-06.md) | Máy tự điền giá theo bảng cho chuyến chưa có giá ở tháng đang mở; tháng khóa vẫn bấm | Thay hàng "Chưa có giá: vẫn bấm" của BANG-GIA-02 (4/12/2026); bật bằng `WEBDEBIT_AUTO_SHEET=table` |
 | <a id="chung-tu-01"></a>[CHUNG-TU-01](decisions/chung-tu-01.md) | Dán chứng từ vào phiếu thu |  |
 | <a id="presence-01"></a>[PRESENCE-01](decisions/presence-01.md) | Thấy ai đang online, ô đang chọn, con trỏ chuột |  |
 | <a id="debit-note-01"></a>[DEBIT-NOTE-01](decisions/debit-note-01.md) | Xuất debit note theo tháng công nợ (Excel + PDF) |  |

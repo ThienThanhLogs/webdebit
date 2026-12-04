@@ -297,9 +297,9 @@ class InboxTests(unittest.TestCase):
 
     def test_machine_flag_off_or_errors_two_rounds_are_reported(self):
         # Audit vận hành 23/11/2026, O4: drop-in sửa tay làm mất cờ, hay máy lỗi ghi lặp lại, mà web vẫn 200.
-        full = {"auto_flags": "text,trips,prices,road,ps,headers", "auto_errors_last_round": 0, "auto_error_rounds": 0}
+        full = {"auto_flags": "text,trips,prices,road,ps,headers,table", "auto_errors_last_round": 0, "auto_error_rounds": 0}
         self.assertEqual(dog.check_inbox("x", health_opener(**full)), [])
-        self.assertEqual(dog.check_inbox("x", health_opener(**{**full, "auto_flags": "text,prices,road,ps,headers"})),
+        self.assertEqual(dog.check_inbox("x", health_opener(**{**full, "auto_flags": "text,prices,road,ps,headers,table"})),
                          ["Máy 15 phút trong API đang tắt trips (WEBDEBIT_AUTO_SHEET): "
                           "chuyến, giá hay phí theo Sheet không tự vào web nữa."])
         self.assertEqual(len(dog.check_inbox("x", health_opener(**{**full, "auto_flags": ""}))), 1)
@@ -874,7 +874,7 @@ class DebtSheetOffTests(Base):
         self.assertTrue(dog.debt_sheet_off(env))
         self.assertEqual(dog.auto_flags(False), dog.AUTO_FLAGS)
         with patch.object(dog, "AUTO_FLAGS_SET", None):
-            self.assertEqual(dog.auto_flags(True), ("text", "trips", "road", "ps"))
+            self.assertEqual(dog.auto_flags(True), ("text", "trips", "road", "ps", "table"))
         with patch.object(dog, "AUTO_FLAGS_SET", "text,trips"), patch.object(dog, "AUTO_FLAGS", ("text", "trips")):
             self.assertEqual(dog.auto_flags(True), ("text", "trips"))   # đặt biến thì theo đúng biến
 

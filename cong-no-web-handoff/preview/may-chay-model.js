@@ -217,7 +217,8 @@ const MayChayModel = (() => {
     return parts.join(' ');
   }
 
-  const WROTE_AUTO = { price: ['Ghi giá', 'chuyến'], ps: ['Tách phụ phí', 'chuyến'], trip: ['Thêm chuyến', 'chuyến'], event_date: ['Điền ngày', 'chuyến'] };
+  // `table` (BANG-GIA-06): máy điền giá theo bảng giá của sổ, không theo Sheet.
+  const WROTE_AUTO = { price: ['Ghi giá', 'chuyến'], ps: ['Tách phụ phí', 'chuyến'], trip: ['Thêm chuyến', 'chuyến'], event_date: ['Điền ngày', 'chuyến'], table: ['Điền giá theo bảng', 'chuyến'] };
   function autoCards(entries) {
     const groups = new Map();
     for (const entry of entries) {
@@ -229,8 +230,8 @@ const MayChayModel = (() => {
     return [...groups.values()].map(({ kind, id, list }) => {
       const [tag, unit] = WROTE_AUTO[kind] ?? ['Điền chữ', 'chỗ'];
       const pending = list.filter(entry => entry.pending).length, one = list.length === 1 ? list[0] : null;
-      const amt = kind === 'price' && one ? `${money(one.before_unit_price_vnd)} → ${money(one.unit_price_vnd)}` : null;
-      return { at: list.reduce((acc, entry) => (entry.at > acc ? entry.at : acc), ''), id, tag, tone: 'ok', amt, why: `${list.length} ${unit} theo Sheet${one?.container ? `, cont ${one.container}` : ''}${pending ? `; ${pending} chưa có giá nên chưa cộng nợ` : ''}.` };
+      const amt = (kind === 'price' || kind === 'table') && one ? `${money(one.before_unit_price_vnd)} → ${money(one.unit_price_vnd)}` : null;
+      return { at: list.reduce((acc, entry) => (entry.at > acc ? entry.at : acc), ''), id, tag, tone: 'ok', amt, why: `${list.length} ${unit} ${kind === 'table' ? 'theo bảng giá' : 'theo Sheet'}${one?.container ? `, cont ${one.container}` : ''}${pending ? `; ${pending} chưa có giá nên chưa cộng nợ` : ''}.` };
     });
   }
   // Hôm nay máy đã đụng vào tiền của ai, cả qua lượt đối soát lẫn qua hộp chờ trong API; mới trước.

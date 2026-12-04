@@ -2457,7 +2457,7 @@ Rollback: xóa bốn dòng, mọi nhóm về lại check chính.
 
 Máy 15 phút trong API (O4): `/healthz` phần `inbox` có `auto_flags`, `auto_errors_last_round`, `auto_error_rounds`,
 `last_write_at`. Nhóm tiền báo khi máy lỗi hai lượt liền, hay khi thiếu cờ so với `WEBDEBIT_ALERT_AUTO_FLAGS` (mặc định
-`text,trips,prices,road,ps,headers`, đúng drop-in `auto-sheet.conf`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
+`text,trips,prices,road,ps,headers,table`, đúng drop-in `auto-sheet.conf`; đã thôi Sheet sổ nợ thì bỏ `prices,headers`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
 trong `alert.env` cùng lúc. Xem cờ đang chạy: `curl -s http://127.0.0.1:8780/healthz | python3 -m json.tool`.
 
 ### Ổ cứng (bổ sung 3/12/2026) — timer `webdebit-smart`
