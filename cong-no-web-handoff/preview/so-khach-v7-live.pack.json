@@ -10,7 +10,8 @@
     "so-khach-v7-reference.css",
     "so-khach-v7-detail.css",
     "so-khach-v7-phone.css",
-    "cong-no-thong-bao.css"
+    "cong-no-thong-bao.css",
+    "hoi-dap.css"
   ],
   "js": [
     "cong-no-format.js",
@@ -57,6 +58,7 @@
     "so-khach-v7-tabs-ui.js",
     "so-khach-v7-overview-ui.js",
     "so-khach-v7-contact-ui.js",
-    "so-khach-v7-ui.js"
+    "so-khach-v7-ui.js",
+    "hoi-dap.js"
   ]
 }

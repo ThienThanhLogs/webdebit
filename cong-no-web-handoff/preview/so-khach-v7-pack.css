@@ -1549,3 +1549,74 @@ td.is-saving,.info-edit.is-saving{color:#5b6b7d}
 .book-status-row .retry-command:hover{background:#fff5f5}
 @media (max-width:760px){.book-status-row{flex-wrap:wrap;padding:8px 12px}.book-status-row span{flex-basis:calc(100% - 30px)}
   .book-status-row .retry-command{min-height:40px;margin-left:30px}}
+/* Ô chat hỏi đáp (HOI-WEB-01): nút "Hỏi đáp" góc phải dưới và khung chat nổi. Trang nào nạp hoi-dap.js thì nạp file này.
+   Token khai cục bộ cùng giá trị với cong-no-theme.css, vì Sổ khách không nạp theme chung. Lớp nổi z-index 48: trên bảng,
+   dưới ngăn kéo (50–70) và hộp hỏi (80–95) của các trang. */
+.hoi-dap{
+  --hd-surface:#fff;--hd-line:#d7dce3;--hd-line-soft:#e9ecf0;--hd-head:#f3f5f8;
+  --hd-ink:#1a1a19;--hd-ink-2:#52514e;--hd-ink-3:#64625c;
+  --hd-accent:#2a78d6;--hd-accent-ink:#1c5cab;--hd-accent-soft:#eaf2fc;
+  --hd-critical:#c8322f;--hd-nav:#16324f;--hd-shadow:#1f293740;
+  --radius:10px;
+  font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--hd-ink)
+}
+.hoi-dap [hidden]{display:none !important}
+.hoi-dap button{font:inherit;cursor:pointer}
+.hoi-dap :focus-visible{outline:2px solid var(--hd-accent);outline-offset:2px}
+
+.hoi-dap-nut{position:fixed;right:20px;bottom:20px;z-index:48;display:flex;align-items:center;gap:8px;height:48px;padding:0 20px 0 16px;
+  border:0;border-radius:999px;background:var(--hd-nav);color:#fff;font-weight:600;box-shadow:0 4px 14px var(--hd-shadow)}
+.hoi-dap-nut:hover{background:var(--hd-accent-ink)}
+.hoi-dap-nut svg{flex:none}
+/* Sổ khách: dòng "Đang lưu" nằm đúng góc này trong lúc ghi; nút nhường chỗ lên trên. */
+body:has(.book-status-row.is-saving) .hoi-dap-nut{bottom:72px}
+
+.hoi-dap-khung{position:fixed;right:16px;bottom:16px;z-index:48;display:flex;flex-direction:column;width:400px;max-width:calc(100vw - 32px);
+  height:min(600px,calc(100vh - 32px));background:var(--hd-surface);border:1px solid var(--hd-line);border-radius:var(--radius);
+  box-shadow:0 12px 32px var(--hd-shadow);overflow:hidden}
+.hoi-dap-dau{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 8px 6px 16px;background:var(--hd-head);border-bottom:1px solid var(--hd-line)}
+.hoi-dap-dau h2{margin:0 auto 0 0;font-size:16px;font-weight:700}
+.hoi-dap-nut-phu{height:40px;padding:0 12px;border:1px solid transparent;border-radius:var(--radius);background:none;color:var(--hd-accent-ink);font-weight:600}
+.hoi-dap-nut-phu:hover{border-color:var(--hd-line);background:var(--hd-surface)}
+.hoi-dap-nut-phu:disabled{color:var(--hd-ink-3);cursor:default;border-color:transparent;background:none}
+.hoi-dap-dong{width:40px;height:40px;border:0;border-radius:var(--radius);background:none;color:var(--hd-ink-2);font-size:22px;line-height:1}
+.hoi-dap-dong:hover{background:var(--hd-line-soft);color:var(--hd-ink)}
+
+.hoi-dap-log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.hoi-dap-mo-dau{color:var(--hd-ink-2)}
+.hoi-dap-mo-dau p{margin:0 0 10px}
+.hoi-dap-mau{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.hoi-dap-mau button{min-height:40px;padding:8px 12px;border:1px solid var(--hd-line);border-radius:var(--radius);background:var(--hd-surface);color:var(--hd-ink);text-align:left}
+.hoi-dap-mau button:hover{border-color:var(--hd-accent);background:var(--hd-accent-soft)}
+
+.hoi-dap-hoi{align-self:flex-end;max-width:85%;padding:8px 12px;border-radius:var(--radius);background:var(--hd-accent-soft);white-space:pre-wrap;overflow-wrap:anywhere}
+.hoi-dap-dap{align-self:stretch;padding:10px 12px;border:1px solid var(--hd-line-soft);border-radius:var(--radius);background:var(--hd-head)}
+.hoi-dap-chu{white-space:pre-wrap;overflow-wrap:anywhere}
+.hoi-dap-ghi{margin:8px 0 0;padding:0;list-style:none;color:var(--hd-ink-3);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.hoi-dap-ghi li+li{margin-top:2px}
+.hoi-dap-viec{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.hoi-dap-viec a,.hoi-dap-viec button{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--hd-line);
+  border-radius:var(--radius);background:var(--hd-surface);color:var(--hd-accent-ink);font-weight:600;text-decoration:none}
+.hoi-dap-viec a:hover,.hoi-dap-viec button:hover{border-color:var(--hd-accent)}
+.hoi-dap-dap.loi{border-color:var(--hd-critical)}
+.hoi-dap-dap.loi .hoi-dap-chu{color:var(--hd-critical)}
+.hoi-dap-cho{color:var(--hd-ink-2)}
+.hoi-dap-quay{display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid var(--hd-line);border-top-color:var(--hd-accent-ink);
+  border-radius:50%;vertical-align:-1px;animation:hoi-dap-quay 1s linear infinite}
+@keyframes hoi-dap-quay{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.hoi-dap-quay{animation:none}}
+
+.hoi-dap-go{display:flex;align-items:flex-end;gap:8px;padding:10px 12px;border-top:1px solid var(--hd-line)}
+.hoi-dap-go textarea{flex:1;min-height:44px;max-height:132px;padding:10px 12px;border:1px solid var(--hd-line);border-radius:var(--radius);
+  font:inherit;color:inherit;resize:none;overflow-y:auto}
+.hoi-dap-go textarea:focus{border-color:var(--hd-accent);outline:none}
+.hoi-dap-gui{height:44px;padding:0 16px;border:0;border-radius:var(--radius);background:var(--hd-accent-ink);color:#fff;font-weight:600}
+.hoi-dap-gui:hover{background:var(--hd-nav)}
+.hoi-dap-gui:disabled{background:var(--hd-line);color:var(--hd-ink-3);cursor:default}
+.hoi-dap-chan{margin:0;padding:0 12px 10px;color:var(--hd-ink-3);font-size:13px}
+
+@media (max-width:600px){
+  .hoi-dap-nut{right:12px;bottom:12px}
+  .hoi-dap-khung{inset:0;width:auto;max-width:none;height:auto;border:0;border-radius:0}
+}
+@media print{.hoi-dap{display:none !important}}

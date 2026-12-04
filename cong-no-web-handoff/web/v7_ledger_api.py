@@ -38,6 +38,7 @@ import v7_client_log
 import v7_company_info
 import v7_debit_note_config
 import v7_doixe_xlsx
+import v7_hoi
 import v7_identity
 import v7_inbox
 import v7_insurance_queue
@@ -453,6 +454,9 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         # dấu đọc, không đánh dấu hộp ngoại lệ, không đánh thức luồng tính sẵn (HIEU-NANG-03): nếu không, luồng nền không bao
         # giờ có 2 giây yên và Tổng quan chờ tới 15 giây mới được tính sẵn sau một lệnh ghi thật.
         return report_presence(raw, actor)
+    if method == "POST" and parts.path == v7_hoi.PATH:
+        # HOI-WEB-01: câu hỏi ô chat chuyển cho bộ não bot, không ghi sổ; như presence không bỏ dấu đọc, không đánh thức luồng nền.
+        return v7_hoi.HOI.post(raw, actor)
     if method == "POST" and parts.path == v7_client_log.PATH:
         # GHI-CAU-BAO-01: chỉ in một dòng vào log, như presence không bỏ dấu đọc, không đánh thức hộp ngoại lệ hay luồng tính sẵn.
         return v7_client_log.post(raw, actor)
@@ -482,6 +486,13 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         if parts.query:
             bad()
         return 200, INBOX.view(runner)
+    elif parts.path == v7_hoi.PATH:
+        # HOI-WEB-01: login này có được hỏi không (bộ não quyết theo danh sách hỏi của nó); không có bộ não thì không có nút.
+        if parts.query:
+            bad()
+        return 200, v7_hoi.HOI.status(actor)
+    elif parts.path == v7_hoi.ANSWER_PATH:
+        return v7_hoi.HOI.answer(parts.query, actor)
     elif parts.path == "/api/v7/todo-badge":   # số đệm menu Quản trị: ba nguồn của Việc cần làm, chỉ phần hàm đếm cần
         return 200, v7_todo_badge.handle_get(parts.query, runner, READS, INBOX, actor)
     elif parts.path == "/api/v7/machine/booking":

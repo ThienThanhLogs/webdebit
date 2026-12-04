@@ -1,4 +1,5 @@
 """Tiến trình bộ não `v7-zalo-bot` (ZALO-BOT-01): nghe socket Unix của kênh, trả lời theo `core.Brain`, ghi nhịp tim mỗi phút.
+Có thư mục socket kênh web thì nghe thêm socket đó cho ô chat trên web (HOI-WEB-01, `web.py`).
 
     v7_zalo_bot.py [--check]
 
@@ -22,8 +23,9 @@ import sys
 import time
 from collections.abc import Callable
 
-from . import VERSION, config, core, model, protocol, state, tools
+from . import VERSION, config, core, model, protocol, state, tools, web
 from .budget import Budget
+from .core import BUSY_REPLY, MAX_PENDING, RESET_REPLY, RESET_WORDS
 from .webapi import WebApi
 
 HEARTBEAT = 60
@@ -31,18 +33,15 @@ PRUNE_EVERY = 86_400
 TYPING_EVERY = 8          # giây: báo đang gõ lại trong lúc tra
 HISTORY_TURNS = 10        # ngữ cảnh: 10 lượt gần nhất trong 2 giờ, theo từng người (spec Phần 2)
 HISTORY_SECONDS = 7200
-RESET_WORDS = frozenset({"moi", "moi nhe", "cau moi", "hoi moi", "xoa ngu canh"})
-RESET_REPLY = "Đã xóa ngữ cảnh. Bạn hỏi câu mới nhé."
 TOOL_CHECK_AT = (6, 30)   # giờ VN tự kiểm công cụ đọc API mỗi ngày, không gọi model
-MAX_PENDING = 3           # mỗi người tối đa 3 câu chờ tra (kể cả câu đang tra); hơn nữa thì nhờ đợi, không xếp hàng (F9)
-BUSY_REPLY = "Mình đang tra câu trước của bạn, đợi chút rồi hỏi tiếp nhé."
 
 
 class Service:
     def __init__(self, cfg: config.Config, users: dict[str, config.User], memory: core.Memory, clock: Callable[[], float] = time.time,
-                 answerer: model.Answerer | None = None):
+                 answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None):
         self.cfg = cfg
         self.users = users
+        self.web = web.WebChannel(self, web_users or {})
         self.clock = clock
         self.answerer = answerer
         self.brain = core.Brain(users, enabled=cfg.enabled, memory=memory, answering=answerer is not None)
@@ -281,13 +280,27 @@ def make_answerer(cfg: config.Config) -> model.Answerer | None:
                           api=WebApi(cfg.api_base), link_base=cfg.link_base, docs_root=cfg.docs_root)
 
 
+async def _serve_web(service: Service, path: os.PathLike | None) -> asyncio.AbstractServer | None:
+    """Socket kênh web (HOI-WEB-01), chỉ khi thư mục của nó đã được cài theo runbook (nhóm của API, setgid)."""
+    if path is None:
+        return None
+    if not os.path.isdir(os.path.dirname(path)):
+        print("zalo-bot: chưa có thư mục socket kênh web, không mở ô chat trên web", file=sys.stderr)
+        return None
+    _clear_socket(path)
+    server = await asyncio.start_unix_server(service.web.handle, path=str(path), limit=protocol.MAX_LINE + 1)
+    os.chmod(path, 0o660)
+    return server
+
+
 async def serve(cfg: config.Config, users: dict[str, config.User], *, ready: Callable[[Service], None] | None = None,
-                answerer: model.Answerer | None = None) -> int:
+                answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None) -> int:
     """Chạy tới khi nhận SIGTERM/SIGINT hoặc bản phát hành đổi. `ready` (cho test) nhận `Service` khi socket đã nghe."""
-    service = Service(cfg, users, state.load_memory(cfg.memory_file), answerer=answerer)
+    service = Service(cfg, users, state.load_memory(cfg.memory_file), answerer=answerer, web_users=web_users)
     _clear_socket(cfg.socket)
     server = await asyncio.start_unix_server(service.handle, path=str(cfg.socket), limit=protocol.MAX_LINE + 1)
     os.chmod(cfg.socket, 0o660)
+    web_server = await _serve_web(service, cfg.web_socket)
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, service.stop.set)
@@ -298,9 +311,15 @@ async def serve(cfg: config.Config, users: dict[str, config.User], *, ready: Cal
     for task in list(service._tasks):
         task.cancel()
     server.close()
+    if web_server is not None:
+        web_server.close()
     if service.writer is not None:
         service.writer.close()
     await server.wait_closed()
+    if web_server is not None:
+        await web_server.wait_closed()
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(cfg.web_socket)
     await beat
     with contextlib.suppress(FileNotFoundError):
         os.unlink(cfg.socket)
@@ -317,18 +336,20 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cfg = config.from_env()
         users = config.load_users(cfg.users_file)
+        web_users = config.load_web_users(cfg.users_file)
     except config.ConfigError as error:
         print(f"zalo-bot: cấu hình sai ({error})", file=sys.stderr)
         return 2
     if args.check:
         brain_mode = f"model {cfg.model}, mức {cfg.effort}, trần {cfg.cap_usd} USD/ngày" if cfg.model else "câu cố định"
-        print(f"zalo-bot: {len(users)} người trong danh sách; trả lời {'bật' if cfg.enabled else 'tắt'}; {brain_mode}")
+        print(f"zalo-bot: {len(users)} người trong danh sách, {len(web_users)} login hỏi trên web; "
+              f"trả lời {'bật' if cfg.enabled else 'tắt'}; {brain_mode}")
         return 0
     if os.name != "posix":
         print("zalo-bot: chỉ chạy trên Linux (socket Unix)", file=sys.stderr)
         return 2
     try:
-        return asyncio.run(serve(cfg, users, answerer=make_answerer(cfg)))
+        return asyncio.run(serve(cfg, users, answerer=make_answerer(cfg), web_users=web_users))
     except config.ConfigError as error:
         print(f"zalo-bot: cấu hình sai ({error})", file=sys.stderr)
         return 2
