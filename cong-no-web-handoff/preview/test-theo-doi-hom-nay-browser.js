@@ -234,7 +234,8 @@ test('Màn trực: từ tab Bảng về Hôm nay, nền tối, ẩn menu và nú
   assert.equal(await truc.getAttribute('aria-pressed'), 'false');
   await truc.click();
   assert.equal(new URL(page.url()).hash, '#hom-nay');
-  assert.equal(await page.locator('#p-hom-nay').isVisible(), true);
+  // Tab chuyển ở sự kiện hashchange (theo-doi-tab.js), tới sau cú bấm một nhịp: chờ panel hiện, không đọc ngay (CI Linux đỏ chập chờn)
+  await page.locator('#p-hom-nay').waitFor({ state: 'visible' });
   assert.equal(await page.evaluate(() => document.body.classList.contains('td-truc')), true);
   assert.equal(await theme(), 'dark');
   assert.equal(await truc.getAttribute('aria-pressed'), 'true');
