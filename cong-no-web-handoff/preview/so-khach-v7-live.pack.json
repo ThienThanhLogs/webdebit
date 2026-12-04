@@ -64,6 +64,7 @@
     "so-khach-v7-overview-ui.js",
     "so-khach-v7-contact-ui.js",
     "so-khach-v7-ui.js",
+    "hoi-dap-chu.js",
     "hoi-dap.js"
   ]
 }

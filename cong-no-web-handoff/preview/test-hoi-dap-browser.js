@@ -6,9 +6,10 @@ const { launchShared, test } = require('./shared-browser.js');
 
 // HOI-WEB-01: ô chat hỏi đáp. Trang thử chỉ nạp cong-no-net.js + hoi-dap.*, máy chủ giả đóng vai API (/api/v7/hoi).
 // Dữ liệu giả: tên khách, số tiền không phải của sổ thật.
-const PAGE = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>thử</title>'
-  + '<link rel="stylesheet" href="hoi-dap.css"></head><body><main style="height:2000px">Trang</main>'
-  + '<script src="cong-no-net.js"></script><script src="hoi-dap.js"></script></body></html>';
+const pageHtml = top => '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>thử</title>'
+  + `<link rel="stylesheet" href="hoi-dap.css"></head><body>${top}<main style="height:2000px">Trang</main>`
+  + '<script src="cong-no-net.js"></script><script src="hoi-dap-chu.js"></script><script src="hoi-dap.js"></script></body></html>';
+const PAGE = pageHtml('');
 const ANSWER = { xong: true, ket_qua: 'answered', tra_loi: 'KHACH BAY còn nợ 12.500.000 đ.',
   ghi_chu: ['Sổ: KHACH BAY (mã 7) · số hiện tại', 'Nguồn: Sổ khách · dữ liệu lúc 15:00'], mo: '/so-khach-v7-live.html?customer=7' };
 
@@ -21,7 +22,9 @@ function makeServer(state) {
     request.on('data', chunk => { raw += chunk; });
     request.on('end', () => {
       state.calls.push(`${request.method} ${route}${url.search}`);
-      if (route === '/thu.html') return send(200, 'text/html', PAGE);
+      if (route === '/thu.html' || route === '/bang-thu.html') return send(200, 'text/html', PAGE);
+      // Đầu Sổ khách giả: tên sổ đánh dấu data-hoi-dap-khach; state.khach đổi được giữa chừng (tên tạm "#1" rồi tên thật).
+      if (route === '/so-khach-v7-live.html') return send(200, 'text/html', pageHtml(`<h1><span data-hoi-dap-khach>${state.khach}</span></h1>`));
       if (route === '/api/v7/hoi' && request.method === 'GET') return out({ bat: state.on });
       if (route === '/api/v7/hoi' && request.method === 'POST') {
         state.posts.push(JSON.parse(raw));
@@ -46,7 +49,7 @@ function makeServer(state) {
 }
 
 async function withPage(state, fn, viewport = { width: 1265, height: 560 }) {
-  const shared = { calls: [], posts: [], flags: [], on: true, release: true, postFails: 0, flagFails: 0, answer: () => ANSWER, ...state };
+  const shared = { calls: [], posts: [], flags: [], khach: 'Khách Thử', on: true, release: true, postFails: 0, flagFails: 0, answer: () => ANSWER, ...state };
   const server = makeServer(shared);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
@@ -103,7 +106,7 @@ test('Hỏi đáp: mở bằng nút, đóng bằng Esc trả focus về nút; c�
   assert.equal(await page.locator('.hoi-dap-gui').isDisabled(), true);
   await page.locator('.hoi-dap-mau button').first().click();
   await page.locator('.hoi-dap-cho').waitFor();
-  assert.match(await page.locator('.hoi-dap-cho').innerText(), /^Đang tra… \d+ giây$/);
+  assert.match(await page.locator('.hoi-dap-cho-chu').innerText(), /^Đang tra… \d+ giây$/);
   assert.equal(await page.locator('.hoi-dap-nut-phu').isDisabled(), true);   // đang tra thì không xóa được khung
   state.release = true;
   await page.locator('.hoi-dap-dap:not(.hoi-dap-cho)').waitFor();
@@ -210,3 +213,84 @@ test('Hỏi đáp: màn điện thoại thì khung chiếm cả màn; in trang t
   await page.emulateMedia({ media: 'print' });
   assert.equal(await nut(page).isVisible(), false);
 }, { width: 375, height: 700 }));
+
+// HOI-WEB-01 mục 8: khung làm đẹp (người dùng chọn 4/12/2026). Dữ liệu giả.
+test('Hỏi đáp: câu trả lời tách đoạn, danh sách đánh số đúng số bot viết, số tiền in đậm; dưới câu hỏi có giờ hỏi', () => withPage({
+  answer: () => ({ xong: true, ket_qua: 'answered', tra_loi: 'Ba khách nợ nhiều nhất:\n1. KHÁCH A: 120.000.000 đ\n2. KHÁCH B: 85.500.000 đ\n\nCả hai **đã quá hạn**.',
+    ghi_chu: ['Nguồn: Tổng quan'], mo: null }),
+}, async (page) => {
+  await nut(page).click();
+  await page.locator('.hoi-dap-mau button').first().click();
+  await page.locator('.hoi-dap-chu ol').waitFor();
+  assert.deepEqual(await page.locator('.hoi-dap-chu ol li').evaluateAll(items => items.map(li => [li.value, li.textContent])),
+    [[1, 'KHÁCH A: 120.000.000 đ'], [2, 'KHÁCH B: 85.500.000 đ']]);
+  assert.deepEqual(await page.locator('.hoi-dap-chu .hoi-dap-tien').allInnerTexts(), ['120.000.000 đ', '85.500.000 đ']);
+  assert.equal(await page.locator('.hoi-dap-chu p.cach strong').innerText(), 'đã quá hạn');   // dòng trống tạo khoảng; **…** in đậm, bỏ dấu sao
+  assert.equal(await page.locator('.hoi-dap-chu').innerText().then(text => text.includes('*')), false);
+  assert.match(await page.locator('.hoi-dap-hoi-dong time').innerText(), /^\d{2}:\d{2}$/);
+}));
+
+test('Hỏi đáp: Phóng to làm khung rộng và cao hơn, nhớ khi chuyển trang; bấm lại thì thu nhỏ', () => withPage({}, async (page, state) => {
+  await nut(page).click();
+  const width = async () => (await khung(page).boundingBox()).width;
+  assert.equal(await width(), 420);
+  await page.getByRole('button', { name: 'Phóng to khung' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Thu nhỏ khung' }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await width(), 680);
+  assert.equal((await khung(page).boundingBox()).height, 560 - 32);
+  await page.goto(state.url);
+  await khung(page).waitFor();
+  assert.equal(await width(), 680);
+  await page.getByRole('button', { name: 'Thu nhỏ khung' }).click();
+  assert.equal(await width(), 420);
+}));
+
+test('Hỏi đáp: Thôi chờ ngừng tra, câu về muộn bị bỏ; Hỏi lại gửi lại đúng câu', () => withPage({ release: false }, async (page, state) => {
+  await nut(page).click();
+  await page.locator('.hoi-dap-mau button').first().click();
+  await until(() => state.calls.some(call => call.startsWith('GET /api/v7/hoi/tra-loi')));
+  await page.getByRole('button', { name: 'Thôi chờ' }).click();
+  assert.equal(await page.locator('.hoi-dap-cho').count(), 0);
+  assert.equal(await page.locator('.hoi-dap-dap.thoi .hoi-dap-chu').innerText(), 'Đã thôi chờ câu này. Bấm Hỏi lại để hỏi lần nữa.');
+  assert.equal(await page.locator('.hoi-dap-gui').isDisabled(), true);   // ô trống; gõ được câu mới ngay
+  const reads = state.calls.length;
+  state.release = true;
+  await page.waitForTimeout(400);
+  assert.equal(state.calls.length, reads);   // không hỏi lại máy chủ nữa
+  assert.equal(await page.locator('.hoi-dap-dap:not(.thoi)').count(), 0);
+  await page.getByRole('button', { name: 'Hỏi lại' }).click();
+  await page.locator('.hoi-dap-dap:not(.thoi):not(.hoi-dap-cho)').waitFor();
+  assert.deepEqual(state.posts.map(post => post.cau_hoi), ['Khách nào đang nợ nhiều nhất?', 'Khách nào đang nợ nhiều nhất?']);
+  assert.equal(await page.locator('.hoi-dap-hoi').count(), 1);
+  assert.equal(await page.locator('.hoi-dap-dap.thoi').count(), 0);
+}));
+
+test('Hỏi đáp: cuộn lên đọc câu cũ thì có nút xuống câu mới nhất; bấm thì về cuối và nút ẩn', () => withPage({}, async (page, state) => {
+  const items = Array.from({ length: 12 }, (_, i) => [{ k: 'q', text: `Câu thử ${i + 1}` }, { k: 'a', text: `Trả lời thử ${i + 1}` }]).flat();
+  await page.evaluate(saved => sessionStorage.setItem('hoi-dap-v1', JSON.stringify(saved)), { open: true, items, pending: null });
+  await page.goto(state.url);
+  await khung(page).waitFor();
+  const down = page.getByRole('button', { name: 'Xuống câu mới nhất' });
+  assert.equal(await down.isVisible(), false);
+  await page.locator('.hoi-dap-log').evaluate(log => log.scrollTo(0, 0));
+  await down.waitFor();
+  await down.click();
+  await page.waitForFunction(() => { const log = document.querySelector('.hoi-dap-log'); return log.scrollHeight - log.scrollTop - log.clientHeight < 2; });
+  await page.waitForFunction(() => document.querySelector('.hoi-dap-xuong').hidden);
+}));
+
+test('Hỏi đáp: câu gợi ý theo trang; Sổ khách ghi tên khách đang mở, tên tạm "#1" thì chờ tên thật', () => withPage({ khach: '#1' }, async (page, state) => {
+  const samples = () => page.locator('.hoi-dap-mau button').allInnerTexts();
+  await page.goto(state.url.replace('/thu.html', '/bang-thu.html'));
+  await nut(page).click();
+  assert.deepEqual(await samples(), ['Hôm nay thu được bao nhiêu tiền?', 'Tháng này thu được bao nhiêu tiền?', 'Tháng trước thu được bao nhiêu tiền?']);
+  await page.goto(state.url.replace('/thu.html', '/so-khach-v7-live.html?customer=1'));
+  await khung(page).waitFor();
+  assert.equal((await samples())[0], 'Khách nào đang nợ nhiều nhất?');   // "#1" chưa phải tên: câu chung
+  await page.evaluate(() => { document.querySelector('[data-hoi-dap-khach]').textContent = 'Khách Thử'; });
+  await page.waitForFunction(() => document.querySelector('.hoi-dap-mau button')?.textContent.startsWith('Khách Thử'));
+  assert.deepEqual(await samples(), ['Khách Thử còn nợ bao nhiêu, quá hạn bao nhiêu?', 'Khách Thử trả tiền lần cuối khi nào?', 'Khách Thử hứa trả khi nào?']);
+  await page.locator('.hoi-dap-mau button').nth(1).click();
+  await until(() => state.posts.length === 1);
+  assert.deepEqual(state.posts, [{ cau_hoi: 'Khách Thử trả tiền lần cuối khi nào?' }]);
+}));
