@@ -75,17 +75,15 @@ test('mũi tên chuột người khác nằm đúng ô ở mọi cỡ màn hình
   // Đổi khổ thì mũi tên vẽ lại ở khung hình kế tiếp (sự kiện resize → requestAnimationFrame): chờ nó về đúng ô.
   await page.waitForFunction(`(${pointerInfo})()?.inside`);
   assert.deepEqual(await pointerAt(page), { inside: true, name: 'Lan' });
-  const toggle = page.locator('.settings-menu .presence-toggle');
+  const toggle = page.locator('.page-more-menu .presence-toggle');   // SO-GON-06 sửa đổi 4/12/2026: thẳng trong menu ⋯
   if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
-  await page.locator('.book-settings > summary').click();   // SO-GON-06: menu Cài đặt ▾
   assert.equal(await toggle.innerText(), 'Ẩn con trỏ');
   await toggle.click();
-  assert.equal(await page.locator('.book-settings[open]').count(), 0, 'bấm một mục thì menu đóng');
   assert.equal(await page.locator('.presence-pointer').count(), 0);
   assert.equal(await page.locator('tr[data-row="trip-11"] > td').nth(2).getAttribute('data-presence'), 'Lan');   // vẫn thấy ô họ chọn
   await reload(page);
   await page.locator('.presence-avatar').first().waitFor();
-  assert.equal(await page.locator('.settings-menu .presence-toggle').textContent(), 'Hiện con trỏ');
+  assert.equal(await page.locator('.page-more-menu .presence-toggle').textContent(), 'Hiện con trỏ');
   // Ô của Lan được đánh dấu trong cùng lượt vẽ với mũi tên (presence.js decorate → drawPointers), lúc bảng đã có dòng:
   // thấy dấu ô thì lượt vẽ đó đã bỏ mũi tên, khỏi ngủ chờ.
   await page.waitForFunction(() => document.querySelector('tr[data-row="trip-11"]')?.cells[2].dataset.presence === 'Lan');

@@ -367,9 +367,7 @@ test('dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: hỏi l�
 }, world => { world.feeColumns = [1]; world.legacy[1].current.counted_vnd = '95000000'; }));
 
 test('cài đặt phụ phí: bật cột riêng không giới hạn, đổi tên và thêm loại qua danh mục chung', async () => withPage(async ({ page, world }) => {
-  if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
-  await page.locator('.book-settings > summary').click();   // SO-GON-06: menu Cài đặt ▾
-  await page.locator('.fee-settings-open').click();
+  await page.locator('.trip-tools .fee-settings-open').click();   // SO-GON-06 sửa đổi 4/12/2026: nút trên thanh chuyến
   const panel = page.locator('.fee-settings');
   await panel.locator('.fee-col[data-id="2"]').check();
   await page.waitForFunction(() => document.querySelectorAll('.ledger-head th.fee-h').length === 4);
@@ -407,9 +405,7 @@ test('cài đặt phụ phí: bật cột riêng không giới hạn, đổi tê
 }, world => { world.feeColumns = [1, 3]; }));
 
 test('cài đặt phụ phí: Tắt tất cả, Bật tất cả giữ thứ tự cũ rồi thêm theo danh mục, Về mặc định theo thứ tự chứng từ', async () => withPage(async ({ page, world }) => {
-  if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
-  await page.locator('.book-settings > summary').click();
-  await page.locator('.fee-settings-open').click();
+  await page.locator('.trip-tools .fee-settings-open').click();
   const panel = page.locator('.fee-settings');
   const heads = n => page.waitForFunction(count => document.querySelectorAll('.ledger-head th.fee-h').length === count, n);
   await panel.locator('.fee-col-none').click();

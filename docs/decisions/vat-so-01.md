@@ -6,7 +6,7 @@
 
 Sổ web cộng VAT 8% theo từng sổ. Spec: [`specs/v7-so-vat.md`](../../specs/v7-so-vat.md).
 
-1. **Theo từng sổ**, mặc định tắt. Bật ở menu Cài đặt của sổ; sổ không bật thì mọi số giữ nguyên.
+1. **Theo từng sổ**, mặc định tắt. Bật ở nút VAT của sổ (từ 4/12/2026 trên thanh chuyến, [`SO-GON-06`](so-gon-06.md) sửa đổi); sổ không bật thì mọi số giữ nguyên.
 2. **Mỗi sổ chọn cơ sở tính**: `Trên đơn giá` (mặc định khi bật) hoặc `Trên cả chuyến (giá + phụ phí)`.
 3. **Chỉ áp từ tháng đang mở trở đi**. Không áp ngược tháng khóa; muốn áp tháng cũ thì mở khóa tháng đó trước, như mọi
    thao tác tiền khác.

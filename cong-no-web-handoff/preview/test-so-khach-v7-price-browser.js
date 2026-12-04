@@ -86,9 +86,7 @@ const place = (page, r, field = 'kho') => rowsOf(page).nth(r).locator(`input[dat
 const heads = page => page.locator(`${D} th.ph`).evaluateAll(nodes => nodes.map(node => node.innerText.replace(/\s+/g, ' ').trim()));
 const matrix = page => rowsOf(page).evaluateAll(nodes => nodes.map(node => [...node.querySelectorAll('input')].map(input => input.value)));
 async function openTable(page) {
-  if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
-  await page.locator('.book-settings > summary').click();   // SO-GON-06: menu Cài đặt ▾
-  await page.click('.price-table-open');
+  await page.click('.trip-tools .price-table-open');   // SO-GON-06 sửa đổi 4/12/2026: nút trên thanh chuyến
   const dialog = page.locator(D);
   await dialog.locator('.pm-grid, .price-help').first().waitFor();
   return dialog;

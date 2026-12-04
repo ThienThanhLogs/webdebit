@@ -71,23 +71,29 @@ test('Trạng thái dòng là nhãn chữ: "chờ kiểm" bấm mở dòng kết
   assert.equal(await page.locator('td.missing').first().innerText(), 'chưa có giá');
 }, rich));
 
-test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; đầu sổ một nút chính; một thanh việc: Làm mới, menu Cài đặt', async () => withPage(async ({ page, world }) => {
+test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; đầu sổ một nút chính; thanh chuyến: cài đặt sổ, Làm mới, Khóa, In', async () => withPage(async ({ page, world }) => {
   assert.equal(await page.locator('.topbar #refresh-data, .topbar .live-controls, .topbar .presence-toggle').count(), 0);
   const head = page.locator('.book-head');
   assert.equal(await page.locator('.pay-head button.entry-open').count(), 1);
   assert.equal(await head.locator('.customer-switch').count(), 1);
   assert.equal(await head.locator('.page-more > summary').isVisible(), true);
   assert.match(await page.locator('.trip-tools #refresh-data').getAttribute('aria-label'), /Làm mới từ Sheet/);
-  // SO-GON-06: cài đặt nằm trong menu "Cài đặt ▾" của thanh việc (ẩn tới khi mở); bấm ra ngoài thì đóng.
-  assert.equal(await page.locator('.page-more .settings-menu .fee-settings-open').count(), 1);
-  assert.equal(await page.locator('.page-more .settings-menu .price-table-open').count(), 1);
-  assert.equal(await page.locator('.page-more .settings-menu .presence-toggle').count(), 1);
-  assert.equal(await page.locator('.fee-settings-open').isVisible(), false);
-  if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
-  await page.locator('.book-settings > summary').click();
-  assert.equal(await page.locator('.fee-settings-open').isVisible(), true);
-  await page.locator('.book-head').click({ position: { x: 5, y: 5 } });
-  assert.equal(await page.locator('.fee-settings-open').isVisible(), false);
+  // SO-GON-06 sửa đổi 4/12/2026: Phụ phí, Bảng giá, VAT là nút hình trên thanh chuyến, luôn thấy, đứng trước Làm mới, ổ khóa
+  // tháng và Debit note, cách bằng vạch mờ; không còn menu "Cài đặt ▾". "Hiện/Ẩn con trỏ" nằm thẳng trong menu ⋯.
+  const order = await page.locator('.trip-tools > :is(button, .tools-sep)')
+    .evaluateAll(nodes => nodes.map(node => node.classList[0] ?? node.id));
+  assert.deepEqual(order.slice(0, 6), ['fee-settings-open', 'price-table-open', 'vat-settings-open', 'tools-sep', 'refresh-data', 'month-lock']);
+  for (const name of ['Cài đặt phụ phí', 'Bảng giá']) {
+    const button = page.locator('.trip-tools').getByRole('button', { name, exact: true });
+    assert.equal(await button.isVisible(), true, name);
+    assert.equal(await button.getAttribute('title'), name);
+  }
+  assert.match(await page.locator('.trip-tools .vat-settings-open').getAttribute('aria-label'), /^VAT 8%: /);
+  // Cùng cỡ với ba nút hình đang có.
+  const sizes = await page.locator('.trip-tools > button').evaluateAll(nodes => [...new Set(nodes.map(node => `${node.offsetWidth}x${node.offsetHeight}`))]);
+  assert.deepEqual(sizes, ['36x36']);
+  assert.equal(await page.locator('.book-settings, .settings-menu, .book-bar > .book-tools').count(), 0);
+  assert.equal(await page.locator('.page-more-menu > .presence-toggle').count(), 1);
   // Không còn hàng riêng nào giữa thanh việc và chip tháng.
   assert.equal(await page.evaluate(() => document.querySelector('.book-bar').nextElementSibling?.matches('.price-strip')), false);
   assert.equal(await page.locator('.trip-tools #updated-at').count(), 1);
