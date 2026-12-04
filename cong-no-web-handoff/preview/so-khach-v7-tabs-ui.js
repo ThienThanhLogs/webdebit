@@ -38,7 +38,8 @@
     // Hai sổ trùng nhãn thì nhãn có thêm " · sổ <id>" (customerLabels): giữ phần đó để phân biệt.
     const shown = name && label.startsWith(`${name} · `) ? `${name}${/ · sổ \d+$/.exec(label)?.[0] ?? ''}` : label;
     return '<div class="page-who"><button type="button" class="customer-switch" popovertarget="customer-picker" title="Đổi sang khách khác">'
-      + `<span>Sổ khách / <span class="page-name" role="heading" aria-level="1">${escape(shown)}</span></span>`
+      // data-hoi-dap-khach: ô chat Hỏi đáp đọc tên này để gợi ý câu hỏi về đúng khách đang mở (HOI-WEB-01 mục 8).
+      + `<span>Sổ khách / <span class="page-name" role="heading" aria-level="1" data-hoi-dap-khach>${escape(shown)}</span></span>`
       + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>';
   }
   // Thẻ Sổ kèm số việc chờ, cùng cách đếm với chấm cam trên chip tháng (SO-GON-04 L1.3; `work` do so-khach-v7-month-ui.js đếm).

@@ -8,8 +8,8 @@ Trạng thái: **ĐÃ CHỐT hướng làm** 4/12/2026 ([`HOI-WEB-01`](../docs/d
 - **Khi nào:** đang xem một trang mà cần một con số ở trang khác, hoặc câu ghép nhiều trang: "tháng này thu bao nhiêu", "ai quá hạn lâu nhất", "sao khách này lệch Sheet". Câu "khách X nợ bao nhiêu" thì ô Tìm kiếm ở menu đã trả lời được; chat không thay ô đó.
 - **Luồng:**
   1. Góc phải dưới có nút "Hỏi đáp". Bấm thì mở khung chat; ô gõ đã có con trỏ.
-  2. Khung trống có ba câu mẫu bấm được và một dòng: máy chỉ đọc, số lấy từ web, có nguồn ở cuối câu.
-  3. Gõ câu, Enter gửi (Shift+Enter xuống dòng). Câu hỏi hiện bên phải, bên dưới là "Đang tra… N giây".
+  2. Khung trống có ba câu gợi ý bấm được, theo trang đang mở (HOI-WEB-01 mục 8: Sổ khách có tên khách đang mở; Bảng thu, Tổng quan, Công nợ theo tháng, Đòi nợ, Báo cáo tháng có câu riêng; trang khác ba câu chung). Đầu khung ghi máy chỉ đọc, không sửa sổ; nút Phóng to / Thu nhỏ nhớ trong tab.
+  3. Gõ câu, Enter gửi (Shift+Enter xuống dòng). Câu hỏi hiện bên phải kèm giờ hỏi, bên dưới là ba chấm "Đang tra… N giây" và nút "Thôi chờ" (ngừng chờ, câu về muộn bị bỏ, có Hỏi lại). Cuộn lên đọc câu cũ thì có nút ↓ về câu mới nhất.
   4. Câu trả lời hiện bên trái: chữ trả lời, các dòng Sổ, Nguồn, Lưu ý chữ nhỏ hơn, nút "Mở trang" nếu kết quả có trang, và nút "Báo sai" nhẹ hơn ở cuối hàng (chỉ câu đã trả lời; mục 7 của HOI-WEB-01). Bấm thì đổi thành "Đã báo", không bấm lại được; chưa báo được thì một dòng đỏ nhỏ bên dưới, bấm lại được.
   5. Hỏi tiếp được ("khách đó tháng trước"): bộ não nhớ 10 lượt trong 2 giờ, theo login. Nút "Câu mới" xóa ngữ cảnh.
   6. Chuyển trang khác: khung giữ nguyên lịch sử trong tab, câu đang tra vẫn được trả lời. Đóng tab là hết.
@@ -66,7 +66,7 @@ bộ não → API  {"v":1,"type":"web_flagged","ref":"<mã>","ok":true|false}
 - Chỉ đọc: kênh web không thêm công cụ, không thêm đường ghi. Câu hỏi không bao giờ ghi tiền.
 - Mọi số trong câu trả lời đi qua bộ kiểm số của ZALO-BOT-01 Phần 4.
 - Danh tính do API đặt từ login đã giải; trình duyệt không gửi login.
-- Trang hiện câu trả lời bằng `textContent`, không HTML, không markdown. `mo` chỉ nhận đường bắt đầu bằng `/`, không `//`, tới một trang `.html` của web; khác thì không có nút.
+- Trang hiện câu trả lời bằng `textContent`, không HTML. `hoi-dap-chu.js` chỉ tách chữ: dòng "1. …" thành danh sách đánh số (giữ số bot viết), dòng "- …" thành gạch đầu dòng, số tiền (chữ số nhóm nghìn bằng dấu chấm, theo sau là đ) và chữ bọc `**…**` in đậm (HOI-WEB-01 mục 8). `mo` chỉ nhận đường bắt đầu bằng `/`, không `//`, tới một trang `.html` của web; khác thì không có nút.
 - Lịch sử khung chat nằm trong `sessionStorage` của tab (như bảng Việc cần làm), tối đa 30 dòng; không lưu lên máy chủ ngoài nhật ký 90 ngày của bộ não.
 - Nhật ký bộ não ghi thêm `"kenh": "web"`; bộ đếm `web_*` hiện trong `status.json`.
 - Không in nút và khung khi in trang (debit note).
@@ -77,6 +77,7 @@ bộ não → API  {"v":1,"type":"web_flagged","ref":"<mã>","ok":true|false}
 - [ ] Unit Python (chỉ Linux): khứ hồi qua socket Unix thật của bộ não.
 - [ ] Browser: không `bat` thì không có nút; mở/đóng bằng chuột và phím (Esc, focus trả về nút); câu mẫu; đang tra rồi trả lời có ghi chú và nút Mở trang; link lạ không thành nút; chữ có thẻ HTML hiện nguyên chữ; mất mạng có Thử lại; chuyển trang giữ lịch sử và câu đang tra; màn hẹp chiếm cả màn.
 - [x] Báo sai (4/12/2026): unit Python cho dòng `web_flag`, bộ não ghi nhật ký và đếm, API chỉ đúng login đã nhận câu `answered`, bấm lại không gửi lần hai, bộ não lỗi thì bấm lại được; browser: lỗi hiện dòng đỏ và bấm lại, báo xong thành "Đã báo" giữ focus, câu "chưa chắc" không có nút, chuyển trang vẫn nhớ đã báo.
+- [x] Khung làm đẹp (4/12/2026, HOI-WEB-01 mục 8): unit Node `test-hoi-dap-chu.js` (tách đoạn, danh sách, số tiền, gợi ý, giờ); browser: danh sách và số tiền in đậm, giờ hỏi, Phóng to nhớ khi chuyển trang, Thôi chờ bỏ câu về muộn rồi Hỏi lại, nút ↓ về câu mới nhất, gợi ý theo trang và chờ tên khách thật.
 - [ ] `npm run check` xanh; ảnh Trước/Sau bằng dữ liệu giả cho thẻ việc.
 - [ ] Trên `hao` (bật 4/12/2026; Claude đã thử một câu bằng trình duyệt headless): người dùng tự hỏi vài câu và xác nhận.
 
