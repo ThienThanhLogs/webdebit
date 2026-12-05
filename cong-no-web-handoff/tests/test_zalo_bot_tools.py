@@ -122,10 +122,10 @@ class ToolTests(unittest.TestCase):
 
     def test_staff_only_get_the_six_user_pages_tools(self):
         staff = {tool.name for tool in tools.for_role("user")}
-        self.assertEqual(len(staff), 13)                  # 12 công cụ theo trang + tra tài liệu
+        self.assertEqual(len(staff), 14)                  # 12 công cụ theo trang + tra tài liệu + danh sách khách
         self.assertIn("tra_tai_lieu", staff)
         self.assertFalse(staff & {"viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web", "viec_can_lam"})
-        self.assertEqual(len(tools.for_role("admin")), 19)
+        self.assertEqual(len(tools.for_role("admin")), 20)
         self.assertNotIn("doi_soat", tools.BY_NAME)       # WEB-CHINH-01: thôi đối chiếu Sheet sổ nợ từ 1/12/2026
         for tool in tools.TOOLS:
             schema = tool.schema()["input_schema"]
@@ -245,7 +245,7 @@ class ToolTests(unittest.TestCase):
         news, _ = self.run_tool("nhat_ky_web", {})
         self.assertEqual(news["ngay"], [{"ngay": "2026-11-22", "so_thay_doi": 2, "tom_tat": "Hai thay đổi"}])
         self.assertEqual(set(tools.KEEP), {tool.name for tool in tools.TOOLS} - {"tim_khach", "lan_cuoi_noi_chuyen", "tra_tai_lieu", "thu_chi", "nhat_ky_web",
-                                                                                     "tim_container", "viec_can_lam"})
+                                                                                     "tim_container", "viec_can_lam", "danh_sach_khach"})
 
     def test_bad_arguments_are_short_errors_and_make_no_call(self):
         self.assertEqual(self.run_tool("no_khach", {"khach_id": "7"}), ({"loi": "khach_id_sai"}, True))
