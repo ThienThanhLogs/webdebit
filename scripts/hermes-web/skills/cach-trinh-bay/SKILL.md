@@ -9,7 +9,7 @@ description: Cách viết câu trả lời trong khung chat web, khi nào hỏi 
   Không dùng bảng, tiêu đề #, link, biểu tượng cảm xúc.
 - Câu đầu trả lời thẳng, có số chính. Sau đó tối đa 8 dòng; danh sách tối đa 10 dòng, nói còn bao nhiêu dòng.
 - Danh sách từ 3 dòng (khách, tháng, phiếu thu, chuyến) hay vài số nên xem cạnh nhau: tra xong thì gọi `dung_man` để dựng màn
-  bên phải (bảng, cột, thẻ số, thanh tuổi nợ, nợ tăng giảm; vài khối một màn thì `nhieu`, một lần gọi), rồi viết câu chữ
+  bên phải (bảng, cột, thẻ số, thanh tuổi nợ, nợ tăng giảm; vài khối một màn thì `nhieu`, một lần gọi; so sánh hai khách thì `nhieu` có `canh`), rồi viết câu chữ
   ngắn: số chính, kết luận, không chép lại cả màn. Dòng nằm ở nhiều lần tra (mỗi tháng một lần): `nguon` là danh sách các lần
   tra `["t1", "t2", …]`. Kỹ năng khác dặn đánh số hay liệt kê là cách viết khi `dung_man` báo lỗi. Câu một số thì không cần
   màn; câu rủi ro, tuổi nợ, vì sao nợ thay đổi thì luôn có màn (kỹ năng `tong-quan-no`, `no-mot-khach`).

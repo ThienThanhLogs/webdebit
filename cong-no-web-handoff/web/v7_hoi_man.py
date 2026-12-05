@@ -100,10 +100,19 @@ def clean_man(man: object, nested: bool = False) -> dict | None:
         if not _items(loai, man["o"]):
             return None
         return {**base, "o": [{**item, "phu": [dict(p) for p in item["phu"]]} if "phu" in item else dict(item) for item in man["o"]]}
-    if loai == "nhieu" and not nested and set(man) == {"loai", "tieu_de", "khoi", "nguon", "mo"}:
-        blocks = man["khoi"]
-        if not isinstance(blocks, list) or not 2 <= len(blocks) <= MAN_BLOCKS:
+    keys = {"loai", "tieu_de", "khoi", "nguon", "mo"}
+    if loai == "nhieu" and not nested and set(man) in (keys, keys | {"canh"}):
+        # Bộ não chỉ gửi "canh" khi là true; giá trị khác là màn hỏng.
+        blocks, side = man["khoi"], man.get("canh")
+        if not isinstance(blocks, list) or not 2 <= len(blocks) <= MAN_BLOCKS or ("canh" in man and side is not True):
             return None
         cleaned = [clean_man(block, nested=True) for block in blocks]
-        return None if any(block is None for block in cleaned) else {**base, "khoi": cleaned}
+        if any(block is None for block in cleaned):
+            return None
+        if side is None:
+            return {**base, "khoi": cleaned}
+        # So sánh cạnh nhau: 2 hay 4 khối, nửa đầu (bên trái) và nửa sau (bên phải) cùng loại khối theo thứ tự.
+        half = len(cleaned) // 2
+        kinds = [block["loai"] for block in cleaned]
+        return {**base, "khoi": cleaned, "canh": True} if len(cleaned) % 2 == 0 and kinds[:half] == kinds[half:] else None
     return None
