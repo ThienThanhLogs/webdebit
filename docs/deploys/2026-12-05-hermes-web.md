@@ -55,3 +55,11 @@ Sau merge: cài lại bản compose từ commit merge vào thư mục mới rồ
 - Thấy hai chỗ chưa ổn: câu gọn "khách nào đang nợ nhiều nhất?" chỉ trả chữ (kỹ năng `tong-quan-no` dặn đánh số trong chữ, lấn lời dặn dựng màn); câu "tiền thu 6 tháng gần đây" tra `bang_thu` 6 lần mà `dung_man` chỉ lấy dòng từ một kết quả. PR sau sửa cả hai (kỹ năng gọi `dung_man` cho danh sách, `nguon` ghép nhiều kết quả); sau merge cài lại Hermes như trên rồi hỏi lại hai câu đó.
 
 Sau PR #844 (`cac058c`, `Deploy hao` xanh): cài lại Hermes web từ commit merge, gói đủ ba thư mục, không gián đoạn (egress và Hermes đều chạy, `hermes-web: đã chép`). Hỏi lại bằng login chủ sổ: câu gọn "khách nào đang nợ nhiều nhất?" gọi `tong_quan` rồi `dung_man`, màn bảng 10 dòng 3 cột; câu "tiền thu 6 tháng gần đây" gọi `bang_thu` 6 lần rồi `dung_man`, màn cột 6 thanh. Cả hai `"bo": "hermes"`, khoảng 0,07–0,09 USD mỗi câu.
+
+Sau PR #847 (`51aa4a7`, `Deploy hao` xanh, job deploy có chạy): cài lại Hermes web từ commit merge, không gián đoạn. Hỏi bằng login chủ sổ:
+
+- "Dựng màn rủi ro công nợ cả sổ hiện tại": `tong_quan`, `tinh`, `dung_man`; màn `nhieu` 3 khối (3 thẻ, 2 thẻ đỏ có dòng phụ; thanh tuổi nợ 5 phần; bảng 10 dòng), 26 giây. `tinh` hai lần đầu trả `bad_value` (model gõ số có định dạng) rồi mới đúng.
+- "Vì sao nợ của khách nợ nhiều nhất thay đổi tháng 11": không có màn, đúng luật: tên khách đó khớp nhiều sổ, `so_khach_thang` và `bang_thu` trả `chua_chon_so`, bot hỏi lại chọn sổ.
+- Cùng câu cho một khách tên không trùng sổ nào, có phát sinh và thu tháng 11: `tim_khach`, `so_khach_thang`, `bang_thu`, `dung_man`; màn `nhieu` gồm `thac` 4 dòng (máy kiểm đầu + tăng − giảm = cuối) và bảng phiếu thu, 14 giây, khoảng 0,066 USD.
+
+PR sau sửa lời kỹ năng: `no-mot-khach` trỏ chỗ dữ liệu theo mã kết quả (`tK`, `tS`, `tB`) thay cho `t2`/`t3` cố định, vì câu bắt đầu bằng `tong_quan` thì lệch mã; câu tình hình, vì sao nợ đổi, nợ cuối tháng luôn dựng màn; `tong-quan-no` dặn chép nguyên chuỗi chữ số vào `tinh`. Câu cuối ở trên chạy trên bản cài thử từ commit của nhánh đó, trước khi merge.
