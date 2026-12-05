@@ -87,6 +87,8 @@ class ConfigTests(unittest.TestCase):
     def test_rebuild_paths_from_the_ops_audit_are_in_the_pack(self):
         for path in ("/etc/webdebit-deploy.conf", "/var/lib/webdebit-sheet-sync/access/access.json", "/srv/v7/so-goc-20261020",
                      "/var/lib/webdebit-sheet-sync/baseline-refs.json",
+                     # 5/12/2026: bảng Theo dõi việc và bản hỏng đã giữ lại (thẻ gõ tay không có nguồn khác).
+                     "/var/lib/webdebit-sheet-sync/nhat-ky/theo-doi*.json",
                      # RPO/RTO 25/11/2026: cổng 8445 dựng lại được từ gói (chứng chỉ, khóa DNS, hook), mốc lưới an toàn.
                      "/etc/letsencrypt", "/var/lib/v7-watchdog", "/usr/local/sbin"):
             self.assertIn(path, backup.CONFIG_PATHS)
