@@ -212,8 +212,8 @@
       state.failed = true;
       state.body = null;   // không giữ số cũ khi không biết nó còn đúng không
     }
-    render();
-    timer = setTimeout(load, REFRESH);
+    // Vẽ lỗi cũng phải hẹn lượt sau: không hẹn thì khối đứng ở số cũ tới khi tải lại trang.
+    try { render(); } finally { timer = setTimeout(load, REFRESH); }
   }
 
   $('bk-groups').addEventListener('click', event => {

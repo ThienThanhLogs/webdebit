@@ -51,7 +51,7 @@ async function withPage(booking, fn, viewport = { width: 1265, height: 560 }) {
     await page.goto(`http://127.0.0.1:${server.address().port}/may-chay.html`);
     await page.waitForFunction(() => document.getElementById('bk-status').textContent !== 'Đang tải…');
     await fn(page, shared);
-    assert.deepEqual(errors, []);
+    if (!shared.allowErrors) assert.deepEqual(errors, []);
     assert.deepEqual(shared.calls.filter(call => call.startsWith('POST') && !call.includes('presence')), [], 'khối chỉ xem không gửi lệnh ghi');
   } finally {
     await browser.close();
@@ -278,3 +278,22 @@ test('Kiểm booking: chữ từ Sheet không chèn được HTML; tên dài và
   const low = await page.evaluate(() => [...document.querySelectorAll('.bk-group')].filter(el => el.getBoundingClientRect().height < 40).length);
   assert.equal(low, 0);
 }, { width: 420, height: 800 }));
+
+test('Kiểm booking: một lần vẽ lỗi không làm khối thôi tự làm mới', () => withPage(ok(), async (page, shared) => {
+  // Trước đây lượt sau chỉ được hẹn SAU khi vẽ: vẽ ném lỗi một lần là khối đứng ở số cũ tới khi tải lại trang.
+  shared.allowErrors = true;   // lỗi vẽ do test cố ý gây ra
+  const before = await page.locator('#bk-status').innerText();
+  await page.clock.install();   // từ đây lượt hẹn 5 phút chỉ chạy khi test cho giờ chạy
+  await page.evaluate(() => {
+    const node = document.getElementById('bk-status');
+    globalThis.__giu = { node, parent: node.parentNode, next: node.nextSibling };
+    node.remove();   // render() đặt chữ vào ô này: mất ô là vẽ ném lỗi
+  });
+  const failed = page.waitForEvent('pageerror');
+  await page.locator('#refresh-data').click();
+  await failed;
+  await page.evaluate(() => { const { node, parent, next } = globalThis.__giu; parent.insertBefore(node, next); });
+  shared.booking = null;   // lượt sau máy chủ trả lỗi: dòng trạng thái phải đổi
+  await page.clock.fastForward(5 * 60 * 1000 + 1000);
+  await page.waitForFunction(text => document.getElementById('bk-status').textContent !== text, before, { timeout: 5000 });
+}));

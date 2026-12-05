@@ -375,12 +375,13 @@
     } catch {
       state.offline = true;
     }
-    draw();
-    timer = setTimeout(poll, POLL_LIVE);
+    // Vẽ lỗi cũng phải hẹn lượt sau: không hẹn thì trang thôi hỏi máy chủ tới khi tải lại.
+    try { draw(); } finally { timer = setTimeout(poll, POLL_LIVE); }
   }
 
   // ----- Vòng khung hình -----
   function frame(now) {
+    requestAnimationFrame(frame);   // hẹn khung kế trước khi vẽ: một khung vẽ lỗi không làm cả vòng dừng
     const dt = state.lastFrame ? Math.min(now - state.lastFrame, 200) : 0;
     state.lastFrame = now; state.wall = now;
     const live = state.mode === 'live';
@@ -398,7 +399,6 @@
       draw();
     } else if (moving || working) draw();
     else if (live && state.data && now - state.lastTick >= 1000) { state.lastTick = now; draw(); }   // máy nghỉ: chỉ đồng hồ và đếm ngược đổi, mỗi giây một lần là đủ
-    requestAnimationFrame(frame);
   }
 
   // ----- Điều khiển -----

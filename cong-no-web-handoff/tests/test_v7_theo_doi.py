@@ -285,6 +285,39 @@ class BoardTest(unittest.TestCase):
         self.lanes = {801: ("quan-tri", 40), 802: ("bao-cao", 300)}
         self.assertEqual(self.card(board.view(), view["id"])["lane"], "bao-cao")
 
+    def test_broken_board_file_is_kept_aside_not_overwritten(self):
+        # Mất điện lúc đang ghi: file cắt cụt, rỗng hoặc toàn byte 0. Trước đây bảng mở trống rồi lần lưu kế ghi đè luôn,
+        # thẻ gõ tay (không có nguồn nào khác) mất hẳn. Giờ bản hỏng được dời sang tên khác để còn cứu.
+        board = self.board()
+        self.add(board)
+        path = Path(self.dir.name) / td.FILE
+        whole = path.read_bytes()
+        for label, content in (("cắt cụt", whole[: len(whole) // 2]), ("rỗng", b""), ("byte 0", b"\x00" * 64), ("khác dạng", b"[]")):
+            with self.subTest(label):
+                self.now[0] += 1
+                kept = path.with_name(f"theo-doi.hong-{self.now[0]}.json")
+                path.write_bytes(content)
+                with patch("sys.stderr", io.StringIO()) as journal:
+                    again = self.board()
+                self.assertEqual(again.state["cards"], {})
+                self.assertEqual(kept.read_bytes(), content)
+                self.assertIn(f"đã giữ lại thành {kept.name}", journal.getvalue())
+                self.add(again)   # bảng trống lưu lại: bản hỏng vẫn còn nguyên
+                self.assertEqual(kept.read_bytes(), content)
+        path.unlink()
+        before = sorted(item.name for item in Path(self.dir.name).iterdir())
+        with patch("sys.stderr", io.StringIO()) as journal:
+            self.assertEqual(self.board().state["cards"], {})   # chưa có file là chuyện thường: không giữ gì, không báo
+        self.assertEqual((sorted(item.name for item in Path(self.dir.name).iterdir()), journal.getvalue()), (before, ""))
+
+    def test_save_reaches_the_disk_before_the_rename(self):
+        board = self.board()
+        order = []
+        with patch.object(td.os, "fsync", side_effect=lambda fd: order.append("fsync")), \
+                patch.object(td.os, "replace", side_effect=lambda src, dst: order.append("replace")):
+            self.add(board)
+        self.assertEqual(order[:2], ["fsync", "replace"])
+
     def test_background_loop_survives_an_unexpected_error(self):
         # Lỗi kiểu lạ trong một nhịp: trước đây luồng nền chết, bảng việc không cập nhật tới khi API khởi động lại.
         class Stop(BaseException):

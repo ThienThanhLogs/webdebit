@@ -53,7 +53,7 @@ async function withPage(state, fn, viewport = { width: 1265, height: 560 }) {
     await page.goto(`http://127.0.0.1:${server.address().port}/may-chay.html`);
     await page.locator('.slot').first().waitFor({ state: 'attached' });
     await fn(page, shared);
-    assert.deepEqual(errors, []);
+    if (!shared.allowErrors) assert.deepEqual(errors, []);
     assert.deepEqual(shared.calls.filter(call => call.startsWith('POST') && !call.includes('presence')), [], 'trang chỉ xem không gửi lệnh ghi');
   } finally {
     await browser.close();
@@ -345,3 +345,25 @@ test('Máy chạy: nhóm "Máy Zalo" đổi theo lượt hỏi kế tiếp, khô
     await page.locator('#zalo-rows li', { hasText: 'Không nghe máy Zalo từ 09:20' }).waitFor();
   });
 });
+
+test('Máy chạy: một lần vẽ lỗi không làm trang thôi hỏi máy chủ hay đứng vòng khung hình', () => withPage({}, async (page, shared) => {
+  // Trước đây lượt hỏi và khung hình chỉ hẹn lượt kế SAU khi vẽ: vẽ ném lỗi một lần (tab còn JS cũ, dữ liệu bản API mới) là
+  // trang thôi hỏi máy chủ, đồng hồ đứng, tới khi tải lại.
+  shared.allowErrors = true;   // lỗi vẽ do test cố ý gây ra
+  await page.evaluate(() => {
+    const real = MayChayModel.stageNow, seen = { poll: false, frame: false, sauLoi: 0 };
+    globalThis.__veLoi = seen;
+    MayChayModel.stageNow = (...args) => {
+      const stack = new Error('x').stack;
+      const from = { poll: /\bat (async )?poll\b/.test(stack), frame: /\bat frame\b/.test(stack) };
+      for (const who of ['poll', 'frame']) {
+        if (from[who] && !seen[who]) { seen[who] = true; throw new Error(`vẽ lỗi trong ${who}`); }
+      }
+      if (seen.frame && from.frame) seen.sauLoi += 1;
+      return real(...args);
+    };
+  });
+  await page.waitForFunction(() => globalThis.__veLoi.poll && globalThis.__veLoi.frame, null, { timeout: 10000 });
+  await page.waitForRequest(request => new URL(request.url()).pathname === '/api/v7/machine/now', { timeout: 8000 });
+  await page.waitForFunction(() => globalThis.__veLoi.sauLoi > 0, null, { timeout: 8000 });
+}));

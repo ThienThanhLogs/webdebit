@@ -2253,6 +2253,26 @@ class LedgerSpeed(unittest.TestCase):
         self.assertTrue(result["sheet_receipts"]["unavailable"])
         self.assertEqual(result["trips"], [])
 
+    def test_unexpected_error_in_one_projection_marks_it_unavailable_and_the_book_still_opens(self):
+        # Trước đây chỉ bắt ValueError/ApiError: lỗi kiểu khác ở một phần phụ làm cả lượt mở sổ thành lỗi 500.
+        def odd(runner, ledger, actor):
+            return {}["thieu"]
+
+        def fine(name):
+            return lambda runner, ledger, actor: {"from": name}
+
+        names = [name for _, name, _ in v7_api_sheet.PROJECTION_PARTS if name != "price_projection"]
+        with ExitStack() as stack:
+            for name in names:
+                stack.enter_context(patch.object(v7_api_sheet, name, fine(name)))
+            stack.enter_context(patch.object(v7_api_sheet, "price_projection", odd))
+            journal = stack.enter_context(patch("sys.stderr", io.StringIO()))
+            result = v7_api_sheet.ledger_projections(Mock(), {"customer_id": 7, "trips": []}, "tester")
+        self.assertTrue(result["sheet_prices"]["unavailable"])
+        self.assertEqual(result["sheet_sync"], {"from": "sheet_projection"})
+        self.assertTrue(result[v7_api_sheet._PROJECTION_FAILED])   # bộ nhớ chiếu không giữ bản thiếu
+        self.assertEqual(journal.getvalue(), "V7 API: phần chiếu sheet_prices dừng vì lỗi KeyError\n")
+
     def test_snapshot_read_once_until_file_changes(self):
         loads = []
 

@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import threading
 import time
 from collections import OrderedDict
@@ -1113,7 +1114,9 @@ def _run_projections(runner: Psql, ledger: dict, actor: str) -> tuple[dict, bool
     for key, future, empty in futures:
         try:
             result[key] = future.result()
-        except (ValueError, ApiError):
+        except Exception as exc:  # noqa: BLE001  phần phụ hỏng kiểu nào cũng chỉ đánh dấu thiếu: sổ vẫn phải mở được
+            if not isinstance(exc, (ValueError, ApiError)):   # lỗi lạ là lỗi mã: một dòng journal chỉ có tên phần và kiểu lỗi
+                print(f"V7 API: phần chiếu {key} dừng vì lỗi {type(exc).__name__}", file=sys.stderr, flush=True)
             result[key] = empty
             failed = True
     return result, failed

@@ -137,9 +137,23 @@ class Board(AutoCards, PrText, CardFiles):
                 data = json.load(handle)
             if isinstance(data, dict) and isinstance(data.get("cards"), dict) and isinstance(data.get("open"), dict):
                 return data
-        except (OSError, ValueError):
+            self._keep_broken("khác dạng")
+        except FileNotFoundError:
+            pass
+        except ValueError:      # cắt cụt, rỗng, toàn byte 0 (mất điện lúc đang ghi)
+            self._keep_broken("không đọc được")
+        except OSError:
             pass
         return {"seq": 0, "cards": {}, "open": {}, "etag": None, "checked_at": None}
+
+    def _keep_broken(self, why: str) -> None:
+        """File bảng hỏng: dời sang tên khác trước khi bảng trống ghi đè. Thẻ gõ tay chỉ có ở file này, nên phải còn bản để cứu."""
+        kept = self.path.with_name(f"theo-doi.hong-{int(self.clock())}.json")
+        try:
+            os.replace(self.path, kept)
+            print(f"Theo dõi việc: file bảng {why}, đã giữ lại thành {kept.name}; bảng mở trống", file=sys.stderr, flush=True)
+        except OSError as exc:
+            print(f"Theo dõi việc: file bảng {why}, không giữ lại được ({type(exc).__name__})", file=sys.stderr, flush=True)
 
     def _save(self) -> None:
         try:
@@ -147,6 +161,8 @@ class Board(AutoCards, PrText, CardFiles):
             fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".theo-doi-", suffix=".json")
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(self.state, handle, ensure_ascii=False)
+                handle.flush()
+                os.fsync(handle.fileno())   # xuống đĩa trước khi đổi tên: mất điện ngay sau đó file vẫn nguyên (hao chưa có UPS)
             os.chmod(tmp, 0o600)
             os.replace(tmp, self.path)
         except OSError as exc:

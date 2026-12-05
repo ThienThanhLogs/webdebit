@@ -216,9 +216,11 @@
       for (const id of inbox.details.keys()) if (id !== inbox.open) inbox.details.delete(id);
       markFresh('inbox');
     } catch { inbox.data = null; inbox.stale = false; }
-    paintInbox();
-    if (inbox.data && (inbox.data.state === 'computing' || inbox.data.refreshing)) inboxTimer = setTimeout(loadInbox, 5_000);
-    inboxLoading = false;
+    // Vẽ lỗi (tab còn chạy JS cũ với dữ liệu của bản API mới) cũng phải trả cờ: cờ kẹt thì hộp việc đứng yên tới khi tải lại trang.
+    try {
+      paintInbox();
+      if (inbox.data && (inbox.data.state === 'computing' || inbox.data.refreshing)) inboxTimer = setTimeout(loadInbox, 5_000);
+    } finally { inboxLoading = false; }
     if (inbox.open !== null) track(refreshDetail(inbox.open));
     syncStatement();
   }
