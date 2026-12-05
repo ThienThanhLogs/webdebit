@@ -2,7 +2,8 @@
 ở ngăn bên phải (bảng, cột hoặc thẻ số). Chỉ kênh web có công cụ này.
 
 Model chỉ chọn loại màn, danh sách (`tN.<đường>`) hay ô (`tN.<đường tới một trường>`) và nhãn cột trong kết quả công cụ của
-chính câu hỏi đó. Giá trị trên màn lấy thẳng từ kết quả công cụ, không qua tay model: số tiền là số nguyên của trường `_vnd`, ngày
+chính câu hỏi đó. Bảng và cột ghép được dòng từ nhiều kết quả (`nguon` là danh sách chỗ): câu "6 tháng gần đây" tra 6 lần, mỗi
+kết quả thành một dòng. Giá trị trên màn lấy thẳng từ kết quả công cụ, không qua tay model: số tiền là số nguyên của trường `_vnd`, ngày
 và tên chép như bộ kiểm số điền chỗ trống (`verify.field_kind`). Trường không trích được qua chỗ trống thì cũng không lên màn.
 
 Màn là dữ liệu có khuôn, không HTML; web tự vẽ bằng textContent. Khuôn (API kiểm lại ở `v7_hoi.clean_man`):
@@ -23,6 +24,7 @@ from . import verify
 NAME = "dung_man"
 MAX_ROWS = {"bang": 50, "cot": 12}
 MAX_COLUMNS = 6
+MAX_SOURCES = 12
 MAX_CARDS = 4
 MAX_TEXT = 200
 MAX_LABEL = 40
@@ -38,6 +40,8 @@ TOOL = {
         "Chỉ trên trang Hỏi đáp của web: kèm câu trả lời một màn xem bên phải, dựng từ kết quả công cụ đã có của câu hỏi này. "
         "Dùng khi câu trả lời có danh sách từ 3 dòng (khách, tháng, phiếu thu, chuyến) hay vài con số nên xem cạnh nhau; câu một "
         "số thì không cần. loai=bang: bảng từ danh sách `nguon` (ví dụ t1.khach_no_nhieu_nhat), mỗi cột một trường của từng dòng; "
+        "dòng nằm ở nhiều kết quả (mỗi tháng một lần tra) thì `nguon` là danh sách chỗ, ví dụ [\"t1\", \"t2\", \"t3\"]: chỗ là "
+        "danh sách thì lấy mọi dòng, chỗ là một mục hay cả kết quả thì thành một dòng (cột ví dụ thang, tong_thang.total_vnd); "
         "loai=cot: biểu đồ cột ngang, đúng 2 cột (nhãn là tên hay ngày, giá trị là tiền hay số đếm); loai=the_so: 1-4 thẻ số, mỗi "
         "thẻ trỏ một trường (ví dụ t2.no_vnd). Chỉ trường tiền (_vnd), tên, ngày, số đếm lên được màn. Bot lấy giá trị, bạn không "
         "gõ số. Mỗi câu trả lời một màn; gọi lại thì màn sau thay màn trước."),
@@ -46,7 +50,9 @@ TOOL = {
         "properties": {
             "loai": {"type": "string", "enum": ["bang", "cot", "the_so"]},
             "tieu_de": {"type": "string", "description": "Tên màn ngắn, ví dụ \"Khách nợ nhiều nhất\"."},
-            "nguon": {"type": "string", "description": "bang, cot: danh sách trong kết quả, dạng tN.duong.toi.danh_sach."},
+            "nguon": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}, "maxItems": MAX_SOURCES}],
+                      "description": "bang, cot: danh sách trong kết quả (tN.duong.toi.danh_sach), hoặc danh sách chỗ ghép dòng từ "
+                                     "nhiều kết quả (mỗi chỗ một danh sách hay một mục, ví dụ [\"t1\", \"t2\"])."},
             "cot": {"type": "array", "description": "bang (1-6 cột), cot (đúng 2 cột): trường của mỗi dòng và nhãn cột.",
                     "items": {"type": "object", "properties": {"truong": {"type": "string"}, "nhan": {"type": "string"}},
                               "required": ["truong", "nhan"], "additionalProperties": False}},
@@ -127,10 +133,26 @@ def _footer(result: dict) -> tuple[str | None, str | None]:
     return source, link if ok else None
 
 
+def _rows(nguon: object, results: list[dict]) -> tuple[dict, list[dict]]:
+    """`nguon` một chỗ hay danh sách chỗ → (kết quả của chỗ đầu, các dòng nối theo thứ tự chỗ). Chỗ là danh sách thì lấy mọi
+    dòng; chỗ là một mục (một phần tử, hay cả kết quả `tN` của một lần tra) thì thành một dòng. Dòng nguồn và "Mở trang" theo
+    kết quả của chỗ đầu."""
+    refs = [nguon] if isinstance(nguon, str) else nguon
+    if not isinstance(refs, list) or not 1 <= len(refs) <= MAX_SOURCES:
+        raise ManError(f"so_nguon_sai (1-{MAX_SOURCES} chỗ)")
+    first, rows = None, []
+    for ref in refs:
+        result, node = _locate(ref, results)
+        node = [node] if isinstance(node, dict) else node
+        if not isinstance(node, list) or not node or not all(isinstance(row, dict) for row in node):
+            raise ManError(f"nguon_khong_phai_danh_sach «{ref}»")
+        rows.extend(node)
+        first = result if first is None else first
+    return first, rows
+
+
 def _table(args: dict, results: list[dict], loai: str) -> dict:
-    result, rows = _locate(args.get("nguon"), results)
-    if not isinstance(rows, list) or not rows or not all(isinstance(row, dict) for row in rows):
-        raise ManError(f"nguon_khong_phai_danh_sach «{args.get('nguon')}»")
+    result, rows = _rows(args.get("nguon"), results)
     columns = args.get("cot")
     if not isinstance(columns, list) or not 1 <= len(columns) <= MAX_COLUMNS or (loai == "cot" and len(columns) != 2):
         raise ManError("so_cot_sai (bang 1-6 cột, cot đúng 2 cột)")
