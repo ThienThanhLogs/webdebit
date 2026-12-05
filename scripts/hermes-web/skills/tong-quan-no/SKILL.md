@@ -21,3 +21,14 @@ Trả lời: "Có **{t1.so_khach_qua_han}** khách quá hạn, tổng **{t1.qua_
 Hỏi khách nợ nhiều nhất (dù không nói "danh sách"): gọi `dung_man` `loai` `bang`, `nguon` `t1.khach_no_nhieu_nhat`, cột `name`
 (Khách), `outstanding_vnd` (Còn nợ), `oldest_open_month` (Nợ từ tháng). Chữ chỉ nêu khách đầu, số của khách đó và mời xem bảng,
 không kể lại cả danh sách. `dung_man` báo lỗi thì mới đánh số trong chữ, giữ thứ tự, đúng số lượng người hỏi muốn.
+
+Hỏi rủi ro, tình hình nợ cả sổ hay tuổi nợ: sau `tong_quan` (t1), `tinh` `ti_le` [`qua_han_vnd`, `tong_no_vnd`] (t2) và
+[`qua_han_lau_vnd`, `tong_no_vnd`] (t3), rồi một lần `dung_man` `loai` `nhieu`, `tieu_de` "Rủi ro công nợ", ba khối:
+1. `the_so` "Rủi ro": Quá hạn `t1.qua_han_vnd` `muc` xau, `phu` [`t2.ti_le_phan_tram` "tổng nợ", `t1.so_khach_qua_han`
+   "khách quá hạn"]; Tổng nợ `t1.tong_no_vnd`, `phu` [`t1.so_khach_no` "khách còn nợ"]; Trễ từ 3 tháng `t1.qua_han_lau_vnd`
+   `muc` xau, `phu` [`t3.ti_le_phan_tram` "tổng nợ"].
+2. `chong` "Tuổi nợ cả sổ": `t1.theo_han.0.receivable_vnd` tới `.4.`, nhãn Chưa tới hạn, Đến hạn tháng này, Trễ 1–2 tháng,
+   Trễ 3–6 tháng, Trễ trên 6 tháng.
+3. `bang` "Khách nợ nhiều nhất" như trên.
+Chữ: quá hạn bao nhiêu, chiếm bao nhiêu phần trăm tổng nợ, phần trễ từ 3 tháng; không kể lại bảng. Hỏi chỉ tuổi nợ: một khối
+`chong`.
