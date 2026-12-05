@@ -573,6 +573,24 @@ test('Sửa ô liền tay (audit DX-02): lệnh thứ hai chờ lệnh đầu xo
   assert.deepEqual(posts(w, '/api/v7/doixe/chang/sua').slice(2).map(p => p.body.gia_tri), ['700000'], 'chỉ lệnh đã xếp được gửi, chữ bị Esc thì không');
 }, { query: '?nguoi=1' }));
 
+test('Soát 5/12/2026 (J3): Enter một dòng nháp lúc sổ đang đọc lại sau khi lưu ô thì ô vẫn hiện số vừa lưu', () => withPage(async (page, w) => {
+  await page.locator('[data-cach="du"]').first().click();
+  // Lượt đọc lại sổ chậm 800 ms: đủ để Enter dòng nháp rơi vào giữa.
+  await page.route('**/api/v7/doixe/so*', async route => { await new Promise(resolve => setTimeout(resolve, 800)); await route.continue(); });
+  const cell = '[data-f="luu:103:phi:nang"]';
+  await page.locator(cell).fill('600000');
+  await page.locator('[data-f="moi:0:ngay"]').click();   // rời ô: lệnh sửa đi, xong thì sổ đọc lại
+  await page.waitForResponse(response => response.url().includes('/api/v7/doixe/chang/sua'));
+  await page.locator('[data-f="moi:0:ngay"]').fill('17/11');
+  await page.locator('[data-f="moi:0:container"]').fill('mauu 2000001');
+  await page.locator('[data-f="moi:0:phi:nangha"]').fill('300.000');
+  await page.locator('[data-f="moi:0:phi:nangha"]').press('Enter');
+  assert.equal(await page.locator('.dx-r.nhap').count(), 1);
+  await page.waitForFunction(selector => document.querySelector(selector)?.value === '600.000', cell);
+  assert.equal(w.chang.find(c => c.id === 103).dong[0].phi.nang, '600000');
+  assert.equal(await page.locator('.dx-r.nhap').count(), 1, 'dòng nháp còn nguyên sau khi sổ đọc lại');
+}, { query: '?nguoi=1' }));
+
 test('Ghi ứng (audit DX-03): gửi kèm số dư đang thấy; khoản trùng ngày + số thì báo, nút thành "Vẫn ghi thêm"; màn cũ thì máy chủ chặn, tải lại', () => withPage(async (page, w) => {
   await page.locator('[data-act="mo-ung"]').click();
   await page.locator('#dx-ung-ngay').fill('2026-11-01');

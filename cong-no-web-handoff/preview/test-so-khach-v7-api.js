@@ -1082,6 +1082,47 @@ test('A07: lệnh không trả version mà đọc lại sổ lỗi thì lệnh �
   assert.equal(notices.at(-1), 'Đã lưu nhưng không tải lại được sổ. 1 ô sửa sau đó chưa lưu. Tải lại trang rồi kiểm tra.');
 });
 
+test('Soát 5/12/2026 (J1): ô gõ lúc sổ đang đọc lại sau một lệnh bị từ chối thì báo ngay tại ô, không vào hàng đợi không ai chạy', async () => {
+  const posts = [], notices = [];
+  let holdRead = null;
+  const api = create({ customerId: 7, key: () => `j1-key-${posts.length}`, onNotice: text => notices.push(text),
+    fetcher: async (_url, options) => {
+      if (options?.method === 'POST') {
+        posts.push(JSON.parse(options.body));
+        return posts.length === 1 ? reply(409, { error: 'MONTH_LOCKED', message: 'Tháng đã khóa.' }) : reply(200, { version: 2 });
+      }
+      if (holdRead) await holdRead;
+      return reply(200, ledger(posts.length > 1 ? 2 : 1));
+    } });
+  await api.read();
+  let release;
+  holdRead = new Promise(resolve => { release = resolve; });
+  const first = api.quick('tripInfo', { trip_id: 1, field: 'container', value: 'FAKE-A' }, { label: 'ô A' });
+  await new Promise(resolve => setTimeout(resolve, 10));   // lệnh đầu đã bị từ chối, sổ đang đọc lại
+  assert.throws(() => api.quick('tripInfo', { trip_id: 2, field: 'carrier', value: 'FIXTURE' }), /sổ đang đọc lại/);
+  holdRead = null; release();
+  assert.equal((await first).status, 'error');
+  await idle();
+  assert.equal(posts.length, 1, 'ô bị chặn không gửi lệnh');
+  assert.match(notices.at(-1), /Chưa lưu ô A: Tháng đã khóa\./, 'câu báo ô không lưu được còn nguyên');
+  assert.equal(api.hasPending(), false);
+  // Đọc lại xong thì gõ tiếp bình thường.
+  assert.deepEqual(await api.quick('tripInfo', { trip_id: 2, field: 'carrier', value: 'FIXTURE' }), { status: 'saved', result: { version: 2 } });
+  assert.equal(posts.length, 2);
+});
+
+test('Soát 5/12/2026 (J1): lệnh ghi nền xếp ngay khi vòng trước vừa xong vẫn được gửi, không treo', async () => {
+  const { api, posts } = quickApi([() => reply(200, { version: 2 }), () => reply(200, { version: 3 })]);
+  await api.read();
+  // Người gọi nối lệnh sau ngay trong lúc lệnh trước báo xong (vòng trước chưa kịp dọn).
+  const second = api.quick('tripInfo', { trip_id: 1, field: 'container', value: 'FAKE-A' })
+    .then(() => api.quick('tripInfo', { trip_id: 2, field: 'carrier', value: 'FIXTURE' }));
+  await idle();
+  assert.deepEqual(await stateOf(second), { status: 'saved', result: { version: 3 } });
+  assert.equal(posts.length, 2);
+  assert.equal(api.hasPending(), false);
+});
+
 test('A07 đối chứng: hàng đợi ghi xong hết thì mọi lệnh trả saved với kết quả của chính nó', async () => {
   const { api } = quickApi([() => reply(200, { version: 2, pending_review: true }), () => reply(200, { version: 3 })]);
   await api.read();

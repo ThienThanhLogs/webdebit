@@ -192,6 +192,12 @@ test('Ngừng dùng (trong dòng sửa) hỏi trên dòng, đứng ở Thôi; xo
   await page.locator('#flash:has-text("Đã dùng lại Neo")').waitFor();
   assert.deepEqual(await names(page, 'other'), ['Neo', 'Ghép', 'Bảo hiểmChi hộ', 'Khác']);
   assert.deepEqual(state.posts.map(post => [post.command, post.active]), [['set_fee_type_active', false], ['set_fee_type_active', true]]);
+  // Soát 5/12/2026 (J4): ngừng dùng lần nữa là lệnh mới, mã chống ghi trùng mới. Dùng lại mã lần đầu thì máy chủ thật trả kết quả cũ
+  // mà không ghi, trang vẫn báo "Đã ngừng dùng".
+  await stop();
+  await ask.getByRole('button', { name: 'Ngừng dùng' }).click();
+  await page.locator('#flash:has-text("Đã ngừng dùng Neo")').waitFor();
+  assert.equal(new Set(state.posts.map(post => post.idempotency_key)).size, 3, 'ba lệnh, ba mã');
 }));
 
 test('Thêm loại: dòng nhập trong thẻ, tên trống báo ngay; mất kết nối thì bấm lại cùng mã chống ghi trùng; loại mới vào nhóm cột Khác', () => withPage({ failNext: true }, async (page, state) => {

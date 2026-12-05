@@ -258,7 +258,8 @@
     let outcome = null;
     // NHAP-NHANH-01: hàng đợi ghi nền { items, index, version }; items[index..] là lệnh chưa ghi xong, bản sổ hiện ra luôn vá
     // thêm các lệnh đó để lần đọc lại xen vào không làm ô vừa gõ nháy về số cũ.
-    let queue = null, queueRun = null;
+    // settling: một lệnh ghi nền vừa bị từ chối, sổ đang đọc lại. Ô gõ lúc này bị chặn ngay tại ô (xem quick()).
+    let queue = null, queueRun = null, settling = false;
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const overlay = data => (queue ? queue.items.slice(queue.index).reduce((acc, item) => item.patch?.(acc) ?? acc, data) : data);
     // MO-SO-NHANH-01: so-khach-v7-prefetch.js (đầu <head>) đã bắt đầu GET sổ của ?customer= lúc trang mở; lần đọc đầu
@@ -410,6 +411,9 @@
     // đọc lại sổ cho ô về số thật. Mất mạng: giữ lệnh đó với cùng khóa (`pending`), Thử lại ghi nốt. Trả Promise xong khi sổ
     // đã đọc lại: {status: saved|error|stale|dropped, result}.
     function quick(action, fields, { patch = null, label = '' } = {}) {
+      // Nhận ô này thì câu "Chưa lưu …" của ô vừa bị từ chối sẽ bị câu "Đã lưu." của ô này che mất; chữ đang gõ vẫn ở trong ô.
+      // Kiểm trước khi xóa `outcome`: vòng đang dọn còn dùng nó để trả kết quả cho ô bị từ chối.
+      if (settling) throw Error('Một ô vừa không lưu được, sổ đang đọc lại. Chờ giây lát rồi nhấn Enter lại.');
       outcome = null;
       if (running) throw Error(busyText);
       if (pending && !queue) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
@@ -425,7 +429,12 @@
       return done;
     }
     const runQueue = () => {
-      queueRun ??= track(loopQuick().finally(() => { queueRun = null; onSaving(); }));
+      queueRun ??= track(loopQuick().finally(() => {
+        queueRun = null;
+        // Lệnh xếp vào đúng lúc vòng trước vừa bỏ hàng đợi của nó (chưa kịp tới đây) nằm ở hàng đợi mới chưa ai chạy: chạy tiếp.
+        if (queue && !pending && queue.index < queue.items.length) runQueue();
+        onSaving();
+      }));
       onSaving();
       return queueRun;
     };
@@ -453,7 +462,8 @@
             const later = run.items.slice(run.index + 1);
             queue = null;
             outcome = remember(item.key, { status: result?.error === 'STALE_LEDGER' ? 'stale' : 'error', result });
-            try { await read({ gentle: true }); } catch { /* câu báo dưới đây vẫn nói ô nào chưa lưu */ }
+            settling = true;
+            try { await read({ gentle: true }); } catch { /* câu báo dưới đây vẫn nói ô nào chưa lưu */ } finally { settling = false; }
             const why = result?.error === 'STALE_LEDGER' ? stale : result?.message || 'Không lưu được thao tác.';
             onNotice(`Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}${later.length ? ` ${later.length} ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.` : ''}`);
             settleSaved(run);

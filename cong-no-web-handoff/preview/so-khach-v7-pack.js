@@ -2275,6 +2275,14 @@ const SoKhachV7Model = (() => {
     // "Đặt loại = số" (feeSet): bỏ mọi khoản cùng loại, thêm một khoản bằng số đó; số trống thì chỉ bỏ.
     const setFee = (lines, typeId, amount) => [...(lines ?? []).filter(line => Number(line.fee_type_id) !== Number(typeId)),
       ...(amount == null ? [] : [{ id: null, fee_type_id: Number(typeId), amount_vnd: String(amount), note: null }])];
+    // Phụ phí của chuyến sau khi đổi khoản, như máy chủ ghi (_sync_trip_fee): tổng các khoản còn lại, hết khoản thì null. Lệnh sửa
+    // giá gửi kèm số này; để số cũ thì máy chủ dựng lại khoản vừa xóa (_compat_trip_fee). Khoản có số không đọc được thì không vá
+    // (null): bản vá không được ném lỗi giữa lúc xếp lệnh, sổ đọc lại sau lệnh sẽ có số đúng.
+    const feeChange = lines => {
+      try { return { fee_lines: lines, other_fee_vnd: lines.length ? String(lines.reduce((sum, line) => sum + vnd(line.amount_vnd, true), 0n)) : null }; }
+      catch { return null; }
+    };
+    const editTripFees = (id, change) => change !== null && editTrip(id, change);
     let done = false;
     if (action === "tripInfo") done = editTrip(fields.trip_id, { [fields.field]: fields.value });
     else if (action === "price") done = editTrip(fields.trip_id, { unit_price_vnd: fields.unit_price_vnd ?? null,
@@ -2299,7 +2307,7 @@ const SoKhachV7Model = (() => {
       const target = fields.target ?? {};
       if (target.trip_id != null) {
         const at = tripAt(target.trip_id);
-        done = at >= 0 && editTrip(target.trip_id, { fee_lines: setFee(copy.trips[at].fee_lines, fields.fee_type_id, fields.amount_vnd) });
+        done = at >= 0 && editTripFees(target.trip_id, feeChange(setFee(copy.trips[at].fee_lines, fields.fee_type_id, fields.amount_vnd)));
       } else if (target.legacy_row_id != null) {
         const at = legacyAt(target.legacy_row_id);
         done = at >= 0 && editLegacy(target.legacy_row_id, {}, { fee_lines: setFee(copy.legacy_rows[at].fee_lines, fields.fee_type_id, fields.amount_vnd) });
@@ -2310,7 +2318,7 @@ const SoKhachV7Model = (() => {
       const holds = row => (row.fee_lines ?? []).some(line => same(line.id, fields.fee_line_id));
       const without = row => ({ fee_lines: row.fee_lines.filter(line => !same(line.id, fields.fee_line_id)) });
       const trip = copy.trips.find(holds), legacy = trip ? null : copy.legacy_rows.find(holds);
-      done = trip ? editTrip(trip.id, without(trip)) : Boolean(legacy) && editLegacy(legacy.id, {}, without(legacy));
+      done = trip ? editTripFees(trip.id, feeChange(without(trip).fee_lines)) : Boolean(legacy) && editLegacy(legacy.id, {}, without(legacy));
     }
     return done ? copy : null;
   }
@@ -2693,7 +2701,8 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
     let outcome = null;
     // NHAP-NHANH-01: hàng đợi ghi nền { items, index, version }; items[index..] là lệnh chưa ghi xong, bản sổ hiện ra luôn vá
     // thêm các lệnh đó để lần đọc lại xen vào không làm ô vừa gõ nháy về số cũ.
-    let queue = null, queueRun = null;
+    // settling: một lệnh ghi nền vừa bị từ chối, sổ đang đọc lại. Ô gõ lúc này bị chặn ngay tại ô (xem quick()).
+    let queue = null, queueRun = null, settling = false;
     const queueActive = () => !!queueRun && outcome?.status !== 'unknown';
     const overlay = data => (queue ? queue.items.slice(queue.index).reduce((acc, item) => item.patch?.(acc) ?? acc, data) : data);
     // MO-SO-NHANH-01: so-khach-v7-prefetch.js (đầu <head>) đã bắt đầu GET sổ của ?customer= lúc trang mở; lần đọc đầu
@@ -2845,6 +2854,9 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
     // đọc lại sổ cho ô về số thật. Mất mạng: giữ lệnh đó với cùng khóa (`pending`), Thử lại ghi nốt. Trả Promise xong khi sổ
     // đã đọc lại: {status: saved|error|stale|dropped, result}.
     function quick(action, fields, { patch = null, label = '' } = {}) {
+      // Nhận ô này thì câu "Chưa lưu …" của ô vừa bị từ chối sẽ bị câu "Đã lưu." của ô này che mất; chữ đang gõ vẫn ở trong ô.
+      // Kiểm trước khi xóa `outcome`: vòng đang dọn còn dùng nó để trả kết quả cho ô bị từ chối.
+      if (settling) throw Error('Một ô vừa không lưu được, sổ đang đọc lại. Chờ giây lát rồi nhấn Enter lại.');
       outcome = null;
       if (running) throw Error(busyText);
       if (pending && !queue) throw Error('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.');
@@ -2860,7 +2872,12 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
       return done;
     }
     const runQueue = () => {
-      queueRun ??= track(loopQuick().finally(() => { queueRun = null; onSaving(); }));
+      queueRun ??= track(loopQuick().finally(() => {
+        queueRun = null;
+        // Lệnh xếp vào đúng lúc vòng trước vừa bỏ hàng đợi của nó (chưa kịp tới đây) nằm ở hàng đợi mới chưa ai chạy: chạy tiếp.
+        if (queue && !pending && queue.index < queue.items.length) runQueue();
+        onSaving();
+      }));
       onSaving();
       return queueRun;
     };
@@ -2888,7 +2905,8 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
             const later = run.items.slice(run.index + 1);
             queue = null;
             outcome = remember(item.key, { status: result?.error === 'STALE_LEDGER' ? 'stale' : 'error', result });
-            try { await read({ gentle: true }); } catch { /* câu báo dưới đây vẫn nói ô nào chưa lưu */ }
+            settling = true;
+            try { await read({ gentle: true }); } catch { /* câu báo dưới đây vẫn nói ô nào chưa lưu */ } finally { settling = false; }
             const why = result?.error === 'STALE_LEDGER' ? stale : result?.message || 'Không lưu được thao tác.';
             onNotice(`Chưa lưu ${item.label || 'ô vừa sửa'}: ${why}${later.length ? ` ${later.length} ô sửa sau đó cũng chưa lưu, nhập lại các ô đó.` : ''}`);
             settleSaved(run);

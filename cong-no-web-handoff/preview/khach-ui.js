@@ -200,7 +200,7 @@
 
   // Gửi một lệnh; đọc lại và vẽ xong rồi mới báo "Đã …". Máy chủ từ chối rõ (4xx) thì bỏ khóa: không có gì được ghi. Mất mạng, máy
   // chủ lỗi (5xx) hay khóa đã dùng cho nội dung khác thì chưa rõ đã ghi chưa: giữ khóa, người gọi đọc lại danh sách trước khi báo.
-  async function post(url, body, key, done) {
+  async function post(url, body, intent, done) {
     let response;
     try {
       response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -210,10 +210,10 @@
     const result = await response.json().catch(() => null);
     if (!response.ok) {
       const unknown = response.status >= 500 || result?.error === 'IDEMPOTENCY_CONFLICT';
-      if (!unknown) keys.delete(key);
+      if (!unknown) keys.delete(intent);
       throw Object.assign(Error(result?.message || 'Chưa lưu được. Thử lại sau.'), { server: !unknown, unknown, code: result?.error });
     }
-    keys.delete(key);
+    keys.delete(intent);
     pending = null;
     fail('');
     flash('');
@@ -230,7 +230,7 @@
     setBusy(true);
     try {
       const events = await CongNoNet.fetchJson(`/api/v7/ledger/events?customer=${encodeURIComponent(bookId)}`, { what: 'phiên bản sổ' });
-      await post('/api/v7/admin/booking-names', { customer_id: bookId, expected_version: events.version, idempotency_key: key, name, remove }, key, done);
+      await post('/api/v7/admin/booking-names', { customer_id: bookId, expected_version: events.version, idempotency_key: key, name, remove }, intent, done);
       return true;
     } catch (error) {
       if (error.unknown) await load();
@@ -346,7 +346,7 @@
     setBusy(true);
     try {
       await post(URL_DATA, { book_name: book, commodity: commodity || null, transport_mode: mode, booking_names: names, idempotency_key: createKey,
-        ...(confirmed ? { confirm_old_debt: true } : {}) }, createKey,
+        ...(confirmed ? { confirm_old_debt: true } : {}) }, null,
       result => `Đã tạo sổ ${result?.name ?? book}.${confirmed ? ' Sổ đang 0 đồng: mở sổ, nhập nợ cũ bằng «+ Điều chỉnh cả tháng».' : ''}`
         + `${names.length ? ' Chuyến booking của tên đã gán sẽ vào sổ ở lượt máy sau.' : ''}`);
       createKey = null;

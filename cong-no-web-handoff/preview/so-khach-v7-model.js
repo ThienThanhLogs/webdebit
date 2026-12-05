@@ -1366,6 +1366,14 @@ const SoKhachV7Model = (() => {
     // "Đặt loại = số" (feeSet): bỏ mọi khoản cùng loại, thêm một khoản bằng số đó; số trống thì chỉ bỏ.
     const setFee = (lines, typeId, amount) => [...(lines ?? []).filter(line => Number(line.fee_type_id) !== Number(typeId)),
       ...(amount == null ? [] : [{ id: null, fee_type_id: Number(typeId), amount_vnd: String(amount), note: null }])];
+    // Phụ phí của chuyến sau khi đổi khoản, như máy chủ ghi (_sync_trip_fee): tổng các khoản còn lại, hết khoản thì null. Lệnh sửa
+    // giá gửi kèm số này; để số cũ thì máy chủ dựng lại khoản vừa xóa (_compat_trip_fee). Khoản có số không đọc được thì không vá
+    // (null): bản vá không được ném lỗi giữa lúc xếp lệnh, sổ đọc lại sau lệnh sẽ có số đúng.
+    const feeChange = lines => {
+      try { return { fee_lines: lines, other_fee_vnd: lines.length ? String(lines.reduce((sum, line) => sum + vnd(line.amount_vnd, true), 0n)) : null }; }
+      catch { return null; }
+    };
+    const editTripFees = (id, change) => change !== null && editTrip(id, change);
     let done = false;
     if (action === "tripInfo") done = editTrip(fields.trip_id, { [fields.field]: fields.value });
     else if (action === "price") done = editTrip(fields.trip_id, { unit_price_vnd: fields.unit_price_vnd ?? null,
@@ -1390,7 +1398,7 @@ const SoKhachV7Model = (() => {
       const target = fields.target ?? {};
       if (target.trip_id != null) {
         const at = tripAt(target.trip_id);
-        done = at >= 0 && editTrip(target.trip_id, { fee_lines: setFee(copy.trips[at].fee_lines, fields.fee_type_id, fields.amount_vnd) });
+        done = at >= 0 && editTripFees(target.trip_id, feeChange(setFee(copy.trips[at].fee_lines, fields.fee_type_id, fields.amount_vnd)));
       } else if (target.legacy_row_id != null) {
         const at = legacyAt(target.legacy_row_id);
         done = at >= 0 && editLegacy(target.legacy_row_id, {}, { fee_lines: setFee(copy.legacy_rows[at].fee_lines, fields.fee_type_id, fields.amount_vnd) });
@@ -1401,7 +1409,7 @@ const SoKhachV7Model = (() => {
       const holds = row => (row.fee_lines ?? []).some(line => same(line.id, fields.fee_line_id));
       const without = row => ({ fee_lines: row.fee_lines.filter(line => !same(line.id, fields.fee_line_id)) });
       const trip = copy.trips.find(holds), legacy = trip ? null : copy.legacy_rows.find(holds);
-      done = trip ? editTrip(trip.id, without(trip)) : Boolean(legacy) && editLegacy(legacy.id, {}, without(legacy));
+      done = trip ? editTripFees(trip.id, feeChange(without(trip).fee_lines)) : Boolean(legacy) && editLegacy(legacy.id, {}, without(legacy));
     }
     return done ? copy : null;
   }

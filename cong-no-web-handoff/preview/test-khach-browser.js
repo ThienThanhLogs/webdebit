@@ -283,6 +283,26 @@ test('Khách: bỏ tên hỏi lại kiểu nguy hiểm; thêm tên gõ thường
   assert.deepEqual(await page.locator('#books .kh-row').evaluateAll(rows => rows.map(row => row.dataset.id)), ['12']);
 }));
 
+// Soát 5/12/2026 (J4): máy chủ trả lại kết quả cũ cho khóa đã dùng (không ghi); gán lại tên vừa bỏ mà dùng lại khóa lần gán đầu thì
+// trang báo "Đã gán" trong khi tên không có trong sổ.
+test('Khách: gán tên, bỏ, rồi gán lại đúng tên đó trong cùng lần mở trang vẫn ghi thật, mỗi lệnh một khóa', () => withPage({}, async (page, state) => {
+  const add = async () => {
+    await book(page, 12).getByRole('button', { name: 'Thêm tên trên booking cho sổ ĐƯỜNG BỘ KHÁCH GIẢ' }).click();
+    await page.locator('.kh-add-box input').fill('KHO MOI 401');
+    await page.keyboard.press('Enter');
+    await page.locator('#flash').filter({ hasText: 'Đã gán KHO MOI 401' }).waitFor();
+  };
+  await add();
+  await book(page, 12).getByRole('button', { name: 'Bỏ tên KHO MOI 401 khỏi sổ ĐƯỜNG BỘ KHÁCH GIẢ' }).click();
+  await page.locator('#books .kh-ask .danger').click();
+  await page.locator('#flash').filter({ hasText: 'Đã bỏ tên KHO MOI 401' }).waitFor();
+  assert.ok(!(await book(page, 12).innerText()).includes('KHO MOI 401'));
+  await add();
+  assert.deepEqual(state.posts.map(post => post.body.remove), [false, true, false]);
+  assert.equal(new Set(state.posts.map(post => post.body.idempotency_key)).size, 3, 'ba lệnh, ba khóa');
+  assert.ok((await book(page, 12).innerText()).includes('KHO MOI 401'), 'tên có lại trong sổ');
+}));
+
 // MAY-NHAN-TEN-01: máy chủ gợi ý sổ theo tên gốc, mặt hàng, nơi đi (kèm hai số khi khác) và kể tên máy đã tự nhận vào sổ.
 function suggested() {
   const base = fresh();
