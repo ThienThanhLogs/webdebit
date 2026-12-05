@@ -10,7 +10,6 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright');
 
 const arg = name => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -40,6 +39,22 @@ function readCapture() {
   }
   c.viewports = c.viewports || [[1280, 720]];
   return c;
+}
+
+// Mở trang dưới một địa chỉ https giả, không qua file://: bản thử của ban-thu.js (trang thật + dữ liệu giả) và trang gọi
+// /api/ cần một origin thật mới chạy. Tệp lấy trong --root theo đường của địa chỉ; lượt ra ngoài bị chặn và ghi thành lỗi.
+const ORIGIN = 'https://chup.test';
+const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2'};
+function serve(page, errors) {
+  const base = path.resolve(root);
+  return page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== ORIGIN) { errors.push(`Chặn lượt mạng ra ngoài: ${url.href}`); return route.abort(); }
+    const file = path.resolve(base, '.' + decodeURIComponent(url.pathname));
+    if (!file.startsWith(base + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({status: 404, body: ''});
+    return route.fulfill({status: 200, body: fs.readFileSync(file), headers: {'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream'}});
+  });
 }
 
 const KINDS = ['click', 'fill', 'select', 'check', 'uncheck', 'press', 'focus', 'hover', 'paste', 'waitFor'];
@@ -114,7 +129,8 @@ function audit(rootSel) {
 
 // Mỗi phát hiện có khóa ổn định để so với bản chụp trước thay đổi: chỉ phát hiện MỚI là do lần sửa này.
 function findings(r, isBefore) {
-  const f = [], add = (key, msg) => f.push({key, msg});
+  // Khóa bỏ chữ số trong chữ và nhãn (giờ "Cập nhật 14:53", số tiền giả) để hai lần chụp cùng chỗ ra cùng khóa; cỡ chữ giữ số.
+  const f = [], add = (key, msg) => f.push({key: key.startsWith('font:') ? key : key.replace(/\d+/g, '#'), msg});
   if (r.stepError) add('step', isBefore ? `KHÔNG ÁP DỤNG trước thay đổi: ${r.stepError}` : `LỖI kịch bản: ${r.stepError}`);
   for (const e of r.errors) add('js:' + e, `LỖI JS trên trang: ${e}`);
   const a = r.audit;
@@ -150,7 +166,7 @@ function summarize(items) {
     fs.writeFileSync(path.join(out, 'checks.md'), `LỖI: không có trang ${cap.page} trong ${label}.\n`);
     console.log(`Không có trang ${cap.page}`); return;
   }
-  const url = pathToFileURL(pageFile).href;
+  const url = `${ORIGIN}/${cap.page.split(/[\\/]/).map(encodeURIComponent).join('/')}`;
   const browser = await chromium.launch({headless: true});
   const results = [];
   try {
@@ -162,6 +178,7 @@ function summarize(items) {
         page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
         const r = {name: s.name, board: s.board || '', note: s.note || '', viewport: [w, h], shot: s.shot || '', errors, file: `${s.name}-${w}x${h}.png`};
         try {
+          await serve(page, errors);
           await page.goto(url);
           for (const [i, st] of (s.steps || []).entries()) {
             try { await runStep(page, st); }
