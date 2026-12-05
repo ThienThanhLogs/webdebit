@@ -3038,7 +3038,7 @@ Rollback: `2026-12-04-v7-cot-rieng-cua-so.rollback.sql` (trả bốn hàm bản 
 lùi code cùng lúc. Lệnh cột riêng thay mọi dòng `book_fee_column` của sổ bằng đúng các cột riêng, nên sổ nào đã đổi cột riêng thì
 rollback tiếp COT-PHU-PHI-02 không còn bộ cột cũ đầy đủ cho sổ đó.
 
-## Tách phụ phí theo PS phân bổ lại khi tiền tháng đổi (SOAT-TIEN-01) — nâng DB đang có
+## Tách phụ phí theo PS phân bổ lại khi tiền tháng đổi (SOAT-TIEN-01) — nâng DB đang có (ĐÃ CHẠY trên hao 6/12/2026, [nhật ký](deploys/2026-12-06-ps-phan-bo-lai.md))
 
 Người dùng chốt 6/12/2026 sau lượt soát logic tiền ([`SOAT-TIEN-01`](decisions/soat-tien-01.md) (2)). Migration
 `cong-no-web-handoff/tools/migrations/2026-12-06-v7-ps-phan-bo-lai.sql` thay đúng một hàm trong,
