@@ -14,6 +14,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -334,7 +335,9 @@ class Board(AutoCards, PrText, CardFiles):
         while True:
             try:
                 self.sync()
-            except (HTTPError, URLError, TimeoutError, ValueError, OSError, ApiError) as exc:
+            except Exception as exc:  # noqa: BLE001  luồng nền không được chết: lỗi lạ cũng báo rồi nhịp sau thử lại
+                if not isinstance(exc, (HTTPError, URLError, TimeoutError, ValueError, OSError, ApiError)):
+                    print(f"Theo dõi việc: lượt nền dừng vì lỗi {type(exc).__name__}", file=sys.stderr, flush=True)
                 with self.lock:
                     self.state["error"] = self._why(exc)
             self.wake.wait(nk.POLL_SECONDS)

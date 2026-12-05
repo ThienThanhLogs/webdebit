@@ -229,6 +229,22 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(api.ASSETS["/nhat-ky-cong-viec.html"][0], "theo-doi-viec.html")
         self.assertEqual(api.ASSETS["/nhat-ky-cong-viec-ui.js"][0], "nhat-ky-cong-viec-ui.js")
 
+    def test_background_loop_survives_an_unexpected_error(self):
+        # Lỗi kiểu lạ trong một nhịp (model trả sai dạng): trước đây luồng nền chết, trang đứng yên tới khi API khởi động lại.
+        class Stop(BaseException):
+            """Dừng vòng lặp vô hạn của test ở chỗ chờ nhịp sau."""
+
+        journal = self.journal(FakeNet([]))
+        journal.poll_once = Mock(side_effect=TypeError("x"))
+        journal.wake = Mock(wait=Mock(side_effect=Stop))
+        with self.assertRaises(Stop):   # tới được chỗ chờ nhịp sau nghĩa là lỗi không làm luồng chết
+            journal.run_forever()
+        self.assertEqual(journal.state["error"], "Chưa hỏi được GitHub: TypeError")
+
+    def test_odd_model_output_is_dropped_not_raised(self):
+        self.assertIsNone(nk._clean_summary({"headline": "x", "items": [[["a"], "b"]]}))   # mã khu là mảng: không băm được
+        self.assertIsNone(nk.ask_json(lambda request, timeout: Response({"content": None}), "k", "s", "c"))
+
     def test_seed_shipped_with_app_is_clean(self):
         seed = json.loads(nk.SEED.read_text(encoding="utf-8"))
         self.assertGreater(len(seed["prs"]), 400)

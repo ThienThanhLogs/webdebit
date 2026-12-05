@@ -181,9 +181,11 @@ def read_dict(path: Path) -> dict | None:
 def load_report(directory: Path) -> dict:
     for name in ("export-report.json", "message-export-report.json"):
         try:
-            return json.loads((directory / name).read_text(encoding="utf-8"))
+            value = json.loads((directory / name).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        if isinstance(value, dict):   # file hỏng dạng (mảng, chuỗi) coi như không có: nơi dùng luôn nhận dict
+            return value
     return {}
 
 
@@ -572,14 +574,20 @@ class ChatStore:
 
 
 def _reload(directory: str) -> None:
-    """Luồng nền: lập chỉ mục gói mới rồi để sẵn; get_store thay chỉ mục ở lần gọi kế tiếp."""
+    """Luồng nền: lập chỉ mục gói mới rồi để sẵn; get_store thay chỉ mục ở lần gọi kế tiếp.
+
+    Dừng kiểu nào cũng tắt `running`: cờ kẹt thì get_store không bao giờ mở lượt lập chỉ mục nữa tới khi API khởi động lại.
+    """
+    store = None
     try:
         store = ChatStore(Path(directory))
     except ChatError as exc:
         print(f"WARNING: zalo export: {exc.message}", file=sys.stderr)
-        store = None
-    with _LOCK:
-        _RELOAD.update(running=False, store=store, directory=directory)
+    except Exception as exc:  # noqa: BLE001  gói khác hình dạng: một dòng journal chỉ có tên kiểu lỗi (lời lỗi có thể mang tin chat)
+        print(f"WARNING: zalo export: lập chỉ mục dừng vì lỗi {type(exc).__name__}", file=sys.stderr)
+    finally:
+        with _LOCK:
+            _RELOAD.update(running=False, store=store, directory=directory)
 
 
 def get_store(directory: str | None = None) -> ChatStore:

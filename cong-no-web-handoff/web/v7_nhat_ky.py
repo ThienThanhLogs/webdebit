@@ -107,7 +107,7 @@ def _clean_summary(raw) -> dict | None:
         return None
     items = [[lane_id(lane), " ".join(text.split())[:240]] for lane, text in
              (item for item in raw["items"] if isinstance(item, list) and len(item) == 2)
-             if (lane in LANES or lane in LEGACY) and isinstance(text, str) and text.strip()][:6]
+             if isinstance(lane, str) and (lane in LANES or lane in LEGACY) and isinstance(text, str) and text.strip()][:6]
     headline = " ".join(raw["headline"].split())[:80]
     return {"headline": headline, "items": items} if headline and items else None
 
@@ -130,7 +130,7 @@ def ask_json(opener, key: str, system: str, content: str, schema: dict | None = 
         text = "".join(block.get("text", "") for block in result.get("content", []) if block.get("type") == "text")
         match = re.search(r"\{.*\}", text, re.S)
         return json.loads(match.group(0)) if match else None
-    except (HTTPError, URLError, TimeoutError, ValueError, AttributeError):
+    except (HTTPError, URLError, TimeoutError, ValueError, AttributeError, TypeError):   # TypeError: "content" là null
         return None
 
 
@@ -300,7 +300,7 @@ class Journal(Complexity):
         while True:
             try:
                 self.poll_once()
-            except (HTTPError, URLError, TimeoutError, ValueError, OSError) as exc:
+            except Exception as exc:  # noqa: BLE001  luồng nền không được chết: lỗi lạ cũng ghi tên kiểu rồi nhịp sau thử lại
                 with self.lock:
                     self.state["error"] = f"Chưa hỏi được GitHub: {exc.__class__.__name__}"
             self.wake.wait(POLL_SECONDS)
