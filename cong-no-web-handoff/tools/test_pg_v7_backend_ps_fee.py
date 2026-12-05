@@ -14,6 +14,7 @@ from pg_v7_harness import (
 
 MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-ps-fee.sql"
 GOP = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-04-v7-ps-gop.sql"
+PHAN_BO_LAI = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-06-v7-ps-phan-bo-lai.sql"
 
 
 def check_ps_fee(pg):
@@ -22,6 +23,9 @@ def check_ps_fee(pg):
     pg.sql(MIGRATION.read_text(encoding="utf-8"))
     pg.sql(GOP.read_text(encoding="utf-8"))
     pg.sql(GOP.read_text(encoding="utf-8"))
+    # SOAT-TIEN-01 (2): bản hiện hành của hàm trong; các ca dưới (sổ không VAT) vẫn phải không phân bổ lại.
+    pg.sql(PHAN_BO_LAI.read_text(encoding="utf-8"))
+    pg.sql(PHAN_BO_LAI.read_text(encoding="utf-8"))
     require(pg.value("SELECT count(*) FROM sokhach.fee_type WHERE name='Health + KĐ' AND sign='positive' AND active") == "1",
             "combined fee type")
     fee = {name: int(pg.value(f"SELECT id FROM sokhach.fee_type WHERE {cond}")) for name, cond in (
@@ -152,3 +156,62 @@ def check_ps_fee(pg):
     pg.true("(SELECT has_function_privilege('v7_app','sokhach.rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb)','EXECUTE')"
             " AND NOT has_function_privilege('v7_app','sokhach._rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb)','EXECUTE'))",
             "rewrite grants")
+
+
+def check_ps_fee_vat_row(pg):
+    """SOAT-TIEN-01 (2): sổ VAT cả dòng, chuyển khoản sang/khỏi loại miễn VAT làm tiền tháng đổi thì phân bổ lại ngay trong lệnh."""
+    # Chạy sau các ca VAT-SO: ca trước có thể đã chạy lại migration PS cũ (hàm trong bản 4/11), và sổ VAT để lại trong DB
+    # làm lệch phép so tổng của các ca chạy lại migration cũ hơn VAT-SO-01 (CAN-DU, RA-GHI-TIEN).
+    pg.sql(PHAN_BO_LAI.read_text(encoding="utf-8"))
+    month = pg.value("SELECT date_trunc('month',clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date")
+    today = pg.value("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date")
+    c = new_book(pg, ("2026-01-01", 100))
+    row = json.loads(trip_json("1000000", container="PS-VAT", month=month))[0]
+    row["otherFeeVnd"] = "100000"
+    trip = call(pg, "paste_trips", c, 0, "ps-vat-paste", month, json.dumps([row]))["trip_ids"][0]
+    call(pg, "set_customer_vat", c, version(pg, c), "ps-vat-on", month, "row", False)
+
+    def state():
+        ledger = call(pg, "get_ledger", c)
+        return next(t for t in ledger["trips"] if t["id"] == trip), int(ledger["total_outstanding_vnd"])
+
+    def advance():
+        return int(pg.value("SELECT coalesce(sum(l.amount_vnd),0) FROM sokhach.receipt_line l JOIN sokhach.receipt r ON r.id=l.receipt_id "
+                            f"WHERE l.customer_id={c} AND l.superseded_by_event IS NULL AND r.voided_on IS NULL AND l.kind='advance'"))
+
+    def over_allocated():
+        return pg.value("SELECT count(*) FROM (SELECT l.debt_month,sum(l.amount_vnd) paid FROM sokhach.receipt_line l "
+                        "JOIN sokhach.receipt r ON r.id=l.receipt_id "
+                        f"WHERE l.customer_id={c} AND l.superseded_by_event IS NULL AND r.voided_on IS NULL AND l.kind<>'advance' "
+                        "GROUP BY 1) p JOIN (SELECT debt_month,sum(amount_vnd) due FROM sokhach.v_charge_computed "
+                        f"WHERE customer_id={c} GROUP BY 1) d USING (debt_month) WHERE p.paid>d.due")
+
+    def reallocations():
+        return int(pg.value(f"SELECT count(*) FROM sokhach.event WHERE customer_id={c} AND kind='reallocation'"))
+
+    def rewrite(key, fee_type_id):
+        current, _ = state()
+        return call(pg, "rewrite_trip_fees", c, version(pg, c), key, json.dumps({"trip_id": trip}),
+                    json.dumps([x["id"] for x in current["fee_lines"]]),
+                    json.dumps([{"fee_type_id": fee_type_id, "amount_vnd": "100000"}]),
+                    json.dumps({"kind": "ps", "key": "FAKE|VAT", "snapshot_sha256": "b" * 64}))
+
+    before, total = state()
+    require(int(before["vat_vnd"]) > 0 and total > 0, "VAT row fixture")
+    call(pg, "record_receipt", c, version(pg, c), "ps-vat-receipt", today, "THU TIỀN", total)
+    require(state()[1] == 0 and advance() == 0, "receipt pays the book in full")
+    insured = int(pg.value("SELECT id FROM sokhach.fee_type WHERE name_key='bảo hiểm'"))
+    other = int(pg.value("SELECT id FROM sokhach.fee_type WHERE system_key='other'"))
+    count = reallocations()
+    result = rewrite("ps-vat-rewrite", insured)
+    after, total = state()
+    drop = int(before["vat_vnd"]) - int(after["vat_vnd"])
+    require(drop > 0, "moving the fee to the VAT-exempt type lowers VAT")
+    require(result["reallocated"] and reallocations() == count + 1, "rewrite that changes month money reallocates in the same command")
+    require(over_allocated() == "0", "no month holds more allocation than its charges")
+    require(advance() == drop and total == -drop, "freed money becomes advance")
+    pg.sql(f"SELECT sokhach._check_allocations({c})")
+    result = rewrite("ps-vat-rewrite-back", other)
+    require(result["reallocated"] and reallocations() == count + 2, "reverse rewrite reallocates again")
+    require(over_allocated() == "0" and advance() == 0 and state()[1] == 0, "reverse rewrite returns to fully paid")
+    pg.sql(f"SELECT sokhach._check_allocations({c})")

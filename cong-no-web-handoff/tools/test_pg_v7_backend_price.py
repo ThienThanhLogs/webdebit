@@ -353,7 +353,8 @@ def check_price_migration(pg):
     # XOA-DC-THANG-01 rồi tách phụ phí PS dựng lại ràng buộc event sau bảng giá; chạy lại đúng thứ tự triển khai.
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-xoa-dieu-chinh-thang.sql").read_text(encoding="utf-8"))
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-ps-fee.sql").read_text(encoding="utf-8"))
-    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-04-v7-ps-gop.sql").read_text(encoding="utf-8"))  # bản _rewrite_trip_fees hiện hành (4/11)
+    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-04-v7-ps-gop.sql").read_text(encoding="utf-8"))  # bản _rewrite_trip_fees của MAY-PS-01 (4/11)
+    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-06-v7-ps-phan-bo-lai.sql").read_text(encoding="utf-8"))  # SOAT-TIEN-01 (2): bản _rewrite_trip_fees hiện hành (6/12)
     pg.sql(RA_GHI_TIEN_MIGRATION.read_text(encoding="utf-8"))  # bản apply_price_table hiện hành (29/10)
     pg.sql(CAN_DU_MIGRATION.read_text(encoding="utf-8"))  # bản record_receipt/get_receivables_detail hiện hành (30/10)
     pg.sql(CHAN_TRUNG_MIGRATION.read_text(encoding="utf-8"))  # bản paste_trips hiện hành (1/11)
@@ -419,7 +420,8 @@ def check_price_migration(pg):
                      "2026-11-25-v7-thang-hien-tai.sql", "2026-11-28-v7-tim-cont-khach-thang.sql",
                      "2026-11-28-v7-khach-thang-so-thang.sql", "2026-11-30-v7-gom-no-chuyen.sql", "2026-11-30-v7-vat-so.sql", "2026-11-30-v7-vat-so-goc.sql", "2026-12-01-v7-so-doc-nhanh.sql",
                      "2026-12-01-v7-dau-theo-so.sql", "2026-12-03-v7-xoa-nhieu-dong.sql", "2026-12-04-v7-cot-phu-phi-chung.sql",
-                     "2026-12-04-v7-cot-rieng-cua-so.sql"):
+                     "2026-12-04-v7-cot-rieng-cua-so.sql",
+                     "2026-12-06-v7-ps-phan-bo-lai.sql"):
         pg.sql((ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8"), database=db)
     for name, query, expected in zip(("functions", "columns", "constraints"), (catalog, cols, constraints), fresh, strict=True):
         got = pg.sql(query, database=db).stdout.strip()

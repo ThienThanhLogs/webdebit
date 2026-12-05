@@ -23,7 +23,7 @@ Trạng thái mã V7 trên `main` tại `af2091a` (thiết kế `specs/v7-backen
 
 | Việc | Mã hiện làm gì |
 | --- | --- |
-| Khách trả dư | `record_receipt` trừ nợ cũ trước; phần dư thành dòng `receipt_line.kind = 'advance'` ở tháng cuối của sổ, trả về `overpayment_vnd`. Sổ hiện số âm. |
+| Khách trả dư | `record_receipt` trừ nợ cũ trước; phần dư thành dòng `receipt_line.kind = 'advance'` ở tháng cuối của sổ, trả về `overpayment_vnd` (phần dư của cả sổ do phiếu vừa ghi tạo ra, tính trước bước phân bổ lại; phiếu có ngày cũ hơn phiếu đã có thì dòng ứng trước có thể nằm ở phiếu kia, [`SOAT-TIEN-01`](../docs/decisions/soat-tien-01.md) (3)). Sổ hiện số âm. |
 | Dư trừ dần vào chuyến sau | `paste_trips`, `edit_trip_price`, `adjust_*` gọi `reallocate`: rải lại mọi phiếu chưa hủy theo nợ cũ trước, nên phần dư tự trừ vào chuyến mới. |
 | Cấn trừ hai sổ (CT-2SO) | `record_offset`: phiếu `CẤN TRỪ` ở sổ nhận + khoản "cấn trừ đi" ở sổ nguồn (`offset_pair`, view `v_offset_outgoing`), chặn khi vượt số dư (`OFFSET_EXCEEDS_CREDIT`). |
 | Hoàn tiền | **Không có hàm.** |

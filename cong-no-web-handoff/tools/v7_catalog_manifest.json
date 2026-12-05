@@ -320,7 +320,7 @@
   "_price_trip_rows(bigint)": "e53eb5ad4c30e36249386cc43a9b037f",
   "_receipt_image_matches(text,bigint)": "e36a0f9150a3410804efc03a1d2fec5f",
   "_reprice_from_table(bigint,text)": "dad85a5f4d63c087b57b021282198ff0",
-  "_rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb)": "44ca1be716bb0216ebb17a295e941113",
+  "_rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb)": "4dd3ade9c59b2913d7d9799453877147",
   "_row_vat(bigint,bigint,bigint,text,integer)": "06d3752b340e792e4dc5d441bc1b88ba",
   "_safety_events(bigint,interval)": "832d09813a705cbb79e6ca8c58bae121",
   "_safety_fingerprints()": "4ff86038ec29ee936118ead211eea360",

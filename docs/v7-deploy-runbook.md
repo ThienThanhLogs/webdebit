@@ -3038,6 +3038,31 @@ Rollback: `2026-12-04-v7-cot-rieng-cua-so.rollback.sql` (trả bốn hàm bản 
 lùi code cùng lúc. Lệnh cột riêng thay mọi dòng `book_fee_column` của sổ bằng đúng các cột riêng, nên sổ nào đã đổi cột riêng thì
 rollback tiếp COT-PHU-PHI-02 không còn bộ cột cũ đầy đủ cho sổ đó.
 
+## Tách phụ phí theo PS phân bổ lại khi tiền tháng đổi (SOAT-TIEN-01) — nâng DB đang có
+
+Người dùng chốt 6/12/2026 sau lượt soát logic tiền ([`SOAT-TIEN-01`](decisions/soat-tien-01.md) (2)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-06-v7-ps-phan-bo-lai.sql` thay đúng một hàm trong,
+`_rewrite_trip_fees(bigint,bigint,text,jsonb,jsonb,jsonb,jsonb)`: sau khi ghi lại các khoản, nếu tiền tính nợ của dòng đó
+(`v_charge_computed`, gồm VAT) khác trước thì gọi `reallocate` ngay trong lệnh và trả thêm `reallocated`. Tiền không đổi thì
+không phân bổ lại, như trước. Không đổi bảng, view, dữ liệu, quyền; không tăng `schema_level`. Chạy sau
+`2026-12-04-v7-cot-rieng-cua-so.sql`; chạy lại được. Trần tiền một dòng (`SOAT-TIEN-01` (1)) chỉ là code app, đi cùng release.
+
+Thứ tự với release: chạy migration trước. Release mới trên DB còn hàm cũ: bảng băm hàm của release mới báo lệch. Release cũ
+trên DB mới: kết quả lệnh có thêm khóa `reallocated`, code cũ không đọc tới.
+
+1. **Bản sao trước:** dump `webdebit_v7`, restore vào DB thử (thu `CONNECT` của PUBLIC); áp migration hai lượt; dấu vân tiền
+   trước/sau trùng (migration không ghi dữ liệu); rollback rồi áp lại; `v7_post_deploy_check.sql` với bảng băm của release mới
+   đạt. Trên DB thử, đếm sổ đang có dòng phân bổ vượt tiền tháng (dấu vết của lỗi cũ) để biết trước; không sửa các sổ đó bằng
+   tay, lệnh tiền kế tiếp của từng sổ tự xếp lại.
+2. **DB thật:** chỉ thay hàm, không cần dừng ghi; dump kèm hash ngay trước, áp với `ON_ERROR_STOP`, so dấu vân tiền
+   trước/sau (phải trùng), checker. Không gọi thử `rewrite_trip_fees` trên DB thật.
+3. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`. Sau khi API chạy lại: gửi
+   một lệnh sửa giá với số vượt một nghìn tỷ qua API → 422 `VND_TOO_LARGE`, phiên bản sổ không đổi.
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-01`; các lượt phân bổ lại đã ghi là sự kiện
+`reallocation` hợp lệ, giữ nguyên); lùi DB thì lùi code cùng lúc.
+
 ## Xóa nhiều dòng và số nợ trước → sau (NUT-XOA-DONG-02) — nâng DB đang có
 
 Người dùng chốt phương án C cho việc xóa/hủy dòng ở Sổ khách (chat 3/12/2026, sửa lỗi UX trong đóng băng `DONG-BANG-01`).
