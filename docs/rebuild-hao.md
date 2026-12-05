@@ -111,7 +111,8 @@ Diễn tập: cài gói 81 giây (mạng PC), user 1 phút.
 
 18. Chép về đúng đường dẫn, chủ và quyền theo tar: `/etc/webdebit/` (env, khóa tài khoản dịch vụ Google, `alert.env`),
     `/etc/webdebit-backup/`, `/etc/webdebit-deploy.conf`, `/srv/v7/customer-name-mapping.json`, `/srv/v7/so-goc-20261020/`,
-    `/var/lib/webdebit-sheet-sync/access/access.json`, `/var/lib/webdebit-sheet-sync/baseline-refs.json`, `/var/lib/v7-watchdog/`
+    `/var/lib/webdebit-sheet-sync/access/access.json`, `/var/lib/webdebit-sheet-sync/baseline-refs.json`,
+    `/var/lib/webdebit-sheet-sync/nhat-ky/theo-doi*.json` (bảng Theo dõi việc, có trong gói từ 5/12/2026), `/var/lib/v7-watchdog/`
     (mốc lưới an toàn; thiếu thì lượt đầu ghi mốc mới), `/usr/local/sbin/`, crontab nếu có.
 19. **Thư mục trạng thái** theo `inventory/dirs.txt`, tối thiểu: `/var/lib/webdebit-sheet-sync` và các con `office`, `nhat-ky`,
     `export`, `reconcile-work`, `access` (700 `v7app`), file `refresh.request` (644 `v7app`); `/var/lib/v7-watchdog` (700

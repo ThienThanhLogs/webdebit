@@ -1272,6 +1272,10 @@ Bổ sung 23/11/2026 (audit vận hành O5): `CONFIG_PATHS` thêm `/etc/webdebit
 không làm hỏng lượt. Cài: ghim lại `v7_backup.py` theo [B1](#b1-bản-ghim-và-thư-mục), chạy `sudo systemctl start
 v7-backup-config.service`, journal có `missing` chỉ gồm mẫu đã biết. Dựng lại máy theo gói: [rebuild-hao.md](rebuild-hao.md).
 
+Bổ sung 5/12/2026: `CONFIG_PATHS` thêm `/var/lib/webdebit-sheet-sync/nhat-ky/theo-doi*.json`, tức bảng Theo dõi việc
+(`theo-doi.json`, thẻ gõ tay không có nguồn nào khác) và bản hỏng API đã giữ lại (`theo-doi.hong-<giờ>.json`). Ảnh và bản thử
+của thẻ (`theo-doi-tep/`) không vào gói. Cài: ghim lại `v7_backup.py` theo [B1](#b1-bản-ghim-và-thư-mục).
+
 Còn mở:
 - Gói có hash mật khẩu role và khóa SA Google: ai có khóa age là có cả hai. Đổi khóa age theo O6; xoay khóa SA theo audit #18.
 - Danh sách `CONFIG_PATHS` nằm trong công cụ: thêm unit/cấu hình mới ngoài các mẫu trên thì sửa danh sách, ghim lại (B1).

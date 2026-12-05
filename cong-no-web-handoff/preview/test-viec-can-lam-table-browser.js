@@ -709,6 +709,31 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       assert.deepEqual(await shown(), { status: false, clock: true, text: 'Sheet vừa lấy lúc 16:40', spin: 'none' });
     });
   });
+  test('hộp việc: một lần vẽ lỗi không làm hộp đứng yên, lượt tải sau vẫn đọc và vẽ bản mới', async () => {
+    // Trước đây cờ inboxLoading chỉ trả SAU khi vẽ: vẽ ném lỗi một lần (tab còn JS cũ, dữ liệu bản API mới) là mọi lượt tải
+    // sau thoát ngay ở đầu hàm, hộp việc đứng ở số cũ tới khi tải lại trang.
+    const state = { inbox: sample };
+    await withPage({ inbox: () => state.inbox }, async page => {
+      const clock = () => page.locator('#sheet-clock').innerText();
+      assert.equal(await clock(), '16:15');
+      await page.evaluate(() => {
+        const real = globalThis.InboxTable.render;
+        globalThis.__veLoi = { on: true, inbox: false };
+        globalThis.InboxTable.render = (...args) => {
+          if (!globalThis.__veLoi.on) return real(...args);
+          if (/\bat (async )?loadInboxNow\b/.test(new Error('x').stack)) globalThis.__veLoi.inbox = true;
+          throw new Error('vẽ lỗi');
+        };
+      });
+      const again = () => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });   // trang tự đọc lại như khi quay về tab
+      await again();
+      await page.waitForFunction(() => globalThis.__veLoi.inbox, null, { timeout: 8000 });
+      await page.evaluate(() => { globalThis.__veLoi.on = false; });
+      state.inbox = { ...sample, sheet_at: '2026-11-02T10:20:00Z' };
+      await again();
+      await page.waitForFunction(() => document.querySelector('#sheet-clock').textContent === '17:20', null, { timeout: 8000 });
+    });
+  });
   // Việc máy đã ghi xem ở trang Lịch sử ghi sổ, đọc từ Lịch sử DB (LICH-SU-GHI-SO-01, test-lich-su-ghi-so-browser.js).
   test('tìm khách và bàn phím', async () => withPage({}, async page => {
     await page.locator('#customer-search').fill('明珠'); await page.locator('#customer-results a').waitFor();
