@@ -147,11 +147,11 @@
       if (!response.ok) {
         const unknown = response.status >= 500 || result?.error === 'IDEMPOTENCY_CONFLICT';
         if (unknown) { await load(); fail(UNKNOWN); return false; }
-        keys.delete(key);
+        keys.delete(intent);
         formError = result?.message || 'Chưa lưu được. Thử lại sau.';
         return false;
       }
-      keys.delete(key);
+      keys.delete(intent);
       pending = null;
       await load();
       flash(done);

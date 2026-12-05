@@ -12,7 +12,9 @@
   const S = {
     view: 'tong', id: null, thang: null, chon: null, data: null, loadError: '', loading: true, q: '', doiQ: '',
     cach: 'gon', loc: '', drafts: [], moi: null, danCau: '', hoan: null, hop: '', uf: null, huy: null,
-    lichSu: null, busy: false, xoaHoi: null, toast: null, giuBao: null, seq: 0,
+    // seq: lượt đọc mới nhất (load bỏ lượt cũ). nhapSeq: mã dòng nháp. Hai bộ đếm riêng: chung một bộ thì Enter một dòng nháp lúc sổ
+    // đang đọc lại làm lượt đọc đó bị coi là cũ, màn giữ số trước khi lưu.
+    lichSu: null, busy: false, xoaHoi: null, toast: null, giuBao: null, seq: 0, nhapSeq: 0,
     go: {},   // chữ đang gõ (hoặc vừa chọn) ở ô của chặng đã lưu, theo data-f, giữ qua mỗi lần vẽ lại tới khi lệnh lưu ô đó xong
   };
   // Mạng, ghi và thông báo dùng chung hai màn Đội xe (doi-xe-chung.js).
@@ -725,7 +727,7 @@
   // ---------- Nhập ----------
   function nhapMoi(ctx) {
     const x = M.nhapTuGo(S.moi, ctx, loaiPhi(), dm().xe, S.data.hom_nay);
-    x.id = `n${++S.seq}`;
+    x.id = `n${++S.nhapSeq}`;
     if (S.moi.ngay && x.ngayLoi) x.ngayTho = S.moi.ngay;
     return x;
   }
@@ -742,7 +744,7 @@
     e.preventDefault();
     const ctx = { ...ngCanh() };
     const kq = M.danKhoi(text, ctx, loaiPhi(), dm().xe, daLuuKeys(), S.drafts);
-    for (const x of kq.drafts) x.id = `n${++S.seq}`;
+    for (const x of kq.drafts) x.id = `n${++S.nhapSeq}`;
     S.drafts = S.drafts.concat(kq.drafts);
     S.danCau = kq.ghi;
     draw();
