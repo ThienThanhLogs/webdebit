@@ -5,9 +5,12 @@ Mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
     API → bộ não  {"v":1,"type":"web_ping","login":"…"}
     bộ não → API  {"v":1,"type":"web_pong","bat":true}
     API → bộ não  {"v":1,"type":"web_ask","ref":"<16 hex>","login":"…","text":"…"}
-    bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null}
+    bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]}
     API → bộ não  {"v":1,"type":"web_flag","ref":"<16 hex>","login":"…"}
     bộ não → API  {"v":1,"type":"web_flagged","ref":"…","ok":true|false}
+
+`man` (HOI-MAN-01 mục 4) chỉ có khi câu `answered` kèm một màn của công cụ `dung_man` (khuôn ở `man.py`); kênh web luôn có công cụ
+này, kênh Zalo không.
 
 `web_flag` là nút "Báo sai" dưới một câu trả lời (chốt 4/12/2026): bộ não ghi một dòng nhật ký `outcome: "flagged"` cùng `ref` của
 lượt trả lời để xem lại, đếm `web_flagged`. API đã kiểm mã đó là câu trả lời của chính login này.
@@ -96,8 +99,9 @@ def flagged(ref: str, ok: bool) -> bytes:
     return _line({"type": "web_flagged", "ref": ref, "ok": ok})
 
 
-def reply(ref: str, outcome: str, text: str, notes: list[str] | tuple = (), link: str | None = None) -> bytes:
-    return _line({"type": "web_answer", "ref": ref, "outcome": outcome, "text": text, "notes": list(notes), "link": link})
+def reply(ref: str, outcome: str, text: str, notes: list[str] | tuple = (), link: str | None = None, screen: dict | None = None) -> bytes:
+    payload = {"type": "web_answer", "ref": ref, "outcome": outcome, "text": text, "notes": list(notes), "link": link}
+    return _line({**payload, "man": screen} if screen else payload)
 
 
 def split(answer: model.Answer) -> tuple[str, list[str], str | None]:
@@ -202,7 +206,7 @@ class WebChannel:
         history = service.recent(key, started)
         answerer = service.web_answerer(user.login)   # Hermes web cho login trong `hermes_web` (HERMES-WEB-01)
         try:
-            result = await asyncio.to_thread(answerer.answer, user, event.text, history, link_base="")
+            result = await asyncio.to_thread(answerer.answer, user, event.text, history, link_base="", screens=True)
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
             result = model.Answer(model.FAILED, "error", problems=["unexpected"])
         now = service.clock()
@@ -213,6 +217,7 @@ class WebChannel:
             service._history.setdefault(key, []).append((now, event.text, result.body))
         service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
                            "problems": result.problems, "model": service.cfg.model, "cost_nano_usd": result.cost_nano_usd,
-                           "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history)}, now)
+                           "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history),
+                           "man": (result.man or {}).get("loai")}, now)
         text, notes, link = split(result)
-        return reply(event.ref, result.outcome, text, notes, link)
+        return reply(event.ref, result.outcome, text, notes, link, result.man if result.outcome == "answered" else None)

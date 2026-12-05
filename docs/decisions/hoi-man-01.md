@@ -15,10 +15,11 @@ Hỏi đáp trên web có thêm **trang Hỏi đáp kiểu khung chat AI nền s
    - Không có nút Chép: người dùng đã không chọn ở [`HOI-WEB-01`](hoi-web-01.md) mục 8. Không có nút thích: chưa có chỗ dùng.
 2. **Khung nổi giữ nguyên** ở mọi trang khác ([`HOI-WEB-01`](hoi-web-01.md) mục 8). Đầu khung thêm nút mở trang Hỏi đáp. Hai nơi dùng chung một cuộc hỏi trong tab: lịch sử, câu đang tra, Báo sai.
 3. **Không thêm mục menu** (Claude đặt). Bảy mục đã chạm đáy khung 1280×560 ([`LICH-SU-GHI-SO-01`](lich-su-ghi-so-01.md)), nên vào trang từ nút trên khung nổi. Menu xanh của web giữ nguyên. Bản thử có đổi menu sang xám nhạt, nhưng đổi menu cả web là việc chốt riêng: **CÒN MỞ**.
-4. **Bot dựng màn** (giai đoạn 2, ĐỀ XUẤT cách làm, chưa làm):
-   - Câu trả lời có thể kèm một màn ở ngăn bên phải, loại bảng, thẻ số hoặc cột. Khi màn mở, cột chat thu còn 400px. Người dùng chưa trả lời câu hỏi về bề rộng này, nên Claude giữ như bản thử.
-   - Model chỉ chọn loại màn, danh sách và cột trong kết quả công cụ của chính câu hỏi đó. Số trên màn bộ não lấy thẳng từ kết quả công cụ, model không gõ số; như bộ kiểm số của [`ZALO-BOT-01`](zalo-bot-01.md).
-   - Màn là dữ liệu có khuôn, không HTML, web tự vẽ. Chỉ đọc.
+4. **Bot dựng màn** (giai đoạn 2, làm 5/12/2026; hướng do người dùng chọn, cách làm Claude đặt):
+   - Câu trả lời có thể kèm một màn ở ngăn bên phải, loại bảng, thẻ số hoặc cột ngang. Câu vừa về có màn thì ngăn tự mở và cột chat thu còn 400px. Người dùng chưa trả lời câu hỏi về bề rộng này, nên Claude giữ như bản thử. Điện thoại thì ngăn không tự mở, bấm thẻ dưới câu trả lời thì ngăn phủ cả trang.
+   - Bot có thêm một công cụ, `dung_man`, chỉ trên web. Công cụ này không đọc gì mới: model chỉ chọn loại màn, danh sách và cột trong kết quả công cụ của chính câu hỏi đó. Số trên màn bộ não lấy thẳng từ kết quả công cụ, model không gõ số; như bộ kiểm số của [`ZALO-BOT-01`](zalo-bot-01.md). Chỉ trường tiền, tên, ngày, số đếm lên được màn.
+   - Màn là dữ liệu có khuôn, không HTML, web tự vẽ. API kiểm lại khuôn; sai thì bỏ màn, chữ trả lời vẫn về. Chỉ đọc.
+   - Khung nổi không vẽ màn, chỉ có nút "Xem bảng" mở trang Hỏi đáp với màn đó.
    - Phần này thay một phần [`HOI-WEB-01`](hoi-web-01.md) mục 5: câu trả lời vẫn là chữ thường, còn màn là phần thêm.
 5. **Ghim màn: CÒN MỞ**, chưa làm. Ghim cần chỗ lưu trên máy chủ (bảng mới ngoài schema `tien`). Bản thử có ba màn mẫu và nút Ghim; người dùng chưa trả lời câu hỏi về hai thứ này.
 
@@ -28,6 +29,6 @@ Hỏi đáp trên web có thêm **trang Hỏi đáp kiểu khung chat AI nền s
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT kiểu nhìn (mục 1). Không đổi luật tiền, quyền ghi, DB, công cụ của bot hay hạn mức.
+ĐÃ CHỐT kiểu nhìn (mục 1) và hướng bot dựng màn (mục 4, người dùng chọn "Kiểu B"). Không đổi luật tiền, quyền ghi, DB hay hạn mức.
 
-Giai đoạn 1 (mục 1–3) chỉ đổi trang web. API, socket và bộ não giữ nguyên. Bộ trả lời là bộ đang bật cho login đó: bot hoặc Hermes web ([`HERMES-WEB-01`](hermes-web-01.md)). Triển khai tự động khi merge qua `Deploy hao`. Người dùng chưa tự đi hết luồng trên bản thật.
+Giai đoạn 1 (mục 1–3) chỉ đổi trang web; API, socket và bộ não giữ nguyên. Giai đoạn 2 (mục 4) thêm công cụ `dung_man` cho kênh web (cả Hermes web) và trường `man` ở dòng trả lời của socket và API; lần gọi `dung_man` tính vào trần 8 lần công cụ mỗi câu. Bộ trả lời là bộ đang bật cho login đó: bot hoặc Hermes web ([`HERMES-WEB-01`](hermes-web-01.md)). Triển khai tự động khi merge qua `Deploy hao`. Người dùng chưa tự đi hết luồng trên bản thật.

@@ -32,7 +32,7 @@ trình duyệt → API web (v7_hoi) → socket kênh web → bộ não (v7-zalo-
 
 | Thành phần | Ở đâu | Việc |
 | --- | --- | --- |
-| `tools/zalo_bot/hermes_tools.py` | bộ não | Mã phiên mỗi câu; bảng công cụ MCP (công cụ của bot và `tinh`, thêm tham số bắt buộc `phien`); socket MCP cho container. |
+| `tools/zalo_bot/hermes_tools.py` | bộ não | Mã phiên mỗi câu; bảng công cụ MCP (công cụ của bot, `tinh` và `dung_man` của trang Hỏi đáp, thêm tham số bắt buộc `phien`); socket MCP cho container. |
 | `tools/zalo_bot/hermes.py` | bộ não | `HermesAnswerer.answer(...)` cùng khuôn `model.Answerer.answer`: mở phiên, gọi Hermes, tính tiền vào hạn mức, kiểm số, trả `Answer`. |
 | `web.py`, `brain.py`, `config.py` | bộ não | Chọn bộ trả lời theo login; dựng Hermes khi đủ cấu hình; đọc `hermes_web`. |
 | `scripts/hermes-web/` | `hao` | Compose container khóa, cấu hình Hermes, `SOUL.md`, kỹ năng `skills/<tên>/SKILL.md`, `boot.py` chép cấu hình và ghép kỹ năng vào SOUL trong volume rồi chạy gateway. |
@@ -59,7 +59,7 @@ trình duyệt → API web (v7_hoi) → socket kênh web → bộ não (v7-zalo-
 
 MCP qua `so_bridge.py` (dùng lại của HERMES-HAO-01) tới `/run/v7-hermes-web/so.sock`. Bộ não nghe socket này (thư mục `2750 v7zalobot:v7hermesweb`, socket 0660), container vào nhóm `v7hermesweb`.
 
-- `tools/list`: mọi công cụ của bot (`tools.TOOLS`) và `tinh`, mỗi công cụ thêm `phien` (chuỗi, bắt buộc).
+- `tools/list`: mọi công cụ của bot (`tools.TOOLS`), `tinh` và `dung_man` (màn ở ngăn phải trang Hỏi đáp, [`hoi-web.md`](hoi-web.md#màn-bot-dựng-hoi-man-01-mục-4); phiên giữ màn cuối, gửi kèm câu `answered`), mỗi công cụ thêm `phien` (chuỗi, bắt buộc).
 - `tools/call`: bỏ `phien` khỏi tham số, tìm phiên. Không có hay hết hạn: lỗi `phien_sai`. Có: chạy như `model.Answerer` (`model.run_tool`: tối đa 8 lần, `tinh` chỉ với số đã có, `BookGate` khi nhiều sổ khớp tên, công cụ quản lý chỉ cho vai trò admin), kết quả có `ma: tN`, lưu vào phiên để bộ kiểm số dùng.
 - Phiên mở khi câu bắt đầu, đóng khi câu xong (cả khi lỗi); quá 120 giây tự hết.
 

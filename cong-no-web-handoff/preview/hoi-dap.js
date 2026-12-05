@@ -230,6 +230,13 @@ globalThis.HoiDap = (() => {
       link.insertAdjacentHTML('beforeend', ICON_MO);
       actions.append(link);
     }
+    // Màn bot dựng (HOI-MAN-01 mục 4) chỉ vẽ trên trang Hỏi đáp: câu trả lời mới nhất có màn kèm nút mở trang đó ở màn này.
+    if (item.man && !item.error && item === state.items.findLast(other => other.k === 'a' && other.man)) {
+      const view = el('a', '', { bang: 'Xem bảng', cot: 'Xem biểu đồ', the_so: 'Xem thẻ số' }[item.man.loai] ?? 'Xem màn');
+      view.href = '/hoi-dap.html#man';
+      view.title = 'Mở trang Hỏi đáp, màn hiện bên phải câu trả lời';
+      actions.append(view);
+    }
     let flagError = null;
     if (item.ma && !item.error) {
       flagError = el('p', 'hoi-dap-bao-loi');
