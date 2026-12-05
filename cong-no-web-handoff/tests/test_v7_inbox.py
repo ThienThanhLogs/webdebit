@@ -211,6 +211,39 @@ class InboxTests(unittest.TestCase):
         self.assertEqual(self.inbox.health(self.inbox.computed_at)["last_write_at"], "2027-01-15T08:00:00+00:00")
         self.assertFalse(any(isinstance(value, (list, dict)) for value in health.values()))   # chỉ số đếm, không mã sổ
 
+    def test_unexpected_error_in_one_books_machine_steps_does_not_stop_the_round(self):
+        # 5/12/2026: bước máy chỉ bắt ApiError/ValueError; bản chụp khác hình dạng (KeyError) từng làm luồng nền chết giữa lượt.
+        diff = {"sync_state": "CONFLICT", "sync_reason": "DIFFERENT_FIELDS", "changed_fields": ["origin"]}
+        self.outputs = {book: projection(sheet_sync={"items": [diff], "removed_items": []}) for book in (1, 2)}
+        reached = []
+
+        def auto_text(runner, customer_id):
+            reached.append(customer_id)
+            if customer_id == 1:
+                raise KeyError("month")
+        log = io.StringIO()
+        with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "text"}), \
+                patch.object(self.inbox, "_auto_text", side_effect=auto_text), redirect_stderr(log):
+            self.inbox.refresh_all(Runner([1, 2]))
+        self.assertEqual(reached, [1, 2])   # sổ 2 vẫn được máy làm
+        self.assertFalse(self.inbox.running)
+        health = self.inbox.health(self.inbox.computed_at)   # lượt vẫn xong: có kết quả, lỗi lên /healthz cho máy canh
+        self.assertEqual((health["state"], health["auto_errors_last_round"]), ("ready", 1))
+        self.assertIn("bước máy sổ 1 lỗi KeyError", log.getvalue())
+        self.assertNotIn("month", log.getvalue())   # chỉ tên kiểu lỗi, không lời lỗi
+
+    def test_round_that_dies_releases_running_and_the_next_start_recovers(self):
+        # 5/12/2026: lượt nền chết giữa chừng từng để `running` bật mãi; `start` và `relock_if_due` từ chối tới khi API khởi động lại.
+        log = io.StringIO()
+        with patch.object(self.inbox, "_seed_log", side_effect=RuntimeError("x")), redirect_stderr(log):
+            self.assertTrue(self.inbox.start(Runner([1, 2])))
+            wait_idle(self.inbox)
+        self.assertIsNone(self.inbox.computed_at)   # lượt dở không thành kết quả, nhịp sau tính lại
+        self.assertIn("lượt nền dừng vì lỗi RuntimeError", log.getvalue())
+        self.assertTrue(self.inbox.start(Runner([1, 2])))
+        wait_idle(self.inbox)
+        self.assertEqual(self.inbox.view(Runner([1, 2]))["state"], "ready")
+
     def test_dirty_book_recomputed_on_next_view(self):
         runner = Runner([1, 2])
         self.inbox.start(runner)
