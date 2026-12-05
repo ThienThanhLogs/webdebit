@@ -575,12 +575,14 @@ test('Sửa ô liền tay (audit DX-02): lệnh thứ hai chờ lệnh đầu xo
 
 test('Soát 5/12/2026 (J3): Enter một dòng nháp lúc sổ đang đọc lại sau khi lưu ô thì ô vẫn hiện số vừa lưu', () => withPage(async (page, w) => {
   await page.locator('[data-cach="du"]').first().click();
-  // Lượt đọc lại sổ chậm 800 ms: đủ để Enter dòng nháp rơi vào giữa.
-  await page.route('**/api/v7/doixe/so*', async route => { await new Promise(resolve => setTimeout(resolve, 800)); await route.continue(); });
+  // Lượt đọc lại sổ chậm 1,5 giây: đủ để Enter dòng nháp rơi vào giữa.
+  await page.route('**/api/v7/doixe/so*', async route => { await new Promise(resolve => setTimeout(resolve, 1500)); await route.continue(); });
   const cell = '[data-f="luu:103:phi:nang"]';
   await page.locator(cell).fill('600000');
+  // Chờ đặt trước khi rời ô: máy nhanh thì câu trả lời về trước khi kịp gọi waitForResponse.
+  const saved = page.waitForResponse(response => response.url().includes('/api/v7/doixe/chang/sua'));
   await page.locator('[data-f="moi:0:ngay"]').click();   // rời ô: lệnh sửa đi, xong thì sổ đọc lại
-  await page.waitForResponse(response => response.url().includes('/api/v7/doixe/chang/sua'));
+  await saved;
   await page.locator('[data-f="moi:0:ngay"]').fill('17/11');
   await page.locator('[data-f="moi:0:container"]').fill('mauu 2000001');
   await page.locator('[data-f="moi:0:phi:nangha"]').fill('300.000');
