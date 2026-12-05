@@ -613,15 +613,27 @@ class Inbox:
             self.books[customer_id] = book
 
     def refresh_all(self, runner) -> None:
-        """Một lượt tính cả mọi sổ (chạy ở luồng nền)."""
+        """Một lượt tính cả mọi sổ (chạy ở luồng nền). Lượt dừng kiểu nào cũng tắt `running`.
+
+        Trước 5/12/2026 chỉ cuối lượt mới tắt cờ: một lỗi lạ ngoài `ApiError`/`ValueError` (bản chụp khác hình dạng) làm luồng
+        chết mà cờ còn bật, nên `start` và `relock_if_due` từ chối mãi, hộp việc và việc khóa lại tháng đứng tới khi API khởi động
+        lại. Lượt dừng giữa chừng không đặt `computed_at`/`key`, nên `tick` chạy lại ở nhịp sau.
+        """
+        try:
+            self._round(runner)
+        except Exception as exc:  # noqa: BLE001  một dòng journal, không traceback (lời lỗi có thể mang dữ liệu sổ)
+            print(f"Hộp việc: lượt nền dừng vì lỗi {type(exc).__name__}, nhịp sau tính lại", file=sys.stderr, flush=True)
+        finally:
+            with self.lock:
+                self.running = False
+
+    def _round(self, runner) -> None:
         key = self._key()
         shared = SharedReads(runner)
         try:
             customers = [c["id"] for c in shared.run("list_customers", {}, ACTOR).get("customers", [])
                          if type(c.get("id")) is int and c.get("status") == "active"]
         except Exception:  # noqa: BLE001
-            with self.lock:
-                self.running = False
             return
         with self.lock:
             self.total, self.done = len(customers), 0
@@ -658,29 +670,32 @@ class Inbox:
                 book = books.get(customer_id) or NO_WORK
                 with self.lock:
                     before = self.versions.get(customer_id)
-                if text and book["text_diff"]:
-                    self._auto_text(shared, customer_id)
-                if trips and book["container_fix"]:
-                    # Trước bước dán: dòng booking đã sửa container ghép vào chuyến cũ, không thành chuyến thứ hai.
-                    self._auto_container(shared, customer_id)
-                if customer_id in due:
-                    self._auto_removed(shared, customer_id, set(due[customer_id]))
-                # Đọc lại chuyến web mọi sổ cho từng sổ: chuyến máy vừa thêm ở sổ trước phải chặn được ở sổ sau.
-                if trips and book["trips_new"] - book["road_new"]:
-                    self._auto_trips(SharedReads(shared.runner), customer_id)
-                if road and book["road_new"]:
-                    self._auto_road(SharedReads(shared.runner), customer_id)
-                if prices and (book["prices_auto"] or pasting(book)):
-                    # Sau lượt dán: chuyến máy vừa đưa vào sổ (chưa giá) nhận giá Sheet ngay trong lượt này.
-                    self._auto_prices(shared, customer_id)
-                if table and (customer_id in table_todo or pasting(book)):
-                    # Sau giá Sheet: chuyến máy vừa đưa vào sổ, hay chuyến chưa giá ở tháng mở, nhận giá theo bảng giá (BANG-GIA-06).
-                    self._auto_table(shared, customer_id)
-                if ps and book["ps_auto"]:
-                    self._auto_ps(shared, customer_id)
-                if headers:
-                    # Sau giá: chuyến máy vừa ghi giá (phụ phí một khoản Khác) được tách theo tên cột ngay trong lượt này.
-                    self._auto_headers(shared, customer_id)
+                try:
+                    if text and book["text_diff"]:
+                        self._auto_text(shared, customer_id)
+                    if trips and book["container_fix"]:
+                        # Trước bước dán: dòng booking đã sửa container ghép vào chuyến cũ, không thành chuyến thứ hai.
+                        self._auto_container(shared, customer_id)
+                    if customer_id in due:
+                        self._auto_removed(shared, customer_id, set(due[customer_id]))
+                    # Đọc lại chuyến web mọi sổ cho từng sổ: chuyến máy vừa thêm ở sổ trước phải chặn được ở sổ sau.
+                    if trips and book["trips_new"] - book["road_new"]:
+                        self._auto_trips(SharedReads(shared.runner), customer_id)
+                    if road and book["road_new"]:
+                        self._auto_road(SharedReads(shared.runner), customer_id)
+                    if prices and (book["prices_auto"] or pasting(book)):
+                        # Sau lượt dán: chuyến máy vừa đưa vào sổ (chưa giá) nhận giá Sheet ngay trong lượt này.
+                        self._auto_prices(shared, customer_id)
+                    if table and (customer_id in table_todo or pasting(book)):
+                        # Sau giá Sheet: chuyến máy vừa đưa vào sổ, hay chuyến chưa giá ở tháng mở, nhận giá theo bảng giá (BANG-GIA-06).
+                        self._auto_table(shared, customer_id)
+                    if ps and book["ps_auto"]:
+                        self._auto_ps(shared, customer_id)
+                    if headers:
+                        # Sau giá: chuyến máy vừa ghi giá (phụ phí một khoản Khác) được tách theo tên cột ngay trong lượt này.
+                        self._auto_headers(shared, customer_id)
+                except Exception as exc:  # noqa: BLE001  lỗi lạ ở một sổ dừng các bước máy của sổ đó, không dừng sổ khác hay cả lượt
+                    self._error("bước máy", customer_id, exc)
                 result = self._one(shared, customer_id)
                 with self.lock:
                     after = self.versions.get(customer_id)
@@ -700,13 +715,9 @@ class Inbox:
             self.auto_error_rounds = self.auto_error_rounds + 1 if self.auto_errors_last_round else 0
             self.computed_at, self.key = self.clock(), key
             self.unavailable = key is None
-        # Lượt chỉ xong (`running` tắt) khi đã lưu file: ai chờ `running` tắt (lượt nền kế, test dọn thư mục tạm) không gặp
-        # file đang ghi dở (CI Windows 4/12/2026: WinError 145 khi dọn thư mục lúc file tạm vừa sinh).
-        try:
-            self.save()
-        finally:
-            with self.lock:
-                self.running = False
+        # Lượt chỉ xong (`running` tắt, ở `refresh_all`) khi đã lưu file: ai chờ `running` tắt (lượt nền kế, test dọn thư mục
+        # tạm) không gặp file đang ghi dở (CI Windows 4/12/2026: WinError 145 khi dọn thư mục lúc file tạm vừa sinh).
+        self.save()
 
     def save(self) -> None:
         """Ghi kết quả lượt nền vừa xong (qua file tạm rồi đổi tên). Lỗi chỉ in một dòng: hộp vẫn chạy trong RAM như trước."""
