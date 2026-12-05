@@ -8,7 +8,8 @@ const { launchShared, test } = require('./shared-browser.js');
 // Dữ liệu giả: tên khách, số tiền không phải của sổ thật.
 const pageHtml = top => '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>thử</title>'
   + `<link rel="stylesheet" href="hoi-dap.css"></head><body>${top}<main style="height:2000px">Trang</main>`
-  + '<script src="cong-no-net.js"></script><script src="hoi-dap-chu.js"></script><script src="hoi-dap.js"></script></body></html>';
+  + '<script src="cong-no-net.js"></script><script src="hoi-dap-chu.js"></script><script src="hoi-dap-chung.js"></script>'
+  + '<script src="hoi-dap.js"></script></body></html>';
 const PAGE = pageHtml('');
 const ANSWER = { xong: true, ket_qua: 'answered', tra_loi: 'KHACH BAY còn nợ 12.500.000 đ.',
   ghi_chu: ['Sổ: KHACH BAY (mã 7) · số hiện tại', 'Nguồn: Sổ khách · dữ liệu lúc 15:00'], mo: '/so-khach-v7-live.html?customer=7' };

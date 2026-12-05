@@ -70,6 +70,9 @@
     'doi-no': NO,
     'bao-cao-thang': ['Tháng này bao nhiêu chuyến theo booking, Sheet và web?', 'Tháng này web còn thiếu chuyến nào?',
       'Tháng trước bao nhiêu chuyến theo booking, Sheet và web?'],
+    // Màn chào của trang Hỏi đáp (HOI-MAN-01): bốn câu chung, mọi vai trò tra được.
+    'hoi-dap': ['Khách nào đang nợ nhiều nhất?', 'Tháng này thu được bao nhiêu tiền?', 'Bao nhiêu khách đang quá hạn?',
+      'Nợ trễ trên 3 tháng tổng bao nhiêu?'],
   };
 
   // `trang`: tên file trang không đuôi (so-khach-v7-live); `khach`: tên sổ đang mở như đầu trang ghi, rỗng nếu không có.

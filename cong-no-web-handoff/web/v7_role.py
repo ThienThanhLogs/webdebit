@@ -15,6 +15,7 @@ USER_PAGES = frozenset({
     "/", "/dashboard-v7.html", "/cong-no-theo-thang.html", "/so-khach-v7-live.html",
     "/bang-thu.html", "/bao-cao-thang.html", "/zalo-chat.html",
     "/lich-su-ghi-so.html",   # LICH-SU-GHI-SO-01: chỉ đọc Lịch sử mọi sổ, như khung Lịch sử của sổ
+    "/hoi-dap.html",   # HOI-MAN-01: trang Hỏi đáp; bot vẫn tra theo vai trò của người hỏi
 })
 # API chỉ trang quản lý gọi: Máy chạy, Đội xe, Nhật ký công việc, Thu chi. API mà trang người dùng cần (company-info cho
 # debit note, inbox cho việc Sheet trong Sổ khách…) vẫn mở cho mọi login được vào.
