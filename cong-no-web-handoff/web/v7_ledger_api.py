@@ -409,6 +409,162 @@ MACHINE_READS = {"/api/v7/machine": v7_machine.view, "/api/v7/machine/now": v7_m
 # Kết quả đọc được gắn cờ demo/real_copy để giao diện ghi rõ nguồn dữ liệu.
 FLAGGED_READS = ("get_ledger", "list_customers", "list_offset_sources", "get_dashboard", "get_dashboard_debt", "get_receivables_matrix", "get_receipt_book")
 
+# Bảng định tuyến (5/12/2026): mỗi route mới thêm một dòng vào QUIET_POSTS, POST_HANDLERS hoặc GET_HANDLERS, không thêm nhánh
+# vào `handle`. Như POST_HANDLERS, bảng giữ thẳng hàm (test thay một dòng bằng patch.dict). Đối tượng toàn cục mà test thay cả
+# đối tượng (`api.READS`, `api.INBOX`, `api.PRESENCE`, `v7_hoi.HOI`) thì tra lúc gọi, trong lambda hoặc hàm của file này.
+
+
+def _display_names():
+    """Tên ngắn người làm theo bảng tên của PRESENCE-01, đọc bảng một lần cho cả lượt yêu cầu."""
+    names = PRESENCE.names()
+    return lambda login: v7_presence.display_name(login, names)
+
+
+# POST "im lặng": không ghi sổ, nên không bỏ dấu đọc, không đánh dấu hộp ngoại lệ, không đánh thức luồng tính sẵn (HIEU-NANG-03).
+# Presence gửi gần mỗi giây khi có người mở (đo trên hao 2/12/2026): nếu nó đánh thức luồng nền thì luồng không bao giờ có
+# 2 giây yên và Tổng quan chờ tới 15 giây mới được tính sẵn sau một lệnh ghi thật. Mỗi hàm nhận (raw, actor), trả (status, body).
+QUIET_POSTS = {
+    # THEO-DOI-01: bảng việc cho sếp, ngoài DB (theo-doi.json cạnh Nhật ký); v7_role đã chặn người không phải quản lý.
+    "/api/v7/admin/viec": lambda raw, actor: v7_theo_doi.post(raw, actor, _display_names()),
+    # THEO-DOI-01 mục 9: ảnh Trước/Sau, bản bấm thử của thẻ việc; file cạnh theo-doi.json, ngoài DB, chỉ quản lý (v7_role).
+    v7_theo_doi_tep.PATH: lambda raw, actor: v7_theo_doi.post_file(raw, actor, _display_names()),
+    "/api/v7/presence": report_presence,   # PRESENCE-01: chỉ giữ trong RAM, không ghi DB
+    # HOI-WEB-01: câu hỏi ô chat chuyển cho bộ não bot; nút "Báo sai" chỉ ghi nhật ký bộ não. HOI tra lúc gọi (test thay HOI).
+    v7_hoi.PATH: lambda raw, actor: v7_hoi.HOI.post(raw, actor),  # noqa: PLW0108
+    v7_hoi.FLAG_PATH: lambda raw, actor: v7_hoi.HOI.flag(raw, actor),  # noqa: PLW0108
+    v7_client_log.PATH: v7_client_log.post,   # GHI-CAU-BAO-01: chỉ in một dòng vào log
+}
+
+
+def _no_query(read):
+    """GET không nhận tham số: có chuỗi truy vấn thì `bad()` như mọi route; `read(runner, actor)` trả thân 200."""
+    def route(parts, runner, actor):
+        if parts.query:
+            bad()
+        return 200, read(runner, actor)
+    return route
+
+
+def _customer_id(query: str) -> int:
+    """Mã sổ của GET chỉ nhận `customer_id`, kiểm y như GET sổ."""
+    return validate_get("/api/v7/ledger", query)[1]["customer_id"]
+
+
+def _sheet_refresh_status(parts, runner, actor):
+    """Trạng thái lượt đọc Sheet ngay (specs/v7-sheet-refresh.md); thân GET không dùng."""
+    if parts.query:
+        bad()
+    return refresh_sheet("GET", b"", actor)
+
+
+def _machine_read(parts, runner, actor):
+    """MAY-CHAY-01: đọc file của job, không qua DB. Bản cho Hermes (`/summary`) không được có chữ lấy từ Sheet, nên việc của
+    hộp chờ chỉ đi cùng hai route cho trang."""
+    if parts.query:
+        bad()
+    body = MACHINE_READS[parts.path]()
+    return 200, body if parts.path == "/api/v7/machine/summary" else {**body, "auto": INBOX.auto_today()}
+
+
+def _debit_note_config(parts, runner, actor):
+    """DEBIT-NOTE-03: file cấu hình ngoài DB (mẫu, công ty, ngân hàng, tên phí)."""
+    try:
+        return v7_debit_note_config.handle_get(parts.query)
+    except v7_debit_note_config.ConfigError as exc:
+        raise ApiError(exc.status, exc.code, exc.message) from exc
+
+
+def _company_info(parts, runner, actor):
+    """THONG-TIN-CTY-01: bản chụp Sheet thông tin khách hàng do timer ghi, ngoài DB."""
+    try:
+        return v7_company_info.handle_get(parts.query)
+    except v7_company_info.InfoError as exc:
+        raise ApiError(exc.status, exc.code, exc.message) from exc
+
+
+def _zalo_chat(parts, runner, actor):
+    """ZALO-CHAT-01: đọc bản xuất chat ngoài DB."""
+    try:
+        status, body = v7_zalo_chat.handle_get(parts.path, parts.query)
+    except v7_zalo_chat.ChatError as exc:
+        raise ApiError(exc.status, exc.code, exc.message) from exc
+    if parts.path == "/api/v7/zalo/report":
+        # Giờ dựng gói chỉ đổi lúc dựng lại đầy đủ; tin lên liên tục qua delta. Trang Chat Zalo cần nhịp tim máy Zalo để ghi
+        # "cập nhật lúc …" cho đúng và "lần cuối" khi máy im (ZALO-THU-CHI-01 "Bị chặn"), cùng luật trang Thu chi.
+        body = {**body, "zalo": v7_machine.zalo_brief()}
+    return status, body
+
+
+def _doixe_read(parts, runner, actor):
+    """CHI-PHI-XE-01: đọc đội xe (schema doixe), thẳng runner như mọi đọc không nằm trong bộ nhớ đọc; tên ngắn cho người làm.
+    DOI-XE-CHANG-01: mục Chặng gộp bản chụp booking (ngoài DB) với get_dieu_do và get_chang_tai_chinh."""
+    names = _display_names()
+    result = v7_api_doixe.read_route(parts.path, parts.query, runner, actor)
+    if result is None:
+        function, payload = v7_api_doixe.parse_get(parts.path, parts.query)
+        result = runner.run(function, payload, actor)
+    return 200, v7_api_doixe.with_names(result, names)
+
+
+# GET ngoài bảng GET_ROUTES của v7_api_validate: không qua validate_get() và phần đuôi chung của `handle` (bộ nhớ đọc, cờ
+# demo/real_copy). Mỗi hàm nhận (parts, runner, actor) — `parts` là urlsplit của đích — tự kiểm query và trả (status, body).
+# Mọi route vẫn sau kiểm Host và xác thực danh tính; route chỉ quản lý thì v7_role chặn trước khi tới đây.
+GET_HANDLERS = {
+    "/api/v7/sheet/refresh": _sheet_refresh_status,
+    "/api/v7/presence": lambda parts, runner, actor: (200, {"people": PRESENCE.view(actor, presence_tab(parts.query))}),
+    "/api/v7/inbox": _no_query(lambda runner, actor: INBOX.view(runner)),
+    # HOI-WEB-01: login này có được hỏi không (bộ não quyết theo danh sách hỏi của nó); không có bộ não thì không có nút.
+    v7_hoi.PATH: _no_query(lambda runner, actor: v7_hoi.HOI.status(actor)),
+    v7_hoi.ANSWER_PATH: lambda parts, runner, actor: v7_hoi.HOI.answer(parts.query, actor),
+    # Số đệm menu Quản trị: ba nguồn của Việc cần làm, chỉ phần hàm đếm cần.
+    "/api/v7/todo-badge": lambda parts, runner, actor: (
+        200, v7_todo_badge.handle_get(parts.query, runner, READS, INBOX, actor)),
+    # KIEM-BOOKING-01 + DU-CHUYEN-01: kết quả kiểm Sheet sổ nợ và sổ web so với booking (hai file của lượt đối soát). Dòng
+    # "tháng này chưa lên sổ" của phần Sheet được gắn chuyến web qua get_trip_month (bộ nhớ đọc).
+    "/api/v7/machine/booking": _no_query(lambda runner, actor: v7_booking_view.both(runner, READS, actor)),
+    # ZALO-THU-CHI-01: khoản thu/chi/ứng báo trong nhóm Zalo đã chọn, đối chiếu chỉ đọc với phiếu thu và Đội xe; tin chat không
+    # vào model. Luồng 3: danh sách sổ, xe, tài xế cho ô "Gắn sổ/xe" (list_customers và doixe_get_tong).
+    "/api/v7/cash-chat": lambda parts, runner, actor: (200, v7_cash_chat.handle_get(parts.query, runner, actor)),
+    "/api/v7/cash-chat/targets": lambda parts, runner, actor: (200, v7_cash_chat.handle_targets(parts.query, runner, actor)),
+    # BAO-CAO-THANG-01: chuyến theo tháng ngày chuyến, booking ↔ Sheet (file của phép kiểm booking) ↔ web (get_trip_month).
+    "/api/v7/report/month": lambda parts, runner, actor: (
+        200, v7_month_report.handle_get(parts.query, runner, READS, actor)),
+    # BAO-CAO-THANG-02: chuyến booking có mà web chưa có, kèm lý do máy giữ; trang chỉ gọi khi người dùng mở danh sách.
+    "/api/v7/report/month/missing": lambda parts, runner, actor: (
+        200, v7_month_missing.handle_get(parts.query, runner, READS, actor)),
+    **dict.fromkeys(MACHINE_READS, _machine_read),
+    "/api/v7/sheet/doi-chieu": lambda parts, runner, actor: (200, v7_api_doi_chieu.statement(
+        _customer_id(parts.query), v7_read_cache.CachedReads(runner, READS), actor)),
+    # KIEM-TAB-01 3c: vùng ô của một chỗ sai để dựng lại; chỉ đọc Sheet, vùng do server tính, không nhận A1.
+    "/api/v7/sheet/vung-o": lambda parts, runner, actor: (200, v7_api_doi_chieu.region(
+        parts.query, v7_read_cache.CachedReads(runner, READS), actor)),
+    "/api/v7/ai/preview": lambda parts, runner, actor: (200, v7_ai_explain.preview(_customer_id(parts.query), runner, actor)),
+    "/api/v7/debit-note/config": _debit_note_config,
+    "/api/v7/company-info": _company_info,
+    # QUYEN-02: danh sách login được vào sổ, ngoài DB. LAN-VAO-01: kèm lần vào gần nhất và ai đang có tab mở (nhịp "đang xem").
+    "/api/v7/admin/users": _no_query(lambda runner, actor: v7_last_seen.SEEN.annotate(
+        v7_access.view_users(actor), PRESENCE.online())),
+    # KHACH-WEB-01: mọi sổ kèm tên chủ hàng booking và chủ hàng chưa có sổ.
+    "/api/v7/admin/customers": _no_query(v7_api_khach.view),
+    # THEO-DOI-01: thẻ việc + PR đang mở (luồng nền đọc GitHub), ngoài DB.
+    "/api/v7/admin/viec": _no_query(lambda runner, actor: v7_theo_doi.view(_display_names())),
+    # NHAT-KY-01: PR đã merge của repo do luồng nền đọc từ GitHub, ngoài DB.
+    "/api/v7/nhat-ky": _no_query(lambda runner, actor: v7_nhat_ky.view()),
+}
+
+
+def get_handler(path: str):
+    """Hàm của một GET tự trả thân: tra đúng đường trong GET_HANDLERS, rồi hai họ đường theo tiền tố; None thì đi đường đọc chung."""
+    handler = GET_HANDLERS.get(path)
+    if handler is not None:
+        return handler
+    # /api/v7/zalo/links (ZALO-GROUP-01) là bảng gắn sổ trong DB nên đi đường đọc DB như mọi route.
+    if path.startswith("/api/v7/zalo/") and path != "/api/v7/zalo/links":
+        return _zalo_chat
+    if path == v7_api_doixe.PREFIX or path.startswith(v7_api_doixe.PREFIX + "/"):
+        return _doixe_read
+    return None
+
 
 def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner: Psql, *,
            port: int, host: str, default_actor: str | None = None, actor: str | None = None,
@@ -440,30 +596,10 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         actor = v7_identity.resolve_actor(source_ip, headers, localapi, source_port=source_port,
                                           behind_tailscale_serve=behind_tailscale_serve, allowed_logins=allowed_logins,
                                           local_port=local_port, read_only_uids=read_only_uids, write=method != "GET")
-    if method == "POST" and parts.path == "/api/v7/admin/viec":
-        # THEO-DOI-01: bảng việc cho sếp, ngoài DB (theo-doi.json cạnh Nhật ký); không đụng sổ nên không bỏ dấu đọc hay đánh thức
-        # luồng tính sẵn. v7_role đã chặn người không phải quản lý trước khi tới đây.
-        names = PRESENCE.names()
-        return v7_theo_doi.post(raw, actor, lambda login: v7_presence.display_name(login, names))
-    if method == "POST" and parts.path == v7_theo_doi_tep.PATH:
-        # THEO-DOI-01 mục 9: ảnh Trước/Sau, bản bấm thử của thẻ việc; file cạnh theo-doi.json, ngoài DB, chỉ quản lý (v7_role).
-        names = PRESENCE.names()
-        return v7_theo_doi.post_file(raw, actor, lambda login: v7_presence.display_name(login, names))
-    if method == "POST" and parts.path == "/api/v7/presence":
-        # PRESENCE-01 chỉ giữ trong RAM, không ghi DB; trang gửi gần mỗi giây khi có người mở (đo trên hao 2/12/2026). Không bỏ
-        # dấu đọc, không đánh dấu hộp ngoại lệ, không đánh thức luồng tính sẵn (HIEU-NANG-03): nếu không, luồng nền không bao
-        # giờ có 2 giây yên và Tổng quan chờ tới 15 giây mới được tính sẵn sau một lệnh ghi thật.
-        return report_presence(raw, actor)
-    if method == "POST" and parts.path == v7_hoi.PATH:
-        # HOI-WEB-01: câu hỏi ô chat chuyển cho bộ não bot, không ghi sổ; như presence không bỏ dấu đọc, không đánh thức luồng nền.
-        return v7_hoi.HOI.post(raw, actor)
-    if method == "POST" and parts.path == v7_hoi.FLAG_PATH:
-        # HOI-WEB-01: nút "Báo sai" chỉ ghi nhật ký của bộ não, không ghi sổ; như câu hỏi không bỏ dấu đọc, không đánh thức luồng nền.
-        return v7_hoi.HOI.flag(raw, actor)
-    if method == "POST" and parts.path == v7_client_log.PATH:
-        # GHI-CAU-BAO-01: chỉ in một dòng vào log, như presence không bỏ dấu đọc, không đánh thức hộp ngoại lệ hay luồng tính sẵn.
-        return v7_client_log.post(raw, actor)
     if method == "POST":
+        quiet = QUIET_POSTS.get(parts.path)
+        if quiet is not None:
+            return quiet(raw, actor)
         # Bỏ dấu đọc lấy trước lệnh ghi. Bỏ lần nữa sau khi ghi xong, kể cả khi ghi lỗi, để GET sau không dùng dấu cũ.
         READS.forget_stamp()
         try:
@@ -479,116 +615,10 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
             function, payload = validate(parts.path, raw)
         finally:
             READS.forget_stamp()
-    elif parts.path == "/api/v7/sheet/refresh":
-        if parts.query:
-            bad()
-        return refresh_sheet("GET", raw, actor)
-    elif parts.path == "/api/v7/presence":
-        return 200, {"people": PRESENCE.view(actor, presence_tab(parts.query))}
-    elif parts.path == "/api/v7/inbox":
-        if parts.query:
-            bad()
-        return 200, INBOX.view(runner)
-    elif parts.path == v7_hoi.PATH:
-        # HOI-WEB-01: login này có được hỏi không (bộ não quyết theo danh sách hỏi của nó); không có bộ não thì không có nút.
-        if parts.query:
-            bad()
-        return 200, v7_hoi.HOI.status(actor)
-    elif parts.path == v7_hoi.ANSWER_PATH:
-        return v7_hoi.HOI.answer(parts.query, actor)
-    elif parts.path == "/api/v7/todo-badge":   # số đệm menu Quản trị: ba nguồn của Việc cần làm, chỉ phần hàm đếm cần
-        return 200, v7_todo_badge.handle_get(parts.query, runner, READS, INBOX, actor)
-    elif parts.path == "/api/v7/machine/booking":
-        # KIEM-BOOKING-01 + DU-CHUYEN-01: kết quả kiểm Sheet sổ nợ và sổ web so với booking (hai file của lượt đối soát), sau xác thực
-        # danh tính. Dòng "tháng này chưa lên sổ" của phần Sheet được gắn chuyến web qua get_trip_month (bộ nhớ đọc).
-        if parts.query:
-            bad()
-        return 200, v7_booking_view.both(runner, READS, actor)
-    elif parts.path == "/api/v7/cash-chat":
-        # ZALO-THU-CHI-01: khoản thu/chi/ứng báo trong nhóm Zalo đã chọn, đối chiếu chỉ đọc với phiếu thu và Đội xe; tin chat không vào model.
-        return 200, v7_cash_chat.handle_get(parts.query, runner, actor)
-    elif parts.path == "/api/v7/cash-chat/targets":
-        # Luồng 3: danh sách sổ, xe, tài xế cho ô "Gắn sổ/xe"; chỉ đọc qua list_customers và doixe_get_tong.
-        return 200, v7_cash_chat.handle_targets(parts.query, runner, actor)
-    elif parts.path == "/api/v7/report/month":
-        # BAO-CAO-THANG-01: chuyến theo tháng ngày chuyến, booking ↔ Sheet (file của phép kiểm booking) ↔ web (get_trip_month).
-        return 200, v7_month_report.handle_get(parts.query, runner, READS, actor)
-    elif parts.path == "/api/v7/report/month/missing":
-        # BAO-CAO-THANG-02: chuyến booking có mà web chưa có, kèm lý do máy giữ; trang chỉ gọi khi người dùng mở danh sách.
-        return 200, v7_month_missing.handle_get(parts.query, runner, READS, actor)
-    elif parts.path in MACHINE_READS:
-        # MAY-CHAY-01: đọc file của job, không qua DB; vẫn sau xác thực danh tính như mọi route.
-        if parts.query:
-            bad()
-        body = MACHINE_READS[parts.path]()
-        # Bản cho Hermes không được có chữ lấy từ Sheet, nên việc của hộp chờ chỉ đi cùng hai route cho trang.
-        return 200, body if parts.path == "/api/v7/machine/summary" else {**body, "auto": INBOX.auto_today()}
-    elif parts.path == "/api/v7/sheet/doi-chieu":
-        _, payload = validate_get("/api/v7/ledger", parts.query)
-        return 200, v7_api_doi_chieu.statement(payload["customer_id"], v7_read_cache.CachedReads(runner, READS), actor)
-    elif parts.path == "/api/v7/sheet/vung-o":
-        # KIEM-TAB-01 3c: vùng ô của một chỗ sai để dựng lại; chỉ đọc Sheet, vùng do server tính, không nhận A1.
-        return 200, v7_api_doi_chieu.region(parts.query, v7_read_cache.CachedReads(runner, READS), actor)
-    elif parts.path == "/api/v7/ai/preview":
-        _, payload = validate_get("/api/v7/ledger", parts.query)
-        return 200, v7_ai_explain.preview(payload["customer_id"], runner, actor)
-    elif parts.path == "/api/v7/debit-note/config":
-        # DEBIT-NOTE-03: file cấu hình ngoài DB (mẫu, công ty, ngân hàng, tên phí); vẫn sau xác thực danh tính.
-        try:
-            return v7_debit_note_config.handle_get(parts.query)
-        except v7_debit_note_config.ConfigError as exc:
-            raise ApiError(exc.status, exc.code, exc.message) from exc
-    elif parts.path == "/api/v7/company-info":
-        # THONG-TIN-CTY-01: bản chụp Sheet thông tin khách hàng do timer ghi, ngoài DB; vẫn sau xác thực danh tính.
-        try:
-            return v7_company_info.handle_get(parts.query)
-        except v7_company_info.InfoError as exc:
-            raise ApiError(exc.status, exc.code, exc.message) from exc
-    elif parts.path == v7_api_doixe.PREFIX or parts.path.startswith(v7_api_doixe.PREFIX + "/"):
-        # CHI-PHI-XE-01: đọc đội xe (schema doixe), thẳng runner như mọi đọc không nằm trong bộ nhớ đọc; tên ngắn cho người làm.
-        names = PRESENCE.names()
-        # DOI-XE-CHANG-01: mục Chặng gộp bản chụp booking (ngoài DB) với get_dieu_do và get_chang_tai_chinh.
-        result = v7_api_doixe.read_route(parts.path, parts.query, runner, actor)
-        if result is None:
-            function, payload = v7_api_doixe.parse_get(parts.path, parts.query)
-            result = runner.run(function, payload, actor)
-        return 200, v7_api_doixe.with_names(result, lambda login: v7_presence.display_name(login, names))
-    elif parts.path == "/api/v7/admin/users":
-        # QUYEN-02: danh sách login được vào sổ, ngoài DB; v7_role chặn người không phải quản lý trước khi tới đây.
-        if parts.query:
-            bad()
-        # LAN-VAO-01: kèm lần vào gần nhất và ai đang có tab mở (theo nhịp "đang xem").
-        return 200, v7_last_seen.SEEN.annotate(v7_access.view_users(actor), PRESENCE.online())
-    elif parts.path == "/api/v7/admin/customers":
-        # KHACH-WEB-01: mọi sổ kèm tên chủ hàng booking và chủ hàng chưa có sổ; v7_role chặn người không phải quản lý trước khi tới đây.
-        if parts.query:
-            bad()
-        return 200, v7_api_khach.view(runner, actor)
-    elif parts.path == "/api/v7/admin/viec":
-        # THEO-DOI-01: thẻ việc + PR đang mở (luồng nền đọc GitHub), ngoài DB; chỉ quản lý (v7_role).
-        if parts.query:
-            bad()
-        names = PRESENCE.names()
-        return 200, v7_theo_doi.view(lambda login: v7_presence.display_name(login, names))
-    elif parts.path == "/api/v7/nhat-ky":
-        # NHAT-KY-01: PR đã merge của repo do luồng nền đọc từ GitHub, ngoài DB; vẫn sau xác thực danh tính.
-        if parts.query:
-            bad()
-        return 200, v7_nhat_ky.view()
+    elif (get := get_handler(parts.path)) is not None:
+        return get(parts, runner, actor)
     elif parts.path == "/api/v7/marks":
         function, payload = v7_api_zalo.parse_marks(parts.query)
-    elif parts.path.startswith("/api/v7/zalo/") and parts.path != "/api/v7/zalo/links":
-        # ZALO-CHAT-01: đọc bản xuất chat ngoài DB; vẫn qua xác thực danh tính như mọi route.
-        # /api/v7/zalo/links (ZALO-GROUP-01) là bảng gắn sổ trong DB nên đi đường đọc DB như mọi route.
-        try:
-            status, body = v7_zalo_chat.handle_get(parts.path, parts.query)
-        except v7_zalo_chat.ChatError as exc:
-            raise ApiError(exc.status, exc.code, exc.message) from exc
-        if parts.path == "/api/v7/zalo/report":
-            # Giờ dựng gói chỉ đổi lúc dựng lại đầy đủ; tin lên liên tục qua delta. Trang Chat Zalo cần nhịp tim máy Zalo để ghi
-            # "cập nhật lúc …" cho đúng và "lần cuối" khi máy im (ZALO-THU-CHI-01 "Bị chặn"), cùng luật trang Thu chi.
-            body = {**body, "zalo": v7_machine.zalo_brief()}
-        return status, body
     else:
         function, payload = validate_get(parts.path, parts.query)
     # HIEU-NANG-01: GET đọc nặng qua bộ nhớ theo dấu dữ liệu (các GET trong một nhịp ngắn dùng chung dấu, lệnh ghi của API bỏ

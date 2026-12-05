@@ -5,7 +5,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
 import v7_ledger_api as api
@@ -129,6 +129,21 @@ class ApiWiringTests(unittest.TestCase):
         poke.assert_not_called()
         forget.assert_not_called()
         touch.assert_not_called()
+
+    def test_every_quiet_post_skips_the_write_path(self):
+        # Bảng định tuyến 5/12/2026: route mới thêm vào QUIET_POSTS cũng không bỏ dấu đọc, không đánh dấu hộp, không đánh thức
+        # luồng tính sẵn (sổ lẫn Tổng quan), và hàm của route nhận đúng (raw, actor).
+        headers = {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780", "Content-Type": "application/json"}
+        for path in api.QUIET_POSTS:
+            stub = Mock(return_value=(200, {"ok": True}))
+            with self.subTest(path=path), patch.dict(api.QUIET_POSTS, {path: stub}), \
+                    patch.object(api.WARMER, "poke") as poke, patch.object(api.BOOKS, "poke") as books, \
+                    patch.object(api.READS, "forget_stamp") as forget, patch.object(api, "touch_inbox") as touch:
+                result = api.handle("POST", path, headers, b"{}", None, port=8780, host="127.0.0.1", actor="fake")
+                self.assertEqual(result, (200, {"ok": True}))
+                stub.assert_called_once_with(b"{}", "fake")
+                for spy in (poke, books, forget, touch):
+                    spy.assert_not_called()
 
 
 if __name__ == "__main__":
