@@ -17,12 +17,20 @@ memory:
   nudge_interval: 0
 compression:
   enabled: false
+# Kỹ năng của webdebit (skills/<tên>/SKILL.md) do boot.py ghép vào SOUL.md, không qua bộ công cụ kỹ năng của Hermes (xem boot.py).
 skills:
   project_discovery: false
 auxiliary:
   title_generation:
     enabled: false
-# Chỉ công cụ sổ của bộ não (máy chủ MCP `so`), không lệnh máy, file, web, trình duyệt, trí nhớ hay giao việc con.
+  # Không chạy lượt "tự rút kinh nghiệm" sau mỗi câu (một lượt model nữa, tiền ngoài hạn mức của bộ não).
+  background_review:
+    enabled: false
+# Người hỏi trên web cách nhau vài phút: giữ nhớ đệm 1 giờ (mặc định của kênh API là 5 phút) để lời dặn và kỹ năng không phải
+# ghi lại mỗi câu. Bộ não tính tiền nhớ đệm theo giá 1 giờ.
+prompt_caching:
+  cache_ttl: 1h
+# Chỉ công cụ sổ của bộ não (máy chủ MCP `so`), không lệnh máy, file, web, trình duyệt, trí nhớ, kỹ năng hay giao việc con.
 toolsets: [mcp-so]
 # Hai mươi công cụ sổ đưa thẳng cho model (có nhớ đệm), không qua bước "tìm công cụ" tốn thêm một lượt gọi model mỗi câu.
 tools:

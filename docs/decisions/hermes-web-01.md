@@ -14,13 +14,14 @@ Cách làm (Claude đặt):
 4. **Model:** khóa Anthropic đã có trên `hao` (bộ não đang dùng), Sonnet 5.5. Không dùng gói ChatGPT cá nhân: ô chat mở cho mọi người trên web, điều khoản dùng tự động của gói cá nhân vẫn CÒN MỞ ([`MAY-CHAY-01`](may-chay-01.md)).
 5. **Công cụ chạy theo người hỏi:** mỗi câu hỏi bộ não cấp một mã phiên ngẫu nhiên, hết hạn khi câu xong. Công cụ sổ của Hermes web chỉ chạy với mã phiên còn sống, bằng login và vai trò của người hỏi câu đó; mã sai hay cũ thì công cụ báo lỗi, không tra.
 6. **Bật dần:** danh sách login dùng Hermes nằm trong cấu hình bộ não trên `hao` (mục `hermes_web`), không có thì mọi người giữ bộ trả lời cũ. Đầu tiên chỉ login chủ sổ; người khác chuyển sang khi người dùng thử xong và bảo mở. Hermes web không nối được thì câu đó dùng bộ trả lời cũ.
+7. **Kỹ năng của webdebit** (người dùng giao 5/12/2026): mỗi kỹ năng một file `scripts/hermes-web/skills/<tên>/SKILL.md` (khuôn SKILL.md của Hermes: tên, mô tả, thân), dạy Hermes cách trả lời từng loại câu hay hỏi: giới thiệu và câu ngoài sổ, cách trình bày, nợ một khách, tổng quan nợ, thu tiền, chuyến và container, ai sửa sổ, việc của quản lý, trang và luật sổ. `boot.py` ghép các kỹ năng vào cuối `SOUL.md` trong volume mỗi lần container khởi động (dưới 20.000 ký tự, mức Hermes còn đọc hết), nên Hermes đọc mọi kỹ năng ở phần lời dặn có nhớ đệm. Không bật bộ công cụ kỹ năng của Hermes: nó kèm công cụ tạo/sửa kỹ năng (Hermes tự đổi cách trả lời ngoài repo) và lời dặn bắt đọc lại kỹ năng mỗi câu (thêm lượt gọi model). Cũng tắt lượt "tự rút kinh nghiệm" sau mỗi câu; nhớ đệm giữ 1 giờ. Câu hỏi gửi Hermes có thêm dòng "Vai trò người hỏi" (quản lý/người dùng) để chọn lời; công cụ vẫn chặn theo vai trò của phiên như mục 5. Câu mẫu trong kỹ năng chỉ dùng chỗ trống mà bộ kiểm số điền được (có test).
 
 ## Ngày / nguồn
 
-5/12/2026, chat. Người dùng hỏi "HERMES này trở thành chatbot trên webdebit dc ko" (sau khi Hermes Telegram lên `hao`, HERMES-HAO-01); Claude đưa ba cách và khuyên giữ bot hiện tại. Người dùng trả lời "một hermes thứ 2, build riêng cho webdebit, customize đầy đủ cho webdebit". Các mục 1–6 là cách Claude đặt để giữ nguyên các cổng của HOI-WEB-01 và ZALO-BOT-01.
+5/12/2026, chat. Người dùng hỏi "HERMES này trở thành chatbot trên webdebit dc ko" (sau khi Hermes Telegram lên `hao`, HERMES-HAO-01); Claude đưa ba cách và khuyên giữ bot hiện tại. Người dùng trả lời "một hermes thứ 2, build riêng cho webdebit, customize đầy đủ cho webdebit". Các mục 1–6 là cách Claude đặt để giữ nguyên các cổng của HOI-WEB-01 và ZALO-BOT-01. Sau khi Hermes web chạy, người dùng hỏi Hermes có thông minh hơn không; Claude trả lời cùng model và công cụ, khác ở chỗ dạy được kỹ năng. Người dùng giao "ok bạn build các kỹ năng và dạy cho hermes đi" (5/12/2026); mục 7 là cách Claude làm.
 
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT hướng 5/12/2026 (người dùng). Cách làm là ĐỀ XUẤT của Claude. Không đổi luật tiền, quyền ghi, DB, hạn mức hay ai được hỏi.
 
-CÒN MỞ: mở Hermes web cho mọi người (mục 6) sau khi người dùng tự hỏi thử; bỏ bộ trả lời cũ hay giữ làm dự phòng; kỹ năng riêng của webdebit cho Hermes (câu mẫu hay hỏi) ngoài lời dặn.
+CÒN MỞ: mở Hermes web cho mọi người (mục 6) sau khi người dùng tự hỏi thử; bỏ bộ trả lời cũ hay giữ làm dự phòng.

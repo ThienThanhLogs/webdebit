@@ -2890,7 +2890,7 @@ Hermes thứ hai, dựng riêng cho webdebit, làm bộ trả lời của ô cha
 | --- | --- | --- |
 | Chọn bộ trả lời, phiên công cụ, kiểm số, hạn mức | bộ não `v7-zalo-bot` (`zalo_bot/hermes.py`, `hermes_tools.py`) | Theo `Deploy hao` (bộ não tự thoát khi `current` đổi) |
 | Socket công cụ `/run/v7-hermes-web/so.sock` | bộ não mở, thư mục `2750 v7zalobot:v7hermesweb` (tmpfiles) | Cùng bộ não |
-| Cổng ra và Hermes web | Docker compose `hermes-web` từ bản cài `/opt/webdebit-hermes-web` | Tay: `config.yaml`, `SOUL.md` chép vào volume mỗi lần container khởi động, nên đổi bot = chép bản cài mới rồi `up -d` |
+| Cổng ra và Hermes web | Docker compose `hermes-web` từ bản cài `/opt/webdebit-hermes-web` | Tay: `config.yaml` và `SOUL.md` ghép kỹ năng (`skills/`) ghi vào volume mỗi lần container khởi động, nên đổi bot hay kỹ năng = chép bản cài mới rồi `up -d` |
 | Khóa | `/etc/webdebit-hermes-web/` (root 600): `hermes.env` (ANTHROPIC_API_KEY, API_SERVER_KEY), `brain.env` (URL và khóa cho bộ não), `compose.env` (gid nhóm socket) | Tay |
 
 Provision một lần (root), không in khóa:
@@ -2924,7 +2924,9 @@ Ai được Hermes web trả lời: mục `hermes_web` trong `/etc/webdebit-zalo
 systemctl daemon-reload && systemctl restart v7-zalo-bot
 ```
 
-Bản cài compose: `git archive <sha> scripts/hermes-web scripts/hermes-hao/so_bridge.py scripts/hermes-office/egress_proxy.py | ssh hao sudo tar -x -C /opt/webdebit-hermes-web` (thư mục `install -d -m 0755`, chủ root), rồi trong `/opt/webdebit-hermes-web/scripts/hermes-web`: `docker compose --env-file /etc/webdebit-hermes-web/compose.env up -d`. Gateway mất gần một phút mới nghe API; trong lúc đó câu hỏi rơi về bộ trả lời cũ (`web_hermes_down` trong `status.json`).
+Bản cài compose: `git archive <sha> scripts/hermes-web scripts/hermes-hao/so_bridge.py scripts/hermes-office/egress_proxy.py | ssh hao sudo tar -x -C /opt/webdebit-hermes-web` (thư mục `install -d -m 0755`, chủ root), rồi trong `/opt/webdebit-hermes-web/scripts/hermes-web`: `docker compose --env-file /etc/webdebit-hermes-web/compose.env up -d`. Gateway mất gần một phút mới nghe API; trong lúc đó câu hỏi rơi về bộ trả lời cũ (`web_hermes_down` trong `status.json`). Bản cài cũ có kỹ năng đã bỏ thì chép vào thư mục mới rồi đổi tên thay cho bản cũ (tar chỉ thêm, không xóa).
+
+Đổi kỹ năng ([spec](../specs/hermes-web.md#kỹ-năng)): PR sửa `scripts/hermes-web/skills/<tên>/SKILL.md`, merge, rồi cài lại bản compose như trên và `up -d --force-recreate` (container đang chạy thì `up -d` không tạo lại nó, file gắn vẫn trỏ bản cài cũ; tạo lại thì `boot.py` ghép lại SOUL). Kiểm: `docker exec hermes-web-hermes-1 grep -c '^## Kỹ năng' /opt/data/SOUL.md` bằng số thư mục kỹ năng; `docker logs` có `hermes-web: đã chép config.yaml, SOUL.md`. Kỹ năng sai khuôn thì log báo `không chép được cấu hình` và container khởi động lại liên tục: sửa bằng PR, trong lúc đó câu hỏi về bộ trả lời cũ.
 
 **Kiểm sau khi chạy:**
 

@@ -33,4 +33,15 @@
 
 ## Sau merge
 
-`Deploy hao` đổi `current` thì bộ não tự chạy mã mới, mở `/run/v7-hermes-web/so.sock`; khi đó chạy `docker compose --env-file /etc/webdebit-hermes-web/compose.env up -d` trong `/opt/webdebit-hermes-web/scripts/hermes-web` và kiểm theo runbook. Chưa có: người dùng tự hỏi thử trên web.
+`Deploy hao` đổi `current` sang commit merge `395a360`; bộ não tự khởi động lại theo bản phát hành và mở `/run/v7-hermes-web/so.sock`. Chạy `docker compose --env-file /etc/webdebit-hermes-web/compose.env up -d` trong `/opt/webdebit-hermes-web/scripts/hermes-web`: Hermes nối công cụ `so` (20 công cụ), câu hỏi bằng login chủ sổ ghi `"bo": "hermes"` trong nhật ký bộ não.
+
+## Kỹ năng của webdebit (HERMES-WEB-01 mục 7), cùng ngày
+
+**Bản thử ĐÃ CHẠY trên `hao` 5/12/2026, trước khi merge:** người dùng giao "ok bạn build các kỹ năng và dạy cho hermes đi". Claude chép `scripts/hermes-web` của nhánh `hermes-skills` (chưa commit) vào `/opt/webdebit-hermes-web` (file SHA ghi `branch-test`) rồi `up -d`; volume giữ nguyên. Bộ não vẫn chạy mã `395a360` (chưa có dòng "Vai trò người hỏi").
+
+- SOUL trong volume: 9 mục `## Kỹ năng`, dưới 20.000 ký tự; `docker logs` có `hermes-web: đã chép config.yaml, SOUL.md`.
+- Thử cách khác trước (bật bộ công cụ kỹ năng của Hermes, nạp sẵn kỹ năng): lời dặn khoảng 24,9 nghìn token, câu đầu khoảng 0,11 USD, kèm công cụ tự sửa kỹ năng và lời dặn bắt đọc lại kỹ năng mỗi câu. Bỏ, chuyển sang ghép vào SOUL (khoảng 15,8 nghìn token).
+- Năm câu bằng login chủ sổ với bản ghép SOUL, đều `answered` qua Hermes (các câu đã đo 7–13 giây): "bạn làm được gì" theo đúng kỹ năng giới thiệu (nhưng nói phần quản lý "chỉ quản lý xem được" vì bộ não chưa gửi dòng vai trò, sửa trong PR này); khách nợ nhiều nhất; nợ trễ trên 3 tháng của một khách (dùng `tinh` cộng hai nhóm tuổi nợ như kỹ năng dạy, kết luận mức chú ý); vì sao thu tháng ở Tổng quan khác Bảng thu (giải thích hai cách đếm); hôm nay ai ghi sổ (công cụ quản lý, trả 0 thao tác). Số trong câu trả lời đều qua bộ kiểm số.
+- Tiền mỗi câu khi nhớ đệm còn: khoảng 0,025–0,046 USD (trước khi có kỹ năng khoảng 0,027 USD); câu đầu khi nhớ đệm nguội khoảng 0,067 USD. Cả bản thử (gồm hai lượt thử cách khác) khoảng 0,4 USD, tính vào hạn mức chung của bộ não.
+
+Sau merge: cài lại bản compose từ commit merge vào thư mục mới rồi đổi tên, `up -d --force-recreate`, hỏi lại "làm được gì" để thấy phần của quản lý.

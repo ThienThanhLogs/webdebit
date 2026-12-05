@@ -19,15 +19,54 @@ WEB = SCRIPTS / "hermes-web"
 DIGEST = re.compile(r"image: (nousresearch/hermes-agent@sha256:[0-9a-f]{64})")
 
 
+def fake_source(skills: dict[str, str]) -> Path:
+    source = Path(tempfile.mkdtemp())
+    (source / "config.yaml").write_text("model: mới\n", encoding="utf-8")
+    (source / "SOUL.md").write_text("Bạn là trợ lý.\n", encoding="utf-8")
+    for name, text in skills.items():
+        (source / "skills" / name).mkdir(parents=True)
+        (source / "skills" / name / "SKILL.md").write_text(text, encoding="utf-8")
+    return source
+
+
 class BootTests(unittest.TestCase):
-    def test_repo_files_replace_the_volume_copies(self) -> None:
+    def test_repo_files_replace_the_volume_copies_and_skills_join_soul(self) -> None:
         home = Path(tempfile.mkdtemp())
         (home / "config.yaml").write_text("model: cũ\n", encoding="utf-8")
         self.assertEqual(boot.install(WEB, home), ["config.yaml", "SOUL.md"])
-        for name in boot.FILES:
-            self.assertEqual((home / name).read_bytes(), (WEB / name).read_bytes())
+        self.assertEqual((home / "config.yaml").read_bytes(), (WEB / "config.yaml").read_bytes())
+        soul = (home / "SOUL.md").read_text(encoding="utf-8")
+        self.assertTrue(soul.startswith((WEB / "SOUL.md").read_text(encoding="utf-8").replace("\r\n", "\n").strip()))
+        names = sorted(path.parent.name for path in (WEB / "skills").glob("*/SKILL.md"))
+        self.assertEqual(re.findall(r"^## Kỹ năng `([a-z0-9-]+)`: \S", soul, re.MULTILINE), names)
+        self.assertLess(len(soul), boot.SOUL_MAX_CHARS, "Hermes cắt lời dặn dài hơn 20.000 ký tự")
         self.assertTrue((home / "home").is_dir())
         self.assertEqual(sorted(path.name for path in home.iterdir()), ["SOUL.md", "config.yaml", "home"], "không sót file tạm")
+
+    def test_every_skill_has_name_of_its_folder_and_a_description(self) -> None:
+        paths = sorted((WEB / "skills").glob("*/SKILL.md"))
+        self.assertGreaterEqual(len(paths), 9)
+        for path in paths:
+            name, description, body = boot.skill(path)
+            self.assertEqual(name, path.parent.name)
+            self.assertTrue(description and body and not body.startswith("# "), name)
+
+    def test_skills_in_name_order_without_their_title_line(self) -> None:
+        source = fake_source({"b-hai": "---\nname: b-hai\ndescription: Thứ hai.\n---\n\n# Hai\n\nLàm B.\n",
+                              "a-mot": "---\r\nname: a-mot\r\ndescription: Thứ nhất.\r\n---\r\n\r\nLàm A.\r\n"})
+        self.assertEqual(boot.soul(source), "Bạn là trợ lý.\n\n# Kỹ năng của webdebit\n\n"
+                                            "## Kỹ năng `a-mot`: Thứ nhất.\n\nLàm A.\n\n## Kỹ năng `b-hai`: Thứ hai.\n\nLàm B.\n")
+
+    def test_bad_or_too_long_skill_stops_before_writing_anything(self) -> None:
+        bad = {"khong-dau": "Làm A.\n", "ten-lech": "---\nname: ten-khac\ndescription: X.\n---\nLàm.\n",
+               "thieu-mo-ta": "---\nname: thieu-mo-ta\n---\nLàm.\n", "qua-dai": "---\nname: qua-dai\ndescription: X.\n---\n" + "a" * 20_000}
+        for name, text in bad.items():
+            home = Path(tempfile.mkdtemp())
+            (home / "config.yaml").write_text("model: cũ\n", encoding="utf-8")
+            with self.assertRaises(ValueError, msg=name):
+                boot.install(fake_source({name: text}), home)
+            self.assertEqual((home / "config.yaml").read_text(encoding="utf-8"), "model: cũ\n", name)
+            self.assertFalse((home / "SOUL.md").exists(), name)
 
 
 class LockedContainerTests(unittest.TestCase):
@@ -42,13 +81,18 @@ class LockedContainerTests(unittest.TestCase):
             self.assertNotIn(banned, text)
         mounts = re.findall(r"^\s+- (\S+:\S+)$", text, re.MULTILINE)
         self.assertTrue(all(mount.endswith(":ro") or mount == "hermes-web-home:/opt/data" for mount in mounts), mounts)
+        self.assertIn("./skills:/office/hermes-web/skills:ro", mounts, "boot.py đọc kỹ năng cạnh nó")
 
     def test_config_gives_only_the_ledger_tools_and_no_memory(self) -> None:
         text = (WEB / "config.yaml").read_text(encoding="utf-8")
         for needle in ("provider: anthropic", "default: claude-sonnet-5-5", "toolsets: [mcp-so]", "api_server: [mcp-so]",
-                       "memory_enabled: false", "user_profile_enabled: false", "SO_SOCKET: /office/so/so.sock"):
+                       "cli: [mcp-so]", "memory_enabled: false", "user_profile_enabled: false", "SO_SOCKET: /office/so/so.sock",
+                       "cache_ttl: 1h", "project_discovery: false"):
             self.assertIn(needle, text)
         self.assertNotIn("base_url", text, "model gọi thẳng Anthropic qua egress, không qua router")
+        self.assertRegex(text, r"background_review:\n\s+enabled: false", "không có lượt tự rút kinh nghiệm ngoài hạn mức")
+        toolsets = re.findall(r"(?:^|\s)(?:toolsets|api_server|cli): \[([^\]]*)\]", text)
+        self.assertTrue(toolsets and all(item == "mcp-so" for item in toolsets), toolsets)   # không có bộ "skills" (tự sửa kỹ năng)
 
 
 class BridgeWaitTests(unittest.TestCase):

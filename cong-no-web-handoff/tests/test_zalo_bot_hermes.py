@@ -29,6 +29,7 @@ from zalo_bot import (  # noqa: E402
     hermes_tools,
     model,
     tools,
+    verify,
     web,
     webapi,
 )
@@ -165,7 +166,8 @@ class AnswererTests(unittest.TestCase):
         post = self.hermes.requests[0]
         self.assertEqual((post["url"], post["headers"]), ("http://172.30.21.10:8642/v1/chat/completions", None))
         self.assertEqual(post["body"]["messages"][0], {"role": "system", "content": hermes.SYSTEM})
-        self.assertTrue(post["body"]["messages"][1]["content"].startswith(f"Mã phiên: {self.hermes.ticket}\n\nHôm nay: 2026-11-22"))
+        self.assertTrue(post["body"]["messages"][1]["content"].startswith(
+            f"Mã phiên: {self.hermes.ticket}\nVai trò người hỏi: quản lý\n\nHôm nay: 2026-11-22"))
         self.assertTrue(model.MIN_CALL_SECONDS <= post["timeout"] <= model.DEADLINE)
         self.assertEqual(self.hermes.requests[1]["url"], "http://172.30.21.10:8642/api/sessions/s1")
         self.assertEqual(out.cost_nano_usd, 1000 * 2000 + 200 * 10000)
@@ -212,6 +214,31 @@ class AnswererTests(unittest.TestCase):
         out = self.answer([urllib.error.HTTPError("http://x", 401, "", {}, None)])
         self.assertEqual((out.outcome, out.problems), ("error", ["HTTPError"]))
         self.assertEqual(self.sessions._open, {})
+
+    def test_role_line_follows_the_web_role(self):
+        self.answer([([], "Chưa tra được, bạn xem trên web nhé.")], [TOTALS], user=USER)
+        first = self.hermes.requests[0]["body"]["messages"][1]["content"]
+        self.assertIn("\nVai trò người hỏi: người dùng\n\n", first)
+        self.assertEqual(hermes.ROLE_WORDS, {"admin": "quản lý", "user": "người dùng"})
+
+
+class SkillPlaceholderTests(unittest.TestCase):
+    """Câu mẫu trong kỹ năng Hermes web (scripts/hermes-web/skills) chỉ dùng chỗ trống mà bộ kiểm số điền được."""
+
+    def test_skill_examples_only_cite_fields_the_checker_accepts(self):
+        skills = sorted((ROOT.parent / "scripts" / "hermes-web" / "skills").glob("*/SKILL.md"))
+        self.assertTrue(skills)
+        seen = 0
+        for path in skills:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                for match in verify.PLACEHOLDER.finditer(line):
+                    seen += 1
+                    key = match.group(2).rsplit(".", 1)[-1]
+                    if "bị chặn" in line:   # câu dạy tránh chỗ trống sai: phải thật sự bị chặn
+                        self.assertIsNone(verify.field_kind(key), (path.parent.name, match.group(0)))
+                    else:
+                        self.assertIsNotNone(verify.field_kind(key), (path.parent.name, match.group(0)))
+        self.assertGreater(seen, 10)
 
 
 class WebChoiceTests(unittest.TestCase):
