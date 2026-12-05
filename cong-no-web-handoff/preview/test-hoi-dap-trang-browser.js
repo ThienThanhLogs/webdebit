@@ -333,6 +333,43 @@ test('Trang Hỏi đáp: màn tổng hợp (thẻ số đỏ có dòng phụ, tu
   assert.equal(await page.locator('.hdt-the-man').count(), 3);
 }));
 
+// Mục 4 (so sánh hai khách): màn nhieu có canh, nửa đầu cột trái, nửa sau cột phải; hai biểu đồ cùng hàng chung một thang.
+const SIDE = (name, months) => [{ loai: 'the_so', tieu_de: name, nguon: null, mo: null, o: [{ nhan: 'Còn nợ', kieu: 'tien', gia_tri: months[0][1] }] },
+  { ...MONTHS, tieu_de: `Nợ cuối tháng ${name}`, dong: months }];
+const COMPARE = { loai: 'nhieu', tieu_de: 'So sánh KHACH AN và KHACH BAY', nguon: null, mo: null, canh: true, khoi: [
+  ...SIDE('KHACH AN', [['11/2026', 40000000], ['12/2026', 20000000]]), ...SIDE('KHACH BAY', [['11/2026', 80000000], ['12/2026', null]])] };
+
+test('Trang Hỏi đáp: màn so sánh hai bên cạnh nhau, khối cùng hàng thẳng nhau, cột chung thang; điện thoại xếp dọc; hai nửa lệch thì bỏ', () => withPage({}, async (page, state) => {
+  const answers = [withScreen(COMPARE), withScreen({ ...COMPARE, khoi: [COMPARE.khoi[0], COMPARE.khoi[1], COMPARE.khoi[3], COMPARE.khoi[2]] })];
+  state.answer = () => answers[state.posts.length - 1]();
+  await ready(page);
+  await page.fill('#hdt-cau', 'So sánh KHACH AN và KHACH BAY');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdm[data-canh]');
+  assert.equal(await page.locator('#hdt-man-phu').textContent(), 'So sánh · 2 bên');
+  assert.equal(await page.locator('#hdt-man-mo').isHidden(), true);
+  assert.deepEqual(await page.locator('.hdm-khoi-ten').allTextContents(), ['KHACH AN', 'Nợ cuối tháng KHACH AN', 'KHACH BAY', 'Nợ cuối tháng KHACH BAY']);
+  const boxes = await page.locator('.hdm-khoi').evaluateAll(parts => parts.map(part => {
+    const box = part.getBoundingClientRect();
+    return [Math.round(box.left), Math.round(box.top)];
+  }));
+  assert.equal(boxes[0][1], boxes[2][1], `thẻ số hai bên cùng hàng: ${boxes}`);
+  assert.equal(boxes[1][1], boxes[3][1], `biểu đồ hai bên cùng hàng: ${boxes}`);
+  assert.ok(boxes[0][0] < boxes[2][0] && boxes[0][0] === boxes[1][0], `khách đầu cột trái: ${boxes}`);
+  assert.deepEqual(await page.locator('.hdm-cd-thanh').evaluateAll(bars => bars.map(bar => bar.style.height)), ['50%', '25%', '100%', '0%']);
+  assert.deepEqual(await page.locator('.hdm-o-so').allTextContents(), ['40.000.000 đ', '80.000.000 đ']);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  await page.setViewportSize({ width: 390, height: 760 });
+  const lefts = await page.locator('.hdm-khoi').evaluateAll(parts => parts.map(part => Math.round(part.getBoundingClientRect().left)));
+  assert.equal(new Set(lefts).size, 1, `điện thoại: các khối xếp dọc, ${lefts}`);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  await page.setViewportSize({ width: 1265, height: 560 });
+  await page.fill('#hdt-cau', 'câu hai');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-dap').length === 2);
+  assert.equal(await page.locator('.hdt-the-man').count(), 1, 'hai nửa khác loại khối: không thẻ, không vẽ');
+}));
+
 test('Trang Hỏi đáp: khung nổi có nút Xem bảng ở câu mới nhất có màn, bấm thì trang mở sẵn màn', () => withPage({ answer: withScreen(TABLE) }, async page => {
   await page.waitForSelector('.hoi-dap-nut');
   await page.click('.hoi-dap-nut');

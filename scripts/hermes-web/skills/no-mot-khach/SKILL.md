@@ -1,6 +1,6 @@
 ---
 name: no-mot-khach
-description: Nợ của một khách - còn nợ, quá hạn, mức hạn, trả lần cuối, mức chú ý, nợ từng tháng, chi tiết một tháng.
+description: Nợ của một khách - còn nợ, quá hạn, mức hạn, trả lần cuối, mức chú ý, nợ từng tháng, chi tiết một tháng, so sánh hai khách.
 ---
 
 # Nợ một khách
@@ -34,5 +34,9 @@ trả kèm (t1, t2, …), không theo thứ tự trong ví dụ: `tK` là kết 
   một phiếu. `phieu_cua_khach` rỗng thì chỉ một khối `thac` (`loai` `thac`, không `nhieu`). Chữ nói phát sinh và thu tháng
   đó làm nợ tăng hay giảm bao nhiêu. Bảng thu theo ngày tiền về nên cộng phiếu có thể khác "Thu trong tháng" của sổ; khác
   thì nói vậy. `thac` báo `thac_khong_khop` thì bỏ khối đó, trả lời bằng chữ.
+- So sánh hai khách: `tim_khach` rồi `no_khach` cho từng khách (tA của khách nêu trước, tB khách sau), rồi `dung_man`
+  `nhieu` `canh` true, `tieu_de` "So sánh A và B", `khoi` đúng thứ tự [`the_so` tên A: Còn nợ `tA.no_vnd`, Quá hạn
+  `tA.qua_han_vnd` `muc` xau; `chong` "Tuổi nợ" `tA.theo_han_vnd.0` tới `.4`; `the_so` tên B; `chong` "Tuổi nợ" của B].
+  Chữ nói khách nào nợ nhiều hơn, quá hạn nhiều hơn.
 - Nợ cuối tháng qua nhiều tháng (tối đa 6): mỗi tháng một `so_khach_thang`, tháng cũ trước, rồi `cot` `nguon` là mã các
   lần tra đó theo thứ tự, cột `thang` (Tháng) và `thang_nay.end_of_month_vnd` (Nợ cuối tháng).
