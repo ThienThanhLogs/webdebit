@@ -107,7 +107,9 @@ Mẫu đủ các bước: ThienThanhLogs/webdebit#695 (KHACH-THANG-02) và nhậ
 4. Tiền tính trong `*-model.js`, có test. Chuỗi, ngày, tháng dùng `cong-no-format.js`; gọi API dùng `cong-no-net.js`. Sổ
    khách chia theo vùng màn hình, mỗi vùng một file: [bảng file](development.md#bố-cục-mã-sổ-khách-v7-từ-29102026).
 5. Cần API mới: lệnh ghi thêm dòng vào `ROUTES` và `ARGUMENTS` (SQL tự sinh), luật kiểm vào `validate`; đường đọc thêm vào
-   `GET_ROUTES`. API chỉ cho quản lý thì đặt dưới `ADMIN_API_PREFIXES`. Hàm SQL mới làm theo mục trên.
+   `GET_ROUTES`. Route ngoài DB hay tự kiểm thân thì thêm một dòng vào bảng của `web/v7_ledger_api.py`, không thêm nhánh vào
+   `handle`: `POST_HANDLERS` (lệnh ghi), `QUIET_POSTS` (POST không ghi sổ, không đánh thức luồng tính sẵn), `GET_HANDLERS`
+   (GET tự trả thân). API chỉ cho quản lý thì đặt dưới `ADMIN_API_PREFIXES`. Hàm SQL mới làm theo mục trên.
 6. Test đặt tên `test-<tên>.js` (Node) hoặc `test-<tên>-browser.js` (Playwright, lấy `test` từ `shared-browser.js`) trong
    `preview/` là tự được chạy. CSS phải qua `lint:css` và `lint:tok` (cỡ chữ, màu, bo góc theo token).
 7. Merge là lên `hao`. Người dùng tự đi hết luồng trên `hao` mới là nghiệm thu; test xanh không thay bước đó.

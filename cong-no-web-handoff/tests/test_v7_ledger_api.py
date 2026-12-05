@@ -22,6 +22,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
 import v7_api_sheet  # noqa: E402
+import v7_api_validate  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 import v7_psql  # noqa: E402
 
@@ -259,6 +260,25 @@ class FakePsql:
     def run(self, function, payload, actor):
         self.calls.append((function, payload, actor))
         return {"function": function, "version": payload.get("expected_version", 0)}
+
+
+class RouteTableTest(unittest.TestCase):
+    """Bảng định tuyến 5/12/2026: một đường chỉ thuộc một bảng, nếu không thì dòng ở bảng tra sau thành dòng chết."""
+
+    def test_quiet_posts_do_not_shadow_write_routes(self):
+        self.assertEqual(set(api.QUIET_POSTS) & (set(api.POST_HANDLERS) | set(api.ROUTES)), set())
+
+    def test_get_handlers_do_not_shadow_shared_reads(self):
+        self.assertEqual([path for path in v7_api_validate.GET_ROUTES if api.get_handler(path) is not None], [])
+
+    def test_prefix_routes(self):
+        doixe = api.v7_api_doixe.PREFIX
+        self.assertIs(api.get_handler("/api/v7/zalo/report"), api._zalo_chat)
+        self.assertIsNone(api.get_handler("/api/v7/zalo/links"))   # ZALO-GROUP-01: bảng gắn sổ trong DB, đường đọc chung
+        self.assertIs(api.get_handler(doixe), api._doixe_read)
+        self.assertIs(api.get_handler(doixe + "/xe"), api._doixe_read)
+        self.assertIsNone(api.get_handler(doixe + "-khac"))
+        self.assertIsNone(api.get_handler("/api/v7/marks"))
 
 
 class LedgerApiTest(unittest.TestCase):
