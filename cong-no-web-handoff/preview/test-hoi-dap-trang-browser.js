@@ -90,6 +90,10 @@ test('Trang Hỏi đáp: màn chào giữa khung, bốn gợi ý, ô gõ sẵn s
   const box = await page.locator('#hdt-go').boundingBox();
   assert.ok(box.y > 100 && box.y + box.height < 460, `ô gõ ở giữa khung: ${JSON.stringify(box)}`);
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  // Menu xám như bản thử (HOI-MAN-01 mục 3, 6/12/2026), dải vẫn 76px; menu xanh ở các trang khác không đổi.
+  const nav = await page.locator('.app-nav').evaluate(n => ({ nen: getComputedStyle(n).backgroundColor,
+    rong: Math.round(n.getBoundingClientRect().width), chu: getComputedStyle(n.querySelector('nav a')).color }));
+  assert.deepEqual(nav, { nen: 'rgb(249, 249, 249)', rong: 76, chu: 'rgb(93, 93, 93)' });
 }));
 
 test('Trang Hỏi đáp: gửi câu thì thành cột chat; đang tra có số giây; trả lời có Đã tra sổ, số tiền in đậm, nguồn, Mở trang, Báo sai', () => withPage({ release: false }, async (page, state) => {
@@ -202,6 +206,7 @@ test('Trang Hỏi đáp: điện thoại 390px không tràn ngang, nút menu kh�
   const menu = await page.locator('#nav-toggle').boundingBox();
   const title = await page.locator('#hdt-home h1').boundingBox();
   assert.ok(title.y >= menu.y + menu.height, `câu chào dưới nút menu: ${JSON.stringify({ menu, title })}`);
+  assert.equal(await page.locator('.app-nav').evaluate(n => getComputedStyle(n).backgroundColor), 'rgba(0, 0, 0, 0)', 'điện thoại: chỉ nút ☰, không nền xám');
   await page.locator('#hdt-goi-y button').first().click();
   await page.waitForSelector('.hdt-dap');
   assert.equal((await noOverflow(page)).x, 0);
