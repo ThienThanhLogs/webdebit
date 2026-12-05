@@ -68,6 +68,27 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(screen["cot"], [{"nhan": "Tháng", "kieu": "ngay"}, {"nhan": "Đã thu", "kieu": "tien"}])
         self.assertEqual(screen["dong"], [["10/2026", 120000000], ["11/2026", 98000000]])
 
+    def test_rows_join_across_results_one_row_per_lookup(self):
+        """Câu "mấy tháng gần đây": mỗi tháng một lần tra, mỗi kết quả thành một dòng; nguồn và "Mở trang" theo kết quả đầu."""
+        months = [{"trang": "Bảng thu", "link": f"/bang-thu.html?month={month}", "du_lieu_luc": "2026-11-22T15:00:00+07:00",
+                   "thang": month, "tong_thang": {"total_vnd": total, "count": 3}}
+                  for month, total in (("2026-09", "120000000"), ("2026-10", 98000000), ("2026-11", None))]
+        screen, reply = man.build({"loai": "cot", "tieu_de": "Thu 3 tháng", "nguon": ["t1", "t2", "t3"],
+                                   "cot": [{"truong": "thang", "nhan": "Tháng"}, {"truong": "tong_thang.total_vnd", "nhan": "Đã thu"}]},
+                                  months)
+        self.assertEqual(screen["dong"], [["09/2026", 120000000], ["10/2026", 98000000], ["11/2026", None]])
+        self.assertEqual((screen["mo"], screen["nguon"], reply["so_dong"]),
+                         ("/bang-thu.html?month=2026-09", "Bảng thu · dữ liệu lúc 15:00 22/11/2026", 3))
+        self.assertTrue(v7_hoi.clean_man(screen) == screen)
+        joined, _ = man.build(TABLE | {"nguon": ["t1.khach_no_nhieu_nhat", "t2.khach_no_nhieu_nhat.0"]}, [BOARD, BOARD])
+        self.assertEqual([row[0] for row in joined["dong"]], ["KHACH AN", "KHACH BINH", "KHACH CAT", "KHACH AN"])
+        for code, nguon in (("so_nguon_sai", []), ("so_nguon_sai", ["t1"] * 13), ("so_nguon_sai", 7),
+                            ("nguon_khong_phai_danh_sach", ["t1.khach_no_nhieu_nhat", "t1.tong_no_vnd"]),
+                            ("khong_co_ket_qua", ["t1", "t4"])):
+            screen, reply = man.build(TABLE | {"nguon": nguon}, [BOARD])
+            self.assertIsNone(screen, code)
+            self.assertTrue(reply["loi"].startswith(code), (code, reply))
+
     def test_cards_point_at_single_fields(self):
         screen, reply = man.build({"loai": "the_so", "tieu_de": "Tổng nợ", "o": [
             {"cho": "t1.tong_no_vnd", "nhan": "Tổng nợ"}, {"cho": "t1.so_khach_qua_han", "nhan": "Khách quá hạn"},

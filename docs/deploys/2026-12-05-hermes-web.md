@@ -45,3 +45,11 @@
 - Tiền mỗi câu khi nhớ đệm còn: khoảng 0,025–0,046 USD (trước khi có kỹ năng khoảng 0,027 USD); câu đầu khi nhớ đệm nguội khoảng 0,067 USD. Cả bản thử (gồm hai lượt thử cách khác) khoảng 0,4 USD, tính vào hạn mức chung của bộ não.
 
 Sau merge: cài lại bản compose từ commit merge vào thư mục mới rồi đổi tên, `up -d --force-recreate`, hỏi lại "làm được gì" để thấy phần của quản lý.
+
+## Bot dựng màn (HOI-MAN-01 mục 4), cùng ngày
+
+**ĐÃ TRIỂN KHAI trên `hao` 5/12/2026:** sau khi PR #843 merge (`ecfbcb9`, `Deploy hao` xanh), Hermes vẫn chưa thấy `dung_man` vì container giữ danh sách công cụ và SOUL từ lúc khởi động. Claude gói `scripts/hermes-web` của commit merge, giải vào thư mục mới, đổi tên thư mục cũ, `up -d --force-recreate`.
+
+- Sự cố khoảng 2 phút: lần gói đầu thiếu `scripts/hermes-office` và `scripts/hermes-hao`, mà compose gắn `../hermes-office/egress_proxy.py` và `../hermes-hao/so_bridge.py`. Docker tự tạo thư mục rỗng ở chỗ file thiếu, container egress khởi động lại liên tục, Hermes không gọi được công cụ sổ. Gói lại đủ ba thư mục rồi `up -d --force-recreate`: egress chạy, Hermes nối lại công cụ. Từ nay cài lại luôn gói đủ ba thư mục.
+- Kiểm bằng login chủ sổ: câu xin danh sách 10 khách nợ nhiều nhất gọi `tong_quan` rồi `dung_man`, nhật ký có `man` loại `bang` 10 dòng, cột tiền số nguyên, có nguồn và đường mở; trang hiện ngăn màn bên phải, không lỗi trang. Mỗi câu khoảng 0,035–0,092 USD.
+- Thấy hai chỗ chưa ổn: câu gọn "khách nào đang nợ nhiều nhất?" chỉ trả chữ (kỹ năng `tong-quan-no` dặn đánh số trong chữ, lấn lời dặn dựng màn); câu "tiền thu 6 tháng gần đây" tra `bang_thu` 6 lần mà `dung_man` chỉ lấy dòng từ một kết quả. PR sau sửa cả hai (kỹ năng gọi `dung_man` cho danh sách, `nguon` ghép nhiều kết quả); sau merge cài lại Hermes như trên rồi hỏi lại hai câu đó.

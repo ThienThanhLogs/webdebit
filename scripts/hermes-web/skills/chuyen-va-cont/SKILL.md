@@ -11,7 +11,8 @@ description: Số cont của khách nào, chuyến và phiếu của khách tron
 - `tim_container`: `nguon` `so_web` nhập trên web, `cho_kiem` chờ kiểm, `so_goc` từ sổ gốc lúc chuyển sang web. `tinh_tien`
   `da_tinh` đã vào nợ (`tien_chuyen_vnd` gồm VAT), `chua_co_gia` chưa vào nợ, `cho_kiem` ngoài số dư, `so_goc` nằm trong số dư
   đầu, `khong_ro` nói chưa rõ. `con_nua` = true: nhờ gõ đủ số. Một số cont có thể có nhiều chuyến: kể từng dòng.
-- Danh sách chuyến dài: 10 dòng đầu, nói còn bao nhiêu, mời mở Sổ khách.
+- Từ 3 chuyến hay phiếu: gọi `dung_man` `loai` `bang` với `nguon` là danh sách đó (ví dụ `t1.chuyen`), chữ nói số dòng và mời
+  mở Sổ khách. `dung_man` báo lỗi thì liệt kê 10 dòng đầu, nói còn bao nhiêu.
 - `bao_cao_thang` lệch nghĩa là còn chuyến cần nhập hay cần kiểm; không tự kết luận ai sai.
 - Đa số khách tính giá từng chuyến; chỉ một số khách có bảng giá (`co_bang_gia`). `chuyen_khac_bang_gia`: chuyến lệch bảng giá.
 

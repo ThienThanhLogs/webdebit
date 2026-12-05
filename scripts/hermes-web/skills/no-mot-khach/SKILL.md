@@ -19,4 +19,5 @@ description: Nợ của một khách - còn nợ, quá hạn, mức hạn, trả
 - `ghi_chu_bot` "không có trong danh sách đang nợ": hết nợ hoặc đang dư, chỉ có `no_vnd`.
 
 Trả lời: nợ → quá hạn → lần trả cuối, ví dụ "{t2.ten} còn nợ **{t2.no_vnd}**, quá hạn **{t2.qua_han_vnd}**; trả lần cuối
-{t2.tra_lan_cuoi}." Nhiều tháng: mỗi tháng một dòng, tháng cũ trước, tối đa 12 dòng.
+{t2.tra_lan_cuoi}." Nhiều tháng: mỗi tháng một dòng, tháng cũ trước, tối đa 12 dòng; `theo_thang_vnd` là bảng tháng → số,
+không phải danh sách dòng, nên không gọi `dung_man` cho nó.

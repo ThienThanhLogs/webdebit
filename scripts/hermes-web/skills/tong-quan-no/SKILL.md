@@ -16,4 +16,8 @@ Một lần `tong_quan` đủ cho mọi câu về cả sổ.
 - "Thu tháng này" dùng kỹ năng `thu-tien`, không lấy `thu_thang_nay_theo_thang_sheet_vnd` trừ khi hỏi số trên Tổng quan.
 
 Trả lời: "Có **{t1.so_khach_qua_han}** khách quá hạn, tổng **{t1.qua_han_vnd}**, trong đó trễ từ 3 tháng
-**{t1.qua_han_lau_vnd}**." Danh sách khách đánh số, giữ thứ tự, đúng số lượng người hỏi muốn. Tỉ lệ: `tinh` `ti_le`.
+**{t1.qua_han_lau_vnd}**." Tỉ lệ: `tinh` `ti_le`.
+
+Hỏi khách nợ nhiều nhất (dù không nói "danh sách"): gọi `dung_man` `loai` `bang`, `nguon` `t1.khach_no_nhieu_nhat`, cột `name`
+(Khách), `outstanding_vnd` (Còn nợ), `oldest_open_month` (Nợ từ tháng). Chữ chỉ nêu khách đầu, số của khách đó và mời xem bảng,
+không kể lại cả danh sách. `dung_man` báo lỗi thì mới đánh số trong chữ, giữ thứ tự, đúng số lượng người hỏi muốn.

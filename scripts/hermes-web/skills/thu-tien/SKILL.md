@@ -14,3 +14,7 @@ description: Tiền thu theo tháng, ngày, khách; vì sao số thu khác nhau 
 
 Trả lời: "Tháng {t1.thang} thu **{t1.tong_thang.total_vnd}** từ {t1.tong_thang.count} phiếu." Theo ngày: tối đa 10 ngày gần
 nhất. Hứa trả: ngày hứa và đã giữ hay trễ; không có thì nói chưa ghi hứa nào.
+
+Màn: nhiều tháng (tối đa 6, mỗi tháng một lần `bang_thu` `thang`, tháng cũ trước) thì gọi `dung_man` `loai` `cot`, `nguon`
+`["t1", "t2", …]` đủ các lần tra, cột `thang` (Tháng) và `tong_thang.total_vnd` (Đã thu). Từng ngày trong tháng: `loai` `cot`,
+`nguon` `t1.theo_ngay`, cột `date` (Ngày) và `total_vnd` (Đã thu). Chữ nêu tổng, tháng (ngày) thu nhiều nhất.
