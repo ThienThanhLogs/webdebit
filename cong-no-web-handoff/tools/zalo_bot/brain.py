@@ -30,6 +30,7 @@ from . import (
     core,
     hermes,
     hermes_tools,
+    man_truoc,
     model,
     protocol,
     state,
@@ -72,6 +73,7 @@ class Service:
         self._locks: dict[str, asyncio.Lock] = {}
         self._pending: dict[str, int] = {}
         self._history: dict[str, list[tuple[float, str, str]]] = {}
+        self._previous: dict[str, man_truoc.Previous] = {}   # kênh web: kết quả và màn của câu trả lời gần nhất (sửa màn)
         self.api = WebApi(cfg.api_base)
         self.tool_check: dict | None = None
         self._tool_check_day: str | None = None

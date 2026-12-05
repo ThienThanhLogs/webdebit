@@ -36,9 +36,11 @@ class FakeAnswerer:
     def __init__(self, *answers):
         self.answers = list(answers)
         self.calls = []
+        self.previous = []
 
-    def answer(self, user, question, history=(), *, link_base=None, screens=False):
+    def answer(self, user, question, history=(), *, link_base=None, screens=False, previous=None):
         self.calls.append((user.login, question, list(history), link_base, screens))
+        self.previous.append(previous)
         return self.answers.pop(0)
 
 

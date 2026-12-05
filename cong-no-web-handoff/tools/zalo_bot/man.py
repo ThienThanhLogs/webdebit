@@ -42,6 +42,14 @@ _BLOCK = {
             "items": {"type": "object", "properties": {"truong": {"type": "string"}, "nhan": {"type": "string"}},
                       "required": ["truong", "nhan"], "additionalProperties": False}},
     "o": {"type": "array", "description": "the_so 1-4 thẻ, chong 2-6 phần, thac 3-8 dòng: mỗi ô một trường.", "items": _ITEM},
+    "loc": {"type": "object", "description": "bang, cot: chỉ giữ dòng hợp điều kiện trên một trường của dòng. phep: co (có số khác 0 "
+                                             "hay có chữ), trong (trống hay 0), duong, am (tiền, số đếm), la (tên chứa `chu`, hay "
+                                             "ngày bắt đầu bằng `chu` như \"2026-11\"). Không có phép so với số gõ tay.",
+            "properties": {"truong": {"type": "string"}, "phep": {"type": "string", "enum": ["co", "trong", "duong", "am", "la"]},
+                           "chu": {"type": "string"}}, "required": ["truong", "phep"], "additionalProperties": False},
+    "xep": {"type": "object", "description": "bang, cot: xếp dòng theo một trường, tang hay giam; ô trống luôn cuối.",
+            "properties": {"truong": {"type": "string"}, "chieu": {"type": "string", "enum": ["tang", "giam"]}},
+            "required": ["truong", "chieu"], "additionalProperties": False},
 }
 TOOL = {
     "name": NAME,
@@ -54,8 +62,9 @@ TOOL = {
         "nhãn là tên hay ngày, giá trị là tiền hay số đếm; nhãn là tháng thì vẽ cột đứng theo thời gian); the_so (1-4 thẻ, "
         "`o` mỗi thẻ một chỗ, có thể thêm `phu` và `muc`); chong (một thanh chia phần như tuổi nợ, `o` 2-6 phần cùng kiểu, "
         "theo thứ tự nhẹ tới nặng); thac (nợ tăng giảm: `o` theo thứ tự vai dau, các tang/giam, cuoi; bot kiểm đầu + tăng − "
-        "giảm = cuối); nhieu (2-4 khối trong `khoi`, xếp dọc, ví dụ thẻ số + tuổi nợ + bảng). Mỗi câu trả lời một màn; gọi "
-        "lại thì màn sau thay màn trước."),
+        "giảm = cuối); nhieu (2-4 khối trong `khoi`, xếp dọc, ví dụ thẻ số + tuổi nợ + bảng). bang, cot lọc dòng bằng `loc`, "
+        "xếp bằng `xep`. Mỗi câu trả lời một màn; gọi lại thì màn sau thay màn trước. Câu hỏi tiếp muốn sửa màn câu trước (bỏ "
+        "cột, lọc, xếp, đổi loại) thì gọi lại với tham số sửa từ màn trước."),
     "input_schema": {
         "type": "object",
         "properties": {

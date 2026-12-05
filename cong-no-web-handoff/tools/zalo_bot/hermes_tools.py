@@ -49,6 +49,7 @@ class Session:
     tools: list[str] = field(default_factory=list)
     calls: int = 0
     man: dict | None = None        # màn của `dung_man` (HOI-MAN-01 mục 4): màn sau thay màn trước
+    man_args: dict | None = None   # tham số đã dựng `man`: câu sau sửa màn từ đây (man_truoc)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -64,8 +65,9 @@ class Sessions:
         self._open: dict[str, Session] = {}
         self._lock = threading.Lock()
 
-    def open(self, ctx: tools.Context, question: str) -> str:
-        """Phiên mới cho một câu hỏi, mang login và vai trò trong `ctx`. Trả mã phiên."""
+    def open(self, ctx: tools.Context, question: str, seed: tuple[dict, ...] | list[dict] = ()) -> str:
+        """Phiên mới cho một câu hỏi, mang login và vai trò trong `ctx`. `seed`: kết quả dùng lại của câu trước (`man_truoc`),
+        giữ mã t1…tK; kết quả mới nối tiếp. Trả mã phiên."""
         now = self.clock()
         ticket = secrets.token_hex(8)
         with self._lock:
@@ -73,7 +75,7 @@ class Sessions:
                 del self._open[old]
             while len(self._open) >= MAX_OPEN:
                 del self._open[min(self._open, key=lambda key: self._open[key].expires)]
-            self._open[ticket] = Session(ctx, model.BookGate(question), now + TTL)
+            self._open[ticket] = Session(ctx, model.BookGate(question), now + TTL, results=list(seed))
         return ticket
 
     def get(self, ticket: object) -> Session | None:
@@ -100,7 +102,7 @@ class Sessions:
                 built, reply = model.run_screen(args, session.results, session.calls)
                 if built is None:
                     raise v7_office_mcp.ToolError(json.dumps(reply, ensure_ascii=False))
-                session.man = built
+                session.man, session.man_args = built, args
                 return reply
             result, error = model.run_tool(session.ctx, name, args, session.results, session.calls, session.gate)
             if error:
