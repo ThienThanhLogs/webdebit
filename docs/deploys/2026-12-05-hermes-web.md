@@ -63,3 +63,15 @@ Sau PR #847 (`51aa4a7`, `Deploy hao` xanh, job deploy có chạy): cài lại He
 - Cùng câu cho một khách tên không trùng sổ nào, có phát sinh và thu tháng 11: `tim_khach`, `so_khach_thang`, `bang_thu`, `dung_man`; màn `nhieu` gồm `thac` 4 dòng (máy kiểm đầu + tăng − giảm = cuối) và bảng phiếu thu, 14 giây, khoảng 0,066 USD.
 
 PR sau sửa lời kỹ năng: `no-mot-khach` trỏ chỗ dữ liệu theo mã kết quả (`tK`, `tS`, `tB`) thay cho `t2`/`t3` cố định, vì câu bắt đầu bằng `tong_quan` thì lệch mã; câu tình hình, vì sao nợ đổi, nợ cuối tháng luôn dựng màn; `tong-quan-no` dặn chép nguyên chuỗi chữ số vào `tinh`. Câu cuối ở trên chạy trên bản cài thử từ commit của nhánh đó, trước khi merge.
+
+## Hỏi đáp: tuổi nợ, nợ cuối tháng, so sánh hai khách (HOI-MAN-01 mục 4), 6/12/2026
+
+Hỏi bằng login chủ sổ khi Hermes web còn chạy bản cài từ `03d31c5` (trước PR #854), không sửa kỹ năng:
+
+- Tuổi nợ của một khách: `tim_khach`, `no_khach`, `dung_man`, `tinh` ba lần; màn `nhieu` 2 khối (`the_so` 2 ô, `chong` 5 phần), 24 giây, khoảng 0,12 USD.
+- Nợ cuối tháng ba tháng gần đây của một khách: `tim_khach`, `so_khach_thang` ba lần, `dung_man`; màn `cot` 3 thanh (cột tháng, cột tiền), 14 giây, khoảng 0,077 USD.
+
+Sau PR #855 (`f8f6d64`, `Deploy hao` xanh, job deploy có chạy): cài lại Hermes web từ commit merge, gói đủ ba thư mục, không gián đoạn; SOUL 15.361 ký tự, có luật `canh` và luật dùng kết quả tra của câu trước. Hỏi "so sánh" hai khách có tên không trùng sổ nào:
+
+- Câu đầu, khi Hermes chưa nhận câu (rơi về bộ não thường, `"bo": "bot"`): `tim_khach` và `no_khach` mỗi thứ hai lần, `dung_man`; màn `bang` 2 dòng 4 cột, 8 giây, khoảng 0,037 USD. Bộ não thường không có kỹ năng so sánh nên dựng bảng.
+- Hỏi lại qua Hermes: cùng bốn lần tra, `dung_man`, `tinh`; kết quả `not_sure`, 27 giây, khoảng 0,14 USD. Bộ kiểm số chặn số đầu của nhãn tuổi nợ "trễ 3–6 tháng" (số nhỏ đứng trước dấu gạch, không cạnh từ đếm), nên màn đã dựng không hiện. PR sửa bộ kiểm cho số đầu của khoảng hai số nhỏ trước từ đếm qua ([spec](../../specs/zalo-bot.md)); sau merge hỏi lại.

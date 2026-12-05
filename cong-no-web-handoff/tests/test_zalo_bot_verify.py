@@ -98,6 +98,10 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(codes("Khách A còn nợ 900."), ["unknown_number"])
         self.assertEqual(codes("Có 42 khách, tháng 10 có 7 chuyến."), [])
 
+    def test_small_range_before_a_count_word_is_a_count(self):
+        self.assertEqual(codes("Phần nợ trễ 3–6 tháng nhiều hơn, trễ 1-2 tháng ít hơn; mỗi khách 2 — 4 chuyến."), [])
+        self.assertEqual(codes("Có 3–6 còn nợ."), ["unknown_number", "unknown_number"])
+
     def test_every_bad_number_is_reported_in_text_order(self):
         _text, problems = run("Khách A nợ 999.999 đ và khách B nợ 7 triệu.")
         self.assertEqual([p.code for p in problems], ["unknown_amount", "unknown_amount"])

@@ -55,6 +55,8 @@ PERCENT = re.compile(r"\s*(%|phần trăm|phan tram)")
 COUNT_AFTER = re.compile(
     r"\s*(chuyen|khach|so|phieu|thang|ngay|tuan|nam|gio|phut|giay|lan|cont|container|xe|tai xe|nguoi|tin|nhom|muc|dong|hang|"
     r"cau|viec|booking|buoc|ky|lo|tab|tieng|cot|loai|mat hang|file|trang|thao tac|dieu chinh|khoan|cuoc|bang|ban)(?![a-z])")
+# Khoảng hai số nhỏ trước từ đếm ("trễ 3–6 tháng", "1-2 chuyến"): số đầu khoảng cũng là số đếm.
+RANGE_AFTER = re.compile(r"\s*[-–—]\s*\d{1,3}(?![\d.,])")
 COUNT_BEFORE = re.compile(r"(thang|ngay|nam|quy|tuan|lan|lan thu|ma|so|top|hang|buoc|muc|ky|thu|phien|tab|trang|nhom|lo)\s*$")
 YEARS = range(2000, 2100)
 URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
@@ -406,7 +408,8 @@ def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set
             continue
         if _list_mark(fold, item):
             continue
-        if COUNT_AFTER.match(fold, item.end) or COUNT_BEFORE.search(fold[max(item.start - 12, 0):item.start]):
+        span = RANGE_AFTER.match(fold, item.end)
+        if COUNT_AFTER.match(fold, span.end() if span else item.end) or COUNT_BEFORE.search(fold[max(item.start - 12, 0):item.start]):
             continue
         add(item.start, [Problem("unknown_number", snippet(item))])
     problems = [problem for _position, problem in sorted(found, key=lambda pair: pair[0])]
