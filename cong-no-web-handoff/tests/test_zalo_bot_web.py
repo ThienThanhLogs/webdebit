@@ -2,6 +2,7 @@
 API nhận câu hỏi, chờ có hạn và chỉ trả cho đúng login. Không cần model, mạng hay systemd thật; socket Unix chỉ chạy trên Linux."""
 
 import asyncio
+import io
 import json
 import os
 import sys
@@ -398,6 +399,18 @@ class HoiApiTests(unittest.TestCase):
             hoi = v7_hoi.Hoi(FakeBrain(answer))
             body = hoi.answer(f"ma={ask(hoi)}", LOGIN)[1]
             self.assertEqual((body["ket_qua"], body["tra_loi"]), ("loi", v7_hoi.LOST))
+
+    def test_unexpected_error_in_the_asking_thread_still_leaves_an_answer(self):
+        # Trả lời không phải object, hoặc lỗi kiểu lạ ở đường truyền: trước đây luồng hỏi chết, job.result còn None và
+        # answer() thành lỗi 500. Giờ trang nhận câu "hỏi lại", journal có một dòng chỉ ghi tên kiểu lỗi.
+        hoi = v7_hoi.Hoi(FakeBrain(lambda payload: []))
+        body = hoi.answer(f"ma={ask(hoi)}", LOGIN)[1]
+        self.assertEqual((body["xong"], body["ket_qua"], body["tra_loi"]), (True, "loi", v7_hoi.LOST))
+        hoi = v7_hoi.Hoi(FakeBrain(lambda payload: {}["thieu"]))
+        with patch("sys.stderr", io.StringIO()) as journal:
+            body = hoi.answer(f"ma={ask(hoi)}", LOGIN)[1]
+        self.assertEqual((body["xong"], body["ket_qua"], body["tra_loi"]), (True, "loi", v7_hoi.LOST))
+        self.assertEqual(journal.getvalue(), "Hỏi đáp: lượt hỏi dừng vì lỗi KeyError\n")
 
     def test_flag_only_by_the_asker_after_the_answer_and_only_once(self):
         brain_ = FakeBrain()

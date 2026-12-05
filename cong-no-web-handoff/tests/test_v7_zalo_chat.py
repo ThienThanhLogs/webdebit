@@ -2,6 +2,7 @@
 
 import hashlib
 import http.client
+import io
 import json
 import os
 import socket
@@ -244,6 +245,17 @@ class ZaloWebBundleStoreTest(unittest.TestCase):
         chat._RELOAD.clear()
         chat._RELOAD["running"] = False
         self.addCleanup(setattr, chat, "_STORE", None)
+
+    def test_reload_that_dies_releases_running_and_odd_report_reads_as_missing(self):
+        # Lập chỉ mục nền chết vì lỗi kiểu lạ: trước đây cờ `running` kẹt, get_store không mở lượt nào nữa tới khi khởi động lại.
+        chat._RELOAD["running"] = True
+        with patch.object(chat, "ChatStore", side_effect=KeyError("x")), patch("sys.stderr", io.StringIO()) as journal:
+            chat._reload(str(self.out))
+        self.assertEqual(chat._RELOAD, {"running": False, "store": None, "directory": str(self.out)})
+        self.assertEqual(journal.getvalue(), "WARNING: zalo export: lập chỉ mục dừng vì lỗi KeyError\n")
+        # export-report.json là mảng JSON: coi như không có file, không ném AttributeError ở nơi gọi .get().
+        (self.out / "export-report.json").write_text("[]", encoding="utf-8")
+        self.assertEqual(chat.load_report(self.out), {})
 
     def test_extras_reach_the_api_and_bad_values_are_dropped(self):
         plain = chat.ChatStore(self.out)   # gói dựng khi chưa có chỉ mục phụ: trường mới rỗng

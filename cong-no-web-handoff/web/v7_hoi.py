@@ -19,6 +19,7 @@ import os
 import re
 import secrets
 import socket
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -83,6 +84,8 @@ def unix_transport(path: str) -> Transport:
 
 def clean_answer(reply: dict, ma: str) -> dict:
     """Dòng trả lời của bộ não → thân cho trình duyệt. Sai khuôn thì `ValueError`: trang nhận câu "hỏi lại"."""
+    if not isinstance(reply, dict):
+        raise ValueError("answer shape")
     notes = reply.get("notes")
     link = reply.get("link")
     if (reply.get("v") != 1 or reply.get("type") != "web_answer" or reply.get("ref") != ma
@@ -173,7 +176,9 @@ class Hoi:
         try:
             reply = self.transport({"v": 1, "type": "web_ask", "ref": job.ma, "login": job.login, "text": question}, ANSWER_SECONDS)
             job.result = clean_answer(reply, job.ma)
-        except (OSError, ValueError):
+        except Exception as exc:  # noqa: BLE001  lỗi lạ cũng phải để lại kết quả: answer() đọc job.result ngay khi done bật
+            if not isinstance(exc, (OSError, ValueError)):
+                print(f"Hỏi đáp: lượt hỏi dừng vì lỗi {type(exc).__name__}", file=sys.stderr, flush=True)
             with self.lock:
                 self.status_cache.pop(job.login, None)   # lần mở trang sau hỏi lại bộ não có còn chạy không
             job.result = {"ket_qua": "loi", "tra_loi": LOST, "ghi_chu": [], "mo": None}

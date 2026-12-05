@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -102,6 +103,23 @@ class SnapshotTest(unittest.TestCase):
                 got, error = self.run_mode(mode)
                 self.assertEqual(len(got), count)
                 self.assertEqual((error.status, error.code), (503, "DB_UNAVAILABLE"))
+
+    def test_a_round_that_cannot_start_gives_its_db_slot_back(self):
+        # Trước đây chỗ DB lấy xong rồi mới mở file tạm và luồng, ngoài khối trả chỗ: hỏng ở đó là mất hẳn một chỗ.
+        # Một chỗ duy nhất: lượt hỏng mà không trả thì lượt sau chờ quá hạn (DB_BUSY) thay vì chạy được.
+        class NoThread(threading.Thread):
+            def start(self):
+                raise RuntimeError("can't start new thread")
+
+        with patch.object(v7_psql, "DB_SLOTS", threading.BoundedSemaphore(1)), patch.object(v7_psql, "DB_WAIT_SECONDS", 0.2):
+            with patch.object(v7_psql.tempfile, "TemporaryFile", side_effect=OSError(28, "No space left on device")):
+                got, error = self.run_mode("ok")
+            self.assertEqual((got, error.status, error.code), ([], 503, "DB_UNAVAILABLE"))
+            with patch.object(v7_psql.threading, "Thread", NoThread), self.assertRaises(RuntimeError):
+                self.run_mode("ok")
+            got, error = self.run_mode("ok")
+            self.assertIsNone(error)
+            self.assertEqual(len(got), 3)
 
     def test_timeout_stops_psql(self):
         started = time.monotonic()
