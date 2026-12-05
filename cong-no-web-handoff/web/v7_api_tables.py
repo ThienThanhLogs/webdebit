@@ -33,6 +33,7 @@ PAGES = {
     "/doi-xe-bang-ke.html": "doi-xe-bang-ke.html",
     "/bao-cao-thang.html": "bao-cao-thang.html",
     "/lich-su-ghi-so.html": "lich-su-ghi-so.html",   # LICH-SU-GHI-SO-01
+    "/hoi-dap.html": "hoi-dap.html",   # HOI-MAN-01: trang Hỏi đáp kiểu khung chat, mọi login
     "/may-chay.html": "may-chay.html",
     "/thong-tin-cty.html": "thong-tin-cty.html",
     "/zalo-chat.html": "zalo-chat.html",

@@ -15016,6 +15016,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     'doi-no': NO,
     'bao-cao-thang': ['Tháng này bao nhiêu chuyến theo booking, Sheet và web?', 'Tháng này web còn thiếu chuyến nào?',
       'Tháng trước bao nhiêu chuyến theo booking, Sheet và web?'],
+    // Màn chào của trang Hỏi đáp (HOI-MAN-01): bốn câu chung, mọi vai trò tra được.
+    'hoi-dap': ['Khách nào đang nợ nhiều nhất?', 'Tháng này thu được bao nhiêu tiền?', 'Bao nhiêu khách đang quá hạn?',
+      'Nợ trễ trên 3 tháng tổng bao nhiêu?'],
   };
 
   // `trang`: tên file trang không đuôi (so-khach-v7-live); `khach`: tên sổ đang mở như đầu trang ghi, rỗng nếu không có.
@@ -15033,19 +15036,18 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   else globalThis.HoiDapChu = api;
 })();
 ;
-/* Ô chat hỏi đáp (HOI-WEB-01, specs/hoi-web.md): nút "Hỏi đáp" góc phải dưới, bấm mở khung chat. Câu hỏi đi qua API
- * (POST /api/v7/hoi) tới bộ não bot hỏi đáp trên máy chủ; trang hỏi lại kết quả theo mã (GET /api/v7/hoi/tra-loi), mỗi
- * lượt máy chủ chờ tối đa 15 giây. Máy chủ báo `bat` = false (không trong danh sách hỏi, bộ não chưa chạy) thì không vẽ gì.
+/* Phần chung của Hỏi đáp (HOI-WEB-01, HOI-MAN-01): phiên hỏi và cách vẽ chữ trả lời, cho khung nổi (hoi-dap.js) và trang
+ * Hỏi đáp (hoi-dap-trang.js). Hai nơi đọc cùng một phiên trong sessionStorage của tab, nên mở trang Hỏi đáp từ khung nổi (hay
+ * quay lại trang khác) vẫn là một cuộc hỏi: lịch sử 30 dòng, câu đang tra vẫn nhận được trả lời. Đóng tab là hết.
  *
- * Chữ trả lời luôn gán bằng textContent, không HTML: hoi-dap-chu.js chỉ tách chữ thành đoạn, danh sách và số tiền in đậm
- * (HOI-WEB-01 mục 8). Nút "Mở trang" chỉ nhận trang .html của chính web.
- * Lịch sử khung, câu đang tra và cỡ khung (thường / phóng to) nằm trong sessionStorage của tab, nên chuyển trang vẫn thấy và vẫn
- * nhận được câu trả lời; đóng tab là hết. Không ghi gì lên sổ. Cần cong-no-net.js và hoi-dap-chu.js nạp trước.
+ * Câu hỏi đi qua API (POST /api/v7/hoi) tới bộ não bot hỏi đáp trên máy chủ; phiên hỏi lại kết quả theo mã
+ * (GET /api/v7/hoi/tra-loi), mỗi lượt máy chủ chờ tối đa 15 giây. "Thôi chờ" ngừng hỏi lại câu đang tra và hủy lượt đang chờ;
+ * câu về muộn bị bỏ. "Báo sai" (POST /api/v7/hoi/bao-sai) chỉ cho câu đã trả lời. "Cuộc mới" xóa lịch sử và gửi "câu mới" để bộ
+ * não xóa ngữ cảnh. Không ghi gì lên sổ.
  *
- * Nút "Báo sai" dưới câu đã trả lời (chốt 4/12/2026): POST /api/v7/hoi/bao-sai theo mã câu, bộ não ghi nhật ký để người xem lại.
- * Báo xong thành "Đã báo", không bấm lại; nút đổi tại chỗ, không vẽ lại khung, để focus và chỗ cuộn giữ nguyên.
- * "Thôi chờ" (mục 8): ngừng hỏi lại câu đang tra, hủy lượt đang chờ; câu trả lời về muộn bị bỏ, có nút Hỏi lại. */
-globalThis.HoiDap = (() => {
+ * Chữ trả lời luôn gán bằng textContent, không HTML: hoi-dap-chu.js chỉ tách chữ thành đoạn, danh sách và số tiền in đậm.
+ * Cần cong-no-net.js và hoi-dap-chu.js nạp trước. Mỗi lần phiên đổi (câu mới, câu trả lời, lỗi) thì gọi các hàm đã đăng ký `on`. */
+globalThis.HoiDapChung = (() => {
   'use strict';
   const KEY = 'hoi-dap-v1';
   const MAX_ITEMS = 30;
@@ -15053,24 +15055,16 @@ globalThis.HoiDap = (() => {
   const STALE_MS = 10 * 60 * 1000;          // máy chủ giữ câu trả lời 10 phút
   const LINK = /^\/[a-z0-9-]+\.html(\?[A-Za-z0-9_.~%&=+-]*)?$/;
   const ERRORS = new Set(['loi', 'error']);
-  // Hình cố định trong mã, không có dữ liệu: gán bằng innerHTML được.
-  const svg = path => '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
-    + `stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
-  const ICON = svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"></path>');
-  const ICON_TO = svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>');
-  const ICON_NHO = svg('<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"></path>');
-  const ICON_XUONG = svg('<path d="M12 5v14M5 12l7 7 7-7"></path>');
-  const ICON_MO = svg('<path d="M5 12h14M13 6l6 6-6 6"></path>');
   const net = globalThis.CongNoNet;
   const chu = globalThis.HoiDapChu;
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const state = load();
-  let els = null;
-  let polling = false;
-  let ticker = null;
-  let waitAbort = null;                      // lượt GET câu trả lời đang chờ: Thôi chờ hủy nó ngay
+  const listeners = new Set();
   const flagging = new Set();                // mã câu đang gửi "Báo sai"
+  let polling = false;
+  let waitAbort = null;                      // lượt GET câu trả lời đang chờ: Thôi chờ hủy nó ngay
 
+  // `open`, `big`: khung nổi mở không, phóng to không (trang Hỏi đáp không dùng). `pending`: câu đang tra { question, at, ma }.
   function load() {
     try {
       const saved = JSON.parse(sessionStorage.getItem(KEY));
@@ -15083,8 +15077,127 @@ globalThis.HoiDap = (() => {
 
   function save() {
     state.items = state.items.slice(-MAX_ITEMS);
-    try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch { /* đầy hoặc bị tắt: khung vẫn chạy trong trang này */ }
+    try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch { /* đầy hoặc bị tắt: vẫn chạy trong trang này */ }
   }
+
+  function changed() {
+    for (const listener of listeners) listener();
+  }
+
+  function fail(question, message) {
+    state.pending = null;
+    state.items.push({ k: 'a', text: message, error: true, retry: question });
+    save();
+    changed();
+  }
+
+  function giveUp() {
+    const pending = state.pending;
+    if (!pending) return;
+    state.pending = null;
+    waitAbort?.abort();
+    state.items.push({ k: 'a', text: 'Đã thôi chờ câu này. Bấm Hỏi lại để hỏi lần nữa.', thoi: true, retry: pending.question });
+    save();
+    changed();
+  }
+
+  // `again`: Hỏi lại câu vừa lỗi; câu hỏi đã có trong lịch sử nên không thêm lần nữa (nút Hỏi lại tự bỏ dòng lỗi trước khi gọi).
+  async function send(question, again = false) {
+    question = String(question ?? '').trim().slice(0, MAX_QUESTION);
+    if (!question || state.pending) return;
+    if (!again) state.items.push({ k: 'q', text: question, at: Date.now() });
+    const mine = { question, at: Date.now(), ma: null };
+    state.pending = mine;
+    save();
+    changed();
+    try {
+      const body = await net.postJson('/api/v7/hoi', { cau_hoi: question }, { what: 'câu hỏi' });
+      if (state.pending !== mine) return;   // đã bấm Thôi chờ trong lúc gửi
+      mine.ma = body.ma;
+      save();
+      poll();
+    } catch (error) {
+      if (state.pending === mine) fail(question, net.messageOf(error, 'Chưa gửi được câu hỏi. Bấm Hỏi lại.'));
+    }
+  }
+
+  async function poll() {
+    if (polling) return;
+    polling = true;
+    let misses = 0;
+    try {
+      while (state.pending?.ma) {
+        const { ma, question } = state.pending;
+        waitAbort = new AbortController();
+        try {
+          const body = await net.fetchJson(`/api/v7/hoi/tra-loi?ma=${encodeURIComponent(ma)}`, { what: 'câu trả lời', signal: waitAbort.signal });
+          if (state.pending?.ma !== ma) continue;   // đã thôi chờ (hay đã hỏi câu khác): bỏ câu về muộn
+          misses = 0;
+          if (!body.xong) { await sleep(500); continue; }   // máy chủ đã chờ tới 15 giây; khi nó trả ngay (đông người) thì nghỉ chút
+          const askedAt = state.pending.at;
+          state.pending = null;
+          const error = ERRORS.has(body.ket_qua);
+          state.items.push({ k: 'a', text: String(body.tra_loi ?? ''), notes: Array.isArray(body.ghi_chu) ? body.ghi_chu.map(String) : [],
+            link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null,
+            ma: body.ket_qua === 'answered' ? ma : null,   // chỉ câu đã trả lời mới báo sai được
+            tra: Math.max(0, Date.now() - askedAt) });   // mili giây từ lúc gửi tới lúc nhận: trang Hỏi đáp ghi "Đã tra · N giây"
+          save();
+          changed();
+        } catch (error) {
+          if (state.pending?.ma !== ma) continue;
+          if (error.status === 404) { fail(question, 'Máy chủ vừa khởi động lại nên mất câu này. Bấm Hỏi lại.'); return; }
+          misses += 1;
+          if (misses >= 3) { fail(question, net.messageOf(error, 'Chưa nhận được câu trả lời. Bấm Hỏi lại.')); return; }
+          await sleep(3000);
+        }
+      }
+    } finally {
+      polling = false;
+      waitAbort = null;
+    }
+  }
+
+  function startOver() {
+    if (state.pending) return;
+    state.items = [];
+    save();
+    changed();
+    // Bộ não xóa ngữ cảnh khi nhận "câu mới"; kết quả không cần đọc.
+    net.postJson('/api/v7/hoi', { cau_hoi: 'câu mới' }, { what: 'câu hỏi' }).catch(() => {});
+  }
+
+  // Trả câu báo lỗi để hiện dưới nút, hoặc null khi đã báo. Không gọi `changed`: nút đổi tại chỗ để focus và chỗ cuộn giữ nguyên.
+  async function flag(item) {
+    if (!item?.ma || item.flagged || flagging.has(item.ma)) return null;
+    flagging.add(item.ma);
+    try {
+      await net.postJson('/api/v7/hoi/bao-sai', { ma: item.ma }, { what: 'báo sai' });
+      item.flagged = true;
+      save();
+      return null;
+    } catch (error) {
+      return net.messageOf(error, 'Chưa báo được. Bấm Báo sai lại.');
+    } finally {
+      flagging.delete(item.ma);
+    }
+  }
+
+  // 'bat': được hỏi; 'tat': máy chủ báo login này không hỏi được (hay bộ não chưa chạy); 'loi': không đọc được trạng thái.
+  // Được hỏi thì câu đang tra còn mã thì hỏi tiếp, câu bị ngắt khi chuyển trang (chưa có mã hay quá 10 phút) thì báo Hỏi lại.
+  async function start() {
+    if (!net || !chu) return 'loi';
+    let status;
+    try { status = await net.fetchJson('/api/v7/hoi', { what: 'ô hỏi đáp' }); } catch { return 'loi'; }
+    if (status?.bat !== true) return 'tat';
+    const pending = state.pending;
+    if (pending && (!pending.ma || Date.now() - pending.at > STALE_MS)) {
+      fail(pending.question, 'Câu hỏi bị ngắt khi chuyển trang. Bấm Hỏi lại.');
+    }
+    if (state.pending?.ma) poll();
+    return 'bat';
+  }
+
+  const waitingSeconds = () => (state.pending ? Math.max(0, Math.round((Date.now() - state.pending.at) / 1000)) : 0);
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -15092,6 +15205,63 @@ globalThis.HoiDap = (() => {
     if (text !== undefined) node.textContent = text;
     return node;
   }
+
+  // Một dòng chữ đã tách: số tiền và chữ **…** in đậm; số tiền dùng chữ số cùng độ rộng.
+  function line(target, pieces) {
+    for (const piece of pieces) {
+      target.append(piece.dam ? el('strong', piece.tien ? 'hoi-dap-tien' : '', piece.chu) : document.createTextNode(piece.chu));
+    }
+    return target;
+  }
+
+  function textNode(text) {
+    const box = el('div', 'hoi-dap-chu');
+    for (const block of chu.phanTich(text)) {
+      let node;
+      if (block.loai === 'p') node = line(el('p'), block.doan);
+      else {
+        node = el(block.loai);
+        for (const item of block.muc) {
+          const li = line(el('li'), item.doan);
+          if (item.so !== undefined) li.value = item.so;
+          node.append(li);
+        }
+      }
+      if (block.cach) node.classList.add('cach');
+      box.append(node);
+    }
+    return box;
+  }
+
+  return { state, save, on: listener => listeners.add(listener), send, giveUp, startOver, flag, flagging, start, waitingSeconds,
+    el, textNode, LINK, MAX_QUESTION };
+})();
+;
+/* Khung chat nổi Hỏi đáp (HOI-WEB-01 mục 8, specs/hoi-web.md): nút "Hỏi đáp" góc phải dưới mọi trang, bấm mở khung chat. Phiên
+ * hỏi (gửi câu, chờ trả lời, Thôi chờ, Báo sai, Cuộc mới, lịch sử trong tab) ở hoi-dap-chung.js, dùng chung với trang Hỏi đáp
+ * (HOI-MAN-01): nút mở trang trên đầu khung sang trang đó, cuộc hỏi vẫn tiếp. Máy chủ báo `bat` = false (không trong danh sách
+ * hỏi, bộ não chưa chạy) thì không vẽ gì. Cỡ khung (thường / phóng to) và khung đang mở nhớ trong tab.
+ *
+ * Nút "Mở trang" dưới câu trả lời chỉ nhận trang .html của chính web. Nút "Báo sai" báo xong thành "Đã báo", không bấm lại; nút
+ * đổi tại chỗ, không vẽ lại khung, để focus và chỗ cuộn giữ nguyên. Cần cong-no-net.js, hoi-dap-chu.js, hoi-dap-chung.js nạp trước. */
+globalThis.HoiDap = (() => {
+  'use strict';
+  // Hình cố định trong mã, không có dữ liệu: gán bằng innerHTML được.
+  const svg = path => '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+    + `stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+  const ICON = svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"></path>');
+  const ICON_TO = svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>');
+  const ICON_NHO = svg('<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"></path>');
+  const ICON_XUONG = svg('<path d="M12 5v14M5 12l7 7 7-7"></path>');
+  const ICON_MO = svg('<path d="M5 12h14M13 6l6 6-6 6"></path>');
+  // Ô vuông có mũi tên ra ngoài: mở trang Hỏi đáp (HOI-MAN-01).
+  const ICON_TRANG = svg('<path d="M14 4h6v6M20 4l-8 8"></path><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"></path>');
+  const chu = globalThis.HoiDapChu;
+  const phien = globalThis.HoiDapChung;
+  const state = phien?.state;
+  const { el, textNode, LINK, MAX_QUESTION } = phien ?? {};
+  let els = null;
+  let ticker = null;
 
   function iconButton(className, icon, label) {
     const button = el('button', className);
@@ -15126,11 +15296,16 @@ globalThis.HoiDap = (() => {
     fresh.type = 'button';
     fresh.title = 'Xóa khung và ngữ cảnh, hỏi chuyện khác';
     const big = iconButton('hoi-dap-icon hoi-dap-to', ICON_TO, 'Phóng to khung');
+    const full = el('a', 'hoi-dap-icon hoi-dap-trang');
+    full.href = '/hoi-dap.html';
+    full.innerHTML = ICON_TRANG;
+    full.setAttribute('aria-label', 'Mở trang Hỏi đáp');
+    full.title = 'Mở trang Hỏi đáp (cuộc hỏi vẫn tiếp)';
     const close = el('button', 'hoi-dap-icon hoi-dap-dong', '×');
     close.type = 'button';
     close.setAttribute('aria-label', 'Đóng khung hỏi đáp');
     close.title = 'Đóng (Esc)';
-    head.append(badge, names, fresh, big, close);
+    head.append(badge, names, fresh, big, full, close);
     const body = el('div', 'hoi-dap-than');
     const log = el('div', 'hoi-dap-log');
     log.setAttribute('aria-live', 'polite');
@@ -15155,7 +15330,7 @@ globalThis.HoiDap = (() => {
     button.addEventListener('click', () => open(true));
     close.addEventListener('click', shut);
     fresh.addEventListener('click', startOver);
-    big.addEventListener('click', () => { state.big = !state.big; save(); showSize(); });
+    big.addEventListener('click', () => { state.big = !state.big; phien.save(); showSize(); });
     down.addEventListener('click', () => {
       const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
       log.scrollTo({ top: log.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
@@ -15173,7 +15348,7 @@ globalThis.HoiDap = (() => {
       if (!question || state.pending) return;
       input.value = '';
       grow();
-      send(question);
+      phien.send(question);
     });
     input.addEventListener('keydown', event => {
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
@@ -15209,7 +15384,7 @@ globalThis.HoiDap = (() => {
 
   function open(focus) {
     state.open = true;
-    save();
+    phien.save();
     els.panel.hidden = false;
     els.button.hidden = true;
     els.button.setAttribute('aria-expanded', 'true');
@@ -15219,7 +15394,7 @@ globalThis.HoiDap = (() => {
 
   function shut() {
     state.open = false;
-    save();
+    phien.save();
     els.panel.hidden = true;
     els.button.hidden = false;
     els.button.setAttribute('aria-expanded', 'false');
@@ -15246,7 +15421,7 @@ globalThis.HoiDap = (() => {
       pick.type = 'button';
       pick.append(el('span', '', sample));
       pick.insertAdjacentHTML('beforeend', ICON_MO);
-      pick.addEventListener('click', () => { send(sample); els.input.focus(); });   // nút mẫu biến mất khi vẽ lại: giữ focus trong khung
+      pick.addEventListener('click', () => { phien.send(sample); els.input.focus(); });   // nút mẫu biến mất khi vẽ lại: giữ focus trong khung
       list.append(pick);
     }
     box.append(list);
@@ -15266,33 +15441,6 @@ globalThis.HoiDap = (() => {
   function stopWaitName() {
     waitName?.disconnect();
     waitName = null;
-  }
-
-  // Một dòng chữ đã tách: số tiền và chữ **…** in đậm; số tiền dùng chữ số cùng độ rộng.
-  function line(target, pieces) {
-    for (const piece of pieces) {
-      target.append(piece.dam ? el('strong', piece.tien ? 'hoi-dap-tien' : '', piece.chu) : document.createTextNode(piece.chu));
-    }
-    return target;
-  }
-
-  function textNode(text) {
-    const box = el('div', 'hoi-dap-chu');
-    for (const block of chu.phanTich(text)) {
-      let node;
-      if (block.loai === 'p') node = line(el('p'), block.doan);
-      else {
-        node = el(block.loai);
-        for (const item of block.muc) {
-          const li = line(el('li'), item.doan);
-          if (item.so !== undefined) li.value = item.so;
-          node.append(li);
-        }
-      }
-      if (block.cach) node.classList.add('cach');
-      box.append(node);
-    }
-    return box;
   }
 
   function questionNode(item) {
@@ -15330,7 +15478,7 @@ globalThis.HoiDap = (() => {
     if (item.retry && index === state.items.length - 1 && !state.pending) {
       const again = el('button', '', 'Hỏi lại');
       again.type = 'button';
-      again.addEventListener('click', () => { state.items.pop(); send(item.retry, true); });
+      again.addEventListener('click', () => { state.items.pop(); phien.send(item.retry, true); });
       actions.append(again);
     }
     if (actions.childElementCount) box.append(actions);
@@ -15340,7 +15488,7 @@ globalThis.HoiDap = (() => {
 
   // Đang gửi hay đã báo thì nút giữ focus (aria-disabled, không disabled) nhưng bấm không gửi lại.
   function showFlag(button, item) {
-    const busy = flagging.has(item.ma);
+    const busy = phien.flagging.has(item.ma);
     button.textContent = item.flagged ? 'Đã báo' : 'Báo sai';
     if (busy) button.prepend(el('span', 'hoi-dap-quay'));
     button.title = item.flagged ? 'Đã báo câu này sai, sẽ có người xem lại' : 'Báo câu trả lời này sai để người xem lại';
@@ -15353,20 +15501,11 @@ globalThis.HoiDap = (() => {
     button.type = 'button';
     showFlag(button, item);
     button.addEventListener('click', async () => {
-      if (item.flagged || flagging.has(item.ma)) return;
-      flagging.add(item.ma);
+      if (item.flagged || phien.flagging.has(item.ma)) return;
       flagError.hidden = true;
+      const sent = phien.flag(item);   // đánh dấu đang gửi ngay, trước lượt chờ đầu tiên
       showFlag(button, item);
-      let problem = null;
-      try {
-        await net.postJson('/api/v7/hoi/bao-sai', { ma: item.ma }, { what: 'báo sai' });
-        item.flagged = true;
-        save();
-      } catch (error) {
-        problem = net.messageOf(error, 'Chưa báo được. Bấm Báo sai lại.');
-      } finally {
-        flagging.delete(item.ma);
-      }
+      const problem = await sent;
       if (!button.isConnected) { render(); return; }   // khung vừa vẽ lại (có câu trả lời mới): vẽ lại theo trạng thái mới
       showFlag(button, item);
       flagError.textContent = problem ?? '';
@@ -15375,10 +15514,7 @@ globalThis.HoiDap = (() => {
     return button;
   }
 
-  function waitingText() {
-    const seconds = Math.max(0, Math.round((Date.now() - state.pending.at) / 1000));
-    return `Đang tra… ${seconds} giây`;
-  }
+  const waitingText = () => `Đang tra… ${phien.waitingSeconds()} giây`;
 
   function waitingNode() {
     const wait = el('div', 'hoi-dap-dap hoi-dap-cho');
@@ -15389,7 +15525,7 @@ globalThis.HoiDap = (() => {
     const stop = el('button', 'hoi-dap-thoi', 'Thôi chờ');
     stop.type = 'button';
     stop.title = 'Ngừng chờ câu này; hỏi lại sau được';
-    stop.addEventListener('click', giveUp);
+    stop.addEventListener('click', () => { phien.giveUp(); els.input.focus(); });
     wait.append(dots, text, stop);
     ticker = setInterval(() => { if (state.pending) text.textContent = waitingText(); }, 1000);
     return wait;
@@ -15408,101 +15544,20 @@ globalThis.HoiDap = (() => {
     syncButtons();
   }
 
-  function fail(question, message) {
-    state.pending = null;
-    state.items.push({ k: 'a', text: message, error: true, retry: question });
-    save();
-    render();
-  }
-
-  function giveUp() {
-    const pending = state.pending;
-    if (!pending) return;
-    state.pending = null;
-    waitAbort?.abort();
-    state.items.push({ k: 'a', text: 'Đã thôi chờ câu này. Bấm Hỏi lại để hỏi lần nữa.', thoi: true, retry: pending.question });
-    save();
-    render();
-    els.input.focus();
-  }
-
-  async function send(question, again = false) {
-    question = question.trim().slice(0, MAX_QUESTION);
-    if (!question || state.pending) return;
-    if (!again) state.items.push({ k: 'q', text: question, at: Date.now() });
-    const mine = { question, at: Date.now(), ma: null };
-    state.pending = mine;
-    save();
-    render();
-    try {
-      const body = await net.postJson('/api/v7/hoi', { cau_hoi: question }, { what: 'câu hỏi' });
-      if (state.pending !== mine) return;   // đã bấm Thôi chờ trong lúc gửi
-      mine.ma = body.ma;
-      save();
-      poll();
-    } catch (error) {
-      if (state.pending === mine) fail(question, net.messageOf(error, 'Chưa gửi được câu hỏi. Bấm Hỏi lại.'));
-    }
-  }
-
-  async function poll() {
-    if (polling) return;
-    polling = true;
-    let misses = 0;
-    try {
-      while (state.pending?.ma) {
-        const { ma, question } = state.pending;
-        waitAbort = new AbortController();
-        try {
-          const body = await net.fetchJson(`/api/v7/hoi/tra-loi?ma=${encodeURIComponent(ma)}`, { what: 'câu trả lời', signal: waitAbort.signal });
-          if (state.pending?.ma !== ma) continue;   // đã thôi chờ (hay đã hỏi câu khác): bỏ câu về muộn
-          misses = 0;
-          if (!body.xong) { await sleep(500); continue; }   // máy chủ đã chờ tới 15 giây; khi nó trả ngay (đông người) thì nghỉ chút
-          state.pending = null;
-          const error = ERRORS.has(body.ket_qua);
-          state.items.push({ k: 'a', text: String(body.tra_loi ?? ''), notes: Array.isArray(body.ghi_chu) ? body.ghi_chu.map(String) : [],
-            link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null,
-            ma: body.ket_qua === 'answered' ? ma : null });   // chỉ câu đã trả lời mới báo sai được
-          save();
-          render();
-        } catch (error) {
-          if (state.pending?.ma !== ma) continue;
-          if (error.status === 404) { fail(question, 'Máy chủ vừa khởi động lại nên mất câu này. Bấm Hỏi lại.'); return; }
-          misses += 1;
-          if (misses >= 3) { fail(question, net.messageOf(error, 'Chưa nhận được câu trả lời. Bấm Hỏi lại.')); return; }
-          await sleep(3000);
-        }
-      }
-    } finally {
-      polling = false;
-      waitAbort = null;
-    }
-  }
-
   function startOver() {
     if (state.pending) return;
-    state.items = [];
-    save();
-    render();
+    phien.startOver();
     els.input.focus();
-    // Bộ não xóa ngữ cảnh khi nhận "câu mới"; kết quả không cần đọc.
-    net.postJson('/api/v7/hoi', { cau_hoi: 'câu mới' }, { what: 'câu hỏi' }).catch(() => {});
   }
 
   async function start() {
-    if (!net || !chu || !document.body) return;
-    let status;
-    try { status = await net.fetchJson('/api/v7/hoi', { what: 'ô hỏi đáp' }); } catch { return; }
-    if (status?.bat !== true) return;
+    if (!phien || !chu || !document.body) return;
+    if (await phien.start() !== 'bat') return;
     mount();
-    const pending = state.pending;
-    if (pending && (!pending.ma || Date.now() - pending.at > STALE_MS)) {
-      fail(pending.question, 'Câu hỏi bị ngắt khi chuyển trang. Bấm Hỏi lại.');
-    }
+    phien.on(render);
     if (state.open) open(false);
-    if (state.pending?.ma) poll();
   }
 
   start();
-  return { send };
+  return { send: question => phien?.send(question) };
 })();

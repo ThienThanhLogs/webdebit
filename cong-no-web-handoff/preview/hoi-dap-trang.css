@@ -1,0 +1,127 @@
+/* Trang Hỏi đáp (HOI-MAN-01): kiểu khung chat AI nền sáng, theo bản người dùng chốt 5/12/2026 ("Chốt chat sáng"). Lúc trống là
+   màn chào giữa trang (câu hỏi lớn, ô gõ bo tròn, gợi ý dạng viên thuốc); hỏi rồi thành cột chat giữa rộng tối đa 760px: câu hỏi
+   là bong bóng xám bên phải, câu trả lời là chữ thẳng trên nền trắng, không khung. Menu trái xanh của web giữ nguyên (đổi menu
+   là việc chốt riêng). Màu xám trung tính khai biến cục bộ ở .hdt; còn lại lấy từ cong-no-theme.css. */
+html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
+.hdt{
+  --hdt-bubble:#f0f0f0;--hdt-hover:#f3f3f3;--hdt-tile:#f3f3f3;--hdt-compose:#e3e3e3;--hdt-compose-focus:#a3a3a3;
+  --hdt-send:#0d0d0d;--hdt-send-idle:#e3e3e3;--hdt-send-idle-ink:#8f8f8f;--hdt-shadow:0 1px 2px #0000000a,0 6px 20px #0000000d;
+  --hdt-col:760px;
+  box-sizing:border-box;display:flex;flex-direction:column;height:100vh;height:100dvh;margin-left:76px;color:var(--ink)
+}
+.hdt *,.hdt *::before,.hdt *::after{box-sizing:inherit}
+.hdt [hidden]{display:none !important}
+.hdt button{font:inherit;cursor:pointer}
+.hdt :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hdt svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hdt-an{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Màn chào: câu hỏi, ô gõ, gợi ý nằm giữa khung; dòng "chỉ đọc" ở đáy. */
+.hdt-home{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin}
+.hdt-home-giua{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:720px;margin:0 auto;padding:24px 20px 8px}
+.hdt-home h1{margin:0 0 22px;text-align:center;font-size:28px;font-weight:600;letter-spacing:-.01em;line-height:1.25}
+.hdt-goi-y{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
+.hdt-goi-y button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid var(--hdt-compose);border-radius:999px;
+  background:var(--surface);color:var(--ink-2);font-size:14px;text-align:left}
+.hdt-goi-y button:hover{background:var(--hdt-hover);color:var(--ink)}
+.hdt-goi-y button:disabled{opacity:.5;cursor:default}
+.hdt-goi-y svg{color:var(--ink-3)}
+.hdt-trang-thai{margin:14px 0 0;text-align:center;color:var(--ink-2)}
+.hdt-trang-thai button{margin-left:8px;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-weight:600}
+.hdt-chan{margin:0;padding:0 20px 12px;text-align:center;color:var(--ink-3);font-size:13px}
+
+/* Ô gõ: một khối bo tròn, ô chữ trên, hàng nhỏ dưới (Chỉ xem sổ · mẹo phím · nút gửi tròn). Dùng chung cho màn chào và cột chat. */
+.hdt-go{border:1px solid var(--hdt-compose);border-radius:calc(var(--radius) * 2.2);background:var(--surface);box-shadow:var(--hdt-shadow)}
+.hdt-go:focus-within{border-color:var(--hdt-compose-focus)}
+.hdt-go textarea{display:block;width:100%;min-height:46px;max-height:180px;padding:12px 18px 2px;border:0;outline:none;background:transparent;
+  font:inherit;font-size:16px;line-height:1.5;color:var(--ink);resize:none;overflow-y:auto}
+.hdt-go textarea:focus-visible{outline:none}
+.hdt-go textarea::placeholder{color:var(--ink-3)}
+.hdt-go textarea:disabled{cursor:default}
+.hdt-go-duoi{display:flex;align-items:center;gap:8px;padding:6px 8px 8px 12px}
+.hdt-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border:1px solid var(--hdt-compose);border-radius:999px;
+  color:var(--ink-3);font-size:13px;white-space:nowrap}
+.hdt-chip svg{width:13px;height:13px}
+.hdt-go-meo{flex:1;min-width:0;color:var(--ink-3);font-size:13px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdt-gui{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;
+  background:var(--hdt-send);color:#fff}
+.hdt-gui svg{width:18px;height:18px;stroke-width:2.4}
+.hdt .hdt-gui:disabled{background:var(--hdt-send-idle);color:var(--hdt-send-idle-ink);cursor:default}
+
+/* Cột chat: thanh đầu mảnh, vùng cuộn, ô gõ dưới cùng; mọi thứ canh giữa trong cột 760px. */
+.hdt-chat{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.hdt-dau{flex:none;display:flex;align-items:center;gap:4px;height:56px;padding:0 12px 0 20px}
+.hdt-dau h1{flex:1;min-width:0;margin:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdt-ghost{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:0;border-radius:var(--radius);background:transparent;
+  color:var(--ink-2);font-size:14px;white-space:nowrap}
+.hdt-ghost:hover:not(:disabled){background:var(--hdt-hover);color:var(--ink)}
+.hdt-ghost:disabled{color:var(--ink-3);cursor:default}
+.hdt-cuon{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
+.hdt-log{display:flex;flex-direction:column;gap:20px;width:100%;max-width:var(--hdt-col);margin:0 auto;padding:4px 20px 20px}
+.hdt-chat-duoi{flex:none;width:100%;max-width:var(--hdt-col);margin:0 auto;padding:0 20px 14px}
+.hdt-xuong{position:absolute;left:50%;bottom:132px;translate:-50% 0;display:grid;place-items:center;width:36px;height:36px;padding:0;
+  border:1px solid var(--hdt-compose);border-radius:50%;background:var(--surface);color:var(--ink-2);box-shadow:var(--hdt-shadow)}
+.hdt-xuong:hover{color:var(--ink)}
+
+/* Câu hỏi: bong bóng xám bên phải; giờ hỏi dưới, chữ nhỏ. */
+.hdt-hoi-dong{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:3px;max-width:82%}
+.hdt-hoi{padding:9px 16px;border-radius:calc(var(--radius) * 2);background:var(--hdt-bubble);white-space:pre-wrap;overflow-wrap:anywhere}
+.hdt-gio{color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums}
+
+/* Đang tra: ô biểu tượng nhỏ, chữ có vệt sáng chạy qua, số giây, Thôi chờ. Giảm chuyển động thì chữ đứng yên. */
+.hdt-cho{display:flex;align-items:center;gap:10px;min-height:36px;color:var(--ink-3);font-size:14px}
+.hdt-buoc{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:calc(var(--radius) * .6);background:var(--hdt-tile);color:var(--ink-3)}
+.hdt-buoc svg{width:14px;height:14px}
+.hdt-sang{background:linear-gradient(90deg,var(--ink-3) 0%,var(--ink-3) 38%,var(--ink) 50%,var(--ink-3) 62%,var(--ink-3) 100%);background-size:250% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:hdt-sang 1.8s linear infinite;font-variant-numeric:tabular-nums}
+@keyframes hdt-sang{from{background-position:100% 0}to{background-position:0 0}}
+.hdt-cho .hdt-ghost{margin-left:auto;height:32px;font-size:14px}
+
+/* Câu trả lời: chữ thẳng trên nền trắng. Dòng "Đã tra sổ · N giây" nhỏ ở đầu; dòng nguồn xám; hàng việc (Mở trang, Báo sai). */
+.hdt-dap{display:flex;flex-direction:column;gap:8px;animation:hdt-vao .24s ease-out}
+@keyframes hdt-vao{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.hdt-da-tra{display:inline-flex;align-items:center;gap:6px;color:var(--ink-3);font-size:13px}
+.hdt-da-tra svg{width:15px;height:15px;color:var(--credit)}
+.hdt .hoi-dap-chu{font-size:16px;line-height:1.6;overflow-wrap:anywhere}
+.hdt .hoi-dap-chu>*{margin:6px 0 0}
+.hdt .hoi-dap-chu>:first-child{margin-top:0}
+.hdt .hoi-dap-chu>.cach{margin-top:14px}
+.hdt .hoi-dap-chu ol,.hdt .hoi-dap-chu ul{padding-left:26px}
+.hdt .hoi-dap-chu li+li{margin-top:4px}
+.hdt .hoi-dap-chu li::marker{color:var(--ink-3);font-variant-numeric:tabular-nums}
+.hdt .hoi-dap-chu strong{font-weight:700}
+.hdt .hoi-dap-tien{font-variant-numeric:tabular-nums;white-space:nowrap}
+.hdt-ghi{margin:2px 0 0;padding:0;list-style:none;color:var(--ink-3);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.hdt-ghi li+li{margin-top:2px}
+.hdt-viec{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-left:-8px}
+.hdt-viec a{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-right:4px;margin-left:8px;padding:0 14px;border:1px solid var(--hdt-compose);
+  border-radius:999px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;text-decoration:none}
+.hdt-viec a:hover{background:var(--hdt-hover)}
+.hdt-viec .hdt-ghost[aria-disabled="true"]{color:var(--ink-3);cursor:default;background:transparent}
+.hdt-bao-loi{margin:0;color:var(--critical);font-size:13px}
+.hdt-quay{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--ink-2);border-radius:50%;animation:hdt-quay 1s linear infinite}
+@keyframes hdt-quay{to{transform:rotate(360deg)}}
+.hdt-dap.loi .hoi-dap-chu{color:var(--critical)}
+.hdt-dap.thoi .hoi-dap-chu{color:var(--ink-2);font-size:15px}
+.hdt-dap.hien .hdt-ghi,.hdt-dap.hien .hdt-viec{opacity:0}
+.hdt-dap .hdt-ghi,.hdt-dap .hdt-viec{transition:opacity .2s ease-out}
+@media (prefers-reduced-motion:reduce){
+  .hdt-sang{animation:none;background:none;color:var(--ink-3)}
+  .hdt-dap,.hdt-quay{animation:none}
+  .hdt-dap .hdt-ghi,.hdt-dap .hdt-viec{transition:none}
+}
+
+@media (max-width:760px){
+  /* Nút ☰ của menu nằm trên nền trắng của trang này (trang khác có thanh đầu): đổi màu cho thấy được. */
+  .hdt-body .app-nav:not(.menu-open)>button{color:var(--ink-2)}
+  .hdt{margin-left:0}
+  .hdt-home-giua{padding:64px 14px 8px}
+  .hdt-home h1{font-size:22px}
+  .hdt-dau{padding-left:64px}
+  .hdt-log{padding:4px 14px 16px}
+  .hdt-chat-duoi{padding:0 10px 10px}
+  .hdt-go-meo{display:none}
+  .hdt-go-duoi{justify-content:space-between}
+  .hdt-hoi-dong{max-width:90%}
+}
+@media print{.hdt-go,.hdt-xuong,.hdt-dau .hdt-ghost{display:none}.hdt{height:auto;margin-left:0}}

@@ -4,6 +4,8 @@ Trạng thái: **ĐÃ CHỐT hướng làm** 4/12/2026 ([`HOI-WEB-01`](../docs/d
 
 Từ 5/12/2026 bộ não có bộ trả lời thứ hai, Hermes web, cho login trong mục `hermes_web` ([`hermes-web.md`](hermes-web.md)); trang, API và socket dưới đây không đổi.
 
+Từ 5/12/2026 có thêm trang Hỏi đáp `/hoi-dap.html` kiểu khung chat AI nền sáng ([`HOI-MAN-01`](../docs/decisions/hoi-man-01.md)), mục [Trang Hỏi đáp](#trang-hỏi-đáp-hoi-man-01) dưới đây; API và socket không đổi.
+
 ## Người dùng và luồng
 
 - **Ai:** từ 4/12/2026 mọi người được vào web ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md) mục 6; trước đó chỉ chủ sổ), mở web trên PC (1280×560 thấy được) hoặc điện thoại. Người vai trò người dùng hỏi được những gì trang của họ có; câu cần trang quản lý thì bot báo không có quyền.
@@ -63,6 +65,19 @@ bộ não → API  {"v":1,"type":"web_flagged","ref":"<mã>","ok":true|false}
 - Kênh web tra với `link_base` rỗng, nên `link` là đường trong web (`/so-khach-v7-live.html?…`). Bộ não tách dòng `Mở:` khỏi chữ; các dòng chân khác thành `notes`.
 - Thư mục socket chưa có (chưa cài theo runbook) thì bộ não chạy như cũ, không mở kênh web.
 
+## Trang Hỏi đáp (HOI-MAN-01)
+
+Kiểu nhìn **ĐÃ CHỐT** 5/12/2026 ("Chốt chat sáng"); cách làm dưới đây là ĐỀ XUẤT của Claude.
+
+- **Ai, vào từ đâu:** mọi login web được vào (`/hoi-dap.html` thuộc trang người dùng, QUYEN-01). Không có mục menu vì bảy mục đã chạm đáy khung 560px; vào bằng nút mở trang (ô vuông có mũi tên) trên đầu khung nổi, hoặc gõ địa chỉ.
+- **Màn chào** (chưa có câu nào trong tab): câu "Hôm nay bạn muốn xem gì trong sổ?" 28px, ô gõ bo tròn (chữ 16px, hàng dưới: "Chỉ xem sổ", mẹo phím, nút gửi tròn đen), bốn câu gợi ý dạng viên thuốc (`HoiDapChu.goiY('hoi-dap')`), dòng chân "Bot chỉ đọc sổ…". Cả khối nằm giữa khung 1280×560, không thanh cuộn trang.
+- **Cột chat** (có câu hỏi hoặc câu đang tra): thanh đầu 56px (tên "Hỏi đáp", nút Cuộc mới), vùng cuộn, ô gõ dưới đáy; mọi thứ canh giữa trong cột 760px. Câu hỏi: bong bóng xám bên phải, giờ hỏi dưới. Đang tra: ô biểu tượng kính lúp, "Đang tra sổ… N giây" có vệt sáng chạy, nút Thôi chờ. Câu trả lời: "Đã tra sổ · N giây" (từ lúc gửi tới lúc nhận, đo ở trình duyệt), chữ 16px tách đoạn và danh sách như khung nổi, số tiền in đậm chữ số cùng độ rộng, dòng nguồn xám 13px, hàng việc: "Mở trang" (viên thuốc), "Báo sai" (nút nhẹ, cờ), "Hỏi lại" khi lỗi.
+- **Chữ hiện dần:** câu trả lời vừa về (không phải câu lỗi hay câu thôi chờ, không phải câu đã có khi mở trang) hiện dần trong khoảng 45 khung hình; dòng nguồn và nút hiện khi chữ đủ. Chữ đã về đủ từ trước, chỉ là cách hiện. `prefers-reduced-motion` thì hiện ngay.
+- **Cùng cuộc hỏi với khung nổi:** `hoi-dap-chung.js` giữ phiên (khóa `hoi-dap-v1` trong `sessionStorage`, 30 dòng, câu đang tra, Báo sai, Thôi chờ, Cuộc mới) cho cả `hoi-dap.js` (khung nổi) và `hoi-dap-trang.js` (trang). Hỏi ở khung nổi rồi mở trang: câu đang tra vẫn được trả lời trên trang, không gửi lại.
+- **Không được hỏi:** `bat` = false thì màn chào ghi "Ô hỏi đáp chưa bật cho tài khoản này.", không gợi ý, ô gõ khóa. Không đọc được trạng thái thì ghi "Chưa nối được máy hỏi đáp…" kèm nút Thử lại.
+- **Điện thoại (≤760px):** menu thu về nút ☰ góc trái (màu chữ đậm vì trang nền trắng), câu chào 22px dưới nút, thanh đầu chừa 64px, ẩn mẹo phím.
+- **Giai đoạn 2 (chưa làm), bot dựng màn:** câu trả lời kèm một màn ở ngăn phải (bảng, thẻ số, cột), cột chat thu còn 400px. Model chọn loại màn, danh sách `tN.<đường>` và cột trong kết quả công cụ; bộ não dựng màn từ kết quả công cụ (số không qua tay model), gửi kèm `web_answer`; API kiểm khuôn rồi trả trường `man`; trang vẽ bằng `textContent`. Ghim màn CÒN MỞ.
+
 ## Hành vi và bất biến
 
 - Chỉ đọc: kênh web không thêm công cụ, không thêm đường ghi. Câu hỏi không bao giờ ghi tiền.
@@ -80,6 +95,7 @@ bộ não → API  {"v":1,"type":"web_flagged","ref":"<mã>","ok":true|false}
 - [ ] Browser: không `bat` thì không có nút; mở/đóng bằng chuột và phím (Esc, focus trả về nút); câu mẫu; đang tra rồi trả lời có ghi chú và nút Mở trang; link lạ không thành nút; chữ có thẻ HTML hiện nguyên chữ; mất mạng có Thử lại; chuyển trang giữ lịch sử và câu đang tra; màn hẹp chiếm cả màn.
 - [x] Báo sai (4/12/2026): unit Python cho dòng `web_flag`, bộ não ghi nhật ký và đếm, API chỉ đúng login đã nhận câu `answered`, bấm lại không gửi lần hai, bộ não lỗi thì bấm lại được; browser: lỗi hiện dòng đỏ và bấm lại, báo xong thành "Đã báo" giữ focus, câu "chưa chắc" không có nút, chuyển trang vẫn nhớ đã báo.
 - [x] Khung làm đẹp (4/12/2026, HOI-WEB-01 mục 8): unit Node `test-hoi-dap-chu.js` (tách đoạn, danh sách, số tiền, gợi ý, giờ); browser: danh sách và số tiền in đậm, giờ hỏi, Phóng to nhớ khi chuyển trang, Thôi chờ bỏ câu về muộn rồi Hỏi lại, nút ↓ về câu mới nhất, gợi ý theo trang và chờ tên khách thật.
+- [x] Trang Hỏi đáp (5/12/2026, HOI-MAN-01): browser `test-hoi-dap-trang-browser.js`: màn chào lọt 1280×560 với bốn gợi ý; gửi câu thành cột chat, đang tra có số giây, trả lời có Đã tra sổ, số tiền in đậm, nguồn, Mở trang, Báo sai; chữ hiện dần rồi đủ; chữ có thẻ HTML hiện nguyên chữ, link ngoài không thành nút; không được hỏi và lỗi trạng thái có Thử lại; Thôi chờ, Hỏi lại, Cuộc mới; hỏi ở khung nổi rồi mở trang vẫn nhận câu trả lời; 390px không tràn.
 - [ ] `npm run check` xanh; ảnh Trước/Sau bằng dữ liệu giả cho thẻ việc.
 - [ ] Trên `hao` (bật 4/12/2026; Claude đã thử một câu bằng trình duyệt headless): người dùng tự hỏi vài câu và xác nhận.
 
