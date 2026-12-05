@@ -108,7 +108,8 @@ class HermesAnswerer:
         self.http = http
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
-               link_base: str | None = None) -> model.Answer:
+               link_base: str | None = None, screens: bool = False) -> model.Answer:
+        """`screens`: kênh có ngăn vẽ màn (trang Hỏi đáp). Hermes web luôn có công cụ `dung_man`; không có cờ thì bỏ màn."""
         started = self.clock()
         asker = dataclasses.replace(user, role=tools.web_role(self.api, user, started))
         base = self.link_base if link_base is None else link_base
@@ -119,13 +120,15 @@ class HermesAnswerer:
             return out
         ticket = self.sessions.open(ctx, question)
         try:
-            return self._run(ticket, question, history, started, out, asker.role)
+            result = self._run(ticket, question, history, started, out, asker.role)
+            result.man = result.man if screens else None   # màn chỉ đi kèm kênh có ngăn vẽ (trang Hỏi đáp)
+            return result
         except HermesDown:
             if self.fallback is None or out.steps > 1:
                 out.text, out.outcome, out.problems = model.FAILED, "error", ["hermes_down"]
                 return out
             self.sessions.close(ticket)
-            return self.fallback.answer(user, question, history, link_base=link_base)
+            return self.fallback.answer(user, question, history, link_base=link_base, screens=screens)
         finally:
             held = self.sessions.close(ticket)
             if held is not None:
@@ -172,6 +175,7 @@ class HermesAnswerer:
                 tail = model.footer(results, draft) if not problems else ""
                 out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text
                 out.footer, out.problems = tail, problems
+                out.man = held.man if held is not None else None
                 return out
             out.problems = problems
             if retried or not session_id:

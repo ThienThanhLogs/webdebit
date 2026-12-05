@@ -208,3 +208,109 @@ test('Trang Hỏi đáp: điện thoại 390px không tràn ngang, nút menu kh�
   const head = await page.locator('#hdt-ten').boundingBox();
   assert.ok(head.x >= menu.x + menu.width, 'tên thanh đầu không nằm dưới nút menu');
 }, { viewport: { width: 390, height: 700 } }));
+
+// HOI-MAN-01 mục 4: màn bot dựng ở ngăn phải. Khuôn như tools/zalo_bot/man.py trả; dữ liệu giả.
+const TABLE = { loai: 'bang', tieu_de: 'Khách nợ nhiều nhất', cot: [{ nhan: 'Khách', kieu: 'chu' }, { nhan: 'Còn nợ', kieu: 'tien' }, { nhan: 'Trả gần nhất', kieu: 'ngay' }],
+  dong: [['KHACH TAM', 8000000, '05/11/2026'], ['KHACH BAY', 12500000, null], ['KHACH CHIN', null, '20/10/2026']], con: 2,
+  nguon: 'Tổng quan · dữ liệu lúc 15:00 05/12/2026', mo: '/tong-quan-v7-live.html' };
+const BARS = { loai: 'cot', tieu_de: 'Thu theo tháng', cot: [{ nhan: 'Tháng', kieu: 'ngay' }, { nhan: 'Đã thu', kieu: 'tien' }],
+  dong: [['10/2026', 40000000], ['11/2026', 20000000], ['12/2026', -5000000]], con: 0, nguon: null, mo: null };
+const CARDS = { loai: 'the_so', tieu_de: 'Nợ KHACH BAY', o: [{ nhan: 'Còn nợ', kieu: 'tien', gia_tri: 12500000 }, { nhan: 'Quá hạn', kieu: 'tien', gia_tri: null }],
+  nguon: null, mo: null };
+const withScreen = man => () => ({ ...ANSWER, man });
+
+test('Trang Hỏi đáp: câu có màn bảng thì ngăn phải tự mở, chat thu 400px, ô gõ giữ focus; bảng xếp được, trống là —, còn N dòng', () => withPage({ answer: withScreen(TABLE) }, async page => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'Ai nợ nhiều nhất?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#hdt-man:not([hidden])');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'hdt-cau');
+  assert.equal(await page.locator('#hdt-man-ten').textContent(), 'Khách nợ nhiều nhất');
+  assert.equal(await page.locator('#hdt-man-phu').textContent(), 'Bảng · 5 dòng');
+  assert.equal(await page.locator('#hdt-man-mo').getAttribute('href'), '/tong-quan-v7-live.html');
+  assert.equal(await page.locator('#hdt-man-nguon').textContent(), TABLE.nguon);
+  const chat = await page.locator('#hdt-chat').boundingBox(), panel = await page.locator('#hdt-man').boundingBox();
+  assert.ok(Math.abs(chat.width - 400) <= 1 && panel.x >= chat.x + chat.width - 1, JSON.stringify({ chat, panel }));
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  const rows = () => page.locator('.hdm-bang tbody tr').evaluateAll(lines => lines.map(line => [...line.cells].map(cell => cell.textContent)));
+  assert.deepEqual(await rows(), [['KHACH TAM', '8.000.000 đ', '05/11/2026'], ['KHACH BAY', '12.500.000 đ', '—'], ['KHACH CHIN', '—', '20/10/2026']]);
+  assert.match(await page.locator('.hdm-con').textContent(), /^Còn 2 dòng nữa/);
+  await page.click('.hdm-bang th:nth-child(2) button');
+  assert.equal(await page.locator('.hdm-bang th:nth-child(2)').getAttribute('aria-sort'), 'descending');
+  assert.deepEqual((await rows()).map(row => row[0]), ['KHACH BAY', 'KHACH TAM', 'KHACH CHIN']);   // số lớn trước, trống cuối
+  await page.click('.hdm-bang th:nth-child(2) button');
+  assert.deepEqual((await rows()).map(row => row[0]), ['KHACH TAM', 'KHACH BAY', 'KHACH CHIN']);   // đảo chiều, trống vẫn cuối
+  await page.click('.hdm-bang th:nth-child(3) button');
+  assert.deepEqual((await rows()).map(row => row[2]), ['20/10/2026', '05/11/2026', '—']);
+  const card = page.locator('.hdt-the-man');
+  assert.deepEqual([await card.getAttribute('aria-expanded'), await card.locator('.hdt-the-man-mo').textContent()], ['true', 'Đang mở']);
+  await page.click('#hdt-man-dong');
+  assert.equal(await page.locator('#hdt-man').isHidden(), true);
+  assert.deepEqual([await card.getAttribute('aria-expanded'), await card.locator('.hdt-the-man-mo').textContent()], ['false', 'Mở']);
+  assert.ok(Math.abs((await page.locator('#hdt-chat').boundingBox()).width - 1189) <= 1, 'đóng ngăn thì chat rộng lại');
+  await card.click();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'hdt-man-ten');   // bấm mở thì focus vào màn
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#hdt-man').isHidden(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'hdt-cau');
+}));
+
+test('Trang Hỏi đáp: màn cột ngang và thẻ số; màn sai khuôn thì chỉ có chữ; Cuộc mới đóng ngăn', () => withPage({}, async (page, state) => {
+  const answers = [withScreen(BARS), withScreen(CARDS), withScreen({ loai: 'html', tieu_de: '<b>x</b>' }), withScreen({ ...TABLE, dong: [['KHACH TAM', '8.000.000 đ', null]] })];
+  state.answer = () => answers[state.posts.length - 1]();
+  await ready(page);
+  const ask = async (question, count) => {
+    await page.fill('#hdt-cau', question);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(n => document.querySelectorAll('.hdt-dap').length === n, count);
+  };
+  await ask('Thu theo tháng?', 1);
+  assert.equal(await page.locator('#hdt-man-phu').textContent(), 'Biểu đồ cột · 3 thanh');
+  assert.deepEqual(await page.locator('.hdm-gia').allTextContents(), ['40.000.000 đ', '20.000.000 đ', '−5.000.000 đ']);
+  const widths = await page.locator('.hdm-thanh').evaluateAll(bars => bars.map(bar => bar.style.width));
+  assert.deepEqual(widths, ['100%', '50%', '12.5%']);
+  assert.equal(await page.locator('.hdm-cot li.am').count(), 1);
+  await ask('KHACH BAY nợ bao nhiêu?', 2);
+  assert.equal(await page.locator('#hdt-man-ten').textContent(), 'Nợ KHACH BAY');   // màn câu mới thay màn cũ
+  assert.deepEqual(await page.locator('.hdm-o-so').allTextContents(), ['12.500.000 đ', '—']);
+  assert.equal(await page.locator('#hdt-man-mo').isHidden(), true);
+  assert.equal(await page.locator('#hdt-man-nguon').isHidden(), true);
+  assert.deepEqual(await page.locator('.hdt-the-man').evaluateAll(cards => cards.map(card => card.getAttribute('aria-expanded'))), ['false', 'true']);
+  await ask('câu ba', 3);
+  await ask('câu bốn', 4);
+  assert.equal(await page.locator('.hdt-the-man').count(), 2);   // hai màn sai khuôn: không thẻ, không vẽ
+  assert.equal(await page.locator('#hdt-man-ten').textContent(), 'Nợ KHACH BAY');
+  await page.click('#hdt-moi');
+  await page.waitForSelector('#hdt-home:not([hidden])');
+  assert.equal(await page.locator('#hdt-man').isHidden(), true);
+}));
+
+test('Trang Hỏi đáp: khung nổi có nút Xem bảng ở câu mới nhất có màn, bấm thì trang mở sẵn màn', () => withPage({ answer: withScreen(TABLE) }, async page => {
+  await page.waitForSelector('.hoi-dap-nut');
+  await page.click('.hoi-dap-nut');
+  await page.fill('#hoi-dap-khung textarea', 'Ai nợ nhiều nhất?');
+  await page.keyboard.press('Enter');
+  const view = page.locator('.hoi-dap-viec a', { hasText: 'Xem bảng' });
+  await view.waitFor();
+  assert.equal(await view.getAttribute('href'), '/hoi-dap.html#man');
+  await view.click();
+  await page.waitForSelector('#hdt-man:not([hidden])');
+  assert.equal(await page.locator('#hdt-man-ten').textContent(), 'Khách nợ nhiều nhất');
+  assert.equal(await page.evaluate(() => location.hash), '');
+}, { start: '/thu.html' }));
+
+test('Trang Hỏi đáp: điện thoại thì màn không tự mở; bấm thẻ thì màn phủ cả trang, đóng thì về chat', () => withPage({ answer: withScreen(TABLE) }, async page => {
+  await ready(page);
+  await page.locator('#hdt-goi-y button').first().click();
+  await page.waitForSelector('.hdt-the-man');
+  assert.equal(await page.locator('#hdt-man').isHidden(), true);
+  await page.click('.hdt-the-man');
+  const panel = await page.locator('#hdt-man').boundingBox();
+  assert.deepEqual([panel.x, panel.y, panel.width, panel.height], [0, 0, 390, 700]);
+  assert.equal(await page.locator('#hdt-man-dong').evaluate(node => document.elementFromPoint(...(r => [r.x + 5, r.y + 5])(node.getBoundingClientRect())) === node
+    || node.contains(document.elementFromPoint(node.getBoundingClientRect().x + 5, node.getBoundingClientRect().y + 5))), true);   // nút đóng không bị menu đè
+  assert.equal((await noOverflow(page)).x, 0);
+  await page.click('#hdt-man-dong');
+  assert.equal(await page.locator('#hdt-man').isHidden(), true);
+  assert.equal(await page.locator('.hdt-dap').isVisible(), true);
+}, { viewport: { width: 390, height: 700 } }));

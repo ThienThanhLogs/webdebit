@@ -102,7 +102,8 @@ globalThis.HoiDapChung = (() => {
           state.items.push({ k: 'a', text: String(body.tra_loi ?? ''), notes: Array.isArray(body.ghi_chu) ? body.ghi_chu.map(String) : [],
             link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null,
             ma: body.ket_qua === 'answered' ? ma : null,   // chỉ câu đã trả lời mới báo sai được
-            tra: Math.max(0, Date.now() - askedAt) });   // mili giây từ lúc gửi tới lúc nhận: trang Hỏi đáp ghi "Đã tra · N giây"
+            tra: Math.max(0, Date.now() - askedAt),   // mili giây từ lúc gửi tới lúc nhận: trang Hỏi đáp ghi "Đã tra · N giây"
+            man: !error && body.man && typeof body.man === 'object' ? body.man : null });   // màn bot dựng (HOI-MAN-01 mục 4), trang vẽ
           save();
           changed();
         } catch (error) {

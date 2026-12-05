@@ -30,14 +30,14 @@ def wire(**payload) -> bytes:
 
 
 class FakeAnswerer:
-    """Thay `model.Answerer`: trả `Answer` định sẵn, ghi lại câu hỏi, ngữ cảnh và link_base nhận được."""
+    """Thay `model.Answerer`: trả `Answer` định sẵn, ghi lại câu hỏi, ngữ cảnh, link_base và cờ màn nhận được."""
 
     def __init__(self, *answers):
         self.answers = list(answers)
         self.calls = []
 
-    def answer(self, user, question, history=(), *, link_base=None):
-        self.calls.append((user.login, question, list(history), link_base))
+    def answer(self, user, question, history=(), *, link_base=None, screens=False):
+        self.calls.append((user.login, question, list(history), link_base, screens))
         return self.answers.pop(0)
 
 

@@ -8,6 +8,7 @@
   'use strict';
   const phien = globalThis.HoiDapChung;
   const chu = globalThis.HoiDapChu;
+  const screens = globalThis.HoiDapMan;   // vẽ màn bot dựng (hoi-dap-man.js); thiếu thì câu trả lời chỉ có chữ
   const $ = id => document.getElementById(id);
   const root = $('hoi-dap-trang');
   if (!phien || !chu || !root) return;
@@ -20,15 +21,22 @@
     xong: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>'),
     mo: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
     co: svg('<path d="M5 21V4h11l-1.5 4L16 12H5"/>'),
+    bang: svg('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>'),
+    cot: svg('<path d="M5 6h9M5 12h14M5 18h6"/>'),
+    the_so: svg('<rect x="3.5" y="6" width="7.5" height="12" rx="1.5"/><rect x="13" y="6" width="7.5" height="12" rx="1.5"/>'),
   };
   const els = { home: $('hdt-home'), chat: $('hdt-chat'), homeSlot: $('hdt-cho-o-home'), chatSlot: $('hdt-cho-o-chat'), status: $('hdt-trang-thai'),
     picks: $('hdt-goi-y'), log: $('hdt-log'), scroller: $('hdt-cuon'), down: $('hdt-xuong'), fresh: $('hdt-moi'), form: $('hdt-go'),
-    input: $('hdt-cau'), submit: $('hdt-gui') };
+    input: $('hdt-cau'), submit: $('hdt-gui'), panel: $('hdt-man'), panelIcon: $('hdt-man-o'), panelTitle: $('hdt-man-ten'),
+    panelSub: $('hdt-man-phu'), panelOpen: $('hdt-man-mo'), panelClose: $('hdt-man-dong'), panelBody: $('hdt-man-than'),
+    panelSource: $('hdt-man-nguon') };
+  let shown = null;                 // câu trả lời có màn đang mở ở ngăn phải
   let mode = 'cho';                 // 'cho' đang hỏi máy chủ; 'bat' được hỏi; 'tat' không được hỏi; 'loi' không đọc được trạng thái
   let ticker = null;
   let lastAnswer = state.items.findLast(item => item.k === 'a') ?? null;   // câu trả lời mới hơn câu này thì hiện dần
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const narrow = () => matchMedia('(max-width: 760px)').matches;
 
   function grow() {
     els.input.style.height = 'auto';
@@ -99,6 +107,56 @@
     return button;
   }
 
+  // Màn bot dựng (HOI-MAN-01 mục 4): thẻ dưới câu trả lời mở/đóng ngăn phải; ngăn chỉ mở một màn một lúc.
+  function syncCards() {
+    for (const card of els.log.querySelectorAll('.hdt-the-man')) {
+      const on = state.items[Number(card.dataset.i)] === shown;
+      card.setAttribute('aria-expanded', String(on));
+      card.querySelector('.hdt-the-man-mo').textContent = on ? 'Đang mở' : 'Mở';
+    }
+  }
+
+  function closePanel() {
+    if (!shown) return;
+    shown = null;
+    els.panel.hidden = true;
+    delete root.dataset.man;
+    syncCards();
+  }
+
+  function openPanel(item, byUser) {
+    const screen = item.man;
+    shown = item;
+    els.panelIcon.innerHTML = ICON[screen.loai] ?? ICON.bang;
+    els.panelTitle.textContent = screen.tieu_de;
+    els.panelSub.textContent = screens.ten(screen);
+    const link = typeof screen.mo === 'string' && LINK.test(screen.mo);
+    els.panelOpen.hidden = !link;
+    if (link) els.panelOpen.href = screen.mo;
+    els.panelSource.textContent = typeof screen.nguon === 'string' ? screen.nguon : '';
+    els.panelSource.hidden = !els.panelSource.textContent;
+    els.panelBody.replaceChildren(screens.ve(screen));
+    els.panelBody.scrollTop = 0;
+    els.panel.hidden = false;
+    root.dataset.man = 'mo';
+    syncCards();
+    if (byUser) els.panelTitle.focus({ preventScroll: true });
+  }
+
+  function screenCard(item, index) {
+    const card = el('button', 'hdt-the-man');
+    card.type = 'button';
+    card.dataset.i = String(index);
+    card.setAttribute('aria-controls', 'hdt-man');
+    const icon = el('span', 'hdt-the-man-o');
+    icon.innerHTML = ICON[item.man.loai] ?? ICON.bang;
+    const words = el('span', 'hdt-the-man-chu');
+    words.append(el('strong', '', item.man.tieu_de), el('span', '', screens.ten(item.man)));
+    card.append(icon, words, el('span', 'hdt-the-man-mo'));
+    card.addEventListener('click', () => { if (shown === item) closePanel(); else openPanel(item, true); });
+    return card;
+  }
+
   function answerNode(item, index) {
     const box = el('div', `hdt-dap${item.error ? ' loi' : ''}${item.thoi ? ' thoi' : ''}`);
     if (Number.isFinite(item.tra) && !item.error) {
@@ -108,6 +166,7 @@
       box.append(done);
     }
     box.append(textNode(item.text));
+    if (screens?.ok(item.man)) box.append(screenCard(item, index));
     if (item.notes?.length) {
       const notes = el('ul', 'hdt-ghi');
       for (const note of item.notes) notes.append(el('li', '', note));
@@ -196,18 +255,22 @@
     root.dataset.cheDo = chatting ? 'chat' : mode;
     els.input.placeholder = chatting ? 'Hỏi tiếp…' : 'Hỏi về sổ, ví dụ: khách nào đang nợ nhiều nhất?';
     clearInterval(ticker);
+    if (!chatting || !state.items.includes(shown)) closePanel();   // Cuộc mới, hay câu đã ra khỏi lịch sử
     if (chatting) {
       els.log.replaceChildren();
       let fresh = null;
       state.items.forEach((item, index) => {
         const node = item.k === 'q' ? questionNode(item) : answerNode(item, index);
-        if (item.k === 'a' && index === state.items.length - 1 && item !== lastAnswer && !item.error && !item.thoi) fresh = node;
+        if (item.k === 'a' && index === state.items.length - 1 && item !== lastAnswer && !item.error && !item.thoi) fresh = { item, node };
         els.log.append(node);
       });
       if (state.pending) els.log.append(waitingNode());
       lastAnswer = state.items.findLast(item => item.k === 'a') ?? null;
+      // Câu mới có màn: mở ngay, không lấy focus khỏi ô gõ. Màn hẹp thì ngăn phủ cả trang, nên chờ người dùng bấm thẻ.
+      if (fresh && screens?.ok(fresh.item.man) && !narrow()) openPanel(fresh.item, false);
+      syncCards();
       els.scroller.scrollTop = els.scroller.scrollHeight;
-      if (fresh) reveal(fresh);
+      if (fresh) reveal(fresh.node);
       syncDown();
     }
     syncButtons();
@@ -234,6 +297,12 @@
     else if (mode === 'loi') showStatus('Chưa nối được máy hỏi đáp. Bấm Thử lại sau ít phút.', true);
     render();
     if (mode === 'bat') els.input.focus();
+    // Nút "Xem màn" của khung nổi mở trang với #man: mở màn của câu trả lời gần nhất có màn.
+    if (location.hash === '#man') {
+      history.replaceState(null, '', location.pathname + location.search);
+      const last = state.items.findLast(item => item.k === 'a' && screens?.ok(item.man));
+      if (mode === 'bat' && last) openPanel(last, false);
+    }
   }
 
   els.form.addEventListener('submit', event => {
@@ -257,6 +326,10 @@
   els.down.addEventListener('click', () => {
     els.scroller.scrollTo({ top: els.scroller.scrollHeight, behavior: reduced() ? 'auto' : 'smooth' });
     els.input.focus();
+  });
+  els.panelClose.addEventListener('click', () => { closePanel(); els.input.focus(); });
+  els.panel.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); closePanel(); els.input.focus(); }
   });
   phien.on(render);
   picks();

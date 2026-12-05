@@ -32,7 +32,7 @@ prompt_caching:
   cache_ttl: 1h
 # Chỉ công cụ sổ của bộ não (máy chủ MCP `so`), không lệnh máy, file, web, trình duyệt, trí nhớ, kỹ năng hay giao việc con.
 toolsets: [mcp-so]
-# Hai mươi công cụ sổ đưa thẳng cho model (có nhớ đệm), không qua bước "tìm công cụ" tốn thêm một lượt gọi model mỗi câu.
+# Các công cụ sổ (cả `tinh` và `dung_man` của trang Hỏi đáp) đưa thẳng cho model (có nhớ đệm), không qua bước "tìm công cụ" tốn thêm một lượt gọi model mỗi câu.
 tools:
   tool_search:
     enabled: "off"

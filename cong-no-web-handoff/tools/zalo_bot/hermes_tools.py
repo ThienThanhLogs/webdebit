@@ -28,7 +28,7 @@ from typing import Any
 
 import v7_office_mcp
 
-from . import model, tools
+from . import man, model, tools
 
 SERVER = {"name": "webdebit-so-web", "version": "1"}
 TICKET = re.compile(r"^[0-9a-f]{16}$")
@@ -48,6 +48,7 @@ class Session:
     results: list[dict] = field(default_factory=list)
     tools: list[str] = field(default_factory=list)
     calls: int = 0
+    man: dict | None = None        # màn của `dung_man` (HOI-MAN-01 mục 4): màn sau thay màn trước
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -95,6 +96,12 @@ class Sessions:
         with session.lock:
             session.calls += 1
             session.tools.append(name)
+            if name == man.NAME:
+                built, reply = model.run_screen(args, session.results, session.calls)
+                if built is None:
+                    raise v7_office_mcp.ToolError(json.dumps(reply, ensure_ascii=False))
+                session.man = built
+                return reply
             result, error = model.run_tool(session.ctx, name, args, session.results, session.calls, session.gate)
             if error:
                 raise v7_office_mcp.ToolError(json.dumps(result, ensure_ascii=False))
@@ -103,9 +110,9 @@ class Sessions:
             return {"ma": f"t{len(session.results)}", **result}
 
     def table(self) -> v7_office_mcp.Table:
-        """Mọi công cụ của bot và `tinh`. Công cụ quản lý vẫn liệt kê vì một Hermes phục vụ mọi người; người vai trò user gọi thì
-        `tools.run` trả `khong_co_cong_cu_nay`."""
-        definitions = [tool.schema() for tool in tools.TOOLS] + [model.CALC_TOOL]
+        """Mọi công cụ của bot, `tinh` và `dung_man` (Hermes web chỉ trả lời trên web). Công cụ quản lý vẫn liệt kê vì một Hermes
+        phục vụ mọi người; người vai trò user gọi thì `tools.run` trả `khong_co_cong_cu_nay`."""
+        definitions = [tool.schema() for tool in tools.TOOLS] + [model.CALC_TOOL, man.TOOL]
 
         def make(name: str) -> Callable[[dict[str, Any]], Any]:
             return lambda args: self.call(name, args)

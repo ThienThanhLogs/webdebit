@@ -4,7 +4,7 @@ Trạng thái: **ĐÃ CHỐT hướng làm** 4/12/2026 ([`HOI-WEB-01`](../docs/d
 
 Từ 5/12/2026 bộ não có bộ trả lời thứ hai, Hermes web, cho login trong mục `hermes_web` ([`hermes-web.md`](hermes-web.md)); trang, API và socket dưới đây không đổi.
 
-Từ 5/12/2026 có thêm trang Hỏi đáp `/hoi-dap.html` kiểu khung chat AI nền sáng ([`HOI-MAN-01`](../docs/decisions/hoi-man-01.md)), mục [Trang Hỏi đáp](#trang-hỏi-đáp-hoi-man-01) dưới đây; API và socket không đổi.
+Từ 5/12/2026 có thêm trang Hỏi đáp `/hoi-dap.html` kiểu khung chat AI nền sáng ([`HOI-MAN-01`](../docs/decisions/hoi-man-01.md)), mục [Trang Hỏi đáp](#trang-hỏi-đáp-hoi-man-01) dưới đây. Cùng ngày bot dựng được màn ở ngăn phải trang đó: dòng `web_answer` và kết quả `tra-loi` có thêm trường `man` (mục [Màn bot dựng](#màn-bot-dựng-hoi-man-01-mục-4)).
 
 ## Người dùng và luồng
 
@@ -38,7 +38,7 @@ Trên mọi trang V7 (năm trang làm sổ và các trang quản trị), ngườ
 | --- | --- |
 | `GET /api/v7/hoi` | `{"bat": true\|false}`: login này có được hỏi không. API giữ kết quả 60 giây mỗi login; không nối được bộ não là `false`. |
 | `POST /api/v7/hoi` `{"cau_hoi": "…"}` | `{"ma": "<16 ký tự hex>"}` ngay, bộ não tra ở luồng nền. Lỗi: 400 `HOI_SAI` (thân sai, câu trống hay quá 1000 ký tự), 429 `HOI_DANG_TRA` (đã 3 câu đang chờ), 503 `HOI_QUA_TAI` (quá 20 câu chờ trên cả máy). |
-| `GET /api/v7/hoi/tra-loi?ma=…` | Chờ tối đa 15 giây: `{"xong": false}` hoặc `{"xong": true, "ket_qua": "answered\|not_sure\|…", "tra_loi": "…", "ghi_chu": ["…"], "mo": "/trang.html?…"\|null}`. Mã lạ, của login khác hay quá 10 phút: 404 `HOI_KHONG_CO`. Đã trả `xong` thì mã bị bỏ. |
+| `GET /api/v7/hoi/tra-loi?ma=…` | Chờ tối đa 15 giây: `{"xong": false}` hoặc `{"xong": true, "ket_qua": "answered\|not_sure\|…", "tra_loi": "…", "ghi_chu": ["…"], "mo": "/trang.html?…"\|null}`, câu `answered` có thể thêm `"man": {…}` ([Màn bot dựng](#màn-bot-dựng-hoi-man-01-mục-4)). Mã lạ, của login khác hay quá 10 phút: 404 `HOI_KHONG_CO`. Đã trả `xong` thì mã bị bỏ. |
 | `POST /api/v7/hoi/bao-sai` `{"ma": "…"}` | `{"da_bao": true}`. Chỉ mã của câu `answered` mà chính login này đã nhận, trong một ngày (API giữ tối đa 500 mã trong RAM; khởi động lại là mất). Lỗi: 400 `HOI_SAI` (thân sai), 404 `HOI_KHONG_CO` (mã lạ, của login khác, câu chưa trả lời hay không phải `answered`, quá hạn), 503 `HOI_BAO_SAI_LOI` (bộ não không nhận; bấm lại được). Đã báo rồi thì trả `da_bao` ngay, không gửi bộ não lần hai. |
 
 Hai POST không bỏ dấu đọc, không đánh thức hộp ngoại lệ hay luồng tính sẵn (như presence): câu hỏi không ghi gì vào sổ.
@@ -51,7 +51,7 @@ Socket Unix `/run/v7-zalo-web/web.sock`, mỗi yêu cầu một kết nối, m�
 API → bộ não  {"v":1,"type":"web_ping","login":"<login>"}
 bộ não → API  {"v":1,"type":"web_pong","bat":true}
 API → bộ não  {"v":1,"type":"web_ask","ref":"<mã>","login":"<login>","text":"…"}
-bộ não → API  {"v":1,"type":"web_answer","ref":"<mã>","outcome":"answered","text":"…","notes":["…"],"link":"/…"|null}
+bộ não → API  {"v":1,"type":"web_answer","ref":"<mã>","outcome":"answered","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]}
 API → bộ não  {"v":1,"type":"web_flag","ref":"<mã>","login":"<login>"}
 bộ não → API  {"v":1,"type":"web_flagged","ref":"<mã>","ok":true|false}
 ```
@@ -76,11 +76,21 @@ Kiểu nhìn **ĐÃ CHỐT** 5/12/2026 ("Chốt chat sáng"); cách làm dưới
 - **Cùng cuộc hỏi với khung nổi:** `hoi-dap-chung.js` giữ phiên (khóa `hoi-dap-v1` trong `sessionStorage`, 30 dòng, câu đang tra, Báo sai, Thôi chờ, Cuộc mới) cho cả `hoi-dap.js` (khung nổi) và `hoi-dap-trang.js` (trang). Hỏi ở khung nổi rồi mở trang: câu đang tra vẫn được trả lời trên trang, không gửi lại.
 - **Không được hỏi:** `bat` = false thì màn chào ghi "Ô hỏi đáp chưa bật cho tài khoản này.", không gợi ý, ô gõ khóa. Không đọc được trạng thái thì ghi "Chưa nối được máy hỏi đáp…" kèm nút Thử lại.
 - **Điện thoại (≤760px):** menu thu về nút ☰ góc trái (màu chữ đậm vì trang nền trắng), câu chào 22px dưới nút, thanh đầu chừa 64px, ẩn mẹo phím.
-- **Giai đoạn 2 (chưa làm), bot dựng màn:** câu trả lời kèm một màn ở ngăn phải (bảng, thẻ số, cột), cột chat thu còn 400px. Model chọn loại màn, danh sách `tN.<đường>` và cột trong kết quả công cụ; bộ não dựng màn từ kết quả công cụ (số không qua tay model), gửi kèm `web_answer`; API kiểm khuôn rồi trả trường `man`; trang vẽ bằng `textContent`. Ghim màn CÒN MỞ.
+- **Màn bot dựng:** mục dưới. Ghim màn CÒN MỞ.
+
+### Màn bot dựng (HOI-MAN-01 mục 4)
+
+Làm 5/12/2026, cách làm là ĐỀ XUẤT của Claude theo hướng người dùng chọn ("Kiểu B", bản thử "Chốt chat sáng").
+
+- **Công cụ `dung_man`** (`tools/zalo_bot/man.py`): chỉ kênh web có (`Answerer.answer(..., screens=True)`; Hermes web luôn có vì chỉ trả lời trên web). Model gọi sau các công cụ sổ, chọn loại màn và chỗ dữ liệu trong kết quả của chính câu hỏi đó: `bang` (bảng 1–6 cột từ danh sách `tN.<đường>`, tối đa 50 dòng), `cot` (cột ngang, đúng 2 cột: nhãn là tên hay ngày, giá trị là tiền hay số đếm, tối đa 12 thanh), `the_so` (1–4 thẻ, mỗi thẻ một trường `tN.<đường>`). Chỉ trường bộ kiểm số điền được lên màn (`verify.field_kind`: tiền `_vnd`, tên, ngày, số đếm). Giá trị bộ não chép thẳng từ kết quả công cụ, model không gõ số. Tham số sai thì trả lỗi ngắn cho model sửa hay bỏ màn. Mỗi lần gọi tính vào trần 8 lần công cụ; gọi lại thì màn sau thay màn trước. Kết quả `dung_man` không thành `tN`.
+- **Khuôn màn** (không HTML): `{"loai":"bang"|"cot","tieu_de","cot":[{"nhan","kieu"}],"dong":[[ô,…]],"con":<số dòng không lên màn>,"nguon","mo"}` hoặc `{"loai":"the_so","tieu_de","o":[{"nhan","kieu","gia_tri"}],"nguon","mo"}`. `kieu` là `chu`, `tien`, `so`, `ngay`; ô là chuỗi (chu, ngay), số nguyên (tien, so) hay `null` (trống, không phải 0). `nguon` là dòng trang và giờ dữ liệu của kết quả màn trỏ tới; `mo` là đường trong web hay `null`.
+- **Bộ não → API:** `man` chỉ đi kèm câu `answered`. API (`v7_hoi.clean_man`) kiểm lại đủ khóa, kiểu, trần dòng, cột, độ dài chữ; sai khuôn thì bỏ màn, chữ trả lời vẫn về. `mo` lạ thành `null`. Trần một dòng trả lời lên 256 KB.
+- **Trang Hỏi đáp:** câu trả lời có màn có thẻ dưới chữ (biểu tượng loại màn, tên, "Bảng · 22 dòng", Mở / Đang mở). Câu vừa về có màn thì ngăn phải tự mở, cột chat thu còn 400px, ô gõ giữ con trỏ; câu sau có màn thì thay màn trước. Đầu ngăn: tên màn, dòng phụ, nút "Mở trang" (khi có `mo`), nút đóng (Esc cũng đóng, con trỏ về ô gõ). Chân ngăn: dòng nguồn. Bảng: đầu cột dính khi cuộn, bấm đầu cột để xếp (số giảm dần trước, chữ A→Z trước, bấm lại đảo; ô trống luôn cuối), tiền viết đủ số đồng như trong câu trả lời, trống hiện "—", bot cắt bớt thì có dòng "Còn N dòng nữa không lên màn". Cột ngang: nhãn, thanh, số; số âm màu có. Thẻ số: nhãn nhỏ, số 22px. Cuộc mới đóng ngăn. Điện thoại: ngăn không tự mở, bấm thẻ thì ngăn phủ cả trang. Vẽ ở `hoi-dap-man.js`, `hoi-dap-man.css`; màn lưu cùng câu trả lời trong `sessionStorage`.
+- **Khung nổi** không vẽ màn: câu trả lời mới nhất có màn có nút "Xem bảng" (hay "Xem biểu đồ", "Xem thẻ số") mở `/hoi-dap.html#man`, trang mở sẵn màn đó.
 
 ## Hành vi và bất biến
 
-- Chỉ đọc: kênh web không thêm công cụ, không thêm đường ghi. Câu hỏi không bao giờ ghi tiền.
+- Chỉ đọc: kênh web chỉ thêm `dung_man`, công cụ này không đọc gì mới, chỉ sắp lại kết quả công cụ đã có; không thêm đường ghi. Câu hỏi không bao giờ ghi tiền.
 - Mọi số trong câu trả lời đi qua bộ kiểm số của ZALO-BOT-01 Phần 4.
 - Danh tính do API đặt từ login đã giải; trình duyệt không gửi login.
 - Trang hiện câu trả lời bằng `textContent`, không HTML. `hoi-dap-chu.js` chỉ tách chữ: dòng "1. …" thành danh sách đánh số (giữ số bot viết), dòng "- …" thành gạch đầu dòng, số tiền (chữ số nhóm nghìn bằng dấu chấm, theo sau là đ) và chữ bọc `**…**` in đậm (HOI-WEB-01 mục 8). `mo` chỉ nhận đường bắt đầu bằng `/`, không `//`, tới một trang `.html` của web; khác thì không có nút.
@@ -96,6 +106,7 @@ Kiểu nhìn **ĐÃ CHỐT** 5/12/2026 ("Chốt chat sáng"); cách làm dưới
 - [x] Báo sai (4/12/2026): unit Python cho dòng `web_flag`, bộ não ghi nhật ký và đếm, API chỉ đúng login đã nhận câu `answered`, bấm lại không gửi lần hai, bộ não lỗi thì bấm lại được; browser: lỗi hiện dòng đỏ và bấm lại, báo xong thành "Đã báo" giữ focus, câu "chưa chắc" không có nút, chuyển trang vẫn nhớ đã báo.
 - [x] Khung làm đẹp (4/12/2026, HOI-WEB-01 mục 8): unit Node `test-hoi-dap-chu.js` (tách đoạn, danh sách, số tiền, gợi ý, giờ); browser: danh sách và số tiền in đậm, giờ hỏi, Phóng to nhớ khi chuyển trang, Thôi chờ bỏ câu về muộn rồi Hỏi lại, nút ↓ về câu mới nhất, gợi ý theo trang và chờ tên khách thật.
 - [x] Trang Hỏi đáp (5/12/2026, HOI-MAN-01): browser `test-hoi-dap-trang-browser.js`: màn chào lọt 1280×560 với bốn gợi ý; gửi câu thành cột chat, đang tra có số giây, trả lời có Đã tra sổ, số tiền in đậm, nguồn, Mở trang, Báo sai; chữ hiện dần rồi đủ; chữ có thẻ HTML hiện nguyên chữ, link ngoài không thành nút; không được hỏi và lỗi trạng thái có Thử lại; Thôi chờ, Hỏi lại, Cuộc mới; hỏi ở khung nổi rồi mở trang vẫn nhận câu trả lời; 390px không tràn.
+- [x] Màn bot dựng (5/12/2026, HOI-MAN-01 mục 4): unit Python `test_zalo_bot_man.py` (dựng bảng, cột, thẻ từ kết quả, trống là null, cắt dòng có đếm, link ngoài web bỏ, tham số sai trả lỗi cho model; vòng bot chỉ kèm màn ở câu `answered` trên web; phiên Hermes giữ màn; kênh web gửi `man`, API giữ màn đúng khuôn và bỏ màn sai khuôn mà giữ chữ, khứ hồi API); browser `test-hoi-dap-trang-browser.js`: ngăn tự mở, chat 400px, ô gõ giữ con trỏ, xếp cột, trống là —, còn N dòng, đóng/mở bằng thẻ và Esc, cột ngang và thẻ số, màn sai khuôn không vẽ, Cuộc mới đóng ngăn, nút Xem bảng ở khung nổi, điện thoại phủ cả trang.
 - [ ] `npm run check` xanh; ảnh Trước/Sau bằng dữ liệu giả cho thẻ việc.
 - [ ] Trên `hao` (bật 4/12/2026; Claude đã thử một câu bằng trình duyệt headless): người dùng tự hỏi vài câu và xác nhận.
 
