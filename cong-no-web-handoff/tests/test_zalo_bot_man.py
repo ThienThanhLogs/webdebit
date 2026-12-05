@@ -96,7 +96,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(screen["o"], [{"nhan": "Tổng nợ", "kieu": "tien", "gia_tri": 1023800000},
                                        {"nhan": "Khách quá hạn", "kieu": "so", "gia_tri": 2},
                                        {"nhan": "Nợ nhiều nhất", "kieu": "chu", "gia_tri": "KHACH AN"}])
-        self.assertEqual((reply["so_the"], screen["mo"]), (3, "/dashboard-v7.html"))
+        self.assertEqual((reply["so_o"], screen["mo"]), (3, "/dashboard-v7.html"))
         self.assertTrue(v7_hoi.clean_man(screen) == screen)
 
     def test_wrong_arguments_are_sent_back_with_a_short_reason(self):
@@ -111,7 +111,7 @@ class BuildTests(unittest.TestCase):
                              "cot": [{"truong": "outstanding_vnd", "nhan": "a"}, {"truong": "ten", "nhan": "b"}]},
             "nhan_trong": TABLE | {"cot": [{"truong": "ten", "nhan": " "}]},
             "loai_sai": TABLE | {"loai": "bieu_do_tron"},
-            "so_the_sai": {"loai": "the_so", "tieu_de": "x", "o": []},
+            "so_o_sai": {"loai": "the_so", "tieu_de": "x", "o": []},
             "cho_khong_phai_mot_so": {"loai": "the_so", "tieu_de": "x", "o": [{"cho": "t1.khach_no_nhieu_nhat", "nhan": "a"}]},
         }
         for code, args in cases.items():
@@ -144,7 +144,7 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(out.tools, ["no_khach", "dung_man"])
         self.assertIn("dung_man", [tool["name"] for tool in client.requests[0]["tools"]])
         reply = json.loads(client.requests[2]["messages"][-1]["content"][0]["content"])
-        self.assertEqual((reply["da_dung"], reply["so_the"]), (True, 2))
+        self.assertEqual((reply["da_dung"], reply["so_o"]), (True, 2))
         self.assertNotIn("ma", reply)   # màn không thành kết quả tN: chỗ trống của model vẫn đếm như cũ
 
         zalo = FakeClient(final("Chưa tra được."))

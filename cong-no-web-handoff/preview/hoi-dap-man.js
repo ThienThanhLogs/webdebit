@@ -1,15 +1,20 @@
 /* Màn của bot trên trang Hỏi đáp (HOI-MAN-01 mục 4, specs/hoi-web.md): vẽ màn bộ não gửi kèm câu trả lời ở ngăn bên phải.
- * Ba loại, khuôn ở tools/zalo_bot/man.py, API kiểm lại ở web/v7_hoi.py clean_man:
+ * Khuôn ở tools/zalo_bot/man_khoi.py, API kiểm lại ở web/v7_hoi_man.py clean_man:
  *   bang   — bảng, bấm đầu cột để xếp (số xếp giảm dần trước, chữ xếp A→Z trước; bấm lại thì đảo).
- *   cot    — biểu đồ cột ngang: cột 1 là nhãn (tên, tháng), cột 2 là tiền hay số đếm.
- *   the_so — 1-4 thẻ số.
+ *   cot    — biểu đồ cột: cột 1 là nhãn, cột 2 là tiền hay số đếm; nhãn là tháng, ngày thì cột đứng theo thời gian.
+ *   the_so — 1-4 thẻ số, có thể có dòng phụ ("36,1% tổng nợ · 9 khách") và tô đỏ (muc "xau").
+ *   chong  — một thanh chia phần (tuổi nợ); thac — nợ đầu, tăng, giảm, nợ cuối. Vẽ ở hoi-dap-man-hinh.js.
+ *   nhieu  — 2-4 khối trên xếp dọc, mỗi khối có tên riêng.
  * Ô tiền là số nguyên đồng, hiện đủ "1.250.000 đ" qua CongNoFormat; ô trống (null) hiện "—", không phải 0. Mọi chữ gán bằng
- * textContent, không có HTML từ dữ liệu. Chỉ đọc. Cần cong-no-format.js nạp trước. */
+ * textContent, không có HTML từ dữ liệu. Chỉ đọc. Cần cong-no-format.js và hoi-dap-man-hinh.js nạp trước. */
 globalThis.HoiDapMan = (() => {
   'use strict';
   const F = CongNoFormat;
-  const LOAI = { bang: 'Bảng', cot: 'Biểu đồ cột', the_so: 'Thẻ số' };
-  const KIEU = new Set(['chu', 'tien', 'so', 'ngay']);
+  const HINH = globalThis.HoiDapManHinh;
+  const LOAI = { bang: 'Bảng', cot: 'Biểu đồ cột', the_so: 'Thẻ số', chong: 'Cơ cấu', thac: 'Tăng giảm', nhieu: 'Tổng hợp' };
+  const KIEU = new Set(['chu', 'tien', 'so', 'ngay', 'ti_le']);
+  const VAI = new Set(['dau', 'tang', 'giam', 'cuoi']);
+  const ITEMS = { the_so: [1, 4], chong: [2, 6], thac: [3, 8] };
   const BLANK = '—';
 
   function el(tag, cls, text) {
@@ -21,11 +26,21 @@ globalThis.HoiDapMan = (() => {
 
   const numeric = kieu => kieu === 'tien' || kieu === 'so';
   const isCell = (kieu, value) => value === null || (numeric(kieu) ? Number.isSafeInteger(value) : typeof value === 'string');
+  const isValue = item => Boolean(item) && typeof item.nhan === 'string' && KIEU.has(item.kieu) && isCell(item.kieu, item.gia_tri);
+
+  function okItems(man) {
+    const [low, high] = ITEMS[man.loai];
+    if (!Array.isArray(man.o) || man.o.length < low || man.o.length > high || !man.o.every(isValue)) return false;
+    if (man.loai === 'the_so') return man.o.every(card => card.phu === undefined || (Array.isArray(card.phu) && card.phu.every(isValue)));
+    if (man.loai === 'chong') return man.o.every(part => numeric(part.kieu) && (part.gia_tri === null || part.gia_tri >= 0));
+    return man.o.every(item => VAI.has(item.vai) && item.kieu === 'tien' && item.gia_tri !== null);
+  }
 
   /** Màn có đúng khuôn để vẽ không. API đã kiểm; ở đây chỉ chặn dữ liệu cũ hay hỏng trong sessionStorage làm vỡ trang. */
-  function ok(man) {
+  function ok(man, nested = false) {
     if (!man || typeof man !== 'object' || typeof man.tieu_de !== 'string' || !LOAI[man.loai]) return false;
-    if (man.loai === 'the_so') return Array.isArray(man.o) && man.o.length > 0 && man.o.every(card => card && KIEU.has(card.kieu) && isCell(card.kieu, card.gia_tri));
+    if (man.loai === 'nhieu') return !nested && Array.isArray(man.khoi) && man.khoi.length >= 2 && man.khoi.every(block => ok(block, true));
+    if (ITEMS[man.loai]) return okItems(man);
     const heads = man.cot;
     return Array.isArray(heads) && heads.length > 0 && heads.every(head => head && KIEU.has(head.kieu))
       && (man.loai !== 'cot' || heads.length === 2) && Array.isArray(man.dong)
@@ -36,12 +51,15 @@ globalThis.HoiDapMan = (() => {
     if (value === null || value === undefined || value === '') return BLANK;
     if (kieu === 'tien') return F.full(BigInt(value));
     if (kieu === 'so') return value.toLocaleString('vi-VN');
+    if (kieu === 'ti_le') return `${value}%`;
     return String(value);
   }
 
-  /** Dòng phụ dưới tên màn: "Bảng · 12 dòng", "Biểu đồ cột · 6 thanh", "Thẻ số · 2 số". */
+  /** Dòng phụ dưới tên màn: "Bảng · 12 dòng", "Biểu đồ cột · 6 thanh", "Thẻ số · 2 số", "Tổng hợp · 3 phần". */
   function ten(man) {
-    if (man.loai === 'the_so') return `${LOAI.the_so} · ${man.o.length} số`;
+    const count = { the_so: [man.o?.length, 'số'], chong: [man.o?.length, 'phần'], thac: [man.o?.length, 'dòng'],
+      nhieu: [man.khoi?.length, 'phần'] }[man.loai];
+    if (count) return `${LOAI[man.loai]} · ${count[0]} ${count[1]}`;
     const shown = man.dong.length + (Number.isSafeInteger(man.con) ? man.con : 0);
     return `${LOAI[man.loai]} · ${shown.toLocaleString('vi-VN')} ${man.loai === 'cot' ? 'thanh' : 'dòng'}`;
   }
@@ -109,7 +127,11 @@ globalThis.HoiDapMan = (() => {
     return wrap;
   }
 
+  // Cột đứng khi nhãn là tháng, ngày và không có số âm (khách trả dư thì giữ cột ngang, có màu riêng cho số âm).
+  const upright = man => man.cot[0].kieu === 'ngay' && man.dong.length >= 2 && man.dong.every(([, value]) => value === null || value >= 0);
+
   function bars(man) {
+    if (HINH && upright(man)) return HINH.columns(man, { el, cellText });
     const list = el('ol', 'hdm-cot');
     const kieu = man.cot[1].kieu;
     const sizes = man.dong.map(([, value]) => (value === null ? null : BigInt(Math.abs(value))));
@@ -131,20 +153,42 @@ globalThis.HoiDapMan = (() => {
   function cards(man) {
     const grid = el('div', 'hdm-the');
     for (const card of man.o) {
-      const box = el('div', 'hdm-o');
+      const box = el('div', card.muc === 'xau' ? 'hdm-o xau' : 'hdm-o');
       box.append(el('span', 'hdm-o-nhan', card.nhan), el('strong', `hdm-o-so${card.gia_tri === null ? ' trong' : ''}`, cellText(card.kieu, card.gia_tri)));
+      if (card.phu?.length) box.append(el('span', 'hdm-o-phu', card.phu.map(part => `${cellText(part.kieu, part.gia_tri)} ${part.nhan}`).join(' · ')));
       grid.append(box);
     }
     return grid;
   }
 
-  /** Thân màn (bảng, cột hay thẻ) và dòng "còn N dòng" nếu bot cắt bớt. */
+  function body(man) {
+    const helpers = { el, cellText };
+    if (man.loai === 'bang') return table(man);
+    if (man.loai === 'cot') return bars(man);
+    if (man.loai === 'chong' && HINH) return HINH.stack(man, helpers);
+    if (man.loai === 'thac' && HINH) return HINH.flow(man, helpers);
+    return cards(man);
+  }
+
+  function rest(man) {
+    return Number.isSafeInteger(man.con) && man.con > 0
+      ? el('p', 'hdm-con', `Còn ${man.con.toLocaleString('vi-VN')} dòng nữa không lên màn. Mở trang để xem hết.`) : null;
+  }
+
+  /** Thân màn và dòng "còn N dòng" nếu bot cắt bớt; màn tổng hợp thì từng khối có tên riêng, xếp dọc. */
   function ve(man) {
     const box = el('div', 'hdm');
     box.dataset.loai = man.loai;
-    box.append(man.loai === 'bang' ? table(man) : man.loai === 'cot' ? bars(man) : cards(man));
-    if (man.loai !== 'the_so' && Number.isSafeInteger(man.con) && man.con > 0) {
-      box.append(el('p', 'hdm-con', `Còn ${man.con.toLocaleString('vi-VN')} dòng nữa không lên màn. Mở trang để xem hết.`));
+    for (const block of man.loai === 'nhieu' ? man.khoi : [man]) {
+      const part = man.loai === 'nhieu' ? el('section', 'hdm-khoi') : box;
+      if (part !== box) {
+        part.dataset.loai = block.loai;
+        part.append(el('h3', 'hdm-khoi-ten', block.tieu_de));
+        box.append(part);
+      }
+      part.append(body(block));
+      const more = rest(block);
+      if (more) part.append(more);
     }
     return box;
   }

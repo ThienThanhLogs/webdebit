@@ -285,6 +285,54 @@ test('Trang Hỏi đáp: màn cột ngang và thẻ số; màn sai khuôn thì c
   assert.equal(await page.locator('#hdt-man').isHidden(), true);
 }));
 
+// Mục 2 (loại màn như bản thử): thẻ số có dòng phụ và tô đỏ, thanh chia phần, nợ tăng giảm, cột đứng theo tháng, màn nhiều khối.
+const RISK = { loai: 'nhieu', tieu_de: 'Rủi ro công nợ', nguon: TABLE.nguon, mo: TABLE.mo, khoi: [
+  { loai: 'the_so', tieu_de: 'Số chính', nguon: null, mo: null, o: [
+    { nhan: 'Quá hạn', kieu: 'tien', gia_tri: 30000000, muc: 'xau', phu: [{ nhan: 'tổng nợ', kieu: 'ti_le', gia_tri: '37,5' }, { nhan: 'khách quá hạn', kieu: 'so', gia_tri: 2 }] },
+    { nhan: 'Tổng nợ', kieu: 'tien', gia_tri: 80000000 }] },
+  { loai: 'chong', tieu_de: 'Tuổi nợ', nguon: null, mo: null, o: [{ nhan: 'Chưa tới hạn', kieu: 'tien', gia_tri: 50000000 },
+    { nhan: 'Trễ 1–2 tháng', kieu: 'tien', gia_tri: 30000000 }, { nhan: 'Trễ trên 6 tháng', kieu: 'tien', gia_tri: null }] },
+  TABLE] };
+const FLOW = { loai: 'thac', tieu_de: 'Nợ tháng 11', nguon: null, mo: null, o: [
+  { nhan: 'Nợ các tháng trước', kieu: 'tien', gia_tri: 10000000, vai: 'dau' }, { nhan: 'Phát sinh', kieu: 'tien', gia_tri: 15000000, vai: 'tang' },
+  { nhan: 'Thu', kieu: 'tien', gia_tri: 20000000, vai: 'giam' }, { nhan: 'Nợ cuối tháng', kieu: 'tien', gia_tri: 5000000, vai: 'cuoi' }] };
+const MONTHS = { ...BARS, dong: [['11/2026', 40000000], ['12/2026', 20000000], ['01/2027', null]] };
+
+test('Trang Hỏi đáp: màn tổng hợp (thẻ số đỏ có dòng phụ, tuổi nợ, bảng), nợ tăng giảm, cột đứng theo tháng; màn lồng nhau thì bỏ', () => withPage({}, async (page, state) => {
+  const answers = [withScreen(RISK), withScreen(FLOW), withScreen(MONTHS), withScreen({ ...RISK, khoi: [RISK, TABLE] })];
+  state.answer = () => answers[state.posts.length - 1]();
+  await ready(page);
+  const ask = async (question, count) => {
+    await page.fill('#hdt-cau', question);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(n => document.querySelectorAll('.hdt-dap').length === n, count);
+  };
+  await ask('Dựng màn rủi ro', 1);
+  assert.equal(await page.locator('#hdt-man-phu').textContent(), 'Tổng hợp · 3 phần');
+  assert.deepEqual(await page.locator('.hdm-khoi-ten').allTextContents(), ['Số chính', 'Tuổi nợ', 'Khách nợ nhiều nhất']);
+  assert.equal(await page.locator('.hdm-o.xau').count(), 1);
+  assert.deepEqual(await page.locator('.hdm-o-phu').allTextContents(), ['37,5% tổng nợ · 2 khách quá hạn']);
+  assert.deepEqual(await page.locator('.hdm-chong-phan').evaluateAll(parts => parts.map(part => part.style.flexGrow)), ['62.5', '37.5']);
+  assert.deepEqual(await page.locator('.hdm-chong-chu strong').allTextContents(), ['50.000.000 đ', '30.000.000 đ', '—']);
+  assert.deepEqual(await page.locator('.hdm-chong-pt').allTextContents(), ['62,5%', '37,5%']);
+  assert.equal(await page.locator('.hdm-khoi .hdm-bang tbody tr').count(), 3);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  await ask('Vì sao nợ tăng?', 2);
+  assert.deepEqual(await page.locator('.hdm-thac-so').allTextContents(), ['10.000.000 đ', '+15.000.000 đ', '−20.000.000 đ', '5.000.000 đ']);
+  const spans = await page.locator('.hdm-thac-thanh').evaluateAll(bars => bars.map(bar => [bar.style.left, bar.style.width]));
+  assert.deepEqual(spans, [['0%', '40%'], ['40%', '60%'], ['20%', '80%'], ['0%', '20%']]);   // nối tiếp: 10 → 25 → 5
+  await ask('Thu mấy tháng gần đây?', 3);
+  assert.equal(await page.locator('.hdm-cot').count(), 0, 'nhãn là tháng: cột đứng, không cột ngang');
+  assert.deepEqual(await page.locator('.hdm-cd-so').allTextContents(), ['40 tr', '20 tr', '—']);
+  assert.deepEqual(await page.locator('.hdm-cd-thanh').evaluateAll(bars => bars.map(bar => bar.style.height)), ['100%', '50%', '0%']);
+  assert.deepEqual(await page.locator('.hdm-cd-nhan').allTextContents(), ['T112026', 'T12', 'T12027']);   // năm ở cột đầu và khi đổi năm
+  assert.equal(await page.locator('.hdm-cot-doc .hdm-an').first().textContent(), '11/2026: 40.000.000 đ');
+  const bottoms = await page.locator('.hdm-cd-ray').evaluateAll(tracks => tracks.map(track => Math.round(track.getBoundingClientRect().bottom)));
+  assert.equal(new Set(bottoms).size, 1, `chân cột thẳng hàng: ${bottoms}`);
+  await ask('câu bốn', 4);
+  assert.equal(await page.locator('.hdt-the-man').count(), 3);
+}));
+
 test('Trang Hỏi đáp: khung nổi có nút Xem bảng ở câu mới nhất có màn, bấm thì trang mở sẵn màn', () => withPage({ answer: withScreen(TABLE) }, async page => {
   await page.waitForSelector('.hoi-dap-nut');
   await page.click('.hoi-dap-nut');

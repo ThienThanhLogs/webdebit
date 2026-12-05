@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from urllib.parse import parse_qs
 
 from v7_api_validate import ApiError
+from v7_hoi_man import LINK, clean_man
 
 PATH = "/api/v7/hoi"
 ANSWER_PATH = "/api/v7/hoi/tra-loi"
@@ -48,14 +49,7 @@ MAX_ANSWERED = 500           # trần RAM của các mã đó; quá thì bỏ m�
 MAX_REPLY_BYTES = 262_144      # câu trả lời tối đa 8000 chữ cộng màn tối đa 50 dòng × 6 ô (HOI-MAN-01)
 MA = re.compile(r"^[0-9a-f]{16}$")
 OUTCOME = re.compile(r"^[a-z_]{1,40}$")
-# Nút "Mở trang": chỉ trang .html của chính web, không có giao thức, không "//", không khoảng trắng hay ký tự HTML.
-LINK = re.compile(r"^/[a-z0-9-]+\.html(\?[A-Za-z0-9_.~%&=+-]*)?$")
 LOST = "Bot hỏi đáp đang tắt hoặc vừa khởi động lại, chưa tra được. Bạn hỏi lại sau ít phút."
-# Màn của bot (HOI-MAN-01 mục 4, khuôn ở tools/zalo_bot/man.py): kiểu cột và trần, khớp bộ não.
-MAN_KIEU = frozenset({"chu", "tien", "so", "ngay"})
-MAN_ROWS = {"bang": 50, "cot": 12}
-MAN_COLUMNS = 6
-MAN_CARDS = 4
 
 Transport = Callable[[dict, float], dict]
 
@@ -86,57 +80,6 @@ def unix_transport(path: str) -> Transport:
         return reply
 
     return send
-
-
-def _man_text(value: object, limit: int) -> bool:
-    return isinstance(value, str) and bool(value.strip()) and len(value) <= limit
-
-
-def _man_cell(kieu: str, value: object) -> bool:
-    """Ô của màn: null (trống), số nguyên cho cột tiền và số đếm, chữ ngắn cho cột chữ và ngày."""
-    if value is None:
-        return True
-    if kieu in ("tien", "so"):
-        return isinstance(value, int) and not isinstance(value, bool) and abs(value) < 10**15
-    return _man_text(value, 200)
-
-
-def _man_head(item: object) -> bool:
-    return (isinstance(item, dict) and set(item) == {"nhan", "kieu"} and _man_text(item["nhan"], 40)
-            and item["kieu"] in MAN_KIEU)
-
-
-def clean_man(man: object) -> dict | None:
-    """Màn bộ não gửi kèm câu trả lời → bản giữ đúng khuôn, hay None (không có hoặc sai khuôn: chỉ bỏ màn). Trang vẽ ô bằng
-    textContent; ở đây chặn để một bộ não hỏng không đẩy được dữ liệu lạ hay quá lớn ra trình duyệt."""
-    if not isinstance(man, dict) or not _man_text(man.get("tieu_de"), 80):
-        return None
-    source, link = man.get("nguon"), man.get("mo")
-    if not (source is None or _man_text(source, 200)) or not (link is None or isinstance(link, str)):
-        return None
-    base = {"loai": man.get("loai"), "tieu_de": man["tieu_de"], "nguon": source,
-            "mo": link if isinstance(link, str) and len(link) <= 500 and LINK.fullmatch(link) else None}
-    if man.get("loai") in MAN_ROWS and set(man) == {"loai", "tieu_de", "cot", "dong", "con", "nguon", "mo"}:
-        heads, rows, rest = man["cot"], man["dong"], man["con"]
-        width = 2 if man["loai"] == "cot" else None
-        if (not isinstance(heads, list) or not 1 <= len(heads) <= MAN_COLUMNS or (width and len(heads) != width)
-                or not all(_man_head(head) for head in heads)):
-            return None
-        if not isinstance(rows, list) or len(rows) > MAN_ROWS[man["loai"]] or not all(
-                isinstance(row, list) and len(row) == len(heads) and all(_man_cell(head["kieu"], cell) for head, cell in zip(heads, row, strict=True))
-                for row in rows):
-            return None
-        if isinstance(rest, bool) or not isinstance(rest, int) or not 0 <= rest < 10**6:
-            return None
-        return {**base, "cot": [dict(head) for head in heads], "dong": [list(row) for row in rows], "con": rest}
-    if man.get("loai") == "the_so" and set(man) == {"loai", "tieu_de", "o", "nguon", "mo"}:
-        cards = man["o"]
-        if not isinstance(cards, list) or not 1 <= len(cards) <= MAN_CARDS or not all(
-                isinstance(card, dict) and set(card) == {"nhan", "kieu", "gia_tri"} and _man_head({"nhan": card["nhan"], "kieu": card["kieu"]})
-                and _man_cell(card["kieu"], card["gia_tri"]) for card in cards):
-            return None
-        return {**base, "o": [dict(card) for card in cards]}
-    return None
 
 
 def clean_answer(reply: dict, ma: str) -> dict:

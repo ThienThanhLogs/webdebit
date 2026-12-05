@@ -20,6 +20,7 @@ Hỏi đáp trên web có thêm **trang Hỏi đáp kiểu khung chat AI nền s
    - Bot có thêm một công cụ, `dung_man`, chỉ trên web. Công cụ này không đọc gì mới: model chỉ chọn loại màn, danh sách và cột trong kết quả công cụ của chính câu hỏi đó. Số trên màn bộ não lấy thẳng từ kết quả công cụ, model không gõ số; như bộ kiểm số của [`ZALO-BOT-01`](zalo-bot-01.md). Chỉ trường tiền, tên, ngày, số đếm lên được màn.
    - Màn là dữ liệu có khuôn, không HTML, web tự vẽ. API kiểm lại khuôn; sai thì bỏ màn, chữ trả lời vẫn về. Chỉ đọc.
    - Khung nổi không vẽ màn, chỉ có nút "Xem bảng" mở trang Hỏi đáp với màn đó.
+   - Cùng ngày thêm các kiểu màn của bản thử (người dùng giao "Làm mục 2", cách làm Claude đặt): thẻ số có dòng phụ và tô đỏ, thanh tuổi nợ chia phần, nợ tăng giảm trong tháng (máy kiểm nợ đầu + tăng − giảm = nợ cuối), cột đứng theo tháng, và màn tổng hợp 2–4 khối trong một lần gọi. Chưa có: sửa màn bằng câu hỏi tiếp, so sánh hai khách cạnh nhau.
    - Phần này thay một phần [`HOI-WEB-01`](hoi-web-01.md) mục 5: câu trả lời vẫn là chữ thường, còn màn là phần thêm.
 5. **Ghim màn: CÒN MỞ**, chưa làm. Ghim cần chỗ lưu trên máy chủ (bảng mới ngoài schema `tien`). Bản thử có ba màn mẫu và nút Ghim; người dùng chưa trả lời câu hỏi về hai thứ này.
 

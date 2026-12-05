@@ -24,6 +24,9 @@
     bang: svg('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>'),
     cot: svg('<path d="M5 6h9M5 12h14M5 18h6"/>'),
     the_so: svg('<rect x="3.5" y="6" width="7.5" height="12" rx="1.5"/><rect x="13" y="6" width="7.5" height="12" rx="1.5"/>'),
+    chong: svg('<rect x="3" y="9" width="18" height="6" rx="1.5"/><path d="M9 9v6M14 9v6M18 9v6"/>'),
+    thac: svg('<path d="M4 6h5M7 10h6M11 14h4M4 18h11"/>'),
+    nhieu: svg('<rect x="4" y="4" width="16" height="5" rx="1.5"/><rect x="4" y="11" width="7" height="9" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/>'),
   };
   const els = { home: $('hdt-home'), chat: $('hdt-chat'), homeSlot: $('hdt-cho-o-home'), chatSlot: $('hdt-cho-o-chat'), status: $('hdt-trang-thai'),
     picks: $('hdt-goi-y'), log: $('hdt-log'), scroller: $('hdt-cuon'), down: $('hdt-xuong'), fresh: $('hdt-moi'), form: $('hdt-go'),
