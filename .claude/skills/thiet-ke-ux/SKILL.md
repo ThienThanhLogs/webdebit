@@ -51,11 +51,26 @@ Màu, cỡ chữ, bo góc lấy từ token có sẵn: `npm run check` có bướ
 - đang tải, trống, thiếu dữ liệu (NULL hiện `—`, không như 0), lỗi, mất mạng;
 - chữ dài, tên khách có chữ Hán, sổ nhiều dòng, màn hẹp;
 - tháng mở và tháng khóa, quyền xem và sửa khác nhau;
-- phản hồi sau thao tác, xác nhận hoặc hoàn tác khi đụng tiền.
+- phản hồi sau thao tác, xác nhận hoặc hoàn tác khi đụng tiền: chọn theo mục "Mẫu tương tác" của `mockups/DESIGN.md` (sửa tại ô, dòng hỏi tại chỗ, bước xem lại, hộp giữa màn, băng kết quả); cần mẫu mới thì thêm vào đó đủ ba ý dùng khi, không dùng khi, điểm bắt buộc.
 
 Dùng từ nghiệp vụ người dùng quen; không để thuật ngữ kỹ thuật hay tên bảng DB quyết định cách trình bày.
 
-**5. Kiểm sau khi làm.** Phải xem bản render thật trước khi kết luận. Kiểm:
+**5. Kiểm sau khi làm.** Phải xem bản render thật trước khi kết luận: chụp giao diện thật (trang `*-live.html` hay trang gọi `/api/`), không chụp bản fixture cũ như `so-khach-v7.html`. Cách chụp Trước/Sau:
+- `cong-no-web-handoff/preview/ban-thu.js` dựng bản thử: trang thật cộng dữ liệu giả trong `preview/ban-thu-du-lieu/`. Trang chưa có file dữ liệu giả thì thêm (chỉ dữ liệu giả). Trước lấy trang ở `origin/main` (`--tu`), Sau lấy worktree; hai bản đặt cùng tên tệp trong hai thư mục.
+- `scripts/ui-capture.js` mở bản thử dưới địa chỉ https giả, làm theo các bước khai trong mục `## Ảnh chụp giao diện` của spec (mẫu ở `specs/_template.md`, `"page"` là tên tệp bản thử), chụp ảnh và đo. Sửa nhỏ không có spec thì viết riêng mục đó vào một file `.md` trong scratchpad. Khung nên là `[[1280, 560], [1265, 560]]`: 1265 là 1280 trừ thanh cuộn 15px mà headless không vẽ.
+- Chạy từ gốc worktree, sau `npm ci --ignore-scripts`. `$S` là scratchpad của phiên:
+
+  ```bash
+  P=cong-no-web-handoff/preview; D=$P/ban-thu-du-lieu/<trang>.js; mkdir -p "$S/truoc" "$S/sau"
+  node $P/ban-thu.js --trang <trang>.html --du-lieu $D --tu origin/main --ra "$S/truoc/trang.html"
+  node $P/ban-thu.js --trang <trang>.html --du-lieu $D --ra "$S/sau/trang.html"
+  node scripts/ui-capture.js --spec <spec.md> --root "$S/truoc" --out "$S/ui-before" --label before
+  node scripts/ui-capture.js --spec <spec.md> --root "$S/sau" --out "$S/ui-after" --label after --compare "$S/ui-before/report.json"
+  ```
+- Đọc `$S/ui-after/checks.md`: dòng "MỚI" là do lần sửa này (cỡ chữ dưới 12px, tương phản dưới 4.5:1, chữ kỹ thuật hay tiền viết tắt lọt lên màn, vùng bấm dưới 40px, cuộn ngang, focus không có viền). Mở ảnh PNG để tự xem thứ tự chú ý.
+- Lớp giả chỉ trả những gì file dữ liệu giả có. Trạng thái cần dữ liệu khác thì thêm vào file đó; không dựng được thì xem bằng trình duyệt trên bản diễn tập hoặc `hao` chỉ đọc, và nói rõ phần nào chưa chụp được.
+
+Kiểm:
 - thứ tự chú ý có đúng mục đích màn không;
 - tìm thông tin và hành động chính có nhanh không;
 - chữ dễ đọc, tương phản đạt, trạng thái tương tác rõ;
@@ -70,7 +85,7 @@ Thấy lỗi thì sửa rồi kiểm lại. Không render được thì nói rõ
 
 Mỗi nhiệm vụ có bằng chứng ngắn cho ba giai đoạn:
 1. Trước khi làm: bài toán, thứ tự ưu tiên, hướng thiết kế.
-2. Sau khi làm: ảnh render (dữ liệu giả) và kết quả kiểm.
+2. Sau khi làm: ảnh render (dữ liệu giả) và kết quả kiểm (`checks.md` của `ui-capture.js`).
 3. Bàn giao: thay đổi chính, lý do, giới hạn còn lại; ghi ĐỀ XUẤT / ĐÃ CHỐT / ĐÃ KIỂM CHỨNG theo `AGENTS.md`.
 
 Không cần xin duyệt từng bước; làm tiếp trong phạm vi được giao. Khi được yêu cầu chỉ phân tích hoặc chờ duyệt phương án thì dừng đúng ở đó. Người dùng chê chung chung thì hỏi lại bằng các chỗ cụ thể kèm phác thảo, không đoán.

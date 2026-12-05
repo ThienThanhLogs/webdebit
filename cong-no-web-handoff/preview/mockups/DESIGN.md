@@ -29,7 +29,7 @@ Mục tiêu: mọi trang web dùng chung một bộ token và một giọng văn
 ## Typography
 
 - Stack `"Segoe UI", system-ui, sans-serif`; body 14px/1.5; số tiền `.money` (tabular-nums, nowrap).
-- Scale: 11 (th uppercase) · 12 · 13 (phụ) · 14 (body) · 15 (h2 thẻ) · 20 (h1 trang) · 27 (KPI) · 46 (số hero).
+- Scale: 13 · 14 · 15 · 16 · 18 · 22 · 28 (`lint:tok` trong `npm run check` chặn cỡ ngoài thang này; thang cũ 11/12/20/27/46 của vòng mockup 24/10 không dùng nữa).
 - Trọng số: 400 body · 600 nhãn/nút · 700 tiêu đề · 800 KPI/hero.
 
 ## Spacing & bề mặt
@@ -52,6 +52,31 @@ Mục tiêu: mọi trang web dùng chung một bộ token và một giọng văn
 ## Thành phần dùng chung
 
 Drawer chi tiết khách (mẫu history-panel của sổ V7: tổng nợ, nợ theo độ già, phiếu thu gần đây, việc phải xử lý, nút mở sổ) · chip "X tháng chưa trả" (đỏ ≥6, xám 3–5, nhạt <3) · KPI viền trái 3px màu semantic · bảng sort được (aria-sort khi code thật) · hàng bấm được min-height 44px.
+
+## Mẫu tương tác: khi dùng, khi không dùng
+
+Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.js`). Máy chủ mới là nơi chặn (tháng khóa, sổ vừa đổi, thiếu quyền); các mẫu dưới chỉ chọn cách hỏi người trước khi gửi lệnh. Thêm mẫu mới thì viết đủ ba ý như dưới.
+
+1. **Sửa thẳng tại ô** (`so-khach-v7-edit-ui.js`)
+   - Dùng khi: sửa một ô chuyến hay phiếu trong tháng mở. Enter lưu luôn, không hỏi lại; Lịch sử ghi trước → sau.
+   - Không dùng khi: tháng đã khóa (mở khóa trước, mẫu 2); xóa hay hủy cả dòng (mẫu 4).
+   - Bắt buộc: Esc trả giá trị cũ; Enter xong thì tiêu điểm xuống ô cùng cột ở hàng dưới; lỗi hiện ngay tại ô.
+2. **Dòng hỏi tại chỗ** (`askPrice`, `askMove`, `askLock` trong `so-khach-v7-edit-ui.js`)
+   - Dùng khi: máy nghi gõ nhầm nhưng có thể đúng (đơn giá ngoài khoảng 1 triệu đến 1 tỷ đ, ngày mới rơi sang tháng khác), hoặc một câu có/không trước việc đảo lại được (khóa, mở khóa tháng). Hỏi, không chặn.
+   - Không dùng khi: việc làm mất dòng khỏi tổng hay hủy phiếu (mẫu 4); chỉ báo tin, không cần trả lời (mẫu 5).
+   - Bắt buộc: dòng hỏi nằm ngay dưới dòng hay nút gây ra nó; câu nói hậu quả; nút đồng ý nói đúng việc kèm giá trị ("Ghi <số> đ", "Chuyển sang tháng 3", "Khóa tháng 3"), nút kia giữ nguyên hiện trạng ("Sửa lại", "Giữ ngày cũ", "Thôi"); Esc như nút giữ nguyên và trả tiêu điểm về chỗ đã mở; nghi nhầm tiền thì tiêu điểm vào nút an toàn.
+3. **Bước xem lại trước khi ghi** (`so-khach-v7-entry-ui.js`; cấn trừ cùng ý ở `so-khach-v7-offset-ui.js`)
+   - Dùng khi: tạo bản ghi tiền mới: phiếu thu, dán nhiều phiếu, cấn trừ hai sổ.
+   - Không dùng khi: sửa một ô đã có (mẫu 1).
+   - Bắt buộc: một câu tóm tắt (số tiền, hình thức, ngày, tháng của phiếu); tổng còn nợ trước → sau do model tính; nghi trùng hay nghi nhầm đơn vị thì phải tích ô "Vẫn ghi" / "Đúng số này" mới ghi được; tiêu điểm vào câu tóm tắt, không vào nút Ghi, để Enter hai lần không ghi luôn; hai nút "Sửa lại" và "Ghi phiếu"; sổ tạm ngưng tự cập nhật khi khung đang mở để số trước → sau không đổi dưới tay.
+4. **Hộp giữa màn có số tính thử** (`so-khach-v7-row-ask-ui.js`)
+   - Dùng khi: xóa hay hủy dòng, hủy phiếu: việc làm mất dòng khỏi tổng.
+   - Không dùng khi: câu có/không không làm mất dòng (mẫu 2).
+   - Bắt buộc: liệt kê các dòng bị ảnh hưởng; nợ trước → sau do máy chủ tính thử (chạy lệnh rồi hoàn tác, không ghi gì); nút đỏ chỉ bấm được khi đã có số tính thử; hủy phiếu bắt buộc lý do; lỗi của lệnh thật hiện ngay trong hộp; phần còn lại của trang bị chặn (`cong-no-modal.js`).
+5. **Băng kết quả kèm lối hoàn tác** (hàm `done` trong `so-khach-v7-entry-ui.js`)
+   - Dùng khi: vừa ghi xong việc đụng tiền: nói đã ghi gì và trừ vào tháng nào.
+   - Không dùng khi: lỗi của một ô hay một dòng (hiện tại chỗ, mẫu 1); còn chờ người trả lời (mẫu 2–4).
+   - Bắt buộc: `role="status"`; dòng vừa ghi tô 3 giây; có lối hoàn tác ngay ("Hủy phiếu vừa ghi" mở hộp hủy với lý do điền sẵn, người dùng tự bấm); nút Đóng.
 
 ## Cấu trúc 3 trang (đề xuất)
 
