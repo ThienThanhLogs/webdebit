@@ -155,40 +155,46 @@ class _PsqlRunner:
                "SET LOCAL sokhach.actor = :'actor';\n" + "\n".join(statements) + "\nCOMMIT;\n")
         env = {**os.environ, "PGOPTIONS": "-c statement_timeout=15000 -c lock_timeout=12000"}
         _db_slot()   # giữ chỗ cả lượt: một giao dịch, một kết nối
-        with tempfile.TemporaryFile() as errors:   # stderr ra file: ống đầy không chặn được psql
+        try:   # lượt dừng ở bước nào (file tạm, mở psql, mở luồng) cũng trả chỗ: rò một chỗ là mất hẳn tới khi API khởi động lại
             try:
-                process = subprocess.Popen(self._argv() + ["-v", "actor=" + actor], stdin=subprocess.PIPE,
-                                           stdout=subprocess.PIPE, stderr=errors, text=True, encoding="utf-8",
-                                           errors="replace", env=env)
-            except OSError as exc:
-                DB_SLOTS.release()
+                errors = tempfile.TemporaryFile()  # noqa: SIM115  đóng bằng `with errors` ngay dưới; tách ra để bắt riêng lỗi mở file
+            except OSError as exc:   # đĩa đầy, thư mục tạm không ghi được
                 raise ApiError(503, "DB_UNAVAILABLE", _UNAVAILABLE) from exc
-            timer = threading.Timer(timeout, process.kill)
-            feeder = threading.Thread(target=_feed, args=(process.stdin, sql), daemon=True)
-            timer.start()
-            feeder.start()
-            count = 0
-            try:
-                for line in process.stdout:
-                    try:
-                        value = json.loads(line)
-                    except ValueError as exc:
-                        raise ApiError(503, "DB_UNAVAILABLE", _UNAVAILABLE) from exc
-                    count += 1
-                    yield value
-                process.wait()
-            finally:
-                timer.cancel()
-                if process.poll() is None:
-                    process.kill()
+            with errors:   # stderr ra file: ống đầy không chặn được psql
+                try:
+                    process = subprocess.Popen(self._argv() + ["-v", "actor=" + actor], stdin=subprocess.PIPE,
+                                               stdout=subprocess.PIPE, stderr=errors, text=True, encoding="utf-8",
+                                               errors="replace", env=env)
+                except OSError as exc:
+                    raise ApiError(503, "DB_UNAVAILABLE", _UNAVAILABLE) from exc
+                timer = threading.Timer(timeout, process.kill)
+                feeder = threading.Thread(target=_feed, args=(process.stdin, sql), daemon=True)
+                count = 0
+                try:
+                    timer.start()
+                    feeder.start()
+                    for line in process.stdout:
+                        try:
+                            value = json.loads(line)
+                        except ValueError as exc:
+                            raise ApiError(503, "DB_UNAVAILABLE", _UNAVAILABLE) from exc
+                        count += 1
+                        yield value
                     process.wait()
-                process.stdout.close()
-                feeder.join(5)
-                DB_SLOTS.release()
-            if process.returncode or count != len(calls):
-                errors.seek(0)
-                log_psql_failure("snapshot", errors.read().decode("utf-8", "replace"))
-                raise ApiError(503, "DB_UNAVAILABLE", _UNAVAILABLE)
+                finally:
+                    timer.cancel()
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+                    process.stdout.close()
+                    if feeder.ident is not None:   # luồng chưa mở được thì không có gì để chờ
+                        feeder.join(5)
+                if process.returncode or count != len(calls):
+                    errors.seek(0)
+                    log_psql_failure("snapshot", errors.read().decode("utf-8", "replace"))
+                    raise ApiError(503, "DB_UNAVAILABLE", _UNAVAILABLE)
+        finally:
+            DB_SLOTS.release()
 
     def _argv(self) -> list[str]:
         raise NotImplementedError

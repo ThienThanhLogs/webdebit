@@ -285,6 +285,19 @@ class BoardTest(unittest.TestCase):
         self.lanes = {801: ("quan-tri", 40), 802: ("bao-cao", 300)}
         self.assertEqual(self.card(board.view(), view["id"])["lane"], "bao-cao")
 
+    def test_background_loop_survives_an_unexpected_error(self):
+        # Lỗi kiểu lạ trong một nhịp: trước đây luồng nền chết, bảng việc không cập nhật tới khi API khởi động lại.
+        class Stop(BaseException):
+            """Dừng vòng lặp vô hạn của test ở chỗ chờ nhịp sau."""
+
+        board = self.board()
+        board.sync = Mock(side_effect=TypeError("x"))
+        board.wake = Mock(wait=Mock(side_effect=Stop))
+        with patch("sys.stderr", io.StringIO()) as journal, self.assertRaises(Stop):
+            board.run_forever()
+        self.assertEqual(board.state["error"], "Chưa kết nối được để cập nhật tiến độ, máy tự thử lại sau 5 phút")
+        self.assertEqual(journal.getvalue(), "Theo dõi việc: lượt nền dừng vì lỗi TypeError\n")
+
     def test_github_errors_read_as_plain_sentences(self):
         reset = self.now[0] + 1800   # 09:30 giờ VN
         limited = HTTPError("u", 403, "rate", {"X-RateLimit-Reset": str(reset), "X-RateLimit-Remaining": "0"}, None)
