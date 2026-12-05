@@ -17,6 +17,9 @@ MAX_IMAGE_BODY = 3 * 1024 * 1024
 IMAGE_TYPES = {"image/png": (b"\x89PNG\r\n\x1a\n",), "image/jpeg": (b"\xff\xd8\xff",), "image/webp": (b"RIFF", b"WEBP")}
 BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
 MAX_BIGINT = 9223372036854775807
+# SOAT-TIEN-01 (1), 6/12/2026: trần cứng cho một số tiền người dùng gửi lên (đơn giá, phụ phí, phiếu thu, điều chỉnh, cấn trừ,
+# giá trong bảng giá): một nghìn tỷ đồng mỗi chiều. Một số sát trần bigint từng làm tràn phép cộng khi đọc sổ và Tổng quan.
+MAX_LINE_VND = 10**12
 PREVIEW = Path(__file__).resolve().parents[1] / "preview"
 # Trang HTML được phục vụ; file .js/.css mỗi trang nạp lấy thẳng từ thẻ <script>/<link> của trang
 # (29/10/2026), để thêm file preview chỉ sửa một chỗ là HTML. File không được trang nào nạp

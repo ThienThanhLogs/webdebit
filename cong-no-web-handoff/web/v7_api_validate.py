@@ -22,6 +22,7 @@ from v7_api_tables import (
     IMAGE_TYPES,
     MAX_BIGINT,
     MAX_IMAGE_BYTES,
+    MAX_LINE_VND,
     ROUTES,
     TRIP_FIELDS,
 )
@@ -53,6 +54,19 @@ def vnd(value: object, *, signed: bool = False, nullable: bool = False) -> bool:
     digits = value.lstrip("-")
     limit = str(MAX_BIGINT + (value.startswith("-")))
     return len(digits) < len(limit) or (len(digits) == len(limit) and digits <= limit)
+
+
+def money(value: object, *, signed: bool = False, nullable: bool = False) -> bool:
+    """Số tiền của một lệnh ghi sổ: đúng dạng VND như `vnd` và không quá trần một dòng (SOAT-TIEN-01 (1)); quá trần báo riêng."""
+    if not vnd(value, signed=signed, nullable=nullable):
+        return False
+    if value is not None and abs(int(value)) > MAX_LINE_VND:
+        too_large()
+    return True
+
+
+def too_large() -> None:
+    bad("VND_TOO_LARGE", "Số tiền một dòng không được quá 1.000 tỷ đồng. Kiểm lại số vừa gõ.")
 
 
 def valid_date(value: object, *, month: bool = False, trip: bool = False) -> bool:
@@ -99,7 +113,7 @@ def validate_fee(function: str, body: dict) -> tuple[str, dict]:
             bad()
     if "amount_vnd" in required:
         amount = body["amount_vnd"]
-        if not vnd(amount, signed=True, nullable=function == "set_trip_fee_type") or amount == "0":
+        if not money(amount, signed=True, nullable=function == "set_trip_fee_type") or amount == "0":
             bad("FEE_AMOUNT_INVALID", ERRORS["FEE_AMOUNT_INVALID"][1])
     if "note" in body and body["note"] is not None and (type(body["note"]) is not str or len(body["note"]) > 2000):
         bad()
@@ -193,18 +207,18 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
             bad()
         if body["field"] == "event_date" and not valid_date(body["value"]):
             bad("INVALID_DATE", ERRORS["INVALID_DATE"][1])
-        if body["field"] in ("unit_price_vnd", "other_fee_vnd") and body["value"].strip() and not vnd(body["value"], signed=body["field"] == "other_fee_vnd"):
+        if body["field"] in ("unit_price_vnd", "other_fee_vnd") and body["value"].strip() and not money(body["value"], signed=body["field"] == "other_fee_vnd"):
             bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
     if function == "adjust_trip":
         by_field = "field" in body or "new_value_vnd" in body
         if by_field:
             if (body.get("field") not in ("unit_price_vnd", "other_fee_vnd")
-                    or not vnd(body.get("new_value_vnd"), signed=body.get("field") == "other_fee_vnd") or "new_amount_vnd" in body):
+                    or not money(body.get("new_value_vnd"), signed=body.get("field") == "other_fee_vnd") or "new_amount_vnd" in body):
                 bad()
-        elif not vnd(body.get("new_amount_vnd")):
+        elif not money(body.get("new_amount_vnd")):
             bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
     for name in ("amount_vnd", "unit_price_vnd", "other_fee_vnd"):
-        if name in fields and (name not in body or not vnd(body[name], signed=(name == "amount_vnd" and function == "adjust_month") or name == "other_fee_vnd",
+        if name in fields and (name not in body or not money(body[name], signed=(name == "amount_vnd" and function == "adjust_month") or name == "other_fee_vnd",
                                                       nullable=name in ("unit_price_vnd", "other_fee_vnd"))):
             bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
     if function == "record_offset" and body["amount_vnd"] == "0":
@@ -222,11 +236,11 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
             if "date" in trip_row and trip_row["date"] is not None and not valid_date(trip_row["date"], trip=True):
                 bad()
             for name in ("unitPriceVnd", "otherFeeVnd"):
-                if name in trip_row and not vnd(trip_row[name], signed=name == "otherFeeVnd", nullable=True):
+                if name in trip_row and not money(trip_row[name], signed=name == "otherFeeVnd", nullable=True):
                     bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
             if "fees" in trip_row and (not isinstance(trip_row["fees"], list)
                                        or trip_row.get("otherFeeVnd") is not None
-                                       or any(not vnd(fee, signed=True) or fee in ("0", "-0") for fee in trip_row["fees"])):
+                                       or any(not money(fee, signed=True) or fee in ("0", "-0") for fee in trip_row["fees"])):
                 bad("INVALID_VND", "Phụ phí phải là mảng chuỗi số nguyên VND khác 0.")
             if any(type(value) is not str and value is not None for name, value in trip_row.items() if name != "fees"):
                 bad()
@@ -268,8 +282,17 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
     if function == "review_trip" and (not isinstance(body.get("reason"), str) or not body["reason"].strip()):
         bad("REVIEW_REASON_REQUIRED", "Cần ghi lý do kết luận chuyến CHỜ KIỂM.")
     # Bảng giá: chỉ kiểm hình dạng; nội dung (ngày, giá, kho, chồng ngày) do save_price_table kiểm.
-    if function in ("save_price_table", "preview_price_table") and type(body.get("price_table")) is not dict:
-        bad()
+    if function in ("save_price_table", "preview_price_table"):
+        if type(body.get("price_table")) is not dict:
+            bad()
+        # SOAT-TIEN-01 (1): giá trong bảng giá thành đơn giá chuyến mà không qua lệnh sửa giá, nên chặn trần ngay ở đây.
+        periods = body["price_table"].get("periods")
+        for period in periods if type(periods) is list else []:
+            rates = period.get("rates") if type(period) is dict else None
+            for rate in rates if type(rates) is list else []:
+                price = rate.get("unit_price_vnd") if type(rate) is dict else None
+                if isinstance(price, str) and re.fullmatch(r"[0-9]{1,19}", price) and int(price) > MAX_LINE_VND:
+                    too_large()
     # NUT-XOA-DONG-02: 1–50 dòng {kind, id} không trùng; xem trước nhận thêm đúng một phiếu {kind: receipt, pid}.
     if function in ("delete_rows", "preview_delete_rows"):
         rows = body.get("rows")

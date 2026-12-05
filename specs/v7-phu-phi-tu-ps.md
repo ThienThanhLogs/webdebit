@@ -89,7 +89,7 @@ Quy tắc đọc:
 - `lines`: 1..10 khoản `{fee_type_id, amount_vnd, note}`, kiểm loại, dấu, khác 0 như `_change_trip_fees`. Không chọn được Phụ phí ban đầu. Tổng `lines` phải **bằng** tổng hiện tại, khác → `FEE_TOTAL_CHANGED`.
 - Một `event` `rewrite_trip_fees` với trước → sau và `source` (`{kind: 'ps', key, ps_source, snapshot_sha256}`), void các khoản cũ, ghi các khoản mới.
 - Chuyến web: gọi `_sync_trip_fee`; tổng không đổi nên không ghi revision. Dòng sổ gốc: **không** gọi `_change_legacy`, vì tổng phụ phí không đổi nên TOTAL (`counted_vnd`) giữ nguyên kể cả khi `counted_differs`.
-- Không phân bổ lại (tiền không đổi). Idempotency, `expected_version` như lệnh V7 khác. Role app chỉ EXECUTE.
+- Không phân bổ lại khi tiền không đổi. Sổ VAT cả dòng mà chuyển khoản sang hoặc khỏi loại miễn VAT thì tiền tháng đổi: lệnh phân bổ lại ngay và trả `reallocated` ([`SOAT-TIEN-01`](../docs/decisions/soat-tien-01.md) (2), 6/12/2026). Idempotency, `expected_version` như lệnh V7 khác. Role app chỉ EXECUTE.
 
 Lỗi giữ câu có sẵn: `MONTH_LOCKED`, `VERSION_CONFLICT`, `STALE_SHEET`, `TRIP_PENDING_REVIEW`, `LEGACY_NO_UNIT_PRICE`; thêm `FEE_LINES_CHANGED`, `FEE_TOTAL_CHANGED`.
 
@@ -106,7 +106,7 @@ Lỗi giữ câu có sẵn: `MONTH_LOCKED`, `VERSION_CONFLICT`, `STALE_SHEET`, `
 
 ## Hành vi và bất biến
 
-- **PS không bao giờ đổi tiền.** Mọi lệnh từ PS giữ nguyên tổng phụ phí từng chuyến, tổng tháng, tổng khách và ô TOTAL dòng sổ gốc tới từng đồng. Không phân bổ lại phiếu thu.
+- **PS không bao giờ đổi tiền.** Mọi lệnh từ PS giữ nguyên tổng phụ phí từng chuyến, tổng tháng, tổng khách và ô TOTAL dòng sổ gốc tới từng đồng. Không phân bổ lại phiếu thu. Ngoại lệ từ 6/12/2026 (`SOAT-TIEN-01` (2)): ở sổ VAT cả dòng, khoản sang hoặc khỏi loại miễn VAT làm VAT của chuyến đổi, khi đó lệnh phân bổ lại ngay.
 - Không ghi khi ghép không duy nhất, bộ lập bill báo lỗi, có ô gõ sai, ô gộp, tổng lệch, tháng khóa hoặc CHỜ KIỂM.
 - Không đè khoản đã phân loại tay mà khác PS: nhánh `TOTAL_DIFF` hoặc mâu thuẫn → người nhập xử lý.
 - VND `bigint`, không `float`; NULL khác 0. Cờ NO_BASELINE, chênh 600đ, thiếu giá giữ nguyên.

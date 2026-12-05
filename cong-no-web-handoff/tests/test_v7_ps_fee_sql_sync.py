@@ -9,6 +9,8 @@ MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-ps-fee.sq
 FUNCTIONS = ROOT / "cong-no-web-handoff/tools/v7_backend_functions.sql"
 SCHEMA = ROOT / "specs/v7-backend/schema-draft.sql"
 GOP = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-04-v7-ps-gop.sql"
+PHAN_BO_LAI = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-06-v7-ps-phan-bo-lai.sql"
+PHAN_BO_LAI_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-06-v7-ps-phan-bo-lai.rollback.sql"
 
 
 def text(path: Path) -> str:
@@ -25,10 +27,13 @@ def function(source: str, name: str) -> str:
 class PsFeeSqlSync(unittest.TestCase):
     def test_functions_match_canonical(self):
         canonical = text(FUNCTIONS)
-        # MAY-PS-01 thay riêng hàm trong; hàm mở cho app vẫn là bản của migration đầu.
-        for name, migration in (("_rewrite_trip_fees", GOP), ("rewrite_trip_fees", MIGRATION)):
+        # SOAT-TIEN-01 (2) thay riêng hàm trong (sau MAY-PS-01); hàm mở cho app vẫn là bản của migration đầu.
+        for name, migration in (("_rewrite_trip_fees", PHAN_BO_LAI), ("rewrite_trip_fees", MIGRATION)):
             with self.subTest(name=name):
                 self.assertEqual(function(text(migration), name), function(canonical, name))
+
+    def test_rollback_restores_previous_inner_function(self):
+        self.assertEqual(function(text(PHAN_BO_LAI_ROLLBACK), "_rewrite_trip_fees"), function(text(GOP), "_rewrite_trip_fees"))
 
     def test_combined_fee_type_is_in_migration_and_schema(self):
         self.assertIn("('Health + KĐ','service','positive',NULL,7)", text(SCHEMA))

@@ -2640,7 +2640,7 @@ DECLARE v_payload jsonb:=jsonb_build_object('command','rewrite_trip_fees','targe
  'expected_line_ids',p_expected,'lines',p_lines,'source',p_source);
  v_retry jsonb; v_before jsonb; v_after jsonb; v_line jsonb; v_new jsonb:='[]'; v_type sokhach.fee_type%ROWTYPE;
  v_amount bigint; v_old_total bigint; v_new_total bigint:=0; v_event bigint; v_trip bigint; v_legacy bigint;
- v_cur jsonb; v_fill boolean:=false;
+ v_cur jsonb; v_fill boolean:=false; v_charge_before bigint; v_charge_after bigint; v_changes jsonb:='[]';
 BEGIN
  BEGIN v_retry:=sokhach._begin_command(p_customer,p_version,p_key,v_payload);
  EXCEPTION WHEN raise_exception THEN
@@ -2655,6 +2655,9 @@ BEGIN
  v_trip:=(p_target->>'trip_id')::bigint; v_legacy:=(p_target->>'legacy_row_id')::bigint;
  PERFORM 1 FROM sokhach.trip_fee_line WHERE customer_id=p_customer AND voided_by_event IS NULL
    AND (trip_id=v_trip OR legacy_row_id=v_legacy) FOR UPDATE;
+ -- SOAT-TIEN-01 (2): tiền tính nợ của chính dòng này (gồm VAT) trước khi đổi khoản.
+ SELECT coalesce(sum(c.amount_vnd),0)::bigint INTO v_charge_before FROM sokhach.v_charge_computed c
+   WHERE c.customer_id=p_customer AND (c.trip_id=v_trip OR c.legacy_row_id=v_legacy);
  IF (SELECT coalesce(jsonb_agg((x->>'id')::bigint ORDER BY (x->>'id')::bigint),'[]') FROM jsonb_array_elements(v_before->'fee_lines') x)
    IS DISTINCT FROM (SELECT coalesce(jsonb_agg(x::bigint ORDER BY x::bigint),'[]') FROM jsonb_array_elements_text(p_expected) x)
  THEN RAISE EXCEPTION 'FEE_LINES_CHANGED'; END IF;
@@ -2699,8 +2702,13 @@ BEGIN
  IF v_trip IS NOT NULL THEN PERFORM sokhach._sync_trip_fee(v_trip,v_event); END IF;
  -- _change_legacy tính lại TOTAL = đơn giá + tổng mới, đúng bằng TOTAL cũ nên không sinh điều chỉnh.
  IF v_fill THEN PERFORM sokhach._change_legacy(p_customer,p_version,p_key,v_legacy,'other_fee_vnd',v_new_total::text,false,v_event); END IF;
+ -- SOAT-TIEN-01 (2): tổng khoản giữ nguyên nhưng sổ VAT cả dòng thì chuyển khoản sang/khỏi loại miễn VAT làm tiền tháng đổi:
+ -- khi đó phân bổ lại ngay trong lệnh, như mọi lệnh đổi tiền tháng. Tiền không đổi thì không phân bổ lại, như trước.
+ SELECT coalesce(sum(c.amount_vnd),0)::bigint INTO v_charge_after FROM sokhach.v_charge_computed c
+   WHERE c.customer_id=p_customer AND (c.trip_id=v_trip OR c.legacy_row_id=v_legacy);
+ IF v_charge_after IS DISTINCT FROM v_charge_before THEN v_changes:=sokhach.reallocate(p_customer,p_key); END IF;
  RETURN sokhach._finish_command(p_customer,p_key,v_payload,jsonb_build_object('event_id',v_event,
-   'targets',jsonb_build_array(sokhach._fee_target(p_customer,p_target))));
+   'targets',jsonb_build_array(sokhach._fee_target(p_customer,p_target)),'reallocated',v_changes));
 EXCEPTION WHEN numeric_value_out_of_range THEN RAISE EXCEPTION 'FEE_AMOUNT_INVALID';
  WHEN invalid_text_representation THEN RAISE EXCEPTION 'INVALID_COMMAND';
 END $function$;

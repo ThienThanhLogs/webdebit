@@ -62,7 +62,8 @@ def check_sheet_keep(pg):
                                "2026-11-23-v7-so-gon.sql", "2026-11-25-v7-thang-hien-tai.sql",
                                "2026-11-30-v7-gom-no-chuyen.sql", "2026-11-30-v7-vat-so.sql", "2026-11-30-v7-vat-so-goc.sql", "2026-12-01-v7-so-doc-nhanh.sql",
                                "2026-12-01-v7-dau-theo-so.sql", "2026-12-03-v7-xoa-nhieu-dong.sql", "2026-12-04-v7-cot-phu-phi-chung.sql",
-                               "2026-12-04-v7-cot-rieng-cua-so.sql")]
+                               "2026-12-04-v7-cot-rieng-cua-so.sql",
+                     "2026-12-06-v7-ps-phan-bo-lai.sql")]
     catalog = "SELECT pg_get_functiondef('sokhach.keep_sheet_task(bigint,bigint,text,text,text,bigint,text,jsonb)'::regprocedure)"
     original = pg.value(catalog)
     for _ in range(2):
