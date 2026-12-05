@@ -1,7 +1,7 @@
 """Từng khối của màn bot dựng (HOI-MAN-01 mục 4, `man.py` là công cụ): tham số model → khuôn gửi web. Giá trị lấy thẳng từ kết
 quả công cụ qua chỗ `tN.<đường>`, không qua tay model; loại ô theo tên trường như bộ kiểm số (`verify.field_kind`).
 
-    bang, cot  {"cot": [{"nhan", "kieu"}], "dong": [[ô, …]], "con": <số dòng không lên màn>}
+    bang, cot  {"cot": [{"nhan", "kieu"}], "dong": [[ô, …]], "con": <số dòng không lên màn>}   tham số thêm `loc`, `xep`
     the_so     {"o": [{"nhan", "kieu", "gia_tri", "phu"?: [{"nhan", "kieu", "gia_tri"}], "muc"?: "xau"}]}
     chong      {"o": [{"nhan", "kieu", "gia_tri"}]}             một thanh chia phần (tuổi nợ), các phần cùng kiểu, không âm
     thac       {"o": [{"nhan", "kieu", "gia_tri", "vai"}]}      nợ đầu → tăng/giảm → nợ cuối; máy kiểm đầu + tăng − giảm = cuối
@@ -12,8 +12,9 @@ nguyên (tien, so) hoặc null (trống, web hiện "—", không phải 0)."""
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
-from . import verify
+from . import tools, verify
 
 MAX_ROWS = {"bang": 50, "cot": 12}
 MAX_COLUMNS = 6
@@ -106,35 +107,111 @@ def _block(loai: str, args: dict, first: dict, body: dict) -> dict:
     return {"loai": loai, "tieu_de": label(args.get("tieu_de"), MAX_TITLE), **body, "nguon": source, "mo": link}
 
 
-def _rows(nguon: object, results: list[dict]) -> tuple[dict, list[dict]]:
-    """`nguon` một chỗ hay danh sách chỗ → (kết quả của chỗ đầu, các dòng nối theo thứ tự chỗ). Chỗ là danh sách thì lấy mọi
-    dòng; chỗ là một mục (một phần tử, hay cả kết quả `tN` của một lần tra) thì thành một dòng. Dòng nguồn và "Mở trang" theo
-    kết quả của chỗ đầu."""
+def _rows(nguon: object, results: list[dict]) -> tuple[dict, list[dict], int]:
+    """`nguon` một chỗ hay danh sách chỗ → (kết quả của chỗ đầu, các dòng nối theo thứ tự chỗ, số dòng công cụ đã cắt). Chỗ là
+    danh sách thì lấy mọi dòng; chỗ là một mục (một phần tử, hay cả kết quả `tN` của một lần tra) thì thành một dòng. Mục
+    `{"con_lai": N}` cuối danh sách đã cắt (`tools.compact`) không thành dòng, N cộng vào số dòng không lên màn. Dòng nguồn và
+    "Mở trang" theo kết quả của chỗ đầu."""
     refs = [nguon] if isinstance(nguon, str) else nguon
     if not isinstance(refs, list) or not 1 <= len(refs) <= MAX_SOURCES:
         raise ManError(f"so_nguon_sai (1-{MAX_SOURCES} chỗ)")
-    first, rows = None, []
+    first, rows, cut = None, [], 0
     for ref in refs:
         result, node = _locate(ref, results)
         node = [node] if isinstance(node, dict) else node
         if not isinstance(node, list) or not node or not all(isinstance(row, dict) for row in node):
             raise ManError(f"nguon_khong_phai_danh_sach «{ref}»")
-        rows.extend(node)
+        for row in node:
+            if set(row) == {"con_lai"}:
+                cut += row["con_lai"] if isinstance(row["con_lai"], int) and row["con_lai"] > 0 else 0
+            else:
+                rows.append(row)
         first = result if first is None else first
-    return first, rows
+    if not rows:
+        raise ManError(f"nguon_khong_phai_danh_sach «{refs[0]}»")
+    return first, rows, cut
+
+
+def _field(field: object) -> tuple[str, str]:
+    if not isinstance(field, str) or not FIELD.fullmatch(field):
+        raise ManError(f"truong_sai «{field}»")
+    return field, _kieu(field)
+
+
+def _filter(rule: object, rows: list[dict]) -> list[dict]:
+    """`loc` của bang, cot: chỉ giữ dòng hợp một điều kiện trên một trường. Model không gõ số: phép trên tiền, số đếm chỉ là có,
+    trống, dương, âm; `la` so chữ (tên chứa chữ đó, không phân biệt dấu) hay ngày (bắt đầu bằng "2026-11", hay đúng "11/2026")."""
+    if rule is None:
+        return rows
+    if not isinstance(rule, dict):
+        raise ManError("loc_sai")
+    field, kieu = _field(rule.get("truong"))
+    op, text = rule.get("phep"), rule.get("chu")
+
+    def number(row: dict) -> int | None:
+        value = _cell(kieu, _pick(row, field)[1])
+        return value if isinstance(value, int) else None
+
+    if op in ("duong", "am") and kieu not in ("tien", "so"):
+        raise ManError(f"loc_sai_kieu «{op}» (dương, âm chỉ cho tiền hay số đếm)")
+    if op == "la" and (kieu not in ("chu", "ngay") or not isinstance(text, str) or not 1 <= len(text.strip()) <= MAX_LABEL):
+        raise ManError("loc_la_sai (la chỉ cho tên hay ngày, kèm `chu` 1-40 ký tự)")
+    if op == "co":
+        keep = [row for row in rows if _cell(kieu, _pick(row, field)[1]) not in (None, 0, "")]
+    elif op == "trong":
+        keep = [row for row in rows if _cell(kieu, _pick(row, field)[1]) in (None, 0, "")]
+    elif op == "duong":
+        keep = [row for row in rows if (number(row) or 0) > 0]
+    elif op == "am":
+        keep = [row for row in rows if (number(row) or 0) < 0]
+    elif op == "la":
+        want = tools.fold(text)
+        keep = [row for row in rows if _matches(kieu, _pick(row, field)[1], text.strip(), want)]
+    else:
+        raise ManError(f"phep_loc_sai «{op}»")
+    if not keep:
+        raise ManError("loc_khong_con_dong (không dòng nào hợp điều kiện: nói bằng chữ, không cần màn)")
+    return keep
+
+
+def _matches(kieu: str, value: object, text: str, want: str) -> bool:
+    if kieu == "ngay":
+        return isinstance(value, str) and (value.startswith(text) or verify.format_date(value) == text)
+    return isinstance(value, str) and want in tools.fold(value)
+
+
+def _sort(rule: object, rows: list[dict]) -> list[dict]:
+    """`xep` của bang, cot: xếp dòng theo một trường, tăng hay giảm; ô trống luôn cuối. Ngày xếp theo chữ ISO gốc, tỉ lệ "36,1"
+    theo số."""
+    if rule is None:
+        return rows
+    if not isinstance(rule, dict) or rule.get("chieu") not in ("tang", "giam"):
+        raise ManError("xep_sai (chieu tang hay giam)")
+    field, kieu = _field(rule.get("truong"))
+
+    def key(row: dict) -> object:
+        raw = _pick(row, field)[1]
+        if kieu == "ngay":
+            return raw if isinstance(raw, str) and verify.format_date(raw) else None
+        value = _cell(kieu, raw)
+        if kieu == "ti_le" and value is not None:
+            return Decimal(value.replace(",", "."))
+        return tools.fold(value) if isinstance(value, str) and kieu == "chu" else value
+
+    filled = [row for row in rows if key(row) is not None]
+    blank = [row for row in rows if key(row) is None]
+    return sorted(filled, key=key, reverse=rule["chieu"] == "giam") + blank
 
 
 def table(args: dict, results: list[dict], loai: str) -> dict:
-    result, rows = _rows(args.get("nguon"), results)
+    result, rows, cut = _rows(args.get("nguon"), results)
+    rows = _sort(args.get("xep"), _filter(args.get("loc"), rows))
     columns = args.get("cot")
     if not isinstance(columns, list) or not 1 <= len(columns) <= MAX_COLUMNS or (loai == "cot" and len(columns) != 2):
         raise ManError("so_cot_sai (bang 1-6 cột, cot đúng 2 cột)")
     heads, fields = [], []
     for column in columns:
-        field = column.get("truong") if isinstance(column, dict) else None
-        if not isinstance(field, str) or not FIELD.fullmatch(field):
-            raise ManError(f"truong_sai «{field}»")
-        kieu = _kieu(field)
+        field, kieu = _field(column.get("truong") if isinstance(column, dict) else None)
         if not any(_pick(row, field)[0] for row in rows):
             raise ManError(f"khong_co_truong «{field}»")
         heads.append({"nhan": label(column.get("nhan")), "kieu": kieu})
@@ -143,7 +220,7 @@ def table(args: dict, results: list[dict], loai: str) -> dict:
         raise ManError("cot_sai_kieu (cột 1 là tên hay ngày, cột 2 là tiền hay số đếm)")
     shown = rows[:MAX_ROWS[loai]]
     body = [[_cell(head["kieu"], _pick(row, field)[1]) for head, field in zip(heads, fields, strict=True)] for row in shown]
-    return _block(loai, args, result, {"cot": heads, "dong": body, "con": len(rows) - len(shown)})
+    return _block(loai, args, result, {"cot": heads, "dong": body, "con": len(rows) - len(shown) + cut})
 
 
 def _value(item: object, results: list[dict], key: str = "cho") -> tuple[dict, dict, dict]:

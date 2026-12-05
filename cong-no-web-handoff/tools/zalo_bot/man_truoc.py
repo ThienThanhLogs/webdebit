@@ -1,0 +1,118 @@
+"""Sửa màn bằng câu hỏi tiếp (HOI-MAN-01 mục 4, specs/hoi-web.md): câu sau dùng lại kết quả tra của câu trước để dựng lại màn.
+
+Sau một câu trả lời trên trang Hỏi đáp, người hỏi hay nói tiếp "bỏ cột ngày", "chỉ lấy khách quá hạn", "xếp theo tháng". Kênh web
+giữ kết quả công cụ của câu trả lời gần nhất (RAM, theo login) cùng tham số `dung_man` đã dựng màn. Câu sau mở phiên với các kết
+quả đó ở đúng mã t1…tK, nên model chỉ cần gọi lại `dung_man` với tham số sửa; giá trị vẫn lấy thẳng từ kết quả, model không gõ số.
+
+- Model không thấy lại số của kết quả cũ: lượt người dùng chỉ kể khuôn (tên trường, danh sách bao nhiêu dòng) và tham số màn trước.
+- Kết quả dùng lại tối đa `REUSE_SECONDS` tính từ lúc tra (câu tiếp của câu tiếp không kéo dài hạn). Quá hạn thì chỉ còn tham số
+  màn trước, model phải tra lại rồi mới dựng.
+- "Câu mới" (Cuộc mới) xóa cùng ngữ cảnh.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from dataclasses import dataclass
+from zoneinfo import ZoneInfo
+
+from . import verify
+
+VN = ZoneInfo("Asia/Ho_Chi_Minh")
+REUSE_SECONDS = 600          # như STALE_SECONDS của bộ não: số cũ hơn 10 phút thì tra lại
+MAX_RESULTS = 24             # 3 câu tiếp nhau, mỗi câu tối đa 8 lần tra
+MAX_KEEP_BYTES = 400_000     # RAM mỗi login; quá thì không giữ
+MAX_OUTLINE = 700            # ký tự khuôn của một kết quả trong lượt người dùng
+MAX_ARGS = 3000              # ký tự tham số màn trước
+SKIP_KEYS = frozenset({"trang", "link", "du_lieu_luc", "ghi_chu_bot", "da_cat"})
+
+
+@dataclass(frozen=True)
+class Previous:
+    """Kết quả tra và tham số màn của câu trả lời gần nhất. `results` rỗng là đã quá hạn dùng lại, chỉ còn `screen_args`."""
+
+    results: tuple[dict, ...]
+    screen_args: dict | None
+    at: float                # lúc tra kết quả cũ nhất (giờ máy)
+
+
+def usable(previous: Previous | None, now: float) -> Previous | None:
+    """Màn trước cho câu hỏi lúc `now`: kết quả quá `REUSE_SECONDS` thì bỏ, giữ tham số màn; không còn gì thì None."""
+    if previous is None:
+        return None
+    if now - previous.at <= REUSE_SECONDS:
+        return previous
+    return Previous((), previous.screen_args, previous.at) if previous.screen_args else None
+
+
+def keep(results: list[dict], screen_args: dict | None, reused: int, previous: Previous | None, now: float) -> Previous | None:
+    """Sau một câu `answered`: giữ gì cho câu sau. Câu có dùng lại kết quả cũ thì giữ hạn của kết quả cũ. Không tra gì thì None."""
+    if not results:
+        return None
+    at = previous.at if reused and previous is not None else now
+    kept = tuple(results)
+    if len(kept) > MAX_RESULTS or len(json.dumps(kept, ensure_ascii=False, default=str).encode("utf-8")) > MAX_KEEP_BYTES:
+        return Previous((), screen_args, at) if screen_args else None
+    return Previous(kept, screen_args, at)
+
+
+def _row_keys(rows: list[dict]) -> list[str]:
+    keys: dict[str, None] = {}
+    for row in rows:
+        for key, value in row.items():
+            if key == "con_lai":
+                continue
+            if isinstance(value, dict):
+                keys.update({f"{key}.{sub}": None for sub, child in value.items()
+                             if not isinstance(child, (dict, list)) and verify.field_kind(sub)})
+            elif not isinstance(value, list) and verify.field_kind(key):
+                keys[key] = None
+    return list(keys)
+
+
+def _outline(node: dict, depth: int = 0) -> list[str]:
+    parts = []
+    for key, value in node.items():
+        if key in SKIP_KEYS:
+            continue
+        if isinstance(value, list):
+            rows = [row for row in value if isinstance(row, dict) and "con_lai" not in row]
+            if rows:
+                parts.append(f"{key} (danh sách {len(rows)} dòng: {', '.join(_row_keys(rows)) or 'không có trường lên màn'})")
+            elif value and verify.field_kind(key):
+                parts.append(f"{key} (danh sách {len(value)} số, .0 tới .{len(value) - 1})")
+        elif isinstance(value, dict):
+            inner = _outline(value, depth + 1) if depth < 2 else []
+            if inner:
+                parts.append(f"{key} {{{', '.join(inner)}}}")
+        elif verify.field_kind(key):
+            parts.append(key)
+    return parts
+
+
+def outline(index: int, result: dict) -> str:
+    """Khuôn một kết quả cho model: mã, trang, tên trường lên màn được; không có giá trị nào."""
+    page = result.get("trang") if isinstance(result.get("trang"), str) else "kết quả"
+    text = f"- t{index} ({page}): {', '.join(_outline(result)) or 'không có trường lên màn'}"
+    return text if len(text) <= MAX_OUTLINE else text[:MAX_OUTLINE - 1] + "…"
+
+
+def _clock(at: float) -> str:
+    return dt.datetime.fromtimestamp(at, VN).strftime("%H:%M")
+
+
+def note(previous: Previous) -> str:
+    """Phần "màn trước" trong lượt người dùng gửi model (sau các lượt trước, trước câu hỏi mới)."""
+    args = json.dumps(previous.screen_args, ensure_ascii=False) if previous.screen_args else ""
+    args = args if len(args) <= MAX_ARGS else ""
+    if not previous.results:
+        return ("Màn câu trước (kết quả tra đã quá 10 phút, phải tra lại rồi mới dựng; mã tN trong đó là của câu trước): "
+                f"dung_man {args}")
+    lines = [f"Kết quả tra của câu trước (lúc {_clock(previous.at)}), dùng lại được với đúng mã, không cần tra lại:",
+             *(outline(index, result) for index, result in enumerate(previous.results, 1))]
+    if args:
+        lines.append(f"Màn câu trước: dung_man {args}")
+    lines.append("Câu hỏi mới sửa màn (bỏ hay thêm cột, lọc dòng, xếp, đổi loại màn) thì gọi dung_man với tham số sửa, không tra "
+                 f"lại. Câu cần số khác thì tra tiếp; kết quả mới có mã từ t{len(previous.results) + 1}.")
+    return "\n".join(lines)

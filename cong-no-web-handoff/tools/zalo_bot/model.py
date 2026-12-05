@@ -26,7 +26,7 @@ import time
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
-from . import calc, man, tools, verify
+from . import calc, man, man_truoc, tools, verify
 from .budget import Budget
 from .config import User
 from .webapi import WebApi
@@ -96,6 +96,9 @@ class Answer:
     steps: int = 0
     engine: str = "bot"           # "hermes": Hermes web soạn (HERMES-WEB-01); nhật ký kênh web ghi `bo`
     man: dict | None = None      # màn bên phải trang Hỏi đáp (HOI-MAN-01 mục 4), chỉ câu `answered` của kênh web
+    screen_args: dict | None = None  # tham số `dung_man` đã dựng `man`: câu sau sửa màn từ đây (man_truoc)
+    results: list[dict] = field(default_factory=list)   # kết quả công cụ của câu này, kể cả kết quả dùng lại của câu trước
+    reused: int = 0              # số kết quả dùng lại của câu trước (t1…tK)
 
 
 def make_client():  # pragma: no cover - cần SDK và khóa thật, chỉ chạy trên hao
@@ -131,13 +134,16 @@ def today_line(now: float) -> str:
     return f"Hôm nay: {day.isoformat()} ({WEEKDAYS[day.weekday()]}), giờ Việt Nam."
 
 
-def with_history(question: str, history: list[tuple[str, str]] | tuple, now: float | None = None) -> str:
-    """Lượt người dùng gửi model: dòng ngày hôm nay (nếu có `now`), các lượt trước (nếu có), rồi câu hỏi."""
+def with_history(question: str, history: list[tuple[str, str]] | tuple, now: float | None = None,
+                 previous: man_truoc.Previous | None = None) -> str:
+    """Lượt người dùng gửi model: dòng ngày hôm nay (nếu có `now`), các lượt trước (nếu có), màn trước (nếu có), rồi câu hỏi."""
     head = f"{today_line(now)}\n\n" if now is not None else ""
-    if not history:
+    if not history and previous is None:
         return f"{head}{question}"
-    turns = "\n\n".join(f"Hỏi: {asked}\nĐáp: {said}" for asked, said in history)
-    return f"{head}{HISTORY_NOTE}\n\n{turns}\n\nCâu hỏi mới: {question}"
+    parts = [HISTORY_NOTE, "\n\n".join(f"Hỏi: {asked}\nĐáp: {said}" for asked, said in history)] if history else []
+    if previous is not None:
+        parts.append(man_truoc.note(previous))
+    return head + "\n\n".join([*parts, f"Câu hỏi mới: {question}"])
 
 
 def period(result: dict) -> str | None:
@@ -226,22 +232,25 @@ class Answerer:
             cache_control={"type": "ephemeral"}, timeout=timeout)
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
-               link_base: str | None = None, screens: bool = False) -> Answer:
+               link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None) -> Answer:
         """`history`: các cặp (câu hỏi, câu trả lời) gần đây của người này, chỉ để hiểu "khách đó", "tháng trước". Lượt cũ đưa
         vào dưới dạng chữ, không đưa lại kết quả công cụ cũ; số trong đó không qua được bộ kiểm số nếu không tra lại.
         `link_base`: gốc link của kênh này; kênh web truyền "" để link là đường trong web (HOI-WEB-01).
-        `screens`: có công cụ `dung_man` (kênh web, HOI-MAN-01 mục 4); màn chỉ đi kèm câu `answered`."""
+        `screens`: có công cụ `dung_man` (kênh web, HOI-MAN-01 mục 4); màn chỉ đi kèm câu `answered`.
+        `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`): mở câu này với các kết quả đó ở t1…tK."""
         started = self.clock()
         user = dataclasses.replace(user, role=tools.web_role(self.api, user, started))   # vai trò theo web (F11)
         base = self.link_base if link_base is None else link_base
         ctx = tools.Context(self.api, user, now=started, link_base=base, docs_root=self.docs_root)
-        results: list[dict] = []
-        out = Answer("", "error")
-        messages: list = [{"role": "user", "content": with_history(question, history, started)}]
+        previous = previous if screens else None
+        results: list[dict] = list(previous.results) if previous is not None else []
+        out = Answer("", "error", results=results, reused=len(results))
+        messages: list = [{"role": "user", "content": with_history(question, history, started, previous)}]
         gate = BookGate(question)
         calls = 0
         retried = False
         screen: dict | None = None
+        screen_args: dict | None = None
         for step in range(1, MAX_STEPS + 1):
             out.steps = step
             left = DEADLINE - (self.clock() - started)
@@ -271,7 +280,8 @@ class Answerer:
                     out.tools.append(block.name)
                     if screens and block.name == man.NAME:
                         built, reply = run_screen(block.input, results, calls)
-                        screen = built or screen
+                        if built is not None:
+                            screen, screen_args = built, block.input
                         replies.append({"type": "tool_result", "tool_use_id": block.id, "is_error": built is None,
                                         "content": json.dumps(reply, ensure_ascii=False)})
                         continue
@@ -295,7 +305,7 @@ class Answerer:
                 out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text
                 out.footer = tail
                 out.problems = problems
-                out.man = screen
+                out.man, out.screen_args = screen, screen_args
                 return out
             out.problems = problems
             if retried:
