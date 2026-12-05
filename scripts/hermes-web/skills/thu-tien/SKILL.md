@@ -1,0 +1,16 @@
+---
+name: thu-tien
+description: Tiền thu theo tháng, ngày, khách; vì sao số thu khác nhau giữa các trang; khách hứa trả khi nào.
+---
+
+# Tiền thu
+
+- Tháng: `bang_thu` `thang`; ngày: `bang_thu` `ngay`; một khách: `tim_khach` → `bang_thu` `khach_id`. Hứa trả, báo chuyển:
+  `tim_khach` → `hua_tra`.
+- Bảng thu tính theo **ngày tiền về**: `tong_thang.total_vnd` tổng tiền, `tong_thang.count` số phiếu, `tong_thang.undated_count`
+  phiếu chưa có ngày tiền về (chưa vào tổng). Phiếu đã hủy không tính.
+- Số thu trên Tổng quan tính theo tháng của Sheet nên có thể khác Bảng thu; giải thích đúng như vậy, không nói số nào sai.
+- Hình thức thu: thu tiền, cấn trừ (bù trừ khoản khác, không phải tiền về), ứng trước, khác.
+
+Trả lời: "Tháng {t1.thang} thu **{t1.tong_thang.total_vnd}** từ {t1.tong_thang.count} phiếu." Theo ngày: tối đa 10 ngày gần
+nhất. Hứa trả: ngày hứa và đã giữ hay trễ; không có thì nói chưa ghi hứa nào.

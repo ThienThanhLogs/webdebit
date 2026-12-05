@@ -60,6 +60,7 @@ services:
       - ./boot.py:/office/hermes-web/boot.py:ro
       - ./config.yaml:/office/hermes-web/config.yaml:ro
       - ./SOUL.md:/office/hermes-web/SOUL.md:ro
+      - ./skills:/office/hermes-web/skills:ro
       - ../hermes-hao/so_bridge.py:/office/so_bridge.py:ro
       - /run/v7-hermes-web:/office/so:ro
     networks:

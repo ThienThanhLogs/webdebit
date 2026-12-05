@@ -35,7 +35,7 @@ trình duyệt → API web (v7_hoi) → socket kênh web → bộ não (v7-zalo-
 | `tools/zalo_bot/hermes_tools.py` | bộ não | Mã phiên mỗi câu; bảng công cụ MCP (công cụ của bot và `tinh`, thêm tham số bắt buộc `phien`); socket MCP cho container. |
 | `tools/zalo_bot/hermes.py` | bộ não | `HermesAnswerer.answer(...)` cùng khuôn `model.Answerer.answer`: mở phiên, gọi Hermes, tính tiền vào hạn mức, kiểm số, trả `Answer`. |
 | `web.py`, `brain.py`, `config.py` | bộ não | Chọn bộ trả lời theo login; dựng Hermes khi đủ cấu hình; đọc `hermes_web`. |
-| `scripts/hermes-web/` | `hao` | Compose container khóa, cấu hình Hermes, `SOUL.md`, `boot.py` chép cấu hình từ repo vào volume rồi chạy gateway. |
+| `scripts/hermes-web/` | `hao` | Compose container khóa, cấu hình Hermes, `SOUL.md`, kỹ năng `skills/<tên>/SKILL.md`, `boot.py` chép cấu hình và ghép kỹ năng vào SOUL trong volume rồi chạy gateway. |
 
 ## Giao tiếp
 
@@ -68,7 +68,14 @@ MCP qua `so_bridge.py` (dùng lại của HERMES-HAO-01) tới `/run/v7-hermes-w
 - Ảnh Hermes cùng digest với Hermes Telegram; uid 10000, bỏ mọi capability, `no-new-privileges`, không gắn ổ đĩa ngoài `so_bridge.py`, cấu hình trong repo và thư mục socket.
 - Mạng `hermes-web-internal` (kín, subnet cố định, Hermes có IP cố định để bộ não gọi), cổng ra chỉ cho `api.anthropic.com:443` (`EGRESS_ALLOW`, không bật chế độ công khai).
 - Khóa trong `/etc/webdebit-hermes-web/hermes.env` (root 600, không vào repo): `ANTHROPIC_API_KEY` chép từ file môi trường của bộ não, `API_SERVER_KEY` mới. Bộ não đọc `WEBDEBIT_ZALO_BOT_HERMES_URL` và `WEBDEBIT_ZALO_BOT_HERMES_KEY` từ `/etc/webdebit-hermes-web/brain.env`.
-- `boot.py`: chép `config.yaml`, `SOUL.md` từ repo vào volume mỗi lần khởi động rồi chạy `hermes gateway run`. Cấu hình: model Anthropic Sonnet 5.5, bộ công cụ của API server chỉ `mcp-so`, tắt trí nhớ và hồ sơ người dùng, giờ VN.
+- `boot.py`: chép `config.yaml` và ghi `SOUL.md` (SOUL của repo rồi mọi kỹ năng theo tên thư mục) vào volume mỗi lần khởi động rồi chạy `hermes gateway run`. Kỹ năng sai khuôn (thiếu phần đầu, tên lệch thư mục, thiếu mô tả) hay SOUL ghép từ 20.000 ký tự trở lên thì không ghi gì và container không chạy (bộ não về bộ trả lời cũ). Cấu hình: model Anthropic Sonnet 5.5, bộ công cụ của API server và CLI chỉ `mcp-so` (không có bộ `skills`), tắt trí nhớ, hồ sơ người dùng, đặt tên phiên và lượt tự rút kinh nghiệm sau mỗi câu, nhớ đệm 1 giờ, giờ VN.
+
+## Kỹ năng
+
+Mỗi kỹ năng là `scripts/hermes-web/skills/<tên>/SKILL.md`: phần đầu `name` (trùng tên thư mục, chữ thường nối gạch) và `description` (khi nào dùng), thân là lời dạy bằng tiếng Việt cho một loại câu: trả lời bằng công cụ nào, trường nào nghĩa là gì, chữ nào dùng với người hỏi, câu mẫu có chỗ trống. Không ghi tên khách, số tiền hay số container thật; chỗ trống trong câu mẫu phải là loại bộ kiểm số điền được (`verify.field_kind`), câu nói chỗ trống nào "bị chặn" thì đúng là bị chặn.
+
+- Lượt đầu gửi Hermes: `Mã phiên: …`, rồi `Vai trò người hỏi: quản lý|người dùng` (theo vai trò dò trên web, không phải theo file bot), rồi câu hỏi kèm ngữ cảnh. Dòng vai trò chỉ để chọn lời; công cụ quản lý vẫn chặn theo vai trò của phiên.
+- Thêm hay sửa kỹ năng là PR sửa file trong `skills/`, rồi cài lại bản compose và `up -d` (runbook). Hermes không tự viết hay sửa kỹ năng.
 
 ## Hành vi và bất biến
 
@@ -86,6 +93,7 @@ MCP qua `so_bridge.py` (dùng lại của HERMES-HAO-01) tới `/run/v7-hermes-w
 - [ ] Unit Python: kênh web chọn Hermes chỉ cho login trong `hermes_web`; cấu hình `hermes_web` sai thì bộ não không chạy.
 - [ ] Unit Python (Linux): khứ hồi MCP qua socket Unix thật của bộ não.
 - [ ] Unit: compose khóa (không ổ đĩa lạ, không docker socket, mạng kín, cổng ra chỉ Anthropic), `boot.py` chép cấu hình.
+- [ ] Unit: `boot.py` ghép mọi kỹ năng theo tên thư mục, bỏ dòng tiêu đề; kỹ năng sai khuôn hay SOUL quá dài thì không ghi file nào; mỗi kỹ năng trong repo đúng khuôn; chỗ trống trong câu mẫu bộ kiểm số điền được; cấu hình không có bộ `skills`, tắt lượt tự rút kinh nghiệm; dòng vai trò theo vai trò dò trên web.
 - [ ] `npm run check` xanh.
 - [ ] Trên `hao`: container chạy, chỉ có công cụ `mcp-so`; vài câu của chủ sổ trả lời đúng số với web; câu của login user không thấy công cụ quản lý; mạng ra ngoài ngoài Anthropic bị chặn.
 - [ ] Người dùng tự hỏi thử rồi quyết mở cho mọi người.

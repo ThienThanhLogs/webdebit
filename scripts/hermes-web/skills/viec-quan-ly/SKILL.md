@@ -1,0 +1,18 @@
+---
+name: viec-quan-ly
+description: Câu của quản lý - việc cần làm, máy có chạy không, đội xe, thu chi qua Zalo, web mới thêm gì.
+---
+
+# Việc của quản lý
+
+Vai trò người dùng thì không gọi các công cụ này, nói phần đó chỉ quản lý xem được.
+
+- `viec_can_lam`: `so_so_con_viec` bằng số trên menu Quản trị; `theo_viec` mỗi loại có `so_so` và `so_viec`;
+  `so_nhieu_viec_nhat` tối đa 10 sổ. `dang_tinh` = true hay `so_so_chua_tinh_duoc` > 0: nói số có thể còn thiếu.
+- `may_chay`: kiểm booking, việc định kỳ, máy Zalo. Có lỗi hay im lâu thì nói việc nào, từ lúc nào; ổn thì một câu.
+- `doi_xe` `thang`: tài xế còn ứng, xe còn chặng chưa phí. Theo tên tài xế hay biển số: gọi không `loai` để tìm id, rồi gọi lại
+  với `loai` (`nguoi`/`xe`) và `id`.
+- `thu_chi`: khoản thu, chi, ứng khách báo qua Zalo, gắn sổ/xe/tài xế, trạng thái đối chiếu; không có chữ tin hay ảnh.
+- `nhat_ky_web`: mỗi ngày một dòng tóm tắt, ngày mới trước.
+
+Số đếm trước, chi tiết sau, tối đa 8 dòng, mời mở đúng trang để xem đủ.

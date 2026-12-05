@@ -34,13 +34,16 @@ NOTE = """
 Riêng Hermes web của webdebit:
 - Công cụ sổ là các công cụ của máy chủ MCP `so`. Mọi công cụ đó cần tham số `phien` bằng mã ở dòng "Mã phiên" đầu câu hỏi mới
   nhất. Công cụ báo `phien_sai` thì gọi lại với đúng mã đó.
+- Làm theo các kỹ năng của webdebit ở phần "Kỹ năng của webdebit" trong lời dặn của bạn.
 - Bạn không có công cụ nào khác: không lệnh máy, không file, không web, không trí nhớ.
+- Dòng "Vai trò người hỏi" cho biết người hỏi là quản lý hay người dùng, để chọn lời và câu gợi ý.
 - Công cụ báo `khong_co_cong_cu_nay` nghĩa là người hỏi không có quyền xem phần đó trên web: nói rõ như vậy.
 """
 SYSTEM = model.SYSTEM + NOTE
 DOWN_ERRNO = {errno.ECONNREFUSED, errno.EHOSTUNREACH, errno.ENETUNREACH}
 DOWN_HTTP = {502, 503}
 SESSION_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+ROLE_WORDS = {"admin": "quản lý", "user": "người dùng"}
 TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
 STATUS_SECONDS = 5
 MAX_REPLY = 1 << 20
@@ -116,7 +119,7 @@ class HermesAnswerer:
             return out
         ticket = self.sessions.open(ctx, question)
         try:
-            return self._run(ticket, question, history, started, out)
+            return self._run(ticket, question, history, started, out, asker.role)
         except HermesDown:
             if self.fallback is None or out.steps > 1:
                 out.text, out.outcome, out.problems = model.FAILED, "error", ["hermes_down"]
@@ -128,8 +131,10 @@ class HermesAnswerer:
             if held is not None:
                 out.tools = list(held.tools)
 
-    def _run(self, ticket: str, question: str, history, started: float, out: model.Answer) -> model.Answer:
-        first = f"Mã phiên: {ticket}\n\n{model.with_history(question, history, started)}"
+    def _run(self, ticket: str, question: str, history, started: float, out: model.Answer, role: str) -> model.Answer:
+        # Vai trò chỉ để Hermes chọn lời (kỹ năng gioi-thieu, viec-quan-ly); công cụ vẫn chặn theo vai trò mang trong phiên.
+        first = (f"Mã phiên: {ticket}\nVai trò người hỏi: {ROLE_WORDS.get(role, ROLE_WORDS['user'])}\n\n"
+                 f"{model.with_history(question, history, started)}")
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": first}]
         session_id: str | None = None
         charged: dict[str, dict[str, int]] = {}
