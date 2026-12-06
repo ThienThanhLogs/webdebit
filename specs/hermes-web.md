@@ -60,7 +60,7 @@ trình duyệt → API web (v7_hoi) → socket kênh web → bộ não (v7-zalo-
 MCP qua `so_bridge.py` (dùng lại của HERMES-HAO-01) tới `/run/v7-hermes-web/so.sock`. Bộ não nghe socket này (thư mục `2750 v7zalobot:v7hermesweb`, socket 0660), container vào nhóm `v7hermesweb`.
 
 - `tools/list`: mọi công cụ của bot (`tools.TOOLS`), `tinh` và `dung_man` (màn ở ngăn phải trang Hỏi đáp, [`hoi-web.md`](hoi-web.md#màn-bot-dựng-hoi-man-01-mục-4); phiên giữ màn cuối, gửi kèm câu `answered`), mỗi công cụ thêm `phien` (chuỗi, bắt buộc).
-- `tools/call`: bỏ `phien` khỏi tham số, tìm phiên. Không có hay hết hạn: lỗi `phien_sai`. Có: chạy như `model.Answerer` (`model.run_tool`: tối đa 8 lần, `tinh` chỉ với số đã có, `BookGate` khi nhiều sổ khớp tên, công cụ quản lý chỉ cho vai trò admin), kết quả có `ma: tN`, lưu vào phiên để bộ kiểm số dùng.
+- `tools/call`: bỏ `phien` khỏi tham số, tìm phiên. Không có hay hết hạn: lỗi `phien_sai`. Có: chạy như `model.Answerer` (`model.run_tool`: tối đa 8 lần, `tinh` chỉ với số đã có, `BookGate` khi nhiều sổ khớp tên, công cụ quản lý chỉ cho vai trò admin), kết quả có `ma: tN`, lưu vào phiên để bộ kiểm số dùng. Lỗi của công cụ (`phien_sai`, `qua_so_lan_tra`, `chua_chon_so`, tham số sai, API báo lỗi) trả về như kết quả thường `{"loi", "goi_y"}`, không cờ `isError`: Hermes ngắt cả máy chủ `so` 60 giây cho mọi người khi 3 lỗi MCP liền nhau (sửa 7/12/2026 sau khi một câu chạm trần 8 lần tra làm ba câu sau không tra được).
 - Phiên mở khi câu bắt đầu, đóng khi câu xong (cả khi lỗi); quá 120 giây tự hết.
 
 ## Container `hermes-web`

@@ -94,23 +94,26 @@ class Sessions:
             return self._open.pop(ticket, None)
 
     def call(self, name: str, args: dict[str, Any]) -> dict:
-        """Một lần Hermes gọi công cụ `name`. Lỗi trả về model đọc (`ToolError` mang JSON mã lỗi)."""
+        """Một lần Hermes gọi công cụ `name`. Lỗi của công cụ (mã phiên sai, quá số lần tra, sổ chưa chọn, tham số sai, API báo
+        lỗi…) trả về như một kết quả thường `{"loi": …, "goi_y": …}` cho model đọc, không thành lỗi MCP: Hermes đếm lỗi MCP theo
+        cả máy chủ `so` và 3 lỗi liền nhau thì ngắt công cụ 60 giây cho mọi người hỏi (cầu dao, `tools/mcp/client.py` của Hermes,
+        không chỉnh được). Ngày 7/12/2026 một câu "khách nào hứa trả" chạm trần 8 lần tra, 3 lượt `qua_so_lan_tra` liền làm ba
+        câu sau của người khác không tra được gì. Chỉ lỗi bất ngờ (lỗi code) mới còn là lỗi MCP."""
         args = dict(args)
         session = self.get(args.pop("phien", None))
         if session is None:
-            raise v7_office_mcp.ToolError(json.dumps(WRONG, ensure_ascii=False))
+            return dict(WRONG)
         with session.lock:
             session.calls += 1
             session.tools.append(name)
             if name == man.NAME:
                 built, reply = model.run_screen(args, session.results, session.calls)
-                if built is None:
-                    raise v7_office_mcp.ToolError(json.dumps(reply, ensure_ascii=False))
-                session.man, session.man_args = built, args
+                if built is not None:
+                    session.man, session.man_args = built, args
                 return reply
             result, error = model.run_tool(session.ctx, name, args, session.results, session.calls, session.gate)
             if error:
-                raise v7_office_mcp.ToolError(json.dumps(result, ensure_ascii=False))
+                return result
             session.results.append(result)
             session.recipe.append((name, args))
             session.gate.seen(name, result)

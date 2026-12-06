@@ -13,7 +13,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-import v7_office_mcp  # noqa: E402
 from test_zalo_bot_hermes import TOTALS, FakeHermes, context  # noqa: E402
 from test_zalo_bot_man import BOARD, TABLE  # noqa: E402
 from test_zalo_bot_model import ADMIN, DATA, NOW, FakeClient, Opener, final, tool_use  # noqa: E402
@@ -170,9 +169,7 @@ class HermesTests(unittest.TestCase):
         run = self.sessions.table()["no_khach"][2]
         replies = [run({"khach_id": 7, "phien": ticket}) for _ in range(model.MAX_TOOL_CALLS - 1)]
         self.assertEqual(replies[0]["ma"], "t2")
-        with self.assertRaises(v7_office_mcp.ToolError) as caught:
-            run({"khach_id": 7, "phien": ticket})
-        self.assertEqual(json.loads(str(caught.exception))["loi"], "qua_so_lan_tra")
+        self.assertEqual(run({"khach_id": 7, "phien": ticket})["loi"], "qua_so_lan_tra")
         self.assertEqual(self.sessions.get(ticket).tools, ["no_khach"] * (model.MAX_TOOL_CALLS + 1))
 
 

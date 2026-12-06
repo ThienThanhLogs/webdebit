@@ -75,16 +75,13 @@ class SessionTests(unittest.TestCase):
     def test_wrong_old_or_closed_ticket_is_refused(self):
         ticket = self.sessions.open(context(), "khách A nợ bao nhiêu")
         for bad in ("0" * 16, "khong-phai-ma", None):
-            with self.assertRaises(v7_office_mcp.ToolError) as caught:
-                self.sessions.table()["tong_quan"][2]({"phien": bad} if bad else {})
-            self.assertEqual(json.loads(str(caught.exception))["loi"], "phien_sai")
+            reply = self.sessions.table()["tong_quan"][2]({"phien": bad} if bad else {})
+            self.assertEqual(reply["loi"], "phien_sai")
         self.clock[0] += hermes_tools.TTL + 1
-        with self.assertRaises(v7_office_mcp.ToolError):
-            self.call(ticket, "no_khach", khach_id=7)
+        self.assertEqual(self.call(ticket, "no_khach", khach_id=7)["loi"], "phien_sai")
         fresh = self.sessions.open(context(), "hỏi")
         self.sessions.close(fresh)
-        with self.assertRaises(v7_office_mcp.ToolError):
-            self.call(fresh, "no_khach", khach_id=7)
+        self.assertEqual(self.call(fresh, "no_khach", khach_id=7)["loi"], "phien_sai")
 
     def test_tools_run_as_the_asker_and_number_results(self):
         opener = LoginOpener()
@@ -93,20 +90,34 @@ class SessionTests(unittest.TestCase):
         second = self.call(ticket, "tinh", phep="cong", so=["350000000", "120500000"])
         self.assertEqual((first["ma"], second["ma"]), ("t1", "t2"))
         self.assertEqual(set(opener.logins), {USER.login})
-        with self.assertRaises(v7_office_mcp.ToolError) as caught:
-            self.call(ticket, "may_chay")          # công cụ quản lý: người vai trò user không gọi được
-        self.assertEqual(json.loads(str(caught.exception))["loi"], "khong_co_cong_cu_nay")
+        refused = self.call(ticket, "may_chay")          # công cụ quản lý: người vai trò user không gọi được
+        self.assertEqual(refused["loi"], "khong_co_cong_cu_nay")
+        self.assertNotIn("ma", refused)                  # lỗi không thành kết quả tN cho chỗ trống
         held = self.sessions.get(ticket)
         self.assertEqual(held.tools, ["no_khach", "tinh", "may_chay"])
         self.assertEqual(len(held.results), 2)
+
+    def test_tool_errors_are_plain_results_so_hermes_breaker_does_not_pause_the_book_for_everyone(self):
+        # Hermes đếm lỗi MCP (isError) theo cả máy chủ `so`: 3 lỗi liền nhau thì ngắt công cụ 60 giây cho mọi người hỏi.
+        # Lỗi của công cụ (quá số lần tra, mã phiên sai, công cụ không có) phải đi như kết quả thường: không có cờ isError.
+        ticket = self.sessions.open(context(), "khách nào hứa trả")
+        for _ in range(model.MAX_TOOL_CALLS):
+            self.call(ticket, "no_khach", khach_id=7)
+        table = self.sessions.table()
+        replies = [v7_office_mcp.handle({"jsonrpc": "2.0", "id": n, "method": "tools/call",
+                                         "params": {"name": "no_khach", "arguments": {"khach_id": 7, "phien": phien}}},
+                                        table, hermes_tools.SERVER)
+                   for n, phien in enumerate((ticket, ticket, "0" * 16), 1)]
+        for reply in replies:
+            self.assertIs(reply["result"]["isError"], False)
+        self.assertEqual([json.loads(reply["result"]["content"][0]["text"])["loi"] for reply in replies],
+                         ["qua_so_lan_tra", "qua_so_lan_tra", "phien_sai"])
 
     def test_call_cap_and_open_cap(self):
         ticket = self.sessions.open(context(), "khách A nợ bao nhiêu")
         for _ in range(model.MAX_TOOL_CALLS):
             self.call(ticket, "no_khach", khach_id=7)
-        with self.assertRaises(v7_office_mcp.ToolError) as caught:
-            self.call(ticket, "no_khach", khach_id=7)
-        self.assertEqual(json.loads(str(caught.exception))["loi"], "qua_so_lan_tra")
+        self.assertEqual(self.call(ticket, "no_khach", khach_id=7)["loi"], "qua_so_lan_tra")
         for _ in range(hermes_tools.MAX_OPEN + 5):
             self.sessions.open(context(), "hỏi")
         self.assertEqual(len(self.sessions._open), hermes_tools.MAX_OPEN)
