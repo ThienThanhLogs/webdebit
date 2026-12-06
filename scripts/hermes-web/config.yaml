@@ -10,6 +10,9 @@ agent:
   # Bộ não chờ mỗi câu 90 giây và chặn công cụ sau 8 lần; Hermes dừng sớm hơn chút để kịp trả bản nháp.
   max_turns: 12
   run_budget_seconds: 80
+  # Có mức nghĩ thì Hermes gửi `thinking: {type: adaptive, display: summarized}`: Claude trả bản tóm tắt phần nghĩ, trang Hỏi đáp
+  # hiện (HOI-MAN-01 mục 6). `high` là mức Sonnet 5.5 vẫn dùng khi không đặt, nên không đổi cách nghĩ hay tiền.
+  reasoning_effort: high
 # Mỗi câu là một cuộc ngắn, bộ não giữ ngữ cảnh 10 lượt; Hermes không nhớ gì về người hỏi giữa các câu.
 memory:
   memory_enabled: false

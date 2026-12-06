@@ -92,6 +92,11 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
 .hdt-buoc-dau{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;color:var(--credit)}
 .hdt-buoc-dau svg{width:14px;height:14px}
 .hdt-dap>.hdt-buoc-ds{padding-left:21px}
+/* Phần nghĩ (HOI-MAN-01 mục 6): khối chữ xám xen giữa các bước, giữ xuống dòng của bot; dòng báo che số nhỏ hơn, thẳng với chữ. */
+.hdt-buoc-ds li.hdt-nghi{align-items:flex-start;padding:3px 0;color:var(--ink-3)}
+.hdt-nghi .hdt-buoc-dau{height:20px;color:var(--ink-3)}
+.hdt-nghi-chu{white-space:pre-line;overflow-wrap:anywhere}
+.hdt-buoc-ds li.hdt-nghi-che{min-height:0;padding:2px 0 0 24px;color:var(--ink-3);font-size:13px}
 
 /* Câu trả lời: chữ thẳng trên nền trắng. Dòng "Đã tra sổ · N giây" nhỏ ở đầu; dòng nguồn xám; hàng việc (Mở trang, Báo sai). */
 .hdt-dap{display:flex;flex-direction:column;gap:8px;animation:hdt-vao .24s ease-out}

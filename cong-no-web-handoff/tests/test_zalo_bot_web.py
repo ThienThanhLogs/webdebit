@@ -33,17 +33,20 @@ def wire(**payload) -> bytes:
 
 class FakeAnswerer:
     """Thay `model.Answerer`: trả `Answer` định sẵn, ghi lại câu hỏi, ngữ cảnh, link_base và cờ màn nhận được; có `progress` thì báo
-    tên các công cụ của câu trả lời như vòng model thật."""
+    tên các công cụ của câu trả lời như vòng model thật; có `think` thì trước đó gửi các đoạn nghĩ `thoughts`."""
 
-    def __init__(self, *answers):
+    def __init__(self, *answers, thoughts=()):
         self.answers = list(answers)
+        self.thoughts = list(thoughts)
         self.calls = []
         self.previous = []
 
-    def answer(self, user, question, history=(), *, link_base=None, screens=False, previous=None, progress=None):
+    def answer(self, user, question, history=(), *, link_base=None, screens=False, previous=None, progress=None, think=None):
         self.calls.append((user.login, question, list(history), link_base, screens))
         self.previous.append(previous)
         result = self.answers.pop(0)
+        for text in self.thoughts if think is not None else ():
+            think(text)
         for name in result.tools if progress is not None else ():
             progress(name)
         return result
@@ -307,7 +310,7 @@ class WebSocketTests(unittest.TestCase):
         (base / "web").mkdir()
         cfg = config.Config(enabled=True, users_file=base / "u.json", socket=base / "k.sock", state_dir=base / "state",
                             release_link=base / "cur", model="claude-haiku-5-5", web_socket=base / "web" / "w.sock")
-        fake = FakeAnswerer(answered())
+        fake = FakeAnswerer(answered(), thoughts=["Tìm sổ khách A, nợ 350.000.000 đ."])
         hoi = v7_hoi.Hoi(v7_hoi.unix_transport(str(cfg.web_socket)))
         results = {}
 
@@ -338,8 +341,11 @@ class WebSocketTests(unittest.TestCase):
         self.assertEqual(results["answer"]["ket_qua"], "answered")
         self.assertEqual(results["answer"]["mo"], "/so-khach-v7-live.html?customer=7")
         self.assertEqual(results["answer"]["buoc"], ["no_khach"])   # dòng web_step đi trước câu trả lời trên cùng kết nối
+        self.assertEqual(results["answer"]["nghi"], [{"sau": 0, "chu": "Tìm sổ khách A, nợ ••• đ."}])   # che số ở bộ não
         self.assertEqual(results["flag"], (200, {"da_bao": True}))
-        lines = [json.loads(line) for line in next(cfg.log_dir.glob("*.jsonl")).read_text(encoding="utf-8").splitlines()]
+        log = next(cfg.log_dir.glob("*.jsonl")).read_text(encoding="utf-8")
+        self.assertNotIn("Tìm sổ", log)   # phần nghĩ không ghi nhật ký
+        lines = [json.loads(line) for line in log.splitlines()]
         self.assertEqual([line["outcome"] for line in lines], ["answered", "flagged"])
         self.assertEqual(lines[0]["ref"], lines[1]["ref"])
         self.assertFalse(cfg.web_socket.exists())
