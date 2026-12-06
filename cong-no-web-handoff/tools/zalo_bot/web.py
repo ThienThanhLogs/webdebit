@@ -34,7 +34,7 @@ import json
 import re
 from dataclasses import dataclass
 
-from . import config, core, model, protocol, tools
+from . import config, core, man_truoc, model, protocol, tools
 from .protocol import ProtocolError
 
 REF = re.compile(r"^[0-9a-f]{16}$")
@@ -232,15 +232,19 @@ class WebChannel:
             return reply(event.ref, "late_queued", core.LATE)
         if tools.fold(event.text).strip(" .!?") in core.RESET_WORDS:
             service._history.pop(key, None)
+            service._previous.pop(key, None)
             service.counters.add("web_reset", started)
             service.write_log({**base, "outcome": "reset"}, started)
             return reply(event.ref, "reset", core.RESET_REPLY)
         history = service.recent(key, started)
+        # Câu hỏi tiếp sửa màn: kết quả tra của câu trả lời trước (còn hạn) mở lại ở t1…tK (HOI-MAN-01 mục 4, man_truoc).
+        previous = man_truoc.usable(service._previous.get(key), started) if history else None
         answerer = service.web_answerer(user.login)   # Hermes web cho login trong `hermes_web` (HERMES-WEB-01)
         # Chỉ truyền `progress` khi API xin bước: bộ trả lời không có tham số đó (bản cũ, bản giả) vẫn chạy như trước.
         steps = {"progress": progress_writer(event.ref, writer)} if event.steps and writer is not None else {}
         try:
-            result = await asyncio.to_thread(answerer.answer, user, event.text, history, link_base="", screens=True, **steps)
+            result = await asyncio.to_thread(answerer.answer, user, event.text, history, link_base="", screens=True,
+                                             previous=previous, **steps)
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
             result = model.Answer(model.FAILED, "error", problems=["unexpected"])
         now = service.clock()
@@ -249,9 +253,12 @@ class WebChannel:
             service.counters.add("web_hermes" if result.engine == "hermes" else "web_hermes_down", now)
         if result.outcome == "answered" and result.body:
             service._history.setdefault(key, []).append((now, event.text, result.body))
+            kept = man_truoc.keep(result.results, result.screen_args, result.reused, previous, now)
+            if kept is not None:
+                service._previous[key] = kept
         service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
                            "problems": result.problems, "model": service.cfg.model, "cost_nano_usd": result.cost_nano_usd,
                            "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history),
-                           "man": (result.man or {}).get("loai")}, now)
+                           "man": (result.man or {}).get("loai"), "ket_qua_truoc": result.reused}, now)
         text, notes, link = split(result)
         return reply(event.ref, result.outcome, text, notes, link, result.man if result.outcome == "answered" else None)

@@ -94,6 +94,32 @@ class BlockTests(unittest.TestCase):
             self.assertIsNotNone(man.build({**args, "khoi": khoi}, [BOARD, RATIO])[1].get("loi"))
         self.assertIsNone(v7_hoi_man.clean_man({**screen, "khoi": [screen, screen["khoi"][0]]}), "màn nhiều khối không lồng nhau")
 
+    def test_side_by_side_puts_the_first_half_left_and_needs_matching_halves(self):
+        other = {**MONTH, "link": "/so-khach-v7-live.html?customer=9&month=2026-11",
+                 "thang_nay": {**MONTH["thang_nay"], "end_of_month_vnd": "40000000"}}
+        side = {"loai": "the_so", "o": [{"cho": "t1.thang_nay.end_of_month_vnd", "nhan": "Nợ cuối tháng"}]}
+        args = {"loai": "nhieu", "tieu_de": "So sánh hai khách", "canh": True,
+                "khoi": [side | {"tieu_de": "Khách A"}, FLOW, side | {"tieu_de": "Khách B", "o": [{**side["o"][0], "cho": "t2.thang_nay.end_of_month_vnd"}]},
+                         {**FLOW, "o": [{**c, "cho": c["cho"].replace("t1.", "t2.")} for c in FLOW["o"]]}]}
+        other["thang_nay"] = {**other["thang_nay"], "prior_months_vnd": "0", "charges_vnd": "130000000"}
+        screen, reply = man.build(args, [MONTH, other])
+        self.assertIs(screen["canh"], True)
+        self.assertEqual([(b["tieu_de"], b["loai"]) for b in screen["khoi"]],
+                         [("Khách A", "the_so"), ("Nợ tháng 11", "thac"), ("Khách B", "the_so"), ("Nợ tháng 11", "thac")])
+        self.assertEqual((screen["khoi"][0]["o"][0]["gia_tri"], screen["khoi"][2]["o"][0]["gia_tri"]), (182600000, 40000000))
+        self.assertIsNone(screen["mo"], "hai sổ khác nhau thì không có một nút Mở trang chung")
+        self.assertEqual((reply["khoi"], reply["canh"]), (["the_so", "thac", "the_so", "thac"], True))
+        self.assertEqual(v7_hoi_man.clean_man(screen), screen)
+        same, _ = man.build({**args, "khoi": [args["khoi"][0], args["khoi"][0]]}, [MONTH, other])
+        self.assertEqual(same["mo"], MONTH["link"], "hai bên cùng một sổ thì giữ nút Mở trang")
+        for khoi in ([args["khoi"][0], FLOW], args["khoi"][:3], [args["khoi"][0], FLOW, FLOW, args["khoi"][0]]):
+            self.assertTrue(man.build({**args, "khoi": khoi}, [MONTH, other])[1]["loi"].startswith("canh_lech"), khoi)
+        self.assertTrue(man.build({**args, "canh": "co"}, [MONTH, other])[1]["loi"].startswith("canh_sai"))
+        self.assertNotIn("canh", man.build({**args, "canh": False}, [MONTH, other])[0])
+        for bad in ({**screen, "canh": False}, {**screen, "canh": 1}, {**screen, "khoi": screen["khoi"][:3]},
+                    {**screen, "khoi": [screen["khoi"][0], screen["khoi"][1], screen["khoi"][1], screen["khoi"][0]]}):
+            self.assertIsNone(v7_hoi_man.clean_man(bad), bad.get("canh"))
+
     def test_screen_too_large_is_refused(self):
         long = {**BOARD, "khach_no_nhieu_nhat": [{"name": "K" * 190 + str(i), "outstanding_vnd": i} for i in range(50)]}
         block = {"loai": "bang", "tieu_de": "x", "nguon": "t1.khach_no_nhieu_nhat",

@@ -38,9 +38,11 @@ class FakeAnswerer:
     def __init__(self, *answers):
         self.answers = list(answers)
         self.calls = []
+        self.previous = []
 
-    def answer(self, user, question, history=(), *, link_base=None, screens=False, progress=None):
+    def answer(self, user, question, history=(), *, link_base=None, screens=False, previous=None, progress=None):
         self.calls.append((user.login, question, list(history), link_base, screens))
+        self.previous.append(previous)
         result = self.answers.pop(0)
         for name in result.tools if progress is not None else ():
             progress(name)

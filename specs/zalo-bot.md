@@ -223,7 +223,7 @@ Chỗ thiếu đã biết:
   - `0 đ` gõ tay luôn bị chặn (số 0 phải là chỗ trống); số âm gõ tay phải có đúng giá trị âm đó;
   - số làm tròn phải có ít nhất hai chữ số có nghĩa ("khoảng 1,2 tỷ", không "khoảng 1 tỷ"), có chữ "khoảng/gần/hơn…" ngay trước và đúng chiều: "hơn" thì số thật không nhỏ hơn số ghi và chưa tới bậc kế tiếp, "gần" thì ngược lại;
   - số nhóm chữ số không kèm đơn vị, và số trơn từ 4 chữ số, phải trùng một giá trị trong kết quả công cụ (năm 2000–2099 được);
-  - số nhỏ trơn phải trùng một số trong kết quả công cụ hay đứng cạnh từ đếm ("3 chuyến", "tháng 10");
+  - số nhỏ trơn phải trùng một số trong kết quả công cụ hay đứng cạnh từ đếm ("3 chuyến", "tháng 10"); số đầu của khoảng hai số nhỏ trước từ đếm cũng được ("trễ 3–6 tháng", "1-2 chuyến", từ 6/12/2026: nhãn tuổi nợ của màn so sánh bị chặn nhầm);
   - không kiểm (từ 4/12/2026, theo bộ câu mẫu chạy trên `hao`): chữ số nằm trong tên sổ mà model gõ lại đúng như trường tên của kết quả công cụ (bỏ dấu gạch, đổi khoảng trắng vẫn nhận; chỉ trường tên, không lấy tên nhóm hay chữ người ngoài đặt; tên phải có chữ cái), và số thứ tự đầu dòng tới 2 chữ số ("1. ", "2) ");
   - phần trăm phải trùng một tỉ lệ của công cụ `tinh`; số tiền viết bằng chữ ("năm trăm triệu") bị chặn.
 - **Dòng sổ và nguồn do bot thêm, chỉ từ các kết quả được trích:** mỗi kết quả có mã sổ cho một dòng `Sổ: <tên> (mã <mã>) · <kỳ>`, kết quả khác có kỳ thì `Kỳ: …`; rồi trang nguồn, giờ dữ liệu, link mở trang. Dòng "khớp Sheet" và "Lưu ý" lệch Sheet bỏ ngày 5/12/2026 (máy thôi đối chiếu Sheet sổ nợ từ 1/12/2026). Câu trả lời không trích kết quả nào thì không có dòng nào, để câu chưa kiểm không trông như đã kiểm. Link model tự viết bị bỏ.

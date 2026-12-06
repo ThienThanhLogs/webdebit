@@ -189,7 +189,7 @@ class WebTests(unittest.TestCase):
         self.calls = []
 
         class Answerer:
-            def answer(inner, user, question, history=(), *, link_base=None, screens=False):
+            def answer(inner, user, question, history=(), *, link_base=None, screens=False, previous=None):
                 self.calls.append((link_base, screens))
                 return answers[len(self.calls) - 1]
 

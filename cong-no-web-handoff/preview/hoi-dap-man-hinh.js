@@ -25,7 +25,8 @@ globalThis.HoiDapManHinh = (() => {
     const list = h.el('ol', 'hdm-cot-doc');
     const kieu = man.cot[1].kieu;
     const sizes = man.dong.map(([, value]) => big(value));
-    const top = sizes.reduce((max, size) => (size !== null && size > max ? size : max), 0n);
+    // Màn so sánh truyền thang chung (h.scale) để hai biểu đồ cạnh nhau cao thấp đúng tỉ lệ với nhau.
+    const top = h.scale ?? sizes.reduce((max, size) => (size !== null && size > max ? size : max), 0n);
     let lastYear = null;
     man.dong.forEach(([label, value], index) => {
       const item = h.el('li');
