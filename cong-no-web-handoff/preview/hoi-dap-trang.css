@@ -1,11 +1,14 @@
 /* Trang Hỏi đáp (HOI-MAN-01): kiểu khung chat AI nền sáng, theo bản người dùng chốt 5/12/2026 ("Chốt chat sáng"). Lúc trống là
    màn chào giữa trang (câu hỏi lớn, ô gõ bo tròn, gợi ý dạng viên thuốc); hỏi rồi thành cột chat giữa rộng tối đa 760px: câu hỏi
-   là bong bóng xám bên phải, câu trả lời là chữ thẳng trên nền trắng, không khung. Menu trái của trang này xám như bản thử (6/12/2026),
-   menu xanh các trang khác giữ nguyên (đổi cả web là việc chốt riêng). Màu xám trung tính khai biến cục bộ ở .hdt; còn lại lấy từ cong-no-theme.css. */
+   là bong bóng bên phải, câu trả lời là chữ thẳng trên nền trắng, không khung. Màu theo cả web (6/12/2026, người dùng chê trang
+   "tự nhiên đổi màu, đơn sắc"): menu xanh như mọi trang (app-nav.css); xám ngả xanh và màu nhấn của cong-no-theme.css, nhấn ở cùng
+   chỗ như khung nổi (hoi-dap.css): nút gửi, Cuộc mới, Mở trang, viền ô gõ khi gõ, ô biểu tượng, câu mình hỏi, dòng đang chọn.
+   Biến --hdt-* khai ở .hdt trỏ vào token; hoi-dap-man.css, hoi-dap-ghim.css, hoi-dap-lenh.css dùng chung. */
 html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
 .hdt{
-  --hdt-bubble:#f0f0f0;--hdt-hover:#f3f3f3;--hdt-tile:#f3f3f3;--hdt-compose:#e3e3e3;--hdt-compose-focus:#a3a3a3;
-  --hdt-send:#0d0d0d;--hdt-send-idle:#e3e3e3;--hdt-send-idle-ink:#8f8f8f;--hdt-shadow:0 1px 2px #0000000a,0 6px 20px #0000000d;
+  --hdt-bubble:var(--accent-soft);--hdt-hover:var(--head);--hdt-tile:var(--line-soft);--hdt-compose:var(--line);--hdt-compose-focus:var(--accent);
+  --hdt-send:var(--accent-ink);--hdt-send-idle:var(--line);--hdt-send-idle-ink:var(--ink-3);--hdt-thanh-xam:#a3a3a3;
+  --hdt-shadow:0 1px 2px #0000000a,0 6px 20px #0000000d;
   --hdt-col:760px;
   box-sizing:border-box;display:flex;flex-direction:column;height:100vh;height:100dvh;margin-left:76px;color:var(--ink)
 }
@@ -23,16 +26,17 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
 .hdt-goi-y{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
 .hdt-goi-y button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid var(--hdt-compose);border-radius:999px;
   background:var(--surface);color:var(--ink-2);font-size:14px;text-align:left}
-.hdt-goi-y button:hover{background:var(--hdt-hover);color:var(--ink)}
+.hdt-goi-y button:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
 .hdt-goi-y button:disabled{opacity:.5;cursor:default}
 .hdt-goi-y svg{color:var(--ink-3)}
+.hdt-goi-y button:hover:not(:disabled) svg{color:var(--accent-ink)}
 .hdt-trang-thai{margin:14px 0 0;text-align:center;color:var(--ink-2)}
 .hdt-trang-thai button{margin-left:8px;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-weight:600}
 .hdt-chan{margin:0;padding:0 20px 12px;text-align:center;color:var(--ink-3);font-size:13px}
 
 /* Ô gõ: một khối bo tròn, ô chữ trên, hàng nhỏ dưới (Chỉ xem sổ · mẹo phím · nút gửi tròn). Dùng chung cho màn chào và cột chat. */
 .hdt-go{border:1px solid var(--hdt-compose);border-radius:calc(var(--radius) * 2.2);background:var(--surface);box-shadow:var(--hdt-shadow)}
-.hdt-go:focus-within{border-color:var(--hdt-compose-focus)}
+.hdt-go:focus-within{border-color:var(--hdt-compose-focus);box-shadow:var(--hdt-shadow),0 0 0 3px var(--accent-soft)}
 .hdt-go textarea{display:block;width:100%;min-height:46px;max-height:180px;padding:12px 18px 2px;border:0;outline:none;background:transparent;
   font:inherit;font-size:16px;line-height:1.5;color:var(--ink);resize:none;overflow-y:auto}
 .hdt-go textarea:focus-visible{outline:none}
@@ -45,6 +49,7 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
 .hdt-go-meo{flex:1;min-width:0;color:var(--ink-3);font-size:13px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hdt-gui{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;
   background:var(--hdt-send);color:#fff}
+.hdt-gui:hover:not(:disabled){background:var(--nav)}
 .hdt-gui svg{width:18px;height:18px;stroke-width:2.4}
 .hdt .hdt-gui:disabled{background:var(--hdt-send-idle);color:var(--hdt-send-idle-ink);cursor:default}
 
@@ -56,21 +61,24 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
   color:var(--ink-2);font-size:14px;white-space:nowrap}
 .hdt-ghost:hover:not(:disabled){background:var(--hdt-hover);color:var(--ink)}
 .hdt-ghost:disabled{color:var(--ink-3);cursor:default}
+/* Cuộc mới: việc duy nhất trên thanh đầu, chữ màu nhấn như "Câu mới" của khung nổi. */
+.hdt-dau .hdt-ghost{font-weight:600}
+.hdt-dau .hdt-ghost:not(:disabled){color:var(--accent-ink)}
 .hdt-cuon{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
 .hdt-log{display:flex;flex-direction:column;gap:20px;width:100%;max-width:var(--hdt-col);margin:0 auto;padding:4px 20px 20px}
 .hdt-chat-duoi{flex:none;width:100%;max-width:var(--hdt-col);margin:0 auto;padding:0 20px 14px}
 .hdt-xuong{position:absolute;left:50%;bottom:132px;translate:-50% 0;display:grid;place-items:center;width:36px;height:36px;padding:0;
   border:1px solid var(--hdt-compose);border-radius:50%;background:var(--surface);color:var(--ink-2);box-shadow:var(--hdt-shadow)}
-.hdt-xuong:hover{color:var(--ink)}
+.hdt-xuong:hover{border-color:var(--accent);color:var(--accent-ink)}
 
-/* Câu hỏi: bong bóng xám bên phải; giờ hỏi dưới, chữ nhỏ. */
+/* Câu hỏi: bong bóng xanh nhạt bên phải (câu của mình có màu, như bong bóng xanh đậm của khung nổi); giờ hỏi dưới, chữ nhỏ. */
 .hdt-hoi-dong{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:3px;max-width:82%}
 .hdt-hoi{padding:9px 16px;border-radius:calc(var(--radius) * 2);background:var(--hdt-bubble);white-space:pre-wrap;overflow-wrap:anywhere}
 .hdt-gio{color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums}
 
 /* Đang tra: ô biểu tượng nhỏ, chữ có vệt sáng chạy qua, số giây, Thôi chờ. Giảm chuyển động thì chữ đứng yên. */
 .hdt-cho{display:flex;align-items:center;gap:10px;min-height:36px;color:var(--ink-3);font-size:14px}
-.hdt-buoc{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:calc(var(--radius) * .6);background:var(--hdt-tile);color:var(--ink-3)}
+.hdt-buoc{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:calc(var(--radius) * .6);background:var(--accent-soft);color:var(--accent-ink)}
 .hdt-buoc svg{width:14px;height:14px}
 .hdt-sang{background:linear-gradient(90deg,var(--ink-3) 0%,var(--ink-3) 38%,var(--ink) 50%,var(--ink-3) 62%,var(--ink-3) 100%);background-size:250% 100%;
   -webkit-background-clip:text;background-clip:text;color:transparent;animation:hdt-sang 1.8s linear infinite;font-variant-numeric:tabular-nums}
@@ -108,11 +116,11 @@ button.hdt-da-tra:hover{background:var(--hdt-hover);color:var(--ink-2)}
 .hdt-ghi li+li{margin-top:2px}
 .hdt-viec{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-left:-8px}
 .hdt-viec a{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-right:4px;margin-left:8px;padding:0 14px;border:1px solid var(--hdt-compose);
-  border-radius:999px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;text-decoration:none}
-.hdt-viec a:hover{background:var(--hdt-hover)}
+  border-radius:999px;background:var(--surface);color:var(--accent-ink);font-size:14px;font-weight:600;text-decoration:none}
+.hdt-viec a:hover{border-color:var(--accent);background:var(--accent-soft)}
 .hdt-viec .hdt-ghost[aria-disabled="true"]{color:var(--ink-3);cursor:default;background:transparent}
 .hdt-bao-loi{margin:0;color:var(--critical);font-size:13px}
-.hdt-quay{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--ink-2);border-radius:50%;animation:hdt-quay 1s linear infinite}
+.hdt-quay{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent-ink);border-radius:50%;animation:hdt-quay 1s linear infinite}
 @keyframes hdt-quay{to{transform:rotate(360deg)}}
 .hdt-dap.loi .hoi-dap-chu{color:var(--critical)}
 .hdt-dap.thoi .hoi-dap-chu{color:var(--ink-2);font-size:15px}
@@ -125,23 +133,9 @@ button.hdt-da-tra:hover{background:var(--hdt-hover);color:var(--ink-2)}
   .hdt-dap .hdt-ghi,.hdt-dap .hdt-viec{transition:none}
 }
 
-/* Menu xám như bản thử (HOI-MAN-01 mục 3, 6/12/2026): chỉ trên trang Hỏi đáp, dải menu cùng tông xám trung tính với khung chat
-   (nền gần trắng, vạch mảnh bên phải, chữ xám, rê chuột nền xám nhạt). Mục, thứ tự, ☰ và ô Tìm khách giữ nguyên app-nav.css;
-   menu xanh của các trang khác chưa đổi (đổi cả web là việc chốt riêng). Vạch phải là bóng trong để dải vẫn rộng 76px. */
-.hdt-body .app-nav{--hdn-nen:#f9f9f9;--hdn-vach:#ececec;--hdn-chu:#5d5d5d;--hdn-re:#efefef;--hdn-dam:#0d0d0d;--hdn-bong:#0000001a;
-  background:var(--hdn-nen);color:var(--hdn-chu);box-shadow:inset -1px 0 var(--hdn-vach)}
-.hdt-body .app-nav>button,.hdt-body .app-nav nav a,.hdt-body .app-nav .search,.hdt-body .app-nav .search input{color:var(--hdn-chu)}
-.hdt-body .app-nav nav{background:linear-gradient(var(--hdn-vach),var(--hdn-vach)) 14px 0/calc(100% - 28px) 1px no-repeat}
-.hdt-body .app-nav nav a,.hdt-body .app-nav .search-label,.hdt-body .app-nav .search input{--ring:var(--hdn-nen);font-weight:400}
-.hdt-body .app-nav>button:hover,.hdt-body .app-nav nav a:hover,.hdt-body .app-nav .search:hover{--ring:var(--hdn-re);background:var(--hdn-re);color:var(--hdn-dam)}
-.hdt-body .app-nav nav a:focus-visible,.hdt-body .app-nav>button:focus-visible{outline-color:var(--accent)}
-.hdt-body .app-nav .search:focus-within{background:var(--surface);box-shadow:inset 0 0 0 1px var(--hdn-vach),6px 0 20px var(--hdn-bong)}
-.hdt-body .app-nav .search:focus-within input{color:var(--ink)}
-.hdt-body .app-nav.menu-open{box-shadow:inset -1px 0 var(--hdn-vach),6px 0 24px var(--hdn-bong)}
-
 @media (max-width:760px){
-  /* Điện thoại: dải menu thu còn nút ☰ trên nền trắng của trang (app-nav.css), không cần nền xám hay vạch. */
-  .hdt-body .app-nav:not(.menu-open){background:transparent;box-shadow:none}
+  /* Điện thoại: dải menu thu còn nút ☰ (app-nav.css). Nút nằm trên nền trắng của trang này (trang khác có thanh đầu): chữ xám đậm cho thấy được. */
+  .hdt-body .app-nav:not(.menu-open)>button{color:var(--ink-2)}
   .hdt{margin-left:0}
   .hdt-home-giua{padding:64px 14px 8px}
   .hdt-home h1{font-size:22px}

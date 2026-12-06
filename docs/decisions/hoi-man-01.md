@@ -8,13 +8,13 @@ Hỏi đáp trên web có thêm **trang Hỏi đáp kiểu khung chat AI nền s
 
 1. **Kiểu khung chat sáng** (người dùng chốt 5/12/2026). Trang riêng `/hoi-dap.html`, cho mọi login web được vào ([`QUYEN-01`](quyen-01.md)):
    - Chưa hỏi gì: màn chào giữa trang, câu "Hôm nay bạn muốn xem gì trong sổ?", ô gõ lớn bo tròn ghi "Chỉ xem sổ", bốn câu gợi ý.
-   - Đã hỏi: cột chat giữa trang, rộng tối đa 760px. Câu hỏi là bong bóng xám bên phải. Câu trả lời là chữ thẳng trên nền trắng, không khung, có dòng "Đã tra sổ · N giây" ở đầu.
+   - Đã hỏi: cột chat giữa trang, rộng tối đa 760px. Câu hỏi là bong bóng xám bên phải (từ 6/12/2026 xanh nhạt theo màu của web, mục 3). Câu trả lời là chữ thẳng trên nền trắng, không khung, có dòng "Đã tra sổ · N giây" ở đầu.
    - Chữ trả lời hiện dần trong khoảng một giây. Máy đặt giảm chuyển động thì hiện ngay.
    - Đang tra: dòng "Đang tra sổ… N giây" có vệt sáng chạy qua và nút Thôi chờ.
    - Dưới câu trả lời: các dòng nguồn, nút "Mở trang", nút "Báo sai".
    - Không có nút Chép: người dùng đã không chọn ở [`HOI-WEB-01`](hoi-web-01.md) mục 8. Không có nút thích: chưa có chỗ dùng.
 2. **Khung nổi giữ nguyên** ở mọi trang khác ([`HOI-WEB-01`](hoi-web-01.md) mục 8). Đầu khung thêm nút mở trang Hỏi đáp. Hai nơi dùng chung một cuộc hỏi trong tab: lịch sử, câu đang tra, Báo sai.
-3. **Không thêm mục menu** (Claude đặt). Bảy mục đã chạm đáy khung 1280×560 ([`LICH-SU-GHI-SO-01`](lich-su-ghi-so-01.md)), nên vào trang từ nút trên khung nổi. **Menu xám trên trang Hỏi đáp** (6/12/2026; người dùng giao "hoàn thiện toàn bộ giúp mình", trong đó có làm menu xám của bản thử; cách làm Claude đặt): trên trang này dải menu xám nhạt như bản thử, cùng tông với khung chat; mục và thứ tự không đổi. Các trang khác giữ menu xanh: đổi menu cả web là việc chốt riêng, **CÒN MỞ**.
+3. **Không thêm mục menu** (Claude đặt). Bảy mục đã chạm đáy khung 1280×560 ([`LICH-SU-GHI-SO-01`](lich-su-ghi-so-01.md)), nên vào trang từ nút trên khung nổi. **Màu theo cả web** (6/12/2026): sáng cùng ngày Claude làm menu xám của bản thử chỉ trên trang này (người dùng giao "hoàn thiện toàn bộ giúp mình"). Chiều 6/12 người dùng xem trên `hao` và chê trang "tự nhiên đổi màu, đơn sắc", nên bỏ menu xám: trang dùng **menu xanh như mọi trang** và màu của `cong-no-theme.css` (xám ngả xanh, màu nhấn xanh). Màu nhấn đặt ở cùng chỗ như khung nổi: nút gửi, Cuộc mới, Mở trang, viền ô gõ khi đang gõ, ô biểu tượng, thẻ màn đang mở, dòng đang chọn, câu mình hỏi (bong bóng xanh nhạt). Bố cục khung chat sáng (mục 1) giữ nguyên. Cách làm Claude đặt. Claude hiểu là người dùng không muốn menu xám, nên việc đổi menu cả web sang xám cũng thôi; người dùng muốn thì chốt lại.
 4. **Bot dựng màn** (giai đoạn 2, làm 5/12/2026; hướng do người dùng chọn, cách làm Claude đặt):
    - Câu trả lời có thể kèm một màn ở ngăn bên phải, loại bảng, thẻ số hoặc cột ngang. Câu vừa về có màn thì ngăn tự mở và cột chat thu còn 400px. Người dùng chưa trả lời câu hỏi về bề rộng này, nên Claude giữ như bản thử. Điện thoại thì ngăn không tự mở, bấm thẻ dưới câu trả lời thì ngăn phủ cả trang.
    - Bot có thêm một công cụ, `dung_man`, chỉ trên web. Công cụ này không đọc gì mới: model chỉ chọn loại màn, danh sách và cột trong kết quả công cụ của chính câu hỏi đó. Số trên màn bộ não lấy thẳng từ kết quả công cụ, model không gõ số; như bộ kiểm số của [`ZALO-BOT-01`](zalo-bot-01.md). Chỉ trường tiền, tên, ngày, số đếm lên được màn.
@@ -32,7 +32,7 @@ Hỏi đáp trên web có thêm **trang Hỏi đáp kiểu khung chat AI nền s
 
 ## Ngày / nguồn
 
-5/12/2026, chat. Người dùng chê giao diện ô chat là nghiệp dư và chọn "Kiểu B" (bot dựng màn trong lúc chat). Người dùng chê các bản thử trên canvas thiết kế: B1, B2, hướng tối và hướng xanh ("vẫn còn cùi quá"). Người dùng muốn giống khung chat IDE với Claude, ChatGPT. Claude dựng hai bản bấm thử kiểu khung chat AI, sáng và tối, bằng dữ liệu giả. Người dùng trả lời "Chốt chat sáng". Mục 2–5 do Claude đặt, trừ ghim riêng từng login ở mục 5 (người dùng chốt 6/12/2026, chat).
+5/12/2026, chat. Người dùng chê giao diện ô chat là nghiệp dư và chọn "Kiểu B" (bot dựng màn trong lúc chat). Người dùng chê các bản thử trên canvas thiết kế: B1, B2, hướng tối và hướng xanh ("vẫn còn cùi quá"). Người dùng muốn giống khung chat IDE với Claude, ChatGPT. Claude dựng hai bản bấm thử kiểu khung chat AI, sáng và tối, bằng dữ liệu giả. Người dùng trả lời "Chốt chat sáng". Mục 2–5 do Claude đặt, trừ ghim riêng từng login ở mục 5 (người dùng chốt 6/12/2026, chat). Chiều 6/12/2026, chat: người dùng gửi ảnh trang Hỏi đáp cạnh trang Tổng quan, chê trang "tự nhiên đổi màu, đơn sắc" (mục 3).
 
 ## Hiệu lực và giới hạn
 
