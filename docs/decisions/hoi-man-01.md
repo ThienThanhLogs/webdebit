@@ -40,6 +40,6 @@ Hỏi đáp trên web có thêm **trang Hỏi đáp kiểu khung chat AI nền s
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT kiểu nhìn (mục 1), hướng bot dựng màn (mục 4, người dùng chọn "Kiểu B"), ghim riêng từng login (mục 5) và hiện phần nghĩ (mục 6; che số và cách hiện là Claude đặt). Không đổi luật tiền, quyền ghi, DB hay hạn mức.
+ĐÃ CHỐT kiểu nhìn (mục 1), mục Hỏi đáp trên menu (mục 3), hướng bot dựng màn (mục 4, người dùng chọn "Kiểu B"), ghim riêng từng login (mục 5) và hiện phần nghĩ (mục 6; che số và cách hiện là Claude đặt). Không đổi luật tiền, quyền ghi, DB hay hạn mức.
 
 Giai đoạn 1 (mục 1–3) chỉ đổi trang web; API, socket và bộ não giữ nguyên. Giai đoạn 2 (mục 4) thêm công cụ `dung_man` cho kênh web (cả Hermes web) và trường `man` ở dòng trả lời của socket và API; lần gọi `dung_man` tính vào trần 8 lần công cụ mỗi câu. Ghim màn (mục 5) thêm bốn đường API `/api/v7/hoi/ghim*` và các dòng `web_pins`, `web_pin`, `web_unpin`, `web_open` trên socket; chỉ đọc sổ, file ghim ở bộ não. Phần nghĩ (mục 6) thêm dòng `web_step` tên `nghi` có `chu` trên socket, tham số `&nghi` và trường `nghi` ở `/api/v7/hoi/tra-loi`; Hermes web được gọi theo luồng (`stream: true`). Bộ trả lời là bộ đang bật cho login đó: bot hoặc Hermes web ([`HERMES-WEB-01`](hermes-web-01.md)). Triển khai tự động khi merge qua `Deploy hao`. Người dùng chưa tự đi hết luồng trên bản thật.
