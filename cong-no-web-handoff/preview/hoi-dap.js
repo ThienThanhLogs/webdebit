@@ -55,7 +55,7 @@ globalThis.HoiDap = (() => {
     names.append(title, el('p', 'hoi-dap-phu', 'Chỉ đọc, không sửa sổ'));
     const fresh = el('button', 'hoi-dap-nut-phu', 'Câu mới');
     fresh.type = 'button';
-    fresh.title = 'Xóa khung và ngữ cảnh, hỏi chuyện khác';
+    fresh.title = 'Bắt đầu cuộc hỏi mới; cuộc này vẫn lưu ở trang Hỏi đáp';
     const big = iconButton('hoi-dap-icon hoi-dap-to', ICON_TO, 'Phóng to khung');
     const full = el('a', 'hoi-dap-icon hoi-dap-trang');
     full.href = '/hoi-dap.html';

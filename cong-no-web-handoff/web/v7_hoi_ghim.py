@@ -96,4 +96,14 @@ def unpin(raw: bytes, login: str) -> tuple[int, dict]:
 
 
 def open_pin(raw: bytes, login: str) -> tuple[int, dict]:
-    return v7_hoi.HOI.start(login, {"type": "web_open", "id": _field(raw, "id", PIN_ID)})
+    """Thân `{"id"[, "cuoc"]}`: `cuoc` là mã cuộc trang Hỏi đáp đặt (HOI-MAN-01 mục 7), màn mở ra thành một lượt của cuộc đó."""
+    try:
+        body = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        body = None
+    if not isinstance(body, dict) or set(body) not in ({"id"}, {"id", "cuoc"}):
+        raise ApiError(400, "GHIM_SAI", "Mã màn không hợp lệ.")
+    pin_id = body["id"]
+    if not isinstance(pin_id, str) or not PIN_ID.fullmatch(pin_id):
+        raise ApiError(400, "GHIM_SAI", "Mã màn không hợp lệ.")
+    return v7_hoi.HOI.start(login, {"type": "web_open", "id": pin_id, **v7_hoi.chat_field(body)})

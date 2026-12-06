@@ -3,7 +3,8 @@
 //   "so sánh" → màn so sánh hai khách cạnh nhau; "nhiều nhất" → bảng; "quá hạn", "rủi ro", "trễ" → màn tổng hợp;
 //   "tháng" → cột theo tháng; câu khác → chữ không có màn. Ghim màn (HOI-MAN-01 mục 5): sẵn ba màn đã ghim; ghim, bỏ ghim giữ trong
 //   trang; mở màn đã ghim trả lại màn cùng loại với "số vừa tra lại". Ba câu có màn kèm bước tra và phần nghĩ (HOI-MAN-01 mục 6,
-//   số trong phần nghĩ đã che như bộ não che).
+//   số trong phần nghĩ đã che như bộ não che). Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): sẵn bốn cuộc đã lưu ở Hôm nay, Hôm qua, 7 ngày
+//   qua, 30 ngày qua; câu hỏi mới lưu vào cuộc theo mã trang gửi; mở, xóa cuộc giữ trong trang.
 (() => {
 'use strict';
 const SO = '/so-khach-v7-live.html?customer=7';
@@ -57,27 +58,65 @@ let pins = [
   { id: '2c3d4e5f', tieu_de: 'So sánh KHACH AN và KHACH BAY', loai: 'nhieu', luc: '2026-12-06T07:15:00+07:00' },
 ];
 let count = 0;
-const asked = new Map();
+const asked = new Map();   // mã câu → { question, cuoc, at }
+const HOUR = 3600 * 1000;
+const NOW = Date.now();
+const DONE = 'Bản thử chỉ trả lời vài câu mẫu: hỏi "so sánh KHACH AN và KHACH BAY", "khách nào nợ nhiều nhất", "bao nhiêu khách quá hạn".';
+// Một lượt như bộ não lưu (tools/zalo_bot/cuoc.py) và API trả (web/v7_hoi_cuoc.py clean_turn).
+const turn = (question, at, answer, ma = null, pin = null) => ({ hoi: question, luc: at, tra: 4200, ma, ket_qua: 'answered',
+  tra_loi: answer.tra_loi, ghi_chu: [`Nguồn: ${NGUON}`], mo: answer.man?.mo ?? SO, ...(answer.man ? { man: answer.man } : {}),
+  buoc: answer.buoc ?? [], nghi: answer.nghi ?? [], ghim: pin, da_bao: false });
+const saved = (id, at, questions) => ({ id, tieu_de: questions[0], sua: at + (questions.length - 1) * 60000,
+  luot: questions.map((question, i) => turn(question, at + i * 60000, pick(question) ?? { tra_loi: DONE })) });
+let chats = [
+  saved('a1b2c3d4e5f60718', NOW - 2 * HOUR, ['Khách nào nợ nhiều nhất?', 'Bao nhiêu khách đang quá hạn?']),
+  saved('b2c3d4e5f6071829', NOW - 26 * HOUR, ['So sánh KHACH AN và KHACH BAY']),
+  saved('c3d4e5f60718293a', NOW - 4 * 24 * HOUR, ['Mỗi tháng năm nay thu được bao nhiêu?']),
+  saved('d4e5f60718293a4b', NOW - 12 * 24 * HOUR, ['Bot tra được những gì?']),
+];
+const listing = () => ({ cuoc: [...chats].sort((a, b) => b.sua - a.sua)
+  .map(chat => ({ id: chat.id, tieu_de: chat.tieu_de, sua: chat.sua, so_cau: chat.luot.length })) });
+function keep(cuoc, question, at, answer, ma, pin) {
+  if (!/^[0-9a-f]{16}$/.test(cuoc ?? '')) return;
+  let chat = chats.find(item => item.id === cuoc);
+  if (!chat) chats = [...chats, chat = { id: cuoc, tieu_de: question.slice(0, 80), sua: at, luot: [] }];
+  chat.luot = [...chat.luot, turn(question, at, answer, ma, pin)].slice(-15);
+  chat.sua = Date.now();
+}
 BanThu.on('GET', '/api/v7/hoi', () => ({ bat: true }));
 BanThu.on('POST', '/api/v7/hoi', body => {
   count += 1;
   const ma = String(count).padStart(16, '0');
-  asked.set(ma, String(body?.cau_hoi ?? ''));
+  asked.set(ma, { question: String(body?.cau_hoi ?? ''), cuoc: body?.cuoc, at: Date.now() });
   return { ma };
 });
 BanThu.on('GET', '/api/v7/hoi/tra-loi', (_, query) => {
-  const question = asked.get(query.get('ma')) ?? '';
+  const ma = query.get('ma');
+  const { question = '', cuoc = null, at = Date.now() } = asked.get(ma) ?? {};
   if (question.startsWith('ghim:')) {
-    const hit = pick(PIN_ASKS[question.slice(5)] ?? '');
-    return { xong: true, ket_qua: 'answered', tra_loi: 'Mở lại màn đã ghim, số vừa tra lại lúc 15:00.', ghi_chu: [], mo: hit.man.mo, man: hit.man };
+    const pin = question.slice(5);
+    const hit = pick(PIN_ASKS[pin] ?? '');
+    const answer = { tra_loi: 'Mở lại màn đã ghim, số vừa tra lại lúc 15:00.', man: hit.man };
+    keep(cuoc, `Mở màn đã ghim: ${hit.man.tieu_de}`, at, answer, ma, pin);
+    return { xong: true, ket_qua: 'answered', tra_loi: answer.tra_loi, ghi_chu: [], mo: hit.man.mo, man: hit.man };
   }
-  const hit = pick(question) ?? {
-    tra_loi: 'Bản thử chỉ trả lời vài câu mẫu: hỏi "so sánh KHACH AN và KHACH BAY", "khách nào nợ nhiều nhất", "bao nhiêu khách quá hạn".' };
+  const hit = pick(question) ?? { tra_loi: DONE };
+  keep(cuoc, question, at, hit, ma, null);
   return { xong: true, ket_qua: 'answered', ghi_chu: [`Nguồn: ${NGUON}`], mo: hit.man?.mo ?? SO, ...hit };
+});
+BanThu.on('GET', '/api/v7/hoi/cuoc', () => listing());
+BanThu.on('GET', '/api/v7/hoi/cuoc/xem', (_, query) => {
+  const chat = chats.find(item => item.id === query.get('id'));
+  if (!chat) throw BanThu.fail(404, 'CUOC_KHONG_CO', 'Không còn cuộc hỏi này (đã xóa hoặc quá 90 ngày).');
+  return { cuoc: { id: chat.id, tieu_de: chat.tieu_de, sua: chat.sua, luot: chat.luot } };
+});
+BanThu.on('POST', '/api/v7/hoi/cuoc/xoa', body => {
+  chats = chats.filter(chat => chat.id !== body?.id);
+  return listing();
 });
 BanThu.on('GET', '/api/v7/hoi/ghim', () => ({ ghim: pins }));
 BanThu.on('POST', '/api/v7/hoi/ghim', body => {
-  const question = asked.get(String(body?.ma ?? '')) ?? '';
+  const question = asked.get(String(body?.ma ?? ''))?.question ?? '';
   const known = question.startsWith('ghim:') ? pins.find(pin => pin.id === question.slice(5)) : null;
   if (known) return { id: known.id, ghim: pins };
   const man = pick(question)?.man;
@@ -95,7 +134,7 @@ BanThu.on('POST', '/api/v7/hoi/ghim/bo', body => {
 BanThu.on('POST', '/api/v7/hoi/ghim/mo', body => {
   count += 1;
   const ma = String(count).padStart(16, '0');
-  asked.set(ma, `ghim:${body?.id}`);
+  asked.set(ma, { question: `ghim:${body?.id}`, cuoc: body?.cuoc, at: Date.now() });
   return { ma };
 });
 BanThu.on('POST', '/api/v7/hoi/bao-sai', () => ({ da_bao: true }));
