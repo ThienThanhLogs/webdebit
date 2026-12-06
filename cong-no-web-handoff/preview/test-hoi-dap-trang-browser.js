@@ -42,6 +42,11 @@ function makeServer(state) {
         if (!state.release) return setTimeout(() => out(waiting()), 50);
         return out(state.answer());
       }
+      if (route === '/api/v7/customers') {
+        state.customerReads = (state.customerReads ?? 0) + 1;
+        return out({ customers: [{ id: 7, name: 'KHACH BAY', commodity: 'durian', status: 'active' },
+          { id: 8, name: 'KHACH BAY HAI', status: 'inactive' }, { id: 9, name: 'KHACH TAM', status: 'active' }] });
+      }
       // HOI-MAN-01 mục 5: ghim màn. Không khai `pins` thì như máy chủ chưa có ghim (503), khối không hiện.
       if (route === '/api/v7/hoi/ghim' && state.pins) {
         if (request.method === 'GET') return out({ ghim: state.pins });
@@ -97,6 +102,11 @@ async function until(check, ms = 3000) {
   }
 }
 const ready = page => page.waitForFunction(() => !document.getElementById('hdt-cau').disabled);
+// Bảng lệnh/chọn khách mở phía nào và có nằm trọn trong màn không.
+const listPlace = page => page.locator('.hdl-ds').evaluate(list => {
+  const box = list.getBoundingClientRect();
+  return { duoi: list.classList.contains('duoi'), tron: box.top >= 0 && box.bottom <= window.innerHeight };
+});
 const noOverflow = page => page.evaluate(() => {
   const root = document.scrollingElement;
   return { x: root.scrollWidth - root.clientWidth, y: root.scrollHeight - root.clientHeight };
@@ -458,6 +468,68 @@ test('Trang Hỏi đáp: điện thoại thì màn không tự mở; bấm thẻ
   assert.equal(await page.locator('#hdt-man').isHidden(), true);
   assert.equal(await page.locator('.hdt-dap').isVisible(), true);
 }, { viewport: { width: 390, height: 700 } }));
+
+test('Trang Hỏi đáp: gõ / ra bảng lệnh, lọc, Enter gửi câu sẵn; /no điền câu mẫu rồi mở chọn khách, chọn thì điền tên và mã sổ; Esc đóng', () => withPage({}, async (page, state) => {
+  await ready(page);
+  assert.equal(await page.locator('#hdt-meo').textContent(), '/ lệnh · @ chọn khách');
+  await page.locator('#hdt-cau').pressSequentially('/');
+  await page.waitForSelector('.hdl-ds:not([hidden]) .hdl-dong');
+  assert.equal(await page.locator('.hdl-dong').count(), 10);
+  assert.equal(await page.locator('#hdt-cau').getAttribute('aria-expanded'), 'true');
+  // Màn chào: ô gõ giữa màn, phía trên chật nên bảng mở phía dưới, nằm trọn trong màn (cuộn trong bảng khi dài).
+  assert.deepEqual(await listPlace(page), { duoi: true, tron: true });
+  await page.keyboard.type('tong');
+  assert.deepEqual(await page.locator('.hdl-ten').allTextContents(), ['/tong-quan']);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdt-dap');
+  assert.deepEqual(state.posts, [{ cau_hoi: 'Tình hình nợ cả sổ: tổng nợ, quá hạn, tuổi nợ' }]);
+  assert.equal(await page.inputValue('#hdt-cau'), '');
+  await page.locator('#hdt-cau').pressSequentially('/no');
+  await page.keyboard.press('Enter');   // dòng đầu: /no
+  await page.waitForFunction(() => document.getElementById('hdt-cau').value === '@ còn nợ bao nhiêu, quá hạn bao nhiêu?');
+  await page.waitForSelector('.hdl-dong');   // danh sách khách đã tải, mở ngay ở chỗ "@"
+  assert.deepEqual(await listPlace(page), { duoi: false, tron: true });   // cột chat: ô gõ ở đáy, bảng mở phía trên
+  await page.keyboard.type('bay');
+  assert.deepEqual(await page.locator('.hdl-ten').allTextContents(), ['KHACH BAY', 'KHACH BAY HAI']);
+  assert.match(await page.locator('.hdl-phu').first().textContent(), /^sổ 7/);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.inputValue('#hdt-cau'), 'KHACH BAY (sổ 7) còn nợ bao nhiêu, quá hạn bao nhiêu?');
+  assert.equal(await page.locator('.hdl-ds').isHidden(), true);
+  assert.equal(state.posts.length, 1, 'chọn khách không gửi câu');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' và @kh');
+  await page.waitForSelector('.hdl-dong');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.hdl-ds').isHidden(), true);
+  assert.equal(state.posts.length, 1, 'Esc chỉ đóng bảng');
+  await page.keyboard.press('Enter');
+  await until(() => state.posts.length === 2);
+  assert.deepEqual(state.posts[1], { cau_hoi: 'KHACH BAY (sổ 7) còn nợ bao nhiêu, quá hạn bao nhiêu? và @kh' });
+  assert.equal(state.customerReads, 1, 'danh sách khách đọc một lần');
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+}));
+
+test('Trang Hỏi đáp: nút Chép chép chữ và nguồn; /chep chép câu gần nhất; màn có bảng có Tải CSV, tệp đúng bảng', () => withPage({ answer: withScreen(TABLE) }, async page => {
+  await page.evaluate(() => { window.chep = []; navigator.clipboard.writeText = async text => { window.chep.push(text); }; });
+  await ready(page);
+  await page.fill('#hdt-cau', 'Ai nợ nhiều nhất?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#hdt-man:not([hidden])');
+  await page.click('.hdt-chep');
+  await page.waitForFunction(() => document.querySelector('.hdt-chep').textContent === 'Đã chép');
+  assert.deepEqual(await page.evaluate(() => window.chep), [`${ANSWER.tra_loi}\n\n${ANSWER.ghi_chu.join('\n')}`]);
+  await page.locator('#hdt-cau').pressSequentially('/chep');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('hdt-meo').textContent === 'Đã chép câu trả lời gần nhất');
+  assert.equal((await page.evaluate(() => window.chep)).length, 2);
+  assert.equal(await page.locator('#hdt-man-csv').isVisible(), true);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#hdt-man-csv')]);
+  assert.match(file.suggestedFilename(), /^hoi-dap-\d{4}-\d{2}-\d{2}-\d{4}\.csv$/);
+  assert.equal(fs.readFileSync(await file.path(), 'utf8'), '﻿Khách,Còn nợ,Trả gần nhất\r\nKHACH TAM,8000000,05/11/2026\r\n'
+    + 'KHACH BAY,12500000,\r\nKHACH CHIN,,20/10/2026\r\nCòn 2 dòng không có trong màn\r\n');
+}));
 
 // HOI-MAN-01 mục 5: ghim màn. Dữ liệu giả.
 const PINS = () => [{ id: '0a1b2c3d', tieu_de: 'Rủi ro công nợ', loai: 'nhieu', luc: '2026-12-04T09:00:00+07:00' },

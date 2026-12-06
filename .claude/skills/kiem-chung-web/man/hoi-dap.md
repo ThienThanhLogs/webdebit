@@ -10,6 +10,9 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Câu trả lời có màn: ngăn phải tự mở, cột chat thu hẹp. Loại màn: bảng (bấm tiêu đề cột để xếp), thẻ số, biểu đồ cột, tuổi nợ chia phần, nợ tăng giảm, màn tổng hợp nhiều khối, màn so sánh hai bên cạnh nhau.
 - Mỗi câu có màn để lại một thẻ trong cột chat: bấm để mở lại màn của câu đó; đóng ngăn bằng nút đóng hoặc Esc.
 - Thôi chờ khi đang tra, Hỏi lại câu vừa thôi; nút "Cuộc mới" xóa cuộc hỏi và về màn chào.
+- Gõ "/" ở đầu ô: bảng 10 lệnh (câu hỏi sẵn, Cuộc mới, Chép); gõ tiếp để lọc, ↑↓ chọn, Enter/Tab dùng, Esc đóng. Lệnh hỏi sẵn gửi luôn; câu mẫu có "@" thì điền vào ô rồi mở chọn khách.
+- Gõ "@" rồi vài chữ tên (không cần dấu): chọn sổ khách, ô gõ điền "TÊN (sổ N)", không gửi.
+- Dưới câu trả lời có nút Chép (chữ và nguồn); ngăn màn có bảng có nút Tải CSV.
 
 ## Vào bằng đường nào
 
@@ -41,7 +44,15 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
                {"waitFor": ".hdt-bao"}, {"waitFor": ".hdt-dap:not(.hien)"}]},
     {"name": "6-dong-man", "note": "đóng ngăn phải: thẻ trong cột chat ghi Mở, chat rộng lại",
      "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "khách nào đang nợ nhiều nhất"]}, {"press": "Enter"},
-               {"waitFor": "#hdt-man:not([hidden])"}, {"waitFor": ".hdt-dap:not(.hien)"}, {"click": "#hdt-man-dong"}, {"waitFor": ".hdt-the-man[aria-expanded=\"false\"]"}]}
+               {"waitFor": "#hdt-man:not([hidden])"}, {"waitFor": ".hdt-dap:not(.hien)"}, {"click": "#hdt-man-dong"}, {"waitFor": ".hdt-the-man[aria-expanded=\"false\"]"}]},
+    {"name": "7-lenh", "note": "gõ / ở màn chào: bảng lệnh mở phía dưới ô gõ, lọc còn một lệnh",
+     "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "/tong"]}, {"waitFor": ".hdl-ds.duoi .hdl-dong >> nth=0"}]},
+    {"name": "8-chon-khach", "note": "sau một câu trả lời, gõ @bay: danh sách sổ khớp mở phía trên ô gõ, sổ ngừng xếp sau",
+     "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "xin chào"]}, {"press": "Enter"},
+               {"waitFor": ".hdt-dap:not(.hien)"}, {"fill": ["#hdt-cau", "@bay"]}, {"waitFor": ".hdl-ds:not(.duoi) .hdl-dong >> nth=1"}]},
+    {"name": "9-chon-xong", "note": "Enter chọn sổ đầu: ô gõ có tên kèm mã sổ, bảng đóng, chưa gửi",
+     "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "@bay"]}, {"waitFor": ".hdl-dong >> nth=0"}, {"press": "Enter"},
+               {"waitFor": "#hdt-cau[aria-expanded=\"false\"]"}]}
   ]
 }
 ```
@@ -56,3 +67,5 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - "Đang tra sổ… N giây", Thôi chờ, Hỏi lại: bản thử trả lời ngay nên không dừng được ở trạng thái đang tra; có trong test trình duyệt.
 - Tài khoản chưa bật, lỗi đọc trạng thái, màn sai khuôn bị bỏ, chữ có thẻ HTML hiện nguyên chữ: bản thử không dựng được, có trong test trình duyệt.
 - Link "Mở trang" trong bản thử chỉ hiện câu "Bản thử chỉ có trang này." và không đi đâu.
+- Bảng lệnh và chọn khách chỉ mở khi có sự kiện gõ: `fill` có phát sự kiện `input` nên mở được; bảng mở phía dưới ô gõ ở màn chào (lớp `duoi`), phía trên khi đã có cột chat. Chờ `.hdl-dong` chứ đừng chờ `.hdl-ds`: lúc danh sách khách đang tải bảng chỉ có dòng "Đang tải danh sách khách…".
+- Chép (cần quyền clipboard) và Tải CSV (tải tệp) không có trong kịch bản: có trong test trình duyệt (chép giả clipboard, đọc tệp tải về).

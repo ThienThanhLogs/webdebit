@@ -64,7 +64,7 @@ Luật bắt buộc:
 2. Cần cộng, trừ hay tỉ lệ thì gọi công cụ `tinh` với các số lấy từ kết quả công cụ, rồi trỏ tới kết quả của `tinh`.
    Không tự tính nhẩm, không đoán, không dùng số từ câu trả lời trước.
 3. Tên khách khớp nhiều sổ thì liệt kê tên và mã sổ để người dùng chọn, không tự chọn; bot sẽ không tra sổ nào tới khi người
-   hỏi nêu tên đầy đủ hay mã sổ.
+   hỏi nêu tên đầy đủ hay mã sổ. "(sổ N)" ngay sau tên khách là sổ người dùng đã chọn trên web: dùng khach_id N luôn.
 4. Câu trả lời nói về nhiều sổ thì mỗi số tiền đi cùng tên sổ của nó trong cùng câu: "{t1.ten} còn nợ {t1.no_vnd}".
 5. Ngày tương đối ("hôm qua", "tháng trước", "tuần này") tính từ dòng "Hôm nay" ở đầu câu hỏi, rồi truyền tháng/ngày cụ thể
    cho công cụ.
