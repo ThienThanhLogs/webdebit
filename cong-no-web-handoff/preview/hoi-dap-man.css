@@ -1,15 +1,17 @@
 /* Màn bot dựng trên trang Hỏi đáp (HOI-MAN-01 mục 4): thẻ dưới câu trả lời và ngăn bên phải. Ngăn mở thì cột chat thu còn
-   400px như bản thử người dùng chốt ("Chốt chat sáng"); màn hẹp thì ngăn phủ cả trang. Màu xám lấy từ biến --hdt-* của
-   hoi-dap-trang.css (ngăn nằm trong .hdt); bảng, cột, thẻ số vẽ ở hoi-dap-man.js. */
+   400px như bản thử người dùng chốt ("Chốt chat sáng"); màn hẹp thì ngăn phủ cả trang. Màu lấy từ biến --hdt-* của
+   hoi-dap-trang.css (ngăn nằm trong .hdt) và token của web: ô biểu tượng, nút Mở trang, thẻ đang mở dùng màu nhấn như khung nổi;
+   bảng, cột, thẻ số vẽ ở hoi-dap-man.js. */
 .hdt[data-man="mo"]{flex-direction:row}
 .hdt[data-man="mo"] .hdt-chat{flex:0 0 400px;min-width:0;border-right:1px solid var(--hdt-compose)}
 .hdt-man{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--surface)}
 .hdt-man-dau{flex:none;display:flex;align-items:center;gap:10px;height:56px;padding:0 10px 0 20px;border-bottom:1px solid var(--hdt-compose)}
-.hdt-man-o,.hdt-the-man-o{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:calc(var(--radius) * .8);background:var(--hdt-tile);color:var(--ink-2)}
+.hdt-man-o,.hdt-the-man-o{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:calc(var(--radius) * .8);background:var(--accent-soft);color:var(--accent-ink)}
 .hdt-man-chu{flex:1;min-width:0}
 .hdt-man-chu h2{margin:0;font-size:15px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hdt-man-chu p{margin:0;color:var(--ink-3);font-size:13px}
-.hdt-man-dau a.hdt-ghost{border:1px solid var(--hdt-compose);border-radius:999px;color:var(--ink);font-weight:600;text-decoration:none}
+.hdt-man-dau a.hdt-ghost{border:1px solid var(--hdt-compose);border-radius:999px;color:var(--accent-ink);font-weight:600;text-decoration:none}
+.hdt-man-dau a.hdt-ghost:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
 .hdt-man-dong{justify-content:center;width:36px;padding:0}
 .hdt-man-dong svg{width:18px;height:18px}
 .hdt-man-than{flex:1;min-height:0;overflow:auto;padding:0 24px 20px;scrollbar-width:thin}
@@ -18,8 +20,9 @@
 /* Thẻ dưới câu trả lời: biểu tượng loại màn, tên, "Bảng · 12 dòng", trạng thái Mở / Đang mở. */
 .hdt-the-man{display:flex;align-items:center;gap:12px;width:100%;max-width:420px;padding:10px 14px 10px 10px;border:1px solid var(--hdt-compose);
   border-radius:calc(var(--radius) * 1.4);background:var(--surface);color:var(--ink);text-align:left;transition:opacity .2s ease-out}
-.hdt-the-man:hover{background:var(--hdt-hover)}
+.hdt-the-man:hover{border-color:var(--accent);background:var(--accent-soft)}
 .hdt-the-man[aria-expanded="true"]{border-color:var(--hdt-compose-focus)}
+.hdt-the-man[aria-expanded="true"] .hdt-the-man-mo{color:var(--accent-ink);font-weight:600}
 .hdt-the-man-o{width:36px;height:36px}
 .hdt-the-man-chu{flex:1;min-width:0;display:flex;flex-direction:column}
 .hdt-the-man-chu strong{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -112,10 +115,10 @@ th[aria-sort="ascending"] .hdm-xep::after{content:'↑'}
 .hdm-thac-dong:first-child{border-top:0}
 .hdm-thac-dong[data-vai="dau"],.hdm-thac-dong[data-vai="cuoi"]{font-weight:600}
 .hdm-thac-ray{position:relative;height:12px;border-radius:calc(var(--radius) * .3);background:var(--hdt-tile)}
-.hdm-thac-thanh{position:absolute;top:0;bottom:0;border-radius:calc(var(--radius) * .3);background:var(--hdt-compose-focus)}
+.hdm-thac-thanh{position:absolute;top:0;bottom:0;border-radius:calc(var(--radius) * .3);background:var(--hdt-thanh-xam)}
 .hdm-thac-dong[data-vai="tang"] .hdm-thac-thanh,.hdm-mau[data-vai="tang"]{background:var(--accent)}
 .hdm-thac-dong[data-vai="giam"] .hdm-thac-thanh,.hdm-mau[data-vai="giam"]{background:var(--credit)}
-.hdm-mau[data-vai="cuoi"]{background:var(--hdt-compose-focus)}
+.hdm-mau[data-vai="cuoi"]{background:var(--hdt-thanh-xam)}
 .hdm-thac-dong[data-vai="tang"] .hdm-thac-so{color:var(--accent-ink)}
 .hdm-thac-dong[data-vai="giam"] .hdm-thac-so{color:var(--credit)}
 .hdm-thac-so{text-align:right;white-space:nowrap}

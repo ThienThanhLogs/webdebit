@@ -8,7 +8,7 @@
 .hdt-ghim-the{position:relative;display:flex;min-width:0}
 .hdt-ghim-mo{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:54px;padding:8px 44px 8px 8px;border:1px solid var(--hdt-compose);
   border-radius:calc(var(--radius) * 1.4);background:var(--surface);color:var(--ink);text-align:left}
-.hdt-ghim-mo:hover{background:var(--hdt-hover)}
+.hdt-ghim-mo:hover{border-color:var(--accent);background:var(--accent-soft)}
 .hdt-ghim-chu{min-width:0;display:flex;flex-direction:column}
 .hdt-ghim-chu strong{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hdt-ghim-chu span{color:var(--ink-3);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -17,7 +17,7 @@
 .hdt-ghim-bo:hover{background:var(--hdt-hover);color:var(--ink)}
 .hdt-ghim-loi{margin:8px 0 0;color:var(--critical);font-size:14px}
 .hdt-man-loi{flex:none;margin:0;padding:8px 24px;border-bottom:1px solid var(--hdt-compose);color:var(--critical);font-size:14px}
-.hdt-man-ghim[aria-pressed="true"]{color:var(--ink);font-weight:600}
+.hdt-man-ghim[aria-pressed="true"]{color:var(--accent-ink);font-weight:600}
 .hdt-man-ghim[aria-pressed="true"] svg{fill:currentColor}
 @media (max-width:760px){
   .hdt-man-ghim{justify-content:center;width:40px;padding:0}
