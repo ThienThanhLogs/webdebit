@@ -22,7 +22,7 @@ function world() {
       { id: 2, bien_so: '99Z-900.02', nhom: 'NHOM GIA', thue_ngoai: false, tai_xe_id: 2, dang_dung: true },
       { id: 3, bien_so: '99Y-800.01', nhom: 'THUE GIA', thue_ngoai: true, tai_xe_id: null, dang_dung: true }],
     chang: [], ung: [], dot: [], events: [], khoa: { '2026-10-01': true }, keys: new Map(), seq: 100, calls: [], posts: [],
-    delay: 0, failNext: 0, down: false,
+    delay: 0, failNext: 0, down: false, giu: null,
   };
   const add = (ngay, cont, phi, o = {}) => {
     const id = ++w.seq;
@@ -185,14 +185,17 @@ function makeServer(w) {
       request.on('end', () => setTimeout(() => {
         const b = JSON.parse(raw);
         w.posts.push({ route, body: b });
-        if (w.failNext > 0) { w.failNext -= 1; request.socket.destroy(); return; }
-        const sig = b.idempotency_key;
-        try {
-          if (w.keys.has(sig)) return out({ ...w.keys.get(sig), lap_lai: true });
-          const result = write(w, route, b);
-          if (result.ok !== false) w.keys.set(sig, result);
-          return out(result);
-        } catch (e) { return out({ error: e.error, message: e.message }, e.status ?? 500); }
+        const traLoi = () => {
+          if (w.failNext > 0) { w.failNext -= 1; request.socket.destroy(); return; }
+          const sig = b.idempotency_key;
+          try {
+            if (w.keys.has(sig)) return out({ ...w.keys.get(sig), lap_lai: true });
+            const result = write(w, route, b);
+            if (result.ok !== false) w.keys.set(sig, result);
+            return out(result);
+          } catch (e) { return out({ error: e.error, message: e.message }, e.status ?? 500); }
+        };
+        if (w.giu) w.giu.then(traLoi); else traLoi();
       }, w.delay));
       return undefined;
     }
@@ -204,6 +207,15 @@ function makeServer(w) {
     const type = file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'text/javascript';
     return send(200, type, fs.readFileSync(file));
   });
+}
+
+// Giữ lệnh ghi ở máy chủ giả tới khi ca thả (gọi hàm trả về): lệnh tới thì vào w.posts rồi nằm chờ, chưa xử lý, chưa trả lời.
+// Dùng thay trễ cố định (w.delay) khi ca cần chắc một lệnh còn đang chờ lúc làm bước sau: máy bận thì trễ cố định hết trước
+// bước đó và ca đỏ dù trang đúng (6/12/2026: ca "Sửa ô liền tay" nhận '700.000' vì lệnh lưu đã xong trước khi bấm Esc).
+function giuGhi(w) {
+  let tha;
+  w.giu = new Promise(resolve => { tha = resolve; });
+  return () => { w.giu = null; tha(); };
 }
 
 async function withPage(fn, { viewport = { width: 1280, height: 720 }, query = '', setup } = {}) {
@@ -544,12 +556,16 @@ test('Tháng trong địa chỉ mà máy chủ không nhận (tháng sau): bỏ 
 
 test('Sửa ô liền tay (audit DX-02): lệnh thứ hai chờ lệnh đầu xong rồi mới gửi, không bị bỏ; vẽ lại giữa chừng không xóa chữ đang gõ', () => withPage(async (page, w) => {
   await page.locator('[data-cach="du"]').first().click();
-  w.delay = 700;
   const a = page.locator('[data-f="luu:103:phi:nang"]'), b = page.locator('[data-f="luu:105:phi:nangha"]');
+  // Máy chủ giữ lệnh tới khi ca thả (giuGhi), không trễ cố định: bước cần lệnh còn chờ thì lệnh chắc còn chờ, máy bận cũng vậy.
+  let tha = giuGhi(w);
   await a.fill('600000');
-  await b.click();   // rời ô a: lệnh đầu đi, máy chủ trả lời sau 700 ms rồi sổ đọc lại và vẽ lại
-  // Gõ chậm ô b trong lúc lệnh đầu chưa xong: lần vẽ lại sau lệnh đầu rơi vào giữa lúc gõ.
-  await b.pressSequentially('1250000', { delay: 160 });
+  await b.click();   // rời ô a: lệnh đầu đi, nằm chờ ở máy chủ
+  // Gõ dở ô b trong lúc lệnh đầu chưa xong rồi thả lệnh đầu: sổ đọc lại và vẽ lại ngay giữa lúc gõ.
+  await b.pressSequentially('125');
+  tha();
+  await page.waitForFunction(() => document.querySelector('[data-f="luu:103:phi:nang"]')?.value === '600.000');   // lần vẽ lại cuối của lệnh đầu
+  await page.keyboard.type('0000');   // gõ tiếp vào ô đang có con trỏ, không bấm lại: vẽ lại phải giữ ô, chữ và chỗ con trỏ
   assert.equal(await b.inputValue(), '1250000', 'vẽ lại không xóa chữ đang gõ');
   await b.press('Tab');
   await page.waitForFunction(() => document.querySelector('[data-f="luu:105:phi:nangha"]')?.value === '1.250.000');
@@ -563,14 +579,29 @@ test('Sửa ô liền tay (audit DX-02): lệnh thứ hai chờ lệnh đầu xo
   assert.equal(await page.locator('[data-f="luu:103:phi:nang"]').inputValue(), '600.000');
   assert.equal(posts(w, '/api/v7/doixe/chang/sua').length, 2, 'Esc không lưu');
   // Esc ở ô còn lệnh lưu đang chờ: ô về số đang chờ lưu (lệnh vẫn chạy), không giả vờ về số cũ.
+  tha = giuGhi(w);
   await a.fill('700000');
   await b.click();
   await a.click();
   await a.fill('5');
   await a.press('Escape');
   assert.equal(await page.locator('[data-f="luu:103:phi:nang"]').inputValue(), '700000');
+  tha();
   await page.waitForFunction(() => document.querySelector('[data-f="luu:103:phi:nang"]')?.value === '700.000');
   assert.deepEqual(posts(w, '/api/v7/doixe/chang/sua').slice(2).map(p => p.body.gia_tri), ['700000'], 'chỉ lệnh đã xếp được gửi, chữ bị Esc thì không');
+  // Rời ô lúc lệnh trước còn chờ: lệnh sau xếp hàng, không bị bỏ; lệnh trước xong và sổ đọc lại rồi mới đi. Cổng làm lệnh đầu ở
+  // trên luôn xong trước khi rời ô b, nên chỉ đoạn này kiểm hàng chờ.
+  tha = giuGhi(w);
+  await b.fill('1300000');
+  await a.click();   // rời ô b: lệnh sửa b đi, nằm chờ
+  await a.fill('800000');
+  await b.click();   // rời ô a lúc lệnh sửa b chưa xong
+  tha();
+  await page.waitForFunction(() => document.querySelector('[data-f="luu:103:phi:nang"]')?.value === '800.000');
+  assert.deepEqual(posts(w, '/api/v7/doixe/chang/sua').slice(3).map(p => [p.body.chang_id, p.body.truoc, p.body.gia_tri]),
+    [[105, '1250000', '1300000'], [103, '700000', '800000']], 'lệnh thứ hai không bị bỏ');
+  assert.deepEqual(w.calls.filter(c => c.includes('/api/v7/doixe')).slice(-4).map(c => c.split('?')[0]),
+    ['POST /api/v7/doixe/chang/sua', 'GET /api/v7/doixe/so', 'POST /api/v7/doixe/chang/sua', 'GET /api/v7/doixe/so'], 'lệnh thứ hai chờ lệnh đầu xong, sổ đọc lại, rồi mới gửi');
 }, { query: '?nguoi=1' }));
 
 test('Soát 5/12/2026 (J3): Enter một dòng nháp lúc sổ đang đọc lại sau khi lưu ô thì ô vẫn hiện số vừa lưu', () => withPage(async (page, w) => {
