@@ -103,7 +103,7 @@ giữ đường riêng ("chưa rõ đã ghi"), không đi qua module này.
 
 ## Lint và lệnh check
 
-`npm run check` ở gốc repo chạy mười bước theo thứ tự: `ruff check`, luật nghiệp vụ
+`npm run check` ở gốc repo chạy mười một bước theo thứ tự: file mới đã `git add` (`lint:git`), `ruff check`, luật nghiệp vụ
 (`scripts/check-business-rules.js`), link tài liệu (`scripts/check-doc-links.js`), cỡ chữ tối thiểu
 (`scripts/check-font-size.js`), token CSS (`scripts/check-css-tokens.js`), secrets và dữ liệu thật (`scripts/check-secrets.js --all`), `eslint`, `unittest` của `cong-no-web-handoff/tests`,
 `node --test` cho model JS, rồi bộ test trình duyệt Playwright (`test:browser`; bộ `test:viewer` của viewer M1 đã bỏ 18/11/2026).
@@ -111,7 +111,16 @@ Từ 19/11/2026 (audit kiến trúc, A11) thiếu Python hoặc chưa tải Chro
 README, không còn SKIP: trước đó máy thiếu công cụ vẫn thoát 0 dù không chạy tầng test. Cố ý chạy thiếu thì bỏ bằng
 `--skip=<mã bước>` (`test:py`, `test:browser`...): bước đó in SKIP, mã thoát vẫn 0 nhưng tổng kết in dòng `CHƯA ĐỦ` kèm
 các mã đã bỏ — xanh khi đó chỉ nói về các bước đã chạy, không dùng làm bằng chứng đủ kiểm.
-`npm run lint` chạy riêng bảy bước lint khi đang sửa dở.
+`npm run lint` chạy riêng tám bước lint khi đang sửa dở.
+
+**Ba bẫy máy dev** (từ 6/12/2026) lệnh tự chặn hoặc tự tránh, không còn là việc phải nhớ:
+
+- `lint:git` đỏ khi còn file mới chưa `git add` (trừ file trong `.gitignore`): luật nghiệp vụ, quét secrets và test đường
+  release chỉ quét file git đã biết, nên file mới từng lọt ở máy rồi đỏ trên CI. Câu báo liệt kê file.
+- `lint:py` đỏ trước khi chạy khi `ruff --version` khác bản ghim trong `requirements-dev.txt`, kèm lệnh `uv run` chạy đúng
+  bản: ruff lệch bản báo lỗi ở file không ai sửa.
+- Trên Windows, mọi bước chạy với thư mục `bash` của Git đứng đầu PATH: từ PowerShell, `bash` vốn là trình khởi chạy WSL
+  làm các test gọi shell đỏ giả.
 
 **Cỡ chữ** (từ 23/11/2026, audit giao diện F6): `check-font-size.js` đỏ khi CSS hay HTML giao diện trong
 `cong-no-web-handoff/preview/` có `font-size`/`font:` dưới 13px (px hoặc rem; pt của bản in debit note không xét). Thang chữ

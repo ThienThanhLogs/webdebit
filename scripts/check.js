@@ -41,6 +41,64 @@ function ruffCommand() {
   return "ruff";
 }
 
+// Ba bẫy máy dev từng chỉ nằm trong ghi chú (ruff lệch bản CI, file mới chưa `git add`, `bash` là WSL) nay do chính
+// lệnh này chặn hoặc tự tránh: ghi chú thì phải có người nhớ đọc, còn bước kiểm thì không ai lách được.
+
+// Bản ruff CI ghim trong requirements-dev.txt; null khi không đọc được dòng ghim.
+function ruffPin(requirementsText) {
+  const pin = /^ruff==([\w.]+)/m.exec(requirementsText);
+  return pin && pin[1];
+}
+
+// Ruff khác bản ghim báo lỗi không có thật ở file không ai sửa (ví dụ I001 khi luật xếp import đổi giữa hai bản):
+// worktree không có .venv thì `ruff` rơi về bản cài chung của máy. Trả câu báo, hoặc false khi khớp hay không so được
+// (không chạy được ruff thì để bước lint:py tự báo).
+function ruffMismatch(versionOutput, pin) {
+  const have = /ruff (\d[\w.]*)/.exec(versionOutput || "");
+  if (!have || !pin || have[1] === pin) return false;
+  return (
+    `ruff đang dùng là ${have[1]}, CI ghim ${pin} (requirements-dev.txt); bản lệch báo lỗi không có thật. ` +
+    "Chạy cả lệnh trong môi trường đúng bản: `uv run --no-project --python 3.14 --with-requirements requirements.txt " +
+    "--with-requirements requirements-dev.txt node scripts/check.js`, hoặc cài lại requirements-dev.txt vào .venv"
+  );
+}
+
+// File mới chưa `git add` (không tính file .gitignore bỏ qua). Nhiều bước chỉ quét file Git đang theo dõi
+// (check-doc-links, check-secrets --all, test_release_paths…), nên file chưa add làm máy xanh mà CI đỏ.
+function untrackedFiles(root) {
+  const listed = spawnSync("git", ["ls-files", "--others", "--exclude-standard", "-z"], { cwd: root, encoding: "utf-8" });
+  if (listed.error || listed.status !== 0) return [];
+  return listed.stdout.split("\0").filter(Boolean);
+}
+
+function untrackedReason(files) {
+  if (!files.length) return false;
+  const shown = files.slice(0, 5).join(", ") + (files.length > 5 ? ` và ${files.length - 5} file nữa` : "");
+  return (
+    `${files.length} file mới chưa \`git add\`: ${shown}. Các bước quét theo Git bỏ qua file chưa add, nên máy xanh mà CI đỏ. ` +
+    "`git add` rồi chạy lại; file không thuộc repo thì đưa vào .gitignore"
+  );
+}
+
+// Trên Windows, `bash` gọi từ PowerShell hay cmd là trình khởi chạy WSL trong System32: nó không hiểu đường dẫn và
+// biến môi trường Windows, làm đỏ oan các test chạy đoạn shell thật (kịch bản release, agent Zalo). Thư mục `bin` của
+// Git for Windows có bash dùng được; đặt nó lên đầu PATH của mọi bước. Null khi không phải Windows hoặc không thấy.
+function gitBashDir() {
+  if (process.platform !== "win32") return null;
+  const probe = spawnSync("git", ["--exec-path"], { encoding: "utf-8" });
+  if (probe.error || probe.status !== 0) return null;
+  // <gốc Git>/<mingw64|ucrt64|…>/libexec/git-core → <gốc Git>/bin
+  const dir = path.resolve(probe.stdout.trim(), "..", "..", "..", "bin");
+  return fs.existsSync(path.join(dir, "bash.exe")) ? dir : null;
+}
+
+// Bản sao env có `dir` đứng đầu PATH. Khóa PATH trên Windows thường viết "Path": sửa đúng khóa đang có.
+function withPathFirst(env, dir) {
+  if (!dir) return env;
+  const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH") || "PATH";
+  return { ...env, [key]: env[key] ? `${dir}${path.delimiter}${env[key]}` : dir };
+}
+
 // Trình thông dịch Python: .venv của dự án khi có, nếu không thì cái nào trên
 // PATH chạy được. Thử thật bằng `--version` thay vì đoán theo nền tảng, vì trên
 // Windows `python` thường là stub của Microsoft Store (gọi là hỏng) còn trên
@@ -89,7 +147,8 @@ const PYTHON = pythonCommand();
 // Danh sách tên khách (secret `WEBDEBIT_TEN_KHACH` trên CI, xem check-secrets.js) chỉ đưa cho bước `lint:sec`;
 // bước khác không cần, và test nào in biến môi trường ra log cũng không làm lộ tên.
 const NAMES_ENV = "WEBDEBIT_TEN_KHACH";
-const envWithoutNames = { ...process.env };
+const envWithNames = withPathFirst(process.env, gitBashDir());
+const envWithoutNames = { ...envWithNames };
 // Tên biến môi trường trên Windows không phân biệt hoa thường.
 for (const key of Object.keys(envWithoutNames)) if (key.toUpperCase() === NAMES_ENV) delete envWithoutNames[key];
 
@@ -106,10 +165,19 @@ function chromiumMissing() {
 
 const steps = [
   {
+    // Bước không chạy lệnh nào: chỉ có điều kiện chặn. Đứng đầu vì nó quyết định các bước quét sau có thấy đủ file không.
+    name: "lint:git  file mới đã git add",
+    blocked: () => untrackedReason(untrackedFiles(ROOT)),
+  },
+  {
     name: "lint:py   ruff",
     cmd: ruffCommand(),
     args: ["check", "."],
     cwd: ROOT,
+    blocked: () => {
+      const version = spawnSync(ruffCommand(), ["--version"], { encoding: "utf-8", env: envWithoutNames });
+      return ruffMismatch(version.stdout, ruffPin(fs.readFileSync(path.join(ROOT, "requirements-dev.txt"), "utf-8")));
+    },
   },
   {
     // Luật nghiệp vụ đã chốt, kiểm trên cả SQL/Python/JS. Chạy cùng nhóm lint
@@ -207,6 +275,9 @@ function planStep(step, skipKeys) {
   if (missing) {
     return { status: "FAIL", reason: `thiếu ${missing}. Cố ý chạy thiếu bước này thì gọi --skip=${stepKey(step)}` };
   }
+  // `blocked()` trả câu báo khi chạy bước này sẽ cho kết quả sai (ruff lệch bản, file chưa add), hoặc false.
+  const blocked = step.blocked && step.blocked();
+  if (blocked) return { status: "FAIL", reason: blocked };
   return { status: "RUN" };
 }
 
@@ -243,10 +314,14 @@ function main(argv) {
     }
 
     console.log(`\n=== ${step.name}\n`);
+    if (!step.cmd) {
+      results.push({ name: step.name, status: "OK" });
+      continue;
+    }
     // `npm` là npm.cmd trên Windows; file .cmd chỉ chạy được qua shell.
     const r = spawnSync(step.cmd, step.args, {
       cwd: step.cwd,
-      env: step.names ? process.env : envWithoutNames,
+      env: step.names ? envWithNames : envWithoutNames,
       stdio: "inherit",
       shell: step.cmd === "npm" && process.platform === "win32",
     });
@@ -266,4 +341,4 @@ function main(argv) {
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { planStep, summarize, stepKey, parseSkipKeys };
+module.exports = { planStep, summarize, stepKey, parseSkipKeys, ruffPin, ruffMismatch, untrackedFiles, untrackedReason, withPathFirst };
