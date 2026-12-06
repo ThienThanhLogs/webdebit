@@ -90,6 +90,19 @@ class EvalTests(unittest.TestCase):
         self.assertGreaterEqual(skipped, 0)
         self.assertLessEqual(len(bot_eval.build(self.ctx, limit=3)[0]), 3)
 
+    def test_work_board_and_web_users_cases_count_from_the_tools(self):
+        """Bảng việc, người vào web hôm nay (6/12/2026): đáp án là số đếm của viec_web, nguoi_dung_web; API không có thì bỏ câu."""
+        self.assertFalse({"viec_cho_quyet", "vao_web_hom_nay"} & {case.id for case in bot_eval.build(self.ctx, limit=100)[0]})
+        tools.reset_cache()
+        extra = {"/api/v7/admin/viec": {"cards": [{"title": "Chọn A hay B", "col": "quyet", "prs": []},
+                                                  {"title": "Làm C", "col": "dang", "prs": []}]},
+                 "/api/v7/admin/users": {"users": [{"login": "a@example.com", "role": "user", "last_seen": "2026-11-22T08:00:00+07:00"},
+                                                   {"login": "b@example.com", "role": "user", "last_seen": "2026-11-21T08:00:00+07:00"}]}}
+        with patch.dict(DATA, extra):
+            ctx = tools.Context(webapi.WebApi(opener=Opener()), ADMIN, now=NOW)
+            by_id = {case.id: case for case in bot_eval.build(ctx, limit=100)[0]}
+        self.assertEqual((by_id["viec_cho_quyet"].expect, by_id["vao_web_hom_nay"].expect), ([["1"]], [["1"]]))
+
     def test_commodity_case_needs_the_page_numbers(self):
         """Câu theo mặt hàng chỉ có khi `tong_quan` có số theo mặt hàng (khớp tổng như trang); nhóm xám không làm câu hỏi."""
         self.assertNotIn("mat_hang", {case.id for case in bot_eval.build(self.ctx)[0]})

@@ -92,6 +92,25 @@ DATA = {
         {"customer_id": 7, "customer": "Khách A", "kind": "receipt", "actor_name": None, "at": "2026-11-22T10:00+07:00"}]},
     "/api/v7/nhat-ky": {"days": {"2026-11-22": {"changes": [["#1", "Tên PR", "web", 1, 1, 1, "09:00"], ["#2", "PR khác", "web", 1, 1, 1, "10:00"]],
                                                 "headline": "Hai thay đổi"}}},
+    # THEO-DOI-01: thẻ việc giả; giờ là giây epoch (updated, started), done_at là chuỗi giờ VN như bảng lưu.
+    "/api/v7/admin/viec": {"checked_at": "2026-11-22T14:55:00+07:00", "error": None, "cards": [
+        {"id": "a1", "title": "Việc đã lên cũ", "col": "xong", "lane": "so-khach", "updated": 1795000000, "done_at": "2026-11-20 10:00",
+         "prs": [{"n": 801, "state": "merged", "title": "PR cũ"}], "tech": "chi tiết kỹ thuật riêng", "log": [[1, "Máy", "Thêm"]]},
+        {"id": "a2", "title": "Việc đang làm", "summary": "Người dùng thấy một nút mới", "col": "dang", "lane": "bao-cao",
+         "updated": 1795300000, "started": 1795290000, "done_at": None, "prs": [{"n": 812, "state": "draft", "title": "x"}],
+         "files": {"truoc": "/anh.png"}},
+        {"id": "a3", "title": "Chọn cách xếp bảng", "note": "Xếp theo nợ hay theo tên", "col": "quyet", "lane": "he-thong",
+         "updated": 1795100000, "done_at": None, "prs": []},
+        {"id": "a4", "title": "Việc đã lên mới", "col": "xong", "lane": "doi-xe", "updated": 1795200000, "done_at": "2026-11-22 09:30",
+         "prs": [{"n": 815, "state": "merged", "title": "y"}, {"n": 816, "state": "la", "title": "z"}]},
+        {"id": "a5", "title": "Thẻ cột lạ", "col": "khong_co", "prs": []}]},
+    # QUYEN-02 + LAN-VAO-01: login là email giả; tên chưa đặt thì bot dùng phần trước @.
+    "/api/v7/admin/users": {"configured": True, "seen_since": "2026-11-20", "users": [
+        {"login": "chu@example.com", "name": "Chủ", "role": "admin", "me": True, "online": False, "last_seen": "2026-11-21T08:00:00+07:00"},
+        {"login": "ketoan@example.com", "name": None, "role": "user", "me": False, "online": True, "last_seen": "2026-11-22T14:58:00+07:00"},
+        {"login": "moi@example.com", "name": "Người mới", "role": "user", "me": False, "online": False, "last_seen": None},
+        {"login": "nv@example.com", "name": "Nhân viên", "role": "user", "me": False, "online": False,
+         "last_seen": "2026-11-22T07:10:00+07:00"}]},
 }
 
 
@@ -124,8 +143,9 @@ class ToolTests(unittest.TestCase):
         staff = {tool.name for tool in tools.for_role("user")}
         self.assertEqual(len(staff), 14)                  # 12 công cụ theo trang + tra tài liệu + danh sách khách
         self.assertIn("tra_tai_lieu", staff)
-        self.assertFalse(staff & {"viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web", "viec_can_lam"})
-        self.assertEqual(len(tools.for_role("admin")), 20)
+        self.assertFalse(staff & {"viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web", "viec_can_lam", "viec_web",
+                                  "nguoi_dung_web"})
+        self.assertEqual(len(tools.for_role("admin")), 22)
         self.assertNotIn("doi_soat", tools.BY_NAME)       # WEB-CHINH-01: thôi đối chiếu Sheet sổ nợ từ 1/12/2026
         for tool in tools.TOOLS:
             schema = tool.schema()["input_schema"]
@@ -245,7 +265,45 @@ class ToolTests(unittest.TestCase):
         news, _ = self.run_tool("nhat_ky_web", {})
         self.assertEqual(news["ngay"], [{"ngay": "2026-11-22", "so_thay_doi": 2, "tom_tat": "Hai thay đổi"}])
         self.assertEqual(set(tools.KEEP), {tool.name for tool in tools.TOOLS} - {"tim_khach", "lan_cuoi_noi_chuyen", "tra_tai_lieu", "thu_chi", "nhat_ky_web",
-                                                                                     "tim_container", "viec_can_lam", "danh_sach_khach"})
+                                                                                     "tim_container", "viec_can_lam", "danh_sach_khach",
+                                                                                     "viec_web", "nguoi_dung_web"})
+
+    def test_viec_web_lists_open_work_first_and_recent_done_without_tech_or_history(self):
+        """THEO-DOI-01: việc chờ sếp quyết trước, rồi đang làm; việc đã lên mới trước; không chi tiết kỹ thuật, lịch sử, ảnh."""
+        board, error = self.run_tool("viec_web", {})
+        self.assertFalse(error)
+        self.assertEqual((board["trang"], board["link"]), ("Theo dõi việc", "https://web.example/theo-doi-viec.html"))
+        self.assertEqual(board["theo_cot"], [{"cot": "Cần sếp quyết", "so_viec": 1}, {"cot": "Đang làm", "so_viec": 1},
+                                             {"cot": "Sắp làm", "so_viec": 0}, {"cot": "Tạm dừng", "so_viec": 0},
+                                             {"cot": "Đã lên web", "so_viec": 2}])
+        self.assertEqual([row["ten"] for row in board["viec"]], ["Chọn cách xếp bảng", "Việc đang làm", "Việc đã lên mới", "Việc đã lên cũ"])
+        decide, doing, done = board["viec"][0], board["viec"][1], board["viec"][2]
+        self.assertEqual((decide["can_chon"], decide["khu"], decide["pr"]), ("Xếp theo nợ hay theo tên", "Hệ thống", []))
+        self.assertEqual((doing["mo_ta"], doing["bat_dau_luc"], doing["len_web_luc"]), ("Người dùng thấy một nút mới", "2026-11-22 02:40", None))
+        self.assertEqual(doing["pr"], [{"so": 812, "trang_thai": "nháp"}])
+        self.assertEqual((done["len_web_luc"], done["pr"]), ("2026-11-22 09:30", [{"so": 815, "trang_thai": "đã merge"},
+                                                                                {"so": 816, "trang_thai": "chưa rõ"}]))
+        self.assertEqual(board["tien_do_pr_luc"], "2026-11-22 14:55")
+        text = json.dumps(board, ensure_ascii=False)
+        for secret in ("chi tiết kỹ thuật riêng", "/anh.png", "Thẻ cột lạ", "PR cũ"):
+            self.assertNotIn(secret, text)
+        done_only, _ = self.run_tool("viec_web", {"cot": "xong"})
+        self.assertEqual([row["ten"] for row in done_only["viec"]], ["Việc đã lên mới", "Việc đã lên cũ"])
+        self.assertEqual(self.run_tool("viec_web", {"cot": "het"}), ({"loi": "cot_sai"}, True))
+        self.assertEqual(self.run_tool("viec_web", {}, user=STAFF), ({"loi": "khong_co_cong_cu_nay"}, True))
+
+    def test_nguoi_dung_web_shows_names_not_logins_online_first(self):
+        """LAN-VAO-01: đang mở trước, rồi vào gần nhất; tên chưa đặt thì phần trước @, không gửi email."""
+        people, error = self.run_tool("nguoi_dung_web", {})
+        self.assertFalse(error)
+        self.assertEqual((people["so_nguoi"], people["so_dang_mo"], people["so_vao_hom_nay"]), (4, 1, 2))
+        self.assertEqual([(row["ten"], row["vai_tro"], row["dang_mo"], row["vao_gan_nhat_luc"]) for row in people["nguoi"]],
+                         [("ketoan", "nhân viên", True, "2026-11-22 14:58"), ("Nhân viên", "nhân viên", False, "2026-11-22 07:10"),
+                          ("Chủ", "quản lý", False, "2026-11-21 08:00"), ("Người mới", "nhân viên", False, None)])
+        self.assertEqual([row.get("la_nguoi_hoi") for row in people["nguoi"]], [None, None, True, None])
+        self.assertEqual(people["ngay_bat_dau_dem"], "2026-11-20")
+        self.assertNotIn("@", json.dumps(people, ensure_ascii=False))
+        self.assertEqual(self.run_tool("nguoi_dung_web", {}, user=STAFF), ({"loi": "khong_co_cong_cu_nay"}, True))
 
     def test_bad_arguments_are_short_errors_and_make_no_call(self):
         self.assertEqual(self.run_tool("no_khach", {"khach_id": "7"}), ({"loi": "khach_id_sai"}, True))
@@ -281,6 +339,35 @@ class ToolTests(unittest.TestCase):
         found, _ = tools.run(ctx, "tra_tai_lieu", {"tu_khoa": "quyền người dùng thấy trang nào"})
         self.assertEqual(found["doan"][0]["ma_quyet_dinh"], "QUYEN-01")
         self.assertEqual(self.opener.calls, [])                                   # tra tài liệu không gọi API
+
+    def test_docs_search_reads_how_to_sections_of_screen_maps_and_keeps_room_for_them(self):
+        """Cách dùng màn (6/12/2026): chỉ mục Có gì, Vào bằng đường nào của bản đồ màn (không README, không chữ cho máy lái thử);
+        trang ghi tạm khi web dừng; đoạn hướng dẫn khớp gần bằng đoạn tốt nhất vẫn có chỗ trong năm đoạn trả về."""
+        root = self.docs()
+        spec = "Ghi phiếu thu: phiếu thu ghi ngày trả, số tiền, hình thức; ghi xong vào sổ ở đâu cũng thấy. " * 2
+        maps = {
+            "specs/phieu-thu.md": "# Phiếu thu\n\n" + "\n\n".join(f"## Mục {n}\n\n{spec}" for n in range(6)),
+            ".claude/skills/kiem-chung-web/man/so-khach-v7-live.md":
+                "# Sổ khách\n\nTrang nạp gói sinh so-khach-v7-pack.js, test là test-so-khach.\n\n## Có gì\n\n- Bảng chuyến của tháng.\n\n"
+                "## Vào bằng đường nào\n\n- Ghi phiếu thu: nút + Ghi phiếu thu trong khối Khách trả trong tháng của tháng đang xem.\n\n"
+                "## Chỗ hay lừa\n\n- Ghi phiếu thu trong bản thử cần chờ selector .nut-ghi hiện rồi mới bấm, ở đâu cũng vậy.",
+            ".claude/skills/kiem-chung-web/man/README.md": "# Bản đồ\n\n## Có gì\n\nCách viết bản đồ, ghi phiếu thu ở đâu cũng được.",
+            "docs/ghi-tam-khi-web-dung.md": "# Khi web dừng\n\n## 1. Người nhập\n\nWeb không vào được quá 5 phút thì ghi vào sổ tạm.",
+        }
+        for rel, body in maps.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(body, encoding="utf-8")
+        ctx = tools.Context(self.api, STAFF, now=NOW, docs_root=root)
+        result, error = tools.run(ctx, "tra_tai_lieu", {"tu_khoa": "ghi phiếu thu ở đâu"})
+        self.assertFalse(error)
+        sources = [(row["nguon"].rsplit("/", 1)[-1], row["muc"]) for row in result["doan"]]
+        self.assertEqual(len(sources), 5)
+        self.assertIn(("so-khach-v7-live.md", "Màn Sổ khách: Vào bằng đường nào"), sources)
+        shown = json.dumps(result, ensure_ascii=False)
+        for hidden in ("selector", "Cách viết bản đồ", "so-khach-v7-pack.js"):
+            self.assertNotIn(hidden, shown)
+        down, _ = tools.run(ctx, "tra_tai_lieu", {"tu_khoa": "web dừng không vào được"})
+        self.assertEqual(down["doan"][0]["nguon"], "docs/ghi-tam-khi-web-dung.md")
 
     def test_docs_search_errors(self):
         with_docs = tools.Context(self.api, STAFF, now=NOW, docs_root=self.docs())

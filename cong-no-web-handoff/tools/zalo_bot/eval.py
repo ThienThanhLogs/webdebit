@@ -145,6 +145,14 @@ def build(ctx: tools.Context, limit: int = 30) -> tuple[list[Case], int]:
         todo = _get(ctx, "viec_can_lam", {}) or {}
         add("viec_can_lam", "viec_can_lam", "Hôm nay còn bao nhiêu sổ cần làm việc?",
             [str(todo["so_so_con_viec"])] if isinstance(todo.get("so_so_con_viec"), int) and not todo.get("dang_tinh") else None)
+        # Bảng việc và người dùng web (thêm 6/12/2026): số đếm của chính công cụ.
+        work = _get(ctx, "viec_web", {}) or {}
+        waiting = next((row.get("so_viec") for row in work.get("theo_cot") or [] if row.get("cot") == tools.VIEC_COLS["quyet"]), None)
+        add("viec_cho_quyet", "viec_web", "Trên màn Theo dõi việc có bao nhiêu việc đang chờ sếp quyết?",
+            [str(waiting)] if isinstance(waiting, int) else None)
+        people = _get(ctx, "nguoi_dung_web", {}) or {}
+        add("vao_web_hom_nay", "nguoi_dung_web", "Hôm nay có bao nhiêu người đã vào web?",
+            [str(people["so_vao_hom_nay"])] if isinstance(people.get("so_vao_hom_nay"), int) else None)
     return cases[:limit], skipped
 
 

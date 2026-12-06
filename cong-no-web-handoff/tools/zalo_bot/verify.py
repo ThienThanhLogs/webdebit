@@ -71,7 +71,9 @@ NAME_FIELDS = frozenset({"ten", "name", "display_name", "customer_name", "mat_ha
                          "actor_name", "ten_day_du", "tai_xe", "bien_so", "so_xe", "container", "cont", "booking", "origin",
                          "destination", "shipper", "carrier", "noi_lay", "noi_ha", "kho", "khach",
                          # hình thức phiếu thu (THU TIỀN, CẤN TRỪ, ỨNG TRƯỚC, KHÁC): chữ cố định của web, lên được màn bot dựng
-                         "method"})
+                         "method",
+                         # chữ cố định do bot đặt (6/12/2026): cột và khu của thẻ việc (viec_web), vai trò người dùng (nguoi_dung_web)
+                         "cot", "khu", "vai_tro"})
 DATE_FIELDS = frozenset({"thang", "ngay", "tu_ngay", "den_ngay", "tra_lan_cuoi", "chuyen_gan_nhat", "thang_no_cu_nhat", "luc",
                          "as_of", "month", "date", "day", "at", "checked_at", "finished_at", "started_at"})
 COUNT_FIELDS = frozenset({"nam", "tong", "khach_id", "customer_id", "count", "total", "ready_count", "reapply_count"})
