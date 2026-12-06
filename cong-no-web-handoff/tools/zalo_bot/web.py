@@ -9,7 +9,7 @@ Mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
     bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"nghi","chu":"…"}   (phần nghĩ, xen giữa các bước)
     bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]}
     API → bộ não  {"v":1,"type":"web_flag","ref":"<16 hex>","login":"…"}
-    bộ não → API  {"v":1,"type":"web_flagged","ref":"…","ok":true|false}
+    bộ não → API  {"v":1,"type":"web_flagged","ref":"…","ok":true|false[,"loi":"khong_co"]}
 
 `man` (HOI-MAN-01 mục 4) chỉ có khi câu `answered` kèm một màn của công cụ `dung_man` (khuôn ở `man.py`); kênh web luôn có công cụ
 này, kênh Zalo không.
@@ -24,8 +24,14 @@ tên lạ, nên đổi bản không hỏng câu nào.
 Ghim màn (HOI-MAN-01 mục 5) đi cùng socket: `web_pins`, `web_pin`, `web_unpin`, `web_open` (cũng nhận `buoc`, báo từng lần tra
 lại); khuôn và cách làm ở `ghim.py`.
 
+Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): `web_ask` và `web_open` nhận thêm `"cuoc":"<16 hex>"` (mã cuộc trang đặt). Có mã thì ngữ
+cảnh và kết quả tra của câu trước theo từng cuộc (không theo login), và lượt vừa trả lời được ghi vào cuộc trước khi gửi về;
+`web_chats`, `web_chat`, `web_chat_del` đọc, xóa cuộc. Khuôn và cách lưu ở `cuoc.py`. Không có mã (trang cũ) thì như trước.
+
 `web_flag` là nút "Báo sai" dưới một câu trả lời (chốt 4/12/2026): bộ não ghi một dòng nhật ký `outcome: "flagged"` cùng `ref` của
-lượt trả lời để xem lại, đếm `web_flagged`. API đã kiểm mã đó là câu trả lời của chính login này.
+lượt trả lời để xem lại, đếm `web_flagged`. Bộ não tự kiểm mã đó là câu `answered` của chính login này trong nhật ký, trong
+`FLAG_KEEP_SECONDS` (không thì `"loi":"khong_co"`): mã câu trong RAM của API mất khi Deploy hao khởi động lại API, nhật ký thì còn.
+Mã đã báo rồi thì trả `ok` mà không ghi dòng thứ hai.
 
 Ai nối được socket là khai được login, nên socket nằm trong thư mục chỉ nhóm của API vào được (runbook); kênh Zalo (mã bên
 thứ ba) không ở nhóm đó. Dòng sai khuôn thì đóng kết nối, đếm `web_bad_line`, không trả lời.
@@ -43,16 +49,19 @@ import re
 import threading
 from dataclasses import dataclass
 
-from . import config, core, ghim, man_truoc, model, nghi, protocol, tools
+from . import config, core, cuoc, ghim, man_truoc, model, nghi, protocol, tools
 from .protocol import ProtocolError
 
 REF = re.compile(r"^[0-9a-f]{16}$")
 MAX_TEXT_IN = 1000          # API web đã chặn câu dài hơn; bộ não kiểm lại
 MAX_STEPS = 40              # dòng `web_step` mỗi câu
+FLAG_KEEP_SECONDS = 86_400  # câu trả lời còn báo sai được một ngày, như v7_hoi.FLAG_KEEP_SECONDS
 MAX_THINKS = 24             # đoạn nghĩ mỗi câu (dòng `web_step` tên `nghi`, ngoài `MAX_STEPS`)
 MAX_THINK_CHARS = 6000      # tổng chữ nghĩ mỗi câu
 TOOL_NAME = re.compile(r"^[a-z_]{1,40}$")
 ASK_KEYS = {"v", "type", "ref", "login", "text"}
+ASK_EXTRA = {"buoc", "cuoc"}   # tùy chọn: xin bước tra, mã cuộc
+MAX_CONTEXTS = 5            # kết quả câu trước (sửa màn) giữ cho 5 cuộc dùng gần nhất mỗi login
 READ_SECONDS = 5            # API gửi dòng ngay khi nối; chậm hơn là kết nối lạ
 OFF = "Ô hỏi đáp chưa bật cho tài khoản này."
 
@@ -68,6 +77,7 @@ class Ask:
     login: str
     text: str
     steps: bool = False     # API muốn nhận `web_step` trước câu trả lời
+    chat: str | None = None  # mã cuộc trên trang Hỏi đáp (cuoc.py); None là trang cũ: ngữ cảnh theo login như trước
 
 
 @dataclass(frozen=True)
@@ -76,7 +86,7 @@ class Flag:
     login: str
 
 
-def parse(line: bytes) -> Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Unpin | ghim.Open:
+def parse(line: bytes) -> Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Unpin | ghim.Open | cuoc.ListChats | cuoc.GetChat | cuoc.DeleteChat:
     """Một dòng từ API → `Ping`, `Ask` hoặc `Flag`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
     if len(line) > protocol.MAX_LINE:
         raise ProtocolError("line_too_long")
@@ -92,7 +102,7 @@ def parse(line: bytes) -> Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Un
     kind = data.get("type")
     if kind == "web_ping" and set(data) == {"v", "type", "login"}:
         return Ping(login)
-    if kind == "web_ask" and set(data) in (ASK_KEYS, ASK_KEYS | {"buoc"}):
+    if kind == "web_ask" and ASK_KEYS <= set(data) <= ASK_KEYS | ASK_EXTRA:
         ref, text, steps = data["ref"], data["text"], data.get("buoc", False)
         if not isinstance(ref, str) or not REF.fullmatch(ref):
             raise ProtocolError("bad_ref")
@@ -100,14 +110,14 @@ def parse(line: bytes) -> Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Un
             raise ProtocolError("bad_text")
         if not isinstance(steps, bool):
             raise ProtocolError("bad_steps")
-        return Ask(ref, login, text.strip(), steps)
+        return Ask(ref, login, text.strip(), steps, cuoc.chat_id_of(data))
     if kind == "web_flag" and set(data) == {"v", "type", "ref", "login"}:
         if not isinstance(data["ref"], str) or not REF.fullmatch(data["ref"]):
             raise ProtocolError("bad_ref")
         return Flag(data["ref"], login)
-    pinning = ghim.parse(kind, data, login)
-    if pinning is not None:
-        return pinning
+    other = ghim.parse(kind, data, login) or cuoc.parse(kind, data, login)
+    if other is not None:
+        return other
     raise ProtocolError("bad_type")
 
 
@@ -119,8 +129,8 @@ def pong(on: bool) -> bytes:
     return _line({"type": "web_pong", "bat": on})
 
 
-def flagged(ref: str, ok: bool) -> bytes:
-    return _line({"type": "web_flagged", "ref": ref, "ok": ok})
+def flagged(ref: str, ok: bool, loi: str | None = None) -> bytes:
+    return _line({"type": "web_flagged", "ref": ref, "ok": ok, **({"loi": loi} if loi else {})})
 
 
 def step(ref: str, tool: str, chu: str | None = None) -> bytes:
@@ -143,6 +153,8 @@ class StepWriter:
         self.steps = 0
         self.thinks = 0
         self.think_chars = 0
+        self.names: list[str] = []       # tên công cụ đã báo, theo thứ tự: ghi vào cuộc (cuoc.py) như trang đã thấy
+        self.thoughts: list[dict] = []   # đoạn nghĩ đã báo {"sau": số bước lúc đó, "chu"}, như API giữ (v7_hoi.Job)
 
     def note(self, tool: str) -> None:
         with self.lock:
@@ -150,6 +162,7 @@ class StepWriter:
                     or tool == nghi.TOOL):
                 return
             self.steps += 1
+            self.names.append(tool)
             self.lines.append(step(self.ref, tool))
         self._wake()
 
@@ -160,6 +173,7 @@ class StepWriter:
                 return
             self.thinks += 1
             self.think_chars += len(chu)
+            self.thoughts.append({"sau": self.steps, "chu": chu})
             self.lines.append(step(self.ref, nghi.TOOL, chu))
         self._wake()
 
@@ -226,6 +240,8 @@ class WebChannel:
                 writer.write(self.flag(event))
             elif isinstance(event, ghim.EVENTS):
                 writer.write(await ghim.handle(self, event, writer))
+            elif isinstance(event, cuoc.EVENTS):
+                writer.write(await cuoc.handle(self, event))
             else:
                 writer.write(await self.ask(event, writer))
             await writer.drain()
@@ -238,15 +254,27 @@ class WebChannel:
 
     def flag(self, event: Flag) -> bytes:
         """Nút "Báo sai": một dòng nhật ký trỏ về lượt trả lời bằng `ref`, để người xem lại. Login ngoài danh sách hỏi thì không ghi.
-        Không cần cờ trả lời hay model: báo sai một câu đã trả lời trước khi bot tắt vẫn có ích."""
+        Chỉ câu `answered` của chính login này trong một ngày, đọc ở nhật ký nên qua được lần khởi động lại. Không cần cờ trả lời
+        hay model: báo sai một câu đã trả lời trước khi bot tắt vẫn có ích."""
         service = self.service
         now = service.clock()
         user = config.web_asker(self.users, event.login)
         if user is None:
             service.counters.add("web_off", now)
             return flagged(event.ref, False)
+        try:
+            seen = service.logbook.outcomes("web", user.login, event.ref, now - FLAG_KEEP_SECONDS, now)
+        except OSError:
+            return flagged(event.ref, False)   # đọc nhật ký không được: API báo "chưa báo được", bấm lại sau
+        if "answered" not in seen:
+            return flagged(event.ref, False, "khong_co")
+        if "flagged" in seen:
+            return flagged(event.ref, True)
         service.counters.add("web_flagged", now)
-        return flagged(event.ref, service.write_log({"kenh": "web", "login": user.login, "ref": event.ref, "outcome": "flagged"}, now))
+        logged = service.write_log({"kenh": "web", "login": user.login, "ref": event.ref, "outcome": "flagged"}, now)
+        if logged:
+            service.chats.flag(user.login, event.ref)   # mở lại cuộc vẫn thấy "Đã báo"; không thấy lượt đó thì thôi
+        return flagged(event.ref, logged)
 
     async def ask(self, event: Ask, writer: asyncio.StreamWriter | None = None) -> bytes:
         service = self.service
@@ -272,20 +300,33 @@ class WebChannel:
         service = self.service
         started = service.clock()
         base = {"kenh": "web", "login": user.login, "ref": event.ref}
+        ctx = context_key(user.login, event.chat)   # ngữ cảnh, kết quả câu trước: theo cuộc (có mã) hay theo login (trang cũ)
+
+        async def done(outcome: str, text: str, notes=(), link=None, screen=None, steps=(), thinks=()) -> bytes:
+            # Ghi lượt vào cuộc trước khi gửi về: trang đọc lại danh sách ngay khi nhận câu trả lời (cuoc.py).
+            await cuoc.record(service, user.login, event.chat, cuoc.turn(
+                ref=event.ref, question=event.text, asked_ms=int(asked_at * 1000), outcome=outcome, text=text, notes=notes,
+                link=link, screen=screen, steps=steps, thinks=thinks, took_ms=int((service.clock() - asked_at) * 1000)))
+            return reply(event.ref, outcome, text, notes, link, screen)
+
         if started - asked_at > core.STALE_SECONDS:
             # Câu chờ sau câu khác quá 10 phút: không trả lời số cũ, nhờ hỏi lại (như kênh Zalo, F9).
             service.counters.add("web_late_queued", started)
             service.write_log({**base, "outcome": "late_queued"}, started)
-            return reply(event.ref, "late_queued", core.LATE)
+            return await done("late_queued", core.LATE)
         if tools.fold(event.text).strip(" .!?") in core.RESET_WORDS:
-            service._history.pop(key, None)
-            service._previous.pop(key, None)
+            if event.chat is None:
+                service._history.pop(key, None)
+            service._previous.pop(ctx, None)   # có mã cuộc: lượt "reset" ghi vào cuộc cắt ngữ cảnh (cuoc.Store.history)
             service.counters.add("web_reset", started)
             service.write_log({**base, "outcome": "reset"}, started)
-            return reply(event.ref, "reset", core.RESET_REPLY)
-        history = service.recent(key, started)
+            return await done("reset", core.RESET_REPLY)
+        if event.chat is None:
+            history = service.recent(key, started)
+        else:
+            history = await asyncio.to_thread(service.chats.history, user.login, event.chat)
         # Câu hỏi tiếp sửa màn: kết quả tra của câu trả lời trước (còn hạn) mở lại ở t1…tK (HOI-MAN-01 mục 4, man_truoc).
-        previous = man_truoc.usable(service._previous.get(key), started) if history else None
+        previous = man_truoc.usable(service._previous.get(ctx), started) if history else None
         answerer = service.web_answerer(user.login)   # Hermes web cho login trong `hermes_web` (HERMES-WEB-01)
         # Chỉ truyền `progress`, `think` khi API xin bước: bộ trả lời không có các tham số đó (bản giả) vẫn chạy như trước.
         progress = StepWriter(event.ref, writer) if event.steps and writer is not None else None
@@ -302,15 +343,33 @@ class WebChannel:
         if answerer is not service.answerer:
             service.counters.add("web_hermes" if result.engine == "hermes" else "web_hermes_down", now)
         if result.outcome == "answered" and result.body:
-            service._history.setdefault(key, []).append((now, event.text, result.body))
+            if event.chat is None:
+                service._history.setdefault(key, []).append((now, event.text, result.body))
             kept = man_truoc.keep(result.results, result.screen_args, result.reused, previous, now, result.recipe)
             if kept is not None:
-                service._previous[key] = kept
+                keep_previous(service, user.login, ctx, kept)
             service.pins.remember(user.login, event.ref, ghim.recipe_of(result))   # nút Ghim của màn này
         service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
                            "problems": result.problems, "model": service.cfg.model, "cost_nano_usd": result.cost_nano_usd,
                            "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history),
                            "man": (result.man or {}).get("loai"), "ket_qua_truoc": result.reused,
-                           "tra_truoc": result.prefetched}, now)
+                           "tra_truoc": result.prefetched, **({"cuoc": True} if event.chat else {})}, now)
         text, notes, link = split(result)
-        return reply(event.ref, result.outcome, text, notes, link, result.man if result.outcome == "answered" else None)
+        names = progress.names if progress is not None else result.tools[:MAX_STEPS]
+        return await done(result.outcome, text, notes, link, result.man if result.outcome == "answered" else None,
+                          names, progress.thoughts if progress is not None else ())
+
+
+def context_key(login: str, chat: str | None) -> str:
+    """Khóa ngữ cảnh và kết quả câu trước (sửa màn) của kênh web: theo cuộc khi trang gửi mã cuộc, theo login khi không. Hàng chờ
+    3 câu và khóa tra từng câu vẫn theo login (`web:<login>`): một người hỏi một câu một lúc dù ở cuộc nào."""
+    return f"web:{login}:{chat}" if chat else f"web:{login}"
+
+
+def keep_previous(service, login: str, ctx: str, kept: man_truoc.Previous) -> None:
+    """Giữ kết quả câu trước cho cuộc `ctx`; mỗi login chỉ giữ `MAX_CONTEXTS` cuộc dùng gần nhất (kết quả tới 400 KB mỗi cuộc)."""
+    service._previous.pop(ctx, None)
+    service._previous[ctx] = kept    # dict giữ thứ tự thêm: cuộc vừa dùng xuống cuối
+    mine = [held for held in service._previous if held.startswith(f"web:{login}:")]
+    for old in mine[:-MAX_CONTEXTS]:
+        del service._previous[old]

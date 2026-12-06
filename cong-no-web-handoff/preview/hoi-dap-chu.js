@@ -8,7 +8,8 @@
  *   Kết quả chỉ là chữ và cờ: hoi-dap.js gán bằng textContent, không bao giờ thành HTML.
  * goiY(trang, khach): câu gợi ý ở khung trống theo trang đang mở; trang có tên khách thì câu ghi rõ tên (bot không biết trang
  *   đang mở sổ nào, câu hỏi phải tự đủ nghĩa). Câu nào cũng phải là câu bot tra được bằng công cụ của mọi vai trò (QUYEN-01).
- * gio(ms): giờ:phút theo giờ Việt Nam (DATE-01) để ghi dưới câu hỏi. */
+ * gio(ms): giờ:phút theo giờ Việt Nam (DATE-01) để ghi dưới câu hỏi. ngay(ms): "dd/mm/yyyy" theo giờ Việt Nam. ngaySo(ms): số
+ *   thứ tự ngày theo giờ Việt Nam (UTC+7, không đổi giờ), để so "hôm nay", "hôm qua" (lịch sử cuộc hỏi, HOI-MAN-01 mục 7). */
 (() => {
   'use strict';
   const SO = /^\s*(\d{1,3})[.)]\s+(.*)$/;
@@ -84,8 +85,11 @@
 
   const GIO = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false });
   const gio = ms => (Number.isFinite(ms) ? GIO.format(ms) : '');
+  const NGAY = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const ngay = ms => (Number.isFinite(ms) ? NGAY.format(ms) : '');
+  const ngaySo = ms => Math.floor((ms + 7 * 3600 * 1000) / 86_400_000);
 
-  const api = { phanTich, goiY, gio };
+  const api = { phanTich, goiY, gio, ngay, ngaySo };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else globalThis.HoiDapChu = api;
 })();

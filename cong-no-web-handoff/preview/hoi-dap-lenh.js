@@ -19,7 +19,7 @@ globalThis.HoiDapLenh = (() => {
     { ma: 'thu', ta: 'Tiền thu tháng này', cau: 'Tháng này đã thu được bao nhiêu, từ những khách nào?' },
     { ma: 'cont', ta: 'Tìm một số container', cau: 'Container ' },
     { ma: 'giup', ta: 'Bot tra được những gì', cau: 'Bạn tra được những gì? Kể các loại câu hỏi và màn bạn dựng được.' },
-    { ma: 'moi', ta: 'Cuộc mới: xóa cuộc hỏi này', viec: 'moi' },
+    { ma: 'moi', ta: 'Cuộc mới: hỏi chuyện khác, cuộc này vẫn lưu', viec: 'moi' },
     { ma: 'chep', ta: 'Chép câu trả lời gần nhất', viec: 'chep' },
   ];
   const format = typeof CongNoFormat !== 'undefined' ? CongNoFormat : null;

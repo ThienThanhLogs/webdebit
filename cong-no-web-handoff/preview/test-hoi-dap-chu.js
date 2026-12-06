@@ -1,7 +1,7 @@
 /* Tách chữ câu trả lời và câu gợi ý của ô chat Hỏi đáp (HOI-WEB-01 mục 8). Hàm thuần, không cần trình duyệt. Dữ liệu giả. */
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { phanTich, goiY, gio } = require('./hoi-dap-chu.js');
+const { phanTich, goiY, gio, ngay, ngaySo } = require('./hoi-dap-chu.js');
 
 const plain = blocks => blocks.map(block => (block.loai === 'p'
   ? ['p', block.doan.map(piece => piece.chu).join(''), block.cach]
@@ -49,4 +49,12 @@ test('goiY: theo trang; trang có tên khách thì câu ghi rõ tên; trang khá
 test('gio: giờ:phút theo giờ Việt Nam; không có thời điểm thì rỗng', () => {
   assert.equal(gio(Date.UTC(2026, 11, 4, 2, 5)), '09:05');
   assert.equal(gio(undefined), '');
+});
+
+test('ngay, ngaySo: ngày theo giờ Việt Nam (cuộc hỏi đã lưu); 23:30 giờ UTC đã là hôm sau ở Việt Nam', () => {
+  assert.equal(ngay(Date.UTC(2026, 11, 4, 2, 5)), '04/12/2026');
+  assert.equal(ngay(Date.UTC(2026, 11, 4, 17, 30)), '05/12/2026');   // 0:30 sáng 5/12 giờ Việt Nam
+  assert.equal(ngay(undefined), '');
+  assert.equal(ngaySo(Date.UTC(2026, 11, 4, 17, 30)) - ngaySo(Date.UTC(2026, 11, 4, 2, 5)), 1);
+  assert.equal(ngaySo(Date.UTC(2026, 11, 4, 16, 59)), ngaySo(Date.UTC(2026, 11, 4, 2, 5)));   // 23:59 vẫn cùng ngày
 });

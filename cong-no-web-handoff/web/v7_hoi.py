@@ -2,7 +2,8 @@
 (ZALO-BOT-01) qua socket kênh web, rồi trình duyệt hỏi lại kết quả theo mã.
 
 - `GET /api/v7/hoi` → `{"bat": bool}`: login này được hỏi không; giữ 60 giây mỗi login. Không nối được bộ não là false.
-- `POST /api/v7/hoi` `{"cau_hoi": "…"}` → `{"ma": "<16 hex>"}` ngay; một luồng nền chờ bộ não trả lời.
+- `POST /api/v7/hoi` `{"cau_hoi": "…"[, "cuoc": "<16 hex>"]}` → `{"ma": "<16 hex>"}` ngay; một luồng nền chờ bộ não trả lời. `cuoc`
+  là mã cuộc trang Hỏi đáp đặt (HOI-MAN-01 mục 7, v7_hoi_cuoc): bộ não giữ ngữ cảnh theo cuộc và ghi lượt vào cuộc đó.
 - `GET /api/v7/hoi/tra-loi?ma=…` → chờ tối đa 15 giây: `{"xong": false}` hoặc kết quả; trả xong thì mã bị bỏ. Kết quả có thêm `man`
   khi bộ não kèm một màn (HOI-MAN-01 mục 4): API kiểm lại khuôn (`clean_man`), sai khuôn thì bỏ màn, câu trả lời chữ vẫn về.
   Thêm `&buoc=N` (số bước trang đã thấy): có bước tra mới hơn thì trả ngay `{"xong": false, "buoc": [...]}`, tên mọi công cụ bot đã
@@ -57,6 +58,7 @@ MAX_THINKS = 24              # đoạn nghĩ mỗi câu, như bộ não
 MAX_THINK_CHARS = 1000       # mỗi đoạn
 MAX_THINK_TOTAL = 6000       # cả câu
 MA = re.compile(r"^[0-9a-f]{16}$")
+CHAT = re.compile(r"^[0-9a-f]{16}$")   # mã cuộc trang Hỏi đáp đặt (HOI-MAN-01 mục 7)
 OUTCOME = re.compile(r"^[a-z_]{1,40}$")
 TOOL = re.compile(r"^[a-z_]{1,40}$")
 SEEN = re.compile(r"^\d{1,2}$")
@@ -121,6 +123,16 @@ def unix_transport(path: str) -> Transport:
         raise ValueError("no reply")
 
     return send
+
+
+def chat_field(body: dict) -> dict:
+    """Trường `cuoc` (mã cuộc, tùy chọn) của thân yêu cầu → `{"cuoc": …}` cho dòng gửi bộ não; sai khuôn thì lỗi 400."""
+    if "cuoc" not in body:
+        return {}
+    value = body["cuoc"]
+    if not isinstance(value, str) or not CHAT.fullmatch(value):
+        raise ApiError(400, "CUOC_SAI", "Mã cuộc hỏi không hợp lệ.")
+    return {"cuoc": value}
 
 
 def clean_answer(reply: dict, ma: str) -> dict:
@@ -238,11 +250,12 @@ class Hoi:
             body = json.loads(raw)
         except (ValueError, UnicodeDecodeError):
             body = None
-        question = body.get("cau_hoi") if isinstance(body, dict) and set(body) == {"cau_hoi"} else None
+        shaped = isinstance(body, dict) and set(body) in ({"cau_hoi"}, {"cau_hoi", "cuoc"})
+        question = body.get("cau_hoi") if shaped else None
         question = question.strip() if isinstance(question, str) else ""
         if not question or len(question) > MAX_QUESTION:
             raise ApiError(400, "HOI_SAI", f"Câu hỏi trống hoặc dài quá {MAX_QUESTION} chữ.")
-        return self.start(login, {"type": "web_ask", "text": question})
+        return self.start(login, {"type": "web_ask", "text": question, **chat_field(body)})
 
     def start(self, login: str, message: dict) -> tuple[int, dict]:
         """Một lượt chờ bộ não trả `web_answer`: câu hỏi (`web_ask`) hay mở màn đã ghim (`web_open`, v7_hoi_ghim). Trả mã ngay."""
@@ -314,21 +327,28 @@ class Hoi:
         ma = body.get("ma") if isinstance(body, dict) and set(body) == {"ma"} else None
         if not isinstance(ma, str) or not MA.fullmatch(ma):
             raise ApiError(400, "HOI_SAI", "Mã câu trả lời không hợp lệ.")
+        gone = ApiError(404, "HOI_KHONG_CO", "Câu trả lời này đã cũ (quá một ngày), không báo được nữa.")
         with self.lock:
             self._prune(self.clock())
-            done = self.answered.get(ma)
-            if done is None or done.login != login:
-                raise ApiError(404, "HOI_KHONG_CO", "Câu trả lời này đã cũ hoặc máy chủ vừa khởi động lại, không báo được nữa.")
-            if done.flagged:
+            done, job = self.answered.get(ma), self.jobs.get(ma)
+            if job is not None or (done is not None and done.login != login):   # đang tra dở, hay mã của login khác
+                raise gone
+            if done is not None and done.flagged:
                 return 200, {"da_bao": True}
-            done.flagged = True   # giữ chỗ: hai lần bấm cùng lúc chỉ gửi bộ não một lần
+            if done is not None:
+                done.flagged = True   # giữ chỗ: hai lần bấm cùng lúc chỉ gửi bộ não một lần
+        # Không thấy mã trong RAM (API vừa khởi động lại sau Deploy hao): bộ não tự kiểm mã là câu của login này trong nhật ký.
         try:
             reply = self.transport({"v": 1, "type": "web_flag", "ref": ma, "login": login}, PING_SECONDS)
-            ok = reply.get("type") == "web_flagged" and reply.get("ref") == ma and reply.get("ok") is True
-        except (OSError, ValueError):
-            ok = False
+            fits = reply.get("type") == "web_flagged" and reply.get("ref") == ma
+            ok, missing = fits and reply.get("ok") is True, fits and reply.get("ok") is False and reply.get("loi") == "khong_co"
+        except (OSError, ValueError, AttributeError):
+            ok = missing = False
         if not ok:
-            done.flagged = False
+            if done is not None:
+                done.flagged = False
+            if missing:
+                raise gone
             raise ApiError(503, "HOI_BAO_SAI_LOI", "Chưa báo được. Bạn bấm Báo sai lại sau ít phút.")
         return 200, {"da_bao": True}
 

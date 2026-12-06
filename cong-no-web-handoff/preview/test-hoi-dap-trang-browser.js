@@ -27,7 +27,10 @@ function makeServer(state) {
         return out({ bat: state.on });
       }
       if (route === '/api/v7/hoi' && request.method === 'POST') {
-        state.posts.push(JSON.parse(raw));
+        // Mã cuộc (HOI-MAN-01 mục 7) ghi riêng ở `chats`: các kiểm thân câu hỏi giữ nguyên.
+        const { cuoc, ...body } = JSON.parse(raw);
+        state.chats.push(cuoc);
+        state.posts.push(body);
         return out({ ma: `000000000000000${state.posts.length}` });
       }
       if (route === '/api/v7/hoi/bao-sai' && request.method === 'POST') {
@@ -65,8 +68,28 @@ function makeServer(state) {
         return out({ ghim: state.pins });
       }
       if (route === '/api/v7/hoi/ghim/mo' && state.pins) {
-        state.opens.push(JSON.parse(raw));
+        const { cuoc, ...body } = JSON.parse(raw);
+        state.chats.push(cuoc);
+        state.opens.push(body);
         return out({ ma: `abcdef000000000${state.opens.length}` });
+      }
+      // HOI-MAN-01 mục 7: lịch sử cuộc hỏi. Không khai `saved` thì như máy chủ chưa có (503): thanh báo lỗi, trang vẫn hỏi được.
+      const listed = () => ({ cuoc: state.saved.map(({ luot, ...row }) => ({ ...row, so_cau: luot.length })) });
+      if (route === '/api/v7/hoi/cuoc' && state.saved) {
+        if (state.savedStatus) return out({ error: 'CUOC_TAT', message: 'Ô hỏi đáp chưa bật cho tài khoản này.' }, state.savedStatus);
+        state.listReads += 1;
+        return out(listed());
+      }
+      if (route === '/api/v7/hoi/cuoc/xem' && state.saved) {
+        state.views.push(url.searchParams.get('id'));
+        const chat = state.saved.find(item => item.id === url.searchParams.get('id'));
+        return chat ? out({ cuoc: chat }) : out({ error: 'CUOC_KHONG_CO', message: 'Không còn cuộc hỏi này (đã xóa hoặc quá 90 ngày).' }, 404);
+      }
+      if (route === '/api/v7/hoi/cuoc/xoa' && state.saved) {
+        const { id } = JSON.parse(raw);
+        state.deletes.push(id);
+        state.saved = state.saved.filter(item => item.id !== id);
+        return out(listed());
       }
       if (route.startsWith('/api/')) return out({}, 503);
       const file = path.join(__dirname, route === '/hoi-dap.html' ? 'hoi-dap.html' : route.replace(/^\//, ''));
@@ -78,7 +101,7 @@ function makeServer(state) {
 }
 
 async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, reducedMotion = 'reduce', start = '/hoi-dap.html' } = {}) {
-  const shared = { posts: [], flags: [], seen: [], thought: [], pinPosts: [], opens: [], on: true, release: true, statusFails: 0, answer: () => ANSWER, ...state };
+  const shared = { posts: [], chats: [], views: [], deletes: [], listReads: 0, flags: [], seen: [], thought: [], pinPosts: [], opens: [], on: true, release: true, statusFails: 0, answer: () => ANSWER, ...state };
   const server = makeServer(shared);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
@@ -314,7 +337,7 @@ test('Trang Hỏi đáp: không được hỏi thì báo chưa bật, không g�
   });
 });
 
-test('Trang Hỏi đáp: Thôi chờ ngừng tra, Hỏi lại gửi đúng câu; Cuộc mới về màn chào và báo máy chủ', () => withPage({ release: false }, async (page, state) => {
+test('Trang Hỏi đáp: Thôi chờ ngừng tra, Hỏi lại gửi đúng câu cùng cuộc; Cuộc mới về màn chào, câu sau mang mã cuộc mới', () => withPage({ release: false }, async (page, state) => {
   await ready(page);
   await page.locator('#hdt-goi-y button').nth(1).click();
   await page.click('.hdt-cho .hdt-ghost');
@@ -325,10 +348,16 @@ test('Trang Hỏi đáp: Thôi chờ ngừng tra, Hỏi lại gửi đúng câu;
   await page.waitForSelector('.hdt-dap:not(.thoi)');
   assert.deepEqual(state.posts.map(post => post.cau_hoi), ['Tháng này thu được bao nhiêu tiền?', 'Tháng này thu được bao nhiêu tiền?']);
   assert.equal(await page.locator('.hdt-hoi').count(), 1);   // Hỏi lại không lặp câu hỏi
+  assert.match(state.chats[0], /^[0-9a-f]{16}$/);
+  assert.equal(state.chats[1], state.chats[0]);   // Hỏi lại vẫn trong cuộc đó
   await page.click('#hdt-moi');
   await page.waitForSelector('#hdt-home:not([hidden])');
   assert.equal(await page.locator('#hdt-cau').evaluate(node => node.closest('#hdt-home') !== null), true);
-  await until(() => state.posts.at(-1).cau_hoi === 'câu mới');
+  assert.equal(state.posts.length, 2);   // Cuộc mới không gửi gì lên máy chủ
+  await page.locator('#hdt-goi-y button').first().click();
+  await until(() => state.posts.length === 3);
+  assert.match(state.chats[2], /^[0-9a-f]{16}$/);
+  assert.notEqual(state.chats[2], state.chats[0]);
 }));
 
 test('Trang Hỏi đáp: ô trống bấm ↑ gọi lại câu đã hỏi, ↓ về ô trống; sửa chữ thì ↑ ↓ như thường; Cuộc mới vẫn gọi lại được; Esc khi đang tra là Thôi chờ', () => withPage({}, async (page, state) => {
@@ -440,7 +469,8 @@ test('Trang Hỏi đáp: câu có màn bảng thì ngăn phải tự mở, chat 
   await page.click('#hdt-man-dong');
   assert.equal(await page.locator('#hdt-man').isHidden(), true);
   assert.deepEqual([await card.getAttribute('aria-expanded'), await card.locator('.hdt-the-man-mo').textContent()], ['false', 'Mở']);
-  assert.ok(Math.abs((await page.locator('#hdt-chat').boundingBox()).width - 1189) <= 1, 'đóng ngăn thì chat rộng lại');
+  // 1265 − menu 76 − thanh các cuộc hỏi 248 (HOI-MAN-01 mục 7: ngăn mở thì thanh thu, đóng thì hiện lại)
+  assert.ok(Math.abs((await page.locator('#hdt-chat').boundingBox()).width - 941) <= 1, 'đóng ngăn thì chat rộng lại');
   await card.click();
   assert.equal(await page.evaluate(() => document.activeElement.id), 'hdt-man-ten');   // bấm mở thì focus vào màn
   await page.keyboard.press('Escape');
@@ -708,3 +738,156 @@ test('Trang Hỏi đáp: nút Ghim ghim màn đang mở, bấm lần nữa bỏ 
   const box = await page.locator('#hdt-go').boundingBox();
   assert.ok(box.y > 40 && box.y + box.height < 460, `ô gõ vẫn trong khung: ${JSON.stringify(box)}`);
 }));
+
+// HOI-MAN-01 mục 7: các cuộc đã lưu, khuôn như GET /api/v7/hoi/cuoc/xem trả (web/v7_hoi_cuoc.py clean_turn). Giờ tính theo ngày giờ
+// Việt Nam của lúc chạy để mỗi cuộc rơi đúng nhóm: hôm nay, trưa hôm qua, trưa 4, 13 và 40 ngày trước. Dữ liệu giả.
+const DAY = 86_400_000;
+const savedTurn = (hoi, luc, extra = {}) => ({ hoi, luc, tra: 3000, ma: null, ket_qua: 'answered', tra_loi: ANSWER.tra_loi,
+  ghi_chu: ['Nguồn: Sổ khách · dữ liệu lúc 15:00'], mo: '/so-khach-v7-live.html?customer=7', buoc: ['tim_khach', 'no_khach'], nghi: [],
+  ghim: null, da_bao: false, ...extra });
+function SAVED() {
+  const now = Date.now();
+  const midnight = Math.floor((now + 7 * 3600_000) / DAY) * DAY - 7 * 3600_000;   // 0 giờ hôm nay, giờ Việt Nam
+  const today = Math.max(midnight + 1000, now - 60_000);
+  const chat = (id, tieu_de, at, extra) => ({ id, tieu_de, sua: at + 3000, luot: [savedTurn(tieu_de, at, extra)] });
+  return [
+    chat('aaaaaaaaaaaaaaa1', 'KHACH BAY còn nợ bao nhiêu?', today - 3000, { ma: '00000000000000a1' }),
+    chat('aaaaaaaaaaaaaaa2', 'Tháng này thu được bao nhiêu tiền?', midnight - DAY / 2),
+    chat('aaaaaaaaaaaaaaa3', 'Ai nợ nhiều nhất?', midnight - 3.5 * DAY, { ma: '00000000000000a3', man: TABLE }),
+    chat('aaaaaaaaaaaaaaa4', 'Bao nhiêu khách đang quá hạn?', midnight - 12.5 * DAY),
+    chat('aaaaaaaaaaaaaaa5', 'Nợ trễ trên 3 tháng tổng bao nhiêu?', midnight - 39.5 * DAY),
+  ];
+}
+const lsWidth = page => page.locator('#hdt-ls').evaluate(node => Math.round(node.getBoundingClientRect().width));
+
+test('Trang Hỏi đáp: thanh các cuộc hỏi bên trái theo nhóm ngày; mở cuộc cũ thì câu hiện ngay, không tự mở màn, giờ kèm ngày, dòng nhắc số lúc hỏi; hỏi tiếp trong cuộc đó', () => withPage({ saved: SAVED(), answer: withScreen(TABLE) }, async (page, state) => {
+  await ready(page);
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-ls-cuoc').length === 5);
+  assert.deepEqual(await page.locator('.hdt-ls-nhom').allTextContents(), ['Hôm nay', 'Hôm qua', '7 ngày qua', '30 ngày qua', 'Cũ hơn']);
+  assert.deepEqual(await page.locator('.hdt-ls-cuoc').allTextContents(), state.saved.map(chat => chat.tieu_de));
+  assert.equal(await lsWidth(page), 248);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  assert.equal(await page.locator('.hdt-ls-cuoc[aria-current]').count(), 0);
+  // Mở cuộc 4 ngày trước: câu đã có hiện ngay (không hiện dần), màn của nó không tự mở, giờ kèm ngày, không Báo sai câu quá một ngày.
+  await page.locator('.hdt-ls-cuoc', { hasText: 'Ai nợ nhiều nhất?' }).click();
+  await page.waitForSelector('.hdt-dap');
+  assert.deepEqual(state.views, ['aaaaaaaaaaaaaaa3']);
+  assert.equal(await page.locator('.hdt-dap.hien').count(), 0);
+  assert.equal(await page.locator('#hdt-man').isHidden(), true);
+  assert.equal(await page.locator('.hdt-the-man').count(), 1);
+  assert.match(await page.locator('.hdt-cu').textContent(), /^Cuộc hỏi ngày \d\d\/\d\d\/\d{4}\. Số trong các câu trả lời là số lúc hỏi/);
+  assert.match(await page.locator('.hdt-gio').textContent(), /^\d\d:\d\d · \d\d\/\d\d\/\d{4}$/);
+  assert.equal(await page.locator('.hdt-bao').count(), 0);
+  assert.equal(await page.locator('#hdt-ten').textContent(), 'Ai nợ nhiều nhất?');
+  assert.equal(await page.locator('.hdt-ls-cuoc[aria-current="true"]').textContent(), 'Ai nợ nhiều nhất?');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'hdt-cau');
+  // Hỏi tiếp: câu mang mã cuộc đó; câu trả lời mới có màn thì ngăn mở và thanh thu còn dải hẹp, đóng ngăn thì về như cũ.
+  const reads = state.listReads;
+  await page.fill('#hdt-cau', 'Còn khách nào nữa?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#hdt-man:not([hidden])');
+  assert.deepEqual(state.chats, ['aaaaaaaaaaaaaaa3']);
+  assert.equal(await lsWidth(page), 52);
+  assert.equal(await page.locator('.hdt-ls-ds').isHidden(), true);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  await until(() => state.listReads > reads);   // câu trả lời về thì đọc lại danh sách
+  await page.click('#hdt-man-dong');
+  assert.equal(await lsWidth(page), 248);
+  // Cuộc hôm nay: câu trong ngày còn Báo sai được; không có dòng nhắc.
+  await page.locator('.hdt-ls-cuoc', { hasText: 'KHACH BAY còn nợ bao nhiêu?' }).click();
+  await page.waitForFunction(() => document.getElementById('hdt-ten').textContent === 'KHACH BAY còn nợ bao nhiêu?');
+  assert.equal(await page.locator('.hdt-bao').count(), 1);
+  assert.equal(await page.locator('.hdt-cu').count(), 0);
+  assert.match(await page.locator('.hdt-gio').textContent(), /^\d\d:\d\d$/);
+}, { reducedMotion: 'no-preference' }));
+
+test('Trang Hỏi đáp: xóa cuộc hỏi lại tại dòng, Thôi giữ, xóa cuộc đang mở về màn chào; đang tra thì không mở cuộc khác; câu đầu cuộc mới lên đầu danh sách', () => withPage({ saved: SAVED(), release: false }, async (page, state) => {
+  await ready(page);
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-ls-cuoc').length === 5);
+  await page.locator('.hdt-ls-cuoc').first().click();
+  await page.waitForSelector('.hdt-dap');
+  const drop = page.locator('.hdt-ls-dong:has([aria-current="true"]) .hdt-ls-xoa');
+  assert.equal(await drop.evaluate(node => getComputedStyle(node).opacity), '1');   // cuộc đang mở: thùng rác luôn hiện
+  assert.deepEqual(await drop.boundingBox().then(box => [box.width, box.height]), [40, 40]);
+  await drop.click();
+  assert.equal(await page.locator('.hdt-ls-hoi').textContent(), 'Xóa cuộc này?');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Thôi');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.hdt-ls-hoi').count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.id), 'aaaaaaaaaaaaaaa1');
+  await drop.click();
+  await page.click('.hdt-ls-co');
+  await page.waitForSelector('#hdt-home:not([hidden])');
+  assert.deepEqual(state.deletes, ['aaaaaaaaaaaaaaa1']);
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-ls-cuoc').length === 4);
+  // Câu đầu của cuộc mới hiện ngay đầu danh sách, đang mở; lúc đang tra các cuộc khác không mở được.
+  await page.fill('#hdt-cau', 'Khách nào trả tiền hôm nay?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdt-cho');
+  assert.equal(await page.locator('.hdt-ls-cuoc').first().textContent(), 'Khách nào trả tiền hôm nay?');
+  assert.equal(await page.locator('.hdt-ls-cuoc').first().getAttribute('aria-current'), 'true');
+  assert.equal(await page.locator('.hdt-ls-cuoc').nth(1).getAttribute('aria-disabled'), 'true');
+  await page.locator('.hdt-ls-cuoc').nth(1).click({ force: true });   // aria-disabled: Playwright không tự bấm
+  assert.deepEqual(state.views, ['aaaaaaaaaaaaaaa1']);
+  assert.equal(await page.locator('.hdt-hoi').textContent(), 'Khách nào trả tiền hôm nay?');
+  // Cuộc đã bị xóa ở tab khác: báo, đọc lại danh sách.
+  state.release = true;
+  await page.waitForSelector('.hdt-dap');
+  state.saved = state.saved.filter(chat => chat.id !== 'aaaaaaaaaaaaaaa2');
+  await page.locator('.hdt-ls-cuoc', { hasText: 'Tháng này thu được bao nhiêu tiền?' }).click();
+  await page.waitForSelector('#hdt-ls-loi:not([hidden])');
+  assert.match(await page.locator('#hdt-ls-loi').textContent(), /Không còn cuộc hỏi này/);
+  await page.waitForFunction(() => ![...document.querySelectorAll('.hdt-ls-cuoc')].some(row => row.textContent.startsWith('Tháng này')));
+}));
+
+test('Trang Hỏi đáp: thanh cuộc hỏi thu gọn theo ý người dùng (nhớ khi mở lại trang); máy chủ báo chưa bật thì không có thanh; lỗi khác thì Thử lại', async () => {
+  await withPage({ saved: SAVED() }, async page => {
+    await ready(page);
+    await page.waitForSelector('.hdt-ls-cuoc');
+    assert.equal(await page.locator('#hdt-ls-thu').getAttribute('aria-label'), 'Thu gọn danh sách cuộc hỏi');
+    await page.click('#hdt-ls-thu');
+    assert.equal(await lsWidth(page), 52);
+    assert.equal(await page.locator('#hdt-ls-thu').getAttribute('aria-label'), 'Hiện các cuộc hỏi');
+    await page.reload();
+    await ready(page);
+    assert.equal(await lsWidth(page), 52);
+    await page.click('#hdt-ls-thu');
+    assert.equal(await lsWidth(page), 248);
+  });
+  await withPage({ saved: [], savedStatus: 403 }, async page => {
+    await ready(page);
+    await page.waitForSelector('#hdt-ls', { state: 'hidden' });
+    const home = await page.locator('#hdt-home').boundingBox();
+    assert.equal(home.x, 76);   // thanh không chiếm chỗ
+  });
+  await withPage({}, async page => {   // máy chủ chưa có lịch sử (503): báo, có Thử lại; trang vẫn hỏi được
+    await ready(page);
+    await page.waitForSelector('#hdt-ls-loi button');
+    assert.match(await page.locator('#hdt-ls-loi').textContent(), /máy chủ/);
+    assert.equal(await page.locator('#hdt-cau').isDisabled(), false);
+  });
+});
+
+test('Trang Hỏi đáp: điện thoại thì danh sách cuộc hỏi là ngăn kéo, nút cạnh nút menu không đè chữ; Esc đóng, chọn cuộc thì đóng', () => withPage({ saved: SAVED() }, async page => {
+  await ready(page);
+  const menu = await page.locator('#nav-toggle').boundingBox();
+  const open = await page.locator('#hdt-ls-mo').boundingBox();
+  const title = await page.locator('#hdt-home h1').boundingBox();
+  assert.ok(open.x >= menu.x + menu.width && open.width >= 40 && open.height >= 40, JSON.stringify({ menu, open }));
+  assert.ok(title.y >= open.y + open.height, 'câu chào dưới nút');
+  assert.equal(await page.locator('#hdt-ls').isVisible(), false);
+  await page.click('#hdt-ls-mo');
+  await page.waitForFunction(() => document.getElementById('hdt-ls').getBoundingClientRect().x === 0);
+  assert.equal(await page.locator('#hdt-ls-mo').getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'hdt-ls-thu');   // nút Đóng của ngăn
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#hdt-ls', { state: 'hidden' });
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'hdt-ls-mo');
+  await page.click('#hdt-ls-mo');
+  await page.locator('.hdt-ls-cuoc').nth(1).click();
+  await page.waitForSelector('.hdt-dap');
+  await page.waitForSelector('#hdt-ls', { state: 'hidden' });
+  assert.equal((await noOverflow(page)).x, 0);
+  const head = await page.locator('#hdt-ten').boundingBox();
+  assert.ok(head.x >= open.x + open.width, 'tên cuộc trên thanh đầu không nằm dưới nút');
+}, { viewport: { width: 390, height: 700 } }));

@@ -14976,7 +14976,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  *   Kết quả chỉ là chữ và cờ: hoi-dap.js gán bằng textContent, không bao giờ thành HTML.
  * goiY(trang, khach): câu gợi ý ở khung trống theo trang đang mở; trang có tên khách thì câu ghi rõ tên (bot không biết trang
  *   đang mở sổ nào, câu hỏi phải tự đủ nghĩa). Câu nào cũng phải là câu bot tra được bằng công cụ của mọi vai trò (QUYEN-01).
- * gio(ms): giờ:phút theo giờ Việt Nam (DATE-01) để ghi dưới câu hỏi. */
+ * gio(ms): giờ:phút theo giờ Việt Nam (DATE-01) để ghi dưới câu hỏi. ngay(ms): "dd/mm/yyyy" theo giờ Việt Nam. ngaySo(ms): số
+ *   thứ tự ngày theo giờ Việt Nam (UTC+7, không đổi giờ), để so "hôm nay", "hôm qua" (lịch sử cuộc hỏi, HOI-MAN-01 mục 7). */
 (() => {
   'use strict';
   const SO = /^\s*(\d{1,3})[.)]\s+(.*)$/;
@@ -15052,8 +15053,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 
   const GIO = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false });
   const gio = ms => (Number.isFinite(ms) ? GIO.format(ms) : '');
+  const NGAY = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const ngay = ms => (Number.isFinite(ms) ? NGAY.format(ms) : '');
+  const ngaySo = ms => Math.floor((ms + 7 * 3600 * 1000) / 86_400_000);
 
-  const api = { phanTich, goiY, gio };
+  const api = { phanTich, goiY, gio, ngay, ngaySo };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else globalThis.HoiDapChu = api;
 })();
@@ -15064,8 +15068,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  *
  * Câu hỏi đi qua API (POST /api/v7/hoi) tới bộ não bot hỏi đáp trên máy chủ; phiên hỏi lại kết quả theo mã
  * (GET /api/v7/hoi/tra-loi), mỗi lượt máy chủ chờ tối đa 15 giây. "Thôi chờ" ngừng hỏi lại câu đang tra và hủy lượt đang chờ;
- * câu về muộn bị bỏ. "Báo sai" (POST /api/v7/hoi/bao-sai) chỉ cho câu đã trả lời. "Cuộc mới" xóa lịch sử và gửi "câu mới" để bộ
- * não xóa ngữ cảnh. Không ghi gì lên sổ.
+ * câu về muộn bị bỏ. "Báo sai" (POST /api/v7/hoi/bao-sai) chỉ cho câu đã trả lời. Không ghi gì lên sổ.
+ *
+ * Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): mỗi cuộc có mã (`state.cuoc`, 16 hex, đặt ở câu đầu) gửi kèm từng câu; bộ não giữ ngữ cảnh
+ * theo cuộc và lưu cuộc theo login, trang Hỏi đáp liệt kê ở thanh bên trái (hoi-dap-cuoc.js). "Cuộc mới" bỏ mã và về màn chào,
+ * cuộc cũ vẫn còn trong danh sách. `openChat` thay cuộc trong tab bằng một cuộc đã lưu.
  *
  * Bước tra (6/12/2026): lượt hỏi lại gửi số bước đã thấy (`&buoc=N`); bot gọi công cụ mới thì máy chủ trả ngay danh sách tên công
  * cụ, trang hiện dần "Tìm sổ khách", "Xem nợ của khách"… như khung chat của Claude Code. `buocTen` đổi tên công cụ ra lời thường.
@@ -15087,6 +15094,7 @@ globalThis.HoiDapChung = (() => {
   const MAX_THINKS = 24;                     // đoạn nghĩ mỗi câu, như máy chủ
   const MAX_THINK_CHARS = 1000;
   const TOOL = /^[a-z_]{1,40}$/;
+  const CHAT = /^[0-9a-f]{16}$/;
   // Tên công cụ của bot (tools/zalo_bot) → việc nó làm, bằng lời người dùng quen. Tên lạ thì "Tra thêm".
   const STEP_WORDS = {
     tim_khach: 'Tìm sổ khách', tong_quan: 'Xem tổng quan nợ', danh_sach_khach: 'Lọc danh sách khách nợ', no_khach: 'Xem nợ của khách',
@@ -15115,14 +15123,23 @@ globalThis.HoiDapChung = (() => {
   let waitAbort = null;                      // lượt GET câu trả lời đang chờ: Thôi chờ hủy nó ngay
 
   // `open`, `big`: khung nổi mở không, phóng to không (trang Hỏi đáp không dùng). `pending`: câu đang tra { question, at, ma, buoc, nghi }.
+  // `cuoc`: mã cuộc đang hỏi, null khi chưa hỏi câu nào (câu đầu đặt mã mới).
   function load() {
     try {
       const saved = JSON.parse(sessionStorage.getItem(KEY));
       if (saved && Array.isArray(saved.items)) {
-        return { open: saved.open === true, big: saved.big === true, items: saved.items.slice(-MAX_ITEMS), pending: saved.pending ?? null };
+        return { open: saved.open === true, big: saved.big === true, items: saved.items.slice(-MAX_ITEMS), pending: saved.pending ?? null,
+          cuoc: CHAT.test(saved.cuoc ?? '') ? saved.cuoc : null };
       }
     } catch { /* sessionStorage tắt hoặc dữ liệu hỏng: bắt đầu trống */ }
-    return { open: false, big: false, items: [], pending: null };
+    return { open: false, big: false, items: [], pending: null, cuoc: null };
+  }
+
+  // Mã cuộc mới: 8 byte ngẫu nhiên viết hex. Chỉ để nhận ra cuộc của chính login này trên máy chủ, không phải bí mật.
+  function newChatId() {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
   function save() {
@@ -15158,13 +15175,15 @@ globalThis.HoiDapChung = (() => {
     question = String(question ?? '').trim().slice(0, MAX_QUESTION);
     if (!question || state.pending) return;
     if (!again) state.items.push({ k: 'q', text: question, at: Date.now() });
+    state.cuoc ??= newChatId();   // câu đầu của cuộc: đặt mã, bộ não lưu cuộc theo mã này
+    const cuoc = state.cuoc;
     const mine = { question: pin ? null : question, at: Date.now(), ma: null, buoc: [], nghi: [], ghim: pin };
     state.pending = mine;
     save();
     changed();
     try {
-      const body = pin ? await net.postJson('/api/v7/hoi/ghim/mo', { id: pin }, { what: 'màn đã ghim' })
-        : await net.postJson('/api/v7/hoi', { cau_hoi: question }, { what: 'câu hỏi' });
+      const body = pin ? await net.postJson('/api/v7/hoi/ghim/mo', { id: pin, cuoc }, { what: 'màn đã ghim' })
+        : await net.postJson('/api/v7/hoi', { cau_hoi: question, cuoc }, { what: 'câu hỏi' });
       if (state.pending !== mine) return;   // đã bấm Thôi chờ trong lúc gửi
       mine.ma = body.ma;
       save();
@@ -15231,13 +15250,38 @@ globalThis.HoiDapChung = (() => {
     }
   }
 
+  // Cuộc mới: về màn chào với mã cuộc trống (câu sau đặt mã mới, bộ não bắt đầu ngữ cảnh mới). Cuộc vừa rồi vẫn lưu ở máy chủ.
   function startOver() {
     if (state.pending) return;
     state.items = [];
+    state.cuoc = null;
     save();
     changed();
-    // Bộ não xóa ngữ cảnh khi nhận "câu mới"; kết quả không cần đọc.
-    net.postJson('/api/v7/hoi', { cau_hoi: 'câu mới' }, { what: 'câu hỏi' }).catch(() => {});
+  }
+
+  // Một lượt đã lưu (GET /api/v7/hoi/cuoc/xem) → câu hỏi và câu trả lời như lúc vừa về. `luc` của câu trả lời là lúc nhận:
+  // trang Hỏi đáp dựa vào đó để không cho Báo sai câu quá một ngày (máy chủ chỉ nhận trong một ngày).
+  function fromTurn(turn) {
+    const asked = Number.isFinite(turn?.luc) ? turn.luc : null;
+    const took = Number.isFinite(turn?.tra) ? Math.max(0, turn.tra) : 0;
+    const error = ERRORS.has(turn?.ket_qua);
+    const answer = { k: 'a', text: String(turn?.tra_loi ?? ''), notes: Array.isArray(turn?.ghi_chu) ? turn.ghi_chu.map(String) : [],
+      link: LINK.test(turn?.mo ?? '') ? turn.mo : null, error, retry: error && !turn?.ghim ? String(turn?.hoi ?? '') : null,
+      ma: turn?.ket_qua === 'answered' && typeof turn?.ma === 'string' ? turn.ma : null, tra: took,
+      buoc: error ? [] : cleanSteps(turn?.buoc), nghi: error ? [] : cleanThinks(turn?.nghi),
+      man: !error && turn?.man && typeof turn.man === 'object' ? turn.man : null, ghim: turn?.ghim ?? null,
+      flagged: turn?.da_bao === true, luc: asked === null ? null : asked + took };
+    return [{ k: 'q', text: String(turn?.hoi ?? ''), at: asked }, answer];
+  }
+
+  // Mở một cuộc đã lưu thay cuộc đang có trong tab. Đang tra thì không đổi (câu về sau sẽ vào nhầm cuộc): trả false.
+  function openChat(chat) {
+    if (state.pending || !chat || !CHAT.test(chat.id ?? '') || !Array.isArray(chat.luot)) return false;
+    state.items = chat.luot.flatMap(fromTurn).filter(item => item.text).slice(-MAX_ITEMS);
+    state.cuoc = chat.id;
+    save();
+    changed();
+    return true;
   }
 
   // Trả câu báo lỗi để hiện dưới nút, hoặc null khi đã báo. Không gọi `changed`: nút đổi tại chỗ để focus và chỗ cuộn giữ nguyên.
@@ -15308,7 +15352,7 @@ globalThis.HoiDapChung = (() => {
   }
 
   return { state, save, on: listener => listeners.add(listener), onStep: listener => stepListeners.add(listener), send, giveUp, startOver,
-    flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, el, textNode, LINK, MAX_QUESTION };
+    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, el, textNode, LINK, MAX_QUESTION, CHAT };
 })();
 ;
 /* Khung chat nổi Hỏi đáp (HOI-WEB-01 mục 8, specs/hoi-web.md): nút "Hỏi đáp" góc phải dưới mọi trang, bấm mở khung chat. Phiên
@@ -15368,7 +15412,7 @@ globalThis.HoiDap = (() => {
     names.append(title, el('p', 'hoi-dap-phu', 'Chỉ đọc, không sửa sổ'));
     const fresh = el('button', 'hoi-dap-nut-phu', 'Câu mới');
     fresh.type = 'button';
-    fresh.title = 'Xóa khung và ngữ cảnh, hỏi chuyện khác';
+    fresh.title = 'Bắt đầu cuộc hỏi mới; cuộc này vẫn lưu ở trang Hỏi đáp';
     const big = iconButton('hoi-dap-icon hoi-dap-to', ICON_TO, 'Phóng to khung');
     const full = el('a', 'hoi-dap-icon hoi-dap-trang');
     full.href = '/hoi-dap.html';

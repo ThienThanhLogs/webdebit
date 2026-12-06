@@ -12,11 +12,14 @@ const API = '/api/v7/admin/viec';
 // từ 00:00 tới 07:00 giờ VN ngày UTC còn là hôm trước.
 const stamp = daysAgo => `${vnDay(Date.now() - daysAgo * 864e5)} 10:00`;
 const NOW = Math.floor(Date.now() / 1000);
+// Thẻ giả vào cột một giờ trước, nhưng không sớm hơn 00:00 hôm nay giờ VN: chạy lúc 00:00–01:00 thì "một giờ trước" đã là
+// hôm qua, trang hiện "1 ngày" thay cho "hôm nay" (đỏ thật lúc 00:12 ngày 7/12/2026).
+const ENTERED = Math.max(NOW - 3600, Date.parse(`${vnDay(Date.now())}T00:00:00+07:00`) / 1000);
 // Ảnh PNG 1×1 cho ảnh Trước/Sau giả.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 const SHOT = slot => `${API}/tep/v6/${slot}?v=1`;
 const card = (id, title, col, extra = {}) => ({ id, title, note: '', col, lane: '', prs: [], created: NOW - Number(id.slice(1)) * 60, updated: NOW,
-  done_at: null, log: [[NOW - 3600, 'Máy', `Thêm vào ${col}`]], ...extra });
+  done_at: null, log: [[ENTERED, 'Máy', `Thêm vào ${col}`]], ...extra });
 
 function board() {
   return {
