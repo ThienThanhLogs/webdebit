@@ -53,5 +53,12 @@ BanThu.on('GET', '/api/v7/hoi/tra-loi', (_, query) => {
   return { xong: true, ket_qua: 'answered', ghi_chu: [`Nguồn: ${NGUON}`], mo: hit.man?.mo ?? SO, ...hit };
 });
 BanThu.on('POST', '/api/v7/hoi/bao-sai', () => ({ da_bao: true }));
+// Danh sách sổ cho chọn khách "@" (hoi-dap-lenh.js): tên bịa như trên, một sổ ngừng để thấy xếp sau.
+BanThu.on('GET', '/api/v7/customers', () => ({ customers: [
+  { id: 7, name: 'KHACH BAY', commodity: 'durian', status: 'active' },
+  { id: 8, name: 'KHACH AN', commodity: 'coconut', status: 'active' },
+  { id: 9, name: 'KHACH CAU', commodity: 'durian', status: 'active' },
+  { id: 10, name: 'KHACH BAY CU', commodity: 'durian', status: 'inactive' },
+] }));
 BanThu.on('GET', '/api/v7/todo-badge', () => ({}));
 })();
