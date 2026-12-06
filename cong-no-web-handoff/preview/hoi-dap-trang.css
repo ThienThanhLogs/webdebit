@@ -76,12 +76,25 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
   -webkit-background-clip:text;background-clip:text;color:transparent;animation:hdt-sang 1.8s linear infinite;font-variant-numeric:tabular-nums}
 @keyframes hdt-sang{from{background-position:100% 0}to{background-position:0 0}}
 .hdt-cho .hdt-ghost{margin-left:auto;height:32px;font-size:14px}
+/* Bước tra (như Claude Code): mỗi công cụ bot gọi một dòng thẳng dưới ô biểu tượng; dòng đang chạy có vòng quay. */
+.hdt-cho-khoi{display:flex;flex-direction:column;gap:2px}
+.hdt-buoc-ds{margin:0;padding:0 0 0 34px;list-style:none;color:var(--ink-2);font-size:14px;line-height:1.45}
+.hdt-buoc-ds li{display:flex;align-items:center;gap:8px;min-height:26px}
+.hdt-buoc-ds li.dang{color:var(--ink)}
+.hdt-buoc-dau{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;color:var(--credit)}
+.hdt-buoc-dau svg{width:14px;height:14px}
+.hdt-dap>.hdt-buoc-ds{padding-left:21px}
 
 /* Câu trả lời: chữ thẳng trên nền trắng. Dòng "Đã tra sổ · N giây" nhỏ ở đầu; dòng nguồn xám; hàng việc (Mở trang, Báo sai). */
 .hdt-dap{display:flex;flex-direction:column;gap:8px;animation:hdt-vao .24s ease-out}
 @keyframes hdt-vao{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .hdt-da-tra{display:inline-flex;align-items:center;gap:6px;color:var(--ink-3);font-size:13px}
 .hdt-da-tra svg{width:15px;height:15px;color:var(--credit)}
+button.hdt-da-tra{align-self:flex-start;min-height:28px;margin-left:-6px;padding:0 6px;border:0;border-radius:var(--radius);background:transparent;
+  font:inherit;font-size:13px;cursor:pointer}
+button.hdt-da-tra:hover{background:var(--hdt-hover);color:var(--ink-2)}
+.hdt-da-tra .hdt-da-tra-mo svg{width:14px;height:14px;color:var(--ink-3);transition:rotate .15s}
+.hdt-da-tra[aria-expanded="true"] .hdt-da-tra-mo svg{rotate:180deg}
 .hdt .hoi-dap-chu{font-size:16px;line-height:1.6;overflow-wrap:anywhere}
 .hdt .hoi-dap-chu>*{margin:6px 0 0}
 .hdt .hoi-dap-chu>:first-child{margin-top:0}
@@ -108,6 +121,7 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
 @media (prefers-reduced-motion:reduce){
   .hdt-sang{animation:none;background:none;color:var(--ink-3)}
   .hdt-dap,.hdt-quay{animation:none}
+  .hdt-da-tra .hdt-da-tra-mo svg{transition:none}
   .hdt-dap .hdt-ghi,.hdt-dap .hdt-viec{transition:none}
 }
 

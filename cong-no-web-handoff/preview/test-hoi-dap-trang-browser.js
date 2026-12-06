@@ -35,7 +35,11 @@ function makeServer(state) {
         return out({ da_bao: true });
       }
       if (route === '/api/v7/hoi/tra-loi') {
-        if (!state.release) return setTimeout(() => out({ xong: false }), 50);
+        state.seen.push(url.searchParams.get('buoc'));
+        // Bước tra như máy chủ thật: có bước mới hơn số trang đã thấy thì trả ngay, không thì chờ chút rồi trả "chưa xong".
+        const waiting = () => (state.steps ? { xong: false, buoc: state.steps } : { xong: false });
+        if (!state.release && state.steps?.length > Number(url.searchParams.get('buoc'))) return out(waiting());
+        if (!state.release) return setTimeout(() => out(waiting()), 50);
         return out(state.answer());
       }
       if (route === '/api/v7/customers') {
@@ -53,7 +57,7 @@ function makeServer(state) {
 }
 
 async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, reducedMotion = 'reduce', start = '/hoi-dap.html' } = {}) {
-  const shared = { posts: [], flags: [], on: true, release: true, statusFails: 0, answer: () => ANSWER, ...state };
+  const shared = { posts: [], flags: [], seen: [], on: true, release: true, statusFails: 0, answer: () => ANSWER, ...state };
   const server = makeServer(shared);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
@@ -129,6 +133,38 @@ test('Trang Hỏi đáp: gửi câu thì thành cột chat; đang tra có số g
   await page.waitForFunction(() => document.querySelector('.hdt-bao').textContent === 'Đã báo');
   assert.deepEqual(state.flags, [{ ma: '0000000000000001' }]);
   assert.equal(await flag.getAttribute('aria-disabled'), 'true');
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+}));
+
+test('Trang Hỏi đáp: bước tra hiện dần từng dòng khi bot gọi công cụ, dòng đang chạy có vòng quay; trả lời xong gập thành N bước, bấm mở lại', () => withPage({ release: false, steps: [] }, async (page, state) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'KHACH BAY còn nợ bao nhiêu?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdt-cho');
+  assert.equal(await page.locator('.hdt-buoc-ds').count(), 0);   // chưa gọi công cụ nào: chỉ dòng Đang tra sổ
+  state.steps = ['tim_khach'];
+  await page.waitForSelector('.hdt-buoc-ds li.dang');
+  assert.equal(await page.locator('.hdt-buoc-ds li.dang').textContent(), 'Tìm sổ khách');
+  state.steps = ['tim_khach', 'no_khach', 'no_khach', 'cong_cu_moi'];
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-buoc-ds li').length === 3);
+  assert.deepEqual(await page.locator('.hdt-buoc-ds li').allTextContents(), ['Tìm sổ khách', 'Xem nợ của khách ×2', 'Tra thêm']);
+  assert.equal(await page.locator('.hdt-buoc-ds li.dang').count(), 1);
+  assert.equal(await page.locator('.hdt-buoc-ds li').nth(0).locator('svg').count(), 1);   // xong: dấu tích
+  assert.ok(state.seen.includes('1') && state.seen.includes('4'), `trang báo số bước đã thấy: ${state.seen}`);
+  assert.match(await page.locator('.hdt-cho').textContent(), /Đang tra sổ… \d+ giây/);
+  state.answer = () => ({ ...ANSWER, buoc: ['tim_khach', 'no_khach', 'no_khach', 'cong_cu_moi'] });
+  state.release = true;
+  await page.waitForSelector('.hdt-dap');
+  const toggle = page.locator('button.hdt-da-tra');
+  assert.match(await toggle.textContent(), /^Đã tra sổ · 4 bước · \d+ giây$/);
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.locator('.hdt-dap .hdt-buoc-ds').isVisible(), false);
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(await page.locator('.hdt-dap .hdt-buoc-ds li').allTextContents(), ['Tìm sổ khách', 'Xem nợ của khách ×2', 'Tra thêm']);
+  assert.equal(await page.locator('.hdt-dap .hdt-buoc-ds li.dang').count(), 0);
+  await toggle.click();
+  assert.equal(await page.locator('.hdt-dap .hdt-buoc-ds').isVisible(), false);
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
 }));
 

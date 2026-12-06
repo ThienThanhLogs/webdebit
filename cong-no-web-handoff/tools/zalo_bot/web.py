@@ -4,13 +4,17 @@ Mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
 
     API → bộ não  {"v":1,"type":"web_ping","login":"…"}
     bộ não → API  {"v":1,"type":"web_pong","bat":true}
-    API → bộ não  {"v":1,"type":"web_ask","ref":"<16 hex>","login":"…","text":"…"}
+    API → bộ não  {"v":1,"type":"web_ask","ref":"<16 hex>","login":"…","text":"…"[,"buoc":true]}
+    bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"<tên công cụ>"}   (0..n dòng, chỉ khi có "buoc": true)
     bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]}
     API → bộ não  {"v":1,"type":"web_flag","ref":"<16 hex>","login":"…"}
     bộ não → API  {"v":1,"type":"web_flagged","ref":"…","ok":true|false}
 
 `man` (HOI-MAN-01 mục 4) chỉ có khi câu `answered` kèm một màn của công cụ `dung_man` (khuôn ở `man.py`); kênh web luôn có công cụ
 này, kênh Zalo không.
+
+`web_step` (6/12/2026): mỗi lần vòng model gọi một công cụ, bộ não gửi ngay tên công cụ đó để trang hiện dần các bước tra như khung
+chat của Claude Code; chỉ tên, không tham số hay kết quả. Tối đa `MAX_STEPS` dòng mỗi câu.
 
 `web_flag` là nút "Báo sai" dưới một câu trả lời (chốt 4/12/2026): bộ não ghi một dòng nhật ký `outcome: "flagged"` cùng `ref` của
 lượt trả lời để xem lại, đếm `web_flagged`. API đã kiểm mã đó là câu trả lời của chính login này.
@@ -28,6 +32,7 @@ import asyncio
 import contextlib
 import json
 import re
+import threading
 from dataclasses import dataclass
 
 from . import config, core, man_truoc, model, protocol, tools
@@ -35,6 +40,9 @@ from .protocol import ProtocolError
 
 REF = re.compile(r"^[0-9a-f]{16}$")
 MAX_TEXT_IN = 1000          # API web đã chặn câu dài hơn; bộ não kiểm lại
+MAX_STEPS = 40              # dòng `web_step` mỗi câu
+TOOL_NAME = re.compile(r"^[a-z_]{1,40}$")
+ASK_KEYS = {"v", "type", "ref", "login", "text"}
 READ_SECONDS = 5            # API gửi dòng ngay khi nối; chậm hơn là kết nối lạ
 OFF = "Ô hỏi đáp chưa bật cho tài khoản này."
 
@@ -49,6 +57,7 @@ class Ask:
     ref: str
     login: str
     text: str
+    steps: bool = False     # API muốn nhận `web_step` trước câu trả lời
 
 
 @dataclass(frozen=True)
@@ -73,13 +82,15 @@ def parse(line: bytes) -> Ping | Ask | Flag:
     kind = data.get("type")
     if kind == "web_ping" and set(data) == {"v", "type", "login"}:
         return Ping(login)
-    if kind == "web_ask" and set(data) == {"v", "type", "ref", "login", "text"}:
-        ref, text = data["ref"], data["text"]
+    if kind == "web_ask" and set(data) in (ASK_KEYS, ASK_KEYS | {"buoc"}):
+        ref, text, steps = data["ref"], data["text"], data.get("buoc", False)
         if not isinstance(ref, str) or not REF.fullmatch(ref):
             raise ProtocolError("bad_ref")
         if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT_IN:
             raise ProtocolError("bad_text")
-        return Ask(ref, login, text.strip())
+        if not isinstance(steps, bool):
+            raise ProtocolError("bad_steps")
+        return Ask(ref, login, text.strip(), steps)
     if kind == "web_flag" and set(data) == {"v", "type", "ref", "login"}:
         if not isinstance(data["ref"], str) or not REF.fullmatch(data["ref"]):
             raise ProtocolError("bad_ref")
@@ -97,6 +108,39 @@ def pong(on: bool) -> bytes:
 
 def flagged(ref: str, ok: bool) -> bytes:
     return _line({"type": "web_flagged", "ref": ref, "ok": ok})
+
+
+def step(ref: str, tool: str) -> bytes:
+    return _line({"type": "web_step", "ref": ref, "tool": tool})
+
+
+class StepWriter:
+    """Báo bước cho vòng model: gọi `note(tool)` từ luồng của vòng model, dòng `web_step` ghi ra kết nối trên vòng sự kiện, tối đa
+    `MAX_STEPS`, bỏ tên lạ. `flush()` (trên vòng sự kiện) ghi nốt các bước chưa ghi: gọi ngay trước dòng trả lời, để bước luôn đi
+    trước câu trả lời dù lịch của vòng sự kiện chạy việc nào trước (API ngừng đọc ở dòng trả lời). Mỗi bước ghi đúng một lần, theo thứ
+    tự. Kết nối đã đóng hay vòng sự kiện đã dừng thì im lặng: bước tra chỉ để xem, không được làm hỏng câu trả lời."""
+
+    def __init__(self, ref: str, writer: asyncio.StreamWriter):
+        self.ref, self.writer = ref, writer
+        self.loop = asyncio.get_running_loop()
+        self.lock = threading.Lock()
+        self.lines: list[bytes] = []
+        self.sent = 0
+
+    def note(self, tool: str) -> None:
+        with self.lock:
+            if len(self.lines) >= MAX_STEPS or not isinstance(tool, str) or not TOOL_NAME.fullmatch(tool):
+                return
+            self.lines.append(step(self.ref, tool))
+        with contextlib.suppress(RuntimeError):
+            self.loop.call_soon_threadsafe(self.flush)
+
+    def flush(self) -> None:
+        with self.lock:
+            fresh, self.sent = self.lines[self.sent:], len(self.lines)
+        with contextlib.suppress(RuntimeError, OSError):
+            for line in fresh:
+                self.writer.write(line)
 
 
 def reply(ref: str, outcome: str, text: str, notes: list[str] | tuple = (), link: str | None = None, screen: dict | None = None) -> bytes:
@@ -149,7 +193,7 @@ class WebChannel:
             elif isinstance(event, Flag):
                 writer.write(self.flag(event))
             else:
-                writer.write(await self.ask(event))
+                writer.write(await self.ask(event, writer))
             await writer.drain()
         except (ConnectionError, OSError):
             service.counters.add("web_reply_lost", service.clock())
@@ -170,7 +214,7 @@ class WebChannel:
         service.counters.add("web_flagged", now)
         return flagged(event.ref, service.write_log({"kenh": "web", "login": user.login, "ref": event.ref, "outcome": "flagged"}, now))
 
-    async def ask(self, event: Ask) -> bytes:
+    async def ask(self, event: Ask, writer: asyncio.StreamWriter | None = None) -> bytes:
         service = self.service
         asked_at = service.clock()
         user = self.user(event.login)
@@ -185,11 +229,12 @@ class WebChannel:
         service._pending[key] = service._pending.get(key, 0) + 1
         try:
             async with service._locks.setdefault(key, asyncio.Lock()):
-                return await self._answer(user, key, event, asked_at)
+                return await self._answer(user, key, event, asked_at, writer)
         finally:
             service._pending[key] = max(service._pending.get(key, 1) - 1, 0)
 
-    async def _answer(self, user: config.User, key: str, event: Ask, asked_at: float) -> bytes:
+    async def _answer(self, user: config.User, key: str, event: Ask, asked_at: float,
+                      writer: asyncio.StreamWriter | None = None) -> bytes:
         service = self.service
         started = service.clock()
         base = {"kenh": "web", "login": user.login, "ref": event.ref}
@@ -208,11 +253,16 @@ class WebChannel:
         # Câu hỏi tiếp sửa màn: kết quả tra của câu trả lời trước (còn hạn) mở lại ở t1…tK (HOI-MAN-01 mục 4, man_truoc).
         previous = man_truoc.usable(service._previous.get(key), started) if history else None
         answerer = service.web_answerer(user.login)   # Hermes web cho login trong `hermes_web` (HERMES-WEB-01)
+        # Chỉ truyền `progress` khi API xin bước: bộ trả lời không có tham số đó (bản cũ, bản giả) vẫn chạy như trước.
+        progress = StepWriter(event.ref, writer) if event.steps and writer is not None else None
+        steps = {"progress": progress.note} if progress is not None else {}
         try:
             result = await asyncio.to_thread(answerer.answer, user, event.text, history, link_base="", screens=True,
-                                             previous=previous)
+                                             previous=previous, **steps)
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
             result = model.Answer(model.FAILED, "error", problems=["unexpected"])
+        if progress is not None:
+            progress.flush()   # bước nào chưa ghi thì ghi ngay, trước dòng trả lời mà handle() sắp ghi
         now = service.clock()
         service.counters.add(f"web_{result.outcome}", now)
         if answerer is not service.answerer:
