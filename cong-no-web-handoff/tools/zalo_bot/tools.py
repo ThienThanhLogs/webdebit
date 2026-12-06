@@ -758,24 +758,34 @@ def nhat_ky_web(ctx: Context, args: dict) -> dict:
 
 
 # Hôm nay cần sửa gì (chốt 4/12/2026): đếm như menu Quản trị và trang Việc cần làm (so_con_viec.py, test so với JS).
+# Từ 7/12/2026 kèm mọi sổ còn việc (tới MAX_ROWS), không còn chỉ 10 sổ nhiều việc nhất: người dùng hỏi "list chi tiết" thì bot
+# chỉ thấy vài sổ. `loai` (tên việc như trong theo_viec, bỏ "so_") để chỉ lấy sổ có việc đó.
+TODO_KINDS = {word: key for key, word in so_con_viec.WORDS.items()}
+
+
 def viec_can_lam(ctx: Context, args: dict) -> dict:
+    kind = _pattern(args, "loai", re.compile("|".join(TODO_KINDS)))
     inbox, board, debt = ctx.get("inbox"), ctx.get("dashboard"), ctx.get("debt")
     rows = so_con_viec.books(inbox, board, so_con_viec.unsorted(debt))
     by_key = {f"so_{so_con_viec.WORDS[key]}": {"so_so": sum(1 for book in rows if so_con_viec.count(book, key)),
                                        "so_viec": sum(so_con_viec.count(book, key) for book in rows)}
               for key in so_con_viec.KEYS if any(so_con_viec.count(book, key) for book in rows)}
     rows.sort(key=lambda book: (-so_con_viec.rank(book), fold(_name(ctx, book.get("customer_id")) or "")))
-    top = [{"khach_id": book.get("customer_id"), "ten": _name(ctx, book.get("customer_id")),
-            "viec": {f"so_{so_con_viec.WORDS[key]}": so_con_viec.count(book, key) for key in so_con_viec.KEYS if so_con_viec.count(book, key)}}
-           for book in rows[:10]]
+    shown = [book for book in rows if so_con_viec.count(book, TODO_KINDS[kind])] if kind else rows
+    listed = [{"khach_id": book.get("customer_id"), "ten": _name(ctx, book.get("customer_id")),
+               "viec": {f"so_{so_con_viec.WORDS[key]}": so_con_viec.count(book, key) for key in so_con_viec.KEYS if so_con_viec.count(book, key)}}
+              for book in shown[:MAX_ROWS]]
     auto = inbox.get("auto") if isinstance(inbox.get("auto"), dict) else {}
     return {**ctx.stamp("Việc cần làm", "/viec-can-lam.html", board),
             "dang_tinh": inbox.get("state") == "computing", "so_so_chua_tinh_duoc": len(inbox.get("failed") or []),
-            "so_so_con_viec": len(rows), "theo_viec": by_key, "so_nhieu_viec_nhat": top,
+            "so_so_con_viec": len(rows), "theo_viec": by_key, "loai": kind, "cac_so": listed,
+            "so_so_khong_hien": len(shown) - len(listed),
             "may_hom_nay": {"so_o_chu": auto.get("today_count"), "so_chuyen_moi": auto.get("today_trips"),
                             "so_gia_theo_sheet": auto.get("today_prices"), "so_gia_theo_bang_gia": auto.get("today_table"),
                             "so_phu_phi_ps": auto.get("today_ps")},
             "ghi_chu_bot": "so_so_con_viec là số sổ trên menu Quản trị; theo_viec: so_so là số sổ có việc đó, so_viec là số mục. "
+                           "cac_so là từng sổ còn việc (có loai thì chỉ sổ có việc đó), sổ nhiều việc trước, kèm số mục từng việc; "
+                           "so_so_khong_hien > 0 thì còn sổ chưa kèm. Hỏi chi tiết từng chuyến của một sổ: so_khach_thang. "
                            "dang_tinh = true hay so_so_chua_tinh_duoc > 0: số có thể thiếu."}
 
 
@@ -914,8 +924,10 @@ TOOLS: tuple[Tool, ...] = (
     Tool("thu_chi", "Khoản thu, chi, ứng khách báo qua Zalo, gắn với sổ, xe hay tài xế nào, và trạng thái đối chiếu với sổ (không có "
          "chữ tin hay ảnh).", {"tu_ngay": DAY_PARAM, "den_ngay": DAY_PARAM}, (), thu_chi, admin=True),
     Tool("nhat_ky_web", "Web mới thêm gì trong 7 ngày gần nhất.", {}, (), nhat_ky_web, admin=True),
-    Tool("viec_can_lam", "Hôm nay cần sửa gì (trang Việc cần làm): bao nhiêu sổ còn việc như số trên menu, từng loại việc, sổ nhiều "
-         "việc nhất, máy đã làm gì hôm nay.", {}, (), viec_can_lam, admin=True),
+    Tool("viec_can_lam", "Hôm nay cần sửa gì (trang Việc cần làm): bao nhiêu sổ còn việc như số trên menu, từng loại việc, danh sách "
+         "từng sổ còn việc kèm số mục mỗi việc, máy đã làm gì hôm nay. `loai` để chỉ lấy sổ có một việc (vd chuyen_moi_tu_sheet, "
+         "chuyen_can_xem, phu_phi_ps); hỏi chi tiết nhiều loại thì gọi một lần không có `loai`.",
+         {"loai": {"type": "string", "enum": list(TODO_KINDS)}}, (), viec_can_lam, admin=True),
     Tool("viec_web", "Việc làm web cho sếp theo dõi (trang Theo dõi việc): việc đang làm, sắp làm, tạm dừng, việc chờ sếp quyết và "
          "cần chọn gì, việc đã lên web gần đây, PR của từng việc. `cot` (quyet|dang|sap|dung|xong) để chỉ lấy một cột.",
          {"cot": {"type": "string", "enum": list(VIEC_COLS)}}, (), viec_web, admin=True),

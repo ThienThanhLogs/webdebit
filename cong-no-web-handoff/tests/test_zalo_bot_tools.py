@@ -447,10 +447,30 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(result["theo_viec"]["so_phieu_thu_tu_sheet"], {"so_so": 1, "so_viec": 3})
         self.assertEqual(result["theo_viec"]["so_chuyen_cho_kiem"], {"so_so": 1, "so_viec": 2})
         self.assertNotIn("so_chuyen_sheet_da_xoa", result["theo_viec"])          # sổ đã khớp Sheet không vào số menu
-        self.assertEqual([row["khach_id"] for row in result["so_nhieu_viec_nhat"]], [1, 2, 18, 4, 13, 14, 15, 16])
-        self.assertEqual(result["so_nhieu_viec_nhat"][0]["viec"], {"so_phieu_thu_tu_sheet": 3, "so_chuyen_can_xem": 1})
+        self.assertEqual([row["khach_id"] for row in result["cac_so"]], [1, 2, 18, 4, 13, 14, 15, 16])
+        self.assertEqual(result["cac_so"][0]["viec"], {"so_phieu_thu_tu_sheet": 3, "so_chuyen_can_xem": 1})
+        self.assertEqual((result["loai"], result["so_so_khong_hien"]), (None, 0))
         self.assertEqual(result["may_hom_nay"]["so_o_chu"], 3)
         self.assertEqual(result["link"], "https://web.example/viec-can-lam.html")
+
+    def test_todo_lists_every_book_and_filters_by_kind(self):
+        """7/12/2026: người dùng hỏi "list chi tiết" mà bot chỉ thấy 10 sổ nhiều việc nhất. Giờ kèm mọi sổ (tới MAX_ROWS) và lọc
+        được theo `loai`; số sổ của một loại khớp `theo_viec`."""
+        golden = json.loads((ROOT / "tests" / "golden" / "viec-can-lam-so.json").read_text(encoding="utf-8"))
+        extra = [{"customer_id": 900 + i, "trips_new": 1} for i in range(tools.MAX_ROWS + 5)]
+        inbox = {**golden["inbox"], "books": list(golden["inbox"].get("books") or []) + extra}
+        with mock.patch.dict(DATA, {"/api/v7/inbox": inbox, "/api/v7/dashboard": {"as_of": "2026-12-04", **golden["dashboard"]},
+                                    "/api/v7/dashboard/debt": golden["debt"]}):
+            everything, error = self.run_tool("viec_can_lam", {})
+            self.assertFalse(error)
+            self.assertEqual(len(everything["cac_so"]), tools.MAX_ROWS)
+            self.assertEqual(everything["so_so_khong_hien"], everything["so_so_con_viec"] - tools.MAX_ROWS)
+            tools.reset_cache()
+            only, error = self.run_tool("viec_can_lam", {"loai": "chuyen_cho_kiem"})
+            self.assertFalse(error)
+            self.assertEqual(len(only["cac_so"]), only["theo_viec"]["so_chuyen_cho_kiem"]["so_so"])
+            self.assertTrue(all("so_chuyen_cho_kiem" in row["viec"] for row in only["cac_so"]))
+            self.assertEqual(self.run_tool("viec_can_lam", {"loai": "het"}), ({"loi": "loai_sai"}, True))
 
     def test_long_results_are_cut_under_the_limit(self):
         big = {"trang": "x", "rows": [{"amount_vnd": str(i), "pad": "y" * 50} for i in range(1000)]}
