@@ -21,7 +21,20 @@ import v7_ledger_api as api  # noqa: E402
 from test_zalo_bot_hermes import TOTALS, FakeHermes  # noqa: E402
 from test_zalo_bot_model import ADMIN, NOW, USAGE, FakeClient, Opener, final, tool_use  # noqa: E402
 from test_zalo_bot_web import LOGIN, REF, FakeAnswerer, FakeBrain, answered, ask  # noqa: E402
-from zalo_bot import brain, budget, config, core, hermes, hermes_luong, hermes_tools, model, nghi, tools, web, webapi  # noqa: E402
+from zalo_bot import (  # noqa: E402
+    brain,
+    budget,
+    config,
+    core,
+    hermes,
+    hermes_luong,
+    hermes_tools,
+    model,
+    nghi,
+    tools,
+    web,
+    webapi,
+)
 
 M = nghi.MASK
 

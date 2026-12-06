@@ -93,7 +93,7 @@ def read(lines: Iterable[bytes], think: Callable[[str], None] | None = None, dea
             segment.append(content)
         finish = first.get("finish_reason") or finish
         usage = chunk["usage"] if isinstance(chunk.get("usage"), dict) else usage
-        error = chunk["error"] if "error" in chunk else error
+        error = chunk.get("error", error)
     if gom is not None:
         gom.flush()
     if not ended and finish is None:
