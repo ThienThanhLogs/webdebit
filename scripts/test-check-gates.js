@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { planStep, summarize, parseSkipKeys } = require("./check.js");
+const { planStep, summarize, parseSkipKeys, ruffPin, ruffMismatch, untrackedFiles, untrackedReason, withPathFirst } = require("./check.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const python = { name: "test:py   unittest", missing: () => "Python — tạo .venv" };
@@ -51,7 +51,7 @@ test("A11: chạy thật check.js khi thiếu Chromium thì thoát 1, không SKI
         encoding: "utf-8",
         env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: browsers },
       });
-    const others = "lint:py,lint:biz,lint:doc,lint:sec,lint:js,test:py,test:js";
+    const others = "lint:git,lint:py,lint:biz,lint:doc,lint:sec,lint:js,test:py,test:js";
     const lacking = run(others);
     assert.equal(lacking.status, 1, lacking.stdout + lacking.stderr);
     assert.match(lacking.stdout, /FAIL test:browser playwright: thiếu Chromium.*npx playwright install chromium/);
@@ -62,6 +62,55 @@ test("A11: chạy thật check.js khi thiếu Chromium thì thoát 1, không SKI
   } finally {
     fs.rmSync(browsers, { recursive: true, force: true });
   }
+});
+
+// Ba bẫy máy dev (6/12/2026): trước chỉ là ghi chú "nhớ làm X trước khi chạy check", nay lệnh tự chặn hoặc tự tránh.
+test("bẫy máy dev: bước bị chặn là FAIL với đúng câu báo; --skip vẫn thắng", () => {
+  const step = { name: "lint:py   ruff", blocked: () => "ruff lệch bản" };
+  assert.deepEqual(planStep(step, []), { status: "FAIL", reason: "ruff lệch bản" });
+  assert.equal(planStep(step, ["lint:py"]).status, "SKIP");
+  assert.deepEqual(planStep({ ...step, blocked: () => false }, []), { status: "RUN" });
+});
+
+test("bẫy máy dev: ruff khác bản CI ghim thì chặn kèm lệnh chạy đúng bản; khớp hoặc không so được thì cho chạy", () => {
+  const pin = ruffPin(fs.readFileSync(path.join(ROOT, "requirements-dev.txt"), "utf-8"));
+  assert.match(pin, /^\d+\.\d+\.\d+$/, "requirements-dev.txt phải ghim ruff==x.y.z");
+  assert.equal(ruffPin("pillow==1.0\nruff==0.17.6 \\\n    --hash=sha256:abc\n"), "0.17.6");
+  assert.equal(ruffPin("pillow==1.0\n"), null);
+
+  const reason = ruffMismatch("ruff 0.16.3\n", "0.17.6");
+  assert.match(reason, /đang dùng là 0\.16\.3, CI ghim 0\.17\.6/);
+  assert.match(reason, /uv run .*requirements-dev\.txt node scripts\/check\.js/);
+  assert.equal(ruffMismatch("ruff 0.17.6\n", "0.17.6"), false);
+  assert.equal(ruffMismatch(undefined, "0.17.6"), false, "không chạy được ruff: để bước lint:py tự báo");
+  assert.equal(ruffMismatch("ruff 0.16.3\n", null), false);
+});
+
+test("bẫy máy dev: file mới chưa git add bị bắt; đã add hoặc nằm trong .gitignore thì không", () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "check-untracked-"));
+  const git = (...args) => assert.equal(spawnSync("git", args, { cwd: repo }).status, 0, args.join(" "));
+  try {
+    git("init", "-q");
+    fs.writeFileSync(path.join(repo, ".gitignore"), "bo-qua.log\n");
+    fs.writeFileSync(path.join(repo, "bo-qua.log"), "x");
+    fs.writeFileSync(path.join(repo, "moi.py"), "x = 1\n");
+    assert.deepEqual(untrackedFiles(repo).sort(), [".gitignore", "moi.py"]);
+    git("add", "-A");
+    assert.deepEqual(untrackedFiles(repo), []);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+  assert.equal(untrackedReason([]), false);
+  assert.match(untrackedReason(["web/moi.py"]), /^1 file mới chưa `git add`: web\/moi\.py\. .*`git add` rồi chạy lại/);
+  assert.match(untrackedReason(["a", "b", "c", "d", "e", "f", "g"]), /^7 file mới chưa `git add`: a, b, c, d, e và 2 file nữa\./);
+});
+
+test("bẫy máy dev: thư mục bash của Git đứng đầu PATH, sửa đúng khóa đang có; không thấy Git thì giữ nguyên", () => {
+  const env = { Path: "C:\\Windows\\System32", HOME: "x" };
+  assert.deepEqual(withPathFirst(env, "D:\\Git\\bin"), { Path: `D:\\Git\\bin${path.delimiter}C:\\Windows\\System32`, HOME: "x" });
+  assert.deepEqual(env, { Path: "C:\\Windows\\System32", HOME: "x" }, "không sửa env gốc");
+  assert.deepEqual(withPathFirst({ HOME: "x" }, "/usr/local/git/bin"), { HOME: "x", PATH: "/usr/local/git/bin" });
+  assert.equal(withPathFirst(env, null), env);
 });
 
 // Parser tối thiểu theo thụt lề (repo không có thư viện YAML): đủ cho cấu trúc của test.yml — tên job thụt 2 dấu
