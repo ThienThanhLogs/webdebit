@@ -12,6 +12,9 @@
   model một lần, vẫn sai thì báo "chưa chắc".
 - `tim_khach` ra nhiều sổ mà câu hỏi không nêu đủ tên hay mã sổ nào: bot không chạy công cụ theo khách cho các sổ đó, model
   phải liệt kê để người hỏi chọn.
+- Câu hỏi nêu "(sổ N)" (chọn khách bằng "@" trên web): bot tra `no_khach` của sổ đó trước khi gọi model (`tra_truoc`).
+- Kênh web có bước tra (`think`): xin bản tóm tắt phần nghĩ (`display: summarized`, cùng giá) và gửi chữ đó trước các công cụ
+  của mỗi lượt (`nghi`, HOI-MAN-01 mục 6); kênh Zalo không xin, chữ nghĩ ẩn như mặc định.
 - Chưa dùng dự phòng phía máy chủ khi model từ chối (`fallbacks`, beta): từ chối thì trả câu cố định; quyết định sau khi chạy
   bộ câu hỏi mẫu (Haiku 5.5 không có dự phòng).
 """
@@ -27,7 +30,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
-from . import calc, man, man_truoc, tools, verify
+from . import calc, man, man_truoc, nghi, tools, tra_truoc, verify
 from .budget import Budget
 from .config import User
 from .webapi import WebApi
@@ -54,6 +57,7 @@ CALC_TOOL = {"name": "tinh", "description": "Cộng (cong), trừ (tru: số đ�
                               "required": ["phep", "so"], "additionalProperties": False}}
 SYSTEM = """Bạn là bot hỏi đáp của web công nợ vận tải. Bạn chỉ đọc dữ liệu qua công cụ, không ghi, sửa hay xóa gì.
 Trả lời bằng tiếng Việt, ngắn, số trước, cho người trên 40 tuổi đọc trên điện thoại; không dùng thuật ngữ máy.
+Khi suy nghĩ trước khi trả lời, cũng nghĩ bằng tiếng Việt.
 
 Luật bắt buộc:
 1. Mọi số tiền phải lấy từ kết quả công cụ của chính câu hỏi này. KHÔNG gõ chữ số tiền, kể cả số 0 hay số làm tròn. Viết chỗ
@@ -101,6 +105,7 @@ class Answer:
     results: list[dict] = field(default_factory=list)   # kết quả công cụ của câu này, kể cả kết quả dùng lại của câu trước
     reused: int = 0              # số kết quả dùng lại của câu trước (t1…tK)
     recipe: list[tuple[str, dict]] = field(default_factory=list)   # (công cụ, tham số) của từng kết quả, cùng thứ tự: ghim màn
+    prefetched: int = 0          # số kết quả bot tra sẵn trước khi gọi model (`tra_truoc`), nối sau kết quả dùng lại
 
 
 def make_client():  # pragma: no cover - cần SDK và khóa thật, chỉ chạy trên hao
@@ -137,14 +142,17 @@ def today_line(now: float) -> str:
 
 
 def with_history(question: str, history: list[tuple[str, str]] | tuple, now: float | None = None,
-                 previous: man_truoc.Previous | None = None) -> str:
-    """Lượt người dùng gửi model: dòng ngày hôm nay (nếu có `now`), các lượt trước (nếu có), màn trước (nếu có), rồi câu hỏi."""
+                 previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = ()) -> str:
+    """Lượt người dùng gửi model: dòng ngày hôm nay (nếu có `now`), các lượt trước (nếu có), màn trước (nếu có), kết quả bot đã
+    tra sẵn (nếu có; mã nối sau kết quả dùng lại của màn trước), rồi câu hỏi."""
     head = f"{today_line(now)}\n\n" if now is not None else ""
-    if not history and previous is None:
+    if not history and previous is None and not ready:
         return f"{head}{question}"
     parts = [HISTORY_NOTE, "\n\n".join(f"Hỏi: {asked}\nĐáp: {said}" for asked, said in history)] if history else []
     if previous is not None:
-        parts.append(man_truoc.note(previous))
+        parts.append(man_truoc.note(previous, len(ready)))
+    if ready:
+        parts.append(tra_truoc.note(ready, (len(previous.results) if previous is not None else 0) + 1))
     return head + "\n\n".join([*parts, f"Câu hỏi mới: {question}"])
 
 
@@ -226,22 +234,27 @@ class Answerer:
         self.clock = clock
         self.docs_root = docs_root
 
-    def _ask(self, user: User, messages: list, timeout: float, screens: bool = False) -> object:
+    def _ask(self, user: User, messages: list, timeout: float, screens: bool = False, summarize: bool = False) -> object:
         definitions = [tool.schema() for tool in tools.for_role(user.role)] + [CALC_TOOL] + ([man.TOOL] if screens else [])
+        # Không gửi `thinking` là nghĩ thích ứng, chữ nghĩ ẩn; `summarized` cùng chế độ đó, cùng giá, có thêm bản tóm tắt.
+        thinking = {"thinking": {"type": "adaptive", "display": "summarized"}} if summarize else {}
         return self.client.messages.create(
             model=self.model, max_tokens=MAX_TOKENS, output_config={"effort": self.effort}, tools=definitions,
             system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}], messages=messages,
-            cache_control={"type": "ephemeral"}, timeout=timeout)
+            cache_control={"type": "ephemeral"}, timeout=timeout, **thinking)
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
                link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
-               progress: Callable[[str], None] | None = None) -> Answer:
+               progress: Callable[[str], None] | None = None, think: Callable[[str], None] | None = None) -> Answer:
         """`history`: các cặp (câu hỏi, câu trả lời) gần đây của người này, chỉ để hiểu "khách đó", "tháng trước". Lượt cũ đưa
         vào dưới dạng chữ, không đưa lại kết quả công cụ cũ; số trong đó không qua được bộ kiểm số nếu không tra lại.
         `link_base`: gốc link của kênh này; kênh web truyền "" để link là đường trong web (HOI-WEB-01).
         `screens`: có công cụ `dung_man` (kênh web, HOI-MAN-01 mục 4); màn chỉ đi kèm câu `answered`.
         `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`): mở câu này với các kết quả đó ở t1…tK.
-        `progress`: gọi với tên công cụ ngay trước mỗi lần chạy (kênh web hiện dần các bước tra)."""
+        `progress`: gọi với tên công cụ ngay trước mỗi lần chạy (kênh web hiện dần các bước tra); lần tra sẵn (`tra_truoc`) báo
+        sau khi tra được, trước lượt gọi model đầu tiên.
+        `think`: gọi với chữ nghĩ (bản tóm tắt, chưa che số) của mỗi lượt model về, trước các công cụ của lượt đó; có `think` thì
+        mới xin bản tóm tắt."""
         started = self.clock()
         user = dataclasses.replace(user, role=tools.web_role(self.api, user, started))   # vai trò theo web (F11)
         base = self.link_base if link_base is None else link_base
@@ -249,9 +262,17 @@ class Answerer:
         previous = previous if screens else None
         results: list[dict] = list(previous.results) if previous is not None else []
         out = Answer("", "error", results=results, reused=len(results), recipe=list(previous.recipe) if previous is not None else [])
-        messages: list = [{"role": "user", "content": with_history(question, history, started, previous)}]
+        ready = tra_truoc.run(ctx, question, out.recipe) if self.budget.allows(started) else []
+        for lookup in ready:
+            results.append(lookup.result)
+            out.recipe.append((tra_truoc.NAME, lookup.args))
+            out.tools.append(tra_truoc.NAME)
+            if progress is not None:
+                progress(tra_truoc.NAME)
+        out.prefetched = len(ready)
+        messages: list = [{"role": "user", "content": with_history(question, history, started, previous, ready)}]
         gate = BookGate(question)
-        calls = 0
+        calls = len(ready)   # lần tra sẵn tính vào trần MAX_TOOL_CALLS của câu
         retried = False
         screen: dict | None = None
         screen_args: dict | None = None
@@ -265,11 +286,14 @@ class Answerer:
                 out.text, out.outcome = OVER_BUDGET, "over_budget"
                 return out
             try:
-                response = self._ask(user, messages, max(left, MIN_CALL_SECONDS), screens)
+                response = self._ask(user, messages, max(left, MIN_CALL_SECONDS), screens, think is not None)
             except Exception as error:  # noqa: BLE001 (lỗi SDK/mạng: trả câu cố định, nhật ký ghi tên lỗi, không làm chết bộ não)
                 out.text, out.outcome, out.problems = FAILED, "error", [type(error).__name__]
                 return out
             out.cost_nano_usd += self.budget.add(self.model, _usage(getattr(response, "usage", None)), self.clock())
+            thought = nghi.of_blocks(getattr(response, "content", None)) if think is not None else ""
+            if thought:
+                think(thought)   # trước `progress` của các công cụ lượt này: trang hiện nghĩ rồi mới tới bước tra
             stop = getattr(response, "stop_reason", None)
             if stop == "refusal":
                 out.text, out.outcome = REFUSED, "refused"

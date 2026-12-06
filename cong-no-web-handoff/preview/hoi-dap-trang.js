@@ -3,8 +3,10 @@
  * dùng chung với khung nổi ở các trang khác, nên mở trang này từ khung nổi vẫn thấy cuộc hỏi đang có.
  *
  * Lúc chờ, mỗi công cụ bot gọi hiện một dòng ("Tìm sổ khách", "Xem nợ của khách"…), dòng đang chạy có vòng quay, như khung chat
- * của Claude Code; câu trả lời về thì gập lại thành "Đã tra sổ · N bước · M giây", bấm để mở lại danh sách. Cũng như Claude Code:
- * ô trống bấm ↑ ↓ gọi lại câu đã hỏi (hoi-dap-goi-lai.js), Esc khi đang tra là Thôi chờ.
+ * của Claude Code; câu trả lời về thì gập lại thành "Đã tra sổ · N bước · M giây", bấm để mở lại danh sách. Bot nghĩ thì bản tóm
+ * tắt phần nghĩ (số đã che) xen giữa các bước thành khối chữ xám (HOI-MAN-01 mục 6, hoi-dap-nghi.js); dòng gập thành "Đã nghĩ và
+ * tra sổ" hay "Đã nghĩ". Cũng như Claude Code: ô trống bấm ↑ ↓ gọi lại câu đã hỏi
+ * (hoi-dap-goi-lai.js), Esc khi đang tra là Thôi chờ.
  *
  * Câu trả lời mới về hiện dần từng chữ trong khoảng một giây (chỉ là cách hiện; chữ đã về đủ, gán bằng textContent); giảm chuyển
  * động thì hiện ngay. Không ghi gì lên sổ. Cần cong-no-net.js, hoi-dap-chu.js, hoi-dap-chung.js nạp trước. */
@@ -15,6 +17,7 @@
   const screens = globalThis.HoiDapMan;   // vẽ màn bot dựng (hoi-dap-man.js); thiếu thì câu trả lời chỉ có chữ
   const goiLai = globalThis.HoiDapGoiLai;   // ↑ ↓ gọi lại câu đã hỏi (hoi-dap-goi-lai.js); thiếu thì ↑ ↓ như thường
   const xuat = globalThis.HoiDapXuat;     // chép câu trả lời, tải bảng CSV (hoi-dap-xuat.js)
+  const nghi = globalThis.HoiDapNghi;     // xếp phần nghĩ xen giữa các bước (hoi-dap-nghi.js)
   const $ = id => document.getElementById(id);
   const root = $('hoi-dap-trang');
   if (!phien || !chu || !root) return;
@@ -28,6 +31,7 @@
     mo: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
     chep: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>'),
     buoc: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    nghi: svg('<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z"/>'),
     xuong: svg('<path d="M6 9l6 6 6-6"/>'),
     co: svg('<path d="M5 21V4h11l-1.5 4L16 12H5"/>'),
     bang: svg('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>'),
@@ -176,32 +180,37 @@
     return card;
   }
 
-  // Các bước tra: công cụ gọi liền nhau trùng tên gộp một dòng "×N". `live`: dòng cuối đang chạy (vòng quay thay dấu xong).
-  function stepList(names, live) {
+  // Các bước tra và phần nghĩ: công cụ gọi liền nhau trùng tên gộp một dòng "×N", đoạn nghĩ liền nhau gộp một khối chữ xám
+  // (hoi-dap-nghi.js). `live`: dòng cuối là bước đang chạy (vòng quay thay dấu xong); cuối là khối nghĩ thì bước trước đã xong.
+  function stepList(names, thinks, live) {
     const list = el('ol', 'hdt-buoc-ds');
-    const groups = [];
-    for (const name of names) {
-      const last = groups.at(-1);
-      if (last?.name === name) last.lan += 1;
-      else groups.push({ name, lan: 1 });
-    }
-    groups.forEach((group, index) => {
-      const running = live && index === groups.length - 1;
-      const row = el('li', running ? 'dang' : '');
+    const rows = nghi ? nghi.rows(names, thinks) : names.map(ten => ({ loai: 'buoc', ten, lan: 1 }));
+    rows.forEach((row, index) => {
       const mark = el('span', 'hdt-buoc-dau');
+      if (row.loai === 'nghi') {
+        mark.innerHTML = ICON.nghi;
+        const item = el('li', 'hdt-nghi');
+        item.append(mark, el('span', 'hdt-nghi-chu', row.chu));
+        list.append(item);
+        return;
+      }
+      const running = live && index === rows.length - 1;
+      const item = el('li', running ? 'dang' : '');
       if (running) mark.append(el('span', 'hdt-quay'));
       else mark.innerHTML = ICON.buoc;
-      row.append(mark, el('span', '', phien.buocTen(group.name) + (group.lan > 1 ? ` ×${group.lan}` : '')));
-      list.append(row);
+      item.append(mark, el('span', '', phien.buocTen(row.ten) + (row.lan > 1 ? ` ×${row.lan}` : '')));
+      list.append(item);
     });
+    if (nghi?.masked(thinks)) list.append(el('li', 'hdt-nghi-che', nghi.NOTE));
     return list;
   }
 
-  // Dòng đầu câu trả lời: "Đã tra sổ · N giây"; có bước thì là nút mở danh sách bước.
+  // Dòng đầu câu trả lời: "Đã tra sổ · N giây"; có bước hay phần nghĩ thì là nút mở danh sách (gập sẵn).
   function doneLine(item, index) {
     const seconds = `${Math.max(1, Math.round(item.tra / 1000))} giây`;
     const names = phien.cleanSteps(item.buoc);
-    if (!names.length) {
+    const thinks = phien.cleanThinks(item.nghi);
+    if (!names.length && !thinks.length) {
       const done = el('span', 'hdt-da-tra');
       done.innerHTML = ICON.xong;
       done.append(`Đã tra sổ · ${seconds}`);
@@ -210,11 +219,12 @@
     const toggle = el('button', 'hdt-da-tra');
     toggle.type = 'button';
     toggle.innerHTML = ICON.xong;
-    toggle.append(`Đã tra sổ · ${names.length} bước · ${seconds}`);
+    const what = !thinks.length ? 'Đã tra sổ' : names.length ? 'Đã nghĩ và tra sổ' : 'Đã nghĩ';
+    toggle.append(`${what}${names.length ? ` · ${names.length} bước` : ''} · ${seconds}`);
     const caret = el('span', 'hdt-da-tra-mo');
     caret.innerHTML = ICON.xuong;
     toggle.append(caret);
-    const list = stepList(names, false);
+    const list = stepList(names, thinks, false);
     list.id = `hdt-buoc-${index}`;
     toggle.setAttribute('aria-controls', list.id);
     const show = open => {
@@ -317,16 +327,19 @@
     ticker = setInterval(() => { if (state.pending) say(); }, 1000);
     const steps = el('div');
     steps.setAttribute('aria-live', 'off');
-    stepView = () => {
+    const view = () => {
       const names = phien.cleanSteps(state.pending?.buoc);
+      const thinks = phien.cleanThinks(state.pending?.nghi);
+      return names.length || thinks.length ? [stepList(names, thinks, true)] : [];
+    };
+    stepView = () => {
       const scroller = els.scroller;
       const atEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
-      steps.replaceChildren(...(names.length ? [stepList(names, true)] : []));
+      steps.replaceChildren(...view());
       if (atEnd) scroller.scrollTop = scroller.scrollHeight;   // đang ở cuối thì theo bước mới; đang đọc câu cũ thì để yên
       syncDown();
     };
-    const names = phien.cleanSteps(state.pending?.buoc);
-    if (names.length) steps.append(stepList(names, true));
+    steps.append(...view());
     box.append(row, steps);
     return box;
   }

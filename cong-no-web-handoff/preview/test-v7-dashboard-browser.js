@@ -216,7 +216,7 @@ test('QUYEN-01 + WEB-CHINH-01: người dùng không có link sang Việc cần 
   assert.equal(await page.locator('#missing-list').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'missing-price', 'Esc trả tiêu điểm về viên');
   assert.deepEqual((await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]),
-    ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử']);
+    ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử', 'Hỏi đáp']);
 }));
 
 test('WEB-CHINH-01: danh sách chưa giá nhiều sổ xếp theo hàng, cuộn dọc, không tràn ngang (25 sổ như hao 25/11)', async () => withDashboard({ role: 'user',
@@ -549,7 +549,7 @@ test('điện thoại 390px: menu thu về nút ☰, năm người online nằm 
   assert.deepEqual(table, { cells: ['who', 'num', 'num', 'go'], inside: true, wrap: true });
   assert.match((await page.locator('.owe-row .pill').first().innerText()).replace(/\s+/g, ' ').trim(), /^\d+ khách đang nợ$/);
   await page.locator('#nav-toggle').click();
-  assert.equal(await page.locator('.app-nav nav a').evaluateAll(links => links.filter(a => a.getBoundingClientRect().width > 0).length), 7);   // QUYEN-02, thêm Lịch sử (LICH-SU-GHI-SO-01)
+  assert.equal(await page.locator('.app-nav nav a').evaluateAll(links => links.filter(a => a.getBoundingClientRect().width > 0).length), 8);   // QUYEN-02, thêm Lịch sử (LICH-SU-GHI-SO-01), Hỏi đáp (HOI-MAN-01)
   await page.setViewportSize({ width: 1280, height: 720 });
   assert.equal(await page.locator('.dtable td.bar').first().isVisible(), true, 'màn rộng vẫn có thanh hạn trả');
   await page.locator('#nav-toggle').click();
@@ -596,6 +596,10 @@ test('Việc cần làm P2: chọn sổ, xem lại nợ trước → sau, ghi; s
   await withPage({ viewport: { width: 1280, height: 560 }, posted, inbox: () => ({ ...INBOX_EMPTY, books: books() }),
     receiptPost: body => (body.customer_id === 1 ? (written = true, { status: 200, json: { written: 2, remaining: 0, complete: true, version: 5 } })
       : { status: 409, json: { error: 'STALE_LEDGER', message: 'Sổ đã thay đổi. Tải lại rồi thử tiếp.' } }) }, async page => {
+    // CHAP-CHON-01: chi tiết sổ 7 về sau khi khung xem lại đã mở (máy bận làm đỏ ca cũ ở focus nút Ghi): giữ lượt đọc tới khi ca thả.
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    await page.route(url => url.pathname === '/api/v7/ledger', async route => { await held; await route.continue(); });
     await page.locator('[data-tab="don"]').click();
     const group = page.locator('.inbox');
     await group.locator('.work-row').first().waitFor();
@@ -612,6 +616,11 @@ test('Việc cần làm P2: chọn sổ, xem lại nợ trước → sau, ghi; s
     assert.match(text, /có phiếu ngày trong tháng đang khóa \(T9\): vẫn ghi được/);
     assert.match(text, /khách sẽ dư 20 triệu/);
     assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-write')), true);
+    // Chi tiết sổ về muộn vẽ lại hộp việc dưới khung đang mở: khung còn nguyên, focus vẫn ở nút Ghi (không rơi về body).
+    release();
+    await group.locator('[data-detail-retry="7"]').waitFor();
+    assert.match(await review.innerText(), /Xem lại trước khi ghi · 3 phiếu thu ở 2 sổ/);
+    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-write')), true, 'vẽ lại muộn vẫn giữ focus ở nút Ghi');
     await review.locator('[data-write]').click();
     await page.locator('.inbox-result').waitFor();
     assert.match(await page.locator('.inbox-result').innerText(), /Đã ghi 2 phiếu ở 1 sổ, tổng 400 triệu[\s\S]*1 sổ chưa ghi xong/);

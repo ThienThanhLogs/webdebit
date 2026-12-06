@@ -6,6 +6,7 @@ Mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
     bộ não → API  {"v":1,"type":"web_pong","bat":true}
     API → bộ não  {"v":1,"type":"web_ask","ref":"<16 hex>","login":"…","text":"…"[,"buoc":true]}
     bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"<tên công cụ>"}   (0..n dòng, chỉ khi có "buoc": true)
+    bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"nghi","chu":"…"}   (phần nghĩ, xen giữa các bước)
     bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]}
     API → bộ não  {"v":1,"type":"web_flag","ref":"<16 hex>","login":"…"}
     bộ não → API  {"v":1,"type":"web_flagged","ref":"…","ok":true|false}
@@ -15,6 +16,10 @@ này, kênh Zalo không.
 
 `web_step` (6/12/2026): mỗi lần vòng model gọi một công cụ, bộ não gửi ngay tên công cụ đó để trang hiện dần các bước tra như khung
 chat của Claude Code; chỉ tên, không tham số hay kết quả. Tối đa `MAX_STEPS` dòng mỗi câu.
+
+Phần nghĩ (HOI-MAN-01 mục 6): bản tóm tắt chữ nghĩ của model đi trên cùng dòng `web_step`, tên `nghi` cộng `chu` (đã che số ở
+`nghi.clean`), đúng chỗ giữa các bước; tối đa `MAX_THINKS` đoạn và `MAX_THINK_CHARS` chữ mỗi câu. API cũ coi đó là một bước
+tên lạ, nên đổi bản không hỏng câu nào.
 
 Ghim màn (HOI-MAN-01 mục 5) đi cùng socket: `web_pins`, `web_pin`, `web_unpin`, `web_open` (cũng nhận `buoc`, báo từng lần tra
 lại); khuôn và cách làm ở `ghim.py`.
@@ -38,12 +43,14 @@ import re
 import threading
 from dataclasses import dataclass
 
-from . import config, core, ghim, man_truoc, model, protocol, tools
+from . import config, core, ghim, man_truoc, model, nghi, protocol, tools
 from .protocol import ProtocolError
 
 REF = re.compile(r"^[0-9a-f]{16}$")
 MAX_TEXT_IN = 1000          # API web đã chặn câu dài hơn; bộ não kiểm lại
 MAX_STEPS = 40              # dòng `web_step` mỗi câu
+MAX_THINKS = 24             # đoạn nghĩ mỗi câu (dòng `web_step` tên `nghi`, ngoài `MAX_STEPS`)
+MAX_THINK_CHARS = 6000      # tổng chữ nghĩ mỗi câu
 TOOL_NAME = re.compile(r"^[a-z_]{1,40}$")
 ASK_KEYS = {"v", "type", "ref", "login", "text"}
 READ_SECONDS = 5            # API gửi dòng ngay khi nối; chậm hơn là kết nối lạ
@@ -116,15 +123,16 @@ def flagged(ref: str, ok: bool) -> bytes:
     return _line({"type": "web_flagged", "ref": ref, "ok": ok})
 
 
-def step(ref: str, tool: str) -> bytes:
-    return _line({"type": "web_step", "ref": ref, "tool": tool})
+def step(ref: str, tool: str, chu: str | None = None) -> bytes:
+    return _line({"type": "web_step", "ref": ref, "tool": tool, **({"chu": chu} if chu is not None else {})})
 
 
 class StepWriter:
     """Báo bước cho vòng model: gọi `note(tool)` từ luồng của vòng model, dòng `web_step` ghi ra kết nối trên vòng sự kiện, tối đa
     `MAX_STEPS`, bỏ tên lạ. `flush()` (trên vòng sự kiện) ghi nốt các bước chưa ghi: gọi ngay trước dòng trả lời, để bước luôn đi
     trước câu trả lời dù lịch của vòng sự kiện chạy việc nào trước (API ngừng đọc ở dòng trả lời). Mỗi bước ghi đúng một lần, theo thứ
-    tự. Kết nối đã đóng hay vòng sự kiện đã dừng thì im lặng: bước tra chỉ để xem, không được làm hỏng câu trả lời."""
+    tự. Kết nối đã đóng hay vòng sự kiện đã dừng thì im lặng: bước tra chỉ để xem, không được làm hỏng câu trả lời. `think(chu)`
+    như `note` cho phần nghĩ: che số, cắt đoạn (`nghi.clean`), xếp cùng hàng với các bước nên giữ đúng thứ tự."""
 
     def __init__(self, ref: str, writer: asyncio.StreamWriter):
         self.ref, self.writer = ref, writer
@@ -132,12 +140,30 @@ class StepWriter:
         self.lock = threading.Lock()
         self.lines: list[bytes] = []
         self.sent = 0
+        self.steps = 0
+        self.thinks = 0
+        self.think_chars = 0
 
     def note(self, tool: str) -> None:
         with self.lock:
-            if len(self.lines) >= MAX_STEPS or not isinstance(tool, str) or not TOOL_NAME.fullmatch(tool):
+            if (self.steps >= MAX_STEPS or not isinstance(tool, str) or not TOOL_NAME.fullmatch(tool)
+                    or tool == nghi.TOOL):
                 return
+            self.steps += 1
             self.lines.append(step(self.ref, tool))
+        self._wake()
+
+    def think(self, text: str) -> None:
+        chu = nghi.clean(text)
+        with self.lock:
+            if not chu or self.thinks >= MAX_THINKS or self.think_chars + len(chu) > MAX_THINK_CHARS:
+                return
+            self.thinks += 1
+            self.think_chars += len(chu)
+            self.lines.append(step(self.ref, nghi.TOOL, chu))
+        self._wake()
+
+    def _wake(self) -> None:
         with contextlib.suppress(RuntimeError):
             self.loop.call_soon_threadsafe(self.flush)
 
@@ -261,9 +287,9 @@ class WebChannel:
         # Câu hỏi tiếp sửa màn: kết quả tra của câu trả lời trước (còn hạn) mở lại ở t1…tK (HOI-MAN-01 mục 4, man_truoc).
         previous = man_truoc.usable(service._previous.get(key), started) if history else None
         answerer = service.web_answerer(user.login)   # Hermes web cho login trong `hermes_web` (HERMES-WEB-01)
-        # Chỉ truyền `progress` khi API xin bước: bộ trả lời không có tham số đó (bản cũ, bản giả) vẫn chạy như trước.
+        # Chỉ truyền `progress`, `think` khi API xin bước: bộ trả lời không có các tham số đó (bản giả) vẫn chạy như trước.
         progress = StepWriter(event.ref, writer) if event.steps and writer is not None else None
-        steps = {"progress": progress.note} if progress is not None else {}
+        steps = {"progress": progress.note, "think": progress.think} if progress is not None else {}
         try:
             result = await asyncio.to_thread(answerer.answer, user, event.text, history, link_base="", screens=True,
                                              previous=previous, **steps)
@@ -284,6 +310,7 @@ class WebChannel:
         service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
                            "problems": result.problems, "model": service.cfg.model, "cost_nano_usd": result.cost_nano_usd,
                            "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history),
-                           "man": (result.man or {}).get("loai"), "ket_qua_truoc": result.reused}, now)
+                           "man": (result.man or {}).get("loai"), "ket_qua_truoc": result.reused,
+                           "tra_truoc": result.prefetched}, now)
         text, notes, link = split(result)
         return reply(event.ref, result.outcome, text, notes, link, result.man if result.outcome == "answered" else None)

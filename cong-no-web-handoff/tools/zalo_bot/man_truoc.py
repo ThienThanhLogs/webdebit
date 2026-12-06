@@ -104,8 +104,9 @@ def _clock(at: float) -> str:
     return dt.datetime.fromtimestamp(at, VN).strftime("%H:%M")
 
 
-def note(previous: Previous) -> str:
-    """Phần "màn trước" trong lượt người dùng gửi model (sau các lượt trước, trước câu hỏi mới)."""
+def note(previous: Previous, extra: int = 0) -> str:
+    """Phần "màn trước" trong lượt người dùng gửi model (sau các lượt trước, trước câu hỏi mới). `extra`: số kết quả bot đã
+    tra sẵn nối sau kết quả dùng lại (`tra_truoc`), để mã của kết quả tra tiếp đúng."""
     args = json.dumps(previous.screen_args, ensure_ascii=False) if previous.screen_args else ""
     args = args if len(args) <= MAX_ARGS else ""
     if not previous.results:
@@ -116,5 +117,5 @@ def note(previous: Previous) -> str:
     if args:
         lines.append(f"Màn câu trước: dung_man {args}")
     lines.append("Câu hỏi mới sửa màn (bỏ hay thêm cột, lọc dòng, xếp, đổi loại màn) thì gọi dung_man với tham số sửa, không tra "
-                 f"lại. Câu cần số khác thì tra tiếp; kết quả mới có mã từ t{len(previous.results) + 1}.")
+                 f"lại. Câu cần số khác thì tra tiếp; kết quả mới có mã từ t{len(previous.results) + extra + 1}.")
     return "\n".join(lines)
