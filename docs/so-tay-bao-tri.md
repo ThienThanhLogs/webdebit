@@ -158,19 +158,20 @@ Chép từ ghi chép của Claude trên PC chủ dự án, kiểm lại với m�
 
 ### Máy dev Windows
 
-- **`npm run check` từ PowerShell đỏ giả** ở `test_v7_api_healthz` (`FAIL_RESTART: unbound variable`) và `test_zalo_agent`
-  (`tar: : Cannot open`). PATH của PowerShell có `C:\Windows\System32` trước, nên `bash` là trình khởi chạy WSL, không nhận
-  biến môi trường và đường dẫn Windows. Chạy từ Git Bash.
-- **Ruff trong worktree báo lỗi giả.** `scripts/check.js` tìm Python theo `VIRTUAL_ENV`, nhưng ruff chỉ tìm trong `.venv`
-  của chính thư mục chạy; không có thì dùng `ruff` trên PATH. Bản đó khác bản ghim trong `requirements-dev.txt` thì báo lỗi
-  ở file không ai sửa (đã gặp `I001`, thứ tự import).
-  - Dependabot nâng bản ghim hằng tuần, nên `.venv` cài từ trước cũng lệch: so `ruff --version` với `requirements-dev.txt`.
-  - Kiểm nhanh: `uvx ruff@<bản ghim> check .`.
-  - Muốn cả `npm run check` xanh: chép riêng `ruff.exe` đúng bản (sau lệnh trên, nó nằm trong
-    `$(uv cache dir)/archive-v0/*/Scripts/`) vào một thư mục trống, đặt thư mục đó đầu PATH. Trong Git Bash viết
-    `/c/Users/…`; viết `C:/…` thì dấu hai chấm cắt đôi mục PATH.
-  - Đừng đưa cả thư mục `Scripts` đó lên PATH: trong đó có `python.exe` riêng. Thiếu `VIRTUAL_ENV`, `check.js` chọn
-    `python` đầu tiên trên PATH, và bản 3.11 làm test đỏ (README đòi 3.12+).
+Ba bẫy dưới đây trước là ghi chú phải nhớ; từ 6/12/2026 `npm run check` tự chặn hoặc tự tránh
+([Lint và lệnh check](development.md#lint-và-lệnh-check)):
+
+- **Chạy từ PowerShell.** PATH của PowerShell có `C:\Windows\System32` trước, nên `bash` là trình khởi chạy WSL, không nhận
+  biến môi trường và đường dẫn Windows; test gọi `bash` đỏ giả (`test_v7_api_healthz`, `test_zalo_agent`: `tar: : Cannot open`).
+  `check.js` nay tự đặt thư mục `bash` của Git lên đầu PATH cho mọi bước, nên chạy từ PowerShell hay Git Bash đều được.
+  Chạy riêng một file test Python ngoài `npm run check` thì vẫn phải từ Git Bash.
+- **Ruff khác bản CI ghim.** `check.js` tìm ruff trong `.venv` của thư mục đang chạy, không có thì dùng `ruff` trên PATH;
+  worktree không có `.venv`, và Dependabot nâng bản ghim hằng tuần nên `.venv` cũ cũng lệch. Bản lệch báo lỗi ở file không
+  ai sửa (đã gặp `I001`). Bước `lint:py` nay so `ruff --version` với `requirements-dev.txt`, lệch thì đỏ ngay kèm lệnh chạy
+  đúng bản: `uv run --no-project --python 3.14 --with-requirements requirements.txt --with-requirements requirements-dev.txt node scripts/check.js`.
+- **File mới chưa `git add`.** Luật nghiệp vụ, quét secrets và test đường release chỉ quét file git đã biết, nên file mới
+  từng lọt qua lệnh check ở máy rồi đỏ trên CI. Bước đầu `lint:git` nay đỏ khi còn file mới chưa `git add` (file không thuộc
+  repo thì đưa vào `.gitignore`).
 - **`node` là shim Volta** (máy cài Volta): `node -e` nhiều dòng có thể bị nuốt, mà harness gọi `node -e` để so với mô hình
   JS. Đặt `PATH="/c/Program Files/nodejs:$PATH"` trước khi chạy harness PostgreSQL.
 
@@ -236,7 +237,7 @@ Cần:
 
 - tài khoản Claude (gói trả phí hoặc key API) và Claude Code (CLI, app desktop hoặc IDE);
 - các công cụ của đường dev bên dưới cài trên máy (Node 24, Python 3.12+, Docker, `gh` đã đăng nhập, Git Bash trên
-  Windows): Claude chạy chúng qua shell. Trên Windows, bảo Claude chạy `npm run check` bằng Bash, không bằng PowerShell;
+  Windows): Claude chạy chúng qua shell;
 - quyền GitHub để push và merge; muốn Claude tự triển khai SQL thì thêm Tailscale và tài khoản trên `hao`.
 
 Repo đã có:
