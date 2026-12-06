@@ -221,7 +221,7 @@ Chỗ thiếu đã biết:
 Đây là chỗ biến "hỏi tự do" thành "tin được" (`verify.py`, `model.py`):
 
 - **Số tiền điền bằng tham chiếu.** Model không gõ số tiền mà viết chỗ trống trỏ tới một trường của kết quả công cụ, ví dụ `{t2.no_vnd}`; bot điền giá trị và định dạng VND.
-- **Chỉ trích được năm loại trường** qua chỗ trống: tiền (`*_vnd`), tên sổ (`ten`, `name`…), ngày/tháng (bot viết lại dạng `05/10/2026`), số đếm (`so_…`, mã sổ), tỉ lệ (`ti_le…`). Trường chữ khác (tên trò chuyện Zalo, lý do, tóm tắt) không trích được, để chữ người ngoài đặt không đi qua chỗ trống mà né bộ kiểm. Ngày, số đếm, tỉ lệ bot điền vẫn đi qua bộ kiểm như chữ model viết.
+- **Chỉ trích được năm loại trường** qua chỗ trống: tiền (`*_vnd`), tên sổ (`ten`, `name`…), ngày/tháng (bot viết lại dạng `05/10/2026`), số đếm (`so_…`, mã sổ), tỉ lệ (`ti_le…`). Phần tử của danh sách hay bảng tiền (`{t2.theo_han_vnd.3}`, `{t1.theo_thang_vnd.11}`) cũng là tiền, như ô màn bot dựng (6/12/2026: trước đó bản nháp bị trả lại và Hermes web gọi `tinh` thêm một vòng chỉ để trỏ được); phần tử dưới khóa loại khác vẫn không trích được. Trường chữ khác (tên trò chuyện Zalo, lý do, tóm tắt) không trích được, để chữ người ngoài đặt không đi qua chỗ trống mà né bộ kiểm. Ngày, số đếm, tỉ lệ bot điền vẫn đi qua bộ kiểm như chữ model viết.
 - **Mọi số còn lại kiểm theo danh sách trắng**, sau khi chuẩn hóa chữ (bỏ dấu, chữ số toàn khổ, nhóm chữ số bằng `.`, `,`, khoảng trắng hay `'`):
   - số có đơn vị tiền (`đ`, `đồng`, `VND`) hay đơn vị lớn (`nghìn`, `k`, `triệu`, `tr`, `trđ`, `M`, `tỷ`, `tỉ`, `B`, kể cả viết liền `1tỷ2`) phải bằng một giá trị tiền trong kết quả công cụ hoặc công cụ tính của câu hỏi đó;
   - `0 đ` gõ tay luôn bị chặn (số 0 phải là chỗ trống); số âm gõ tay phải có đúng giá trị âm đó;
@@ -371,7 +371,7 @@ Còn phải làm trước khi bật kênh Zalo: P0; người dùng dùng thử. 
   Không câu nào có số tiền khác web. Câu có số đều kèm nguồn, giờ dữ liệu và link.
 - [x] Tên khách mơ hồ: bot hỏi lại, không tự chọn (test với model giả 23/11/2026: công cụ theo khách bị chặn tới khi câu hỏi nêu sổ; với model thật đo bằng ca `ten_gan_giong`).
 - [ ] Người quyền user hỏi việc của trang admin: bot từ chối (test với ánh xạ giả).
-- [x] Bộ kiểm số: test đơn vị cho chỗ trống trỏ tới trường có và không có, số viết liền, số có dấu chấm, triệu, tỷ, chữ "khoảng", số không có trong kết quả công cụ (`tests/test_zalo_bot_verify.py`, kể cả mọi dòng phép thử của audit 23/11/2026).
+- [x] Bộ kiểm số: test đơn vị cho chỗ trống trỏ tới trường có và không có, số viết liền, số có dấu chấm, triệu, tỷ, chữ "khoảng", số không có trong kết quả công cụ (`tests/test_zalo_bot_verify.py`, kể cả mọi dòng phép thử của audit 23/11/2026; từ 6/12/2026 phần tử của danh sách hay bảng tiền trích được, phần tử dưới khóa khác vẫn bị trả lại).
 - [x] Số gộp ARCH-03: test so công cụ Python với model JS trên cùng fixture (nợ theo mặt hàng của Tổng quan, 4/12/2026; số gộp khác chưa có test so thì công cụ chưa trả).
 - [ ] Model hoặc Zalo lỗi, mạng đứt, nick phụ mất đăng nhập: bot báo ngắn hoặc gửi email, không treo; nhịp tim chuyển đỏ.
 - [ ] Vượt trần chi phí: bot dừng gọi model và báo email. Mã và test có (23/11/2026); chưa thử email thật trên `hao`.

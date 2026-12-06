@@ -76,7 +76,13 @@ async function withPage(respond, fn, { viewport = { width: 1280, height: 720 }, 
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    if (clock) await page.clock.install();   // nhịp 5 giây của trang chỉ chạy khi test gọi runFor
+    // Đồng hồ giả từ đầu và dừng hẳn. install() một mình vẫn để giờ trang chạy theo giờ thật (Playwright 1.64 và 1.65, đo 6/12/2026): máy
+    // bận thì nhịp 5 giây tự chạy giữa hai bước test. pauseAt (ở một giờ phía trước, pauseAt không lùi giờ) dừng giờ trước khi trang
+    // mở, nên nhịp hỏi chỉ chạy khi test gọi runFor; test tua sau khi trang đã hẹn lượt kế (chữ mới trên màn, hay pollHandled).
+    if (clock) {
+      await page.clock.install();
+      await page.clock.pauseAt(Date.now() + 60_000);
+    }
     await page.goto(`http://127.0.0.1:${server.address().port}/thu-chi.html`);
     await fn(page, state);
     assert.deepEqual(errors, []);
@@ -184,6 +190,18 @@ test('Thu chi: khoản mới tự hiện sau một lượt hỏi, không cần t
 });
 
 const answer = page => page.waitForResponse(response => response.url().includes('/api/v7/cash-chat'));
+// Đồng hồ trang dừng nên trang chỉ hẹn lượt hỏi kế khi đã xử lý xong phản hồi trước, mà phản hồi mạng về chưa phải lúc đó; tua sớm
+// thì lượt kế không bao giờ tới. Lượt hỏi không đổi số trên màn thì chờ trang đặt lại chữ #zalo-at (đọc được) hay #error (lỗi): trang
+// làm việc đó mỗi lượt dù chữ không đổi, cùng lượt chạy với lúc hẹn lượt kế. Gọi trước thao tác gây ra lượt hỏi, chờ hàm trả về sau.
+async function pollHandled(page) {
+  await page.evaluate(() => {
+    window.pollHandled = new Promise(done => {
+      const observer = new MutationObserver(() => { observer.disconnect(); done(); });
+      for (const id of ['zalo-at', 'error']) observer.observe(document.getElementById(id), { childList: true });
+    });
+  });
+  return () => page.evaluate(() => window.pollHandled);
+}
 
 test('Thu chi: tab ẩn thì ngừng hỏi, hiện lại thì hỏi ngay', () => withPage(ok(ITEMS), async (page, state) => {
   await ready(page);
@@ -197,8 +215,10 @@ test('Thu chi: tab ẩn thì ngừng hỏi, hiện lại thì hỏi ngay', () =>
   await page.waitForTimeout(150);   // đồng hồ giả không chạy giờ thật: chờ chắc chắn không có yêu cầu nào đang bay
   assert.equal(state.calls.length, before);
   let answered = answer(page);   // đợi phản hồi mạng về rồi mới tua đồng hồ, để lượt đếm không chạy trước yêu cầu
+  const handled = await pollHandled(page);
   await setHidden(false);
   await answered;
+  await handled();   // số không đổi: chờ trang xử lý xong lượt hỏi ngay (và hẹn lượt kế) rồi mới tua
   assert.equal(state.calls.length, before + 1);
   answered = answer(page);
   await page.clock.runFor(5000);
@@ -365,15 +385,19 @@ test('Thu chi: lỗi liên tiếp thì giãn nhịp hỏi (10 rồi 20 giây), h
     const start = state.calls.length;
     down = true;
     let answered = answer(page);
+    let handled = await pollHandled(page);
     await page.clock.runFor(5000);
     await answered;
+    await handled();   // trang đã hẹn lượt kế (10 giây) thì mới tua 5 giây để kiểm chưa tới lượt
     assert.equal(state.calls.length, start + 1);
     await page.clock.runFor(5000);   // lần lỗi thứ nhất: lần sau cách 10 giây
     await page.waitForTimeout(150);
     assert.equal(state.calls.length, start + 1);
     answered = answer(page);
+    handled = await pollHandled(page);
     await page.clock.runFor(5000);
     await answered;
+    await handled();   // lỗi lần hai không đổi chữ trên màn: chờ trang hẹn lượt kế (20 giây) rồi mới tua
     assert.equal(state.calls.length, start + 2);
     down = false;
     answered = answer(page);

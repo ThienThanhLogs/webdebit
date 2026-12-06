@@ -198,7 +198,14 @@ async function withPage(options, fn, { query = '', viewport = { width: 1280, hei
     const tab = await context.newPage();
     const logs = [];
     tab.on('console', message => logs.push(message.text()));
-    if (clock) await tab.clock.install();   // đồng hồ giả từ đầu: nhịp 5 giây của trang chỉ chạy khi test gọi runFor
+    // Đồng hồ giả từ đầu và dừng hẳn. install() một mình vẫn để giờ trang chạy theo giờ thật (Playwright 1.64 và 1.65, đo 6/12/2026): máy
+    // bận thì nhịp 5 giây tự chạy giữa hai bước test. pauseAt (ở một giờ phía trước, pauseAt không lùi giờ) dừng giờ trước khi trang
+    // mở, nên nhịp hỏi chỉ chạy khi test gọi runFor. Trang hẹn lượt kế ngay trong lượt vẽ tin mới (dòng đầu chưa tới hạn hỏi lại),
+    // nên các ca chờ tin hay nút hiện rồi mới tua.
+    if (clock) {
+      await tab.clock.install();
+      await tab.clock.pauseAt(Date.now() + 60_000);
+    }
     if (role === 'user') {   // QUYEN-01: máy chủ thật gắn data-role="user" cho login không phải quản lý
       await tab.route(/\/zalo-chat\.html/, async route => {
         const response = await route.fetch();

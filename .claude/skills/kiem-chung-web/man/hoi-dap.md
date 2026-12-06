@@ -17,7 +17,7 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 
 ## Vào bằng đường nào
 
-- Menu trái không có mục Hỏi đáp. Vào từ khung hỏi nổi (nút "Hỏi đáp" góc phải dưới các trang khác): nút "Mở trang Hỏi đáp" trên đầu khung, cuộc hỏi đang dở đi theo sang trang; hoặc mở thẳng `/hoi-dap.html`.
+- Menu trái có mục Hỏi đáp (sau Lịch sử), trên trang này mục sáng. Cũng vào được từ khung hỏi nổi (nút "Hỏi đáp" góc phải dưới các trang khác): nút "Mở trang Hỏi đáp" trên đầu khung, cuộc hỏi đang dở đi theo sang trang; hoặc mở thẳng `/hoi-dap.html`.
 - Câu mới nhất trong khung nổi có màn thì có nút "Xem bảng", dẫn tới trang với màn mở sẵn.
 - Màn ở ngăn phải: tự mở khi câu trả lời có màn (máy tính); trên điện thoại không tự mở, bấm thẻ trong cột chat thì màn phủ cả trang.
 - Chỉ tài khoản được bật hỏi đáp mới gõ được; chưa bật thì trang báo "chưa bật" và khóa ô gõ.
