@@ -27,8 +27,11 @@ cong-no-web-handoff/tools/docker_exec_channel.py
 :(glob)cong-no-web-handoff/tools/test_pg_v7_backend*.py
 cong-no-web-handoff/tools/test_pg_v7_grants.py
 
-# Tài liệu cho công cụ tra tài liệu của bot Zalo (ZALO-BOT-01 tầng B): chỉ đọc, không chạy
+# Tài liệu cho công cụ tra tài liệu của bot Zalo (ZALO-BOT-01 tầng B): chỉ đọc, không chạy. Từ 6/12/2026 thêm trang ghi tạm
+# khi web dừng và bản đồ tính năng từng màn (bot chỉ đọc mục Có gì, Vào bằng đường nào).
 docs/business-rules.md
 docs/decisions.md
 docs/decisions
 :(glob)specs/*.md
+docs/ghi-tam-khi-web-dung.md
+:(glob).claude/skills/kiem-chung-web/man/*.md

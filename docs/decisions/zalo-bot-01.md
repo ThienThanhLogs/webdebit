@@ -73,3 +73,14 @@ Phạm vi "toàn diện" do Claude đặt (ĐỀ XUẤT trong quyết định đ
 Triển khai tự động khi merge qua `Deploy hao`; bộ não tự chạy lại khi bản phát hành đổi. Không đổi DB, quyền hay hạn mức Q4.
 
 CÒN MỞ: ghi chú chuyến, phiếu (chữ gõ tay) vẫn chưa gửi; muốn bot đọc ghi chú thì cần quyết định riêng.
+
+## Bảng việc và người dùng web — 6/12/2026
+
+Người dùng giao mục tiêu (chat, 6/12/2026): bot hỏi đáp "toàn diện như mình dùng claude code vậy, hỏi gì về webdebit cũng biết". Claude đặt cách làm (ĐỀ XUẤT trong mục tiêu đã giao): thêm hai công cụ chỉ đọc, chỉ quản lý, cho hai trang quản lý đã có mà bot chưa đọc được.
+
+- **`viec_web`**, trang Theo dõi việc ([`THEO-DOI-01`](theo-doi-01.md)): việc chờ sếp quyết và cần chọn gì, việc đang làm, sắp làm, tạm dừng, mười việc lên web gần nhất (hoặc một cột), số PR và trạng thái PR. Gửi tên việc, câu mô tả, ghi chú cần chọn, cột, khu, giờ bắt đầu, giờ lên web. Chữ thẻ do Claude hay người dùng viết cho sếp theo luật thẻ (không tên khách, số tiền, số cont), không phải ghi chú gõ tay của sổ mà Q5 giữ lại. Không gửi chi tiết kỹ thuật, lịch sử thẻ, ảnh, bản bấm thử.
+- **`nguoi_dung_web`**, trang Người dùng ([`QUYEN-02`](quyen-02.md), [`LAN-VAO-01`](lan-vao-01.md)): ai đang mở web, lần vào gần nhất, quản lý hay nhân viên, bao nhiêu người vào hôm nay. Tên là tên đặt trên trang Người dùng; chưa đặt thì phần trước @ của login, như tên ngắn người làm ở Q5 nới. Không gửi login đầy đủ hay email.
+- Bộ kiểm số coi cột, khu, vai trò là trường tên (chữ cố định do bot đặt), để bot dựng được màn bảng việc hay bảng người dùng.
+- **`tra_tai_lieu` biết cách dùng màn** (mọi quyền): đọc thêm hai mục "Có gì", "Vào bằng đường nào" của bản đồ tính năng từng màn (skill `kiem-chung-web`, thư mục `man/`) và trang ghi tạm khi web dừng, nên trả lời được câu "bấm ở đâu", "web dừng thì ghi ở đâu". Màn chưa có bản đồ thì vẫn chỉ có spec và quyết định.
+
+Triển khai tự động khi merge qua `Deploy hao`. Không đổi DB, quyền, hạn mức hay luật tiền.
