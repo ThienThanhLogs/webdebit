@@ -175,7 +175,10 @@
     const active = document.activeElement;
     const scrollLeft = inboxRoot.querySelector('.work-scroll:has(.work-table)')?.scrollLeft ?? 0;
     const gridScroll = new Map([...inboxRoot.querySelectorAll('.sf-card')].map(card => [card.dataset.scFinding, card.querySelector('.sf-scroll')?.scrollLeft ?? 0]));
-    const focusAttr = inboxRoot.contains(active) && ['data-pick', 'data-pick-price', 'data-filter', 'data-open-book', 'data-tab', 'data-sc-view', 'data-sc-refresh', 'data-dc-open', 'data-dc-filter', 'data-dc-pick', 'data-dc-row', 'data-dc-xem', 'data-review', 'data-manual-price', 'data-group-price', 'data-receipt-date', 'data-commodity', 'data-transport', 'data-trip-book', 'data-tong-toggle'].find(attr => active.hasAttribute(attr));
+    // Nút của khung xem lại / hỏi lại cũng giữ focus: lượt đọc về muộn (chi tiết sổ vừa mở, bảng đối chiếu, tự tải lại đã chạy
+    // trước lúc mở khung) vẽ lại khi khung đang mở thì focus về lại đúng nút đang đứng (Ghi, Xác nhận, Thôi…), không rơi về body (CHAP-CHON-01).
+    const focusAttr = inboxRoot.contains(active) && ['data-pick', 'data-pick-price', 'data-filter', 'data-open-book', 'data-tab', 'data-sc-view', 'data-sc-refresh', 'data-dc-open', 'data-dc-filter', 'data-dc-pick', 'data-dc-row', 'data-dc-xem', 'data-review', 'data-manual-price', 'data-group-price', 'data-receipt-date', 'data-commodity', 'data-transport', 'data-trip-book', 'data-tong-toggle',
+      'data-write', 'data-write-retry', 'data-review-cancel', 'data-action-write', 'data-action-cancel'].find(attr => active.hasAttribute(attr));
     const focusValue = focusAttr ? active.getAttribute(focusAttr) : null;
     const caret = focusAttr && active.tagName === 'INPUT' && active.type !== 'checkbox' ? active.selectionStart : null;
     inboxRoot.innerHTML = html;
