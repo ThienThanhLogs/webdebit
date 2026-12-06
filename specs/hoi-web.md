@@ -119,7 +119,7 @@ Làm 5/12/2026, cách làm là ĐỀ XUẤT của Claude theo hướng người 
 
 ### Ghim màn (HOI-MAN-01 mục 5)
 
-Làm 6/12/2026 (người dùng giao "hoàn thiện toàn bộ giúp mình"; cách lưu, ghim riêng từng login, trần 12 màn là ĐỀ XUẤT của Claude).
+Làm 6/12/2026 (người dùng giao "hoàn thiện toàn bộ giúp mình"; ghim riêng từng login người dùng chốt cùng ngày; cách lưu và trần 12 màn là ĐỀ XUẤT của Claude).
 
 - **Cái được ghim là cách dựng màn, không phải số:** các lần gọi công cụ (tên, tham số) đã cho t1…tK theo thứ tự, cùng tham số `dung_man` và tên, loại màn. Mở màn đã ghim thì bộ não chạy lại các lần gọi đó bằng login và vai trò của người mở (công cụ vẫn chặn theo vai trò như câu hỏi thường, `tinh` vẫn chỉ nhận số có trong kết quả mới), rồi dựng màn từ kết quả mới (`tools/zalo_bot/ghim.py`). Không gọi model: không tốn tiền model, câu trả lời là chữ cố định "Mở lại màn đã ghim, số vừa tra lại lúc HH:MM." Lần tra lỗi giữ chỗ trống để t1…tK không lệch: màn trỏ tới chỗ đó (hay màn không dựng được) thì `ghim_loi` với chữ nhờ hỏi lại, không bao giờ hiện số cũ; màn không trỏ tới thì vẫn mở (thường là `tinh` cộng số lúc ghim, nay số đã đổi), nhật ký ghi `goi_loi` và câu sau chỉ giữ tham số màn. Không có trần 8 lần tra như vòng model (chuỗi câu sửa màn có thể quá 8).
 - **Lưu:** `ghim.json` (quyền 0600, ghi nguyên tử) trong thư mục trạng thái của bộ não, ngoài DB và schema `tien`; API không giữ gì của ghim. Mỗi login tối đa 12 màn, giữ tới khi tự bỏ ghim. File hỏng thì báo lỗi (`ghim_hong`), không ghi đè. Ghim được màn của 10 câu trả lời có màn gần nhất mỗi login (RAM của bộ não; khởi động lại thì phải hỏi lại rồi ghim). Màn đã ghim mở ra cũng ghim được, bấm Ghim thì nhận ra là màn cũ.

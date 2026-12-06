@@ -28,14 +28,14 @@ Hỏi đáp trên web có thêm **trang Hỏi đáp kiểu khung chat AI nền s
    - Nút "Ghim" ở đầu ngăn màn giữ màn đang mở. Màn chào có khối "Màn đã ghim" (thẻ: loại màn, tên, ngày ghim, dấu × bỏ ghim). Bấm thẻ thì mở lại màn đó trong cuộc hỏi.
    - Ghim giữ **cách dựng màn**, không giữ số: các lần tra (công cụ, tham số) và tham số màn. Mở lại thì bộ não tra lại bằng quyền của người mở rồi dựng màn với số mới, không gọi model nên không tốn tiền model. Tra lại không được (sổ đã đổi) thì nói rõ, nhờ hỏi lại; không bao giờ hiện số cũ.
    - Cách lưu (Claude đặt): file `ghim.json` quyền 0600 trong thư mục của bộ não hỏi đáp, ngoài DB và schema `tien`, không bảng mới. Bản thử từng nói "bảng mới ngoài schema `tien`"; một file nhỏ ở bộ não đủ cho 12 màn mỗi người và không phải đổi DB.
-   - **ĐỀ XUẤT chờ người dùng xác nhận:** ghim **riêng từng login** (mỗi người thấy màn mình ghim), tối đa 12 màn, giữ tới khi tự bỏ. Người dùng muốn cả công ty thấy chung một danh sách thì đổi một chỗ (`ghim.owner`) và ghi lại ở đây.
+   - **Ghim riêng từng login** (người dùng chốt 6/12/2026, trả lời "Riêng từng người" khi được hỏi riêng hay chung cả công ty): mỗi người chỉ thấy màn mình ghim, tối đa 12 màn, giữ tới khi tự bỏ. Trần 12 màn do Claude đặt. Về sau muốn có danh sách chung thì đổi một chỗ (`ghim.owner`) và ghi lại ở đây.
 
 ## Ngày / nguồn
 
-5/12/2026, chat. Người dùng chê giao diện ô chat là nghiệp dư và chọn "Kiểu B" (bot dựng màn trong lúc chat). Người dùng chê các bản thử trên canvas thiết kế: B1, B2, hướng tối và hướng xanh ("vẫn còn cùi quá"). Người dùng muốn giống khung chat IDE với Claude, ChatGPT. Claude dựng hai bản bấm thử kiểu khung chat AI, sáng và tối, bằng dữ liệu giả. Người dùng trả lời "Chốt chat sáng". Mục 2–5 do Claude đặt.
+5/12/2026, chat. Người dùng chê giao diện ô chat là nghiệp dư và chọn "Kiểu B" (bot dựng màn trong lúc chat). Người dùng chê các bản thử trên canvas thiết kế: B1, B2, hướng tối và hướng xanh ("vẫn còn cùi quá"). Người dùng muốn giống khung chat IDE với Claude, ChatGPT. Claude dựng hai bản bấm thử kiểu khung chat AI, sáng và tối, bằng dữ liệu giả. Người dùng trả lời "Chốt chat sáng". Mục 2–5 do Claude đặt, trừ ghim riêng từng login ở mục 5 (người dùng chốt 6/12/2026, chat).
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT kiểu nhìn (mục 1) và hướng bot dựng màn (mục 4, người dùng chọn "Kiểu B"). Không đổi luật tiền, quyền ghi, DB hay hạn mức.
+ĐÃ CHỐT kiểu nhìn (mục 1), hướng bot dựng màn (mục 4, người dùng chọn "Kiểu B") và ghim riêng từng login (mục 5). Không đổi luật tiền, quyền ghi, DB hay hạn mức.
 
 Giai đoạn 1 (mục 1–3) chỉ đổi trang web; API, socket và bộ não giữ nguyên. Giai đoạn 2 (mục 4) thêm công cụ `dung_man` cho kênh web (cả Hermes web) và trường `man` ở dòng trả lời của socket và API; lần gọi `dung_man` tính vào trần 8 lần công cụ mỗi câu. Ghim màn (mục 5) thêm bốn đường API `/api/v7/hoi/ghim*` và các dòng `web_pins`, `web_pin`, `web_unpin`, `web_open` trên socket; chỉ đọc sổ, file ghim ở bộ não. Bộ trả lời là bộ đang bật cho login đó: bot hoặc Hermes web ([`HERMES-WEB-01`](hermes-web-01.md)). Triển khai tự động khi merge qua `Deploy hao`. Người dùng chưa tự đi hết luồng trên bản thật.
