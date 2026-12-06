@@ -5,7 +5,8 @@
  * Lúc chờ, mỗi công cụ bot gọi hiện một dòng ("Tìm sổ khách", "Xem nợ của khách"…), dòng đang chạy có vòng quay, như khung chat
  * của Claude Code; câu trả lời về thì gập lại thành "Đã tra sổ · N bước · M giây", bấm để mở lại danh sách. Bot nghĩ thì bản tóm
  * tắt phần nghĩ (số đã che) xen giữa các bước thành khối chữ xám (HOI-MAN-01 mục 6, hoi-dap-nghi.js); dòng gập thành "Đã nghĩ và
- * tra sổ" hay "Đã nghĩ".
+ * tra sổ" hay "Đã nghĩ". Cũng như Claude Code: ô trống bấm ↑ ↓ gọi lại câu đã hỏi
+ * (hoi-dap-goi-lai.js), Esc khi đang tra là Thôi chờ.
  *
  * Câu trả lời mới về hiện dần từng chữ trong khoảng một giây (chỉ là cách hiện; chữ đã về đủ, gán bằng textContent); giảm chuyển
  * động thì hiện ngay. Không ghi gì lên sổ. Cần cong-no-net.js, hoi-dap-chu.js, hoi-dap-chung.js nạp trước. */
@@ -14,6 +15,7 @@
   const phien = globalThis.HoiDapChung;
   const chu = globalThis.HoiDapChu;
   const screens = globalThis.HoiDapMan;   // vẽ màn bot dựng (hoi-dap-man.js); thiếu thì câu trả lời chỉ có chữ
+  const goiLai = globalThis.HoiDapGoiLai;   // ↑ ↓ gọi lại câu đã hỏi (hoi-dap-goi-lai.js); thiếu thì ↑ ↓ như thường
   const xuat = globalThis.HoiDapXuat;     // chép câu trả lời, tải bảng CSV (hoi-dap-xuat.js)
   const nghi = globalThis.HoiDapNghi;     // xếp phần nghĩ xen giữa các bước (hoi-dap-nghi.js)
   const $ = id => document.getElementById(id);
@@ -323,7 +325,7 @@
     text.setAttribute('aria-live', 'off');   // đồng hồ đếm giây không đọc to mỗi giây
     const stop = el('button', 'hdt-ghost', 'Thôi chờ');
     stop.type = 'button';
-    stop.title = 'Ngừng chờ câu này; hỏi lại sau được';
+    stop.title = 'Ngừng chờ câu này (phím Esc); hỏi lại sau được';
     stop.addEventListener('click', () => { phien.giveUp(); els.input.focus(); });
     row.append(icon, text, stop);
     ticker = setInterval(() => { if (state.pending) say(); }, 1000);
@@ -456,12 +458,21 @@
     if (!question || state.pending || mode !== 'bat') return;
     els.input.value = '';
     grow();
+    goiLai?.ghi(question);
     phien.send(question);
   });
   els.input.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); els.form.requestSubmit(); }
   });
   els.input.addEventListener('input', () => { grow(); syncButtons(); });
+  goiLai?.gan(els.input, () => { grow(); syncButtons(); });
+  // Esc khi đang tra: như nút Thôi chờ (Claude Code: Esc ngắt). Bảng lệnh và ngăn màn dùng Esc trước thì đã chặn hoặc đánh dấu.
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !state.pending) return;
+    event.preventDefault();
+    phien.giveUp();
+    els.input.focus();
+  });
   els.fresh.addEventListener('click', () => {
     if (state.pending) return;
     phien.startOver();
@@ -479,6 +490,7 @@
     send: text => {
       if (mode !== 'bat') return;
       if (state.pending) { els.input.value = text; grow(); syncButtons(); return; }
+      goiLai?.ghi(text);
       phien.send(text);
     } });
   els.panel.addEventListener('keydown', event => {
