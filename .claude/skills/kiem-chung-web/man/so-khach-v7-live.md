@@ -1,0 +1,53 @@
+# Sổ khách
+
+Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cuối tháng. Màn chính của web. Trang `so-khach-v7-live.html` nạp gói sinh `so-khach-v7-pack.js`/`.css`; test là các file `test-so-khach-v7-*-browser.js`.
+
+## Có gì
+
+- Chọn khách: ô tìm theo tên khách, mặt hàng hoặc số cont; nút đổi khách trên tiêu đề.
+- Bốn thẻ trang: Tình hình, Sổ, Trao đổi, Hồ sơ.
+- Dải tháng theo năm; mỗi tháng một ô, ô đang xem tô đậm.
+- Bảng chuyến của tháng: sửa tại ô số cont, hãng tàu, ngày chuyến, nơi đi, nơi đến, đơn giá; ô phụ phí mở chi tiết từng khoản; nút việc với từng chuyến; ô chọn nhiều chuyến.
+- Ghi phiếu thu: ngày trả, hình thức, số tiền, tham chiếu, ảnh chuyển khoản; bước Xem lại rồi mới Ghi phiếu. Còn có chia cho nhiều sổ và dán nhiều phiếu.
+- Theo tháng: khóa và mở khóa, debit note, điều chỉnh cả tháng.
+- Trên bảng chuyến: thêm cột phí, bảng giá, VAT, làm mới.
+- Lịch sử của sổ và ai đang xem.
+
+## Vào bằng đường nào
+
+- Menu trái, mục Sổ khách, rồi chọn khách; hoặc `/so-khach-v7-live.html?customer=<mã sổ>`.
+- Từ trang khác có link sang sổ: Tổng quan, Công nợ theo tháng, Bảng thu, Báo cáo tháng, Lịch sử ghi sổ (Mở sổ), Khách, Máy chạy.
+- Ghi phiếu thu: nút "+ Ghi phiếu thu" trong khối "Khách trả trong tháng" của tháng đang xem.
+- Sửa một ô: bấm vào ô. Việc khác với chuyến: nút cuối dòng.
+- Đổi tháng: bấm ô tháng trên dải tháng.
+
+## Ảnh chụp giao diện
+
+```json
+{
+  "page": "so-khach-v7-live.html",
+  "viewports": [[1280, 560]],
+  "states": [
+    {"name": "1-mo-so", "note": "mở sổ giả: tháng hiện tại có một chuyến",
+     "steps": [{"waitFor": ".entry-open"}, {"waitFor": "td[data-trip=\"3\"][data-field=\"unit_price_vnd\"]"}]},
+    {"name": "2-thang-truoc", "note": "bấm ô tháng trước: thấy hai chuyến của tháng đó",
+     "steps": [{"click": "a.month-chip:not(.on)"}, {"waitFor": "td[data-trip=\"1\"][data-field=\"unit_price_vnd\"]"},
+               {"waitFor": "td[data-trip=\"2\"][data-field=\"unit_price_vnd\"]"}]},
+    {"name": "3-phieu-thu-xem-lai", "note": "ghi phiếu thu tới bước Xem lại: thấy tổng còn nợ trước và sau",
+     "steps": [{"click": ".entry-open"}, {"click": ".entry-today"}, {"fill": [".receipt-amount", "2500000"]}, {"click": ".entry-next"},
+               {"waitFor": ".receipt-save"}]},
+    {"name": "4-ghi-phieu-thu", "note": "ghi phiếu xong: dải báo đã ghi, phiếu vào Khách trả trong tháng",
+     "steps": [{"click": ".entry-open"}, {"click": ".entry-today"}, {"fill": [".receipt-amount", "2500000"]}, {"click": ".entry-next"},
+               {"click": ".receipt-save"}, {"waitFor": ".saved-strip:has-text(\"Đã ghi phiếu PH-03\")"}, {"waitFor": ".pay-list"}]}
+  ]
+}
+```
+
+## Chỗ hay lừa
+
+- Sửa file nguồn của Sổ khách mà chưa chạy `node scripts/build-so-khach-pack.js` thì bản thử vẫn lái gói cũ.
+- Bản thử chỉ có lệnh ghi phiếu thu; mọi lệnh sửa khác (giá, phụ phí, khóa tháng, điều chỉnh) trả câu "Bản thử không có dữ liệu cho mục này." Kiểm các lệnh đó bằng test trình duyệt của việc tương ứng.
+- Phiếu thu trong bản thử trừ nợ đúng tháng của ngày thu, không phân bổ theo nợ cũ trước như máy chủ. Đừng lấy số nợ sau khi ghi phiếu ở bản thử làm bằng chứng cho luật phân bổ; luật đó kiểm bằng harness PostgreSQL.
+- Tháng trong dữ liệu giả là tháng trước và tháng hiện tại theo ngày chạy lệnh; chỉ tới ô tháng bằng `.month-chip:not(.on)`, không ghi cứng tháng.
+- Chrome thật có thanh cuộn dọc 15px mà trình duyệt không giao diện không vẽ: đổi bố cục bảng thì đo thêm ở khung rộng 1265.
+- Trang tự cập nhật mỗi 60 giây và có luồng "ai đang xem". Trong bản thử luồng "ai đang xem" bị làm câm, còn lượt tự cập nhật chỉ đọc lại dữ liệu giả.
