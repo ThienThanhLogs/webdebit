@@ -25,7 +25,7 @@ import urllib.request
 from collections.abc import Callable
 from urllib.parse import quote
 
-from . import man_truoc, model, tools, verify
+from . import man_truoc, model, tools, tra_truoc, verify
 from .budget import Budget
 from .config import User
 from .hermes_tools import Sessions
@@ -149,7 +149,8 @@ class HermesAnswerer:
                progress: Callable[[str], None] | None = None) -> model.Answer:
         """`screens`: kênh có ngăn vẽ màn (trang Hỏi đáp). Hermes web luôn có công cụ `dung_man`; không có cờ thì bỏ màn.
         `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`), mở phiên với các kết quả đó.
-        `progress`: gọi với tên từng công cụ Hermes gọi, chậm nhất `WATCH_SECONDS` (kênh web hiện dần các bước tra)."""
+        `progress`: gọi với tên từng công cụ Hermes gọi, chậm nhất `WATCH_SECONDS` (kênh web hiện dần các bước tra); lần tra sẵn
+        (`tra_truoc`, chạy trước khi gửi Hermes) báo ở lượt xem đầu tiên."""
         started = self.clock()
         asker = dataclasses.replace(user, role=tools.web_role(self.api, user, started))
         base = self.link_base if link_base is None else link_base
@@ -159,12 +160,16 @@ class HermesAnswerer:
             out.text, out.outcome = model.OVER_BUDGET, "over_budget"
             return out
         previous = previous if screens else None
-        seed = previous.results if previous is not None else ()
+        seed = list(previous.results) if previous is not None else []
+        recipe = list(previous.recipe) if previous is not None else []
         out.reused = len(seed)
-        ticket = self.sessions.open(ctx, question, seed, previous.recipe if previous is not None else ())
+        ready = tra_truoc.run(ctx, question, recipe)
+        out.prefetched = len(ready)
+        ticket = self.sessions.open(ctx, question, [*seed, *(lookup.result for lookup in ready)],
+                                    [*recipe, *((tra_truoc.NAME, lookup.args) for lookup in ready)], [tra_truoc.NAME] * len(ready))
         watch = StepWatch(self.sessions, ticket, progress) if progress is not None else None
         try:
-            result = self._run(ticket, question, history, started, out, asker.role, previous)
+            result = self._run(ticket, question, history, started, out, asker.role, previous, ready)
             result.man = result.man if screens else None   # màn chỉ đi kèm kênh có ngăn vẽ (trang Hỏi đáp)
             return result
         except HermesDown:
@@ -184,10 +189,10 @@ class HermesAnswerer:
                 out.tools, out.results, out.recipe = list(held.tools), list(held.results), list(held.recipe)
 
     def _run(self, ticket: str, question: str, history, started: float, out: model.Answer, role: str,
-             previous: man_truoc.Previous | None = None) -> model.Answer:
+             previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = ()) -> model.Answer:
         # Vai trò chỉ để Hermes chọn lời (kỹ năng gioi-thieu, viec-quan-ly); công cụ vẫn chặn theo vai trò mang trong phiên.
         first = (f"Mã phiên: {ticket}\nVai trò người hỏi: {ROLE_WORDS.get(role, ROLE_WORDS['user'])}\n\n"
-                 f"{model.with_history(question, history, started, previous)}")
+                 f"{model.with_history(question, history, started, previous, ready)}")
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": first}]
         session_id: str | None = None
         charged: dict[str, dict[str, int]] = {}

@@ -66,9 +66,11 @@ class Sessions:
         self._open: dict[str, Session] = {}
         self._lock = threading.Lock()
 
-    def open(self, ctx: tools.Context, question: str, seed: tuple[dict, ...] | list[dict] = (), recipe: tuple | list = ()) -> str:
-        """Phiên mới cho một câu hỏi, mang login và vai trò trong `ctx`. `seed`: kết quả dùng lại của câu trước (`man_truoc`),
-        giữ mã t1…tK; kết quả mới nối tiếp. `recipe`: (công cụ, tham số) của các kết quả đó. Trả mã phiên."""
+    def open(self, ctx: tools.Context, question: str, seed: tuple[dict, ...] | list[dict] = (), recipe: tuple | list = (),
+             called: tuple | list = ()) -> str:
+        """Phiên mới cho một câu hỏi, mang login và vai trò trong `ctx`. `seed`: kết quả dùng lại của câu trước (`man_truoc`) rồi
+        kết quả bot đã tra sẵn (`tra_truoc`), giữ mã t1…tK; kết quả mới nối tiếp. `recipe`: (công cụ, tham số) của các kết quả
+        đó. `called`: tên các lần tra sẵn, tính vào số lần tra của phiên như lần Hermes gọi. Trả mã phiên."""
         now = self.clock()
         ticket = secrets.token_hex(8)
         with self._lock:
@@ -76,7 +78,8 @@ class Sessions:
                 del self._open[old]
             while len(self._open) >= MAX_OPEN:
                 del self._open[min(self._open, key=lambda key: self._open[key].expires)]
-            self._open[ticket] = Session(ctx, model.BookGate(question), now + TTL, results=list(seed), recipe=list(recipe))
+            self._open[ticket] = Session(ctx, model.BookGate(question), now + TTL, results=list(seed), tools=list(called),
+                                         calls=len(called), recipe=list(recipe))
         return ticket
 
     def get(self, ticket: object) -> Session | None:

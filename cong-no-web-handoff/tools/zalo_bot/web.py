@@ -284,6 +284,7 @@ class WebChannel:
         service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
                            "problems": result.problems, "model": service.cfg.model, "cost_nano_usd": result.cost_nano_usd,
                            "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history),
-                           "man": (result.man or {}).get("loai"), "ket_qua_truoc": result.reused}, now)
+                           "man": (result.man or {}).get("loai"), "ket_qua_truoc": result.reused,
+                           "tra_truoc": result.prefetched}, now)
         text, notes, link = split(result)
         return reply(event.ref, result.outcome, text, notes, link, result.man if result.outcome == "answered" else None)
