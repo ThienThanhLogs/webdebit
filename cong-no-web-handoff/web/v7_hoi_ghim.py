@@ -2,8 +2,10 @@
 nằm ở bộ não (`tools/zalo_bot/ghim.py`), API không giữ gì của ghim.
 
 - `GET /api/v7/hoi/ghim` → `{"ghim": [{"id", "tieu_de", "loai", "luc"}]}`: màn đã ghim của login này, cũ trước mới sau.
-- `POST /api/v7/hoi/ghim` `{"ma": "<16 hex>"}` → `{"id": "<8 hex>", "ghim": […]}`: ghim màn của một câu đã trả lời cho chính login này
-  (mã còn trong RAM của API như nút "Báo sai"). Màn đã ghim rồi thì trả mã cũ.
+- `POST /api/v7/hoi/ghim` `{"ma": "<16 hex>"}` → `{"id": "<8 hex>", "ghim": […]}`: ghim màn của một câu đã trả lời cho chính login này.
+  Bộ não giữ màn gần nhất theo login, cả qua lần khởi động lại, và tự từ chối mã không có trong danh sách của login đó; API chỉ
+  chặn sớm mã đang tra dở hay mã nó biết là của login khác. Mã câu ở RAM của API mất khi API khởi động lại (Deploy hao), nên
+  không thấy mã thì vẫn chuyển cho bộ não. Màn đã ghim rồi thì trả mã cũ.
 - `POST /api/v7/hoi/ghim/bo` `{"id": "<8 hex>"}` → `{"ghim": […]}`.
 - `POST /api/v7/hoi/ghim/mo` `{"id": "<8 hex>"}` → `{"ma": "…"}` như một câu hỏi: bộ não tra lại số mới rồi dựng màn; trình duyệt
   hỏi kết quả ở `/api/v7/hoi/tra-loi` như mọi câu.
@@ -26,7 +28,7 @@ PIN_ID = re.compile(r"^[0-9a-f]{8}$")
 MAX_PINS = 12
 DOWN = (503, "GHIM_LOI", "Chưa đọc được màn đã ghim. Bạn thử lại sau ít phút.")
 ERRORS = {
-    "khong_con": (409, "GHIM_KHONG_CON", "Màn này đã cũ (máy hỏi đáp vừa khởi động lại, hoặc đã qua 10 câu). Bạn hỏi lại rồi ghim."),
+    "khong_con": (409, "GHIM_KHONG_CON", "Màn này đã cũ (đã qua 10 câu hoặc quá một ngày). Bạn hỏi lại rồi ghim."),
     "day": (409, "GHIM_DAY", f"Đã ghim đủ {MAX_PINS} màn. Bỏ ghim một màn ở màn chào rồi ghim lại."),
     "tat": (403, "GHIM_TAT", "Ô hỏi đáp chưa bật cho tài khoản này."),
 }
@@ -78,9 +80,9 @@ def pin(raw: bytes, login: str) -> tuple[int, dict]:
     hoi = v7_hoi.HOI
     with hoi.lock:
         hoi._prune(hoi.clock())
-        done = hoi.answered.get(ma)
-    if done is None or done.login != login:
-        raise ApiError(404, "HOI_KHONG_CO", "Câu trả lời này đã cũ hoặc máy chủ vừa khởi động lại. Bạn hỏi lại rồi ghim.")
+        done, job = hoi.answered.get(ma), hoi.jobs.get(ma)
+    if job is not None or (done is not None and done.login != login):   # đang tra dở, hay mã của login khác
+        raise ApiError(404, "HOI_KHONG_CO", "Không có câu trả lời này để ghim. Bạn hỏi lại rồi ghim.")
     reply, rows = _send({"type": "web_pin", "ref": ma}, login)
     pin_id = reply.get("id")
     if not isinstance(pin_id, str) or not PIN_ID.fullmatch(pin_id):
