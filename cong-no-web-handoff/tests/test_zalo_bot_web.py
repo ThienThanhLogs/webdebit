@@ -2,6 +2,7 @@
 API nhận câu hỏi, chờ có hạn và chỉ trả cho đúng login. Không cần model, mạng hay systemd thật; socket Unix chỉ chạy trên Linux."""
 
 import asyncio
+import datetime as dt
 import io
 import json
 import os
@@ -19,7 +20,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "web"))
 import v7_hoi  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
-from test_zalo_bot_model import NOW, FakeClient, Opener, final, tool_use  # noqa: E402
+from test_zalo_bot_model import NOW, VN, FakeClient, Opener, final, tool_use  # noqa: E402
 from zalo_bot import brain, budget, config, core, model, tools, web, webapi  # noqa: E402
 
 LOGIN = "chu@example.com"
@@ -171,15 +172,53 @@ class WebChannelTests(unittest.TestCase):
         log = json.loads((self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8"))
         self.assertEqual((log["kenh"], log["login"], log["outcome"]), ("web", LOGIN, "answered"))
 
+    def logged(self, service, outcome="answered", login=LOGIN, ref=REF, at=None):
+        service.write_log({"kenh": "web", "login": login, "ref": ref, "outcome": outcome}, NOW if at is None else at)
+
+    def flag(self, service, login=LOGIN):
+        return json.loads(service.web.flag(web.Flag(REF, login)))
+
     def test_flag_logs_a_line_pointing_at_the_answer_and_counts_it(self):
         # Nút "Báo sai" (chốt 4/12/2026): một dòng nhật ký cùng ref của lượt trả lời, đếm web_flagged; bot tắt vẫn ghi được.
         service = self.service(enabled=False)
-        out = json.loads(service.web.flag(web.Flag(REF, LOGIN)))
-        self.assertEqual(out, {"v": 1, "type": "web_flagged", "ref": REF, "ok": True})
+        self.logged(service)
+        self.assertEqual(self.flag(service), {"v": 1, "type": "web_flagged", "ref": REF, "ok": True})
         self.assertEqual(service.counters.snapshot(NOW), {"web_flagged": 1})
-        log = json.loads((self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8"))
+        log = json.loads((self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8").splitlines()[-1])
         self.assertEqual({key: log[key] for key in ("kenh", "login", "ref", "outcome")},
                          {"kenh": "web", "login": LOGIN, "ref": REF, "outcome": "flagged"})
+
+    def test_flag_needs_an_answer_of_this_login_in_the_log_within_a_day(self):
+        # Bộ não tự kiểm bằng nhật ký (qua được lần khởi động lại): mã câu RAM của API mất khi Deploy hao khởi động lại API.
+        service = self.service()
+        missing = {"v": 1, "type": "web_flagged", "ref": REF, "ok": False, "loi": "khong_co"}
+        self.assertEqual(self.flag(service), missing)
+        self.assertFalse(self.cfg.log_dir.exists())   # không có gì để báo thì không ghi
+        self.logged(service, login="nv@example.com")
+        self.logged(service, outcome="busy")
+        self.assertEqual(self.flag(service), missing)   # câu của login khác, hay lượt không trả lời
+        self.logged(service, at=NOW - web.FLAG_KEEP_SECONDS - 1)
+        self.assertEqual(self.flag(service), missing)   # quá một ngày
+        self.logged(service)
+        with (self.cfg.log_dir / "2026-11.jsonl").open("a", encoding="utf-8") as log:
+            log.write("rac\n")   # dòng hỏng không chặn
+        self.assertTrue(self.flag(service)["ok"])
+        self.assertEqual(self.flag(service), {"v": 1, "type": "web_flagged", "ref": REF, "ok": True})   # bấm lại: không ghi lần hai
+        lines = (self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8").count('"flagged"')
+        self.assertEqual((lines, service.counters.snapshot(NOW)), (1, {"web_flagged": 1}))
+
+    def test_flag_reads_last_month_file_for_an_answer_just_before_midnight(self):
+        service = self.service()
+        midnight = dt.datetime(2026, 12, 1, tzinfo=VN).timestamp()
+        self.logged(service, at=midnight - 3600)
+        self.clock[0] = midnight + 3600
+        self.assertTrue(self.flag(service)["ok"])
+        self.assertTrue((self.cfg.log_dir / "2026-12.jsonl").exists())
+
+    def test_flag_is_not_ok_when_the_log_cannot_be_read(self):
+        service = self.service()
+        with patch.object(service.logbook, "outcomes", side_effect=OSError("disk")):
+            self.assertEqual(self.flag(service), {"v": 1, "type": "web_flagged", "ref": REF, "ok": False})
 
     def test_flag_from_a_login_outside_the_list_is_not_logged(self):
         service = self.service()
@@ -190,6 +229,7 @@ class WebChannelTests(unittest.TestCase):
 
     def test_flag_says_not_ok_when_the_log_cannot_be_written(self):
         service = self.service()
+        self.logged(service)
         with patch.object(service.logbook, "write", side_effect=OSError("disk")):
             self.assertFalse(json.loads(service.web.flag(web.Flag(REF, LOGIN)))["ok"])
         self.assertEqual(service.error, "log_write_failed")
@@ -544,20 +584,38 @@ class HoiApiTests(unittest.TestCase):
         self.assertEqual(sent, [{"v": 1, "type": "web_flag", "ref": ma, "login": LOGIN}])   # bấm lại không gửi lần hai
 
     def test_flag_is_only_for_real_answers_and_expires_after_a_day(self):
+        # Mã không còn trong RAM (lượt không trả lời, quá một ngày): API hỏi bộ não, bộ não tra nhật ký và trả `khong_co`.
         clock = [1000.0]
+        missing = lambda payload: {"v": 1, "type": "web_flagged", "ref": payload["ref"], "ok": False, "loi": "khong_co"}  # noqa: E731
         busy = FakeBrain(lambda payload: {"v": 1, "type": "web_answer", "ref": payload["ref"], "outcome": "busy", "text": "Đợi",
-                                          "notes": [], "link": None})
+                                          "notes": [], "link": None}, flag=missing)
         hoi = v7_hoi.Hoi(busy, clock=lambda: clock[0])
         ma = ask(hoi)
         hoi.answer(f"ma={ma}", LOGIN)
-        with self.assertRaises(api.ApiError):
+        with self.assertRaises(api.ApiError) as caught:
             flag(hoi, ma)
-        hoi = v7_hoi.Hoi(FakeBrain(), clock=lambda: clock[0])
+        self.assertEqual((caught.exception.status, caught.exception.code), (404, "HOI_KHONG_CO"))
+        hoi = v7_hoi.Hoi(FakeBrain(flag=missing), clock=lambda: clock[0])
         ma = ask(hoi)
         hoi.answer(f"ma={ma}", LOGIN)
         clock[0] += v7_hoi.FLAG_KEEP_SECONDS + 1
-        with self.assertRaises(api.ApiError):
+        with self.assertRaises(api.ApiError) as caught:
             flag(hoi, ma)
+        self.assertEqual(caught.exception.code, "HOI_KHONG_CO")
+
+    def test_flag_after_the_api_restarts_asks_the_brain(self):
+        brain_ = FakeBrain()
+        ma = ask(v7_hoi.Hoi(brain_))
+        restarted = v7_hoi.Hoi(brain_)   # Deploy hao khởi động lại API: RAM mất mã câu đã trả lời
+        self.assertEqual(flag(restarted, ma), (200, {"da_bao": True}))
+        self.assertEqual(brain_.payloads[-1], {"v": 1, "type": "web_flag", "ref": ma, "login": LOGIN})
+        for reply, code in (({"v": 1, "type": "web_flagged", "ref": ma, "ok": False}, "HOI_BAO_SAI_LOI"),
+                            ({"v": 1, "type": "web_flagged", "ref": "f" * 16, "ok": False, "loi": "khong_co"}, "HOI_BAO_SAI_LOI"),
+                            ("rac", "HOI_BAO_SAI_LOI")):
+            hoi = v7_hoi.Hoi(FakeBrain(flag=lambda payload, reply=reply: reply))
+            with self.subTest(code=code, reply=reply), self.assertRaises(api.ApiError) as caught:
+                flag(hoi, ma)
+            self.assertEqual(caught.exception.code, code)
 
     def test_answered_codes_are_capped(self):
         hoi = v7_hoi.Hoi(FakeBrain())

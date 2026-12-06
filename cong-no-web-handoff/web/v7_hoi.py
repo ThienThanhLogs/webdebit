@@ -327,21 +327,28 @@ class Hoi:
         ma = body.get("ma") if isinstance(body, dict) and set(body) == {"ma"} else None
         if not isinstance(ma, str) or not MA.fullmatch(ma):
             raise ApiError(400, "HOI_SAI", "Mã câu trả lời không hợp lệ.")
+        gone = ApiError(404, "HOI_KHONG_CO", "Câu trả lời này đã cũ (quá một ngày), không báo được nữa.")
         with self.lock:
             self._prune(self.clock())
-            done = self.answered.get(ma)
-            if done is None or done.login != login:
-                raise ApiError(404, "HOI_KHONG_CO", "Câu trả lời này đã cũ hoặc máy chủ vừa khởi động lại, không báo được nữa.")
-            if done.flagged:
+            done, job = self.answered.get(ma), self.jobs.get(ma)
+            if job is not None or (done is not None and done.login != login):   # đang tra dở, hay mã của login khác
+                raise gone
+            if done is not None and done.flagged:
                 return 200, {"da_bao": True}
-            done.flagged = True   # giữ chỗ: hai lần bấm cùng lúc chỉ gửi bộ não một lần
+            if done is not None:
+                done.flagged = True   # giữ chỗ: hai lần bấm cùng lúc chỉ gửi bộ não một lần
+        # Không thấy mã trong RAM (API vừa khởi động lại sau Deploy hao): bộ não tự kiểm mã là câu của login này trong nhật ký.
         try:
             reply = self.transport({"v": 1, "type": "web_flag", "ref": ma, "login": login}, PING_SECONDS)
-            ok = reply.get("type") == "web_flagged" and reply.get("ref") == ma and reply.get("ok") is True
-        except (OSError, ValueError):
-            ok = False
+            fits = reply.get("type") == "web_flagged" and reply.get("ref") == ma
+            ok, missing = fits and reply.get("ok") is True, fits and reply.get("ok") is False and reply.get("loi") == "khong_co"
+        except (OSError, ValueError, AttributeError):
+            ok = missing = False
         if not ok:
-            done.flagged = False
+            if done is not None:
+                done.flagged = False
+            if missing:
+                raise gone
             raise ApiError(503, "HOI_BAO_SAI_LOI", "Chưa báo được. Bạn bấm Báo sai lại sau ít phút.")
         return 200, {"da_bao": True}
 
