@@ -160,7 +160,8 @@ hao: v7-zalo-bot (Python; user riêng; không nạp zca-js)
   - Tìm theo từ khóa, không cần dấu, trong `docs/business-rules.md`, `docs/decisions.md`, `docs/decisions/*.md` và `specs/*.md` của bản phát hành đang chạy. Gói deploy chép thêm các file này lên `hao` ([hao-auto-deploy](../docs/hao-auto-deploy.md)); chỉ đọc, không chạy.
   - Trả tối đa 5 đoạn văn (mỗi đoạn tối đa 800 ký tự), kèm file nguồn, mục gần nhất và mã quyết định. Không gọi API, không tốn lượt tra dữ liệu.
   - Dùng cho câu hỏi "vì sao", "luật là gì", "trang này dùng làm gì", "làm thế nào để...". Quyết định ĐỀ XUẤT hay CÒN MỞ trong tài liệu chưa là chính sách: kết quả ghi rõ điều này.
-  - Tài liệu UX chưa có trong gói; thêm khi cần.
+  - Từ 6/12/2026 (mục tiêu bot hỏi đáp toàn diện): thêm cách dùng từng màn, là hai mục "Có gì" và "Vào bằng đường nào" của bản đồ tính năng `.claude/skills/kiem-chung-web/man/*.md` (bỏ README, mục ảnh chụp và "Chỗ hay lừa" vì là chữ cho máy lái thử; tên mục ghi kèm tên màn), và trang ghi tạm khi web dừng `docs/ghi-tam-khi-web-dung.md`. Đoạn hướng dẫn khớp gần bằng đoạn tốt nhất (thiếu tối đa một từ khóa) được giữ tối đa 2 trong 5 chỗ, để câu "bấm ở đâu" không bị đoạn spec dài lấn hết.
+  - Tài liệu UX khác chưa có trong gói; thêm khi cần.
 - **Tầng C: truy vấn tự do chỉ đọc (PR-4), chỉ làm sau khi tầng A và B đạt số đo.**
   - Role PostgreSQL riêng `v7_bot_ro`, chỉ được SELECT trên schema `bot` gồm các view có chú thích tiếng Việt. Trên `hao`, role đăng nhập của app hiện chỉ có `v7_app` (ghi được), nên phải tạo role mới.
   - Giao dịch chỉ đọc, `statement_timeout` 5 giây, tối đa 200 dòng.
@@ -196,6 +197,8 @@ Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md):
 | `doi_xe` | tài xế (tên) còn ứng, xe (biển số) còn chặng chưa phí, sổ một người hay một xe | `/api/v7/doixe`, `/api/v7/doixe/so`, `/api/v7/doixe/bang-ke` | admin |
 | `thu_chi` | khách báo chuyển bao nhiêu, khoản nào chưa vào sổ | `/api/v7/cash-chat`, bỏ chữ gốc và ảnh | admin |
 | `nhat_ky_web` | web mới thêm gì | `/api/v7/nhat-ky` | admin |
+| `viec_web` | web đang làm gì, việc nào chờ sếp quyết và cần chọn gì, tuần này lên web những gì (thêm 6/12/2026) | `/api/v7/admin/viec` ([`THEO-DOI-01`](../docs/decisions/theo-doi-01.md)): tên, mô tả, ghi chú cần chọn, cột, khu, giờ, số PR; không chi tiết kỹ thuật, lịch sử thẻ, ảnh | admin |
+| `nguoi_dung_web` | ai đang mở web, ai vào lần cuối khi nào, hôm nay bao nhiêu người vào (thêm 6/12/2026) | `/api/v7/admin/users` ([`LAN-VAO-01`](../docs/decisions/lan-vao-01.md)): tên hoặc phần trước @, vai trò, đang mở, lần vào; không login hay email | admin |
 
 Không làm công cụ cho:
 

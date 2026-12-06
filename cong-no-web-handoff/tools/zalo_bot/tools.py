@@ -104,6 +104,8 @@ ROUTES = {
     "doixe_bang_ke": Route("/api/v7/doixe/bang-ke", {"thang": MONTH01}, admin=True),
     "cash_chat": Route("/api/v7/cash-chat", {"from": DAY, "to": DAY}, admin=True),
     "nhat_ky": Route("/api/v7/nhat-ky", admin=True),
+    "viec": Route("/api/v7/admin/viec", admin=True),
+    "users": Route("/api/v7/admin/users", admin=True),
     # Dò vai trò trên web (F11): đường không có thật dưới tiền tố admin. Web kiểm vai trò trước khi tìm đường, nên login
     # user nhận 403 còn admin nhận 404; không handler nào chạy, không đọc dữ liệu.
     "role_probe": Route("/api/v7/admin/zalo-bot-role"),
@@ -598,17 +600,25 @@ def tim_container(ctx: Context, args: dict) -> dict:
 DOC_STOP = frozenset({"la", "cua", "va", "co", "khong", "gi", "nao", "the", "nhu", "cho", "de", "duoc", "trong", "khi", "thi", "mot",
                       "cac", "nhung", "voi", "ve", "tai", "sao", "bao", "nhieu", "minh", "ban", "toi", "dung", "lam", "can"})
 DOC_CHARS = 800
+# Cách dùng từng màn (6/12/2026): bản đồ tính năng của skill kiem-chung-web chỉ lấy hai mục cho người dùng; mục ảnh chụp và
+# "Chỗ hay lừa" là chữ cho máy lái thử, không đưa bot. Trang ghi tạm khi web dừng là hướng dẫn người nhập (GHI-TAM-01).
+MAP_DIR = Path(".claude/skills/kiem-chung-web/man")
+MAP_SECTIONS = frozenset({"Có gì", "Vào bằng đường nào"})
+GUIDES = ("docs/ghi-tam-khi-web-dung.md",)
 _doc_cache: dict[str, list[tuple[str, str, str, str, str]]] = {}
 
 
 def _doc_chunks(root: Path) -> list[tuple[str, str, str, str, str]]:
-    """Đoạn văn của `docs/business-rules.md`, `docs/decisions.md`, `docs/decisions/*.md`, `specs/*.md` trong bản phát hành:
-    (đường dẫn, mục gần nhất, mã quyết định, chữ, chữ đã bỏ dấu). Đọc một lần mỗi tiến trình (bản phát hành đổi thì bộ não chạy lại)."""
+    """Đoạn văn của `docs/business-rules.md`, `docs/decisions.md`, `docs/decisions/*.md`, `specs/*.md`, hướng dẫn người dùng
+    (`GUIDES`) và hai mục cho người dùng của bản đồ màn (`MAP_DIR`, mục `MAP_SECTIONS`, tên mục ghi kèm tên màn) trong bản phát
+    hành: (đường dẫn, mục gần nhất, mã quyết định, chữ, chữ đã bỏ dấu). Đọc một lần mỗi tiến trình (bản phát hành đổi thì bộ não
+    chạy lại)."""
     key = str(root)
     if key in _doc_cache:
         return _doc_cache[key]
     files = [root / "docs" / "business-rules.md", root / "docs" / "decisions.md",
-             *sorted((root / "docs" / "decisions").glob("*.md")), *sorted((root / "specs").glob("*.md"))]
+             *sorted((root / "docs" / "decisions").glob("*.md")), *sorted((root / "specs").glob("*.md")),
+             *(root / guide for guide in GUIDES), *sorted(path for path in (root / MAP_DIR).glob("*.md") if path.name != "README.md")]
     chunks = []
     for path in files:
         try:
@@ -617,16 +627,27 @@ def _doc_chunks(root: Path) -> list[tuple[str, str, str, str, str]]:
             continue
         rel = path.relative_to(root).as_posix()
         code = path.stem.upper() if path.parent.name == "decisions" else ""
-        heading = ""
+        is_map = path.parent == root / MAP_DIR
+        screen = heading = ""
         for raw in re.split(r"\n\s*\n", text):
             body = raw.strip()
             if body.startswith("#"):
                 heading = body.splitlines()[0].lstrip("#").strip()
                 body = "\n".join(body.splitlines()[1:]).strip()
+                if is_map and raw.lstrip().startswith("# "):
+                    screen = heading
+            if is_map and heading not in MAP_SECTIONS:
+                continue
+            shown = f"Màn {screen}: {heading}" if is_map else heading
             if len(body) >= 40:
-                chunks.append((rel, heading, code, body, fold(f"{heading} {body}")))
+                chunks.append((rel, shown, code, body, fold(f"{shown} {body}")))
     _doc_cache[key] = chunks
     return chunks
+
+
+def _is_guide(rel: str) -> bool:
+    """Đoạn hướng dẫn người dùng: trang trong `GUIDES` hay mục của bản đồ màn."""
+    return rel in GUIDES or rel.startswith(MAP_DIR.as_posix() + "/")
 
 
 def tra_tai_lieu(ctx: Context, args: dict) -> dict:
@@ -645,9 +666,17 @@ def tra_tai_lieu(ctx: Context, args: dict) -> dict:
         if hits:
             scored.append((hits, -len(text), rel, heading, code, text))
     scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    picked = scored[:5]
+    # Câu "làm sao, bấm ở đâu": đoạn hướng dẫn dùng màn thường dài hơn đoạn spec cùng số từ khớp nên bị đẩy khỏi năm đoạn đầu.
+    # Giữ tối đa 2 chỗ cho đoạn hướng dẫn khớp gần bằng đoạn tốt nhất (thiếu tối đa một từ), thay các đoạn cuối.
+    top = scored[0][0] if scored else 0
+    room = 2 - sum(1 for item in picked if _is_guide(item[2]))
+    extra = [item for item in scored[5:] if _is_guide(item[2]) and item[0] >= top - 1][:max(room, 0)]
+    if extra:
+        picked = picked[:5 - len(extra)] + extra
     best = [{"nguon": rel, "muc": heading, "ma_quyet_dinh": code or None,
              "chu": text if len(text) <= DOC_CHARS else text[:DOC_CHARS].rstrip() + "…"}
-            for _hits, _size, rel, heading, code, text in scored[:5]]
+            for _hits, _size, rel, heading, code, text in picked]
     return {**ctx.stamp("Tài liệu dự án", None), "tu_khoa": query.strip(), "so_doan_khop": len(scored), "doan": best,
             "ghi_chu_bot": "đoạn trích tài liệu trong repo; quyết định ĐỀ XUẤT hay CÒN MỞ chưa là chính sách"}
 
@@ -750,6 +779,94 @@ def viec_can_lam(ctx: Context, args: dict) -> dict:
                            "dang_tinh = true hay so_so_chua_tinh_duoc > 0: số có thể thiếu."}
 
 
+# Theo dõi việc (THEO-DOI-01, thêm 6/12/2026 cho mục tiêu bot hỏi đáp toàn diện): thẻ việc cho sếp, chữ do Claude hay người
+# dùng viết theo luật thẻ (không tên khách, không số tiền, không số cont). Gửi tên, mô tả, ghi chú cần chọn, cột, khu, ngày, số PR;
+# không gửi chi tiết kỹ thuật, lịch sử thẻ, ảnh.
+VIEC_COLS = {"quyet": "Cần sếp quyết", "dang": "Đang làm", "sap": "Sắp làm", "dung": "Tạm dừng", "xong": "Đã lên web"}
+VIEC_LANES = {"so-khach": "Sổ khách", "bao-cao": "Tổng quan & báo cáo", "doi-xe": "Đội xe", "quan-tri": "Quản trị", "he-thong": "Hệ thống"}
+PR_STATES = {"open": "đang mở", "draft": "nháp", "merged": "đã merge"}
+VIEC_DONE_SHOWN = 10        # không lọc cột thì chỉ kèm 10 việc lên web gần nhất
+
+
+def _text(value: object, limit: int) -> str | None:
+    return value.strip()[:limit] or None if isinstance(value, str) else None
+
+
+def _vn_minute(value: object) -> str | None:
+    """Giây epoch (thẻ việc) hoặc chuỗi giờ ISO (lần vào web) → "YYYY-MM-DD HH:MM" giờ VN; chuỗi "YYYY-MM-DD HH:MM" giữ nguyên."""
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return dt.datetime.fromtimestamp(value, VN).strftime("%Y-%m-%d %H:%M")
+    if isinstance(value, str):
+        try:
+            moment = dt.datetime.fromisoformat(value)
+        except ValueError:
+            return None
+        return (moment.astimezone(VN) if moment.tzinfo else moment).strftime("%Y-%m-%d %H:%M")
+    return None
+
+
+def viec_web(ctx: Context, args: dict) -> dict:
+    col = _pattern(args, "cot", re.compile("|".join(VIEC_COLS)))
+    data = ctx.get("viec")
+    cards = [card for card in data.get("cards") or [] if isinstance(card, dict) and card.get("col") in VIEC_COLS]
+
+    def recent(card: dict) -> str:
+        return (card.get("done_at") if card.get("col") == "xong" else _vn_minute(card.get("updated"))) or ""
+
+    def shown(card: dict) -> dict:
+        prs = [pr for pr in card.get("prs") or [] if isinstance(pr, dict) and isinstance(pr.get("n"), int)]
+        return {"ten": _text(card.get("title"), 160), "mo_ta": _text(card.get("summary"), 240),
+                "can_chon": _text(card.get("note"), 240), "cot": VIEC_COLS[card["col"]], "khu": VIEC_LANES.get(card.get("lane")),
+                "bat_dau_luc": _vn_minute(card.get("started")),
+                "len_web_luc": _vn_minute(card.get("done_at")) if card["col"] == "xong" else None,
+                "pr": [{"so": pr["n"], "trang_thai": PR_STATES.get(pr.get("state"), "chưa rõ")} for pr in prs[:5]]}
+
+    # Mới trước trong từng cột (sắp xếp ổn định: giờ trước, cột sau); giờ trống xuống cuối.
+    picked = sorted((card for card in cards if card["col"] == col or (col is None and card["col"] != "xong")), key=recent, reverse=True)
+    picked.sort(key=lambda card: list(VIEC_COLS).index(card["col"]))
+    if col is None:
+        picked += sorted((card for card in cards if card["col"] == "xong"), key=recent, reverse=True)[:VIEC_DONE_SHOWN]
+    rows = [shown(card) for card in picked[:MAX_ROWS]]
+    return {**ctx.stamp("Theo dõi việc", "/theo-doi-viec.html"),
+            "theo_cot": [{"cot": name, "so_viec": sum(1 for card in cards if card["col"] == key)} for key, name in VIEC_COLS.items()],
+            "viec": rows, **({"con_lai": len(picked) - len(rows)} if len(picked) > len(rows) else {}),
+            "tien_do_pr_luc": _vn_minute(data.get("checked_at")), "loi_cap_nhat": _text(data.get("error"), 160),
+            "ghi_chu_bot": "theo_cot đếm mọi thẻ theo cột. Không có `cot` thì viec gồm mọi việc chưa xong và tối đa 10 việc lên web gần nhất; "
+                           "can_chon là điều sếp cần chọn (cột Cần sếp quyết)."}
+
+
+# Người dùng web (QUYEN-02, LAN-VAO-01; thêm 6/12/2026): ai đang mở web, lần vào gần nhất. Tên là tên đặt trên trang Người dùng,
+# chưa đặt thì phần trước @ của login như tên ngắn người làm (`actor_name`); không gửi login đầy đủ hay email.
+ROLE_WORDS = {"admin": "quản lý", "user": "nhân viên"}
+
+
+def nguoi_dung_web(ctx: Context, args: dict) -> dict:
+    data = ctx.get("users")
+    today = _vn_today(ctx).isoformat()
+    rows = []
+    for user in data.get("users") or []:
+        if not isinstance(user, dict) or not isinstance(user.get("login"), str):
+            continue
+        seen = _vn_minute(user.get("last_seen"))
+        rows.append({"ten": _text(user.get("name"), 40) or user["login"].split("@", 1)[0][:40] or None,
+                     "vai_tro": ROLE_WORDS.get(user.get("role"), "chưa rõ"), "dang_mo": user.get("online") is True,
+                     "vao_gan_nhat_luc": seen, "vao_hom_nay": bool(seen and seen.startswith(today)),
+                     **({"la_nguoi_hoi": True} if user.get("me") is True else {})})
+    # Đang mở trước, rồi vào gần nhất trước, rồi theo tên (sắp xếp ổn định, khóa phụ trước).
+    rows.sort(key=lambda row: fold(row["ten"] or ""))
+    rows.sort(key=lambda row: row["vao_gan_nhat_luc"] or "", reverse=True)
+    rows.sort(key=lambda row: not row["dang_mo"])
+    return {**ctx.stamp("Người dùng", "/nguoi-dung.html"), "so_nguoi": len(rows),
+            "so_dang_mo": sum(row["dang_mo"] for row in rows), "so_vao_hom_nay": sum(row["vao_hom_nay"] for row in rows),
+            "nguoi": compact_rows(rows), "ngay_bat_dau_dem": data.get("seen_since") if isinstance(data.get("seen_since"), str) else None,
+            "ghi_chu_bot": "dang_mo: đang có tab web mở. vao_gan_nhat_luc trống: chưa vào từ ngay_bat_dau_dem (ngày máy bắt đầu ghi lần vào)."}
+
+
+def compact_rows(rows: list) -> list:
+    """Cắt danh sách ở MAX_ROWS dòng kèm số dòng còn lại (như `compact`, cho danh sách tự dựng)."""
+    return rows if len(rows) <= MAX_ROWS else [*rows[:MAX_ROWS], {"con_lai": len(rows) - MAX_ROWS}]
+
+
 ID_PARAM = {"khach_id": {"type": "integer", "description": "mã sổ khách (lấy bằng tim_khach)"}}
 MONTH_PARAM = {"type": "string", "description": "tháng YYYY-MM"}
 DAY_PARAM = {"type": "string", "description": "ngày YYYY-MM-DD"}
@@ -783,7 +900,8 @@ TOOLS: tuple[Tool, ...] = (
     Tool("tim_container", "Tra một số cont trên mọi sổ (gõ đủ số hoặc vài số cuối, ít nhất 4 ký tự): số cont đầy đủ, của khách nào, "
          "tháng nợ, ngày chuyến, đã tính tiền chưa. Không cần tim_khach trước.",
          {"so": {"type": "string", "description": "số cont hoặc vài số cuối"}}, ("so",), tim_container),
-    Tool("tra_tai_lieu", "Tra quy tắc nghiệp vụ, quyết định và spec của dự án theo từ khóa (không cần dấu): dùng cho câu hỏi "
+    Tool("tra_tai_lieu", "Tra quy tắc nghiệp vụ, quyết định, spec, cách dùng từng màn (có gì, vào bằng đường nào, bấm gì) và việc "
+         "phải làm khi web dừng, theo từ khóa (không cần dấu): dùng cho câu hỏi "
          "'vì sao', 'luật là gì', 'trang này dùng làm gì', 'làm thế nào'. Trả đoạn trích kèm file nguồn và mã quyết định.",
          {"tu_khoa": {"type": "string"}}, ("tu_khoa",), tra_tai_lieu),
     Tool("viec_da_lam", "Ai (tên người làm, hay máy) đã ghi gì vào sổ nào trong một ngày (mặc định hôm nay).", {"ngay": DAY_PARAM}, (),
@@ -798,6 +916,11 @@ TOOLS: tuple[Tool, ...] = (
     Tool("nhat_ky_web", "Web mới thêm gì trong 7 ngày gần nhất.", {}, (), nhat_ky_web, admin=True),
     Tool("viec_can_lam", "Hôm nay cần sửa gì (trang Việc cần làm): bao nhiêu sổ còn việc như số trên menu, từng loại việc, sổ nhiều "
          "việc nhất, máy đã làm gì hôm nay.", {}, (), viec_can_lam, admin=True),
+    Tool("viec_web", "Việc làm web cho sếp theo dõi (trang Theo dõi việc): việc đang làm, sắp làm, tạm dừng, việc chờ sếp quyết và "
+         "cần chọn gì, việc đã lên web gần đây, PR của từng việc. `cot` (quyet|dang|sap|dung|xong) để chỉ lấy một cột.",
+         {"cot": {"type": "string", "enum": list(VIEC_COLS)}}, (), viec_web, admin=True),
+    Tool("nguoi_dung_web", "Ai dùng web (trang Người dùng): tên, quản lý hay nhân viên, ai đang mở web, lần vào gần nhất, bao nhiêu "
+         "người vào hôm nay.", {}, (), nguoi_dung_web, admin=True),
 )
 BY_NAME = {tool.name: tool for tool in TOOLS}
 

@@ -1,6 +1,6 @@
 ---
 name: viec-quan-ly
-description: Câu của quản lý - việc cần làm, máy có chạy không, đội xe, thu chi qua Zalo, web mới thêm gì.
+description: Câu của quản lý - việc cần làm, máy có chạy không, đội xe, thu chi qua Zalo, web mới thêm gì, bảng theo dõi việc, ai dùng web.
 ---
 
 # Việc của quản lý
@@ -14,5 +14,9 @@ Vai trò người dùng thì không gọi các công cụ này, nói phần đó
   với `loai` (`nguoi`/`xe`) và `id`.
 - `thu_chi`: khoản thu, chi, ứng khách báo qua Zalo, gắn sổ/xe/tài xế, trạng thái đối chiếu; không có chữ tin hay ảnh.
 - `nhat_ky_web`: mỗi ngày một dòng tóm tắt, ngày mới trước.
+- `viec_web` (`cot` tùy chọn): việc trên màn Theo dõi việc. `theo_cot` đếm mọi thẻ; việc chờ sếp quyết nói kèm `can_chon`;
+  hỏi "đã lên web gì" thì `cot` = `xong`. PR nêu số và `trang_thai`.
+- `nguoi_dung_web`: ai đang mở web (`dang_mo`), lần vào gần nhất (`vao_gan_nhat_luc`), `so_vao_hom_nay`. Lần vào trống là chưa
+  vào từ `ngay_bat_dau_dem`.
 
 Số đếm trước, chi tiết sau, tối đa 8 dòng, mời mở đúng trang để xem đủ.
