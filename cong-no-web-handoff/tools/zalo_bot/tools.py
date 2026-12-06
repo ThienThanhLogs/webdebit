@@ -397,6 +397,15 @@ def no_khach(ctx: Context, args: dict) -> dict:
             "theo_thang": compact(row.get("months"), "no_khach", 24)}
 
 
+def _month_rows(year: str, months: object, last: int) -> list[dict] | None:
+    """Bảng tháng → số của ma trận (`{"9": "…"}`) thành dòng `{"thang": "YYYY-MM", "con_no_vnd"}` từ tháng 1 tới tháng `last`
+    (tháng hiện tại), để `dung_man` vẽ được cột đứng theo tháng: khối `cot` chỉ đọc danh sách dòng. Số là phần nợ phát sinh
+    tháng đó còn chưa thu, như trang Công nợ theo tháng, không phải số dư cuối tháng. Tháng chưa tới không có dòng."""
+    if not isinstance(months, dict):
+        return None
+    return [{"thang": f"{year}-{month:02d}", "con_no_vnd": months.get(str(month))} for month in range(1, last + 1)]
+
+
 def no_theo_thang(ctx: Context, args: dict) -> dict:
     customer = _customer_id(args)
     month = _pattern(args, "thang", MONTH)
@@ -406,11 +415,14 @@ def no_theo_thang(ctx: Context, args: dict) -> dict:
                 "thang": month, **compact({key: data.get(key) for key in ("outstanding_vnd", "charges_vnd", "received_vnd",
                                                                             "allocated_vnd", "credit_applied_vnd")}, "no_theo_thang"),
                 "phieu_thu": compact(data.get("receipts"), "no_theo_thang"), "chuyen": compact(data.get("trips"), "no_theo_thang")}
-    year = str(_vn_today(ctx).year)
+    today = _vn_today(ctx)
+    year = str(today.year)
     data = ctx.get("matrix", year=year)
     row = next((r for r in data.get("customers", []) if isinstance(r, dict) and r.get("customer_id") == customer), None)
+    months = (row or {}).get("months")
     return {**_book(ctx, customer, "Công nợ theo tháng", f"/cong-no-theo-thang.html?khach={customer}", data), "nam": year,
-            "theo_thang_vnd": (row or {}).get("months"), "tong_nam_vnd": (row or {}).get("total_year_vnd"),
+            "theo_thang_vnd": months, "no_tung_thang": _month_rows(year, months, today.month),
+            "tong_nam_vnd": (row or {}).get("total_year_vnd"),
             "tong_moi_nam_vnd": (row or {}).get("total_all_vnd"), "thang_no_cu_nhat": (row or {}).get("oldest_open_month")}
 
 
@@ -910,8 +922,10 @@ TOOLS: tuple[Tool, ...] = (
           "mat_hang": {"type": "string"}, "toi_da": {"type": "integer"}}, (), danh_sach_khach),
     Tool("no_khach", "Một khách còn nợ bao nhiêu, quá hạn bao nhiêu, trả lần cuối khi nào, chuyến gần nhất, nợ từng tháng.",
          ID_PARAM, ("khach_id",), no_khach),
-    Tool("no_theo_thang", "Nợ của một khách theo tháng trong năm nay; có `thang` thì chi tiết tháng đó (phát sinh, đã thu, chuyến "
-         "kèm số cont, nơi đi/đến, phiếu).", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id",), no_theo_thang),
+    Tool("no_theo_thang", "Nợ của một khách theo tháng trong năm nay: phần nợ phát sinh mỗi tháng còn chưa thu (`theo_thang_vnd` "
+         "tháng → số; `no_tung_thang` cùng số ấy thành dòng `thang`, `con_no_vnd` để vẽ cột), không phải số dư cuối tháng; có "
+         "`thang` thì chi tiết tháng đó (phát sinh, đã thu, chuyến kèm số cont, nơi đi/đến, phiếu).",
+         {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id",), no_theo_thang),
     Tool("so_khach_thang", "Chuyến (số cont, booking, nơi đi/đến, shipper, hãng tàu, giá), phiếu thu, điều chỉnh của một khách trong "
          "một tháng (trang Sổ khách).", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
     Tool("lich_su_so", "Ai sửa gì trong sổ một khách: tên người làm (Máy là máy tự ghi), loại thao tác, giá trị trước → sau, lúc nào; "

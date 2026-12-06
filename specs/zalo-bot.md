@@ -182,7 +182,7 @@ Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md):
 | `tong_quan` | tổng nợ, nợ theo hạn trả, nợ theo mặt hàng, khách cần đòi, thu tháng này | `/api/v7/dashboard`, `/api/v7/dashboard/debt`; nợ theo mặt hàng là bản Python của khối Tổng quan (`tools/zalo_bot/mat_hang.py`, từ 4/12/2026) | user |
 | `danh_sach_khach` | mọi khách đang nợ, không chỉ 10 khách đầu: lọc quá hạn, trễ từ 3 tháng, cần chú ý, khách mới, mặt hàng; xếp theo nợ, quá hạn, lâu chưa trả, nợ cũ; tối đa 40 dòng, tổng nợ và tổng quá hạn của mọi khách khớp. Thêm 6/12/2026 (mục tiêu bot hỏi đáp toàn diện) | `/api/v7/dashboard/debt` (danh sách khách của Tổng quan), khóa gửi model chọn tay | user |
 | `no_khach` | khách X còn nợ bao nhiêu, quá hạn chưa, trả lần cuối khi nào | dòng khách trong `/api/v7/dashboard/debt`; khách hết nợ thì tổng của `/api/v7/ledger` | user |
-| `no_theo_thang` | nợ từng tháng, tháng nào còn mở | `/api/v7/receivables/matrix`, `/api/v7/receivables/detail` | user |
+| `no_theo_thang` | nợ từng tháng (phần nợ phát sinh tháng đó còn chưa thu, không phải số dư cuối tháng; `no_tung_thang` là các tháng thành dòng để `dung_man` vẽ cột), tháng nào còn mở | `/api/v7/receivables/matrix`, `/api/v7/receivables/detail` | user |
 | `so_khach_thang` | tháng N của khách X có chuyến, phiếu, điều chỉnh nào | `/api/v7/ledger`, rút gọn theo tháng | user |
 | `lich_su_so` | ai sửa gì trong sổ X, từ gì thành gì, khi nào | `/api/v7/ledger/events`, lọc theo ngày, tối đa 50 dòng; tên ngắn người làm và trước → sau từ 5/12/2026 (Q5 nới), không chữ ô ghi chú hay lý do | user |
 | `bang_gia` | giá của khách X theo kho, chuyến nào khác bảng giá | `/api/v7/price-table`, `/api/v7/price-table/status` | user |
