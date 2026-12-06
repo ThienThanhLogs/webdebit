@@ -1,6 +1,7 @@
 """Ghim màn (HOI-MAN-01 mục 5): bộ não ghi (công cụ, tham số) cạnh từng kết quả ở cả vòng bot lẫn Hermes web; kênh web ghim màn
 của câu vừa trả lời, liệt kê, bỏ ghim, mở lại thì tra số mới bằng vai trò người mở và không tốn model; tra lại lỗi thì không hiện số
-cũ; tối đa 12 màn; file hỏng thì không ghi đè. Dữ liệu giả, API giả."""
+cũ; tối đa 12 màn; file hỏng thì không ghi đè; màn vừa trả lời vẫn ghim được sau khi API hay bộ não khởi động lại (Deploy hao).
+Dữ liệu giả, API giả."""
 
 import asyncio
 import json
@@ -218,6 +219,37 @@ class WebPinTests(unittest.TestCase):
         self.assertEqual(self.send(type="web_pins", login="nv@example.com")["ghim"], [])
         self.assertEqual(self.send(type="web_pins", login="la@example.com")["loi"], "tat")   # ngoài danh sách hỏi web
 
+    def restart(self):
+        """Bộ não khởi động lại: RAM mất, chỉ còn file trong thư mục của nó."""
+        self.service.pins = ghim.Store(self.cfg.state_dir / ghim.FILE_NAME, lambda: self.now[0])
+
+    def test_the_last_screens_can_still_be_pinned_after_the_brain_restarts(self):
+        asyncio.run(self.service.web.ask(web.Ask(REF, LOGIN, "khách A nợ bao nhiêu")))
+        recent = self.cfg.state_dir / ghim.RECENT_FILE_NAME
+        if os.name == "posix":
+            self.assertEqual(recent.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn("Sổ khách", recent.read_text(encoding="utf-8"))   # cách dựng màn, không giữ kết quả tra
+        self.restart()
+        self.service.web.users["nv@example.com"] = config.User("", "nv@example.com", "user")
+        self.assertEqual(self.pin(login="nv@example.com")["loi"], "khong_con")   # mã câu tra theo login
+        first = self.pin()
+        self.assertTrue(first["ok"])
+        self.assertEqual(self.open(first["id"])["outcome"], "answered")
+        self.restart()
+        self.now[0] += ghim.RECENT_KEEP_SECONDS + 1
+        self.assertEqual(self.pin()["loi"], "khong_con")   # quá một ngày như mã câu ở API
+
+    def test_a_broken_recent_file_starts_empty_and_is_rewritten(self):
+        recent = self.cfg.state_dir / ghim.RECENT_FILE_NAME
+        recent.parent.mkdir(parents=True)
+        for broken in ("rac", '{"v": 1, "gan": {"x": [{"ref": "../x"}]}}', '{"v": 2}'):
+            recent.write_text(broken, encoding="utf-8")
+            self.restart()
+            self.assertEqual(self.service.pins.recent, {})
+        asyncio.run(self.service.web.ask(web.Ask(REF, LOGIN, "khách A nợ bao nhiêu")))
+        self.assertEqual([row["ref"] for row in json.loads(recent.read_text(encoding="utf-8"))["gan"][LOGIN]], [REF])
+        self.assertTrue(self.pin()["ok"])
+
     def test_broken_file_is_reported_and_never_overwritten(self):
         path = self.cfg.state_dir / ghim.FILE_NAME
         path.parent.mkdir(parents=True)
@@ -276,6 +308,10 @@ class PinApiTests(unittest.TestCase):
         self.assertEqual((status, body["id"], len(body["ghim"])), (200, "0a1b2c3d", 1))
         self.assertEqual(self.brain.payloads[-1], {"v": 1, "type": "web_pin", "ref": ma, "login": LOGIN})
         self.assertEqual(self.call("GET", "/api/v7/hoi/ghim")[1]["ghim"][0]["tieu_de"], "Khách A")
+
+        self.hoi = v7_hoi.Hoi(self.hoi.transport)   # API khởi động lại (Deploy hao): mất mã câu trong RAM, bộ não vẫn tự kiểm
+        self.assertEqual(self.call("POST", "/api/v7/hoi/ghim", json.dumps({"ma": ma}).encode())[0], 200)
+        self.assertEqual(self.brain.payloads[-1], {"v": 1, "type": "web_pin", "ref": ma, "login": LOGIN})
 
         opened = self.call("POST", "/api/v7/hoi/ghim/mo", json.dumps({"id": "0a1b2c3d"}).encode())[1]["ma"]
         self.assertEqual(self.answer(opened)["tra_loi"], "Mở lại màn đã ghim.")

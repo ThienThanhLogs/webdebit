@@ -5,8 +5,10 @@ số `dung_man`. Mở màn đã ghim thì bộ não chạy lại các lần gọ
 `tinh` vẫn chỉ nhận số có trong kết quả mới), rồi dựng màn từ kết quả mới. Không gọi model nên không tốn tiền model. Tra lại lỗi hay
 màn không dựng được (sổ đã đổi, `tinh` không còn số cũ) thì nói rõ và nhờ hỏi lại; không bao giờ hiện số cũ.
 
-- Ghim được màn của `MAX_RECENT` câu trả lời gần nhất mỗi login (RAM, mất khi bộ não khởi động lại). API đã kiểm mã câu là của
-  chính login này. Màn đã ghim mở ra cũng ghim được (bấm lần nữa thì là màn đó, không thêm bản thứ hai).
+- Ghim được màn của `MAX_RECENT` câu trả lời gần nhất mỗi login, trong `RECENT_KEEP_SECONDS`. Cách dựng các màn đó giữ ở RAM và
+  `ghim-gan.json` (0600) cùng thư mục, nên Deploy hao khởi động lại bộ não giữa lúc trả lời và lúc bấm Ghim vẫn ghim được; file
+  này chỉ là bộ đệm, thiếu hay hỏng thì bắt đầu rỗng. Mã câu tra theo login (API giải, không lấy từ thân yêu cầu), nên không ghim
+  được câu của login khác. Màn đã ghim mở ra cũng ghim được (bấm lần nữa thì là màn đó, không thêm bản thứ hai).
 - Mỗi login tối đa `MAX_PINS` màn, giữ tới khi tự bỏ ghim; ghim riêng từng login (`owner`).
 - Lưu `ghim.json` (0600) trong thư mục của bộ não, ngoài DB và schema `tien`. File hỏng thì báo lỗi, không ghi đè.
 
@@ -27,7 +29,9 @@ import datetime as dt
 import json
 import re
 import secrets
+import sys
 import threading
+import time
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -41,6 +45,8 @@ VN = ZoneInfo("Asia/Ho_Chi_Minh")
 FILE_NAME = "ghim.json"
 MAX_PINS = 12
 MAX_RECENT = 10              # màn của 10 câu trả lời gần nhất mỗi login còn ghim được
+RECENT_FILE_NAME = "ghim-gan.json"
+RECENT_KEEP_SECONDS = 86_400  # như mã câu ở API (v7_hoi.FLAG_KEEP_SECONDS): khung chat giữ câu trả lời tới khi đóng tab
 MAX_RECIPE_BYTES = 20_000    # tối đa 8 lần tra, mỗi lần vài tham số: dư nhiều
 REF = re.compile(r"^[0-9a-f]{16}$")
 PIN_ID = re.compile(r"^[0-9a-f]{8}$")
@@ -138,32 +144,88 @@ class PinError(Exception):
     """Mã lỗi ngắn trả về API: `khong_con`, `day`, `ghim_hong`."""
 
 
-def _valid_item(item: object) -> bool:
-    if not isinstance(item, dict) or set(item) != {"id", "tieu_de", "loai", "goi", "man", "luc"}:
-        return False
+def _valid_recipe(item: dict) -> bool:
     calls = item["goi"]
-    return (isinstance(item["id"], str) and bool(PIN_ID.fullmatch(item["id"])) and isinstance(item["tieu_de"], str)
-            and isinstance(item["loai"], str) and isinstance(item["man"], dict) and isinstance(item["luc"], str)
+    return (isinstance(item["tieu_de"], str) and isinstance(item["loai"], str) and isinstance(item["man"], dict)
             and isinstance(calls, list) and len(calls) >= 1
             and all(isinstance(c, list) and len(c) == 2 and isinstance(c[0], str) and isinstance(c[1], dict) for c in calls))
 
 
-class Store:
-    """Danh sách ghim trong `ghim.json` và màn gần nhất còn ghim được (RAM). Mọi hàm giữ khóa: kênh web gọi từ nhiều luồng."""
+def _valid_item(item: object) -> bool:
+    """Một màn đã ghim trong `ghim.json`."""
+    if not isinstance(item, dict) or set(item) != {"id", "tieu_de", "loai", "goi", "man", "luc"}:
+        return False
+    return isinstance(item["id"], str) and bool(PIN_ID.fullmatch(item["id"])) and isinstance(item["luc"], str) and _valid_recipe(item)
 
-    def __init__(self, path: Path):
+
+def _valid_recent(item: object) -> bool:
+    """Một màn gần nhất trong `ghim-gan.json`: mã câu, lúc trả lời (giây epoch), cách dựng."""
+    if not isinstance(item, dict) or set(item) != {"ref", "luc", "tieu_de", "loai", "goi", "man"}:
+        return False
+    at = item["luc"]
+    return (isinstance(item["ref"], str) and bool(REF.fullmatch(item["ref"])) and isinstance(at, (int, float))
+            and not isinstance(at, bool) and _valid_recipe(item))
+
+
+def _recipe(row: dict) -> Recipe:
+    return Recipe(row["tieu_de"], row["loai"], tuple((name, args) for name, args in row["goi"]), row["man"])
+
+
+class Store:
+    """Danh sách ghim trong `ghim.json` và màn gần nhất còn ghim được (RAM và `ghim-gan.json`). Mọi hàm giữ khóa: kênh web gọi
+    từ nhiều luồng."""
+
+    def __init__(self, path: Path, clock: Callable[[], float] = time.time):
         self.path = path
-        self.recent: dict[str, OrderedDict[str, Recipe]] = {}
+        self.recent_path = path.with_name(RECENT_FILE_NAME)
+        self.clock = clock
         self.lock = threading.Lock()
+        self.recent: dict[str, OrderedDict[str, tuple[float, Recipe]]] = self._load_recent()
+        self._trim(clock())
+
+    def _load_recent(self) -> dict[str, OrderedDict[str, tuple[float, Recipe]]]:
+        """Màn gần nhất lần chạy trước để lại. Thiếu hay hỏng thì rỗng: chỉ là bộ đệm, khác `ghim.json` (hỏng thì báo lỗi)."""
+        try:
+            data = json.loads(self.recent_path.read_bytes())
+        except (OSError, ValueError):
+            return {}
+        logins = data.get("gan") if isinstance(data, dict) and data.get("v") == 1 else None
+        if not isinstance(logins, dict):
+            return {}
+        recent: dict[str, OrderedDict[str, tuple[float, Recipe]]] = {}
+        for login, rows in logins.items():
+            if isinstance(login, str) and isinstance(rows, list):
+                recent[login] = OrderedDict((row["ref"], (row["luc"], _recipe(row))) for row in rows if _valid_recent(row))
+        return recent
+
+    def _trim(self, now: float) -> None:
+        for login in list(self.recent):
+            held = self.recent[login]
+            for ref in [ref for ref, (at, _recipe_) in held.items() if now - at > RECENT_KEEP_SECONDS]:
+                del held[ref]
+            while len(held) > MAX_RECENT:
+                held.popitem(last=False)
+            if not held:
+                del self.recent[login]
+
+    def _save_recent(self) -> None:
+        data = {"v": 1, "gan": {login: [{"ref": ref, "luc": at, **recipe.plain()} for ref, (at, recipe) in held.items()]
+                                for login, held in self.recent.items()}}
+        try:
+            state.write_atomic(self.recent_path, json.dumps(data, ensure_ascii=False).encode("utf-8"), 0o600)
+        except (OSError, TypeError, ValueError) as exc:   # không ghi được thì màn vẫn ghim được tới lần khởi động lại sau
+            print(f"Ghim: chưa ghi được {RECENT_FILE_NAME} ({type(exc).__name__})", file=sys.stderr, flush=True)
 
     def remember(self, login: str, ref: str, recipe: Recipe | None) -> None:
         if recipe is None:
             return
         with self.lock:
+            now = self.clock()
             held = self.recent.setdefault(login, OrderedDict())
-            held[ref] = recipe
-            while len(held) > MAX_RECENT:
-                held.popitem(last=False)
+            held.pop(ref, None)
+            held[ref] = (now, recipe)
+            self._trim(now)
+            self._save_recent()
 
     def _read(self) -> dict[str, list[dict]]:
         if not self.path.exists():
@@ -189,9 +251,10 @@ class Store:
     def pin(self, login: str, ref: str, now: float) -> str:
         """Ghim màn của câu `ref` → mã ghim. Màn đã có trong danh sách (cùng cách dựng) thì trả mã cũ."""
         with self.lock:
-            recipe = self.recent.get(login, {}).get(ref)
-            if recipe is None:
+            held = self.recent.get(login, {}).get(ref)
+            if held is None or self.clock() - held[0] > RECENT_KEEP_SECONDS:
                 raise PinError("khong_con")
+            recipe = held[1]
             pins = self._read()
             rows = pins.setdefault(owner(login), [])
             plain = recipe.plain()
@@ -219,7 +282,7 @@ class Store:
             rows = self._read().get(owner(login), [])
         for row in rows:
             if row["id"] == pin_id:
-                return Recipe(row["tieu_de"], row["loai"], tuple((name, args) for name, args in row["goi"]), row["man"])
+                return _recipe(row)
         return None
 
 
