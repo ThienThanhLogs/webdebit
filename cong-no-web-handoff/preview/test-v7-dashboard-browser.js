@@ -596,6 +596,10 @@ test('Việc cần làm P2: chọn sổ, xem lại nợ trước → sau, ghi; s
   await withPage({ viewport: { width: 1280, height: 560 }, posted, inbox: () => ({ ...INBOX_EMPTY, books: books() }),
     receiptPost: body => (body.customer_id === 1 ? (written = true, { status: 200, json: { written: 2, remaining: 0, complete: true, version: 5 } })
       : { status: 409, json: { error: 'STALE_LEDGER', message: 'Sổ đã thay đổi. Tải lại rồi thử tiếp.' } }) }, async page => {
+    // CHAP-CHON-01: chi tiết sổ 7 về sau khi khung xem lại đã mở (máy bận làm đỏ ca cũ ở focus nút Ghi): giữ lượt đọc tới khi ca thả.
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    await page.route(url => url.pathname === '/api/v7/ledger', async route => { await held; await route.continue(); });
     await page.locator('[data-tab="don"]').click();
     const group = page.locator('.inbox');
     await group.locator('.work-row').first().waitFor();
@@ -612,6 +616,11 @@ test('Việc cần làm P2: chọn sổ, xem lại nợ trước → sau, ghi; s
     assert.match(text, /có phiếu ngày trong tháng đang khóa \(T9\): vẫn ghi được/);
     assert.match(text, /khách sẽ dư 20 triệu/);
     assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-write')), true);
+    // Chi tiết sổ về muộn vẽ lại hộp việc dưới khung đang mở: khung còn nguyên, focus vẫn ở nút Ghi (không rơi về body).
+    release();
+    await group.locator('[data-detail-retry="7"]').waitFor();
+    assert.match(await review.innerText(), /Xem lại trước khi ghi · 3 phiếu thu ở 2 sổ/);
+    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-write')), true, 'vẽ lại muộn vẫn giữ focus ở nút Ghi');
     await review.locator('[data-write]').click();
     await page.locator('.inbox-result').waitFor();
     assert.match(await page.locator('.inbox-result').innerText(), /Đã ghi 2 phiếu ở 1 sổ, tổng 400 triệu[\s\S]*1 sổ chưa ghi xong/);
