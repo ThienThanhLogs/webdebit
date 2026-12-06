@@ -28,7 +28,10 @@ function makeServer(state) {
       if (route === '/so-khach-v7-live.html') return send(200, 'text/html', pageHtml(`<h1><span data-hoi-dap-khach>${state.khach}</span></h1>`));
       if (route === '/api/v7/hoi' && request.method === 'GET') return out({ bat: state.on });
       if (route === '/api/v7/hoi' && request.method === 'POST') {
-        state.posts.push(JSON.parse(raw));
+        // Mã cuộc (HOI-MAN-01 mục 7) ghi riêng ở `chats`: các kiểm thân câu hỏi giữ nguyên.
+        const { cuoc, ...body } = JSON.parse(raw);
+        state.chats.push(cuoc);
+        state.posts.push(body);
         if (state.postFails > 0) { state.postFails -= 1; return out({ error: 'HOI_QUA_TAI', message: 'Nhiều người đang hỏi. Đợi chút rồi hỏi lại.' }, 503); }
         return out({ ma: `000000000000000${state.posts.length}` });
       }
@@ -50,7 +53,7 @@ function makeServer(state) {
 }
 
 async function withPage(state, fn, viewport = { width: 1265, height: 560 }) {
-  const shared = { calls: [], posts: [], flags: [], khach: 'Khách Thử', on: true, release: true, postFails: 0, flagFails: 0, answer: () => ANSWER, ...state };
+  const shared = { calls: [], posts: [], chats: [], flags: [], khach: 'Khách Thử', on: true, release: true, postFails: 0, flagFails: 0, answer: () => ANSWER, ...state };
   const server = makeServer(shared);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
@@ -204,9 +207,15 @@ test('Hỏi đáp: chuyển trang giữa lúc tra vẫn thấy khung, câu hỏi
   assert.equal(state.posts.length, 1);
   await page.getByRole('button', { name: 'Câu mới' }).click();
   await page.locator('.hoi-dap-mau').waitFor();
-  await until(() => state.posts.length === 2);
-  assert.deepEqual(state.posts.at(-1), { cau_hoi: 'câu mới' });
   assert.equal(await page.locator('.hoi-dap-hoi').count(), 0);
+  // Câu mới không báo máy chủ nữa (HOI-MAN-01 mục 7): câu sau mang mã cuộc mới, bộ não bắt đầu ngữ cảnh mới, cuộc cũ vẫn lưu.
+  await page.fill('#hoi-dap-khung textarea', 'khách tám nợ bao nhiêu');
+  await page.keyboard.press('Enter');
+  await until(() => state.posts.length === 2);
+  assert.deepEqual(state.posts.at(-1), { cau_hoi: 'khách tám nợ bao nhiêu' });
+  assert.match(state.chats[0], /^[0-9a-f]{16}$/);
+  assert.match(state.chats[1], /^[0-9a-f]{16}$/);
+  assert.notEqual(state.chats[1], state.chats[0]);
 }));
 
 test('Hỏi đáp: màn điện thoại thì khung chiếm cả màn; in trang thì không có nút', () => withPage({}, async page => {

@@ -46,12 +46,14 @@
     picks: $('hdt-goi-y'), log: $('hdt-log'), scroller: $('hdt-cuon'), down: $('hdt-xuong'), fresh: $('hdt-moi'), form: $('hdt-go'),
     input: $('hdt-cau'), submit: $('hdt-gui'), panel: $('hdt-man'), panelIcon: $('hdt-man-o'), panelTitle: $('hdt-man-ten'),
     panelSub: $('hdt-man-phu'), panelOpen: $('hdt-man-mo'), panelClose: $('hdt-man-dong'), panelBody: $('hdt-man-than'),
-    panelSource: $('hdt-man-nguon'), panelCsv: $('hdt-man-csv'), hint: $('hdt-meo') };
+    panelSource: $('hdt-man-nguon'), panelCsv: $('hdt-man-csv'), hint: $('hdt-meo'), title: $('hdt-ten') };
   let shown = null;                 // câu trả lời có màn đang mở ở ngăn phải
   let mode = 'cho';                 // 'cho' đang hỏi máy chủ; 'bat' được hỏi; 'tat' không được hỏi; 'loi' không đọc được trạng thái
   let ticker = null;
   let stepView = null;              // vẽ lại danh sách bước của câu đang tra tại chỗ (phien.onStep)
   let lastAnswer = state.items.findLast(item => item.k === 'a') ?? null;   // câu trả lời mới hơn câu này thì hiện dần
+  let lastChat = state.cuoc;        // đổi cuộc (mở cuộc đã lưu, Cuộc mới): câu đã có không hiện dần, không tự mở màn
+  const FLAG_MS = 86_400_000;       // máy chủ chỉ nhận Báo sai trong một ngày sau khi trả lời (v7_hoi.FLAG_KEEP_SECONDS)
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const narrow = () => matchMedia('(max-width: 760px)').matches;
@@ -90,7 +92,9 @@
     const row = el('div', 'hdt-hoi-dong');
     row.append(el('div', 'hdt-hoi', item.text));
     if (item.at) {
-      const time = el('time', 'hdt-gio', chu.gio(item.at));
+      // Câu của hôm khác (cuộc đã lưu): giờ kèm ngày, để biết số trong câu trả lời là số lúc nào.
+      const today = chu.ngaySo(item.at) === chu.ngaySo(Date.now());
+      const time = el('time', 'hdt-gio', today ? chu.gio(item.at) : `${chu.gio(item.at)} · ${chu.ngay(item.at)}`);
       time.dateTime = new Date(item.at).toISOString();
       row.append(time);
     }
@@ -253,7 +257,7 @@
     }
     if (!item.error && !item.thoi && xuat && navigator.clipboard) actions.append(copyButton(item));
     let problemLine = null;
-    if (item.ma && !item.error) {
+    if (item.ma && !item.error && !(Number.isFinite(item.luc) && Date.now() - item.luc > FLAG_MS)) {
       problemLine = el('p', 'hdt-bao-loi');
       problemLine.hidden = true;
       actions.append(flagButton(item, problemLine));
@@ -385,8 +389,20 @@
     clearInterval(ticker);
     stepView = null;
     if (!chatting || !state.items.includes(shown)) closePanel();   // Cuộc mới, hay câu đã ra khỏi lịch sử
+    if (state.cuoc !== lastChat) {   // vừa mở cuộc đã lưu (hay Cuộc mới): câu trả lời cuối đã có từ trước, không phải câu mới về
+      lastChat = state.cuoc;
+      lastAnswer = state.items.findLast(item => item.k === 'a') ?? null;
+    }
     if (chatting) {
       els.log.replaceChildren();
+      const first = state.items.find(item => item.k === 'q' && item.at);
+      // Tên cuộc trên thanh đầu là câu hỏi đầu, như tên ở thanh các cuộc hỏi (hoi-dap-cuoc.js): đổi cuộc thì biết đang ở cuộc nào.
+      const name = state.items.find(item => item.k === 'q')?.text ?? 'Hỏi đáp';
+      els.title.textContent = name;
+      els.title.title = name;
+      if (first && chu.ngaySo(first.at) !== chu.ngaySo(Date.now())) {
+        els.log.append(el('p', 'hdt-cu', `Cuộc hỏi ngày ${chu.ngay(first.at)}. Số trong các câu trả lời là số lúc hỏi; hỏi tiếp thì bot tra lại số mới.`));
+      }
       let fresh = null;
       state.items.forEach((item, index) => {
         const node = item.k === 'q' ? questionNode(item) : answerNode(item, index);

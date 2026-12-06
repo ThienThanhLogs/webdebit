@@ -10,7 +10,8 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Dưới câu trả lời: link mở trang nguồn và nút Báo sai (bấm một lần, đổi thành "Đã báo").
 - Câu trả lời có màn: ngăn phải tự mở, cột chat thu hẹp. Loại màn: bảng (bấm tiêu đề cột để xếp), thẻ số, biểu đồ cột, tuổi nợ chia phần, nợ tăng giảm, màn tổng hợp nhiều khối, màn so sánh hai bên cạnh nhau.
 - Mỗi câu có màn để lại một thẻ trong cột chat: bấm để mở lại màn của câu đó; đóng ngăn bằng nút đóng hoặc Esc.
-- Thôi chờ khi đang tra, Hỏi lại câu vừa thôi; nút "Cuộc mới" xóa cuộc hỏi và về màn chào.
+- Thôi chờ khi đang tra, Hỏi lại câu vừa thôi; nút "Cuộc mới" về màn chào để hỏi chuyện khác, cuộc vừa rồi vẫn lưu ở thanh bên trái.
+- Thanh "Các cuộc hỏi" bên trái (HOI-MAN-01 mục 7): các cuộc đã hỏi của tài khoản này, xếp Hôm nay / Hôm qua / 7 ngày qua / 30 ngày qua / Cũ hơn. Bấm một cuộc thì câu cũ hiện lại (không hiện dần, màn không tự mở), thanh đầu ghi tên cuộc, hỏi tiếp được trong cuộc đó. Cuộc của hôm khác: giờ kèm ngày và dòng nhắc "Số trong các câu trả lời là số lúc hỏi". Thùng rác cuối dòng: hỏi "Xóa cuộc này?" tại dòng, Xóa / Thôi. Nút đầu thanh thu thanh còn dải hẹp (nhớ khi mở lại trang); ngăn màn mở thì thanh tự thu, đóng thì hiện lại.
 - Gõ "/" ở đầu ô: bảng 10 lệnh (câu hỏi sẵn, Cuộc mới, Chép); gõ tiếp để lọc, ↑↓ chọn, Enter/Tab dùng, Esc đóng. Lệnh hỏi sẵn gửi luôn; câu mẫu có "@" thì điền vào ô rồi mở chọn khách.
 - Gõ "@" rồi vài chữ tên (không cần dấu): chọn sổ khách, ô gõ điền "TÊN (sổ N)", không gửi.
 - Dưới câu trả lời có nút Chép (chữ và nguồn); ngăn màn có bảng có nút Tải CSV.
@@ -20,7 +21,8 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Menu trái có mục Hỏi đáp (sau Lịch sử), trên trang này mục sáng. Cũng vào được từ khung hỏi nổi (nút "Hỏi đáp" góc phải dưới các trang khác): nút "Mở trang Hỏi đáp" trên đầu khung, cuộc hỏi đang dở đi theo sang trang; hoặc mở thẳng `/hoi-dap.html`.
 - Câu mới nhất trong khung nổi có màn thì có nút "Xem bảng", dẫn tới trang với màn mở sẵn.
 - Màn ở ngăn phải: tự mở khi câu trả lời có màn (máy tính); trên điện thoại không tự mở, bấm thẻ trong cột chat thì màn phủ cả trang.
-- Chỉ tài khoản được bật hỏi đáp mới gõ được; chưa bật thì trang báo "chưa bật" và khóa ô gõ.
+- Chỉ tài khoản được bật hỏi đáp mới gõ được; chưa bật thì trang báo "chưa bật" và khóa ô gõ, không có thanh các cuộc hỏi.
+- Điện thoại: thanh các cuộc hỏi mở bằng nút (đồng hồ có mũi tên) cạnh nút ☰, thành ngăn kéo từ trái; Esc, bấm nền hay chọn cuộc thì đóng.
 
 ## Ảnh chụp giao diện
 
@@ -56,7 +58,14 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
                {"waitFor": "#hdt-cau[aria-expanded=\"false\"]"}]},
     {"name": "10-phan-nghi", "note": "bấm Đã nghĩ và tra sổ dưới câu trả lời: bước tra và phần nghĩ (số che •••) mở ra",
      "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "khách nào đang nợ nhiều nhất"]}, {"press": "Enter"},
-               {"waitFor": ".hdt-dap:not(.hien)"}, {"click": "button.hdt-da-tra"}, {"waitFor": ".hdt-dap .hdt-nghi-che"}]}
+               {"waitFor": ".hdt-dap:not(.hien)"}, {"click": "button.hdt-da-tra"}, {"waitFor": ".hdt-dap .hdt-nghi-che"}]},
+    {"name": "11-cuoc-cu", "note": "bấm cuộc ở nhóm 7 ngày qua: câu cũ hiện ngay, giờ kèm ngày, dòng nhắc số lúc hỏi, thanh đầu ghi tên cuộc",
+     "steps": [{"waitFor": ".hdt-ls-cuoc >> nth=3"}, {"click": ".hdt-ls-cuoc >> nth=2"}, {"waitFor": ".hdt-cu"}]},
+    {"name": "12-xoa-hoi", "note": "mở cuộc hôm nay rồi bấm thùng rác: dòng hỏi Xóa cuộc này? tại chỗ",
+     "steps": [{"waitFor": ".hdt-ls-cuoc >> nth=3"}, {"click": ".hdt-ls-cuoc >> nth=0"}, {"waitFor": ".hdt-dap >> nth=0"},
+               {"click": ".hdt-ls-dong:has([aria-current]) .hdt-ls-xoa"}, {"waitFor": ".hdt-ls-hoi"}]},
+    {"name": "13-thu-gon", "note": "bấm nút đầu thanh: thanh các cuộc hỏi thu còn dải hẹp",
+     "steps": [{"waitFor": ".hdt-ls-cuoc >> nth=3"}, {"click": "#hdt-ls-thu"}, {"waitFor": ".hdt[data-ls=\"thu\"]"}]}
   ]
 }
 ```
@@ -73,4 +82,5 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Tài khoản chưa bật, lỗi đọc trạng thái, màn sai khuôn bị bỏ, chữ có thẻ HTML hiện nguyên chữ: bản thử không dựng được, có trong test trình duyệt.
 - Link "Mở trang" trong bản thử chỉ hiện câu "Bản thử chỉ có trang này." và không đi đâu.
 - Bảng lệnh và chọn khách chỉ mở khi có sự kiện gõ: `fill` có phát sự kiện `input` nên mở được; bảng mở phía dưới ô gõ ở màn chào (lớp `duoi`), phía trên khi đã có cột chat. Chờ `.hdl-dong` chứ đừng chờ `.hdl-ds`: lúc danh sách khách đang tải bảng chỉ có dòng "Đang tải danh sách khách…".
+- Thanh các cuộc hỏi trong bản thử có sẵn bốn cuộc giả, giờ tính theo lúc mở bản thử (2 giờ trước, hôm qua, 4 và 12 ngày trước), nên ảnh luôn đủ bốn nhóm; câu hỏi trong bản thử lưu vào cuộc theo mã trang gửi. Thu gọn nhớ ở `localStorage`: chụp ảnh khác sau ảnh "13-thu-gon" trong cùng trình duyệt thì thanh vẫn thu. Không mở được cuộc khác khi đang tra, cuộc bị xóa ở tab khác, máy chủ chưa có lịch sử (lỗi, Thử lại), ngăn kéo điện thoại: có trong test trình duyệt.
 - Chép (cần quyền clipboard) và Tải CSV (tải tệp) không có trong kịch bản: có trong test trình duyệt (chép giả clipboard, đọc tệp tải về).

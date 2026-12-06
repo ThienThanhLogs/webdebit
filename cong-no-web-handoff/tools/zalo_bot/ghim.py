@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import config, man, man_truoc, model, protocol, state, tools
+from . import config, cuoc, man, man_truoc, model, protocol, state, tools
 from .protocol import ProtocolError
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -112,6 +112,7 @@ class Open:
     ref: str
     pin_id: str
     steps: bool = False     # API muốn nhận `web_step` (tên từng lần tra lại) trước câu trả lời, như `web.Ask`
+    chat: str | None = None  # mã cuộc trên trang Hỏi đáp (cuoc.py), như `web.Ask`
 
 
 EVENTS = (ListPins, Pin, Unpin, Open)
@@ -126,11 +127,11 @@ def parse(kind: object, data: dict, login: str) -> ListPins | Pin | Unpin | Open
         return Pin(login, _match(REF, data["ref"], "bad_ref"))
     if kind == "web_unpin" and keys == {"v", "type", "login", "id"}:
         return Unpin(login, _match(PIN_ID, data["id"], "bad_id"))
-    if kind == "web_open" and keys in ({"v", "type", "login", "ref", "id"}, {"v", "type", "login", "ref", "id", "buoc"}):
+    if kind == "web_open" and {"v", "type", "login", "ref", "id"} <= keys <= {"v", "type", "login", "ref", "id", "buoc", "cuoc"}:
         steps = data.get("buoc", False)
         if not isinstance(steps, bool):
             raise ProtocolError("bad_steps")
-        return Open(login, _match(REF, data["ref"], "bad_ref"), _match(PIN_ID, data["id"], "bad_id"), steps)
+        return Open(login, _match(REF, data["ref"], "bad_ref"), _match(PIN_ID, data["id"], "bad_id"), steps, cuoc.chat_id_of(data))
     return None
 
 
@@ -364,6 +365,15 @@ async def _open(channel, event: Open, asked_at: float, writer=None) -> bytes:
         service.counters.add("web_ghim_khong_con", asked_at)
         return web.reply(event.ref, "ghim_loi", GONE)
     key = f"web:{user.login}"
+    ctx = web.context_key(user.login, event.chat)   # ngữ cảnh theo cuộc khi trang gửi mã cuộc (cuoc.py)
+    question = f"Mở màn đã ghim: {recipe.tieu_de}"   # đúng dòng trang hiện trong cuộc hỏi (hoi-dap-ghim.js)
+
+    async def done(outcome: str, text: str, link=None, screen=None, steps=()) -> bytes:
+        await cuoc.record(service, user.login, event.chat, cuoc.turn(
+            ref=event.ref, question=question, asked_ms=int(asked_at * 1000), outcome=outcome, text=text, link=link, screen=screen,
+            steps=steps, took_ms=int((service.clock() - asked_at) * 1000), pin=event.pin_id if outcome == "answered" else None))
+        return web.reply(event.ref, outcome, text, [], link, screen)
+
     async with service._locks.setdefault(key, asyncio.Lock()):
         progress = web.StepWriter(event.ref, writer) if event.steps and writer is not None else None
         try:
@@ -381,18 +391,19 @@ async def _open(channel, event: Open, asked_at: float, writer=None) -> bytes:
         if screen is None:
             service.counters.add("web_ghim_mo_loi", now)
             service.write_log({**record, "outcome": "ghim_loi"}, now)
-            return web.reply(event.ref, "ghim_loi", FAILED)
+            return await done("ghim_loi", FAILED)
         text = OPENED.format(gio=dt.datetime.fromtimestamp(now, VN).strftime("%H:%M"))
         # Như một câu đã trả lời: câu sau sửa được màn này (man_truoc), bấm Ghim lại thì nhận ra màn đã ghim.
-        service._history.setdefault(key, []).append((now, f"Mở màn đã ghim «{recipe.tieu_de}»", text))
+        if event.chat is None:   # có mã cuộc thì lượt ghi vào cuộc là ngữ cảnh (cuoc.Store.history)
+            service._history.setdefault(key, []).append((now, f"Mở màn đã ghim «{recipe.tieu_de}»", text))
         if all(item is not None for item in results):
             kept = man_truoc.keep(results, recipe.screen_args, 0, None, now, recipe.calls)
         else:   # có lần tra lỗi: mã t1…tK không đủ để câu sau dựng lại, chỉ giữ tham số màn (câu sau tra lại, như quá 10 phút)
             kept = man_truoc.Previous((), recipe.screen_args, now)
         if kept is not None:
-            service._previous[key] = kept
+            web.keep_previous(service, user.login, ctx, kept)
         service.pins.remember(event.login, event.ref, recipe)
         service.counters.add("web_ghim_mo", now)
         service.write_log({**record, "outcome": "answered", "man": screen.get("loai")}, now)
         link = screen.get("mo") if isinstance(screen.get("mo"), str) else None
-        return web.reply(event.ref, "answered", text, [], link, screen)
+        return await done("answered", text, link, screen, names)

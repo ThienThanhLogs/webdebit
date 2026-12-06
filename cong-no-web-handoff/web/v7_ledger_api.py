@@ -39,6 +39,7 @@ import v7_company_info
 import v7_debit_note_config
 import v7_doixe_xlsx
 import v7_hoi
+import v7_hoi_cuoc
 import v7_hoi_ghim
 import v7_identity
 import v7_inbox
@@ -437,6 +438,8 @@ QUIET_POSTS = {
     v7_hoi_ghim.PATH: v7_hoi_ghim.pin,
     v7_hoi_ghim.UNPIN_PATH: v7_hoi_ghim.unpin,
     v7_hoi_ghim.OPEN_PATH: v7_hoi_ghim.open_pin,
+    # HOI-MAN-01 mục 7: xóa một cuộc hỏi đã lưu; các cuộc ở bộ não, API chỉ chuyển theo login đã giải.
+    v7_hoi_cuoc.DELETE_PATH: v7_hoi_cuoc.delete,
     v7_client_log.PATH: v7_client_log.post,   # GHI-CAU-BAO-01: chỉ in một dòng vào log
 }
 
@@ -522,6 +525,8 @@ GET_HANDLERS = {
     v7_hoi.PATH: _no_query(lambda runner, actor: v7_hoi.HOI.status(actor)),
     v7_hoi.ANSWER_PATH: lambda parts, runner, actor: v7_hoi.HOI.answer(parts.query, actor),
     v7_hoi_ghim.PATH: _no_query(lambda runner, actor: v7_hoi_ghim.listing(actor)),
+    v7_hoi_cuoc.PATH: _no_query(lambda runner, actor: v7_hoi_cuoc.listing(actor)),   # HOI-MAN-01 mục 7: lịch sử cuộc hỏi
+    v7_hoi_cuoc.VIEW_PATH: lambda parts, runner, actor: v7_hoi_cuoc.view(parts.query, actor),
     # Số đệm menu Quản trị: ba nguồn của Việc cần làm, chỉ phần hàm đếm cần.
     "/api/v7/todo-badge": lambda parts, runner, actor: (
         200, v7_todo_badge.handle_get(parts.query, runner, READS, INBOX, actor)),
