@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from zalo_bot import tools, verify, webapi  # noqa: E402
+from zalo_bot import man, tools, verify, webapi  # noqa: E402
 from zalo_bot.config import User  # noqa: E402
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -84,6 +84,10 @@ DATA = {
                                     {"direction": "ung", "amount_vnd": 5000, "status": "OPEN", "target": {"kind": "tai_xe", "id": 3, "label": "Tài xế Tư"},
                                      "day": "2026-11-21"}],
                           "counts": {"MATCHED": 1, "Tên lạ": "x"}},
+    # Ma trận Công nợ theo tháng: tháng → phần nợ phát sinh tháng đó còn chưa thu, chuỗi số như API; tháng 12 chưa tới vẫn có ô 0.
+    "/api/v7/receivables/matrix?year=2026": {"as_of": "2026-11-22", "year": 2026, "customers": [
+        {"customer_id": 7, "name": "KHACH A - SR", "months": {str(m): ("0" if m < 8 or m == 12 else str(m * 10000000)) for m in range(1, 13)},
+         "total_year_vnd": "380000000", "total_all_vnd": "350000000", "oldest_open_month": "2026-08-01"}]},
     "/api/v7/doixe?thang=2026-11-01": {"nguoi": [{"id": 3, "ten": "Tài xế Tư", "vai": "tai_xe", "so_du_vnd": "5000"}],
                                        "xe": [{"id": 5, "bien_so": "99C-11111", "nhom": "dau_keo", "chang": 2, "chua_phi": 0},
                                               {"id": 4, "bien_so": "99C-00000", "nhom": "dau_keo", "chang": 6, "chua_phi": 1}]},
@@ -171,6 +175,30 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(result["du_lieu_luc"], "2026-11-22T15:00+07:00")
         self.assertNotIn("doi_soat", result)
         self.assertFalse(any(url.endswith("/api/v7/inbox") for _, url in self.opener.calls))
+
+    def test_debt_by_month_comes_as_rows_so_a_bar_chart_can_be_built(self):
+        """Câu "vẽ biểu đồ nợ theo tháng" (hỏi thử trên hao 7/12/2026): bảng tháng → số không thành dòng nên `dung_man` báo
+        `khong_co_truong «thang»`. `no_tung_thang` mang cùng số theo dòng, tháng 1 tới tháng hiện tại; tháng chưa tới không có."""
+        result, error = self.run_tool("no_theo_thang", {"khach_id": 7})
+        self.assertFalse(error)
+        self.assertEqual(result["theo_thang_vnd"]["9"], "90000000")
+        rows = result["no_tung_thang"]
+        self.assertEqual([row["thang"] for row in rows], [f"2026-{m:02d}" for m in range(1, 12)])
+        self.assertEqual(rows[8], {"thang": "2026-09", "con_no_vnd": "90000000"})
+        self.assertEqual(rows[0]["con_no_vnd"], "0")
+        self.assertEqual(verify.fill("Nợ của tháng 9 còn {t1.no_tung_thang.8.con_no_vnd}, tính từ {t1.no_tung_thang.8.thang}.",
+                                     [result])[0], "Nợ của tháng 9 còn 90.000.000 đ, tính từ 09/2026.")
+        screen, _ = man.build({"loai": "cot", "tieu_de": "Nợ còn của từng tháng", "nguon": "t1.no_tung_thang",
+                               "cot": [{"truong": "thang", "nhan": "Tháng"}, {"truong": "con_no_vnd", "nhan": "Còn nợ"}]}, [result])
+        self.assertEqual(screen["cot"], [{"nhan": "Tháng", "kieu": "ngay"}, {"nhan": "Còn nợ", "kieu": "tien"}])
+        self.assertEqual(screen["dong"][7:], [["08/2026", 80000000], ["09/2026", 90000000], ["10/2026", 100000000],
+                                              ["11/2026", 110000000]])
+        self.assertTrue(screen["nguon"].startswith("Công nợ theo tháng · dữ liệu lúc"))
+
+    def test_debt_by_month_without_the_customer_in_the_matrix_has_no_rows(self):
+        result, error = self.run_tool("no_theo_thang", {"khach_id": 9})
+        self.assertFalse(error)
+        self.assertIsNone(result["no_tung_thang"])
 
     def test_customer_not_owing_reads_ledger_total(self):
         result, _ = self.run_tool("no_khach", {"khach_id": 9})

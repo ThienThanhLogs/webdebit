@@ -19,9 +19,10 @@ description: Nợ của một khách - còn nợ, quá hạn, mức hạn, trả
 
 Trả lời: nợ → quá hạn → lần trả cuối, ví dụ "{t2.ten} còn nợ **{t2.no_vnd}**, quá hạn **{t2.qua_han_vnd}**; trả lần cuối
 {t2.tra_lan_cuoi}." Nhiều tháng: mỗi tháng một dòng, tháng cũ trước, tối đa 12 dòng; `theo_thang_vnd` là bảng tháng → số
-(tháng 9 là `{t1.theo_thang_vnd.9}`), không phải danh sách dòng, nên không gọi `dung_man` cho nó.
+(tháng 9 là `{t1.theo_thang_vnd.9}`). Số đó là phần nợ phát sinh tháng ấy còn chưa thu, không phải nợ cuối tháng: nói "nợ
+của tháng 9 còn …", không nói "cuối tháng 9 nợ …".
 
-Màn (`dung_man`): ba câu dưới luôn dựng màn, kể cả khi ít dòng; xong mới viết chữ. Chỗ dữ liệu theo mã `ma` mỗi kết quả
+Màn (`dung_man`): các câu dưới luôn dựng màn, kể cả khi ít dòng; xong mới viết chữ. Chỗ dữ liệu theo mã `ma` mỗi kết quả
 trả kèm (t1, t2, …), không theo thứ tự trong ví dụ: `tK` là kết quả `no_khach`, `tS` là `so_khach_thang`, `tB` là `bang_thu`.
 - Tình hình hay tuổi nợ của khách: `nhieu` gồm `the_so` [Còn nợ `tK.no_vnd`; Quá hạn `tK.qua_han_vnd` `muc` xau] và `chong`
   "Tuổi nợ" `tK.theo_han_vnd.0` tới `.4`, nhãn Chưa tới hạn, Đến hạn tháng này, Trễ 1–2 tháng, Trễ 3–6 tháng, Trễ trên 6 tháng.
@@ -37,5 +38,8 @@ trả kèm (t1, t2, …), không theo thứ tự trong ví dụ: `tK` là kết 
   `nhieu` `canh` true, `tieu_de` "So sánh A và B", `khoi` đúng thứ tự [`the_so` tên A: Còn nợ `tA.no_vnd`, Quá hạn
   `tA.qua_han_vnd` `muc` xau; `chong` "Tuổi nợ" `tA.theo_han_vnd.0` tới `.4`; `the_so` tên B; `chong` "Tuổi nợ" của B].
   Chữ nói khách nào nợ nhiều hơn, quá hạn nhiều hơn.
-- Nợ cuối tháng qua nhiều tháng (tối đa 6): mỗi tháng một `so_khach_thang`, tháng cũ trước, rồi `cot` `nguon` là mã các
-  lần tra đó theo thứ tự, cột `thang` (Tháng) và `thang_nay.end_of_month_vnd` (Nợ cuối tháng).
+- Nợ theo tháng, biểu đồ nợ từng tháng: `no_theo_thang` không có `thang` (tN), rồi `cot` `tieu_de` "Nợ còn của từng tháng"
+  `nguon` `tN.no_tung_thang`, cột `thang` (Tháng) và `con_no_vnd` (Còn nợ). Chữ nói tháng nào còn nợ nhiều nhất, tháng cũ
+  nhất còn nợ.
+- Nợ cuối tháng qua nhiều tháng (tối đa 6), chỉ khi hỏi số dư cuối tháng: mỗi tháng một `so_khach_thang`, tháng cũ trước, rồi
+  `cot` `nguon` là mã các lần tra đó theo thứ tự, cột `thang` (Tháng) và `thang_nay.end_of_month_vnd` (Nợ cuối tháng).
