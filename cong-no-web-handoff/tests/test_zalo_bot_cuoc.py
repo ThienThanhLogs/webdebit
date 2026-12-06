@@ -20,8 +20,28 @@ import v7_hoi_cuoc  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 from test_zalo_bot_ghim import CARDS  # noqa: E402
 from test_zalo_bot_model import NOW, Opener  # noqa: E402
-from test_zalo_bot_web import HEADERS, LOGIN, REF, FakeAnswerer, FakeBrain, answered, wire  # noqa: E402
-from zalo_bot import brain, config, core, cuoc, ghim, man, man_truoc, model, tools, web, webapi  # noqa: E402
+from test_zalo_bot_web import (  # noqa: E402
+    HEADERS,
+    LOGIN,
+    REF,
+    FakeAnswerer,
+    FakeBrain,
+    answered,
+    wire,
+)
+from zalo_bot import (  # noqa: E402
+    brain,
+    config,
+    core,
+    cuoc,
+    ghim,
+    man,
+    man_truoc,
+    model,
+    tools,
+    web,
+    webapi,
+)
 from zalo_bot.protocol import ProtocolError  # noqa: E402
 
 CHAT = "00112233aabbccdd"
@@ -335,6 +355,7 @@ class ChatApiTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/api/v7/hoi/cuoc"), (200, {"cuoc": self.chats}))
         self.assertEqual(self.brain.payloads[-1], {"v": 1, "type": "web_chats", "login": LOGIN})
         status, body = self.call("GET", f"/api/v7/hoi/cuoc/xem?id={CHAT}", login="nv@example.com")
+        self.assertEqual(status, 200)
         self.assertEqual(self.brain.payloads[-1], {"v": 1, "type": "web_chat", "id": CHAT, "login": "nv@example.com"})
         turns = body["cuoc"]["luot"]
         self.assertEqual(len(turns), 2)   # màn sai khuôn: bỏ màn, giữ chữ; chữ trống, giờ sai: bỏ lượt

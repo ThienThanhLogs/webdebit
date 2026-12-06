@@ -18,7 +18,6 @@ from urllib.parse import parse_qs
 
 import v7_hoi
 from v7_api_validate import ApiError
-from v7_hoi_man import LINK, clean_man
 
 PATH = "/api/v7/hoi/cuoc"
 VIEW_PATH = "/api/v7/hoi/cuoc/xem"
