@@ -28,6 +28,7 @@ from . import (
     VERSION,
     config,
     core,
+    ghim,
     hermes,
     hermes_tools,
     man_truoc,
@@ -74,6 +75,7 @@ class Service:
         self._pending: dict[str, int] = {}
         self._history: dict[str, list[tuple[float, str, str]]] = {}
         self._previous: dict[str, man_truoc.Previous] = {}   # kênh web: kết quả và màn của câu trả lời gần nhất (sửa màn)
+        self.pins = ghim.Store(cfg.state_dir / ghim.FILE_NAME)   # kênh web: màn đã ghim (HOI-MAN-01 mục 5)
         self.api = WebApi(cfg.api_base)
         self.tool_check: dict | None = None
         self._tool_check_day: str | None = None

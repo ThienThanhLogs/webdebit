@@ -1,7 +1,8 @@
 // Dữ liệu giả cho bản bấm thử trang Hỏi đáp (HOI-MAN-01). Nạp sau ban-thu-shim.js, trước script của trang.
 // Tên khách (KHACH AN, KHACH BAY, KHACH CAU) và mọi số đều bịa. Câu trả lời chọn theo chữ trong câu hỏi:
 //   "so sánh" → màn so sánh hai khách cạnh nhau; "nhiều nhất" → bảng; "quá hạn", "rủi ro", "trễ" → màn tổng hợp;
-//   "tháng" → cột theo tháng; câu khác → chữ không có màn.
+//   "tháng" → cột theo tháng; câu khác → chữ không có màn. Ghim màn (HOI-MAN-01 mục 5): sẵn ba màn đã ghim; ghim, bỏ ghim giữ trong
+//   trang; mở màn đã ghim trả lại màn cùng loại với "số vừa tra lại".
 (() => {
 'use strict';
 const SO = '/so-khach-v7-live.html?customer=7';
@@ -37,6 +38,13 @@ const ANSWERS = [
     tieu_de: 'Thu theo tháng', cot: [{ nhan: 'Tháng', kieu: 'ngay' }, { nhan: 'Đã thu', kieu: 'tien' }] } }],
 ];
 
+const pick = question => (ANSWERS.find(([pattern]) => pattern.test(question)) ?? [null, null])[1];
+const PIN_ASKS = { '0a1b2c3d': 'quá hạn', '1b2c3d4e': 'nhiều nhất', '2c3d4e5f': 'so sánh' };
+let pins = [
+  { id: '0a1b2c3d', tieu_de: 'Rủi ro công nợ', loai: 'nhieu', luc: '2026-12-04T09:00:00+07:00' },
+  { id: '1b2c3d4e', tieu_de: 'Khách nợ nhiều nhất', loai: 'bang', luc: '2026-12-05T08:30:00+07:00' },
+  { id: '2c3d4e5f', tieu_de: 'So sánh KHACH AN và KHACH BAY', loai: 'nhieu', luc: '2026-12-06T07:15:00+07:00' },
+];
 let count = 0;
 const asked = new Map();
 BanThu.on('GET', '/api/v7/hoi', () => ({ bat: true }));
@@ -48,9 +56,36 @@ BanThu.on('POST', '/api/v7/hoi', body => {
 });
 BanThu.on('GET', '/api/v7/hoi/tra-loi', (_, query) => {
   const question = asked.get(query.get('ma')) ?? '';
-  const [, hit] = ANSWERS.find(([pattern]) => pattern.test(question)) ?? [null, {
-    tra_loi: 'Bản thử chỉ trả lời vài câu mẫu: hỏi "so sánh KHACH AN và KHACH BAY", "khách nào nợ nhiều nhất", "bao nhiêu khách quá hạn".' }];
+  if (question.startsWith('ghim:')) {
+    const hit = pick(PIN_ASKS[question.slice(5)] ?? '');
+    return { xong: true, ket_qua: 'answered', tra_loi: 'Mở lại màn đã ghim, số vừa tra lại lúc 15:00.', ghi_chu: [], mo: hit.man.mo, man: hit.man };
+  }
+  const hit = pick(question) ?? {
+    tra_loi: 'Bản thử chỉ trả lời vài câu mẫu: hỏi "so sánh KHACH AN và KHACH BAY", "khách nào nợ nhiều nhất", "bao nhiêu khách quá hạn".' };
   return { xong: true, ket_qua: 'answered', ghi_chu: [`Nguồn: ${NGUON}`], mo: hit.man?.mo ?? SO, ...hit };
+});
+BanThu.on('GET', '/api/v7/hoi/ghim', () => ({ ghim: pins }));
+BanThu.on('POST', '/api/v7/hoi/ghim', body => {
+  const question = asked.get(String(body?.ma ?? '')) ?? '';
+  const known = question.startsWith('ghim:') ? pins.find(pin => pin.id === question.slice(5)) : null;
+  if (known) return { id: known.id, ghim: pins };
+  const man = pick(question)?.man;
+  if (!man) throw BanThu.fail(404, 'HOI_KHONG_CO', 'Câu trả lời này không có màn để ghim.');
+  if (pins.length >= 12) throw BanThu.fail(409, 'GHIM_DAY', 'Đã ghim đủ 12 màn. Bỏ ghim một màn ở màn chào rồi ghim lại.');
+  const id = String(pins.length + 10).padStart(8, '0');
+  pins = [...pins, { id, tieu_de: man.tieu_de, loai: man.loai, luc: '2026-12-06T15:00:00+07:00' }];
+  PIN_ASKS[id] = question;
+  return { id, ghim: pins };
+});
+BanThu.on('POST', '/api/v7/hoi/ghim/bo', body => {
+  pins = pins.filter(pin => pin.id !== body?.id);
+  return { ghim: pins };
+});
+BanThu.on('POST', '/api/v7/hoi/ghim/mo', body => {
+  count += 1;
+  const ma = String(count).padStart(16, '0');
+  asked.set(ma, `ghim:${body?.id}`);
+  return { ma };
 });
 BanThu.on('POST', '/api/v7/hoi/bao-sai', () => ({ da_bao: true }));
 // Danh sách sổ cho chọn khách "@" (hoi-dap-lenh.js): tên bịa như trên, một sổ ngừng để thấy xếp sau.

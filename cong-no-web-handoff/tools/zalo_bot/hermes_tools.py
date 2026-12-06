@@ -50,6 +50,7 @@ class Session:
     calls: int = 0
     man: dict | None = None        # màn của `dung_man` (HOI-MAN-01 mục 4): màn sau thay màn trước
     man_args: dict | None = None   # tham số đã dựng `man`: câu sau sửa màn từ đây (man_truoc)
+    recipe: list[tuple[str, dict]] = field(default_factory=list)   # (công cụ, tham số) của từng kết quả: ghim màn
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -65,9 +66,9 @@ class Sessions:
         self._open: dict[str, Session] = {}
         self._lock = threading.Lock()
 
-    def open(self, ctx: tools.Context, question: str, seed: tuple[dict, ...] | list[dict] = ()) -> str:
+    def open(self, ctx: tools.Context, question: str, seed: tuple[dict, ...] | list[dict] = (), recipe: tuple | list = ()) -> str:
         """Phiên mới cho một câu hỏi, mang login và vai trò trong `ctx`. `seed`: kết quả dùng lại của câu trước (`man_truoc`),
-        giữ mã t1…tK; kết quả mới nối tiếp. Trả mã phiên."""
+        giữ mã t1…tK; kết quả mới nối tiếp. `recipe`: (công cụ, tham số) của các kết quả đó. Trả mã phiên."""
         now = self.clock()
         ticket = secrets.token_hex(8)
         with self._lock:
@@ -75,7 +76,7 @@ class Sessions:
                 del self._open[old]
             while len(self._open) >= MAX_OPEN:
                 del self._open[min(self._open, key=lambda key: self._open[key].expires)]
-            self._open[ticket] = Session(ctx, model.BookGate(question), now + TTL, results=list(seed))
+            self._open[ticket] = Session(ctx, model.BookGate(question), now + TTL, results=list(seed), recipe=list(recipe))
         return ticket
 
     def get(self, ticket: object) -> Session | None:
@@ -108,6 +109,7 @@ class Sessions:
             if error:
                 raise v7_office_mcp.ToolError(json.dumps(result, ensure_ascii=False))
             session.results.append(result)
+            session.recipe.append((name, args))
             session.gate.seen(name, result)
             return {"ma": f"t{len(session.results)}", **result}
 

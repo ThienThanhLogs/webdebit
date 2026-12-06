@@ -1,0 +1,26 @@
+/* Ghim màn trên trang Hỏi đáp (HOI-MAN-01 mục 5): khối "Màn đã ghim" ở màn chào dưới các gợi ý, nút Ghim và dòng lỗi ở đầu ngăn màn.
+   Thẻ dùng ô biểu tượng của thẻ màn (.hdt-the-man-o, hoi-dap-man.css); màu lấy biến --hdt-* của hoi-dap-trang.css. Khối cao tối đa
+   hai hàng thẻ, nhiều màn hơn thì cuộn trong khối, màn chào vẫn lọt 1280×560. Dấu × bỏ ghim luôn hiện (không chỉ khi rê chuột). */
+.hdt-ghim{margin-top:24px}
+.hdt-ghim h2{margin:0 0 8px;color:var(--ink-2);font-size:13px;font-weight:600}
+.hdt-ghim-ds{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;max-height:128px;margin:0;padding:3px;
+  list-style:none;overflow-y:auto;scrollbar-width:thin}
+.hdt-ghim-the{position:relative;display:flex;min-width:0}
+.hdt-ghim-mo{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:54px;padding:8px 44px 8px 8px;border:1px solid var(--hdt-compose);
+  border-radius:calc(var(--radius) * 1.4);background:var(--surface);color:var(--ink);text-align:left}
+.hdt-ghim-mo:hover{background:var(--hdt-hover)}
+.hdt-ghim-chu{min-width:0;display:flex;flex-direction:column}
+.hdt-ghim-chu strong{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdt-ghim-chu span{color:var(--ink-3);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdt-ghim-bo{position:absolute;top:7px;right:4px;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:var(--radius);
+  background:transparent;color:var(--ink-3)}
+.hdt-ghim-bo:hover{background:var(--hdt-hover);color:var(--ink)}
+.hdt-ghim-loi{margin:8px 0 0;color:var(--critical);font-size:14px}
+.hdt-man-loi{flex:none;margin:0;padding:8px 24px;border-bottom:1px solid var(--hdt-compose);color:var(--critical);font-size:14px}
+.hdt-man-ghim[aria-pressed="true"]{color:var(--ink);font-weight:600}
+.hdt-man-ghim[aria-pressed="true"] svg{fill:currentColor}
+@media (max-width:760px){
+  .hdt-man-ghim{justify-content:center;width:40px;padding:0}
+  .hdt-man-ghim-chu{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .hdt-man-chu p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

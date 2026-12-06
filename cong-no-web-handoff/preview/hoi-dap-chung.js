@@ -82,22 +82,25 @@ globalThis.HoiDapChung = (() => {
   }
 
   // `again`: Hỏi lại câu vừa lỗi; câu hỏi đã có trong lịch sử nên không thêm lần nữa (nút Hỏi lại tự bỏ dòng lỗi trước khi gọi).
-  async function send(question, again = false) {
+  // `pin`: mã màn đã ghim (HOI-MAN-01 mục 5): `question` chỉ là dòng hiện trong cuộc hỏi, máy chủ tra lại màn đó; lỗi thì không có
+  // nút Hỏi lại (gửi dòng đó như câu hỏi là sai), câu trả lời mang mã ghim để nút Ghim biết màn này đã ghim.
+  async function send(question, again = false, pin = null) {
     question = String(question ?? '').trim().slice(0, MAX_QUESTION);
     if (!question || state.pending) return;
     if (!again) state.items.push({ k: 'q', text: question, at: Date.now() });
-    const mine = { question, at: Date.now(), ma: null, buoc: [] };
+    const mine = { question: pin ? null : question, at: Date.now(), ma: null, buoc: [], ghim: pin };
     state.pending = mine;
     save();
     changed();
     try {
-      const body = await net.postJson('/api/v7/hoi', { cau_hoi: question }, { what: 'câu hỏi' });
+      const body = pin ? await net.postJson('/api/v7/hoi/ghim/mo', { id: pin }, { what: 'màn đã ghim' })
+        : await net.postJson('/api/v7/hoi', { cau_hoi: question }, { what: 'câu hỏi' });
       if (state.pending !== mine) return;   // đã bấm Thôi chờ trong lúc gửi
       mine.ma = body.ma;
       save();
       poll();
     } catch (error) {
-      if (state.pending === mine) fail(question, net.messageOf(error, 'Chưa gửi được câu hỏi. Bấm Hỏi lại.'));
+      if (state.pending === mine) fail(mine.question, net.messageOf(error, 'Chưa gửi được câu hỏi. Bấm Hỏi lại.'));
     }
   }
 
@@ -107,7 +110,7 @@ globalThis.HoiDapChung = (() => {
     let misses = 0;
     try {
       while (state.pending?.ma) {
-        const { ma, question } = state.pending;
+        const { ma, question, ghim } = state.pending;
         const seen = cleanSteps(state.pending.buoc).length;
         waitAbort = new AbortController();
         try {
@@ -135,7 +138,8 @@ globalThis.HoiDapChung = (() => {
             ma: body.ket_qua === 'answered' ? ma : null,   // chỉ câu đã trả lời mới báo sai được
             tra: Math.max(0, Date.now() - askedAt),   // mili giây từ lúc gửi tới lúc nhận: trang Hỏi đáp ghi "Đã tra · N giây"
             buoc: error ? [] : doneSteps,              // tên công cụ bot đã gọi: trang Hỏi đáp mở lại được danh sách bước
-            man: !error && body.man && typeof body.man === 'object' ? body.man : null });   // màn bot dựng (HOI-MAN-01 mục 4), trang vẽ
+            man: !error && body.man && typeof body.man === 'object' ? body.man : null,   // màn bot dựng (HOI-MAN-01 mục 4), trang vẽ
+            ghim: body.ket_qua === 'answered' && ghim ? ghim : null });   // màn mở từ danh sách ghim
           save();
           changed();
         } catch (error) {

@@ -161,7 +161,7 @@ class HermesAnswerer:
         previous = previous if screens else None
         seed = previous.results if previous is not None else ()
         out.reused = len(seed)
-        ticket = self.sessions.open(ctx, question, seed)
+        ticket = self.sessions.open(ctx, question, seed, previous.recipe if previous is not None else ())
         watch = StepWatch(self.sessions, ticket, progress) if progress is not None else None
         try:
             result = self._run(ticket, question, history, started, out, asker.role, previous)
@@ -181,7 +181,7 @@ class HermesAnswerer:
                 watch.stop()
             held = self.sessions.close(ticket)
             if held is not None:
-                out.tools, out.results = list(held.tools), list(held.results)
+                out.tools, out.results, out.recipe = list(held.tools), list(held.results), list(held.recipe)
 
     def _run(self, ticket: str, question: str, history, started: float, out: model.Answer, role: str,
              previous: man_truoc.Previous | None = None) -> model.Answer:

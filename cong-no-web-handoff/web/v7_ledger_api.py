@@ -39,6 +39,7 @@ import v7_company_info
 import v7_debit_note_config
 import v7_doixe_xlsx
 import v7_hoi
+import v7_hoi_ghim
 import v7_identity
 import v7_inbox
 import v7_insurance_queue
@@ -432,6 +433,10 @@ QUIET_POSTS = {
     # HOI-WEB-01: câu hỏi ô chat chuyển cho bộ não bot; nút "Báo sai" chỉ ghi nhật ký bộ não. HOI tra lúc gọi (test thay HOI).
     v7_hoi.PATH: lambda raw, actor: v7_hoi.HOI.post(raw, actor),  # noqa: PLW0108
     v7_hoi.FLAG_PATH: lambda raw, actor: v7_hoi.HOI.flag(raw, actor),  # noqa: PLW0108
+    # HOI-MAN-01 mục 5: ghim màn; danh sách ghim ở bộ não, API chỉ chuyển và kiểm mã câu là của login này.
+    v7_hoi_ghim.PATH: v7_hoi_ghim.pin,
+    v7_hoi_ghim.UNPIN_PATH: v7_hoi_ghim.unpin,
+    v7_hoi_ghim.OPEN_PATH: v7_hoi_ghim.open_pin,
     v7_client_log.PATH: v7_client_log.post,   # GHI-CAU-BAO-01: chỉ in một dòng vào log
 }
 
@@ -516,6 +521,7 @@ GET_HANDLERS = {
     # HOI-WEB-01: login này có được hỏi không (bộ não quyết theo danh sách hỏi của nó); không có bộ não thì không có nút.
     v7_hoi.PATH: _no_query(lambda runner, actor: v7_hoi.HOI.status(actor)),
     v7_hoi.ANSWER_PATH: lambda parts, runner, actor: v7_hoi.HOI.answer(parts.query, actor),
+    v7_hoi_ghim.PATH: _no_query(lambda runner, actor: v7_hoi_ghim.listing(actor)),
     # Số đệm menu Quản trị: ba nguồn của Việc cần làm, chỉ phần hàm đếm cần.
     "/api/v7/todo-badge": lambda parts, runner, actor: (
         200, v7_todo_badge.handle_get(parts.query, runner, READS, INBOX, actor)),

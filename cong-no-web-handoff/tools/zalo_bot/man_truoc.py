@@ -35,6 +35,7 @@ class Previous:
     results: tuple[dict, ...]
     screen_args: dict | None
     at: float                # lúc tra kết quả cũ nhất (giờ máy)
+    recipe: tuple = ()       # (công cụ, tham số) của từng kết quả, cùng thứ tự: màn dựng lại từ đây vẫn ghim được
 
 
 def usable(previous: Previous | None, now: float) -> Previous | None:
@@ -46,7 +47,8 @@ def usable(previous: Previous | None, now: float) -> Previous | None:
     return Previous((), previous.screen_args, previous.at) if previous.screen_args else None
 
 
-def keep(results: list[dict], screen_args: dict | None, reused: int, previous: Previous | None, now: float) -> Previous | None:
+def keep(results: list[dict], screen_args: dict | None, reused: int, previous: Previous | None, now: float,
+         recipe: list | tuple = ()) -> Previous | None:
     """Sau một câu `answered`: giữ gì cho câu sau. Câu có dùng lại kết quả cũ thì giữ hạn của kết quả cũ. Không tra gì thì None."""
     if not results:
         return None
@@ -54,7 +56,7 @@ def keep(results: list[dict], screen_args: dict | None, reused: int, previous: P
     kept = tuple(results)
     if len(kept) > MAX_RESULTS or len(json.dumps(kept, ensure_ascii=False, default=str).encode("utf-8")) > MAX_KEEP_BYTES:
         return Previous((), screen_args, at) if screen_args else None
-    return Previous(kept, screen_args, at)
+    return Previous(kept, screen_args, at, tuple(recipe))
 
 
 def _row_keys(rows: list[dict]) -> list[str]:
