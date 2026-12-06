@@ -5,6 +5,7 @@ const test = require('node:test');
 globalThis.CongNoFormat = require('./cong-no-format.js');
 const lenh = require('./hoi-dap-lenh.js');
 const xuat = require('./hoi-dap-xuat.js');
+const goiLai = require('./hoi-dap-goi-lai.js');
 
 const ROWS = [
   { id: 7, name: 'KHACH BAY', commodity: 'durian', status: 'active' },
@@ -22,6 +23,26 @@ test('Chọn khách @: lọc không dấu theo tên, tên hiển thị, tên kh�
   assert.deepEqual(lenh.matchCustomers(ROWS, 'khong co').length, 0);
   assert.equal(lenh.matchCustomers(ROWS, '').length, 4, 'chưa gõ gì: mọi sổ hợp lệ, tối đa 8');
   assert.equal(lenh.matchCustomers(Array.from({ length: 20 }, (_, i) => ({ id: i + 1, name: `KHACH ${i}` })), 'khach').length, 8);
+});
+
+test('Gọi lại câu đã hỏi: ghi bỏ khoảng trắng, bỏ câu trống và câu trùng câu liền trước, giữ 50 câu mới nhất', () => {
+  assert.deepEqual(goiLai.them([], '  Câu một  '), ['Câu một']);
+  assert.deepEqual(goiLai.them(['Câu một'], 'Câu một'), ['Câu một']);
+  assert.deepEqual(goiLai.them(['Câu một', 'Câu hai'], 'Câu một'), ['Câu một', 'Câu hai', 'Câu một']);
+  assert.deepEqual(goiLai.them(['Câu một', 5, ''], '   '), ['Câu một']);
+  const many = Array.from({ length: 60 }, (_, i) => `Câu ${i}`);
+  assert.deepEqual(goiLai.them(many, 'Câu mới').slice(-2), ['Câu 59', 'Câu mới']);
+  assert.equal(goiLai.them(many, 'Câu mới').length, 50);
+});
+
+test('Gọi lại câu đã hỏi: ↑ từ ô trống ra câu mới nhất, lùi tới câu đầu thì đứng; ↓ tới câu mới hơn, quá câu mới nhất về ô trống', () => {
+  assert.equal(goiLai.buoc(3, null, -1), 2);
+  assert.equal(goiLai.buoc(3, 2, -1), 1);
+  assert.equal(goiLai.buoc(3, 0, -1), 0);
+  assert.equal(goiLai.buoc(3, 1, 1), 2);
+  assert.equal(goiLai.buoc(3, 2, 1), null);
+  assert.equal(goiLai.buoc(3, null, 1), null);
+  assert.equal(goiLai.buoc(0, null, -1), null);
 });
 
 test('Lệnh /: lọc theo mã lệnh hay lời lệnh; câu hỏi sẵn không có chỗ khách thì gửi luôn', () => {

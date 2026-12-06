@@ -255,6 +255,46 @@ test('Trang Hỏi đáp: Thôi chờ ngừng tra, Hỏi lại gửi đúng câu;
   await until(() => state.posts.at(-1).cau_hoi === 'câu mới');
 }));
 
+test('Trang Hỏi đáp: ô trống bấm ↑ gọi lại câu đã hỏi, ↓ về ô trống; sửa chữ thì ↑ ↓ như thường; Cuộc mới vẫn gọi lại được; Esc khi đang tra là Thôi chờ', () => withPage({}, async (page, state) => {
+  await ready(page);
+  const input = page.locator('#hdt-cau');
+  const value = () => page.inputValue('#hdt-cau');
+  for (const [n, question] of [[1, 'Câu một'], [2, 'Câu hai']]) {
+    await input.fill(question);
+    await input.press('Enter');
+    await page.waitForFunction(count => document.querySelectorAll('.hdt-dap').length === count
+      && !document.getElementById('hdt-cau').disabled, n);
+  }
+  await input.press('ArrowUp');
+  assert.equal(await value(), 'Câu hai');
+  assert.equal(await page.locator('#hdt-gui').isDisabled(), false);   // nút Gửi sáng theo chữ gọi lại
+  await input.press('ArrowUp');
+  assert.equal(await value(), 'Câu một');
+  await input.press('ArrowUp');
+  assert.equal(await value(), 'Câu một');   // câu đầu: đứng yên
+  await input.press('ArrowDown');
+  assert.equal(await value(), 'Câu hai');
+  await input.press('ArrowDown');
+  assert.equal(await value(), '');
+  await input.press('ArrowUp');
+  await page.keyboard.type(' nữa');
+  await input.press('ArrowUp');
+  assert.equal(await value(), 'Câu hai nữa');   // đã sửa chữ: ↑ không thay câu đang gõ
+  await input.fill('');
+  await page.click('#hdt-moi');
+  await page.waitForSelector('#hdt-home:not([hidden])');
+  await input.press('ArrowUp');
+  assert.equal(await value(), 'Câu hai');   // Cuộc mới không xóa câu đã hỏi
+  state.release = false;
+  await input.fill('Câu ba');
+  await input.press('Enter');
+  await page.waitForSelector('.hdt-cho');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.hdt-dap.thoi');
+  assert.equal(await page.locator('.hdt-cho').count(), 0);   // hết khối chờ
+  assert.deepEqual(state.posts.map(post => post.cau_hoi), ['Câu một', 'Câu hai', 'câu mới', 'Câu ba']);
+}));
+
 test('Trang Hỏi đáp: hỏi ở khung nổi rồi bấm mở trang Hỏi đáp thì cuộc hỏi vẫn tiếp, câu trả lời về trên trang', () => withPage({ release: false }, async (page, state) => {
   await page.waitForSelector('.hoi-dap-nut');
   await page.click('.hoi-dap-nut');
@@ -479,7 +519,7 @@ test('Trang Hỏi đáp: điện thoại thì màn không tự mở; bấm thẻ
 
 test('Trang Hỏi đáp: gõ / ra bảng lệnh, lọc, Enter gửi câu sẵn; /no điền câu mẫu rồi mở chọn khách, chọn thì điền tên và mã sổ; Esc đóng', () => withPage({}, async (page, state) => {
   await ready(page);
-  assert.equal(await page.locator('#hdt-meo').textContent(), '/ lệnh · @ chọn khách');
+  assert.equal(await page.locator('#hdt-meo').textContent(), '/ lệnh · @ khách · ↑ câu cũ');
   await page.locator('#hdt-cau').pressSequentially('/');
   await page.waitForSelector('.hdl-ds:not([hidden]) .hdl-dong');
   assert.equal(await page.locator('.hdl-dong').count(), 10);
