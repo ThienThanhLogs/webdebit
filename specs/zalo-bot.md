@@ -179,6 +179,7 @@ Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md):
 | --- | --- | --- | --- |
 | `tim_khach` | khách X là sổ nào, mặt hàng gì | `/api/v7/customers` | user |
 | `tong_quan` | tổng nợ, nợ theo hạn trả, nợ theo mặt hàng, khách cần đòi, thu tháng này | `/api/v7/dashboard`, `/api/v7/dashboard/debt`; nợ theo mặt hàng là bản Python của khối Tổng quan (`tools/zalo_bot/mat_hang.py`, từ 4/12/2026) | user |
+| `danh_sach_khach` | mọi khách đang nợ, không chỉ 10 khách đầu: lọc quá hạn, trễ từ 3 tháng, cần chú ý, khách mới, mặt hàng; xếp theo nợ, quá hạn, lâu chưa trả, nợ cũ; tối đa 40 dòng, tổng nợ và tổng quá hạn của mọi khách khớp. Thêm 6/12/2026 (mục tiêu bot hỏi đáp toàn diện) | `/api/v7/dashboard/debt` (danh sách khách của Tổng quan), khóa gửi model chọn tay | user |
 | `no_khach` | khách X còn nợ bao nhiêu, quá hạn chưa, trả lần cuối khi nào | dòng khách trong `/api/v7/dashboard/debt`; khách hết nợ thì tổng của `/api/v7/ledger` | user |
 | `no_theo_thang` | nợ từng tháng, tháng nào còn mở | `/api/v7/receivables/matrix`, `/api/v7/receivables/detail` | user |
 | `so_khach_thang` | tháng N của khách X có chuyến, phiếu, điều chỉnh nào | `/api/v7/ledger`, rút gọn theo tháng | user |
