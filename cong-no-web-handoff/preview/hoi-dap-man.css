@@ -2,7 +2,6 @@
    400px như bản thử người dùng chốt ("Chốt chat sáng"); màn hẹp thì ngăn phủ cả trang. Màu lấy từ biến --hdt-* của
    hoi-dap-trang.css (ngăn nằm trong .hdt) và token của web: ô biểu tượng, nút Mở trang, thẻ đang mở dùng màu nhấn như khung nổi;
    bảng, cột, thẻ số vẽ ở hoi-dap-man.js. */
-.hdt[data-man="mo"]{flex-direction:row}
 .hdt[data-man="mo"] .hdt-chat{flex:0 0 400px;min-width:0;border-right:1px solid var(--hdt-compose)}
 .hdt-man{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--surface)}
 .hdt-man-dau{flex:none;display:flex;align-items:center;gap:10px;height:56px;padding:0 10px 0 20px;border-bottom:1px solid var(--hdt-compose)}
@@ -127,7 +126,6 @@ th[aria-sort="ascending"] .hdm-xep::after{content:'↑'}
 
 @media (prefers-reduced-motion:reduce){.hdt-the-man{transition:none}}
 @media (max-width:760px){
-  .hdt[data-man="mo"]{flex-direction:column}
   .hdt[data-man="mo"] .hdt-chat{flex:1;border-right:0}
   .hdt-man{position:fixed;inset:0;z-index:50}
   .hdt-man-dau{padding-left:14px}

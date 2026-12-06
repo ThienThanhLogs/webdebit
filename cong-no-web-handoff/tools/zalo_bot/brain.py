@@ -28,6 +28,7 @@ from . import (
     VERSION,
     config,
     core,
+    cuoc,
     ghim,
     hermes,
     hermes_tools,
@@ -76,6 +77,7 @@ class Service:
         self._history: dict[str, list[tuple[float, str, str]]] = {}
         self._previous: dict[str, man_truoc.Previous] = {}   # kênh web: kết quả và màn của câu trả lời gần nhất (sửa màn)
         self.pins = ghim.Store(cfg.state_dir / ghim.FILE_NAME, clock)   # kênh web: màn đã ghim (HOI-MAN-01 mục 5)
+        self.chats = cuoc.Store(cfg.state_dir / cuoc.DIR_NAME)   # kênh web: lịch sử cuộc hỏi (HOI-MAN-01 mục 7)
         self.api = WebApi(cfg.api_base)
         self.tool_check: dict | None = None
         self._tool_check_day: str | None = None
