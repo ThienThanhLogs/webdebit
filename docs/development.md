@@ -336,66 +336,36 @@ Bảng dưới đây có hai loại luật, và cột "Nguồn" phân biệt ch�
 | `ARCH-02` | Tầng web (`web/*.py`) không import ngược vào `tools/` hay `pilot/`: kiểm câu import, `importlib.import_module` và vá `sys.path`. Chiều ngược lại được phép — phụ thuộc chạy một chiều | như trên |
 | `ARCH-03` | Tính tiền chỉ ở model: chặn `+ - *` và `+= -= *=` trên tên tiền (`*_vnd`/`*Vnd`), hằng BigInt và `BigInt(...)` trong file `*-ui.js`; so sánh và định dạng được phép. Chỉ tầng JS — xem giới hạn ngay dưới | như trên |
 
-Ghi chú 28/11/2026: harness `test_pg_ledger_schema.py` cùng job CI `postgres-ledger` đã gỡ (schema sổ cũ trước V7
-không còn chạy); hai đoạn dưới giữ làm hồ sơ lần kiểm 19/10/2026, lệnh chạy trong đó không còn dùng được. Bản cuối
-của harness: [`test_pg_ledger_schema.py` @ `d33abc1`](https://github.com/ThienThanhLogs/webdebit/blob/d33abc143b0e6423cc1b2172c4577c684505eb5c/cong-no-web-handoff/tools/test_pg_ledger_schema.py).
-Luật tĩnh `FUTURE-01` trong `lint:biz` không đổi.
-
 **Mức bằng chứng của `FUTURE-01`** — luật này có *hai* lớp kiểm, và chúng chứng minh hai việc khác
 nhau. `lint:biz` là check **tĩnh**: nó chỉ xác nhận guard *có mặt* trong văn bản SQL, không chứng
-minh guard chạy đúng trên PostgreSQL. Lớp hành vi nằm ở harness DDL
-`cong-no-web-handoff/tools/test_pg_ledger_schema.py`, nhóm case `posting_date`:
-`future_posting_date_rejected_on_submit`, `future_posting_date_rejected_on_approve` và
-`future_posting_date_rejected_on_reversal` dựng một container PostgreSQL 18.6 dùng một lần, nạp đúng
-file schema trong repo, rồi gọi thật `ledger.submit_entry`, `ledger.approve_entry` và
-`ledger.request_reversal` với `posting_date` = ngày mai. Ngày mai được tính độc lập với
-`ledger.business_today()` và truyền vào dưới dạng literal, nên guard không được lấy đồng hồ của chính
-nó làm bằng chứng. Case duyệt chèn sẵn một hàng `pending` bằng quyền owner để mô phỏng đề xuất đã lọt
-qua `submit_entry` của bản cũ; case đảo dùng `posting_id` thật của một đề xuất đã duyệt trong fixture.
-Case thứ tư, `today_posting_date_accepted`, giữ chiều ngược lại: `posting_date` = **hôm nay** phải
-được nhận — một guard chặn oan ca thường thì cũng là guard sai.
+minh guard chạy đúng trên PostgreSQL. Lớp hành vi của sổ V7 nằm ở harness PostgreSQL: ca `7.21` của
+`cong-no-web-handoff/tools/test_pg_v7_backend.py` ghi phiếu thu ngày hôm nay (phải nhận) và ngày mai (phải từ
+chối, phiên bản sổ không đổi). Harness cần Docker và không nằm trong `npm run check`: ở máy gọi tay theo
+[bảng phạm vi](#khi-nào-chạy-harness-postgresql-ở-máy), CI chạy ở job PostgreSQL riêng
+([CI trên runner GitHub](#ci-trên-runner-github)).
 
-Hai điều kiện phải nhớ: harness **cần Docker** và **không nằm trong `npm run check`** — nó dựng
-container nên không chạy được ở mọi máy và mọi CI step; ở máy phải gọi tay, còn CI chạy chúng ở các job
-PostgreSQL riêng (xem [CI trên runner GitHub](#ci-trên-runner-github)):
-
-    py -3.13 cong-no-web-handoff/tools/test_pg_ledger_schema.py --report <đường-dẫn>.json
-
-ĐÃ KIỂM CHỨNG 19/10/2026 trên PostgreSQL 18.6 (image pin theo digest, container dùng một lần, không
-chạm DB thật): cả 13 case xanh với guard tại chỗ. Và để case không xanh rỗng, mỗi guard được bỏ hoặc
-làm sai **riêng một lần** rồi chạy lại — bỏ guard ở `submit_entry` thì case nhập FAIL (`exit 0`,
-`new_proposals 1`: đề xuất ngày mai được nhận), bỏ guard ở `approve_entry` thì case duyệt FAIL
-(`status posted`, `postings 1`: tiền đã ghi với ngày tương lai), bỏ guard ở `request_reversal` thì
-case đảo FAIL (`exit 0`, `new_proposals 1`: đề xuất đảo ghi ngày mai được nhận), và đổi guard nhập
-thành `>=` thì `today_posting_date_accepted` FAIL (`exit 1`: ngày hôm nay bị chặn oan). Bỏ từng cái
-một là cố ý: `record()` raise ngay ở case fail đầu tiên, nên bỏ nhiều guard cùng lúc chỉ chứng minh
-được case sớm nhất. Sau mỗi lần, schema trả về nguyên trạng, đối chiếu bằng sha256 của nội dung đã
-chuẩn hóa LF (`4f434767…c048718a`).
+Lần kiểm đột biến 19/10/2026 (bỏ từng guard một rồi chạy lại) làm trên harness sổ cũ `test_pg_ledger_schema.py`;
+harness đó cùng schema sổ trước V7 đã gỡ 28/11/2026. Hồ sơ lần kiểm:
+[bản tài liệu trước khi rút gọn](https://github.com/ThienThanhLogs/webdebit/blob/13a1542df0600f97a06d730977b483ab24a94967/docs/development.md#luật-nghiệp-vụ-máy-đã-kiểm).
 
 **Mức bằng chứng của `ARCH-*`** — ba luật này là check **tĩnh** trên văn bản mã, và mỗi luật có cả
 case âm (nạp đoạn mã vi phạm, đòi linter bắt được) lẫn case dương trong
-`scripts/test-business-rules.js`. Ngoài fixture, ba luật còn được kiểm đột biến trên **file thật**
-ngày 19/10/2026: chèn một dòng `psql` vào `web/ledger_app.py`, một `from tools.pg_m1_report import`
-vào cùng file, và một phép trừ tiền vào `so-cong-no-v5-ui.js` (file V5, không có trên nhánh này; tương đương V7 là `so-khach-v7-ui.js`) — cả ba đều bị bắt đúng một lần, và
-ba luật đều sạch trên bản chưa sửa.
+`scripts/test-business-rules.js`.
 
 Giới hạn đã biết, ghi ngay cạnh từng luật trong `business-rules.js`:
 
 - `ARCH-02` không bắt được import động dựng tên module từ biến.
 - `ARCH-03` nhận tiền qua tên (`*_vnd`/`*Vnd`), hằng BigInt và `BigInt(...)`; ô tiền đặt tên khác
-  (`price`, `otherFee` ở workbench) nằm ngoài lưới. Tên **hàm** kết thúc bằng `Vnd` được lọc ra có
+  nằm ngoài lưới. Tên **hàm** kết thúc bằng `Vnd` được lọc ra có
   chủ ý: `'…' + fmtVnd(x)` là nối chuỗi quanh bộ định dạng, không phải cộng tiền — không lọc thì
   luật bắt nhầm đúng cái việc nó muốn khuyến khích.
 - Cả ba nằm ngoài script nhúng thẳng trong `.html`, vì `collect()` chỉ đọc .sql/.py/.js.
 
-**`ARCH-03` chỉ phủ tầng JS, và đây là ranh giới thật chứ không phải phạm vi cho tiện.** Tầng JS có
-cặp `X-model.js` + `X-ui.js` nạp đúng thứ tự đó trong .html, số học tiền nằm trọn ở model — kể cả
-chỗ tính lệch giữa số dán và số model cũng gọi `model.allocateReceipt` thay vì tự trừ. Tầng Python
-thì **chưa** tách như vậy: `web/ledger_app.py` cộng trừ tiền ngay trong đường render
-(`carried + charge_total - payment_total`, và `sum(Decimal(...))` cho phí). Viết một luật rộng rồi
-miễn trừ `ledger_app.py` sẽ biến chính chỗ đang sai thành chỗ được luật bảo kê, nên luật khoanh vào
-`*-ui.js`. **CÒN MỞ:** có tách model/UI cho tầng Python hay không cần quyết định của người dùng;
-nếu tách thì mở rộng `UI_FILE` của `ARCH-03`.
+**`ARCH-03` chỉ phủ tầng JS.** Tầng JS có cặp `X-model.js` + `X-ui.js` nạp đúng thứ tự đó trong .html, số học
+tiền nằm ở model. Tầng Python không có cặp tương ứng, nên luật khoanh vào `*-ui.js` (`UI_FILE` trong
+`business-rules.js`). **CÒN MỞ:** có tách model/UI cho tầng Python hay không cần quyết định của người dùng;
+nếu tách thì mở rộng `UI_FILE` của `ARCH-03`. Lý do lúc đặt luật (19/10/2026) là viewer M1 cộng trừ tiền ngay
+trong đường render; file đó đã xóa 18/11/2026, tầng Python của V7 chưa đo lại.
 
 Phần **CÒN MỞ không được code hóa**, và đây là giới hạn của bảng trên, không phải sơ suất:
 
@@ -406,44 +376,16 @@ Phần **CÒN MỞ không được code hóa**, và đây là giới hạn của
   tên cột qua linter là tự đặt chính sách người dùng chưa duyệt.
 - Cấm import cross-layer *nói chung*. Ba ranh giới đo được đã code hóa thành `ARCH-01`/`ARCH-02`/
   `ARCH-03` (19/10/2026); một đồ hình tầng đầy đủ cho cả repo thì vẫn CÒN MỞ — xem mục dưới.
-- `json.loads` không có `parse_float=Decimal` ở đường đọc tiền (đo 19/10/2026 ở `web/ledger_db.py`,
-  `tools/pg_m1_verify.py` và `web/db.py`; cả ba đã xóa, ngày 18/11 và 28/11/2026; đường đọc V7 `web/v7_psql.py`
-  cũng vậy, chưa đo riêng). Hiện vô hại vì `numeric(20,0)` ra JSON
-  không có dấu thập phân. Chưa bật thành luật vì lúc ghi (19/10/2026) sẽ đỏ trên các file đang có
-  thay đổi chưa commit của người khác.
+- `json.loads` không có `parse_float=Decimal` ở đường đọc tiền của V7 (`web/v7_psql.py`). Hiện vô hại vì
+  `numeric(20,0)` ra JSON không có dấu thập phân. Chưa bật thành luật.
 
 ### Ranh giới tầng — ba luật ĐÃ TRIỂN KHAI, đồ hình đầy đủ CÒN MỞ
 
-Ghi chú 18/11/2026: các file đời M1 nhắc trong mục này và hai mục "Mức bằng chứng" ở trên
-(`web/app.py`, `web/db.py`, `web/ledger_app.py`, `pilot/reconcile.py`, `customer-ledger-workbench*`)
-đã xóa khỏi repo; đoạn dưới giữ làm hồ sơ của lần kiểm 19/10/2026. Ngày 28/11/2026 gỡ nốt `web/ledger_db.py`,
-`tools/pg_m1_report.py`, `tools/pg_m1_verify.py` và harness `tools/test_pg_ledger_schema.py`.
-
-**Cập nhật 19/10/2026:** ba ranh giới nêu ở cuối mục này đã code hóa thành `ARCH-01`/`ARCH-02`/
-`ARCH-03` trong `scripts/business-rules.js`, chạy trong bước `lint:biz` của `npm run check`. Phần
-còn lại dưới đây giữ nguyên làm hồ sơ vì sao luật chỉ dừng ở ba ranh giới đó. Một chỗ đã đo lại và
-**sai**: mục 3 bên dưới chép rằng số học tiền không nằm ở `app.py`; thực tế `web/ledger_app.py`
-cộng trừ tiền trong đường render, nên `ARCH-03` chỉ phủ `*-ui.js` — xem phần giới hạn ở trên.
-
-Luật "cấm import cross-layer" *nói chung* vẫn chưa code hóa được vì repo **chưa có tầng theo nghĩa
-import**. Hiện
-trạng đo được: các module Python là file phẳng nạp qua `sys.path`, không phải package; toàn repo chỉ
-có bốn cạnh import nội bộ — `web/app.py → db`, `web/ledger_app.py → ledger_db` (cùng thư mục), và
-test nạp `app`/`db`/`ledger_app`/`pilot.reconcile`. `tools/` và `pilot/` không import gì nội bộ. Phía
-JS, `preview/` nạp nhau bằng thẻ `<script>` qua biến toàn cục, khai ở `eslint.config.js`, nên không
-có cạnh import để chặn. Đặt một đồ hình tầng lên mã này là tự phát minh ranh giới, nên dừng ở đây.
-
-Ba ranh giới *đã có thật* trong mã, và nay đã thành luật (ghi nguyên văn bản đề xuất để đối chiếu
-với luật đã triển khai):
-
-1. **Chỉ module DB được nói chuyện với PostgreSQL.** `psql`/`subprocess` cho DB chỉ xuất hiện trong
-   `web/db.py` và `web/ledger_db.py`; `web/app.py` và `web/ledger_app.py` hiện có **0** câu SQL. Kiểm:
-   chặn `subprocess`/`psql`/SQL trong tầng trình bày. Rủi ro báo nhầm thấp nhất.
-2. **Tầng trình bày không import tầng DDL/harness.** `web/` và `preview/` không được import
-   `tools/`. Hiện đúng, và nếu vi phạm thì là lỗi thật (nạp harness Docker vào đường chạy app).
-3. **Tính tiền chỉ ở model.** Số học tiền nằm ở `preview/*-model.js` và `pilot/reconcile.py`, không
-   ở file `*-ui.js` hay `app.py`. Đây là ranh giới yếu nhất: các file `so-khach-v7-*-ui.js` hiện đã có định
-   dạng tiền, nên cần người dùng chốt "tính" khác "định dạng" ở đâu trước khi bật.
+Ba ranh giới đo được ngày 19/10/2026 đã thành luật `ARCH-01`/`ARCH-02`/`ARCH-03` trong `scripts/business-rules.js`
+(bảng ở mục trên), chạy trong bước `lint:biz` của `npm run check`. Luật "cấm import cross-layer" *nói chung* vẫn
+CÒN MỞ: lần đo đó kết luận repo chưa có tầng theo nghĩa import, nên đặt một đồ hình tầng lên mã là tự phát minh
+ranh giới. Lần đo viết trên các file đời M1 đã xóa (18/11 và 28/11/2026) và chưa làm lại trên mã V7; hồ sơ của nó:
+[bản tài liệu trước khi rút gọn](https://github.com/ThienThanhLogs/webdebit/blob/13a1542df0600f97a06d730977b483ab24a94967/docs/development.md#ranh-giới-tầng--ba-luật-đã-triển-khai-đồ-hình-đầy-đủ-còn-mở).
 
 ### Bố cục API V7 (`web/`, từ 31/10/2026)
 
