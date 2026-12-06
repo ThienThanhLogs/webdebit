@@ -3,6 +3,7 @@ name: Flaky nightly
 # CHAP-CHON-01: bắt test trình duyệt chập chờn trước khi nó làm đỏ `main`. Chạy bộ browser (scripts/run-tests.js
 # browser) nhiều lượt trên ubuntu-latest và windows-latest, đếm ca nào đỏ mấy lần (scripts/flaky-repeat.js). Không
 # chạy lại ca đỏ cho xanh. Có ca đỏ thì job đỏ: GitHub gửi email báo run đỏ cho người sửa lịch cron gần nhất.
+# Từ 6/12/2026 thêm job `man`: lái mọi bản đồ tính năng của skill kiem-chung-web một lượt (scripts/kiem-chung-web.js --tat-ca).
 # Cách đọc kết quả: docs/development.md, mục "Job đêm tìm test chập chờn". Không đụng tới test.yml (CI của PR).
 
 on:
@@ -26,6 +27,7 @@ on:
       - scripts/flaky-repeat.js
       - scripts/flaky-reporter.js
       - cong-no-web-handoff/preview/shared-browser.js
+      - scripts/kiem-chung-web.js
 
 permissions:
   contents: read
@@ -90,6 +92,53 @@ jobs:
         with:
           name: flaky-${{ matrix.os }}
           path: flaky-out
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Bản đồ tính năng của skill kiem-chung-web (.claude/skills/kiem-chung-web/man/): lái mọi màn trên bản thử dữ liệu giả.
+  # Bản đồ không ai lái thì mục dần mà không ai biết; chạy ở đây chứ không ở CI của PR để PR không chậm thêm. Một lượt
+  # là đủ: kịch bản chờ theo tín hiệu, và ca chập chờn của giao diện đã có job `browser` ở trên bắt.
+  man:
+    name: Bản đồ tính năng
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.playwright-browsers
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci --ignore-scripts
+      - name: Install Playwright Chromium
+        timeout-minutes: 10
+        run: npx playwright install chromium
+      - name: Playwright system deps (only if Chromium cannot launch)
+        timeout-minutes: 10
+        run: |
+          if node -e "require('playwright').chromium.launch().then(b => b.close())"; then
+            echo "Chromium mở được, bỏ qua apt."; exit 0
+          fi
+          for i in 1 2; do
+            timeout -k 30 240 npx playwright install-deps chromium && exit 0
+            echo "::warning::playwright install-deps lượt $i lỗi hoặc quá 4 phút"
+          done
+          exit 1
+      # --ra phải nằm ngoài repo (lệnh từ chối thư mục trong repo): dùng thư mục tạm của runner.
+      - name: Lái mọi màn có bản đồ
+        run: node scripts/kiem-chung-web.js --tat-ca --ra "$RUNNER_TEMP/ban-do"
+      # Ảnh là bản thử dữ liệu giả; chỉ giữ khi đỏ, để xem màn hỏng ở bước nào mà không phải chạy lại.
+      - name: Upload ảnh và báo cáo khi đỏ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ban-do-tinh-nang
+          path: ${{ runner.temp }}/ban-do/bang-chung
           if-no-files-found: warn
           retention-days: 14
 

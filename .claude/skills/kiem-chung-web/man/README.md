@@ -24,12 +24,16 @@ Bốn mục, đúng tên và thứ tự này (test chặn):
 
 ## Rà cả web
 
-Đi từ trên xuống, lái từng màn. Màn nào đỏ thì dừng ở đó, tìm nguyên nhân rồi mới đi tiếp.
+Một lệnh lái hết: `node scripts/kiem-chung-web.js --tat-ca --ra <thư mục tạm của phiên>`; lệnh đi hết mọi màn rồi mới nêu tên các màn đỏ. Màn đỏ thì lái riêng màn đó, tìm nguyên nhân rồi mới đi tiếp. Job đêm chạy đúng lệnh này.
 
 ### Sổ và tiền
 
 - [so-khach-v7-live](so-khach-v7-live.md): sổ của một khách: chuyến theo tháng, ghi phiếu thu, sửa giá và phụ phí, khóa tháng.
 - [lich-su-ghi-so](lich-su-ghi-so.md): mọi lần ghi sổ trong một ngày, của máy và của người; lọc theo người, đổi ngày.
+
+### Hỏi sổ
+
+- [hoi-dap](hoi-dap.md): trang hỏi bot về sổ: gõ câu hỏi, đọc câu trả lời, xem màn bảng, biểu đồ, so sánh ở ngăn phải.
 
 ### Quản trị
 
@@ -38,7 +42,7 @@ Bốn mục, đúng tên và thứ tự này (test chặn):
 
 ## Chưa có bản đồ
 
-Các trang còn lại trong `cong-no-web-handoff/preview/` (Tổng quan, Công nợ theo tháng, Bảng thu, Báo cáo tháng, Đội xe, Hỏi đáp, Máy chạy, Người dùng, Khách, Việc cần làm…) chưa có file ở đây. Kiểm các màn đó bằng test trình duyệt của màn cho tới khi có bản đồ.
+Các trang còn lại trong `cong-no-web-handoff/preview/` (Tổng quan, Công nợ theo tháng, Bảng thu, Báo cáo tháng, Đội xe, Máy chạy, Người dùng, Khách, Việc cần làm…) chưa có file ở đây. Kiểm các màn đó bằng test trình duyệt của màn cho tới khi có bản đồ.
 
 ## Thêm một màn
 

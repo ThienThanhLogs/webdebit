@@ -234,6 +234,14 @@ chạy lại một lần như trong `shared-browser.js` và được đếm riê
   đều không đổi thứ tự các phản hồi, nên ca đua giữa lượt đọc nền và phép đo vẫn xanh; khi đó cho fixture trả chậm ngẫu
   nhiên một hai route (`setTimeout` trước `send`) trong một bản chép tạm của test để tái hiện, đừng commit bản chép.
 
+**Bản đồ tính năng cũng chạy trong job đêm** (từ 6/12/2026). Job `Bản đồ tính năng` của cùng workflow lái mọi màn có
+bản đồ trong `.claude/skills/kiem-chung-web/man/` trên bản thử dữ liệu giả, một lượt, trên `ubuntu-latest`:
+`node scripts/kiem-chung-web.js --tat-ca --ra <thư mục ngoài repo>`. Lệnh đi hết mọi màn rồi mới thoát 1 nếu có màn
+đỏ, dòng cuối nêu tên từng màn hỏng. Không chạy ở CI của PR để PR không chậm thêm; ở đó `scripts/test-kiem-chung-web.js`
+chỉ kiểm khuôn của file bản đồ. Job đỏ thì tải artifact `ban-do-tinh-nang` (ảnh từng trạng thái, `report.json`) và xét
+hai khả năng như skill ghi: bản đồ cũ so với màn thì sửa bản đồ, màn hỏng thì sửa màn. PR sửa
+`scripts/kiem-chung-web.js` cũng tự chạy workflow này.
+
 **Viết test trình duyệt không chập chờn.** Chờ đúng tín hiệu, không ngủ rồi đo: không `waitForTimeout`, không
 `setTimeout` trong `page.evaluate` để "chờ trang xử lý xong". Tín hiệu có sẵn: phản hồi mạng (`waitForResponse`, gắn
 trước thao tác gây ra request), phần tử hay chữ mới xuất hiện (`waitFor`, `waitForFunction`), và tín hiệu chỉ đọc của
