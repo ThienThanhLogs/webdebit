@@ -339,6 +339,47 @@ def tong_quan(ctx: Context, args: dict) -> dict:
                            "không có số theo mặt hàng."}
 
 
+LIST_FILTERS = {"tat_ca": lambda row: True, "qua_han": lambda row: _vnd(row.get("overdue_vnd")) > 0,
+                "tre_lau": lambda row: _vnd(row.get("long_overdue_vnd")) > 0, "can_chu_y": lambda row: row.get("risk") == "high",
+                "moi": lambda row: bool(row.get("is_new"))}
+LIST_ORDERS = {"no": lambda row: -_vnd(row.get("outstanding_vnd")), "qua_han": lambda row: -_vnd(row.get("overdue_vnd")),
+               "lau_chua_tra": lambda row: -(row.get("pay_days") if isinstance(row.get("pay_days"), int) else -1),
+               "no_cu": lambda row: str(row.get("oldest_open_month") or "9999")}
+LIST_MAX = 40
+
+
+def _vnd(value: object) -> int:
+    """Số tiền chuỗi của API → số nguyên để lọc, xếp, cộng; trống hay hỏng là 0 (chỉ dùng cho lọc và tổng của danh sách)."""
+    return int(value) if isinstance(value, str) and re.fullmatch(r"-?\d{1,18}", value) else value if isinstance(value, int) else 0
+
+
+def danh_sach_khach(ctx: Context, args: dict) -> dict:
+    """Mọi khách đang nợ (danh sách của Tổng quan, không chỉ 10 khách đầu), lọc theo quá hạn, mức chú ý, mặt hàng và xếp."""
+    loc, xep = args.get("loc") or "tat_ca", args.get("xep") or "no"
+    if loc not in LIST_FILTERS or xep not in LIST_ORDERS:
+        raise ToolError("loc_hay_xep_sai")
+    limit = args.get("toi_da", 20)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= LIST_MAX:
+        raise ToolError("toi_da_sai")
+    goods = args.get("mat_hang")
+    if goods is not None and (not isinstance(goods, str) or not goods.strip() or len(goods) > 60):
+        raise ToolError("mat_hang_sai")
+    debt = ctx.get("debt")
+    rows = [row for row in debt.get("customers", []) if isinstance(row, dict) and isinstance(row.get("customer_id"), int)]
+    rows = [row for row in rows if LIST_FILTERS[loc](row) and (goods is None or fold(goods) in fold(str(row.get("commodity") or "")))]
+    rows.sort(key=lambda row: (LIST_ORDERS[xep](row), row["customer_id"]))
+    picked = [{"khach_id": row["customer_id"], "ten": row.get("name"),
+               "mat_hang": row.get("commodity"), "no_vnd": row.get("outstanding_vnd"), "qua_han_vnd": row.get("overdue_vnd"),
+               "qua_han_lau_vnd": row.get("long_overdue_vnd"), "thang_no_cu_nhat": row.get("oldest_open_month"),
+               "tra_lan_cuoi": row.get("last_receipt_date"), "so_ngay_tu_lan_tra": row.get("pay_days"), "muc": row.get("risk")}
+              for row in rows[:limit]]
+    return {**ctx.stamp("Tổng quan", "/dashboard-v7.html", debt), "loc": loc, "xep": xep, "so_khach_khop": len(rows),
+            "so_khach_tra_ve": len(picked), "tong_no_khop_vnd": str(sum(_vnd(row.get("outstanding_vnd")) for row in rows)),
+            "tong_qua_han_khop_vnd": str(sum(_vnd(row.get("overdue_vnd")) for row in rows)), "khach": picked,
+            "ghi_chu_bot": "chỉ khách đang nợ (khách hết nợ hay đang dư không có); tong_*_khop_vnd cộng mọi khách khớp, không chỉ "
+                           "các dòng trả về; muc: high cần chú ý, watch nên theo dõi, ok không quá hạn; qua_han_lau_vnd trễ từ 3 tháng"}
+
+
 def no_khach(ctx: Context, args: dict) -> dict:
     customer = _customer_id(args)
     debt = ctx.get("debt")
@@ -717,6 +758,11 @@ TOOLS: tuple[Tool, ...] = (
          {"ten": {"type": "string"}}, ("ten",), tim_khach),
     Tool("tong_quan", "Tổng nợ mọi khách, nợ theo hạn trả, quá hạn, nợ theo mặt hàng, khách nợ nhiều nhất, việc chờ, hôm nay "
          "(trang Tổng quan).", {}, (), tong_quan),
+    Tool("danh_sach_khach", "Danh sách mọi khách đang nợ (không chỉ 10 khách đầu của tong_quan): lọc `loc` (tat_ca, qua_han, tre_lau "
+         "= trễ từ 3 tháng, can_chu_y, moi), `mat_hang` (chữ, không cần dấu), xếp `xep` (no, qua_han, lau_chua_tra, no_cu), "
+         "`toi_da` 1-40 dòng (mặc định 20). Có tổng nợ và tổng quá hạn của mọi khách khớp, khach_id để tra tiếp.",
+         {"loc": {"type": "string", "enum": list(LIST_FILTERS)}, "xep": {"type": "string", "enum": list(LIST_ORDERS)},
+          "mat_hang": {"type": "string"}, "toi_da": {"type": "integer"}}, (), danh_sach_khach),
     Tool("no_khach", "Một khách còn nợ bao nhiêu, quá hạn bao nhiêu, trả lần cuối khi nào, chuyến gần nhất, nợ từng tháng.",
          ID_PARAM, ("khach_id",), no_khach),
     Tool("no_theo_thang", "Nợ của một khách theo tháng trong năm nay; có `thang` thì chi tiết tháng đó (phát sinh, đã thu, chuyến "

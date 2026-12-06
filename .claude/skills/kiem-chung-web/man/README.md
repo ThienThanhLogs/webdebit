@@ -1,0 +1,48 @@
+# Bản đồ tính năng web công nợ
+
+Mỗi màn một file, viết ở mức hành vi người dùng thấy, đủ ngắn để lái mà không phải đọc mã nguồn. Agent dùng để biết lái gì và bằng chứng nào tính; người dùng làm danh sách rà khi sợ hỏng rộng. Cách dùng: [skill `kiem-chung-web`](../SKILL.md).
+
+## Điều kiện chung
+
+- Kiểm sống trước: `node scripts/kiem-chung-web.js --kiem-song`.
+- Lái: `node scripts/kiem-chung-web.js <tên file không đuôi> --ra <thư mục tạm của phiên>`.
+- Khung 1280×560 là phần Chrome thật sự thấy của màn 1280×720.
+- Mỗi trạng thái của kịch bản mở một trang mới: dữ liệu giả về lại ban đầu, trạng thái này không thấy việc trạng thái trước đã làm.
+- Selector trong kịch bản phải khớp đúng một phần tử; khớp nhiều thì thêm `>> nth=0` hoặc viết hẹp lại. Ưu tiên `id`, `data-*`, `aria-label`; lớp CSS là đường lùi.
+- Chờ kết quả bằng `waitFor` một thứ nhìn thấy, không chờ theo giây.
+- Bước dùng được: `click`, `fill`, `select`, `check`, `uncheck`, `press`, `focus`, `hover`, `paste`, `waitFor` (xem `scripts/ui-capture.js`). Không có kéo thả.
+- Không ghi số container, số tiền có dấu chấm hay tên khách vào file bản đồ, kể cả bản giả: `npm run check` chặn. Chỉ tới dòng bằng `data-id`, `data-trip`.
+
+## Mỗi file có gì
+
+Bốn mục, đúng tên và thứ tự này (test chặn):
+
+- `## Có gì`: các việc người dùng làm được trên màn.
+- `## Vào bằng đường nào`: mọi đường tới màn và tới từng việc, theo mắt người dùng.
+- `## Ảnh chụp giao diện`: kịch bản lái, một khối json; `"page"` là tên file bản đồ đổi đuôi `.html`.
+- `## Chỗ hay lừa`: thứ làm bằng chứng sai hoặc làm kịch bản đỏ oan.
+
+## Rà cả web
+
+Đi từ trên xuống, lái từng màn. Màn nào đỏ thì dừng ở đó, tìm nguyên nhân rồi mới đi tiếp.
+
+### Sổ và tiền
+
+- [so-khach-v7-live](so-khach-v7-live.md): sổ của một khách: chuyến theo tháng, ghi phiếu thu, sửa giá và phụ phí, khóa tháng.
+- [lich-su-ghi-so](lich-su-ghi-so.md): mọi lần ghi sổ trong một ngày, của máy và của người; lọc theo người, đổi ngày.
+
+### Quản trị
+
+- [loai-phu-phi](loai-phu-phi.md): danh mục loại phụ phí dùng chung cho mọi sổ: thêm, đổi tên, đổi tính chất, ngừng dùng.
+- [theo-doi-viec](theo-doi-viec.md): bảng việc cho sếp: hôm nay đã lên web gì, bảng cột, lịch sử theo ngày.
+
+## Chưa có bản đồ
+
+Các trang còn lại trong `cong-no-web-handoff/preview/` (Tổng quan, Công nợ theo tháng, Bảng thu, Báo cáo tháng, Đội xe, Hỏi đáp, Máy chạy, Người dùng, Khách, Việc cần làm…) chưa có file ở đây. Kiểm các màn đó bằng test trình duyệt của màn cho tới khi có bản đồ.
+
+## Thêm một màn
+
+1. Viết dữ liệu giả `cong-no-web-handoff/preview/ban-thu-du-lieu/<trang>.js` nếu chưa có (mẫu: các file cùng thư mục; chỉ dữ liệu bịa).
+2. Tạo `<trang>.md` ở đây với bốn mục. Lấy đường vào và selector từ trang và từ `test-<trang>-browser.js`, không đoán.
+3. Lái tới khi lệnh thoát 0 và đã xem ảnh từng trạng thái.
+4. Thêm một dòng vào mục "Rà cả web" ở trên.
