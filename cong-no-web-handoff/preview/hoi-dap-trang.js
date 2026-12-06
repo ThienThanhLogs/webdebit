@@ -32,7 +32,10 @@
     chong: svg('<rect x="3" y="9" width="18" height="6" rx="1.5"/><path d="M9 9v6M14 9v6M18 9v6"/>'),
     thac: svg('<path d="M4 6h5M7 10h6M11 14h4M4 18h11"/>'),
     nhieu: svg('<rect x="4" y="4" width="16" height="5" rx="1.5"/><rect x="4" y="11" width="7" height="9" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/>'),
+    ghim: svg('<path d="M9 3.5h6l-1 6.5 3.5 3.5h-11L10 10z"/><path d="M12 13.5V21"/>'),
+    bo: svg('<path d="M7 7l10 10M17 7L7 17"/>'),
   };
+  globalThis.HoiDapTrangIcon = ICON;   // hoi-dap-ghim.js vẽ thẻ màn đã ghim bằng cùng bộ hình
   const els = { home: $('hdt-home'), chat: $('hdt-chat'), homeSlot: $('hdt-cho-o-home'), chatSlot: $('hdt-cho-o-chat'), status: $('hdt-trang-thai'),
     picks: $('hdt-goi-y'), log: $('hdt-log'), scroller: $('hdt-cuon'), down: $('hdt-xuong'), fresh: $('hdt-moi'), form: $('hdt-go'),
     input: $('hdt-cau'), submit: $('hdt-gui'), panel: $('hdt-man'), panelIcon: $('hdt-man-o'), panelTitle: $('hdt-man-ten'),
@@ -131,6 +134,7 @@
     els.panel.hidden = true;
     delete root.dataset.man;
     syncCards();
+    root.dispatchEvent(new CustomEvent('hdt-man', { detail: null }));   // nút Ghim (hoi-dap-ghim.js) theo màn đang mở
   }
 
   function openPanel(item, byUser) {
@@ -149,6 +153,7 @@
     els.panel.hidden = false;
     root.dataset.man = 'mo';
     syncCards();
+    root.dispatchEvent(new CustomEvent('hdt-man', { detail: item }));
     if (byUser) els.panelTitle.focus({ preventScroll: true });
   }
 

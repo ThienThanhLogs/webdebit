@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="app-nav.css">
   <link rel="stylesheet" href="hoi-dap-trang.css">
   <link rel="stylesheet" href="hoi-dap-man.css">
+  <link rel="stylesheet" href="hoi-dap-ghim.css">
 </head>
 <body class="hdt-body">
   <aside class="app-nav" data-active="hoi-dap"></aside>
@@ -19,6 +20,11 @@
         <div id="hdt-cho-o-home"></div>
         <p class="hdt-trang-thai" id="hdt-trang-thai" role="status" hidden></p>
         <div class="hdt-goi-y" id="hdt-goi-y"></div>
+        <section class="hdt-ghim" id="hdt-ghim" aria-labelledby="hdt-ghim-ten" hidden>
+          <h2 id="hdt-ghim-ten">Màn đã ghim</h2>
+          <ul class="hdt-ghim-ds" id="hdt-ghim-ds"></ul>
+          <p class="hdt-ghim-loi" id="hdt-ghim-loi" role="status" hidden></p>
+        </section>
       </div>
       <p class="hdt-chan">Bot chỉ đọc sổ, không ghi gì. Số tiền lấy thẳng từ sổ và kèm nguồn; thấy sai thì bấm Báo sai.</p>
     </section>
@@ -40,9 +46,11 @@
           <h2 id="hdt-man-ten" tabindex="-1"></h2>
           <p id="hdt-man-phu"></p>
         </div>
+        <button type="button" class="hdt-ghost hdt-man-ghim" id="hdt-man-ghim" aria-pressed="false" hidden></button>
         <a class="hdt-ghost" id="hdt-man-mo" hidden>Mở trang</a>
         <button type="button" class="hdt-ghost hdt-man-dong" id="hdt-man-dong" aria-label="Đóng màn" title="Đóng màn (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </header>
+      <p class="hdt-man-loi" id="hdt-man-loi" role="status" hidden></p>
       <div class="hdt-man-than" id="hdt-man-than"></div>
       <p class="hdt-man-nguon" id="hdt-man-nguon" hidden></p>
     </aside>
@@ -65,5 +73,6 @@
   <script src="hoi-dap-man-hinh.js"></script>
   <script src="hoi-dap-man.js"></script>
   <script src="hoi-dap-trang.js"></script>
+  <script src="hoi-dap-ghim.js"></script>
 </body>
 </html>

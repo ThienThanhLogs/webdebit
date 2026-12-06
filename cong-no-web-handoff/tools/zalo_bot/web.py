@@ -16,6 +16,9 @@ này, kênh Zalo không.
 `web_step` (6/12/2026): mỗi lần vòng model gọi một công cụ, bộ não gửi ngay tên công cụ đó để trang hiện dần các bước tra như khung
 chat của Claude Code; chỉ tên, không tham số hay kết quả. Tối đa `MAX_STEPS` dòng mỗi câu.
 
+Ghim màn (HOI-MAN-01 mục 5) đi cùng socket: `web_pins`, `web_pin`, `web_unpin`, `web_open` (cũng nhận `buoc`, báo từng lần tra
+lại); khuôn và cách làm ở `ghim.py`.
+
 `web_flag` là nút "Báo sai" dưới một câu trả lời (chốt 4/12/2026): bộ não ghi một dòng nhật ký `outcome: "flagged"` cùng `ref` của
 lượt trả lời để xem lại, đếm `web_flagged`. API đã kiểm mã đó là câu trả lời của chính login này.
 
@@ -35,7 +38,7 @@ import re
 import threading
 from dataclasses import dataclass
 
-from . import config, core, man_truoc, model, protocol, tools
+from . import config, core, ghim, man_truoc, model, protocol, tools
 from .protocol import ProtocolError
 
 REF = re.compile(r"^[0-9a-f]{16}$")
@@ -66,7 +69,7 @@ class Flag:
     login: str
 
 
-def parse(line: bytes) -> Ping | Ask | Flag:
+def parse(line: bytes) -> Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Unpin | ghim.Open:
     """Một dòng từ API → `Ping`, `Ask` hoặc `Flag`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
     if len(line) > protocol.MAX_LINE:
         raise ProtocolError("line_too_long")
@@ -95,6 +98,9 @@ def parse(line: bytes) -> Ping | Ask | Flag:
         if not isinstance(data["ref"], str) or not REF.fullmatch(data["ref"]):
             raise ProtocolError("bad_ref")
         return Flag(data["ref"], login)
+    pinning = ghim.parse(kind, data, login)
+    if pinning is not None:
+        return pinning
     raise ProtocolError("bad_type")
 
 
@@ -192,6 +198,8 @@ class WebChannel:
                 writer.write(pong(self.user(event.login) is not None))
             elif isinstance(event, Flag):
                 writer.write(self.flag(event))
+            elif isinstance(event, ghim.EVENTS):
+                writer.write(await ghim.handle(self, event, writer))
             else:
                 writer.write(await self.ask(event, writer))
             await writer.drain()
@@ -269,9 +277,10 @@ class WebChannel:
             service.counters.add("web_hermes" if result.engine == "hermes" else "web_hermes_down", now)
         if result.outcome == "answered" and result.body:
             service._history.setdefault(key, []).append((now, event.text, result.body))
-            kept = man_truoc.keep(result.results, result.screen_args, result.reused, previous, now)
+            kept = man_truoc.keep(result.results, result.screen_args, result.reused, previous, now, result.recipe)
             if kept is not None:
                 service._previous[key] = kept
+            service.pins.remember(user.login, event.ref, ghim.recipe_of(result))   # nút Ghim của màn này
         service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
                            "problems": result.problems, "model": service.cfg.model, "cost_nano_usd": result.cost_nano_usd,
                            "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history),

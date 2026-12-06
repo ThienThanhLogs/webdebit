@@ -215,6 +215,10 @@ class Hoi:
         question = question.strip() if isinstance(question, str) else ""
         if not question or len(question) > MAX_QUESTION:
             raise ApiError(400, "HOI_SAI", f"Câu hỏi trống hoặc dài quá {MAX_QUESTION} chữ.")
+        return self.start(login, {"type": "web_ask", "text": question})
+
+    def start(self, login: str, message: dict) -> tuple[int, dict]:
+        """Một lượt chờ bộ não trả `web_answer`: câu hỏi (`web_ask`) hay mở màn đã ghim (`web_open`, v7_hoi_ghim). Trả mã ngay."""
         now = self.clock()
         with self.lock:
             self._prune(now)
@@ -225,14 +229,14 @@ class Hoi:
                 raise ApiError(503, "HOI_QUA_TAI", "Nhiều người đang hỏi. Đợi chút rồi hỏi lại.")
             job = Job(secrets.token_hex(8), login, now)
             self.jobs[job.ma] = job
-        threading.Thread(target=self._run, args=(job, question), name="hoi-web", daemon=True).start()
+        threading.Thread(target=self._run, args=(job, message), name="hoi-web", daemon=True).start()
         return 200, {"ma": job.ma}
 
-    def _run(self, job: Job, question: str) -> None:
+    def _run(self, job: Job, message: dict) -> None:
         result = None
         try:
-            reply = self.transport({"v": 1, "type": "web_ask", "ref": job.ma, "login": job.login, "text": question, "buoc": True},
-                                   ANSWER_SECONDS, on_step=job.step)
+            reply = self.transport({"v": 1, **message, "ref": job.ma, "login": job.login, "buoc": True}, ANSWER_SECONDS,
+                                   on_step=job.step)
             result = clean_answer(reply, job.ma)
         except Exception as exc:  # noqa: BLE001  lỗi lạ cũng phải để lại kết quả: answer() đọc job.result ngay khi done bật
             if not isinstance(exc, (OSError, ValueError)):
