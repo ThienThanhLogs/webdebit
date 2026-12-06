@@ -5,6 +5,8 @@
 - `POST /api/v7/hoi` `{"cau_hoi": "…"}` → `{"ma": "<16 hex>"}` ngay; một luồng nền chờ bộ não trả lời.
 - `GET /api/v7/hoi/tra-loi?ma=…` → chờ tối đa 15 giây: `{"xong": false}` hoặc kết quả; trả xong thì mã bị bỏ. Kết quả có thêm `man`
   khi bộ não kèm một màn (HOI-MAN-01 mục 4): API kiểm lại khuôn (`clean_man`), sai khuôn thì bỏ màn, câu trả lời chữ vẫn về.
+  Thêm `&buoc=N` (số bước trang đã thấy): có bước tra mới hơn thì trả ngay `{"xong": false, "buoc": [...]}`, tên mọi công cụ bot đã
+  gọi theo thứ tự, để trang hiện dần từng bước như khung chat của Claude Code (6/12/2026). Kết quả xong có `buoc` khi bot có gọi.
 - `POST /api/v7/hoi/bao-sai` `{"ma": "…"}` → `{"da_bao": true}`: nút "Báo sai" dưới một câu đã trả lời (chốt 4/12/2026). Chỉ login đã
   hỏi, trong một ngày sau khi nhận câu trả lời; bộ não ghi nhật ký để xem lại. Bấm lần nữa không gửi lại.
 
@@ -47,37 +49,66 @@ ANSWER_SECONDS = 300         # bộ não: 90 giây mỗi câu, câu sau chờ c�
 FLAG_KEEP_SECONDS = 86_400   # mã câu đã trả lời còn báo sai được một ngày (khung chat giữ lịch sử tới khi đóng tab)
 MAX_ANSWERED = 500           # trần RAM của các mã đó; quá thì bỏ mã cũ nhất
 MAX_REPLY_BYTES = 262_144      # câu trả lời tối đa 8000 chữ cộng màn tối đa 50 dòng × 6 ô (HOI-MAN-01)
+MAX_STEPS = 40               # bước tra hiện dần mỗi câu (bộ não chặn số lần gọi công cụ thấp hơn)
 MA = re.compile(r"^[0-9a-f]{16}$")
 OUTCOME = re.compile(r"^[a-z_]{1,40}$")
+TOOL = re.compile(r"^[a-z_]{1,40}$")
+SEEN = re.compile(r"^\d{1,2}$")
 LOST = "Bot hỏi đáp đang tắt hoặc vừa khởi động lại, chưa tra được. Bạn hỏi lại sau ít phút."
 
-Transport = Callable[[dict, float], dict]
+Transport = Callable[..., dict]   # transport(payload, timeout, on_step=None) → dòng trả lời của bộ não
+
+
+def read_lines(sock: socket.socket, deadline: float):
+    """Các dòng bộ não gửi trên một kết nối, tới khi nó đóng. Quá `deadline` (giờ monotonic) thì `TimeoutError`; cả kết nối quá
+    `MAX_REPLY_BYTES` thì `ValueError`."""
+    buffer, total = b"", 0
+    while True:
+        cut = buffer.find(b"\n")
+        if cut >= 0:
+            yield buffer[:cut]
+            buffer = buffer[cut + 1:]
+            continue
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("hoi")
+        sock.settimeout(left)
+        chunk = sock.recv(8192)
+        if not chunk:
+            if buffer:
+                yield buffer
+            return
+        total += len(chunk)
+        if total > MAX_REPLY_BYTES:
+            raise ValueError("reply too large")
+        buffer += chunk
 
 
 def unix_transport(path: str) -> Transport:
-    """Một yêu cầu một kết nối: gửi một dòng JSON, đọc một dòng JSON. Lỗi nối, quá hạn, thân hỏng đều ném `OSError`/`ValueError`."""
+    """Một yêu cầu một kết nối: gửi một dòng JSON, đọc tới dòng trả lời. Trước dòng đó bộ não có thể gửi các dòng `web_step`
+    (khi câu hỏi có `buoc`): tên công cụ hợp khuôn thì gọi `on_step`, sai thì bỏ. Lỗi nối, quá hạn (cả lượt, không phải mỗi lần đọc),
+    thân hỏng đều ném `OSError`/`ValueError`."""
 
-    def send(payload: dict, timeout: float) -> dict:
+    def send(payload: dict, timeout: float, on_step: Callable[[str], None] | None = None) -> dict:
         family = getattr(socket, "AF_UNIX", None)
         if family is None:
             raise OSError("no unix socket")   # máy dev Windows: không có bộ não, nút không hiện
+        deadline = time.monotonic() + timeout
         with socket.socket(family, socket.SOCK_STREAM) as sock:
             sock.settimeout(CONNECT_SECONDS)
             sock.connect(path)
             sock.settimeout(timeout)
             sock.sendall((json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
-            data = b""
-            while not data.endswith(b"\n"):
-                chunk = sock.recv(8192)
-                if not chunk:
-                    break
-                data += chunk
-                if len(data) > MAX_REPLY_BYTES:
-                    raise ValueError("reply too large")
-        reply = json.loads(data)
-        if not isinstance(reply, dict):
-            raise ValueError("reply shape")
-        return reply
+            for raw in read_lines(sock, deadline):
+                reply = json.loads(raw)
+                if not isinstance(reply, dict):
+                    raise ValueError("reply shape")
+                if reply.get("type") != "web_step":
+                    return reply
+                tool = reply.get("tool")
+                if on_step is not None and reply.get("ref") == payload.get("ref") and isinstance(tool, str) and TOOL.fullmatch(tool):
+                    on_step(tool)
+        raise ValueError("no reply")
 
     return send
 
@@ -115,6 +146,31 @@ class Job:
     created: float
     done: threading.Event = field(default_factory=threading.Event)
     result: dict | None = None
+    steps: list[str] = field(default_factory=list)          # tên công cụ bot đã gọi, theo thứ tự (bước tra hiện dần)
+    changed: threading.Condition = field(default_factory=threading.Condition)
+
+    def step(self, tool: str) -> None:
+        with self.changed:
+            if len(self.steps) < MAX_STEPS:
+                self.steps.append(tool)
+            self.changed.notify_all()
+
+    def finish(self, result: dict) -> None:
+        with self.changed:
+            self.result = result
+            self.done.set()
+            self.changed.notify_all()
+
+    def wait(self, seen: int | None, seconds: float) -> None:
+        """Chờ xong, hoặc (khi trang báo đã thấy `seen` bước) tới khi có bước mới hơn."""
+        with self.changed:
+            self.changed.wait_for(lambda: self.done.is_set() or (seen is not None and len(self.steps) > seen), seconds)
+
+    def waiting(self, seen: int | None) -> dict:
+        if seen is None:
+            return {"xong": False}
+        with self.changed:
+            return {"xong": False, "buoc": list(self.steps)}
 
 
 class Hoi:
@@ -177,26 +233,29 @@ class Hoi:
         return 200, {"ma": job.ma}
 
     def _run(self, job: Job, message: dict) -> None:
+        result = None
         try:
-            reply = self.transport({"v": 1, **message, "ref": job.ma, "login": job.login}, ANSWER_SECONDS)
-            job.result = clean_answer(reply, job.ma)
+            reply = self.transport({"v": 1, **message, "ref": job.ma, "login": job.login, "buoc": True}, ANSWER_SECONDS,
+                                   on_step=job.step)
+            result = clean_answer(reply, job.ma)
         except Exception as exc:  # noqa: BLE001  lỗi lạ cũng phải để lại kết quả: answer() đọc job.result ngay khi done bật
             if not isinstance(exc, (OSError, ValueError)):
                 print(f"Hỏi đáp: lượt hỏi dừng vì lỗi {type(exc).__name__}", file=sys.stderr, flush=True)
             with self.lock:
                 self.status_cache.pop(job.login, None)   # lần mở trang sau hỏi lại bộ não có còn chạy không
-            job.result = {"ket_qua": "loi", "tra_loi": LOST, "ghi_chu": [], "mo": None}
         finally:
-            job.done.set()
+            job.finish(result if result is not None else {"ket_qua": "loi", "tra_loi": LOST, "ghi_chu": [], "mo": None})
 
     def answer(self, query: str, login: str) -> tuple[int, dict]:
         try:
-            params = parse_qs(query, keep_blank_values=True, max_num_fields=2)
-        except ValueError:   # quá 2 trường: parse_qs ném, không để thành lỗi 500
+            params = parse_qs(query, keep_blank_values=True, max_num_fields=3)
+        except ValueError:   # quá 3 trường: parse_qs ném, không để thành lỗi 500
             params = {}
-        values = params.get("ma", [])
-        if set(params) != {"ma"} or len(values) != 1 or not MA.fullmatch(values[0]):
+        values, seen_raw = params.get("ma", []), params.get("buoc")
+        if (set(params) - {"buoc"} != {"ma"} or len(values) != 1 or not MA.fullmatch(values[0])
+                or (seen_raw is not None and (len(seen_raw) != 1 or not SEEN.fullmatch(seen_raw[0])))):
             raise ApiError(400, "HOI_SAI", "Mã câu hỏi không hợp lệ.")
+        seen = int(seen_raw[0]) if seen_raw else None
         with self.lock:
             self._prune(self.clock())
             job = self.jobs.get(values[0])
@@ -204,19 +263,19 @@ class Hoi:
             raise ApiError(404, "HOI_KHONG_CO", "Không còn câu hỏi này. Bạn hỏi lại nhé.")
         if not job.done.is_set():
             if not self.waiters.acquire(blocking=False):
-                return 200, {"xong": False}   # nhiều người cùng chờ: trả ngay, trang hỏi lại
+                return 200, job.waiting(seen)   # nhiều người cùng chờ: trả ngay, trang hỏi lại
             try:
-                job.done.wait(WAIT_SECONDS)
+                job.wait(seen, WAIT_SECONDS)
             finally:
                 self.waiters.release()
         if not job.done.is_set():
-            return 200, {"xong": False}
+            return 200, job.waiting(seen)
         with self.lock:
             self.jobs.pop(job.ma, None)
             if job.result.get("ket_qua") == "answered":
                 self.answered[job.ma] = Answered(job.login, self.clock())
                 self._prune(self.clock())
-        return 200, {"xong": True, **job.result}
+        return 200, {"xong": True, **job.result, **({"buoc": list(job.steps)} if job.steps else {})}
 
     def flag(self, raw: bytes, login: str) -> tuple[int, dict]:
         """Nút "Báo sai": chỉ mã của câu đã trả lời cho chính login này. Gửi bộ não một lần; bộ não không nhận thì cho bấm lại."""

@@ -23,6 +23,7 @@ import datetime as dt
 import json
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
@@ -233,12 +234,14 @@ class Answerer:
             cache_control={"type": "ephemeral"}, timeout=timeout)
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
-               link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None) -> Answer:
+               link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
+               progress: Callable[[str], None] | None = None) -> Answer:
         """`history`: các cặp (câu hỏi, câu trả lời) gần đây của người này, chỉ để hiểu "khách đó", "tháng trước". Lượt cũ đưa
         vào dưới dạng chữ, không đưa lại kết quả công cụ cũ; số trong đó không qua được bộ kiểm số nếu không tra lại.
         `link_base`: gốc link của kênh này; kênh web truyền "" để link là đường trong web (HOI-WEB-01).
         `screens`: có công cụ `dung_man` (kênh web, HOI-MAN-01 mục 4); màn chỉ đi kèm câu `answered`.
-        `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`): mở câu này với các kết quả đó ở t1…tK."""
+        `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`): mở câu này với các kết quả đó ở t1…tK.
+        `progress`: gọi với tên công cụ ngay trước mỗi lần chạy (kênh web hiện dần các bước tra)."""
         started = self.clock()
         user = dataclasses.replace(user, role=tools.web_role(self.api, user, started))   # vai trò theo web (F11)
         base = self.link_base if link_base is None else link_base
@@ -279,6 +282,8 @@ class Answerer:
                         continue
                     calls += 1
                     out.tools.append(block.name)
+                    if progress is not None:
+                        progress(block.name)
                     if screens and block.name == man.NAME:
                         built, reply = run_screen(block.input, results, calls)
                         if built is not None:

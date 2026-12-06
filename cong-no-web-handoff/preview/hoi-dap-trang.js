@@ -2,6 +2,9 @@
  * gợi ý); có câu hỏi thì thành cột chat. Phiên hỏi (gửi, chờ, Thôi chờ, Báo sai, Cuộc mới, lịch sử trong tab) ở hoi-dap-chung.js,
  * dùng chung với khung nổi ở các trang khác, nên mở trang này từ khung nổi vẫn thấy cuộc hỏi đang có.
  *
+ * Lúc chờ, mỗi công cụ bot gọi hiện một dòng ("Tìm sổ khách", "Xem nợ của khách"…), dòng đang chạy có vòng quay, như khung chat
+ * của Claude Code; câu trả lời về thì gập lại thành "Đã tra sổ · N bước · M giây", bấm để mở lại danh sách.
+ *
  * Câu trả lời mới về hiện dần từng chữ trong khoảng một giây (chỉ là cách hiện; chữ đã về đủ, gán bằng textContent); giảm chuyển
  * động thì hiện ngay. Không ghi gì lên sổ. Cần cong-no-net.js, hoi-dap-chu.js, hoi-dap-chung.js nạp trước. */
 (() => {
@@ -20,6 +23,8 @@
     tra: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
     xong: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>'),
     mo: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+    buoc: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    xuong: svg('<path d="M6 9l6 6 6-6"/>'),
     co: svg('<path d="M5 21V4h11l-1.5 4L16 12H5"/>'),
     bang: svg('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>'),
     cot: svg('<path d="M5 6h9M5 12h14M5 18h6"/>'),
@@ -39,6 +44,7 @@
   let shown = null;                 // câu trả lời có màn đang mở ở ngăn phải
   let mode = 'cho';                 // 'cho' đang hỏi máy chủ; 'bat' được hỏi; 'tat' không được hỏi; 'loi' không đọc được trạng thái
   let ticker = null;
+  let stepView = null;              // vẽ lại danh sách bước của câu đang tra tại chỗ (phien.onStep)
   let lastAnswer = state.items.findLast(item => item.k === 'a') ?? null;   // câu trả lời mới hơn câu này thì hiện dần
 
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -165,14 +171,59 @@
     return card;
   }
 
-  function answerNode(item, index) {
-    const box = el('div', `hdt-dap${item.error ? ' loi' : ''}${item.thoi ? ' thoi' : ''}`);
-    if (Number.isFinite(item.tra) && !item.error) {
+  // Các bước tra: công cụ gọi liền nhau trùng tên gộp một dòng "×N". `live`: dòng cuối đang chạy (vòng quay thay dấu xong).
+  function stepList(names, live) {
+    const list = el('ol', 'hdt-buoc-ds');
+    const groups = [];
+    for (const name of names) {
+      const last = groups.at(-1);
+      if (last?.name === name) last.lan += 1;
+      else groups.push({ name, lan: 1 });
+    }
+    groups.forEach((group, index) => {
+      const running = live && index === groups.length - 1;
+      const row = el('li', running ? 'dang' : '');
+      const mark = el('span', 'hdt-buoc-dau');
+      if (running) mark.append(el('span', 'hdt-quay'));
+      else mark.innerHTML = ICON.buoc;
+      row.append(mark, el('span', '', phien.buocTen(group.name) + (group.lan > 1 ? ` ×${group.lan}` : '')));
+      list.append(row);
+    });
+    return list;
+  }
+
+  // Dòng đầu câu trả lời: "Đã tra sổ · N giây"; có bước thì là nút mở danh sách bước.
+  function doneLine(item, index) {
+    const seconds = `${Math.max(1, Math.round(item.tra / 1000))} giây`;
+    const names = phien.cleanSteps(item.buoc);
+    if (!names.length) {
       const done = el('span', 'hdt-da-tra');
       done.innerHTML = ICON.xong;
-      done.append(`Đã tra sổ · ${Math.max(1, Math.round(item.tra / 1000))} giây`);
-      box.append(done);
+      done.append(`Đã tra sổ · ${seconds}`);
+      return [done];
     }
+    const toggle = el('button', 'hdt-da-tra');
+    toggle.type = 'button';
+    toggle.innerHTML = ICON.xong;
+    toggle.append(`Đã tra sổ · ${names.length} bước · ${seconds}`);
+    const caret = el('span', 'hdt-da-tra-mo');
+    caret.innerHTML = ICON.xuong;
+    toggle.append(caret);
+    const list = stepList(names, false);
+    list.id = `hdt-buoc-${index}`;
+    toggle.setAttribute('aria-controls', list.id);
+    const show = open => {
+      list.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+    };
+    show(item.moBuoc === true);
+    toggle.addEventListener('click', () => { item.moBuoc = list.hidden; show(item.moBuoc); syncDown(); });
+    return [toggle, list];
+  }
+
+  function answerNode(item, index) {
+    const box = el('div', `hdt-dap${item.error ? ' loi' : ''}${item.thoi ? ' thoi' : ''}`);
+    if (Number.isFinite(item.tra) && !item.error) box.append(...doneLine(item, index));
     box.append(textNode(item.text));
     if (screens?.ok(item.man)) box.append(screenCard(item, index));
     if (item.notes?.length) {
@@ -205,6 +256,7 @@
   }
 
   function waitingNode() {
+    const box = el('div', 'hdt-cho-khoi');
     const row = el('div', 'hdt-cho');
     row.setAttribute('role', 'status');
     const icon = el('span', 'hdt-buoc');
@@ -219,7 +271,20 @@
     stop.addEventListener('click', () => { phien.giveUp(); els.input.focus(); });
     row.append(icon, text, stop);
     ticker = setInterval(() => { if (state.pending) say(); }, 1000);
-    return row;
+    const steps = el('div');
+    steps.setAttribute('aria-live', 'off');
+    stepView = () => {
+      const names = phien.cleanSteps(state.pending?.buoc);
+      const scroller = els.scroller;
+      const atEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+      steps.replaceChildren(...(names.length ? [stepList(names, true)] : []));
+      if (atEnd) scroller.scrollTop = scroller.scrollHeight;   // đang ở cuối thì theo bước mới; đang đọc câu cũ thì để yên
+      syncDown();
+    };
+    const names = phien.cleanSteps(state.pending?.buoc);
+    if (names.length) steps.append(stepList(names, true));
+    box.append(row, steps);
+    return box;
   }
 
   // Hiện dần chữ của câu trả lời vừa về: chia đều số chữ cho khoảng 45 khung hình; dòng nguồn và nút hiện khi chữ đủ.
@@ -263,6 +328,7 @@
     root.dataset.cheDo = chatting ? 'chat' : mode;
     els.input.placeholder = chatting ? 'Hỏi tiếp…' : 'Hỏi về sổ, ví dụ: khách nào đang nợ nhiều nhất?';
     clearInterval(ticker);
+    stepView = null;
     if (!chatting || !state.items.includes(shown)) closePanel();   // Cuộc mới, hay câu đã ra khỏi lịch sử
     if (chatting) {
       els.log.replaceChildren();
@@ -340,6 +406,7 @@
     if (event.key === 'Escape') { event.preventDefault(); closePanel(); els.input.focus(); }
   });
   phien.on(render);
+  phien.onStep(() => stepView?.());
   picks();
   start();
 })();

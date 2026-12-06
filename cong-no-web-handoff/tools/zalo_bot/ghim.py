@@ -29,6 +29,7 @@ import re
 import secrets
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -104,6 +105,7 @@ class Open:
     login: str
     ref: str
     pin_id: str
+    steps: bool = False     # API muốn nhận `web_step` (tên từng lần tra lại) trước câu trả lời, như `web.Ask`
 
 
 EVENTS = (ListPins, Pin, Unpin, Open)
@@ -118,8 +120,11 @@ def parse(kind: object, data: dict, login: str) -> ListPins | Pin | Unpin | Open
         return Pin(login, _match(REF, data["ref"], "bad_ref"))
     if kind == "web_unpin" and keys == {"v", "type", "login", "id"}:
         return Unpin(login, _match(PIN_ID, data["id"], "bad_id"))
-    if kind == "web_open" and keys == {"v", "type", "login", "ref", "id"}:
-        return Open(login, _match(REF, data["ref"], "bad_ref"), _match(PIN_ID, data["id"], "bad_id"))
+    if kind == "web_open" and keys in ({"v", "type", "login", "ref", "id"}, {"v", "type", "login", "ref", "id", "buoc"}):
+        steps = data.get("buoc", False)
+        if not isinstance(steps, bool):
+            raise ProtocolError("bad_steps")
+        return Open(login, _match(REF, data["ref"], "bad_ref"), _match(PIN_ID, data["id"], "bad_id"), steps)
     return None
 
 
@@ -218,20 +223,23 @@ class Store:
         return None
 
 
-def replay(api, user: config.User, docs_root: Path | None, recipe: Recipe, now: float) -> tuple[dict | None, list[str], list[dict | None]]:
+def replay(api, user: config.User, docs_root: Path | None, recipe: Recipe, now: float,
+           progress: Callable[[str], None] | None = None) -> tuple[dict | None, list[str], list[dict | None]]:
     """Chạy lại các lần gọi công cụ bằng login và vai trò (theo web) của người mở, rồi dựng màn → (màn hay None, tên công cụ,
     kết quả, lần gọi lỗi là None).
 
     Lần gọi lỗi giữ chỗ bằng None để t1…tK không lệch: màn trỏ tới chỗ đó thì `man.build` báo lỗi (`_locate` chỉ nhận kết quả
     là dict), màn không trỏ tới thì vẫn dựng. Nhờ vậy một lần `tinh` của câu cũ (cộng số lúc đó, số nay đã đổi nên `tinh` từ chối)
     không làm hỏng màn chỉ dựng từ kết quả tra. Không có trần 8 lần như vòng model: số lần đã chặn lúc ghim (`MAX_RECIPE_BYTES`,
-    `man_truoc.MAX_RESULTS`), và chuỗi câu sửa màn có thể quá 8."""
+    `man_truoc.MAX_RESULTS`), và chuỗi câu sửa màn có thể quá 8. `progress(tên công cụ)` trước mỗi lần tra (bước tra hiện dần)."""
     asker = dataclasses.replace(user, role=tools.web_role(api, user, now))
     ctx = tools.Context(api, asker, now=now, link_base="", docs_root=docs_root)
     results: list[dict | None] = []
     names: list[str] = []
     for name, args in recipe.calls:
         names.append(name)
+        if progress is not None:
+            progress(name)
         found = [item for item in results if item is not None]
         result, error = model.run_tool(ctx, name, args, found, 1)
         results.append(None if error else result)
@@ -247,12 +255,13 @@ def pinned(ok: bool, rows: list[dict], loi: str | None = None, pin_id: str | Non
     return _line({"type": "web_pinned", "ok": ok, "loi": loi, "id": pin_id, "ghim": rows})
 
 
-async def handle(channel, event: ListPins | Pin | Unpin | Open) -> bytes:
-    """Một dòng ghim trên socket kênh web. `channel` là `web.WebChannel` (người hỏi, bộ não)."""
+async def handle(channel, event: ListPins | Pin | Unpin | Open, writer=None) -> bytes:
+    """Một dòng ghim trên socket kênh web. `channel` là `web.WebChannel` (người hỏi, bộ não); `writer` là kết nối, để mở màn đã
+    ghim báo từng bước tra lại khi API xin (`buoc`)."""
     service = channel.service
     now = service.clock()
     if isinstance(event, Open):
-        return await _open(channel, event, now)
+        return await _open(channel, event, now, writer)
     if config.web_asker(channel.users, event.login) is None:   # ngoài danh sách hỏi web: không thấy, không sửa ghim
         service.counters.add("web_off", now)
         return pinned(False, [], "tat")
@@ -274,7 +283,7 @@ async def handle(channel, event: ListPins | Pin | Unpin | Open) -> bytes:
         return pinned(False, [], "khong_ghi")
 
 
-async def _open(channel, event: Open, asked_at: float) -> bytes:
+async def _open(channel, event: Open, asked_at: float, writer=None) -> bytes:
     # web nạp ghim để đọc dòng; nạp ngược lúc chạy để không vòng lúc nạp.
     from . import web
 
@@ -293,10 +302,14 @@ async def _open(channel, event: Open, asked_at: float) -> bytes:
         return web.reply(event.ref, "ghim_loi", GONE)
     key = f"web:{user.login}"
     async with service._locks.setdefault(key, asyncio.Lock()):
+        progress = web.StepWriter(event.ref, writer) if event.steps and writer is not None else None
         try:
-            screen, names, results = await asyncio.to_thread(replay, service.api, user, service.cfg.docs_root, recipe, asked_at)
+            screen, names, results = await asyncio.to_thread(replay, service.api, user, service.cfg.docs_root, recipe, asked_at,
+                                                             progress.note if progress is not None else None)
         except Exception:  # noqa: BLE001 (lỗi bất ngờ khi tra lại: báo không mở được, bộ não vẫn chạy)
             screen, names, results = None, [], []
+        if progress is not None:
+            progress.flush()   # bước nào chưa ghi thì ghi ngay, trước dòng trả lời
         now = service.clock()
         record = {**base, "tools": names, "latency_ms": int((now - asked_at) * 1000)}
         failed = sum(item is None for item in results)

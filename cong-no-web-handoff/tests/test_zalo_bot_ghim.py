@@ -81,8 +81,11 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(web.parse(wire(type="web_pin", login=LOGIN, ref=REF)), ghim.Pin(LOGIN, REF))
         self.assertEqual(web.parse(wire(type="web_unpin", login=LOGIN, id="0a1b2c3d")), ghim.Unpin(LOGIN, "0a1b2c3d"))
         self.assertEqual(web.parse(wire(type="web_open", login=LOGIN, ref=REF, id="0a1b2c3d")), ghim.Open(LOGIN, REF, "0a1b2c3d"))
+        self.assertEqual(web.parse(wire(type="web_open", login=LOGIN, ref=REF, id="0a1b2c3d", buoc=True)),
+                         ghim.Open(LOGIN, REF, "0a1b2c3d", True))
         for bad, code in [(wire(type="web_unpin", login=LOGIN, id="../x"), "bad_id"), (wire(type="web_pin", login=LOGIN, ref="x"), "bad_ref"),
-                          (wire(type="web_pins", login=LOGIN, ref=REF), "bad_type")]:
+                          (wire(type="web_pins", login=LOGIN, ref=REF), "bad_type"),
+                          (wire(type="web_open", login=LOGIN, ref=REF, id="0a1b2c3d", buoc=1), "bad_steps")]:
             with self.assertRaises(ProtocolError) as caught:
                 web.parse(bad)
             self.assertEqual(str(caught.exception), code)
@@ -180,6 +183,29 @@ class WebPinTests(unittest.TestCase):
         self.assertEqual((len(names), sum(item is None for item in results)), (10, 0))
         self.assertEqual(screen["o"][0]["gia_tri"], 350000000)
 
+    def test_opening_a_pin_reports_each_lookup_before_the_answer_when_asked(self):
+        class Writer:
+            def __init__(self):
+                self.lines = []
+
+            def write(self, data):
+                self.lines.append(json.loads(data))
+
+        asyncio.run(self.service.web.ask(web.Ask(REF, LOGIN, "khách A nợ bao nhiêu")))
+        pin_id = self.pin()["id"]
+        writer = Writer()
+
+        async def opened():
+            body = await ghim.handle(self.service.web, ghim.Open(LOGIN, OTHER, pin_id, True), writer)
+            return json.loads(body), list(writer.lines)   # bước phải đã ghi trước dòng trả lời
+
+        out, before = asyncio.run(opened())
+        self.assertEqual(out["outcome"], "answered")
+        self.assertEqual(before, [{"v": 1, "type": "web_step", "ref": OTHER, "tool": "no_khach"}])
+        quiet = Writer()
+        asyncio.run(ghim.handle(self.service.web, ghim.Open(LOGIN, OTHER, pin_id), quiet))
+        self.assertEqual(quiet.lines, [])
+
     def test_twelve_pins_at_most_and_other_logins_see_their_own(self):
         store = self.service.pins
         for index in range(ghim.MAX_PINS + 1):   # chỉ 10 màn gần nhất còn ghim được: ghim ngay sau mỗi câu
@@ -212,7 +238,7 @@ class PinApiTests(unittest.TestCase):
                                                        "text": "Mở lại màn đã ghim.", "notes": [], "link": None})
         inner = self.brain.__call__
 
-        def brain_call(payload, timeout):
+        def brain_call(payload, timeout, on_step=None):
             if payload["type"] in ("web_pins", "web_pin", "web_unpin"):
                 self.brain.payloads.append(payload)
                 if payload["type"] == "web_pin":
@@ -221,7 +247,7 @@ class PinApiTests(unittest.TestCase):
                     self.pins = []
                 return {"v": 1, "type": "web_pinned", "ok": True, "loi": None,
                         "id": "0a1b2c3d" if payload["type"] == "web_pin" else None, "ghim": self.pins}
-            return inner(payload, timeout)
+            return inner(payload, timeout, on_step)
 
         self.hoi = v7_hoi.Hoi(brain_call)
 
@@ -253,7 +279,8 @@ class PinApiTests(unittest.TestCase):
 
         opened = self.call("POST", "/api/v7/hoi/ghim/mo", json.dumps({"id": "0a1b2c3d"}).encode())[1]["ma"]
         self.assertEqual(self.answer(opened)["tra_loi"], "Mở lại màn đã ghim.")
-        self.assertEqual(self.brain.payloads[-1], {"v": 1, "type": "web_open", "id": "0a1b2c3d", "ref": opened, "login": LOGIN})
+        self.assertEqual(self.brain.payloads[-1], {"v": 1, "type": "web_open", "id": "0a1b2c3d", "ref": opened, "login": LOGIN,
+                                                   "buoc": True})   # màn mở lại cũng hiện từng bước tra như câu hỏi
 
         self.assertEqual(self.call("POST", "/api/v7/hoi/ghim/bo", json.dumps({"id": "0a1b2c3d"}).encode()), (200, {"ghim": []}))
         for path, raw in (("/api/v7/hoi/ghim/bo", b'{"id": "../../x"}'), ("/api/v7/hoi/ghim/mo", b'{"id": "0a1b2c3d", "login": "x"}'),

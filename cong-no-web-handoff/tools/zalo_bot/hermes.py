@@ -18,6 +18,7 @@ import dataclasses
 import errno
 import json
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -91,6 +92,42 @@ def _draft(reply: dict) -> str:
     return content if isinstance(content, str) else ""
 
 
+WATCH_SECONDS = 0.25        # nhịp xem phiên có công cụ mới (bước tra hiện dần trên web)
+
+
+class StepWatch:
+    """Báo tên công cụ Hermes vừa gọi cho kênh web (bước tra hiện dần). Hermes trả lời một lần ở cuối, công cụ đi qua MCP vào phiên
+    (`Sessions.call` ghi `session.tools` trước khi chạy), nên một luồng nhỏ xem danh sách đó. Đọc không giữ khóa của phiên: khóa
+    bị giữ suốt lúc công cụ chạy, giữ thì bước chỉ hiện khi công cụ đã xong."""
+
+    def __init__(self, sessions: Sessions, ticket: str, progress: Callable[[str], None]):
+        self.sessions, self.ticket, self.progress = sessions, ticket, progress
+        self.sent = 0
+        self.done = threading.Event()
+        self.thread = threading.Thread(target=self._loop, name="hermes-buoc", daemon=True)
+        self.thread.start()
+
+    def _flush(self) -> None:
+        held = self.sessions.get(self.ticket)
+        names = list(held.tools) if held is not None else []
+        for name in names[self.sent:]:
+            self.progress(name)
+        self.sent = max(self.sent, len(names))
+
+    def _loop(self) -> None:
+        while not self.done.wait(WATCH_SECONDS):
+            self._flush()
+
+    def stop(self) -> None:
+        """Dừng luồng rồi báo nốt các công cụ chưa báo (phiên còn mở). Gọi trước khi đóng phiên."""
+        if self.done.is_set():
+            return
+        self.done.set()
+        self.thread.join(1)
+        if not self.thread.is_alive():
+            self._flush()
+
+
 class HermesAnswerer:
     def __init__(self, url: str, key: str, *, sessions: Sessions, budget: Budget, api: WebApi, model_name: str,
                  link_base: str = "", clock: Callable[[], float] = time.time, docs_root=None, fallback=None,
@@ -108,9 +145,11 @@ class HermesAnswerer:
         self.http = http
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
-               link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None) -> model.Answer:
+               link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
+               progress: Callable[[str], None] | None = None) -> model.Answer:
         """`screens`: kênh có ngăn vẽ màn (trang Hỏi đáp). Hermes web luôn có công cụ `dung_man`; không có cờ thì bỏ màn.
-        `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`), mở phiên với các kết quả đó."""
+        `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`), mở phiên với các kết quả đó.
+        `progress`: gọi với tên từng công cụ Hermes gọi, chậm nhất `WATCH_SECONDS` (kênh web hiện dần các bước tra)."""
         started = self.clock()
         asker = dataclasses.replace(user, role=tools.web_role(self.api, user, started))
         base = self.link_base if link_base is None else link_base
@@ -123,6 +162,7 @@ class HermesAnswerer:
         seed = previous.results if previous is not None else ()
         out.reused = len(seed)
         ticket = self.sessions.open(ctx, question, seed, previous.recipe if previous is not None else ())
+        watch = StepWatch(self.sessions, ticket, progress) if progress is not None else None
         try:
             result = self._run(ticket, question, history, started, out, asker.role, previous)
             result.man = result.man if screens else None   # màn chỉ đi kèm kênh có ngăn vẽ (trang Hỏi đáp)
@@ -131,9 +171,14 @@ class HermesAnswerer:
             if self.fallback is None or out.steps > 1:
                 out.text, out.outcome, out.problems = model.FAILED, "error", ["hermes_down"]
                 return out
+            if watch is not None:
+                watch.stop()
             self.sessions.close(ticket)
-            return self.fallback.answer(user, question, history, link_base=link_base, screens=screens, previous=previous)
+            return self.fallback.answer(user, question, history, link_base=link_base, screens=screens, previous=previous,
+                                        progress=progress)
         finally:
+            if watch is not None:
+                watch.stop()
             held = self.sessions.close(ticket)
             if held is not None:
                 out.tools, out.results, out.recipe = list(held.tools), list(held.results), list(held.recipe)

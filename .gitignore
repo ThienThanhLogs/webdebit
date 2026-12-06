@@ -30,3 +30,6 @@ playwright-report/
 credentials*.json
 # Log của scripts/flaky-repeat.js (CHAP-CHON-01)
 .flaky/
+# Kế hoạch, báo cáo và file xem thử của công cụ AI trên máy dev: không thuộc repo. Thiếu dòng này thì bước lint:git của
+# `npm run check` (file mới chưa git add) đỏ ở checkout chính.
+/plans/

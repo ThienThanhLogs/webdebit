@@ -7,8 +7,12 @@
  * câu về muộn bị bỏ. "Báo sai" (POST /api/v7/hoi/bao-sai) chỉ cho câu đã trả lời. "Cuộc mới" xóa lịch sử và gửi "câu mới" để bộ
  * não xóa ngữ cảnh. Không ghi gì lên sổ.
  *
+ * Bước tra (6/12/2026): lượt hỏi lại gửi số bước đã thấy (`&buoc=N`); bot gọi công cụ mới thì máy chủ trả ngay danh sách tên công
+ * cụ, trang hiện dần "Tìm sổ khách", "Xem nợ của khách"… như khung chat của Claude Code. `buocTen` đổi tên công cụ ra lời thường.
+ *
  * Chữ trả lời luôn gán bằng textContent, không HTML: hoi-dap-chu.js chỉ tách chữ thành đoạn, danh sách và số tiền in đậm.
- * Cần cong-no-net.js và hoi-dap-chu.js nạp trước. Mỗi lần phiên đổi (câu mới, câu trả lời, lỗi) thì gọi các hàm đã đăng ký `on`. */
+ * Cần cong-no-net.js và hoi-dap-chu.js nạp trước. Mỗi lần phiên đổi (câu mới, câu trả lời, lỗi) thì gọi các hàm đã đăng ký `on`;
+ * có bước tra mới thì gọi các hàm đăng ký `onStep` (vẽ tại chỗ, không vẽ lại cả khung để chỗ cuộn giữ nguyên). */
 globalThis.HoiDapChung = (() => {
   'use strict';
   const KEY = 'hoi-dap-v1';
@@ -17,16 +21,30 @@ globalThis.HoiDapChung = (() => {
   const STALE_MS = 10 * 60 * 1000;          // máy chủ giữ câu trả lời 10 phút
   const LINK = /^\/[a-z0-9-]+\.html(\?[A-Za-z0-9_.~%&=+-]*)?$/;
   const ERRORS = new Set(['loi', 'error']);
+  const MAX_STEPS = 40;
+  const TOOL = /^[a-z_]{1,40}$/;
+  // Tên công cụ của bot (tools/zalo_bot) → việc nó làm, bằng lời người dùng quen. Tên lạ thì "Tra thêm".
+  const STEP_WORDS = {
+    tim_khach: 'Tìm sổ khách', tong_quan: 'Xem tổng quan nợ', danh_sach_khach: 'Lọc danh sách khách nợ', no_khach: 'Xem nợ của khách',
+    no_theo_thang: 'Xem nợ theo tháng', so_khach_thang: 'Mở sổ khách theo tháng', lich_su_so: 'Xem lịch sử sửa sổ', bang_gia: 'Xem bảng giá',
+    bang_thu: 'Xem phiếu thu', hua_tra: 'Xem hứa trả', bao_cao_thang: 'Xem báo cáo tháng', lan_cuoi_noi_chuyen: 'Xem lần nhắn gần nhất',
+    tim_container: 'Tìm container', tra_tai_lieu: 'Tra quy tắc trong tài liệu', viec_da_lam: 'Xem việc đã làm', may_chay: 'Xem máy chạy',
+    doi_xe: 'Xem đội xe', thu_chi: 'Xem thu chi', nhat_ky_web: 'Xem nhật ký web', viec_can_lam: 'Xem việc cần làm', tinh: 'Tính số',
+    dung_man: 'Dựng màn',
+  };
+  const buocTen = name => (Object.hasOwn(STEP_WORDS, name) ? STEP_WORDS[name] : 'Tra thêm');
+  const cleanSteps = list => (Array.isArray(list) ? list.filter(name => typeof name === 'string' && TOOL.test(name)).slice(0, MAX_STEPS) : []);
   const net = globalThis.CongNoNet;
   const chu = globalThis.HoiDapChu;
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const state = load();
   const listeners = new Set();
+  const stepListeners = new Set();
   const flagging = new Set();                // mã câu đang gửi "Báo sai"
   let polling = false;
   let waitAbort = null;                      // lượt GET câu trả lời đang chờ: Thôi chờ hủy nó ngay
 
-  // `open`, `big`: khung nổi mở không, phóng to không (trang Hỏi đáp không dùng). `pending`: câu đang tra { question, at, ma }.
+  // `open`, `big`: khung nổi mở không, phóng to không (trang Hỏi đáp không dùng). `pending`: câu đang tra { question, at, ma, buoc }.
   function load() {
     try {
       const saved = JSON.parse(sessionStorage.getItem(KEY));
@@ -70,7 +88,7 @@ globalThis.HoiDapChung = (() => {
     question = String(question ?? '').trim().slice(0, MAX_QUESTION);
     if (!question || state.pending) return;
     if (!again) state.items.push({ k: 'q', text: question, at: Date.now() });
-    const mine = { question: pin ? null : question, at: Date.now(), ma: null, ghim: pin };
+    const mine = { question: pin ? null : question, at: Date.now(), ma: null, buoc: [], ghim: pin };
     state.pending = mine;
     save();
     changed();
@@ -93,19 +111,33 @@ globalThis.HoiDapChung = (() => {
     try {
       while (state.pending?.ma) {
         const { ma, question, ghim } = state.pending;
+        const seen = cleanSteps(state.pending.buoc).length;
         waitAbort = new AbortController();
         try {
-          const body = await net.fetchJson(`/api/v7/hoi/tra-loi?ma=${encodeURIComponent(ma)}`, { what: 'câu trả lời', signal: waitAbort.signal });
+          const body = await net.fetchJson(`/api/v7/hoi/tra-loi?ma=${encodeURIComponent(ma)}&buoc=${seen}`,
+            { what: 'câu trả lời', signal: waitAbort.signal });
           if (state.pending?.ma !== ma) continue;   // đã thôi chờ (hay đã hỏi câu khác): bỏ câu về muộn
           misses = 0;
-          if (!body.xong) { await sleep(500); continue; }   // máy chủ đã chờ tới 15 giây; khi nó trả ngay (đông người) thì nghỉ chút
+          const steps = cleanSteps(body.buoc);
+          if (!body.xong) {
+            if (steps.length > seen) {   // bot vừa gọi công cụ mới: vẽ bước rồi hỏi lại ngay
+              state.pending.buoc = steps;
+              save();
+              for (const listener of stepListeners) listener();
+              continue;
+            }
+            await sleep(500);   // máy chủ đã chờ tới 15 giây; khi nó trả ngay (đông người) thì nghỉ chút
+            continue;
+          }
           const askedAt = state.pending.at;
+          const doneSteps = steps.length ? steps : cleanSteps(state.pending.buoc);
           state.pending = null;
           const error = ERRORS.has(body.ket_qua);
           state.items.push({ k: 'a', text: String(body.tra_loi ?? ''), notes: Array.isArray(body.ghi_chu) ? body.ghi_chu.map(String) : [],
             link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null,
             ma: body.ket_qua === 'answered' ? ma : null,   // chỉ câu đã trả lời mới báo sai được
             tra: Math.max(0, Date.now() - askedAt),   // mili giây từ lúc gửi tới lúc nhận: trang Hỏi đáp ghi "Đã tra · N giây"
+            buoc: error ? [] : doneSteps,              // tên công cụ bot đã gọi: trang Hỏi đáp mở lại được danh sách bước
             man: !error && body.man && typeof body.man === 'object' ? body.man : null,   // màn bot dựng (HOI-MAN-01 mục 4), trang vẽ
             ghim: body.ket_qua === 'answered' && ghim ? ghim : null });   // màn mở từ danh sách ghim
           save();
@@ -200,6 +232,6 @@ globalThis.HoiDapChung = (() => {
     return box;
   }
 
-  return { state, save, on: listener => listeners.add(listener), send, giveUp, startOver, flag, flagging, start, waitingSeconds,
-    el, textNode, LINK, MAX_QUESTION };
+  return { state, save, on: listener => listeners.add(listener), onStep: listener => stepListeners.add(listener), send, giveUp, startOver,
+    flag, flagging, start, waitingSeconds, buocTen, cleanSteps, el, textNode, LINK, MAX_QUESTION };
 })();
