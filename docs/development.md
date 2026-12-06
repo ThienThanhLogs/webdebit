@@ -260,7 +260,12 @@ trang: `SoKhachV7Api.idle()` qua `settled(page)` (sổ khách), `ViecCanLam.idle
 chạy, vì lần sau chỉ đi khi lần trước đã vẽ) rồi mới kiểm, không đếm trong một cửa sổ giờ. Trang thiếu tín hiệu thì
 thêm tín hiệu chỉ đọc, không đổi hành vi. Đo bố cục (`boundingBox`) chỉ sau tín hiệu "hết đọc nền": phần tử đã hiện
 vẫn có thể bị lượt vẽ sau thay, và `boundingBox` tìm phần tử rồi mới đo nên trả `null` nếu lượt vẽ chen giữa (ca
-`undefined+undefined` ở `test-viec-can-lam-tong-browser.js`, 18/11).
+`undefined+undefined` ở `test-viec-can-lam-tong-browser.js`, 18/11). Đồng hồ giả: `page.clock.install()` một mình không
+dừng giờ trang, hẹn giờ và `requestAnimationFrame` vẫn chạy theo giờ thật (Playwright 1.64 và 1.65, đo 6/12/2026); muốn giờ chỉ
+chạy ở `runFor`/`fastForward` thì thêm `pauseAt(Date.now() + 60_000)` (giờ phía trước vì `pauseAt` không lùi giờ; hẹn
+giờ tới hạn trong khoảng nhảy chạy một lần). Giờ đã dừng thì trang chỉ hẹn lượt kế khi xử lý xong phản hồi, mà phản hồi
+mạng về chưa phải lúc đó: chờ trang xử lý xong (chữ mới, hay `pollHandled` ở `test-thu-chi-browser.js` khi số không đổi)
+rồi mới tua, kẻo lượt kế không bao giờ tới.
 
 ### Khi nào chạy harness PostgreSQL ở máy
 
