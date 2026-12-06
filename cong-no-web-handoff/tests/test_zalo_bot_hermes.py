@@ -245,11 +245,11 @@ class SkillPlaceholderTests(unittest.TestCase):
             for line in path.read_text(encoding="utf-8").splitlines():
                 for match in verify.PLACEHOLDER.finditer(line):
                     seen += 1
-                    key = match.group(2).rsplit(".", 1)[-1]
+                    kind = verify.placeholder_kind(match.group(2).lstrip(".").split("."))   # cùng luật với verify.fill
                     if "bị chặn" in line:   # câu dạy tránh chỗ trống sai: phải thật sự bị chặn
-                        self.assertIsNone(verify.field_kind(key), (path.parent.name, match.group(0)))
+                        self.assertIsNone(kind, (path.parent.name, match.group(0)))
                     else:
-                        self.assertIsNotNone(verify.field_kind(key), (path.parent.name, match.group(0)))
+                        self.assertIsNotNone(kind, (path.parent.name, match.group(0)))
         self.assertGreater(seen, 10)
 
 
