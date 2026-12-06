@@ -10,12 +10,14 @@ gọi công cụ; các cổng vẫn ở đây:
 - tiền tính vào cùng `Budget` của bot (3 USD/ngày chung): đọc token cộng dồn của phiên Hermes sau mỗi lượt, cộng phần tăng, nhớ
   đệm tính theo giá 1 giờ (cao hơn) cho chắc;
 - Hermes không nối được thì câu đó do bộ trả lời cũ trả lời (`fallback`).
+- Gọi theo luồng (`"stream": true`, `hermes_luong`): kênh web thấy phần nghĩ trong lúc Hermes tra (HOI-MAN-01 mục 6).
 """
 
 from __future__ import annotations
 
 import dataclasses
 import errno
+import http.client
 import json
 import re
 import threading
@@ -25,7 +27,7 @@ import urllib.request
 from collections.abc import Callable
 from urllib.parse import quote
 
-from . import man_truoc, model, tools, tra_truoc, verify
+from . import hermes_luong, man_truoc, model, tools, tra_truoc, verify
 from .budget import Budget
 from .config import User
 from .hermes_tools import Sessions
@@ -57,15 +59,29 @@ class HermesDown(OSError):
 
 
 def http_json(method: str, url: str, key: str, body: dict | None = None, *, timeout: float,
-              headers: dict[str, str] | None = None) -> tuple[dict, dict]:
-    """Một yêu cầu JSON tới Hermes → (thân, header chữ thường). Không tới được: `HermesDown`; quá giờ: `TimeoutError`."""
+              headers: dict[str, str] | None = None, think: Callable[[str], None] | None = None) -> tuple[dict, dict]:
+    """Một yêu cầu JSON tới Hermes → (thân, header chữ thường). Không tới được: `HermesDown`; quá giờ: `TimeoutError`.
+
+    `body` có `"stream": true`: đọc luồng SSE (`hermes_luong.read`, cả luồng trong `timeout`), chữ nghĩ gửi `think`, thân trả về
+    cùng khuôn như không theo luồng. Luồng xong mà không có chữ nháp và `finish_reason` khác `stop` thì `HermesDown`, như Hermes trả
+    502 khi không theo luồng; luồng đứt giữa chừng thì `hermes_luong.StreamCut`."""
     data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+    streaming = isinstance(body, dict) and body.get("stream") is True
     request = urllib.request.Request(url, data=data, method=method, headers={
-        "Authorization": f"Bearer {key}", "Content-Type": "application/json", **(headers or {})})
+        "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+        **({"Accept": "text/event-stream"} if streaming else {}), **(headers or {})})
+    deadline = time.monotonic() + timeout
+    streamed: dict | None = None
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read(MAX_REPLY + 1)
             got = {name.lower(): value for name, value in response.headers.items()}
+            if streaming and got.get("content-type", "").startswith("text/event-stream"):
+                try:
+                    streamed = hermes_luong.read(iter(response.readline, b""), think, deadline)
+                except http.client.HTTPException as error:   # đứt giữa một mẩu (IncompleteRead)
+                    raise hermes_luong.StreamCut(type(error).__name__) from None
+            else:
+                raw = response.read(MAX_REPLY + 1)
     except urllib.error.HTTPError as error:
         if error.code in DOWN_HTTP:
             raise HermesDown(f"http_{error.code}") from None
@@ -77,18 +93,29 @@ def http_json(method: str, url: str, key: str, body: dict | None = None, *, time
         if isinstance(reason, OSError) and reason.errno in DOWN_ERRNO:
             raise HermesDown(type(reason).__name__) from None
         raise
+    if streamed is not None:
+        if not _draft(streamed) and streamed["choices"][0]["finish_reason"] not in (None, "stop"):
+            raise HermesDown("agent_incomplete")
+        return streamed, got
     if len(raw) > MAX_REPLY:
         raise ValueError("reply too large")
     reply = json.loads(raw)
     if not isinstance(reply, dict):
         raise ValueError("reply shape")
+    reasoning = _message(reply).get("reasoning_content")
+    if streaming and think is not None and isinstance(reasoning, str) and reasoning.strip():
+        think(reasoning)   # Hermes trả JSON dù xin luồng: phần nghĩ về một lần ở cuối
     return reply, got
 
 
-def _draft(reply: dict) -> str:
+def _message(reply: dict) -> dict:
     choices = reply.get("choices")
     message = choices[0].get("message") if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
-    content = message.get("content") if isinstance(message, dict) else None
+    return message if isinstance(message, dict) else {}
+
+
+def _draft(reply: dict) -> str:
+    content = _message(reply).get("content")
     return content if isinstance(content, str) else ""
 
 
@@ -146,11 +173,12 @@ class HermesAnswerer:
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
                link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
-               progress: Callable[[str], None] | None = None) -> model.Answer:
+               progress: Callable[[str], None] | None = None, think: Callable[[str], None] | None = None) -> model.Answer:
         """`screens`: kênh có ngăn vẽ màn (trang Hỏi đáp). Hermes web luôn có công cụ `dung_man`; không có cờ thì bỏ màn.
         `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`), mở phiên với các kết quả đó.
         `progress`: gọi với tên từng công cụ Hermes gọi, chậm nhất `WATCH_SECONDS` (kênh web hiện dần các bước tra); lần tra sẵn
-        (`tra_truoc`, chạy trước khi gửi Hermes) báo ở lượt xem đầu tiên."""
+        (`tra_truoc`, chạy trước khi gửi Hermes) báo ở lượt xem đầu tiên.
+        `think`: gọi với từng đoạn chữ nghĩ (bản tóm tắt, chưa che số) Hermes gửi trong luồng."""
         started = self.clock()
         asker = dataclasses.replace(user, role=tools.web_role(self.api, user, started))
         base = self.link_base if link_base is None else link_base
@@ -169,7 +197,7 @@ class HermesAnswerer:
                                     [*recipe, *((tra_truoc.NAME, lookup.args) for lookup in ready)], [tra_truoc.NAME] * len(ready))
         watch = StepWatch(self.sessions, ticket, progress) if progress is not None else None
         try:
-            result = self._run(ticket, question, history, started, out, asker.role, previous, ready)
+            result = self._run(ticket, question, history, started, out, asker.role, previous, ready, think)
             result.man = result.man if screens else None   # màn chỉ đi kèm kênh có ngăn vẽ (trang Hỏi đáp)
             return result
         except HermesDown:
@@ -180,7 +208,7 @@ class HermesAnswerer:
                 watch.stop()
             self.sessions.close(ticket)
             return self.fallback.answer(user, question, history, link_base=link_base, screens=screens, previous=previous,
-                                        progress=progress)
+                                        progress=progress, think=think)
         finally:
             if watch is not None:
                 watch.stop()
@@ -189,7 +217,8 @@ class HermesAnswerer:
                 out.tools, out.results, out.recipe = list(held.tools), list(held.results), list(held.recipe)
 
     def _run(self, ticket: str, question: str, history, started: float, out: model.Answer, role: str,
-             previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = ()) -> model.Answer:
+             previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = (),
+             think: Callable[[str], None] | None = None) -> model.Answer:
         # Vai trò chỉ để Hermes chọn lời (kỹ năng gioi-thieu, viec-quan-ly); công cụ vẫn chặn theo vai trò mang trong phiên.
         first = (f"Mã phiên: {ticket}\nVai trò người hỏi: {ROLE_WORDS.get(role, ROLE_WORDS['user'])}\n\n"
                  f"{model.with_history(question, history, started, previous, ready)}")
@@ -197,6 +226,7 @@ class HermesAnswerer:
         session_id: str | None = None
         charged: dict[str, dict[str, int]] = {}
         retried = False
+        thinking = {"think": think} if think is not None else {}
         for step in (1, 2):
             out.steps = step
             left = model.DEADLINE - (self.clock() - started)
@@ -209,8 +239,8 @@ class HermesAnswerer:
             headers = {"X-Hermes-Session-Id": session_id} if session_id else None
             try:
                 reply, got = self.http("POST", f"{self.url}/v1/chat/completions", self.key,
-                                       {"model": "hermes-agent", "stream": False, "messages": messages},
-                                       timeout=max(left, model.MIN_CALL_SECONDS), headers=headers)
+                                       {"model": "hermes-agent", "stream": True, "messages": messages},
+                                       timeout=max(left, model.MIN_CALL_SECONDS), headers=headers, **thinking)
             except (HermesDown, TimeoutError) as error:
                 if isinstance(error, HermesDown):
                     raise

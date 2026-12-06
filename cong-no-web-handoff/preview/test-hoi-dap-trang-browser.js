@@ -36,9 +36,12 @@ function makeServer(state) {
       }
       if (route === '/api/v7/hoi/tra-loi') {
         state.seen.push(url.searchParams.get('buoc'));
-        // Bước tra như máy chủ thật: có bước mới hơn số trang đã thấy thì trả ngay, không thì chờ chút rồi trả "chưa xong".
-        const waiting = () => (state.steps ? { xong: false, buoc: state.steps } : { xong: false });
-        if (!state.release && state.steps?.length > Number(url.searchParams.get('buoc'))) return out(waiting());
+        state.thought.push(url.searchParams.get('nghi'));
+        // Bước tra và phần nghĩ như máy chủ thật: có bước hay đoạn nghĩ mới hơn số trang đã thấy thì trả ngay, không thì chờ chút
+        // rồi trả "chưa xong".
+        const waiting = () => ({ xong: false, ...(state.steps ? { buoc: state.steps } : {}), ...(state.thinks ? { nghi: state.thinks } : {}) });
+        const newer = state.steps?.length > Number(url.searchParams.get('buoc')) || state.thinks?.length > Number(url.searchParams.get('nghi'));
+        if (!state.release && newer) return out(waiting());
         if (!state.release) return setTimeout(() => out(waiting()), 50);
         return out(state.answer());
       }
@@ -75,7 +78,7 @@ function makeServer(state) {
 }
 
 async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, reducedMotion = 'reduce', start = '/hoi-dap.html' } = {}) {
-  const shared = { posts: [], flags: [], seen: [], pinPosts: [], opens: [], on: true, release: true, statusFails: 0, answer: () => ANSWER, ...state };
+  const shared = { posts: [], flags: [], seen: [], thought: [], pinPosts: [], opens: [], on: true, release: true, statusFails: 0, answer: () => ANSWER, ...state };
   const server = makeServer(shared);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
@@ -198,6 +201,65 @@ test('Trang Hỏi đáp: bước tra hiện dần từng dòng khi bot gọi cô
   await toggle.click();
   assert.equal(await page.locator('.hdt-dap .hdt-buoc-ds').isVisible(), false);
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+}));
+
+// HOI-MAN-01 mục 6: đoạn nghĩ máy chủ gửi đã che số (•••); trang xen giữa các bước theo `sau`.
+const THINKS = [{ sau: 0, chu: 'Cần tìm sổ KHACH BAY trước.' }, { sau: 1, chu: 'Có mã sổ 7.' }, { sau: 1, chu: 'Xem nợ, tổng ••• đ.' }];
+
+test('Trang Hỏi đáp: phần nghĩ hiện dần xen giữa các bước, đoạn liền nhau một khối, số che có ghi chú; xong gập thành Đã nghĩ và tra sổ', () => withPage({ release: false, steps: [], thinks: [] }, async (page, state) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'KHACH BAY còn nợ bao nhiêu?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdt-cho');
+  state.thinks = THINKS.slice(0, 1);
+  await page.waitForSelector('.hdt-buoc-ds li.hdt-nghi');
+  assert.deepEqual(await page.locator('.hdt-buoc-ds li').allTextContents(), ['Cần tìm sổ KHACH BAY trước.']);
+  assert.equal(await page.locator('.hdt-buoc-ds li.dang').count(), 0);   // đang nghĩ, chưa gọi công cụ: không vòng quay
+  assert.equal(await page.locator('.hdt-nghi-che').count(), 0);   // chưa có số bị che: không ghi chú
+  state.steps = ['tim_khach'];
+  state.thinks = THINKS;
+  await page.waitForSelector('.hdt-nghi-che');
+  assert.deepEqual(await page.locator('.hdt-buoc-ds li').allTextContents(),
+    ['Cần tìm sổ KHACH BAY trước.', 'Tìm sổ khách', 'Có mã sổ 7.\n\nXem nợ, tổng ••• đ.', 'Số trong phần nghĩ được che (•••), số đúng ở câu trả lời.']);
+  assert.equal(await page.locator('.hdt-buoc-ds li.hdt-nghi').nth(1).locator('svg').count(), 1);   // dấu bóng đèn
+  state.steps = ['tim_khach', 'no_khach'];
+  await page.waitForSelector('.hdt-buoc-ds li.dang');
+  assert.equal(await page.locator('.hdt-buoc-ds li.dang').textContent(), 'Xem nợ của khách');
+  assert.ok(state.thought.includes('1') && state.thought.includes('3'), `trang báo số đoạn nghĩ đã thấy: ${state.thought}`);
+  const box = await page.locator('.hdt-buoc-ds li.hdt-nghi').nth(1).evaluate(node => ({ wrap: getComputedStyle(node.querySelector('.hdt-nghi-chu')).whiteSpace, lines: node.getBoundingClientRect().height }));
+  assert.equal(box.wrap, 'pre-line');   // hai đoạn của một khối xuống dòng như bot viết
+  assert.ok(box.lines > 40, `khối hai đoạn cao hơn một dòng: ${box.lines}`);
+  state.answer = () => ({ ...ANSWER, buoc: ['tim_khach', 'no_khach'], nghi: THINKS });
+  state.release = true;
+  await page.waitForSelector('.hdt-dap');
+  const toggle = page.locator('button.hdt-da-tra');
+  assert.match(await toggle.textContent(), /^Đã nghĩ và tra sổ · 2 bước · \d+ giây$/);
+  assert.equal(await page.locator('.hdt-dap .hdt-buoc-ds').isVisible(), false);
+  await toggle.click();
+  assert.deepEqual(await page.locator('.hdt-dap .hdt-buoc-ds li').allTextContents(),
+    ['Cần tìm sổ KHACH BAY trước.', 'Tìm sổ khách', 'Có mã sổ 7.\n\nXem nợ, tổng ••• đ.', 'Xem nợ của khách', 'Số trong phần nghĩ được che (•••), số đúng ở câu trả lời.']);
+  assert.equal(await page.locator('.hdt-dap .hdt-buoc-ds li.dang').count(), 0);
+  assert.equal((await page.locator('.hdt-dap .hoi-dap-chu').textContent()).includes('Cần tìm sổ'), false);   // phần nghĩ không lẫn vào câu trả lời
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+}));
+
+test('Trang Hỏi đáp: chỉ nghĩ, không tra sổ thì gập thành Đã nghĩ; đoạn nghĩ sai khuôn bỏ; câu lỗi không giữ phần nghĩ', () => withPage({
+  answer: () => ({ ...ANSWER, nghi: [{ sau: 0, chu: '  Câu chào, không cần tra sổ.  ' }, { sau: -1, chu: 'sai' }, { sau: 0, chu: 7 }, null, { sau: 0, chu: '   ' }] }),
+}, async (page, state) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'Chào bot');
+  await page.keyboard.press('Enter');
+  const toggle = page.locator('button.hdt-da-tra');
+  await toggle.waitFor();
+  assert.match(await toggle.textContent(), /^Đã nghĩ · \d+ giây$/);
+  await toggle.click();
+  assert.deepEqual(await page.locator('.hdt-dap .hdt-buoc-ds li').allTextContents(), ['Câu chào, không cần tra sổ.']);
+  assert.equal(await page.locator('.hdt-nghi-che').count(), 0);
+  state.answer = () => ({ xong: true, ket_qua: 'loi', tra_loi: 'Bot đang bận.', nghi: THINKS });
+  await page.fill('#hdt-cau', 'Hỏi tiếp');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-dap').length === 2);
+  assert.equal(await page.locator('.hdt-dap').nth(1).locator('.hdt-buoc-ds, button.hdt-da-tra').count(), 0);
 }));
 
 test('Trang Hỏi đáp: câu trả lời mới hiện dần rồi đủ chữ; nguồn và nút hiện khi chữ đủ', () => withPage({}, async page => {

@@ -2,7 +2,8 @@
 // Tên khách (KHACH AN, KHACH BAY, KHACH CAU) và mọi số đều bịa. Câu trả lời chọn theo chữ trong câu hỏi:
 //   "so sánh" → màn so sánh hai khách cạnh nhau; "nhiều nhất" → bảng; "quá hạn", "rủi ro", "trễ" → màn tổng hợp;
 //   "tháng" → cột theo tháng; câu khác → chữ không có màn. Ghim màn (HOI-MAN-01 mục 5): sẵn ba màn đã ghim; ghim, bỏ ghim giữ trong
-//   trang; mở màn đã ghim trả lại màn cùng loại với "số vừa tra lại".
+//   trang; mở màn đã ghim trả lại màn cùng loại với "số vừa tra lại". Ba câu có màn kèm bước tra và phần nghĩ (HOI-MAN-01 mục 6,
+//   số trong phần nghĩ đã che như bộ não che).
 (() => {
 'use strict';
 const SO = '/so-khach-v7-live.html?customer=7';
@@ -21,12 +22,22 @@ const TABLE = { loai: 'bang', tieu_de: 'Khách nợ nhiều nhất', nguon: NGUO
 const ANSWERS = [
   [/so sánh/i, {
     tra_loi: 'KHACH AN còn nợ **186.400.000 đ**, gần gấp đôi KHACH BAY; nợ cuối tháng của KHACH AN tăng dần từ tháng 7, KHACH BAY gần như đứng yên.',
+    buoc: ['tim_khach', 'tim_khach', 'no_theo_thang', 'no_theo_thang', 'dung_man'],
+    nghi: [{ sau: 0, chu: 'Cần so hai khách: tìm sổ KHACH AN và KHACH BAY trước.' },
+      { sau: 2, chu: 'Có mã sổ 8 và 7. Xem nợ cuối tháng từ tháng 7 của cả hai để thấy chiều đi.' },
+      { sau: 4, chu: 'KHACH AN tăng đều, nay ••• đ; KHACH BAY quanh ••• đ.\nĐặt hai bên cạnh nhau, cùng thang cột.' }],
     man: { loai: 'nhieu', tieu_de: 'So sánh KHACH AN và KHACH BAY', nguon: 'Sổ khách', mo: null, canh: true, khoi: [
       ...side('KHACH AN', 186400000, 42000000, [74000000, 88500000, 112000000, 139600000, 161000000, 186400000]),
       ...side('KHACH BAY', 98500000, null, [96000000, 101200000, 97800000, 99000000, 95400000, 98500000])] } }],
-  [/nhiều nhất/i, { tra_loi: 'KHACH AN đang nợ nhiều nhất: **186.400.000 đ**, trong đó quá hạn 42.000.000 đ.', man: TABLE }],
+  [/nhiều nhất/i, { tra_loi: 'KHACH AN đang nợ nhiều nhất: **186.400.000 đ**, trong đó quá hạn 42.000.000 đ.', man: TABLE,
+    buoc: ['danh_sach_khach', 'dung_man'],
+    nghi: [{ sau: 0, chu: 'Người hỏi muốn biết khách nào nợ nhiều nhất: lấy danh sách khách xếp theo nợ.' },
+      { sau: 1, chu: 'KHACH AN đứng đầu với ••• đ, quá hạn ••• đ. Dựng bảng ba khách đầu để dễ so.' }] }],
   [/quá hạn|rủi ro|trễ/i, {
     tra_loi: 'Đang quá hạn **54.000.000 đ** ở 2 khách, khoảng 15% tổng nợ.',
+    buoc: ['tong_quan', 'danh_sach_khach', 'dung_man'],
+    nghi: [{ sau: 0, chu: 'Hỏi về nợ quá hạn: xem tổng quan trước, rồi lọc khách quá hạn.' },
+      { sau: 2, chu: 'Quá hạn ••• đ ở 2 khách, chừng ••• tổng nợ. Gom thẻ số, tuổi nợ và bảng khách vào một màn.' }],
     man: { loai: 'nhieu', tieu_de: 'Rủi ro công nợ', nguon: NGUON, mo: '/dashboard-v7.html', khoi: [
       { loai: 'the_so', tieu_de: 'Số chính', nguon: NGUON, mo: null, o: [
         card('Quá hạn', 54000000, { muc: 'xau', phu: [{ nhan: 'tổng nợ', kieu: 'ti_le', gia_tri: '15,4' }, { nhan: 'khách quá hạn', kieu: 'so', gia_tri: 2 }] }),

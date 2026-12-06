@@ -230,6 +230,9 @@ if (process.argv.includes('--preview')) {
 
   test('chip và nhãn ở 390px: trang không cuộn ngang', async () => withPage({ inbox: withHeld }, async page => {
     await page.locator('.dc-filter').waitFor();
+    // Khách lệch (sổ 7) mở sẵn bảng đối chiếu: /api/v7/sheet/doi-chieu về sau khi chip đã hiện thì vẽ lại cả #inbox-root.
+    // boundingBox() tìm phần tử rồi mới đo nên trả null nếu lượt vẽ đó chen giữa (CHAP-CHON-01, 6/12): đo khi mọi lượt đọc nền đã vẽ.
+    await page.evaluate(() => window.ViecCanLam.idle());
     assert.ok(await noOverflow(page), 'trang tràn ngang');
     const box = await page.locator('.dc-filter').boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= 390);
