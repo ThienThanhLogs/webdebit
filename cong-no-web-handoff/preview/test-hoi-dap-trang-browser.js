@@ -397,7 +397,7 @@ test('Trang Hỏi đáp: ô trống bấm ↑ gọi lại câu đã hỏi, ↓ v
   await page.keyboard.press('Escape');
   await page.waitForSelector('.hdt-dap.thoi');
   assert.equal(await page.locator('.hdt-cho').count(), 0);   // hết khối chờ
-  assert.deepEqual(state.posts.map(post => post.cau_hoi), ['Câu một', 'Câu hai', 'câu mới', 'Câu ba']);
+  assert.deepEqual(state.posts.map(post => post.cau_hoi), ['Câu một', 'Câu hai', 'Câu ba']);   // Cuộc mới không gửi gì (mã cuộc mới, #877)
 }));
 
 test('Trang Hỏi đáp: hỏi ở khung nổi rồi bấm mở trang Hỏi đáp thì cuộc hỏi vẫn tiếp, câu trả lời về trên trang', () => withPage({ release: false }, async (page, state) => {
