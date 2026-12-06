@@ -32,6 +32,7 @@ import asyncio
 import contextlib
 import json
 import re
+import threading
 from dataclasses import dataclass
 
 from . import config, core, man_truoc, model, protocol, tools
@@ -113,21 +114,33 @@ def step(ref: str, tool: str) -> bytes:
     return _line({"type": "web_step", "ref": ref, "tool": tool})
 
 
-def progress_writer(ref: str, writer: asyncio.StreamWriter):
-    """Hàm báo bước cho vòng model (chạy trong luồng khác): ghi dòng `web_step` qua vòng sự kiện, tối đa `MAX_STEPS`, bỏ tên lạ.
-    Kết nối đã đóng hay vòng sự kiện đã dừng thì im lặng: bước tra chỉ để xem, không được làm hỏng câu trả lời."""
-    loop = asyncio.get_running_loop()
-    sent = 0
+class StepWriter:
+    """Báo bước cho vòng model: gọi `note(tool)` từ luồng của vòng model, dòng `web_step` ghi ra kết nối trên vòng sự kiện, tối đa
+    `MAX_STEPS`, bỏ tên lạ. `flush()` (trên vòng sự kiện) ghi nốt các bước chưa ghi: gọi ngay trước dòng trả lời, để bước luôn đi
+    trước câu trả lời dù lịch của vòng sự kiện chạy việc nào trước (API ngừng đọc ở dòng trả lời). Mỗi bước ghi đúng một lần, theo thứ
+    tự. Kết nối đã đóng hay vòng sự kiện đã dừng thì im lặng: bước tra chỉ để xem, không được làm hỏng câu trả lời."""
 
-    def note(tool: str) -> None:
-        nonlocal sent
-        if sent >= MAX_STEPS or not isinstance(tool, str) or not TOOL_NAME.fullmatch(tool):
-            return
-        sent += 1
+    def __init__(self, ref: str, writer: asyncio.StreamWriter):
+        self.ref, self.writer = ref, writer
+        self.loop = asyncio.get_running_loop()
+        self.lock = threading.Lock()
+        self.lines: list[bytes] = []
+        self.sent = 0
+
+    def note(self, tool: str) -> None:
+        with self.lock:
+            if len(self.lines) >= MAX_STEPS or not isinstance(tool, str) or not TOOL_NAME.fullmatch(tool):
+                return
+            self.lines.append(step(self.ref, tool))
         with contextlib.suppress(RuntimeError):
-            loop.call_soon_threadsafe(writer.write, step(ref, tool))
+            self.loop.call_soon_threadsafe(self.flush)
 
-    return note
+    def flush(self) -> None:
+        with self.lock:
+            fresh, self.sent = self.lines[self.sent:], len(self.lines)
+        with contextlib.suppress(RuntimeError, OSError):
+            for line in fresh:
+                self.writer.write(line)
 
 
 def reply(ref: str, outcome: str, text: str, notes: list[str] | tuple = (), link: str | None = None, screen: dict | None = None) -> bytes:
@@ -241,12 +254,15 @@ class WebChannel:
         previous = man_truoc.usable(service._previous.get(key), started) if history else None
         answerer = service.web_answerer(user.login)   # Hermes web cho login trong `hermes_web` (HERMES-WEB-01)
         # Chỉ truyền `progress` khi API xin bước: bộ trả lời không có tham số đó (bản cũ, bản giả) vẫn chạy như trước.
-        steps = {"progress": progress_writer(event.ref, writer)} if event.steps and writer is not None else {}
+        progress = StepWriter(event.ref, writer) if event.steps and writer is not None else None
+        steps = {"progress": progress.note} if progress is not None else {}
         try:
             result = await asyncio.to_thread(answerer.answer, user, event.text, history, link_base="", screens=True,
                                              previous=previous, **steps)
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
             result = model.Answer(model.FAILED, "error", problems=["unexpected"])
+        if progress is not None:
+            progress.flush()   # bước nào chưa ghi thì ghi ngay, trước dòng trả lời mà handle() sắp ghi
         now = service.clock()
         service.counters.add(f"web_{result.outcome}", now)
         if answerer is not service.answerer:

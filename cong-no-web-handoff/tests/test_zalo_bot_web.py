@@ -236,14 +236,45 @@ class WebChannelTests(unittest.TestCase):
         service = brain.Service(self.cfg, {}, core.Memory(), clock=lambda: NOW, answerer=Chatty(),
                                 web_users={LOGIN: config.User("", LOGIN, "admin")})
         writer = Writer()
-        out = json.loads(asyncio.run(service.web.ask(web.Ask(REF, LOGIN, "khách A nợ bao nhiêu", True), writer)))
+
+        async def asked():
+            body = await service.web.ask(web.Ask(REF, LOGIN, "khách A nợ bao nhiêu", True), writer)
+            return body, len(writer.lines)   # đếm ngay lúc có câu trả lời: mọi bước phải đã ghi trước dòng đó
+
+        body, written = asyncio.run(asked())
+        out = json.loads(body)
         self.assertEqual(out["outcome"], "answered")
+        self.assertEqual(written, web.MAX_STEPS)
         self.assertEqual(len(writer.lines), web.MAX_STEPS)
         self.assertEqual(writer.lines[:3], [{"v": 1, "type": "web_step", "ref": REF, "tool": name} for name in ("tim_khach", "no_khach", "tinh")])
         service.answerer = FakeAnswerer(answered())
         quiet = Writer()
         asyncio.run(service.web.ask(web.Ask(REF, LOGIN, "khách A nợ bao nhiêu"), quiet))
         self.assertEqual(quiet.lines, [])
+
+    def test_step_writer_writes_each_step_once_in_order_when_flushed_before_the_loop_turns(self):
+        class Writer:
+            def __init__(self):
+                self.lines = []
+
+            def write(self, data):
+                self.lines.append(json.loads(data)["tool"])
+
+        async def scenario():
+            writer = Writer()
+            steps = web.StepWriter(REF, writer)
+            steps.note("tim_khach")
+            steps.note("no_khach")
+            steps.flush()                 # như _answer: ghi trước khi các lần ghi đã hẹn của vòng sự kiện kịp chạy
+            before = list(writer.lines)
+            await asyncio.sleep(0)        # các lần ghi đã hẹn chạy: không còn gì mới, không ghi lặp
+            steps.note("tinh")
+            await asyncio.sleep(0)
+            return before, writer.lines
+
+        before, after = asyncio.run(scenario())
+        self.assertEqual(before, ["tim_khach", "no_khach"])
+        self.assertEqual(after, ["tim_khach", "no_khach", "tinh"])
 
     def test_unexpected_error_in_model_loop_gives_fixed_sentence(self):
         class Broken:
