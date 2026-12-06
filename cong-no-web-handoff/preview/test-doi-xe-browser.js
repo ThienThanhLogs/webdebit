@@ -428,7 +428,7 @@ test('Tải lỗi có Thử lại; thiếu quyền báo câu của máy chủ; 1
     const size = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
     assert.ok(size.scroll <= size.client, `cuộn ngang: ${JSON.stringify(size)}`);
     const links = page.locator('.app-nav nav a');
-    assert.equal(await links.count(), 7);   // QUYEN-02: năm trang làm sổ + Lịch sử (LICH-SU-GHI-SO-01) + Quản trị
+    assert.equal(await links.count(), 8);   // QUYEN-02: năm trang làm sổ + Lịch sử (LICH-SU-GHI-SO-01) + Hỏi đáp (HOI-MAN-01) + Quản trị
     const last = await links.last().boundingBox();
     assert.ok(last.y + last.height <= 560, `mục cuối menu ra ngoài khung: ${last.y + last.height}`);
     assert.equal(await page.locator('nav.admin-tabs a.active').innerText(), 'Đội xe');   // QUYEN-02: dải thẻ Quản trị

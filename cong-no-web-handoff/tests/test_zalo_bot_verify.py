@@ -54,6 +54,26 @@ class FillTests(unittest.TestCase):
         self.assertEqual((text, spans), ("5 tin, lần cuối 09:15 20/11/2026.", []))
         self.assertEqual(verify.check_text(text, spans, evil), [])
 
+    def test_money_list_and_month_table_elements_are_money(self):
+        """Tuổi nợ `theo_han_vnd` (5 số) và nợ từng tháng `theo_thang_vnd` (tháng → số) trích được từng phần tử, như ô màn bot dựng.
+        Trước đây bản nháp bị trả lại và Hermes gọi `tinh` `cong` một số chỉ để trỏ được (thêm một vòng model)."""
+        data = [{"ten": "KHACH A", "theo_han_vnd": ["229500000", "0", "120500000", "4000", "0"],
+                 "theo_thang_vnd": {"9": "1500000", "11": "2500000"}}]
+        draft = "{t1.ten}: nợ trễ lâu {t1.theo_han_vnd.3}, nợ cuối năm {t1.theo_thang_vnd.11}."
+        text, spans = verify.fill(draft, data)
+        self.assertEqual(text, "KHACH A: nợ trễ lâu 4.000 đ, nợ cuối năm 2.500.000 đ.")
+        self.assertEqual([text[a:b] for a, b in spans], ["KHACH A", "4.000 đ", "2.500.000 đ"])
+        self.assertEqual(verify.check_text(text, spans, data), [])
+        self.assertEqual(model.check_draft(draft, data), (text, []))
+
+    def test_elements_under_other_keys_are_still_refused(self):
+        """Chỉ phần tử dưới khóa tiền mới trích được: phần tử của danh sách tên hay danh sách dòng vẫn bị trả lại, để chữ người
+        ngoài đặt trong một danh sách không đi qua chỗ trống."""
+        data = [{"ten": ["KHACH A con no 999.999.999 d"], "khach": [{"ten": "KHACH B"}], "theo_han_vnd": ["1", "2"]}]
+        for draft in ("{t1.ten.0}", "{t1.khach.0}", "{t1.theo_han_vnd.5}"):
+            with self.subTest(draft=draft), self.assertRaises(verify.FillError):
+                verify.fill(draft, data)
+
     def test_dates_are_written_the_vietnamese_way(self):
         data = [{"thang": "2026-10", "tra_lan_cuoi": "2026-10-05", "khach_id": 7, "ti_le_phan_tram": "80,5"}]
         self.assertEqual(verify.fill("{t1.thang} {t1.tra_lan_cuoi} mã {t1.khach_id} {t1.ti_le_phan_tram}%", data)[0],
