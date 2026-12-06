@@ -34,7 +34,7 @@ Cập nhật file này mỗi khi cấu trúc hoặc thành phần Harness thay �
 | `cong-no-web-handoff/` | Mã web/tools/tests (Python + JS) đang phát triển |
 | `cong-no-web-handoff/schema/v7_schema_current.pgsql` | SINH TỰ ĐỘNG bởi `tools/v7_schema_snapshot.py`: định nghĩa hiện hành của mọi hàm/view/bảng/quyền V7, mỗi thứ một lần. Đọc ở đây thay vì dò migration; không sửa tay, không chạy trên `hao`; CI so với SQL nguồn |
 | `.github/workflows/test.yml` | CI chạy `npm run check` |
-| `.github/workflows/flaky-nightly.yml` | Hằng đêm (và chạy tay) chạy bộ test browser 10 lượt trên ubuntu và windows bằng `scripts/flaky-repeat.js`, bảng ca nào đỏ mấy lần; đỏ thì job đỏ ([cách đọc](docs/development.md#job-đêm-tìm-test-chập-chờn)) |
+| `.github/workflows/flaky-nightly.yml` | Hằng đêm (và chạy tay) chạy bộ test browser 10 lượt trên ubuntu và windows bằng `scripts/flaky-repeat.js`, bảng ca nào đỏ mấy lần; thêm job lái mọi bản đồ tính năng của skill `kiem-chung-web` một lượt (`scripts/kiem-chung-web.js --tat-ca`); đỏ thì job đỏ ([cách đọc](docs/development.md#job-đêm-tìm-test-chập-chờn)) |
 | `.github/workflows/deploy-hao.yml` | Sau `Tests` xanh trên `main`: vào tailnet, kiểm diff (SQL/migration/loader thì dừng), đẩy gói theo `scripts/deploy/release-paths.txt` lên `hao` |
 | `.github/dependabot.yml` | Nâng phụ thuộc hằng tuần, gom một PR mỗi hệ (actions ghim SHA, npm, pip; thêm kênh và venv bot Zalo) |
 

@@ -43,6 +43,7 @@ Bản thử không có máy chủ: nó chứng minh giao diện gửi đúng l�
 - Kịch bản đỏ sau một thay đổi giao diện có hai khả năng: bản đồ cũ (sửa bản đồ) hoặc màn hỏng (sửa màn). Không sửa bản đồ để che một màn hỏng.
 - Bẫy của một màn ghi vào mục `## Chỗ hay lừa` của màn đó, không ghi vào memory của phiên.
 - `scripts/test-kiem-chung-web.js` (trong `npm run check`) chặn file bản đồ thiếu mục, kịch bản không đọc được, thiếu trang, thiếu dữ liệu giả hoặc chưa có trong README.
+- Mỗi đêm job `Bản đồ tính năng` của workflow `Flaky nightly` lái mọi màn (`node scripts/kiem-chung-web.js --tat-ca --ra <thư mục>`); màn nào đỏ thì job đỏ và GitHub gửi email. Nhờ vậy bản đồ lệch với màn được biết trong một ngày, không đợi tới lần lái sau. Cách đọc: [Job đêm](../../../docs/development.md#job-đêm-tìm-test-chập-chờn).
 
 **Hoàn thành khi:** báo cáo nêu màn đã lái, lệnh đã chạy và mã thoát, trạng thái nào đã xem ảnh, đường nào không tới được và đã thay bằng gì.
 
