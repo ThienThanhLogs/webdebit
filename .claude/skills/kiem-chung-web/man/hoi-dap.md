@@ -6,6 +6,7 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 
 - Màn chào: câu chào, ô gõ ở giữa khung, bốn câu gợi ý bấm là hỏi ngay.
 - Gửi câu hỏi (Enter; Shift+Enter xuống dòng): trang chuyển thành cột chat, hiện "Đang tra sổ…" kèm số giây, rồi câu trả lời có dòng "Đã tra sổ", số tiền in đậm, nguồn.
+- Đang tra: các bước bot tra ("Tìm sổ khách", "Xem nợ của khách ×2"…) hiện dần từng dòng, xen giữa là phần nghĩ của bot (dấu bóng đèn, chữ xám); số trong phần nghĩ bị che "•••", cuối danh sách có dòng ghi chú. Trả lời xong danh sách gập thành nút "Đã nghĩ và tra sổ · N bước · M giây" (chỉ nghĩ: "Đã nghĩ · M giây"), bấm mở lại. Khung nổi không có phần nghĩ.
 - Dưới câu trả lời: link mở trang nguồn và nút Báo sai (bấm một lần, đổi thành "Đã báo").
 - Câu trả lời có màn: ngăn phải tự mở, cột chat thu hẹp. Loại màn: bảng (bấm tiêu đề cột để xếp), thẻ số, biểu đồ cột, tuổi nợ chia phần, nợ tăng giảm, màn tổng hợp nhiều khối, màn so sánh hai bên cạnh nhau.
 - Mỗi câu có màn để lại một thẻ trong cột chat: bấm để mở lại màn của câu đó; đóng ngăn bằng nút đóng hoặc Esc.
@@ -52,7 +53,10 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
                {"waitFor": ".hdt-dap:not(.hien)"}, {"fill": ["#hdt-cau", "@bay"]}, {"waitFor": ".hdl-ds:not(.duoi) .hdl-dong >> nth=1"}]},
     {"name": "9-chon-xong", "note": "Enter chọn sổ đầu: ô gõ có tên kèm mã sổ, bảng đóng, chưa gửi",
      "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "@bay"]}, {"waitFor": ".hdl-dong >> nth=0"}, {"press": "Enter"},
-               {"waitFor": "#hdt-cau[aria-expanded=\"false\"]"}]}
+               {"waitFor": "#hdt-cau[aria-expanded=\"false\"]"}]},
+    {"name": "10-phan-nghi", "note": "bấm Đã nghĩ và tra sổ dưới câu trả lời: bước tra và phần nghĩ (số che •••) mở ra",
+     "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "khách nào đang nợ nhiều nhất"]}, {"press": "Enter"},
+               {"waitFor": ".hdt-dap:not(.hien)"}, {"click": "button.hdt-da-tra"}, {"waitFor": ".hdt-dap .hdt-nghi-che"}]}
   ]
 }
 ```
@@ -65,6 +69,7 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Câu trả lời hiện dần từng chữ; trong lúc đó nguồn, link và nút Báo sai đã có trong trang nhưng còn mờ, màn ở ngăn phải thì đã vẽ xong. Chờ `.hdt-dap:not(.hien)` rồi mới chụp: chỉ chờ `.hdt-dap`, `.hdt-bao` hay phần tử của màn thì ảnh ra câu trả lời dở.
 - Mở màn tự động chỉ có ở khung rộng; khung 390px phải bấm thẻ `.hdt-the-man` mới thấy màn.
 - "Đang tra sổ… N giây", Thôi chờ, Hỏi lại: bản thử trả lời ngay nên không dừng được ở trạng thái đang tra; có trong test trình duyệt.
+- Bước tra và phần nghĩ hiện dần lúc đang tra: bản thử trả lời ngay nên chỉ thấy khi bấm nút gập dưới câu trả lời (ba câu có màn có sẵn bước và phần nghĩ); hiện dần có trong test trình duyệt. Phần nghĩ bản thử là chữ viết sẵn, số che sẵn: không chứng minh bộ não che số (test `test_zalo_bot_nghi.py`).
 - Tài khoản chưa bật, lỗi đọc trạng thái, màn sai khuôn bị bỏ, chữ có thẻ HTML hiện nguyên chữ: bản thử không dựng được, có trong test trình duyệt.
 - Link "Mở trang" trong bản thử chỉ hiện câu "Bản thử chỉ có trang này." và không đi đâu.
 - Bảng lệnh và chọn khách chỉ mở khi có sự kiện gõ: `fill` có phát sự kiện `input` nên mở được; bảng mở phía dưới ô gõ ở màn chào (lớp `duoi`), phía trên khi đã có cột chat. Chờ `.hdl-dong` chứ đừng chờ `.hdl-ds`: lúc danh sách khách đang tải bảng chỉ có dòng "Đang tải danh sách khách…".

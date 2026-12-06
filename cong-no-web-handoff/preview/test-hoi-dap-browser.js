@@ -98,7 +98,9 @@ for (const viewport of [{ width: 1265, height: 560 }, { width: 390, height: 700 
   }, viewport));
 }
 
-test('Hỏi đáp: mở bằng nút, đóng bằng Esc trả focus về nút; câu mẫu ra câu trả lời có nguồn và nút Mở trang', () => withPage({ release: false }, async (page, state) => {
+test('Hỏi đáp: mở bằng nút, đóng bằng Esc trả focus về nút; câu mẫu ra câu trả lời có nguồn và nút Mở trang; khung nổi không vẽ phần nghĩ', () => withPage({
+  release: false, answer: () => ({ ...ANSWER, buoc: ['tim_khach'], nghi: [{ sau: 0, chu: 'Cần tìm khách nợ nhiều nhất.' }] }),
+}, async (page, state) => {
   await nut(page).click();
   assert.equal(await khung(page).isVisible(), true);
   assert.equal(await nut(page).isVisible(), false);
@@ -117,6 +119,7 @@ test('Hỏi đáp: mở bằng nút, đóng bằng Esc trả focus về nút; c�
   assert.deepEqual(await page.locator('.hoi-dap-ghi li').allInnerTexts(), ANSWER.ghi_chu);
   assert.equal(await page.locator('.hoi-dap-viec a').getAttribute('href'), '/so-khach-v7-live.html?customer=7');
   assert.equal(await page.locator('.hoi-dap-cho').count(), 0);
+  assert.equal((await khung(page).innerText()).includes('Cần tìm khách'), false);   // phần nghĩ chỉ trang Hỏi đáp vẽ
   await page.keyboard.press('Escape');
   assert.equal(await khung(page).isVisible(), false);
   assert.equal(await page.evaluate(() => document.activeElement.className), 'hoi-dap-nut');

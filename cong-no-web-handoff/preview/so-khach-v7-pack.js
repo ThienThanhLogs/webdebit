@@ -15069,6 +15069,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  *
  * Bước tra (6/12/2026): lượt hỏi lại gửi số bước đã thấy (`&buoc=N`); bot gọi công cụ mới thì máy chủ trả ngay danh sách tên công
  * cụ, trang hiện dần "Tìm sổ khách", "Xem nợ của khách"… như khung chat của Claude Code. `buocTen` đổi tên công cụ ra lời thường.
+ * Phần nghĩ (HOI-MAN-01 mục 6): lượt hỏi lại gửi thêm số đoạn nghĩ đã thấy (`&nghi=M`); câu đang tra và câu trả lời giữ các đoạn
+ * { sau, chu } (chữ đã che số ở máy chủ) để trang Hỏi đáp xen giữa các bước (hoi-dap-nghi.js); khung nổi không vẽ.
  *
  * Chữ trả lời luôn gán bằng textContent, không HTML: hoi-dap-chu.js chỉ tách chữ thành đoạn, danh sách và số tiền in đậm.
  * Cần cong-no-net.js và hoi-dap-chu.js nạp trước. Mỗi lần phiên đổi (câu mới, câu trả lời, lỗi) thì gọi các hàm đã đăng ký `on`;
@@ -15082,6 +15084,8 @@ globalThis.HoiDapChung = (() => {
   const LINK = /^\/[a-z0-9-]+\.html(\?[A-Za-z0-9_.~%&=+-]*)?$/;
   const ERRORS = new Set(['loi', 'error']);
   const MAX_STEPS = 40;
+  const MAX_THINKS = 24;                     // đoạn nghĩ mỗi câu, như máy chủ
+  const MAX_THINK_CHARS = 1000;
   const TOOL = /^[a-z_]{1,40}$/;
   // Tên công cụ của bot (tools/zalo_bot) → việc nó làm, bằng lời người dùng quen. Tên lạ thì "Tra thêm".
   const STEP_WORDS = {
@@ -15094,6 +15098,12 @@ globalThis.HoiDapChung = (() => {
   };
   const buocTen = name => (Object.hasOwn(STEP_WORDS, name) ? STEP_WORDS[name] : 'Tra thêm');
   const cleanSteps = list => (Array.isArray(list) ? list.filter(name => typeof name === 'string' && TOOL.test(name)).slice(0, MAX_STEPS) : []);
+  // Đoạn nghĩ máy chủ gửi → [{ sau, chu }] đúng khuôn, theo thứ tự `sau` (sort ổn định: đoạn cùng chỗ giữ thứ tự về).
+  const cleanThinks = list => (Array.isArray(list) ? list
+    .filter(item => item && Number.isInteger(item.sau) && item.sau >= 0 && item.sau <= MAX_STEPS && typeof item.chu === 'string' && item.chu.trim())
+    .slice(0, MAX_THINKS)
+    .map(item => ({ sau: item.sau, chu: item.chu.trim().slice(0, MAX_THINK_CHARS) }))
+    .sort((a, b) => a.sau - b.sau) : []);
   const net = globalThis.CongNoNet;
   const chu = globalThis.HoiDapChu;
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -15104,7 +15114,7 @@ globalThis.HoiDapChung = (() => {
   let polling = false;
   let waitAbort = null;                      // lượt GET câu trả lời đang chờ: Thôi chờ hủy nó ngay
 
-  // `open`, `big`: khung nổi mở không, phóng to không (trang Hỏi đáp không dùng). `pending`: câu đang tra { question, at, ma, buoc }.
+  // `open`, `big`: khung nổi mở không, phóng to không (trang Hỏi đáp không dùng). `pending`: câu đang tra { question, at, ma, buoc, nghi }.
   function load() {
     try {
       const saved = JSON.parse(sessionStorage.getItem(KEY));
@@ -15148,7 +15158,7 @@ globalThis.HoiDapChung = (() => {
     question = String(question ?? '').trim().slice(0, MAX_QUESTION);
     if (!question || state.pending) return;
     if (!again) state.items.push({ k: 'q', text: question, at: Date.now() });
-    const mine = { question: pin ? null : question, at: Date.now(), ma: null, buoc: [], ghim: pin };
+    const mine = { question: pin ? null : question, at: Date.now(), ma: null, buoc: [], nghi: [], ghim: pin };
     state.pending = mine;
     save();
     changed();
@@ -15172,16 +15182,19 @@ globalThis.HoiDapChung = (() => {
       while (state.pending?.ma) {
         const { ma, question, ghim } = state.pending;
         const seen = cleanSteps(state.pending.buoc).length;
+        const thought = cleanThinks(state.pending.nghi).length;
         waitAbort = new AbortController();
         try {
-          const body = await net.fetchJson(`/api/v7/hoi/tra-loi?ma=${encodeURIComponent(ma)}&buoc=${seen}`,
+          const body = await net.fetchJson(`/api/v7/hoi/tra-loi?ma=${encodeURIComponent(ma)}&buoc=${seen}&nghi=${thought}`,
             { what: 'câu trả lời', signal: waitAbort.signal });
           if (state.pending?.ma !== ma) continue;   // đã thôi chờ (hay đã hỏi câu khác): bỏ câu về muộn
           misses = 0;
           const steps = cleanSteps(body.buoc);
+          const thinks = cleanThinks(body.nghi);
           if (!body.xong) {
-            if (steps.length > seen) {   // bot vừa gọi công cụ mới: vẽ bước rồi hỏi lại ngay
-              state.pending.buoc = steps;
+            if (steps.length > seen || thinks.length > thought) {   // bot vừa gọi công cụ hay vừa nghĩ: vẽ rồi hỏi lại ngay
+              if (steps.length > seen) state.pending.buoc = steps;
+              if (thinks.length > thought) state.pending.nghi = thinks;
               save();
               for (const listener of stepListeners) listener();
               continue;
@@ -15191,6 +15204,7 @@ globalThis.HoiDapChung = (() => {
           }
           const askedAt = state.pending.at;
           const doneSteps = steps.length ? steps : cleanSteps(state.pending.buoc);
+          const doneThinks = thinks.length ? thinks : cleanThinks(state.pending.nghi);
           state.pending = null;
           const error = ERRORS.has(body.ket_qua);
           state.items.push({ k: 'a', text: String(body.tra_loi ?? ''), notes: Array.isArray(body.ghi_chu) ? body.ghi_chu.map(String) : [],
@@ -15198,6 +15212,7 @@ globalThis.HoiDapChung = (() => {
             ma: body.ket_qua === 'answered' ? ma : null,   // chỉ câu đã trả lời mới báo sai được
             tra: Math.max(0, Date.now() - askedAt),   // mili giây từ lúc gửi tới lúc nhận: trang Hỏi đáp ghi "Đã tra · N giây"
             buoc: error ? [] : doneSteps,              // tên công cụ bot đã gọi: trang Hỏi đáp mở lại được danh sách bước
+            nghi: error ? [] : doneThinks,             // đoạn nghĩ (đã che số): trang Hỏi đáp xen giữa các bước
             man: !error && body.man && typeof body.man === 'object' ? body.man : null,   // màn bot dựng (HOI-MAN-01 mục 4), trang vẽ
             ghim: body.ket_qua === 'answered' && ghim ? ghim : null });   // màn mở từ danh sách ghim
           save();
@@ -15293,7 +15308,7 @@ globalThis.HoiDapChung = (() => {
   }
 
   return { state, save, on: listener => listeners.add(listener), onStep: listener => stepListeners.add(listener), send, giveUp, startOver,
-    flag, flagging, start, waitingSeconds, buocTen, cleanSteps, el, textNode, LINK, MAX_QUESTION };
+    flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, el, textNode, LINK, MAX_QUESTION };
 })();
 ;
 /* Khung chat nổi Hỏi đáp (HOI-WEB-01 mục 8, specs/hoi-web.md): nút "Hỏi đáp" góc phải dưới mọi trang, bấm mở khung chat. Phiên
