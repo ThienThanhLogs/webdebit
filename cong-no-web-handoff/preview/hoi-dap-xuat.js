@@ -44,19 +44,24 @@ globalThis.HoiDapXuat = (() => {
       for (const row of table.dong) lines.push((Array.isArray(row) ? row : []).map(cell).join(','));
       if (Number.isSafeInteger(table.con) && table.con > 0) lines.push(cell(`Còn ${table.con} dòng không có trong màn`));
     });
-    return `﻿${lines.join('\r\n')}\r\n`;
+    return `\uFEFF${lines.join('\r\n')}\r\n`;
+  }
+
+  // Giờ tải theo giờ Việt Nam (không theo múi giờ máy), dạng 2026-12-06-1430, cho tên tệp.
+  function stamp(now = new Date(), timeZone = 'Asia/Ho_Chi_Minh') {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map(part => [part.type, part.value]));
+    return `${parts.year}-${parts.month}-${parts.day}-${parts.hour}${parts.minute}`;
   }
 
   // Tải CSV về máy: tên tệp theo giờ tải, không chứa tên khách.
-  function download(man, now = new Date()) {
+  function download(man, now) {
     const text = csv(man);
     if (text === null) return false;
-    const pad = value => String(value).padStart(2, '0');
-    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
     const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `hoi-dap-${stamp}.csv`;
+    link.download = `hoi-dap-${stamp(now)}.csv`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -64,6 +69,6 @@ globalThis.HoiDapXuat = (() => {
     return true;
   }
 
-  return { copyText, csv, download, tables };
+  return { copyText, csv, download, stamp, tables };
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.HoiDapXuat;

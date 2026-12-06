@@ -45,4 +45,7 @@ test('Chép: chữ trả lời rồi các dòng nguồn; CSV có BOM, số nguy�
   assert.equal(xuat.csv(many), '﻿A\r\nKhách,Nợ,Tỉ lệ\r\n\r\nB\r\nKhách,Nợ,Tỉ lệ\r\nCòn 3 dòng không có trong màn\r\n');
   assert.equal(xuat.csv({ loai: 'the_so', o: [] }), null);
   assert.equal(xuat.csv(null), null);
+  // Tên tệp theo giờ Việt Nam, không theo múi giờ máy: 17:05 UTC đã là 00:05 ngày hôm sau ở Việt Nam.
+  assert.equal(xuat.stamp(new Date('2026-12-06T07:30:00Z')), '2026-12-06-1430');
+  assert.equal(xuat.stamp(new Date('2026-12-06T17:05:00Z')), '2026-12-07-0005');
 });
