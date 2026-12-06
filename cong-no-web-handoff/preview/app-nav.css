@@ -11,12 +11,15 @@
    4/12/2026 thêm mục Lịch sử (LICH-SU-GHI-SO-01), bảy mục: ô tối thiểu hạ còn 50px, đệm trên dưới 2px, cách đều 3px, để Quản trị
    không ra ngoài khung 560 khi máy không có Segoe UI. Đo bằng DejaVu Sans như CI Ubuntu: bốn nhãn xuống hai dòng, "Công nợ theo
    tháng" ba dòng; với đệm 4px cách 4px đáy mục cuối là 570px, nay lọt và Quản trị nằm đáy dải (550px). Segoe UI: nhãn ít xuống
-   dòng, ô một dòng vẫn cao 50px. */
+   dòng, ô một dòng vẫn cao 50px.
+   6/12/2026 thêm mục Hỏi đáp (HOI-MAN-01 mục 3), tám mục: ô tối thiểu 44px, đệm 1px, biểu tượng cách chữ 2px, các ô cách nhau 2px.
+   Đo trên trang Hỏi đáp ở 1280×560 với Verdana (rộng như DejaVu Sans của CI): mục thứ tám (Hỏi đáp) hết ở 494px, Quản trị nằm đáy
+   dải (506–550px); giữ số cũ thì Quản trị tràn tới 587px. */
 .app-nav>button{display:flex;flex:none;align-items:center;justify-content:center;width:68px;height:40px;margin:0 4px 2px;border:0;border-radius:10px;background:transparent;color:#c3d1e0;cursor:pointer}
 .app-nav>button:hover{background:#21405f;color:#fff}
-.app-nav nav{display:flex;flex:1;flex-direction:column;gap:3px;margin-top:4px;padding-top:6px;
+.app-nav nav{display:flex;flex:1;flex-direction:column;gap:2px;margin-top:4px;padding-top:6px;
   background:linear-gradient(#ffffff24,#ffffff24) 14px 0/calc(100% - 28px) 1px no-repeat}
-.app-nav nav a{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:50px;margin:0 4px;padding:2px 1px;
+.app-nav nav a{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;margin:0 4px;padding:1px;
   border-radius:10px;font-size:13px;line-height:1.15;font-weight:600;text-align:center;text-wrap:balance;color:#c3d1e0;text-decoration:none}
 .app-nav nav a:hover{--ring:#21405f;background:#21405f;color:#fff}
 .app-nav nav a.active{--ring:#2a5179;background:#2a5179;color:#fff}
