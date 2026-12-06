@@ -96,3 +96,10 @@ Thử bằng trình duyệt headless, login chủ sổ:
 - Bỏ ghim: danh sách về 0 như trước lúc thử.
 
 Tối cùng ngày người dùng bấm Ghim một câu vừa trả lời thì nhận 404 `HOI_KHONG_CO` ("đã cũ hoặc máy chủ vừa khởi động lại"). Nhật ký trên `hao`: câu hỏi lúc 15:43:52 UTC; `Deploy hao` của một PR khác khởi động lại API lúc 15:44:06 và bộ não lúc 15:44:19; hai lần bấm Ghim lúc 15:44:26 và 15:44:31. Mã câu đã trả lời ở API và màn gần nhất ở bộ não đều chỉ nằm trong RAM nên mất cả hai, còn trang vẫn giữ câu trả lời trong tab. PR sau sửa: bộ não giữ cách dựng màn gần nhất ở `ghim-gan.json` (0600, một ngày), API không thấy mã trong RAM thì vẫn chuyển cho bộ não tự kiểm theo login ([spec](../../specs/hoi-web.md)).
+
+Sau PR #876 (`4732ca1`, `Deploy hao` xanh, job deploy có chạy; không đổi kỹ năng nên không cài lại Hermes web). Thử bằng trình duyệt headless, login chủ sổ:
+
+- Hỏi dựng màn tuổi nợ một khách: màn `nhieu` (thẻ số 2 ô, tuổi nợ 5 phần), 14 giây. `ghim-gan.json` có trong thư mục bộ não, quyền 600, chủ là user của bộ não, 1 màn, không có kết quả tra.
+- Khởi động lại API và bộ não như lúc deploy (`systemctl restart`, cùng lúc 16:32:21 UTC), rồi ghim mã câu đó: 200, danh sách 1 màn. Mở lại: `answered`, cùng khuôn màn, chữ "số vừa tra lại lúc HH:MM". Bỏ ghim: danh sách về 0.
+
+Nút Báo sai cũng giữ mã câu trong RAM của API nên mất sau mỗi lần deploy; PR sau cho bộ não tự tra nhật ký tháng ([spec](../../specs/hoi-web.md)).

@@ -9,7 +9,7 @@ Mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
     bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"nghi","chu":"…"}   (phần nghĩ, xen giữa các bước)
     bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]}
     API → bộ não  {"v":1,"type":"web_flag","ref":"<16 hex>","login":"…"}
-    bộ não → API  {"v":1,"type":"web_flagged","ref":"…","ok":true|false}
+    bộ não → API  {"v":1,"type":"web_flagged","ref":"…","ok":true|false[,"loi":"khong_co"]}
 
 `man` (HOI-MAN-01 mục 4) chỉ có khi câu `answered` kèm một màn của công cụ `dung_man` (khuôn ở `man.py`); kênh web luôn có công cụ
 này, kênh Zalo không.
@@ -25,7 +25,9 @@ Ghim màn (HOI-MAN-01 mục 5) đi cùng socket: `web_pins`, `web_pin`, `web_unp
 lại); khuôn và cách làm ở `ghim.py`.
 
 `web_flag` là nút "Báo sai" dưới một câu trả lời (chốt 4/12/2026): bộ não ghi một dòng nhật ký `outcome: "flagged"` cùng `ref` của
-lượt trả lời để xem lại, đếm `web_flagged`. API đã kiểm mã đó là câu trả lời của chính login này.
+lượt trả lời để xem lại, đếm `web_flagged`. Bộ não tự kiểm mã đó là câu `answered` của chính login này trong nhật ký, trong
+`FLAG_KEEP_SECONDS` (không thì `"loi":"khong_co"`): mã câu trong RAM của API mất khi Deploy hao khởi động lại API, nhật ký thì còn.
+Mã đã báo rồi thì trả `ok` mà không ghi dòng thứ hai.
 
 Ai nối được socket là khai được login, nên socket nằm trong thư mục chỉ nhóm của API vào được (runbook); kênh Zalo (mã bên
 thứ ba) không ở nhóm đó. Dòng sai khuôn thì đóng kết nối, đếm `web_bad_line`, không trả lời.
@@ -49,6 +51,7 @@ from .protocol import ProtocolError
 REF = re.compile(r"^[0-9a-f]{16}$")
 MAX_TEXT_IN = 1000          # API web đã chặn câu dài hơn; bộ não kiểm lại
 MAX_STEPS = 40              # dòng `web_step` mỗi câu
+FLAG_KEEP_SECONDS = 86_400  # câu trả lời còn báo sai được một ngày, như v7_hoi.FLAG_KEEP_SECONDS
 MAX_THINKS = 24             # đoạn nghĩ mỗi câu (dòng `web_step` tên `nghi`, ngoài `MAX_STEPS`)
 MAX_THINK_CHARS = 6000      # tổng chữ nghĩ mỗi câu
 TOOL_NAME = re.compile(r"^[a-z_]{1,40}$")
@@ -119,8 +122,8 @@ def pong(on: bool) -> bytes:
     return _line({"type": "web_pong", "bat": on})
 
 
-def flagged(ref: str, ok: bool) -> bytes:
-    return _line({"type": "web_flagged", "ref": ref, "ok": ok})
+def flagged(ref: str, ok: bool, loi: str | None = None) -> bytes:
+    return _line({"type": "web_flagged", "ref": ref, "ok": ok, **({"loi": loi} if loi else {})})
 
 
 def step(ref: str, tool: str, chu: str | None = None) -> bytes:
@@ -238,13 +241,22 @@ class WebChannel:
 
     def flag(self, event: Flag) -> bytes:
         """Nút "Báo sai": một dòng nhật ký trỏ về lượt trả lời bằng `ref`, để người xem lại. Login ngoài danh sách hỏi thì không ghi.
-        Không cần cờ trả lời hay model: báo sai một câu đã trả lời trước khi bot tắt vẫn có ích."""
+        Chỉ câu `answered` của chính login này trong một ngày, đọc ở nhật ký nên qua được lần khởi động lại. Không cần cờ trả lời
+        hay model: báo sai một câu đã trả lời trước khi bot tắt vẫn có ích."""
         service = self.service
         now = service.clock()
         user = config.web_asker(self.users, event.login)
         if user is None:
             service.counters.add("web_off", now)
             return flagged(event.ref, False)
+        try:
+            seen = service.logbook.outcomes("web", user.login, event.ref, now - FLAG_KEEP_SECONDS, now)
+        except OSError:
+            return flagged(event.ref, False)   # đọc nhật ký không được: API báo "chưa báo được", bấm lại sau
+        if "answered" not in seen:
+            return flagged(event.ref, False, "khong_co")
+        if "flagged" in seen:
+            return flagged(event.ref, True)
         service.counters.add("web_flagged", now)
         return flagged(event.ref, service.write_log({"kenh": "web", "login": user.login, "ref": event.ref, "outcome": "flagged"}, now))
 

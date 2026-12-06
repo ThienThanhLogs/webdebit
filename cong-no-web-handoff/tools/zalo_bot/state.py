@@ -130,6 +130,30 @@ class LogBook:
         finally:
             os.close(fd)
 
+    def outcomes(self, kenh: str, login: str, ref: str, since: float, now: float) -> list[str]:
+        """Kết quả (`outcome`) các dòng của một lượt (kênh, login, mã) ghi từ `since` tới nay, theo thứ tự ghi. Chỉ đọc file các
+        tháng từ `since` tới `now` (nhiều nhất hai file khi `since` cách một ngày). Đọc không được thì `OSError`."""
+        months, day = [], dt.datetime.fromtimestamp(since, VN).date().replace(day=1)
+        last = dt.datetime.fromtimestamp(now, VN).date()
+        while day <= last:
+            months.append(day.strftime("%Y-%m"))
+            day = (day + dt.timedelta(days=32)).replace(day=1)
+        found = []
+        for month in months:
+            path = self.directory / f"{month}.jsonl"
+            if not path.exists():
+                continue
+            for line in path.read_text(encoding="utf-8").splitlines():
+                try:
+                    record = json.loads(line)
+                    at = dt.datetime.fromisoformat(record["at"]).timestamp()
+                except (ValueError, TypeError, KeyError):
+                    continue   # dòng hỏng không chặn các dòng khác
+                if (isinstance(record, dict) and record.get("kenh") == kenh and record.get("login") == login
+                        and record.get("ref") == ref and at >= since and isinstance(record.get("outcome"), str)):
+                    found.append(record["outcome"])
+        return found
+
     def prune(self, now: float) -> list[str]:
         """Xóa file tháng đã hết hạn giữ: ngày cuối tháng cách hôm nay quá 90 ngày. Trả tên file đã xóa."""
         today = dt.datetime.fromtimestamp(now, VN).date()
