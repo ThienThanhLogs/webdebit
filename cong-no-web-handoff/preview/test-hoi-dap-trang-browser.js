@@ -195,10 +195,17 @@ test('Trang Hỏi đáp: bước tra hiện dần từng dòng khi bot gọi cô
 
 test('Trang Hỏi đáp: câu trả lời mới hiện dần rồi đủ chữ; nguồn và nút hiện khi chữ đủ', () => withPage({}, async page => {
   await ready(page);
+  // Chữ hiện thêm mỗi khung hình theo giờ thật, còn đọc chữ phải qua một vòng gọi Playwright: máy bận thì lúc đọc đã quá
+  // 60 chữ (6/12/2026, CHAP-CHON-01). Dừng đồng hồ trang trước khi hỏi (ở một giờ phía trước, pauseAt không lùi giờ) để
+  // khung hình chỉ chạy khi test cho chạy.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
   await page.locator('#hdt-goi-y button').first().click();
   await page.waitForSelector('.hdt-dap');
+  await page.clock.runFor(100);   // vài khung hình đầu (16 ms giờ giả một khung), như máy rảnh đọc ngay khi câu trả lời hiện
   const early = await page.locator('.hdt-dap .hoi-dap-chu').textContent();
   assert.ok(early.length < 60, `chữ đầu còn ngắn: ${early.length}`);
+  await page.clock.resume();
   await page.waitForFunction(() => !document.querySelector('.hdt-dap').classList.contains('hien'));
   assert.equal((await page.locator('.hdt-dap .hoi-dap-chu').innerText()).replace(/\s+/g, ' '),
     'KHACH BAY còn nợ 12.500.000 đ, trong đó quá hạn 2.000.000 đ. Tháng 10: 8.000.000 đ Tháng 11: 4.500.000 đ');
