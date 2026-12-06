@@ -3,11 +3,13 @@
 
 Model chỉ chọn loại khối, chỗ dữ liệu (`tN.<đường>`) và nhãn trong kết quả công cụ của chính câu hỏi đó; giá trị lấy thẳng từ
 kết quả, không qua tay model (`man_khoi.py` dựng từng khối). Một màn là một khối (bang, cot, the_so, chong, thac) hoặc
-`nhieu`: 2-4 khối xếp dọc trong một lần gọi, như màn "rủi ro công nợ" của bản thử (thẻ số, thanh tuổi nợ, bảng khách).
+`nhieu`: 2-4 khối xếp dọc trong một lần gọi, như màn "rủi ro công nợ" của bản thử (thẻ số, thanh tuổi nợ, bảng khách). `nhieu`
+có `canh` là so sánh cạnh nhau, như màn "so sánh khách A và B" của bản thử: nửa đầu các khối là bên trái, nửa sau bên phải, hai
+nửa cùng loại khối theo thứ tự (thẻ số khách A | thẻ số khách B, cột nợ khách A | cột nợ khách B).
 
 Màn là dữ liệu có khuôn, không HTML; web tự vẽ bằng textContent. API kiểm lại khuôn ở `v7_hoi_man.clean_man`.
 
-    {"loai": "nhieu", "tieu_de": "…", "khoi": [khối, …], "nguon": <của khối đầu>, "mo": <của khối đầu>}
+    {"loai": "nhieu", "tieu_de": "…", "khoi": [khối, …], "nguon": <của khối đầu>, "mo": <của khối đầu>[, "canh": true]}
 """
 
 from __future__ import annotations
@@ -42,6 +44,14 @@ _BLOCK = {
             "items": {"type": "object", "properties": {"truong": {"type": "string"}, "nhan": {"type": "string"}},
                       "required": ["truong", "nhan"], "additionalProperties": False}},
     "o": {"type": "array", "description": "the_so 1-4 thẻ, chong 2-6 phần, thac 3-8 dòng: mỗi ô một trường.", "items": _ITEM},
+    "loc": {"type": "object", "description": "bang, cot: chỉ giữ dòng hợp điều kiện trên một trường của dòng. phep: co (có số khác 0 "
+                                             "hay có chữ), trong (trống hay 0), duong, am (tiền, số đếm), la (tên chứa `chu`, hay "
+                                             "ngày bắt đầu bằng `chu` như \"2026-11\"). Không có phép so với số gõ tay.",
+            "properties": {"truong": {"type": "string"}, "phep": {"type": "string", "enum": ["co", "trong", "duong", "am", "la"]},
+                           "chu": {"type": "string"}}, "required": ["truong", "phep"], "additionalProperties": False},
+    "xep": {"type": "object", "description": "bang, cot: xếp dòng theo một trường, tang hay giam; ô trống luôn cuối.",
+            "properties": {"truong": {"type": "string"}, "chieu": {"type": "string", "enum": ["tang", "giam"]}},
+            "required": ["truong", "chieu"], "additionalProperties": False},
 }
 TOOL = {
     "name": NAME,
@@ -54,8 +64,10 @@ TOOL = {
         "nhãn là tên hay ngày, giá trị là tiền hay số đếm; nhãn là tháng thì vẽ cột đứng theo thời gian); the_so (1-4 thẻ, "
         "`o` mỗi thẻ một chỗ, có thể thêm `phu` và `muc`); chong (một thanh chia phần như tuổi nợ, `o` 2-6 phần cùng kiểu, "
         "theo thứ tự nhẹ tới nặng); thac (nợ tăng giảm: `o` theo thứ tự vai dau, các tang/giam, cuoi; bot kiểm đầu + tăng − "
-        "giảm = cuối); nhieu (2-4 khối trong `khoi`, xếp dọc, ví dụ thẻ số + tuổi nợ + bảng). Mỗi câu trả lời một màn; gọi "
-        "lại thì màn sau thay màn trước."),
+        "giảm = cuối); nhieu (2-4 khối trong `khoi`, xếp dọc, ví dụ thẻ số + tuổi nợ + bảng; `canh` true là so sánh hai bên "
+        "cạnh nhau: [thẻ số khách A, cột khách A, thẻ số khách B, cột khách B]). bang, cot lọc dòng bằng `loc`, "
+        "xếp bằng `xep`. Mỗi câu trả lời một màn; gọi lại thì màn sau thay màn trước. Câu hỏi tiếp muốn sửa màn câu trước (bỏ "
+        "cột, lọc, xếp, đổi loại) thì gọi lại với tham số sửa từ màn trước."),
     "input_schema": {
         "type": "object",
         "properties": {
@@ -63,6 +75,9 @@ TOOL = {
             "loai": {"type": "string", "enum": [*BUILDERS, "nhieu"]},
             "khoi": {"type": "array", "minItems": 2, "maxItems": MAX_BLOCKS, "description": "nhieu: các khối, mỗi khối như một màn.",
                      "items": {"type": "object", "properties": _BLOCK, "required": ["loai", "tieu_de"], "additionalProperties": False}},
+            "canh": {"type": "boolean", "description": "nhieu: so sánh hai bên cạnh nhau (hai khách, hai tháng). 2 hay 4 khối: nửa "
+                                                       "đầu là bên trái, nửa sau bên phải, hai nửa cùng loại khối theo thứ tự; "
+                                                       "khối đầu mỗi bên đặt tên bên đó (tên khách)."},
         },
         "required": ["loai", "tieu_de"],
         "additionalProperties": False,
@@ -83,20 +98,33 @@ def _many(args: dict, results: list[dict]) -> dict:
     blocks = args.get("khoi")
     if not isinstance(blocks, list) or not 2 <= len(blocks) <= MAX_BLOCKS:
         raise ManError(f"so_khoi_sai (2-{MAX_BLOCKS} khối)")
+    side = args.get("canh", False)
+    if not isinstance(side, bool):
+        raise ManError("canh_sai (true hay false)")
+    half = len(blocks) // 2
+    if side and (len(blocks) % 2 or [b.get("loai") if isinstance(b, dict) else None for b in blocks[:half]]
+                 != [b.get("loai") if isinstance(b, dict) else None for b in blocks[half:]]):
+        raise ManError("canh_lech (2 hay 4 khối, nửa đầu và nửa sau cùng loại khối theo thứ tự)")
     built = []
     for index, block in enumerate(blocks, 1):
         try:
             built.append(_one(block, results))
         except ManError as error:
             raise ManError(f"khoi_{index}: {error}") from None
-    return {"loai": "nhieu", "tieu_de": label(args.get("tieu_de"), MAX_TITLE), "khoi": built, "nguon": built[0]["nguon"],
-            "mo": built[0]["mo"]}
+    screen = {"loai": "nhieu", "tieu_de": label(args.get("tieu_de"), MAX_TITLE), "khoi": built, "nguon": built[0]["nguon"],
+              "mo": built[0]["mo"]}
+    if side:
+        # Hai bên mở hai trang khác nhau (hai sổ khách) thì không có một nút "Mở trang" chung; dòng nguồn vẫn theo khối đầu.
+        screen["canh"] = True
+        screen["mo"] = built[0]["mo"] if built[0]["mo"] == built[half]["mo"] else None
+    return screen
 
 
 def _reply(screen: dict) -> dict:
     out = {"da_dung": True, "loai": screen["loai"], "goi_y": TIP}
     if screen["loai"] == "nhieu":
         out["khoi"] = [block["loai"] for block in screen["khoi"]]
+        out |= {"canh": True} if screen.get("canh") else {}
     elif "dong" in screen:
         out |= {"so_dong": len(screen["dong"]), "con": screen["con"]}
     else:

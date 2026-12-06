@@ -4,7 +4,8 @@
  *   cot    — biểu đồ cột: cột 1 là nhãn, cột 2 là tiền hay số đếm; nhãn là tháng, ngày thì cột đứng theo thời gian.
  *   the_so — 1-4 thẻ số, có thể có dòng phụ ("36,1% tổng nợ · 9 khách") và tô đỏ (muc "xau").
  *   chong  — một thanh chia phần (tuổi nợ); thac — nợ đầu, tăng, giảm, nợ cuối. Vẽ ở hoi-dap-man-hinh.js.
- *   nhieu  — 2-4 khối trên xếp dọc, mỗi khối có tên riêng.
+ *   nhieu  — 2-4 khối trên xếp dọc, mỗi khối có tên riêng. Có `canh` là so sánh hai bên cạnh nhau: nửa đầu các khối cột trái,
+ *            nửa sau cột phải, hai khối cùng hàng cùng loại; hai biểu đồ cột cùng hàng dùng chung một thang để so được bằng mắt.
  * Ô tiền là số nguyên đồng, hiện đủ "1.250.000 đ" qua CongNoFormat; ô trống (null) hiện "—", không phải 0. Mọi chữ gán bằng
  * textContent, không có HTML từ dữ liệu. Chỉ đọc. Cần cong-no-format.js và hoi-dap-man-hinh.js nạp trước. */
 globalThis.HoiDapMan = (() => {
@@ -39,7 +40,12 @@ globalThis.HoiDapMan = (() => {
   /** Màn có đúng khuôn để vẽ không. API đã kiểm; ở đây chỉ chặn dữ liệu cũ hay hỏng trong sessionStorage làm vỡ trang. */
   function ok(man, nested = false) {
     if (!man || typeof man !== 'object' || typeof man.tieu_de !== 'string' || !LOAI[man.loai]) return false;
-    if (man.loai === 'nhieu') return !nested && Array.isArray(man.khoi) && man.khoi.length >= 2 && man.khoi.every(block => ok(block, true));
+    if (man.loai === 'nhieu') {
+      if (nested || !Array.isArray(man.khoi) || man.khoi.length < 2 || !man.khoi.every(block => ok(block, true))) return false;
+      if (man.canh === undefined) return true;
+      const half = man.khoi.length / 2;
+      return man.canh === true && Number.isInteger(half) && man.khoi.every((block, i) => i >= half || block.loai === man.khoi[i + half].loai);
+    }
     if (ITEMS[man.loai]) return okItems(man);
     const heads = man.cot;
     return Array.isArray(heads) && heads.length > 0 && heads.every(head => head && KIEU.has(head.kieu))
@@ -55,8 +61,9 @@ globalThis.HoiDapMan = (() => {
     return String(value);
   }
 
-  /** Dòng phụ dưới tên màn: "Bảng · 12 dòng", "Biểu đồ cột · 6 thanh", "Thẻ số · 2 số", "Tổng hợp · 3 phần". */
+  /** Dòng phụ dưới tên màn: "Bảng · 12 dòng", "Biểu đồ cột · 6 thanh", "Thẻ số · 2 số", "Tổng hợp · 3 phần", "So sánh · 2 bên". */
   function ten(man) {
+    if (man.loai === 'nhieu' && man.canh === true) return 'So sánh · 2 bên';
     const count = { the_so: [man.o?.length, 'số'], chong: [man.o?.length, 'phần'], thac: [man.o?.length, 'dòng'],
       nhieu: [man.khoi?.length, 'phần'] }[man.loai];
     if (count) return `${LOAI[man.loai]} · ${count[0]} ${count[1]}`;
@@ -130,12 +137,19 @@ globalThis.HoiDapMan = (() => {
   // Cột đứng khi nhãn là tháng, ngày và không có số âm (khách trả dư thì giữ cột ngang, có màu riêng cho số âm).
   const upright = man => man.cot[0].kieu === 'ngay' && man.dong.length >= 2 && man.dong.every(([, value]) => value === null || value >= 0);
 
-  function bars(man) {
-    if (HINH && upright(man)) return HINH.columns(man, { el, cellText });
+  /** Số lớn nhất (trị tuyệt đối) của cột số trong biểu đồ cột: độ dài thanh tính theo số này. */
+  const peak = man => man.dong.reduce((max, [, value]) => {
+    const size = value === null ? 0n : BigInt(Math.abs(value));
+    return size > max ? size : max;
+  }, 0n);
+
+  // `scale`: thang chung khi so sánh hai biểu đồ cạnh nhau; không có thì lấy số lớn nhất của chính biểu đồ.
+  function bars(man, scale) {
+    if (HINH && upright(man)) return HINH.columns(man, { el, cellText, scale });
     const list = el('ol', 'hdm-cot');
     const kieu = man.cot[1].kieu;
     const sizes = man.dong.map(([, value]) => (value === null ? null : BigInt(Math.abs(value))));
-    const top = sizes.reduce((max, size) => (size !== null && size > max ? size : max), 0n);
+    const top = scale ?? peak(man);
     man.dong.forEach(([label, value], index) => {
       const item = el('li', value !== null && value < 0 ? 'am' : '');
       const track = el('span', 'hdm-ray');
@@ -161,10 +175,10 @@ globalThis.HoiDapMan = (() => {
     return grid;
   }
 
-  function body(man) {
+  function body(man, scale) {
     const helpers = { el, cellText };
     if (man.loai === 'bang') return table(man);
-    if (man.loai === 'cot') return bars(man);
+    if (man.loai === 'cot') return bars(man, scale);
     if (man.loai === 'chong' && HINH) return HINH.stack(man, helpers);
     if (man.loai === 'thac' && HINH) return HINH.flow(man, helpers);
     return cards(man);
@@ -175,18 +189,30 @@ globalThis.HoiDapMan = (() => {
       ? el('p', 'hdm-con', `Còn ${man.con.toLocaleString('vi-VN')} dòng nữa không lên màn. Mở trang để xem hết.`) : null;
   }
 
-  /** Thân màn và dòng "còn N dòng" nếu bot cắt bớt; màn tổng hợp thì từng khối có tên riêng, xếp dọc. */
+  /** Thang chung cho khối thứ `index` của màn so sánh: hai biểu đồ cột cùng hàng thì lấy số lớn hơn của cả hai. */
+  function sharedScale(man, index) {
+    if (man.canh !== true) return undefined;
+    const half = man.khoi.length / 2;
+    const pair = [man.khoi[index], man.khoi[index < half ? index + half : index - half]];
+    return pair.every(block => block.loai === 'cot') ? pair.map(peak).reduce((a, b) => (a > b ? a : b)) : undefined;
+  }
+
+  /** Thân màn và dòng "còn N dòng" nếu bot cắt bớt; màn tổng hợp thì từng khối có tên riêng, xếp dọc; màn so sánh hai cột. */
   function ve(man) {
     const box = el('div', 'hdm');
     box.dataset.loai = man.loai;
-    for (const block of man.loai === 'nhieu' ? man.khoi : [man]) {
+    if (man.canh === true) {
+      box.dataset.canh = '';
+      box.style.setProperty('--hang', String(man.khoi.length / 2));
+    }
+    for (const [index, block] of (man.loai === 'nhieu' ? man.khoi : [man]).entries()) {
       const part = man.loai === 'nhieu' ? el('section', 'hdm-khoi') : box;
       if (part !== box) {
         part.dataset.loai = block.loai;
         part.append(el('h3', 'hdm-khoi-ten', block.tieu_de));
         box.append(part);
       }
-      part.append(body(block));
+      part.append(body(block, man.loai === 'nhieu' ? sharedScale(man, index) : undefined));
       const more = rest(block);
       if (more) part.append(more);
     }

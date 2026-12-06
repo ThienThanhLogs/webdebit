@@ -70,6 +70,16 @@ th[aria-sort="ascending"] .hdm-xep::after{content:'↑'}
 .hdm-khoi + .hdm-khoi{margin-top:24px}
 .hdm-khoi-ten{margin:0 0 10px;font-size:15px;font-weight:600}
 
+/* So sánh hai bên: nửa đầu các khối cột trái, nửa sau cột phải; khối cùng hàng thẳng nhau (thẻ số A | thẻ số B). */
+.hdm[data-canh]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--hang),auto);grid-auto-flow:column;gap:24px 20px}
+.hdm[data-canh] .hdm-khoi + .hdm-khoi{margin-top:0}
+.hdm[data-canh] .hdm-khoi{min-width:0}
+.hdm[data-canh] .hdm-the{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.hdm[data-canh] .hdm-o{padding:14px}
+.hdm[data-canh] .hdm-o-so{font-size:18px}
+.hdm[data-canh] .hdm-cot{grid-template-columns:fit-content(40%) minmax(48px,1fr) max-content;gap:10px}
+.hdm[data-canh] .hdm-cot-doc{gap:4px;height:200px}
+
 /* Cột đứng theo thời gian: số rút gọn trên đầu cột, nhãn T11 (năm dòng dưới khi đổi năm). */
 .hdm-cot-doc{display:flex;gap:6px;height:240px;margin:0;padding:0;list-style:none;font-size:13px;font-variant-numeric:tabular-nums}
 .hdm-cot-doc li{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -121,5 +131,7 @@ th[aria-sort="ascending"] .hdm-xep::after{content:'↑'}
   .hdt-man-than{padding:0 14px 16px}
   .hdt-man-nguon{padding:10px 14px 12px}
   .hdm-thac-dong{grid-template-columns:minmax(0,120px) minmax(64px,1fr) max-content;gap:8px}
+  .hdm[data-canh]{display:block}
+  .hdm[data-canh] .hdm-khoi + .hdm-khoi{margin-top:24px}
 }
 @media print{.hdt-man-dong,.hdt-the-man{display:none}}

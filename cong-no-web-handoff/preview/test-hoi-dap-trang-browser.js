@@ -90,6 +90,10 @@ test('Trang Hỏi đáp: màn chào giữa khung, bốn gợi ý, ô gõ sẵn s
   const box = await page.locator('#hdt-go').boundingBox();
   assert.ok(box.y > 100 && box.y + box.height < 460, `ô gõ ở giữa khung: ${JSON.stringify(box)}`);
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  // Menu xám như bản thử (HOI-MAN-01 mục 3, 6/12/2026), dải vẫn 76px; menu xanh ở các trang khác không đổi.
+  const nav = await page.locator('.app-nav').evaluate(n => ({ nen: getComputedStyle(n).backgroundColor,
+    rong: Math.round(n.getBoundingClientRect().width), chu: getComputedStyle(n.querySelector('nav a')).color }));
+  assert.deepEqual(nav, { nen: 'rgb(249, 249, 249)', rong: 76, chu: 'rgb(93, 93, 93)' });
 }));
 
 test('Trang Hỏi đáp: gửi câu thì thành cột chat; đang tra có số giây; trả lời có Đã tra sổ, số tiền in đậm, nguồn, Mở trang, Báo sai', () => withPage({ release: false }, async (page, state) => {
@@ -202,6 +206,7 @@ test('Trang Hỏi đáp: điện thoại 390px không tràn ngang, nút menu kh�
   const menu = await page.locator('#nav-toggle').boundingBox();
   const title = await page.locator('#hdt-home h1').boundingBox();
   assert.ok(title.y >= menu.y + menu.height, `câu chào dưới nút menu: ${JSON.stringify({ menu, title })}`);
+  assert.equal(await page.locator('.app-nav').evaluate(n => getComputedStyle(n).backgroundColor), 'rgba(0, 0, 0, 0)', 'điện thoại: chỉ nút ☰, không nền xám');
   await page.locator('#hdt-goi-y button').first().click();
   await page.waitForSelector('.hdt-dap');
   assert.equal((await noOverflow(page)).x, 0);
@@ -331,6 +336,43 @@ test('Trang Hỏi đáp: màn tổng hợp (thẻ số đỏ có dòng phụ, tu
   assert.equal(new Set(bottoms).size, 1, `chân cột thẳng hàng: ${bottoms}`);
   await ask('câu bốn', 4);
   assert.equal(await page.locator('.hdt-the-man').count(), 3);
+}));
+
+// Mục 4 (so sánh hai khách): màn nhieu có canh, nửa đầu cột trái, nửa sau cột phải; hai biểu đồ cùng hàng chung một thang.
+const SIDE = (name, months) => [{ loai: 'the_so', tieu_de: name, nguon: null, mo: null, o: [{ nhan: 'Còn nợ', kieu: 'tien', gia_tri: months[0][1] }] },
+  { ...MONTHS, tieu_de: `Nợ cuối tháng ${name}`, dong: months }];
+const COMPARE = { loai: 'nhieu', tieu_de: 'So sánh KHACH AN và KHACH BAY', nguon: null, mo: null, canh: true, khoi: [
+  ...SIDE('KHACH AN', [['11/2026', 40000000], ['12/2026', 20000000]]), ...SIDE('KHACH BAY', [['11/2026', 80000000], ['12/2026', null]])] };
+
+test('Trang Hỏi đáp: màn so sánh hai bên cạnh nhau, khối cùng hàng thẳng nhau, cột chung thang; điện thoại xếp dọc; hai nửa lệch thì bỏ', () => withPage({}, async (page, state) => {
+  const answers = [withScreen(COMPARE), withScreen({ ...COMPARE, khoi: [COMPARE.khoi[0], COMPARE.khoi[1], COMPARE.khoi[3], COMPARE.khoi[2]] })];
+  state.answer = () => answers[state.posts.length - 1]();
+  await ready(page);
+  await page.fill('#hdt-cau', 'So sánh KHACH AN và KHACH BAY');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdm[data-canh]');
+  assert.equal(await page.locator('#hdt-man-phu').textContent(), 'So sánh · 2 bên');
+  assert.equal(await page.locator('#hdt-man-mo').isHidden(), true);
+  assert.deepEqual(await page.locator('.hdm-khoi-ten').allTextContents(), ['KHACH AN', 'Nợ cuối tháng KHACH AN', 'KHACH BAY', 'Nợ cuối tháng KHACH BAY']);
+  const boxes = await page.locator('.hdm-khoi').evaluateAll(parts => parts.map(part => {
+    const box = part.getBoundingClientRect();
+    return [Math.round(box.left), Math.round(box.top)];
+  }));
+  assert.equal(boxes[0][1], boxes[2][1], `thẻ số hai bên cùng hàng: ${boxes}`);
+  assert.equal(boxes[1][1], boxes[3][1], `biểu đồ hai bên cùng hàng: ${boxes}`);
+  assert.ok(boxes[0][0] < boxes[2][0] && boxes[0][0] === boxes[1][0], `khách đầu cột trái: ${boxes}`);
+  assert.deepEqual(await page.locator('.hdm-cd-thanh').evaluateAll(bars => bars.map(bar => bar.style.height)), ['50%', '25%', '100%', '0%']);
+  assert.deepEqual(await page.locator('.hdm-o-so').allTextContents(), ['40.000.000 đ', '80.000.000 đ']);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  await page.setViewportSize({ width: 390, height: 760 });
+  const lefts = await page.locator('.hdm-khoi').evaluateAll(parts => parts.map(part => Math.round(part.getBoundingClientRect().left)));
+  assert.equal(new Set(lefts).size, 1, `điện thoại: các khối xếp dọc, ${lefts}`);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  await page.setViewportSize({ width: 1265, height: 560 });
+  await page.fill('#hdt-cau', 'câu hai');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-dap').length === 2);
+  assert.equal(await page.locator('.hdt-the-man').count(), 1, 'hai nửa khác loại khối: không thẻ, không vẽ');
 }));
 
 test('Trang Hỏi đáp: khung nổi có nút Xem bảng ở câu mới nhất có màn, bấm thì trang mở sẵn màn', () => withPage({ answer: withScreen(TABLE) }, async page => {
