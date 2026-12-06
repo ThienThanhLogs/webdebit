@@ -29,3 +29,10 @@ test("màn chưa có bản đồ: báo tên các màn đã có; lái mà --ra n�
   assert.equal(run.status, 1);
   assert.match(run.stderr, /--ra phải nằm ngoài repo/);
 });
+
+test("--tat-ca đi hết mọi màn dù màn đầu hỏng, cuối cùng nêu tên từng màn hỏng và thoát 1", () => {
+  const run = spawnSync(process.execPath, [path.join(__dirname, "kiem-chung-web.js"), "--tat-ca", "--ra", path.join(__dirname, "tam")], { encoding: "utf8" });
+  assert.equal(run.status, 1);
+  for (const name of manNames()) assert.match(run.stdout, new RegExp(`^=== ${name}$`, "m"), name);
+  assert.match(run.stderr, new RegExp(`HỎNG ${manNames().length}/${manNames().length} màn: ${manNames().join(", ")}\\.`));
+});

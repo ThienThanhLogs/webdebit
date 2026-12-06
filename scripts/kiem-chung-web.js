@@ -4,6 +4,7 @@
 //
 //   node scripts/kiem-chung-web.js --kiem-song                     kiểm trước khi lái: Chromium, bản đồ, dữ liệu giả
 //   node scripts/kiem-chung-web.js <màn> --ra <thư mục ngoài repo>  lái một màn, ví dụ `theo-doi-viec`
+//   node scripts/kiem-chung-web.js --tat-ca --ra <thư mục ngoài repo>  lái mọi màn có bản đồ (job đêm chạy lệnh này)
 //
 // Bản đồ: `.claude/skills/kiem-chung-web/man/<màn>.md`. Trang: `preview/<màn>.html`; dữ liệu giả:
 // `preview/ban-thu-du-lieu/<màn>.js`. Kịch bản là khối json dưới mục "## Ảnh chụp giao diện" của file bản đồ, do
@@ -107,13 +108,27 @@ function lai(name, outDir) {
   return 0;
 }
 
+// Lái mọi màn có bản đồ (job đêm, hoặc khi rà cả web). Không dừng ở màn đỏ đầu tiên: một lượt phải cho biết hết các
+// màn hỏng, không phải sửa xong màn này mới thấy màn sau.
+function laiTatCa(outDir) {
+  const names = manNames();
+  const hong = names.filter((name) => {
+    console.log(`\n=== ${name}`);
+    return lai(name, outDir) !== 0;
+  });
+  if (hong.length) console.error(`\nHỎNG ${hong.length}/${names.length} màn: ${hong.join(", ")}.`);
+  else console.log(`\nCả ${names.length} màn lái được.`);
+  return hong.length ? 1 : 0;
+}
+
 if (require.main === module) {
   const argv = process.argv.slice(2);
   const at = argv.indexOf("--ra");
   const name = argv.find((a, i) => !a.startsWith("--") && (at < 0 || i !== at + 1));
   if (argv.includes("--kiem-song")) process.exit(kiemSong());
+  if (argv.includes("--tat-ca")) process.exit(laiTatCa(at >= 0 ? argv[at + 1] : null));
   if (!name) {
-    console.error("Cách dùng: node scripts/kiem-chung-web.js --kiem-song | <màn> --ra <thư mục ngoài repo>");
+    console.error("Cách dùng: node scripts/kiem-chung-web.js --kiem-song | <màn> --ra <thư mục ngoài repo> | --tat-ca --ra <thư mục ngoài repo>");
     process.exit(64);
   }
   process.exit(lai(name, at >= 0 ? argv[at + 1] : null));
