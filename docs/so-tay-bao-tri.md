@@ -247,7 +247,8 @@ Repo đã có:
 - Agent trong `.claude/agents/`: `planner` (chỉ đọc, chia phạm vi file), `implementer` (sửa đúng phạm vi), `reviewer`
   (review diff, không sửa).
 - Skill trong `.claude/skills/`: `kiem-tra-truoc-pr` (trước commit, PR), `thiet-ke-ux` (mọi việc giao diện),
-  `go-loi-co-he-thong` (gặp lỗi, test đỏ), `kiem-chung-truoc-khi-bao-xong` (trước khi báo xong hay đã triển khai).
+  `go-loi-co-he-thong` (gặp lỗi, test đỏ), `kiem-chung-truoc-khi-bao-xong` (trước khi báo xong hay đã triển khai),
+  `kiem-chung-web` (lái một màn bằng bản thử để lấy bằng chứng, kèm bản đồ tính năng từng màn).
 - Quyền trong [`.claude/settings.json`](../.claude/settings.json):
   - chạy không hỏi: `npm run check`, `lint`, `test*`, `check-secrets`; `git` status, diff, log, add, commit, push, worktree,
     `branch -d`; `gh pr create/merge/view/checks`, `gh run`;
