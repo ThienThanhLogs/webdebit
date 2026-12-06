@@ -9,6 +9,7 @@
   const phien = globalThis.HoiDapChung;
   const chu = globalThis.HoiDapChu;
   const screens = globalThis.HoiDapMan;   // vẽ màn bot dựng (hoi-dap-man.js); thiếu thì câu trả lời chỉ có chữ
+  const xuat = globalThis.HoiDapXuat;     // chép câu trả lời, tải bảng CSV (hoi-dap-xuat.js)
   const $ = id => document.getElementById(id);
   const root = $('hoi-dap-trang');
   if (!phien || !chu || !root) return;
@@ -20,6 +21,7 @@
     tra: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
     xong: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>'),
     mo: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+    chep: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>'),
     co: svg('<path d="M5 21V4h11l-1.5 4L16 12H5"/>'),
     bang: svg('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>'),
     cot: svg('<path d="M5 6h9M5 12h14M5 18h6"/>'),
@@ -32,7 +34,7 @@
     picks: $('hdt-goi-y'), log: $('hdt-log'), scroller: $('hdt-cuon'), down: $('hdt-xuong'), fresh: $('hdt-moi'), form: $('hdt-go'),
     input: $('hdt-cau'), submit: $('hdt-gui'), panel: $('hdt-man'), panelIcon: $('hdt-man-o'), panelTitle: $('hdt-man-ten'),
     panelSub: $('hdt-man-phu'), panelOpen: $('hdt-man-mo'), panelClose: $('hdt-man-dong'), panelBody: $('hdt-man-than'),
-    panelSource: $('hdt-man-nguon') };
+    panelSource: $('hdt-man-nguon'), panelCsv: $('hdt-man-csv'), hint: $('hdt-meo') };
   let shown = null;                 // câu trả lời có màn đang mở ở ngăn phải
   let mode = 'cho';                 // 'cho' đang hỏi máy chủ; 'bat' được hỏi; 'tat' không được hỏi; 'loi' không đọc được trạng thái
   let ticker = null;
@@ -139,6 +141,7 @@
     els.panelSource.textContent = typeof screen.nguon === 'string' ? screen.nguon : '';
     els.panelSource.hidden = !els.panelSource.textContent;
     els.panelBody.replaceChildren(screens.ve(screen));
+    if (els.panelCsv) els.panelCsv.hidden = !xuat?.tables(screen).length;   // chỉ màn có bảng mới tải CSV
     els.panelBody.scrollTop = 0;
     els.panel.hidden = false;
     root.dataset.man = 'mo';
@@ -182,6 +185,7 @@
       link.insertAdjacentHTML('beforeend', ICON.mo);
       actions.append(link);
     }
+    if (!item.error && !item.thoi && xuat && navigator.clipboard) actions.append(copyButton(item));
     let problemLine = null;
     if (item.ma && !item.error) {
       problemLine = el('p', 'hdt-bao-loi');
@@ -197,6 +201,44 @@
     if (actions.childElementCount) box.append(actions);
     if (problemLine) box.append(problemLine);
     return box;
+  }
+
+  // Nút Chép: chữ trả lời và dòng nguồn vào bộ nhớ tạm; chữ trên nút đổi "Đã chép" hai giây.
+  function copyButton(item) {
+    const button = el('button', 'hdt-ghost hdt-chep');
+    button.type = 'button';
+    button.title = 'Chép câu trả lời và nguồn để dán vào Zalo hay ghi chú';
+    button.innerHTML = ICON.chep;
+    const words = el('span', '', 'Chép');
+    button.append(words);
+    let timer = null;
+    button.addEventListener('click', async () => {
+      const ok = await copyAnswer(item);
+      words.textContent = ok ? 'Đã chép' : 'Chưa chép được';
+      clearTimeout(timer);
+      timer = setTimeout(() => { words.textContent = 'Chép'; }, 2000);
+    });
+    return button;
+  }
+
+  async function copyAnswer(item) {
+    try { await navigator.clipboard.writeText(xuat.copyText(item)); return true; } catch { return false; }
+  }
+
+  // Báo ngắn ở dòng gợi ý dưới ô gõ (lệnh /chep), rồi trả lại gợi ý cũ.
+  let hintTimer = null;
+  function hintSay(text) {
+    if (!els.hint) return;
+    els.hint.dataset.goc ??= els.hint.textContent;
+    els.hint.textContent = text;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => { els.hint.textContent = els.hint.dataset.goc; }, 2500);
+  }
+
+  async function copyLast() {
+    const last = state.items.findLast(item => item.k === 'a' && !item.error && !item.thoi);
+    if (!last || !xuat || !navigator.clipboard) { hintSay('Chưa có câu trả lời để chép'); return; }
+    hintSay(await copyAnswer(last) ? 'Đã chép câu trả lời gần nhất' : 'Trình duyệt chưa cho chép');
   }
 
   function waitingNode() {
@@ -331,6 +373,14 @@
     els.input.focus();
   });
   els.panelClose.addEventListener('click', () => { closePanel(); els.input.focus(); });
+  els.panelCsv?.addEventListener('click', () => { if (shown) xuat.download(shown.man); });
+  // Lệnh "/" và chọn khách "@" (hoi-dap-lenh.js). Đang tra mà chọn lệnh hỏi sẵn: để câu trong ô, gửi sau.
+  globalThis.HoiDapLenh?.gan({ input: els.input, anchor: els.form, actions: { moi: () => els.fresh.click(), chep: copyLast },
+    send: text => {
+      if (mode !== 'bat') return;
+      if (state.pending) { els.input.value = text; grow(); syncButtons(); return; }
+      phien.send(text);
+    } });
   els.panel.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); closePanel(); els.input.focus(); }
   });
