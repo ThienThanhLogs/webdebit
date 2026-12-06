@@ -67,7 +67,7 @@ test('Nhật ký công việc: tuần, lưới ô ngày từng mảng, dòng th�
   assert.match(await page.locator('#liveTxt').innerText(), /Trực tiếp · GitHub lúc 20\/11\/2026 09:30/);
   assert.equal(await page.locator('nav.admin-tabs a.active').innerText(), 'Theo dõi việc');   // QUYEN-02; THEO-DOI-02 bỏ thẻ Nhật ký riêng
   assert.equal(await page.locator('nav.admin-tabs a', { hasText: 'Nhật ký' }).count(), 0);
-  assert.equal(await page.locator('.app-nav nav a').count(), 7, 'năm trang làm sổ + Lịch sử + Quản trị');
+  assert.equal(await page.locator('.app-nav nav a').count(), 8, 'năm trang làm sổ + Lịch sử + Hỏi đáp + Quản trị');
 
   // Lưới: hàng Tất cả + năm khu, ô không in số, số bên phải là tuần đang xem
   const laneRow = name => page.locator('#cal .cal-row', { has: page.locator('button.cal-lab', { hasText: name }) });
