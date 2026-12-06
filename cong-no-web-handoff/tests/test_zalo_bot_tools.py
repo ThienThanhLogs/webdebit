@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from zalo_bot import tools, webapi  # noqa: E402
+from zalo_bot import tools, verify, webapi  # noqa: E402
 from zalo_bot.config import User  # noqa: E402
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -85,7 +85,8 @@ DATA = {
                                      "day": "2026-11-21"}],
                           "counts": {"MATCHED": 1, "Tên lạ": "x"}},
     "/api/v7/doixe?thang=2026-11-01": {"nguoi": [{"id": 3, "ten": "Tài xế Tư", "vai": "tai_xe", "so_du_vnd": "5000"}],
-                                       "xe": [{"id": 4, "bien_so": "99C-00000", "nhom": "dau_keo", "chua_phi": 1}]},
+                                       "xe": [{"id": 5, "bien_so": "99C-11111", "nhom": "dau_keo", "chang": 2, "chua_phi": 0},
+                                              {"id": 4, "bien_so": "99C-00000", "nhom": "dau_keo", "chang": 6, "chua_phi": 1}]},
     "/api/v7/doixe/bang-ke?thang=2026-11-01": {"cong_no_vnd": "7000", "dong": [{"tai_xe": "Tài xế Tư", "so_xe": "99C-00000"}]},
     "/api/v7/activity": {"day": "2026-11-22", "total": 2, "events": [
         {"customer_id": 7, "customer": "Khách A", "kind": "trip", "actor": "nv@example.com", "actor_name": "Nhân viên", "at": "2026-11-22T09:00+07:00"},
@@ -255,7 +256,11 @@ class ToolTests(unittest.TestCase):
         self.assertNotIn("nv@example.com", json.dumps(board))
         fleet, _ = self.run_tool("doi_xe", {"thang": "2026-11"})
         self.assertEqual((fleet["tai_xe"], fleet["xe"]), ([{"id": 3, "ten": "Tài xế Tư", "vai": "tai_xe", "so_du_vnd": "5000"}],
-                                                          [{"id": 4, "bien_so": "99C-00000", "nhom": "dau_keo", "chua_phi": 1}]))
+                                                          [{"id": 4, "bien_so": "99C-00000", "nhom": "dau_keo", "so_chang": 6,
+                                                            "so_chang_chua_phi": 1},
+                                                           {"id": 5, "bien_so": "99C-11111", "nhom": "dau_keo", "so_chang": 2,
+                                                            "so_chang_chua_phi": 0}]))
+        self.assertEqual(verify.field_kind("so_chang"), "count")   # số chặng trích được qua chỗ trống như số đếm
         done, _ = self.run_tool("viec_da_lam", {})
         self.assertEqual((done["so_viec_nguoi_lam"], done["so_viec_may_lam"]), (1, 1))
         self.assertEqual(done["trang"], "Lịch sử ghi sổ")   # LICH-SU-GHI-SO-01: màn trên menu, không còn là tab Đã làm

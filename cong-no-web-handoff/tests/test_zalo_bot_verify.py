@@ -54,6 +54,18 @@ class FillTests(unittest.TestCase):
         self.assertEqual((text, spans), ("5 tin, lần cuối 09:15 20/11/2026.", []))
         self.assertEqual(verify.check_text(text, spans, evil), [])
 
+    def test_counts_named_by_the_api_and_the_book_name_in_history_can_be_cited(self):
+        """Số chuyến, phiếu hôm nay (`tong_quan`), số khách trả trong tháng (`bang_thu`), tên sổ ở thao tác của Lịch sử ghi sổ: trước
+        7/12/2026 các chỗ trống này bị trả lại "không trích được" dù là số đếm và tên sổ."""
+        data = [{"hom_nay": {"trips": 4, "receipts": 1, "voids": 0}, "tong_thang": {"customers": 12, "total_vnd": "45000"},
+                 "thao_tac": [{"customer_id": 7, "customer": "KHACH A2", "kind": "trip"}]}]
+        text, spans = verify.fill("Hôm nay {t1.hom_nay.trips} chuyến, {t1.hom_nay.receipts} phiếu; tháng này {t1.tong_thang.customers} "
+                                  "khách trả. Sổ {t1.thao_tac.0.customer} vừa thêm chuyến.", data)
+        self.assertEqual(text, "Hôm nay 4 chuyến, 1 phiếu; tháng này 12 khách trả. Sổ KHACH A2 vừa thêm chuyến.")
+        self.assertEqual(verify.check_text(text, spans, data), [])
+        with self.assertRaises(verify.FillError):          # một danh sách dưới khóa số đếm vẫn không trích được
+            verify.fill("{t1.trips}", [{"trips": [{"date": "2026-12-01"}]}])
+
     def test_money_list_and_month_table_elements_are_money(self):
         """Tuổi nợ `theo_han_vnd` (5 số) và nợ từng tháng `theo_thang_vnd` (tháng → số) trích được từng phần tử, như ô màn bot dựng.
         Trước đây bản nháp bị trả lại và Hermes gọi `tinh` `cong` một số chỉ để trỏ được (thêm một vòng model)."""

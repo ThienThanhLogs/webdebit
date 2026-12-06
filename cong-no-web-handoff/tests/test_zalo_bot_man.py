@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "web"))
 import v7_hoi  # noqa: E402
-import v7_office_mcp  # noqa: E402
 from test_zalo_bot_hermes import TOTALS, FakeHermes, context  # noqa: E402
 from test_zalo_bot_model import ADMIN, NOW, FakeClient, Opener, final, tool_use  # noqa: E402
 from test_zalo_bot_web import LOGIN, REF, FakeBrain, answered  # noqa: E402
@@ -167,9 +166,8 @@ class HermesTests(unittest.TestCase):
         self.assertIn("dung_man", sessions.table())
         ticket = sessions.open(context(), "khách A nợ bao nhiêu")
         call = sessions.table()["dung_man"][2]
-        with self.assertRaises(v7_office_mcp.ToolError) as caught:
-            call({"phien": ticket, "loai": "the_so", "tieu_de": "x", "o": [{"cho": "t1.no_vnd", "nhan": "Nợ"}]})
-        self.assertTrue(json.loads(str(caught.exception))["loi"].startswith("khong_co_ket_qua"))
+        refused = call({"phien": ticket, "loai": "the_so", "tieu_de": "x", "o": [{"cho": "t1.no_vnd", "nhan": "Nợ"}]})
+        self.assertTrue(refused["loi"].startswith("khong_co_ket_qua"))   # lỗi là kết quả thường, không phải lỗi MCP
 
         cards = {"loai": "the_so", "tieu_de": "Nợ khách A", "o": [{"cho": "t1.no_vnd", "nhan": "Còn nợ"}]}
         fake = FakeHermes(sessions, [([("no_khach", {"khach_id": 7}), ("dung_man", cards)], "Khách {t1.ten} còn nợ {t1.no_vnd}.")], [TOTALS])

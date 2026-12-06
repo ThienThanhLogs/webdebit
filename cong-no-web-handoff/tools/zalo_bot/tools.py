@@ -721,8 +721,26 @@ def doi_xe(ctx: Context, args: dict) -> dict:
                 **compact({k: data.get(k) for k in ("nguoi", "xe", "the", "ung", "dot", "chang")}, "doi_xe"),
                 **({"so_du_vnd": data["so_du_vnd"]} if "so_du_vnd" in data else {})}
     data, bang_ke = ctx.get("doixe", thang=f"{month}-01"), ctx.get("doixe_bang_ke", thang=f"{month}-01")
-    return {**ctx.stamp("Đội xe", path), "thang": month, "tai_xe": compact(data.get("nguoi"), "doi_xe"), "xe": compact(data.get("xe"), "doi_xe"),
+    return {**ctx.stamp("Đội xe", path), "thang": month, "tai_xe": compact(data.get("nguoi"), "doi_xe"), "xe": _fleet_rows(data.get("xe")),
             "cong_no_bang_ke_vnd": bang_ke.get("cong_no_vnd")}
+
+
+# Số đếm theo xe của màn Đội xe tháng (`chang`, `chua_phi` của API): tên rõ nghĩa, đuôi `so_` để model trích qua chỗ trống như số
+# đếm. Ngày 7/12/2026 bot trả lời "màn chỉ cho biết chặng chưa phí, không đếm chuyến theo xe" vì `chang` không nói nó là gì.
+FLEET_COUNTS = {"chang": "so_chang", "chua_phi": "so_chang_chua_phi"}
+
+
+def _legs(row: dict) -> int:
+    value = row.get("chang")
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def _fleet_rows(rows: object) -> object:
+    """Xe trong tháng, xe chạy nhiều chặng lên trước (hỏi "xe nào chạy nhiều nhất" đọc ngay dòng đầu)."""
+    if not isinstance(rows, list):
+        return compact(rows, "doi_xe")
+    kept = compact(sorted((row for row in rows if isinstance(row, dict)), key=lambda row: -_legs(row)), "doi_xe")
+    return [{FLEET_COUNTS.get(key, key): value for key, value in row.items()} if isinstance(row, dict) else row for row in kept]
 
 
 def thu_chi(ctx: Context, args: dict) -> dict:
@@ -917,7 +935,8 @@ TOOLS: tuple[Tool, ...] = (
     Tool("viec_da_lam", "Ai (tên người làm, hay máy) đã ghi gì vào sổ nào trong một ngày (mặc định hôm nay).", {"ngay": DAY_PARAM}, (),
          viec_da_lam, admin=True),
     Tool("may_chay", "Máy có chạy không: lượt kiểm booking, các việc định kỳ, máy Zalo.", {}, (), may_chay, admin=True),
-    Tool("doi_xe", "Đội xe trong tháng: từng tài xế (tên) còn ứng bao nhiêu, từng xe (biển số) còn chặng chưa phí; có `loai` (nguoi|xe) "
+    Tool("doi_xe", "Đội xe trong tháng: từng tài xế (tên) còn ứng bao nhiêu; từng xe (biển số) chạy bao nhiêu chặng (`so_chang`, xe "
+         "nhiều chặng lên trước) và còn bao nhiêu chặng chưa phí (`so_chang_chua_phi`); có `loai` (nguoi|xe) "
          "và `id` thì sổ của người hay xe đó (chặng kèm cont, nơi lấy/hạ). Hỏi theo tên tài xế hay biển số: gọi không có `loai` "
          "để tìm id trước.",
          {"thang": MONTH_PARAM, "loai": {"type": "string", "enum": ["nguoi", "xe"]}, "id": {"type": "integer"}}, (), doi_xe, admin=True),
