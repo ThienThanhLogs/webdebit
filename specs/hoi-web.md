@@ -40,8 +40,12 @@ Trên mọi trang V7 (năm trang làm sổ và các trang quản trị), ngườ
 | `POST /api/v7/hoi` `{"cau_hoi": "…"}` | `{"ma": "<16 ký tự hex>"}` ngay, bộ não tra ở luồng nền. Lỗi: 400 `HOI_SAI` (thân sai, câu trống hay quá 1000 ký tự), 429 `HOI_DANG_TRA` (đã 3 câu đang chờ), 503 `HOI_QUA_TAI` (quá 20 câu chờ trên cả máy). |
 | `GET /api/v7/hoi/tra-loi?ma=…` | Chờ tối đa 15 giây: `{"xong": false}` hoặc `{"xong": true, "ket_qua": "answered\|not_sure\|…", "tra_loi": "…", "ghi_chu": ["…"], "mo": "/trang.html?…"\|null}`, câu `answered` có thể thêm `"man": {…}` ([Màn bot dựng](#màn-bot-dựng-hoi-man-01-mục-4)). Mã lạ, của login khác hay quá 10 phút: 404 `HOI_KHONG_CO`. Đã trả `xong` thì mã bị bỏ. |
 | `POST /api/v7/hoi/bao-sai` `{"ma": "…"}` | `{"da_bao": true}`. Chỉ mã của câu `answered` mà chính login này đã nhận, trong một ngày (API giữ tối đa 500 mã trong RAM; khởi động lại là mất). Lỗi: 400 `HOI_SAI` (thân sai), 404 `HOI_KHONG_CO` (mã lạ, của login khác, câu chưa trả lời hay không phải `answered`, quá hạn), 503 `HOI_BAO_SAI_LOI` (bộ não không nhận; bấm lại được). Đã báo rồi thì trả `da_bao` ngay, không gửi bộ não lần hai. |
+| `GET /api/v7/hoi/ghim` | `{"ghim": [{"id": "<8 hex>", "tieu_de", "loai", "luc"}]}`: màn đã ghim của login này, cũ trước mới sau ([Ghim màn](#ghim-màn-hoi-man-01-mục-5)). Lỗi: 503 `GHIM_LOI` (không nối được bộ não; trang không hiện khối), 403 `GHIM_TAT` (login không được hỏi). |
+| `POST /api/v7/hoi/ghim` `{"ma": "…"}` | `{"id": "<8 hex>", "ghim": […]}`. Chỉ mã câu `answered` có màn mà chính login này đã nhận (như Báo sai), trong 10 câu trả lời gần nhất của login ở bộ não. Màn đã ghim rồi (cùng các lần tra, cùng tham số màn) thì trả mã cũ. Lỗi: 400 `GHIM_SAI`, 404 `HOI_KHONG_CO`, 409 `GHIM_KHONG_CON` (bộ não vừa khởi động lại hay đã qua 10 câu), 409 `GHIM_DAY` (đủ 12 màn), 403 `GHIM_TAT`, 503 `GHIM_LOI`. |
+| `POST /api/v7/hoi/ghim/bo` `{"id": "<8 hex>"}` | `{"ghim": […]}`. Mã không còn thì vẫn trả danh sách (bỏ hai lần không lỗi). Lỗi: 400 `GHIM_SAI`, 403 `GHIM_TAT`, 503 `GHIM_LOI`. |
+| `POST /api/v7/hoi/ghim/mo` `{"id": "<8 hex>"}` | `{"ma": "<16 hex>"}` như `POST /api/v7/hoi`: bộ não tra lại rồi dựng màn, trình duyệt chờ ở `/api/v7/hoi/tra-loi`. Lỗi như `POST /api/v7/hoi`, thêm 400 `GHIM_SAI`. |
 
-Hai POST không bỏ dấu đọc, không đánh thức hộp ngoại lệ hay luồng tính sẵn (như presence): câu hỏi không ghi gì vào sổ.
+Các POST không bỏ dấu đọc, không đánh thức hộp ngoại lệ hay luồng tính sẵn (như presence): câu hỏi không ghi gì vào sổ.
 
 ### API ↔ bộ não
 
@@ -54,6 +58,12 @@ API → bộ não  {"v":1,"type":"web_ask","ref":"<mã>","login":"<login>","text
 bộ não → API  {"v":1,"type":"web_answer","ref":"<mã>","outcome":"answered","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]}
 API → bộ não  {"v":1,"type":"web_flag","ref":"<mã>","login":"<login>"}
 bộ não → API  {"v":1,"type":"web_flagged","ref":"<mã>","ok":true|false}
+API → bộ não  {"v":1,"type":"web_pins","login":"<login>"}
+API → bộ não  {"v":1,"type":"web_pin","ref":"<mã câu>","login":"<login>"}
+API → bộ não  {"v":1,"type":"web_unpin","id":"<8 hex>","login":"<login>"}
+bộ não → API  {"v":1,"type":"web_pinned","ok":true|false,"loi":null|"khong_con"|"day"|"tat"|"ghim_hong"|"khong_ghi","id":null|"<8 hex>","ghim":[{"id","tieu_de","loai","luc"}]}
+API → bộ não  {"v":1,"type":"web_open","id":"<8 hex>","ref":"<mã mới>","login":"<login>"}
+bộ não → API  {"v":1,"type":"web_answer",…}   (như web_ask)
 ```
 
 - `web_flag` (nút "Báo sai"): bộ não ghi nhật ký một dòng `{"kenh":"web","login":…,"ref":…,"outcome":"flagged"}` (cùng `ref` với dòng trả lời, để người xem lại tìm được câu hỏi và câu trả lời), đếm `web_flagged`. Login ngoài danh sách hỏi web hay ghi nhật ký lỗi thì `ok: false`. Không cần cờ trả lời hay model.
@@ -77,7 +87,7 @@ Kiểu nhìn **ĐÃ CHỐT** 5/12/2026 ("Chốt chat sáng"); cách làm dưới
 - **Cùng cuộc hỏi với khung nổi:** `hoi-dap-chung.js` giữ phiên (khóa `hoi-dap-v1` trong `sessionStorage`, 30 dòng, câu đang tra, Báo sai, Thôi chờ, Cuộc mới) cho cả `hoi-dap.js` (khung nổi) và `hoi-dap-trang.js` (trang). Hỏi ở khung nổi rồi mở trang: câu đang tra vẫn được trả lời trên trang, không gửi lại.
 - **Không được hỏi:** `bat` = false thì màn chào ghi "Ô hỏi đáp chưa bật cho tài khoản này.", không gợi ý, ô gõ khóa. Không đọc được trạng thái thì ghi "Chưa nối được máy hỏi đáp…" kèm nút Thử lại.
 - **Điện thoại (≤760px):** menu thu về nút ☰ góc trái (chữ xám như menu, không nền), câu chào 22px dưới nút, thanh đầu chừa 64px, ẩn mẹo phím.
-- **Màn bot dựng:** mục dưới. Ghim màn CÒN MỞ.
+- **Màn bot dựng:** mục dưới. **Ghim màn:** mục [Ghim màn](#ghim-màn-hoi-man-01-mục-5).
 
 ### Màn bot dựng (HOI-MAN-01 mục 4)
 
@@ -104,13 +114,22 @@ Làm 5/12/2026, cách làm là ĐỀ XUẤT của Claude theo hướng người 
 - **Trang Hỏi đáp:** câu trả lời có màn có thẻ dưới chữ (biểu tượng loại màn, tên, "Bảng · 22 dòng", Mở / Đang mở). Câu vừa về có màn thì ngăn phải tự mở, cột chat thu còn 400px, ô gõ giữ con trỏ; câu sau có màn thì thay màn trước. Đầu ngăn: tên màn, dòng phụ, nút "Mở trang" (khi có `mo`), nút đóng (Esc cũng đóng, con trỏ về ô gõ). Chân ngăn: dòng nguồn. Bảng: đầu cột dính khi cuộn, bấm đầu cột để xếp (số giảm dần trước, chữ A→Z trước, bấm lại đảo; ô trống luôn cuối), tiền viết đủ số đồng như trong câu trả lời, trống hiện "—", bot cắt bớt thì có dòng "Còn N dòng nữa không lên màn". Cột ngang: nhãn, thanh, số; số âm màu có. Thẻ số: nhãn nhỏ, số 22px. Cuộc mới đóng ngăn. Điện thoại: ngăn không tự mở, bấm thẻ thì ngăn phủ cả trang. Vẽ ở `hoi-dap-man.js`, `hoi-dap-man.css`; màn lưu cùng câu trả lời trong `sessionStorage`.
 - **Khung nổi** không vẽ màn: câu trả lời mới nhất có màn có nút "Xem bảng" (hay "Xem biểu đồ", "Xem thẻ số") mở `/hoi-dap.html#man`, trang mở sẵn màn đó.
 
+### Ghim màn (HOI-MAN-01 mục 5)
+
+Làm 6/12/2026 (người dùng giao "hoàn thiện toàn bộ giúp mình"; cách lưu, ghim riêng từng login, trần 12 màn là ĐỀ XUẤT của Claude).
+
+- **Cái được ghim là cách dựng màn, không phải số:** các lần gọi công cụ (tên, tham số) đã cho t1…tK theo thứ tự, cùng tham số `dung_man` và tên, loại màn. Mở màn đã ghim thì bộ não chạy lại các lần gọi đó bằng login và vai trò của người mở (công cụ vẫn chặn theo vai trò như câu hỏi thường, `tinh` vẫn chỉ nhận số có trong kết quả mới), rồi dựng màn từ kết quả mới (`tools/zalo_bot/ghim.py`). Không gọi model: không tốn tiền model, câu trả lời là chữ cố định "Mở lại màn đã ghim, số vừa tra lại lúc HH:MM." Lần tra lỗi giữ chỗ trống để t1…tK không lệch: màn trỏ tới chỗ đó (hay màn không dựng được) thì `ghim_loi` với chữ nhờ hỏi lại, không bao giờ hiện số cũ; màn không trỏ tới thì vẫn mở (thường là `tinh` cộng số lúc ghim, nay số đã đổi), nhật ký ghi `goi_loi` và câu sau chỉ giữ tham số màn. Không có trần 8 lần tra như vòng model (chuỗi câu sửa màn có thể quá 8).
+- **Lưu:** `ghim.json` (quyền 0600, ghi nguyên tử) trong thư mục trạng thái của bộ não, ngoài DB và schema `tien`; API không giữ gì của ghim. Mỗi login tối đa 12 màn, giữ tới khi tự bỏ ghim. File hỏng thì báo lỗi (`ghim_hong`), không ghi đè. Ghim được màn của 10 câu trả lời có màn gần nhất mỗi login (RAM của bộ não; khởi động lại thì phải hỏi lại rồi ghim). Màn đã ghim mở ra cũng ghim được, bấm Ghim thì nhận ra là màn cũ.
+- **Mở ra là một câu hỏi:** cùng hàng chờ 3 câu mỗi login, cùng chờ ở `/api/v7/hoi/tra-loi`, thành câu trong cuộc hỏi (bong bóng "Mở màn đã ghim: <tên>"); câu sau sửa được màn đó như sửa màn thường (kết quả mới thành ngữ cảnh câu trước). Nhật ký bộ não ghi `"bo": "ghim"`, `tools`, `latency_ms`, `outcome` (`answered` kèm `man`, hay `ghim_loi`); đếm `web_ghim`, `web_bo_ghim`, `web_ghim_mo`, `web_ghim_mo_loi`, `web_ghim_<lỗi>`.
+- **Trang:** đầu ngăn màn có nút "Ghim" (biểu tượng ghim; đã ghim thì "Đã ghim", tô đặc, `aria-pressed`, bấm lại là bỏ ghim) khi câu có mã và màn đúng khuôn. Màn chào có khối "Màn đã ghim" dưới bốn gợi ý: lưới thẻ hai cột (biểu tượng loại màn, tên, "Bảng · ghim dd/mm"), cao tối đa hai hàng rồi cuộn, mỗi thẻ có nút × "Bỏ ghim: <tên>" 40×40. Bấm thẻ thì mở màn trong cuộc hỏi, ngăn tự mở như câu vừa về. Không đọc được danh sách (bot tắt, bộ não chưa có ghim) thì không hiện khối; lỗi ghim, bỏ ghim hiện dòng đỏ dưới đầu ngăn hay dưới lưới. Cuộc mới đọc lại danh sách. Điện thoại (≤760px): nút Ghim chỉ còn biểu tượng 40px, chữ vẫn là tên nút. Vẽ ở `hoi-dap-ghim.js`, `hoi-dap-ghim.css`; mở màn gửi qua `hoi-dap-chung.js` (`send(…, ghim)`), câu mở từ ghim không có nút Hỏi lại khi lỗi.
+
 ## Hành vi và bất biến
 
 - Chỉ đọc: kênh web chỉ thêm `dung_man`, công cụ này không đọc gì mới, chỉ sắp lại kết quả công cụ đã có; không thêm đường ghi. Câu hỏi không bao giờ ghi tiền.
 - Mọi số trong câu trả lời đi qua bộ kiểm số của ZALO-BOT-01 Phần 4.
 - Danh tính do API đặt từ login đã giải; trình duyệt không gửi login.
 - Trang hiện câu trả lời bằng `textContent`, không HTML. `hoi-dap-chu.js` chỉ tách chữ: dòng "1. …" thành danh sách đánh số (giữ số bot viết), dòng "- …" thành gạch đầu dòng, số tiền (chữ số nhóm nghìn bằng dấu chấm, theo sau là đ) và chữ bọc `**…**` in đậm (HOI-WEB-01 mục 8). `mo` chỉ nhận đường bắt đầu bằng `/`, không `//`, tới một trang `.html` của web; khác thì không có nút.
-- Lịch sử khung chat nằm trong `sessionStorage` của tab (như bảng Việc cần làm), tối đa 30 dòng; không lưu lên máy chủ ngoài nhật ký 90 ngày của bộ não.
+- Lịch sử khung chat nằm trong `sessionStorage` của tab (như bảng Việc cần làm), tối đa 30 dòng; không lưu lên máy chủ ngoài nhật ký 90 ngày của bộ não. Ghim màn lưu cách dựng màn (tên màn, các lần gọi công cụ, tham số màn) ở bộ não, không lưu số hay chữ trả lời.
 - Nhật ký bộ não ghi thêm `"kenh": "web"`; bộ đếm `web_*` hiện trong `status.json`.
 - Không in nút và khung khi in trang (debit note).
 
@@ -126,6 +145,7 @@ Làm 5/12/2026, cách làm là ĐỀ XUẤT của Claude theo hướng người 
 - [x] Sửa màn bằng câu hỏi tiếp (6/12/2026): unit Python `test_zalo_bot_man_sua.py` (lọc theo có, trống, dương, âm, chữ, ngày; phép sai, số gõ tay, lọc hết dòng trả lỗi; xếp hai chiều, trống cuối; lọc, xếp rồi cắt; mục `con_lai` không thành dòng; giữ 10 phút từ lần tra rồi chỉ còn tham số màn; model thấy khuôn mà không thấy số; vòng bot và phiên Hermes mở với kết quả cũ ở t1, kết quả mới là t2; kênh Zalo không mang; kênh web mang sang câu sau, câu không tra giữ màn trước, Cuộc mới xóa, nhật ký có `ket_qua_truoc`).
 - [x] Menu xám (6/12/2026): browser: nền, chữ của menu như bản thử, dải 76px; 390px chỉ còn nút ☰ không nền.
 - [x] So sánh hai bên (6/12/2026): unit Python `test_zalo_bot_man_khoi.py` (nửa đầu trái, nửa sau phải; hai nửa lệch loại, số khối lẻ, `canh` không phải true bị chặn ở bộ não và API; hai sổ khác nhau thì không có Mở trang chung, cùng sổ thì giữ); browser: dòng phụ "So sánh · 2 bên", khối cùng hàng thẳng nhau, khách đầu cột trái, hai biểu đồ chung thang, 390px xếp dọc không tràn, hai nửa lệch thì không vẽ. Bản thử `ban-thu-du-lieu/hoi-dap.js` (dữ liệu giả).
+- [x] Ghim màn (6/12/2026): unit Python `test_zalo_bot_ghim.py` (vòng bot và phiên Hermes ghi cách dựng, câu sửa màn mang tiền tố của câu trước; câu không màn, số lần gọi lệch thì không ghim được; khuôn dòng socket, mã sai; ghim, danh sách, mở lại ra số mới không gọi model, nhật ký `bo: ghim`, ghim lại màn đã mở trả mã cũ, bỏ ghim, mã đã bỏ; tra lại lỗi thì `ghim_loi` không màn; `tinh` cũ lỗi mà màn không dùng thì vẫn mở, màn trỏ tới nó thì không; chuỗi quá 8 lần tra vẫn chạy lại; đủ 12 màn, login khác riêng, ngoài danh sách thì `tat`; file hỏng không ghi đè; API: các đường đầu cuối với bộ não giả, lỗi bộ não ra `GHIM_DAY`, `GHIM_LOI`, 503); browser: màn chào hiện thẻ, bấm thẻ mở lại màn trong cuộc hỏi với nút "Đã ghim", × bỏ ghim; nút Ghim ghim màn đang mở, bấm lần nữa bỏ ghim; đủ 12 màn thì báo ở ngăn; nhiều màn thì khối cuộn, trang không cuộn.
 - [ ] `npm run check` xanh; ảnh Trước/Sau bằng dữ liệu giả cho thẻ việc.
 - [ ] Trên `hao` (bật 4/12/2026; Claude đã thử một câu bằng trình duyệt headless): người dùng tự hỏi vài câu và xác nhận.
 

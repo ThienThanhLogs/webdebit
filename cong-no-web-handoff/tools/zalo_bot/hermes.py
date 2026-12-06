@@ -122,7 +122,7 @@ class HermesAnswerer:
         previous = previous if screens else None
         seed = previous.results if previous is not None else ()
         out.reused = len(seed)
-        ticket = self.sessions.open(ctx, question, seed)
+        ticket = self.sessions.open(ctx, question, seed, previous.recipe if previous is not None else ())
         try:
             result = self._run(ticket, question, history, started, out, asker.role, previous)
             result.man = result.man if screens else None   # màn chỉ đi kèm kênh có ngăn vẽ (trang Hỏi đáp)
@@ -136,7 +136,7 @@ class HermesAnswerer:
         finally:
             held = self.sessions.close(ticket)
             if held is not None:
-                out.tools, out.results = list(held.tools), list(held.results)
+                out.tools, out.results, out.recipe = list(held.tools), list(held.results), list(held.recipe)
 
     def _run(self, ticket: str, question: str, history, started: float, out: model.Answer, role: str,
              previous: man_truoc.Previous | None = None) -> model.Answer:

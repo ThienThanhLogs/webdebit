@@ -99,6 +99,7 @@ class Answer:
     screen_args: dict | None = None  # tham số `dung_man` đã dựng `man`: câu sau sửa màn từ đây (man_truoc)
     results: list[dict] = field(default_factory=list)   # kết quả công cụ của câu này, kể cả kết quả dùng lại của câu trước
     reused: int = 0              # số kết quả dùng lại của câu trước (t1…tK)
+    recipe: list[tuple[str, dict]] = field(default_factory=list)   # (công cụ, tham số) của từng kết quả, cùng thứ tự: ghim màn
 
 
 def make_client():  # pragma: no cover - cần SDK và khóa thật, chỉ chạy trên hao
@@ -244,7 +245,7 @@ class Answerer:
         ctx = tools.Context(self.api, user, now=started, link_base=base, docs_root=self.docs_root)
         previous = previous if screens else None
         results: list[dict] = list(previous.results) if previous is not None else []
-        out = Answer("", "error", results=results, reused=len(results))
+        out = Answer("", "error", results=results, reused=len(results), recipe=list(previous.recipe) if previous is not None else [])
         messages: list = [{"role": "user", "content": with_history(question, history, started, previous)}]
         gate = BookGate(question)
         calls = 0
@@ -288,6 +289,7 @@ class Answerer:
                     result, error = run_tool(ctx, block.name, block.input, results, calls, gate)
                     if not error:
                         results.append(result)
+                        out.recipe.append((block.name, dict(block.input)))
                         gate.seen(block.name, result)
                         result = {"ma": f"t{len(results)}", **result}
                     replies.append({"type": "tool_result", "tool_use_id": block.id, "is_error": error,

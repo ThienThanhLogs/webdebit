@@ -38,6 +38,24 @@ function makeServer(state) {
         if (!state.release) return setTimeout(() => out({ xong: false }), 50);
         return out(state.answer());
       }
+      // HOI-MAN-01 mục 5: ghim màn. Không khai `pins` thì như máy chủ chưa có ghim (503), khối không hiện.
+      if (route === '/api/v7/hoi/ghim' && state.pins) {
+        if (request.method === 'GET') return out({ ghim: state.pins });
+        state.pinPosts.push(JSON.parse(raw));
+        if (state.pins.length >= 12) return out({ error: 'GHIM_DAY', message: 'Đã ghim đủ 12 màn. Bỏ ghim một màn ở màn chào rồi ghim lại.' }, 409);
+        const id = String(state.pins.length + 1).padStart(8, '0');
+        state.pins.push({ id, tieu_de: 'Khách nợ nhiều nhất', loai: 'bang', luc: '2026-12-06T09:00:00+07:00' });
+        return out({ id, ghim: state.pins });
+      }
+      if (route === '/api/v7/hoi/ghim/bo' && state.pins) {
+        const { id } = JSON.parse(raw);
+        state.pins = state.pins.filter(pin => pin.id !== id);
+        return out({ ghim: state.pins });
+      }
+      if (route === '/api/v7/hoi/ghim/mo' && state.pins) {
+        state.opens.push(JSON.parse(raw));
+        return out({ ma: `abcdef000000000${state.opens.length}` });
+      }
       if (route.startsWith('/api/')) return out({}, 503);
       const file = path.join(__dirname, route === '/hoi-dap.html' ? 'hoi-dap.html' : route.replace(/^\//, ''));
       if (!file.startsWith(__dirname) || !fs.existsSync(file)) return send(404, 'text/plain', 'not found');
@@ -48,7 +66,7 @@ function makeServer(state) {
 }
 
 async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, reducedMotion = 'reduce', start = '/hoi-dap.html' } = {}) {
-  const shared = { posts: [], flags: [], on: true, release: true, statusFails: 0, answer: () => ANSWER, ...state };
+  const shared = { posts: [], flags: [], pinPosts: [], opens: [], on: true, release: true, statusFails: 0, answer: () => ANSWER, ...state };
   const server = makeServer(shared);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
@@ -404,3 +422,57 @@ test('Trang Hỏi đáp: điện thoại thì màn không tự mở; bấm thẻ
   assert.equal(await page.locator('#hdt-man').isHidden(), true);
   assert.equal(await page.locator('.hdt-dap').isVisible(), true);
 }, { viewport: { width: 390, height: 700 } }));
+
+// HOI-MAN-01 mục 5: ghim màn. Dữ liệu giả.
+const PINS = () => [{ id: '0a1b2c3d', tieu_de: 'Rủi ro công nợ', loai: 'nhieu', luc: '2026-12-04T09:00:00+07:00' },
+  { id: '1b2c3d4e', tieu_de: 'Khách nợ nhiều nhất', loai: 'bang', luc: '2026-12-05T08:30:00+07:00' }];
+
+test('Trang Hỏi đáp: màn chào có màn đã ghim; bấm thì mở lại màn trong cuộc hỏi, nút Đã ghim; dấu × bỏ ghim', () => withPage({ pins: PINS(), answer: withScreen(TABLE) }, async (page, state) => {
+  await ready(page);
+  await page.waitForSelector('.hdt-ghim-the');
+  assert.equal(await page.locator('#hdt-ghim-ten').textContent(), 'Màn đã ghim');
+  assert.deepEqual(await page.locator('.hdt-ghim-chu').evaluateAll(cards => cards.map(card => card.innerText.replace(/\s+/g, ' '))),
+    ['Rủi ro công nợ Tổng hợp · ghim 04/12', 'Khách nợ nhiều nhất Bảng · ghim 05/12']);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  await page.locator('.hdt-ghim-mo').nth(1).click();
+  await page.waitForSelector('#hdt-man:not([hidden])');
+  assert.deepEqual(state.opens, [{ id: '1b2c3d4e' }]);
+  assert.equal(state.posts.length, 0);   // không gửi câu hỏi cho model
+  assert.equal(await page.locator('.hdt-hoi').textContent(), 'Mở màn đã ghim: Khách nợ nhiều nhất');
+  const pin = page.locator('#hdt-man-ghim');
+  assert.equal(await pin.textContent(), 'Đã ghim');
+  assert.equal(await pin.getAttribute('aria-pressed'), 'true');
+  await page.click('#hdt-moi');
+  await page.waitForSelector('#hdt-home:not([hidden]) .hdt-ghim-the');
+  await page.getByRole('button', { name: 'Bỏ ghim: Rủi ro công nợ' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-ghim-the').length === 1);
+  assert.deepEqual(state.pins.map(item => item.id), ['1b2c3d4e']);
+}));
+
+test('Trang Hỏi đáp: nút Ghim ghim màn đang mở, bấm lần nữa bỏ ghim; đủ 12 màn thì báo ở ngăn; nhiều màn thì khối cuộn, trang không cuộn', () => withPage({ pins: [], answer: withScreen(TABLE) }, async (page, state) => {
+  await ready(page);
+  assert.equal(await page.locator('#hdt-ghim').isHidden(), true);   // chưa ghim gì: không có khối
+  await page.fill('#hdt-cau', 'Ai nợ nhiều nhất?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#hdt-man:not([hidden])');
+  const pin = page.locator('#hdt-man-ghim');
+  assert.equal(await pin.textContent(), 'Ghim');
+  await pin.click();
+  await page.waitForFunction(() => document.getElementById('hdt-man-ghim').getAttribute('aria-pressed') === 'true');
+  assert.deepEqual(state.pinPosts, [{ ma: '0000000000000001' }]);
+  await pin.click();
+  await page.waitForFunction(() => document.getElementById('hdt-man-ghim').getAttribute('aria-pressed') === 'false');
+  assert.deepEqual(state.pins, []);
+  state.pins = Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1).padStart(8, '0'), tieu_de: `Màn thử ${i + 1}`, loai: 'bang', luc: '2026-12-06T09:00:00+07:00' }));
+  await pin.click();
+  await page.waitForSelector('#hdt-man-loi:not([hidden])');
+  assert.match(await page.locator('#hdt-man-loi').textContent(), /đủ 12 màn/);
+  assert.equal(await pin.getAttribute('aria-pressed'), 'false');
+  await page.click('#hdt-moi');
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-ghim-the').length === 12);
+  const list = await page.locator('#hdt-ghim-ds').evaluate(box => ({ shown: box.clientHeight, all: box.scrollHeight }));
+  assert.ok(list.shown <= 128 && list.all > list.shown, JSON.stringify(list));   // hai hàng thẻ đủ viền, rồi cuộn
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  const box = await page.locator('#hdt-go').boundingBox();
+  assert.ok(box.y > 40 && box.y + box.height < 460, `ô gõ vẫn trong khung: ${JSON.stringify(box)}`);
+}));

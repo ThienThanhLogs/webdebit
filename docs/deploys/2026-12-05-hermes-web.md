@@ -75,3 +75,8 @@ Sau PR #855 (`f8f6d64`, `Deploy hao` xanh, job deploy có chạy): cài lại He
 
 - Câu đầu, khi Hermes chưa nhận câu (rơi về bộ não thường, `"bo": "bot"`): `tim_khach` và `no_khach` mỗi thứ hai lần, `dung_man`; màn `bang` 2 dòng 4 cột, 8 giây, khoảng 0,037 USD. Bộ não thường không có kỹ năng so sánh nên dựng bảng.
 - Hỏi lại qua Hermes: cùng bốn lần tra, `dung_man`, `tinh`; kết quả `not_sure`, 27 giây, khoảng 0,14 USD. Bộ kiểm số chặn số đầu của nhãn tuổi nợ "trễ 3–6 tháng" (số nhỏ đứng trước dấu gạch, không cạnh từ đếm), nên màn đã dựng không hiện. PR sửa bộ kiểm cho số đầu của khoảng hai số nhỏ trước từ đếm qua ([spec](../../specs/zalo-bot.md)); sau merge hỏi lại.
+
+Sau PR #856, #857 (`2b2f8d2`, `Deploy hao` xanh, job deploy có chạy; không đổi kỹ năng nên không cài lại Hermes web):
+
+- So sánh hai khách, hỏi lại qua Hermes: `tim_khach` và `no_khach` mỗi thứ hai lần, `dung_man`; màn `nhieu` `canh` 4 khối (thẻ số 2 ô, tuổi nợ 5 phần, mỗi bên), 17 giây, khoảng 0,048 USD.
+- Sửa màn bằng câu hỏi tiếp (Hermes): câu đầu "10 khách nợ nhiều nhất, có cột quá hạn" gọi `tong_quan` và `no_khach` mười lần (11 lần, quá trần 8 lần tra của câu nên không còn lượt `dung_man`), trả lời chữ không màn, 24 giây, khoảng 0,086 USD. Câu tiếp đầu không gọi công cụ, chữ không màn, 13 giây, khoảng 0,040 USD. Câu tiếp sau chỉ gọi `dung_man` trên 8 kết quả của câu trước (`ket_qua_truoc` 8), ra bảng 5 dòng 3 cột, 27 giây, khoảng 0,065 USD. Danh sách nhiều khách tốn lần tra là việc của công cụ danh sách khách (PR khác), CÒN MỞ.
