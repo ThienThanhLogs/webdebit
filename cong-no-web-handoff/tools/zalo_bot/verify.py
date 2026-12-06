@@ -1,7 +1,8 @@
 """Bộ kiểm số (ZALO-BOT-01 Phần 4): số trong câu trả lời phải lấy đúng từ kết quả công cụ của chính lượt đó.
 
 1. **Điền chỗ trống.** Model không gõ số tiền mà viết `{t2.tong_no_vnd}` hay `{t1.rows.0.no_vnd}`: kết quả công cụ thứ 2, đường
-   dẫn trong JSON (số là vị trí trong danh sách). Bot điền giá trị; trường `*_vnd` là tiền, định dạng như web (`1.234.567 đ`).
+   dẫn trong JSON (số là vị trí trong danh sách). Bot điền giá trị; trường `*_vnd` là tiền, định dạng như web (`1.234.567 đ`);
+   phần tử của danh sách hay bảng tiền (`{t2.theo_han_vnd.3}`, `{t1.theo_thang_vnd.11}`) cũng là tiền (`placeholder_kind`).
    Chỉ trích được các loại trường trong danh sách cho phép (`field_kind`): tiền, tên sổ, ngày/tháng, số đếm, tỉ lệ. Trường
    chữ khác (tên trò chuyện Zalo, lý do, tóm tắt…) không trích được, để chữ người ngoài đặt không đi qua chỗ trống mà né bộ kiểm.
    Chỗ trống trỏ tới trường không có hay không được phép thì bản nháp bị trả lại.
@@ -115,6 +116,16 @@ def field_kind(key: str) -> str | None:
     return None
 
 
+def placeholder_kind(path: list[str]) -> str | None:
+    """Loại trường của một chỗ trống theo đường dẫn. Phần tử của danh sách hay bảng tiền (`theo_han_vnd.3`, `theo_thang_vnd.11`)
+    là tiền, như ô màn bot dựng (`man_khoi`); phần tử dưới khóa loại khác thì không trích được, để chữ trong một danh sách tên
+    không đi qua chỗ trống mà né bộ kiểm số."""
+    if path[-1].isdigit():
+        key = next((part for part in reversed(path) if not part.isdigit()), "")
+        return "money" if field_kind(key) == "money" else None
+    return field_kind(path[-1])
+
+
 def _lookup(result: object, path: list[str]) -> object:
     node = result
     for part in path:
@@ -190,7 +201,7 @@ def fill(draft: str, results: list[object]) -> tuple[str, list[tuple[int, int]]]
             value = _lookup(results[index - 1], path)
         except KeyError:
             raise FillError(match.group(0)) from None
-        kind = field_kind(path[-1])
+        kind = placeholder_kind(path)
         if kind is None:
             raise FillError(f"{match.group(0)} (trường này không trích được; tiền, tên sổ, ngày, số đếm mới được)")
         text = _render(kind, value) if not isinstance(value, (dict, list)) else None

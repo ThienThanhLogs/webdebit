@@ -15,6 +15,16 @@ function countPaints() {
 }
 const paints = page => page.evaluate(() => window.bookPaints);
 const AUX = ['/api/v7/receipt-images', '/api/v7/price-table/status', '/api/v7/fee-types'];
+// Đếm phản hồi phụ trang đã đọc xong thân (response.json()), cài trước khi trang chạy. Trang gọi redrawWhenFree ngay sau lần
+// đọc đó, trong cùng lượt microtask, nên đếm đủ là cả ba đã hẹn vẽ.
+function countAuxReads(paths) {
+  const read = Response.prototype.json;
+  window.auxReads = 0;
+  Response.prototype.json = function json() {
+    const aux = paths.includes(new URL(this.url).pathname);
+    return read.call(this).then(value => { if (aux) window.auxReads += 1; return value; });
+  };
+}
 const isPath = paths => url => paths.includes(new URL(url).pathname);
 const delay = ms => new Promise(resolve => { setTimeout(resolve, ms); });
 const arrived = (page, path) => page.waitForResponse(response => new URL(response.url()).pathname === path).then(response => response.finished());
@@ -61,9 +71,14 @@ test('Dữ liệu phụ về sau sổ, sát nhau: sổ chỉ vẽ lại một l�
   await withPage(async ({ page }) => {
     await settled(page);   // danh sách khách về sau sổ thì đã vẽ lại: đếm từ đây
     const before = await paints(page);
-    await page.clock.install();   // khung hình chỉ chạy khi test cho chạy: ba phản hồi chắc chắn về trước khung hình kế
+    // install() một mình vẫn để khung hình chạy theo giờ thật (Playwright 1.64 và 1.65, đo 6/12/2026): ba phản hồi về lệch nhau 10–20 ms
+    // là sổ vẽ hai lần. pauseAt mới dừng hẳn (ở một giờ phía trước, pauseAt không lùi giờ): khung hình chỉ chạy ở runFor, nên ba
+    // phản hồi trang đã đọc xong chắc chắn vào cùng một khung hình.
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 60_000);
     await release();
     await page.clock.runFor(100);
+    await page.clock.resume();
     await settled(page);
     assert.equal(await paints(page), before + 1, 'mỗi phản hồi phụ vẽ lại cả sổ một lần');
     await auxShown(page);
@@ -71,14 +86,13 @@ test('Dữ liệu phụ về sau sổ, sát nhau: sổ chỉ vẽ lại một l�
     withAuxData(world);
     world.beforeOpen = async page => {
       await page.addInitScript(countPaints);
+      await page.addInitScript(countAuxReads, AUX);
       let open;
       const gate = new Promise(resolve => { open = resolve; });
       await page.route(isPath(AUX), async route => { await gate; await route.continue(); });
       release = async () => {
-        const done = AUX.map(path => arrived(page, path));
         open();
-        await Promise.all(done);
-        await delay(200);   // đồng hồ Node: trang xử lý phản hồi (không qua hẹn giờ của trang)
+        await page.waitForFunction(count => window.auxReads >= count, AUX.length);   // cả ba đã đọc và hẹn vẽ
       };
     };
   });

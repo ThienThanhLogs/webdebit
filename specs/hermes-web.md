@@ -72,7 +72,7 @@ MCP qua `so_bridge.py` (dùng lại của HERMES-HAO-01) tới `/run/v7-hermes-w
 
 ## Kỹ năng
 
-Mỗi kỹ năng là `scripts/hermes-web/skills/<tên>/SKILL.md`: phần đầu `name` (trùng tên thư mục, chữ thường nối gạch) và `description` (khi nào dùng), thân là lời dạy bằng tiếng Việt cho một loại câu: trả lời bằng công cụ nào, trường nào nghĩa là gì, chữ nào dùng với người hỏi, câu mẫu có chỗ trống. Không ghi tên khách, số tiền hay số container thật; chỗ trống trong câu mẫu phải là loại bộ kiểm số điền được (`verify.field_kind`), câu nói chỗ trống nào "bị chặn" thì đúng là bị chặn.
+Mỗi kỹ năng là `scripts/hermes-web/skills/<tên>/SKILL.md`: phần đầu `name` (trùng tên thư mục, chữ thường nối gạch) và `description` (khi nào dùng), thân là lời dạy bằng tiếng Việt cho một loại câu: trả lời bằng công cụ nào, trường nào nghĩa là gì, chữ nào dùng với người hỏi, câu mẫu có chỗ trống. Không ghi tên khách, số tiền hay số container thật; chỗ trống trong câu mẫu phải là loại bộ kiểm số điền được (`verify.placeholder_kind`), câu nói chỗ trống nào "bị chặn" thì đúng là bị chặn.
 
 - Lượt đầu gửi Hermes: `Mã phiên: …`, rồi `Vai trò người hỏi: quản lý|người dùng` (theo vai trò dò trên web, không phải theo file bot), rồi câu hỏi kèm ngữ cảnh. Dòng vai trò chỉ để chọn lời; công cụ quản lý vẫn chặn theo vai trò của phiên.
 - Thêm hay sửa kỹ năng là PR sửa file trong `skills/`, rồi cài lại bản compose và `up -d` (runbook). Hermes không tự viết hay sửa kỹ năng.
