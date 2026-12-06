@@ -282,13 +282,19 @@ globalThis.HoiDap = (() => {
     return button;
   }
 
-  const waitingText = () => `Đang tra… ${phien.waitingSeconds()} giây`;
+  // Bot đã gọi công cụ thì nói việc đang làm ("Xem nợ của khách… 7 giây"), chưa thì "Đang tra…".
+  const waitingText = () => {
+    const steps = phien.cleanSteps(state.pending?.buoc);
+    return `${steps.length ? phien.buocTen(steps.at(-1)) : 'Đang tra'}… ${phien.waitingSeconds()} giây`;
+  };
+  let waitLabel = null;
 
   function waitingNode() {
     const wait = el('div', 'hoi-dap-dap hoi-dap-cho');
     const dots = el('span', 'hoi-dap-cham');
     dots.append(el('span'), el('span'), el('span'));
     const text = el('span', 'hoi-dap-cho-chu', waitingText());
+    waitLabel = text;
     text.setAttribute('aria-live', 'off');   // đồng hồ đếm giây không đọc to mỗi giây
     const stop = el('button', 'hoi-dap-thoi', 'Thôi chờ');
     stop.type = 'button';
@@ -323,6 +329,7 @@ globalThis.HoiDap = (() => {
     if (await phien.start() !== 'bat') return;
     mount();
     phien.on(render);
+    phien.onStep(() => { if (waitLabel?.isConnected) waitLabel.textContent = waitingText(); });
     if (state.open) open(false);
   }
 

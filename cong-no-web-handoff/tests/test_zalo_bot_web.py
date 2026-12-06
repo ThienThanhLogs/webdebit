@@ -5,6 +5,7 @@ import asyncio
 import io
 import json
 import os
+import socket
 import sys
 import tempfile
 import threading
@@ -31,15 +32,19 @@ def wire(**payload) -> bytes:
 
 
 class FakeAnswerer:
-    """Thay `model.Answerer`: trả `Answer` định sẵn, ghi lại câu hỏi, ngữ cảnh, link_base và cờ màn nhận được."""
+    """Thay `model.Answerer`: trả `Answer` định sẵn, ghi lại câu hỏi, ngữ cảnh, link_base và cờ màn nhận được; có `progress` thì báo
+    tên các công cụ của câu trả lời như vòng model thật."""
 
     def __init__(self, *answers):
         self.answers = list(answers)
         self.calls = []
 
-    def answer(self, user, question, history=(), *, link_base=None, screens=False):
+    def answer(self, user, question, history=(), *, link_base=None, screens=False, progress=None):
         self.calls.append((user.login, question, list(history), link_base, screens))
-        return self.answers.pop(0)
+        result = self.answers.pop(0)
+        for name in result.tools if progress is not None else ():
+            progress(name)
+        return result
 
 
 def answered(body="Khách A còn nợ 350.000.000 đ.", footer="Sổ: Khách A (mã 7) · số hiện tại\nNguồn: Sổ khách · dữ liệu lúc 15:00\n"
@@ -53,6 +58,7 @@ class WebLineTests(unittest.TestCase):
         self.assertEqual(web.parse(wire(type="web_ask", ref=REF, login=LOGIN, text="  khách A nợ bao nhiêu ")),
                          web.Ask(REF, LOGIN, "khách A nợ bao nhiêu"))
         self.assertEqual(web.parse(wire(type="web_flag", ref=REF, login=LOGIN)), web.Flag(REF, LOGIN))
+        self.assertEqual(web.parse(wire(type="web_ask", ref=REF, login=LOGIN, text="hỏi", buoc=True)), web.Ask(REF, LOGIN, "hỏi", True))
 
     def test_rejects_off_shape_lines_with_a_short_code(self):
         ask = {"type": "web_ask", "ref": REF, "login": LOGIN, "text": "hỏi"}
@@ -64,6 +70,8 @@ class WebLineTests(unittest.TestCase):
             wire(**{**ask, "text": " "}): "bad_text",
             wire(**{**ask, "text": "x" * 1001}): "bad_text",
             wire(**{**ask, "role": "admin"}): "bad_type",   # khóa lạ: không cho tự nâng quyền qua dòng
+            wire(**{**ask, "buoc": 1}): "bad_steps",
+            wire(**{**ask, "buoc": True, "role": "admin"}): "bad_type",
             wire(type="web_ping", login=LOGIN, extra=1): "bad_type",
             wire(type="send", login=LOGIN): "bad_type",
             wire(type="web_flag", ref="ABC", login=LOGIN): "bad_ref",
@@ -209,6 +217,32 @@ class WebChannelTests(unittest.TestCase):
         out = self.ask(service)
         self.assertEqual((out["outcome"], out["text"]), ("busy", core.BUSY_REPLY))
 
+    def test_steps_go_out_before_the_answer_only_when_asked(self):
+        class Writer:
+            def __init__(self):
+                self.lines = []
+
+            def write(self, data):
+                self.lines.append(json.loads(data))
+
+        class Chatty:
+            def answer(self, user, question, history=(), *, progress=None, **kwargs):
+                for name in ["tim_khach", "Tên Lạ", "no_khach", *["tinh"] * 45]:
+                    progress(name)
+                return answered()
+
+        service = brain.Service(self.cfg, {}, core.Memory(), clock=lambda: NOW, answerer=Chatty(),
+                                web_users={LOGIN: config.User("", LOGIN, "admin")})
+        writer = Writer()
+        out = json.loads(asyncio.run(service.web.ask(web.Ask(REF, LOGIN, "khách A nợ bao nhiêu", True), writer)))
+        self.assertEqual(out["outcome"], "answered")
+        self.assertEqual(len(writer.lines), web.MAX_STEPS)
+        self.assertEqual(writer.lines[:3], [{"v": 1, "type": "web_step", "ref": REF, "tool": name} for name in ("tim_khach", "no_khach", "tinh")])
+        service.answerer = FakeAnswerer(answered())
+        quiet = Writer()
+        asyncio.run(service.web.ask(web.Ask(REF, LOGIN, "khách A nợ bao nhiêu"), quiet))
+        self.assertEqual(quiet.lines, [])
+
     def test_unexpected_error_in_model_loop_gives_fixed_sentence(self):
         class Broken:
             def answer(self, *args, **kwargs):
@@ -224,7 +258,9 @@ class WebChannelTests(unittest.TestCase):
         client = FakeClient(tool_use(("no_khach", {"khach_id": 7})), final("Khách A còn nợ {t1.no_vnd}."))
         answerer = model.Answerer(client, model="claude-haiku-5-5", effort="low", budget=budget.Budget(self.dir / "b.json", cap_usd=3),
                                   api=webapi.WebApi(opener=Opener()), link_base="https://web.example", clock=lambda: NOW)
-        out = answerer.answer(config.User("", LOGIN, "admin"), "khách A còn nợ bao nhiêu", link_base="")
+        seen = []
+        out = answerer.answer(config.User("", LOGIN, "admin"), "khách A còn nợ bao nhiêu", link_base="", progress=seen.append)
+        self.assertEqual(seen, ["no_khach"])
         text, notes, link = web.split(out)
         self.assertEqual(link, "/so-khach-v7-live.html?customer=7")
         self.assertNotIn("Mở:", text + "".join(notes))
@@ -268,6 +304,7 @@ class WebSocketTests(unittest.TestCase):
         self.assertEqual(results["stranger"], {"bat": False})
         self.assertEqual(results["answer"]["ket_qua"], "answered")
         self.assertEqual(results["answer"]["mo"], "/so-khach-v7-live.html?customer=7")
+        self.assertEqual(results["answer"]["buoc"], ["no_khach"])   # dòng web_step đi trước câu trả lời trên cùng kết nối
         self.assertEqual(results["flag"], (200, {"da_bao": True}))
         lines = [json.loads(line) for line in next(cfg.log_dir.glob("*.jsonl")).read_text(encoding="utf-8").splitlines()]
         self.assertEqual([line["outcome"] for line in lines], ["answered", "flagged"])
@@ -296,17 +333,18 @@ class WebSocketTests(unittest.TestCase):
 class FakeBrain:
     """Bộ não giả cho API: trả lời theo hàm `answer(payload)`; `gate` giữ câu trả lời tới khi test cho đi."""
 
-    def __init__(self, answer=None, on=True, flag=None):
+    def __init__(self, answer=None, on=True, flag=None, steps=()):
         self.answer = answer or (lambda payload: {"v": 1, "type": "web_answer", "ref": payload["ref"], "outcome": "answered",
                                                   "text": "Khách A còn nợ 350.000.000 đ.", "notes": ["Nguồn: Sổ khách"],
                                                   "link": "/so-khach-v7-live.html?customer=7"})
         self.on = on
         self.flag = flag or (lambda payload: {"v": 1, "type": "web_flagged", "ref": payload["ref"], "ok": True})
+        self.steps = list(steps)     # tên công cụ báo qua `on_step` trước khi chờ `gate`
         self.gate = threading.Event()
         self.gate.set()
         self.payloads = []
 
-    def __call__(self, payload, timeout):
+    def __call__(self, payload, timeout, on_step=None):
         self.payloads.append(payload)
         if payload["type"] == "web_ping":
             if self.on is None:
@@ -314,6 +352,8 @@ class FakeBrain:
             return {"v": 1, "type": "web_pong", "bat": self.on}
         if payload["type"] == "web_flag":
             return self.flag(payload)
+        for name in self.steps:
+            on_step(name)
         self.gate.wait(5)
         return self.answer(payload)
 
@@ -359,6 +399,42 @@ class HoiApiTests(unittest.TestCase):
             self.assertEqual(hoi.answer(f"ma={ma}", LOGIN), (200, {"xong": False}))
         brain_.gate.set()
         self.assertTrue(hoi.answer(f"ma={ma}", LOGIN)[1]["xong"])
+
+    def test_steps_come_back_early_while_the_brain_is_still_working(self):
+        brain_ = FakeBrain(steps=["tim_khach", "no_khach"])
+        brain_.gate.clear()
+        hoi = v7_hoi.Hoi(brain_)
+        ma = ask(hoi)
+        body = hoi.answer(f"ma={ma}&buoc=0", LOGIN)[1]   # có bước mới hơn 0: trả ngay, không chờ 15 giây
+        self.assertEqual(body["xong"], False)
+        self.assertEqual(body["buoc"][:1], ["tim_khach"])
+        self.assertIs(brain_.payloads[-1]["buoc"], True)
+        with patch.object(v7_hoi, "WAIT_SECONDS", 0.05):
+            self.assertEqual(hoi.answer(f"ma={ma}&buoc=2", LOGIN), (200, {"xong": False, "buoc": ["tim_khach", "no_khach"]}))
+            self.assertEqual(hoi.answer(f"ma={ma}", LOGIN), (200, {"xong": False}))   # trang cũ không hỏi bước: như trước
+        brain_.gate.set()
+        body = hoi.answer(f"ma={ma}&buoc=2", LOGIN)[1]
+        self.assertEqual((body["xong"], body["ket_qua"], body["buoc"]), (True, "answered", ["tim_khach", "no_khach"]))
+        for query in (f"ma={ma}&buoc=x", f"ma={ma}&buoc=100", f"ma={ma}&buoc=1&buoc=2", "buoc=1", f"ma={ma}&buoc=1&x=1"):
+            with self.subTest(query=query), self.assertRaises(api.ApiError) as caught:
+                hoi.answer(query, LOGIN)
+            self.assertEqual(caught.exception.status, 400)
+
+    def test_read_lines_splits_chunks_and_bounds_time_and_size(self):
+        left, right = socket.socketpair()
+        with left, right:
+            right.sendall(b'{"type":"web_step"}\n{"type":"web_an')
+            right.sendall(b'swer"}\n{"cuoi":1}')
+            right.shutdown(socket.SHUT_WR)
+            lines = list(v7_hoi.read_lines(left, time.monotonic() + 2))
+        self.assertEqual(lines, [b'{"type":"web_step"}', b'{"type":"web_answer"}', b'{"cuoi":1}'])
+        left, right = socket.socketpair()
+        with left, right, self.assertRaises(TimeoutError):
+            list(v7_hoi.read_lines(left, time.monotonic() + 0.05))
+        left, right = socket.socketpair()
+        with left, right, patch.object(v7_hoi, "MAX_REPLY_BYTES", 10), self.assertRaises(ValueError):
+            right.sendall(b"x" * 20)
+            list(v7_hoi.read_lines(left, time.monotonic() + 2))
 
     def test_rejects_bad_questions_and_codes(self):
         hoi = v7_hoi.Hoi(FakeBrain())
