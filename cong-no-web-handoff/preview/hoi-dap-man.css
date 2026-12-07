@@ -31,6 +31,20 @@
 
 /* Thân màn. Bảng: đầu cột dính trên khi cuộn, bấm để xếp; cột số canh phải, chữ số cùng bề rộng. */
 .hdm{padding-top:16px}
+.hdm-dieu-khien{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.hdm-trang-thai{font-size:13px;color:var(--ink-3)}
+.hdm-dieu-khien label{font-size:14px;color:var(--ink-2)}
+.hdm-dieu-khien select{min-height:40px;max-width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:inherit}
+.hdt .hdm-duong svg{display:block;width:100%;height:auto;aspect-ratio:8 / 3;color:var(--accent-ink)}
+.hdm-duong path{fill:none;stroke:currentColor;stroke-width:2}
+.hdm-duong circle{fill:currentColor}
+.hdm-duong-chu{font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.hdm-cot-doc .am .hdm-cd-thanh{background:var(--critical)}
+.hdm-cot-doc{overflow-x:auto}
+.hdm .hdm-cot-doc li{min-width:72px}
+.hdm button.hdt-ghost{min-height:40px}
+.hdm button:focus-visible,.hdm select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hdm-cd-nhan{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .hdm-an{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hdm-bang{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 .hdm-bang th{position:sticky;top:0;z-index:1;padding:0;border-bottom:1px solid var(--hdt-compose);background:var(--surface);color:var(--ink-2);

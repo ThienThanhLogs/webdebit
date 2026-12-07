@@ -160,7 +160,12 @@
     if (link) els.panelOpen.href = screen.mo;
     els.panelSource.textContent = typeof screen.nguon === 'string' ? screen.nguon : '';
     els.panelSource.hidden = !els.panelSource.textContent;
-    els.panelBody.replaceChildren(screens.ve(screen));
+    const latest = () => state.items.findLast(row => row.k === 'a' && !row.error && !row.thoi) === item;
+    const next = latest() ? block => {
+      if (!latest() || state.pending) return;
+      phien.send(`Xem tiếp các dòng chưa tải của màn “${block.tieu_de}”, giữ nguyên khách, thời gian, bộ lọc và thứ tự. Dùng trang tiếp theo của nguồn, không lặp lại trang đã xem.`);
+    } : null;
+    els.panelBody.replaceChildren(screens.ve(screen, next));
     if (els.panelCsv) els.panelCsv.hidden = !xuat?.tables(screen).length;   // chỉ màn có bảng mới tải CSV
     els.panelBody.scrollTop = 0;
     els.panel.hidden = false;

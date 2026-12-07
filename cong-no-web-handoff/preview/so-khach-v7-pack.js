@@ -8018,8 +8018,11 @@ const DebitNoteV4 = (() => {
 
   // ---- Dựng chứng từ từ sổ V7 (bản GET đang vẽ) ----
   // form: { number, issueDate, book (tên sổ), customer: { nameEn, nameZh, legal } } do người lập điền ở hộp.
-  function fromLedger(ledger, monthKey, { model, feeTypes = [], feeColumnIds = [], config, form = {} }) {
+  const originText = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
+  const originKey = value => originText(value).toLocaleLowerCase('vi');
+  function fromLedger(ledger, monthKey, { model, feeTypes = [], feeColumnIds = [], config, form = {}, origin = null }) {
     const month = row => String(row.month ?? '').slice(0, 7);
+    const selected = origin === null ? null : originKey(origin), origins = new Map();
     const names = new Map(feeTypes.map(type => [Number(type.id), type.name]));
     const codeOfType = id => model.dnFeeCode(names.get(Number(id)));
     // DEBIT-NOTE-04 (người dùng 13/11/2026): bảy cột phí của mẫu Excel (Storage, Trucking, Generator, Overstay, HC fee,
@@ -8032,6 +8035,9 @@ const DebitNoteV4 = (() => {
     const issues = [];
     const rows = [];
     const add = (info, lines, unitVnd, ledgerVnd, feeOnly, vatVnd = null) => {
+      const key = originKey(info.origin);
+      if (!origins.has(key)) origins.set(key, originText(info.origin) || 'Chưa có kho / phí chung');
+      if (selected !== null && selected !== key) return;
       const cells = { LUMP_SUM: feeOnly ? null : unitVnd };
       // VAT-SO-01: tháng sổ có VAT thì ô VAT là số máy chủ tính cho chuyến (Amount của sổ đã gồm VAT).
       if (form.vat === 'book' && vatVnd !== null) cells.VAT = vatVnd;
@@ -8059,7 +8065,7 @@ const DebitNoteV4 = (() => {
     let pendingCount = 0;
     for (const trip of ledger.trips ?? []) {
       if (month(trip) !== monthKey || trip.deleted) continue;
-      if (trip.status !== 'confirmed') { if (trip.status === 'pending_review') pendingCount++; continue; }
+      if (trip.status !== 'confirmed') { if (trip.status === 'pending_review' && (selected === null || selected === originKey(trip.origin))) pendingCount++; continue; }
       const info = { container: trip.container, carrier: trip.carrier, shipper: trip.shipper, date: trip.event_date, origin: trip.origin, destination: trip.destination };
       add(info, trip.fee_lines, trip.is_missing_price ? null : big(trip.unit_price_vnd), trip.is_missing_price ? null : big(trip.amount_vnd), trip.is_fee_only === true,
         trip.is_missing_price ? null : big(trip.vat_vnd));
@@ -8078,6 +8084,13 @@ const DebitNoteV4 = (() => {
 
     const codes = ['LUMP_SUM', ...named, 'OTHER'];
     const doc = assemble({ rows, codes, always: ['LUMP_SUM', ...always], config, monthKey, form });
+    doc.origins = [...origins].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+    doc.origin = selected;
+    doc.originLabel = selected === null ? null : origins.get(selected) ?? originText(origin);
+    if (selected !== null) {
+      doc.showAccount = false;
+      if (!rows.length) issues.push({ level: 'block', text: 'Kho đã chọn không có dòng nào để xuất.' });
+    }
     doc.issues.push(...issues);
     // Không còn cảnh báo nơi/cảng ngoài danh mục hay số container sai ISO 6346 (người dùng 12/11/2026: "bảng có gì thì xuất đó").
 
@@ -8809,7 +8822,8 @@ const DebitNoteV4Xlsx = (() => {
   const xlsx = doc => base.zip(files(doc));
   // Tên file "Debit-<tên sổ>-<tháng>" (người dùng 27/11/2026, vd Debit-HTH419-Nov): chữ không phải ASCII bỏ, khoảng trắng thành "-".
   // doc.book đã bỏ dấu (DebitNoteV4.latin); ở đây bỏ thêm chữ Hán và ký tự không hợp tên file.
-  const baseName = doc => `Debit-${doc.book.replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'khach'}-${doc.monthShort}`;
+  const baseName = doc => `Debit-${doc.book.replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'khach'}-${doc.monthShort}`
+    + (doc.originLabel ? `-${doc.originLabel.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'kho'}` : '');
   return { xlsx, files, sheet, baseName, widths, layout };
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
@@ -9159,20 +9173,28 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const vat = bookVat() ? 'book' : s.vat;
     const form = { number: model.suggestNumber('HTH', open.monthKey, defaultDisplay()), issueDate: todayIso(), vat, accountStatus: s.accountStatus, book: defaultDisplay(),
       customer: { nameEn: s.nameEn, nameZh: s.nameZh, legal: billText(bill) } };
-    const doc = DebitNoteV4.fromLedger(ctx.snapshot ?? {}, open.monthKey, { model, feeTypes: ctx.feeTypes ?? [], feeColumnIds: ctx.feeColumnIds ?? [], config, form });
+    const doc = DebitNoteV4.fromLedger(ctx.snapshot ?? {}, open.monthKey, { model, feeTypes: ctx.feeTypes ?? [], feeColumnIds: ctx.feeColumnIds ?? [], config, form, origin: s.origin });
+    const warehouse = dialog.querySelector('[name="origin"]');
+    warehouse.innerHTML = '<option value="all">Tất cả</option>' + doc.origins.map(item =>
+      `<option value="${escape(JSON.stringify(item.value))}">${escape(item.label)}</option>`).join('');
+    warehouse.value = s.origin === null ? 'all' : JSON.stringify(s.origin);
+    const scope = dialog.querySelector('.dn4-scope');
+    scope.textContent = s.origin === null
+      ? 'Lọc theo cột Nơi đi. Dòng thiếu kho và điều chỉnh tháng ở nhóm Chưa có kho / phí chung.'
+      : `Đang xuất: ${doc.originLabel}. Không in số dư và phiếu thu chung của sổ. Phí chưa có kho nằm ở nhóm Chưa có kho / phí chung.`;
     const blocks = [...(open.configError ? [{ text: `Không đọc được cấu hình debit note: ${open.configError}` }] : []),
       ...DebitNoteV4.checks(doc).filter(item => item.level === 'block')];
     Object.assign(open, { doc, ready: blocks.length === 0 });
     const accountBox = dialog.querySelector('[name="accountStatus"]');
     const manualVat = Boolean(vat) && vat !== 'book';
-    if (accountBox) { accountBox.disabled = manualVat; accountBox.checked = s.accountStatus && !manualVat; }
+    if (accountBox) { accountBox.disabled = manualVat || s.origin !== null; accountBox.checked = s.accountStatus && !accountBox.disabled; }
     const stop = dialog.querySelector('.debit-checks');
     stop.hidden = !blocks.length;
     stop.textContent = blocks.map(item => `Chưa xuất được: ${item.text}`).join(' ');
     for (const button of dialog.querySelectorAll('.debit-print, .debit-excel')) button.disabled = !open.ready;
     dialog.querySelector('.debit-excel').textContent = narrow() ? 'Gửi Excel' : 'Tải Excel';
     const missing = doc.rows.filter(row => !row.feeOnly && row.amount === null).length;
-    dialog.querySelector('.debit-status').textContent = [`${doc.total.count} container`, `${dotted(doc.total.amount)} đ`,
+    dialog.querySelector('.debit-status').textContent = [doc.originLabel, `${doc.total.count} container`, `${dotted(doc.total.amount)} đ`,
       missing ? `${missing} chuyến chưa có giá` : ''].filter(Boolean).join(' · ');
     const target = dialog.querySelector('.debit-preview')?.contentDocument;
     if (target) {
@@ -9202,14 +9224,14 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const keep = (value, list, key) => (list.some(item => item[key] === value) ? value : '');
     const issuer = keep(remembered.issuer, companies, 'pickLabel');
     open = { v4: true, monthKey, opener, config, configError, directory, directoryError,
-      state: { issuer, account: keep(remembered.account, accountsFor(directory, issuer), 'id'), bill: keep(remembered.bill, companies, 'pickLabel'),
+      state: { origin: null, issuer, account: keep(remembered.account, accountsFor(directory, issuer), 'id'), bill: keep(remembered.bill, companies, 'pickLabel'),
         accountStatus: remembered.accountStatus === true, vat: VAT_CHOICES.some(([value]) => value && value === remembered.vat) ? remembered.vat : '', nameEn: saved.nameEn || name.en, nameZh: saved.nameZh ?? name.zh } };
     picking = null;
     const months = [...new Set([monthKey, ...monthsOnBook()])].sort().reverse();
     dialog.innerHTML = `<div class="debit-panel dn4"><header><div class="dn4-head"><h2>Debit note · ${escape(defaultDisplay())}</h2><small class="debit-status"></small></div>`
       + `<select class="dn4-month" aria-label="Tháng công nợ">${months.map(key => `<option value="${key}"${key === monthKey ? ' selected' : ''}>Tháng ${escape(monthLabel(key))}</option>`).join('')}</select>`
       + '<button type="button" class="debit-close" aria-label="Đóng"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>'
-      + `<div class="debit-main"><div class="dn4-side"><div class="dn4-form">${picksHtml()}</div><div class="dn4-done" hidden></div>`
+      + `<div class="debit-main"><div class="dn4-side"><div class="dn4-form"><label class="debit-field"><span>Kho / Nơi đóng hàng</span><select name="origin" aria-describedby="dn4-scope"></select></label><p id="dn4-scope" class="dn4-note dn4-scope" role="status"></p>${picksHtml()}</div><div class="dn4-done" hidden></div>`
       + '<div class="dn4-actions"><p class="debit-checks" role="status" hidden></p><button type="button" class="debit-excel dn4-primary">Tải Excel</button><button type="button" class="debit-print">PDF</button></div></div>'
       + '<div class="debit-body"><iframe class="debit-preview" title="Xem trước debit note"></iframe></div></div></div>';
     dialog.hidden = false;
@@ -9241,8 +9263,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   // Xuất xong: tên file và lời nhắn Việt/Trung để dán kèm file vào Zalo/WeChat.
   function messageOf(doc) {
     const [year, month] = doc.monthKey.split('-').map(Number);
-    return `Gửi anh/chị debit note tháng ${month}/${year}: ${doc.total.count} container, tổng ${dotted(doc.total.amount)} đ.\n`
-      + `您好，附上${year}年${month}月账单：${doc.total.count}个柜，合计${DebitNoteV4.money(doc.total.amount)}越南盾。`;
+    const scope = doc.originLabel ? ` (${doc.originLabel})` : '';
+    return `Gửi anh/chị debit note tháng ${month}/${year}${scope}: ${doc.total.count} container, tổng ${dotted(doc.total.amount)} đ.\n`
+      + `您好，附上${year}年${month}月账单${doc.originLabel ? ` (${DebitNoteV4.latin(doc.originLabel)})` : ''}：${doc.total.count}个柜，合计${DebitNoteV4.money(doc.total.amount)}越南盾。`;
   }
   function showDone(shared) {
     const done = dialog.querySelector('.dn4-done');
@@ -9381,7 +9404,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (open.v4) {
       if (event.target.name === 'accountStatus') { open.state.accountStatus = event.target.checked; refreshV4(); }
       else if (event.target.name === 'vat') { open.state.vat = event.target.value; refreshV4(); }
-      else if (event.target.matches('.dn4-month')) { open.monthKey = event.target.value; refreshV4(); }
+      else if (event.target.name === 'origin') { open.state.origin = event.target.value === 'all' ? null : JSON.parse(event.target.value); refreshV4(); }
+      else if (event.target.matches('.dn4-month')) { open.monthKey = event.target.value; open.state.origin = null; hideDone(); refreshV4(); }
       return;
     }
     if (event.target.name === 'issuerCode') {   // đổi bên phát hành: điền lại thông tin công ty và gợi ý số mới

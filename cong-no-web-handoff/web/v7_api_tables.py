@@ -378,6 +378,7 @@ SQL["get_receipt_book"] = "SELECT sokhach.get_receipt_book((:'payload'::jsonb->>
 SQL["get_trip_month"] = "SELECT sokhach.get_trip_month((:'payload'::jsonb->>'month')::date);"   # BAO-CAO-THANG-01
 # TIM-CONT-01: chuyến theo số cont ở mọi sổ (ô Tìm khách). KHACH-THANG-01: khách theo tháng ở Tổng quan; tháng trống là tháng hiện tại.
 SQL["find_container"] = "SELECT sokhach.find_container(:'payload'::jsonb->>'q');"
+SQL["find_duplicate_containers"] = "SELECT sokhach.find_duplicate_containers((:'payload'::jsonb->>'offset')::integer);"
 SQL["get_month_customers"] = "SELECT sokhach.get_month_customers((:'payload'::jsonb->>'month')::date);"
 # HOAT-DONG-01: ngày trống là hôm nay giờ VN, do hàm SQL tính.
 SQL["get_activity"] = "SELECT sokhach.get_activity((:'payload'::jsonb->>'day')::date);"

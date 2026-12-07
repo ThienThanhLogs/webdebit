@@ -8,6 +8,7 @@ test('Handoff: kích thước, vị trí, năm cột phiếu và một cột tuy
     await page.setViewportSize({ width, height: 848 });
     await reload(page);
     await page.locator('.month-card').waitFor();
+    await settled(page);
     const geometry = await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
       const card = box('.month-card'), trips = box('.trip-card');

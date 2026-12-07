@@ -40,7 +40,9 @@ _BLOCK = {
     "nguon": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}, "maxItems": MAX_SOURCES}],
               "description": "bang, cot: danh sách trong kết quả (tN.duong.toi.danh_sach), hoặc danh sách chỗ ghép dòng từ "
                              "nhiều kết quả (mỗi chỗ một danh sách hay một mục, ví dụ [\"t1\", \"t2\"])."},
-    "cot": {"type": "array", "description": "bang (1-6 cột), cot (đúng 2 cột): trường của mỗi dòng và nhãn cột.",
+    "kieu_ve": {"type": "string", "enum": ["ngang", "doc", "duong"],
+                 "description": "Chỉ cot: đổi cách vẽ, giữ nguyên nguon/cot/loc/xep và các dòng của màn trước."},
+    "cot": {"type": "array", "description": "bang (1-8 cột), cot (đúng 2 cột): trường của mỗi dòng và nhãn cột.",
             "items": {"type": "object", "properties": {"truong": {"type": "string"}, "nhan": {"type": "string"}},
                       "required": ["truong", "nhan"], "additionalProperties": False}},
     "o": {"type": "array", "description": "the_so 1-4 thẻ, chong 2-6 phần, thac 3-8 dòng: mỗi ô một trường.", "items": _ITEM},

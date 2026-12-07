@@ -18,3 +18,5 @@ Màn: từ 3 khách gọi `dung_man` `loai` `bang`, `nguon` `tN.khach` (tN là m
 trong `ten` (Khách), `no_vnd` (Còn nợ), `qua_han_vnd` (Quá hạn), `qua_han_lau_vnd` (Trễ từ 3 tháng), `thang_no_cu_nhat` (Nợ từ
 tháng), `tra_lan_cuoi` (Trả lần cuối), `so_ngay_tu_lan_tra` (Số ngày chưa trả), `mat_hang` (Mặt hàng); tối đa 6 cột. Chữ nêu số
 khách khớp, tổng, khách đầu; `so_khach_khop` lớn hơn số dòng thì nói còn bao nhiêu và mời mở Tổng quan.
+
+Trễ trên/từ ba tháng: `tre_thang=3`, `so_sanh=gt/gte`. Hai tháng vừa rồi: `khoang_thoi_gian`; nêu khoảng dùng.

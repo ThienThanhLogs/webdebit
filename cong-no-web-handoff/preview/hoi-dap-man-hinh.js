@@ -26,16 +26,16 @@ globalThis.HoiDapManHinh = (() => {
     const kieu = man.cot[1].kieu;
     const sizes = man.dong.map(([, value]) => big(value));
     // Màn so sánh truyền thang chung (h.scale) để hai biểu đồ cạnh nhau cao thấp đúng tỉ lệ với nhau.
-    const top = h.scale ?? sizes.reduce((max, size) => (size !== null && size > max ? size : max), 0n);
+    const top = h.scale ?? sizes.reduce((max, size) => (size !== null && (size < 0n ? -size : size) > max ? (size < 0n ? -size : size) : max), 0n);
     let lastYear = null;
     man.dong.forEach(([label, value], index) => {
-      const item = h.el('li');
+      const item = h.el('li', value !== null && value < 0 ? 'am' : '');
       const full = `${h.cellText(man.cot[0].kieu, label)}: ${h.cellText(kieu, value)}`;
       item.title = full;
       const shortText = value === null ? BLANK : kieu === 'tien' ? F.short(sizes[index], 'tr') : value.toLocaleString('vi-VN');
       const track = h.el('span', 'hdm-cd-ray');
       const fill = h.el('span', 'hdm-cd-thanh');
-      fill.style.height = `${sizes[index] === null ? 0 : F.barWidth(sizes[index], top)}%`;
+      fill.style.height = `${sizes[index] === null ? 0 : F.barWidth(sizes[index] < 0n ? -sizes[index] : sizes[index], top)}%`;
       track.append(fill);
       const { top: tickTop, year } = tick(label);
       const name = h.el('span', 'hdm-cd-nhan', tickTop);
@@ -48,6 +48,42 @@ globalThis.HoiDapManHinh = (() => {
     });
     list.setAttribute('aria-label', `${man.cot[0].nhan} và ${man.cot[1].nhan}`);
     return list;
+  }
+
+  function line(man, h) {
+    const box = h.el('div', 'hdm-duong');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 640 240');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', `${man.cot[0].nhan} và ${man.cot[1].nhan}`);
+    const values = man.dong.map(([, value]) => value).filter(value => value !== null);
+    const low = Math.min(0, ...values);
+    const high = Math.max(Number(h.scale ?? 0), 0, ...values);
+    const x = i => 20 + i * 600 / Math.max(1, man.dong.length - 1);
+    const y = value => 220 - (value - low) * 200 / (high - low || 1);
+    const path = document.createElementNS(svg.namespaceURI, 'path');
+    let move = true;
+    const segments = [];
+    const legend = h.el('ol', 'hdm-duong-chu');
+    man.dong.forEach(([label, value], i) => {
+      const full = `${h.cellText(man.cot[0].kieu, label)}: ${h.cellText(man.cot[1].kieu, value)}`;
+      legend.append(h.el('li', '', full));
+      if (value === null) { move = true; return; }
+      segments.push(`${move ? 'M' : 'L'}${x(i)},${y(value)}`);
+      move = false;
+      const point = document.createElementNS(svg.namespaceURI, 'circle');
+      point.setAttribute('cx', String(x(i)));
+      point.setAttribute('cy', String(y(value)));
+      point.setAttribute('r', '4');
+      const title = document.createElementNS(svg.namespaceURI, 'title');
+      title.textContent = full;
+      point.append(title);
+      svg.append(point);
+    });
+    path.setAttribute('d', segments.join(' '));
+    svg.prepend(path);
+    box.append(svg, legend);
+    return box;
   }
 
   /** Bậc màu 1-6 cho phần thứ `index` trong `count` phần: trải đều từ nhạt tới đậm. */
@@ -127,6 +163,6 @@ globalThis.HoiDapManHinh = (() => {
     return box;
   }
 
-  return { columns, stack, flow, tick };
+  return { columns, stack, flow, tick, line };
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.HoiDapManHinh;

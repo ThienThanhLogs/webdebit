@@ -560,6 +560,7 @@ def check_migration(pg: Pg) -> None:
               "position('book_fee_column' in pg_get_functiondef('sokhach._fee_columns(bigint)'::regprocedure))=0",
               "cot-rieng rollback left objects")
     copy.sql(cot_rieng)
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-07-v7-bot-container-trung.sql").read_text(encoding="utf-8"))
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này

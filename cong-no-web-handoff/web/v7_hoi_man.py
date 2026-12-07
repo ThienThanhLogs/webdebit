@@ -10,8 +10,8 @@ import re
 LINK = re.compile(r"^/[a-z0-9-]+\.html(\?[A-Za-z0-9_.~%&=+-]*)?$")
 PERCENT = re.compile(r"^-?\d{1,6}(,\d{1,2})?$")
 MAN_KIEU = frozenset({"chu", "tien", "so", "ngay", "ti_le"})
-MAN_ROWS = {"bang": 50, "cot": 12}
-MAN_COLUMNS = 6
+MAN_ROWS = {"bang": 500, "cot": 500}
+MAN_COLUMNS = 8
 MAN_ITEMS = {"the_so": (1, 4), "chong": (2, 6), "thac": (3, 8)}
 MAN_BLOCKS = 4
 VAI = ("dau", "tang", "giam", "cuoi")
@@ -93,7 +93,12 @@ def clean_man(man: object, nested: bool = False) -> dict | None:
     loai = man.get("loai")
     base = {"loai": loai, "tieu_de": man["tieu_de"], "nguon": source,
             "mo": link if isinstance(link, str) and len(link) <= 500 and LINK.fullmatch(link) else None}
-    if loai in MAN_ROWS and set(man) == {"loai", "tieu_de", "cot", "dong", "con", "nguon", "mo"}:
+    row_keys = {"loai", "tieu_de", "cot", "dong", "con", "nguon", "mo"}
+    if loai in MAN_ROWS and set(man) in (row_keys, row_keys | {"kieu_ve"}):
+        if "kieu_ve" in man:
+            if loai != "cot" or man["kieu_ve"] not in ("ngang", "doc", "duong"):
+                return None
+            base["kieu_ve"] = man["kieu_ve"]
         body = _rows(man)
         return None if body is None else {**base, **body}
     if loai in MAN_ITEMS and set(man) == {"loai", "tieu_de", "o", "nguon", "mo"}:

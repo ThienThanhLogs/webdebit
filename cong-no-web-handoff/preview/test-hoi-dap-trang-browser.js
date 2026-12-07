@@ -441,6 +441,18 @@ const CARDS = { loai: 'the_so', tieu_de: 'Nợ KHACH BAY', o: [{ nhan: 'Còn n�
   nguon: null, mo: null };
 const withScreen = man => () => ({ ...ANSWER, man });
 
+test('Trang Hỏi đáp: tra tiếp ở màn mới nhất, không dùng ngữ cảnh mới cho màn cũ', () => withPage({ answer: withScreen(TABLE) }, async (page, state) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'Danh sách khách thử');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#hdt-man:not([hidden])');
+  await page.getByRole('button', { name: 'Tra tiếp trong cuộc hỏi' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-the-man').length === 2);
+  assert.match(state.posts[1].cau_hoi, /giữ nguyên khách, thời gian, bộ lọc và thứ tự/);
+  await page.locator('.hdt-the-man').first().click();
+  assert.equal(await page.getByRole('button', { name: 'Tra tiếp trong cuộc hỏi' }).count(), 0);
+}));
+
 test('Trang Hỏi đáp: câu có màn bảng thì ngăn phải tự mở, chat thu 400px, ô gõ giữ focus; bảng xếp được, trống là —, còn N dòng', () => withPage({ answer: withScreen(TABLE) }, async page => {
   await ready(page);
   await page.fill('#hdt-cau', 'Ai nợ nhiều nhất?');
@@ -456,7 +468,8 @@ test('Trang Hỏi đáp: câu có màn bảng thì ngăn phải tự mở, chat 
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
   const rows = () => page.locator('.hdm-bang tbody tr').evaluateAll(lines => lines.map(line => [...line.cells].map(cell => cell.textContent)));
   assert.deepEqual(await rows(), [['KHACH TAM', '8.000.000 đ', '05/11/2026'], ['KHACH BAY', '12.500.000 đ', '—'], ['KHACH CHIN', '—', '20/10/2026']]);
-  assert.match(await page.locator('.hdm-con').textContent(), /^Còn 2 dòng nữa/);
+  assert.match(await page.locator('.hdm-con').textContent(), /^Nguồn còn 2 dòng chưa tải/);
+  assert.equal(await page.getByRole('button', { name: 'Tra tiếp trong cuộc hỏi' }).count(), 1);
   await page.click('.hdm-bang th:nth-child(2) button');
   assert.equal(await page.locator('.hdm-bang th:nth-child(2)').getAttribute('aria-sort'), 'descending');
   assert.deepEqual((await rows()).map(row => row[0]), ['KHACH BAY', 'KHACH TAM', 'KHACH CHIN']);   // số lớn trước, trống cuối
