@@ -71,6 +71,8 @@ NAME_FIELDS = frozenset({"ten", "name", "display_name", "customer_name", "mat_ha
                          # được qua chỗ trống; chép đúng như kết quả thì chữ số trong đó (biển số, số booking) không là số liệu.
                          "actor_name", "ten_day_du", "tai_xe", "bien_so", "so_xe", "container", "cont", "booking", "origin",
                          "destination", "shipper", "carrier", "noi_lay", "noi_ha", "kho", "khach",
+                         # nơi của một dòng giá trong bảng giá (`bang_gia`); 7/12/2026 màn bảng giá báo «location» không lên màn được
+                         "location",
                          # tên sổ ở từng thao tác của Lịch sử ghi sổ (`viec_da_lam`); 7/12/2026: 3 lần bản nháp bị trả lại vì thiếu
                          "customer",
                          # hình thức phiếu thu (THU TIỀN, CẤN TRỪ, ỨNG TRƯỚC, KHÁC): chữ cố định của web, lên được màn bot dựng

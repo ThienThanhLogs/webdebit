@@ -490,10 +490,15 @@ def bang_thu(ctx: Context, args: dict) -> dict:
 
 
 def hua_tra(ctx: Context, args: dict) -> dict:
+    """Hứa trả, báo chuyển của một khách. `hua_lo_hen`: lời hứa sổ đã chấm `missed` (quá ngày hẹn mà tiền về trong hạn chưa đủ, như
+    thẻ Tình hình), mỗi dòng mang tên khách để `dung_man` gộp được một bảng từ nhiều khách (câu "khách nào hứa trả mà quá hẹn")."""
     customer = _customer_id(args)
     data = ctx.get("marks", customer=str(customer))
-    return {**_book(ctx, customer, "Sổ khách: Tình hình", f"/so-khach-v7-live.html?customer={customer}&the=tinh-hinh", data),
-            "hua_va_bao_chuyen": compact(data.get("marks"), "hua_tra")}
+    book = _book(ctx, customer, "Sổ khách: Tình hình", f"/so-khach-v7-live.html?customer={customer}&the=tinh-hinh", data)
+    marks = data.get("marks") if isinstance(data.get("marks"), list) else []
+    missed = [{"ten": book["ten"], "on_date": mark.get("on_date"), "amount_vnd": mark.get("amount_vnd"), "paid_vnd": mark.get("paid_vnd")}
+              for mark in marks if isinstance(mark, dict) and mark.get("kind") == "promise" and mark.get("status") == "missed"]
+    return {**book, "hua_va_bao_chuyen": compact(data.get("marks"), "hua_tra"), "hua_lo_hen": compact_rows(missed)}
 
 
 def bao_cao_thang(ctx: Context, args: dict) -> dict:
@@ -934,7 +939,9 @@ TOOLS: tuple[Tool, ...] = (
     Tool("bang_gia", "Bảng giá của một khách và các chuyến khác bảng giá.", ID_PARAM, ("khach_id",), bang_gia),
     Tool("bang_thu", "Tiền thu theo ngày tiền về: tổng tháng, một ngày, hoặc phiếu của một khách trong tháng (trang Bảng thu).",
          {"thang": MONTH_PARAM, "ngay": DAY_PARAM, **ID_PARAM}, (), bang_thu),
-    Tool("hua_tra", "Khách hứa trả khi nào, đã báo chuyển chưa, hứa có giữ không.", ID_PARAM, ("khach_id",), hua_tra),
+    Tool("hua_tra", "Một khách hứa trả khi nào, đã báo chuyển chưa, hứa có giữ không (`status` kept giữ, missed lỡ hẹn, pending "
+         "chưa tới hẹn); `hua_lo_hen` là các lời hứa đã lỡ hẹn, mỗi dòng có tên khách. Chỉ tra từng khách.",
+         ID_PARAM, ("khach_id",), hua_tra),
     Tool("bao_cao_thang", "Số chuyến theo booking, Sheet, web của một tháng; `thieu` = true để kèm danh sách chuyến thiếu (chậm hơn).",
          {"thang": MONTH_PARAM, "thieu": {"type": "boolean"}}, (), bao_cao_thang),
     Tool("lan_cuoi_noi_chuyen", "Lần cuối nhắn với khách trên Zalo (chỉ giờ và số tin, không có chữ tin).",

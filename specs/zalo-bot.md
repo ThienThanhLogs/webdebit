@@ -187,7 +187,7 @@ Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md):
 | `lich_su_so` | ai sửa gì trong sổ X, từ gì thành gì, khi nào | `/api/v7/ledger/events`, lọc theo ngày, tối đa 50 dòng; tên ngắn người làm và trước → sau từ 5/12/2026 (Q5 nới), không chữ ô ghi chú hay lý do | user |
 | `bang_gia` | giá của khách X theo kho, chuyến nào khác bảng giá | `/api/v7/price-table`, `/api/v7/price-table/status` | user |
 | `bang_thu` | ngày hoặc tháng nào thu bao nhiêu, ai trả | `/api/v7/receipt-book` | user |
-| `hua_tra` | khách X hứa trả khi nào, đã báo chuyển chưa | `/api/v7/marks`, bỏ chữ ghi chú tự do | user |
+| `hua_tra` | khách X hứa trả khi nào, đã báo chuyển chưa; `hua_lo_hen` là lời hứa sổ chấm lỡ hẹn (`missed`), mỗi dòng kèm tên khách để gộp bảng nhiều khách (câu hỏi chung chỉ tra 5 khách quá hạn nhiều nhất, skill `thu-tien`) | `/api/v7/marks`, bỏ chữ ghi chú tự do | user |
 | `bao_cao_thang` | tháng N có bao nhiêu chuyến theo booking, Sheet, web; thiếu gì | `/api/v7/report/month`, `/api/v7/report/month/missing` | user |
 | `lan_cuoi_noi_chuyen` | lần cuối nói chuyện với khách X | `/api/v7/zalo/conversations`, chỉ giờ và số tin, bỏ chữ tin | user |
 | `tim_container` | cont X của khách nào, đã tính tiền chưa, chuyến ngày nào (gõ đủ số hoặc vài số cuối, 4–20 ký tự) | `/api/v7/containers/find` ([`TIM-CONT-01`](../docs/decisions/tim-cont-01.md), mọi sổ, tối đa 30 dòng); 10 dòng đầu, mỗi sổ (tối đa 5 sổ) đọc `/api/v7/ledger` một lượt để biết đã tính tiền, chưa có giá hay chờ kiểm. Thêm 4/12/2026; từ 5/12/2026 kèm số cont đầy đủ trong sổ (Q5 nới) | user |
