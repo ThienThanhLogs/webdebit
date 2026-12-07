@@ -322,7 +322,8 @@ def _replay_tool(ctx: tools.Context, name: str, args: dict, found: list[dict],
     if (isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset < 10**6
             or (old_token is not None and (not isinstance(old_token, str) or len(old_token) != 32))):
         return model.run_tool(ctx, name, args, found, 1)
-    query = ({"loc": args.get("loc") or "tat_ca", "xep": args.get("xep") or "no", "mat_hang": args.get("mat_hang")}
+    query = ({"loc": args.get("loc") or "tat_ca", "xep": args.get("xep") or "no", "mat_hang": args.get("mat_hang"),
+              "tre_thang": args.get("tre_thang"), "so_sanh": args.get("so_sanh", "gt")}
              if name == "danh_sach_khach" else {"khach_id": args.get("khach_id")})
     key = name + json.dumps(query, ensure_ascii=False, sort_keys=True)
     state = tokens.get((key, old_token))

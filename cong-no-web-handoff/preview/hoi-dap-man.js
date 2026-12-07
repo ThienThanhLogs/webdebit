@@ -87,17 +87,21 @@ globalThis.HoiDapMan = (() => {
     return down ? -order : order;
   }
 
-  function table(man, count = man.dong.length) {
+  function orderedRows(man, sort) {
+    const rows = man.dong.map((row, index) => [row, index]);
+    if (sort) rows.sort(([a, i], [b, j]) => compare(man.cot[sort.col].kieu, a[sort.col], b[sort.col], sort.down) || i - j);
+    return rows.map(([row]) => row);
+  }
+
+  function table(man, count = man.dong.length, state = { sort: null }) {
     const wrap = el('div', 'hdm-bang-cuon');
     const grid = el('table', 'hdm-bang');
     const caption = el('caption', 'hdm-an', man.tieu_de);
     const headRow = el('tr');
     const body = el('tbody');
-    let sort = null;   // { col, down }; null là thứ tự bot gửi
     const fill = () => {
-      const rows = man.dong.map((row, index) => [row, index]);
-      if (sort) rows.sort(([a, i], [b, j]) => compare(man.cot[sort.col].kieu, a[sort.col], b[sort.col], sort.down) || i - j);
-      body.replaceChildren(...rows.slice(0, count).map(([row]) => {
+      const sort = state.sort;
+      body.replaceChildren(...orderedRows(man, sort).slice(0, count).map(row => {
         const line = el('tr');
         row.forEach((cell, col) => {
           const kieu = man.cot[col].kieu;
@@ -119,7 +123,8 @@ globalThis.HoiDapMan = (() => {
       button.type = 'button';
       button.title = 'Bấm để xếp theo cột này';
       button.addEventListener('click', () => {
-        sort = sort?.col === col ? { col, down: !sort.down } : { col, down: numeric(head.kieu) };
+        const sort = state.sort;
+        state.sort = sort?.col === col ? { col, down: !sort.down } : { col, down: numeric(head.kieu) };
         fill();
       });
       th.append(button);
@@ -210,11 +215,12 @@ globalThis.HoiDapMan = (() => {
     let count = Math.min(step, man.dong.length);
     let kind = man.loai;
     let style = man.kieu_ve;
+    const tableState = { sort: null };
     const more = el('button', 'hdt-ghost', 'Xem tiếp');
     more.type = 'button';
     const draw = () => {
-      const view = { ...man, loai: kind, kieu_ve: style, dong: man.dong.slice(0, count) };
-      plot.replaceChildren(kind === 'bang' ? table(man, count) : body(view, scale ?? peak(man)));
+      const view = { ...man, loai: kind, kieu_ve: style, dong: orderedRows(man, tableState.sort).slice(0, count) };
+      plot.replaceChildren(kind === 'bang' ? table(man, count, tableState) : body(view, scale ?? peak(man)));
       status.textContent = `Đang xem ${count}/${man.dong.length} dòng đã tải`;
       more.hidden = count >= man.dong.length;
     };

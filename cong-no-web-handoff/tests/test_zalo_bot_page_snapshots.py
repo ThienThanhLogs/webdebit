@@ -47,6 +47,24 @@ class SnapshotTests(unittest.TestCase):
             with mock.patch.object(changed, "get", side_effect=AssertionError("must not fetch")):
                 self.assertTrue(tools.run(changed, "danh_sach_khach", args)[1])
 
+    def test_overdue_filter_is_part_of_snapshot_identity(self):
+        rows = [{**ROWS[0], "customer_id": i + 1,
+                 "months": [{"month": "2020-01-01", "outstanding_vnd": "100"}]}
+                for i in range(25)]
+        args = {"tre_thang": 3, "so_sanh": "gt", "toi_da": 10}
+        with mock.patch.dict(DATA, {"/api/v7/dashboard/debt": {**DEBT, "customers": rows}}):
+            first, error = tools.run(self.ctx(), "danh_sach_khach", args)
+        self.assertFalse(error)
+        next_args = {**args, "bo_qua": first["tiep_tu"], "phien_du_lieu": first["phien_du_lieu"]}
+        context = self.ctx()
+        with mock.patch.object(context, "get", side_effect=AssertionError("must not fetch")):
+            second, error = tools.run(context, "danh_sach_khach", next_args)
+            self.assertFalse(error)
+            self.assertEqual(second["den_thang_no"], first["den_thang_no"])
+            self.assertEqual([r["khach_id"] for r in second["khach"]], list(range(11, 21)))
+            for changed in ({"tre_thang": 4}, {"so_sanh": "gte"}):
+                self.assertTrue(tools.run(context, "danh_sach_khach", {**next_args, **changed})[1])
+
     def test_price_pages_survive_fit_and_screen_counts(self):
         periods = [period("2026-10-01", "2026-10-31", *[rate(100, location=f"Place {i:03d}" + "x" * 130) for i in range(50)]),
                    period("2026-11-01", None, *[rate(120, location=f"Place {i:03d}" + "x" * 130) for i in range(50)])]

@@ -127,7 +127,8 @@ def note(previous: Previous, extra: int = 0) -> str:
             seen_pages.add(token)
         if isinstance(result.get("tiep_tu"), int) and result.get("tiep_tu") > 0:
             price = "bang_gia_chi_tiet" in result
-            keys = ("khach_id", "phien_du_lieu") if price else ("loc", "xep", "mat_hang", "phien_du_lieu")
+            keys = (("khach_id", "phien_du_lieu") if price
+                    else ("loc", "xep", "mat_hang", "tre_thang", "so_sanh", "phien_du_lieu"))
             paging = {key: result[key] for key in keys if result.get(key) is not None}
             paging["bo_qua"] = result["tiep_tu"]
             collection, tool = ("bang_gia_chi_tiet", "bang_gia") if price else ("khach", "danh_sach_khach")
