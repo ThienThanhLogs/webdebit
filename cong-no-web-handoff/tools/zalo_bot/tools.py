@@ -106,6 +106,7 @@ ROUTES = {
     "nhat_ky": Route("/api/v7/nhat-ky", admin=True),
     "viec": Route("/api/v7/admin/viec", admin=True),
     "users": Route("/api/v7/admin/users", admin=True),
+    "fee_types": Route("/api/v7/admin/fee-types", admin=True),
     # Dò vai trò trên web (F11): đường không có thật dưới tiền tố admin. Web kiểm vai trò trước khi tìm đường, nên login
     # user nhận 403 còn admin nhận 404; không handler nào chạy, không đọc dữ liệu.
     "role_probe": Route("/api/v7/admin/zalo-bot-role"),
@@ -907,6 +908,25 @@ def nguoi_dung_web(ctx: Context, args: dict) -> dict:
             "ghi_chu_bot": "dang_mo: đang có tab web mở. vao_gan_nhat_luc trống: chưa vào từ ngay_bat_dau_dem (ngày máy bắt đầu ghi lần vào)."}
 
 
+FEE_KINDS = {"service": "phí dịch vụ", "pass_through": "chi hộ"}      # chữ của trang (loai-phu-phi-ui.js)
+FEE_SIGNS = {"positive": "cộng", "negative": "trừ", "any": "cộng hay trừ"}
+
+
+def loai_phu_phi(ctx: Context, args: dict) -> dict:
+    """Trang Loại phụ phí (COT-PHU-PHI-02): mỗi loại tên, dịch vụ hay chi hộ, cộng hay trừ vào tiền chuyến, còn dùng không, bao nhiêu
+    chuyến và sổ đang có phụ phí đó. Không gửi nhật ký sửa loại (`events`: người sửa, trước → sau)."""
+    data = ctx.get("fee_types")
+    rows = [{"ten": _text(row.get("name"), 60), "loai": FEE_KINDS.get(row.get("kind"), "chưa rõ"),
+             "dau": FEE_SIGNS.get(row.get("sign"), "chưa rõ"), "dang_dung": row.get("active") is True,
+             "so_chuyen": row.get("trips") if isinstance(row.get("trips"), int) else None,
+             "so_so": row.get("books") if isinstance(row.get("books"), int) else None}
+            for row in data.get("fee_types") or [] if isinstance(row, dict)]
+    return {**ctx.stamp("Loại phụ phí", "/loai-phu-phi.html"), "so_loai": len(rows),
+            "so_dang_dung": sum(row["dang_dung"] for row in rows), "loai_phu_phi": compact_rows(rows),
+            "ghi_chu_bot": "loai: phí dịch vụ hay chi hộ, như trang Loại phụ phí. dau: phụ phí cộng hay trừ vào tiền chuyến (cộng "
+                           "hay trừ: tùy dòng). so_chuyen, so_so: chuyến và sổ khách đang có phụ phí đó (không tính dòng đã hủy)."}
+
+
 def compact_rows(rows: list) -> list:
     """Cắt danh sách ở MAX_ROWS dòng kèm số dòng còn lại (như `compact`, cho danh sách tự dựng)."""
     return rows if len(rows) <= MAX_ROWS else [*rows[:MAX_ROWS], {"con_lai": len(rows) - MAX_ROWS}]
@@ -973,6 +993,9 @@ TOOLS: tuple[Tool, ...] = (
          {"cot": {"type": "string", "enum": list(VIEC_COLS)}}, (), viec_web, admin=True),
     Tool("nguoi_dung_web", "Ai dùng web (trang Người dùng): tên, quản lý hay nhân viên, ai đang mở web, lần vào gần nhất, bao nhiêu "
          "người vào hôm nay.", {}, (), nguoi_dung_web, admin=True),
+    Tool("loai_phu_phi", "Các loại phụ phí (trang Loại phụ phí): tên, phí dịch vụ hay chi hộ, cộng hay trừ vào tiền chuyến, còn dùng "
+         "không, bao nhiêu chuyến và bao nhiêu sổ đang có phụ phí đó. Không có giá: giá phụ phí theo từng chuyến, xem so_khach_thang.",
+         {}, (), loai_phu_phi, admin=True),
 )
 BY_NAME = {tool.name: tool for tool in TOOLS}
 

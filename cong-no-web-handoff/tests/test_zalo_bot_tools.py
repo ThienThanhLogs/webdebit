@@ -102,6 +102,12 @@ DATA = {
         {"id": 4, "customer_id": 8, "kind": "promise", "amount_vnd": "1000000", "on_date": "2026-11-12", "status": "cancelled",
          "paid_vnd": "0", "cancelled_at": "2026-11-11T08:00:00+07:00"}]},
     "/api/v7/marks?customer=9": {"marks": []},
+    # COT-PHU-PHI-02: loại phụ phí kèm số chuyến, số sổ đang dùng; events là nhật ký sửa loại (người sửa, trước → sau).
+    "/api/v7/admin/fee-types": {"fee_types": [
+        {"id": 1, "name": "Nâng hạ", "kind": "service", "sign": "positive", "system_key": None, "active": True, "sort": 1, "trips": 40, "books": 6},
+        {"id": 2, "name": "Phí cảng", "kind": "pass_through", "sign": "any", "active": True, "sort": 2, "trips": 12, "books": 3},
+        {"id": 3, "name": "Giảm trừ cũ", "kind": "service", "sign": "negative", "active": False, "sort": 3, "trips": 0, "books": 0}],
+        "events": [{"id": 9, "actor": "nv@example.com", "fee_type_id": 1, "before": {"name": "Nâng"}, "after": {"name": "Nâng hạ"}}]},
     "/api/v7/doixe?thang=2026-11-01": {"nguoi": [{"id": 3, "ten": "Tài xế Tư", "vai": "tai_xe", "so_du_vnd": "5000"}],
                                        "xe": [{"id": 5, "bien_so": "99C-11111", "nhom": "dau_keo", "chang": 2, "chua_phi": 0},
                                               {"id": 4, "bien_so": "99C-00000", "nhom": "dau_keo", "chang": 6, "chua_phi": 1}]},
@@ -163,8 +169,8 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(len(staff), 14)                  # 12 công cụ theo trang + tra tài liệu + danh sách khách
         self.assertIn("tra_tai_lieu", staff)
         self.assertFalse(staff & {"viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web", "viec_can_lam", "viec_web",
-                                  "nguoi_dung_web"})
-        self.assertEqual(len(tools.for_role("admin")), 22)
+                                  "nguoi_dung_web", "loai_phu_phi"})
+        self.assertEqual(len(tools.for_role("admin")), 23)
         self.assertNotIn("doi_soat", tools.BY_NAME)       # WEB-CHINH-01: thôi đối chiếu Sheet sổ nợ từ 1/12/2026
         for tool in tools.TOOLS:
             schema = tool.schema()["input_schema"]
@@ -245,6 +251,22 @@ class ToolTests(unittest.TestCase):
                                "cot": [{"truong": "location", "nhan": "Nơi lấy"}, {"truong": "destination", "nhan": "Nơi đến"},
                                        {"truong": "unit_price_vnd", "nhan": "Đơn giá"}]}, [result])
         self.assertEqual(screen["dong"], [["Kho riêng", "Cửa khẩu", 4500000], ["Kho hai", "Cảng", 5200000]])
+
+    def test_fee_types_page_without_its_edit_history(self):
+        """Trang Loại phụ phí (đối chiếu menu 7/12/2026: trang quản lý duy nhất bot chưa đọc được). Chỉ quản lý, như trang."""
+        result, error = self.run_tool("loai_phu_phi", {})
+        self.assertFalse(error)
+        self.assertEqual((result["so_loai"], result["so_dang_dung"]), (3, 2))
+        self.assertEqual(result["loai_phu_phi"][1], {"ten": "Phí cảng", "loai": "chi hộ", "dau": "cộng hay trừ", "dang_dung": True,
+                                                     "so_chuyen": 12, "so_so": 3})
+        self.assertEqual([row["dau"] for row in result["loai_phu_phi"]], ["cộng", "cộng hay trừ", "trừ"])
+        self.assertNotIn("events", result)
+        self.assertNotIn("nv@example.com", json.dumps(result, ensure_ascii=False))
+        self.assertEqual(self.run_tool("loai_phu_phi", {}, user=STAFF), ({"loi": "khong_co_cong_cu_nay"}, True))
+        screen, _ = man.build({"loai": "bang", "tieu_de": "Loại phụ phí", "nguon": "t1.loai_phu_phi",
+                               "cot": [{"truong": "ten", "nhan": "Phụ phí"}, {"truong": "loai", "nhan": "Loại"},
+                                       {"truong": "so_chuyen", "nhan": "Số chuyến"}, {"truong": "so_so", "nhan": "Số sổ"}]}, [result])
+        self.assertEqual(screen["dong"][0], ["Nâng hạ", "phí dịch vụ", 40, 6])
 
     def test_customer_not_owing_reads_ledger_total(self):
         result, _ = self.run_tool("no_khach", {"khach_id": 9})
@@ -345,7 +367,7 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(news["ngay"], [{"ngay": "2026-11-22", "so_thay_doi": 2, "tom_tat": "Hai thay đổi"}])
         self.assertEqual(set(tools.KEEP), {tool.name for tool in tools.TOOLS} - {"tim_khach", "lan_cuoi_noi_chuyen", "tra_tai_lieu", "thu_chi", "nhat_ky_web",
                                                                                      "tim_container", "viec_can_lam", "danh_sach_khach",
-                                                                                     "viec_web", "nguoi_dung_web"})
+                                                                                     "viec_web", "nguoi_dung_web", "loai_phu_phi"})
 
     def test_viec_web_lists_open_work_first_and_recent_done_without_tech_or_history(self):
         """THEO-DOI-01: việc chờ sếp quyết trước, rồi đang làm; việc đã lên mới trước; không chi tiết kỹ thuật, lịch sử, ảnh."""
