@@ -226,4 +226,7 @@ Revert PR. Trên `hao`: xóa drop-in nhóm của API và dòng tmpfiles `/run/v7
 
 ## Bằng chứng
 
+Bảng giá, phân trang và đổi cách vẽ giữ dữ liệu (7/12/2026): PR #893,
+[nhật ký triển khai và kiểm chứng](../docs/deploys/2026-12-07-tra-cuu-bang-bieu-debit-kho.md).
+
 PR ThienThanhLogs/webdebit#802 và [nhật ký triển khai](../docs/deploys/2026-12-04-hoi-dap-web.md).
