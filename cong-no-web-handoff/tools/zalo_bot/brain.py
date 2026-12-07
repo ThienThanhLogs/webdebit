@@ -34,6 +34,7 @@ from . import (
     hermes_tools,
     man_truoc,
     model,
+    nghi_dich,
     protocol,
     state,
     tools,
@@ -54,8 +55,10 @@ TOOL_CHECK_AT = (6, 30)   # giờ VN tự kiểm công cụ đọc API mỗi ng�
 class Service:
     def __init__(self, cfg: config.Config, users: dict[str, config.User], memory: core.Memory, clock: Callable[[], float] = time.time,
                  answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
-                 hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset()):
+                 hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset(),
+                 dich: nghi_dich.Dich | None = None):
         self.cfg = cfg
+        self.dich = dich   # dịch phần nghĩ sang tiếng Việt trên trang Hỏi đáp (HOI-MAN-01 mục 6); None: hiện chữ gốc
         self.users = users
         self.web = web.WebChannel(self, web_users or {})
         self.clock = clock
@@ -345,10 +348,11 @@ async def _serve_web(service: Service, path: os.PathLike | None) -> asyncio.Abst
 
 async def serve(cfg: config.Config, users: dict[str, config.User], *, ready: Callable[[Service], None] | None = None,
                 answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
-                hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset()) -> int:
+                hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset(),
+                dich: nghi_dich.Dich | None = None) -> int:
     """Chạy tới khi nhận SIGTERM/SIGINT hoặc bản phát hành đổi. `ready` (cho test) nhận `Service` khi socket đã nghe."""
     service = Service(cfg, users, state.load_memory(cfg.memory_file), answerer=answerer, web_users=web_users,
-                      hermes_answerer=hermes_answerer, hermes_logins=hermes_logins)
+                      hermes_answerer=hermes_answerer, hermes_logins=hermes_logins, dich=dich)
     _clear_socket(cfg.socket)
     server = await asyncio.start_unix_server(service.handle, path=str(cfg.socket), limit=protocol.MAX_LINE + 1)
     os.chmod(cfg.socket, 0o660)
@@ -412,8 +416,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         answerer = make_answerer(cfg)
+        # Dịch phần nghĩ dùng chung khóa và hạn mức ngày với bộ trả lời cũ (người dùng chọn 7/12/2026).
+        dich = nghi_dich.Dich(answerer.client, answerer.budget) if answerer is not None else None
         return asyncio.run(serve(cfg, users, answerer=answerer, web_users=web_users,
-                                 hermes_answerer=make_hermes(cfg, answerer), hermes_logins=hermes_logins))
+                                 hermes_answerer=make_hermes(cfg, answerer), hermes_logins=hermes_logins, dich=dich))
     except config.ConfigError as error:
         print(f"zalo-bot: cấu hình sai ({error})", file=sys.stderr)
         return 2
