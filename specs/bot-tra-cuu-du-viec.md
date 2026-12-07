@@ -21,5 +21,6 @@ Kiểm: unittest với API giả, bộ kiểm số và gate chọn khách; harne
 Harness chỉ qua bộ điều phối kiểm ngoài; không chạy Docker trực tiếp.
 Thiếu harness hoặc dữ liệu API thật phải ghi là chưa kiểm chứng, không coi fixture là live.
 
-Trạng thái: đang phát triển ở worktree; chưa triển khai. Migration chỉ thêm hàm đọc,
-không đổi dữ liệu. Không được kết luận kết quả toàn sổ khi API lỗi hoặc còn trang chưa đọc.
+Trạng thái: đã triển khai trên hao ngày 7/12/2026 qua PR #893;
+[kiểm chứng và giới hạn](../docs/deploys/2026-12-07-tra-cuu-bang-bieu-debit-kho.md).
+Migration chỉ thêm hàm đọc, không đổi dữ liệu. Không được kết luận kết quả toàn sổ khi API lỗi hoặc còn trang chưa đọc.
