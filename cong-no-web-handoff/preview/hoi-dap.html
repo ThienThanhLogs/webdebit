@@ -21,6 +21,11 @@
         <h2 id="hdt-ls-ten">Các cuộc hỏi</h2>
         <button type="button" class="hdt-ls-thu" id="hdt-ls-thu" aria-controls="hdt-ls-ds" aria-label="Thu gọn danh sách cuộc hỏi"></button>
       </div>
+      <div class="hdt-ls-tim" id="hdt-ls-tim-o" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <label class="hdt-an" for="hdt-ls-tim">Tìm trong các cuộc hỏi</label>
+        <input type="search" id="hdt-ls-tim" placeholder="Tìm cuộc hỏi" maxlength="100" autocomplete="off" spellcheck="false">
+      </div>
       <p class="hdt-ls-loi" id="hdt-ls-loi" role="status" hidden></p>
       <div class="hdt-ls-ds" id="hdt-ls-ds"></div>
     </nav>
@@ -68,6 +73,12 @@
       <p class="hdt-man-nguon" id="hdt-man-nguon" hidden></p>
     </aside>
     <form class="hdt-go" id="hdt-go">
+      <div class="hdt-xep" id="hdt-xep" aria-live="polite" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span class="hdt-xep-nhan">Gửi khi tra xong:</span>
+        <span class="hdt-xep-chu" id="hdt-xep-chu"></span>
+        <button type="button" class="hdt-ghost hdt-xep-sua" id="hdt-xep-sua" title="Đưa câu về ô gõ để sửa, thôi chờ gửi">Sửa</button>
+      </div>
       <label class="hdt-an" for="hdt-cau">Câu hỏi</label>
       <textarea id="hdt-cau" rows="1" maxlength="1000" placeholder="Hỏi về sổ, ví dụ: khách nào đang nợ nhiều nhất?" disabled></textarea>
       <div class="hdt-go-duoi">
@@ -89,6 +100,7 @@
   <script src="hoi-dap-xuat.js"></script>
   <script src="hoi-dap-nghi.js"></script>
   <script src="hoi-dap-goi-lai.js"></script>
+  <script src="hoi-dap-cho-gui.js"></script>
   <script src="hoi-dap-trang.js"></script>
   <script src="hoi-dap-ghim.js"></script>
   <script src="hoi-dap-cuoc.js"></script>

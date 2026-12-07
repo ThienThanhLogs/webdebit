@@ -904,3 +904,95 @@ test('Trang Hỏi đáp: điện thoại thì danh sách cuộc hỏi là ngăn 
   const head = await page.locator('#hdt-ten').boundingBox();
   assert.ok(head.x >= open.x + open.width, 'tên cuộc trên thanh đầu không nằm dưới nút');
 }, { viewport: { width: 390, height: 700 } }));
+
+test('Trang Hỏi đáp: đang tra vẫn gõ và Enter được, câu chờ hiện trên ô gõ, gõ thêm thì nối; tra xong tự gửi trong cùng cuộc; Sửa đưa về ô gõ; Thôi chờ thì câu chờ về ô gõ', () => withPage({ release: false }, async (page, state) => {
+  await ready(page);
+  const input = page.locator('#hdt-cau');
+  await input.fill('Câu một');
+  await input.press('Enter');
+  await page.waitForSelector('.hdt-cho');
+  assert.equal(await page.locator('#hdt-gui').isDisabled(), true);   // ô trống: không có gì để xếp
+  await input.fill('Câu hai');
+  assert.equal(await page.locator('#hdt-gui').isDisabled(), false);
+  assert.equal(await page.locator('#hdt-gui').getAttribute('aria-label'), 'Gửi khi tra xong');
+  await input.press('Enter');
+  assert.equal(await page.locator('#hdt-xep').isVisible(), true);
+  assert.equal(await page.locator('#hdt-xep-chu').textContent(), 'Câu hai');
+  assert.equal(await page.inputValue('#hdt-cau'), '');
+  await input.fill('Câu ba');
+  await input.press('Enter');
+  assert.equal(await page.locator('#hdt-xep-chu').textContent(), 'Câu hai\nCâu ba');
+  // Dòng chờ một dòng, nằm trong ô gõ, không làm trang cuộn.
+  const row = await page.locator('#hdt-xep').boundingBox();
+  const form = await page.locator('#hdt-go').boundingBox();
+  assert.ok(row.height <= 46 && row.y >= form.y && row.y + row.height <= form.y + form.height, JSON.stringify({ row, form }));
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  assert.equal(state.posts.length, 1);
+  await page.click('#hdt-xep-sua');
+  assert.equal(await page.inputValue('#hdt-cau'), 'Câu hai\nCâu ba');
+  assert.equal(await page.locator('#hdt-xep').isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'hdt-cau');
+  await input.press('Enter');
+  assert.equal(await page.locator('#hdt-xep-chu').textContent(), 'Câu hai\nCâu ba');
+  state.release = true;
+  await until(() => state.posts.length === 2);
+  assert.equal(state.posts[1].cau_hoi, 'Câu hai\nCâu ba');
+  assert.equal(state.chats[1], state.chats[0]);   // cùng cuộc hỏi: bot nhớ ngữ cảnh
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-dap').length === 2 && !document.querySelector('.hdt-cho'));
+  assert.equal(await page.locator('#hdt-xep').isVisible(), false);
+  assert.equal(await page.locator('#hdt-gui').getAttribute('aria-label'), 'Gửi câu hỏi');
+  // Thôi chờ: câu chờ không gửi, về ô gõ trước chữ đang gõ dở.
+  state.release = false;
+  await input.fill('Câu bốn');
+  await input.press('Enter');
+  await page.waitForSelector('.hdt-cho');
+  await input.fill('Câu năm');
+  await input.press('Enter');
+  // Dòng chờ hiện làm ô gõ cao lên: cột chat đang ở cuối thì vẫn ở cuối, dòng đang tra không bị ô gõ che.
+  assert.ok(await page.locator('#hdt-cuon').evaluate(box => box.scrollHeight > box.clientHeight));
+  await page.waitForFunction(() => { const box = document.getElementById('hdt-cuon'); return box.scrollHeight - box.scrollTop - box.clientHeight < 2; });
+  await input.fill('dở');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.hdt-dap.thoi');
+  assert.equal(await page.inputValue('#hdt-cau'), 'Câu năm\ndở');
+  assert.equal(await page.locator('#hdt-xep').isVisible(), false);
+  state.release = true;
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.deepEqual(state.posts.map(post => post.cau_hoi), ['Câu một', 'Câu hai\nCâu ba', 'Câu bốn']);
+}));
+
+test('Trang Hỏi đáp: ô tìm đầu thanh cuộc hỏi lọc theo tên không cần dấu, chữ không cần liền nhau; không khớp thì báo; Esc xóa; ↓ xuống dòng đầu, Enter mở; thu thanh thì ẩn; chưa có cuộc thì không có ô', async () => {
+  await withPage({ saved: SAVED() }, async (page, state) => {
+    await ready(page);
+    await page.waitForFunction(() => document.querySelectorAll('.hdt-ls-cuoc').length === 5);
+    assert.equal(await page.locator('#hdt-ls-tim').isVisible(), true);
+    const names = () => page.locator('.hdt-ls-cuoc').allTextContents();
+    await page.fill('#hdt-ls-tim', 'khach bay');
+    assert.deepEqual(await names(), ['KHACH BAY còn nợ bao nhiêu?']);
+    await page.fill('#hdt-ls-tim', 'tien thang');
+    assert.deepEqual(await names(), ['Tháng này thu được bao nhiêu tiền?']);
+    assert.deepEqual(await page.locator('.hdt-ls-nhom').allTextContents(), ['Hôm qua']);   // chỉ nhóm có dòng khớp
+    await page.fill('#hdt-ls-tim', 'xyz');
+    assert.deepEqual(await names(), []);
+    assert.match(await page.locator('.hdt-ls-trong').textContent(), /Không có cuộc nào có chữ «xyz»/);
+    await page.press('#hdt-ls-tim', 'Escape');
+    assert.equal(await page.inputValue('#hdt-ls-tim'), '');
+    assert.equal((await names()).length, 5);
+    await page.fill('#hdt-ls-tim', 'QUÁ HAN');
+    assert.deepEqual(await names(), ['Bao nhiêu khách đang quá hạn?']);
+    await page.press('#hdt-ls-tim', 'ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.id), 'aaaaaaaaaaaaaaa4');
+    await page.press('#hdt-ls-tim', 'Enter');
+    await page.waitForSelector('.hdt-dap');
+    assert.deepEqual(state.views, ['aaaaaaaaaaaaaaa4']);
+    assert.equal(await page.locator('.hdt-ls-tim input').evaluate(node => Math.round(node.getBoundingClientRect().height)), 40);
+    await page.click('#hdt-ls-thu');
+    await page.waitForFunction(() => document.getElementById('hdt-ls').getBoundingClientRect().width < 60);
+    assert.equal(await page.locator('#hdt-ls-tim').isVisible(), false);
+  });
+  await withPage({ saved: [] }, async page => {
+    await ready(page);
+    await page.waitForSelector('.hdt-ls-trong');
+    assert.equal(await page.locator('#hdt-ls-tim').isVisible(), false);
+  });
+});
