@@ -5187,9 +5187,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION sokhach.preview_delete_rows(bigint,bigint,text,jsonb) FROM PUBLIC, sokhach_reader;
 GRANT EXECUTE ON FUNCTION sokhach.preview_delete_rows(bigint,bigint,text,jsonb) TO sokhach_app;
-RESET ROLE;
-COMMIT;
-
 -- Bot: same live sources as find_container, grouped across distinct customers.
 CREATE OR REPLACE FUNCTION sokhach.find_duplicate_containers(p_offset integer DEFAULT 0) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, sokhach, pg_temp AS $$
@@ -5217,3 +5214,5 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION sokhach.find_duplicate_containers(integer) FROM PUBLIC, sokhach_app, sokhach_reader;
 GRANT EXECUTE ON FUNCTION sokhach.find_duplicate_containers(integer) TO sokhach_app, sokhach_reader;
+RESET ROLE;
+COMMIT;
