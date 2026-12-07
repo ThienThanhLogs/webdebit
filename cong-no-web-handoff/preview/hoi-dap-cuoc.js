@@ -4,7 +4,8 @@
  *
  * Ngăn màn mở thì cột thu còn dải hẹp, đóng ngăn thì hiện lại; nút đầu cột thu/mở theo ý người dùng (nhớ ở localStorage). Màn hẹp
  * (≤760px) thì cột là ngăn kéo, mở bằng nút cạnh nút ☰. Câu vừa gửi ở cuộc mới hiện ngay đầu danh sách; câu trả lời về thì đọc lại
- * danh sách (bộ não lưu lượt trước khi trả lời).
+ * danh sách (bộ não lưu lượt trước khi trả lời). Ô tìm đầu cột lọc theo tên cuộc ngay khi gõ, không cần dấu, các chữ không cần
+ * liền nhau (7/12/2026, như ô tìm phiên cũ của Claude Code); ↓ xuống dòng đầu, Enter mở dòng đầu, Esc xóa chữ đã gõ.
  *
  * API: GET /api/v7/hoi/cuoc, GET /api/v7/hoi/cuoc/xem?id=, POST /api/v7/hoi/cuoc/xoa {id}. Máy chủ báo login chưa bật hỏi đáp
  * (403) thì giấu cả thanh. Tên cuộc gán bằng textContent. Cần cong-no-net.js, hoi-dap-chu.js, hoi-dap-chung.js, hoi-dap-trang.js. */
@@ -16,7 +17,7 @@
   const $ = id => document.getElementById(id);
   const root = $('hoi-dap-trang');
   const els = { bar: $('hdt-ls'), list: $('hdt-ls-ds'), note: $('hdt-ls-loi'), fold: $('hdt-ls-thu'), open: $('hdt-ls-mo'), shade: $('hdt-ls-che'),
-    input: $('hdt-cau') };
+    input: $('hdt-cau'), search: $('hdt-ls-tim'), searchBox: $('hdt-ls-tim-o') };
   if (!net || !phien || !chu || !root || !els.bar || !els.list || !els.fold) return;
   const { state, el } = phien;
   // Hình cố định trong mã, không có dữ liệu: gán bằng innerHTML được.
@@ -37,6 +38,9 @@
   let manOpen = false;        // ngăn màn đang mở: cột thu còn dải hẹp
   let override = false;       // ngăn màn mở mà người dùng bấm mở cột: giữ mở tới khi ngăn đóng
   let wasPending = Boolean(state.pending);
+  let query = '';             // chữ ở ô tìm
+  const format = typeof CongNoFormat !== 'undefined' ? CongNoFormat : null;
+  const fold = text => (format ? format.fold(text) : String(text ?? '').toLowerCase().trim());
 
   const pref = () => { try { return localStorage.getItem(PREF) === 'thu' ? 'thu' : 'mo'; } catch { return 'mo'; } };
   const setPref = value => { try { localStorage.setItem(PREF, value); } catch { /* bị tắt: chỉ nhớ trong trang này */ } };
@@ -88,6 +92,12 @@
     return list;
   }
 
+  // Tên cuộc có đủ mọi chữ đã gõ (bỏ dấu, không phân biệt hoa thường, thứ tự nào cũng được).
+  function matches(row) {
+    const name = ` ${fold(row.tieu_de)} `;
+    return fold(query).split(' ').filter(Boolean).every(word => name.includes(word));
+  }
+
   function confirmNode(row) {
     const item = el('li', 'hdt-ls-dong hoi');
     const yes = el('button', 'hdt-ls-co', 'Xóa');
@@ -136,10 +146,14 @@
   }
 
   function render() {
-    const list = shownRows();
+    const all = shownRows();
+    if (els.searchBox) els.searchBox.hidden = !all.length && !query;
+    const list = query.trim() ? all.filter(matches) : all;
     const nodes = [];
-    if (!list.length && (rows || loading)) {
+    if (!all.length && (rows || loading)) {
       nodes.push(el('p', 'hdt-ls-trong', loading && !rows ? 'Đang tải…' : 'Chưa có cuộc hỏi nào. Câu hỏi đầu của mỗi cuộc thành tên cuộc ở đây.'));
+    } else if (!list.length && all.length) {
+      nodes.push(el('p', 'hdt-ls-trong', `Không có cuộc nào có chữ «${query.trim()}». Ô tìm chỉ xem tên cuộc (câu hỏi đầu).`));
     }
     const today = chu.ngaySo(Date.now());
     let label = null;
@@ -224,6 +238,24 @@
     if (manOpen) override = !override;
     else setPref(pref() === 'thu' ? 'mo' : 'thu');
     syncFold();
+  });
+  els.search?.addEventListener('input', () => { query = els.search.value; render(); });
+  els.search?.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    const first = els.list.querySelector('.hdt-ls-cuoc');
+    if (event.key === 'Escape' && els.search.value) {   // xóa chữ trước; Esc lần nữa mới đóng ngăn kéo (màn hẹp)
+      event.preventDefault();
+      event.stopPropagation();
+      els.search.value = '';
+      query = '';
+      render();
+    } else if (event.key === 'ArrowDown' && first) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.key === 'Enter' && first && query.trim()) {
+      event.preventDefault();
+      first.click();
+    }
   });
   els.open?.addEventListener('click', openDrawer);
   els.shade?.addEventListener('click', () => closeDrawer());

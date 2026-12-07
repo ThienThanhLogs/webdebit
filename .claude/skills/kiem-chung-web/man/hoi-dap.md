@@ -11,11 +11,12 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Câu trả lời có màn: ngăn phải tự mở, cột chat thu hẹp. Loại màn: bảng (bấm tiêu đề cột để xếp), thẻ số, biểu đồ cột, tuổi nợ chia phần, nợ tăng giảm, màn tổng hợp nhiều khối, màn so sánh hai bên cạnh nhau.
 - Mỗi câu có màn để lại một thẻ trong cột chat: bấm để mở lại màn của câu đó; đóng ngăn bằng nút đóng hoặc Esc.
 - Thôi chờ khi đang tra, Hỏi lại câu vừa thôi; nút "Cuộc mới" về màn chào để hỏi chuyện khác, cuộc vừa rồi vẫn lưu ở thanh bên trái.
-- Thanh "Các cuộc hỏi" bên trái (HOI-MAN-01 mục 7): các cuộc đã hỏi của tài khoản này, xếp Hôm nay / Hôm qua / 7 ngày qua / 30 ngày qua / Cũ hơn. Bấm một cuộc thì câu cũ hiện lại (không hiện dần, màn không tự mở), thanh đầu ghi tên cuộc, hỏi tiếp được trong cuộc đó. Cuộc của hôm khác: giờ kèm ngày và dòng nhắc "Số trong các câu trả lời là số lúc hỏi". Thùng rác cuối dòng: hỏi "Xóa cuộc này?" tại dòng, Xóa / Thôi. Nút đầu thanh thu thanh còn dải hẹp (nhớ khi mở lại trang); ngăn màn mở thì thanh tự thu, đóng thì hiện lại.
+- Thanh "Các cuộc hỏi" bên trái (HOI-MAN-01 mục 7): các cuộc đã hỏi của tài khoản này, xếp Hôm nay / Hôm qua / 7 ngày qua / 30 ngày qua / Cũ hơn. Bấm một cuộc thì câu cũ hiện lại (không hiện dần, màn không tự mở), thanh đầu ghi tên cuộc, hỏi tiếp được trong cuộc đó. Cuộc của hôm khác: giờ kèm ngày và dòng nhắc "Số trong các câu trả lời là số lúc hỏi". Thùng rác cuối dòng: hỏi "Xóa cuộc này?" tại dòng, Xóa / Thôi. Nút đầu thanh thu thanh còn dải hẹp (nhớ khi mở lại trang); ngăn màn mở thì thanh tự thu, đóng thì hiện lại. Ô "Tìm cuộc hỏi" đầu thanh (có cuộc mới hiện) lọc theo tên cuộc ngay khi gõ, không cần dấu, các chữ không cần liền nhau; không khớp thì báo "Không có cuộc nào có chữ …"; ↓ xuống dòng đầu, Enter mở dòng đầu, Esc xóa chữ.
 - Gõ "/" ở đầu ô: bảng 10 lệnh (câu hỏi sẵn, Cuộc mới, Chép); gõ tiếp để lọc, ↑↓ chọn, Enter/Tab dùng, Esc đóng. Lệnh hỏi sẵn gửi luôn; câu mẫu có "@" thì điền vào ô rồi mở chọn khách.
 - Gõ "@" rồi vài chữ tên (không cần dấu): chọn sổ khách, ô gõ điền "TÊN (sổ N)", không gửi.
 - Dưới câu trả lời có nút Chép (chữ và nguồn); ngăn màn có bảng có nút Tải CSV.
 - Ô gõ trống bấm ↑ gọi lại câu đã hỏi (↑ cũ hơn, ↓ mới hơn, quá câu mới nhất thì trống); Cuộc mới không xóa danh sách này. Đang tra mà bấm Esc là Thôi chờ.
+- Đang tra vẫn gõ được: Enter (hay chọn lệnh hỏi sẵn) thì câu nằm ở dòng "Gửi khi tra xong: …" trên ô gõ, ô trống lại; gõ thêm câu nữa thì nối xuống dòng. Câu trả lời về thì câu chờ tự gửi trong cùng cuộc. Nút "Sửa" đưa câu chờ về ô gõ. Thôi chờ (nút, Esc) hay câu đang tra bị lỗi thì câu chờ không gửi mà về ô gõ, đứng trước chữ đang gõ dở. Ô gõ cao lên thì cột chat đang ở cuối vẫn ở cuối.
 
 ## Vào bằng đường nào
 
@@ -66,7 +67,19 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
      "steps": [{"waitFor": ".hdt-ls-cuoc >> nth=3"}, {"click": ".hdt-ls-cuoc >> nth=0"}, {"waitFor": ".hdt-dap >> nth=0"},
                {"click": ".hdt-ls-dong:has([aria-current]) .hdt-ls-xoa"}, {"waitFor": ".hdt-ls-hoi"}]},
     {"name": "13-thu-gon", "note": "bấm nút đầu thanh: thanh các cuộc hỏi thu còn dải hẹp",
-     "steps": [{"waitFor": ".hdt-ls-cuoc >> nth=3"}, {"click": "#hdt-ls-thu"}, {"waitFor": ".hdt[data-ls=\"thu\"]"}]}
+     "steps": [{"waitFor": ".hdt-ls-cuoc >> nth=3"}, {"click": "#hdt-ls-thu"}, {"waitFor": ".hdt[data-ls=\"thu\"]"}]},
+    {"name": "14-tim-cuoc", "note": "gõ thang (không dấu) vào ô tìm đầu thanh: còn cuộc có chữ tháng, các nhóm khác ẩn",
+     "steps": [{"waitFor": ".hdt-ls-cuoc >> nth=3"}, {"fill": ["#hdt-ls-tim", "thang"]}, {"waitFor": ".hdt-ls-cuoc >> nth=0"}]},
+    {"name": "15-tim-khong-co", "note": "gõ chữ không có trong tên cuộc nào: thanh báo không có cuộc nào có chữ đó",
+     "steps": [{"waitFor": ".hdt-ls-cuoc >> nth=3"}, {"fill": ["#hdt-ls-tim", "xyz"]}, {"waitFor": ".hdt-ls-trong"}]},
+    {"name": "16-cau-cho", "note": "đang tra mà gõ câu tiếp rồi Enter: dòng Gửi khi tra xong trên ô gõ, ô gõ trống, dòng đang tra không bị che",
+     "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "khách nào đang nợ nhiều nhất"]}, {"press": "Enter"},
+               {"waitFor": ".hdt-cho"}, {"fill": ["#hdt-cau", "so sánh hai khách nợ nhiều nhất"]}, {"press": "Enter"},
+               {"waitFor": "#hdt-xep:not([hidden])"}]},
+    {"name": "17-cau-cho-gui", "note": "câu trả lời đầu về: câu chờ tự gửi, thành câu hỏi thứ hai đang tra, dòng chờ ẩn",
+     "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "khách nào đang nợ nhiều nhất"]}, {"press": "Enter"},
+               {"waitFor": ".hdt-cho"}, {"fill": ["#hdt-cau", "so sánh hai khách nợ nhiều nhất"]}, {"press": "Enter"},
+               {"waitFor": ".hdt-dap >> nth=0"}, {"waitFor": ".hdt-hoi >> nth=1"}]}
   ]
 }
 ```
@@ -78,11 +91,11 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Bấm một câu gợi ý là gửi luôn, không cần Enter; trong kịch bản đừng vừa bấm gợi ý vừa gõ.
 - Câu trả lời hiện dần từng chữ; trong lúc đó nguồn, link và nút Báo sai đã có trong trang nhưng còn mờ, màn ở ngăn phải thì đã vẽ xong. Chờ `.hdt-dap:not(.hien)` rồi mới chụp: chỉ chờ `.hdt-dap`, `.hdt-bao` hay phần tử của màn thì ảnh ra câu trả lời dở.
 - Mở màn tự động chỉ có ở khung rộng; khung 390px phải bấm thẻ `.hdt-the-man` mới thấy màn.
-- "Đang tra sổ… N giây", Thôi chờ, Hỏi lại: bản thử trả lời ngay nên không dừng được ở trạng thái đang tra; có trong test trình duyệt.
-- Bước tra và phần nghĩ hiện dần lúc đang tra: bản thử trả lời ngay nên chỉ thấy khi bấm nút gập dưới câu trả lời (ba câu có màn có sẵn bước và phần nghĩ); hiện dần có trong test trình duyệt. Phần nghĩ bản thử là chữ viết sẵn, số che sẵn: không chứng minh bộ não che số (test `test_zalo_bot_nghi.py`).
+- Bản thử tra mỗi câu chừng 3 giây, các bước hiện dần (từ 7/12/2026), nên chụp được "Đang tra sổ… N giây", Thôi chờ và câu chờ gửi; kịch bản chờ câu trả lời bằng `waitFor` như cũ. Hỏi lại sau lỗi cần máy chủ báo lỗi: có trong test trình duyệt.
+- Phần nghĩ hiện dần lúc đang tra: bản thử chỉ cho bước, phần nghĩ chỉ thấy khi bấm nút gập dưới câu trả lời (ba câu có màn có sẵn bước và phần nghĩ); hiện dần có trong test trình duyệt. Phần nghĩ bản thử là chữ viết sẵn, số che sẵn: không chứng minh bộ não che số (test `test_zalo_bot_nghi.py`).
 - Tài khoản chưa bật, lỗi đọc trạng thái, màn sai khuôn bị bỏ, chữ có thẻ HTML hiện nguyên chữ: bản thử không dựng được, có trong test trình duyệt.
 - Link "Mở trang" trong bản thử chỉ hiện câu "Bản thử chỉ có trang này." và không đi đâu.
 - Bảng lệnh và chọn khách chỉ mở khi có sự kiện gõ: `fill` có phát sự kiện `input` nên mở được; bảng mở phía dưới ô gõ ở màn chào (lớp `duoi`), phía trên khi đã có cột chat. Chờ `.hdl-dong` chứ đừng chờ `.hdl-ds`: lúc danh sách khách đang tải bảng chỉ có dòng "Đang tải danh sách khách…".
 - Thanh các cuộc hỏi trong bản thử có sẵn bốn cuộc giả, giờ tính theo lúc mở bản thử (2 giờ trước, hôm qua, 4 và 12 ngày trước), nên ảnh luôn đủ bốn nhóm; câu hỏi trong bản thử lưu vào cuộc theo mã trang gửi. Thu gọn nhớ ở `localStorage`: chụp ảnh khác sau ảnh "13-thu-gon" trong cùng trình duyệt thì thanh vẫn thu. Không mở được cuộc khác khi đang tra, cuộc bị xóa ở tab khác, máy chủ chưa có lịch sử (lỗi, Thử lại), ngăn kéo điện thoại: có trong test trình duyệt.
 - Chép (cần quyền clipboard) và Tải CSV (tải tệp) không có trong kịch bản: có trong test trình duyệt (chép giả clipboard, đọc tệp tải về).
-- ↑ gọi lại chỉ chạy khi ô gõ trống và trong tab đã hỏi câu nào; bản thử mới mở chưa có câu nào. Esc thôi chờ cần trạng thái đang tra, bản thử không dừng ở đó: cả hai có trong test trình duyệt.
+- ↑ gọi lại chỉ chạy khi ô gõ trống và trong tab đã hỏi câu nào; bản thử mới mở chưa có câu nào: có trong test trình duyệt. Câu chờ về ô gõ khi Thôi chờ, nút Sửa, nối câu thứ hai: test trình duyệt; ô tìm chỉ xem tên cuộc (câu hỏi đầu), không tìm trong các câu sau của cuộc.

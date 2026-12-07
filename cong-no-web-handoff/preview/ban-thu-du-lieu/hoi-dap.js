@@ -4,7 +4,8 @@
 //   "tháng" → cột theo tháng; câu khác → chữ không có màn. Ghim màn (HOI-MAN-01 mục 5): sẵn ba màn đã ghim; ghim, bỏ ghim giữ trong
 //   trang; mở màn đã ghim trả lại màn cùng loại với "số vừa tra lại". Ba câu có màn kèm bước tra và phần nghĩ (HOI-MAN-01 mục 6,
 //   số trong phần nghĩ đã che như bộ não che). Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): sẵn bốn cuộc đã lưu ở Hôm nay, Hôm qua, 7 ngày
-//   qua, 30 ngày qua; câu hỏi mới lưu vào cuộc theo mã trang gửi; mở, xóa cuộc giữ trong trang.
+//   qua, 30 ngày qua; câu hỏi mới lưu vào cuộc theo mã trang gửi; mở, xóa cuộc giữ trong trang. Mỗi câu tra chừng 3 giây, các bước
+//   hiện dần, để thử được Thôi chờ (Esc) và gõ câu tiếp lúc bot đang tra (hoi-dap-cho-gui.js).
 (() => {
 'use strict';
 const SO = '/so-khach-v7-live.html?customer=7';
@@ -61,6 +62,7 @@ let count = 0;
 const asked = new Map();   // mã câu → { question, cuoc, at }
 const HOUR = 3600 * 1000;
 const NOW = Date.now();
+const THINK_MS = 3000;
 const DONE = 'Bản thử chỉ trả lời vài câu mẫu: hỏi "so sánh KHACH AN và KHACH BAY", "khách nào nợ nhiều nhất", "bao nhiêu khách quá hạn".';
 // Một lượt như bộ não lưu (tools/zalo_bot/cuoc.py) và API trả (web/v7_hoi_cuoc.py clean_turn).
 const turn = (question, at, answer, ma = null, pin = null) => ({ hoi: question, luc: at, tra: 4200, ma, ket_qua: 'answered',
@@ -101,6 +103,11 @@ BanThu.on('GET', '/api/v7/hoi/tra-loi', (_, query) => {
     return { xong: true, ket_qua: 'answered', tra_loi: answer.tra_loi, ghi_chu: [], mo: hit.man.mo, man: hit.man };
   }
   const hit = pick(question) ?? { tra_loi: DONE };
+  const waited = Date.now() - at;
+  if (waited < THINK_MS) {
+    const steps = hit.buoc ?? ['tong_quan'];
+    return { xong: false, buoc: steps.slice(0, Math.max(1, Math.ceil(steps.length * waited / THINK_MS))) };
+  }
   keep(cuoc, question, at, hit, ma, null);
   return { xong: true, ket_qua: 'answered', ghi_chu: [`Nguồn: ${NGUON}`], mo: hit.man?.mo ?? SO, ...hit };
 });

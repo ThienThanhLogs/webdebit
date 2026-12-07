@@ -6,7 +6,7 @@
  * của Claude Code; câu trả lời về thì gập lại thành "Đã tra sổ · N bước · M giây", bấm để mở lại danh sách. Bot nghĩ thì bản tóm
  * tắt phần nghĩ (số đã che) xen giữa các bước thành khối chữ xám (HOI-MAN-01 mục 6, hoi-dap-nghi.js); dòng gập thành "Đã nghĩ và
  * tra sổ" hay "Đã nghĩ". Cũng như Claude Code: ô trống bấm ↑ ↓ gọi lại câu đã hỏi
- * (hoi-dap-goi-lai.js), Esc khi đang tra là Thôi chờ.
+ * (hoi-dap-goi-lai.js), Esc khi đang tra là Thôi chờ, đang tra vẫn gõ và Enter được: câu chờ tra xong mới gửi (hoi-dap-cho-gui.js).
  *
  * Câu trả lời mới về hiện dần từng chữ trong khoảng một giây (chỉ là cách hiện; chữ đã về đủ, gán bằng textContent); giảm chuyển
  * động thì hiện ngay. Không ghi gì lên sổ. Cần cong-no-net.js, hoi-dap-chu.js, hoi-dap-chung.js nạp trước. */
@@ -18,6 +18,7 @@
   const goiLai = globalThis.HoiDapGoiLai;   // ↑ ↓ gọi lại câu đã hỏi (hoi-dap-goi-lai.js); thiếu thì ↑ ↓ như thường
   const xuat = globalThis.HoiDapXuat;     // chép câu trả lời, tải bảng CSV (hoi-dap-xuat.js)
   const nghi = globalThis.HoiDapNghi;     // xếp phần nghĩ xen giữa các bước (hoi-dap-nghi.js)
+  const choGuiLib = globalThis.HoiDapChoGui;   // câu gõ lúc đang tra, tra xong mới gửi (hoi-dap-cho-gui.js); thiếu thì phải chờ
   const $ = id => document.getElementById(id);
   const root = $('hoi-dap-trang');
   if (!phien || !chu || !root) return;
@@ -48,11 +49,14 @@
     picks: $('hdt-goi-y'), log: $('hdt-log'), scroller: $('hdt-cuon'), down: $('hdt-xuong'), fresh: $('hdt-moi'), form: $('hdt-go'),
     input: $('hdt-cau'), submit: $('hdt-gui'), panel: $('hdt-man'), panelIcon: $('hdt-man-o'), panelTitle: $('hdt-man-ten'),
     panelSub: $('hdt-man-phu'), panelOpen: $('hdt-man-mo'), panelClose: $('hdt-man-dong'), panelBody: $('hdt-man-than'),
-    panelSource: $('hdt-man-nguon'), panelCsv: $('hdt-man-csv'), hint: $('hdt-meo'), title: $('hdt-ten') };
+    panelSource: $('hdt-man-nguon'), panelCsv: $('hdt-man-csv'), hint: $('hdt-meo'), title: $('hdt-ten'), queue: $('hdt-xep'),
+    queueText: $('hdt-xep-chu'), queueEdit: $('hdt-xep-sua') };
   let shown = null;                 // câu trả lời có màn đang mở ở ngăn phải
   let mode = 'cho';                 // 'cho' đang hỏi máy chủ; 'bat' được hỏi; 'tat' không được hỏi; 'loi' không đọc được trạng thái
   let ticker = null;
   let stepView = null;              // vẽ lại danh sách bước của câu đang tra tại chỗ (phien.onStep)
+  let choGui = null;                // câu chờ gửi (gắn ở cuối, sau phien.on(render))
+  let pinned = true;                // cột chat đang ở cuối (tính lúc cuộn)
   let lastAnswer = state.items.findLast(item => item.k === 'a') ?? null;   // câu trả lời mới hơn câu này thì hiện dần
   let lastChat = state.cuoc;        // đổi cuộc (mở cuộc đã lưu, Cuộc mới): câu đã có không hiện dần, không tự mở màn
   const FLAG_MS = 86_400_000;       // máy chủ chỉ nhận Báo sai trong một ngày sau khi trả lời (v7_hoi.FLAG_KEEP_SECONDS)
@@ -68,7 +72,13 @@
   function syncButtons() {
     const ready = mode === 'bat';
     els.input.disabled = !ready;
-    els.submit.disabled = !ready || !els.input.value.trim() || Boolean(state.pending);
+    const later = Boolean(state.pending) && Boolean(choGui);   // đang tra: nút Gửi xếp câu chờ
+    els.submit.disabled = !ready || !els.input.value.trim() || (Boolean(state.pending) && !later);
+    const label = later ? 'Gửi khi tra xong' : 'Gửi câu hỏi';
+    if (els.submit.getAttribute('aria-label') !== label) {
+      els.submit.setAttribute('aria-label', label);
+      els.submit.title = later ? 'Gửi khi tra xong (Enter)' : 'Gửi (Enter)';
+    }
     els.fresh.disabled = Boolean(state.pending);
     for (const pick of els.picks.querySelectorAll('button')) pick.disabled = !ready;
   }
@@ -452,14 +462,21 @@
     }
   }
 
+  // Gửi một câu: ghi vào danh sách ↑ ↓ rồi hỏi máy chủ.
+  function ask(question) {
+    goiLai?.ghi(question);
+    phien.send(question);
+  }
+
   els.form.addEventListener('submit', event => {
     event.preventDefault();
     const question = els.input.value.trim();
-    if (!question || state.pending || mode !== 'bat') return;
+    if (!question || mode !== 'bat') return;
+    if (state.pending && !choGui?.xep(question)) return;
     els.input.value = '';
     grow();
-    goiLai?.ghi(question);
-    phien.send(question);
+    if (state.pending) { syncButtons(); return; }
+    ask(question);
   });
   els.input.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); els.form.requestSubmit(); }
@@ -478,7 +495,15 @@
     phien.startOver();
     els.input.focus();
   });
-  els.scroller.addEventListener('scroll', syncDown, { passive: true });
+  els.scroller.addEventListener('scroll', () => {
+    const box = els.scroller;
+    pinned = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    syncDown();
+  }, { passive: true });
+  // Ô gõ cao lên (dòng câu chờ, câu nhiều dòng) thì cột chat thấp lại: đang ở cuối thì giữ ở cuối, không để ô gõ che dòng cuối.
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => { if (pinned) els.scroller.scrollTop = els.scroller.scrollHeight; syncDown(); }).observe(els.scroller);
+  }
   els.down.addEventListener('click', () => {
     els.scroller.scrollTo({ top: els.scroller.scrollHeight, behavior: reduced() ? 'auto' : 'smooth' });
     els.input.focus();
@@ -489,15 +514,18 @@
   globalThis.HoiDapLenh?.gan({ input: els.input, anchor: els.form, actions: { moi: () => els.fresh.click(), chep: copyLast },
     send: text => {
       if (mode !== 'bat') return;
+      if (state.pending && choGui?.xep(text)) return;
       if (state.pending) { els.input.value = text; grow(); syncButtons(); return; }
-      goiLai?.ghi(text);
-      phien.send(text);
+      ask(text);
     } });
   els.panel.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); closePanel(); els.input.focus(); }
   });
   phien.on(render);
   phien.onStep(() => stepView?.());
+  // Sau phien.on(render): câu trả lời về thì trang vẽ trước, rồi câu chờ mới gửi hay về lại ô gõ.
+  choGui = choGuiLib && els.queue ? choGuiLib.gan({ phien, box: els.queue, textEl: els.queueText, editButton: els.queueEdit,
+    input: els.input, send: text => { if (mode === 'bat') ask(text); }, onChange: () => { grow(); syncButtons(); } }) : null;
   picks();
   start();
 })();

@@ -6,6 +6,7 @@ globalThis.CongNoFormat = require('./cong-no-format.js');
 const lenh = require('./hoi-dap-lenh.js');
 const xuat = require('./hoi-dap-xuat.js');
 const goiLai = require('./hoi-dap-goi-lai.js');
+const choGui = require('./hoi-dap-cho-gui.js');
 
 const ROWS = [
   { id: 7, name: 'KHACH BAY', commodity: 'durian', status: 'active' },
@@ -43,6 +44,22 @@ test('Gọi lại câu đã hỏi: ↑ từ ô trống ra câu mới nhất, lù
   assert.equal(goiLai.buoc(3, 2, 1), null);
   assert.equal(goiLai.buoc(3, null, 1), null);
   assert.equal(goiLai.buoc(0, null, -1), null);
+});
+
+test('Câu chờ gửi: nối câu sau xuống dòng dưới câu trước, bỏ khoảng trắng và phần trống, cắt ở 1000 ký tự', () => {
+  assert.equal(choGui.noi('', '  Câu hai  '), 'Câu hai');
+  assert.equal(choGui.noi('Câu hai', 'Câu ba'), 'Câu hai\nCâu ba');
+  assert.equal(choGui.noi('Câu hai', '   '), 'Câu hai');
+  assert.equal(choGui.noi(null, undefined), '');
+  assert.equal(choGui.noi('a'.repeat(990), 'b'.repeat(20)).length, 1000);
+});
+
+test('Câu chờ gửi: câu trả lời thường thì gửi; thôi chờ, lỗi hay chưa có câu trả lời thì về lại ô gõ', () => {
+  assert.equal(choGui.sauKhiTra({ k: 'a', text: 'Còn nợ 1.000.000 đ' }), 'gui');
+  assert.equal(choGui.sauKhiTra({ k: 'a', text: 'Đã thôi chờ câu này.', thoi: true }), 'tra-lai');
+  assert.equal(choGui.sauKhiTra({ k: 'a', text: 'Chưa gửi được câu hỏi.', error: true }), 'tra-lai');
+  assert.equal(choGui.sauKhiTra({ k: 'q', text: 'Câu một' }), 'tra-lai');
+  assert.equal(choGui.sauKhiTra(undefined), 'tra-lai');
 });
 
 test('Lệnh /: lọc theo mã lệnh hay lời lệnh; câu hỏi sẵn không có chỗ khách thì gửi luôn', () => {
