@@ -362,6 +362,7 @@
   "edit_trip_info(bigint,bigint,text,bigint,text,text)": "14a4b8202eeb828acf5dea721bdc336d",
   "edit_trip_price(bigint,bigint,text,bigint,bigint,bigint)": "cff80e53a204d8aaddaf4b87261b1b57",
   "find_container(text)": "0e44d0bf3b6a84a26feab68d7f8fc6e3",
+  "find_duplicate_containers(integer)": "feb5e1cd240853e4f37b090ea23242c8",
   "find_receipt_image(text)": "f5f4871588e3cd2d1e4c054d2f24f17b",
   "get_activity(date)": "da23105d56d14ee1acd982522bf1edfa",
   "get_cash_reviews(jsonb)": "64f6f32c956d254c7412d2521d965ebf",
