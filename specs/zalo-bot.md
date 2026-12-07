@@ -198,6 +198,7 @@ Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md):
 | `thu_chi` | khách báo chuyển bao nhiêu, khoản nào chưa vào sổ | `/api/v7/cash-chat`, bỏ chữ gốc và ảnh | admin |
 | `nhat_ky_web` | web mới thêm gì | `/api/v7/nhat-ky` | admin |
 | `viec_web` | web đang làm gì, việc nào chờ sếp quyết và cần chọn gì, tuần này lên web những gì (thêm 6/12/2026) | `/api/v7/admin/viec` ([`THEO-DOI-01`](../docs/decisions/theo-doi-01.md)): tên, mô tả, ghi chú cần chọn, cột, khu, giờ, số PR; không chi tiết kỹ thuật, lịch sử thẻ, ảnh | admin |
+| `loai_phu_phi` | có những loại phụ phí nào, dịch vụ hay chi hộ, loại nào đang dùng ở bao nhiêu chuyến, bao nhiêu sổ (thêm 7/12/2026) | `/api/v7/admin/fee-types` (COT-PHU-PHI-02); không gửi nhật ký sửa loại | admin |
 | `nguoi_dung_web` | ai đang mở web, ai vào lần cuối khi nào, hôm nay bao nhiêu người vào (thêm 6/12/2026) | `/api/v7/admin/users` ([`LAN-VAO-01`](../docs/decisions/lan-vao-01.md)): tên hoặc phần trước @, vai trò, đang mở, lần vào; không login hay email | admin |
 
 Không làm công cụ cho:

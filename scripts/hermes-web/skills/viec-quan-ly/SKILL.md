@@ -20,5 +20,8 @@ Vai trò người dùng thì không gọi các công cụ này, nói phần đó
   hỏi "đã lên web gì" thì `cot` = `xong`. PR nêu số và `trang_thai`.
 - `nguoi_dung_web`: ai đang mở web (`dang_mo`), lần vào gần nhất (`vao_gan_nhat_luc`), `so_vao_hom_nay`. Lần vào trống là chưa
   vào từ `ngay_bat_dau_dem`.
+- `loai_phu_phi`: các loại phụ phí, `loai` phí dịch vụ hay chi hộ, `dau` cộng hay trừ vào tiền chuyến, `dang_dung`, `so_chuyen`,
+  `so_so`. Không có giá (giá theo từng chuyến). Từ 3 loại thì `dung_man` `bang` `nguon` `t1.loai_phu_phi`, cột `ten` (Phụ phí),
+  `loai` (Loại), `so_chuyen` (Số chuyến), `so_so` (Số sổ).
 
 Số đếm trước, chi tiết sau, tối đa 8 dòng (trừ khi người dùng xin liệt kê chi tiết: khi đó liệt kê đủ), mời mở đúng trang để xem đủ.

@@ -84,3 +84,5 @@ Người dùng giao mục tiêu (chat, 6/12/2026): bot hỏi đáp "toàn diện
 - **`tra_tai_lieu` biết cách dùng màn** (mọi quyền): đọc thêm hai mục "Có gì", "Vào bằng đường nào" của bản đồ tính năng từng màn (skill `kiem-chung-web`, thư mục `man/`) và trang ghi tạm khi web dừng, nên trả lời được câu "bấm ở đâu", "web dừng thì ghi ở đâu". Màn chưa có bản đồ thì vẫn chỉ có spec và quyết định.
 
 Triển khai tự động khi merge qua `Deploy hao`. Không đổi DB, quyền, hạn mức hay luật tiền.
+
+Thêm 7/12/2026, cùng mục tiêu đó: **`loai_phu_phi`**, trang Loại phụ phí (COT-PHU-PHI-02), chỉ quản lý như trang: tên loại, phí dịch vụ hay chi hộ, cộng hay trừ vào tiền chuyến, còn dùng không, số chuyến và số sổ đang có. Không gửi nhật ký sửa loại. Đối chiếu menu: mọi trang trong menu đã có công cụ đọc, trừ Đòi nợ (đã ẩn, NHAC-NO-01) và Thông tin công ty (có số tài khoản ngân hàng, đã loại từ đầu).
