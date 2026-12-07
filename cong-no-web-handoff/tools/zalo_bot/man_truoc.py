@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
+from copy import deepcopy
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
@@ -116,6 +118,60 @@ def note(previous: Previous, extra: int = 0) -> str:
              *(outline(index, result) for index, result in enumerate(previous.results, 1))]
     if args:
         lines.append(f"Màn câu trước: dung_man {args}")
+    seen_pages = set()
+    for index, result in reversed(list(enumerate(previous.results, 1))):
+        token = result.get("phien_du_lieu")
+        if isinstance(token, str):
+            if token in seen_pages:
+                continue
+            seen_pages.add(token)
+        if isinstance(result.get("tiep_tu"), int) and result.get("tiep_tu") > 0:
+            price = "bang_gia_chi_tiet" in result
+            keys = ("khach_id", "phien_du_lieu") if price else ("loc", "xep", "mat_hang", "phien_du_lieu")
+            paging = {key: result[key] for key in keys if result.get(key) is not None}
+            paging["bo_qua"] = result["tiep_tu"]
+            collection, tool = ("bang_gia_chi_tiet", "bang_gia") if price else ("khach", "danh_sach_khach")
+            lines.append(f"Xem tiếp t{index}.{collection}: {tool} {json.dumps(paging, ensure_ascii=False)}; "
+                         "giữ cùng bộ lọc và thứ tự, dựng màn từ trang tiếp theo. Không yêu cầu mở trang khác.")
     lines.append("Câu hỏi mới sửa màn (bỏ hay thêm cột, lọc dòng, xếp, đổi loại màn) thì gọi dung_man với tham số sửa, không tra "
                  f"lại. Câu cần số khác thì tra tiếp; kết quả mới có mã từ t{len(previous.results) + extra + 1}.")
     return "\n".join(lines)
+
+
+def presentation(question: str, previous: Previous | None) -> tuple[dict | None, str] | None:
+    """Only unambiguous presentation requests bypass the model; filters and values stay intact."""
+    from . import man, tools
+
+    text = tools.fold(question).strip(" .!?\n")
+    if text in ("doi dang bieu do", "doi kieu bieu do", "doi cach ve") and previous is not None:
+        return None, "Bạn muốn cột ngang, cột đứng hay đường? Có thể chọn Cách vẽ ngay trên màn để giữ nguyên số liệu."
+    match = re.fullmatch(
+        r"(?:hay |giup toi )?(?:doi|chuyen|ve lai|hien|cho xem)(?: lai)?(?: dang| kieu)?(?: bieu do)?"
+        r"(?: nay)?(?: thanh| sang)? (bang|bang so lieu|bieu do cot|cot ngang|cot dung|bieu do duong|duong)"
+        r"(?: nhe| di)?", text)
+    if match is None or previous is None or previous.screen_args is None:
+        return None
+    if not previous.results:
+        return None, "Dữ liệu của màn trước đã hết thời gian giữ. Hãy dùng Cách vẽ ngay trên màn đang mở để giữ nguyên số liệu."
+    args = deepcopy(previous.screen_args)
+    target = match.group(1)
+    kind = "bang" if target in ("bang", "bang so lieu") else "cot"
+    style = {"cot ngang": "ngang", "cot dung": "doc", "bieu do duong": "duong", "duong": "duong"}.get(target)
+    blocks = args.get("khoi", []) if args.get("loai") == "nhieu" else [args]
+    changed = False
+    for block in blocks:
+        if block.get("loai") not in ("bang", "cot"):
+            continue
+        if kind == "cot" and len(block.get("cot", [])) != 2:
+            return None, "Bảng này có nhiều cột. Cần chọn cột nhãn và cột số để vẽ; tôi giữ nguyên bảng hiện tại."
+        block["loai"] = kind
+        block.pop("kieu_ve", None)
+        if style:
+            block["kieu_ve"] = style
+        changed = True
+    if not changed:
+        return None, "Màn này chưa hỗ trợ đổi cách vẽ mà giữ nguyên toàn bộ dữ liệu."
+    screen, _reply = man.build(args, list(previous.results))
+    if screen is None:
+        return None, "Chưa đổi được cách vẽ với đúng dữ liệu của màn trước. Tôi giữ nguyên màn hiện tại."
+    return {"screen": screen, "args": args}, "Đã đổi cách vẽ, giữ nguyên khách, thời gian và số liệu của màn trước."

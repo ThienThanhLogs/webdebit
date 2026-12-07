@@ -87,7 +87,7 @@ globalThis.HoiDapMan = (() => {
     return down ? -order : order;
   }
 
-  function table(man) {
+  function table(man, count = man.dong.length) {
     const wrap = el('div', 'hdm-bang-cuon');
     const grid = el('table', 'hdm-bang');
     const caption = el('caption', 'hdm-an', man.tieu_de);
@@ -97,7 +97,7 @@ globalThis.HoiDapMan = (() => {
     const fill = () => {
       const rows = man.dong.map((row, index) => [row, index]);
       if (sort) rows.sort(([a, i], [b, j]) => compare(man.cot[sort.col].kieu, a[sort.col], b[sort.col], sort.down) || i - j);
-      body.replaceChildren(...rows.map(([row]) => {
+      body.replaceChildren(...rows.slice(0, count).map(([row]) => {
         const line = el('tr');
         row.forEach((cell, col) => {
           const kieu = man.cot[col].kieu;
@@ -145,7 +145,8 @@ globalThis.HoiDapMan = (() => {
 
   // `scale`: thang chung khi so sánh hai biểu đồ cạnh nhau; không có thì lấy số lớn nhất của chính biểu đồ.
   function bars(man, scale) {
-    if (HINH && upright(man)) return HINH.columns(man, { el, cellText, scale });
+    if (HINH && man.kieu_ve === 'duong') return HINH.line(man, { el, cellText, scale });
+    if (HINH && (man.kieu_ve === 'doc' || (!man.kieu_ve && upright(man)))) return HINH.columns(man, { el, cellText, scale });
     const list = el('ol', 'hdm-cot');
     const kieu = man.cot[1].kieu;
     const sizes = man.dong.map(([, value]) => (value === null ? null : BigInt(Math.abs(value))));
@@ -184,9 +185,60 @@ globalThis.HoiDapMan = (() => {
     return cards(man);
   }
 
-  function rest(man) {
-    return Number.isSafeInteger(man.con) && man.con > 0
-      ? el('p', 'hdm-con', `Còn ${man.con.toLocaleString('vi-VN')} dòng nữa không lên màn. Mở trang để xem hết.`) : null;
+  function rest(man, onMore) {
+    if (!Number.isSafeInteger(man.con) || man.con <= 0) return null;
+    const box = el('div');
+    box.append(el('p', 'hdm-con', `Nguồn còn ${man.con.toLocaleString('vi-VN')} dòng chưa tải trong kết quả này.`));
+    if (onMore) {
+      const next = el('button', 'hdt-ghost', 'Tra tiếp trong cuộc hỏi');
+      next.type = 'button';
+      next.addEventListener('click', () => {
+        onMore(man);
+      });
+      box.append(next);
+    }
+    return box;
+  }
+
+  function rowsView(man, scale) {
+    const wrap = el('div');
+    const controls = el('div', 'hdm-dieu-khien');
+    const plot = el('div');
+    const status = el('p', 'hdm-trang-thai');
+    status.setAttribute('aria-live', 'polite');
+    const step = man.loai === 'cot' ? 12 : 50;
+    let count = Math.min(step, man.dong.length);
+    let kind = man.loai;
+    let style = man.kieu_ve;
+    const more = el('button', 'hdt-ghost', 'Xem tiếp');
+    more.type = 'button';
+    const draw = () => {
+      const view = { ...man, loai: kind, kieu_ve: style, dong: man.dong.slice(0, count) };
+      plot.replaceChildren(kind === 'bang' ? table(man, count) : body(view, scale ?? peak(man)));
+      status.textContent = `Đang xem ${count}/${man.dong.length} dòng đã tải`;
+      more.hidden = count >= man.dong.length;
+    };
+    if (man.cot.length === 2 && ['chu', 'ngay'].includes(man.cot[0].kieu) && numeric(man.cot[1].kieu)) {
+      const label = el('label', '', 'Cách vẽ ');
+      const select = el('select');
+      for (const [value, text] of [['bang', 'Bảng'], ['ngang', 'Cột ngang'], ['doc', 'Cột đứng'], ['duong', 'Đường']]) {
+        const option = el('option', '', text);
+        option.value = value;
+        select.append(option);
+      }
+      select.value = kind === 'bang' ? 'bang' : style ?? (upright(man) ? 'doc' : 'ngang');
+      select.addEventListener('change', () => {
+        kind = select.value === 'bang' ? 'bang' : 'cot';
+        style = kind === 'cot' ? select.value : undefined;
+        draw();
+      });
+      label.append(select);
+      controls.append(label);
+    }
+    more.addEventListener('click', () => { count = Math.min(count + step, man.dong.length); draw(); });
+    wrap.append(controls, plot, status, more);
+    draw();
+    return wrap;
   }
 
   /** Thang chung cho khối thứ `index` của màn so sánh: hai biểu đồ cột cùng hàng thì lấy số lớn hơn của cả hai. */
@@ -198,7 +250,7 @@ globalThis.HoiDapMan = (() => {
   }
 
   /** Thân màn và dòng "còn N dòng" nếu bot cắt bớt; màn tổng hợp thì từng khối có tên riêng, xếp dọc; màn so sánh hai cột. */
-  function ve(man) {
+  function ve(man, onMore = null) {
     const box = el('div', 'hdm');
     box.dataset.loai = man.loai;
     if (man.canh === true) {
@@ -212,8 +264,9 @@ globalThis.HoiDapMan = (() => {
         part.append(el('h3', 'hdm-khoi-ten', block.tieu_de));
         box.append(part);
       }
-      part.append(body(block, man.loai === 'nhieu' ? sharedScale(man, index) : undefined));
-      const more = rest(block);
+      const scale = man.loai === 'nhieu' ? sharedScale(man, index) : undefined;
+      part.append(block.dong ? rowsView(block, scale) : body(block, scale));
+      const more = rest(block, onMore);
       if (more) part.append(more);
     }
     return box;

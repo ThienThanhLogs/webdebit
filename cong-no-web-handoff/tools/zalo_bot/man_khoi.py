@@ -16,8 +16,9 @@ from decimal import Decimal
 
 from . import tools, verify
 
-MAX_ROWS = {"bang": 50, "cot": 12}
-MAX_COLUMNS = 6
+# Keep the same data for both representations; the browser reveals it in smaller pages.
+MAX_ROWS = {"bang": 500, "cot": 500}
+MAX_COLUMNS = 8
 MAX_SOURCES = 12
 MAX_ITEMS = {"the_so": (1, 4), "chong": (2, 6), "thac": (3, 8)}
 MAX_PARTS = 2
@@ -116,11 +117,21 @@ def _rows(nguon: object, results: list[dict]) -> tuple[dict, list[dict], int]:
     if not isinstance(refs, list) or not 1 <= len(refs) <= MAX_SOURCES:
         raise ManError(f"so_nguon_sai (1-{MAX_SOURCES} chỗ)")
     first, rows, cut = None, [], 0
+    customer_rest = {}
+    price_rest = {}
     for ref in refs:
         result, node = _locate(ref, results)
         node = [node] if isinstance(node, dict) else node
         if not isinstance(node, list) or not node or not all(isinstance(row, dict) for row in node):
             raise ManError(f"nguon_khong_phai_danh_sach «{ref}»")
+        if node is result.get("khach") and isinstance(result.get("so_khach_con_lai"), int):
+            query = (result.get("loc"), result.get("xep"), result.get("mat_hang"), result.get("phien_du_lieu"))
+            remaining = max(0, result["so_khach_con_lai"])
+            customer_rest[query] = min(customer_rest.get(query, remaining), remaining)
+        if node is result.get("bang_gia_chi_tiet") and isinstance(result.get("so_dong_gia_con_lai"), int):
+            customer = (result.get("khach_id"), result.get("phien_du_lieu"))
+            remaining = max(0, result["so_dong_gia_con_lai"])
+            price_rest[customer] = min(price_rest.get(customer, remaining), remaining)
         for row in node:
             if set(row) == {"con_lai"}:
                 cut += row["con_lai"] if isinstance(row["con_lai"], int) and row["con_lai"] > 0 else 0
@@ -129,7 +140,7 @@ def _rows(nguon: object, results: list[dict]) -> tuple[dict, list[dict], int]:
         first = result if first is None else first
     if not rows:
         raise ManError(f"nguon_khong_phai_danh_sach «{refs[0]}»")
-    return first, rows, cut
+    return first, rows, cut + sum(customer_rest.values()) + sum(price_rest.values())
 
 
 def _field(field: object) -> tuple[str, str]:
@@ -208,7 +219,7 @@ def table(args: dict, results: list[dict], loai: str) -> dict:
     rows = _sort(args.get("xep"), _filter(args.get("loc"), rows))
     columns = args.get("cot")
     if not isinstance(columns, list) or not 1 <= len(columns) <= MAX_COLUMNS or (loai == "cot" and len(columns) != 2):
-        raise ManError("so_cot_sai (bang 1-6 cột, cot đúng 2 cột)")
+        raise ManError("so_cot_sai (bang 1-8 cột, cot đúng 2 cột)")
     heads, fields = [], []
     for column in columns:
         field, kieu = _field(column.get("truong") if isinstance(column, dict) else None)
@@ -220,7 +231,12 @@ def table(args: dict, results: list[dict], loai: str) -> dict:
         raise ManError("cot_sai_kieu (cột 1 là tên hay ngày, cột 2 là tiền hay số đếm)")
     shown = rows[:MAX_ROWS[loai]]
     body = [[_cell(head["kieu"], _pick(row, field)[1]) for head, field in zip(heads, fields, strict=True)] for row in shown]
-    return _block(loai, args, result, {"cot": heads, "dong": body, "con": len(rows) - len(shown) + cut})
+    screen = _block(loai, args, result, {"cot": heads, "dong": body, "con": len(rows) - len(shown) + cut})
+    if "kieu_ve" in args:
+        if loai != "cot" or args["kieu_ve"] not in ("ngang", "doc", "duong"):
+            raise ManError("kieu_ve_sai (chỉ cot: ngang, doc, duong)")
+        screen["kieu_ve"] = args["kieu_ve"]
+    return screen
 
 
 def _value(item: object, results: list[dict], key: str = "cho") -> tuple[dict, dict, dict]:

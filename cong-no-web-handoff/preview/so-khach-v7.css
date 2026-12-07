@@ -148,6 +148,7 @@ body{margin:0;background:#eef3f8;color:#162d48;font:14px/1.35 "Segoe UI",system-
 .debit-panel.dn4 header .debit-close{width:40px;min-height:40px;padding:0;border:0;background:transparent;color:#3e5871;display:flex;align-items:center;justify-content:center}
 .dn4-side{width:380px;flex:none;display:flex;flex-direction:column;min-height:0;border-right:1px solid #c9d6e3;background:#f7f9fb}
 .dn4-form,.dn4-done{flex:1;min-height:0;overflow:auto;padding:4px 16px 12px}.dn4-form[hidden],.dn4-done[hidden],.dn4-actions[hidden]{display:none}
+.dn4-form select[name="origin"]{min-height:40px}
 .dn4-pick{margin-top:12px}.dn4-pick>label{display:block;margin-bottom:4px;font-weight:700;color:#173d65}
 .dn4-combo{position:relative}.dn4-combo>svg{position:absolute;right:11px;top:50%;margin-top:-8px;pointer-events:none}
 .dn4-combo input{width:100%;box-sizing:border-box;min-height:40px;padding:0 34px 0 10px;border:1px solid #9eb4ca;border-radius:6px;background:#fff;color:#1a1a19;font:inherit;font-weight:600}

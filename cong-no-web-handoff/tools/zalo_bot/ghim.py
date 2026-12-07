@@ -300,15 +300,59 @@ def replay(api, user: config.User, docs_root: Path | None, recipe: Recipe, now: 
     ctx = tools.Context(api, asker, now=now, link_base="", docs_root=docs_root)
     results: list[dict | None] = []
     names: list[str] = []
+    fresh_pages: dict[str, list[dict]] = {}
+    page_tokens: dict[tuple[str, str | None], dict] = {}
     for name, args in recipe.calls:
         names.append(name)
         if progress is not None:
             progress(name)
         found = [item for item in results if item is not None]
-        result, error = model.run_tool(ctx, name, args, found, 1)
+        result, error = _replay_tool(ctx, name, args, found, fresh_pages, page_tokens)
         results.append(None if error else result)
     screen, _reply = man.build(recipe.screen_args, results)
     return screen, names, results
+
+
+def _replay_tool(ctx: tools.Context, name: str, args: dict, found: list[dict],
+                 fresh: dict[str, list[dict]], tokens: dict[tuple[str, str | None], dict]) -> tuple[dict, bool]:
+    """Refresh paged recipes without reusing old tokens or inserting hidden seeds into tN results."""
+    if name not in ("danh_sach_khach", "bang_gia"):
+        return model.run_tool(ctx, name, args, found, 1)
+    offset, old_token = args.get("bo_qua", 0), args.get("phien_du_lieu")
+    if (isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset < 10**6
+            or (old_token is not None and (not isinstance(old_token, str) or len(old_token) != 32))):
+        return model.run_tool(ctx, name, args, found, 1)
+    query = ({"loc": args.get("loc") or "tat_ca", "xep": args.get("xep") or "no", "mat_hang": args.get("mat_hang")}
+             if name == "danh_sach_khach" else {"khach_id": args.get("khach_id")})
+    key = name + json.dumps(query, ensure_ascii=False, sort_keys=True)
+    state = tokens.get((key, old_token))
+    seeds = fresh.get(key, [])
+    if state is None and offset and seeds:
+        matching = [seed for seed in seeds if seed["requested_next"] == offset]
+        if matching:
+            state = matching[-1]
+        elif len(seeds) == 1:
+            state = seeds[0]
+        else:
+            # The old token does not identify which page-zero call created it. Keep its explicit offset.
+            state = {"token": seeds[-1]["token"], "next": offset}
+    call = {field: value for field, value in args.items() if field != "phien_du_lieu"}
+    if offset:
+        if state is None:
+            seed, error = model.run_tool(ctx, name, {**call, "bo_qua": 0}, found, 1)
+            if error:
+                return seed, error
+            state = {"token": seed["phien_du_lieu"], "next": offset}
+        call.update(phien_du_lieu=state["token"], bo_qua=state["next"])
+    result, error = model.run_tool(ctx, name, call, found, 1)
+    if not error:
+        total = result["so_khach_khop" if name == "danh_sach_khach" else "so_dong_gia"]
+        state = {"token": result["phien_du_lieu"], "next": result["tiep_tu"] if result["tiep_tu"] is not None else total}
+        if offset:
+            tokens[(key, old_token)] = state
+        else:
+            fresh.setdefault(key, []).append({**state, "requested_next": args.get("toi_da", 40 if name == "bang_gia" else 20)})
+    return result, error
 
 
 def _line(payload: dict) -> bytes:

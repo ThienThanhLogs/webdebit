@@ -188,6 +188,10 @@ class HermesAnswerer:
             out.text, out.outcome = model.OVER_BUDGET, "over_budget"
             return out
         previous = previous if screens else None
+        changed = model.presentation_answer(question, previous, started)
+        if changed is not None:
+            changed.engine = "hermes"
+            return changed
         seed = list(previous.results) if previous is not None else []
         recipe = list(previous.recipe) if previous is not None else []
         out.reused = len(seed)

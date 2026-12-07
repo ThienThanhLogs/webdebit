@@ -108,6 +108,18 @@ class Answer:
     prefetched: int = 0          # số kết quả bot tra sẵn trước khi gọi model (`tra_truoc`), nối sau kết quả dùng lại
 
 
+def presentation_answer(question: str, previous: man_truoc.Previous | None, now: float) -> Answer | None:
+    previous = man_truoc.usable(previous, now)
+    changed = man_truoc.presentation(question, previous)
+    if changed is None:
+        return None
+    built, text = changed
+    if built is None:
+        return Answer(text, "not_sure", body=text)
+    return Answer(text, "answered", body=text, man=built["screen"], screen_args=built["args"],
+                  results=list(previous.results), reused=len(previous.results), recipe=list(previous.recipe))
+
+
 def make_client():  # pragma: no cover - cần SDK và khóa thật, chỉ chạy trên hao
     import anthropic  # nạp muộn: CI không cài SDK
 
@@ -260,6 +272,9 @@ class Answerer:
         base = self.link_base if link_base is None else link_base
         ctx = tools.Context(self.api, user, now=started, link_base=base, docs_root=self.docs_root)
         previous = previous if screens else None
+        changed = presentation_answer(question, previous, started)
+        if changed is not None:
+            return changed
         results: list[dict] = list(previous.results) if previous is not None else []
         out = Answer("", "error", results=results, reused=len(results), recipe=list(previous.recipe) if previous is not None else [])
         ready = tra_truoc.run(ctx, question, out.recipe) if self.budget.allows(started) else []
