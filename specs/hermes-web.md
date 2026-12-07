@@ -82,7 +82,7 @@ Mỗi kỹ năng là `scripts/hermes-web/skills/<tên>/SKILL.md`: phần đầu 
 - Chỉ đọc: công cụ chạy trong bộ não (uid `v7zalobot`, peer chỉ đọc của API). Container không có đường nào tới sổ ngoài socket công cụ, và công cụ chỉ chạy với mã phiên đang mở.
 - Danh tính và vai trò của người hỏi do bộ não đặt vào phiên; Hermes không khai được login.
 - Mọi số trong câu trả lời qua bộ kiểm số; dòng Sổ, Nguồn, Mở do bộ não thêm.
-- Tiền Hermes tiêu tính vào hạn mức 3 USD/ngày chung, kiểm trước mỗi câu.
+- Tiền Hermes tiêu tính vào hạn mức ngày chung (10 USD từ 7/12/2026, `ZALO-BOT-01` Q4), kiểm trước mỗi câu.
 - Nhật ký bộ não ghi `"bo": "hermes"` cho câu do Hermes trả lời; bộ đếm `web_hermes`, `web_hermes_down`.
 - Không có `hermes_web` hay thiếu URL/khóa: bộ não chạy y như trước.
 

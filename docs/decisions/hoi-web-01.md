@@ -33,4 +33,4 @@ Mục 7: Claude đưa danh sách việc thêm cho bot, người dùng trả lờ
 
 Mục 6: người dùng nói "mở cho mọi người trên web" (chat, 4/12/2026). ĐÃ TRIỂN KHAI trên `hao` 4/12/2026 ([nhật ký](../deploys/2026-12-04-hoi-dap-web.md#mở-cho-mọi-người-trên-web)).
 
-CÒN MỞ: hạn mức riêng từng người nếu một người dùng hết phần chung trong ngày; hạn mức 3 USD/ngày đang chặn cứng trong mã, nâng cần quyết định mới.
+CÒN MỞ: hạn mức riêng từng người nếu một người dùng hết phần chung trong ngày; hạn mức chung nâng lên 10 USD/ngày 7/12/2026 ([`ZALO-BOT-01`](zalo-bot-01.md) Q4), vẫn chặn cứng trong mã, nâng nữa cần quyết định mới.
