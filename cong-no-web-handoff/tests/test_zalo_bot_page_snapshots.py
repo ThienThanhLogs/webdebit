@@ -12,7 +12,7 @@ import test_zalo_bot_tools as base  # noqa: E402
 from test_zalo_bot_danh_sach_khach import DEBT, ROWS  # noqa: E402
 from test_zalo_bot_price_rows import period, rate  # noqa: E402
 from test_zalo_bot_tools import DATA  # noqa: E402
-from zalo_bot import man, phan_trang, tools  # noqa: E402
+from zalo_bot import man, man_truoc, phan_trang, tools  # noqa: E402
 
 
 class SnapshotTests(unittest.TestCase):
@@ -56,6 +56,9 @@ class SnapshotTests(unittest.TestCase):
             first, error = tools.run(self.ctx(), "danh_sach_khach", args)
         self.assertFalse(error)
         next_args = {**args, "bo_qua": first["tiep_tu"], "phien_du_lieu": first["phien_du_lieu"]}
+        note = man_truoc.note(man_truoc.Previous((first,), None, self.ctx().now))
+        self.assertIn('"tre_thang": 3', note)
+        self.assertIn('"so_sanh": "gt"', note)
         context = self.ctx()
         with mock.patch.object(context, "get", side_effect=AssertionError("must not fetch")):
             second, error = tools.run(context, "danh_sach_khach", next_args)
