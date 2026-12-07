@@ -166,11 +166,11 @@ class ToolTests(unittest.TestCase):
 
     def test_staff_only_get_the_six_user_pages_tools(self):
         staff = {tool.name for tool in tools.for_role("user")}
-        self.assertEqual(len(staff), 14)                  # 12 công cụ theo trang + tra tài liệu + danh sách khách
+        self.assertEqual(len(staff), 16)                  # thêm cont nhiều khách và khoảng thời gian
         self.assertIn("tra_tai_lieu", staff)
         self.assertFalse(staff & {"viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web", "viec_can_lam", "viec_web",
-                                  "nguoi_dung_web", "loai_phu_phi"})
-        self.assertEqual(len(tools.for_role("admin")), 23)
+                                  "nguoi_dung_web", "loai_phu_phi", "chi_tiet_viec"})
+        self.assertEqual(len(tools.for_role("admin")), 26)
         self.assertNotIn("doi_soat", tools.BY_NAME)       # WEB-CHINH-01: thôi đối chiếu Sheet sổ nợ từ 1/12/2026
         for tool in tools.TOOLS:
             schema = tool.schema()["input_schema"]
@@ -367,7 +367,8 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(news["ngay"], [{"ngay": "2026-11-22", "so_thay_doi": 2, "tom_tat": "Hai thay đổi"}])
         self.assertEqual(set(tools.KEEP), {tool.name for tool in tools.TOOLS} - {"tim_khach", "lan_cuoi_noi_chuyen", "tra_tai_lieu", "thu_chi", "nhat_ky_web",
                                                                                      "tim_container", "viec_can_lam", "danh_sach_khach",
-                                                                                     "viec_web", "nguoi_dung_web", "loai_phu_phi"})
+                                                                                 "viec_web", "nguoi_dung_web", "loai_phu_phi",
+                                                                                 "chi_tiet_viec", "container_trung", "khoang_thoi_gian"})
 
     def test_viec_web_lists_open_work_first_and_recent_done_without_tech_or_history(self):
         """THEO-DOI-01: việc chờ sếp quyết trước, rồi đang làm; việc đã lên mới trước; không chi tiết kỹ thuật, lịch sử, ảnh."""

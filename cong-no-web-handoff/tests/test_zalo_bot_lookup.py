@@ -1,0 +1,158 @@
+"""Read-only lookup regressions with synthetic API data; no production/model calls."""
+
+import datetime as dt
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "web"))
+from v7_api_validate import ApiError, validate_get  # noqa: E402
+from zalo_bot import lookup, model, tools, verify  # noqa: E402
+from zalo_bot.config import User  # noqa: E402
+
+
+class Api:
+    def __init__(self, data):
+        self.data, self.calls = data, []
+
+    def get(self, route, params, **kwargs):
+        self.calls.append((route.path, params))
+        return self.data[route.path]
+
+
+class LookupTests(unittest.TestCase):
+    def setUp(self):
+        tools.reset_cache()
+        self.data = {
+            "/api/v7/customers": {"customers": [
+                {"id": 7, "name": "Khách Mẫu Alpha", "aliases": ["Mẫu-A"]},
+                {"id": 8, "name": "Khách Mẫu Beta"}]},
+            "/api/v7/inbox": {"books": [], "failed": []},
+            "/api/v7/dashboard": {"todo": {"missing_price": [{"customer_id": 7, "count": 2}]}},
+            "/api/v7/dashboard/debt": {"customers": []},
+            "/api/v7/ledger": {"trips": [
+                {"id": 1, "month": "2025-01-01", "event_date": "2025-01-03", "container": "FAKE-A", "status": "confirmed",
+                 "unit_price_vnd": None, "is_missing_price": True, "note": "PRIVATE", "amount_vnd": None},
+                {"id": 2, "month": "2026-11-01", "event_date": "2026-11-03", "container": "FAKE-B", "status": "pending_review",
+                 "review_reason": "BASELINE_DATE_WINDOW", "unit_price_vnd": None},
+                {"id": 3, "status": "confirmed", "unit_price_vnd": None, "other_fee_vnd": "100", "container": None},
+                {"id": 4, "status": "rejected", "unit_price_vnd": None, "container": "FAKE-X"}],
+                "sheet_sync": {"items": [
+                    {"container": "FAKE-C", "sync_state": "CONFLICT", "sync_reason": "OTHER_CUSTOMER", "message": "PRIVATE"},
+                    {"container": "FAKE-D", "sync_state": "NEW", "closed": True}]}},
+        }
+        self.api = Api(self.data)
+        self.ctx = tools.Context(self.api, User("1", "fake@example.test", "admin"),
+                                 now=dt.datetime(2026, 12, 7, tzinfo=tools.VN).timestamp())
+
+    def run_tool(self, name, args):
+        result, error = tools.run(self.ctx, name, args)
+        self.assertFalse(error, result)
+        return result
+
+    def test_names_alias_separator_initials_and_fuzzy_gate(self):
+        result = self.run_tool("tim_khach", {"ten": "mau a"})
+        self.assertEqual(result["khach"][0]["khach_id"], 7)
+        self.assertEqual(result["khach"][0]["kieu_khop"], "exact")
+        for query in ("KMA", "Khach Mau Alpa"):
+            result = self.run_tool("tim_khach", {"ten": query})
+            self.assertTrue(result["can_chon"])
+            gate = model.BookGate(f"{query} còn nợ mấy tháng, trên 7 tháng?")
+            gate.seen("tim_khach", result)
+            self.assertTrue(gate.blocks("no_khach", {"khach_id": 7}))
+            self.assertTrue(gate.blocks("chi_tiet_viec", {"khach_id": 7}))
+        self.assertEqual(self.run_tool("tim_khach", {"ten": "zzzzzzzz"})["khach"], [])
+        self.assertEqual(self.run_tool("tim_khach", {"ten": "---"})["khach"], [])
+
+    def test_detail_all_months_and_reasons_without_free_text(self):
+        result = self.run_tool("chi_tiet_viec", {"khach_id": 7})
+        rows = result["chi_tiet"]
+        self.assertEqual([r["container"] for r in rows], ["FAKE-A", "FAKE-B", "FAKE-C"])
+        self.assertEqual(rows[0]["thang"], "2025-01-01")
+        self.assertEqual(rows[1]["ma_ly_do"], "BASELINE_DATE_WINDOW")
+        self.assertEqual(rows[2]["ma_ly_do"], "OTHER_CUSTOMER")
+        self.assertNotIn("PRIVATE", str(result))
+        self.assertEqual(sum(path == "/api/v7/ledger" for path, _ in self.api.calls), 1)
+        text = verify.fill("{t1.chi_tiet.1.ly_do_xu_ly}", [result])
+        self.assertIn("mốc", str(text))
+
+    def test_details_role_filter_and_pagination(self):
+        self.ctx.user = User("2", "staff@example.test", "user")
+        _result, error = tools.run(self.ctx, "chi_tiet_viec", {"khach_id": 7})
+        self.assertTrue(error)
+        self.assertEqual(self.api.calls, [])
+        self.ctx.user = User("1", "fake@example.test", "admin")
+        rows = self.run_tool("chi_tiet_viec", {"khach_id": 7, "loai": "chuyen_cho_kiem"})["chi_tiet"]
+        self.assertEqual([row["ma_chuyen"] for row in rows], [2])
+        self.data["/api/v7/ledger"]["trips"] = [dict(self.data["/api/v7/ledger"]["trips"][0], id=i) for i in range(25)]
+        self.ctx.memo.clear()
+        first = self.run_tool("chi_tiet_viec", {"khach_id": 7})
+        second = self.run_tool("chi_tiet_viec", {"khach_id": 7, "bo_qua": first["bo_qua_tiep"]})
+        self.assertEqual(len(first["chi_tiet"]) + len(second["chi_tiet"]), 26)
+
+    def test_calendar_year_leap_and_vn_boundary(self):
+        result = lookup.calendar_range(dt.date(2027, 1, 5), "hai tháng vừa rồi")
+        self.assertEqual((result["tu_ngay"], result["den_ngay"]), ("2026-11-01", "2026-12-31"))
+        self.assertEqual(lookup.shift_month(dt.date(2024, 3, 31), -1), dt.date(2024, 2, 29))
+        self.assertEqual(lookup.calendar_range(dt.date(2026, 12, 7), "trên 3 tháng")["so_sanh"], "lt")
+        self.assertEqual(lookup.calendar_range(dt.date(2026, 12, 7), "từ 3 tháng")["so_sanh"], "lte")
+        self.ctx.now = dt.datetime(2026, 12, 31, 18, tzinfo=dt.UTC).timestamp()
+        result = self.run_tool("khoang_thoi_gian", {"cau": "hai tháng vừa rồi"})
+        self.assertEqual(result["den_ngay"], "2026-12-31")
+        self.assertTrue(tools.run(self.ctx, "khoang_thoi_gian", {"cau": "0 tháng vừa rồi"})[1])
+
+    def test_long_page_does_not_skip_rows_and_unavailable_is_visible(self):
+        trip = self.data["/api/v7/ledger"]["trips"][0]
+        self.data["/api/v7/ledger"]["trips"] = [dict(trip, id=i, origin="X" * 500) for i in range(25)]
+        self.data["/api/v7/ledger"]["sheet_road"] = {"unavailable": True}
+        found, offset = [], 0
+        while True:
+            result = self.run_tool("chi_tiet_viec", {"khach_id": 7, "bo_qua": offset, "loai": "chuyen_chua_gia"})
+            self.assertEqual(result["nguon_chua_doc_duoc"], ["sheet_road"])
+            found.extend(row["ma_chuyen"] for row in result["chi_tiet"])
+            offset = result["bo_qua_tiep"]
+            if offset is None:
+                break
+        self.assertEqual(found, list(range(25)))
+
+    def test_task_kind_filters_preserve_source_identity(self):
+        ledger = self.data["/api/v7/ledger"]
+        ledger["sheet_sync"]["items"].append({"sync_state": "NEW", "container": "FAKE-NEW", "sync_reason": "NEEDS_BOOK"})
+        ledger["sheet_prices"] = {"review": [{"target_kind": "legacy", "target_id": 12, "status": "AMBIGUOUS"}]}
+        rows = lookup.task_rows(ledger, {"commodity": 1})
+        self.assertIn("chuyen_moi_tu_sheet", [r["loai"] for r in rows])
+        self.assertIn("chua_ghi_mat_hang", [r["loai"] for r in rows])
+        price = next(r for r in rows if r["loai"] == "gia_tu_sheet")
+        self.assertIsNone(price["ma_chuyen"])
+        self.assertEqual(price["ma_dong_goc"], 12)
+        self.assertIn("12", str(verify.fill("Dòng gốc {t1.ma_dong_goc}", [price])))
+
+    def test_strict_overdue_boundary_and_missing_evidence(self):
+        self.data["/api/v7/dashboard/debt"]["customers"] = [
+            {"customer_id": 7, "months": [{"month": "2026-08-01", "outstanding_vnd": "100"}]},
+            {"customer_id": 8, "months": [{"month": "2026-07-01", "outstanding_vnd": "100"}]}]
+        strict = self.run_tool("danh_sach_khach", {"tre_thang": 3, "so_sanh": "gt"})
+        inclusive = self.run_tool("danh_sach_khach", {"tre_thang": 3, "so_sanh": "gte"})
+        self.assertEqual([r["khach_id"] for r in strict["khach"]], [8])
+        self.assertEqual(inclusive["so_khach_khop"], 2)
+        self.assertEqual(strict["den_thang_no"], "2026-07")
+        del self.data["/api/v7/dashboard/debt"]["customers"][0]["months"]
+        self.assertTrue(tools.run(self.ctx, "danh_sach_khach", {"tre_thang": 3})[1])
+
+    def test_duplicate_route_validation_and_tool(self):
+        self.assertEqual(validate_get("/api/v7/containers/duplicates", "offset=20"), ("find_duplicate_containers", {"offset": 20}))
+        for query in ("offset=-1", "offset=1&offset=2", "q=x", "offset=1000000"):
+            with self.assertRaises(ApiError):
+                validate_get("/api/v7/containers/duplicates", query)
+        self.data["/api/v7/containers/duplicates"] = {"total": 21, "next_offset": 20,
+            "items": [{"container": "FAKE-A", "customers": 2, "trips": 3, "note": "PRIVATE"}]}
+        result = self.run_tool("container_trung", {})
+        self.assertEqual(result["so_container"], 21)
+        self.assertEqual(result["bo_qua_tiep"], 20)
+        self.assertNotIn("PRIVATE", str(result))
+
+
+if __name__ == "__main__":
+    unittest.main()

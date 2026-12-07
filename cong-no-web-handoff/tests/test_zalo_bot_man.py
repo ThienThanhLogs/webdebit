@@ -54,12 +54,12 @@ class BuildTests(unittest.TestCase):
         self.assertTrue(v7_hoi.clean_man(screen) == screen, "khuôn bộ não dựng phải qua bộ kiểm của API")
 
     def test_rows_are_capped_and_the_rest_is_counted(self):
-        many = {**BOARD, "khach_no_nhieu_nhat": [{"ten": f"K{i}", "outstanding_vnd": i} for i in range(60)]}
+        many = {**BOARD, "khach_no_nhieu_nhat": [{"ten": f"K{i}", "outstanding_vnd": i} for i in range(510)]}
         screen, _ = man.build(TABLE | {"cot": TABLE["cot"][:2]}, [many])
         self.assertEqual((len(screen["dong"]), screen["con"]), (man.MAX_ROWS["bang"], 10))
         bars, _ = man.build({"loai": "cot", "tieu_de": "Nợ", "nguon": "t1.khach_no_nhieu_nhat",
                              "cot": [{"truong": "ten", "nhan": "Khách"}, {"truong": "outstanding_vnd", "nhan": "Còn nợ"}]}, [many])
-        self.assertEqual((len(bars["dong"]), bars["con"]), (man.MAX_ROWS["cot"], 48))
+        self.assertEqual((len(bars["dong"]), bars["con"]), (man.MAX_ROWS["cot"], 10))
 
     def test_bar_chart_takes_month_labels_as_dates(self):
         screen, _ = man.build({"loai": "cot", "tieu_de": "Thu theo tháng", "nguon": "t1.theo_thang",
@@ -219,7 +219,7 @@ class WebTests(unittest.TestCase):
             {**screen, "dong": [["KHACH AN", True, None]]},
             {**screen, "dong": [["KHACH AN", 1]]},
             {**screen, "dong": [["x" * 201, 1, None]]},
-            {**screen, "dong": [["K", 1, None]] * 51},
+            {**screen, "dong": [["K", 1, None]] * 501},
             {**screen, "con": -1},
             {**screen, "tieu_de": ""},
             {**screen, "nguon": 5},

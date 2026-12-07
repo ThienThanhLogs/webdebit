@@ -50,8 +50,11 @@ const DebitNoteV4 = (() => {
 
   // ---- Dựng chứng từ từ sổ V7 (bản GET đang vẽ) ----
   // form: { number, issueDate, book (tên sổ), customer: { nameEn, nameZh, legal } } do người lập điền ở hộp.
-  function fromLedger(ledger, monthKey, { model, feeTypes = [], feeColumnIds = [], config, form = {} }) {
+  const originText = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
+  const originKey = value => originText(value).toLocaleLowerCase('vi');
+  function fromLedger(ledger, monthKey, { model, feeTypes = [], feeColumnIds = [], config, form = {}, origin = null }) {
     const month = row => String(row.month ?? '').slice(0, 7);
+    const selected = origin === null ? null : originKey(origin), origins = new Map();
     const names = new Map(feeTypes.map(type => [Number(type.id), type.name]));
     const codeOfType = id => model.dnFeeCode(names.get(Number(id)));
     // DEBIT-NOTE-04 (người dùng 13/11/2026): bảy cột phí của mẫu Excel (Storage, Trucking, Generator, Overstay, HC fee,
@@ -64,6 +67,9 @@ const DebitNoteV4 = (() => {
     const issues = [];
     const rows = [];
     const add = (info, lines, unitVnd, ledgerVnd, feeOnly, vatVnd = null) => {
+      const key = originKey(info.origin);
+      if (!origins.has(key)) origins.set(key, originText(info.origin) || 'Chưa có kho / phí chung');
+      if (selected !== null && selected !== key) return;
       const cells = { LUMP_SUM: feeOnly ? null : unitVnd };
       // VAT-SO-01: tháng sổ có VAT thì ô VAT là số máy chủ tính cho chuyến (Amount của sổ đã gồm VAT).
       if (form.vat === 'book' && vatVnd !== null) cells.VAT = vatVnd;
@@ -91,7 +97,7 @@ const DebitNoteV4 = (() => {
     let pendingCount = 0;
     for (const trip of ledger.trips ?? []) {
       if (month(trip) !== monthKey || trip.deleted) continue;
-      if (trip.status !== 'confirmed') { if (trip.status === 'pending_review') pendingCount++; continue; }
+      if (trip.status !== 'confirmed') { if (trip.status === 'pending_review' && (selected === null || selected === originKey(trip.origin))) pendingCount++; continue; }
       const info = { container: trip.container, carrier: trip.carrier, shipper: trip.shipper, date: trip.event_date, origin: trip.origin, destination: trip.destination };
       add(info, trip.fee_lines, trip.is_missing_price ? null : big(trip.unit_price_vnd), trip.is_missing_price ? null : big(trip.amount_vnd), trip.is_fee_only === true,
         trip.is_missing_price ? null : big(trip.vat_vnd));
@@ -110,6 +116,13 @@ const DebitNoteV4 = (() => {
 
     const codes = ['LUMP_SUM', ...named, 'OTHER'];
     const doc = assemble({ rows, codes, always: ['LUMP_SUM', ...always], config, monthKey, form });
+    doc.origins = [...origins].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+    doc.origin = selected;
+    doc.originLabel = selected === null ? null : origins.get(selected) ?? originText(origin);
+    if (selected !== null) {
+      doc.showAccount = false;
+      if (!rows.length) issues.push({ level: 'block', text: 'Kho đã chọn không có dòng nào để xuất.' });
+    }
     doc.issues.push(...issues);
     // Không còn cảnh báo nơi/cảng ngoài danh mục hay số container sai ISO 6346 (người dùng 12/11/2026: "bảng có gì thì xuất đó").
 

@@ -449,3 +449,7 @@ Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt the
 - Tra zca-js ngày 22/11/2026: [README](https://github.com/RFS-ADRENO/zca-js) (cảnh báo khóa nick; mỗi nick chỉ một listener web, mở Zalo Web thì listener dừng), `src/zalo.ts` (`login` bằng `cookie`, `imei`, `userAgent`; `loginQR` có `qrPath`), `src/update.ts` (`checkUpdate` gọi npm registry), npm (bản 2.3.0 ngày 14/11/2026, Node 18 trở lên, 8 phụ thuộc). [zalo-agent-cli](https://github.com/PhucMPham/zalo-agent-cli) bọc zca-js; README và DISCLAIMER của nó cảnh báo khóa nick.
 - Dò mã ngày 22/11/2026 (chỉ đọc): bảng đọc `GET_ROUTES` (`web/v7_api_validate.py`), định danh (`web/v7_identity.py`), quyền theo trang (`web/v7_role.py`), luật đối soát cũ (`tools/v7_watchdog.py`), đường gọi Anthropic có sẵn (`web/v7_ai_explain.py`), cách nối `web/v7_telegram.py`.
 - Đo P0: chưa có.
+
+## Tra cứu đúng và đủ (7/12/2026)
+
+Bốn nhóm yêu cầu và kiểm chấp nhận ở [spec tra cứu](bot-tra-cuu-du-viec.md). Công cụ thêm: `chi_tiet_viec` (quản lý), `container_trung` và `khoang_thoi_gian`; tìm khách thêm gợi ý gần đúng có bước chọn; danh sách nợ thêm so sánh tuổi nợ chính xác. Đang phát triển, chưa triển khai.

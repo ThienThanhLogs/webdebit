@@ -22,6 +22,10 @@ const TABLE = { loai: 'bang', tieu_de: 'Khách nợ nhiều nhất', nguon: NGUO
   dong: [['KHACH AN', 186400000, 42000000], ['KHACH BAY', 98500000, null], ['KHACH CAU', 61250000, 12000000]], con: 0 };
 
 const ANSWERS = [
+  [/xem tiếp/i, { tra_loi: 'Danh sách khách thử. Bấm Xem tiếp để xem các dòng tiếp theo ngay trong màn.',
+    man: { loai: 'cot', tieu_de: 'Khách thử theo kỳ', nguon: NGUON, mo: null,
+      cot: [{ nhan: 'Khách', kieu: 'chu' }, { nhan: 'Còn nợ', kieu: 'tien' }],
+      dong: Array.from({ length: 27 }, (_, i) => [`KHACH THU ${i + 1}`, i === 4 ? null : (i - 2) * 100000]), con: 0 } }],
   [/so sánh/i, {
     tra_loi: 'KHACH AN còn nợ **186.400.000 đ**, gần gấp đôi KHACH BAY; nợ cuối tháng của KHACH AN tăng dần từ tháng 7, KHACH BAY gần như đứng yên.',
     buoc: ['tim_khach', 'tim_khach', 'no_theo_thang', 'no_theo_thang', 'dung_man'],

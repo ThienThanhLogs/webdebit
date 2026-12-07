@@ -90,10 +90,10 @@ class FilterSortTests(unittest.TestCase):
         self.assertEqual(names(biggest), ["C", "B", "A"])   # theo số, không theo chữ ("9,5" sau "36,1")
 
     def test_filter_then_sort_then_cut_to_the_screen_limit(self):
-        many = {**BOARD, "khach_no_nhieu_nhat": [{"ten": f"K{i}", "outstanding_vnd": i, "overdue_vnd": i % 2} for i in range(120)]}
+        many = {**BOARD, "khach_no_nhieu_nhat": [{"ten": f"K{i}", "outstanding_vnd": i, "overdue_vnd": i % 2} for i in range(1020)]}
         screen, _ = man.build({**TWO, "loc": {"truong": "overdue_vnd", "phep": "duong"},
                                "xep": {"truong": "outstanding_vnd", "chieu": "giam"}}, [many])
-        self.assertEqual((len(screen["dong"]), screen["con"], screen["dong"][0]), (man.MAX_ROWS["bang"], 10, ["K119", 119]))
+        self.assertEqual((len(screen["dong"]), screen["con"], screen["dong"][0]), (man.MAX_ROWS["bang"], 10, ["K1019", 1019]))
 
 
 class CarryTests(unittest.TestCase):
