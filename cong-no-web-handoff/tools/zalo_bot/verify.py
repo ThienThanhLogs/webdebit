@@ -84,7 +84,7 @@ DATE_FIELDS = frozenset({"thang", "ngay", "tu_ngay", "den_ngay", "den_thang_no",
                          "as_of", "month", "date", "day", "at", "checked_at", "finished_at", "started_at"})
 # Số đếm API đặt tên tiếng Anh (`tong_quan` hôm nay: chuyến, phiếu, phiếu hủy; `bang_thu` tháng: số khách trả). 7/12/2026: bản nháp
 # trỏ `tong_thang.customers`, `hom_nay.trips` bị trả lại "không trích được", Hermes phải viết lại lần hai.
-COUNT_FIELDS = frozenset({"nam", "tong", "khach_id", "customer_id", "ma_chuyen", "count", "total", "ready_count", "reapply_count",
+COUNT_FIELDS = frozenset({"nam", "tong", "khach_id", "customer_id", "ma_chuyen", "ma_dong_goc", "count", "total", "ready_count", "reapply_count",
                           "customers", "trips", "receipts", "voids"})
 
 

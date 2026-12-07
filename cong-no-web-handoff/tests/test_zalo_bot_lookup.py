@@ -127,6 +127,7 @@ class LookupTests(unittest.TestCase):
         price = next(r for r in rows if r["loai"] == "gia_tu_sheet")
         self.assertIsNone(price["ma_chuyen"])
         self.assertEqual(price["ma_dong_goc"], 12)
+        self.assertIn("12", str(verify.fill("Dòng gốc {t1.ma_dong_goc}", [price])))
 
     def test_strict_overdue_boundary_and_missing_evidence(self):
         self.data["/api/v7/dashboard/debt"]["customers"] = [
