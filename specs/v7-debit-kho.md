@@ -1,5 +1,8 @@
 # Debit theo kho / nơi đóng hàng
 
+Đã triển khai trên hao ngày 7/12/2026 qua PR #893;
+[kiểm chứng và giới hạn](../docs/deploys/2026-12-07-tra-cuu-bang-bieu-debit-kho.md).
+
 ## Kết quả và phạm vi
 
 Người lập debit cần chọn nơi đóng hàng ngay trong hộp Debit note của một khách, một tháng,
