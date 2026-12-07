@@ -88,6 +88,20 @@ DATA = {
     "/api/v7/receivables/matrix?year=2026": {"as_of": "2026-11-22", "year": 2026, "customers": [
         {"customer_id": 7, "name": "KHACH A - SR", "months": {str(m): ("0" if m < 8 or m == 12 else str(m * 10000000)) for m in range(1, 13)},
          "total_year_vnd": "380000000", "total_all_vnd": "350000000", "oldest_open_month": "2026-08-01"}]},
+    # Hứa trả, báo chuyển (contact_mark qua _mark_json): status do sổ chấm; ghi chú, trích tin nhắn là chữ tự do.
+    "/api/v7/marks?customer=7": {"marks": [
+        {"id": 3, "customer_id": 7, "kind": "promise", "amount_vnd": "50000000", "on_date": "2026-11-15", "status": "missed",
+         "paid_vnd": "20000000", "note": "hẹn qua điện thoại", "message_excerpt": "để tuần sau", "created_on": "2026-11-10"},
+        {"id": 2, "customer_id": 7, "kind": "promise", "amount_vnd": "30000000", "on_date": "2026-10-20", "status": "kept",
+         "paid_vnd": "30000000", "created_on": "2026-10-15"},
+        {"id": 1, "customer_id": 7, "kind": "paid_claim", "amount_vnd": "10000000", "on_date": "2026-10-01", "status": "received",
+         "receipt_pid": "P-1"}]},
+    "/api/v7/marks?customer=8": {"marks": [
+        {"id": 5, "customer_id": 8, "kind": "promise", "amount_vnd": "3300000", "on_date": "2026-11-20", "status": "missed",
+         "paid_vnd": "0", "created_on": "2026-11-18"},
+        {"id": 4, "customer_id": 8, "kind": "promise", "amount_vnd": "1000000", "on_date": "2026-11-12", "status": "cancelled",
+         "paid_vnd": "0", "cancelled_at": "2026-11-11T08:00:00+07:00"}]},
+    "/api/v7/marks?customer=9": {"marks": []},
     "/api/v7/doixe?thang=2026-11-01": {"nguoi": [{"id": 3, "ten": "Tài xế Tư", "vai": "tai_xe", "so_du_vnd": "5000"}],
                                        "xe": [{"id": 5, "bien_so": "99C-11111", "nhom": "dau_keo", "chang": 2, "chua_phi": 0},
                                               {"id": 4, "bien_so": "99C-00000", "nhom": "dau_keo", "chang": 6, "chua_phi": 1}]},
@@ -199,6 +213,38 @@ class ToolTests(unittest.TestCase):
         result, error = self.run_tool("no_theo_thang", {"khach_id": 9})
         self.assertFalse(error)
         self.assertIsNone(result["no_tung_thang"])
+
+    def test_missed_promises_carry_the_customer_name_so_one_table_joins_several_customers(self):
+        """Câu "khách nào hứa trả mà quá hẹn" (hỏi thử trên hao 7/12/2026): bot gọi `hua_tra` cho từng khách tới trần 8 lần tra.
+        `hua_lo_hen` chỉ giữ lời hứa sổ chấm `missed`, mỗi dòng có tên khách; vài lần tra ghép thành một bảng."""
+        first, error = self.run_tool("hua_tra", {"khach_id": 7})
+        self.assertFalse(error)
+        self.assertEqual(first["hua_lo_hen"], [{"ten": "Khách A", "on_date": "2026-11-15", "amount_vnd": "50000000", "paid_vnd": "20000000"}])
+        self.assertNotIn("note", first["hua_va_bao_chuyen"][0])
+        self.assertNotIn("message_excerpt", first["hua_va_bao_chuyen"][0])
+        second, _ = self.run_tool("hua_tra", {"khach_id": 8})
+        self.assertEqual([row["amount_vnd"] for row in second["hua_lo_hen"]], ["3300000"])     # lời hứa đã hủy không vào
+        none, _ = self.run_tool("hua_tra", {"khach_id": 9})
+        self.assertEqual(none["hua_lo_hen"], [])
+        screen, _ = man.build({"loai": "bang", "tieu_de": "Hứa trả đã lỡ hẹn", "nguon": ["t1.hua_lo_hen", "t2.hua_lo_hen"],
+                               "cot": [{"truong": "ten", "nhan": "Khách"}, {"truong": "on_date", "nhan": "Hẹn trả"},
+                                       {"truong": "amount_vnd", "nhan": "Hứa trả"}, {"truong": "paid_vnd", "nhan": "Đã về trong hạn"}]},
+                              [first, second])
+        self.assertEqual([cell["kieu"] for cell in screen["cot"]], ["chu", "ngay", "tien", "tien"])
+        self.assertEqual(screen["dong"][0], ["Khách A", "15/11/2026", 50000000, 20000000])
+        self.assertEqual(screen["dong"][1], ["KHACH A2", "20/11/2026", 3300000, 0])
+
+    def test_price_rate_rows_go_on_screen_with_their_place_names(self):
+        """Màn bảng giá (hỏi thử trên hao 7/12/2026): `dung_man` báo «location» không lên màn được. Nơi của dòng giá là chữ
+        nghiệp vụ như `origin`, nên lên màn và trích được."""
+        self.assertEqual(verify.field_kind("location"), "name")
+        result = {"trang": "Sổ khách: Bảng giá", "bang_gia": [{"valid_from": "2026-10-01", "rates": [
+            {"location": "Kho riêng", "destination": "Cửa khẩu", "tier": "a", "unit_price_vnd": "4500000"},
+            {"location": "Kho hai", "destination": "Cảng", "tier": "b", "unit_price_vnd": "5200000"}]}]}
+        screen, _ = man.build({"loai": "bang", "tieu_de": "Bảng giá", "nguon": "t1.bang_gia.0.rates",
+                               "cot": [{"truong": "location", "nhan": "Nơi lấy"}, {"truong": "destination", "nhan": "Nơi đến"},
+                                       {"truong": "unit_price_vnd", "nhan": "Đơn giá"}]}, [result])
+        self.assertEqual(screen["dong"], [["Kho riêng", "Cửa khẩu", 4500000], ["Kho hai", "Cảng", 5200000]])
 
     def test_customer_not_owing_reads_ledger_total(self):
         result, _ = self.run_tool("no_khach", {"khach_id": 9})

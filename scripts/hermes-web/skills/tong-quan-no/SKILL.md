@@ -11,7 +11,9 @@ Một lần `tong_quan` đủ cho mọi câu về cả sổ.
 - `theo_han`: 5 dòng (chưa tới hạn, đến hạn tháng này, trễ 1–2, 3–6, trên 6 tháng), trỏ `{t1.theo_han.4.receivable_vnd}`.
 - `khach_no_nhieu_nhat`: tối đa 10 khách, đã xếp, có `name`, `outstanding_vnd`, `oldest_open_month`; không có quá hạn từng khách
   (cần thì `no_khach`). Hỏi hơn 10: đưa 10 và mời xem Tổng quan.
-- `theo_mat_hang`: chỉ sầu riêng tách cảng/bộ; mặt hàng nhỏ gộp "Khác"; null là chưa có số.
+- `theo_mat_hang`: chỉ sầu riêng tách cảng/bộ; mặt hàng nhỏ gộp "Khác"; null là chưa có số. Màn nợ theo mặt hàng: `cot`
+  `nguon` `t1.theo_mat_hang`, cột `mat_hang` (Mặt hàng) và `con_phai_thu_vnd` (Còn phải thu); hỏi thêm quá hạn, số khách thì
+  `nhieu` gồm `cot` đó và `bang` cột `mat_hang`, `qua_han_vnd` (Quá hạn), `so_khach` (Số khách).
 - `hom_nay`: chuyến, phiếu thu, tiền thu, phiếu hủy hôm nay. `viec_cho`: sổ thiếu giá, chờ kiểm, chưa có số dư đầu, khách dư.
 - "Thu tháng này" dùng kỹ năng `thu-tien`, không lấy `thu_thang_nay_theo_thang_sheet_vnd` trừ khi hỏi số trên Tổng quan.
 
