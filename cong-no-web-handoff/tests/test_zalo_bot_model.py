@@ -273,10 +273,10 @@ class ConfigTests(unittest.TestCase):
                                "WEBDEBIT_ZALO_BOT_LINK_BASE": "https://web.example:8443"})
         self.assertEqual((cfg.model, cfg.effort, cfg.cap_usd, cfg.link_base), ("claude-haiku-5-5", "medium", 2, "https://web.example:8443"))
         self.assertIsNone(config.from_env({}).model)
-        self.assertEqual(config.from_env({}).cap_usd, 3)                       # Q4: mặc định và tối đa 3 USD/ngày lúc thử
-        self.assertEqual(config.from_env({"WEBDEBIT_ZALO_BOT_CAP_USD": "3"}).cap_usd, config.CAP_MAX)
+        self.assertEqual(config.from_env({}).cap_usd, 10)                      # Q4: mặc định và tối đa 10 USD/ngày (chốt 7/12/2026)
+        self.assertEqual(config.from_env({"WEBDEBIT_ZALO_BOT_CAP_USD": "10"}).cap_usd, config.CAP_MAX)
         for env in ({"WEBDEBIT_ZALO_BOT_MODEL": "gpt-x"}, {"WEBDEBIT_ZALO_BOT_EFFORT": "turbo"}, {"WEBDEBIT_ZALO_BOT_CAP_USD": "0"},
-                    {"WEBDEBIT_ZALO_BOT_CAP_USD": "4"}, {"WEBDEBIT_ZALO_BOT_CAP_USD": "100"},
+                    {"WEBDEBIT_ZALO_BOT_CAP_USD": "11"}, {"WEBDEBIT_ZALO_BOT_CAP_USD": "100"},
                     {"WEBDEBIT_ZALO_BOT_LINK_BASE": "http://web.example"}, {"WEBDEBIT_ZALO_BOT_EFFORT": "xhigh"},
                     {"WEBDEBIT_ZALO_BOT_EFFORT": "max"}):
             with self.subTest(env=env), self.assertRaises(config.ConfigError):

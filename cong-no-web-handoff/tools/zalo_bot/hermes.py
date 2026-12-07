@@ -7,7 +7,7 @@ gọi công cụ; các cổng vẫn ở đây:
 - lời dặn là của bot (`model.SYSTEM`) cộng phần Hermes, không đổi giữa các câu để Hermes nhớ đệm; mã phiên nằm ở lượt người dùng;
 - bản nháp qua bộ kiểm số của bot (`model.check_draft`), sai thì trả lại Hermes một lần trong cùng phiên Hermes (header
   `X-Hermes-Session-Id`, Hermes nạp lại kết quả công cụ đã có), dòng Sổ/Nguồn/Mở do bộ não thêm (`model.footer`);
-- tiền tính vào cùng `Budget` của bot (3 USD/ngày chung): đọc token cộng dồn của phiên Hermes sau mỗi lượt, cộng phần tăng, nhớ
+- tiền tính vào cùng `Budget` của bot (10 USD/ngày chung): đọc token cộng dồn của phiên Hermes sau mỗi lượt, cộng phần tăng, nhớ
   đệm tính theo giá 1 giờ (cao hơn) cho chắc;
 - Hermes không nối được thì câu đó do bộ trả lời cũ trả lời (`fallback`).
 - Gọi theo luồng (`"stream": true`, `hermes_luong`): kênh web thấy phần nghĩ trong lúc Hermes tra (HOI-MAN-01 mục 6).

@@ -35,7 +35,7 @@ RELEASE_ENV = "WEBDEBIT_ZALO_BOT_RELEASE"
 MODEL_ENV = "WEBDEBIT_ZALO_BOT_MODEL"            # trống: chưa gọi model, trả câu cố định (PR-1)
 EFFORT_ENV = "WEBDEBIT_ZALO_BOT_EFFORT"
 CAP_ENV = "WEBDEBIT_ZALO_BOT_CAP_USD"            # trần chi phí ngày (Q4), USD
-CAP_MAX = 3                                      # Q4 chốt 24/11/2026: tối đa 3 USD/ngày lúc thử; nâng cần quyết định mới
+CAP_MAX = 10                                     # Q4: 3 USD/ngày (24/11/2026), nâng 10 USD/ngày (người dùng chốt 7/12/2026); nâng nữa cần quyết định mới
 LINK_ENV = "WEBDEBIT_ZALO_BOT_LINK_BASE"         # gốc link trang web (địa chỉ Tailscale Serve), không ghi vào repo
 API_ENV = "WEBDEBIT_ZALO_BOT_API"
 HERMES_URL_ENV = "WEBDEBIT_ZALO_BOT_HERMES_URL"      # HERMES-WEB-01: API của container hermes-web (http://<IP>:<cổng>)
@@ -78,7 +78,7 @@ class Config:
     release_link: Path
     model: str | None = None
     effort: str = "medium"
-    cap_usd: int = 3
+    cap_usd: int = 10
     link_base: str = ""
     api_base: str = "http://127.0.0.1:8780"
     docs_root: Path | None = None
@@ -109,7 +109,7 @@ def from_env(env: dict[str, str] | None = None) -> Config:
     effort = env.get(EFFORT_ENV) or "medium"
     if effort not in EFFORTS:
         raise ConfigError("effort_unknown")
-    cap = env.get(CAP_ENV) or "3"
+    cap = env.get(CAP_ENV) or str(CAP_MAX)
     if not cap.isdigit() or not 1 <= int(cap) <= CAP_MAX:
         raise ConfigError("cap_usd")
     link = env.get(LINK_ENV) or ""
