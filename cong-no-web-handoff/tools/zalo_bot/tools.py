@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import mat_hang, so_con_viec
+from . import lookup, mat_hang, so_con_viec
 from .config import User
 from .webapi import ApiError, Route, WebApi
 
@@ -95,6 +95,7 @@ ROUTES = {
     "report_missing": Route("/api/v7/report/month/missing", {"month": MONTH}),
     "conversations": Route("/api/v7/zalo/conversations", {"q": re.compile(r"[^\x00-\x1f&#]{1,100}")}),
     "containers": Route("/api/v7/containers/find", {"q": re.compile(r"[A-Z0-9.-]{4,20}")}),
+    "duplicate_containers": Route("/api/v7/containers/duplicates", {"offset": re.compile(r"\d{1,6}")}),
     "inbox": Route("/api/v7/inbox"),
     "activity": Route("/api/v7/activity", {"day": DAY}, admin=True),
     "machine": Route("/api/v7/machine/now", admin=True),
@@ -313,16 +314,20 @@ def tim_khach(ctx: Context, args: dict) -> dict:
     query = args.get("ten")
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 100:
         raise ToolError("ten_sai")
-    needle = fold(query)
     found = []
     for row in _names(ctx).values():
         names = [row.get("name"), row.get("display_name"), *(row.get("aliases") or [])]
-        if any(isinstance(name, str) and needle in fold(name) for name in names):
+        score, match = lookup.name_match(query, names)
+        if score:
             found.append({"khach_id": row["id"], "ten": row.get("display_name") or row.get("name"), "mat_hang": row.get("commodity"),
-                          "van_chuyen": row.get("transport_mode"), "trang_thai": row.get("status")})
-    found.sort(key=lambda item: (fold(item["ten"] or "") != needle, item["khach_id"]))
+                          "van_chuyen": row.get("transport_mode"), "trang_thai": row.get("status"), "kieu_khop": match, "score": score})
+    if any(item["kieu_khop"] != "fuzzy" for item in found):
+        found = [item for item in found if item["kieu_khop"] != "fuzzy"]
+    found.sort(key=lambda item: (-item["score"], item["khach_id"]))
+    uncertain = len(found) > 1 or bool(found and found[0]["kieu_khop"] in ("fuzzy", "initials"))
     return {**ctx.stamp("Tìm khách", None), "so_ket_qua": len(found), "khach": found[:10],
-            **({"goi_y": "nhiều sổ khớp: hỏi lại người dùng muốn sổ nào"} if len(found) > 1 else {})}
+            "can_chon": uncertain, "so_khong_hien": max(0, len(found) - 10),
+            **({"goi_y": "Tên chưa chắc: đưa lựa chọn và hỏi người dùng muốn sổ nào"} if uncertain else {})}
 
 
 def tong_quan(ctx: Context, args: dict) -> dict:
@@ -370,13 +375,28 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
     debt = ctx.get("debt")
     rows = [row for row in debt.get("customers", []) if isinstance(row, dict) and isinstance(row.get("customer_id"), int)]
     rows = [row for row in rows if LIST_FILTERS[loc](row) and (goods is None or fold(goods) in fold(str(row.get("commodity") or "")))]
+    time_filter = {}
+    if "tre_thang" in args:
+        months = args["tre_thang"]
+        comparison = args.get("so_sanh", "gt")
+        if isinstance(months, bool) or not isinstance(months, int) or not 0 <= months <= 120 or comparison not in ("gt", "gte"):
+            raise ToolError("tre_thang_sai")
+        today = _vn_today(ctx)
+        # Same month-age rule as get_dashboard_debt; do not approximate the 3-6 month bucket.
+        cutoff = lookup.shift_month(today.replace(day=1), -(months + 1 + (comparison == "gt")))
+        if any(not isinstance(row.get("months"), list) for row in rows):
+            raise ToolError("thieu_chi_tiet_thang_no")
+        rows = [row for row in rows if any(_vnd(m.get("outstanding_vnd")) > 0 and m.get("month", "9999") <= cutoff.isoformat()
+                                         for m in row["months"])]
+        time_filter = {"den_thang_no": cutoff.strftime("%Y-%m"), "ngay_chot": today.isoformat(), "so_thang": months,
+                       "so_sanh": comparison, "cach_hieu": "Trễ theo tháng như Tổng quan: tháng nợ cộng một tháng là tháng đến hạn"}
     rows.sort(key=lambda row: (LIST_ORDERS[xep](row), row["customer_id"]))
     picked = [{"khach_id": row["customer_id"], "ten": row.get("name"),
                "mat_hang": row.get("commodity"), "no_vnd": row.get("outstanding_vnd"), "qua_han_vnd": row.get("overdue_vnd"),
                "qua_han_lau_vnd": row.get("long_overdue_vnd"), "thang_no_cu_nhat": row.get("oldest_open_month"),
                "tra_lan_cuoi": row.get("last_receipt_date"), "so_ngay_tu_lan_tra": row.get("pay_days"), "muc": row.get("risk")}
               for row in rows[:limit]]
-    return {**ctx.stamp("Tổng quan", "/dashboard-v7.html", debt), "loc": loc, "xep": xep, "so_khach_khop": len(rows),
+    return {**ctx.stamp("Tổng quan", "/dashboard-v7.html", debt), **time_filter, "loc": loc, "xep": xep, "so_khach_khop": len(rows),
             "so_khach_tra_ve": len(picked), "tong_no_khop_vnd": str(sum(_vnd(row.get("outstanding_vnd")) for row in rows)),
             "tong_qua_han_khop_vnd": str(sum(_vnd(row.get("overdue_vnd")) for row in rows)), "khach": picked,
             "ghi_chu_bot": "chỉ khách đang nợ (khách hết nợ hay đang dư không có); tong_*_khop_vnd cộng mọi khách khớp, không chỉ "
@@ -821,7 +841,7 @@ def viec_can_lam(ctx: Context, args: dict) -> dict:
                             "so_phu_phi_ps": auto.get("today_ps")},
             "ghi_chu_bot": "so_so_con_viec là số sổ trên menu Quản trị; theo_viec: so_so là số sổ có việc đó, so_viec là số mục. "
                            "cac_so là từng sổ còn việc (có loai thì chỉ sổ có việc đó), sổ nhiều việc trước, kèm số mục từng việc; "
-                           "so_so_khong_hien > 0 thì còn sổ chưa kèm. Hỏi chi tiết từng chuyến của một sổ: so_khach_thang. "
+                           "so_so_khong_hien > 0 thì còn sổ chưa kèm. Hỏi chi tiết từng chuyến và lý do: chi_tiet_viec, không dò tháng. "
                            "dang_tinh = true hay so_so_chua_tinh_duoc > 0: số có thể thiếu."}
 
 
@@ -932,10 +952,70 @@ def compact_rows(rows: list) -> list:
     return rows if len(rows) <= MAX_ROWS else [*rows[:MAX_ROWS], {"con_lai": len(rows) - MAX_ROWS}]
 
 
+def _offset(args: dict) -> int:
+    value = args.get("bo_qua", 0)
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 999999:
+        raise ToolError("bo_qua_sai")
+    return value
+
+
+def chi_tiet_viec(ctx: Context, args: dict) -> dict:
+    customer, offset = _customer_id(args), _offset(args)
+    kind = _pattern(args, "loai", re.compile("|".join(TODO_KINDS)))
+    inbox, board, debt = ctx.get("inbox"), ctx.get("dashboard"), ctx.get("debt")
+    books = so_con_viec.books(inbox, board, so_con_viec.unsorted(debt))
+    book = next((row for row in books if row.get("customer_id") == customer), {})
+    ledger = ctx.get("ledger", customer=str(customer))
+    if not isinstance(ledger.get("trips"), list):
+        raise ToolError("thieu_chi_tiet_chuyen")
+    rows = lookup.task_rows(ledger, book)
+    rows = [row for row in rows if not kind or row["loai"] == kind]
+    return {**_book(ctx, customer, "Việc cần làm", f"/so-khach-v7-live.html?customer={customer}", ledger),
+            "pham_vi": "Mọi tháng của sổ", "so_viec": len(rows), "chi_tiet": rows[offset:offset + 20],
+            "bo_qua_tiep": offset + 20 if len(rows) > offset + 20 else None,
+            "nguon_chua_doc_duoc": [key for key in ("sheet_sync", "sheet_road", "sheet_prices", "sheet_receipts", "ps_fees")
+                                   if (ledger.get(key) or {}).get("unavailable")],
+            "dang_tinh": inbox.get("state") == "computing", "so_so_chua_tinh_duoc": len(inbox.get("failed") or []),
+            "ghi_chu_bot": "Không suy chuyến từ số đếm. ma_chuyen trống: việc cấp sổ hoặc dòng nguồn chưa vào sổ; "
+                           "lý do không rõ phải nói chưa rõ. nguon_chua_doc_duoc có mục: kết quả thiếu, không nói đã hết việc. "
+                           "Không tự kết luận cont trùng là ghi nợ hai lần."}
+
+
+def container_trung(ctx: Context, args: dict) -> dict:
+    data = ctx.get("duplicate_containers", offset=str(_offset(args)))
+    rows = [{"container": row["container"], "so_khach": row["customers"], "so_chuyen": row["trips"]}
+            for row in data["items"]]
+    return {**ctx.stamp("Container nhiều khách", "/dashboard-v7.html", data), "so_container": data["total"],
+            "container_trung": rows, "bo_qua_tiep": data.get("next_offset"),
+            "pham_vi": "Mọi tháng, mọi sổ đang hoạt động, gồm chuyến web/chờ kiểm và sổ gốc còn hiệu lực",
+            "ghi_chu_bot": "Trùng ở ít nhất hai khách khác nhau, chưa phải kết luận nhập trùng. Dùng tim_container để xem chuyến; "
+                           "bo_qua_tiep có giá trị thì còn trang kết quả."}
+
+
+def khoang_thoi_gian(ctx: Context, args: dict) -> dict:
+    phrase = args.get("cau")
+    if not isinstance(phrase, str) or len(phrase) > 100:
+        raise ToolError("cau_sai")
+    try:
+        result = lookup.calendar_range(_vn_today(ctx), phrase)
+    except ValueError as error:
+        raise ToolError(str(error)) from error
+    return {**ctx.stamp("Khoảng thời gian", None), **result}
+
+
 ID_PARAM = {"khach_id": {"type": "integer", "description": "mã sổ khách (lấy bằng tim_khach)"}}
 MONTH_PARAM = {"type": "string", "description": "tháng YYYY-MM"}
 DAY_PARAM = {"type": "string", "description": "ngày YYYY-MM-DD"}
 TOOLS: tuple[Tool, ...] = (
+    Tool("chi_tiet_viec", "Đúng chuyến và lý do cần xử lý của một sổ từ Việc cần làm, mọi tháng trong một lượt. "
+         "Có phân trang bo_qua; không dùng so_khach_thang để dò từng tháng.",
+         {**ID_PARAM, "loai": {"type": "string", "enum": list(TODO_KINDS)}, "bo_qua": {"type": "integer"}},
+         ("khach_id",), chi_tiet_viec, admin=True),
+    Tool("container_trung", "Tìm container có ở nhiều khách trên toàn sổ, mọi tháng, không cần biết trước số cont. "
+         "Gọi tiếp bo_qua_tiep nếu còn; không tự kết luận nhập trùng.", {"bo_qua": {"type": "integer"}}, (), container_trung),
+    Tool("khoang_thoi_gian", "Đổi 'hai tháng vừa rồi', 'trên 3 tháng', 'từ 3 tháng' ra mốc lịch giờ Việt Nam. "
+         "Nêu khoảng đã dùng. Riêng trễ nợ dùng danh_sach_khach tre_thang/so_sanh, không dùng tuổi ngày chuyến.",
+         {"cau": {"type": "string"}}, ("cau",), khoang_thoi_gian),
     Tool("tim_khach", "Tìm sổ khách theo tên (không cần dấu). Dùng trước mọi công cụ cần khach_id. Nhiều sổ khớp thì hỏi lại người dùng.",
          {"ten": {"type": "string"}}, ("ten",), tim_khach),
     Tool("tong_quan", "Tổng nợ mọi khách, nợ theo hạn trả, quá hạn, nợ theo mặt hàng, khách nợ nhiều nhất, việc chờ, hôm nay "
@@ -944,7 +1024,9 @@ TOOLS: tuple[Tool, ...] = (
          "= trễ từ 3 tháng, can_chu_y, moi), `mat_hang` (chữ, không cần dấu), xếp `xep` (no, qua_han, lau_chua_tra, no_cu), "
          "`toi_da` 1-40 dòng (mặc định 20). Có tổng nợ và tổng quá hạn của mọi khách khớp, khach_id để tra tiếp.",
          {"loc": {"type": "string", "enum": list(LIST_FILTERS)}, "xep": {"type": "string", "enum": list(LIST_ORDERS)},
-          "mat_hang": {"type": "string"}, "toi_da": {"type": "integer"}}, (), danh_sach_khach),
+          "mat_hang": {"type": "string"}, "toi_da": {"type": "integer"},
+          "tre_thang": {"type": "integer", "description": "Lọc trễ nợ theo số tháng chính xác, ví dụ 3"},
+          "so_sanh": {"type": "string", "enum": ["gt", "gte"], "description": "gt: trên; gte: từ/ít nhất"}}, (), danh_sach_khach),
     Tool("no_khach", "Một khách còn nợ bao nhiêu, quá hạn bao nhiêu, trả lần cuối khi nào, chuyến gần nhất, nợ từng tháng.",
          ID_PARAM, ("khach_id",), no_khach),
     Tool("no_theo_thang", "Nợ của một khách theo tháng trong năm nay: phần nợ phát sinh mỗi tháng còn chưa thu (`theo_thang_vnd` "
@@ -1027,7 +1109,7 @@ def self_check(api: WebApi, user: User, now: float, docs_root: Path | None = Non
         for name, args in (("no_khach", {}), ("no_theo_thang", {}), ("so_khach_thang", {"thang": month}), ("lich_su_so", {}),
                            ("bang_gia", {}), ("hua_tra", {})):
             attempt(name, {"khach_id": sample, **args})
-    for name in ("bang_thu", "bao_cao_thang", *(tool.name for tool in TOOLS if tool.admin)):
+    for name in ("bang_thu", "bao_cao_thang", *(tool.name for tool in TOOLS if tool.admin and not tool.required)):
         if user.role == "admin" or not BY_NAME[name].admin:
             attempt(name, {})
     attempt("tim_khach", {"ten": "a"})
@@ -1049,7 +1131,11 @@ def run(ctx: Context, name: str, args: object) -> tuple[dict, bool]:
     if not isinstance(args, dict):
         return {"loi": "tham_so_sai"}, True
     try:
-        return fit(tool.run(ctx, args)), False
+        result = fit(tool.run(ctx, args))
+        page_key = {"chi_tiet_viec": "chi_tiet", "container_trung": "container_trung"}.get(name)
+        if page_key and result.get("da_cat"):
+            result["bo_qua_tiep"] = _offset(args) + len(result[page_key])
+        return result, False
     except ToolError as error:
         return {"loi": str(error)}, True
     except ApiError as error:

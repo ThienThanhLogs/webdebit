@@ -458,7 +458,17 @@ def _by_customer(function: str, key: str):
     return parse
 
 
+def _duplicate_containers(parts_query: str) -> tuple[str, dict]:
+    query = parse_qs(parts_query, keep_blank_values=True)
+    if not parts_query:
+        return "find_duplicate_containers", {"offset": 0}
+    if set(query) != {"offset"} or len(query["offset"]) != 1 or not re.fullmatch(r"[0-9]{1,6}", query["offset"][0]):
+        bad()
+    return "find_duplicate_containers", {"offset": int(query["offset"][0])}
+
+
 GET_ROUTES = {
+    "/api/v7/containers/duplicates": _duplicate_containers,
     "/api/v7/fee-types": _no_query("get_fee_types"),
     "/api/v7/admin/fee-types": _no_query("get_fee_type_overview"),   # COT-PHU-PHI-02: trang Loại phụ phí, chỉ quản lý (v7_role)
     "/api/v7/dashboard": _no_query("get_dashboard"),

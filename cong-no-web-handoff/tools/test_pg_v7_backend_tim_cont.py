@@ -75,6 +75,36 @@ def check_tim_cont(pg) -> None:
     call(pg, "get_month_customers", "2026-01-01")
     require((version(pg, a), version(pg, b), version(pg, c)) == before, "reads must not change book versions")
     check_khach_thang(pg, a, b)
+    check_duplicate_containers(pg)
+
+
+def check_duplicate_containers(pg) -> None:
+    a = new_book(pg, ("2026-01-01", 0))
+    b = new_book(pg, ("2026-01-01", 0))
+    for book in (a, b):
+        fixture_open_month(pg, book, "2026-02-01")
+    _paste(pg, a, "dupe-web", "FAKE-DUP-1", "2026-02-01")
+    _legacy_trip(pg, b, "2026-01-01", "fake-dup-1", 980)
+    _legacy_trip(pg, a, "2026-01-01", "FAKE-SAME-1", 981)
+    _legacy_trip(pg, a, "2026-01-01", "FAKE-SAME-1", 982)
+    deleted = _paste(pg, a, "dupe-delete", "FAKE-GONE-1", "2026-02-01")
+    call(pg, "delete_trip", a, version(pg, a), "dupe-deleted", deleted)
+    _legacy_trip(pg, b, "2026-01-01", "FAKE-GONE-1", 983)
+    before = version(pg, a), version(pg, b)
+    body = call(pg, "find_duplicate_containers", 0)
+    rows = {row["container"]: row for row in body["items"]}
+    total = body["total"]
+    while body["next_offset"] is not None:
+        body = call(pg, "find_duplicate_containers", body["next_offset"])
+        require(not rows.keys() & {row["container"] for row in body["items"]}, "pages do not repeat containers")
+        rows.update((row["container"], row) for row in body["items"])
+    require(len(rows) == total, "pagination covers the complete duplicate set")
+    require(rows["FAKE-DUP-1"]["customers"] == 2, "web + legacy across customers")
+    require("FAKE-SAME-1" not in rows, "same customer repeated is not cross-customer")
+    require("FAKE-GONE-1" not in rows, "deleted web trip excluded")
+    require(call(pg, "find_duplicate_containers", 999999)["items"] == [], "offset past end")
+    reject_call(pg, "find_duplicate_containers", -1, error="INVALID_QUERY")
+    require((version(pg, a), version(pg, b)) == before, "duplicate lookup is read only")
 
 
 def check_khach_thang(pg, a: int, b: int) -> None:
