@@ -17,7 +17,7 @@ APP_USER=${STAGING_APP_USER:-v7app}
 APP_GROUP=${STAGING_APP_GROUP:-$APP_USER}
 UNIT=${STAGING_UNIT:-v7-ledger-api-staging.service}
 LOCK=${STAGING_LOCK:-/run/lock/webdebit-staging-refresh.lock}
-# Kết nối tối đa vào DB bản thử. hao đặt max_connections = 20 (3 giữ cho superuser): API thật tới 12, timer khoảng 3, loader 1.
+# Kết nối tối đa vào DB bản thử. hao đặt max_connections = 30 (3 giữ cho superuser): API thật tới 12, timer khoảng 3, loader 1.
 # API bản thử chỉ dùng 1 (WEBDEBIT_DB_CONNECTIONS=1 trong unit); chỗ thứ hai cho người kiểm bằng psql.
 CONN_LIMIT=${STAGING_CONN_LIMIT:-2}
 

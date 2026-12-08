@@ -72,7 +72,7 @@ Bản chụp, so sổ với booking, sao lưu, máy canh, máy Zalo, bot không 
 
 Merge vào `main` → `Tests` xanh → `Deploy hao` đẩy gói theo [`scripts/deploy/release-paths.txt`](../scripts/deploy/release-paths.txt)
 (chỉ file chạy thật, không migration/SQL/test) lên [bản thử](hao-auto-deploy.md#bản-thử-staging) trước, bản thử đạt mới lên
-máy thật; máy thật từ chối SHA bản thử chưa chạy, kể cả release tay (trừ lượt sửa gấp). Diff có migration, `.sql` hay loader thì job dừng: migration V7 áp bằng
+máy thật (cổng chặn trên chính `hao` cho cả release tay chưa bật, chờ người dùng). Diff có migration, `.sql` hay loader thì job dừng: migration V7 áp bằng
 `v7_migrate.py apply` theo [runbook](v7-deploy-runbook.md#bảng-ghi-migration-và-lệnh-áp-v7_migratepy-migration-ghi) (so SHA-256
 với `git show <sha>:<đường dẫn>`, sao lưu, ghi bảng `sokhach.schema_migration` cùng giao dịch, checker), `v7_migrate.py status`
 cho biết file nào chưa áp; rồi release tay bằng cùng danh sách, bản thử trước

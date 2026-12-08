@@ -131,9 +131,19 @@ Trước khi sửa, script dừng nếu không thấy đúng một dòng `Requir
 Rollback: `sudo cp -a /srv/v7/backup-20261209-api-sau-pg/v7-ledger-api.service /etc/systemd/system/ && sudo systemctl
 daemon-reload`.
 
+## Lần PostgreSQL tắt-bật đầu tiên sau khi sửa (04:58 cùng ngày)
+
+ĐÃ KIỂM CHỨNG trên `hao`, đọc journal lúc 05:2x giờ VN. 04:58:04 giờ VN cụm `postgresql@18-main` dừng rồi bật lại, lên lúc
+04:58:08. Đây là lượt nâng `max_connections` 20 → 30 có chủ đích của một phiên khác (`sudo bash -s` ngay trước đó, rồi đọc
+lại `max_connections`, `archive_mode`); `unattended-upgrades` không chạy lúc đó. API thật không có dòng `Stopping` nào
+quanh 04:58: nó chạy liền từ 04:55:14 tới lượt deploy 05:05:37. Không có dòng 503 `DB_UNAVAILABLE` từ 04:57:30 tới 05:00,
+nhưng cũng không có lượt gọi nào trong cửa sổ đó, nên chưa thấy cảnh API trả 503 rồi tự hồi trên máy thật. Trước khi sửa,
+cùng lần dừng này sẽ kéo API dừng theo.
+
 ## CÒN MỞ
 
-- Chưa thấy một lần PostgreSQL tắt-bật thật sau khi sửa; lần bản vá đêm kế có đổi gói PostgreSQL thì xem
-  `journalctl -u v7-ledger-api -u postgresql@18-main` quanh 03:05–03:30 (API không có dòng `Stopping`).
-- Đổi sang thư viện psycopg (phiên đang làm): pool kết nối phải tự nối lại sau khi PostgreSQL khởi động lại, không thì
-  sửa này mất tác dụng.
+- Đường bản vá đêm (gói `postgresql-18` dừng rồi bật bằng hai lệnh riêng) chưa gặp lại sau khi sửa. Cơ chế systemd giống lần
+  04:58 nên dự kiến API cũng đứng yên; lần bản vá kế có đổi gói PostgreSQL thì xem `journalctl -u v7-ledger-api -u
+  postgresql@18-main` quanh 03:05–03:30.
+- Pool đọc psycopg bật trên `hao` lúc 05:10 giờ VN (drop-in `doc-pool.conf`), sau lần tắt-bật 04:58, nên chưa thấy pool tự
+  nối lại sau khi PostgreSQL khởi động lại trên máy thật. Không nối lại được thì đọc qua pool hỏng dù API còn sống.
