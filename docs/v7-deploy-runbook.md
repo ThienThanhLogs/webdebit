@@ -3835,7 +3835,8 @@ Lùi lại: `systemctl disable --now` hai timer; khóa lại ngay thì chạy se
 
 ## Bảng ghi migration và lệnh áp `v7_migrate.py` (MIGRATION-GHI)
 
-**CHƯA CHẠY.** Cách làm ĐỀ XUẤT ở [`MIGRATION-GHI`](decisions/migration-ghi.md); nhật ký đợt đầu sẽ ở `deploys/`. Migration
+**ĐÃ CHẠY trên `hao` 9/12/2026** (đợt đầu: tạo bảng, ghi bù 89 file; [nhật ký](deploys/2026-12-09-bang-ghi-migration.md)).
+Cách làm ĐỀ XUẤT ở [`MIGRATION-GHI`](decisions/migration-ghi.md). Migration
 `cong-no-web-handoff/tools/migrations/2026-12-08-v7-bang-ghi-migration.sql` thêm bảng `sokhach.schema_migration` (file, SHA-256,
 lúc áp, người áp, ghi chú; `before_table` cho file áp trước khi có bảng). Không đổi dữ liệu, hàm, view hay quyền; không role nào
 của web/loader chạm bảng; không tăng `schema_level`; chạy lại được. Bảng băm `v7_catalog_manifest.json` của release này có ràng
