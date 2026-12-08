@@ -23,6 +23,7 @@ canh. Người dùng mở web qua Tailscale Serve (cổng 8443 → API `127.0.0.
 | Đọc SMART ổ cứng (`webdebit-smart`, script `/usr/local/sbin/webdebit-smart-read`, ghi `/var/lib/webdebit-smart`) | `hao`, mỗi giờ :50 | không | sao lưu (ổ tự báo hỏng, có sector đọc không được, sector đã thay hay lỗi của ổ tăng, kết quả cũ quá 3 giờ) | `systemctl disable --now webdebit-smart.timer` |
 | PC kéo bản sao (`Webdebit V7 Backup Pull`, bản giờ `… Hourly`) | các PC, mỗi ngày 04:30/04:40/04:50; bản giờ :35/:40/:45 từ 6 tới 22 giờ | không | sao lưu (không khóa kéo nào đăng nhập 48 giờ), check riêng của từng PC (kéo ngày không `PASS`), check chung `webdebit kéo bản giờ` (không PC nào kéo bản giờ 3 giờ trong ngày) | `Disable-ScheduledTask` trên PC |
 | Diễn tập phục hồi (`Webdebit V7 Restore Drill`, [`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)): giải mã bản mới nhất đã kéo, phục hồi vào PostgreSQL dùng một lần trong Docker, chạy checker; kết quả lên `hao` qua lệnh nhận `/usr/local/sbin/webdebit-restore-report`, ghi `/var/lib/webdebit-restore-drill` | PC kéo, gọi mỗi ngày 12:15, chạy thật mỗi 7 ngày (hỏng thì thử lại hôm sau) | không | sao lưu (lượt gần nhất hỏng; không lượt đạt trong 8 ngày) | CHƯA CÀI; `Disable-ScheduledTask` trên PC |
+| Lưu WAL liên tục (pgBackRest, [`WAL-PITR-01`](decisions/wal-pitr-01.md), ĐỀ XUẤT): PostgreSQL đẩy từng đoạn WAL ra kho R2 (mã hóa) và `/srv/pgbackrest`; bản nền `webdebit-pgbackrest-full`, `-diff`; trạng thái cho máy canh `webdebit-wal-status` (ghi `/var/lib/webdebit-wal`) | `hao`, WAL tối đa 5 phút một lần; bản nền full Chủ nhật, diff Thứ 2–7, 04:00; trạng thái 15 phút | không | sao lưu (lưu WAL tắt; đẩy lỗi quá 30 phút; chậm từ 8 đoạn; kho lỗi; bản nền quá 26 giờ hay lỗi checksum; trạng thái cũ quá 1 giờ) | CHƯA CÀI; tắt lưu WAL cần khởi động lại PostgreSQL ([L6 của runbook](v7-deploy-runbook.md#l6-theo-dõi-và-rollback)) |
 | Lưới an toàn (bốn phép kiểm chỉ đọc trên sổ thật) | trong máy canh, 15 phút | không | lưới an toàn | không cần dừng; chấp nhận một phát hiện bằng `v7_safety_net.py --accept` |
 | Máy Zalo (agent đọc Zalo/WeChat, đẩy gói lên `hao`) | PC `msi`, mỗi phút | không | Zalo (7–20 giờ: im quá 15 phút, Zalo/WeChat chưa mở, lỗi xử lý) | task `ZaloAgent` trên `msi` |
 | Bot Zalo hỏi đáp (`v7-zalo-bot`, `v7-zalo-kenh`) | `hao` | không | Zalo | CHƯA CÀI |
@@ -70,7 +71,8 @@ chép riêng bằng `git show <sha>:<đường dẫn>` và so SHA-256, rồi rel
 Dữ liệu: bản mới nhất mà một PC đã kéo, mã hóa `age`: bản giờ trong 6–22 giờ (mất tối đa khoảng 1 giờ 45 phút khi có PC
 bật), ngoài giờ là bản ngày 02:40. Dựng lại theo [rebuild-hao.md](rebuild-hao.md) (diễn tập lõi 25/11/2026 trên máy trống:
 khoảng 13 phút từ giải mã tới web đúng số; cả máy thật ước 2–3 giờ). Phần giải mã → DB đúng số → checker được diễn tập lại
-mỗi tuần trên PC ([`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)). Web là sổ chính thức từ 25/11/2026
+mỗi tuần trên PC ([`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)). Khi đã cài lưu WAL ([`WAL-PITR-01`](decisions/wal-pitr-01.md),
+ĐỀ XUẤT) thì mất tối đa khoảng 5 phút và phục hồi được về một giờ cụ thể (nhánh PITR của rebuild-hao.md). Web là sổ chính thức từ 25/11/2026
 ([`WEB-CHINH-01`](decisions/web-chinh-01.md)). Tới hết 30/11 người nhập vẫn gõ Sheet: `hao` sập thì họ tiếp tục trên Sheet,
 máy theo lại sau khi `hao` chạy. Từ 1/12/2026 web là nơi nhập duy nhất: phần sau bản đã kéo phải nhập lại tay. Ghi tạm
 trong lúc dừng, nhập lại và tìm phần mất: [ghi-tam-khi-web-dung.md](ghi-tam-khi-web-dung.md)
@@ -85,5 +87,6 @@ trong lúc dừng, nhập lại và tìm phần mất: [ghi-tam-khi-web-dung.md]
 | Máy 15 phút | `journalctl -u v7-ledger-api --since -1h \| grep "V7 máy"`; `/healthz` phần `inbox` |
 | Sao lưu | `journalctl -u v7-backup-daily -n 1 -o cat`; `pull.log` trên PC |
 | Diễn tập phục hồi | `restore-drill.log` cạnh bản đã kéo trên PC (bước hỏng, chi tiết); `sudo cat /var/lib/webdebit-restore-drill/<nhãn>.json` trên `hao` |
+| Lưu WAL (khi đã cài) | `sudo -u postgres pgbackrest --stanza=main info`; `SELECT * FROM pg_stat_archiver`; log `/var/log/pgbackrest/`; `/var/lib/webdebit-wal/*.json` |
 | Câu chậm (quá 2 giây), chờ khóa của sổ | `sudo grep -E "duration:\|still waiting" /var/log/postgresql/postgresql-18-main.log` (từ 8/12/2026, [nhật ký](deploys/2026-12-08-uu-tien-so-tren-hao.md)) |
 | Release đang chạy | `cat /srv/v7/auto-releases/current/.release-sha`; tab Environments → hao trên GitHub |

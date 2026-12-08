@@ -16,6 +16,10 @@ khoảng 1 giờ 45 phút khi có PC bật; ngoài giờ là bản ngày 02:40. 
 tìm và nhập lại phần mất ở [mục 5 của trang ghi tạm](ghi-tam-khi-web-dung.md#5-khoảng-mất-khi-dựng-lại-từ-bản-sao). Ổ còn tốt
 thì cho chính ổ đó chạy lại thay vì dựng từ bản sao (mục 3 của trang đó).
 
+**Khi đã cài lưu WAL** ([`WAL-PITR-01`](decisions/wal-pitr-01.md), ĐỀ XUẤT, chưa cài tới 8/12/2026): mất tối đa khoảng 5 phút
+thay vì 1 giờ 45 phút, và bước 14–17 thay bằng một lệnh phục hồi từ kho ngoài máy (nhánh PITR ở cuối mục D). Bản `pg_dump` vẫn là
+đường dự phòng: kho không đọc được (mất mật khẩu mã hóa, mất tài khoản R2) thì đi bước 14–17 như cũ.
+
 **Bao lâu (RTO):** lõi dữ liệu đo được 13 phút khi máy đã có OS. Ước cả máy thật, lần đầu theo trang này: cài OS 30–45 phút, lõi
 30 phút, Tailscale/DNS/GitHub/PC 30–60 phút có người dùng đăng nhập; khoảng 2–3 giờ.
 
@@ -112,6 +116,18 @@ Diễn tập: cài gói 81 giây (mạng PC), user 1 phút.
     --exit-on-error -d <db> < databases/<db>.dump`. **Đạt khi** số bảng trong DB bằng số dòng `TABLE` (không tính `TABLE
     DATA`) của `pg_restore -l`.
 
+**Nhánh PITR (thay bước 14–17 khi đã cài lưu WAL).** Cài `pgbackrest` cùng bản với `inventory/packages.txt`; chép
+`files/etc/pgbackrest.conf` (640 `root:postgres`; có khóa kho và mật khẩu mã hóa); tạo `/var/spool/pgbackrest`,
+`/var/log/pgbackrest` (postgres, 750). Dừng cụm, làm trống `/var/lib/postgresql/18/main`, rồi
+`sudo -u postgres pgbackrest --stanza=main --repo=1 restore` (tới cuối WAL đã đẩy; cần về một giờ cụ thể thì thêm
+`--type=time "--target=<giờ +07>" --target-action=promote`), khởi động cụm, theo
+[L5 của runbook](v7-deploy-runbook.md#l5-phục-hồi-về-một-thời-điểm). Cả cụm về nguyên: role, DB V7, hai DB legacy, catalog đúng
+từng byte (không vấp bẫy view ở bước 16). Migration sau giờ phục hồi thì không có, nên bước 16 vẫn đối chiếu. **Đạt khi**
+`SELECT pg_is_in_recovery()` là `f`, đủ role như bước 14 và checker ở bước 25 đạt. Diễn tập Docker 8/12/2026: cụm thử 17 giây
+về một thời điểm, 14 giây tới cuối (`tools/rehearse_wal_pitr.sh`). Ghi giờ của giao dịch cuối đã phục hồi
+(`SELECT pg_last_xact_replay_timestamp()` trước khi promote, hoặc dòng `recovery stopping`/`last completed transaction` trong log
+PostgreSQL) làm mốc tìm phần mất.
+
 ## E. Cấu hình app
 
 18. Chép về đúng đường dẫn, chủ và quyền theo tar: `/etc/webdebit/` (env, khóa tài khoản dịch vụ Google, `alert.env`),
@@ -155,7 +171,10 @@ Diễn tập: E (cả hai lần sửa) khoảng 2 phút.
 26. Bật runner chỉ đọc: `webdebit-sheet-sync`, `webdebit-ps-snapshot`, `webdebit-company-info`, `.path` làm mới, máy canh
     Sheet `webdebit-sheet-watch` (`CANH-SHEET-01`; `webdebit-sheet-prices` chỉ khi chưa tắt Sheet sổ nợ theo `WEB-CHINH-01`). **Đạt khi** bản chụp trong
     `/var/lib/webdebit-sheet-sync` mới dưới 15 phút.
-27. Bật sao lưu (`v7-backup-hourly`, `-daily`, `-config`, `-offsite`, `-offsite-hourly`), chạy tay mỗi cái một lượt.
+27. Bật sao lưu (`v7-backup-hourly`, `-daily`, `-config`, `-offsite`, `-offsite-hourly`), chạy tay mỗi cái một lượt. Đã cài
+    lưu WAL thì thêm `conf.d/wal-archive.conf` (đã về ở bước 13; chưa chạy stanza thì đẩy lỗi, bình thường), `pgbackrest
+    --stanza=main check`, bản full mới ở cả hai kho và ba timer `webdebit-pgbackrest-full`, `-diff`, `webdebit-wal-status`
+    theo L3–L4 của runbook.
     `-config` cần Tailscale (`tailscale serve status`), nên sau C. **Đạt khi** mọi `Result=success` và hộp chờ có
     `v7-<…>.tar.age`, `v7-hourly-<…>.tar.age`, `v7-config-<…>.tar.age`. Diễn tập: bốn unit đầu và bản giờ đạt trong 13 giây,
     bản giờ niêm trong máy diễn tập giải mã và `verify` được trên PC.

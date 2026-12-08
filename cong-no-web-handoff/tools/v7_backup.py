@@ -75,6 +75,9 @@ CONFIG_PATHS = (
     "/etc/letsencrypt", "/var/lib/v7-watchdog", "/usr/local/sbin",
     "/etc/systemd/system/vaultwarden-*", "/etc/systemd/system/ha-tang-*",
     "/opt/vaultwarden/compose.yaml", "/srv/services/compose.yaml",
+    # WAL-PITR-01 (ĐỀ XUẤT 8/12/2026): cấu hình pgBackRest có khóa kho ngoài máy và mật khẩu mã hóa kho; mất nó thì bản nền và
+    # WAL trên kho không đọc được. Chưa cài thì nằm ở `missing`. Unit timer `webdebit-pgbackrest-*` đã vào theo mẫu webdebit-*.
+    "/etc/pgbackrest.conf",
 )
 # (member, argv, OS user): stdout kept in memory. Root drops to postgres for peer auth.
 CONFIG_COMMANDS = (

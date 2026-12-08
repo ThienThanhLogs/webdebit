@@ -119,3 +119,11 @@ Nhóm **sao lưu** thêm mục "diễn tập phục hồi": PC kéo bản sao m�
 ([`PHUC-HOI-THU-01`](phuc-hoi-thu-01.md), ĐỀ XUẤT). Máy canh báo khi lượt gần nhất hỏng (nêu bước, giờ, PC) hoặc 8 ngày không
 có lượt đạt (`WEBDEBIT_ALERT_RESTORE_DAYS`); thư mục kết quả chưa có thì im. Không thêm check, không đổi kênh, DB, quyền hay
 tiền; nội dung báo chỉ có giờ, tên bước, nhãn PC.
+
+## Bổ sung 8/12/2026: lưu WAL
+
+Nhóm **sao lưu** thêm mục "lưu WAL" cho lưu WAL liên tục bằng pgBackRest ([`WAL-PITR-01`](wal-pitr-01.md), ĐỀ XUẤT, chưa cài).
+Máy canh đọc hai file trạng thái do timer `webdebit-wal-status` (dưới `postgres`) ghi ở `/var/lib/webdebit-wal`, không đọc khóa
+kho. Báo khi lưu WAL tắt, đẩy lỗi quá 30 phút, chậm từ 8 đoạn, kho lỗi hay chưa có bản nền, bản nền mới nhất của một kho quá
+26 giờ hay lỗi checksum, file trạng thái cũ quá 1 giờ; thư mục chưa có thì im. Nội dung báo chỉ có giờ, tên đoạn WAL, số kho,
+dòng đầu thông báo của pgBackRest (cắt 120 ký tự). Không thêm check, không đổi kênh.
