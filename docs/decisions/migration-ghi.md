@@ -44,5 +44,6 @@ có kiểm". Claude đặt cách làm ở trên.
 
 ## Trạng thái
 
-ĐỀ XUẤT. Code và test trong PR của việc này; triển khai lên `hao` ghi ở nhật ký [`deploys/`](../deploys/README.md) của đợt đó.
+ĐỀ XUẤT (cách làm, chưa có người dùng chốt). ĐÃ TRIỂN KHAI trên `hao` 9/12/2026: bảng có, ghi bù 89 file, lệnh áp từ chối chạy
+lại file cũ ([nhật ký](../deploys/2026-12-09-bang-ghi-migration.md)).
 CÒN MỞ: nhắc migration chưa áp từ job `Deploy hao` (chạy `v7_migrate.py status` sau release) chưa làm.
