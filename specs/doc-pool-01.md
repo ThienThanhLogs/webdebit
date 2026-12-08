@@ -41,8 +41,8 @@ lợi 7–13% và phải làm lại nghĩa `RESULT_UNKNOWN`: không làm.
   đặt biến này. Giá trị sai dạng hoặc lớn hơn 4 thì tắt và log.
 - **Ngân sách kết nối.** `WEBDEBIT_DB_CONNECTIONS` (mặc định 12, như `DB_SLOTS` cũ) là trần của cả tiến trình: pool lấy phần mình,
   `psql` lấy phần còn lại, luôn chừa ít nhất một chỗ cho `psql`. Prod: 12 = 8 `psql` + 4 pool, đỉnh không tăng so với trước. Cả
-  cụm: `max_connections` 20, trừ 3 chỗ dành cho superuser còn 17 cho role thường; prod API 12 + timer khoảng 3 + loader 1 = 16;
-  bản staging cùng cụm đặt `WEBDEBIT_DB_CONNECTIONS=1`, pool tắt.
+  cụm (từ 9/12/2026): `max_connections` 30, trừ 3 chỗ dành cho superuser còn 27 cho role thường; prod API 12 + timer khoảng 3 +
+  loader 1 + bản staging tối đa 3 (`WEBDEBIT_DB_CONNECTIONS=1` mỗi tiến trình, pool tắt) = 19. Trần 12 mỗi tiến trình giữ nguyên.
 - **Không đổi:** schema, hàm SQL, quyền role, luật tiền, file `v7_ledger_api.py`, unit và `ExecStart` (bật bằng drop-in `Environment=`).
 
 ## Tiêu chí nghiệm thu
@@ -57,8 +57,9 @@ lợi 7–13% và phải làm lại nghĩa `RESULT_UNKNOWN`: không làm.
   được ghi; hết giờ phía máy chủ và phía API đều 57014 dưới 3 giây, truy vấn không còn chạy; kết nối bị ngắt thì lượt đó đi `psql`
   đúng kết quả rồi pool nối lại; 6 luồng × 8 lượt với pool 2 không vượt 2 kết nối.
 - [x] Luật `ARCH-01` chặn import psycopg ngoài `web/v7_db_pool.py` (`scripts/test-business-rules.js`).
-- [ ] Trên `hao` sau triển khai: `/healthz` xanh; đo lại mở sổ nguội và đọc lại sổ sau khi ghi bằng đúng cách của báo cáo đo; RAM
-  và journal sau một ngày; nhật ký trong `docs/deploys/`.
+- [x] Trên `hao` sau triển khai (9/12/2026): `/healthz` xanh; mở sổ nguội và đọc lại sổ sau khi ghi đo lại, pool tắt và bật trên
+  cùng release; nhật ký [`2026-12-09-pool-doc.md`](../docs/deploys/2026-12-09-pool-doc.md).
+- [ ] RAM và journal sau một ngày làm việc.
 
 ## Triển khai trên `hao`
 
@@ -101,4 +102,4 @@ Xóa drop-in (hoặc đặt `WEBDEBIT_DB_POOL_SIZE=0`), `daemon-reload`, restart
 
 ## Câu hỏi mở
 
-- Nâng `max_connections` của cụm (hiện 20) để có chỗ cho staging và pool lớn hơn: ĐỀ XUẤT, chờ người dùng (cần restart PostgreSQL).
+- Nâng `max_connections`: đã lên 30 ngày 9/12/2026 khi cụm khởi động lại vì việc sao lưu, không do việc này. Nâng pool quá 4 hay trần 12 là việc riêng, cần đo lại RAM.

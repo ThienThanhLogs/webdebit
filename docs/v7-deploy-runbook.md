@@ -3984,8 +3984,9 @@ khi unit API có biến dưới đây. Không đổi DB, không cần cửa sổ
    `journalctl -u v7-ledger-api` không có `pool đọc tắt`, `pool lỗi`, `không nối được`. Đo lại mở sổ nguội và đọc lại sổ sau khi
    ghi như lúc trước; theo dõi RAM (`free -m`, mỗi kết nối giữ sẵn 9–65 MB).
 
-**Bản staging cùng cụm PostgreSQL:** đặt `WEBDEBIT_DB_CONNECTIONS=1`, không đặt `WEBDEBIT_DB_POOL_SIZE`. Cả cụm có 17 chỗ cho role
-thường (`max_connections` 20 trừ 3 chỗ superuser); prod API 12, timer khoảng 3, loader 1.
+**Bản staging cùng cụm PostgreSQL:** đặt `WEBDEBIT_DB_CONNECTIONS=1`, không đặt `WEBDEBIT_DB_POOL_SIZE`. Cả cụm có 27 chỗ cho role
+thường (`max_connections` 30 từ 9/12/2026, trừ 3 chỗ superuser); prod API 12 (trần mỗi tiến trình giữ nguyên), timer khoảng 3,
+loader 1, staging tối đa 3.
 
 Rollback: xóa `doc-pool.conf` (hoặc đặt `WEBDEBIT_DB_POOL_SIZE=0`), `daemon-reload`, restart API: mọi lượt đọc về `psql`. Gói apt
 để lại cũng không sao (không gì nạp khi pool tắt).
