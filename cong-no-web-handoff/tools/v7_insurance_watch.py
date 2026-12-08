@@ -3,7 +3,8 @@
 Job (extension Chromium trong container `webdebit-zalo-web`, cron nhập 5 phút, cron ghi phí 15 phút) chạy dưới `aohanh` và để file
 trong `/home/aohanh`, mà máy canh chạy dưới `v7app` với `ProtectHome=true`. Nên `insurance_watch_copy.sh` (crontab của `aohanh`,
 5 phút) chép `status.json`, `import-last.log`, `post-last.log` sang `/srv/v7/insurance/watch/` (nhóm `v7app`): giữ giờ sửa, bỏ qua
-file rỗng, chỉ chép log khi không lượt nào giữ `job.lock`, rồi chạm `copied`. Mục này chỉ đọc thư mục đó và báo khi:
+file rỗng, không theo symlink, tối đa 1 MiB, chỉ chép log khi không lượt nào giữ `job.lock`, rồi chạm `copied`. Mục này chỉ đọc
+thư mục đó và báo khi:
 - bước chép dừng (`copied` cũ quá 20 phút): chỉ câu này, vì các bản chép khác cũ theo;
 - extension chưa mở được nhóm bảo hiểm liên tục quá 30 phút (bộ tải đứng, `heading` false);
 - bộ đọc nhóm booking không ghé quá 45 phút, lần ghé cuối lỗi, hay cuộn hết mức mà chưa gặp tin đã đọc (`gap`);

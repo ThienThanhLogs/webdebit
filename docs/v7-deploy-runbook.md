@@ -2688,6 +2688,8 @@ Mốc "chưa mở nhóm" ở `/var/lib/v7-watchdog/bao-hiem-zalo.json`; `--dry-r
   [nhật ký F2](deploys/2026-12-08-bao-hiem-zalo-f2.md), khởi động lại container có thể kẹt lại như lần đó.
 - Bộ đọc booking không ghé, lỗi hay sót tin: đọc khóa `booking` của `status.json` gốc; sót tin thì so với máy có Zalo như tiêu
   chí (a) của F2.
+- "Không đọc được trạng thái extension", hay booking không ghé mà `status.json` gốc vẫn mới: xem file gốc có là symlink (ở file
+  hay thư mục) hoặc lớn quá 1 MiB không. Script chép bỏ symlink và chỉ lấy 1 MiB vì container ghi được thư mục đó.
 - Bước nhập hay bước ghi phí: đọc `~/webdebit-insurance/import-last.log`, `post-last.log` (dòng `failed <băm> <lớp lỗi>` của
   bước nhập nêu PDF lỗi). Không có kết quả mới mà crontab còn dòng: xem có lượt treo giữ `job.lock` không
   (`pgrep -af 'insurance_(import_downloads|post)'`).

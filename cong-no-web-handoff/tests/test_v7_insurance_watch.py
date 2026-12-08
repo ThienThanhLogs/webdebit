@@ -269,7 +269,7 @@ class CopyScriptTests(unittest.TestCase):
     """Chạy chính insurance_watch_copy.sh với HOME giả, rồi máy canh đọc bản chép."""
 
     def setUp(self):
-        temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        temp = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()   # script so đường thật của file
         self.home, self.out = temp / "home", temp / "watch"
         self.inbox = self.home / "webdebit-zalo-browser/Downloads/webdebit-insurance"
         self.job = self.home / "webdebit-insurance"
@@ -329,6 +329,35 @@ class CopyScriptTests(unittest.TestCase):
         self.run_script()
         self.assertEqual((self.out / "import-last.log").read_text(encoding="utf-8"), "failed 0123456789ab ValueError\n")
         self.assertIn("dừng giữa chừng", watch.check(now, folder=self.out, state_dir=None)[-1])
+
+    def test_never_follows_a_symlink_from_the_container_and_stops_at_one_mebibyte(self):
+        """Container ghi được Downloads: symlink ở file hay ở thư mục không làm aohanh chép file khác ra chỗ v7app đọc."""
+        now = dt.datetime.now(dt.UTC).timestamp()
+        secret = self.home / "secret.txt"
+        self.source(secret, json.dumps({"heading": True, "autoDownloads": "allow"}), now - 60, mode=0o600)
+        self.source(self.job / "import-last.log", json.dumps(IMPORT_OK) + "\n", now - 60, mode=0o600)
+        self.source(self.job / "post-last.log", json.dumps(POST_OK) + "\n", now - 60, mode=0o664)
+        (self.inbox / "status.json").symlink_to(secret)
+        self.run_script()
+        self.assertEqual(sorted(path.name for path in self.out.iterdir()), ["copied", "import-last.log", "post-last.log"])
+        self.assertEqual(watch.check(now, folder=self.out, state_dir=None),
+                         ["Giấy bảo hiểm Zalo: không đọc được trạng thái extension (status.json)."])
+        # Thư mục của extension là symlink sang chỗ có status.json: cũng bỏ.
+        other = self.home / "other"
+        other.mkdir()
+        self.source(other / "status.json", secret.read_text(encoding="utf-8"), now - 60)
+        shutil.rmtree(self.inbox)
+        self.inbox.symlink_to(other, target_is_directory=True)
+        self.run_script()
+        self.assertFalse((self.out / "status.json").exists())
+        # File thật mà lớn: chỉ lấy 1 MiB, bản chép hỏng thì máy canh báo không đọc được.
+        self.inbox.unlink()
+        self.inbox.mkdir()
+        big = {"heading": True, "autoDownloads": "allow", "booking": visit(now - 300), "pad": "x" * (2 << 20)}
+        self.source(self.inbox / "status.json", json.dumps(big), now - 60)
+        self.run_script()
+        self.assertEqual((self.out / "status.json").stat().st_size, 1 << 20)
+        self.assertIn("không đọc được trạng thái extension", watch.check(now, folder=self.out, state_dir=None)[0])
 
 
 if __name__ == "__main__":

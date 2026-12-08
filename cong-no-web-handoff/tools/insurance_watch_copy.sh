@@ -8,13 +8,17 @@
 # - Log chỉ chép khi không lượt nhập hay ghi phí nào giữ job.lock: lượt đang chạy có thể đã in dòng `failed` mà chưa in số
 #   đếm. Lượt treo giữ khóa mãi thì bản chép cũ dần và máy canh báo bước đó không có kết quả mới.
 # - Chạm `copied` sau mỗi lượt: máy canh biết bước chép còn chạy.
+# - Không theo symlink (cả thư mục cha), mở file bằng O_NOFOLLOW, lấy tối đa 1 MiB: container Zalo ghi được cả
+#   ~/webdebit-zalo-browser, symlink ở đó sẽ bắt aohanh chép file khác của mình ra chỗ v7app đọc được (cùng lý do
+#   is_symlink và trần cỡ file ở bước nhập).
 set -u
 out=${WEBDEBIT_INSURANCE_WATCH_DIR:-/srv/v7/insurance/watch}
 job=$HOME/webdebit-insurance
 umask 027
 copy() {
-  [ -s "$1" ] || return 0
-  cp --preserve=timestamps "$1" "$out/.chep" && chmod 640 "$out/.chep" && mv -f "$out/.chep" "$out/${1##*/}"
+  [ -f "$1" ] && [ -s "$1" ] && [ "$(realpath -e -- "$1")" = "$1" ] || return 0
+  dd if="$1" of="$out/.chep" bs=1M count=1 iflag=nofollow status=none &&
+    touch -r "$1" "$out/.chep" && chmod 640 "$out/.chep" && mv -f "$out/.chep" "$out/${1##*/}"
 }
 copy "$HOME/webdebit-zalo-browser/Downloads/webdebit-insurance/status.json"
 if exec 9>>"$job/job.lock" && flock -n 9; then
