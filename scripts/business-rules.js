@@ -353,6 +353,10 @@ const PSQL_ALLOWED = {
     "test chọn đường pool/psql của adapter V7, vá subprocess.run và argv psql bằng bản giả, không có DB",
   "cong-no-web-handoff/tests/test_v7_load_real_copy.py":
     "test của công cụ nạp V7, truyền lệnh psql giả vào hàm đã được patch",
+  // 9/12/2026 (bản thử trên hao): script shell làm mới DB bản thử gọi psql; test đặt một file `psql` giả trong thư mục tạm
+  // để ghi lại câu SQL script gửi, không chạy psql thật.
+  "cong-no-web-handoff/tests/test_deploy_staging.py":
+    "test script làm mới DB bản thử (shell, ngoài tiến trình web): tạo file psql giả ghi lại câu SQL, không gọi psql",
   // 8/12/2026 (PHUC-HOI-THU-01): diễn tập phục hồi trên PC kéo bản sao, PostgreSQL dùng một lần trong Docker không mạng.
   "cong-no-web-handoff/tools/v7_restore_drill.py":
     "job diễn tập phục hồi chạy trên PC, ngoài tiến trình web: psql trong container dùng một lần (globals.sql, tạo DB, bảng băm catalog, checker sau triển khai) như v7_load_real_copy.py; nạp bản qua v7_backup.Pg",

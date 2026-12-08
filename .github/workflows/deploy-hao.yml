@@ -7,6 +7,7 @@ name: Deploy hao
 # Hai đường cùng SHA không deploy hai lần (bước kiểm diff bỏ qua khi hao đã chạy SHA đó) và không deploy lùi
 # (bỏ qua khi SHA là tổ tiên của bản đang chạy).
 # GitHub-hosted runner vào tailnet bằng Tailscale; production `hao` chỉ nhận release qua forced-command SSH.
+# Mỗi lượt lên bản thử (staging, DB bản sao) trước; chỉ khi bản thử đạt mới lên máy thật.
 # Chỉ đổi release app. Migration/SQL/loader bị chặn ở bước kiểm diff và phải theo gate thủ công.
 # Environment `hao` không có người duyệt (người dùng bỏ 28/10/2026, dự án một người làm); chỉ giữ luật nhánh main.
 # Cài đặt: docs/hao-auto-deploy.md.
@@ -22,6 +23,10 @@ on:
       sha:
         description: SHA đầy đủ trên main cần triển khai lại
         required: true
+      bo_qua_ban_thu:
+        description: "Sửa gấp lúc bản thử hỏng: bỏ bước bản thử, đưa thẳng lên máy thật (docs/hao-auto-deploy.md#sửa-gấp-khi-bản-thử-hỏng)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -67,6 +72,7 @@ jobs:
     env:
       SHA: ${{ github.event.inputs.sha || github.event.workflow_run.head_sha || github.sha }}
       EVENT: ${{ github.event_name }}
+      BO_QUA_BAN_THU: ${{ github.event.inputs.bo_qua_ban_thu == 'true' }}
       SSH_TARGET: ${{ secrets.HAO_SSH_USER }}@${{ vars.HAO_SSH_HOST }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,15 +125,34 @@ jobs:
             echo "Không đổi mã app, bỏ qua"; echo "skip=1" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Đẩy gói và chạy deploy trên hao
-        id: deploy
+      - name: Đóng gói
         if: steps.diff.outputs.skip != '1'
         run: |
           # Chỉ file chạy thật (O9, audit vận hành 23/11/2026): danh sách cho phép ở scripts/deploy/release-paths.txt của chính SHA này.
           mapfile -t paths < <(grep -v -e '^#' -e '^$' scripts/deploy/release-paths.txt)
           [[ ${#paths[@]} -gt 0 ]] || { echo "::error::release-paths.txt rỗng"; exit 1; }
-          git archive "$SHA" "${paths[@]}" \
-            | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$SSH_TARGET" "deploy $SHA"
+          git archive "$SHA" "${paths[@]}" > "$RUNNER_TEMP/release.tar"
+
+      # Bản thử (staging) trên hao: unit, cổng, DB bản sao riêng (docs/hao-auto-deploy.md#bản-thử-staging). Cùng gói, cùng kiểm
+      # sống và kiểm sau deploy; hỏng thì bản thử tự quay lại, job đỏ, bước máy thật không chạy (và máy thật cũng tự từ chối SHA
+      # bản thử chưa chạy).
+      - name: Lên bản thử (staging)
+        id: staging
+        if: steps.diff.outputs.skip != '1' && env.BO_QUA_BAN_THU != 'true'
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$SSH_TARGET" "staging deploy $SHA" \
+            < "$RUNNER_TEMP/release.tar"
+
+      - name: Lên máy thật
+        id: deploy
+        if: steps.diff.outputs.skip != '1'
+        run: |
+          cmd="deploy $SHA"
+          if [[ $BO_QUA_BAN_THU == true ]]; then
+            echo "::warning::Sửa gấp: bỏ bước bản thử theo ô bo_qua_ban_thu của lượt chạy tay"; cmd+=" bo-qua-ban-thu"
+          fi
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$SSH_TARGET" "$cmd" \
+            < "$RUNNER_TEMP/release.tar"
 
       # Nhật ký triển khai nằm ở đây và ở tab Environments → hao, không mở PR tài liệu chỉ để ghi "đã triển khai".
       - name: Tóm tắt triển khai
@@ -136,12 +161,15 @@ jobs:
           PREV: ${{ steps.diff.outputs.prev }}
           SKIP: ${{ steps.diff.outputs.skip }}
           DIFF_OUTCOME: ${{ steps.diff.outcome }}
+          STAGING_OUTCOME: ${{ steps.staging.outcome }}
           DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
         run: |
           if [[ $DIFF_OUTCOME == failure ]]; then kq="DỪNG ở kiểm diff (gate SQL/migration hoặc thiếu mốc): triển khai tay theo runbook"
           elif [[ $SKIP == 1 ]]; then kq="BỎ QUA: không đổi mã app, đã chạy đúng SHA hoặc SHA cũ hơn bản đang chạy"
-          elif [[ $DEPLOY_OUTCOME == success ]]; then kq="ĐÃ TRIỂN KHAI lên hao, kiểm sống và đọc thử sổ đạt"
-          else kq="LỖI khi triển khai ($DEPLOY_OUTCOME); script trên hao tự quay lại bản trước nếu kiểm sống hoặc đọc thử lỗi (mã ở log bước đẩy gói)"; fi
+          elif [[ $STAGING_OUTCOME == failure ]]; then kq="DỪNG ở bản thử: bản thử hỏng và đã tự quay lại, máy thật không đổi (mã ở log bước bản thử)"
+          elif [[ $DEPLOY_OUTCOME == success && $BO_QUA_BAN_THU == true ]]; then kq="ĐÃ TRIỂN KHAI thẳng lên máy thật (sửa gấp, BỎ QUA bản thử), kiểm sống và đọc thử sổ đạt"
+          elif [[ $DEPLOY_OUTCOME == success ]]; then kq="ĐÃ TRIỂN KHAI lên bản thử rồi máy thật, kiểm sống và đọc thử sổ đạt cả hai"
+          else kq="LỖI khi triển khai ($DEPLOY_OUTCOME); script trên hao tự quay lại bản trước nếu kiểm sống hoặc đọc thử lỗi (mã ở log bước Lên máy thật)"; fi
           {
             echo "## Deploy hao"
             echo

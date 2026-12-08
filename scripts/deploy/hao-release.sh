@@ -4,12 +4,33 @@
 #
 #   current            in SHA đang chạy (hoặc "none")
 #   deploy <sha40>     nhận tar của gói mã từ stdin, chuyển symlink, restart, kiểm sống, kiểm sau deploy, lỗi thì quay lại
+#   deploy <sha40> bo-qua-ban-thu
+#                      sửa gấp lúc bản thử hỏng: máy thật nhận SHA dù bản thử chưa chạy (vẫn kiểm sống, kiểm sau deploy)
+#   staging current|deploy <sha40>
+#                      y như trên, cho bản thử (staging): conf riêng nên unit, cổng, RELEASES_DIR, khóa lượt và mốc số sổ riêng
 set -euo pipefail
 
+read -r -a args <<< "${SSH_ORIGINAL_COMMAND:-$*}"
 CONF=${WEBDEBIT_DEPLOY_CONF:-/etc/webdebit-deploy.conf}
+target=may-that
+if [[ ${args[0]:-} == staging ]]; then
+  target=staging
+  CONF=${WEBDEBIT_STAGING_CONF:-/etc/webdebit-deploy-staging.conf}
+  args=("${args[@]:1}")
+fi
+action=${args[0]:-}
+sha=${args[1]:-}
+flag=${args[2]:-}
+if [[ -n $flag ]] && ! [[ $target == may-that && $action == deploy && $flag == bo-qua-ban-thu ]]; then
+  echo "tham số không nhận: $flag" >&2; exit 2
+fi
 # shellcheck source=/dev/null
 . "$CONF"
 : "${RELEASES_DIR:?}" "${CURRENT_LINK:?}" "${UNIT:?}" "${HEALTH_URL:?}"
+# Conf của máy thật có STAGING_CONF thì máy thật chỉ nhận SHA mà bản thử đang chạy (đã qua kiểm sống và kiểm sau deploy trên DB
+# bản sao). Bản thử không tự chặn chính nó.
+STAGING_CONF=${STAGING_CONF:-}
+if [[ $target == staging ]]; then STAGING_CONF=; fi
 KEEP=${KEEP:-5}
 # Kiểm sống chạm DB (audit DevOps 31/10, #6): /healthz cùng gốc với HEALTH_URL, trừ khi conf đặt HEALTHZ_URL.
 [[ $HEALTH_URL =~ ^(https?://[^/]+) ]] || { echo "HEALTH_URL không hợp lệ" >&2; exit 2; }
@@ -20,11 +41,12 @@ CHECK_URL=${CHECK_URL:-$HEALTHZ_URL/sau-deploy}
 # Số sổ đang dùng của lượt đạt gần nhất; lượt sau gửi lên để thấy số sổ tụt bất thường. Số giảm là đúng thì xóa file này.
 COUNT_FILE=${COUNT_FILE:-$RELEASES_DIR/.so-dang-dung}
 
-read -r -a args <<< "${SSH_ORIGINAL_COMMAND:-$*}"
-action=${args[0]:-}
-sha=${args[1]:-}
-
 current_sha() { cat "$CURRENT_LINK/.release-sha" 2>/dev/null || echo none; }
+
+staged_sha() {
+  # Đọc conf bản thử trong tiến trình con: biến của nó không đè biến của máy thật.
+  ( set +u; CURRENT_LINK=; . "$STAGING_CONF" 2>/dev/null; cat "$CURRENT_LINK/.release-sha" 2>/dev/null ) || echo none
+}
 
 alive() {
   # Chỉ 200: /healthz chạy SELECT 1 qua psql của app; DB hỏng trả 503, route thiếu trả 403/404 đều là lỗi.
@@ -70,6 +92,15 @@ case $action in
     prev=
     [[ -f $CURRENT_LINK/.release-sha ]] && prev=$(readlink -f "$CURRENT_LINK")
     if [[ $(current_sha) == "$sha" ]]; then echo "đã chạy $sha, bỏ qua"; exit 0; fi
+    # Sửa gấp lúc bản thử hỏng (DB bản thử làm mới lỗi, unit bản thử hỏng): lượt Deploy hao chạy tay với ô bo_qua_ban_thu gửi
+    # `deploy <sha> bo-qua-ban-thu` (docs/hao-auto-deploy.md#sửa-gấp-khi-bản-thử-hỏng). Kiểm sống và kiểm sau deploy vẫn chạy.
+    if [[ -n $STAGING_CONF && $flag == bo-qua-ban-thu ]]; then
+      echo "BỎ QUA bản thử (sửa gấp): bản thử đang chạy $(staged_sha), máy thật nhận $sha" >&2
+    elif [[ -n $STAGING_CONF ]] && [[ $(staged_sha) != "$sha" ]]; then
+      echo "bản thử chưa chạy $sha (đang chạy: $(staged_sha)): không đưa lên máy thật, máy thật giữ $(current_sha);" \
+        "lên bản thử trước bằng 'staging deploy $sha' (docs/hao-auto-deploy.md, mục Bản thử)" >&2
+      exit 6
+    fi
 
     rm -rf "$new.tmp"
     install -d -m 755 "$new.tmp"
