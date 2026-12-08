@@ -68,6 +68,18 @@ systemd). Kiểm `systemctl show v7-ledger-api -p NFileDescriptorStore` là 2 (h
 Gỡ: xóa `giu-cong.conf`, `daemon-reload`, `systemctl stop` rồi `start v7-ledger-api.service` (stop để systemd bỏ socket đang
 giữ). Bỏ phần hộp việc: xóa `hop-viec.json` (API không có file thì tính từ đầu).
 
+**Bổ sung 8/12/2026: `KillMode=mixed`.** Mặc định `control-group` gửi SIGTERM tới cả psql con, nên dừng êm không còn gì để chờ:
+lệnh đang chạy vẫn bị cắt (1–8/12: 14 dòng `psql lỗi … không có stderr` đúng giây `Stopping`, dừng êm trung vị 0 giây). Thêm
+drop-in riêng, `daemon-reload`, không cần khởi động lại ([nhật ký](../docs/deploys/2026-12-08-uu-tien-so-tren-hao.md)):
+
+```ini
+# /etc/systemd/system/v7-ledger-api.service.d/dung-em.conf
+[Service]
+KillMode=mixed
+```
+
+SIGTERM chỉ tới tiến trình chính; tiến trình chính thoát thì systemd SIGKILL phần còn lại (psql của lượt nền hộp việc).
+
 ## Tiêu chí nghiệm thu
 
 - [x] `tests/test_v7_api_restart.py`: nhận fd systemd trao và xóa biến `LISTEN_*`; env thiếu, sai PID, hỏng thì tự bind; lấy
@@ -85,3 +97,6 @@ giữ). Bỏ phần hộp việc: xóa `hop-viec.json` (API không có file thì
   [nhật ký](../docs/deploys/2026-12-03-api-khoi-dong-lai.md)).
 - [x] Máy đo từ PC trong một lần `systemctl restart`: không lần nào bị từ chối, hộp việc không về `computing` (3/12/2026, lâu
   nhất chờ 1,95 giây).
+- [x] Yêu cầu đang chạy không bị cắt (8/12/2026, sau `KillMode=mixed`): ba luồng từ PC gọi liên tục `GET /api/v7/ledger/events`
+  (mỗi lần một psql) qua một lần `restart`: 193/193 lần 200, `dừng êm xong sau 0.5 giây`, không dòng `psql lỗi`, PostgreSQL không
+  `connection to client lost`.
