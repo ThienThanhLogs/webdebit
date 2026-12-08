@@ -156,6 +156,22 @@ class TripSourceMatchTests(unittest.TestCase):
         _, found = found_for(rows, source)
         self.assertEqual([s["cont"] for g, s, b, _ in found if g == "KHAC_KHACH"], ["CHAU0000004"])
 
+    def test_owner_written_only_as_a_code_is_its_own_owner(self):
+        """8/12/2026: chủ hàng chỉ ghi mã (HTH343) từng thành khóa rỗng, chuyến chưa ghép được gợi ý sổ của mã khác (HTH198)."""
+        self.assertEqual((match.owner_key("hth 343"), match.owner_key("Nguyen Van A HTH12")), ("HTH343", "NGUYENVANA"))
+        self.assertFalse(match.same_owner("HTH34", "HTH343"))
+        rows = [sheet("SO GIA 1", i, f"ONEU000000{i}", f"2026-03-0{i}") for i in (1, 2)]
+        rows += [sheet("SO GIA 2", 3, "TWOU0000003", "2026-03-03"), sheet("SO GIA 2", 4, "TWOU0000004", "2026-03-04")]
+        rows += [sheet("HTH343 GIA", i, f"TRDU000000{i}", f"2026-03-0{i}") for i in (5, 7)]
+        source = [src("ONEU0000001", "2026-03-01", owner="HTH198"), src("ONEU0000002", "2026-03-02", owner="HTH 198"),
+                  src("TWOU0000003", "2026-03-03", owner="HTH343"), src("TWOU0000004", "2026-03-04", owner="HTH198"),
+                  src("TRDU0000005", "2026-03-05", owner="HTH343"), src("TRDU0000007", "2026-03-07", owner="hth343"),
+                  src("NEWU0000006", "2026-03-06", owner="HTH343")]
+        _, found = found_for(rows, source)
+        self.assertEqual(sorted(s["cont"] for g, s, b, _ in found if g == "KHAC_KHACH"), ["TWOU0000004"])   # 2 chuyến mỗi mã: hòa
+        unpaired = [b for g, s, b, _ in found if s is None]
+        self.assertEqual([(b["cont"], b["suggest_tab"]) for b in unpaired], [("NEWU0000006", "HTH343 GIA")])
+
     def test_money_row_and_its_own_month_block_win_a_tie(self):
         rows = [sheet("J", 150, "TEJU1000002", "2026-07-03", month="2026-06", amount=0),
                 sheet("J", 168, "TEJU1000002", "2026-07-03", month="2026-07"),
