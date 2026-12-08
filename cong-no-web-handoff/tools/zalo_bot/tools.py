@@ -97,6 +97,7 @@ ROUTES = {
     "conversations": Route("/api/v7/zalo/conversations", {"q": re.compile(r"[^\x00-\x1f&#]{1,100}")}),
     "containers": Route("/api/v7/containers/find", {"q": re.compile(r"[A-Z0-9.-]{4,20}")}),
     "duplicate_containers": Route("/api/v7/containers/duplicates", {"offset": re.compile(r"\d{1,6}")}),
+    "month_end": Route("/api/v7/month-end-totals", {"from": MONTH01, "to": MONTH01}),
     "inbox": Route("/api/v7/inbox"),
     "activity": Route("/api/v7/activity", {"day": DAY}, admin=True),
     "machine": Route("/api/v7/machine/now", admin=True),
@@ -485,11 +486,15 @@ def so_khach_thang(ctx: Context, args: dict) -> dict:
         return [row for row in data.get(key, []) if isinstance(row, dict) and _in_month(row, month)]
 
     summary = next((row for row in data.get("months", []) if isinstance(row, dict) and str(row.get("month", "")).startswith(month)), None)
-    # Ổ khóa tháng của sổ này (V7-SO, khóa tháng 24/10/2026): true khóa, false mở; null khi sổ chưa có trạng thái tháng đó.
+    # Ổ khóa tháng của sổ này (V7-SO, khóa tháng 24/10/2026), như trang Sổ khách đọc (so-khach-v7-entry-ui.js): tháng có dòng
+    # trạng thái thì theo dòng đó; không có dòng thì chỉ tháng hiện tại (`today_month`, giờ VN) mở. Thiếu `today_month` thì null.
     locks = {str(row.get("month", ""))[:7]: row.get("locked") for row in data.get("month_locks") or [] if isinstance(row, dict)}
+    today = str(data.get("today_month") or "")[:7]
     locked = locks.get(month)
+    if not isinstance(locked, bool):
+        locked = month != today if MONTH.fullmatch(today) else None
     return {**_book(ctx, customer, "Sổ khách", f"/so-khach-v7-live.html?customer={customer}&month={month}", data), "thang": month,
-            "thang_khoa": locked if isinstance(locked, bool) else None,
+            "thang_khoa": locked,
             "tong_no_vnd": data.get("total_outstanding_vnd"), "thang_nay": compact(summary, "so_khach_thang"),
             "chuyen": compact(pick("trips"), "so_khach_thang"), "phieu_thu": compact(pick("receipts"), "so_khach_thang"),
             "dieu_chinh": compact(pick("adjustments"), "so_khach_thang")}
@@ -1039,6 +1044,33 @@ def container_trung(ctx: Context, args: dict) -> dict:
                            "bo_qua_tiep có giá trị thì còn trang kết quả."}
 
 
+def _month_index(month: str) -> int:
+    return int(month[:4]) * 12 + int(month[5:7]) - 1
+
+
+def no_cuoi_thang(ctx: Context, args: dict) -> dict:
+    """TONG-NO-THANG-01: tổng nợ cuối từng tháng của mọi sổ, mặc định 12 tháng tới tháng này. Kiểm khoảng trước khi gọi API
+    (cùng luật SQL) để model nhận mã lỗi rõ thay vì lỗi 400 chung."""
+    now = _vn_today(ctx)
+    current = f"{now.year}-{now.month:02d}"
+    den = _pattern(args, "den", MONTH) or current
+    tu = _pattern(args, "tu", MONTH)
+    if den > current:
+        raise ToolError("thang_chua_toi")
+    if tu is not None and (tu > den or _month_index(den) - _month_index(tu) > 35):
+        raise ToolError("khoang_thang_sai_toi_da_36")
+    data = ctx.get("month_end", **{"to": f"{den}-01", **({"from": f"{tu}-01"} if tu else {})})
+    rows = [{"thang": row["month"][:7], "no_cuoi_thang_vnd": row["receivable_vnd"], "so_khach_con_no": row["receivable_customers"],
+             "tra_du_vnd": row["credit_vnd"], "so_khach_tra_du": row["credit_customers"],
+             "so_du_rong_vnd": row["end_of_month_vnd"], "so_du_dau_thang_vnd": row["prior_months_vnd"],
+             "phat_sinh_vnd": row["charges_vnd"], "da_thu_vnd": row["received_vnd"]} for row in data["months"]]
+    return {**ctx.stamp("Tổng quan", "/dashboard-v7.html", data), "tu": data["from"][:7], "den": data["to"][:7],
+            "thang_hien_tai": data["current_month"][:7], "theo_thang": rows,
+            "ghi_chu_bot": "no_cuoi_thang_vnd cộng các khách còn nợ cuối tháng, như Tổng nợ trên Tổng quan; tra_du_vnd (số âm) là khách "
+                           "trả dư; so_du_rong_vnd = hai phần cộng lại = so_du_dau_thang_vnd + phat_sinh_vnd − da_thu_vnd. Tháng hiện "
+                           "tại chưa hết: số là đến hôm nay. Mọi sổ đang hoạt động, tính như thanh tháng Sổ khách."}
+
+
 def khoang_thoi_gian(ctx: Context, args: dict) -> dict:
     phrase = args.get("cau")
     if not isinstance(phrase, str) or len(phrase) > 100:
@@ -1060,6 +1092,11 @@ TOOLS: tuple[Tool, ...] = (
          ("khach_id",), chi_tiet_viec, admin=True),
     Tool("container_trung", "Tìm container có ở nhiều khách trên toàn sổ, mọi tháng, không cần biết trước số cont. "
          "Gọi tiếp bo_qua_tiep nếu còn; không tự kết luận nhập trùng.", {"bo_qua": {"type": "integer"}}, (), container_trung),
+    Tool("no_cuoi_thang", "Tổng nợ cuối từng tháng của cả công ty (mọi khách), mặc định 12 tháng tới tháng này; `tu`, `den` "
+         "YYYY-MM, tối đa 36 tháng, không quá tháng này. Mỗi tháng: nợ cuối tháng và số khách còn nợ, khách trả dư, số dư ròng, "
+         "đầu tháng, phát sinh, đã thu; tháng này chưa hết là số đến hôm nay. Dùng cho câu nợ cuối tháng, nợ tăng hay giảm qua các "
+         "tháng, vẽ biểu đồ theo tháng.",
+         {"tu": MONTH_PARAM, "den": MONTH_PARAM}, (), no_cuoi_thang),
     Tool("khoang_thoi_gian", "Đổi 'hai tháng vừa rồi', 'trên 3 tháng', 'từ 3 tháng' ra mốc lịch giờ Việt Nam. "
          "Nêu khoảng đã dùng. Riêng trễ nợ dùng danh_sach_khach tre_thang/so_sanh, không dùng tuổi ngày chuyến.",
          {"cau": {"type": "string"}}, ("cau",), khoang_thoi_gian),
@@ -1085,8 +1122,8 @@ TOOLS: tuple[Tool, ...] = (
          "`thang` thì chi tiết tháng đó (phát sinh, đã thu, chuyến kèm số cont, nơi đi/đến, phiếu).",
          {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id",), no_theo_thang),
     Tool("so_khach_thang", "Chuyến (số cont, booking, nơi đi/đến, shipper, hãng tàu, giá), phiếu thu, điều chỉnh của một khách trong "
-         "một tháng (trang Sổ khách); `thang_khoa` true/false: tháng đó của sổ đang khóa hay mở (khóa theo từng sổ; null: sổ chưa "
-         "có trạng thái tháng đó).", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
+         "một tháng (trang Sổ khách); `thang_khoa` true/false: tháng đó của sổ đang khóa hay mở (khóa theo từng sổ; tháng chưa "
+         "mở/khóa tay lần nào thì chỉ tháng hiện tại mở).", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
     Tool("lich_su_so", "Ai sửa gì trong sổ một khách: tên người làm (Máy là máy tự ghi), loại thao tác, giá trị trước → sau, lúc nào; "
          "mặc định 7 ngày gần nhất, tối đa 50 thao tác. Không có chữ ghi chú hay lý do gõ tay.",
          {**ID_PARAM, "tu_ngay": DAY_PARAM, "den_ngay": DAY_PARAM}, ("khach_id",), lich_su_so),
@@ -1169,7 +1206,7 @@ def self_check(api: WebApi, user: User, now: float, docs_root: Path | None = Non
         for name, args in (("no_khach", {}), ("no_theo_thang", {}), ("so_khach_thang", {"thang": month}), ("lich_su_so", {}),
                            ("bang_gia", {}), ("hua_tra", {})):
             attempt(name, {"khach_id": sample, **args})
-    for name in ("bang_thu", "bao_cao_thang", *(tool.name for tool in TOOLS if tool.admin and not tool.required)):
+    for name in ("bang_thu", "bao_cao_thang", "no_cuoi_thang", *(tool.name for tool in TOOLS if tool.admin and not tool.required)):
         if user.role == "admin" or not BY_NAME[name].admin:
             attempt(name, {})
     attempt("tim_khach", {"ten": "a"})

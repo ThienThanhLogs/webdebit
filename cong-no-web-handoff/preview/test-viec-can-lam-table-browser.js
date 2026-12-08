@@ -420,6 +420,30 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       assert.deepEqual(posted.map(p => p.route), ['/api/v7/customers/commodity', '/api/v7/customers/transport']);
     });
   });
+  test('TEN-MAT-HANG-01: chuyến khác mặt hàng có sổ gợi ý, Vào sổ nhớ tên hỏi lại rồi gửi tên của dòng', async () => {
+    const posted = [];
+    const detail = { ...ledger, sheet_sync: { items: [{ sync_state: 'NEW', source_fingerprint: sha, container: 'FAKE-CHUOI', event_date: '2026-12-06',
+      customer_name: 'ma  mẫu 343', commodity: 'CHUỐI', book_match: 'COMMODITY_MISMATCH', candidate_books: [{ id: 2, name: 'Mẫu', commodity: 'Sầu riêng' }],
+      suggested_books: [{ id: 5, name: 'Mẫu Chuối', commodity: 'Chuối', version: 9, reasons: ['cùng tên', 'cùng nơi đi'] },
+        { id: 6, name: 'Mẫu Chuối B', commodity: 'Chuối', version: 4, reasons: [] }] }], removed_items: [] } };
+    await withPage({ posted, ledger: detail, unsorted: [{ customer_id: 2 }] }, async page => {
+      await page.locator('[data-book="2"] .book-name').click();
+      const row = page.locator('li', { hasText: 'FAKE-CHUOI' });
+      assert.match(await row.innerText(), /Sheet ghi CHUỐI, khác mặt hàng sổ này · cùng tên, cùng nơi đi/);
+      assert.equal(await row.locator('[data-trip-book]').count(), 0);   // ô chọn sổ cùng khách nhường chỗ cho sổ gợi ý
+      assert.equal(await row.locator('[data-remember-book]').inputValue(), '5');
+      assert.equal(await row.locator('[data-remember-book] option').nth(0).getAttribute('title'), 'cùng tên, cùng nơi đi');
+      await row.locator('[data-remember-book]').selectOption('6'); await row.locator('[data-remember-trip]').click();
+      assert.match(await page.locator('.action-description').innerText(), /Gán tên «MA MẪU 343» cho sổ Mẫu Chuối B \(Chuối\) · chuyến Chuối tên này tự vào sổ đó ở lượt máy sau, chưa giá; nợ chưa đổi/);
+      await page.locator('[data-action-write]').click(); await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
+      assert.equal(posted[0].route, '/api/v7/admin/booking-names/remember');
+      const { idempotency_key: key, ...sent } = posted[0].body;
+      assert.match(key, /^[0-9a-f-]{36}$/);
+      assert.deepEqual(sent, { customer_id: 2, expected_version: ledger.version, source_fingerprint: sha, target_customer_id: 6, target_version: 4,
+        name: 'MA MẪU 343' });
+      assert.match(await page.locator('body').innerText(), /Đã nhớ\. Máy đưa chuyến vào sổ ở lượt sau\./);
+    });
+  });
   test('chọn sổ cho riêng chuyến; gán mặt hàng riêng; hoàn tác đúng khóa lô vừa ghi', async () => {
     const posted = [];
     const detail = { ...ledger, sheet_sync: { items: [{ sync_state: 'NEW', source_fingerprint: sha, container: 'FAKE-NEW', event_date: '2026-01-02',

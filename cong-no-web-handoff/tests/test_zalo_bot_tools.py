@@ -44,7 +44,8 @@ DATA = {
                   {"container": "MAUU1000102", "event_date": "2026-11-01", "amount_vnd": "250000000"}],
         "receipts": [{"pid": 5, "date": "2026-10-20", "amount_vnd": "45000", "reference": "STK 0123456789", "void_reason": None}],
         "adjustments": [], "legacy_rows": [{"display": "chữ thô"}], "sheet_sync": {"x": 1},
-        "month_locks": [{"month": "2026-10-01", "locked": True}, {"month": "2026-11-01", "locked": False}]},
+        "month_locks": [{"month": "2026-10-01", "locked": True}, {"month": "2026-11-01", "locked": False}],
+        "today_month": "2026-12-01"},
     "/api/v7/ledger?customer=8": {"total_outstanding_vnd": "3300000", "months": [], "receipts": [], "adjustments": [], "trips": [
         {"id": 41, "month": "2026-11-01", "event_date": "2026-11-05", "container": "TESU 2000201", "status": "confirmed",
          "is_missing_price": False, "amount_vnd": "3300000", "origin": "Kho riêng"},
@@ -167,11 +168,12 @@ class ToolTests(unittest.TestCase):
 
     def test_staff_only_get_the_six_user_pages_tools(self):
         staff = {tool.name for tool in tools.for_role("user")}
-        self.assertEqual(len(staff), 16)                  # thêm cont nhiều khách và khoảng thời gian
+        self.assertEqual(len(staff), 17)                  # thêm cont nhiều khách, khoảng thời gian, tổng nợ cuối tháng
         self.assertIn("tra_tai_lieu", staff)
+        self.assertIn("no_cuoi_thang", staff)             # TONG-NO-THANG-01: số cả công ty như Tổng quan, mọi login xem được
         self.assertFalse(staff & {"viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web", "viec_can_lam", "viec_web",
                                   "nguoi_dung_web", "loai_phu_phi", "chi_tiet_viec"})
-        self.assertEqual(len(tools.for_role("admin")), 26)
+        self.assertEqual(len(tools.for_role("admin")), 27)
         self.assertNotIn("doi_soat", tools.BY_NAME)       # WEB-CHINH-01: thôi đối chiếu Sheet sổ nợ từ 1/12/2026
         for tool in tools.TOOLS:
             schema = tool.schema()["input_schema"]
@@ -284,10 +286,11 @@ class ToolTests(unittest.TestCase):
             self.assertNotIn(secret, text)
 
     def test_month_view_says_whether_that_month_of_the_book_is_locked(self):
-        """Đo trên hao 8/12/2026: hỏi "tháng trước đã khóa chưa" bot chỉ tra được tài liệu, không thấy ổ khóa của sổ."""
+        """Đo trên hao 8/12/2026: hỏi "tháng trước đã khóa chưa" bot chỉ tra được tài liệu, không thấy ổ khóa của sổ. Như trang Sổ
+        khách: tháng có dòng trạng thái theo dòng đó; không có dòng thì chỉ tháng hiện tại mở; sổ thiếu today_month thì null."""
         lock = [self.run_tool("so_khach_thang", {"khach_id": khach, "thang": month})[0]["thang_khoa"]
-                for khach, month in ((7, "2026-10"), (7, "2026-11"), (7, "2026-12"), (9, "2026-10"))]
-        self.assertEqual(lock, [True, False, None, None])
+                for khach, month in ((7, "2026-10"), (7, "2026-11"), (7, "2026-12"), (7, "2026-09"), (9, "2026-10"))]
+        self.assertEqual(lock, [True, False, False, True, None])
 
     def test_q5_reason_and_error_are_codes_only(self):
         """Q5 (24/11/2026): lý do, lỗi gửi model chỉ khi là mã máy; chữ gõ tay thành None."""
@@ -375,7 +378,8 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(set(tools.KEEP), {tool.name for tool in tools.TOOLS} - {"tim_khach", "lan_cuoi_noi_chuyen", "tra_tai_lieu", "thu_chi", "nhat_ky_web",
                                                                                      "tim_container", "viec_can_lam", "danh_sach_khach",
                                                                                  "viec_web", "nguoi_dung_web", "loai_phu_phi",
-                                                                                 "chi_tiet_viec", "container_trung", "khoang_thoi_gian"})
+                                                                                 "chi_tiet_viec", "container_trung", "khoang_thoi_gian",
+                                                                                 "no_cuoi_thang"})
 
     def test_viec_web_lists_open_work_first_and_recent_done_without_tech_or_history(self):
         """THEO-DOI-01: việc chờ sếp quyết trước, rồi đang làm; việc đã lên mới trước; không chi tiết kỹ thuật, lịch sử, ảnh."""

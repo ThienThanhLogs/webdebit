@@ -124,6 +124,8 @@ def check_khach_web(pg):
     call(pg, "set_booking_name", customer, version(pg, customer), "ten-7", "CHU HANG CU 126", False)
     require(_listed(pg, customer)["booking_names"] == ["CHU HANG CU 126", "KHACH GIA 413", "KHACH GIA 413 B"], "moved name")
 
+    check_ten_nhieu_so(pg, customer)
+
     for role in ("sokhach_app",):
         for signature in (CREATE, SET_NAME):
             pg.true(f"has_function_privilege('{role}','{signature}','EXECUTE')", f"{role} cannot run {signature}")
@@ -142,4 +144,47 @@ def check_khach_web(pg):
     original, names_before = pg.value(catalog), _rows(pg)
     pg.sql(migration)
     pg.sql(migration)
+    # Bản 24/11 trả set_booking_name cũ; chạy lại migration TEN-MAT-HANG-01 (đứng sau trong chuỗi) thì về bản hiện hành.
+    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-ten-nhieu-so.sql").read_text(encoding="utf-8"))
     require(pg.value(catalog) == original and _rows(pg) == names_before, "migration rerun changed definitions or data")
+
+
+def _book_of(pg, commodity, mode="CANG"):
+    """Sổ giả có mặt hàng và phương thức (new_book chỉ tạo sổ trống)."""
+    book = new_book(pg, ("2026-01-01", 100))
+    pg.sql(f"INSERT INTO sokhach.commodity(name) VALUES ({_lit(commodity)}) ON CONFLICT (name) DO NOTHING")
+    pg.sql(f"UPDATE sokhach.customer SET commodity_id=(SELECT id FROM sokhach.commodity WHERE name={_lit(commodity)}),"
+           f" transport_mode={_lit(mode)} WHERE id={book}")
+    return book
+
+
+def _lit(value):
+    return "'" + value.replace("'", "''") + "'"
+
+
+def check_ten_nhieu_so(pg, durian):
+    """TEN-MAT-HANG-01: một tên ở nhiều sổ khi các sổ khác mặt hàng, đều có mặt hàng, không đi bộ. durian: sổ Dừa/CANG giữ KHACH GIA 413."""
+    banana = _book_of(pg, "Chuối giả")
+    v = version(pg, banana)
+    added = call(pg, "set_booking_name", banana, v, "nhieu-so-1", "KHACH GIA 413", False, actor="quan-ly-thu")
+    require(added == {"booking_names": ["KHACH GIA 413"], "version": v + 1}, f"second book of another commodity: {added}")
+    require("KHACH GIA 413" in _listed(pg, durian)["booking_names"], "first book lost the shared name")
+    require(pg.value("SELECT count(*) FROM sokhach.booking_name WHERE name='KHACH GIA 413'") == "2", "shared name not two rows")
+    # Cùng mặt hàng với một sổ đang giữ, sổ đi bộ, sổ chưa có mặt hàng: từ chối như cũ.
+    for book in (_book_of(pg, "Dừa"), _book_of(pg, "Xoài giả", "BO"), new_book(pg, ("2026-01-01", 100))):
+        reject_call(pg, "set_booking_name", book, version(pg, book), "nhieu-so-sai", "KHACH GIA 413", False, error="BOOKING_NAME_TAKEN")
+    # Một sổ giữ tên chưa có mặt hàng (hay đi bộ) thì sổ khác không gán thêm được.
+    plain, road = new_book(pg, ("2026-01-01", 100)), _book_of(pg, "Xoài giả", "BO")
+    call(pg, "set_booking_name", plain, version(pg, plain), "nhieu-so-2", "TEN TRON GIA", False)
+    call(pg, "set_booking_name", road, version(pg, road), "nhieu-so-3", "TEN BO GIA", False)
+    for name in ("TEN TRON GIA", "TEN BO GIA"):
+        reject_call(pg, "set_booking_name", banana, version(pg, banana), "nhieu-so-4", name, False, error="BOOKING_NAME_TAKEN")
+    # Tạo sổ mới với tên đã ở sổ khác vẫn bị chặn (create_customer không đổi).
+    reject_call(pg, "create_customer", "KHACH NHIEU SO", "Xoài giả", "CANG", json.dumps(["KHACH GIA 413"]), "nhieu-so-5",
+                error="BOOKING_NAME_TAKEN")
+    # Hoàn tác migration dừng khi còn tên ở hai sổ, không xóa hộ.
+    rollback = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-ten-nhieu-so.rollback.sql").read_text(encoding="utf-8")
+    pg.rejects(rollback, message="BOOKING_NAME_SHARED")
+    # Bỏ tên ở một sổ không đụng sổ kia.
+    removed = call(pg, "set_booking_name", banana, version(pg, banana), "nhieu-so-6", "KHACH GIA 413", True)
+    require(removed["booking_names"] == [] and "KHACH GIA 413" in _listed(pg, durian)["booking_names"], "remove touched the other book")

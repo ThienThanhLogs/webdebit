@@ -26,6 +26,7 @@ import v7_booking_view
 import v7_sheet_refresh
 from v7_api_tables import ERRORS, MAX_BIGINT
 from v7_api_validate import ApiError, bad, no_duplicates, positive_int
+from v7_book_fingerprint import needs_suggestion, ranker_for
 from v7_detail_queue import load_detail_snapshot, project_details
 from v7_header_fees import project as project_headers
 from v7_header_fees import write_lines as header_lines
@@ -323,15 +324,21 @@ def sheet_projection(runner: Psql, ledger: dict, actor: str) -> dict:
         if any(t.get("id") == after.get("target", {}).get("id") and not t.get("deleted") for t in target.get("trips", [])):
             assigned[after.get("sheet_value")] = True
     items = []
+    ranker = None
     for row in result["items"]:
         source = trip_identity(row)
+        suggested = []
+        if needs_suggestion(row):   # TEN-MAT-HANG-01 (B3): sổ gợi ý theo dấu vân, chỉ dựng bảng đếm khi có dòng cần
+            ranker = ranker or ranker_for(base)
+            suggested = ranker.suggest(row, customers, ledger["customer_id"])
         if source in assigned:
             continue
         # K3: chuyến mới ở tháng khóa (máy không vào được) và dòng khớp nhiều chuyến chỉ đóng được theo dấu vân dòng Sheet.
         closable = (row.get("sync_state") == "NEW" and _month_locked(ledger, str(row.get("event_date") or "")[:7]))             or row.get("sync_reason") == "AMBIGUOUS_MATCH"
         items.append({**row, "source_fingerprint": source, "closable": closable,
                       "closed": closable and source_kept(ledger, "trip", source),
-                      "candidate_books": [{k: c.get(k) for k in ("id", "name", "display_name", "commodity", "transport_mode", "version")} for c in candidates]})
+                      "candidate_books": [{k: c.get(k) for k in ("id", "name", "display_name", "commodity", "transport_mode", "version")} for c in candidates],
+                      "suggested_books": suggested})
     # CHUYEN-KHONG-HOI-01: dòng chờ tab Sheet chỉ để xem; dòng người đã gán sang sổ khác thì không còn chờ ở sổ này.
     waiting = [row for row in result.get("waiting_items") or [] if trip_identity(row) not in assigned]
     return {**result, "items": items, "new_count": sum(r["sync_state"] == "NEW" and not r["closed"] for r in items),
