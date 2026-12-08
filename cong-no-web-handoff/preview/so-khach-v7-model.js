@@ -1,3 +1,4 @@
+// @ts-check
 /* Pure V7 customer ledger money model. Plans describe changes; caller applies them. */
 const SoKhachV7Model = (() => {
   function vnd(value, signed = false) {
@@ -111,8 +112,8 @@ const SoKhachV7Model = (() => {
       const parsed = match && new Date(Date.UTC(+match[3], +match[2] - 1, +match[1]));
       if (!parsed || parsed.getUTCFullYear() !== +match[3] || parsed.getUTCMonth() + 1 !== +match[2]
         || parsed.getUTCDate() !== +match[1]) errors.push(`Dòng ${index + 1}: ngày chuyến không hợp lệ`);
-      let unitPriceVnd = null;
-      let otherFeeVnd = null;
+      let unitPriceVnd = /** @type {string | null} */ (null);
+      let otherFeeVnd = /** @type {string | null} */ (null);
       try { if (price) unitPriceVnd = parseVnd(price).toString(); }
       catch { errors.push(`Dòng ${index + 1}: đơn giá không hợp lệ`); }
       try { if (fee) otherFeeVnd = parseVnd(fee).toString(); }
@@ -227,7 +228,7 @@ const SoKhachV7Model = (() => {
     if (field === "event_date") {
       const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
       const padded = match ? `${match[1].padStart(2, "0")}/${match[2].padStart(2, "0")}/${match[3]}` : "";
-      if (!validDate(padded)) throw new Error("Ngày phải dạng dd/mm/yyyy.");
+      if (!match || !validDate(padded)) throw new Error("Ngày phải dạng dd/mm/yyyy.");
       const iso = `${match[3]}-${padded.slice(3, 5)}-${padded.slice(0, 2)}`;
       if (todayIso && iso > todayIso) throw new Error("Ngày không được sau hôm nay.");
       return iso;
@@ -283,7 +284,7 @@ const SoKhachV7Model = (() => {
         ? (left < row.outstandingVnd ? left : row.outstandingVnd) : 0n;
       if (applied > 0n) {
         lines.push({ monthKey: row.monthKey, amountVnd: applied.toString(), kind: "debt" });
-        left -= applied;
+        left -= /** @type {bigint} */ (applied);
       }
     }
     if (left > 0n) {
@@ -492,7 +493,7 @@ const SoKhachV7Model = (() => {
     const money = value => value === null || value === undefined ? null : vnd(String(value), true);
     const rows = new Map((Array.isArray(months) ? months : []).map(row => [keyOf(row.month), row]));
     const first = shift(keyOf(today), 1 - count);
-    let carry = null;
+    let carry = /** @type {bigint | null} */ (null);
     for (const key of [...rows.keys()].sort()) {
       if (key < first && money(rows.get(key).end_of_month_vnd) !== null) carry = money(rows.get(key).end_of_month_vnd);
     }
@@ -507,9 +508,9 @@ const SoKhachV7Model = (() => {
     const top = values.reduce((max, value) => value > max ? value : max, 0n);
     const at = value => value === null ? null : top === bottom ? 0 : Number((value - bottom) * 10000n / (top - bottom)) / 10000;
     for (const item of items) Object.assign(item, { chargesAt: at(item.chargesVnd), receivedAt: at(item.receivedVnd), endAt: at(item.endVnd) });
-    const points = items.map((item, index) => [item.endVnd, index]).filter(([value]) => value !== null);
+    const points = /** @type {[bigint, number][]} */ (items.map((item, index) => [item.endVnd, index]).filter(([value]) => value !== null));
     return { items, zeroAt: at(0n), low: points.length ? points.reduce((best, point) => point[0] < best[0] ? point : best)[1] : null,
-      last: points.length ? points.at(-1)[1] : null };
+      last: points.length ? points[points.length - 1][1] : null };
   }
 
   // Khách đang dư (tổng còn nợ âm, CAN-DU-01): số trả trước, dương; không dư thì 0.
@@ -678,10 +679,10 @@ const SoKhachV7Model = (() => {
    *  dán nhiều phiếu dùng chung luật này. */
   const RECEIPT_DUPLICATE_DAYS = 31;
   const daysApart = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000;
-  /** Phiếu của sổ (bản GET) nghi trùng với phiếu sắp ghi `amountVnd` ngày `dateIso`: phiếu ngày gần nhất, hoặc null. */
+  /** Phiếu của sổ (bản GET) nghi trùng với phiếu sắp ghi `amountVnd` ngày `dateIso`: phiếu ngày gần nhất, hoặc null. @returns {{ pid?: unknown, date: string } | null} */
   function nearReceipt(receipts, amountVnd, dateIso) {
     const amount = String(amountVnd);
-    let best = null, bestGap = Infinity;
+    let best = /** @type {any} */ (null), bestGap = Infinity;
     for (const item of receipts ?? []) {
       if (item.voided != null || item.voided_on != null || item.voided_by_event != null) continue;
       if (!item.date || String(item.amount_vnd) !== amount) continue;
@@ -690,11 +691,11 @@ const SoKhachV7Model = (() => {
     }
     return best;
   }
-  function parseReceiptPaste(text, todayIso, { receipts = [], isLocked = null } = {}) {
+  function parseReceiptPaste(text, todayIso, { receipts = [], isLocked = /** @type {((monthKey: string) => unknown) | null} */ (null) } = {}) {
     const lines = String(text ?? "").replace(/\r\n?/g, "\n").split("\n");
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
     const rows = [], errors = [], warnings = [];
-    let monthFirst = null;   // dòng ghi ngày kiểu tháng/ngày (phần sau > 12): dấu hiệu cả bảng có thể đảo
+    let monthFirst = /** @type {number | null} */ (null);   // dòng ghi ngày kiểu tháng/ngày (phần sau > 12): dấu hiệu cả bảng có thể đảo
     for (const [index, raw] of lines.entries()) {
       const line = index + 1;
       const cells = raw.split("\t").map(cell => cell.trim());
@@ -780,7 +781,7 @@ const SoKhachV7Model = (() => {
   // VAT-SO-01: cơ sở VAT của sổ ở một tháng ("yyyy-mm") theo danh sách mốc của GET (cũ → mới): mốc cuối có from_month ≤ tháng.
   // Không mốc nào hay mốc "none" thì null (sổ không VAT ở tháng đó).
   function vatAt(settings, monthKey) {
-    let best = null;
+    let best = /** @type {{ from: string, base: unknown } | null} */ (null);
     for (const row of Array.isArray(settings) ? settings : []) {
       const from = String(row.from_month ?? '').slice(0, 7);
       if (from <= monthKey && (best === null || from >= best.from)) best = { from, base: row.base };
@@ -851,7 +852,7 @@ const SoKhachV7Model = (() => {
   // Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí (counted_differs): lần sửa phí đầu tiên tính lại
   // Thành tiền = đơn giá + tổng khoản sau lệnh. change: {set:{typeId, amountVnd|null}} | {add} | {replace:{lineId,…}} | {void:{lineId}}.
   function feeTotalAfter(unitPriceVnd, lines, change) {
-    let next = (Array.isArray(lines) ? lines : []).map(line => ({ id: Number(line.id), type: Number(line.fee_type_id), amount: vnd(String(line.amount_vnd), true) }));
+    let next = /** @type {{ id?: number, type: number, amount: bigint }[]} */ ((Array.isArray(lines) ? lines : []).map(line => ({ id: Number(line.id), type: Number(line.fee_type_id), amount: vnd(String(line.amount_vnd), true) })));
     if (change.set) {
       next = next.filter(line => line.type !== Number(change.set.typeId));
       if (change.set.amountVnd !== null) next.push({ type: Number(change.set.typeId), amount: change.set.amountVnd });
@@ -882,10 +883,10 @@ const SoKhachV7Model = (() => {
   ];
   const dnFold = text => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
   // Tên loại phụ phí trên sổ web → mã loại phí trên chứng từ. Neo = 押车 (OVERSTAY), Điện = GENSET, Ghép = 拼柜 (TRUCKING).
-  const FEE_RULES = [[/^(neo|overstay|epxe)/, "OVERSTAY"], [/^(dien|phidien|genset|generator|electric)/, "GENSET"],
+  const FEE_RULES = /** @type {[RegExp, string][]} */ ([[/^(neo|overstay|epxe)/, "OVERSTAY"], [/^(dien|phidien|genset|generator|electric)/, "GENSET"],
     [/^(ghep|dongghep|trucking)/, "TRUCKING"], [/^(health|hc|vesinh)/, "HC_FEE"], [/^(storage|luukho|luubai|dongsom)/, "STORAGE"],
     [/^(huy|phihuy|cancel)/, "CANCELLATION"], [/^(amd|amend|suabill|suadon|doibill)/, "AMENDMENT"], [/^(baohiem|insurance)/, "INSURANCE"],
-    [/^(kiemdinh|inspection)/, "INSPECTION"], [/^(giamtru|discount)/, "DISCOUNT"]];
+    [/^(kiemdinh|inspection)/, "INSPECTION"], [/^(giamtru|discount)/, "DISCOUNT"]]);
   const dnFeeCode = name => FEE_RULES.find(([pattern]) => pattern.test(dnFold(name)))?.[1] ?? "OTHER";
 
   // Số container theo ISO 6346: 3 chữ chủ, 1 chữ loại (U/J/Z/R), 6 số, 1 chữ số kiểm tra.
@@ -919,7 +920,7 @@ const SoKhachV7Model = (() => {
     if (amountVnd === 0n) return "SAY VIETNAM DONG ZERO ONLY";
     const parts = [];
     let rest = amountVnd;
-    for (const [size, label] of [[10n ** 12n, "TRILLION"], [10n ** 9n, "BILLION"], [10n ** 6n, "MILLION"], [1000n, "THOUSAND"], [1n, ""]]) {
+    for (const [size, label] of /** @type {[bigint, string][]} */ ([[10n ** 12n, "TRILLION"], [10n ** 9n, "BILLION"], [10n ** 6n, "MILLION"], [1000n, "THOUSAND"], [1n, ""]])) {
       const group = rest / size;
       rest %= size;
       if (group > 0n) parts.push(wordsBelowThousand(Number(group)), label);

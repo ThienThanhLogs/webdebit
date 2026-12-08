@@ -1018,7 +1018,7 @@ class Handler(BaseHTTPRequestHandler):
             presence.close_stream(actor)
 
     def deploy_check(self) -> tuple[int, dict]:
-        """BAN-MOI-01 mục 2: đọc thử file giao diện và vài đường đọc chính như trang gọi, vai quản lý, login riêng."""
+        """BAN-MOI-01 mục 2, 3: đọc thử file giao diện và vài đường đọc chính như trang gọi (vai quản lý, login riêng), đối chiếu bất biến."""
         v7_role.CURRENT.set(v7_role.ADMIN)
         host = self.headers.get("Host", "")
 
@@ -1027,7 +1027,8 @@ class Handler(BaseHTTPRequestHandler):
                           actor=v7_kiem_sau_deploy.ACTOR, serve_hosts=self.serve_hosts,
                           behind_tailscale_serve=self.behind_tailscale_serve)
 
-        return v7_kiem_sau_deploy.run((name for name, _ in ASSETS.values()), asset_versions, get, BAN_WEB)
+        return v7_kiem_sau_deploy.run((name for name, _ in ASSETS.values()), asset_versions, get, BAN_WEB,
+                                      v7_kiem_sau_deploy.previous_books(urlsplit(self.path).query))
 
     def stream_client_gone(self) -> bool:
         """Luồng SSE: sau yêu cầu trình duyệt không gửi gì nữa, nên socket đọc được tức là nó đã đóng (FIN, close_notify).

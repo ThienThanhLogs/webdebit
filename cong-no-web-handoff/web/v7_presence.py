@@ -15,6 +15,7 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
+from typing import NoReturn
 
 # Trang báo mỗi 10 giây, nhưng Chrome cho tab ẩn lâu chạy hẹn giờ một lần mỗi phút: hạn ngắn hơn 60 giây
 # làm người đó có 30 giây, mất 30 giây. Đóng tab đã có báo rời trang nên hạn dài không giữ người cũ lại.
@@ -48,7 +49,7 @@ class PresenceError(ValueError):
     pass
 
 
-def _bad() -> None:
+def _bad() -> NoReturn:
     raise PresenceError("INVALID_REQUEST")
 
 

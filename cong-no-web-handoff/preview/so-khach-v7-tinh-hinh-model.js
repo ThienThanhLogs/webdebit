@@ -1,3 +1,4 @@
+// @ts-check
 /* Phép tính cho thẻ Tình hình (TUONG-TAC-01, TINH-HINH-01): từng tháng nợ theo hạn, dòng tiền về và hứa trả, số tiền của lần trả gần nhất, số chuyến mỗi tháng.
    Không vẽ gì; số tiền cộng bằng BigInt, render (so-khach-v7-overview-ui.js) chỉ định dạng (ARCH-03). */
 const TinhHinhModel = (() => {
@@ -15,7 +16,7 @@ const TinhHinhModel = (() => {
    * < 0 chưa đến hạn, 0 đến hạn tháng này, > 0 quá hạn. `matches` false nghĩa là cộng lại không bằng tiers_vnd: không được hiện từng tháng.
    */
   function debtTiers(row, asOf, dueAfter = 1) {
-    const groups = { late: [], due: [], future: [] };
+    const groups = /** @type {Record<string, any[]>} */ ({ late: [], due: [], future: [] });
     const now = Number(asOf.slice(0, 4)) * 12 + Number(asOf.slice(5, 7));
     for (const item of row?.months ?? []) {
       const year = Number(item.month.slice(0, 4));
@@ -89,7 +90,7 @@ const TinhHinhModel = (() => {
       push('mark', `mark-${row.id}`, monthKey(date), date, `${promise ? 'Hứa trả' : 'Báo đã chuyển'}${amountText}`, promise ? `hẹn ${dateText(row.on_date)} · ${waiting}` : '', lines, 'trao-doi',
         { waiting: promise && row.status === 'pending' });
     }
-    return out.sort((a, b) => Boolean(b.waiting) - Boolean(a.waiting) || b.sort.localeCompare(a.sort) || (a.date === null) - (b.date === null));
+    return out.sort((a, b) => Number(Boolean(b.waiting)) - Number(Boolean(a.waiting)) || b.sort.localeCompare(a.sort) || Number(a.date === null) - Number(b.date === null));
   }
 
   /**

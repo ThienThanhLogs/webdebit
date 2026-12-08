@@ -65,6 +65,9 @@ Merge vào `main` → `Tests` xanh → `Deploy hao` đẩy gói theo [`scripts/d
 chép riêng bằng `git show <sha>:<đường dẫn>` và so SHA-256, rồi release tay bằng cùng danh sách. Sao lưu chạy bản ghim: đổi
 `v7_backup.py` thì ghim lại (B1 của runbook). Mọi việc tay trên `hao` có nhật ký trong [`deploys/`](deploys/).
 
+Bản mới chỉ ở lại khi kiểm sống đạt và [bước đọc thử sổ](hao-auto-deploy.md#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) đạt; không thì
+`hao` tự quay lại bản trước và job đỏ, kèm mã chỗ hỏng.
+
 ## Khi `hao` chết
 
 Dữ liệu: bản mới nhất mà một PC đã kéo, mã hóa `age`: bản giờ trong 6–22 giờ (mất tối đa khoảng 1 giờ 45 phút khi có PC

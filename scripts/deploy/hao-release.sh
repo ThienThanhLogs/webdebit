@@ -14,8 +14,11 @@ KEEP=${KEEP:-5}
 # Kiểm sống chạm DB (audit DevOps 31/10, #6): /healthz cùng gốc với HEALTH_URL, trừ khi conf đặt HEALTHZ_URL.
 [[ $HEALTH_URL =~ ^(https?://[^/]+) ]] || { echo "HEALTH_URL không hợp lệ" >&2; exit 2; }
 HEALTHZ_URL=${HEALTHZ_URL:-${BASH_REMATCH[1]}/healthz}
-# BAN-MOI-01 mục 2 (8/12/2026): đọc thử file giao diện và đường đọc chính (danh sách khách, Tổng quan, một sổ, số Việc cần làm).
+# BAN-MOI-01 mục 2 (8/12/2026): đọc thử file giao diện và đường đọc chính (danh sách khách, Tổng quan, một sổ, số Việc cần làm),
+# mục 3: đối chiếu bất biến sổ trên các trả lời đó.
 CHECK_URL=${CHECK_URL:-$HEALTHZ_URL/sau-deploy}
+# Số sổ đang dùng của lượt đạt gần nhất; lượt sau gửi lên để thấy số sổ tụt bất thường. Số giảm là đúng thì xóa file này.
+COUNT_FILE=${COUNT_FILE:-$RELEASES_DIR/.so-dang-dung}
 
 read -r -a args <<< "${SSH_ORIGINAL_COMMAND:-$*}"
 action=${args[0]:-}
@@ -32,14 +35,27 @@ alive() {
 
 checked() {
   # Chỉ chạy cho bản mới, sau khi đã sống: bản cũ lúc quay lại có thể chưa có đường này. Ba lần, cách 5 giây, vì sổ đọc lần
-  # đầu sau khởi động còn nguội. Chi tiết lỗi nằm trong journal của dịch vụ, không in ra đây (log Actions của repo public).
-  local code _
+  # đầu sau khởi động còn nguội và lệnh ghi chen giữa hai lần đọc làm số lệch tạm. Log Actions của repo public: chỉ in
+  # ĐẠT/KHÔNG ĐẠT, mã HTTP và mã bất biến, không bao giờ in thân trả lời; chi tiết ở journal của dịch vụ.
+  local out code body codes before url=$CHECK_URL count_re='"so_dang_dung": ?([0-9]+)' _
+  before=$(cat "$COUNT_FILE" 2>/dev/null || true)
+  [[ $before =~ ^[0-9]{1,7}$ ]] && url+="?so_truoc=$before"
   for _ in 1 2 3; do
-    code=$(curl --silent --output /dev/null --max-time 120 --write-out '%{http_code}' "$CHECK_URL" || true)
-    [[ $code == 200 ]] && return 0
+    out=$(curl --silent --max-time 60 --write-out '\n%{http_code}' "$url" || true)
+    code=${out##*$'\n'}
+    body=${out%$'\n'*}
+    if [[ $code == 200 ]]; then
+      if [[ $body =~ $count_re ]]; then
+        { printf '%s\n' "${BASH_REMATCH[1]}" > "$COUNT_FILE"; } 2>/dev/null || echo "cảnh báo: không ghi được mốc số sổ" >&2
+      fi
+      echo "kiểm sau deploy ĐẠT"
+      return 0
+    fi
     sleep 5
   done
-  echo "kiểm sau deploy trả $code; chi tiết: journalctl -u $UNIT | grep BAN-MOI-01" >&2
+  codes=$(grep -oE '"hong": ?\[[^]]*\]' <<< "$body" | grep -oE '[A-Z][A-Z_]+' | tr '\n' ' ' || true)
+  codes=${codes% }
+  echo "kiểm sau deploy KHÔNG ĐẠT (HTTP $code)${codes:+: $codes}; chi tiết: journalctl -u $UNIT | grep BAN-MOI-01" >&2
   return 1
 }
 
@@ -75,7 +91,7 @@ case $action in
     failure=
     if ! switch "$new"; then failure="đổi bản hoặc restart thất bại"
     elif ! wait_alive; then failure="kiểm sống thất bại"
-    elif ! checked; then failure="kiểm sau deploy thất bại (đọc thử trang hoặc sổ)"
+    elif ! checked; then failure="kiểm sau deploy thất bại (đọc thử trang, sổ hoặc bất biến)"
     fi
     if [[ -n $failure ]]; then
       echo "$failure, quay lại ${prev:-không có bản cũ}" >&2

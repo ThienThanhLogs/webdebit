@@ -1,3 +1,4 @@
+// @ts-check
 /* Bảng đối chiếu (VIEC-DOI-CHIEU-01): phần tính, không đụng DOM. Tiền là chuỗi số nguyên VND, cộng bằng BigInt; chưa biết là null, không phải 0. */
 (function (root, factory) {
   const api = factory();
@@ -19,7 +20,7 @@
   function openRows(reconcile) {
     const rows = (reconcile?.customers ?? []).filter(row => !isWebBook(row) && (aheadToCheck(row) || (!isDone(row) && !isAhead(row))));
     const rank = row => (row.reason === 'VERIFY_FAILED' ? 0 : row.difference_vnd === null || row.difference_vnd === undefined ? 2 : 1);
-    return [...rows].sort((a, b) => rank(a) - rank(b) || (abs(b.difference_vnd) > abs(a.difference_vnd) ? 1 : abs(b.difference_vnd) < abs(a.difference_vnd) ? -1 : 0));
+    return [...rows].sort((a, b) => rank(a) - rank(b) || (/** @type {bigint} */ (abs(b.difference_vnd)) > /** @type {bigint} */ (abs(a.difference_vnd)) ? 1 : /** @type {bigint} */ (abs(b.difference_vnd)) < /** @type {bigint} */ (abs(a.difference_vnd)) ? -1 : 0));
   }
   const aheadRows = reconcile => (reconcile?.customers ?? []).filter(row => row.reason === 'WEB_AHEAD' && !aheadToCheck(row));
   const fixedRows = reconcile => (reconcile?.customers ?? []).filter(isDone);
@@ -35,15 +36,15 @@
 
   // Nợ tập trung ở vài khách lớn: đếm khách một mình dễ tưởng gần xong, nên kèm tỷ lệ theo tiền. Còn khách lệch thì chưa phải 100%.
   function share(reconcile) {
-    const all = big(reconcile?.all_web_vnd ?? 0);
+    const all = /** @type {bigint} */ (big(reconcile?.all_web_vnd ?? 0));
     if (all <= 0n) return null;
-    const percent = big(reconcile.matched_web_vnd ?? 0) * 100n / all;
+    const percent = /** @type {bigint} */ (big(reconcile.matched_web_vnd ?? 0)) * 100n / all;
     return percent === 100n && (reconcile.counts?.KHOP ?? 0) < (reconcile.total ?? 0) ? 'gần 100' : percent.toString();
   }
 
   const vnHourMinute = ms => {
     const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(ms));
-    const pick = type => Number(parts.find(part => part.type === type).value);
+    const pick = type => Number(/** @type {Intl.DateTimeFormatPart} */ (parts.find(part => part.type === type)).value);
     return [pick('hour') % 24, pick('minute')];
   };
   // Timer chạy phút :05 mỗi giờ từ 7 tới 22 giờ VN.
@@ -68,9 +69,9 @@
 
   // Số của bảng đối chiếu theo khoản đang chọn. `off`: chuyến bỏ ra trong nhóm giá; nhóm bỏ hết chuyến coi như không chọn.
   function summarize(statement, selected = new Set(), off = new Set()) {
-    const web = big(statement.web_vnd);
+    const web = /** @type {bigint} */ (big(statement.web_vnd));
     const sheet = big(statement.sheet_total_vnd);
-    const ahead = big(statement.web_ahead_vnd ?? 0);
+    const ahead = /** @type {bigint} */ (big(statement.web_ahead_vnd ?? 0));
     const items = [];
     let total = 0n;
     for (const group of statement.groups ?? []) {
@@ -107,11 +108,11 @@
       blanks.splice(blanks.indexOf(books[0]), 1);
       unknown.splice(unknown.indexOf(item), 1);
     }
-    const bigFirst = key => (a, b) => { const x = abs(a[key]), y = abs(b[key]); return x > y ? -1 : x < y ? 1 : 0; };
+    const bigFirst = key => (a, b) => { const x = /** @type {bigint} */ (abs(a[key])), y = /** @type {bigint} */ (abs(b[key])); return x > y ? -1 : x < y ? 1 : 0; };
     const open = openIds(reconcile);
     const rows = [
       ...(tong.differs ?? []).map(row => ({ kind: 'differs', book: row.book, name: row.name, tong_vnd: row.tong_vnd, expected_vnd: row.expected_vnd,
-        gap_vnd: (big(row.tong_vnd) - big(row.expected_vnd)).toString() })).sort(bigFirst('gap_vnd')),
+        gap_vnd: (/** @type {bigint} */ (big(row.tong_vnd)) - /** @type {bigint} */ (big(row.expected_vnd))).toString() })).sort(bigFirst('gap_vnd')),
       ...blanks.map(row => ({ kind: 'blank', book: row.book, name: row.name, tong_vnd: null, expected_vnd: row.expected_vnd })).sort(bigFirst('expected_vnd')),
       ...unknown.map(row => ({ kind: 'unknown', book: null, name: row.name, tong_vnd: row.end_vnd, expected_vnd: null })).sort(bigFirst('tong_vnd')),
       ...renamed,
@@ -134,7 +135,7 @@
     if (hint.kind === 'receipt_twice') return `Phiếu ${hint.pids.join(' và ')} cùng ngày ${dayText(hint.date)}, cùng ${say(hint.amount_vnd)}: có thể ghi trùng. Hủy phiếu thừa thì nợ web tăng ${say(hint.delta_vnd)}.`;
     if (hint.kind === 'price_review') return `Dòng ${hint.row}${where}: Sheet ${say(hint.sheet_vnd)}, web ${say(hint.web_vnd)}. Máy không tự sửa${HINT_WHY[hint.status] ?? ''}, sửa trên Sổ.`;
     if (hint.kind === 'sheet_row_missing') return `Dòng ${hint.row}${where} trên Sheet có ${say(hint.sheet_vnd)} mà web không có dòng nào. Xem có tính cho khách không.`;
-    if (hint.kind === 'chain_break') return `Khối tháng ${Number(String(hint.month).slice(5, 7))} trên Sheet: số cuối tháng ${big(hint.delta_vnd) < 0n ? 'thiếu' : 'thừa'} ${say(hint.delta_vnd)} so với tháng trước chuyển sang + phát sinh − thu. Thường do ô số dư chuyển sang đầu khối trống hoặc trỏ sai dòng.`;
+    if (hint.kind === 'chain_break') return `Khối tháng ${Number(String(hint.month).slice(5, 7))} trên Sheet: số cuối tháng ${/** @type {bigint} */ (big(hint.delta_vnd)) < 0n ? 'thiếu' : 'thừa'} ${say(hint.delta_vnd)} so với tháng trước chuyển sang + phát sinh − thu. Thường do ô số dư chuyển sang đầu khối trống hoặc trỏ sai dòng.`;
     if (hint.kind === 'ahead_other_book') return `Chuyến ${hint.container} ngày ${dayText(hint.date)} (${say(hint.amount_vnd)}) web ghi ở sổ này, còn Sheet ghi ở tab ${hint.other}. Xem chuyến thuộc khách nào.`;
     if (hint.kind === 'ahead_old') return `Chuyến ${hint.container} ngày ${dayText(hint.date)} (${say(hint.amount_vnd)}) có giá trên web đã ${hint.days} ngày mà tab Sheet chưa có. Xem Sheet đã bỏ chuyến này chưa.`;
     return null;

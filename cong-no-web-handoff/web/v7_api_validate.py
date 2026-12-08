@@ -11,6 +11,7 @@ import base64
 import json
 import re
 from datetime import datetime
+from typing import NoReturn
 from urllib.parse import parse_qs, urlencode
 from zoneinfo import ZoneInfo
 
@@ -38,7 +39,7 @@ class ApiError(Exception):
         self.status, self.code, self.message, self.extra = status, code, message, extra or {}
 
 
-def bad(code: str = "INVALID_REQUEST", message: str = "Dữ liệu gửi không hợp lệ.") -> None:
+def bad(code: str = "INVALID_REQUEST", message: str = "Dữ liệu gửi không hợp lệ.") -> NoReturn:
     raise ApiError(422, code, message)
 
 
@@ -318,7 +319,7 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
 # GET: mỗi đường dẫn một hàm đọc chuỗi truy vấn và trả (hàm SQL, payload). Điều kiện kiểm giữ nguyên
 # từ chuỗi if/elif cũ trong handle() (31/10/2026): đường không nhận tham số mà có tham số thì 404 như
 # trước (rơi khỏi mọi nhánh); tham số sai dạng ở đường có tham số là 422.
-def not_found() -> None:
+def not_found() -> NoReturn:
     raise ApiError(404, "NOT_FOUND", "Không có đường dẫn này.")
 
 
