@@ -404,6 +404,30 @@ class CollectTests(Base):
         self.assertEqual([line for line in found if "ổ cứng" in line.lower() or "Đĩa" in line],
                          ["Đĩa / chỉ còn 5% trống.", "Không kiểm được phần ổ cứng (ImportError)."])
 
+    def test_restore_drill_goes_to_the_backup_group_and_a_failure_hides_nothing(self):
+        """Bổ sung 8/12/2026 (PHUC-HOI-THU-01): diễn tập phục hồi trên PC báo về nhóm sao lưu; module hỏng chỉ thành một dòng."""
+        quiet = {name: patch.object(dog, name, return_value=[]) for name in
+                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+        for item in quiet.values():
+            item.start()
+            self.addCleanup(item.stop)
+        rest = {"safety": lambda now: [], "offsite": lambda now: [], "zalo": lambda now: [], "zalo_bot": lambda now: [],
+                "disk": lambda now: []}
+        seen = []
+        groups = dog.collect_groups(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                                    restore=lambda now: seen.append(now) or ["Diễn tập phục hồi bản sao lưu hỏng ở bước giải mã age."],
+                                    **rest)
+        self.assertIn(("saoluu", ["Diễn tập phục hồi bản sao lưu hỏng ở bước giải mã age."]), groups)
+        self.assertEqual(seen, [NOON])
+        found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                            restore=lambda now: (_ for _ in ()).throw(ImportError("v7_restore_watch")), **rest)
+        self.assertIn("Không kiểm được phần diễn tập phục hồi (ImportError).", found)
+
+    def test_restore_drill_default_reads_the_folder_from_the_environment(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", {"WEBDEBIT_RESTORE_DRILL_DIR": folder}):
+            (Path(folder) / "pc-van-phong.json").write_text('{"format": 1}', encoding="utf-8")
+            self.assertEqual(dog.check_restore_drills(NOON), ["Không đọc được kết quả diễn tập phục hồi của PC pc-van-phong."])
+
 
 class ZaloTests(Base):
     """ZALO-AGENT-01 Phần 6: phép kiểm `zalo` đọc status.json do máy Zalo đẩy lên. Dữ liệu bịa."""

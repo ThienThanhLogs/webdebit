@@ -103,6 +103,11 @@ Diễn tập: cài gói 81 giây (mạng PC), user 1 phút.
     file theo thứ tự với `ON_ERROR_STOP=1` như nhật ký đó (lấy file bằng `git show <sha>:<đường dẫn>`, so SHA-256). Diễn tập
     25/11: bản 02:40, migration của #655 merge 03:13, áp lại 124 ms thì checker đạt. **Đạt khi** không còn migration nào sau
     giờ của bản.
+    Bẫy đã biết (diễn tập phục hồi 8/12/2026, [`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)): view
+    `sokhach.v_vat_row_legacy` (từ migration 30/11/2026) không giữ nguyên định nghĩa qua `pg_dump`/`pg_restore`, vì phép so hàng
+    `(a,b)=(c,d)` trong `AND` được in lại khác; checker ở bước 25 báo catalog lệch đúng view đó dù không thiếu migration nào.
+    Chừng nào SQL chưa sửa, chạy lại đúng câu `CREATE OR REPLACE VIEW sokhach.v_vat_row_legacy …` của commit có bảng băm khớp
+    (lấy trong `tools/v7_backend_functions.sql` bằng `git show`), như một migration áp tay.
 17. Hai DB legacy (`webdebit_ledger`, `webdebit_pilot_system`): tạo DB như bước 15 với quyền theo `databases.txt`, `pg_restore
     --exit-on-error -d <db> < databases/<db>.dump`. **Đạt khi** số bảng trong DB bằng số dòng `TABLE` (không tính `TABLE
     DATA`) của `pg_restore -l`.
@@ -167,6 +172,10 @@ Diễn tập: E (cả hai lần sửa) khoảng 2 phút.
 31. Máy Zalo (`msi`): agent đẩy lên đúng tên `hao` (tên tailnet giữ nguyên thì không đổi gì). **Đạt khi** tab Máy chạy có nhịp
     tim mới.
 32. GitHub: lượt `Deploy hao` kế tiếp xanh với khóa và known_hosts mới.
+33. Diễn tập phục hồi ([`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)): lệnh nhận `/usr/local/sbin/webdebit-restore-report`
+    về cùng `/usr/local/sbin` của gói; tạo lại `/var/lib/webdebit-restore-drill` và dòng `authorized_keys` của khóa báo cáo theo
+    [runbook](v7-deploy-runbook.md#diễn-tập-phục-hồi-hằng-tuần-bổ-sung-8122026--task-webdebit-v7-restore-drill), rồi chạy task
+    `Webdebit V7 Restore Drill` trên PC bằng `--force`. **Đạt khi** `restore-drill.log` có `PASS … | reported`.
 
 ## H. App Docker cùng máy (không phải sổ nợ)
 

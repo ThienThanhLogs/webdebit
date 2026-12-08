@@ -350,6 +350,9 @@ const PSQL_ALLOWED = {
     "test của adapter V7, kiểm dựng lệnh và ánh xạ lỗi psql bằng runner giả",
   "cong-no-web-handoff/tests/test_v7_load_real_copy.py":
     "test của công cụ nạp V7, truyền lệnh psql giả vào hàm đã được patch",
+  // 8/12/2026 (PHUC-HOI-THU-01): diễn tập phục hồi trên PC kéo bản sao, PostgreSQL dùng một lần trong Docker không mạng.
+  "cong-no-web-handoff/tools/v7_restore_drill.py":
+    "job diễn tập phục hồi chạy trên PC, ngoài tiến trình web: psql trong container dùng một lần (globals.sql, tạo DB, bảng băm catalog, checker sau triển khai) như v7_load_real_copy.py; nạp bản qua v7_backup.Pg",
   // 8/12/2026 (BAO-HIEM-ZALO-01 Q4): adapter chạy mỗi lệnh một tiến trình psql với ON_ERROR_STOP, không giữ được phiên.
   "cong-no-web-handoff/tools/insurance_post.py":
     "job cron ghi phí bảo hiểm trên hao, ngoài tiến trình web: cần một phiên psql dài (serializable, savepoint cho từng giấy, đọc ERROR/SQLSTATE sau mỗi câu); chữ SQL trích dẫn bằng sql_literal của adapter",

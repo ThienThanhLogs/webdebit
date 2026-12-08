@@ -112,3 +112,10 @@ quyền hay tiền.
 Chi tiết ở [spec](../../specs/v7-canh-bao.md), cách cài ở
 [runbook](../v7-deploy-runbook.md#ổ-cứng-bổ-sung-3122026--timer-webdebit-smart). ĐÃ TRIỂN KHAI trên `hao` 3/12/2026:
 [nhật ký](../deploys/2026-12-03-canh-bao-o-cung.md).
+
+## Bổ sung 8/12/2026: diễn tập phục hồi
+
+Nhóm **sao lưu** thêm mục "diễn tập phục hồi": PC kéo bản sao mỗi tuần tự phục hồi thử bản mới nhất và gửi kết quả lên `hao`
+([`PHUC-HOI-THU-01`](phuc-hoi-thu-01.md), ĐỀ XUẤT). Máy canh báo khi lượt gần nhất hỏng (nêu bước, giờ, PC) hoặc 8 ngày không
+có lượt đạt (`WEBDEBIT_ALERT_RESTORE_DAYS`); thư mục kết quả chưa có thì im. Không thêm check, không đổi kênh, DB, quyền hay
+tiền; nội dung báo chỉ có giờ, tên bước, nhãn PC.
