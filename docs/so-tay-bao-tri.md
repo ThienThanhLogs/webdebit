@@ -26,7 +26,7 @@ Trình duyệt trên máy trong tailnet
   lệnh POST và tham số GET (`GET_ROUTES`) ở `v7_api_validate.py`. Đủ các file: [bố cục API V7](development.md#bố-cục-api-v7-web-từ-31102026).
 - **Cầu sang DB:** [`v7_psql.py`](../cong-no-web-handoff/web/v7_psql.py) là chỗ duy nhất dựng lệnh `psql` (luật `ARCH-01`,
   `npm run check` kiểm). Người làm vào DB bằng `SET LOCAL sokhach.actor`, hàm đọc lại qua `sokhach._actor()`. Tối đa 12 lệnh
-  DB cùng lúc vì `hao` đặt `max_connections` = 20. Đọc nhẹ (số sổ, dấu bộ nhớ đọc, phần chiếu) đi pool psycopg chỉ đọc khi unit
+  DB cùng lúc (từ 9/12/2026 `hao` đặt `max_connections` = 30, trước đó 20; trần 12 giữ nguyên). Đọc nhẹ (số sổ, dấu bộ nhớ đọc, phần chiếu) đi pool psycopg chỉ đọc khi unit
   đặt `WEBDEBIT_DB_POOL_SIZE`, chia chung trần 12; pool hỏng thì lượt đó chạy psql ([`DOC-POOL-01`](decisions/doc-pool-01.md)).
 - **Luật tiền:** hàm `SECURITY DEFINER` của `sokhach_owner`. Role của API (`v7_app`, thuộc `sokhach_app`) chỉ được gọi hàm,
   không chạm thẳng bảng. Nguồn:

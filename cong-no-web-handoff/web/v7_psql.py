@@ -34,7 +34,7 @@ PROCESS_TIMEOUT = 25   # hạn giết tiến trình psql của lượt thường
 SNAPSHOT_PROCESS_TIMEOUT = 300
 SNAPSHOT_READS = frozenset({"get_dashboard", "get_dashboard_debt", "list_customers", "get_fee_types", "get_ledger_export"})
 _UNAVAILABLE = "Sổ tạm thời không truy cập được."
-# Audit 23/11/2026 (F3): mỗi lần gọi là một tiến trình psql và một kết nối PostgreSQL. hao đặt max_connections = 20 (còn
+# Audit 23/11/2026 (F3): mỗi lần gọi là một tiến trình psql và một kết nối PostgreSQL. hao đặt max_connections = 20 (30 từ 9/12; còn
 # loader, timer, backup), nên tiến trình này giữ tối đa 12 kết nối cùng lúc; lượt thứ 13 chờ chỗ thay vì làm cả đội nhận 503.
 # DOC-POOL-01: 12 là trần chung của psql và pool (`WEBDEBIT_DB_CONNECTIONS`, staging đặt nhỏ hơn); pool 4 thì psql còn 8.
 PSQL_SLOTS, POOL_SIZE = v7_db_pool.budget(os.environ)
