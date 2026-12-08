@@ -1,11 +1,11 @@
 # Lưu WAL liên tục và phục hồi về một thời điểm (pgBackRest)
 
-Trạng thái: ĐỀ XUẤT (Claude, 8/12/2026, [`WAL-PITR-01`](../docs/decisions/wal-pitr-01.md)); CHƯA CÀI, chờ người dùng đồng ý đưa
-bản đã mã hóa lên cloud.
+Trạng thái: ĐỀ XUẤT (Claude, 8/12/2026, [`WAL-PITR-01`](../docs/decisions/wal-pitr-01.md)); kho trên máy ĐÃ CÀI trên `hao` 9/12/2026
+([nhật ký](../docs/deploys/2026-12-09-luu-wal.md)); kho R2 chờ người dùng đồng ý đưa bản đã mã hóa lên cloud.
 
 ## Đầu ra
 
-- Cách cài trên `hao`: [runbook L1–L6](../docs/v7-deploy-runbook.md#lưu-wal-liên-tục--pgbackrest-wal-pitr-01-đề-xuất-chưa-cài)
+- Cách cài trên `hao`: [runbook L1–L6](../docs/v7-deploy-runbook.md#lưu-wal-liên-tục--pgbackrest-wal-pitr-01)
   (gói `pgbackrest`, `/etc/pgbackrest.conf`, `conf.d/wal-archive.conf`, stanza `main`, timer `webdebit-pgbackrest-full`, `-diff`,
   `webdebit-wal-status`); nhánh PITR trong [rebuild-hao.md](../docs/rebuild-hao.md).
 - `tools/webdebit-wal-status.sh`: cài tay thành `/usr/local/sbin/webdebit-wal-status`, chạy dưới `postgres`, ghi
@@ -45,7 +45,9 @@ bản đã mã hóa lên cloud.
 - [x] `tests/test_v7_backup_config.py`: `/etc/pgbackrest.conf` trong `CONFIG_PATHS`.
 - [x] `tools/rehearse_wal_pitr.sh` trong Docker trên PC: mọi bước đạt (Bằng chứng).
 - [ ] Người dùng đồng ý đưa bản đã mã hóa lên R2, tự tạo bucket và khóa, tự điền vào `hao`.
-- [ ] Cài trên `hao` theo runbook L1–L4 (xin lượt, ngoài giờ nhập, nhật ký trong `docs/deploys/`): `pgbackrest check` đạt, bản
+- [x] Kho trên máy: cài trên `hao` 9/12/2026 bản một kho, `check` đạt, bản full đầu, `pg_stat_archiver` không lỗi
+  ([nhật ký](../docs/deploys/2026-12-09-luu-wal.md)). Máy canh lượt thật không báo lưu WAL: kiểm sau khi mã máy canh lên release.
+- [ ] Kho R2: cài trên `hao` theo runbook L1–L4 (xin lượt, ngoài giờ nhập, nhật ký trong `docs/deploys/`): `pgbackrest check` đạt, bản
   full ở hai kho, máy canh lượt thật không báo lưu WAL.
 - [ ] Sau khi cài: thêm PITR từ kho thật vào diễn tập hằng tuần (việc sau).
 

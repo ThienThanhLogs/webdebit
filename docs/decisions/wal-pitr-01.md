@@ -32,7 +32,7 @@ giữ nguyên: hai đường độc lập, một logic có kiểm MANIFEST, mộ
    `pgbackrest info --output=json` ra `/var/lib/webdebit-wal`; `tools/v7_wal_watch.py` đọc và báo khi: lưu WAL tắt; đẩy lỗi quá 30
    phút; chậm từ 8 đoạn (128 MB) trở lên; kho báo lỗi hay chưa có bản nền; bản nền mới nhất của một kho quá 26 giờ hay lỗi checksum;
    file trạng thái cũ quá 1 giờ. Thư mục chưa có thì im (chưa cài).
-7. **Đổi trên `hao` khi cài** ([runbook](../v7-deploy-runbook.md#lưu-wal-liên-tục--pgbackrest-wal-pitr-01-đề-xuất-chưa-cài)): gói
+7. **Đổi trên `hao` khi cài** ([runbook](../v7-deploy-runbook.md#lưu-wal-liên-tục--pgbackrest-wal-pitr-01)): gói
    `pgbackrest`, `/etc/pgbackrest.conf`, `conf.d/wal-archive.conf` (`archive_mode` cần **khởi động lại PostgreSQL một lần**, ngoài giờ
    nhập, xin lượt ở phiên điều phối), thư mục, stanza, ba timer. Không đổi DB, role, quyền, tiền.
 
@@ -75,9 +75,12 @@ Cùng lần khởi động lại: `max_connections` 20 → 30 (đề xuất củ
 mỗi kết nối thêm vài MB). Chỉ khởi động lại trong khung 22:30–06:30 giờ VN; từ #922 API không chết theo PostgreSQL, vẫn kiểm API
 sau khi khởi động lại.
 
+ĐÃ TRIỂN KHAI trên `hao` 9/12/2026, 04:57–05:05 giờ VN, ĐÃ KIỂM CHỨNG (`check` đạt, `pg_stat_archiver` không lỗi, bản full
+đầu, API và kiểm sau deploy đạt): [nhật ký](../deploys/2026-12-09-luu-wal.md).
+
 ## Hiệu lực và giới hạn
 
-ĐỀ XUẤT, CHƯA CÀI. Ba điểm dừng trước khi cài, không tự làm: (1) người dùng đồng ý đưa bản đã mã hóa lên R2; (2) người dùng tự tạo
+ĐỀ XUẤT; kho trên máy đã cài 9/12/2026 (mục trên), kho R2 chưa. Ba điểm dừng trước khi cài kho R2, không tự làm: (1) người dùng đồng ý đưa bản đã mã hóa lên R2; (2) người dùng tự tạo
 bucket và khóa, tự đặt vào `hao`; (3) đổi `postgresql.conf` và khởi động lại PostgreSQL: xin lượt ở phiên điều phối, ngoài giờ
 nhập. Người dùng chưa đồng ý cloud thì vẫn cài được với chỉ kho trên máy (PITR khi xóa nhầm, không chống hỏng ổ); hỏi lại sau.
 

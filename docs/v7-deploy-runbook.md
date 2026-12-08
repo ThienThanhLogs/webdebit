@@ -1291,9 +1291,9 @@ Map kiểm: lệnh trên → `v7_backup.config/collect/config_members/verify_con
 `age` giả; vòng `age` thật khi máy có `age`), `v7_offsite_pull` họ `v7-config-…` → `tests/test_v7_offsite_pull.py`; cả hai
 trong `npm run check`. Không chứng minh chạy root, peer của `pg_dumpall`, `tailscale` hay systemd trên `hao`.
 
-## Lưu WAL liên tục — pgBackRest (WAL-PITR-01, ĐỀ XUẤT, CHƯA CÀI)
+## Lưu WAL liên tục — pgBackRest (WAL-PITR-01)
 
-Quyết định: [`WAL-PITR-01`](decisions/wal-pitr-01.md) (ĐỀ XUẤT); spec: [v7-wal-pitr](../specs/v7-wal-pitr.md). Thêm cạnh các sao
+Quyết định: [`WAL-PITR-01`](decisions/wal-pitr-01.md) (ĐỀ XUẤT; kho trên máy ĐÃ CÀI trên `hao` 9/12/2026, [nhật ký](deploys/2026-12-09-luu-wal.md), kho R2 chưa); spec: [v7-wal-pitr](../specs/v7-wal-pitr.md). Thêm cạnh các sao
 lưu ở trên, không thay. PostgreSQL đẩy từng đoạn WAL ra hai kho (kho 1 Cloudflare R2 mã hóa trên `hao`, kho 2 `/srv/pgbackrest`),
 timer chụp bản nền mỗi đêm; phục hồi được về bất kỳ thời điểm nào trong khoảng 2 tuần. Diễn tập trước trên PC có Docker (S3 giả,
 dữ liệu giả; dòng cuối `XONG: mọi bước đạt`):

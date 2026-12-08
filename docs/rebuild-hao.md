@@ -16,7 +16,8 @@ khoảng 1 giờ 45 phút khi có PC bật; ngoài giờ là bản ngày 02:40. 
 tìm và nhập lại phần mất ở [mục 5 của trang ghi tạm](ghi-tam-khi-web-dung.md#5-khoảng-mất-khi-dựng-lại-từ-bản-sao). Ổ còn tốt
 thì cho chính ổ đó chạy lại thay vì dựng từ bản sao (mục 3 của trang đó).
 
-**Khi đã cài lưu WAL** ([`WAL-PITR-01`](decisions/wal-pitr-01.md), ĐỀ XUẤT, chưa cài tới 8/12/2026): mất tối đa khoảng 5 phút
+**Khi đã có kho R2 của lưu WAL** ([`WAL-PITR-01`](decisions/wal-pitr-01.md); 9/12/2026 mới có kho trên máy, mất máy hay ổ thì kho đó
+mất theo, nên vẫn đi bước 14–17): mất tối đa khoảng 5 phút
 thay vì 1 giờ 45 phút, và bước 14–17 thay bằng một lệnh phục hồi từ kho ngoài máy (nhánh PITR ở cuối mục D). Bản `pg_dump` vẫn là
 đường dự phòng: kho không đọc được (mất mật khẩu mã hóa, mất tài khoản R2) thì đi bước 14–17 như cũ.
 
