@@ -573,6 +573,14 @@ def check_migration(pg: Pg) -> None:
     copy.true("to_regprocedure('sokhach.edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)') IS NULL",
               "sua-dieu-chinh-thang rollback left the function")
     copy.sql(sua_dc)
+    # TEN-MAT-HANG-01: nâng hai lượt, rollback trả khóa chính name, rồi nâng lại; catalog và ràng buộc so ở dưới.
+    ten_nhieu_so = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-ten-nhieu-so.sql").read_text(encoding="utf-8")
+    copy.sql(ten_nhieu_so)
+    copy.sql(ten_nhieu_so)
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-ten-nhieu-so.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("(SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname='booking_name_pkey'"
+              " AND conrelid='sokhach.booking_name'::regclass)='PRIMARY KEY (name)'", "ten-nhieu-so rollback left the key")
+    copy.sql(ten_nhieu_so)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này

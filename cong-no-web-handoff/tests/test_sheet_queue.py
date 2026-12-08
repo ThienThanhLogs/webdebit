@@ -637,9 +637,12 @@ class RemovedSheetTripTests(unittest.TestCase):
         self.assertEqual([item["trip_id"] for item in result["removed_items"]], [11])
 
     def test_source_ref_trip_counts_and_other_customer_row_does_not_match(self):
-        rows = [self.ready("KEEP1", "2026-10-20"), self.ready("MOVED", "2026-10-20", customer_id=8)]
+        # TEN-MAT-HANG-01 (A): dòng sang sổ khác chỉ làm chuyến bị báo khi sổ đó nhận chắc (cùng mặt hàng).
+        moved = {**self.ready("MOVED", "2026-10-20", customer_id=8), "book_match": "COMMODITY_OK"}
         trip = {**self.trip(9, "MOVED", "2026-10-20"), "note": None, "source_ref": f"sheet:{'a' * 64}:5"}
-        self.assertEqual(self.project(rows, [trip])["removed_count"], 1)
+        self.assertEqual(self.project([self.ready("KEEP1", "2026-10-20"), moved], [trip])["removed_count"], 1)
+        held = {**moved, "book_match": "COMMODITY_MISMATCH"}
+        self.assertEqual(self.project([self.ready("KEEP1", "2026-10-20"), held], [trip])["removed_count"], 0)
 
     def test_unmapped_sheet_row_keeps_trip(self):
         rows = [self.ready("KEEP1", "2026-10-20"), self.ready("NONAME", "2026-10-20", customer_id=None)]
@@ -687,10 +690,11 @@ class RemovedSheetTripTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(states(rows, trips), expected)
 
-    def test_non_ready_row_does_not_keep_trip_but_empty_snapshot_reports_nothing(self):
+    def test_non_ready_row_keeps_trip_and_empty_snapshot_reports_nothing(self):
+        # TEN-MAT-HANG-01 (A): dòng thiếu thông tin (ô chủ hàng trống...) vẫn là booking còn dòng, chuyến ở lại.
         invalid = {**self.ready("ABC1", "2026-10-20"), "status": "INVALID", "review_status": "INVALID"}
         trips = [self.trip(9, "ABC1", "2026-10-20")]
-        self.assertEqual(self.project([invalid, self.ready("KEEP1", "2026-10-20")], trips)["removed_count"], 1)
+        self.assertEqual(self.project([invalid, self.ready("KEEP1", "2026-10-20")], trips)["removed_count"], 0)
         self.assertEqual(self.project([invalid], trips)["removed_count"], 0)
         self.assertEqual(self.project([], trips)["removed_items"], [])
 

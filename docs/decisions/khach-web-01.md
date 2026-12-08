@@ -11,7 +11,7 @@ Người dùng chốt (24/11/2026): **quản lý tạo sổ khách mới và gá
 
 Claude chọn phần cách làm (ĐỀ XUẤT, áp dụng trong phạm vi trên):
 
-1. **Một tên chủ hàng chỉ ứng một sổ.** Tên chuẩn hóa như hàng chờ so: viết hoa, NFC, gộp mọi khoảng trắng (kể cả NBSP); ký tự vô hình hay điều khiển bị từ chối. Gán tên đã ở sổ khác thì bị từ chối; muốn chuyển thì bỏ ở sổ cũ trước.
+1. **Một tên chủ hàng chỉ ứng một sổ.** Tên chuẩn hóa như hàng chờ so: viết hoa, NFC, gộp mọi khoảng trắng (kể cả NBSP); ký tự vô hình hay điều khiển bị từ chối. Gán tên đã ở sổ khác thì bị từ chối; muốn chuyển thì bỏ ở sổ cũ trước. *Sửa đổi 8/12/2026 ([`TEN-MAT-HANG-01`](ten-mat-hang-01.md)): một tên ở nhiều sổ được khi các sổ đều có mặt hàng, không đi bộ, khác mặt hàng; máy chọn sổ theo mặt hàng.*
    **Không gán tên đang đưa chuyến vào sổ khác** (`BOOKING_NAME_ROUTED`): tên trùng tên sổ hay tên khách của sổ khác; bảng `WEB_GHEP_KHACH` ghép tên vào sổ khác; chuyến bộ của tên đã vào sổ khác theo tab Sheet, hay đã vào từ hai sổ trở lên (thường là kho); tên gần trùng tên booking của sổ khác theo khóa chuyến bộ. Lỡ tay gán thì mọi chuyến của tên đó sẽ chuyển sổ mà sổ cũ không có dòng Lịch sử nào.
 2. **Chuyến biển** (`CONT_NGUON`): tên gán ở sổ không ghi là đi bộ thắng bảng `WEB_GHEP_KHACH` khi trùng tên. Dòng PS của các chuyến đó gắn cùng sổ (`MAY-PS-01`). Từ đó luật chọn sổ của P3b giữ nguyên: máy chỉ tự dán khi mặt hàng booking trùng mặt hàng sổ (`COMMODITY_OK`); không trùng thì chuyến hiện ở Việc cần làm của sổ để người bấm Duyệt.
 3. **Chuyến bộ** (`CONT_BO`) chưa ở tab nào: chủ hàng đã gán tên ở sổ không ghi là đi biển thì vào sổ đó (tab Sheet đã đưa chủ hàng này vào sổ khác thì tên web không thắng), không cần đủ `OWNER_MIN_TRIPS` chuyến tab đã xếp như luật chủ hàng (`CHUYEN-BO-CHU-HANG-01`). Tab xếp được thì tab vẫn thắng. Tab có dòng cùng container lệch ngày chưa ai nhận thì vẫn chờ (`TAB_FAR`). Hai dòng cùng container cách nhau không quá 3 ngày thì không thành hai chuyến (`AMBIGUOUS_SOURCE`).
@@ -61,7 +61,7 @@ Không đổi DB, quyền, phân bổ hay khóa tháng. Lịch sử của sổ k
 
 Giới hạn:
 
-- **Một khách nhiều sổ theo mặt hàng:** một tên booking chỉ ứng một sổ. Nếu cùng tên chở hai mặt hàng vào hai sổ, gán tên vào sổ chính. Sổ cùng tên khách (`display_name`) thì luật họ sổ của P3b vẫn chọn theo mặt hàng.
+- **Một khách nhiều sổ theo mặt hàng:** một tên booking chỉ ứng một sổ. Nếu cùng tên chở hai mặt hàng vào hai sổ, gán tên vào sổ chính. *Từ 8/12/2026 ([`TEN-MAT-HANG-01`](ten-mat-hang-01.md)): gán cùng tên cho mỗi sổ khác mặt hàng, máy chọn sổ theo mặt hàng.* Sổ cùng tên khách (`display_name`) thì luật họ sổ của P3b vẫn chọn theo mặt hàng.
 - **Chủ hàng là kho đóng hàng cho nhiều khách:** trang không cho gán khi tab Sheet đã đưa chuyến bộ của tên đó vào từ hai sổ. Kho chưa có lịch sử tab thì vẫn đừng gán: gán là mọi chuyến bộ chưa ở tab nào của tên đó vào một sổ.
 - **Khách có cả sổ biển và sổ bộ:** một tên chỉ một sổ, nên tên web chỉ dẫn được đường của sổ đó. Đo 24/11/2026 trên `hao`: chưa họ sổ nào có cả hai, chưa tên chủ hàng nào có ở cả hai booking từ 10/2026.
 - **Danh sách "chưa có sổ"** chỉ tính chuyến từ tháng nạp V7 (10/2026), như máy dán chuyến. Danh sách có chuyến biển hàng chờ chưa ứng sổ nào và chuyến bộ `NO_TAB`. Chuyến đã vào web bằng đường khác (ví dụ máy đối soát dán theo tab Sheet) vẫn có thể có trong danh sách tới khi tên được gán.

@@ -80,7 +80,7 @@ Số đo 24/11/2026 (chỉ đọc, báo cáo tháng 11 trên `hao`): booking 220
 ## Hành vi và bất biến
 
 - Không ghi tiền: sổ mới nợ 0 (một số dư đầu 0 ở tháng tạo); tên booking không đổi số dư sổ nào.
-- Một tên chỉ một sổ (khóa chính của bảng, khóa tư vấn theo tên khi gán). Tên ở sổ ghi đi bộ chỉ dẫn chuyến bộ, ở sổ ghi đi biển chỉ dẫn chuyến biển, sổ chưa ghi đường dẫn cả hai; hai sổ ra cùng một khóa thì hàng chờ bỏ khóa đó.
+- Một tên một sổ, trừ các sổ khác mặt hàng ([`TEN-MAT-HANG-01`](v7-ten-mat-hang.md): khóa chính `(name, customer_id)`, khóa tư vấn theo tên khi gán). Tên ở sổ ghi đi bộ chỉ dẫn chuyến bộ, ở sổ ghi đi biển chỉ dẫn chuyến biển, sổ chưa ghi đường dẫn cả hai; hai sổ ra cùng một khóa thì hàng chờ bỏ khóa đó.
 - Không hai sổ cùng khóa gộp tên (bỏ `/ \ ? * [ ] : '`, gộp khoảng trắng, không phân biệt hoa thường): API và `create_customer` cùng chặn.
 - Lệnh tạo sổ trong một giao dịch: lỗi ở bước nào thì không còn khách, mốc, Lịch sử hay tên nào của lần đó.
 - Bấm lại cùng khóa: kết quả lần đầu; cùng khóa khác nội dung bị từ chối.

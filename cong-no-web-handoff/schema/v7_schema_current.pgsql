@@ -93,11 +93,11 @@ CREATE TABLE sokhach.booking_name (
     CONSTRAINT booking_name_created_by_check CHECK ((btrim(created_by) <> ''::text)),
     CONSTRAINT booking_name_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES sokhach.customer(id),
     CONSTRAINT booking_name_name_check CHECK (((name = btrim(name)) AND (name <> ''::text) AND (char_length(name) <= 200) AND (POSITION(('  '::text) IN (name)) = 0) AND (name !~ '[[:cntrl:]]'::text) AND (name !~ '[- ­ ᠎ -‏ -  -⁯　﻿]'::text) AND (name = NORMALIZE(name, NFC)) AND (name = upper(name)))),
-    CONSTRAINT booking_name_pkey PRIMARY KEY (name)
+    CONSTRAINT booking_name_pkey PRIMARY KEY (name, customer_id)
 );
 ALTER TABLE sokhach.booking_name OWNER TO sokhach_owner;
 CREATE INDEX booking_name_customer ON sokhach.booking_name USING btree (customer_id);
-COMMENT ON TABLE sokhach.booking_name IS 'KHACH-WEB-01: tên chủ hàng trên booking (cột "Chủ hàng (chuẩn)" của CONT_NGUON, "CHỦ HÀNG" của CONT_BO) ứng với một sổ; một tên chỉ một sổ. Web viết hoa, bỏ khoảng trắng thừa trước khi ghi; không nhận ký tự điều khiển hay khoảng trắng lạ (NBSP, ký tự vô hình). Không tham gia tính tiền.';
+COMMENT ON TABLE sokhach.booking_name IS 'KHACH-WEB-01: tên chủ hàng trên booking (cột "Chủ hàng (chuẩn)" của CONT_NGUON, "CHỦ HÀNG" của CONT_BO) ứng với sổ; một tên nhiều sổ khi các sổ khác mặt hàng (TEN-MAT-HANG-01). Web viết hoa, bỏ khoảng trắng thừa trước khi ghi; không nhận ký tự điều khiển hay khoảng trắng lạ (NBSP, ký tự vô hình). Không tham gia tính tiền.';
 
 CREATE TABLE sokhach.cash_report_review (
     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
@@ -6901,7 +6901,7 @@ CREATE OR REPLACE FUNCTION sokhach.set_booking_name(customer_id bigint, expected
  SET search_path TO 'pg_catalog', 'sokhach', 'pg_temp'
 AS $function$
 DECLARE v_payload jsonb := jsonb_build_object('command','set_booking_name','name',name,'remove',remove);
- v_retry jsonb; v_owner bigint; v_customer jsonb; v_before jsonb; v_after jsonb;
+ v_retry jsonb; v_own boolean; v_customer jsonb; v_before jsonb; v_after jsonb;
 BEGIN
  v_retry := sokhach._begin_command(customer_id, expected_version, idempotency_key, v_payload);
  IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
@@ -6910,17 +6910,24 @@ BEGIN
  THEN RAISE EXCEPTION 'INVALID_BOOKING_NAME'; END IF;
  -- Khóa sổ của _begin_command chỉ chặn trong một sổ: hai sổ cùng gán một tên cùng lúc thì khóa theo tên.
  PERFORM pg_advisory_xact_lock(hashtextextended('booking_name:' || set_booking_name.name, 0));
- SELECT b.customer_id INTO v_owner FROM sokhach.booking_name b WHERE b.name = set_booking_name.name;
+ v_own := EXISTS (SELECT 1 FROM sokhach.booking_name b WHERE b.name = set_booking_name.name
+                  AND b.customer_id = set_booking_name.customer_id);
  SELECT to_jsonb(c) INTO v_customer FROM sokhach.customer c WHERE c.id = set_booking_name.customer_id;
  -- Sổ đã lưu trữ không nhận chuyến mới nên không gán thêm tên; bỏ tên vẫn được để dọn.
  IF NOT remove AND (v_customer->>'archived')::boolean THEN RAISE EXCEPTION 'CUSTOMER_ARCHIVED'; END IF;
  v_before := sokhach._booking_names(set_booking_name.customer_id);
  IF remove THEN
-  IF v_owner IS DISTINCT FROM set_booking_name.customer_id THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
-  DELETE FROM sokhach.booking_name b WHERE b.name = set_booking_name.name;
+  IF NOT v_own THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
+  DELETE FROM sokhach.booking_name b WHERE b.name = set_booking_name.name AND b.customer_id = set_booking_name.customer_id;
  ELSE
-  IF v_owner = set_booking_name.customer_id THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
-  IF v_owner IS NOT NULL THEN RAISE EXCEPTION 'BOOKING_NAME_TAKEN'; END IF;
+  IF v_own THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
+  IF EXISTS (SELECT 1 FROM sokhach.booking_name b WHERE b.name = set_booking_name.name)
+     AND ((v_customer->>'commodity_id') IS NULL OR v_customer->>'transport_mode' IS NOT DISTINCT FROM 'BO'
+          OR EXISTS (SELECT 1 FROM sokhach.booking_name b JOIN sokhach.customer o ON o.id = b.customer_id
+                     WHERE b.name = set_booking_name.name
+                       AND (o.commodity_id IS NULL OR o.transport_mode IS NOT DISTINCT FROM 'BO'
+                            OR o.commodity_id = (v_customer->>'commodity_id')::bigint)))
+  THEN RAISE EXCEPTION 'BOOKING_NAME_TAKEN'; END IF;
   INSERT INTO sokhach.booking_name(name, customer_id, created_by)
   VALUES (set_booking_name.name, set_booking_name.customer_id, sokhach._actor());
  END IF;

@@ -30,6 +30,7 @@ import v7_api_doixe
 import v7_api_khach
 import v7_api_restart
 import v7_api_sheet
+import v7_api_sheet_remember
 import v7_api_zalo
 import v7_ban_web
 import v7_book_export
@@ -415,6 +416,7 @@ POST_HANDLERS = {
     "/api/v7/admin/users": v7_access.handle_users,   # QUYEN-02: trang Người dùng, chỉ quản lý (v7_role)
     "/api/v7/admin/customers": v7_api_khach.handle_create,   # KHACH-WEB-01: trang Khách, chỉ quản lý (v7_role)
     "/api/v7/admin/booking-names": v7_api_khach.handle_booking_name,   # KHACH-WEB-01
+    "/api/v7/admin/booking-names/remember": v7_api_sheet_remember.remember,   # TEN-MAT-HANG-01: Việc cần làm, "Vào sổ, nhớ tên"
 }
 MACHINE_READS = {"/api/v7/machine": v7_machine.view, "/api/v7/machine/now": v7_machine.now_view, "/api/v7/machine/summary": v7_machine.summary}
 # Kết quả đọc được gắn cờ demo/real_copy để giao diện ghi rõ nguồn dữ liệu.
