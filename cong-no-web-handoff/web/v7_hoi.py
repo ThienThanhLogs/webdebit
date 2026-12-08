@@ -5,6 +5,7 @@
 - `POST /api/v7/hoi` `{"cau_hoi": "…"[, "cuoc": "<16 hex>"][, "model": "nhanh"|"ky"]}` → `{"ma": "<16 hex>"}` ngay; một luồng
   nền chờ bộ não trả lời. `cuoc` là mã cuộc trang Hỏi đáp đặt (HOI-MAN-01 mục 7, v7_hoi_cuoc): bộ não giữ ngữ cảnh theo cuộc và
   ghi lượt vào cuộc đó. `model` là mức model quản lý chọn (HOI-MAN-01 mục 8): chỉ chuyển cho bộ não khi người hỏi là quản lý.
+  `anh` `{"loai": "image/jpeg", "du_lieu": "<base64>"}` là ảnh gửi kèm (HOI-MAN-01 mục 9): kiểm rồi chuyển, không giữ, không ghi.
 - `GET /api/v7/hoi/tra-loi?ma=…` → chờ tối đa 15 giây: `{"xong": false}` hoặc kết quả; trả xong thì mã bị bỏ. Kết quả có thêm `man`
   khi bộ não kèm một màn (HOI-MAN-01 mục 4): API kiểm lại khuôn (`clean_man`), sai khuôn thì bỏ màn, câu trả lời chữ vẫn về.
   Thêm `&buoc=N` (số bước trang đã thấy): có bước tra mới hơn thì trả ngay `{"xong": false, "buoc": [...]}`, tên mọi công cụ bot đã
@@ -21,6 +22,8 @@ lấy, tối đa 10 phút; khởi động lại API là mất (trang báo hỏi 
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 import re
@@ -42,6 +45,11 @@ FLAG_PATH = "/api/v7/hoi/bao-sai"
 SOCKET_ENV = "WEBDEBIT_HOI_SOCKET"
 SOCKET_FILE = "/run/v7-zalo-web/web.sock"
 MAX_QUESTION = 1000
+# Ảnh gửi kèm (HOI-MAN-01 mục 9): trang đã thu nhỏ thành JPEG; trần như bộ não (tools/zalo_bot/doc_anh.py, tầng web không import).
+IMAGE_KIND = "image/jpeg"
+MAX_IMAGE_BYTES = 1_500_000
+MAX_IMAGE_B64 = (MAX_IMAGE_BYTES + 2) // 3 * 4
+MAX_BODY = MAX_IMAGE_B64 + 8192   # thân POST /api/v7/hoi: câu hỏi, mã cuộc, mức model và một ảnh
 MAX_PER_LOGIN = 3            # như bộ não: mỗi người tối đa 3 câu chờ
 MAX_JOBS = 20                # cả máy; RAM và luồng nền có trần
 MAX_WAITERS = 10             # yêu cầu đang chờ kết quả cùng lúc (mỗi cái giữ một luồng HTTP tối đa WAIT_SECONDS)
@@ -148,6 +156,23 @@ def model_field(body: dict, admin: bool) -> dict:
     if body["model"] not in TIERS:
         raise ApiError(400, "MODEL_SAI", "Mức model không hợp lệ.")
     return {"model": body["model"]} if admin else {}
+
+
+def image_field(body: dict) -> dict:
+    """Trường `anh` (ảnh gửi kèm, tùy chọn) → `{"anh": …}` cho dòng gửi bộ não. Không phải JPEG base64 dưới trần thì lỗi 400.
+    API không giữ ảnh: dòng gửi đi là xong, không ghi nhật ký."""
+    if "anh" not in body:
+        return {}
+    raw = body["anh"]
+    data = raw.get("du_lieu") if isinstance(raw, dict) and set(raw) == {"loai", "du_lieu"} and raw.get("loai") == IMAGE_KIND else None
+    ok = isinstance(data, str) and 0 < len(data) <= MAX_IMAGE_B64
+    try:
+        ok = ok and base64.b64decode(data, validate=True).startswith(b"\xff\xd8\xff")
+    except (binascii.Error, ValueError):
+        ok = False
+    if not ok:
+        raise ApiError(400, "ANH_SAI", "Ảnh gửi kèm không đọc được. Chọn lại ảnh (PNG, JPG) rồi gửi.")
+    return {"anh": {"loai": IMAGE_KIND, "du_lieu": data}}
 
 
 def clean_cost(raw: object) -> dict | None:
@@ -277,12 +302,13 @@ class Hoi:
             body = json.loads(raw)
         except (ValueError, UnicodeDecodeError):
             body = None
-        shaped = isinstance(body, dict) and "cau_hoi" in body and set(body) <= {"cau_hoi", "cuoc", "model"}
+        shaped = isinstance(body, dict) and "cau_hoi" in body and set(body) <= {"cau_hoi", "cuoc", "model", "anh"}
         question = body.get("cau_hoi") if shaped else None
         question = question.strip() if isinstance(question, str) else ""
         if not question or len(question) > MAX_QUESTION:
             raise ApiError(400, "HOI_SAI", f"Câu hỏi trống hoặc dài quá {MAX_QUESTION} chữ.")
-        return self.start(login, {"type": "web_ask", "text": question, **chat_field(body), **model_field(body, admin)})
+        return self.start(login, {"type": "web_ask", "text": question, **chat_field(body), **model_field(body, admin),
+                                  **image_field(body)})
 
     def start(self, login: str, message: dict) -> tuple[int, dict]:
         """Một lượt chờ bộ não trả `web_answer`: câu hỏi (`web_ask`) hay mở màn đã ghim (`web_open`, v7_hoi_ghim). Trả mã ngay."""

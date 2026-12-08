@@ -20,6 +20,8 @@
   const nghi = globalThis.HoiDapNghi;     // xếp phần nghĩ xen giữa các bước (hoi-dap-nghi.js)
   const choGuiLib = globalThis.HoiDapChoGui;   // câu gõ lúc đang tra, tra xong mới gửi (hoi-dap-cho-gui.js); thiếu thì phải chờ
   const quanLy = globalThis.HoiDapQuanLy;   // quản lý: chọn mức model, dòng chi phí (hoi-dap-quan-ly.js, HOI-MAN-01 mục 8)
+  const anh = globalThis.HoiDapAnh;         // gửi kèm ảnh: kẹp giấy, dán, kéo thả (hoi-dap-anh.js, HOI-MAN-01 mục 9)
+  const IMAGE_QUESTION = 'Xem ảnh này giúp mình.';   // chỉ gửi ảnh, không gõ chữ
   const $ = id => document.getElementById(id);
   const root = $('hoi-dap-trang');
   if (!phien || !chu || !root) return;
@@ -74,7 +76,10 @@
     const ready = mode === 'bat';
     els.input.disabled = !ready;
     const later = Boolean(state.pending) && Boolean(choGui);   // đang tra: nút Gửi xếp câu chờ
-    els.submit.disabled = !ready || !els.input.value.trim() || (Boolean(state.pending) && !later);
+    const image = Boolean(anh?.co());
+    const empty = !els.input.value.trim() && !image;
+    // Ảnh không xếp chờ được (câu chờ chỉ giữ chữ): đang tra thì gửi ảnh sau. Đang thu nhỏ ảnh thì chờ xong.
+    els.submit.disabled = !ready || empty || Boolean(anh?.dangThuNho()) || (Boolean(state.pending) && (!later || image));
     const label = later ? 'Gửi khi tra xong' : 'Gửi câu hỏi';
     if (els.submit.getAttribute('aria-label') !== label) {
       els.submit.setAttribute('aria-label', label);
@@ -82,6 +87,8 @@
     }
     els.fresh.disabled = Boolean(state.pending);
     for (const pick of els.picks.querySelectorAll('button')) pick.disabled = !ready;
+    const clip = els.form.querySelector('.hdt-kem');   // nút kẹp giấy (hoi-dap-anh.js)
+    if (clip) clip.disabled = !ready;
   }
 
   function syncDown() {
@@ -103,6 +110,18 @@
 
   function questionNode(item) {
     const row = el('div', 'hdt-hoi-dong');
+    if (item.anh) {
+      // Ảnh nhỏ khi ảnh còn trong trang; tải lại trang hay mở từ khung nổi thì chỉ còn dòng ghi có ảnh (ảnh không lưu).
+      const url = phien.anhCua(item);
+      if (url) {
+        const image = el('img', 'hdt-hoi-anh');
+        image.src = url;
+        image.alt = 'Ảnh gửi kèm câu hỏi';
+        row.append(image);
+      } else {
+        row.append(el('span', 'hdt-hoi-kem', 'Kèm một ảnh (ảnh không lưu lại)'));
+      }
+    }
     row.append(el('div', 'hdt-hoi', item.text));
     if (item.at) {
       // Câu của hôm khác (cuộc đã lưu): giờ kèm ngày, để biết số trong câu trả lời là số lúc nào.
@@ -282,10 +301,11 @@
     }
     const cost = quanLy?.sach(item.chiPhi);   // chỉ câu của quản lý có chi phí (API bỏ của người dùng)
     if (cost) actions.append(quanLy.dong(cost));
-    if (item.retry && index === state.items.length - 1 && !state.pending) {
+    // Câu có ảnh chỉ hỏi lại được khi ảnh còn trong trang (ảnh không lưu, HOI-MAN-01 mục 9).
+    if (item.retry && index === state.items.length - 1 && !state.pending && (!item.anh || phien.anhCuoi())) {
       const again = el('button', 'hdt-ghost', 'Hỏi lại');
       again.type = 'button';
-      again.addEventListener('click', () => { state.items.pop(); phien.send(item.retry, true); });
+      again.addEventListener('click', () => { state.items.pop(); phien.send(item.retry, true, null, item.anh ? phien.anhCuoi() : null); });
       actions.append(again);
     }
     if (actions.childElementCount) box.append(actions);
@@ -470,21 +490,26 @@
     }
   }
 
-  // Gửi một câu: ghi vào danh sách ↑ ↓ rồi hỏi máy chủ.
-  function ask(question) {
-    goiLai?.ghi(question);
-    phien.send(question);
+  // Gửi một câu: ghi vào danh sách ↑ ↓ rồi hỏi máy chủ. `image`: ảnh trong ô gõ (chỉ khi bấm Gửi, câu chờ và lệnh "/" không mang
+  // ảnh); câu đã vào cuộc hỏi thì ô gõ bỏ ảnh.
+  function ask(question, image = null) {
+    if (question !== IMAGE_QUESTION) goiLai?.ghi(question);
+    phien.send(question, false, null, image);
+    if (image) anh.daGui();
   }
 
   els.form.addEventListener('submit', event => {
     event.preventDefault();
-    const question = els.input.value.trim();
-    if (!question || mode !== 'bat') return;
+    if (mode !== 'bat' || anh?.dangThuNho()) return;
+    const image = Boolean(anh?.co());
+    const question = els.input.value.trim() || (image ? IMAGE_QUESTION : '');
+    if (!question) return;
+    if (state.pending && image) { anh.bao('Chờ câu đang tra xong rồi gửi ảnh.'); return; }
     if (state.pending && !choGui?.xep(question)) return;
     els.input.value = '';
     grow();
     if (state.pending) { syncButtons(); return; }
-    ask(question);
+    ask(question, anh?.lay() ?? null);
   });
   els.input.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); els.form.requestSubmit(); }
@@ -535,6 +560,7 @@
   choGui = choGuiLib && els.queue ? choGuiLib.gan({ phien, box: els.queue, textEl: els.queueText, editButton: els.queueEdit,
     input: els.input, send: text => { if (mode === 'bat') ask(text); }, onChange: () => { grow(); syncButtons(); } }) : null;
   quanLy?.gan(els.form.querySelector('.hdt-go-duoi'));
+  anh?.gan({ form: els.form, input: els.input, row: els.form.querySelector('.hdt-go-duoi'), onChange: syncButtons });
   picks();
   start();
 })();

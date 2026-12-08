@@ -5,7 +5,8 @@
 //   trang; mở màn đã ghim trả lại màn cùng loại với "số vừa tra lại". Ba câu có màn kèm bước tra và phần nghĩ (HOI-MAN-01 mục 6,
 //   số trong phần nghĩ đã che như bộ não che). Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): sẵn bốn cuộc đã lưu ở Hôm nay, Hôm qua, 7 ngày
 //   qua, 30 ngày qua; câu hỏi mới lưu vào cuộc theo mã trang gửi; mở, xóa cuộc giữ trong trang. Mỗi câu tra chừng 3 giây, các bước
-//   hiện dần, để thử được Thôi chờ (Esc) và gõ câu tiếp lúc bot đang tra (hoi-dap-cho-gui.js).
+//   hiện dần, để thử được Thôi chờ (Esc) và gõ câu tiếp lúc bot đang tra (hoi-dap-cho-gui.js). Câu gửi kèm ảnh (HOI-MAN-01 mục 9)
+//   trả câu đọc ảnh chuyển khoản giả, bước đầu là "Đọc ảnh gửi kèm".
 (() => {
 'use strict';
 const SO = '/so-khach-v7-live.html?customer=7';
@@ -98,15 +99,21 @@ function cost(tier) {
   spentToday += cau;
   return { cau, hom_nay: spentToday, tran: 10_000_000_000, model };
 }
+// Ảnh gửi kèm: bộ não đọc ảnh trước rồi tra sổ; số đọc từ ảnh kèm dòng nhắc đối chiếu (doc_anh.NOTE).
+const IMAGE_ANSWER = { tra_loi: 'Ảnh là chuyển khoản **5.000.000 đ** ngày 05/12/2026, nội dung "KHACH AN TT CONG NO".\n'
+  + 'Sổ của KHACH AN đã có phiếu thu 5.000.000 đ ngày 05/12/2026, nên khoản này đã ghi, không cần nhập thêm.',
+  buoc: ['doc_anh', 'tim_khach', 'bang_thu'],
+  nghi: [{ sau: 1, chu: 'Ảnh là biên nhận chuyển khoản; nội dung ghi tên KHACH AN. Tìm sổ rồi xem phiếu thu cùng ngày.' }],
+  ghi_chu: ['Số đọc từ ảnh bằng máy, có thể sai: đối chiếu lại với ảnh.', `Nguồn: ${NGUON}`] };
 BanThu.on('POST', '/api/v7/hoi', body => {
   count += 1;
   const ma = String(count).padStart(16, '0');
-  asked.set(ma, { question: String(body?.cau_hoi ?? ''), cuoc: body?.cuoc, at: Date.now(), tier: body?.model ?? '' });
+  asked.set(ma, { question: String(body?.cau_hoi ?? ''), cuoc: body?.cuoc, at: Date.now(), tier: body?.model ?? '', image: Boolean(body?.anh) });
   return { ma };
 });
 BanThu.on('GET', '/api/v7/hoi/tra-loi', (_, query) => {
   const ma = query.get('ma');
-  const { question = '', cuoc = null, at = Date.now(), tier = '' } = asked.get(ma) ?? {};
+  const { question = '', cuoc = null, at = Date.now(), tier = '', image = false } = asked.get(ma) ?? {};
   if (question.startsWith('ghim:')) {
     const pin = question.slice(5);
     const hit = pick(PIN_ASKS[pin] ?? '');
@@ -114,7 +121,7 @@ BanThu.on('GET', '/api/v7/hoi/tra-loi', (_, query) => {
     keep(cuoc, `Mở màn đã ghim: ${hit.man.tieu_de}`, at, answer, ma, pin);
     return { xong: true, ket_qua: 'answered', tra_loi: answer.tra_loi, ghi_chu: [], mo: hit.man.mo, man: hit.man };
   }
-  const hit = pick(question) ?? { tra_loi: DONE };
+  const hit = image ? IMAGE_ANSWER : pick(question) ?? { tra_loi: DONE };
   const waited = Date.now() - at;
   if (waited < THINK_MS) {
     const steps = hit.buoc ?? ['tong_quan'];

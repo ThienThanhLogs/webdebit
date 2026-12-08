@@ -207,6 +207,7 @@ globalThis.HoiDap = (() => {
   function questionNode(item) {
     const row = el('div', 'hoi-dap-hoi-dong');
     row.append(el('div', 'hoi-dap-hoi', item.text));
+    if (item.anh) row.append(el('span', 'hoi-dap-gio', 'Kèm một ảnh'));   // gửi từ trang Hỏi đáp; khung nổi không vẽ ảnh
     if (item.at) {
       const time = el('time', 'hoi-dap-gio', chu.gio(item.at));
       time.dateTime = new Date(item.at).toISOString();
@@ -243,10 +244,11 @@ globalThis.HoiDap = (() => {
       flagError.hidden = true;
       actions.append(flagButton(item, flagError));
     }
-    if (item.retry && index === state.items.length - 1 && !state.pending) {
+    // Câu có ảnh chỉ hỏi lại được khi ảnh còn trong trang (ảnh không lưu, HOI-MAN-01 mục 9).
+    if (item.retry && index === state.items.length - 1 && !state.pending && (!item.anh || phien.anhCuoi())) {
       const again = el('button', '', 'Hỏi lại');
       again.type = 'button';
-      again.addEventListener('click', () => { state.items.pop(); phien.send(item.retry, true); });
+      again.addEventListener('click', () => { state.items.pop(); phien.send(item.retry, true, null, item.anh ? phien.anhCuoi() : null); });
       actions.append(again);
     }
     if (actions.childElementCount) box.append(actions);

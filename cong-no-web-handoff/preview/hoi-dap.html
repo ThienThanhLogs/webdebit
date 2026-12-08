@@ -82,7 +82,7 @@
       <label class="hdt-an" for="hdt-cau">Câu hỏi</label>
       <textarea id="hdt-cau" rows="1" maxlength="1000" placeholder="Hỏi về sổ, ví dụ: khách nào đang nợ nhiều nhất?" disabled></textarea>
       <div class="hdt-go-duoi">
-        <span class="hdt-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Chỉ xem sổ</span>
+        <span class="hdt-chip" title="Bot chỉ xem sổ, không ghi gì"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span class="hdt-chip-chu">Chỉ xem sổ</span></span>
         <span class="hdt-go-meo" id="hdt-meo" aria-live="polite">/ lệnh · @ khách · ↑ câu cũ</span>
         <button type="submit" class="hdt-gui" id="hdt-gui" aria-label="Gửi câu hỏi" title="Gửi (Enter)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
       </div>
@@ -102,6 +102,7 @@
   <script src="hoi-dap-goi-lai.js"></script>
   <script src="hoi-dap-cho-gui.js"></script>
   <script src="hoi-dap-quan-ly.js"></script>
+  <script src="hoi-dap-anh.js"></script>
   <script src="hoi-dap-trang.js"></script>
   <script src="hoi-dap-ghim.js"></script>
   <script src="hoi-dap-cuoc.js"></script>
