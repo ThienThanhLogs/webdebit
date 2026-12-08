@@ -9,7 +9,8 @@ Mỗi lượt kiểm tại chỗ, chỉ đọc: web còn trả lời, lượt đ
 còn chuyến mới, hộp việc của API còn tính được, các timer còn bật, sao lưu không lỗi, đĩa còn chỗ, ổ cứng còn khỏe (SMART, bổ sung
 3/12/2026, `v7_smart_watch.py`; chỉ ghi file mốc của chính nó), diễn tập phục hồi bản sao lưu trên PC còn đạt (bổ sung 8/12/2026,
 `v7_restore_watch.py`), và lưới an toàn trên sổ thật (`v7_safety_net.py`, LUOI-AN-TOAN-01; chỉ ghi file mốc của chính nó), máy
-Zalo còn báo nhịp tim (ZALO-AGENT-01, 7–20 giờ) và bot Zalo hỏi đáp còn chạy, còn nhận tin (ZALO-BOT-01, 7–20 giờ). Rồi báo về
+Zalo còn báo nhịp tim (ZALO-AGENT-01, 7–20 giờ), bot Zalo hỏi đáp còn chạy, còn nhận tin (ZALO-BOT-01, 7–20 giờ) và job giấy bảo
+hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, bổ sung 9/12/2026, `v7_insurance_watch.py`; chỉ ghi file mốc của chính nó). Rồi báo về
 healthchecks.io: ổn thì ping thường, có việc thì ping /fail kèm danh sách. hao tắt hay mất mạng thì không còn ping và dịch vụ đó
 tự gửi email, nên không dùng Uptime Kuma nằm trên chính hao.
 
@@ -410,6 +411,14 @@ def check_disk_health(now: dt.datetime, *, save_state: bool = True) -> list[str]
     return v7_smart_watch.check(now.timestamp(), state_dir=v7_smart_watch.state_dir_from_env(), save_state=save_state)
 
 
+def check_zalo_insurance(now: dt.datetime, *, save_state: bool = True) -> list[str]:
+    """Job giấy bảo hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, CANH-BAO-01 bổ sung 9/12/2026): cả ngày đêm, vì job chạy trong
+    container trên hao chứ không trên máy Zalo. Module riêng, import muộn như ổ cứng; mốc "chưa mở nhóm" ghi cạnh mốc ổ cứng."""
+    import v7_insurance_watch
+    import v7_smart_watch
+    return v7_insurance_watch.check(now.timestamp(), state_dir=v7_smart_watch.state_dir_from_env(), save_state=save_state)
+
+
 ZALO_HOURS = (7, 20)   # ZALO-AGENT-01: chỉ canh máy Zalo từ 7:00 tới trước 20:00 giờ VN (máy có thể tắt ban đêm)
 ZALO_PROCESSOR_NAMES = {"bundle": "gói chat", "insurance": "bảo hiểm", "money_images": "ảnh chuyển khoản", "wechat": "WeChat"}
 # Độ trễ tin mới, chặng `total` (live-sync ghi revision → hao áp gói) trong 60 phút qua: mục tiêu p95 30 giây (spec, bước Chuyển);
@@ -622,10 +631,11 @@ def collect(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots: Path,
             zalo: Callable[[dt.datetime], list[str]] = check_zalo,
             zalo_bot: Callable[[dt.datetime], list[str]] = check_zalo_bot,
             disk: Callable[[dt.datetime], list[str]] = check_disk_health,
-            restore: Callable[[dt.datetime], list[str]] = check_restore_drills) -> list[str]:
+            restore: Callable[[dt.datetime], list[str]] = check_restore_drills,
+            insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance) -> list[str]:
     """Mọi dòng của mọi nhóm, theo thứ tự phép kiểm."""
     groups = collect_groups(now, healthz=healthz, reconcile=reconcile, snapshots=snapshots, show=show, safety=safety, offsite=offsite,
-                            zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore)
+                            zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore, insurance=insurance)
     return [line for _, lines in groups for line in lines]
 
 
@@ -635,7 +645,8 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
                    zalo: Callable[[dt.datetime], list[str]] = check_zalo,
                    zalo_bot: Callable[[dt.datetime], list[str]] = check_zalo_bot,
                    disk: Callable[[dt.datetime], list[str]] = check_disk_health,
-                   restore: Callable[[dt.datetime], list[str]] = check_restore_drills) -> list[tuple[str, list[str]]]:
+                   restore: Callable[[dt.datetime], list[str]] = check_restore_drills,
+                   insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance) -> list[tuple[str, list[str]]]:
     """(nhóm, dòng) cho từng phép kiểm, theo thứ tự. Một phép kiểm hỏng không được che các phép kiểm khác."""
     moment = now.timestamp()
     off = debt_sheet_off()
@@ -653,7 +664,8 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("saoluu", "ổ cứng", lambda: disk(now)),
         ("luoi", "lưới an toàn", lambda: safety(now)), ("saoluu", "bản sao ngoài máy", lambda: offsite(now)),
         ("saoluu", "diễn tập phục hồi", lambda: restore(now)),
-        ("zalo", "máy Zalo", lambda: zalo(now)), ("zalo", "bot Zalo", lambda: zalo_bot(now)))
+        ("zalo", "máy Zalo", lambda: zalo(now)), ("zalo", "bot Zalo", lambda: zalo_bot(now)),
+        ("zalo", "giấy bảo hiểm Zalo", lambda: insurance(now)))
     found: list[tuple[str, list[str]]] = []
     for group, label, check in checks:
         try:
@@ -705,10 +717,11 @@ def main(argv: list[str] | None = None) -> int:
         found = [TEST_BODY]
         outgoing = dict.fromkeys([*outgoing, *routes.values()], found)
     else:
-        # --dry-run không ghi gì, kể cả mốc của lưới an toàn.
+        # --dry-run không ghi gì, kể cả mốc của lưới an toàn, ổ cứng và giấy bảo hiểm.
         groups = collect_groups(now_vn(), healthz=args.healthz, reconcile=args.reconcile, snapshots=args.snapshots,
                                 safety=functools.partial(check_safety_net, save_state=not args.dry_run),
-                                disk=functools.partial(check_disk_health, save_state=not args.dry_run))
+                                disk=functools.partial(check_disk_health, save_state=not args.dry_run),
+                                insurance=functools.partial(check_zalo_insurance, save_state=not args.dry_run))
         found = [line for _, lines in groups for line in lines]
         for group, lines in groups:
             if group in routes:
