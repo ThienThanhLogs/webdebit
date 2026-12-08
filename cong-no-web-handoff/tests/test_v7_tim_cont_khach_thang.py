@@ -1,4 +1,4 @@
-"""TIM-CONT-01, KHACH-THANG-01: route đọc tìm cont và khách theo tháng, SQL cố định, migration khớp file chuẩn."""
+"""TIM-CONT-01, KHACH-THANG-01, TONG-NO-THANG-01: route đọc tìm cont, khách theo tháng, tổng nợ cuối tháng; SQL cố định."""
 
 import sys
 import unittest
@@ -51,13 +51,32 @@ class RouteTest(unittest.TestCase):
                 self.get(f"/api/v7/month-customers?{query}")
             self.assertEqual(caught.exception.code, "INVALID_MONTH")
 
+    def test_month_end_totals_takes_optional_month_range(self):
+        status, data, calls = self.get("/api/v7/month-end-totals")
+        self.assertEqual((status, data["function"]), (200, "get_month_end_totals"))
+        self.assertEqual(calls[-1], ("get_month_end_totals", {"from": None, "to": None}, "server-actor"))
+        _, _, calls = self.get("/api/v7/month-end-totals?from=2026-01-01&to=2026-06-01")
+        self.assertEqual(calls[-1], ("get_month_end_totals", {"from": "2026-01-01", "to": "2026-06-01"}, "server-actor"))
+        _, _, calls = self.get("/api/v7/month-end-totals?to=2026-06-01")
+        self.assertEqual(calls[-1], ("get_month_end_totals", {"from": None, "to": "2026-06-01"}, "server-actor"))
+
+    def test_month_end_totals_rejects_bad_months_before_the_database(self):
+        for query in ("from=2026-01-15", "to=2026-06", "from=", "thang=2026-01-01", "from=2026-01-01&from=2026-02-01",
+                      "from=2026-01-01&x=1"):
+            with self.subTest(query=query), self.assertRaises(api.ApiError) as caught:
+                self.get(f"/api/v7/month-end-totals?{query}")
+            self.assertEqual(caught.exception.code, "INVALID_MONTH")
+
     def test_sql_is_fixed(self):
+        self.assertEqual(api.SQL["get_month_end_totals"], "SELECT sokhach.get_month_end_totals((:'payload'::jsonb->>'from')::date,"
+                                                          "(:'payload'::jsonb->>'to')::date);")
         self.assertEqual(api.SQL["find_container"], "SELECT sokhach.find_container(:'payload'::jsonb->>'q');")
         self.assertIn("sokhach.get_month_customers((:'payload'::jsonb->>'month')::date)", api.SQL["get_month_customers"])
 
     def test_month_customers_is_cached_and_open_to_every_login(self):
         self.assertIn("get_month_customers", v7_read_cache.CACHED)
-        for path in ("/api/v7/month-customers", "/api/v7/containers/find"):
+        self.assertIn("get_month_end_totals", v7_read_cache.CACHED)
+        for path in ("/api/v7/month-customers", "/api/v7/containers/find", "/api/v7/month-end-totals"):
             self.assertFalse(v7_role.admin_api(path), path)
 
 

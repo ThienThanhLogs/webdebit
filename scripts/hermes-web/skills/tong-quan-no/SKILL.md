@@ -16,6 +16,7 @@ Một lần `tong_quan` đủ cho mọi câu về cả sổ.
   `nhieu` gồm `cot` đó và `bang` cột `mat_hang`, `qua_han_vnd` (Quá hạn), `so_khach` (Số khách).
 - `hom_nay`: chuyến, phiếu thu, tiền thu, phiếu hủy hôm nay. `viec_cho`: sổ thiếu giá, chờ kiểm, chưa có số dư đầu, khách dư.
 - "Thu tháng này" dùng kỹ năng `thu-tien`, không lấy `thu_thang_nay_theo_thang_sheet_vnd` trừ khi hỏi số trên Tổng quan.
+- Nợ cả công ty cuối từng tháng: `no_cuoi_thang`; vẽ `cot` `kieu_ve` `duong` theo `theo_thang`.
 
 Trả lời: "Có **{t1.so_khach_qua_han}** khách quá hạn, tổng **{t1.qua_han_vnd}**, trong đó trễ từ 3 tháng
 **{t1.qua_han_lau_vnd}**." Tỉ lệ: `tinh` `ti_le`.
