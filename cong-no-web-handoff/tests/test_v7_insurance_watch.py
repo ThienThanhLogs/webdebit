@@ -187,6 +187,17 @@ class BookingReaderTests(Folder):
             "Giấy bảo hiểm Zalo: bộ đọc nhóm booking không ghé từ 09:14 ngày 09/12 (46 phút; bình thường 15 phút một lần): booking "
             "mới không về hao, trang Zalo Web hay container có thể đã đứng."])
 
+    def test_native_host_not_found_freezes_the_status_with_heading_true(self):
+        """Dựng lại container 9/12/2026: native host "not found" nên status.json không được ghi gì, `heading` giữ true cũ, còn bước
+        nhập và bước ghi vẫn chạy. Chỉ ca `booking.at` cũ bắt được: im tới 45 phút, không ghi mốc, rồi đúng một câu."""
+        frozen = NOW - 44 * MINUTE
+        self.status(at=frozen, booking=visit(frozen))
+        self.assertEqual(self.check(), [])
+        self.assertIsNone(self.mark())
+        self.assertEqual(self.check(now=NOW + 15 * MINUTE), [
+            "Giấy bảo hiểm Zalo: bộ đọc nhóm booking không ghé từ 09:16 ngày 09/12 (59 phút; bình thường 15 phút một lần): booking "
+            "mới không về hao, trang Zalo Web hay container có thể đã đứng."])
+
     def test_failed_visit_and_gap_are_reported_with_fixed_words_only(self):
         self.status(booking=visit(NOW - 5 * MINUTE, opened=False, error="booking group not opened"))
         self.assertEqual(self.check(), ["Giấy bảo hiểm Zalo: lần ghé nhóm booking lúc 09:55 ngày 09/12 lỗi: không mở được nhóm booking."])

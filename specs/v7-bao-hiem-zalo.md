@@ -225,7 +225,7 @@ docker run -d --name webdebit-zalo-web --restart unless-stopped --shm-size 1g -p
 
 **Phép thử:** `tests/test_zalo_insurance_post.py`, `tests/test_zalo_insurance_import.py`, `tests/test_zalo_insurance_receive.py`, `tests/test_zalo_insurance_browser.py`, dữ liệu giả.
 
-**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi ([F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026) đã triển khai 8/12/2026, đang chạy song song với Windows tới khi đủ (a) (b) (c)); chưa có cảnh báo khi bộ tải, bước nhập hay bước ghi đứng.
+**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi ([F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026) đã triển khai 8/12/2026, đang chạy song song với Windows tới khi đủ (a) (b) (c)); cảnh báo khi bộ tải, bộ đọc booking, bước nhập hay bước ghi đứng: [F3](#f3-cảnh-báo-khi-job-đứng-giao-9122026), chờ cài trên `hao`.
 
 ## F2: hao đọc booking từ nhóm Zalo (giao 8/12/2026)
 
@@ -284,7 +284,7 @@ Lượt ghi phí 20:45 UTC ngày 8/12/2026 chạy 19 giây (giờ sửa `post-la
 
 **Giới hạn.**
 
-- `status.json` không phải nhịp tim. Khi bộ đọc booking chạy thì `booking.at` thay nhịp tim; tắt bộ đọc (cách hoàn tác của F2) thì chỉ còn ca bộ tải đứng, và trang chết lúc nhóm đang mở thì không thấy.
+- `status.json` không phải nhịp tim. Khi bộ đọc booking chạy thì `booking.at` thay nhịp tim; tắt bộ đọc (cách hoàn tác của F2) thì chỉ còn ca bộ tải đứng, và trang chết lúc nhóm đang mở thì không thấy. Lúc dựng lại container 9/12/2026 (21:11–21:19 UTC), native host "not found" làm `status.json` đứng yên với `heading` true cũ: chỉ ca bộ đọc booking đứng bắt được, sau 45 phút.
 - Lần ghé lỗi và `gap` chỉ nằm trong `status.json` tới lần ghé sau (khoảng 16 phút): thường có email báo rồi email hết lỗi ở lượt kế. Tin đã sót vẫn sót, phải so với máy có Zalo như tiêu chí (a) của F2.
 - Chép 5 phút một lần, máy canh 15 phút một lần, healthchecks.io chỉ gửi email khi đổi trạng thái: email chậm nhất khoảng ngưỡng cộng 20 phút. Nhóm Zalo đang đỏ vì việc khác thì lỗi mới không có email mới (giới hạn chung của `CANH-BAO-01`).
 - Không báo `held` của bước ghi: giấy đã giữ chỗ cho chuyến khác không phải là máy đứng.
