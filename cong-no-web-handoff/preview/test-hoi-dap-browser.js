@@ -307,3 +307,23 @@ test('Hỏi đáp: câu gợi ý theo trang; Sổ khách ghi tên khách đang m
   await until(() => state.posts.length === 1);
   assert.deepEqual(state.posts, [{ cau_hoi: 'Khách Thử trả tiền lần cuối khi nào?' }]);
 }));
+
+test('Hỏi đáp: câu có phiếu thu nháp (HOI-LAM-01 mục 1) có nút Ghi phiếu; phiếu sai khuôn bỏ; bấm thì để nháp rồi mở Sổ khách điền sẵn', () => withPage({
+  answer: () => ({ ...ANSWER, tra_loi: 'Đã soạn phiếu thu nháp 5.000.000 đ cho KHACH BAY, chưa ghi.', viec: [
+    { loai: 'phieu_thu', khach_id: 7, ten: 'KHACH BAY', so_tien_vnd: '5000000', ngay: null, tham_chieu: '' },
+    { loai: 'phieu_thu', khach_id: 8, ten: 'KHACH SAI', so_tien_vnd: '5.000.000', ngay: null, tham_chieu: '' },
+    { loai: 'phieu_thu', khach_id: '9', ten: 'KHACH CHU', so_tien_vnd: '5000000', ngay: null, tham_chieu: '' }] }),
+}, async (page) => {
+  await nut(page).click();
+  await page.fill('#hoi-dap-khung textarea', 'ghi phiếu thu 5 triệu cho KHACH BAY');
+  await page.keyboard.press('Enter');
+  await page.locator('.hoi-dap-dap:not(.hoi-dap-cho)').waitFor();
+  assert.deepEqual(await page.locator('.hoi-dap-phieu').allInnerTexts(), ['Ghi phiếu: KHACH BAY']);
+  assert.match(await page.locator('.hoi-dap-phieu').getAttribute('title'), /Kiểm lại rồi tự bấm Ghi/);
+  await page.locator('.hoi-dap-phieu').click();
+  await page.waitForURL(url => url.pathname === '/so-khach-v7-live.html');
+  const target = new URL(page.url());
+  assert.deepEqual([target.searchParams.get('customer'), target.searchParams.get('ghi-phieu')], ['7', '1']);
+  const draft = await page.evaluate(() => JSON.parse(sessionStorage.getItem('webdebit:phieu-nhap')));
+  assert.deepEqual({ ...draft, at: typeof draft.at }, { customerId: 7, date: '', amount: '5000000', reference: '', at: 'number', nguon: 'hoi-dap' });
+}));

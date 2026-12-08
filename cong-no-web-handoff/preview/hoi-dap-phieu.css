@@ -1,0 +1,14 @@
+/* Thẻ phiếu thu nháp trên trang Hỏi đáp (HOI-LAM-01 mục 1), hoi-dap-phieu.js. Dùng biến --hdt-* của hoi-dap-trang.css. */
+.hdp{width:100%;max-width:420px;margin-top:12px;border:1px solid var(--hdt-compose);border-radius:calc(var(--radius) * 1.6);background:var(--surface)}
+.hdp-dau{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--hdt-compose)}
+.hdp-dau strong{font-size:14px;font-weight:600}
+.hdp-chua{padding:2px 8px;border-radius:999px;background:var(--hdt-tile);color:var(--ink-2);font-size:13px}
+.hdp-ds{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;padding:12px 14px}
+.hdp-ds dt{color:var(--ink-3);font-size:13px}
+.hdp-ds dd{margin:0;font-size:14px;overflow-wrap:anywhere}
+.hdp-ds .hdp-tien{font-weight:600;font-variant-numeric:tabular-nums}
+.hdp-chan{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:0 14px 12px}
+.hdp .hdp-mo{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--hdt-send);
+  color:var(--surface);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.hdp .hdp-mo:hover,.hdp .hdp-mo:focus-visible{background:var(--accent)}
+.hdp-luu-y{color:var(--ink-3);font-size:13px}

@@ -12258,7 +12258,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const entryButton = on => `<button type="button" class="entry-open" ${on ? '' : 'disabled'}>+ Ghi phiếu thu</button>`;
   // PHIEU-WEB-01 mục 4: trang Thu chi mở sổ với ?ghi-phieu=1 và để phiếu nháp (ngày, số tiền, tham chiếu đọc từ tin/ảnh) trong
   // sessionStorage. Lần vẽ đầu: đúng sổ, nháp còn mới (dưới 15 phút) thì mở khung và điền sẵn; người xem lại rồi tự bấm ghi.
-  // Nháp dùng một lần; ngày sau hôm nay thì không điền ngày.
+  // Nháp dùng một lần; ngày sau hôm nay thì không điền ngày. Trang Hỏi đáp dùng cùng đường cho phiếu bot soạn (HOI-LAM-01 mục 1,
+  // `nguon: 'hoi-dap'`): chỉ khác dòng ghi chú trong khung.
   let fromThuChi = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ghi-phieu') === '1';
   function takeDraft() {
     let draft;
@@ -12279,7 +12280,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     $('.receipt-reference').value = String(draft.reference ?? '').slice(0, 500);
     paintAmountHint();
     const note = $('.entry-from');
-    note.textContent = 'Điền sẵn từ Thu chi (tin, ảnh Zalo). Kiểm ngày và số tiền với chứng từ rồi bấm Xem lại.';
+    note.textContent = draft.nguon === 'hoi-dap'
+      ? 'Điền sẵn từ Hỏi đáp (bot soạn, chưa ghi). Kiểm đúng sổ, ngày và số tiền với chứng từ rồi bấm Xem lại.'
+      : 'Điền sẵn từ Thu chi (tin, ảnh Zalo). Kiểm ngày và số tiền với chứng từ rồi bấm Xem lại.';
     note.hidden = false;
     $('.receipt-amount').focus();
   }
@@ -15216,7 +15219,7 @@ globalThis.HoiDapChung = (() => {
     tim_container: 'Tìm container', tra_tai_lieu: 'Tra quy tắc trong tài liệu', viec_da_lam: 'Xem việc đã làm', may_chay: 'Xem máy chạy',
     doi_xe: 'Xem đội xe', thu_chi: 'Xem thu chi', nhat_ky_web: 'Xem nhật ký web', viec_can_lam: 'Xem việc cần làm', tinh: 'Tính số',
     dung_man: 'Dựng màn', viec_web: 'Xem bảng theo dõi việc', nguoi_dung_web: 'Xem ai dùng web', loai_phu_phi: 'Xem loại phụ phí',
-    doc_anh: 'Đọc ảnh gửi kèm',
+    doc_anh: 'Đọc ảnh gửi kèm', phieu_thu_nhap: 'Soạn phiếu thu nháp',
   };
   const buocTen = name => (Object.hasOwn(STEP_WORDS, name) ? STEP_WORDS[name] : 'Tra thêm');
   const cleanSteps = list => (Array.isArray(list) ? list.filter(name => typeof name === 'string' && TOOL.test(name)).slice(0, MAX_STEPS) : []);
@@ -15226,6 +15229,21 @@ globalThis.HoiDapChung = (() => {
     .slice(0, MAX_THINKS)
     .map(item => ({ sau: item.sau, chu: item.chu.trim().slice(0, MAX_THINK_CHARS) }))
     .sort((a, b) => a.sau - b.sau) : []);
+  // Phiếu thu nháp bot soạn (HOI-LAM-01 mục 1) → [{ khach_id, ten, so_tien_vnd, ngay, tham_chieu }] đúng khuôn, tối đa 4.
+  const cleanDrafts = list => (Array.isArray(list) ? list.filter(item => item?.loai === 'phieu_thu' && Number.isInteger(item.khach_id)
+      && item.khach_id > 0 && typeof item.ten === 'string' && item.ten.trim() && /^[1-9]\d{0,12}$/.test(item.so_tien_vnd ?? '')
+      && (item.ngay === null || /^\d{4}-\d\d-\d\d$/.test(item.ngay ?? '')) && typeof item.tham_chieu === 'string')
+    .slice(0, 4).map(item => ({ khach_id: item.khach_id, ten: item.ten.trim().slice(0, 200), so_tien_vnd: item.so_tien_vnd,
+      ngay: item.ngay, tham_chieu: item.tham_chieu.slice(0, 500) })) : []);
+  // Bấm "Mở sổ để ghi": để phiếu nháp ở sessionStorage rồi mở Sổ khách của sổ đó với ?ghi-phieu=1. Sổ khách (so-khach-v7-entry-ui.js,
+  // PHIEU-WEB-01 mục 4) mở khung Ghi phiếu thu, điền sẵn, ghi rõ là từ Hỏi đáp; người tự kiểm rồi bấm Ghi. Nháp dùng một lần, 15 phút.
+  function moPhieu(draft) {
+    try {
+      sessionStorage.setItem('webdebit:phieu-nhap', JSON.stringify({ customerId: draft.khach_id, date: draft.ngay ?? '',
+        amount: draft.so_tien_vnd, reference: draft.tham_chieu, at: Date.now(), nguon: 'hoi-dap' }));
+    } catch { /* không lưu được thì vẫn mở sổ, khung trống */ }
+    location.assign(`/so-khach-v7-live.html?customer=${encodeURIComponent(draft.khach_id)}&ghi-phieu=1`);
+  }
   const net = globalThis.CongNoNet;
   const chu = globalThis.HoiDapChu;
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -15373,6 +15391,7 @@ globalThis.HoiDapChung = (() => {
             buoc: error ? [] : doneSteps,              // tên công cụ bot đã gọi: trang Hỏi đáp mở lại được danh sách bước
             nghi: error ? [] : doneThinks,             // đoạn nghĩ (đã che số): trang Hỏi đáp xen giữa các bước
             man: !error && body.man && typeof body.man === 'object' ? body.man : null,   // màn bot dựng (HOI-MAN-01 mục 4), trang vẽ
+            viec: body.ket_qua === 'answered' ? cleanDrafts(body.viec) : [],   // phiếu thu nháp (HOI-LAM-01 mục 1): chỉ câu đã trả lời
             ghim: body.ket_qua === 'answered' && ghim ? ghim : null,   // màn mở từ danh sách ghim
             chiPhi: body.chi_phi && typeof body.chi_phi === 'object' ? body.chi_phi : null });   // chỉ quản lý: hoi-dap-quan-ly.js vẽ
           save();
@@ -15411,6 +15430,7 @@ globalThis.HoiDapChung = (() => {
       ma: turn?.ket_qua === 'answered' && typeof turn?.ma === 'string' ? turn.ma : null, tra: took,
       buoc: error ? [] : cleanSteps(turn?.buoc), nghi: error ? [] : cleanThinks(turn?.nghi),
       man: !error && turn?.man && typeof turn.man === 'object' ? turn.man : null, ghim: turn?.ghim ?? null,
+      viec: turn?.ket_qua === 'answered' ? cleanDrafts(turn?.viec) : [],
       flagged: turn?.da_bao === true, luc: asked === null ? null : asked + took };
     return [{ k: 'q', text: String(turn?.hoi ?? ''), at: asked }, answer];
   }
@@ -15493,8 +15513,8 @@ globalThis.HoiDapChung = (() => {
   }
 
   return { state, save, on: listener => listeners.add(listener), onStep: listener => stepListeners.add(listener), send, giveUp, startOver,
-    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, el, textNode, anhCua, anhCuoi, LINK, MAX_QUESTION,
-    CHAT };
+    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, cleanDrafts, moPhieu, el, textNode, anhCua, anhCuoi,
+    LINK, MAX_QUESTION, CHAT };
 })();
 ;
 /* Khung chat nổi Hỏi đáp (HOI-WEB-01 mục 8, specs/hoi-web.md): nút "Hỏi đáp" góc phải dưới mọi trang, bấm mở khung chat. Phiên
@@ -15736,6 +15756,15 @@ globalThis.HoiDap = (() => {
       view.href = '/hoi-dap.html#man';
       view.title = 'Mở trang Hỏi đáp, màn hiện bên phải câu trả lời';
       actions.append(view);
+    }
+    // Phiếu thu nháp bot soạn (HOI-LAM-01 mục 1): mỗi phiếu một nút mở Sổ khách với khung Ghi phiếu thu điền sẵn; bot không ghi gì.
+    for (const draft of item.error ? [] : item.viec ?? []) {
+      const open = el('button', 'hoi-dap-phieu', `Ghi phiếu: ${draft.ten}`);
+      open.type = 'button';
+      const amount = globalThis.CongNoFormat?.full(draft.so_tien_vnd) ?? draft.so_tien_vnd;
+      open.title = `Mở sổ ${draft.ten} với khung Ghi phiếu thu điền sẵn ${amount}. Kiểm lại rồi tự bấm Ghi.`;
+      open.addEventListener('click', () => phien.moPhieu(draft));
+      actions.append(open);
     }
     let flagError = null;
     if (item.ma && !item.error) {

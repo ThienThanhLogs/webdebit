@@ -1,6 +1,6 @@
 # Hỏi đáp
 
-Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.md)): gõ câu hỏi, bot tra sổ rồi trả lời bằng chữ, câu nào có số liệu dạng bảng hay biểu đồ thì mở thêm một "màn" ở ngăn phải. Bot chỉ đọc sổ, không ghi gì. Trang `hoi-dap.html`, test `test-hoi-dap-trang-browser.js` (trang) và `test-hoi-dap-browser.js` (khung nổi ở các trang khác).
+Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.md)): gõ câu hỏi, bot tra sổ rồi trả lời bằng chữ, câu nào có số liệu dạng bảng hay biểu đồ thì mở thêm một "màn" ở ngăn phải. Bot chỉ đọc sổ, không ghi gì; muốn ghi phiếu thu thì bot soạn phiếu nháp để người tự ghi ở Sổ khách ([`HOI-LAM-01`](../../../../docs/decisions/hoi-lam-01.md)). Trang `hoi-dap.html`, test `test-hoi-dap-trang-browser.js` (trang) và `test-hoi-dap-browser.js` (khung nổi ở các trang khác).
 
 ## Có gì
 
@@ -19,6 +19,7 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Đang tra vẫn gõ được: Enter (hay chọn lệnh hỏi sẵn) thì câu nằm ở dòng "Gửi khi tra xong: …" trên ô gõ, ô trống lại; gõ thêm câu nữa thì nối xuống dòng. Câu trả lời về thì câu chờ tự gửi trong cùng cuộc. Nút "Sửa" đưa câu chờ về ô gõ. Thôi chờ (nút, Esc) hay câu đang tra bị lỗi thì câu chờ không gửi mà về ô gõ, đứng trước chữ đang gõ dở. Ô gõ cao lên thì cột chat đang ở cuối vẫn ở cuối.
 - Chỉ quản lý (HOI-MAN-01 mục 8): ô chọn mức model sau chip "Chỉ xem sổ" (Thường · Sonnet 5.5 / Nhanh · Haiku 5.5 / Kỹ · Opus 5.5), nhớ qua lần tải lại; dưới câu trả lời, cuối hàng nút, dòng xám "Opus 5.5 · câu này 0,051 USD · hôm nay 1,23/10 USD". Vai trò người dùng không có ô chọn, không có dòng chi phí. Ngăn màn mở thì dòng mẹo phím cạnh nút gửi ẩn; ở đó và trên điện thoại chip "Chỉ xem sổ" của quản lý chỉ còn ổ khóa.
 - Gửi kèm ảnh (HOI-MAN-01 mục 9, mọi tài khoản): nút kẹp giấy đầu hàng dưới ô gõ, hay dán (Ctrl+V), kéo ảnh vào ô gõ. Trên ô chữ hiện ảnh nhỏ, cỡ ("Ảnh · 120 KB") và nút Bỏ ảnh; chỉ có ảnh thì vẫn gửi được, câu là "Xem ảnh này giúp mình.". Câu đã gửi có ảnh nhỏ trên bong bóng; bước tra đầu là "Đọc ảnh gửi kèm", câu trả lời có ghi chú "Số đọc từ ảnh bằng máy, có thể sai…". Đang tra thì không gửi ảnh (báo chờ). Ảnh không lưu: tải lại trang chỉ còn dòng "Kèm một ảnh (ảnh không lưu lại)".
+- Phiếu thu nháp (HOI-LAM-01 mục 1, mọi tài khoản): hỏi kiểu "ghi phiếu thu 5 triệu cho KHACH AN" hay gửi ảnh chuyển khoản rồi nhờ ghi. Dưới chữ trả lời có thẻ "Phiếu thu nháp" nhãn "Chưa ghi": Khách, Số tiền, Ngày ("Chưa có, gõ ở Sổ khách" khi không có), Tham chiếu khi số đọc từ ảnh; nút "Mở sổ để ghi" mở Sổ khách của khách đó với khung Ghi phiếu thu điền sẵn (xem [Sổ khách](so-khach-v7-live.md)). Một câu tối đa 4 thẻ, mỗi sổ một thẻ. Khung nổi có nút "Ghi phiếu: <khách>" thay thẻ. Bot không ghi gì.
 
 ## Vào bằng đường nào
 
@@ -84,7 +85,10 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
                {"waitFor": ".hdt-dap >> nth=0"}, {"waitFor": ".hdt-hoi >> nth=1"}]},
     {"name": "18-muc-ky", "note": "quản lý chọn Kỹ rồi hỏi: ô chọn ghi Kỹ · Opus 5.5, dưới câu trả lời có dòng chi phí Opus 5.5",
      "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"select": ["#hdt-muc", "ky"]}, {"fill": ["#hdt-cau", "khách nào đang nợ nhiều nhất"]},
-               {"press": "Enter"}, {"waitFor": ".hdt-chi-phi"}, {"waitFor": ".hdt-dap:not(.hien)"}]}
+               {"press": "Enter"}, {"waitFor": ".hdt-chi-phi"}, {"waitFor": ".hdt-dap:not(.hien)"}]},
+    {"name": "19-phieu-nhap", "note": "nhờ ghi phiếu thu: thẻ Phiếu thu nháp nhãn Chưa ghi, nút Mở sổ để ghi, chữ nói chưa ghi vào sổ",
+     "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "ghi phiếu thu 5 triệu cho KHACH AN"]}, {"press": "Enter"},
+               {"waitFor": ".hdt-dap .hdp"}, {"waitFor": ".hdt-dap:not(.hien)"}]}
   ]
 }
 ```
@@ -99,7 +103,7 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Bản thử tra mỗi câu chừng 3 giây, các bước hiện dần (từ 7/12/2026), nên chụp được "Đang tra sổ… N giây", Thôi chờ và câu chờ gửi; kịch bản chờ câu trả lời bằng `waitFor` như cũ. Hỏi lại sau lỗi cần máy chủ báo lỗi: có trong test trình duyệt.
 - Phần nghĩ hiện dần lúc đang tra: bản thử chỉ cho bước, phần nghĩ chỉ thấy khi bấm nút gập dưới câu trả lời (ba câu có màn có sẵn bước và phần nghĩ); hiện dần có trong test trình duyệt. Phần nghĩ bản thử là chữ viết sẵn, số che sẵn: không chứng minh bộ não che số (test `test_zalo_bot_nghi.py`).
 - Tài khoản chưa bật, lỗi đọc trạng thái, màn sai khuôn bị bỏ, chữ có thẻ HTML hiện nguyên chữ: bản thử không dựng được, có trong test trình duyệt.
-- Link "Mở trang" trong bản thử chỉ hiện câu "Bản thử chỉ có trang này." và không đi đâu.
+- Link "Mở trang" trong bản thử chỉ hiện câu "Bản thử chỉ có trang này." và không đi đâu. Nút "Mở sổ để ghi" của phiếu nháp cũng không sang được Sổ khách trong bản thử: đường để nháp rồi mở Sổ khách, và Sổ khách điền khung, có trong test trình duyệt (`test-hoi-dap-trang-browser.js`, `test-so-khach-v7-paste-receipts-browser.js`). Câu nào có chữ "ghi phiếu" hay "phiếu thu" cũng ra cùng phiếu giả của KHACH AN: bản thử không chứng minh bot chọn đúng sổ, đúng số (test `test_zalo_bot_phieu_nhap.py`).
 - Bảng lệnh và chọn khách chỉ mở khi có sự kiện gõ: `fill` có phát sự kiện `input` nên mở được; bảng mở phía dưới ô gõ ở màn chào (lớp `duoi`), phía trên khi đã có cột chat. Chờ `.hdl-dong` chứ đừng chờ `.hdl-ds`: lúc danh sách khách đang tải bảng chỉ có dòng "Đang tải danh sách khách…".
 - Thanh các cuộc hỏi trong bản thử có sẵn bốn cuộc giả, giờ tính theo lúc mở bản thử (2 giờ trước, hôm qua, 4 và 12 ngày trước), nên ảnh luôn đủ bốn nhóm; câu hỏi trong bản thử lưu vào cuộc theo mã trang gửi. Thu gọn nhớ ở `localStorage`: chụp ảnh khác sau ảnh "13-thu-gon" trong cùng trình duyệt thì thanh vẫn thu. Không mở được cuộc khác khi đang tra, cuộc bị xóa ở tab khác, máy chủ chưa có lịch sử (lỗi, Thử lại), ngăn kéo điện thoại: có trong test trình duyệt.
 - Chép (cần quyền clipboard) và Tải CSV (tải tệp) không có trong kịch bản: có trong test trình duyệt (chép giả clipboard, đọc tệp tải về).

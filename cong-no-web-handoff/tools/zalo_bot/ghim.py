@@ -38,7 +38,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import config, cuoc, man, man_truoc, model, protocol, state, tools, tra_truoc
+from . import (
+    config,
+    cuoc,
+    man,
+    man_truoc,
+    model,
+    phieu_nhap,
+    protocol,
+    state,
+    tools,
+    tra_truoc,
+)
 from .protocol import ProtocolError
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -81,6 +92,8 @@ def recipe_of(answer: model.Answer) -> Recipe | None:
         return None
     if not answer.results or len(answer.recipe) != len(answer.results):
         return None
+    if any(name == phieu_nhap.NAME for name, _args in answer.recipe):
+        return None   # phiếu nháp (HOI-LAM-01 mục 1) dựng từ câu hỏi, tra lại không có câu: màn của câu đó không ghim được
     recipe = Recipe(str(screen.get("tieu_de", "")), str(screen.get("loai", "")), tuple(answer.recipe), args)
     return recipe if _size(recipe.plain()) <= MAX_RECIPE_BYTES else None
 

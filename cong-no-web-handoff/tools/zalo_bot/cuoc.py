@@ -63,7 +63,10 @@ def _int(value: object) -> bool:
 
 def valid_turn(turn: object) -> bool:
     """Một lượt đúng khuôn (đủ khóa, đúng kiểu). Trần độ dài là của API (`v7_hoi_cuoc`), ở đây chỉ chặn file hỏng."""
-    if not isinstance(turn, dict) or set(turn) != TURN_KEYS:
+    # `viec` (phiếu thu nháp, HOI-LAM-01 mục 1) chỉ có ở lượt có phiếu; file cũ không có khóa này.
+    if not isinstance(turn, dict) or set(turn) - {"viec"} != TURN_KEYS:
+        return False
+    if "viec" in turn and not (isinstance(turn["viec"], list) and all(isinstance(row, dict) for row in turn["viec"])):
         return False
     return ((turn["ref"] is None or (isinstance(turn["ref"], str) and bool(REF.fullmatch(turn["ref"]))))
             and isinstance(turn["hoi"], str) and _int(turn["luc"]) and isinstance(turn["ket_qua"], str)
@@ -84,11 +87,13 @@ def _valid_chat(chat: object) -> bool:
 
 def turn(*, ref: str | None, question: str, asked_ms: int, outcome: str, text: str, notes: list[str] | tuple = (),
          link: str | None = None, screen: dict | None = None, steps: list[str] | tuple = (), thinks: list[dict] | tuple = (),
-         took_ms: int = 0, pin: str | None = None) -> dict:
+         took_ms: int = 0, pin: str | None = None, drafts: list[dict] | tuple = ()) -> dict:
     """Một lượt để ghi: câu hỏi như trang hiện và câu trả lời như bộ não gửi về."""
+    answered = outcome == "answered"
     return {"ref": ref, "hoi": question, "luc": max(int(asked_ms), 0), "ket_qua": outcome, "tra_loi": text, "ghi_chu": list(notes),
-            "mo": link, "man": screen if outcome == "answered" else None, "buoc": list(steps), "nghi": [dict(row) for row in thinks],
-            "tra": max(int(took_ms), 0), "ghim": pin, "bao_sai": False}
+            "mo": link, "man": screen if answered else None, "buoc": list(steps), "nghi": [dict(row) for row in thinks],
+            "tra": max(int(took_ms), 0), "ghim": pin, "bao_sai": False,
+            **({"viec": [dict(row) for row in drafts]} if answered and drafts else {})}
 
 
 def _size(value: object) -> int:
