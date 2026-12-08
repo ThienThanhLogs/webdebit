@@ -1,0 +1,155 @@
+"""Import verified browser downloads on hao under the existing insurance job lock.
+
+Each PDF is read on its own. One that cannot be read (OCR timeout, broken file) waits 1 h, 2 h, 4 h ... at most a
+day before the next try and never holds back the others. A PDF that is not a certificate is remembered, so OCR runs
+once per PDF for each version of the reading code instead of every five minutes.
+"""
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+import insurance_link as parser
+import pymupdf
+from insurance_receive import load_insurance_snapshot, receive
+from zalo_agent.processors.insurance import build_rows, encode, rows_hash
+
+STATE = "webdebit-insurance/import-state.json"
+RETRY_SECONDS = 3600
+RETRY_LIMIT_SECONDS = 86400
+
+
+def extract(pdf, digest):
+    runtime = Path.home() / "webdebit-insurance/text-runtime/usr"
+    env = {**os.environ, "LD_LIBRARY_PATH": str(runtime / "lib/x86_64-linux-gnu"),
+           "TESSDATA_PREFIX": str(runtime / "share/tesseract-ocr/5/tessdata"), "OMP_THREAD_LIMIT": "1"}
+    pages = []
+    with pymupdf.open(pdf) as doc:
+        for page in list(doc)[:4]:
+            text_layer = page.get_text()
+            if len(text_layer.strip()) >= 80:
+                pages.append(text_layer)
+            else:
+                image = page.get_pixmap(dpi=200).tobytes("png")
+                pages.append(subprocess.run([runtime / "bin/tesseract", "stdin", "stdout", "-l", "vie+eng"],
+                                            input=image, capture_output=True, env=env, timeout=120,
+                                            check=True).stdout.decode("utf-8"))
+    text = "\n".join(pages)
+    if parser.classify(text) != "certificate":
+        return []
+    cert = parser.parse_certificate(text, parser.CONT_TOKEN.findall(pdf.name.upper()))
+    document = {"file": str(pdf), "meta": {}, "kind": "certificate", "cert": cert, "sha256": digest}
+    rows = parser.link([document], {})
+    # A bill of lading alone does not identify a booking. Require a printed
+    # booking label; the posting worker independently checks the ledger match.
+    bookings = sorted(set(re.findall(
+        r"(?im)\b(?:Booking|BKG)\s*(?:No\.?|number|#)\s*[:|]\s*([A-Z0-9][A-Z0-9-]{5,30})\b", text)))
+    for row in rows:
+        row["chat_bookings"] = [b.upper() for b in bookings]
+    return build_rows({"schema_version": 1, "rows": rows})
+
+
+def reader_version():
+    """Hash of the code that turns a PDF into rows: when it changes, earlier verdicts are read again."""
+    digest = hashlib.sha256()
+    for source in (__file__, getattr(parser, "__file__", None),
+                   getattr(sys.modules.get(build_rows.__module__), "__file__", None)):
+        if source:
+            digest.update(Path(source).read_bytes())
+    return digest.hexdigest()
+
+
+def load_state(path, version):
+    """Verdicts of earlier runs (not a certificate, failed); all forgotten when the reading code changed."""
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        state = {}
+    if not isinstance(state, dict) or state.get("reader") != version:
+        state = {}
+    return {"reader": version, "other": set(state.get("other", [])), "failed": dict(state.get("failed", {}))}
+
+
+def save_state(path, state):
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps({"reader": state["reader"], "other": sorted(state["other"]), "failed": state["failed"]}),
+                   encoding="utf-8")
+    tmp.chmod(0o600)
+    tmp.replace(path)
+
+
+def due(failure, now):
+    wait = min(RETRY_SECONDS * 2 ** (failure["count"] - 1), RETRY_LIMIT_SECONDS)
+    return now >= failure["at"] + wait
+
+
+def add(root, digest, data, rows):
+    """Hand one certificate to the receiver the Windows job also uses, as a bundle of one PDF."""
+    content = encode(rows, rows_hash(rows), datetime.now(UTC).isoformat())
+    with tempfile.TemporaryFile() as stream:
+        with tarfile.open(fileobj=stream, mode="w") as bundle:
+            for name, payload in (("manifest.json", content), (digest, data)):
+                info = tarfile.TarInfo(name)
+                info.size = len(payload)
+                bundle.addfile(info, io.BytesIO(payload))
+        stream.seek(0)
+        receive(root, stream)
+
+
+def run(now=time.time):
+    root = Path("/srv/v7/insurance")
+    inbox = Path.home() / "webdebit-zalo-browser/Downloads/webdebit-insurance/pdf"
+    state_path = Path.home() / STATE
+    state = load_state(state_path, reader_version())
+    existing = {r["sha256"] for r in load_insurance_snapshot(root / "insurance-web.json")["rows"]}
+    counts = {"downloads": 0, "known": 0, "added": 0, "other": 0, "failed": 0, "waiting": 0}
+    for pdf in sorted(inbox.glob("*.pdf")):
+        if pdf.is_symlink() or not 0 < pdf.stat().st_size <= 25 * 1024 * 1024:
+            continue
+        data = pdf.read_bytes()
+        if not data.startswith(b"%PDF-"):
+            continue
+        counts["downloads"] += 1
+        digest = hashlib.sha256(data).hexdigest()
+        failure = state["failed"].get(digest)
+        if digest in existing:
+            counts["known"] += 1
+            continue
+        if digest in state["other"]:
+            counts["other"] += 1
+            continue
+        if failure and not due(failure, now()):
+            counts["waiting"] += 1
+            continue
+        try:
+            rows = extract(pdf, digest)
+            if rows:
+                add(root, digest, data, rows)
+        except Exception as error:  # noqa: BLE001 - one unreadable PDF must not hold back the others
+            state["failed"][digest] = {"at": now(), "count": (failure or {}).get("count", 0) + 1}
+            counts["failed"] += 1
+            # Only the error class and a hash prefix: the log must not carry file names or certificate text.
+            print(f"failed {digest[:12]} {type(error).__name__}", file=sys.stderr)
+        else:
+            state["failed"].pop(digest, None)
+            if rows:
+                existing.add(digest)
+                counts["added"] += len(rows)
+            else:
+                state["other"].add(digest)
+                counts["other"] += 1
+        save_state(state_path, state)
+    print(json.dumps(counts))
+    return 1 if counts["failed"] or counts["waiting"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())

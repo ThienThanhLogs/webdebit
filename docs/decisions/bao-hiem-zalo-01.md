@@ -35,4 +35,6 @@ Lý do không cộng tiền: [`SONG-SONG-01`](song-song-01.md) và [`CHUYEN-HAN-
 
 Chi tiết ở [mục điều chỉnh của spec](../../specs/v7-bao-hiem-zalo.md#điều-chỉnh-sau-p0-đã-chốt-19112026).
 
+**Q4 chốt 8/12/2026 (người dùng, chat).** Khi giao review job trên `hao`, người dùng ghi quy tắc đã chốt: chỉ thêm tổng phí có VAT khi booking và container khớp đúng một chuyến, chuyến chưa có phí Bảo hiểm và tháng đang mở; bỏ qua ca trùng, lệch hoặc mơ hồ. Lý do "không cộng tiền" ở trên hết hiệu lực: web đã là sổ chính thức ([`WEB-CHINH-01`](web-chinh-01.md)), thôi gõ Sheet và máy theo Sheet đã tắt từ 1/12/2026 ([nhật ký](../deploys/2026-12-01-tat-may-theo-sheet.md)). Job ghi dưới tên `zalo-insurance` bằng lệnh `add_trip_fees`, khóa chống lặp theo số giấy. ĐÃ TRIỂN KHAI (hao, 8/12/2026, chép tay, ngoài gói release). Đường chạy, điều kiện ghi, cách chịu lỗi và việc CÒN MỞ trước khi tắt task Windows `WebDebitInsuranceSync` ở [mục Q4 của spec](../../specs/v7-bao-hiem-zalo.md#q4-hao-tự-ghi-phí-bảo-hiểm-chốt-8122026).
+
 Không đổi DB, quyền hay luật phân bổ. `hao` chỉ nhận bản gọn của giấy (số giấy, container, booking, số tiền, ngày, trạng thái) và PDF, không nhận tên hay mã số thuế.
