@@ -168,6 +168,7 @@ from test_pg_v7_backend_vat import (
 )
 from test_pg_v7_backend_xoa_dong import check_delete_rows
 from test_pg_v7_backend_zalo_group import check_zalo_group
+from test_pg_v7_migrate import check_tool as check_migrate_tool
 
 # Other V7 tools import these from here.
 __all__ = ['DATABASE', 'FUNCTIONS', 'IMAGE', 'LABEL_RUN', 'LABEL_TEST', 'LABEL_VALUE', 'ROOT', 'SCHEMA', 'SHEET_MIGRATION', 'HarnessError', 'Pg', 'PsqlSession', 'actor_sql', 'allocations', 'assert_allocations', 'call', 'case', 'import_book', 'inspect_owned', 'inspect_volume', 'lit', 'months', 'new_book', 'reject_call', 'require', 'run', 'trip_json', 'version']
@@ -590,6 +591,13 @@ def check_migration(pg: Pg) -> None:
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-tong-no-cuoi-thang.rollback.sql").read_text(encoding="utf-8"))
     copy.true("to_regprocedure('sokhach.get_month_end_totals(date,date)') IS NULL", "tong-no-cuoi-thang rollback left the function")
     copy.sql(tong_no)
+    # MIGRATION-GHI: bảng ghi migration; nâng hai lượt, rollback bỏ bảng, rồi nâng lại; lệnh áp v7_migrate.py thử ở dưới.
+    bang_ghi = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-bang-ghi-migration.sql").read_text(encoding="utf-8")
+    copy.sql(bang_ghi)
+    copy.sql(bang_ghi)
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-bang-ghi-migration.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("to_regclass('sokhach.schema_migration') IS NULL", "bang-ghi-migration rollback left the table")
+    copy.sql(bang_ghi)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này
@@ -646,6 +654,8 @@ def check_migration(pg: Pg) -> None:
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql").read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql").read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
     copy.sql(f"\\set db_v7 {db}\n\\set loader_role v7_loader\n\\set manifest /tmp/v7_catalog_manifest.json\n" + checker)
+    # MIGRATION-GHI: lệnh áp có ghi bảng chạy thật trên DB vừa nâng (sao lưu, cùng giao dịch, ghi bù, từ chối chạy lại).
+    check_migrate_tool(pg, db)
     # Loader conflict/retry and balance checks use isolated reference-only cutover.
     copy.sql("ALTER TABLE sokhach.baseline_trip_ref DISABLE TRIGGER baseline_trip_ref_immutable; "
              "DELETE FROM sokhach.baseline_trip_ref; "

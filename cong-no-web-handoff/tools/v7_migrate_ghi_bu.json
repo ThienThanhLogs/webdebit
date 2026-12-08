@@ -1,0 +1,379 @@
+{
+ "_": "MIGRATION-GHI (8/12/2026): migration V7 đã áp lên webdebit_v7 trên hao trước khi có bảng sokhach.schema_migration. `v7_migrate.py ghi-bu` ghi mỗi file trong da_ap một dòng before_table (không chạy lại), SHA-256 là file trong repo lúc ghi. Đối chiếu 8/12/2026: catalog trên hao trùng v7_catalog_manifest.json và mọi bảng, cột, hàm, view, trigger, index, ràng buộc các file tạo ra đều có. khong_ro là file không đủ bằng chứng đã chạy riêng: không ghi, không chạy lại.",
+ "da_ap": [
+  {
+   "file": "2026-10-21-v7-csm.sql",
+   "bang_chung": "runbook mục V7-CSM: áp 22/10/2026 ở commit 723d1ac; bản chép trong /srv/v7/release-20261022-723d1ac trên hao"
+  },
+  {
+   "file": "2026-10-22-v7-nhap-sheet.sql",
+   "bang_chung": "áp 22/10/2026 cùng đợt V7-CSM (bản chép trong /srv/v7/release-20261022-723d1ac trên hao); file sửa thêm sau ngày áp, bản đầu khác SHA này"
+  },
+  {
+   "file": "2026-10-22-v7-trip-review.sql",
+   "bang_chung": "áp 22/10/2026 cùng đợt V7-CSM; bản chép trong /srv/v7/release-20261022-723d1ac trên hao"
+  },
+  {
+   "file": "2026-10-23-v7-mat-hang.sql",
+   "bang_chung": "bản chép trong /srv/v7/release-20261023-a737b89 trên hao; nhật ký docs/deploys/2026-11-24-khach-web.md nhắc là đã có"
+  },
+  {
+   "file": "2026-10-24-v7-dashboard.sql",
+   "bang_chung": "áp thật 24/10/2026 ở commit 9058e81 (thư mục /srv/v7/t5-20261024-9058e81 trên hao)"
+  },
+  {
+   "file": "2026-10-24-v7-locked-trip-edit.sql",
+   "bang_chung": "log migration-live 24/10/2026 trong thư mục ops 20261024-locked-trip trên hao; audit 27/10 ở docs/decisions/khoa-thang-2026-10-24.md; file có nhiều bản trong cùng ngày, chưa đối chiếu được SHA bản đã áp"
+  },
+  {
+   "file": "2026-10-24-v7-sheet-cross-customer.sql",
+   "bang_chung": "log áp thật 24/10/2026 trong thư mục ops 20261024-sheet-connector-38ab4e5 trên hao"
+  },
+  {
+   "file": "2026-10-24-v7-shipper.sql",
+   "bang_chung": "sao lưu /var/backups/webdebit-v7-20261024-222035 và file đợt shipper 24–25/10/2026 trên hao"
+  },
+  {
+   "file": "2026-10-25-v7-receivables-matrix.sql",
+   "bang_chung": "sao lưu ops 20261026-phase5-matrix trên hao; thân hàm trên hao chỉ khớp file này"
+  },
+  {
+   "file": "2026-10-25-v7-sheet-conflict.sql",
+   "bang_chung": "migration.txt trong /var/backups/webdebit-v7-sheet-conflict-cutover-20261025 trên hao"
+  },
+  {
+   "file": "2026-10-26-v7-ledger-shipper-read.sql",
+   "bang_chung": "live-apply.log trong /srv/v7/ops/shipper-read-a100ff1 trên hao"
+  },
+  {
+   "file": "2026-10-28-v7-da-thu-theo-ngay-thu.sql",
+   "bang_chung": "runbook mục Đã thu theo ngày thu: ĐÃ CHẠY 28/10/2026; file có nhiều bản trong cùng ngày, chưa đối chiếu được SHA bản đã áp"
+  },
+  {
+   "file": "2026-10-28-v7-phu-phi-core-a.sql",
+   "bang_chung": "runbook mục phụ phí lõi A: ĐÃ CHẠY 28/10/2026; file có nhiều bản trong cùng ngày, chưa đối chiếu được SHA bản đã áp"
+  },
+  {
+   "file": "2026-10-29-v7-bang-gia.sql",
+   "bang_chung": "docs/deploys/2026-10-29-bang-gia-chung-tu.md; file có nhiều bản trong cùng ngày, chưa đối chiếu được SHA bản đã áp"
+  },
+  {
+   "file": "2026-10-29-v7-chung-tu.sql",
+   "bang_chung": "docs/deploys/2026-10-29-bang-gia-chung-tu.md"
+  },
+  {
+   "file": "2026-10-29-v7-matrix-drawer-receipts.sql",
+   "bang_chung": "docs/deploys/2026-10-29-ngan-keo-phieu-thu.md"
+  },
+  {
+   "file": "2026-10-29-v7-matrix-drawer-so-goc.sql",
+   "bang_chung": "docs/deploys/2026-10-29-ngan-keo-phieu-thu.md: đã có trên hao trước đợt đó"
+  },
+  {
+   "file": "2026-10-29-v7-phu-phi-b-p2.sql",
+   "bang_chung": "thư mục ops staging prb-p2-20261029-0629 trên hao (migration.sql trùng file)"
+  },
+  {
+   "file": "2026-10-29-v7-phu-phi-b.sql",
+   "bang_chung": "thư mục ops staging pr-b-20261029-0550 trên hao (migration.sql trùng file)"
+  },
+  {
+   "file": "2026-10-29-v7-ps-fee.sql",
+   "bang_chung": "docs/deploys/2026-10-29-xoa-dc-ps-fee.md"
+  },
+  {
+   "file": "2026-10-29-v7-ra-ghi-tien.sql",
+   "bang_chung": "docs/deploys/2026-10-30-ra-ghi-tien.md"
+  },
+  {
+   "file": "2026-10-29-v7-tong-quan-quan-ly-no.sql",
+   "bang_chung": "docs/deploys/2026-10-30-tong-quan-quan-ly-no.md"
+  },
+  {
+   "file": "2026-10-29-v7-xoa-dieu-chinh-thang.sql",
+   "bang_chung": "docs/deploys/2026-10-29-xoa-dc-ps-fee.md"
+  },
+  {
+   "file": "2026-10-30-v7-can-du.sql",
+   "bang_chung": "docs/deploys/2026-10-30-can-du.md"
+  },
+  {
+   "file": "2026-10-30-v7-doi-no.sql",
+   "bang_chung": "docs/deploys/2026-10-30-nhac-no.md"
+  },
+  {
+   "file": "2026-11-01-v7-chan-trung-hang-cho.sql",
+   "bang_chung": "docs/deploys/2026-11-01-chan-trung-hang-cho.md"
+  },
+  {
+   "file": "2026-11-01-v7-khoa-chu.sql",
+   "bang_chung": "docs/deploys/2026-11-01-khoa-chu.md"
+  },
+  {
+   "file": "2026-11-01-v7-zalo-group.sql",
+   "bang_chung": "docs/deploys/2026-11-01-zalo-group.md"
+  },
+  {
+   "file": "2026-11-02-v7-chon-so-chuyen.sql",
+   "bang_chung": "docs/deploys/2026-11-03-viec-can-lam.md (năm file 2026-11-02 áp theo thứ tự)"
+  },
+  {
+   "file": "2026-11-02-v7-gan-mat-hang.sql",
+   "bang_chung": "docs/deploys/2026-11-03-viec-can-lam.md (năm file 2026-11-02 áp theo thứ tự)"
+  },
+  {
+   "file": "2026-11-02-v7-giu-viec-sheet.sql",
+   "bang_chung": "docs/deploys/2026-11-03-viec-can-lam.md (năm file 2026-11-02 áp theo thứ tự)"
+  },
+  {
+   "file": "2026-11-02-v7-hoan-tac-lo.sql",
+   "bang_chung": "docs/deploys/2026-11-03-viec-can-lam.md (năm file 2026-11-02 áp theo thứ tự)"
+  },
+  {
+   "file": "2026-11-02-v7-lay-gia-sheet.sql",
+   "bang_chung": "docs/deploys/2026-11-03-viec-can-lam.md (năm file 2026-11-02 áp theo thứ tự)"
+  },
+  {
+   "file": "2026-11-04-v7-bang-thu-2.sql",
+   "bang_chung": "docs/deploys/2026-11-04-bang-thu-2.md"
+  },
+  {
+   "file": "2026-11-04-v7-bang-thu.sql",
+   "bang_chung": "docs/deploys/2026-11-04-bang-thu.md"
+  },
+  {
+   "file": "2026-11-04-v7-gan-cang-bo.sql",
+   "bang_chung": "docs/deploys/2026-11-04-gan-cang-bo.md"
+  },
+  {
+   "file": "2026-11-04-v7-index-container.sql",
+   "bang_chung": "docs/deploys/2026-11-04-index-container.md"
+  },
+  {
+   "file": "2026-11-04-v7-ledger-events.sql",
+   "bang_chung": "docs/deploys/2026-11-04-ledger-events.md"
+  },
+  {
+   "file": "2026-11-04-v7-ps-gop.sql",
+   "bang_chung": "docs/deploys/2026-11-04-ps-gop.md"
+  },
+  {
+   "file": "2026-11-04-v7-tao-so.sql",
+   "bang_chung": "docs/deploys/2026-11-04-may-tao-so.md"
+  },
+  {
+   "file": "2026-11-05-v7-gia-tu-doi.sql",
+   "bang_chung": "docs/deploys/2026-11-05-gia-tu-doi.md"
+  },
+  {
+   "file": "2026-11-06-v7-ngay-tra-that.sql",
+   "bang_chung": "docs/deploys/2026-11-06-ngay-tra-that.md"
+  },
+  {
+   "file": "2026-11-09-v7-hoat-dong.sql",
+   "bang_chung": "docs/deploys/2026-11-09-hoat-dong.md"
+  },
+  {
+   "file": "2026-11-09-v7-ps-khong-thu.sql",
+   "bang_chung": "docs/deploys/2026-11-09-ps-hoi.md (SHA trong nhật ký là bản trước); bản trùng file nằm trong /srv/v7/backup-20261116-nguon-het-bao trên hao"
+  },
+  {
+   "file": "2026-11-09-v7-thu-thang-theo-so.sql",
+   "bang_chung": "docs/deploys/2026-11-09-thu-thang-theo-so.md"
+  },
+  {
+   "file": "2026-11-10-v7-bang-gia-noi-den.sql",
+   "bang_chung": "docs/deploys/2026-11-10-bang-gia-noi-den.md"
+  },
+  {
+   "file": "2026-11-13-v7-cot-phu-phi-mac-dinh.sql",
+   "bang_chung": "docs/deploys/2026-11-13-cot-phu-phi-mac-dinh.md"
+  },
+  {
+   "file": "2026-11-13-v7-dau-doc.sql",
+   "bang_chung": "docs/deploys/2026-11-13-dau-doc.md"
+  },
+  {
+   "file": "2026-11-13-v7-noi-den-tuy-chon.sql",
+   "bang_chung": "docs/deploys/2026-11-13-noi-den-tuy-chon.md"
+  },
+  {
+   "file": "2026-11-13-v7-xem-truoc-bang-gia.sql",
+   "bang_chung": "docs/deploys/2026-11-13-xem-truoc-bang-gia.md"
+  },
+  {
+   "file": "2026-11-16-v7-bao-cao-thang.sql",
+   "bang_chung": "docs/deploys/2026-11-16-bao-cao-thang.md"
+  },
+  {
+   "file": "2026-11-16-v7-chuan-hoa-chu.sql",
+   "bang_chung": "docs/deploys/2026-11-16-kiem-tab.md"
+  },
+  {
+   "file": "2026-11-16-v7-nguon-het-bao.sql",
+   "bang_chung": "docs/deploys/2026-11-16-nguon-het-bao.md"
+  },
+  {
+   "file": "2026-11-18-v7-doi-xe-phieu-chi.sql",
+   "bang_chung": "docs/deploys/2026-11-18-doi-xe-phieu-chi.md"
+  },
+  {
+   "file": "2026-11-18-v7-doi-xe-thu-doc-ghi-chu.sql",
+   "bang_chung": "docs/deploys/2026-11-18-doi-xe-thu.md"
+  },
+  {
+   "file": "2026-11-18-v7-doi-xe-thu.sql",
+   "bang_chung": "docs/deploys/2026-11-18-doi-xe-thu.md"
+  },
+  {
+   "file": "2026-11-18-v7-doi-xe.sql",
+   "bang_chung": "docs/deploys/2026-11-18-doi-xe.md"
+  },
+  {
+   "file": "2026-11-18-v7-luoi-an-toan.sql",
+   "bang_chung": "docs/deploys/2026-11-18-luoi-an-toan.md"
+  },
+  {
+   "file": "2026-11-18-v7-mo-so-tat-jit.sql",
+   "bang_chung": "docs/deploys/2026-11-18-mo-so-tat-jit.md"
+  },
+  {
+   "file": "2026-11-18-v7-tong-quan-tat-jit.sql",
+   "bang_chung": "docs/deploys/2026-11-18-tong-quan-tat-jit.md"
+  },
+  {
+   "file": "2026-11-19-v7-audit-kien-truc.sql",
+   "bang_chung": "docs/deploys/2026-11-19-audit-kien-truc.md"
+  },
+  {
+   "file": "2026-11-19-v7-doi-xe-dieu-do.sql",
+   "bang_chung": "docs/deploys/2026-11-19-doi-xe-dieu-do.md"
+  },
+  {
+   "file": "2026-11-19-v7-doi-xe-tai-chinh-chang.sql",
+   "bang_chung": "docs/deploys/2026-11-19-doi-xe-tai-chinh-chang.md"
+  },
+  {
+   "file": "2026-11-19-v7-khach-moi-60-ngay.sql",
+   "bang_chung": "docs/deploys/2026-11-19-khach-moi-60-ngay.md"
+  },
+  {
+   "file": "2026-11-19-v7-khach-moi.sql",
+   "bang_chung": "docs/deploys/2026-11-19-khach-moi.md"
+  },
+  {
+   "file": "2026-11-19-v7-tach-phi-loai-moi.sql",
+   "bang_chung": "docs/deploys/2026-11-19-tach-phi-loai-moi.md"
+  },
+  {
+   "file": "2026-11-21-v7-cash-report-review.sql",
+   "bang_chung": "docs/deploys/2026-11-21-cash-report-review.md"
+  },
+  {
+   "file": "2026-11-23-v7-audit-sql.sql",
+   "bang_chung": "docs/deploys/2026-11-23-audit-sql.md"
+  },
+  {
+   "file": "2026-11-23-v7-dieu-chinh-theo-gia.sql",
+   "bang_chung": "docs/deploys/2026-11-23-audit-sql.md"
+  },
+  {
+   "file": "2026-11-23-v7-doi-xe-sua-audit.sql",
+   "bang_chung": "docs/deploys/2026-11-23-doi-xe-sua-audit.md"
+  },
+  {
+   "file": "2026-11-23-v7-so-gon.sql",
+   "bang_chung": "đợt audit SQL F4 (#625): bản chép trong /srv/v7/backup-20261123-audit-sql/f4real trên hao; docs/deploys/2026-11-25-thang-hien-tai.md coi là get_ledger đang chạy"
+  },
+  {
+   "file": "2026-11-24-v7-doi-xe-sau-khoa.sql",
+   "bang_chung": "docs/deploys/2026-11-24-doi-xe-sau-khoa.md"
+  },
+  {
+   "file": "2026-11-24-v7-khach-web.sql",
+   "bang_chung": "docs/deploys/2026-11-24-khach-web.md"
+  },
+  {
+   "file": "2026-11-25-v7-thang-hien-tai.sql",
+   "bang_chung": "docs/deploys/2026-11-25-thang-hien-tai.md"
+  },
+  {
+   "file": "2026-11-28-v7-khach-thang-so-thang.sql",
+   "bang_chung": "docs/deploys/2026-11-28-so-thang.md"
+  },
+  {
+   "file": "2026-11-28-v7-tim-cont-khach-thang.sql",
+   "bang_chung": "docs/deploys/2026-11-28-tim-cont-khach-thang.md"
+  },
+  {
+   "file": "2026-11-30-v7-gom-no-chuyen.sql",
+   "bang_chung": "docs/deploys/2026-11-30-vat-so.md"
+  },
+  {
+   "file": "2026-11-30-v7-vat-so-goc.sql",
+   "bang_chung": "docs/deploys/2026-11-30-vat-so-goc.md"
+  },
+  {
+   "file": "2026-11-30-v7-vat-so.sql",
+   "bang_chung": "docs/deploys/2026-11-30-vat-so.md"
+  },
+  {
+   "file": "2026-12-01-v7-dau-theo-so.sql",
+   "bang_chung": "docs/deploys/2026-12-02-dau-theo-so.md"
+  },
+  {
+   "file": "2026-12-01-v7-so-doc-nhanh.sql",
+   "bang_chung": "docs/deploys/2026-12-01-so-doc-nhanh.md"
+  },
+  {
+   "file": "2026-12-03-v7-xoa-nhieu-dong.sql",
+   "bang_chung": "docs/deploys/2026-12-03-xoa-nhieu-dong.md"
+  },
+  {
+   "file": "2026-12-04-v7-cot-phu-phi-chung.sql",
+   "bang_chung": "docs/deploys/2026-12-04-cot-phu-phi-chung.md"
+  },
+  {
+   "file": "2026-12-04-v7-cot-rieng-cua-so.sql",
+   "bang_chung": "docs/deploys/2026-12-04-cot-rieng-cua-so.md"
+  },
+  {
+   "file": "2026-12-06-v7-ps-phan-bo-lai.sql",
+   "bang_chung": "docs/deploys/2026-12-06-ps-phan-bo-lai.md"
+  },
+  {
+   "file": "2026-12-07-v7-bot-container-trung.sql",
+   "bang_chung": "docs/deploys/2026-12-07-tra-cuu-bang-bieu-debit-kho.md"
+  },
+  {
+   "file": "2026-12-08-v7-sua-dieu-chinh-thang.sql",
+   "bang_chung": "docs/deploys/2026-12-08-sua-dc-thang.md"
+  },
+  {
+   "file": "2026-12-08-v7-ten-nhieu-so.sql",
+   "bang_chung": "docs/deploys/2026-12-08-ten-nhieu-so.md"
+  },
+  {
+   "file": "2026-12-08-v7-tong-no-cuoi-thang.sql",
+   "bang_chung": "docs/deploys/2026-12-08-tong-no-thang.md"
+  }
+ ],
+ "khong_ro": [
+  {
+   "file": "2026-10-26-v7-receivables-detail.sql",
+   "ly_do": "không có nhật ký áp, không có bản chép hay log áp trên hao; thân hàm đã bị migration sau thay nên không so được"
+  },
+  {
+   "file": "2026-10-27-v7-sheet-conflict-date-booking.sql",
+   "ly_do": "không có nhật ký áp, không có bản chép hay log áp trên hao; thân hàm đã bị migration sau thay nên không so được"
+  },
+  {
+   "file": "2026-10-27-v7-shipper-write-sync.sql",
+   "ly_do": "không có nhật ký áp, không có bản chép hay log áp trên hao; thân hàm đã bị migration sau thay nên không so được"
+  },
+  {
+   "file": "2026-10-28-v7-legacy-receipt-delete.sql",
+   "ly_do": "không có nhật ký áp, không có bản chép hay log áp trên hao; thân hàm đã bị migration sau thay nên không so được"
+  }
+ ]
+}
