@@ -1,3 +1,4 @@
+// @ts-check
 /* Phép tính cho trang Thu chi (ZALO-THU-CHI-01 PR-2): tổng theo ngày, đếm theo bộ lọc, gom ngày, câu trạng thái đối chiếu.
    Dữ liệu là `items` của GET /api/v7/cash-chat; số tiền cộng bằng BigInt ở đây, render (thu-chi-ui.js) chỉ định dạng (ARCH-03).
    Khoản không đọc được số (amount_vnd null) không bao giờ vào tổng, chỉ được đếm riêng.

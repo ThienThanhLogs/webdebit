@@ -1,3 +1,4 @@
+// @ts-check
 /* Phép tính cho Tổng quan (quy tắc DASH-03 29/10/2026, trình bày DASH-05 2/11/2026): nhóm hạn trả, chip mức rủi ro,
    tiến độ thu tháng từ GET /api/v7/dashboard/debt. Tiền là BigInt từ chuỗi VND của API; server tính nhóm hạn trả và
    mức rủi ro, ở đây chỉ gom/lọc/đối chiếu. Render (dashboard-v7.js) không tự cộng trừ. */
@@ -146,7 +147,7 @@ const DashboardModel = (() => {
         group.members = key === OTHER ? [...new Set(members.map(row => F.commodityText(row.commodity, row.transportMode)))].sort((a, b) => a.localeCompare(b, 'vi')) : [];
         return group;
       })
-      .sort((a, b) => ((a.tone === 'grey') - (b.tone === 'grey')) || ((a.key === UNSORTED) - (b.key === UNSORTED))
+      .sort((a, b) => (Number(a.tone === 'grey') - Number(b.tone === 'grey')) || (Number(a.key === UNSORTED) - Number(b.key === UNSORTED))
         || compare(a.total, b.total) || a.key.localeCompare(b.key, 'vi'));
   }
 
@@ -161,7 +162,7 @@ const DashboardModel = (() => {
    * `month` (KHACH-THANG-01, 28/11/2026 người dùng chọn "Tháng lọc cả trang"): tập mã sổ có phát sinh, đã thu hoặc còn nợ
    * ở tháng đang chọn; null là không lọc tháng (cũng là lúc số của tháng chưa tải xong).
    */
-  function scope(rows, { tier = null, risk = null, com = null, fresh = false, month = null } = {}, skip = null) {
+  function scope(rows, { tier = null, risk = null, com = null, fresh = false, month = /** @type {Set<unknown> | null} */ (null) } = {}, skip = null) {
     const t = skip === 'tier' ? null : tier;
     const r = skip === 'risk' ? null : risk;
     const c = skip === 'com' ? null : com;
@@ -263,7 +264,7 @@ const DashboardModel = (() => {
    * Thước đo tháng: đã thu so với phát sinh tháng này, hôm nay là ngày mấy và còn mấy ngày tới cuối tháng (theo `as_of`,
    * giờ VN). Phát sinh 0 thì không có tỉ lệ (`percent` null, `fill` 0); thu vượt phát sinh thì thước đầy, % vẫn đúng.
    */
-  function monthProgress(asOf, thisMonth, month = null) {
+  function monthProgress(asOf, thisMonth, month = /** @type {string | null} */ (null)) {
     // KHACH-THANG-01: tháng đã qua thì xem như ngày cuối tháng (thước không có vạch hôm nay, không đếm ngày còn lại).
     if (month && month < asOf.slice(0, 7)) {
       const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
@@ -302,7 +303,7 @@ const DashboardModel = (() => {
     const mon = (item, key) => item.row.mon?.[key] ?? 0n;
     return scope(rows, { tier, risk, com, fresh, month })
       .map(row => ({ row, first: tier == null ? row.overdue : row.tiers[tier] }))
-      .sort((a, b) => (fresh ? watchNew(b.row) - watchNew(a.row) : 0) || (MONTH_SORTS.includes(sort) ? compare(mon(a, sort), mon(b, sort)) || compare(mon(a, 'end'), mon(b, 'end'))
+      .sort((a, b) => (fresh ? Number(watchNew(b.row)) - Number(watchNew(a.row)) : 0) || (MONTH_SORTS.includes(sort) ? compare(mon(a, sort), mon(b, sort)) || compare(mon(a, 'end'), mon(b, 'end'))
         : sort === 'total' ? compare(a.row.total, b.row.total) || compare(a.first, b.first)
         : sort === 'pay' ? byDays('payDays', a, b) || compare(a.first, b.first)
           : sort === 'trip' ? byDays('tripDays', a, b) || compare(a.first, b.first)

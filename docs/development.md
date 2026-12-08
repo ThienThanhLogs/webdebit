@@ -103,15 +103,16 @@ giữ đường riêng ("chưa rõ đã ghi"), không đi qua module này.
 
 ## Lint và lệnh check
 
-`npm run check` ở gốc repo chạy mười một bước theo thứ tự: file mới đã `git add` (`lint:git`), `ruff check`, luật nghiệp vụ
+`npm run check` ở gốc repo chạy mười bốn bước theo thứ tự: file mới đã `git add` (`lint:git`), `ruff check`, luật nghiệp vụ
 (`scripts/check-business-rules.js`), link tài liệu (`scripts/check-doc-links.js`), cỡ chữ tối thiểu
-(`scripts/check-font-size.js`), token CSS (`scripts/check-css-tokens.js`), secrets và dữ liệu thật (`scripts/check-secrets.js --all`), `eslint`, `unittest` của `cong-no-web-handoff/tests`,
+(`scripts/check-font-size.js`), token CSS (`scripts/check-css-tokens.js`), secrets và dữ liệu thật (`scripts/check-secrets.js --all`), `eslint`, trần số dòng (`lint:len`), kiểu JavaScript (`lint:ts`), kiểu Python (`lint:pyr`), `unittest` của `cong-no-web-handoff/tests`,
 `node --test` cho model JS, rồi bộ test trình duyệt Playwright (`test:browser`; bộ `test:viewer` của viewer M1 đã bỏ 18/11/2026).
+Máy chưa cài lại từ khi `package.json` thêm `pyright` và `typescript` thì hai bước kiểu báo thiếu gói: `npm ci --ignore-scripts`.
 Từ 19/11/2026 (audit kiến trúc, A11) thiếu Python hoặc chưa tải Chromium là **FAIL** kèm câu thiếu gì và cách cài theo
 README, không còn SKIP: trước đó máy thiếu công cụ vẫn thoát 0 dù không chạy tầng test. Cố ý chạy thiếu thì bỏ bằng
 `--skip=<mã bước>` (`test:py`, `test:browser`...): bước đó in SKIP, mã thoát vẫn 0 nhưng tổng kết in dòng `CHƯA ĐỦ` kèm
 các mã đã bỏ — xanh khi đó chỉ nói về các bước đã chạy, không dùng làm bằng chứng đủ kiểm.
-`npm run lint` chạy riêng tám bước lint khi đang sửa dở.
+`npm run lint` chạy riêng mười một bước lint khi đang sửa dở (bước kiểu Python khi đó chỉ kiểm file đã đổi).
 
 **Ba bẫy máy dev** (từ 6/12/2026) lệnh tự chặn hoặc tự tránh, không còn là việc phải nhớ:
 
@@ -135,6 +136,30 @@ một bên dày từ 2px. Mỗi file có mức trần trong `scripts/css-tokens-
 dòng; dưới trần cũng đỏ, kèm lời nhắc chạy `node scripts/check-css-tokens.js --update` để hạ mức (lệnh này không nâng mức).
 Hai PR cùng hạ một file thì gộp `main` rồi chạy lại `--update`. Cách chọn token và những gì nên bỏ: skill
 [`thiet-ke-ux`](../.claude/skills/thiet-ke-ux/reference/chong-giao-dien-ai.md).
+
+**Kiểu Python** (từ 8/12/2026): `check-py-types.js` chạy pyright (cài từ npm, ghim đúng bản trong `package.json`), chế độ
+basic, trên `cong-no-web-handoff/web` và `cong-no-web-handoff/tools`. `pyrightconfig.json` cố định Python 3.13 và nền Linux;
+pyright không nhìn gói Python của máy, nên máy Windows và CI ra cùng một số lỗi. Mỗi file có mức trần số lỗi trong
+`scripts/py-types-baseline.json` (lúc đặt: 728 lỗi trong 120 file); file không có trong đó trần 0. Vượt thì đỏ kèm dòng;
+dưới trần cũng đỏ, chạy `node scripts/check-py-types.js --update` để hạ mức (không nâng). Tách file thì mã chuyển sang file
+mới phải 0 lỗi; đổi tên nguyên file thì sửa tay khóa trong file mức trần. `npm run lint` chỉ kiểm file `.py` đã đổi so với
+`origin/main` (đổi cấu hình, `package-lock.json` hay mức trần thì kiểm đủ); `npm run check` kiểm đủ, khoảng 20 giây.
+Không thêm `--threads` của pyright: cùng một mã mà mỗi lượt ra một số khác. PR nâng pyright (Dependabot) có thể đổi số
+lỗi: sửa lỗi mới, hoặc xóa file mức trần rồi `--update` để đặt lại và nói rõ trong PR.
+
+**Kiểu JavaScript** (từ 8/12/2026): `check-js-types.js` chạy `tsc --noEmit` (`tsconfig.json`), chỉ báo lỗi ở file trong
+`preview/` có `// @ts-check` ở đầu. Mười model tính tiền bắt buộc giữ chỉ thị đó (`MONEY_MODELS` trong script). Bật thêm
+file: thêm dòng `// @ts-check`, chữa bằng JSDoc, không đổi hành vi; biến toàn cục dùng chéo giữa các file khai ở
+`preview/types/globals.d.ts`. Không bật `noImplicitAny`: tham số chưa chú thích là `any`, máy chỉ kiểm phần suy ra được và
+`null`. Sửa file nguồn của gói Sổ khách thì chạy lại `node scripts/build-so-khach-pack.js`.
+
+**Trần số dòng** (từ 8/12/2026): `check-file-lines.js` đếm file `.py`, `.js`, `.mjs`, `.cjs`, `.gs` git đã theo dõi, trừ test
+và file gói sinh. File mới không quá 600 dòng (lúc đặt, chín phần mười file mã dưới 555 dòng). File lúc đặt đã trên 600 có
+mức trần trong `scripts/file-lines-baseline.json`: file 601–1.000 dòng được dài tới 1.000, file trên 1.000 dòng không được
+dài thêm. Vượt thì tách theo trách nhiệm. File bớt từ 50 dòng trở lên thì bước đỏ để nhắc chạy
+`node scripts/check-file-lines.js --update`: trần mới là số dòng hiện tại nếu còn trên 1.000, là 1.000 nếu còn 601–1.000,
+và dòng đó bị bỏ nếu còn từ 600 trở xuống; lệnh này không nâng mức, không thêm file. Đổi tên file có mức trần thì sửa tay
+khóa, giữ nguyên số.
 
 **Dữ liệu thật trong tài liệu** (từ 18/11/2026, sau khi gỡ tổng nợ, số tiền khách, tên khách và số container thật khỏi
 nhật ký triển khai và spec): `check-secrets.js` bắt số tiền nhóm chấm từ 7 chữ số (dạng `x.xxx.xxx` trở lên, trừ cỡ file ghi

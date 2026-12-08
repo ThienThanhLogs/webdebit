@@ -1,4 +1,5 @@
 /* Gói JS Sổ khách. Sinh bởi scripts/build-so-khach-pack.js. */
+// @ts-check
 /* Định dạng tiền và chuỗi dùng chung cho mọi trang V7 (Tổng quan, Việc cần làm, Công nợ theo tháng, sổ khách, Đòi nợ,
    Chat Zalo, hàng chờ Sheet). Tiền từ API là chuỗi số nguyên VND; mọi phép tính ở đây dùng BigInt, không qua số thực
    (ARCH-03: trang chỉ gọi hàm, không tự cộng trừ tiền). Trang nạp file này trước mọi script khác rồi destructure hàm
@@ -962,6 +963,7 @@ globalThis.AppNav = (() => {
   return { isAdmin, setCustomers, setTodoCount, loadTodoCount, saveTodoSnapshot, readTodoSnapshot };
 })();
 ;
+// @ts-check
 /* Pure V7 customer ledger money model. Plans describe changes; caller applies them. */
 const SoKhachV7Model = (() => {
   function vnd(value, signed = false) {
@@ -1075,8 +1077,8 @@ const SoKhachV7Model = (() => {
       const parsed = match && new Date(Date.UTC(+match[3], +match[2] - 1, +match[1]));
       if (!parsed || parsed.getUTCFullYear() !== +match[3] || parsed.getUTCMonth() + 1 !== +match[2]
         || parsed.getUTCDate() !== +match[1]) errors.push(`Dòng ${index + 1}: ngày chuyến không hợp lệ`);
-      let unitPriceVnd = null;
-      let otherFeeVnd = null;
+      let unitPriceVnd = /** @type {string | null} */ (null);
+      let otherFeeVnd = /** @type {string | null} */ (null);
       try { if (price) unitPriceVnd = parseVnd(price).toString(); }
       catch { errors.push(`Dòng ${index + 1}: đơn giá không hợp lệ`); }
       try { if (fee) otherFeeVnd = parseVnd(fee).toString(); }
@@ -1191,7 +1193,7 @@ const SoKhachV7Model = (() => {
     if (field === "event_date") {
       const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
       const padded = match ? `${match[1].padStart(2, "0")}/${match[2].padStart(2, "0")}/${match[3]}` : "";
-      if (!validDate(padded)) throw new Error("Ngày phải dạng dd/mm/yyyy.");
+      if (!match || !validDate(padded)) throw new Error("Ngày phải dạng dd/mm/yyyy.");
       const iso = `${match[3]}-${padded.slice(3, 5)}-${padded.slice(0, 2)}`;
       if (todayIso && iso > todayIso) throw new Error("Ngày không được sau hôm nay.");
       return iso;
@@ -1247,7 +1249,7 @@ const SoKhachV7Model = (() => {
         ? (left < row.outstandingVnd ? left : row.outstandingVnd) : 0n;
       if (applied > 0n) {
         lines.push({ monthKey: row.monthKey, amountVnd: applied.toString(), kind: "debt" });
-        left -= applied;
+        left -= /** @type {bigint} */ (applied);
       }
     }
     if (left > 0n) {
@@ -1456,7 +1458,7 @@ const SoKhachV7Model = (() => {
     const money = value => value === null || value === undefined ? null : vnd(String(value), true);
     const rows = new Map((Array.isArray(months) ? months : []).map(row => [keyOf(row.month), row]));
     const first = shift(keyOf(today), 1 - count);
-    let carry = null;
+    let carry = /** @type {bigint | null} */ (null);
     for (const key of [...rows.keys()].sort()) {
       if (key < first && money(rows.get(key).end_of_month_vnd) !== null) carry = money(rows.get(key).end_of_month_vnd);
     }
@@ -1471,9 +1473,9 @@ const SoKhachV7Model = (() => {
     const top = values.reduce((max, value) => value > max ? value : max, 0n);
     const at = value => value === null ? null : top === bottom ? 0 : Number((value - bottom) * 10000n / (top - bottom)) / 10000;
     for (const item of items) Object.assign(item, { chargesAt: at(item.chargesVnd), receivedAt: at(item.receivedVnd), endAt: at(item.endVnd) });
-    const points = items.map((item, index) => [item.endVnd, index]).filter(([value]) => value !== null);
+    const points = /** @type {[bigint, number][]} */ (items.map((item, index) => [item.endVnd, index]).filter(([value]) => value !== null));
     return { items, zeroAt: at(0n), low: points.length ? points.reduce((best, point) => point[0] < best[0] ? point : best)[1] : null,
-      last: points.length ? points.at(-1)[1] : null };
+      last: points.length ? points[points.length - 1][1] : null };
   }
 
   // Khách đang dư (tổng còn nợ âm, CAN-DU-01): số trả trước, dương; không dư thì 0.
@@ -1642,10 +1644,10 @@ const SoKhachV7Model = (() => {
    *  dán nhiều phiếu dùng chung luật này. */
   const RECEIPT_DUPLICATE_DAYS = 31;
   const daysApart = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000;
-  /** Phiếu của sổ (bản GET) nghi trùng với phiếu sắp ghi `amountVnd` ngày `dateIso`: phiếu ngày gần nhất, hoặc null. */
+  /** Phiếu của sổ (bản GET) nghi trùng với phiếu sắp ghi `amountVnd` ngày `dateIso`: phiếu ngày gần nhất, hoặc null. @returns {{ pid?: unknown, date: string } | null} */
   function nearReceipt(receipts, amountVnd, dateIso) {
     const amount = String(amountVnd);
-    let best = null, bestGap = Infinity;
+    let best = /** @type {any} */ (null), bestGap = Infinity;
     for (const item of receipts ?? []) {
       if (item.voided != null || item.voided_on != null || item.voided_by_event != null) continue;
       if (!item.date || String(item.amount_vnd) !== amount) continue;
@@ -1654,11 +1656,11 @@ const SoKhachV7Model = (() => {
     }
     return best;
   }
-  function parseReceiptPaste(text, todayIso, { receipts = [], isLocked = null } = {}) {
+  function parseReceiptPaste(text, todayIso, { receipts = [], isLocked = /** @type {((monthKey: string) => unknown) | null} */ (null) } = {}) {
     const lines = String(text ?? "").replace(/\r\n?/g, "\n").split("\n");
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
     const rows = [], errors = [], warnings = [];
-    let monthFirst = null;   // dòng ghi ngày kiểu tháng/ngày (phần sau > 12): dấu hiệu cả bảng có thể đảo
+    let monthFirst = /** @type {number | null} */ (null);   // dòng ghi ngày kiểu tháng/ngày (phần sau > 12): dấu hiệu cả bảng có thể đảo
     for (const [index, raw] of lines.entries()) {
       const line = index + 1;
       const cells = raw.split("\t").map(cell => cell.trim());
@@ -1744,7 +1746,7 @@ const SoKhachV7Model = (() => {
   // VAT-SO-01: cơ sở VAT của sổ ở một tháng ("yyyy-mm") theo danh sách mốc của GET (cũ → mới): mốc cuối có from_month ≤ tháng.
   // Không mốc nào hay mốc "none" thì null (sổ không VAT ở tháng đó).
   function vatAt(settings, monthKey) {
-    let best = null;
+    let best = /** @type {{ from: string, base: unknown } | null} */ (null);
     for (const row of Array.isArray(settings) ? settings : []) {
       const from = String(row.from_month ?? '').slice(0, 7);
       if (from <= monthKey && (best === null || from >= best.from)) best = { from, base: row.base };
@@ -1815,7 +1817,7 @@ const SoKhachV7Model = (() => {
   // Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí (counted_differs): lần sửa phí đầu tiên tính lại
   // Thành tiền = đơn giá + tổng khoản sau lệnh. change: {set:{typeId, amountVnd|null}} | {add} | {replace:{lineId,…}} | {void:{lineId}}.
   function feeTotalAfter(unitPriceVnd, lines, change) {
-    let next = (Array.isArray(lines) ? lines : []).map(line => ({ id: Number(line.id), type: Number(line.fee_type_id), amount: vnd(String(line.amount_vnd), true) }));
+    let next = /** @type {{ id?: number, type: number, amount: bigint }[]} */ ((Array.isArray(lines) ? lines : []).map(line => ({ id: Number(line.id), type: Number(line.fee_type_id), amount: vnd(String(line.amount_vnd), true) })));
     if (change.set) {
       next = next.filter(line => line.type !== Number(change.set.typeId));
       if (change.set.amountVnd !== null) next.push({ type: Number(change.set.typeId), amount: change.set.amountVnd });
@@ -1846,10 +1848,10 @@ const SoKhachV7Model = (() => {
   ];
   const dnFold = text => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
   // Tên loại phụ phí trên sổ web → mã loại phí trên chứng từ. Neo = 押车 (OVERSTAY), Điện = GENSET, Ghép = 拼柜 (TRUCKING).
-  const FEE_RULES = [[/^(neo|overstay|epxe)/, "OVERSTAY"], [/^(dien|phidien|genset|generator|electric)/, "GENSET"],
+  const FEE_RULES = /** @type {[RegExp, string][]} */ ([[/^(neo|overstay|epxe)/, "OVERSTAY"], [/^(dien|phidien|genset|generator|electric)/, "GENSET"],
     [/^(ghep|dongghep|trucking)/, "TRUCKING"], [/^(health|hc|vesinh)/, "HC_FEE"], [/^(storage|luukho|luubai|dongsom)/, "STORAGE"],
     [/^(huy|phihuy|cancel)/, "CANCELLATION"], [/^(amd|amend|suabill|suadon|doibill)/, "AMENDMENT"], [/^(baohiem|insurance)/, "INSURANCE"],
-    [/^(kiemdinh|inspection)/, "INSPECTION"], [/^(giamtru|discount)/, "DISCOUNT"]];
+    [/^(kiemdinh|inspection)/, "INSPECTION"], [/^(giamtru|discount)/, "DISCOUNT"]]);
   const dnFeeCode = name => FEE_RULES.find(([pattern]) => pattern.test(dnFold(name)))?.[1] ?? "OTHER";
 
   // Số container theo ISO 6346: 3 chữ chủ, 1 chữ loại (U/J/Z/R), 6 số, 1 chữ số kiểm tra.
@@ -1883,7 +1885,7 @@ const SoKhachV7Model = (() => {
     if (amountVnd === 0n) return "SAY VIETNAM DONG ZERO ONLY";
     const parts = [];
     let rest = amountVnd;
-    for (const [size, label] of [[10n ** 12n, "TRILLION"], [10n ** 9n, "BILLION"], [10n ** 6n, "MILLION"], [1000n, "THOUSAND"], [1n, ""]]) {
+    for (const [size, label] of /** @type {[bigint, string][]} */ ([[10n ** 12n, "TRILLION"], [10n ** 9n, "BILLION"], [10n ** 6n, "MILLION"], [1000n, "THOUSAND"], [1n, ""]])) {
       const group = rest / size;
       rest %= size;
       if (group > 0n) parts.push(wordsBelowThousand(Number(group)), label);
@@ -2388,6 +2390,7 @@ const SoKhachV7Model = (() => {
 })();
 if (typeof module !== "undefined") module.exports = SoKhachV7Model;
 ;
+// @ts-check
 /* Phép tính cho thẻ Tình hình (TUONG-TAC-01, TINH-HINH-01): từng tháng nợ theo hạn, dòng tiền về và hứa trả, số tiền của lần trả gần nhất, số chuyến mỗi tháng.
    Không vẽ gì; số tiền cộng bằng BigInt, render (so-khach-v7-overview-ui.js) chỉ định dạng (ARCH-03). */
 const TinhHinhModel = (() => {
@@ -2405,7 +2408,7 @@ const TinhHinhModel = (() => {
    * < 0 chưa đến hạn, 0 đến hạn tháng này, > 0 quá hạn. `matches` false nghĩa là cộng lại không bằng tiers_vnd: không được hiện từng tháng.
    */
   function debtTiers(row, asOf, dueAfter = 1) {
-    const groups = { late: [], due: [], future: [] };
+    const groups = /** @type {Record<string, any[]>} */ ({ late: [], due: [], future: [] });
     const now = Number(asOf.slice(0, 4)) * 12 + Number(asOf.slice(5, 7));
     for (const item of row?.months ?? []) {
       const year = Number(item.month.slice(0, 4));
@@ -2479,7 +2482,7 @@ const TinhHinhModel = (() => {
       push('mark', `mark-${row.id}`, monthKey(date), date, `${promise ? 'Hứa trả' : 'Báo đã chuyển'}${amountText}`, promise ? `hẹn ${dateText(row.on_date)} · ${waiting}` : '', lines, 'trao-doi',
         { waiting: promise && row.status === 'pending' });
     }
-    return out.sort((a, b) => Boolean(b.waiting) - Boolean(a.waiting) || b.sort.localeCompare(a.sort) || (a.date === null) - (b.date === null));
+    return out.sort((a, b) => Number(Boolean(b.waiting)) - Number(Boolean(a.waiting)) || b.sort.localeCompare(a.sort) || Number(a.date === null) - Number(b.date === null));
   }
 
   /**
@@ -8055,6 +8058,7 @@ const DebitNoteXlsx = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = DebitNoteXlsx;
 ;
+// @ts-check
 /* DEBIT-NOTE-03: Debit Note mẫu v4 — một trang A4 ngang (docs/debit-note-v4/SPEC.md, trang mẫu docs/debit-note-v4/reference/).
  * Bốn khối: đầu trang + BILL TO | DOCUMENT, bảng container + dòng Total (ô Amount là số phải trả), PAYMENT INFORMATION |
  * ACCOUNT STATUS. Module này dựng chứng từ từ sổ V7 (hoặc từ dữ liệu mẫu), chạy 6 phép kiểm của SPEC mục 7, dựng HTML từng
@@ -8083,7 +8087,7 @@ const DebitNoteV4 = (() => {
   function parseDateText(text) {
     const match = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})$/.exec(String(text ?? '').trim());
     const month = match ? MONTHS.indexOf(match[2]) + 1 : 0;
-    return month ? `${match[3]}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}` : null;
+    return match && month ? `${match[3]}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}` : null;
   }
   // Bản gửi khách không có tiếng Việt (SPEC 4.3): chữ Latin bỏ dấu, chữ Trung giữ nguyên.
   const latin = text => String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -8109,7 +8113,7 @@ const DebitNoteV4 = (() => {
   // form: { number, issueDate, book (tên sổ), customer: { nameEn, nameZh, legal } } do người lập điền ở hộp.
   const originText = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
   const originKey = value => originText(value).toLocaleLowerCase('vi');
-  function fromLedger(ledger, monthKey, { model, feeTypes = [], feeColumnIds = [], config, form = {}, origin = null }) {
+  function fromLedger(ledger, monthKey, { model, feeTypes = [], feeColumnIds = [], config, form = /** @type {any} */ ({}), origin = null }) {
     const month = row => String(row.month ?? '').slice(0, 7);
     const selected = origin === null ? null : originKey(origin), origins = new Map();
     const names = new Map(feeTypes.map(type => [Number(type.id), type.name]));
@@ -8123,7 +8127,7 @@ const DebitNoteV4 = (() => {
     const lineCode = line => line.code ?? (named.includes(codeOfType(line.fee_type_id)) ? codeOfType(line.fee_type_id) : 'OTHER');
     const issues = [];
     const rows = [];
-    const add = (info, lines, unitVnd, ledgerVnd, feeOnly, vatVnd = null) => {
+    const add = (info, lines, unitVnd, ledgerVnd, feeOnly, vatVnd = /** @type {bigint | null} */ (null)) => {
       const key = originKey(info.origin);
       if (!origins.has(key)) origins.set(key, originText(info.origin) || 'Chưa có kho / phí chung');
       if (selected !== null && selected !== key) return;
@@ -8208,14 +8212,14 @@ const DebitNoteV4 = (() => {
     const rows = data.containers.map(item => ({ feeOnly: false, container: item.container_no, line: item.line, shipper: item.shipper,
       date: parseDateText(item.loading_date), place: { text: item.loading_place, cn: '', known: true }, pod: { text: item.pod, cn: '', known: true },
       cells: Object.fromEntries(Object.entries(SAMPLE_KEYS).map(([key, code]) => [code, big(item[key])])), amount: big(item.amount) }));
-    const period = data.document.billing_period, monthKey = `${/\d{4}/.exec(period)[0]}-${String(MONTHS.indexOf(period.slice(0, 3)) + 1).padStart(2, '0')}`;
+    const period = data.document.billing_period, monthKey = `${/** @type {RegExpExecArray} */ (/\d{4}/.exec(period))[0]}-${String(MONTHS.indexOf(period.slice(0, 3)) + 1).padStart(2, '0')}`;
     const doc = assemble({ rows, codes: Object.values(SAMPLE_KEYS), config, monthKey,
       form: { number: data.document.debit_note_no, issueDate: data.document.issue_date,
         customer: { nameEn: data.customer.name_en, nameZh: data.customer.name_zh, legal: data.customer.legal_name_address } } });
     const status = data.account_status;
     const opening = big(status.opening_balance), payments = big(status.payments_received), total = doc.total.amount;
     doc.account = { opening, openingDate: parseDateText(status.opening_date), thisNote: total, adjustments: 0n, payments, paymentsDate: parseDateText(status.payments_date),
-      outstanding: opening + total - payments };
+      outstanding: /** @type {bigint} */ (opening) + total - /** @type {bigint} */ (payments) };
     return doc;
   }
 
@@ -8273,7 +8277,7 @@ const DebitNoteV4 = (() => {
       columns, rows: ordered,
       total: { cells: Object.fromEntries(used.map(code => [code, columnTotal(code)])), amount: sum(ordered.map(rowTotal)),
         count: containers.length },
-      account: null, issues: [],
+      account: /** @type {any} */ (null), issues: /** @type {{ level: string, text: string }[]} */ ([]),
     };
   }
 
@@ -8359,7 +8363,7 @@ const DebitNoteV4 = (() => {
   function layoutAt(doc, measure, { zoom, compact, stack = false }) {
     const width = (text, size, bold = false) => measure(text, size * zoom, bold);
     const rows = doc.rows.filter(row => !row.feeOnly);
-    const head = ([en, cn]) => Math.max(width(en, 11, true), width(cn, 11));
+    const head = (/** @type {string[]} */ [en, cn]) => Math.max(width(en, 11, true), width(cn, 11));
     const natural = (index, texts, extra = 0) => Math.ceil(Math.max(head(TEXT_COLUMNS[index]), ...texts.map(text => width(text, 12)))) + COL_GAP + extra;
     stack = stack && doc.showPlaceCn;
     const placeOf = place => stack ? [place.text ?? '', place.cn ?? ''] : [(doc.showPlaceCn ? placeLine(place) : place.text) ?? ''];
@@ -8396,7 +8400,7 @@ const DebitNoteV4 = (() => {
   }
   // Bề rộng các cột của một chứng từ. measure(text, size, bold) đo thật trong trình duyệt (split gọi trước khi chia trang);
   // không có thì ước. Kết quả giữ theo doc để phép chia trang và bản in dùng cùng một bố cục.
-  function columnLayout(doc, measure = null) {
+  function columnLayout(doc, measure = /** @type {((text: any, size: number, bold?: boolean) => number) | null} */ (null)) {
     if (!measure && layouts.has(doc)) return layouts.get(doc);
     const width = measure ?? estimate;
     let layout;

@@ -1,3 +1,4 @@
+// @ts-check
 /* Định dạng tiền và chuỗi dùng chung cho mọi trang V7 (Tổng quan, Việc cần làm, Công nợ theo tháng, sổ khách, Đòi nợ,
    Chat Zalo, hàng chờ Sheet). Tiền từ API là chuỗi số nguyên VND; mọi phép tính ở đây dùng BigInt, không qua số thực
    (ARCH-03: trang chỉ gọi hàm, không tự cộng trừ tiền). Trang nạp file này trước mọi script khác rồi destructure hàm

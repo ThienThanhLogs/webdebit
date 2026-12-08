@@ -144,6 +144,16 @@ function eslintBin() {
 
 const PYTHON = pythonCommand();
 
+// Công cụ cài bằng npm mà bước cần. Thiếu thường là máy chưa `npm ci` lại sau khi package.json thêm gói.
+function npmPackageMissing(name) {
+  try {
+    require.resolve(`${name}/package.json`);
+    return false;
+  } catch {
+    return `gói npm ${name} — chạy \`npm ci --ignore-scripts\` ở gốc repo rồi chạy lại`;
+  }
+}
+
 // Danh sách tên khách (secret `WEBDEBIT_TEN_KHACH` trên CI, xem check-secrets.js) chỉ đưa cho bước `lint:sec`;
 // bước khác không cần, và test nào in biến môi trường ra log cũng không làm lộ tên.
 const NAMES_ENV = "WEBDEBIT_TEN_KHACH";
@@ -234,6 +244,31 @@ const steps = [
     cwd: ROOT,
   },
   {
+    // File mã đã dài thì không được dài thêm, file mới không quá 600 dòng (8/12/2026). Lý do hai ngưỡng ở đầu script.
+    name: "lint:len  trần số dòng file mã",
+    cmd: process.execPath,
+    args: [path.join(__dirname, "check-file-lines.js")],
+    cwd: ROOT,
+  },
+  {
+    // `tsc` trên các file có `// @ts-check`, bắt buộc với model tính tiền (8/12/2026).
+    name: "lint:ts   kiểu JS (tsc)",
+    cmd: process.execPath,
+    args: [path.join(__dirname, "check-js-types.js")],
+    cwd: ROOT,
+    missing: () => npmPackageMissing("typescript"),
+  },
+  {
+    // pyright trên web/ và tools/, mỗi file một mức trần số lỗi, file mới 0 lỗi (8/12/2026). Kiểm cả phạm vi mất
+    // khoảng 20–25 giây, nên `--lint` (đang sửa dở) chỉ kiểm file đã đổi so với origin/main.
+    name: "lint:pyr  kiểu Python (pyright)",
+    cmd: process.execPath,
+    args: [path.join(__dirname, "check-py-types.js")],
+    lintArgs: [path.join(__dirname, "check-py-types.js"), "--changed"],
+    cwd: ROOT,
+    missing: () => npmPackageMissing("pyright"),
+  },
+  {
     name: "test:py   unittest",
     cmd: PYTHON && PYTHON.cmd,
     args: PYTHON ? [...PYTHON.args, "-m", "unittest", "discover", "-s", "tests"] : [],
@@ -319,7 +354,7 @@ function main(argv) {
       continue;
     }
     // `npm` là npm.cmd trên Windows; file .cmd chỉ chạy được qua shell.
-    const r = spawnSync(step.cmd, step.args, {
+    const r = spawnSync(step.cmd, (lintOnly && step.lintArgs) || step.args, {
       cwd: step.cwd,
       env: step.names ? envWithNames : envWithoutNames,
       stdio: "inherit",
