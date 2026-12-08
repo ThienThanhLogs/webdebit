@@ -187,6 +187,7 @@ Người dùng chọn cả ba đề xuất của Claude sau khi xem P0 (chat 19/
 | Người dùng đi hết luồng (cổng D) | — | — | Chờ PR-2 |
 | Q4: `hao` tự ghi phí, sửa sau review | ThienThanhLogs/webdebit#900 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-hao.md)); chưa tắt task Windows |
 | F2: `hao` đọc nhóm booking | ThienThanhLogs/webdebit#914 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-f2.md)), lần ghé đầu khớp bản Windows; chưa tắt task Windows (chờ (a) (b) (c) ở mục F2) |
+| Container đọc extension, native host từ thư mục gắn | ThienThanhLogs/webdebit#924 | 9/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-09-bao-hiem-zalo-gan-thu-muc.md)); dựng lại container không mất extension, native host và cấu hình |
 
 ## Q4: hao tự ghi phí Bảo hiểm (chốt 8/12/2026)
 
