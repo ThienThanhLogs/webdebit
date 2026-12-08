@@ -127,9 +127,9 @@ class StepWatch:
     (`Sessions.call` ghi `session.tools` trước khi chạy), nên một luồng nhỏ xem danh sách đó. Đọc không giữ khóa của phiên: khóa
     bị giữ suốt lúc công cụ chạy, giữ thì bước chỉ hiện khi công cụ đã xong."""
 
-    def __init__(self, sessions: Sessions, ticket: str, progress: Callable[[str], None]):
+    def __init__(self, sessions: Sessions, ticket: str, progress: Callable[[str], None], sent: int = 0):
         self.sessions, self.ticket, self.progress = sessions, ticket, progress
-        self.sent = 0
+        self.sent = sent   # bước kênh đã tự báo (ảnh kèm đọc trước): không báo lại
         self.done = threading.Event()
         self.thread = threading.Thread(target=self._loop, name="hermes-buoc", daemon=True)
         self.thread.start()
@@ -173,12 +173,14 @@ class HermesAnswerer:
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
                link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
-               progress: Callable[[str], None] | None = None, think: Callable[[str], None] | None = None) -> model.Answer:
+               progress: Callable[[str], None] | None = None, think: Callable[[str], None] | None = None,
+               extra: list[tra_truoc.Lookup] | tuple = ()) -> model.Answer:
         """`screens`: kênh có ngăn vẽ màn (trang Hỏi đáp). Hermes web luôn có công cụ `dung_man`; không có cờ thì bỏ màn.
         `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`), mở phiên với các kết quả đó.
         `progress`: gọi với tên từng công cụ Hermes gọi, chậm nhất `WATCH_SECONDS` (kênh web hiện dần các bước tra); lần tra sẵn
         (`tra_truoc`, chạy trước khi gửi Hermes) báo ở lượt xem đầu tiên.
-        `think`: gọi với từng đoạn chữ nghĩ (bản tóm tắt, chưa che số) Hermes gửi trong luồng."""
+        `think`: gọi với từng đoạn chữ nghĩ (bản tóm tắt, chưa che số) Hermes gửi trong luồng.
+        `extra`: kết quả kênh đã có trước (ảnh kèm đã đọc, `doc_anh`), vào phiên trước các sổ tra sẵn; kênh đã tự báo bước."""
         started = self.clock()
         asker = dataclasses.replace(user, role=tools.web_role(self.api, user, started))
         base = self.link_base if link_base is None else link_base
@@ -195,11 +197,11 @@ class HermesAnswerer:
         seed = list(previous.results) if previous is not None else []
         recipe = list(previous.recipe) if previous is not None else []
         out.reused = len(seed)
-        ready = tra_truoc.run(ctx, question, recipe)
+        ready = [*extra, *tra_truoc.run(ctx, question, recipe)]
         out.prefetched = len(ready)
         ticket = self.sessions.open(ctx, question, [*seed, *(lookup.result for lookup in ready)],
-                                    [*recipe, *((tra_truoc.NAME, lookup.args) for lookup in ready)], [tra_truoc.NAME] * len(ready))
-        watch = StepWatch(self.sessions, ticket, progress) if progress is not None else None
+                                    [*recipe, *((lookup.name, lookup.args) for lookup in ready)], [lookup.name for lookup in ready])
+        watch = StepWatch(self.sessions, ticket, progress, sent=len(extra)) if progress is not None else None
         try:
             result = self._run(ticket, question, history, started, out, asker.role, previous, ready, think)
             result.man = result.man if screens else None   # màn chỉ đi kèm kênh có ngăn vẽ (trang Hỏi đáp)
@@ -212,7 +214,7 @@ class HermesAnswerer:
                 watch.stop()
             self.sessions.close(ticket)
             return self.fallback.answer(user, question, history, link_base=link_base, screens=screens, previous=previous,
-                                        progress=progress, think=think)
+                                        progress=progress, think=think, **({"extra": extra} if extra else {}))
         finally:
             if watch is not None:
                 watch.stop()

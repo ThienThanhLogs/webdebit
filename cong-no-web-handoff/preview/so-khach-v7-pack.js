@@ -15127,6 +15127,7 @@ globalThis.HoiDapChung = (() => {
     tim_container: 'Tìm container', tra_tai_lieu: 'Tra quy tắc trong tài liệu', viec_da_lam: 'Xem việc đã làm', may_chay: 'Xem máy chạy',
     doi_xe: 'Xem đội xe', thu_chi: 'Xem thu chi', nhat_ky_web: 'Xem nhật ký web', viec_can_lam: 'Xem việc cần làm', tinh: 'Tính số',
     dung_man: 'Dựng màn', viec_web: 'Xem bảng theo dõi việc', nguoi_dung_web: 'Xem ai dùng web', loai_phu_phi: 'Xem loại phụ phí',
+    doc_anh: 'Đọc ảnh gửi kèm',
   };
   const buocTen = name => (Object.hasOwn(STEP_WORDS, name) ? STEP_WORDS[name] : 'Tra thêm');
   const cleanSteps = list => (Array.isArray(list) ? list.filter(name => typeof name === 'string' && TOOL.test(name)).slice(0, MAX_STEPS) : []);
@@ -15145,6 +15146,10 @@ globalThis.HoiDapChung = (() => {
   const flagging = new Set();                // mã câu đang gửi "Báo sai"
   let polling = false;
   let waitAbort = null;                      // lượt GET câu trả lời đang chờ: Thôi chờ hủy nó ngay
+  // Ảnh gửi kèm (HOI-MAN-01 mục 9) chỉ ở bộ nhớ trang, không vào sessionStorage: câu hỏi chỉ mang cờ `anh`. `thumbs`: câu hỏi → ảnh
+  // nhỏ để vẽ; `lastImage`: ảnh của câu gửi gần nhất, để Hỏi lại gửi lại đúng ảnh (tải lại trang thì mất, phải chọn lại ảnh).
+  const thumbs = new WeakMap();
+  let lastImage = null;
 
   // `open`, `big`: khung nổi mở không, phóng to không (trang Hỏi đáp không dùng). `pending`: câu đang tra { question, at, ma, buoc, nghi }.
   // `cuoc`: mã cuộc đang hỏi, null khi chưa hỏi câu nào (câu đầu đặt mã mới).
@@ -15176,8 +15181,9 @@ globalThis.HoiDapChung = (() => {
   }
 
   function fail(question, message) {
+    const image = Boolean(state.pending?.anh);
     state.pending = null;
-    state.items.push({ k: 'a', text: message, error: true, retry: question });
+    state.items.push({ k: 'a', text: message, error: true, retry: question, ...(image ? { anh: true } : {}) });
     save();
     changed();
   }
@@ -15187,7 +15193,8 @@ globalThis.HoiDapChung = (() => {
     if (!pending) return;
     state.pending = null;
     waitAbort?.abort();
-    state.items.push({ k: 'a', text: 'Đã thôi chờ câu này. Bấm Hỏi lại để hỏi lần nữa.', thoi: true, retry: pending.question });
+    state.items.push({ k: 'a', text: 'Đã thôi chờ câu này. Bấm Hỏi lại để hỏi lần nữa.', thoi: true, retry: pending.question,
+      ...(pending.anh ? { anh: true } : {}) });
     save();
     changed();
   }
@@ -15195,19 +15202,27 @@ globalThis.HoiDapChung = (() => {
   // `again`: Hỏi lại câu vừa lỗi; câu hỏi đã có trong lịch sử nên không thêm lần nữa (nút Hỏi lại tự bỏ dòng lỗi trước khi gọi).
   // `pin`: mã màn đã ghim (HOI-MAN-01 mục 5): `question` chỉ là dòng hiện trong cuộc hỏi, máy chủ tra lại màn đó; lỗi thì không có
   // nút Hỏi lại (gửi dòng đó như câu hỏi là sai), câu trả lời mang mã ghim để nút Ghim biết màn này đã ghim.
-  async function send(question, again = false, pin = null) {
+  // `image`: ảnh gửi kèm { loai, du_lieu, url } (hoi-dap-anh.js).
+  async function send(question, again = false, pin = null, image = null) {
     question = String(question ?? '').trim().slice(0, MAX_QUESTION);
     if (!question || state.pending) return;
-    if (!again) state.items.push({ k: 'q', text: question, at: Date.now() });
+    image = !pin && image?.du_lieu ? image : null;
+    if (!again) {
+      const asked = { k: 'q', text: question, at: Date.now(), ...(image ? { anh: true } : {}) };
+      if (image?.url) thumbs.set(asked, image.url);
+      state.items.push(asked);
+    }
+    lastImage = image;
     state.cuoc ??= newChatId();   // câu đầu của cuộc: đặt mã, bộ não lưu cuộc theo mã này
     const cuoc = state.cuoc;
-    const mine = { question: pin ? null : question, at: Date.now(), ma: null, buoc: [], nghi: [], ghim: pin };
+    const mine = { question: pin ? null : question, at: Date.now(), ma: null, buoc: [], nghi: [], ghim: pin, ...(image ? { anh: true } : {}) };
     state.pending = mine;
     save();
     changed();
     try {
       const body = pin ? await net.postJson('/api/v7/hoi/ghim/mo', { id: pin, cuoc }, { what: 'màn đã ghim' })
-        : await net.postJson('/api/v7/hoi', { cau_hoi: question, cuoc, ...tier() }, { what: 'câu hỏi' });
+        : await net.postJson('/api/v7/hoi', { cau_hoi: question, cuoc, ...tier(), ...(image ? { anh: { loai: image.loai, du_lieu: image.du_lieu } } : {}) },
+          { what: 'câu hỏi' });
       if (state.pending !== mine) return;   // đã bấm Thôi chờ trong lúc gửi
       mine.ma = body.ma;
       save();
@@ -15216,6 +15231,10 @@ globalThis.HoiDapChung = (() => {
       if (state.pending === mine) fail(mine.question, net.messageOf(error, 'Chưa gửi được câu hỏi. Bấm Hỏi lại.'));
     }
   }
+
+  // Ảnh nhỏ của một câu hỏi đã gửi trong trang này (null nếu không có hay đã tải lại trang); ảnh để Hỏi lại câu có ảnh.
+  const anhCua = item => thumbs.get(item) ?? null;
+  const anhCuoi = () => lastImage;
 
   // Mức model quản lý chọn trên trang Hỏi đáp (hoi-dap-quan-ly.js, HOI-MAN-01 mục 8); khung nổi không nạp file đó: "Thường".
   function tier() {
@@ -15254,10 +15273,12 @@ globalThis.HoiDapChung = (() => {
           const askedAt = state.pending.at;
           const doneSteps = steps.length ? steps : cleanSteps(state.pending.buoc);
           const doneThinks = thinks.length ? thinks : cleanThinks(state.pending.nghi);
+          const image = Boolean(state.pending.anh);
           state.pending = null;
           const error = ERRORS.has(body.ket_qua);
           state.items.push({ k: 'a', text: String(body.tra_loi ?? ''), notes: Array.isArray(body.ghi_chu) ? body.ghi_chu.map(String) : [],
             link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null,
+            ...(error && image ? { anh: true } : {}),   // Hỏi lại câu có ảnh phải gửi lại ảnh
             ma: body.ket_qua === 'answered' ? ma : null,   // chỉ câu đã trả lời mới báo sai được
             tra: Math.max(0, Date.now() - askedAt),   // mili giây từ lúc gửi tới lúc nhận: trang Hỏi đáp ghi "Đã tra · N giây"
             buoc: error ? [] : doneSteps,              // tên công cụ bot đã gọi: trang Hỏi đáp mở lại được danh sách bước
@@ -15383,7 +15404,8 @@ globalThis.HoiDapChung = (() => {
   }
 
   return { state, save, on: listener => listeners.add(listener), onStep: listener => stepListeners.add(listener), send, giveUp, startOver,
-    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, el, textNode, LINK, MAX_QUESTION, CHAT };
+    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, el, textNode, anhCua, anhCuoi, LINK, MAX_QUESTION,
+    CHAT };
 })();
 ;
 /* Khung chat nổi Hỏi đáp (HOI-WEB-01 mục 8, specs/hoi-web.md): nút "Hỏi đáp" góc phải dưới mọi trang, bấm mở khung chat. Phiên
@@ -15595,6 +15617,7 @@ globalThis.HoiDap = (() => {
   function questionNode(item) {
     const row = el('div', 'hoi-dap-hoi-dong');
     row.append(el('div', 'hoi-dap-hoi', item.text));
+    if (item.anh) row.append(el('span', 'hoi-dap-gio', 'Kèm một ảnh'));   // gửi từ trang Hỏi đáp; khung nổi không vẽ ảnh
     if (item.at) {
       const time = el('time', 'hoi-dap-gio', chu.gio(item.at));
       time.dateTime = new Date(item.at).toISOString();
@@ -15631,10 +15654,11 @@ globalThis.HoiDap = (() => {
       flagError.hidden = true;
       actions.append(flagButton(item, flagError));
     }
-    if (item.retry && index === state.items.length - 1 && !state.pending) {
+    // Câu có ảnh chỉ hỏi lại được khi ảnh còn trong trang (ảnh không lưu, HOI-MAN-01 mục 9).
+    if (item.retry && index === state.items.length - 1 && !state.pending && (!item.anh || phien.anhCuoi())) {
       const again = el('button', '', 'Hỏi lại');
       again.type = 'button';
-      again.addEventListener('click', () => { state.items.pop(); phien.send(item.retry, true); });
+      again.addEventListener('click', () => { state.items.pop(); phien.send(item.retry, true, null, item.anh ? phien.anhCuoi() : null); });
       actions.append(again);
     }
     if (actions.childElementCount) box.append(actions);

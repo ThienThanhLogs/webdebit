@@ -83,7 +83,7 @@ class WebLineTests(unittest.TestCase):
             wire(type="web_flag", ref="ABC", login=LOGIN): "bad_ref",
             wire(type="web_flag", ref=REF, login=LOGIN, text="sai"): "bad_type",
             wire(type="web_flag", ref=REF, login="x"): "bad_login",
-            b"x" * 20_000: "line_too_long",
+            b"x" * (web.MAX_LINE + 1): "line_too_long",   # dòng có ảnh kèm dài tới chừng 2 MB (HOI-MAN-01 mục 9)
         }
         for raw, code in cases.items():
             with self.subTest(code=code), self.assertRaises(web.ProtocolError) as caught:

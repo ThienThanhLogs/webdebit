@@ -199,9 +199,11 @@ def declared_length(value: str, limit: int) -> int | None:
 
 
 def body_limit(path: str) -> int:
-    """Trần thân POST: bản bấm thử của thẻ việc lớn nhất, rồi ảnh chứng từ, lệnh lưu chặng đội xe (tới 200 dòng dán)."""
+    """Trần thân POST: bản bấm thử của thẻ việc lớn nhất, câu hỏi kèm ảnh, ảnh chứng từ, lệnh lưu chặng đội xe (tới 200 dòng)."""
     if path == v7_theo_doi_tep.PATH:
         return v7_theo_doi_tep.MAX_BODY
+    if path == v7_hoi.PATH:
+        return v7_hoi.MAX_BODY   # câu hỏi Hỏi đáp có thể kèm một ảnh (HOI-MAN-01 mục 9)
     return MAX_IMAGE_BODY if path == IMAGE_PATH else v7_api_doixe.MAX_CHANG_BODY if path == v7_api_doixe.CHANG_PATH else MAX_BODY
 
 

@@ -64,6 +64,25 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
 .hdt-gui:hover:not(:disabled){background:var(--nav)}
 .hdt-gui svg{width:18px;height:18px;stroke-width:2.4}
 .hdt .hdt-gui:disabled{background:var(--hdt-send-idle);color:var(--hdt-send-idle-ink);cursor:default}
+/* Gửi kèm ảnh (HOI-MAN-01 mục 9): nút kẹp giấy đầu hàng dưới ô gõ, dải ảnh nhỏ trên ô gõ, ảnh nhỏ ở câu hỏi đã gửi. */
+.hdt-kem{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:-6px;padding:0;border:0;
+  border-radius:50%;background:transparent;color:var(--ink-3);cursor:pointer}
+.hdt-kem:hover,.hdt-kem:focus-visible{background:var(--hdt-hover);color:var(--ink-2)}
+.hdt-kem:disabled{cursor:default;opacity:.5}
+.hdt-kem svg{width:18px;height:18px}
+.hdt-kem[aria-pressed="true"]{color:var(--accent-ink)}
+.hdt-anh{display:flex;align-items:center;gap:10px;padding:10px 12px 0 14px}
+.hdt-anh[hidden],.hdt-anh [hidden]{display:none}
+.hdt-anh-xem{flex:none;width:56px;height:56px;object-fit:cover;border:1px solid var(--line);border-radius:var(--radius);background:var(--head)}
+.hdt-anh-co{color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums}
+.hdt-anh-bo{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;
+  background:transparent;color:var(--ink-3);cursor:pointer}
+.hdt-anh-bo:hover,.hdt-anh-bo:focus-visible{background:var(--hdt-hover);color:var(--ink)}
+.hdt-anh-bo svg{width:16px;height:16px}
+.hdt-anh-bao{color:var(--critical);font-size:13px}
+.hdt-hoi-anh{display:block;max-width:220px;max-height:160px;border:1px solid var(--line);border-radius:calc(var(--radius) * 2);object-fit:contain;
+  background:var(--surface)}
+.hdt-hoi-kem{color:var(--ink-3);font-size:13px}
 
 /* Cột chat: thanh đầu mảnh, vùng cuộn, ô gõ dưới cùng; mọi thứ canh giữa trong cột 760px. */
 .hdt-chat{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
