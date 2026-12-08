@@ -128,7 +128,9 @@ SELECT l.customer_id,(cur.data->>'month')::date AS debt_month,l.id AS legacy_row
        CASE WHEN cur.data->>'unit_price_vnd' IS NULL AND (cur.data->>'counted_vnd')::bigint=0 THEN NULL
             ELSE (cur.data->>'counted_vnd')::bigint END AS pre_tax_vnd
 FROM sokhach.legacy_row l
-JOIN sokhach.cutover_customer cc ON (cc.customer_id,cc.cutover_id)=(l.customer_id,l.cutover_id) AND cc.status='active'
+-- Không viết so sánh hàng (a,b)=(c,d) trong view: đứng trước AND thì pg_dump/pg_restore đổi pg_get_viewdef và bảng băm
+-- catalog của bản phục hồi (9/12/2026, test_pg_v7_backend_dump_restore.py).
+JOIN sokhach.cutover_customer cc ON cc.customer_id=l.customer_id AND cc.cutover_id=l.cutover_id AND cc.status='active'
 JOIN sokhach.cutover c ON c.id=cc.cutover_id AND c.status='active'
 CROSS JOIN LATERAL (SELECT sokhach._legacy_current(l.id) AS data OFFSET 0) cur
 WHERE l.kind='trip' AND NOT (cur.data->>'deleted')::boolean;
@@ -177,7 +179,7 @@ WITH active_customer AS (
     FROM sokhach.v_charge_computed t JOIN active_customer ac ON ac.customer_id=t.customer_id
 ), movements AS (
     SELECT o.customer_id,o.debt_month,o.amount_vnd FROM sokhach.opening_balance o
-    JOIN active_customer ac ON (ac.customer_id,ac.cutover_id)=(o.customer_id,o.cutover_id)
+    JOIN active_customer ac ON ac.customer_id=o.customer_id AND ac.cutover_id=o.cutover_id
     UNION ALL SELECT customer_id,debt_month,amount_vnd FROM computed WHERE amount_vnd IS NOT NULL
     UNION ALL SELECT a.customer_id,a.debt_month,a.amount_vnd FROM sokhach.v_adjustment_current a
         JOIN active_customer ac ON ac.customer_id=a.customer_id

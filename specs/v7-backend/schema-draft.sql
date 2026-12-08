@@ -919,7 +919,7 @@ CREATE VIEW sokhach.v_receipt_line_active AS
 SELECT l.id, l.receipt_id, l.customer_id, l.debt_month, l.kind,
        l.amount_vnd, l.created_by_event, r.pid, r.date, r.method
 FROM sokhach.receipt_line AS l
-JOIN sokhach.receipt AS r ON (r.id, r.customer_id) = (l.receipt_id, l.customer_id)
+JOIN sokhach.receipt AS r ON r.id = l.receipt_id AND r.customer_id = l.customer_id
 WHERE l.superseded_by_event IS NULL AND r.voided_on IS NULL;
 COMMENT ON VIEW sokhach.v_receipt_line_active IS 'Dòng hiệu lực của phiếu chưa hủy; không cộng dòng cũ hoặc phiếu hủy.';
 
@@ -948,7 +948,7 @@ WITH active_customer AS (
     SELECT o.customer_id, o.debt_month, o.amount_vnd
     FROM sokhach.opening_balance AS o
     JOIN active_customer AS ac
-      ON (ac.customer_id, ac.cutover_id) = (o.customer_id, o.cutover_id)
+      ON ac.customer_id = o.customer_id AND ac.cutover_id = o.cutover_id
     UNION ALL
     SELECT customer_id, debt_month, amount_vnd FROM latest_price WHERE amount_vnd IS NOT NULL
     UNION ALL

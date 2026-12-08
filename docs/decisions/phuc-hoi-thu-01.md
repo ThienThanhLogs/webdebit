@@ -55,6 +55,7 @@ Giới hạn:
 **Lượt thật đầu tiên (8/12/2026, PC, chưa gửi lên `hao`):** giải mã, dựng role và DB, nạp và so MANIFEST đều đạt, nhưng bước dò bảng
 băm hỏng: view `sokhach.v_vat_row_legacy` (từ migration 30/11/2026) không giữ nguyên định nghĩa qua `pg_dump`/`pg_restore`, nên
 mọi lần dựng lại `hao` từ bản sao sẽ làm checker sau triển khai và lưới an toàn báo lệch catalog. Chạy lại `CREATE OR REPLACE VIEW`
-của view đó sau khi nạp thì cả lượt đạt. Sửa SQL của view là việc riêng (CÒN MỞ); chưa sửa thì chưa cài task định kỳ, vì một lượt
-hỏng tuần nào cũng giữ nhóm sao lưu đỏ và che các lỗi sao lưu khác. Bẫy và cách vượt tạm khi dựng lại: [rebuild-hao.md](../rebuild-hao.md)
-bước 16.
+của view đó sau khi nạp thì cả lượt đạt. Chưa sửa thì chưa cài task định kỳ, vì một lượt hỏng tuần nào cũng giữ nhóm sao lưu đỏ
+và che các lỗi sao lưu khác. Sửa 9/12/2026: migration `2026-12-09-v7-view-so-sanh-hang.sql` viết lại view (chỉ cú pháp), harness
+`PHUC-HOI.01` so mọi view và cả bảng băm trước/sau dump→restore; cài task sau khi migration đã lên `hao`. Bẫy khi dựng lại:
+[rebuild-hao.md](../rebuild-hao.md) bước 16.

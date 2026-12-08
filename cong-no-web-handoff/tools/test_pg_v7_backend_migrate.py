@@ -33,7 +33,10 @@ TEST_FILES = {
 def check_tool(pg: Pg, db: str) -> None:
     work = Path(tempfile.gettempdir()) / f"v7_migrate_e2e_{uuid.uuid4().hex}"
     root = work / "migrations"
-    shutil.copytree(migrate.MIGRATIONS, root)
+    # Chỉ file tới ngày của bảng ghi (cùng các file thử bên dưới): test kiểm lệnh, không đổi theo migration thật thêm sau.
+    last = migrate.date_of(migrate.BOOTSTRAP)
+    shutil.copytree(migrate.MIGRATIONS, root,
+                    ignore=lambda _, names: [n for n in names if n.endswith(".sql") and migrate.date_of(n) > last])
     prefix = ["docker", "exec", "-i", "--env", "PGUSER=postgres", "--env", "PGCLIENTENCODING=UTF8", pg.name]
     env = {k: v for k, v in os.environ.items() if not k.startswith("PG")}  # libpq của máy không lọt vào phép thử
     backups = iter(range(100))
@@ -125,7 +128,9 @@ def check_tool(pg: Pg, db: str) -> None:
         out = run("apply", "2027-01-02-v7-thu-hai-khoi.sql", "--by", "thu", "--sai-thu-tu", "--backup-dir", backup(), expect=0)
         require("chạy nguyên văn" in out and "2027-01-02-v7-thu-hai-khoi.sql" in rows(), f"two-block apply: {out[-600:]}")
         _sql(pg, db, "DELETE FROM sokhach.schema_migration WHERE file_name LIKE '2027-%'")
-        run("status", expect=0, files=migrate.MIGRATIONS)
+        for name in TEST_FILES:
+            (root / name).unlink()
+        run("status", expect=0)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

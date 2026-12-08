@@ -3161,6 +3161,28 @@ trên DB mới: kết quả lệnh có thêm khóa `reallocated`, code cũ khôn
 Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-01`; các lượt phân bổ lại đã ghi là sự kiện
 `reallocation` hợp lệ, giữ nguyên); lùi DB thì lùi code cùng lúc.
 
+## View giữ bảng băm sau phục hồi (PHUC-HOI-THU-01) — nâng DB đang có
+
+Diễn tập phục hồi 8/12/2026 ([`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)): DB dựng từ `pg_dump` lệch bảng băm đúng ở view
+`v_vat_row_legacy`, vì so sánh hàng `(a,b)=(c,d)` đứng trước `AND` được PostgreSQL phân tích lại khác cây đã lưu. Migration
+`cong-no-web-handoff/tools/migrations/2026-12-09-v7-view-so-sanh-hang.sql` chạy sau `2026-12-08-v7-bang-ghi-migration.sql`, chỉ
+viết lại view đó thành `a=c AND b=d AND x`: cùng cột, cùng dòng (khối cuối so kết quả view trước/sau, khác thì hủy cả lượt). Không
+đổi bảng, hàm, dữ liệu; không tăng `schema_level`. Chạy lại được. Harness `PHUC-HOI.01` so mọi view và cả bảng băm trước/sau
+`pg_dump -Fc` → `pg_restore`.
+
+Thứ tự với release: chạy migration rồi đổi release ngay. Release mới trên DB chưa áp, hay release cũ trên DB đã áp: checker và lưới
+an toàn báo lệch đúng view đó; số trên sổ không đổi.
+
+1. **Bản sao:** dump, khôi phục vào DB thử (view đã ở dạng mới do khôi phục); rollback trả dạng cũ thì checker báo lệch đúng view
+   đó; áp hai lượt thì checker đạt; dấu vân tiền trùng. Xóa DB thử.
+2. **DB thật:** sau đợt đầu của [bảng ghi migration](#bảng-ghi-migration-và-lệnh-áp-v7_migratepy-migration-ghi), áp theo mục
+   "Áp một migration V7" (`v7_migrate.py apply`: sao lưu đọc lại, `lock_timeout` 10 giây, tổng khách trước/sau, checker).
+   `CREATE OR REPLACE VIEW` khóa view chốc lát, không cần dừng ghi. Dấu vân tiền trước/sau trùng.
+3. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`.
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-09-v7-view-so-sanh-hang.rollback.sql` (trả so sánh hàng); lùi DB thì lùi code cùng lúc (bảng băm).
+
 ## Tổng nợ cuối tháng cả công ty (TONG-NO-THANG-01) — nâng DB đang có
 
 Người dùng chốt cho bot trả lời tổng nợ cả công ty cuối từng tháng (chat 8/12/2026, [quyết định](decisions/tong-no-thang-01.md)).

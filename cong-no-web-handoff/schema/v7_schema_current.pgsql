@@ -1156,7 +1156,7 @@ CREATE VIEW sokhach.v_vat_row_legacy AS
             ELSE ((cur.data ->> 'counted_vnd'::text))::bigint
         END AS pre_tax_vnd
    FROM (((sokhach.legacy_row l
-     JOIN sokhach.cutover_customer cc ON ((((cc.customer_id = l.customer_id) AND (cc.cutover_id = l.cutover_id)) AND (cc.status = 'active'::text))))
+     JOIN sokhach.cutover_customer cc ON (((cc.customer_id = l.customer_id) AND (cc.cutover_id = l.cutover_id) AND (cc.status = 'active'::text))))
      JOIN sokhach.cutover c ON (((c.id = cc.cutover_id) AND (c.status = 'active'::text))))
      CROSS JOIN LATERAL ( SELECT sokhach._legacy_current(l.id) AS data
          OFFSET 0) cur)
