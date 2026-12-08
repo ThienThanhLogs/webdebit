@@ -31,6 +31,7 @@ ERRORS = {
     "khong_con": (409, "GHIM_KHONG_CON", "Màn này đã cũ (đã qua 10 câu hoặc quá một ngày). Bạn hỏi lại rồi ghim."),
     "day": (409, "GHIM_DAY", f"Đã ghim đủ {MAX_PINS} màn. Bỏ ghim một màn ở màn chào rồi ghim lại."),
     "tat": (403, "GHIM_TAT", "Ô hỏi đáp chưa bật cho tài khoản này."),
+    "anh": (409, "GHIM_ANH", "Màn này dựng từ ảnh gửi kèm. Ảnh không được lưu nên không ghim được."),   # HOI-MAN-01 mục 9
 }
 
 
