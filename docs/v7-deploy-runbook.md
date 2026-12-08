@@ -3063,6 +3063,25 @@ trên DB mới: kết quả lệnh có thêm khóa `reallocated`, code cũ khôn
 Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-01`; các lượt phân bổ lại đã ghi là sự kiện
 `reallocation` hợp lệ, giữ nguyên); lùi DB thì lùi code cùng lúc.
 
+## Tổng nợ cuối tháng cả công ty (TONG-NO-THANG-01) — nâng DB đang có
+
+Người dùng chốt cho bot trả lời tổng nợ cả công ty cuối từng tháng (chat 8/12/2026, [quyết định](decisions/tong-no-thang-01.md)).
+Migration `cong-no-web-handoff/tools/migrations/2026-12-08-v7-tong-no-cuoi-thang.sql` chạy sau
+`2026-12-08-v7-sua-dieu-chinh-thang.sql`, chỉ thêm một hàm đọc, cấp cho `sokhach_app` và `sokhach_reader`:
+`get_month_end_totals(date,date)`. Không đổi bảng, view, ràng buộc, dữ liệu, hàm có sẵn; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước. Release mới trên DB chưa có hàm: công cụ `no_cuoi_thang` của bot báo lỗi; bảng băm hàm
+của release mới bắt DB thiếu hàm. Release cũ trên DB mới: như cũ (không gọi hàm mới).
+
+1. **DB thật:** chỉ thêm hàm đọc, không cần dừng ghi; dump kèm hash ngay trước, áp với `ON_ERROR_STOP`, so dấu vân tiền
+   trước/sau (phải trùng), checker với bảng băm của release mới.
+2. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`, cài lại Hermes web (kỹ năng
+   `tong-quan-no` đổi). Sau khi API chạy lại: gọi `get_month_end_totals(NULL,NULL)` bằng vai đọc, kiểm 12 tháng, tháng cuối là
+   tháng hiện tại, nợ cuối tháng hiện tại bằng thẻ Tổng nợ của `get_dashboard` (chỉ in khớp/lệch, không in số).
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-08-v7-tong-no-cuoi-thang.rollback.sql` (bỏ hàm); lùi DB thì lùi code cùng lúc.
+
 ## Sửa dòng điều chỉnh cả tháng (SUA-DC-THANG-01) — nâng DB đang có
 
 Người dùng chốt thêm mục Sửa cho dòng điều chỉnh cả tháng (chat 8/12/2026, [quyết định](decisions/sua-dc-thang-01.md)).

@@ -376,6 +376,7 @@
   "get_ledger_stamp(bigint)": "047a93b60c9d01ac2a504a8585221727",
   "get_marks(bigint,text)": "6319c809215d721fd15e2b6258a8a6ab",
   "get_month_customers(date)": "f3f46b8d90cdf88d1d4f13ebc9476583",
+  "get_month_end_totals(date,date)": "4e511149d50b50d89b4c7f1beb026866",
   "get_price_status(bigint)": "3a26aecf3e2c3a9052817524cd39bcb4",
   "get_price_table(bigint)": "148508fc3cd7e8aa1711e0f479fa802b",
   "get_read_stamp()": "d43aa8180b4559c08bf41c288b805adf",

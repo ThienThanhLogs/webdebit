@@ -374,6 +374,15 @@ def _month_customers(parts_query: str) -> tuple[str, dict]:
     return "get_month_customers", {"month": query["month"][0]}
 
 
+def _month_end_totals(parts_query: str) -> tuple[str, dict]:
+    """TONG-NO-THANG-01: `from`, `to` (ngày đầu tháng) đều tùy chọn, mỗi cái nhiều nhất một lần; SQL kiểm khoảng (tối đa 36 tháng,
+    không quá tháng hiện tại). Thiếu thì SQL lấy 12 tháng tới tháng hiện tại."""
+    query = parse_qs(parts_query, keep_blank_values=True) if parts_query else {}
+    if not set(query) <= {"from", "to"} or any(len(values) != 1 or not valid_date(values[0], month=True) for values in query.values()):
+        bad("INVALID_MONTH", ERRORS["INVALID_MONTH"][1])
+    return "get_month_end_totals", {"from": query.get("from", [None])[0], "to": query.get("to", [None])[0]}
+
+
 def _find_container(parts_query: str) -> tuple[str, dict]:
     """TIM-CONT-01: đúng một `q`, 4–20 ký tự sau khi bỏ khoảng trắng (SQL kiểm lại cùng luật)."""
     query = parse_qs(parts_query, keep_blank_values=True)
@@ -480,6 +489,7 @@ GET_ROUTES = {
     "/api/v7/receivables/detail": _detail,
     "/api/v7/receipt-book": _receipt_book,
     "/api/v7/month-customers": _month_customers,   # KHACH-THANG-01
+    "/api/v7/month-end-totals": _month_end_totals,   # TONG-NO-THANG-01
     "/api/v7/containers/find": _find_container,     # TIM-CONT-01
     "/api/v7/activity": _activity,
     "/api/v7/sheet-queue": _sheet_queue,

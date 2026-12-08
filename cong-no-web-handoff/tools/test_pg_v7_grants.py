@@ -51,6 +51,7 @@ READ.add('get_receipt_book(date)')  # BANG-THU-01: ai vào app cũng xem đượ
 READ.add('get_trip_month(date)')  # BAO-CAO-THANG-01: chỉ đọc, như bảng thu
 READ.update({'find_container(text)', 'get_month_customers(date)'})  # TIM-CONT-01, KHACH-THANG-01: chỉ đọc
 READ.add('find_duplicate_containers(integer)')
+READ.add('get_month_end_totals(date,date)')  # TONG-NO-THANG-01: tổng nợ cuối tháng mọi sổ, chỉ đọc
 APP_READ.add('get_ledger_events(bigint)')  # MO-SO-NHANH-02: khung Lịch sử của trang, không cấp reader
 APP_READ.add('get_activity(date)')  # HOAT-DONG-01: việc đã ghi theo ngày, có trước → sau như Lịch sử, không cấp reader
 APP_READ.add('get_safety_net(jsonb)')  # LUOI-AN-TOAN-01: lưới an toàn của máy canh (v7app), không cấp reader
@@ -145,6 +146,7 @@ KNOWN_FUNCTIONS.update({'get_receipt_book', '_legacy_pay_date'})  # BANG-THU-01
 KNOWN_FUNCTIONS.add('get_trip_month')  # BAO-CAO-THANG-01
 KNOWN_FUNCTIONS.update({'find_container', 'get_month_customers'})  # TIM-CONT-01, KHACH-THANG-01
 KNOWN_FUNCTIONS.add('find_duplicate_containers')
+KNOWN_FUNCTIONS.add('get_month_end_totals')  # TONG-NO-THANG-01
 KNOWN_FUNCTIONS.update({'delete_rows', 'preview_delete_rows'})  # NUT-XOA-DONG-02
 KNOWN_FUNCTIONS.add('edit_month_adjustment')  # SUA-DC-THANG-01
 KNOWN_FUNCTIONS.update({'_legacy_undated_match', 'list_legacy_trip_refs'})  # chặn trùng hàng chờ 1/11/2026
