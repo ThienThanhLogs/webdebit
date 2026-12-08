@@ -1086,7 +1086,7 @@ TOOLS: tuple[Tool, ...] = (
          {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id",), no_theo_thang),
     Tool("so_khach_thang", "Chuyến (số cont, booking, nơi đi/đến, shipper, hãng tàu, giá), phiếu thu, điều chỉnh của một khách trong "
          "một tháng (trang Sổ khách); `thang_khoa` true/false: tháng đó của sổ đang khóa hay mở (khóa theo từng sổ; null: sổ chưa "
-         "có trạng thái tháng đó).",{**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
+         "có trạng thái tháng đó).", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
     Tool("lich_su_so", "Ai sửa gì trong sổ một khách: tên người làm (Máy là máy tự ghi), loại thao tác, giá trị trước → sau, lúc nào; "
          "mặc định 7 ngày gần nhất, tối đa 50 thao tác. Không có chữ ghi chú hay lý do gõ tay.",
          {**ID_PARAM, "tu_ngay": DAY_PARAM, "den_ngay": DAY_PARAM}, ("khach_id",), lich_su_so),
