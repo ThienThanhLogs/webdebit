@@ -438,11 +438,13 @@ def _wait_ready(name: str) -> None:
 
 
 @contextmanager
-def disposable_database(report: dict):
+def disposable_database(report: dict, *, socket_dir: Path | None = None):
     """Một container PostgreSQL 18.6 dùng một lần, nạp schema + hàm chuẩn + migration Sheet như `test_pg_v7_backend.py`.
 
     Cùng nhãn, mạng `none` và các bước kiểm danh tính container/volume; luôn dọn đúng container và volume của lượt
     chạy, kể cả khi thân `with` lỗi hay bị ngắt. Ghi `run_id`, `container_id`, `postgres_version`, `cleanup` vào `report`.
+    `socket_dir` (DOC-POOL-01, chỉ Linux): thư mục rỗng của máy chạy test gắn vào `/var/run/postgresql`, để psycopg ngoài
+    container nối được qua socket mà container vẫn không có mạng.
     """
     run_id = uuid.uuid4().hex
     name = volume = f"webdebit-v7-test-{run_id}"
@@ -454,9 +456,10 @@ def disposable_database(report: dict):
              "--label", f"{LABEL_RUN}={run_id}", volume])
         volume_created = True
         inspect_volume(volume, run_id)
+        socket = ["--volume", f"{socket_dir}:/var/run/postgresql"] if socket_dir is not None else []
         run(["docker", "run", "--detach", "--name", name, "--label", f"{LABEL_TEST}={LABEL_VALUE}",
              "--label", f"{LABEL_RUN}={run_id}", "--network", "none", "--volume",
-             f"{volume}:/var/lib/postgresql", "--env", "POSTGRES_HOST_AUTH_METHOD=trust", IMAGE], timeout=240)
+             f"{volume}:/var/lib/postgresql", *socket, "--env", "POSTGRES_HOST_AUTH_METHOD=trust", IMAGE], timeout=240)
         container_id = inspect_owned(name, volume, run_id)
         require(container_id is not None, "container absent after Docker run")
         report["container_id"] = container_id

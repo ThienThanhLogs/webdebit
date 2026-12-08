@@ -3894,3 +3894,33 @@ cần xem (checker đỏ, tổng khách lệch); `status` trả 1 khi có file c
 
 Rollback đợt đầu: `M rollback 2026-12-08-v7-bang-ghi-migration.sql --db webdebit_v7 --backup-dir …` bỏ bảng cùng mọi dòng, rồi
 lùi code về release trước (bảng băm cũ không có bảng). Chỉ lùi code thì DB thừa bảng, checker của release cũ báo lệch ràng buộc.
+
+## Pool đọc psycopg của API (DOC-POOL-01) — gói apt và drop-in
+
+[Quyết định](decisions/doc-pool-01.md) (ĐỀ XUẤT), [spec](../specs/doc-pool-01.md). Code đi theo release thường; pool tắt cho tới
+khi unit API có biến dưới đây. Không đổi DB, không cần cửa sổ dừng ghi. Cần lượt ghi `hao` (gói, unit).
+
+1. **Gói:** `sudo apt-get install python3-psycopg` (Ubuntu, 3.3.2, cùng bản ghim ở `requirements-dev.txt`). needrestart có thể
+   khởi động lại API: được. Nếu nó hỏi hay định khởi động lại PostgreSQL thì dừng, không chọn gì. Sau khi cài:
+   `systemctl is-active v7-ledger-api` ra `active`, `/healthz` 200 (gọi từ chính `hao`), `python3 -c 'import psycopg'` dưới
+   `v7app` chạy được.
+2. **Drop-in** `/etc/systemd/system/v7-ledger-api.service.d/doc-pool.conf` (root, 644), file riêng để việc sửa unit chính không
+   đụng tới:
+
+   ```ini
+   [Service]
+   Environment=WEBDEBIT_DB_POOL_SIZE=4
+   ```
+
+   `systemctl daemon-reload`, `systemctl restart v7-ledger-api`. Trần kết nối của tiến trình (`WEBDEBIT_DB_CONNECTIONS`, mặc định
+   12) giữ nguyên: pool 4, `psql` còn 8.
+3. **Kiểm:** `/healthz` 200; mở một sổ trên web rồi
+   `sudo -u postgres psql -XAt -c "select count(*) from pg_stat_activity where application_name = 'v7-ledger-api-pool'"` ra 1–4;
+   `journalctl -u v7-ledger-api` không có `pool đọc tắt`, `pool lỗi`, `không nối được`. Đo lại mở sổ nguội và đọc lại sổ sau khi
+   ghi như lúc trước; theo dõi RAM (`free -m`, mỗi kết nối giữ sẵn 9–65 MB).
+
+**Bản staging cùng cụm PostgreSQL:** đặt `WEBDEBIT_DB_CONNECTIONS=1`, không đặt `WEBDEBIT_DB_POOL_SIZE`. Cả cụm có 17 chỗ cho role
+thường (`max_connections` 20 trừ 3 chỗ superuser); prod API 12, timer khoảng 3, loader 1.
+
+Rollback: xóa `doc-pool.conf` (hoặc đặt `WEBDEBIT_DB_POOL_SIZE=0`), `daemon-reload`, restart API: mọi lượt đọc về `psql`. Gói apt
+để lại cũng không sao (không gì nạp khi pool tắt).

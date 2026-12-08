@@ -13,3 +13,7 @@ sortedcontainers==2.4.0  # phụ thuộc duy nhất của hypothesis trên Pytho
 # Test che ảnh của máy Zalo (`cong-no-web-handoff/tests/test_zalo_agent_money_external.py`) vẽ điểm ảnh thật; thiếu gói này thì các ca đó tự bỏ qua.
 # Máy có Zalo dùng Pillow có sẵn của Python 3.13 ở đó, không cài từ file này.
 pillow==13.0.0
+# Harness đường đọc qua pool (`cong-no-web-handoff/tools/test_pg_v7_backend_doc_pool.py`, specs/doc-pool-01.md). API trên `hao`
+# dùng gói apt `python3-psycopg` của Ubuntu (cùng bản 3.3.2), không cài từ file này; nâng bản ở đây thì kiểm lại bản apt.
+# Thiếu gói này thì pool tắt, mọi lượt đọc qua psql; test đơn vị của pool dùng kết nối giả, không cần nó.
+psycopg[binary]==3.3.2
