@@ -14,7 +14,7 @@ Ba cách chọn đợt, người dùng chọn một:
 - (c) **Cả hai:** tự động một lần cuối ngày (ví dụ 18:30) và bấm khi cần sớm hơn.
 
 Đi kèm mọi cách: **sửa gấp** vẫn lên máy thật ngay bằng *Run workflow* với SHA đã qua bản thử (không chờ khung). Bản thử hỏng mà
-phải đưa bản sửa lên ngay: release tay thẳng máy thật sau khi bỏ dòng `STAGING_CONF` (đường đã có từ phần A, ghi ở
+phải đưa bản sửa lên ngay: *Run workflow* với ô `bo_qua_ban_thu` (đường đã có từ phần A, ghi ở
 [hao-auto-deploy.md](../hao-auto-deploy.md#sửa-gấp-khi-bản-thử-hỏng)). Diff có SQL/migration vẫn dừng và làm tay như cũ.
 
 ## Vì sao đề xuất

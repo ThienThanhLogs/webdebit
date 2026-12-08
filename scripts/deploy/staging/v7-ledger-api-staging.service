@@ -18,7 +18,7 @@
 [Unit]
 Description=V7 ledger API - ban thu (staging) tren ban sao DB
 After=postgresql@18-main.service tailscaled.service
-Requires=postgresql@18-main.service
+# Không Requires=/Wants= tới PostgreSQL, như unit máy thật (docs/deploys/2026-12-09-api-dung-khi-nang-cap-postgresql.md).
 
 [Service]
 User=v7app
@@ -33,6 +33,8 @@ StateDirectory=webdebit-staging webdebit-staging/access webdebit-staging/nhat-ky
 StateDirectoryMode=0700
 
 Environment=PYTHONDONTWRITEBYTECODE=1
+# Một kết nối DB cho cả tiến trình (psql nối đuôi nhau, không pool); DB bản thử giới hạn 2 (`CONNECTION LIMIT`), máy thật còn chỗ.
+Environment=WEBDEBIT_DB_CONNECTIONS=1
 Environment=WEBDEBIT_AUTO_SHEET=
 Environment=WEBDEBIT_TELEGRAM=0
 Environment=WEBDEBIT_HOI_SOCKET=/var/lib/webdebit-staging/khong-co-hermes.sock

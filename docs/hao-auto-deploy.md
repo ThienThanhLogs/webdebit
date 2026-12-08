@@ -76,14 +76,14 @@ Từ 9/12/2026. Mỗi lượt `Deploy hao` đưa cùng gói lên **bản thử**
 deploy](#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) (cùng mã) thì bước "Lên máy thật" mới chạy như trước. Bản thử hỏng thì bản thử
 tự quay lại, job đỏ ở bước "Lên bản thử (staging)", máy thật không đổi. Ngoài thứ tự bước trong workflow, conf máy thật có dòng
 `STAGING_CONF=/etc/webdebit-deploy-staging.conf`: script trên `hao` từ chối (mã 6, không mở gói, không restart) mọi SHA mà bản
-thử chưa chạy, kể cả release tay. Nhịp đưa lên máy thật theo đợt là đề xuất riêng, chưa chốt: [`DEPLOY-DOT-01`](decisions/deploy-dot-01.md).
+thử chưa chạy, kể cả release tay; lối thoát duy nhất là [sửa gấp](#sửa-gấp-khi-bản-thử-hỏng). Nhịp đưa lên máy thật theo đợt là đề xuất riêng, chưa chốt: [`DEPLOY-DOT-01`](decisions/deploy-dot-01.md).
 
 | Phần | Repo → `hao` |
 | --- | --- |
 | Script deploy (chung hai máy) | `scripts/deploy/hao-release.sh` → `/usr/local/sbin/webdebit-release.sh`; thêm lệnh `staging current`, `staging deploy <sha>`, cùng khóa SSH |
 | Conf bản thử | `scripts/deploy/staging/webdebit-deploy-staging.conf` → `/etc/webdebit-deploy-staging.conf`: `RELEASES_DIR=/srv/v7/staging-releases` (khóa lượt, mốc số sổ riêng), unit, cổng 8781, giữ 3 bản |
 | API bản thử | `scripts/deploy/staging/v7-ledger-api-staging.service` → `/etc/systemd/system/`, user `v7app`, cổng 8781, Tailscale Serve `https://<hao>:8446`. Drop-in chỉ có trên `hao`: `serve-host.conf` (`STAGING_SERVE_HOST`), `allowed-logins.conf` và `admin-logins.conf` là liên kết tới drop-in cùng tên của `v7-ledger-api`; danh sách login của trang Người dùng chép sang mỗi đêm. Cùng người được vào như máy thật |
-| Làm mới DB | `scripts/deploy/staging/webdebit-staging-refresh.sh` → `/usr/local/sbin/webdebit-staging-refresh`; `v7-staging-refresh.service`/`.timer` mỗi ngày 03:20 |
+| Làm mới DB | `scripts/deploy/staging/webdebit-staging-refresh.sh` → `/usr/local/sbin/webdebit-staging-refresh`; `v7-staging-refresh.service`/`.timer` mỗi ngày 04:30, sau sao lưu đêm, bản vá đêm (03:05–03:20, có thể tắt-bật PostgreSQL) và sao lưu vaultwarden (khoảng 03:30–03:40), trước sao lưu theo giờ (06:00) |
 | sudoers | `webdebit-deploy` thêm đúng `systemctl restart v7-ledger-api-staging.service` |
 
 Trang của bản thử có băng "Dữ liệu thật · bản sao cô lập, chưa phải prod" (`--real-copy`). Ghi trên bản thử chỉ vào DB bản sao,
@@ -107,7 +107,9 @@ Kê từ code của `web/` (9/12/2026), mỗi đường ra ngoài có một ch�
 | Mạng nói chung | | `IPAddressDeny=any`, chỉ loopback: không ra Internet dù có đặt biến nào |
 | Ghi file | `ReadWritePaths` từng thư mục | `ProtectSystem=strict`, chỉ ghi `/var/lib/webdebit-staging` (danh sách login chép sang, Lần vào gần nhất, hộp việc, Theo dõi việc). Bản chụp Sheet, booking, trạng thái máy của máy thật chỉ đọc |
 
-Không có timer nào của máy thật chạy cho bản thử. Bản thử nhường máy thật: `Nice=10`, `CPUWeight=20`, `IOWeight=10`,
+Không có timer nào của máy thật chạy cho bản thử; trong tiến trình vẫn có lượt nền đọc DB bản thử (hộp việc theo đợt bản chụp
+Sheet, tính sẵn Tổng quan, tính sẵn sổ), đi chung một kết nối như trên. Unit không `Requires=` PostgreSQL, như máy thật
+([sự cố 9/12](deploys/2026-12-09-api-dung-khi-nang-cap-postgresql.md)). Bản thử nhường máy thật: `Nice=10`, `CPUWeight=20`, `IOWeight=10`,
 `MemoryMax=512M`, `OOMScoreAdjust=500` (máy thật: `IOWeight=10000`, `OOMScoreAdjust=-500`).
 
 ### DB bản thử
@@ -118,12 +120,17 @@ bản ghim sao lưu (`/opt/webdebit-backup`). Chỉ khi bản phục hồi khớ
 cũ giữ nguyên, unit `failed`. Rồi chép danh sách login, khởi động lại API bản thử. Script chỉ nhận tên DB có chữ `staging`. Journal
 chỉ có tên bản sao lưu, số bảng và số sổ. Mỗi đêm vì thế cũng là một lượt phục hồi thử ngay trên `hao`.
 
-- **Kết nối.** `max_connections = 20`, 3 chỗ giữ cho superuser; API máy thật giữ tới 12. DB bản thử đặt `CONNECTION LIMIT 6`
-  (lúc khởi động bản thử dùng khoảng 5: hộp việc 2, tính sẵn Tổng quan 1, tính sẵn sổ 1, kiểm sau deploy 1). Trường hợp xấu
-  nhất 12 + 6 = 18 vượt 17 chỗ thường, chỉ xảy ra khi cả hai cùng đầy đúng lúc; thực tế mỗi lượt deploy bản thử khởi động trước
-  máy thật khoảng một phút. ĐỀ XUẤT, chưa làm: nâng `max_connections` lên 30. Số đo 9/12/2026: `shared_buffers` 128 MB, cả cụm
-  PostgreSQL khoảng 280 MB RSS cho 10 tiến trình, máy còn khoảng 3,8 GB khả dụng; 10 chỗ thêm chỉ tốn bộ nhớ chung không đáng kể,
-  mỗi kết nối đang dùng thêm cỡ vài MB. Phải khởi động lại PostgreSQL (web dừng vài giây), nên cần lượt và giờ vắng.
+- **Kết nối.** `max_connections = 20`, 3 chỗ giữ cho superuser, còn 17 cho role thường: API máy thật tới 12 (`WEBDEBIT_DB_CONNECTIONS`,
+  mặc định), timer khoảng 3, loader 1, nên bản thử chỉ còn 1. Unit bản thử đặt `WEBDEBIT_DB_CONNECTIONS=1` (mọi psql của tiến trình
+  nối đuôi nhau, không pool) và DB bản thử `CONNECTION LIMIT 2` (chỗ thứ hai cho người kiểm bằng psql). Biến
+  `WEBDEBIT_DB_CONNECTIONS` có từ PR thư viện psycopg; trước khi PR đó lên `hao`, API bản thử vẫn mở tới 12 psql song song (lúc
+  khởi động: hộp việc 2, tính sẵn Tổng quan, tính sẵn sổ, kiểm sau deploy mở một sổ với 8 phần chiếu) và vấp `CONNECTION LIMIT`,
+  nên chỉ cài bản thử sau PR đó. Một kết nối làm bản thử chậm (lượt hộp việc đầu chừng gấp đôi), không làm máy thật thiếu chỗ.
+  ĐỀ XUẤT, chưa làm, cần người dùng chọn: nâng `max_connections` lên 30 để bản thử có 3–4 chỗ, gộp vào lần khởi động lại
+  PostgreSQL để bật lưu WAL nếu người dùng đồng ý. Số đo 9/12/2026: `shared_buffers` 128 MB, cả cụm PostgreSQL khoảng 280 MB RSS
+  cho 10 tiến trình, máy còn khoảng 3,8 GB khả dụng; 10 chỗ thêm chỉ tốn bộ nhớ chung không đáng kể, mỗi kết nối đang dùng thêm
+  cỡ vài MB. Khởi động lại PostgreSQL làm sổ trả 503 vài giây, API tự hồi
+  ([sự cố 9/12](deploys/2026-12-09-api-dung-khi-nang-cap-postgresql.md)).
 - **Bản sao lệch bảng băm catalog.** View `sokhach.v_vat_row_legacy` phục hồi ra in khác bản gốc (phát hiện của diễn tập phục
   hồi 8/12/2026), nên `v7_post_deploy_check.sql` chạy trên DB bản thử đỏ phần catalog. Không ảnh hưởng API hay kiểm sau deploy.
 - **WAL.** Mỗi lượt làm mới ghi cỡ một DB (khoảng 50 MB) vào WAL của cả cụm: khi bật lưu WAL thì kho WAL thêm chừng ấy mỗi đêm.
@@ -139,8 +146,12 @@ sao lưu đã có migration.
 ### Sửa gấp khi bản thử hỏng
 
 Bản thử đỏ vì dữ liệu hay vì chính nó (làm mới hỏng, DB bản thử thiếu migration, unit dừng) mà phải đưa bản sửa lên máy thật
-ngay: chép `/etc/webdebit-deploy.conf` ra bản lưu, xóa dòng `STAGING_CONF`, release tay thẳng máy thật (`… deploy <sha>`), sửa
-bản thử, rồi đặt lại dòng đó. Workflow vẫn chạy bước bản thử trước nên trong lúc bản thử hỏng mọi lượt tự động đều dừng ở đó.
+ngay: Actions → `Deploy hao` → Run workflow, ô `sha` là commit cần đưa lên, tích `bo_qua_ban_thu`. Hoặc
+`gh workflow run deploy-hao.yml -f sha=<sha40> -f bo_qua_ban_thu=true`. Lượt đó bỏ bước bản thử và gửi
+`deploy <sha> bo-qua-ban-thu`. Script máy thật bỏ qua cổng `STAGING_CONF`, ghi `BỎ QUA bản thử (sửa gấp)` vào log, còn kiểm sống,
+kiểm sau deploy và tự quay lại vẫn chạy như mọi lượt. Chỉ lượt chạy tay có ô này; merge thường luôn qua bản thử. Không cần
+sửa conf hay quyền root. Release tay từ PC cũng thêm `bo-qua-ban-thu` sau SHA. Bản thử vẫn hỏng thì mọi lượt tự động tiếp
+theo vẫn dừng ở bước bản thử: sửa bản thử (xem journal ở dưới, chạy lại `systemctl start v7-staging-refresh`) trước lượt merge kế.
 
 ### Xem và gỡ
 

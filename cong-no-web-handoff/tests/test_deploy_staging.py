@@ -59,11 +59,13 @@ class StagingDeployTest(unittest.TestCase):
         self.reply.write_text('{"ok":true,"so_dang_dung":242,"hong":[]}')
         self.staging_check = self.dir / "staging-check-code"
         self.staging_check.write_text("200")
-        # curl: kiểm sống luôn 200; kiểm sau deploy của bản thử trả mã trong file (đổi được giữa hai lượt), máy thật 200.
+        self.live_check = self.dir / "live-check-code"
+        self.live_check.write_text("200")
+        # curl: kiểm sống luôn 200; kiểm sau deploy của từng máy trả mã trong file riêng (đổi được giữa hai lượt).
         stub(bin_dir, "curl", f'#!/bin/sh\nfor a; do url=$a; done\n'
                               f'case $url in */healthz) printf 200;; '
                               f'*:8781/healthz/sau-deploy*) cat "{self.reply}"; printf "\\n%s" "$(cat "{self.staging_check}")";; '
-                              f'*/healthz/sau-deploy*) cat "{self.reply}"; printf "\\n200";; *) printf 403;; esac\n')
+                              f'*/healthz/sau-deploy*) cat "{self.reply}"; printf "\\n%s" "$(cat "{self.live_check}")";; *) printf 403;; esac\n')
         stub(bin_dir, "systemctl", "#!/bin/sh\nexit 0\n")
         stub(bin_dir, "sleep", "#!/bin/sh\nexit 0\n")
         # sudo -n systemctl restart <unit>: ghi "<unit>:<bản đang trỏ của máy đó>".
@@ -127,8 +129,31 @@ class StagingDeployTest(unittest.TestCase):
         self.assertEqual(self.ssh("staging current").stdout.decode().strip(), NEW)
         self.assertEqual(self.ssh("current").stdout.decode().strip(), OLD)
 
+    def test_urgent_fix_skips_broken_staging_but_still_checks_production(self):
+        """Sửa gấp lúc bản thử hỏng: Deploy hao chạy tay với ô bo_qua_ban_thu gửi `deploy <sha> bo-qua-ban-thu`."""
+        self.gate(self.machines["staging"][1])
+        self.staging_check.write_text("503")
+        self.assertEqual(self.ssh(f"staging deploy {NEW}", package()).returncode, 5)
+        live = self.ssh(f"deploy {NEW} bo-qua-ban-thu", package())
+        self.assertEqual((live.returncode, self.running("may-that")), (0, NEW), live.stderr.decode())
+        self.assertIn(f"BỎ QUA bản thử (sửa gấp): bản thử đang chạy {OLD}", live.stderr.decode())
+        self.assertEqual(self.running("staging"), OLD)
+        # Máy thật vẫn qua kiểm sau deploy: hỏng thì quay lại như mọi lượt.
+        self.live_check.write_text("503")
+        newer = "c" * 40
+        failed = self.ssh(f"deploy {newer} bo-qua-ban-thu", package())
+        self.assertEqual((failed.returncode, self.running("may-that")), (5, NEW), failed.stderr.decode())
+
+    def test_extra_word_is_refused_except_the_urgent_flag_on_production(self):
+        for command in (f"deploy {NEW} bat-ky", f"staging deploy {NEW} bo-qua-ban-thu", f"current {NEW} bo-qua-ban-thu"):
+            with self.subTest(command=command):
+                result = self.ssh(command, package())
+                self.assertEqual(result.returncode, 2, result.stderr.decode())
+                self.assertIn("tham số không nhận", result.stderr.decode())
+        self.assertEqual((self.running("may-that"), self.running("staging")), (OLD, OLD))
+
     def test_without_the_gate_line_production_deploys_directly(self):
-        """Đường sửa gấp khi bản thử hỏng: bỏ STAGING_CONF khỏi conf máy thật."""
+        """Máy thật chưa bật cổng (trước khi cài bản thử, hoặc tạm bỏ dòng STAGING_CONF)."""
         self.gate(None)
         live = self.ssh(f"deploy {NEW}", package())
         self.assertEqual((live.returncode, self.running("may-that")), (0, NEW), live.stderr.decode())
@@ -199,7 +224,7 @@ class StagingRefreshTest(unittest.TestCase):
             "CREATE DATABASE webdebit_v7_staging_moi TEMPLATE template0",
             "REVOKE ALL ON DATABASE webdebit_v7_staging_moi FROM PUBLIC",
             "GRANT CONNECT ON DATABASE webdebit_v7_staging_moi TO v7_app",
-            "ALTER DATABASE webdebit_v7_staging_moi CONNECTION LIMIT 6",
+            "ALTER DATABASE webdebit_v7_staging_moi CONNECTION LIMIT 2",
             "DROP DATABASE IF EXISTS webdebit_v7_staging WITH (FORCE)",
             "ALTER DATABASE webdebit_v7_staging_moi RENAME TO webdebit_v7_staging",
         ])

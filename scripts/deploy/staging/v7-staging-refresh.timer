@@ -1,9 +1,10 @@
-# Mỗi đêm sau bản sao lưu ngày (02:40), gói cấu hình (02:50) và hộp chờ ngoài máy (03:00).
+# 04:30: sau sao lưu ngày (02:40), gói cấu hình (02:50), hộp chờ ngoài máy (03:00), bản vá đêm (03:05–03:20, có thể tắt-bật
+# PostgreSQL) và sao lưu vaultwarden (khoảng 03:30–03:40); trước sao lưu theo giờ (từ 06:00).
 [Unit]
 Description=Lam moi DB ban thu (staging) moi dem
 
 [Timer]
-OnCalendar=*-*-* 03:20:00 Asia/Ho_Chi_Minh
+OnCalendar=*-*-* 04:30:00 Asia/Ho_Chi_Minh
 Persistent=true
 
 [Install]

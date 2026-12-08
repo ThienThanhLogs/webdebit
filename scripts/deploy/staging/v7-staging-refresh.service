@@ -2,8 +2,8 @@
 # Chạy root vì cần đọc thư mục sao lưu (postgres, 700) và danh sách login (v7app, 700). Cách cài: docs/hao-auto-deploy.md.
 [Unit]
 Description=Lam moi DB ban thu (staging) tu ban sao luu moi nhat
+# Chỉ xếp thứ tự; không Requires/Wants để timer không bật lại PostgreSQL đang dừng bảo trì (như các unit sao lưu).
 After=postgresql@18-main.service
-Requires=postgresql@18-main.service
 
 [Service]
 Type=oneshot

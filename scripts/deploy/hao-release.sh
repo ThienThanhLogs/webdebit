@@ -4,6 +4,8 @@
 #
 #   current            in SHA đang chạy (hoặc "none")
 #   deploy <sha40>     nhận tar của gói mã từ stdin, chuyển symlink, restart, kiểm sống, kiểm sau deploy, lỗi thì quay lại
+#   deploy <sha40> bo-qua-ban-thu
+#                      sửa gấp lúc bản thử hỏng: máy thật nhận SHA dù bản thử chưa chạy (vẫn kiểm sống, kiểm sau deploy)
 #   staging current|deploy <sha40>
 #                      y như trên, cho bản thử (staging): conf riêng nên unit, cổng, RELEASES_DIR, khóa lượt và mốc số sổ riêng
 set -euo pipefail
@@ -18,6 +20,10 @@ if [[ ${args[0]:-} == staging ]]; then
 fi
 action=${args[0]:-}
 sha=${args[1]:-}
+flag=${args[2]:-}
+if [[ -n $flag ]] && ! [[ $target == may-that && $action == deploy && $flag == bo-qua-ban-thu ]]; then
+  echo "tham số không nhận: $flag" >&2; exit 2
+fi
 # shellcheck source=/dev/null
 . "$CONF"
 : "${RELEASES_DIR:?}" "${CURRENT_LINK:?}" "${UNIT:?}" "${HEALTH_URL:?}"
@@ -86,8 +92,11 @@ case $action in
     prev=
     [[ -f $CURRENT_LINK/.release-sha ]] && prev=$(readlink -f "$CURRENT_LINK")
     if [[ $(current_sha) == "$sha" ]]; then echo "đã chạy $sha, bỏ qua"; exit 0; fi
-    # Sửa gấp lúc bản thử hỏng: bỏ dòng STAGING_CONF khỏi conf máy thật (root), đưa lên, rồi đặt lại (docs/hao-auto-deploy.md).
-    if [[ -n $STAGING_CONF ]] && [[ $(staged_sha) != "$sha" ]]; then
+    # Sửa gấp lúc bản thử hỏng (DB bản thử làm mới lỗi, unit bản thử hỏng): lượt Deploy hao chạy tay với ô bo_qua_ban_thu gửi
+    # `deploy <sha> bo-qua-ban-thu` (docs/hao-auto-deploy.md#sửa-gấp-khi-bản-thử-hỏng). Kiểm sống và kiểm sau deploy vẫn chạy.
+    if [[ -n $STAGING_CONF && $flag == bo-qua-ban-thu ]]; then
+      echo "BỎ QUA bản thử (sửa gấp): bản thử đang chạy $(staged_sha), máy thật nhận $sha" >&2
+    elif [[ -n $STAGING_CONF ]] && [[ $(staged_sha) != "$sha" ]]; then
       echo "bản thử chưa chạy $sha (đang chạy: $(staged_sha)): không đưa lên máy thật, máy thật giữ $(current_sha);" \
         "lên bản thử trước bằng 'staging deploy $sha' (docs/hao-auto-deploy.md, mục Bản thử)" >&2
       exit 6
