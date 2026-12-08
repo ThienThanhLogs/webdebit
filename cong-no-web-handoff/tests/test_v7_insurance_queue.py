@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
 import v7_api_sheet  # noqa: E402
 import v7_inbox  # noqa: E402
+import v7_insurance_queue  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 from v7_insurance_queue import (  # noqa: E402
     ContainerIndex,
@@ -281,17 +282,17 @@ class OpenCertificateTest(unittest.TestCase):
             conn.close()
             return response, body
         with patch.object(v7_api_sheet, "INSURANCE_SNAPSHOT_PATH", str(self.dir / "insurance-web.json")):
-            response, body = get(api.v7_insurance_queue.CERT_PREFIX + self.sha)
+            response, body = get(v7_insurance_queue.CERT_PREFIX + self.sha)
             self.assertEqual((response.status, body), (200, self.pdf))
             self.assertEqual(response.getheader("Content-Type"), "application/pdf")
             self.assertEqual(response.getheader("X-Content-Type-Options"), "nosniff")
             self.assertTrue(response.getheader("Content-Disposition").startswith("inline"))
             for path in ("c" * 64, "b" * 64, "..%2F" + self.sha, "xyz", self.sha + "?x=1"):
                 with self.subTest(path=path):
-                    refused, _ = get(api.v7_insurance_queue.CERT_PREFIX + path)
+                    refused, _ = get(v7_insurance_queue.CERT_PREFIX + path)
                     self.assertIn(refused.status, (404, 422))   # 422: có query; 404: sha256 lạ, hỏng hoặc không phải hex
         with patch.object(v7_api_sheet, "INSURANCE_SNAPSHOT_PATH", str(self.dir / "missing.json")):
-            self.assertEqual(get(api.v7_insurance_queue.CERT_PREFIX + self.sha)[0].status, 404)
+            self.assertEqual(get(v7_insurance_queue.CERT_PREFIX + self.sha)[0].status, 404)
 
 
 class WorkListTest(unittest.TestCase):

@@ -419,17 +419,25 @@ ranh giới. Lần đo viết trên các file đời M1 đã xóa (18/11 và 28/
 
 ### Bố cục API V7 (`web/`, từ 31/10/2026)
 
-API sổ khách V7 tách theo việc để mỗi thay đổi mở đúng một file. Điểm vào vẫn là `web/v7_ledger_api.py` (systemd trên `hao` gọi đường này).
+API sổ khách V7 tách theo việc để mỗi thay đổi mở đúng một file. Điểm vào vẫn là `web/v7_ledger_api.py` (systemd trên `hao` gọi đường này); từ 9/12/2026 file đó chỉ còn `main` (đọc cờ dòng lệnh, dựng máy chủ, khởi động luồng nền), tầng HTTP chia ra các file `v7_api_*` dưới đây.
 
 | File trong `cong-no-web-handoff/web/` | Nội dung |
 |---|---|
-| `v7_ledger_api.py` | tầng HTTP: `handle` (kiểm Host/Origin/Content-Type/kích thước, giải danh tính một lần, tra route), `Handler` (HTTP, SSE, file tĩnh), `main` |
+| `v7_ledger_api.py` | điểm vào: `main` và re-export tên test cũ gọi qua `api.` (`handle`, `validate`, bảng tra); không module nào import ngược file này |
+| `v7_api_state.py` | trạng thái dùng chung của tiến trình: `PRESENCE`, `READS`, `WARMER`, `BOOKS`, `INBOX`, `full_ledger` |
+| `v7_api_guard.py` | hàm kiểm dùng chung: cỡ thân (`body_limit`, `declared_length`), Host (`checked_host`), `/healthz`, `loopback` |
+| `v7_api_handle.py` | `handle`: kiểm Host/Origin/Content-Type/kích thước, giải danh tính một lần, tra route, đánh thức luồng tính sẵn sau lệnh ghi |
+| `v7_api_routes.py` | bảng route ngoài DB: `POST_HANDLERS`, `QUIET_POSTS`, `GET_HANDLERS`, `MACHINE_READS` và hàm của chúng |
+| `v7_api_http.py` | `Handler` (đọc yêu cầu, giữ kết nối, bỏ thân thừa, `do_GET`/`do_POST`) và mọi giá trị lớp của nó |
+| `v7_api_send.py` | `ResponseSender`, lớp cha của `Handler`: gửi thân, file tĩnh, xuất sổ, SSE, ảnh/tệp |
+| `v7_api_assets.py` | file tĩnh: `BAN_WEB`, nén gzip, `asset_versions` |
+| `v7_api_server.py` | `ThreadingHTTPServer` (trần luồng `WORKERS`), `TailnetHTTPSServer` (TLS, chặn máy ngoài) |
 | `v7_api_tables.py` | bảng tra: `PAGES`/`ASSETS`, `ROUTES` của POST, `ERRORS`, `SQL` sinh từ `ARGUMENTS`/`CAST` |
 | `v7_api_validate.py` | `ApiError`, kiểm thân lệnh POST (`validate`) và chuỗi truy vấn GET (`GET_ROUTES`) |
 | `v7_psql.py` | chạy hàm `sokhach.*` qua psql (`Psql` container thử, `PsqlDirect` socket); mục ARCH-01 duy nhất của API |
 | `v7_api_sheet.py` | đồng bộ Sheet/PS: chiếu hàng chờ, duyệt theo lô (`approve_request` dùng chung), xung đột, làm mới, tên hiển thị khách |
 
-Lệnh ghi mới: thêm dòng vào `ROUTES` và `ARGUMENTS` (SQL tự sinh), luật kiểm vào `validate`; đường đọc mới thêm vào `GET_ROUTES`. Test vá biến toàn cục ở module định nghĩa nó, ví dụ `patch.object(v7_api_sheet, "SHEET_SNAPSHOT_PATH", …)`: `v7_ledger_api` chỉ re-export tên test gọi, vá bản re-export không đổi lời gọi bên trong module khác.
+Lệnh ghi mới: thêm dòng vào `ROUTES` và `ARGUMENTS` (SQL tự sinh), luật kiểm vào `validate`; đường đọc mới thêm vào `GET_ROUTES`. Test vá biến toàn cục ở module có mã đọc nó, ví dụ `patch.object(v7_api_sheet, "SHEET_SNAPSHOT_PATH", …)`, `patch.object(v7_api_state, "READS", …)`, `patch.object(v7_api_http, "HEAD_SECONDS", …)`: vá bản re-export trong `v7_ledger_api` không đổi lời gọi bên trong module khác, test vẫn xanh mà không kiểm gì. `PatchTargetTest` trong `tests/test_v7_ledger_api.py` chặn mọi lần vá `api.<tên>` mà `main` không đọc.
 
 ## Hoàn tác và ranh giới
 

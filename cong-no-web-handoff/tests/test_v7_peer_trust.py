@@ -17,6 +17,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
+import v7_api_state
 import v7_identity as identity
 import v7_ledger_api as api
 
@@ -222,8 +223,8 @@ class CliTest(unittest.TestCase):
         base = ["api", "--container", "fake", "--behind-tailscale-serve", "--allowed-login", LOGIN]
         with patch.dict(os.environ, {"WEBDEBIT_READ_ONLY_PEER_UIDS": "1002"}, clear=True), \
                 patch.object(sys, "argv", [*base, "--read-only-peer-uid", "1001"]), patch.object(api, api.Psql.__name__), \
-                patch.object(api, "ThreadingHTTPServer"), patch.object(api.INBOX, "start"), patch.object(api.WARMER, "start"), patch.object(api.BOOKS, "start"), \
-                patch.object(api.INBOX, "keep_fresh"), patch.object(api.v7_nhat_ky, "journal"), \
+                patch.object(api, "ThreadingHTTPServer"), patch.object(v7_api_state.INBOX, "start"), patch.object(v7_api_state.WARMER, "start"), patch.object(v7_api_state.BOOKS, "start"), \
+                patch.object(v7_api_state.INBOX, "keep_fresh"), patch.object(api.v7_nhat_ky, "journal"), \
                 patch.object(api.v7_telegram, "start"), patch.object(api.v7_zalo_chat, "warm"):
             api.main()
         self.assertEqual(api.Handler.read_only_uids, frozenset({1001, 1002}))
