@@ -34,3 +34,5 @@ Nhóm máy đang kẹt (tên chưa từng vào đúng sổ, 45 dòng trong 5 th�
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT hướng. Chi tiết ở [spec](../../specs/v7-ten-mat-hang.md). Đổi quy tắc tiền ở mục A (máy xóa ít chuyến hơn). Migration `2026-12-08-v7-ten-nhieu-so.sql`: bảng `booking_name` đổi khóa từ `name` sang `(name, customer_id)`, `set_booking_name` cho gán tên đã ở sổ khác khi khác mặt hàng. Không đổi tiền của lệnh nào, phân bổ, khóa tháng hay quyền. Chuyến bộ (`CONT_BO`) không đổi: tên ở hai sổ thì đường chuyến bộ bỏ tên đó như hai sổ trùng khóa hôm nay.
+
+**ĐÃ TRIỂN KHAI trên `hao` 8/12/2026** (release `b314007b`, nhật ký [`deploys/2026-12-08-ten-nhieu-so.md`](../deploys/2026-12-08-ten-nhieu-so.md)): migration áp không dừng API, dấu vân tiền và bảng tên trùng trước/sau, checker OK. CÒN MỞ: người dùng chưa bấm "Vào sổ, nhớ tên" trên dữ liệu thật.
