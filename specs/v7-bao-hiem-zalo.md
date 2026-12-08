@@ -236,7 +236,49 @@ Người dùng giao ngày 8/12/2026 (chat, "Đọc thêm nhóm booking", chọn 
 
 **Phép thử.** `tests/test_zalo_insurance_native.py` (luật tách, gộp cặp, khóa `booking` của status), `tests/test_zalo_insurance_import.py` (chỉ mục, gắn booking, đọc lại một lần), `preview/test-zalo-insurance-booking-browser.js` (trang Zalo giả: ghé đúng lúc, cuộn tới tin đã đọc, `gap`, gửi đúng chữ, quay về nhóm bảo hiểm, vẫn tải PDF), `tests/test_zalo_insurance_browser.py` (worker 1.3.1). Trang giả cũng thử ca khởi động lại: lần tìm đầu không ra dòng, ô không tìm lại chữ không đổi.
 
-**Trước khi tắt task Windows**, hai bên chạy song song cho tới khi: (a) mọi tin booking một container của nhóm booking từ lúc bộ đọc chạy đều có cặp trong `bookings.json` (so với kết quả tách trên `messages.jsonl`, chỉ đếm); (b) mọi giấy mới trong thời gian đó có cùng tập booking ở bản `hao` và bản Windows; (c) `status.json` cho thấy các lần ghé đều đặn và không có `gap`. Cảnh báo khi bộ đọc đứng (F3) vẫn chưa có.
+**Trước khi tắt task Windows**, hai bên chạy song song cho tới khi: (a) mọi tin booking một container của nhóm booking từ lúc bộ đọc chạy đều có cặp trong `bookings.json` (so với kết quả tách trên `messages.jsonl`, chỉ đếm); (b) mọi giấy mới trong thời gian đó có cùng tập booking ở bản `hao` và bản Windows; (c) `status.json` cho thấy các lần ghé đều đặn và không có `gap`. Cảnh báo khi bộ đọc đứng: [F3](#f3-cảnh-báo-khi-job-đứng-giao-9122026).
+
+## F3: cảnh báo khi job đứng (giao 9/12/2026)
+
+Phiên rà việc tắt task Windows giao ngày 9/12/2026. Lần khởi động lại container ngày 8/12/2026 làm extension không mở lại được nhóm bảo hiểm từ 15:36 tới 16:12 UTC mà không gì báo ([nhật ký F2](../docs/deploys/2026-12-08-bao-hiem-zalo-f2.md)); task Windows vẫn đẩy giấy nên không mất gì, nhưng khi đã tắt Windows thì lỗi như vậy là giấy mới không vào web. Job vào máy canh có sẵn (`v7_watchdog.py`, [`CANH-BAO-01`](../docs/decisions/canh-bao-01.md)), nhóm **Zalo** (check `webdebit Zalo`, biến `WEBDEBIT_ALERT_PING_URL_ZALO`), canh cả ngày đêm vì job chạy 24/7 (máy Zalo ở PC chỉ canh 7–20 giờ).
+
+**Đường đọc.** Máy canh chạy dưới `v7app` với `ProtectHome=true`, còn ba file của job nằm trong `/home/aohanh`: `status.json` trong thư mục 700 của extension, hai log trong `~/webdebit-insurance/`. Không nới quyền nhà của `aohanh` (ở đó còn `certificates.sqlite3`, seed booking, cấu hình khác) và không đổi sandbox của unit. Thay vào đó `insurance_watch_copy.sh` chạy dưới `aohanh` (crontab `1-59/5`, một phút trước mỗi lượt máy canh) chép `status.json`, `import-last.log`, `post-last.log` sang `/srv/v7/insurance/watch/`. Thư mục cha `/srv/v7/insurance` (`aohanh:v7app`, setgid) đã là chỗ `hao` giữ snapshot và PDF cho API đọc. Bản chép giữ giờ sửa của file gốc, quyền 640, ghi qua file tạm rồi đổi tên; file rỗng thì bỏ qua (shell cắt log ở đầu lượt, và lượt mất khóa để log rỗng), nên bản chép của log luôn là lượt gần nhất có số đếm. Hai log chỉ chép khi không lượt nhập hay ghi phí nào giữ `job.lock`: lượt đang chạy có thể đã in dòng `failed` mà chưa in số đếm (in ở cuối lượt), chép lúc đó là báo nhầm "dừng giữa chừng"; lượt treo giữ khóa mãi thì bản chép cũ dần và thành ca "đứng". Chép xong thì chạm file `copied`. Script nằm cùng các tool khác ở `~/webdebit-insurance/tools/`, chép tay; không chạy mã của release dưới `aohanh`.
+
+**Báo khi** (thư mục `watch/` chưa có là chưa cài: im):
+
+| Ca | Đọc | Ngưỡng |
+| --- | --- | --- |
+| Bước chép dừng | giờ sửa `copied` | Cũ quá 20 phút hay chưa có. Khi đó chỉ báo câu này: các bản chép khác cũ theo, báo tiếp là báo sai chỗ |
+| Bộ tải đứng | `heading` false, giờ sửa `status.json`, mốc `bao-hiem-zalo.json` trong thư mục riêng của máy canh | Nhóm bảo hiểm chưa mở liên tục quá 30 phút; câu báo kèm số đếm của khóa `open`. `status.json` chỉ ghi khi đổi, nên `heading` false mà file đứng yên là trang kẹt im; nhưng khi trang gõ tìm lại mỗi 10 giây thì số đếm có thể đổi và file vẫn ghi đều. Vì vậy máy canh nhớ từ lúc nào đã thấy false: mốc là giờ sửa file, hoặc mốc của lượt trước nếu lượt trước cũng thấy false, cách không quá 40 phút, và từ mốc đó chưa có lần ghé booking nào (chỉ ghé khi nhóm bảo hiểm đang mở). Thấy `heading` true thì xóa mốc |
+| Bộ đọc booking đứng | `booking.at` | Cũ quá 45 phút (ghé 15 phút một lần, cộng 60 giây chờ nhóm bảo hiểm mở ổn định). Đã báo bộ tải đứng thì không báo thêm câu này |
+| Lần ghé lỗi | `booking.error` | Khác rỗng. Chữ lỗi chỉ theo danh sách cố định (không mở được nhóm booking, native host không lưu được tin), còn lại ghi "lỗi khác" |
+| Sót tin | `booking.gap` | `true` |
+| Chặn tải nhiều file (lỗi của F1) | `autoDownloads` | Khác `allow` |
+| Bước nhập đứng | giờ sửa bản chép `import-last.log` | Cũ quá 30 phút hay chưa có (cron 5 phút; lượt trùng phút với bước ghi thường mất khóa) |
+| Bước nhập lỗi | dòng cuối bản chép | Không phải số đếm (dừng giữa chừng), hoặc `failed` + `waiting` lớn hơn 0. PDF lỗi chỉ đếm `failed` ở lượt đọc lại, các lượt chờ giữa (1, 2, 4… giờ) đếm `waiting`: chỉ xét `failed` thì báo rồi tự hết sau một lượt |
+| Bước ghi đứng | giờ sửa bản chép `post-last.log` | Cũ quá 45 phút hay chưa có (cron 15 phút; một lượt mất khóa sau một lượt nhập dài là bình thường) |
+| Bước ghi lỗi | dòng cuối bản chép | Không phải số đếm, hoặc `failed` lớn hơn 0 |
+
+Lượt ghi phí 20:45 UTC ngày 8/12/2026 chạy 19 giây (giờ sửa `post-last.log`); bước nhập không có PDF mới chạy vài giây.
+
+**Nội dung báo** chỉ có giờ, số đếm và trạng thái, mỗi câu mở đầu bằng "Giấy bảo hiểm Zalo:". Không tên hay id nhóm, không chữ lỗi tự do, không số giấy, container hay tiền.
+
+**Giới hạn.**
+
+- `status.json` không phải nhịp tim. Khi bộ đọc booking chạy thì `booking.at` thay nhịp tim; tắt bộ đọc (cách hoàn tác của F2) thì chỉ còn ca bộ tải đứng, và trang chết lúc nhóm đang mở thì không thấy.
+- Lần ghé lỗi và `gap` chỉ nằm trong `status.json` tới lần ghé sau (khoảng 16 phút): thường có email báo rồi email hết lỗi ở lượt kế. Tin đã sót vẫn sót, phải so với máy có Zalo như tiêu chí (a) của F2.
+- Chép 5 phút một lần, máy canh 15 phút một lần, healthchecks.io chỉ gửi email khi đổi trạng thái: email chậm nhất khoảng ngưỡng cộng 20 phút. Nhóm Zalo đang đỏ vì việc khác thì lỗi mới không có email mới (giới hạn chung của `CANH-BAO-01`).
+- Không báo `held` của bước ghi: giấy đã giữ chỗ cho chuyến khác không phải là máy đứng.
+
+**Hoàn tác.** Xóa dòng crontab: `copied` cũ dần và máy canh báo bước chép dừng. Gỡ hẳn: xóa dòng crontab rồi xóa `/srv/v7/insurance/watch/`, máy canh coi là chưa cài và im.
+
+**Phép thử.** `tests/test_v7_insurance_watch.py`: file giả và giờ giả cho từng ca ở bảng trên, chưa cài thì im, mốc qua nhiều lượt, `--dry-run` không ghi mốc, câu báo không mang chữ lỗi tự do; trên Linux chạy chính script chép (giữ giờ sửa, quyền 640, bỏ file rỗng, không chép log khi `job.lock` đang bị giữ, chạm `copied`) rồi máy canh đọc bản chép. `tests/test_v7_watchdog.py`: dòng về nhóm Zalo, module hỏng chỉ thành một dòng, `--dry-run` không ghi mốc.
+
+**Tiêu chí nghiệm thu.**
+
+- [ ] Test trên đỏ khi chưa có code, xanh khi có; `npm run check` xanh.
+- [ ] Trên `hao`: script chép, thư mục `watch/` và dòng crontab cài theo [runbook](../docs/v7-deploy-runbook.md#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh) (backup crontab trước); máy canh `--dry-run` trong sandbox của unit đọc được bản chép, không có câu "Giấy bảo hiểm Zalo" khi job đang chạy đúng; `--dry-run` với thư mục giả cũ báo đúng câu.
+- [ ] Sau khi `Deploy hao` mang mã mới: một lượt máy canh thật không có dòng nào về giấy bảo hiểm.
 
 ## Câu hỏi đã chốt
 

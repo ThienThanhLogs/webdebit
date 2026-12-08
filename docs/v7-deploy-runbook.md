@@ -2636,6 +2636,69 @@ Map kiểm: `v7_restore_drill.execute/match_commit/due` → `tests/test_v7_resto
 `v7_restore_watch.check` → `tests/test_v7_restore_watch.py`; nối vào máy canh → `tests/test_v7_watchdog.py`; cả ba trong
 `npm run check`. Không chứng minh Task Scheduler, `authorized_keys`, lệnh nhận hay Docker thật: phần đó ở nhật ký cài.
 
+### Giấy bảo hiểm Zalo (bổ sung 9/12/2026) — bước chép `insurance_watch_copy.sh`
+
+Quyết định: [`BAO-HIEM-ZALO-01`](decisions/bao-hiem-zalo-01.md) F3 và
+[`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-9122026-job-giấy-bảo-hiểm-zalo); spec:
+[F3](../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026). Mã đọc (`tools/v7_insurance_watch.py`) lên bằng
+`Deploy hao`; thư mục `/srv/v7/insurance/watch` chưa có thì phép kiểm im. Job chạy dưới `aohanh` và để file trong nhà `aohanh`,
+máy canh chạy dưới `v7app` với `ProtectHome=true`, nên một script trong crontab của `aohanh` chép ba file trạng thái ra chỗ máy
+canh đọc được. Không đổi unit máy canh, không nới quyền nhà `aohanh`, không chạy mã của release dưới `aohanh`.
+
+**Cài (dưới `aohanh`; nhật ký trong `deploys/`).**
+
+1. Backup crontab: `crontab -l > ~/webdebit-insurance/backup-<giờ UTC>-f3/crontab` (thư mục 700).
+2. Script chép tay như các tool khác của job, từ commit đã merge, giữ LF:
+   `git show <commit>:cong-no-web-handoff/tools/insurance_watch_copy.sh > ~/webdebit-insurance/tools/insurance_watch_copy.sh`,
+   rồi `chmod 755`; `sha256sum` phải bằng bản trong commit.
+3. Thư mục cho máy canh: `(umask 027; mkdir /srv/v7/insurance/watch)`, ra `drwxr-s--- aohanh:v7app` như `pdf/`: thư mục cha
+   `aohanh:v7app` có setgid nên thư mục mới tự mang nhóm `v7app` và bit setgid. Không dùng `install -m` hay `chmod`: `aohanh`
+   không ở nhóm `v7app` nên kernel bỏ bit setgid khi `aohanh` đổi quyền thư mục đó, và bản chép sau đó mang nhóm `aohanh`.
+4. Chạy một lần, lúc không có lượt nhập hay ghi phí đang chạy (log chỉ chép khi `job.lock` rảnh):
+   `/bin/sh ~/webdebit-insurance/tools/insurance_watch_copy.sh`. **Đạt khi** `watch/` có `copied`, `status.json`,
+   `import-last.log`, `post-last.log` (640, nhóm `v7app`) và giờ sửa của ba bản chép bằng giờ sửa của file gốc.
+5. Thêm đúng một dòng vào crontab, giữ nguyên các dòng khác (so `crontab -l` trước và sau):
+
+```text
+1-59/5 * * * * /bin/sh /home/aohanh/webdebit-insurance/tools/insurance_watch_copy.sh 2>&1 | /usr/bin/logger -t webdebit-insurance-watch
+```
+
+   Phút 1, 6, 11…: một phút trước mỗi lượt máy canh (`*:02/15`), lệch khỏi phút 0 của hai cron của job.
+6. Kiểm dưới `v7app` trong sandbox của máy canh, không gửi email:
+
+```bash
+sudo systemd-run --wait --pipe --quiet -p User=v7app -p Group=v7app -p SupplementaryGroups=systemd-journal \
+  -p StateDirectory=v7-watchdog -p StateDirectoryMode=0700 -p EnvironmentFile=/etc/webdebit/alert.env \
+  /usr/bin/python3 <current>/cong-no-web-handoff/tools/v7_watchdog.py --dry-run
+```
+
+   Job chạy đúng thì không có dòng "Giấy bảo hiểm Zalo". Thử câu báo: tạo `/srv/v7/insurance/watch-thu` như bước 3, chép các
+   file của `watch/` vào bằng `cp --preserve=timestamps`, lùi giờ sửa của `copied` một giờ (`touch -d '-1 hour'`), thêm
+   `-p Environment=WEBDEBIT_INSURANCE_WATCH_DIR=/srv/v7/insurance/watch-thu` vào lệnh trên: chỉ có một câu "bước chép trạng thái
+   … dừng từ …". Xóa `watch-thu` sau đó.
+
+**Máy canh** (nhóm Zalo, cả ngày đêm): bảng ca và ngưỡng ở [spec F3](../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026).
+Mốc "chưa mở nhóm" ở `/var/lib/v7-watchdog/bao-hiem-zalo.json`; `--dry-run` không ghi.
+
+**Hỏng thì làm gì.**
+
+- Bước chép dừng: `journalctl -t webdebit-insurance-watch`, `crontab -l` của `aohanh` còn dòng không, `systemctl status cron`.
+  Hai cron của job nằm cùng crontab nên có thể cũng đã dừng.
+- Nhóm bảo hiểm chưa mở: câu báo kèm số đếm của trang (khóa `open` trong `status.json`); xử lý theo
+  [nhật ký F2](deploys/2026-12-08-bao-hiem-zalo-f2.md), khởi động lại container có thể kẹt lại như lần đó.
+- Bộ đọc booking không ghé, lỗi hay sót tin: đọc khóa `booking` của `status.json` gốc; sót tin thì so với máy có Zalo như tiêu
+  chí (a) của F2.
+- Bước nhập hay bước ghi phí: đọc `~/webdebit-insurance/import-last.log`, `post-last.log` (dòng `failed <băm> <lớp lỗi>` của
+  bước nhập nêu PDF lỗi). Không có kết quả mới mà crontab còn dòng: xem có lượt treo giữ `job.lock` không
+  (`pgrep -af 'insurance_(import_downloads|post)'`).
+
+**Tắt:** xóa dòng crontab thì 20 phút sau máy canh báo bước chép dừng; gỡ hẳn thì xóa dòng crontab rồi
+`rm -r /srv/v7/insurance/watch` (máy canh im). `bao-hiem-zalo.json` để lại cũng không sao.
+
+Map kiểm: `v7_insurance_watch.check` → `tests/test_v7_insurance_watch.py` (file giả, giờ giả; trên Linux chạy chính script
+chép); nối vào máy canh → `tests/test_v7_watchdog.py`; cả hai trong `npm run check`. Không chứng minh crontab, quyền thật trên
+`hao` hay extension thật: phần đó ở nhật ký cài.
+
 ## Bot Zalo hỏi đáp (ZALO-BOT-01) — unit `v7-zalo-bot` và `v7-zalo-kenh`
 
 Bộ não `v7-zalo-bot` ĐÃ CÀI trên `hao` 4/12/2026 cho ô chat trên web ([nhật ký](deploys/2026-12-04-hoi-dap-web.md)); kênh Zalo `v7-zalo-kenh` và user `v7zalokenh` CHƯA CÀI (chờ nick phụ, P0): làm các dòng của kênh khi tới bước đó.
