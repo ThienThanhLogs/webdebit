@@ -130,6 +130,12 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(codes("Khách A còn nợ 900."), ["unknown_number"])
         self.assertEqual(codes("Có 42 khách, tháng 10 có 7 chuyến."), [])
 
+    def test_counts_of_problems_on_the_machine_page_are_counts(self):
+        # Đo trên hao 8/12/2026: câu máy chủ "có 2 chỗ cần xem" bị chặn thành not_sure.
+        self.assertEqual(codes("Máy chạy ổn, nhưng có 2 chỗ cần xem: 1 lỗi, 3 cảnh báo, 2 vấn đề, 4 tác vụ, 2 dịch vụ, 5 lượt chạy."), [])
+        # Bỏ dấu thì "chỗ" lẫn với "cho": số trơn trước "cho" vẫn bị chặn.
+        self.assertEqual(codes("Khách trả 300 cho tháng 5."), ["unknown_number"])
+
     def test_small_range_before_a_count_word_is_a_count(self):
         self.assertEqual(codes("Phần nợ trễ 3–6 tháng nhiều hơn, trễ 1-2 tháng ít hơn; mỗi khách 2 — 4 chuyến."), [])
         self.assertEqual(codes("Có 3–6 còn nợ."), ["unknown_number", "unknown_number"])
