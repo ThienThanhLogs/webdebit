@@ -12,11 +12,13 @@
     "so-khach-v7-detail.css",
     "so-khach-v7-phone.css",
     "cong-no-thong-bao.css",
-    "hoi-dap.css"
+    "hoi-dap.css",
+    "ban-moi.css"
   ],
   "js": [
     "cong-no-format.js",
     "cong-no-net.js",
+    "ban-moi.js",
     "cong-no-thong-bao.js",
     "cong-no-ghi-cau-bao.js",
     "cong-no-modal.js",

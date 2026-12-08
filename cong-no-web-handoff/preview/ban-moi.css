@@ -1,0 +1,24 @@
+/* Băng "Web vừa có bản mới" (BAN-MOI-01, ban-moi.js). Góc dưới bên trái vùng trang như thông báo nổi của sổ, nhưng nằm
+   dưới thông báo, hộp và ngăn kéo (z-index 40; menu trái 45, thông báo 70–95): tin về việc vừa làm luôn được thấy trước.
+   Trang sổ và vài trang không nạp cong-no-theme.css nên màu khai biến cục bộ, cùng giá trị token (--accent, --accent-ink,
+   --accent-soft, --ink, --ink-2). */
+.ban-moi{--bm-accent:#2a78d6;--bm-accent-ink:#1c5cab;--bm-soft:#eaf2fc;--bm-line:#b9d2f0;--bm-ink:#1a1a19;--bm-ink-2:#52514e;
+  --bm-shadow:#16324f2e;--bm-hover:#16324f14;
+  position:fixed;left:92px;bottom:20px;z-index:40;box-sizing:border-box;display:flex;align-items:center;gap:12px;
+  max-width:min(720px,calc(100vw - 108px));padding:8px 8px 8px 14px;border:1px solid var(--bm-line);border-radius:var(--radius,10px);
+  background:var(--bm-soft);box-shadow:0 12px 32px var(--bm-shadow);color:var(--bm-ink);
+  font:15px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+.ban-moi[hidden]{display:none}
+.ban-moi-icon{flex:none;display:flex;color:var(--bm-accent-ink)}
+.ban-moi-text{flex:1;min-width:0;margin:0}
+.ban-moi-tai{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:var(--radius,10px);background:var(--bm-accent-ink);color:#fff;
+  font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+.ban-moi-tai:hover{background:var(--bm-accent)}
+.ban-moi-dong{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;
+  border-radius:var(--radius,10px);background:transparent;color:var(--bm-ink-2);cursor:pointer}
+.ban-moi-dong:hover{background:var(--bm-hover);color:var(--bm-ink)}
+.ban-moi :is(.ban-moi-tai,.ban-moi-dong):focus-visible{outline:2px solid var(--bm-accent-ink);outline-offset:2px}
+/* Màn hẹp: chữ một hàng, hai nút xuống hàng dưới, sát phải. */
+@media (max-width:760px){.ban-moi{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:none;flex-wrap:wrap}
+  .ban-moi-text{flex-basis:calc(100% - 32px)}.ban-moi-tai{margin-left:auto}}
+@media print{.ban-moi{display:none}}
