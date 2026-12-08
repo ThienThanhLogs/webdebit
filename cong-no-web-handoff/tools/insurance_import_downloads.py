@@ -3,6 +3,10 @@
 Each PDF is read on its own. One that cannot be read (OCR timeout, broken file) waits 1 h, 2 h, 4 h ... at most a
 day before the next try and never holds back the others. A PDF that is not a certificate is remembered, so OCR runs
 once per PDF for each version of the reading code instead of every five minutes.
+
+Bookings come from the booking group's messages, as on the Windows job: the browser extension keeps the
+container-booking pairs in bookings.json, and bookings-seed.json holds the pairs of the messages before it ran. A
+certificate already in the snapshot whose container has a booking its rows lack is read again once to take it.
 """
 import hashlib
 import io
@@ -14,6 +18,7 @@ import sys
 import tarfile
 import tempfile
 import time
+from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -23,11 +28,35 @@ from insurance_receive import load_insurance_snapshot, receive
 from zalo_agent.processors.insurance import build_rows, encode, rows_hash
 
 STATE = "webdebit-insurance/import-state.json"
+BOOKINGS = ("webdebit-zalo-browser/Downloads/webdebit-insurance/bookings.json", "webdebit-insurance/bookings-seed.json")
+CONTAINER = re.compile(r"[A-Z]{4}\d{7}")
+BOOKING = re.compile(r"[A-Z0-9]{6,}")
 RETRY_SECONDS = 3600
 RETRY_LIMIT_SECONDS = 86400
 
 
-def extract(pdf, digest):
+def load_chat(paths):
+    """container -> {"bookings": set}, the part of the Windows job's chat index that linking uses."""
+    chat = defaultdict(lambda: {"bookings": set()})
+    for path in paths:
+        try:
+            pairs = json.loads(path.read_text(encoding="utf-8"))["pairs"]
+        except FileNotFoundError:
+            continue
+        for container, bookings in pairs.items():
+            if CONTAINER.fullmatch(container):
+                chat[container]["bookings"].update(b for b in bookings if isinstance(b, str) and BOOKING.fullmatch(b))
+    return dict(chat)
+
+
+def missing_bookings(rows, chat):
+    """Bookings the chat index has for these certificate rows' containers that the rows do not carry yet."""
+    return sorted({booking for row in rows if row.get("container")
+                   for booking in chat.get(row["container"], {}).get("bookings", ())
+                   if booking not in (row.get("bookings") or [])})
+
+
+def extract(pdf, digest, chat):
     runtime = Path.home() / "webdebit-insurance/text-runtime/usr"
     env = {**os.environ, "LD_LIBRARY_PATH": str(runtime / "lib/x86_64-linux-gnu"),
            "TESSDATA_PREFIX": str(runtime / "share/tesseract-ocr/5/tessdata"), "OMP_THREAD_LIMIT": "1"}
@@ -47,13 +76,13 @@ def extract(pdf, digest):
         return []
     cert = parser.parse_certificate(text, parser.CONT_TOKEN.findall(pdf.name.upper()))
     document = {"file": str(pdf), "meta": {}, "kind": "certificate", "cert": cert, "sha256": digest}
-    rows = parser.link([document], {})
-    # A bill of lading alone does not identify a booking. Require a printed
-    # booking label; the posting worker independently checks the ledger match.
-    bookings = sorted(set(re.findall(
-        r"(?im)\b(?:Booking|BKG)\s*(?:No\.?|number|#)\s*[:|]\s*([A-Z0-9][A-Z0-9-]{5,30})\b", text)))
+    rows = parser.link([document], chat)
+    # A bill of lading alone does not identify a booking. A printed booking
+    # label counts as well; the posting worker independently checks the ledger match.
+    printed = {b.upper() for b in re.findall(
+        r"(?im)\b(?:Booking|BKG)\s*(?:No\.?|number|#)\s*[:|]\s*([A-Z0-9][A-Z0-9-]{5,30})\b", text)}
     for row in rows:
-        row["chat_bookings"] = [b.upper() for b in bookings]
+        row["chat_bookings"] = sorted(set(row["chat_bookings"]) | printed)
     return build_rows({"schema_version": 1, "rows": rows})
 
 
@@ -68,20 +97,22 @@ def reader_version():
 
 
 def load_state(path, version):
-    """Verdicts of earlier runs (not a certificate, failed); all forgotten when the reading code changed."""
+    """Verdicts of earlier runs (not a certificate, failed, bookings already read again for); all forgotten when the
+    reading code changed."""
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, ValueError):
         state = {}
     if not isinstance(state, dict) or state.get("reader") != version:
         state = {}
-    return {"reader": version, "other": set(state.get("other", [])), "failed": dict(state.get("failed", {}))}
+    return {"reader": version, "other": set(state.get("other", [])), "failed": dict(state.get("failed", {})),
+            "relinked": dict(state.get("relinked", {}))}
 
 
 def save_state(path, state):
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps({"reader": state["reader"], "other": sorted(state["other"]), "failed": state["failed"]}),
-                   encoding="utf-8")
+    tmp.write_text(json.dumps({"reader": state["reader"], "other": sorted(state["other"]), "failed": state["failed"],
+                               "relinked": state["relinked"]}), encoding="utf-8")
     tmp.chmod(0o600)
     tmp.replace(path)
 
@@ -109,8 +140,11 @@ def run(now=time.time):
     inbox = Path.home() / "webdebit-zalo-browser/Downloads/webdebit-insurance/pdf"
     state_path = Path.home() / STATE
     state = load_state(state_path, reader_version())
-    existing = {r["sha256"] for r in load_insurance_snapshot(root / "insurance-web.json")["rows"]}
-    counts = {"downloads": 0, "known": 0, "added": 0, "other": 0, "failed": 0, "waiting": 0}
+    chat = load_chat([Path.home() / name for name in BOOKINGS])
+    known = defaultdict(list)
+    for row in load_insurance_snapshot(root / "insurance-web.json")["rows"]:
+        known[row["sha256"]].append(row)
+    counts = {"downloads": 0, "known": 0, "added": 0, "relinked": 0, "other": 0, "failed": 0, "waiting": 0}
     for pdf in sorted(inbox.glob("*.pdf")):
         if pdf.is_symlink() or not 0 < pdf.stat().st_size <= 25 * 1024 * 1024:
             continue
@@ -120,7 +154,9 @@ def run(now=time.time):
         counts["downloads"] += 1
         digest = hashlib.sha256(data).hexdigest()
         failure = state["failed"].get(digest)
-        if digest in existing:
+        # Already in the snapshot: read again only for bookings its rows lack, once for each set of them.
+        missing = missing_bookings(known[digest], chat) if digest in known else []
+        if digest in known and (not missing or state["relinked"].get(digest) == missing):
             counts["known"] += 1
             continue
         if digest in state["other"]:
@@ -130,7 +166,7 @@ def run(now=time.time):
             counts["waiting"] += 1
             continue
         try:
-            rows = extract(pdf, digest)
+            rows = extract(pdf, digest, chat)
             if rows:
                 add(root, digest, data, rows)
         except Exception as error:  # noqa: BLE001 - one unreadable PDF must not hold back the others
@@ -140,8 +176,11 @@ def run(now=time.time):
             print(f"failed {digest[:12]} {type(error).__name__}", file=sys.stderr)
         else:
             state["failed"].pop(digest, None)
-            if rows:
-                existing.add(digest)
+            if digest in known:
+                state["relinked"][digest] = missing
+                counts["relinked"] += 1
+            elif rows:
+                known[digest] = rows
                 counts["added"] += len(rows)
             else:
                 state["other"].add(digest)
