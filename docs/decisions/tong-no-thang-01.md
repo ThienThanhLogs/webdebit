@@ -27,3 +27,5 @@ Claude chọn cách làm (ĐỀ XUẤT, trong phạm vi trên):
 Chỉ đọc: không ghi, không đổi số dư, không đổi luật tiền hay phân bổ. Migration
 `2026-12-08-v7-tong-no-cuoi-thang.sql` chỉ thêm một hàm, không tăng `schema_level`. Spec và kiểm chấp nhận ở
 [spec tra cứu của bot](../../specs/bot-tra-cuu-du-viec.md#tổng-nợ-cuối-tháng-cả-công-ty-tong-no-thang-01).
+
+**ĐÃ TRIỂN KHAI trên `hao` 8/12/2026** (release `7d4cb37e`, nhật ký [`deploys/2026-12-08-tong-no-thang.md`](../deploys/2026-12-08-tong-no-thang.md)): migration áp không dừng API, dấu vân tiền trước/sau trùng, checker OK, bot vẽ được biểu đồ nợ cuối tháng. CÒN MỞ: người dùng chưa tự hỏi trên web.
