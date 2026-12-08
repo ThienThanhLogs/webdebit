@@ -3773,8 +3773,8 @@ cần xem (checker đỏ, tổng khách lệch); `status` trả 1 khi có file c
    - `M apply <file> --db webdebit_v7 --by claude --sha256 <sha256> --dry-run`: in kế hoạch, không ghi.
    - `M apply <file> --db webdebit_v7 --by claude --sha256 <sha256> --backup-dir /srv/v7/backup-<đợt>/truoc-<tên>`. Đạt: mã 0,
      in `SAO LƯU đọc lại được`, `ĐÃ ÁP`, `TỔNG KHÁCH trước/sau: trùng` (migration không đổi tiền) và `CHECKER đạt` (checker đóng khi lỗi,
-     gồm so catalog với bảng băm). Mã 2: đọc lý do, không né (thêm `--sai-thu-tu` chỉ khi đã hiểu vì sao thứ tự khác). Mã 3: dừng, xử lý
-     theo mục 7; bản sao lưu ngay trước nằm trong `--backup-dir`.
+     gồm so catalog với bảng băm). Mã 2: đọc lý do, không né (thêm `--sai-thu-tu` chỉ khi đã hiểu vì sao thứ tự khác). Mã 3: dừng, đọc
+     lý do; cần lùi thì theo bước 6; bản sao lưu ngay trước nằm trong `--backup-dir`.
 5. Nhiều file một đợt: áp lần lượt theo tên (lệnh từ chối vượt file chưa áp đứng trước). Xong thì release tay bằng
    `scripts/deploy/release-paths.txt` của commit merge như các đợt trước.
 6. Lùi: `M rollback <file> --db webdebit_v7 --backup-dir /srv/v7/backup-<đợt>/truoc-lui-<tên>` chạy `<tên>.rollback.sql` và xóa
