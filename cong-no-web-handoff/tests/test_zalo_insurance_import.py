@@ -1,13 +1,15 @@
 """Browser downloads -> insurance snapshot on hao (tools/insurance_import_downloads.py), with fake PDFs only.
 
 The OCR runtime and the certificate parser live on hao, so `pymupdf` and `insurance_link` are stand-ins and
-`extract` is replaced per test. Named after test_pg_* on purpose (tools/ goes first on sys.path).
+`extract` is replaced per test. Named after test_pg_* on purpose (tools/ goes first on sys.path). Containers and
+bookings are made up (MAUU is the repository's sample owner code).
 """
 import contextlib
 import hashlib
 import importlib
 import io
 import json
+import re
 import sys
 import tempfile
 import types
@@ -39,22 +41,29 @@ class ImportDownloadsTests(unittest.TestCase):
         (self.home / "webdebit-insurance").mkdir()
         self.inbox = self.home / "webdebit-zalo-browser/Downloads/webdebit-insurance/pdf"
         self.inbox.mkdir(parents=True)
-        self.read, self.received, self.known = [], [], []
+        self.read, self.received, self.snapshot, self.chats = [], [], [], []
         self.enterContext(mock.patch.object(Path, "home", lambda: self.home))
         self.enterContext(mock.patch.object(imp, "extract", self.extract))
         self.enterContext(mock.patch.object(imp, "receive", lambda _root, stream: self.received.append(stream)))
         self.enterContext(mock.patch.object(imp, "load_insurance_snapshot",
-                                            lambda _path: {"rows": [{"sha256": s} for s in self.known]}))
+                                            lambda _path: {"rows": list(self.snapshot)}))
         for name in ("0-broken.pdf", "1-other.pdf", "2-certificate.pdf"):
             (self.inbox / name).write_bytes(b"%PDF-" + name.encode())
 
-    def extract(self, pdf, digest):
+    def extract(self, pdf, digest, chat):
         self.read.append(pdf.name)
+        self.chats.append(chat)
         if pdf.read_bytes() == b"%PDF-0-broken.pdf":
             raise TimeoutError("tesseract timed out")
         if pdf.name.startswith("1-"):
             return []
-        return [{"sha256": digest, "cert_no": "FAKE-1", "container": "FAKU0000001", "bookings": []}]
+        return [{"sha256": digest, "cert_no": "FAKE-1", "container": "MAUU1000101",
+                 "bookings": sorted(chat.get("MAUU1000101", {}).get("bookings", ()))}]
+
+    def write_pairs(self, name, pairs):
+        path = self.home / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"pairs": pairs, "texts": 1}), encoding="utf-8")
 
     def run_job(self, now):
         out, err = io.StringIO(), io.StringIO()
@@ -65,14 +74,15 @@ class ImportDownloadsTests(unittest.TestCase):
     def test_unreadable_pdf_does_not_hold_back_the_others(self):
         code, counts, err = self.run_job(1000)
         self.assertEqual(code, 1)
-        self.assertEqual(counts, {"downloads": 3, "known": 0, "added": 1, "other": 1, "failed": 1, "waiting": 0})
+        self.assertEqual(counts, {"downloads": 3, "known": 0, "added": 1, "relinked": 0, "other": 1, "failed": 1,
+                                  "waiting": 0})
         self.assertEqual(len(self.received), 1)
         self.assertIn("TimeoutError", err)
         self.assertNotIn("broken", err)                         # no file names in the log
 
     def test_verdicts_are_remembered_and_failures_wait(self):
         self.run_job(1000)
-        self.known.append(hashlib.sha256(b"%PDF-2-certificate.pdf").hexdigest())   # now in the snapshot
+        self.snapshot.append({"sha256": hashlib.sha256(b"%PDF-2-certificate.pdf").hexdigest()})   # now in the snapshot
         self.read.clear()
         code, counts, _ = self.run_job(1000 + HOUR - 1)       # within the first wait: nothing is read again
         self.assertEqual(self.read, [])
@@ -93,9 +103,66 @@ class ImportDownloadsTests(unittest.TestCase):
             self.run_job(1000)
         self.assertEqual(sorted(self.read), ["0-broken.pdf", "1-other.pdf", "2-certificate.pdf"])
 
+    def test_chat_index_joins_the_reader_and_the_seed(self):
+        self.write_pairs(imp.BOOKINGS[0], {"MAUU1000101": ["BK100001"], "mauu1000102": ["BK100002"]})
+        self.write_pairs(imp.BOOKINGS[1], {"MAUU1000101": ["BK100003", "bk1", 7], "MAUU1000103": ["BK100004"]})
+        self.assertEqual(imp.load_chat([self.home / name for name in imp.BOOKINGS]),
+                         {"MAUU1000101": {"bookings": {"BK100001", "BK100003"}},
+                          "MAUU1000103": {"bookings": {"BK100004"}}})
+        self.assertEqual(imp.load_chat([self.home / "none.json"]), {})          # the reader has not run yet
+
+    def test_new_certificate_is_linked_with_the_chat_bookings(self):
+        self.write_pairs(imp.BOOKINGS[1], {"MAUU1000101": ["BK100001"]})
+        self.run_job(1000)
+        self.assertEqual(self.chats[-1], {"MAUU1000101": {"bookings": {"BK100001"}}})
+
+    def test_known_certificate_is_read_again_once_for_each_new_set_of_bookings(self):
+        for name in ("0-broken.pdf", "1-other.pdf"):
+            (self.inbox / name).unlink()
+        # In the snapshot already, pushed by the Windows job (or read before the booking came) without a booking.
+        self.snapshot.append({"sha256": hashlib.sha256(b"%PDF-2-certificate.pdf").hexdigest(),
+                              "container": "MAUU1000101", "bookings": []})
+        _, counts, _ = self.run_job(1000)
+        self.assertEqual((self.read, counts["known"]), ([], 1))                 # no booking anywhere: nothing to do
+        self.write_pairs(imp.BOOKINGS[0], {"MAUU1000101": ["BK100001"]})
+        code, counts, _ = self.run_job(1000)
+        self.assertEqual((code, self.read, counts["relinked"], counts["added"], len(self.received)),
+                         (0, ["2-certificate.pdf"], 1, 0, 1))
+        # The Windows job sends the certificate again without the booking: the same set is not read a second time.
+        _, counts, _ = self.run_job(1000)
+        self.assertEqual((self.read, counts["known"]), (["2-certificate.pdf"], 1))
+        self.write_pairs(imp.BOOKINGS[1], {"MAUU1000101": ["BK100002"]})      # another booking: read once more
+        _, counts, _ = self.run_job(1000)
+        self.assertEqual((len(self.read), counts["relinked"]), (2, 1))
+        self.snapshot[0]["bookings"] = ["BK100001", "BK100002"]                # rows carry them all: nothing to do
+        _, counts, _ = self.run_job(1000)
+        self.assertEqual((len(self.read), counts["known"]), (2, 1))
+
     def test_wait_doubles_up_to_a_day(self):
         waits = [next(t for t in range(0, 200000, 60) if imp.due({"at": 0, "count": n}, t)) for n in (1, 2, 3, 9)]
         self.assertEqual(waits, [HOUR, 2 * HOUR, 4 * HOUR, 24 * HOUR])
+
+
+class ExtractTests(unittest.TestCase):
+    def test_rows_take_the_chat_bookings_and_the_printed_label(self):
+        page = types.SimpleNamespace(get_text=lambda: "Giấy chứng nhận bảo hiểm hàng hóa (giả) " * 3 + "\nBooking No: bk200002\n")
+        document = mock.MagicMock()
+        document.__enter__.return_value = [page]
+        linked = []
+
+        def link(documents, chat):
+            linked.append(chat)
+            return [{"sha256": documents[0]["sha256"], "cert_no": "FAKE-1", "container": "MAUU1000101",
+                     "chat_bookings": sorted(chat.get("MAUU1000101", {}).get("bookings", ()))}]
+
+        parser = types.SimpleNamespace(classify=lambda _text: "certificate", parse_certificate=lambda _text, _cont: {},
+                                       CONT_TOKEN=re.compile(r"[A-Z]{4}\d{7}"), link=link)
+        chat = {"MAUU1000101": {"bookings": {"BK100001"}}}
+        with mock.patch.object(imp, "pymupdf", types.SimpleNamespace(open=lambda _path: document)), \
+                mock.patch.object(imp, "parser", parser):
+            rows = imp.extract(Path("MAUU1000101.pdf"), "a" * 64, chat)
+        self.assertIs(linked[0], chat)
+        self.assertEqual([(row["container"], row["bookings"]) for row in rows], [("MAUU1000101", ["BK100001", "BK200002"])])
 
 
 if __name__ == "__main__":
