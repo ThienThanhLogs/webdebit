@@ -186,7 +186,7 @@ Người dùng chọn cả ba đề xuất của Claude sau khi xem P0 (chat 19/
 | Cài đường đẩy trên `hao` (cổng B) | [nhật ký](../docs/deploys/2026-11-19-bao-hiem-zalo.md) | 19/11/2026 | ĐÃ TRIỂN KHAI, đã kiểm (hash, không tên/MST, PDF mở được, 16 giấy chia đủ) |
 | Người dùng đi hết luồng (cổng D) | — | — | Chờ PR-2 |
 | Q4: `hao` tự ghi phí, sửa sau review | ThienThanhLogs/webdebit#900 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-hao.md)); chưa tắt task Windows |
-| F2: `hao` đọc nhóm booking | — | 8/12/2026 | Đang làm |
+| F2: `hao` đọc nhóm booking | ThienThanhLogs/webdebit#914 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-f2.md)), lần ghé đầu khớp bản Windows; chưa tắt task Windows (chờ (a) (b) (c) ở mục F2) |
 
 ## Q4: hao tự ghi phí Bảo hiểm (chốt 8/12/2026)
 
@@ -206,7 +206,7 @@ Người dùng chốt ngày 8/12/2026 ([quyết định](../docs/decisions/bao-h
 
 **Phép thử:** `tests/test_zalo_insurance_post.py`, `tests/test_zalo_insurance_import.py`, `tests/test_zalo_insurance_receive.py`, `tests/test_zalo_insurance_browser.py`, dữ liệu giả.
 
-**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi (đang làm ở [mục F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026)); chưa có cảnh báo khi bộ tải, bước nhập hay bước ghi đứng; extension, native host và cấu hình nằm trong lớp ghi của container, dựng lại container là mất.
+**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi ([F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026) đã triển khai 8/12/2026, đang chạy song song với Windows tới khi đủ (a) (b) (c)); chưa có cảnh báo khi bộ tải, bước nhập hay bước ghi đứng; extension, native host và cấu hình nằm trong lớp ghi của container, dựng lại container là mất.
 
 ## F2: hao đọc booking từ nhóm Zalo (giao 8/12/2026)
 
