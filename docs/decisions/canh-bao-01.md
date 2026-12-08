@@ -127,3 +127,19 @@ Máy canh đọc hai file trạng thái do timer `webdebit-wal-status` (dưới 
 kho. Báo khi lưu WAL tắt, đẩy lỗi quá 30 phút, chậm từ 8 đoạn, kho lỗi hay chưa có bản nền, bản nền mới nhất của một kho quá
 26 giờ hay lỗi checksum, file trạng thái cũ quá 1 giờ; thư mục chưa có thì im. Nội dung báo chỉ có giờ, tên đoạn WAL, số kho,
 dòng đầu thông báo của pgBackRest (cắt 120 ký tự). Không thêm check, không đổi kênh.
+
+## Bổ sung 9/12/2026: job giấy bảo hiểm Zalo
+
+Phiên rà việc tắt task Windows giao ngày 9/12/2026: F3 của [`BAO-HIEM-ZALO-01`](bao-hiem-zalo-01.md), vì ngày 8/12/2026 bộ tải
+trên `hao` đứng 36 phút mà không gì báo. Claude đặt chi tiết. Không thêm check, không đổi kênh, DB hay tiền.
+
+- Nhóm **Zalo** thêm mục "giấy bảo hiểm Zalo": bộ tải và bộ đọc booking (extension trong container `webdebit-zalo-web`), bước
+  nhập (cron 5 phút), bước ghi phí (cron 15 phút). Canh cả ngày đêm vì job chạy trên `hao`; máy Zalo ở PC vẫn chỉ 7–20 giờ.
+- File của job nằm trong nhà `aohanh`, còn máy canh chạy dưới `v7app` với `ProtectHome=true`. Không nới quyền nhà `aohanh` hay
+  sandbox của unit: script `insurance_watch_copy.sh` trong crontab của `aohanh` chép ba file trạng thái sang
+  `/srv/v7/insurance/watch/` (nhóm `v7app`), máy canh chỉ đọc bản chép. Bước chép dừng thì chỉ báo câu đó.
+- Nội dung báo chỉ có giờ, số đếm và trạng thái; chữ lỗi của trình duyệt không vào câu báo (có thể mang tên nhóm).
+- Giới hạn: chung check với máy Zalo và bot, nên khi nhóm Zalo đang đỏ vì máy Zalo thì lỗi mới của job không có email mới.
+
+Chi tiết ở [spec F3](../../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026), cách cài ở
+[runbook](../v7-deploy-runbook.md#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh).
