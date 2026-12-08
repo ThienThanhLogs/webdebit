@@ -18,6 +18,7 @@ import argparse
 import importlib.util
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -196,14 +197,18 @@ def main() -> int:
         return 1 if os.environ.get("WEBDEBIT_REQUIRE_DOC_POOL") == "1" else 0
     started = time.monotonic()
     try:
-        # Thư mục socket nằm trong một thư mục tạm của máy test: container đổi chủ thư mục socket sang uid của postgres, và
-        # PostgreSQL bị dừng cứng thì để lại file socket; dọn không hết thì bỏ qua (máy CI dùng một lần).
-        with tempfile.TemporaryDirectory(prefix="v7-doc-pool-", ignore_cleanup_errors=True) as parent:
+        # Thư mục socket nằm trong một thư mục tạm của máy test. Entrypoint của image đổi chủ thư mục socket sang uid của
+        # postgres, nên máy test không xóa hay chmod được nó (TemporaryDirectory vẫn ném EPERM dù ignore_cleanup_errors, CI
+        # 9/12/2026); dọn bằng rmtree bỏ qua lỗi, phần còn lại là file rỗng trên máy CI dùng một lần.
+        parent = tempfile.mkdtemp(prefix="v7-doc-pool-")
+        try:
             socket_dir = Path(parent) / "socket"
             socket_dir.mkdir()
             os.chmod(socket_dir, 0o777)   # postgres trong container (uid khác) tạo socket ở đây
             with disposable_database(report, socket_dir=socket_dir) as pg:
                 scenario(pg, str(socket_dir), cases)
+        finally:
+            shutil.rmtree(parent, ignore_errors=True)
         report["result"] = "pass"
     except (HarnessError, OSError, ValueError, KeyError, AssertionError, ApiError) as exc:
         report["error"] = f"{type(exc).__name__}: {str(exc)[-3000:]}"

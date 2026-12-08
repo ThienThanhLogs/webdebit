@@ -4,6 +4,7 @@ Harness với PostgreSQL thật ở `tools/test_pg_v7_backend_doc_pool.py` (Linu
 """
 import contextlib
 import io
+import os
 import subprocess
 import sys
 import threading
@@ -382,6 +383,10 @@ class DirectPoolTests(unittest.TestCase):
         command = patch.object(v7_psql.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "t|t", ""))
         command.start()
         self.addCleanup(command.stop)
+        # Máy Windows của GitHub đặt sẵn PGPASSWORD/PGUSER cho PostgreSQL cài kèm; PsqlDirect từ chối PGPASSWORD (như test_v7_direct).
+        env = patch.dict(os.environ, {}, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
 
     def test_direct_gets_a_lazy_pool_only_when_the_process_asks(self):
         with patch.object(v7_psql, "POOL_SIZE", 0):
