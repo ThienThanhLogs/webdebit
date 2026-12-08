@@ -485,11 +485,15 @@ def so_khach_thang(ctx: Context, args: dict) -> dict:
         return [row for row in data.get(key, []) if isinstance(row, dict) and _in_month(row, month)]
 
     summary = next((row for row in data.get("months", []) if isinstance(row, dict) and str(row.get("month", "")).startswith(month)), None)
-    # Ổ khóa tháng của sổ này (V7-SO, khóa tháng 24/10/2026): true khóa, false mở; null khi sổ chưa có trạng thái tháng đó.
+    # Ổ khóa tháng của sổ này (V7-SO, khóa tháng 24/10/2026), như trang Sổ khách đọc (so-khach-v7-entry-ui.js): tháng có dòng
+    # trạng thái thì theo dòng đó; không có dòng thì chỉ tháng hiện tại (`today_month`, giờ VN) mở. Thiếu `today_month` thì null.
     locks = {str(row.get("month", ""))[:7]: row.get("locked") for row in data.get("month_locks") or [] if isinstance(row, dict)}
+    today = str(data.get("today_month") or "")[:7]
     locked = locks.get(month)
+    if not isinstance(locked, bool):
+        locked = month != today if MONTH.fullmatch(today) else None
     return {**_book(ctx, customer, "Sổ khách", f"/so-khach-v7-live.html?customer={customer}&month={month}", data), "thang": month,
-            "thang_khoa": locked if isinstance(locked, bool) else None,
+            "thang_khoa": locked,
             "tong_no_vnd": data.get("total_outstanding_vnd"), "thang_nay": compact(summary, "so_khach_thang"),
             "chuyen": compact(pick("trips"), "so_khach_thang"), "phieu_thu": compact(pick("receipts"), "so_khach_thang"),
             "dieu_chinh": compact(pick("adjustments"), "so_khach_thang")}
@@ -1085,8 +1089,8 @@ TOOLS: tuple[Tool, ...] = (
          "`thang` thì chi tiết tháng đó (phát sinh, đã thu, chuyến kèm số cont, nơi đi/đến, phiếu).",
          {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id",), no_theo_thang),
     Tool("so_khach_thang", "Chuyến (số cont, booking, nơi đi/đến, shipper, hãng tàu, giá), phiếu thu, điều chỉnh của một khách trong "
-         "một tháng (trang Sổ khách); `thang_khoa` true/false: tháng đó của sổ đang khóa hay mở (khóa theo từng sổ; null: sổ chưa "
-         "có trạng thái tháng đó).", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
+         "một tháng (trang Sổ khách); `thang_khoa` true/false: tháng đó của sổ đang khóa hay mở (khóa theo từng sổ; tháng chưa "
+         "mở/khóa tay lần nào thì chỉ tháng hiện tại mở).", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
     Tool("lich_su_so", "Ai sửa gì trong sổ một khách: tên người làm (Máy là máy tự ghi), loại thao tác, giá trị trước → sau, lúc nào; "
          "mặc định 7 ngày gần nhất, tối đa 50 thao tác. Không có chữ ghi chú hay lý do gõ tay.",
          {**ID_PARAM, "tu_ngay": DAY_PARAM, "den_ngay": DAY_PARAM}, ("khach_id",), lich_su_so),
