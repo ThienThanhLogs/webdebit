@@ -140,8 +140,8 @@ jobs:
         run: |
           if [[ $DIFF_OUTCOME == failure ]]; then kq="DỪNG ở kiểm diff (gate SQL/migration hoặc thiếu mốc): triển khai tay theo runbook"
           elif [[ $SKIP == 1 ]]; then kq="BỎ QUA: không đổi mã app, đã chạy đúng SHA hoặc SHA cũ hơn bản đang chạy"
-          elif [[ $DEPLOY_OUTCOME == success ]]; then kq="ĐÃ TRIỂN KHAI lên hao, kiểm sống đạt"
-          else kq="LỖI khi triển khai ($DEPLOY_OUTCOME); script trên hao tự quay lại bản trước nếu kiểm sống lỗi"; fi
+          elif [[ $DEPLOY_OUTCOME == success ]]; then kq="ĐÃ TRIỂN KHAI lên hao, kiểm sống và đọc thử sổ đạt"
+          else kq="LỖI khi triển khai ($DEPLOY_OUTCOME); script trên hao tự quay lại bản trước nếu kiểm sống hoặc đọc thử lỗi (mã ở log bước đẩy gói)"; fi
           {
             echo "## Deploy hao"
             echo
