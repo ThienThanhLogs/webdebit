@@ -79,8 +79,8 @@ def booking_status(value):
 
 def open_status(value):
     """Where the page stands for the insurance group (conversation.js state()): rows listed, rows selected, selected
-    rows that are the group's, its bound row present, its name in the search box."""
-    return known_keys(value, ("rows", "selected", "mine"), ("bound", "typed"))
+    rows that are the group's, rows titled with its name, its bound row present, a search box, its name in the box."""
+    return known_keys(value, ("rows", "selected", "mine", "titled"), ("bound", "box", "typed"))
 
 
 def handle(msg, downloads=Path("/config/Downloads")):

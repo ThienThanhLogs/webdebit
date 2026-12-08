@@ -44,7 +44,7 @@ const bookingMessages = () => [
 const insuranceMessages = () => [{ id: id(9001), text: 'Giấy hôm nay' }, { id: id(9002), pdf: 'giay-thu-1.pdf' }];
 
 // Chạy trong trang, trước content script. Đặt window.fake để test đọc và đổi.
-function fakeZalo({ groups, open, linger, rows, loseFirstSearch }) {
+function fakeZalo({ groups, open, linger, rows, decoy, loseFirstSearch }) {
   const fake = window.fake = { groups, open, linger, stale: '', searches: [], sent: [], store: {}, storeOk: true,
     prepared: [], clicks: 0, lastQuery: '', lost: !loseFirstSearch };
   const list = document.getElementById('list');
@@ -124,6 +124,8 @@ function fakeZalo({ groups, open, linger, rows, loseFirstSearch }) {
     } },
   } });
   listRows(rows ?? [open]);   // như trên hao: danh sách trái đang ở chế độ tìm, chỉ có dòng nhóm bảo hiểm
+  // decoy: một dòng mang tên nhóm bảo hiểm nhưng id khác (hội thoại trùng tên); bấm vào không mở gì.
+  if (decoy) list.insertAdjacentHTML('beforeend', `<div class="conv-item" id="${decoy.element}"><div class="conv-item-title__name">${esc(decoy.title)}</div></div>`);
   fake.render();
 }
 
@@ -147,7 +149,8 @@ function pageHtml({ config, linger, restart }) {
   <div id="left"><input id="contact-search-input" placeholder="Tìm kiếm"><div id="list"></div></div>
   <div id="messageView" class="message-view__scroll"><div class="transform-gpu" id="box"></div></div>
   <script>(${fakeZalo})(${JSON.stringify(restart
-    ? { groups, open: null, linger, rows: [BOOKING], loseFirstSearch: true }   // chưa mở nhóm nào, nhóm bảo hiểm không nằm trong danh sách
+    // Zalo Web mở lại nhóm khác; danh sách không có dòng nhóm bảo hiểm, chỉ có một dòng trùng tên mà khác id.
+    ? { groups, open: BOOKING, linger, rows: [BOOKING], decoy: { title: INSURANCE, element: 'group-item-g1000000000000000009' }, loseFirstSearch: true }
     : { groups, open: INSURANCE, linger })});</script>
   ${scripts.map(code => `<script>${code}</script>`).join('\n')}
   </body></html>`;
@@ -230,7 +233,7 @@ test('Ghé nhóm booking: đọc mọi tin chưa đọc, gửi đúng chữ tin 
   }
 });
 
-test('Sau khởi động lại: tên gõ lúc Zalo Web chưa tải xong không ra dòng nào thì xóa ô, gõ lại và mở nhóm bảo hiểm', async () => {
+test('Sau khởi động lại: bỏ dòng trùng tên khác id, gõ tên tìm; lần tìm lúc Zalo Web chưa tải xong không ra dòng thì xóa ô, gõ lại và mở nhóm bảo hiểm', async () => {
   const browser = await launchShared();
   try {
     const { page, errors } = await openZalo(browser, { config: BOUND, restart: true });
@@ -239,9 +242,10 @@ test('Sau khởi động lại: tên gõ lúc Zalo Web chưa tải xong không r
       reports: window.fake.sent.filter(m => m.type === 'status').map(m => [m.value.heading, m.value.open]) }));
     assert.deepEqual(state.searches, [INSURANCE, '', INSURANCE]);
     assert.equal(state.open, INSURANCE);
-    // status cho thấy lúc kẹt (ô giữ tên mà không có dòng nào), rồi lúc nhóm bảo hiểm đã mở
-    assert.deepEqual(state.reports[1], [false, { rows: 0, selected: 0, mine: 0, bound: false, typed: true }]);
-    assert.deepEqual(state.reports.at(-1), [true, { rows: 1, selected: 1, mine: 1, bound: true, typed: true }]);
+    // status cho thấy từng chặng: nhóm khác đang mở và dòng trùng tên, ô giữ tên mà không ra dòng, nhóm bảo hiểm đã mở
+    const open = (rows, selected, mine, titled, bound) => ({ rows, selected, mine, titled, bound, box: true, typed: true });
+    assert.deepEqual(state.reports.slice(0, 2), [[false, open(2, 1, 0, 1, false)], [false, open(0, 0, 0, 0, false)]]);
+    assert.deepEqual(state.reports.at(-1), [true, open(1, 1, 1, 1, true)]);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

@@ -82,9 +82,9 @@ class HandleTests(unittest.TestCase):
         return json.loads((self.inbox / "status.json").read_text(encoding="utf-8"))
 
     def test_status_keeps_only_the_counts_of_where_the_page_stands(self):
-        page = {"rows": 0, "selected": 0, "mine": True, "bound": False, "typed": 1, "name": "Nhóm giấy (thử)",
-                "id": "group-item-g1000000000000000001"}
-        self.assertEqual(self.status(None, page)["open"], {"rows": 0, "selected": 0, "bound": False})
+        page = {"rows": 0, "selected": 0, "mine": True, "titled": 2, "bound": False, "box": "yes", "typed": 1,
+                "name": "Nhóm giấy (thử)", "id": "group-item-g1000000000000000001"}
+        self.assertEqual(self.status(None, page)["open"], {"rows": 0, "selected": 0, "titled": 2, "bound": False})
         self.assertIsNone(self.status(None)["open"])                               # worker 1.3.0 sends none
 
     def test_status_keeps_only_the_counts_of_the_last_visit(self):

@@ -7,22 +7,14 @@ globalThis.insuranceConversation = (() => {
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const rowTitle = row => norm(row?.querySelector('.conv-item-title__name')?.textContent);
 
-  // The conversation's row: the bound element when deployment set one, else a listed row or search result titled so.
+  // The conversation's row, known the way isOpen() knows it: the bound element when deployment set one (search
+  // results carry the same id), else a listed row or search result titled so. A row picked any other way (a row
+  // titled alike under another id, a text node elsewhere) can be clicked forever without ever counting as open,
+  // and the name is then never typed into the search box.
   function findRow(name, elementId) {
-    const bound = elementId && document.getElementById(elementId);
-    if (bound) return bound;
+    if (elementId) return document.getElementById(elementId);
     const wanted = norm(name);
-    const listed = [...document.querySelectorAll('.conv-item')].find(n => visible(n) && rowTitle(n) === wanted);
-    if (listed) return listed;
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) {
-      const node = walker.currentNode.parentElement;
-      if (norm(walker.currentNode.data) === wanted && visible(node)) {
-        const row = node.closest('[class*="conv-item"],[class*="search-result"],[class*="contact-item"]');
-        if (row) return row;
-      }
-    }
-    return null;
+    return [...document.querySelectorAll('.conv-item')].find(n => visible(n) && rowTitle(n) === wanted) || null;
   }
 
   function searchButton() {
@@ -38,15 +30,19 @@ globalThis.insuranceConversation = (() => {
   const searchBox = () => document.querySelector('#contact-search-input,input[placeholder="Tìm kiếm"]');
 
   // Where the page stands for this conversation, as counts only (group.js sends it in the extension's status):
-  // rows listed, rows selected, selected rows that are this conversation's, its bound row present, its name typed.
+  // rows listed, rows selected, selected rows that are this conversation's, rows titled with its name, its bound
+  // row present, a search box present, its name in the box.
   function state(name, elementId) {
-    const selected = [...document.querySelectorAll('.conv-item.selected')];
+    const rows = [...document.querySelectorAll('.conv-item')];
+    const selected = rows.filter(row => row.classList.contains('selected'));
     const search = searchBox();
     return {
-      rows: document.querySelectorAll('.conv-item').length,
+      rows: rows.length,
       selected: selected.length,
       mine: selected.filter(row => (elementId ? row.id === elementId : rowTitle(row) === norm(name))).length,
+      titled: rows.filter(row => rowTitle(row) === norm(name)).length,
       bound: !!(elementId && document.getElementById(elementId)),
+      box: search instanceof HTMLInputElement,
       typed: search instanceof HTMLInputElement && norm(search.value) === norm(name),
     };
   }
