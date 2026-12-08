@@ -2,7 +2,7 @@
 """Áp migration V7 có ghi bảng `sokhach.schema_migration` (MIGRATION-GHI, 8/12/2026). Chỉ thư viện chuẩn.
 
 Chạy trên `hao` bằng postgres (peer qua socket), từ bản `git archive` của commit cần áp, ví dụ:
-    PGHOST=/var/run/postgresql runuser -u postgres -- python3 -I -B <bản>/cong-no-web-handoff/tools/v7_migrate.py \
+    runuser -u postgres -- env PGHOST=/var/run/postgresql python3 -I -B <bản>/cong-no-web-handoff/tools/v7_migrate.py \
         status --db webdebit_v7
 Lệnh:
 - `status`: so từng file `YYYY-MM-DD-v7-*.sql` trong thư mục migrations với bảng. Mã 1 khi có file chưa áp, file đã sửa sau
@@ -91,6 +91,7 @@ class Db:
         self.pg = v7_backup.Pg(name, prefix=prefix, env=env)
 
     def run(self, sql: str) -> str:
+        # Adapter dừng psql sau 300 giây (mất kết nối thì giao dịch lùi); migration lâu hơn thế phải chia nhỏ.
         try:
             return self.pg.sql(sql)
         except v7_backup.BackupError as exc:
