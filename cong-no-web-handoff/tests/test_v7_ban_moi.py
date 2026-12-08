@@ -11,6 +11,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_assets  # noqa: E402
+import v7_api_handle  # noqa: E402
 import v7_ban_web  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 import v7_role  # noqa: E402
@@ -57,13 +59,13 @@ class BanWebTest(unittest.TestCase):
         self.assertEqual(v7_ban_web.mark(b"<p>khong phai trang</p>", "abc"), b"<p>khong phai trang</p>")
 
     def test_served_pages_carry_process_code_and_scripts_do_not(self):
-        self.assertRegex(api.BAN_WEB, r"^[0-9a-f]{12}$")
-        html, _, etag = api.asset_versions("khach.html")
-        self.assertIn(f'<html lang="vi" data-ban="{api.BAN_WEB}"'.encode(), html)
-        user_html, _, user_etag = api.asset_versions("khach.html", marked=True)
-        self.assertIn(f'data-ban="{api.BAN_WEB}"'.encode(), user_html)
+        self.assertRegex(v7_api_assets.BAN_WEB, r"^[0-9a-f]{12}$")
+        html, _, etag = v7_api_assets.asset_versions("khach.html")
+        self.assertIn(f'<html lang="vi" data-ban="{v7_api_assets.BAN_WEB}"'.encode(), html)
+        user_html, _, user_etag = v7_api_assets.asset_versions("khach.html", marked=True)
+        self.assertIn(f'data-ban="{v7_api_assets.BAN_WEB}"'.encode(), user_html)
         self.assertNotEqual(etag, user_etag)
-        script, _, _ = api.asset_versions("ban-moi.js")
+        script, _, _ = v7_api_assets.asset_versions("ban-moi.js")
         self.assertEqual(script, (api.PREVIEW / "ban-moi.js").read_bytes())
 
     def test_every_page_with_menu_loads_banner_before_page_scripts(self):
@@ -126,9 +128,9 @@ class HttpTest(unittest.TestCase):
                          "/api/v7/todo-badge": {}}[target.split("?")[0]]
 
         loopback = {"Host": f"127.0.0.1:{port}"}
-        with patch.object(api, "handle", fake_handle):
+        with patch.object(v7_api_handle, "handle", fake_handle):
             status, header, body = self.request(port, "/healthz/sau-deploy", loopback)
-            self.assertEqual((status, header), (200, api.BAN_WEB))
+            self.assertEqual((status, header), (200, v7_api_assets.BAN_WEB))
             self.assertTrue(body["ok"], body)
             self.assertEqual([item[1] for item in seen], ["/api/v7/customers", "/api/v7/dashboard", "/api/v7/dashboard/debt",
                                                          "/api/v7/ledger?customer=3", "/api/v7/todo-badge"])
@@ -139,7 +141,7 @@ class HttpTest(unittest.TestCase):
             seen.clear()
             status, header, body = self.request(port, "/healthz/sau-deploy",
                                                 {**loopback, "Tailscale-User-Login": "serve-user@example.test"})
-            self.assertEqual((status, header, body["error"]), (403, api.BAN_WEB, "HEALTHZ_LOOPBACK_ONLY"))
+            self.assertEqual((status, header, body["error"]), (403, v7_api_assets.BAN_WEB, "HEALTHZ_LOOPBACK_ONLY"))
             self.assertEqual(seen, [])
 
 

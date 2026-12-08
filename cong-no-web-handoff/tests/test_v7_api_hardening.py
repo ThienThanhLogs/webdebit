@@ -22,6 +22,11 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
+import v7_api_handle
+import v7_api_http
+import v7_api_send
+import v7_api_server
+import v7_book_export
 import v7_book_export_rows as rows
 import v7_ledger_api as api
 import v7_psql
@@ -133,7 +138,7 @@ class TlsHandshakeTest(ServerCase):
 
     def test_silent_connection_does_not_block_others(self):
         self.quiet()
-        with patch.object(api, "TLS_HANDSHAKE_SECONDS", 1.0):
+        with patch.object(v7_api_server, "TLS_HANDSHAKE_SECONDS", 1.0):
             server = self.tls_server()
             with socket.create_connection(("127.0.0.1", server.server_port), timeout=5) as silent:
                 time.sleep(0.2)   # luồng nhận kết nối đã accept kết nối im
@@ -165,7 +170,7 @@ class SlowBodyTest(ServerCase):
             def setup(self):
                 super().setup()
                 self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 32 * 1024)
-        patcher = patch.object(api.v7_book_export, "export", return_value=result)
+        patcher = patch.object(v7_book_export, "export", return_value=result)
         patcher.start()
         self.addCleanup(patcher.stop)
         return self.plain(Small)
@@ -185,9 +190,9 @@ class SlowBodyTest(ServerCase):
     def test_steady_slow_reader_gets_every_byte(self):
         self.quiet()
         size = 2 * 1024 * 1024
-        with patch.object(api, "BODY_CHUNK", 64 * 1024), patch.object(api, "BODY_CHUNK_SECONDS", 0.5):
+        with patch.object(v7_api_send, "BODY_CHUNK", 64 * 1024), patch.object(v7_api_send, "BODY_CHUNK_SECONDS", 0.5):
             server = self.export_server(size)
-            sock, head, length = self.raw_get(server, api.EXPORT_PATH)
+            sock, head, length = self.raw_get(server, v7_api_send.EXPORT_PATH)
             started, got = time.monotonic(), 0
             with sock:
                 while chunk := sock.recv(32 * 1024):
@@ -200,9 +205,9 @@ class SlowBodyTest(ServerCase):
     def test_stalled_reader_is_closed_without_a_second_reply(self):
         errors = self.quiet()
         size = 32 * 1024 * 1024
-        with patch.object(api, "BODY_CHUNK", 64 * 1024), patch.object(api, "BODY_CHUNK_SECONDS", 0.5):
+        with patch.object(v7_api_send, "BODY_CHUNK", 64 * 1024), patch.object(v7_api_send, "BODY_CHUNK_SECONDS", 0.5):
             server = self.export_server(size)
-            sock, _, length = self.raw_get(server, api.EXPORT_PATH)
+            sock, _, length = self.raw_get(server, v7_api_send.EXPORT_PATH)
             time.sleep(2.5)   # không đọc: máy chủ hết hạn một lát
             got = b""
             with sock:
@@ -225,7 +230,7 @@ class RequestDeadlineTest(ServerCase):
 
     def test_trickling_head_is_closed_at_the_deadline(self):
         self.quiet()
-        with patch.object(api, "HEAD_SECONDS", 1.0):
+        with patch.object(v7_api_http, "HEAD_SECONDS", 1.0):
             server = self.plain(handler_class())
             started = time.monotonic()
             with socket.create_connection(("127.0.0.1", server.server_port), timeout=5) as sock:
@@ -252,7 +257,7 @@ class RequestDeadlineTest(ServerCase):
 
     def test_post_body_read_has_a_deadline_by_size(self):
         self.quiet()
-        with patch.object(api, "HEAD_SECONDS", 0.5):
+        with patch.object(v7_api_http, "HEAD_SECONDS", 0.5):
             server = self.plain(handler_class())
             with socket.create_connection(("127.0.0.1", server.server_port), timeout=5) as sock:
                 sock.sendall(f"POST /api/v7/months/lock HTTP/1.0\r\nHost: 127.0.0.1:{server.server_port}\r\n"
@@ -285,7 +290,7 @@ class RequestDeadlineTest(ServerCase):
                 finally:
                     with lock:
                         active[0] -= 1
-        with patch.object(api, "WORKERS", 2), patch.object(api, "HEAD_SECONDS", 0.7):
+        with patch.object(v7_api_server, "WORKERS", 2), patch.object(v7_api_http, "HEAD_SECONDS", 0.7):
             server = self.plain(Counted)
             idle = [socket.create_connection(("127.0.0.1", server.server_port), timeout=5) for _ in range(5)]
             try:
@@ -301,7 +306,7 @@ class ErrorPathTest(ServerCase):
     def test_unexpected_exception_gets_500_and_one_line(self):   # F6
         errors = self.quiet()
         server = self.plain(handler_class())
-        with patch.object(api, "handle", side_effect=KeyError("rows")):
+        with patch.object(v7_api_handle, "handle", side_effect=KeyError("rows")):
             status, data = self.get(server, "/api/v7/report/month?thang=2026-10")
         self.assertEqual(status, 500)
         self.assertEqual(json.loads(data)["error"], "INTERNAL")

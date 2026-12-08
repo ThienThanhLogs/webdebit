@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_state  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 import v7_machine as machine  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
@@ -409,7 +410,7 @@ class MachineTests(unittest.TestCase):
 
     def test_page_routes_carry_inbox_writes_but_the_hermes_summary_does_not(self):
         entry = {"at": "2026-11-06T09:30:00+07:00", "kind": "price", "customer_id": 7, "container": NAME}
-        with mock.patch.object(api.INBOX, "auto_today", return_value=[entry]):
+        with mock.patch.object(v7_api_state.INBOX, "auto_today", return_value=[entry]):
             for path in ("/api/v7/machine", "/api/v7/machine/now"):
                 self.assertEqual(self.request("GET", path)[1]["auto"], [entry])
             status, body = self.request("GET", "/api/v7/machine/summary")

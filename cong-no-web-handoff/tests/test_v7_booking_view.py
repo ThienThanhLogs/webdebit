@@ -11,8 +11,10 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
+import v7_api_state
 import v7_booking_view as view
 import v7_ledger_api as api
+import v7_read_cache
 from v7_api_validate import ApiError
 
 
@@ -77,7 +79,7 @@ class BookingViewTests(unittest.TestCase):
         self.write(self.result(rows=[row]))
         runner = mock.Mock()
         runner.run.return_value = {"books": BOOKS, "trips": [trip(7, "NEWU1515151", "2026-11-13")]}
-        with mock.patch.object(api, "READS", api.v7_read_cache.ReadCache()):
+        with mock.patch.object(v7_api_state, "READS", v7_read_cache.ReadCache()):
             status, body = api.handle("GET", "/api/v7/machine/booking", {"Host": "127.0.0.1:8780"}, b"", runner,
                                       port=8780, host="127.0.0.1", actor="nguoi@test")
         self.assertEqual((status, body["recent_web"]), (200, "checked"))

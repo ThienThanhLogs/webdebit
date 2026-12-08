@@ -12,7 +12,7 @@ import json
 import re
 import urllib.parse
 from datetime import datetime
-from typing import Any
+from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 import v7_sheet_region
@@ -40,6 +40,13 @@ from v7_sheet_fix import (
     tab_broken,
 )
 from v7_sheet_task_keep import closed_sources
+
+
+class Reads(Protocol):
+    """Runner mà `statement`, `region` cần: `Psql`, hoặc `v7_read_cache.CachedReads` khi GET đi qua bộ nhớ đọc."""
+
+    def run(self, function: str, payload: dict, actor: str) -> Any: ...
+
 
 UNDOABLE = {"prices", "receipts", "receipts_no_date"}   # `undo_sheet_batch` chỉ khôi phục giá và phiếu
 MAX_ROWS = 500
@@ -78,7 +85,7 @@ def _blocked(customer: int, health: dict[str, Any]) -> dict[str, Any] | None:
             "held_reasons": (held or {}).get("held_reasons") or {}}
 
 
-def _read(customer: int, runner: Psql, actor: str) -> tuple[dict, dict, dict, list, int, list, dict]:
+def _read(customer: int, runner: Reads, actor: str) -> tuple[dict, dict, dict, list, int, list, dict]:
     """(sổ, bản chụp giá, bản chụp phiếu, các nhóm, tiền web đi trước, tháng đơn giá đổi chỗ, sức khỏe tab); giá và phiếu mới nhất của runner."""
     ledger = runner.run("get_ledger", {"customer_id": customer}, actor)
     try:
@@ -103,7 +110,7 @@ def _public_row(group: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
     return {name: row.get(name) for name in ("id", "source_row", "amount_vnd", "note")}
 
 
-def statement(customer: int, runner: Psql, actor: str) -> dict[str, Any]:
+def statement(customer: int, runner: Reads, actor: str) -> dict[str, Any]:
     ledger, prices, receipts, groups, ahead, shuffled, health = _read(customer, runner, actor)
     blocked = _blocked(customer, health)
     if blocked:
@@ -123,7 +130,7 @@ def statement(customer: int, runner: Psql, actor: str) -> dict[str, Any]:
                         "rows": [_public_row(group, row) for row in group["rows"]]} for group in groups if has_work(group)]}
 
 
-def region(query: str, runner: Psql, actor: str, *, opener=None, now: float | None = None) -> dict[str, Any]:
+def region(query: str, runner: Reads, actor: str, *, opener=None, now: float | None = None) -> dict[str, Any]:
     """Vùng ô của một chỗ sai để dựng lại trên màn (KIEM-TAB-01 đợt 3c): `?customer=<id>&finding=<số thứ tự trong blocked.findings>`, thêm `&fresh=1` (nút "Đọc lại") để bỏ cache.
     Vùng tự tính từ chỗ sai của tab thuộc sổ này; không nhận A1 từ client. Chỉ đọc."""
     params = urllib.parse.parse_qs(query, keep_blank_values=True, strict_parsing=True) if query else {}

@@ -15,6 +15,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
 
 import v7_api_restart as restart
+import v7_api_state
 import v7_ledger_api as api
 import v7_presence as presence
 
@@ -124,7 +125,7 @@ class AdoptAndDrainTest(unittest.TestCase):
         self.stopping = patch.object(restart, "STOPPING", threading.Event())
         self.stopping.start()
         self.addCleanup(self.stopping.stop)
-        self.presence = patch.object(api, "PRESENCE", presence.Presence())
+        self.presence = patch.object(v7_api_state, "PRESENCE", presence.Presence())
         self.presence.start()
         self.addCleanup(self.presence.stop)
         TrialHandler.started, TrialHandler.slow = threading.Event(), 0.0

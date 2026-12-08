@@ -120,11 +120,11 @@ class AiTests(unittest.TestCase):
 
     def test_http_routes_keep_origin_guard(self):
         args = {"port": 8765, "host": "127.0.0.1", "actor": "actor"}
-        with patch.object(api.v7_ai_explain, "preview", return_value={"enabled": False}) as preview:
+        with patch.object(ai, "preview", return_value={"enabled": False}) as preview:
             status, body = api.handle("GET", "/api/v7/ai/preview?customer=7", {"host": "127.0.0.1:8765"}, b"", self.runner, **args)
         self.assertEqual((status, body), (200, {"enabled": False}))
         preview.assert_called_once()
-        with patch.object(api.v7_ai_explain, "explain", return_value=(200, {"text": "ok"})) as explain:
+        with patch.object(ai, "explain", return_value=(200, {"text": "ok"})) as explain:
             with self.assertRaises(ApiError):
                 api.handle("POST", "/api/v7/ai/explain", {"host": "127.0.0.1:8765", "origin": "http://evil.test", "content-type": "application/json"}, b"{}", self.runner, **args)
             explain.assert_not_called()

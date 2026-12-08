@@ -8,6 +8,9 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
+import v7_api_handle
+import v7_api_routes
+import v7_api_state
 import v7_ledger_api as api
 import v7_presence
 import v7_read_cache
@@ -102,8 +105,8 @@ class ApiWiringTests(unittest.TestCase):
     def test_a_write_pokes_the_warmer(self):
         headers = {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780", "Content-Type": "application/json"}
         runner = Runner()
-        with patch.object(api.WARMER, "poke") as poke, patch.object(api, "validate", return_value=("adjust_month", {})), \
-                patch.object(api, "touch_inbox"):
+        with patch.object(v7_api_state.WARMER, "poke") as poke, patch.object(v7_api_handle, "validate", return_value=("adjust_month", {})), \
+                patch.object(v7_api_handle, "touch_inbox"):
             api.handle("POST", "/api/v7/months/adjust", headers, b"{}", runner, port=8780, host="127.0.0.1", actor="fake")
         poke.assert_called_once_with()
 
@@ -111,8 +114,8 @@ class ApiWiringTests(unittest.TestCase):
         headers = {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780", "Content-Type": "application/json"}
         for function, path in (("preview_price_table", "/api/v7/price-table/preview"),
                                ("preview_delete_rows", "/api/v7/rows/delete/preview")):   # NUT-XOA-DONG-02
-            with self.subTest(function=function), patch.object(api.WARMER, "poke") as poke, \
-                    patch.object(api, "validate", return_value=(function, {})), patch.object(api, "touch_inbox") as touch:
+            with self.subTest(function=function), patch.object(v7_api_state.WARMER, "poke") as poke, \
+                    patch.object(v7_api_handle, "validate", return_value=(function, {})), patch.object(v7_api_handle, "touch_inbox") as touch:
                 api.handle("POST", path, headers, b"{}", Runner(), port=8780, host="127.0.0.1", actor="fake")
             poke.assert_not_called()
             touch.assert_not_called()
@@ -121,8 +124,8 @@ class ApiWiringTests(unittest.TestCase):
         # Presence chỉ ghi RAM, đến gần mỗi giây: không được bỏ dấu đọc, đánh dấu hộp hay đánh thức tính sẵn.
         headers = {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780", "Content-Type": "application/json"}
         raw = json.dumps({"tab": "tab-aaaaaaaa", "page": "so-khach", "customer_id": 1}).encode()
-        with patch.object(api.WARMER, "poke") as poke, patch.object(api.READS, "forget_stamp") as forget, \
-                patch.object(api, "touch_inbox") as touch, patch.object(api, "PRESENCE", v7_presence.Presence()):
+        with patch.object(v7_api_state.WARMER, "poke") as poke, patch.object(v7_api_state.READS, "forget_stamp") as forget, \
+                patch.object(v7_api_handle, "touch_inbox") as touch, patch.object(v7_api_state, "PRESENCE", v7_presence.Presence()):
             status, _ = api.handle("POST", "/api/v7/presence", headers, raw, None, port=8780, host="127.0.0.1",
                                    actor="fake@example.test")
         self.assertEqual(status, 200)
@@ -134,11 +137,11 @@ class ApiWiringTests(unittest.TestCase):
         # Bảng định tuyến 5/12/2026: route mới thêm vào QUIET_POSTS cũng không bỏ dấu đọc, không đánh dấu hộp, không đánh thức
         # luồng tính sẵn (sổ lẫn Tổng quan), và hàm của route nhận đúng (raw, actor).
         headers = {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780", "Content-Type": "application/json"}
-        for path in api.QUIET_POSTS:
+        for path in v7_api_routes.QUIET_POSTS:
             stub = Mock(return_value=(200, {"ok": True}))
-            with self.subTest(path=path), patch.dict(api.QUIET_POSTS, {path: stub}), \
-                    patch.object(api.WARMER, "poke") as poke, patch.object(api.BOOKS, "poke") as books, \
-                    patch.object(api.READS, "forget_stamp") as forget, patch.object(api, "touch_inbox") as touch:
+            with self.subTest(path=path), patch.dict(v7_api_routes.QUIET_POSTS, {path: stub}), \
+                    patch.object(v7_api_state.WARMER, "poke") as poke, patch.object(v7_api_state.BOOKS, "poke") as books, \
+                    patch.object(v7_api_state.READS, "forget_stamp") as forget, patch.object(v7_api_handle, "touch_inbox") as touch:
                 result = api.handle("POST", path, headers, b"{}", None, port=8780, host="127.0.0.1", actor="fake")
                 self.assertEqual(result, (200, {"ok": True}))
                 stub.assert_called_once_with(b"{}", "fake")

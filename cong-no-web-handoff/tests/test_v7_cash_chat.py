@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_routes  # noqa: E402
 import v7_cash_chat as cash  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 import v7_role  # noqa: E402
@@ -969,7 +970,7 @@ class ReviewTests(CashChatCase):
     def test_only_managers_may_review(self):
         self.assertTrue(v7_role.admin_api("/api/v7/cash-chat/review"))
         self.assertFalse(v7_role.allowed("/api/v7/cash-chat/review", v7_role.USER, {}))
-        self.assertIs(api.POST_HANDLERS["/api/v7/cash-chat/review"], cash.handle_review)
+        self.assertIs(v7_api_routes.POST_HANDLERS["/api/v7/cash-chat/review"], cash.handle_review)
 
 
 class FeedbackTests(CashChatCase):

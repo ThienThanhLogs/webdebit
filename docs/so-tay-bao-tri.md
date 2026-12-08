@@ -20,8 +20,8 @@ Trình duyệt trên máy trong tailnet
   → PostgreSQL 18: hàm PL/pgSQL sokhach.<lệnh>(…) kiểm, ghi, trả JSON
 ```
 
-- **HTTP:** [`v7_ledger_api.py`](../cong-no-web-handoff/web/v7_ledger_api.py) kiểm Host, Origin, Content-Type, kích thước;
-  giải danh tính một lần; tra route; phục vụ trang tĩnh và SSE. Không framework: thư viện chuẩn Python, gói duy nhất trong
+- **HTTP:** điểm vào [`v7_ledger_api.py`](../cong-no-web-handoff/web/v7_ledger_api.py) chỉ dựng máy chủ; các file `v7_api_*`
+  kiểm Host, Origin, Content-Type, kích thước; giải danh tính một lần; tra route; phục vụ trang tĩnh và SSE. Không framework: thư viện chuẩn Python, gói duy nhất trong
   `requirements.txt` là `tzdata`. Bảng tra (`PAGES`, `ROUTES`, `ERRORS`, SQL sinh từ `ARGUMENTS`) ở `v7_api_tables.py`; kiểm thân
   lệnh POST và tham số GET (`GET_ROUTES`) ở `v7_api_validate.py`. Đủ các file: [bố cục API V7](development.md#bố-cục-api-v7-web-từ-31102026).
 - **Cầu sang DB:** [`v7_psql.py`](../cong-no-web-handoff/web/v7_psql.py) là chỗ duy nhất dựng lệnh `psql` (luật `ARCH-01`,
@@ -109,7 +109,7 @@ Mẫu đủ các bước: ThienThanhLogs/webdebit#695 (KHACH-THANG-02) và nhậ
 4. Tiền tính trong `*-model.js`, có test. Chuỗi, ngày, tháng dùng `cong-no-format.js`; gọi API dùng `cong-no-net.js`. Sổ
    khách chia theo vùng màn hình, mỗi vùng một file: [bảng file](development.md#bố-cục-mã-sổ-khách-v7-từ-29102026).
 5. Cần API mới: lệnh ghi thêm dòng vào `ROUTES` và `ARGUMENTS` (SQL tự sinh), luật kiểm vào `validate`; đường đọc thêm vào
-   `GET_ROUTES`. Route ngoài DB hay tự kiểm thân thì thêm một dòng vào bảng của `web/v7_ledger_api.py`, không thêm nhánh vào
+   `GET_ROUTES`. Route ngoài DB hay tự kiểm thân thì thêm một dòng vào bảng của `web/v7_api_routes.py`, không thêm nhánh vào
    `handle`: `POST_HANDLERS` (lệnh ghi), `QUIET_POSTS` (POST không ghi sổ, không đánh thức luồng tính sẵn), `GET_HANDLERS`
    (GET tự trả thân). API chỉ cho quản lý thì đặt dưới `ADMIN_API_PREFIXES`. Hàm SQL mới làm theo mục trên.
 6. Test đặt tên `test-<tên>.js` (Node) hoặc `test-<tên>-browser.js` (Playwright, lấy `test` từ `shared-browser.js`) trong
