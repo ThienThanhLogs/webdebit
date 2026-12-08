@@ -14,6 +14,7 @@ from typing import Any
 
 import v7_normalize as normalize
 from v7_booking_name_match import Matcher
+from v7_booking_name_split import Routes
 
 # Rows before this year sit in the opening balance; later years stay in scope with no upper bound.
 QUEUE_FIRST_YEAR = 2026
@@ -155,8 +156,9 @@ def web_aliases(customers: list[dict[str, Any]]) -> dict[str, str]:
     """Tên chủ hàng booking → tên sổ theo bảng tên booking quản lý gán trên web (KHACH-WEB-01).
 
     Chỉ sổ đang hoạt động, chưa lưu trữ, không ghi là đi bộ: tên gán ở sổ bộ chỉ dẫn chuyến bộ (hàng chờ CONT_BO). Khóa chuẩn hóa như
-    `_name` (cùng cách bảng WEB_GHEP_KHACH được đọc), nên tên gán trên web thắng tên cùng chữ ở bảng đó. DB chặn một tên ứng hai sổ;
-    hai sổ vẫn ra cùng một khóa thì bỏ khóa đó (bảng WEB_GHEP_KHACH, nếu có, lại áp dụng); khách lỗi dạng thì bỏ qua.
+    `_name` (cùng cách bảng WEB_GHEP_KHACH được đọc), nên tên gán trên web thắng tên cùng chữ ở bảng đó. Tên ở hai sổ (khác mặt hàng,
+    TEN-MAT-HANG-01, hay hai sổ ra cùng một khóa) thì bỏ khóa đó ở đây (bảng WEB_GHEP_KHACH, nếu có, lại áp dụng): hàng chờ chọn sổ
+    theo mặt hàng qua `v7_booking_name_split.Routes`. Khách lỗi dạng thì bỏ qua.
     """
     aliases: dict[str, str | None] = {}
     for customer in customers:
@@ -184,6 +186,8 @@ def build_queue(snapshot: dict[str, Any], customers: list[dict[str, Any]], basel
     # trên web hay trong bảng ghép luôn thắng, vì đã ứng sổ trước bước này. Ghi riêng ở `name_variants` (tên → mã sổ), không thêm
     # trường vào dòng (dấu vân `removed_identity`, xem dưới).
     matcher = Matcher(customers, aliases)
+    # TEN-MAT-HANG-01 (B2): dòng có sổ sai mặt hàng hay chưa có sổ thì xét mọi sổ tên dẫn tới, đúng một sổ cùng mặt hàng thì nhận.
+    routes = Routes(customers, snapshot.get("customer_aliases"), matcher)
     name_variants: dict[str, int] = {}
     items = []
     # GIA-BOOKING-01: chữ giá booking của dòng READY theo số dòng nguồn. Để ngoài `items`: `removed_identity` băm cả dòng hàng
@@ -211,6 +215,10 @@ def build_queue(snapshot: dict[str, Any], customers: list[dict[str, Any]], basel
             match, book_match = _pick_book(_name(variant["name"]), _name(source.get("commodity")), names, owners)
             if match is not None:
                 name_variants[owner] = variant["id"]
+        commodity = _name(source.get("commodity"))
+        if (book_match in ("", "COMMODITY_MISMATCH") and commodity not in UNKNOWN_COMMODITY
+                and (split := routes.book_for(source.get("customer_name"), commodity)) is not None):
+            match, book_match = split, "COMMODITY_OK"
         item["book_match"] = book_match or None
         if status != "READY":
             review_status = status
@@ -503,9 +511,13 @@ def removed_trips(queue: dict[str, Any], ledger: dict[str, Any], *, include_kept
             rows.append((_container(pair[0]), dt.date.fromisoformat(str(pair[1])[:10]), ""))
         except (ValueError, TypeError, IndexError):
             continue
-    for row in ready:
+    for row in queue["items"]:
         # An unmapped row (name not matched) still exists on the Sheet: it keeps the trip, not flags it.
-        if row.get("customer_id") not in (ledger.get("customer_id"), None):
+        # TEN-MAT-HANG-01 (A): so does a row the booking now gives another owner name that leads to a book the machine would
+        # not paste it into (other commodity, road book), and an incomplete row (owner cell blank): the trip is not gone, only
+        # its row changed. A row another book takes for sure (COMMODITY_OK) still moves the trip there.
+        if row.get("status") == "READY" and row.get("customer_id") not in (ledger.get("customer_id"), None) \
+                and row.get("book_match") == "COMMODITY_OK":
             continue
         try:
             rows.append((_container(row.get("container")), dt.date.fromisoformat(str(row.get("event_date"))[:10]),

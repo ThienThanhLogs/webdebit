@@ -26,6 +26,7 @@ import v7_api_sheet as sheet
 from v7_api_tables import ERRORS
 from v7_api_validate import ApiError, bad, no_duplicates, positive_int
 from v7_booking_name_match import Matcher, book_labels, profiles, suggest_book
+from v7_booking_name_split import can_share
 from v7_machine import VN
 from v7_price_queue import (
     XLSX_DROPPED,
@@ -162,25 +163,34 @@ class Routes:
         return next((c["name"] for c in self.customers if c["id"] == customer_id), f"#{customer_id}")
 
     def booking(self, name: str, target_id: int | None, target_name: str) -> str | None:
-        """Câu báo khi tên booking `name` đang đưa chuyến vào sổ khác `target` (sổ sắp tạo: `target_id` None); None khi không vướng."""
+        """Câu báo khi tên booking `name` đang đưa chuyến vào sổ khác `target` (sổ sắp tạo: `target_id` None); None khi không vướng.
+
+        TEN-MAT-HANG-01 (B1): sổ khác mặt hàng với sổ đích (cả hai có mặt hàng, không đi bộ) không vướng, vì máy chọn sổ theo mặt
+        hàng (`v7_booking_name_split`); tên gần trùng và chuyến bộ vẫn kiểm như cũ."""
         key, road_key = _name(name), owner_key(name)
+        target = next((c for c in self.active if c["id"] == target_id), None)
+
+        def apart(other: dict[str, Any] | None) -> bool:
+            return target is not None and other is not None and can_share(target, other)
+
         for customer in self.active:
             if customer["id"] == target_id:
                 continue
-            if any(_name(label) == key for label in _labels(customer)):
+            shared = apart(customer)
+            if not shared and any(_name(label) == key for label in _labels(customer)):
                 return f"«{name}» trùng tên sổ «{customer['name']}», nên chuyến biển của tên này đang tự vào sổ đó."
             near = next((other for other in customer.get("booking_names") or () if isinstance(other, str) and owner_key(other) == road_key), None)
-            if near == name:
+            if near == name and not shared:
                 return f"«{name}» đã gán cho sổ «{customer['name']}». Bỏ tên ở sổ đó trước."
-            if near is not None:
+            if near is not None and near != name:
                 return f"«{name}» gần trùng tên booking «{near}» của sổ «{customer['name']}» (chuyến bộ so như nhau)."
         alias = self.aliases.get(key)
-        if alias is not None and _name(alias) != _name(target_name):
+        alias_book = next((c for c in self.active if alias is not None and _name(c["name"]) == _name(alias)), None)
+        if alias is not None and _name(alias) != _name(target_name) and not apart(alias_book):
             return f"Bảng WEB_GHEP_KHACH trên Sheet đang ghép «{name}» vào sổ «{alias}». Sửa bảng đó trước nếu muốn đổi."
-        target = next((c for c in self.active if c["id"] == target_id), {})
-        own = [*_labels(target), *(name for name in target.get("booking_names") or () if isinstance(name, str))]
+        own = [*_labels(target or {}), *(name for name in (target or {}).get("booking_names") or () if isinstance(name, str))]
         variant = None if alias is not None or any(_name(label) == key for label in own) else self.matcher.variant_book(key)
-        if variant is not None and variant["id"] != target_id:
+        if variant is not None and variant["id"] != target_id and not apart(variant):
             return f"Máy đang nhận «{name}» vào sổ «{variant['name']}» (chỉ viết khác tên sổ, cùng số), nên chuyến biển của tên này đang tự vào sổ đó."
         others = [book for book in self.owner_books.get(road_key, []) if book != target_id]
         if len(self.owner_books.get(road_key, [])) > 1:

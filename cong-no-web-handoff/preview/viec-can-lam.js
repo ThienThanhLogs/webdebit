@@ -647,7 +647,7 @@
         if (a.doiChieu) statementWritten(a, body);
         else {
           inbox.details.delete(a.id);
-          inbox.notice = body.complete === false ? `Đã ghi ${body.written ?? body.approved}; còn ${body.remaining} mục chưa ghi. Mở lại sổ để kiểm tra.` : `Đã xử lý: ${a.title}. Mở sổ xem Lịch sử nếu cần kiểm tra.`;
+          inbox.notice = body.complete === false ? `Đã ghi ${body.written ?? body.approved}; còn ${body.remaining} mục chưa ghi. Mở lại sổ để kiểm tra.` : a.doneText ?? `Đã xử lý: ${a.title}. Mở sổ xem Lịch sử nếu cần kiểm tra.`;
           await loadDetail(a.id, true);
         }
       }
@@ -913,6 +913,23 @@
         paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
       } catch { inbox.notice = 'Chưa đọc được sổ đích. Thử lại trước khi đưa chuyến vào sổ.'; paintInbox(); }
       button.disabled = false; return;
+    }
+    if (button.hasAttribute('data-remember-trip')) {
+      if (inbox.action || inbox.review) return;
+      // TEN-MAT-HANG-01 (B4): gán tên chủ hàng của dòng cho sổ gợi ý; chuyến vào sổ ở lượt máy sau, chuyến khác mặt hàng ở lại sổ cũ.
+      const ledger = inbox.details.get(inbox.open), source = button.dataset.rememberTrip;
+      const row = ledger?.sheet_sync?.items?.find(r => r.source_fingerprint === source && r.suggested_books?.length);
+      const targetId = Number(inboxRoot.querySelector(`[data-remember-book="${source}"]`)?.value);
+      const choice = row?.suggested_books?.find(c => c.id === targetId);
+      if (!choice || !Number.isInteger(choice.version) || !Number.isInteger(ledger?.version)) return;
+      const name = String(row.customer_name ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+      inbox.action = { id: inbox.open, title: `Gán tên «${name}» cho sổ ${choice.name}`, rowKey: `assignment:${source}`,
+        text: `Gán tên «${name}» cho sổ ${choice.name} (mặt hàng ${choice.commodity}). Chuyến tên này, mặt hàng ${choice.commodity}, sẽ tự vào sổ ${choice.name} ở lượt máy sau, chưa giá; nợ chưa đổi.`,
+        inlineText: `Gán tên «${name}» cho sổ ${choice.name} (${choice.commodity}) · chuyến ${choice.commodity} tên này tự vào sổ đó ở lượt máy sau, chưa giá; nợ chưa đổi`, path: '/api/v7/admin/booking-names/remember',
+        doneText: 'Đã nhớ. Máy đưa chuyến vào sổ ở lượt sau.',
+        body: { customer_id: inbox.open, expected_version: ledger.version, source_fingerprint: source, target_customer_id: targetId,
+          target_version: choice.version, idempotency_key: crypto.randomUUID(), name } };
+      paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus(); return;
     }
     if (button.hasAttribute('data-save-commodity')) {
       if (inbox.action || inbox.review) return;

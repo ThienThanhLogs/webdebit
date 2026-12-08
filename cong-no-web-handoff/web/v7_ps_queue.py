@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from v7_booking_name_match import Matcher
+from v7_booking_name_split import Routes
 from v7_price_queue import DATE_WINDOW_DAYS, container_key, iso, targets
 from v7_sheet_queue import _name, read_snapshot, web_aliases
 from v7_sheet_task_keep import kept, ps_identity, ps_web_value, source_kept
@@ -209,6 +210,7 @@ def project_ps(snapshot: dict, ledger: dict, customers: list[dict], fee_types: l
     names = customer_names([c for c in customers if type(c.get("id")) is int])
     # MAY-NHAN-TEN-01: tên hàng chờ tự nhận vào sổ (chỉ viết khác tên sổ, cùng số) thì dòng PS cũng gắn sổ đó.
     matcher = Matcher(customers, aliases)
+    routes = Routes(customers, snapshot.get("customer_aliases"), matcher)
     ids = fee_type_ids(fee_types)
     candidates = pool(ledger)
     results = []
@@ -216,6 +218,9 @@ def project_ps(snapshot: dict, ledger: dict, customers: list[dict], fee_types: l
         book = customer_of(row.get("owner"), aliases, names)
         if book is None and row.get("owner") and (variant := matcher.variant_book(_name(aliases.get(_name(row["owner"]), row["owner"])))):
             book = variant["id"]
+        # TEN-MAT-HANG-01: tên dẫn tới nhiều sổ (theo mặt hàng) thì sổ có chuyến cùng container nhận dòng, sổ khác bỏ qua.
+        if customer in routes.split_books(row.get("owner")):
+            book = customer if match(row, candidates)[0] else None
         if book != customer:
             continue
         found, basis = match(row, candidates)
