@@ -1,0 +1,10 @@
+# Mỗi đêm sau bản sao lưu ngày (02:40), gói cấu hình (02:50) và hộp chờ ngoài máy (03:00).
+[Unit]
+Description=Lam moi DB ban thu (staging) moi dem
+
+[Timer]
+OnCalendar=*-*-* 03:20:00 Asia/Ho_Chi_Minh
+Persistent=true
+
+[Install]
+WantedBy=timers.target

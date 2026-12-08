@@ -1,0 +1,89 @@
+# Bản thử (staging) của API V7 trên hao: mỗi lượt Deploy hao chạy bản mới ở đây, trên bản sao DB, trước khi lên máy thật.
+# Cài, gỡ và lý do từng dòng: docs/hao-auto-deploy.md#bản-thử-staging.
+#
+# Không chạm gì ra ngoài:
+# - DB: chỉ `webdebit_v7_staging` (bản sao làm mới mỗi đêm bằng v7-staging-refresh.timer), giới hạn kết nối đặt trên DB đó.
+# - Ghi file: ProtectSystem=strict, chỉ ghi được StateDirectory /var/lib/webdebit-staging (danh sách login chép mỗi đêm, Lần vào
+#   gần nhất, kết quả hộp việc, bảng Theo dõi việc). Bản chụp Sheet, booking, trạng thái máy của máy thật chỉ đọc.
+# - Mạng: chỉ loopback (IPAddressDeny), nên không GitHub, Google Sheet, Anthropic, Telegram dù có đặt biến nào.
+# - Không máy 15 phút (WEBDEBIT_AUTO_SHEET trống), không Telegram (WEBDEBIT_TELEGRAM khác 1), không Hermes (socket trỏ vào chỗ
+#   không có, không nhóm v7zaloweb, thư mục socket bị che), không nút Làm mới Sheet (không đặt WEBDEBIT_SHEET_REFRESH_PATH),
+#   không đọc Sheet tại ô (không đặt WEBDEBIT_GOOGLE_CREDENTIALS, WEBDEBIT_SHEET_ID), không chat Zalo (không đặt
+#   WEBDEBIT_ZALO_EXPORT_DIR), không bot gọi vào (không đặt WEBDEBIT_READ_ONLY_PEER_UIDS), không cổng 8445 (không đặt
+#   V7_TAILNET_*), không khóa AI hay token GitHub.
+# - Trang có băng "Dữ liệu thật · bản sao cô lập, chưa phải prod" (--real-copy).
+#
+# Drop-in trên hao, không vào repo: serve-host.conf (Environment=STAGING_SERVE_HOST=<tên tailnet>:8446); allowed-logins.conf và
+# admin-logins.conf là liên kết tới drop-in cùng tên của v7-ledger-api, nên danh sách login luôn trùng máy thật.
+[Unit]
+Description=V7 ledger API - ban thu (staging) tren ban sao DB
+After=postgresql@18-main.service tailscaled.service
+Requires=postgresql@18-main.service
+
+[Service]
+User=v7app
+WorkingDirectory=/srv/v7/staging-releases/current
+ExecStart=/usr/bin/python3 /srv/v7/staging-releases/current/cong-no-web-handoff/web/v7_ledger_api.py \
+    --direct-socket-dir /var/run/postgresql --database webdebit_v7_staging --db-user v7_app \
+    --behind-tailscale-serve --serve-host ${STAGING_SERVE_HOST} --port 8781 --real-copy \
+    --access-file /var/lib/webdebit-staging/access/access.json
+Restart=on-failure
+RestartSec=5
+StateDirectory=webdebit-staging webdebit-staging/access webdebit-staging/nhat-ky
+StateDirectoryMode=0700
+
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=WEBDEBIT_AUTO_SHEET=
+Environment=WEBDEBIT_TELEGRAM=0
+Environment=WEBDEBIT_HOI_SOCKET=/var/lib/webdebit-staging/khong-co-hermes.sock
+Environment=WEBDEBIT_NHAT_KY_DIR=/var/lib/webdebit-staging/nhat-ky
+Environment=WEBDEBIT_DEBIT_NOTE_CONFIG=/etc/webdebit/debit-note.json
+Environment=WEBDEBIT_CUSTOMER_NAME_MAPPING_PATH=/srv/v7/customer-name-mapping.json
+
+IPAddressDeny=any
+IPAddressAllow=localhost
+InaccessiblePaths=-/run/v7-zalo-web -/etc/webdebit/telegram.env -/etc/webdebit/anthropic.key -/etc/webdebit/github.token
+InaccessiblePaths=-/etc/webdebit/google-sheet-reader.json -/etc/webdebit/sheet-prices.env
+
+# Nhường máy thật: CPU, ổ và RAM thấp hơn, bị giết trước khi thiếu RAM (máy thật: IOWeight=10000, OOMScoreAdjust=-500).
+Nice=10
+CPUWeight=20
+IOWeight=10
+MemoryMax=512M
+OOMScoreAdjust=500
+
+# Như máy thật (KHOI-DONG-LAI-01, audit API F3), để lượt thử chạy đúng đường khởi động lại của máy thật.
+KillMode=mixed
+FileDescriptorStoreMax=4
+FileDescriptorStorePreserve=restart
+NotifyAccess=main
+LimitNOFILE=8192
+
+# Như 50-hardening.conf và unit của máy thật.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

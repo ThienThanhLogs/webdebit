@@ -10,7 +10,8 @@
 
 Luồng: merge vào `main` → `Tests` xanh trên đúng SHA → job `Deploy hao` tự chạy (Environment `hao`, không người duyệt từ 28/10/2026)
 → runner GitHub vào Tailscale → SSH bằng khóa chỉ chạy được một lệnh → `scripts/deploy/hao-release.sh`
-trên `hao` nhận gói mã, đổi symlink release, restart service, kiểm sống, lỗi thì tự quay lại bản trước.
+trên `hao` nhận gói mã, đổi symlink release, restart service, kiểm sống, lỗi thì tự quay lại bản trước. Từ 9/12/2026 gói lên
+[bản thử](#bản-thử-staging) trước, bản thử đạt mới lên máy thật.
 
 Từ 25/11/2026 ([`MERGE-QUEUE-01`](decisions/merge-queue-01.md)) PR vào `main` qua merge queue, nên `Tests` đã xanh trên
 chính SHA đó ở sự kiện `merge_group`: `Deploy hao` chạy ngay khi push vào `main` (job `queue-checked` xác nhận lượt đó),
@@ -67,6 +68,88 @@ Mốc số sổ nằm ở `<RELEASES_DIR>/.so-dang-dung` (script ghi sau mỗi l
 **Mã đỏ vì dữ liệu chứ không vì bản mới** (bản cũ cũng sẽ đỏ y vậy, mọi lượt deploy sau đều quay lại): xử lý dữ liệu trước. Số sổ
 giảm là đúng thì xóa file mốc rồi chạy lại lượt deploy. Cần đưa một bản sửa lên ngay trong lúc dữ liệu còn lệch: đặt tạm
 `CHECK_URL=<gốc>/healthz` trong `/etc/webdebit-deploy.conf` (chỉ còn kiểm sống), deploy xong thì bỏ dòng đó.
+
+## Bản thử (staging)
+
+Từ 9/12/2026. Mỗi lượt `Deploy hao` đưa cùng gói lên **bản thử** trước: API thứ hai trên `hao`, chạy trên
+`webdebit_v7_staging`, bản sao DB thật làm mới mỗi đêm. Bản thử qua kiểm sống và [kiểm sau
+deploy](#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) (cùng mã) thì bước "Lên máy thật" mới chạy như trước. Bản thử hỏng thì bản thử
+tự quay lại, job đỏ ở bước "Lên bản thử (staging)", máy thật không đổi. Ngoài thứ tự bước trong workflow, conf máy thật có dòng
+`STAGING_CONF=/etc/webdebit-deploy-staging.conf`: script trên `hao` từ chối (mã 6, không mở gói, không restart) mọi SHA mà bản
+thử chưa chạy, kể cả release tay. Nhịp đưa lên máy thật theo đợt là đề xuất riêng, chưa chốt: [`DEPLOY-DOT-01`](decisions/deploy-dot-01.md).
+
+| Phần | Repo → `hao` |
+| --- | --- |
+| Script deploy (chung hai máy) | `scripts/deploy/hao-release.sh` → `/usr/local/sbin/webdebit-release.sh`; thêm lệnh `staging current`, `staging deploy <sha>`, cùng khóa SSH |
+| Conf bản thử | `scripts/deploy/staging/webdebit-deploy-staging.conf` → `/etc/webdebit-deploy-staging.conf`: `RELEASES_DIR=/srv/v7/staging-releases` (khóa lượt, mốc số sổ riêng), unit, cổng 8781, giữ 3 bản |
+| API bản thử | `scripts/deploy/staging/v7-ledger-api-staging.service` → `/etc/systemd/system/`, user `v7app`, cổng 8781, Tailscale Serve `https://<hao>:8446`. Drop-in chỉ có trên `hao`: `serve-host.conf` (`STAGING_SERVE_HOST`), `allowed-logins.conf` và `admin-logins.conf` là liên kết tới drop-in cùng tên của `v7-ledger-api`; danh sách login của trang Người dùng chép sang mỗi đêm. Cùng người được vào như máy thật |
+| Làm mới DB | `scripts/deploy/staging/webdebit-staging-refresh.sh` → `/usr/local/sbin/webdebit-staging-refresh`; `v7-staging-refresh.service`/`.timer` mỗi ngày 03:20 |
+| sudoers | `webdebit-deploy` thêm đúng `systemctl restart v7-ledger-api-staging.service` |
+
+Trang của bản thử có băng "Dữ liệu thật · bản sao cô lập, chưa phải prod" (`--real-copy`). Ghi trên bản thử chỉ vào DB bản sao,
+đêm sau bị đè.
+
+### Bản thử không chạm ra ngoài
+
+Kê từ code của `web/` (9/12/2026), mỗi đường ra ngoài có một chốt trong unit:
+
+| Đường | Máy thật bật bằng | Bản thử |
+| --- | --- | --- |
+| Máy 15 phút ghi sổ | `WEBDEBIT_AUTO_SHEET` | để trống |
+| Telegram | `WEBDEBIT_TELEGRAM=1` + `/etc/webdebit/telegram.env` | `WEBDEBIT_TELEGRAM=0`, file bị che |
+| Hỏi đáp (Hermes web) | socket `/run/v7-zalo-web/web.sock`, nhóm `v7zaloweb` | `WEBDEBIT_HOI_SOCKET` trỏ chỗ không có, không nhóm, thư mục socket bị che |
+| Nút Làm mới (máy đọc Sheet) | `WEBDEBIT_SHEET_REFRESH_PATH` | không đặt: nút không ghi tín hiệu |
+| Đọc Sheet tại ô | `WEBDEBIT_GOOGLE_CREDENTIALS`, `WEBDEBIT_SHEET_ID` | không đặt, khóa bị che |
+| Giải thích AI, tóm tắt Nhật ký | `WEBDEBIT_ANTHROPIC_KEY_FILE` | không đặt, khóa bị che |
+| GitHub (Nhật ký, Theo dõi việc) | `WEBDEBIT_GITHUB_TOKEN_FILE` | không đặt, token bị che; lượt hỏi 5 phút báo "Chưa hỏi được GitHub" |
+| Chat Zalo, bot đọc sổ | `WEBDEBIT_ZALO_EXPORT_DIR`, `WEBDEBIT_READ_ONLY_PEER_UIDS` | không đặt |
+| Cổng 8445 (tên miền riêng) | `V7_TAILNET_*` | không đặt |
+| Mạng nói chung | | `IPAddressDeny=any`, chỉ loopback: không ra Internet dù có đặt biến nào |
+| Ghi file | `ReadWritePaths` từng thư mục | `ProtectSystem=strict`, chỉ ghi `/var/lib/webdebit-staging` (danh sách login chép sang, Lần vào gần nhất, hộp việc, Theo dõi việc). Bản chụp Sheet, booking, trạng thái máy của máy thật chỉ đọc |
+
+Không có timer nào của máy thật chạy cho bản thử. Bản thử nhường máy thật: `Nice=10`, `CPUWeight=20`, `IOWeight=10`,
+`MemoryMax=512M`, `OOMScoreAdjust=500` (máy thật: `IOWeight=10000`, `OOMScoreAdjust=-500`).
+
+### DB bản thử
+
+`webdebit-staging-refresh` (root) lấy bản sao lưu mới nhất có `MANIFEST.json` trong `/srv/v7-backup-hourly` và
+`/srv/v7-backup-daily`, tạo `webdebit_v7_staging_moi` (chỉ `v7_app` được CONNECT), phục hồi bằng `v7_backup.py restore` của
+bản ghim sao lưu (`/opt/webdebit-backup`). Chỉ khi bản phục hồi khớp MANIFEST mới xóa DB bản thử cũ và đổi tên DB mới; hỏng thì DB
+cũ giữ nguyên, unit `failed`. Rồi chép danh sách login, khởi động lại API bản thử. Script chỉ nhận tên DB có chữ `staging`. Journal
+chỉ có tên bản sao lưu, số bảng và số sổ. Mỗi đêm vì thế cũng là một lượt phục hồi thử ngay trên `hao`.
+
+- **Kết nối.** `max_connections = 20`, 3 chỗ giữ cho superuser; API máy thật giữ tới 12. DB bản thử đặt `CONNECTION LIMIT 6`
+  (lúc khởi động bản thử dùng khoảng 5: hộp việc 2, tính sẵn Tổng quan 1, tính sẵn sổ 1, kiểm sau deploy 1). Trường hợp xấu
+  nhất 12 + 6 = 18 vượt 17 chỗ thường, chỉ xảy ra khi cả hai cùng đầy đúng lúc; thực tế mỗi lượt deploy bản thử khởi động trước
+  máy thật khoảng một phút. ĐỀ XUẤT, chưa làm: nâng `max_connections` lên 30. Số đo 9/12/2026: `shared_buffers` 128 MB, cả cụm
+  PostgreSQL khoảng 280 MB RSS cho 10 tiến trình, máy còn khoảng 3,8 GB khả dụng; 10 chỗ thêm chỉ tốn bộ nhớ chung không đáng kể,
+  mỗi kết nối đang dùng thêm cỡ vài MB. Phải khởi động lại PostgreSQL (web dừng vài giây), nên cần lượt và giờ vắng.
+- **Bản sao lệch bảng băm catalog.** View `sokhach.v_vat_row_legacy` phục hồi ra in khác bản gốc (phát hiện của diễn tập phục
+  hồi 8/12/2026), nên `v7_post_deploy_check.sql` chạy trên DB bản thử đỏ phần catalog. Không ảnh hưởng API hay kiểm sau deploy.
+- **WAL.** Mỗi lượt làm mới ghi cỡ một DB (khoảng 50 MB) vào WAL của cả cụm: khi bật lưu WAL thì kho WAL thêm chừng ấy mỗi đêm.
+
+### Migration với bản thử
+
+Diff có SQL/migration thì `Deploy hao` vẫn dừng ở kiểm diff. Đợt tay: áp migration lên DB bản thử trước
+(`v7_migrate.py apply --db webdebit_v7_staging …`, coi như lượt thử trên bản sao; checker có thể đỏ phần catalog như trên), release
+bản thử (`… | ssh hao "sudo -n runuser -u webdebit-deploy -- /usr/local/sbin/webdebit-release.sh staging deploy <sha>"`), rồi
+migration và release máy thật như runbook. Bỏ bước bản thử thì release máy thật bị từ chối mã 6. Đêm sau DB bản thử nhận bản
+sao lưu đã có migration.
+
+### Sửa gấp khi bản thử hỏng
+
+Bản thử đỏ vì dữ liệu hay vì chính nó (làm mới hỏng, DB bản thử thiếu migration, unit dừng) mà phải đưa bản sửa lên máy thật
+ngay: chép `/etc/webdebit-deploy.conf` ra bản lưu, xóa dòng `STAGING_CONF`, release tay thẳng máy thật (`… deploy <sha>`), sửa
+bản thử, rồi đặt lại dòng đó. Workflow vẫn chạy bước bản thử trước nên trong lúc bản thử hỏng mọi lượt tự động đều dừng ở đó.
+
+### Xem và gỡ
+
+- Mở bản thử: `https://<hao>:8446` từ máy trong tailnet. Kiểm sống trên `hao`: `curl http://127.0.0.1:8781/healthz`.
+- `journalctl -u v7-staging-refresh -n 20`; `journalctl -u v7-ledger-api-staging | grep BAN-MOI-01`;
+  `cat /srv/v7/staging-releases/current/.release-sha`.
+- Gỡ: trước hết bỏ hai bước bản thử khỏi workflow (không thì mọi lượt deploy đỏ ở bước bản thử) và dòng `STAGING_CONF`; rồi
+  `systemctl disable --now v7-ledger-api-staging v7-staging-refresh.timer`, `tailscale serve --https=8446 off`, xóa dòng sudoers,
+  `DROP DATABASE webdebit_v7_staging`.
 
 ## Cài đặt một lần (người dùng/admin, ngoài repo)
 

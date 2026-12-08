@@ -1,0 +1,15 @@
+# Làm mới DB bản thử (staging) từ bản sao lưu mới nhất; script: scripts/deploy/staging/webdebit-staging-refresh.sh.
+# Chạy root vì cần đọc thư mục sao lưu (postgres, 700) và danh sách login (v7app, 700). Cách cài: docs/hao-auto-deploy.md.
+[Unit]
+Description=Lam moi DB ban thu (staging) tu ban sao luu moi nhat
+After=postgresql@18-main.service
+Requires=postgresql@18-main.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/webdebit-staging-refresh
+TimeoutStartSec=20min
+Nice=10
+PrivateTmp=true
+ProtectHome=true
+NoNewPrivileges=true

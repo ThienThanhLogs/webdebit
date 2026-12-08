@@ -14,6 +14,8 @@ canh. Người dùng mở web qua Tailscale Serve (cổng 8443 → API `127.0.0.
 | Việc | Ở đâu, nhịp | Ghi tiền? | Ai biết khi nó dừng (check healthchecks.io) | Dừng bằng |
 | --- | --- | --- | --- | --- |
 | API + web (`v7-ledger-api`) | `hao`, luôn chạy | qua nút bấm của người dùng | tiền (`/healthz` không 200) | `systemctl stop v7-ledger-api` (web tắt hẳn) |
+| API bản thử (`v7-ledger-api-staging`, [bản thử](hao-auto-deploy.md#bản-thử-staging)): mỗi lượt `Deploy hao` lên đây trước máy thật; DB `webdebit_v7_staging`, cổng 8781, Serve 8446; không máy 15 phút, không ra mạng | `hao`, luôn chạy | không (chỉ DB bản sao) | lượt `Deploy hao` kế tiếp đỏ ở bước bản thử (email GitHub), máy thật không đổi | `systemctl stop v7-ledger-api-staging` (lượt deploy sau dừng ở bước bản thử) |
+| Làm mới DB bản thử (`v7-staging-refresh`): phục hồi bản sao lưu mới nhất vào `webdebit_v7_staging`, chép danh sách login | `hao`, 03:20 | không | không ai (unit `failed`, bản thử chạy trên bản sao cũ hơn; xem `systemctl --failed`) | `systemctl disable --now v7-staging-refresh.timer` |
 | Máy 15 phút trong API (dán chuyến, phí PS, chữ, tách phí; chép giá từ Sheet sổ nợ tắt từ 1/12/2026) | `hao`, nhịp nền mỗi phút, tính lại mỗi đợt bản chụp | **có** | tiền (hộp việc không tính được, cũ quá 90 phút, máy lỗi hai lượt liền, thiếu cờ) | bỏ cờ trong `WEBDEBIT_AUTO_SHEET` (drop-in `auto-sheet.conf` của API), `daemon-reload`, restart |
 | So sổ web với booking (`v7-reconcile-auto --booking-only`; trước 1/12/2026 là máy đối soát Sheet) | `hao`, mỗi giờ :05 từ 7 tới 22 giờ | không | tiền (`booking-web.json` cũ hoặc lỗi) | `systemctl disable --now v7-reconcile-auto.timer` |
 | Bản chụp CHAU_HAO (`webdebit-sheet-sync`, `-ps-snapshot`) | `hao`, 15 phút | không | tiền (file cũ quá 60 phút, nguồn booking trống 3 ngày, một lượt mất từ 10 dòng chuyến: web tạm không báo "Sheet đã xóa" cho các dòng đó, [spec](../specs/v7-sheet-contract.md#nguồn-mất-nhiều-dòng-cùng-lúc-không-báo-sheet-đã-xóa-2122026)) | `systemctl disable --now <tên>.timer` |
@@ -61,14 +63,17 @@ Bản chụp, so sổ với booking, sao lưu, máy canh, Zalo không ghi tiền
 ## Đưa mã lên
 
 Merge vào `main` → `Tests` xanh → `Deploy hao` đẩy gói theo [`scripts/deploy/release-paths.txt`](../scripts/deploy/release-paths.txt)
-(chỉ file chạy thật, không migration/SQL/test). Diff có migration, `.sql` hay loader thì job dừng: migration V7 áp bằng
+(chỉ file chạy thật, không migration/SQL/test) lên [bản thử](hao-auto-deploy.md#bản-thử-staging) trước, bản thử đạt mới lên
+máy thật; máy thật từ chối SHA bản thử chưa chạy, kể cả release tay. Diff có migration, `.sql` hay loader thì job dừng: migration V7 áp bằng
 `v7_migrate.py apply` theo [runbook](v7-deploy-runbook.md#bảng-ghi-migration-và-lệnh-áp-v7_migratepy-migration-ghi) (so SHA-256
 với `git show <sha>:<đường dẫn>`, sao lưu, ghi bảng `sokhach.schema_migration` cùng giao dịch, checker), `v7_migrate.py status`
-cho biết file nào chưa áp; rồi release tay bằng cùng danh sách. Sao lưu chạy bản ghim: đổi
+cho biết file nào chưa áp; rồi release tay bằng cùng danh sách, bản thử trước
+([migration với bản thử](hao-auto-deploy.md#migration-với-bản-thử)). Sao lưu chạy bản ghim: đổi
 `v7_backup.py` thì ghim lại (B1 của runbook). Mọi việc tay trên `hao` có nhật ký trong [`deploys/`](deploys/).
 
-Bản mới chỉ ở lại khi kiểm sống đạt và [bước đọc thử sổ](hao-auto-deploy.md#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) đạt; không thì
-`hao` tự quay lại bản trước và job đỏ, kèm mã chỗ hỏng.
+Bản mới chỉ ở lại khi kiểm sống đạt và [bước đọc thử sổ](hao-auto-deploy.md#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) đạt, trên
+bản thử rồi trên máy thật; không thì `hao` tự quay lại bản trước và job đỏ, kèm mã chỗ hỏng. Bản thử hỏng mà cần đưa bản sửa
+lên ngay: [sửa gấp](hao-auto-deploy.md#sửa-gấp-khi-bản-thử-hỏng).
 
 ## Khi `hao` chết
 
