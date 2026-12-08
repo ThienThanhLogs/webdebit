@@ -67,14 +67,27 @@ sql "DROP DATABASE IF EXISTS $DB WITH (FORCE)"
 sql "ALTER DATABASE $NEW RENAME TO $DB"
 echo "đã thay $DB bằng bản $(basename "$latest") (giới hạn $CONN_LIMIT kết nối)"
 
-# Cùng danh sách login với máy thật: chép file trang Người dùng. Sửa trên bản thử chỉ ghi vào bản chép, đêm sau bị đè lại.
+# Bản thử chỉ cho QUẢN LÝ vào: người nhập lỡ gõ phiếu hay giá vào bản thử thì đêm sau mất sạch. Chép file trang Người dùng
+# nhưng chỉ giữ người vai trò quản lý, bỏ lịch sử; danh sách cố định của unit bản thử cũng chỉ là danh sách quản lý. File nguồn
+# hỏng thì giữ bản chép cũ (cũng chỉ có quản lý). Sửa trên bản thử chỉ ghi vào bản chép, đêm sau bị đè lại.
 if [[ -f $ACCESS_SRC ]]; then
   install -d -o "$APP_USER" -g "$APP_GROUP" -m 700 "$(dirname "$ACCESS_DST")"
-  install -o "$APP_USER" -g "$APP_GROUP" -m 600 "$ACCESS_SRC" "$ACCESS_DST.tmp"
-  mv -f "$ACCESS_DST.tmp" "$ACCESS_DST"
-  echo "đã chép danh sách login"
+  install -o "$APP_USER" -g "$APP_GROUP" -m 600 /dev/null "$ACCESS_DST.tmp"
+  if python3 -I -c '
+import json, sys
+doc = json.load(open(sys.argv[1], encoding="utf-8"))
+users = [u for u in doc["users"] if isinstance(u, dict) and u.get("role") == "admin"]
+json.dump({"version": doc["version"], "users": users, "history": []}, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+print(len(users))' "$ACCESS_SRC" "$ACCESS_DST.tmp" > "$ACCESS_DST.n"; then
+    mv -f "$ACCESS_DST.tmp" "$ACCESS_DST"
+    echo "đã chép danh sách login: $(cat "$ACCESS_DST.n") quản lý (người nhập không được vào bản thử)"
+  else
+    rm -f "$ACCESS_DST.tmp"
+    echo "cảnh báo: đọc $ACCESS_SRC lỗi, giữ danh sách login cũ của bản thử" >&2
+  fi
+  rm -f "$ACCESS_DST.n"
 else
-  echo "cảnh báo: không có $ACCESS_SRC, bản thử chỉ nhận login cố định" >&2
+  echo "cảnh báo: không có $ACCESS_SRC, bản thử chỉ nhận login quản lý cố định" >&2
 fi
 
 # Bộ nhớ đọc của API còn số của DB cũ: khởi động lại nếu đang chạy (không chạy thì thôi).

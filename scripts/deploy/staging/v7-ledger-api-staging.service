@@ -13,8 +13,11 @@
 #   V7_TAILNET_*), không khóa AI hay token GitHub.
 # - Trang có băng "Dữ liệu thật · bản sao cô lập, chưa phải prod" (--real-copy).
 #
-# Drop-in trên hao, không vào repo: serve-host.conf (Environment=STAGING_SERVE_HOST=<tên tailnet>:8446); allowed-logins.conf và
-# admin-logins.conf là liên kết tới drop-in cùng tên của v7-ledger-api, nên danh sách login luôn trùng máy thật.
+# Chỉ QUẢN LÝ được vào (người nhập lỡ ghi vào bản thử thì đêm sau mất sạch): danh sách được vào cố định chính là
+# WEBDEBIT_ADMIN_LOGINS của máy thật (--allowed-login bên dưới; trống thì API không khởi động), file trang Người dùng chép sang chỉ
+# giữ quản lý (webdebit-staging-refresh). Không có WEBDEBIT_ALLOWED_LOGINS.
+# Drop-in trên hao, không vào repo: serve-host.conf (Environment=STAGING_SERVE_HOST=<tên tailnet>:8446); admin-logins.conf là
+# liên kết tới drop-in cùng tên của v7-ledger-api, nên danh sách quản lý luôn trùng máy thật.
 [Unit]
 Description=V7 ledger API - ban thu (staging) tren ban sao DB
 After=postgresql@18-main.service tailscaled.service
@@ -26,7 +29,7 @@ WorkingDirectory=/srv/v7/staging-releases/current
 ExecStart=/usr/bin/python3 /srv/v7/staging-releases/current/cong-no-web-handoff/web/v7_ledger_api.py \
     --direct-socket-dir /var/run/postgresql --database webdebit_v7_staging --db-user v7_app \
     --behind-tailscale-serve --serve-host ${STAGING_SERVE_HOST} --port 8781 --real-copy \
-    --access-file /var/lib/webdebit-staging/access/access.json
+    --access-file /var/lib/webdebit-staging/access/access.json --allowed-login ${WEBDEBIT_ADMIN_LOGINS}
 Restart=on-failure
 RestartSec=5
 StateDirectory=webdebit-staging webdebit-staging/access webdebit-staging/nhat-ky

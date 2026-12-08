@@ -82,12 +82,18 @@ thử chưa chạy, kể cả release tay; lối thoát duy nhất là [sửa g�
 | --- | --- |
 | Script deploy (chung hai máy) | `scripts/deploy/hao-release.sh` → `/usr/local/sbin/webdebit-release.sh`; thêm lệnh `staging current`, `staging deploy <sha>`, cùng khóa SSH |
 | Conf bản thử | `scripts/deploy/staging/webdebit-deploy-staging.conf` → `/etc/webdebit-deploy-staging.conf`: `RELEASES_DIR=/srv/v7/staging-releases` (khóa lượt, mốc số sổ riêng), unit, cổng 8781, giữ 3 bản |
-| API bản thử | `scripts/deploy/staging/v7-ledger-api-staging.service` → `/etc/systemd/system/`, user `v7app`, cổng 8781, Tailscale Serve `https://<hao>:8446`. Drop-in chỉ có trên `hao`: `serve-host.conf` (`STAGING_SERVE_HOST`), `allowed-logins.conf` và `admin-logins.conf` là liên kết tới drop-in cùng tên của `v7-ledger-api`; danh sách login của trang Người dùng chép sang mỗi đêm. Cùng người được vào như máy thật |
+| API bản thử | `scripts/deploy/staging/v7-ledger-api-staging.service` → `/etc/systemd/system/`, user `v7app`, cổng 8781, Tailscale Serve `https://<hao>:8446`. Drop-in chỉ có trên `hao`: `serve-host.conf` (`STAGING_SERVE_HOST`), `admin-logins.conf` là liên kết tới drop-in cùng tên của `v7-ledger-api`. **Chỉ quản lý được vào** (xem dưới bảng) |
 | Làm mới DB | `scripts/deploy/staging/webdebit-staging-refresh.sh` → `/usr/local/sbin/webdebit-staging-refresh`; `v7-staging-refresh.service`/`.timer` mỗi ngày 04:30, sau sao lưu đêm, bản vá đêm (03:05–03:20, có thể tắt-bật PostgreSQL) và sao lưu vaultwarden (khoảng 03:30–03:40), trước sao lưu theo giờ (06:00) |
 | sudoers | `webdebit-deploy` thêm đúng `systemctl restart v7-ledger-api-staging.service` |
 
 Trang của bản thử có băng "Dữ liệu thật · bản sao cô lập, chưa phải prod" (`--real-copy`). Ghi trên bản thử chỉ vào DB bản sao,
 đêm sau bị đè.
+
+**Chỉ quản lý được vào bản thử** (phiên điều phối chốt 9/12/2026). Người nhập lỡ mở nhầm bản thử rồi gõ phiếu hay giá thì đêm sau
+mất sạch, mà băng trên trang chưa đủ chắc để chặn. Unit bản thử không có `WEBDEBIT_ALLOWED_LOGINS`. Danh sách được vào cố định
+là `--allowed-login ${WEBDEBIT_ADMIN_LOGINS}`, tức danh sách quản lý của máy thật. Biến này trống thì API bản thử không khởi
+động. Lúc làm mới, file trang Người dùng chép sang chỉ giữ người vai trò quản lý và bỏ lịch sử. Người nhập mở bản thử thì bị
+từ chối (403 `LOGIN_NOT_ALLOWED`) như một login lạ.
 
 ### Bản thử không chạm ra ngoài
 
@@ -117,7 +123,7 @@ Sheet, tính sẵn Tổng quan, tính sẵn sổ), đi chung một kết nối n
 `webdebit-staging-refresh` (root) lấy bản sao lưu mới nhất có `MANIFEST.json` trong `/srv/v7-backup-hourly` và
 `/srv/v7-backup-daily`, tạo `webdebit_v7_staging_moi` (chỉ `v7_app` được CONNECT), phục hồi bằng `v7_backup.py restore` của
 bản ghim sao lưu (`/opt/webdebit-backup`). Chỉ khi bản phục hồi khớp MANIFEST mới xóa DB bản thử cũ và đổi tên DB mới; hỏng thì DB
-cũ giữ nguyên, unit `failed`. Rồi chép danh sách login, khởi động lại API bản thử. Script chỉ nhận tên DB có chữ `staging`. Journal
+cũ giữ nguyên, unit `failed`. Rồi chép danh sách login (chỉ quản lý), khởi động lại API bản thử. Script chỉ nhận tên DB có chữ `staging`. Journal
 chỉ có tên bản sao lưu, số bảng và số sổ. Mỗi đêm vì thế cũng là một lượt phục hồi thử ngay trên `hao`.
 
 - **Kết nối.** `max_connections = 20`, 3 chỗ giữ cho superuser, còn 17 cho role thường: API máy thật tới 12 (`WEBDEBIT_DB_CONNECTIONS`,

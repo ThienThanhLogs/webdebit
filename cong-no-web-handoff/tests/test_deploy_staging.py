@@ -6,6 +6,7 @@ Chỉ chạy trên Linux (CI ubuntu, Docker `webdebit-harness-img`), như `Deplo
 """
 
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -199,7 +200,11 @@ class StagingRefreshTest(unittest.TestCase):
         self.roots = f"{hourly} {daily}"
         self.newest = daily / "v7-20261209-024000"
         self.access_src = self.dir / "access.json"
-        self.access_src.write_text('{"users": []}')
+        # Trang Người dùng của máy thật: một quản lý, một người nhập, có lịch sử.
+        self.access_src.write_text(json.dumps({"version": 7, "users": [
+            {"login": "quanly@vidu.test", "role": "admin", "name": "Quản lý"},
+            {"login": "nguoinhap@vidu.test", "role": "user", "name": "Người nhập"}],
+            "history": [{"login": "nguoinhap@vidu.test", "action": "add"}]}))
         self.access_dst = self.dir / "staging" / "access" / "access.json"
         self.env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "STAGING_BACKUP_ROOTS": self.roots,
                     "STAGING_BACKUP_TOOL": str(self.tool), "STAGING_ACCESS_SRC": str(self.access_src),
@@ -228,8 +233,12 @@ class StagingRefreshTest(unittest.TestCase):
             "DROP DATABASE IF EXISTS webdebit_v7_staging WITH (FORCE)",
             "ALTER DATABASE webdebit_v7_staging_moi RENAME TO webdebit_v7_staging",
         ])
-        self.assertEqual(self.access_dst.read_text(), self.access_src.read_text())
+        # Chỉ quản lý được vào bản thử: người nhập và lịch sử bị bỏ khi chép.
+        self.assertEqual(json.loads(self.access_dst.read_text()), {
+            "version": 7, "users": [{"login": "quanly@vidu.test", "role": "admin", "name": "Quản lý"}], "history": []})
         self.assertEqual(self.access_dst.stat().st_mode & 0o777, 0o600)
+        self.assertIn("1 quản lý", done.stdout)
+        self.assertNotIn("@vidu.test", done.stdout + done.stderr)   # journal không có login
         self.assertEqual(self.ctl_log.read_text().split(), ["try-restart", "v7-ledger-api-staging.service"])
         self.assertIn("37 tables; 255 customers", done.stdout)
         self.assertNotIn("123456789", done.stdout + done.stderr)   # journal: số bảng, số sổ; không tổng từng sổ
@@ -247,6 +256,16 @@ class StagingRefreshTest(unittest.TestCase):
                 self.assertFalse(self.ctl_log.exists())
                 self.assertFalse(self.access_dst.exists())
                 self.assertNotIn("123456789", done.stdout + done.stderr)
+
+    def test_broken_access_file_keeps_the_previous_staging_list(self):
+        self.assertEqual(self.refresh().returncode, 0)
+        before = self.access_dst.read_text()
+        self.access_src.write_text('{"users": [')
+        done = self.refresh()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("giữ danh sách login cũ", done.stderr)
+        self.assertEqual(self.access_dst.read_text(), before)
+        self.assertEqual(sorted(p.name for p in self.access_dst.parent.iterdir()), ["access.json"])   # không để file tạm
 
     def test_refuses_any_db_name_that_is_not_a_staging_db(self):
         for name in ("webdebit_v7", "webdebit_v7; DROP DATABASE webdebit_v7", "postgres"):
