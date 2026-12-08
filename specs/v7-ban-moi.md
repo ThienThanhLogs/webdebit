@@ -1,6 +1,6 @@
 # Báo tab chạy giao diện cũ và kiểm sau deploy (BAN-MOI-01)
 
-Trạng thái: ĐÃ CHỐT. Người dùng hỏi 8/12/2026 "có nâng cấp gì để tránh ảnh hưởng và có flow cập nhật ổn định hơn ko". Claude đề
+Trạng thái: ĐÃ CHỐT, ĐÃ TRIỂN KHAI trên `hao` 8/12/2026 (#904, [nhật ký](../docs/deploys/2026-12-08-ban-moi.md)). Người dùng hỏi 8/12/2026 "có nâng cấp gì để tránh ảnh hưởng và có flow cập nhật ổn định hơn ko". Claude đề
 xuất bốn mục, người dùng chọn "Làm mục 1 và 2" cùng ngày. Cách làm do Claude chọn theo [`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md).
 Phạm vi: vòng đời bản giao diện trong trình duyệt và bước kiểm sau deploy trên `hao`. Không đổi SQL, luật tiền hay thân JSON.
 
@@ -56,10 +56,11 @@ thể chưa có đường này.
 - [x] `preview/test-ban-moi-browser.js` (trang thật Loại phụ phí, dữ liệu giả): cùng mã thì không có băng; đổi mã thì băng hiện
   trong khung 1265×560, không đè menu, nút cao từ 40px, không lấy tiêu điểm, không cuộn ngang; Để sau ẩn tới mã kế; Tải lại trang
   lấy trang mới và hết băng; trang không có mã hay phản hồi không có header thì không báo.
-- [ ] Trên `hao` sau khi merge: lượt `Deploy hao` xanh; `curl` loopback `/healthz/sau-deploy` trả 200, sáu bước đạt; tab mở
-  trước lượt deploy hiện băng (cần lượt có đổi giao diện).
-- [ ] Cài lại `hao-release.sh` từ `main` trên `hao` (kiểm SHA-256, [hướng dẫn](../docs/hao-auto-deploy.md)); trước khi cài, lượt
-  deploy vẫn chỉ kiểm sống.
+- [x] Trên `hao` sau khi merge (8/12/2026): lượt `Deploy hao` xanh; `curl` loopback `/healthz/sau-deploy` trả 200, sáu bước đạt
+  trong 1,7 giây; header `X-Ban-Web` có trên phản hồi.
+- [x] Cài lại `hao-release.sh` từ `main` trên `hao` sau khi release có đường kiểm đã chạy (SHA-256 khớp, sao lưu bản cũ).
+- [ ] Lượt `Deploy hao` đầu tiên qua bước đọc thử (merge kế có đổi mã app) xanh.
+- [ ] Tab mở sau #904 hiện băng khi có lượt deploy kế đổi giao diện.
 
 ## Hoàn tác
 
