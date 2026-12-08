@@ -61,8 +61,10 @@ Bản chụp, so sổ với booking, sao lưu, máy canh, Zalo không ghi tiền
 ## Đưa mã lên
 
 Merge vào `main` → `Tests` xanh → `Deploy hao` đẩy gói theo [`scripts/deploy/release-paths.txt`](../scripts/deploy/release-paths.txt)
-(chỉ file chạy thật, không migration/SQL/test). Diff có migration, `.sql` hay loader thì job dừng: áp tay theo runbook, file SQL
-chép riêng bằng `git show <sha>:<đường dẫn>` và so SHA-256, rồi release tay bằng cùng danh sách. Sao lưu chạy bản ghim: đổi
+(chỉ file chạy thật, không migration/SQL/test). Diff có migration, `.sql` hay loader thì job dừng: migration V7 áp bằng
+`v7_migrate.py apply` theo [runbook](v7-deploy-runbook.md#bảng-ghi-migration-và-lệnh-áp-v7_migratepy-migration-ghi) (so SHA-256
+với `git show <sha>:<đường dẫn>`, sao lưu, ghi bảng `sokhach.schema_migration` cùng giao dịch, checker), `v7_migrate.py status`
+cho biết file nào chưa áp; rồi release tay bằng cùng danh sách. Sao lưu chạy bản ghim: đổi
 `v7_backup.py` thì ghim lại (B1 của runbook). Mọi việc tay trên `hao` có nhật ký trong [`deploys/`](deploys/).
 
 Bản mới chỉ ở lại khi kiểm sống đạt và [bước đọc thử sổ](hao-auto-deploy.md#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) đạt; không thì
