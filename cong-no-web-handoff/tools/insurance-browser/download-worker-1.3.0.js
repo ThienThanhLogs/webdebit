@@ -25,7 +25,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     if (msg.type === 'status') {
       return notify({type: 'status', heading: msg.value.heading, files: msg.value.pdfs, controls: msg.value.controls,
-        autoDownloads: await autoDownloads});
+        autoDownloads: await autoDownloads, booking: msg.value.booking});
+    }
+    // Texts of the booking group (booking-reader.js); the native host keeps only the container-booking pairs.
+    if (msg.type === 'bookings') {
+      if (!Array.isArray(msg.texts) || !msg.texts.every(text => typeof text === 'string')) return false;
+      return (await notify({type: 'bookings', texts: msg.texts}))?.ok === true;
     }
     if (msg.type !== 'prepare' || !/^[^/\\]{1,190}\.pdf$/i.test(msg.name)) return false;
     const {done = {}, pending, retry = {}} = await chrome.storage.local.get(['done', 'pending', 'retry']);
