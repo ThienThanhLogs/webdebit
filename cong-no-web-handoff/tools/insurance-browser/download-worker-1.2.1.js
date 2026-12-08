@@ -1,3 +1,6 @@
+// Chromium on hao keeps running its stored copy of this worker after the file changes and the browser restarts;
+// it loads a new one only when the file name and the manifest version both change (Chromium 156, 8/12/2026).
+// So the name carries the version, and tests/test_zalo_insurance_browser.py pins this file's content.
 const host = 'vn.webdebit.insurance';
 // Chromium lets a page start one download on its own; from the second one on it waits for a person to
 // press "Allow" (DownloadRequestLimiter), and nobody watches the browser on hao, so only one PDF per page
