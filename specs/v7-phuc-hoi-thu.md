@@ -63,7 +63,9 @@ Kết quả gửi lên `hao`: `{"format":1,"label","at","status","step","archive
   nạp, so MANIFEST đạt; bước `catalog` HỎNG đúng (view `v_vat_row_legacy` lệch sau dump/restore, xem Bằng chứng); cùng bản mà
   chạy lại `CREATE OR REPLACE VIEW` của view đó sau khi nạp thì ĐẠT trọn (checker sau triển khai của `main` mới nhất). Container
   và thư mục giải mã không còn sau mỗi lượt.
-- [ ] Sửa SQL của view (ngoài PR này) rồi lượt thật trên PC: `PASS`, `reported`; máy canh trên `hao` không báo.
+- [x] Sửa SQL của view: migration `2026-12-09-v7-view-so-sanh-hang.sql` (chỉ cú pháp, khối cuối so kết quả trước/sau); harness
+  `PHUC-HOI.01` so `pg_get_viewdef` của mọi view và cả bảng băm trước/sau `pg_dump -Fc` → `pg_restore` (9/12/2026).
+- [ ] Migration đó lên `hao`, rồi lượt thật trên PC: `PASS`, `reported`; máy canh trên `hao` không báo.
 
 ## Hoàn tác
 

@@ -109,8 +109,9 @@ Diễn tập: cài gói 81 giây (mạng PC), user 1 phút.
     Bẫy đã biết (diễn tập phục hồi 8/12/2026, [`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)): view
     `sokhach.v_vat_row_legacy` (từ migration 30/11/2026) không giữ nguyên định nghĩa qua `pg_dump`/`pg_restore`, vì phép so hàng
     `(a,b)=(c,d)` trong `AND` được in lại khác; checker ở bước 25 báo catalog lệch đúng view đó dù không thiếu migration nào.
-    Chừng nào SQL chưa sửa, chạy lại đúng câu `CREATE OR REPLACE VIEW sokhach.v_vat_row_legacy …` của commit có bảng băm khớp
-    (lấy trong `tools/v7_backend_functions.sql` bằng `git show`), như một migration áp tay.
+    Đã sửa 9/12/2026 (migration `2026-12-09-v7-view-so-sanh-hang.sql`, harness `PHUC-HOI.01`): từ commit đó bảng băm khớp bản
+    phục hồi, cả bản sao lưu cũ hơn (khôi phục cho ra đúng dạng mới). Chỉ khi phải so với bảng băm của commit trước đó mới cần chạy
+    lại câu `CREATE OR REPLACE VIEW sokhach.v_vat_row_legacy …` của commit ấy (lấy bằng `git show`), như một migration áp tay.
 17. Hai DB legacy (`webdebit_ledger`, `webdebit_pilot_system`): tạo DB như bước 15 với quyền theo `databases.txt`, `pg_restore
     --exit-on-error -d <db> < databases/<db>.dump`. **Đạt khi** số bảng trong DB bằng số dòng `TABLE` (không tính `TABLE
     DATA`) của `pg_restore -l`.

@@ -66,6 +66,7 @@ from test_pg_v7_backend_chan_trung import check_chan_trung
 from test_pg_v7_backend_dashboard_debt import check_dashboard_debt
 from test_pg_v7_backend_doc_nhat_quan import check_doc_nhat_quan
 from test_pg_v7_backend_doi_no import check_doi_no
+from test_pg_v7_backend_dump_restore import check_dump_restore
 from test_pg_v7_backend_fee_commands import check_fee_catalog, check_fee_commands
 from test_pg_v7_backend_jit_off import (
     check_dashboard_debt_jit_off,
@@ -352,8 +353,11 @@ CASES.append(case("AUDIT-SQL.01", "BEHAVIOR", "Catalog manifest = fresh schema; 
                   "one duplicate-reason function for paste, trip edit and original-row edit; book lock NO KEY UPDATE; archive via command",
                   check="audit_sql", functions=("paste_trips", "edit_trip_info", "edit_legacy_trip", "_begin_command",
                                                 "set_customer_archived", "schema_level", "_catalog_manifest")))
+# Diễn tập phục hồi 9/12/2026: bản sao lưu (pg_dump -Fc) phục hồi ra đúng định nghĩa view và bảng băm catalog; chạy sau mọi case.
+CASES.append(case("PHUC-HOI.01", "BEHAVIOR", "pg_dump -Fc then pg_restore keeps pg_get_viewdef of every view and the whole "
+                  "catalog manifest", check="dump_restore", functions=("_catalog_manifest",)))
 
-CHECKS = {"ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
+CHECKS = {"ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
           "fee_commands": check_fee_commands, "fee_catalog": check_fee_catalog,
           "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "edit_month_adjustment": check_edit_month_adjustment, "delete_rows": check_delete_rows, "field_adjustment": check_field_adjustment,
           "adjustment_source": check_adjustment_source, "shipper_write_sync": check_shipper_write_sync,
@@ -598,6 +602,16 @@ def check_migration(pg: Pg) -> None:
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-bang-ghi-migration.rollback.sql").read_text(encoding="utf-8"))
     copy.true("to_regclass('sokhach.schema_migration') IS NULL", "bang-ghi-migration rollback left the table")
     copy.sql(bang_ghi)
+    # Diễn tập phục hồi 9/12/2026: v_vat_row_legacy bỏ so sánh hàng; nâng hai lượt, rollback trả bản cũ, rồi nâng lại; catalog
+    # so ở dưới, dump→restore so ở case PHUC-HOI.01.
+    so_sanh_hang = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-09-v7-view-so-sanh-hang.sql").read_text(encoding="utf-8")
+    copy.sql(so_sanh_hang)
+    copy.sql(so_sanh_hang)
+    flat = copy.value("SELECT pg_get_viewdef('sokhach.v_vat_row_legacy'::regclass)")
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-09-v7-view-so-sanh-hang.rollback.sql").read_text(encoding="utf-8"))
+    require(copy.value("SELECT pg_get_viewdef('sokhach.v_vat_row_legacy'::regclass)") != flat,
+            "view-so-sanh-hang rollback left the plain AND join")
+    copy.sql(so_sanh_hang)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này
@@ -653,6 +667,7 @@ def check_migration(pg: Pg) -> None:
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so.sql").read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql").read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql").read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
+    copy.sql(so_sanh_hang)  # v_vat_row_legacy hiện hành (vat-so-goc ở trên dựng lại bản so sánh hàng)
     copy.sql(f"\\set db_v7 {db}\n\\set loader_role v7_loader\n\\set manifest /tmp/v7_catalog_manifest.json\n" + checker)
     # MIGRATION-GHI: lệnh áp có ghi bảng chạy thật trên DB vừa nâng (sao lưu, cùng giao dịch, ghi bù, từ chối chạy lại).
     check_migrate_tool(pg, db)
