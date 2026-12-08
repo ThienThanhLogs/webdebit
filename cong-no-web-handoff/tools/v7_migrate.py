@@ -62,10 +62,8 @@ class SqlFailed(RuntimeError):
     """psql trả lỗi (ON_ERROR_STOP) hoặc không chạy được; thông điệp kèm đuôi stderr."""
 
 
-def free_text(value: str | None, what: str, limit: int) -> str | None:
+def free_text(value: str, what: str, limit: int) -> str:
     # Chữ tự do vào literal SQL '…': cấm ký tự điều khiển và dấu \ để không phụ thuộc standard_conforming_strings.
-    if value is None:
-        return None
     if not value.strip() or len(value) > limit or "\\" in value or any(ord(c) < 32 or ord(c) == 127 for c in value):
         raise MigrateError(f"{what} phải có chữ, tối đa {limit} ký tự, không ký tự điều khiển hay dấu \\")
     return value
@@ -188,7 +186,9 @@ def check_backup_dir(folder: str) -> Path:
     return path
 
 
-def take_backup(db: Db, folder: Path) -> dict:
+def take_backup(db: Db, folder: Path | None) -> dict:
+    if folder is None:
+        raise MigrateError("thiếu --backup-dir: phải sao lưu trước khi ghi")
     try:
         v7_backup.backup(folder, db.pg)
         manifest = v7_backup.verify(folder)
@@ -244,7 +244,8 @@ def run_checker(db: Db, script: str) -> bool:
 
 def apply(db: Db, name: str, *, by: str, backup_dir: str | None, loader_role: str, note: str | None = None,
           expect_sha: str | None = None, out_of_order: bool = False, dry_run: bool = False, root: Path = MIGRATIONS) -> int:
-    by, note = free_text(by, "--by", 100), free_text(note, "--note", 2000)
+    by = free_text(by, "--by", 100)
+    note = None if note is None else free_text(note, "--note", 2000)
     if not ROLE.fullmatch(loader_role):
         raise MigrateError(f"--loader-role không hợp lệ: {loader_role!r}")
     text, digest = load(root, name)
@@ -306,8 +307,8 @@ def rollback(db: Db, name: str, *, backup_dir: str | None, out_of_order: bool = 
     commit_at, why = single_block(rb_text)
     if commit_at is None:
         raise MigrateError(f"{rb_name} không phải một khối BEGIN … COMMIT ({why}): lùi tay theo runbook")
-    rows = db.state()
-    row = (rows or {}).get(name)
+    rows = db.state() or {}
+    row = rows.get(name)
     if row is None:
         raise MigrateError(f"{name} chưa ghi trong bảng: không lùi bằng lệnh này")
     if row["sha256"] != digest:
