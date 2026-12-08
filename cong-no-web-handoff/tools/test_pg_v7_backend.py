@@ -80,6 +80,7 @@ from test_pg_v7_backend_locks import (
     check_csm_migration,
     check_locks,
 )
+from test_pg_v7_backend_migrate import check_tool as check_migrate_tool
 from test_pg_v7_backend_offset import (
     check_ct_01,  # noqa: F401  (CHECKS.update looks it up in globals())
     check_ct_02,  # noqa: F401  (CHECKS.update looks it up in globals())
@@ -168,7 +169,6 @@ from test_pg_v7_backend_vat import (
 )
 from test_pg_v7_backend_xoa_dong import check_delete_rows
 from test_pg_v7_backend_zalo_group import check_zalo_group
-from test_pg_v7_migrate import check_tool as check_migrate_tool
 
 # Other V7 tools import these from here.
 __all__ = ['DATABASE', 'FUNCTIONS', 'IMAGE', 'LABEL_RUN', 'LABEL_TEST', 'LABEL_VALUE', 'ROOT', 'SCHEMA', 'SHEET_MIGRATION', 'HarnessError', 'Pg', 'PsqlSession', 'actor_sql', 'allocations', 'assert_allocations', 'call', 'case', 'import_book', 'inspect_owned', 'inspect_volume', 'lit', 'months', 'new_book', 'reject_call', 'require', 'run', 'trip_json', 'version']

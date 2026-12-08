@@ -1,7 +1,7 @@
 """Lệnh áp migration có ghi bảng (MIGRATION-GHI, 8/12/2026), phần không cần DB.
 
 Tách câu SQL như psql để chèn dòng ghi bảng trước COMMIT cuối, phân loại trạng thái, thứ tự áp, từ chối trước khi ghi, và
-danh sách ghi bù phủ đúng các file có trước bảng. Chạy thật với PostgreSQL ở `tools/test_pg_v7_migrate.py` (harness
+danh sách ghi bù phủ đúng các file có trước bảng. Chạy thật với PostgreSQL ở `tools/test_pg_v7_backend_migrate.py` (harness
 `--migration-test`).
 """
 
