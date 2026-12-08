@@ -1094,7 +1094,8 @@ TOOLS: tuple[Tool, ...] = (
          "Gọi tiếp bo_qua_tiep nếu còn; không tự kết luận nhập trùng.", {"bo_qua": {"type": "integer"}}, (), container_trung),
     Tool("no_cuoi_thang", "Tổng nợ cuối từng tháng của cả công ty (mọi khách), mặc định 12 tháng tới tháng này; `tu`, `den` "
          "YYYY-MM, tối đa 36 tháng, không quá tháng này. Mỗi tháng: nợ cuối tháng và số khách còn nợ, khách trả dư, số dư ròng, "
-         "đầu tháng, phát sinh, đã thu. Dùng cho câu nợ cuối tháng, nợ tăng hay giảm qua các tháng, vẽ biểu đồ theo tháng.",
+         "đầu tháng, phát sinh, đã thu; tháng này chưa hết là số đến hôm nay. Dùng cho câu nợ cuối tháng, nợ tăng hay giảm qua các "
+         "tháng, vẽ biểu đồ theo tháng.",
          {"tu": MONTH_PARAM, "den": MONTH_PARAM}, (), no_cuoi_thang),
     Tool("khoang_thoi_gian", "Đổi 'hai tháng vừa rồi', 'trên 3 tháng', 'từ 3 tháng' ra mốc lịch giờ Việt Nam. "
          "Nêu khoảng đã dùng. Riêng trễ nợ dùng danh_sach_khach tre_thang/so_sanh, không dùng tuổi ngày chuyến.",
