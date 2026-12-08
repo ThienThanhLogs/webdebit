@@ -51,6 +51,8 @@ CONFIG_TOP = re.compile(r"v7-config-[0-9]{8}-[0-9]{6}\Z")
 CONFIG_SEALED = re.compile(r"v7-config-[0-9]{8}-[0-9]{6}\.tar\.age\Z")
 DB_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}\Z")
 AGE = ["age"]  # on PATH (/usr/bin/age on hao); tests swap in a fake
+# PHUC-HOI-THU-01: PC chạy `v7_restore_drill.py` dưới pythonw (Task Scheduler); lệnh con không được bật cửa sổ console. 0 ngoài Windows.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # What a rebuild of hao needs besides the dump. Globs only: the values (env files,
 # service-account keys) exist only inside the age archive. No match is reported.
 CONFIG_PATHS = (
@@ -133,7 +135,7 @@ class Pg:
                 self.args(program, *args), env=self.env,
                 input=text.encode("utf-8") if text is not None else None,
                 stdin=stdin, stdout=stdout or subprocess.PIPE, stderr=subprocess.PIPE,
-                timeout=300, check=False)
+                timeout=300, check=False, creationflags=NO_WINDOW)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise BackupError(f"{program} unavailable/timed out") from exc
         if result.returncode:
@@ -158,7 +160,7 @@ class Snapshot:
             self.process = subprocess.Popen(
                 self.pg.args("psql", "-X", "-qAt", "-w", "-v", "ON_ERROR_STOP=1"),
                 env=self.pg.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=self.errors, text=True, encoding="utf-8", bufsize=1)
+                stderr=self.errors, text=True, encoding="utf-8", bufsize=1, creationflags=NO_WINDOW)
         except OSError as exc:
             self.errors.close()
             raise BackupError("psql unavailable") from exc

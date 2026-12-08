@@ -1050,7 +1050,8 @@ python -I -c "import sys; sys.path.insert(0, sys.argv[1]); import v7_backup as b
 ### O6. Theo dõi và rollback
 
 Hằng ngày: `systemctl is-failed v7-backup-offsite.service` và dòng cuối `pull.log` là `PASS` với `newest=` của ngày đó.
-Hằng tháng: O5 với bản mới nhất. Rollback: `sudo systemctl disable --now v7-backup-offsite.timer`,
+Hằng tháng: O5 với bản mới nhất; từ 8/12/2026 phần phục hồi chạy tự động mỗi tuần trên PC
+([diễn tập phục hồi](#diễn-tập-phục-hồi-hằng-tuần-bổ-sung-8122026--task-webdebit-v7-restore-drill)). Rollback: `sudo systemctl disable --now v7-backup-offsite.timer`,
 `Disable-ScheduledTask -TaskName 'Webdebit V7 Backup Pull'` trên PC, xóa dòng `authorized_keys` của O2; giữ các bản đã có.
 Gỡ hẳn: xóa hai unit, `daemon-reload`; chỉ xóa hộp chờ và bản trên PC khi người dùng đồng ý. Đổi khóa age (mất hoặc lộ):
 tạo cặp mới ở O1, thay `/etc/webdebit-backup/v7-offsite.recipients`; giữ khóa cũ tới khi bản mã hóa bằng nó hết hạn giữ.
@@ -2537,6 +2538,102 @@ hỏng rồi chạy `--dry-run`; dòng "Ổ cứng … tự báo sắp hỏng" p
 
 **Tắt:** `systemctl disable --now webdebit-smart.timer`, xóa ba file, `daemon-reload`, `rm -r /var/lib/webdebit-smart` (thư mục
 không có thì phép kiểm im). `/var/lib/v7-watchdog/smart.json` để lại cũng không sao.
+
+### Diễn tập phục hồi hằng tuần (bổ sung 8/12/2026) — task `Webdebit V7 Restore Drill`
+
+Quyết định: [`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md) (ĐỀ XUẤT); spec: [v7-phuc-hoi-thu](../specs/v7-phuc-hoi-thu.md).
+PC kéo bản sao chạy `tools/v7_restore_drill.py`: giải mã bản mới nhất đã kéo, phục hồi vào PostgreSQL 18.6 dùng một lần trong
+Docker, chạy checker, dọn sạch, gửi một dòng JSON lên `hao`. Máy canh đọc kết quả bằng `tools/v7_restore_watch.py` (lên bằng
+`Deploy hao`); thư mục kết quả chưa có thì im. Không đổi unit nào của `hao`, không chạy mã release dưới root.
+
+**Trên `hao` (một lần, sudo; xin lượt, nhật ký trong `deploys/`).** Chép `~/.ssh/authorized_keys` của `<admin>` vào
+`<evidence_dir>` trước. Lệnh nhận `/usr/local/sbin/webdebit-restore-report` (root, 755; gói cấu hình đã chép `/usr/local/sbin`):
+
+```sh
+#!/bin/sh
+# PHUC-HOI-THU-01: nhan ket qua dien tap phuc hoi tu PC. Lenh bat buoc cua mot khoa SSH (authorized_keys command=).
+# Nhan la doi so co dinh trong authorized_keys, PC khong chon duoc. Doc toi da 4096 byte stdin, ghi nguyen van vao
+# /var/lib/webdebit-restore-drill/<nhan>.json cho may canh (v7app, qua nhom) doc; may canh kiem noi dung.
+set -eu
+label=${1:-}
+case $label in
+    ''|-*|*[!a-z0-9-]*) echo "bad label" >&2; exit 2 ;;
+esac
+[ "${#label}" -le 32 ] || { echo "bad label" >&2; exit 2; }
+dir=/var/lib/webdebit-restore-drill
+umask 027
+tmp=$(mktemp "$dir/.$label.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+head -c 4096 > "$tmp"
+chmod 640 "$tmp"
+mv -f "$tmp" "$dir/$label.json"
+trap - EXIT
+echo ok
+```
+
+```bash
+sudo install -d -o <admin> -g v7app -m 2750 /var/lib/webdebit-restore-drill
+```
+
+Nhóm `v7app` thừa hưởng theo bit setgid nên máy canh (chạy dưới `v7app`, `ProtectSystem=strict` vẫn đọc được `/var/lib`) đọc được
+file 640. Thêm đúng một dòng vào `authorized_keys` của `<admin>` (khóa công khai ở bước PC 1; `<nhãn>` là tên PC, chữ thường):
+
+```text
+restrict,from="<pc_ip>",command="/usr/local/sbin/webdebit-restore-report <nhãn>" ssh-ed25519 AAAA… webdebit-v7-restore-report
+```
+
+**Trên PC (PowerShell, chủ máy).**
+
+1. Khóa SSH riêng để báo kết quả (cách tạo và lưu ý PowerShell 7 như [O1](#o1-khóa-trên-pc-powershell-user-chủ-máy)):
+   `ssh-keygen -t ed25519 -N '""' -C webdebit-v7-restore-report -f "$env:USERPROFILE\.ssh\webdebit-v7-restore-report-ed25519"`.
+   `known_hosts` đã có khóa máy của `<hao_ip>` từ task kéo.
+2. Thư mục riêng `<drill_tools>` (không dùng chung thư mục ghim của task kéo, để đổi bản này không đụng task kéo), quyền như O4.
+   Chép `cong-no-web-handoff/tools/v7_restore_drill.py` và `v7_backup.py` **của cùng một commit** vào đó; `Get-FileHash` phải
+   bằng `git show <commit>:<đường dẫn> | sha256sum` (chép bằng `git show … > file` ở Git Bash để giữ LF, không chép từ checkout
+   Windows đã đổi sang CRLF).
+3. Bản clone trần để lấy checker và bảng băm theo commit (job tự `fetch` `main` mỗi lượt, lỗi mạng thì dùng bản đang có):
+   `git clone --bare --single-branch --branch main https://github.com/ThienThanhLogs/webdebit.git "<drill_tools>\repo.git"`.
+4. Lượt đầu chạy tay để thấy kết quả (đường dẫn đầy đủ của `age.exe`, `docker.exe`, `git.exe`; Task Scheduler không chắc có
+   cùng `PATH`):
+
+```powershell
+& "<python_dir>\python.exe" -I "<drill_tools>\v7_restore_drill.py" --pulled "<pc_dir>" --identity "$env:USERPROFILE\.ssh\webdebit-v7-backup-age-key.txt" --repo "<drill_tools>\repo.git" --label <nhãn> --report-host <hao_ip> --report-user <admin> --report-key "$env:USERPROFILE\.ssh\webdebit-v7-restore-report-ed25519" --age "<age.exe>" --docker "<docker.exe>" --git "<git.exe>" --ssh "C:\Windows\System32\OpenSSH\ssh.exe" --force
+```
+
+**Đạt khi** mã thoát 0, dòng cuối `<pc_dir>\restore-drill.log` là `<giờ> PASS step=done archive=… tables=<N> customers=<M>
+checker=<commit> … | reported`, `docker ps -a --filter label=codex.test` không còn container `webdebit-restore-drill-*`, `%TEMP%`
+không còn `webdebit-restore-drill-*`; trên `hao` có `/var/lib/webdebit-restore-drill/<nhãn>.json` (640, nhóm `v7app`) và
+`sudo -u v7app … v7_watchdog.py --dry-run` không có dòng "Diễn tập phục hồi". Mã thoát 2 là hỏng (bước và chi tiết ở log);
+3 là đạt mà không gửi được lên `hao` (khóa, `authorized_keys`, mạng).
+
+5. Lịch: gọi mỗi ngày, job tự bỏ qua khi lượt đạt gần nhất chưa gần 7 ngày (in `NOT DUE`, không ghi log). Giờ chọn lúc PC thường
+   bật và Docker đang chạy; Docker tắt thì lượt là `SKIP`, hôm sau thử lại. Chạy khi chủ máy đăng nhập như task kéo:
+
+```powershell
+Register-ScheduledTask -TaskName 'Webdebit V7 Restore Drill' -Description 'Diễn tập phục hồi bản V7 đã kéo vào PostgreSQL dùng một lần trong Docker (v7_restore_drill.py, PHUC-HOI-THU-01)' -Action (New-ScheduledTaskAction -Execute '<python_dir>\pythonw.exe' -Argument '-I "<drill_tools>\v7_restore_drill.py" --pulled "<pc_dir>" --identity "<pc_ssh_dir>\webdebit-v7-backup-age-key.txt" --repo "<drill_tools>\repo.git" --label <nhãn> --report-host <hao_ip> --report-user <admin> --report-key "<pc_ssh_dir>\webdebit-v7-restore-report-ed25519" --age "<age.exe>" --docker "<docker.exe>" --git "<git.exe>" --ssh "C:\Windows\System32\OpenSSH\ssh.exe"') -Trigger (New-ScheduledTaskTrigger -Daily -At 12:15) -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 45) -MultipleInstances IgnoreNew) -Principal (New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited)
+```
+
+`Start-ScheduledTask` rồi `Get-ScheduledTaskInfo`: `LastTaskResult` 0 (lượt vừa chạy tay còn mới nên job in `NOT DUE`).
+
+**Máy canh** (nhóm sao lưu, [spec](../specs/v7-canh-bao.md)): báo khi lượt gần nhất của mọi PC là hỏng (nêu bước, giờ, PC), hoặc
+không PC nào đạt trong 8 ngày (`WEBDEBIT_ALERT_RESTORE_DAYS` trong `alert.env`). File sai khuôn thì báo "Không đọc được kết quả
+… của PC <nhãn>". Thử không gửi email: dưới `v7app` trỏ `WEBDEBIT_RESTORE_DRILL_DIR` vào thư mục có `<nhãn>.json` giả với
+`"status":"FAIL"` rồi chạy `--dry-run`.
+
+**Hỏng thì làm gì.** Đọc dòng cuối `restore-drill.log` trên PC (`detail=`): `pick`/`checksum` là task kéo có vấn đề (xem
+`pull.log`); `decrypt` là sai khóa age; `globals`/`database`/`restore` là bản hay gói cấu hình không dựng lại được, làm tay theo
+[O5](#o5-phục-hồi-thử-từ-bản-trên-pc-sau-khi-cài-và-hằng-tháng) và [K4](#k4-kiểm-trên-pc-sau-khi-cài-và-hằng-tháng-cùng-o5) để
+thấy lỗi; `catalog` là DB phục hồi không khớp bảng băm nào trên `main` (`detail` nêu tên hàm/view lệch); `checker` là checker
+sau triển khai báo lỗi trên bản phục hồi; `cleanup` là còn sót container hay thư mục giải mã, xóa tay. Sửa xong chạy lại bằng
+`--force`.
+
+**Tắt:** `Disable-ScheduledTask -TaskName 'Webdebit V7 Restore Drill'` trên PC; trên `hao` xóa dòng `authorized_keys`,
+`/usr/local/sbin/webdebit-restore-report` và `/var/lib/webdebit-restore-drill` (thư mục không có thì máy canh im). Thêm PC thứ
+hai: một khóa và một dòng `authorized_keys` với nhãn khác; máy canh lấy lượt mới nhất của mọi PC.
+
+Map kiểm: `v7_restore_drill.execute/match_commit/due` → `tests/test_v7_restore_drill.py` (lệnh giả, tar thật nhỏ);
+`v7_restore_watch.check` → `tests/test_v7_restore_watch.py`; nối vào máy canh → `tests/test_v7_watchdog.py`; cả ba trong
+`npm run check`. Không chứng minh Task Scheduler, `authorized_keys`, lệnh nhận hay Docker thật: phần đó ở nhật ký cài.
 
 ## Bot Zalo hỏi đáp (ZALO-BOT-01) — unit `v7-zalo-bot` và `v7-zalo-kenh`
 
