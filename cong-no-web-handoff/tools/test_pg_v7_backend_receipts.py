@@ -540,3 +540,49 @@ def check_delete_month_adjustment(pg: Pg) -> None:
     reject_call(pg, "delete_month_adjustment", c, version(pg, c), "xdc-locked", locked, error="MONTH_LOCKED")
     pg.true(f"EXISTS (SELECT 1 FROM sokhach.v_adjustment_current WHERE id={locked})", "locked reject changed data")
     assert_allocations(pg, c)
+
+
+def check_edit_month_adjustment(pg: Pg) -> None:
+    """SUA-DC-THANG-01: sửa điều chỉnh cả tháng = ghi dòng mới + đảo dòng cũ một lệnh; phân bổ như hai lệnh riêng, tất cả hoặc không."""
+    c = new_book(pg, ("2026-01-01", 100), ("2026-02-01", 200))
+    call(pg, "set_month_lock", c, 0, "sdc-open", "2026-01-01", "false")
+    call(pg, "record_receipt", c, version(pg, c), "sdc-r", "2026-03-01", "THU TIỀN", 150)
+    adj = call(pg, "adjust_month", c, version(pg, c), "sdc-a", "2026-01-01", 60, "thử")["adjustment_id"]
+    # Không đổi gì, số 0, dòng không có, dòng của sổ khác: không ghi gì.
+    v = version(pg, c)
+    for key, args, error in (("sdc-same", (adj, 60, "thử"), "INVALID_ADJUSTMENT"), ("sdc-zero", (adj, 0, "x"), "INVALID_ADJUSTMENT"),
+                             ("sdc-none", (0, 5, None), "ADJUSTMENT_NOT_FOUND")):
+        reject_call(pg, "edit_month_adjustment", c, v, key, *args, error=error)
+    other = new_book(pg, ("2026-01-01", 100))
+    reject_call(pg, "edit_month_adjustment", other, 0, "sdc-other", adj, 5, None, error="ADJUSTMENT_NOT_FOUND")
+    reject_call(pg, "edit_month_adjustment", c, v - 1, "sdc-stale", adj, 5, None, error="STALE_LEDGER")
+    require(version(pg, c) == v, "rejected edit wrote")
+    result = call(pg, "edit_month_adjustment", c, v, "sdc-edit", adj, -30, "giảm")
+    require(result["adjustment_id"] == adj and result["version"] == v + 3, f"edit result wrong: {result}")
+    require(call(pg, "edit_month_adjustment", c, v, "sdc-edit", adj, -30, "giảm") == result and version(pg, c) == v + 3,
+            "same-key retry wrote again")
+    shown = call(pg, "get_ledger", c)["adjustments"]
+    require([(row["id"], row["amount_vnd"], row["note"]) for row in shown] == [(result["new_adjustment_id"], "-30", "giảm")],
+            f"edited ledger wrong: {shown}")
+    # Như chỉ có điều chỉnh -30 từ đầu: tháng 1 còn 70, phiếu 150 trả hết tháng 1 rồi 80 vào tháng 2.
+    require(allocations(pg, c, "PH-001") == [("2026-01-01", "debt", "70"), ("2026-02-01", "debt", "80")]
+            and [r[1] for r in months(pg, c)][:2] == ["0", "120"], "edit did not reallocate FIFO")
+    kinds = pg.value(f"SELECT string_agg(kind||':'||idempotency_key, ',' ORDER BY id) FROM sokhach.event "
+                     f"WHERE customer_id={c} AND idempotency_key LIKE 'sdc-edit%' AND kind<>'reallocation'")
+    require(kinds == "adjust_month:sdc-edit#1,adjust_month_delete:sdc-edit#2", f"edit audit wrong: {kinds}")
+    # Sửa chỉ ghi chú cũng được; dòng đã sửa (đã đảo) không sửa lại được.
+    note_only = call(pg, "edit_month_adjustment", c, version(pg, c), "sdc-note", result["new_adjustment_id"], -30, "giảm giá")
+    reject_call(pg, "edit_month_adjustment", c, version(pg, c), "sdc-again", adj, 5, None, error="ADJUSTMENT_NOT_FOUND")
+    # Tháng chỉ còn dòng điều chỉnh (không số dư đầu, không chuyến) vẫn sửa được: ghi trước xóa sau.
+    lone = new_book(pg, ("2026-01-01", 100))
+    call(pg, "set_month_lock", lone, 0, "sdc-lone-open", "2026-01-01", "false")
+    one = call(pg, "adjust_month", lone, version(pg, lone), "sdc-lone-a", "2026-01-01", 9, None)["adjustment_id"]
+    call(pg, "edit_month_adjustment", lone, version(pg, lone), "sdc-lone-e", one, 12, None)
+    require([row["amount_vnd"] for row in call(pg, "get_ledger", lone)["adjustments"]] == ["12"], "lone month edit wrong")
+    # Tháng khóa: mở khóa trước, không ghi gì.
+    call(pg, "set_month_lock", c, version(pg, c), "sdc-lock", "2026-01-01", "true")
+    v = version(pg, c)
+    reject_call(pg, "edit_month_adjustment", c, v, "sdc-locked", note_only["new_adjustment_id"], 1, None, error="MONTH_LOCKED")
+    require(version(pg, c) == v and pg.value("SELECT count(*) FROM sokhach.event WHERE idempotency_key LIKE 'sdc-locked%'") == "0",
+            "locked edit wrote")
+    assert_allocations(pg, c)

@@ -9,7 +9,8 @@ Người dùng cho **xóa dòng điều chỉnh cả tháng** trên sổ V7, tha
 1. Tháng đang mở: bấm ô số tiền của dòng "Điều chỉnh cả tháng" → hỏi xác nhận → **Xóa hẳn**. (Từ 3/12/2026 bấm thùng rác ở ô cột STT của dòng, hiện khi rê chuột hoặc đứng ở dòng: [`NUT-XOA-DONG-01`](nut-xoa-dong-01.md).) Tháng khóa không có nút; mở khóa trước (như lúc thêm điều chỉnh cả tháng).
 2. Xóa là thêm một dòng đảo dấu trỏ về dòng gốc; bảng điều chỉnh vẫn chỉ thêm, không sửa/xóa hàng. Cặp gốc + đảo cùng tháng, tổng 0, và **cả hai ẩn khỏi sổ**. Nợ tháng bỏ đúng số của dòng; phân bổ lại phiếu chưa hủy theo nợ cũ trước.
 3. Lịch sử ghi "Xóa điều chỉnh cả tháng", số và ghi chú của dòng → 0, người làm. Không có nút hoàn tác; muốn lại thì thêm điều chỉnh mới.
-4. Chỉ dòng điều chỉnh cả tháng. Điều chỉnh chuyến, điều chỉnh do sửa/xóa dòng sổ gốc và phần chênh khi sửa giá tháng khóa không xóa theo lối này.
+4. Từ 8/12/2026 dòng này cũng sửa được số/ghi chú tại chỗ: [`SUA-DC-THANG-01`](sua-dc-thang-01.md).
+5. Chỉ dòng điều chỉnh cả tháng. Điều chỉnh chuyến, điều chỉnh do sửa/xóa dòng sổ gốc và phần chênh khi sửa giá tháng khóa không xóa theo lối này.
 
 ## Ngày / nguồn
 

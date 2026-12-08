@@ -4,7 +4,8 @@ Mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
 
     API → bộ não  {"v":1,"type":"web_ping","login":"…"}
     bộ não → API  {"v":1,"type":"web_pong","bat":true}
-    API → bộ não  {"v":1,"type":"web_ask","ref":"<16 hex>","login":"…","text":"…"[,"buoc":true]}
+    API → bộ não  {"v":1,"type":"web_ask","ref":"<16 hex>","login":"…","text":"…"[,"buoc":true][,"cuoc":"…"][,"model":"nhanh"|"ky"]
+                   [,"anh":{"loai":"image/jpeg","du_lieu":"<base64>"}]}   (ảnh kèm, HOI-MAN-01 mục 9: đọc trước, không lưu)
     bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"<tên công cụ>"}   (0..n dòng, chỉ khi có "buoc": true)
     bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"nghi","chu":"…"}   (phần nghĩ, xen giữa các bước)
     bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]
@@ -49,10 +50,9 @@ import copy
 import json
 import re
 import threading
-from collections.abc import Callable
 from dataclasses import dataclass
 
-from . import config, core, cuoc, ghim, man_truoc, model, nghi, protocol, tools
+from . import config, core, cuoc, doc_anh, ghim, man_truoc, model, nghi, protocol, tools
 from .protocol import ProtocolError
 
 REF = re.compile(r"^[0-9a-f]{16}$")
@@ -63,13 +63,16 @@ MAX_THINKS = 24             # đoạn nghĩ mỗi câu (dòng `web_step` tên `n
 MAX_THINK_CHARS = 6000      # tổng chữ nghĩ mỗi câu
 TOOL_NAME = re.compile(r"^[a-z_]{1,40}$")
 ASK_KEYS = {"v", "type", "ref", "login", "text"}
-ASK_EXTRA = {"buoc", "cuoc", "model"}   # tùy chọn: xin bước tra, mã cuộc, mức model (API chỉ gửi cho quản lý)
+ASK_EXTRA = {"buoc", "cuoc", "model", "anh"}   # tùy chọn: xin bước tra, mã cuộc, mức model (API chỉ gửi cho quản lý), ảnh kèm
+# Dòng `web_ask` có ảnh kèm (HOI-MAN-01 mục 9) dài tới chừng 2 MB (base64 của ảnh 1,5 MB); các dòng khác vẫn ngắn.
+MAX_LINE = doc_anh.MAX_B64 + 64 * 1024
 # Mức model quản lý chọn cho từng câu trên trang Hỏi đáp (HOI-MAN-01 mục 8): (model, mức nghĩ) của bộ trả lời cũ, gọi thẳng
 # Anthropic. Hermes web chỉ chạy model trong config.yaml của nó, nên chọn mức nào khác "Thường" là đi bộ trả lời cũ.
 TIERS = {"nhanh": ("claude-haiku-5-5", "medium"), "ky": ("claude-opus-5-5", "high")}
 MAX_CONTEXTS = 5            # kết quả câu trước (sửa màn) giữ cho 5 cuộc dùng gần nhất mỗi login
 READ_SECONDS = 5            # API gửi dòng ngay khi nối; chậm hơn là kết nối lạ
 OFF = "Ô hỏi đáp chưa bật cho tài khoản này."
+IMAGE_UNREAD = "Bot chưa đọc được ảnh gửi kèm. Gửi lại ảnh, hay gõ số tiền, ngày trong ảnh vào câu hỏi."
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,7 @@ class Ask:
     steps: bool = False     # API muốn nhận `web_step` trước câu trả lời
     chat: str | None = None  # mã cuộc trên trang Hỏi đáp (cuoc.py); None là trang cũ: ngữ cảnh theo login như trước
     tier: str | None = None  # mức model (`TIERS`); None là "Thường": bộ trả lời đang bật cho login
+    image: doc_anh.Image | None = None   # ảnh gửi kèm (đã kiểm); chỉ ở RAM tới khi đọc xong, không ghi đâu cả
 
 
 @dataclass(frozen=True)
@@ -95,7 +99,7 @@ class Flag:
 
 def parse(line: bytes) -> Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Unpin | ghim.Open | cuoc.ListChats | cuoc.GetChat | cuoc.DeleteChat:
     """Một dòng từ API → `Ping`, `Ask` hoặc `Flag`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
-    if len(line) > protocol.MAX_LINE:
+    if len(line) > MAX_LINE:
         raise ProtocolError("line_too_long")
     try:
         data = json.loads(line)
@@ -120,7 +124,10 @@ def parse(line: bytes) -> Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Un
         tier = data.get("model")
         if "model" in data and tier not in TIERS:
             raise ProtocolError("bad_model")
-        return Ask(ref, login, text.strip(), steps, cuoc.chat_id_of(data), tier)
+        image = doc_anh.decode(data["anh"]) if "anh" in data else None
+        if "anh" in data and image is None:
+            raise ProtocolError("bad_image")
+        return Ask(ref, login, text.strip(), steps, cuoc.chat_id_of(data), tier, image)
     if kind == "web_flag" and set(data) == {"v", "type", "ref", "login"}:
         if not isinstance(data["ref"], str) or not REF.fullmatch(data["ref"]):
             raise ProtocolError("bad_ref")
@@ -152,19 +159,15 @@ class StepWriter:
     `MAX_STEPS`, bỏ tên lạ. `flush()` (trên vòng sự kiện) ghi nốt các bước chưa ghi: gọi ngay trước dòng trả lời, để bước luôn đi
     trước câu trả lời dù lịch của vòng sự kiện chạy việc nào trước (API ngừng đọc ở dòng trả lời). Mỗi bước ghi đúng một lần, theo thứ
     tự. Kết nối đã đóng hay vòng sự kiện đã dừng thì im lặng: bước tra chỉ để xem, không được làm hỏng câu trả lời. `think(chu)`
-    như `note` cho phần nghĩ: che số, cắt đoạn (`nghi.clean`), xếp cùng hàng với các bước nên giữ đúng thứ tự.
+    như `note` cho phần nghĩ: che số, cắt đoạn (`nghi.clean`), xếp cùng hàng với các bước nên giữ đúng thứ tự. Chữ nghĩ hiện đúng như
+    model viết, không dịch (HOI-MAN-01 mục 6: lượt dịch bị Anthropic từ chối, người dùng chọn giữ phần nghĩ 8/12/2026)."""
 
-    `translate` (nghi_dich.Dich, người dùng chọn 7/12/2026): đoạn nghĩ dịch sang tiếng Việt rồi che số lần nữa. Dịch mất chừng một
-    giây, mà với Hermes bước tra báo từ luồng khác: đoạn nghĩ giữ chỗ trong hàng trước khi dịch, bước đến sau đứng chờ sau chỗ đó,
-    nên thứ tự nghĩ, bước vẫn như model làm. `cost_nano_usd`: tiền dịch của câu này (cộng vào tiền câu trong nhật ký)."""
-
-    def __init__(self, ref: str, writer: asyncio.StreamWriter, translate: Callable[[str], tuple[str, int]] | None = None):
-        self.ref, self.writer, self.translate = ref, writer, translate
+    def __init__(self, ref: str, writer: asyncio.StreamWriter):
+        self.ref, self.writer = ref, writer
         self.loop = asyncio.get_running_loop()
         self.lock = threading.Lock()
-        self.lines: list[bytes | None] = []   # None: chỗ của một đoạn nghĩ đang dịch
+        self.lines: list[bytes] = []
         self.sent = 0
-        self.cost_nano_usd = 0
         self.steps = 0
         self.thinks = 0
         self.think_chars = 0
@@ -188,34 +191,17 @@ class StepWriter:
                 return
             self.thinks += 1
             self.think_chars += len(chu)
-            slot, after = len(self.lines), self.steps
-            self.lines.append(None)
-        if self.translate is not None:
-            try:
-                said, spent = self.translate(chu)
-            except Exception:  # noqa: BLE001 - dịch hỏng: hiện chữ gốc, không làm hỏng câu trả lời
-                said, spent = chu, 0
-            chu = nghi.clean(said) or chu
-        else:
-            spent = 0
-        with self.lock:
-            self.cost_nano_usd += spent
-            self.thoughts.append({"sau": after, "chu": chu})
-            self.lines[slot] = step(self.ref, nghi.TOOL, chu)
+            self.thoughts.append({"sau": self.steps, "chu": chu})
+            self.lines.append(step(self.ref, nghi.TOOL, chu))
         self._wake()
 
     def _wake(self) -> None:
         with contextlib.suppress(RuntimeError):
             self.loop.call_soon_threadsafe(self.flush)
 
-    def flush(self, final: bool = False) -> None:
-        """Ghi các dòng chưa ghi, dừng ở chỗ đoạn nghĩ còn đang dịch. `final` (ngay trước dòng trả lời): bỏ qua chỗ còn trống."""
+    def flush(self) -> None:
         with self.lock:
-            fresh = []
-            while self.sent < len(self.lines) and (self.lines[self.sent] is not None or final):
-                if self.lines[self.sent] is not None:
-                    fresh.append(self.lines[self.sent])
-                self.sent += 1
+            fresh, self.sent = self.lines[self.sent:], len(self.lines)
         with contextlib.suppress(RuntimeError, OSError):
             for line in fresh:
                 self.writer.write(line)
@@ -386,15 +372,32 @@ class WebChannel:
         # Hermes web cho login trong `hermes_web` (HERMES-WEB-01); quản lý chọn mức khác "Thường" thì bộ trả lời cũ với model đó.
         answerer = service.tiers.get(event.tier) or service.web_answerer(user.login)
         # Chỉ truyền `progress`, `think` khi API xin bước: bộ trả lời không có các tham số đó (bản giả) vẫn chạy như trước.
-        progress = StepWriter(event.ref, writer, service.dich) if event.steps and writer is not None else None
+        progress = StepWriter(event.ref, writer) if event.steps and writer is not None else None
         steps = {"progress": progress.note, "think": progress.think} if progress is not None else {}
+        read_cost = 0
+        if event.image is not None:
+            # Ảnh kèm (HOI-MAN-01 mục 9): đọc trước thành kết quả `doc_anh`, đưa bộ trả lời như một lần tra sẵn. Bước hiện ngay,
+            # trước lúc đọc (vài giây); bộ trả lời không báo lại bước này.
+            if progress is not None:
+                progress.note(doc_anh.NAME)
+            seen, read_cost = await asyncio.to_thread(service.doc_anh, event.image) if service.doc_anh is not None else (None, 0)
+            if seen is None:
+                if progress is not None:
+                    progress.flush()
+                now = service.clock()
+                service.counters.add("web_anh_loi", now)
+                service.write_log({**base, "outcome": "error", "question": event.text, "problems": ["anh_khong_doc"], "anh": True,
+                                   "cost_nano_usd": read_cost, "latency_ms": int((now - started) * 1000)}, now)
+                return await done("error", IMAGE_UNREAD, steps=progress.names if progress is not None else (),
+                                  cost=cost_of(service, read_cost, doc_anh.MODEL))
+            steps["extra"] = (seen,)
         try:
             result = await asyncio.to_thread(answerer.answer, user, event.text, history, link_base="", screens=True,
                                              previous=previous, **steps)
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
             result = model.Answer(model.FAILED, "error", problems=["unexpected"])
         if progress is not None:
-            progress.flush(final=True)   # bước nào chưa ghi thì ghi ngay, trước dòng trả lời mà handle() sắp ghi
+            progress.flush()   # bước nào chưa ghi thì ghi ngay, trước dòng trả lời mà handle() sắp ghi
         now = service.clock()
         service.counters.add(f"web_{result.outcome}", now)
         if answerer is not service.answerer:
@@ -406,15 +409,18 @@ class WebChannel:
             if kept is not None:
                 keep_previous(service, user.login, ctx, kept)
             service.pins.remember(user.login, event.ref, ghim.recipe_of(result))   # nút Ghim của màn này
-        spent = result.cost_nano_usd + (progress.cost_nano_usd if progress is not None else 0)
+        spent = result.cost_nano_usd + read_cost
         used = getattr(answerer, "model", None)
         used = used if isinstance(used, str) and used else service.cfg.model   # bản giả trong test không có model
         service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
                            "problems": result.problems, "model": used, "cost_nano_usd": spent, **({"muc": event.tier} if event.tier else {}),
                            "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history),
                            "man": (result.man or {}).get("loai"), "ket_qua_truoc": result.reused,
-                           "tra_truoc": result.prefetched, **({"cuoc": True} if event.chat else {})}, now)
+                           "tra_truoc": result.prefetched, **({"cuoc": True} if event.chat else {}),
+                           **({"anh": True} if event.image is not None else {})}, now)
         text, notes, link = split(result)
+        if event.image is not None and result.outcome == "answered":
+            notes = [*notes, doc_anh.NOTE]   # số tiền, ngày lấy từ ảnh là máy đọc: nhắc đối chiếu
         names = progress.names if progress is not None else result.tools[:MAX_STEPS]
         return await done(result.outcome, text, notes, link, result.man if result.outcome == "answered" else None,
                           names, progress.thoughts if progress is not None else (), cost_of(service, spent, used))

@@ -72,6 +72,8 @@ ROUTES = {
     "/api/v7/trips/adjust": ("adjust_trip", {"trip_id", "new_amount_vnd", "field", "new_value_vnd", "note"}),
     "/api/v7/months/adjust": ("adjust_month", {"debt_month", "amount_vnd", "note"}),
     "/api/v7/months/adjust/delete": ("delete_month_adjustment", {"adjustment_id"}),
+    # SUA-DC-THANG-01: sửa số/ghi chú điều chỉnh cả tháng = ghi dòng mới rồi xóa dòng cũ, một lệnh.
+    "/api/v7/months/adjust/edit": ("edit_month_adjustment", {"adjustment_id", "amount_vnd", "note"}),
     "/api/v7/receipts": ("record_receipt", {"date", "method", "amount_vnd", "reference"}),
     "/api/v7/receipts/meta": ("edit_receipt_meta", {"pid", "date", "method", "reference"}),
     "/api/v7/receipts/void": ("void_receipt", {"pid", "reason"}),
@@ -313,6 +315,7 @@ ARGUMENTS = {
     "adjust_trip": ("trip_id", "new_amount_vnd", "note", "field", "new_value_vnd"),
     "adjust_month": ("debt_month", "amount_vnd", "note"),
     "delete_month_adjustment": ("adjustment_id",),
+    "edit_month_adjustment": ("adjustment_id", "amount_vnd", "note"),
     "record_receipt": ("date", "method", "amount_vnd", "reference"),
     "edit_receipt_meta": ("pid", "date", "method", "reference"),
     "void_receipt": ("pid", "reason"),

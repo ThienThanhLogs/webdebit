@@ -218,7 +218,7 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
         elif not money(body.get("new_amount_vnd")):
             bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
     for name in ("amount_vnd", "unit_price_vnd", "other_fee_vnd"):
-        if name in fields and (name not in body or not money(body[name], signed=(name == "amount_vnd" and function == "adjust_month") or name == "other_fee_vnd",
+        if name in fields and (name not in body or not money(body[name], signed=(name == "amount_vnd" and function in ("adjust_month", "edit_month_adjustment")) or name == "other_fee_vnd",
                                                       nullable=name in ("unit_price_vnd", "other_fee_vnd"))):
             bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
     if function == "record_offset" and body["amount_vnd"] == "0":

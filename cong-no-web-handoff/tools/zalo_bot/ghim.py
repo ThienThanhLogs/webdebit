@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import config, cuoc, man, man_truoc, model, protocol, state, tools
+from . import config, cuoc, man, man_truoc, model, protocol, state, tools, tra_truoc
 from .protocol import ProtocolError
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -142,7 +142,7 @@ def _match(pattern: re.Pattern, value: object, code: str) -> str:
 
 
 class PinError(Exception):
-    """Mã lỗi ngắn trả về API: `khong_con`, `day`, `ghim_hong`."""
+    """Mã lỗi ngắn trả về API: `khong_con`, `day`, `ghim_hong`, `anh` (màn dựng từ ảnh kèm)."""
 
 
 def _valid_recipe(item: dict) -> bool:
@@ -256,6 +256,8 @@ class Store:
             if held is None or self.clock() - held[0] > RECENT_KEEP_SECONDS:
                 raise PinError("khong_con")
             recipe = held[1]
+            if any(name == tra_truoc.IMAGE for name, _args in recipe.calls):
+                raise PinError("anh")   # màn dựng từ ảnh kèm: ảnh không lưu nên không tra lại được (HOI-MAN-01 mục 9)
             pins = self._read()
             rows = pins.setdefault(owner(login), [])
             plain = recipe.plain()

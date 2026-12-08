@@ -1163,7 +1163,7 @@ ALTER VIEW sokhach.v_vat_row_web OWNER TO sokhach_owner;
 
 
 -- ------------------------------------------------------------------------------------------------------------
--- HÀM (169), sắp theo tên + chữ ký
+-- HÀM (170), sắp theo tên + chữ ký
 -- ------------------------------------------------------------------------------------------------------------
 
 -- FUNCTION sokhach._actor()
@@ -3789,6 +3789,33 @@ $function$;
 ALTER FUNCTION sokhach.edit_legacy_trip(bigint,bigint,text,bigint,text,text) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach.edit_legacy_trip(bigint,bigint,text,bigint,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sokhach.edit_legacy_trip(bigint,bigint,text,bigint,text,text) TO sokhach_app;
+
+-- FUNCTION sokhach.edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)
+CREATE OR REPLACE FUNCTION sokhach.edit_month_adjustment(customer_id bigint, expected_version bigint, idempotency_key text, adjustment_id bigint, amount_vnd bigint, note text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'sokhach', 'pg_temp'
+AS $function$
+DECLARE v_payload jsonb:=jsonb_build_object('command','edit_month_adjustment','adjustment_id',adjustment_id,
+   'amount_vnd',amount_vnd,'note',note);
+ v_retry jsonb; a sokhach.adjustment%ROWTYPE; v_added jsonb; v_deleted jsonb;
+BEGIN
+ v_retry:=sokhach._begin_command(customer_id,expected_version,idempotency_key,v_payload);
+ IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
+ SELECT a0.* INTO a FROM sokhach.adjustment a0
+ WHERE a0.id=edit_month_adjustment.adjustment_id AND a0.customer_id=edit_month_adjustment.customer_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'ADJUSTMENT_NOT_FOUND'; END IF;
+ IF amount_vnd IS NULL OR amount_vnd=0 OR (amount_vnd=a.amount_vnd AND note IS NOT DISTINCT FROM a.note)
+ THEN RAISE EXCEPTION 'INVALID_ADJUSTMENT'; END IF;
+ v_added:=sokhach.adjust_month(customer_id,expected_version,idempotency_key||'#1',a.debt_month,amount_vnd,note);
+ v_deleted:=sokhach.delete_month_adjustment(customer_id,(v_added->>'version')::bigint,idempotency_key||'#2',a.id);
+ RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,jsonb_build_object('adjustment_id',a.id,
+   'reversal_id',(v_deleted->>'reversal_id')::bigint,'new_adjustment_id',(v_added->>'adjustment_id')::bigint));
+END $function$;
+ALTER FUNCTION sokhach.edit_month_adjustment(bigint,bigint,text,bigint,bigint,text) OWNER TO sokhach_owner;
+REVOKE ALL ON FUNCTION sokhach.edit_month_adjustment(bigint,bigint,text,bigint,bigint,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sokhach.edit_month_adjustment(bigint,bigint,text,bigint,bigint,text) TO sokhach_app;
 
 -- FUNCTION sokhach.edit_offset_date(bigint,bigint,bigint,text,bigint,date)
 CREATE OR REPLACE FUNCTION sokhach.edit_offset_date(customer_id bigint, expected_version bigint, other_version bigint, idempotency_key text, offset_pair_id bigint, date date)

@@ -520,6 +520,14 @@ function apply(world, url, body) {
     if (!row) return [422, { error: 'ADJUSTMENT_NOT_FOUND', message: 'Không tìm thấy dòng điều chỉnh cả tháng, có thể đã xóa. Tải lại sổ.' }];
     world.adjustments = world.adjustments.filter(item => item !== row);
     event('adjust_month_delete', { adjustment: { ...row } }, { adjustment: { id: row.id, month: row.month, amount_vnd: '0', deleted: true } });
+  } else if (url === '/api/v7/months/adjust/edit') {
+    // Như edit_month_adjustment (SUA-DC-THANG-01): ghi dòng mới cùng tháng rồi xóa dòng cũ, một lệnh.
+    const old = world.adjustments.find(item => item.id === body.adjustment_id && item.trip_id == null && item.legacy_row_id == null);
+    if (!old) return [422, { error: 'ADJUSTMENT_NOT_FOUND', message: 'Không tìm thấy dòng điều chỉnh cả tháng, có thể đã xóa. Tải lại sổ.' }];
+    const row = { ...old, id: 2000 + world.adjustments.length, amount_vnd: body.amount_vnd, note: body.note };
+    world.adjustments = [...world.adjustments.filter(item => item !== old), row];
+    event('adjust_month', {}, { adjustment: { ...row } });
+    event('adjust_month_delete', { adjustment: { ...old } }, { adjustment: { id: old.id, month: old.month, amount_vnd: '0', deleted: true } });
   } else if (url === '/api/v7/sheet/road/assign') {
     // WEB-CHINH-01: chuyến bộ chờ chọn sổ vào sổ khác; sổ đang mở không đổi tiền, dòng chờ thôi hiện.
     world.sheetRoad = { ...world.sheetRoad, items: world.sheetRoad.items.filter(item => item.source_fingerprint !== body.source_fingerprint) };

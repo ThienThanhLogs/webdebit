@@ -357,6 +357,7 @@
   "delete_rows(bigint,bigint,text,jsonb)": "3c432cc921024fad2e003078ed544f52",
   "delete_trip(bigint,bigint,text,bigint)": "ee3258a995b858aee30e58807d77e86e",
   "edit_legacy_trip(bigint,bigint,text,bigint,text,text)": "3576aaa9a09645449c2e34e32f14b5d3",
+  "edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)": "a05d71b8b4656c8d4810690c05c157ce",
   "edit_offset_date(bigint,bigint,bigint,text,bigint,date)": "670240f82bbf3fc536b62988b9547600",
   "edit_receipt_meta(bigint,bigint,text,text,date,text,text)": "ae8c27720b96dff2f04a5f5cabb944d8",
   "edit_trip_info(bigint,bigint,text,bigint,text,text)": "14a4b8202eeb828acf5dea721bdc336d",

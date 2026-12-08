@@ -79,7 +79,7 @@ globalThis.HoiDapQuanLy = (() => {
     line.className = 'hdt-chi-phi';
     const name = NAMES[cost.model] ?? '';
     line.textContent = `${name ? `${name} · ` : ''}câu này ${usd(cost.cau, 3)} USD · hôm nay ${usd(cost.hom_nay, 2)}/${usd(cost.tran, 0)} USD`;
-    line.title = 'Tiền model của câu này (cả phần dịch phần nghĩ) và tiền bot đã dùng hôm nay trên trần ngày. Chỉ quản lý thấy.';
+    line.title = 'Tiền model của câu này (cả phần đọc ảnh nếu có) và tiền bot đã dùng hôm nay trên trần ngày. Chỉ quản lý thấy.';
     return line;
   }
 

@@ -38,7 +38,11 @@ Mỗi lượt ghi bảng *Tóm tắt triển khai* (kết quả, SHA trước/sa
   `/healthz` (từ 31/10/2026, audit DevOps #6) chỉ nhận curl trên chính máy (Host loopback, không header `Tailscale-*`/`X-Forwarded-For`),
   chạy `SELECT 1` qua đúng đường psql của app, trả `{"ok", "db", "sheet_snapshot_age_seconds"}`; DB hỏng thì 503.
   Trước đó script nhận cả 403 nên deploy làm hỏng đường psql vẫn xanh.
-  Script trên `hao` là bản cài tay (bước 1): khi chưa cài lại từ `main`, lượt deploy vẫn dùng kiểm 200/403 cũ.
+- Từ 8/12/2026 ([`BAN-MOI-01`](../specs/v7-ban-moi.md) mục 2), kiểm sống đạt rồi thì đọc thử `GET /healthz/sau-deploy` (cùng luật
+  loopback): mọi file giao diện đọc được, danh sách khách, Tổng quan, một sổ, số Việc cần làm qua đúng đường của trang. Thử tối đa ba
+  lần cách 5 giây; không đạt thì quay lại bản cũ, job đỏ, chi tiết ở `journalctl -u <unit> | grep BAN-MOI-01` (log Actions chỉ có
+  mã HTTP). Bản cũ lúc quay lại chỉ phải kiểm sống. Đổi URL bằng `CHECK_URL` trong conf.
+  Script trên `hao` là bản cài tay (bước 1): khi chưa cài lại từ `main`, lượt deploy vẫn chạy theo bản script đang cài.
 
 ## Cài đặt một lần (người dùng/admin, ngoài repo)
 

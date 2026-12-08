@@ -394,10 +394,15 @@ test('XOA-DC-THANG-01: điều chỉnh cả tháng xóa bằng ⋯ hoặc ô tí
   const locked = page.locator('.row-menu').getByRole('menuitem', { name: /Xóa điều chỉnh…/ });
   assert.equal(await locked.getAttribute('aria-disabled'), 'true');
   assert.match(await locked.innerText(), /Tháng đã khóa · mở khóa tháng trước/);
-  // Mục mờ vẫn bấm được (aria-disabled, không disabled) để nói vì sao; bàn phím: Enter trên mục đang đứng.
+  // SUA-DC-THANG-01: mục sửa đứng trước, cũng mờ. Mục mờ vẫn bấm được (aria-disabled, không disabled) để nói vì sao;
+  // bàn phím: Enter trên mục đang đứng.
+  const lockedEdit = page.locator('.row-menu').getByRole('menuitem', { name: /Sửa điều chỉnh…/ });
+  assert.equal(await lockedEdit.getAttribute('aria-disabled'), 'true');
+  assert.equal(await focused(lockedEdit), true);
+  await page.keyboard.press('ArrowDown');
   assert.equal(await focused(locked), true);
   await page.keyboard.press('Enter');
-  assert.match(await page.locator('.cn-toast-text').innerText(), /Tháng này đang khóa/);
+  assert.match(await page.locator('.cn-toast-text').innerText(), /Tháng này đang khóa.*rồi xóa/);
   assert.equal(await page.locator('.row-ask-layer:not([hidden])').count(), 0);
   await viewMonth(page, todayMonth);
   // Điều chỉnh của một chuyến (trip_id) không xóa ở đây.
@@ -418,6 +423,51 @@ test('XOA-DC-THANG-01: điều chỉnh cả tháng xóa bằng ⋯ hoặc ô tí
   world.adjustments.push({ id: 31, month: todayMonth, trip_id: null, legacy_row_id: null, amount_vnd: '100', note: 'test' },
     { id: 32, month: '2026-09-01', trip_id: null, legacy_row_id: null, amount_vnd: '-100', note: null },
     { id: 33, month: todayMonth, trip_id: 11, legacy_row_id: null, amount_vnd: '5', note: null });
+}));
+
+test('SUA-DC-THANG-01: ⋯ → Sửa điều chỉnh… mở dòng nhập điền sẵn tại chỗ; Esc trả dòng; Enter gửi một lệnh sửa', async () => withPage(async ({ page, world }) => {
+  await viewMonth(page, todayMonth);
+  const row = page.locator('tr.adjustment').filter({ has: page.locator('[data-more="adjustment:31"]') });
+  const open = async () => {
+    await row.locator('.row-more').click();
+    await page.locator('.row-menu').getByRole('menuitem', { name: 'Sửa điều chỉnh…' }).click();
+  };
+  await open();
+  const edit = page.locator('tr.month-adjustment-input[data-edit="31"]');
+  assert.equal(await row.isHidden(), true);
+  assert.equal(await edit.locator('.month-amount').inputValue(), '-12.322.942');
+  assert.equal(await edit.locator('.month-note').inputValue(), 'nợ cũ');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'month-amount');
+  // Esc: không gửi gì, dòng gốc hiện lại, tiêu điểm về ⋯ của nó.
+  await page.keyboard.press('Escape');
+  assert.equal(await edit.count(), 0);
+  assert.equal(await row.isVisible(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.more), 'adjustment:31');
+  // Enter khi chưa đổi gì: đóng, không gửi lệnh.
+  await open();
+  await page.keyboard.press('Enter');
+  assert.equal(await edit.count(), 0);
+  assert.equal(await row.isVisible(), true);
+  assert.deepEqual(writes(world), []);
+  // Số 0: báo dùng Xóa, không gửi.
+  await open();
+  await edit.locator('.month-amount').fill('0');
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('.cn-toast-text').innerText(), /Xóa điều chỉnh/);
+  assert.deepEqual(writes(world), []);
+  // Đổi số và ghi chú: một lệnh sửa; sổ đọc lại, dòng mới thay dòng cũ.
+  await edit.locator('.month-amount').fill('-12.000.000');
+  await edit.locator('.month-note').fill('nợ cũ đã soát');
+  await edit.locator('.month-note').press('Enter');
+  await page.waitForFunction(() => !document.querySelector('[data-more="adjustment:31"]'));
+  await settled(page);
+  assert.deepEqual(writes(world).map(([url, body]) => [url, body.adjustment_id, body.amount_vnd, body.note]),
+    [['/api/v7/months/adjust/edit', 31, '-12000000', 'nợ cũ đã soát']]);
+  const after = page.locator('tr.adjustment').filter({ hasText: 'nợ cũ đã soát' });
+  assert.equal(await after.locator('td.num').innerText(), '-12.000.000');
+  assert.equal(await page.locator('tr.month-adjustment-input').count(), 0);
+}, world => {
+  world.adjustments.push({ id: 31, month: todayMonth, trip_id: null, legacy_row_id: null, amount_vnd: '-12322942', note: 'nợ cũ' });
 }));
 
 test('XOA-THU-GOC-01: khoản thu sổ gốc xóa bằng ⋯ ở cột cuối; tháng khóa thì mục xóa mờ', async () => withPage(async ({ page, world }) => {

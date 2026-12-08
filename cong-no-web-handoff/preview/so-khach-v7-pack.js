@@ -405,6 +405,57 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
   return { fetchJson, postJson, fetchResponse, readJson, messageOf, customers };
 });
 ;
+/* Báo tab đang chạy giao diện cũ (BAN-MOI-01, specs/v7-ban-moi.md).
+ * Máy chủ gắn mã bản giao diện vào <html data-ban="…"> lúc trả trang và vào header X-Ban-Web của mọi phản hồi
+ * (web/v7_ban_web.py). File này bọc fetch: phản hồi nào mang mã khác mã của trang, tức đã có lượt deploy đổi giao diện sau
+ * khi tab mở, thì hiện băng nhỏ ở góc dưới bên trái kèm nút "Tải lại trang". Trang có nhịp gửi "ai đang xem" 10 giây một
+ * lần nên băng hiện trong vòng chừng ấy; trang không có nhịp đó thì hiện ở lần gọi máy chủ kế tiếp.
+ * Không tự tải lại (mất chữ đang gõ), không lấy tiêu điểm. Bấm × thì ẩn tới khi có bản mới nữa.
+ * Trang không có data-ban (bản thử, file tĩnh, máy chủ cũ) thì file không làm gì.
+ * Nạp ngay sau cong-no-net.js, trước script của trang, để mọi lần gọi sau đó đều đi qua bản bọc. */
+(() => {
+  'use strict';
+  const page = typeof document === 'object' ? document.documentElement?.dataset?.ban : '';
+  const original = globalThis.fetch;
+  if (!page || typeof original !== 'function') return;
+  const HEADER = 'X-Ban-Web';
+  // Mũi tên vòng theo bộ Lucide "refresh-cw" và dấu ×, giấy phép ISC.
+  const svg = paths => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  const ICON = svg('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>');
+  let bar = null, closed = '';
+
+  function show(server) {
+    if (!document.body) return;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'ban-moi';
+      bar.setAttribute('role', 'status');
+      bar.innerHTML = `<span class="ban-moi-icon">${ICON}</span>`
+        + '<p class="ban-moi-text">Web vừa có bản mới. Lưu việc đang làm rồi tải lại trang.</p>'
+        + '<button type="button" class="ban-moi-tai">Tải lại trang</button>'
+        + `<button type="button" class="ban-moi-dong" aria-label="Để sau" title="Để sau">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button>`;
+      bar.querySelector('.ban-moi-tai').addEventListener('click', () => location.reload());
+      bar.querySelector('.ban-moi-dong').addEventListener('click', () => { closed = bar.dataset.server; bar.hidden = true; });
+      document.body.append(bar);
+    }
+    bar.dataset.server = server;
+    bar.hidden = false;
+  }
+
+  function check(response) {
+    const server = response?.headers?.get?.(HEADER);
+    if (!server || server === page || server === closed) return;
+    show(server);
+  }
+
+  globalThis.fetch = function fetch(...args) {
+    return original.apply(globalThis, args).then(response => {
+      try { check(response); } catch { /* chỉ là báo, không làm hỏng lời gọi */ }
+      return response;
+    });
+  };
+})();
+;
 /* Thông báo nổi dùng chung (THONG-BAO-01, specs/v7-thong-bao.md): thay băng vàng ở đầu sổ.
  * Một thông báo một lúc, góc dưới bên trái vùng trang, nằm ngoài #app nên vẽ lại sổ không làm nó nháy hay mất.
  * Loại theo câu: "Đã …" không kèm lưu ý → xong, tự tắt sau 5–12 giây theo độ dài (rê chuột hoặc tab vào thì dừng đếm);
@@ -2469,6 +2520,7 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
     tripAdjust: ['/api/v7/trips/adjust', ['trip_id', 'new_amount_vnd', 'field', 'new_value_vnd', 'note']],
     monthAdjust: ['/api/v7/months/adjust', ['debt_month', 'amount_vnd', 'note']],
     monthAdjustDelete: ['/api/v7/months/adjust/delete', ['adjustment_id']],
+    monthAdjustEdit: ['/api/v7/months/adjust/edit', ['adjustment_id', 'amount_vnd', 'note']],   // SUA-DC-THANG-01
     receipt: ['/api/v7/receipts', ['date', 'method', 'amount_vnd', 'reference']],
     receiptMeta: ['/api/v7/receipts/meta', ['pid', 'date', 'method', 'reference']],
     receiptVoid: ['/api/v7/receipts/void', ['pid', 'reason']],
@@ -3354,6 +3406,7 @@ const SoKhachV7Ctx = (() => {
     rowPicks: ['act', 'hàm', 'fee', 'các dòng đang tích; { fee: true } chỉ các chuyến thêm phụ phí được'],
     rowPicksClear: ['act', 'hàm', 'fee', 'bỏ tích mọi dòng (thêm phụ phí nhiều chuyến xong)'],
     openInfoEdit: ['edit', 'hàm', 'sheet', 'mở sửa một ô chuyến'],
+    editAdjustment: ['edit', 'hàm', 'act', 'mở dòng sửa số/ghi chú của một điều chỉnh cả tháng tại chỗ (SUA-DC-THANG-01)'],
     askLock: ['edit', 'hàm', 'sheet', 'hỏi một câu trước khi khóa/mở khóa tháng (SO-GON-04 H6)'],
     markOf: ['edit', 'hàm', 'fee', 'nhận dạng một ô/nút (thẻ, lớp đầu, data-*) để tìm lại sau khi sổ vẽ lại'],
     findMark: ['edit', 'hàm', 'fee', 'tìm lại ô/nút của markOf trong bảng đang hiện'],
@@ -4967,6 +5020,8 @@ globalThis.LichSuCau = (() => {
       return items;
     }
     const items = button.dataset.fee === '1' ? [{ label: 'Thêm phụ phí', run: click(`td.fee-other[data-fee-target="${attr(key)}"]`) }] : [];
+    // SUA-DC-THANG-01: điều chỉnh cả tháng sửa số/ghi chú tại dòng (so-khach-v7-edit-ui.js); tháng khóa thì mờ như mục xóa.
+    if (kind === 'adjustment') items.push({ label: 'Sửa điều chỉnh…', locked: button.dataset.locked === '1', verb: 'sửa', run: () => ctx.editAdjustment(id) });
     const label = kind === 'trip' ? 'Xóa chuyến…' : kind === 'adjustment' ? 'Xóa điều chỉnh…'
       : ctx.rowInfo(key)?.paid ? 'Xóa khoản thu…' : 'Xóa dòng…';
     items.push({ label, danger: true, locked: button.dataset.locked === '1', run: () => ctx.askRows({ rows: [key] }, { back: key }) });
@@ -5016,7 +5071,7 @@ globalThis.LichSuCau = (() => {
     if (!item) return;
     if (item.locked) {
       closeMenu();
-      showNotice('Tháng này đang khóa. Mở khóa tháng ở thanh tháng rồi xóa.');
+      showNotice(`Tháng này đang khóa. Mở khóa tháng ở thanh tháng rồi ${item.verb ?? 'xóa'}.`);
       return;
     }
     closeMenu(false);
@@ -5268,7 +5323,8 @@ globalThis.LichSuCau = (() => {
       const add = event.target.closest('.add-month-adjustment');
       if (add) {
         const row = add.closest('tr');
-        if (!row.previousElementSibling?.classList.contains('month-adjustment-input')) row.insertAdjacentHTML('beforebegin',
+        // Dòng sửa điều chỉnh (data-edit) đứng sát trên không phải dòng thêm: vẫn chèn dòng thêm mới.
+        if (!row.previousElementSibling?.matches('.month-adjustment-input:not([data-edit])')) row.insertAdjacentHTML('beforebegin',
           // Ô số tiền nằm dưới cột Thành tiền: số cột đổi theo sổ (cột phụ phí riêng, cột Shipper chỉ hiện khi có dữ liệu).
           `<tr class="month-adjustment-input" data-month="${escape(add.dataset.month)}"><td colspan="${ctx.columns.trip() - 1}">Điều chỉnh cả tháng · <label>Ghi chú <input class="month-note" aria-label="Ghi chú điều chỉnh cả tháng"></label></td><td><input class="month-amount" aria-label="Số điều chỉnh cả tháng" placeholder="+5.000.000"><span class="cell-error" role="status"></span></td></tr>`);
         row.previousElementSibling.querySelector('.month-amount').focus(); return;
@@ -5497,6 +5553,24 @@ globalThis.LichSuCau = (() => {
     root.addEventListener('keydown', event => {
       if (event.key === 'Escape' && event.target.closest?.('.paste-review')) { event.preventDefault(); closePaste(); }
     });
+    // SUA-DC-THANG-01: ⋯ → "Sửa điều chỉnh…" mở dòng nhập như "+ Điều chỉnh cả tháng", điền sẵn số và ghi chú, thay chỗ dòng
+    // (dòng gốc ẩn, Esc trả lại). Enter gửi một lệnh sửa; máy chủ ghi dòng mới rồi xóa dòng cũ, sổ đọc lại.
+    function editAdjustment(id) {
+      const adjustment = (ctx.snapshot?.adjustments ?? []).find(row => String(row.id) === String(id));
+      const row = root.querySelector(`.row-more[data-more="adjustment:${CSS.escape(String(id))}"]`)?.closest('tr');
+      if (!adjustment || !row) { showNotice('Dòng này không còn trong sổ. Sổ vừa thay đổi?'); return; }
+      root.querySelectorAll('.month-adjustment-input[data-edit]').forEach(item => { item.previousElementSibling.hidden = false; item.remove(); });
+      const amount = String(adjustment.amount_vnd);
+      const shown = amount.startsWith('-') ? `-${fmt(amount.slice(1))}` : `+${fmt(amount)}`;
+      row.hidden = true;
+      row.insertAdjacentHTML('afterend', `<tr class="month-adjustment-input" data-edit="${escape(String(id))}" data-month="${escape(adjustment.month)}">`
+        + `<td colspan="${ctx.columns.trip() - 1}">Sửa điều chỉnh cả tháng · <label>Ghi chú <input class="month-note" aria-label="Ghi chú điều chỉnh cả tháng" `
+        + `value="${escape(adjustment.note ?? '')}"></label></td><td><input class="month-amount" aria-label="Số điều chỉnh cả tháng" `
+        + `value="${escape(shown)}"><span class="cell-error" role="status"></span></td></tr>`);
+      const input = row.nextElementSibling.querySelector('.month-amount');
+      input.focus();
+      input.select();
+    }
     root.addEventListener('keydown', async event => {
       if (event.key !== 'Enter') return;
       if (event.target.matches('td.editable,td.receipt,.info-edit,small.receipt-ref')) { event.preventDefault(); event.target.click(); return; }
@@ -5507,7 +5581,20 @@ globalThis.LichSuCau = (() => {
           const amount = row.querySelector('.month-amount').value.trim();
           const negative = amount.startsWith('-');
           const digits = moneyText(negative || amount.startsWith('+') ? amount.slice(1) : amount);
-          if (digits === '0') throw Error('Số điều chỉnh phải khác 0.');
+          if (digits === '0') throw Error(row.dataset.edit ? 'Số điều chỉnh phải khác 0. Muốn bỏ dòng thì dùng Xóa điều chỉnh.' : 'Số điều chỉnh phải khác 0.');
+          if (row.dataset.edit) {
+            const old = (ctx.snapshot?.adjustments ?? []).find(item => String(item.id) === row.dataset.edit);
+            const value = negative ? '-' + digits : digits, note = row.querySelector('.month-note').value.trim();
+            // Không đổi gì: đóng dòng sửa, không gửi lệnh.
+            if (old && String(old.amount_vnd) === value && (old.note ?? '') === note) {
+              row.previousElementSibling.hidden = false;
+              row.remove();
+              root.querySelector(`.row-more[data-more="adjustment:${CSS.escape(row.dataset.edit)}"]`)?.focus();
+              return;
+            }
+            await submit('monthAdjustEdit', { adjustment_id: Number(row.dataset.edit), amount_vnd: value, note });
+            return;
+          }
           await submit('monthAdjust', { debt_month: row.dataset.month,
             amount_vnd: negative ? '-' + digits : digits, note: row.querySelector('.month-note').value.trim() });
         }
@@ -5671,12 +5758,14 @@ globalThis.LichSuCau = (() => {
       const back = ask.matches('.review-prompt') ? `.review-open[data-trip="${CSS.escape(trip)}"]`
         : ask.matches('.offset-void-prompt') ? `.row-more[data-pair="${CSS.escape(pair)}"]`
           : ask.matches('.delete-prompt,.void-prompt') ? null
-            : `.add-month-adjustment[data-month="${CSS.escape(month)}"]`;
+            : ask.dataset.edit ? `.row-more[data-more="adjustment:${CSS.escape(ask.dataset.edit)}"]`
+              : `.add-month-adjustment[data-month="${CSS.escape(month)}"]`;
       const before = ask.previousElementSibling;
+      if (ask.dataset.edit) before.hidden = false;
       if (ask.matches('.review-prompt')) closeReview(); else ask.remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { openInfoEdit, askLock, markOf, findMark, stepRow, focusMark, focusBack });
+    Object.assign(ctx, { openInfoEdit, editAdjustment, askLock, markOf, findMark, stepRow, focusMark, focusBack });
 };
 ;
 /* Sổ khách V7 bản live — Phụ phí nhiều loại (PHU-PHI-01, specs/v7-phu-phi-nhieu-loai.md), theo mockup
@@ -15127,6 +15216,7 @@ globalThis.HoiDapChung = (() => {
     tim_container: 'Tìm container', tra_tai_lieu: 'Tra quy tắc trong tài liệu', viec_da_lam: 'Xem việc đã làm', may_chay: 'Xem máy chạy',
     doi_xe: 'Xem đội xe', thu_chi: 'Xem thu chi', nhat_ky_web: 'Xem nhật ký web', viec_can_lam: 'Xem việc cần làm', tinh: 'Tính số',
     dung_man: 'Dựng màn', viec_web: 'Xem bảng theo dõi việc', nguoi_dung_web: 'Xem ai dùng web', loai_phu_phi: 'Xem loại phụ phí',
+    doc_anh: 'Đọc ảnh gửi kèm',
   };
   const buocTen = name => (Object.hasOwn(STEP_WORDS, name) ? STEP_WORDS[name] : 'Tra thêm');
   const cleanSteps = list => (Array.isArray(list) ? list.filter(name => typeof name === 'string' && TOOL.test(name)).slice(0, MAX_STEPS) : []);
@@ -15145,6 +15235,10 @@ globalThis.HoiDapChung = (() => {
   const flagging = new Set();                // mã câu đang gửi "Báo sai"
   let polling = false;
   let waitAbort = null;                      // lượt GET câu trả lời đang chờ: Thôi chờ hủy nó ngay
+  // Ảnh gửi kèm (HOI-MAN-01 mục 9) chỉ ở bộ nhớ trang, không vào sessionStorage: câu hỏi chỉ mang cờ `anh`. `thumbs`: câu hỏi → ảnh
+  // nhỏ để vẽ; `lastImage`: ảnh của câu gửi gần nhất, để Hỏi lại gửi lại đúng ảnh (tải lại trang thì mất, phải chọn lại ảnh).
+  const thumbs = new WeakMap();
+  let lastImage = null;
 
   // `open`, `big`: khung nổi mở không, phóng to không (trang Hỏi đáp không dùng). `pending`: câu đang tra { question, at, ma, buoc, nghi }.
   // `cuoc`: mã cuộc đang hỏi, null khi chưa hỏi câu nào (câu đầu đặt mã mới).
@@ -15176,8 +15270,9 @@ globalThis.HoiDapChung = (() => {
   }
 
   function fail(question, message) {
+    const image = Boolean(state.pending?.anh);
     state.pending = null;
-    state.items.push({ k: 'a', text: message, error: true, retry: question });
+    state.items.push({ k: 'a', text: message, error: true, retry: question, ...(image ? { anh: true } : {}) });
     save();
     changed();
   }
@@ -15187,7 +15282,8 @@ globalThis.HoiDapChung = (() => {
     if (!pending) return;
     state.pending = null;
     waitAbort?.abort();
-    state.items.push({ k: 'a', text: 'Đã thôi chờ câu này. Bấm Hỏi lại để hỏi lần nữa.', thoi: true, retry: pending.question });
+    state.items.push({ k: 'a', text: 'Đã thôi chờ câu này. Bấm Hỏi lại để hỏi lần nữa.', thoi: true, retry: pending.question,
+      ...(pending.anh ? { anh: true } : {}) });
     save();
     changed();
   }
@@ -15195,19 +15291,27 @@ globalThis.HoiDapChung = (() => {
   // `again`: Hỏi lại câu vừa lỗi; câu hỏi đã có trong lịch sử nên không thêm lần nữa (nút Hỏi lại tự bỏ dòng lỗi trước khi gọi).
   // `pin`: mã màn đã ghim (HOI-MAN-01 mục 5): `question` chỉ là dòng hiện trong cuộc hỏi, máy chủ tra lại màn đó; lỗi thì không có
   // nút Hỏi lại (gửi dòng đó như câu hỏi là sai), câu trả lời mang mã ghim để nút Ghim biết màn này đã ghim.
-  async function send(question, again = false, pin = null) {
+  // `image`: ảnh gửi kèm { loai, du_lieu, url } (hoi-dap-anh.js).
+  async function send(question, again = false, pin = null, image = null) {
     question = String(question ?? '').trim().slice(0, MAX_QUESTION);
     if (!question || state.pending) return;
-    if (!again) state.items.push({ k: 'q', text: question, at: Date.now() });
+    image = !pin && image?.du_lieu ? image : null;
+    if (!again) {
+      const asked = { k: 'q', text: question, at: Date.now(), ...(image ? { anh: true } : {}) };
+      if (image?.url) thumbs.set(asked, image.url);
+      state.items.push(asked);
+    }
+    lastImage = image;
     state.cuoc ??= newChatId();   // câu đầu của cuộc: đặt mã, bộ não lưu cuộc theo mã này
     const cuoc = state.cuoc;
-    const mine = { question: pin ? null : question, at: Date.now(), ma: null, buoc: [], nghi: [], ghim: pin };
+    const mine = { question: pin ? null : question, at: Date.now(), ma: null, buoc: [], nghi: [], ghim: pin, ...(image ? { anh: true } : {}) };
     state.pending = mine;
     save();
     changed();
     try {
       const body = pin ? await net.postJson('/api/v7/hoi/ghim/mo', { id: pin, cuoc }, { what: 'màn đã ghim' })
-        : await net.postJson('/api/v7/hoi', { cau_hoi: question, cuoc, ...tier() }, { what: 'câu hỏi' });
+        : await net.postJson('/api/v7/hoi', { cau_hoi: question, cuoc, ...tier(), ...(image ? { anh: { loai: image.loai, du_lieu: image.du_lieu } } : {}) },
+          { what: 'câu hỏi' });
       if (state.pending !== mine) return;   // đã bấm Thôi chờ trong lúc gửi
       mine.ma = body.ma;
       save();
@@ -15216,6 +15320,10 @@ globalThis.HoiDapChung = (() => {
       if (state.pending === mine) fail(mine.question, net.messageOf(error, 'Chưa gửi được câu hỏi. Bấm Hỏi lại.'));
     }
   }
+
+  // Ảnh nhỏ của một câu hỏi đã gửi trong trang này (null nếu không có hay đã tải lại trang); ảnh để Hỏi lại câu có ảnh.
+  const anhCua = item => thumbs.get(item) ?? null;
+  const anhCuoi = () => lastImage;
 
   // Mức model quản lý chọn trên trang Hỏi đáp (hoi-dap-quan-ly.js, HOI-MAN-01 mục 8); khung nổi không nạp file đó: "Thường".
   function tier() {
@@ -15254,10 +15362,12 @@ globalThis.HoiDapChung = (() => {
           const askedAt = state.pending.at;
           const doneSteps = steps.length ? steps : cleanSteps(state.pending.buoc);
           const doneThinks = thinks.length ? thinks : cleanThinks(state.pending.nghi);
+          const image = Boolean(state.pending.anh);
           state.pending = null;
           const error = ERRORS.has(body.ket_qua);
           state.items.push({ k: 'a', text: String(body.tra_loi ?? ''), notes: Array.isArray(body.ghi_chu) ? body.ghi_chu.map(String) : [],
             link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null,
+            ...(error && image ? { anh: true } : {}),   // Hỏi lại câu có ảnh phải gửi lại ảnh
             ma: body.ket_qua === 'answered' ? ma : null,   // chỉ câu đã trả lời mới báo sai được
             tra: Math.max(0, Date.now() - askedAt),   // mili giây từ lúc gửi tới lúc nhận: trang Hỏi đáp ghi "Đã tra · N giây"
             buoc: error ? [] : doneSteps,              // tên công cụ bot đã gọi: trang Hỏi đáp mở lại được danh sách bước
@@ -15383,7 +15493,8 @@ globalThis.HoiDapChung = (() => {
   }
 
   return { state, save, on: listener => listeners.add(listener), onStep: listener => stepListeners.add(listener), send, giveUp, startOver,
-    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, el, textNode, LINK, MAX_QUESTION, CHAT };
+    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, el, textNode, anhCua, anhCuoi, LINK, MAX_QUESTION,
+    CHAT };
 })();
 ;
 /* Khung chat nổi Hỏi đáp (HOI-WEB-01 mục 8, specs/hoi-web.md): nút "Hỏi đáp" góc phải dưới mọi trang, bấm mở khung chat. Phiên
@@ -15595,6 +15706,7 @@ globalThis.HoiDap = (() => {
   function questionNode(item) {
     const row = el('div', 'hoi-dap-hoi-dong');
     row.append(el('div', 'hoi-dap-hoi', item.text));
+    if (item.anh) row.append(el('span', 'hoi-dap-gio', 'Kèm một ảnh'));   // gửi từ trang Hỏi đáp; khung nổi không vẽ ảnh
     if (item.at) {
       const time = el('time', 'hoi-dap-gio', chu.gio(item.at));
       time.dateTime = new Date(item.at).toISOString();
@@ -15631,10 +15743,11 @@ globalThis.HoiDap = (() => {
       flagError.hidden = true;
       actions.append(flagButton(item, flagError));
     }
-    if (item.retry && index === state.items.length - 1 && !state.pending) {
+    // Câu có ảnh chỉ hỏi lại được khi ảnh còn trong trang (ảnh không lưu, HOI-MAN-01 mục 9).
+    if (item.retry && index === state.items.length - 1 && !state.pending && (!item.anh || phien.anhCuoi())) {
       const again = el('button', '', 'Hỏi lại');
       again.type = 'button';
-      again.addEventListener('click', () => { state.items.pop(); phien.send(item.retry, true); });
+      again.addEventListener('click', () => { state.items.pop(); phien.send(item.retry, true, null, item.anh ? phien.anhCuoi() : null); });
       actions.append(again);
     }
     if (actions.childElementCount) box.append(actions);

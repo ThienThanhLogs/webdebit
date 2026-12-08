@@ -137,6 +137,12 @@ const listPlace = page => page.locator('.hdl-ds').evaluate(list => {
   const box = list.getBoundingClientRect();
   return { duoi: list.classList.contains('duoi'), tron: box.top >= 0 && box.bottom <= window.innerHeight };
 });
+// Mọi nút dưới ô gõ nằm trong ô gõ (kẹp giấy, chip, ô chọn mức, nút gửi): Windows không tràn trang mà nút vẫn đè viền.
+const rowFits = page => page.evaluate(() => {
+  const box = document.getElementById('hdt-go').getBoundingClientRect();
+  return [...document.querySelectorAll('.hdt-go-duoi > *')].filter(node => node.getClientRects().length && node.className !== 'hdt-an')
+    .every(node => { const r = node.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right - 4; });
+});
 const noOverflow = page => page.evaluate(() => {
   const root = document.scrollingElement;
   return { x: root.scrollWidth - root.clientWidth, y: root.scrollHeight - root.clientHeight };
@@ -423,6 +429,8 @@ test('Trang Hỏi đáp: hỏi ở khung nổi rồi bấm mở trang Hỏi đá
 test('Trang Hỏi đáp: điện thoại 390px không tràn ngang, nút menu không đè câu chào; cột chat đủ chỗ', () => withPage({}, async page => {
   await ready(page);
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  assert.ok(await rowFits(page), 'quản lý: kẹp giấy, ổ khóa, ô chọn mức, nút gửi nằm trong ô gõ');
+  assert.equal(await page.locator('.hdt-chip').evaluate(chip => Math.round(chip.getBoundingClientRect().width)), 32);   // chỉ còn ổ khóa
   const menu = await page.locator('#nav-toggle').boundingBox();
   const title = await page.locator('#hdt-home h1').boundingBox();
   assert.ok(title.y >= menu.y + menu.height, `câu chào dưới nút menu: ${JSON.stringify({ menu, title })}`);
@@ -470,6 +478,7 @@ test('Trang Hỏi đáp: câu có màn bảng thì ngăn phải tự mở, chat 
   const chat = await page.locator('#hdt-chat').boundingBox(), panel = await page.locator('#hdt-man').boundingBox();
   assert.ok(Math.abs(chat.width - 400) <= 1 && panel.x >= chat.x + chat.width - 1, JSON.stringify({ chat, panel }));
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  assert.ok(await rowFits(page), 'cột chat 400px: các nút dưới ô gõ nằm trong ô gõ');
   const rows = () => page.locator('.hdm-bang tbody tr').evaluateAll(lines => lines.map(line => [...line.cells].map(cell => cell.textContent)));
   assert.deepEqual(await rows(), [['KHACH TAM', '8.000.000 đ', '05/11/2026'], ['KHACH BAY', '12.500.000 đ', '—'], ['KHACH CHIN', '—', '20/10/2026']]);
   assert.match(await page.locator('.hdm-con').textContent(), /^Nguồn còn 2 dòng chưa tải/);
@@ -1036,3 +1045,92 @@ test('Trang Hỏi đáp: quản lý chọn mức model (nhớ khi tải lại), 
     assert.equal(await page.locator('.hdt-chi-phi').count(), 0);
   });
 });
+
+// HOI-MAN-01 mục 9: ảnh gửi kèm. PNG 1×1 thật (tạo sẵn, không phải ảnh người dùng); trang đổi ra JPEG trước khi gửi.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+const pickFile = (page, file) => page.setInputFiles('#hdt-anh-tep', file);
+const isJpeg = data => Buffer.from(data, 'base64').subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+
+test('Trang Hỏi đáp: kẹp giấy chọn ảnh, dán ảnh vào ô gõ; ảnh nhỏ trên ô gõ, Bỏ ảnh; gửi ảnh không cần chữ, ảnh là JPEG; câu hỏi có ảnh nhỏ; tệp không phải ảnh thì báo', () => withPage({}, async (page, state) => {
+  await ready(page);
+  const clip = page.getByRole('button', { name: 'Gửi kèm ảnh' });
+  assert.equal(await clip.evaluate(node => Math.round(node.getBoundingClientRect().height)), 40);
+  assert.equal(await page.locator('.hdt-anh').isHidden(), true);
+  await pickFile(page, { name: 'ghi-chu.txt', mimeType: 'text/plain', buffer: Buffer.from('chữ') });
+  assert.equal(await page.locator('.hdt-anh-bao').textContent(), 'Chỉ gửi kèm được ảnh (PNG, JPG…).');
+  assert.equal(await page.locator('#hdt-gui').isDisabled(), true);
+  await pickFile(page, { name: 'chuyen-khoan.png', mimeType: 'image/png', buffer: PNG });
+  await page.waitForSelector('.hdt-anh-xem:not([hidden])');
+  assert.match(await page.locator('.hdt-anh-co').textContent(), /^Ảnh · \d+ KB$/);
+  assert.equal(await page.locator('.hdt-anh-bao').isHidden(), true);
+  assert.equal(await page.locator('#hdt-gui').isDisabled(), false);   // chỉ ảnh, ô chữ trống vẫn gửi được
+  await page.getByRole('button', { name: 'Bỏ ảnh' }).click();
+  assert.equal(await page.locator('.hdt-anh').isHidden(), true);
+  assert.equal(await page.locator('#hdt-gui').isDisabled(), true);
+  // Dán ảnh (Ctrl+V ảnh chụp màn hình) vào ô gõ.
+  await page.locator('#hdt-cau').evaluate((input, data) => {
+    const bytes = Uint8Array.from(atob(data), char => char.charCodeAt(0));
+    const files = new DataTransfer();
+    files.items.add(new File([bytes], 'anh-chup.png', { type: 'image/png' }));
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: files, bubbles: true, cancelable: true }));
+  }, PNG.toString('base64'));
+  await page.waitForSelector('.hdt-anh-xem:not([hidden])');
+  assert.equal(await page.inputValue('#hdt-cau'), '');
+  await page.locator('#hdt-cau').press('Enter');
+  await page.waitForSelector('.hdt-dap');
+  assert.equal(state.posts.length, 1);
+  const [{ anh, ...rest }] = state.posts;
+  assert.deepEqual(rest, { cau_hoi: 'Xem ảnh này giúp mình.' });
+  assert.deepEqual(Object.keys(anh), ['loai', 'du_lieu']);
+  assert.equal(anh.loai, 'image/jpeg');
+  assert.ok(isJpeg(anh.du_lieu));
+  assert.equal(await page.locator('.hdt-anh').isHidden(), true);   // gửi rồi thì ô gõ bỏ ảnh
+  assert.match(await page.locator('.hdt-hoi-anh').getAttribute('src'), /^blob:/);
+  assert.equal(await page.locator('.hdt-hoi').textContent(), 'Xem ảnh này giúp mình.');
+  // Ảnh không vào sessionStorage: chỉ cờ "có ảnh".
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('hoi-dap-v1').includes('du_lieu')), false);
+  assert.equal(await page.evaluate(() => globalThis.HoiDapChung.buocTen('doc_anh')), 'Đọc ảnh gửi kèm');
+  // Câu sau không mang ảnh cũ; ↑ không gọi lại câu mặc định của ảnh.
+  await page.fill('#hdt-cau', 'Câu chữ');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-dap').length === 2);
+  assert.deepEqual(state.posts[1], { cau_hoi: 'Câu chữ' });
+  await page.locator('#hdt-cau').press('ArrowUp');
+  await page.locator('#hdt-cau').press('ArrowUp');
+  assert.equal(await page.inputValue('#hdt-cau'), 'Câu chữ');
+  // Tải lại trang: ảnh đã mất (không lưu), câu hỏi còn dòng ghi có ảnh.
+  await page.reload();
+  await ready(page);
+  assert.equal(await page.locator('.hdt-hoi-anh').count(), 0);
+  assert.equal(await page.locator('.hdt-hoi-kem').textContent(), 'Kèm một ảnh (ảnh không lưu lại)');
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+}));
+
+test('Trang Hỏi đáp: đang tra thì không gửi ảnh, báo chờ; câu lỗi có ảnh thì Hỏi lại gửi lại đúng ảnh; người dùng thường cũng gửi được ảnh', () => withPage({ release: false, role: 'user' }, async (page, state) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'Câu đang tra');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdt-cho');
+  await pickFile(page, { name: 'bien-lai.png', mimeType: 'image/png', buffer: PNG });
+  await page.waitForSelector('.hdt-anh-xem:not([hidden])');
+  assert.equal(await page.locator('#hdt-gui').isDisabled(), true);
+  await page.fill('#hdt-cau', 'Ảnh này của ai?');
+  await page.locator('#hdt-cau').press('Enter');
+  assert.equal(await page.locator('.hdt-anh-bao').textContent(), 'Chờ câu đang tra xong rồi gửi ảnh.');
+  assert.equal(await page.inputValue('#hdt-cau'), 'Ảnh này của ai?');   // chữ giữ lại, không thành câu chờ
+  assert.equal(await page.locator('#hdt-xep').isHidden(), true);
+  assert.equal(state.posts.length, 1);
+  state.answer = () => ({ xong: true, ket_qua: 'error', tra_loi: 'Bot chưa đọc được ảnh gửi kèm.' });
+  state.release = true;
+  await page.waitForSelector('.hdt-dap');
+  await page.locator('#hdt-cau').press('Enter');
+  await until(() => state.posts.length === 2);
+  assert.ok(isJpeg(state.posts[1].anh.du_lieu));
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-dap').length === 2);
+  state.answer = () => ANSWER;
+  await page.getByRole('button', { name: 'Hỏi lại' }).click();
+  await until(() => state.posts.length === 3);
+  assert.deepEqual(state.posts[2], state.posts[1]);   // cùng câu, cùng ảnh
+  await page.waitForFunction(() => !document.querySelector('.hdt-cho'));
+  assert.equal(await page.locator('.hdt-hoi-anh').count(), 1);
+}));

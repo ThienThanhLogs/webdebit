@@ -65,6 +65,8 @@
       return items;
     }
     const items = button.dataset.fee === '1' ? [{ label: 'Thêm phụ phí', run: click(`td.fee-other[data-fee-target="${attr(key)}"]`) }] : [];
+    // SUA-DC-THANG-01: điều chỉnh cả tháng sửa số/ghi chú tại dòng (so-khach-v7-edit-ui.js); tháng khóa thì mờ như mục xóa.
+    if (kind === 'adjustment') items.push({ label: 'Sửa điều chỉnh…', locked: button.dataset.locked === '1', verb: 'sửa', run: () => ctx.editAdjustment(id) });
     const label = kind === 'trip' ? 'Xóa chuyến…' : kind === 'adjustment' ? 'Xóa điều chỉnh…'
       : ctx.rowInfo(key)?.paid ? 'Xóa khoản thu…' : 'Xóa dòng…';
     items.push({ label, danger: true, locked: button.dataset.locked === '1', run: () => ctx.askRows({ rows: [key] }, { back: key }) });
@@ -114,7 +116,7 @@
     if (!item) return;
     if (item.locked) {
       closeMenu();
-      showNotice('Tháng này đang khóa. Mở khóa tháng ở thanh tháng rồi xóa.');
+      showNotice(`Tháng này đang khóa. Mở khóa tháng ở thanh tháng rồi ${item.verb ?? 'xóa'}.`);
       return;
     }
     closeMenu(false);
