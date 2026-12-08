@@ -4,7 +4,8 @@
 Sổ giả qua lệnh ghi thật (hàm `sokhach.*` như API gọi): sổ nạp có dòng chuyến và dòng thu sổ gốc, sổ còn nợ có chuyến có giá và
 chưa giá, phiếu thu, phiếu hủy, điều chỉnh; sổ khách dư; sổ chưa có số dư đầu. Bản xuất đọc mọi sổ trong một giao dịch chỉ đọc
 bằng role `v7_app` qua adapter thật (`Psql.run_snapshot`) và phải tự kiểm khớp; làm sai `get_dashboard` hay `get_ledger` ngay trong
-container thì phải báo đỏ. Cần Docker:
+container thì phải báo đỏ. Bước đọc thử sau deploy (BAN-MOI-01 mục 3) chạy trên cùng dữ liệu qua `handle()` của API: dùng chung
+phép kiểm từng sổ, nên phải đạt ở sổ sạch (không quay lại oan) và đỏ đúng mã ở hai hàm bị làm sai. Cần Docker:
 
     uv run --python 3.13 python cong-no-web-handoff/tools/test_pg_v7_xuat_so.py [--report <file>.json]
 """
@@ -22,6 +23,10 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))  # tools dùng được tầng web, không có chiều ngược lại
 import v7_book_export
+import v7_kiem_sau_deploy
+import v7_ledger_api as api
+import v7_read_cache
+import v7_role
 from pg_v7_harness import (
     DATABASE,
     IMAGE,
@@ -83,6 +88,17 @@ def codes(result: v7_book_export.Export) -> set[str]:
     return {problem["code"] for problem in result.problems}
 
 
+def deploy_check(db: Psql, previous: int | None = None) -> tuple[int, dict]:
+    api.READS = v7_read_cache.ReadCache()   # hàm vừa bị làm sai mà dữ liệu không đổi: không lấy bản giữ của lượt trước
+    v7_role.CURRENT.set(v7_role.ADMIN)
+
+    def get(target: str) -> tuple[int, object]:
+        return api.handle("GET", target, {"Host": "127.0.0.1:8780"}, b"", db, port=8780, host="127.0.0.1",
+                          actor=v7_kiem_sau_deploy.ACTOR)
+
+    return v7_kiem_sau_deploy.run((name for name, _ in api.ASSETS.values()), api.asset_versions, get, api.BAN_WEB, previous)
+
+
 def scenario(pg: Pg, cases: list[str]) -> None:
     pg.sql("CREATE ROLE v7_app LOGIN IN ROLE sokhach_app")
     db = Psql(pg.name, DATABASE, "v7_app")
@@ -120,6 +136,11 @@ def scenario(pg: Pg, cases: list[str]) -> None:
             "phiếu hủy")
     require(sum(row[7] for row in book["PHÂN BỔ THU"][1:] if row[0] == debtor) == 600, "phân bổ thu của sổ còn nợ")
     cases.append("sổ thật qua nạp, dán chuyến, sửa giá, ghi thu, hủy phiếu, điều chỉnh: bảy tab, tự kiểm khớp, tổng bằng get_ledger")
+    status, body = deploy_check(db, previous=3)
+    require((status, body["hong"], body["so_dang_dung"]) == (200, [], 3), f"đọc thử sau deploy trên sổ sạch: {body}")
+    require(len(body["checks"]) == 10, f"đọc thử thiếu bước: {body['checks']}")
+    require(deploy_check(db, previous=100)[1]["hong"] == ["KHACH_TUT"], "số sổ tụt mà không đỏ")
+    cases.append("đọc thử sau deploy trên cùng dữ liệu: đủ mười bước đạt; số sổ tụt so với lượt trước thì đỏ KHACH_TUT")
 
     original = mutate(pg, "get_dashboard", "coalesce(sum(total) FILTER (WHERE total>0),0)::bigint recv",
                       "(coalesce(sum(total) FILTER (WHERE total>0),0)+1)::bigint recv")
@@ -127,11 +148,15 @@ def scenario(pg: Pg, cases: list[str]) -> None:
     require(not result.ok and codes(result) == {"TONG_QUAN_PHAI_THU"} and result.filename.endswith("-CO-LECH.xlsx"),
             f"Tổng quan cộng sai mà không đỏ đúng mã: {result.problems}")
     require(book["KIỂM"][1][:2] == ["Kết quả tự kiểm", "CÓ LỆCH"], "tab KIỂM không ghi lệch")
+    status, body = deploy_check(db)
+    require((status, body["hong"]) == (503, ["TONG_NO_LECH"]), f"đọc thử sau deploy, Tổng quan cộng sai: {body}")
     pg.sql(original)
     original = mutate(pg, "get_ledger", "'total_outstanding_vnd',v_total::bigint::text",
                       "'total_outstanding_vnd',(v_total+1)::bigint::text")
     result, _ = export(db)
     require({"SO_LECH_TONG_QUAN", "SO_LECH_THANG"} <= codes(result), f"get_ledger sai mà không đỏ: {result.problems}")
+    status, body = deploy_check(db)
+    require((status, body["hong"]) == (503, ["SO_LECH_TONG_QUAN", "SO_LECH_THANG"]), f"đọc thử sau deploy, get_ledger sai: {body}")
     pg.sql(original)
     require(export(db)[0].ok, "dựng lại hàm mà vẫn lệch")
     cases.append("Tổng quan cộng sai, get_ledger sai: tự kiểm đỏ đúng mã, file đánh dấu CO-LECH; dựng lại thì khớp")

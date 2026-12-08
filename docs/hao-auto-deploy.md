@@ -5,8 +5,8 @@
 | ĐÃ CHỐT | Người dùng chọn cách 2 (GitHub Action đẩy qua Tailscale), 23/10/2026 |
 | ĐÃ TRIỂN KHAI | `hao`, 23/10/2026: user deploy, script root-owned, sudoers, khóa SSH một lệnh, unit trỏ symlink release, Tailscale tag `tag:ci`, Environment `hao` có người duyệt. **28/10/2026:** người dùng bỏ *Required reviewers* (dự án chỉ một người làm), Environment chỉ còn luật nhánh `main`; kiểm bằng GitHub API cùng ngày |
 | ĐÃ KIỂM CHỨNG | Lượt `Deploy hao` xanh trên GitHub cho commit `3608c9d` (từ đầu tới cuối: Tailscale, SSH, đẩy gói, restart, kiểm sống). Script thử trong Docker với `systemctl`/`curl` giả: deploy, tự quay lại khi kiểm sống lỗi, bỏ qua cùng SHA, từ chối SHA sai |
-| ĐÃ TRIỂN KHAI (8/12/2026) | Script có bước đọc thử `/healthz/sau-deploy` ([`BAN-MOI-01`](../specs/v7-ban-moi.md)) cài lại trên `hao`, [nhật ký](deploys/2026-12-08-ban-moi.md); lượt deploy đầu qua bước này là lượt merge kế |
-| CÒN MỞ | Tự quay lại khi kiểm sống lỗi chưa thử trên `hao` thật; kiểm sống (từ 31/10/2026 là `/healthz`) chứng minh tiến trình sống và đường psql tới DB chạy, không chứng minh sổ đúng; giao diện sau deploy cần người dùng thử tay; mọi action đã ghim SHA (31/10/2026, Dependabot nâng); setting repo *require SHA pinning*, Dependabot alerts và CodeQL default setup bật 23/11/2026 (người dùng cho phép, audit vận hành O10) |
+| ĐÃ TRIỂN KHAI (8/12/2026) | Script có bước đọc thử `/healthz/sau-deploy` ([`BAN-MOI-01`](../specs/v7-ban-moi.md)) cài lại trên `hao`, [nhật ký](deploys/2026-12-08-ban-moi.md); cùng ngày cài bản giữ mốc số sổ và in mã bất biến, [nhật ký](deploys/2026-12-08-kiem-bat-bien-sau-deploy.md) |
+| CÒN MỞ | Tự quay lại khi kiểm sống lỗi chưa thử trên `hao` thật; bước đọc thử chỉ soát một sổ mẫu và tổng Tổng quan (soát cả sổ là việc của [máy canh](../specs/v7-luoi-an-toan.md)); giao diện sau deploy cần người dùng thử tay; mọi action đã ghim SHA (31/10/2026, Dependabot nâng); setting repo *require SHA pinning*, Dependabot alerts và CodeQL default setup bật 23/11/2026 (người dùng cho phép, audit vận hành O10) |
 
 Luồng: merge vào `main` → `Tests` xanh trên đúng SHA → job `Deploy hao` tự chạy (Environment `hao`, không người duyệt từ 28/10/2026)
 → runner GitHub vào Tailscale → SSH bằng khóa chỉ chạy được một lệnh → `scripts/deploy/hao-release.sh`
@@ -39,11 +39,34 @@ Mỗi lượt ghi bảng *Tóm tắt triển khai* (kết quả, SHA trước/sa
   `/healthz` (từ 31/10/2026, audit DevOps #6) chỉ nhận curl trên chính máy (Host loopback, không header `Tailscale-*`/`X-Forwarded-For`),
   chạy `SELECT 1` qua đúng đường psql của app, trả `{"ok", "db", "sheet_snapshot_age_seconds"}`; DB hỏng thì 503.
   Trước đó script nhận cả 403 nên deploy làm hỏng đường psql vẫn xanh.
-- Từ 8/12/2026 ([`BAN-MOI-01`](../specs/v7-ban-moi.md) mục 2), kiểm sống đạt rồi thì đọc thử `GET /healthz/sau-deploy` (cùng luật
-  loopback): mọi file giao diện đọc được, danh sách khách, Tổng quan, một sổ, số Việc cần làm qua đúng đường của trang. Thử tối đa ba
-  lần cách 5 giây; không đạt thì quay lại bản cũ, job đỏ, chi tiết ở `journalctl -u <unit> | grep BAN-MOI-01` (log Actions chỉ có
-  mã HTTP). Bản cũ lúc quay lại chỉ phải kiểm sống. Đổi URL bằng `CHECK_URL` trong conf.
+- Kiểm sống đạt rồi còn phải qua [bước đọc thử sổ](#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) dưới đây.
   Script trên `hao` là bản cài tay (bước 1): khi chưa cài lại từ `main`, lượt deploy vẫn chạy theo bản script đang cài.
+
+## Kiểm sau deploy: đọc thử và bất biến sổ
+
+Từ 8/12/2026 ([`BAN-MOI-01`](../specs/v7-ban-moi.md) mục 2 và 3). Kiểm sống chỉ chứng minh tiến trình sống và psql chạy. Script gọi
+`GET /healthz/sau-deploy` (cùng luật chỉ-loopback với `/healthz`, chỉ đọc): mọi file giao diện đọc được; danh sách khách, Tổng quan,
+bảng hạn trả, một sổ mẫu còn nợ và số Việc cần làm qua đúng đường của trang; rồi đối chiếu bất biến trên chính các trả lời đó. Tối
+đa ba lần, cách 5 giây, hạn 60 giây một lần (đo trên `hao` 8/12/2026 lúc chưa có bộ nhớ đọc: khoảng 2 giây). Không đạt thì quay lại
+bản cũ, job đỏ; bản cũ lúc quay lại chỉ phải kiểm sống.
+
+Log Actions của repo public chỉ có `ĐẠT`, hoặc `KHÔNG ĐẠT` kèm mã HTTP và mã dưới đây. Chi tiết ở
+`journalctl -u <unit> | grep BAN-MOI-01` trên `hao`.
+
+| Mã | Nghĩa |
+| --- | --- |
+| `BAN_GIAO_DIEN`, `FILE_GIAO_DIEN` | Không tính được mã bản; thiếu file giao diện trong gói |
+| `DOC_KHACH`, `DOC_TONG_QUAN`, `DOC_HAN_TRA`, `DOC_SO`, `DOC_VIEC` | Đường đọc đó lỗi hoặc không trả 200 |
+| `KHACH_RONG`, `KHACH_TUT` | Không còn sổ đang dùng; số sổ đang dùng ít hơn lượt đạt trước quá một phần mười (và quá 5 sổ) |
+| `TONG_NO_LECH` | Thẻ Tổng nợ, bảng hạn trả và cộng các sổ còn nợ không ra cùng một số, cùng số sổ |
+| `SO_SAI` | Hỏi một sổ mà nhận sổ khác, hoặc sổ chưa có số dư đầu |
+| `SO_LECH_TONG_QUAN`, `SO_LECH_THANG`, `PHIEU_CHIA_LECH` | Sổ mẫu lệch số Tổng quan dùng cho nó; cộng các tháng khác nợ còn lại; phiếu thu chia không đủ (cùng phép tự kiểm của [bản xuất cả sổ](../specs/v7-xuat-ca-so.md)) |
+
+Mốc số sổ nằm ở `<RELEASES_DIR>/.so-dang-dung` (script ghi sau mỗi lượt đạt; đổi chỗ bằng `COUNT_FILE` trong conf).
+
+**Mã đỏ vì dữ liệu chứ không vì bản mới** (bản cũ cũng sẽ đỏ y vậy, mọi lượt deploy sau đều quay lại): xử lý dữ liệu trước. Số sổ
+giảm là đúng thì xóa file mốc rồi chạy lại lượt deploy. Cần đưa một bản sửa lên ngay trong lúc dữ liệu còn lệch: đặt tạm
+`CHECK_URL=<gốc>/healthz` trong `/etc/webdebit-deploy.conf` (chỉ còn kiểm sống), deploy xong thì bỏ dòng đó.
 
 ## Cài đặt một lần (người dùng/admin, ngoài repo)
 

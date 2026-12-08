@@ -20,7 +20,7 @@ import os
 import unicodedata
 from collections import Counter
 from datetime import datetime
-from typing import Any
+from typing import Any, NoReturn
 
 import v7_api_sheet as sheet
 from v7_api_tables import ERRORS
@@ -216,7 +216,7 @@ def _routes(customers: list[dict[str, Any]], prices: dict[str, Any] | None) -> R
                   _optional(sheet.load_road_snapshot, sheet.ROAD_SNAPSHOT_PATH))
 
 
-def _refuse(reason: str, name: str) -> None:
+def _refuse(reason: str, name: str) -> NoReturn:
     raise ApiError(409, "BOOKING_NAME_ROUTED", f"{reason} Không gán được.", {"name": name})
 
 

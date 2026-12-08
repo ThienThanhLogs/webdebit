@@ -1,3 +1,4 @@
+// @ts-check
 /* Phép tính cho Bảng thu (BANG-THU-02): bộ lọc mặt hàng và các cách gom, dựng từ đúng dữ liệu tháng của GET /api/v7/receipt-book.
    Không lọc thì tổng lấy nguyên số server; có lọc hoặc gom nhóm thì cộng BigInt ở đây, render (bang-thu-ui.js) chỉ định dạng (ARCH-03).
    Mọi cách gom giữ đẳng thức: tổng các nhóm bằng tổng tháng đang hiện, phần không rõ ngày tính riêng, không cộng vào. */
@@ -13,7 +14,7 @@ const BangThuModel = (() => {
   const commodityMap = customers => new Map(customers.map(row => [String(row.id), D.commodityKey(row.commodity, row.transport_mode)]));
 
   /** Danh sách cho bộ lọc: theo chữ cái, "Chưa phân loại" cuối; không đổi theo tháng để mắt quen chỗ. */
-  const commodityOptions = coms => [...new Set(coms.values())].sort((a, b) => ((a === UNSORTED) - (b === UNSORTED)) || a.localeCompare(b, 'vi'));
+  const commodityOptions = coms => [...new Set(coms.values())].sort((a, b) => (Number(a === UNSORTED) - Number(b === UNSORTED)) || a.localeCompare(b, 'vi'));
 
   const commodityOf = (coms, id) => coms?.get(String(id)) ?? UNSORTED;
 
