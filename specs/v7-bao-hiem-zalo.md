@@ -1,6 +1,6 @@
 # V7: đối chiếu phí Bảo hiểm với giấy chứng nhận trong group Zalo
 
-Trạng thái: **ĐÃ CHỐT** (người dùng, chat 19/11/2026: "Chốt theo đề xuất" cho Q1–Q4 ở cuối spec), **điều chỉnh sau P0** cùng ngày ([mục riêng](#điều-chỉnh-sau-p0-đã-chốt-19112026)); đường đẩy và phía đọc đã chạy trên `hao` từ 19/11/2026, giao diện chưa làm. Quyết định đi kèm: [`BAO-HIEM-ZALO-01`](../docs/decisions/bao-hiem-zalo-01.md).
+Trạng thái: **ĐÃ CHỐT** (người dùng, chat 19/11/2026: "Chốt theo đề xuất" cho Q1–Q4 ở cuối spec), **điều chỉnh sau P0** cùng ngày ([mục riêng](#điều-chỉnh-sau-p0-đã-chốt-19112026)); đường đẩy và phía đọc đã chạy trên `hao` từ 19/11/2026, giao diện chưa làm. **Q4 chốt 8/12/2026:** `hao` tự ghi phí Bảo hiểm theo giấy ([mục Q4](#q4-hao-tự-ghi-phí-bảo-hiểm-chốt-8122026)). Quyết định đi kèm: [`BAO-HIEM-ZALO-01`](../docs/decisions/bao-hiem-zalo-01.md).
 
 <!-- du-lieu-gia: MAUU1234567 -->
 
@@ -18,7 +18,7 @@ Giấy chứng nhận vẫn có ích theo ba cách, không đổi tổng tiền:
 2. **Phân loại:** chuyến có đúng một khoản chưa phân loại bằng đúng số trên giấy thì đổi loại khoản đó thành Bảo hiểm, tổng giữ nguyên.
 3. **Chứng cứ:** khoản Bảo hiểm khớp giấy được gắn số giấy, bấm vào thì mở giấy.
 
-Khi chuyển hẳn khỏi Sheet, câu "web tự ghi tiền theo giấy" sẽ được xét lại trong một quyết định riêng ([Q4](#câu-hỏi-đã-chốt)).
+Khi chuyển hẳn khỏi Sheet, câu "web tự ghi tiền theo giấy" sẽ được xét lại trong một quyết định riêng ([Q4](#câu-hỏi-đã-chốt)). Người dùng chốt Q4 ngày 8/12/2026, sau khi web thành sổ chính thức: [mục Q4](#q4-hao-tự-ghi-phí-bảo-hiểm-chốt-8122026).
 
 ## Người dùng và luồng (bước 1)
 
@@ -186,6 +186,24 @@ Người dùng chọn cả ba đề xuất của Claude sau khi xem P0 (chat 19/
 | Cài đường đẩy trên `hao` (cổng B) | [nhật ký](../docs/deploys/2026-11-19-bao-hiem-zalo.md) | 19/11/2026 | ĐÃ TRIỂN KHAI, đã kiểm (hash, không tên/MST, PDF mở được, 16 giấy chia đủ) |
 | Người dùng đi hết luồng (cổng D) | — | — | Chờ PR-2 |
 
+## Q4: hao tự ghi phí Bảo hiểm (chốt 8/12/2026)
+
+Người dùng chốt ngày 8/12/2026 ([quyết định](../docs/decisions/bao-hiem-zalo-01.md)): chỉ thêm tổng phí có VAT khi booking và container khớp đúng một chuyến, chuyến chưa có phí Bảo hiểm và tháng đang mở; bỏ qua ca trùng, lệch hoặc mơ hồ. Mục [Vì sao không "tự điền" tiền](#vì-sao-không-tự-điền-tiền) là lý do cũ, hết hiệu lực từ khi web là sổ chính thức.
+
+**Đường chạy trên `hao`.** Code ở `cong-no-web-handoff/tools/`, chép tay vào `~/webdebit-insurance/`, không vào gói release.
+
+1. Container Chromium `webdebit-zalo-web` mở Zalo Web; extension `insurance-browser/` bấm tải từng PDF trong group đã gán (id phần tử và tên group chỉ có trong `group-config.js` trên `hao`). Extension cho Zalo Web tự tải nhiều file (`contentSettings.automaticDownloads`): thiếu bước này Chromium chỉ cho tải một file mỗi lần nạp trang. `status.json` ghi giá trị đang hiệu lực ở khóa `autoDownloads`.
+2. Native host `insurance_native.py` kiểm file vừa tải và đặt một liên kết cứng vào hộp `Downloads/webdebit-insurance/pdf/`.
+3. Cron 5 phút `insurance_import_downloads.py` (giữ `job.lock`): đọc lớp chữ hoặc OCR, ghép bản gọn vào snapshot bằng bộ nhận chung với task Windows (`insurance_receive.py`). Mỗi PDF đọc riêng: PDF đọc lỗi chờ 1, 2, 4… giờ (tối đa một ngày) rồi đọc lại và không chặn PDF khác; PDF không phải giấy được nhớ trong `import-state.json`, chỉ đọc lại khi code đọc đổi. Còn PDF lỗi hoặc đang chờ thì lệnh trả mã 1.
+4. Cron 15 phút `insurance_post.py --apply` (giữ `job.lock`): trong một phiên psql serializable, đọc mọi sổ đang hoạt động, chọn giấy đủ điều kiện (kết quả `SHEET_MISSING`, khớp booking, chưa có khoản cùng số, số giấy và PDF không trùng, một container, tổng có VAT bằng phí cộng VAT, chuyến không khóa, không chờ kiểm, không có khoản chưa phân loại), ghi bằng `add_trip_fees` (người làm `zalo-insurance`, khóa `insurance-<sha256 số giấy>`) rồi đọc lại sổ để chắc khoản Bảo hiểm bằng đúng số giấy. SQLite `certificates.sqlite3` giữ chỗ giấy → chuyến trước khi ghi và đánh dấu `posted` sau COMMIT.
+5. Task Windows `WebDebitInsuranceSync` (`insurance_sync_job.py`) vẫn đẩy giấy kèm booking đọc từ tin nhắn rồi gọi bước 4, cho tới khi tắt.
+
+**Chịu lỗi (8/12/2026).** Mỗi giấy ghi dưới một savepoint: PostgreSQL từ chối (lệch phiên bản sổ, tháng khóa, xung đột chống lặp, quá giờ) hoặc đọc lại lệch thì chỉ giấy đó quay lại và thử ở lượt sau, giấy khác vẫn COMMIT; lệnh trả mã 1. psql chạy không `ON_ERROR_STOP`: sau mỗi câu lệnh job đọc `ERROR` và `SQLSTATE` của psql, và chạy `SELECT 1` trước COMMIT vì COMMIT của giao dịch đã hỏng chỉ lặng lẽ thành ROLLBACK. Giấy đã COMMIT ở lượt trước mà chưa kịp ghi `posted` (máy dừng giữa chừng) thì PostgreSQL trả lại kết quả cũ theo khóa chống lặp, không ghi gì: job nhận ra qua phiên bản sổ trong kết quả, chỉ đánh dấu `posted` và không so lại khoản (người có thể đã sửa tay). Giấy đã giữ chỗ cho một chuyến khác với lượt này thì đếm `held`, không ghi.
+
+**Phép thử:** `tests/test_zalo_insurance_post.py`, `tests/test_zalo_insurance_import.py`, `tests/test_zalo_insurance_receive.py`, dữ liệu giả.
+
+**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi; chưa có cảnh báo khi bộ tải, bước nhập hay bước ghi đứng; extension, native host và cấu hình nằm trong lớp ghi của container, dựng lại container là mất.
+
 ## Câu hỏi đã chốt
 
 Người dùng chốt cả bốn câu theo đề xuất (chat 19/11/2026, "Chốt theo đề xuất").
@@ -193,7 +211,7 @@ Người dùng chốt cả bốn câu theo đề xuất (chat 19/11/2026, "Chố
 - **Q1 — Khách trả là ai?** Giấy ghi người mua bảo hiểm và người được bảo hiểm (5/16 giấy hai tên trùng nhau). **Chốt:** chuyến thuộc sổ nào thì sổ đó trả, không so tên, nên `hao` không nhận tên.
 - **Q2 — Máy có được tự đổi loại Khác → Bảo hiểm khi bằng đúng số giấy, kể cả tháng khóa?** **Chốt:** có, như `MAY-PS-01`; tháng khóa thì máy mở, ghi, khóa lại. Số trên giấy là tổng có VAT, lẻ tới từng đồng, nên trùng ngẫu nhiên rất khó.
 - **Q3 — Mở đường đẩy bản gọn và PDF từ máy có Zalo lên `hao`?** **Chốt:** đồng ý, làm như G5 (ssh, Task Scheduler 15 phút), cài theo runbook.
-- **Q4 — Sau khi chuyển hẳn khỏi Sheet, web có tự ghi tiền theo giấy không?** **Chốt:** để sau; xét cùng `CHUYEN-HAN-01`, ngoài phạm vi spec này.
+- **Q4 — Sau khi chuyển hẳn khỏi Sheet, web có tự ghi tiền theo giấy không?** **Chốt:** để sau; xét cùng `CHUYEN-HAN-01`, ngoài phạm vi spec này. **Chốt lại 8/12/2026:** có, theo [mục Q4](#q4-hao-tự-ghi-phí-bảo-hiểm-chốt-8122026).
 
 ## Câu hỏi mở
 

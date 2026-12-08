@@ -83,4 +83,9 @@ module.exports = [
       },
     },
   },
+  {
+    // Extension Chromium của job giấy bảo hiểm Zalo trên hao: chạy trong trình duyệt, dùng API `chrome.*`.
+    files: ["cong-no-web-handoff/tools/insurance-browser/**/*.js"],
+    languageOptions: { globals: { ...globals.webextensions } },
+  },
 ];

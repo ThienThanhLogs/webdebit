@@ -350,6 +350,9 @@ const PSQL_ALLOWED = {
     "test của adapter V7, kiểm dựng lệnh và ánh xạ lỗi psql bằng runner giả",
   "cong-no-web-handoff/tests/test_v7_load_real_copy.py":
     "test của công cụ nạp V7, truyền lệnh psql giả vào hàm đã được patch",
+  // 8/12/2026 (BAO-HIEM-ZALO-01 Q4): adapter chạy mỗi lệnh một tiến trình psql với ON_ERROR_STOP, không giữ được phiên.
+  "cong-no-web-handoff/tools/insurance_post.py":
+    "job cron ghi phí bảo hiểm trên hao, ngoài tiến trình web: cần một phiên psql dài (serializable, savepoint cho từng giấy, đọc ERROR/SQLSTATE sau mỗi câu); chữ SQL trích dẫn bằng sql_literal của adapter",
 };
 
 // `scripts/` là mã của chính bộ kiểm: luật và fixture ở đây buộc phải chứa
