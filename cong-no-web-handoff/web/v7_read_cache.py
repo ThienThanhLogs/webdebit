@@ -24,7 +24,8 @@ from typing import Any
 from v7_api_validate import ApiError
 
 CACHED = frozenset({"get_ledger", "get_dashboard", "get_dashboard_debt", "get_receivables_matrix",
-                    "get_month_customers"})   # KHACH-THANG-01: Tổng quan tải lại mỗi 60 giây
+                    "get_month_customers",    # KHACH-THANG-01: Tổng quan tải lại mỗi 60 giây
+                    "get_month_end_totals"})  # TONG-NO-THANG-01: bot hỏi lại cùng khoảng tháng
 MAX_BYTES = 96 * 1024 * 1024   # tính theo ký tự của chữ JSON (chữ có dấu trong RAM có thể gấp đôi)
 # Tổng quan mở bốn GET sát nhau, mỗi GET một lần psql lấy dấu. Giữ dấu vừa lấy trong nhịp này để các GET đó dùng chung.
 # Lệnh ghi của chính API bỏ dấu ngay (forget_stamp), nên lần đọc sau khi ghi trả về vẫn thấy bản mới. Máy khác ghi vào DB

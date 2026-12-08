@@ -153,6 +153,31 @@ class LookupTests(unittest.TestCase):
         self.assertEqual(result["bo_qua_tiep"], 20)
         self.assertNotIn("PRIVATE", str(result))
 
+    def test_month_end_totals_tool_maps_rows_and_checks_the_range(self):
+        """TONG-NO-THANG-01: mặc định tới tháng này; khoảng sai báo mã rõ trước khi gọi API."""
+        self.assertEqual(validate_get("/api/v7/month-end-totals", "from=2026-01-01&to=2026-06-01"),
+                         ("get_month_end_totals", {"from": "2026-01-01", "to": "2026-06-01"}))
+        row = {"month": "2026-11-01", "prior_months_vnd": "900", "charges_vnd": "300", "received_vnd": "200",
+               "end_of_month_vnd": "1000", "receivable_vnd": "1100", "receivable_customers": 3, "credit_vnd": "-100",
+               "credit_customers": 1}
+        self.data["/api/v7/month-end-totals"] = {"from": "2026-11-01", "to": "2026-12-01", "current_month": "2026-12-01",
+                                                 "months": [row, {**row, "month": "2026-12-01"}]}
+        result = self.run_tool("no_cuoi_thang", {"tu": "2026-11"})
+        self.assertEqual(self.api.calls[-1], ("/api/v7/month-end-totals", {"from": "2026-11-01", "to": "2026-12-01"}))
+        self.assertEqual((result["tu"], result["den"], result["thang_hien_tai"]), ("2026-11", "2026-12", "2026-12"))
+        self.assertEqual(result["theo_thang"][0], {
+            "thang": "2026-11", "no_cuoi_thang_vnd": "1100", "so_khach_con_no": 3, "tra_du_vnd": "-100", "so_khach_tra_du": 1,
+            "so_du_rong_vnd": "1000", "so_du_dau_thang_vnd": "900", "phat_sinh_vnd": "300", "da_thu_vnd": "200"})
+        self.run_tool("no_cuoi_thang", {})
+        self.assertEqual(self.api.calls[-1], ("/api/v7/month-end-totals", {"to": "2026-12-01"}))
+        calls = len(self.api.calls)
+        for args, code in (({"den": "2027-01"}, "thang_chua_toi"), ({"tu": "2026-12", "den": "2026-11"}, "khoang_thang_sai_toi_da_36"),
+                           ({"tu": "2023-11", "den": "2026-11"}, "khoang_thang_sai_toi_da_36")):
+            result, error = tools.run(self.ctx, "no_cuoi_thang", args)
+            self.assertEqual((error, result.get("loi")), (True, code), args)
+        self.assertEqual(len(self.api.calls), calls, "bad ranges never reach the API")
+        self.assertFalse(tools.run(self.ctx, "no_cuoi_thang", {"tu": "2023-12", "den": "2026-11"})[1], "36 months allowed")
+
 
 if __name__ == "__main__":
     unittest.main()

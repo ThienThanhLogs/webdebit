@@ -21,6 +21,20 @@ Kiểm: unittest với API giả, bộ kiểm số và gate chọn khách; harne
 Harness chỉ qua bộ điều phối kiểm ngoài; không chạy Docker trực tiếp.
 Thiếu harness hoặc dữ liệu API thật phải ghi là chưa kiểm chứng, không coi fixture là live.
 
+## Tổng nợ cuối tháng cả công ty (TONG-NO-THANG-01)
+
+Người dùng chốt 8/12/2026 ([quyết định](../docs/decisions/tong-no-thang-01.md)). Hỏi thử trên `hao` cùng ngày: bot từ chối câu
+"tổng nợ cuối mỗi tháng" vì web không có chuỗi số đó.
+
+| Thao tác | Đường thực hiện | Kiểm chấp nhận |
+| --- | --- | --- |
+| Tổng nợ cuối từng tháng, nợ tăng hay giảm, vẽ biểu đồ theo tháng | `no_cuoi_thang` → `/api/v7/month-end-totals` → `get_month_end_totals` | Mỗi tháng bằng tổng thanh tháng `get_ledger` của mọi sổ đang hoạt động (cả tháng sổ không có dòng); nợ = sổ > 0 và số khách, trả dư = sổ < 0; đầu tháng + phát sinh − đã thu = cuối tháng, tháng sau mở bằng số tháng trước đóng; tháng hiện tại bằng thẻ Tổng nợ khi không có tháng sau; khoảng ≤ 36 tháng, không quá tháng hiện tại; chỉ đọc |
+
+Đầu ra mỗi tháng: `no_cuoi_thang_vnd`, `so_khach_con_no`, `tra_du_vnd` (số âm), `so_khach_tra_du`, `so_du_rong_vnd`,
+`so_du_dau_thang_vnd`, `phat_sinh_vnd`, `da_thu_vnd`. Khoảng sai báo `thang_chua_toi` hoặc `khoang_thang_sai_toi_da_36` trước khi
+gọi API. Kiểm: harness `TONG-NO-THANG.01` (`test_pg_v7_backend_tong_no_thang.py`, so mọi sổ với `get_ledger`, hiệu trước/sau của
+hai sổ giả), route và công cụ với API giả (`test_v7_tim_cont_khach_thang.py`, `test_zalo_bot_lookup.py`).
+
 Trạng thái: đã triển khai trên hao ngày 7/12/2026 qua PR #893;
 [kiểm chứng và giới hạn](../docs/deploys/2026-12-07-tra-cuu-bang-bieu-debit-kho.md).
 Migration chỉ thêm hàm đọc, không đổi dữ liệu. Không được kết luận kết quả toàn sổ khi API lỗi hoặc còn trang chưa đọc.

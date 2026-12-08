@@ -151,6 +151,7 @@ from test_pg_v7_backend_sheet_keep import check_sheet_keep
 from test_pg_v7_backend_tao_so import check_tao_so
 from test_pg_v7_backend_thang_hien_tai import check_thang_hien_tai
 from test_pg_v7_backend_tim_cont import check_tim_cont
+from test_pg_v7_backend_tong_no_thang import check_tong_no_thang
 from test_pg_v7_backend_trips import (
     check_adjustment_source,
     check_dedup,
@@ -315,6 +316,7 @@ CASES.append(case("VAT-SO.03", "BEHAVIOR", "PS fee split on a whole-row VAT book
                   check="ps_fee_vat_row", functions=("rewrite_trip_fees", "reallocate", "set_customer_vat")))
 # TIM-CONT-01, KHACH-THANG-01 28/11/2026: tìm chuyến theo số cont; khách theo tháng cộng như thẻ Thu tháng và ma trận. Chỉ đọc.
 CASES.append(case("TIM-CONT.01", "BEHAVIOR", "Find trips by container across books; month customers match dashboard flow, matrix and ledger month bar", check="tim_cont", functions=("find_container", "get_month_customers")))
+CASES.append(case("TONG-NO-THANG.01", "BEHAVIOR", "Month-end debt of every active book per month equals the sum of ledger month bars; receivable and credit split like the dashboard; range checks; read only", check="tong_no_thang", functions=("get_month_end_totals",)))
 CASES.append(case("VCL-GIU.01", "BEHAVIOR", "Keep one Sheet task with audit, unchanged money, retry and validation", check="sheet_keep", functions=("keep_sheet_task",)))
 
 # BANG-THU-01 4/11/2026: tiền về theo ngày qua mọi sổ, chỉ đọc; không đổi số nợ.
@@ -350,7 +352,7 @@ CASES.append(case("AUDIT-SQL.01", "BEHAVIOR", "Catalog manifest = fresh schema; 
                   check="audit_sql", functions=("paste_trips", "edit_trip_info", "edit_legacy_trip", "_begin_command",
                                                 "set_customer_archived", "schema_level", "_catalog_manifest")))
 
-CHECKS = {"ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "tim_cont": check_tim_cont, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
+CHECKS = {"ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
           "fee_commands": check_fee_commands, "fee_catalog": check_fee_catalog,
           "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "edit_month_adjustment": check_edit_month_adjustment, "delete_rows": check_delete_rows, "field_adjustment": check_field_adjustment,
           "adjustment_source": check_adjustment_source, "shipper_write_sync": check_shipper_write_sync,
@@ -581,6 +583,13 @@ def check_migration(pg: Pg) -> None:
     copy.true("(SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname='booking_name_pkey'"
               " AND conrelid='sokhach.booking_name'::regclass)='PRIMARY KEY (name)'", "ten-nhieu-so rollback left the key")
     copy.sql(ten_nhieu_so)
+    # TONG-NO-THANG-01: hàm đọc mới; nâng hai lượt, rollback bỏ hàm, rồi nâng lại; catalog so ở dưới.
+    tong_no = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-tong-no-cuoi-thang.sql").read_text(encoding="utf-8")
+    copy.sql(tong_no)
+    copy.sql(tong_no)
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-tong-no-cuoi-thang.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("to_regprocedure('sokhach.get_month_end_totals(date,date)') IS NULL", "tong-no-cuoi-thang rollback left the function")
+    copy.sql(tong_no)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này

@@ -383,6 +383,9 @@ SQL["get_trip_month"] = "SELECT sokhach.get_trip_month((:'payload'::jsonb->>'mon
 SQL["find_container"] = "SELECT sokhach.find_container(:'payload'::jsonb->>'q');"
 SQL["find_duplicate_containers"] = "SELECT sokhach.find_duplicate_containers((:'payload'::jsonb->>'offset')::integer);"
 SQL["get_month_customers"] = "SELECT sokhach.get_month_customers((:'payload'::jsonb->>'month')::date);"
+# TONG-NO-THANG-01: tổng nợ cuối từng tháng của mọi sổ, chỉ đọc.
+SQL["get_month_end_totals"] = ("SELECT sokhach.get_month_end_totals((:'payload'::jsonb->>'from')::date,"
+                               "(:'payload'::jsonb->>'to')::date);")
 # HOAT-DONG-01: ngày trống là hôm nay giờ VN, do hàm SQL tính.
 SQL["get_activity"] = "SELECT sokhach.get_activity((:'payload'::jsonb->>'day')::date);"
 # ZALO-GROUP-01: gắn group ↔ sổ và dấu tin, cũng ngoài đường tiền; POST đặc biệt (v7_api_zalo kiểm thân lệnh).
