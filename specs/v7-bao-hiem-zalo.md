@@ -119,7 +119,7 @@ Sổ khách và Việc cần làm cho biết chuyến nào có giấy bảo hi�
 - Không gắn giấy vào chuyến chỉ theo container, ngày hay tên. Thiếu booking là việc của người.
 - `amount_vnd` NULL không phải 0; giấy nhiều container không chia đều.
 - VND `bigint`; không làm tròn.
-- `hao` không nhận tên, mã số thuế hay tin nhắn Zalo trong phạm vi spec này.
+- `hao` không lưu tên, mã số thuế hay chữ tin Zalo trong phạm vi spec này. Từ [F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026), `hao` chỉ lưu cặp container–booking tách từ tin; trình duyệt Zalo Web trên `hao` vẫn giữ tin như mọi Zalo Web.
 - Không ghi Sheet, không ghi vào kho `zalo-audit-viewer`.
 
 ## Tiêu chí nghiệm thu
@@ -186,6 +186,7 @@ Người dùng chọn cả ba đề xuất của Claude sau khi xem P0 (chat 19/
 | Cài đường đẩy trên `hao` (cổng B) | [nhật ký](../docs/deploys/2026-11-19-bao-hiem-zalo.md) | 19/11/2026 | ĐÃ TRIỂN KHAI, đã kiểm (hash, không tên/MST, PDF mở được, 16 giấy chia đủ) |
 | Người dùng đi hết luồng (cổng D) | — | — | Chờ PR-2 |
 | Q4: `hao` tự ghi phí, sửa sau review | ThienThanhLogs/webdebit#900 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-hao.md)); chưa tắt task Windows |
+| F2: `hao` đọc nhóm booking | ThienThanhLogs/webdebit#914 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-f2.md)), lần ghé đầu khớp bản Windows; chưa tắt task Windows (chờ (a) (b) (c) ở mục F2) |
 
 ## Q4: hao tự ghi phí Bảo hiểm (chốt 8/12/2026)
 
@@ -205,7 +206,37 @@ Người dùng chốt ngày 8/12/2026 ([quyết định](../docs/decisions/bao-h
 
 **Phép thử:** `tests/test_zalo_insurance_post.py`, `tests/test_zalo_insurance_import.py`, `tests/test_zalo_insurance_receive.py`, `tests/test_zalo_insurance_browser.py`, dữ liệu giả.
 
-**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi; chưa có cảnh báo khi bộ tải, bước nhập hay bước ghi đứng; extension, native host và cấu hình nằm trong lớp ghi của container, dựng lại container là mất.
+**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi ([F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026) đã triển khai 8/12/2026, đang chạy song song với Windows tới khi đủ (a) (b) (c)); chưa có cảnh báo khi bộ tải, bước nhập hay bước ghi đứng; extension, native host và cấu hình nằm trong lớp ghi của container, dựng lại container là mất.
+
+## F2: hao đọc booking từ nhóm Zalo (giao 8/12/2026)
+
+Người dùng giao ngày 8/12/2026 (chat, "Đọc thêm nhóm booking", chọn cách đầu trong ba cách Claude nêu): extension trên `hao` đọc thêm nhóm Zalo có tin "Booking:", để `hao` tự có booking như task Windows và sau đó tắt được task này. Luật ghi phí giữ nguyên như [Q4](#q4-hao-tự-ghi-phí-bảo-hiểm-chốt-8122026): booking và container phải khớp đúng một chuyến.
+
+**Số đo (8/12/2026, chỉ đếm, trên `messages.jsonl` của máy có Zalo).**
+
+- Task Windows lấy booking từ tin có đúng một container và dòng `Booking:` (hoặc `Book:`), ở mọi hội thoại. 26/26 container có booking trong snapshot trên `hao` lấy từ cùng một nhóm, gọi là nhóm booking; tin nhóm bảo hiểm không nhắc container nào trong số đó.
+- Trong 70 ngày, nhóm booking có 421 tin booking một container (khoảng 6 tin/ngày) giữa khoảng 95 tin/ngày, phần lớn là ảnh; bảy hội thoại khác cộng lại có 59 tin booking. Tin dồn nhiều nhất là 98 tin trong 10 phút và 244 tin trong 30 phút.
+- Tin booking luôn đến trước giấy (25/25 container ghép được): sớm nhất 47 giờ, trung vị 127 giờ, muộn nhất 541 giờ.
+- Kho IndexedDB của Zalo Web trên `hao` (65 MB) không có chữ tin dạng thô: 0 lần chữ "Booking", 0 lần các chữ tiếng Việt thường gặp. Vì vậy phải đọc trên giao diện.
+- Zalo Web trên `hao` đăng nhập cùng tài khoản Zalo với máy có Zalo.
+
+**Người dùng thấy gì khác.** Mỗi lần extension mở nhóm booking, Zalo tính là tài khoản này đã xem các tin mới của nhóm, trên mọi thiết bị, như nhóm bảo hiểm vẫn mở sẵn trên `hao` hiện nay. Muốn tránh thì `hao` cần một tài khoản Zalo riêng có trong cả hai nhóm; chưa làm.
+
+**Đường chạy.**
+
+1. `group.js` vẫn tải PDF ở nhóm bảo hiểm. Khi nhóm bảo hiểm đã mở ổn định 60 giây và lần ghé nhóm booking trước đã quá 15 phút, `booking-reader.js` mở nhóm booking: bấm dòng có id `bookingGroupElement` hoặc có tên `bookingGroupName` (cả hai chỉ có trong `group-config.js` trên `hao`); không thấy dòng thì gõ tên vào ô tìm kiếm; ô đã giữ đúng tên đó quá 10 giây mà vẫn không ra dòng thì xóa ô rồi gõ lại (cùng cách với nhóm bảo hiểm, xem mục dưới). Nó chờ tin hiện xong, đọc mọi tin `.chat-message` chưa đọc, rồi cuộn lên (mỗi lần khoảng 8 tin, cách 2 giây) tới khi gặp một tin đã đọc ở lần trước, tối đa 60 lần; lần đầu chưa có tin nào đã đọc thì cuộn 30 lần. Xong thì cuộn về cuối và mở lại nhóm bảo hiểm. Id của 5.000 tin đọc gần nhất nằm trong `chrome.storage.local`.
+2. Chữ của tin lấy từ `.text-message__container`, bỏ phần trích dẫn tin khác. Chỉ tin có chữ "book" và một cụm 4 chữ hoa + 7 chữ số mới được gửi đi, theo lô dưới 12 KB, qua worker 1.3.1 tới native host. Tin chỉ được tính là đã đọc khi native host báo đã lưu.
+3. `insurance_native.py` tách cặp bằng đúng luật của task Windows (`insurance_link.build_chat_index`): tin có đúng một container `(?<![A-Z0-9])[A-Z]{4}\d{7}(?![A-Z0-9])`; lấy dòng `Booking:` đầu tiên, không có thì dòng `Book:` (không phân biệt hoa thường, đầu dòng được có ký tự không phải chữ hay số); booking là cụm `[A-Z0-9]{6,}` đầu tiên của phần sau dấu hai chấm, đã viết hoa. Cặp được hợp vào `Downloads/webdebit-insurance/bookings.json` (`{pairs: {container: [booking…]}, texts, updated}`, quyền 600, ghi qua file tạm rồi đổi tên; bộ đọc chờ native host trả lời từng lô rồi mới gửi lô sau, nên không có hai lượt ghi cùng lúc). Chữ tin không được ghi ra đĩa.
+4. Bước nhập dựng chỉ mục chat từ `bookings.json` và `~/webdebit-insurance/bookings-seed.json` (nếu có), hợp mọi booking của một container như Windows, rồi gọi `link([giấy], chỉ mục)`; booking in trên giấy vẫn được cộng thêm. Với giấy đã có trong snapshot mà PDF nằm trong hộp của `hao`: chỉ mục có booking mà dòng giấy chưa có thì đọc lại giấy một lần để gắn. Tập booking đã thử được nhớ trong `import-state.json`, nên không đọc lại hai lần cho cùng một tập và không giành qua lại với task Windows.
+5. `status.json` thêm khóa `booking`: giờ lần ghé cuối, mở được nhóm hay không, số lần cuộn, số tin mới, số tin gửi, `gap` (đã cuộn hết mức mà chưa gặp tin đọc lần trước) và lỗi ngắn. Khóa `open` cho biết trang đang ở đâu so với nhóm bảo hiểm, chỉ số đếm: số dòng hội thoại, số dòng đang chọn, số dòng đang chọn là của nhóm, số dòng mang tên nhóm, có dòng của nhóm (đúng id) không, có ô tìm không, ô tìm có đang giữ tên nhóm không.
+
+**Mở lại sau khi khởi động lại (8/12/2026).** Lần khởi động lại container lúc 15:36 UTC, nhóm bảo hiểm không có sẵn trong danh sách nên extension gõ tên vào ô tìm kiếm, nhưng Zalo Web chưa tải xong nên không ra dòng nào. Tên còn nằm trong ô, và ô không tìm lại khi chữ không đổi, nên bản 1.3.0 chờ mãi (bản 1.2.1 cũng chỉ gõ khi ô trống). `conversation.js` từ bản 1.3.1: ô đã giữ đúng tên quá 10 giây mà chưa ra dòng thì xóa ô rồi gõ lại. Lần khởi động lại sau đó (16:06 UTC) cho thấy thêm: trang mở sẵn một hội thoại khác, không có dòng mang id nhóm bảo hiểm, mà ô tìm vẫn trống. Bước tìm dòng của bản 1.3.0 nhận cả dòng trùng tên hay một chữ trùng tên ở chỗ khác, còn bước kiểm đã mở chỉ nhận đúng id, nên có thể bấm mãi một dòng không bao giờ được tính là đã mở và không gõ tên. Từ đó, khi đã gắn id thì bước tìm dòng chỉ nhận đúng id (kết quả tìm kiếm mang cùng id), không thấy thì gõ tên tìm; chỉ khi không gắn id mới nhận dòng theo tên.
+
+**Khác task Windows.** `hao` chỉ đọc nhóm booking, còn Windows đọc mọi hội thoại (59 tin booking ở bảy hội thoại khác trong 70 ngày). Tin bị thu hồi sau khi đã đọc thì cặp vẫn giữ. Lịch sử trước khi bộ đọc chạy được lấy một lần từ máy có Zalo: `bookings-seed.json` gồm các cặp container–booking tách bằng chính `insurance_link`, cách làm ghi trong nhật ký triển khai.
+
+**Phép thử.** `tests/test_zalo_insurance_native.py` (luật tách, gộp cặp, khóa `booking` của status), `tests/test_zalo_insurance_import.py` (chỉ mục, gắn booking, đọc lại một lần), `preview/test-zalo-insurance-booking-browser.js` (trang Zalo giả: ghé đúng lúc, cuộn tới tin đã đọc, `gap`, gửi đúng chữ, quay về nhóm bảo hiểm, vẫn tải PDF), `tests/test_zalo_insurance_browser.py` (worker 1.3.1). Trang giả cũng thử ca khởi động lại: lần tìm đầu không ra dòng, ô không tìm lại chữ không đổi.
+
+**Trước khi tắt task Windows**, hai bên chạy song song cho tới khi: (a) mọi tin booking một container của nhóm booking từ lúc bộ đọc chạy đều có cặp trong `bookings.json` (so với kết quả tách trên `messages.jsonl`, chỉ đếm); (b) mọi giấy mới trong thời gian đó có cùng tập booking ở bản `hao` và bản Windows; (c) `status.json` cho thấy các lần ghé đều đặn và không có `gap`. Cảnh báo khi bộ đọc đứng (F3) vẫn chưa có.
 
 ## Câu hỏi đã chốt
 

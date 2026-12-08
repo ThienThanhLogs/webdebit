@@ -1,0 +1,10 @@
+// Chỉ cho `tsc` và trình soạn thảo (bước `lint:ts`), không file nào được trang nạp hay vào gói release.
+// File trong preview/ chạy bằng thẻ <script> (model là biến toàn cục) và chạy trong Node (`module.exports`/`require`).
+
+declare var module: { exports: any } | undefined;
+declare function require(id: string): any;
+
+declare const CongNoFormat: typeof import("../cong-no-format.js");
+declare const DashboardModel: typeof import("../dashboard-v7-model.js");
+// `var`: model đội xe đọc nhau qua `root.DoiXeModel`.
+declare var DoiXeModel: typeof import("../doi-xe-model.js");

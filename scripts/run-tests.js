@@ -43,8 +43,11 @@ const suites = {
   unit: () => [
     "scripts/test-business-rules.js",
     "scripts/test-check-css-tokens.js",
+    "scripts/test-check-file-lines.js",
     "scripts/test-check-font-size.js",
     "scripts/test-check-gates.js",
+    "scripts/test-check-js-types.js",
+    "scripts/test-check-py-types.js",
     "scripts/test-check-secrets.js",
     "scripts/test-flaky-repeat.js",
     "scripts/test-kiem-chung-web.js",

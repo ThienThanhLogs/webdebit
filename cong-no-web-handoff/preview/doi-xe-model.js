@@ -1,3 +1,4 @@
+// @ts-check
 /* Đội xe đợt 1 (CHI-PHI-XE-01, specs/chi-phi-xe-01.md): mọi phép đọc chữ, kiểm dòng và tính tiền của màn Đội xe (ARCH-03:
  * tiền chỉ tính ở model). Không gọi mạng, không đụng DOM; test ở test-doi-xe-model.js. Số tiền từ API là chuỗi số nguyên VND,
  * đổi sang Number sau khi kiểm an toàn (dưới 2^53); ô trống là null, không phải 0. Luật ghi vẫn do hàm SQL `doixe.*` giữ:
@@ -124,7 +125,7 @@
       // Thiếu năm: lấy ngày gần hôm nay nhất trong ba năm (tháng 12 gõ 01/01 là năm sau; gõ 25/11 là tháng trước, áp ngược nên hỏi).
       const y = +String(homNay).slice(0, 4), now = Date.parse(homNay);
       const ds = [y - 1, y, y + 1].map(n => ngayHopLe(n, +m[2], +m[1])).filter(x => x.v);
-      r = ds.length ? ds.reduce((a, b) => (Math.abs(Date.parse(b.v) - now) < Math.abs(Date.parse(a.v) - now) ? b : a)) : ngayHopLe(y, +m[2], +m[1]);
+      r = ds.length ? ds.reduce((a, b) => (Math.abs(Date.parse(/** @type {string} */ (b.v)) - now) < Math.abs(Date.parse(/** @type {string} */ (a.v)) - now) ? b : a)) : ngayHopLe(y, +m[2], +m[1]);
     }
     return r.v ? { v: r.v, cu: r.v < thangNay } : r;
   }
@@ -198,7 +199,7 @@
     const ngay = docNgaySheet(g(COT.ngay));
     const container = chuanCont(g(COT.cont) || g(COT.contKeo));
     const phi = {}, loiO = {}, tho = {};
-    let coTien = false, mayGio = null;
+    let coTien = false, mayGio = /** @type {number | null} */ (null);
     for (const p of loaiPhi) {
       if (p.cot_sheet === null || p.cot_sheet === undefined) continue;
       const raw = g(p.cot_sheet);
@@ -267,7 +268,7 @@
 
   // Tổng tài xế chi của dòng nháp (mọi phí trừ phí công ty trả); null khi không có ô nào.
   function chiNhap(d, loaiPhi) {
-    let s = null;
+    let s = /** @type {number | null} */ (null);
     for (const ma of phiTien(loaiPhi)) if (d.phi[ma] !== undefined && d.phi[ma] !== null) s = (s ?? 0) + d.phi[ma];
     return s;
   }
@@ -353,14 +354,14 @@
 
   // ---- Chặng đã lưu (dạng GET) ----
   const tienDong = (dong, loaiPhi) => {
-    let s = null;
-    for (const ma of phiTien(loaiPhi)) if (dong.phi[ma] !== undefined) s = (s ?? 0) + so(dong.phi[ma]);
+    let s = /** @type {number | null} */ (null);
+    for (const ma of phiTien(loaiPhi)) if (dong.phi[ma] !== undefined) s = (s ?? 0) + /** @type {number} */ (so(dong.phi[ma]));
     return s;
   };
   // Giá trị đang hiệu lực của một loại phí ở chặng: dòng gốc + điều chỉnh + trừ lại; null khi không dòng nào có ô đó.
   function phiHieuLuc(chang, ma) {
-    let s = null;
-    for (const dong of chang.dong) if (dong.phi[ma] !== undefined) s = (s ?? 0) + so(dong.phi[ma]);
+    let s = /** @type {number | null} */ (null);
+    for (const dong of chang.dong) if (dong.phi[ma] !== undefined) s = (s ?? 0) + /** @type {number} */ (so(dong.phi[ma]));
     return s;
   }
   const phiGoc = (chang, ma) => {
@@ -368,7 +369,7 @@
     return goc && goc.phi[ma] !== undefined ? so(goc.phi[ma]) : null;
   };
   const tienChang = (chang, loaiPhi) => {
-    let s = null;
+    let s = /** @type {number | null} */ (null);
     for (const dong of chang.dong) { const t = tienDong(dong, loaiPhi); if (t !== null) s = (s ?? 0) + t; }
     return s;
   };
@@ -392,7 +393,7 @@
   }
   const tongTien = list => list.reduce((s, x) => s + x.tien, 0);
   // Đợt hoàn: tổng các dòng − số thực chuyển (dương là phần trừ vào tiền ứng đang giữ).
-  const chenhDot = dot => so(dot.tong_dong_vnd) - so(dot.so_tien_vnd);
+  const chenhDot = dot => /** @type {number} */ (so(dot.tong_dong_vnd)) - /** @type {number} */ (so(dot.so_tien_vnd));
   // Khoản (ứng, tiền về) chưa hủy cùng ngày, cùng số tiền với khoản sắp ghi: hộp ghi cảnh báo trùng trước khi ghi (audit DX-03).
   const khoanTrung = (ds, ngay, tien) => (ds ?? []).find(x => !x.huy && x.ngay === ngay && so(x.so_tien_vnd) === tien) ?? null;
   // Tổng mọi khoản phí ở mọi dòng của chặng (cả phí công ty trả), như máy chủ so khi xóa chặng (audit DX-06). Không ô nào: 0.
@@ -404,7 +405,7 @@
   const truUngGiu = soDu => Math.max(0, soDu);
   const sauKhiGhi = (soDu, tien) => soDu - tien;
   const sauKhiHuy = (soDu, tien) => soDu + tien;
-  const cuoiThe = the => so(the.dau_vnd) + so(the.chi_vnd) - so(the.hoan_vnd) - so(the.ung_vnd);
+  const cuoiThe = the => /** @type {number} */ (so(the.dau_vnd)) + /** @type {number} */ (so(the.chi_vnd)) - /** @type {number} */ (so(the.hoan_vnd)) - /** @type {number} */ (so(the.ung_vnd));
 
   const loiDu = (v, ten) => (v > 0 ? `Công ty còn nợ ${fmt(v)}` : v < 0 ? `${ten} đang giữ ${fmt(-v)}` : 'Không còn nợ');
   const nhanCuoi = (v, ten) => (v > 0 ? `Công ty còn nợ ${ten}` : v < 0 ? `${ten} đang giữ tiền ứng` : 'Không còn nợ');
@@ -420,7 +421,7 @@
     return { hien: ds.filter(p => giu.has(p.ma)), khac: ds.filter(p => !giu.has(p.ma) && dem[p.ma] > 0) };
   }
   function phiKhac(chang, khac) {
-    let s = null;
+    let s = /** @type {number | null} */ (null);
     const ct = [];
     for (const p of khac) {
       const v = phiHieuLuc(chang, p.ma);
@@ -429,14 +430,14 @@
     return { tong: s, chiTiet: ct.join(' · ') };
   }
   function phiKhacNhap(d, khac) {
-    let s = null;
+    let s = /** @type {number | null} */ (null);
     for (const p of khac) if (d.phi[p.ma] !== undefined) s = (s ?? 0) + d.phi[p.ma];
     return s;
   }
 
   // Tổng cột của bảng: chỉ dòng của người đang mở (sổ người) hoặc mọi dòng (sổ xe); VETC cộng mọi dòng.
   function tongCot(changs, ma, nguoiId, laSoXe) {
-    let s = null;
+    let s = /** @type {number | null} */ (null);
     for (const c of changs) {
       if (!laSoXe && ma !== 'vetc' && c.nguoi_tra_id !== nguoiId) continue;
       const v = phiHieuLuc(c, ma);
@@ -445,7 +446,7 @@
     return s;
   }
   function tongChi(changs, loaiPhi, nguoiId, laSoXe) {
-    let s = null;
+    let s = /** @type {number | null} */ (null);
     for (const c of changs) {
       if (!laSoXe && c.nguoi_tra_id !== nguoiId) continue;
       const v = tienChang(c, loaiPhi);
@@ -473,14 +474,14 @@
   // Thứ tự bảng Người nhận ứng: công ty nợ nhiều xếp đầu, rồi người giữ tiền ứng nhiều, rồi không còn nợ.
   function xepNguoi(rows) {
     return rows.slice().sort((a, b) => {
-      const x = so(a.so_du_vnd), y = so(b.so_du_vnd);
-      return (y > 0) - (x > 0) || (x > 0 ? y - x : x - y) || a.id - b.id;
+      const x = /** @type {number} */ (so(a.so_du_vnd)), y = /** @type {number} */ (so(b.so_du_vnd));
+      return Number(y > 0) - Number(x > 0) || (x > 0 ? y - x : x - y) || a.id - b.id;
     });
   }
   function tongNguoi(rows) {
     let no = 0, giu = 0, chuaHoan = 0;
     for (const r of rows) {
-      const v = so(r.so_du_vnd);
+      const v = /** @type {number} */ (so(r.so_du_vnd));
       if (v > 0) no += v; else giu -= v;
       chuaHoan += r.chua_hoan;
     }
@@ -523,7 +524,7 @@
       case 'ghi_ung': Object.assign(out, { viec: 'Ghi ứng', chi: `${fmt(so(s.so_tien_vnd))} · chuyển ngày ${ddmm(s.ngay)}${s.ghi_chu ? ` · ${s.ghi_chu}` : ''}${sk(s)}`, truoc: du(t.so_du_vnd), sau: du(s.so_du_vnd) }); break;
       case 'huy_ung': Object.assign(out, { viec: 'Hủy lần ứng', chi: `${ddmm(t.ngay)} · ${fmt(so(t.so_tien_vnd))}${sk(s)}`, truoc: du(t.so_du_vnd), sau: du(s.so_du_vnd) }); break;
       case 'ghi_hoan': {
-        const lech = so(s.tong_dong_vnd) - so(s.so_tien_vnd);
+        const lech = /** @type {number} */ (so(s.tong_dong_vnd)) - /** @type {number} */ (so(s.so_tien_vnd));
         Object.assign(out, { viec: 'Ghi đợt hoàn', chi: `${s.so_dong} dòng ${fmt(so(s.tong_dong_vnd))}${lech > 0 ? ` · trừ ứng ${fmt(lech)}` : ''} · chuyển ${fmt(so(s.so_tien_vnd))} ngày ${ddmm(s.ngay)}${sk(s)}`, truoc: du(t.so_du_vnd), sau: du(s.so_du_vnd) });
         break;
       }
