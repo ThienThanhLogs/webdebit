@@ -3063,6 +3063,26 @@ trên DB mới: kết quả lệnh có thêm khóa `reallocated`, code cũ khôn
 Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-01`; các lượt phân bổ lại đã ghi là sự kiện
 `reallocation` hợp lệ, giữ nguyên); lùi DB thì lùi code cùng lúc.
 
+## Sửa dòng điều chỉnh cả tháng (SUA-DC-THANG-01) — nâng DB đang có
+
+Người dùng chốt thêm mục Sửa cho dòng điều chỉnh cả tháng (chat 8/12/2026, [quyết định](decisions/sua-dc-thang-01.md)).
+Migration `cong-no-web-handoff/tools/migrations/2026-12-08-v7-sua-dieu-chinh-thang.sql` chỉ thêm một hàm, cấp cho `sokhach_app`:
+`edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)` ghi dòng mới bằng `adjust_month` rồi xóa dòng cũ bằng
+`delete_month_adjustment` (khóa con `<khóa>#1`, `#2`) trong một giao dịch. Không đổi bảng, view, ràng buộc, dữ liệu, hàm có sẵn;
+không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước. Release mới trên DB chưa có hàm: mục Sửa lỗi khi ghi; bảng băm hàm của release mới bắt
+DB thiếu hàm. Release cũ trên DB mới: như cũ (không gọi hàm mới).
+
+1. **DB thật:** chỉ thêm hàm, không cần dừng ghi; dump kèm hash ngay trước, áp với `ON_ERROR_STOP`, so dấu vân tiền trước/sau
+   (phải trùng), checker với bảng băm của release mới. Không gọi thử `edit_month_adjustment` trên DB thật.
+2. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`. Sau khi API chạy lại: mở một sổ
+   có dòng điều chỉnh cả tháng ở tháng mở, bấm ⋯ → "Sửa điều chỉnh…": dòng nhập điền sẵn số và ghi chú, rồi Esc (không ghi).
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-08-v7-sua-dieu-chinh-thang.rollback.sql` (bỏ hàm; các dòng đã sửa là sự kiện của `adjust_month` và
+`delete_month_adjustment` như hai lệnh riêng); lùi DB thì lùi code cùng lúc.
+
 ## Xóa nhiều dòng và số nợ trước → sau (NUT-XOA-DONG-02) — nâng DB đang có
 
 Người dùng chốt phương án C cho việc xóa/hủy dòng ở Sổ khách (chat 3/12/2026, sửa lỗi UX trong đóng băng `DONG-BANG-01`).

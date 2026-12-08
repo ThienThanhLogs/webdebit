@@ -119,6 +119,7 @@ from test_pg_v7_backend_receipts import (
     check_csm_reference,
     check_da_thu,
     check_delete_month_adjustment,
+    check_edit_month_adjustment,
     check_future_receipt,
     check_idempotency,
     check_invariant_rejections,
@@ -256,6 +257,9 @@ CASES.append(case("NHAP-SHEET.01", "BEHAVIOR", "Append-only edits, deletion, exa
 # Chạy sau CHUNG-TU.01: case đó chạy lại migration chứng từ, ràng buộc event cũ không nhận event adjust_month_delete đã ghi.
 CASES.append(case("XOA-DC-THANG.01", "BEHAVIOR", "Delete month adjustment: reversal pair hidden, FIFO restored, audit, locked month",
                   check="delete_month_adjustment", functions=("delete_month_adjustment", "adjust_month", "get_ledger")))
+CASES.append(case("SUA-DC-THANG.01", "BEHAVIOR", "Edit month adjustment: add new then reverse old in one command, FIFO, audit, "
+                  "same-key retry, no-op/zero/stale/locked rejected without writes, month with only that adjustment",
+                  check="edit_month_adjustment", functions=("edit_month_adjustment", "adjust_month", "delete_month_adjustment", "get_ledger")))
 CASES.append(case("NUT-XOA-DONG.02", "BEHAVIOR", "Delete many rows in one command: all or nothing, sub-command audit, same-key retry; "
                   "preview equals the real delete and leaves no version, event, key or allocation; stale, locked, void preview",
                   check="delete_rows", functions=("delete_rows", "preview_delete_rows", "delete_trip", "delete_legacy_trip",
@@ -348,7 +352,7 @@ CASES.append(case("AUDIT-SQL.01", "BEHAVIOR", "Catalog manifest = fresh schema; 
 
 CHECKS = {"ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "tim_cont": check_tim_cont, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
           "fee_commands": check_fee_commands, "fee_catalog": check_fee_catalog,
-          "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "delete_rows": check_delete_rows, "field_adjustment": check_field_adjustment,
+          "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "edit_month_adjustment": check_edit_month_adjustment, "delete_rows": check_delete_rows, "field_adjustment": check_field_adjustment,
           "adjustment_source": check_adjustment_source, "shipper_write_sync": check_shipper_write_sync,
           "fee_intent_after_price": check_fee_intent_after_price,
           "future_receipt": check_future_receipt, "void_get": check_void_get,
@@ -561,6 +565,14 @@ def check_migration(pg: Pg) -> None:
               "cot-rieng rollback left objects")
     copy.sql(cot_rieng)
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-07-v7-bot-container-trung.sql").read_text(encoding="utf-8"))
+    # SUA-DC-THANG-01: nâng hai lượt, rollback bỏ hàm sửa điều chỉnh, rồi nâng lại; catalog so ở dưới.
+    sua_dc = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-sua-dieu-chinh-thang.sql").read_text(encoding="utf-8")
+    copy.sql(sua_dc)
+    copy.sql(sua_dc)
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-sua-dieu-chinh-thang.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("to_regprocedure('sokhach.edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)') IS NULL",
+              "sua-dieu-chinh-thang rollback left the function")
+    copy.sql(sua_dc)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này

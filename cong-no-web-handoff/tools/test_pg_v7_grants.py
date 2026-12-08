@@ -86,6 +86,7 @@ WRITE = {
     'preview_price_table(bigint,bigint,text,jsonb)',  # BANG-GIA-05: xem trước gọi lệnh lưu rồi hoàn tác, chỉ app
     'delete_rows(bigint,bigint,text,jsonb)',  # NUT-XOA-DONG-02: xóa nhiều dòng một lệnh, chỉ app
     'preview_delete_rows(bigint,bigint,text,jsonb)',  # NUT-XOA-DONG-02: tính thử rồi hoàn tác, chỉ app
+    'edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)',  # SUA-DC-THANG-01: sửa điều chỉnh cả tháng, chỉ app
     'edit_trip_info(bigint,bigint,text,bigint,text,text)',
     'delete_trip(bigint,bigint,text,bigint)',
     'edit_legacy_trip(bigint,bigint,text,bigint,text,text)',
@@ -145,6 +146,7 @@ KNOWN_FUNCTIONS.add('get_trip_month')  # BAO-CAO-THANG-01
 KNOWN_FUNCTIONS.update({'find_container', 'get_month_customers'})  # TIM-CONT-01, KHACH-THANG-01
 KNOWN_FUNCTIONS.add('find_duplicate_containers')
 KNOWN_FUNCTIONS.update({'delete_rows', 'preview_delete_rows'})  # NUT-XOA-DONG-02
+KNOWN_FUNCTIONS.add('edit_month_adjustment')  # SUA-DC-THANG-01
 KNOWN_FUNCTIONS.update({'_legacy_undated_match', 'list_legacy_trip_refs'})  # chặn trùng hàng chờ 1/11/2026
 KNOWN_FUNCTIONS.update({'link_zalo', 'unlink_zalo', 'get_zalo_links', '_mark_json', 'record_mark', 'cancel_mark',
                         'get_marks'})  # ZALO-GROUP-01

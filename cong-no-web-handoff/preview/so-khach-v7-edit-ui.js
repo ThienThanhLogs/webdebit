@@ -199,7 +199,8 @@
       const add = event.target.closest('.add-month-adjustment');
       if (add) {
         const row = add.closest('tr');
-        if (!row.previousElementSibling?.classList.contains('month-adjustment-input')) row.insertAdjacentHTML('beforebegin',
+        // Dòng sửa điều chỉnh (data-edit) đứng sát trên không phải dòng thêm: vẫn chèn dòng thêm mới.
+        if (!row.previousElementSibling?.matches('.month-adjustment-input:not([data-edit])')) row.insertAdjacentHTML('beforebegin',
           // Ô số tiền nằm dưới cột Thành tiền: số cột đổi theo sổ (cột phụ phí riêng, cột Shipper chỉ hiện khi có dữ liệu).
           `<tr class="month-adjustment-input" data-month="${escape(add.dataset.month)}"><td colspan="${ctx.columns.trip() - 1}">Điều chỉnh cả tháng · <label>Ghi chú <input class="month-note" aria-label="Ghi chú điều chỉnh cả tháng"></label></td><td><input class="month-amount" aria-label="Số điều chỉnh cả tháng" placeholder="+5.000.000"><span class="cell-error" role="status"></span></td></tr>`);
         row.previousElementSibling.querySelector('.month-amount').focus(); return;
@@ -428,6 +429,24 @@
     root.addEventListener('keydown', event => {
       if (event.key === 'Escape' && event.target.closest?.('.paste-review')) { event.preventDefault(); closePaste(); }
     });
+    // SUA-DC-THANG-01: ⋯ → "Sửa điều chỉnh…" mở dòng nhập như "+ Điều chỉnh cả tháng", điền sẵn số và ghi chú, thay chỗ dòng
+    // (dòng gốc ẩn, Esc trả lại). Enter gửi một lệnh sửa; máy chủ ghi dòng mới rồi xóa dòng cũ, sổ đọc lại.
+    function editAdjustment(id) {
+      const adjustment = (ctx.snapshot?.adjustments ?? []).find(row => String(row.id) === String(id));
+      const row = root.querySelector(`.row-more[data-more="adjustment:${CSS.escape(String(id))}"]`)?.closest('tr');
+      if (!adjustment || !row) { showNotice('Dòng này không còn trong sổ. Sổ vừa thay đổi?'); return; }
+      root.querySelectorAll('.month-adjustment-input[data-edit]').forEach(item => { item.previousElementSibling.hidden = false; item.remove(); });
+      const amount = String(adjustment.amount_vnd);
+      const shown = amount.startsWith('-') ? `-${fmt(amount.slice(1))}` : `+${fmt(amount)}`;
+      row.hidden = true;
+      row.insertAdjacentHTML('afterend', `<tr class="month-adjustment-input" data-edit="${escape(String(id))}" data-month="${escape(adjustment.month)}">`
+        + `<td colspan="${ctx.columns.trip() - 1}">Sửa điều chỉnh cả tháng · <label>Ghi chú <input class="month-note" aria-label="Ghi chú điều chỉnh cả tháng" `
+        + `value="${escape(adjustment.note ?? '')}"></label></td><td><input class="month-amount" aria-label="Số điều chỉnh cả tháng" `
+        + `value="${escape(shown)}"><span class="cell-error" role="status"></span></td></tr>`);
+      const input = row.nextElementSibling.querySelector('.month-amount');
+      input.focus();
+      input.select();
+    }
     root.addEventListener('keydown', async event => {
       if (event.key !== 'Enter') return;
       if (event.target.matches('td.editable,td.receipt,.info-edit,small.receipt-ref')) { event.preventDefault(); event.target.click(); return; }
@@ -438,7 +457,20 @@
           const amount = row.querySelector('.month-amount').value.trim();
           const negative = amount.startsWith('-');
           const digits = moneyText(negative || amount.startsWith('+') ? amount.slice(1) : amount);
-          if (digits === '0') throw Error('Số điều chỉnh phải khác 0.');
+          if (digits === '0') throw Error(row.dataset.edit ? 'Số điều chỉnh phải khác 0. Muốn bỏ dòng thì dùng Xóa điều chỉnh.' : 'Số điều chỉnh phải khác 0.');
+          if (row.dataset.edit) {
+            const old = (ctx.snapshot?.adjustments ?? []).find(item => String(item.id) === row.dataset.edit);
+            const value = negative ? '-' + digits : digits, note = row.querySelector('.month-note').value.trim();
+            // Không đổi gì: đóng dòng sửa, không gửi lệnh.
+            if (old && String(old.amount_vnd) === value && (old.note ?? '') === note) {
+              row.previousElementSibling.hidden = false;
+              row.remove();
+              root.querySelector(`.row-more[data-more="adjustment:${CSS.escape(row.dataset.edit)}"]`)?.focus();
+              return;
+            }
+            await submit('monthAdjustEdit', { adjustment_id: Number(row.dataset.edit), amount_vnd: value, note });
+            return;
+          }
           await submit('monthAdjust', { debt_month: row.dataset.month,
             amount_vnd: negative ? '-' + digits : digits, note: row.querySelector('.month-note').value.trim() });
         }
@@ -602,10 +634,12 @@
       const back = ask.matches('.review-prompt') ? `.review-open[data-trip="${CSS.escape(trip)}"]`
         : ask.matches('.offset-void-prompt') ? `.row-more[data-pair="${CSS.escape(pair)}"]`
           : ask.matches('.delete-prompt,.void-prompt') ? null
-            : `.add-month-adjustment[data-month="${CSS.escape(month)}"]`;
+            : ask.dataset.edit ? `.row-more[data-more="adjustment:${CSS.escape(ask.dataset.edit)}"]`
+              : `.add-month-adjustment[data-month="${CSS.escape(month)}"]`;
       const before = ask.previousElementSibling;
+      if (ask.dataset.edit) before.hidden = false;
       if (ask.matches('.review-prompt')) closeReview(); else ask.remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { openInfoEdit, askLock, markOf, findMark, stepRow, focusMark, focusBack });
+    Object.assign(ctx, { openInfoEdit, editAdjustment, askLock, markOf, findMark, stepRow, focusMark, focusBack });
 };

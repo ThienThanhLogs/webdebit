@@ -480,6 +480,18 @@ class LedgerApiTest(unittest.TestCase):
                 with self.subTest(route=route, invalid=invalid), self.assertRaises(api.ApiError):
                     self.call(route, body | {id_field: invalid})
             self.assertIn(f"sokhach.{function}(", api.SQL[function])
+        # SUA-DC-THANG-01: sửa điều chỉnh cả tháng nhận số có dấu và ghi chú (trống hoặc thiếu là NULL như adjust_month), không nhận trường thừa.
+        edit = self.common | {"adjustment_id": 9, "amount_vnd": "-1200000", "note": "giảm"}
+        self.assertEqual(self.call("/api/v7/months/adjust/edit", edit)[0], 200)
+        self.assertEqual(self.runner.calls[-1], ("edit_month_adjustment", edit, "configured"))
+        self.call("/api/v7/months/adjust/edit", edit | {"amount_vnd": "5", "note": None})
+        self.assertIn("sokhach.edit_month_adjustment(", api.SQL["edit_month_adjustment"])
+        for change in ({"amount_vnd": "1.5"}, {"amount_vnd": 5}, {"adjustment_id": 0}, {"note": 1}, {"debt_month": "2026-01-01"}):
+            with self.subTest(change=change), self.assertRaises(api.ApiError):
+                self.call("/api/v7/months/adjust/edit", edit | change)
+        for missing in ("adjustment_id", "amount_vnd"):
+            with self.subTest(missing=missing), self.assertRaises(api.ApiError):
+                self.call("/api/v7/months/adjust/edit", {k: v for k, v in edit.items() if k != missing})
         for route, id_field in [("/api/v7/trips/info", "trip_id"), ("/api/v7/legacy/edit", "legacy_row_id")]:
             for field in ("container", "carrier", "shipper", "origin", "destination", "event_date"):
                 self.call(route, self.common | {id_field: 1, "field": field,
