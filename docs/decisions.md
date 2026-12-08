@@ -78,6 +78,7 @@ Mỗi quyết định là một file trong [`decisions/`](decisions/); bảng d�
 | <a id="presence-01"></a>[PRESENCE-01](decisions/presence-01.md) | Thấy ai đang online, ô đang chọn, con trỏ chuột |  |
 | <a id="debit-note-01"></a>[DEBIT-NOTE-01](decisions/debit-note-01.md) | Xuất debit note theo tháng công nợ (Excel + PDF) |  |
 | <a id="xoa-dc-thang-01"></a>[XOA-DC-THANG-01](decisions/xoa-dc-thang-01.md) | Xóa dòng điều chỉnh cả tháng | Lối "bấm ô số tiền" thay bởi [NUT-XOA-DONG-01](#nut-xoa-dong-01), rồi nút ⋯ của [NUT-XOA-DONG-02](#nut-xoa-dong-02) |
+| <a id="sua-dc-thang-01"></a>[SUA-DC-THANG-01](decisions/sua-dc-thang-01.md) | Sửa số/ghi chú dòng điều chỉnh cả tháng tại dòng (⋯ → Sửa điều chỉnh…) | Thêm vào [XOA-DC-THANG-01](#xoa-dc-thang-01), chốt 8/12/2026 |
 | <a id="deploy-claude-01"></a>[DEPLOY-CLAUDE-01](decisions/deploy-claude-01.md) | Claude tự triển khai SQL/migration lên hao |  |
 | <a id="gia-nguon-01"></a>[GIA-NGUON-01](decisions/gia-nguon-01.md) | Đơn giá web lấy từ sổ gốc tới ngày chuyển hẳn |  |
 | <a id="dash-03"></a>[DASH-03](decisions/dash-03.md) | Tổng quan quản lý công nợ: hạn trả, rủi ro, tab Việc cần làm | Cách trình bày thay bởi [DASH-04](#dash-04) rồi [DASH-05](#dash-05); mục 2 (mức rủi ro) và mục 4 (không so tháng trước) thay bởi [DASH-06](#dash-06), quy tắc khác giữ |
