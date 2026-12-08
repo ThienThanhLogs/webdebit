@@ -313,6 +313,24 @@ test("collect bỏ qua .claude: bản sao repo trong worktree của phiên khác
   assert.strictEqual(still.length, 1, JSON.stringify(still, null, 2));
 });
 
+test("ARCH-01 chỉ pool đọc được nạp psycopg (DOC-POOL-01)", () => {
+  const found = check("ARCH-01", {
+    "cong-no-web-handoff/web/v7_api_khach.py": "import psycopg\n",
+    "cong-no-web-handoff/tools/v7_safety_net.py": "from psycopg import sql\n",
+    // Nạp qua importlib cũng là nạp.
+    "cong-no-web-handoff/web/v7_psql.py": "driver = importlib.import_module('psycopg')\n",
+  });
+  assert.strictEqual(found.length, 3, JSON.stringify(found, null, 2));
+  assert.ok(found.every((v) => /v7_db_pool\.py/.test(v.detail)), "detail phải chỉ ra nơi duy nhất được mở kết nối");
+  const allowed = check("ARCH-01", {
+    "cong-no-web-handoff/web/v7_db_pool.py": "psycopg = importlib.import_module(\"psycopg\")\n",
+    // Chữ trong chú thích, tên khóa của bản giả trong test: không phải nạp driver.
+    "cong-no-web-handoff/web/v7_ledger_api.py": "# đọc nhẹ đi qua psycopg ở v7_db_pool\n",
+    "cong-no-web-handoff/tests/test_v7_db_pool.py": "modules = {\"psycopg\": fake}\n",
+  });
+  assert.deepStrictEqual(allowed, []);
+});
+
 // ---------------------------------------------------------------------------
 test("ARCH-02 bắt tầng web import ngược vào tools/ hay pilot/", () => {
   const found = check("ARCH-02", {

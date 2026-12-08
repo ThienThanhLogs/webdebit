@@ -13,6 +13,9 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_handle  # noqa: E402
+import v7_api_routes  # noqa: E402
+import v7_api_state  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 import v7_presence as presence  # noqa: E402
 
@@ -231,14 +234,14 @@ class BookChangeTest(unittest.TestCase):
             self.assertEqual(small.changes_since(1)[1], [2, 3])
 
     def test_write_marks_books_from_body_and_all_books_without_id(self):
-        with patch.object(api, "PRESENCE", presence.Presence()) as p, patch.object(api.INBOX, "mark_dirty") as dirty:
-            api.touch_inbox(json.dumps({"source_customer_id": 4, "target_customer_id": 9}).encode())
+        with patch.object(v7_api_state, "PRESENCE", presence.Presence()) as p, patch.object(v7_api_state.INBOX, "mark_dirty") as dirty:
+            v7_api_handle.touch_inbox(json.dumps({"source_customer_id": 4, "target_customer_id": 9}).encode())
             dirty.assert_called_once_with(None, 4, 9)
             seq, books = p.changes_since(0)
             self.assertEqual(books, [4, 9])
-            api.touch_inbox(b"not json")
+            v7_api_handle.touch_inbox(b"not json")
             self.assertEqual(p.changes_since(seq)[1], None)
-        self.assertEqual(api.INBOX.on_written, api.PRESENCE.mark_changed)   # máy dán chuyến cũng báo trang
+        self.assertEqual(v7_api_state.INBOX.on_written, v7_api_state.PRESENCE.mark_changed)   # máy dán chuyến cũng báo trang
 
 
 class PresenceApiTest(unittest.TestCase):
@@ -248,7 +251,7 @@ class PresenceApiTest(unittest.TestCase):
         return api.handle(method, path, headers or self.headers, raw, None, port=8780, host="127.0.0.1", actor=actor)
 
     def test_post_and_get_use_server_actor(self):
-        with patch.object(api, "PRESENCE", presence.Presence()):
+        with patch.object(v7_api_state, "PRESENCE", presence.Presence()):
             self.assertEqual(self.call("POST", "/api/v7/presence", body(TAB_A, page="so-khach", customer_id=1)),
                              (200, {"people": []}))
             status, value = self.call("GET", f"/api/v7/presence?tab={TAB_B}", actor="other@example.test")
@@ -256,7 +259,7 @@ class PresenceApiTest(unittest.TestCase):
             self.assertEqual([person["name"] for person in value["people"]], ["server"])
 
     def test_rejects_bad_requests(self):
-        with patch.object(api, "PRESENCE", presence.Presence()):
+        with patch.object(v7_api_state, "PRESENCE", presence.Presence()):
             cases = [
                 ("POST", "/api/v7/presence", body(TAB_A, actor="x"), None, 422),
                 ("POST", "/api/v7/presence", b" " * 3000, None, 413),
@@ -270,12 +273,12 @@ class PresenceApiTest(unittest.TestCase):
                 self.assertEqual(caught.exception.status, status)
 
     def test_stream_query_takes_tab_and_optional_browser(self):
-        self.assertEqual(api.presence_stream_query(f"tab={TAB_A}"), (TAB_A, None))
-        self.assertEqual(api.presence_stream_query(f"tab={TAB_A}&browser={BROWSER}"), (TAB_A, BROWSER))
+        self.assertEqual(v7_api_routes.presence_stream_query(f"tab={TAB_A}"), (TAB_A, None))
+        self.assertEqual(v7_api_routes.presence_stream_query(f"tab={TAB_A}&browser={BROWSER}"), (TAB_A, BROWSER))
         for query in ("", f"browser={BROWSER}", f"tab={TAB_A}&browser=short", f"tab={TAB_A}&browser={BROWSER}&browser={BROWSER}",
                       f"tab={TAB_A}&browser={BROWSER}&x=1", f"tab={TAB_A}&tab={TAB_B}"):
             with self.subTest(query=query), self.assertRaises(api.ApiError) as caught:
-                api.presence_stream_query(query)
+                v7_api_routes.presence_stream_query(query)
             self.assertEqual(caught.exception.status, 422)
 
 
@@ -286,7 +289,7 @@ class PresenceStreamTest(unittest.TestCase):
             default_actor = "presence-test"
             dev_actor_mode = True
 
-        with patch.object(api, "PRESENCE", presence.Presence()), \
+        with patch.object(v7_api_state, "PRESENCE", presence.Presence()), \
                 api.ThreadingHTTPServer(("127.0.0.1", 0), TrialHandler) as server:
             TrialHandler.port = server.server_port
             worker = threading.Thread(target=server.serve_forever, daemon=True)
@@ -320,16 +323,16 @@ class PresenceStreamTest(unittest.TestCase):
                 people = json.loads(event[1].removeprefix("data: "))["people"]
                 self.assertEqual([(person["name"], person["customer_id"]) for person in people], [("Người dùng 1", 5)])
                 started = time.monotonic()
-                api.PRESENCE.mark_changed(7)   # SO-DOI-TUC-THI-01: lệnh ghi sổ 7 tới trang ngay
+                v7_api_state.PRESENCE.mark_changed(7)   # SO-DOI-TUC-THI-01: lệnh ghi sổ 7 tới trang ngay
                 self.assertEqual(next_event(), ["event: books", 'data: {"customers":[7]}'])
                 self.assertLess(time.monotonic() - started, 1.0)
                 response.close()   # HTTP/1.0: http.client trao socket cho response, đóng cả hai mới thật đóng kết nối
                 stream.close()
                 # Tab đóng luồng (tab ẩn, đổi trang): máy chủ trả suất ngay, không đợi lần ping sau (15–30 giây).
                 deadline = time.monotonic() + 3
-                while api.PRESENCE.streams and time.monotonic() < deadline:
+                while v7_api_state.PRESENCE.streams and time.monotonic() < deadline:
                     time.sleep(0.05)
-                self.assertEqual(api.PRESENCE.streams, {})
+                self.assertEqual(v7_api_state.PRESENCE.streams, {})
                 with patch.object(presence, "MAX_STREAMS", 0):
                     busy = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
                     busy.request("GET", f"/api/v7/presence/stream?tab={TAB_C}")
@@ -347,7 +350,7 @@ class PresenceStreamTest(unittest.TestCase):
             default_actor = "presence-test"
             dev_actor_mode = True
 
-        with patch.object(api, "PRESENCE", presence.Presence()), \
+        with patch.object(v7_api_state, "PRESENCE", presence.Presence()), \
                 api.ThreadingHTTPServer(("127.0.0.1", 0), TrialHandler) as server:
             TrialHandler.port = server.server_port
             worker = threading.Thread(target=server.serve_forever, daemon=True)
@@ -381,7 +384,7 @@ class PresenceStreamTest(unittest.TestCase):
                 self.assertEqual([person["name"] for person in tabs[TAB_B]], ["Người dùng 1"])
                 post(TAB_C)   # tab mở sau: luồng đang chạy mang luôn danh sách của nó, không phải nối lại
                 self.assertEqual(sorted(next_tabs()), [TAB_A, TAB_B, TAB_C])
-                self.assertEqual(api.PRESENCE.streams, {"dev:presence-test": 1})
+                self.assertEqual(v7_api_state.PRESENCE.streams, {"dev:presence-test": 1})
                 response.close()
                 stream.close()
             finally:

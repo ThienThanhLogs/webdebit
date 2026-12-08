@@ -14,6 +14,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "web"))
+import v7_api_routes
+import v7_api_state
 import v7_inbox
 import v7_ledger_api as api
 from v7_api_validate import ApiError
@@ -1492,15 +1494,15 @@ class ApiInboxRoute(unittest.TestCase):
         return api.handle(method, target, headers, raw, object(), port=8780, host="127.0.0.1", actor="tester")
 
     def test_get_returns_view_and_rejects_query(self):
-        with patch.object(api.INBOX, "view", return_value={"state": "computing"}) as view:
+        with patch.object(v7_api_state.INBOX, "view", return_value={"state": "computing"}) as view:
             self.assertEqual(self.call("GET", "/api/v7/inbox"), (200, {"state": "computing"}))
             view.assert_called_once()
         with self.assertRaises(ApiError):
             self.call("GET", "/api/v7/inbox?x=1")
 
     def test_post_marks_books_dirty(self):
-        with patch.dict(api.POST_HANDLERS, {"/api/v7/reminders": lambda raw, runner, actor: (200, {"ok": True})}), \
-                patch.object(api.INBOX, "mark_dirty") as mark:
+        with patch.dict(v7_api_routes.POST_HANDLERS, {"/api/v7/reminders": lambda raw, runner, actor: (200, {"ok": True})}), \
+                patch.object(v7_api_state.INBOX, "mark_dirty") as mark:
             self.call("POST", "/api/v7/reminders", b'{"customer_id": 7, "source": "copy-button"}')
         mark.assert_called_once_with(7, None, None)
 

@@ -24,7 +24,6 @@
   "cong-no-web-handoff/web/v7_api_sheet.py": 1273,
   "cong-no-web-handoff/web/v7_cash_chat.py": 1061,
   "cong-no-web-handoff/web/v7_inbox.py": 1291,
-  "cong-no-web-handoff/web/v7_ledger_api.py": 1555,
   "cong-no-web-handoff/web/v7_sheet_queue.py": 1000,
   "cong-no-web-handoff/web/v7_zalo_chat.py": 1000
 }

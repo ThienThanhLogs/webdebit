@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
+import v7_api_state
 import v7_identity as identity
 import v7_ledger_api as api
 
@@ -74,7 +75,7 @@ class TailnetHttpsTest(unittest.TestCase):
                 patch.object(api, "ThreadingHTTPServer", return_value=plain) as server, \
                 patch.object(api.ssl, "SSLContext") as context, patch.object(api.threading, "Thread") as thread, \
                 patch.object(api.Handler, "serve_hosts", ()), \
-                patch.object(api.INBOX, "start"), patch.object(api.INBOX, "keep_fresh"), patch.object(api.WARMER, "start"), patch.object(api.BOOKS, "start"), \
+                patch.object(v7_api_state.INBOX, "start"), patch.object(v7_api_state.INBOX, "keep_fresh"), patch.object(v7_api_state.WARMER, "start"), patch.object(v7_api_state.BOOKS, "start"), \
                 patch.object(api.v7_zalo_chat, "warm"), patch.object(api.v7_nhat_ky, "journal"), \
                 patch.object(api.v7_theo_doi, "board"):   # NHAT-KY-01, THEO-DOI-01: luồng nền riêng
             api.main()

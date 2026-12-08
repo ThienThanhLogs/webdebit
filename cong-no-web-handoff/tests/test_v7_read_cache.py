@@ -7,7 +7,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
+import v7_api_handle
 import v7_api_sheet
+import v7_api_state
 import v7_ledger_api as api
 import v7_read_cache
 from v7_api_validate import ApiError
@@ -295,7 +297,7 @@ class ApiWiringTests(unittest.TestCase):
     """GET Tổng quan và sổ qua bộ nhớ; POST đi thẳng; kết quả GET giống khi không có bộ nhớ."""
 
     def setUp(self):
-        self.reads = patch.object(api, "READS", v7_read_cache.ReadCache())
+        self.reads = patch.object(v7_api_state, "READS", v7_read_cache.ReadCache())
         self.reads.start()
         self.addCleanup(self.reads.stop)
         v7_api_sheet.PROJECTIONS.clear()
@@ -315,7 +317,7 @@ class ApiWiringTests(unittest.TestCase):
         runner = Runner()
         with patch.object(v7_api_sheet, "ledger_projections", side_effect=lambda r, ledger, actor: {**ledger, "sheet_sync": {}}) as project:
             cached = [self.get(runner, "/api/v7/ledger?customer=7") for _ in range(2)]
-            with patch.object(api, "READS", v7_read_cache.ReadCache(max_bytes=0)):
+            with patch.object(v7_api_state, "READS", v7_read_cache.ReadCache(max_bytes=0)):
                 plain = self.get(Runner(), "/api/v7/ledger?customer=7")
         self.assertEqual(cached, [plain, plain])
         self.assertNotIn("events", cached[0][1])
@@ -360,7 +362,7 @@ class ApiWiringTests(unittest.TestCase):
 
         runner = Writing()
         # Nhịp dùng chung dấu để 0: lượt sau thấy ngay dấu mới, như khi hai lượt cách nhau quá một nhịp.
-        with patch.object(api, "READS", v7_read_cache.ReadCache(stamp_reuse_s=0)), \
+        with patch.object(v7_api_state, "READS", v7_read_cache.ReadCache(stamp_reuse_s=0)), \
                 patch.object(v7_api_sheet, "ledger_projections", side_effect=project), \
                 patch.object(v7_api_sheet, "projection_sources", return_value=(("snap", 1),)):
             bodies = [self.get(runner, "/api/v7/ledger?customer=7")[1] for _ in range(3)]
@@ -415,14 +417,14 @@ class ApiWiringTests(unittest.TestCase):
         before = runner.reads("get_read_stamp")
         self.get(runner, "/api/v7/dashboard")
         self.assertEqual(runner.reads("get_read_stamp"), before)
-        api.READS.forget_stamp()
+        v7_api_state.READS.forget_stamp()
         self.get(runner, "/api/v7/dashboard")
         self.assertEqual(runner.reads("get_read_stamp"), before + 1)
 
     def test_post_does_not_use_the_cache(self):
         runner = Runner()
-        with patch.object(api.READS, "run") as cached, patch.object(api, "validate", return_value=("adjust_month", {})), \
-                patch.object(api, "touch_inbox"):
+        with patch.object(v7_api_state.READS, "run") as cached, patch.object(v7_api_handle, "validate", return_value=("adjust_month", {})), \
+                patch.object(v7_api_handle, "touch_inbox"):
             api.handle("POST", "/api/v7/months/adjust", {"Host": "127.0.0.1:8780", "Origin": "http://127.0.0.1:8780",
                                                          "Content-Type": "application/json"}, b"{}", runner,
                        port=8780, host="127.0.0.1", actor="fake")

@@ -17,6 +17,8 @@ from urllib.error import HTTPError
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
 sys.path.insert(0, str(ROOT / "tests"))
+import v7_api_guard  # noqa: E402
+import v7_api_http  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 import v7_role  # noqa: E402
 import v7_theo_doi as td  # noqa: E402
@@ -202,8 +204,8 @@ class FileRouteTest(unittest.TestCase):
         body = json.dumps({"id": cid, "slot": "ban-thu", "content_type": "text/html", "data_base64": b64(PAGE)}).encode()
         status, view = api.handle("POST", tep.PATH, headers, body, Mock(), port=8780, host="127.0.0.1", actor="an@x")
         self.assertEqual((status, list(view["cards"][0]["files"])), (200, ["ban-thu"]))
-        self.assertEqual(api.body_limit(tep.PATH), tep.MAX_BODY)
-        self.assertGreaterEqual(api.DISCARD_MAX_BYTES, tep.MAX_BODY)
+        self.assertEqual(v7_api_guard.body_limit(tep.PATH), tep.MAX_BODY)
+        self.assertGreaterEqual(v7_api_http.DISCARD_MAX_BYTES, tep.MAX_BODY)
         self.assertFalse(v7_role.allowed(f"{tep.PREFIX}{cid}/ban-thu", v7_role.USER, api.PAGES))
         self.assertFalse(v7_role.allowed(tep.PATH, v7_role.USER, api.PAGES))
 

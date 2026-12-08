@@ -6,7 +6,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
+import v7_api_handle
 import v7_api_sheet
+import v7_api_state
 import v7_ledger_api as api
 import v7_presence
 import v7_read_cache
@@ -173,9 +175,9 @@ class ApiWiringTests(unittest.TestCase):
 
     def setUp(self):
         # BOOKS mới dùng đúng ba hàm của API (đọc READS lúc gọi, nên READS giả bên dưới có hiệu lực).
-        self.patches = [patch.object(api, "READS", v7_read_cache.ReadCache()),
-                        patch.object(api, "BOOKS", v7_read_warm_books.BookWarmer(api.BOOKS.stamp, api.BOOKS.sources, api.BOOKS.warm)),
-                        patch.object(api, "PRESENCE", v7_presence.Presence())]
+        self.patches = [patch.object(v7_api_state, "READS", v7_read_cache.ReadCache()),
+                        patch.object(v7_api_state, "BOOKS", v7_read_warm_books.BookWarmer(v7_api_state.BOOKS.stamp, v7_api_state.BOOKS.sources, v7_api_state.BOOKS.warm)),
+                        patch.object(v7_api_state, "PRESENCE", v7_presence.Presence())]
         for patcher in self.patches:
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -193,16 +195,16 @@ class ApiWiringTests(unittest.TestCase):
         with patch.object(v7_api_sheet, "ledger_projections", side_effect=lambda r, ledger, actor: dict(ledger)):
             self.get(Runner(), "/api/v7/ledger?customer=8&book=1")
             self.get(Runner(), "/api/v7/ledger?customer=7")
-        self.assertEqual(api.BOOKS.books(), [7])
+        self.assertEqual(v7_api_state.BOOKS.books(), [7])
 
     def test_presence_on_the_book_page_marks_the_book_seen(self):
         self.presence("dashboard", None)
         self.presence("so-khach", 5)
-        self.assertEqual(api.BOOKS.books(), [5])
+        self.assertEqual(v7_api_state.BOOKS.books(), [5])
 
     def test_a_write_pokes_the_book_warmer(self):
-        with patch.object(api.BOOKS, "poke") as poke, patch.object(api, "validate", return_value=("adjust_month", {})), \
-                patch.object(api, "touch_inbox"), patch.object(api.WARMER, "poke"):
+        with patch.object(v7_api_state.BOOKS, "poke") as poke, patch.object(v7_api_handle, "validate", return_value=("adjust_month", {})), \
+                patch.object(v7_api_handle, "touch_inbox"), patch.object(v7_api_state.WARMER, "poke"):
             api.handle("POST", "/api/v7/months/adjust", HEADERS, b"{}", Runner(), port=8780, host="127.0.0.1", actor="fake")
         poke.assert_called_once_with()
 
@@ -211,8 +213,8 @@ class ApiWiringTests(unittest.TestCase):
         parts = {name: {"n": 1} for name, _, _ in v7_api_sheet.PROJECTION_PARTS}
         with patch.object(v7_api_sheet, "ledger_projections", side_effect=lambda r, ledger, actor: {**ledger, **parts}) as project, \
                 patch.object(v7_api_sheet, "projection_sources", return_value=(("snap", 1),)):
-            self.assertIsNotNone(api.BOOKS.stamp(runner))
-            api.BOOKS.warm(runner, 7)   # đúng hàm luồng nền gọi
+            self.assertIsNotNone(v7_api_state.BOOKS.stamp(runner))
+            v7_api_state.BOOKS.warm(runner, 7)   # đúng hàm luồng nền gọi
             status, body = self.get(runner, "/api/v7/ledger?customer=7")
         self.assertEqual(status, 200)
         self.assertEqual(project.call_count, 1, "lượt mở sổ sau khi tính sẵn phải trúng bộ nhớ chiếu")
