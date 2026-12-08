@@ -31,6 +31,8 @@ GOM_NO_CHUYEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-3
 VAT_SO_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so.sql"
 VAT_SO_GOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql"
 SO_DOC_NHANH_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql"
+# Bản sau cùng của v_vat_row_legacy: nối không dùng so sánh hàng, giữ bảng băm sau pg_dump/pg_restore (PHUC-HOI-THU-01).
+VIEW_SO_SANH_HANG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-09-v7-view-so-sanh-hang.sql"
 SO_DOC_NHANH_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.rollback.sql"
 # Rà đường ghi tiền 29/10/2026: bản chuẩn của sáu hàm này bằng migration mới nhất thay chúng.
 AUDIT_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-10-29-v7-ra-ghi-tien.sql"
@@ -135,10 +137,13 @@ class FeeSqlSync(unittest.TestCase):
         so_goc = VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8")
         for kind, name in (("FUNCTION", "_row_vat"), ("FUNCTION", "_vat_exempt_legacy"), ("FUNCTION", "_trip_vat"),
                            ("FUNCTION", "preview_customer_vat"), ("FUNCTION", "set_customer_vat"),
-                           ("FUNCTION", "get_month_customers"), ("VIEW", "v_vat_row_web"), ("VIEW", "v_vat_row_legacy"),
+                           ("FUNCTION", "get_month_customers"), ("VIEW", "v_vat_row_web"),
                            ("VIEW", "v_charge_computed"), ("VIEW", "v_outstanding_month_raw")):
             with self.subTest(name=name, latest="vat-so-goc"):
                 self.assertEqual(definition(so_goc, kind, name), definition(canonical, kind, name))
+        with self.subTest(name="v_vat_row_legacy", latest="view-so-sanh-hang"):
+            self.assertEqual(definition(VIEW_SO_SANH_HANG_MIGRATION.read_text(encoding="utf-8"), "VIEW", "v_vat_row_legacy"),
+                             definition(canonical, "VIEW", "v_vat_row_legacy"))
         self.assertIn("FROM sokhach.v_charge_computed WHERE customer_id=p_customer",
                       definition(so_goc, "FUNCTION", "reallocate"))
         self.assertIn("sokhach._trip_total(p.unit_price_vnd,p.other_fee_vnd,t.container,t.id,vat.base,vat.rate_pct)",

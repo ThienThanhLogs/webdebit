@@ -179,7 +179,7 @@ WITH active_customer AS (
     FROM sokhach.v_charge_computed t JOIN active_customer ac ON ac.customer_id=t.customer_id
 ), movements AS (
     SELECT o.customer_id,o.debt_month,o.amount_vnd FROM sokhach.opening_balance o
-    JOIN active_customer ac ON ac.customer_id=o.customer_id AND ac.cutover_id=o.cutover_id
+    JOIN active_customer ac ON (ac.customer_id,ac.cutover_id)=(o.customer_id,o.cutover_id)
     UNION ALL SELECT customer_id,debt_month,amount_vnd FROM computed WHERE amount_vnd IS NOT NULL
     UNION ALL SELECT a.customer_id,a.debt_month,a.amount_vnd FROM sokhach.v_adjustment_current a
         JOIN active_customer ac ON ac.customer_id=a.customer_id

@@ -16,6 +16,8 @@ SELECT l.customer_id,(cur.data->>'month')::date AS debt_month,l.id AS legacy_row
        CASE WHEN cur.data->>'unit_price_vnd' IS NULL AND (cur.data->>'counted_vnd')::bigint=0 THEN NULL
             ELSE (cur.data->>'counted_vnd')::bigint END AS pre_tax_vnd
 FROM sokhach.legacy_row l
+-- Không viết so sánh hàng (a,b)=(c,d) trong view: đứng trước AND thì pg_dump/pg_restore đổi pg_get_viewdef và bảng băm
+-- catalog của bản phục hồi (9/12/2026, test_pg_v7_backend_dump_restore.py).
 JOIN sokhach.cutover_customer cc ON cc.customer_id=l.customer_id AND cc.cutover_id=l.cutover_id AND cc.status='active'
 JOIN sokhach.cutover c ON c.id=cc.cutover_id AND c.status='active'
 CROSS JOIN LATERAL (SELECT sokhach._legacy_current(l.id) AS data OFFSET 0) cur
