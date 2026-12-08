@@ -310,7 +310,7 @@ class DeployAliveTest(unittest.TestCase):
 
     SCRIPT = ROOT.parent / "scripts" / "deploy" / "hao-release.sh"
 
-    def run_deploy(self, healthz_code, restart_new_exit=0):
+    def run_deploy(self, healthz_code, restart_new_exit=0, check_code=200):
         directory = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, directory, True)
         releases, stubs = directory / "releases", directory / "bin"
@@ -323,9 +323,9 @@ class DeployAliveTest(unittest.TestCase):
         current.symlink_to(old)
         log, restarts = directory / "curl.log", directory / "restart.log"
         stub = {
-            # curl ghi URL được gọi và trả mã cấu hình; chỉ /healthz được 200/503, route khác 403.
+            # curl ghi URL được gọi và trả mã cấu hình; /healthz và /healthz/sau-deploy (BAN-MOI-01) có mã riêng, route khác 403.
             "curl": f'#!/bin/sh\nfor a; do url=$a; done\necho "$url" >> "{log}"\n'
-                    f'case $url in */healthz) printf %s "{healthz_code}";; *) printf 403;; esac\n',
+                    f'case $url in */healthz) printf %s "{healthz_code}";; */healthz/sau-deploy) printf %s "{check_code}";; *) printf 403;; esac\n',
             "systemctl": "#!/bin/sh\nexit 0\n",
             # sudo ghi bản đang trỏ lúc restart; restart bản mới trả `restart_new_exit` (A04: unit không lên).
             "sudo": f'#!/bin/sh\nrunning=$(basename "$(readlink -f "{current}")")\necho "$running" >> "{restarts}"\n'
@@ -354,8 +354,18 @@ class DeployAliveTest(unittest.TestCase):
         result, running, urls = self.run_deploy(200)
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         self.assertEqual(running, "b" * 40)
-        self.assertEqual(set(urls), {"http://127.0.0.1:8780/healthz"})
+        self.assertEqual(set(urls), {"http://127.0.0.1:8780/healthz", "http://127.0.0.1:8780/healthz/sau-deploy"})
         self.assertEqual(self.restarts, ["b" * 40])
+
+    def test_deploy_check_failure_rolls_back_without_checking_previous(self):
+        """BAN-MOI-01 mục 2: sống nhưng đọc thử lỗi (ba lần) thì quay lại; bản cũ chỉ cần kiểm sống, có thể chưa có đường này."""
+        result, running, urls = self.run_deploy(200, check_code=503)
+        self.assertEqual(result.returncode, 5, result.stderr.decode())
+        self.assertEqual(running, "a" * 40)
+        self.assertEqual(self.restarts, ["b" * 40, "a" * 40])
+        self.assertEqual(urls.count("http://127.0.0.1:8780/healthz/sau-deploy"), 3)
+        self.assertEqual(urls[-1], "http://127.0.0.1:8780/healthz")
+        self.assertIn("kiểm sau deploy thất bại", result.stderr.decode())
 
     def test_healthz_403_or_503_rolls_back(self):
         for code in (403, 503):
@@ -406,21 +416,24 @@ mv() { current=$pending; echo "CURRENT:$current"; }
 sudo() { echo "RESTART:$current"; case " $FAIL_RESTART " in *" $current "*) return 7;; esac; }
 sleep() { :; }
 alive() { case " $HEALTHY " in *" $current "*) return 0;; esac; return 1; }
+checked() { echo "CHECKED:$current"; case " $CHECKED " in *" $current "*) return 0;; esac; return 1; }
 """
 
-    def run_block(self, fail_restart="", healthy="new-release old-release", prev="old-release"):
+    def run_block(self, fail_restart="", healthy="new-release old-release", prev="old-release", checked="new-release"):
         script = self.SCRIPT.read_text(encoding="utf-8")
         block = script[script.index("    switch()"):script.index("    # ponytail:")]
         # Đưa qua stdin dạng byte UTF-8: tham số dòng lệnh chứa tiếng Việt có thể bị đổi mã trên Windows, còn chế độ
         # text của Python trên Windows đổi "\n" thành "\r\n".
         done = subprocess.run([BASH, "--noprofile", "--norc", "-s"], input=(self.MOCK + block).encode("utf-8"),
                               capture_output=True, timeout=60, check=False,
-                              env={**os.environ, "FAIL_RESTART": fail_restart, "HEALTHY": healthy, "PREV": prev})
+                              env={**os.environ, "FAIL_RESTART": fail_restart, "HEALTHY": healthy, "PREV": prev,
+                                   "CHECKED": checked})
         result = subprocess.CompletedProcess(done.args, done.returncode, done.stdout.decode("utf-8", "replace"),
                                              done.stderr.decode("utf-8", "replace"))
         words = result.stdout.split()
         links = [word.split(":", 1)[1] for word in words if word.startswith("CURRENT:")]
         restarts = [word.split(":", 1)[1] for word in words if word.startswith("RESTART:")]
+        self.checked = [word.split(":", 1)[1] for word in words if word.startswith("CHECKED:")]
         return result, links[-1] if links else "old-release", restarts
 
     def test_restart_failure_rolls_back_to_previous_and_fails(self):
@@ -435,6 +448,21 @@ alive() { case " $HEALTHY " in *" $current "*) return 0;; esac; return 1; }
         result, current, restarts = self.run_block()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual((current, restarts), ("new-release", ["new-release"]))
+        self.assertEqual(self.checked, ["new-release"])
+
+    def test_deploy_check_failure_rolls_back_and_previous_is_not_checked(self):
+        # BAN-MOI-01 mục 2: bản mới sống nhưng đọc thử lỗi thì quay lại; bản cũ chỉ kiểm sống.
+        result, current, restarts = self.run_block(checked="")
+        self.assertEqual(result.returncode, 5, result.stdout + result.stderr)
+        self.assertEqual((current, restarts), ("old-release", ["new-release", "old-release"]))
+        self.assertEqual(self.checked, ["new-release"])
+        self.assertIn("kiểm sau deploy thất bại", result.stderr)
+        self.assertIn("đã quay lại old-release", result.stderr)
+
+    def test_health_failure_skips_deploy_check(self):
+        result, _, _ = self.run_block(healthy="old-release")
+        self.assertEqual(result.returncode, 5, result.stdout + result.stderr)
+        self.assertEqual(self.checked, [])
 
     def test_health_failure_rolls_back_as_before(self):
         result, current, restarts = self.run_block(healthy="old-release")

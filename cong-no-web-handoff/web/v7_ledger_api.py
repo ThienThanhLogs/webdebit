@@ -32,6 +32,7 @@ import v7_api_restart
 import v7_api_sheet
 import v7_api_sheet_remember
 import v7_api_zalo
+import v7_ban_web
 import v7_book_export
 import v7_booking_view
 import v7_cash_chat
@@ -45,6 +46,7 @@ import v7_hoi_ghim
 import v7_identity
 import v7_inbox
 import v7_insurance_queue
+import v7_kiem_sau_deploy
 import v7_last_seen
 import v7_machine
 import v7_month_missing
@@ -283,6 +285,9 @@ def public_ledger(ledger: dict) -> dict:
     return body
 
 
+# BAN-MOI-01 (8/12/2026): mã bản giao diện của tiến trình, gắn vào trang và header mọi phản hồi (v7_ban_web).
+BAN_WEB = v7_ban_web.compute(PREVIEW, (name for name, _ in ASSETS.values()))
+
 # MO-SO-NHANH-01 (4/11/2026): file JS/CSS đọc một lần rồi giữ (nguyên bản, bản gzip, ETag) trong tiến trình; đọc lại khi
 # mtime hoặc kích thước đổi. Deploy thay cả thư mục release và khởi động lại dịch vụ nên bộ nhớ này không giữ bản cũ.
 GZIP_MIN_BYTES = 1024
@@ -313,6 +318,8 @@ def asset_versions(name: str, marked: bool = False) -> tuple[bytes, bytes, str]:
         if held is not None and held[0] == key:
             return held[1:]
     data = path.read_bytes()
+    if name.endswith(".html"):
+        data = v7_ban_web.mark(data, BAN_WEB)   # BAN-MOI-01; trước data-role để thẻ vẫn mở bằng `lang="vi" data-role=…`
     if marked:
         data = v7_role.mark_html(data)
     packed = gzip.compress(data, compresslevel=6, mtime=0) if len(data) >= GZIP_MIN_BYTES else data
@@ -795,6 +802,8 @@ class Handler(BaseHTTPRequestHandler):
                 and (v7_api_restart.STOPPING.is_set() or self.close_connection
                      or (self.status_sent or 0) >= 400 or self.unread_body_bytes())):
             self.send_header("Connection", "close")
+        if BAN_WEB:
+            self.send_header(v7_ban_web.HEADER, BAN_WEB)   # BAN-MOI-01: tab mở trước lượt deploy biết mình đang chạy bản cũ
         self.response_started = True   # trước khi gửi: lỗi giữa chừng vẫn coi như client đã nhận một phần
         super().end_headers()
 
@@ -1008,6 +1017,18 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             presence.close_stream(actor)
 
+    def deploy_check(self) -> tuple[int, dict]:
+        """BAN-MOI-01 mục 2: đọc thử file giao diện và vài đường đọc chính như trang gọi, vai quản lý, login riêng."""
+        v7_role.CURRENT.set(v7_role.ADMIN)
+        host = self.headers.get("Host", "")
+
+        def get(target: str) -> tuple[int, object]:
+            return handle("GET", target, {"Host": host}, b"", self.runner, port=self.port, host=self.bind_host,
+                          actor=v7_kiem_sau_deploy.ACTOR, serve_hosts=self.serve_hosts,
+                          behind_tailscale_serve=self.behind_tailscale_serve)
+
+        return v7_kiem_sau_deploy.run((name for name, _ in ASSETS.values()), asset_versions, get, BAN_WEB)
+
     def stream_client_gone(self) -> bool:
         """Luồng SSE: sau yêu cầu trình duyệt không gửi gì nữa, nên socket đọc được tức là nó đã đóng (FIN, close_notify).
 
@@ -1096,11 +1117,14 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(400, "INVALID_REQUEST", "Dữ liệu gửi không hợp lệ.")
             if self.headers.get("Transfer-Encoding"):
                 raise ApiError(400, "INVALID_REQUEST", "Dữ liệu gửi không hợp lệ.")
-            if urlsplit(self.path).path == HEALTHZ_PATH:
+            if urlsplit(self.path).path in (HEALTHZ_PATH, v7_kiem_sau_deploy.PATH):
                 # Trước bước giải danh tính: kiểm sống sau deploy không có login Tailscale.
                 if self.command != "GET" or not healthz_allowed(self.client_address[0], self.headers, self.port):
                     raise ApiError(403, "HEALTHZ_LOOPBACK_ONLY", "Chỉ kiểm sống từ chính máy chủ.")
-                self.reply(*healthz(self.runner, time.time()))
+                if urlsplit(self.path).path == HEALTHZ_PATH:
+                    self.reply(*healthz(self.runner, time.time()))
+                else:
+                    self.reply(*self.deploy_check())
                 return
             checked_host(self.headers.get("Host", ""), self.port, self.bind_host,
                          self.behind_tailscale_serve, self.serve_hosts)

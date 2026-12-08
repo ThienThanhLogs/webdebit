@@ -10,6 +10,8 @@ Mỗi màn một file, viết ở mức hành vi người dùng thấy, đủ ng
 - Mỗi trạng thái của kịch bản mở một trang mới: dữ liệu giả về lại ban đầu, trạng thái này không thấy việc trạng thái trước đã làm.
 - Selector trong kịch bản phải khớp đúng một phần tử; khớp nhiều thì thêm `>> nth=0` hoặc viết hẹp lại. Ưu tiên `id`, `data-*`, `aria-label`; lớp CSS là đường lùi.
 - Chờ kết quả bằng `waitFor` một thứ nhìn thấy, không chờ theo giây.
+- Băng "Web vừa có bản mới" ([`BAN-MOI-01`](../../../../specs/v7-ban-moi.md)) ở góc dưới bên trái mọi màn không hiện trên bản thử
+  (trang không có mã bản). Lái trên `hao` với tab mở từ trước một lượt deploy đổi giao diện thì băng có thể che góc đó: tải lại trang.
 - Bước dùng được: `click`, `fill`, `select`, `check`, `uncheck`, `press`, `focus`, `hover`, `paste`, `waitFor` (xem `scripts/ui-capture.js`). Không có kéo thả.
 - Không ghi số container, số tiền có dấu chấm hay tên khách vào file bản đồ, kể cả bản giả: `npm run check` chặn. Chỉ tới dòng bằng `data-id`, `data-trip`.
 
