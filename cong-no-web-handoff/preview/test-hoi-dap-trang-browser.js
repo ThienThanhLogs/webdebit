@@ -137,6 +137,12 @@ const listPlace = page => page.locator('.hdl-ds').evaluate(list => {
   const box = list.getBoundingClientRect();
   return { duoi: list.classList.contains('duoi'), tron: box.top >= 0 && box.bottom <= window.innerHeight };
 });
+// Mọi nút dưới ô gõ nằm trong ô gõ (kẹp giấy, chip, ô chọn mức, nút gửi): Windows không tràn trang mà nút vẫn đè viền.
+const rowFits = page => page.evaluate(() => {
+  const box = document.getElementById('hdt-go').getBoundingClientRect();
+  return [...document.querySelectorAll('.hdt-go-duoi > *')].filter(node => node.getClientRects().length && node.className !== 'hdt-an')
+    .every(node => { const r = node.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right - 4; });
+});
 const noOverflow = page => page.evaluate(() => {
   const root = document.scrollingElement;
   return { x: root.scrollWidth - root.clientWidth, y: root.scrollHeight - root.clientHeight };
@@ -423,6 +429,8 @@ test('Trang Hỏi đáp: hỏi ở khung nổi rồi bấm mở trang Hỏi đá
 test('Trang Hỏi đáp: điện thoại 390px không tràn ngang, nút menu không đè câu chào; cột chat đủ chỗ', () => withPage({}, async page => {
   await ready(page);
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  assert.ok(await rowFits(page), 'quản lý: kẹp giấy, ổ khóa, ô chọn mức, nút gửi nằm trong ô gõ');
+  assert.equal(await page.locator('.hdt-chip').evaluate(chip => Math.round(chip.getBoundingClientRect().width)), 32);   // chỉ còn ổ khóa
   const menu = await page.locator('#nav-toggle').boundingBox();
   const title = await page.locator('#hdt-home h1').boundingBox();
   assert.ok(title.y >= menu.y + menu.height, `câu chào dưới nút menu: ${JSON.stringify({ menu, title })}`);
@@ -470,6 +478,7 @@ test('Trang Hỏi đáp: câu có màn bảng thì ngăn phải tự mở, chat 
   const chat = await page.locator('#hdt-chat').boundingBox(), panel = await page.locator('#hdt-man').boundingBox();
   assert.ok(Math.abs(chat.width - 400) <= 1 && panel.x >= chat.x + chat.width - 1, JSON.stringify({ chat, panel }));
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  assert.ok(await rowFits(page), 'cột chat 400px: các nút dưới ô gõ nằm trong ô gõ');
   const rows = () => page.locator('.hdm-bang tbody tr').evaluateAll(lines => lines.map(line => [...line.cells].map(cell => cell.textContent)));
   assert.deepEqual(await rows(), [['KHACH TAM', '8.000.000 đ', '05/11/2026'], ['KHACH BAY', '12.500.000 đ', '—'], ['KHACH CHIN', '—', '20/10/2026']]);
   assert.match(await page.locator('.hdm-con').textContent(), /^Nguồn còn 2 dòng chưa tải/);

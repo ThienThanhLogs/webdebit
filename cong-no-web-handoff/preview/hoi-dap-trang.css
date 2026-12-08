@@ -58,6 +58,10 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
 /* Ngăn màn mở, cột chat 400px: có ô chọn mức thì dòng mẹo không đủ chỗ, ẩn hẳn thay vì cắt thành "/ …". */
 .hdt[data-man="mo"] .hdt-go-duoi:has(.hdt-muc) .hdt-go-meo{display:none}
 .hdt[data-man="mo"] .hdt-go-duoi:has(.hdt-muc) .hdt-gui{margin-left:auto}
+/* Chỗ hẹp có cả kẹp giấy và ô chọn mức (cột chat 400px ở đây, điện thoại ở cuối file): chip "Chỉ xem sổ" chỉ còn ổ khóa, chữ vẫn
+   cho trình đọc màn hình, để nút gửi không bị đẩy ra ngoài ô gõ. */
+.hdt[data-man="mo"] .hdt-go-duoi:has(.hdt-muc) .hdt-chip{width:32px;padding:0;justify-content:center}
+.hdt[data-man="mo"] .hdt-go-duoi:has(.hdt-muc) .hdt-chip-chu{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hdt-go-meo{flex:1;min-width:0;color:var(--ink-3);font-size:13px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hdt-gui{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;
   background:var(--hdt-send);color:#fff}
@@ -182,7 +186,9 @@ button.hdt-da-tra:hover{background:var(--hdt-hover);color:var(--ink-2)}
   .hdt-log{padding:4px 14px 16px}
   .hdt-chat-duoi{padding:0 10px 10px}
   .hdt-go-meo{display:none}
-  .hdt-go-duoi{justify-content:space-between}
+  .hdt-go-duoi .hdt-gui{margin-left:auto}   /* kẹp giấy, chip, ô chọn mức gom trái; nút gửi sát phải */
+  .hdt-go-duoi:has(.hdt-muc) .hdt-chip{width:32px;padding:0;justify-content:center}
+  .hdt-go-duoi:has(.hdt-muc) .hdt-chip-chu{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .hdt-hoi-dong{max-width:90%}
 }
 @media print{.hdt-go,.hdt-xuong,.hdt-dau .hdt-ghost{display:none}.hdt{height:auto;margin-left:0}}
