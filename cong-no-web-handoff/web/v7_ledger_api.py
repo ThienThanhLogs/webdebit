@@ -432,7 +432,8 @@ QUIET_POSTS = {
     v7_theo_doi_tep.PATH: lambda raw, actor: v7_theo_doi.post_file(raw, actor, _display_names()),
     "/api/v7/presence": report_presence,   # PRESENCE-01: chỉ giữ trong RAM, không ghi DB
     # HOI-WEB-01: câu hỏi ô chat chuyển cho bộ não bot; nút "Báo sai" chỉ ghi nhật ký bộ não. HOI tra lúc gọi (test thay HOI).
-    v7_hoi.PATH: lambda raw, actor: v7_hoi.HOI.post(raw, actor),  # noqa: PLW0108
+    # Quản lý chọn được mức model cho câu (HOI-MAN-01 mục 8); người dùng gửi kèm thì API bỏ.
+    v7_hoi.PATH: lambda raw, actor: v7_hoi.HOI.post(raw, actor, admin=v7_role.is_admin()),
     v7_hoi.FLAG_PATH: lambda raw, actor: v7_hoi.HOI.flag(raw, actor),  # noqa: PLW0108
     # HOI-MAN-01 mục 5: ghim màn; danh sách ghim ở bộ não, API chỉ chuyển và kiểm mã câu là của login này.
     v7_hoi_ghim.PATH: v7_hoi_ghim.pin,
@@ -523,7 +524,8 @@ GET_HANDLERS = {
     "/api/v7/inbox": _no_query(lambda runner, actor: INBOX.view(runner)),
     # HOI-WEB-01: login này có được hỏi không (bộ não quyết theo danh sách hỏi của nó); không có bộ não thì không có nút.
     v7_hoi.PATH: _no_query(lambda runner, actor: v7_hoi.HOI.status(actor)),
-    v7_hoi.ANSWER_PATH: lambda parts, runner, actor: v7_hoi.HOI.answer(parts.query, actor),
+    # Chi phí từng câu chỉ đưa quản lý (HOI-MAN-01 mục 8).
+    v7_hoi.ANSWER_PATH: lambda parts, runner, actor: v7_hoi.HOI.answer(parts.query, actor, admin=v7_role.is_admin()),
     v7_hoi_ghim.PATH: _no_query(lambda runner, actor: v7_hoi_ghim.listing(actor)),
     v7_hoi_cuoc.PATH: _no_query(lambda runner, actor: v7_hoi_cuoc.listing(actor)),   # HOI-MAN-01 mục 7: lịch sử cuộc hỏi
     v7_hoi_cuoc.VIEW_PATH: lambda parts, runner, actor: v7_hoi_cuoc.view(parts.query, actor),
@@ -1117,6 +1119,7 @@ class Handler(BaseHTTPRequestHandler):
             self.actor = actor
             route = urlsplit(self.path)
             role = v7_role.role(actor, admin_logins)
+            v7_role.CURRENT.set(role)   # mỗi yêu cầu đặt lại, trước mọi route (HOI-MAN-01 mục 8)
             if not v7_role.allowed(route.path, role, PAGES):
                 if route.path in PAGES:
                     self.forbidden_page()

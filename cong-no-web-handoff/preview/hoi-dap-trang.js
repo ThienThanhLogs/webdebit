@@ -19,6 +19,7 @@
   const xuat = globalThis.HoiDapXuat;     // chép câu trả lời, tải bảng CSV (hoi-dap-xuat.js)
   const nghi = globalThis.HoiDapNghi;     // xếp phần nghĩ xen giữa các bước (hoi-dap-nghi.js)
   const choGuiLib = globalThis.HoiDapChoGui;   // câu gõ lúc đang tra, tra xong mới gửi (hoi-dap-cho-gui.js); thiếu thì phải chờ
+  const quanLy = globalThis.HoiDapQuanLy;   // quản lý: chọn mức model, dòng chi phí (hoi-dap-quan-ly.js, HOI-MAN-01 mục 8)
   const $ = id => document.getElementById(id);
   const root = $('hoi-dap-trang');
   if (!phien || !chu || !root) return;
@@ -279,6 +280,8 @@
       problemLine.hidden = true;
       actions.append(flagButton(item, problemLine));
     }
+    const cost = quanLy?.sach(item.chiPhi);   // chỉ câu của quản lý có chi phí (API bỏ của người dùng)
+    if (cost) actions.append(quanLy.dong(cost));
     if (item.retry && index === state.items.length - 1 && !state.pending) {
       const again = el('button', 'hdt-ghost', 'Hỏi lại');
       again.type = 'button';
@@ -531,6 +534,7 @@
   // Sau phien.on(render): câu trả lời về thì trang vẽ trước, rồi câu chờ mới gửi hay về lại ô gõ.
   choGui = choGuiLib && els.queue ? choGuiLib.gan({ phien, box: els.queue, textEl: els.queueText, editButton: els.queueEdit,
     input: els.input, send: text => { if (mode === 'bat') ask(text); }, onChange: () => { grow(); syncButtons(); } }) : null;
+  quanLy?.gan(els.form.querySelector('.hdt-go-duoi'));
   picks();
   start();
 })();

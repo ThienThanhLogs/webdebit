@@ -59,6 +59,7 @@ class Service:
                  dich: nghi_dich.Dich | None = None):
         self.cfg = cfg
         self.dich = dich   # dịch phần nghĩ sang tiếng Việt trên trang Hỏi đáp (HOI-MAN-01 mục 6); None: hiện chữ gốc
+        self.tiers = web.tier_answerers(answerer)   # mức model quản lý chọn trên trang Hỏi đáp (HOI-MAN-01 mục 8)
         self.users = users
         self.web = web.WebChannel(self, web_users or {})
         self.clock = clock

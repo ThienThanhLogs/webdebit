@@ -119,7 +119,7 @@ globalThis.HoiDapChung = (() => {
     changed();
     try {
       const body = pin ? await net.postJson('/api/v7/hoi/ghim/mo', { id: pin, cuoc }, { what: 'màn đã ghim' })
-        : await net.postJson('/api/v7/hoi', { cau_hoi: question, cuoc }, { what: 'câu hỏi' });
+        : await net.postJson('/api/v7/hoi', { cau_hoi: question, cuoc, ...tier() }, { what: 'câu hỏi' });
       if (state.pending !== mine) return;   // đã bấm Thôi chờ trong lúc gửi
       mine.ma = body.ma;
       save();
@@ -127,6 +127,12 @@ globalThis.HoiDapChung = (() => {
     } catch (error) {
       if (state.pending === mine) fail(mine.question, net.messageOf(error, 'Chưa gửi được câu hỏi. Bấm Hỏi lại.'));
     }
+  }
+
+  // Mức model quản lý chọn trên trang Hỏi đáp (hoi-dap-quan-ly.js, HOI-MAN-01 mục 8); khung nổi không nạp file đó: "Thường".
+  function tier() {
+    const chosen = globalThis.HoiDapQuanLy?.muc?.();
+    return chosen ? { model: chosen } : {};
   }
 
   async function poll() {
@@ -169,7 +175,8 @@ globalThis.HoiDapChung = (() => {
             buoc: error ? [] : doneSteps,              // tên công cụ bot đã gọi: trang Hỏi đáp mở lại được danh sách bước
             nghi: error ? [] : doneThinks,             // đoạn nghĩ (đã che số): trang Hỏi đáp xen giữa các bước
             man: !error && body.man && typeof body.man === 'object' ? body.man : null,   // màn bot dựng (HOI-MAN-01 mục 4), trang vẽ
-            ghim: body.ket_qua === 'answered' && ghim ? ghim : null });   // màn mở từ danh sách ghim
+            ghim: body.ket_qua === 'answered' && ghim ? ghim : null,   // màn mở từ danh sách ghim
+            chiPhi: body.chi_phi && typeof body.chi_phi === 'object' ? body.chi_phi : null });   // chỉ quản lý: hoi-dap-quan-ly.js vẽ
           save();
           changed();
         } catch (error) {
