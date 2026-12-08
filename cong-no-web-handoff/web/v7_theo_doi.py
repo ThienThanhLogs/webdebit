@@ -18,6 +18,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -232,7 +233,7 @@ class Board(AutoCards, PrText, CardFiles):
         self.rewrite_titles()
 
     # ---------- lệnh ghi từ màn và từ tools/the_viec.py ----------
-    def apply(self, actor: str, body, namer=str) -> dict:
+    def apply(self, actor: str, body, namer: Callable[[str], str] = str) -> dict:
         if not isinstance(body, dict) or body.get("op") not in ("add", "edit", "move", "delete"):
             bad()
         op, merged, lanes = body["op"], self.merged(), self.lanes()
@@ -332,7 +333,7 @@ class Board(AutoCards, PrText, CardFiles):
         cards = sorted(self.state["cards"].values(), key=lambda c: c["created"])
         return {"cards": [shown(card) for card in cards], "checked_at": self.state.get("checked_at"), "error": self.state.get("error")}
 
-    def view(self, namer=str) -> dict:
+    def view(self, namer: Callable[[str], str] = str) -> dict:
         merged, lanes = self.merged(), self.lanes()
         with self.lock:
             return self._view(merged, namer, lanes)
@@ -369,12 +370,12 @@ def board() -> Board:
     return Board()
 
 
-def view(namer=str) -> dict:
+def view(namer: Callable[[str], str] = str) -> dict:
     """GET /api/v7/admin/viec (route kiểm không có tham số; v7_role chỉ cho quản lý)."""
     return board().view(namer)
 
 
-def post(raw: bytes, actor: str, namer=str) -> tuple[int, dict]:
+def post(raw: bytes, actor: str, namer: Callable[[str], str] = str) -> tuple[int, dict]:
     """POST /api/v7/admin/viec: add | edit | move | delete."""
     try:
         body = json.loads(raw)
@@ -383,7 +384,7 @@ def post(raw: bytes, actor: str, namer=str) -> tuple[int, dict]:
     return 200, board().apply(actor, body, namer)
 
 
-def post_file(raw: bytes, actor: str, namer=str) -> tuple[int, dict]:
+def post_file(raw: bytes, actor: str, namer: Callable[[str], str] = str) -> tuple[int, dict]:
     """POST /api/v7/admin/viec/tep: đưa lên, thay hoặc xóa ảnh Trước/Sau, bản bấm thử của một việc."""
     try:
         body = json.loads(raw)

@@ -22,6 +22,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))  # tools dùng được tầng web, không có chiều ngược lại
+import v7_api_assets
+import v7_api_state
 import v7_book_export
 import v7_kiem_sau_deploy
 import v7_ledger_api as api
@@ -89,14 +91,14 @@ def codes(result: v7_book_export.Export) -> set[str]:
 
 
 def deploy_check(db: Psql, previous: int | None = None) -> tuple[int, dict]:
-    api.READS = v7_read_cache.ReadCache()   # hàm vừa bị làm sai mà dữ liệu không đổi: không lấy bản giữ của lượt trước
+    v7_api_state.READS = v7_read_cache.ReadCache()   # hàm vừa bị làm sai mà dữ liệu không đổi: không lấy bản giữ của lượt trước
     v7_role.CURRENT.set(v7_role.ADMIN)
 
     def get(target: str) -> tuple[int, object]:
         return api.handle("GET", target, {"Host": "127.0.0.1:8780"}, b"", db, port=8780, host="127.0.0.1",
                           actor=v7_kiem_sau_deploy.ACTOR)
 
-    return v7_kiem_sau_deploy.run((name for name, _ in api.ASSETS.values()), api.asset_versions, get, api.BAN_WEB, previous)
+    return v7_kiem_sau_deploy.run((name for name, _ in api.ASSETS.values()), v7_api_assets.asset_versions, get, v7_api_assets.BAN_WEB, previous)
 
 
 def scenario(pg: Pg, cases: list[str]) -> None:

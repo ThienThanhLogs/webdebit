@@ -19,6 +19,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import v7_api_http
+import v7_api_server
 import v7_ledger_api as api
 from test_v7_api_hardening import ServerCase, find_openssl, handler_class
 
@@ -110,7 +112,7 @@ class KeepAliveTest(KeepAliveCase):
 
     def test_idle_connection_closes_after_keep_alive_seconds(self):
         self.quiet()
-        with patch.object(api, "KEEP_ALIVE_SECONDS", 0.6):
+        with patch.object(v7_api_http, "KEEP_ALIVE_SECONDS", 0.6):
             server = self.keep_alive_server()
             conn = self.connect(server)
             self.addCleanup(conn.close)
@@ -139,7 +141,7 @@ class KeepAliveTest(KeepAliveCase):
 
     def test_idle_connection_gives_its_slot_to_a_new_one(self):
         self.quiet()
-        with patch.object(api, "WORKERS", 1):
+        with patch.object(v7_api_server, "WORKERS", 1):
             server = self.keep_alive_server()
             holder = self.connect(server)
             self.addCleanup(holder.close)

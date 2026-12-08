@@ -1,5 +1,6 @@
 """V7 HTTP boundary checks; Docker case runs only on an isolated fake harness."""
 
+import ast
 import base64
 import gzip
 import http.client
@@ -16,15 +17,24 @@ import time
 import unittest
 import uuid
 from contextlib import ExitStack, contextmanager
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_assets  # noqa: E402
+import v7_api_doixe  # noqa: E402
+import v7_api_handle  # noqa: E402
+import v7_api_http  # noqa: E402
+import v7_api_routes  # noqa: E402
 import v7_api_sheet  # noqa: E402
+import v7_api_state  # noqa: E402
 import v7_api_validate  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
+import v7_presence  # noqa: E402
 import v7_psql  # noqa: E402
+import v7_role  # noqa: E402
 
 
 def setUpModule():
@@ -262,23 +272,43 @@ class FakePsql:
         return {"function": function, "version": payload.get("expected_version", 0)}
 
 
+class PatchTargetTest(unittest.TestCase):
+    """Tách 9/12/2026: mã HTTP nằm ở các module `v7_api_*`, `v7_ledger_api` chỉ còn `main` và tên re-export. Vá một tên của
+    `api` mà `main` không đọc thì không chạm mã nào: test vẫn xanh mà không còn kiểm gì. Chặn ngay ở đây."""
+
+    def test_tests_patch_on_api_only_names_main_reads(self):
+        tree = ast.parse(Path(api.__file__).read_text(encoding="utf-8"))
+        main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main")
+        read_by_main = {node.id for node in ast.walk(main) if isinstance(node, ast.Name)}
+        patterns = (r"patch\.object\(\s*api\s*,\s*[\"'](\w+)[\"']", r"setattr\(\s*api\s*,\s*[\"'](\w+)[\"']",
+                    r"(?<![\w.])api\.(\w+)\s*=(?!=)", r"patch\(\s*[\"']v7_ledger_api\.(\w+)")
+        found = []
+        for path in sorted([*ROOT.glob("tests/*.py"), *ROOT.glob("tools/*.py")]):
+            text = path.read_text(encoding="utf-8")
+            if re.search(r"^import v7_ledger_api as api\b", text, re.M):
+                found += [(path.name, name) for pattern in patterns for name in re.findall(pattern, text)
+                          if name not in read_by_main]
+        self.assertGreater(len(read_by_main), 20)
+        self.assertEqual(found, [], "vá ở module có mã đọc tên đó (xem chú thích đầu v7_ledger_api.py)")
+
+
 class RouteTableTest(unittest.TestCase):
     """Bảng định tuyến 5/12/2026: một đường chỉ thuộc một bảng, nếu không thì dòng ở bảng tra sau thành dòng chết."""
 
     def test_quiet_posts_do_not_shadow_write_routes(self):
-        self.assertEqual(set(api.QUIET_POSTS) & (set(api.POST_HANDLERS) | set(api.ROUTES)), set())
+        self.assertEqual(set(v7_api_routes.QUIET_POSTS) & (set(v7_api_routes.POST_HANDLERS) | set(api.ROUTES)), set())
 
     def test_get_handlers_do_not_shadow_shared_reads(self):
-        self.assertEqual([path for path in v7_api_validate.GET_ROUTES if api.get_handler(path) is not None], [])
+        self.assertEqual([path for path in v7_api_validate.GET_ROUTES if v7_api_routes.get_handler(path) is not None], [])
 
     def test_prefix_routes(self):
-        doixe = api.v7_api_doixe.PREFIX
-        self.assertIs(api.get_handler("/api/v7/zalo/report"), api._zalo_chat)
-        self.assertIsNone(api.get_handler("/api/v7/zalo/links"))   # ZALO-GROUP-01: bảng gắn sổ trong DB, đường đọc chung
-        self.assertIs(api.get_handler(doixe), api._doixe_read)
-        self.assertIs(api.get_handler(doixe + "/xe"), api._doixe_read)
-        self.assertIsNone(api.get_handler(doixe + "-khac"))
-        self.assertIsNone(api.get_handler("/api/v7/marks"))
+        doixe = v7_api_doixe.PREFIX
+        self.assertIs(v7_api_routes.get_handler("/api/v7/zalo/report"), v7_api_routes._zalo_chat)
+        self.assertIsNone(v7_api_routes.get_handler("/api/v7/zalo/links"))   # ZALO-GROUP-01: bảng gắn sổ trong DB, đường đọc chung
+        self.assertIs(v7_api_routes.get_handler(doixe), v7_api_routes._doixe_read)
+        self.assertIs(v7_api_routes.get_handler(doixe + "/xe"), v7_api_routes._doixe_read)
+        self.assertIsNone(v7_api_routes.get_handler(doixe + "-khac"))
+        self.assertIsNone(v7_api_routes.get_handler("/api/v7/marks"))
 
 
 class LedgerApiTest(unittest.TestCase):
@@ -330,7 +360,7 @@ class LedgerApiTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             names = Path(folder) / "names.json"
             names.write_text(json.dumps({"version": 1, "names": {"thu.ke@example.test": "Thu"}}), encoding="utf-8")
-            with patch.object(api.PRESENCE, "names", api.v7_presence.NameTable(str(names))), \
+            with patch.object(v7_api_state.PRESENCE, "names", v7_presence.NameTable(str(names))), \
                     patch.object(self.runner, "run", return_value=ledger) as run:
                 status, result = api.handle("GET", "/api/v7/ledger/events?customer=7", self.headers, b"", self.runner,
                                             port=8780, host="127.0.0.1", actor="server", demo=True, real_copy=True)
@@ -339,7 +369,7 @@ class LedgerApiTest(unittest.TestCase):
         self.assertEqual([event.get("actor_name") for event in result["events"]], ["Thu", "other", None])
         self.assertEqual(result["events"][0]["actor"], "Thu.Ke@example.test")
         self.assertEqual(set(result), {"customer_id", "version", "events"})   # không phải màn riêng: không gắn demo/real_copy
-        self.assertEqual(api.with_actor_names({"version": 1}), {"version": 1})
+        self.assertEqual(v7_api_handle.with_actor_names({"version": 1}), {"version": 1})
 
     def test_ledger_events_route_checks_customer_like_the_ledger(self):
         for query in ("", "?customer=", "?customer=0", "?customer=x", "?customer=1&customer=2", "?customer=1&extra=1"):
@@ -373,8 +403,8 @@ class LedgerApiTest(unittest.TestCase):
         self.assertIn("cells", row["display"])   # không sửa dict vào
         self.assertIn("events", ledger)
         # Sổ chưa có mốc (không có hai khóa này) và dòng lạ: đi qua nguyên vẹn.
-        self.assertEqual(api.public_ledger({"status": "NO_BASELINE"}), {"status": "NO_BASELINE"})
-        self.assertEqual(api.public_ledger({"legacy_rows": [{"id": 1, "display": None}, 7]}), {"legacy_rows": [{"id": 1, "display": None}, 7]})
+        self.assertEqual(v7_api_handle.public_ledger({"status": "NO_BASELINE"}), {"status": "NO_BASELINE"})
+        self.assertEqual(v7_api_handle.public_ledger({"legacy_rows": [{"id": 1, "display": None}, 7]}), {"legacy_rows": [{"id": 1, "display": None}, 7]})
 
     def test_ledger_body_shows_large_numbers_loaded_as_scientific_text_in_digits(self):
         # Dòng sổ gốc đã nạp còn giữ "3.0000000001E11" ở nơi đi/nơi đến/container; trang và debit note đọc thân này.
@@ -382,12 +412,12 @@ class LedgerApiTest(unittest.TestCase):
         current = {"origin": "3.0000000001E11", "destination": "1.5E7", "container": "4.2E7", "carrier": "50E12345",
                    "unit_price_vnd": None, "counted_vnd": "0"}
         row = {"id": 5, "kind": "trip", "display": display, "current": current}
-        shown = api.public_ledger({"legacy_rows": [row]})["legacy_rows"][0]
+        shown = v7_api_handle.public_ledger({"legacy_rows": [row]})["legacy_rows"][0]
         self.assertEqual(shown["display"], {**display, "from": "300000000010", "container": "42000000"})
         self.assertEqual(shown["current"], {**current, "origin": "300000000010", "destination": "15000000", "container": "42000000"})
         self.assertEqual((row["display"]["from"], row["current"]["origin"]), ("3.0000000001E11",) * 2)   # không sửa dict vào
         receipt = {"id": 6, "kind": "receipt", "display": None, "current": None}
-        self.assertEqual(api.public_ledger({"legacy_rows": [receipt]})["legacy_rows"], [receipt])
+        self.assertEqual(v7_api_handle.public_ledger({"legacy_rows": [receipt]})["legacy_rows"], [receipt])
 
     def test_sheet_conflict_resolution_uses_server_values_and_rejects_stale(self):
         class Runner:
@@ -1039,7 +1069,7 @@ class LedgerApiTest(unittest.TestCase):
         with api.ThreadingHTTPServer(("127.0.0.1", 0), UsersHandler) as server, \
                 patch.object(api.v7_access, "STORE", store), patch.object(api.v7_access, "DENIED", api.v7_access.DeniedLog()), \
                 patch.object(api.v7_last_seen, "SEEN", api.v7_last_seen.LastSeen(Path(folder.name) / "lan-vao.json")), \
-                patch.object(api, "PRESENCE", api.v7_presence.Presence()), patch.object(sys, "stderr", io.StringIO()):
+                patch.object(v7_api_state, "PRESENCE", v7_presence.Presence()), patch.object(sys, "stderr", io.StringIO()):
             UsersHandler.port = server.server_port
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
@@ -1153,10 +1183,10 @@ class LedgerApiTest(unittest.TestCase):
     def test_every_page_can_carry_user_role(self):
         for route, name in api.PAGES.items():
             with self.subTest(route=route):
-                self.assertIn(b'data-role="user"', api.v7_role.mark_html((api.PREVIEW / name).read_bytes()))
+                self.assertIn(b'data-role="user"', v7_role.mark_html((api.PREVIEW / name).read_bytes()))
 
     def test_receivables_matrix_route_year_validation(self):
-        current = api.datetime.now().year
+        current = datetime.now().year
         for year in (2000, current + 1):
             self.runner.calls.clear()
             status, data = api.handle("GET", f"/api/v7/receivables/matrix?year={year}", self.headers, b"", self.runner,
@@ -1558,8 +1588,8 @@ class LedgerHttpTest(unittest.TestCase):
              patch.object(sys, "argv", ["api", "--container", "fake"]), patch.object(api, "Psql"), \
              patch.object(api, "ThreadingHTTPServer"), patch.object(api.Handler, "default_actor"), \
              patch.object(api.Handler, "dev_actor_mode"), patch.object(api.Handler, "behind_tailscale_serve"), \
-             patch.object(api.Handler, "allowed_logins"), patch.object(api.INBOX, "start"), patch.object(api.WARMER, "start"), patch.object(api.BOOKS, "start"), \
-             patch.object(api.INBOX, "keep_fresh"), patch.object(api.v7_nhat_ky, "journal"), \
+             patch.object(api.Handler, "allowed_logins"), patch.object(v7_api_state.INBOX, "start"), patch.object(v7_api_state.WARMER, "start"), patch.object(v7_api_state.BOOKS, "start"), \
+             patch.object(v7_api_state.INBOX, "keep_fresh"), patch.object(api.v7_nhat_ky, "journal"), \
              patch.object(api.v7_telegram, "start"), patch.object(api.v7_zalo_chat, "warm"):
             api.main()
             self.assertTrue(api.Handler.behind_tailscale_serve)
@@ -1635,11 +1665,11 @@ class LedgerHttpTest(unittest.TestCase):
 
     def test_assets_revalidate_by_etag_and_gzip_when_accepted(self):
         """MO-SO-NHANH-01: file JS/CSS giữ ở trình duyệt (ETag → 304), bản gzip có ETag riêng; JSON lớn gzip khi được nhận."""
-        self.assertTrue(api.accepts_gzip("gzip, deflate, br"))
-        self.assertTrue(api.accepts_gzip("deflate;q=0.5, GZIP;q=0.8"))
-        self.assertFalse(api.accepts_gzip("gzip;q=0, identity"))
-        self.assertFalse(api.accepts_gzip(None))
-        self.assertFalse(api.accepts_gzip("br"))
+        self.assertTrue(v7_api_assets.accepts_gzip("gzip, deflate, br"))
+        self.assertTrue(v7_api_assets.accepts_gzip("deflate;q=0.5, GZIP;q=0.8"))
+        self.assertFalse(v7_api_assets.accepts_gzip("gzip;q=0, identity"))
+        self.assertFalse(v7_api_assets.accepts_gzip(None))
+        self.assertFalse(v7_api_assets.accepts_gzip("br"))
 
         class TrialHandler(api.Handler):
             runner = FakePsql()
@@ -1691,7 +1721,7 @@ class LedgerHttpTest(unittest.TestCase):
             with tempfile.TemporaryDirectory() as folder:
                 page = Path(folder) / "trial.js"
                 page.write_bytes(b"// v1\n" * 300)
-                with patch.object(api, "PREVIEW", Path(folder)), patch.dict(api.ASSETS, {"/trial.js": ("trial.js", "text/javascript; charset=utf-8")}):
+                with patch.object(v7_api_assets, "PREVIEW", Path(folder)), patch.dict(api.ASSETS, {"/trial.js": ("trial.js", "text/javascript; charset=utf-8")}):
                     first = get("/trial.js")[0].getheader("ETag")
                     self.assertEqual(get("/trial.js", **{"If-None-Match": first})[0].status, 304)
                     page.write_bytes(b"// v2\n" * 300 + "// khác\n".encode())
@@ -1868,7 +1898,7 @@ class RejectedBodyTest(unittest.TestCase):
 
     def test_response_does_not_wait_for_discard(self):
         port, _, finished = self.serve(dev=False, whois_error=OSError())
-        with patch.object(api, "DISCARD_SECONDS", 30), socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
+        with patch.object(v7_api_http, "DISCARD_SECONDS", 30), socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
             sock.sendall(self.head(port))
             self.assertEqual(self.read_response(sock)[0], 403)  # có FIN ngay dù chưa gửi thân
             self.assertFalse(finished.is_set())
@@ -1877,7 +1907,7 @@ class RejectedBodyTest(unittest.TestCase):
 
     def test_discard_deadline_is_total_not_per_read(self):
         port, _, finished = self.serve(dev=False, whois_error=OSError())
-        with patch.object(api, "DISCARD_SECONDS", 0.2), socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
+        with patch.object(v7_api_http, "DISCARD_SECONDS", 0.2), socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
             sock.sendall(self.head(port, fields=("Content-Length: 60000",)))
             give_up = time.monotonic() + 3
             try:
@@ -1891,7 +1921,7 @@ class RejectedBodyTest(unittest.TestCase):
 
     def test_discard_stops_at_byte_cap(self):
         port, _, finished = self.serve(dev=False, whois_error=OSError())
-        with patch.object(api, "DISCARD_SECONDS", 30), patch.object(api, "DISCARD_MAX_BYTES", 1024), \
+        with patch.object(v7_api_http, "DISCARD_SECONDS", 30), patch.object(v7_api_http, "DISCARD_MAX_BYTES", 1024), \
              socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
             sock.sendall(self.head(port, fields=("Content-Length: 60000",)) + b"x" * 2048)
             self.assertTrue(finished.wait(3), "đủ trần byte thì phải ngừng dù client còn mở")
@@ -1900,7 +1930,7 @@ class RejectedBodyTest(unittest.TestCase):
         port, _, finished = self.serve()
         body = json.dumps({"customer_id": 1, "expected_version": 0, "idempotency_key": "accepted",
                            "date": "2026-10-20", "method": "THU TIỀN", "amount_vnd": "10"}).encode()
-        with patch.object(api, "DISCARD_SECONDS", 30), socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
+        with patch.object(v7_api_http, "DISCARD_SECONDS", 30), socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
             sock.sendall(self.head(port, fields=(f"Content-Length: {len(body)}",)) + body)
             self.assertEqual(self.read_response(sock)[0], 200)
             self.assertTrue(finished.wait(3), "lệnh đã đọc hết thân thì không có gì để xả")
@@ -1915,7 +1945,7 @@ class RejectedBodyTest(unittest.TestCase):
             api.Handler._request(request)
 
         handler._request = slow_read
-        with patch.object(api, "DISCARD_SECONDS", 30), socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
+        with patch.object(v7_api_http, "DISCARD_SECONDS", 30), socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
             sock.sendall(self.head(port))
             status, body = self.read_response(sock)
             self.assertEqual((status, json.loads(body)["error"]), (408, "REQUEST_TIMEOUT"))

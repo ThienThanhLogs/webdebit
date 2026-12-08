@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 from v7_api_tables import IMAGE_TYPES
@@ -99,7 +100,7 @@ class CardFiles:
         except OSError as exc:
             raise ApiError(503, "BOARD_NOT_SAVED", "Máy chủ chưa lưu được file. Thử lại sau ít phút.") from exc
 
-    def put_file(self, actor: str, body, namer=str) -> dict:
+    def put_file(self, actor: str, body, namer: Callable[[str], str] = str) -> dict:
         """POST /api/v7/admin/viec/tep: {id, slot, content_type, data_base64}; data_base64 rỗng là xóa ô đó."""
         if not isinstance(body, dict) or body.get("slot") not in SLOTS or not isinstance(body.get("id"), str):
             bad()
