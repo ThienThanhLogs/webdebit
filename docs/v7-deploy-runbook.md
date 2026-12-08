@@ -3067,7 +3067,7 @@ Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-
 
 Người dùng chốt cho bot trả lời tổng nợ cả công ty cuối từng tháng (chat 8/12/2026, [quyết định](decisions/tong-no-thang-01.md)).
 Migration `cong-no-web-handoff/tools/migrations/2026-12-08-v7-tong-no-cuoi-thang.sql` chạy sau
-`2026-12-08-v7-sua-dieu-chinh-thang.sql`, chỉ thêm một hàm đọc, cấp cho `sokhach_app` và `sokhach_reader`:
+`2026-12-08-v7-ten-nhieu-so.sql`, chỉ thêm một hàm đọc, cấp cho `sokhach_app` và `sokhach_reader`:
 `get_month_end_totals(date,date)`. Không đổi bảng, view, ràng buộc, dữ liệu, hàm có sẵn; không tăng `schema_level`. Chạy lại được.
 
 Thứ tự với release: chạy migration trước. Release mới trên DB chưa có hàm: công cụ `no_cuoi_thang` của bot báo lỗi; bảng băm hàm
@@ -3101,6 +3101,27 @@ DB thiếu hàm. Release cũ trên DB mới: như cũ (không gọi hàm mới).
 
 Rollback: `2026-12-08-v7-sua-dieu-chinh-thang.rollback.sql` (bỏ hàm; các dòng đã sửa là sự kiện của `adjust_month` và
 `delete_month_adjustment` như hai lệnh riêng); lùi DB thì lùi code cùng lúc.
+
+## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
+
+Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-08-v7-ten-nhieu-so.sql`: bảng `sokhach.booking_name` đổi khóa chính từ `(name)` sang
+`(name, customer_id)` (dữ liệu có sẵn thỏa khóa mới, không đổi dòng nào) và thay `set_booking_name`: gán tên đã ở sổ khác được khi sổ
+này và mọi sổ giữ tên đều có mặt hàng, không đi bộ, khác mặt hàng; bỏ tên chỉ bỏ ở sổ này. Không đổi tiền, view, quyền; không tăng
+`schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước. Release mới trên DB cũ: "Vào sổ, nhớ tên" với tên đã ở sổ khác bị DB từ chối
+(`BOOKING_NAME_TAKEN`), bảng băm hàm của release mới bắt hàm cũ. Release cũ trên DB mới: hàng chờ cũ bỏ tên ở hai sổ (như hai sổ
+trùng khóa hôm nay), không đưa nhầm sổ.
+
+1. **DB thật:** đổi khóa chính giữ khóa bảng trong giây lát; dump kèm hash ngay trước, áp với `ON_ERROR_STOP`, so dấu vân tiền và
+   số dòng `booking_name` trước/sau (phải trùng), checker với bảng băm của release mới. Không gọi thử `set_booking_name` trên DB thật.
+2. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`. Sau khi API chạy lại: mở Việc cần
+   làm, sổ có chuyến "Sheet ghi …, khác mặt hàng sổ này" (nếu có) hiện ô sổ gợi ý và nút "Vào sổ, nhớ tên"; không bấm.
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-08-v7-ten-nhieu-so.rollback.sql` trả khóa `(name)` và hàm bản KHACH-WEB-01; dừng `BOOKING_NAME_SHARED` khi còn tên
+ở hai sổ (người bỏ tên ở sổ thừa trước, không xóa hộ). Lùi DB thì lùi code cùng lúc.
 
 ## Xóa nhiều dòng và số nợ trước → sau (NUT-XOA-DONG-02) — nâng DB đang có
 

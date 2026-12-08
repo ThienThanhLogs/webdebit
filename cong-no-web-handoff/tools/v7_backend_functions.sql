@@ -4955,13 +4955,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, sokhach, pg_t
 $$;
 REVOKE ALL ON FUNCTION sokhach._booking_names(bigint) FROM PUBLIC, sokhach_app, sokhach_reader;
 
--- KHACH-WEB-01: gán (remove=false) hay bỏ (remove=true) một tên chủ hàng booking của một sổ. Một tên chỉ ứng một sổ
--- (BOOKING_NAME_TAKEN); gán lại tên đã có hay bỏ tên sổ không có là NO_CHANGE. Lịch sử: customer_attr với danh sách tên trước → sau.
+-- KHACH-WEB-01: gán (remove=false) hay bỏ (remove=true) một tên chủ hàng booking của một sổ. TEN-MAT-HANG-01: một tên ở nhiều
+-- sổ được khi sổ này và mọi sổ đang giữ tên đều có mặt hàng, không đi bộ, mặt hàng khác nhau (máy chọn sổ theo mặt hàng); không thì
+-- BOOKING_NAME_TAKEN. Gán lại tên sổ đã có hay bỏ tên sổ không có là NO_CHANGE. Lịch sử: customer_attr với danh sách tên trước → sau.
 -- Không đổi tiền; phiên bản sổ tăng như mọi lệnh để lệnh khác đang mở trên sổ biết sổ vừa đổi.
 CREATE OR REPLACE FUNCTION sokhach.set_booking_name(customer_id bigint, expected_version bigint, idempotency_key text, name text, remove boolean)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, sokhach, pg_temp AS $$
 DECLARE v_payload jsonb := jsonb_build_object('command','set_booking_name','name',name,'remove',remove);
- v_retry jsonb; v_owner bigint; v_customer jsonb; v_before jsonb; v_after jsonb;
+ v_retry jsonb; v_own boolean; v_customer jsonb; v_before jsonb; v_after jsonb;
 BEGIN
  v_retry := sokhach._begin_command(customer_id, expected_version, idempotency_key, v_payload);
  IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
@@ -4970,17 +4971,24 @@ BEGIN
  THEN RAISE EXCEPTION 'INVALID_BOOKING_NAME'; END IF;
  -- Khóa sổ của _begin_command chỉ chặn trong một sổ: hai sổ cùng gán một tên cùng lúc thì khóa theo tên.
  PERFORM pg_advisory_xact_lock(hashtextextended('booking_name:' || set_booking_name.name, 0));
- SELECT b.customer_id INTO v_owner FROM sokhach.booking_name b WHERE b.name = set_booking_name.name;
+ v_own := EXISTS (SELECT 1 FROM sokhach.booking_name b WHERE b.name = set_booking_name.name
+                  AND b.customer_id = set_booking_name.customer_id);
  SELECT to_jsonb(c) INTO v_customer FROM sokhach.customer c WHERE c.id = set_booking_name.customer_id;
  -- Sổ đã lưu trữ không nhận chuyến mới nên không gán thêm tên; bỏ tên vẫn được để dọn.
  IF NOT remove AND (v_customer->>'archived')::boolean THEN RAISE EXCEPTION 'CUSTOMER_ARCHIVED'; END IF;
  v_before := sokhach._booking_names(set_booking_name.customer_id);
  IF remove THEN
-  IF v_owner IS DISTINCT FROM set_booking_name.customer_id THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
-  DELETE FROM sokhach.booking_name b WHERE b.name = set_booking_name.name;
+  IF NOT v_own THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
+  DELETE FROM sokhach.booking_name b WHERE b.name = set_booking_name.name AND b.customer_id = set_booking_name.customer_id;
  ELSE
-  IF v_owner = set_booking_name.customer_id THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
-  IF v_owner IS NOT NULL THEN RAISE EXCEPTION 'BOOKING_NAME_TAKEN'; END IF;
+  IF v_own THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
+  IF EXISTS (SELECT 1 FROM sokhach.booking_name b WHERE b.name = set_booking_name.name)
+     AND ((v_customer->>'commodity_id') IS NULL OR v_customer->>'transport_mode' IS NOT DISTINCT FROM 'BO'
+          OR EXISTS (SELECT 1 FROM sokhach.booking_name b JOIN sokhach.customer o ON o.id = b.customer_id
+                     WHERE b.name = set_booking_name.name
+                       AND (o.commodity_id IS NULL OR o.transport_mode IS NOT DISTINCT FROM 'BO'
+                            OR o.commodity_id = (v_customer->>'commodity_id')::bigint)))
+  THEN RAISE EXCEPTION 'BOOKING_NAME_TAKEN'; END IF;
   INSERT INTO sokhach.booking_name(name, customer_id, created_by)
   VALUES (set_booking_name.name, set_booking_name.customer_id, sokhach._actor());
  END IF;

@@ -261,6 +261,21 @@ class BookingNameTests(unittest.TestCase):
         self.assertEqual(len(self.send("KHACH MOT GIA 阿 318", customers=customers, sea=[],
                                        aliases={"KHACH MOT GIA 阿 318": "KHACH DICH GIA"})), 1)             # bảng ghép đưa vào sổ này
 
+    def test_book_of_another_commodity_may_share_the_name(self):
+        """TEN-MAT-HANG-01 (B1): sổ đích khác mặt hàng với sổ đang giữ tên (cả hai có mặt hàng, không đi bộ) thì gán được."""
+        banana = {"id": 7, "name": "KHACH CHUOI GIA", "status": "active", "commodity": "Chuối", "transport_mode": "CANG", "booking_names": []}
+        durian = {"id": 8, "name": "KHACH SR GIA", "status": "active", "commodity": "Sầu riêng", "transport_mode": "CANG",
+                  "booking_names": ["MA GIA 343"]}
+        self.assertEqual(len(self.send("ma gia 343", customers=[banana, durian])), 1)                       # tên web của sổ kia
+        self.assertEqual(len(self.send("KHACH SR GIA", customers=[banana, durian])), 1)                     # tên sổ kia
+        self.assertEqual(len(self.send("MA GIA 9", customers=[banana, durian], sea=[], aliases={"MA GIA 9": "KHACH SR GIA"})), 1)
+        self.assertIn("gần trùng", self.refused("MA GIA: 343", customers=[banana, durian]))                 # gần trùng: như cũ
+        for other in ({**durian, "commodity": "Chuối"}, {**durian, "commodity": None}, {**durian, "transport_mode": "BO"}):
+            self.assertIn("đã gán", self.refused("MA GIA 343", customers=[banana, other]))
+        self.assertIn("đã gán", self.refused("MA GIA 343", customers=[{**banana, "commodity": None}, durian]))
+        self.assertIn("WEB_GHEP_KHACH", self.refused("MA GIA 9", customers=[banana, {**durian, "commodity": "Chuối"}], sea=[],
+                                                     aliases={"MA GIA 9": "KHACH SR GIA"}))
+
     def test_road_owner_already_placed_by_sheet_tabs_is_refused(self):
         """Chủ hàng bộ mà tab Sheet đã đưa vào sổ khác (hay nhiều sổ: kho) thì không gán; chỉ vào đúng sổ đó thì gán được."""
         customers = [{"id": 7, "name": "KHACH BO GIA 1", "status": "active", "transport_mode": "BO", "booking_names": []},

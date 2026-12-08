@@ -93,11 +93,11 @@ CREATE TABLE sokhach.booking_name (
     CONSTRAINT booking_name_created_by_check CHECK ((btrim(created_by) <> ''::text)),
     CONSTRAINT booking_name_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES sokhach.customer(id),
     CONSTRAINT booking_name_name_check CHECK (((name = btrim(name)) AND (name <> ''::text) AND (char_length(name) <= 200) AND (POSITION(('  '::text) IN (name)) = 0) AND (name !~ '[[:cntrl:]]'::text) AND (name !~ '[- ­ ᠎ -‏ -  -⁯　﻿]'::text) AND (name = NORMALIZE(name, NFC)) AND (name = upper(name)))),
-    CONSTRAINT booking_name_pkey PRIMARY KEY (name)
+    CONSTRAINT booking_name_pkey PRIMARY KEY (name, customer_id)
 );
 ALTER TABLE sokhach.booking_name OWNER TO sokhach_owner;
 CREATE INDEX booking_name_customer ON sokhach.booking_name USING btree (customer_id);
-COMMENT ON TABLE sokhach.booking_name IS 'KHACH-WEB-01: tên chủ hàng trên booking (cột "Chủ hàng (chuẩn)" của CONT_NGUON, "CHỦ HÀNG" của CONT_BO) ứng với một sổ; một tên chỉ một sổ. Web viết hoa, bỏ khoảng trắng thừa trước khi ghi; không nhận ký tự điều khiển hay khoảng trắng lạ (NBSP, ký tự vô hình). Không tham gia tính tiền.';
+COMMENT ON TABLE sokhach.booking_name IS 'KHACH-WEB-01: tên chủ hàng trên booking (cột "Chủ hàng (chuẩn)" của CONT_NGUON, "CHỦ HÀNG" của CONT_BO) ứng với sổ; một tên nhiều sổ khi các sổ khác mặt hàng (TEN-MAT-HANG-01). Web viết hoa, bỏ khoảng trắng thừa trước khi ghi; không nhận ký tự điều khiển hay khoảng trắng lạ (NBSP, ký tự vô hình). Không tham gia tính tiền.';
 
 CREATE TABLE sokhach.cash_report_review (
     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
@@ -4865,36 +4865,41 @@ BEGIN
         JOIN sokhach.cutover_customer cc ON cc.customer_id=c.id AND cc.status='active'
         JOIN sokhach.cutover x ON x.id=cc.cutover_id AND x.status='active'
        WHERE NOT c.archived),
-    -- month_keys của get_ledger từ v_from trở đi: tháng trước v_from không đổi số cuối các tháng cần tính.
-    keys AS (SELECT a.id,a.cutover_id,k.dm FROM act a CROSS JOIN LATERAL (
-        SELECT v.debt_month AS dm FROM sokhach.v_outstanding_month v WHERE v.customer_id=a.id AND v.debt_month>=v_from
-        UNION SELECT tc.debt_month FROM sokhach.v_trip_current tc WHERE NOT tc.deleted AND tc.customer_id=a.id AND tc.debt_month>=v_from
-        UNION SELECT date_trunc('month',r.date)::date FROM sokhach.receipt r
-          WHERE r.customer_id=a.id AND r.voided_on IS NULL AND r.date>=v_from
-        UNION SELECT v_cur) k),
+    -- Mỗi view đọc một lần cho mọi sổ rồi cộng theo (sổ, tháng): cùng biểu thức phát sinh, đã thu của get_ledger.
+    om AS MATERIALIZED (SELECT v.customer_id,v.debt_month,v.outstanding_vnd FROM sokhach.v_outstanding_month v
+        JOIN act a ON a.id=v.customer_id),
+    rc AS MATERIALIZED (SELECT r.customer_id,date_trunc('month',r.date)::date AS dm,sum(r.amount_vnd) AS amount_vnd
+        FROM sokhach.receipt r JOIN act a ON a.id=r.customer_id WHERE r.voided_on IS NULL AND r.date>=v_from GROUP BY 1,2),
+    -- month_keys của get_ledger từ v_from trở đi (có tháng hiện tại): tháng trước v_from không đổi số cuối các tháng cần tính.
+    keys AS (SELECT o.customer_id AS id,o.debt_month AS dm FROM om o WHERE o.debt_month>=v_from
+        UNION SELECT tc.customer_id,tc.debt_month FROM sokhach.v_trip_current tc JOIN act a ON a.id=tc.customer_id
+          WHERE NOT tc.deleted AND tc.debt_month>=v_from
+        UNION SELECT r.customer_id,r.dm FROM rc r
+        UNION SELECT a.id,v_cur FROM act a),
     computed AS MATERIALIZED (SELECT c.customer_id,c.debt_month,sum(c.amount_vnd) AS amount_vnd
-        FROM sokhach.v_charge_computed c WHERE c.debt_month>=v_from GROUP BY c.customer_id,c.debt_month),
+        FROM sokhach.v_charge_computed c WHERE c.debt_month>=v_from GROUP BY 1,2),
+    opening AS MATERIALIZED (SELECT o.customer_id,o.cutover_id,o.debt_month,sum(o.amount_vnd) AS amount_vnd
+        FROM sokhach.opening_balance o WHERE o.debt_month>=v_from GROUP BY 1,2,3),
+    -- Điều chỉnh gắn dòng thu sổ gốc (XOA-THU-GOC-01) đổi tiền thu, không phải phát sinh.
+    adj AS MATERIALIZED (SELECT j.customer_id,j.debt_month,
+        sum(j.amount_vnd) FILTER (WHERE lr.kind IS DISTINCT FROM 'receipt') AS charge_vnd,
+        sum(j.amount_vnd) FILTER (WHERE lr.kind='receipt') AS receipt_vnd
+        FROM sokhach.v_adjustment_current j LEFT JOIN sokhach.legacy_row lr ON lr.id=j.legacy_row_id
+       WHERE j.debt_month>=v_from GROUP BY 1,2),
+    offs AS MATERIALIZED (SELECT o.customer_id,o.debt_month,sum(o.amount_vnd) AS amount_vnd
+        FROM sokhach.v_offset_outgoing o WHERE o.debt_month>=v_from GROUP BY 1,2),
     flow AS (SELECT k.id,k.dm,
-        coalesce(s.source_charge_vnd,(SELECT sum(o.amount_vnd) FROM sokhach.opening_balance o
-            WHERE o.customer_id=k.id AND o.cutover_id=k.cutover_id AND o.debt_month=k.dm),0)
-          +coalesce((SELECT c.amount_vnd FROM computed c WHERE c.customer_id=k.id AND c.debt_month=k.dm),0)
-          +coalesce((SELECT sum(j.amount_vnd) FROM sokhach.v_adjustment_current j
-              LEFT JOIN sokhach.legacy_row lr ON lr.id=j.legacy_row_id
-              WHERE j.customer_id=k.id AND j.debt_month=k.dm AND lr.kind IS DISTINCT FROM 'receipt'),0) AS charges,
-        coalesce(s.source_receipt_vnd,0)
-          +coalesce((SELECT sum(r.amount_vnd) FROM sokhach.receipt r
-              WHERE r.customer_id=k.id AND r.voided_on IS NULL AND date_trunc('month',r.date)::date=k.dm),0)
-          -coalesce((SELECT sum(o.amount_vnd) FROM sokhach.v_offset_outgoing o
-              WHERE o.customer_id=k.id AND o.debt_month=k.dm),0)
-          -coalesce((SELECT sum(j.amount_vnd) FROM sokhach.v_adjustment_current j
-              JOIN sokhach.legacy_row lr ON lr.id=j.legacy_row_id AND lr.kind='receipt'
-              WHERE j.customer_id=k.id AND j.debt_month=k.dm),0) AS received
-        FROM keys k LEFT JOIN LATERAL (SELECT mc.source_charge_vnd,mc.source_receipt_vnd
-            FROM sokhach.cutover_month_check mc
-           WHERE mc.customer_id=k.id AND mc.cutover_id=k.cutover_id AND mc.debt_month=k.dm
-             AND mc.source_charge_vnd IS NOT NULL AND mc.source_receipt_vnd IS NOT NULL) s ON true),
-    owed AS (SELECT a.id,coalesce((SELECT sum(v.outstanding_vnd) FROM sokhach.v_outstanding_month v WHERE v.customer_id=a.id),0) AS total
-        FROM act a),
+        coalesce(s.source_charge_vnd,ob.amount_vnd,0)+coalesce(c.amount_vnd,0)+coalesce(j.charge_vnd,0) AS charges,
+        coalesce(s.source_receipt_vnd,0)+coalesce(r.amount_vnd,0)-coalesce(f.amount_vnd,0)-coalesce(j.receipt_vnd,0) AS received
+        FROM keys k JOIN act a ON a.id=k.id
+        LEFT JOIN sokhach.cutover_month_check s ON s.customer_id=k.id AND s.cutover_id=a.cutover_id AND s.debt_month=k.dm
+          AND s.source_charge_vnd IS NOT NULL AND s.source_receipt_vnd IS NOT NULL
+        LEFT JOIN opening ob ON ob.customer_id=k.id AND ob.cutover_id=a.cutover_id AND ob.debt_month=k.dm
+        LEFT JOIN computed c ON c.customer_id=k.id AND c.debt_month=k.dm
+        LEFT JOIN adj j ON j.customer_id=k.id AND j.debt_month=k.dm
+        LEFT JOIN rc r ON r.customer_id=k.id AND r.dm=k.dm
+        LEFT JOIN offs f ON f.customer_id=k.id AND f.debt_month=k.dm),
+    owed AS (SELECT a.id,coalesce(sum(o.outstanding_vnd),0) AS total FROM act a LEFT JOIN om o ON o.customer_id=a.id GROUP BY a.id),
     after_to AS (SELECT id,sum(charges-received) AS net FROM flow WHERE dm>v_to GROUP BY id),
     series AS (SELECT gs::date AS m FROM generate_series(v_from,v_to,interval '1 month') gs),
     grid AS (SELECT a.id,s.m,coalesce(fl.charges,0) AS charges,coalesce(fl.received,0) AS received
@@ -6983,7 +6988,7 @@ CREATE OR REPLACE FUNCTION sokhach.set_booking_name(customer_id bigint, expected
  SET search_path TO 'pg_catalog', 'sokhach', 'pg_temp'
 AS $function$
 DECLARE v_payload jsonb := jsonb_build_object('command','set_booking_name','name',name,'remove',remove);
- v_retry jsonb; v_owner bigint; v_customer jsonb; v_before jsonb; v_after jsonb;
+ v_retry jsonb; v_own boolean; v_customer jsonb; v_before jsonb; v_after jsonb;
 BEGIN
  v_retry := sokhach._begin_command(customer_id, expected_version, idempotency_key, v_payload);
  IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
@@ -6992,17 +6997,24 @@ BEGIN
  THEN RAISE EXCEPTION 'INVALID_BOOKING_NAME'; END IF;
  -- Khóa sổ của _begin_command chỉ chặn trong một sổ: hai sổ cùng gán một tên cùng lúc thì khóa theo tên.
  PERFORM pg_advisory_xact_lock(hashtextextended('booking_name:' || set_booking_name.name, 0));
- SELECT b.customer_id INTO v_owner FROM sokhach.booking_name b WHERE b.name = set_booking_name.name;
+ v_own := EXISTS (SELECT 1 FROM sokhach.booking_name b WHERE b.name = set_booking_name.name
+                  AND b.customer_id = set_booking_name.customer_id);
  SELECT to_jsonb(c) INTO v_customer FROM sokhach.customer c WHERE c.id = set_booking_name.customer_id;
  -- Sổ đã lưu trữ không nhận chuyến mới nên không gán thêm tên; bỏ tên vẫn được để dọn.
  IF NOT remove AND (v_customer->>'archived')::boolean THEN RAISE EXCEPTION 'CUSTOMER_ARCHIVED'; END IF;
  v_before := sokhach._booking_names(set_booking_name.customer_id);
  IF remove THEN
-  IF v_owner IS DISTINCT FROM set_booking_name.customer_id THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
-  DELETE FROM sokhach.booking_name b WHERE b.name = set_booking_name.name;
+  IF NOT v_own THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
+  DELETE FROM sokhach.booking_name b WHERE b.name = set_booking_name.name AND b.customer_id = set_booking_name.customer_id;
  ELSE
-  IF v_owner = set_booking_name.customer_id THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
-  IF v_owner IS NOT NULL THEN RAISE EXCEPTION 'BOOKING_NAME_TAKEN'; END IF;
+  IF v_own THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
+  IF EXISTS (SELECT 1 FROM sokhach.booking_name b WHERE b.name = set_booking_name.name)
+     AND ((v_customer->>'commodity_id') IS NULL OR v_customer->>'transport_mode' IS NOT DISTINCT FROM 'BO'
+          OR EXISTS (SELECT 1 FROM sokhach.booking_name b JOIN sokhach.customer o ON o.id = b.customer_id
+                     WHERE b.name = set_booking_name.name
+                       AND (o.commodity_id IS NULL OR o.transport_mode IS NOT DISTINCT FROM 'BO'
+                            OR o.commodity_id = (v_customer->>'commodity_id')::bigint)))
+  THEN RAISE EXCEPTION 'BOOKING_NAME_TAKEN'; END IF;
   INSERT INTO sokhach.booking_name(name, customer_id, created_by)
   VALUES (set_booking_name.name, set_booking_name.customer_id, sokhach._actor());
  END IF;

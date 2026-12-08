@@ -575,6 +575,14 @@ def check_migration(pg: Pg) -> None:
     copy.true("to_regprocedure('sokhach.edit_month_adjustment(bigint,bigint,text,bigint,bigint,text)') IS NULL",
               "sua-dieu-chinh-thang rollback left the function")
     copy.sql(sua_dc)
+    # TEN-MAT-HANG-01: nâng hai lượt, rollback trả khóa chính name, rồi nâng lại; catalog và ràng buộc so ở dưới.
+    ten_nhieu_so = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-ten-nhieu-so.sql").read_text(encoding="utf-8")
+    copy.sql(ten_nhieu_so)
+    copy.sql(ten_nhieu_so)
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-ten-nhieu-so.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("(SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname='booking_name_pkey'"
+              " AND conrelid='sokhach.booking_name'::regclass)='PRIMARY KEY (name)'", "ten-nhieu-so rollback left the key")
+    copy.sql(ten_nhieu_so)
     # TONG-NO-THANG-01: hàm đọc mới; nâng hai lượt, rollback bỏ hàm, rồi nâng lại; catalog so ở dưới.
     tong_no = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-tong-no-cuoi-thang.sql").read_text(encoding="utf-8")
     copy.sql(tong_no)
