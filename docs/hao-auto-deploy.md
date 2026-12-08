@@ -6,7 +6,7 @@
 | ĐÃ TRIỂN KHAI | `hao`, 23/10/2026: user deploy, script root-owned, sudoers, khóa SSH một lệnh, unit trỏ symlink release, Tailscale tag `tag:ci`, Environment `hao` có người duyệt. **28/10/2026:** người dùng bỏ *Required reviewers* (dự án chỉ một người làm), Environment chỉ còn luật nhánh `main`; kiểm bằng GitHub API cùng ngày |
 | ĐÃ KIỂM CHỨNG | Lượt `Deploy hao` xanh trên GitHub cho commit `3608c9d` (từ đầu tới cuối: Tailscale, SSH, đẩy gói, restart, kiểm sống). Script thử trong Docker với `systemctl`/`curl` giả: deploy, tự quay lại khi kiểm sống lỗi, bỏ qua cùng SHA, từ chối SHA sai |
 | ĐÃ TRIỂN KHAI (8/12/2026) | Script có bước đọc thử `/healthz/sau-deploy` ([`BAN-MOI-01`](../specs/v7-ban-moi.md)) cài lại trên `hao`, [nhật ký](deploys/2026-12-08-ban-moi.md); cùng ngày cài bản giữ mốc số sổ và in mã bất biến, [nhật ký](deploys/2026-12-08-kiem-bat-bien-sau-deploy.md) |
-| ĐÃ TRIỂN KHAI (9/12/2026) | [Bản thử](#bản-thử-staging) chạy trên `hao` (script, unit, timer 04:30, DB bản sao, Serve 8446), [nhật ký](deploys/2026-12-09-ban-thu-staging.md). Cổng `STAGING_CONF` trên `hao` chưa bật, chờ người dùng. Lượt `Deploy hao` đầu tiên đi qua bản thử là lượt merge có đổi mã app kế tiếp |
+| ĐÃ TRIỂN KHAI (9/12/2026) | [Bản thử](#bản-thử-staging) chạy trên `hao` (script, unit, timer 04:30, DB bản sao, Serve 8446), [nhật ký](deploys/2026-12-09-ban-thu-staging.md). Cổng `STAGING_CONF` trên `hao` chưa bật, theo phiên điều phối: chờ chốt cách áp migration lên bản thử. Lượt `Deploy hao` đầu tiên đi qua bản thử là lượt merge có đổi mã app kế tiếp |
 | CÒN MỞ | Tự quay lại khi kiểm sống lỗi chưa thử trên `hao` thật; bước đọc thử chỉ soát một sổ mẫu và tổng Tổng quan (soát cả sổ là việc của [máy canh](../specs/v7-luoi-an-toan.md)); giao diện sau deploy cần người dùng thử tay; mọi action đã ghim SHA (31/10/2026, Dependabot nâng); setting repo *require SHA pinning*, Dependabot alerts và CodeQL default setup bật 23/11/2026 (người dùng cho phép, audit vận hành O10) |
 
 Luồng: merge vào `main` → `Tests` xanh trên đúng SHA → job `Deploy hao` tự chạy (Environment `hao`, không người duyệt từ 28/10/2026)
@@ -77,7 +77,8 @@ Từ 9/12/2026. Mỗi lượt `Deploy hao` đưa cùng gói lên **bản thử**
 deploy](#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) (cùng mã) thì bước "Lên máy thật" mới chạy như trước. Bản thử hỏng thì bản thử
 tự quay lại, job đỏ ở bước "Lên bản thử (staging)", máy thật không đổi. Nhịp đưa lên máy thật theo đợt là đề xuất riêng, chưa chốt: [`DEPLOY-DOT-01`](decisions/deploy-dot-01.md).
 
-Cổng thứ hai, trên chính `hao`: **CHƯA BẬT** (9/12/2026), chờ người dùng chọn, vì nó đổi luồng release tay đã chốt 28/10. Bật
+Cổng thứ hai, trên chính `hao`: **CHƯA BẬT** (9/12/2026, theo phiên điều phối): chờ chốt cách áp migration lên bản thử
+([migration với bản thử](#migration-với-bản-thử)). Bật
 bằng dòng `STAGING_CONF=/etc/webdebit-deploy-staging.conf` trong `/etc/webdebit-deploy.conf`: script máy thật từ chối (mã 6,
 không mở gói, không restart) mọi SHA mà bản thử chưa chạy, kể cả release tay; lối thoát duy nhất là
 [sửa gấp](#sửa-gấp-khi-bản-thử-hỏng). Chưa bật thì chỉ thứ tự bước trong workflow giữ bản thử trước; release tay vẫn lên thẳng
@@ -151,6 +152,13 @@ Diff có SQL/migration thì `Deploy hao` vẫn dừng ở kiểm diff. Đợt ta
 bản thử (`… | ssh hao "sudo -n runuser -u webdebit-deploy -- /usr/local/sbin/webdebit-release.sh staging deploy <sha>"`), rồi
 migration và release máy thật như runbook. Khi đã bật cổng `STAGING_CONF`, bỏ bước bản thử thì release máy thật bị từ chối mã 6. Đêm sau DB bản thử nhận bản
 sao lưu đã có migration.
+
+CÒN MỞ, chưa chốt: cách đưa migration lên bản thử. DB bản thử chỉ làm mới mỗi đêm, nên từ lúc migration áp lên máy thật tới
+04:30 hôm sau, DB bản thử thiếu migration. Trong khoảng đó, bản nào cần hàm, view hay cột mới đều hỏng ở bước bản thử, cả lượt
+`Deploy hao` của lần merge mã app kế tiếp. Nếu bật `STAGING_CONF` lúc này, mọi release kèm migration phải dùng `bo-qua-ban-thu`,
+và cờ sửa gấp thành cờ thường. Hai cách đang bàn: (1) áp `v7_migrate.py apply` lên `webdebit_v7_staging` trước khi release bản
+thử; (2) làm mới DB bản thử (`systemctl start v7-staging-refresh`) ngay sau khi áp lên máy thật và có bản sao lưu mới. Cổng
+`STAGING_CONF` chỉ bật sau khi chốt.
 
 ### Sửa gấp khi bản thử hỏng
 

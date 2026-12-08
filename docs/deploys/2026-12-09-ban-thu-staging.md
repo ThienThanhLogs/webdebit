@@ -53,10 +53,12 @@ thật không có `STAGING_CONF` nên lượt deploy máy thật chạy như cũ
 
 ## Cổng `STAGING_CONF` chưa bật
 
-Phiên điều phối dặn không tự bật cổng bản thử nếu việc đó đổi luồng tự deploy đã chốt 28/10. Thứ tự bước trong workflow
-(bản thử rồi máy thật, cùng một lượt tự động, không ai duyệt) lên khi merge #926. Dòng `STAGING_CONF` trong
-`/etc/webdebit-deploy.conf` thì chặn cả release tay theo runbook ([`DEPLOY-CLAUDE-01`](../decisions/deploy-claude-01.md))
-khi bản thử chưa chạy SHA đó, nên để người dùng chọn. Bật: thêm dòng đó (root), không cần restart gì; gỡ: xóa dòng.
+Thứ tự bước trong workflow (bản thử rồi máy thật, cùng một lượt tự động, không ai duyệt, có `bo_qua_ban_thu` khi khẩn) lên khi
+merge #926. Phiên điều phối xác nhận phần này vẫn là merge xong tự deploy, không đổi quyết định 28/10. Dòng `STAGING_CONF`
+trong `/etc/webdebit-deploy.conf` thì **chưa bật, theo phiên điều phối** (9/12, 05:3x): nó chặn cả release tay theo runbook
+([`DEPLOY-CLAUDE-01`](../decisions/deploy-claude-01.md)) khi bản thử chưa chạy SHA đó. Lúc này DB bản thử chưa nhận
+migration (xem CÒN MỞ), nên mọi release kèm migration sẽ phải dùng `bo-qua-ban-thu` và cờ khẩn thành cờ thường. Bật sau khi
+chốt cách áp migration lên bản thử: thêm dòng đó (root), không cần restart gì; gỡ: xóa dòng.
 
 ## Rollback
 
@@ -75,7 +77,11 @@ Trước đó bỏ hai bước bản thử khỏi `deploy-hao.yml`, không thì 
 
 ## CÒN MỞ
 
-- Cổng `STAGING_CONF`: chờ người dùng chọn (trên).
+- Cách đưa migration lên bản thử chưa chốt. DB bản thử chỉ làm mới mỗi đêm 04:30, nên từ lúc migration áp lên máy thật
+  (đợt tay theo runbook) tới đêm đó, DB bản thử thiếu migration. Bản nào cần hàm, view hay cột mới sẽ hỏng ở bước bản thử,
+  kể cả lượt `Deploy hao` của lần merge mã app kế tiếp. Hai cách đang bàn: (1) `v7_migrate.py apply` lên
+  `webdebit_v7_staging` trước khi release bản thử; (2) làm mới DB bản thử ngay sau khi áp lên máy thật và có bản sao lưu mới.
+- Cổng `STAGING_CONF`: chưa bật theo phiên điều phối; bật sau khi chốt điểm trên.
 - [`DEPLOY-DOT-01`](../decisions/deploy-dot-01.md) (đưa lên máy thật theo đợt): ĐỀ XUẤT, chờ người dùng.
 - Lượt `Deploy hao` đầu tiên đi qua bản thử là lượt merge có đổi mã app kế tiếp; #926 không đổi file trong `web/`, `preview/`,
   `tools/` nên lượt của nó bỏ qua.
