@@ -64,10 +64,16 @@ def read(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def part(item: dict, key: str) -> dict:
+    """Mục con kiểu dict của một dict JSON; thiếu hay sai kiểu thì dict rỗng."""
+    value = item.get(key)
+    return value if isinstance(value, dict) else {}
+
+
 def check_archiver(data: Any, now: float) -> list[str]:
-    if not isinstance(data, dict) or stamp(data.get("at")) is None:
+    at = stamp(data.get("at")) if isinstance(data, dict) else None
+    if at is None:
         return ["Không đọc được trạng thái lưu WAL (archiver.json)."]
-    at = stamp(data["at"])
     if now - at.timestamp() > STALE_SECONDS:
         return [f"Trạng thái lưu WAL không được đọc lại từ {when(at)}: xem timer webdebit-wal-status."]
     if data.get("archive_mode") != "on":
@@ -106,15 +112,16 @@ def check_info(data: Any, now: float) -> list[str]:
         return ["Không đọc được trạng thái kho bản nền (info.json)."]
     found = []
     for stanza in stanzas:
-        name = stanza.get("name") if isinstance(stanza.get("name"), str) else "?"
+        raw_name = stanza.get("name")
+        name = raw_name if isinstance(raw_name, str) else "?"
         repos = [item for item in stanza.get("repo") or [] if isinstance(item, dict)]
-        status = stanza.get("status") if isinstance(stanza.get("status"), dict) else {}
+        status = part(stanza, "status")
         if not repos:
             found.append(f"Kho bản nền {name} báo: {brief(status.get('message'))}. Chạy `pgbackrest --stanza={name} check` trên hao.")
             continue
         backups = [item for item in stanza.get("backup") or [] if isinstance(item, dict)]
         for repo in repos:
-            key, state = repo.get("key"), repo.get("status") if isinstance(repo.get("status"), dict) else {}
+            key, state = repo.get("key"), part(repo, "status")
             if state.get("code") != 0:
                 found.append(f"Kho bản nền {name}, {repo_name(key)} báo: {brief(state.get('message'))}. "
                              f"Chạy `pgbackrest --stanza={name} --repo={key} check` trên hao.")
