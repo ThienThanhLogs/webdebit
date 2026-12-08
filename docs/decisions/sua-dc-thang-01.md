@@ -19,3 +19,5 @@ Người dùng cho **sửa dòng điều chỉnh cả tháng** tại dòng trên
 ## Hiệu lực và giới hạn
 
 ĐÃ CHỐT. Code: hàm `edit_month_adjustment`, migration `2026-12-08-v7-sua-dieu-chinh-thang.sql` (+ rollback; chỉ thêm hàm, không đổi bảng, view, ràng buộc, dữ liệu), API `POST /api/v7/months/adjust/edit`, mục Sửa trong ⋯ của Sổ khách. Không có hộp tính thử số nợ trước → sau như lúc xóa: sổ đọc lại ngay sau khi ghi.
+
+**ĐÃ TRIỂN KHAI trên `hao` 8/12/2026** (release `f8cf9dbd`, nhật ký [`deploys/2026-12-08-sua-dc-thang.md`](../deploys/2026-12-08-sua-dc-thang.md)): migration áp không dừng API, dấu vân tiền trùng trước/sau, checker OK, bấm thử mở/Esc trên sổ thật không ghi. CÒN MỞ: người dùng chưa tự sửa một dòng thật.
