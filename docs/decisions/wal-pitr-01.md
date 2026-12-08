@@ -63,6 +63,18 @@ thêm vài trăm byte mỗi đoạn; `hao` sinh khoảng 100 MB WAL mỗi ngày 
 cộng bản nền (cụm thử 22,8 MB còn 2,7 MB mỗi kho); đoạn đóng do `archive_timeout` lúc rảnh chỉ khoảng 1 KB. Từ kho S3 mã hóa vào
 máy mới: phục hồi về một thời điểm 17 giây, tới cuối 14 giây với cụm thử.
 
+## Bổ sung 9/12/2026: cài kho trên máy trước
+
+Người dùng chưa trả lời chuyện cloud. Phiên điều phối (người dùng dặn trước khi ngủ "có gì cứ duyệt và làm cho xong") duyệt phần
+tại máy, **không** duyệt đưa gì lên R2: cài pgBackRest với **một kho** `/srv/pgbackrest` (L2 bỏ `repo1-*`, kho trên máy thành
+`repo1`), bật lưu WAL, bản nền và timer như trên. Chống xóa nhầm, sửa sai dữ liệu, DB hỏng mà ổ còn; **không** chống hỏng ổ
+hay mất máy: đường ngoài máy vẫn là `pg_dump` + PC kéo. Kho R2 thêm sau khi người dùng đồng ý và tự tạo bucket, khóa, mật khẩu
+(runbook L2), không cần khởi động lại PostgreSQL.
+
+Cùng lần khởi động lại: `max_connections` 20 → 30 (đề xuất của phiên (f) cho bản thử; `hao` có 7,2 GB RAM, `shared_buffers` 128 MB,
+mỗi kết nối thêm vài MB). Chỉ khởi động lại trong khung 22:30–06:30 giờ VN; từ #922 API không chết theo PostgreSQL, vẫn kiểm API
+sau khi khởi động lại.
+
 ## Hiệu lực và giới hạn
 
 ĐỀ XUẤT, CHƯA CÀI. Ba điểm dừng trước khi cài, không tự làm: (1) người dùng đồng ý đưa bản đã mã hóa lên R2; (2) người dùng tự tạo

@@ -1307,7 +1307,12 @@ khóa API chỉ đọc/ghi bucket đó, tự điền khóa và mật khẩu mã 
 động lại PostgreSQL: xin lượt ở phiên điều phối, ngoài giờ nhập. Nhật ký trong `deploys/`. Trước L3 chạy bản ngày tay
 (`sudo systemctl start v7-backup-daily.service`, xem `journalctl -u v7-backup-daily -n 1 -o cat`) và chép `/etc/postgresql/18/main`
 vào `<evidence_dir>`. Người dùng chưa đồng ý cloud thì cài một kho trên máy: ở L2 bỏ mọi dòng `repo1-*` và đổi `repo2-` thành
-`repo1-` (chống xóa nhầm, không chống hỏng ổ).
+`repo1-` (chống xóa nhầm, không chống hỏng ổ); ở L4 chỉ một lệnh backup (`--repo=1`), `ExecStart` của timer bỏ vòng `for`.
+
+Đợt cài 9/12/2026 (phiên điều phối duyệt thay người dùng, xem bổ sung của [`WAL-PITR-01`](decisions/wal-pitr-01.md)): chỉ kho trên
+máy như trên; cùng lần khởi động lại ở L3 nâng `max_connections` 20 → 30 bằng `conf.d/webdebit-ket-noi.conf`. Thêm kho R2 sau này
+(người dùng đồng ý và tự điền khóa) không cần khởi động lại PostgreSQL: thêm `repo2-*` theo L2, `stanza-create`, bản full vào kho
+mới, timer lặp `for repo in 1 2`.
 
 ### L1. Gói và thư mục
 
@@ -1400,7 +1405,7 @@ IOSchedulingClass=idle
 ExecStart=/bin/sh -c 'rc=0; for repo in 1 2; do /usr/bin/pgbackrest --stanza=main --repo=$repo --type=full backup || rc=1; done; exit $rc'
 ```
 
-`/etc/systemd/system/webdebit-pgbackrest-full.timer` (`-diff.timer`: `OnCalendar=Mon..Sat *-*-* 04:00:00`; 04:00 sau sao lưu
+`/etc/systemd/system/webdebit-pgbackrest-full.timer` (`-diff.timer`: `OnCalendar=Mon..Sat *-*-* 04:00:00 Asia/Ho_Chi_Minh`; `hao` chạy giờ UTC nên phải ghi múi; 04:00 sau sao lưu
 Vaultwarden 03:30 cùng ổ, trước lượt PC kéo 04:30):
 
 ```ini
@@ -1408,7 +1413,7 @@ Vaultwarden 03:30 cùng ổ, trước lượt PC kéo 04:30):
 Description=pgBackRest bản nền full Chủ nhật 04:00 (WAL-PITR-01)
 
 [Timer]
-OnCalendar=Sun *-*-* 04:00:00
+OnCalendar=Sun *-*-* 04:00:00 Asia/Ho_Chi_Minh
 Persistent=true
 
 [Install]
