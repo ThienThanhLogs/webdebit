@@ -12,6 +12,8 @@
   gọi theo thứ tự, để trang hiện dần từng bước như khung chat của Claude Code (6/12/2026). Kết quả xong có `buoc` khi bot có gọi.
   Thêm `&nghi=M` (số đoạn nghĩ trang đã thấy, HOI-MAN-01 mục 6): có đoạn mới hơn thì cũng trả ngay, kèm `"nghi": [{"sau", "chu"}]`
   (`sau` là số bước đã có lúc đoạn về, để trang đặt đúng chỗ). Bộ não đã che số trong `chu`; API chỉ cắt theo trần.
+  Kết quả có thêm `viec` khi bot soạn phiếu thu nháp (HOI-LAM-01 mục 1): 1-4 phiếu, API kiểm lại khuôn (`clean_viec`), phiếu sai
+  khuôn thì bỏ; phiếu chỉ để trang điền sẵn khung Ghi phiếu thu của Sổ khách, API không ghi gì.
   Kết quả của quản lý có thêm `chi_phi` `{"cau", "hom_nay", "tran"}` (nano-USD) và `model` khi bộ não gửi; người dùng không thấy.
 - `POST /api/v7/hoi/bao-sai` `{"ma": "…"}` → `{"da_bao": true}`: nút "Báo sai" dưới một câu đã trả lời (chốt 4/12/2026). Chỉ login đã
   hỏi, trong một ngày sau khi nhận câu trả lời; bộ não ghi nhật ký để xem lại. Bấm lần nữa không gửi lại.
@@ -38,6 +40,7 @@ from urllib.parse import parse_qs
 
 from v7_api_validate import ApiError
 from v7_hoi_man import LINK, clean_man
+from v7_hoi_viec import clean_viec
 
 PATH = "/api/v7/hoi"
 ANSWER_PATH = "/api/v7/hoi/tra-loi"
@@ -200,9 +203,11 @@ def clean_answer(reply: dict, ma: str) -> dict:
         raise ValueError("answer shape")
     safe_link = link if isinstance(link, str) and len(link) <= 500 and LINK.fullmatch(link) else None
     out = {"ket_qua": reply["outcome"], "tra_loi": reply["text"], "ghi_chu": notes, "mo": safe_link}
-    screen = clean_man(reply.get("man")) if reply["outcome"] == "answered" else None
+    answered = reply["outcome"] == "answered"
+    screen = clean_man(reply.get("man")) if answered else None
+    drafts = clean_viec(reply.get("viec")) if answered else None   # phiếu thu nháp (HOI-LAM-01 mục 1)
     cost = clean_cost(reply.get("chi_phi"))
-    return {**out, **({"man": screen} if screen else {}), **({"chi_phi": cost} if cost else {})}
+    return {**out, **({"man": screen} if screen else {}), **({"viec": drafts} if drafts else {}), **({"chi_phi": cost} if cost else {})}
 
 
 @dataclass

@@ -1,7 +1,7 @@
 // Dữ liệu giả cho bản bấm thử trang Hỏi đáp (HOI-MAN-01). Nạp sau ban-thu-shim.js, trước script của trang.
 // Tên khách (KHACH AN, KHACH BAY, KHACH CAU) và mọi số đều bịa. Câu trả lời chọn theo chữ trong câu hỏi:
 //   "so sánh" → màn so sánh hai khách cạnh nhau; "nhiều nhất" → bảng; "quá hạn", "rủi ro", "trễ" → màn tổng hợp;
-//   "tháng" → cột theo tháng; câu khác → chữ không có màn. Ghim màn (HOI-MAN-01 mục 5): sẵn ba màn đã ghim; ghim, bỏ ghim giữ trong
+//   "tháng" → cột theo tháng; "ghi phiếu", "phiếu thu" → phiếu thu nháp (HOI-LAM-01 mục 1); câu khác → chữ không có màn. Ghim màn (HOI-MAN-01 mục 5): sẵn ba màn đã ghim; ghim, bỏ ghim giữ trong
 //   trang; mở màn đã ghim trả lại màn cùng loại với "số vừa tra lại". Ba câu có màn kèm bước tra và phần nghĩ (HOI-MAN-01 mục 6,
 //   số trong phần nghĩ đã che như bộ não che). Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): sẵn bốn cuộc đã lưu ở Hôm nay, Hôm qua, 7 ngày
 //   qua, 30 ngày qua; câu hỏi mới lưu vào cuộc theo mã trang gửi; mở, xóa cuộc giữ trong trang. Mỗi câu tra chừng 3 giây, các bước
@@ -23,6 +23,12 @@ const TABLE = { loai: 'bang', tieu_de: 'Khách nợ nhiều nhất', nguon: NGUO
   dong: [['KHACH AN', 186400000, 42000000], ['KHACH BAY', 98500000, null], ['KHACH CAU', 61250000, 12000000]], con: 0 };
 
 const ANSWERS = [
+  // HOI-LAM-01 mục 1: bot soạn phiếu thu nháp, trang hiện thẻ "Chưa ghi" và nút Mở sổ để ghi (Sổ khách điền sẵn khung).
+  [/ghi phiếu|phiếu thu/i, { tra_loi: 'Mình đã soạn phiếu thu nháp **5.000.000 đ** cho KHACH AN, **chưa ghi vào sổ**. '
+    + 'Bấm Mở sổ để ghi: Sổ khách mở khung Ghi phiếu thu đã điền sẵn, bạn kiểm ngày, số tiền rồi tự bấm Xem lại, Ghi.',
+    buoc: ['tim_khach', 'phieu_thu_nhap'],
+    nghi: [{ sau: 0, chu: 'Người hỏi muốn ghi phiếu thu: tìm sổ KHACH AN, rồi soạn phiếu nháp với số tiền đã gõ trong câu.' }],
+    viec: [{ loai: 'phieu_thu', khach_id: 7, ten: 'KHACH AN', so_tien_vnd: '5000000', ngay: null, tham_chieu: '' }] }],
   [/xem tiếp/i, { tra_loi: 'Danh sách khách thử. Bấm Xem tiếp để xem các dòng tiếp theo ngay trong màn.',
     man: { loai: 'cot', tieu_de: 'Khách thử theo kỳ', nguon: NGUON, mo: null,
       cot: [{ nhan: 'Khách', kieu: 'chu' }, { nhan: 'Còn nợ', kieu: 'tien' }],

@@ -28,7 +28,7 @@ from typing import Any
 
 import v7_office_mcp
 
-from . import man, model, tools
+from . import man, model, phieu_nhap, tools
 
 SERVER = {"name": "webdebit-so-web", "version": "1"}
 TICKET = re.compile(r"^[0-9a-f]{16}$")
@@ -51,6 +51,8 @@ class Session:
     man: dict | None = None        # màn của `dung_man` (HOI-MAN-01 mục 4): màn sau thay màn trước
     man_args: dict | None = None   # tham số đã dựng `man`: câu sau sửa màn từ đây (man_truoc)
     recipe: list[tuple[str, dict]] = field(default_factory=list)   # (công cụ, tham số) của từng kết quả: ghim màn
+    question: str = ""             # câu đang trả lời: `phieu_thu_nhap` chỉ nhận số tiền người hỏi đã gõ trong câu
+    viec: list[dict] = field(default_factory=list)   # phiếu thu nháp (HOI-LAM-01 mục 1)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -79,7 +81,7 @@ class Sessions:
             while len(self._open) >= MAX_OPEN:
                 del self._open[min(self._open, key=lambda key: self._open[key].expires)]
             self._open[ticket] = Session(ctx, model.BookGate(question), now + TTL, results=list(seed), tools=list(called),
-                                         calls=len(called), recipe=list(recipe))
+                                         calls=len(called), recipe=list(recipe), question=question)
         return ticket
 
     def get(self, ticket: object) -> Session | None:
@@ -111,7 +113,11 @@ class Sessions:
                 if built is not None:
                     session.man, session.man_args = built, args
                 return reply
-            result, error = model.run_tool(session.ctx, name, args, session.results, session.calls, session.gate)
+            if name == phieu_nhap.NAME:
+                result, error = model.run_draft(args, session.results, session.calls, session.question,
+                                                tools._vn_today(session.ctx), session.viec)
+            else:
+                result, error = model.run_tool(session.ctx, name, args, session.results, session.calls, session.gate)
             if error:
                 return result
             session.results.append(result)
@@ -120,9 +126,9 @@ class Sessions:
             return {"ma": f"t{len(session.results)}", **result}
 
     def table(self) -> v7_office_mcp.Table:
-        """Mọi công cụ của bot, `tinh` và `dung_man` (Hermes web chỉ trả lời trên web). Công cụ quản lý vẫn liệt kê vì một Hermes
+        """Mọi công cụ của bot, `tinh`, `dung_man` và `phieu_thu_nhap` (Hermes web chỉ trả lời trên web). Công cụ quản lý vẫn liệt kê vì một Hermes
         phục vụ mọi người; người vai trò user gọi thì `tools.run` trả `khong_co_cong_cu_nay`."""
-        definitions = [tool.schema() for tool in tools.TOOLS] + [model.CALC_TOOL, man.TOOL]
+        definitions = [tool.schema() for tool in tools.TOOLS] + [model.CALC_TOOL, man.TOOL, phieu_nhap.TOOL]
 
         def make(name: str) -> Callable[[dict[str, Any]], Any]:
             return lambda args: self.call(name, args)

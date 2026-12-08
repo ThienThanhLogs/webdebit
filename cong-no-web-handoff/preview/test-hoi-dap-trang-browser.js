@@ -1134,3 +1134,43 @@ test('Trang Hỏi đáp: đang tra thì không gửi ảnh, báo chờ; câu l�
   await page.waitForFunction(() => !document.querySelector('.hdt-cho'));
   assert.equal(await page.locator('.hdt-hoi-anh').count(), 1);
 }));
+
+test('Trang Hỏi đáp: phiếu thu nháp (HOI-LAM-01 mục 1) thành thẻ Chưa ghi dưới câu trả lời; phiếu sai khuôn bỏ; Mở sổ để ghi để nháp rồi mở Sổ khách', () => withPage({
+  answer: () => ({ ...ANSWER, tra_loi: 'Đã soạn hai phiếu thu nháp, chưa ghi. Bấm Mở sổ để ghi, kiểm lại rồi tự bấm Ghi.', viec: [
+    { loai: 'phieu_thu', khach_id: 7, ten: 'KHACH BAY', so_tien_vnd: '5000000', ngay: null, tham_chieu: '' },
+    { loai: 'phieu_thu', khach_id: 9, ten: 'KHACH TAM', so_tien_vnd: '12500000', ngay: '2026-11-20', tham_chieu: 'CK THU · FT0001 (ảnh Hỏi đáp)' },
+    { loai: 'phieu_thu', khach_id: 8, ten: 'KHACH SAI', so_tien_vnd: '0', ngay: null, tham_chieu: '' },
+    { loai: 'phieu_chi', khach_id: 10, ten: 'KHACH CHI', so_tien_vnd: '1000', ngay: null, tham_chieu: '' }] }),
+}, async (page) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'ghi phiếu thu cho KHACH BAY và KHACH TAM');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdt-dap .hdp');
+  const cards = page.locator('.hdt-dap .hdp');
+  assert.equal(await cards.count(), 2);
+  const rows = card => cards.nth(card).locator('dd').allInnerTexts();
+  assert.deepEqual(await rows(0), ['KHACH BAY', '5.000.000 đ', 'Chưa có, gõ ở Sổ khách']);
+  assert.deepEqual(await rows(1), ['KHACH TAM', '12.500.000 đ', '20/11/2026', 'CK THU · FT0001 (ảnh Hỏi đáp)']);
+  assert.equal(await cards.first().locator('.hdp-chua').innerText(), 'Chưa ghi');
+  assert.match(await cards.first().innerText(), /Bot chưa ghi gì/);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  await page.route('**/so-khach-v7-live.html*', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>so</title><p>sổ</p>' }));
+  await cards.nth(1).getByRole('button', { name: 'Mở sổ để ghi' }).click();
+  await page.waitForURL(url => url.pathname === '/so-khach-v7-live.html');
+  const target = new URL(page.url());
+  assert.deepEqual([target.searchParams.get('customer'), target.searchParams.get('ghi-phieu')], ['9', '1']);
+  const draft = await page.evaluate(() => JSON.parse(sessionStorage.getItem('webdebit:phieu-nhap')));
+  assert.deepEqual({ ...draft, at: typeof draft.at },
+    { customerId: 9, date: '2026-11-20', amount: '12500000', reference: 'CK THU · FT0001 (ảnh Hỏi đáp)', at: 'number', nguon: 'hoi-dap' });
+}));
+
+test('Trang Hỏi đáp: câu lỗi hay chưa chắc thì không có thẻ phiếu nháp', () => withPage({
+  answer: () => ({ xong: true, ket_qua: 'not_sure', tra_loi: 'Chưa chắc.', ghi_chu: [], mo: null,
+    viec: [{ loai: 'phieu_thu', khach_id: 7, ten: 'KHACH BAY', so_tien_vnd: '5000000', ngay: null, tham_chieu: '' }] }),
+}, async (page) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'ghi phiếu thu 5 triệu cho KHACH BAY');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdt-dap');
+  assert.equal(await page.locator('.hdp').count(), 0);
+}));

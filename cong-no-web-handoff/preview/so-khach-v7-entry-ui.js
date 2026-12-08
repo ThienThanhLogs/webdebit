@@ -542,7 +542,8 @@
   const entryButton = on => `<button type="button" class="entry-open" ${on ? '' : 'disabled'}>+ Ghi phiếu thu</button>`;
   // PHIEU-WEB-01 mục 4: trang Thu chi mở sổ với ?ghi-phieu=1 và để phiếu nháp (ngày, số tiền, tham chiếu đọc từ tin/ảnh) trong
   // sessionStorage. Lần vẽ đầu: đúng sổ, nháp còn mới (dưới 15 phút) thì mở khung và điền sẵn; người xem lại rồi tự bấm ghi.
-  // Nháp dùng một lần; ngày sau hôm nay thì không điền ngày.
+  // Nháp dùng một lần; ngày sau hôm nay thì không điền ngày. Trang Hỏi đáp dùng cùng đường cho phiếu bot soạn (HOI-LAM-01 mục 1,
+  // `nguon: 'hoi-dap'`): chỉ khác dòng ghi chú trong khung.
   let fromThuChi = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ghi-phieu') === '1';
   function takeDraft() {
     let draft;
@@ -563,7 +564,9 @@
     $('.receipt-reference').value = String(draft.reference ?? '').slice(0, 500);
     paintAmountHint();
     const note = $('.entry-from');
-    note.textContent = 'Điền sẵn từ Thu chi (tin, ảnh Zalo). Kiểm ngày và số tiền với chứng từ rồi bấm Xem lại.';
+    note.textContent = draft.nguon === 'hoi-dap'
+      ? 'Điền sẵn từ Hỏi đáp (bot soạn, chưa ghi). Kiểm đúng sổ, ngày và số tiền với chứng từ rồi bấm Xem lại.'
+      : 'Điền sẵn từ Thu chi (tin, ảnh Zalo). Kiểm ngày và số tiền với chứng từ rồi bấm Xem lại.';
     note.hidden = false;
     $('.receipt-amount').focus();
   }

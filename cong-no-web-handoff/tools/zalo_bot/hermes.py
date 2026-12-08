@@ -205,6 +205,7 @@ class HermesAnswerer:
         try:
             result = self._run(ticket, question, history, started, out, asker.role, previous, ready, think)
             result.man = result.man if screens else None   # màn chỉ đi kèm kênh có ngăn vẽ (trang Hỏi đáp)
+            result.viec = result.viec if screens else []   # phiếu nháp cũng vậy (HOI-LAM-01 mục 1)
             return result
         except HermesDown:
             if self.fallback is None or out.steps > 1:
@@ -267,6 +268,7 @@ class HermesAnswerer:
                 out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text
                 out.footer, out.problems = tail, problems
                 out.man, out.screen_args = (held.man, held.man_args) if held is not None else (None, None)
+                out.viec = list(held.viec) if held is not None else []
                 return out
             out.problems = problems
             if retried or not session_id:

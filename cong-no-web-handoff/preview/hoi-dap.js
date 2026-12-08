@@ -238,6 +238,15 @@ globalThis.HoiDap = (() => {
       view.title = 'Mở trang Hỏi đáp, màn hiện bên phải câu trả lời';
       actions.append(view);
     }
+    // Phiếu thu nháp bot soạn (HOI-LAM-01 mục 1): mỗi phiếu một nút mở Sổ khách với khung Ghi phiếu thu điền sẵn; bot không ghi gì.
+    for (const draft of item.error ? [] : item.viec ?? []) {
+      const open = el('button', 'hoi-dap-phieu', `Ghi phiếu: ${draft.ten}`);
+      open.type = 'button';
+      const amount = globalThis.CongNoFormat?.full(draft.so_tien_vnd) ?? draft.so_tien_vnd;
+      open.title = `Mở sổ ${draft.ten} với khung Ghi phiếu thu điền sẵn ${amount}. Kiểm lại rồi tự bấm Ghi.`;
+      open.addEventListener('click', () => phien.moPhieu(draft));
+      actions.append(open);
+    }
     let flagError = null;
     if (item.ma && !item.error) {
       flagError = el('p', 'hoi-dap-bao-loi');

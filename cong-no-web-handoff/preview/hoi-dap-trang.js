@@ -20,6 +20,7 @@
   const nghi = globalThis.HoiDapNghi;     // xếp phần nghĩ xen giữa các bước (hoi-dap-nghi.js)
   const choGuiLib = globalThis.HoiDapChoGui;   // câu gõ lúc đang tra, tra xong mới gửi (hoi-dap-cho-gui.js); thiếu thì phải chờ
   const quanLy = globalThis.HoiDapQuanLy;   // quản lý: chọn mức model, dòng chi phí (hoi-dap-quan-ly.js, HOI-MAN-01 mục 8)
+  const phieu = globalThis.HoiDapPhieu;     // thẻ phiếu thu nháp (hoi-dap-phieu.js, HOI-LAM-01 mục 1)
   const anh = globalThis.HoiDapAnh;         // gửi kèm ảnh: kẹp giấy, dán, kéo thả (hoi-dap-anh.js, HOI-MAN-01 mục 9)
   const IMAGE_QUESTION = 'Xem ảnh này giúp mình.';   // chỉ gửi ảnh, không gõ chữ
   const $ = id => document.getElementById(id);
@@ -280,6 +281,8 @@
     if (Number.isFinite(item.tra) && !item.error) box.append(...doneLine(item, index));
     box.append(textNode(item.text));
     if (screens?.ok(item.man)) box.append(screenCard(item, index));
+    // Phiếu thu nháp bot soạn (HOI-LAM-01 mục 1): mỗi phiếu một thẻ có nút mở Sổ khách điền sẵn; bot không ghi gì.
+    if (!item.error && phieu) for (const draft of item.viec ?? []) box.append(phieu.the(draft));
     if (item.notes?.length) {
       const notes = el('ul', 'hdt-ghi');
       for (const note of item.notes) notes.append(el('li', '', note));

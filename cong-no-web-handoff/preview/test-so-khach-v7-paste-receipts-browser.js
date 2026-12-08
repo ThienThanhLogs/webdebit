@@ -203,6 +203,24 @@ test('Phiếu từ Thu chi: mở khung của đúng sổ, điền sẵn ngày, s
   }, [clock]);
 }));
 
+test('Phiếu nháp từ Hỏi đáp (HOI-LAM-01 mục 1): ngày trống để ô ngày trống, điền số tiền và tham chiếu, ghi chú nói bot soạn, chưa ghi', async () => withPage(async ({ page, world }) => {
+  await drawer(page).waitFor({ state: 'visible' });
+  assert.equal(await drawer(page).locator('.receipt-date').inputValue(), '');
+  assert.equal(await drawer(page).locator('.receipt-amount').inputValue(), '12.500.000');
+  assert.equal(await drawer(page).locator('.receipt-reference').inputValue(), 'CK THU · FT0001 (ảnh Hỏi đáp)');
+  assert.match(await drawer(page).locator('.entry-from').innerText(), /Điền sẵn từ Hỏi đáp \(bot soạn, chưa ghi\)/);
+  await settled(page);
+  assert.equal(receiptPosts(world).length, 0, 'chỉ điền sẵn, người tự bấm ghi');
+}, world => {
+  world.query = '&ghi-phieu=1';
+  world.beforeOpen = page => page.addInitScript(() => {
+    if (sessionStorage.getItem('test-seeded')) return;
+    sessionStorage.setItem('test-seeded', '1');
+    sessionStorage.setItem('webdebit:phieu-nhap', JSON.stringify({ customerId: 1, date: '', amount: '12500000', reference: 'CK THU · FT0001 (ảnh Hỏi đáp)',
+      at: Date.now(), nguon: 'hoi-dap' }));
+  });
+}));
+
 test('Phiếu từ Thu chi của sổ khác hay nháp cũ: không mở khung, không điền', async () => withPage(async ({ page }) => {
   await page.waitForTimeout(300);
   assert.equal(await drawer(page).isHidden(), true);

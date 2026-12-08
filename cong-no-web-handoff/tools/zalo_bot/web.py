@@ -9,12 +9,13 @@ Mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
     bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"<tên công cụ>"}   (0..n dòng, chỉ khi có "buoc": true)
     bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"nghi","chu":"…"}   (phần nghĩ, xen giữa các bước)
     bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]
+                   [,"viec":[phiếu nháp, …]]
                    [,"chi_phi":{"cau":n,"hom_nay":n,"tran":n,"model":"…"}]}   (tiền nano-USD; API chỉ đưa quản lý, HOI-MAN-01 mục 8)
     API → bộ não  {"v":1,"type":"web_flag","ref":"<16 hex>","login":"…"}
     bộ não → API  {"v":1,"type":"web_flagged","ref":"…","ok":true|false[,"loi":"khong_co"]}
 
 `man` (HOI-MAN-01 mục 4) chỉ có khi câu `answered` kèm một màn của công cụ `dung_man` (khuôn ở `man.py`); kênh web luôn có công cụ
-này, kênh Zalo không.
+này, kênh Zalo không. `viec` (HOI-LAM-01 mục 1) cũng vậy: 1-4 phiếu thu nháp của công cụ `phieu_thu_nhap` (khuôn ở `phieu_nhap.py`).
 
 `web_step` (6/12/2026): mỗi lần vòng model gọi một công cụ, bộ não gửi ngay tên công cụ đó để trang hiện dần các bước tra như khung
 chat của Claude Code; chỉ tên, không tham số hay kết quả. Tối đa `MAX_STEPS` dòng mỗi câu.
@@ -208,9 +209,10 @@ class StepWriter:
 
 
 def reply(ref: str, outcome: str, text: str, notes: list[str] | tuple = (), link: str | None = None, screen: dict | None = None,
-          cost: dict | None = None) -> bytes:
+          cost: dict | None = None, drafts: list[dict] | tuple = ()) -> bytes:
     payload = {"type": "web_answer", "ref": ref, "outcome": outcome, "text": text, "notes": list(notes), "link": link}
-    return _line({**payload, **({"man": screen} if screen else {}), **({"chi_phi": cost} if cost else {})})
+    return _line({**payload, **({"man": screen} if screen else {}), **({"viec": list(drafts)} if drafts else {}),
+                  **({"chi_phi": cost} if cost else {})})
 
 
 def tier_answerers(answerer) -> dict:
@@ -344,12 +346,13 @@ class WebChannel:
         base = {"kenh": "web", "login": user.login, "ref": event.ref}
         ctx = context_key(user.login, event.chat)   # ngữ cảnh, kết quả câu trước: theo cuộc (có mã) hay theo login (trang cũ)
 
-        async def done(outcome: str, text: str, notes=(), link=None, screen=None, steps=(), thinks=(), cost=None) -> bytes:
+        async def done(outcome: str, text: str, notes=(), link=None, screen=None, steps=(), thinks=(), cost=None, drafts=()) -> bytes:
             # Ghi lượt vào cuộc trước khi gửi về: trang đọc lại danh sách ngay khi nhận câu trả lời (cuoc.py).
             await cuoc.record(service, user.login, event.chat, cuoc.turn(
                 ref=event.ref, question=event.text, asked_ms=int(asked_at * 1000), outcome=outcome, text=text, notes=notes,
-                link=link, screen=screen, steps=steps, thinks=thinks, took_ms=int((service.clock() - asked_at) * 1000)))
-            return reply(event.ref, outcome, text, notes, link, screen, cost)
+                link=link, screen=screen, steps=steps, thinks=thinks, took_ms=int((service.clock() - asked_at) * 1000),
+                drafts=drafts))
+            return reply(event.ref, outcome, text, notes, link, screen, cost, drafts)
 
         if started - asked_at > core.STALE_SECONDS:
             # Câu chờ sau câu khác quá 10 phút: không trả lời số cũ, nhờ hỏi lại (như kênh Zalo, F9).
@@ -415,15 +418,17 @@ class WebChannel:
         service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
                            "problems": result.problems, "model": used, "cost_nano_usd": spent, **({"muc": event.tier} if event.tier else {}),
                            "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history),
-                           "man": (result.man or {}).get("loai"), "ket_qua_truoc": result.reused,
+                           "man": (result.man or {}).get("loai"), "phieu_nhap": len(result.viec), "ket_qua_truoc": result.reused,
                            "tra_truoc": result.prefetched, **({"cuoc": True} if event.chat else {}),
                            **({"anh": True} if event.image is not None else {})}, now)
         text, notes, link = split(result)
         if event.image is not None and result.outcome == "answered":
             notes = [*notes, doc_anh.NOTE]   # số tiền, ngày lấy từ ảnh là máy đọc: nhắc đối chiếu
         names = progress.names if progress is not None else result.tools[:MAX_STEPS]
-        return await done(result.outcome, text, notes, link, result.man if result.outcome == "answered" else None,
-                          names, progress.thoughts if progress is not None else (), cost_of(service, spent, used))
+        answered = result.outcome == "answered"
+        return await done(result.outcome, text, notes, link, result.man if answered else None,
+                          names, progress.thoughts if progress is not None else (), cost_of(service, spent, used),
+                          result.viec if answered else ())
 
 
 def context_key(login: str, chat: str | None) -> str:
