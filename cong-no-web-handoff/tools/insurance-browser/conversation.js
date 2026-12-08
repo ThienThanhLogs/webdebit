@@ -35,12 +35,30 @@ globalThis.insuranceConversation = (() => {
     return null;
   }
 
+  const searchBox = () => document.querySelector('#contact-search-input,input[placeholder="Tìm kiếm"]');
+
+  // Where the page stands for this conversation, as counts only (group.js sends it in the extension's status):
+  // rows listed, rows selected, selected rows that are this conversation's, its bound row present, its name typed.
+  function state(name, elementId) {
+    const selected = [...document.querySelectorAll('.conv-item.selected')];
+    const search = searchBox();
+    return {
+      rows: document.querySelectorAll('.conv-item').length,
+      selected: selected.length,
+      mine: selected.filter(row => (elementId ? row.id === elementId : rowTitle(row) === norm(name))).length,
+      bound: !!(elementId && document.getElementById(elementId)),
+      typed: search instanceof HTMLInputElement && norm(search.value) === norm(name),
+    };
+  }
+
   // True when exactly one row is selected and it is this conversation's.
   function isOpen(name, elementId) {
-    const rows = document.querySelectorAll('.conv-item.selected');
-    if (rows.length !== 1) return false;
-    return elementId ? rows[0].id === elementId : rowTitle(rows[0]) === norm(name);
+    const now = state(name, elementId);
+    return now.selected === 1 && now.mine === 1;
   }
+
+  const RETYPE_MS = 10000;   // search results took ~1.3 s on hao
+  let typedAt = 0;
 
   // One step towards the conversation: click its row when it is there, otherwise type its name in the search box.
   function stepTowards(name, elementId) {
@@ -49,16 +67,24 @@ globalThis.insuranceConversation = (() => {
       if (!row.classList.contains('selected')) row.click();
       return;
     }
-    const search = document.querySelector('#contact-search-input,input[placeholder="Tìm kiếm"]');
+    const search = searchBox();
     if (!(search instanceof HTMLInputElement)) {
       searchButton()?.click();
       return;
     }
-    if (norm(search.value) === norm(name)) return;   // results for this name are on their way
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    if (norm(search.value) === norm(name)) {
+      if (Date.now() - typedAt < RETYPE_MS) return;   // results for this name are on their way
+      // Still no row: the name went in while Zalo Web was loading after a restart (hao, 8/12/2026) and the box
+      // does not search the same text twice. Empty it first, then type the name again.
+      setValue.call(search, '');
+      search.dispatchEvent(new Event('input', {bubbles: true}));
+    }
     search.click();
     search.focus();
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, name);
+    setValue.call(search, name);
     search.dispatchEvent(new Event('input', {bubbles: true}));
+    typedAt = Date.now();
   }
 
   async function openConversation(name, elementId, ms = 20000) {
@@ -69,5 +95,5 @@ globalThis.insuranceConversation = (() => {
     return isOpen(name, elementId);
   }
 
-  return {visible, norm, sleep, isOpen, stepTowards, openConversation};
+  return {visible, norm, sleep, state, isOpen, stepTowards, openConversation};
 })();

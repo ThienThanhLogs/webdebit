@@ -25,7 +25,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     if (msg.type === 'status') {
       return notify({type: 'status', heading: msg.value.heading, files: msg.value.pdfs, controls: msg.value.controls,
-        autoDownloads: await autoDownloads, booking: msg.value.booking});
+        autoDownloads: await autoDownloads, booking: msg.value.booking, open: msg.value.open});
     }
     // Texts of the booking group (booking-reader.js); the native host keeps only the container-booking pairs.
     if (msg.type === 'bookings') {

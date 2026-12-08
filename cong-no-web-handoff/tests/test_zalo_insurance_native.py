@@ -75,10 +75,17 @@ class HandleTests(unittest.TestCase):
         self.downloads = Path(tmp.name)
         self.inbox = self.downloads / "webdebit-insurance"
 
-    def status(self, booking):
+    def status(self, booking, open_state=None):
         self.assertTrue(native.handle({"type": "status", "heading": True, "files": 1, "controls": 1,
-                                       "autoDownloads": "allow", "booking": booking}, self.downloads))
+                                       "autoDownloads": "allow", "booking": booking, "open": open_state},
+                                      self.downloads))
         return json.loads((self.inbox / "status.json").read_text(encoding="utf-8"))
+
+    def test_status_keeps_only_the_counts_of_where_the_page_stands(self):
+        page = {"rows": 0, "selected": 0, "mine": True, "bound": False, "typed": 1, "name": "Nhóm giấy (thử)",
+                "id": "group-item-g1000000000000000001"}
+        self.assertEqual(self.status(None, page)["open"], {"rows": 0, "selected": 0, "bound": False})
+        self.assertIsNone(self.status(None)["open"])                               # worker 1.3.0 sends none
 
     def test_status_keeps_only_the_counts_of_the_last_visit(self):
         visit = {"at": "2026-12-08T03:00:00.000Z", "opened": True, "steps": 2, "messages": True, "texts": 1,

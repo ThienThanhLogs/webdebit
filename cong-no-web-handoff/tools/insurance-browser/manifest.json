@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WebDebit insurance inbox",
   "description": "Collect PDF attachments from the insurance group and booking lines from the booking group on Zalo Web.",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "permissions": [
     "downloads",
     "storage",
@@ -10,7 +10,7 @@
     "contentSettings"
   ],
   "background": {
-    "service_worker": "download-worker-1.3.0.js"
+    "service_worker": "download-worker-1.3.1.js"
   },
   "content_scripts": [
     {

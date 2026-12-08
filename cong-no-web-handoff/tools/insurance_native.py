@@ -62,14 +62,25 @@ def store_bookings(inbox, texts):
     return True
 
 
-def booking_status(value):
-    """Counts of the last visit to the booking group; anything else the page sends is dropped."""
+def known_keys(value, ints=(), bools=(), texts=()):
+    """Only these keys of a dict the page sent, each of its own type; anything else is dropped."""
     if not isinstance(value, dict):
         return None
-    status = {k: value[k] for k in ("steps", "messages", "texts", "sent") if type(value.get(k)) is int}
-    status.update({k: value[k] for k in ("opened", "gap") if type(value.get(k)) is bool})
-    status.update({k: value[k][:80] for k in ("at", "error") if isinstance(value.get(k), str)})
+    status = {k: value[k] for k in ints if type(value.get(k)) is int}
+    status.update({k: value[k] for k in bools if type(value.get(k)) is bool})
+    status.update({k: value[k][:80] for k in texts if isinstance(value.get(k), str)})
     return status
+
+
+def booking_status(value):
+    """Counts of the last visit to the booking group."""
+    return known_keys(value, ("steps", "messages", "texts", "sent"), ("opened", "gap"), ("at", "error"))
+
+
+def open_status(value):
+    """Where the page stands for the insurance group (conversation.js state()): rows listed, rows selected, selected
+    rows that are the group's, its bound row present, its name in the search box."""
+    return known_keys(value, ("rows", "selected", "mine"), ("bound", "typed"))
 
 
 def handle(msg, downloads=Path("/config/Downloads")):
@@ -80,6 +91,7 @@ def handle(msg, downloads=Path("/config/Downloads")):
         # Automatic-download setting Chromium reports for Zalo Web ("allow" once the extension has set it).
         status["autoDownloads"] = str(msg.get("autoDownloads", ""))[:200]
         status["booking"] = booking_status(msg.get("booking"))
+        status["open"] = open_status(msg.get("open"))
         tmp = inbox / ("status-" + str(os.getpid()) + ".tmp")
         tmp.write_text(json.dumps(status))
         tmp.replace(inbox / "status.json")

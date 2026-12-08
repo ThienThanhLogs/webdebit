@@ -7,7 +7,7 @@ const { launchShared, test } = require('./shared-browser.js');
 // Trang Zalo Web giả theo DOM đo trên hao 8/12/2026: dòng hội thoại .conv-item (đang mở thì .selected), ô tìm
 // #contact-search-input trả kết quả sau một lúc, tin .chat-message trong hộp cuộn, kéo lên đỉnh thì nạp thêm 8 tin cũ.
 // Tên nhóm, tin, container (MAUU là mã chủ mẫu) và booking đều bịa. chrome.* là bản giả ghi lại tin gửi worker.
-// Đồng hồ trang dừng; test cho giờ chạy bằng page.clock.runFor.
+// Đồng hồ trang dừng; test cho giờ chạy bằng page.clock.runFor. Ô tìm như ô React: chữ không đổi thì không tìm lại.
 
 const EXTENSION = path.join(__dirname, '..', 'tools', 'insurance-browser');
 const manifest = JSON.parse(fs.readFileSync(path.join(EXTENSION, 'manifest.json'), 'utf8'));
@@ -44,9 +44,9 @@ const bookingMessages = () => [
 const insuranceMessages = () => [{ id: id(9001), text: 'Giấy hôm nay' }, { id: id(9002), pdf: 'giay-thu-1.pdf' }];
 
 // Chạy trong trang, trước content script. Đặt window.fake để test đọc và đổi.
-function fakeZalo({ groups, open, linger }) {
+function fakeZalo({ groups, open, linger, rows, loseFirstSearch }) {
   const fake = window.fake = { groups, open, linger, stale: '', searches: [], sent: [], store: {}, storeOk: true,
-    prepared: [], clicks: 0 };
+    prepared: [], clicks: 0, lastQuery: '', lost: !loseFirstSearch };
   const list = document.getElementById('list');
   const box = document.getElementById('box');
   const search = document.getElementById('contact-search-input');
@@ -65,7 +65,7 @@ function fakeZalo({ groups, open, linger }) {
   const listRows = names => { list.innerHTML = names.map(row).join(''); };
   fake.render = () => {
     const group = groups[fake.open];
-    box.innerHTML = fake.stale + group.messages.slice(-group.shown).map(message).join('');
+    box.innerHTML = group ? fake.stale + group.messages.slice(-group.shown).map(message).join('') : '';
   };
   // Zalo Web nạp thêm khoảng 8 tin cũ khi hộp tin cuộn tới đỉnh.
   const scrollTop = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
@@ -74,7 +74,7 @@ function fakeZalo({ groups, open, linger }) {
     set(value) {
       scrollTop.set.call(box, value);
       const group = groups[fake.open];
-      if (value === 0 && group.shown < group.messages.length) {
+      if (value === 0 && group && group.shown < group.messages.length) {
         group.shown = Math.min(group.messages.length, group.shown + 8);
         fake.render();
       }
@@ -85,7 +85,7 @@ function fakeZalo({ groups, open, linger }) {
     const name = item && Object.keys(groups).find(key => groups[key].element === item.id);
     if (!name || name === fake.open) return;
     // linger: tin cuối của nhóm vừa rời còn nằm trên màn một lúc (bộ đọc không được tính nó).
-    fake.stale = fake.linger ? message(groups[fake.open].messages.at(-1)) : '';
+    fake.stale = fake.linger && fake.open ? message(groups[fake.open].messages.at(-1)) : '';
     fake.open = name;
     groups[name].shown = 8;
     for (const node of list.querySelectorAll('.conv-item')) node.classList.toggle('selected', node === item);
@@ -94,8 +94,13 @@ function fakeZalo({ groups, open, linger }) {
   });
   search.addEventListener('input', () => {
     const query = search.value;
+    if (query === fake.lastQuery) return;
+    fake.lastQuery = query;
     fake.searches.push(query);
-    setTimeout(() => listRows(Object.keys(groups).filter(name => name.toLowerCase().includes(query.trim().toLowerCase()))), 300);
+    // loseFirstSearch: Zalo Web vừa khởi động lại, chưa nạp xong danh bạ: lần tìm đầu không ra dòng nào.
+    const found = fake.lost ? Object.keys(groups).filter(name => name.toLowerCase().includes(query.trim().toLowerCase())) : [];
+    fake.lost = true;
+    setTimeout(() => listRows(found), 300);
   });
   document.addEventListener('click', event => {
     if (event.target.closest?.('[title="Tải xuống"]')) fake.clicks++;
@@ -118,11 +123,11 @@ function fakeZalo({ groups, open, linger }) {
       async set(items) { Object.assign(fake.store, clone(items)); },
     } },
   } });
-  listRows([open]);   // như trên hao: danh sách trái đang ở chế độ tìm, chỉ có dòng nhóm bảo hiểm
+  listRows(rows ?? [open]);   // như trên hao: danh sách trái đang ở chế độ tìm, chỉ có dòng nhóm bảo hiểm
   fake.render();
 }
 
-function pageHtml({ config, linger }) {
+function pageHtml({ config, linger, restart }) {
   const groups = {
     [INSURANCE]: { element: INSURANCE_ID, messages: insuranceMessages(), shown: 8 },
     [BOOKING]: { element: BOOKING_ID, messages: bookingMessages(), shown: 8 },
@@ -141,19 +146,21 @@ function pageHtml({ config, linger }) {
   </style></head><body>
   <div id="left"><input id="contact-search-input" placeholder="Tìm kiếm"><div id="list"></div></div>
   <div id="messageView" class="message-view__scroll"><div class="transform-gpu" id="box"></div></div>
-  <script>(${fakeZalo})(${JSON.stringify({ groups, open: INSURANCE, linger })});</script>
+  <script>(${fakeZalo})(${JSON.stringify(restart
+    ? { groups, open: null, linger, rows: [BOOKING], loseFirstSearch: true }   // chưa mở nhóm nào, nhóm bảo hiểm không nằm trong danh sách
+    : { groups, open: INSURANCE, linger })});</script>
   ${scripts.map(code => `<script>${code}</script>`).join('\n')}
   </body></html>`;
 }
 
 // Mở trang giả với đồng hồ đã dừng từ trước khi content script đặt hẹn giờ.
-async function openZalo(browser, { config, linger = false }) {
+async function openZalo(browser, { config, linger = false, restart = false }) {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error));
   await page.clock.install({ time: START });
   await page.clock.pauseAt(START + MINUTE);
-  const body = pageHtml({ config, linger });
+  const body = pageHtml({ config, linger, restart });
   await page.route(url => url.hostname === 'chat.zalo.me', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body }));
   await page.goto('https://chat.zalo.me/');
   return { page, errors };
@@ -217,6 +224,24 @@ test('Ghé nhóm booking: đọc mọi tin chưa đọc, gửi đúng chữ tin 
     await visitCount(page, 3);
     assert.deepEqual(counts((await visits(page))[2]), { opened: true, steps: 5, messages: 23, texts: 4, sent: 4, gap: true, error: '' });
     assert.deepEqual(await page.evaluate(() => [window.fake.clicks, window.fake.open]), [1, INSURANCE], 'tải thêm file hoặc không về nhóm bảo hiểm');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Sau khởi động lại: tên gõ lúc Zalo Web chưa tải xong không ra dòng nào thì xóa ô, gõ lại và mở nhóm bảo hiểm', async () => {
+  const browser = await launchShared();
+  try {
+    const { page, errors } = await openZalo(browser, { config: BOUND, restart: true });
+    await waitFor(page, () => window.fake.clicks === 1, null, 60_000);
+    const state = await page.evaluate(() => ({ searches: window.fake.searches, open: window.fake.open,
+      reports: window.fake.sent.filter(m => m.type === 'status').map(m => [m.value.heading, m.value.open]) }));
+    assert.deepEqual(state.searches, [INSURANCE, '', INSURANCE]);
+    assert.equal(state.open, INSURANCE);
+    // status cho thấy lúc kẹt (ô giữ tên mà không có dòng nào), rồi lúc nhóm bảo hiểm đã mở
+    assert.deepEqual(state.reports[1], [false, { rows: 0, selected: 0, mine: 0, bound: false, typed: true }]);
+    assert.deepEqual(state.reports.at(-1), [true, { rows: 1, selected: 1, mine: 1, bound: true, typed: true }]);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

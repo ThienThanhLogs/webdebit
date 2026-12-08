@@ -1,7 +1,7 @@
 // Downloads the certificate PDFs of the insurance group, one per scan (download-worker-*.js checks each download),
 // and every 15 minutes lets booking-reader.js visit the booking group. Group names and element ids come from
 // group-config.js on hao; an empty insurance group name means not configured, so do nothing.
-const {visible, isOpen, stepTowards} = globalThis.insuranceConversation;
+const {visible, state, isOpen, stepTowards} = globalThis.insuranceConversation;
 const reader = globalThis.insuranceBookingReader;
 const insurance = {name: String(globalThis.insuranceGroupName || '').trim(), element: String(globalThis.insuranceGroupElement || '')};
 let lastStatus = '';
@@ -36,7 +36,8 @@ async function scan() {
         }
       }
     }
-    const status = {heading, pdfs: pdfs.length, controls: cards.length, booking: reader.status()};
+    const status = {heading, pdfs: pdfs.length, controls: cards.length, booking: reader.status(),
+      open: state(insurance.name, insurance.element)};
     const key = JSON.stringify(status);
     if (key !== lastStatus) {
       await chrome.runtime.sendMessage({type: 'status', value: status});
