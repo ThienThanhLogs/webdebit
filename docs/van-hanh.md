@@ -43,6 +43,10 @@ Email DOWN của **nhịp sống** thường là `hao` mất điện hoặc mấ
 bấm nguồn. Máy lên lại thì các dịch vụ và timer tự chạy, PostgreSQL tự phục hồi. Lần 28/11/2026: máy tắt lúc 04:48, email DOWN
 lúc 05:47, máy lên lại lúc 13:38; PostgreSQL phục hồi sạch, sao lưu và đối soát chạy tiếp ngay lượt kế.
 
+Bản vá đêm (03:05–03:20) có thể tắt-bật PostgreSQL. API không đi theo PostgreSQL (unit chỉ `After=`, không `Requires=`): trong
+lúc PostgreSQL tắt, sổ trả "Sổ tạm thời không truy cập được", PostgreSQL lên là hết, không cần bật lại API. Email "Web không
+trả lời" mà máy vẫn lên thì xem `systemctl is-active v7-ledger-api` trước ([sự cố 9/12/2026](deploys/2026-12-09-api-dung-khi-nang-cap-postgresql.md)).
+
 Không có email cho: khách cần xem, web đi trước Sheet, tab chưa tạo được sổ (đầu tab Việc cần làm); thông tin cty; Hermes ở PC
 (tab Máy chạy). Tab **Máy chạy** trên web hiện trạng thái từng job trực tiếp.
 
