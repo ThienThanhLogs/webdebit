@@ -6,7 +6,8 @@ Cái gì đang chạy ở đâu, ai biết khi nó dừng, cách dừng mọi m�
 [rebuild-hao.md](rebuild-hao.md). File append-only: thêm mục mới ở dưới, sửa mục cũ chỉ khi nó sai.
 Claude tự chạy nâng release/migration theo [`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md) (29/10/2026) và nạp dữ liệu/mốc,
 DB legacy, quyền ngoài runbook theo [`TU-LAM-01`](decisions/tu-lam-01.md) (22/11/2026): backup trước, nhật ký sau. Không bước nào
-tự chạy từ task tài liệu.
+tự chạy từ task tài liệu. Migration V7 áp bằng `v7_migrate.py` có ghi bảng
+([mục](#bảng-ghi-migration-và-lệnh-áp-v7_migratepy-migration-ghi)), không `psql -f` tay như các mục cũ.
 
 | Trạng thái | Phạm vi |
 | --- | --- |
@@ -337,7 +338,8 @@ Mẫu `<unit>.service` (không có biến môi trường mật khẩu):
 [Unit]
 Description=V7 ledger API
 After=<postgres_unit> tailscaled.service
-Requires=<postgres_unit>
+# Không Requires=/Wants= tới PostgreSQL: Requires= làm API tắt theo khi gói PostgreSQL nâng cấp (stop rồi start) mà không bật
+# lại; Wants= làm restart API bật lại PostgreSQL đang dừng bảo trì (docs/deploys/2026-12-09-api-dung-khi-nang-cap-postgresql.md).
 
 [Service]
 User=<os_user_app>
@@ -4030,3 +4032,64 @@ WantedBy=timers.target
 4. **Sau lượt 16/12:** journal in `written` bằng số sổ còn mở do công cụ, `error_books` rỗng (lượt 17, 18/12 khóa nốt nếu không). `unpriced_trips` là số việc còn lại, người nhập mở khóa từng sổ nếu cần. Sổ ở `opened_by_other` là sổ người mở lại sau công cụ: báo người dùng để xem có cần khóa không, công cụ không tự khóa. Sau lượt 18/12, `systemctl disable webdebit-giu-mo-thang.timer webdebit-khoa-lai-thang.timer`.
 
 Lùi lại: `systemctl disable --now` hai timer; khóa lại ngay thì chạy service khóa lại (`systemctl start webdebit-khoa-lai-thang.service`). Cờ đã ghi chỉ là cờ mở/khóa, không có tiền phải hoàn.
+
+## Bảng ghi migration và lệnh áp `v7_migrate.py` (MIGRATION-GHI)
+
+**ĐÃ CHẠY trên `hao` 9/12/2026** (đợt đầu: tạo bảng, ghi bù 89 file; [nhật ký](deploys/2026-12-09-bang-ghi-migration.md)).
+Cách làm ĐỀ XUẤT ở [`MIGRATION-GHI`](decisions/migration-ghi.md). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-08-v7-bang-ghi-migration.sql` thêm bảng `sokhach.schema_migration` (file, SHA-256,
+lúc áp, người áp, ghi chú; `before_table` cho file áp trước khi có bảng). Không đổi dữ liệu, hàm, view hay quyền; không role nào
+của web/loader chạm bảng; không tăng `schema_level`; chạy lại được. Bảng băm `v7_catalog_manifest.json` của release này có ràng
+buộc của bảng, nên checker đỏ tới khi áp migration: áp trước, release sau.
+
+Từ đợt này, migration V7 áp bằng `cong-no-web-handoff/tools/v7_migrate.py` thay cho `psql -f` ở các mục cũ. Lệnh kiểm SHA-256,
+từ chối file đã áp, file sửa sau khi áp và áp sai thứ tự; sao lưu bằng `v7_backup.py` rồi đọc lại; chạy với `ON_ERROR_STOP`,
+dòng ghi bảng chèn trước `COMMIT` cuối (cùng giao dịch); đối soát tổng còn nợ từng sổ trước/sau; chạy `v7_post_deploy_check.sql`
+với bảng băm của cùng bản (đi qua stdin, không cần chép ra `/tmp`). Đủ điều kiện 2–3 của
+[`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md). Mã thoát: 0 xong; 2 từ chối hoặc lỗi, DB không đổi; 3 DB đã đổi nhưng
+cần xem (checker đỏ, tổng khách lệch); `status` trả 1 khi có file chưa áp, đã sửa hay mất.
+
+### Áp một migration V7
+
+`<sha>` là commit merge, `<sha12>` 12 ký tự đầu, `<file>` tên file trong `migrations/`, `<đợt>` tên thư mục bằng chứng.
+
+1. Máy dev (Git Bash), đưa mã của đúng commit lên `hao`:
+
+   ```bash
+   git archive <sha> cong-no-web-handoff/tools | ssh hao 'sudo -n bash -c "install -d -m 755 /srv/v7/migrate-<sha12> && tar -x -C /srv/v7/migrate-<sha12>"'
+   ```
+
+2. Máy dev: `git show <sha>:cong-no-web-handoff/tools/migrations/<file> | sha256sum` cho `<sha256>`.
+3. Thư mục bằng chứng chủ `postgres`: `ssh hao 'sudo -n install -d -m 700 -o postgres -g postgres /srv/v7/backup-<đợt>'`.
+4. Trên `hao`, gọi tắt `M <lệnh>` cho
+
+   ```bash
+   cd /tmp && sudo -n runuser -u postgres -- env PGHOST=/var/run/postgresql python3 -I -B /srv/v7/migrate-<sha12>/cong-no-web-handoff/tools/v7_migrate.py <lệnh>
+   ```
+
+   - `M status --db webdebit_v7`: file mới là "chưa áp"; không có "ĐÃ SỬA", "KHÔNG CÒN FILE".
+   - `M apply <file> --db webdebit_v7 --by claude --sha256 <sha256> --dry-run`: in kế hoạch, không ghi.
+   - `M apply <file> --db webdebit_v7 --by claude --sha256 <sha256> --backup-dir /srv/v7/backup-<đợt>/truoc-<tên>`. Đạt: mã 0,
+     in `SAO LƯU đọc lại được`, `ĐÃ ÁP`, `TỔNG KHÁCH trước/sau: trùng` (migration không đổi tiền) và `CHECKER đạt` (checker đóng khi lỗi,
+     gồm so catalog với bảng băm). Mã 2: đọc lý do, không né (thêm `--sai-thu-tu` chỉ khi đã hiểu vì sao thứ tự khác). Mã 3: dừng, đọc
+     lý do; cần lùi thì theo bước 6; bản sao lưu ngay trước nằm trong `--backup-dir`.
+5. Nhiều file một đợt: áp lần lượt theo tên (lệnh từ chối vượt file chưa áp đứng trước). Xong thì release tay bằng
+   `scripts/deploy/release-paths.txt` của commit merge như các đợt trước.
+6. Lùi: `M rollback <file> --db webdebit_v7 --backup-dir /srv/v7/backup-<đợt>/truoc-lui-<tên>` chạy `<tên>.rollback.sql` và xóa
+   dòng trong cùng giao dịch, từ chối khi còn file áp sau nó; rồi lùi code và chạy checker của release cũ.
+7. Giữ `/srv/v7/backup-<đợt>`; xóa `/srv/v7/migrate-<sha12>` khi xong đợt.
+
+### Đợt đầu: tạo bảng và ghi bù
+
+1. Bước 1–3 ở trên với `<file>` là `2026-12-08-v7-bang-ghi-migration.sql`.
+2. `M apply 2026-12-08-v7-bang-ghi-migration.sql --db webdebit_v7 --by claude --sha256 <sha256> --backup-dir /srv/v7/backup-<đợt>/truoc-bang-ghi`:
+   bảng chưa có nên lệnh không xét thứ tự; dòng của chính file ghi cùng giao dịch.
+3. `M ghi-bu --db webdebit_v7 --by claude --dry-run`, rồi bỏ `--dry-run`: một giao dịch ghi 89 file `before_table` theo
+   `cong-no-web-handoff/tools/v7_migrate_ghi_bu.json` (bằng chứng từng file nằm trong ghi chú của dòng), không chạy lại file
+   nào; chạy lần nữa thì từ chối.
+4. `M status --db webdebit_v7`: mã 0; chỉ bốn file `khong_ro` của danh sách hiện "chưa ghi, cũ hơn file đã ghi".
+5. Kiểm từ chối chạy lại: `M apply 2026-11-23-v7-so-gon.sql --db webdebit_v7 --by claude --dry-run` trả 2, "đã áp (có trước bảng)".
+6. Release tay commit merge (`Deploy hao` dừng ở cổng SQL là chủ ý).
+
+Rollback đợt đầu: `M rollback 2026-12-08-v7-bang-ghi-migration.sql --db webdebit_v7 --backup-dir …` bỏ bảng cùng mọi dòng, rồi
+lùi code về release trước (bảng băm cũ không có bảng). Chỉ lùi code thì DB thừa bảng, checker của release cũ báo lệch ràng buộc.

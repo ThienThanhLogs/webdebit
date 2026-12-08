@@ -42,6 +42,10 @@ Email DOWN của **nhịp sống** thường là `hao` mất điện hoặc mấ
 bấm nguồn. Máy lên lại thì các dịch vụ và timer tự chạy, PostgreSQL tự phục hồi. Lần 28/11/2026: máy tắt lúc 04:48, email DOWN
 lúc 05:47, máy lên lại lúc 13:38; PostgreSQL phục hồi sạch, sao lưu và đối soát chạy tiếp ngay lượt kế.
 
+Bản vá đêm (03:05–03:20) có thể tắt-bật PostgreSQL. API không đi theo PostgreSQL (unit chỉ `After=`, không `Requires=`): trong
+lúc PostgreSQL tắt, sổ trả "Sổ tạm thời không truy cập được", PostgreSQL lên là hết, không cần bật lại API. Email "Web không
+trả lời" mà máy vẫn lên thì xem `systemctl is-active v7-ledger-api` trước ([sự cố 9/12/2026](deploys/2026-12-09-api-dung-khi-nang-cap-postgresql.md)).
+
 Không có email cho: khách cần xem, web đi trước Sheet, tab chưa tạo được sổ (đầu tab Việc cần làm); thông tin cty; Hermes ở PC
 (tab Máy chạy). Tab **Máy chạy** trên web hiện trạng thái từng job trực tiếp.
 
@@ -62,8 +66,10 @@ Bản chụp, so sổ với booking, sao lưu, máy canh, Zalo không ghi tiền
 ## Đưa mã lên
 
 Merge vào `main` → `Tests` xanh → `Deploy hao` đẩy gói theo [`scripts/deploy/release-paths.txt`](../scripts/deploy/release-paths.txt)
-(chỉ file chạy thật, không migration/SQL/test). Diff có migration, `.sql` hay loader thì job dừng: áp tay theo runbook, file SQL
-chép riêng bằng `git show <sha>:<đường dẫn>` và so SHA-256, rồi release tay bằng cùng danh sách. Sao lưu chạy bản ghim: đổi
+(chỉ file chạy thật, không migration/SQL/test). Diff có migration, `.sql` hay loader thì job dừng: migration V7 áp bằng
+`v7_migrate.py apply` theo [runbook](v7-deploy-runbook.md#bảng-ghi-migration-và-lệnh-áp-v7_migratepy-migration-ghi) (so SHA-256
+với `git show <sha>:<đường dẫn>`, sao lưu, ghi bảng `sokhach.schema_migration` cùng giao dịch, checker), `v7_migrate.py status`
+cho biết file nào chưa áp; rồi release tay bằng cùng danh sách. Sao lưu chạy bản ghim: đổi
 `v7_backup.py` thì ghim lại (B1 của runbook). Mọi việc tay trên `hao` có nhật ký trong [`deploys/`](deploys/).
 
 Bản mới chỉ ở lại khi kiểm sống đạt và [bước đọc thử sổ](hao-auto-deploy.md#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) đạt; không thì
