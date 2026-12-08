@@ -185,6 +185,7 @@ Người dùng chọn cả ba đề xuất của Claude sau khi xem P0 (chat 19/
 | PR-3 máy đổi loại | — | — | Hoãn |
 | Cài đường đẩy trên `hao` (cổng B) | [nhật ký](../docs/deploys/2026-11-19-bao-hiem-zalo.md) | 19/11/2026 | ĐÃ TRIỂN KHAI, đã kiểm (hash, không tên/MST, PDF mở được, 16 giấy chia đủ) |
 | Người dùng đi hết luồng (cổng D) | — | — | Chờ PR-2 |
+| Q4: `hao` tự ghi phí, sửa sau review | ThienThanhLogs/webdebit#900 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-hao.md)); chưa tắt task Windows |
 
 ## Q4: hao tự ghi phí Bảo hiểm (chốt 8/12/2026)
 
