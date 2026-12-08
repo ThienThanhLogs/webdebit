@@ -26,6 +26,7 @@ canh. Người dùng mở web qua Tailscale Serve (cổng 8443 → API `127.0.0.
 | Lưới an toàn (bốn phép kiểm chỉ đọc trên sổ thật) | trong máy canh, 15 phút | không | lưới an toàn | không cần dừng; chấp nhận một phát hiện bằng `v7_safety_net.py --accept` |
 | Máy Zalo (agent đọc Zalo/WeChat, đẩy gói lên `hao`) | PC `msi`, mỗi phút | không | Zalo (7–20 giờ: im quá 15 phút, Zalo/WeChat chưa mở, lỗi xử lý) | task `ZaloAgent` trên `msi` |
 | Bot Zalo hỏi đáp (`v7-zalo-bot`, `v7-zalo-kenh`) | `hao` | không | Zalo | CHƯA CÀI |
+| Giấy bảo hiểm Zalo → phí Bảo hiểm ([`BAO-HIEM-ZALO-01`](decisions/bao-hiem-zalo-01.md)): extension trong container `webdebit-zalo-web` tải PDF và đọc nhóm booking, cron nhập (OCR), cron ghi phí `insurance_post.py`, bước chép trạng thái cho máy canh `insurance_watch_copy.sh` | `hao`, dưới `aohanh`: extension luôn chạy, ghé nhóm booking 15 phút; nhập 5 phút; ghi phí 15 phút; chép 5 phút | **có** (phí Bảo hiểm, người làm `zalo-insurance`) | Zalo, cả ngày đêm (từ 9/12/2026): bước chép dừng 20 phút, nhóm bảo hiểm chưa mở 30 phút, bộ đọc booking không ghé 45 phút hay lỗi, bước nhập hay ghi phí không có kết quả hoặc lỗi | dòng `insurance_post.py` trong crontab của `aohanh` (ghi phí); cả job: ba dòng `webdebit-insurance` của crontab và `docker stop webdebit-zalo-web`, muốn máy canh im thì xóa `/srv/v7/insurance/watch` |
 | Máy canh (`v7-watchdog`) | `hao`, 15 phút | không | **nhịp sống**: không ping 15 + 45 phút thì healthchecks.io gửi email | `systemctl disable --now v7-watchdog.timer`, rồi Pause mọi check |
 | Log sửa Sheet (Apps Script) | Google | không | tiền (không dòng mới 26 giờ) | trong Apps Script |
 | `Deploy hao`, `Tests`, `flaky-nightly`, Dependabot | GitHub | không | email GitHub khi job đỏ | tắt workflow trên GitHub |
@@ -59,8 +60,11 @@ Theo thứ tự, trên `hao` (sudo); nhớ ghi nhật ký vào `docs/deploys/`:
    Máy canh sẽ báo nhóm tiền vì thiếu cờ: đúng ý. Dừng lâu thì thêm `WEBDEBIT_ALERT_AUTO_FLAGS=` (trống) vào `alert.env`,
    bật lại thì bỏ dòng đó.
 3. Muốn chặn cả người bấm: `systemctl stop v7-ledger-api` (web tắt). Máy canh sẽ báo nhóm tiền: là đúng.
+4. Ghi phí bảo hiểm: dưới `aohanh`, chép `crontab -l` ra file rồi `crontab -e` thêm `#` trước dòng `insurance_post.py`. Task Windows
+   `WebDebitInsuranceSync` còn chạy thì cũng gọi bước ghi: `Disable-ScheduledTask` trên máy có Zalo. Máy canh báo bước ghi phí
+   không có kết quả sau 45 phút: là đúng.
 
-Bản chụp, so sổ với booking, sao lưu, máy canh, Zalo không ghi tiền, để chạy. Bật lại theo thứ tự ngược.
+Bản chụp, so sổ với booking, sao lưu, máy canh, máy Zalo, bot không ghi tiền, để chạy. Bật lại theo thứ tự ngược.
 
 ## Đưa mã lên
 

@@ -428,6 +428,46 @@ class CollectTests(Base):
             (Path(folder) / "pc-van-phong.json").write_text('{"format": 1}', encoding="utf-8")
             self.assertEqual(dog.check_restore_drills(NOON), ["Không đọc được kết quả diễn tập phục hồi của PC pc-van-phong."])
 
+    def test_insurance_job_goes_to_the_zalo_group_and_a_failure_hides_nothing(self):
+        """Bổ sung 9/12/2026 (BAO-HIEM-ZALO-01 F3): job giấy bảo hiểm Zalo trên hao báo về nhóm Zalo; module hỏng chỉ thành một dòng."""
+        quiet = {name: patch.object(dog, name, return_value=[]) for name in
+                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+        for item in quiet.values():
+            item.start()
+            self.addCleanup(item.stop)
+        rest = {"safety": lambda now: [], "offsite": lambda now: [], "zalo": lambda now: [], "zalo_bot": lambda now: [],
+                "disk": lambda now: [], "restore": lambda now: []}
+        line = "Giấy bảo hiểm Zalo: bước ghi phí (cron 15 phút) không có kết quả mới từ 11:00 ngày 04/11 (1 giờ 0 phút)."
+        seen = []
+        groups = dog.collect_groups(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                                    insurance=lambda now: seen.append(now) or [line], **rest)
+        self.assertIn(("zalo", [line]), groups)
+        self.assertEqual(seen, [NOON])
+        found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                            insurance=lambda now: (_ for _ in ()).throw(ImportError("v7_insurance_watch")), **rest)
+        self.assertIn("Không kiểm được phần giấy bảo hiểm Zalo (ImportError).", found)
+
+    def test_insurance_default_runs_at_night_and_keeps_its_mark_beside_the_disk_mark(self):
+        """Job chạy trên hao cả đêm nên không theo giờ máy Zalo; mốc "chưa mở nhóm" nằm trong `$STATE_DIRECTORY`, --dry-run không ghi."""
+        night = dt.datetime(2026, 12, 9, 2, 0, tzinfo=VN)
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as state, \
+                patch.dict("os.environ", {"WEBDEBIT_INSURANCE_WATCH_DIR": folder, "STATE_DIRECTORY": state}):
+            root, mark = Path(folder), Path(state) / "bao-hiem-zalo.json"
+            files = {"copied": "", "status.json": '{"heading": false, "autoDownloads": "allow"}',
+                     "import-last.log": '{"downloads": 1, "known": 1, "failed": 0, "waiting": 0}\n',
+                     "post-last.log": '{"cert_rows": 1, "books": 1, "posted": 0, "failed": 0}\n'}
+            for name, text in files.items():
+                (root / name).write_text(text, encoding="utf-8")
+                os.utime(root / name, (night.timestamp() - 60, night.timestamp() - 60))
+            self.assertEqual(dog.check_zalo_insurance(night, save_state=False), [])
+            self.assertFalse(mark.exists())
+            self.assertEqual(dog.check_zalo_insurance(night), [])
+            self.assertEqual(json.loads(mark.read_text(encoding="utf-8"))["closed_since"], night.timestamp() - 60)
+            os.utime(root / "copied", (night.timestamp() - 3600, night.timestamp() - 3600))
+            found = dog.check_zalo_insurance(night)
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].startswith("Giấy bảo hiểm Zalo: bước chép trạng thái cho máy canh"), found)
+
 
 class ZaloTests(Base):
     """ZALO-AGENT-01 Phần 6: phép kiểm `zalo` đọc status.json do máy Zalo đẩy lên. Dữ liệu bịa."""
@@ -853,11 +893,11 @@ class MainTests(Base):
                 redirect_stdout(io.StringIO()):
             dog.main(["--dry-run"])
             dog.main([])
-        # --dry-run cũng không ghi mốc của lưới an toàn và của ổ cứng (bổ sung 3/12/2026); lượt thường thì ghi.
-        self.assertEqual([call.kwargs["safety"].keywords for call in collect.call_args_list],
-                         [{"save_state": False}, {"save_state": True}])
-        self.assertEqual([call.kwargs["disk"].keywords for call in collect.call_args_list],
-                         [{"save_state": False}, {"save_state": True}])
+        # --dry-run cũng không ghi mốc của lưới an toàn, của ổ cứng (bổ sung 3/12/2026) và của giấy bảo hiểm Zalo (bổ sung 9/12/2026);
+        # lượt thường thì ghi.
+        for name in ("safety", "disk", "insurance"):
+            self.assertEqual([call.kwargs[name].keywords for call in collect.call_args_list],
+                             [{"save_state": False}, {"save_state": True}], name)
         code, send, _ = self.run_main(url="http://ping.test/x")
         self.assertEqual((code, send.call_count), (2, 0))
         code, send, _ = self.run_main(url="https://ping.test/x", zalo="http://ping.test/z")
