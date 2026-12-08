@@ -337,9 +337,11 @@ def history(log: Path) -> tuple[str | None, datetime | None]:
     with contextlib.suppress(OSError):
         for line in log.read_text(encoding="utf-8").splitlines():
             match = LOG_LINE.match(line)
+            if match is None:
+                continue
             with contextlib.suppress(ValueError):
-                at = datetime.fromisoformat(match[1]) if match else None
-                if at is not None and at.tzinfo is not None:
+                at = datetime.fromisoformat(match[1])
+                if at.tzinfo is not None:
                     latest = match[2]
                     last_pass = at if match[2] == "PASS" else last_pass
     return latest, last_pass
