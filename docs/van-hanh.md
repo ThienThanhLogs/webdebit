@@ -82,4 +82,5 @@ trong lúc dừng, nhập lại và tìm phần mất: [ghi-tam-khi-web-dung.md]
 | Lượt đối soát | tab Việc cần làm; `/var/lib/webdebit-sheet-sync/reconcile.json`, `reconcile-log.jsonl` |
 | Máy 15 phút | `journalctl -u v7-ledger-api --since -1h \| grep "V7 máy"`; `/healthz` phần `inbox` |
 | Sao lưu | `journalctl -u v7-backup-daily -n 1 -o cat`; `pull.log` trên PC |
+| Câu chậm (quá 2 giây), chờ khóa của sổ | `sudo grep -E "duration:\|still waiting" /var/log/postgresql/postgresql-18-main.log` (từ 8/12/2026, [nhật ký](deploys/2026-12-08-uu-tien-so-tren-hao.md)) |
 | Release đang chạy | `cat /srv/v7/auto-releases/current/.release-sha`; tab Environments → hao trên GitHub |

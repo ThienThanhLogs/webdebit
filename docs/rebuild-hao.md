@@ -121,7 +121,9 @@ Diễn tập: cài gói 81 giây (mạng PC), user 1 phút.
     `ReadWritePaths` thì unit không lên (`226/NAMESPACE`, diễn tập gặp ở `nhat-ky`). **Đạt khi** `ls -ld` khớp bảng kê.
 20. Chép unit, timer, drop-in từ `files/etc/systemd/system/` (cả các liên kết `*.wants`), `systemctl daemon-reload`. **Làm trước
     release** vì script release restart API. Chưa `enable`/`start` timer nào; liên kết `*.wants` đã chép nghĩa là máy khởi động
-    lại sẽ bật hết, nên đừng khởi động lại tới khi xong F.
+    lại sẽ bật hết, nên đừng khởi động lại tới khi xong F. Ưu tiên ổ và RAM cho sổ ngoài gói (drop-in của `postgresql@18-main`,
+    `system-postgresql.slice`, `system.slice`, luật udev BFQ, `modules-load.d`): tạo lại theo
+    [nhật ký 8/12](deploys/2026-12-08-uu-tien-so-tren-hao.md); **Đạt khi** `cat /sys/block/sda/queue/scheduler` có `[bfq]`.
 21. Thư mục release (`RELEASES_DIR` trong `/etc/webdebit-deploy.conf`) thuộc `webdebit-deploy`; cài `scripts/deploy/hao-release.sh`
     từ `main` vào `/usr/local/sbin/webdebit-release.sh` (root, 755) như [cài đặt một lần](hao-auto-deploy.md#cài-đặt-một-lần-người-dùngadmin-ngoài-repo),
     kiểm SHA-256. Tạo cặp khóa deploy mới, dòng `authorized_keys` có `command=` như cũ, cập nhật secret `HAO_SSH_KEY_B64`,
