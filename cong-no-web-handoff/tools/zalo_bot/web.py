@@ -47,6 +47,7 @@ import contextlib
 import json
 import re
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from . import config, core, cuoc, ghim, man_truoc, model, nghi, protocol, tools
@@ -142,14 +143,19 @@ class StepWriter:
     `MAX_STEPS`, bỏ tên lạ. `flush()` (trên vòng sự kiện) ghi nốt các bước chưa ghi: gọi ngay trước dòng trả lời, để bước luôn đi
     trước câu trả lời dù lịch của vòng sự kiện chạy việc nào trước (API ngừng đọc ở dòng trả lời). Mỗi bước ghi đúng một lần, theo thứ
     tự. Kết nối đã đóng hay vòng sự kiện đã dừng thì im lặng: bước tra chỉ để xem, không được làm hỏng câu trả lời. `think(chu)`
-    như `note` cho phần nghĩ: che số, cắt đoạn (`nghi.clean`), xếp cùng hàng với các bước nên giữ đúng thứ tự."""
+    như `note` cho phần nghĩ: che số, cắt đoạn (`nghi.clean`), xếp cùng hàng với các bước nên giữ đúng thứ tự.
 
-    def __init__(self, ref: str, writer: asyncio.StreamWriter):
-        self.ref, self.writer = ref, writer
+    `translate` (nghi_dich.Dich, người dùng chọn 7/12/2026): đoạn nghĩ dịch sang tiếng Việt rồi che số lần nữa. Dịch mất chừng một
+    giây, mà với Hermes bước tra báo từ luồng khác: đoạn nghĩ giữ chỗ trong hàng trước khi dịch, bước đến sau đứng chờ sau chỗ đó,
+    nên thứ tự nghĩ, bước vẫn như model làm. `cost_nano_usd`: tiền dịch của câu này (cộng vào tiền câu trong nhật ký)."""
+
+    def __init__(self, ref: str, writer: asyncio.StreamWriter, translate: Callable[[str], tuple[str, int]] | None = None):
+        self.ref, self.writer, self.translate = ref, writer, translate
         self.loop = asyncio.get_running_loop()
         self.lock = threading.Lock()
-        self.lines: list[bytes] = []
+        self.lines: list[bytes | None] = []   # None: chỗ của một đoạn nghĩ đang dịch
         self.sent = 0
+        self.cost_nano_usd = 0
         self.steps = 0
         self.thinks = 0
         self.think_chars = 0
@@ -173,17 +179,34 @@ class StepWriter:
                 return
             self.thinks += 1
             self.think_chars += len(chu)
-            self.thoughts.append({"sau": self.steps, "chu": chu})
-            self.lines.append(step(self.ref, nghi.TOOL, chu))
+            slot, after = len(self.lines), self.steps
+            self.lines.append(None)
+        if self.translate is not None:
+            try:
+                said, spent = self.translate(chu)
+            except Exception:  # noqa: BLE001 - dịch hỏng: hiện chữ gốc, không làm hỏng câu trả lời
+                said, spent = chu, 0
+            chu = nghi.clean(said) or chu
+        else:
+            spent = 0
+        with self.lock:
+            self.cost_nano_usd += spent
+            self.thoughts.append({"sau": after, "chu": chu})
+            self.lines[slot] = step(self.ref, nghi.TOOL, chu)
         self._wake()
 
     def _wake(self) -> None:
         with contextlib.suppress(RuntimeError):
             self.loop.call_soon_threadsafe(self.flush)
 
-    def flush(self) -> None:
+    def flush(self, final: bool = False) -> None:
+        """Ghi các dòng chưa ghi, dừng ở chỗ đoạn nghĩ còn đang dịch. `final` (ngay trước dòng trả lời): bỏ qua chỗ còn trống."""
         with self.lock:
-            fresh, self.sent = self.lines[self.sent:], len(self.lines)
+            fresh = []
+            while self.sent < len(self.lines) and (self.lines[self.sent] is not None or final):
+                if self.lines[self.sent] is not None:
+                    fresh.append(self.lines[self.sent])
+                self.sent += 1
         with contextlib.suppress(RuntimeError, OSError):
             for line in fresh:
                 self.writer.write(line)
@@ -329,7 +352,7 @@ class WebChannel:
         previous = man_truoc.usable(service._previous.get(ctx), started) if history else None
         answerer = service.web_answerer(user.login)   # Hermes web cho login trong `hermes_web` (HERMES-WEB-01)
         # Chỉ truyền `progress`, `think` khi API xin bước: bộ trả lời không có các tham số đó (bản giả) vẫn chạy như trước.
-        progress = StepWriter(event.ref, writer) if event.steps and writer is not None else None
+        progress = StepWriter(event.ref, writer, service.dich) if event.steps and writer is not None else None
         steps = {"progress": progress.note, "think": progress.think} if progress is not None else {}
         try:
             result = await asyncio.to_thread(answerer.answer, user, event.text, history, link_base="", screens=True,
@@ -337,7 +360,7 @@ class WebChannel:
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
             result = model.Answer(model.FAILED, "error", problems=["unexpected"])
         if progress is not None:
-            progress.flush()   # bước nào chưa ghi thì ghi ngay, trước dòng trả lời mà handle() sắp ghi
+            progress.flush(final=True)   # bước nào chưa ghi thì ghi ngay, trước dòng trả lời mà handle() sắp ghi
         now = service.clock()
         service.counters.add(f"web_{result.outcome}", now)
         if answerer is not service.answerer:
@@ -350,7 +373,8 @@ class WebChannel:
                 keep_previous(service, user.login, ctx, kept)
             service.pins.remember(user.login, event.ref, ghim.recipe_of(result))   # nút Ghim của màn này
         service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
-                           "problems": result.problems, "model": service.cfg.model, "cost_nano_usd": result.cost_nano_usd,
+                           "problems": result.problems, "model": service.cfg.model,
+                           "cost_nano_usd": result.cost_nano_usd + (progress.cost_nano_usd if progress is not None else 0),
                            "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history),
                            "man": (result.man or {}).get("loai"), "ket_qua_truoc": result.reused,
                            "tra_truoc": result.prefetched, **({"cuoc": True} if event.chat else {})}, now)
