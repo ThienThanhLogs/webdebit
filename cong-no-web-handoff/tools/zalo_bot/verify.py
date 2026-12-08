@@ -55,7 +55,10 @@ SCALE_WORD = re.compile(r"(?<![a-zà-ỹđ])(triệu|tỷ|tỉ(?! lệ)|nghìn|n
 PERCENT = re.compile(r"\s*(%|phần trăm|phan tram)")
 COUNT_AFTER = re.compile(
     r"\s*(chuyen|khach|so|phieu|thang|ngay|tuan|nam|gio|phut|giay|lan|cont|container|xe|tai xe|nguoi|tin|nhom|muc|dong|hang|"
-    r"cau|viec|booking|buoc|ky|lo|tab|tieng|cot|loai|mat hang|file|trang|thao tac|dieu chinh|khoan|cuoc|bang|ban)(?![a-z])")
+    r"cau|viec|booking|buoc|ky|lo|tab|tieng|cot|loai|mat hang|file|trang|thao tac|dieu chinh|khoan|cuoc|bang|ban|"
+    r"loi|canh bao|van de|tac vu|dich vu|luot)(?![a-z])")
+# "2 chỗ cần xem": so trên chữ còn dấu, vì bỏ dấu thì "chỗ" lẫn với "cho" ("trả 300 cho khách" không phải số đếm).
+COUNT_AFTER_MARKED = re.compile(r"\s*chỗ(?![a-zà-ỹđ])")
 # Khoảng hai số nhỏ trước từ đếm ("trễ 3–6 tháng", "1-2 chuyến"): số đầu khoảng cũng là số đếm.
 RANGE_AFTER = re.compile(r"\s*[-–—]\s*\d{1,3}(?![\d.,])")
 COUNT_BEFORE = re.compile(r"(thang|ngay|nam|quy|tuan|lan|lan thu|ma|so|top|hang|buoc|muc|ky|thu|phien|tab|trang|nhom|lo)\s*$")
@@ -430,7 +433,9 @@ def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set
         if _list_mark(fold, item):
             continue
         span = RANGE_AFTER.match(fold, item.end)
-        if COUNT_AFTER.match(fold, span.end() if span else item.end) or COUNT_BEFORE.search(fold[max(item.start - 12, 0):item.start]):
+        after = span.end() if span else item.end
+        if (COUNT_AFTER.match(fold, after) or COUNT_AFTER_MARKED.match(low, after)
+                or COUNT_BEFORE.search(fold[max(item.start - 12, 0):item.start])):
             continue
         add(item.start, [Problem("unknown_number", snippet(item))])
     problems = [problem for _position, problem in sorted(found, key=lambda pair: pair[0])]
