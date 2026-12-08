@@ -169,7 +169,7 @@ jobs:
           elif [[ $STAGING_OUTCOME == failure ]]; then kq="DỪNG ở bản thử: bản thử hỏng và đã tự quay lại, máy thật không đổi (mã ở log bước bản thử)"
           elif [[ $DEPLOY_OUTCOME == success && $BO_QUA_BAN_THU == true ]]; then kq="ĐÃ TRIỂN KHAI thẳng lên máy thật (sửa gấp, BỎ QUA bản thử), kiểm sống và đọc thử sổ đạt"
           elif [[ $DEPLOY_OUTCOME == success ]]; then kq="ĐÃ TRIỂN KHAI lên bản thử rồi máy thật, kiểm sống và đọc thử sổ đạt cả hai"
-          else kq="LỖI khi triển khai ($DEPLOY_OUTCOME); script trên hao tự quay lại bản trước nếu kiểm sống hoặc đọc thử lỗi (mã ở log bước đẩy gói)"; fi
+          else kq="LỖI khi triển khai ($DEPLOY_OUTCOME); script trên hao tự quay lại bản trước nếu kiểm sống hoặc đọc thử lỗi (mã ở log bước Lên máy thật)"; fi
           {
             echo "## Deploy hao"
             echo
