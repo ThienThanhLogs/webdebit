@@ -96,10 +96,26 @@ def day_first(text: Any, year: int | None = None) -> str | None:
     return found.isoformat() if found.year >= 2000 else None
 
 
+def _squashed(name: Any) -> str:
+    """Letters and digits only: 'HTH 343' -> 'HTH343'."""
+    return re.sub(r"[^A-Z0-9]", "", loader.normalized(str(name or "")))
+
+
+def same_owner(a: str, b: str) -> bool:
+    """Two owner keys name one owner: a name inside the other (a short and a full name), or equal codes (HTH34 is not HTH343)."""
+    return a == b or (a.isalpha() and b.isalpha() and (a in b or b in a))
+
+
+def owner_in_tab(key: str, tab: str) -> bool:
+    """The owner is written in the tab name itself; a code is looked for with its digits."""
+    return len(key) >= 4 and key in (owner_key(tab) if key.isalpha() else _squashed(tab))
+
+
 def owner_key(name: Any) -> str:
-    """'NGUYỄN VĂN A 12', 'Nguyen Van A' and 'NGUYEN VAN A HTH12' compare equal: no marks, digits or HTH/TTH codes."""
+    """'NGUYỄN VĂN A 12', 'Nguyen Van A' and 'NGUYEN VAN A HTH12' compare equal: no marks, digits or HTH/TTH codes. An owner written
+    only as a code keeps it ('HTH343'): dropping it left '' for every such owner, so HTH343 and HTH198 counted as one (8/12/2026)."""
     text = re.sub(r"\b(?:HTH|TTH)\s*\d+\b", " ", loader.normalized(str(name or "")))
-    return re.sub(r"[^A-Z]", "", text)
+    return re.sub(r"[^A-Z]", "", text) or _squashed(name)
 
 
 def price_vnd(text: Any) -> int | None:
@@ -362,7 +378,7 @@ def review(sheet, source, s_pair, b_pair, end, start=None) -> tuple[list[tuple[s
         # The owner matches the book when it matches the book's main owner, or is written in the tab name itself: a tab may carry
         # trips of two booking owners (seen 16/11/2026: a tab named after its customer, mostly carrying another owner's trips).
         top, key = tab_owner[s["tab"]].most_common(1)[0][0], owner_key(b["owner"])
-        if key and top and key not in top and top not in key and not (len(key) >= 4 and key in owner_key(s["tab"])):
+        if key and top and not same_owner(key, top) and not owner_in_tab(key, s["tab"]):
             out.append(("KHAC_KHACH", s, b, "chủ hàng nguồn khác khách của sổ"))
         price = price_vnd(b["price"]) if b["family"] == "BIEN" else None
         if price is not None and s["amount"] and price != s["amount"]:
