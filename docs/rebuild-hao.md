@@ -97,6 +97,9 @@ Diễn tập: cài gói 81 giây (mạng PC), user 1 phút.
     v7_loader`. Chép bản dữ liệu sang thư mục `postgres` đọc được, `sudo -u postgres env PGHOST=/var/run/postgresql python3 -I
     <v7_backup.py> restore --from <thư mục> --target-db <db_v7>`. **Đạt khi** dòng 1 `MATCH`, số khách bằng bước 3.
     Diễn tập: 10 giây.
+    Bản dữ liệu và `globals.sql` không mang cài đặt role trong một DB (`pg_db_role_setting`), nên đặt lại tay:
+    `ALTER ROLE v7_app IN DATABASE <db_v7> SET jit = off` (từ 9/12/2026, [nhật ký](deploys/2026-12-09-tat-jit-v7-app.md)).
+    **Đạt khi** `select setconfig from pg_db_role_setting where setrole = 'v7_app'::regrole` ra `{jit=off}`.
 16. **Migration sau giờ của bản (D13b).** Bản là ảnh lúc `created_at_vn`; migration áp tay lên `hao` sau giờ đó không có trong
     bản, nên checker ở F21 sẽ báo `catalog differs from repo manifest`. Ở checkout `main`: `git log --since="<created_at_vn>"
     --format='%h %ad %s' -- cong-no-web-handoff/tools/migrations`, đối chiếu nhật ký `docs/deploys/` cùng ngày, rồi áp từng

@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
 sys.path.insert(0, str(ROOT / "tests"))
 
+import v7_api_routes  # noqa: E402
 import v7_api_sheet  # noqa: E402
 import v7_api_sheet_remember as remember  # noqa: E402
-import v7_ledger_api  # noqa: E402
 import v7_role  # noqa: E402
 from test_v7_api_khach import Snapshots  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
@@ -89,7 +89,7 @@ class RememberTests(unittest.TestCase):
                        {"extra": 1}):
             self.error("INVALID_REQUEST", body(**change))
         self.error("INVALID_BOOKING_NAME", body(name=""))
-        self.assertIs(v7_ledger_api.POST_HANDLERS[PATH], remember.remember)
+        self.assertIs(v7_api_routes.POST_HANDLERS[PATH], remember.remember)
         self.assertTrue(v7_role.admin_api(PATH))
         self.assertFalse(v7_role.allowed(PATH, v7_role.USER, {}))
 

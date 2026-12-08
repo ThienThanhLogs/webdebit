@@ -18,7 +18,10 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_guard  # noqa: E402
+import v7_api_handle  # noqa: E402
 import v7_api_sheet  # noqa: E402
+import v7_api_state  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 
 
@@ -61,7 +64,7 @@ class HealthzTest(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def test_healthz_runs_select_1_through_runner_and_reports_snapshot_age(self):
-        status, body = api.healthz(self.runner, 1_000_900)
+        status, body = v7_api_guard.healthz(self.runner, 1_000_900)
         self.assertEqual(status, 200)
         # Hộp việc cho máy canh (CANH-BAO-01, bổ sung 18/11/2026): chỉ số đếm, không mã sổ.
         inbox = body.pop("inbox")
@@ -79,11 +82,11 @@ class HealthzTest(unittest.TestCase):
         os.utime(self.prices, (900_000, 900_000))
         marker = self.sheet.with_name("debt-sheet-off")
         with patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
-            self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 100_900)
+            self.assertEqual(v7_api_guard.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 100_900)
             marker.write_text("2026-12-01\n", encoding="utf-8")
-            self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
+            self.assertEqual(v7_api_guard.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
             self.prices.unlink()
-            self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
+            self.assertEqual(v7_api_guard.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
 
     def test_inbox_sheet_clock_after_debt_sheet_off_counts_trip_snapshot_only(self):
         """Diễn tập tắt máy trên bản sao 29/11/2026: giờ "Sheet lúc …" ở Việc cần làm (hộp việc) theo cùng bộ bản chụp với nút Làm mới (R1).
@@ -92,15 +95,15 @@ class HealthzTest(unittest.TestCase):
         marker = self.sheet.with_name("debt-sheet-off")
         signal = self.sheet.with_name("refresh.request")   # chưa ai bấm Làm mới: file tín hiệu chưa có
         with patch.object(v7_api_sheet, "SHEET_REFRESH_PATH", str(signal)), patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
-            self.assertEqual(api.INBOX.sheet_status()["sheet_at"], datetime.fromtimestamp(900_000, UTC).isoformat())
+            self.assertEqual(v7_api_state.INBOX.sheet_status()["sheet_at"], datetime.fromtimestamp(900_000, UTC).isoformat())
             marker.write_text("2026-12-01\n", encoding="utf-8")
-            status = api.INBOX.sheet_status()
+            status = v7_api_state.INBOX.sheet_status()
             self.assertEqual(status["sheet_at"], datetime.fromtimestamp(1_000_000, UTC).isoformat())
             self.assertEqual(status["state"], "idle")
 
     def test_healthz_db_failure_is_503_and_missing_snapshot_is_null(self):
         self.prices.unlink()
-        status, body = api.healthz(FakeRunner(fail=True), 1_000_900)
+        status, body = v7_api_guard.healthz(FakeRunner(fail=True), 1_000_900)
         self.assertEqual(status, 503)
         inbox = body.pop("inbox")   # DB lỗi vẫn kèm hộp việc để máy canh đọc
         self.assertIn("failed_rounds", inbox)
@@ -113,19 +116,19 @@ class HealthzTest(unittest.TestCase):
             ["fake-client"], "/run/postgresql", "webdebit_v7", "v7_app")
         ok = Mock(returncode=0, stdout="1\n", stderr="")
         with patch.object(api.subprocess, "run", return_value=ok) as run:
-            self.assertEqual(api.healthz(direct, 1_000_900)[0], 200)
+            self.assertEqual(v7_api_guard.healthz(direct, 1_000_900)[0], 200)
         self.assertEqual(run.call_args.args[0][0], "fake-client")
         self.assertIn("SELECT 1;", run.call_args.kwargs["input"])
         broken = Mock(returncode=2, stdout="", stderr="error: connection to server failed")
         with patch.object(api.subprocess, "run", return_value=broken):
-            self.assertEqual(api.healthz(direct, 1_000_900)[0], 503)
+            self.assertEqual(v7_api_guard.healthz(direct, 1_000_900)[0], 503)
         with patch.object(api.subprocess, "run", side_effect=FileNotFoundError("no client")):
-            self.assertEqual(api.healthz(direct, 1_000_900)[0], 503)
+            self.assertEqual(v7_api_guard.healthz(direct, 1_000_900)[0], 503)
 
     def test_healthz_allowed_only_for_plain_loopback(self):
         plain = {"Host": "127.0.0.1:8780"}
-        self.assertTrue(api.healthz_allowed("127.0.0.1", plain, 8780))
-        self.assertTrue(api.healthz_allowed("::1", {"Host": "localhost:8780"}, 8780))
+        self.assertTrue(v7_api_guard.healthz_allowed("127.0.0.1", plain, 8780))
+        self.assertTrue(v7_api_guard.healthz_allowed("::1", {"Host": "localhost:8780"}, 8780))
         for client, headers in (
             ("100.64.0.5", plain),                                              # không loopback
             ("127.0.0.1", {"Host": AUTHORITY}),                                  # đi qua Tailscale Serve
@@ -134,7 +137,7 @@ class HealthzTest(unittest.TestCase):
             ("127.0.0.1", {"Host": "127.0.0.1:9999"}),                          # sai cổng
         ):
             with self.subTest(client=client, headers=headers):
-                self.assertFalse(api.healthz_allowed(client, headers, 8780))
+                self.assertFalse(v7_api_guard.healthz_allowed(client, headers, 8780))
 
     def serve(self, runner):
         class ServeHandler(api.Handler):
@@ -254,7 +257,7 @@ class ClientDisconnectTest(unittest.TestCase):
         handler.port = 8780
         handler.connection = Mock()
         handler.runner = Mock()
-        with patch.object(api, "healthz", side_effect=FileNotFoundError("gone")):
+        with patch.object(v7_api_guard, "healthz", side_effect=FileNotFoundError("gone")):
             handler.request()
         handler.reply.assert_called_once()
         self.assertEqual(handler.reply.call_args.args[0], 503)
@@ -543,7 +546,7 @@ class DeployCheckedAgainstApiTest(unittest.TestCase):
                    f"COUNT_FILE='{self.count_file.as_posix()}'\nUNIT=fake.service\nsleep() {{ :; }}\n"
                    + script[script.index("checked() {"):script.index("case $action in")]
                    + "if checked; then echo RC=0; else echo RC=1; fi\n")
-        with patch.object(api, "handle", lambda method, target, *args, **options: (200, answers[target.split("?")[0]])), \
+        with patch.object(v7_api_handle, "handle", lambda method, target, *args, **options: (200, answers[target.split("?")[0]])), \
                 patch.object(sys, "stderr", io.StringIO()):
             done = subprocess.run([BASH, "--noprofile", "--norc", "-s"], input=program.encode("utf-8"), capture_output=True,
                                   timeout=60, check=False, env={**os.environ, "no_proxy": "*"})

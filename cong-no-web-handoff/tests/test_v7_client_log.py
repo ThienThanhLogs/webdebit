@@ -9,6 +9,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_handle  # noqa: E402
+import v7_api_state  # noqa: E402
 import v7_client_log as client_log  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
@@ -79,8 +81,8 @@ class ApiRouteTest(unittest.TestCase):
     def test_route_logs_without_touching_reads_inbox_or_warmer(self):
         out = io.StringIO()
         with patch.object(client_log, "_SENT", {}), patch.object(sys, "stderr", out), \
-                patch.object(api.READS, "forget_stamp") as forget, patch.object(api.WARMER, "poke") as poke, \
-                patch.object(api, "touch_inbox") as touch:
+                patch.object(v7_api_state.READS, "forget_stamp") as forget, patch.object(v7_api_state.WARMER, "poke") as poke, \
+                patch.object(v7_api_handle, "touch_inbox") as touch:
             self.assertEqual(self.call(body()), (200, {"ok": True}))
         self.assertIn("CAU-BAO: nhap@example.test notice /so-khach-v7-live.html sổ=232 | Phím Delete", out.getvalue())
         forget.assert_not_called()
