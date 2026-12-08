@@ -236,6 +236,28 @@ jobs:
       - name: V7 whole-ledger export on isolated PostgreSQL
         run: uv run --python 3.14 python cong-no-web-handoff/tools/test_pg_v7_xuat_so.py
 
+  # Đường đọc qua pool psycopg (specs/doc-pool-01.md): mỗi hàm trong POOL_READS trả đúng chữ và đúng lỗi như psql, kết nối chỉ
+  # đọc, hết giờ, kết nối bị ngắt thì lùi về psql. Container vẫn không mạng; socket ra runner qua thư mục gắn vào (chỉ Linux).
+  # psycopg ghim ở requirements-dev.txt cùng bản gói apt trên hao.
+  postgres-v7-doc-pool:
+    needs: changes
+    if: needs.changes.outputs.pg_v7 == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: requirements*.txt
+      - name: V7 pooled read path vs psql on isolated PostgreSQL
+        env:
+          WEBDEBIT_REQUIRE_DOC_POOL: "1"
+        run: >-
+          uv run --python 3.14 --with-requirements requirements-dev.txt
+          python cong-no-web-handoff/tools/test_pg_v7_backend_doc_pool.py
+
   javascript:
     # CI gọi đúng `npm run check` như ở máy. Windows giữ lại vì người dùng chạy trên Windows.
     # Chỉ Python 3.14 (bản `hao` chạy): không test JS nào gọi Python, Python ở đây chỉ để cài ruff.
@@ -311,6 +333,7 @@ jobs:
       - postgres-v7-luoi-an-toan
       - postgres-doixe
       - postgres-v7-xuat-so
+      - postgres-v7-doc-pool
       - javascript
     runs-on: ubuntu-latest
     timeout-minutes: 5
