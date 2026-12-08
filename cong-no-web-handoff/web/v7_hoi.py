@@ -2,14 +2,16 @@
 (ZALO-BOT-01) qua socket kênh web, rồi trình duyệt hỏi lại kết quả theo mã.
 
 - `GET /api/v7/hoi` → `{"bat": bool}`: login này được hỏi không; giữ 60 giây mỗi login. Không nối được bộ não là false.
-- `POST /api/v7/hoi` `{"cau_hoi": "…"[, "cuoc": "<16 hex>"]}` → `{"ma": "<16 hex>"}` ngay; một luồng nền chờ bộ não trả lời. `cuoc`
-  là mã cuộc trang Hỏi đáp đặt (HOI-MAN-01 mục 7, v7_hoi_cuoc): bộ não giữ ngữ cảnh theo cuộc và ghi lượt vào cuộc đó.
+- `POST /api/v7/hoi` `{"cau_hoi": "…"[, "cuoc": "<16 hex>"][, "model": "nhanh"|"ky"]}` → `{"ma": "<16 hex>"}` ngay; một luồng
+  nền chờ bộ não trả lời. `cuoc` là mã cuộc trang Hỏi đáp đặt (HOI-MAN-01 mục 7, v7_hoi_cuoc): bộ não giữ ngữ cảnh theo cuộc và
+  ghi lượt vào cuộc đó. `model` là mức model quản lý chọn (HOI-MAN-01 mục 8): chỉ chuyển cho bộ não khi người hỏi là quản lý.
 - `GET /api/v7/hoi/tra-loi?ma=…` → chờ tối đa 15 giây: `{"xong": false}` hoặc kết quả; trả xong thì mã bị bỏ. Kết quả có thêm `man`
   khi bộ não kèm một màn (HOI-MAN-01 mục 4): API kiểm lại khuôn (`clean_man`), sai khuôn thì bỏ màn, câu trả lời chữ vẫn về.
   Thêm `&buoc=N` (số bước trang đã thấy): có bước tra mới hơn thì trả ngay `{"xong": false, "buoc": [...]}`, tên mọi công cụ bot đã
   gọi theo thứ tự, để trang hiện dần từng bước như khung chat của Claude Code (6/12/2026). Kết quả xong có `buoc` khi bot có gọi.
   Thêm `&nghi=M` (số đoạn nghĩ trang đã thấy, HOI-MAN-01 mục 6): có đoạn mới hơn thì cũng trả ngay, kèm `"nghi": [{"sau", "chu"}]`
   (`sau` là số bước đã có lúc đoạn về, để trang đặt đúng chỗ). Bộ não đã che số trong `chu`; API chỉ cắt theo trần.
+  Kết quả của quản lý có thêm `chi_phi` `{"cau", "hom_nay", "tran"}` (nano-USD) và `model` khi bộ não gửi; người dùng không thấy.
 - `POST /api/v7/hoi/bao-sai` `{"ma": "…"}` → `{"da_bao": true}`: nút "Báo sai" dưới một câu đã trả lời (chốt 4/12/2026). Chỉ login đã
   hỏi, trong một ngày sau khi nhận câu trả lời; bộ não ghi nhật ký để xem lại. Bấm lần nữa không gửi lại.
 
@@ -59,6 +61,9 @@ MAX_THINK_CHARS = 1000       # mỗi đoạn
 MAX_THINK_TOTAL = 6000       # cả câu
 MA = re.compile(r"^[0-9a-f]{16}$")
 CHAT = re.compile(r"^[0-9a-f]{16}$")   # mã cuộc trang Hỏi đáp đặt (HOI-MAN-01 mục 7)
+TIERS = ("nhanh", "ky")               # mức model quản lý chọn được (HOI-MAN-01 mục 8); không gửi là "Thường"
+MODEL_NAME = re.compile(r"^[a-z0-9-]{0,40}$")
+MAX_NANO = 10**15                     # trần một số tiền nano-USD (một triệu USD): số lớn hơn là dòng hỏng
 OUTCOME = re.compile(r"^[a-z_]{1,40}$")
 TOOL = re.compile(r"^[a-z_]{1,40}$")
 SEEN = re.compile(r"^\d{1,2}$")
@@ -135,6 +140,27 @@ def chat_field(body: dict) -> dict:
     return {"cuoc": value}
 
 
+def model_field(body: dict, admin: bool) -> dict:
+    """Trường `model` (mức model, tùy chọn) → `{"model": …}` cho dòng gửi bộ não. Sai khuôn thì lỗi 400; người hỏi không phải quản
+    lý thì bỏ (trang của họ không có ô chọn)."""
+    if "model" not in body:
+        return {}
+    if body["model"] not in TIERS:
+        raise ApiError(400, "MODEL_SAI", "Mức model không hợp lệ.")
+    return {"model": body["model"]} if admin else {}
+
+
+def clean_cost(raw: object) -> dict | None:
+    """`chi_phi` của bộ não → `{"cau", "hom_nay", "tran", "model"}` đúng khuôn, hay None (bỏ, câu trả lời vẫn về)."""
+    if not isinstance(raw, dict) or set(raw) != {"cau", "hom_nay", "tran", "model"}:
+        return None
+    if not all(type(raw[key]) is int and 0 <= raw[key] <= MAX_NANO for key in ("cau", "hom_nay", "tran")):
+        return None
+    if not isinstance(raw["model"], str) or not MODEL_NAME.fullmatch(raw["model"]):
+        return None
+    return {key: raw[key] for key in ("cau", "hom_nay", "tran", "model")}
+
+
 def clean_answer(reply: dict, ma: str) -> dict:
     """Dòng trả lời của bộ não → thân cho trình duyệt. Sai khuôn thì `ValueError`: trang nhận câu "hỏi lại"."""
     if not isinstance(reply, dict):
@@ -150,7 +176,8 @@ def clean_answer(reply: dict, ma: str) -> dict:
     safe_link = link if isinstance(link, str) and len(link) <= 500 and LINK.fullmatch(link) else None
     out = {"ket_qua": reply["outcome"], "tra_loi": reply["text"], "ghi_chu": notes, "mo": safe_link}
     screen = clean_man(reply.get("man")) if reply["outcome"] == "answered" else None
-    return {**out, "man": screen} if screen else out
+    cost = clean_cost(reply.get("chi_phi"))
+    return {**out, **({"man": screen} if screen else {}), **({"chi_phi": cost} if cost else {})}
 
 
 @dataclass
@@ -245,17 +272,17 @@ class Hoi:
         for ma in list(self.answered)[:max(len(self.answered) - MAX_ANSWERED, 0)]:   # dict giữ thứ tự thêm: cũ nhất trước
             del self.answered[ma]
 
-    def post(self, raw: bytes, login: str) -> tuple[int, dict]:
+    def post(self, raw: bytes, login: str, admin: bool = False) -> tuple[int, dict]:
         try:
             body = json.loads(raw)
         except (ValueError, UnicodeDecodeError):
             body = None
-        shaped = isinstance(body, dict) and set(body) in ({"cau_hoi"}, {"cau_hoi", "cuoc"})
+        shaped = isinstance(body, dict) and "cau_hoi" in body and set(body) <= {"cau_hoi", "cuoc", "model"}
         question = body.get("cau_hoi") if shaped else None
         question = question.strip() if isinstance(question, str) else ""
         if not question or len(question) > MAX_QUESTION:
             raise ApiError(400, "HOI_SAI", f"Câu hỏi trống hoặc dài quá {MAX_QUESTION} chữ.")
-        return self.start(login, {"type": "web_ask", "text": question, **chat_field(body)})
+        return self.start(login, {"type": "web_ask", "text": question, **chat_field(body), **model_field(body, admin)})
 
     def start(self, login: str, message: dict) -> tuple[int, dict]:
         """Một lượt chờ bộ não trả `web_answer`: câu hỏi (`web_ask`) hay mở màn đã ghim (`web_open`, v7_hoi_ghim). Trả mã ngay."""
@@ -286,7 +313,7 @@ class Hoi:
         finally:
             job.finish(result if result is not None else {"ket_qua": "loi", "tra_loi": LOST, "ghi_chu": [], "mo": None})
 
-    def answer(self, query: str, login: str) -> tuple[int, dict]:
+    def answer(self, query: str, login: str, admin: bool = False) -> tuple[int, dict]:
         try:
             params = parse_qs(query, keep_blank_values=True, max_num_fields=4)
         except ValueError:   # quá 4 trường: parse_qs ném, không để thành lỗi 500
@@ -316,7 +343,8 @@ class Hoi:
             if job.result.get("ket_qua") == "answered":
                 self.answered[job.ma] = Answered(job.login, self.clock())
                 self._prune(self.clock())
-        return 200, {"xong": True, **job.result, **job.shown()}
+        shown = {key: value for key, value in job.result.items() if admin or key != "chi_phi"}   # chi phí chỉ đưa quản lý
+        return 200, {"xong": True, **shown, **job.shown()}
 
     def flag(self, raw: bytes, login: str) -> tuple[int, dict]:
         """Nút "Báo sai": chỉ mã của câu đã trả lời cho chính login này. Gửi bộ não một lần; bộ não không nhận thì cho bấm lại."""

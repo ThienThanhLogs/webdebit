@@ -90,15 +90,23 @@ function keep(cuoc, question, at, answer, ma, pin) {
   chat.sua = Date.now();
 }
 BanThu.on('GET', '/api/v7/hoi', () => ({ bat: true }));
+// Chi phí giả của quản lý (HOI-MAN-01 mục 8): tiền mỗi câu theo mức model, cộng dồn vào "hôm nay" trên trần 10 USD (nano-USD).
+const FAKE_COST = { '': ['claude-sonnet-5-5', 24_000_000], nhanh: ['claude-haiku-5-5', 2_000_000], ky: ['claude-opus-5-5', 51_000_000] };
+let spentToday = 1_180_000_000;
+function cost(tier) {
+  const [model, cau] = FAKE_COST[tier] ?? FAKE_COST[''];
+  spentToday += cau;
+  return { cau, hom_nay: spentToday, tran: 10_000_000_000, model };
+}
 BanThu.on('POST', '/api/v7/hoi', body => {
   count += 1;
   const ma = String(count).padStart(16, '0');
-  asked.set(ma, { question: String(body?.cau_hoi ?? ''), cuoc: body?.cuoc, at: Date.now() });
+  asked.set(ma, { question: String(body?.cau_hoi ?? ''), cuoc: body?.cuoc, at: Date.now(), tier: body?.model ?? '' });
   return { ma };
 });
 BanThu.on('GET', '/api/v7/hoi/tra-loi', (_, query) => {
   const ma = query.get('ma');
-  const { question = '', cuoc = null, at = Date.now() } = asked.get(ma) ?? {};
+  const { question = '', cuoc = null, at = Date.now(), tier = '' } = asked.get(ma) ?? {};
   if (question.startsWith('ghim:')) {
     const pin = question.slice(5);
     const hit = pick(PIN_ASKS[pin] ?? '');
@@ -113,7 +121,7 @@ BanThu.on('GET', '/api/v7/hoi/tra-loi', (_, query) => {
     return { xong: false, buoc: steps.slice(0, Math.max(1, Math.ceil(steps.length * waited / THINK_MS))) };
   }
   keep(cuoc, question, at, hit, ma, null);
-  return { xong: true, ket_qua: 'answered', ghi_chu: [`Nguồn: ${NGUON}`], mo: hit.man?.mo ?? SO, ...hit };
+  return { xong: true, ket_qua: 'answered', ghi_chu: [`Nguồn: ${NGUON}`], mo: hit.man?.mo ?? SO, ...hit, chi_phi: cost(tier) };
 });
 BanThu.on('GET', '/api/v7/hoi/cuoc', () => listing());
 BanThu.on('GET', '/api/v7/hoi/cuoc/xem', (_, query) => {

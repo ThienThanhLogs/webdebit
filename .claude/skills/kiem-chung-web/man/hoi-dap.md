@@ -17,6 +17,7 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Dưới câu trả lời có nút Chép (chữ và nguồn); ngăn màn có bảng có nút Tải CSV.
 - Ô gõ trống bấm ↑ gọi lại câu đã hỏi (↑ cũ hơn, ↓ mới hơn, quá câu mới nhất thì trống); Cuộc mới không xóa danh sách này. Đang tra mà bấm Esc là Thôi chờ.
 - Đang tra vẫn gõ được: Enter (hay chọn lệnh hỏi sẵn) thì câu nằm ở dòng "Gửi khi tra xong: …" trên ô gõ, ô trống lại; gõ thêm câu nữa thì nối xuống dòng. Câu trả lời về thì câu chờ tự gửi trong cùng cuộc. Nút "Sửa" đưa câu chờ về ô gõ. Thôi chờ (nút, Esc) hay câu đang tra bị lỗi thì câu chờ không gửi mà về ô gõ, đứng trước chữ đang gõ dở. Ô gõ cao lên thì cột chat đang ở cuối vẫn ở cuối.
+- Chỉ quản lý (HOI-MAN-01 mục 8): ô chọn mức model sau chip "Chỉ xem sổ" (Thường · Sonnet 5.5 / Nhanh · Haiku 5.5 / Kỹ · Opus 5.5), nhớ qua lần tải lại; dưới câu trả lời, cuối hàng nút, dòng xám "Opus 5.5 · câu này 0,051 USD · hôm nay 1,23/10 USD". Vai trò người dùng không có ô chọn, không có dòng chi phí. Ngăn màn mở thì dòng mẹo phím cạnh nút gửi ẩn.
 
 ## Vào bằng đường nào
 
@@ -79,7 +80,10 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
     {"name": "17-cau-cho-gui", "note": "câu trả lời đầu về: câu chờ tự gửi, thành câu hỏi thứ hai đang tra, dòng chờ ẩn",
      "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "khách nào đang nợ nhiều nhất"]}, {"press": "Enter"},
                {"waitFor": ".hdt-cho"}, {"fill": ["#hdt-cau", "so sánh hai khách nợ nhiều nhất"]}, {"press": "Enter"},
-               {"waitFor": ".hdt-dap >> nth=0"}, {"waitFor": ".hdt-hoi >> nth=1"}]}
+               {"waitFor": ".hdt-dap >> nth=0"}, {"waitFor": ".hdt-hoi >> nth=1"}]},
+    {"name": "18-muc-ky", "note": "quản lý chọn Kỹ rồi hỏi: ô chọn ghi Kỹ · Opus 5.5, dưới câu trả lời có dòng chi phí Opus 5.5",
+     "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"select": ["#hdt-muc", "ky"]}, {"fill": ["#hdt-cau", "khách nào đang nợ nhiều nhất"]},
+               {"press": "Enter"}, {"waitFor": ".hdt-chi-phi"}, {"waitFor": ".hdt-dap:not(.hien)"}]}
   ]
 }
 ```

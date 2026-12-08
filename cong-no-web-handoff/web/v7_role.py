@@ -7,8 +7,14 @@ Vai trò chỉ chia màn hình: quyền ghi tiền trong Sổ khách của ngư�
 
 from __future__ import annotations
 
+from contextvars import ContextVar
+
 ADMIN = "admin"
 USER = "user"
+# Vai trò của yêu cầu đang xử lý: Handler đặt mỗi yêu cầu ngay khi giải xong danh tính, trước mọi route; route cần chia phần trả
+# về theo vai trò mà bảng route không truyền vai trò (chi phí và mức model của Hỏi đáp, HOI-MAN-01 mục 8) đọc ở đây. Chưa đặt
+# (gọi route thẳng, luồng khác) thì là người dùng: thiếu bước đặt chỉ làm quản lý mất phần riêng, không lộ cho người dùng.
+CURRENT: ContextVar[str] = ContextVar("v7_role", default=USER)
 
 # Trang người dùng mở được. Chat Zalo vào từ thẻ Liên hệ của Sổ khách nên cũng thuộc phần người dùng.
 USER_PAGES = frozenset({
@@ -29,6 +35,11 @@ _HTML_USER = b'<html lang="vi" data-role="user"'
 
 def role(actor: str, admin_logins: frozenset[str] | None) -> str:
     return ADMIN if admin_logins is None or actor in admin_logins else USER
+
+
+def is_admin() -> bool:
+    """Yêu cầu đang xử lý là của quản lý (`CURRENT`)."""
+    return CURRENT.get() == ADMIN
 
 
 def _under(path: str, prefix: str) -> bool:

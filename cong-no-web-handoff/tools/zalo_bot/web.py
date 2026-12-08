@@ -7,7 +7,8 @@ Mỗi yêu cầu một kết nối, mỗi chiều một dòng JSON:
     API → bộ não  {"v":1,"type":"web_ask","ref":"<16 hex>","login":"…","text":"…"[,"buoc":true]}
     bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"<tên công cụ>"}   (0..n dòng, chỉ khi có "buoc": true)
     bộ não → API  {"v":1,"type":"web_step","ref":"…","tool":"nghi","chu":"…"}   (phần nghĩ, xen giữa các bước)
-    bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]}
+    bộ não → API  {"v":1,"type":"web_answer","ref":"…","outcome":"…","text":"…","notes":["…"],"link":"/…"|null[,"man":{…}]
+                   [,"chi_phi":{"cau":n,"hom_nay":n,"tran":n,"model":"…"}]}   (tiền nano-USD; API chỉ đưa quản lý, HOI-MAN-01 mục 8)
     API → bộ não  {"v":1,"type":"web_flag","ref":"<16 hex>","login":"…"}
     bộ não → API  {"v":1,"type":"web_flagged","ref":"…","ok":true|false[,"loi":"khong_co"]}
 
@@ -44,6 +45,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import copy
 import json
 import re
 import threading
@@ -61,7 +63,10 @@ MAX_THINKS = 24             # đoạn nghĩ mỗi câu (dòng `web_step` tên `n
 MAX_THINK_CHARS = 6000      # tổng chữ nghĩ mỗi câu
 TOOL_NAME = re.compile(r"^[a-z_]{1,40}$")
 ASK_KEYS = {"v", "type", "ref", "login", "text"}
-ASK_EXTRA = {"buoc", "cuoc"}   # tùy chọn: xin bước tra, mã cuộc
+ASK_EXTRA = {"buoc", "cuoc", "model"}   # tùy chọn: xin bước tra, mã cuộc, mức model (API chỉ gửi cho quản lý)
+# Mức model quản lý chọn cho từng câu trên trang Hỏi đáp (HOI-MAN-01 mục 8): (model, mức nghĩ) của bộ trả lời cũ, gọi thẳng
+# Anthropic. Hermes web chỉ chạy model trong config.yaml của nó, nên chọn mức nào khác "Thường" là đi bộ trả lời cũ.
+TIERS = {"nhanh": ("claude-haiku-5-5", "medium"), "ky": ("claude-opus-5-5", "high")}
 MAX_CONTEXTS = 5            # kết quả câu trước (sửa màn) giữ cho 5 cuộc dùng gần nhất mỗi login
 READ_SECONDS = 5            # API gửi dòng ngay khi nối; chậm hơn là kết nối lạ
 OFF = "Ô hỏi đáp chưa bật cho tài khoản này."
@@ -79,6 +84,7 @@ class Ask:
     text: str
     steps: bool = False     # API muốn nhận `web_step` trước câu trả lời
     chat: str | None = None  # mã cuộc trên trang Hỏi đáp (cuoc.py); None là trang cũ: ngữ cảnh theo login như trước
+    tier: str | None = None  # mức model (`TIERS`); None là "Thường": bộ trả lời đang bật cho login
 
 
 @dataclass(frozen=True)
@@ -111,7 +117,10 @@ def parse(line: bytes) -> Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Un
             raise ProtocolError("bad_text")
         if not isinstance(steps, bool):
             raise ProtocolError("bad_steps")
-        return Ask(ref, login, text.strip(), steps, cuoc.chat_id_of(data))
+        tier = data.get("model")
+        if "model" in data and tier not in TIERS:
+            raise ProtocolError("bad_model")
+        return Ask(ref, login, text.strip(), steps, cuoc.chat_id_of(data), tier)
     if kind == "web_flag" and set(data) == {"v", "type", "ref", "login"}:
         if not isinstance(data["ref"], str) or not REF.fullmatch(data["ref"]):
             raise ProtocolError("bad_ref")
@@ -212,9 +221,33 @@ class StepWriter:
                 self.writer.write(line)
 
 
-def reply(ref: str, outcome: str, text: str, notes: list[str] | tuple = (), link: str | None = None, screen: dict | None = None) -> bytes:
+def reply(ref: str, outcome: str, text: str, notes: list[str] | tuple = (), link: str | None = None, screen: dict | None = None,
+          cost: dict | None = None) -> bytes:
     payload = {"type": "web_answer", "ref": ref, "outcome": outcome, "text": text, "notes": list(notes), "link": link}
-    return _line({**payload, "man": screen} if screen else payload)
+    return _line({**payload, **({"man": screen} if screen else {}), **({"chi_phi": cost} if cost else {})})
+
+
+def tier_answerers(answerer) -> dict:
+    """Bộ trả lời cho từng mức model (`TIERS`): bản sao của bộ trả lời cũ, cùng khóa, cùng hạn mức ngày, chỉ khác model và mức
+    nghĩ. Bộ trả lời không phải `model.Answerer` (bản giả trong test, chưa bật model) thì không có mức nào: câu chọn mức đi như
+    "Thường"."""
+    if not isinstance(answerer, model.Answerer):
+        return {}
+    tiers = {}
+    for tier, (name, effort) in TIERS.items():
+        clone = copy.copy(answerer)   # Answerer không giữ gì riêng từng câu: bản sao nông dùng chung client, hạn mức, API
+        clone.model, clone.effort = name, effort
+        tiers[tier] = clone
+    return tiers
+
+
+def cost_of(service, spent: int, used: str | None) -> dict | None:
+    """Dòng chi phí của câu (nano-USD): tiền câu này, đã tiêu hôm nay, trần ngày, model đã trả lời. Không có hạn mức thì None."""
+    budget = getattr(service.answerer, "budget", None)
+    if budget is None:
+        return None
+    today, cap = budget.today(service.clock())
+    return {"cau": spent, "hom_nay": today, "tran": cap, "model": used or ""}
 
 
 def split(answer: model.Answer) -> tuple[str, list[str], str | None]:
@@ -325,12 +358,12 @@ class WebChannel:
         base = {"kenh": "web", "login": user.login, "ref": event.ref}
         ctx = context_key(user.login, event.chat)   # ngữ cảnh, kết quả câu trước: theo cuộc (có mã) hay theo login (trang cũ)
 
-        async def done(outcome: str, text: str, notes=(), link=None, screen=None, steps=(), thinks=()) -> bytes:
+        async def done(outcome: str, text: str, notes=(), link=None, screen=None, steps=(), thinks=(), cost=None) -> bytes:
             # Ghi lượt vào cuộc trước khi gửi về: trang đọc lại danh sách ngay khi nhận câu trả lời (cuoc.py).
             await cuoc.record(service, user.login, event.chat, cuoc.turn(
                 ref=event.ref, question=event.text, asked_ms=int(asked_at * 1000), outcome=outcome, text=text, notes=notes,
                 link=link, screen=screen, steps=steps, thinks=thinks, took_ms=int((service.clock() - asked_at) * 1000)))
-            return reply(event.ref, outcome, text, notes, link, screen)
+            return reply(event.ref, outcome, text, notes, link, screen, cost)
 
         if started - asked_at > core.STALE_SECONDS:
             # Câu chờ sau câu khác quá 10 phút: không trả lời số cũ, nhờ hỏi lại (như kênh Zalo, F9).
@@ -350,7 +383,8 @@ class WebChannel:
             history = await asyncio.to_thread(service.chats.history, user.login, event.chat)
         # Câu hỏi tiếp sửa màn: kết quả tra của câu trả lời trước (còn hạn) mở lại ở t1…tK (HOI-MAN-01 mục 4, man_truoc).
         previous = man_truoc.usable(service._previous.get(ctx), started) if history else None
-        answerer = service.web_answerer(user.login)   # Hermes web cho login trong `hermes_web` (HERMES-WEB-01)
+        # Hermes web cho login trong `hermes_web` (HERMES-WEB-01); quản lý chọn mức khác "Thường" thì bộ trả lời cũ với model đó.
+        answerer = service.tiers.get(event.tier) or service.web_answerer(user.login)
         # Chỉ truyền `progress`, `think` khi API xin bước: bộ trả lời không có các tham số đó (bản giả) vẫn chạy như trước.
         progress = StepWriter(event.ref, writer, service.dich) if event.steps and writer is not None else None
         steps = {"progress": progress.note, "think": progress.think} if progress is not None else {}
@@ -372,16 +406,18 @@ class WebChannel:
             if kept is not None:
                 keep_previous(service, user.login, ctx, kept)
             service.pins.remember(user.login, event.ref, ghim.recipe_of(result))   # nút Ghim của màn này
+        spent = result.cost_nano_usd + (progress.cost_nano_usd if progress is not None else 0)
+        used = getattr(answerer, "model", None)
+        used = used if isinstance(used, str) and used else service.cfg.model   # bản giả trong test không có model
         service.write_log({**base, "outcome": result.outcome, "bo": result.engine, "question": event.text, "tools": result.tools,
-                           "problems": result.problems, "model": service.cfg.model,
-                           "cost_nano_usd": result.cost_nano_usd + (progress.cost_nano_usd if progress is not None else 0),
+                           "problems": result.problems, "model": used, "cost_nano_usd": spent, **({"muc": event.tier} if event.tier else {}),
                            "steps": result.steps, "latency_ms": int((now - started) * 1000), "context_turns": len(history),
                            "man": (result.man or {}).get("loai"), "ket_qua_truoc": result.reused,
                            "tra_truoc": result.prefetched, **({"cuoc": True} if event.chat else {})}, now)
         text, notes, link = split(result)
         names = progress.names if progress is not None else result.tools[:MAX_STEPS]
         return await done(result.outcome, text, notes, link, result.man if result.outcome == "answered" else None,
-                          names, progress.thoughts if progress is not None else ())
+                          names, progress.thoughts if progress is not None else (), cost_of(service, spent, used))
 
 
 def context_key(login: str, chat: str | None) -> str:

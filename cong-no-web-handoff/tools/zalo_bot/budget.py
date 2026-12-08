@@ -82,6 +82,12 @@ class Budget:
             self._today(now)
             return self.spent < self.cap
 
+    def today(self, now: float) -> tuple[int, int]:
+        """(đã tiêu, trần) của ngày giờ VN hôm nay, nano-USD: trang Hỏi đáp hiện cho quản lý dưới mỗi câu (HOI-MAN-01 mục 8)."""
+        with self._lock:
+            self._today(now)
+            return self.spent, self.cap
+
     def add(self, model: str, usage: dict, now: float) -> int:
         amount = cost(model, usage)
         with self._lock:

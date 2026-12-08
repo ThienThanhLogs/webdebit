@@ -95,6 +95,10 @@ function makeServer(state) {
       const file = path.join(__dirname, route === '/hoi-dap.html' ? 'hoi-dap.html' : route.replace(/^\//, ''));
       if (!file.startsWith(__dirname) || !fs.existsSync(file)) return send(404, 'text/plain', 'not found');
       const type = file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'text/javascript';
+      // Người dùng (QUYEN-01): máy chủ thật gắn data-role="user" vào thẻ <html> của trang.
+      if (type === 'text/html' && state.role === 'user') {
+        return send(200, type, fs.readFileSync(file, 'utf8').replace('<html lang="vi"', '<html lang="vi" data-role="user"'));
+      }
       return send(200, type, fs.readFileSync(file));
     });
   });
@@ -994,5 +998,41 @@ test('Trang Hỏi đáp: ô tìm đầu thanh cuộc hỏi lọc theo tên khôn
     await ready(page);
     await page.waitForSelector('.hdt-ls-trong');
     assert.equal(await page.locator('#hdt-ls-tim').isVisible(), false);
+  });
+});
+
+// HOI-MAN-01 mục 8 (người dùng chọn 7/12/2026): quản lý chọn mức model cho câu sau và thấy chi phí dưới câu trả lời.
+const COST = { cau: 51_000_000, hom_nay: 1_231_000_000, tran: 10_000_000_000, model: 'claude-opus-5-5' };
+test('Trang Hỏi đáp: quản lý chọn mức model (nhớ khi tải lại), câu gửi kèm mức; dòng chi phí dưới câu trả lời; người dùng không có ô chọn', async () => {
+  await withPage({ answer: () => ({ ...ANSWER, chi_phi: COST }) }, async (page, state) => {
+    await ready(page);
+    const pick = page.locator('#hdt-muc');
+    assert.deepEqual(await pick.locator('option').allTextContents(), ['Thường · Sonnet 5.5', 'Nhanh · Haiku 5.5', 'Kỹ · Opus 5.5']);
+    assert.equal(await pick.inputValue(), '');
+    assert.equal(await pick.evaluate(node => Math.round(node.getBoundingClientRect().height)), 40);
+    await page.fill('#hdt-cau', 'Câu thường');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.hdt-chi-phi');
+    await pick.selectOption('ky');
+    assert.match(await pick.getAttribute('title'), /Opus 5\.5/);
+    await page.fill('#hdt-cau', 'Câu khó');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelectorAll('.hdt-chi-phi').length === 2);
+    assert.deepEqual(state.posts, [{ cau_hoi: 'Câu thường' }, { cau_hoi: 'Câu khó', model: 'ky' }]);
+    assert.equal(await page.locator('.hdt-chi-phi').last().textContent(), 'Opus 5.5 · câu này 0,051 USD · hôm nay 1,23/10 USD');
+    await page.reload();
+    await ready(page);
+    assert.equal(await page.locator('#hdt-muc').inputValue(), 'ky');
+    assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  });
+  await withPage({ role: 'user' }, async (page, state) => {
+    await ready(page);
+    await page.evaluate(() => localStorage.setItem('hoi-dap-muc', 'ky'));   // máy từng dùng bằng login quản lý
+    assert.equal(await page.locator('#hdt-muc').count(), 0);
+    await page.fill('#hdt-cau', 'Câu của người dùng');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.hdt-dap');
+    assert.deepEqual(state.posts, [{ cau_hoi: 'Câu của người dùng' }]);
+    assert.equal(await page.locator('.hdt-chi-phi').count(), 0);
   });
 });
