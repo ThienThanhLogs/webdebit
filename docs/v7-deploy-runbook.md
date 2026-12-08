@@ -338,7 +338,8 @@ Mẫu `<unit>.service` (không có biến môi trường mật khẩu):
 [Unit]
 Description=V7 ledger API
 After=<postgres_unit> tailscaled.service
-Requires=<postgres_unit>
+# Không Requires=/Wants= tới PostgreSQL: Requires= làm API tắt theo khi gói PostgreSQL nâng cấp (stop rồi start) mà không bật
+# lại; Wants= làm restart API bật lại PostgreSQL đang dừng bảo trì (docs/deploys/2026-12-09-api-dung-khi-nang-cap-postgresql.md).
 
 [Service]
 User=<os_user_app>
