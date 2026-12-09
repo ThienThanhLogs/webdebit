@@ -59,7 +59,7 @@ const SoKhachV7Ctx = (() => {
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
     busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images price split', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     // Phần vẽ vùng màn hình.
-    pageHead: ['tabs', 'hàm', 'core', 'phần trái đầu trang khách: Sổ khách / tên khách ▾, thanh bốn thẻ (TRANG-KHACH-01)'],
+    pageHead: ['tabs', 'hàm', 'core', 'phần trái đầu trang khách: tên khách ▾, thanh bốn thẻ (TRANG-KHACH-01)'],
     tabPanes: ['tabs', 'hàm', 'core', 'khung các thẻ ngoài thẻ Sổ (Tình hình, Trao đổi, Hồ sơ)'],
     overviewPane: ['overview', 'hàm', 'tabs', 'khung thẻ Tình hình vẽ từ bản GET đang vẽ (TRANG-KHACH-01, PR A2)'],
     contactPane: ['contact', 'hàm', 'tabs', 'khung thẻ Trao đổi hoặc Hồ sơ vẽ từ bản GET đang vẽ (TRANG-KHACH-01, PR A3)'],

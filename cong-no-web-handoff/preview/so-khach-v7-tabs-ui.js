@@ -29,7 +29,7 @@
 
   // ← Quay lại (audit UX 4.1): về trang vừa đến bằng lịch sử của tab (máy chủ gửi Referrer-Policy: no-referrer nên trang không
   // biết trang trước là trang nào); tab mới mở, chưa có trang trước, thì về Tổng quan.
-  // Đầu trang chung của bốn thẻ (canvas UuTien 3/11/2026): "Sổ khách / Tên ▾", bấm mở hộp đổi khách. Tên viết đủ, không cắt
+  // Đầu trang chung của bốn thẻ (canvas UuTien 3/11/2026): "Tên ▾" (SO-GON-08 mục 10 bỏ chữ "Sổ khách /": menu trái đã cho biết đang ở Sổ khách), bấm mở hộp đổi khách. Tên viết đủ, không cắt
   // (audit P1-1): tên dài thì xuống dòng. Mặt hàng · vận chuyển chỉ ở đầu thẻ Hồ sơ, không lặp ở đây.
   function who() {
     const label = live.customerName(customerId) ?? `#${customerId}`;
@@ -39,7 +39,7 @@
     const shown = name && label.startsWith(`${name} · `) ? `${name}${/ · sổ \d+$/.exec(label)?.[0] ?? ''}` : label;
     return '<div class="page-who"><button type="button" class="customer-switch" popovertarget="customer-picker" title="Đổi sang khách khác">'
       // data-hoi-dap-khach: ô chat Hỏi đáp đọc tên này để gợi ý câu hỏi về đúng khách đang mở (HOI-WEB-01 mục 8).
-      + `<span>Sổ khách / <span class="page-name" role="heading" aria-level="1" data-hoi-dap-khach>${escape(shown)}</span></span>`
+      + `<span><span class="page-name" role="heading" aria-level="1" data-hoi-dap-khach>${escape(shown)}</span></span>`
       + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>';
   }
   // Thẻ Sổ kèm số việc chờ, cùng cách đếm với chấm cam trên chip tháng (SO-GON-04 L1.3; `work` do so-khach-v7-month-ui.js đếm).

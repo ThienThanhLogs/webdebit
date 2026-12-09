@@ -143,10 +143,9 @@ test('Ưu tiên: số API cạnh phiếu thu, trên cột chuyến; mỗi số t
     voided_by_event: null, allocations: [{ month: '2026-09-01', amount_vnd: '150000000', superseded_by_event: null }] }];
 }));
 
-test('Ưu tiên: giữ NULL và số âm từ API; mở menu và đổi khách bằng bàn phím', async () => withPage(async ({ page, world }) => {
+test('Ưu tiên: giữ NULL và số âm từ API; không có ☰ ở màn máy tính; đổi khách bằng bàn phím', async () => withPage(async ({ page, world }) => {
   assert.deepEqual(await page.locator('.month-stats b').allTextContents(), ['–', '–', '–', '-12.345 đ']);
-  await page.locator('.nav-toggle').first().click();
-  assert.equal(await page.locator('.nav-toggle').first().getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.locator('.topbar>.nav-toggle:not(.picker-open)').isVisible(), false, 'SO-GON-08 mục 16: màn máy tính không có nút ☰');
   await page.locator('.customer-switch').focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('#customer-search').isVisible(), true);
@@ -156,8 +155,7 @@ test('Ưu tiên: giữ NULL và số âm từ API; mở menu và đổi khách b
   await settled(page);
   assert.equal(world.requests.length, 0);
   await page.goto(new URL('/so-khach-v7-live.html', page.url()).href);
-  await page.locator('.nav-toggle').first().click();
-  assert.equal(await page.locator('.nav-toggle').first().getAttribute('aria-expanded'), 'true', 'menu vẫn dùng được trước khi chọn khách');
+  assert.equal(await page.locator('.topbar>nav').isVisible(), true, 'menu vẫn dùng được trước khi chọn khách');
 }, world => { world.monthValues = { '2026-09-01': { prior_months_vnd: null, charges_vnd: null, received_vnd: null, end_of_month_vnd: '-12345' } }; }));
 
 test('Ưu tiên: 1265px có ba cột phí; màn hẹp chỉ cuộn ngang trong vùng sổ', async () => withPage(async ({ page, shot }) => {
