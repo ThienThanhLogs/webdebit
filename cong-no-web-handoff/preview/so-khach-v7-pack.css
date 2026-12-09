@@ -1090,9 +1090,11 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 }
 /* Cột Trừ nợ: mỗi tháng một dòng, tháng và số không bị bẻ đôi; các ô trong hàng thẳng theo dòng đầu. Cột co theo nội dung, tham chiếu dùng phần còn lại. */
 /* Bảng phiếu ôm theo nội dung (góp ý 6/11/2026): ghi chú, trừ nợ và số tiền đứng gần nhau, mắt không phải đi qua khoảng trống.
-   SK-N4 (audit 25/11/2026): khối phiếu (dòng tiêu đề và nút) rộng hết ô, chỉ bảng ôm nội dung — nút "+ Ghi phiếu thu" luôn ở
-   mép phải thẻ tháng, mọi sổ mọi tháng cùng một chỗ (trước đây khối ôm theo bảng nên nút chạy theo độ dài tham chiếu). */
-.pay-block{width:auto}
+   SK-N4 (audit 25/11/2026): khối phiếu (dòng tiêu đề và nút) có bề ngang cố định, chỉ bảng ôm nội dung — nút "+ Ghi phiếu thu"
+   mọi sổ mọi tháng cùng một chỗ (trước đây khối ôm theo bảng nên nút chạy theo độ dài tham chiếu).
+   SO-GON-08 gói 3: khối rộng hết ô nhưng tối đa 800px. Màn 1280 ô hẹp hơn mức đó nên nút vẫn ở mép phải thẻ tháng; màn rộng nút
+   đứng gần bảng phiếu thay vì cách vài trăm px. */
+.pay-block{width:auto;max-width:800px}
 .pay-block .pay-list{width:auto;min-width:min(640px,100%);max-width:100%;table-layout:auto}
 /* SK-N9: ô ngày, hình thức của khoản thu sổ gốc không có số liệu ghi chữ nhạt, không ghi "–" không tên. */
 .pay-list td.pay-unset{color:var(--ink-2);font-size:13px}
