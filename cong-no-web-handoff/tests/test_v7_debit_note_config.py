@@ -21,10 +21,10 @@ class DebitNoteConfigTest(unittest.TestCase):
         path.write_text(json.dumps(data, ensure_ascii=False) if not isinstance(data, str) else data, encoding="utf-8")
         return str(path)
 
-    def test_default_is_v3_with_public_company_and_no_bank(self):
+    def test_default_is_v3_with_no_company_and_no_bank(self):
         body = config.load("")
         self.assertEqual(body["template"], "v3")
-        self.assertEqual(body["company"]["email"], "hth.logs@gmail.com")
+        self.assertEqual(body["company"], dict.fromkeys(("name", "address", "tax_id", "tel", "email")))   # công ty thật ở file riêng trên máy chủ
         self.assertIsNone(body["company"]["tax_id"])
         self.assertEqual({key: body["payment"][key] for key in ("beneficiary", "bank", "account", "swift")},
                          {"beneficiary": None, "bank": None, "account": None, "swift": None})

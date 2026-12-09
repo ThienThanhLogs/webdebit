@@ -8932,13 +8932,12 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const { root, model, live, customerId, escape, monthLabel } = ctx;
   if (typeof document.createElement !== 'function') return;   // trang thử không có DOM thật
   const printer = DebitNotePrint, writer = DebitNoteXlsx;     // debit-note-print.js, debit-note-xlsx.js (và debit-note-v4*.js) nạp trước
-  // Bên phát hành chọn được; chỉ điền sẵn thông tin công khai, phần còn lại người lập điền một lần, trình duyệt nhớ.
-  const ISSUERS = [
-    { code: 'HTH', label: 'HTH Logistics', issuer: { name: 'HTH LOGISTICS DV TM CO.,LTD',
-      address: '21/20/15 Le Cong Phep Street, An Lac Ward, Ho Chi Minh City, Vietnam', email: 'hth.logs@gmail.com' } },
-    { code: 'NSX', label: 'Nông Sản Xanh', issuer: { name: 'GREEN AGRICULTURAL PRODUCTS EXPORT TRADING CO.,LTD', taxId: '0319147624' } },
-    { code: 'DN', label: 'Công ty khác', issuer: {} },
-  ];
+  // Bên phát hành chọn được. Công ty mình (HTH) điền sẵn từ cấu hình máy chủ (company của GET /api/v7/debit-note/config,
+  // repo public không ghi tên, địa chỉ thật); bên khác người lập điền một lần, trình duyệt nhớ.
+  const ISSUERS = [{ code: 'HTH', label: 'HTH' }, { code: 'NSX', label: 'NSX' }, { code: 'DN', label: 'Công ty khác' }];
+  let ownCompany = {};   // config.company, đặt mỗi lần mở hộp
+  const fromConfig = company => Object.fromEntries(Object.entries({ name: company.name, address: company.address, taxId: company.tax_id,
+    tel: company.tel, email: company.email }).filter(([, value]) => value));
   const PROFILE_KEY = 'debit-note:v3:profiles', CUSTOMER_KEY = `debit-note:v3:customer:${customerId}`;
   const read = key => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? {}; } catch { return {}; } };
   const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* không nhớ được cũng không sao */ } };
@@ -8946,7 +8945,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const blankPayment = { beneficiary: '', address: '', bank: '', bankAddress: '', account: '', currency: 'USD', swift: '' };
   const profile = code => {
     const saved = read(PROFILE_KEY)[code] ?? {};
-    return { issuer: { ...blankIssuer, ...ISSUERS.find(item => item.code === code)?.issuer, ...saved.issuer }, payment: { ...blankPayment, ...saved.payment } };
+    return { issuer: { ...blankIssuer, ...(code === 'HTH' ? fromConfig(ownCompany) : {}), ...saved.issuer }, payment: { ...blankPayment, ...saved.payment } };
   };
 
   const dialog = document.createElement('div');
@@ -9414,6 +9413,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     try { config = await configLoad; } catch (error) { configError = CongNoNet.messageOf(error); configLoad = null; }
     const asked = new URLSearchParams(location.search).get('debit');
     const template = ['v3', 'v4'].includes(asked) ? asked : config?.template ?? 'v3';
+    ownCompany = config?.company ?? {};
     if (template !== 'v4') { showV3(monthKey, opener); return; }
     // Danh bạ đọc lại mỗi lần mở hộp (Sheet sửa xong thì lần mở sau thấy); lỗi thì hộp vẫn dùng như trước.
     let directory = null, directoryError = '';
