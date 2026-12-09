@@ -121,6 +121,25 @@ test('Thiếu giá: nền cả ô, nhập ngay trong ô với một viền focus
   assert.deepEqual(world.requests, []);
 }, handoff));
 
+test('Ô chữ, ô ngày và Tuyến đang sửa cùng khung với ô tiền: viền đậm ở ô bảng, ô nhập không viền, không tràn ô', async () => withPage(async ({ page, world, shot }) => {
+  // Góp ý 10/12/2026: ô ngày/chủ hàng từng có viền mảnh riêng của ô nhập, rộng hơn ô bảng nên tràn sang cột bên và bị cắt.
+  for (const field of ['event_date', 'shipper', 'carrier', 'origin']) {
+    await page.locator(`.trip-list .info-edit[data-kind="trip"][data-id="11"][data-field="${field}"]`).click();
+    const frame = await page.locator('.info-input').evaluate(node => {
+      const style = getComputedStyle(node), cell = node.closest('td'), box = node.getBoundingClientRect(), outer = cell.getBoundingClientRect();
+      return { border: style.borderTopWidth, outline: style.outlineWidth, cellOutline: getComputedStyle(cell).outlineWidth,
+        cellOffset: getComputedStyle(cell).outlineOffset, inside: box.left >= outer.left && box.top >= outer.top && box.bottom <= outer.bottom
+          && (box.right <= outer.right || cell.classList.contains('route-cell')) };
+    });
+    assert.deepEqual(frame, { border: '0px', outline: '0px', cellOutline: '2px', cellOffset: '-2px', inside: true }, field);
+    await shot(`text-edit-${field}`);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.info-input').count(), 0);
+  }
+  await settled(page);
+  assert.deepEqual(world.requests, []);
+}, handoff));
+
 test('Ưu tiên: số API cạnh phiếu thu, trên cột chuyến; mỗi số tháng một chỗ; không ghi tiền khi mở sổ', async () => withPage(async ({ page, world, shot }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   const geometry = await page.evaluate(() => {

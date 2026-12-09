@@ -102,7 +102,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger td.missing{background:var(--warning-soft);color:#6b4000;font-size:14px;font-weight:600}
 /* GIA-BOOKING-01: giá booking gợi ý dưới chữ "chưa có giá"; bấm ô là điền sẵn, Enter mới ghi. */
 .ledger td.missing>.booking-fill{display:block;color:var(--ink-2);font-size:13px;font-weight:400;white-space:nowrap;text-decoration:underline dotted;text-underline-offset:3px}
-.route-cell{white-space:nowrap;overflow:hidden!important;text-overflow:ellipsis}.route-cell .info-edit{display:inline;padding:0;cursor:text}.route-cell .info-edit:focus-visible{outline:2px solid #2a78d6}.route-cell input.info-input{display:inline-block;width:100%;min-width:70px}.route-arrow{color:var(--ink-2)}
+.route-cell{white-space:nowrap;overflow:hidden!important;text-overflow:ellipsis}.route-cell .info-edit{display:inline;padding:0;cursor:text}.route-cell .info-edit:focus-visible{outline:2px solid #2a78d6}.route-cell input.info-input{display:inline-block;box-sizing:border-box;width:100%;min-width:70px;height:26px;margin:0;padding:0 4px;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;vertical-align:middle}.route-arrow{color:var(--ink-2)}
 /* SK-N5: Tuyến không vừa thì cắt nơi đi trước (còn một hai chữ và "…"), giữ nơi đến; chữ đủ ở chữ rê chuột (so-khach-v7-ui.js).
    Ô td vẫn là ô bảng để cao theo dòng và nhận nền của dòng (dòng KHÁC, dòng vừa chuyển); hộp flex là div .route-in bên trong
    (con: nơi đi, mũi tên, nơi đến — so-khach-v7-trips-ui.js route()). Đặt flex thẳng lên td làm ô tách khỏi dòng (28/11/2026). */
@@ -168,10 +168,14 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .trip-list tr[data-row]>td.trip-amount{background:var(--col-total-body);color:var(--col-total-ink);font-weight:600}
 /* Cùng khoảng đệm ở tiêu đề, ô tiền và tổng để số không dính mép màu. */
 .ledger .columns th.num,.trip-list td.num,.ledger tr.subtotal td.num{padding-left:10px;padding-right:10px;font-variant-numeric:tabular-nums}
-.trip-list td:has(>:is(.money-input,.fee-own-input):focus){outline:2px solid var(--accent-ink);outline-offset:-2px}
+/* Ô đang sửa (tiền, chữ, ngày) cùng một khung: viền đậm ôm cả ô bảng, ô nhập không viền nằm gọn trong ô (góp ý 10/12/2026). */
+/* Ô Tuyến: ô nhập nơi đi/đến nằm sâu trong hộp cắt chữ, nên viền kẻ ở cả ô Tuyến. */
+.trip-list td:is(:has(>:is(.money-input,.fee-own-input,.info-input):focus),.route-cell:has(.info-input:focus)){outline:2px solid var(--accent-ink);outline-offset:-2px}
 /* SO-GON-08 (gói 2): ô đang sửa nền trắng, tách khỏi màu thân cột; ô thiếu giá giữ nền vàng để vẫn thấy là ô chưa có giá. */
-.trip-list td:not(.missing):has(>:is(.money-input,.fee-own-input):focus){background:var(--surface)}
-.ledger .trip-list td>input:is(.money-input,.fee-own-input){display:block;box-sizing:border-box;width:100%;height:26px;margin:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;text-align:right;box-shadow:none}
+.trip-list td:not(.missing):is(:has(>:is(.money-input,.fee-own-input,.info-input):focus),.route-cell:has(.info-input:focus)){background:var(--surface)}
+.ledger .trip-list td>input:is(.money-input,.fee-own-input,.info-input){display:block;box-sizing:border-box;width:100%;height:26px;margin:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;text-align:right;box-shadow:none}
+/* Ô chữ và ngày không có khoảng đệm ngang (khác ô tiền 10px): chữ lùi 4px để không dính viền, canh trái như lúc xem. */
+.ledger .trip-list td>input.info-input:not(.money-input){padding:0 4px;text-align:left}
 /* SK-G4: lời nhắc đơn vị ở ô Đơn giá đang sửa nổi ngay dưới ô (che tạm hàng dưới), không xuống dòng trong ô nên hàng không cao
    thêm và bảng không nhảy. Chữ nhắc do so-khach-v7-edit-ui.js unitHint() đặt. */
 .trip-list td:has(>.cell-unit){position:relative;overflow:visible}
