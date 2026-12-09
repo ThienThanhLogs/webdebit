@@ -415,6 +415,11 @@ def restore(folder, target_db, pg=None):
     # CREATE SCHEMA also detects a concurrent restore; failure rolls back everything.
     with (folder / DUMP).open("rb") as stream:
         target.run("pg_restore", "-w", "--exit-on-error", "--single-transaction", stdin=stream)
+    # pg_restore không mang thống kê: chưa ANALYZE thì planner quét tuần tự, tổng nợ mọi sổ trên bản vừa phục hồi mất 55–60
+    # giây so với 17 giây trên DB thật (9/12/2026), sát hạn 60 giây của Snapshot.query. Chỉ phân tích các schema vừa nạp.
+    target.sql("DO $$DECLARE t regclass; BEGIN FOR t IN SELECT c.oid FROM pg_class c "
+               f"JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ({names}) AND c.relkind IN ('r','p','m') "
+               "LOOP EXECUTE format('ANALYZE %s', t); END LOOP; END $$;")
     with Snapshot(target) as snapshot:
         actual = database_state(snapshot)
     return report(expected, actual)
