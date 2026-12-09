@@ -189,7 +189,7 @@ Thứ tự:
 ## Câu hỏi mở
 
 Đã trả lời 9/12/2026 ([`JOB-01`](../docs/decisions/job-01.md)): máy im báo 7–20 giờ; cho nghỉ "Đối chiếu cont",
-`HTH-XingXing-AutoReply`, `Webdebit Hermes Quan Ly`, `ZaloAgentNewPC`, `WebDebitInsuranceSync`; `D:\zalu`, `D:emoteonha` lên
+`HTH-XingXing-AutoReply`, `Webdebit Hermes Quan Ly`, `ZaloAgentNewPC`, `WebDebitInsuranceSync`; `D:\zalu`, `D:\remoteonha` lên
 `ThienThanhLogs` (riêng tư); container Hermes vào danh sách và máy canh.
 
 Còn mở: email cho nhóm máy PC là một check mới riêng (đề xuất) hay gộp vào check Zalo. Hỏi lại khi làm PR 2.
