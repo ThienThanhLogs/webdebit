@@ -6,7 +6,7 @@
 | ĐÃ TRIỂN KHAI | `hao`, 23/10/2026: user deploy, script root-owned, sudoers, khóa SSH một lệnh, unit trỏ symlink release, Tailscale tag `tag:ci`, Environment `hao` có người duyệt. **28/10/2026:** người dùng bỏ *Required reviewers* (dự án chỉ một người làm), Environment chỉ còn luật nhánh `main`; kiểm bằng GitHub API cùng ngày |
 | ĐÃ KIỂM CHỨNG | Lượt `Deploy hao` xanh trên GitHub cho commit `3608c9d` (từ đầu tới cuối: Tailscale, SSH, đẩy gói, restart, kiểm sống). Script thử trong Docker với `systemctl`/`curl` giả: deploy, tự quay lại khi kiểm sống lỗi, bỏ qua cùng SHA, từ chối SHA sai |
 | ĐÃ TRIỂN KHAI (8/12/2026) | Script có bước đọc thử `/healthz/sau-deploy` ([`BAN-MOI-01`](../specs/v7-ban-moi.md)) cài lại trên `hao`, [nhật ký](deploys/2026-12-08-ban-moi.md); cùng ngày cài bản giữ mốc số sổ và in mã bất biến, [nhật ký](deploys/2026-12-08-kiem-bat-bien-sau-deploy.md) |
-| ĐÃ TRIỂN KHAI (9/12/2026) | [Bản thử](#bản-thử-staging) chạy trên `hao` (script, unit, timer 04:30, DB bản sao, Serve 8446), [nhật ký](deploys/2026-12-09-ban-thu-staging.md). Cổng `STAGING_CONF` trên `hao` chưa bật: bật sau khi lệnh áp migration lên bản thử ([`MIGRATION-BAN-THU-01`](decisions/migration-ban-thu-01.md)) merge. Lượt `Deploy hao` đầu tiên đi qua bản thử là lượt merge có đổi mã app kế tiếp |
+| ĐÃ TRIỂN KHAI (9/12/2026) | [Bản thử](#bản-thử-staging) chạy trên `hao` (script, unit, timer 04:30, DB bản sao, Serve 8446), [nhật ký](deploys/2026-12-09-ban-thu-staging.md). Lượt `Deploy hao` đầu tiên đi qua bản thử: `71f0bda0` (#932). Cổng `STAGING_CONF` **bật** trên `hao` 13:44 ngày 9/12/2026 ([`MIGRATION-BAN-THU-01`](decisions/migration-ban-thu-01.md), [nhật ký](deploys/2026-12-09-bat-cong-ban-thu.md)): SHA bản thử chưa chạy bị từ chối mã 6, đã thử |
 | CÒN MỞ | Tự quay lại khi kiểm sống lỗi chưa thử trên `hao` thật; bước đọc thử chỉ soát một sổ mẫu và tổng Tổng quan (soát cả sổ là việc của [máy canh](../specs/v7-luoi-an-toan.md)); giao diện sau deploy cần người dùng thử tay; máy canh chưa canh lượt làm mới bản thử (`v7-staging-refresh` `failed` với mã 5, 6, 7 không báo đi đâu, phải xem `systemctl --failed`), thêm vào máy canh ở PR sau; mọi action đã ghim SHA (31/10/2026, Dependabot nâng); setting repo *require SHA pinning*, Dependabot alerts và CodeQL default setup bật 23/11/2026 (người dùng cho phép, audit vận hành O10) |
 
 Luồng: merge vào `main` → `Tests` xanh trên đúng SHA → job `Deploy hao` tự chạy (Environment `hao`, không người duyệt từ 28/10/2026)
@@ -78,13 +78,12 @@ deploy](#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) (cùng mã) thì 
 tự quay lại, job đỏ ở bước "Lên bản thử (staging)", máy thật không đổi. Gom các lượt lên máy thật thành đợt
 ([`DEPLOY-DOT-01`](decisions/deploy-dot-01.md)) đã bị bác 9/12/2026: merge xong vẫn tự lên máy thật ngay sau bản thử.
 
-Cổng thứ hai, trên chính `hao`: bật sau khi cách áp migration lên bản thử có lệnh và script
-([`MIGRATION-BAN-THU-01`](decisions/migration-ban-thu-01.md), [migration với bản thử](#migration-với-bản-thử)); trạng thái bật
-ghi trong bảng đầu trang và nhật ký. Bật
-bằng dòng `STAGING_CONF=/etc/webdebit-deploy-staging.conf` trong `/etc/webdebit-deploy.conf`: script máy thật từ chối (mã 6,
-không mở gói, không restart) mọi SHA mà bản thử chưa chạy, kể cả release tay; lối thoát duy nhất là
-[sửa gấp](#sửa-gấp-khi-bản-thử-hỏng). Chưa bật thì chỉ thứ tự bước trong workflow giữ bản thử trước; release tay vẫn lên thẳng
-máy thật. Script đã cài trên `hao` có sẵn cổng này, chỉ thiếu dòng conf.
+Cổng thứ hai, trên chính `hao`: **bật từ 9/12/2026** ([`MIGRATION-BAN-THU-01`](decisions/migration-ban-thu-01.md),
+[migration với bản thử](#migration-với-bản-thử), [nhật ký](deploys/2026-12-09-bat-cong-ban-thu.md)), bằng dòng
+`STAGING_CONF=/etc/webdebit-deploy-staging.conf` trong `/etc/webdebit-deploy.conf`. Script máy thật từ chối (mã 6, không mở
+gói, không restart) mọi SHA mà bản thử chưa chạy, kể cả release tay; lối thoát duy nhất là
+[sửa gấp](#sửa-gấp-khi-bản-thử-hỏng). Gỡ dòng đó thì chỉ còn thứ tự bước trong workflow giữ bản thử trước; release tay lại lên
+thẳng máy thật.
 
 | Phần | Repo → `hao` |
 | --- | --- |

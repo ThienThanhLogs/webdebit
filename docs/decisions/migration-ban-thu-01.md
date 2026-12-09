@@ -34,5 +34,6 @@ biên lúc làm mới đêm do Claude (phiên (f)) chọn theo hai cách phiên 
 
 ## Trạng thái
 
-ĐÃ CHỐT (9/12/2026). Lệnh `--ban-thu`, kiểm lúc làm mới và runbook có trong PR làm quyết định này; cổng `STAGING_CONF` bật
-trên `hao` sau khi PR đó merge (nhật ký trong [`docs/deploys/`](../deploys/README.md)).
+ĐÃ CHỐT (9/12/2026). Lệnh `--ban-thu`, kiểm lúc làm mới và runbook vào `main` ở #932 (`71f0bda0`). ĐÃ TRIỂN KHAI trên `hao`
+13:41–13:50 cùng ngày: script làm mới cài lại, cổng `STAGING_CONF` bật, SHA bản thử chưa chạy bị từ chối mã 6
+([nhật ký](../deploys/2026-12-09-bat-cong-ban-thu.md)). Chưa có đợt migration nào đi theo thứ tự này.
