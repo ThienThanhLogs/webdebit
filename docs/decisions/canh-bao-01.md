@@ -179,3 +179,17 @@ chi tiết. Không đổi kênh, DB, quyền hay tiền.
 
 Chi tiết ở [spec](../../specs/v7-canh-bao.md), cách cài ở
 [runbook](../v7-deploy-runbook.md#máy-canh-báo-email-canh-bao-01--timer-v7-watchdog).
+
+## Bổ sung 9/12/2026: kênh bot Zalo chưa cài
+
+Người dùng nói "ok sửa" ngày 9/12/2026 khi Claude báo mục "Bot Zalo: tiến trình kênh không nối với bộ não". Đọc trên `hao` thấy
+không có lỗi mới: kênh `v7-zalo-kenh` chưa từng cài (chờ nick phụ, runbook ZALO-BOT-01). Cờ trả lời `WEBDEBIT_ZALO_BOT=1` bật
+cho ô chat web từ 4/12/2026, nên kênh luôn "offline", và mục này đỏ suốt 7–20 giờ mỗi ngày. Mỗi lần bộ não khởi động lại, số
+phút đếm lại từ đầu. Claude đặt chi tiết. Không đổi kênh, nhóm, câu báo, DB hay tiền.
+
+- Máy canh hỏi systemd `LoadState` của `v7-zalo-kenh.service`. `not-found` thì bỏ dòng kênh. Bộ não im, bộ não báo lỗi, hạn
+  mức và lượt tự kiểm công cụ vẫn báo như cũ.
+- Hỏi systemd lỗi thì coi như kênh đã cài và vẫn báo, để kênh hỏng thật không bị giấu.
+- Cài kênh theo runbook thì unit có mặt và mục kênh tự canh lại, không cần sửa máy canh.
+
+Chi tiết ở [spec bot Zalo](../../specs/zalo-bot.md), test ở `tests/test_zalo_bot.py`.

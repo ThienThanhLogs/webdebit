@@ -596,7 +596,9 @@ def check_zalo(now: dt.datetime) -> list[str]:
 
 
 # ZALO-BOT-01: bot Zalo hỏi đáp chạy trên hao. Canh trong giờ làm việc như máy Zalo: bộ não im quá 15 phút, hoặc (khi cờ trả lời bật)
-# kênh không ở trạng thái nhận tin quá 15 phút. Chưa cài bot (không có file) thì im.
+# kênh không ở trạng thái nhận tin quá 15 phút. Chưa cài bot (không có file) thì im. Chưa cài kênh (unit `v7-zalo-kenh` không có,
+# chờ nick phụ; bổ sung 9/12/2026) thì không canh kênh: cờ trả lời bật cho ô chat web làm kênh "offline" suốt và báo nhầm mỗi ngày.
+ZALO_KENH_UNIT = "v7-zalo-kenh.service"
 ZALO_BOT_TEXT = {"login_required": "nick phụ cần quét QR đăng nhập lại", "login_pending": "đang chờ quét QR",
                  "kicked": "nick phụ bị phiên khác đá ra (có ai mở nick phụ trên Zalo Web hay Zalo PC?)",
                  "offline": "tiến trình kênh không nối với bộ não", "connecting": "kênh nối mãi chưa được", "error": "kênh báo lỗi",
@@ -605,6 +607,14 @@ ZALO_BOT_TEXT = {"login_required": "nick phụ cần quét QR đăng nhập lạ
 
 # Bộ đếm trong ngày của bot (F8): hết hạn mức là báo ngay; "chưa chắc" và lỗi model vượt ngưỡng ngày thì báo.
 ZALO_BOT_DAILY = {"not_sure": 5, "error": 3}
+
+
+def zalo_kenh_installed() -> bool:
+    """Unit kênh có trên máy. Hỏi systemd lỗi thì coi như có, để kênh hỏng thật không bị giấu."""
+    try:
+        return systemctl_show(ZALO_KENH_UNIT, "LoadState").get("LoadState") != "not-found"
+    except (OSError, subprocess.SubprocessError):
+        return True
 
 
 def check_zalo_bot(now: dt.datetime) -> list[str]:
@@ -632,7 +642,7 @@ def check_zalo_bot(now: dt.datetime) -> list[str]:
         return [f"Bot Zalo im lặng{since}: bộ não không ghi nhịp tim quá {limit} phút."]
     found = usage
     minutes = view["kenh_minutes"]
-    if view["enabled"] and view["kenh"] != "online" and (minutes is None or minutes > limit):
+    if view["enabled"] and view["kenh"] != "online" and (minutes is None or minutes > limit) and zalo_kenh_installed():
         how = "" if minutes is None else f", {minutes} phút"
         found.append(f"Bot Zalo: {ZALO_BOT_TEXT.get(view['kenh'], ZALO_BOT_TEXT['unknown'])}{how}.")
     if view["error"]:
