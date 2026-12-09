@@ -62,7 +62,7 @@ grants=$(sql "SELECT format('GRANT %s ON DATABASE %I TO %s%s', a.privilege_type,
 sql "DROP DATABASE IF EXISTS $NEW WITH (FORCE)"
 sql "CREATE DATABASE $NEW TEMPLATE template0"
 sql "REVOKE ALL ON DATABASE $NEW FROM PUBLIC"
-while IFS= read -r grant; do sql "$grant"; done <<< "$grants"
+while IFS= read -r grant; do sql "$grant" < /dev/null; done <<< "$grants"
 echo "quyền DB chép theo $SOURCE_DB: $(wc -l <<< "$grants") mục"
 
 # restore in MATCH/MISMATCH rồi từng dòng đếm và tổng từng sổ: journal chỉ giữ hai dòng đầu (số bảng, số sổ), không số tiền.
