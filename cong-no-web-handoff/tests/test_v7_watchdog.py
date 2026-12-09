@@ -457,8 +457,9 @@ class CollectTests(Base):
             self.assertEqual(dog.check_wal(NOON), ["Không đọc được trạng thái lưu WAL (archiver.json).",
                                                    "Không đọc được trạng thái lưu WAL (info.json)."])
 
-    def test_insurance_job_goes_to_the_zalo_group_and_a_failure_hides_nothing(self):
-        """Bổ sung 9/12/2026 (BAO-HIEM-ZALO-01 F3): job giấy bảo hiểm Zalo trên hao báo về nhóm Zalo; module hỏng chỉ thành một dòng."""
+    def test_insurance_job_goes_to_its_own_group_and_a_failure_hides_nothing(self):
+        """Bổ sung 9/12/2026 (BAO-HIEM-ZALO-01 F3): job giấy bảo hiểm Zalo trên hao báo về nhóm riêng `baohiem` (lúc đầu chung nhóm
+        Zalo, tách cùng ngày); module hỏng chỉ thành một dòng."""
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
                  ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
         for item in quiet.values():
@@ -470,7 +471,7 @@ class CollectTests(Base):
         seen = []
         groups = dog.collect_groups(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
                                     insurance=lambda now: seen.append(now) or [line], **rest)
-        self.assertIn(("zalo", [line]), groups)
+        self.assertIn(("baohiem", [line]), groups)
         self.assertEqual(seen, [NOON])
         found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
                             insurance=lambda now: (_ for _ in ()).throw(ImportError("v7_insurance_watch")), **rest)
@@ -893,9 +894,21 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(set(routes), set(dog.GROUPS))
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL": "https://hc/main", "WEBDEBIT_ALERT_PING_URL_TIEN": "https://hc/tien"})
         self.assertEqual(routes, {"tien": "https://hc/tien", "luoi": "https://hc/tien", "saoluu": "https://hc/main", "zalo": "https://hc/main",
-                                  "banthu": "https://hc/main"})
+                                  "baohiem": "https://hc/main", "banthu": "https://hc/main"})
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL_LUOI": "https://hc/luoi", "WEBDEBIT_ALERT_PING_URL_ZALO": ""})
         self.assertEqual((main, routes), ("", {"luoi": "https://hc/luoi"}))
+
+    def test_insurance_has_its_own_check_else_shares_zalo_else_main(self):
+        """Bổ sung 9/12/2026: nhóm Zalo đỏ cả 7–20 giờ khi máy Zalo ở PC im, che lỗi mới của job giấy bảo hiểm; chưa có link riêng thì
+        job đi chung check Zalo như lúc đầu, không có cả hai thì về check chính."""
+        main = {"WEBDEBIT_ALERT_PING_URL": "https://hc/main"}
+        self.assertEqual(dog.ping_routes(main)[1]["baohiem"], "https://hc/main")
+        zalo = {**main, "WEBDEBIT_ALERT_PING_URL_ZALO": "https://hc/zalo"}
+        self.assertEqual(dog.ping_routes(zalo)[1]["baohiem"], "https://hc/zalo")
+        _main, routes = dog.ping_routes({**zalo, "WEBDEBIT_ALERT_PING_URL_BAOHIEM": " https://hc/bh "})
+        self.assertEqual((routes["zalo"], routes["baohiem"]), ("https://hc/zalo", "https://hc/bh"))
+        _main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL_BAOHIEM": "https://hc/bh"})
+        self.assertEqual(routes, {"baohiem": "https://hc/bh"})
 
     def test_staging_refresh_follows_backups_until_it_has_its_own_check(self):
         """Bổ sung 9/12/2026: nhóm bản thử chưa có link riêng thì đi chung check sao lưu, không có cả hai thì về check chính."""
@@ -906,7 +919,8 @@ class RouteTests(unittest.TestCase):
 
 
 ENV_KEYS = ("WEBDEBIT_ALERT_PING_URL", "WEBDEBIT_ALERT_PING_URL_TIEN", "WEBDEBIT_ALERT_PING_URL_LUOI", "WEBDEBIT_ALERT_PING_URL_SAOLUU",
-            "WEBDEBIT_ALERT_PING_URL_ZALO", "WEBDEBIT_ALERT_PING_URL_BANTHU")
+            "WEBDEBIT_ALERT_PING_URL_ZALO", "WEBDEBIT_ALERT_PING_URL_BAOHIEM",
+            "WEBDEBIT_ALERT_PING_URL_BANTHU")
 GROUPED = [("tien", ["Web báo lỗi (503)."]), ("tien", []), ("saoluu", []), ("luoi", ["Lưới: 1 sổ lệch."]), ("zalo", [])]
 
 
@@ -950,6 +964,19 @@ class MainTests(Base):
         self.assertEqual(json.loads(printed)["checks"], 5)
         self.assertNotIn("hc/", printed)
 
+    def test_insurance_lines_leave_the_red_zalo_check_once_they_have_their_own(self):
+        """Bổ sung 9/12/2026: check Zalo đỏ vì máy Zalo ở PC thì healthchecks.io không gửi email mới cho lỗi của job giấy bảo hiểm."""
+        groups = [("zalo", ["Máy Zalo im lặng từ 12:26 ngày 04/12."]),
+                  ("baohiem", ["Giấy bảo hiểm Zalo: bước nhập (cron 5 phút) không có kết quả mới từ 11:00 ngày 09/12 (1 giờ 0 phút)."])]
+        _code, send, _ = self.run_main(url="https://hc/main", groups=groups, zalo="https://hc/zalo")
+        self.assertEqual(sorted((call.args[0], call.args[1], call.kwargs["failed"]) for call in send.call_args_list), [
+            ("https://hc/main", "Ổn.", False), ("https://hc/zalo", f"{groups[0][1][0]}\n{groups[1][1][0]}", True)])
+        _code, send, printed = self.run_main(url="https://hc/main", groups=groups, zalo="https://hc/zalo", baohiem="https://hc/bh")
+        self.assertEqual(sorted((call.args[0], call.args[1], call.kwargs["failed"]) for call in send.call_args_list), [
+            ("https://hc/bh", groups[1][1][0], True), ("https://hc/main", "Ổn.", False), ("https://hc/zalo", groups[0][1][0], True)])
+        self.assertEqual(json.loads(printed)["checks"], 3)
+        self.assertNotIn("hc/", printed)
+
     def test_a_group_without_its_own_check_still_reaches_the_main_one(self):
         _code, send, _ = self.run_main(url="https://hc/main", groups=GROUPED, tien="https://hc/tien")
         self.assertEqual(sorted((call.args[0], call.args[1]) for call in send.call_args_list),
@@ -979,6 +1006,23 @@ class MainTests(Base):
         code, send, _ = self.run_main("--test-fail", url="https://hc/main", tien="https://hc/tien", luoi="https://hc/tien")
         self.assertEqual(sorted((call.args[0], call.args[1]) for call in send.call_args_list),
                          [("https://hc/main", dog.TEST_BODY), ("https://hc/tien", dog.TEST_BODY)])
+
+    def test_test_fail_with_a_group_only_wakes_the_check_of_that_group(self):
+        """Bổ sung 9/12/2026: thêm một check thì thử riêng nó; thử mọi check làm các check tiền, sao lưu đỏ giả và gửi email thừa."""
+        urls = {"tien": "https://hc/tien", "saoluu": "https://hc/saoluu", "zalo": "https://hc/zalo", "baohiem": "https://hc/bh"}
+        code, send, printed = self.run_main("--test-fail", "baohiem", url="https://hc/main", **urls)
+        self.assertEqual(code, 0)
+        send.assert_called_once_with("https://hc/bh", dog.TEST_BODY, failed=True)
+        self.assertEqual(json.loads(printed)["checks"], 1)
+        _code, send, _ = self.run_main("--test-fail", "baohiem", url="https://hc/main", zalo="https://hc/zalo")
+        send.assert_called_once_with("https://hc/zalo", dog.TEST_BODY, failed=True)   # chưa có link riêng: thử check nó đang báo về
+        code, send, _ = self.run_main("--test-fail", "baohiem")   # chưa có link nào: không gửi
+        self.assertEqual((code, send.call_count), (0, 0))
+        code, send, printed = self.run_main("--test-fail", "bao-hiem", url="https://hc/main", **urls)
+        self.assertEqual((code, send.call_count), (2, 0))
+        self.assertNotIn("hc/", printed)
+        code, send, printed = self.run_main("--test-fail", "--dry-run", url="https://hc/main", **urls)   # không kèm nhóm: mọi check
+        self.assertEqual((code, send.call_count, json.loads(printed)["checks"]), (0, 0, 5))
 
     def test_failed_send_exits_non_zero(self):
         self.assertEqual(self.run_main(url="https://ping.test/x", sent=False)[0], 3)

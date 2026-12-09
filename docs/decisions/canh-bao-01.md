@@ -140,10 +140,26 @@ trên `hao` đứng 36 phút mà không gì báo. Claude đặt chi tiết. Khô
   `/srv/v7/insurance/watch/` (nhóm `v7app`), máy canh chỉ đọc bản chép. Bước chép dừng thì chỉ báo câu đó.
 - Nội dung báo chỉ có giờ, số đếm và trạng thái; chữ lỗi của trình duyệt không vào câu báo (có thể mang tên nhóm).
 - Giới hạn: chung check với máy Zalo và bot, nên khi nhóm Zalo đang đỏ vì máy Zalo thì lỗi mới của job không có email mới.
+  Gỡ cùng ngày bằng check riêng (mục dưới).
 
 Chi tiết ở [spec F3](../../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026), cách cài ở
 [runbook](../v7-deploy-runbook.md#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh). ĐÃ TRIỂN KHAI trên
 `hao` 9/12/2026: [nhật ký](../deploys/2026-12-09-canh-bao-bao-hiem-zalo-f3.md).
+
+## Bổ sung 9/12/2026: check riêng cho giấy bảo hiểm
+
+Người dùng chọn "Tách check riêng" ngày 9/12/2026 (chat, qua phiên rà việc tắt task Windows) sau khi Claude báo nhóm Zalo đỏ
+suốt 7–20 giờ (máy Zalo ở PC im từ 4/12/2026, kênh bot không nối với bộ não), nên ban ngày lỗi mới của job giấy bảo hiểm không có
+email. Claude đặt chi tiết. Không đổi kênh, câu báo, DB hay tiền.
+
+- Nhóm thứ năm **bảo hiểm** (`baohiem`) nhận mục "giấy bảo hiểm Zalo" từ nhóm Zalo. Link riêng `WEBDEBIT_ALERT_PING_URL_BAOHIEM`
+  (check `webdebit giấy bảo hiểm`, chu kỳ 15 phút, chờ 45 phút); chưa có thì đi chung check Zalo như trước, không có cả hai thì
+  về check chính.
+- `--test-fail <nhóm>` chỉ gửi thử tới check nhóm đó đang báo về, để thêm một check không làm các check khác đỏ giả;
+  `--test-fail` không kèm nhóm vẫn gửi mọi check.
+
+Chi tiết ở [spec F3](../../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026), cách cài ở
+[runbook](../v7-deploy-runbook.md#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2).
 
 ## Bổ sung 9/12/2026: làm mới bản thử
 

@@ -2670,6 +2670,13 @@ Nhóm nào chưa có link riêng thì về check chính; riêng lưới an toàn
 báo hai việc mới trong nhóm tiền: `reconcile.json` ghi `mode` khác `fix`, và cầu dao hơn 40 khách lệch giữ hai lượt liền.
 Rollback: xóa bốn dòng, mọi nhóm về lại check chính.
 
+**Bổ sung 9/12/2026: check giấy bảo hiểm** ([`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-9122026-check-riêng-cho-giấy-bảo-hiểm)).
+Chủ sổ tạo check `webdebit giấy bảo hiểm` như bước 1 (chu kỳ 15 phút, chờ 45 phút, bật email). Claude làm như bước 2 với một
+dòng `WEBDEBIT_ALERT_PING_URL_BAOHIEM=…` (backup trước, giữ `root:v7app` 640): lượt máy canh sau đó có `"checks"` hơn trước một.
+Thử riêng check này: lệnh kiểm ở bước 6 của mục [giấy bảo hiểm Zalo](#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh),
+thay `--dry-run` bằng `--test-fail baohiem`, ra `"checks": 1` và chỉ check này có email thử; lượt timer kế gửi email hết lỗi
+khi job đang chạy đúng. Chưa có dòng này thì giấy bảo hiểm đi chung check Zalo. Rollback: xóa dòng.
+
 Máy 15 phút trong API (O4): `/healthz` phần `inbox` có `auto_flags`, `auto_errors_last_round`, `auto_error_rounds`,
 `last_write_at`. Nhóm tiền báo khi máy lỗi hai lượt liền, hay khi thiếu cờ so với `WEBDEBIT_ALERT_AUTO_FLAGS` (mặc định
 `text,trips,prices,road,ps,headers,table`, đúng drop-in `auto-sheet.conf`; đã thôi Sheet sổ nợ thì bỏ `prices,headers`). Sửa `WEBDEBIT_AUTO_SHEET` có chủ ý thì sửa biến này
@@ -2889,7 +2896,8 @@ sudo systemd-run --wait --pipe --quiet -p User=v7app -p Group=v7app -p Supplemen
    `-p Environment=WEBDEBIT_INSURANCE_WATCH_DIR=/srv/v7/insurance/watch-thu` vào lệnh trên: chỉ có một câu "bước chép trạng thái
    … dừng từ …". Xóa `watch-thu` sau đó.
 
-**Máy canh** (nhóm Zalo, cả ngày đêm): bảng ca và ngưỡng ở [spec F3](../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026).
+**Máy canh** (nhóm bảo hiểm, cả ngày đêm; check riêng `webdebit giấy bảo hiểm` từ 9/12/2026, chưa có link thì chung check Zalo,
+xem [Nhiều check](#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2)): bảng ca và ngưỡng ở [spec F3](../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026).
 Mốc "chưa mở nhóm" ở `/var/lib/v7-watchdog/bao-hiem-zalo.json`; `--dry-run` không ghi.
 
 **Hỏng thì làm gì.**
