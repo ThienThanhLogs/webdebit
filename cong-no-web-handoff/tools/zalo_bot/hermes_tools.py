@@ -28,7 +28,7 @@ from typing import Any
 
 import v7_office_mcp
 
-from . import man, model, phieu_nhap, tools
+from . import man, mo_cho, model, phieu_nhap, tools
 
 SERVER = {"name": "webdebit-so-web", "version": "1"}
 TICKET = re.compile(r"^[0-9a-f]{16}$")
@@ -53,6 +53,7 @@ class Session:
     recipe: list[tuple[str, dict]] = field(default_factory=list)   # (công cụ, tham số) của từng kết quả: ghim màn
     question: str = ""             # câu đang trả lời: `phieu_thu_nhap` chỉ nhận số tiền người hỏi đã gõ trong câu
     viec: list[dict] = field(default_factory=list)   # phiếu thu nháp (HOI-LAM-01 mục 1)
+    mo_them: list[dict] = field(default_factory=list)   # nút mở đúng chỗ (HOI-LAM-01 mục 4): bộ sau thay bộ trước
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -113,6 +114,11 @@ class Sessions:
                 if built is not None:
                     session.man, session.man_args = built, args
                 return reply
+            if name == mo_cho.NAME:
+                opened, reply = model.run_open(args, session.results, session.calls)
+                if opened is not None:
+                    session.mo_them = opened
+                return reply
             if name == phieu_nhap.NAME:
                 result, error = model.run_draft(args, session.results, session.calls, session.question,
                                                 tools._vn_today(session.ctx), session.viec)
@@ -126,9 +132,9 @@ class Sessions:
             return {"ma": f"t{len(session.results)}", **result}
 
     def table(self) -> v7_office_mcp.Table:
-        """Mọi công cụ của bot, `tinh`, `dung_man` và `phieu_thu_nhap` (Hermes web chỉ trả lời trên web). Công cụ quản lý vẫn liệt kê vì một Hermes
+        """Mọi công cụ của bot, `tinh`, `dung_man`, `phieu_thu_nhap` và `mo_dung_cho` (Hermes web chỉ trả lời trên web). Công cụ quản lý vẫn liệt kê vì một Hermes
         phục vụ mọi người; người vai trò user gọi thì `tools.run` trả `khong_co_cong_cu_nay`."""
-        definitions = [tool.schema() for tool in tools.TOOLS] + [model.CALC_TOOL, man.TOOL, phieu_nhap.TOOL]
+        definitions = [tool.schema() for tool in tools.TOOLS] + [model.CALC_TOOL, man.TOOL, phieu_nhap.TOOL, mo_cho.TOOL]
 
         def make(name: str) -> Callable[[dict[str, Any]], Any]:
             return lambda args: self.call(name, args)

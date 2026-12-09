@@ -1,6 +1,7 @@
 /* Sổ khách V7 bản live — mở từ "Việc cần làm" ở Tổng quan: ?loc=thieu-gia|cho-kiem tô các chuyến cần xử lý và có nút
  * nhảy tới từng dòng. TIM-CONT-01 (28/11/2026): mở từ kết quả tìm số cont ở ô Tìm khách, ?cont=<số> tô chuyến web và dòng
- * chuyến sổ gốc có đúng số cont đó (bỏ khoảng trắng, gạch, không phân biệt hoa thường), cùng thanh và nút nhảy. Không ẩn dòng nào, để số cộng trong tháng vẫn đọc đúng như sổ. Tách từ so-khach-v7-ui.js
+ * chuyến sổ gốc có đúng số cont đó (bỏ khoảng trắng, gạch, không phân biệt hoa thường), cùng thanh và nút nhảy. HOI-LAM-01 mục 4
+ * (8/12/2026): nút mở đúng chỗ của Hỏi đáp mở ?chuyen=<mã>[,<mã>…] (tối đa 20 mã chuyến web) tô đúng các chuyến bot nói tới. Không ẩn dòng nào, để số cộng trong tháng vẫn đọc đúng như sổ. Tách từ so-khach-v7-ui.js
  * (31/10/2026, DOM không đổi). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).loc = ctx => {
   'use strict';
@@ -12,11 +13,16 @@
   const contKey = value => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const opened = new URLSearchParams(location.search);
   const contWanted = contKey(opened.get('cont'));
-  let locKind = opened.get('loc') ?? (contWanted ? 'cont' : null);
+  const tripsWanted = new Set((opened.get('chuyen') ?? '').split(',').filter(id => /^[1-9]\d{0,11}$/.test(id)).slice(0, 20));
+  let locKind = opened.get('loc') ?? (tripsWanted.size ? 'chuyen' : contWanted ? 'cont' : null);
   let locJumped = false;
   let locIndex = 0;
   // Dòng cần tô của ?loc= / ?cont= hiện tại: [khóa dòng của bảng tháng, tháng], cùng nhãn cho thanh việc.
   function targets(data) {
+    if (locKind === 'chuyen' && tripsWanted.size) {
+      const rows = (data.trips ?? []).filter(trip => !trip.deleted && tripsWanted.has(String(trip.id))).map(trip => [`trip-${trip.id}`, trip.month]);
+      return { label: 'chuyến Hỏi đáp chỉ tới', rows };
+    }
     if (locKind === 'cont' && contWanted) {
       const live = (data.trips ?? []).filter(trip => !trip.deleted && contKey(trip.container) === contWanted)
         .map(trip => [`trip-${trip.id}`, trip.month]);
@@ -61,7 +67,7 @@
     bar.querySelector('.loc-next')?.addEventListener('click', () => go(locIndex + 1));
     bar.querySelector('.loc-clear').addEventListener('click', () => {
       locKind = null;
-      const query = new URLSearchParams(location.search); query.delete('loc'); query.delete('cont');
+      const query = new URLSearchParams(location.search); query.delete('loc'); query.delete('cont'); query.delete('chuyen');
       window.history.replaceState(null, '', `${location.pathname}?${query}`);
       root.querySelectorAll('tr.loc-hit').forEach(row => row.classList.remove('loc-hit'));
       root.querySelectorAll('.loc-bar').forEach(node => node.remove());

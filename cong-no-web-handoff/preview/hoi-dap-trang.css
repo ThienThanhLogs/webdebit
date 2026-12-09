@@ -161,6 +161,10 @@ button.hdt-da-tra:hover{background:var(--hdt-hover);color:var(--ink-2)}
 .hdt-viec a{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-right:4px;margin-left:8px;padding:0 14px;border:1px solid var(--hdt-compose);
   border-radius:999px;background:var(--surface);color:var(--accent-ink);font-size:14px;font-weight:600;text-decoration:none}
 .hdt-viec a:hover{border-color:var(--accent);background:var(--accent-soft)}
+/* Nút mở đúng chỗ bot đặt (HOI-LAM-01 mục 4): nhãn dài (tên sổ, tháng, cont) cắt bằng dấu …, đủ chữ ở title. */
+.hdt-viec .hdt-mo-cho{max-width:calc(100% - 12px)}
+.hdt-mo-cho span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hdt-mo-cho svg{flex:none}
 .hdt-viec .hdt-ghost[aria-disabled="true"]{color:var(--ink-3);cursor:default;background:transparent}
 .hdt-bao-loi{margin:0;color:var(--critical);font-size:13px}
 .hdt-quay{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent-ink);border-radius:50%;animation:hdt-quay 1s linear infinite}

@@ -39,7 +39,7 @@ globalThis.HoiDapChung = (() => {
     tim_container: 'Tìm container', tra_tai_lieu: 'Tra quy tắc trong tài liệu', viec_da_lam: 'Xem việc đã làm', may_chay: 'Xem máy chạy',
     doi_xe: 'Xem đội xe', thu_chi: 'Xem thu chi', nhat_ky_web: 'Xem nhật ký web', viec_can_lam: 'Xem việc cần làm', tinh: 'Tính số',
     dung_man: 'Dựng màn', viec_web: 'Xem bảng theo dõi việc', nguoi_dung_web: 'Xem ai dùng web', loai_phu_phi: 'Xem loại phụ phí',
-    doc_anh: 'Đọc ảnh gửi kèm', phieu_thu_nhap: 'Soạn phiếu thu nháp',
+    doc_anh: 'Đọc ảnh gửi kèm', phieu_thu_nhap: 'Soạn phiếu thu nháp', mo_dung_cho: 'Đặt nút mở đúng chỗ',
   };
   const buocTen = name => (Object.hasOwn(STEP_WORDS, name) ? STEP_WORDS[name] : 'Tra thêm');
   const cleanSteps = list => (Array.isArray(list) ? list.filter(name => typeof name === 'string' && TOOL.test(name)).slice(0, MAX_STEPS) : []);
@@ -55,6 +55,9 @@ globalThis.HoiDapChung = (() => {
       && (item.ngay === null || /^\d{4}-\d\d-\d\d$/.test(item.ngay ?? '')) && typeof item.tham_chieu === 'string')
     .slice(0, 4).map(item => ({ khach_id: item.khach_id, ten: item.ten.trim().slice(0, 200), so_tien_vnd: item.so_tien_vnd,
       ngay: item.ngay, tham_chieu: item.tham_chieu.slice(0, 500) })) : []);
+  // Nút mở đúng chỗ bot đặt (HOI-LAM-01 mục 4) → [{ nhan, link }] đúng khuôn, tối đa 3, link là trang của chính web như nút Mở trang.
+  const cleanOpens = list => (Array.isArray(list) ? list.filter(item => typeof item?.nhan === 'string' && item.nhan.trim()
+      && LINK.test(item.link ?? '')).slice(0, 3).map(item => ({ nhan: item.nhan.trim().slice(0, 120), link: item.link })) : []);
   // Bấm "Mở sổ để ghi": để phiếu nháp ở sessionStorage rồi mở Sổ khách của sổ đó với ?ghi-phieu=1. Sổ khách (so-khach-v7-entry-ui.js,
   // PHIEU-WEB-01 mục 4) mở khung Ghi phiếu thu, điền sẵn, ghi rõ là từ Hỏi đáp; người tự kiểm rồi bấm Ghi. Nháp dùng một lần, 15 phút.
   function moPhieu(draft) {
@@ -212,6 +215,7 @@ globalThis.HoiDapChung = (() => {
             nghi: error ? [] : doneThinks,             // đoạn nghĩ (đã che số): trang Hỏi đáp xen giữa các bước
             man: !error && body.man && typeof body.man === 'object' ? body.man : null,   // màn bot dựng (HOI-MAN-01 mục 4), trang vẽ
             viec: body.ket_qua === 'answered' ? cleanDrafts(body.viec) : [],   // phiếu thu nháp (HOI-LAM-01 mục 1): chỉ câu đã trả lời
+            moThem: body.ket_qua === 'answered' ? cleanOpens(body.mo_them) : [],   // nút mở đúng chỗ (HOI-LAM-01 mục 4)
             ghim: body.ket_qua === 'answered' && ghim ? ghim : null,   // màn mở từ danh sách ghim
             chiPhi: body.chi_phi && typeof body.chi_phi === 'object' ? body.chi_phi : null });   // chỉ quản lý: hoi-dap-quan-ly.js vẽ
           save();
@@ -251,6 +255,7 @@ globalThis.HoiDapChung = (() => {
       buoc: error ? [] : cleanSteps(turn?.buoc), nghi: error ? [] : cleanThinks(turn?.nghi),
       man: !error && turn?.man && typeof turn.man === 'object' ? turn.man : null, ghim: turn?.ghim ?? null,
       viec: turn?.ket_qua === 'answered' ? cleanDrafts(turn?.viec) : [],
+      moThem: turn?.ket_qua === 'answered' ? cleanOpens(turn?.mo_them) : [],
       flagged: turn?.da_bao === true, luc: asked === null ? null : asked + took };
     return [{ k: 'q', text: String(turn?.hoi ?? ''), at: asked }, answer];
   }
@@ -333,6 +338,6 @@ globalThis.HoiDapChung = (() => {
   }
 
   return { state, save, on: listener => listeners.add(listener), onStep: listener => stepListeners.add(listener), send, giveUp, startOver,
-    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, cleanDrafts, moPhieu, el, textNode, anhCua, anhCuoi,
+    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, cleanDrafts, cleanOpens, moPhieu, el, textNode, anhCua, anhCuoi,
     LINK, MAX_QUESTION, CHAT };
 })();

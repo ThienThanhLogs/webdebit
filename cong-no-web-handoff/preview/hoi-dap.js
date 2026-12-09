@@ -231,6 +231,16 @@ globalThis.HoiDap = (() => {
       link.insertAdjacentHTML('beforeend', ICON_MO);
       actions.append(link);
     }
+    // Nút mở đúng chỗ bot đặt (HOI-LAM-01 mục 4): sổ, tháng, chuyến được tô; trùng link Mở trang thì không lặp.
+    for (const place of item.error ? [] : item.moThem ?? []) {
+      if (!LINK.test(place?.link ?? '') || place.link === item.link) continue;
+      const open = el('a', 'hoi-dap-mo-cho');
+      open.href = place.link;
+      open.title = String(place.nhan ?? '');
+      open.append(el('span', '', String(place.nhan ?? '')));
+      open.insertAdjacentHTML('beforeend', ICON_MO);
+      actions.append(open);
+    }
     // Màn bot dựng (HOI-MAN-01 mục 4) chỉ vẽ trên trang Hỏi đáp: câu trả lời mới nhất có màn kèm nút mở trang đó ở màn này.
     if (item.man && !item.error && item === state.items.findLast(other => other.k === 'a' && other.man)) {
       const view = el('a', '', { bang: 'Xem bảng', cot: 'Xem biểu đồ', the_so: 'Xem thẻ số' }[item.man.loai] ?? 'Xem màn');
