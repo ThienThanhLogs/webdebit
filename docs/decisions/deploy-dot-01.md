@@ -2,7 +2,7 @@
 
 [← Sổ quyết định](../decisions.md)
 
-## Quyết định (ĐỀ XUẤT, chưa chốt)
+## Đề xuất (ĐÃ BÁC 9/12/2026, xem Trạng thái)
 
 Merge vào `main` vẫn lên [bản thử](../hao-auto-deploy.md#bản-thử-staging) ngay như hiện nay. **Máy thật nhận theo đợt** thay vì
 mỗi lần merge: một đợt là bản thử đang chạy (đã qua kiểm sống và kiểm sau deploy trên bản sao DB), gồm mọi commit từ đợt trước.
@@ -39,7 +39,12 @@ dùng chốt 28/10/2026 trong `CLAUDE.md` ("merge là tự deploy lên `hao`"), 
 
 ## Trạng thái
 
-ĐỀ XUẤT (9/12/2026), chưa chốt. Chưa chốt thì giữ nhịp hiện tại: merge → bản thử → máy thật ngay trong cùng lượt `Deploy hao`.
-Chốt cách nào thì sửa `.github/workflows/deploy-hao.yml` (tách bước máy thật ra lịch hoặc nút), câu "merge là tự deploy" trong
-`CLAUDE.md` và [hao-auto-deploy.md](../hao-auto-deploy.md); script trên `hao` không cần đổi (máy thật đã chỉ nhận SHA bản thử
-đang chạy).
+**ĐÃ BÁC, không làm** (người dùng chốt 9/12/2026, 12:58 giờ VN: "Chốt theo đề xuất", theo đề xuất của phiên điều phối là không
+gom đợt). Giữ nhịp đã chốt 28/10/2026: merge → bản thử → máy thật ngay trong cùng lượt `Deploy hao`. Lý do: mỗi lượt đã có kiểm
+sau deploy, tự quay lại khi hỏng và bản thử chạy trước; gom đợt thì một lượt mang nhiều thay đổi, hỏng khó tìm commit nào, và
+thêm bước tay (bấm hay canh khung giờ). Số lần khởi động lại trong giờ nhập (mục trên) vẫn là cái giá đã biết, chưa có việc
+riêng để giảm nó. Không đổi `.github/workflows/deploy-hao.yml` hay `CLAUDE.md`; [hao-auto-deploy.md](../hao-auto-deploy.md) chỉ
+ghi là đã bác.
+
+Cách cũ, khi còn ĐỀ XUẤT: chốt cách nào thì sửa workflow (tách bước máy thật ra lịch hoặc nút), câu "merge là tự deploy" trong
+`CLAUDE.md` và hao-auto-deploy.md.
