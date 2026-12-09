@@ -1080,6 +1080,8 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Dưới 1100px khối tổng tháng xếp dọc (flex-direction:column): flex-basis 420px ở trên thành chiều CAO 420px, ô Còn nợ
    cuối tháng bị kéo dãn và để trống khoảng 250px (đo 12/11/2026 ở 390px). Xếp dọc thì cao theo nội dung. */
 @media(max-width:1100px){.month-summary-layout>.month-stats{flex-basis:auto}}
+/* SO-GON-08 mục 16: màn máy tính bỏ nút ☰ bung menu rộng; dải menu hẹp đã có chữ dưới mỗi biểu tượng. Điện thoại giữ ☰ (dưới). */
+@media(min-width:761px){.topbar>.nav-toggle:not(.picker-open){display:none}}
 /* Điện thoại: như app-nav.css, dải menu thu về nút ☰ ở góc trái đầu sổ; bấm ☰ (.expanded) thì bung đủ menu, người online. */
 @media(max-width:760px){
   body{padding-left:0}

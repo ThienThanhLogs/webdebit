@@ -239,7 +239,7 @@
     // SK-N1: vẽ lại (sau mỗi lần sửa) giữ chỗ cuộn ngang của bảng chuyến rộng, không nhảy về cột đầu.
     const scrollX = new Map([...root.querySelectorAll?.('.trip-body-scroll') ?? []].map(box => [box.closest('section')?.id, box.scrollLeft]));
     // Một thanh đầu sổ (góp ý người dùng 23/10/2026): tên khách, Lịch sử, tổng còn nợ.
-    // Bản live là trang khách (TRANG-KHACH-01, A1): đầu trang một dòng = Sổ khách / tên khách ▾, thanh bốn thẻ
+    // Bản live là trang khách (TRANG-KHACH-01, A1): đầu trang một dòng = tên khách ▾, thanh bốn thẻ
     // (so-khach-v7-tabs-ui.js, phần đó cũng dời ô tìm khách lên thanh trên), Tổng còn nợ, nút chính "Ghi phiếu thu" và nút phụ
     // Lịch sử (SO-GON-04 L7). Phần còn lại của sổ — dải nút việc chờ và "Làm mới" (không dính), các bảng tháng — là thẻ Sổ
     // (#the-so); khung các thẻ khác nằm sau.

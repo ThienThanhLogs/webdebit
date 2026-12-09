@@ -82,7 +82,7 @@ test('Bàn phím: Tab tới thanh thẻ, mũi tên trái/phải chuyển thẻ, 
 }));
 
 const LONG = 'CÔNG TY TNHH NÔNG SẢN XUẤT KHẨU GIẢ MIỀN TÂY';
-test('Đầu trang 52px giống nhau ở bốn thẻ: "Sổ khách / Tên ▾" · bốn thẻ · ⋯, tên dài không bị cắt; thẻ Sổ: phần dính ≤ 180px, không cuộn ngang ở 1280', async () => withPage(async ({ page }) => {
+test('Đầu trang 52px giống nhau ở bốn thẻ: "Tên ▾" · bốn thẻ · ⋯, tên dài không bị cắt; thẻ Sổ: phần dính ≤ 180px, không cuộn ngang ở 1280', async () => withPage(async ({ page }) => {
   const heads = [];
   for (const tab of ['tinh-hinh', 'trao-doi', 'ho-so', 'so']) {
     await page.locator(`#tab-${tab}`).click();
@@ -94,7 +94,7 @@ test('Đầu trang 52px giống nhau ở bốn thẻ: "Sổ khách / Tên ▾" �
         meta: document.querySelectorAll('.book-head .page-meta').length };
     }));
   }
-  const want = { height: 52, inside: true, more: true, who: `Sổ khách / ${LONG}`, meta: 0 };
+  const want = { height: 52, inside: true, more: true, who: LONG, meta: 0 };
   assert.deepEqual(heads, [want, want, want, want], 'cùng một đầu trang; mặt hàng không lặp ở đầu trang');
   assert.equal(await page.locator('.book-head .head-item.total strong').textContent(), '12.345.678.900 đ');
   await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));

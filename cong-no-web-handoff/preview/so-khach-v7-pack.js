@@ -3366,7 +3366,7 @@ const SoKhachV7Ctx = (() => {
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
     busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images price split', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     // Phần vẽ vùng màn hình.
-    pageHead: ['tabs', 'hàm', 'core', 'phần trái đầu trang khách: Sổ khách / tên khách ▾, thanh bốn thẻ (TRANG-KHACH-01)'],
+    pageHead: ['tabs', 'hàm', 'core', 'phần trái đầu trang khách: tên khách ▾, thanh bốn thẻ (TRANG-KHACH-01)'],
     tabPanes: ['tabs', 'hàm', 'core', 'khung các thẻ ngoài thẻ Sổ (Tình hình, Trao đổi, Hồ sơ)'],
     overviewPane: ['overview', 'hàm', 'tabs', 'khung thẻ Tình hình vẽ từ bản GET đang vẽ (TRANG-KHACH-01, PR A2)'],
     contactPane: ['contact', 'hàm', 'tabs', 'khung thẻ Trao đổi hoặc Hồ sơ vẽ từ bản GET đang vẽ (TRANG-KHACH-01, PR A3)'],
@@ -13385,7 +13385,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 
   // ← Quay lại (audit UX 4.1): về trang vừa đến bằng lịch sử của tab (máy chủ gửi Referrer-Policy: no-referrer nên trang không
   // biết trang trước là trang nào); tab mới mở, chưa có trang trước, thì về Tổng quan.
-  // Đầu trang chung của bốn thẻ (canvas UuTien 3/11/2026): "Sổ khách / Tên ▾", bấm mở hộp đổi khách. Tên viết đủ, không cắt
+  // Đầu trang chung của bốn thẻ (canvas UuTien 3/11/2026): "Tên ▾" (SO-GON-08 mục 10 bỏ chữ "Sổ khách /": menu trái đã cho biết đang ở Sổ khách), bấm mở hộp đổi khách. Tên viết đủ, không cắt
   // (audit P1-1): tên dài thì xuống dòng. Mặt hàng · vận chuyển chỉ ở đầu thẻ Hồ sơ, không lặp ở đây.
   function who() {
     const label = live.customerName(customerId) ?? `#${customerId}`;
@@ -13395,7 +13395,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const shown = name && label.startsWith(`${name} · `) ? `${name}${/ · sổ \d+$/.exec(label)?.[0] ?? ''}` : label;
     return '<div class="page-who"><button type="button" class="customer-switch" popovertarget="customer-picker" title="Đổi sang khách khác">'
       // data-hoi-dap-khach: ô chat Hỏi đáp đọc tên này để gợi ý câu hỏi về đúng khách đang mở (HOI-WEB-01 mục 8).
-      + `<span>Sổ khách / <span class="page-name" role="heading" aria-level="1" data-hoi-dap-khach>${escape(shown)}</span></span>`
+      + `<span><span class="page-name" role="heading" aria-level="1" data-hoi-dap-khach>${escape(shown)}</span></span>`
       + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>';
   }
   // Thẻ Sổ kèm số việc chờ, cùng cách đếm với chấm cam trên chip tháng (SO-GON-04 L1.3; `work` do so-khach-v7-month-ui.js đếm).
@@ -14412,7 +14412,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
     // SK-N1: vẽ lại (sau mỗi lần sửa) giữ chỗ cuộn ngang của bảng chuyến rộng, không nhảy về cột đầu.
     const scrollX = new Map([...root.querySelectorAll?.('.trip-body-scroll') ?? []].map(box => [box.closest('section')?.id, box.scrollLeft]));
     // Một thanh đầu sổ (góp ý người dùng 23/10/2026): tên khách, Lịch sử, tổng còn nợ.
-    // Bản live là trang khách (TRANG-KHACH-01, A1): đầu trang một dòng = Sổ khách / tên khách ▾, thanh bốn thẻ
+    // Bản live là trang khách (TRANG-KHACH-01, A1): đầu trang một dòng = tên khách ▾, thanh bốn thẻ
     // (so-khach-v7-tabs-ui.js, phần đó cũng dời ô tìm khách lên thanh trên), Tổng còn nợ, nút chính "Ghi phiếu thu" và nút phụ
     // Lịch sử (SO-GON-04 L7). Phần còn lại của sổ — dải nút việc chờ và "Làm mới" (không dính), các bảng tháng — là thẻ Sổ
     // (#the-so); khung các thẻ khác nằm sau.
