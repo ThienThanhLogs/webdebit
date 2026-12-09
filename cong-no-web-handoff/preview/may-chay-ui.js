@@ -300,6 +300,25 @@
     $('bot-rows').innerHTML = view.rows.map(row => `<li class="zr zr-${esc(row.tone)}" data-bot="${esc(row.id)}"><b>${esc(row.name)}</b><span>${esc(row.text)}</span></li>`).join('');
   }
 
+  // Khối "Mọi job" (JOB-01 phần 2): mỗi máy một nhóm; dòng cần xem luôn hiện, dòng ổn gập trong "Xem N job ổn". Không có dữ liệu thì ẩn.
+  function paintAllJobs() {
+    const view = M.allJobsLines(state.data?.all_jobs), key = JSON.stringify(view);
+    if (key === state.allJobsKey) return;
+    state.allJobsKey = key;
+    $('alljobs').hidden = !view;
+    if (!view) return;
+    const head = $('alljobs-head');
+    head.textContent = view.head;
+    head.className = `zalo-sub zalo-${view.tone}`;
+    const line = row => `<li class="zr zr-${esc(row.tone)}" data-job="${esc(row.id)}"><b>${esc(row.name)}</b><span>${esc(row.text)}</span></li>`;
+    const open = new Set([...document.querySelectorAll('#alljobs-machines details[open]')].map(node => node.dataset.machine));
+    $('alljobs-machines').innerHTML = view.machines.map(item => `<div class="aj-machine" data-machine="${esc(item.machine)}">`
+      + `<h3>${esc(item.name)}${item.head ? ` <span class="zalo-sub zalo-${esc(item.headTone)}">${esc(item.head)}</span>` : ''}</h3>`
+      + (item.problems.length ? `<ul class="zalo-rows">${item.problems.map(line).join('')}</ul>` : '')
+      + (item.fine.length ? `<details data-machine="${esc(item.machine)}"${open.has(item.machine) ? ' open' : ''}><summary>${item.problems.length ? 'Xem' : 'Xem cả'} ${item.fine.length} job ổn hoặc không cần canh</summary><ul class="zalo-rows">${item.fine.map(line).join('')}</ul></details>` : '')
+      + '</div>').join('');
+  }
+
   // ----- Thẻ nhân viên -----
   function openWho(key) {
     state.selected = key;
@@ -348,6 +367,7 @@
     paintJobs();
     paintZalo();
     paintBot();
+    paintAllJobs();
     const running = isRunning(), finished = state.data.run?.finished_at ?? null;
     if (full) state.fullFinished = finished;
     if (state.mode === 'live') setLiveRun();

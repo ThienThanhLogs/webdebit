@@ -193,3 +193,21 @@ phút đếm lại từ đầu. Claude đặt chi tiết. Không đổi kênh, n
 - Cài kênh theo runbook thì unit có mặt và mục kênh tự canh lại, không cần sửa máy canh.
 
 Chi tiết ở [spec bot Zalo](../../specs/zalo-bot.md), test ở `tests/test_zalo_bot.py`.
+
+## Bổ sung 9/12/2026: mọi job trên máy PC và container
+
+Theo [`JOB-01`](job-01.md) phần 2 (người dùng giao "Làm phần 2" ngày 9/12/2026). Máy canh có nhóm mới `maypc`, báo về check
+riêng `WEBDEBIT_ALERT_PING_URL_MAYPC` như đề xuất của spec (câu hỏi "check riêng hay gộp Zalo" người dùng chưa trả lời, nên theo
+mặc định đã ghi trong `JOB-01`); chưa có check thì về check chính. Claude đặt chi tiết:
+
+- Máy PC (MSI, `anhhao`) báo 5 phút một lần lên `hao`. Máy im quá 20 phút trong 7–20 giờ thì báo; giờ im tính theo giờ sửa file
+  trên `hao`. Máy chưa từng báo là chưa cài: im.
+- Job `alert: may-pc` trên PC: tắt, không thấy trên máy, lỗi 2 lượt liền, quá `late_after` chưa chạy, task chạy suốt
+  (`always_on`) không chạy; Hermes gateway không chạy khi máy có job Hermes cần canh. Job `paused`/`off` mà đang bật cũng báo.
+  Một lượt lỗi chỉ hiện trên tab.
+- Container `alert: may-pc` trên `hao` (hai container Hermes, theo câu 4 của `JOB-01`): không chạy thì báo cả ngày đêm.
+- Job đã có check khác (`zalo`, `sao-luu`…) chỉ hiện trên tab, không gửi email lần hai.
+
+Chi tiết ở [spec](../../specs/van-hanh-danh-sach-job.md#phần-2-máy-tự-báo-máy-canh-và-tab-máy-chạy), cài theo
+[runbook](../v7-deploy-runbook.md#mọi-job-máy-pc-tự-báo-container-trên-hao-bổ-sung-9122026--webdebit-job-report-task-webdebit-job-report),
+test ở `tests/test_v7_job_status.py`, `tests/test_v7_watchdog.py`.

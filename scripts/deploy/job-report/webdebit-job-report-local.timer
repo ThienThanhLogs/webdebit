@@ -1,0 +1,9 @@
+[Unit]
+Description=Bao container Docker tren hao 5 phut mot lan (JOB-01)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

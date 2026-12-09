@@ -2921,6 +2921,81 @@ Map kiểm: `v7_insurance_watch.check` → `tests/test_v7_insurance_watch.py` (f
 chép); nối vào máy canh → `tests/test_v7_watchdog.py`; cả hai trong `npm run check`. Không chứng minh crontab, quyền thật trên
 `hao` hay extension thật: phần đó ở nhật ký cài.
 
+### Mọi job: máy PC tự báo, container trên hao (bổ sung 9/12/2026) — `webdebit-job-report`, task `Webdebit Job Report`
+
+Quyết định: [`JOB-01`](decisions/job-01.md) phần 2; spec: [van-hanh-danh-sach-job](../specs/van-hanh-danh-sach-job.md#phần-2-máy-tự-báo-máy-canh-và-tab-máy-chạy).
+Mã đọc (`web/v7_job_status.py`, dùng chung cho máy canh và khối Mọi job của tab Máy chạy) lên bằng `Deploy hao`; thư mục báo
+chưa có thì cả hai im. Không đổi DB, unit API hay máy canh.
+
+**Trên `hao` (một lần, sudo; xin lượt phiên điều phối, nhật ký trong `deploys/`).** Chép `~/.ssh/authorized_keys` của `<admin>`
+vào `<evidence_dir>` trước. Chép ba file từ **cùng một commit** đã merge (`git show <sha>:<đường> > file` để giữ LF):
+
+```bash
+sudo install -o root -g root -m 755 webdebit-job-report webdebit-job-report-local /usr/local/sbin/
+sudo install -o root -g root -m 644 webdebit-job-report-local.service webdebit-job-report-local.timer /etc/systemd/system/
+sudo install -d -o <admin> -g v7app -m 2770 /var/lib/webdebit-job-report
+sudo systemctl daemon-reload && sudo systemctl enable --now webdebit-job-report-local.timer
+```
+
+Nguồn: `scripts/deploy/job-report/`. Thư mục 2770: `<admin>` (lệnh nhận qua SSH) và root (timer Docker) ghi, nhóm `v7app` (máy
+canh, API) đọc file 640 nhờ bit setgid. Mỗi PC thêm đúng một dòng vào `authorized_keys` của `<admin>` (khóa ở bước PC 1; `<máy>`
+là tên máy trong danh sách job: `msi`, `anhhao`; tên `hao` lệnh nhận từ chối):
+
+```text
+restrict,from="<pc_ip>",command="/usr/local/sbin/webdebit-job-report <máy>" ssh-ed25519 AAAA… webdebit-job-report
+```
+
+Email (JOB-01, check riêng như đề xuất của spec): tạo check `webdebit mọi job` như bước 1 của
+[Nhiều check](#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2), chu kỳ 15 phút, chờ 45 phút; thêm
+`WEBDEBIT_ALERT_PING_URL_MAYPC=…` vào `/etc/webdebit/alert.env`. Chưa có thì nhóm này báo về check chính.
+
+**Trên PC (PowerShell, chủ máy, làm cho từng máy).**
+
+1. Khóa SSH riêng: `ssh-keygen -t ed25519 -N '""' -C webdebit-job-report -f "$env:USERPROFILE\.ssh\webdebit-job-report-ed25519"`.
+   `known_hosts` đã có khóa máy của `<hao_ip>` từ task kéo.
+2. Thư mục riêng `<job_tools>` (không dùng chung thư mục ghim của task kéo hay diễn tập). Chép `cong-no-web-handoff/tools/job_reporter.py`
+   và `cong-no-web-handoff/web/v7_jobs.json` **của cùng một commit** (`git show <commit>:<đường> > file` ở Git Bash); ghi commit vào
+   `<job_tools>\COMMIT`. Đổi danh sách job thì chép lại cả hai.
+3. Lượt đầu chạy tay, xem khối JSON rồi gửi thật:
+
+```powershell
+& "<python_dir>\python.exe" -I "<job_tools>\job_reporter.py" --jobs "<job_tools>\v7_jobs.json" --label <máy> --dry-run
+& "<python_dir>\python.exe" -I "<job_tools>\job_reporter.py" --jobs "<job_tools>\v7_jobs.json" --label <máy> --report-host <hao_ip> --report-user <admin> --report-key "$env:USERPROFILE\.ssh\webdebit-job-report-ed25519" --ssh "C:\Windows\System32\OpenSSH\ssh.exe" --git "<git.exe>"
+```
+
+   **Đạt khi** mã thoát 0, dòng cuối `%LOCALAPPDATA%\webdebit-job-reporter\job-reporter.log` là `SENT jobs=<N> …`, trên `hao` có
+   `/var/lib/webdebit-job-report/<máy>.json` (640, nhóm `v7app`). Mã 3 là không gửi được (khóa, `authorized_keys`, mạng).
+4. Lịch 5 phút một lần, ẩn (`pythonw`; script tự chạy powershell, ssh, git không cửa sổ), khi chủ máy đăng nhập:
+
+```powershell
+Register-ScheduledTask -TaskName 'Webdebit Job Report' -Description 'Báo tình trạng job của máy lên hao (job_reporter.py, JOB-01)' -Action (New-ScheduledTaskAction -Execute '<python_dir>\pythonw.exe' -Argument '-I "<job_tools>\job_reporter.py" --jobs "<job_tools>\v7_jobs.json" --label <máy> --report-host <hao_ip> --report-user <admin> --report-key "<pc_ssh_dir>\webdebit-job-report-ed25519" --ssh "C:\Windows\System32\OpenSSH\ssh.exe" --git "<git.exe>"') -Trigger (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)) -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 4) -MultipleInstances IgnoreNew) -Principal (New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited)
+```
+
+**Kiểm sau cài.** Trên `hao`, dưới `v7app`: `sudo systemd-run --quiet --wait --pipe --collect -p User=v7app -p Group=v7app
+/usr/bin/python3 <current>/cong-no-web-handoff/tools/v7_watchdog.py --dry-run` không có dòng nào về MSI, PC hay container.
+Tab Máy chạy có khối "Mọi job trên mọi máy", mỗi máy một nhóm, "Báo lúc …" mới. Thử báo (theo tiêu chí của spec, trong giờ 7–20):
+`Disable-ScheduledTask 'Webdebit Job Report'` trên một PC 25 phút thì máy canh có câu "<máy> im từ …" và check `webdebit mọi job`
+đỏ, có email; `Enable-ScheduledTask` thì lượt sau xanh. Ghi giờ và kết quả vào nhật ký cài.
+
+**Máy canh** (nhóm `maypc`): máy PC im quá 20 phút trong 7–20 giờ; với job `alert: may-pc` trên PC: task/job đang tắt, không thấy
+trên máy, lỗi 2 lượt liền, quá `late_after` chưa chạy, task `always_on` không chạy; job `paused`/`off` mà đang bật; Hermes gateway
+không chạy khi máy có job Hermes cần canh. Cả ngày đêm: container `alert: may-pc` trên `hao` không chạy, `hao.json` cũ quá 20 phút.
+File sai khuôn thì "Không đọc được file báo job của <máy>". Job canh nơi khác (`zalo`, `sao-luu`…) chỉ hiện trên tab, không email
+lần hai. Commit lệch bản ghim, file sửa tay chỉ hiện trên tab (phần 3).
+
+**Hỏng thì làm gì.** Máy im: PC tắt hay mất mạng, hoặc đọc dòng cuối `job-reporter.log` (`FAIL` là không gửi được: thử lệnh ở bước 3
+bỏ `--dry-run`). Job lỗi hay trễ: xem task đó trong Task Scheduler hoặc `hermes cron list` trên máy; máy báo không đổi gì.
+Container: `docker ps -a`, `docker logs` của container đó. `hao.json` cũ: `systemctl status webdebit-job-report-local`.
+
+**Tắt:** `Disable-ScheduledTask 'Webdebit Job Report'` trên PC (máy đó thành "im": muốn máy canh im hẳn thì xóa thêm
+`<máy>.json`); xóa dòng `authorized_keys`; `systemctl disable --now webdebit-job-report-local.timer`; gỡ hẳn thì xóa
+`/var/lib/webdebit-job-report` (máy canh và tab im) và Pause check `webdebit mọi job`. Không dữ liệu nào của sổ bị đụng.
+
+Map kiểm: `v7_job_status.parse/machines/check` → `tests/test_v7_job_status.py`; `job_reporter` → `tests/test_job_reporter.py`
+(mẫu JSON của `Get-ScheduledTaskInfo`, `executions.db` mẫu, Git thật); hai script sh → `tests/test_deploy_job_report.py` (chỉ
+Linux); nối vào máy canh → `tests/test_v7_watchdog.py`; khối trên tab → `preview/test-may-chay-browser.js`. Không chứng minh
+Task Scheduler, `authorized_keys`, Docker hay healthchecks.io thật: phần đó ở nhật ký cài.
+
 ## Bot Zalo hỏi đáp (ZALO-BOT-01) — unit `v7-zalo-bot` và `v7-zalo-kenh`
 
 Bộ não `v7-zalo-bot` ĐÃ CÀI trên `hao` 4/12/2026 cho ô chat trên web ([nhật ký](deploys/2026-12-04-hoi-dap-web.md)); kênh Zalo `v7-zalo-kenh` và user `v7zalokenh` CHƯA CÀI (chờ nick phụ, P0): làm các dòng của kênh khi tới bước đó.

@@ -1,7 +1,7 @@
 # Quản lý job và code trên mọi máy
 
-Trạng thái: ĐÃ CHỐT hướng và bốn trong năm câu hỏi mở ([`JOB-01`](../docs/decisions/job-01.md), 9/12/2026); phần 1 ĐÃ CÓ trong
-repo, phần 2–3 CHƯA LÀM. Ngày 9/12/2026 người dùng giao hướng làm ba phần ("viết spec làm 1 2 3"), sau khi job giá WeChat trên MSI
+Trạng thái: ĐÃ CHỐT hướng và bốn trong năm câu hỏi mở ([`JOB-01`](../docs/decisions/job-01.md), 9/12/2026); phần 1 và phần 2
+ĐÃ CÓ trong repo (phần 2 từ 9/12/2026, cài theo runbook), phần 3 CHƯA LÀM. Ngày 9/12/2026 người dùng giao hướng làm ba phần ("viết spec làm 1 2 3"), sau khi job giá WeChat trên MSI
 ngưng 5 ngày mà không ai biết.
 
 ## Vấn đề
@@ -92,26 +92,40 @@ Mỗi PC thêm một task nhỏ là **máy báo** (`tools/job_reporter.py`, ch�
 | mọi job có `code` | `git rev-parse HEAD`, `git status --porcelain` tại thư mục code | commit đang chạy, số file sửa tay |
 
 - Gửi lên `hao` bằng `ssh` với khóa riêng của từng PC. Khóa có `restrict`, `from="<IP tailnet của PC>"` và
-  `command="/usr/local/sbin/webdebit-job-report"`, cùng khuôn khóa của diễn tập phục hồi
+  `command="/usr/local/sbin/webdebit-job-report <máy>"`, cùng khuôn khóa của diễn tập phục hồi
   ([`PHUC-HOI-THU-01`](../docs/decisions/phuc-hoi-thu-01.md)).
-- Lệnh nhận đọc JSON từ stdin, chặn cỡ, giữ chỉ những trường đã khai, lấy tên máy theo khóa (không tin tên máy trong dữ liệu), rồi
-  ghi nguyên khối `/srv/v7/jobs/<máy>.json`. Không đường nào khác ghi được vào thư mục này.
+- Lệnh nhận (`scripts/deploy/job-report/webdebit-job-report`) đọc stdin tối đa 64 KiB, lấy tên máy theo đối số của khóa (không tin
+  tên máy trong dữ liệu; tên `hao` bị từ chối), rỗng hay quá cỡ thì bỏ cả lượt, rồi ghi nguyên khối
+  `/var/lib/webdebit-job-report/<máy>.json` (640, nhóm `v7app`; theo khuôn thư mục diễn tập phục hồi để máy canh dưới
+  `ProtectSystem=strict` đọc được). Bộ đọc `web/v7_job_status.py` kiểm khuôn, tên máy bằng tên file, giữ đúng những trường đã khai,
+  trường lạ bỏ. Không đường nào khác ghi được vào thư mục này ngoài bước báo container của root.
 - Dữ liệu chỉ có mã, giờ, số đếm và commit. Không có chữ tin nhắn, đường dẫn tài khoản, khóa hay URL healthcheck.
-- Job trên `hao` không qua máy báo: máy canh đọc systemd như hiện nay. Riêng cron và Docker thì một timer root
-  `webdebit-job-report-local` ghi `/srv/v7/jobs/hao.json` theo cùng khuôn, vì máy canh chạy dưới `v7app` nên không đọc được Docker.
+- Job trên `hao` không qua máy báo: máy canh đọc systemd như hiện nay. Riêng Docker thì timer root `webdebit-job-report-local`
+  (5 phút) ghi `hao.json` cùng thư mục (tên, đang chạy, giờ bật, số lần khởi động lại của mọi container), vì máy canh chạy dưới
+  `v7app` nên không đọc được Docker. Ba cron của job bảo hiểm đã có phép kiểm F3 nên không vào bước này.
 
-Máy canh (`tools/v7_watchdog.py`) thêm nhóm **máy PC** với một check mới trên healthchecks.io (gói miễn phí còn chỗ). Nhóm này
-báo khi:
+Máy canh (`tools/v7_watchdog.py`) thêm nhóm `maypc` với check mới `WEBDEBIT_ALERT_PING_URL_MAYPC` trên healthchecks.io (gói
+miễn phí còn chỗ; chưa có thì về check chính). Bộ đọc dùng chung với tab ở `web/v7_job_status.py`. Nhóm này báo khi:
 
-- File của một máy cũ quá 20 phút trong khung giờ của máy. Câu báo: "MSI im từ 12:26 ngày 4/12".
-- Job `on` trễ quá `late_after`, hoặc lượt cuối lỗi hai lần liền.
-- Job `on` mà task hay job Hermes đang tắt; job `paused` hay `off` mà đang bật.
-- Hermes gateway của máy không chạy.
-- Commit đang chạy khác bản ghim, hoặc có file sửa tay. Hai trường hợp này chỉ hiện trên tab, không gửi email.
+- File của một máy PC cũ quá 20 phút (theo giờ sửa file trên `hao`) trong 7–20 giờ. Câu báo: "MSI im từ 12:26 ngày 04/12: …".
+  Máy chưa từng báo là chưa cài: im.
+- Với job có `alert: may-pc`: trễ quá `late_after` (tính từ lượt cuối hoặc lúc máy thức, mốc nào muộn hơn: máy báo ghi
+  `awake_since` là lượt đầu sau một quãng im quá 20 phút, vì giờ khởi động Windows không đổi khi tắt máy có Fast Startup), lượt cuối lỗi hai lần liền (một lần chỉ hiện trên tab), task hay job Hermes
+  đang tắt, không thấy trên máy, task có `always_on: true` không chạy. Job có nhóm khác (`zalo`, `sao-luu`…) đã có check riêng,
+  chỉ hiện trên tab.
+- Job `paused` hay `off` mà đang bật (mọi nhóm).
+- Hermes gateway của máy không chạy, khi máy có job Hermes `alert: may-pc`.
+- Container `alert: may-pc` trên `hao` không chạy, hay `hao.json` cũ quá 20 phút: cả ngày đêm.
+- Commit đang chạy khác bản ghim, hoặc có file sửa tay: chỉ hiện trên tab, không gửi email (so bản ghim là phần 3).
 
-Tab Máy chạy thêm khối **Mọi job**: mỗi máy một nhóm, mỗi job một dòng gồm tên, lượt cuối, kết quả, lượt tới, bản đang chạy. Máy im
-thì cả nhóm xám kèm giờ báo cuối. Dữ liệu đi qua `GET /api/v7/machine` hiện có, không thêm API mới. Spec màn:
-[v7-may-chay.md](v7-may-chay.md), cập nhật cùng PR.
+Task Scheduler chỉ giữ kết quả lượt cuối, nên máy báo nhớ số lượt lỗi liền của từng task trong
+`%LOCALAPPDATA%\webdebit-job-reporter\job-reporter-state.json`. Mã "đang chạy", "chưa chạy", "lượt mới bị bỏ vì lượt cũ còn
+chạy" không tính là lỗi. Job Hermes đếm lỗi liền từ `executions.db`.
+
+Tab Máy chạy thêm khối **Mọi job trên mọi máy**: mỗi máy một nhóm, mỗi job một dòng gồm tên, tình trạng, lượt trước, lượt kế,
+bản đang chạy. Dòng cần xem luôn hiện, dòng ổn hay xám gập trong "Xem N job ổn hoặc không cần canh". Máy im thì đầu nhóm đỏ kèm
+giờ báo cuối, các dòng xám. Dữ liệu đi qua `GET /api/v7/machine/now` hiện có (khóa `all_jobs`, đọc lại 30 giây một lần), không
+thêm API mới. Spec màn: [v7-may-chay.md](v7-may-chay.md#mọi-job-trên-mọi-máy-job-01-phần-2).
 
 ## Phần 3: code về Git, chạy bản ghim
 
@@ -152,11 +166,12 @@ Thứ tự:
 - [ ] `v7_jobs.json` có đủ job trong bảng kiểm kê. `python tools/v7_jobs.py verify` xanh và nằm trong `npm run check`. Sửa tay
       một dòng bảng trong `van-hanh.md` thì check đỏ.
 - [ ] `web/v7_machine.py` không còn `JOBS` viết cứng; test tab Máy chạy cũ vẫn xanh.
-- [ ] Test `job_reporter`: đọc mẫu JSON của `Get-ScheduledTaskInfo` và một `executions.db` mẫu, ra đúng trạng thái; thiếu Hermes hay
-      thư mục code không làm hỏng lượt báo.
-- [ ] Test lệnh nhận: JSON hợp lệ ghi đúng file; quá cỡ, sai khuôn, trường lạ thì bỏ; tên máy lấy theo khóa.
-- [ ] Test máy canh: máy im 21 phút trong giờ thì báo, ngoài giờ không; job lỗi hai lượt liền thì báo, một lượt thì không;
-      `paused` không báo.
+- [x] Test `job_reporter`: đọc mẫu JSON của `Get-ScheduledTaskInfo` và một `executions.db` mẫu, ra đúng trạng thái; thiếu Hermes hay
+      thư mục code không làm hỏng lượt báo (`tests/test_job_reporter.py`).
+- [x] Test lệnh nhận: JSON hợp lệ ghi đúng file; quá cỡ thì bỏ (`tests/test_deploy_job_report.py`, chỉ Linux); sai khuôn, trường
+      lạ thì bộ đọc bỏ; tên máy lấy theo khóa (`tests/test_v7_job_status.py`).
+- [x] Test máy canh: máy im 21 phút trong giờ thì báo, ngoài giờ không; job lỗi hai lượt liền thì báo, một lượt thì không;
+      `paused` không báo (`tests/test_v7_job_status.py`).
 - [ ] Trên bản thử (staging): tắt máy báo của một PC 25 phút trong giờ thì check "máy PC" đỏ và có email; bật lại thì xanh. Ghi
       vào nhật ký triển khai.
 - [ ] Tab Máy chạy hiện khối Mọi job với ba máy; người dùng mở trên điện thoại và máy tính, xác nhận đọc được.
@@ -192,4 +207,5 @@ Thứ tự:
 `HTH-XingXing-AutoReply`, `Webdebit Hermes Quan Ly`, `ZaloAgentNewPC`, `WebDebitInsuranceSync`; `D:\zalu`, `D:\remoteonha` lên
 `ThienThanhLogs` (riêng tư); container Hermes vào danh sách và máy canh.
 
-Còn mở: email cho nhóm máy PC là một check mới riêng (đề xuất) hay gộp vào check Zalo. Hỏi lại khi làm PR 2.
+Câu "check riêng hay gộp Zalo" người dùng chưa trả lời khi giao phần 2 (9/12/2026): làm theo mặc định là check riêng
+`WEBDEBIT_ALERT_PING_URL_MAYPC`, chưa có thì về check chính.
