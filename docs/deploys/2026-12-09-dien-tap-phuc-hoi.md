@@ -39,6 +39,20 @@ release `97f7df07`), vì bản sao lưu trước đó hỏng ở bước `catalo
 Lần đăng ký đầu hỏng trước khi tạo task: PowerShell 5.1 đọc file `.ps1` không BOM theo mã ANSI, chữ Việt trong `-Description`
 làm vỡ chuỗi. Ghi file có BOM UTF-8 rồi chạy lại.
 
+## ANALYZE sau phục hồi (#933), 13:52 giờ VN
+
+`v7_backup.py restore` chạy `ANALYZE` các schema vừa nạp trước khi cộng tổng nợ (đo trên PC: câu tổng nợ mọi sổ 20 giây còn
+10 giây, xem [spec](../../specs/v7-phuc-hoi-thu.md)). Phiên điều phối cấp lượt ghi `hao` lúc 13:52.
+
+| Việc | Kết quả |
+| --- | --- |
+| PC: chép `v7_backup.py` và `v7_restore_drill.py` của `b230a9bc` vào `<drill_tools>` bằng `git show` | SHA-256 trùng commit; `v7_restore_drill.py` không đổi |
+| `hao`: ghim lại `v7_backup.py` theo [B1](../v7-deploy-runbook.md#b1-bản-ghim-và-thư-mục) từ release đang chạy `b230a9bc` | SHA-256 `60f44537…` trùng `git show`, root:root 644; bản ghim trước (`07cad017`) và commit, hash bản mới ở `/srv/v7/backup-20261209-analyze-phuc-hoi` |
+| `systemctl start v7-backup-config.service` một lần | `ok`, 206 file, 29 liên kết; `missing` vẫn chỉ `command:inventory/lvm.txt` |
+| Máy canh `--dry-run` dưới `v7app` | không có dòng sao lưu, diễn tập phục hồi hay lưu WAL; lưới an toàn: catalog khớp |
+
+Bản ghim trên `hao` chỉ dùng `restore` khi phục hồi tay (O5, dựng lại) và khi làm mới bản thử; sao lưu hằng ngày không đổi.
+
 ## Còn
 
 - Docker Desktop không tự bật khi đăng nhập: hôm Docker tắt thì lượt là `SKIP`; cả tuần không bật thì sau 8 ngày máy canh báo
