@@ -1,0 +1,40 @@
+# SO-GON-08
+
+[← Sổ quyết định](../decisions.md)
+
+## Quyết định
+
+Sổ khách (bản live) giữ nguyên cách dùng; chỉ sửa chất lượng thị giác và độ rõ, đưa CSS về bộ biến chung.
+
+**Giữ nguyên** (người dùng chốt trước khi giao việc):
+
+1. Bố cục, bộ cột, thứ tự cột, số lần bấm, vị trí khối công nợ và khối phiếu thu.
+2. Ba màu nhóm cột: xanh Đơn giá, vàng phụ phí, lục Thành tiền (nay là biến `--col-price*`, `--col-fee*`, `--col-total*`).
+3. Cột phí trống không ẩn mặc định ở tháng mở ([SO-GON-07](so-gon-07.md)); nút "Ẩn N cột phí trống" giữ như cũ.
+4. Sửa thẳng tại ô: Enter, Tab hay rời ô là lưu, Esc trả lại, không qua nút ⋯.
+5. Nút giữ viền và chữ như cũ, không nhạt đi hay nhỏ đi.
+6. Phiếu thu luôn hiện sẵn.
+7. Khung chính 1280×560 (1265 khi có thanh cuộn); 1920×911 chỉ để kiểm thêm.
+
+**Chốt thêm** (người dùng trả lời từng câu):
+
+8. Tháng chỉ một chuyến vẫn giữ dòng cộng (nút "+ Điều chỉnh cả tháng" luôn một chỗ).
+9. Hỏi đáp giữ cả hai lối vào: mục menu trái và nút nổi góc phải dưới.
+10. Bỏ chữ "Sổ khách /" trước tên khách ở đầu trang (menu trái đã cho biết đang ở Sổ khách).
+11. Tháng không có dữ liệu giữ thẻ mờ trên dải tháng.
+12. Dòng cont có phụ phí phát sinh cần xem được gắn dấu ngay trên dòng, ngoài dải báo.
+13. Giữ nút ổ khóa tháng như cũ (không tách chữ trạng thái khỏi nút).
+14. Giữ chỗ các nút "+ Điều chỉnh cả tháng", "Ẩn cột trống", "+ Cột phí".
+15. Cột STT dùng khi trao đổi với khách: giữ.
+16. Bỏ nút ☰ bung menu rộng.
+17. Màu tông xanh-xám riêng của Sổ khách gộp về biến chung của `cong-no-theme.css`; gói đổi hình phải gửi ảnh Trước/Sau chờ duyệt rồi mới merge.
+
+## Ngày / nguồn
+
+9/12/2026, chat. Cùng ngày người dùng thử vẽ lại màn trên canvas thiết kế (ba hướng) và loại cả ba vì kém tiện hơn bản đang chạy. Mục 1–7 có trong lời giao việc; mục 8–17 trả lời câu hỏi Claude đưa ra cùng ngày.
+
+## Hiệu lực và giới hạn
+
+ĐÃ CHỐT. Chỉ đổi cách hiện: không đổi luồng, dòng tiền, số dư, phân bổ, phím tắt hay quyền ghi. Nguồn đúng của biến là `cong-no-web-handoff/preview/cong-no-theme.css`; Sổ khách chưa nạp file đó nên chép các biến cùng tên, cùng giá trị vào khối `:root` của `so-khach-v7-priority.css`.
+
+Triển khai theo gói: gói 1 (#948, biến cho màu lệch không đáng kể, bo góc, cỡ chữ; không đổi hình) và gói 1b (gộp các họ màu còn lại, mục 17). Mục 10, 12, 16 chưa triển khai.

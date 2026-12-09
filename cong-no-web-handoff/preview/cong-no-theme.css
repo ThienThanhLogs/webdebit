@@ -13,6 +13,13 @@
   --radius:10px;--shadow:0 1px 3px #1f29371a;
   /* Bo nhỏ: nút, ô nhập, chip (sm), khung phụ (md), hộp thoại (lg). --radius cho thẻ và khung lớn. */
   --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
+  /* Nút và ô nhập phụ (viền, chữ, nền khi rê); viền nhạt của khung đỏ, vàng; trạng thái tốt (đã ghi, khớp). */
+  --control-line:#8daac9;--control-ink:#173d65;--control-hover:#eef4fb;
+  --critical-line:#ebb7b4;--warning-line:#e3c98f;--ok:#17663a;--ok-soft:#e3f3e8;--ok-line:#9fd3b0;
+  /* Nền "dòng hỏi tại chỗ" (DESIGN.md, mẫu 2): vàng đậm hơn --warning-soft. */
+  --ask:#fff3c4;
+  /* Thanh điều hướng: ô tìm, viền, chữ mờ, gạch dưới mục đang mở. */
+  --nav-2:#21405f;--nav-line:#3d5876;--nav-muted:#9fb3c8;--nav-active:#6da7ec;
 }
 *{box-sizing:border-box}
 html{background:var(--page)}
@@ -30,16 +37,16 @@ a{color:inherit;text-decoration:none}
 .topbar nav{display:flex;align-self:stretch;gap:4px}
 .topbar nav a{display:flex;align-items:center;padding:0 14px;color:var(--nav-ink);font-weight:600;border-bottom:3px solid transparent}
 .topbar nav a:hover{color:#fff}
-.topbar nav a.active{color:#fff;border-color:#6da7ec}
+.topbar nav a.active{color:#fff;border-color:var(--nav-active)}
 /* Audit UX 31/10/2026 P0-3: ở màn 1280 mỗi mục điều hướng một dòng; thiếu chỗ (người online) thì ô tìm co trước, tới 120px.
    Hẹp hơn 1280 (phóng to trình duyệt): "Số liệu đến" xuống hai dòng; dưới 1180px hoặc từ 5 người online, mục được
    xuống dòng như cũ để trang không cuộn ngang. */
 @media (min-width:1180px){.topbar nav a{white-space:nowrap}.search{min-width:120px}}
 .topbar:has(.presence-avatar:nth-of-type(5)) nav a{white-space:normal}
-.search{position:relative;margin-left:auto;display:flex;align-items:center;gap:8px;flex:0 50 220px;height:38px;padding:0 12px;border:1px solid #3d5876;border-radius:8px;background:#21405f;color:var(--nav-ink)}
+.search{position:relative;margin-left:auto;display:flex;align-items:center;gap:8px;flex:0 50 220px;height:38px;padding:0 12px;border:1px solid var(--nav-line);border-radius:8px;background:var(--nav-2);color:var(--nav-ink)}
 .search input{width:100%;border:0;outline:0;background:transparent;color:#fff}
-.search input::placeholder{color:#9fb3c8}
-.search:focus-within{border-color:#6da7ec}
+.search input::placeholder{color:var(--nav-muted)}
+.search:focus-within{border-color:var(--nav-active)}
 .search #customer-results{position:absolute;z-index:5;top:42px;left:0;right:0;min-width:300px;max-height:300px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #1f293733}
 .search #customer-results a{display:block;padding:10px 12px;color:var(--ink);border-bottom:1px solid var(--line-soft)}
 .search #customer-results a:hover,.search #customer-results a:focus{background:var(--accent-soft);outline:none}
@@ -59,9 +66,9 @@ a{color:inherit;text-decoration:none}
 @media (prefers-reduced-motion:reduce){.sheet-spin{animation:none}}
 .btn{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:600;color:var(--ink-2)}
 .btn:hover{border-color:var(--ink-3);color:var(--ink)}
-#error{margin-bottom:16px;padding:12px 16px;background:var(--critical-soft);border:1px solid #ebb7b4;border-radius:8px;color:#8a1f1f}
+#error{margin-bottom:16px;padding:12px 16px;background:var(--critical-soft);border:1px solid var(--critical-line);border-radius:8px;color:#8a1f1f}
 /* Nút "Thử lại" trong câu báo lỗi tải trang (audit UX 31/10/2026 P1-6): vùng bấm 40px. */
-#error .btn{height:40px;margin-left:10px;border-color:#ebb7b4;background:var(--surface);color:#8a1f1f}
+#error .btn{height:40px;margin-left:10px;border-color:var(--critical-line);background:var(--surface);color:#8a1f1f}
 #error .btn:hover{border-color:#8a1f1f}
 .loading{padding:30px;color:var(--ink-3)}
 

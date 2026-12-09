@@ -61,7 +61,7 @@ test('Handoff: kích thước, vị trí, năm cột phiếu và một cột tuy
       cell.classList.remove('price-differs');
       return color;
     });
-    assert.equal(warningColor, 'rgb(255, 243, 209)');
+    assert.equal(warningColor, 'rgb(253, 243, 225)');
     await shot(`handoff-${width}`);
   }
   await settled(page);
