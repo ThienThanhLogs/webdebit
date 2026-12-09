@@ -160,3 +160,22 @@ email. Claude đặt chi tiết. Không đổi kênh, câu báo, DB hay tiền.
 
 Chi tiết ở [spec F3](../../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026), cách cài ở
 [runbook](../v7-deploy-runbook.md#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2).
+
+## Bổ sung 9/12/2026: làm mới bản thử
+
+Phiên điều phối giao ngày 9/12/2026, người dùng đồng ý ("Làm luôn") sau khi Claude báo lượt làm mới bản thử
+(`v7-staging-refresh`, [`MIGRATION-BAN-THU-01`](migration-ban-thu-01.md)) lỗi thì chỉ `systemctl --failed` thấy. Claude đặt
+chi tiết. Không đổi kênh, DB, quyền hay tiền.
+
+- Mục "làm mới bản thử" chỉ hỏi systemd, không đọc DB. Báo khi timer không `active`, lượt gần nhất không `success` (nêu bước
+  theo mã thoát: mã 6 là bản thử có migration máy thật chưa có, mã 7 là không đọc được quyền DB thật), hay lượt thành công gần
+  nhất quá 26 giờ. Unit chưa cài thì im.
+- Nhóm mới **bản thử** (`banthu`), không vào nhóm tiền vì bản thử không phải máy thật, không làm dừng sổ. Chưa có link riêng
+  `WEBDEBIT_ALERT_PING_URL_BANTHU` thì đi chung check sao lưu (lượt làm mới là một lần phục hồi bản sao lưu), không có cả hai
+  thì về check chính. Có chỗ cho check riêng vì mã 6 kéo dài tới khi migration lên máy thật, chung check thì che lỗi sao lưu
+  mới; tạo check riêng là việc của chủ sổ.
+- Giới hạn: systemd không giữ kết quả qua khởi động lại, nên lượt lỗi ngay trước khi `hao` khởi động lại chỉ được báo ở lượt
+  đêm sau.
+
+Chi tiết ở [spec](../../specs/v7-canh-bao.md), cách cài ở
+[runbook](../v7-deploy-runbook.md#máy-canh-báo-email-canh-bao-01--timer-v7-watchdog).

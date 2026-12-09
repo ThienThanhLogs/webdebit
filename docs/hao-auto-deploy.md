@@ -7,7 +7,7 @@
 | ĐÃ KIỂM CHỨNG | Lượt `Deploy hao` xanh trên GitHub cho commit `3608c9d` (từ đầu tới cuối: Tailscale, SSH, đẩy gói, restart, kiểm sống). Script thử trong Docker với `systemctl`/`curl` giả: deploy, tự quay lại khi kiểm sống lỗi, bỏ qua cùng SHA, từ chối SHA sai |
 | ĐÃ TRIỂN KHAI (8/12/2026) | Script có bước đọc thử `/healthz/sau-deploy` ([`BAN-MOI-01`](../specs/v7-ban-moi.md)) cài lại trên `hao`, [nhật ký](deploys/2026-12-08-ban-moi.md); cùng ngày cài bản giữ mốc số sổ và in mã bất biến, [nhật ký](deploys/2026-12-08-kiem-bat-bien-sau-deploy.md) |
 | ĐÃ TRIỂN KHAI (9/12/2026) | [Bản thử](#bản-thử-staging) chạy trên `hao` (script, unit, timer 04:30, DB bản sao, Serve 8446), [nhật ký](deploys/2026-12-09-ban-thu-staging.md). Lượt `Deploy hao` đầu tiên đi qua bản thử: `71f0bda0` (#932). Cổng `STAGING_CONF` **bật** trên `hao` 13:44 ngày 9/12/2026 ([`MIGRATION-BAN-THU-01`](decisions/migration-ban-thu-01.md), [nhật ký](deploys/2026-12-09-bat-cong-ban-thu.md)): SHA bản thử chưa chạy bị từ chối mã 6, đã thử |
-| CÒN MỞ | Tự quay lại khi kiểm sống lỗi chưa thử trên `hao` thật; bước đọc thử chỉ soát một sổ mẫu và tổng Tổng quan (soát cả sổ là việc của [máy canh](../specs/v7-luoi-an-toan.md)); giao diện sau deploy cần người dùng thử tay; máy canh chưa canh lượt làm mới bản thử (`v7-staging-refresh` `failed` với mã 5, 6, 7 không báo đi đâu, phải xem `systemctl --failed`), thêm vào máy canh ở PR sau; mọi action đã ghim SHA (31/10/2026, Dependabot nâng); setting repo *require SHA pinning*, Dependabot alerts và CodeQL default setup bật 23/11/2026 (người dùng cho phép, audit vận hành O10) |
+| CÒN MỞ | Tự quay lại khi kiểm sống lỗi chưa thử trên `hao` thật; bước đọc thử chỉ soát một sổ mẫu và tổng Tổng quan (soát cả sổ là việc của [máy canh](../specs/v7-luoi-an-toan.md)); giao diện sau deploy cần người dùng thử tay; mọi action đã ghim SHA (31/10/2026, Dependabot nâng); setting repo *require SHA pinning*, Dependabot alerts và CodeQL default setup bật 23/11/2026 (người dùng cho phép, audit vận hành O10) |
 
 Luồng: merge vào `main` → `Tests` xanh trên đúng SHA → job `Deploy hao` tự chạy (Environment `hao`, không người duyệt từ 28/10/2026)
 → runner GitHub vào Tailscale → SSH bằng khóa chỉ chạy được một lệnh → `scripts/deploy/hao-release.sh`
@@ -131,7 +131,8 @@ Sheet, tính sẵn Tổng quan, tính sẵn sổ), đi chung một kết nối n
 `/srv/v7-backup-daily`, tạo `webdebit_v7_staging_moi`, phục hồi bằng `v7_backup.py restore` của
 bản ghim sao lưu (`/opt/webdebit-backup`). Chỉ khi bản phục hồi khớp MANIFEST mới xóa DB bản thử cũ và đổi tên DB mới; hỏng thì DB
 cũ giữ nguyên, unit `failed`. Rồi chép danh sách login (chỉ quản lý), khởi động lại API bản thử. Script chỉ nhận tên DB có chữ `staging`. Journal
-chỉ có tên bản sao lưu, số bảng và số sổ. Mỗi đêm vì thế cũng là một lượt phục hồi thử ngay trên `hao`.
+chỉ có tên bản sao lưu, số bảng và số sổ. Mỗi đêm vì thế cũng là một lượt phục hồi thử ngay trên `hao`. Máy canh báo khi
+timer tắt, lượt lỗi hay quá 26 giờ chưa làm mới được (nhóm bản thử, [`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-9122026-làm-mới-bản-thử)).
 
 Từ 9/12/2026 ([`MIGRATION-BAN-THU-01`](decisions/migration-ban-thu-01.md)), script làm thêm ba việc. Mỗi việc hỏng thì DB bản thử
 cũ giữ nguyên và unit `failed`:

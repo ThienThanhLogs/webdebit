@@ -10,7 +10,7 @@
      "stop": "`systemctl stop v7-ledger-api-staging` (lượt deploy sau dừng ở bước bản thử)", "code": {"repo": "webdebit", "path": "/srv/v7/staging-releases", "pin": "deploy-hao"}, "status": "on"},
     {"id": "staging-refresh", "name": "Làm mới DB bản thử", "does": "phục hồi bản sao lưu mới nhất vào `webdebit_v7_staging`, chép danh sách login (chỉ quản lý); bản thử có migration máy thật chưa có thì giữ DB cũ",
      "machine": "hao", "kind": "systemd-timer", "ref": "v7-staging-refresh", "every": "04:30", "late_after": 93600, "writes_money": false,
-     "alert": "khong", "alert_when": "unit `failed`, bản thử chạy trên bản sao cũ hơn; xem `systemctl --failed`",
+     "alert": "sao-luu", "alert_when": "nhóm bản thử (chưa có check riêng thì về đây): timer tắt, lượt lỗi (nêu bước theo mã), quá 26 giờ chưa làm mới được; bản thử vẫn chạy DB cũ",
      "stop": "`systemctl disable --now v7-staging-refresh.timer`", "status": "on"},
     {"id": "auto-sheet", "name": "Máy 15 phút trong API", "does": "dán chuyến, phí PS, chữ, tách phí; chép giá từ Sheet sổ nợ tắt từ 1/12/2026",
      "machine": "hao", "kind": "in-api", "ref": "WEBDEBIT_AUTO_SHEET", "every": "nhịp nền mỗi phút, tính lại mỗi đợt bản chụp", "late_after": null, "writes_money": true,

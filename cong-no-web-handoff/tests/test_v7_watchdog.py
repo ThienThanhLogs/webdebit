@@ -498,6 +498,38 @@ class CollectTests(Base):
         self.assertEqual(len(found), 1)
         self.assertTrue(found[0].startswith("Giấy bảo hiểm Zalo: bước chép trạng thái cho máy canh"), found)
 
+    def test_staging_refresh_goes_to_its_own_group_and_a_failure_hides_nothing(self):
+        """Bổ sung 9/12/2026 (MIGRATION-BAN-THU-01): làm mới bản thử báo về nhóm bản thử, sau lưu WAL; module hỏng chỉ thành một dòng."""
+        quiet = {name: patch.object(dog, name, return_value=[]) for name in
+                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+        for item in quiet.values():
+            item.start()
+            self.addCleanup(item.stop)
+        rest = {"safety": lambda now: [], "offsite": lambda now: [], "zalo": lambda now: [], "zalo_bot": lambda now: [],
+                "disk": lambda now: [], "restore": lambda now: [], "wal": lambda now: ["Lưu WAL đang tắt."], "insurance": lambda now: []}
+        line = "Làm mới bản thử lỗi lúc 04:31 ngày 04/11: không đọc được quyền DB thật. DB bản thử cũ giữ nguyên."
+        seen = []
+        groups = dog.collect_groups(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                                    staging=lambda now: seen.append(now) or [line], **rest)
+        self.assertIn(("banthu", [line]), groups)
+        self.assertNotIn(line, [item for group, lines in groups if group == "saoluu" for item in lines])
+        self.assertEqual(seen, [NOON])
+        found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                            staging=lambda now: (_ for _ in ()).throw(ImportError("v7_staging_watch")), **rest)
+        self.assertIn("Không kiểm được phần làm mới bản thử (ImportError).", found)
+        self.assertIn("Lưu WAL đang tắt.", found)
+
+    def test_staging_refresh_default_asks_systemd_through_systemctl_show(self):
+        units = {"v7-staging-refresh.timer": {"LoadState": "loaded", "ActiveState": "active", "LastTriggerUSec": ""},
+                 "v7-staging-refresh.service": {"Result": "exit-code", "ExecMainStatus": "6", "ExecMainExitTimestamp": "",
+                                                "InactiveEnterTimestamp": ""}}
+        with patch.object(dog, "systemctl_show", side_effect=lambda unit, *properties: units[unit]):
+            found = dog.check_staging_refresh(NOON)
+        self.assertEqual(len(found), 1)
+        self.assertIn("bản thử có migration máy thật chưa có", found[0])
+        with patch.object(dog.subprocess, "run", side_effect=FileNotFoundError("systemctl")):   # máy dev, CI Windows
+            self.assertEqual(dog.check_staging_refresh(NOON), [])
+
 
 class ZaloTests(Base):
     """ZALO-AGENT-01 Phần 6: phép kiểm `zalo` đọc status.json do máy Zalo đẩy lên. Dữ liệu bịa."""
@@ -862,7 +894,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(set(routes), set(dog.GROUPS))
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL": "https://hc/main", "WEBDEBIT_ALERT_PING_URL_TIEN": "https://hc/tien"})
         self.assertEqual(routes, {"tien": "https://hc/tien", "luoi": "https://hc/tien", "saoluu": "https://hc/main", "zalo": "https://hc/main",
-                                  "baohiem": "https://hc/main"})
+                                  "baohiem": "https://hc/main", "banthu": "https://hc/main"})
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL_LUOI": "https://hc/luoi", "WEBDEBIT_ALERT_PING_URL_ZALO": ""})
         self.assertEqual((main, routes), ("", {"luoi": "https://hc/luoi"}))
 
@@ -878,9 +910,17 @@ class RouteTests(unittest.TestCase):
         _main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL_BAOHIEM": "https://hc/bh"})
         self.assertEqual(routes, {"baohiem": "https://hc/bh"})
 
+    def test_staging_refresh_follows_backups_until_it_has_its_own_check(self):
+        """Bổ sung 9/12/2026: nhóm bản thử chưa có link riêng thì đi chung check sao lưu, không có cả hai thì về check chính."""
+        env = {"WEBDEBIT_ALERT_PING_URL": "https://hc/main", "WEBDEBIT_ALERT_PING_URL_SAOLUU": "https://hc/saoluu"}
+        self.assertEqual(dog.ping_routes(env)[1]["banthu"], "https://hc/saoluu")
+        self.assertEqual(dog.ping_routes({**env, "WEBDEBIT_ALERT_PING_URL_BANTHU": "https://hc/banthu"})[1]["banthu"], "https://hc/banthu")
+        self.assertEqual(dog.ping_routes({"WEBDEBIT_ALERT_PING_URL": "https://hc/main"})[1]["banthu"], "https://hc/main")
+
 
 ENV_KEYS = ("WEBDEBIT_ALERT_PING_URL", "WEBDEBIT_ALERT_PING_URL_TIEN", "WEBDEBIT_ALERT_PING_URL_LUOI", "WEBDEBIT_ALERT_PING_URL_SAOLUU",
-            "WEBDEBIT_ALERT_PING_URL_ZALO", "WEBDEBIT_ALERT_PING_URL_BAOHIEM")
+            "WEBDEBIT_ALERT_PING_URL_ZALO", "WEBDEBIT_ALERT_PING_URL_BAOHIEM",
+            "WEBDEBIT_ALERT_PING_URL_BANTHU")
 GROUPED = [("tien", ["Web báo lỗi (503)."]), ("tien", []), ("saoluu", []), ("luoi", ["Lưới: 1 sổ lệch."]), ("zalo", [])]
 
 

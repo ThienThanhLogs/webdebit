@@ -11,7 +11,8 @@ còn chuyến mới, hộp việc của API còn tính được, các timer còn
 `v7_restore_watch.py`), lưu WAL ra ngoài máy còn chạy khi đã cài (WAL-PITR-01, `v7_wal_watch.py`), và lưới an toàn trên sổ
 thật (`v7_safety_net.py`, LUOI-AN-TOAN-01; chỉ ghi file mốc của chính nó), máy
 Zalo còn báo nhịp tim (ZALO-AGENT-01, 7–20 giờ), bot Zalo hỏi đáp còn chạy, còn nhận tin (ZALO-BOT-01, 7–20 giờ) và job giấy bảo
-hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, bổ sung 9/12/2026, `v7_insurance_watch.py`; chỉ ghi file mốc của chính nó). Rồi báo về
+hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, bổ sung 9/12/2026, `v7_insurance_watch.py`; chỉ ghi file mốc của chính nó), bản thử
+còn được làm mới mỗi đêm (MIGRATION-BAN-THU-01, bổ sung 9/12/2026, `v7_staging_watch.py`; chỉ hỏi systemd). Rồi báo về
 healthchecks.io: ổn thì ping thường, có việc thì ping /fail kèm danh sách. hao tắt hay mất mạng thì không còn ping và dịch vụ đó
 tự gửi email, nên không dùng Uptime Kuma nằm trên chính hao.
 
@@ -115,6 +116,9 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "saoluu": ("WEBDEBIT_ALERT_PING_URL_SAOLUU",),
     "zalo": ("WEBDEBIT_ALERT_PING_URL_ZALO",),
     "baohiem": ("WEBDEBIT_ALERT_PING_URL_BAOHIEM", "WEBDEBIT_ALERT_PING_URL_ZALO"),
+    # Bản thử (9/12/2026, MIGRATION-BAN-THU-01): lỗi mã 6 kéo dài tới khi migration lên máy thật, nên có chỗ cho check riêng để
+    # khỏi che lỗi sao lưu; chưa có thì đi chung check sao lưu (lượt làm mới là một lần phục hồi bản sao lưu).
+    "banthu": ("WEBDEBIT_ALERT_PING_URL_BANTHU", "WEBDEBIT_ALERT_PING_URL_SAOLUU"),
 }
 MAIN_URL = "WEBDEBIT_ALERT_PING_URL"
 
@@ -414,6 +418,12 @@ def check_wal(now: dt.datetime) -> list[str]:
     return v7_wal_watch.check(now.timestamp())
 
 
+def check_staging_refresh(now: dt.datetime) -> list[str]:
+    """Bản thử còn được làm mới mỗi đêm (MIGRATION-BAN-THU-01, CANH-BAO-01 bổ sung 9/12/2026): chỉ hỏi systemd. Module riêng, import muộn."""
+    import v7_staging_watch
+    return v7_staging_watch.check(now.timestamp(), systemctl_show)
+
+
 def check_disk_health(now: dt.datetime, *, save_state: bool = True) -> list[str]:
     """Ổ cứng còn khỏe theo SMART (CANH-BAO-01, bổ sung 3/12/2026). Module riêng, import muộn như lưới an toàn."""
     import v7_smart_watch
@@ -642,10 +652,11 @@ def collect(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots: Path,
             disk: Callable[[dt.datetime], list[str]] = check_disk_health,
             restore: Callable[[dt.datetime], list[str]] = check_restore_drills,
             wal: Callable[[dt.datetime], list[str]] = check_wal,
-            insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance) -> list[str]:
+            insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance,
+            staging: Callable[[dt.datetime], list[str]] = check_staging_refresh) -> list[str]:
     """Mọi dòng của mọi nhóm, theo thứ tự phép kiểm."""
     groups = collect_groups(now, healthz=healthz, reconcile=reconcile, snapshots=snapshots, show=show, safety=safety, offsite=offsite,
-                            zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore, wal=wal, insurance=insurance)
+                            zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore, wal=wal, insurance=insurance, staging=staging)
     return [line for _, lines in groups for line in lines]
 
 
@@ -657,7 +668,8 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
                    disk: Callable[[dt.datetime], list[str]] = check_disk_health,
                    restore: Callable[[dt.datetime], list[str]] = check_restore_drills,
                    wal: Callable[[dt.datetime], list[str]] = check_wal,
-                   insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance) -> list[tuple[str, list[str]]]:
+                   insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance,
+                   staging: Callable[[dt.datetime], list[str]] = check_staging_refresh) -> list[tuple[str, list[str]]]:
     """(nhóm, dòng) cho từng phép kiểm, theo thứ tự. Một phép kiểm hỏng không được che các phép kiểm khác."""
     moment = now.timestamp()
     off = debt_sheet_off()
@@ -675,6 +687,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("saoluu", "ổ cứng", lambda: disk(now)),
         ("luoi", "lưới an toàn", lambda: safety(now)), ("saoluu", "bản sao ngoài máy", lambda: offsite(now)),
         ("saoluu", "diễn tập phục hồi", lambda: restore(now)), ("saoluu", "lưu WAL", lambda: wal(now)),
+        ("banthu", "làm mới bản thử", lambda: staging(now)),
         ("zalo", "máy Zalo", lambda: zalo(now)), ("zalo", "bot Zalo", lambda: zalo_bot(now)),
         ("baohiem", "giấy bảo hiểm Zalo", lambda: insurance(now)))
     found: list[tuple[str, list[str]]] = []
