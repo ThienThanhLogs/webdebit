@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const model = require('./so-khach-v7-model.js');
 const v4 = require('./debit-note-v4.js');
 const xlsx = require('./debit-note-v4-xlsx.js');
-const config = require('../web/debit-note-config.default.json');
+const config = require('./debit-note-config-thu.js');
 
 function ledger() {
   const trip = (id, origin, extra = {}) => ({ id, origin, month: '2026-11-01', status: 'confirmed',

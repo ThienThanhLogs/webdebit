@@ -8,7 +8,7 @@ const path = require('node:path');
 const { render, repeat, LONG } = require('../tools/debit-note-v4-pdf.js');
 
 const ROOT = path.join(__dirname, '..', '..');
-const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'debit-note-config.default.json'), 'utf8'));
+const config = require('./debit-note-config-thu.js');
 const sample = name => JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'debit-note-v4', 'data', `${name}.json`), 'utf8'));
 const split = result => result.pages.map(page => `${page.kind}:${page.rows}`).join(' + ');
 

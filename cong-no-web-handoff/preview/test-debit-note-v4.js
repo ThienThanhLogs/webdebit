@@ -7,7 +7,7 @@ const model = require('./so-khach-v7-model.js');
 const v4 = require('./debit-note-v4.js');
 
 const ROOT = path.join(__dirname, '..', '..');
-const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'debit-note-config.default.json'), 'utf8'));
+const config = require('./debit-note-config-thu.js');
 const sample = name => JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'debit-note-v4', 'data', `${name}.json`), 'utf8'));
 const KEYS = { lump_sum: 'LUMP_SUM', storage: 'STORAGE', generator_electricity: 'GENSET', overstay: 'OVERSTAY', hc_fee: 'HC_FEE' };
 const blocks = doc => v4.checks(doc).filter(item => item.level === 'block');
@@ -338,7 +338,7 @@ test('Excel v4 theo thiết kế: đầu trang, hai khối cạnh nhau, bảng k
   const xmlText = files['xl/worksheets/sheet1.xml'], sheet = readSheet(xmlText);
   // 12 cột: No. … POD, Unit price, Storage, Generator, Overstay, Amount (không HC fee, không B/L).
   assert.equal(sheet.widths.length, 12);
-  assert.equal(sheet.text('A3'), 'HTH LOGISTICS DV TM CO.,LTD');
+  assert.equal(sheet.text('A3'), 'DEMO LOGISTICS CO.,LTD');
   // Tiêu đề "DEBIT-tên sổ-tháng": ô lùi trái đủ chỗ cho chữ, tên công ty vẫn chiếm phần trái của hàng 3.
   const titleRef = [...sheet.cells.keys()].find(ref => ref !== 'A3' && rowOf(ref) === 3 && sheet.text(ref));
   assert.equal(sheet.text(titleRef), 'DEBIT-SAMPLE-NOV');
@@ -364,7 +364,7 @@ test('Excel v4 theo thiết kế: đầu trang, hai khối cạnh nhau, bảng k
   assert.deepEqual([0, 1, 2, 3].map(k => sheet.text(`L${opening + k}`)), ['25406128759', '585000000', '-6594000000', '19397128759']);
   assert.equal(rowOf(sheet.find('PAYMENT')), opening);
   for (const label of ['INFORMATION', '付款信息', 'ACCOUNT STATUS', 'For reference only', '[Beneficiary]', '[Bank]', '[Account no.]', '[SWIFT code]', '[Issue date]',
-    'Debit Note HTH-2611-001 · Billing queries 账单查询: hth.logs@gmail.com']) assert.ok(sheet.find(label), label);
+    'Debit Note HTH-2611-001 · Billing queries 账单查询: billing@example.test']) assert.ok(sheet.find(label), label);
   // Kiểu: chỉ Times New Roman, nền tiêu đề #E6EBF2; in A4 ngang vừa bề ngang, lặp hàng tiêu đề bảng.
   assert.deepEqual([...new Set([...files['xl/styles.xml'].matchAll(/<name val="([^"]+)"/g)].map(item => item[1]))], ['Times New Roman']);
   assert.match(files['xl/styles.xml'], /FFE6EBF2/);
@@ -447,7 +447,7 @@ test('ACCOUNT STATUS tùy chọn (người dùng 12/11/2026): không tích thì 
   const sheet = readSheet(unzip(xlsx.xlsx(doc))['xl/worksheets/sheet1.xml']);
   assert.ok(sheet.find('PAYMENT') && sheet.find('[Beneficiary]'));
   for (const label of ['ACCOUNT STATUS', 'Opening balance · 期初余额', 'For reference only']) assert.ok(!sheet.find(label), label);
-  assert.ok(sheet.find('Debit Note HTH-2611-001 · Billing queries 账单查询: hth.logs@gmail.com'));
+  assert.ok(sheet.find('Debit Note HTH-2611-001 · Billing queries 账单查询: billing@example.test'));
 });
 
 test('VAT 8% (VAT-DEBIT-01): cột VAT trước Amount, tính trên Unit price hoặc cả dòng, tròn từng dòng, Amount gồm VAT, không in ACCOUNT STATUS', () => {

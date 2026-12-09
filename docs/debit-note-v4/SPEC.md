@@ -64,7 +64,7 @@ Bốn khối, mỗi khối trả lời một câu hỏi:
   - `Payments received · 本期已收款`
   - `Outstanding balance · 未结余额` (dòng đậm)
 - Dòng tổng: `Total, {n} containers · 合计`.
-- Chân trang trái: `Debit Note {số} · Billing queries 账单查询: hth.logs@gmail.com`. Trang chưa phải trang cuối thì ghi `Debit Note {số} · Continued on next page · 续下页`. Chân trang phải: `Page {x} of {n}`.
+- Chân trang trái: `Debit Note {số} · Billing queries 账单查询: {email công ty}`. Trang chưa phải trang cuối thì ghi `Debit Note {số} · Continued on next page · 续下页`. Chân trang phải: `Page {x} of {n}`.
 
 ### 4.2 Bảng container
 

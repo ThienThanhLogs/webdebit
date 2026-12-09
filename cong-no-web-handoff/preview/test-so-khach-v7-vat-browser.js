@@ -3,11 +3,9 @@
  * sổ. Máy chủ giả (cùng luật với SQL), dữ liệu giả. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { withPage, reload, settled } = require('./so-khach-v7-browser-world');
 // Hộp debit note mẫu v4 (cấu hình mặc định, như test-so-khach-v7-debit-v4-browser.js).
-const V4 = { ...JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'debit-note-config.default.json'), 'utf8')), template: 'v4' };
+const V4 = { ...require('./debit-note-config-thu.js'), template: 'v4' };
 
 // SO-GON-06 sửa đổi 4/12/2026: nút VAT nằm trên thanh chuyến, cạnh Làm mới, Khóa, In; không phải mở menu.
 const openSettings = async page => page.locator('.trip-tools .vat-settings-open');

@@ -4,9 +4,11 @@ const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { withPage, settled } = require('./so-khach-v7-browser-world');
+const CONFIG_THU = require('./debit-note-config-thu.js');   // mẫu v3, công ty giả
 
 // Chuyến web tháng 9 có một khoản Neo; dòng sổ gốc OLDU0000001 chưa có giá, OLDU0000002 có Phụ phí ban đầu 3.000.000.
 const withNeo = world => {
+  world.debitConfig = CONFIG_THU;
   world.trips[0].fee_lines = [{ id: 700, fee_type_id: 1, amount_vnd: '2000000', note: null }];
   world.trips[0].amount_vnd = '52000000';
 };
@@ -63,7 +65,7 @@ test('Debit note: đủ thông tin thì hết chặn; cảnh báo cần xác nh�
   await fill('issuer.taxId', '0000000001');
   await fill('buyer.legal', 'BUYER LEGAL CO., LTD');
   await fill('buyer.address', 'Buyer address');
-  await fill('payment.beneficiary', 'HTH LOGISTICS DV TM CO.,LTD');
+  await fill('payment.beneficiary', 'DEMO LOGISTICS CO.,LTD');
   await fill('payment.bank', 'Sample Bank');
   await fill('payment.account', '000111');
   await fill('payment.swift', 'BANKXXXX');
@@ -98,14 +100,15 @@ test('Debit note: đủ thông tin thì hết chặn; cảnh báo cần xác nh�
   assert.equal(await dialog.locator('[name="issuer.taxId"]').inputValue(), '0000000001');   // trình duyệt nhớ
   assert.equal(await dialog.locator('[name="buyer.legal"]').inputValue(), 'BUYER LEGAL CO., LTD');
   await dialog.locator('[name="issuerCode"]').selectOption('NSX');
-  assert.equal(await dialog.locator('[name="issuer.name"]').inputValue(), 'GREEN AGRICULTURAL PRODUCTS EXPORT TRADING CO.,LTD');
-  assert.equal(await dialog.locator('[name="issuer.taxId"]').inputValue(), '0319147624');
+  assert.equal(await dialog.locator('[name="issuer.name"]').inputValue(), '');   // bên khác: người lập điền, repo không ghi sẵn
+  assert.equal(await dialog.locator('[name="issuer.taxId"]').inputValue(), '');
   assert.equal(await dialog.locator('[name="number"]').inputValue(), 'NSX-2609-001');
-  assert.match(await dialog.locator('.debit-checks').innerText(), /Còn thiếu: Người nhận tiền, Ngân hàng, Số tài khoản, SWIFT/);
+  assert.match(await dialog.locator('.debit-checks').innerText(), /Còn thiếu: Tên bên phát hành, MST bên phát hành, Người nhận tiền, Ngân hàng, Số tài khoản, SWIFT/);
   await dialog.locator('[name="issuerCode"]').selectOption('HTH');
   assert.equal(await dialog.locator('[name="issuer.taxId"]').inputValue(), '0000000001');
   assert.equal(await dialog.locator('[name="payment.swift"]').inputValue(), 'BANKXXXX');
 }, world => {
+  world.debitConfig = CONFIG_THU;
   world.legacy[0].current = { ...world.legacy[0].current, container: 'MAUU5500008', unit_price_vnd: '0', counted_vnd: '0' };
   world.legacy[1].current = { ...world.legacy[1].current, container: 'TSTU1000019', shipper: 'Chủ hàng 2' };
   world.trips[0] = { ...world.trips[0], container: 'TSTU1000024', shipper: 'Chủ hàng 3' };

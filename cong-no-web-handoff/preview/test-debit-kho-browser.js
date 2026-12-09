@@ -2,7 +2,7 @@ const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { withPage, settled } = require('./so-khach-v7-browser-world');
-const config = require('../web/debit-note-config.default.json');
+const config = require('./debit-note-config-thu.js');
 
 const setup = world => {
   world.debitConfig = { ...config, template: 'v4' };
