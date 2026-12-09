@@ -185,11 +185,12 @@ Người dùng chọn cả ba đề xuất của Claude sau khi xem P0 (chat 19/
 | PR-3 máy đổi loại | — | — | Hoãn |
 | Cài đường đẩy trên `hao` (cổng B) | [nhật ký](../docs/deploys/2026-11-19-bao-hiem-zalo.md) | 19/11/2026 | ĐÃ TRIỂN KHAI, đã kiểm (hash, không tên/MST, PDF mở được, 16 giấy chia đủ) |
 | Người dùng đi hết luồng (cổng D) | — | — | Chờ PR-2 |
-| Q4: `hao` tự ghi phí, sửa sau review | ThienThanhLogs/webdebit#900 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-hao.md)); chưa tắt task Windows |
-| F2: `hao` đọc nhóm booking | ThienThanhLogs/webdebit#914 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-f2.md)), lần ghé đầu khớp bản Windows; (a) (b) (c) đạt ngày 9/12/2026, chưa tắt task Windows vì `msi` còn đè snapshot |
+| Q4: `hao` tự ghi phí, sửa sau review | ThienThanhLogs/webdebit#900 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-hao.md)); chạy một mình từ khi tắt task Windows ngày 9/12/2026 |
+| F2: `hao` đọc nhóm booking | ThienThanhLogs/webdebit#914 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-f2.md)), lần ghé đầu khớp bản Windows; (a) (b) (c) đạt ngày 9/12/2026 |
 | Container đọc extension, native host từ thư mục gắn | ThienThanhLogs/webdebit#924 | 9/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-09-bao-hiem-zalo-gan-thu-muc.md)); dựng lại container không mất extension, native host và cấu hình |
 | F3: cảnh báo khi job đứng | ThienThanhLogs/webdebit#921 | 9/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-09-canh-bao-bao-hiem-zalo-f3.md)); lượt máy canh thật đầu tiên không báo gì, nhóm Zalo ổn |
-| Thử tắt task Windows | [nhật ký](../docs/deploys/2026-12-09-thu-tat-task-windows-bao-hiem-zalo.md) | 9/12/2026 | Tắt 19:54, bật lại 20:07 giờ VN vì `msi` đè snapshot bằng bản cũ; task còn chạy |
+| Thử tắt task Windows | [nhật ký](../docs/deploys/2026-12-09-thu-tat-task-windows-bao-hiem-zalo.md) | 9/12/2026 | Tắt 19:54, bật lại 20:07 giờ VN vì `msi` đè snapshot bằng bản cũ |
+| Tắt đường `msi`, tắt task Windows | [nhật ký](../docs/deploys/2026-12-09-tat-day-bao-hiem-msi.md) | 9/12/2026 | `msi` thôi đẩy giấy từ 20:43 giờ VN; snapshot hết bị đè, task Windows tắt sau khi các lượt ổn |
 
 ## Q4: hao tự ghi phí Bảo hiểm (chốt 8/12/2026)
 
@@ -201,15 +202,15 @@ Người dùng chốt ngày 8/12/2026 ([quyết định](../docs/decisions/bao-h
 2. Native host `insurance_native.py` (Chromium gọi qua launcher, xem đoạn Container dưới đây) kiểm file vừa tải và đặt một liên kết cứng vào hộp `Downloads/webdebit-insurance/pdf/`.
 3. Cron 5 phút `insurance_import_downloads.py` (giữ `job.lock`): đọc lớp chữ hoặc OCR, ghép bản gọn vào snapshot bằng bộ nhận chung với task Windows (`insurance_receive.py`). Mỗi PDF đọc riêng: PDF đọc lỗi chờ 1, 2, 4… giờ (tối đa một ngày) rồi đọc lại và không chặn PDF khác; PDF không phải giấy được nhớ trong `import-state.json`, chỉ đọc lại khi code đọc đổi. Còn PDF lỗi hoặc đang chờ thì lệnh trả mã 1.
 4. Cron 15 phút `insurance_post.py --apply` (giữ `job.lock`): trong một phiên psql serializable, đọc mọi sổ đang hoạt động, chọn giấy đủ điều kiện (kết quả `SHEET_MISSING`, khớp booking, chưa có khoản cùng số, số giấy và PDF không trùng, một container, tổng có VAT bằng phí cộng VAT, chuyến không khóa, không chờ kiểm, không có khoản chưa phân loại), ghi bằng `add_trip_fees` (người làm `zalo-insurance`, khóa `insurance-<sha256 số giấy>`) rồi đọc lại sổ để chắc khoản Bảo hiểm bằng đúng số giấy. SQLite `certificates.sqlite3` giữ chỗ giấy → chuyến trước khi ghi và đánh dấu `posted` sau COMMIT.
-5. Task Windows `WebDebitInsuranceSync` (`insurance_sync_job.py`) vẫn đẩy giấy kèm booking đọc từ tin nhắn rồi gọi bước 4, cho tới khi tắt.
+5. Task Windows `WebDebitInsuranceSync` (`insurance_sync_job.py`) đẩy giấy kèm booking đọc từ tin nhắn rồi gọi bước 4. Tắt (`Disable`, không xóa) từ 9/12/2026; `Enable-ScheduledTask` là chạy lại.
 
-**Đường đẩy cũ trên `msi` vẫn chạy (đo 9/12/2026).** Bộ xử lý `insurance` của `zalo_agent` trên `msi` (đoạn "Chuyển vào máy Zalo" ở trên) chưa tắt khi chuyển sang Q4: task `ZaloAgent` vẫn chạy với `--insurance-target`.
+**Đường đẩy cũ trên `msi` (đo rồi tắt ngày 9/12/2026).** Bộ xử lý `insurance` của `zalo_agent` trên `msi` (đoạn "Chuyển vào máy Zalo" ở trên) không được tắt khi chuyển sang Q4: task `ZaloAgent` còn chạy với `--insurance-target` tới 9/12/2026.
 - Bộ dòng của nó đứng ở 37 dòng từ 25/11/2026, vì `msi` không còn thấy giấy mới.
 - Cứ 15 phút, thấy bản trên `hao` khác bản của mình, nó `mv` đè `insurance-web.json` bằng bản đó và xóa mọi PDF không thuộc bản đó.
 - Sau mỗi lần đè, bước nhập đọc lại từng giấy bị mất (20–35 giây một giấy) và giữ `job.lock` nhiều phút. Bước ghi theo cron và bước đẩy của task Windows chỉ chờ khóa 60 giây, nên hay bỏ lượt.
 - Bước ghi lượt :00/:15/:30/:45 chạy bốn phút sau mỗi lần đè, nên gần như luôn chỉ thấy bản cũ hoặc không lấy được khóa.
 
-Phải tắt đường này trước khi tắt task Windows: bỏ `--insurance-target` khỏi task `ZaloAgent` trên `msi` rồi khởi động lại agent, và tắt `ZaloInsuranceSync` ([nhật ký](../docs/deploys/2026-12-09-thu-tat-task-windows-bao-hiem-zalo.md)).
+Người dùng cho tắt ngày 9/12/2026 ("Tắt đường MSI"): bỏ `--insurance-target` khỏi task `ZaloAgent` rồi khởi động lại agent, và tắt `ZaloInsuranceSync`. Sau đó snapshot không còn bị đè, bước nhập không phải đọc lại giấy, bước ghi và task Windows không bỏ lượt; task Windows tắt cùng ngày ([nhật ký phát hiện](../docs/deploys/2026-12-09-thu-tat-task-windows-bao-hiem-zalo.md), [nhật ký tắt](../docs/deploys/2026-12-09-tat-day-bao-hiem-msi.md)). Muốn bật lại đường này thì bộ dòng của `msi` phải mới lại trước, không thì lại đè như cũ.
 
 **Chịu lỗi (8/12/2026).** Mỗi giấy ghi dưới một savepoint: PostgreSQL từ chối (lệch phiên bản sổ, tháng khóa, xung đột chống lặp, quá giờ) hoặc đọc lại lệch thì chỉ giấy đó quay lại và thử ở lượt sau, giấy khác vẫn COMMIT; lệnh trả mã 1. psql chạy không `ON_ERROR_STOP`: sau mỗi câu lệnh job đọc `ERROR` và `SQLSTATE` của psql, và chạy `SELECT 1` trước COMMIT vì COMMIT của giao dịch đã hỏng chỉ lặng lẽ thành ROLLBACK. Giấy đã COMMIT ở lượt trước mà chưa kịp ghi `posted` (máy dừng giữa chừng) thì PostgreSQL trả lại kết quả cũ theo khóa chống lặp, không ghi gì: job nhận ra qua phiên bản sổ trong kết quả, chỉ đánh dấu `posted` và không so lại khoản (người có thể đã sửa tay). Giấy đã giữ chỗ cho một chuyến khác với lượt này thì đếm `held`, không ghi.
 
@@ -235,7 +236,7 @@ docker run -d --name webdebit-zalo-web --restart unless-stopped --shm-size 1g -p
 
 **Phép thử:** `tests/test_zalo_insurance_post.py`, `tests/test_zalo_insurance_import.py`, `tests/test_zalo_insurance_receive.py`, `tests/test_zalo_insurance_browser.py`, dữ liệu giả.
 
-**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi ([F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026) đã triển khai 8/12/2026, đang chạy song song với Windows tới khi đủ (a) (b) (c)); cảnh báo khi bộ tải, bộ đọc booking, bước nhập hay bước ghi đứng đã có từ 9/12/2026 ([F3](#f3-cảnh-báo-khi-job-đứng-giao-9122026)); đường đẩy cũ trên `msi` phải tắt trước (đoạn sau bước 5).
+**Trước khi tắt task Windows** (review 8/12/2026, xong 9/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi ([F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026) triển khai 8/12/2026, (a) (b) (c) đạt 9/12/2026); cảnh báo khi bộ tải, bộ đọc booking, bước nhập hay bước ghi đứng đã có từ 9/12/2026 ([F3](#f3-cảnh-báo-khi-job-đứng-giao-9122026)); đường đẩy cũ trên `msi` tắt 9/12/2026 (đoạn sau bước 5). Task Windows tắt cùng ngày.
 
 ## F2: hao đọc booking từ nhóm Zalo (giao 8/12/2026)
 
@@ -272,7 +273,7 @@ Người dùng giao ngày 8/12/2026 (chat, "Đọc thêm nhóm booking", chọn 
 - (b) 3/3 giấy mới cùng tập cặp; bản Windows dựng cô lập, không đẩy.
 - (c) ghé đều, không `gap`.
 
-Task Windows chưa tắt được vì `msi` còn đè snapshot (đoạn sau bước 5 ở mục Q4).
+Lần thử tắt đầu tiên phải bật lại task Windows vì `msi` còn đè snapshot (đoạn sau bước 5 ở mục Q4). Tắt đường đó xong, task Windows tắt cùng ngày ([nhật ký](../docs/deploys/2026-12-09-tat-day-bao-hiem-msi.md)).
 
 ## F3: cảnh báo khi job đứng (giao 9/12/2026)
 
