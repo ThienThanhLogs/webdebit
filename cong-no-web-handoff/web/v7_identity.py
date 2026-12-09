@@ -23,6 +23,7 @@ import time
 import unicodedata
 from collections.abc import Mapping
 from contextlib import suppress
+from email.message import Message
 from typing import Protocol
 from urllib.parse import urlencode
 
@@ -271,7 +272,7 @@ def parse_peer_uids(value: object) -> frozenset[int]:
     return uids
 
 
-def resolve_actor(source_ip: str, headers: Mapping[str, str], localapi: LocalAPI | None = None,
+def resolve_actor(source_ip: str, headers: Mapping[str, str] | Message, localapi: LocalAPI | None = None,
                   *, source_port: int = 0, behind_tailscale_serve: bool = False,
                   allowed_logins: frozenset[str] | None = None, local_port: int = 0,
                   read_only_uids: frozenset[int] = frozenset(), write: bool = False) -> str:

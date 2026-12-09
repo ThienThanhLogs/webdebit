@@ -3,14 +3,18 @@
 
 Chạy trên hao dưới user runner (timer v7-watchdog, 15 phút một lần):
 
-    v7_watchdog.py [--dry-run] [--test-fail]
+    v7_watchdog.py [--dry-run] [--test-fail [NHÓM]]
 
 Mỗi lượt kiểm tại chỗ, chỉ đọc: web còn trả lời, lượt đối soát còn mới và không báo lỗi ghi, bản chụp Sheet còn mới, nguồn booking
 còn chuyến mới, hộp việc của API còn tính được, các timer còn bật, sao lưu không lỗi, đĩa còn chỗ, ổ cứng còn khỏe (SMART, bổ sung
-3/12/2026, `v7_smart_watch.py`; chỉ ghi file mốc của chính nó), và lưới an toàn trên sổ thật
-(`v7_safety_net.py`, LUOI-AN-TOAN-01; chỉ ghi file mốc của chính nó), máy Zalo còn báo nhịp tim (ZALO-AGENT-01, 7–20 giờ) và bot Zalo
-hỏi đáp còn chạy, còn nhận tin (ZALO-BOT-01, 7–20 giờ). Rồi báo về healthchecks.io: ổn thì ping thường, có việc thì ping /fail
-kèm danh sách. hao tắt hay mất mạng thì không còn ping và dịch vụ đó tự gửi email, nên không dùng Uptime Kuma nằm trên chính hao.
+3/12/2026, `v7_smart_watch.py`; chỉ ghi file mốc của chính nó), diễn tập phục hồi bản sao lưu trên PC còn đạt (bổ sung 8/12/2026,
+`v7_restore_watch.py`), lưu WAL ra ngoài máy còn chạy khi đã cài (WAL-PITR-01, `v7_wal_watch.py`), và lưới an toàn trên sổ
+thật (`v7_safety_net.py`, LUOI-AN-TOAN-01; chỉ ghi file mốc của chính nó), máy
+Zalo còn báo nhịp tim (ZALO-AGENT-01, 7–20 giờ), bot Zalo hỏi đáp còn chạy, còn nhận tin (ZALO-BOT-01, 7–20 giờ) và job giấy bảo
+hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, bổ sung 9/12/2026, `v7_insurance_watch.py`; chỉ ghi file mốc của chính nó), bản thử
+còn được làm mới mỗi đêm (MIGRATION-BAN-THU-01, bổ sung 9/12/2026, `v7_staging_watch.py`; chỉ hỏi systemd). Rồi báo về
+healthchecks.io: ổn thì ping thường, có việc thì ping /fail kèm danh sách. hao tắt hay mất mạng thì không còn ping và dịch vụ đó
+tự gửi email, nên không dùng Uptime Kuma nằm trên chính hao.
 
 Nhiều check (audit vận hành 23/11/2026, O2): healthchecks.io chỉ gửi email khi check đổi trạng thái, nên một lỗi kéo dài (lưới an toàn
 chưa ai chấp nhận, đĩa đầy) che mọi lỗi mới cùng check. Các phép kiểm chia nhóm (`GROUPS`), mỗi nhóm báo về check của nó nếu có URL riêng
@@ -104,12 +108,17 @@ DISK_MIN_FREE = 0.10
 TEST_BODY = "Thử cảnh báo của máy công nợ, không có lỗi thật. Lượt kế sẽ báo ổn lại."
 # Nhóm → biến môi trường của check riêng, theo thứ tự thử. Không có biến nào thì nhóm báo về check chính (MAIN_URL).
 # Lưới an toàn tách khỏi tiền vì nó đỏ kéo dài tới khi có người chấp nhận (LUOI-AN-TOAN-01), sẽ che lỗi ghi của máy đối soát;
-# chưa có check riêng thì nó đi chung check tiền.
+# chưa có check riêng thì nó đi chung check tiền. Giấy bảo hiểm tách khỏi Zalo (9/12/2026, BAO-HIEM-ZALO-01 F3): nhóm Zalo đỏ cả
+# 7–20 giờ khi máy Zalo ở PC im, che lỗi mới của job chạy trên hao; chưa có check riêng thì nó đi chung check Zalo như lúc đầu.
 GROUPS: dict[str, tuple[str, ...]] = {
     "tien": ("WEBDEBIT_ALERT_PING_URL_TIEN",),
     "luoi": ("WEBDEBIT_ALERT_PING_URL_LUOI", "WEBDEBIT_ALERT_PING_URL_TIEN"),
     "saoluu": ("WEBDEBIT_ALERT_PING_URL_SAOLUU",),
     "zalo": ("WEBDEBIT_ALERT_PING_URL_ZALO",),
+    "baohiem": ("WEBDEBIT_ALERT_PING_URL_BAOHIEM", "WEBDEBIT_ALERT_PING_URL_ZALO"),
+    # Bản thử (9/12/2026, MIGRATION-BAN-THU-01): lỗi mã 6 kéo dài tới khi migration lên máy thật, nên có chỗ cho check riêng để
+    # khỏi che lỗi sao lưu; chưa có thì đi chung check sao lưu (lượt làm mới là một lần phục hồi bản sao lưu).
+    "banthu": ("WEBDEBIT_ALERT_PING_URL_BANTHU", "WEBDEBIT_ALERT_PING_URL_SAOLUU"),
 }
 MAIN_URL = "WEBDEBIT_ALERT_PING_URL"
 
@@ -397,10 +406,36 @@ def check_offsite_pulls(now: dt.datetime) -> list[str]:
     return v7_offsite_watch.check(now.timestamp())
 
 
+def check_restore_drills(now: dt.datetime) -> list[str]:
+    """Diễn tập phục hồi bản sao lưu trên PC còn đạt (PHUC-HOI-THU-01, CANH-BAO-01 bổ sung 8/12/2026). Module riêng, import muộn."""
+    import v7_restore_watch
+    return v7_restore_watch.check(now.timestamp())
+
+
+def check_wal(now: dt.datetime) -> list[str]:
+    """Lưu WAL liên tục và bản nền pgBackRest còn chạy (WAL-PITR-01, ĐỀ XUẤT); chưa cài thì im. Module riêng, import muộn."""
+    import v7_wal_watch
+    return v7_wal_watch.check(now.timestamp())
+
+
+def check_staging_refresh(now: dt.datetime) -> list[str]:
+    """Bản thử còn được làm mới mỗi đêm (MIGRATION-BAN-THU-01, CANH-BAO-01 bổ sung 9/12/2026): chỉ hỏi systemd. Module riêng, import muộn."""
+    import v7_staging_watch
+    return v7_staging_watch.check(now.timestamp(), systemctl_show)
+
+
 def check_disk_health(now: dt.datetime, *, save_state: bool = True) -> list[str]:
     """Ổ cứng còn khỏe theo SMART (CANH-BAO-01, bổ sung 3/12/2026). Module riêng, import muộn như lưới an toàn."""
     import v7_smart_watch
     return v7_smart_watch.check(now.timestamp(), state_dir=v7_smart_watch.state_dir_from_env(), save_state=save_state)
+
+
+def check_zalo_insurance(now: dt.datetime, *, save_state: bool = True) -> list[str]:
+    """Job giấy bảo hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, CANH-BAO-01 bổ sung 9/12/2026): cả ngày đêm, vì job chạy trong
+    container trên hao chứ không trên máy Zalo. Module riêng, import muộn như ổ cứng; mốc "chưa mở nhóm" ghi cạnh mốc ổ cứng."""
+    import v7_insurance_watch
+    import v7_smart_watch
+    return v7_insurance_watch.check(now.timestamp(), state_dir=v7_smart_watch.state_dir_from_env(), save_state=save_state)
 
 
 ZALO_HOURS = (7, 20)   # ZALO-AGENT-01: chỉ canh máy Zalo từ 7:00 tới trước 20:00 giờ VN (máy có thể tắt ban đêm)
@@ -561,7 +596,9 @@ def check_zalo(now: dt.datetime) -> list[str]:
 
 
 # ZALO-BOT-01: bot Zalo hỏi đáp chạy trên hao. Canh trong giờ làm việc như máy Zalo: bộ não im quá 15 phút, hoặc (khi cờ trả lời bật)
-# kênh không ở trạng thái nhận tin quá 15 phút. Chưa cài bot (không có file) thì im.
+# kênh không ở trạng thái nhận tin quá 15 phút. Chưa cài bot (không có file) thì im. Chưa cài kênh (unit `v7-zalo-kenh` không có,
+# chờ nick phụ; bổ sung 9/12/2026) thì không canh kênh: cờ trả lời bật cho ô chat web làm kênh "offline" suốt và báo nhầm mỗi ngày.
+ZALO_KENH_UNIT = "v7-zalo-kenh.service"
 ZALO_BOT_TEXT = {"login_required": "nick phụ cần quét QR đăng nhập lại", "login_pending": "đang chờ quét QR",
                  "kicked": "nick phụ bị phiên khác đá ra (có ai mở nick phụ trên Zalo Web hay Zalo PC?)",
                  "offline": "tiến trình kênh không nối với bộ não", "connecting": "kênh nối mãi chưa được", "error": "kênh báo lỗi",
@@ -570,6 +607,14 @@ ZALO_BOT_TEXT = {"login_required": "nick phụ cần quét QR đăng nhập lạ
 
 # Bộ đếm trong ngày của bot (F8): hết hạn mức là báo ngay; "chưa chắc" và lỗi model vượt ngưỡng ngày thì báo.
 ZALO_BOT_DAILY = {"not_sure": 5, "error": 3}
+
+
+def zalo_kenh_installed() -> bool:
+    """Unit kênh có trên máy. Hỏi systemd lỗi thì coi như có, để kênh hỏng thật không bị giấu."""
+    try:
+        return systemctl_show(ZALO_KENH_UNIT, "LoadState").get("LoadState") != "not-found"
+    except (OSError, subprocess.SubprocessError):
+        return True
 
 
 def check_zalo_bot(now: dt.datetime) -> list[str]:
@@ -597,7 +642,7 @@ def check_zalo_bot(now: dt.datetime) -> list[str]:
         return [f"Bot Zalo im lặng{since}: bộ não không ghi nhịp tim quá {limit} phút."]
     found = usage
     minutes = view["kenh_minutes"]
-    if view["enabled"] and view["kenh"] != "online" and (minutes is None or minutes > limit):
+    if view["enabled"] and view["kenh"] != "online" and (minutes is None or minutes > limit) and zalo_kenh_installed():
         how = "" if minutes is None else f", {minutes} phút"
         found.append(f"Bot Zalo: {ZALO_BOT_TEXT.get(view['kenh'], ZALO_BOT_TEXT['unknown'])}{how}.")
     if view["error"]:
@@ -614,10 +659,14 @@ def collect(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots: Path,
             offsite: Callable[[dt.datetime], list[str]] = check_offsite_pulls,
             zalo: Callable[[dt.datetime], list[str]] = check_zalo,
             zalo_bot: Callable[[dt.datetime], list[str]] = check_zalo_bot,
-            disk: Callable[[dt.datetime], list[str]] = check_disk_health) -> list[str]:
+            disk: Callable[[dt.datetime], list[str]] = check_disk_health,
+            restore: Callable[[dt.datetime], list[str]] = check_restore_drills,
+            wal: Callable[[dt.datetime], list[str]] = check_wal,
+            insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance,
+            staging: Callable[[dt.datetime], list[str]] = check_staging_refresh) -> list[str]:
     """Mọi dòng của mọi nhóm, theo thứ tự phép kiểm."""
     groups = collect_groups(now, healthz=healthz, reconcile=reconcile, snapshots=snapshots, show=show, safety=safety, offsite=offsite,
-                            zalo=zalo, zalo_bot=zalo_bot, disk=disk)
+                            zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore, wal=wal, insurance=insurance, staging=staging)
     return [line for _, lines in groups for line in lines]
 
 
@@ -626,7 +675,11 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
                    offsite: Callable[[dt.datetime], list[str]] = check_offsite_pulls,
                    zalo: Callable[[dt.datetime], list[str]] = check_zalo,
                    zalo_bot: Callable[[dt.datetime], list[str]] = check_zalo_bot,
-                   disk: Callable[[dt.datetime], list[str]] = check_disk_health) -> list[tuple[str, list[str]]]:
+                   disk: Callable[[dt.datetime], list[str]] = check_disk_health,
+                   restore: Callable[[dt.datetime], list[str]] = check_restore_drills,
+                   wal: Callable[[dt.datetime], list[str]] = check_wal,
+                   insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance,
+                   staging: Callable[[dt.datetime], list[str]] = check_staging_refresh) -> list[tuple[str, list[str]]]:
     """(nhóm, dòng) cho từng phép kiểm, theo thứ tự. Một phép kiểm hỏng không được che các phép kiểm khác."""
     moment = now.timestamp()
     off = debt_sheet_off()
@@ -643,7 +696,10 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("saoluu", "timer sao lưu", lambda: check_units(show, moment, BACKUP_TIMERS)), ("saoluu", "đĩa", lambda: check_disks(DISKS)),
         ("saoluu", "ổ cứng", lambda: disk(now)),
         ("luoi", "lưới an toàn", lambda: safety(now)), ("saoluu", "bản sao ngoài máy", lambda: offsite(now)),
-        ("zalo", "máy Zalo", lambda: zalo(now)), ("zalo", "bot Zalo", lambda: zalo_bot(now)))
+        ("saoluu", "diễn tập phục hồi", lambda: restore(now)), ("saoluu", "lưu WAL", lambda: wal(now)),
+        ("banthu", "làm mới bản thử", lambda: staging(now)),
+        ("zalo", "máy Zalo", lambda: zalo(now)), ("zalo", "bot Zalo", lambda: zalo_bot(now)),
+        ("baohiem", "giấy bảo hiểm Zalo", lambda: insurance(now)))
     found: list[tuple[str, list[str]]] = []
     for group, label, check in checks:
         try:
@@ -680,25 +736,33 @@ def send(url: str, body: str, *, failed: bool, opener: Callable = urllib.request
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true", help="kiểm và in ra, không báo đi")
-    parser.add_argument("--test-fail", action="store_true", help="gửi một cảnh báo thử, không kiểm gì")
+    parser.add_argument("--test-fail", nargs="?", const="", metavar="NHÓM",
+                        help="gửi một cảnh báo thử, không kiểm gì; kèm NHÓM (vd. baohiem) thì chỉ gửi check của nhóm đó")
     parser.add_argument("--healthz", default=os.getenv("WEBDEBIT_HEALTHZ_URL") or HEALTHZ)
     parser.add_argument("--reconcile", type=Path, default=Path(os.getenv("WEBDEBIT_RECONCILE_PATH") or RECONCILE))
     parser.add_argument("--snapshots", type=Path, default=Path(SNAPSHOT_DIR))
     args = parser.parse_args(argv)
+    if args.test_fail and args.test_fail not in GROUPS:
+        print(json.dumps({"ok": False, "error": f"không có nhóm {args.test_fail}; có: {', '.join(GROUPS)}"}, ensure_ascii=False))
+        return 2
     main_url, routes = ping_routes(os.environ)
     if any(not url.startswith("https://") for url in (main_url, *routes.values()) if url):
         print(json.dumps({"ok": False, "error": "WEBDEBIT_ALERT_PING_URL… phải bắt đầu bằng https://"}, ensure_ascii=False))
         return 2
     # Mỗi check nhận đúng một ping mỗi lượt: các nhóm chung một check thì gộp dòng; check chính luôn có mặt (nhịp sống).
     outgoing: dict[str, list[str]] = {main_url: []} if main_url else {}
-    if args.test_fail:   # thử mọi check một lần, mỗi check gửi email riêng
+    if args.test_fail is not None:   # thử mọi check một lần, mỗi check gửi email riêng
         found = [TEST_BODY]
-        outgoing = dict.fromkeys([*outgoing, *routes.values()], found)
+        targets = [*outgoing, *routes.values()]
+        if args.test_fail:   # kèm nhóm: chỉ check nhóm đó đang báo về, để thêm một check không làm các check khác đỏ giả
+            targets = [routes[args.test_fail]] if args.test_fail in routes else []
+        outgoing = dict.fromkeys(targets, found)
     else:
-        # --dry-run không ghi gì, kể cả mốc của lưới an toàn.
+        # --dry-run không ghi gì, kể cả mốc của lưới an toàn, ổ cứng và giấy bảo hiểm.
         groups = collect_groups(now_vn(), healthz=args.healthz, reconcile=args.reconcile, snapshots=args.snapshots,
                                 safety=functools.partial(check_safety_net, save_state=not args.dry_run),
-                                disk=functools.partial(check_disk_health, save_state=not args.dry_run))
+                                disk=functools.partial(check_disk_health, save_state=not args.dry_run),
+                                insurance=functools.partial(check_zalo_insurance, save_state=not args.dry_run))
         found = [line for _, lines in groups for line in lines]
         for group, lines in groups:
             if group in routes:

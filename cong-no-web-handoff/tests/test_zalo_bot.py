@@ -6,6 +6,7 @@ import datetime as dt
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -311,6 +312,13 @@ class HeartbeatReaderTests(unittest.TestCase):
         patcher = patch.dict(os.environ, {"WEBDEBIT_ZALO_BOT_STATUS": str(self.file)})
         patcher.start()
         self.addCleanup(patcher.stop)
+        # Mặc định kênh đã cài (unit `v7-zalo-kenh` có); ca chưa cài tự đổi giá trị này.
+        self.kenh_unit = {"LoadState": "loaded"}
+        real_show = dog.systemctl_show
+        shower = patch.object(dog, "systemctl_show",
+                              side_effect=lambda unit, *names: dict(self.kenh_unit) if unit == "v7-zalo-kenh.service" else real_show(unit, *names))
+        shower.start()
+        self.addCleanup(shower.stop)
 
     def write(self, at=NOW, **extra):
         data = {"schema": 1, "at": state.now_iso(at), "version": "0.1.0", "enabled": True, "users": 1,
@@ -349,6 +357,22 @@ class HeartbeatReaderTests(unittest.TestCase):
         self.assertEqual(dog.check_zalo_bot(ten), [])                       # cờ trả lời tắt: không canh kênh
         self.write(error="log_write_failed")
         self.assertEqual(dog.check_zalo_bot(ten), ["Bot Zalo: bộ não báo lỗi log_write_failed."])
+
+    def test_channel_not_installed_is_not_a_stuck_channel(self):
+        """Kênh `v7-zalo-kenh` chưa cài (chờ nick phụ) mà cờ trả lời bật cho ô chat web: kênh "offline" là đúng, không báo.
+        Các dòng khác của bot vẫn báo; hỏi systemd lỗi thì coi như đã cài để không giấu kênh hỏng thật."""
+        ten = dt.datetime.fromtimestamp(NOW, VN)
+        self.write(kenh={"state": "offline", "since": state.now_iso(NOW - 60 * 60)})
+        self.assertEqual(dog.check_zalo_bot(ten), ["Bot Zalo: tiến trình kênh không nối với bộ não, 60 phút."])
+        self.kenh_unit = {"LoadState": "not-found"}
+        self.assertEqual(dog.check_zalo_bot(ten), [])
+        self.write(kenh={"state": "offline", "since": state.now_iso(NOW - 60 * 60)}, error="log_write_failed")
+        self.assertEqual(dog.check_zalo_bot(ten), ["Bot Zalo: bộ não báo lỗi log_write_failed."])
+        self.write(at=NOW - 20 * 60)
+        self.assertIn("Bot Zalo im lặng", dog.check_zalo_bot(ten)[0])        # bộ não im vẫn báo dù chưa có kênh
+        self.write(kenh={"state": "offline", "since": state.now_iso(NOW - 60 * 60)})
+        with patch.object(dog, "systemctl_show", side_effect=subprocess.CalledProcessError(1, "systemctl")):
+            self.assertEqual(dog.check_zalo_bot(ten), ["Bot Zalo: tiến trình kênh không nối với bộ não, 60 phút."])
 
     def test_daily_tool_check_reaches_the_watchdog_with_codes_only(self):
         ten = dt.datetime.fromtimestamp(NOW, VN)

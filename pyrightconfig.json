@@ -1,0 +1,9 @@
+{
+  "typeCheckingMode": "basic",
+  "pythonVersion": "3.13",
+  "pythonPlatform": "Linux",
+  "include": ["cong-no-web-handoff/web", "cong-no-web-handoff/tools"],
+  "extraPaths": ["cong-no-web-handoff/web", "cong-no-web-handoff/tools"],
+  "reportMissingImports": "none",
+  "reportMissingModuleSource": "none"
+}

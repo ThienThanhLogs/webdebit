@@ -919,7 +919,7 @@ CREATE VIEW sokhach.v_receipt_line_active AS
 SELECT l.id, l.receipt_id, l.customer_id, l.debt_month, l.kind,
        l.amount_vnd, l.created_by_event, r.pid, r.date, r.method
 FROM sokhach.receipt_line AS l
-JOIN sokhach.receipt AS r ON (r.id, r.customer_id) = (l.receipt_id, l.customer_id)
+JOIN sokhach.receipt AS r ON r.id = l.receipt_id AND r.customer_id = l.customer_id
 WHERE l.superseded_by_event IS NULL AND r.voided_on IS NULL;
 COMMENT ON VIEW sokhach.v_receipt_line_active IS 'Dòng hiệu lực của phiếu chưa hủy; không cộng dòng cũ hoặc phiếu hủy.';
 
@@ -948,7 +948,7 @@ WITH active_customer AS (
     SELECT o.customer_id, o.debt_month, o.amount_vnd
     FROM sokhach.opening_balance AS o
     JOIN active_customer AS ac
-      ON (ac.customer_id, ac.cutover_id) = (o.customer_id, o.cutover_id)
+      ON ac.customer_id = o.customer_id AND ac.cutover_id = o.cutover_id
     UNION ALL
     SELECT customer_id, debt_month, amount_vnd FROM latest_price WHERE amount_vnd IS NOT NULL
     UNION ALL
@@ -1883,6 +1883,26 @@ CREATE TABLE IF NOT EXISTS sokhach.trip_price_source(
  created_by_event bigint NOT NULL REFERENCES sokhach.event(id));
 DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='sokhach.trip_price_source'::regclass AND tgname='trip_price_source_immutable')
  THEN CREATE TRIGGER trip_price_source_immutable BEFORE UPDATE OR DELETE ON sokhach.trip_price_source FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change(); END IF; END $$;
+
+-- MIGRATION-GHI (8/12/2026): bảng ghi migration đã áp; cùng định nghĩa với migrations/2026-12-08-v7-bang-ghi-migration.sql.
+-- Cài mới từ file này thì bảng trống: mọi migration tới ngày đó đã gộp sẵn vào schema và v7_backend_functions.sql.
+CREATE TABLE IF NOT EXISTS sokhach.schema_migration (
+    file_name text PRIMARY KEY,
+    sha256 text NOT NULL,
+    applied_at timestamptz,
+    applied_by text NOT NULL,
+    recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    before_table boolean NOT NULL DEFAULT false,
+    note text,
+    CONSTRAINT schema_migration_file_name_check
+        CHECK (file_name ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}-v7-[a-z0-9][a-z0-9-]*[.]sql$' AND file_name !~ '[.]rollback[.]sql$'),
+    CONSTRAINT schema_migration_sha256_check CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT schema_migration_applied_by_check CHECK (btrim(applied_by) <> '' AND char_length(applied_by) <= 100),
+    CONSTRAINT schema_migration_note_check CHECK (note IS NULL OR char_length(note) <= 2000),
+    CONSTRAINT schema_migration_applied_at_check CHECK (before_table = (applied_at IS NULL))
+);
+COMMENT ON TABLE sokhach.schema_migration IS 'MIGRATION-GHI: migration đã áp lên DB (file, SHA-256, lúc áp, người áp); before_table là file áp trước khi có bảng, ghi bù từ nhật ký. Chỉ v7_migrate.py ghi.';
+REVOKE ALL ON TABLE sokhach.schema_migration FROM PUBLIC, sokhach_app, sokhach_reader;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA sokhach FROM PUBLIC,sokhach_app,sokhach_reader;
 RESET ROLE;

@@ -18,7 +18,10 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_guard  # noqa: E402
+import v7_api_handle  # noqa: E402
 import v7_api_sheet  # noqa: E402
+import v7_api_state  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 
 
@@ -61,7 +64,7 @@ class HealthzTest(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def test_healthz_runs_select_1_through_runner_and_reports_snapshot_age(self):
-        status, body = api.healthz(self.runner, 1_000_900)
+        status, body = v7_api_guard.healthz(self.runner, 1_000_900)
         self.assertEqual(status, 200)
         # Hộp việc cho máy canh (CANH-BAO-01, bổ sung 18/11/2026): chỉ số đếm, không mã sổ.
         inbox = body.pop("inbox")
@@ -79,11 +82,11 @@ class HealthzTest(unittest.TestCase):
         os.utime(self.prices, (900_000, 900_000))
         marker = self.sheet.with_name("debt-sheet-off")
         with patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
-            self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 100_900)
+            self.assertEqual(v7_api_guard.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 100_900)
             marker.write_text("2026-12-01\n", encoding="utf-8")
-            self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
+            self.assertEqual(v7_api_guard.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
             self.prices.unlink()
-            self.assertEqual(api.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
+            self.assertEqual(v7_api_guard.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
 
     def test_inbox_sheet_clock_after_debt_sheet_off_counts_trip_snapshot_only(self):
         """Diễn tập tắt máy trên bản sao 29/11/2026: giờ "Sheet lúc …" ở Việc cần làm (hộp việc) theo cùng bộ bản chụp với nút Làm mới (R1).
@@ -92,15 +95,15 @@ class HealthzTest(unittest.TestCase):
         marker = self.sheet.with_name("debt-sheet-off")
         signal = self.sheet.with_name("refresh.request")   # chưa ai bấm Làm mới: file tín hiệu chưa có
         with patch.object(v7_api_sheet, "SHEET_REFRESH_PATH", str(signal)), patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
-            self.assertEqual(api.INBOX.sheet_status()["sheet_at"], datetime.fromtimestamp(900_000, UTC).isoformat())
+            self.assertEqual(v7_api_state.INBOX.sheet_status()["sheet_at"], datetime.fromtimestamp(900_000, UTC).isoformat())
             marker.write_text("2026-12-01\n", encoding="utf-8")
-            status = api.INBOX.sheet_status()
+            status = v7_api_state.INBOX.sheet_status()
             self.assertEqual(status["sheet_at"], datetime.fromtimestamp(1_000_000, UTC).isoformat())
             self.assertEqual(status["state"], "idle")
 
     def test_healthz_db_failure_is_503_and_missing_snapshot_is_null(self):
         self.prices.unlink()
-        status, body = api.healthz(FakeRunner(fail=True), 1_000_900)
+        status, body = v7_api_guard.healthz(FakeRunner(fail=True), 1_000_900)
         self.assertEqual(status, 503)
         inbox = body.pop("inbox")   # DB lỗi vẫn kèm hộp việc để máy canh đọc
         self.assertIn("failed_rounds", inbox)
@@ -113,19 +116,19 @@ class HealthzTest(unittest.TestCase):
             ["fake-client"], "/run/postgresql", "webdebit_v7", "v7_app")
         ok = Mock(returncode=0, stdout="1\n", stderr="")
         with patch.object(api.subprocess, "run", return_value=ok) as run:
-            self.assertEqual(api.healthz(direct, 1_000_900)[0], 200)
+            self.assertEqual(v7_api_guard.healthz(direct, 1_000_900)[0], 200)
         self.assertEqual(run.call_args.args[0][0], "fake-client")
         self.assertIn("SELECT 1;", run.call_args.kwargs["input"])
         broken = Mock(returncode=2, stdout="", stderr="error: connection to server failed")
         with patch.object(api.subprocess, "run", return_value=broken):
-            self.assertEqual(api.healthz(direct, 1_000_900)[0], 503)
+            self.assertEqual(v7_api_guard.healthz(direct, 1_000_900)[0], 503)
         with patch.object(api.subprocess, "run", side_effect=FileNotFoundError("no client")):
-            self.assertEqual(api.healthz(direct, 1_000_900)[0], 503)
+            self.assertEqual(v7_api_guard.healthz(direct, 1_000_900)[0], 503)
 
     def test_healthz_allowed_only_for_plain_loopback(self):
         plain = {"Host": "127.0.0.1:8780"}
-        self.assertTrue(api.healthz_allowed("127.0.0.1", plain, 8780))
-        self.assertTrue(api.healthz_allowed("::1", {"Host": "localhost:8780"}, 8780))
+        self.assertTrue(v7_api_guard.healthz_allowed("127.0.0.1", plain, 8780))
+        self.assertTrue(v7_api_guard.healthz_allowed("::1", {"Host": "localhost:8780"}, 8780))
         for client, headers in (
             ("100.64.0.5", plain),                                              # không loopback
             ("127.0.0.1", {"Host": AUTHORITY}),                                  # đi qua Tailscale Serve
@@ -134,7 +137,7 @@ class HealthzTest(unittest.TestCase):
             ("127.0.0.1", {"Host": "127.0.0.1:9999"}),                          # sai cổng
         ):
             with self.subTest(client=client, headers=headers):
-                self.assertFalse(api.healthz_allowed(client, headers, 8780))
+                self.assertFalse(v7_api_guard.healthz_allowed(client, headers, 8780))
 
     def serve(self, runner):
         class ServeHandler(api.Handler):
@@ -254,7 +257,7 @@ class ClientDisconnectTest(unittest.TestCase):
         handler.port = 8780
         handler.connection = Mock()
         handler.runner = Mock()
-        with patch.object(api, "healthz", side_effect=FileNotFoundError("gone")):
+        with patch.object(v7_api_guard, "healthz", side_effect=FileNotFoundError("gone")):
             handler.request()
         handler.reply.assert_called_once()
         self.assertEqual(handler.reply.call_args.args[0], 503)
@@ -310,7 +313,7 @@ class DeployAliveTest(unittest.TestCase):
 
     SCRIPT = ROOT.parent / "scripts" / "deploy" / "hao-release.sh"
 
-    def run_deploy(self, healthz_code, restart_new_exit=0, check_code=200):
+    def run_deploy(self, healthz_code, restart_new_exit=0, check_code=200, failed=(), previous=None):
         directory = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, directory, True)
         releases, stubs = directory / "releases", directory / "bin"
@@ -321,11 +324,17 @@ class DeployAliveTest(unittest.TestCase):
         (old / ".release-sha").write_text("a" * 40 + "\n")
         current = directory / "current"
         current.symlink_to(old)
-        log, restarts = directory / "curl.log", directory / "restart.log"
+        log, restarts, reply = directory / "curl.log", directory / "restart.log", directory / "reply.json"
+        reply.write_text('{"ok":true,"so_dang_dung":242,"hong":[' + ",".join(f'"{code}"' for code in failed) + "]}")
+        self.count_file = releases / ".so-dang-dung"
+        if previous is not None:
+            self.count_file.write_text(f"{previous}\n")
         stub = {
             # curl ghi URL được gọi và trả mã cấu hình; /healthz và /healthz/sau-deploy (BAN-MOI-01) có mã riêng, route khác 403.
+            # Đường đọc thử trả thân rồi tới dòng mã, đúng dạng `--write-out '\\n%{http_code}'` của script.
             "curl": f'#!/bin/sh\nfor a; do url=$a; done\necho "$url" >> "{log}"\n'
-                    f'case $url in */healthz) printf %s "{healthz_code}";; */healthz/sau-deploy) printf %s "{check_code}";; *) printf 403;; esac\n',
+                    f'case $url in */healthz) printf %s "{healthz_code}";; '
+                    f'*/healthz/sau-deploy*) cat "{reply}"; printf \'\\n%s\' "{check_code}";; *) printf 403;; esac\n',
             "systemctl": "#!/bin/sh\nexit 0\n",
             # sudo ghi bản đang trỏ lúc restart; restart bản mới trả `restart_new_exit` (A04: unit không lên).
             "sudo": f'#!/bin/sh\nrunning=$(basename "$(readlink -f "{current}")")\necho "$running" >> "{restarts}"\n'
@@ -356,6 +365,24 @@ class DeployAliveTest(unittest.TestCase):
         self.assertEqual(running, "b" * 40)
         self.assertEqual(set(urls), {"http://127.0.0.1:8780/healthz", "http://127.0.0.1:8780/healthz/sau-deploy"})
         self.assertEqual(self.restarts, ["b" * 40])
+        self.assertIn("kiểm sau deploy ĐẠT", result.stdout.decode())
+        self.assertEqual(self.count_file.read_text(), "242\n")
+
+    def test_previous_book_count_is_sent_and_replaced_after_a_passing_check(self):
+        result, running, urls = self.run_deploy(200, previous=240)
+        self.assertEqual((result.returncode, running), (0, "b" * 40), result.stderr.decode())
+        self.assertEqual(urls[-1], "http://127.0.0.1:8780/healthz/sau-deploy?so_truoc=240")
+        self.assertEqual(self.count_file.read_text(), "242\n")
+
+    def test_broken_invariant_rolls_back_prints_codes_only_and_keeps_old_count(self):
+        result, running, _ = self.run_deploy(200, check_code=503, failed=("KHACH_TUT", "TONG_NO_LECH"), previous=300)
+        self.assertEqual((result.returncode, running), (5, "a" * 40), result.stderr.decode())
+        self.assertEqual(self.restarts, ["b" * 40, "a" * 40])
+        output = result.stdout.decode() + result.stderr.decode()
+        self.assertIn("kiểm sau deploy KHÔNG ĐẠT (HTTP 503): KHACH_TUT TONG_NO_LECH;", output)
+        self.assertNotIn("so_dang_dung", output)   # log Actions công khai: không in thân trả lời
+        self.assertNotIn("242", output)
+        self.assertEqual(self.count_file.read_text(), "300\n")
 
     def test_deploy_check_failure_rolls_back_without_checking_previous(self):
         """BAN-MOI-01 mục 2: sống nhưng đọc thử lỗi (ba lần) thì quay lại; bản cũ chỉ cần kiểm sống, có thể chưa có đường này."""
@@ -480,6 +507,61 @@ checked() { echo "CHECKED:$current"; case " $CHECKED " in *" $current "*) return
         result, current, restarts = self.run_block(fail_restart="new-release", prev="")
         self.assertEqual(result.returncode, 5, result.stdout + result.stderr)
         self.assertEqual((current, restarts), ("new-release", ["new-release"]))
+
+
+@unittest.skipUnless(BASH, "cần bash để chạy hàm checked của hao-release.sh")
+class DeployCheckedAgainstApiTest(unittest.TestCase):
+    """Hàm `checked` thật của script, curl thật, đọc trả lời thật của API (BAN-MOI-01 mục 3): tách đúng số sổ và mã bất biến."""
+
+    SCRIPT = ROOT.parent / "scripts" / "deploy" / "hao-release.sh"
+
+    def setUp(self):
+        class Quiet(api.Handler):
+            pass
+        Quiet.runner = FakeRunner()
+        server = api.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
+        Quiet.port = self.port = server.server_port
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+
+        def stop():
+            server.shutdown()
+            worker.join(timeout=3)
+            server.server_close()
+        self.addCleanup(stop)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.count_file = Path(directory.name) / ".so-dang-dung"
+
+    def checked(self):
+        books = [{"id": number, "status": "active"} for number in range(1, 13)]
+        answers = {"/api/v7/customers": {"customers": books},
+                   "/api/v7/dashboard": {"receivable": {"total_vnd": "0", "customers": 0}},
+                   "/api/v7/dashboard/debt": {"receivable_vnd": "0", "customers": []},
+                   "/api/v7/ledger": {"customer_id": 1, "status": "active", "total_outstanding_vnd": "0"},
+                   "/api/v7/todo-badge": {}}
+        script = self.SCRIPT.read_text(encoding="utf-8")
+        program = ("set -euo pipefail\n"
+                   f"CHECK_URL=http://127.0.0.1:{self.port}/healthz/sau-deploy\n"
+                   f"COUNT_FILE='{self.count_file.as_posix()}'\nUNIT=fake.service\nsleep() {{ :; }}\n"
+                   + script[script.index("checked() {"):script.index("case $action in")]
+                   + "if checked; then echo RC=0; else echo RC=1; fi\n")
+        with patch.object(v7_api_handle, "handle", lambda method, target, *args, **options: (200, answers[target.split("?")[0]])), \
+                patch.object(sys, "stderr", io.StringIO()):
+            done = subprocess.run([BASH, "--noprofile", "--norc", "-s"], input=program.encode("utf-8"), capture_output=True,
+                                  timeout=60, check=False, env={**os.environ, "no_proxy": "*"})
+        return done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
+
+    def test_pass_stores_book_count_and_a_sharp_drop_names_its_code(self):
+        output = self.checked()
+        self.assertIn("kiểm sau deploy ĐẠT", output)
+        self.assertIn("RC=0", output)
+        self.assertEqual(self.count_file.read_text(encoding="utf-8"), "12\n")
+        self.count_file.write_text("100\n", encoding="utf-8", newline="\n")
+        output = self.checked()
+        self.assertIn("kiểm sau deploy KHÔNG ĐẠT (HTTP 503): KHACH_TUT;", output)
+        self.assertIn("RC=1", output)
+        self.assertEqual(self.count_file.read_text(encoding="utf-8"), "100\n")
 
 
 if __name__ == "__main__":

@@ -99,8 +99,9 @@ class ReleasePathsTests(unittest.TestCase):
         bad = sorted(name for name in self.files if "/migrations/" in name or name.endswith(".sql")
                      or re.search(r"/preview/test-|/tools/zalo_agent/|/tools/rehearse_|/tools/test_pg_(?!v7_backend|v7_grants)", name))
         self.assertEqual(bad, [])
-        # Chặn lỡ đóng cả repo (khoảng 1.300 file); 700 → 800 khi tab Hôm nay (THEO-DOI-02) thêm script và CSS theo khối
-        self.assertLess(len(self.files), 800)
+        # Chặn lỡ đóng cả repo (khoảng 1.300 file); 700 → 800 khi tab Hôm nay (THEO-DOI-02) thêm script và CSS theo khối;
+        # 800 → 850 ngày 9/12/2026: gói chạm 800 vì specs/*.md cũng vào gói (spec quản lý job)
+        self.assertLess(len(self.files), 850)
 
     def test_deploy_job_archives_exactly_this_list(self):
         text = DEPLOY.read_text(encoding="utf-8")

@@ -1,3 +1,4 @@
+// @ts-check
 /* DEBIT-NOTE-03: Debit Note mẫu v4 — một trang A4 ngang (docs/debit-note-v4/SPEC.md, trang mẫu docs/debit-note-v4/reference/).
  * Bốn khối: đầu trang + BILL TO | DOCUMENT, bảng container + dòng Total (ô Amount là số phải trả), PAYMENT INFORMATION |
  * ACCOUNT STATUS. Module này dựng chứng từ từ sổ V7 (hoặc từ dữ liệu mẫu), chạy 6 phép kiểm của SPEC mục 7, dựng HTML từng
@@ -26,7 +27,7 @@ const DebitNoteV4 = (() => {
   function parseDateText(text) {
     const match = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})$/.exec(String(text ?? '').trim());
     const month = match ? MONTHS.indexOf(match[2]) + 1 : 0;
-    return month ? `${match[3]}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}` : null;
+    return match && month ? `${match[3]}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}` : null;
   }
   // Bản gửi khách không có tiếng Việt (SPEC 4.3): chữ Latin bỏ dấu, chữ Trung giữ nguyên.
   const latin = text => String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -52,7 +53,7 @@ const DebitNoteV4 = (() => {
   // form: { number, issueDate, book (tên sổ), customer: { nameEn, nameZh, legal } } do người lập điền ở hộp.
   const originText = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
   const originKey = value => originText(value).toLocaleLowerCase('vi');
-  function fromLedger(ledger, monthKey, { model, feeTypes = [], feeColumnIds = [], config, form = {}, origin = null }) {
+  function fromLedger(ledger, monthKey, { model, feeTypes = [], feeColumnIds = [], config, form = /** @type {any} */ ({}), origin = null }) {
     const month = row => String(row.month ?? '').slice(0, 7);
     const selected = origin === null ? null : originKey(origin), origins = new Map();
     const names = new Map(feeTypes.map(type => [Number(type.id), type.name]));
@@ -66,7 +67,7 @@ const DebitNoteV4 = (() => {
     const lineCode = line => line.code ?? (named.includes(codeOfType(line.fee_type_id)) ? codeOfType(line.fee_type_id) : 'OTHER');
     const issues = [];
     const rows = [];
-    const add = (info, lines, unitVnd, ledgerVnd, feeOnly, vatVnd = null) => {
+    const add = (info, lines, unitVnd, ledgerVnd, feeOnly, vatVnd = /** @type {bigint | null} */ (null)) => {
       const key = originKey(info.origin);
       if (!origins.has(key)) origins.set(key, originText(info.origin) || 'Chưa có kho / phí chung');
       if (selected !== null && selected !== key) return;
@@ -151,14 +152,14 @@ const DebitNoteV4 = (() => {
     const rows = data.containers.map(item => ({ feeOnly: false, container: item.container_no, line: item.line, shipper: item.shipper,
       date: parseDateText(item.loading_date), place: { text: item.loading_place, cn: '', known: true }, pod: { text: item.pod, cn: '', known: true },
       cells: Object.fromEntries(Object.entries(SAMPLE_KEYS).map(([key, code]) => [code, big(item[key])])), amount: big(item.amount) }));
-    const period = data.document.billing_period, monthKey = `${/\d{4}/.exec(period)[0]}-${String(MONTHS.indexOf(period.slice(0, 3)) + 1).padStart(2, '0')}`;
+    const period = data.document.billing_period, monthKey = `${/** @type {RegExpExecArray} */ (/\d{4}/.exec(period))[0]}-${String(MONTHS.indexOf(period.slice(0, 3)) + 1).padStart(2, '0')}`;
     const doc = assemble({ rows, codes: Object.values(SAMPLE_KEYS), config, monthKey,
       form: { number: data.document.debit_note_no, issueDate: data.document.issue_date,
         customer: { nameEn: data.customer.name_en, nameZh: data.customer.name_zh, legal: data.customer.legal_name_address } } });
     const status = data.account_status;
     const opening = big(status.opening_balance), payments = big(status.payments_received), total = doc.total.amount;
     doc.account = { opening, openingDate: parseDateText(status.opening_date), thisNote: total, adjustments: 0n, payments, paymentsDate: parseDateText(status.payments_date),
-      outstanding: opening + total - payments };
+      outstanding: /** @type {bigint} */ (opening) + total - /** @type {bigint} */ (payments) };
     return doc;
   }
 
@@ -216,7 +217,7 @@ const DebitNoteV4 = (() => {
       columns, rows: ordered,
       total: { cells: Object.fromEntries(used.map(code => [code, columnTotal(code)])), amount: sum(ordered.map(rowTotal)),
         count: containers.length },
-      account: null, issues: [],
+      account: /** @type {any} */ (null), issues: /** @type {{ level: string, text: string }[]} */ ([]),
     };
   }
 
@@ -302,7 +303,7 @@ const DebitNoteV4 = (() => {
   function layoutAt(doc, measure, { zoom, compact, stack = false }) {
     const width = (text, size, bold = false) => measure(text, size * zoom, bold);
     const rows = doc.rows.filter(row => !row.feeOnly);
-    const head = ([en, cn]) => Math.max(width(en, 11, true), width(cn, 11));
+    const head = (/** @type {string[]} */ [en, cn]) => Math.max(width(en, 11, true), width(cn, 11));
     const natural = (index, texts, extra = 0) => Math.ceil(Math.max(head(TEXT_COLUMNS[index]), ...texts.map(text => width(text, 12)))) + COL_GAP + extra;
     stack = stack && doc.showPlaceCn;
     const placeOf = place => stack ? [place.text ?? '', place.cn ?? ''] : [(doc.showPlaceCn ? placeLine(place) : place.text) ?? ''];
@@ -339,7 +340,7 @@ const DebitNoteV4 = (() => {
   }
   // Bề rộng các cột của một chứng từ. measure(text, size, bold) đo thật trong trình duyệt (split gọi trước khi chia trang);
   // không có thì ước. Kết quả giữ theo doc để phép chia trang và bản in dùng cùng một bố cục.
-  function columnLayout(doc, measure = null) {
+  function columnLayout(doc, measure = /** @type {((text: any, size: number, bold?: boolean) => number) | null} */ (null)) {
     if (!measure && layouts.has(doc)) return layouts.get(doc);
     const width = measure ?? estimate;
     let layout;

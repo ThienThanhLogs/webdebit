@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": false,
+    "strictNullChecks": true,
+    "skipLibCheck": true,
+    "target": "es2024",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "module": "commonjs",
+    "types": []
+  },
+  "include": ["cong-no-web-handoff/preview/*.js", "cong-no-web-handoff/preview/types/*.d.ts"],
+  "exclude": ["cong-no-web-handoff/preview/so-khach-v7-pack.js", "cong-no-web-handoff/preview/test-*.js"]
+}

@@ -51,7 +51,8 @@ test("A11: chạy thật check.js khi thiếu Chromium thì thoát 1, không SKI
         encoding: "utf-8",
         env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: browsers },
       });
-    const others = "lint:git,lint:py,lint:biz,lint:doc,lint:sec,lint:js,test:py,test:js";
+    // Bỏ cả các bước lint chậm (pyright ~20 giây): ca này chỉ đo cổng thiếu công cụ.
+    const others = "lint:git,lint:py,lint:biz,lint:doc,lint:sec,lint:js,lint:len,lint:ts,lint:pyr,test:py,test:js";
     const lacking = run(others);
     assert.equal(lacking.status, 1, lacking.stdout + lacking.stderr);
     assert.match(lacking.stdout, /FAIL test:browser playwright: thiếu Chromium.*npx playwright install chromium/);

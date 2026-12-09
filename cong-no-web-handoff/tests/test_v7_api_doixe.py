@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
 import v7_api_doixe as doixe  # noqa: E402
+import v7_api_guard  # noqa: E402
 import v7_api_tables as tables  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 
@@ -235,8 +236,8 @@ class DoiXeApiTest(unittest.TestCase):
             self.assertIn(code, tables.ERRORS, f"mã lỗi {code} của doixe phải có câu thông báo")
 
     def test_body_limit(self):
-        self.assertEqual(api.body_limit("/api/v7/doixe/chang"), doixe.MAX_CHANG_BODY)
-        self.assertEqual(api.body_limit("/api/v7/doixe/ung"), tables.MAX_BODY)
+        self.assertEqual(v7_api_guard.body_limit("/api/v7/doixe/chang"), doixe.MAX_CHANG_BODY)
+        self.assertEqual(v7_api_guard.body_limit("/api/v7/doixe/ung"), tables.MAX_BODY)
         rows = {"idempotency_key": "k", "rows": [row(ghi_chu="x" * 190, noi_lay="y" * 190, noi_ha="z" * 190) for _ in range(200)]}
         raw = json.dumps(rows).encode()
         self.assertGreater(len(raw), tables.MAX_BODY)

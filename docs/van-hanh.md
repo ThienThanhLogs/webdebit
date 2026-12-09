@@ -3,7 +3,8 @@
 Trang một chỗ cho người lạ phải trông hệ thống (audit vận hành 23/11/2026, O11). Chi tiết cài từng phần ở
 [runbook](v7-deploy-runbook.md); tự động deploy ở [hao-auto-deploy.md](hao-auto-deploy.md); dựng lại máy ở
 [rebuild-hao.md](rebuild-hao.md). Trạng thái ghi theo 23/11/2026; timer, cảnh báo và sao lưu kiểm lại trên `hao` ngày
-28/11/2026. Báo cáo cũ không là trạng thái hôm nay, kiểm lại trên máy.
+28/11/2026. Báo cáo cũ không là trạng thái hôm nay, kiểm lại trên máy. Bảng dưới sinh từ danh sách job chung [`web/v7_jobs.json`](../cong-no-web-handoff/web/v7_jobs.json)
+([`JOB-01`](decisions/job-01.md)), kiểm kê ngày 9/12/2026: sửa danh sách rồi chạy `python cong-no-web-handoff/tools/v7_jobs.py render`.
 
 ## Máy và việc
 
@@ -11,34 +12,82 @@ Trang một chỗ cho người lạ phải trông hệ thống (audit vận hàn
 canh. Người dùng mở web qua Tailscale Serve (cổng 8443 → API `127.0.0.1:8780`). Mã chạy từ `/srv/v7/auto-releases/current`
 (symlink tới release theo SHA của `main`), trừ sao lưu chạy bản ghim `/opt/webdebit-backup`.
 
-| Việc | Ở đâu, nhịp | Ghi tiền? | Ai biết khi nó dừng (check healthchecks.io) | Dừng bằng |
-| --- | --- | --- | --- | --- |
-| API + web (`v7-ledger-api`) | `hao`, luôn chạy | qua nút bấm của người dùng | tiền (`/healthz` không 200) | `systemctl stop v7-ledger-api` (web tắt hẳn) |
-| Máy 15 phút trong API (dán chuyến, phí PS, chữ, tách phí; chép giá từ Sheet sổ nợ tắt từ 1/12/2026) | `hao`, nhịp nền mỗi phút, tính lại mỗi đợt bản chụp | **có** | tiền (hộp việc không tính được, cũ quá 90 phút, máy lỗi hai lượt liền, thiếu cờ) | bỏ cờ trong `WEBDEBIT_AUTO_SHEET` (drop-in `auto-sheet.conf` của API), `daemon-reload`, restart |
-| So sổ web với booking (`v7-reconcile-auto --booking-only`; trước 1/12/2026 là máy đối soát Sheet) | `hao`, mỗi giờ :05 từ 7 tới 22 giờ | không | tiền (`booking-web.json` cũ hoặc lỗi) | `systemctl disable --now v7-reconcile-auto.timer` |
-| Bản chụp CHAU_HAO (`webdebit-sheet-sync`, `-ps-snapshot`) | `hao`, 15 phút | không | tiền (file cũ quá 60 phút, nguồn booking trống 3 ngày, một lượt mất từ 10 dòng chuyến: web tạm không báo "Sheet đã xóa" cho các dòng đó, [spec](../specs/v7-sheet-contract.md#nguồn-mất-nhiều-dòng-cùng-lúc-không-báo-sheet-đã-xóa-2122026)) | `systemctl disable --now <tên>.timer` |
-| Bản chụp giá, phiếu từ Sheet sổ nợ (`webdebit-sheet-prices`) | TẮT từ 1/12/2026 ([nhật ký](deploys/2026-12-01-tat-may-theo-sheet.md)) | — | không canh | service đã `mask` |
-| Thông tin cty (`webdebit-company-info`), nút Làm mới (`.path`) | `hao`, mỗi giờ :20 / khi bấm | không | không ai (chỉ chữ trên trang) | `systemctl disable --now` |
-| Sao lưu DB (`v7-backup-hourly`, `-daily`), gói cấu hình (`-config`), hộp chờ ngoài máy (`-offsite`, bản giờ `-offsite-hourly`) | `hao`, mỗi giờ 6–22 / 02:40 / 02:50 / 03:00 / :20 mỗi giờ 6–22 | không | sao lưu (timer tắt, lỗi, quá 12/26 giờ; đĩa dưới 10%) | `systemctl disable --now <tên>.timer` |
-| Đọc SMART ổ cứng (`webdebit-smart`, script `/usr/local/sbin/webdebit-smart-read`, ghi `/var/lib/webdebit-smart`) | `hao`, mỗi giờ :50 | không | sao lưu (ổ tự báo hỏng, có sector đọc không được, sector đã thay hay lỗi của ổ tăng, kết quả cũ quá 3 giờ) | `systemctl disable --now webdebit-smart.timer` |
-| PC kéo bản sao (`Webdebit V7 Backup Pull`, bản giờ `… Hourly`) | các PC, mỗi ngày 04:30/04:40/04:50; bản giờ :35/:40/:45 từ 6 tới 22 giờ | không | sao lưu (không khóa kéo nào đăng nhập 48 giờ), check riêng của từng PC (kéo ngày không `PASS`), check chung `webdebit kéo bản giờ` (không PC nào kéo bản giờ 3 giờ trong ngày) | `Disable-ScheduledTask` trên PC |
-| Lưới an toàn (bốn phép kiểm chỉ đọc trên sổ thật) | trong máy canh, 15 phút | không | lưới an toàn | không cần dừng; chấp nhận một phát hiện bằng `v7_safety_net.py --accept` |
-| Máy Zalo (agent đọc Zalo/WeChat, đẩy gói lên `hao`) | PC `msi`, mỗi phút | không | Zalo (7–20 giờ: im quá 15 phút, Zalo/WeChat chưa mở, lỗi xử lý) | task `ZaloAgent` trên `msi` |
-| Bot Zalo hỏi đáp (`v7-zalo-bot`, `v7-zalo-kenh`) | `hao` | không | Zalo | CHƯA CÀI |
-| Máy canh (`v7-watchdog`) | `hao`, 15 phút | không | **nhịp sống**: không ping 15 + 45 phút thì healthchecks.io gửi email | `systemctl disable --now v7-watchdog.timer`, rồi Pause mọi check |
-| Log sửa Sheet (Apps Script) | Google | không | tiền (không dòng mới 26 giờ) | trong Apps Script |
-| `Deploy hao`, `Tests`, `flaky-nightly`, Dependabot | GitHub | không | email GitHub khi job đỏ | tắt workflow trên GitHub |
+<!-- v7_jobs: bảng sinh từ web/v7_jobs.json, sửa ở đó rồi chạy tools/v7_jobs.py render -->
+| Việc | Ở đâu, nhịp | Ghi tiền? | Ai biết khi nó dừng (check healthchecks.io) | Dừng bằng | Trạng thái |
+| --- | --- | --- | --- | --- | --- |
+| API + web (`v7-ledger-api`): web và sổ, máy 15 phút chạy bên trong | `hao`, luôn chạy | **có** | tiền: `/healthz` không 200 | `systemctl stop v7-ledger-api` (web tắt hẳn) | chạy |
+| API bản thử (`v7-ledger-api-staging`): mỗi lượt `Deploy hao` lên đây trước máy thật; DB `webdebit_v7_staging`, cổng 8781, Serve 8446; chỉ quản lý vào; không máy 15 phút, không ra mạng. [Bản thử](hao-auto-deploy.md#bản-thử-staging) | `hao`, luôn chạy | không | email GitHub: lượt `Deploy hao` kế tiếp đỏ ở bước bản thử, máy thật không đổi | `systemctl stop v7-ledger-api-staging` (lượt deploy sau dừng ở bước bản thử) | chạy |
+| Làm mới DB bản thử (`v7-staging-refresh`): phục hồi bản sao lưu mới nhất vào `webdebit_v7_staging`, chép danh sách login (chỉ quản lý); bản thử có migration máy thật chưa có thì giữ DB cũ | `hao`, 04:30 | không | sao lưu: nhóm bản thử (chưa có check riêng thì về đây): timer tắt, lượt lỗi (nêu bước theo mã), quá 26 giờ chưa làm mới được; bản thử vẫn chạy DB cũ | `systemctl disable --now v7-staging-refresh.timer` | chạy |
+| Máy 15 phút trong API (`WEBDEBIT_AUTO_SHEET`): dán chuyến, phí PS, chữ, tách phí; chép giá từ Sheet sổ nợ tắt từ 1/12/2026 | `hao`, nhịp nền mỗi phút, tính lại mỗi đợt bản chụp | **có** | tiền: hộp việc không tính được, cũ quá 90 phút, máy lỗi hai lượt liền, thiếu cờ | bỏ cờ trong `WEBDEBIT_AUTO_SHEET` (drop-in `auto-sheet.conf` của API), `daemon-reload`, restart | chạy |
+| Đối soát tự sửa (`v7-reconcile-auto`): So tổng từng khách, ghi khi khớp. Từ 1/12/2026 chạy `--booking-only`: so sổ web với booking, không ghi | `hao`, Mỗi giờ, 7–22 giờ | không | tiền: `booking-web.json` cũ hoặc lỗi | `systemctl disable --now v7-reconcile-auto.timer` | chạy |
+| Bản chụp Sheet (`webdebit-sheet-sync`): Đọc CONT_NGUON, CONT_BO | `hao`, 15 phút một lần | không | tiền: file cũ quá 60 phút, nguồn booking trống 3 ngày, một lượt mất từ 10 dòng chuyến ([spec](../specs/v7-sheet-contract.md#nguồn-mất-nhiều-dòng-cùng-lúc-không-báo-sheet-đã-xóa-2122026)) | `systemctl disable --now webdebit-sheet-sync.timer` | chạy |
+| Giá Sheet (`webdebit-sheet-prices`): Đọc giá và phiếu thu | `hao`, 15 phút một lần | không | không ai | service đã `mask` | tắt: thôi dùng Sheet sổ nợ từ 1/12/2026 ([nhật ký](deploys/2026-12-01-tat-may-theo-sheet.md)) |
+| Phí PS (`webdebit-ps-snapshot`): Đọc cột PS | `hao`, 15 phút một lần | không | tiền: file cũ quá 60 phút | `systemctl disable --now webdebit-ps-snapshot.timer` | chạy |
+| Máy canh (`v7-watchdog`): Báo email khi có lỗi. Lưới an toàn (bốn phép kiểm chỉ đọc trên sổ thật) chạy trong máy canh, báo nhóm lưới an toàn; chấp nhận một phát hiện bằng `v7_safety_net.py --accept` | `hao`, 15 phút một lần | không | **nhịp sống**: không ping 15 + 45 phút thì healthchecks.io gửi email | `systemctl disable --now v7-watchdog.timer`, rồi Pause mọi check | chạy |
+| Máy canh Sheet (`webdebit-sheet-watch`): hỏi Drive API giờ sửa Sheet, có sửa thì chụp ngay. [`CANH-SHEET-01`](decisions/canh-sheet-01.md) | `hao`, luôn chạy | không | tiền: quá 10 phút không ghi nhịp; lịch 15 phút vẫn đỡ | `systemctl disable --now webdebit-sheet-watch` | chạy |
+| Thông tin cty (`webdebit-company-info`): đọc thông tin công ty cho trang; nút Làm mới qua `webdebit-sheet-refresh.path` | `hao`, mỗi giờ :20, hoặc khi bấm | không | không ai: chỉ chữ trên trang | `systemctl disable --now webdebit-company-info.timer` | chạy |
+| Giữ tháng 11 mở (`webdebit-giu-mo-thang`): mở lại tháng 11 ở sổ còn chuyến chưa giá. [`WEB-CHINH-01`](decisions/web-chinh-01.md), [nhật ký](deploys/2026-11-25-giu-mo-thang-11.md) | `hao`, 23:30 ngày 30/11 và 1–15/12/2026 | **có** | không ai | `systemctl disable --now webdebit-giu-mo-thang.timer` | chạy |
+| Khóa lại tháng 11 (`webdebit-khoa-lai-thang`): khóa lại các tháng đã giữ mở. [nhật ký](deploys/2026-11-25-giu-mo-thang-11.md) | `hao`, 00:30 ngày 16–18/12/2026 | **có** | không ai | `systemctl disable --now webdebit-khoa-lai-thang.timer` | chạy |
+| Sao lưu giờ (`v7-backup-hourly`): Sao lưu DB | `hao`, Mỗi giờ, 6–22 giờ | không | sao lưu: timer tắt, lỗi, quá 12 giờ; đĩa dưới 10% | `systemctl disable --now v7-backup-hourly.timer` | chạy |
+| Sao lưu ngày (`v7-backup-daily`): Sao lưu đêm | `hao`, Mỗi đêm | không | sao lưu: timer tắt, lỗi, quá 26 giờ | `systemctl disable --now v7-backup-daily.timer` | chạy |
+| Sao lưu cấu hình (`v7-backup-config`): Sao lưu đêm | `hao`, Mỗi đêm | không | sao lưu: timer tắt, lỗi, quá 26 giờ | `systemctl disable --now v7-backup-config.timer` | chạy |
+| Bản sao ngoài máy (`v7-backup-offsite`): Chuẩn bị bản kéo về | `hao`, Mỗi đêm | không | sao lưu: timer tắt, lỗi, quá 26 giờ | `systemctl disable --now v7-backup-offsite.timer` | chạy |
+| Bản giờ ra ngoài (`v7-backup-offsite-hourly`): Chuẩn bị bản giờ kéo về | `hao`, Mỗi giờ, 6–22 giờ | không | sao lưu: timer tắt, lỗi, quá 12 giờ | `systemctl disable --now v7-backup-offsite-hourly.timer` | chạy |
+| Đọc SMART ổ cứng (`webdebit-smart`): script `/usr/local/sbin/webdebit-smart-read`, ghi `/var/lib/webdebit-smart` | `hao`, mỗi giờ :50 | không | sao lưu: ổ tự báo hỏng, có sector đọc không được, sector đã thay hay lỗi của ổ tăng, kết quả cũ quá 3 giờ | `systemctl disable --now webdebit-smart.timer` | chạy |
+| Bản nền WAL đầy đủ (`webdebit-pgbackrest-full`): pgBackRest full vào `/srv/pgbackrest`. [`WAL-PITR-01`](decisions/wal-pitr-01.md), [nhật ký](deploys/2026-12-09-luu-wal.md); kho R2 chưa có | `hao`, Chủ nhật 04:00 | không | sao lưu: bản nền quá 26 giờ hay lỗi checksum | `systemctl disable --now webdebit-pgbackrest-full.timer` | chạy |
+| Bản nền WAL chênh lệch (`webdebit-pgbackrest-diff`): pgBackRest diff vào `/srv/pgbackrest` | `hao`, Thứ 2–7, 04:00 | không | sao lưu: bản nền quá 26 giờ hay lỗi checksum | `systemctl disable --now webdebit-pgbackrest-diff.timer` | chạy |
+| Trạng thái lưu WAL (`webdebit-wal-status`): PostgreSQL đẩy từng đoạn WAL ra `/srv/pgbackrest` (tối đa 5 phút một lần); timer này ghi trạng thái cho máy canh vào `/var/lib/webdebit-wal` | `hao`, 15 phút | không | sao lưu: lưu WAL tắt; đẩy lỗi quá 30 phút; chậm từ 8 đoạn; kho lỗi; trạng thái cũ quá 1 giờ | timer: `systemctl disable --now webdebit-wal-status.timer`; tắt lưu WAL cần khởi động lại PostgreSQL ([L6 của runbook](v7-deploy-runbook.md#l6-theo-dõi-và-rollback)) | chạy |
+| Dọn `/var/tmp` tháng 10 (`ha-tang-don-var-tmp`): xóa thư mục `/var/tmp` tháng 10 đã gom (giữ 30 ngày). [nhật ký](deploys/2026-11-23-ha-tang.md) | `hao`, một lần, 23/12/2026 | không | không ai | `systemctl disable --now ha-tang-don-var-tmp.timer` | chạy |
+| Bộ não Hỏi đáp (`v7-zalo-bot`): trả lời ô chat trên web. [nhật ký](deploys/2026-12-04-hoi-dap-web.md) | `hao`, luôn chạy | không | Zalo | `systemctl stop v7-zalo-bot` | chạy |
+| Kênh Zalo của bot (`v7-zalo-kenh`): nhận và gửi tin qua nick phụ | `hao`, luôn chạy | không | Zalo | `systemctl stop v7-zalo-kenh` | tắt: chưa cài, chờ nick phụ (P0) |
+| Công cụ tra sổ cho Hermes (`v7-hermes-so.socket`): mỗi kết nối một tiến trình `v7_hermes_so.py`, user `v7hermes` | `hao`, khi Hermes gọi | không | không ai | `systemctl stop v7-hermes-so.socket` | chạy |
+| Hermes của web (`hermes-web`): model trả lời Hỏi đáp trên web, kèm cổng ra. [`HERMES-WEB-01`](decisions/hermes-web-01.md) | `hao`, luôn chạy | không | không ai: chưa canh; JOB-01 đưa vào máy canh ở PR 2 | `docker compose -p hermes-web stop` | chạy |
+| Hermes Telegram (`hermes-telegram`): Hermes trả lời qua Telegram, kèm cổng ra. [nhật ký](deploys/2026-12-05-hermes-hao.md) | `hao`, luôn chạy | không | không ai: chưa canh; JOB-01 đưa vào máy canh ở PR 2 | `docker compose -p hermes-telegram stop` | chạy |
+| Zalo Web giấy bảo hiểm (`webdebit-zalo-web`): extension trong container tải PDF giấy bảo hiểm và đọc nhóm booking. [`BAO-HIEM-ZALO-01`](decisions/bao-hiem-zalo-01.md) | `hao`, luôn chạy; ghé nhóm booking 15 phút | không | Zalo: cả ngày đêm: nhóm bảo hiểm chưa mở 30 phút, bộ đọc booking không ghé 45 phút hay lỗi | `docker stop webdebit-zalo-web` | chạy |
+| Nhập giấy bảo hiểm (`insurance_import (crontab aohanh)`): OCR giấy đã tải, ghi `certificates.sqlite3` | `hao`, 5 phút | không | Zalo: không có kết quả hoặc lỗi | dòng nhập trong crontab của `aohanh` | chạy |
+| Ghi phí Bảo hiểm (`insurance_post.py (crontab aohanh)`): ghi phí từ giấy đã nhập, người làm `zalo-insurance` | `hao`, 15 phút | **có** | Zalo: không có kết quả 45 phút hoặc lỗi | thêm `#` trước dòng `insurance_post.py` trong crontab của `aohanh` | chạy |
+| Chép trạng thái bảo hiểm cho máy canh (`insurance_watch_copy.sh (crontab aohanh)`): chép trạng thái sang `/srv/v7/insurance/watch` | `hao`, 5 phút | không | Zalo: bước chép dừng 20 phút | dòng chép trong crontab của `aohanh`; muốn máy canh im thì xóa `/srv/v7/insurance/watch` | chạy |
+| Máy Zalo (`ZaloAgent`): agent đọc Zalo/WeChat, đẩy gói lên `hao`. [spec](../specs/zalo-agent.md#triển-khai-agent-từ-bản-ghim-23112026) | PC `msi`, luôn chạy, đọc mỗi phút | không | Zalo: 7–20 giờ: im quá 15 phút, Zalo/WeChat chưa mở, lỗi xử lý | `Disable-ScheduledTask ZaloAgent` trên `msi` | chạy |
+| Đọc giấy bảo hiểm ở PC (`ZaloInsuranceSync`): `insurance_sync.py` đọc nhóm, tải PDF, OCR, ghi `insurance-snapshot.json` | PC `msi`, 15 phút | không | không ai | `Disable-ScheduledTask ZaloInsuranceSync` trên `msi` | chạy |
+| Zalu: bộ gom tin (`Zalu-Collector-Autostart`): giữ bộ gom tin của Zalu chạy | PC `msi`, mỗi phút | không | không ai | `Disable-ScheduledTask Zalu-Collector-Autostart` trên `msi` | chạy |
+| Zalu: dịch vụ chứng từ (`Zalu-Document-Service`): dịch vụ chứng từ của Zalu | PC `msi`, luôn chạy, kiểm mỗi phút | không | không ai | `Disable-ScheduledTask Zalu-Document-Service` trên `msi` | chạy |
+| Giá WeChat (`f02d3b8efd87`): ghi GIA_WECHAT và điền booking | PC `msi`, mỗi giờ | không | check riêng: ping healthchecks.io của chính job | `hermes cron pause f02d3b8efd87` trên `msi` | chạy |
+| Giá WeChat: tóm tắt (`dd7256970aa1`): tóm tắt giá qua Telegram | PC `msi`, 8:00 | không | không ai | `hermes cron pause dd7256970aa1` trên `msi` | chạy |
+| Phí cont Zalo (`c5bf43aef868`): đồng bộ HAO_DEBIT | PC `msi`, mỗi giờ | không | không ai | `hermes cron pause c5bf43aef868` trên `msi` | chạy |
+| Tự trả lời 星星 (Hermes) (`797512a8673a`): tự trả lời tin WeChat | PC `msi`, đã tắt | không | không ai | `hermes cron pause 797512a8673a` trên `msi` | nghỉ: đã tắt từ trước; người dùng cho nghỉ cả việc tự trả lời 9/12/2026 |
+| Tự trả lời 星星 (task) (`HTH-XingXing-AutoReply`): `watch_reply.py --watch` lúc đăng nhập | PC `msi`, lúc đăng nhập | không | không ai | `Disable-ScheduledTask HTH-XingXing-AutoReply` trên `msi` | nghỉ: người dùng cho nghỉ 9/12/2026, task đã Disable |
+| Hermes quản lý (MSI) (`Webdebit Hermes Quan Ly`): bảng việc cho quản lý từ checkout `D:/webdebit/repo` | PC `msi`, 15 phút | không | không ai | `Disable-ScheduledTask 'Webdebit Hermes Quan Ly'` trên `msi` | nghỉ: không chạy từ 7/11; người dùng cho nghỉ 9/12/2026, task đã Disable |
+| Kéo bản sao (MSI) (`Webdebit V7 Backup Pull`): kéo bản sao lưu ngày từ `hao` | PC `msi`, mỗi ngày 04:30–04:50 | không | sao lưu: check riêng của PC (kéo ngày không `PASS`); không khóa kéo nào đăng nhập 48 giờ | `Disable-ScheduledTask` trên PC | chạy |
+| Kéo bản giờ (MSI) (`Webdebit V7 Backup Pull Hourly`): kéo bản sao lưu giờ từ `hao` | PC `msi`, :35/:40/:45 từ 6 tới 22 giờ | không | sao lưu: check chung `webdebit kéo bản giờ` (không PC nào kéo 3 giờ trong ngày) | `Disable-ScheduledTask` trên PC | chạy |
+| Máy Zalo bản PC mới (`ZaloAgentNewPC`): agent song song, đẩy vào gói `zalo-bundle-new-pc` mà web không đọc | PC `anhhao`, lúc đăng nhập | không | không ai | `Disable-ScheduledTask ZaloAgentNewPC` trên `anhhao` | nghỉ: người dùng cho nghỉ 9/12/2026, task đã Disable |
+| Live-sync Zalo (`ZaloAuditWatchdog`): giữ live-sync và trang xem tin Zalo chạy | PC `anhhao`, lúc đăng nhập, luôn chạy | không | không ai | `Disable-ScheduledTask ZaloAuditWatchdog` trên `anhhao` | chạy |
+| Báo tin sếp (`ZaloBossAlert`): báo khi sếp nhắn trong Zalo, đọc từ live-sync | PC `anhhao`, lúc đăng nhập, luôn chạy | không | không ai | `Disable-ScheduledTask ZaloBossAlert` trên `anhhao` | chạy |
+| Đồng bộ bảo hiểm (Windows) (`WebDebitInsuranceSync`): `insurance_sync_job.py` từ checkout chính, song song với job bảo hiểm trên `hao` | PC `anhhao`, 15 phút | **có** | không ai | `Disable-ScheduledTask WebDebitInsuranceSync` trên `anhhao` | nghỉ: người dùng cho nghỉ 9/12/2026; phiên kiểm tra tắt task làm theo điều kiện của `BAO-HIEM-ZALO-01`, task còn bật tới khi đó |
+| Đối chiếu cont (`a48622ca3b1a`): đối chiếu cont định kỳ | PC `anhhao`, thứ Hai 8:45 | không | không ai | `hermes cron pause a48622ca3b1a` trên `anhhao` | nghỉ: lỗi đăng nhập Google từ 23/11; người dùng cho nghỉ 9/12/2026, job đã pause |
+| Kéo bản sao (anhhao) (`Webdebit V7 Backup Pull`): kéo bản sao lưu ngày từ `hao` | PC `anhhao`, mỗi ngày 04:30–04:50 | không | sao lưu: check riêng của PC (kéo ngày không `PASS`); không khóa kéo nào đăng nhập 48 giờ | `Disable-ScheduledTask` trên PC | chạy |
+| Kéo bản giờ (anhhao) (`Webdebit V7 Backup Pull Hourly`): kéo bản sao lưu giờ từ `hao` | PC `anhhao`, :35/:40/:45 từ 6 tới 22 giờ | không | sao lưu: check chung `webdebit kéo bản giờ` (không PC nào kéo 3 giờ trong ngày) | `Disable-ScheduledTask` trên PC | chạy |
+| Diễn tập phục hồi (`Webdebit V7 Restore Drill`): giải mã bản mới nhất đã kéo, phục hồi vào PostgreSQL dùng một lần trong Docker, chạy checker; kết quả lên `hao` qua `/usr/local/sbin/webdebit-restore-report`. [`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md) | PC `anhhao`, gọi mỗi ngày 12:15, chạy thật mỗi 7 ngày | không | sao lưu: lượt gần nhất hỏng; không lượt đạt trong 8 ngày | `Disable-ScheduledTask` trên PC | chạy |
+| Workflow GitHub (`.github/workflows`): `Deploy hao`, `Tests`, `flaky-nightly`, Dependabot | GitHub, theo push, merge, lịch đêm | không | email GitHub: job đỏ | tắt workflow trên GitHub | chạy |
+| Log sửa Sheet (`Apps Script`): Apps Script ghi mỗi lần sửa Sheet. [`SHEET-LOG-01`](decisions/sheet-log-01.md) | Google, mỗi lần sửa | không | tiền: không dòng mới 26 giờ | trong Apps Script | chạy |
+<!-- v7_jobs: hết bảng -->
+
+Ngoài danh sách (cùng máy nhưng không phục vụ web, không canh): Vaultwarden, `techies-bcm`, 9router, tailfleet, AdGuard, runner GitHub của repo khác, phần mềm và game cá nhân trên hai PC.
 
 ## Ai biết khi có chuyện
 
 Máy canh trên `hao` (15 phút) gom phép kiểm thành nhóm, mỗi nhóm một check trên healthchecks.io: **tiền**, **lưới an toàn**,
 **sao lưu**, **Zalo**, cộng check chính là **nhịp sống**; mỗi PC kéo một check riêng ([`CANH-BAO-01`](decisions/canh-bao-01.md)).
+Nhóm **bản thử** (từ 9/12/2026) chưa có check riêng thì đi chung check sao lưu.
 healthchecks.io chỉ gửi email khi check đổi trạng thái: check đang đỏ thì lỗi mới cùng nhóm không có email mới, xem trang của
 check hoặc `journalctl -u v7-watchdog.service -n 5 -o cat`. Nghỉ dài muốn yên thì Pause check của nhóm ồn, không Pause nhịp sống.
 
 Email DOWN của **nhịp sống** thường là `hao` mất điện hoặc mất mạng. `hao` là laptop không pin, mất điện là tắt hẳn: kiểm điện,
 bấm nguồn. Máy lên lại thì các dịch vụ và timer tự chạy, PostgreSQL tự phục hồi. Lần 28/11/2026: máy tắt lúc 04:48, email DOWN
 lúc 05:47, máy lên lại lúc 13:38; PostgreSQL phục hồi sạch, sao lưu và đối soát chạy tiếp ngay lượt kế.
+
+Bản vá đêm (03:05–03:20) có thể tắt-bật PostgreSQL. API không đi theo PostgreSQL (unit chỉ `After=`, không `Requires=`): trong
+lúc PostgreSQL tắt, sổ trả "Sổ tạm thời không truy cập được", PostgreSQL lên là hết, không cần bật lại API. Email "Web không
+trả lời" mà máy vẫn lên thì xem `systemctl is-active v7-ledger-api` trước ([sự cố 9/12/2026](deploys/2026-12-09-api-dung-khi-nang-cap-postgresql.md)).
 
 Không có email cho: khách cần xem, web đi trước Sheet, tab chưa tạo được sổ (đầu tab Việc cần làm); thông tin cty; Hermes ở PC
 (tab Máy chạy). Tab **Máy chạy** trên web hiện trạng thái từng job trực tiếp.
@@ -54,21 +103,34 @@ Theo thứ tự, trên `hao` (sudo); nhớ ghi nhật ký vào `docs/deploys/`:
    Máy canh sẽ báo nhóm tiền vì thiếu cờ: đúng ý. Dừng lâu thì thêm `WEBDEBIT_ALERT_AUTO_FLAGS=` (trống) vào `alert.env`,
    bật lại thì bỏ dòng đó.
 3. Muốn chặn cả người bấm: `systemctl stop v7-ledger-api` (web tắt). Máy canh sẽ báo nhóm tiền: là đúng.
+4. Ghi phí bảo hiểm: dưới `aohanh`, chép `crontab -l` ra file rồi `crontab -e` thêm `#` trước dòng `insurance_post.py`. Task Windows
+   `WebDebitInsuranceSync` còn chạy thì cũng gọi bước ghi: `Disable-ScheduledTask` trên máy có Zalo. Máy canh báo bước ghi phí
+   không có kết quả sau 45 phút: là đúng.
 
-Bản chụp, so sổ với booking, sao lưu, máy canh, Zalo không ghi tiền, để chạy. Bật lại theo thứ tự ngược.
+Bản chụp, so sổ với booking, sao lưu, máy canh, máy Zalo, bot không ghi tiền, để chạy. Bật lại theo thứ tự ngược.
 
 ## Đưa mã lên
 
 Merge vào `main` → `Tests` xanh → `Deploy hao` đẩy gói theo [`scripts/deploy/release-paths.txt`](../scripts/deploy/release-paths.txt)
-(chỉ file chạy thật, không migration/SQL/test). Diff có migration, `.sql` hay loader thì job dừng: áp tay theo runbook, file SQL
-chép riêng bằng `git show <sha>:<đường dẫn>` và so SHA-256, rồi release tay bằng cùng danh sách. Sao lưu chạy bản ghim: đổi
+(chỉ file chạy thật, không migration/SQL/test) lên [bản thử](hao-auto-deploy.md#bản-thử-staging) trước, bản thử đạt mới lên
+máy thật (cổng trên chính `hao` chặn cả release tay khi bản thử chưa chạy SHA đó, bật từ 9/12/2026 theo [`MIGRATION-BAN-THU-01`](decisions/migration-ban-thu-01.md)). Diff có migration, `.sql` hay loader thì job dừng: migration V7 áp bằng
+`v7_migrate.py apply` theo [runbook](v7-deploy-runbook.md#bảng-ghi-migration-và-lệnh-áp-v7_migratepy-migration-ghi) (so SHA-256
+với `git show <sha>:<đường dẫn>`, sao lưu, ghi bảng `sokhach.schema_migration` cùng giao dịch, checker), `v7_migrate.py status`
+cho biết file nào chưa áp; rồi release tay bằng cùng danh sách. Thứ tự: áp lên DB bản thử (`--ban-thu`), release bản thử, áp
+lên máy thật, release máy thật, cùng phiên ([migration với bản thử](hao-auto-deploy.md#migration-với-bản-thử)). Sao lưu chạy bản ghim: đổi
 `v7_backup.py` thì ghim lại (B1 của runbook). Mọi việc tay trên `hao` có nhật ký trong [`deploys/`](deploys/).
+
+Bản mới chỉ ở lại khi kiểm sống đạt và [bước đọc thử sổ](hao-auto-deploy.md#kiểm-sau-deploy-đọc-thử-và-bất-biến-sổ) đạt, trên
+bản thử rồi trên máy thật; không thì `hao` tự quay lại bản trước và job đỏ, kèm mã chỗ hỏng. Bản thử hỏng mà cần đưa bản sửa
+lên ngay: [sửa gấp](hao-auto-deploy.md#sửa-gấp-khi-bản-thử-hỏng).
 
 ## Khi `hao` chết
 
 Dữ liệu: bản mới nhất mà một PC đã kéo, mã hóa `age`: bản giờ trong 6–22 giờ (mất tối đa khoảng 1 giờ 45 phút khi có PC
 bật), ngoài giờ là bản ngày 02:40. Dựng lại theo [rebuild-hao.md](rebuild-hao.md) (diễn tập lõi 25/11/2026 trên máy trống:
-khoảng 13 phút từ giải mã tới web đúng số; cả máy thật ước 2–3 giờ). Web là sổ chính thức từ 25/11/2026
+khoảng 13 phút từ giải mã tới web đúng số; cả máy thật ước 2–3 giờ). Phần giải mã → DB đúng số → checker được diễn tập lại
+mỗi tuần trên PC ([`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)). Từ 9/12/2026 có lưu WAL vào kho trên máy ([`WAL-PITR-01`](decisions/wal-pitr-01.md)):
+ổ `/srv` còn thì mất tối đa khoảng 5 phút và phục hồi được về một giờ cụ thể ([L5 của runbook](v7-deploy-runbook.md#l5-phục-hồi-về-một-thời-điểm)). Web là sổ chính thức từ 25/11/2026
 ([`WEB-CHINH-01`](decisions/web-chinh-01.md)). Tới hết 30/11 người nhập vẫn gõ Sheet: `hao` sập thì họ tiếp tục trên Sheet,
 máy theo lại sau khi `hao` chạy. Từ 1/12/2026 web là nơi nhập duy nhất: phần sau bản đã kéo phải nhập lại tay. Ghi tạm
 trong lúc dừng, nhập lại và tìm phần mất: [ghi-tam-khi-web-dung.md](ghi-tam-khi-web-dung.md)
@@ -82,5 +144,7 @@ trong lúc dừng, nhập lại và tìm phần mất: [ghi-tam-khi-web-dung.md]
 | Lượt đối soát | tab Việc cần làm; `/var/lib/webdebit-sheet-sync/reconcile.json`, `reconcile-log.jsonl` |
 | Máy 15 phút | `journalctl -u v7-ledger-api --since -1h \| grep "V7 máy"`; `/healthz` phần `inbox` |
 | Sao lưu | `journalctl -u v7-backup-daily -n 1 -o cat`; `pull.log` trên PC |
+| Diễn tập phục hồi | `restore-drill.log` cạnh bản đã kéo trên PC (bước hỏng, chi tiết); `sudo cat /var/lib/webdebit-restore-drill/<nhãn>.json` trên `hao` |
+| Lưu WAL | `sudo -u postgres pgbackrest --stanza=main info`; `SELECT * FROM pg_stat_archiver`; log `/var/log/pgbackrest/`; `/var/lib/webdebit-wal/*.json` |
 | Câu chậm (quá 2 giây), chờ khóa của sổ | `sudo grep -E "duration:\|still waiting" /var/log/postgresql/postgresql-18-main.log` (từ 8/12/2026, [nhật ký](deploys/2026-12-08-uu-tien-so-tren-hao.md)) |
 | Release đang chạy | `cat /srv/v7/auto-releases/current/.release-sha`; tab Environments → hao trên GitHub |

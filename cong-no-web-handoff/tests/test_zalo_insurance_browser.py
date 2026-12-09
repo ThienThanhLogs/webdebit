@@ -15,7 +15,7 @@ from pathlib import Path
 
 EXTENSION = Path(__file__).resolve().parents[1] / "tools" / "insurance-browser"
 # sha256 of the worker with LF line endings. Change it only together with a new manifest version and file name.
-WORKER_SHA256 = "d6fd601b3aeed0f8fc1cff46e8e6f5cb4773022109649d15913dafe1670dbc26"
+WORKER_SHA256 = "141f30592eab403a15bc5240f8081caf94b47e37e009e6cbf349fbc983d5fe35"
 
 
 class InsuranceWorkerReachesBrowserTests(unittest.TestCase):

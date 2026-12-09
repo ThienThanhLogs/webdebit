@@ -6,7 +6,8 @@ Cái gì đang chạy ở đâu, ai biết khi nó dừng, cách dừng mọi m�
 [rebuild-hao.md](rebuild-hao.md). File append-only: thêm mục mới ở dưới, sửa mục cũ chỉ khi nó sai.
 Claude tự chạy nâng release/migration theo [`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md) (29/10/2026) và nạp dữ liệu/mốc,
 DB legacy, quyền ngoài runbook theo [`TU-LAM-01`](decisions/tu-lam-01.md) (22/11/2026): backup trước, nhật ký sau. Không bước nào
-tự chạy từ task tài liệu.
+tự chạy từ task tài liệu. Migration V7 áp bằng `v7_migrate.py` có ghi bảng
+([mục](#bảng-ghi-migration-và-lệnh-áp-v7_migratepy-migration-ghi)), không `psql -f` tay như các mục cũ.
 
 | Trạng thái | Phạm vi |
 | --- | --- |
@@ -337,7 +338,8 @@ Mẫu `<unit>.service` (không có biến môi trường mật khẩu):
 [Unit]
 Description=V7 ledger API
 After=<postgres_unit> tailscaled.service
-Requires=<postgres_unit>
+# Không Requires=/Wants= tới PostgreSQL: Requires= làm API tắt theo khi gói PostgreSQL nâng cấp (stop rồi start) mà không bật
+# lại; Wants= làm restart API bật lại PostgreSQL đang dừng bảo trì (docs/deploys/2026-12-09-api-dung-khi-nang-cap-postgresql.md).
 
 [Service]
 User=<os_user_app>
@@ -648,6 +650,8 @@ head -n 2 <evidence_dir>/restore-check.txt
 ```
 
 Đạt: dòng 1 `MATCH`, dòng 2 `<N> tables; <M> customers`. Báo cáo có id khách và tổng nợ: chỉ giữ trong `<evidence_dir>`.
+Từ 9/12/2026 lệnh `restore` chạy `ANALYZE` các schema vừa nạp trước khi đếm và cộng tổng nợ: `pg_restore` không mang thống
+kê, chưa có thì câu tổng nợ mọi sổ chậm gấp hai tới ba (đo trên PC 20 giây còn 10 giây), sát hạn 60 giây của phiên đọc.
 
 ```bash
 sudo -u postgres dropdb -h /var/run/postgresql <restore_db>
@@ -1050,7 +1054,8 @@ python -I -c "import sys; sys.path.insert(0, sys.argv[1]); import v7_backup as b
 ### O6. Theo dõi và rollback
 
 Hằng ngày: `systemctl is-failed v7-backup-offsite.service` và dòng cuối `pull.log` là `PASS` với `newest=` của ngày đó.
-Hằng tháng: O5 với bản mới nhất. Rollback: `sudo systemctl disable --now v7-backup-offsite.timer`,
+Hằng tháng: O5 với bản mới nhất; từ 8/12/2026 phần phục hồi chạy tự động mỗi tuần trên PC
+([diễn tập phục hồi](#diễn-tập-phục-hồi-hằng-tuần-bổ-sung-8122026--task-webdebit-v7-restore-drill)). Rollback: `sudo systemctl disable --now v7-backup-offsite.timer`,
 `Disable-ScheduledTask -TaskName 'Webdebit V7 Backup Pull'` trên PC, xóa dòng `authorized_keys` của O2; giữ các bản đã có.
 Gỡ hẳn: xóa hai unit, `daemon-reload`; chỉ xóa hộp chờ và bản trên PC khi người dùng đồng ý. Đổi khóa age (mất hoặc lộ):
 tạo cặp mới ở O1, thay `/etc/webdebit-backup/v7-offsite.recipients`; giữ khóa cũ tới khi bản mã hóa bằng nó hết hạn giữ.
@@ -1276,6 +1281,9 @@ Bổ sung 5/12/2026: `CONFIG_PATHS` thêm `/var/lib/webdebit-sheet-sync/nhat-ky/
 (`theo-doi.json`, thẻ gõ tay không có nguồn nào khác) và bản hỏng API đã giữ lại (`theo-doi.hong-<giờ>.json`). Ảnh và bản thử
 của thẻ (`theo-doi-tep/`) không vào gói. Cài: ghim lại `v7_backup.py` theo [B1](#b1-bản-ghim-và-thư-mục).
 
+Bổ sung 8/12/2026 ([`WAL-PITR-01`](decisions/wal-pitr-01.md), ĐỀ XUẤT): `CONFIG_PATHS` thêm `/etc/pgbackrest.conf` (khóa kho R2
+và mật khẩu mã hóa kho pgBackRest); chưa cài pgBackRest thì nằm ở `missing`. Cài: ghim lại `v7_backup.py` theo [B1](#b1-bản-ghim-và-thư-mục).
+
 Còn mở:
 - Gói có hash mật khẩu role và khóa SA Google: ai có khóa age là có cả hai. Đổi khóa age theo O6; xoay khóa SA theo audit #18.
 - Danh sách `CONFIG_PATHS` nằm trong công cụ: thêm unit/cấu hình mới ngoài các mẫu trên thì sửa danh sách, ghim lại (B1).
@@ -1284,6 +1292,207 @@ Còn mở:
 Map kiểm: lệnh trên → `v7_backup.config/collect/config_members/verify_config` → `tests/test_v7_backup_config.py` (lệnh và
 `age` giả; vòng `age` thật khi máy có `age`), `v7_offsite_pull` họ `v7-config-…` → `tests/test_v7_offsite_pull.py`; cả hai
 trong `npm run check`. Không chứng minh chạy root, peer của `pg_dumpall`, `tailscale` hay systemd trên `hao`.
+
+## Lưu WAL liên tục — pgBackRest (WAL-PITR-01)
+
+Quyết định: [`WAL-PITR-01`](decisions/wal-pitr-01.md) (ĐỀ XUẤT; kho trên máy ĐÃ CÀI trên `hao` 9/12/2026, [nhật ký](deploys/2026-12-09-luu-wal.md), kho R2 chưa); spec: [v7-wal-pitr](../specs/v7-wal-pitr.md). Thêm cạnh các sao
+lưu ở trên, không thay. PostgreSQL đẩy từng đoạn WAL ra hai kho (kho 1 Cloudflare R2 mã hóa trên `hao`, kho 2 `/srv/pgbackrest`),
+timer chụp bản nền mỗi đêm; phục hồi được về bất kỳ thời điểm nào trong khoảng 2 tuần. Diễn tập trước trên PC có Docker (S3 giả,
+dữ liệu giả; dòng cuối `XONG: mọi bước đạt`):
+
+```bash
+bash cong-no-web-handoff/tools/rehearse_wal_pitr.sh
+```
+
+**Dừng trước khi làm, không tự làm:** (1) người dùng đồng ý đưa bản đã mã hóa lên R2; (2) người dùng tự tạo bucket `<bucket>` và
+khóa API chỉ đọc/ghi bucket đó, tự điền khóa và mật khẩu mã hóa vào `/etc/pgbackrest.conf` ở L2, không gửi qua chat; (3) L3 khởi
+động lại PostgreSQL: xin lượt ở phiên điều phối, ngoài giờ nhập. Nhật ký trong `deploys/`. Trước L3 chạy bản ngày tay
+(`sudo systemctl start v7-backup-daily.service`, xem `journalctl -u v7-backup-daily -n 1 -o cat`) và chép `/etc/postgresql/18/main`
+vào `<evidence_dir>`. Người dùng chưa đồng ý cloud thì cài một kho trên máy: ở L2 bỏ mọi dòng `repo1-*` và đổi `repo2-` thành
+`repo1-` (chống xóa nhầm, không chống hỏng ổ); ở L4 chỉ một lệnh backup (`--repo=1`), `ExecStart` của timer bỏ vòng `for`.
+
+Đợt cài 9/12/2026 (phiên điều phối duyệt thay người dùng, xem bổ sung của [`WAL-PITR-01`](decisions/wal-pitr-01.md)): chỉ kho trên
+máy như trên; cùng lần khởi động lại ở L3 nâng `max_connections` 20 → 30 bằng `conf.d/webdebit-ket-noi.conf`. Thêm kho R2 sau này
+(người dùng đồng ý và tự điền khóa) không cần khởi động lại PostgreSQL: thêm `repo2-*` theo L2, `stanza-create`, bản full vào kho
+mới, timer lặp `for repo in 1 2`.
+
+### L1. Gói và thư mục
+
+```bash
+sudo apt-get install -y pgbackrest
+pgbackrest version                       # 2.58 trở lên (Ubuntu 26.04 universe)
+sudo install -d -o postgres -g postgres -m 750 /srv/pgbackrest /var/spool/pgbackrest /var/log/pgbackrest
+sudo install -d -o postgres -g v7app -m 750 /var/lib/webdebit-wal
+```
+
+`/var/lib/webdebit-wal` để máy canh (`v7app`, qua nhóm) đọc file trạng thái; script ghi file 644.
+
+### L2. Cấu hình (người dùng điền phần bí mật)
+
+`/etc/pgbackrest.conf`, `root:postgres` 640 (gói cài sẵn một file mẫu, ghi đè). Mật khẩu mã hóa người dùng tự sinh
+(`openssl rand -base64 48`) và lưu vào trình quản lý mật khẩu trước khi dùng; mất nó là mất kho 1. Gói cấu hình `v7-config` mang
+file này từ lần chạy kế (ghim lại `v7_backup.py` theo [B1](#b1-bản-ghim-và-thư-mục)).
+
+```ini
+[global]
+repo1-type=s3
+repo1-path=/webdebit
+repo1-s3-bucket=<bucket>
+repo1-s3-endpoint=<account_id>.r2.cloudflarestorage.com
+repo1-s3-region=auto
+repo1-s3-uri-style=path
+repo1-s3-key=<người dùng điền>
+repo1-s3-key-secret=<người dùng điền>
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass=<người dùng điền>
+repo1-retention-full=2
+repo2-type=posix
+repo2-path=/srv/pgbackrest
+repo2-retention-full=2
+compress-type=zst
+archive-async=y
+spool-path=/var/spool/pgbackrest
+archive-push-queue-max=4GiB
+process-max=1
+start-fast=y
+log-level-console=warn
+log-level-file=info
+
+[main]
+pg1-path=/var/lib/postgresql/18/main
+```
+
+`archive-push-queue-max=4GiB`: kho không tới được lâu thì pgBackRest bỏ WAL cũ (chuỗi có lỗ, máy canh đã báo từ trước) thay vì
+làm đầy ổ và dừng PostgreSQL. Sau khi người dùng điền, chỉ kiểm bằng lệnh, không mở file.
+
+### L3. Bật lưu WAL (khởi động lại PostgreSQL; xin lượt, ngoài giờ nhập)
+
+```bash
+sudo -u postgres psql -XAtc "SHOW wal_level"           # replica (đo 8/12/2026); minimal thì dừng
+printf '%s\n' "archive_mode = on" "archive_command = 'pgbackrest --stanza=main archive-push %p'" "archive_timeout = 300" | sudo tee /etc/postgresql/18/main/conf.d/wal-archive.conf
+sudo systemctl restart postgresql@18-main
+sudo -u postgres psql -XAtc "SHOW archive_mode"         # on
+sudo -u postgres pgbackrest --stanza=main stanza-create
+sudo -u postgres pgbackrest --stanza=main check
+```
+
+Web trả lỗi vài giây lúc khởi động lại. Giữa lúc khởi động lại và `stanza-create` lệnh đẩy WAL lỗi, WAL chờ trong `pg_wal`;
+`failed_count` của `pg_stat_archiver` lớn hơn 0 lúc này là bình thường. **Đạt khi** `check` in không lỗi và
+`SELECT last_archived_wal, last_failed_time < last_archived_time FROM pg_stat_archiver` có tên đoạn và `t`.
+
+### L4. Bản nền đầu, script trạng thái, timer
+
+```bash
+sudo -u postgres pgbackrest --stanza=main --repo=1 --type=full backup
+sudo -u postgres pgbackrest --stanza=main --repo=2 --type=full backup
+sudo -u postgres pgbackrest --stanza=main info
+```
+
+Script trạng thái không nằm trong gói release: chép từ PC như migration (`git show origin/main:cong-no-web-handoff/tools/webdebit-wal-status.sh`
+qua `scp`, so SHA-256 hai đầu), rồi `sudo install -o root -g root -m 755 <file> /usr/local/sbin/webdebit-wal-status`.
+
+`/etc/systemd/system/webdebit-pgbackrest-full.service` (bản `-diff` giống hệt, thay `full` bằng `diff` ở hai chỗ):
+
+```ini
+[Unit]
+Description=pgBackRest bản nền full ra hai kho (WAL-PITR-01)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/bin/sh -c 'rc=0; for repo in 1 2; do /usr/bin/pgbackrest --stanza=main --repo=$repo --type=full backup || rc=1; done; exit $rc'
+```
+
+`/etc/systemd/system/webdebit-pgbackrest-full.timer` (`-diff.timer`: `OnCalendar=Mon..Sat *-*-* 04:00:00 Asia/Ho_Chi_Minh`; `hao` chạy giờ UTC nên phải ghi múi; 04:00 sau sao lưu
+Vaultwarden 03:30 cùng ổ, trước lượt PC kéo 04:30):
+
+```ini
+[Unit]
+Description=pgBackRest bản nền full Chủ nhật 04:00 (WAL-PITR-01)
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00 Asia/Ho_Chi_Minh
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+`/etc/systemd/system/webdebit-wal-status.service` và `.timer`:
+
+```ini
+[Unit]
+Description=Ghi trạng thái lưu WAL cho máy canh (WAL-PITR-01)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+ExecStart=/usr/local/sbin/webdebit-wal-status
+```
+
+```ini
+[Unit]
+Description=Trạng thái lưu WAL 15 phút một lần (WAL-PITR-01)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now webdebit-pgbackrest-full.timer webdebit-pgbackrest-diff.timer webdebit-wal-status.timer
+sudo systemctl start webdebit-wal-status.service
+ls -l /var/lib/webdebit-wal                         # archiver.json, info.json, 644
+sudo -u v7app python3 -B /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_watchdog.py --dry-run
+```
+
+**Đạt khi** `--dry-run` không có dòng nào về lưu WAL hay kho bản nền. Ba unit theo mẫu `webdebit-*` nên đã vào gói cấu hình.
+Máy canh ([spec](../specs/v7-canh-bao.md), nhóm sao lưu) báo khi: `archive_mode` tắt; đẩy lỗi quá 30 phút; chậm từ 8 đoạn
+(128 MB); kho báo lỗi hay chưa có bản nền; bản nền mới nhất của một kho quá 26 giờ hay lỗi checksum; file trạng thái cũ quá 1
+giờ (timer dừng, hay `pgbackrest info` không tới được kho).
+
+### L5. Phục hồi về một thời điểm
+
+Không phục hồi đè `hao` đang chạy để lấy lại vài dòng: phục hồi ra máy hay cụm khác rồi chép. PITR đưa **cả cụm** về thời điểm đó.
+
+- **Dựng lại `hao` trên máy mới** ([rebuild-hao.md](rebuild-hao.md), nhánh PITR): cài PostgreSQL 18 và pgBackRest, đặt
+  `/etc/pgbackrest.conf` từ gói cấu hình, rồi trên cụm trống (`sudo systemctl stop postgresql@18-main`, làm trống
+  `/var/lib/postgresql/18/main`):
+
+  ```bash
+  sudo -u postgres pgbackrest --stanza=main --repo=1 restore                       # tới cuối WAL đã đẩy
+  sudo -u postgres pgbackrest --stanza=main --repo=1 --type=time "--target=2026-12-20 10:15:00+07" --target-action=promote restore
+  sudo systemctl start postgresql@18-main
+  ```
+
+  Còn đọc được ổ cũ thì dùng `--repo=2` (nhanh, không tải). Sau khi lên: `SELECT pg_is_in_recovery()` là `f`, chạy checker sau
+  triển khai như rebuild-hao.md. Bật lại lưu WAL (L3) khi máy mới thay hẳn `hao`: cụm mới chạy timeline mới cùng stanza.
+- **Lấy lại dữ liệu xóa nhầm:** phục hồi vào PostgreSQL 18 khác (PC trong Docker như `tools/rehearse_wal_pitr.sh`, hoặc cụm thứ
+  hai trên `hao` với `--pg1-path` khác và cổng khác, không bật lưu WAL ở cụm đó) với `--type=time`, rồi chép bảng hay dòng cần
+  bằng `pg_dump --table`/`COPY`. Ghi nhật ký, đối soát tổng khách sau khi chép.
+
+### L6. Theo dõi và rollback
+
+Hằng tuần: `sudo -u postgres pgbackrest --stanza=main info` có bản full trong 7 ngày ở cả hai kho; hằng tháng
+`sudo -u postgres pgbackrest --stanza=main --repo=1 verify`. Rollback (cần khởi động lại, xin lượt như L3):
+`sudo rm /etc/postgresql/18/main/conf.d/wal-archive.conf && sudo systemctl restart postgresql@18-main`, rồi
+`sudo systemctl disable --now webdebit-pgbackrest-full.timer webdebit-pgbackrest-diff.timer webdebit-wal-status.timer` và xóa
+`/var/lib/webdebit-wal` (thư mục không có thì máy canh im). Kho giữ nguyên tới khi người dùng xóa bucket.
+
+Map kiểm: `v7_wal_watch.check` → `tests/test_v7_wal_watch.py` (khuôn `pgbackrest info --output=json` và `pg_stat_archiver` đo
+trong diễn tập); nối vào máy canh → `tests/test_v7_watchdog.py`; `/etc/pgbackrest.conf` trong gói cấu hình →
+`tests/test_v7_backup_config.py`; cả ba trong `npm run check`. `tools/rehearse_wal_pitr.sh` chứng minh pgBackRest, S3 mã hóa,
+PITR, script trạng thái và máy canh với nhau trong Docker; không chứng minh R2 thật, systemd hay `hao`: phần đó ở nhật ký cài.
 
 ## Đối soát cuối tháng — mốc xét chuyển hẳn (SONG-SONG-01)
 
@@ -2381,7 +2590,7 @@ Thứ tự với release: độc lập, release cũ và mới đều gọi cùng
 3. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha` như các đợt trước.
 4. **Sau:** phát lại cùng đầu vào trên DB thật, chỉ đọc. So băm với lần đo trước cửa sổ nếu chưa có event mới; ghi thời gian trước và sau vào nhật ký `docs/deploys/`.
 
-Sau khi restore DB, chạy `ANALYZE` (hoặc đợi autovacuum): `pg_dump` không mang thống kê, chưa có thống kê thì planner quét tuần tự và hàm chậm hơn cả bản cũ (đo 4/11/2026: 234 ms so với 159 ms; sau `ANALYZE` còn dưới 20 ms). Kết quả vẫn đúng, chỉ chậm.
+Sau khi restore DB bằng `pg_restore` tay, chạy `ANALYZE` (hoặc đợi autovacuum; `v7_backup.py restore` tự chạy từ 9/12/2026): `pg_dump` không mang thống kê, chưa có thống kê thì planner quét tuần tự và hàm chậm hơn cả bản cũ (đo 4/11/2026: 234 ms so với 159 ms; sau `ANALYZE` còn dưới 20 ms). Kết quả vẫn đúng, chỉ chậm.
 
 Rollback: chạy lại `2026-11-01-v7-chan-trung-hang-cho.sql` (trả thân hàm cũ, hai hàm còn lại trong file trùng bản hiện hành), rồi `DROP INDEX sokhach.legacy_row_container_key, sokhach.legacy_trip_rev_container_key;` dưới `sokhach_owner` nếu muốn bỏ index. Release cũ chạy được với DB mới.
 
@@ -2433,6 +2642,8 @@ Bổ sung 18/11/2026 (nguồn booking, hộp việc): không đổi unit hay fil
 
 Bổ sung 18/11/2026 (bản sao ngoài máy, [nhật ký](deploys/2026-11-18-canh-bao-keo-ngoai-may.md)): drop-in `/etc/systemd/system/v7-watchdog.service.d/doc-log-ssh.conf` chỉ có `[Service]` `SupplementaryGroups=systemd-journal` (riêng unit này đọc journal, không thêm nhóm cho user `v7app`), và một dòng `WEBDEBIT_OFFSITE_PULL_KEYS=<nhãn>=<dấu vân>,…` trong `/etc/webdebit/alert.env`. Dấu vân lấy bằng `ssh-keygen -lf` trên từng dòng `webdebit-v7-offsite-pull*` của `authorized_keys` của `<admin>`; thêm hay bỏ một PC kéo thì sửa dòng này cùng lúc với `authorized_keys`. Ngưỡng mặc định 48 giờ, đổi bằng `WEBDEBIT_ALERT_OFFSITE_HOURS`. Tắt phép kiểm: xóa dòng khóa. Rollback hẳn: xóa drop-in, `daemon-reload`.
 
+Bổ sung 9/12/2026 (làm mới bản thử, [`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-9122026-làm-mới-bản-thử)): không đổi unit hay file nào trên `hao`, mã (`tools/v7_staging_watch.py`) lên bằng `Deploy hao`. Máy canh hỏi `systemctl show` của `v7-staging-refresh.timer`/`.service` như phép kiểm timer, không đọc DB bản thử. Kiểm sau deploy: lệnh `systemd-run … --dry-run` ở bước 6 của mục [giấy bảo hiểm Zalo](#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh) không có dòng nào về bản thử; thêm `-p Environment=WEBDEBIT_ALERT_STAGING_HOURS=0` thì có đúng một câu "Bản thử chưa làm mới được từ … (quá 0 giờ)". Check riêng (tùy chủ sổ): tạo check `webdebit bản thử` như bước 1 của [Nhiều check](#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2), thêm dòng `WEBDEBIT_ALERT_PING_URL_BANTHU=…` vào `alert.env`; chưa có thì bản thử đi chung check sao lưu. Map kiểm: `v7_staging_watch.check` → `tests/test_v7_staging_watch.py`; nối vào máy canh → `tests/test_v7_watchdog.py`.
+
 **Bật email (chủ sổ làm):** tạo tài khoản healthchecks.io bằng email nhận cảnh báo. Thêm một check: chu kỳ 15 phút, thời gian chờ 45 phút. Sao chép link ping, đặt vào `/etc/webdebit/alert.env` dòng `WEBDEBIT_ALERT_PING_URL=…`, `root:v7app`, quyền 640. Không đưa link vào Git hay nhật ký.
 
 **Thử:** chạy `v7_watchdog.py --test-fail` dưới `v7app` với cùng biến môi trường: email tới trong vài phút; lượt timer kế gửi email hết lỗi. Dừng thử: `systemctl stop v7-watchdog.timer` quá 60 phút thì có email, `start` lại thì hết.
@@ -2458,6 +2669,13 @@ Nhóm nào chưa có link riêng thì về check chính; riêng lưới an toàn
 (Tết) muốn yên thì Pause check của nhóm ồn (thường là tiền: nguồn chuyến trống), **không Pause nhịp sống**. Máy canh cũng
 báo hai việc mới trong nhóm tiền: `reconcile.json` ghi `mode` khác `fix`, và cầu dao hơn 40 khách lệch giữ hai lượt liền.
 Rollback: xóa bốn dòng, mọi nhóm về lại check chính.
+
+**Bổ sung 9/12/2026: check giấy bảo hiểm** ([`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-9122026-check-riêng-cho-giấy-bảo-hiểm)).
+Chủ sổ tạo check `webdebit giấy bảo hiểm` như bước 1 (chu kỳ 15 phút, chờ 45 phút, bật email). Claude làm như bước 2 với một
+dòng `WEBDEBIT_ALERT_PING_URL_BAOHIEM=…` (backup trước, giữ `root:v7app` 640): lượt máy canh sau đó có `"checks"` hơn trước một.
+Thử riêng check này: lệnh kiểm ở bước 6 của mục [giấy bảo hiểm Zalo](#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh),
+thay `--dry-run` bằng `--test-fail baohiem`, ra `"checks": 1` và chỉ check này có email thử; lượt timer kế gửi email hết lỗi
+khi job đang chạy đúng. Chưa có dòng này thì giấy bảo hiểm đi chung check Zalo. Rollback: xóa dòng.
 
 Máy 15 phút trong API (O4): `/healthz` phần `inbox` có `auto_flags`, `auto_errors_last_round`, `auto_error_rounds`,
 `last_write_at`. Nhóm tiền báo khi máy lỗi hai lượt liền, hay khi thiếu cờ so với `WEBDEBIT_ALERT_AUTO_FLAGS` (mặc định
@@ -2537,6 +2755,171 @@ hỏng rồi chạy `--dry-run`; dòng "Ổ cứng … tự báo sắp hỏng" p
 
 **Tắt:** `systemctl disable --now webdebit-smart.timer`, xóa ba file, `daemon-reload`, `rm -r /var/lib/webdebit-smart` (thư mục
 không có thì phép kiểm im). `/var/lib/v7-watchdog/smart.json` để lại cũng không sao.
+
+### Diễn tập phục hồi hằng tuần (bổ sung 8/12/2026) — task `Webdebit V7 Restore Drill`
+
+Quyết định: [`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md) (ĐỀ XUẤT); spec: [v7-phuc-hoi-thu](../specs/v7-phuc-hoi-thu.md).
+PC kéo bản sao chạy `tools/v7_restore_drill.py`: giải mã bản mới nhất đã kéo, phục hồi vào PostgreSQL 18.6 dùng một lần trong
+Docker, chạy checker, dọn sạch, gửi một dòng JSON lên `hao`. Máy canh đọc kết quả bằng `tools/v7_restore_watch.py` (lên bằng
+`Deploy hao`); thư mục kết quả chưa có thì im. Không đổi unit nào của `hao`, không chạy mã release dưới root.
+
+**Trên `hao` (một lần, sudo; xin lượt, nhật ký trong `deploys/`).** Chép `~/.ssh/authorized_keys` của `<admin>` vào
+`<evidence_dir>` trước. Lệnh nhận `/usr/local/sbin/webdebit-restore-report` (root, 755; gói cấu hình đã chép `/usr/local/sbin`):
+
+```sh
+#!/bin/sh
+# PHUC-HOI-THU-01: nhan ket qua dien tap phuc hoi tu PC. Lenh bat buoc cua mot khoa SSH (authorized_keys command=).
+# Nhan la doi so co dinh trong authorized_keys, PC khong chon duoc. Doc toi da 4096 byte stdin, ghi nguyen van vao
+# /var/lib/webdebit-restore-drill/<nhan>.json cho may canh (v7app, qua nhom) doc; may canh kiem noi dung.
+set -eu
+label=${1:-}
+case $label in
+    ''|-*|*[!a-z0-9-]*) echo "bad label" >&2; exit 2 ;;
+esac
+[ "${#label}" -le 32 ] || { echo "bad label" >&2; exit 2; }
+dir=/var/lib/webdebit-restore-drill
+umask 027
+tmp=$(mktemp "$dir/.$label.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+head -c 4096 > "$tmp"
+chmod 640 "$tmp"
+mv -f "$tmp" "$dir/$label.json"
+trap - EXIT
+echo ok
+```
+
+```bash
+sudo install -d -o <admin> -g v7app -m 2750 /var/lib/webdebit-restore-drill
+```
+
+Nhóm `v7app` thừa hưởng theo bit setgid nên máy canh (chạy dưới `v7app`, `ProtectSystem=strict` vẫn đọc được `/var/lib`) đọc được
+file 640. Thêm đúng một dòng vào `authorized_keys` của `<admin>` (khóa công khai ở bước PC 1; `<nhãn>` là tên PC, chữ thường):
+
+```text
+restrict,from="<pc_ip>",command="/usr/local/sbin/webdebit-restore-report <nhãn>" ssh-ed25519 AAAA… webdebit-v7-restore-report
+```
+
+**Trên PC (PowerShell, chủ máy).**
+
+1. Khóa SSH riêng để báo kết quả (cách tạo và lưu ý PowerShell 7 như [O1](#o1-khóa-trên-pc-powershell-user-chủ-máy)):
+   `ssh-keygen -t ed25519 -N '""' -C webdebit-v7-restore-report -f "$env:USERPROFILE\.ssh\webdebit-v7-restore-report-ed25519"`.
+   `known_hosts` đã có khóa máy của `<hao_ip>` từ task kéo.
+2. Thư mục riêng `<drill_tools>` (không dùng chung thư mục ghim của task kéo, để đổi bản này không đụng task kéo), quyền như O4.
+   Chép `cong-no-web-handoff/tools/v7_restore_drill.py` và `v7_backup.py` **của cùng một commit** vào đó; `Get-FileHash` phải
+   bằng `git show <commit>:<đường dẫn> | sha256sum` (chép bằng `git show … > file` ở Git Bash để giữ LF, không chép từ checkout
+   Windows đã đổi sang CRLF).
+3. Bản clone trần để lấy checker và bảng băm theo commit (job tự `fetch` `main` mỗi lượt, lỗi mạng thì dùng bản đang có):
+   `git clone --bare --single-branch --branch main https://github.com/ThienThanhLogs/webdebit.git "<drill_tools>\repo.git"`.
+4. Lượt đầu chạy tay để thấy kết quả (đường dẫn đầy đủ của `age.exe`, `docker.exe`, `git.exe`; Task Scheduler không chắc có
+   cùng `PATH`):
+
+```powershell
+& "<python_dir>\python.exe" -I "<drill_tools>\v7_restore_drill.py" --pulled "<pc_dir>" --identity "$env:USERPROFILE\.ssh\webdebit-v7-backup-age-key.txt" --repo "<drill_tools>\repo.git" --label <nhãn> --report-host <hao_ip> --report-user <admin> --report-key "$env:USERPROFILE\.ssh\webdebit-v7-restore-report-ed25519" --age "<age.exe>" --docker "<docker.exe>" --git "<git.exe>" --ssh "C:\Windows\System32\OpenSSH\ssh.exe" --force
+```
+
+**Đạt khi** mã thoát 0, dòng cuối `<pc_dir>\restore-drill.log` là `<giờ> PASS step=done archive=… tables=<N> customers=<M>
+checker=<commit> … | reported`, `docker ps -a --filter label=codex.test` không còn container `webdebit-restore-drill-*`, `%TEMP%`
+không còn `webdebit-restore-drill-*`; trên `hao` có `/var/lib/webdebit-restore-drill/<nhãn>.json` (640, nhóm `v7app`) và
+`sudo -u v7app … v7_watchdog.py --dry-run` không có dòng "Diễn tập phục hồi". Mã thoát 2 là hỏng (bước và chi tiết ở log);
+3 là đạt mà không gửi được lên `hao` (khóa, `authorized_keys`, mạng).
+
+5. Lịch: gọi mỗi ngày, job tự bỏ qua khi lượt đạt gần nhất chưa gần 7 ngày (in `NOT DUE`, không ghi log). Giờ chọn lúc PC thường
+   bật và Docker đang chạy; Docker tắt thì lượt là `SKIP`, hôm sau thử lại. Chạy khi chủ máy đăng nhập như task kéo:
+
+```powershell
+Register-ScheduledTask -TaskName 'Webdebit V7 Restore Drill' -Description 'Diễn tập phục hồi bản V7 đã kéo vào PostgreSQL dùng một lần trong Docker (v7_restore_drill.py, PHUC-HOI-THU-01)' -Action (New-ScheduledTaskAction -Execute '<python_dir>\pythonw.exe' -Argument '-I "<drill_tools>\v7_restore_drill.py" --pulled "<pc_dir>" --identity "<pc_ssh_dir>\webdebit-v7-backup-age-key.txt" --repo "<drill_tools>\repo.git" --label <nhãn> --report-host <hao_ip> --report-user <admin> --report-key "<pc_ssh_dir>\webdebit-v7-restore-report-ed25519" --age "<age.exe>" --docker "<docker.exe>" --git "<git.exe>" --ssh "C:\Windows\System32\OpenSSH\ssh.exe"') -Trigger (New-ScheduledTaskTrigger -Daily -At 12:15) -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 45) -MultipleInstances IgnoreNew) -Principal (New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited)
+```
+
+`Start-ScheduledTask` rồi `Get-ScheduledTaskInfo`: `LastTaskResult` 0 (lượt vừa chạy tay còn mới nên job in `NOT DUE`).
+
+**Máy canh** (nhóm sao lưu, [spec](../specs/v7-canh-bao.md)): báo khi lượt gần nhất của mọi PC là hỏng (nêu bước, giờ, PC), hoặc
+không PC nào đạt trong 8 ngày (`WEBDEBIT_ALERT_RESTORE_DAYS` trong `alert.env`). File sai khuôn thì báo "Không đọc được kết quả
+… của PC <nhãn>". Thử không gửi email: dưới `v7app` trỏ `WEBDEBIT_RESTORE_DRILL_DIR` vào thư mục có `<nhãn>.json` giả với
+`"status":"FAIL"` rồi chạy `--dry-run`.
+
+**Hỏng thì làm gì.** Đọc dòng cuối `restore-drill.log` trên PC (`detail=`): `pick`/`checksum` là task kéo có vấn đề (xem
+`pull.log`); `decrypt` là sai khóa age; `globals`/`database`/`restore` là bản hay gói cấu hình không dựng lại được, làm tay theo
+[O5](#o5-phục-hồi-thử-từ-bản-trên-pc-sau-khi-cài-và-hằng-tháng) và [K4](#k4-kiểm-trên-pc-sau-khi-cài-và-hằng-tháng-cùng-o5) để
+thấy lỗi; `catalog` là DB phục hồi không khớp bảng băm nào trên `main` (`detail` nêu tên hàm/view lệch); `checker` là checker
+sau triển khai báo lỗi trên bản phục hồi; `cleanup` là còn sót container hay thư mục giải mã, xóa tay. Sửa xong chạy lại bằng
+`--force`.
+
+**Tắt:** `Disable-ScheduledTask -TaskName 'Webdebit V7 Restore Drill'` trên PC; trên `hao` xóa dòng `authorized_keys`,
+`/usr/local/sbin/webdebit-restore-report` và `/var/lib/webdebit-restore-drill` (thư mục không có thì máy canh im). Thêm PC thứ
+hai: một khóa và một dòng `authorized_keys` với nhãn khác; máy canh lấy lượt mới nhất của mọi PC.
+
+Map kiểm: `v7_restore_drill.execute/match_commit/due` → `tests/test_v7_restore_drill.py` (lệnh giả, tar thật nhỏ);
+`v7_restore_watch.check` → `tests/test_v7_restore_watch.py`; nối vào máy canh → `tests/test_v7_watchdog.py`; cả ba trong
+`npm run check`. Không chứng minh Task Scheduler, `authorized_keys`, lệnh nhận hay Docker thật: phần đó ở nhật ký cài.
+
+### Giấy bảo hiểm Zalo (bổ sung 9/12/2026) — bước chép `insurance_watch_copy.sh`
+
+Quyết định: [`BAO-HIEM-ZALO-01`](decisions/bao-hiem-zalo-01.md) F3 và
+[`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-9122026-job-giấy-bảo-hiểm-zalo); spec:
+[F3](../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026). Mã đọc (`tools/v7_insurance_watch.py`) lên bằng
+`Deploy hao`; thư mục `/srv/v7/insurance/watch` chưa có thì phép kiểm im. Job chạy dưới `aohanh` và để file trong nhà `aohanh`,
+máy canh chạy dưới `v7app` với `ProtectHome=true`, nên một script trong crontab của `aohanh` chép ba file trạng thái ra chỗ máy
+canh đọc được. Không đổi unit máy canh, không nới quyền nhà `aohanh`, không chạy mã của release dưới `aohanh`.
+
+**ĐÃ CÀI trên `hao` 9/12/2026** ([nhật ký](deploys/2026-12-09-canh-bao-bao-hiem-zalo-f3.md)); lượt máy canh thật đầu tiên 05:17
+giờ VN không báo gì.
+
+**Cài (dưới `aohanh`; nhật ký trong `deploys/`).**
+
+1. Backup crontab: `crontab -l > ~/webdebit-insurance/backup-<giờ UTC>-f3/crontab` (thư mục 700).
+2. Script chép tay như các tool khác của job, từ commit đã merge, giữ LF:
+   `git show <commit>:cong-no-web-handoff/tools/insurance_watch_copy.sh > ~/webdebit-insurance/tools/insurance_watch_copy.sh`,
+   rồi `chmod 755`; `sha256sum` phải bằng bản trong commit.
+3. Thư mục cho máy canh: `(umask 027; mkdir /srv/v7/insurance/watch)`, ra `drwxr-s--- aohanh:v7app` như `pdf/`: thư mục cha
+   `aohanh:v7app` có setgid nên thư mục mới tự mang nhóm `v7app` và bit setgid. Không dùng `install -m` hay `chmod`: `aohanh`
+   không ở nhóm `v7app` nên kernel bỏ bit setgid khi `aohanh` đổi quyền thư mục đó, và bản chép sau đó mang nhóm `aohanh`.
+4. Chạy một lần, lúc không có lượt nhập hay ghi phí đang chạy (log chỉ chép khi `job.lock` rảnh):
+   `/bin/sh ~/webdebit-insurance/tools/insurance_watch_copy.sh`. **Đạt khi** `watch/` có `copied`, `status.json`,
+   `import-last.log`, `post-last.log` (640, nhóm `v7app`) và giờ sửa của ba bản chép bằng giờ sửa của file gốc.
+5. Thêm đúng một dòng vào crontab, giữ nguyên các dòng khác (so `crontab -l` trước và sau):
+
+```text
+1-59/5 * * * * /bin/sh /home/aohanh/webdebit-insurance/tools/insurance_watch_copy.sh 2>&1 | /usr/bin/logger -t webdebit-insurance-watch
+```
+
+   Phút 1, 6, 11…: một phút trước mỗi lượt máy canh (`*:02/15`), lệch khỏi phút 0 của hai cron của job.
+6. Kiểm dưới `v7app` trong sandbox của máy canh, không gửi email:
+
+```bash
+sudo systemd-run --wait --pipe --quiet -p User=v7app -p Group=v7app -p SupplementaryGroups=systemd-journal \
+  -p StateDirectory=v7-watchdog -p StateDirectoryMode=0700 -p EnvironmentFile=/etc/webdebit/alert.env \
+  /usr/bin/python3 <current>/cong-no-web-handoff/tools/v7_watchdog.py --dry-run
+```
+
+   Job chạy đúng thì không có dòng "Giấy bảo hiểm Zalo". Thử câu báo: tạo `/srv/v7/insurance/watch-thu` như bước 3, chép các
+   file của `watch/` vào bằng `cp --preserve=timestamps`, lùi giờ sửa của `copied` một giờ (`touch -d '-1 hour'`), thêm
+   `-p Environment=WEBDEBIT_INSURANCE_WATCH_DIR=/srv/v7/insurance/watch-thu` vào lệnh trên: chỉ có một câu "bước chép trạng thái
+   … dừng từ …". Xóa `watch-thu` sau đó.
+
+**Máy canh** (nhóm bảo hiểm, cả ngày đêm; check riêng `webdebit giấy bảo hiểm` từ 9/12/2026, chưa có link thì chung check Zalo,
+xem [Nhiều check](#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2)): bảng ca và ngưỡng ở [spec F3](../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026).
+Mốc "chưa mở nhóm" ở `/var/lib/v7-watchdog/bao-hiem-zalo.json`; `--dry-run` không ghi.
+
+**Hỏng thì làm gì.**
+
+- Bước chép dừng: `journalctl -t webdebit-insurance-watch`, `crontab -l` của `aohanh` còn dòng không, `systemctl status cron`.
+  Hai cron của job nằm cùng crontab nên có thể cũng đã dừng.
+- Nhóm bảo hiểm chưa mở: câu báo kèm số đếm của trang (khóa `open` trong `status.json`); xử lý theo
+  [nhật ký F2](deploys/2026-12-08-bao-hiem-zalo-f2.md), khởi động lại container có thể kẹt lại như lần đó.
+- Bộ đọc booking không ghé, lỗi hay sót tin: đọc khóa `booking` của `status.json` gốc; sót tin thì so với máy có Zalo như tiêu
+  chí (a) của F2.
+- "Không đọc được trạng thái extension", hay booking không ghé mà `status.json` gốc vẫn mới: xem file gốc có là symlink (ở file
+  hay thư mục) hoặc lớn quá 1 MiB không. Script chép bỏ symlink và chỉ lấy 1 MiB vì container ghi được thư mục đó.
+- Bước nhập hay bước ghi phí: đọc `~/webdebit-insurance/import-last.log`, `post-last.log` (dòng `failed <băm> <lớp lỗi>` của
+  bước nhập nêu PDF lỗi). Không có kết quả mới mà crontab còn dòng: xem có lượt treo giữ `job.lock` không
+  (`pgrep -af 'insurance_(import_downloads|post)'`).
+
+**Tắt:** xóa dòng crontab thì 20 phút sau máy canh báo bước chép dừng; gỡ hẳn thì xóa dòng crontab rồi
+`rm -r /srv/v7/insurance/watch` (máy canh im). `bao-hiem-zalo.json` để lại cũng không sao.
+
+Map kiểm: `v7_insurance_watch.check` → `tests/test_v7_insurance_watch.py` (file giả, giờ giả; trên Linux chạy chính script
+chép); nối vào máy canh → `tests/test_v7_watchdog.py`; cả hai trong `npm run check`. Không chứng minh crontab, quyền thật trên
+`hao` hay extension thật: phần đó ở nhật ký cài.
 
 ## Bot Zalo hỏi đáp (ZALO-BOT-01) — unit `v7-zalo-bot` và `v7-zalo-kenh`
 
@@ -3062,6 +3445,30 @@ trên DB mới: kết quả lệnh có thêm khóa `reallocated`, code cũ khôn
 
 Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-01`; các lượt phân bổ lại đã ghi là sự kiện
 `reallocation` hợp lệ, giữ nguyên); lùi DB thì lùi code cùng lúc.
+
+## View giữ bảng băm sau phục hồi (PHUC-HOI-THU-01) — nâng DB đang có
+
+**ĐÃ CHẠY trên `hao` 9/12/2026** ([nhật ký](deploys/2026-12-09-view-so-sanh-hang.md)); bản thử chưa áp (thiếu quyền TEMP).
+
+Diễn tập phục hồi 8/12/2026 ([`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)): DB dựng từ `pg_dump` lệch bảng băm đúng ở view
+`v_vat_row_legacy`, vì so sánh hàng `(a,b)=(c,d)` đứng trước `AND` được PostgreSQL phân tích lại khác cây đã lưu. Migration
+`cong-no-web-handoff/tools/migrations/2026-12-09-v7-view-so-sanh-hang.sql` chạy sau `2026-12-08-v7-bang-ghi-migration.sql`, chỉ
+viết lại view đó thành `a=c AND b=d AND x`: cùng cột, cùng dòng (khối cuối so kết quả view trước/sau, khác thì hủy cả lượt). Không
+đổi bảng, hàm, dữ liệu; không tăng `schema_level`. Chạy lại được. Harness `PHUC-HOI.01` so mọi view và cả bảng băm trước/sau
+`pg_dump -Fc` → `pg_restore`.
+
+Thứ tự với release: chạy migration rồi đổi release ngay. Release mới trên DB chưa áp, hay release cũ trên DB đã áp: checker và lưới
+an toàn báo lệch đúng view đó; số trên sổ không đổi.
+
+1. **Bản sao:** dump, khôi phục vào DB thử (view đã ở dạng mới do khôi phục); rollback trả dạng cũ thì checker báo lệch đúng view
+   đó; áp hai lượt thì checker đạt; dấu vân tiền trùng. Xóa DB thử.
+2. **DB thật:** sau đợt đầu của [bảng ghi migration](#bảng-ghi-migration-và-lệnh-áp-v7_migratepy-migration-ghi), áp theo mục
+   "Áp một migration V7" (`v7_migrate.py apply`: sao lưu đọc lại, `lock_timeout` 10 giây, tổng khách trước/sau, checker).
+   `CREATE OR REPLACE VIEW` khóa view chốc lát, không cần dừng ghi. Dấu vân tiền trước/sau trùng.
+3. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`.
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-09-v7-view-so-sanh-hang.rollback.sql` (trả so sánh hàng); lùi DB thì lùi code cùng lúc (bảng băm).
 
 ## Tổng nợ cuối tháng cả công ty (TONG-NO-THANG-01) — nâng DB đang có
 
@@ -3734,3 +4141,106 @@ WantedBy=timers.target
 4. **Sau lượt 16/12:** journal in `written` bằng số sổ còn mở do công cụ, `error_books` rỗng (lượt 17, 18/12 khóa nốt nếu không). `unpriced_trips` là số việc còn lại, người nhập mở khóa từng sổ nếu cần. Sổ ở `opened_by_other` là sổ người mở lại sau công cụ: báo người dùng để xem có cần khóa không, công cụ không tự khóa. Sau lượt 18/12, `systemctl disable webdebit-giu-mo-thang.timer webdebit-khoa-lai-thang.timer`.
 
 Lùi lại: `systemctl disable --now` hai timer; khóa lại ngay thì chạy service khóa lại (`systemctl start webdebit-khoa-lai-thang.service`). Cờ đã ghi chỉ là cờ mở/khóa, không có tiền phải hoàn.
+
+## Bảng ghi migration và lệnh áp `v7_migrate.py` (MIGRATION-GHI)
+
+**ĐÃ CHẠY trên `hao` 9/12/2026** (đợt đầu: tạo bảng, ghi bù 89 file; [nhật ký](deploys/2026-12-09-bang-ghi-migration.md)).
+Cách làm ĐỀ XUẤT ở [`MIGRATION-GHI`](decisions/migration-ghi.md). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-08-v7-bang-ghi-migration.sql` thêm bảng `sokhach.schema_migration` (file, SHA-256,
+lúc áp, người áp, ghi chú; `before_table` cho file áp trước khi có bảng). Không đổi dữ liệu, hàm, view hay quyền; không role nào
+của web/loader chạm bảng; không tăng `schema_level`; chạy lại được. Bảng băm `v7_catalog_manifest.json` của release này có ràng
+buộc của bảng, nên checker đỏ tới khi áp migration: áp trước, release sau.
+
+Từ đợt này, migration V7 áp bằng `cong-no-web-handoff/tools/v7_migrate.py` thay cho `psql -f` ở các mục cũ. Lệnh kiểm SHA-256,
+từ chối file đã áp, file sửa sau khi áp và áp sai thứ tự; sao lưu bằng `v7_backup.py` rồi đọc lại; chạy với `ON_ERROR_STOP`,
+dòng ghi bảng chèn trước `COMMIT` cuối (cùng giao dịch); đối soát tổng còn nợ từng sổ trước/sau; chạy `v7_post_deploy_check.sql`
+với bảng băm của cùng bản (đi qua stdin, không cần chép ra `/tmp`). Đủ điều kiện 2–3 của
+[`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md). Mã thoát: 0 xong; 2 từ chối hoặc lỗi, DB không đổi; 3 DB đã đổi nhưng
+cần xem (checker đỏ, tổng khách lệch); `status` trả 1 khi có file chưa áp, đã sửa hay mất.
+
+### Áp một migration V7
+
+`<sha>` là commit merge, `<sha12>` 12 ký tự đầu, `<file>` tên file trong `migrations/`, `<đợt>` tên thư mục bằng chứng.
+
+1. Máy dev (Git Bash), đưa mã của đúng commit lên `hao`:
+
+   ```bash
+   git archive <sha> cong-no-web-handoff/tools | ssh hao 'sudo -n bash -c "install -d -m 755 /srv/v7/migrate-<sha12> && tar -x -C /srv/v7/migrate-<sha12>"'
+   ```
+
+2. Máy dev: `git show <sha>:cong-no-web-handoff/tools/migrations/<file> | sha256sum` cho `<sha256>`.
+3. Thư mục bằng chứng chủ `postgres`: `ssh hao 'sudo -n install -d -m 700 -o postgres -g postgres /srv/v7/backup-<đợt>'`.
+4. Trên `hao`, gọi tắt `M <lệnh>` cho
+
+   ```bash
+   cd /tmp && sudo -n runuser -u postgres -- env PGHOST=/var/run/postgresql python3 -I -B /srv/v7/migrate-<sha12>/cong-no-web-handoff/tools/v7_migrate.py <lệnh>
+   ```
+
+   - `M status --db webdebit_v7` và `M status --db webdebit_v7_staging`: file mới là "chưa áp"; không có "ĐÃ SỬA",
+     "KHÔNG CÒN FILE".
+   - Thứ tự từ 9/12/2026 ([`MIGRATION-BAN-THU-01`](decisions/migration-ban-thu-01.md)): bản thử trước, máy thật sau, cùng phiên.
+   - **(1) Bản thử:** `M apply <file> --db webdebit_v7_staging --by claude --sha256 <sha256> --ban-thu`. Đạt: mã 0, `ĐÃ ÁP`,
+     `CHECKER đạt`; không sao lưu, không đối soát tổng khách (DB bản sao). Mã 2 hay 3: dừng, máy thật chưa đổi gì.
+   - **(2) Release bản thử:** gói của commit merge theo `scripts/deploy/release-paths.txt` của nó, qua
+     `webdebit-release.sh staging deploy <sha>` ([cách gọi](hao-auto-deploy.md#migration-với-bản-thử)). Đạt: `kiểm sau deploy
+     ĐẠT`. Hỏng: bản thử tự quay lại code cũ; dừng, lùi migration trên bản thử (`M rollback <file> --db webdebit_v7_staging
+     --backup-dir …`) hoặc sửa rồi làm lại. Đừng để qua 04:30: làm mới đêm thấy bản thử có migration máy thật chưa có thì giữ DB
+     bản thử cũ và báo `failed`.
+   - **(3) Máy thật:** `M apply <file> --db webdebit_v7 --by claude --sha256 <sha256> --dry-run` (in kế hoạch, không ghi), rồi
+     `M apply <file> --db webdebit_v7 --by claude --sha256 <sha256> --backup-dir /srv/v7/backup-<đợt>/truoc-<tên>`. Đạt: mã 0,
+     in `SAO LƯU đọc lại được`, `ĐÃ ÁP`, `TỔNG KHÁCH trước/sau: trùng` (migration không đổi tiền) và `CHECKER đạt` (checker đóng khi lỗi,
+     gồm so catalog với bảng băm). Mã 2: đọc lý do, không né (thêm `--sai-thu-tu` chỉ khi đã hiểu vì sao thứ tự khác). Mã 3: dừng, đọc
+     lý do; cần lùi thì theo bước 6; bản sao lưu ngay trước nằm trong `--backup-dir`.
+   - **(4) Release máy thật:** cùng gói, `webdebit-release.sh deploy <sha>`. Cổng `STAGING_CONF` đã bật thì máy thật chỉ nhận
+     SHA bản thử đang chạy (mã 6 nếu chưa).
+5. Nhiều file một đợt: áp lần lượt theo tên (lệnh từ chối vượt file chưa áp đứng trước) trên bản thử, release bản thử, rồi
+   lần lượt trên máy thật, release máy thật.
+6. Lùi: `M rollback <file> --db webdebit_v7 --backup-dir /srv/v7/backup-<đợt>/truoc-lui-<tên>` chạy `<tên>.rollback.sql` và xóa
+   dòng trong cùng giao dịch, từ chối khi còn file áp sau nó; rồi lùi code và chạy checker của release cũ.
+7. Giữ `/srv/v7/backup-<đợt>`; xóa `/srv/v7/migrate-<sha12>` khi xong đợt.
+
+### Đợt đầu: tạo bảng và ghi bù
+
+1. Bước 1–3 ở trên với `<file>` là `2026-12-08-v7-bang-ghi-migration.sql`.
+2. `M apply 2026-12-08-v7-bang-ghi-migration.sql --db webdebit_v7 --by claude --sha256 <sha256> --backup-dir /srv/v7/backup-<đợt>/truoc-bang-ghi`:
+   bảng chưa có nên lệnh không xét thứ tự; dòng của chính file ghi cùng giao dịch.
+3. `M ghi-bu --db webdebit_v7 --by claude --dry-run`, rồi bỏ `--dry-run`: một giao dịch ghi 89 file `before_table` theo
+   `cong-no-web-handoff/tools/v7_migrate_ghi_bu.json` (bằng chứng từng file nằm trong ghi chú của dòng), không chạy lại file
+   nào; chạy lần nữa thì từ chối.
+4. `M status --db webdebit_v7`: mã 0; chỉ bốn file `khong_ro` của danh sách hiện "chưa ghi, cũ hơn file đã ghi".
+5. Kiểm từ chối chạy lại: `M apply 2026-11-23-v7-so-gon.sql --db webdebit_v7 --by claude --dry-run` trả 2, "đã áp (có trước bảng)".
+6. Release tay commit merge (`Deploy hao` dừng ở cổng SQL là chủ ý).
+
+Rollback đợt đầu: `M rollback 2026-12-08-v7-bang-ghi-migration.sql --db webdebit_v7 --backup-dir …` bỏ bảng cùng mọi dòng, rồi
+lùi code về release trước (bảng băm cũ không có bảng). Chỉ lùi code thì DB thừa bảng, checker của release cũ báo lệch ràng buộc.
+
+## Pool đọc psycopg của API (DOC-POOL-01) — gói apt và drop-in
+
+[Quyết định](decisions/doc-pool-01.md) (ĐỀ XUẤT), [spec](../specs/doc-pool-01.md). Code đi theo release thường; pool tắt cho tới
+khi unit API có biến dưới đây. Không đổi DB, không cần cửa sổ dừng ghi. Cần lượt ghi `hao` (gói, unit).
+
+1. **Gói:** `sudo apt-get install python3-psycopg` (Ubuntu, 3.3.2, cùng bản ghim ở `requirements-dev.txt`). needrestart có thể
+   khởi động lại API: được. Nếu nó hỏi hay định khởi động lại PostgreSQL thì dừng, không chọn gì. Sau khi cài:
+   `systemctl is-active v7-ledger-api` ra `active`, `/healthz` 200 (gọi từ chính `hao`), `python3 -c 'import psycopg'` dưới
+   `v7app` chạy được.
+2. **Drop-in** `/etc/systemd/system/v7-ledger-api.service.d/doc-pool.conf` (root, 644), file riêng để việc sửa unit chính không
+   đụng tới:
+
+   ```ini
+   [Service]
+   Environment=WEBDEBIT_DB_POOL_SIZE=4
+   ```
+
+   `systemctl daemon-reload`, `systemctl restart v7-ledger-api`. Trần kết nối của tiến trình (`WEBDEBIT_DB_CONNECTIONS`, mặc định
+   12) giữ nguyên: pool 4, `psql` còn 8.
+3. **Kiểm:** `/healthz` 200; mở một sổ trên web rồi
+   `sudo -u postgres psql -XAt -c "select count(*) from pg_stat_activity where application_name = 'v7-ledger-api-pool'"` ra 1–4;
+   `journalctl -u v7-ledger-api` không có `pool đọc tắt`, `pool lỗi`, `không nối được`. Đo lại mở sổ nguội và đọc lại sổ sau khi
+   ghi như lúc trước; theo dõi RAM (`free -m`, mỗi kết nối giữ sẵn 9–65 MB).
+
+**Bản staging cùng cụm PostgreSQL:** đặt `WEBDEBIT_DB_CONNECTIONS=1`, không đặt `WEBDEBIT_DB_POOL_SIZE`. Cả cụm có 27 chỗ cho role
+thường (`max_connections` 30 từ 9/12/2026, trừ 3 chỗ superuser); prod API 12 (trần mỗi tiến trình giữ nguyên), timer khoảng 3,
+loader 1, staging tối đa 3.
+
+Rollback: xóa `doc-pool.conf` (hoặc đặt `WEBDEBIT_DB_POOL_SIZE=0`), `daemon-reload`, restart API: mọi lượt đọc về `psql`. Gói apt
+để lại cũng không sao (không gì nạp khi pool tắt).

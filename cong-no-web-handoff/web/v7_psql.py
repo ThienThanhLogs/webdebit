@@ -2,6 +2,8 @@
 
 Nơi duy nhất dựng lệnh psql cho đường sổ khách V7 (ARCH-01 trong `scripts/business-rules.js`).
 Tách nguyên từ `v7_ledger_api.py` 31/10/2026: lệnh, tham số, timeout và ánh xạ lỗi giữ nguyên.
+DOC-POOL-01 (9/12/2026): `PsqlDirect` của tiến trình có `WEBDEBIT_DB_POOL_SIZE` chạy các hàm trong `v7_db_pool.POOL_READS` qua
+kết nối giữ sẵn (psycopg), cùng chữ SQL và cùng cách đổi lỗi; mọi hàm khác, và mọi lượt pool không nhận, vẫn đi psql.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ import threading
 from collections.abc import Iterator
 from pathlib import Path
 
+import v7_db_pool
 from v7_api_tables import BASE64, ERRORS, IMAGE_MARK, SQL
 from v7_api_validate import ApiError, no_duplicates, vnd
 
@@ -25,14 +28,17 @@ from v7_api_validate import ApiError, no_duplicates, vnd
 # lúc API vừa khởi động lại: một sổ lớn mất 8 giây mở bằng get_ledger, cả phần sổ chứa nó 11 giây.
 READ_ONLY_STATEMENT_TIMEOUT = "60s"
 READ_ONLY_PROCESS_TIMEOUT = 90
+PROCESS_TIMEOUT = 25   # hạn giết tiến trình psql của lượt thường (máy chủ tự hủy câu sau 15 giây)
 # XUAT-SO-01: bản xuất cả sổ đọc mọi sổ trong một giao dịch. Mỗi câu vẫn giới hạn như trên; cả lượt tối đa 5 phút
 # (lưới an toàn đo 23 giây cho get_ledger của 242 sổ trên hao, 18/11/2026).
 SNAPSHOT_PROCESS_TIMEOUT = 300
 SNAPSHOT_READS = frozenset({"get_dashboard", "get_dashboard_debt", "list_customers", "get_fee_types", "get_ledger_export"})
 _UNAVAILABLE = "Sổ tạm thời không truy cập được."
-# Audit 23/11/2026 (F3): mỗi lần gọi là một tiến trình psql và một kết nối PostgreSQL. hao đặt max_connections = 20 (còn
+# Audit 23/11/2026 (F3): mỗi lần gọi là một tiến trình psql và một kết nối PostgreSQL. hao đặt max_connections = 20 (30 từ 9/12; còn
 # loader, timer, backup), nên tiến trình này giữ tối đa 12 kết nối cùng lúc; lượt thứ 13 chờ chỗ thay vì làm cả đội nhận 503.
-DB_SLOTS = threading.BoundedSemaphore(12)
+# DOC-POOL-01: 12 là trần chung của psql và pool (`WEBDEBIT_DB_CONNECTIONS`, staging đặt nhỏ hơn); pool 4 thì psql còn 8.
+PSQL_SLOTS, POOL_SIZE = v7_db_pool.budget(os.environ)
+DB_SLOTS = threading.BoundedSemaphore(PSQL_SLOTS)
 DB_WAIT_SECONDS = 10.0
 _BUSY = ("DB_BUSY", "Sổ đang bận. Chờ vài giây rồi thử lại.")
 PAYLOAD_VAR = ":'payload'"
@@ -72,6 +78,22 @@ def log_psql_failure(function: str, stderr: str) -> None:
         first = next((line for line in stderr.splitlines() if line.strip()), "không có stderr")
         detail = first.strip()[:200]
     print(f"V7 API: psql lỗi {function}: {detail}", file=sys.stderr, flush=True)
+
+
+def business_error(code: str, detail: str | None) -> ApiError | None:
+    """Lỗi nghiệp vụ (P0001 có mã trong ERRORS) thành ApiError; mã lạ trả None. Dùng chung cho đường psql và đường pool."""
+    if code not in ERRORS:
+        return None
+    status, message = ERRORS[code]
+    extra = {}
+    if code == "OFFSET_EXCEEDS_CREDIT" and detail:
+        try:
+            data = json.loads(detail, object_pairs_hook=no_duplicates)
+            if isinstance(data, dict) and vnd(data.get("available_credit_vnd")):
+                extra["available_credit_vnd"] = data["available_credit_vnd"]
+        except (ValueError, ApiError):
+            pass
+    return ApiError(status, code, message, extra)
 
 
 def begin_sql(*, read_only: bool = False, consistent: bool = False) -> str:
@@ -120,6 +142,8 @@ def _feed(stream, text: str) -> None:
 
 
 class _PsqlRunner:
+    _pool: v7_db_pool.ReadPool | None = None   # DOC-POOL-01: chỉ PsqlDirect của tiến trình bật pool mới có
+
     def run(self, function: str, payload: dict, actor: str, *, read_only: bool = False, consistent: bool = False) -> dict:
         try:
             return json.loads(self.run_text(function, payload, actor, read_only=read_only, consistent=consistent))
@@ -136,8 +160,34 @@ class _PsqlRunner:
         `consistent=True` (audit 19/11/2026, A01): cùng giao dịch REPEATABLE READ READ ONLY cho lượt GET của người dùng, giữ
         giới hạn thời gian thường. Hàm đọc nhiều câu (get_ledger) dưới READ COMMITTED có thể trả tổng nợ trước một phiếu thu
         cùng danh sách phiếu sau phiếu đó. Đường ghi không dùng cờ này: lệnh ghi gọi get_ledger phải thấy chính phần mình ghi.
+        DOC-POOL-01: hàm trong `POOL_READS` đi pool khi có; pool không nhận lượt thì chạy psql như cũ.
         """
+        if self._pool is not None and function in v7_db_pool.POOL_READS:
+            text = self._run_pool(self._pool, function, payload, actor, read_only, consistent)
+            if text is not None:
+                return text
         return self._run_psql(self._argv(), function, payload, actor, read_only, consistent)
+
+    @staticmethod
+    def _run_pool(pool: v7_db_pool.ReadPool, function: str, payload: dict, actor: str, read_only: bool,
+                  consistent: bool) -> str | None:
+        """Chữ JSON qua kết nối giữ sẵn; None khi pool không nhận lượt (người gọi chạy psql).
+
+        Cùng đầu giao dịch, cùng câu SQL với đường psql; kết nối mở sẵn `default_transaction_read_only=on`. Lỗi nghiệp vụ đổi
+        thành ApiError như psql; lỗi khác (kể cả hết giờ) là DB_UNAVAILABLE: lượt nào ở đây cũng chỉ đọc, không có RESULT_UNKNOWN.
+        """
+        try:
+            return pool.query(begin_sql(read_only=read_only, consistent=consistent), actor, with_payload(SQL[function], payload),
+                              READ_ONLY_PROCESS_TIMEOUT if read_only else PROCESS_TIMEOUT)
+        except v7_db_pool.Unavailable:
+            return None
+        except v7_db_pool.DbError as exc:
+            mapped = business_error(exc.primary or "", exc.detail) if exc.sqlstate == "P0001" else None
+            if mapped is not None:
+                raise mapped from exc
+            code = exc.sqlstate + (f" {exc.primary}" if exc.sqlstate == "P0001" and exc.primary else "")
+            print(f"V7 API: pool lỗi {function}: SQLSTATE {code}", file=sys.stderr, flush=True)
+            raise ApiError(503, "DB_UNAVAILABLE", _UNAVAILABLE) from exc
 
     def run_snapshot(self, calls: list[tuple[str, dict]], actor: str, *,
                      timeout: float = SNAPSHOT_PROCESS_TIMEOUT) -> Iterator[dict]:
@@ -227,7 +277,7 @@ class _PsqlRunner:
                 encoding="utf-8",
                 errors="replace",
                 capture_output=True,
-                timeout=READ_ONLY_PROCESS_TIMEOUT if read_only else 25,
+                timeout=READ_ONLY_PROCESS_TIMEOUT if read_only else PROCESS_TIMEOUT,
                 check=False,
                 env=env,
             )
@@ -250,25 +300,11 @@ class _PsqlRunner:
             match = re.search(
                 r"(?m)^psql:.*: ERROR:  P0001: ([A-Z_]+)\s*$", result.stderr
             )
-            if match and match.group(1) in ERRORS:
-                status, message = ERRORS[match.group(1)]
-                extra = {}
-                if match.group(1) == "OFFSET_EXCEEDS_CREDIT":
-                    detail = re.search(r"(?m)^DETAIL:\s+(.*)$", result.stderr)
-                    if detail:
-                        try:
-                            data = json.loads(
-                                detail.group(1), object_pairs_hook=no_duplicates
-                            )
-                            if isinstance(data, dict) and vnd(
-                                data.get("available_credit_vnd")
-                            ):
-                                extra["available_credit_vnd"] = data[
-                                    "available_credit_vnd"
-                                ]
-                        except (ValueError, ApiError):
-                            pass
-                raise ApiError(status, match.group(1), message, extra)
+            if match:
+                detail = re.search(r"(?m)^DETAIL:\s+(.*)$", result.stderr)
+                mapped = business_error(match.group(1), detail.group(1) if detail else None)
+                if mapped is not None:
+                    raise mapped
             log_psql_failure(function, result.stderr)
             raise ApiError(503, "DB_UNAVAILABLE", "Sổ tạm thời không truy cập được.")
         return result.stdout.strip()
@@ -396,6 +432,8 @@ class PsqlDirect(_PsqlRunner):
             raise ValueError("direct database preflight rejected")
         if psql_command is None:
             self.psql_command = _real_psql(connect, check_sql, env)
+        if POOL_SIZE:   # lười: chưa mở kết nối nào; cùng socket, DB, role vừa qua kiểm đầu vào
+            self._pool = v7_db_pool.ReadPool(socket_dir, database, role, POOL_SIZE)
 
     def _argv(self) -> list[str]:
         return (

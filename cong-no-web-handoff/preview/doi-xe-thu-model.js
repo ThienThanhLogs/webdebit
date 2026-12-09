@@ -1,3 +1,4 @@
+// @ts-check
 /* Đội xe đợt 2 (DOI-XE-THU-01, specs/doi-xe-thu-01.md): đọc chữ, kiểm ô và tính trước → sau của màn Bảng kê gửi HTH và Bảng
  * giá (ARCH-03: tiền chỉ tính ở model). Số đòi, tổng dòng, công nợ cước do hàm SQL `doixe.*` tính; ở đây chỉ cộng trừ để cho
  * người dùng thấy số trước → sau khi đang gõ, và chặn ô sai trước khi gửi. Tiền từ API là chuỗi số nguyên VND; ô trống là null,

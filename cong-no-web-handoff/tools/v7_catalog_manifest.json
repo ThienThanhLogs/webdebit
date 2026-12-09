@@ -224,6 +224,12 @@
   "reminder_log.reminder_log_customer_id_source_reminded_at_key": "c82006c87ad970921ee12c3758b7bdf4",
   "reminder_log.reminder_log_pkey": "4c6419b3704337bbfe50f018842a9ad3",
   "reminder_log.reminder_log_source_check": "b3c1cd6d939a5c8fe40ca138c892aec1",
+  "schema_migration.schema_migration_applied_at_check": "9f4bf5f88dfcdfbce74dfa3a4bc2f092",
+  "schema_migration.schema_migration_applied_by_check": "58928376f04558c2277b6cc404cbfe4a",
+  "schema_migration.schema_migration_file_name_check": "f1aac971c186971b335452ce1d771439",
+  "schema_migration.schema_migration_note_check": "4f9f9e7f8213f50d02115efe87adf176",
+  "schema_migration.schema_migration_pkey": "c93f87d9534f1f348801caada9b4aa74",
+  "schema_migration.schema_migration_sha256_check": "c294edbecbbf522ce8f57ec2f6dfa160",
   "trip.trip_created_event_fk": "34c0d34db3cd9078b5fb2a7dec50f807",
   "trip.trip_customer_id_fkey": "52a0a75d5fd903cef3314e721a1f86cd",
   "trip.trip_debt_month_check": "4f0cf46e4f139743a0abfc28913d2197",
@@ -523,6 +529,7 @@
   "reminder_log_customer": "fdada30c7f7d24e5ba36896385902fd8",
   "reminder_log_customer_id_source_reminded_at_key": "22b10222527870609073053d553aef29",
   "reminder_log_pkey": "b722d0d87c74b4c2e291392321af5157",
+  "schema_migration_pkey": "39dca825b0568f73aab27ef3ef43ded5",
   "trip_customer_month": "4014a4941521de1f728f2195a34a1a87",
   "trip_event_customer_unique": "4b37388ff53a0315ed2ebff94207e7fe",
   "trip_fee_line_customer": "33e0cba440810d0e13309a7c512b4593",
@@ -584,7 +591,7 @@
   "v_outstanding_month_raw": "1ff8ffe5e222db68328b9f239282bde7",
   "v_receipt_line_active": "678edd85c3f1d46d589801a69d32f306",
   "v_trip_current": "24a68c99524ac3b80f360c9c210dcaba",
-  "v_vat_row_legacy": "b3ee402951f45f9ccd1b8ed35a0ab959",
+  "v_vat_row_legacy": "099625b188b97689fe2e567d54233db6",
   "v_vat_row_web": "52fe3b17311d5f36e52acba346534a71"
  }
 }

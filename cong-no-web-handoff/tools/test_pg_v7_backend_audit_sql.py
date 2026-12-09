@@ -65,6 +65,7 @@ def _check_catalog(pg: Pg) -> None:
     pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     pg.sql(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
     pg.sql(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
+    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-09-v7-view-so-sanh-hang.sql").read_text(encoding="utf-8"))  # v_vat_row_legacy hiện hành
     require(pg.value(CATALOG) == fresh, "audit SQL migration rerun changed function catalog")
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     live = json.loads(pg.value("SELECT sokhach._catalog_manifest()"))

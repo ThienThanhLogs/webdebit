@@ -114,7 +114,7 @@ def unix_transport(path: str) -> Transport:
     (khi câu hỏi có `buoc`): tên công cụ hợp khuôn thì gọi `on_step(tool)`, đoạn nghĩ (`tool` là `THINK`, có `chu`) thì
     `on_step(THINK, chu)`, sai thì bỏ. Lỗi nối, quá hạn (cả lượt, không phải mỗi lần đọc), thân hỏng đều ném `OSError`/`ValueError`."""
 
-    def send(payload: dict, timeout: float, on_step: Callable[[str], None] | None = None) -> dict:
+    def send(payload: dict, timeout: float, on_step: Callable[..., None] | None = None) -> dict:
         family = getattr(socket, "AF_UNIX", None)
         if family is None:
             raise OSError("no unix socket")   # máy dev Windows: không có bộ não, nút không hiện

@@ -56,18 +56,20 @@ OPEN_REASONS = {
     "WOULD_CREATE_BOOK": "Sẽ tạo sổ nếu bật chế độ ghi",
     "LECH_TONG": "Lệch tổng",
 }
-JOBS = (
-    {"id": "reconcile", "name": "Đối soát tự sửa", "does": "So tổng từng khách, ghi khi khớp", "unit": "v7-reconcile-auto", "every": "Mỗi giờ, 7–22 giờ", "late_after": 3 * 3600},
-    {"id": "sheet", "name": "Bản chụp Sheet", "does": "Đọc CONT_NGUON, CONT_BO", "unit": "webdebit-sheet-sync", "every": "15 phút một lần", "late_after": 3600},
-    {"id": "prices", "name": "Giá Sheet", "does": "Đọc giá và phiếu thu", "unit": "webdebit-sheet-prices", "every": "15 phút một lần", "late_after": 3600},
-    {"id": "ps", "name": "Phí PS", "does": "Đọc cột PS", "unit": "webdebit-ps-snapshot", "every": "15 phút một lần", "late_after": 3600},
-    {"id": "watchdog", "name": "Máy canh", "does": "Báo email khi có lỗi", "unit": "v7-watchdog", "every": "15 phút một lần", "late_after": 3600},
-    {"id": "backup-hourly", "name": "Sao lưu giờ", "does": "Sao lưu DB", "unit": "v7-backup-hourly", "every": "Mỗi giờ, 6–22 giờ", "late_after": 12 * 3600},
-    {"id": "backup-daily", "name": "Sao lưu ngày", "does": "Sao lưu đêm", "unit": "v7-backup-daily", "every": "Mỗi đêm", "late_after": 26 * 3600},
-    {"id": "backup-config", "name": "Sao lưu cấu hình", "does": "Sao lưu đêm", "unit": "v7-backup-config", "every": "Mỗi đêm", "late_after": 26 * 3600},
-    {"id": "backup-offsite", "name": "Bản sao ngoài máy", "does": "Chuẩn bị bản kéo về", "unit": "v7-backup-offsite", "every": "Mỗi đêm", "late_after": 26 * 3600},
-    {"id": "backup-offsite-hourly", "name": "Bản giờ ra ngoài", "does": "Chuẩn bị bản giờ kéo về", "unit": "v7-backup-offsite-hourly", "every": "Mỗi giờ, 6–22 giờ", "late_after": 12 * 3600},
-)
+JOBS_FILE = Path(__file__).with_name("v7_jobs.json")   # danh sách job chung (JOB-01); tab chỉ lấy các mục `tab: true`
+
+
+def _load_tab_jobs(path: Path = JOBS_FILE) -> tuple[dict[str, Any], ...]:
+    """Mục cho tab, cùng khuôn cũ (`unit` là tên timer/service). File hỏng thì tab không có job, API vẫn chạy:
+    test_v7_jobs trong `npm run check` đã chặn file sai khuôn trước khi lên `hao`."""
+    data = _read_json(path)
+    rows = data.get("jobs") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return ()
+    return tuple({"id": job["id"], "name": job["name"], "does": job["does"], "unit": job["ref"], "every": job["every"], "late_after": job["late_after"]}
+                 for job in rows if isinstance(job, dict) and job.get("tab") is True)
+
+
 _jobs_cache: dict[str, Any] = {"at": 0.0, "rows": []}
 SHEET_OFF_JOBS = ("prices",)
 BOOKING_ONLY = {"name": "So sổ với booking", "does": "So chuyến booking với sổ web, không ghi"}
@@ -121,6 +123,9 @@ def _when(text: Any) -> datetime | None:
         return datetime.fromisoformat(str(text))
     except ValueError:
         return None
+
+
+JOBS = _load_tab_jobs()
 
 
 def runs(folder: Path | None = None) -> list[dict[str, Any]]:

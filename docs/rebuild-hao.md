@@ -16,6 +16,11 @@ khoảng 1 giờ 45 phút khi có PC bật; ngoài giờ là bản ngày 02:40. 
 tìm và nhập lại phần mất ở [mục 5 của trang ghi tạm](ghi-tam-khi-web-dung.md#5-khoảng-mất-khi-dựng-lại-từ-bản-sao). Ổ còn tốt
 thì cho chính ổ đó chạy lại thay vì dựng từ bản sao (mục 3 của trang đó).
 
+**Khi đã có kho R2 của lưu WAL** ([`WAL-PITR-01`](decisions/wal-pitr-01.md); 9/12/2026 mới có kho trên máy, mất máy hay ổ thì kho đó
+mất theo, nên vẫn đi bước 14–17): mất tối đa khoảng 5 phút
+thay vì 1 giờ 45 phút, và bước 14–17 thay bằng một lệnh phục hồi từ kho ngoài máy (nhánh PITR ở cuối mục D). Bản `pg_dump` vẫn là
+đường dự phòng: kho không đọc được (mất mật khẩu mã hóa, mất tài khoản R2) thì đi bước 14–17 như cũ.
+
 **Bao lâu (RTO):** lõi dữ liệu đo được 13 phút khi máy đã có OS. Ước cả máy thật, lần đầu theo trang này: cài OS 30–45 phút, lõi
 30 phút, Tailscale/DNS/GitHub/PC 30–60 phút có người dùng đăng nhập; khoảng 2–3 giờ.
 
@@ -97,15 +102,36 @@ Diễn tập: cài gói 81 giây (mạng PC), user 1 phút.
     v7_loader`. Chép bản dữ liệu sang thư mục `postgres` đọc được, `sudo -u postgres env PGHOST=/var/run/postgresql python3 -I
     <v7_backup.py> restore --from <thư mục> --target-db <db_v7>`. **Đạt khi** dòng 1 `MATCH`, số khách bằng bước 3.
     Diễn tập: 10 giây.
+    Bản dữ liệu và `globals.sql` không mang cài đặt role trong một DB (`pg_db_role_setting`), nên đặt lại tay:
+    `ALTER ROLE v7_app IN DATABASE <db_v7> SET jit = off` (từ 9/12/2026, [nhật ký](deploys/2026-12-09-tat-jit-v7-app.md)).
+    **Đạt khi** `select setconfig from pg_db_role_setting where setrole = 'v7_app'::regrole` ra `{jit=off}`.
 16. **Migration sau giờ của bản (D13b).** Bản là ảnh lúc `created_at_vn`; migration áp tay lên `hao` sau giờ đó không có trong
     bản, nên checker ở F21 sẽ báo `catalog differs from repo manifest`. Ở checkout `main`: `git log --since="<created_at_vn>"
     --format='%h %ad %s' -- cong-no-web-handoff/tools/migrations`, đối chiếu nhật ký `docs/deploys/` cùng ngày, rồi áp từng
     file theo thứ tự với `ON_ERROR_STOP=1` như nhật ký đó (lấy file bằng `git show <sha>:<đường dẫn>`, so SHA-256). Diễn tập
     25/11: bản 02:40, migration của #655 merge 03:13, áp lại 124 ms thì checker đạt. **Đạt khi** không còn migration nào sau
     giờ của bản.
+    Bẫy đã biết (diễn tập phục hồi 8/12/2026, [`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)): view
+    `sokhach.v_vat_row_legacy` (từ migration 30/11/2026) không giữ nguyên định nghĩa qua `pg_dump`/`pg_restore`, vì phép so hàng
+    `(a,b)=(c,d)` trong `AND` được in lại khác; checker ở bước 25 báo catalog lệch đúng view đó dù không thiếu migration nào.
+    Đã sửa 9/12/2026 (migration `2026-12-09-v7-view-so-sanh-hang.sql`, harness `PHUC-HOI.01`): từ commit đó bảng băm khớp bản
+    phục hồi, cả bản sao lưu cũ hơn (khôi phục cho ra đúng dạng mới). Chỉ khi phải so với bảng băm của commit trước đó mới cần chạy
+    lại câu `CREATE OR REPLACE VIEW sokhach.v_vat_row_legacy …` của commit ấy (lấy bằng `git show`), như một migration áp tay.
 17. Hai DB legacy (`webdebit_ledger`, `webdebit_pilot_system`): tạo DB như bước 15 với quyền theo `databases.txt`, `pg_restore
     --exit-on-error -d <db> < databases/<db>.dump`. **Đạt khi** số bảng trong DB bằng số dòng `TABLE` (không tính `TABLE
     DATA`) của `pg_restore -l`.
+
+**Nhánh PITR (thay bước 14–17 khi đã cài lưu WAL).** Cài `pgbackrest` cùng bản với `inventory/packages.txt`; chép
+`files/etc/pgbackrest.conf` (640 `root:postgres`; có khóa kho và mật khẩu mã hóa); tạo `/var/spool/pgbackrest`,
+`/var/log/pgbackrest` (postgres, 750). Dừng cụm, làm trống `/var/lib/postgresql/18/main`, rồi
+`sudo -u postgres pgbackrest --stanza=main --repo=1 restore` (tới cuối WAL đã đẩy; cần về một giờ cụ thể thì thêm
+`--type=time "--target=<giờ +07>" --target-action=promote`), khởi động cụm, theo
+[L5 của runbook](v7-deploy-runbook.md#l5-phục-hồi-về-một-thời-điểm). Cả cụm về nguyên: role, DB V7, hai DB legacy, catalog đúng
+từng byte (không vấp bẫy view ở bước 16). Migration sau giờ phục hồi thì không có, nên bước 16 vẫn đối chiếu. **Đạt khi**
+`SELECT pg_is_in_recovery()` là `f`, đủ role như bước 14 và checker ở bước 25 đạt. Diễn tập Docker 8/12/2026: cụm thử 17 giây
+về một thời điểm, 14 giây tới cuối (`tools/rehearse_wal_pitr.sh`). Ghi giờ của giao dịch cuối đã phục hồi
+(`SELECT pg_last_xact_replay_timestamp()` trước khi promote, hoặc dòng `recovery stopping`/`last completed transaction` trong log
+PostgreSQL) làm mốc tìm phần mất.
 
 ## E. Cấu hình app
 
@@ -150,7 +176,10 @@ Diễn tập: E (cả hai lần sửa) khoảng 2 phút.
 26. Bật runner chỉ đọc: `webdebit-sheet-sync`, `webdebit-ps-snapshot`, `webdebit-company-info`, `.path` làm mới, máy canh
     Sheet `webdebit-sheet-watch` (`CANH-SHEET-01`; `webdebit-sheet-prices` chỉ khi chưa tắt Sheet sổ nợ theo `WEB-CHINH-01`). **Đạt khi** bản chụp trong
     `/var/lib/webdebit-sheet-sync` mới dưới 15 phút.
-27. Bật sao lưu (`v7-backup-hourly`, `-daily`, `-config`, `-offsite`, `-offsite-hourly`), chạy tay mỗi cái một lượt.
+27. Bật sao lưu (`v7-backup-hourly`, `-daily`, `-config`, `-offsite`, `-offsite-hourly`), chạy tay mỗi cái một lượt. Đã cài
+    lưu WAL thì thêm `conf.d/wal-archive.conf` (đã về ở bước 13; chưa chạy stanza thì đẩy lỗi, bình thường), `pgbackrest
+    --stanza=main check`, bản full mới ở cả hai kho và ba timer `webdebit-pgbackrest-full`, `-diff`, `webdebit-wal-status`
+    theo L3–L4 của runbook.
     `-config` cần Tailscale (`tailscale serve status`), nên sau C. **Đạt khi** mọi `Result=success` và hộp chờ có
     `v7-<…>.tar.age`, `v7-hourly-<…>.tar.age`, `v7-config-<…>.tar.age`. Diễn tập: bốn unit đầu và bản giờ đạt trong 13 giây,
     bản giờ niêm trong máy diễn tập giải mã và `verify` được trên PC.
@@ -167,6 +196,10 @@ Diễn tập: E (cả hai lần sửa) khoảng 2 phút.
 31. Máy Zalo (`msi`): agent đẩy lên đúng tên `hao` (tên tailnet giữ nguyên thì không đổi gì). **Đạt khi** tab Máy chạy có nhịp
     tim mới.
 32. GitHub: lượt `Deploy hao` kế tiếp xanh với khóa và known_hosts mới.
+33. Diễn tập phục hồi ([`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)): lệnh nhận `/usr/local/sbin/webdebit-restore-report`
+    về cùng `/usr/local/sbin` của gói; tạo lại `/var/lib/webdebit-restore-drill` và dòng `authorized_keys` của khóa báo cáo theo
+    [runbook](v7-deploy-runbook.md#diễn-tập-phục-hồi-hằng-tuần-bổ-sung-8122026--task-webdebit-v7-restore-drill), rồi chạy task
+    `Webdebit V7 Restore Drill` trên PC bằng `--force`. **Đạt khi** `restore-drill.log` có `PASS … | reported`.
 
 ## H. App Docker cùng máy (không phải sổ nợ)
 

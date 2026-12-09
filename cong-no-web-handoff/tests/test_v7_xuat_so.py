@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_send  # noqa: E402
 import v7_book_export as export_module  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
@@ -346,14 +347,15 @@ class ExportRouteTest(unittest.TestCase):
 
     def test_route_sends_file_and_check_header(self):
         port = self.serve(FakeDb(world()))
-        with redirect_stderr(io.StringIO()) as log, patch.object(api, "with_display_names", side_effect=names):
+        with redirect_stderr(io.StringIO()) as log, patch.object(v7_api_send, "with_display_names", side_effect=names):
             response, body = self.get(port)
         self.assertEqual(response.status, 200)
-        self.assertEqual(response.getheader("Content-Type"), api.XLSX_TYPE)
+        self.assertEqual(response.getheader("Content-Type"), v7_api_send.XLSX_TYPE)
         self.assertRegex(response.getheader("Content-Disposition"), r'^attachment; filename="so-web-[0-9]{8}-[0-9]{4}\.xlsx"$')
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
         self.assertEqual(json.loads(response.getheader("X-Xuat-So")), {"ok": True, "books": 4, "problems": []})
         self.assertEqual(list(read_workbook(body)), TABS)
+        self.assertEqual(read_workbook(body)["TỔNG"][1][:3], [7, "Khách Ba Sao", "BA SAO (HN)"])   # tên hiển thị qua hàm đã vá
         self.assertIn("XUAT-SO-01: dev:xuat-so-test tải cả sổ: 4 sổ, kiểm khớp", log.getvalue())
 
     def test_mismatch_marks_filename(self):
@@ -369,11 +371,11 @@ class ExportRouteTest(unittest.TestCase):
 
     def test_second_export_while_busy_and_errors(self):
         port = self.serve(FakeDb(world()))
-        self.assertTrue(api.EXPORT_LOCK.acquire(blocking=False))
+        self.assertTrue(v7_api_send.EXPORT_LOCK.acquire(blocking=False))
         try:
             response, body = self.get(port)
         finally:
-            api.EXPORT_LOCK.release()
+            v7_api_send.EXPORT_LOCK.release()
         self.assertEqual((response.status, json.loads(body)["error"]), (429, "EXPORT_BUSY"))
         response, body = self.get(port, "/api/v7/xuat-so.xlsx?x=1")
         self.assertEqual(response.status, 422)
@@ -386,7 +388,7 @@ class ExportRouteTest(unittest.TestCase):
         with redirect_stderr(io.StringIO()):
             response, body = self.get(port)
         self.assertEqual((response.status, json.loads(body)["error"]), (503, "EXPORT_FAILED"))
-        self.assertFalse(api.EXPORT_LOCK.locked())
+        self.assertFalse(v7_api_send.EXPORT_LOCK.locked())
 
 
 if __name__ == "__main__":

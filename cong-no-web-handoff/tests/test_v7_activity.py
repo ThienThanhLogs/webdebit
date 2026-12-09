@@ -10,7 +10,9 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_state  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
+import v7_presence  # noqa: E402
 
 FUNCTIONS = ROOT / "tools/v7_backend_functions.sql"
 MIGRATION = ROOT / "tools/migrations/2026-11-09-v7-hoat-dong.sql"
@@ -59,7 +61,7 @@ class ActivityRouteTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             names = Path(folder) / "names.json"
             names.write_text(json.dumps({"version": 1, "names": {"thu.ke@example.test": "Thu"}}), encoding="utf-8")
-            with patch.object(api.PRESENCE, "names", api.v7_presence.NameTable(str(names))):
+            with patch.object(v7_api_state.PRESENCE, "names", v7_presence.NameTable(str(names))):
                 _, data, _ = self.get("/api/v7/activity?day=2026-11-08", FakePsql(body))
         self.assertEqual([event["actor_name"] for event in data["events"]], ["Thu", "Máy (theo Sheet)"])
         self.assertEqual(data["day"], "2026-11-08")

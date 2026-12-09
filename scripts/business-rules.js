@@ -348,12 +348,30 @@ const PSQL_ALLOWED = {
     "công cụ dựng demo dữ liệu giả trong container cô lập, chạy tay ngoài tiến trình web",
   "cong-no-web-handoff/tests/test_v7_ledger_api.py":
     "test của adapter V7, kiểm dựng lệnh và ánh xạ lỗi psql bằng runner giả",
+  // 9/12/2026 (DOC-POOL-01): kiểm hàm nào đi pool, hàm nào đi psql, nên phải vá subprocess của adapter và dựng argv psql giả.
+  "cong-no-web-handoff/tests/test_v7_db_pool.py":
+    "test chọn đường pool/psql của adapter V7, vá subprocess.run và argv psql bằng bản giả, không có DB",
   "cong-no-web-handoff/tests/test_v7_load_real_copy.py":
     "test của công cụ nạp V7, truyền lệnh psql giả vào hàm đã được patch",
+  // 9/12/2026 (bản thử trên hao): script shell làm mới DB bản thử gọi psql; test đặt một file `psql` giả trong thư mục tạm
+  // để ghi lại câu SQL script gửi, không chạy psql thật.
+  "cong-no-web-handoff/tests/test_deploy_staging.py":
+    "test script làm mới DB bản thử (shell, ngoài tiến trình web): tạo file psql giả ghi lại câu SQL, không gọi psql",
+  // 8/12/2026 (PHUC-HOI-THU-01): diễn tập phục hồi trên PC kéo bản sao, PostgreSQL dùng một lần trong Docker không mạng.
+  "cong-no-web-handoff/tools/v7_restore_drill.py":
+    "job diễn tập phục hồi chạy trên PC, ngoài tiến trình web: psql trong container dùng một lần (globals.sql, tạo DB, bảng băm catalog, checker sau triển khai) như v7_load_real_copy.py; nạp bản qua v7_backup.Pg",
   // 8/12/2026 (BAO-HIEM-ZALO-01 Q4): adapter chạy mỗi lệnh một tiến trình psql với ON_ERROR_STOP, không giữ được phiên.
   "cong-no-web-handoff/tools/insurance_post.py":
     "job cron ghi phí bảo hiểm trên hao, ngoài tiến trình web: cần một phiên psql dài (serializable, savepoint cho từng giấy, đọc ERROR/SQLSTATE sau mỗi câu); chữ SQL trích dẫn bằng sql_literal của adapter",
 };
+
+// 9/12/2026 (DOC-POOL-01): driver psycopg cũng là đường tới DB. Chỉ pool đọc của API được nạp nó; mọi file
+// khác đi qua `v7_psql.py` như với psql. Bắt câu import và `importlib.import_module`.
+const PSYCOPG_ALLOWED = {
+  "cong-no-web-handoff/web/v7_db_pool.py":
+    "pool đọc của API (DOC-POOL-01): nơi duy nhất mở kết nối psycopg, chỉ đọc, chỉ cho hàm trong POOL_READS",
+};
+const PSYCOPG_IMPORT = [/^\s*(?:from|import)\s+psycopg\b/, /import_module\s*\(\s*["']psycopg\b/];
 
 // `scripts/` là mã của chính bộ kiểm: luật và fixture ở đây buộc phải chứa
 // chuỗi mẫu `psql` để chứng minh luật bắt được. Ngoại lệ duy nhất, và nó nằm
@@ -364,6 +382,16 @@ function ruleDbLayerOnlyPsql(files) {
   const found = [];
   for (const f of files) {
     if (![".py", ".js"].includes(f.ext)) continue;
+    if (f.ext === ".py" && !isCheckHarness(f) && !PSYCOPG_ALLOWED[f.rel]) {
+      lines(f.text).forEach((line, i) => {
+        const code = stripComment(line, f.ext);
+        if (!PSYCOPG_IMPORT.some((re) => re.test(code))) return;
+        found.push({
+          file: f.rel, line: i + 1,
+          detail: "nạp driver psycopg ngoài tầng DB — đây là ranh giới kiến trúc: kết nối psycopg chỉ mở ở `cong-no-web-handoff/web/v7_db_pool.py` (pool đọc của API), mọi truy vấn khác đi qua adapter `cong-no-web-handoff/web/v7_psql.py`",
+        });
+      });
+    }
     if (isCheckHarness(f) || PSQL_ALLOWED[f.rel]) continue;
     lines(f.text).forEach((line, i) => {
       const code = stripComment(line, f.ext);

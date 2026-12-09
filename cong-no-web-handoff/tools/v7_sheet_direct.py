@@ -14,7 +14,7 @@ import v7_load_real_copy as loader
 REPO = Path(__file__).resolve().parents[2]
 
 
-def inspect(xlsx: Path) -> dict:
+def inspect(xlsx: Path) -> tuple[dict, list[dict]]:
     tabs = loader.scan_workbook(xlsx)
     issues = Counter()
     trips = receipts = months = 0

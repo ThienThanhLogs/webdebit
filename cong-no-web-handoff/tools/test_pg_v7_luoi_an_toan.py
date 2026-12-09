@@ -44,6 +44,8 @@ from pg_v7_harness import (
 from v7_psql import Psql
 
 MIGRATION = Path(__file__).resolve().parent / "migrations" / "2026-11-18-v7-luoi-an-toan.sql"
+# Bản sau cùng của v_vat_row_legacy (PHUC-HOI-THU-01): VAT_SO_GOC_MIGRATION chạy lại bên dưới dựng lại bản cũ.
+VIEW_SO_SANH_HANG_MIGRATION = Path(__file__).resolve().parent / "migrations" / "2026-12-09-v7-view-so-sanh-hang.sql"
 # Dòng Lịch sử trong harness vừa ghi xong: không chờ 10 phút "lắng" như trên hao (không có giao dịch nào chạy song song ở đây).
 net.SETTLE_SECONDS = 0
 
@@ -207,6 +209,7 @@ def scenario(pg: Pg, folder: Path, cases: list[str]) -> None:
     pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     pg.sql(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
     pg.sql(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
+    pg.sql(VIEW_SO_SANH_HANG_MIGRATION.read_text(encoding="utf-8"))  # v_vat_row_legacy hiện hành
     probe.quiet("sau migration")
     require(pg.value("SELECT has_function_privilege('v7_app','sokhach.get_safety_net(jsonb)','EXECUTE') AND NOT "
                      "has_function_privilege('v7_app','sokhach._safety_events(bigint,interval)','EXECUTE')") == "t",

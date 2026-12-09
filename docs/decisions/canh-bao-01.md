@@ -112,3 +112,84 @@ quyền hay tiền.
 Chi tiết ở [spec](../../specs/v7-canh-bao.md), cách cài ở
 [runbook](../v7-deploy-runbook.md#ổ-cứng-bổ-sung-3122026--timer-webdebit-smart). ĐÃ TRIỂN KHAI trên `hao` 3/12/2026:
 [nhật ký](../deploys/2026-12-03-canh-bao-o-cung.md).
+
+## Bổ sung 8/12/2026: diễn tập phục hồi
+
+Nhóm **sao lưu** thêm mục "diễn tập phục hồi": PC kéo bản sao mỗi tuần tự phục hồi thử bản mới nhất và gửi kết quả lên `hao`
+([`PHUC-HOI-THU-01`](phuc-hoi-thu-01.md), ĐỀ XUẤT). Máy canh báo khi lượt gần nhất hỏng (nêu bước, giờ, PC) hoặc 8 ngày không
+có lượt đạt (`WEBDEBIT_ALERT_RESTORE_DAYS`); thư mục kết quả chưa có thì im. Không thêm check, không đổi kênh, DB, quyền hay
+tiền; nội dung báo chỉ có giờ, tên bước, nhãn PC.
+
+## Bổ sung 8/12/2026: lưu WAL
+
+Nhóm **sao lưu** thêm mục "lưu WAL" cho lưu WAL liên tục bằng pgBackRest ([`WAL-PITR-01`](wal-pitr-01.md), ĐỀ XUẤT; kho trên máy cài trên `hao` 9/12/2026).
+Máy canh đọc hai file trạng thái do timer `webdebit-wal-status` (dưới `postgres`) ghi ở `/var/lib/webdebit-wal`, không đọc khóa
+kho. Báo khi lưu WAL tắt, đẩy lỗi quá 30 phút, chậm từ 8 đoạn, kho lỗi hay chưa có bản nền, bản nền mới nhất của một kho quá
+26 giờ hay lỗi checksum, file trạng thái cũ quá 1 giờ; thư mục chưa có thì im. Nội dung báo chỉ có giờ, tên đoạn WAL, số kho,
+dòng đầu thông báo của pgBackRest (cắt 120 ký tự). Không thêm check, không đổi kênh.
+
+## Bổ sung 9/12/2026: job giấy bảo hiểm Zalo
+
+Phiên rà việc tắt task Windows giao ngày 9/12/2026: F3 của [`BAO-HIEM-ZALO-01`](bao-hiem-zalo-01.md), vì ngày 8/12/2026 bộ tải
+trên `hao` đứng 36 phút mà không gì báo. Claude đặt chi tiết. Không thêm check, không đổi kênh, DB hay tiền.
+
+- Nhóm **Zalo** thêm mục "giấy bảo hiểm Zalo": bộ tải và bộ đọc booking (extension trong container `webdebit-zalo-web`), bước
+  nhập (cron 5 phút), bước ghi phí (cron 15 phút). Canh cả ngày đêm vì job chạy trên `hao`; máy Zalo ở PC vẫn chỉ 7–20 giờ.
+- File của job nằm trong nhà `aohanh`, còn máy canh chạy dưới `v7app` với `ProtectHome=true`. Không nới quyền nhà `aohanh` hay
+  sandbox của unit: script `insurance_watch_copy.sh` trong crontab của `aohanh` chép ba file trạng thái sang
+  `/srv/v7/insurance/watch/` (nhóm `v7app`), máy canh chỉ đọc bản chép. Bước chép dừng thì chỉ báo câu đó.
+- Nội dung báo chỉ có giờ, số đếm và trạng thái; chữ lỗi của trình duyệt không vào câu báo (có thể mang tên nhóm).
+- Giới hạn: chung check với máy Zalo và bot, nên khi nhóm Zalo đang đỏ vì máy Zalo thì lỗi mới của job không có email mới.
+  Gỡ cùng ngày bằng check riêng (mục dưới).
+
+Chi tiết ở [spec F3](../../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026), cách cài ở
+[runbook](../v7-deploy-runbook.md#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh). ĐÃ TRIỂN KHAI trên
+`hao` 9/12/2026: [nhật ký](../deploys/2026-12-09-canh-bao-bao-hiem-zalo-f3.md).
+
+## Bổ sung 9/12/2026: check riêng cho giấy bảo hiểm
+
+Người dùng chọn "Tách check riêng" ngày 9/12/2026 (chat, qua phiên rà việc tắt task Windows) sau khi Claude báo nhóm Zalo đỏ
+suốt 7–20 giờ (máy Zalo ở PC im từ 4/12/2026, kênh bot không nối với bộ não), nên ban ngày lỗi mới của job giấy bảo hiểm không có
+email. Claude đặt chi tiết. Không đổi kênh, câu báo, DB hay tiền.
+
+- Nhóm thứ năm **bảo hiểm** (`baohiem`) nhận mục "giấy bảo hiểm Zalo" từ nhóm Zalo. Link riêng `WEBDEBIT_ALERT_PING_URL_BAOHIEM`
+  (check `webdebit giấy bảo hiểm`, chu kỳ 15 phút, chờ 45 phút); chưa có thì đi chung check Zalo như trước, không có cả hai thì
+  về check chính.
+- `--test-fail <nhóm>` chỉ gửi thử tới check nhóm đó đang báo về, để thêm một check không làm các check khác đỏ giả;
+  `--test-fail` không kèm nhóm vẫn gửi mọi check.
+
+Chi tiết ở [spec F3](../../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026), cách cài ở
+[runbook](../v7-deploy-runbook.md#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2).
+
+## Bổ sung 9/12/2026: làm mới bản thử
+
+Phiên điều phối giao ngày 9/12/2026, người dùng đồng ý ("Làm luôn") sau khi Claude báo lượt làm mới bản thử
+(`v7-staging-refresh`, [`MIGRATION-BAN-THU-01`](migration-ban-thu-01.md)) lỗi thì chỉ `systemctl --failed` thấy. Claude đặt
+chi tiết. Không đổi kênh, DB, quyền hay tiền.
+
+- Mục "làm mới bản thử" chỉ hỏi systemd, không đọc DB. Báo khi timer không `active`, lượt gần nhất không `success` (nêu bước
+  theo mã thoát: mã 6 là bản thử có migration máy thật chưa có, mã 7 là không đọc được quyền DB thật), hay lượt thành công gần
+  nhất quá 26 giờ. Unit chưa cài thì im.
+- Nhóm mới **bản thử** (`banthu`), không vào nhóm tiền vì bản thử không phải máy thật, không làm dừng sổ. Chưa có link riêng
+  `WEBDEBIT_ALERT_PING_URL_BANTHU` thì đi chung check sao lưu (lượt làm mới là một lần phục hồi bản sao lưu), không có cả hai
+  thì về check chính. Có chỗ cho check riêng vì mã 6 kéo dài tới khi migration lên máy thật, chung check thì che lỗi sao lưu
+  mới; tạo check riêng là việc của chủ sổ.
+- Giới hạn: systemd không giữ kết quả qua khởi động lại, nên lượt lỗi ngay trước khi `hao` khởi động lại chỉ được báo ở lượt
+  đêm sau.
+
+Chi tiết ở [spec](../../specs/v7-canh-bao.md), cách cài ở
+[runbook](../v7-deploy-runbook.md#máy-canh-báo-email-canh-bao-01--timer-v7-watchdog).
+
+## Bổ sung 9/12/2026: kênh bot Zalo chưa cài
+
+Người dùng nói "ok sửa" ngày 9/12/2026 khi Claude báo mục "Bot Zalo: tiến trình kênh không nối với bộ não". Đọc trên `hao` thấy
+không có lỗi mới: kênh `v7-zalo-kenh` chưa từng cài (chờ nick phụ, runbook ZALO-BOT-01). Cờ trả lời `WEBDEBIT_ZALO_BOT=1` bật
+cho ô chat web từ 4/12/2026, nên kênh luôn "offline", và mục này đỏ suốt 7–20 giờ mỗi ngày. Mỗi lần bộ não khởi động lại, số
+phút đếm lại từ đầu. Claude đặt chi tiết. Không đổi kênh, nhóm, câu báo, DB hay tiền.
+
+- Máy canh hỏi systemd `LoadState` của `v7-zalo-kenh.service`. `not-found` thì bỏ dòng kênh. Bộ não im, bộ não báo lỗi, hạn
+  mức và lượt tự kiểm công cụ vẫn báo như cũ.
+- Hỏi systemd lỗi thì coi như kênh đã cài và vẫn báo, để kênh hỏng thật không bị giấu.
+- Cài kênh theo runbook thì unit có mặt và mục kênh tự canh lại, không cần sửa máy canh.
+
+Chi tiết ở [spec bot Zalo](../../specs/zalo-bot.md), test ở `tests/test_zalo_bot.py`.

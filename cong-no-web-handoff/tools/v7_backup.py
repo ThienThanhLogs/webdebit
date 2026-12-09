@@ -51,6 +51,8 @@ CONFIG_TOP = re.compile(r"v7-config-[0-9]{8}-[0-9]{6}\Z")
 CONFIG_SEALED = re.compile(r"v7-config-[0-9]{8}-[0-9]{6}\.tar\.age\Z")
 DB_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}\Z")
 AGE = ["age"]  # on PATH (/usr/bin/age on hao); tests swap in a fake
+# PHUC-HOI-THU-01: PC chạy `v7_restore_drill.py` dưới pythonw (Task Scheduler); lệnh con không được bật cửa sổ console. 0 ngoài Windows.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # What a rebuild of hao needs besides the dump. Globs only: the values (env files,
 # service-account keys) exist only inside the age archive. No match is reported.
 CONFIG_PATHS = (
@@ -73,6 +75,9 @@ CONFIG_PATHS = (
     "/etc/letsencrypt", "/var/lib/v7-watchdog", "/usr/local/sbin",
     "/etc/systemd/system/vaultwarden-*", "/etc/systemd/system/ha-tang-*",
     "/opt/vaultwarden/compose.yaml", "/srv/services/compose.yaml",
+    # WAL-PITR-01 (ĐỀ XUẤT 8/12/2026): cấu hình pgBackRest có khóa kho ngoài máy và mật khẩu mã hóa kho; mất nó thì bản nền và
+    # WAL trên kho không đọc được. Chưa cài thì nằm ở `missing`. Unit timer `webdebit-pgbackrest-*` đã vào theo mẫu webdebit-*.
+    "/etc/pgbackrest.conf",
 )
 # (member, argv, OS user): stdout kept in memory. Root drops to postgres for peer auth.
 CONFIG_COMMANDS = (
@@ -133,7 +138,7 @@ class Pg:
                 self.args(program, *args), env=self.env,
                 input=text.encode("utf-8") if text is not None else None,
                 stdin=stdin, stdout=stdout or subprocess.PIPE, stderr=subprocess.PIPE,
-                timeout=300, check=False)
+                timeout=300, check=False, creationflags=NO_WINDOW)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise BackupError(f"{program} unavailable/timed out") from exc
         if result.returncode:
@@ -158,7 +163,7 @@ class Snapshot:
             self.process = subprocess.Popen(
                 self.pg.args("psql", "-X", "-qAt", "-w", "-v", "ON_ERROR_STOP=1"),
                 env=self.pg.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=self.errors, text=True, encoding="utf-8", bufsize=1)
+                stderr=self.errors, text=True, encoding="utf-8", bufsize=1, creationflags=NO_WINDOW)
         except OSError as exc:
             self.errors.close()
             raise BackupError("psql unavailable") from exc
@@ -410,6 +415,11 @@ def restore(folder, target_db, pg=None):
     # CREATE SCHEMA also detects a concurrent restore; failure rolls back everything.
     with (folder / DUMP).open("rb") as stream:
         target.run("pg_restore", "-w", "--exit-on-error", "--single-transaction", stdin=stream)
+    # pg_restore không mang thống kê: chưa ANALYZE thì planner quét tuần tự, tổng nợ mọi sổ trên bản vừa phục hồi mất 55–60
+    # giây so với 17 giây trên DB thật (9/12/2026), sát hạn 60 giây của Snapshot.query. Chỉ phân tích các schema vừa nạp.
+    target.sql("DO $$DECLARE t regclass; BEGIN FOR t IN SELECT c.oid FROM pg_class c "
+               f"JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ({names}) AND c.relkind IN ('r','p','m') "
+               "LOOP EXECUTE format('ANALYZE %s', t); END LOOP; END $$;")
     with Snapshot(target) as snapshot:
         actual = database_state(snapshot)
     return report(expected, actual)

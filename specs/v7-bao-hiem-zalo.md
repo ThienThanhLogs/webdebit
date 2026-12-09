@@ -119,7 +119,7 @@ Sổ khách và Việc cần làm cho biết chuyến nào có giấy bảo hi�
 - Không gắn giấy vào chuyến chỉ theo container, ngày hay tên. Thiếu booking là việc của người.
 - `amount_vnd` NULL không phải 0; giấy nhiều container không chia đều.
 - VND `bigint`; không làm tròn.
-- `hao` không nhận tên, mã số thuế hay tin nhắn Zalo trong phạm vi spec này.
+- `hao` không lưu tên, mã số thuế hay chữ tin Zalo trong phạm vi spec này. Từ [F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026), `hao` chỉ lưu cặp container–booking tách từ tin; trình duyệt Zalo Web trên `hao` vẫn giữ tin như mọi Zalo Web.
 - Không ghi Sheet, không ghi vào kho `zalo-audit-viewer`.
 
 ## Tiêu chí nghiệm thu
@@ -186,6 +186,9 @@ Người dùng chọn cả ba đề xuất của Claude sau khi xem P0 (chat 19/
 | Cài đường đẩy trên `hao` (cổng B) | [nhật ký](../docs/deploys/2026-11-19-bao-hiem-zalo.md) | 19/11/2026 | ĐÃ TRIỂN KHAI, đã kiểm (hash, không tên/MST, PDF mở được, 16 giấy chia đủ) |
 | Người dùng đi hết luồng (cổng D) | — | — | Chờ PR-2 |
 | Q4: `hao` tự ghi phí, sửa sau review | ThienThanhLogs/webdebit#900 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-hao.md)); chưa tắt task Windows |
+| F2: `hao` đọc nhóm booking | ThienThanhLogs/webdebit#914 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-f2.md)), lần ghé đầu khớp bản Windows; chưa tắt task Windows (chờ (a) (b) (c) ở mục F2) |
+| Container đọc extension, native host từ thư mục gắn | ThienThanhLogs/webdebit#924 | 9/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-09-bao-hiem-zalo-gan-thu-muc.md)); dựng lại container không mất extension, native host và cấu hình |
+| F3: cảnh báo khi job đứng | ThienThanhLogs/webdebit#921 | 9/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-09-canh-bao-bao-hiem-zalo-f3.md)); lượt máy canh thật đầu tiên không báo gì, nhóm Zalo ổn |
 
 ## Q4: hao tự ghi phí Bảo hiểm (chốt 8/12/2026)
 
@@ -194,7 +197,7 @@ Người dùng chốt ngày 8/12/2026 ([quyết định](../docs/decisions/bao-h
 **Đường chạy trên `hao`.** Code ở `cong-no-web-handoff/tools/`, chép tay vào `~/webdebit-insurance/`, không vào gói release.
 
 1. Container Chromium `webdebit-zalo-web` mở Zalo Web; extension `insurance-browser/` bấm tải từng PDF trong group đã gán (id phần tử và tên group chỉ có trong `group-config.js` trên `hao`). Extension cho Zalo Web tự tải nhiều file (`contentSettings.automaticDownloads`): thiếu bước này Chromium chỉ cho tải một file mỗi lần nạp trang. `status.json` ghi giá trị đang hiệu lực ở khóa `autoDownloads`.
-2. Native host `insurance_native.py` kiểm file vừa tải và đặt một liên kết cứng vào hộp `Downloads/webdebit-insurance/pdf/`.
+2. Native host `insurance_native.py` (Chromium gọi qua launcher, xem đoạn Container dưới đây) kiểm file vừa tải và đặt một liên kết cứng vào hộp `Downloads/webdebit-insurance/pdf/`.
 3. Cron 5 phút `insurance_import_downloads.py` (giữ `job.lock`): đọc lớp chữ hoặc OCR, ghép bản gọn vào snapshot bằng bộ nhận chung với task Windows (`insurance_receive.py`). Mỗi PDF đọc riêng: PDF đọc lỗi chờ 1, 2, 4… giờ (tối đa một ngày) rồi đọc lại và không chặn PDF khác; PDF không phải giấy được nhớ trong `import-state.json`, chỉ đọc lại khi code đọc đổi. Còn PDF lỗi hoặc đang chờ thì lệnh trả mã 1.
 4. Cron 15 phút `insurance_post.py --apply` (giữ `job.lock`): trong một phiên psql serializable, đọc mọi sổ đang hoạt động, chọn giấy đủ điều kiện (kết quả `SHEET_MISSING`, khớp booking, chưa có khoản cùng số, số giấy và PDF không trùng, một container, tổng có VAT bằng phí cộng VAT, chuyến không khóa, không chờ kiểm, không có khoản chưa phân loại), ghi bằng `add_trip_fees` (người làm `zalo-insurance`, khóa `insurance-<sha256 số giấy>`) rồi đọc lại sổ để chắc khoản Bảo hiểm bằng đúng số giấy. SQLite `certificates.sqlite3` giữ chỗ giấy → chuyến trước khi ghi và đánh dấu `posted` sau COMMIT.
 5. Task Windows `WebDebitInsuranceSync` (`insurance_sync_job.py`) vẫn đẩy giấy kèm booking đọc từ tin nhắn rồi gọi bước 4, cho tới khi tắt.
@@ -203,9 +206,103 @@ Người dùng chốt ngày 8/12/2026 ([quyết định](../docs/decisions/bao-h
 
 **Đổi code extension.** Chromium giữ bản worker đã lưu trong hồ sơ trình duyệt: chép file mới vào rồi khởi động lại container thì manifest mới đã nạp nhưng worker cũ vẫn chạy; đổi tên file mà giữ version thì không worker nào chạy. Worker chỉ được nạp lại khi cả tên file lẫn version đều đổi (thử trên Chromium 156, cùng bản với `hao`, ngày 8/12/2026; trên `hao` worker 1.1.0 vẫn chạy sau khi đã chép bản 1.2.0). Vì vậy worker tên `download-worker-<version>.js`, còn `tests/test_zalo_insurance_browser.py` khóa nội dung của nó: sửa worker thì phải tăng version và đổi tên theo. Kiểm sau triển khai: `status.json` có `autoDownloads` bằng `allow` thì worker mới đang chạy (worker cũ không có khóa này). Content script (`group.js`, `group-config.js`) thì khác: khởi động lại là chạy bản mới trên đĩa, không cần đổi version (cùng lần thử).
 
+**Container `webdebit-zalo-web` (9/12/2026).** Ảnh `lscr.io/linuxserver/chromium`. Hồ sơ Chromium nằm ở `~/webdebit-zalo-browser`, gắn vào `/config`: phiên đăng nhập Zalo, storage của extension (giấy đã tải, lần ghé nhóm booking) và hộp `Downloads/webdebit-insurance/` đều ở đó, nên dựng lại container không phải đăng nhập lại. Extension, native host và file khai native host không nằm trong lớp ghi của container mà gắn chỉ đọc từ `~/webdebit-insurance/` ([nhật ký](../docs/deploys/2026-12-09-bao-hiem-zalo-gan-thu-muc.md)):
+
+```sh
+docker run -d --name webdebit-zalo-web --restart unless-stopped --shm-size 1g -p 127.0.0.1:<cổng>:3000 \
+  -e PUID=1000 -e PGID=1000 -e TZ=Asia/Ho_Chi_Minh -e CHROME_CLI=https://chat.zalo.me \
+  -v ~/webdebit-zalo-browser:/config \
+  -v ~/webdebit-insurance/insurance-browser:/usr/share/chromium/extensions/insurance-browser:ro \
+  -v ~/webdebit-insurance/tools:/opt/webdebit-insurance/tools:ro \
+  -v ~/webdebit-insurance/native-messaging-hosts:/etc/chromium/native-messaging-hosts:ro \
+  lscr.io/linuxserver/chromium:latest
+```
+
+- Ảnh nạp mọi thư mục trong `/usr/share/chromium/extensions/` bằng cờ `--load-extension` (`/etc/chromium.d/extensions` của ảnh). Id của extension nạp kiểu này tính từ đường dẫn (32 ký tự đầu SHA-256 của đường tuyệt đối, đổi 0–f thành a–p), nên phải giữ đúng đường trên: đổi đường là đổi id, mất storage của extension và native host từ chối.
+- `native-messaging-hosts/` có file khai `vn.webdebit.insurance.json` (`type` `stdio`, `path` `/etc/chromium/native-messaging-hosts/webdebit-insurance-native`, `allowed_origins` là id trên) và launcher `webdebit-insurance-native` (quyền 755) chạy `exec python3 /opt/webdebit-insurance/tools/insurance_native.py "$@"`, nên `insurance_native.py` không cần quyền chạy.
+- Hồ sơ không được có file khai cấp người dùng `/config/.config/chromium/NativeMessagingHosts/vn.webdebit.insurance.json`: Chromium đọc file này trước file khai hệ thống. Ngày 9/12/2026 một file như vậy, còn từ lần thử 8/12 và trỏ tới đường cũ trong container, làm mọi lần gọi native host trả `Specified native messaging host not found`.
+- Cập nhật: chép file vào `~/webdebit-insurance/insurance-browser/` hay `~/webdebit-insurance/tools/` là đủ, không chép vào container. Đổi extension thì khởi động lại container (luật tên và version worker ở trên vẫn giữ). Native host được chạy lại ở mỗi lần gọi nên không cần khởi động lại.
+- Đổi ảnh hay dựng lại container: dừng container cũ, đổi tên và đặt `--restart=no` để giữ làm bản quay lại, rồi chạy lệnh trên với cổng cũ (`docker port webdebit-zalo-web`). Không chạy hai container cùng `/config`.
+
 **Phép thử:** `tests/test_zalo_insurance_post.py`, `tests/test_zalo_insurance_import.py`, `tests/test_zalo_insurance_receive.py`, `tests/test_zalo_insurance_browser.py`, dữ liệu giả.
 
-**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi; chưa có cảnh báo khi bộ tải, bước nhập hay bước ghi đứng; extension, native host và cấu hình nằm trong lớp ghi của container, dựng lại container là mất.
+**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi ([F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026) đã triển khai 8/12/2026, đang chạy song song với Windows tới khi đủ (a) (b) (c)); cảnh báo khi bộ tải, bộ đọc booking, bước nhập hay bước ghi đứng đã có từ 9/12/2026 ([F3](#f3-cảnh-báo-khi-job-đứng-giao-9122026)).
+
+## F2: hao đọc booking từ nhóm Zalo (giao 8/12/2026)
+
+Người dùng giao ngày 8/12/2026 (chat, "Đọc thêm nhóm booking", chọn cách đầu trong ba cách Claude nêu): extension trên `hao` đọc thêm nhóm Zalo có tin "Booking:", để `hao` tự có booking như task Windows và sau đó tắt được task này. Luật ghi phí giữ nguyên như [Q4](#q4-hao-tự-ghi-phí-bảo-hiểm-chốt-8122026): booking và container phải khớp đúng một chuyến.
+
+**Số đo (8/12/2026, chỉ đếm, trên `messages.jsonl` của máy có Zalo).**
+
+- Task Windows lấy booking từ tin có đúng một container và dòng `Booking:` (hoặc `Book:`), ở mọi hội thoại. 26/26 container có booking trong snapshot trên `hao` lấy từ cùng một nhóm, gọi là nhóm booking; tin nhóm bảo hiểm không nhắc container nào trong số đó.
+- Trong 70 ngày, nhóm booking có 421 tin booking một container (khoảng 6 tin/ngày) giữa khoảng 95 tin/ngày, phần lớn là ảnh; bảy hội thoại khác cộng lại có 59 tin booking. Tin dồn nhiều nhất là 98 tin trong 10 phút và 244 tin trong 30 phút.
+- Tin booking luôn đến trước giấy (25/25 container ghép được): sớm nhất 47 giờ, trung vị 127 giờ, muộn nhất 541 giờ.
+- Kho IndexedDB của Zalo Web trên `hao` (65 MB) không có chữ tin dạng thô: 0 lần chữ "Booking", 0 lần các chữ tiếng Việt thường gặp. Vì vậy phải đọc trên giao diện.
+- Zalo Web trên `hao` đăng nhập cùng tài khoản Zalo với máy có Zalo.
+
+**Người dùng thấy gì khác.** Mỗi lần extension mở nhóm booking, Zalo tính là tài khoản này đã xem các tin mới của nhóm, trên mọi thiết bị, như nhóm bảo hiểm vẫn mở sẵn trên `hao` hiện nay. Muốn tránh thì `hao` cần một tài khoản Zalo riêng có trong cả hai nhóm; chưa làm.
+
+**Đường chạy.**
+
+1. `group.js` vẫn tải PDF ở nhóm bảo hiểm. Khi nhóm bảo hiểm đã mở ổn định 60 giây và lần ghé nhóm booking trước đã quá 15 phút, `booking-reader.js` mở nhóm booking: bấm dòng có id `bookingGroupElement` hoặc có tên `bookingGroupName` (cả hai chỉ có trong `group-config.js` trên `hao`); không thấy dòng thì gõ tên vào ô tìm kiếm; ô đã giữ đúng tên đó quá 10 giây mà vẫn không ra dòng thì xóa ô rồi gõ lại (cùng cách với nhóm bảo hiểm, xem mục dưới). Nó chờ tin hiện xong, đọc mọi tin `.chat-message` chưa đọc, rồi cuộn lên (mỗi lần khoảng 8 tin, cách 2 giây) tới khi gặp một tin đã đọc ở lần trước, tối đa 60 lần; lần đầu chưa có tin nào đã đọc thì cuộn 30 lần. Xong thì cuộn về cuối và mở lại nhóm bảo hiểm. Id của 5.000 tin đọc gần nhất nằm trong `chrome.storage.local`.
+2. Chữ của tin lấy từ `.text-message__container`, bỏ phần trích dẫn tin khác. Chỉ tin có chữ "book" và một cụm 4 chữ hoa + 7 chữ số mới được gửi đi, theo lô dưới 12 KB, qua worker 1.3.1 tới native host. Tin chỉ được tính là đã đọc khi native host báo đã lưu.
+3. `insurance_native.py` tách cặp bằng đúng luật của task Windows (`insurance_link.build_chat_index`): tin có đúng một container `(?<![A-Z0-9])[A-Z]{4}\d{7}(?![A-Z0-9])`; lấy dòng `Booking:` đầu tiên, không có thì dòng `Book:` (không phân biệt hoa thường, đầu dòng được có ký tự không phải chữ hay số); booking là cụm `[A-Z0-9]{6,}` đầu tiên của phần sau dấu hai chấm, đã viết hoa. Cặp được hợp vào `Downloads/webdebit-insurance/bookings.json` (`{pairs: {container: [booking…]}, texts, updated}`, quyền 600, ghi qua file tạm rồi đổi tên; bộ đọc chờ native host trả lời từng lô rồi mới gửi lô sau, nên không có hai lượt ghi cùng lúc). Chữ tin không được ghi ra đĩa.
+4. Bước nhập dựng chỉ mục chat từ `bookings.json` và `~/webdebit-insurance/bookings-seed.json` (nếu có), hợp mọi booking của một container như Windows, rồi gọi `link([giấy], chỉ mục)`; booking in trên giấy vẫn được cộng thêm. Với giấy đã có trong snapshot mà PDF nằm trong hộp của `hao`: chỉ mục có booking mà dòng giấy chưa có thì đọc lại giấy một lần để gắn. Tập booking đã thử được nhớ trong `import-state.json`, nên không đọc lại hai lần cho cùng một tập và không giành qua lại với task Windows.
+5. `status.json` thêm khóa `booking`: giờ lần ghé cuối, mở được nhóm hay không, số lần cuộn, số tin mới, số tin gửi, `gap` (đã cuộn hết mức mà chưa gặp tin đọc lần trước) và lỗi ngắn. Khóa `open` cho biết trang đang ở đâu so với nhóm bảo hiểm, chỉ số đếm: số dòng hội thoại, số dòng đang chọn, số dòng đang chọn là của nhóm, số dòng mang tên nhóm, có dòng của nhóm (đúng id) không, có ô tìm không, ô tìm có đang giữ tên nhóm không.
+
+**Mở lại sau khi khởi động lại (8/12/2026).** Lần khởi động lại container lúc 15:36 UTC, nhóm bảo hiểm không có sẵn trong danh sách nên extension gõ tên vào ô tìm kiếm, nhưng Zalo Web chưa tải xong nên không ra dòng nào. Tên còn nằm trong ô, và ô không tìm lại khi chữ không đổi, nên bản 1.3.0 chờ mãi (bản 1.2.1 cũng chỉ gõ khi ô trống). `conversation.js` từ bản 1.3.1: ô đã giữ đúng tên quá 10 giây mà chưa ra dòng thì xóa ô rồi gõ lại. Lần khởi động lại sau đó (16:06 UTC) cho thấy thêm: trang mở sẵn một hội thoại khác, không có dòng mang id nhóm bảo hiểm, mà ô tìm vẫn trống. Bước tìm dòng của bản 1.3.0 nhận cả dòng trùng tên hay một chữ trùng tên ở chỗ khác, còn bước kiểm đã mở chỉ nhận đúng id, nên có thể bấm mãi một dòng không bao giờ được tính là đã mở và không gõ tên. Từ đó, khi đã gắn id thì bước tìm dòng chỉ nhận đúng id (kết quả tìm kiếm mang cùng id), không thấy thì gõ tên tìm; chỉ khi không gắn id mới nhận dòng theo tên.
+
+**Khác task Windows.** `hao` chỉ đọc nhóm booking, còn Windows đọc mọi hội thoại (59 tin booking ở bảy hội thoại khác trong 70 ngày). Tin bị thu hồi sau khi đã đọc thì cặp vẫn giữ. Lịch sử trước khi bộ đọc chạy được lấy một lần từ máy có Zalo: `bookings-seed.json` gồm các cặp container–booking tách bằng chính `insurance_link`, cách làm ghi trong nhật ký triển khai.
+
+**Phép thử.** `tests/test_zalo_insurance_native.py` (luật tách, gộp cặp, khóa `booking` của status), `tests/test_zalo_insurance_import.py` (chỉ mục, gắn booking, đọc lại một lần), `preview/test-zalo-insurance-booking-browser.js` (trang Zalo giả: ghé đúng lúc, cuộn tới tin đã đọc, `gap`, gửi đúng chữ, quay về nhóm bảo hiểm, vẫn tải PDF), `tests/test_zalo_insurance_browser.py` (worker 1.3.1). Trang giả cũng thử ca khởi động lại: lần tìm đầu không ra dòng, ô không tìm lại chữ không đổi.
+
+**Trước khi tắt task Windows**, hai bên chạy song song cho tới khi: (a) mọi tin booking một container của nhóm booking từ lúc bộ đọc chạy đều có cặp trong `bookings.json` (so với kết quả tách trên `messages.jsonl`, chỉ đếm); (b) mọi giấy mới trong thời gian đó có cùng tập booking ở bản `hao` và bản Windows; (c) `status.json` cho thấy các lần ghé đều đặn và không có `gap`. Cảnh báo khi bộ đọc đứng: [F3](#f3-cảnh-báo-khi-job-đứng-giao-9122026).
+
+## F3: cảnh báo khi job đứng (giao 9/12/2026)
+
+Phiên rà việc tắt task Windows giao ngày 9/12/2026. Lần khởi động lại container ngày 8/12/2026 làm extension không mở lại được nhóm bảo hiểm từ 15:36 tới 16:12 UTC mà không gì báo ([nhật ký F2](../docs/deploys/2026-12-08-bao-hiem-zalo-f2.md)); task Windows vẫn đẩy giấy nên không mất gì, nhưng khi đã tắt Windows thì lỗi như vậy là giấy mới không vào web. Job vào máy canh có sẵn (`v7_watchdog.py`, [`CANH-BAO-01`](../docs/decisions/canh-bao-01.md)), nhóm **bảo hiểm** (`baohiem`, check riêng `webdebit giấy bảo hiểm`, biến `WEBDEBIT_ALERT_PING_URL_BAOHIEM`; lúc đầu đi chung nhóm Zalo, xem mục Check riêng bên dưới), canh cả ngày đêm vì job chạy 24/7 (máy Zalo ở PC chỉ canh 7–20 giờ).
+
+**Đường đọc.** Máy canh chạy dưới `v7app` với `ProtectHome=true`, còn ba file của job nằm trong `/home/aohanh`: `status.json` trong thư mục 700 của extension, hai log trong `~/webdebit-insurance/`. Không nới quyền nhà của `aohanh` (ở đó còn `certificates.sqlite3`, seed booking, cấu hình khác) và không đổi sandbox của unit. Thay vào đó `insurance_watch_copy.sh` chạy dưới `aohanh` (crontab `1-59/5`, một phút trước mỗi lượt máy canh) chép `status.json`, `import-last.log`, `post-last.log` sang `/srv/v7/insurance/watch/`. Thư mục cha `/srv/v7/insurance` (`aohanh:v7app`, setgid) đã là chỗ `hao` giữ snapshot và PDF cho API đọc. Bản chép giữ giờ sửa của file gốc, quyền 640, ghi qua file tạm rồi đổi tên; file rỗng thì bỏ qua (shell cắt log ở đầu lượt, và lượt mất khóa để log rỗng), nên bản chép của log luôn là lượt gần nhất có số đếm. Script không theo symlink, kể cả ở thư mục cha, mở file bằng `O_NOFOLLOW` và lấy tối đa 1 MiB: container Zalo ghi được cả `~/webdebit-zalo-browser`, nên một symlink ở đó có thể bắt `aohanh` chép file khác của mình ra chỗ `v7app` đọc được (cùng lý do `is_symlink` và trần cỡ file ở bước nhập); file bị bỏ thì bản chép thiếu hoặc cũ dần và máy canh báo theo bảng dưới. Hai log chỉ chép khi không lượt nhập hay ghi phí nào giữ `job.lock`: lượt đang chạy có thể đã in dòng `failed` mà chưa in số đếm (in ở cuối lượt), chép lúc đó là báo nhầm "dừng giữa chừng"; lượt treo giữ khóa mãi thì bản chép cũ dần và thành ca "đứng". Chép xong thì chạm file `copied`. Script nằm cùng các tool khác ở `~/webdebit-insurance/tools/`, chép tay; không chạy mã của release dưới `aohanh`.
+
+**Báo khi** (thư mục `watch/` chưa có là chưa cài: im):
+
+| Ca | Đọc | Ngưỡng |
+| --- | --- | --- |
+| Bước chép dừng | giờ sửa `copied` | Cũ quá 20 phút hay chưa có. Khi đó chỉ báo câu này: các bản chép khác cũ theo, báo tiếp là báo sai chỗ |
+| Bộ tải đứng | `heading` false, giờ sửa `status.json`, mốc `bao-hiem-zalo.json` trong thư mục riêng của máy canh | Nhóm bảo hiểm chưa mở liên tục quá 30 phút; câu báo kèm số đếm của khóa `open`. `status.json` chỉ ghi khi đổi, nên `heading` false mà file đứng yên là trang kẹt im; nhưng khi trang gõ tìm lại mỗi 10 giây thì số đếm có thể đổi và file vẫn ghi đều. Vì vậy máy canh nhớ từ lúc nào đã thấy false: mốc là giờ sửa file, hoặc mốc của lượt trước nếu lượt trước cũng thấy false, cách không quá 40 phút, và từ mốc đó chưa có lần ghé booking nào (chỉ ghé khi nhóm bảo hiểm đang mở). Thấy `heading` true thì xóa mốc |
+| Bộ đọc booking đứng | `booking.at` | Cũ quá 45 phút (ghé 15 phút một lần, cộng 60 giây chờ nhóm bảo hiểm mở ổn định). Đã báo bộ tải đứng thì không báo thêm câu này |
+| Lần ghé lỗi | `booking.error` | Khác rỗng. Chữ lỗi chỉ theo danh sách cố định (không mở được nhóm booking, native host không lưu được tin), còn lại ghi "lỗi khác" |
+| Sót tin | `booking.gap` | `true` |
+| Chặn tải nhiều file (lỗi của F1) | `autoDownloads` | Khác `allow` |
+| Bước nhập đứng | giờ sửa bản chép `import-last.log` | Cũ quá 30 phút hay chưa có (cron 5 phút; lượt trùng phút với bước ghi thường mất khóa) |
+| Bước nhập lỗi | dòng cuối bản chép | Không phải số đếm (dừng giữa chừng), hoặc `failed` + `waiting` lớn hơn 0. PDF lỗi chỉ đếm `failed` ở lượt đọc lại, các lượt chờ giữa (1, 2, 4… giờ) đếm `waiting`: chỉ xét `failed` thì báo rồi tự hết sau một lượt |
+| Bước ghi đứng | giờ sửa bản chép `post-last.log` | Cũ quá 45 phút hay chưa có (cron 15 phút; một lượt mất khóa sau một lượt nhập dài là bình thường) |
+| Bước ghi lỗi | dòng cuối bản chép | Không phải số đếm, hoặc `failed` lớn hơn 0 |
+
+Lượt ghi phí 20:45 UTC ngày 8/12/2026 chạy 19 giây (giờ sửa `post-last.log`); bước nhập không có PDF mới chạy vài giây.
+
+**Nội dung báo** chỉ có giờ, số đếm và trạng thái, mỗi câu mở đầu bằng "Giấy bảo hiểm Zalo:". Không tên hay id nhóm, không chữ lỗi tự do, không số giấy, container hay tiền.
+
+**Giới hạn.**
+
+- `status.json` không phải nhịp tim. Khi bộ đọc booking chạy thì `booking.at` thay nhịp tim; tắt bộ đọc (cách hoàn tác của F2) thì chỉ còn ca bộ tải đứng, và trang chết lúc nhóm đang mở thì không thấy. Lúc dựng lại container 9/12/2026 (21:11–21:19 UTC), native host "not found" làm `status.json` đứng yên với `heading` true cũ: chỉ ca bộ đọc booking đứng bắt được, sau 45 phút.
+- Lần ghé lỗi và `gap` chỉ nằm trong `status.json` tới lần ghé sau (khoảng 16 phút): thường có email báo rồi email hết lỗi ở lượt kế. Tin đã sót vẫn sót, phải so với máy có Zalo như tiêu chí (a) của F2.
+- Chép 5 phút một lần, máy canh 15 phút một lần, healthchecks.io chỉ gửi email khi đổi trạng thái: email chậm nhất khoảng ngưỡng cộng 20 phút. Check đang đỏ vì một ca thì ca mới không có email mới (giới hạn chung của `CANH-BAO-01`), nên job có check riêng, không đi chung nhóm Zalo (mục dưới).
+- Không báo `held` của bước ghi: giấy đã giữ chỗ cho chuyến khác không phải là máy đứng.
+
+**Check riêng (bổ sung 9/12/2026).** Người dùng chọn "Tách check riêng" ngày 9/12/2026 (chat, qua phiên rà việc tắt task Windows), sau khi Claude báo nhóm Zalo đỏ suốt 7–20 giờ (máy Zalo ở PC im từ 4/12/2026, kênh bot không nối với bộ não): ban ngày lỗi mới của job không có email. Máy canh thêm nhóm `baohiem`, báo về check `webdebit giấy bảo hiểm` (biến `WEBDEBIT_ALERT_PING_URL_BAOHIEM`; chu kỳ 15 phút, chờ 45 phút); chưa có biến thì đi chung check Zalo như lúc đầu, không có cả hai thì về check chính. Câu báo không đổi. `--test-fail baohiem` chỉ gửi thử check của nhóm, để thêm một check không làm các check khác (tiền, sao lưu) đỏ giả; `--test-fail` không kèm nhóm vẫn gửi mọi check. Hoàn tác: xóa dòng biến, job về lại check Zalo.
+
+**Hoàn tác.** Xóa dòng crontab: `copied` cũ dần và máy canh báo bước chép dừng. Gỡ hẳn: xóa dòng crontab rồi xóa `/srv/v7/insurance/watch/`, máy canh coi là chưa cài và im.
+
+**Phép thử.** `tests/test_v7_insurance_watch.py`: file giả và giờ giả cho từng ca ở bảng trên, chưa cài thì im, mốc qua nhiều lượt, `--dry-run` không ghi mốc, câu báo không mang chữ lỗi tự do; trên Linux chạy chính script chép (giữ giờ sửa, quyền 640, bỏ file rỗng, không chép log khi `job.lock` đang bị giữ, không theo symlink ở file hay thư mục, cắt ở 1 MiB, chạm `copied`) rồi máy canh đọc bản chép. `tests/test_v7_watchdog.py`: dòng về nhóm bảo hiểm, module hỏng chỉ thành một dòng, `--dry-run` không ghi mốc; nhóm bảo hiểm về link riêng, chưa có thì về check Zalo rồi check chính; có link riêng thì câu bảo hiểm không vào check Zalo đang đỏ; `--test-fail baohiem` chỉ gửi một check, nhóm lạ không gửi gì.
+
+**Tiêu chí nghiệm thu.**
+
+- [x] Test trên đỏ khi chưa có code, xanh khi có; `npm run check` xanh (PR #921).
+- [x] Trên `hao`: script chép, thư mục `watch/` và dòng crontab cài theo [runbook](../docs/v7-deploy-runbook.md#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh) (backup crontab trước); máy canh `--dry-run` trong sandbox của unit đọc được bản chép, không có câu "Giấy bảo hiểm Zalo" khi job đang chạy đúng; `--dry-run` với thư mục giả cũ báo đúng câu ([nhật ký](../docs/deploys/2026-12-09-canh-bao-bao-hiem-zalo-f3.md)).
+- [x] Sau khi `Deploy hao` mang mã mới: một lượt máy canh thật không có dòng nào về giấy bảo hiểm (22:17 UTC ngày 8/12/2026).
+- [x] Check riêng: test trên đỏ khi chưa có code, xanh khi có; `npm run check` xanh.
+- [ ] Check riêng trên `hao`: dòng `WEBDEBIT_ALERT_PING_URL_BAOHIEM` trong `/etc/webdebit/alert.env` (backup trước, giữ `root:v7app` 640); lượt máy canh thật sau đó có `"checks"` hơn trước một; `--test-fail baohiem` chỉ gửi check mới; chủ sổ nhận email thử của `webdebit giấy bảo hiểm` và email hết lỗi ở lượt timer kế.
 
 ## Câu hỏi đã chốt
 

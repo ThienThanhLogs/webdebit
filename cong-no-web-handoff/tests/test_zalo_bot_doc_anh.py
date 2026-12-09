@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "web"))
+import v7_api_guard  # noqa: E402
 import v7_hoi  # noqa: E402
 import v7_hoi_ghim  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
@@ -241,7 +242,7 @@ class ApiTests(unittest.TestCase):
 
     def test_limits_agree_with_the_brain_and_the_body_fits_one_image(self):
         self.assertEqual((v7_hoi.MAX_IMAGE_BYTES, v7_hoi.MAX_IMAGE_B64), (doc_anh.MAX_BYTES, doc_anh.MAX_B64))
-        self.assertEqual(api.body_limit(v7_hoi.PATH), v7_hoi.MAX_BODY)
+        self.assertEqual(v7_api_guard.body_limit(v7_hoi.PATH), v7_hoi.MAX_BODY)
         self.assertGreater(v7_hoi.MAX_BODY, v7_hoi.MAX_IMAGE_B64)
         self.assertGreater(web.MAX_LINE, v7_hoi.MAX_BODY)
         self.assertEqual(v7_hoi_ghim.ERRORS["anh"][:2], (409, "GHIM_ANH"))

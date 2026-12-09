@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "web"))
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
 import test_zalo_web_bundle as fixture  # noqa: E402  (kho bịa dùng chung với test công cụ gói)
+import v7_api_send  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 import v7_zalo_chat as chat  # noqa: E402
 import zalo_web_bundle as bundle  # noqa: E402
@@ -755,27 +756,27 @@ class ZaloMediaRangeTest(unittest.TestCase):
 
         self.server.RequestHandlerClass = Watched
         chunks = 5
-        (self.root / "media" / f"{self.BIG}.mp4").write_bytes(b"\0" * (api.MEDIA_CHUNK * chunks - 7))
-        self.assertEqual(len(self.get(self.BIG)[2]), api.MEDIA_CHUNK * chunks - 7)
+        (self.root / "media" / f"{self.BIG}.mp4").write_bytes(b"\0" * (v7_api_send.MEDIA_CHUNK * chunks - 7))
+        self.assertEqual(len(self.get(self.BIG)[2]), v7_api_send.MEDIA_CHUNK * chunks - 7)
         # Client đọc đủ thân trước khi luồng máy chủ chạy xong khối finally: chờ luồng xử lý kết thúc rồi mới đọc `calls`.
         self.assertTrue(finished.wait(10))
-        head = calls.index(api.MEDIA_CHUNK_SECONDS)
+        head = calls.index(v7_api_send.MEDIA_CHUNK_SECONDS)
         # Đọc yêu cầu (rfile có hạn tuyệt đối từ audit 23/11, F3) rồi _request: mỗi lần không quá 5 giây.
         self.assertTrue(head >= 1 and all(value <= 5 for value in calls[:head]), calls[:head])
-        self.assertEqual(calls[head:-1], [api.MEDIA_CHUNK_SECONDS] * chunks)   # một lần cho mỗi khúc
+        self.assertEqual(calls[head:-1], [v7_api_send.MEDIA_CHUNK_SECONDS] * chunks)   # một lần cho mỗi khúc
         self.assertEqual(calls[-1], api.Handler.timeout)                # rồi về hạn thường cho yêu cầu kế tiếp
-        self.assertGreaterEqual(api.MEDIA_CHUNK_SECONDS, 5)
+        self.assertGreaterEqual(v7_api_send.MEDIA_CHUNK_SECONDS, 5)
 
     def test_total_time_cap_stops_a_trickling_client(self):
         # Mỗi khúc có 15 giây nên client ~4 KB/s giữ luồng hàng giờ; trần tổng = max(60 giây, cỡ / 32 KB/s) cắt kết nối.
         chunks = 10
-        size = api.MEDIA_CHUNK * chunks
+        size = v7_api_send.MEDIA_CHUNK * chunks
         (self.root / "media" / f"{self.BIG}.mp4").write_bytes(b"\1" * size)
-        self.assertEqual(max(api.MEDIA_MIN_SECONDS, size / api.MEDIA_MIN_RATE), 60)
+        self.assertEqual(max(v7_api_send.MEDIA_MIN_SECONDS, size / v7_api_send.MEDIA_MIN_RATE), 60)
         ticks = iter(range(0, 10_000, 20))   # đồng hồ giả: mỗi lần hỏi trôi thêm 20 giây (lần đầu = lúc bắt đầu gửi)
         conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
         try:
-            with patch.object(api, "MEDIA_CLOCK", lambda: next(ticks)):
+            with patch.object(v7_api_send, "MEDIA_CLOCK", lambda: next(ticks)):
                 conn.request("GET", chat.MEDIA_PREFIX + self.BIG)
                 response = conn.getresponse()
                 self.assertEqual((response.status, response.getheader("Content-Length")), (200, str(size)))
@@ -783,7 +784,7 @@ class ZaloMediaRangeTest(unittest.TestCase):
                     response.read()
         finally:
             conn.close()
-        self.assertEqual(len(cut.exception.partial), 2 * api.MEDIA_CHUNK)   # hạn 60 giây: còn 40 và 20 giây cho hai khúc đầu, khúc 3 hết hạn
+        self.assertEqual(len(cut.exception.partial), 2 * v7_api_send.MEDIA_CHUNK)   # hạn 60 giây: còn 40 và 20 giây cho hai khúc đầu, khúc 3 hết hạn
 
     def test_slow_reader_still_gets_the_whole_file_after_five_seconds(self):
         # Hạn 5 giây của _request từng áp cho cả lần sendall: file lớn trên mạng chậm bị cắt. Giờ hạn tính theo từng khúc.

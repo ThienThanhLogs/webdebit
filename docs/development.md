@@ -103,15 +103,29 @@ giữ đường riêng ("chưa rõ đã ghi"), không đi qua module này.
 
 ## Lint và lệnh check
 
-`npm run check` ở gốc repo chạy mười một bước theo thứ tự: file mới đã `git add` (`lint:git`), `ruff check`, luật nghiệp vụ
+`npm run check` ở gốc repo chạy mười bốn bước theo thứ tự: file mới đã `git add` (`lint:git`), `ruff check`, luật nghiệp vụ
 (`scripts/check-business-rules.js`), link tài liệu (`scripts/check-doc-links.js`), cỡ chữ tối thiểu
-(`scripts/check-font-size.js`), token CSS (`scripts/check-css-tokens.js`), secrets và dữ liệu thật (`scripts/check-secrets.js --all`), `eslint`, `unittest` của `cong-no-web-handoff/tests`,
+(`scripts/check-font-size.js`), token CSS (`scripts/check-css-tokens.js`), secrets và dữ liệu thật (`scripts/check-secrets.js --all`), `eslint`, trần số dòng (`lint:len`), kiểu JavaScript (`lint:ts`), kiểu Python (`lint:pyr`), `unittest` của `cong-no-web-handoff/tests`,
 `node --test` cho model JS, rồi bộ test trình duyệt Playwright (`test:browser`; bộ `test:viewer` của viewer M1 đã bỏ 18/11/2026).
+Máy chưa cài lại từ khi `package.json` thêm `pyright` và `typescript` thì hai bước kiểu báo thiếu gói: `npm ci --ignore-scripts`.
 Từ 19/11/2026 (audit kiến trúc, A11) thiếu Python hoặc chưa tải Chromium là **FAIL** kèm câu thiếu gì và cách cài theo
 README, không còn SKIP: trước đó máy thiếu công cụ vẫn thoát 0 dù không chạy tầng test. Cố ý chạy thiếu thì bỏ bằng
 `--skip=<mã bước>` (`test:py`, `test:browser`...): bước đó in SKIP, mã thoát vẫn 0 nhưng tổng kết in dòng `CHƯA ĐỦ` kèm
 các mã đã bỏ — xanh khi đó chỉ nói về các bước đã chạy, không dùng làm bằng chứng đủ kiểm.
-`npm run lint` chạy riêng tám bước lint khi đang sửa dở.
+`npm run lint` chạy riêng mười một bước lint khi đang sửa dở (bước kiểu Python khi đó chỉ kiểm file đã đổi).
+
+### Test trình duyệt chạy trên GitHub
+
+Người dùng chốt 9/12/2026: agent làm trên PC của người dùng không chạy bộ test trình duyệt đầy đủ nữa. Lý do: `node --test`
+chạy song song mỗi file một Chromium (máy 12 luồng là 11 file), một lượt check ăn khoảng 3–4 GB RAM, hai phiên cùng chạy
+lên khoảng 6–8 GB trên máy 16 GB đang dùng việc khác. Job `javascript` trên GitHub đã chạy đủ bộ này cho mọi PR (khoảng 5
+phút) và `ci-ok` là check bắt buộc trước merge, nên lượt chạy ở PC là lặp lại.
+
+- Ở PC: `npm run check:may` (= `node scripts/check.js --skip=test:browser`). Tổng kết in `CHƯA ĐỦ test:browser`: đúng ý,
+  không phải lỗi. Sửa giao diện màn nào thì chạy thêm riêng file test trình duyệt của màn đó: `node --test <file>`.
+- Bằng chứng đủ kiểm là `ci-ok` xanh trên PR. Đỏ thì đọc log CI, chạy lại riêng file đỏ ở máy, sửa rồi push một lần.
+- Máy khác (CI, máy dev không chạy việc khác) vẫn dùng `npm run check` đầy đủ. Không chuyển bộ test sang `hao` hay runner
+  tự host.
 
 **Ba bẫy máy dev** (từ 6/12/2026) lệnh tự chặn hoặc tự tránh, không còn là việc phải nhớ:
 
@@ -135,6 +149,30 @@ một bên dày từ 2px. Mỗi file có mức trần trong `scripts/css-tokens-
 dòng; dưới trần cũng đỏ, kèm lời nhắc chạy `node scripts/check-css-tokens.js --update` để hạ mức (lệnh này không nâng mức).
 Hai PR cùng hạ một file thì gộp `main` rồi chạy lại `--update`. Cách chọn token và những gì nên bỏ: skill
 [`thiet-ke-ux`](../.claude/skills/thiet-ke-ux/reference/chong-giao-dien-ai.md).
+
+**Kiểu Python** (từ 8/12/2026): `check-py-types.js` chạy pyright (cài từ npm, ghim đúng bản trong `package.json`), chế độ
+basic, trên `cong-no-web-handoff/web` và `cong-no-web-handoff/tools`. `pyrightconfig.json` cố định Python 3.13 và nền Linux;
+pyright không nhìn gói Python của máy, nên máy Windows và CI ra cùng một số lỗi. Mỗi file có mức trần số lỗi trong
+`scripts/py-types-baseline.json` (lúc đặt: 728 lỗi trong 120 file); file không có trong đó trần 0. Vượt thì đỏ kèm dòng;
+dưới trần cũng đỏ, chạy `node scripts/check-py-types.js --update` để hạ mức (không nâng). Tách file thì mã chuyển sang file
+mới phải 0 lỗi; đổi tên nguyên file thì sửa tay khóa trong file mức trần. `npm run lint` chỉ kiểm file `.py` đã đổi so với
+`origin/main` (đổi cấu hình, `package-lock.json` hay mức trần thì kiểm đủ); `npm run check` kiểm đủ, khoảng 20 giây.
+Không thêm `--threads` của pyright: cùng một mã mà mỗi lượt ra một số khác. PR nâng pyright (Dependabot) có thể đổi số
+lỗi: sửa lỗi mới, hoặc xóa file mức trần rồi `--update` để đặt lại và nói rõ trong PR.
+
+**Kiểu JavaScript** (từ 8/12/2026): `check-js-types.js` chạy `tsc --noEmit` (`tsconfig.json`), chỉ báo lỗi ở file trong
+`preview/` có `// @ts-check` ở đầu. Mười model tính tiền bắt buộc giữ chỉ thị đó (`MONEY_MODELS` trong script). Bật thêm
+file: thêm dòng `// @ts-check`, chữa bằng JSDoc, không đổi hành vi; biến toàn cục dùng chéo giữa các file khai ở
+`preview/types/globals.d.ts`. Không bật `noImplicitAny`: tham số chưa chú thích là `any`, máy chỉ kiểm phần suy ra được và
+`null`. Sửa file nguồn của gói Sổ khách thì chạy lại `node scripts/build-so-khach-pack.js`.
+
+**Trần số dòng** (từ 8/12/2026): `check-file-lines.js` đếm file `.py`, `.js`, `.mjs`, `.cjs`, `.gs` git đã theo dõi, trừ test
+và file gói sinh. File mới không quá 600 dòng (lúc đặt, chín phần mười file mã dưới 555 dòng). File lúc đặt đã trên 600 có
+mức trần trong `scripts/file-lines-baseline.json`: file 601–1.000 dòng được dài tới 1.000, file trên 1.000 dòng không được
+dài thêm. Vượt thì tách theo trách nhiệm. File bớt từ 50 dòng trở lên thì bước đỏ để nhắc chạy
+`node scripts/check-file-lines.js --update`: trần mới là số dòng hiện tại nếu còn trên 1.000, là 1.000 nếu còn 601–1.000,
+và dòng đó bị bỏ nếu còn từ 600 trở xuống; lệnh này không nâng mức, không thêm file. Đổi tên file có mức trần thì sửa tay
+khóa, giữ nguyên số.
 
 **Dữ liệu thật trong tài liệu** (từ 18/11/2026, sau khi gỡ tổng nợ, số tiền khách, tên khách và số container thật khỏi
 nhật ký triển khai và spec): `check-secrets.js` bắt số tiền nhóm chấm từ 7 chữ số (dạng `x.xxx.xxx` trở lên, trừ cỡ file ghi
@@ -337,7 +375,7 @@ Bảng dưới đây có hai loại luật, và cột "Nguồn" phân biệt ch�
 | `DATE-01` | "Hôm nay" phải theo `Asia/Ho_Chi_Minh`: chặn `current_date`, `localtimestamp`, `now()::date` trong SQL và `date.today()`, `datetime.now()` trần trong Python. `now()` cho cột timestamptz và `datetime.now(UTC)` cho provenance không bị chặn | `FUTURE-01`, người dùng chốt 16/10/2026 |
 | `FUTURE-01` | Mỗi hàm ghi tiền (INSERT vào `proposal`/`posting`) có dính `posting_date` phải so với hôm nay theo giờ VN rồi RAISE ngay trong hàm đó — mọi hàm ghi sổ tự chặn, không trông vào hàm khác. Luật quét từng hàm, không theo bước của luồng, nên vẫn đúng sau khi `V6-DB` (19/10/2026) bỏ bước duyệt | `FUTURE-01` + `specs/p0-fixture-future-posting-date.md` |
 | `TRIP-DATE-01` | Hàm ghi tiền nhận `p_event_date` phải chặn NULL — ngày nghiệp vụ chuyến là bắt buộc, blank/NULL giữ là chưa biết | `DATE`, người dùng làm rõ 14/10/2026 |
-| `ARCH-01` | Chỉ tầng DB được gọi `psql`. Danh sách cho phép viết tường minh trong `PSQL_ALLOWED` kèm lý do từng file, chính là `web/v7_psql.py` (V7), các công cụ và harness PostgreSQL của V7 trong `tools/` cùng test của chúng (adapter lịch sử M1 `web/ledger_db.py` và các harness sổ cũ đã gỡ 28/11/2026). `scripts/` ngoài phạm vi vì là mã của chính bộ kiểm | Ranh giới kiến trúc — hiện trạng đã kiểm 19/10/2026 |
+| `ARCH-01` | Chỉ tầng DB được gọi `psql`. Danh sách cho phép viết tường minh trong `PSQL_ALLOWED` kèm lý do từng file, chính là `web/v7_psql.py` (V7), các công cụ và harness PostgreSQL của V7 trong `tools/` cùng test của chúng (adapter lịch sử M1 `web/ledger_db.py` và các harness sổ cũ đã gỡ 28/11/2026). `scripts/` ngoài phạm vi vì là mã của chính bộ kiểm. Từ 9/12/2026 luật cũng chặn nạp psycopg ngoài `PSYCOPG_ALLOWED`, chỉ có `web/v7_db_pool.py` ([`DOC-POOL-01`](decisions/doc-pool-01.md)) | Ranh giới kiến trúc — hiện trạng đã kiểm 19/10/2026 |
 | `ARCH-02` | Tầng web (`web/*.py`) không import ngược vào `tools/` hay `pilot/`: kiểm câu import, `importlib.import_module` và vá `sys.path`. Chiều ngược lại được phép — phụ thuộc chạy một chiều | như trên |
 | `ARCH-03` | Tính tiền chỉ ở model: chặn `+ - *` và `+= -= *=` trên tên tiền (`*_vnd`/`*Vnd`), hằng BigInt và `BigInt(...)` trong file `*-ui.js`; so sánh và định dạng được phép. Chỉ tầng JS — xem giới hạn ngay dưới | như trên |
 
@@ -394,17 +432,26 @@ ranh giới. Lần đo viết trên các file đời M1 đã xóa (18/11 và 28/
 
 ### Bố cục API V7 (`web/`, từ 31/10/2026)
 
-API sổ khách V7 tách theo việc để mỗi thay đổi mở đúng một file. Điểm vào vẫn là `web/v7_ledger_api.py` (systemd trên `hao` gọi đường này).
+API sổ khách V7 tách theo việc để mỗi thay đổi mở đúng một file. Điểm vào vẫn là `web/v7_ledger_api.py` (systemd trên `hao` gọi đường này); từ 9/12/2026 file đó chỉ còn `main` (đọc cờ dòng lệnh, dựng máy chủ, khởi động luồng nền), tầng HTTP chia ra các file `v7_api_*` dưới đây.
 
 | File trong `cong-no-web-handoff/web/` | Nội dung |
 |---|---|
-| `v7_ledger_api.py` | tầng HTTP: `handle` (kiểm Host/Origin/Content-Type/kích thước, giải danh tính một lần, tra route), `Handler` (HTTP, SSE, file tĩnh), `main` |
+| `v7_ledger_api.py` | điểm vào: `main` và re-export tên test cũ gọi qua `api.` (`handle`, `validate`, bảng tra); không module nào import ngược file này |
+| `v7_api_state.py` | trạng thái dùng chung của tiến trình: `PRESENCE`, `READS`, `WARMER`, `BOOKS`, `INBOX`, `full_ledger` |
+| `v7_api_guard.py` | hàm kiểm dùng chung: cỡ thân (`body_limit`, `declared_length`), Host (`checked_host`), `/healthz`, `loopback` |
+| `v7_api_handle.py` | `handle`: kiểm Host/Origin/Content-Type/kích thước, giải danh tính một lần, tra route, đánh thức luồng tính sẵn sau lệnh ghi |
+| `v7_api_routes.py` | bảng route ngoài DB: `POST_HANDLERS`, `QUIET_POSTS`, `GET_HANDLERS`, `MACHINE_READS` và hàm của chúng |
+| `v7_api_http.py` | `Handler` (đọc yêu cầu, giữ kết nối, bỏ thân thừa, `do_GET`/`do_POST`) và mọi giá trị lớp của nó |
+| `v7_api_send.py` | `ResponseSender`, lớp cha của `Handler`: gửi thân, file tĩnh, xuất sổ, SSE, ảnh/tệp |
+| `v7_api_assets.py` | file tĩnh: `BAN_WEB`, nén gzip, `asset_versions` |
+| `v7_api_server.py` | `ThreadingHTTPServer` (trần luồng `WORKERS`), `TailnetHTTPSServer` (TLS, chặn máy ngoài) |
 | `v7_api_tables.py` | bảng tra: `PAGES`/`ASSETS`, `ROUTES` của POST, `ERRORS`, `SQL` sinh từ `ARGUMENTS`/`CAST` |
 | `v7_api_validate.py` | `ApiError`, kiểm thân lệnh POST (`validate`) và chuỗi truy vấn GET (`GET_ROUTES`) |
 | `v7_psql.py` | chạy hàm `sokhach.*` qua psql (`Psql` container thử, `PsqlDirect` socket); mục ARCH-01 duy nhất của API |
+| `v7_db_pool.py` | pool psycopg cho hàm đọc nhẹ trong `POOL_READS`, `v7_psql.py` gọi; tắt mặc định, hỏng thì lùi về psql ([`DOC-POOL-01`](decisions/doc-pool-01.md)) |
 | `v7_api_sheet.py` | đồng bộ Sheet/PS: chiếu hàng chờ, duyệt theo lô (`approve_request` dùng chung), xung đột, làm mới, tên hiển thị khách |
 
-Lệnh ghi mới: thêm dòng vào `ROUTES` và `ARGUMENTS` (SQL tự sinh), luật kiểm vào `validate`; đường đọc mới thêm vào `GET_ROUTES`. Test vá biến toàn cục ở module định nghĩa nó, ví dụ `patch.object(v7_api_sheet, "SHEET_SNAPSHOT_PATH", …)`: `v7_ledger_api` chỉ re-export tên test gọi, vá bản re-export không đổi lời gọi bên trong module khác.
+Lệnh ghi mới: thêm dòng vào `ROUTES` và `ARGUMENTS` (SQL tự sinh), luật kiểm vào `validate`; đường đọc mới thêm vào `GET_ROUTES`. Test vá biến toàn cục ở module có mã đọc nó, ví dụ `patch.object(v7_api_sheet, "SHEET_SNAPSHOT_PATH", …)`, `patch.object(v7_api_state, "READS", …)`, `patch.object(v7_api_http, "HEAD_SECONDS", …)`: vá bản re-export trong `v7_ledger_api` không đổi lời gọi bên trong module khác, test vẫn xanh mà không kiểm gì. `PatchTargetTest` trong `tests/test_v7_ledger_api.py` chặn mọi lần vá `api.<tên>` mà `main` không đọc.
 
 ## Hoàn tác và ranh giới
 

@@ -19,7 +19,7 @@ GRANT USAGE ON SCHEMA sokhach TO sokhach_reader;
 -- ALTER DEFAULT PRIVILEGES FOR ROLE sokhach_owner ON FUNCTIONS: ACL còn lại {sokhach_owner=X/sokhach_owner} (không có '=' đầu = PUBLIC bị thu)
 
 -- ------------------------------------------------------------------------------------------------------------
--- BẢNG (37)
+-- BẢNG (38)
 -- ------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE sokhach.adjustment (
@@ -749,6 +749,24 @@ ALTER TABLE sokhach.reminder_log OWNER TO sokhach_owner;
 CREATE INDEX reminder_log_customer ON sokhach.reminder_log USING btree (customer_id, reminded_at DESC);
 COMMENT ON TABLE sokhach.reminder_log IS 'Mốc đã nhắc đòi nợ từng khách (nguồn copy-button/zalo/manual); một dòng mỗi khách/nguồn/ngày; không tham gia tính tiền.';
 
+CREATE TABLE sokhach.schema_migration (
+    file_name text NOT NULL,
+    sha256 text NOT NULL,
+    applied_at timestamp with time zone,
+    applied_by text NOT NULL,
+    recorded_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    before_table boolean DEFAULT false NOT NULL,
+    note text,
+    CONSTRAINT schema_migration_applied_at_check CHECK ((before_table = (applied_at IS NULL))),
+    CONSTRAINT schema_migration_applied_by_check CHECK (((btrim(applied_by) <> ''::text) AND (char_length(applied_by) <= 100))),
+    CONSTRAINT schema_migration_file_name_check CHECK (((file_name ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}-v7-[a-z0-9][a-z0-9-]*[.]sql$'::text) AND (file_name !~ '[.]rollback[.]sql$'::text))),
+    CONSTRAINT schema_migration_note_check CHECK (((note IS NULL) OR (char_length(note) <= 2000))),
+    CONSTRAINT schema_migration_pkey PRIMARY KEY (file_name),
+    CONSTRAINT schema_migration_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text))
+);
+ALTER TABLE sokhach.schema_migration OWNER TO sokhach_owner;
+COMMENT ON TABLE sokhach.schema_migration IS 'MIGRATION-GHI: migration đã áp lên DB (file, SHA-256, lúc áp, người áp); before_table là file áp trước khi có bảng, ghi bù từ nhật ký. Chỉ v7_migrate.py ghi.';
+
 CREATE TABLE sokhach.trip (
     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
     customer_id bigint NOT NULL,
@@ -1138,7 +1156,7 @@ CREATE VIEW sokhach.v_vat_row_legacy AS
             ELSE ((cur.data ->> 'counted_vnd'::text))::bigint
         END AS pre_tax_vnd
    FROM (((sokhach.legacy_row l
-     JOIN sokhach.cutover_customer cc ON ((((cc.customer_id = l.customer_id) AND (cc.cutover_id = l.cutover_id)) AND (cc.status = 'active'::text))))
+     JOIN sokhach.cutover_customer cc ON (((cc.customer_id = l.customer_id) AND (cc.cutover_id = l.cutover_id) AND (cc.status = 'active'::text))))
      JOIN sokhach.cutover c ON (((c.id = cc.cutover_id) AND (c.status = 'active'::text))))
      CROSS JOIN LATERAL ( SELECT sokhach._legacy_current(l.id) AS data
          OFFSET 0) cur)
