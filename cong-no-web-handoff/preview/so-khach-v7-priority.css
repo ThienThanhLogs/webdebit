@@ -3,10 +3,17 @@
   /* Token cùng tên, cùng giá trị với cong-no-theme.css (trang này chưa nạp file đó, SK-N13): dùng dần khi đụng tới. */
   --surface:#fff;--line:#d7dce3;--line-soft:#e9ecf0;--ink:#1a1a19;--ink-2:#52514e;--accent-ink:#1c5cab;--accent-soft:#eaf2fc;
   --warning-soft:#fdf3e1;--radius:10px;
+  --zebra:#f8f9fb;--nav:#16324f;--nav-ink:#c3d1e0;
+  /* Bo nhỏ cho nút, ô nhập, chip (cùng giá trị cong-no-theme.css); khung lớn dùng --radius. */
+  --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
   /* Việc làm với dòng (NUT-XOA-DONG-02): nút đỏ, nền đỏ nhạt, đỏ đậm khi rê; bóng của danh sách việc và hộp; nền mờ sau hộp. */
   --accent:#2a78d6;--critical:#c8322f;--critical-soft:#fdecea;--critical-ink:#a3221f;--shadow-pop:#1f293733;--scrim:#0d1b2a59;
   /* Nền hàng tiêu đề và dòng Tổng tháng của bảng chuyến (--head của cong-no-theme.css, ở đây --head là chiều cao); viền cột ghim phải. */
   --col-head:#f3f5f8;--pin-line:#c9d3de;
+  /* Ba nhóm cột của bảng chuyến (đã chốt giữ 9/12/2026): nền tiêu đề + dòng cộng, nền thân cột, chữ. */
+  --col-price:#e3edf9;--col-price-body:#f2f6fc;--col-price-ink:#174579;
+  --col-fee:#f8edcf;--col-fee-body:#fff9eb;--col-fee-ink:#694500;
+  --col-total:#dcefe9;--col-total-body:#edf7f3;--col-total-ink:#145647;
   /* Nền tô vàng của dòng ?loc= (so-khach-v7.css .loc-hit) và của chuyến mới chờ duyệt: mục tương ứng trên thanh việc cùng màu. */
   --hit:#fff1c2;--hit-line:#e3c98f;--new:#fff1ad;--new-line:#d9b84a}
 body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
@@ -144,12 +151,12 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 @media(max-width:700px){.month-stats{grid-template-rows:34px 34px 34px auto}.month-stats .month-end{min-height:66px;flex-direction:column;align-items:flex-start;justify-content:center;gap:0}.month-pay-slot .pay-head{min-width:250px}}
 
 /* Ba nhóm tiền: đơn giá xanh lam, phụ phí vàng, thành tiền xanh lá. */
-.ledger .columns th.unit-h,.ledger tr.subtotal td.unit-total{background:#e3edf9;color:#174579}
-.trip-list tr[data-row]>td.unit-price:not(.missing):not(.price-differs){background:#f2f6fc;color:#174579}
-.ledger .columns th.fee-h,.ledger tr.subtotal td.fee{background:#f8edcf;color:#694500}
-.trip-list tr[data-row]>td.fee{background:#fff9eb;color:#694500}
-.ledger .columns th.amount-h,.ledger tr.subtotal td.amount-total{background:#dcefe9;color:#145647}
-.trip-list tr[data-row]>td.trip-amount{background:#edf7f3;color:#145647;font-weight:600}
+.ledger .columns th.unit-h,.ledger tr.subtotal td.unit-total{background:var(--col-price);color:var(--col-price-ink)}
+.trip-list tr[data-row]>td.unit-price:not(.missing):not(.price-differs){background:var(--col-price-body);color:var(--col-price-ink)}
+.ledger .columns th.fee-h,.ledger tr.subtotal td.fee{background:var(--col-fee);color:var(--col-fee-ink)}
+.trip-list tr[data-row]>td.fee{background:var(--col-fee-body);color:var(--col-fee-ink)}
+.ledger .columns th.amount-h,.ledger tr.subtotal td.amount-total{background:var(--col-total);color:var(--col-total-ink)}
+.trip-list tr[data-row]>td.trip-amount{background:var(--col-total-body);color:var(--col-total-ink);font-weight:600}
 /* Cùng khoảng đệm ở tiêu đề, ô tiền và tổng để số không dính mép màu. */
 .ledger .columns th.num,.trip-list td.num,.ledger tr.subtotal td.num{padding-left:10px;padding-right:10px;font-variant-numeric:tabular-nums}
 .trip-list td:has(>:is(.money-input,.fee-own-input):focus){outline:2px solid #145fa9;outline-offset:-2px}
