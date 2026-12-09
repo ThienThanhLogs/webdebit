@@ -1,0 +1,50 @@
+/* SO-GON-08 gói 3: chia bề ngang cột bảng chuyến của Sổ khách (so-khach-v7-chia-cot.js). */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('./so-khach-v7-chia-cot.js');
+
+// STT, Số container, Hãng tàu, Shipper, Ngày chuyến, Tuyến, Đơn giá, bốn cột phí riêng trống, Khác, Thành tiền.
+const base = [60, 116, 88, 90, 92, 150, 136, 60, 60, 60, 60, 100, 160];
+const sum = list => list.reduce((total, value) => total + value, 0);
+const fees = [100, 120, 95, 95].map((need, index) => ({ index: 7 + index, need }));
+
+test('màn rộng: cột phí được trước tới khi tên một dòng; Tuyến, Shipper có trần; cộng đúng bề ngang vùng sổ', () => {
+  const wide = C.spread(base, { fit: 1800, route: 5, shipper: 3, fees });
+  assert.equal(sum(wide), 1800);
+  fees.forEach(fee => assert.ok(wide[fee.index] >= fee.need, `cột ${fee.index}: ${wide[fee.index]} < ${fee.need}`));
+  assert.ok(wide[5] <= C.ROUTE_MAX + 20, `Tuyến ${wide[5]}`);
+  assert.ok(wide[3] <= C.SHIPPER_MAX + 20, `Shipper ${wide[3]}`);
+  assert.equal(wide[0], 60, 'STT giữ nguyên');
+});
+
+test('khổ 1280 trở xuống: đúng phép chia cũ (Shipper khoảng 2/5 chỗ dư, Tuyến phần còn lại), cột phí không lấy gì', () => {
+  const few = [60, 116, 88, 90, 92, 150, 136, 100, 160];
+  const wide = C.spread(few, { fit: C.REF_FIT, route: 5, shipper: 3 });
+  const extra = C.REF_FIT - sum(few);
+  assert.deepEqual([wide[3], wide[5]], [90 + Math.floor(extra / 2.4 + 10), 150 + extra - Math.floor(extra / 2.4 + 10)]);
+  assert.deepEqual(C.spread(base, { fit: 0, route: 5, shipper: 3, fees }).slice(3, 6), [100, 92, 140], 'chưa đo: như cũ');
+});
+
+test('vượt mốc ít: cột phí cần ít được trước, Tuyến và Shipper không lấy thêm', () => {
+  const wide = C.spread(base, { fit: sum(base) + 70, route: 5, shipper: 3, fees });
+  assert.ok(sum(base) > C.REF_FIT);
+  assert.deepEqual([wide[9], wide[10]], [95, 95]);
+  assert.deepEqual([wide[3], wide[5]], [90, 150]);
+  assert.equal(sum(wide), sum(base) + 70);
+});
+
+test('thiếu chỗ (1280 nhiều cột): Tuyến nhường tới 110 rồi Shipper tới 70, như trước gói 3', () => {
+  assert.deepEqual(C.spread(base, { fit: sum(base) - 30, route: 5, shipper: 3, fees }).slice(3, 6), [100, 92, 110]);
+  assert.deepEqual(C.spread(base, { fit: sum(base) - 60, route: 5, shipper: 3, fees }).slice(3, 6), [70, 92, 110]);
+});
+
+test('chưa đo được vùng sổ hoặc sổ không có Shipper', () => {
+  const noShipper = base.filter((_, index) => index !== 3);
+  const wide = C.spread(noShipper, { fit: 1500, route: 4, fees: fees.map(fee => ({ ...fee, index: fee.index - 1 })) });
+  assert.equal(sum(wide), 1500);
+});
+
+test('ngoài trình duyệt, bề ngang tên cột phí ước theo số ký tự', () => {
+  assert.equal(C.feeHeadWidth('Lưu bãi'), 7 * 8 + 40);
+  assert.equal(C.feeHeadWidth(null), 40);
+});

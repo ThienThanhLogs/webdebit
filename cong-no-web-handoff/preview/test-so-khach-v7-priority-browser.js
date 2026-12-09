@@ -266,11 +266,16 @@ test('Còn nợ cuối tháng cùng một hàng với nhãn; ghi chú, trừ n�
       const list = document.querySelector('.pay-list').getBoundingClientRect(), entry = document.querySelector('.pay-head .entry-open').getBoundingClientRect();
       const slot = document.querySelector('.month-pay-slot');
       const edge = slot.getBoundingClientRect().right - parseFloat(getComputedStyle(slot).paddingRight);
-      return { note: box('.alloc-label').left - box('.receipt-ref').right, money: box('.receipt-sum').left - box('.alloc-lines').right, entryEdge: Math.round(edge - entry.right), list: list.width };
+      const block = document.querySelector('.pay-block').getBoundingClientRect();
+      return { note: box('.alloc-label').left - box('.receipt-ref').right, money: box('.receipt-sum').left - box('.alloc-lines').right,
+        entryEdge: Math.round(block.right - entry.right), slotEdge: Math.round(edge - entry.right), block: block.width, list: list.width };
     });
     assert.ok(gaps.note < 120, `${width}px: từ ghi chú sang Trừ nợ không phải đi qua khoảng trống: ${gaps.note}`);
     assert.ok(gaps.money < 120, `${width}px: từ Trừ nợ sang số tiền: ${gaps.money}`);
-    assert.equal(gaps.entryEdge, 0, 'SK-N4: nút Ghi phiếu thu ở mép phải ô phiếu của thẻ tháng');
+    // SO-GON-08 gói 3: khối phiếu rộng tối đa 800px; nút ở mép phải khối (mọi tháng một chỗ), màn 1280 vẫn chạm mép thẻ tháng.
+    assert.equal(gaps.entryEdge, 0, 'SK-N4: nút Ghi phiếu thu ở mép phải khối phiếu');
+    assert.ok(gaps.block <= 800, `${width}px: nút đứng gần bảng phiếu: khối ${gaps.block}`);
+    if (width === 1280) assert.equal(gaps.slotEdge, 0, '1280: nút vẫn ở mép phải ô phiếu như trước');
     assert.ok(gaps.list <= 860, `${width}px: bảng phiếu ôm theo nội dung: ${gaps.list}`);
   }
 }, world => {

@@ -62,17 +62,11 @@
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     // NUT-XOA-DONG-02: cột STT có ô tích trước số thứ tự; cột Thành tiền chừa lề phải cho nút ⋯ cuối dòng (36px + đệm).
     wide = [60, 116, 88, ...(shipper ? [90] : []), 92, 150, 136, ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 160];
-    const route = labels.indexOf('Tuyến');
-    const spare = Math.floor(fitWidth) - 28 - wide.reduce((sum, value) => sum + value, 0);
-    const extra = Math.max(0, spare);
-    const share = shipper ? Math.floor(extra / 2.4 + 10) : 0;
-    if (shipper) wide[3] += share;
-    wide[route] += extra - share;
-    if (fitWidth && spare < 0) {
-      const fromRoute = Math.min(-spare, wide[route] - 110);
-      wide[route] -= fromRoute;
-      if (shipper) wide[3] -= Math.min(-spare - fromRoute, wide[3] - 70);
-    }
+    // SO-GON-08 gói 3: chỗ dư cho tên cột phí một dòng trước, Tuyến và Shipper có trần (so-khach-v7-chia-cot.js).
+    const family = globalThis.getComputedStyle?.(root)?.fontFamily;
+    const font = family ? `600 14px ${family}` : '';
+    const fees = ownNames.map((name, index) => ({ index: labels.indexOf('Đơn giá') + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
+    wide = SoKhachV7ChiaCot.spread(wide, { fit: fitWidth ? Math.floor(fitWidth) - 28 : 0, route: labels.indexOf('Tuyến'), shipper: shipper ? 3 : -1, fees });
     // Vẫn không vừa (nhiều cột riêng ở màn 1280): bảng chuyến cuộn ngang trong khung như màn hẹp; tiêu đề cột đi cùng bảng.
     feeOver = Boolean(fitWidth) && wide.reduce((sum, value) => sum + value, 0) + 28 > Math.floor(fitWidth);
     widths = colTags(0, wide.length);

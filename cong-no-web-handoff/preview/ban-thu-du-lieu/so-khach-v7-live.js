@@ -16,7 +16,7 @@ const cur = `${parts[0]}-${pad(parts[1])}-01`;
 const prev = parts[1] === 1 ? `${parts[0] - 1}-12-01` : `${parts[0]}-${pad(parts[1] - 1)}-01`;
 const day = (month, d) => `${month.slice(0, 8)}${pad(d)}`;
 
-const trip = (id, month, d, container, price) => ({ id, month, container, carrier: 'Tàu thử', event_date: day(month, d),
+const trip = (id, month, d, container, price) => ({ id, month, container, carrier: 'Tàu thử', shipper: 'Chủ hàng thử', event_date: day(month, d),
   origin: 'Nơi A', destination: 'Nơi B', unit_price_vnd: price, other_fee_vnd: null, amount_vnd: price, status: 'confirmed',
   is_missing_price: false, is_fee_only: false, editable: true, info_editable: true, deleted: false, fee_lines: [] });
 const receipt = (id, date, amount) => ({ id, pid: `PH-${pad(id)}`, date, method: 'THU TIỀN', amount_vnd: amount, reference: null,
@@ -26,7 +26,8 @@ const receipt = (id, date, amount) => ({ id, pid: `PH-${pad(id)}`, date, method:
 const book = {
   version: 1,
   trips: [trip(1, prev, 3, 'DEMU1000001', '12000000'), trip(2, prev, 17, 'DEMU1000002', '15000000'),
-    trip(3, cur, 2, 'DEMU1000003', '13000000')],
+    { ...trip(3, cur, 2, 'DEMU1000003', '13000000'), amount_vnd: '13500000',
+      fee_lines: [{ id: 31, fee_type_id: 1, amount_vnd: '500000', note: null }] }],
   receipts: [receipt(1, day(prev, 10), '10000000'), receipt(2, day(prev, 25), '12000000')],
 };
 
@@ -46,7 +47,9 @@ function months() {
 }
 const ledger = () => {
   const rows = months();
-  return { status: 'active', customer_id: 1, version: book.version, demo: true, today_month: cur, fee_columns: [],
+  return { status: 'active', customer_id: 1, version: book.version, demo: true, today_month: cur,
+    // Bốn cột phụ phí riêng (tên giả, giống độ dài tên thật) để thấy cách chia bề ngang cột (SO-GON-08 gói 3).
+    fee_columns: [1, 2, 3, 4].map(id => ({ fee_type_id: id })),
     month_locks: [{ month: prev, locked: false }, { month: cur, locked: false }], vat: [], months: rows,
     total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips, adjustments: [], opening: [], source_exceptions: [],
     receipts: book.receipts, outgoing_offsets: [], legacy_rows: [],
@@ -55,6 +58,8 @@ const ledger = () => {
     sheet_receipts: { ready: [], review: [], ready_count: 0, review_count: 0 } };
 };
 const feeTypes = [
+  ...['Lưu bãi', 'Health + KĐ', 'Phí hủy', 'Sửa bill'].map((name, index) => ({ id: index + 1, name, kind: 'service',
+    sign: 'positive', system_key: null, active: true, sort: index + 1 })),
   { id: 7, name: 'Khác', kind: 'service', sign: 'positive', system_key: 'other', active: true, sort: 100 },
   { id: 8, name: 'Giảm trừ', kind: 'service', sign: 'negative', system_key: 'discount', active: true, sort: 101 },
 ];

@@ -14083,6 +14083,94 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   Object.assign(ctx, { contactPane, contactShown });
 };
 ;
+// @ts-check
+/* Sổ khách bản live: chia bề ngang cho các cột của bảng chuyến (SO-GON-08, gói 3). Hàm thuần; so-khach-v7-ui.js gọi mỗi lần
+ * vùng sổ đổi bề ngang. Không đổi bộ cột, thứ tự cột hay bề ngang tối thiểu của từng cột.
+ *
+ * Khung chính 1280×560 (và 1265 khi có thanh cuộn) giữ đúng như trước gói 3: tới mốc REF_FIT, chỗ dư chia như cũ (Shipper
+ * khoảng 2/5, Tuyến phần còn lại); thiếu chỗ thì Tuyến nhường tới 110px, rồi Shipper tới 70px.
+ * Phần rộng hơn mốc (màn rộng) chia theo thứ tự:
+ *   1. Cột phí riêng: được trước, tới khi tên loại phí nằm trên một dòng. Cột cần ít được trước, để nhiều tên vừa một dòng nhất.
+ *   2. Tuyến và Shipper tới mức trần, để chúng không ăn hết chỗ dư.
+ *   3. Phần còn lại chia đều cho mọi cột trừ STT; phần lẻ cho Tuyến. */
+const SoKhachV7ChiaCot = (() => {
+  'use strict';
+  const ROUTE_MAX = 300;
+  const SHIPPER_MAX = 240;
+  // Bề ngang dành cho cột ở khổ 1280 có thanh cuộn: vùng sổ đo được khoảng 1175px, trừ 28px lề; chừa thêm cho sai số phông chữ.
+  const REF_FIT = 1160;
+
+  /**
+   * @param {number[]} base bề ngang tối thiểu của từng cột
+   * @param {{ fit: number, route: number, shipper?: number, fees?: Array<{ index: number, need: number }> }} opts
+   *   fit: bề ngang dành cho các cột (vùng sổ trừ lề); 0 khi chưa đo được. fees: cột phí riêng và bề ngang cần cho tên một dòng.
+   * @returns {number[]}
+   */
+  function spread(base, { fit, route, shipper = -1, fees = [] }) {
+    const wide = base.slice();
+    const total = () => wide.reduce((sum, value) => sum + value, 0);
+    const spare = Math.floor(fit) - total();
+    if (spare < 0 || Math.floor(fit) <= REF_FIT) {
+      // Không rộng hơn khung 1280: đúng phép chia trước gói 3, kể cả 10px Shipper lấy của Tuyến khi không dư chỗ.
+      const extra = Math.max(0, spare);
+      const share = shipper >= 0 ? Math.floor(extra / 2.4 + 10) : 0;
+      if (shipper >= 0) wide[shipper] += share;
+      wide[route] += extra - share;
+      if (fit && spare < 0) {
+        const fromRoute = Math.min(-spare, wide[route] - 110);
+        wide[route] -= fromRoute;
+        if (shipper >= 0) wide[shipper] -= Math.min(-spare - fromRoute, wide[shipper] - 70);
+      }
+      return wide;
+    }
+    // Rộng hơn khung 1280: phần tới mốc chia như cũ, phần vượt mốc theo thứ tự ở đầu file.
+    const old = Math.max(0, REF_FIT - total());
+    const share = shipper >= 0 ? Math.min(old, Math.floor(old / 2.4 + 10)) : 0;
+    if (shipper >= 0) wide[shipper] += share;
+    wide[route] += old - share;
+    let rest = spare - old;
+    const wants = fees.map(fee => ({ index: fee.index, more: Math.max(0, Math.ceil(fee.need) - wide[fee.index]) }))
+      .filter(fee => fee.more > 0).sort((a, b) => a.more - b.more);
+    for (const fee of wants) {
+      const give = Math.min(fee.more, rest);
+      wide[fee.index] += give;
+      rest -= give;
+    }
+    const routeRoom = Math.max(0, ROUTE_MAX - wide[route]);
+    const shipperRoom = shipper >= 0 ? Math.max(0, SHIPPER_MAX - wide[shipper]) : 0;
+    const pair = Math.min(rest, routeRoom + shipperRoom);
+    let toShipper = shipper >= 0 ? Math.min(shipperRoom, pair, Math.floor(pair / 2.4 + 10)) : 0;
+    const toRoute = Math.min(routeRoom, pair - toShipper);
+    toShipper = Math.min(shipperRoom, pair - toRoute);
+    wide[route] += toRoute;
+    if (shipper >= 0) wide[shipper] += toShipper;
+    rest -= toRoute + toShipper;
+    if (rest > 0) {
+      const each = Math.floor(rest / (wide.length - 1));
+      for (let index = 1; index < wide.length; index += 1) wide[index] += each;
+      wide[route] += rest - each * (wide.length - 1);
+    }
+    return wide;
+  }
+
+  // Tên cột phí riêng là nút mở menu: chữ đậm 14px, đệm ô 5px mỗi bên, đệm nút 6px mỗi bên và viền, dấu ▾ cùng khoảng cách.
+  const FEE_HEAD_PAD = 40;
+  /** @type {CanvasRenderingContext2D | null | undefined} */
+  let pen;
+  /** Bề ngang cần để tên cột phí nằm một dòng; không đo được chữ (chạy ngoài trình duyệt) thì ước theo số ký tự. */
+  function feeHeadWidth(name, font = '') {
+    const text = String(name ?? '');
+    if (!font) return text.length * 8 + FEE_HEAD_PAD;
+    if (pen === undefined) pen = globalThis.document?.createElement('canvas')?.getContext?.('2d') ?? null;
+    if (!pen) return text.length * 8 + FEE_HEAD_PAD;
+    pen.font = font;
+    return Math.ceil(pen.measureText(text).width) + FEE_HEAD_PAD;
+  }
+
+  return { spread, feeHeadWidth, ROUTE_MAX, SHIPPER_MAX, REF_FIT };
+})();
+if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
+;
 /* Bản xem sổ khách ẩn danh: chỉ lấy số tiền từ SoKhachV7Model.
  * Bản live (initLive) chỉ giữ trạng thái, dựng ctx, vẽ đầu sổ và tự làm mới; mỗi vùng màn hình do một phần
  * so-khach-v7-*-ui.js vẽ, theo hợp đồng ctx ở so-khach-v7-ctx.js. */
@@ -14147,17 +14235,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     // NUT-XOA-DONG-02: cột STT có ô tích trước số thứ tự; cột Thành tiền chừa lề phải cho nút ⋯ cuối dòng (36px + đệm).
     wide = [60, 116, 88, ...(shipper ? [90] : []), 92, 150, 136, ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 160];
-    const route = labels.indexOf('Tuyến');
-    const spare = Math.floor(fitWidth) - 28 - wide.reduce((sum, value) => sum + value, 0);
-    const extra = Math.max(0, spare);
-    const share = shipper ? Math.floor(extra / 2.4 + 10) : 0;
-    if (shipper) wide[3] += share;
-    wide[route] += extra - share;
-    if (fitWidth && spare < 0) {
-      const fromRoute = Math.min(-spare, wide[route] - 110);
-      wide[route] -= fromRoute;
-      if (shipper) wide[3] -= Math.min(-spare - fromRoute, wide[3] - 70);
-    }
+    // SO-GON-08 gói 3: chỗ dư cho tên cột phí một dòng trước, Tuyến và Shipper có trần (so-khach-v7-chia-cot.js).
+    const family = globalThis.getComputedStyle?.(root)?.fontFamily;
+    const font = family ? `600 14px ${family}` : '';
+    const fees = ownNames.map((name, index) => ({ index: labels.indexOf('Đơn giá') + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
+    wide = SoKhachV7ChiaCot.spread(wide, { fit: fitWidth ? Math.floor(fitWidth) - 28 : 0, route: labels.indexOf('Tuyến'), shipper: shipper ? 3 : -1, fees });
     // Vẫn không vừa (nhiều cột riêng ở màn 1280): bảng chuyến cuộn ngang trong khung như màn hẹp; tiêu đề cột đi cùng bảng.
     feeOver = Boolean(fitWidth) && wide.reduce((sum, value) => sum + value, 0) + 28 > Math.floor(fitWidth);
     widths = colTags(0, wide.length);
