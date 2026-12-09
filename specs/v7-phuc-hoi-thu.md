@@ -65,7 +65,8 @@ Kết quả gửi lên `hao`: `{"format":1,"label","at","status","step","archive
   và thư mục giải mã không còn sau mỗi lượt.
 - [x] Sửa SQL của view: migration `2026-12-09-v7-view-so-sanh-hang.sql` (chỉ cú pháp, khối cuối so kết quả trước/sau); harness
   `PHUC-HOI.01` so `pg_get_viewdef` của mọi view và cả bảng băm trước/sau `pg_dump -Fc` → `pg_restore` (9/12/2026).
-- [ ] Migration đó lên `hao`, rồi lượt thật trên PC: `PASS`, `reported`; máy canh trên `hao` không báo.
+- [x] Migration đó lên `hao`, rồi lượt thật trên PC: `PASS`, `reported`; máy canh trên `hao` không báo (9/12/2026,
+  [nhật ký](../docs/deploys/2026-12-09-dien-tap-phuc-hoi.md)).
 
 ## Hoàn tác
 
