@@ -11,6 +11,8 @@
   --credit:#0f766e;--credit-soft:#e3f4f1;
   --nav:#16324f;--nav-ink:#c3d1e0;
   --radius:10px;--shadow:0 1px 3px #1f29371a;
+  /* Bo nhỏ: nút, ô nhập, chip (sm), khung phụ (md), hộp thoại (lg). --radius cho thẻ và khung lớn. */
+  --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
 }
 *{box-sizing:border-box}
 html{background:var(--page)}
