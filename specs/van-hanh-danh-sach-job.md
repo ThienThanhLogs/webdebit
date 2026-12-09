@@ -1,7 +1,8 @@
 # Quản lý job và code trên mọi máy
 
-Trạng thái: ĐỀ XUẤT. Ngày 9/12/2026 người dùng giao hướng làm ba phần ("viết spec làm 1 2 3"), sau khi job giá WeChat trên MSI
-ngưng 5 ngày mà không ai biết. Các chi tiết thiết kế bên dưới chưa chốt; câu hỏi cho người dùng nằm ở cuối.
+Trạng thái: ĐÃ CHỐT hướng và bốn trong năm câu hỏi mở ([`JOB-01`](../docs/decisions/job-01.md), 9/12/2026); phần 1 ĐÃ CÓ trong
+repo, phần 2–3 CHƯA LÀM. Ngày 9/12/2026 người dùng giao hướng làm ba phần ("viết spec làm 1 2 3"), sau khi job giá WeChat trên MSI
+ngưng 5 ngày mà không ai biết.
 
 ## Vấn đề
 
@@ -74,8 +75,9 @@ Code của các job ngoài repo này:
 - Lệnh `tools/v7_jobs.py` có hai việc:
   - `render`: viết lại bảng "Máy và việc" trong `van-hanh.md`, giữa hai dòng đánh dấu.
   - `verify`: kiểm cấu trúc file, `id` không trùng, và bảng trong `van-hanh.md` đúng với bản sinh ra.
-  `verify` chạy trong `npm run check`.
-- `web/v7_machine.py` thôi viết cứng `JOBS`: đọc các mục `machine=hao` có `kind` là systemd từ file. Hàm `_jobs` giữ nguyên.
+  `verify` chạy trong `npm run check` qua `tests/test_v7_jobs.py`.
+- `web/v7_machine.py` thôi viết cứng `JOBS`: đọc các mục có `tab: true` (chỉ nhận timer systemd trên `hao` có `late_after`), giữ
+  đúng 10 job và thứ tự cũ của tab. Hàm `_jobs` giữ nguyên.
 - Job ngoài phạm vi không vào danh sách. Mục cuối của `van-hanh.md` ghi một dòng liệt kê tên chúng để người trông máy khỏi hỏi.
 
 ## Phần 2: máy tự báo, máy canh và tab Máy chạy
@@ -129,8 +131,7 @@ Thứ tự:
 
 ## Nguồn quyết định
 
-- Người dùng giao hướng ba phần ngày 9/12/2026. Chưa có quyết định chốt nào; chốt xong thì ghi `docs/decisions/` (đề xuất mã
-  `JOB-01`).
+- [`JOB-01`](../docs/decisions/job-01.md): người dùng giao hướng ba phần và trả lời câu hỏi mở ngày 9/12/2026.
 - Liên quan: [`CANH-BAO-01`](../docs/decisions/canh-bao-01.md) (nhóm email, healthchecks.io), [`MAY-CHAY-01`](../docs/decisions/may-chay-01.md)
   (tab Máy chạy chỉ hiện tín hiệu thật), [`PHUC-HOI-THU-01`](../docs/decisions/phuc-hoi-thu-01.md) (khóa SSH có lệnh bắt buộc),
   [`WECHAT-01`](../docs/decisions/wechat-01.md) (WeChat chỉ một máy tính đăng nhập).
@@ -187,13 +188,8 @@ Thứ tự:
 
 ## Câu hỏi mở
 
-1. Khung giờ báo "máy im" của PC: theo giờ làm 7–20 giờ như nhóm Zalo, hay cả ngày? MSI tắt ban đêm có phải bình thường không?
-2. Email cho nhóm máy PC: một check mới riêng (đề xuất), hay gộp vào check Zalo?
-3. Job hỏng hoặc không rõ còn dùng không, cần người dùng chọn giữ (sửa) hay `retired`:
-   - Hermes "Đối chiếu cont" trên `anhhao`.
-   - `HTH-XingXing-AutoReply` trên MSI: task chạy lúc đăng nhập, trong khi job Hermes cùng việc đang tắt.
-   - `Webdebit Hermes Quan Ly` trên MSI: lần chạy cuối 7/11.
-   - `ZaloAgentNewPC`: đẩy vào gói `zalo-bundle-new-pc` mà web không đọc.
-   - `WebDebitInsuranceSync` trên `anhhao`: song song với job bảo hiểm trên `hao`.
-4. `D:\zalu` và `D:\remoteonha` lên GitHub dưới tài khoản nào?
-5. Container Hermes (`hermes-web`, `hermes-telegram`) có vào danh sách và máy canh không, hay để Hermes tự canh?
+Đã trả lời 9/12/2026 ([`JOB-01`](../docs/decisions/job-01.md)): máy im báo 7–20 giờ; cho nghỉ "Đối chiếu cont",
+`HTH-XingXing-AutoReply`, `Webdebit Hermes Quan Ly`, `ZaloAgentNewPC`, `WebDebitInsuranceSync`; `D:\zalu`, `D:emoteonha` lên
+`ThienThanhLogs` (riêng tư); container Hermes vào danh sách và máy canh.
+
+Còn mở: email cho nhóm máy PC là một check mới riêng (đề xuất) hay gộp vào check Zalo. Hỏi lại khi làm PR 2.
