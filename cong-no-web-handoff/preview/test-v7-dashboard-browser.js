@@ -552,7 +552,8 @@ test('điện thoại 390px: menu thu về nút ☰, năm người online nằm 
   assert.equal(await page.locator('.app-nav nav a').evaluateAll(links => links.filter(a => a.getBoundingClientRect().width > 0).length), 8);   // QUYEN-02, thêm Lịch sử (LICH-SU-GHI-SO-01), Hỏi đáp (HOI-MAN-01)
   await page.setViewportSize({ width: 1280, height: 720 });
   assert.equal(await page.locator('.dtable td.bar').first().isVisible(), true, 'màn rộng vẫn có thanh hạn trả');
-  await page.locator('#nav-toggle').click();
+  // Menu đang bung từ điện thoại, kéo rộng quá 760px: màn máy tính không có ☰ (như Sổ khách, SO-GON-08 mục 16), menu về dải 76px.
+  assert.equal(await page.locator('#nav-toggle').isVisible(), false, 'màn máy tính không có nút ☰');
   assert.deepEqual(await Promise.all([box('aside.app-nav'), box('main')]).then(([nav, m]) => [nav.width, m.left]), [76, 76]);
 }));
 
