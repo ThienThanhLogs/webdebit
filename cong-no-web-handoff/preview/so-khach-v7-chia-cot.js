@@ -75,8 +75,9 @@ const SoKhachV7ChiaCot = (() => {
   /** Bề ngang cần để tên cột phí nằm một dòng; không đo được chữ (chạy ngoài trình duyệt) thì ước theo số ký tự. */
   function feeHeadWidth(name, font = '') {
     const text = String(name ?? '');
-    if (pen === undefined) pen = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
-    if (!pen || !font) return text.length * 8 + FEE_HEAD_PAD;
+    if (!font) return text.length * 8 + FEE_HEAD_PAD;
+    if (pen === undefined) pen = globalThis.document?.createElement('canvas')?.getContext?.('2d') ?? null;
+    if (!pen) return text.length * 8 + FEE_HEAD_PAD;
     pen.font = font;
     return Math.ceil(pen.measureText(text).width) + FEE_HEAD_PAD;
   }

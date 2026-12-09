@@ -63,7 +63,8 @@
     // NUT-XOA-DONG-02: cột STT có ô tích trước số thứ tự; cột Thành tiền chừa lề phải cho nút ⋯ cuối dòng (36px + đệm).
     wide = [60, 116, 88, ...(shipper ? [90] : []), 92, 150, 136, ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 160];
     // SO-GON-08 gói 3: chỗ dư cho tên cột phí một dòng trước, Tuyến và Shipper có trần (so-khach-v7-chia-cot.js).
-    const font = `600 14px ${getComputedStyle(root).fontFamily}`;
+    const family = globalThis.getComputedStyle?.(root)?.fontFamily;
+    const font = family ? `600 14px ${family}` : '';
     const fees = ownNames.map((name, index) => ({ index: labels.indexOf('Đơn giá') + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
     wide = SoKhachV7ChiaCot.spread(wide, { fit: fitWidth ? Math.floor(fitWidth) - 28 : 0, route: labels.indexOf('Tuyến'), shipper: shipper ? 3 : -1, fees });
     // Vẫn không vừa (nhiều cột riêng ở màn 1280): bảng chuyến cuộn ngang trong khung như màn hẹp; tiêu đề cột đi cùng bảng.

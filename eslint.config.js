@@ -56,6 +56,7 @@ module.exports = [
         MayChayModel: "readonly",
         MayChayOffice: "readonly",
         TinhHinhModel: "readonly",
+        SoKhachV7ChiaCot: "readonly",
         CongNoFormat: "readonly",
         CongNoModal: "readonly",
         CongNoNet: "readonly",
