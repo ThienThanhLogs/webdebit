@@ -367,3 +367,42 @@ test('Máy chạy: một lần vẽ lỗi không làm trang thôi hỏi máy ch�
   await page.waitForRequest(request => new URL(request.url()).pathname === '/api/v7/machine/now', { timeout: 8000 });
   await page.waitForFunction(() => globalThis.__veLoi.sauLoi > 0, null, { timeout: 8000 });
 }));
+
+// JOB-01 phần 2: khối "Mọi job". Tông và câu do máy chủ tính (web/v7_job_status.py); trang chỉ xếp: dòng cần xem luôn hiện,
+// dòng ổn gập lại. Dữ liệu giả.
+const ALL_JOBS = [
+  { machine: 'hao', name: 'Máy chủ hao', head: 'Báo lúc 09:38', tone: 'ok', jobs: [
+    { id: 'api', name: 'API + web', every: 'luôn chạy', state: 'ok', tone: 'ok', text: 'Đang chạy', last: null, next: null, commit: null, dirty: null },
+    { id: 'hermes-web', name: 'Hermes của web', every: 'luôn chạy', state: 'running', tone: 'ok', text: 'Đang chạy từ 08:00 ngày 06/11', last: null, next: null, commit: null, dirty: null }] },
+  { machine: 'msi', name: 'MSI', head: 'Báo lúc 09:37', tone: 'bad', jobs: [
+    { id: 'gia-wechat', name: 'Giá WeChat', every: 'mỗi giờ', state: 'failed', tone: 'bad', text: 'Lỗi 2 lượt liền', last: at(9, 0), next: at(10, 0), commit: 'abc1234', dirty: 2 },
+    { id: 'zalu-collector', name: 'Zalu: bộ gom tin', every: 'mỗi phút', state: 'ok', tone: 'ok', text: 'Ổn', last: at(9, 37), next: at(9, 38), commit: null, dirty: null }] },
+  { machine: 'anhhao', name: 'PC anhhao', head: 'Im từ 18:10 ngày 05/11', tone: 'bad', jobs: [
+    { id: 'zalo-boss-alert', name: 'Báo tin sếp', every: 'luôn chạy', state: 'nodata', tone: 'off', text: 'Im từ 18:10 ngày 05/11', last: null, next: null, commit: null, dirty: null }] },
+];
+const allJobRows = page => page.locator('#alljobs-machines li:visible').allInnerTexts().then(rows => rows.map(row => row.replace(/\s+/g, ' ').trim()));
+
+for (const [name, viewport] of [['1280×720', { width: 1280, height: 720 }], ['390px', { width: 390, height: 780 }]]) {
+  test(`Máy chạy (${name}): khối "Mọi job" ẩn khi máy chủ chưa gửi; có thì chỉ hiện chỗ cần xem, phần ổn gập lại`, async () => {
+    await withPage({ data: () => base() }, async page => {
+      assert.equal(await page.locator('#alljobs').isHidden(), true);
+    }, viewport);
+    await withPage({ data: () => ({ ...base(), all_jobs: ALL_JOBS }) }, async page => {
+      assert.equal(await page.locator('#alljobs-head').innerText(), '2 chỗ cần xem trong 5 job');
+      assert.deepEqual(await allJobRows(page), ['Giá WeChat Lỗi 2 lượt liền · lần trước 09:00 6/11 · lần kế 10:00 6/11 · bản abc1234, 2 file sửa tay']);
+      assert.deepEqual(await page.locator('.aj-machine h3').allInnerTexts(), ['Máy chủ hao Báo lúc 09:38', 'MSI Báo lúc 09:37', 'PC anhhao Im từ 18:10 ngày 05/11']);
+      await page.locator('details[data-machine="anhhao"] summary').click();
+      await pollsApplied(page);
+      assert.equal(await page.locator('details[data-machine="anhhao"]').getAttribute('open'), '', 'mở rồi thì lượt hỏi kế không gập lại');
+      assert.ok((await allJobRows(page)).includes('Báo tin sếp Im từ 18:10 ngày 05/11'));
+      assert.deepEqual(await noOverflow(page), []);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    }, viewport);
+  });
+}
+
+test('Máy chạy: khối "Mọi job" không chèn được HTML từ tên hay câu', () => withPage({ data: () => ({ ...base(), all_jobs: [
+  { machine: 'msi', name: '<b>x</b>', head: '<i>y</i>', tone: 'bad', jobs: [{ id: 'a', name: '<img src=x onerror=alert(1)>', state: 'failed', tone: 'bad', text: '<u>z</u>' }] }] }) }, async page => {
+  assert.equal(await page.locator('#alljobs img, #alljobs u, #alljobs-machines b b').count(), 0);
+  assert.deepEqual(await allJobRows(page), ['<img src=x onerror=alert(1)> <u>z</u>']);
+}));

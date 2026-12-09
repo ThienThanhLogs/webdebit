@@ -519,6 +519,30 @@ class CollectTests(Base):
         self.assertIn("Không kiểm được phần làm mới bản thử (ImportError).", found)
         self.assertIn("Lưu WAL đang tắt.", found)
 
+    def test_all_jobs_go_to_their_own_group_and_a_failure_hides_nothing(self):
+        """JOB-01 phần 2 (9/12/2026): máy PC và container báo về nhóm maypc; module hỏng chỉ thành một dòng."""
+        quiet = {name: patch.object(dog, name, return_value=[]) for name in
+                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+        for item in quiet.values():
+            item.start()
+            self.addCleanup(item.stop)
+        rest = {"safety": lambda now: [], "offsite": lambda now: [], "zalo": lambda now: [], "zalo_bot": lambda now: [],
+                "disk": lambda now: [], "restore": lambda now: [], "wal": lambda now: [], "insurance": lambda now: [],
+                "staging": lambda now: ["Bản thử lỗi."]}
+        line = "MSI im từ 12:26 ngày 04/12: máy tắt, mất mạng hay task Webdebit Job Report dừng; các job trên máy không ai canh."
+        groups = dog.collect_groups(NOON, healthz="x", reconcile=self.path, snapshots=self.root, all_jobs=lambda now: [line], **rest)
+        self.assertIn(("maypc", [line]), groups)
+        found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                            all_jobs=lambda now: (_ for _ in ()).throw(ImportError("v7_job_status")), **rest)
+        self.assertIn("Không kiểm được phần mọi job (ImportError).", found)
+        self.assertIn("Bản thử lỗi.", found)
+
+    def test_all_jobs_default_reads_the_folder_from_the_environment(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", {"WEBDEBIT_JOB_REPORT_DIR": folder}):
+            self.assertEqual(dog.check_all_jobs(NOON), [])
+            (Path(folder) / "msi.json").write_text('{"format": 1}', encoding="utf-8")
+            self.assertEqual(dog.check_all_jobs(NOON), ["Không đọc được file báo job của MSI."])
+
     def test_staging_refresh_default_asks_systemd_through_systemctl_show(self):
         units = {"v7-staging-refresh.timer": {"LoadState": "loaded", "ActiveState": "active", "LastTriggerUSec": ""},
                  "v7-staging-refresh.service": {"Result": "exit-code", "ExecMainStatus": "6", "ExecMainExitTimestamp": "",
@@ -894,7 +918,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(set(routes), set(dog.GROUPS))
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL": "https://hc/main", "WEBDEBIT_ALERT_PING_URL_TIEN": "https://hc/tien"})
         self.assertEqual(routes, {"tien": "https://hc/tien", "luoi": "https://hc/tien", "saoluu": "https://hc/main", "zalo": "https://hc/main",
-                                  "baohiem": "https://hc/main", "banthu": "https://hc/main"})
+                                  "baohiem": "https://hc/main", "banthu": "https://hc/main", "maypc": "https://hc/main"})
         main, routes = dog.ping_routes({"WEBDEBIT_ALERT_PING_URL_LUOI": "https://hc/luoi", "WEBDEBIT_ALERT_PING_URL_ZALO": ""})
         self.assertEqual((main, routes), ("", {"luoi": "https://hc/luoi"}))
 

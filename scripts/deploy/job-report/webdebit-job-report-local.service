@@ -1,0 +1,12 @@
+# JOB-01 phần 2: báo container Docker trên hao; script: scripts/deploy/job-report/webdebit-job-report-local.
+# Chạy root vì đọc Docker. Cách cài: docs/v7-deploy-runbook.md, mục "Mọi job".
+[Unit]
+Description=Bao container Docker tren hao cho may canh (JOB-01)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/webdebit-job-report-local
+TimeoutStartSec=60
+PrivateTmp=true
+NoNewPrivileges=true

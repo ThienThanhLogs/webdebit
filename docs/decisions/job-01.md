@@ -18,8 +18,9 @@ Người dùng chốt ngày 9/12/2026, khi trả lời năm câu hỏi mở củ
 3. `D:\zalu` và `D:\remoteonha` lên GitHub làm repo **riêng tư dưới `ThienThanhLogs`**.
 4. Hai container Hermes (`hermes-web`, `hermes-telegram`) **vào danh sách và được máy canh theo dõi**.
 
-Câu "email cho job trên PC là check mới riêng hay gộp vào Zalo" người dùng chưa trả lời; mặc định theo đề xuất của spec là một
-check mới riêng, sẽ hỏi lại khi làm PR 2 (cần người dùng tạo check trên healthchecks.io).
+Câu "email cho job trên PC là check mới riêng hay gộp vào Zalo" người dùng chưa trả lời, kể cả khi được hỏi lại lúc giao phần 2;
+làm theo mặc định là một check mới riêng (`WEBDEBIT_ALERT_PING_URL_MAYPC`, chưa có thì về check chính). Người dùng tạo check trên
+healthchecks.io.
 
 ## Ngày / nguồn
 
@@ -28,8 +29,11 @@ code và job, rồi giao "viết spec làm 1 2 3" và trả lời câu hỏi m�
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT các điểm trên. Phần 1 (danh sách, bảng sinh, tab đọc danh sách) ĐÃ CÓ trong repo từ PR của quyết định này; phần 2 (máy
-báo, máy canh) và phần 3 (Git, bản ghim) CHƯA LÀM.
+ĐÃ CHỐT các điểm trên. Phần 1 (danh sách, bảng sinh, tab đọc danh sách) ĐÃ CÓ trong repo từ PR của quyết định này. Phần 2
+(máy báo trên PC, lệnh nhận và bước báo container trên `hao`, nhóm `maypc` của máy canh, khối Mọi job trên tab) ĐÃ CÓ trong repo
+từ 9/12/2026 (người dùng giao "Làm phần 2"); cài lên `hao` và hai PC theo
+[runbook](../v7-deploy-runbook.md#mọi-job-máy-pc-tự-báo-container-trên-hao-bổ-sung-9122026--webdebit-job-report-task-webdebit-job-report),
+trạng thái cài ở nhật ký trong `deploys/`. Phần 3 (Git, bản ghim) CHƯA LÀM.
 
 Trạng thái thật ngày 9/12/2026, do Claude làm theo câu 2: hai task trên MSI và `ZaloAgentNewPC` đã `Disable`, job Hermes "Đối
 chiếu cont" đã pause. `WebDebitInsuranceSync` **còn bật**: phiên đang kiểm việc tắt task này tắt theo điều kiện riêng của
