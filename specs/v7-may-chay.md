@@ -80,6 +80,22 @@ Cách làm và lý do:
 
 Giới hạn: nhật ký job chỉ có lần chạy gần nhất của mỗi job lúc mở trang, các lần sau tích lũy trong tab đó; đóng tab là mất, và lần chạy lúc tab ẩn cũng không vào nhật ký, trừ lần gần nhất. Việc hộp chờ theo RAM của API, API khởi động lại thì dựng lại từ Lịch sử theo `v7_inbox.py`.
 
+## Mọi job trên mọi máy (JOB-01 phần 2)
+
+Bổ sung 9/12/2026 ([`JOB-01`](../docs/decisions/job-01.md), [spec](van-hanh-danh-sach-job.md#phần-2-máy-tự-báo-máy-canh-và-tab-máy-chạy)).
+Người trông máy mở tab để biết "có máy hay job nào đang hỏng không", nên khối này trả lời câu đó trước:
+
+- Đầu khối một câu: "N chỗ cần xem trong M job" (vàng/đỏ) hoặc "M job trên K nơi, không có gì cần xem".
+- Mỗi máy một nhóm (máy chủ `hao`, MSI, PC `anhhao`, GitHub, Google), đầu nhóm là "Báo lúc HH:MM", "Im từ HH:MM ngày dd/mm"
+  (đỏ) hay "Chưa báo về" (xám).
+- Dòng cần xem (tông vàng/đỏ) luôn hiện. Dòng ổn và dòng xám (tắt có chủ ý, canh nơi khác, máy chưa báo) gập trong
+  "Xem N job ổn hoặc không cần canh"; mở rồi thì lượt hỏi kế không gập lại.
+- Một dòng: tên job rồi câu tình trạng, lượt trước, lượt kế, bản đang chạy (7 ký tự commit, số file sửa tay).
+
+Câu và tông do máy chủ tính (`web/v7_job_status.py`, cùng bộ đọc với máy canh), trang chỉ xếp. Dữ liệu là khóa `all_jobs` của
+`GET /api/v7/machine/now`, đọc lại 30 giây một lần; không có thì khối ẩn. Kiểu dòng giống nhóm "Máy Zalo". Test:
+`preview/test-may-chay-browser.js` (ẩn khi chưa có, gập phần ổn, giữ mở qua lượt hỏi, không chèn HTML, khổ 390px không tràn).
+
 ## Quản lý Hermes (ĐỀ XUẤT)
 
 Người dùng muốn Hermes Agent làm quản lý công việc của văn phòng (chat, 6/11/2026). Các job vẫn là script tất định và tự chạy theo lịch; Hermes không điều khiển chúng và không nằm trong vòng đối soát. Ba việc của quản lý:

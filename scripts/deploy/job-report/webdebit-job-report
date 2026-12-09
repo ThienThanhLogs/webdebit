@@ -1,0 +1,26 @@
+#!/bin/sh
+# JOB-01 phần 2: nhận file báo job từ PC (tools/job_reporter.py). Lệnh bắt buộc của một khóa SSH:
+#   restrict,from="<IP tailnet của PC>",command="/usr/local/sbin/webdebit-job-report <máy>" ssh-ed25519 AAAA… webdebit-job-report
+# Tên máy là đối số cố định trong authorized_keys, PC không chọn được; "hao" để dành cho bước báo container trên chính hao.
+# Đọc stdin tối đa 65536 byte; quá cỡ hay rỗng thì bỏ cả lượt, không ghi nửa chừng. Ghi nguyên khối vào
+# /var/lib/webdebit-job-report/<máy>.json cho máy canh và API (nhóm v7app) đọc; khuôn và trường kiểm ở web/v7_job_status.py.
+set -eu
+label=${1:-}
+case $label in
+    ''|-*|hao|*[!a-z0-9-]*) echo "bad label" >&2; exit 2 ;;
+esac
+[ "${#label}" -le 32 ] || { echo "bad label" >&2; exit 2; }
+dir=${WEBDEBIT_JOB_REPORT_DIR:-/var/lib/webdebit-job-report}
+umask 027
+tmp=$(mktemp "$dir/.$label.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+head -c 65537 > "$tmp"
+size=$(wc -c < "$tmp")
+if [ "$size" -eq 0 ] || [ "$size" -gt 65536 ]; then
+    echo "bad size" >&2
+    exit 3
+fi
+chmod 640 "$tmp"
+mv -f "$tmp" "$dir/$label.json"
+trap - EXIT
+echo ok

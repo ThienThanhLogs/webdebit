@@ -367,6 +367,29 @@ const MayChayModel = (() => {
     return { tone: worst, head: `Bot Zalo báo lúc ${hhmm(bot.at)}`, rows };
   }
 
-  return { ORDER, NAMES, BEAT, zaloLines, botLines, idleLine, todayMoney, jobEvent, duration, RESULT, resultOf, secOfDay, clockOf, hhmm, money, millions, fromTrace, fromCounts, fromRow, slotKind, byDay, stageNow, stationInfo, gateMarks, sentence, logLines, withNames, taskCustomer, drill };
+  // JOB-01 phần 2: khối "Mọi job". `groups` là phần `all_jobs` của /api/v7/machine/now: mỗi máy một nhóm, tông và câu do máy chủ tính.
+  // Dòng cần xem (warn/bad) luôn hiện; dòng ổn và dòng xám (tắt có chủ ý, canh nơi khác, máy chưa báo) gập lại, mở khi cần.
+  const dayMonth = iso => `${hhmm(iso)} ${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
+  function jobRowText(job) {
+    const parts = [job.text];
+    if (job.last) parts.push(`lần trước ${dayMonth(job.last)}`);
+    if (job.next) parts.push(`lần kế ${dayMonth(job.next)}`);
+    if (job.commit) parts.push(`bản ${job.commit}${Number.isInteger(job.dirty) && job.dirty > 0 ? `, ${job.dirty} file sửa tay` : ''}`);
+    return parts.join(' · ');
+  }
+  function allJobsLines(groups) {
+    if (!Array.isArray(groups) || !groups.length) return null;
+    const machines = groups.map(group => {
+      const rows = (group.jobs ?? []).map(job => ({ id: job.id, name: job.name, text: jobRowText(job), tone: TONE_RANK[job.tone] === undefined ? 'off' : job.tone }));
+      return { machine: group.machine, name: group.name, head: group.head || '', headTone: group.head_tone ?? group.tone, tone: group.tone,
+        problems: rows.filter(row => row.tone === 'warn' || row.tone === 'bad'), fine: rows.filter(row => row.tone === 'ok' || row.tone === 'off') };
+    });
+    const bad = machines.reduce((n, item) => n + item.problems.length, 0) + machines.filter(item => item.tone === 'bad' && !item.problems.length).length;
+    const total = machines.reduce((n, item) => n + item.problems.length + item.fine.length, 0);
+    const tone = machines.some(item => item.tone === 'bad' || item.problems.some(row => row.tone === 'bad')) ? 'bad' : bad ? 'warn' : 'ok';
+    return { tone, head: bad ? `${bad} chỗ cần xem trong ${total} job` : `${total} job trên ${machines.length} nơi, không có gì cần xem`, machines };
+  }
+
+  return { ORDER, NAMES, BEAT, zaloLines, botLines, allJobsLines, idleLine, todayMoney, jobEvent, duration, RESULT, resultOf, secOfDay, clockOf, hhmm, money, millions, fromTrace, fromCounts, fromRow, slotKind, byDay, stageNow, stationInfo, gateMarks, sentence, logLines, withNames, taskCustomer, drill };
 })();
 if (typeof module !== 'undefined') module.exports = MayChayModel;

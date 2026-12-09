@@ -1,0 +1,20 @@
+#!/bin/sh
+# JOB-01 phần 2: báo container Docker trên hao cho máy canh và tab Máy chạy (chúng chạy dưới v7app, không đọc được Docker).
+# Chạy root qua webdebit-job-report-local.timer, 5 phút một lần. Chỉ đọc `docker inspect`: tên, đang chạy, giờ bật, số lần khởi động lại
+# của mọi container; không biến môi trường, không nhãn. Ghi nguyên khối /var/lib/webdebit-job-report/hao.json (640, nhóm v7app).
+set -eu
+dir=${WEBDEBIT_JOB_REPORT_DIR:-/var/lib/webdebit-job-report}
+docker=${DOCKER:-docker}
+umask 027
+tmp=$(mktemp "$dir/.hao.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+names=$("$docker" ps -aq)
+items=""
+if [ -n "$names" ]; then
+    # shellcheck disable=SC2086  # mã container là chữ hex, tách theo khoảng trắng là đúng ý
+    items=$("$docker" inspect --format '{"name":{{json .Name}},"running":{{json .State.Running}},"started_at":{{json .State.StartedAt}},"restarts":{{json .RestartCount}}}' $names | paste -sd, -)
+fi
+printf '{"format":1,"machine":"hao","at":"%s","docker":[%s]}\n' "$(date -Iseconds)" "$items" > "$tmp"
+chmod 640 "$tmp"
+mv -f "$tmp" "$dir/hao.json"
+trap - EXIT

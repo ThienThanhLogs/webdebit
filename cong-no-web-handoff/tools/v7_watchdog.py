@@ -12,7 +12,8 @@ còn chuyến mới, hộp việc của API còn tính được, các timer còn
 thật (`v7_safety_net.py`, LUOI-AN-TOAN-01; chỉ ghi file mốc của chính nó), máy
 Zalo còn báo nhịp tim (ZALO-AGENT-01, 7–20 giờ), bot Zalo hỏi đáp còn chạy, còn nhận tin (ZALO-BOT-01, 7–20 giờ) và job giấy bảo
 hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, bổ sung 9/12/2026, `v7_insurance_watch.py`; chỉ ghi file mốc của chính nó), bản thử
-còn được làm mới mỗi đêm (MIGRATION-BAN-THU-01, bổ sung 9/12/2026, `v7_staging_watch.py`; chỉ hỏi systemd). Rồi báo về
+còn được làm mới mỗi đêm (MIGRATION-BAN-THU-01, bổ sung 9/12/2026, `v7_staging_watch.py`; chỉ hỏi systemd), máy PC còn báo và
+job của chúng, container Hermes còn chạy (JOB-01 phần 2, bổ sung 9/12/2026, `web/v7_job_status.py`). Rồi báo về
 healthchecks.io: ổn thì ping thường, có việc thì ping /fail kèm danh sách. hao tắt hay mất mạng thì không còn ping và dịch vụ đó
 tự gửi email, nên không dùng Uptime Kuma nằm trên chính hao.
 
@@ -119,6 +120,9 @@ GROUPS: dict[str, tuple[str, ...]] = {
     # Bản thử (9/12/2026, MIGRATION-BAN-THU-01): lỗi mã 6 kéo dài tới khi migration lên máy thật, nên có chỗ cho check riêng để
     # khỏi che lỗi sao lưu; chưa có thì đi chung check sao lưu (lượt làm mới là một lần phục hồi bản sao lưu).
     "banthu": ("WEBDEBIT_ALERT_PING_URL_BANTHU", "WEBDEBIT_ALERT_PING_URL_SAOLUU"),
+    # Mọi job (JOB-01 phần 2, bổ sung 9/12/2026): máy PC im 7–20 giờ, job `alert: may-pc` trên PC tắt/lỗi/trễ, container Hermes
+    # trên hao dừng. Check riêng theo JOB-01; chưa có thì về check chính.
+    "maypc": ("WEBDEBIT_ALERT_PING_URL_MAYPC",),
 }
 MAIN_URL = "WEBDEBIT_ALERT_PING_URL"
 
@@ -424,6 +428,16 @@ def check_staging_refresh(now: dt.datetime) -> list[str]:
     return v7_staging_watch.check(now.timestamp(), systemctl_show)
 
 
+def check_all_jobs(now: dt.datetime) -> list[str]:
+    """Máy PC còn báo và job của chúng còn chạy, container Hermes còn chạy (JOB-01 phần 2). Bộ đọc dùng chung với khối Mọi job của
+    tab Máy chạy (`web/v7_job_status.py`), import muộn như `check_zalo_bot`; thư mục báo chưa có thì im."""
+    web = str(Path(__file__).resolve().parents[1] / "web")
+    if web not in sys.path:
+        sys.path.insert(0, web)
+    import v7_job_status
+    return v7_job_status.check(now.timestamp())
+
+
 def check_disk_health(now: dt.datetime, *, save_state: bool = True) -> list[str]:
     """Ổ cứng còn khỏe theo SMART (CANH-BAO-01, bổ sung 3/12/2026). Module riêng, import muộn như lưới an toàn."""
     import v7_smart_watch
@@ -663,10 +677,12 @@ def collect(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots: Path,
             restore: Callable[[dt.datetime], list[str]] = check_restore_drills,
             wal: Callable[[dt.datetime], list[str]] = check_wal,
             insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance,
-            staging: Callable[[dt.datetime], list[str]] = check_staging_refresh) -> list[str]:
+            staging: Callable[[dt.datetime], list[str]] = check_staging_refresh,
+            all_jobs: Callable[[dt.datetime], list[str]] = check_all_jobs) -> list[str]:
     """Mọi dòng của mọi nhóm, theo thứ tự phép kiểm."""
     groups = collect_groups(now, healthz=healthz, reconcile=reconcile, snapshots=snapshots, show=show, safety=safety, offsite=offsite,
-                            zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore, wal=wal, insurance=insurance, staging=staging)
+                            zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore, wal=wal, insurance=insurance, staging=staging,
+                            all_jobs=all_jobs)
     return [line for _, lines in groups for line in lines]
 
 
@@ -679,7 +695,8 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
                    restore: Callable[[dt.datetime], list[str]] = check_restore_drills,
                    wal: Callable[[dt.datetime], list[str]] = check_wal,
                    insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance,
-                   staging: Callable[[dt.datetime], list[str]] = check_staging_refresh) -> list[tuple[str, list[str]]]:
+                   staging: Callable[[dt.datetime], list[str]] = check_staging_refresh,
+                   all_jobs: Callable[[dt.datetime], list[str]] = check_all_jobs) -> list[tuple[str, list[str]]]:
     """(nhóm, dòng) cho từng phép kiểm, theo thứ tự. Một phép kiểm hỏng không được che các phép kiểm khác."""
     moment = now.timestamp()
     off = debt_sheet_off()
@@ -699,7 +716,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("saoluu", "diễn tập phục hồi", lambda: restore(now)), ("saoluu", "lưu WAL", lambda: wal(now)),
         ("banthu", "làm mới bản thử", lambda: staging(now)),
         ("zalo", "máy Zalo", lambda: zalo(now)), ("zalo", "bot Zalo", lambda: zalo_bot(now)),
-        ("baohiem", "giấy bảo hiểm Zalo", lambda: insurance(now)))
+        ("baohiem", "giấy bảo hiểm Zalo", lambda: insurance(now)), ("maypc", "mọi job", lambda: all_jobs(now)))
     found: list[tuple[str, list[str]]] = []
     for group, label, check in checks:
         try:

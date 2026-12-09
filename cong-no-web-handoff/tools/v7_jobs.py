@@ -1,7 +1,8 @@
 """Danh sách job chung trên mọi máy (JOB-01, specs/van-hanh-danh-sach-job.md phần 1).
 
 Nguồn duy nhất là `web/v7_jobs.json`. Bảng "Máy và việc" trong `docs/van-hanh.md` sinh từ file đó, giữa hai dòng đánh dấu;
-tab Máy chạy (`web/v7_machine.py`) đọc các mục `tab: true`. Không đọc máy nào, không ghi gì ngoài `van-hanh.md` khi gọi `render`.
+tab Máy chạy (`web/v7_machine.py`) đọc các mục `tab: true`; khối Mọi job và nhóm máy PC của máy canh (`web/v7_job_status.py`)
+đọc mọi mục. Không đọc máy nào, không ghi gì ngoài `van-hanh.md` khi gọi `render`.
 
     python tools/v7_jobs.py render    viết lại bảng trong docs/van-hanh.md
     python tools/v7_jobs.py verify    kiểm khuôn file và bảng đúng bản sinh (test_v7_jobs chạy cái này trong npm run check)
@@ -23,7 +24,7 @@ BEGIN, END = "<!-- v7_jobs: bảng sinh từ web/v7_jobs.json, sửa ở đó r�
 MACHINES = {"hao": "`hao`", "msi": "PC `msi`", "anhhao": "PC `anhhao`", "github": "GitHub", "google": "Google"}
 KINDS = ("systemd-timer", "systemd-service", "systemd-socket", "in-api", "cron", "docker", "win-task", "hermes-cron", "external")
 ALERTS = {"tien": "tiền", "luoi-an-toan": "lưới an toàn", "sao-luu": "sao lưu", "zalo": "Zalo", "nhip-song": "**nhịp sống**",
-          "may-pc": "máy PC", "rieng": "check riêng", "github": "email GitHub", "khong": "không ai"}
+          "may-pc": "máy PC và container", "rieng": "check riêng", "github": "email GitHub", "khong": "không ai"}
 STATUSES = {"on": "chạy", "paused": "tạm dừng", "off": "tắt", "retired": "nghỉ"}
 PINS = ("deploy-hao", "thu-muc-sha", "ghim-tay", "khong")
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
@@ -33,7 +34,7 @@ FORBIDDEN = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b|https?://|hc-ping|BEGIN [A-
 TEXT = ("name", "does", "every", "stop")
 OPTIONAL_TEXT = ("note", "alert_when", "reason")
 KEYS = {"id", "name", "does", "machine", "kind", "ref", "every", "late_after", "hours", "writes_money", "alert", "alert_when",
-        "stop", "code", "status", "reason", "note", "tab"}
+        "stop", "code", "status", "reason", "note", "tab", "always_on"}
 
 
 def load(path: Path = JOBS_FILE) -> list[dict[str, Any]]:
@@ -93,6 +94,8 @@ def problems(jobs: list[dict[str, Any]]) -> list[str]:
         if code is not None and not (isinstance(code, dict) and set(code) <= {"repo", "path", "pin"} and isinstance(code.get("repo"), str)
                                      and isinstance(code.get("path"), str) and code.get("pin") in PINS):
             say(f"{key}: code là {{repo, path, pin}} với pin trong {', '.join(PINS)}")
+        if "always_on" in job and (job["always_on"] is not True or job.get("kind") != "win-task"):
+            say(f"{key}: always_on chỉ nhận true, cho task Windows chạy suốt (máy canh báo khi task không chạy)")
         if job.get("tab") is not None:
             if job.get("tab") is not True:
                 say(f"{key}: tab chỉ nhận true")

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import v7_job_status
 from v7_api_validate import ApiError
 from v7_price_queue import debt_sheet_off
 
@@ -454,7 +455,8 @@ def now_view(now: float | None = None) -> dict[str, Any]:
     folder = base_dir()
     rows = jobs(now)
     return {"now": datetime.fromtimestamp(now, VN).isoformat(timespec="seconds"), "run": _current_run(folder, rows, now),
-            "jobs": rows, "office": _office(folder, now), "zalo": zalo(now), "zalo_bot": zalo_bot(now), "debt_sheet_off": debt_sheet_off()}
+            "jobs": rows, "office": _office(folder, now), "zalo": zalo(now), "zalo_bot": zalo_bot(now), "debt_sheet_off": debt_sheet_off(),
+            "all_jobs": v7_job_status.cached(now)}   # khối Mọi job (JOB-01 phần 2), đọc lại 30 giây một lần
 
 
 def view(now: float | None = None) -> dict[str, Any]:

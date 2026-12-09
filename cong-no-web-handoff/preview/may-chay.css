@@ -112,6 +112,10 @@
 .mc .zr b{flex:0 0 9.5em;font-weight:600}
 .mc .zr-warn span{color:var(--warning);font-weight:600}
 .mc .zr-bad span{color:var(--critical);font-weight:600}
+.mc .zr-off span{color:var(--ink-2)}
+.mc .aj-machine{margin-top:6px}
+.mc .aj-machine h3{font-size:14px;margin:6px 0 0;font-weight:600}
+.mc .aj-machine summary{font-size:14px;color:var(--ink-2);padding:4px 0;min-height:24px;cursor:pointer}
 /* Kiểm booking (KIEM-BOOKING-01): dòng trạng thái lượt, nút nhóm có số (nhóm đụng tiền trước), danh sách mở ngay dưới. */
 .mc .booking{margin-top:8px;padding:7px 8px;white-space:normal}
 .mc .bk-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
