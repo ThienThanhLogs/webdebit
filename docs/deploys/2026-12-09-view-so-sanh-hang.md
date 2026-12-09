@@ -52,12 +52,19 @@ Gói `scripts/deploy/release-paths.txt` của `97f7df07`, qua `webdebit-release.
 
 ## Trùng việc với một phiên khác
 
-Phiên viết #927 cũng triển khai đợt này cùng lúc. Từ 05:50:24 UTC, đúng lúc lượt áp thật vừa xong, phiên đó ghi bản sao và log
-thử của nó vào cùng thư mục `/srv/v7/backup-20261209-view-so-sanh-hang/` (các file `*-thu*`, `fp*`, `v7-truoc-thu.dump`). Đã
-nhắn phiên đó dừng. DB thật chỉ có một dòng áp, vì `v7_migrate.py` từ chối áp lần hai.
+Phiên viết #927 đang giữ lượt ghi `hao` do phiên điều phối cấp. Lượt áp này do người dùng giao thẳng trong chat, không qua phiên
+điều phối, nên hai phiên chạy song song. Từ 05:50:22 tới 05:51:05 UTC, phiên #927 thử song song trên DB tạm
+`thu_view_so_sanh_hang` và ghi vào cùng thư mục `/srv/v7/backup-20261209-view-so-sanh-hang/`:
 
-Bài học: hai phiên cùng làm một đợt ghi `hao` thì phải có một phiên điều phối cấp lượt ghi. Ở đây người dùng giao thẳng trong chat,
-nên không đi qua phiên điều phối.
+- Các file của phiên đó: hai file migration, `fp.sql`, bảng băm, checker, `v7-truoc-thu.dump(.sha256)`, `ap-thu-*.log`,
+  `rb-thu.log`, `checker-thu-*.log`, `fp-thu-*.txt`. Thư mục `truoc-view/` là của lượt áp thật.
+- Kết quả thử: khôi phục xong thì checker đạt; `rollback.sql` thì lệch đúng `v_vat_row_legacy`; áp hai lần thì đạt; dấu vân tay
+  tiền trùng. DB tạm đã xóa.
+- Dump lấy lúc 05:50:25 UTC, sau lượt áp thật, nên đây không phải lượt thử trước.
+
+Phiên đó xác nhận không chạy `v7_migrate.py apply` hay release. DB thật có đúng một dòng áp.
+
+Từ nay mọi lần ghi `hao` đều xin lượt ở phiên điều phối trước, kể cả việc người dùng giao thẳng.
 
 Bằng chứng ngoài Git: `/srv/v7/backup-20261209-view-so-sanh-hang/truoc-view/` trên `hao` (thư mục 700, chủ `postgres`).
 
