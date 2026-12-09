@@ -102,7 +102,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger td.missing{background:var(--warning-soft);color:#6b4000;font-size:14px;font-weight:600}
 /* GIA-BOOKING-01: giá booking gợi ý dưới chữ "chưa có giá"; bấm ô là điền sẵn, Enter mới ghi. */
 .ledger td.missing>.booking-fill{display:block;color:var(--ink-2);font-size:13px;font-weight:400;white-space:nowrap;text-decoration:underline dotted;text-underline-offset:3px}
-.route-cell{white-space:nowrap;overflow:hidden!important;text-overflow:ellipsis}.route-cell .info-edit{display:inline;padding:0;cursor:pointer}.route-cell .info-edit:focus-visible{outline:2px solid #2a78d6}.route-cell input.info-input{display:inline-block;width:100%;min-width:70px}.route-arrow{color:var(--ink-2)}
+.route-cell{white-space:nowrap;overflow:hidden!important;text-overflow:ellipsis}.route-cell .info-edit{display:inline;padding:0;cursor:text}.route-cell .info-edit:focus-visible{outline:2px solid #2a78d6}.route-cell input.info-input{display:inline-block;width:100%;min-width:70px}.route-arrow{color:var(--ink-2)}
 /* SK-N5: Tuyến không vừa thì cắt nơi đi trước (còn một hai chữ và "…"), giữ nơi đến; chữ đủ ở chữ rê chuột (so-khach-v7-ui.js).
    Ô td vẫn là ô bảng để cao theo dòng và nhận nền của dòng (dòng KHÁC, dòng vừa chuyển); hộp flex là div .route-in bên trong
    (con: nơi đi, mũi tên, nơi đến — so-khach-v7-trips-ui.js route()). Đặt flex thẳng lên td làm ô tách khỏi dòng (28/11/2026). */
@@ -168,7 +168,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .trip-list tr[data-row]>td.trip-amount{background:var(--col-total-body);color:var(--col-total-ink);font-weight:600}
 /* Cùng khoảng đệm ở tiêu đề, ô tiền và tổng để số không dính mép màu. */
 .ledger .columns th.num,.trip-list td.num,.ledger tr.subtotal td.num{padding-left:10px;padding-right:10px;font-variant-numeric:tabular-nums}
-.trip-list td:has(>:is(.money-input,.fee-own-input):focus){outline:2px solid #145fa9;outline-offset:-2px}
+.trip-list td:has(>:is(.money-input,.fee-own-input):focus){outline:2px solid var(--accent-ink);outline-offset:-2px;background:var(--surface)}
 .ledger .trip-list td>input:is(.money-input,.fee-own-input){display:block;box-sizing:border-box;width:100%;height:26px;margin:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;text-align:right;box-shadow:none}
 /* SK-G4: lời nhắc đơn vị ở ô Đơn giá đang sửa nổi ngay dưới ô (che tạm hàng dưới), không xuống dòng trong ô nên hàng không cao
    thêm và bảng không nhảy. Chữ nhắc do so-khach-v7-edit-ui.js unitHint() đặt. */

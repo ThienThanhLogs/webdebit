@@ -81,14 +81,16 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .trip-list:not(.no-shipper) td:nth-child(n+2):nth-child(-n+7):not(:has(button,input,small,select)),
 .trip-list.no-shipper td:nth-child(n+2):nth-child(-n+6):not(:has(button,input,small,select)){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trip-list td:nth-child(2){font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:.2px}
-.ledger td.fee:empty::before{content:'–';color:#8193a6}
+/* SO-GON-08 (gói 2): dấu gạch ô phí trống --ink-3 (5,8:1 trên nền cột phí), nhạt hơn số; dòng cộng chưa có số để trống. */
+.ledger td.fee:empty::before{content:'–';color:var(--ink-3)}.ledger tr.subtotal td.fee:empty::before{content:none}
 /* PHU-PHI-01: cụm cột phụ phí (cột riêng của sổ + Khác), khung Chi tiết phụ phí, cài đặt loại phụ phí. */
 .ledger .columns th.fee-h{background:var(--col-fee);color:var(--col-fee-ink);text-align:right}
 .ledger td.fee{background:var(--col-fee-body)}.ledger.locked td.fee{background:var(--line-soft)}
-.ledger td.fee.fee-edit,.ledger td.fee-other{cursor:pointer}
-.ledger td.fee.fee-edit:hover,.ledger td.fee.fee-edit:focus-visible,.ledger td.fee-other:hover,.ledger td.fee-other:focus-visible,.ledger td.fee-other.open{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.ledger td.fee.fee-edit{cursor:text}.ledger td.fee-other{cursor:pointer}
+.ledger td.fee.fee-edit:hover,.ledger td.fee-other:hover{outline:1px solid var(--accent);outline-offset:-1px}
+.ledger td.fee.fee-edit:focus-visible,.ledger td.fee-other:focus-visible,.ledger td.fee-other.open{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .ledger td.fee-other small{display:block;color:var(--ink-3);font-size:14px;line-height:1.1;font-weight:400}
-.ledger td.fee-other .fee-plus{display:none;color:var(--accent-ink);font-size:14px}.ledger td.fee-other .fee-dash{color:#8193a6}
+.ledger td.fee-other .fee-plus{display:none;color:var(--accent-ink);font-size:14px}.ledger td.fee-other .fee-dash{color:var(--ink-3)}
 .trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other .fee-plus{display:inline}
 .trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other .fee-dash{display:none}
 .ledger td.fee input.fee-own-input{width:100%;height:28px;border:1px solid var(--accent-ink);border-radius:var(--radius-sm);text-align:right;padding:0 4px;font:inherit}
@@ -248,7 +250,8 @@ div.lock-ask button,li.lock-ask button{margin-left:0}
 .void-toggle:focus-visible{outline:2px solid var(--accent-ink)}
 .month-stats{display:flex;align-items:baseline;gap:10px;white-space:nowrap}.month-stats b{font-size:15px;font-weight:700}
 .ledger .missing{background:var(--warning-soft);color:var(--warning);font-weight:700}
-.ledger .editable{cursor:text;min-height:38px}.ledger .editable:hover,.ledger .editable:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+/* SO-GON-08 (gói 2): ô gõ được — rê chuột viền mảnh màu nhấn, tiêu điểm hay đang sửa viền đậm; ô chỉ đọc không đổi khi rê. */
+.ledger .editable{cursor:text;min-height:38px}.ledger .editable:hover{outline:1px solid var(--accent);outline-offset:-1px}.ledger .editable:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .money-input{width:100%;min-width:0;font:inherit;text-align:right}.cell-error,.paste-error{display:block;color:var(--critical-ink);font-weight:700;white-space:normal}
 .receipt-date,.receipt-amount,.receipt-method{width:100%;min-height:28px;min-width:0;font:inherit;color:var(--ink)}.receipt-amount{text-align:right}.receipt-date::placeholder{color:var(--ink-2)}
 .ledger .receipt:not(.voided):not(.voided-method){cursor:pointer}.ledger .receipt:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
@@ -259,8 +262,9 @@ div.lock-ask button,li.lock-ask button{margin-left:0}
 /* SO-GON-04 (L5): mũi tên lên/xuống đứng được cả ô chỉ đọc (tabindex -1); ô được cuộn tới không nằm dưới phần dính đầu trang. */
 .trip-list td{scroll-margin-top:calc(var(--banner) + var(--bar) + var(--head) + var(--chips) + var(--cols))}
 .trip-list td[tabindex="-1"]:focus{outline:2px dashed var(--accent);outline-offset:-2px}
-.ledger .info-edit{cursor:text}.ledger .info-edit:hover,.ledger .info-edit:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.ledger .info-edit{cursor:text}.ledger .info-edit:hover{outline:1px solid var(--accent);outline-offset:-1px}.ledger .info-edit:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .info-input{width:100%;min-width:0;font:inherit}
+.ledger td .info-input{padding:0 2px;border:0;border-radius:0;background:var(--surface)}.ledger td .info-input:focus{outline:2px solid var(--accent-ink);outline-offset:0}
 /* Nút xóa/hủy của dòng (sửa nút ẩn 3/12/2026): thùng rác hiện khi rê chuột hoặc đứng ở dòng; ô STT đổi số thành thùng rác.
    Chọn con trực tiếp (tr>td>) vì danh sách phiếu thu nằm trong một hàng của sổ: rê vào khối phiếu không bật nút mọi dòng.
    Màn không rê chuột được (cảm ứng) thì luôn hiện. Dòng đang rê có vạch trên dưới để biết nút thuộc dòng nào. */
@@ -984,7 +988,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger td.missing{background:var(--warning-soft);color:#6b4000;font-size:14px;font-weight:600}
 /* GIA-BOOKING-01: giá booking gợi ý dưới chữ "chưa có giá"; bấm ô là điền sẵn, Enter mới ghi. */
 .ledger td.missing>.booking-fill{display:block;color:var(--ink-2);font-size:13px;font-weight:400;white-space:nowrap;text-decoration:underline dotted;text-underline-offset:3px}
-.route-cell{white-space:nowrap;overflow:hidden!important;text-overflow:ellipsis}.route-cell .info-edit{display:inline;padding:0;cursor:pointer}.route-cell .info-edit:focus-visible{outline:2px solid #2a78d6}.route-cell input.info-input{display:inline-block;width:100%;min-width:70px}.route-arrow{color:var(--ink-2)}
+.route-cell{white-space:nowrap;overflow:hidden!important;text-overflow:ellipsis}.route-cell .info-edit{display:inline;padding:0;cursor:text}.route-cell .info-edit:focus-visible{outline:2px solid #2a78d6}.route-cell input.info-input{display:inline-block;width:100%;min-width:70px}.route-arrow{color:var(--ink-2)}
 /* SK-N5: Tuyến không vừa thì cắt nơi đi trước (còn một hai chữ và "…"), giữ nơi đến; chữ đủ ở chữ rê chuột (so-khach-v7-ui.js).
    Ô td vẫn là ô bảng để cao theo dòng và nhận nền của dòng (dòng KHÁC, dòng vừa chuyển); hộp flex là div .route-in bên trong
    (con: nơi đi, mũi tên, nơi đến — so-khach-v7-trips-ui.js route()). Đặt flex thẳng lên td làm ô tách khỏi dòng (28/11/2026). */
@@ -1050,7 +1054,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .trip-list tr[data-row]>td.trip-amount{background:var(--col-total-body);color:var(--col-total-ink);font-weight:600}
 /* Cùng khoảng đệm ở tiêu đề, ô tiền và tổng để số không dính mép màu. */
 .ledger .columns th.num,.trip-list td.num,.ledger tr.subtotal td.num{padding-left:10px;padding-right:10px;font-variant-numeric:tabular-nums}
-.trip-list td:has(>:is(.money-input,.fee-own-input):focus){outline:2px solid #145fa9;outline-offset:-2px}
+.trip-list td:has(>:is(.money-input,.fee-own-input):focus){outline:2px solid var(--accent-ink);outline-offset:-2px;background:var(--surface)}
 .ledger .trip-list td>input:is(.money-input,.fee-own-input){display:block;box-sizing:border-box;width:100%;height:26px;margin:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;text-align:right;box-shadow:none}
 /* SK-G4: lời nhắc đơn vị ở ô Đơn giá đang sửa nổi ngay dưới ô (che tạm hàng dưới), không xuống dòng trong ô nên hàng không cao
    thêm và bảng không nhảy. Chữ nhắc do so-khach-v7-edit-ui.js unitHint() đặt. */
