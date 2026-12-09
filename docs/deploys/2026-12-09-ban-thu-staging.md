@@ -53,6 +53,9 @@ thật không có `STAGING_CONF` nên lượt deploy máy thật chạy như cũ
 
 ## Cổng `STAGING_CONF` chưa bật
 
+Cập nhật: cổng bật 13:44 cùng ngày, sau khi chốt [`MIGRATION-BAN-THU-01`](../decisions/migration-ban-thu-01.md)
+([nhật ký](2026-12-09-bat-cong-ban-thu.md)). Đoạn dưới là tình trạng lúc cài bản thử.
+
 Thứ tự bước trong workflow (bản thử rồi máy thật, cùng một lượt tự động, không ai duyệt, có `bo_qua_ban_thu` khi khẩn) lên khi
 merge #926. Phiên điều phối xác nhận phần này vẫn là merge xong tự deploy, không đổi quyết định 28/10. Dòng `STAGING_CONF`
 trong `/etc/webdebit-deploy.conf` thì **chưa bật, theo phiên điều phối** (9/12, 05:3x): nó chặn cả release tay theo runbook
