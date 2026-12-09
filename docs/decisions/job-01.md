@@ -36,8 +36,10 @@ từ 9/12/2026 (người dùng giao "Làm phần 2"); cài lên `hao` và hai PC
 trạng thái cài ở nhật ký trong `deploys/`. Phần 3 (Git, bản ghim) CHƯA LÀM.
 
 Trạng thái thật ngày 9/12/2026, do Claude làm theo câu 2: hai task trên MSI và `ZaloAgentNewPC` đã `Disable`, job Hermes "Đối
-chiếu cont" đã pause. `WebDebitInsuranceSync` **còn bật**: phiên đang kiểm việc tắt task này tắt theo điều kiện riêng của
-[`BAO-HIEM-ZALO-01`](bao-hiem-zalo-01.md), danh sách ghi rõ điều đó.
+chiếu cont" đã pause. `WebDebitInsuranceSync` tắt theo điều kiện riêng của
+[`BAO-HIEM-ZALO-01`](bao-hiem-zalo-01.md): lần thử đầu phải bật lại vì `msi` còn đẩy đè snapshot bảo hiểm; người dùng cho tắt
+đường đó (`ZaloInsuranceSync` ghi `off`), rồi task được `Disable` cùng ngày
+([nhật ký](../deploys/2026-12-09-tat-day-bao-hiem-msi.md)).
 
 Không đổi DB, quy tắc tiền, quyền hay schema. Danh sách chỉ chứa tên máy, tên task, mã job và đường thư mục; không IP, URL ping
 hay khóa (test chặn).
