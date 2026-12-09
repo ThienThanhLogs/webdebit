@@ -3,7 +3,7 @@
 
 Chạy trên hao dưới user runner (timer v7-watchdog, 15 phút một lần):
 
-    v7_watchdog.py [--dry-run] [--test-fail]
+    v7_watchdog.py [--dry-run] [--test-fail [NHÓM]]
 
 Mỗi lượt kiểm tại chỗ, chỉ đọc: web còn trả lời, lượt đối soát còn mới và không báo lỗi ghi, bản chụp Sheet còn mới, nguồn booking
 còn chuyến mới, hộp việc của API còn tính được, các timer còn bật, sao lưu không lỗi, đĩa còn chỗ, ổ cứng còn khỏe (SMART, bổ sung
@@ -107,12 +107,14 @@ DISK_MIN_FREE = 0.10
 TEST_BODY = "Thử cảnh báo của máy công nợ, không có lỗi thật. Lượt kế sẽ báo ổn lại."
 # Nhóm → biến môi trường của check riêng, theo thứ tự thử. Không có biến nào thì nhóm báo về check chính (MAIN_URL).
 # Lưới an toàn tách khỏi tiền vì nó đỏ kéo dài tới khi có người chấp nhận (LUOI-AN-TOAN-01), sẽ che lỗi ghi của máy đối soát;
-# chưa có check riêng thì nó đi chung check tiền.
+# chưa có check riêng thì nó đi chung check tiền. Giấy bảo hiểm tách khỏi Zalo (9/12/2026, BAO-HIEM-ZALO-01 F3): nhóm Zalo đỏ cả
+# 7–20 giờ khi máy Zalo ở PC im, che lỗi mới của job chạy trên hao; chưa có check riêng thì nó đi chung check Zalo như lúc đầu.
 GROUPS: dict[str, tuple[str, ...]] = {
     "tien": ("WEBDEBIT_ALERT_PING_URL_TIEN",),
     "luoi": ("WEBDEBIT_ALERT_PING_URL_LUOI", "WEBDEBIT_ALERT_PING_URL_TIEN"),
     "saoluu": ("WEBDEBIT_ALERT_PING_URL_SAOLUU",),
     "zalo": ("WEBDEBIT_ALERT_PING_URL_ZALO",),
+    "baohiem": ("WEBDEBIT_ALERT_PING_URL_BAOHIEM", "WEBDEBIT_ALERT_PING_URL_ZALO"),
 }
 MAIN_URL = "WEBDEBIT_ALERT_PING_URL"
 
@@ -674,7 +676,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("luoi", "lưới an toàn", lambda: safety(now)), ("saoluu", "bản sao ngoài máy", lambda: offsite(now)),
         ("saoluu", "diễn tập phục hồi", lambda: restore(now)), ("saoluu", "lưu WAL", lambda: wal(now)),
         ("zalo", "máy Zalo", lambda: zalo(now)), ("zalo", "bot Zalo", lambda: zalo_bot(now)),
-        ("zalo", "giấy bảo hiểm Zalo", lambda: insurance(now)))
+        ("baohiem", "giấy bảo hiểm Zalo", lambda: insurance(now)))
     found: list[tuple[str, list[str]]] = []
     for group, label, check in checks:
         try:
@@ -711,20 +713,27 @@ def send(url: str, body: str, *, failed: bool, opener: Callable = urllib.request
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true", help="kiểm và in ra, không báo đi")
-    parser.add_argument("--test-fail", action="store_true", help="gửi một cảnh báo thử, không kiểm gì")
+    parser.add_argument("--test-fail", nargs="?", const="", metavar="NHÓM",
+                        help="gửi một cảnh báo thử, không kiểm gì; kèm NHÓM (vd. baohiem) thì chỉ gửi check của nhóm đó")
     parser.add_argument("--healthz", default=os.getenv("WEBDEBIT_HEALTHZ_URL") or HEALTHZ)
     parser.add_argument("--reconcile", type=Path, default=Path(os.getenv("WEBDEBIT_RECONCILE_PATH") or RECONCILE))
     parser.add_argument("--snapshots", type=Path, default=Path(SNAPSHOT_DIR))
     args = parser.parse_args(argv)
+    if args.test_fail and args.test_fail not in GROUPS:
+        print(json.dumps({"ok": False, "error": f"không có nhóm {args.test_fail}; có: {', '.join(GROUPS)}"}, ensure_ascii=False))
+        return 2
     main_url, routes = ping_routes(os.environ)
     if any(not url.startswith("https://") for url in (main_url, *routes.values()) if url):
         print(json.dumps({"ok": False, "error": "WEBDEBIT_ALERT_PING_URL… phải bắt đầu bằng https://"}, ensure_ascii=False))
         return 2
     # Mỗi check nhận đúng một ping mỗi lượt: các nhóm chung một check thì gộp dòng; check chính luôn có mặt (nhịp sống).
     outgoing: dict[str, list[str]] = {main_url: []} if main_url else {}
-    if args.test_fail:   # thử mọi check một lần, mỗi check gửi email riêng
+    if args.test_fail is not None:   # thử mọi check một lần, mỗi check gửi email riêng
         found = [TEST_BODY]
-        outgoing = dict.fromkeys([*outgoing, *routes.values()], found)
+        targets = [*outgoing, *routes.values()]
+        if args.test_fail:   # kèm nhóm: chỉ check nhóm đó đang báo về, để thêm một check không làm các check khác đỏ giả
+            targets = [routes[args.test_fail]] if args.test_fail in routes else []
+        outgoing = dict.fromkeys(targets, found)
     else:
         # --dry-run không ghi gì, kể cả mốc của lưới an toàn, ổ cứng và giấy bảo hiểm.
         groups = collect_groups(now_vn(), healthz=args.healthz, reconcile=args.reconcile, snapshots=args.snapshots,
