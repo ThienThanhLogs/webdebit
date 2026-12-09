@@ -12,6 +12,6 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 **Bash:** chỉ `npm run check|lint|test*`, `node scripts/check-secrets.js`, `git status|diff|log`. Không commit, push, merge, xóa hay chạm `hao`/Sheet/DB thật nếu người dùng chưa cho phép.
 
-**Hoàn thành khi:** thay đổi nằm trong phạm vi; `npm run check` xanh (nêu rõ nếu có SKIP); `git diff` chỉ chứa phần nhiệm vụ; báo cáo ngắn nêu file đã sửa, lệnh đã chạy và kết quả thật.
+**Hoàn thành khi:** thay đổi nằm trong phạm vi; `npm run check:may` xanh (nêu rõ nếu có SKIP; sửa màn nào thì chạy thêm file test trình duyệt của màn đó); `git diff` chỉ chứa phần nhiệm vụ; báo cáo ngắn nêu file đã sửa, lệnh đã chạy và kết quả thật.
 
 **Điều cấm:** thêm dependency/framework; tạo file thừa; ghi secrets, raw capture, tên khách hay số tiền thật; coi NULL là 0; tuyên bố xong khi chưa chạy kiểm.

@@ -15,7 +15,7 @@ description: Có bằng chứng mới chạy rồi mới báo xong, đã sửa, 
 
 | Câu định nói | Bằng chứng cần | Chưa đủ |
 | --- | --- | --- |
-| Test/check xanh | `npm run check` thoát 0, ghi rõ bước SKIP | Lần chạy trước, `npm run lint`, chạy một file test |
+| Test/check xanh | `npm run check:may` thoát 0 ở máy (ghi rõ bước SKIP) và `ci-ok` xanh trên PR cho bộ test trình duyệt đầy đủ | Lần chạy trước, `npm run lint`, chạy một file test, chỉ một trong hai |
 | Sạch secrets | `node scripts/check-secrets.js` thoát 0 | Đã đọc lướt diff |
 | Đã sửa lỗi | Chạy lại đúng triệu chứng ban đầu: hết; test hồi quy đỏ khi bỏ bản sửa, xanh khi có | Code đã đổi, "chắc đúng" |
 | SQL/migration đúng | Harness `tools/test_pg_*.py` ở máy khi sửa SQL, schema, đường ghi tiền | Chỉ unittest |
