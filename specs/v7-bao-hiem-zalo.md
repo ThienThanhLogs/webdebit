@@ -188,6 +188,7 @@ Người dùng chọn cả ba đề xuất của Claude sau khi xem P0 (chat 19/
 | Q4: `hao` tự ghi phí, sửa sau review | ThienThanhLogs/webdebit#900 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-hao.md)); chưa tắt task Windows |
 | F2: `hao` đọc nhóm booking | ThienThanhLogs/webdebit#914 | 8/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-08-bao-hiem-zalo-f2.md)), lần ghé đầu khớp bản Windows; chưa tắt task Windows (chờ (a) (b) (c) ở mục F2) |
 | Container đọc extension, native host từ thư mục gắn | ThienThanhLogs/webdebit#924 | 9/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-09-bao-hiem-zalo-gan-thu-muc.md)); dựng lại container không mất extension, native host và cấu hình |
+| F3: cảnh báo khi job đứng | ThienThanhLogs/webdebit#921 | 9/12/2026 | ĐÃ TRIỂN KHAI trên `hao` ([nhật ký](../docs/deploys/2026-12-09-canh-bao-bao-hiem-zalo-f3.md)); lượt máy canh thật đầu tiên không báo gì, nhóm Zalo ổn |
 
 ## Q4: hao tự ghi phí Bảo hiểm (chốt 8/12/2026)
 
@@ -225,7 +226,7 @@ docker run -d --name webdebit-zalo-web --restart unless-stopped --shm-size 1g -p
 
 **Phép thử:** `tests/test_zalo_insurance_post.py`, `tests/test_zalo_insurance_import.py`, `tests/test_zalo_insurance_receive.py`, `tests/test_zalo_insurance_browser.py`, dữ liệu giả.
 
-**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi ([F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026) đã triển khai 8/12/2026, đang chạy song song với Windows tới khi đủ (a) (b) (c)); cảnh báo khi bộ tải, bộ đọc booking, bước nhập hay bước ghi đứng: [F3](#f3-cảnh-báo-khi-job-đứng-giao-9122026), chờ cài trên `hao`.
+**Còn mở trước khi tắt task Windows** (review 8/12/2026): bản `hao` chỉ lấy booking in trên giấy, trong khi 26/26 dòng giấy hiện có booking chỉ nhờ tin nhắn, nên tắt Windows thì giấy mới thiếu booking và không được ghi ([F2](#f2-hao-đọc-booking-từ-nhóm-zalo-giao-8122026) đã triển khai 8/12/2026, đang chạy song song với Windows tới khi đủ (a) (b) (c)); cảnh báo khi bộ tải, bộ đọc booking, bước nhập hay bước ghi đứng đã có từ 9/12/2026 ([F3](#f3-cảnh-báo-khi-job-đứng-giao-9122026)).
 
 ## F2: hao đọc booking từ nhóm Zalo (giao 8/12/2026)
 
@@ -295,9 +296,9 @@ Lượt ghi phí 20:45 UTC ngày 8/12/2026 chạy 19 giây (giờ sửa `post-la
 
 **Tiêu chí nghiệm thu.**
 
-- [ ] Test trên đỏ khi chưa có code, xanh khi có; `npm run check` xanh.
-- [ ] Trên `hao`: script chép, thư mục `watch/` và dòng crontab cài theo [runbook](../docs/v7-deploy-runbook.md#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh) (backup crontab trước); máy canh `--dry-run` trong sandbox của unit đọc được bản chép, không có câu "Giấy bảo hiểm Zalo" khi job đang chạy đúng; `--dry-run` với thư mục giả cũ báo đúng câu.
-- [ ] Sau khi `Deploy hao` mang mã mới: một lượt máy canh thật không có dòng nào về giấy bảo hiểm.
+- [x] Test trên đỏ khi chưa có code, xanh khi có; `npm run check` xanh (PR #921).
+- [x] Trên `hao`: script chép, thư mục `watch/` và dòng crontab cài theo [runbook](../docs/v7-deploy-runbook.md#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh) (backup crontab trước); máy canh `--dry-run` trong sandbox của unit đọc được bản chép, không có câu "Giấy bảo hiểm Zalo" khi job đang chạy đúng; `--dry-run` với thư mục giả cũ báo đúng câu ([nhật ký](../docs/deploys/2026-12-09-canh-bao-bao-hiem-zalo-f3.md)).
+- [x] Sau khi `Deploy hao` mang mã mới: một lượt máy canh thật không có dòng nào về giấy bảo hiểm (22:17 UTC ngày 8/12/2026).
 
 ## Câu hỏi đã chốt
 

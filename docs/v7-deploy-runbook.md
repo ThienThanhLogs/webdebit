@@ -2850,6 +2850,9 @@ Quyết định: [`BAO-HIEM-ZALO-01`](decisions/bao-hiem-zalo-01.md) F3 và
 máy canh chạy dưới `v7app` với `ProtectHome=true`, nên một script trong crontab của `aohanh` chép ba file trạng thái ra chỗ máy
 canh đọc được. Không đổi unit máy canh, không nới quyền nhà `aohanh`, không chạy mã của release dưới `aohanh`.
 
+**ĐÃ CÀI trên `hao` 9/12/2026** ([nhật ký](deploys/2026-12-09-canh-bao-bao-hiem-zalo-f3.md)); lượt máy canh thật đầu tiên 05:17
+giờ VN không báo gì.
+
 **Cài (dưới `aohanh`; nhật ký trong `deploys/`).**
 
 1. Backup crontab: `crontab -l > ~/webdebit-insurance/backup-<giờ UTC>-f3/crontab` (thư mục 700).
