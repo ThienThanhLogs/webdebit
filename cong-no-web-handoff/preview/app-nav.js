@@ -1,5 +1,5 @@
 /* Menu trái dùng chung (3/11/2026): mọi trang đặt <aside class="app-nav" data-active="…"></aside> rồi nạp file này trước
- * script của trang. File vẽ nút ☰, ô Tìm kiếm (khách, mặt hàng, số cont), các mục điều hướng và số "sổ còn việc" trên mục Quản trị — cùng cách đếm
+ * script của trang. File vẽ nút ☰ (chỉ hiện ở điện thoại, app-nav.css), ô Tìm kiếm (khách, mặt hàng, số cont), các mục điều hướng và số "sổ còn việc" trên mục Quản trị — cùng cách đếm
  * với trang Việc cần làm (InboxTable.books: việc từ Sheet + chuyến thiếu giá, chờ kiểm, số dư đầu, sổ chưa gán mặt hàng).
  * Trang đã có số liệu thì báo qua AppNav.setCustomers / AppNav.setTodoCount (data-count="page") để khỏi đọc API hai lần;
  * trang khác thì file tự đọc. Không ghi gì lên server; chỉ lưu số đếm gần nhất trên máy (localStorage) và bản số liệu Việc cần
