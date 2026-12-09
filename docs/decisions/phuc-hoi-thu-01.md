@@ -59,3 +59,7 @@ của view đó sau khi nạp thì cả lượt đạt. Chưa sửa thì chưa c
 và che các lỗi sao lưu khác. Sửa 9/12/2026: migration `2026-12-09-v7-view-so-sanh-hang.sql` viết lại view (chỉ cú pháp), harness
 `PHUC-HOI.01` so mọi view và cả bảng băm trước/sau dump→restore; cài task sau khi migration đã lên `hao`. Bẫy khi dựng lại:
 [rebuild-hao.md](../rebuild-hao.md) bước 16.
+
+**ĐÃ TRIỂN KHAI 9/12/2026** ([nhật ký](../deploys/2026-12-09-dien-tap-phuc-hoi.md)): lệnh nhận và dòng `authorized_keys` trên `hao`,
+task `Webdebit V7 Restore Drill` trên PC. Lượt thật đầu tiên sau khi migration view lên `hao`: `PASS … | reported`, máy canh
+không báo.
