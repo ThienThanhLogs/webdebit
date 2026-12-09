@@ -3955,14 +3955,25 @@ cần xem (checker đỏ, tổng khách lệch); `status` trả 1 khi có file c
    cd /tmp && sudo -n runuser -u postgres -- env PGHOST=/var/run/postgresql python3 -I -B /srv/v7/migrate-<sha12>/cong-no-web-handoff/tools/v7_migrate.py <lệnh>
    ```
 
-   - `M status --db webdebit_v7`: file mới là "chưa áp"; không có "ĐÃ SỬA", "KHÔNG CÒN FILE".
-   - `M apply <file> --db webdebit_v7 --by claude --sha256 <sha256> --dry-run`: in kế hoạch, không ghi.
-   - `M apply <file> --db webdebit_v7 --by claude --sha256 <sha256> --backup-dir /srv/v7/backup-<đợt>/truoc-<tên>`. Đạt: mã 0,
+   - `M status --db webdebit_v7` và `M status --db webdebit_v7_staging`: file mới là "chưa áp"; không có "ĐÃ SỬA",
+     "KHÔNG CÒN FILE".
+   - Thứ tự từ 9/12/2026 ([`MIGRATION-BAN-THU-01`](decisions/migration-ban-thu-01.md)): bản thử trước, máy thật sau, cùng phiên.
+   - **(1) Bản thử:** `M apply <file> --db webdebit_v7_staging --by claude --sha256 <sha256> --ban-thu`. Đạt: mã 0, `ĐÃ ÁP`,
+     `CHECKER đạt`; không sao lưu, không đối soát tổng khách (DB bản sao). Mã 2 hay 3: dừng, máy thật chưa đổi gì.
+   - **(2) Release bản thử:** gói của commit merge theo `scripts/deploy/release-paths.txt` của nó, qua
+     `webdebit-release.sh staging deploy <sha>` ([cách gọi](hao-auto-deploy.md#migration-với-bản-thử)). Đạt: `kiểm sau deploy
+     ĐẠT`. Hỏng: bản thử tự quay lại code cũ; dừng, lùi migration trên bản thử (`M rollback <file> --db webdebit_v7_staging
+     --backup-dir …`) hoặc sửa rồi làm lại. Đừng để qua 04:30: làm mới đêm thấy bản thử có migration máy thật chưa có thì giữ DB
+     bản thử cũ và báo `failed`.
+   - **(3) Máy thật:** `M apply <file> --db webdebit_v7 --by claude --sha256 <sha256> --dry-run` (in kế hoạch, không ghi), rồi
+     `M apply <file> --db webdebit_v7 --by claude --sha256 <sha256> --backup-dir /srv/v7/backup-<đợt>/truoc-<tên>`. Đạt: mã 0,
      in `SAO LƯU đọc lại được`, `ĐÃ ÁP`, `TỔNG KHÁCH trước/sau: trùng` (migration không đổi tiền) và `CHECKER đạt` (checker đóng khi lỗi,
      gồm so catalog với bảng băm). Mã 2: đọc lý do, không né (thêm `--sai-thu-tu` chỉ khi đã hiểu vì sao thứ tự khác). Mã 3: dừng, đọc
      lý do; cần lùi thì theo bước 6; bản sao lưu ngay trước nằm trong `--backup-dir`.
-5. Nhiều file một đợt: áp lần lượt theo tên (lệnh từ chối vượt file chưa áp đứng trước). Xong thì release tay bằng
-   `scripts/deploy/release-paths.txt` của commit merge như các đợt trước.
+   - **(4) Release máy thật:** cùng gói, `webdebit-release.sh deploy <sha>`. Cổng `STAGING_CONF` đã bật thì máy thật chỉ nhận
+     SHA bản thử đang chạy (mã 6 nếu chưa).
+5. Nhiều file một đợt: áp lần lượt theo tên (lệnh từ chối vượt file chưa áp đứng trước) trên bản thử, release bản thử, rồi
+   lần lượt trên máy thật, release máy thật.
 6. Lùi: `M rollback <file> --db webdebit_v7 --backup-dir /srv/v7/backup-<đợt>/truoc-lui-<tên>` chạy `<tên>.rollback.sql` và xóa
    dòng trong cùng giao dịch, từ chối khi còn file áp sau nó; rồi lùi code và chạy checker của release cũ.
 7. Giữ `/srv/v7/backup-<đợt>`; xóa `/srv/v7/migrate-<sha12>` khi xong đợt.

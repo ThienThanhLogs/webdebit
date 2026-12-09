@@ -13,6 +13,9 @@ Lệnh:
   `BEGIN; … COMMIT;` thì dòng ghi bảng chèn ngay trước COMMIT cuối, cùng giao dịch: lỗi ở đâu cũng không còn gì. File khác
   thì chạy nguyên văn rồi ghi sau. Cuối cùng đối soát tổng còn nợ từng sổ với lúc sao lưu (chỉ in số đếm) và chạy
   `v7_post_deploy_check.sql` với bảng băm của cùng bản.
+- `apply FILE --ban-thu` (MIGRATION-BAN-THU-01, 9/12/2026): áp lên DB bản thử (tên phải có chữ `staging`) trước máy thật.
+  Cùng kiểm file, thứ tự, ghi bảng của DB bản thử và checker; không sao lưu, không đối soát tổng khách, vì DB bản thử là bản
+  sao làm lại được mỗi đêm. Không nhận `--backup-dir`.
 - `rollback FILE`: chạy `<tên>.rollback.sql` và xóa dòng trong cùng giao dịch; không chạy checker (lùi code trước, rồi
   chạy checker của release cũ).
 - `ghi-bu --list`: ghi một lần các file đã áp trước khi có bảng (`before_table`), không chạy lại file nào.
@@ -243,11 +246,16 @@ def run_checker(db: Db, script: str) -> bool:
 
 
 def apply(db: Db, name: str, *, by: str, backup_dir: str | None, loader_role: str, note: str | None = None,
-          expect_sha: str | None = None, out_of_order: bool = False, dry_run: bool = False, root: Path = MIGRATIONS) -> int:
+          expect_sha: str | None = None, out_of_order: bool = False, dry_run: bool = False, staging: bool = False,
+          root: Path = MIGRATIONS) -> int:
     by = free_text(by, "--by", 100)
     note = None if note is None else free_text(note, "--note", 2000)
     if not ROLE.fullmatch(loader_role):
         raise MigrateError(f"--loader-role không hợp lệ: {loader_role!r}")
+    if staging and "staging" not in db.name:
+        raise MigrateError(f"--ban-thu chỉ áp lên DB bản thử (tên có chữ staging), không phải {db.name}")
+    if staging and backup_dir is not None:
+        raise MigrateError("--ban-thu không sao lưu, bỏ --backup-dir: DB bản thử làm lại được từ bản sao lưu của máy thật")
     text, digest = load(root, name)
     if expect_sha is not None and expect_sha != digest:
         raise MigrateError(f"SHA-256 của {name} là {digest}, khác --sha256 {expect_sha}")
@@ -264,17 +272,18 @@ def apply(db: Db, name: str, *, by: str, backup_dir: str | None, loader_role: st
         raise MigrateError(f"{name} đã sửa sau khi áp: SHA lúc áp {row['sha256'][:16]}…, file bây giờ {digest[:16]}…")
     check_order(name, rows, migration_files(root), out_of_order)
     checker = checker_script(db, loader_role)
-    if backup_dir is None and not dry_run:
+    if backup_dir is None and not dry_run and not staging:
         raise MigrateError("thiếu --backup-dir: phải sao lưu trước khi áp")
     folder = check_backup_dir(backup_dir) if backup_dir is not None else None
     print(f"DB {db.name} · file {name} · SHA-256 {digest}")
     print("cách chạy: " + ("một giao dịch, dòng ghi bảng chèn trước COMMIT cuối" if commit_at is not None
                            else f"chạy nguyên văn rồi ghi bảng sau ({why})"))
-    print(f"sao lưu: {folder or '(dry-run: không)'} · checker: {CHECKER.name}, loader {loader_role}")
+    skipped = "(bản thử: không sao lưu, không đối soát tổng khách)" if staging else "(dry-run: không)"
+    print(f"sao lưu: {folder or skipped} · checker: {CHECKER.name}, loader {loader_role}")
     if dry_run:
         print("DRY-RUN: không sao lưu, không ghi.")
         return 0
-    before = take_backup(db, folder)
+    before = None if staging else take_backup(db, folder)
     record = record_sql(name, digest, by, note)
     started = time.monotonic()
     if commit_at is not None:
@@ -292,6 +301,8 @@ def apply(db: Db, name: str, *, by: str, backup_dir: str | None, loader_role: st
         except SqlFailed as exc:
             raise Changed(f"file đã chạy nhưng ghi bảng lỗi: {exc}") from exc
     print(f"ĐÃ ÁP {name} ({round((time.monotonic() - started) * 1000)} ms), đã ghi bảng")
+    if before is None:  # bản thử: chỉ checker
+        return 0 if run_checker(db, checker) else 3
     totals_ok = same_totals(db, before)
     return 0 if run_checker(db, checker) and totals_ok else 3
 
@@ -394,6 +405,8 @@ def main(argv=None, *, prefix=(), env=None, root: Path = MIGRATIONS) -> int:
             p.add_argument("--sha256", help="SHA-256 phải khớp (lấy từ git show <sha>:<file> | sha256sum)")
             p.add_argument("--note", help="ghi chú vào bảng")
             p.add_argument("--loader-role", default="v7_loader", help="role loader cho checker")
+            p.add_argument("--ban-thu", action="store_true",
+                           help="DB bản thử (tên có chữ staging): không sao lưu, không đối soát tổng khách")
         if command == "ghi-bu":
             p.add_argument("--list", default=str(GHI_BU), help="danh sách JSON các file có trước bảng")
     args = parser.parse_args(argv)
@@ -406,7 +419,7 @@ def main(argv=None, *, prefix=(), env=None, root: Path = MIGRATIONS) -> int:
                 raise MigrateError("--sha256 phải là 64 chữ hex thường")
             return apply(db, args.file, by=args.by, backup_dir=args.backup_dir, loader_role=args.loader_role,
                          note=args.note, expect_sha=args.sha256, out_of_order=args.sai_thu_tu, dry_run=args.dry_run,
-                         root=root)
+                         staging=args.ban_thu, root=root)
         if args.command == "rollback":
             return rollback(db, args.file, backup_dir=args.backup_dir, out_of_order=args.sai_thu_tu,
                             dry_run=args.dry_run, root=root)

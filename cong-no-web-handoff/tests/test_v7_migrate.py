@@ -176,6 +176,16 @@ class ApplyRefusalTest(unittest.TestCase):
         unquoted = value.replace("''", "'").replace("\\\\", "\\")
         self.assertEqual(json.loads(unquoted), json.loads(migrate.MANIFEST.read_text(encoding="utf-8")))
 
+    def test_staging_flag_refuses_production_db_and_backup_dir(self):
+        with self.assertRaisesRegex(migrate.MigrateError, "chỉ áp lên DB bản thử"):
+            self.apply({}, staging=True)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):   # cờ đi qua argparse; từ chối trước khi chạm DB
+            code = migrate.main(["apply", self.name, "--db", "webdebit_v7", "--by", "thu", "--ban-thu"], env={},
+                                root=self.root)
+        self.assertEqual(code, 2)
+        self.assertIn("TỪ CHỐI: --ban-thu chỉ áp lên DB bản thử", out.getvalue())
+
     def test_totals_compare_prints_counts_not_money(self):
         before = {"table_row_counts": {"customer": 2, "event": 5}, "customer_totals": {"1": "1234567", "2": "-89"}}
         after = {"table_row_counts": {"customer": 2, "event": 6, "schema_migration": 1},
@@ -200,6 +210,76 @@ class ApplyRefusalTest(unittest.TestCase):
         self.assertIn("LỆCH 1 sổ (2 sổ)", text)
         self.assertIn("table_row_counts.event, table_row_counts.schema_migration", text)
         self.assertNotIn("123456", text)
+
+
+class StagingDb(migrate.Db):
+    """DB bản thử giả: ghi lại mọi SQL; checker lỗi khi `checker_fails`."""
+
+    def __init__(self, rows, *, checker_fails=False):
+        super().__init__("webdebit_v7_staging", env={})
+        self.rows, self.scripts, self.checker_fails = rows, [], checker_fails
+
+    def state(self):
+        return self.rows
+
+    def run(self, sql):
+        self.scripts.append(sql)
+        if self.checker_fails and sql.startswith("\\set db_v7"):
+            raise migrate.SqlFailed("ERROR: catalog lệch")
+        return ""
+
+
+class StagingApplyTest(unittest.TestCase):
+    """MIGRATION-BAN-THU-01: áp lên bản thử trước máy thật, ghi bảng của DB bản thử, không sao lưu, không đối soát tổng."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="v7_migrate_staging_"))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.name = "2026-12-20-v7-thu.sql"
+        (self.root / self.name).write_bytes(b"BEGIN;\nSELECT 1;\nCOMMIT;\n")
+        never = mock.Mock(side_effect=AssertionError("bản thử không sao lưu, không đối soát tổng khách"))
+        for target in ("take_backup", "same_totals"):
+            patcher = mock.patch.object(migrate, target, never)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def apply(self, db, **kwargs):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = migrate.apply(db, self.name, by="thu", backup_dir=None, loader_role="v7_loader", staging=True,
+                                 root=self.root, **kwargs)
+        return code, out.getvalue()
+
+    def test_applies_records_and_runs_checker_without_backup(self):
+        db = StagingDb({})
+        code, out = self.apply(db)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(db.scripts), 2)
+        migration, checker = db.scripts
+        self.assertIn("SELECT 1;\nSET LOCAL ROLE sokhach_owner;\nINSERT INTO sokhach.schema_migration", migration)
+        self.assertTrue(migration.endswith("COMMIT;\n"))
+        self.assertTrue(checker.startswith("\\set db_v7 webdebit_v7_staging\n"))
+        self.assertIn("không sao lưu, không đối soát tổng khách", out)
+        self.assertIn("CHECKER đạt", out)
+
+    def test_checker_red_on_staging_is_exit_3(self):
+        code, out = self.apply(StagingDb({}, checker_fails=True))
+        self.assertEqual(code, 3)
+        self.assertIn("CHECKER ĐỎ", out)
+
+    def test_same_refusals_as_production(self):
+        sha = hashlib.sha256(b"BEGIN;\nSELECT 1;\nCOMMIT;\n").hexdigest()
+        row = {"sha256": sha, "before_table": False, "applied_at": "2026-12-20T10:00:00+07:00", "applied_by": "a"}
+        for rows, message in (({self.name: row}, "đã áp"), ({"2026-12-21-v7-sau.sql": row}, "cũ hơn")):
+            db = StagingDb(rows)
+            with self.subTest(message=message), self.assertRaisesRegex(migrate.MigrateError, message):
+                self.apply(db)
+            self.assertEqual(db.scripts, [])
+        db = StagingDb({})
+        with self.assertRaisesRegex(migrate.MigrateError, "bỏ --backup-dir"):
+            migrate.apply(db, self.name, by="thu", backup_dir=str(self.root / "sao-luu"), loader_role="v7_loader",
+                          staging=True, root=self.root)
+        self.assertEqual(db.scripts, [])
 
 
 class GhiBuListTest(unittest.TestCase):
