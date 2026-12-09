@@ -8,7 +8,8 @@ Chạy trên hao dưới user runner (timer v7-watchdog, 15 phút một lần):
 Mỗi lượt kiểm tại chỗ, chỉ đọc: web còn trả lời, lượt đối soát còn mới và không báo lỗi ghi, bản chụp Sheet còn mới, nguồn booking
 còn chuyến mới, hộp việc của API còn tính được, các timer còn bật, sao lưu không lỗi, đĩa còn chỗ, ổ cứng còn khỏe (SMART, bổ sung
 3/12/2026, `v7_smart_watch.py`; chỉ ghi file mốc của chính nó), diễn tập phục hồi bản sao lưu trên PC còn đạt (bổ sung 8/12/2026,
-`v7_restore_watch.py`), và lưới an toàn trên sổ thật (`v7_safety_net.py`, LUOI-AN-TOAN-01; chỉ ghi file mốc của chính nó), máy
+`v7_restore_watch.py`), lưu WAL ra ngoài máy còn chạy khi đã cài (WAL-PITR-01, `v7_wal_watch.py`), và lưới an toàn trên sổ
+thật (`v7_safety_net.py`, LUOI-AN-TOAN-01; chỉ ghi file mốc của chính nó), máy
 Zalo còn báo nhịp tim (ZALO-AGENT-01, 7–20 giờ), bot Zalo hỏi đáp còn chạy, còn nhận tin (ZALO-BOT-01, 7–20 giờ) và job giấy bảo
 hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, bổ sung 9/12/2026, `v7_insurance_watch.py`; chỉ ghi file mốc của chính nó). Rồi báo về
 healthchecks.io: ổn thì ping thường, có việc thì ping /fail kèm danh sách. hao tắt hay mất mạng thì không còn ping và dịch vụ đó
@@ -405,6 +406,12 @@ def check_restore_drills(now: dt.datetime) -> list[str]:
     return v7_restore_watch.check(now.timestamp())
 
 
+def check_wal(now: dt.datetime) -> list[str]:
+    """Lưu WAL liên tục và bản nền pgBackRest còn chạy (WAL-PITR-01, ĐỀ XUẤT); chưa cài thì im. Module riêng, import muộn."""
+    import v7_wal_watch
+    return v7_wal_watch.check(now.timestamp())
+
+
 def check_disk_health(now: dt.datetime, *, save_state: bool = True) -> list[str]:
     """Ổ cứng còn khỏe theo SMART (CANH-BAO-01, bổ sung 3/12/2026). Module riêng, import muộn như lưới an toàn."""
     import v7_smart_watch
@@ -632,10 +639,11 @@ def collect(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots: Path,
             zalo_bot: Callable[[dt.datetime], list[str]] = check_zalo_bot,
             disk: Callable[[dt.datetime], list[str]] = check_disk_health,
             restore: Callable[[dt.datetime], list[str]] = check_restore_drills,
+            wal: Callable[[dt.datetime], list[str]] = check_wal,
             insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance) -> list[str]:
     """Mọi dòng của mọi nhóm, theo thứ tự phép kiểm."""
     groups = collect_groups(now, healthz=healthz, reconcile=reconcile, snapshots=snapshots, show=show, safety=safety, offsite=offsite,
-                            zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore, insurance=insurance)
+                            zalo=zalo, zalo_bot=zalo_bot, disk=disk, restore=restore, wal=wal, insurance=insurance)
     return [line for _, lines in groups for line in lines]
 
 
@@ -646,6 +654,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
                    zalo_bot: Callable[[dt.datetime], list[str]] = check_zalo_bot,
                    disk: Callable[[dt.datetime], list[str]] = check_disk_health,
                    restore: Callable[[dt.datetime], list[str]] = check_restore_drills,
+                   wal: Callable[[dt.datetime], list[str]] = check_wal,
                    insurance: Callable[[dt.datetime], list[str]] = check_zalo_insurance) -> list[tuple[str, list[str]]]:
     """(nhóm, dòng) cho từng phép kiểm, theo thứ tự. Một phép kiểm hỏng không được che các phép kiểm khác."""
     moment = now.timestamp()
@@ -663,7 +672,7 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
         ("saoluu", "timer sao lưu", lambda: check_units(show, moment, BACKUP_TIMERS)), ("saoluu", "đĩa", lambda: check_disks(DISKS)),
         ("saoluu", "ổ cứng", lambda: disk(now)),
         ("luoi", "lưới an toàn", lambda: safety(now)), ("saoluu", "bản sao ngoài máy", lambda: offsite(now)),
-        ("saoluu", "diễn tập phục hồi", lambda: restore(now)),
+        ("saoluu", "diễn tập phục hồi", lambda: restore(now)), ("saoluu", "lưu WAL", lambda: wal(now)),
         ("zalo", "máy Zalo", lambda: zalo(now)), ("zalo", "bot Zalo", lambda: zalo_bot(now)),
         ("zalo", "giấy bảo hiểm Zalo", lambda: insurance(now)))
     found: list[tuple[str, list[str]]] = []

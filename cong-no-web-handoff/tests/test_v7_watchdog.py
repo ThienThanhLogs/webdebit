@@ -428,6 +428,35 @@ class CollectTests(Base):
             (Path(folder) / "pc-van-phong.json").write_text('{"format": 1}', encoding="utf-8")
             self.assertEqual(dog.check_restore_drills(NOON), ["Không đọc được kết quả diễn tập phục hồi của PC pc-van-phong."])
 
+    def test_wal_archiving_goes_to_the_backup_group_and_a_failure_hides_nothing(self):
+        """WAL-PITR-01 (ĐỀ XUẤT): lưu WAL báo về nhóm sao lưu, sau diễn tập phục hồi; module hỏng chỉ thành một dòng."""
+        quiet = {name: patch.object(dog, name, return_value=[]) for name in
+                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+        for item in quiet.values():
+            item.start()
+            self.addCleanup(item.stop)
+        rest = {"safety": lambda now: [], "offsite": lambda now: [], "zalo": lambda now: [], "zalo_bot": lambda now: [],
+                "disk": lambda now: [], "restore": lambda now: ["Diễn tập phục hồi hỏng."],
+                "insurance": lambda now: []}
+        seen = []
+        groups = dog.collect_groups(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                                    wal=lambda now: seen.append(now) or ["Lưu WAL đang tắt (archive_mode khác on): bản nền và WAL không còn ra ngoài máy."],
+                                    **rest)
+        backup = [line for group, lines in groups if group == "saoluu" for line in lines]
+        self.assertEqual(backup, ["Diễn tập phục hồi hỏng.", "Lưu WAL đang tắt (archive_mode khác on): bản nền và WAL không còn ra ngoài máy."])
+        self.assertEqual(seen, [NOON])
+        found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root,
+                            wal=lambda now: (_ for _ in ()).throw(ImportError("v7_wal_watch")), **rest)
+        self.assertIn("Không kiểm được phần lưu WAL (ImportError).", found)
+        self.assertIn("Diễn tập phục hồi hỏng.", found)
+
+    def test_wal_default_reads_the_folder_from_the_environment(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", {"WEBDEBIT_WAL_STATUS_DIR": folder}):
+            self.assertEqual(dog.check_wal(NOON), [])   # chưa cài: im
+            (Path(folder) / "archiver.json").write_text("{", encoding="utf-8")
+            self.assertEqual(dog.check_wal(NOON), ["Không đọc được trạng thái lưu WAL (archiver.json).",
+                                                   "Không đọc được trạng thái lưu WAL (info.json)."])
+
     def test_insurance_job_goes_to_the_zalo_group_and_a_failure_hides_nothing(self):
         """Bổ sung 9/12/2026 (BAO-HIEM-ZALO-01 F3): job giấy bảo hiểm Zalo trên hao báo về nhóm Zalo; module hỏng chỉ thành một dòng."""
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
@@ -436,7 +465,7 @@ class CollectTests(Base):
             item.start()
             self.addCleanup(item.stop)
         rest = {"safety": lambda now: [], "offsite": lambda now: [], "zalo": lambda now: [], "zalo_bot": lambda now: [],
-                "disk": lambda now: [], "restore": lambda now: []}
+                "disk": lambda now: [], "restore": lambda now: [], "wal": lambda now: []}
         line = "Giấy bảo hiểm Zalo: bước ghi phí (cron 15 phút) không có kết quả mới từ 11:00 ngày 04/11 (1 giờ 0 phút)."
         seen = []
         groups = dog.collect_groups(NOON, healthz="x", reconcile=self.path, snapshots=self.root,

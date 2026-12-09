@@ -120,6 +120,14 @@ Nhóm **sao lưu** thêm mục "diễn tập phục hồi": PC kéo bản sao m�
 có lượt đạt (`WEBDEBIT_ALERT_RESTORE_DAYS`); thư mục kết quả chưa có thì im. Không thêm check, không đổi kênh, DB, quyền hay
 tiền; nội dung báo chỉ có giờ, tên bước, nhãn PC.
 
+## Bổ sung 8/12/2026: lưu WAL
+
+Nhóm **sao lưu** thêm mục "lưu WAL" cho lưu WAL liên tục bằng pgBackRest ([`WAL-PITR-01`](wal-pitr-01.md), ĐỀ XUẤT; kho trên máy cài trên `hao` 9/12/2026).
+Máy canh đọc hai file trạng thái do timer `webdebit-wal-status` (dưới `postgres`) ghi ở `/var/lib/webdebit-wal`, không đọc khóa
+kho. Báo khi lưu WAL tắt, đẩy lỗi quá 30 phút, chậm từ 8 đoạn, kho lỗi hay chưa có bản nền, bản nền mới nhất của một kho quá
+26 giờ hay lỗi checksum, file trạng thái cũ quá 1 giờ; thư mục chưa có thì im. Nội dung báo chỉ có giờ, tên đoạn WAL, số kho,
+dòng đầu thông báo của pgBackRest (cắt 120 ký tự). Không thêm check, không đổi kênh.
+
 ## Bổ sung 9/12/2026: job giấy bảo hiểm Zalo
 
 Phiên rà việc tắt task Windows giao ngày 9/12/2026: F3 của [`BAO-HIEM-ZALO-01`](bao-hiem-zalo-01.md), vì ngày 8/12/2026 bộ tải
@@ -134,4 +142,5 @@ trên `hao` đứng 36 phút mà không gì báo. Claude đặt chi tiết. Khô
 - Giới hạn: chung check với máy Zalo và bot, nên khi nhóm Zalo đang đỏ vì máy Zalo thì lỗi mới của job không có email mới.
 
 Chi tiết ở [spec F3](../../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026), cách cài ở
-[runbook](../v7-deploy-runbook.md#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh).
+[runbook](../v7-deploy-runbook.md#giấy-bảo-hiểm-zalo-bổ-sung-9122026--bước-chép-insurance_watch_copysh). ĐÃ TRIỂN KHAI trên
+`hao` 9/12/2026: [nhật ký](../deploys/2026-12-09-canh-bao-bao-hiem-zalo-f3.md).
