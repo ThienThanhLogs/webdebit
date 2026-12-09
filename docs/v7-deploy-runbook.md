@@ -3229,6 +3229,8 @@ Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-
 
 ## View giữ bảng băm sau phục hồi (PHUC-HOI-THU-01) — nâng DB đang có
 
+**ĐÃ CHẠY trên `hao` 9/12/2026** ([nhật ký](deploys/2026-12-09-view-so-sanh-hang.md)); bản thử chưa áp (thiếu quyền TEMP).
+
 Diễn tập phục hồi 8/12/2026 ([`PHUC-HOI-THU-01`](decisions/phuc-hoi-thu-01.md)): DB dựng từ `pg_dump` lệch bảng băm đúng ở view
 `v_vat_row_legacy`, vì so sánh hàng `(a,b)=(c,d)` đứng trước `AND` được PostgreSQL phân tích lại khác cây đã lưu. Migration
 `cong-no-web-handoff/tools/migrations/2026-12-09-v7-view-so-sanh-hang.sql` chạy sau `2026-12-08-v7-bang-ghi-migration.sql`, chỉ
