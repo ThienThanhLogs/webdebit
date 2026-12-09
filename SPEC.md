@@ -27,7 +27,7 @@ Người dùng đã chốt thêm các mảng chạy trên cùng web, ngoài sổ
 - Mọi quyết định chưa có trong `docs/decisions.md`. Điều còn CÒN MỞ không thành chính sách chỉ vì đã có fixture, UI hay schema.
 
 ## Nghiệm thu
-- `npm run check` xanh, không có SKIP ngoài ý muốn. `node scripts/check-secrets.js` sạch: không secrets hay dữ liệu thật trong Git.
+- `npm run check` xanh, không có SKIP ngoài ý muốn (trên PC người dùng: `npm run check:may` ở máy và `ci-ok` xanh trên GitHub). `node scripts/check-secrets.js` sạch: không secrets hay dữ liệu thật trong Git.
 - Mỗi quy tắc tiền có test. Đổi SQL, migration hay đường ghi tiền thì harness PostgreSQL xanh.
 - Thay đổi chạm DB trên `hao` đi theo runbook: backup trước, kiểm sau triển khai, đối soát tổng khách, nhật ký trong
   `docs/deploys/` ([`DEPLOY-CLAUDE-01`](docs/decisions/deploy-claude-01.md)).

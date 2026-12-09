@@ -1,7 +1,7 @@
 ---
 name: kiem-tra-truoc-pr
 description: Kiểm tra bắt buộc trước khi commit hoặc mở PR trong repo webdebit: check, quét secrets, rà diff, đối chiếu phạm vi. Dùng khi người dùng nói "sẵn sàng PR", "kiểm trước commit" hoặc khi chuẩn bị mở PR.
-allowed-tools: Bash(npm run check), Bash(node scripts/check-secrets.js*), Bash(git status*), Bash(git diff*), Bash(git log*), Read, Grep, Glob
+allowed-tools: Bash(npm run check), Bash(npm run check:may), Bash(node --test *), Bash(node scripts/check-secrets.js*), Bash(git status*), Bash(git diff*), Bash(git log*), Read, Grep, Glob
 ---
 
 **Mục đích:** bảo đảm nhánh chỉ chứa phần nhiệm vụ, sạch secrets/dữ liệu thật và `npm run check` xanh.
@@ -11,7 +11,7 @@ allowed-tools: Bash(npm run check), Bash(node scripts/check-secrets.js*), Bash(g
 **Các bước**
 1. `git status` và `git diff --stat`: mọi file đều thuộc nhiệm vụ; không có `captures/`, dump, `.env*`, export Sheet, ảnh khách.
 2. `node scripts/check-secrets.js` (diff đã stage; thêm `--all` để quét mọi file đã theo dõi). Phải thoát 0.
-3. `npm run check`. Ghi rõ bước nào SKIP (ví dụ chưa cài Chromium).
+3. `npm run check:may` (bỏ bộ test trình duyệt đầy đủ, GitHub chạy; sửa màn nào thì thêm `node --test <file test trình duyệt của màn>`). Ghi rõ bước nào SKIP. Bộ đầy đủ kiểm bằng `ci-ok` sau khi push ([lý do](../../../docs/development.md#test-trình-duyệt-chạy-trên-github)).
 4. Đọc diff: tên khách, số dư thật, Sheet ID, chi tiết SSH, quy tắc tiền khớp `AGENTS.md`.
 5. Nếu đổi cấu trúc hoặc thành phần Harness: `MAP.md` đã cập nhật.
 

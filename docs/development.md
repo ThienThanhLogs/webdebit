@@ -114,6 +114,19 @@ README, không còn SKIP: trước đó máy thiếu công cụ vẫn thoát 0 d
 các mã đã bỏ — xanh khi đó chỉ nói về các bước đã chạy, không dùng làm bằng chứng đủ kiểm.
 `npm run lint` chạy riêng mười một bước lint khi đang sửa dở (bước kiểu Python khi đó chỉ kiểm file đã đổi).
 
+### Test trình duyệt chạy trên GitHub
+
+Người dùng chốt 9/12/2026: agent làm trên PC của người dùng không chạy bộ test trình duyệt đầy đủ nữa. Lý do: `node --test`
+chạy song song mỗi file một Chromium (máy 12 luồng là 11 file), một lượt check ăn khoảng 3–4 GB RAM, hai phiên cùng chạy
+lên khoảng 6–8 GB trên máy 16 GB đang dùng việc khác. Job `javascript` trên GitHub đã chạy đủ bộ này cho mọi PR (khoảng 5
+phút) và `ci-ok` là check bắt buộc trước merge, nên lượt chạy ở PC là lặp lại.
+
+- Ở PC: `npm run check:may` (= `node scripts/check.js --skip=test:browser`). Tổng kết in `CHƯA ĐỦ test:browser`: đúng ý,
+  không phải lỗi. Sửa giao diện màn nào thì chạy thêm riêng file test trình duyệt của màn đó: `node --test <file>`.
+- Bằng chứng đủ kiểm là `ci-ok` xanh trên PR. Đỏ thì đọc log CI, chạy lại riêng file đỏ ở máy, sửa rồi push một lần.
+- Máy khác (CI, máy dev không chạy việc khác) vẫn dùng `npm run check` đầy đủ. Không chuyển bộ test sang `hao` hay runner
+  tự host.
+
 **Ba bẫy máy dev** (từ 6/12/2026) lệnh tự chặn hoặc tự tránh, không còn là việc phải nhớ:
 
 - `lint:git` đỏ khi còn file mới chưa `git add` (trừ file trong `.gitignore`): luật nghiệp vụ, quét secrets và test đường
