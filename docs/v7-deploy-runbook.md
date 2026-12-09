@@ -1279,6 +1279,9 @@ Bổ sung 5/12/2026: `CONFIG_PATHS` thêm `/var/lib/webdebit-sheet-sync/nhat-ky/
 (`theo-doi.json`, thẻ gõ tay không có nguồn nào khác) và bản hỏng API đã giữ lại (`theo-doi.hong-<giờ>.json`). Ảnh và bản thử
 của thẻ (`theo-doi-tep/`) không vào gói. Cài: ghim lại `v7_backup.py` theo [B1](#b1-bản-ghim-và-thư-mục).
 
+Bổ sung 8/12/2026 ([`WAL-PITR-01`](decisions/wal-pitr-01.md), ĐỀ XUẤT): `CONFIG_PATHS` thêm `/etc/pgbackrest.conf` (khóa kho R2
+và mật khẩu mã hóa kho pgBackRest); chưa cài pgBackRest thì nằm ở `missing`. Cài: ghim lại `v7_backup.py` theo [B1](#b1-bản-ghim-và-thư-mục).
+
 Còn mở:
 - Gói có hash mật khẩu role và khóa SA Google: ai có khóa age là có cả hai. Đổi khóa age theo O6; xoay khóa SA theo audit #18.
 - Danh sách `CONFIG_PATHS` nằm trong công cụ: thêm unit/cấu hình mới ngoài các mẫu trên thì sửa danh sách, ghim lại (B1).
@@ -1287,6 +1290,207 @@ Còn mở:
 Map kiểm: lệnh trên → `v7_backup.config/collect/config_members/verify_config` → `tests/test_v7_backup_config.py` (lệnh và
 `age` giả; vòng `age` thật khi máy có `age`), `v7_offsite_pull` họ `v7-config-…` → `tests/test_v7_offsite_pull.py`; cả hai
 trong `npm run check`. Không chứng minh chạy root, peer của `pg_dumpall`, `tailscale` hay systemd trên `hao`.
+
+## Lưu WAL liên tục — pgBackRest (WAL-PITR-01)
+
+Quyết định: [`WAL-PITR-01`](decisions/wal-pitr-01.md) (ĐỀ XUẤT; kho trên máy ĐÃ CÀI trên `hao` 9/12/2026, [nhật ký](deploys/2026-12-09-luu-wal.md), kho R2 chưa); spec: [v7-wal-pitr](../specs/v7-wal-pitr.md). Thêm cạnh các sao
+lưu ở trên, không thay. PostgreSQL đẩy từng đoạn WAL ra hai kho (kho 1 Cloudflare R2 mã hóa trên `hao`, kho 2 `/srv/pgbackrest`),
+timer chụp bản nền mỗi đêm; phục hồi được về bất kỳ thời điểm nào trong khoảng 2 tuần. Diễn tập trước trên PC có Docker (S3 giả,
+dữ liệu giả; dòng cuối `XONG: mọi bước đạt`):
+
+```bash
+bash cong-no-web-handoff/tools/rehearse_wal_pitr.sh
+```
+
+**Dừng trước khi làm, không tự làm:** (1) người dùng đồng ý đưa bản đã mã hóa lên R2; (2) người dùng tự tạo bucket `<bucket>` và
+khóa API chỉ đọc/ghi bucket đó, tự điền khóa và mật khẩu mã hóa vào `/etc/pgbackrest.conf` ở L2, không gửi qua chat; (3) L3 khởi
+động lại PostgreSQL: xin lượt ở phiên điều phối, ngoài giờ nhập. Nhật ký trong `deploys/`. Trước L3 chạy bản ngày tay
+(`sudo systemctl start v7-backup-daily.service`, xem `journalctl -u v7-backup-daily -n 1 -o cat`) và chép `/etc/postgresql/18/main`
+vào `<evidence_dir>`. Người dùng chưa đồng ý cloud thì cài một kho trên máy: ở L2 bỏ mọi dòng `repo1-*` và đổi `repo2-` thành
+`repo1-` (chống xóa nhầm, không chống hỏng ổ); ở L4 chỉ một lệnh backup (`--repo=1`), `ExecStart` của timer bỏ vòng `for`.
+
+Đợt cài 9/12/2026 (phiên điều phối duyệt thay người dùng, xem bổ sung của [`WAL-PITR-01`](decisions/wal-pitr-01.md)): chỉ kho trên
+máy như trên; cùng lần khởi động lại ở L3 nâng `max_connections` 20 → 30 bằng `conf.d/webdebit-ket-noi.conf`. Thêm kho R2 sau này
+(người dùng đồng ý và tự điền khóa) không cần khởi động lại PostgreSQL: thêm `repo2-*` theo L2, `stanza-create`, bản full vào kho
+mới, timer lặp `for repo in 1 2`.
+
+### L1. Gói và thư mục
+
+```bash
+sudo apt-get install -y pgbackrest
+pgbackrest version                       # 2.58 trở lên (Ubuntu 26.04 universe)
+sudo install -d -o postgres -g postgres -m 750 /srv/pgbackrest /var/spool/pgbackrest /var/log/pgbackrest
+sudo install -d -o postgres -g v7app -m 750 /var/lib/webdebit-wal
+```
+
+`/var/lib/webdebit-wal` để máy canh (`v7app`, qua nhóm) đọc file trạng thái; script ghi file 644.
+
+### L2. Cấu hình (người dùng điền phần bí mật)
+
+`/etc/pgbackrest.conf`, `root:postgres` 640 (gói cài sẵn một file mẫu, ghi đè). Mật khẩu mã hóa người dùng tự sinh
+(`openssl rand -base64 48`) và lưu vào trình quản lý mật khẩu trước khi dùng; mất nó là mất kho 1. Gói cấu hình `v7-config` mang
+file này từ lần chạy kế (ghim lại `v7_backup.py` theo [B1](#b1-bản-ghim-và-thư-mục)).
+
+```ini
+[global]
+repo1-type=s3
+repo1-path=/webdebit
+repo1-s3-bucket=<bucket>
+repo1-s3-endpoint=<account_id>.r2.cloudflarestorage.com
+repo1-s3-region=auto
+repo1-s3-uri-style=path
+repo1-s3-key=<người dùng điền>
+repo1-s3-key-secret=<người dùng điền>
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass=<người dùng điền>
+repo1-retention-full=2
+repo2-type=posix
+repo2-path=/srv/pgbackrest
+repo2-retention-full=2
+compress-type=zst
+archive-async=y
+spool-path=/var/spool/pgbackrest
+archive-push-queue-max=4GiB
+process-max=1
+start-fast=y
+log-level-console=warn
+log-level-file=info
+
+[main]
+pg1-path=/var/lib/postgresql/18/main
+```
+
+`archive-push-queue-max=4GiB`: kho không tới được lâu thì pgBackRest bỏ WAL cũ (chuỗi có lỗ, máy canh đã báo từ trước) thay vì
+làm đầy ổ và dừng PostgreSQL. Sau khi người dùng điền, chỉ kiểm bằng lệnh, không mở file.
+
+### L3. Bật lưu WAL (khởi động lại PostgreSQL; xin lượt, ngoài giờ nhập)
+
+```bash
+sudo -u postgres psql -XAtc "SHOW wal_level"           # replica (đo 8/12/2026); minimal thì dừng
+printf '%s\n' "archive_mode = on" "archive_command = 'pgbackrest --stanza=main archive-push %p'" "archive_timeout = 300" | sudo tee /etc/postgresql/18/main/conf.d/wal-archive.conf
+sudo systemctl restart postgresql@18-main
+sudo -u postgres psql -XAtc "SHOW archive_mode"         # on
+sudo -u postgres pgbackrest --stanza=main stanza-create
+sudo -u postgres pgbackrest --stanza=main check
+```
+
+Web trả lỗi vài giây lúc khởi động lại. Giữa lúc khởi động lại và `stanza-create` lệnh đẩy WAL lỗi, WAL chờ trong `pg_wal`;
+`failed_count` của `pg_stat_archiver` lớn hơn 0 lúc này là bình thường. **Đạt khi** `check` in không lỗi và
+`SELECT last_archived_wal, last_failed_time < last_archived_time FROM pg_stat_archiver` có tên đoạn và `t`.
+
+### L4. Bản nền đầu, script trạng thái, timer
+
+```bash
+sudo -u postgres pgbackrest --stanza=main --repo=1 --type=full backup
+sudo -u postgres pgbackrest --stanza=main --repo=2 --type=full backup
+sudo -u postgres pgbackrest --stanza=main info
+```
+
+Script trạng thái không nằm trong gói release: chép từ PC như migration (`git show origin/main:cong-no-web-handoff/tools/webdebit-wal-status.sh`
+qua `scp`, so SHA-256 hai đầu), rồi `sudo install -o root -g root -m 755 <file> /usr/local/sbin/webdebit-wal-status`.
+
+`/etc/systemd/system/webdebit-pgbackrest-full.service` (bản `-diff` giống hệt, thay `full` bằng `diff` ở hai chỗ):
+
+```ini
+[Unit]
+Description=pgBackRest bản nền full ra hai kho (WAL-PITR-01)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/bin/sh -c 'rc=0; for repo in 1 2; do /usr/bin/pgbackrest --stanza=main --repo=$repo --type=full backup || rc=1; done; exit $rc'
+```
+
+`/etc/systemd/system/webdebit-pgbackrest-full.timer` (`-diff.timer`: `OnCalendar=Mon..Sat *-*-* 04:00:00 Asia/Ho_Chi_Minh`; `hao` chạy giờ UTC nên phải ghi múi; 04:00 sau sao lưu
+Vaultwarden 03:30 cùng ổ, trước lượt PC kéo 04:30):
+
+```ini
+[Unit]
+Description=pgBackRest bản nền full Chủ nhật 04:00 (WAL-PITR-01)
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00 Asia/Ho_Chi_Minh
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+`/etc/systemd/system/webdebit-wal-status.service` và `.timer`:
+
+```ini
+[Unit]
+Description=Ghi trạng thái lưu WAL cho máy canh (WAL-PITR-01)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+ExecStart=/usr/local/sbin/webdebit-wal-status
+```
+
+```ini
+[Unit]
+Description=Trạng thái lưu WAL 15 phút một lần (WAL-PITR-01)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now webdebit-pgbackrest-full.timer webdebit-pgbackrest-diff.timer webdebit-wal-status.timer
+sudo systemctl start webdebit-wal-status.service
+ls -l /var/lib/webdebit-wal                         # archiver.json, info.json, 644
+sudo -u v7app python3 -B /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_watchdog.py --dry-run
+```
+
+**Đạt khi** `--dry-run` không có dòng nào về lưu WAL hay kho bản nền. Ba unit theo mẫu `webdebit-*` nên đã vào gói cấu hình.
+Máy canh ([spec](../specs/v7-canh-bao.md), nhóm sao lưu) báo khi: `archive_mode` tắt; đẩy lỗi quá 30 phút; chậm từ 8 đoạn
+(128 MB); kho báo lỗi hay chưa có bản nền; bản nền mới nhất của một kho quá 26 giờ hay lỗi checksum; file trạng thái cũ quá 1
+giờ (timer dừng, hay `pgbackrest info` không tới được kho).
+
+### L5. Phục hồi về một thời điểm
+
+Không phục hồi đè `hao` đang chạy để lấy lại vài dòng: phục hồi ra máy hay cụm khác rồi chép. PITR đưa **cả cụm** về thời điểm đó.
+
+- **Dựng lại `hao` trên máy mới** ([rebuild-hao.md](rebuild-hao.md), nhánh PITR): cài PostgreSQL 18 và pgBackRest, đặt
+  `/etc/pgbackrest.conf` từ gói cấu hình, rồi trên cụm trống (`sudo systemctl stop postgresql@18-main`, làm trống
+  `/var/lib/postgresql/18/main`):
+
+  ```bash
+  sudo -u postgres pgbackrest --stanza=main --repo=1 restore                       # tới cuối WAL đã đẩy
+  sudo -u postgres pgbackrest --stanza=main --repo=1 --type=time "--target=2026-12-20 10:15:00+07" --target-action=promote restore
+  sudo systemctl start postgresql@18-main
+  ```
+
+  Còn đọc được ổ cũ thì dùng `--repo=2` (nhanh, không tải). Sau khi lên: `SELECT pg_is_in_recovery()` là `f`, chạy checker sau
+  triển khai như rebuild-hao.md. Bật lại lưu WAL (L3) khi máy mới thay hẳn `hao`: cụm mới chạy timeline mới cùng stanza.
+- **Lấy lại dữ liệu xóa nhầm:** phục hồi vào PostgreSQL 18 khác (PC trong Docker như `tools/rehearse_wal_pitr.sh`, hoặc cụm thứ
+  hai trên `hao` với `--pg1-path` khác và cổng khác, không bật lưu WAL ở cụm đó) với `--type=time`, rồi chép bảng hay dòng cần
+  bằng `pg_dump --table`/`COPY`. Ghi nhật ký, đối soát tổng khách sau khi chép.
+
+### L6. Theo dõi và rollback
+
+Hằng tuần: `sudo -u postgres pgbackrest --stanza=main info` có bản full trong 7 ngày ở cả hai kho; hằng tháng
+`sudo -u postgres pgbackrest --stanza=main --repo=1 verify`. Rollback (cần khởi động lại, xin lượt như L3):
+`sudo rm /etc/postgresql/18/main/conf.d/wal-archive.conf && sudo systemctl restart postgresql@18-main`, rồi
+`sudo systemctl disable --now webdebit-pgbackrest-full.timer webdebit-pgbackrest-diff.timer webdebit-wal-status.timer` và xóa
+`/var/lib/webdebit-wal` (thư mục không có thì máy canh im). Kho giữ nguyên tới khi người dùng xóa bucket.
+
+Map kiểm: `v7_wal_watch.check` → `tests/test_v7_wal_watch.py` (khuôn `pgbackrest info --output=json` và `pg_stat_archiver` đo
+trong diễn tập); nối vào máy canh → `tests/test_v7_watchdog.py`; `/etc/pgbackrest.conf` trong gói cấu hình →
+`tests/test_v7_backup_config.py`; cả ba trong `npm run check`. `tools/rehearse_wal_pitr.sh` chứng minh pgBackRest, S3 mã hóa,
+PITR, script trạng thái và máy canh với nhau trong Docker; không chứng minh R2 thật, systemd hay `hao`: phần đó ở nhật ký cài.
 
 ## Đối soát cuối tháng — mốc xét chuyển hẳn (SONG-SONG-01)
 
