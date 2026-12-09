@@ -65,6 +65,11 @@ def _first(item: dict, keys: tuple[str, ...]) -> object:
     return next((item[key] for key in keys if item.get(key) not in (None, "")), None)
 
 
+def _text(value: object) -> str:
+    """Chữ đã bỏ khoảng trắng hai đầu; không phải chuỗi thì rỗng."""
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _month(value: object) -> str | None:
     match = MONTH.match(value) if isinstance(value, str) else None
     return f"{match.group(1)}-{match.group(2)}" if match else None
@@ -102,12 +107,11 @@ def _place(path: object, results: list[dict]) -> dict:
     if len(books) != 1 or None in books:
         raise PlaceError("nhieu_so (mỗi chỗ một sổ: trỏ từng mục riêng)")
     book = books.pop()
-    name = next((value.strip() for item, _ in items for value in [_first(item, NAME_KEYS)] if isinstance(value, str) and value.strip()),
-                None) or (root.get("ten").strip() if isinstance(root.get("ten"), str) and root.get("ten").strip() else f"mã {book}")
+    name = next((text for item, _ in items if (text := _text(_first(item, NAME_KEYS)))), None) or _text(root.get("ten")) or f"mã {book}"
     months = {_month(_first(item, MONTH_KEYS)) for item, _ in items} - {None}
     month = months.pop() if len(months) == 1 else (_month(root.get("thang")) if not months else None)
     trips = [_trip(item, in_trips) for item, in_trips in items]
-    conts = {item.get("container").strip() for item, _ in items if isinstance(item.get("container"), str) and item["container"].strip()}
+    conts = {text for item, _ in items if (text := _text(item.get("container")))}
     query = {"customer": str(book)}
     if month:
         query["month"] = month
