@@ -4,6 +4,7 @@ Cập nhật 24/10/2026 sau vòng duyệt mockup (v3 chi tiết · v4 nhìn nhan
 Trạng thái: **người dùng đã duyệt hướng qua mockup HTML** (dashboard-tong-quan-v3, dashboard-tong-quan-v4,
 danh-sach-doi-no); chưa qua Penpot — nếu cần quy trình Penpot chuẩn thì chuyển sau, nội dung không đổi.
 Mục tiêu: mọi trang web dùng chung một bộ token và một giọng văn, hết tình trạng mỗi trang một tông.
+Bảng màu và bo góc viết lại 9/12/2026 theo `cong-no-theme.css` ([SO-GON-08](../../../docs/decisions/so-gon-08.md)); bộ tên cũ của vòng mockup (`--bg`, `--card`, `--ink2`, `--muted`, `--brand`, `--bad`…) không trang nào dùng nữa.
 
 ## Nguyên tắc
 
@@ -15,16 +16,75 @@ Mục tiêu: mọi trang web dùng chung một bộ token và một giọng văn
 
 ## Màu (CSS custom properties)
 
+**Nguồn đúng: `cong-no-web-handoff/preview/cong-no-theme.css`.** Bảng dưới chép đúng tên và giá trị trong file đó; đổi màu thì sửa file đó trước, rồi sửa bảng này cùng PR. Trang nào chưa nạp `cong-no-theme.css` (Sổ khách) thì chép biến cùng tên, cùng giá trị vào `:root` của mình (`so-khach-v7-priority.css`). Test `test-design-token-khop.js` (trong `npm run check`) báo khi ba chỗ này lệch nhau.
+
+Cần màu mới thì khai biến ở `cong-no-theme.css` trước, không viết mã màu thẳng (`lint:tok`).
+
+
+**Nền và chữ**
+
 | Token | Giá trị | Dùng cho |
 | --- | --- | --- |
-| `--bg` / `--card` | `#f6f7f9` / `#ffffff` | nền trang / bề mặt thẻ |
-| `--ink` / `--ink2` / `--muted` | `#111827` / `#374151` / `#6b7280` | chữ chính/phụ/ghi chú (≥4.5:1 trên trắng) |
-| `--line` / `--line2` | `#e5e7eb` / `#d1d5db` | viền trong / viền ngoài |
-| `--brand` / `--link` / `--accent` | `#1e4e8c` / `#1d4ed8` | tiêu đề / liên kết / hành động chính |
-| `--b-current` → `--b-over6` | `#9aa9bc` → `#71839c` → `#46587a` → `#b91c1c` | thang tuổi nợ: cùng sắc đậm dần theo độ già, chỉ nhóm trên 6 tháng được đỏ |
-| `--bad` / `--bad-bg` | `#b91c1c` / `#fdecec` | cảnh báo: nợ quá hạn, số đếm việc |
-| `--ok` / `--ok-bg` | `#15803d` / `#e7f0e9` | trạng thái tốt (khớp, tháng mở) |
-| `--info-bg` | `#eef2f6` | hover, nền chip đếm |
+| `--page` | `#e9ecf0` | nền trang |
+| `--surface` | `#fff` | bề mặt thẻ, bảng, ô nhập |
+| `--head` | `#f3f5f8` | nền đầu bảng |
+| `--zebra` | `#f8f9fb` | dòng xen kẽ |
+| `--line` | `#d7dce3` | viền thẻ, bảng |
+| `--line-soft` | `#e9ecf0` | kẻ dòng trong bảng |
+| `--ink` | `#1a1a19` | chữ chính |
+| `--ink-2` | `#52514e` | chữ phụ, nhãn |
+| `--ink-3` | `#64625c` | ghi chú, chữ mờ (vẫn ≥ 4.5:1 trên trắng) |
+
+**Hành động và điều hướng**
+
+| Token | Giá trị | Dùng cho |
+| --- | --- | --- |
+| `--accent` | `#2a78d6` | viền rê chuột, điểm nhấn |
+| `--accent-ink` | `#1c5cab` | nút chính, liên kết, viền focus |
+| `--accent-soft` | `#eaf2fc` | nền chọn, nền rê chuột |
+| `--control-line` | `#8daac9` | viền nút và ô nhập phụ |
+| `--control-ink` | `#173d65` | chữ nút phụ |
+| `--control-hover` | `#eef4fb` | nền nút phụ khi rê |
+| `--nav` | `#16324f` | nền thanh điều hướng |
+| `--nav-ink` | `#c3d1e0` | chữ thanh điều hướng |
+| `--nav-2` | `#21405f` | nền ô tìm trên thanh |
+| `--nav-line` | `#3d5876` | viền trên thanh |
+| `--nav-muted` | `#9fb3c8` | chữ gợi ý trên thanh |
+| `--nav-active` | `#6da7ec` | gạch dưới mục đang mở |
+
+**Trạng thái**
+
+| Token | Giá trị | Dùng cho |
+| --- | --- | --- |
+| `--critical` | `#c8322f` | cảnh báo thật: nợ quá hạn, lỗi |
+| `--critical-soft` | `#fdecea` | nền khung lỗi |
+| `--critical-line` | `#ebb7b4` | viền khung lỗi |
+| `--warning` | `#9a5b00` | cần xem, thiếu dữ liệu |
+| `--warning-soft` | `#fdf3e1` | nền ô cần xem |
+| `--warning-line` | `#e3c98f` | viền khung cần xem |
+| `--ask` | `#fff3c4` | nền "dòng hỏi tại chỗ" (mẫu 2) |
+| `--ok` | `#17663a` | trạng thái tốt: đã ghi, khớp |
+| `--ok-soft` | `#e3f3e8` | nền trạng thái tốt |
+| `--ok-line` | `#9fd3b0` | viền trạng thái tốt |
+| `--credit` | `#0f766e` | khách trả thừa |
+| `--credit-soft` | `#e3f4f1` | nền khách trả thừa |
+
+**Thang tuổi nợ và ô ma trận (một sắc xanh, đậm dần)**
+
+| Token | Giá trị | Dùng cho |
+| --- | --- | --- |
+| `--age-0` | `#86b6ef` | nhóm nợ mới nhất |
+| `--age-1` | `#3987e5` |  |
+| `--age-2` | `#1c5cab` |  |
+| `--age-3` | `#0d366b` | nhóm nợ lâu nhất |
+| `--heat-1` | `#eaf2fc` | ô ma trận nhạt nhất |
+| `--heat-2` | `#cde2fb` |  |
+| `--heat-3` | `#9ec5f4` |  |
+| `--heat-4` | `#6da7ec` |  |
+| `--heat-5` | `#3987e5` |  |
+| `--heat-6` | `#1c5cab` | ô ma trận đậm nhất |
+
+Sổ khách thêm ba nhóm màu cột riêng, chỉ khai trong `so-khach-v7-priority.css`: `--col-price*` (Đơn giá, xanh), `--col-fee*` (phụ phí, vàng), `--col-total*` (Thành tiền, lục) ([SO-GON-08](../../../docs/decisions/so-gon-08.md)).
 
 ## Typography
 
@@ -35,7 +95,7 @@ Mục tiêu: mọi trang web dùng chung một bộ token và một giọng văn
 ## Spacing & bề mặt
 
 - Nhịp 4/8: 4 · 8 · 12 · 16 · 20; khe lưới thẻ 12px.
-- Thẻ: nền trắng, viền `--line` 1px, bo 8px, bóng `0 1px 2px #1118270d`. Khối ĐỀ XUẤT/CẦN BACKEND: nét đứt vàng + nhãn.
+- Thẻ: nền `--surface`, viền `--line` 1px, bo `--radius` (10px), bóng `--shadow`. Bo nhỏ: `--radius-sm` 4px (nút, ô nhập, chip), `--radius-md` 6px (khung phụ), `--radius-lg` 8px (hộp thoại). Khối ĐỀ XUẤT/CẦN BACKEND: nét đứt vàng + nhãn.
 
 ## Biểu diễn dữ liệu (chốt theo research 24/10/2026)
 
@@ -86,4 +146,4 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
 
 ## Áp dụng
 
-Trang thật (`dashboard-v7`, `so-khach-v7`) đưa token vào một stylesheet chung, thay dần màu hardcode. Mockup tham chiếu sống trong `preview/mockups/` (serve bằng `python -m http.server` từ thư mục mockups).
+Token sống ở `cong-no-theme.css`; trang thật nạp file đó, riêng Sổ khách chép biến vào `so-khach-v7-priority.css` (xem mục Màu). Màu viết thẳng còn sót được `lint:tok` giữ mức trần, chỉ được giảm. Mockup tham chiếu sống trong `preview/mockups/` (serve bằng `python -m http.server` từ thư mục mockups).
