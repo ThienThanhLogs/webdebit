@@ -30,7 +30,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
-from . import calc, man, man_truoc, nghi, phieu_nhap, tools, tra_truoc, verify
+from . import calc, man, man_truoc, mo_cho, nghi, phieu_nhap, tools, tra_truoc, verify
 from .budget import Budget
 from .config import User
 from .webapi import WebApi
@@ -109,6 +109,7 @@ class Answer:
     engine: str = "bot"           # "hermes": Hermes web soạn (HERMES-WEB-01); nhật ký kênh web ghi `bo`
     man: dict | None = None      # màn bên phải trang Hỏi đáp (HOI-MAN-01 mục 4), chỉ câu `answered` của kênh web
     viec: list[dict] = field(default_factory=list)   # phiếu thu nháp bot soạn (HOI-LAM-01 mục 1), chỉ câu `answered` của kênh web
+    mo_them: list[dict] = field(default_factory=list)   # nút mở đúng chỗ (HOI-LAM-01 mục 4), chỉ câu `answered` của kênh web
     screen_args: dict | None = None  # tham số `dung_man` đã dựng `man`: câu sau sửa màn từ đây (man_truoc)
     results: list[dict] = field(default_factory=list)   # kết quả công cụ của câu này, kể cả kết quả dùng lại của câu trước
     reused: int = 0              # số kết quả dùng lại của câu trước (t1…tK)
@@ -257,7 +258,7 @@ class Answerer:
         self.docs_root = docs_root
 
     def _ask(self, user: User, messages: list, timeout: float, screens: bool = False, summarize: bool = False) -> object:
-        definitions = [tool.schema() for tool in tools.for_role(user.role)] + [CALC_TOOL] + ([man.TOOL, phieu_nhap.TOOL] if screens else [])
+        definitions = [tool.schema() for tool in tools.for_role(user.role)] + [CALC_TOOL] + ([man.TOOL, phieu_nhap.TOOL, mo_cho.TOOL] if screens else [])
         # Không gửi `thinking` là nghĩ thích ứng, chữ nghĩ ẩn; `summarized` cùng chế độ đó, cùng giá, có thêm bản tóm tắt.
         thinking = {"thinking": {"type": "adaptive", "display": "summarized"}} if summarize else {}
         return self.client.messages.create(
@@ -272,8 +273,8 @@ class Answerer:
         """`history`: các cặp (câu hỏi, câu trả lời) gần đây của người này, chỉ để hiểu "khách đó", "tháng trước". Lượt cũ đưa
         vào dưới dạng chữ, không đưa lại kết quả công cụ cũ; số trong đó không qua được bộ kiểm số nếu không tra lại.
         `link_base`: gốc link của kênh này; kênh web truyền "" để link là đường trong web (HOI-WEB-01).
-        `screens`: có công cụ `dung_man` (kênh web, HOI-MAN-01 mục 4) và `phieu_thu_nhap` (HOI-LAM-01 mục 1); màn, phiếu nháp chỉ
-        đi kèm câu `answered`.
+        `screens`: có công cụ `dung_man` (kênh web, HOI-MAN-01 mục 4), `phieu_thu_nhap` và `mo_dung_cho` (HOI-LAM-01 mục 1, 4); màn,
+        phiếu nháp, nút mở chỉ đi kèm câu `answered`.
         `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`): mở câu này với các kết quả đó ở t1…tK.
         `progress`: gọi với tên công cụ ngay trước mỗi lần chạy (kênh web hiện dần các bước tra); lần tra sẵn (`tra_truoc`) báo
         sau khi tra được, trước lượt gọi model đầu tiên.
@@ -305,6 +306,7 @@ class Answerer:
         screen: dict | None = None
         screen_args: dict | None = None
         drafts: list[dict] = []
+        opens: list[dict] = []
         for step in range(1, MAX_STEPS + 1):
             out.steps = step
             left = DEADLINE - (self.clock() - started)
@@ -344,6 +346,12 @@ class Answerer:
                         replies.append({"type": "tool_result", "tool_use_id": block.id, "is_error": built is None,
                                         "content": json.dumps(reply, ensure_ascii=False)})
                         continue
+                    if screens and block.name == mo_cho.NAME:
+                        built, reply = run_open(block.input, results, calls)
+                        opens = built if built is not None else opens
+                        replies.append({"type": "tool_result", "tool_use_id": block.id, "is_error": built is None,
+                                        "content": json.dumps(reply, ensure_ascii=False)})
+                        continue
                     if screens and block.name == phieu_nhap.NAME:
                         result, error = run_draft(block.input, results, calls, question, tools._vn_today(ctx), drafts)
                         if not error:
@@ -375,7 +383,7 @@ class Answerer:
                 out.footer = tail
                 out.problems = problems
                 out.man, out.screen_args = screen, screen_args
-                out.viec = drafts
+                out.viec, out.mo_them = drafts, opens
                 return out
             out.problems = problems
             if retried:
@@ -426,6 +434,14 @@ def run_draft(args: object, results: list[dict], calls: int, question: str, toda
     if calls > MAX_TOOL_CALLS:
         return {"loi": "qua_so_lan_tra", "goi_y": "trả lời bằng kết quả đã có"}, True
     return phieu_nhap.run(args, results, question, today, drafts)
+
+
+def run_open(args: object, results: list[dict], calls: int) -> tuple[list[dict] | None, dict]:
+    """Một lần gọi `mo_dung_cho` (HOI-LAM-01 mục 4): cùng trần số lần với công cụ khác; nút dựng từ kết quả đã có. Dùng chung cho
+    vòng model của bot và công cụ của Hermes web."""
+    if calls > MAX_TOOL_CALLS:
+        return None, {"loi": "qua_so_lan_tra", "goi_y": "trả lời bằng kết quả đã có"}
+    return mo_cho.build(args, results)
 
 
 def check_draft(draft: str, results: list[dict]) -> tuple[str, list[str]]:

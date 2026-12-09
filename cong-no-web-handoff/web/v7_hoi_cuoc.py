@@ -91,7 +91,7 @@ def clean_turn(turn: object) -> dict:
         raise ValueError("turn shape")
     answer = v7_hoi.clean_answer({"v": 1, "type": "web_answer", "ref": ref, "outcome": turn.get("ket_qua"), "text": turn.get("tra_loi"),
                                   "notes": turn.get("ghi_chu"), "link": turn.get("mo"), "man": turn.get("man"),
-                                  "viec": turn.get("viec")}, ref)
+                                  "viec": turn.get("viec"), "mo_them": turn.get("mo_them")}, ref)
     return {"hoi": question, "luc": turn["luc"], "tra": turn["tra"], "ma": ref if answer["ket_qua"] == "answered" else None,
             **answer, "buoc": _steps(turn.get("buoc")), "nghi": _thinks(turn.get("nghi")), "ghim": pin, "da_bao": turn["bao_sai"]}
 

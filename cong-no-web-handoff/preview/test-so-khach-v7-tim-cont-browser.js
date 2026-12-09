@@ -38,3 +38,22 @@ test('hộp đổi khách: gõ số cont thì có khối Số cont dưới các 
   assert.deepEqual(world.contReads, ['demu12']);
   assert.equal(await page.locator('#customer-list .customer-group').filter({ hasText: 'Số cont (1)' }).count(), 1);
 }));
+
+test('mở từ nút mở đúng chỗ của Hỏi đáp (?chuyen=, HOI-LAM-01 mục 4): tô đúng chuyến theo mã, không tô dòng cùng cont; bỏ đánh dấu xóa ?chuyen=', async () => withPage(async ({ page }) => {
+  await page.locator('.loc-bar').waitFor();
+  assert.match(await page.locator('.loc-bar').innerText(), /1 chuyến Hỏi đáp chỉ tới/);
+  assert.deepEqual(await page.locator('tr.loc-hit').evaluateAll(rows => rows.map(row => row.dataset.row)), ['trip-11']);
+  await page.locator('.loc-clear').click();
+  assert.equal(await page.locator('tr.loc-hit').count(), 0);
+  assert.doesNotMatch(await page.evaluate(() => location.search), /chuyen=/);
+}, world => {
+  // Mã lạ, mã sai khuôn bị bỏ; dòng sổ gốc cùng số cont không tô vì nút chỉ tới chuyến theo mã.
+  world.query = '&month=2026-09&chuyen=11,abc,999';
+  world.legacy[0].current.container = 'DEMU1234567';
+}));
+
+test('?chuyen= của chuyến đã xóa hay không có: thanh báo "không còn", không tô dòng nào', async () => withPage(async ({ page }) => {
+  await page.locator('.loc-bar').waitFor();
+  assert.match(await page.locator('.loc-bar').innerText(), /Sổ này không còn chuyến Hỏi đáp chỉ tới/);
+  assert.equal(await page.locator('tr.loc-hit').count(), 0);
+}, world => { world.query = '&chuyen=11'; world.trips[0].deleted = true; }));

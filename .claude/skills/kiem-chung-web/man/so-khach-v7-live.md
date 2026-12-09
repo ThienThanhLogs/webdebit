@@ -18,6 +18,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 - Menu trái, mục Sổ khách, rồi chọn khách; hoặc `/so-khach-v7-live.html?customer=<mã sổ>`.
 - Từ trang khác có link sang sổ: Tổng quan, Công nợ theo tháng, Bảng thu, Báo cáo tháng, Lịch sử ghi sổ (Mở sổ), Khách, Máy chạy.
 - Ghi phiếu thu: nút "+ Ghi phiếu thu" trong khối "Khách trả trong tháng" của tháng đang xem. Khung cũng tự mở, điền sẵn ngày, số tiền, tham chiếu khi tới từ Thu chi (PHIEU-WEB-01 mục 4) hay từ nút "Mở sổ để ghi" của phiếu thu nháp ở Hỏi đáp (HOI-LAM-01 mục 1; dòng ghi chú "Điền sẵn từ Hỏi đáp (bot soạn, chưa ghi)…"; phiếu không có ngày thì ô ngày trống): địa chỉ có `&ghi-phieu=1`, nháp ở `sessionStorage` dùng một lần, sống 15 phút, chỉ cho đúng sổ. Chưa gửi lệnh nào: người tự bấm Xem lại, Ghi. Có trong test trình duyệt (`test-so-khach-v7-paste-receipts-browser.js`), kịch bản chụp không dựng được nháp.
+- Từ nút mở đúng chỗ của Hỏi đáp (HOI-LAM-01 mục 4): địa chỉ có `&month=` và `&chuyen=<mã>%2C<mã>` (tối đa 20 mã chuyến web) hay `&cont=<số>`. Sổ mở đúng tháng, dải lọc trên bảng ghi "N chuyến Hỏi đáp chỉ tới", các chuyến đó tô; nút bỏ lọc xóa `chuyen` khỏi địa chỉ. Chuyến đã xóa hết thì dải báo "Sổ này không còn chuyến Hỏi đáp chỉ tới". Có trong test trình duyệt (`test-so-khach-v7-tim-cont-browser.js`).
 - Sửa một ô: bấm vào ô. Việc khác với chuyến: nút cuối dòng.
 - Đổi tháng: bấm ô tháng trên dải tháng.
 

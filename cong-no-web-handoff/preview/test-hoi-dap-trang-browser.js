@@ -1164,6 +1164,38 @@ test('Trang Hỏi đáp: phiếu thu nháp (HOI-LAM-01 mục 1) thành thẻ Ch�
     { customerId: 9, date: '2026-11-20', amount: '12500000', reference: 'CK THU · FT0001 (ảnh Hỏi đáp)', at: 'number', nguon: 'hoi-dap' });
 }));
 
+test('Trang Hỏi đáp: nút mở đúng chỗ (HOI-LAM-01 mục 4) nằm cạnh Mở trang, nhãn dài cắt …, không tràn; câu chưa chắc không có nút', () => withPage({
+  answer: () => ({ ...ANSWER, tra_loi: 'KHACH BAY có 2 chuyến chưa có giá, bấm nút bên dưới để mở đúng tháng.', mo_them: [
+    { nhan: 'Sổ KHACH BAY · tháng 11/2026 · 2 chuyến', link: '/so-khach-v7-live.html?customer=7&month=2026-11&chuyen=11%2C12' },
+    { nhan: `Sổ ${'CONG TY TNHH THUONG MAI DICH VU VAN TAI '.repeat(2).trim()} · tháng 10/2026 · cont DEMU1234567`,
+      link: '/so-khach-v7-live.html?customer=9&month=2026-10&cont=DEMU1234567' },
+    { nhan: 'Sổ KHACH BAY', link: '/so-khach-v7-live.html?customer=7' }] }),
+}, async (page, state) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'KHACH BAY còn chuyến nào chưa có giá?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdt-dap .hdt-mo-cho');
+  const buttons = page.locator('.hdt-dap .hdt-mo-cho');
+  assert.equal(await buttons.count(), 2, 'nút trùng link Mở trang không lặp');
+  assert.deepEqual(await buttons.evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))),
+    ['/so-khach-v7-live.html?customer=7&month=2026-11&chuyen=11%2C12', '/so-khach-v7-live.html?customer=9&month=2026-10&cont=DEMU1234567']);
+  const fits = await buttons.evaluateAll(nodes => nodes.map(node => {
+    const row = node.parentElement.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    return box.left >= row.left - 1 && box.right <= row.right + 1;
+  }));
+  assert.deepEqual(fits, [true, true]);
+  assert.match(await buttons.nth(1).getAttribute('title'), /cont DEMU1234567$/);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+
+  state.answer = () => ({ xong: true, ket_qua: 'not_sure', tra_loi: 'Chưa chắc.', ghi_chu: [], mo: null,
+    mo_them: [{ nhan: 'Sổ KHACH BAY', link: '/so-khach-v7-live.html?customer=7&month=2026-11' }] });
+  await page.fill('#hdt-cau', 'câu khác');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-dap:not(.hdt-cho)').length === 2);
+  assert.equal(await page.locator('.hdt-dap').last().locator('.hdt-mo-cho').count(), 0);
+}));
+
 test('Trang Hỏi đáp: câu lỗi hay chưa chắc thì không có thẻ phiếu nháp', () => withPage({
   answer: () => ({ xong: true, ket_qua: 'not_sure', tra_loi: 'Chưa chắc.', ghi_chu: [], mo: null,
     viec: [{ loai: 'phieu_thu', khach_id: 7, ten: 'KHACH BAY', so_tien_vnd: '5000000', ngay: null, tham_chieu: '' }] }),

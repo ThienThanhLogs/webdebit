@@ -295,6 +295,16 @@
       link.insertAdjacentHTML('beforeend', ICON.mo);
       actions.append(link);
     }
+    // Nút mở đúng chỗ bot đặt (HOI-LAM-01 mục 4): sổ, tháng, chuyến được tô; trùng link Mở trang thì không lặp.
+    for (const place of item.error ? [] : item.moThem ?? []) {
+      if (!LINK.test(place?.link ?? '') || place.link === item.link) continue;
+      const open = el('a', 'hdt-mo-cho');
+      open.href = place.link;
+      open.title = String(place.nhan ?? '');
+      open.append(el('span', '', String(place.nhan ?? '')));
+      open.insertAdjacentHTML('beforeend', ICON.mo);
+      actions.append(open);
+    }
     if (!item.error && !item.thoi && xuat && navigator.clipboard) actions.append(copyButton(item));
     let problemLine = null;
     if (item.ma && !item.error && !(Number.isFinite(item.luc) && Date.now() - item.luc > FLAG_MS)) {

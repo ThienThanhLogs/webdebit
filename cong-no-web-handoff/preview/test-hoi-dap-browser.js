@@ -308,6 +308,24 @@ test('Hỏi đáp: câu gợi ý theo trang; Sổ khách ghi tên khách đang m
   assert.deepEqual(state.posts, [{ cau_hoi: 'Khách Thử trả tiền lần cuối khi nào?' }]);
 }));
 
+test('Hỏi đáp: câu có nút mở đúng chỗ (HOI-LAM-01 mục 4) có nút cạnh Mở trang; trùng link Mở trang hay link ngoài web thì bỏ', () => withPage({
+  answer: () => ({ ...ANSWER, tra_loi: 'KHACH BAY có 2 chuyến chưa có giá tháng 11/2026, bấm nút bên dưới.', mo_them: [
+    { nhan: 'Sổ KHACH BAY', link: '/so-khach-v7-live.html?customer=7' },
+    { nhan: 'Sổ KHACH BAY · tháng 11/2026 · 2 chuyến', link: '/so-khach-v7-live.html?customer=7&month=2026-11&chuyen=11%2C12' },
+    { nhan: 'Trang ngoài', link: 'https://example.com/a.html' },
+    { nhan: '  ', link: '/bang-thu.html' }] }),
+}, async (page) => {
+  await nut(page).click();
+  await page.fill('#hoi-dap-khung textarea', 'KHACH BAY còn chuyến nào chưa có giá?');
+  await page.keyboard.press('Enter');
+  await page.locator('.hoi-dap-dap:not(.hoi-dap-cho)').waitFor();
+  const buttons = page.locator('.hoi-dap-mo-cho');
+  assert.deepEqual(await buttons.allInnerTexts(), ['Sổ KHACH BAY · tháng 11/2026 · 2 chuyến']);
+  assert.equal(await buttons.getAttribute('href'), '/so-khach-v7-live.html?customer=7&month=2026-11&chuyen=11%2C12');
+  assert.equal(await buttons.getAttribute('title'), 'Sổ KHACH BAY · tháng 11/2026 · 2 chuyến');
+  assert.equal(await page.locator('.hoi-dap-viec a', { hasText: 'Mở trang' }).count(), 1);
+}));
+
 test('Hỏi đáp: câu có phiếu thu nháp (HOI-LAM-01 mục 1) có nút Ghi phiếu; phiếu sai khuôn bỏ; bấm thì để nháp rồi mở Sổ khách điền sẵn', () => withPage({
   answer: () => ({ ...ANSWER, tra_loi: 'Đã soạn phiếu thu nháp 5.000.000 đ cho KHACH BAY, chưa ghi.', viec: [
     { loai: 'phieu_thu', khach_id: 7, ten: 'KHACH BAY', so_tien_vnd: '5000000', ngay: null, tham_chieu: '' },

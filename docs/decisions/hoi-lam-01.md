@@ -6,7 +6,7 @@
 
 Bot Hỏi đáp trên web **làm được việc**, không chỉ đọc sổ và vẽ màn ([`HOI-MAN-01`](hoi-man-01.md)). Cách chung: **bot chuẩn bị, người bấm xác nhận**. Bot không tự ghi tiền. Mọi lần ghi đi qua đường ghi sẵn có của web, bằng login của người hỏi, với mọi kiểm cũ. Spec: [`hoi-web.md`](../../specs/hoi-web.md) mục Bot làm việc.
 
-Người dùng chọn cả bốn việc ngày 8/12/2026, trả lời câu hỏi "để bot làm được việc như Claude Code, bạn muốn làm tiếp những việc nào". Mỗi việc làm một PR riêng, theo thứ tự dưới đây.
+Người dùng chọn cả bốn việc ngày 8/12/2026, trả lời câu hỏi "để bot làm được việc như Claude Code, bạn muốn làm tiếp những việc nào". Mỗi việc làm một PR riêng; thứ tự làm tùy việc nào sẵn trước.
 
 1. **Điền sẵn phiếu thu** (làm 8/12/2026; cách làm Claude đặt):
    - Người hỏi gõ "ghi phiếu thu 5 triệu cho khách A" hoặc gửi ảnh chuyển khoản rồi nhờ ghi. Bot tìm sổ rồi soạn **phiếu thu nháp** bằng công cụ `phieu_thu_nhap`. Công cụ này chỉ có trên trang Hỏi đáp (cả khung nổi), không có trên Zalo.
@@ -22,7 +22,12 @@ Người dùng chọn cả bốn việc ngày 8/12/2026, trả lời câu hỏi 
    - Câu có phiếu nháp không ghim được, vì phiếu dựng từ câu hỏi chứ không phải từ lần tra.
 2. **Ghi hứa trả, ghi chú khách** (CHƯA LÀM): bot soạn hứa trả hay ghi chú cho tab Trao đổi; bấm "Ghi" trong khung chat thì ghi bằng login của người hỏi. Không đụng tiền.
 3. **Xuất Excel từ màn, báo cáo** (CHƯA LÀM): tải tệp .xlsx của màn và báo cáo bot dựng (nay chỉ có CSV).
-4. **Mở đúng chỗ trên web** (CHƯA LÀM): nút mở đúng sổ, đúng tháng, tô dòng chuyến hay container bot nói tới.
+4. **Mở đúng chỗ trên web** (làm 8/12/2026; cách làm Claude đặt):
+   - Câu trả lời nói tới một sổ, một tháng hay vài chuyến cụ thể thì bot đặt 1–3 nút mở đúng chỗ bằng công cụ `mo_dung_cho`. Công cụ chỉ có trên trang Hỏi đáp (cả khung nổi), không có trên Zalo.
+   - Model không gõ link. Nó trỏ tới chỗ trong kết quả tra của chính câu đó (một mục, một danh sách, hay cả kết quả); bộ não dựng link Sổ khách từ mã sổ, tháng, mã chuyến của chỗ đó. Mọi mục của một nút phải cùng một sổ. Chỗ không có sổ mà kết quả có trang riêng (Bảng thu, Báo cáo tháng…) thì nút mở trang đó.
+   - Sổ khách nhận thêm `?chuyen=<mã>,<mã>…` (tối đa 20 mã chuyến web): mở đúng tháng, tô các chuyến đó, dải lọc ghi "N chuyến Hỏi đáp chỉ tới" có nút bỏ lọc. Dòng không có mã chuyến (dòng sổ gốc, chuyến chờ từ Sheet) thì tô theo số cont như ô tìm cont.
+   - Nút nằm cạnh Mở trang dưới câu trả lời, nhãn như "Sổ KHACH A · tháng 11/2026 · 2 chuyến". Nút trùng link Mở trang thì không lặp. Chỉ câu đã trả lời có nút.
+   - Nút chỉ là link: không quyền gì thêm, Sổ khách đọc bằng login của người bấm.
 
 <!-- du-lieu-gia: 5.000.000 -->
 
@@ -34,4 +39,5 @@ Người dùng chọn cả bốn việc ngày 8/12/2026, trả lời câu hỏi 
 ## Trạng thái
 
 - Mục 1: ĐÃ CHỐT hướng (người dùng chọn 8/12/2026); cách làm là ĐỀ XUẤT của Claude.
-- Mục 2–4: ĐÃ CHỐT hướng, chưa làm.
+- Mục 4: ĐÃ CHỐT hướng (người dùng chọn 8/12/2026); cách làm là ĐỀ XUẤT của Claude.
+- Mục 2–3: ĐÃ CHỐT hướng, chưa làm.

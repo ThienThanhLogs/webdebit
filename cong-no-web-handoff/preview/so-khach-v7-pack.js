@@ -13268,7 +13268,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 ;
 /* Sổ khách V7 bản live — mở từ "Việc cần làm" ở Tổng quan: ?loc=thieu-gia|cho-kiem tô các chuyến cần xử lý và có nút
  * nhảy tới từng dòng. TIM-CONT-01 (28/11/2026): mở từ kết quả tìm số cont ở ô Tìm khách, ?cont=<số> tô chuyến web và dòng
- * chuyến sổ gốc có đúng số cont đó (bỏ khoảng trắng, gạch, không phân biệt hoa thường), cùng thanh và nút nhảy. Không ẩn dòng nào, để số cộng trong tháng vẫn đọc đúng như sổ. Tách từ so-khach-v7-ui.js
+ * chuyến sổ gốc có đúng số cont đó (bỏ khoảng trắng, gạch, không phân biệt hoa thường), cùng thanh và nút nhảy. HOI-LAM-01 mục 4
+ * (8/12/2026): nút mở đúng chỗ của Hỏi đáp mở ?chuyen=<mã>[,<mã>…] (tối đa 20 mã chuyến web) tô đúng các chuyến bot nói tới. Không ẩn dòng nào, để số cộng trong tháng vẫn đọc đúng như sổ. Tách từ so-khach-v7-ui.js
  * (31/10/2026, DOM không đổi). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).loc = ctx => {
   'use strict';
@@ -13280,11 +13281,16 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const contKey = value => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const opened = new URLSearchParams(location.search);
   const contWanted = contKey(opened.get('cont'));
-  let locKind = opened.get('loc') ?? (contWanted ? 'cont' : null);
+  const tripsWanted = new Set((opened.get('chuyen') ?? '').split(',').filter(id => /^[1-9]\d{0,11}$/.test(id)).slice(0, 20));
+  let locKind = opened.get('loc') ?? (tripsWanted.size ? 'chuyen' : contWanted ? 'cont' : null);
   let locJumped = false;
   let locIndex = 0;
   // Dòng cần tô của ?loc= / ?cont= hiện tại: [khóa dòng của bảng tháng, tháng], cùng nhãn cho thanh việc.
   function targets(data) {
+    if (locKind === 'chuyen' && tripsWanted.size) {
+      const rows = (data.trips ?? []).filter(trip => !trip.deleted && tripsWanted.has(String(trip.id))).map(trip => [`trip-${trip.id}`, trip.month]);
+      return { label: 'chuyến Hỏi đáp chỉ tới', rows };
+    }
     if (locKind === 'cont' && contWanted) {
       const live = (data.trips ?? []).filter(trip => !trip.deleted && contKey(trip.container) === contWanted)
         .map(trip => [`trip-${trip.id}`, trip.month]);
@@ -13329,7 +13335,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     bar.querySelector('.loc-next')?.addEventListener('click', () => go(locIndex + 1));
     bar.querySelector('.loc-clear').addEventListener('click', () => {
       locKind = null;
-      const query = new URLSearchParams(location.search); query.delete('loc'); query.delete('cont');
+      const query = new URLSearchParams(location.search); query.delete('loc'); query.delete('cont'); query.delete('chuyen');
       window.history.replaceState(null, '', `${location.pathname}?${query}`);
       root.querySelectorAll('tr.loc-hit').forEach(row => row.classList.remove('loc-hit'));
       root.querySelectorAll('.loc-bar').forEach(node => node.remove());
@@ -15223,7 +15229,7 @@ globalThis.HoiDapChung = (() => {
     tim_container: 'Tìm container', tra_tai_lieu: 'Tra quy tắc trong tài liệu', viec_da_lam: 'Xem việc đã làm', may_chay: 'Xem máy chạy',
     doi_xe: 'Xem đội xe', thu_chi: 'Xem thu chi', nhat_ky_web: 'Xem nhật ký web', viec_can_lam: 'Xem việc cần làm', tinh: 'Tính số',
     dung_man: 'Dựng màn', viec_web: 'Xem bảng theo dõi việc', nguoi_dung_web: 'Xem ai dùng web', loai_phu_phi: 'Xem loại phụ phí',
-    doc_anh: 'Đọc ảnh gửi kèm', phieu_thu_nhap: 'Soạn phiếu thu nháp',
+    doc_anh: 'Đọc ảnh gửi kèm', phieu_thu_nhap: 'Soạn phiếu thu nháp', mo_dung_cho: 'Đặt nút mở đúng chỗ',
   };
   const buocTen = name => (Object.hasOwn(STEP_WORDS, name) ? STEP_WORDS[name] : 'Tra thêm');
   const cleanSteps = list => (Array.isArray(list) ? list.filter(name => typeof name === 'string' && TOOL.test(name)).slice(0, MAX_STEPS) : []);
@@ -15239,6 +15245,9 @@ globalThis.HoiDapChung = (() => {
       && (item.ngay === null || /^\d{4}-\d\d-\d\d$/.test(item.ngay ?? '')) && typeof item.tham_chieu === 'string')
     .slice(0, 4).map(item => ({ khach_id: item.khach_id, ten: item.ten.trim().slice(0, 200), so_tien_vnd: item.so_tien_vnd,
       ngay: item.ngay, tham_chieu: item.tham_chieu.slice(0, 500) })) : []);
+  // Nút mở đúng chỗ bot đặt (HOI-LAM-01 mục 4) → [{ nhan, link }] đúng khuôn, tối đa 3, link là trang của chính web như nút Mở trang.
+  const cleanOpens = list => (Array.isArray(list) ? list.filter(item => typeof item?.nhan === 'string' && item.nhan.trim()
+      && LINK.test(item.link ?? '')).slice(0, 3).map(item => ({ nhan: item.nhan.trim().slice(0, 120), link: item.link })) : []);
   // Bấm "Mở sổ để ghi": để phiếu nháp ở sessionStorage rồi mở Sổ khách của sổ đó với ?ghi-phieu=1. Sổ khách (so-khach-v7-entry-ui.js,
   // PHIEU-WEB-01 mục 4) mở khung Ghi phiếu thu, điền sẵn, ghi rõ là từ Hỏi đáp; người tự kiểm rồi bấm Ghi. Nháp dùng một lần, 15 phút.
   function moPhieu(draft) {
@@ -15396,6 +15405,7 @@ globalThis.HoiDapChung = (() => {
             nghi: error ? [] : doneThinks,             // đoạn nghĩ (đã che số): trang Hỏi đáp xen giữa các bước
             man: !error && body.man && typeof body.man === 'object' ? body.man : null,   // màn bot dựng (HOI-MAN-01 mục 4), trang vẽ
             viec: body.ket_qua === 'answered' ? cleanDrafts(body.viec) : [],   // phiếu thu nháp (HOI-LAM-01 mục 1): chỉ câu đã trả lời
+            moThem: body.ket_qua === 'answered' ? cleanOpens(body.mo_them) : [],   // nút mở đúng chỗ (HOI-LAM-01 mục 4)
             ghim: body.ket_qua === 'answered' && ghim ? ghim : null,   // màn mở từ danh sách ghim
             chiPhi: body.chi_phi && typeof body.chi_phi === 'object' ? body.chi_phi : null });   // chỉ quản lý: hoi-dap-quan-ly.js vẽ
           save();
@@ -15435,6 +15445,7 @@ globalThis.HoiDapChung = (() => {
       buoc: error ? [] : cleanSteps(turn?.buoc), nghi: error ? [] : cleanThinks(turn?.nghi),
       man: !error && turn?.man && typeof turn.man === 'object' ? turn.man : null, ghim: turn?.ghim ?? null,
       viec: turn?.ket_qua === 'answered' ? cleanDrafts(turn?.viec) : [],
+      moThem: turn?.ket_qua === 'answered' ? cleanOpens(turn?.mo_them) : [],
       flagged: turn?.da_bao === true, luc: asked === null ? null : asked + took };
     return [{ k: 'q', text: String(turn?.hoi ?? ''), at: asked }, answer];
   }
@@ -15517,7 +15528,7 @@ globalThis.HoiDapChung = (() => {
   }
 
   return { state, save, on: listener => listeners.add(listener), onStep: listener => stepListeners.add(listener), send, giveUp, startOver,
-    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, cleanDrafts, moPhieu, el, textNode, anhCua, anhCuoi,
+    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, cleanDrafts, cleanOpens, moPhieu, el, textNode, anhCua, anhCuoi,
     LINK, MAX_QUESTION, CHAT };
 })();
 ;
@@ -15753,6 +15764,16 @@ globalThis.HoiDap = (() => {
       link.href = item.link;
       link.insertAdjacentHTML('beforeend', ICON_MO);
       actions.append(link);
+    }
+    // Nút mở đúng chỗ bot đặt (HOI-LAM-01 mục 4): sổ, tháng, chuyến được tô; trùng link Mở trang thì không lặp.
+    for (const place of item.error ? [] : item.moThem ?? []) {
+      if (!LINK.test(place?.link ?? '') || place.link === item.link) continue;
+      const open = el('a', 'hoi-dap-mo-cho');
+      open.href = place.link;
+      open.title = String(place.nhan ?? '');
+      open.append(el('span', '', String(place.nhan ?? '')));
+      open.insertAdjacentHTML('beforeend', ICON_MO);
+      actions.append(open);
     }
     // Màn bot dựng (HOI-MAN-01 mục 4) chỉ vẽ trên trang Hỏi đáp: câu trả lời mới nhất có màn kèm nút mở trang đó ở màn này.
     if (item.man && !item.error && item === state.items.findLast(other => other.k === 'a' && other.man)) {
