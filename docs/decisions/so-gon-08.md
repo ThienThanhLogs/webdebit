@@ -37,4 +37,4 @@ Sổ khách (bản live) giữ nguyên cách dùng; chỉ sửa chất lượng 
 
 ĐÃ CHỐT. Chỉ đổi cách hiện: không đổi luồng, dòng tiền, số dư, phân bổ, phím tắt hay quyền ghi. Nguồn đúng của biến là `cong-no-web-handoff/preview/cong-no-theme.css`; Sổ khách chưa nạp file đó nên chép các biến cùng tên, cùng giá trị vào khối `:root` của `so-khach-v7-priority.css`.
 
-Triển khai theo gói: gói 1 (#948, biến cho màu lệch không đáng kể, bo góc, cỡ chữ; không đổi hình) và gói 1b (gộp các họ màu còn lại, mục 17). Mục 10, 12, 16 chưa triển khai.
+Triển khai theo gói: gói 1 (#948, biến cho màu lệch không đáng kể, bo góc, cỡ chữ; không đổi hình), gói 1b (#949, gộp các họ màu còn lại, mục 17) và gói 2 (ô gõ được: rê chuột hiện viền mảnh và con trỏ chữ, đang sửa có viền đậm; Thành tiền và dòng cộng không đổi khi rê; gạch ô phí trống nhạt hơn số thật nhưng vẫn đạt tương phản; dòng cộng của cột không có số để trống). Mục 10, 12, 16 chưa triển khai.
