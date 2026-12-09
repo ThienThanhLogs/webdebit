@@ -7,7 +7,7 @@ Trạng thái: ĐÃ CHỐT. Chọn theo tháng công nợ, xuất PDF và Excel:
 Người nhập (trên 40 tuổi, màn 1280×720) cuối tháng gửi khách debit note của một tháng: PDF là chứng từ chính thức, Excel để khách đối chiếu từng dòng.
 
 1. Mở sổ khách, kéo tới tháng cần gửi, bấm **Debit note** ở dòng tiêu đề tháng.
-2. Hộp mở ra. Bên trái là form thông tin chứng từ: số debit note (gợi ý `HTH-yymm-001`), ngày phát hành (mặc định hôm nay, giờ VN), số ngày thanh toán (mặc định 15), dịch vụ, số hóa đơn GTGT, bên phát hành (chọn HTH Logistics, Nông Sản Xanh hoặc công ty khác), khách (tên hiển thị, tên pháp lý, địa chỉ, Attn), thông tin thanh toán, quy đổi USD (tỷ giá, nguồn, ngày lấy). Bên phải là danh sách **Chặn / Cảnh báo / Lưu ý** và bản xem trước đúng như bản in.
+2. Hộp mở ra. Bên trái là form thông tin chứng từ: số debit note (gợi ý `HTH-yymm-001`), ngày phát hành (mặc định hôm nay, giờ VN), số ngày thanh toán (mặc định 15), dịch vụ, số hóa đơn GTGT, bên phát hành (chọn HTH, NSX hoặc công ty khác; HTH điền sẵn từ cấu hình máy chủ), khách (tên hiển thị, tên pháp lý, địa chỉ, Attn), thông tin thanh toán, quy đổi USD (tỷ giá, nguồn, ngày lấy). Bên phải là danh sách **Chặn / Cảnh báo / Lưu ý** và bản xem trước đúng như bản in.
 3. Lần đầu người lập điền phần còn thiếu; trình duyệt nhớ thông tin công ty (theo bên phát hành) và khách (theo sổ), lần sau điền sẵn.
 4. Còn điểm **Chặn** thì hai nút là **In bản nháp** và **Excel bản nháp**: file có chữ DRAFT, tên file thêm `_DRAFT`. Hết chặn nhưng còn **Cảnh báo** thì người lập tích "Tôi đã xem các cảnh báo, phát hành bản chính thức" mới ra bản chính thức. Không còn gì thì ra bản chính thức ngay.
 5. **In / Lưu PDF** mở hộp in trình duyệt (chọn "Lưu dưới dạng PDF"; tên file gợi ý theo tiêu đề). **Tải Excel** tải file đối chiếu.

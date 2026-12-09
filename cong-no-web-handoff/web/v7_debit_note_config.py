@@ -1,8 +1,8 @@
 """DEBIT-NOTE-03: cấu hình mẫu debit note (mẫu đang dùng, thông tin công ty, ngân hàng, tên phí Anh/Trung).
 
-Bản mặc định `debit-note-config.default.json` nằm cạnh file này, chỉ có thông tin công khai; ô chưa có dữ liệu là null
-(trang in "[Tên trường]"). Thông tin ngân hàng thật nằm ngoài repo (repo public): file JSON ở `WEBDEBIT_DEBIT_NOTE_CONFIG`
-ghi đè từng nhóm của bản mặc định. Chỉ đọc, đọc lại mỗi lần gọi để team sửa file là có hiệu lực, không cần khởi động lại.
+Bản mặc định `debit-note-config.default.json` nằm cạnh file này, không có thông tin công ty hay ngân hàng thật; ô chưa có
+dữ liệu là null (trang in "[Tên trường]"). Tên, địa chỉ, email công ty và ngân hàng thật nằm ngoài repo (repo public): file
+JSON ở `WEBDEBIT_DEBIT_NOTE_CONFIG` ghi đè từng nhóm của bản mặc định. Chỉ đọc, đọc lại mỗi lần gọi để team sửa file là có hiệu lực, không cần khởi động lại.
 """
 
 from __future__ import annotations

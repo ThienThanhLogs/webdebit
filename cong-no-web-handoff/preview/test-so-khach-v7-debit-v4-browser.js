@@ -5,12 +5,11 @@
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const path = require('node:path');
 const { withPage, settled, clock } = require('./so-khach-v7-browser-world');
 const v4 = require('./debit-note-v4.js');
 const today = v4.dateText(clock);   // ngày phát hành = ngày xuất, giờ VN (VAT-DEBIT-01)
 
-const config = { ...JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'debit-note-config.default.json'), 'utf8')), template: 'v4' };
+const config = { ...require('./debit-note-config-thu.js'), template: 'v4' };
 // Đủ giá cho cả tháng 9: dòng sổ gốc OLDU0000001 có giá 40.000.000, số container đúng ISO 6346.
 const priced = world => {
   world.debitConfig = config;
@@ -153,10 +152,10 @@ test('Debit note v4: ba ô gõ tìm tên từ Thông tin cty (Đứng tên, Nh�
   const view = page.frameLocator('.debit-preview');
   await view.locator('[data-page]').first().waitFor();
   assert.deepEqual(world.companyInfoReads, ['']);
-  assert.equal(await page.locator('#dn4-issuer').inputValue(), 'HTH LOGISTICS DV TM CO.,LTD');   // chưa chọn: theo cấu hình
+  assert.equal(await page.locator('#dn4-issuer').inputValue(), 'DEMO LOGISTICS CO.,LTD');   // chưa chọn: theo cấu hình
   assert.equal(await page.locator('#dn4-account').inputValue(), 'Chưa chọn');
   assert.equal(await box(page, 'account').locator('.dn4-note').innerText(), 'Chứng từ in [Account no.]');
-  assert.match(await view.locator('[data-blk="LH"]').innerText(), /^HTH LOGISTICS DV TM CO.,LTD[\s\S]*21\/20\/15 Le Cong Phep Street/);
+  assert.match(await view.locator('[data-blk="LH"]').innerText(), /^DEMO LOGISTICS CO.,LTD[\s\S]*1 Demo Street/);
 
   // Nhận tiền vào: bấm vào thả cả danh sách, dòng chính là tên chủ tài khoản; gõ thì lọc, khớp tên lên trước.
   await page.locator('#dn4-account').click();

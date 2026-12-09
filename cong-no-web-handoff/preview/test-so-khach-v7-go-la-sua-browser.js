@@ -2,11 +2,9 @@
  * Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { withPage, legacyCell, posts, focused, settled } = require('./so-khach-v7-browser-world');
 
-const DEBIT_V4 = { ...JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'debit-note-config.default.json'), 'utf8')), template: 'v4' };
+const DEBIT_V4 = { ...require('./debit-note-config-thu.js'), template: 'v4' };
 
 // Tháng 9/2026: sổ gốc 21 (chưa giá), 22; chuyến web 11, 13; 14 đang CHỜ KIỂM (ô giá chỉ đọc).
 function moreTrips(world) {
