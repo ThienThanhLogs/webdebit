@@ -196,6 +196,36 @@ class BackupUnitTests(unittest.TestCase):
                 self.assertIn("--single-transaction", args)
                 self.assertNotIn("--clean", args)
 
+    def test_restore_analyzes_restored_schemas_before_reading_totals(self):
+        # pg_restore không mang thống kê; tổng nợ đọc trước ANALYZE thì chậm gấp ba, sát hạn 60 giây của Snapshot.query.
+        calls = []
+
+        class FakeSnapshot:
+            def __init__(self, pg):
+                pass
+
+            def __enter__(self):
+                calls.append("snapshot")
+                return self
+
+            def __exit__(self, *exc):
+                pass
+
+        def sql(_pg, text):
+            calls.append("analyze" if "ANALYZE" in text else "schema check")
+            return "f\n"
+
+        with patch.object(backup.Pg, "sql", autospec=True, side_effect=sql) as fake_sql, \
+                patch.object(backup.Pg, "run", side_effect=lambda program, *a, **k: calls.append(program)), \
+                patch.object(backup, "Snapshot", FakeSnapshot), \
+                patch.object(backup, "database_state", return_value=copy.deepcopy(self.manifest)), \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(backup.restore(self.folder, "fake_target"), 0)
+        self.assertEqual(calls, ["schema check", "pg_restore", "analyze", "snapshot"])
+        analyze = fake_sql.call_args_list[1].args[1]
+        self.assertIn("nspname IN ('sokhach','doixe')", analyze)   # chỉ schema vừa nạp, không cả DB
+        self.assertNotIn("VACUUM", analyze)
+
     def test_backup_uses_exported_snapshot_and_hashes_written_bytes(self):
         state = {key: self.manifest[key] for key in ("table_row_counts", "customer_totals")}
 
@@ -368,6 +398,11 @@ class DockerEndToEndTests(unittest.TestCase):
                 self.assertTrue(output.getvalue().startswith("MATCH\n"))
                 target = pg.at("v7_restore")
                 self.assertEqual(target.sql("SELECT value FROM unrelated.keep;").strip(), "42")
+                self.assertEqual(target.sql(
+                    "SELECT count(*) FILTER (WHERE last_analyze IS NULL)||'|'||count(*) FILTER (WHERE schemaname='unrelated' "
+                    "AND last_analyze IS NOT NULL)||'|'||(count(*) FILTER (WHERE schemaname IN ('sokhach','doixe'))>20) "
+                    "FROM pg_stat_user_tables WHERE schemaname IN ('sokhach','doixe','unrelated');").strip(),
+                    "1|0|true", "mọi bảng vừa nạp đã ANALYZE, schema có sẵn thì không")
                 self.assertEqual(first["doixe_row_counts"]["xe"], 1)
                 self.assertEqual(target.sql("SELECT so_du_dau_vnd||'|'||(SELECT bien_so FROM doixe.xe) FROM doixe.nguoi;").strip(),
                                  "-7|99Z-000.01", "doixe phục hồi đủ")

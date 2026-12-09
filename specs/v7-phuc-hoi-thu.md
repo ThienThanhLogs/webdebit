@@ -63,6 +63,9 @@ Kết quả gửi lên `hao`: `{"format":1,"label","at","status","step","archive
   nạp, so MANIFEST đạt; bước `catalog` HỎNG đúng (view `v_vat_row_legacy` lệch sau dump/restore, xem Bằng chứng); cùng bản mà
   chạy lại `CREATE OR REPLACE VIEW` của view đó sau khi nạp thì ĐẠT trọn (checker sau triển khai của `main` mới nhất). Container
   và thư mục giải mã không còn sau mỗi lượt.
+- [x] `v7_backup.restore` chạy `ANALYZE` các schema vừa nạp trước khi đếm và cộng tổng nợ (9/12/2026): `test_v7_backup.py`
+  (thứ tự gọi; Docker PostgreSQL 18: mọi bảng vừa nạp có `last_analyze`, schema có sẵn không bị đụng). Đo trên PC, bản giờ
+  thật: câu tổng nợ mọi sổ 18,6 và 21,3 giây (chạy lại khi bộ đệm nóng 20,4) còn 6,1 và 9,8 giây, kết quả trùng.
 - [x] Sửa SQL của view: migration `2026-12-09-v7-view-so-sanh-hang.sql` (chỉ cú pháp, khối cuối so kết quả trước/sau); harness
   `PHUC-HOI.01` so `pg_get_viewdef` của mọi view và cả bảng băm trước/sau `pg_dump -Fc` → `pg_restore` (9/12/2026).
 - [x] Migration đó lên `hao`, rồi lượt thật trên PC: `PASS`, `reported`; máy canh trên `hao` không báo (9/12/2026,

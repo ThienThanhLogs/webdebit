@@ -178,8 +178,29 @@ class StagingRefreshTest(unittest.TestCase):
         bin_dir.mkdir()
         self.sql_log, self.ctl_log, self.tool_log = self.dir / "sql.log", self.dir / "ctl.log", self.dir / "tool.log"
         stub(bin_dir, "runuser", '#!/bin/sh\n[ "$1 $2 $3" = "-u postgres --" ] || exit 9\nshift 3\nexec "$@"\n')
-        stub(bin_dir, "psql", f'#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -c ] && printf "%s\\n" "$2" >> "{self.sql_log}"; '
-                              f'shift; done\nexit 0\n')
+        # psql giả ghi lại câu SQL; bảng ghi migration của DB X đọc từ file mig/X (không có file: DB/bảng không có),
+        # mig/X.loi thì đọc lỗi. Câu đọc quyền DB (nhiều dòng) ghi gọn thành "READ-ACL <điều kiện tên DB nguồn>" và trả các
+        # câu GRANT trong file acl (không có file: DB nguồn không có); ANALYZE ghi kèm DB.
+        self.mig = self.dir / "mig"
+        self.mig.mkdir()
+        self.acl = self.dir / "acl"
+        self.acl.write_text("GRANT CONNECT ON DATABASE webdebit_v7_staging_moi TO v7_app\n"
+                            "GRANT TEMPORARY ON DATABASE webdebit_v7_staging_moi TO PUBLIC\n")
+        stub(bin_dir, "psql", (
+            '#!/bin/sh\ndb=; sql=\n'
+            'while [ $# -gt 0 ]; do case "$1" in -d) db=$2; shift;; -c) sql=$2; shift;; esac; shift; done\n'
+            'case "$sql" in\n'
+            '  *aclexplode*) echo "READ-ACL $(echo "$sql" | grep -o "datname = .[a-z0-9_]*.")" >> "LOG"\n'
+            '    [ -f "GRANTS" ] && cat "GRANTS"; exit 0;;\n'
+            '  ANALYZE) echo "ANALYZE -d $db" >> "LOG"; exit 0;;\n'
+            'esac\n'
+            'printf "%s\\n" "$sql" >> "LOG"\n'
+            'case "$sql" in\n'
+            '  *pg_database*) [ -f "MIG/webdebit_v7_staging" ] && echo 1 || echo 0;;\n'
+            '  *to_regclass*) [ -f "MIG/$db.loi" ] && exit 2; [ -f "MIG/$db" ] && echo t || echo f;;\n'
+            '  "SELECT file_name"*) cat "MIG/$db";;\n'
+            'esac\nexit 0\n').replace("LOG", str(self.sql_log)).replace("MIG", str(self.mig))
+            .replace("GRANTS", str(self.acl)))
         stub(bin_dir, "systemctl", f'#!/bin/sh\necho "$*" >> "{self.ctl_log}"\n')
         self.tool = self.dir / "fake_backup.py"
         self.tool.write_text(
@@ -225,10 +246,14 @@ class StagingRefreshTest(unittest.TestCase):
         self.assertEqual(self.tool_log.read_text().split(),
                          ["restore", "--from", str(self.newest), "--target-db", "webdebit_v7_staging_moi"])
         self.assertEqual(self.sql(), [
+            "READ-ACL datname = 'webdebit_v7'",   # quyền cấp DB đọc từ DB thật, không ghi cứng
             "DROP DATABASE IF EXISTS webdebit_v7_staging_moi WITH (FORCE)",
             "CREATE DATABASE webdebit_v7_staging_moi TEMPLATE template0",
             "REVOKE ALL ON DATABASE webdebit_v7_staging_moi FROM PUBLIC",
             "GRANT CONNECT ON DATABASE webdebit_v7_staging_moi TO v7_app",
+            "GRANT TEMPORARY ON DATABASE webdebit_v7_staging_moi TO PUBLIC",   # bảng tạm như DB thật
+            "SELECT count(*) FROM pg_database WHERE datname = 'webdebit_v7_staging'",
+            "ANALYZE -d webdebit_v7_staging_moi",   # thống kê có trước khi đổi tên
             "ALTER DATABASE webdebit_v7_staging_moi CONNECTION LIMIT 2",
             "DROP DATABASE IF EXISTS webdebit_v7_staging WITH (FORCE)",
             "ALTER DATABASE webdebit_v7_staging_moi RENAME TO webdebit_v7_staging",
@@ -241,7 +266,29 @@ class StagingRefreshTest(unittest.TestCase):
         self.assertNotIn("@vidu.test", done.stdout + done.stderr)   # journal không có login
         self.assertEqual(self.ctl_log.read_text().split(), ["try-restart", "v7-ledger-api-staging.service"])
         self.assertIn("37 tables; 255 customers", done.stdout)
+        self.assertIn("quyền DB chép theo webdebit_v7: 2 mục", done.stdout)
         self.assertNotIn("123456789", done.stdout + done.stderr)   # journal: số bảng, số sổ; không tổng từng sổ
+
+    def test_acl_follows_the_source_db_named_in_the_conf(self):
+        self.refresh(STAGING_SOURCE_DB="webdebit_v7_khac")
+        self.assertEqual(self.sql()[0], "READ-ACL datname = 'webdebit_v7_khac'")
+
+    def test_unreadable_source_acl_stops_before_touching_anything(self):
+        # DB thật không có (hay đọc ra rỗng): không tạo DB mới, không phục hồi, DB bản thử cũ giữ nguyên.
+        self.acl.unlink()
+        done = self.refresh()
+        self.assertEqual(done.returncode, 7, done.stderr)
+        self.assertIn("DB bản thử cũ giữ nguyên", done.stderr)
+        self.assertEqual(self.sql(), ["READ-ACL datname = 'webdebit_v7'"])
+        self.assertFalse(self.tool_log.exists())
+        self.assertFalse(self.ctl_log.exists())
+
+    def test_refuses_a_source_db_that_is_the_staging_db_itself(self):
+        for name in ("webdebit_v7_staging", "x; DROP DATABASE webdebit_v7"):
+            with self.subTest(name=name):
+                done = self.refresh(STAGING_SOURCE_DB=name)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertEqual(self.sql(), [])
 
     def test_mismatch_or_error_keeps_the_old_staging_db(self):
         for restore in ("mismatch", "error"):
@@ -256,6 +303,41 @@ class StagingRefreshTest(unittest.TestCase):
                 self.assertFalse(self.ctl_log.exists())
                 self.assertFalse(self.access_dst.exists())
                 self.assertNotIn("123456789", done.stdout + done.stderr)
+
+    def assert_old_staging_kept(self, done: subprocess.CompletedProcess) -> None:
+        self.assertEqual(done.returncode, 6, done.stderr)
+        self.assertIn("DB bản thử cũ giữ nguyên", done.stderr)
+        self.assertFalse(any("webdebit_v7_staging WITH" in line or "RENAME" in line for line in self.sql()), self.sql())
+        self.assertFalse(self.ctl_log.exists())
+        self.assertFalse(self.access_dst.exists())
+
+    def test_migration_only_on_staging_keeps_the_old_staging_db(self):
+        # MIGRATION-BAN-THU-01: bản thử đã áp 2026-12-20 nhưng máy thật (bản phục hồi) chưa có, hay có với SHA khác.
+        (self.mig / "webdebit_v7_staging").write_text("2026-12-08-v7-bang.sql aaa\n2026-12-20-v7-moi.sql bbb\n")
+        for restored in ("2026-12-08-v7-bang.sql aaa\n", "2026-12-08-v7-bang.sql aaa\n2026-12-20-v7-moi.sql ccc\n"):
+            with self.subTest(restored=restored):
+                self.sql_log.unlink(missing_ok=True)
+                (self.mig / "webdebit_v7_staging_moi").write_text(restored)
+                done = self.refresh()
+                self.assert_old_staging_kept(done)
+                self.assertIn("2026-12-20-v7-moi.sql", done.stderr)
+                self.assertNotIn("2026-12-08-v7-bang.sql", done.stderr)
+
+    def test_unreadable_migration_table_keeps_the_old_staging_db(self):
+        (self.mig / "webdebit_v7_staging").write_text("2026-12-08-v7-bang.sql aaa\n")
+        (self.mig / "webdebit_v7_staging_moi.loi").write_text("")
+        done = self.refresh()
+        self.assert_old_staging_kept(done)
+        self.assertIn("không đọc được bảng ghi migration", done.stderr)
+
+    def test_migrations_already_on_production_let_the_refresh_through(self):
+        # Máy thật đã áp mọi file bản thử có, thêm một file bản thử chưa có: thay DB như thường.
+        (self.mig / "webdebit_v7_staging").write_text("2026-12-08-v7-bang.sql aaa\n2026-12-20-v7-moi.sql bbb\n")
+        (self.mig / "webdebit_v7_staging_moi").write_text(
+            "2026-12-08-v7-bang.sql aaa\n2026-12-20-v7-moi.sql bbb\n2026-12-21-v7-sau.sql ddd\n")
+        done = self.refresh()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.sql()[-1], "ALTER DATABASE webdebit_v7_staging_moi RENAME TO webdebit_v7_staging")
 
     def test_broken_access_file_keeps_the_previous_staging_list(self):
         self.assertEqual(self.refresh().returncode, 0)
