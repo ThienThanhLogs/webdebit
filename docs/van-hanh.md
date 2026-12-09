@@ -15,7 +15,7 @@ canh. Người dùng mở web qua Tailscale Serve (cổng 8443 → API `127.0.0.
 | --- | --- | --- | --- | --- |
 | API + web (`v7-ledger-api`) | `hao`, luôn chạy | qua nút bấm của người dùng | tiền (`/healthz` không 200) | `systemctl stop v7-ledger-api` (web tắt hẳn) |
 | API bản thử (`v7-ledger-api-staging`, [bản thử](hao-auto-deploy.md#bản-thử-staging)): mỗi lượt `Deploy hao` lên đây trước máy thật; DB `webdebit_v7_staging`, cổng 8781, Serve 8446; chỉ quản lý được vào; không máy 15 phút, không ra mạng | `hao`, luôn chạy | không (chỉ DB bản sao) | lượt `Deploy hao` kế tiếp đỏ ở bước bản thử (email GitHub), máy thật không đổi | `systemctl stop v7-ledger-api-staging` (lượt deploy sau dừng ở bước bản thử) |
-| Làm mới DB bản thử (`v7-staging-refresh`): phục hồi bản sao lưu mới nhất vào `webdebit_v7_staging`, chép danh sách login (chỉ quản lý); bản thử có migration máy thật chưa có thì giữ DB cũ | `hao`, 04:30 | không | không ai (unit `failed`, bản thử chạy trên bản sao cũ hơn; xem `systemctl --failed`) | `systemctl disable --now v7-staging-refresh.timer` |
+| Làm mới DB bản thử (`v7-staging-refresh`): phục hồi bản sao lưu mới nhất vào `webdebit_v7_staging`, chép danh sách login (chỉ quản lý); bản thử có migration máy thật chưa có thì giữ DB cũ | `hao`, 04:30 | không | bản thử (chưa có check riêng thì chung check sao lưu): timer tắt, lượt lỗi (nêu bước theo mã), quá 26 giờ chưa làm mới được; bản thử vẫn chạy DB cũ | `systemctl disable --now v7-staging-refresh.timer` |
 | Máy 15 phút trong API (dán chuyến, phí PS, chữ, tách phí; chép giá từ Sheet sổ nợ tắt từ 1/12/2026) | `hao`, nhịp nền mỗi phút, tính lại mỗi đợt bản chụp | **có** | tiền (hộp việc không tính được, cũ quá 90 phút, máy lỗi hai lượt liền, thiếu cờ) | bỏ cờ trong `WEBDEBIT_AUTO_SHEET` (drop-in `auto-sheet.conf` của API), `daemon-reload`, restart |
 | So sổ web với booking (`v7-reconcile-auto --booking-only`; trước 1/12/2026 là máy đối soát Sheet) | `hao`, mỗi giờ :05 từ 7 tới 22 giờ | không | tiền (`booking-web.json` cũ hoặc lỗi) | `systemctl disable --now v7-reconcile-auto.timer` |
 | Bản chụp CHAU_HAO (`webdebit-sheet-sync`, `-ps-snapshot`) | `hao`, 15 phút | không | tiền (file cũ quá 60 phút, nguồn booking trống 3 ngày, một lượt mất từ 10 dòng chuyến: web tạm không báo "Sheet đã xóa" cho các dòng đó, [spec](../specs/v7-sheet-contract.md#nguồn-mất-nhiều-dòng-cùng-lúc-không-báo-sheet-đã-xóa-2122026)) | `systemctl disable --now <tên>.timer` |
@@ -38,6 +38,7 @@ canh. Người dùng mở web qua Tailscale Serve (cổng 8443 → API `127.0.0.
 
 Máy canh trên `hao` (15 phút) gom phép kiểm thành nhóm, mỗi nhóm một check trên healthchecks.io: **tiền**, **lưới an toàn**,
 **sao lưu**, **Zalo**, cộng check chính là **nhịp sống**; mỗi PC kéo một check riêng ([`CANH-BAO-01`](decisions/canh-bao-01.md)).
+Nhóm **bản thử** (từ 9/12/2026) chưa có check riêng thì đi chung check sao lưu.
 healthchecks.io chỉ gửi email khi check đổi trạng thái: check đang đỏ thì lỗi mới cùng nhóm không có email mới, xem trang của
 check hoặc `journalctl -u v7-watchdog.service -n 5 -o cat`. Nghỉ dài muốn yên thì Pause check của nhóm ồn, không Pause nhịp sống.
 
