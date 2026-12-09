@@ -3,7 +3,16 @@
   /* Token cùng tên, cùng giá trị với cong-no-theme.css (trang này chưa nạp file đó, SK-N13): dùng dần khi đụng tới. */
   --surface:#fff;--line:#d7dce3;--line-soft:#e9ecf0;--ink:#1a1a19;--ink-2:#52514e;--accent-ink:#1c5cab;--accent-soft:#eaf2fc;
   --warning-soft:#fdf3e1;--radius:10px;
-  --zebra:#f8f9fb;--nav:#16324f;--nav-ink:#c3d1e0;
+  --zebra:#f8f9fb;--nav:#16324f;--nav-ink:#c3d1e0;--ink-3:#64625c;--warning:#9a5b00;
+  /* Nút và ô nhập phụ (viền, chữ, nền khi rê); viền nhạt của khung đỏ, vàng; trạng thái tốt (đã ghi, khớp). */
+  --control-line:#8daac9;--control-ink:#173d65;--control-hover:#eef4fb;
+  --critical-line:#ebb7b4;--warning-line:#e3c98f;--ok:#17663a;--ok-soft:#e3f3e8;--ok-line:#9fd3b0;
+  /* Thanh điều hướng: ô tìm, viền, chữ mờ, gạch dưới mục đang mở. */
+  --nav-2:#21405f;--nav-line:#3d5876;--nav-muted:#9fb3c8;--nav-active:#6da7ec;
+  /* Nền "dòng hỏi tại chỗ" (DESIGN.md, mẫu 2): vàng đậm hơn --warning-soft để câu hỏi không lẫn vào nền cột phí. */
+  --ask:#fff3c4;
+  /* Chuyến đã bỏ trên Sheet: màu riêng của Sổ khách, không trùng trạng thái nào khác. */
+  --removed:#4b2a86;--removed-soft:#e9ddff;--removed-line:#7a62ad;
   /* Bo nhỏ cho nút, ô nhập, chip (cùng giá trị cong-no-theme.css); khung lớn dùng --radius. */
   --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
   /* Việc làm với dòng (NUT-XOA-DONG-02): nút đỏ, nền đỏ nhạt, đỏ đậm khi rê; bóng của danh sách việc và hộp; nền mờ sau hộp. */
