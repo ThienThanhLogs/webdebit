@@ -16,9 +16,9 @@
   /* Nút và ô nhập phụ (viền, chữ, nền khi rê); viền nhạt của khung đỏ, vàng; trạng thái tốt (đã ghi, khớp). */
   --control-line:#8daac9;--control-ink:#173d65;--control-hover:#eef4fb;
   --critical-line:#ebb7b4;--warning-line:#e3c98f;--ok:#17663a;--ok-soft:#e3f3e8;--ok-line:#9fd3b0;
-  /* Thanh điều hướng: ô tìm, viền, chữ mờ, gạch dưới mục đang mở. */
   /* Nền "dòng hỏi tại chỗ" (DESIGN.md, mẫu 2): vàng đậm hơn --warning-soft. */
   --ask:#fff3c4;
+  /* Thanh điều hướng: ô tìm, viền, chữ mờ, gạch dưới mục đang mở. */
   --nav-2:#21405f;--nav-line:#3d5876;--nav-muted:#9fb3c8;--nav-active:#6da7ec;
 }
 *{box-sizing:border-box}
