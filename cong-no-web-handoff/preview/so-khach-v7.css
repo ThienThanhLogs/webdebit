@@ -263,7 +263,6 @@ div.lock-ask button,li.lock-ask button{margin-left:0}
 .trip-list td[tabindex="-1"]:focus{outline:2px dashed var(--accent);outline-offset:-2px}
 .ledger .info-edit{cursor:text}.ledger .info-edit:hover:not(:focus-within){outline:1px solid var(--accent);outline-offset:-1px}.ledger .info-edit:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .info-input{width:100%;min-width:0;font:inherit}
-.ledger td .info-input{padding:0 2px;border:0;border-radius:0;background:var(--surface)}.ledger td .info-input:focus{outline:2px solid var(--accent-ink);outline-offset:0}
 /* Nút xóa/hủy của dòng (sửa nút ẩn 3/12/2026): thùng rác hiện khi rê chuột hoặc đứng ở dòng; ô STT đổi số thành thùng rác.
    Chọn con trực tiếp (tr>td>) vì danh sách phiếu thu nằm trong một hàng của sổ: rê vào khối phiếu không bật nút mọi dòng.
    Màn không rê chuột được (cảm ứng) thì luôn hiện. Dòng đang rê có vạch trên dưới để biết nút thuộc dòng nào. */
