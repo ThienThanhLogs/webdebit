@@ -35,7 +35,12 @@ Còn lại phía `hao` sau khi PR lên: `enable --now webdebit-job-report-local.
 | Chạy thử `--dry-run` | 5 job (`zalo-audit-watchdog`, `zalo-boss-alert`, kéo bản sao ngày, kéo bản giờ, diễn tập phục hồi), 2 thư mục code |
 | Thêm một dòng `restrict,from="<IP PC>",command="/usr/local/sbin/webdebit-job-report anhhao" ssh-ed25519 … webdebit-job-report` | bỏ CR của khóa Windows trước; 8 → 9 dòng; `diff` với bản trước chỉ có dòng đó |
 | Lượt gửi thật bằng tay | mã thoát 0, log `SENT jobs=5 code=2 gateway=None bad=0`; `/var/lib/webdebit-job-report/anhhao.json` 640 nhóm `v7app` |
-| Task `Webdebit Job Report` (`pythonw`, 5 phút, người dùng đăng nhập) | đăng ký xong |
+| Task `Webdebit Job Report` (`pythonw`, 5 phút, người dùng đăng nhập) | lượt hẹn giờ 11:51:17 mã 0; `anhhao.json` trên `hao` đổi lúc 11:51:23 |
+
+Bẫy khi kiểm từ phiên Claude: app Claude trên PC cài dạng MSIX, nên tiến trình nó chạy (kể cả lượt chạy tay ở trên) ghi
+`%LOCALAPPDATA%` vào bản ảo `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Local\`, và đọc từ phiên Claude cũng thấy bản ảo đó.
+Task hẹn giờ chạy ngoài gói nên ghi `job-reporter.log` và file trạng thái vào thư mục thật; log trong phiên Claude vì thế không
+có dòng của lượt hẹn giờ. Kiểm task bằng giờ đổi của `<máy>.json` trên `hao` hoặc `Get-ScheduledTaskInfo`.
 
 Thư mục code của hai job Zalo trên `anhhao` có file sửa tay (5 và 13 dòng `git status`): đúng như kiểm kê ngày 9/12, việc của phần 3,
 chỉ hiện trên tab.
