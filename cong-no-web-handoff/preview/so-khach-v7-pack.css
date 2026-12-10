@@ -259,7 +259,7 @@ div.lock-ask button,li.lock-ask button{margin-left:0}
 .receipt-date,.receipt-amount,.receipt-method{width:100%;min-height:28px;min-width:0;font:inherit;color:var(--ink)}.receipt-amount{text-align:right}.receipt-date::placeholder{color:var(--ink-2)}
 .ledger .receipt:not(.voided):not(.voided-method){cursor:pointer}.ledger .receipt:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .ledger .voided{text-decoration:line-through;color:var(--ink-2)}.ledger .voided-method{font-weight:700;color:var(--critical-ink)}
-.void-prompt td,.void-trace td{background:var(--critical-soft);font-size:14px}.void-prompt input{min-height:28px;min-width:230px;font:inherit}.void-prompt button{min-height:40px;padding:0 16px;font:inherit;cursor:pointer}
+.void-prompt td,.void-trace td{background:var(--critical-soft);font-size:14px}.void-prompt input{min-height:28px;min-width:230px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);font:inherit}.void-prompt button{min-height:40px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 .receipt-status td{background:var(--ok-soft);color:var(--ok);font-size:14px;font-weight:700;min-height:38px}
 .adjustment td{background:var(--critical-soft)}
 /* SO-GON-04 (L5): mũi tên lên/xuống đứng được cả ô chỉ đọc (tabindex -1); ô được cuộn tới không nằm dưới phần dính đầu trang. */
@@ -520,7 +520,9 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .offset-actions button,.offset-void-prompt button{min-height:44px;padding:0 18px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;font-size:16px;cursor:pointer}
 .offset-actions .offset-confirm,.offset-void-prompt .confirm-offset-void{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:700}
 .offset-actions button:disabled{opacity:.6;cursor:wait}
-.row-tag{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border-radius:999px;font:inherit;font-size:15px;font-weight:700;white-space:nowrap}.row-tag.review{border:1px solid var(--warning);background:var(--warning-soft);color:var(--warning)}button.row-tag{min-height:34px;cursor:pointer}.row-tag.rejected{background:var(--line-soft);color:var(--ink-2);text-decoration:line-through}.review-prompt td{background:var(--warning-soft);font-size:16px}.review-prompt input{min-height:32px;min-width:300px;font:inherit}.review-prompt button{min-height:32px;font:inherit;cursor:pointer}
+.row-tag{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border-radius:999px;font:inherit;font-size:15px;font-weight:700;white-space:nowrap}.row-tag.review{border:1px solid var(--warning);background:var(--warning-soft);color:var(--warning)}button.row-tag{min-height:34px;cursor:pointer}.row-tag.rejected{background:var(--line-soft);color:var(--ink-2);text-decoration:line-through}.review-prompt td{background:var(--warning-soft);font-size:16px}.review-prompt input{min-height:32px;min-width:300px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);font:inherit}.review-prompt button{min-height:32px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
+/* Nút làm việc chính của hộp hỏi tô đặc như khung hủy cấn trừ. */
+.void-prompt :is(.confirm-void,.sheet-removed-unlock),.review-prompt .review-confirm{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:700}
 .offset-void-prompt td{font-size:16px}.offset-void-head{margin-bottom:8px;line-height:1.5}
 .offset-void-prompt input{min-height:40px;min-width:280px;font:inherit;font-size:16px}
 @media(max-width:1877px){
@@ -1705,14 +1707,14 @@ body[data-the=tinh-hinh] #the-tinh-hinh{max-width:1260px;margin:0;padding:12px 2
 .cn-toast.is-error .cn-toast-icon{color:var(--bad)}
 .cn-toast-text{flex:1;min-width:0;margin:1px 0 0;overflow-wrap:anywhere}
 .cn-toast-close{flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-5px 0 -5px 4px;padding:0;
-  border:0;border-radius:6px;background:transparent;color:#52514e;cursor:pointer}
+  border:0;border-radius:var(--radius-control);background:transparent;color:#52514e;cursor:pointer}
 .cn-toast-close:hover{background:#16324f14;color:#1a1a19}
 .cn-toast-close:focus-visible{outline:2px solid #2a78d6;outline-offset:1px}
 .cn-toast-close svg{width:18px;height:18px}
 /* COT-PHU-PHI-02: nút việc (Hoàn tác) đứng trước nút ×, kiểu nút phụ của sổ. */
-.cn-toast-host{--cn-act:#1f5fa8;--cn-act-line:#9db9dc;--cn-act-hover:#eef4fb;--cn-act-radius:6px}
+.cn-toast-host{--cn-act:#1f5fa8;--cn-act-line:#9db9dc;--cn-act-hover:#eef4fb}
 .cn-toast-action{flex:none;align-self:center;min-height:34px;margin:-6px 0 -6px 4px;padding:0 14px;border:1px solid var(--cn-act-line);
-  border-radius:var(--cn-act-radius);background:#fff;color:var(--cn-act);font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+  border-radius:var(--radius-control);background:#fff;color:var(--cn-act);font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
 .cn-toast-action[hidden]{display:none}
 .cn-toast-action:hover{background:var(--cn-act-hover)}
 .cn-toast-action:focus-visible{outline:2px solid var(--cn-act);outline-offset:1px}
@@ -1743,7 +1745,7 @@ body[data-the=tinh-hinh] #the-tinh-hinh{max-width:1260px;margin:0;padding:12px 2
 .book-status-row.is-saving svg{display:none}
 /* Ô vừa gõ còn ghi nền; Thành tiền "…" chờ máy chủ tính. */
 td.is-saving,.info-edit.is-saving{color:#5b6b7d}
-.book-status-row .retry-command{flex:none;min-height:34px;padding:0 14px;border:1px solid #a01616;border-radius:6px;background:#fff;color:#8a1414;
+.book-status-row .retry-command{flex:none;min-height:34px;padding:0 14px;border:1px solid #a01616;border-radius:var(--radius-control);background:#fff;color:#8a1414;
   font:inherit;font-weight:700;cursor:pointer}
 .book-status-row .retry-command:hover{background:#fff5f5}
 @media (max-width:760px){.book-status-row{flex-wrap:wrap;padding:8px 12px}.book-status-row span{flex-basis:calc(100% - 30px)}
@@ -1892,11 +1894,11 @@ body.picker-home:has(>.hoi-dap) #customer-list{padding-bottom:52px}
 .ban-moi[hidden]{display:none}
 .ban-moi-icon{flex:none;display:flex;color:var(--bm-accent-ink)}
 .ban-moi-text{flex:1;min-width:0;margin:0}
-.ban-moi-tai{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:var(--radius,10px);background:var(--bm-accent-ink);color:#fff;
+.ban-moi-tai{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:var(--radius-control);background:var(--bm-accent-ink);color:#fff;
   font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
 .ban-moi-tai:hover{background:var(--bm-accent)}
 .ban-moi-dong{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;
-  border-radius:var(--radius,10px);background:transparent;color:var(--bm-ink-2);cursor:pointer}
+  border-radius:var(--radius-control);background:transparent;color:var(--bm-ink-2);cursor:pointer}
 .ban-moi-dong:hover{background:var(--bm-hover);color:var(--bm-ink)}
 .ban-moi :is(.ban-moi-tai,.ban-moi-dong):focus-visible{outline:2px solid var(--bm-accent-ink);outline-offset:2px}
 /* Màn hẹp: chữ một hàng, hai nút xuống hàng dưới, sát phải. */

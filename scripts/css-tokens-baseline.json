@@ -26,7 +26,7 @@
   },
   "cong-no-thong-bao.css": {
     "mau": 26,
-    "bo": 4,
+    "bo": 2,
     "vien": 1
   },
   "dashboard-v7.css": {
@@ -42,12 +42,12 @@
   "doi-xe-thu.css": {
     "mau": 46,
     "chu": 5,
-    "bo": 15
+    "bo": 14
   },
   "doi-xe.css": {
     "mau": 74,
     "chu": 5,
-    "bo": 28
+    "bo": 18
   },
   "khach.css": {
     "mau": 20

@@ -14,14 +14,14 @@
 .cn-toast.is-error .cn-toast-icon{color:var(--bad)}
 .cn-toast-text{flex:1;min-width:0;margin:1px 0 0;overflow-wrap:anywhere}
 .cn-toast-close{flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:-5px 0 -5px 4px;padding:0;
-  border:0;border-radius:6px;background:transparent;color:#52514e;cursor:pointer}
+  border:0;border-radius:var(--radius-control);background:transparent;color:#52514e;cursor:pointer}
 .cn-toast-close:hover{background:#16324f14;color:#1a1a19}
 .cn-toast-close:focus-visible{outline:2px solid #2a78d6;outline-offset:1px}
 .cn-toast-close svg{width:18px;height:18px}
 /* COT-PHU-PHI-02: nút việc (Hoàn tác) đứng trước nút ×, kiểu nút phụ của sổ. */
-.cn-toast-host{--cn-act:#1f5fa8;--cn-act-line:#9db9dc;--cn-act-hover:#eef4fb;--cn-act-radius:6px}
+.cn-toast-host{--cn-act:#1f5fa8;--cn-act-line:#9db9dc;--cn-act-hover:#eef4fb}
 .cn-toast-action{flex:none;align-self:center;min-height:34px;margin:-6px 0 -6px 4px;padding:0 14px;border:1px solid var(--cn-act-line);
-  border-radius:var(--cn-act-radius);background:#fff;color:var(--cn-act);font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+  border-radius:var(--radius-control);background:#fff;color:var(--cn-act);font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
 .cn-toast-action[hidden]{display:none}
 .cn-toast-action:hover{background:var(--cn-act-hover)}
 .cn-toast-action:focus-visible{outline:2px solid var(--cn-act);outline-offset:1px}
@@ -52,7 +52,7 @@
 .book-status-row.is-saving svg{display:none}
 /* Ô vừa gõ còn ghi nền; Thành tiền "…" chờ máy chủ tính. */
 td.is-saving,.info-edit.is-saving{color:#5b6b7d}
-.book-status-row .retry-command{flex:none;min-height:34px;padding:0 14px;border:1px solid #a01616;border-radius:6px;background:#fff;color:#8a1414;
+.book-status-row .retry-command{flex:none;min-height:34px;padding:0 14px;border:1px solid #a01616;border-radius:var(--radius-control);background:#fff;color:#8a1414;
   font:inherit;font-weight:700;cursor:pointer}
 .book-status-row .retry-command:hover{background:#fff5f5}
 @media (max-width:760px){.book-status-row{flex-wrap:wrap;padding:8px 12px}.book-status-row span{flex-basis:calc(100% - 30px)}

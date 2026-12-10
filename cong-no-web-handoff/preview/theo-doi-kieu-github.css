@@ -62,6 +62,8 @@ body.td { --radius: 6px; color: var(--ink); font-family: -apple-system, BlinkMac
 .td .td-del { color: var(--critical); }
 .td .td-del:hover, .td .td-del[data-armed] { border-color: var(--critical); background: var(--critical); color: #fff; }
 .td .nd-icon { width: 32px; height: 32px; border-radius: var(--radius); color: var(--ink-3); }
+/* Hai nút của băng "Web vừa có bản mới" (ban-moi.css bo 8px) cũng theo 6px của trang này. */
+.td .ban-moi button { border-radius: var(--radius); }
 .td .nd-icon:hover { background: var(--gh-muted-bg); color: var(--ink); }
 
 /* Sáng / Tối / Theo máy: SegmentedControl */

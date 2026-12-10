@@ -11,11 +11,11 @@
 .ban-moi[hidden]{display:none}
 .ban-moi-icon{flex:none;display:flex;color:var(--bm-accent-ink)}
 .ban-moi-text{flex:1;min-width:0;margin:0}
-.ban-moi-tai{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:var(--radius,10px);background:var(--bm-accent-ink);color:#fff;
+.ban-moi-tai{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:var(--radius-control);background:var(--bm-accent-ink);color:#fff;
   font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
 .ban-moi-tai:hover{background:var(--bm-accent)}
 .ban-moi-dong{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;
-  border-radius:var(--radius,10px);background:transparent;color:var(--bm-ink-2);cursor:pointer}
+  border-radius:var(--radius-control);background:transparent;color:var(--bm-ink-2);cursor:pointer}
 .ban-moi-dong:hover{background:var(--bm-hover);color:var(--bm-ink)}
 .ban-moi :is(.ban-moi-tai,.ban-moi-dong):focus-visible{outline:2px solid var(--bm-accent-ink);outline-offset:2px}
 /* Màn hẹp: chữ một hàng, hai nút xuống hàng dưới, sát phải. */
