@@ -1,7 +1,7 @@
 /* Lịch sử ghi sổ (LICH-SU-GHI-SO-01): thanh chọn ngày + lọc người làm, rồi bảng việc chia nhóm theo loại. Bảng và cách xếp trên
    điện thoại giữ như tab Đã làm cũ của Việc cần làm (HOAT-DONG-01, DIEN-THOAI-SEP-01); màu, bo góc lấy từ cong-no-theme.css.
    Khung thấy thật 1280×560: thanh đầu 52px, một dòng giải thích, thanh ngày, rồi bảng — nhóm đầu và các dòng đầu nằm trong màn. */
-.ls{--ls-pill:999px;--ls-ctl:8px}
+.ls{--ls-pill:999px;--ls-ctl:var(--radius-control)}
 .ls svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .ls .page.app-page{padding:20px 28px 32px}
 .ls .page.app-page > .page-head.topbar{margin:-20px -28px 12px}

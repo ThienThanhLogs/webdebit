@@ -1,27 +1,27 @@
 {
   "app-nav.css": {
     "mau": 40,
-    "bo": 7
+    "bo": 6
   },
   "bang-thu.css": {
     "mau": 36,
     "chu": 4,
-    "bo": 13
+    "bo": 10
   },
   "bao-cao-thang.css": {
     "mau": 7,
-    "bo": 9,
+    "bo": 6,
     "vien": 1
   },
   "cong-no-theme.css": {
     "mau": 9,
     "chu": 6,
-    "bo": 7
+    "bo": 5
   },
   "cong-no-theo-thang.css": {
     "mau": 17,
     "chu": 7,
-    "bo": 12,
+    "bo": 9,
     "vien": 1
   },
   "cong-no-thong-bao.css": {
@@ -32,7 +32,7 @@
   "dashboard-v7.css": {
     "mau": 45,
     "chu": 14,
-    "bo": 25
+    "bo": 24
   },
   "doi-no.css": {
     "mau": 20,
@@ -47,21 +47,20 @@
   "doi-xe.css": {
     "mau": 74,
     "chu": 5,
-    "bo": 31
+    "bo": 28
   },
   "khach.css": {
-    "mau": 20,
-    "bo": 3
+    "mau": 20
   },
   "may-chay.css": {
     "mau": 3,
     "chu": 10,
-    "bo": 10
+    "bo": 8
   },
   "nguoi-dung.css": {
     "mau": 43,
     "chu": 1,
-    "bo": 13
+    "bo": 8
   },
   "nhat-ky-cong-viec.css": {
     "mau": 21,
@@ -128,22 +127,22 @@
   },
   "thong-tin-cty.css": {
     "mau": 5,
-    "bo": 4
+    "bo": 1
   },
   "thu-chi.css": {
     "mau": 24,
     "chu": 1,
-    "bo": 16
+    "bo": 10
   },
   "viec-can-lam.css": {
     "mau": 111,
     "chu": 2,
-    "bo": 15
+    "bo": 10
   },
   "zalo-chat.css": {
     "mau": 13,
     "chu": 2,
-    "bo": 17,
+    "bo": 13,
     "vien": 3
   }
 }

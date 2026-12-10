@@ -34,7 +34,7 @@
 .hdm-dieu-khien{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .hdm-trang-thai{font-size:13px;color:var(--ink-3)}
 .hdm-dieu-khien label{font-size:14px;color:var(--ink-2)}
-.hdm-dieu-khien select{min-height:40px;max-width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:inherit}
+.hdm-dieu-khien select{min-height:40px;max-width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:inherit}
 .hdt .hdm-duong svg{display:block;width:100%;height:auto;aspect-ratio:8 / 3;color:var(--accent-ink)}
 .hdm-duong path{fill:none;stroke:currentColor;stroke-width:2}
 .hdm-duong circle{fill:currentColor}

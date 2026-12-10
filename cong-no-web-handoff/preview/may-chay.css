@@ -9,14 +9,14 @@
 .mc .lamp.warn{background:#e0a64f}
 .mc .lamp.bad{background:var(--critical)}
 .mc .live-controls{display:flex;align-items:center;gap:6px;flex:none}
-.mc .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--ink-2);cursor:pointer}
+.mc .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-control);color:var(--ink-2);cursor:pointer}
 .mc .icon-btn:hover{border-color:var(--accent);color:var(--accent-ink)}
 .mc .icon-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mc [hidden]{display:none !important}
 .mc-main{display:block}
 .mc .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
 .mc .jobs h2{font-size:13.5px;margin:0;font-weight:600;white-space:nowrap}
-.mc .ctrl{background:var(--head);border:1px solid var(--line);border-radius:6px;padding:2px 8px;min-height:28px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+.mc .ctrl{background:var(--head);border:1px solid var(--line);border-radius:var(--radius-control);padding:2px 8px;min-height:28px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
 .mc .ctrl:hover{border-color:var(--accent)}
 .mc .ctrl:focus-visible,.mc .tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .mc .mc-side{display:flex;flex-direction:column;max-height:240px;overflow:hidden auto;white-space:normal}   /* theme để nowrap: thẻ tiền phải xuống dòng, không cắt chữ */

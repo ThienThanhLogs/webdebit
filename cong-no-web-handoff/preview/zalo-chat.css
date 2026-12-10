@@ -16,7 +16,7 @@
 .chat[hidden] { display: none; }
 .pane { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
 .pane-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--head); border-bottom: 1px solid var(--line); }
-.pane-head input[type="search"] { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--surface); }
+.pane-head input[type="search"] { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-control); font: inherit; background: var(--surface); }
 .pane-head .count { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
 
 .conversations { flex: 1; overflow-y: auto; }
@@ -102,11 +102,11 @@
 .sheet .quote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--head); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
 .sheet fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .sheet legend { margin-bottom: 4px; font-weight: 600; }
-.sheet .kinds label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.sheet .kinds label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-control); cursor: pointer; }
 .sheet .kinds label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .sheet .field { display: grid; gap: 4px; font-weight: 600; }
 .sheet .field[hidden], .sheet .hint[hidden], .sheet .form-error[hidden] { display: none; }
-.sheet input:not([type="radio"]), .sheet select, .sheet textarea { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-weight: 400; }
+.sheet input:not([type="radio"]), .sheet select, .sheet textarea { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); font: inherit; font-weight: 400; }
 .sheet .money input { font-variant-numeric: tabular-nums; }
 .sheet .hint { margin: 0; color: var(--ink-3); font-size: 14px; }
 .form-error { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--critical-soft); color: var(--critical); font-size: 14px; }
@@ -116,7 +116,7 @@
 .sheet .btn.danger { background: var(--critical); border-color: var(--critical); color: #fff; }
 .sheet .btn:disabled { opacity: .6; cursor: progress; }
 .options { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; }
-.options .option { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); text-align: left; font: inherit; cursor: pointer; }
+.options .option { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); text-align: left; font: inherit; cursor: pointer; }
 .options .option:hover, .options .option:focus-visible { background: var(--accent-soft); border-color: var(--accent); }
 
 .pic-viewer { max-width: 96vw; max-height: 96vh; padding: 8px; border: 0; border-radius: 10px; background: #111; }

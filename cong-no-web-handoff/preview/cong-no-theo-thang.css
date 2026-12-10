@@ -15,11 +15,11 @@
 
 /* Thanh công cụ */
 .toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-.years{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
+.years{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);overflow:hidden}
 .years button{width:36px;height:36px;border:0;background:none;cursor:pointer;font-size:18px;color:var(--ink-2)}
 .years button:disabled{color:var(--line);cursor:default}
 .years .cur{padding:0 8px;font-size:15px;font-weight:700}
-.toolbar select{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.toolbar select{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface)}
 .toolbar label{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-2);cursor:pointer}
 .toolbar .hint{font-size:13.5px;color:var(--ink-3)}
 .legend{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-3)}
@@ -93,7 +93,7 @@
 .drawer .who{flex:1;min-width:0}
 .drawer h2{margin:0;font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drawer .ledger-link{font-size:14.5px;font-weight:600;color:var(--accent-ink);white-space:nowrap}
-.drawer .close{display:grid;place-items:center;min-width:36px;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;color:var(--ink-2)}
+.drawer .close{display:grid;place-items:center;min-width:36px;min-height:36px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);cursor:pointer;color:var(--ink-2)}
 .drawer .close:hover{background:var(--accent-soft)}
 .drawer .meta{margin:0;font-size:13.5px;color:var(--ink-3)}
 .month-nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:10px 0}

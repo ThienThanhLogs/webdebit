@@ -29,7 +29,7 @@
 .kh-old-debt input{flex:none;width:20px;height:20px;margin:0}
 
 .kh-books-head{flex-wrap:wrap}
-.kh-search{width:240px;height:40px;padding:0 12px;border:1px solid #c3cbd4;border-radius:8px;font:inherit;color:var(--ink)}
+.kh-search{width:240px;height:40px;padding:0 12px;border:1px solid #c3cbd4;border-radius:var(--radius-control);font:inherit;color:var(--ink)}
 .kh-grid{display:grid;grid-template-columns:minmax(0,1.1fr) 170px minmax(0,1.6fr);align-items:center;column-gap:16px}
 .kh-cols{padding:8px 12px 8px 20px;background:#f7f9fb;border-bottom:1px solid #dde2e8;color:#5f6b78;font-size:13px;font-weight:600}
 .kh-row{min-height:56px;padding:8px 12px 8px 20px;border-top:1px solid #edf0f4}
@@ -48,8 +48,8 @@
 .kh-x svg{width:14px;height:14px}
 .kh-add{min-height:36px;padding:0 12px;font-size:14px}
 .kh-add-box{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
-.kh-add-box input{width:240px;height:40px;padding:0 10px;border:1px solid var(--accent);border-radius:8px;font:inherit}
-.kh-dialog textarea{min-height:76px;padding:8px 12px;border:1px solid #c3cbd4;border-radius:8px;font:inherit;font-weight:400;color:var(--ink);resize:vertical}
+.kh-add-box input{width:240px;height:40px;padding:0 10px;border:1px solid var(--accent);border-radius:var(--radius-control);font:inherit}
+.kh-dialog textarea{min-height:76px;padding:8px 12px;border:1px solid #c3cbd4;border-radius:var(--radius-control);font:inherit;font-weight:400;color:var(--ink);resize:vertical}
 .kh-hint{color:#5f6b78;font-size:13px;font-weight:400}
 .kh-mode{flex-direction:row}
 .kh-mode .nd-role-opt{flex:1}

@@ -52,7 +52,7 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
   color:var(--ink-3);font-size:13px;white-space:nowrap}
 .hdt-chip svg{width:13px;height:13px}
 /* Ô chọn mức model của quản lý (HOI-MAN-01 mục 8): chữ nhỏ không viền như chip, vùng bấm 40px. */
-.hdt-muc{flex:none;height:40px;max-width:180px;padding:0 6px;border:1px solid transparent;border-radius:var(--radius);background:transparent;
+.hdt-muc{flex:none;height:40px;max-width:180px;padding:0 6px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;
   color:var(--ink-2);font:inherit;font-size:13px;cursor:pointer}
 .hdt-muc:hover,.hdt-muc:focus-visible{border-color:var(--hdt-compose)}
 /* Ngăn màn mở, cột chat 400px: có ô chọn mức thì dòng mẹo không đủ chỗ, ẩn hẳn thay vì cắt thành "/ …". */
@@ -92,7 +92,7 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
 .hdt-chat{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .hdt-dau{flex:none;display:flex;align-items:center;gap:4px;height:56px;padding:0 12px 0 20px}
 .hdt-dau h1{flex:1;min-width:0;margin:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hdt-ghost{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:0;border-radius:var(--radius);background:transparent;
+.hdt-ghost{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:0;border-radius:var(--radius-control);background:transparent;
   color:var(--ink-2);font-size:14px;white-space:nowrap}
 .hdt-ghost:hover:not(:disabled){background:var(--hdt-hover);color:var(--ink)}
 .hdt-ghost:disabled{color:var(--ink-3);cursor:default}
@@ -140,7 +140,7 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
 @keyframes hdt-vao{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .hdt-da-tra{display:inline-flex;align-items:center;gap:6px;color:var(--ink-3);font-size:13px}
 .hdt-da-tra svg{width:15px;height:15px;color:var(--credit)}
-button.hdt-da-tra{align-self:flex-start;min-height:28px;margin-left:-6px;padding:0 6px;border:0;border-radius:var(--radius);background:transparent;
+button.hdt-da-tra{align-self:flex-start;min-height:28px;margin-left:-6px;padding:0 6px;border:0;border-radius:var(--radius-control);background:transparent;
   font:inherit;font-size:13px;cursor:pointer}
 button.hdt-da-tra:hover{background:var(--hdt-hover);color:var(--ink-2)}
 .hdt-da-tra .hdt-da-tra-mo svg{width:14px;height:14px;color:var(--ink-3);transition:rotate .15s}

@@ -68,7 +68,7 @@ body:has(> .app-nav) > #demo-banner{margin-left:76px}
 .page.app-page > .page-head.topbar h1{font-size:18px}
 .page.app-page > .page-head.topbar .asof{color:#6f6d67;font-size:13px;white-space:nowrap}
 .page.app-page > .page-head.topbar .live-controls{margin-left:auto}
-.page.app-page > .page-head.topbar .filter{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border:1px solid #c9d0d8;border-radius:8px;background:#fff;color:#52514e}
+.page.app-page > .page-head.topbar .filter{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border:1px solid #c9d0d8;border-radius:var(--radius-control);background:#fff;color:#52514e}
 .page.app-page > .page-head.topbar .filter input{width:200px;border:0;outline:0;background:transparent;font:inherit;color:#1a1a19}
 .page.app-page > .page-head.topbar .filter:focus-within{border-color:#2a78d6}
 
