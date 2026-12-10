@@ -27,6 +27,7 @@ import v7_sheet_refresh
 from v7_api_tables import ERRORS, MAX_BIGINT
 from v7_api_validate import ApiError, bad, no_duplicates, positive_int
 from v7_book_fingerprint import needs_suggestion, ranker_for
+from v7_consignee import consignee_projection  # noqa: F401  PROJECTION_PARTS gọi theo tên
 from v7_detail_queue import load_detail_snapshot, project_details
 from v7_header_fees import project as project_headers
 from v7_header_fees import write_lines as header_lines
@@ -190,10 +191,14 @@ def named_customer(row: dict, mapping: dict[str, dict]) -> dict:
     return result
 
 
+def named_rows(rows: list[dict]) -> list[dict]:
+    mapping = customer_name_mapping()
+    return [named_customer(row, mapping) for row in rows]
+
+
 def with_display_names(customers: dict) -> dict:
     """`GET /api/v7/customers`: gắn tên hiển thị và tên khác từ bảng ánh xạ; id và tên V7 không đổi."""
-    mapping = customer_name_mapping()
-    return {**customers, "customers": [named_customer(row, mapping) for row in customers.get("customers", [])]}
+    return {**customers, "customers": named_rows(customers.get("customers", []))}
 
 
 def sheet_queue(customers: dict, parts_query: str) -> dict:
@@ -204,7 +209,7 @@ def sheet_queue(customers: dict, parts_query: str) -> dict:
     except ValueError as exc:
         raise ApiError(503, "SHEET_SNAPSHOT_UNAVAILABLE", str(exc)) from exc
     queue = build_queue(snapshot, with_display_names(customers).get("customers", []), baseline)
-    queue.pop("booking_prices", None)   # chữ giá của mọi dòng (GIA-BOOKING-01) chỉ dùng khi chiếu từng sổ, không trả ở đây
+    queue = {key: value for key, value in queue.items() if key not in ("booking_prices", "consignees")}   # GIA-BOOKING-01, CONSIGNEE-01: chỉ khi chiếu từng sổ
     if parts_query:
         customer = int(parse_qs(parts_query, keep_blank_values=True)["customer"][0])
         queue["items"] = [item for item in queue["items"] if item["customer_id"] == customer]
@@ -293,8 +298,7 @@ def sheet_projection(runner: Psql, ledger: dict, actor: str) -> dict:
     snapshot = cached_load(load_snapshot, SHEET_SNAPSHOT_PATH)
     baseline = cached_load(load_baseline, SHEET_BASELINE_PATH)
     # Tên khách và mặt hàng từ bảng gán tên để chọn sổ theo mặt hàng (P3b), như ba hàm chiếu kia.
-    mapping = customer_name_mapping()
-    customers = [named_customer(row, mapping) for row in runner.run("list_customers", {}, actor).get("customers", [])]
+    customers = named_rows(runner.run("list_customers", {}, actor).get("customers", []))
     queue = base = cached_queue(snapshot, customers, baseline)
     current = next((c for c in customers if c["id"] == ledger["customer_id"]), {})
     family = current.get("display_name") or current.get("name")
@@ -377,8 +381,7 @@ def road_projection(runner: Psql, ledger: dict, actor: str) -> dict:
         return {"snapshot_sha256": None, "items": [], "new_count": 0, "conflict_count": 0, "source_missing": True}
     road = cached_load(load_road_snapshot, ROAD_SNAPSHOT_PATH)
     prices = cached_load(load_price_snapshot, PRICE_SNAPSHOT_PATH) if os.path.exists(PRICE_SNAPSHOT_PATH) else NO_PRICE_SNAPSHOT
-    mapping = customer_name_mapping()
-    customers = [named_customer(row, mapping) for row in runner.run("list_customers", {}, actor).get("customers", [])]
+    customers = named_rows(runner.run("list_customers", {}, actor).get("customers", []))
     queue = cached_road_queue(road, prices, customers)
     mine = [item for item in queue["items"] if item["customer_id"] == ledger.get("customer_id")]
     # Chuyến bị giữ (nhiều dòng tab, tab lệch ngày) mà biết sổ ứng viên: hiện ở sổ ứng viên đầu để người chọn sổ (WEB-CHINH-01).
@@ -548,8 +551,7 @@ def price_projection(runner: Psql, ledger: dict, actor: str, *, include_kept=Fal
     if (off := debt_sheet_off()) is not None:   # WEB-CHINH-01: thôi dùng Sheet sổ nợ, bản chụp giá đứng yên
         return sheet_off_projection(off)
     snapshot = cached_load(load_price_snapshot, PRICE_SNAPSHOT_PATH)
-    mapping = customer_name_mapping()
-    customers = [named_customer(row, mapping) for row in runner.run("list_customers", {}, actor).get("customers", [])]
+    customers = named_rows(runner.run("list_customers", {}, actor).get("customers", []))
     return project_prices(snapshot, ledger, customers, include_kept=include_kept)
 
 
@@ -651,8 +653,7 @@ def receipt_projection(runner: Psql, ledger: dict, actor: str) -> dict:
     if (off := debt_sheet_off()) is not None:   # WEB-CHINH-01: thôi dùng Sheet sổ nợ, bản chụp phiếu đứng yên
         return sheet_off_projection(off)
     snapshot = cached_load(load_receipt_snapshot, RECEIPT_SNAPSHOT_PATH)
-    mapping = customer_name_mapping()
-    customers = [named_customer(row, mapping) for row in runner.run("list_customers", {}, actor).get("customers", [])]
+    customers = named_rows(runner.run("list_customers", {}, actor).get("customers", []))
     return project_receipts(snapshot, ledger, customers, datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date())
 
 
@@ -692,8 +693,7 @@ def approve_receipts(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
 
 def ps_projection(runner: Psql, ledger: dict, actor: str, *, include_kept=False) -> dict:
     snapshot = cached_load(load_ps_snapshot, PS_SNAPSHOT_PATH)
-    mapping = customer_name_mapping()
-    customers = [named_customer(row, mapping) for row in runner.run("list_customers", {}, actor).get("customers", [])]
+    customers = named_rows(runner.run("list_customers", {}, actor).get("customers", []))
     return project_ps(snapshot, ledger, customers, runner.run("get_fee_types", {}, actor).get("fee_types", []),
                       include_kept=include_kept)
 
@@ -767,8 +767,7 @@ def write_ps_items(items: list[dict], customer: int, version: int, digest: str, 
 def header_projection(runner: Psql, ledger: dict, actor: str) -> tuple[str, list[dict]]:
     """(hash bản chụp giá, kế hoạch tách phụ phí theo tên cột của sổ) — TACH-PHI-TIEU-DE-01, chỉ máy theo Sheet dùng."""
     snapshot = cached_load(load_price_snapshot, PRICE_SNAPSHOT_PATH)
-    mapping = customer_name_mapping()
-    customers = [named_customer(row, mapping) for row in runner.run("list_customers", {}, actor).get("customers", [])]
+    customers = named_rows(runner.run("list_customers", {}, actor).get("customers", []))
     return snapshot.get("sha256"), project_headers(snapshot, ledger, customers,
                                                    runner.run("get_fee_types", {}, actor).get("fee_types", []))
 
@@ -1107,11 +1106,12 @@ PROJECTION_PARTS = (
     ("sheet_road", "road_projection", {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0}),
     ("sheet_details", "detail_projection", {"unavailable": True, "rows": [], "months": {}}),
     ("booking_missing", "booking_projection", {"unavailable": True, "items": []}),
+    ("consignee", "consignee_projection", None),
 )
 
 
 def _run_projections(runner: Psql, ledger: dict, actor: str) -> tuple[dict, bool]:
-    """Chiếu tám phần. Phần nào ném lỗi thì đánh dấu thiếu và `failed`, để bộ nhớ không giữ bản đó."""
+    """Chiếu chín phần. Phần nào ném lỗi thì đánh dấu thiếu và `failed`, để bộ nhớ không giữ bản đó."""
     shared = SharedReads(runner)
     with ThreadPoolExecutor(max_workers=len(PROJECTION_PARTS)) as pool:
         futures = [(key, pool.submit(globals()[name], shared, ledger, actor), empty)
@@ -1146,7 +1146,7 @@ def ledger_projections(runner: Psql, ledger: dict, actor: str) -> dict:
 
 
 def projection_sources() -> tuple:
-    """Dấu các nguồn ngoài DB mà tám phép chiếu đọc: file (chưa có vẫn là một dấu, để lúc file xuất hiện thì chiếu lại) và
+    """Dấu các nguồn ngoài DB mà các phép chiếu đọc: file (chưa có vẫn là một dấu, để lúc file xuất hiện thì chiếu lại) và
     cờ "đã đọc đủ mọi sổ" của bảng tra bảo hiểm trong RAM."""
     paths = [
         SHEET_SNAPSHOT_PATH, SHEET_BASELINE_PATH, PRICE_SNAPSHOT_PATH, PS_SNAPSHOT_PATH, RECEIPT_SNAPSHOT_PATH,
@@ -1215,7 +1215,7 @@ class _LedgersThroughCache:
 
 
 def attach_projections(runner: Psql, ledger: dict, actor: str, reads, stamp: str | None) -> dict:
-    """Gắn chiếu vào sổ. Trùng dấu DB, mã sổ, phiên bản sổ và nguồn thì trả bản đã giữ, không chạy lại tám phép chiếu.
+    """Gắn chiếu vào sổ. Trùng dấu DB, mã sổ, phiên bản sổ và nguồn thì trả bản đã giữ, không chạy lại các phép chiếu.
 
     `stamp` là dấu DB người gọi lấy **trước khi đọc** `ledger` (None: không dùng bộ nhớ). Chiếu xong mà dấu vẫn thế thì cả sổ
     lẫn phần chiếu thuộc đúng dấu đó mới giữ; lấy dấu sau khi đọc sổ thì lệnh ghi xen giữa làm phần chiếu của sổ cũ nằm dưới

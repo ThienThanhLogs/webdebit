@@ -75,6 +75,7 @@ Bốn khối, mỗi khối trả lời một câu hỏi:
 | 3 | B/L no. | 提单号 | 106px | trái | luôn |
 | 4 | Line | 船东 | 40px | trái | luôn |
 | 5 | Shipper | 发货人 | **1fr** (cột co giãn) | trái | luôn |
+| 5b | Consignee | 收货人 | **1fr** (chia đều phần co giãn với Shipper) | trái | chỉ sổ có phần `consignee` của GET ([CONSIGNEE-01](../decisions/consignee-01.md)); Excel là cột E, cột sau lùi một |
 | 6 | Loading date | 装柜日期 | 74px | trái | luôn |
 | 7 | Loading place | 装柜地点 | 76px | trái | luôn |
 | 8 | POD | 目的港 | 66px | trái | luôn |
