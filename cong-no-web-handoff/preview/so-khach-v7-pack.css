@@ -887,7 +887,7 @@ body[data-the=ho-so]{background:#fff}
 :root{--bar:0px;--head:52px;--chips:40px;--cols:34px;
   /* Token cùng tên, cùng giá trị với cong-no-theme.css (trang này chưa nạp file đó, SK-N13): dùng dần khi đụng tới. */
   --surface:#fff;--line:#d7dce3;--line-soft:#e9ecf0;--ink:#1a1a19;--ink-2:#52514e;--accent-ink:#1c5cab;--accent-soft:#eaf2fc;
-  --warning-soft:#fdf3e1;--radius:10px;
+  --warning-soft:#fdf3e1;--radius:10px;--shadow:0 1px 3px #1f29371a;
   --zebra:#f8f9fb;--nav:#16324f;--nav-ink:#c3d1e0;--ink-3:#64625c;--warning:#9a5b00;
   /* Nút và ô nhập phụ (viền, chữ, nền khi rê); viền nhạt của khung đỏ, vàng; trạng thái tốt (đã ghi, khớp). */
   --control-line:#8daac9;--control-ink:#173d65;--control-hover:#eef4fb;
@@ -960,7 +960,9 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .month-empty{display:inline-flex;flex:0 0 auto;align-items:center;height:34px;padding:0 14px;border:1px dashed var(--pin-line);border-bottom:0;border-radius:var(--radius) var(--radius) 0 0;color:var(--ink-2);opacity:.6;font-size:14px;cursor:default}
 .month-chip.on:not(.locked)::before{content:"";width:8px;height:8px;border-radius:4px;background:#0f766e}.chip-lock{display:none}
 .ledger-book section{scroll-margin-top:calc(var(--banner) + var(--head) + var(--chips));margin:0}
-.month-card{background:#fff;border:1px solid var(--line);border-radius:0 8px 8px 8px;overflow:hidden}.month-summary-layout{display:flex;flex-wrap:wrap;min-width:0}
+/* SO-GON-08 gói 6: hai thẻ (công nợ tháng, chuyến) bo và đổ bóng như thẻ các trang khác (.card của cong-no-theme.css), nổi khỏi nền
+   xám. Góc trên trái của thẻ tháng vuông vì dính vào thẻ tháng đang xem. */
+.month-card{background:#fff;border:1px solid var(--line);border-radius:0 var(--radius) var(--radius) var(--radius);box-shadow:var(--shadow);overflow:hidden}.month-summary-layout{display:flex;flex-wrap:wrap;min-width:0}
 .month-stats{display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:34px 34px 34px 48px;gap:0 8px;flex:0 1 380px;min-width:300px;margin:0;padding:12px 16px;border-right:1px solid var(--line-soft);font-style:normal;font-weight:400;white-space:normal}
 .month-stats>span{display:flex;align-items:center;justify-content:space-between;gap:8px;grid-column:2;font-size:14px;color:var(--ink-2)}.month-stats>i{display:flex;align-items:center;justify-content:center;grid-column:1;font-style:normal;color:var(--ink-2)}
 .month-stats .month-prior{grid-row:1;border-bottom:1px solid #eef0f3}.month-stats>i:nth-child(2),.month-stats .month-charges{grid-row:2}.month-stats>i:nth-child(4),.month-stats .month-received{grid-row:3;border-top:1px solid #eef0f3}
@@ -971,7 +973,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-block .pay-list{width:100%;border:0;table-layout:fixed}.pay-list td{height:32px;min-height:32px;padding:4px 10px 4px 0;border:0;border-top:1px solid var(--line-soft)!important;background:#fff!important;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pay-list .receipt-sum{font-size:14px;font-weight:400}.pay-list .receipt-ref,.pay-list .receipt-allocation{font-size:14px;font-weight:400;color:var(--ink-2);display:inline}.pay-list .receipt-allocation{font-size:13px}
 .pay-list td:last-child{padding-right:0}.pay-list .receipt>.image-clip{display:none}.pay-list .receipt:hover>.image-clip,.pay-list .receipt:focus-within>.image-clip{display:inline-flex}
-.trip-card{margin-top:10px;border:1px solid var(--line);border-radius:8px;overflow:clip;background:#fff}.trip-toolbar{display:flex;align-items:center;gap:10px;padding:6px 14px}.trip-toolbar h3{margin:0;font-size:15px;font-weight:700}.trip-toolbar h3 span{font-size:13px;font-weight:400;color:#6f6d67}.trip-tools{display:flex;align-items:center;gap:6px;margin-left:auto}
+.trip-card{margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:clip;background:#fff}.trip-toolbar{display:flex;align-items:center;gap:10px;padding:6px 14px}.trip-toolbar h3{margin:0;font-size:15px;font-weight:700}.trip-toolbar h3 span{font-size:13px;font-weight:400;color:#6f6d67}.trip-tools{display:flex;align-items:center;gap:6px;margin-left:auto}
 :is(.trip-tools,.book-tools) button{margin:0;display:inline-flex;align-items:center;justify-content:center;min-width:36px;width:36px;min-height:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink-2);cursor:pointer}:is(.trip-tools,.book-tools) button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.trip-tools .month-lock[aria-pressed=true],:is(.trip-tools,.book-tools) .vat-settings-open.is-on{border-color:#a7d8cf;background:#e3f4f1;color:#0f766e}
 /* SO-GON-06 sửa đổi 4/12/2026: nút cài đặt sổ (Phụ phí, Bảng giá, VAT) cùng kiểu nút hình, vạch mờ tách với nút của tháng.
    Tháng không có bảng chuyến thì nhóm nút ở lại dải đầu thẻ Sổ (.book-tools). */
@@ -1079,7 +1081,8 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Còn nợ cuối tháng: nhãn và số cùng một hàng như ba dòng trên, không bẻ số xuống dòng dưới (góp ý 6/11/2026). Cột 420px đủ cho số hàng chục tỷ; thiếu chỗ thật mới xuống dòng. */
 .month-stats{flex-basis:420px;grid-template-rows:34px 34px 34px minmax(48px,auto)}
 .month-stats .month-end{flex-wrap:wrap;white-space:nowrap;gap:0 12px;font-size:14px}
-.month-stats .month-end b{margin-left:auto;font-size:20px}
+/* SO-GON-08 gói 6: số còn nợ cuối tháng 22px (thang chữ của DESIGN.md, đặt ở dòng .month-end b phía trên), là số nổi nhất màn. */
+.month-stats .month-end b{margin-left:auto}
 /* Dưới 1100px khối tổng tháng xếp dọc (flex-direction:column): flex-basis 420px ở trên thành chiều CAO 420px, ô Còn nợ
    cuối tháng bị kéo dãn và để trống khoảng 250px (đo 12/11/2026 ở 390px). Xếp dọc thì cao theo nội dung. */
 @media(max-width:1100px){.month-summary-layout>.month-stats{flex-basis:auto}}
