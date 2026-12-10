@@ -14,11 +14,11 @@ body.bt{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bt .page.app-page > .page-head.topbar{margin:-20px -28px 16px;gap:10px}
 .bt .page-head h1{margin-right:10px}
 .bt .month-nav{display:flex;align-items:center;gap:4px}
-.bt .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:8px;background:#fff;color:var(--ink-1);font-weight:700;white-space:nowrap}
+.bt .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-1);font-weight:700;white-space:nowrap}
 .bt .icon-btn{width:40px;padding:0;color:var(--blue)}
 .bt .icon-btn svg{width:18px;height:18px}
 .bt .btn:disabled{opacity:.35;cursor:default}
-.bt #month-pick{height:40px;padding:0 8px;border:1px solid var(--ctl);border-radius:8px;background:#fff;color:var(--ink-1);font-weight:600;cursor:pointer}
+.bt #month-pick{height:40px;padding:0 8px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-1);font-weight:600;cursor:pointer}
 .bt .live-controls{gap:10px}
 .bt .clock{color:var(--ink-l);font-size:13px;font-variant-numeric:tabular-nums}
 .bt #error{max-width:1148px}
@@ -80,7 +80,7 @@ button.today-card[aria-pressed="true"]{border-color:var(--blue)}
 .view{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--ink-m);font-weight:600;white-space:nowrap;cursor:pointer}
 .view:hover{color:var(--ink-1)}
 .view[aria-pressed="true"]{border-bottom-color:var(--blue);color:var(--blue)}
-.com-pick{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 4px 0 10px;border:1px solid var(--ctl);border-radius:8px;background:#fff;color:var(--ink-m)}
+.com-pick{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 4px 0 10px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-m)}
 .com-pick select{height:36px;border:0;background:transparent;color:var(--ink-1);cursor:pointer}
 
 .thu{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}

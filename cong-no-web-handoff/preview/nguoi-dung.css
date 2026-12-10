@@ -11,7 +11,7 @@ body.nd{background:#eef1f5;font-size:15px;line-height:1.45}
 .nd .live-controls{display:flex;align-items:center;gap:10px}
 .nd :focus-visible{outline:2px solid #2a78d6;outline-offset:2px}
 
-.nd-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border:1px solid #c3cbd4;border-radius:8px;
+.nd-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border:1px solid #c3cbd4;border-radius:var(--radius-control);
   background:#fff;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
 .nd-btn:hover{background:#f3f5f8}
 .nd-btn:disabled{opacity:.45;cursor:default}
@@ -19,7 +19,7 @@ body.nd{background:#eef1f5;font-size:15px;line-height:1.45}
 .nd-btn.primary:hover{background:var(--accent-ink)}
 .nd-btn.danger{border-color:var(--critical);background:var(--critical);color:#fff}
 .nd-btn svg{width:16px;height:16px;stroke-width:2.6}
-.nd-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:8px;background:transparent;color:#4a5562;cursor:pointer}
+.nd-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--radius-control);background:transparent;color:#4a5562;cursor:pointer}
 .nd-icon:hover,.nd-icon[aria-expanded=true]{background:#edf0f4;color:var(--ink)}
 .nd-icon:disabled{opacity:.45;cursor:default}
 
@@ -55,13 +55,13 @@ body.nd{background:#eef1f5;font-size:15px;line-height:1.45}
 .nd-seen{color:var(--ink-2);font-size:14px;font-variant-numeric:tabular-nums}
 .nd-seen.on{color:var(--accent-ink);font-weight:600}
 .nd-seen .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.nd-box{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;height:40px;padding:0 10px;border:1px solid #c3cbd4;border-radius:8px;
+.nd-box{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;height:40px;padding:0 10px;border:1px solid #c3cbd4;border-radius:var(--radius-control);
   background:#fff;color:var(--ink);font:inherit;font-weight:600}
 select.nd-box{cursor:pointer}
 .nd-box.locked{border-color:#e2e7ed;background:#f7f9fb;color:#5f6b78}
 .nd-box.locked svg{width:14px;height:14px}
 .nd-rename{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.nd-rename input{width:220px;height:40px;padding:0 10px;border:1px solid var(--accent);border-radius:8px;font:inherit}
+.nd-rename input{width:220px;height:40px;padding:0 10px;border:1px solid var(--accent);border-radius:var(--radius-control);font:inherit}
 .nd-slot{position:relative;display:flex;justify-content:flex-end}
 .nd-menu{position:absolute;z-index:5;top:44px;right:0;width:200px;padding:6px;border-radius:10px;background:#fff;box-shadow:0 8px 24px #1f293729,0 0 0 1px #1f29371a}
 .nd-menu button{display:flex;align-items:center;width:100%;min-height:42px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--ink);
@@ -86,7 +86,7 @@ select.nd-box{cursor:pointer}
 .nd-dialog-head h2{flex:1;margin:0;color:var(--nav);font-size:18px}
 .nd-dialog-body{display:flex;flex-direction:column;gap:14px;padding:16px 24px}
 .nd-field{display:flex;flex-direction:column;gap:6px;font-weight:600}
-.nd-field input{height:42px;padding:0 12px;border:1px solid #c3cbd4;border-radius:8px;font:inherit;font-weight:400;color:var(--ink)}
+.nd-field input{height:42px;padding:0 12px;border:1px solid #c3cbd4;border-radius:var(--radius-control);font:inherit;font-weight:400;color:var(--ink)}
 .nd-field input[aria-invalid=true]{border:2px solid var(--critical)}
 .nd-optional{color:#5f6b78;font-weight:400}
 .nd-field-error{color:var(--critical);font-size:14px}

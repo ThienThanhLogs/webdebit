@@ -12,11 +12,11 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bc .page.app-page > .page-head.topbar{margin:-20px -28px 16px;gap:10px}
 .bc .page-head h1{margin-right:10px}
 .bc .month-nav{display:flex;align-items:center;gap:4px}
-.bc .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:8px;background:#fff;color:var(--ink-1);font-weight:700;white-space:nowrap;cursor:pointer}
+.bc .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-1);font-weight:700;white-space:nowrap;cursor:pointer}
 .bc .icon-btn{width:40px;padding:0;color:var(--blue)}
 .bc .icon-btn svg{width:18px;height:18px}
 .bc .btn:disabled{opacity:.35;cursor:default}
-.bc #month-pick{height:40px;padding:0 8px;border:1px solid var(--ctl);border-radius:8px;background:#fff;color:var(--ink-1);font-weight:600;cursor:pointer}
+.bc #month-pick{height:40px;padding:0 8px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-1);font-weight:600;cursor:pointer}
 .bc .clock{color:var(--ink-l);font-size:13px;font-variant-numeric:tabular-nums}
 .bc #error{max-width:1148px;display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:var(--critical-soft);color:var(--critical);font-weight:600}
 #bao-cao{max-width:1148px;display:flex;flex-direction:column;gap:14px}
@@ -50,7 +50,7 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bc .cust-tools h2{margin:0;font-size:16px}
 .bc .only{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
 .bc .only input{width:18px;height:18px}
-.bc .segs{margin-left:auto;display:flex;border:1px solid var(--ctl);border-radius:8px;overflow:hidden}
+.bc .segs{margin-left:auto;display:flex;border:1px solid var(--ctl);border-radius:var(--radius-control);overflow:hidden}
 .bc .seg{height:34px;padding:0 14px;border:0;border-left:1px solid var(--ctl);background:#fff;font-weight:600;cursor:pointer}
 .bc .seg:first-child{border-left:0}
 .bc .seg.on{background:var(--accent-soft);color:var(--blue)}

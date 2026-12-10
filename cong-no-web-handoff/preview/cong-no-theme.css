@@ -45,7 +45,7 @@ a{color:inherit;text-decoration:none}
    xuống dòng như cũ để trang không cuộn ngang. */
 @media (min-width:1180px){.topbar nav a{white-space:nowrap}.search{min-width:120px}}
 .topbar:has(.presence-avatar:nth-of-type(5)) nav a{white-space:normal}
-.search{position:relative;margin-left:auto;display:flex;align-items:center;gap:8px;flex:0 50 220px;height:38px;padding:0 12px;border:1px solid var(--nav-line);border-radius:8px;background:var(--nav-2);color:var(--nav-ink)}
+.search{position:relative;margin-left:auto;display:flex;align-items:center;gap:8px;flex:0 50 220px;height:38px;padding:0 12px;border:1px solid var(--nav-line);border-radius:var(--radius-control);background:var(--nav-2);color:var(--nav-ink)}
 .search input{width:100%;border:0;outline:0;background:transparent;color:#fff}
 .search input::placeholder{color:var(--nav-muted)}
 .search:focus-within{border-color:var(--nav-active)}
@@ -66,7 +66,7 @@ a{color:inherit;text-decoration:none}
 .sheet-spin{display:inline-block;width:12px;height:12px;margin-right:6px;border:2px solid var(--heat-3);border-top-color:var(--accent-ink);border-radius:50%;vertical-align:-2px;animation:sheet-spin 1s linear infinite}
 @keyframes sheet-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.sheet-spin{animation:none}}
-.btn{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:600;color:var(--ink-2)}
+.btn{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);cursor:pointer;font-weight:600;color:var(--ink-2)}
 .btn:hover{border-color:var(--ink-3);color:var(--ink)}
 #error{margin-bottom:16px;padding:12px 16px;background:var(--critical-soft);border:1px solid var(--critical-line);border-radius:8px;color:#8a1f1f}
 /* Nút "Thử lại" trong câu báo lỗi tải trang (audit UX 31/10/2026 P1-6): vùng bấm 40px. */

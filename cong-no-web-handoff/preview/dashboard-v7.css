@@ -90,7 +90,7 @@ body.tq{--t0:#a9cdf5;--t1:#1c5cab;--t2:#e8a33d;--t3:#d64541;--t4:#9b1c1c;--red:#
 .tq #updated-at:not(.sheet-busy):not(.sheet-error){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 .tq #updated-at.sheet-busy{color:var(--blue);font-size:13px;font-weight:600}
 .tq #updated-at.sheet-error{color:var(--red);font-size:13px;font-weight:600}
-.tq .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:8px;background:#fff;color:var(--ink-1);font-weight:700;white-space:nowrap}
+.tq .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-1);font-weight:700;white-space:nowrap}
 .tq .icon-btn{width:40px;padding:0;color:var(--blue)}
 .tq .icon-btn svg{width:18px;height:18px}
 #dashboard{max-width:1204px;padding:20px 28px 0;display:flex;flex-direction:column;gap:16px}
@@ -265,7 +265,7 @@ button.pill{font:inherit;font-weight:700}
    Sổ đã hết nợ trong bảng tháng: chấm xám, số ngày "–". */
 .month-pick{position:relative;margin-left:16px}
 .mp{display:flex;align-items:center;gap:4px}
-.mp button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.mp button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
 .mp button:disabled{color:var(--ink-3);cursor:default}
 .mp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
 .mp-step,.mp-clear{width:40px;padding:0}
