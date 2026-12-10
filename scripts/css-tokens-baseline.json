@@ -71,7 +71,7 @@
   },
   "presence.css": {
     "mau": 12,
-    "bo": 5
+    "bo": 4
   },
   "sheet-trip-queue-live.html": {
     "mau": 10,
@@ -81,11 +81,11 @@
   "so-khach-v7-contact.css": {
     "mau": 52,
     "chu": 5,
-    "bo": 6
+    "bo": 5
   },
   "so-khach-v7-detail.css": {
     "mau": 63,
-    "bo": 4,
+    "bo": 1,
     "vien": 2
   },
   "so-khach-v7-live.html": {
@@ -94,28 +94,28 @@
   "so-khach-v7-overview.css": {
     "mau": 44,
     "chu": 1,
-    "bo": 4,
+    "bo": 3,
     "vien": 1
   },
   "so-khach-v7-phone.css": {
     "mau": 49,
     "chu": 3,
-    "bo": 6
+    "bo": 5
   },
   "so-khach-v7-priority.css": {
     "mau": 49,
     "chu": 1,
-    "bo": 10
+    "bo": 8
   },
   "so-khach-v7-ps.css": {
     "mau": 35,
     "chu": 1,
-    "bo": 6
+    "bo": 4
   },
   "so-khach-v7-reference.css": {
     "mau": 96,
     "chu": 3,
-    "bo": 21
+    "bo": 18
   },
   "so-khach-v7.css": {
     "mau": 1,

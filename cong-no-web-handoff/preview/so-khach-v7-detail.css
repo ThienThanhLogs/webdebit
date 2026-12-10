@@ -4,8 +4,8 @@
 .trip-side:has(.detail-table){padding:0}
 .trip-toolbar:has(.dt-views){flex-wrap:wrap;gap:8px 12px;min-height:56px;padding:8px 12px;box-sizing:border-box;border-bottom:1px solid #e9ecf0}
 .trip-toolbar:has(.dt-views) .trip-tools{margin-left:0;gap:4px}
-.trip-toolbar:has(.dt-views) .trip-tools button,.trip-toolbar:has(.dt-views) .trip-tools #refresh-data{width:40px;min-width:40px;height:40px;min-height:40px;border-radius:6px}
-.trip-toolbar .detail-toggle{min-height:40px;padding:0 12px;border:1px solid #9fb0c2;border-radius:6px;background:#fff;color:#1a1a19;font:inherit;font-size:14px;cursor:pointer}
+.trip-toolbar:has(.dt-views) .trip-tools button,.trip-toolbar:has(.dt-views) .trip-tools #refresh-data{width:40px;min-width:40px;height:40px;min-height:40px;border-radius:var(--radius-control)}
+.trip-toolbar .detail-toggle{min-height:40px;padding:0 12px;border:1px solid #9fb0c2;border-radius:var(--radius-control);background:#fff;color:#1a1a19;font:inherit;font-size:14px;cursor:pointer}
 .trip-toolbar .detail-toggle:hover,.dt-chip:hover,.dt-mode:hover{background:#f3f5f8}
 .trip-toolbar .dt-edit{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border-color:#d7dce3;color:#16324f}
 .dt-edit svg,.dt-arrow svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -14,7 +14,7 @@
 .dt-chip[aria-pressed=true]{border:2px solid #1c5cab;background:#eaf2fc;color:#16324f;font-weight:700}
 .dt-chip[aria-pressed=true]:hover{background:#dbe9fa}
 .dt-views{display:flex;align-items:center;gap:8px;margin:0 -8px 0 auto}
-.dt-modes{display:flex;border:1px solid #7d8a98;border-radius:6px;overflow:hidden}
+.dt-modes{display:flex;border:1px solid #7d8a98;border-radius:var(--radius-control);overflow:hidden}
 .dt-mode{min-height:40px;padding:0 12px;border:0;background:#fff;color:#1a1a19;font:inherit;font-size:14px;cursor:pointer}
 .dt-mode[aria-pressed=true]{background:#16324f;color:#fff;font-weight:600}
 .dt-mode[aria-pressed=true]:hover{background:#16324f}
