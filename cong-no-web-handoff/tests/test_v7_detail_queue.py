@@ -79,7 +79,7 @@ class Rows(unittest.TestCase):
 
     def test_script_import_duoc_nhu_khi_chay_tren_hao(self):
         """Tiến trình test đã có thư mục web trên đường dẫn nên không thấy lỗi thứ tự import; systemd chạy script thì chỉ có thư mục tools."""
-        done = subprocess.run([sys.executable, "-c", "import v7_price_snapshot, v7_reconcile_auto"], capture_output=True, text=True, encoding="utf-8",
+        done = subprocess.run([sys.executable, "-c", "import v7_price_snapshot"], capture_output=True, text=True, encoding="utf-8",
                               errors="replace", check=False, cwd=str(ROOT.parent), env={**os.environ, "PYTHONPATH": str(ROOT / "tools")})
         self.assertEqual(done.returncode, 0, done.stderr)
 

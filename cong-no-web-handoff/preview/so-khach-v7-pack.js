@@ -207,9 +207,8 @@ const CongNoFormat = (() => {
     return { prefix, tail, text, label: [note, tail ? 'ngày tượng trưng' : ''].filter(Boolean).join(' · ') };
   }
 
-  /** Phiếu không rõ ngày (PHIEU-WEB-01, cùng luật `month_end` của web/v7_sheet_fix.py, chủ sổ chốt 4/11/2026): ngày cuối tháng
-   *  khách trả, không sau hôm nay. `month` dạng yyyy-mm(-dd), `todayIso` yyyy-mm-dd. Ca thử chung với Python ở
-   *  tests/golden/ngay-tuong-trung.json. */
+  /** Phiếu không rõ ngày (PHIEU-WEB-01, chủ sổ chốt 4/11/2026): ngày cuối tháng khách trả, không sau hôm nay. `month` dạng
+   *  yyyy-mm(-dd), `todayIso` yyyy-mm-dd. Ca thử ở tests/golden/ngay-tuong-trung.json. */
   function symbolicDate(month, todayIso) {
     const match = /^(\d{4})-(0[1-9]|1[0-2])/.exec(String(month ?? ''));
     if (!match || !/^\d{4}-\d\d-\d\d$/.test(String(todayIso ?? ''))) throw new Error('Tháng không hợp lệ.');

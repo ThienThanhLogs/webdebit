@@ -1,5 +1,5 @@
 {
- "_": "Sổ còn việc của Việc cần làm: ca chung cho InboxTable.books, DoiChieuModel.openIds (preview/test-viec-can-lam-table.js) và tools/zalo_bot/so_con_viec.py (test_zalo_bot_so_con_viec.py). Dữ liệu giả. 'unsorted' là sổ có commodityKey 'Chưa phân loại' trong debt, như menu. 'viec' chỉ ghi việc có số khác 0.",
+ "_": "Sổ còn việc của Việc cần làm: ca chung cho InboxTable.books (preview/test-viec-can-lam-table.js) và tools/zalo_bot/so_con_viec.py (test_zalo_bot_so_con_viec.py). Dữ liệu giả. 'unsorted' là sổ có commodityKey 'Chưa phân loại' trong debt, như menu. 'viec' chỉ ghi việc có số khác 0.",
  "inbox": {
   "state": "ready",
   "failed": [],
@@ -39,8 +39,7 @@
     "ps": {
      "ready": 0,
      "review": 0
-    },
-    "sheet_matched": false
+    }
    },
    {
     "customer_id": 2,
@@ -67,8 +66,7 @@
     "ps": {
      "ready": 0,
      "review": 0
-    },
-    "sheet_matched": false
+    }
    },
    {
     "customer_id": 3,
@@ -95,8 +93,7 @@
     "ps": {
      "ready": 0,
      "review": 0
-    },
-    "sheet_matched": true
+    }
    },
    {
     "customer_id": 4,
@@ -123,8 +120,7 @@
     "ps": {
      "ready": 1,
      "review": 0
-    },
-    "sheet_matched": false
+    }
    },
    {
     "customer_id": 18,
@@ -151,69 +147,9 @@
     "ps": {
      "ready": 0,
      "review": 0
-    },
-    "sheet_matched": false
-   }
-  ],
-  "reconcile": {
-   "checked_at": "2026-12-04T10:05:00+07:00",
-   "matched_ids": [
-    3,
-    5
-   ],
-   "customers": [
-    {
-     "customer_id": 6,
-     "status": "LECH_TONG",
-     "reason": "HELD",
-     "difference_vnd": "100",
-     "hints": [],
-     "sheet_fix_count": 2
-    },
-    {
-     "customer_id": 7,
-     "status": "LECH_TONG",
-     "reason": "WEB_AHEAD",
-     "difference_vnd": "-50",
-     "hints": []
-    },
-    {
-     "customer_id": 8,
-     "status": "LECH_TONG",
-     "reason": "WEB_AHEAD",
-     "difference_vnd": "-70",
-     "hints": [
-      {
-       "kind": "ahead_old"
-      }
-     ]
-    },
-    {
-     "customer_id": 9,
-     "status": "KHOP",
-     "reason": "FIXED",
-     "difference_vnd": "0"
-    },
-    {
-     "customer_id": 10,
-     "status": "LECH_TONG",
-     "reason": "FIXED",
-     "difference_vnd": "-20"
-    },
-    {
-     "customer_id": 11,
-     "status": "LECH_TONG",
-     "reason": "WEB_BOOK",
-     "difference_vnd": null
-    },
-    {
-     "customer_id": 12,
-     "status": "LECH_TONG",
-     "reason": "UNEXPLAINED",
-     "difference_vnd": null
     }
-   ]
-  }
+   }
+  ]
  },
  "dashboard": {
   "todo": {
@@ -266,65 +202,7 @@
  },
  "cases": [
   {
-   "ten": "như số trên menu: bỏ sổ đã khớp Sheet và chuyến chưa giá của sổ đó",
-   "show_matched": false,
-   "expect": [
-    {
-     "customer_id": 1,
-     "viec": {
-      "receipts": 3,
-      "trips_check": 1
-     }
-    },
-    {
-     "customer_id": 2,
-     "viec": {
-      "missing": 1
-     }
-    },
-    {
-     "customer_id": 4,
-     "viec": {
-      "ps": 1,
-      "text_diff": 3
-     }
-    },
-    {
-     "customer_id": 18,
-     "viec": {
-      "prices": 2,
-      "trips_new": 2
-     }
-    },
-    {
-     "customer_id": 13,
-     "viec": {
-      "pending": 2
-     }
-    },
-    {
-     "customer_id": 14,
-     "viec": {
-      "baseline": 1
-     }
-    },
-    {
-     "customer_id": 15,
-     "viec": {
-      "commodity": 1
-     }
-    },
-    {
-     "customer_id": 16,
-     "viec": {
-      "transport": 1
-     }
-    }
-   ]
-  },
-  {
-   "ten": "như bảng Dọn chi tiết: hiện cả sổ đã khớp",
-   "show_matched": true,
+   "ten": "như số trên menu và bảng Dọn chi tiết: mọi sổ còn việc",
    "expect": [
     {
      "customer_id": 1,
@@ -391,10 +269,5 @@
     }
    ]
   }
- ],
- "open_ids": [
-  6,
-  8,
-  12
  ]
 }

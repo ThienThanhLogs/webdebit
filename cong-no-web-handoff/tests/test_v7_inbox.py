@@ -410,48 +410,19 @@ class InboxTests(unittest.TestCase):
         self.assertEqual(self.inbox.books, {})
         self.assertEqual(runner.calls.count("list_customers"), 2)
 
-    def test_view_carries_last_reconcile_and_marks_books_still_matching(self):
-        reconcile = Path(self.dir.name) / "reconcile.json"
-        runner = Runner([1, 2])
-        self.outputs[1].update(total_outstanding_vnd="500")
-        self.outputs[2] = projection(sheet_sync={"items": [{"sync_state": "NEW"}], "removed_items": []}, total_outstanding_vnd="700")
-        with patch.object(v7_inbox, "RECONCILE_PATH", str(reconcile)):
-            self.inbox.start(runner)
-            wait_idle(self.inbox)
-            self.assertIsNone(self.inbox.view(runner)["reconcile"])   # chưa có lượt nào: không làm hỏng hộp việc
-            reconcile.write_text(json.dumps({"version": 1, "checked_at": "2026-11-04T08:05:00+07:00", "counts": {"KHOP": 2},
-                                             "matched": {"1": "500", "2": "650"}, "customers": []}), encoding="utf-8")
-            view = self.inbox.view(runner)
-            self.assertEqual((view["reconcile"]["checked_at"], view["reconcile"]["matched_ids"]), ("2026-11-04T08:05:00+07:00", [1, 2]))
-            self.assertNotIn("matched", view["reconcile"])
-            # Sổ 2 đã đổi tổng từ lúc đối soát: việc của sổ vẫn phải hiện.
-            self.assertEqual({b["customer_id"]: b["sheet_matched"] for b in view["books"]}, {1: True, 2: False})
-            # Tổng khớp mà giá từng chuyến khác Sheet: hai chỗ bù trừ nhau, không ẩn.
-            self.outputs[1].update(sheet_prices={"ready": [], "review": [{"status": "CONFLICT", "month": "2026-10"}]})
-            self.inbox.key = None
-            self.inbox.start(runner)
-            wait_idle(self.inbox)
-            self.assertEqual({b["customer_id"]: b["sheet_matched"] for b in self.inbox.view(runner)["books"]}, {1: False, 2: False})
-            reconcile.write_text("hỏng", encoding="utf-8")
-            os.utime(reconcile, (1, 1))
-            self.assertIsNone(self.inbox.view(runner)["reconcile"])
-
-    def test_after_the_debt_sheet_is_retired_the_last_reconcile_is_not_shown(self):
-        """WEB-CHINH-01: file đánh dấu có thì không còn kết quả đối soát (file đứng ở lượt cuối), hộp việc báo ngày thôi dùng."""
-        folder = Path(self.dir.name)
-        reconcile, marker = folder / "reconcile.json", folder / "debt-sheet-off"
-        reconcile.write_text(json.dumps({"version": 1, "checked_at": "2026-11-30T22:05:00+07:00", "counts": {"KHOP": 1},
-                                         "matched": {"1": "500"}, "customers": []}), encoding="utf-8")
+    def test_view_reports_the_day_the_debt_sheet_was_retired(self):
+        """WEB-CHINH-01: hộp việc báo ngày thôi dùng Sheet sổ nợ; không còn kết quả đối soát (gỡ đợt 2, 10/12/2026)."""
+        marker = Path(self.dir.name) / "debt-sheet-off"
         runner = Runner([1])
-        with patch.object(v7_inbox, "RECONCILE_PATH", str(reconcile)), patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+        with patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
             self.inbox.start(runner)
             wait_idle(self.inbox)
-            self.assertEqual((self.inbox.view(runner)["reconcile"]["checked_at"], self.inbox.view(runner)["debt_sheet_off"]),
-                             ("2026-11-30T22:05:00+07:00", None))
+            self.assertIsNone(self.inbox.view(runner)["debt_sheet_off"])
             marker.write_text("2026-12-01", encoding="utf-8")
             view = self.inbox.view(runner)
-            self.assertEqual((view["reconcile"], view["debt_sheet_off"]), (None, "2026-12-01"))
-            self.assertFalse(any(book["sheet_matched"] for book in view["books"]))
+        self.assertEqual(view["debt_sheet_off"], "2026-12-01")
+        self.assertNotIn("reconcile", view)
+        self.assertNotIn("sheet_matched", view["books"][0])
 
     def test_missing_snapshot_is_unavailable(self):
         for path in self.paths:

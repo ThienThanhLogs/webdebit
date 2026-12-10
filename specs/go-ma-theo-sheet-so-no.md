@@ -1,6 +1,6 @@
 # Gỡ mã theo Sheet sổ nợ sau ngày thôi gõ Sheet
 
-Trạng thái: ĐỀ XUẤT (Claude, 28/11/2026). Giai đoạn 1 là spec này: chỉ đọc mã `main` tại `d33abc1` và đọc `hao`, không xóa mã, không đổi gì trên `hao`. Giai đoạn 2 (gỡ): người dùng giao làm ngày 10/12/2026, bắt đầu từ đợt 1; điều kiện ở mục [Điều kiện bắt đầu gỡ](#điều-kiện-bắt-đầu-gỡ).
+Trạng thái: ĐỀ XUẤT (Claude, 28/11/2026). Giai đoạn 1 là spec này: chỉ đọc mã `main` tại `d33abc1` và đọc `hao`, không xóa mã, không đổi gì trên `hao`. Giai đoạn 2 (gỡ): người dùng giao làm ngày 10/12/2026, bắt đầu từ đợt 1; đợt 1 và đợt 2 làm 10/12/2026; điều kiện ở mục [Điều kiện bắt đầu gỡ](#điều-kiện-bắt-đầu-gỡ).
 
 Phạm vi là Sheet sổ nợ "2026 debit" (tab TONG và các tab khách, kể cả tab "CHI TIET …"), như [`WEB-CHINH-01`](../docs/decisions/web-chinh-01.md) khoanh. Không đụng file nguồn chuyến CHAU_HAO (`CONT_NGUON`, `CONT_BO`, bảng PS của bộ lập bill) và Sheet "thông tin khách hàng" (`THONG-TIN-CTY-01`).
 
@@ -230,7 +230,16 @@ Mỗi đợt một nhánh, một PR. Test của phần bị gỡ xóa cùng mã;
 - Gỡ E5, E7 (phần đối soát, nút "Sheet sổ nợ"), `scripts/sheet-capture/` (MAP.md cùng PR).
 - Không đổi SQL.
 - Điều kiện riêng: lượt audit chuyển hẳn cuối tháng 11 đã chạy và có nhật ký. Đã chạy 10/12/2026 ([nhật ký](../docs/deploys/2026-12-10-audit-chuyen-han-thang-11.md)).
-- Chờ chủ sổ rà đối soát tháng 11 ([PLAN](../PLAN.md) P2) rồi mới merge đợt 2 (người dùng chốt 10/12/2026, chat: "Chờ rà P2").
+- Chờ chủ sổ rà đối soát tháng 11 ([PLAN](../PLAN.md) P2) rồi mới merge đợt 2 (người dùng chốt 10/12/2026, chat: "Chờ rà P2"). P2 xong
+  cùng ngày: web là số đúng từ 1/12, không đối chiếu Sheet nữa ([kết luận](../docs/deploys/2026-12-10-audit-chuyen-han-thang-11.md)).
+- Mã làm 10/12/2026 (PR để nháp tới khi rà xong P2). Xóa C7–C12 và phía
+  Sheet của C13, C14; ở web xóa `v7_sheet_fix`, `v7_api_doi_chieu`, `v7_sheet_region`, `v7_ai_explain`, phần đối soát của `v7_inbox`,
+  `v7_machine`, `v7_booking_view`, máy canh; ở trang xóa tab Số nợ lệch, bảng đối chiếu, khối Sheet cần sửa, phần lượt đối soát và nút
+  "Sheet sổ nợ" ở Máy chạy; bản tóm tắt cho quản lý job (Hermes) chỉ còn tình trạng job. Lệch so với bảng D:
+  - `/api/v7/sheet/batch/undo` **giữ**: Việc cần làm còn dùng để hoàn tác lần máy ghi giá (`inbox.undo`), không riêng đối chiếu.
+  - Khóa Anthropic (A10) **giữ**: trang Nhật ký và Theo dõi việc dùng; hàm đọc khóa chuyển sang `web/v7_nhat_ky.py`.
+  - `SQL["create_book_from_sheet"]` bỏ khỏi bảng lệnh API (không route nào gọi); hàm SQL giữ.
+  Lên `hao` bằng `Deploy hao`, không đổi unit (mục "Gỡ đối soát theo Sheet sổ nợ (đợt 2…)" của runbook).
 
 **Đợt 3 — gỡ đường giá, phiếu, phụ phí theo tên cột, bảng chi tiết.**
 
@@ -364,6 +373,6 @@ Giai đoạn 1, ngày 28/11/2026, chỉ đọc:
 2. Bảng chi tiết (SO-CHI-TIET-01, R3): ĐỀ XUẤT gỡ hẳn (số không vào sổ, web đã có debit note). Cách khác: giữ như bảng kê đóng băng tới 30/11, bỏ cảnh báo lệch.
 3. `prices.json` (phụ thuộc 3): ĐỀ XUẤT gỡ ở đợt 4 khi có nút chọn sổ cho `NO_TAB` và đo lại đủ. Cách khác: giữ đóng băng lâu dài.
 4. Ba hàm SQL chỉ phục vụ Sheet (bảng F): ĐỀ XUẤT giữ, không thu quyền.
-5. Khóa Anthropic (A10): nút giải thích là chỗ duy nhất dùng khóa. Gỡ khóa khỏi `hao` hay giữ cho việc khác?
+5. ~~Khóa Anthropic (A10)~~: không còn là câu hỏi; từ khi có trang Nhật ký và Theo dõi việc, khóa có việc khác, giữ (10/12/2026).
 6. Trigger Apps Script ghi vết và chia sẻ Sheet sổ nợ cho tài khoản dịch vụ: người dùng làm trên Google; Claude không có quyền. Ngày khóa Sheet chỉ xem vẫn CÒN MỞ ở `WEB-CHINH-01`, ngoài spec này.
 7. Chữ "Sheet" chỉ nguồn booking CHAU_HAO (E12, ví dụ "Lấy Sheet / Giữ web" ở chi tiết chuyến): `WEB-CHINH-01` nói đổi chữ theo nguyên tắc 3. Đổi thành gì ("booking", "file nguồn", "CONT_NGUON")? Chức năng giữ.

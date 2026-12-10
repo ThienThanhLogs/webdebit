@@ -54,7 +54,6 @@ module.exports = [
         ThuChiModel: "readonly",
         BaoCaoThangModel: "readonly",
         MayChayModel: "readonly",
-        MayChayOffice: "readonly",
         TinhHinhModel: "readonly",
         SoKhachV7ChiaCot: "readonly",
         CongNoFormat: "readonly",

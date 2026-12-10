@@ -1,5 +1,7 @@
 # Sheet capture-only
 
+**Đã gỡ từ 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): `scripts/sheet-capture/`. Spec giữ làm lịch sử.
+
 Người dùng chốt build ngày 21/10/2026. Chỉ ghi nhận nguồn để đối chiếu sau,
 không tự ghi sổ, không replay giao dịch vào opening/Webdebit.
 

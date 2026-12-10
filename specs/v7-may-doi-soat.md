@@ -1,5 +1,7 @@
 # Máy tự đối soát Sheet–web và tự sửa khi khớp
 
+**Đã gỡ từ 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): `tools/v7_reconcile_auto.py`, `web/v7_sheet_fix.py` và phần đối soát ở Việc cần làm, Máy chạy. Spec giữ làm lịch sử.
+
 Trạng thái: ĐÃ CHỐT (người dùng, 4/11/2026, [`MAY-DOI-SOAT-01`](../docs/decisions/may-doi-soat-01.md))
 
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)

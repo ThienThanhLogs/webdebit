@@ -23,22 +23,16 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
-PROMPT = ("Đọc bản tóm tắt rồi cập nhật thẻ việc cho chủ sổ. Mỗi khách trong open là một thẻ, key dạng kh-<số>-lech, nhắc số lượt liền. "
-          "Khách không còn trong open thì đóng thẻ của khách đó. Job có tình trạng failed, late, off thì một thẻ riêng, key job-<tên>. "
-          "too_many_different hoặc last_run_failed là true thì một thẻ level urgent. Chỉ dùng số có trong bản tóm tắt. Kết thúc bằng một câu ngắn.")
+PROMPT = ("Đọc bản tóm tắt rồi cập nhật thẻ việc cho chủ sổ. Job có tình trạng failed, late, off thì một thẻ, key job-<tên>. "
+          "Job không còn ở các tình trạng đó thì đóng thẻ của job đó. Chỉ dùng số có trong bản tóm tắt. Kết thúc bằng một câu ngắn.")
 BAD_JOB_STATES = ("failed", "late", "off")
 CHAT_TIMEOUT = 300
 
 
 def what_matters(summary: dict[str, Any]) -> dict[str, Any]:
-    """Phần đổi thì mới cần quản lý xem. Số lượt và số lượt liền tăng mỗi giờ nên không tính, nếu không lượt nào cũng gọi model."""
-    return {
-        "open": sorted((row["customer"], row["reason"]) for row in summary.get("open") or []),
-        "unlinked": summary.get("unlinked") or {},
-        "too_many": bool(summary.get("too_many_different")),
-        "failed": bool(summary.get("last_run_failed")),
-        "jobs": sorted(key for key, state in (summary.get("jobs") or {}).items() if state in BAD_JOB_STATES),
-    }
+    """Phần đổi thì mới cần quản lý xem: job nào đang hỏng. Ngày hay số đếm đổi mỗi lượt nên không tính, nếu không lượt nào cũng gọi
+    model. Khách lệch của lượt đối soát với Sheet sổ nợ gỡ 10/12/2026 cùng máy đối soát."""
+    return {"jobs": sorted(key for key, state in (summary.get("jobs") or {}).items() if state in BAD_JOB_STATES)}
 
 
 def fingerprint(summary: dict[str, Any]) -> str:

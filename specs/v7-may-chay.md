@@ -48,7 +48,7 @@ Bẫy khi đọc dữ liệu:
 ## Giao tiếp frontend–backend (bước 5, khi có)
 
 - Job (`tools/v7_run_trace.py`) ghi `reconcile-run.json` và `reconcile-run-history.jsonl`, mode 600: trạm, số đã qua, khách theo `customer_id`, lý do, tiền `_vnd` dạng chuỗi. Không có tên khách.
-- `GET /api/v7/machine` (lượt đang chạy, các lượt, job, bảng việc), `GET /api/v7/machine/now` (phần đổi nhanh), `GET /api/v7/machine/summary` (bản cho Hermes), cùng đăng nhập với các API đọc khác, không qua DB. Trang tự đổi `customer_id` thành tên qua `/api/v7/customers`.
+- `GET /api/v7/machine` (lượt đang chạy, các lượt, job, bảng việc; từ 10/12/2026 lượt đối soát gỡ, route trả như `/now`), `GET /api/v7/machine/now` (phần đổi nhanh), `GET /api/v7/machine/summary` (bản cho Hermes), cùng đăng nhập với các API đọc khác, không qua DB. Trang tự đổi `customer_id` thành tên qua `/api/v7/customers`.
 - `POST /api/v7/machine/office` nhận tình trạng và thẻ của quản lý, ghi `office/state.json`. Kiểm khóa thẻ, độ dài, từ chối chữ trông như số tiền; lỗi ghi trả 503.
 - Trình duyệt hỏi lại mỗi 2 giây lúc tab đang hiện; tab ẩn thì không hỏi, hiện lại là đọc ngay (mục Trực tiếp).
 

@@ -18,7 +18,7 @@ Từ 4/11/2026 web chạy theo Sheet ([`MAY-DOI-SOAT-01`](decisions/may-doi-soat
 
 ## Danh mục
 
-Cột "Máy" ghi mục nào `v7_cutover_audit.py` đo được ([spec](../specs/v7-cutover-audit.md)).
+Cột "Máy" ghi mục nào `v7_cutover_audit.py` đo được ([spec](../specs/v7-cutover-audit.md)). Lượt cuối chạy 10/12/2026 ([nhật ký](deploys/2026-12-10-audit-chuyen-han-thang-11.md)); công cụ gỡ cùng ngày (đợt 2 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)).
 
 ### A. Số có đúng không
 
@@ -103,6 +103,8 @@ Cột "Máy" ghi mục nào `v7_cutover_audit.py` đo được ([spec](../specs/
 6. Một lần Sheet giảm giá lớn mà máy đã theo: xác nhận là đúng ý.
 
 ## Cách chạy lại
+
+Lịch sử: công cụ đã gỡ 10/12/2026, lệnh dưới chỉ chạy được ở commit trước đợt 2.
 
 Sau [đối soát cuối tháng](v7-deploy-runbook.md#đối-soát-cuối-tháng--mốc-xét-chuyển-hẳn-song-song-01) (bước 1 tải xlsx, cùng một bản tải). Chép thêm `reconcile.json` của lượt đối soát gần nhất từ `hao`. Thư mục `--out` phải mới và nằm ngoài mọi Git.
 

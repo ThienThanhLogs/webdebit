@@ -1,13 +1,10 @@
-// Dữ liệu giả cho bản bấm thử tab Máy chạy (MAY-CHAY-01, khối Mọi job của JOB-01 phần 2). Nạp sau ban-thu-shim.js, trước script
-// của trang. Lượt đối soát, job, máy đều bịa; không tên khách, không số tiền, không số container.
+// Dữ liệu giả cho bản bấm thử tab Máy chạy (MAY-CHAY-01, khối Mọi job của JOB-01 phần 2, Kiểm booking của DU-CHUYEN-01). Nạp sau
+// ban-thu-shim.js, trước script của trang. Job, máy, sổ đều bịa; không tên khách, không số tiền thật, không số container thật.
 (() => {
 'use strict';
 const pad = n => String(n).padStart(2, '0');
 const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());   // hôm nay theo giờ VN (DATE-01)
 const at = (h, m) => `${DAY}T${pad(h)}:${pad(m)}:00+07:00`;
-const run = { state: 'done', mode: 'fix', started_at: at(9, 5), finished_at: at(9, 10), books: 12, counts: { KHOP: 12 }, fixed: 0, created: 0,
-  unlinked: {}, customers: {}, too_many: false,
-  segments: [['tai', 9, 5], ['sach', 9, 5], ['doc', 9, 7], ['so', 9, 9], ['luu', 9, 9]].map(([stage, h, m]) => ({ stage, at: at(h, m) })) };
 const jobs = [
   { id: 'reconcile', name: 'So sổ với booking', does: 'So chuyến booking với sổ web, không ghi', every: 'Mỗi giờ, 7–22 giờ', last: at(9, 5), next: at(10, 5), state: 'ok' },
   { id: 'sheet', name: 'Bản chụp Sheet', does: 'Đọc nguồn chuyến', every: '15 phút một lần', last: at(9, 30), next: at(9, 45), state: 'ok' },
@@ -30,9 +27,17 @@ const allJobs = [
   { machine: 'github', name: 'GitHub', head: '', head_tone: 'ok', tone: 'off', jobs: [
     row('workflows', 'Tests, Deploy hao', 'theo PR', 'elsewhere', 'off', 'Canh nơi khác: email GitHub') ] },
 ];
-const body = () => ({ now: at(9, 40), run, jobs, office: { state: 'off', tasks: {}, updated_at: null }, zalo: { state: 'missing' },
-  zalo_bot: { state: 'missing' }, debt_sheet_off: null, all_jobs: allJobs });
-BanThu.on('GET', '/api/v7/machine', () => ({ ...body(), runs: [] }));
+const auto = [{ at: at(8, 12), kind: 'trip', customer_id: 1, container: 'MAUU0000001', pending: true },
+  { at: at(9, 2), kind: 'price', customer_id: 2, container: 'MAUU0000002', before_unit_price_vnd: null, unit_price_vnd: '9200000' }];
+const body = () => ({ now: at(9, 40), jobs, office: { state: 'off', tasks: {}, updated_at: null }, zalo: { state: 'missing' },
+  zalo_bot: { state: 'missing' }, debt_sheet_off: '2026-12-01', all_jobs: allJobs, auto });
+BanThu.on('GET', '/api/v7/machine', () => ({ ...body(), run: null, runs: [] }));   // trang trước 10/12/2026 đọc thêm route này (ảnh Trước)
 BanThu.on('GET', '/api/v7/machine/now', () => body());
-BanThu.on('GET', '/api/v7/customers', () => ({ customers: [] }));
+const missing = (container, day) => ({ group: 'missing', code: 'CHUA_TINH', tab: null, row: null, month: day.slice(0, 7), date: null, container, amount_vnd: null,
+  source: { kind: 'BIEN', date: day, owner: 'CHU HANG MAU', ref: 'BK1' }, suggest: { tab: 'Mẫu An Phát', from: '2025-12' }, near: { booking: 1, sheet: 0 } });
+const webCheck = { version: 1, state: 'ok', now: at(9, 40), compare: 'web', checked_at: at(9, 5), window: { BIEN: '2025-12', BO: '2025-08', end: DAY.slice(0, 7) },
+  booking: { trips: 240, on_web: 238 }, counts: { dup: 0, missing: 2, other: 0, nosource: 0, date: 0, nodate: 0, recent: 0 },
+  rows: [missing('MAUU0000003', `${DAY.slice(0, 7)}-02`), missing('MAUU0000004', `${DAY.slice(0, 7)}-03`)], booking_fix: [] };
+BanThu.on('GET', '/api/v7/machine/booking', () => ({ web_check: webCheck }));
+BanThu.on('GET', '/api/v7/customers', () => ({ customers: [{ id: 1, name: 'Mẫu An Phát' }, { id: 2, name: 'Mẫu Đông Á' }] }));
 })();

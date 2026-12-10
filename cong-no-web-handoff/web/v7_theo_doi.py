@@ -24,7 +24,6 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
-import v7_ai_explain
 import v7_nhat_ky as nk
 from v7_api_validate import ApiError, bad
 from v7_khu_viec import LEGACY, lane_id
@@ -123,7 +122,7 @@ class Board(AutoCards, PrText, CardFiles):
     max_title = MAX_TITLE
 
     def __init__(self, directory: str | None = None, *, opener=urlopen, clock=time.time, merged=_journal_merged, done=_journal_done,
-                 key=v7_ai_explain._key, lanes=_journal_lanes):
+                 key=nk.anthropic_key, lanes=_journal_lanes):
         self.path = Path(directory or os.getenv("WEBDEBIT_NHAT_KY_DIR", nk.DEFAULT_DIR)) / FILE
         self.opener, self.clock, self.merged, self.done, self.key, self.lanes = opener, clock, merged, done, key, lanes
         self.lock = threading.Lock()

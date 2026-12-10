@@ -1,5 +1,7 @@
 # AI giải thích một ngoại lệ đối soát
 
+**Đã gỡ từ 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): `web/v7_ai_explain.py` và nút giải thích; hàm gọi model dùng chung chuyển sang `web/v7_nhat_ky.py`. Spec giữ làm lịch sử.
+
 Trạng thái: ĐỀ XUẤT / đã làm trên nhánh `codex/ai-exception-explain`; chưa triển khai `hao`.
 
 ## Kết quả cần thấy

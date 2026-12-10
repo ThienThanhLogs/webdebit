@@ -18,9 +18,13 @@ sys.path.insert(0, str(ROOT / "web"))
 sys.path.insert(0, str(ROOT / "tools"))
 import v7_api_sheet  # noqa: E402
 import v7_inbox  # noqa: E402
-import v7_sheet_fix  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
-from v7_price_queue import SNAPSHOT_MAX_AGE_SECONDS, project_prices, snapshot_stale  # noqa: E402
+from v7_price_queue import (  # noqa: E402
+    SNAPSHOT_MAX_AGE_SECONDS,
+    customer_health,
+    project_prices,
+    snapshot_stale,
+)
 from v7_receipt_queue import project_receipts  # noqa: E402
 
 TAB = "KHACH MAU"
@@ -158,9 +162,8 @@ class BrokenTab(Files):
 
     status = "broken"
 
-    def test_health_is_broken_and_reconcile_plan_is_empty(self):
-        self.assertEqual(v7_sheet_fix.customer_health(self.prices, ledger(), CUSTOMERS)["status"], "broken")
-        self.assertEqual(v7_sheet_fix.plan(self.prices, self.receipts, ledger(), CUSTOMERS, dt.date(2026, 11, 23))[0], [])
+    def test_health_is_broken(self):
+        self.assertEqual(customer_health(self.prices, ledger(), CUSTOMERS)["status"], "broken")
 
     def test_price_projection_has_no_ready_and_nothing_batchable(self):
         projected = project_prices(self.prices, ledger(), CUSTOMERS)
@@ -225,22 +228,6 @@ class StaleRuleTest(unittest.TestCase):
         self.assertTrue(snapshot_stale("không phải giờ", now))
         self.assertTrue(snapshot_stale("2026-11-23T07:30:00", now))   # không múi giờ: không biết tuổi, coi như cũ
         self.assertFalse(snapshot_stale(None, now))   # bản chụp không có `runner` (bản dựng trong test): không xét
-
-
-class ApplyFixUndoKeys(unittest.TestCase):
-    """O3: lệnh giá thứ hai lỗi sau khi lệnh đầu đã lưu: khóa hoàn tác của lệnh đầu vẫn về tay nơi gọi."""
-
-    def test_keys_of_saved_commands_survive_the_stop(self):
-        healthy = snapshot(PRICE_ROWS[:2])
-        groups = v7_sheet_fix.price_groups(project_prices(healthy, ledger(), CUSTOMERS), [])
-        runner, keys, written = Runner(fail_on=2), [], {}
-        with self.assertRaises(ApiError) as caught:
-            v7_sheet_fix.apply_fix(runner, 1, ledger(), groups, healthy["sha256"], dt.date(2026, 11, 23), actor=ACTOR,
-                                   undo_keys=keys, health={"status": "ok", "findings": []}, written=written)
-        self.assertEqual(caught.exception.code, "STALE_LEDGER")
-        self.assertEqual(runner.writes(), ["edit_trip_price"])
-        self.assertEqual(len(keys), 1)
-        self.assertEqual(written["prices"], 1)
 
 
 if __name__ == "__main__":

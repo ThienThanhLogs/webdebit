@@ -1,5 +1,7 @@
 # Máy tự tạo sổ cho khách mới
 
+**Đã gỡ từ 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): đường máy đối soát gọi `create_book_from_sheet`; hàm SQL giữ (không đổi SQL), không còn đường gọi. Spec giữ làm lịch sử.
+
 Trạng thái: ĐÃ CHỐT (người dùng, 4/11/2026, [`MAY-TAO-SO-01`](../docs/decisions/may-tao-so-01.md))
 
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)

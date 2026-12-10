@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực một phần 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): phía Sheet sổ nợ với booking (`booking-check.json`, nút "Sheet sổ nợ" ở Máy chạy) đã gỡ; phía sổ web với booking ([`DU-CHUYEN-01`](du-chuyen-01.md)) giữ. Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Người dùng chốt ba điểm cho phép kiểm "Sheet sổ nợ so với booking", lưới an toàn thay "khớp Sheet" khi chuyển hẳn (mục A6, F5 của [checklist chuyển hẳn](../chuyen-han-checklist.md)):

@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): Apps Script ghi vết sửa Sheet (`scripts/sheet-capture/`) và `v7_sheet_log.py` đã gỡ. Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Log sửa Sheet do Apps Script ghi ([`sheet-capture`](../../specs/sheet-capture.md)) **chỉ dùng để giải thích, không dùng để ghi tiền.** Hai việc:

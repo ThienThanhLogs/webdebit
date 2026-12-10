@@ -404,7 +404,7 @@ class HeartbeatReaderTests(unittest.TestCase):
                          ["Bot Zalo: đã hết hạn mức chi phí hôm nay (1 câu bị từ chối vì hạn mức)."])
 
     def test_a_broken_bot_check_does_not_hide_other_checks(self):
-        for name in ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks"):
+        for name in ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks"):
             item = patch.object(dog, name, return_value=[])
             item.start()
             self.addCleanup(item.stop)

@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): mã máy đối soát (`v7_reconcile_auto.py`) đã gỡ; timer `v7-reconcile-auto` chỉ còn so sổ web với booking ([`DU-CHUYEN-01`](du-chuyen-01.md)). Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Người dùng chốt hướng: **web tự chạy theo Sheet, không cần người nhập thao tác trên web**, trong thời gian Sheet còn là sổ chính thức ([`SONG-SONG-01`](song-song-01.md)). Người nhập vẫn ghi trên Sheet. Chủ sổ chỉ xem một danh sách ngắn những gì máy không tự khớp được.

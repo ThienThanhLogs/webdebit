@@ -98,7 +98,6 @@ async function withPage(opts, fn) {
     const page = await browser.newPage({ viewport: { width: 1265, height: 560 } });   // 1280 trừ thanh cuộn dọc của Chrome trên Windows
     await page.goto(`http://127.0.0.1:${server.address().port}/viec-can-lam.html`);
     await page.locator('.viec-status').waitFor();
-    await page.locator('[data-tab="don"]').click();
     await page.locator('[data-book="2"] .book-name').click();
     await page.locator('[data-group-price]').first().waitFor();
     await fn(page, world);
@@ -285,7 +284,7 @@ if (process.argv.includes('--preview')) {
       assert.equal(await page.locator('[data-manual-price="3"]').getAttribute('aria-invalid'), null);
       await groupInput(page, keyB).fill('');
       assert.deepEqual([await page.locator('[data-manual-price="5"]').inputValue(), await page.locator('[data-manual-price="6"]').inputValue()], ['', '']);
-      await page.locator('[data-tab="lech"]').click(); await page.locator('[data-tab="don"]').click();
+      await page.locator('[data-book="2"] .book-name').click(); await page.locator('[data-book="2"] .book-name').click();   // vẽ lại cả bảng
       await page.locator('[data-manual-price="5"]').waitFor();
       assert.deepEqual([await page.locator('[data-manual-price="5"]').inputValue(), await page.locator('[data-manual-price="6"]').inputValue()], ['', '']);
       assert.equal(await groupButton(page, keyB).isDisabled(), true);

@@ -86,7 +86,7 @@ Theo mục "Lùi lại" của [file cho ngày 1/12](../tat-may-theo-sheet-ngay-1
 ## CÒN MỞ
 
 - Người dùng tự xem trên web (mục cuối bước 6): Việc cần làm, Máy chạy, nút Làm mới, Sổ khách, Báo cáo tháng.
-- Rà các sổ và tab ở bảng trên.
+- Rà các sổ và tab ở bảng trên: XONG 10/12/2026, giữ số web ([kết luận](2026-12-10-audit-chuyen-han-thang-11.md)).
 - Khóa Sheet sổ nợ thành chỉ xem; quy trình ghi tạm khi `hao` sập ([PLAN](../../PLAN.md) P5, P6).
 - Tắt trigger Apps Script ghi log sửa Sheet khi đã khóa Sheet.
 - Đợt gỡ unit ở [spec](../../specs/go-ma-theo-sheet-so-no.md): file unit giá nay là liên kết `mask`, bản thật nằm trong thư
