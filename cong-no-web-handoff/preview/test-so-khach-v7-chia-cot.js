@@ -53,3 +53,9 @@ test('ngoài trình duyệt, bề ngang tên cột phí ước theo số ký t�
   assert.equal(C.feeHeadWidth('Lưu bãi'), 7 * 8 + 40);
   assert.equal(C.feeHeadWidth(null), 40);
 });
+
+test('Đơn giá sổ có bảng giá: không đo được chữ (ngoài trình duyệt) thì dùng mức tối thiểu 136 (SO-GON-08 gói 8)', () => {
+  assert.equal(C.PRICE_TABLE_MIN, 136);
+  assert.equal(C.priceTableWidth(''), C.PRICE_TABLE_MIN);
+  assert.equal(C.priceTableWidth('Segoe UI'), C.PRICE_TABLE_MIN);
+});

@@ -65,10 +65,10 @@
     // tên loại (xuống hai dòng) và dấu "–" (COT-PHU-PHI-01). Thiếu chỗ thì Tuyến và Shipper nhường, hai cột đó có "…".
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     // NUT-XOA-DONG-02: cột STT có ô tích trước số thứ tự; cột Thành tiền chừa lề phải cho nút ⋯ cuối dòng (36px + đệm).
-    wide = [60, 116, 88, ...(shipper ? [90] : []), ...(consignee ? [90] : []), 92, 150, priceTable ? 136 : 116,
+    const family = globalThis.getComputedStyle?.(root)?.fontFamily;
+    wide = [60, 116, 88, ...(shipper ? [90] : []), ...(consignee ? [90] : []), 92, 150, priceTable ? SoKhachV7ChiaCot.priceTableWidth(family) : 116,
       ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 160];
     // SO-GON-08 gói 3: chỗ dư cho tên cột phí một dòng trước, Tuyến và Shipper có trần (so-khach-v7-chia-cot.js).
-    const family = globalThis.getComputedStyle?.(root)?.fontFamily;
     const font = family ? `600 14px ${family}` : '';
     const fees = ownNames.map((name, index) => ({ index: labels.indexOf('Đơn giá') + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
     // Chỗ cho cột = vùng sổ trừ lề bảng 14px và viền thẻ 1px mỗi bên; Đơn giá 116px, sổ có bảng giá 136px (SO-GON-08 gói 8).

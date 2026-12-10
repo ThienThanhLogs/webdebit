@@ -14193,17 +14193,34 @@ const SoKhachV7ChiaCot = (() => {
   const FEE_HEAD_PAD = 40;
   /** @type {CanvasRenderingContext2D | null | undefined} */
   let pen;
-  /** Bề ngang cần để tên cột phí nằm một dòng; không đo được chữ (chạy ngoài trình duyệt) thì ước theo số ký tự. */
+  /** Bề ngang chữ theo phông; null khi không đo được (chạy ngoài trình duyệt). */
+  function measure(text, font) {
+    if (!font) return null;
+    if (pen === undefined) pen = globalThis.document?.createElement('canvas')?.getContext?.('2d') ?? null;
+    if (!pen) return null;
+    pen.font = font;
+    return pen.measureText(text).width;
+  }
+  /** Bề ngang cần để tên cột phí nằm một dòng; không đo được chữ thì ước theo số ký tự. */
   function feeHeadWidth(name, font = '') {
     const text = String(name ?? '');
-    if (!font) return text.length * 8 + FEE_HEAD_PAD;
-    if (pen === undefined) pen = globalThis.document?.createElement('canvas')?.getContext?.('2d') ?? null;
-    if (!pen) return text.length * 8 + FEE_HEAD_PAD;
-    pen.font = font;
-    return Math.ceil(pen.measureText(text).width) + FEE_HEAD_PAD;
+    const width = measure(text, font);
+    return width === null ? text.length * 8 + FEE_HEAD_PAD : Math.ceil(width) + FEE_HEAD_PAD;
   }
 
-  return { spread, feeHeadWidth, ROUTE_MAX, SHIPPER_MAX, SHIPPER_MIN, REF_FIT };
+  // Sổ có bảng giá: ô Đơn giá in số hàng trăm triệu và nhãn "≠ bảng" (13px đậm, cách số 6px) cùng dòng, hoặc lý do thiếu giá
+  // thay số; đệm ô 10px mỗi bên. Segoe UI vừa PRICE_TABLE_MIN; phông rộng hơn (DejaVu trên Linux) thì cột rộng theo chữ đo được.
+  const PRICE_TABLE_MIN = 136;
+  /** @param {string} family phông của sổ (rỗng: không đo, dùng mức tối thiểu) */
+  function priceTableWidth(family = '') {
+    const number = measure('500.000.000', family && `400 14px ${family}`);
+    const tag = measure('≠ bảng', family && `600 13px ${family}`);
+    const reason = measure('ngoài ngày có giá', family && `600 14px ${family}`);
+    if (number === null || tag === null || reason === null) return PRICE_TABLE_MIN;
+    return Math.max(PRICE_TABLE_MIN, Math.ceil(Math.max(number + 6 + tag, reason)) + 22);
+  }
+
+  return { spread, feeHeadWidth, priceTableWidth, ROUTE_MAX, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN, REF_FIT };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
 ;
@@ -14274,10 +14291,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
     // tên loại (xuống hai dòng) và dấu "–" (COT-PHU-PHI-01). Thiếu chỗ thì Tuyến và Shipper nhường, hai cột đó có "…".
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     // NUT-XOA-DONG-02: cột STT có ô tích trước số thứ tự; cột Thành tiền chừa lề phải cho nút ⋯ cuối dòng (36px + đệm).
-    wide = [60, 116, 88, ...(shipper ? [90] : []), ...(consignee ? [90] : []), 92, 150, priceTable ? 136 : 116,
+    const family = globalThis.getComputedStyle?.(root)?.fontFamily;
+    wide = [60, 116, 88, ...(shipper ? [90] : []), ...(consignee ? [90] : []), 92, 150, priceTable ? SoKhachV7ChiaCot.priceTableWidth(family) : 116,
       ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 160];
     // SO-GON-08 gói 3: chỗ dư cho tên cột phí một dòng trước, Tuyến và Shipper có trần (so-khach-v7-chia-cot.js).
-    const family = globalThis.getComputedStyle?.(root)?.fontFamily;
     const font = family ? `600 14px ${family}` : '';
     const fees = ownNames.map((name, index) => ({ index: labels.indexOf('Đơn giá') + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
     // Chỗ cho cột = vùng sổ trừ lề bảng 14px và viền thẻ 1px mỗi bên; Đơn giá 116px, sổ có bảng giá 136px (SO-GON-08 gói 8).

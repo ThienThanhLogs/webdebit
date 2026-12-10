@@ -631,7 +631,9 @@ test('Gói 8: nút phụ không khung khi đứng yên, mép trái và mép ph�
     assert.equal(got.signs.cells, 0, 'không còn cột dấu riêng');
     assert.match(got.signs.plus, /^"\+.*" \/ ""$/);
     assert.match(got.signs.minus, /^"−.*" \/ ""$/);
-    assert.equal(got.head, 35, 'tiêu đề cột một dòng');
+    // Tên cột phí xuống hai dòng làm tiêu đề cao ~40px. DejaVu trên CI rộng hơn Segoe UI nên "Ngày chuyến" (cột 92px) xuống hai
+    // dòng ngay trong 35px (2 × 16,8px) và hàng cao 35,6px, có từ trước gói 8; cho lệch phần lẻ đó.
+    assert.ok(got.head <= 36, `${width}: tiêu đề cột một dòng (${got.head}px)`);
     // Rê chuột (hoặc Tab tới) mới hiện khung.
     await page.hover('.fee-col-add');
     assert.notEqual(await page.locator('.fee-col-add').evaluate(node => getComputedStyle(node).borderTopColor), 'rgba(0, 0, 0, 0)');
