@@ -54,6 +54,6 @@ tổng ở lượt 22:05 (9) cao hơn lượt 11/11 (0 lệch chưa giải thíc
 
 ## Còn mở
 
-- Chủ sổ rà từng mục trên bằng `bao-cao.txt` trên `hao` ([PLAN](../../PLAN.md) P2). Máy không còn so Sheet; sau đợt 2 mã đối soát và
-  lệnh audit không còn trong `main` (còn trong lịch sử Git).
+- Chủ sổ rà từng mục trên bằng `bao-cao.txt` trên `hao` ([PLAN](../../PLAN.md) P2). Máy không còn so Sheet. Đợt 2 (gỡ mã đối soát
+  và lệnh audit) chờ chủ sổ rà xong P2 mới merge (người dùng chốt 10/12/2026).
 - Sổ 82: đối chiếu VAT tới đồng vẫn chưa làm.

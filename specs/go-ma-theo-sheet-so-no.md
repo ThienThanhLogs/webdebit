@@ -229,8 +229,9 @@ Mỗi đợt một nhánh, một PR. Test của phần bị gỡ xóa cùng mã;
 - Gỡ D5–D8, D10 (phần đối soát), D11 (phía Sheet), D18 (route đối chiếu, vùng ô, giải thích, `batch/undo`), D20, D21, phần đối soát của D9 và A9.
 - Gỡ E5, E7 (phần đối soát, nút "Sheet sổ nợ"), `scripts/sheet-capture/` (MAP.md cùng PR).
 - Không đổi SQL.
-- Điều kiện riêng: lượt audit chuyển hẳn cuối tháng 11 đã chạy và có nhật ký.
-- Làm 10/12/2026, sau lượt audit cùng ngày ([nhật ký](../docs/deploys/2026-12-10-audit-chuyen-han-thang-11.md)). Xóa C7–C12 và phía
+- Điều kiện riêng: lượt audit chuyển hẳn cuối tháng 11 đã chạy và có nhật ký. Đã chạy 10/12/2026 ([nhật ký](../docs/deploys/2026-12-10-audit-chuyen-han-thang-11.md)).
+- Chờ chủ sổ rà đối soát tháng 11 ([PLAN](../PLAN.md) P2) rồi mới merge đợt 2 (người dùng chốt 10/12/2026, chat: "Chờ rà P2").
+- Mã làm 10/12/2026 (PR để nháp tới khi rà xong P2). Xóa C7–C12 và phía
   Sheet của C13, C14; ở web xóa `v7_sheet_fix`, `v7_api_doi_chieu`, `v7_sheet_region`, `v7_ai_explain`, phần đối soát của `v7_inbox`,
   `v7_machine`, `v7_booking_view`, máy canh; ở trang xóa tab Số nợ lệch, bảng đối chiếu, khối Sheet cần sửa, phần lượt đối soát và nút
   "Sheet sổ nợ" ở Máy chạy; bản tóm tắt cho quản lý job (Hermes) chỉ còn tình trạng job. Lệch so với bảng D:
