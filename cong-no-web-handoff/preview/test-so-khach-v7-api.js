@@ -258,7 +258,7 @@ test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền, gh
   assert.match(block('2026-10'), /class="pay-head">Khách trả trong tháng <span class="pay-count">· 2 phiếu/);
   assert.match(block('2026-10'), /<tr class="subtotal">.*?<td class="num amount-total">30<\/td><\/tr>/s);
   assert.doesNotMatch(block('2026-10'), /subtotal-pay|pay-side|pay-stick/);
-  assert.match(block('2026-10'), /<em class="month-stats"[^>]*><span class="month-prior">Nợ đầu tháng <b>120<\/b><\/span><i aria-hidden="true">\+<\/i><span class="month-charges">Phát sinh <b>30<\/b><\/span><i aria-hidden="true">−<\/i><span class="month-received">Khách trả <b>100<\/b><\/span><i aria-hidden="true">=<\/i><span class="month-end">Còn nợ cuối tháng <b>50 đ<\/b><\/span><\/em>/);
+  assert.match(block('2026-10'), /<em class="month-stats"[^>]*><span class="month-prior">Nợ đầu tháng <b>120<\/b><\/span><span class="month-charges">Phát sinh <b>30<\/b><\/span><span class="month-received">Khách trả <b>100<\/b><\/span><span class="month-end">Còn nợ cuối tháng <b>50 đ<\/b><\/span><\/em>/);
   assert.doesNotMatch(block('2026-10'), /month-toggle|Xem chi tiết|Thu gọn/);
 });
 
@@ -703,7 +703,7 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   const february = carried.innerHTML.match(/<section id="thang-2026-02">.*?<\/section>/s)[0];
   assert.doesNotMatch(february, /Cộng tháng|Nợ tháng này còn lại|<tr>\s*<td class=""><\/td>/);
   // Sổ không dòng nào có shipper: không có cột Shipper (audit UX 31/10/2026), nhãn Tổng tháng trải 7 cột chuyến trước cột phụ phí.
-  assert.match(february, /<tr class="subtotal"><td colspan="5"><button class="add-month-adjustment"[^>]*>[^<]*<\/button><\/td><td class="num unit-total"[^>]*>–<\/td><td class="num fee">[^<]*<\/td><td class="num amount-total">307<\/td><\/tr>/);
+  assert.match(february, /<tr class="subtotal"><td colspan="5"><button class="add-month-adjustment"[^>]*>[^<]*<\/button><span class="subtotal-label">Cộng<\/span><\/td><td class="num unit-total"[^>]*>–<\/td><td class="num fee">[^<]*<\/td><td class="num amount-total">307<\/td><\/tr>/);
   const october = carriedOct.innerHTML.match(/<section id="thang-2026-10">.*?<\/section>/s)[0];
   assert.doesNotMatch(october, /Nợ tháng này còn lại/);
   assert.match(october, /<tr class="subtotal">.*?<td class="num amount-total">700<\/td><\/tr>/s);

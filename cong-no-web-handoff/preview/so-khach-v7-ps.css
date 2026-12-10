@@ -1,5 +1,5 @@
 /* Tách phụ phí theo bảng PS (so-khach-v7-ps-ui.js). Khung và dải dùng chung kiểu .price-panel / .price-strip. */
-.ps-approve{min-height:40px;padding:0 14px;border:1px solid #1e4e8c;border-radius:4px;background:#1e4e8c;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.ps-approve{min-height:40px;padding:0 14px;border:1px solid #1e4e8c;border-radius:var(--radius-control);background:#1e4e8c;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .ps-approve:focus-visible{outline:3px solid #145fa9;outline-offset:2px}
 .ps-sep{color:#9eb4ca}
 .ps-unavailable{color:#72410a}
@@ -38,7 +38,7 @@
 .ps-q{font-weight:700}
 .ps-group{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;color:#3e5871}.ps-group input{width:18px;height:18px}
 .ps-pop-actions{display:flex;flex-wrap:wrap;gap:10px}
-.ps-pop-actions button{flex:1 1 150px;min-height:44px;padding:0 12px;border:1px solid #1e4e8c;border-radius:4px;background:#fff;color:#1e4e8c;font:inherit;font-weight:700;cursor:pointer}
+.ps-pop-actions button{flex:1 1 150px;min-height:44px;padding:0 12px;border:1px solid #1e4e8c;border-radius:var(--radius-control);background:#fff;color:#1e4e8c;font:inherit;font-weight:700;cursor:pointer}
 .ps-pop-actions button.primary{background:#1e4e8c;color:#fff}
 .ps-pop-actions button:disabled{opacity:.6;cursor:default}
 .ps-pop button:focus-visible{outline:3px solid #145fa9;outline-offset:2px}

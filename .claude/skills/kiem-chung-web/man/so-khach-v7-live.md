@@ -6,8 +6,10 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 
 - Chọn khách: ô tìm theo tên khách, mặt hàng hoặc số cont; nút đổi khách trên tiêu đề.
 - Bốn thẻ trang: Tình hình, Sổ, Trao đổi, Hồ sơ.
-- Dải tháng theo năm; mỗi tháng một ô, ô đang xem tô đậm.
+- Dải tháng theo năm; tháng đang xem là thẻ trắng nối với khối bên dưới, tháng khác chỉ là chữ (rê chuột hiện thẻ), tháng không dữ liệu là chữ mờ.
 - Bảng chuyến của tháng: sửa tại ô số cont, hãng tàu, ngày chuyến, nơi đi, nơi đến, đơn giá; ô phụ phí mở chi tiết từng khoản; nút việc với từng chuyến; ô chọn nhiều chuyến.
+- Cột Consignee (CONSIGNEE-01) chỉ ở sổ có mã trong `CONSIGNEE_BOOKS` (`web/v7_consignee.py`): ngay sau Shipper, chỉ xem, chữ lấy từ cột CONSIGNEE của file booking cho chuyến web ghép chắc; sổ gốc và dòng Sheet để trống. Debit note v4 của sổ đó cũng có cột này. Test trình duyệt: `test-so-khach-v7-consignee-browser.js`.
+- Dòng cộng cuối bảng chuyến: nút "+ Điều chỉnh cả tháng" bên trái (tháng khóa thì tắt, rê chuột thấy lý do), chữ "Cộng" sát tổng từng cột tiền (điện thoại: "Cộng tháng, bằng Phát sinh", không có nút). Tháng một chuyến vẫn có dòng này.
 - Ghi phiếu thu: ngày trả, hình thức, số tiền, tham chiếu, ảnh chuyển khoản; bước Xem lại rồi mới Ghi phiếu. Còn có chia cho nhiều sổ và dán nhiều phiếu.
 - Theo tháng: khóa và mở khóa, debit note, điều chỉnh cả tháng (thêm; ⋯ của dòng: sửa số/ghi chú, xóa).
 - Trên bảng chuyến: thêm cột phí, bảng giá, VAT, làm mới.
@@ -20,7 +22,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 - Ghi phiếu thu: nút "+ Ghi phiếu thu" trong khối "Khách trả trong tháng" của tháng đang xem. Khung cũng tự mở, điền sẵn ngày, số tiền, tham chiếu khi tới từ Thu chi (PHIEU-WEB-01 mục 4) hay từ nút "Mở sổ để ghi" của phiếu thu nháp ở Hỏi đáp (HOI-LAM-01 mục 1; dòng ghi chú "Điền sẵn từ Hỏi đáp (bot soạn, chưa ghi)…"; phiếu không có ngày thì ô ngày trống): địa chỉ có `&ghi-phieu=1`, nháp ở `sessionStorage` dùng một lần, sống 15 phút, chỉ cho đúng sổ. Chưa gửi lệnh nào: người tự bấm Xem lại, Ghi. Có trong test trình duyệt (`test-so-khach-v7-paste-receipts-browser.js`), kịch bản chụp không dựng được nháp.
 - Từ nút mở đúng chỗ của Hỏi đáp (HOI-LAM-01 mục 4): địa chỉ có `&month=` và `&chuyen=<mã>%2C<mã>` (tối đa 20 mã chuyến web) hay `&cont=<số>`. Sổ mở đúng tháng, dải lọc trên bảng ghi "N chuyến Hỏi đáp chỉ tới", các chuyến đó tô; nút bỏ lọc xóa `chuyen` khỏi địa chỉ. Chuyến đã xóa hết thì dải báo "Sổ này không còn chuyến Hỏi đáp chỉ tới". Có trong test trình duyệt (`test-so-khach-v7-tim-cont-browser.js`).
 - Sửa một ô: bấm vào ô. Việc khác với chuyến: nút cuối dòng.
-- Đổi tháng: bấm ô tháng trên dải tháng.
+- Đổi tháng: bấm ô tháng trên dải tháng. Đầu tháng còn thấy thì trang đứng yên; đang cuộn giữa tháng thì cuộn về đầu tháng mới.
 
 ## Ảnh chụp giao diện
 
@@ -51,4 +53,5 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 - Phiếu thu trong bản thử trừ nợ đúng tháng của ngày thu, không phân bổ theo nợ cũ trước như máy chủ. Đừng lấy số nợ sau khi ghi phiếu ở bản thử làm bằng chứng cho luật phân bổ; luật đó kiểm bằng harness PostgreSQL.
 - Tháng trong dữ liệu giả là tháng trước và tháng hiện tại theo ngày chạy lệnh; chỉ tới ô tháng bằng `.month-chip:not(.on)`, không ghi cứng tháng.
 - Chrome thật có thanh cuộn dọc 15px mà trình duyệt không giao diện không vẽ: đổi bố cục bảng thì đo thêm ở khung rộng 1265.
+- Nút phụ (biểu tượng trên thanh chuyến, ⋯ của trang/dòng/phiếu, "Ẩn N cột phí trống", "+ Cột phí", "+ Điều chỉnh cả tháng") không có khung khi đứng yên, rê chuột hoặc Tab tới mới hiện (SO-GON-08 gói 8): tìm nút bằng chữ hoặc `aria-label`, đừng chờ thấy khung. Cột Đơn giá rộng 116px; sổ có bảng giá ít nhất 136px, đo chữ số hàng chục triệu kèm "≠ bảng" theo phông thật (DejaVu trên CI rộng hơn).
 - Trang tự cập nhật mỗi 60 giây và có luồng "ai đang xem". Trong bản thử luồng "ai đang xem" bị làm câm, còn lượt tự cập nhật chỉ đọc lại dữ liệu giả.

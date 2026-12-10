@@ -95,7 +95,23 @@ Sổ khách thêm ba nhóm màu cột riêng, chỉ khai trong `so-khach-v7-prio
 ## Spacing & bề mặt
 
 - Nhịp 4/8: 4 · 8 · 12 · 16 · 20; khe lưới thẻ 12px.
-- Thẻ: nền `--surface`, viền `--line` 1px, bo `--radius` (10px), bóng `--shadow`. Bo nhỏ: `--radius-sm` 4px (nút, ô nhập, chip), `--radius-md` 6px (khung phụ), `--radius-lg` 8px (hộp thoại). Khối ĐỀ XUẤT/CẦN BACKEND: nét đứt vàng + nhãn.
+- Thẻ: nền `--surface`, viền `--line` 1px, bo `--radius` (10px), bóng `--shadow`. Khối ĐỀ XUẤT/CẦN BACKEND: nét đứt vàng + nhãn.
+
+### Bo góc theo vai trò
+
+Một vai một hình ([SO-GON-08](../../../docs/decisions/so-gon-08.md) mục 22). Chọn theo việc phần tử làm, không theo cỡ của nó.
+
+| Vai | Bo |
+| --- | --- |
+| Nút mọi cỡ (chính, phụ, biểu tượng, nút trong khung, hộp, menu); ô chọn và ô nhập đứng cùng hàng hay cùng khung với nút | `--radius-control` (8px) |
+| Tab dính thẻ (tab tháng) | `--radius-control` ở hai góc trên |
+| Chip lọc, nhãn trạng thái, số đếm | viên thuốc (`999px`) |
+| Tab gạch dưới; ô sửa ngay trong ô bảng | vuông (0) |
+| Nút tròn chỉ có biểu tượng | `50%` |
+| Thẻ, khung lớn | `--radius` (10px) |
+| Không phải nút: hộp thoại / khung phụ / dải báo trong khung | `--radius-lg` (8px) / `--radius-md` (6px) / `--radius-sm` (4px) |
+
+Theo dõi việc và Nhật ký công việc giữ 6px cả trang theo kiểu GitHub (`theo-doi-kieu-github.css`): có chủ đích. Trang chưa nạp `cong-no-theme.css` (Sổ khách) phải khai `--radius-control` trong `:root` của mình, thiếu thì nút thành góc vuông (`test-design-token-khop.js` giữ).
 
 ## Biểu diễn dữ liệu (chốt theo research 24/10/2026)
 

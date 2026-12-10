@@ -230,7 +230,8 @@ Mỗi đợt một nhánh, một PR. Test của phần bị gỡ xóa cùng mã;
 - Gỡ E5, E7 (phần đối soát, nút "Sheet sổ nợ"), `scripts/sheet-capture/` (MAP.md cùng PR).
 - Không đổi SQL.
 - Điều kiện riêng: lượt audit chuyển hẳn cuối tháng 11 đã chạy và có nhật ký. Đã chạy 10/12/2026 ([nhật ký](../docs/deploys/2026-12-10-audit-chuyen-han-thang-11.md)).
-- Chờ chủ sổ rà đối soát tháng 11 ([PLAN](../PLAN.md) P2) rồi mới merge đợt 2 (người dùng chốt 10/12/2026, chat: "Chờ rà P2").
+- Chờ chủ sổ rà đối soát tháng 11 ([PLAN](../PLAN.md) P2) rồi mới merge đợt 2 (người dùng chốt 10/12/2026, chat: "Chờ rà P2"). P2 xong
+  cùng ngày: web là số đúng từ 1/12, không đối chiếu Sheet nữa ([kết luận](../docs/deploys/2026-12-10-audit-chuyen-han-thang-11.md)).
 - Mã làm 10/12/2026 (PR để nháp tới khi rà xong P2). Xóa C7–C12 và phía
   Sheet của C13, C14; ở web xóa `v7_sheet_fix`, `v7_api_doi_chieu`, `v7_sheet_region`, `v7_ai_explain`, phần đối soát của `v7_inbox`,
   `v7_machine`, `v7_booking_view`, máy canh; ở trang xóa tab Số nợ lệch, bảng đối chiếu, khối Sheet cần sửa, phần lượt đối soát và nút

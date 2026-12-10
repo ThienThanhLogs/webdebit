@@ -57,7 +57,21 @@ có dòng của lượt hẹn giờ. Kiểm task bằng giờ đổi của `<má
 Thư mục code của hai job Zalo trên `anhhao` có file sửa tay (5 và 13 dòng `git status`): đúng như kiểm kê ngày 9/12, việc của phần 3,
 chỉ hiện trên tab.
 
+## Thử báo (tiêu chí của spec)
+
+Người dùng bảo thử ngay, trên `hao` thật (chưa có bản thử riêng cho máy canh). Trong giờ 7–20; ngưỡng máy im 20 phút
+(`SILENT_AFTER` trong `web/v7_job_status.py`), máy canh chạy :02, :17, :32, :47. Báo trước cho phiên đang chạy song song (việc
+check kéo bản sao desktop) để nó không xử lý check đỏ.
+
+| Giờ | Việc | Kết quả |
+| --- | --- | --- |
+| 14:06:44 | `Disable-ScheduledTask 'Webdebit Job Report'` trên `anhhao`; lần báo cuối 14:06:27 | task `Disabled` |
+| 14:32:18 | lượt máy canh | dòng "PC anhhao im từ 14:06 ngày 10/12: máy tắt, mất mạng hay task Webdebit Job Report dừng…"; ping `/fail`; check `webdebit mọi job` up → down; email "DOWN \| webdebit mọi job" tới hộp thư người dùng |
+| 14:32:52 | `Enable-ScheduledTask`, `Start-ScheduledTask` | mã 0; `anhhao.json` trên `hao` đổi lúc 14:32:58 |
+| 14:47:14 | lượt máy canh | không còn dòng về `anhhao`; check down → up; email "UP \| webdebit mọi job" |
+
+Đạt. Dòng còn lại trong cả hai lượt là nhóm Zalo (MSI tắt từ tối 9/12), báo vào check riêng của nhóm đó.
+
 ## Còn mở
 
 - MSI: cài theo runbook khi máy bật lại (khóa, thư mục, dòng `authorized_keys` nhãn `msi`, task).
-- Thử báo theo tiêu chí của spec (tắt task một PC 25 phút trong giờ thì có email).

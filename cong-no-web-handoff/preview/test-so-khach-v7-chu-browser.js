@@ -9,7 +9,7 @@ const sizes = page => page.evaluate(() => {
   const shown = [...document.querySelectorAll('#app .ledger td, #app .ledger td *')].filter(node =>
     node.offsetParent !== null && [...node.childNodes].some(child => child.nodeType === 3 && child.textContent.trim()));
   const px = node => Number.parseFloat(getComputedStyle(node).fontSize);
-  const small = shown.filter(node => px(node) < (node.closest('.missing,.add-month-adjustment') ? 13 : 14)).map(node => `${node.className || node.tagName}: ${node.textContent.trim().slice(0, 20)} (${px(node)}px)`);
+  const small = shown.filter(node => px(node) < (node.closest('.missing') ? 13 : 14)).map(node => `${node.className || node.tagName}: ${node.textContent.trim().slice(0, 20)} (${px(node)}px)`);
   const money = [...document.querySelectorAll('#app .ledger td.num')].filter(td => /\d\.\d{3}/.test(td.textContent)).map(px);
   return { small, money: [...new Set(money)], overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
 });

@@ -123,9 +123,9 @@
       + `<span class="month-lock-text">${locked ? 'Đã khóa' : 'Đang mở'}</span>`;
     const debitButton = debit ? `<button class="debit-open" data-month="${escape(key)}" aria-haspopup="dialog" aria-label="Debit note tháng ${label}" title="Debit note tháng ${label}"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></svg></button>` : '';
     const part = (name, value, cls) => `<span class="${cls}">${name} <b>${fmt(value)}${cls === 'month-end' && value != null ? ' đ' : ''}</b></span>`;
-    const stats = `${part('Nợ đầu tháng', item.prior_months_vnd, 'month-prior')}<i aria-hidden="true">+</i>`
-      + `${part('Phát sinh', totals.chargesVnd, 'month-charges')}<i aria-hidden="true">−</i>${part('Khách trả', totals.receivedVnd, 'month-received')}`
-      + `<i aria-hidden="true">=</i>${part('Còn nợ cuối tháng', item.end_of_month_vnd, 'month-end')}`;
+    // SO-GON-08 gói 8: dấu + và − vẽ bằng CSS ngay trước số (so-khach-v7-priority.css), không còn cột dấu riêng.
+    const stats = `${part('Nợ đầu tháng', item.prior_months_vnd, 'month-prior')}${part('Phát sinh', totals.chargesVnd, 'month-charges')}`
+      + `${part('Khách trả', totals.receivedVnd, 'month-received')}${part('Còn nợ cuối tháng', item.end_of_month_vnd, 'month-end')}`;
     return `<tr class="month"><th colspan="${columns.count()}" scope="rowgroup"><span class="month-title">THÁNG ${label}${lock}${debitButton}`
       + `</span></th></tr><tr class="month-summary"><td colspan="${columns.count()}"><div class="month-summary-layout">`
       + `<em class="month-stats" aria-label="Đối chiếu số nợ tháng ${label}">${stats}</em><div class="month-pay-slot"></div></div></td></tr>`;
@@ -160,7 +160,9 @@
     return `<tr class="subtotal"><td colspan="${columns.unitPrice()}">`
       // SK-N11: nút tắt ở tháng khóa nói lý do khi rê chuột.
       + `<button class="add-month-adjustment" data-month="${escape(item.month)}" ${active && !locked ? ''
-        : `disabled${locked ? ' title="Tháng đang khóa, mở khóa trước"' : ''}`}>+ Điều chỉnh cả tháng</button></td>`
+        : `disabled${locked ? ' title="Tháng đang khóa, mở khóa trước"' : ''}`}>+ Điều chỉnh cả tháng</button>`
+      // SO-GON-08 gói 7: chữ "Cộng" ở cuối ô, sát số tổng (điện thoại có chữ riêng, so-khach-v7-phone-ui.js).
+      + '<span class="subtotal-label">Cộng</span></td>'
       + `<td class="num unit-total" title="Chỉ cộng giá đã có; bỏ qua chuyến thiếu giá, chờ kiểm hoặc đã loại">${fmt(totals.unitPriceVnd)}</td>`
       + `${feeTotalCells}${num(fmt(totals.chargesVnd), 'amount-total')}</tr><tr class="spacer"><td colspan="${columns.count()}"></td></tr>`;
   }
@@ -308,9 +310,16 @@
 
   // ---- Chip tháng, tháng đang xem ----
   const sectionOf = key => root.querySelector(`#thang-${key}`);
-  // Bấm chip thì cuộn về đầu tháng (đầu sổ, dưới phần dính); lần cuộn tới ?month= lúc mở trang thì tức thì, vì lần vẽ lại ngay
+  // Cuộn về đầu tháng (đầu sổ, dưới phần dính); lần cuộn tới ?month= lúc mở trang thì tức thì, vì lần vẽ lại ngay
   // sau đó (danh sách khách về) giữ vị trí cuộn đang có và sẽ cắt ngang một lần cuộn mượt.
   const scrollToMonth = (key, behavior = 'auto') => sectionOf(key)?.scrollIntoView({ block: 'start', behavior });
+  // Bấm chip chỉ cuộn khi đầu tháng đã khuất dưới phần dính (đang đọc giữa tháng trước). Đầu tháng còn trong tầm nhìn thì để
+  // yên: cuộn khi đó đẩy dải việc không dính phía trên (vd "n chuyến mới từ Sheet chờ duyệt") ra khỏi màn và kéo thanh chip lệch
+  // khỏi chỗ con trỏ, mỗi lần đổi tháng trang lại trượt một đoạn (người dùng báo 10/12/2026).
+  function revealMonth(key) {
+    const section = sectionOf(key);
+    if (section && section.getBoundingClientRect().top < (parseInt(getComputedStyle(section).scrollMarginTop, 10) || 0) - 1) scrollToMonth(key);
+  }
   // Chuyển sang xem một tháng (vẽ lại); trả về true khi có vẽ lại. Phần khác gọi trước khi tìm một dòng của tháng.
   function showMonth(key) {
     if (!key || lastOpen === key) return false;
@@ -345,7 +354,7 @@
       return;
     }
     showMonth(key);
-    scrollToMonth(key);
+    revealMonth(key);
     root.querySelector(`.month-chip[data-month="${key}"]`)?.focus({ preventScroll: true });
   });
   // Chip của tháng đang xem được tô (lúc vẽ); sổ nhiều tháng thì thanh chip cuộn ngang để chip đó luôn trong tầm nhìn.

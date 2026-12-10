@@ -96,8 +96,10 @@ const DebitNoteV4Xlsx = (() => {
 
   // Hai khối cạnh nhau như trang mẫu: khối trái từ cột A, khối phải từ cột R. Đủ cột (từ 11) thì tên khối nằm bên trái của khối
   // (A–B; R–R+1); ít cột hơn thì tên khối thành một hàng riêng ở trên khối. Nhãn trường và giá trị theo sau.
+  // CONSIGNEE-01: có cột Consignee (cột E, sau Shipper) thì mọi cột sau nó lùi một (`t`).
+  const shift = doc => doc.consignee ? 1 : 0;
   function layout(doc) {
-    const n = 8 + doc.columns.length, last = n - 1, side = n >= 11;
+    const n = 8 + shift(doc) + doc.columns.length, last = n - 1, side = n >= 11;
     const R = side ? 6 : 5;
     return { n, last, side, R, leftField: side ? 2 : 0, leftValue: side ? 4 : 2, rightField: side ? R + 2 : R };
   }
@@ -108,10 +110,14 @@ const DebitNoteV4Xlsx = (() => {
   // Bề rộng cột (đơn vị Excel ≈ một chữ số Times 10pt). Cột chữ theo tỉ lệ px của trang mẫu; cột tiền đủ cho số lớn nhất
   // (kể cả dòng Total chữ đậm) và tiêu đề tiếng Anh một dòng. Các khối dưới bảng được đủ chỗ trước; phần còn lại cho Shipper
   // (cột co giãn) để cả bảng rộng như một trang A4 ngang.
+  const CONSIGNEE_MAX = 40;
   function widths(doc, lay = layout(doc)) {
-    const cols = [5, 16, 8, 18, 13, 13.5, 11.5];
+    const t = shift(doc);
+    const cols = [5, 16, 8, 18, ...(t ? [18] : []), 13, 13.5, 11.5];
+    // Consignee rộng theo chữ dài nhất, tối đa CONSIGNEE_MAX (chữ dài hơn bị cắt ở ô, như Shipper).
+    if (t) cols[4] = Math.min(CONSIGNEE_MAX, Math.max(cols[4], ...doc.rows.filter(row => !row.feeOnly).map(row => Math.ceil(textWidth(row.consignee) + 2))));
     // Loading place / POD: rộng theo chữ dài nhất (có tên tiếng Trung khi show_place_cn bật), để chữ không bị cắt.
-    for (const [col, key] of [[5, 'place'], [6, 'pod']])
+    for (const [col, key] of [[5 + t, 'place'], [6 + t, 'pod']])
       cols[col] = Math.max(cols[col], ...doc.rows.filter(row => !row.feeOnly).map(row => Math.ceil(textWidth(placeText(doc, row[key])) + 2)));
     // Container no. và Line cũng rộng theo chữ dài nhất (người dùng 12/11/2026: cột cố định làm chữ dính/cắt); chữ hoa rộng hơn chữ số.
     for (const [col, key] of [[1, 'container'], [2, 'line']])
@@ -127,7 +133,10 @@ const DebitNoteV4Xlsx = (() => {
     need(lay.leftField, lay.leftField + 1, longest(['SWIFT Code SWIFT代码', `${p.account_label_en ?? p.accountLabelEn ?? ''} ${p.account_label_cn ?? p.accountLabelCn ?? ''}`]) + 1);
     need(lay.leftValue, lay.R - 1, longest([p.beneficiary ?? '[Beneficiary]', p.bank ?? '[Bank]', p.account ?? '[Account no.]', p.swift ?? '[SWIFT code]']));
     need(lay.rightField, lay.last - 2, longest(['Payments received · 本期已收款', 'Outstanding balance · 未结余额', 'Billing Period 账单期间']));
-    cols[3] = Math.max(cols[3], 175 - width(0, lay.last) + cols[3]);
+    // Chỗ còn thiếu tới bề rộng trang cho Shipper; có Consignee thì hai cột chia đôi (CONSIGNEE-01).
+    const spare = Math.max(0, 175 - width(0, lay.last));
+    cols[3] += t ? Math.ceil(spare / 2) : spare;
+    if (t) cols[4] += Math.floor(spare / 2);
     return cols;
   }
 
@@ -208,26 +217,29 @@ const DebitNoteV4Xlsx = (() => {
 
     // Bảng container: tiêu đề hai dòng (Anh đậm, Trung thường), không gộp ô.
     const header = row;
-    const heads = [['No.', '序号'], ['Container no.', '柜号'], ['Line', '船东'], ['Shipper', '发货人'], ['Loading date', '装柜日期'], ['Loading place', '装柜地点'],
-      ['POD', '目的港'], ...doc.columns.map(column => [column.en, column.cn]), ['Amount', '金额']];
-    heads.forEach(([en, cn], col) => cell.rich(header, col, [run(en, FONTS.head), run(`\n${cn}`, [9, NAVY])], col === 0 || col >= 7 ? 'headNum' : col === 1 ? 'headIndent' : 'head'));
+    const t = shift(doc);
+    const heads = [['No.', '序号'], ['Container no.', '柜号'], ['Line', '船东'], ['Shipper', '发货人'], ...(t ? [['Consignee', '收货人']] : []),
+      ['Loading date', '装柜日期'], ['Loading place', '装柜地点'], ['POD', '目的港'], ...doc.columns.map(column => [column.en, column.cn]), ['Amount', '金额']];
+    heads.forEach(([en, cn], col) => cell.rich(header, col, [run(en, FONTS.head), run(`\n${cn}`, [9, NAVY])], col === 0 || col >= 7 + t ? 'headNum' : col === 1 ? 'headIndent' : 'head'));
     g.height(header, 30);
     doc.rows.forEach((item, index) => {
       const r = header + 1 + index, end = `${index === doc.rows.length - 1 ? 'End' : ''}${item.feeOnly ? 'Extra' : ''}`;
       if (item.feeOnly) {
         cell.blank(r, 0, `no${end}`); cell.text(r, 1, core.extraLabel(item), `container${end}`); cell.blank(r, 2, `text${end}`); cell.blank(r, 3, `text${end}`);
+        if (t) cell.blank(r, 4, `text${end}`);
       } else {
         cell.num(r, 0, item.no, `no${end}`); cell.text(r, 1, item.container, `container${end}`); cell.text(r, 2, item.line, `text${end}`); cell.text(r, 3, item.shipper, `text${end}`);
+        if (t) cell.text(r, 4, item.consignee ?? '', `text${end}`);
       }
-      cell.date(r, 4, item.date, `date${end}`);
-      cell.text(r, 5, item.feeOnly ? '' : placeText(doc, item.place), `text${end}`); cell.text(r, 6, item.feeOnly ? '' : placeText(doc, item.pod), `text${end}`);
-      doc.columns.forEach((column, k) => cell.num(r, 7 + k, core.cellValue(item, column.code), `money${end}`));
+      cell.date(r, 4 + t, item.date, `date${end}`);
+      cell.text(r, 5 + t, item.feeOnly ? '' : placeText(doc, item.place), `text${end}`); cell.text(r, 6 + t, item.feeOnly ? '' : placeText(doc, item.pod), `text${end}`);
+      doc.columns.forEach((column, k) => cell.num(r, 7 + t + k, core.cellValue(item, column.code), `money${end}`));
       cell.num(r, amountCol, item.amount, `money${end}`);
       g.height(r, 18);
     });
     const total = header + doc.rows.length + 1;
-    span(total, 0, 6, col => cell.rich(total, col, [run(`Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}`, FONTS.bold), run(' · 合计', FONTS.body)], 'totalText'), 'totalText');
-    doc.columns.forEach((column, k) => cell.num(total, 7 + k, doc.total.cells[column.code], 'totalMoney'));
+    span(total, 0, 6 + t, col => cell.rich(total, col, [run(`Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}`, FONTS.bold), run(' · 合计', FONTS.body)], 'totalText'), 'totalText');
+    doc.columns.forEach((column, k) => cell.num(total, 7 + t + k, doc.total.cells[column.code], 'totalMoney'));
     cell.num(total, amountCol, doc.total.amount, 'totalAmount');
     g.height(total, 21);
     g.height(total + 1, 20);
