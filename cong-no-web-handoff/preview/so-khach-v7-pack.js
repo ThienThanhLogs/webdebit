@@ -13074,7 +13074,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     return `<tr class="subtotal"><td colspan="${columns.unitPrice()}">`
       // SK-N11: nút tắt ở tháng khóa nói lý do khi rê chuột.
       + `<button class="add-month-adjustment" data-month="${escape(item.month)}" ${active && !locked ? ''
-        : `disabled${locked ? ' title="Tháng đang khóa, mở khóa trước"' : ''}`}>+ Điều chỉnh cả tháng</button></td>`
+        : `disabled${locked ? ' title="Tháng đang khóa, mở khóa trước"' : ''}`}>+ Điều chỉnh cả tháng</button>`
+      // SO-GON-08 gói 7: chữ "Cộng" ở cuối ô, sát số tổng (điện thoại có chữ riêng, so-khach-v7-phone-ui.js).
+      + '<span class="subtotal-label">Cộng</span></td>'
       + `<td class="num unit-total" title="Chỉ cộng giá đã có; bỏ qua chuyến thiếu giá, chờ kiểm hoặc đã loại">${fmt(totals.unitPriceVnd)}</td>`
       + `${feeTotalCells}${num(fmt(totals.chargesVnd), 'amount-total')}</tr><tr class="spacer"><td colspan="${columns.count()}"></td></tr>`;
   }

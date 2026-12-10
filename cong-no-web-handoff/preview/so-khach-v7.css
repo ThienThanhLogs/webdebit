@@ -51,8 +51,8 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .month-title{display:flex;align-items:center;gap:12px}.month-title em{margin-left:auto;font-style:normal;font-size:15px;font-weight:400}
 .badge{padding:2px 8px;border-radius:var(--radius);background:var(--accent-soft);color:var(--ink);font-size:13px}.badge.open{background:var(--ok-soft);color:var(--ok)}
 .month-lock{min-width:32px;min-height:28px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;cursor:pointer;font-size:16px}
-.change-customer,.history-toggle,.history-close,.add-month-adjustment{min-height:28px;border:1px solid var(--control-line);border-radius:var(--radius-sm);background:#fff;color:var(--control-ink);cursor:pointer;font:inherit}
-.change-customer,.history-toggle{white-space:nowrap}.add-month-adjustment{margin-left:8px;padding:2px 6px;font-weight:400}
+.change-customer,.history-toggle,.history-close{min-height:28px;border:1px solid var(--control-line);border-radius:var(--radius-sm);background:#fff;color:var(--control-ink);cursor:pointer;font:inherit}
+.change-customer,.history-toggle{white-space:nowrap}
 .history-panel{position:fixed;z-index:50;right:12px;top:66px;bottom:12px;width:min(420px,calc(100vw - 24px));overflow:auto;padding:12px;background:#fff;border:1px solid var(--control-line);box-shadow:0 8px 25px var(--shadow-pop)}
 .history-panel[hidden]{display:none}.history-panel header{display:flex;justify-content:space-between;align-items:center}.history-panel h2{margin:0;font-size:18px}
 .history-panel ol{padding-left:22px}.history-panel li{padding:8px 0;border-bottom:1px solid var(--line)}.history-panel li time,.history-panel li span,.history-panel li strong{display:block}.history-panel li p{margin:4px 0}
@@ -269,7 +269,7 @@ div.lock-ask button,li.lock-ask button{margin-left:0}
 :is(.trip-list,.pay-list)>tbody>tr:is([data-row],.adjustment,.pay-row):hover>td{box-shadow:inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent)}
 .delete-prompt td{font-size:16px}.delete-prompt button{min-height:40px;padding:0 16px;font:inherit;cursor:pointer}.delete-prompt button+button,.void-prompt button+button{margin-left:12px}
 .adjustment-note{min-width:250px;min-height:28px;font:inherit}
-.ledger .subtotal td{height:44px;background:var(--accent-soft);font-weight:700;border-top:2px solid var(--line)}
+.ledger .subtotal td{height:44px;background:var(--accent-soft);font-weight:700}
 .ledger .subtotal td.pay{background:var(--accent-soft)}
 .ledger .spacer td{height:16px;padding:0;background:var(--col-head);border:0}
 .ledger-book section:last-child .spacer td{height:calc(100vh - var(--banner) - var(--bar) - var(--head) - var(--chips) - var(--cols))}

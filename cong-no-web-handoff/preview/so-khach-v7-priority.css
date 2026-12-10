@@ -98,8 +98,11 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 #refresh-data{font-size:0}
 .month-lock-text{display:none}.ledger-head{position:sticky;top:calc(var(--banner) + var(--head) + var(--chips));z-index:30;width:100%}
 .ledger{color:var(--ink)}.ledger th,.ledger td{border-right:0;border-color:var(--line-soft)}.ledger .columns th{height:34px;padding:0 5px;background:var(--col-head);color:var(--ink-2);font-size:14px;font-weight:600;line-height:1.2;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.ledger .columns th.num{text-align:right}.ledger td{height:34px;min-height:34px;padding:4px 5px;font-size:14px}.ledger td.num{font-size:14px}.ledger-book.tight .ledger td.num{font-size:14px}.ledger .month-body>.trip-side{padding:0;border:0}.ledger-inner td{background:#fff}.ledger tr.subtotal td{height:40px;background:var(--col-head);border:0;font-size:14px}
-.subtotal td:first-child{position:relative}.add-month-adjustment{margin:0 0 0 8px;min-height:30px;padding:0 10px;border:1px solid var(--line);border-radius:6px;font-size:13px}
+.ledger .columns th.num{text-align:right}.ledger td{height:34px;min-height:34px;padding:4px 5px;font-size:14px}.ledger td.num{font-size:14px}.ledger-book.tight .ledger td.num{font-size:14px}.ledger .month-body>.trip-side{padding:0;border:0}.ledger-inner td{background:#fff}.ledger tr.subtotal td{height:40px;background:var(--col-head);border:0;border-top:2px solid var(--line);font-size:14px}
+/* SO-GON-08 gói 7: ô đầu dòng cộng có nút bên trái, chữ "Cộng" bên phải sát số tổng. Đệm trên dưới 1px để nút 36px và nét
+   trên 2px vẫn nằm trong dòng 40px. */
+.ledger tr.subtotal td:first-child{position:relative;padding-top:1px;padding-bottom:1px}
+.subtotal-label{float:right;padding-right:5px;line-height:36px}
 .trip-list td:nth-child(2){font-family:Consolas,"Cascadia Mono",monospace;letter-spacing:.2px}
 .ledger td.missing{background:var(--warning-soft);color:#6b4000;font-size:14px;font-weight:600}
 /* GIA-BOOKING-01: giá booking gợi ý dưới chữ "chưa có giá"; bấm ô là điền sẵn, Enter mới ghi. */
@@ -134,8 +137,9 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .ledger-book.fee-over .trip-card .ledger-head th.amount-h,.ledger-book.fee-over .trip-card .trip-list tr>td:last-child,
 .ledger-book.fee-over .trip-card tr.subtotal>td.amount-total{position:sticky;right:0;z-index:2;box-shadow:-2px 0 0 var(--pin-line)}
 .ledger-book.fee-over .trip-card .trip-list tr>td:last-child{background:#fff}
-.fee-cols-toggle{min-height:36px;padding:0 12px;border:1px solid #8daac9;border-radius:6px;background:#fff;color:#173d65;font:inherit;font-size:14px;cursor:pointer}
-.fee-cols-toggle:hover{background:#eef4fb}
+/* Nút phụ có chữ của bảng chuyến; "+ Điều chỉnh cả tháng" cùng kiểu (SO-GON-08 gói 7), chữ thường dù nằm trong dòng cộng đậm. */
+.fee-cols-toggle,.add-month-adjustment{min-height:36px;padding:0 12px;border:1px solid var(--control-line);border-radius:var(--radius-md);background:var(--surface);color:var(--control-ink);font:inherit;font-size:14px;font-weight:400;vertical-align:middle;cursor:pointer}
+.fee-cols-toggle:hover,.add-month-adjustment:not(:disabled):hover{background:var(--control-hover)}
 .ledger .columns th,.trip-list td{padding-left:0;padding-right:0}.trip-list td{height:35px}
 .ledger .columns th{height:35px}
 .pay-list col:nth-child(1){width:94px!important}.pay-list col:nth-child(2){width:114px!important}
@@ -156,7 +160,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 
 .trip-card>.ledger{width:calc(100% - 28px);margin:0 14px}.trip-card .trip-list{width:100%;margin:0}
 .ledger-head{background:var(--col-head);box-shadow:-14px 0 var(--col-head),14px 0 var(--col-head)}
-.subtotal{background:var(--col-head);box-shadow:-14px 0 var(--col-head),14px 0 var(--col-head)}.subtotal td:last-child{padding-right:0}.add-month-adjustment{margin-left:0}
+.subtotal{background:var(--col-head);box-shadow:-14px 0 var(--col-head),14px 0 var(--col-head)}.subtotal td:last-child{padding-right:0}
 .pay-list td.receipt{position:relative}.pay-list .receipt>.image-clip{position:absolute;right:0;top:0;z-index:1;background:#fff}
 @media(max-width:1100px){.month-stats,.month-pay-slot{flex:none;width:100%}.month-pay-slot{overflow-x:auto}}
 @media(max-width:700px){.month-stats{grid-template-rows:34px 34px 34px auto}.month-stats .month-end{min-height:66px;flex-direction:column;align-items:flex-start;justify-content:center;gap:0}.month-pay-slot .pay-head{min-width:250px}}

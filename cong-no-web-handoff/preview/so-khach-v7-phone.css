@@ -68,7 +68,7 @@
   #the-so .trip-card tr.subtotal>td{display:none;padding:0;border:0;background:none}
   #the-so .trip-card tr.subtotal>td:first-child,#the-so .trip-card tr.subtotal>td.amount-total{display:block}
   #the-so .trip-card tr.subtotal>td.amount-total{font-size:17px;font-weight:700;color:#16324f}
-  #the-so .trip-card tr.subtotal .add-month-adjustment{display:none}
+  #the-so .trip-card tr.subtotal .add-month-adjustment,#the-so .trip-card tr.subtotal .subtotal-label{display:none}
   #the-so .trip-card tr.subtotal .ph-only{display:inline;font-weight:700}
   #the-so .trip-card tr:not(.columns):not(.ph-row):not(.adjustment):not(.subtotal):not(.month-body):not(.detail-table tr)>td{display:block;height:auto;min-height:0;padding:8px 12px;white-space:normal}
 }

@@ -556,3 +556,36 @@ test('SK-N4: nút "+ Ghi phiếu thu" cùng một chỗ ở mọi tháng, kể c
     assert.equal(new Set(rights).size, 1, `${width}px: ${rights}`);
   }
 }, workWorld));
+
+// SO-GON-08 gói 7: dòng cộng cuối bảng chuyến ở màn máy tính. Điện thoại giữ chữ riêng (test-so-khach-v7-phone-browser.js).
+test('Dòng cộng: chữ "Cộng" sát số tổng, nét trên 2px, nút Điều chỉnh cả tháng cùng kiểu "+ Cột phí", dòng vẫn cao 40px', async () => withPage(async ({ page, world, shot }) => {
+  for (const width of [1280, 1265]) {
+    await page.setViewportSize({ width, height: 560 });
+    await reload(page);
+    await page.locator('.trip-card tr.subtotal').waitFor();
+    await settled(page);
+    const got = await page.evaluate(() => {
+      const row = document.querySelector('.trip-card tr.subtotal');
+      const button = row.querySelector('.add-month-adjustment'), label = row.querySelector('.subtotal-label');
+      const box = node => node.getBoundingClientRect(), middle = node => box(node).top + box(node).height / 2;
+      const look = node => {
+        const s = getComputedStyle(node);
+        return [s.fontSize, s.fontWeight, s.height, s.paddingLeft, s.paddingRight, s.borderTopWidth, s.borderTopStyle, s.borderTopColor,
+          s.borderTopLeftRadius, s.color, s.backgroundColor].join(' | ');
+      };
+      return { text: label.innerText, afterButton: box(label).left - box(button).right, toTotals: box(row.cells[0]).right - box(label).right,
+        offLine: Math.abs(middle(label) - middle(button)), rowHeight: box(row).height, buttonHeight: box(button).height,
+        buttonFont: getComputedStyle(button).fontSize, button: look(button), feeAdd: look(document.querySelector('.fee-col-add')),
+        tops: [...new Set([...row.cells].map(td => `${getComputedStyle(td).borderTopWidth} ${getComputedStyle(td).borderTopStyle}`))] };
+    });
+    const note = `${width}px: ${JSON.stringify(got)}`;
+    assert.equal(got.text, 'Cộng', note);
+    assert.ok(got.afterButton > 0 && got.toTotals <= 6 && got.offLine <= 1, note);
+    assert.deepEqual(got.tops, ['2px solid'], note);
+    assert.deepEqual([got.buttonFont, got.buttonHeight], ['14px', 36], note);
+    assert.equal(got.button, got.feeAdd, note);
+    assert.ok(Math.abs(got.rowHeight - 40) <= 1, note);
+    await shot(`dong-cong-${width}`);
+  }
+  assert.deepEqual(world.requests, [], 'xem không ghi tiền');
+}, handoff));
