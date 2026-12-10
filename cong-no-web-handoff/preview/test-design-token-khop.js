@@ -28,3 +28,10 @@ test('Sổ khách chép biến của theme cùng giá trị (--head ở Sổ kh�
   assert.deepEqual(differ, []);
   assert.equal(page['--col-head'], theme['--head']);
 });
+
+// Test trên chỉ bắt lệch giá trị khi biến có ở cả hai nơi. Bo góc nút mà thiếu một bên thì var() rỗng, nút thành góc vuông
+// (SO-GON-08 (22)); cùng giá trị thì test trên giữ.
+test('--radius-control khai ở cả cong-no-theme.css và :root của Sổ khách', () => {
+  assert.ok(theme['--radius-control'], 'cong-no-theme.css thiếu --radius-control');
+  assert.ok(rootVars(read('so-khach-v7-priority.css'))['--radius-control'], 'so-khach-v7-priority.css thiếu --radius-control');
+});

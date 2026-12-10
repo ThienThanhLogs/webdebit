@@ -21,7 +21,7 @@
 .ph-note{margin:10px 0 0;color:#3f3e3b;font-size:14px}
 .ph-desk{margin:6px 0 0;color:#52514e;font-size:14px}
 .ph-nav{display:flex;gap:8px;margin-top:16px}
-.ph-nav button{flex:1 1 0;min-height:44px;border:1px solid #7d8a98;border-radius:8px;background:#fff;color:#1a1a19;font:inherit;font-weight:600;cursor:pointer}
+.ph-nav button{flex:1 1 0;min-height:44px;border:1px solid #7d8a98;border-radius:var(--radius-control);background:#fff;color:#1a1a19;font:inherit;font-weight:600;cursor:pointer}
 .ph-nav button:disabled{opacity:.45;cursor:default}
 .ph-close:focus-visible,.ph-nav button:focus-visible{outline:3px solid #1c5cab;outline-offset:2px}
 .ph-lock,.ph-lock body{overflow:hidden}

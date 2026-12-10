@@ -13,7 +13,8 @@
   --ask:#fff3c4;
   /* Chuyến đã bỏ trên Sheet: màu riêng của Sổ khách, không trùng trạng thái nào khác. */
   --removed:#4b2a86;--removed-soft:#e9ddff;--removed-line:#7a62ad;
-  /* Bo nhỏ cho nút, ô nhập, chip (cùng giá trị cong-no-theme.css); khung lớn dùng --radius. */
+  /* Bo góc theo vai trò, cùng giá trị cong-no-theme.css: nút và ô nhập cạnh nút --radius-control (khai ở dòng đầu :root),
+     thẻ và khung lớn --radius, hộp thoại --radius-lg, khung phụ --radius-md, dải báo --radius-sm (SO-GON-08 (22)). */
   --radius-sm:4px;--radius-md:6px;--radius-lg:8px;
   /* Việc làm với dòng (NUT-XOA-DONG-02): nút đỏ, nền đỏ nhạt, đỏ đậm khi rê; bóng của danh sách việc và hộp; nền mờ sau hộp. */
   --accent:#2a78d6;--critical:#c8322f;--critical-soft:#fdecea;--critical-ink:#a3221f;--shadow-pop:#1f293733;--scrim:#0d1b2a59;
@@ -72,7 +73,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .month-chip.on,.month-chip.locked.on{position:relative;top:1px;height:40px;background:#fff;color:#0d366b;border-color:var(--line);border-bottom-color:#fff;font-weight:700}
 /* THANH-THANG-01: dải tháng chia nhóm theo năm; nhãn năm đứng trước nhóm, tháng trống là ô mờ cùng cỡ, năm gom lại là nút năm thu/mở nhóm. */
 .month-group{display:flex;flex:0 0 auto;align-items:flex-end;align-self:stretch;gap:4px}.month-group+.month-group{margin-left:10px;padding-left:10px;border-left:1px solid var(--pin-line)}
-.month-year{display:inline-flex;align-items:center;align-self:center;gap:4px;min-height:32px;padding:0 8px;border:1px solid transparent;border-radius:var(--radius);background:transparent;color:var(--ink-2);font:inherit;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}.month-year:hover{border-color:var(--pin-line);background:var(--surface)}.month-year:focus-visible{outline:3px solid var(--accent-ink);outline-offset:1px}.month-year.current{color:var(--accent-ink)}
+.month-year{display:inline-flex;align-items:center;align-self:center;gap:4px;min-height:32px;padding:0 8px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);font:inherit;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}.month-year:hover{border-color:var(--pin-line);background:var(--surface)}.month-year:focus-visible{outline:3px solid var(--accent-ink);outline-offset:1px}.month-year.current{color:var(--accent-ink)}
 .month-group.collapsed>:not(.month-year){display:none}
 .month-empty{display:inline-flex;flex:0 0 auto;align-items:center;height:40px;padding:0 12px;border:0;color:var(--ink-2);opacity:.45;font-size:14px;cursor:default}
 .month-chip.on:not(.locked)::before{content:"";width:8px;height:8px;border-radius:4px;background:#0f766e}.chip-lock{display:none}
@@ -201,7 +202,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .trip-list td>.cell-unit{position:absolute;top:calc(100% - 2px);right:0;z-index:5;margin:0;padding:2px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink-2);font-size:13px;white-space:nowrap;pointer-events:none}
 .pay-list col:nth-child(5){width:148px!important}.pay-list col.pay-act-col{width:40px}.pay-list td.pay.pay-act{padding:0 2px;text-align:center;vertical-align:middle}
 .pay-list .receipt-money{display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
-.pay-list .pay-amount .receipt-money>.image-clip{display:inline-flex;position:static;align-items:center;justify-content:center;flex:none;min-width:24px;min-height:24px;margin:0;padding:0 3px;border:0;border-radius:4px;background:transparent;color:#174579;font-size:16px;line-height:24px}
+.pay-list .pay-amount .receipt-money>.image-clip{display:inline-flex;position:static;align-items:center;justify-content:center;flex:none;min-width:24px;min-height:24px;margin:0;padding:0 3px;border:0;border-radius:var(--radius-control);background:transparent;color:#174579;font-size:16px;line-height:24px}
 .pay-list .receipt-money>.image-clip:hover{background:#e3edf9}
 .pay-list .receipt-money>.image-clip:focus-visible{outline:2px solid #145fa9;outline-offset:1px}
 /* Cảnh báo có cả hàng riêng; không nhét hành động vào cột container hẹp. */
@@ -264,7 +265,7 @@ body.picker-home #live-controls,body.picker-home .dashboard-link{display:none}
 body>:is(#customer-picker,#live-controls){display:none}
 body.picker-home #customer-picker{display:grid;grid-template-columns:auto minmax(0,520px) minmax(0,1fr);align-items:center;gap:12px;padding:12px 12px 0;background:none;border:0}
 body.picker-home #customer-picker label{font-size:15px;font-weight:700}
-body.picker-home #customer-search{box-sizing:border-box;width:100%;min-width:0;height:44px;margin:0;padding:0 14px;border:2px solid #2a78d6;border-radius:8px;background:#fff;color:#1a1a19;font-size:16px}
+body.picker-home #customer-search{box-sizing:border-box;width:100%;min-width:0;height:44px;margin:0;padding:0 14px;border:2px solid #2a78d6;border-radius:var(--radius-control);background:#fff;color:#1a1a19;font-size:16px}
 body.picker-home #customer-search:focus{outline:2px solid #2a78d6;outline-offset:1px}
 body.picker-home #customer-count{color:#52514e;font-size:14px}
 body.picker-home #customer-list{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));align-content:start;box-sizing:border-box;max-width:none;max-height:calc(100vh - var(--banner,0px) - var(--head) - 94px);margin:0;overflow-y:auto;background:#fff;border:1px solid #d7dce3;border-radius:10px}
@@ -278,10 +279,10 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 /* Thanh việc (SO-GON-06 (2); audit SK-N2/N3 25/11/2026, người dùng chọn phương án A "hàng việc"): mỗi loại việc một mục cao
    40px — số, chữ, động từ — kiểu nút phụ trên một hàng. Chỉ "+ Ghi phiếu thu" là nút nền đậm của thẻ Sổ. Mục ?loc= (dải tô
    vàng cũ) và chuyến mới chờ duyệt giữ màu nền của dòng chúng tô trong sổ. */
-.book-tasks>button,.book-tasks .price-strip,.book-tasks .loc-bar{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;font-weight:400}
+.book-tasks>button,.book-tasks .price-strip,.book-tasks .loc-bar{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;font-weight:400}
 .book-tasks>button{color:var(--accent-ink);font-weight:600;cursor:pointer}
 .book-tasks>button:hover{background:var(--accent-soft)}
-.book-tasks .price-strip button,.book-tasks .loc-bar button,.book-tasks .loc-bar a{min-height:32px;margin:0;padding:0 4px;border:0;border-radius:var(--radius);background:none;color:var(--accent-ink);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.book-tasks .price-strip button,.book-tasks .loc-bar button,.book-tasks .loc-bar a{min-height:32px;margin:0;padding:0 4px;border:0;border-radius:var(--radius-control);background:none;color:var(--accent-ink);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 .book-tasks .loc-bar{border-color:var(--hit-line);background:var(--hit)}
 .book-tasks .sheet-new-strip{border-color:var(--new-line);background:var(--new)}
 .book-tasks .loc-bar .loc-clear{min-width:28px;padding:0;font-size:18px;text-decoration:none}

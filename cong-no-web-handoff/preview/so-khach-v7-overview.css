@@ -35,7 +35,7 @@
 .ov-row .ov-block{margin-bottom:0}
 .ov-task{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid #e5e7eb}
 .ov-task span{flex:1}
-.ov-go{flex:none;min-height:40px;padding:0 12px;border:1px solid #8daac9;border-radius:4px;background:#fff;color:#173d65;font:inherit;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
+.ov-go{flex:none;min-height:40px;padding:0 12px;border:1px solid #8daac9;border-radius:var(--radius-control);background:#fff;color:#173d65;font:inherit;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
 .ov-go:hover,.ov-month:hover{background:#eaf2fb}
 .ov-link{min-height:40px;padding:0;border:0;background:none;color:#174b82;font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .ov-go:focus-visible,.ov-month:focus-visible,.ov-link:focus-visible{outline:3px solid #145fa9;outline-offset:2px}

@@ -46,7 +46,7 @@ body[data-the=ho-so]{background:#fff}
 .hs-line{display:flex;align-items:center;gap:12px}.hs-line>:first-child{flex:1 1 auto;min-width:0}
 .hs-empty,.hs-hint,.hs-fees{margin:0;color:#52514e;font-size:14px}.hs-fees b{color:#1a1a19}
 .hs-hint{margin:8px 0 4px}
-.hs-action{display:inline-flex;flex:none;align-items:center;min-height:40px;padding:0 8px;border:0;border-radius:8px;background:none;color:#1c5cab;font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+.hs-action{display:inline-flex;flex:none;align-items:center;min-height:40px;padding:0 8px;border:0;border-radius:var(--radius-control);background:none;color:#1c5cab;font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
 .hs-action:hover{background:#eaf2fb}
 .hs-action.outline{padding:0 16px;border:1px solid #1c5cab;background:#fff}
 .hs-prices-scroll{max-width:100%;overflow-x:auto}

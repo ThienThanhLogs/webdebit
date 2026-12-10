@@ -18,7 +18,7 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .presence-flash{animation:presence-flash .9s 1}
 @keyframes presence-flash{0%,100%{background:inherit}40%{background:#ffe58a}}
 @media (prefers-reduced-motion:reduce){.presence-flash{animation:none;outline:3px solid #ffd54a}}
-.presence-toggle{min-height:34px;padding:0 10px;border:1px solid #9ebbd7;border-radius:6px;background:#fff;color:#174d82;cursor:pointer;font-size:13px;white-space:nowrap}
+.presence-toggle{min-height:34px;padding:0 10px;border:1px solid #9ebbd7;border-radius:var(--radius-control);background:#fff;color:#174d82;cursor:pointer;font-size:13px;white-space:nowrap}
 .presence-toggle[aria-pressed="true"]{background:#eaf1fa}
 .presence-pointers{position:absolute;left:0;top:0;width:0;height:0;z-index:44;pointer-events:none}
 .presence-pointer{position:absolute;transition:left .2s linear,top .2s linear;pointer-events:none}
