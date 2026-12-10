@@ -508,6 +508,37 @@ test('VAT theo sổ (VAT-SO-01): ô VAT là vat_vnd của sổ, Amount đã gồ
   assert.match(v4.pageHtml(doc, 'single', doc.rows, 1, 1), /ACCOUNT STATUS/);
 });
 
+test('Cột Consignee (CONSIGNEE-01): chỉ khi GET có phần consignee; sau Shipper ở bản in và Excel, chữ bỏ dấu, sổ gốc và chuyến không ghép để trống', () => {
+  const xlsx = require('./debit-note-v4-xlsx.js');
+  const plain = build();
+  assert.equal(plain.consignee, false);
+  assert.doesNotMatch(v4.pageHtml(plain, 'single', plain.rows, 1, 1), /Consignee/);
+  assert.equal(readSheet(unzip(xlsx.xlsx(plain))['xl/worksheets/sheet1.xml']).find('Shipper' + String.fromCharCode(10) + '发货人'), 'D' + rowOf(readSheet(unzip(xlsx.xlsx(plain))['xl/worksheets/sheet1.xml']).find('Amount' + String.fromCharCode(10) + '金额')));
+  assert.doesNotMatch(unzip(xlsx.xlsx(plain))['xl/worksheets/sheet1.xml'], /Consignee/);
+  const doc = build({ ...ledger(), consignee: { trips: { 1: 'Nhận Hàng Á Co', 9: 'Không có chuyến' } } });
+  assert.equal(doc.consignee, true);
+  assert.deepEqual(doc.rows.filter(row => !row.feeOnly).map(row => [row.container, row.consignee]),
+    [['ABCU1234560', ''], ['TGHU2222222', ''], ['TGHU1111111', 'Nhan Hang A Co']]);
+  const layout = v4.columnLayout(doc);
+  assert.ok(layout.consignee > 0);
+  const html = v4.pageHtml(doc, 'single', doc.rows, 1, 1);
+  // Tiêu đề Consignee ngay sau Shipper; lưới có hai cột co giãn; dòng Total trải qua tám cột chữ.
+  assert.match(html, /发货人<\/span><\/span><span style="padding-right: 12px"><span style="display: block; font-weight: 700; white-space: nowrap">Consignee<\/span><span style="display: block">收货人<\/span>/);
+  assert.match(html, /grid-template-columns: [^;]*px 1fr 1fr \d+px/);
+  assert.match(html, /grid-column: 1 \/ 9">Total,/);
+  assert.match(html, />Cong ty Anh<\/span><span style="[^"]*">Nhan Hang A Co<\/span><span style="[^"]*">09 Nov 2026</);
+  assert.match(html, /grid-column: 2 \/ 6; padding-left: 10px/);   // dòng phí lẻ trải tới hết Consignee
+  // Excel: Consignee ở cột E, ngày lùi sang F, cột phí từ I; Total gộp A–H.
+  const sheet = readSheet(unzip(xlsx.xlsx(doc))['xl/worksheets/sheet1.xml']);
+  const header = rowOf(sheet.find('Amount' + String.fromCharCode(10) + '金额'));
+  assert.deepEqual(['D', 'E', 'F', 'I'].map(col => sheet.text(`${col}${header}`)),
+    ['Shipper' + String.fromCharCode(10) + '发货人', 'Consignee' + String.fromCharCode(10) + '收货人', 'Loading date' + String.fromCharCode(10) + '装柜日期', 'Unit price' + String.fromCharCode(10) + '单价']);
+  const third = header + 3;
+  assert.deepEqual(['B', 'E'].map(col => sheet.text(`${col}${third}`)), ['TGHU1111111', 'Nhan Hang A Co']);
+  assert.equal(sheet.text(`F${third}`), String((Date.UTC(2026, 10, 9) - Date.UTC(1899, 11, 30)) / 86400000));
+  assert.ok(sheet.merges.includes(`A${header + doc.rows.length + 1}:H${header + doc.rows.length + 1}`), sheet.merges.join(' '));
+});
+
 test('Số debit note (VAT-DEBIT-01): đuôi là số cuối tên sổ, không có số thì 001', () => {
   assert.equal(model.suggestNumber('HTH', '2026-11', 'DUONG BO KHACH 324'), 'HTH-2611-324');
   assert.equal(model.suggestNumber('HTH', '2026-11', 'KHACH 7 '), 'HTH-2611-007');

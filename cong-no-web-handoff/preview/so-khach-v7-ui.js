@@ -45,23 +45,28 @@
   let feeOver = false;   // cột vẫn không vừa vùng sổ: bảng chuyến cuộn ngang trong khung, không cắt mất cột
   const tight = false;
   let showShipper = true;
+  let showConsignee = false;   // CONSIGNEE-01: cột Consignee sau Shipper, chỉ ở sổ máy chủ gửi phần `consignee`
   let showVat = false;   // VAT-SO-01: sổ có mốc VAT thì thêm cột "VAT 8%" trước Thành tiền
   const shipperCell = html => showShipper ? html : '';
+  const consigneeCell = html => showConsignee ? html : '';
   // SK-N5: sổ chuyến bộ (transport_mode BO của khách) ghi biển số ở ô carrier nên cột tên "Xe"; chưa biết loại sổ thì giữ "Hãng tàu".
   function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = [],
-    ownBook = ownNames.map(() => false)) {
+    ownBook = ownNames.map(() => false), consignee = false) {
     showShipper = shipper;
+    showConsignee = consignee;
     showVat = vat;
     ownCount = ownNames.length;
     ownTypeIds = ownIds;
     bookOnly = ownBook;
-    labels = ['STT', 'Số container', carrier, ...(shipper ? ['Shipper'] : []), 'Ngày chuyến', 'Tuyến', 'Đơn giá', ...ownNames, 'Khác',
+    labels = ['STT', 'Số container', carrier, ...(shipper ? ['Shipper'] : []), ...(consignee ? ['Consignee'] : []), 'Ngày chuyến', 'Tuyến',
+      'Đơn giá', ...ownNames, 'Khác',
       ...(vat ? ['VAT 8%'] : []), 'Thành tiền'];
     // Cột phụ phí đủ cho tổng in đậm cỡ "117.000.000" cộng đệm hai bên; cột riêng chưa có khoản nào trong sổ chỉ cần chỗ cho
     // tên loại (xuống hai dòng) và dấu "–" (COT-PHU-PHI-01). Thiếu chỗ thì Tuyến và Shipper nhường, hai cột đó có "…".
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     // NUT-XOA-DONG-02: cột STT có ô tích trước số thứ tự; cột Thành tiền chừa lề phải cho nút ⋯ cuối dòng (36px + đệm).
-    wide = [60, 116, 88, ...(shipper ? [90] : []), 92, 150, 136, ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 160];
+    wide = [60, 116, 88, ...(shipper ? [90] : []), ...(consignee ? [90] : []), 92, 150, 136, ...ownEmpty.map(empty => empty ? 60 : 100), 100,
+      ...(vat ? [104] : []), 160];
     // SO-GON-08 gói 3: chỗ dư cho tên cột phí một dòng trước, Tuyến và Shipper có trần (so-khach-v7-chia-cot.js).
     const family = globalThis.getComputedStyle?.(root)?.fontFamily;
     const font = family ? `600 14px ${family}` : '';
@@ -90,13 +95,13 @@
   // Chỉ số cột: chuyến 0..tripCols-1 (cụm phụ phí từ feeStart()). Bản fixture còn ba cột phiếu thu ở cuối; bản live không
   // (SO-GON-06: phiếu thu là khối riêng ở đầu tháng).
   const tripCols = () => live ? labels.length : labels.length - 3;
-  // Cột phụ phí riêng đầu tiên (ngay sau Đơn giá): 8 khi có cột Shipper, 7 khi không. Cột VAT (nếu có) nằm giữa Khác và Thành tiền.
+  // Cột phụ phí riêng đầu tiên (ngay sau Đơn giá): 8 khi có cột Shipper, 7 khi không, thêm 1 khi có cột Consignee. Cột VAT (nếu có) nằm giữa Khác và Thành tiền.
   const feeStart = () => tripCols() - ownCount - 2 - (live && showVat ? 1 : 0);
   // Khung cột cho các phần vẽ bản live (ctx.columns): luôn đọc bố cục hiện tại, useLiveColumns đổi nó mỗi lần vẽ.
   // Ba cột của bảng phiếu thu đầu tháng (SO-GON-06): ngày trả, hình thức, số tiền kèm tham chiếu và tháng trừ nợ.
   const payTags = () => [190, 150, 300].map((width, index) => `<col style="width:${width}px" class="pay-col-${index}">`).join('');
   const columns = { count: () => labels.length, trip: tripCols, feeStart, unitPrice: () => feeStart() - 1, tags: colTags,
-    all: () => widths, shipper: () => showShipper, vat: () => live && showVat, shipperCell, payTags };
+    all: () => widths, shipper: () => showShipper, consignee: () => showConsignee, vat: () => live && showVat, shipperCell, consigneeCell, payTags };
   const cell = (value, classes = '') => `<td class="${classes}">${escape(value)}</td>`;
   const num = (value, classes = '') => cell(value, `num ${classes}`);
   const empty = (classes = '') => `<td class="${classes}"></td>`;
@@ -577,7 +582,7 @@
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
       const columnArgs = [shownFeeIds.map(feeTypeName), shipperRows.some(row => String(row?.shipper ?? '').trim() !== ''),
         shownFeeIds.map(id => usedTypes.has(id)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownFeeIds,
-        shownFeeIds.map(id => bookFeeIds.includes(id))];
+        shownFeeIds.map(id => bookFeeIds.includes(id)), data.consignee != null];
       useLiveColumns(...columnArgs);
       const updated = document.querySelector('#updated-at');
       const time = new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
