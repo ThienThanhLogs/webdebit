@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { planStep, summarize, parseSkipKeys, ruffPin, ruffMismatch, untrackedFiles, untrackedReason, withPathFirst } = require("./check.js");
+const { planStep, summarize, parseSkipKeys, ruffPin, ruffMismatch, untrackedFiles, untrackedReason, withPathFirst, venvRoots, sameDir } = require("./check.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const python = { name: "test:py   unittest", missing: () => "Python — tạo .venv" };
@@ -85,6 +85,23 @@ test("bẫy máy dev: ruff khác bản CI ghim thì chặn kèm lệnh chạy đ
   assert.equal(ruffMismatch("ruff 0.17.6\n", "0.17.6"), false);
   assert.equal(ruffMismatch(undefined, "0.17.6"), false, "không chạy được ruff: để bước lint:py tự báo");
   assert.equal(ruffMismatch("ruff 0.16.3\n", null), false);
+});
+
+test("bẫy máy dev: worktree tìm .venv ở cả checkout chính; checkout chính chỉ có chính nó", () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "check-venv-"));
+  const git = (...args) => assert.equal(spawnSync("git", args, { cwd: repo }).status, 0, args.join(" "));
+  try {
+    git("init", "-q");
+    // --orphan: worktree không cần commit, nên không có file object chỉ đọc làm rmSync báo EPERM trên Windows.
+    const wt = path.join(repo, "wt");
+    git("worktree", "add", "-q", "--orphan", "-b", "wt-thu", wt);
+    const fromWorktree = venvRoots(wt);
+    assert.ok(sameDir(fromWorktree[0], wt), "gốc đầu là worktree đang chạy");
+    assert.ok(fromWorktree.some((r) => sameDir(r, repo)), "có gốc checkout chính");
+    assert.equal(venvRoots(repo).length, 1, "checkout chính không lặp lại chính nó");
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
 });
 
 test("bẫy máy dev: file mới chưa git add bị bắt; đã add hoặc nằm trong .gitignore thì không", () => {
