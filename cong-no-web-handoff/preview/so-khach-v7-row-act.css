@@ -3,23 +3,22 @@
  * so-khach-v7-priority.css (lint:tok). */
 
 /* Ô tích + số thứ tự: bấm cả ô là tích (nhãn bọc cả hai). */
-.ledger td.row-stt{padding-left:6px;white-space:nowrap}
+.ledger td.row-stt{padding-left:0;white-space:nowrap}
 .row-pick-hit{display:inline-flex;align-items:center;gap:8px;color:var(--ink-2);cursor:pointer}
 .row-pick{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent-ink);cursor:pointer}
 .row-pick:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
 .trip-list tr:has(.row-pick:checked)>td,.ledger tr.adjustment:has(.row-pick:checked)>td{background:var(--accent-soft)}
 
-/* Nút ⋯: luôn hiện. Trong bảng chuyến nằm ở mép phải ô Thành tiền (ô chừa lề), ở danh sách phiếu giữa cột cuối. Nút nằm
+/* Nút ⋯: luôn hiện, không khung (SO-GON-08 gói 8: rê chuột hoặc Tab mới hiện khung). Nằm ở mép phải ô cuối dòng, thẳng mép phải chung của sổ. Nút nằm
  * tuyệt đối trong ô nên hàng giữ chiều cao cũ (35px chuyến, 33px phiếu). */
 .ledger td:has(>.row-more),.pay-list td:has(>.row-more){position:relative;padding-right:42px}
-.ledger td>.row-more,.pay-list td>.row-more{position:absolute;top:50%;right:6px;transform:translateY(-50%)}
+.ledger td>.row-more,.pay-list td>.row-more{position:absolute;top:50%;right:0;transform:translateY(-50%)}
 /* Cột Thành tiền chừa chỗ cho ⋯ ở mọi hàng (tiêu đề, chuyến, điều chỉnh, dòng cộng): số vẫn thẳng mép phải với tổng. */
 :is(.ledger,.ledger-head) .columns th.amount-h,.trip-list td.trip-amount,.ledger tr.subtotal td.amount-total,
 .ledger tr.adjustment>td.num:last-child{padding-right:42px}
 .pay-list td.pay-act:has(>.row-more){padding:0}
-.pay-list td.pay-act>.row-more{right:auto;left:50%;transform:translate(-50%,-50%)}
 .row-more{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:30px;height:30px;padding:0;
-  border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink-2);cursor:pointer}
+  border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);cursor:pointer}
 .row-more svg{width:18px;height:18px;fill:currentColor}
 .row-more:hover{border-color:var(--pin-line);background:var(--col-head);color:var(--ink)}
 .row-more[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}

@@ -2,8 +2,9 @@
 /* Sổ khách bản live: chia bề ngang cho các cột của bảng chuyến (SO-GON-08, gói 3). Hàm thuần; so-khach-v7-ui.js gọi mỗi lần
  * vùng sổ đổi bề ngang. Không đổi bộ cột, thứ tự cột hay bề ngang tối thiểu của từng cột.
  *
- * Khung chính 1280×560 (và 1265 khi có thanh cuộn) giữ đúng như trước gói 3: tới mốc REF_FIT, chỗ dư chia như cũ (Shipper
- * khoảng 2/5, Tuyến phần còn lại); thiếu chỗ thì Tuyến nhường tới 110px, rồi Shipper tới 70px.
+ * Khung chính 1280×560 (và 1265 khi có thanh cuộn): tới mốc REF_FIT, chỗ dư chia như trước gói 3 (Shipper khoảng 2/5, Tuyến
+ * phần còn lại); thiếu chỗ thì Tuyến nhường tới 110px, Shipper giữ tối thiểu SHIPPER_MIN (SO-GON-08 mục 20, gói 8: 20px Đơn giá
+ * bớt ra thành của Shipper, trước Shipper bị ép tới 70px và chữ chủ hàng thành "…").
  * Phần rộng hơn mốc (màn rộng) chia theo thứ tự:
  *   1. Cột phí riêng: được trước, tới khi tên loại phí nằm trên một dòng. Cột cần ít được trước, để nhiều tên vừa một dòng nhất.
  *   2. Tuyến và Shipper tới mức trần, để chúng không ăn hết chỗ dư.
@@ -12,6 +13,7 @@ const SoKhachV7ChiaCot = (() => {
   'use strict';
   const ROUTE_MAX = 300;
   const SHIPPER_MAX = 240;
+  const SHIPPER_MIN = 90;
   // Bề ngang dành cho cột ở khổ 1280 có thanh cuộn: vùng sổ đo được khoảng 1175px, trừ 28px lề; chừa thêm cho sai số phông chữ.
   const REF_FIT = 1160;
 
@@ -34,7 +36,7 @@ const SoKhachV7ChiaCot = (() => {
       if (fit && spare < 0) {
         const fromRoute = Math.min(-spare, wide[route] - 110);
         wide[route] -= fromRoute;
-        if (shipper >= 0) wide[shipper] -= Math.min(-spare - fromRoute, wide[shipper] - 70);
+        if (shipper >= 0) wide[shipper] -= Math.max(0, Math.min(-spare - fromRoute, wide[shipper] - SHIPPER_MIN));
       }
       return wide;
     }
@@ -82,6 +84,6 @@ const SoKhachV7ChiaCot = (() => {
     return Math.ceil(pen.measureText(text).width) + FEE_HEAD_PAD;
   }
 
-  return { spread, feeHeadWidth, ROUTE_MAX, SHIPPER_MAX, REF_FIT };
+  return { spread, feeHeadWidth, ROUTE_MAX, SHIPPER_MAX, SHIPPER_MIN, REF_FIT };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;

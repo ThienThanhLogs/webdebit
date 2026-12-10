@@ -6,7 +6,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 
 - Chọn khách: ô tìm theo tên khách, mặt hàng hoặc số cont; nút đổi khách trên tiêu đề.
 - Bốn thẻ trang: Tình hình, Sổ, Trao đổi, Hồ sơ.
-- Dải tháng theo năm; mỗi tháng một ô, ô đang xem tô đậm.
+- Dải tháng theo năm; tháng đang xem là thẻ trắng nối với khối bên dưới, tháng khác chỉ là chữ (rê chuột hiện thẻ), tháng không dữ liệu là chữ mờ.
 - Bảng chuyến của tháng: sửa tại ô số cont, hãng tàu, ngày chuyến, nơi đi, nơi đến, đơn giá; ô phụ phí mở chi tiết từng khoản; nút việc với từng chuyến; ô chọn nhiều chuyến.
 - Dòng cộng cuối bảng chuyến: nút "+ Điều chỉnh cả tháng" bên trái (tháng khóa thì tắt, rê chuột thấy lý do), chữ "Cộng" sát tổng từng cột tiền (điện thoại: "Cộng tháng, bằng Phát sinh", không có nút). Tháng một chuyến vẫn có dòng này.
 - Ghi phiếu thu: ngày trả, hình thức, số tiền, tham chiếu, ảnh chuyển khoản; bước Xem lại rồi mới Ghi phiếu. Còn có chia cho nhiều sổ và dán nhiều phiếu.
@@ -52,4 +52,5 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 - Phiếu thu trong bản thử trừ nợ đúng tháng của ngày thu, không phân bổ theo nợ cũ trước như máy chủ. Đừng lấy số nợ sau khi ghi phiếu ở bản thử làm bằng chứng cho luật phân bổ; luật đó kiểm bằng harness PostgreSQL.
 - Tháng trong dữ liệu giả là tháng trước và tháng hiện tại theo ngày chạy lệnh; chỉ tới ô tháng bằng `.month-chip:not(.on)`, không ghi cứng tháng.
 - Chrome thật có thanh cuộn dọc 15px mà trình duyệt không giao diện không vẽ: đổi bố cục bảng thì đo thêm ở khung rộng 1265.
+- Nút phụ (biểu tượng trên thanh chuyến, ⋯ của trang/dòng/phiếu, "Ẩn N cột phí trống", "+ Cột phí", "+ Điều chỉnh cả tháng") không có khung khi đứng yên, rê chuột hoặc Tab tới mới hiện (SO-GON-08 gói 8): tìm nút bằng chữ hoặc `aria-label`, đừng chờ thấy khung. Cột Đơn giá rộng 116px, sổ có bảng giá 136px.
 - Trang tự cập nhật mỗi 60 giây và có luồng "ai đang xem". Trong bản thử luồng "ai đang xem" bị làm câm, còn lượt tự cập nhật chỉ đọc lại dữ liệu giả.

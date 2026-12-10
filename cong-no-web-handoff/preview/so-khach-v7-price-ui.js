@@ -70,13 +70,13 @@
       task: ready && !confirm ? `<button class="price-table-apply">Điền giá theo bảng (${ready} chuyến)</button>` : '' };
   };
 
-  // Sau khi vẽ sổ: nhãn ngắn ở ô Đơn giá và khung hỏi lại dưới đầu sổ.
-  // SO-GON-07 (23/11/2026, người dùng chọn A): mỗi chuyến một dòng. Trước đây chữ nhỏ xuống dòng dưới số ("theo bảng",
-  // "bảng 55.000.000") làm mỗi chuyến cao hai dòng, một màn chỉ ~9 chuyến. Giờ: giá ghi theo bảng là bình thường, không in chữ
-  // (rê chuột thấy); khác bảng in nhãn "≠ bảng" cùng dòng; chưa có giá thì chữ "chưa có giá" đổi thành lý do ngắn. Số của bảng
-  // và câu đầy đủ ở chữ rê chuột.
+  // Sau khi vẽ sổ: nhãn ngắn ở ô Đơn giá và khung hỏi lại dưới đầu sổ. SO-GON-07 (23/11/2026, người dùng chọn A): mỗi chuyến một
+  // dòng (trước chữ nhỏ xuống dòng dưới số làm mỗi chuyến cao hai dòng). Giá ghi theo bảng không in chữ (rê chuột thấy); khác bảng
+  // in nhãn "≠ bảng" cùng dòng; chưa có giá thì "chưa có giá" đổi thành lý do ngắn; số của bảng và câu đầy đủ ở chữ rê chuột.
+  // SO-GON-08 gói 8: các chữ này cần chỗ nên sổ có bảng giá giữ cột Đơn giá 136px (sổ khác 116px); đổi has_table thì sổ vẽ lại.
   const REASONS = { UNKNOWN_LOCATION: ['ngoài bảng giá', 'Nơi đi chưa có trong bảng giá'], UNKNOWN_DESTINATION: ['chưa có đích', 'Bảng giá chưa có giá cho nơi đến này, cũng chưa có giá chung (Nơi đến trống) của nơi đi'], NO_PERIOD: ['ngoài ngày có giá', 'Bảng giá chưa có giá cho ngày chuyến này'],
     NO_DATE: ['thiếu ngày', 'Chuyến thiếu ngày nên chưa tra được giá'], NO_ORIGIN: ['thiếu nơi đi', 'Chuyến thiếu nơi đi nên chưa tra được giá'], NO_DESTINATION: ['thiếu nơi đến', 'Chuyến thiếu nơi đến mà nơi đi chỉ có giá theo từng nơi đến'] };
+  ctx.priceTableOn = () => status?.has_table === true;
   ctx.priceAfterRender = active => {
     if (!active || !status) return;
     for (const row of status.trips) {

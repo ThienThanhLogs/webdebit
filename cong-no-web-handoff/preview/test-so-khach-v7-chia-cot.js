@@ -3,8 +3,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('./so-khach-v7-chia-cot.js');
 
-// STT, Số container, Hãng tàu, Shipper, Ngày chuyến, Tuyến, Đơn giá, bốn cột phí riêng trống, Khác, Thành tiền.
-const base = [60, 116, 88, 90, 92, 150, 136, 60, 60, 60, 60, 100, 160];
+// STT, Số container, Hãng tàu, Shipper, Ngày chuyến, Tuyến, Đơn giá, bốn cột phí riêng trống, Khác, Thành tiền
+// (bề ngang tối thiểu như so-khach-v7-ui.js; Đơn giá 116px từ SO-GON-08 gói 8).
+const base = [60, 116, 88, 90, 92, 150, 116, 60, 60, 60, 60, 100, 160];
 const sum = list => list.reduce((total, value) => total + value, 0);
 const fees = [100, 120, 95, 95].map((need, index) => ({ index: 7 + index, need }));
 
@@ -18,7 +19,7 @@ test('màn rộng: cột phí được trước tới khi tên một dòng; Tuy�
 });
 
 test('khổ 1280 trở xuống: đúng phép chia cũ (Shipper khoảng 2/5 chỗ dư, Tuyến phần còn lại), cột phí không lấy gì', () => {
-  const few = [60, 116, 88, 90, 92, 150, 136, 100, 160];
+  const few = [60, 116, 88, 90, 92, 150, 116, 100, 160];
   const wide = C.spread(few, { fit: C.REF_FIT, route: 5, shipper: 3 });
   const extra = C.REF_FIT - sum(few);
   assert.deepEqual([wide[3], wide[5]], [90 + Math.floor(extra / 2.4 + 10), 150 + extra - Math.floor(extra / 2.4 + 10)]);
@@ -33,9 +34,13 @@ test('vượt mốc ít: cột phí cần ít được trước, Tuyến và Shi
   assert.equal(sum(wide), sum(base) + 70);
 });
 
-test('thiếu chỗ (1280 nhiều cột): Tuyến nhường tới 110 rồi Shipper tới 70, như trước gói 3', () => {
+test('thiếu chỗ (1280 nhiều cột): Tuyến nhường tới 110, Shipper giữ 90 (SO-GON-08 mục 20, gói 8)', () => {
   assert.deepEqual(C.spread(base, { fit: sum(base) - 30, route: 5, shipper: 3, fees }).slice(3, 6), [100, 92, 110]);
-  assert.deepEqual(C.spread(base, { fit: sum(base) - 60, route: 5, shipper: 3, fees }).slice(3, 6), [70, 92, 110]);
+  assert.deepEqual(C.spread(base, { fit: sum(base) - 60, route: 5, shipper: 3, fees }).slice(3, 6), [C.SHIPPER_MIN, 92, 110]);
+  // Thiếu nhiều hơn chỗ hai cột nhường được: Shipper vẫn 90 (trước bị ép tới 70, chữ chủ hàng thành "…"); bảng cuộn ngang.
+  const tight = C.spread(base, { fit: sum(base) - 200, route: 5, shipper: 3, fees });
+  assert.deepEqual(tight.slice(3, 7), [90, 92, 110, 116]);
+  assert.ok(sum(tight) > sum(base) - 200);
 });
 
 test('chưa đo được vùng sổ hoặc sổ không có Shipper', () => {

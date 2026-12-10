@@ -3439,6 +3439,7 @@ const SoKhachV7Ctx = (() => {
     vatSetting: ['vat', 'móc', 'core', 'nút VAT trên thanh chuyến (cài đặt sổ), ghi trạng thái tháng hiện tại (VAT-SO-01)'],
     priceButtons: ['price', 'móc', 'core', 'nút của bảng giá ở đầu sổ: { task: Điền giá theo bảng (thanh việc), setting: nút Bảng giá trên thanh chuyến }'],
     priceAfterRender: ['price', 'móc', 'core', 'chữ nhỏ giá theo bảng ở ô Đơn giá sau khi vẽ'],
+    priceTableOn: ['price', 'móc', 'core', 'sổ có bảng giá: ô Đơn giá có thể in nhãn "≠ bảng" hay lý do thiếu giá nên cột rộng 136px (SO-GON-08 gói 8)'],
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
     receiptButton: ['receipts', 'móc', 'core', 'nút ghi phiếu thu từ Sheet ở đầu sổ'],
     receiptsAfterRender: ['receipts', 'móc', 'core', 'khung phiếu thu Sheet sau khi vẽ'],
@@ -9600,13 +9601,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       task: ready && !confirm ? `<button class="price-table-apply">Điền giá theo bảng (${ready} chuyến)</button>` : '' };
   };
 
-  // Sau khi vẽ sổ: nhãn ngắn ở ô Đơn giá và khung hỏi lại dưới đầu sổ.
-  // SO-GON-07 (23/11/2026, người dùng chọn A): mỗi chuyến một dòng. Trước đây chữ nhỏ xuống dòng dưới số ("theo bảng",
-  // "bảng 55.000.000") làm mỗi chuyến cao hai dòng, một màn chỉ ~9 chuyến. Giờ: giá ghi theo bảng là bình thường, không in chữ
-  // (rê chuột thấy); khác bảng in nhãn "≠ bảng" cùng dòng; chưa có giá thì chữ "chưa có giá" đổi thành lý do ngắn. Số của bảng
-  // và câu đầy đủ ở chữ rê chuột.
+  // Sau khi vẽ sổ: nhãn ngắn ở ô Đơn giá và khung hỏi lại dưới đầu sổ. SO-GON-07 (23/11/2026, người dùng chọn A): mỗi chuyến một
+  // dòng (trước chữ nhỏ xuống dòng dưới số làm mỗi chuyến cao hai dòng). Giá ghi theo bảng không in chữ (rê chuột thấy); khác bảng
+  // in nhãn "≠ bảng" cùng dòng; chưa có giá thì "chưa có giá" đổi thành lý do ngắn; số của bảng và câu đầy đủ ở chữ rê chuột.
+  // SO-GON-08 gói 8: các chữ này cần chỗ nên sổ có bảng giá giữ cột Đơn giá 136px (sổ khác 116px); đổi has_table thì sổ vẽ lại.
   const REASONS = { UNKNOWN_LOCATION: ['ngoài bảng giá', 'Nơi đi chưa có trong bảng giá'], UNKNOWN_DESTINATION: ['chưa có đích', 'Bảng giá chưa có giá cho nơi đến này, cũng chưa có giá chung (Nơi đến trống) của nơi đi'], NO_PERIOD: ['ngoài ngày có giá', 'Bảng giá chưa có giá cho ngày chuyến này'],
     NO_DATE: ['thiếu ngày', 'Chuyến thiếu ngày nên chưa tra được giá'], NO_ORIGIN: ['thiếu nơi đi', 'Chuyến thiếu nơi đi nên chưa tra được giá'], NO_DESTINATION: ['thiếu nơi đến', 'Chuyến thiếu nơi đến mà nơi đi chỉ có giá theo từng nơi đến'] };
+  ctx.priceTableOn = () => status?.has_table === true;
   ctx.priceAfterRender = active => {
     if (!active || !status) return;
     for (const row of status.trips) {
@@ -13006,9 +13007,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       + `<span class="month-lock-text">${locked ? 'Đã khóa' : 'Đang mở'}</span>`;
     const debitButton = debit ? `<button class="debit-open" data-month="${escape(key)}" aria-haspopup="dialog" aria-label="Debit note tháng ${label}" title="Debit note tháng ${label}"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></svg></button>` : '';
     const part = (name, value, cls) => `<span class="${cls}">${name} <b>${fmt(value)}${cls === 'month-end' && value != null ? ' đ' : ''}</b></span>`;
-    const stats = `${part('Nợ đầu tháng', item.prior_months_vnd, 'month-prior')}<i aria-hidden="true">+</i>`
-      + `${part('Phát sinh', totals.chargesVnd, 'month-charges')}<i aria-hidden="true">−</i>${part('Khách trả', totals.receivedVnd, 'month-received')}`
-      + `<i aria-hidden="true">=</i>${part('Còn nợ cuối tháng', item.end_of_month_vnd, 'month-end')}`;
+    // SO-GON-08 gói 8: dấu + và − vẽ bằng CSS ngay trước số (so-khach-v7-priority.css), không còn cột dấu riêng.
+    const stats = `${part('Nợ đầu tháng', item.prior_months_vnd, 'month-prior')}${part('Phát sinh', totals.chargesVnd, 'month-charges')}`
+      + `${part('Khách trả', totals.receivedVnd, 'month-received')}${part('Còn nợ cuối tháng', item.end_of_month_vnd, 'month-end')}`;
     return `<tr class="month"><th colspan="${columns.count()}" scope="rowgroup"><span class="month-title">THÁNG ${label}${lock}${debitButton}`
       + `</span></th></tr><tr class="month-summary"><td colspan="${columns.count()}"><div class="month-summary-layout">`
       + `<em class="month-stats" aria-label="Đối chiếu số nợ tháng ${label}">${stats}</em><div class="month-pay-slot"></div></div></td></tr>`;
@@ -14089,8 +14090,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 /* Sổ khách bản live: chia bề ngang cho các cột của bảng chuyến (SO-GON-08, gói 3). Hàm thuần; so-khach-v7-ui.js gọi mỗi lần
  * vùng sổ đổi bề ngang. Không đổi bộ cột, thứ tự cột hay bề ngang tối thiểu của từng cột.
  *
- * Khung chính 1280×560 (và 1265 khi có thanh cuộn) giữ đúng như trước gói 3: tới mốc REF_FIT, chỗ dư chia như cũ (Shipper
- * khoảng 2/5, Tuyến phần còn lại); thiếu chỗ thì Tuyến nhường tới 110px, rồi Shipper tới 70px.
+ * Khung chính 1280×560 (và 1265 khi có thanh cuộn): tới mốc REF_FIT, chỗ dư chia như trước gói 3 (Shipper khoảng 2/5, Tuyến
+ * phần còn lại); thiếu chỗ thì Tuyến nhường tới 110px, Shipper giữ tối thiểu SHIPPER_MIN (SO-GON-08 mục 20, gói 8: 20px Đơn giá
+ * bớt ra thành của Shipper, trước Shipper bị ép tới 70px và chữ chủ hàng thành "…").
  * Phần rộng hơn mốc (màn rộng) chia theo thứ tự:
  *   1. Cột phí riêng: được trước, tới khi tên loại phí nằm trên một dòng. Cột cần ít được trước, để nhiều tên vừa một dòng nhất.
  *   2. Tuyến và Shipper tới mức trần, để chúng không ăn hết chỗ dư.
@@ -14099,6 +14101,7 @@ const SoKhachV7ChiaCot = (() => {
   'use strict';
   const ROUTE_MAX = 300;
   const SHIPPER_MAX = 240;
+  const SHIPPER_MIN = 90;
   // Bề ngang dành cho cột ở khổ 1280 có thanh cuộn: vùng sổ đo được khoảng 1175px, trừ 28px lề; chừa thêm cho sai số phông chữ.
   const REF_FIT = 1160;
 
@@ -14121,7 +14124,7 @@ const SoKhachV7ChiaCot = (() => {
       if (fit && spare < 0) {
         const fromRoute = Math.min(-spare, wide[route] - 110);
         wide[route] -= fromRoute;
-        if (shipper >= 0) wide[shipper] -= Math.min(-spare - fromRoute, wide[shipper] - 70);
+        if (shipper >= 0) wide[shipper] -= Math.max(0, Math.min(-spare - fromRoute, wide[shipper] - SHIPPER_MIN));
       }
       return wide;
     }
@@ -14169,7 +14172,7 @@ const SoKhachV7ChiaCot = (() => {
     return Math.ceil(pen.measureText(text).width) + FEE_HEAD_PAD;
   }
 
-  return { spread, feeHeadWidth, ROUTE_MAX, SHIPPER_MAX, REF_FIT };
+  return { spread, feeHeadWidth, ROUTE_MAX, SHIPPER_MAX, SHIPPER_MIN, REF_FIT };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
 ;
@@ -14224,7 +14227,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
   const shipperCell = html => showShipper ? html : '';
   // SK-N5: sổ chuyến bộ (transport_mode BO của khách) ghi biển số ở ô carrier nên cột tên "Xe"; chưa biết loại sổ thì giữ "Hãng tàu".
   function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = [],
-    ownBook = ownNames.map(() => false)) {
+    ownBook = ownNames.map(() => false), priceTable = false) {
     showShipper = shipper;
     showVat = vat;
     ownCount = ownNames.length;
@@ -14236,14 +14239,18 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
     // tên loại (xuống hai dòng) và dấu "–" (COT-PHU-PHI-01). Thiếu chỗ thì Tuyến và Shipper nhường, hai cột đó có "…".
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     // NUT-XOA-DONG-02: cột STT có ô tích trước số thứ tự; cột Thành tiền chừa lề phải cho nút ⋯ cuối dòng (36px + đệm).
-    wide = [60, 116, 88, ...(shipper ? [90] : []), 92, 150, 136, ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 160];
+    // SO-GON-08 mục 20 (gói 8): Đơn giá 116px (trước 136), vừa số hàng trăm triệu và "chưa có giá" kèm giá booking; sổ có bảng
+    // giá giữ 136px cho nhãn "≠ bảng" và lý do thiếu giá cùng dòng với số (SO-GON-07).
+    wide = [60, 116, 88, ...(shipper ? [90] : []), 92, 150, priceTable ? 136 : 116, ...ownEmpty.map(empty => empty ? 60 : 100), 100, ...(vat ? [104] : []), 160];
     // SO-GON-08 gói 3: chỗ dư cho tên cột phí một dòng trước, Tuyến và Shipper có trần (so-khach-v7-chia-cot.js).
     const family = globalThis.getComputedStyle?.(root)?.fontFamily;
     const font = family ? `600 14px ${family}` : '';
     const fees = ownNames.map((name, index) => ({ index: labels.indexOf('Đơn giá') + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
-    wide = SoKhachV7ChiaCot.spread(wide, { fit: fitWidth ? Math.floor(fitWidth) - 28 : 0, route: labels.indexOf('Tuyến'), shipper: shipper ? 3 : -1, fees });
+    // Chỗ cho cột = vùng sổ trừ lề bảng 14px hai bên và viền thẻ chuyến 1px hai bên (SO-GON-08 gói 8: trước chỉ trừ 28 nên bảng
+    // phình 2px, ⋯ cuối dòng lệch khỏi mép phải chung).
+    wide = SoKhachV7ChiaCot.spread(wide, { fit: fitWidth ? Math.floor(fitWidth) - 30 : 0, route: labels.indexOf('Tuyến'), shipper: shipper ? 3 : -1, fees });
     // Vẫn không vừa (nhiều cột riêng ở màn 1280): bảng chuyến cuộn ngang trong khung như màn hẹp; tiêu đề cột đi cùng bảng.
-    feeOver = Boolean(fitWidth) && wide.reduce((sum, value) => sum + value, 0) + 28 > Math.floor(fitWidth);
+    feeOver = Boolean(fitWidth) && wide.reduce((sum, value) => sum + value, 0) + 30 > Math.floor(fitWidth);
     widths = colTags(0, wide.length);
   }
   let fitWidth = 0;
@@ -14752,7 +14759,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
       const columnArgs = [shownFeeIds.map(feeTypeName), shipperRows.some(row => String(row?.shipper ?? '').trim() !== ''),
         shownFeeIds.map(id => usedTypes.has(id)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownFeeIds,
-        shownFeeIds.map(id => bookFeeIds.includes(id))];
+        shownFeeIds.map(id => bookFeeIds.includes(id)), ctx.priceTableOn?.() === true];
       useLiveColumns(...columnArgs);
       const updated = document.querySelector('#updated-at');
       const time = new Date().toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
