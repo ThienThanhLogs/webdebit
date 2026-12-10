@@ -208,9 +208,10 @@ class TripSourceMatchTests(unittest.TestCase):
                 (3, {"A": "1", "B": "ABCU1234567", "C": "06/03/2026", "D": "40000000", "E": "40000000"})]
         source = {"tabs": {"CONT_NGUON": [NGUON_HEAD, ["ABCU1234567", "06/03/2026", "BK1", "FAKE OWNER ZQ", "BIỂN", ""],
                                           ["WXYZ7654321", "09/03/2026", "BK2", "FAKE OWNER ZQ", "BIỂN", ""]]}}
+        loader = match._sheet_loader()   # chỉ đường --xlsx nạp loader sổ gốc
         with tempfile.TemporaryDirectory() as folder, \
-                patch.object(match.loader, "workbook_rows", return_value=[("FAKE BOOK", book)]), \
-                patch.object(match.loader, "tong_commodities", return_value={}):
+                patch.object(loader, "workbook_rows", return_value=[("FAKE BOOK", book)]), \
+                patch.object(loader, "tong_commodities", return_value={}):
             args = ["--xlsx", "so-goc.xlsx", "--source", str(write(folder, "src.json", source)), "--end-month", "2026-10"]
             buffer = io.StringIO()
             with redirect_stdout(buffer):

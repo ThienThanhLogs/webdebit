@@ -4,6 +4,7 @@ Hai luật, mọi nơi đọc Sheet hoặc gửi giá trị chữ xuống SQL d�
 
 - Chữ mô tả (hãng tàu, chủ hàng, nơi đi, nơi đến): cắt khoảng trắng hai đầu; chuỗi rỗng là NULL (`text_or_none`). Không bao giờ áp cho
   trường tiền: ô tiền trống là NULL, không phải 0, và chuỗi "0" vẫn là chữ "0".
+- Tên tab, tên sổ, tiêu đề cột khi so khớp: viết hoa, bỏ dấu, mọi ký tự ngoài A-Z0-9 thành một khoảng trắng (`normalized`).
 - Mã container: một ô có đúng một mã theo mẫu 4 chữ + 7 số (ISO 6346) kèm chữ đi cùng ("MAUU5500001-mã chưa up") thì mã là phần ISO,
   phần còn lại là ghi chú (`split_container`). Ô có hai mã hoặc không có mã ISO thì giữ nguyên, không đoán.
 
@@ -13,6 +14,7 @@ SQL giữ cùng luật ở chỗ so trước–sau (`nullif(btrim(...),'')` tron
 from __future__ import annotations
 
 import re
+import unicodedata
 from decimal import Decimal
 from typing import Any
 
@@ -23,6 +25,16 @@ NUMBER_CELL = re.compile(r"[0-9]+(?:\.[0-9]+)?(?:E\+?[0-9]{1,2})?")
 LARGE_NUMBER = re.compile(r"[1-9](?:\.[0-9]+)?E\+?(?:[7-9]|[12][0-9])")
 # Ô chữ của dòng sổ gốc có thể đã chép từ ô số (nơi đi là dãy 12 chữ số), theo tên trong `display` và trong `current`.
 LEGACY_TEXT_CELLS = (("display", ("container", "from", "to")), ("current", ("container", "origin", "destination")))
+
+
+def normalized(value: str) -> str:
+    """"Cont nguồn" -> "CONT NGUON": viết hoa, Đ thành D, bỏ dấu, mỗi chuỗi ký tự ngoài A-Z0-9 thành một khoảng trắng.
+
+    Cùng luật với `normalized` của loader sổ gốc (tools/v7_load_real_copy.py; đổi loader thì Deploy hao dừng ở cổng nên không sửa
+    file đó), test giữ hai hàm cho cùng kết quả. Luật ghép booking dùng bản này để lượt so sổ web với booking mỗi giờ không nạp loader
+    (đợt 1 của specs/go-ma-theo-sheet-so-no.md)."""
+    text = unicodedata.normalize("NFD", value.upper().replace("Đ", "D"))
+    return re.sub(r"[^A-Z0-9]+", " ", "".join(char for char in text if not unicodedata.combining(char))).strip()
 
 
 def plain_number(value: Any) -> Any:
