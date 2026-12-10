@@ -172,8 +172,9 @@ Thứ tự:
       lạ thì bộ đọc bỏ; tên máy lấy theo khóa (`tests/test_v7_job_status.py`).
 - [x] Test máy canh: máy im 21 phút trong giờ thì báo, ngoài giờ không; job lỗi hai lượt liền thì báo, một lượt thì không;
       `paused` không báo (`tests/test_v7_job_status.py`).
-- [ ] Trên bản thử (staging): tắt máy báo của một PC 25 phút trong giờ thì check "máy PC" đỏ và có email; bật lại thì xanh. Ghi
-      vào nhật ký triển khai.
+- [x] Trên bản thử (staging): tắt máy báo của một PC 25 phút trong giờ thì check "máy PC" đỏ và có email; bật lại thì xanh. Ghi
+      vào nhật ký triển khai. Làm trên `hao` thật 10/12/2026 (người dùng bảo thử ngay): đỏ 14:32, xanh 14:47, có email cả hai
+      chiều ([nhật ký](../docs/deploys/2026-12-10-moi-job-cai.md#thử-báo-tiêu-chí-của-spec)).
 - [ ] Tab Máy chạy hiện khối Mọi job với ba máy; người dùng mở trên điện thoại và máy tính, xác nhận đọc được.
 - [ ] Phần 3: mọi `code.pin` khớp commit trên GitHub, máy báo không còn job nào có file sửa tay.
 
