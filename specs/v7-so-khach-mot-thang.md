@@ -18,7 +18,7 @@ Trạng thái: ĐỀ XUẤT (Claude, 1/11/2026). Bước 04 (giao diện) của 
 
 1. Thấy **một tháng**: tháng đang làm. Nếu tháng hiện tại chưa có gì thì là tháng gần nhất có số liệu. Mở từ Công nợ theo tháng, Đòi nợ (`?month=`) hay từ một việc chờ (`?loc=`) thì là tháng đó.
 2. Đầu tháng có một dòng tóm tắt: **Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng**, cạnh đó là trạng thái khóa (bấm để khóa/mở, vẫn hỏi lại) và Debit note.
-3. Muốn xem tháng khác thì bấm chip tháng ở hàng trên. Hàng chip là chỗ chọn tháng duy nhất. Sổ đổi sang tháng đó và cuộn về đầu sổ.
+3. Muốn xem tháng khác thì bấm chip tháng ở hàng trên. Hàng chip là chỗ chọn tháng duy nhất. Sổ đổi sang tháng đó; đang cuộn giữa tháng (đầu tháng khuất dưới phần dính) thì cuộn về đầu sổ, đầu tháng còn trong tầm nhìn thì trang đứng yên (10/12/2026: cuộn lúc đó đẩy dải việc phía trên ra khỏi màn, trang trượt mỗi lần đổi tháng).
 4. Đổi ngày một chuyến sang tháng khác (hỏi lại như cũ): sổ đi theo dòng sang tháng mới, dòng tô vàng "Vừa chuyển từ T…". Tháng cũ giữ dòng mờ "đã chuyển sang tháng …" có Xem (sang tháng mới, tới đúng dòng) và Hoàn tác.
 
 ## Đối chiếu dữ liệu và code hiện có (bước 2)
@@ -40,7 +40,7 @@ Trạng thái: ĐỀ XUẤT (Claude, 1/11/2026). Bước 04 (giao diện) của 
 
 - [x] Mở sổ: chỉ một bảng tháng; không còn nút "Xem chi tiết"/"Thu gọn"; chip của tháng đó được tô.
 - [x] Tháng mặc định: `?month=` > tháng của `?loc=` > tháng hiện tại có số liệu > tháng gần nhất có số liệu.
-- [x] Bấm chip: đổi tháng, cuộn về đầu sổ; dòng tóm tắt đúng bốn số của GET.
+- [x] Bấm chip: đổi tháng, cuộn về đầu sổ khi đầu tháng đã khuất, đứng yên khi còn thấy; dòng tóm tắt đúng bốn số của GET.
 - [x] Đổi ngày sang tháng khác: sổ sang tháng mới, dòng vàng; tháng cũ có dòng mờ; Xem chuyển tháng tới đúng dòng; Hoàn tác như cũ.
 - [x] Màn 1280×560 và màn rộng: bảng chiếm hết bề ngang vùng sổ, tiêu đề cột thẳng hàng với cột của bảng tháng.
 - [x] Ô Khác một dòng.
