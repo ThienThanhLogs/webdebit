@@ -301,6 +301,25 @@ test('Còn nợ cuối tháng cùng một hàng với nhãn; ghi chú, trừ n�
     allocations: ['2026-06-01', '2026-07-01', '2026-08-01'].map(month => ({ month, amount_vnd: '2198000000', kind: 'debt', superseded_by_event: null })) }];
 }));
 
+// SO-GON-08 gói 6: số Còn nợ 22px. Phông rộng hơn Segoe UI (DejaVu Sans của runner Ubuntu: nhãn và số cần 372px, ô có
+// 357px) thì khối tổng tháng nở theo nội dung chứ không bẻ số xuống dòng. Giãn chữ của số để giả phông rộng trên mọi máy.
+test('Số Còn nợ dài hơn ô (phông rộng): khối tổng tháng nở ra, số vẫn cùng hàng với nhãn và nằm trong khối', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 848 });
+  await reload(page);
+  await viewMonth(page, '2026-09');
+  await page.addStyleTag({ content: '.month-stats .month-end b{letter-spacing:4px}' });
+  const line = await page.locator('.month-end').evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node.firstChild);
+    const label = range.getBoundingClientRect(), money = node.querySelector('b').getBoundingClientRect();
+    const stats = document.querySelector('.month-stats').getBoundingClientRect();
+    return { sameLine: label.bottom > money.top && money.bottom > label.top, wider: stats.width > 420, inside: money.right <= stats.right };
+  });
+  assert.deepEqual(line, { sameLine: true, wider: true, inside: true });
+}, world => {
+  world.monthValues = { '2026-09-01': { prior_months_vnd: '25334328759', charges_vnd: '860000000', received_vnd: '6594000000', end_of_month_vnd: '19600328759' } };
+}));
+
 test('Trang chọn khách: ô tìm sẵn con trỏ, đủ mọi sổ theo nhóm, không lặp mặt hàng, gõ thì lọc, Enter mở dòng đầu', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.goto(new URL('/so-khach-v7-live.html', page.url()).href);
