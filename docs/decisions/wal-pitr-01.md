@@ -4,8 +4,8 @@
 
 ## Quyết định
 
-ĐỀ XUẤT (Claude, 8/12/2026, trong việc "vận hành theo chuẩn ngành" người dùng giao qua phiên điều phối). Chưa chốt: đưa bản sao
-lưu (dù đã mã hóa) lên cloud là quyết định của người dùng.
+ĐỀ XUẤT (Claude, 8/12/2026, trong việc "vận hành theo chuẩn ngành" người dùng giao qua phiên điều phối). Phần đưa bản sao lưu
+(đã mã hóa) lên cloud: người dùng chốt 10/12/2026 (mục "Bổ sung 10/12/2026").
 
 Hiện tại `pg_dump` mỗi giờ 6–22 giờ và mỗi đêm, PC kéo về: `hao` chết thì mất tối đa khoảng 1 giờ 45 phút trong giờ nhập, đêm
 tính từ bản 02:40 ([`van-hanh.md`](../van-hanh.md#khi-hao-chết)). Từ 1/12/2026 web là nơi nhập duy nhất, nên phần mất phải nhập
@@ -77,6 +77,20 @@ sau khi khởi động lại.
 
 ĐÃ TRIỂN KHAI trên `hao` 9/12/2026, 04:57–05:05 giờ VN, ĐÃ KIỂM CHỨNG (`check` đạt, `pg_stat_archiver` không lỗi, bản full
 đầu, API và kiểm sau deploy đạt): [nhật ký](../deploys/2026-12-09-luu-wal.md).
+
+## Bổ sung 10/12/2026: kho R2
+
+ĐÃ CHỐT phần cloud (người dùng, 10/12/2026, trong chat): đồng ý đưa WAL và bản nền đã mã hóa lên Cloudflare R2. Người dùng nhờ
+Claude thao tác Cloudflare trong trình duyệt của app Claude: Claude tạo bucket và khóa R2 (đọc/ghi đối tượng, chỉ bucket đó) trên
+tài khoản của người dùng; người dùng tự dán khóa vào script trên `hao`, Claude không gõ hay đọc khóa. Mật khẩu mã hóa sinh trên
+`hao`, người dùng lưu vào trình quản lý mật khẩu; bản thứ hai theo gói cấu hình `v7-config` từ lượt 02:50 kế tiếp (mục 3).
+
+Số kho theo thứ tự cài, ngược mục 2: trên `hao` kho 1 là `/srv/pgbackrest`, kho 2 là R2. Không đánh số lại kho đang chạy; runbook,
+[rebuild-hao.md](../rebuild-hao.md) và [van-hanh.md](../van-hanh.md) ghi theo số thật (lệnh phục hồi từ R2 là `--repo=2`).
+Thêm kho không cần khởi động lại PostgreSQL. Tài khoản R2 chỉ còn bucket này (hai bucket của công cụ khác người dùng cho xóa cùng
+ngày), nên mức miễn phí ở trên dành trọn cho kho.
+
+ĐÃ TRIỂN KHAI trên `hao` 10/12/2026, ĐÃ KIỂM CHỨNG: [nhật ký](../deploys/2026-12-10-wal-r2.md).
 
 ## Hiệu lực và giới hạn
 

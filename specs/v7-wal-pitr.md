@@ -1,7 +1,8 @@
 # Lưu WAL liên tục và phục hồi về một thời điểm (pgBackRest)
 
 Trạng thái: ĐỀ XUẤT (Claude, 8/12/2026, [`WAL-PITR-01`](../docs/decisions/wal-pitr-01.md)); kho trên máy ĐÃ CÀI trên `hao` 9/12/2026
-([nhật ký](../docs/deploys/2026-12-09-luu-wal.md)); kho R2 chờ người dùng đồng ý đưa bản đã mã hóa lên cloud.
+([nhật ký](../docs/deploys/2026-12-09-luu-wal.md)); kho R2 ĐÃ CÀI 10/12/2026, là kho 2 trên `hao`
+([nhật ký](../docs/deploys/2026-12-10-wal-r2.md)).
 
 ## Đầu ra
 
@@ -44,11 +45,12 @@ Trạng thái: ĐỀ XUẤT (Claude, 8/12/2026, [`WAL-PITR-01`](../docs/decision
   mục khác; đọc thư mục theo `WEBDEBIT_WAL_STATUS_DIR`.
 - [x] `tests/test_v7_backup_config.py`: `/etc/pgbackrest.conf` trong `CONFIG_PATHS`.
 - [x] `tools/rehearse_wal_pitr.sh` trong Docker trên PC: mọi bước đạt (Bằng chứng).
-- [ ] Người dùng đồng ý đưa bản đã mã hóa lên R2, tự tạo bucket và khóa, tự điền vào `hao`.
+- [x] Người dùng đồng ý đưa bản đã mã hóa lên R2 (10/12/2026); bucket và khóa tạo trên tài khoản của người dùng, người dùng tự dán
+  khóa vào `hao`.
 - [x] Kho trên máy: cài trên `hao` 9/12/2026 bản một kho, `check` đạt, bản full đầu, `pg_stat_archiver` không lỗi
   ([nhật ký](../docs/deploys/2026-12-09-luu-wal.md)). Máy canh lượt thật không báo lưu WAL: kiểm sau khi mã máy canh lên release.
-- [ ] Kho R2: cài trên `hao` theo runbook L1–L4 (xin lượt, ngoài giờ nhập, nhật ký trong `docs/deploys/`): `pgbackrest check` đạt, bản
-  full ở hai kho, máy canh lượt thật không báo lưu WAL.
+- [x] Kho R2: cài trên `hao` 10/12/2026 là kho 2 (không cần khởi động lại): `pgbackrest check` đạt, bản full ở hai kho, máy canh
+  không báo lưu WAL, phục hồi thật từ R2 ra cụm tạm đạt ([nhật ký](../docs/deploys/2026-12-10-wal-r2.md)).
 - [ ] Sau khi cài: thêm PITR từ kho thật vào diễn tập hằng tuần (việc sau).
 
 ## Hoàn tác
