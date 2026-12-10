@@ -40,8 +40,9 @@ test('Sổ 9 tháng: lúc mở chỉ một tháng (tháng hiện tại) với d�
   const list = await sections(page);
   assert.deepEqual(list.map(item => item.id), [`thang-${MONTHS[8]}`]);
   assert.ok(list[0].open);
-  // Dòng tóm tắt: Nợ đầu tháng + Phát sinh − Khách trả = Còn nợ cuối tháng, số lấy nguyên từ GET.
-  assert.match(list[0].bar, new RegExp(`Nợ đầu tháng 0\\s*\\+\\s*Phát sinh 30\\.000\\.000\\s*−\\s*Khách trả 0\\s*=\\s*Còn nợ cuối tháng ${dots(endOf(8))}`));
+  // Dòng tóm tắt: Nợ đầu tháng, Phát sinh, Khách trả, Còn nợ cuối tháng, số lấy nguyên từ GET. SO-GON-08 gói 8: dấu + và − vẽ
+  // bằng CSS sát số (chỉ để nhìn), không nằm trong chữ; dòng cộng không còn dấu "=".
+  assert.match(list[0].bar, new RegExp(`Nợ đầu tháng 0\\s*Phát sinh 30\\.000\\.000\\s*Khách trả 0\\s*Còn nợ cuối tháng ${dots(endOf(8))}`));
   assert.equal(await page.locator('.month-lock').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('.month-toggle, table.month-collapsed').count(), 0);
   // 9 tháng × 30 chuyến: lúc mở chỉ vẽ 30 dòng.
@@ -77,7 +78,8 @@ test('Màn 1280 trên Chrome Windows (thanh cuộn dọc 15px, khung nhìn 1265)
   const geo = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     money: [...document.querySelectorAll('.ledger-head col')].slice(-3).map(col => parseInt(col.style.width, 10)) }));
   assert.equal(geo.overflow, 0);
-  assert.deepEqual(geo.money, [136, 100, 160]);   // NUT-XOA-DONG-02: Thành tiền 160 chừa chỗ nút ⋯ cuối dòng   // Đơn giá (136 cho số + nhãn "≠ bảng" một dòng, SO-GON-07), Khác, Thành tiền giữ khổ 1280 (SO-GON-06: không còn cột thu); Khác 82 từng làm tổng đậm dính mép
+  // SO-GON-08 gói 8: Đơn giá 116px ở sổ không có bảng giá; sổ có bảng giá giữ 136px cho nhãn "≠ bảng" (test-so-khach-v7-price-browser.js).
+  assert.deepEqual(geo.money, [116, 100, 160]);   // NUT-XOA-DONG-02: Thành tiền 160 chừa chỗ nút ⋯ cuối dòng   // Đơn giá (136 cho số + nhãn "≠ bảng" một dòng, SO-GON-07, nay chỉ sổ có bảng giá), Khác, Thành tiền giữ khổ 1280 (SO-GON-06: không còn cột thu); Khác 82 từng làm tổng đậm dính mép
 }, nineMonths));
 
 test('Bấm chip: sổ đổi sang tháng đó, cuộn tới ngay dưới phần dính, chip được tô; không gọi API', async () => withPage(async ({ page, world }) => {
@@ -171,7 +173,8 @@ test('SK-C1 + THANH-THANG-01: thanh tháng chia nhóm năm, năm cũ gom lại, 
   await shot('thanh-thang-nhom-nam');
   await page.locator(`.month-chip[data-month="${now}"]`).click();
   const bar = (await page.locator(`#thang-${now} .month-stats`).innerText()).replace(/\s+/g, ' ');
-  assert.match(bar, /^Nợ đầu tháng 2\.000\.000 \+ Phát sinh 0 − Khách trả 0 = Còn nợ cuối tháng 2\.000\.000 đ$/);
+  // SO-GON-08 gói 8: dấu + và − là chữ CSS sát số (chỉ để nhìn), không nằm trong chữ của khối.
+  assert.match(bar, /^Nợ đầu tháng 2\.000\.000 Phát sinh 0 Khách trả 0 Còn nợ cuối tháng 2\.000\.000 đ$/);
   // SK-N11: tháng hiện tại mở; tháng cũ khóa thì nút điều chỉnh tắt có chữ lý do.
   assert.equal(await page.locator(`#thang-${now} .month-lock`).getAttribute('title'), `Đang mở · bấm để khóa tháng ${Number(now.slice(5, 7))}/${now.slice(0, 4)}`);
   await shot('sk-c1-thang-hien-tai');

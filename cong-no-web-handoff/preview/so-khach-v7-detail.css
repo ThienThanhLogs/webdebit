@@ -80,7 +80,8 @@
 
 /* Đủ cột: cột chữ có dấu … và chữ rê chuột nên nhường bề ngang cho cột tiền. */
 .dt-du{font-size:13px}
-.dt-du .c-stt{width:34px}.dt-du .c-cont{width:106px}.dt-du .c-bill{width:66px}.dt-du .c-ship{width:64px}
+/* SO-GON-08 gói 8: bảng sổ thôi tràn viền thẻ chuyến 2px nên bảng chi tiết hẹp 2px; cột Bill (dư chỗ nhất) nhường để Nơi đóng hàng giữ đủ. */
+.dt-du .c-stt{width:34px}.dt-du .c-cont{width:106px}.dt-du .c-bill{width:64px}.dt-du .c-ship{width:64px}
 .dt-du .c-pack{width:48px}.dt-du .c-day{width:48px}.dt-du .c-to{width:62px}.dt-du .c-fee{width:78px}.dt-du .c-service{width:88px}.dt-du .c-truck{width:88px}
 .dt-du .c-of{width:104px}.dt-du .c-vat{width:78px}.dt-du .c-total{width:106px}
 .dt-du th{padding:6px 5px;font-size:13px}

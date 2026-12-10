@@ -2,8 +2,9 @@
 /* Sổ khách bản live: chia bề ngang cho các cột của bảng chuyến (SO-GON-08, gói 3). Hàm thuần; so-khach-v7-ui.js gọi mỗi lần
  * vùng sổ đổi bề ngang. Không đổi bộ cột, thứ tự cột hay bề ngang tối thiểu của từng cột.
  *
- * Khung chính 1280×560 (và 1265 khi có thanh cuộn) giữ đúng như trước gói 3: tới mốc REF_FIT, chỗ dư chia như cũ (Shipper
- * khoảng 2/5, Tuyến phần còn lại); thiếu chỗ thì Tuyến nhường tới 110px, rồi Shipper tới 70px.
+ * Khung chính 1280×560 (và 1265 khi có thanh cuộn): tới mốc REF_FIT, chỗ dư chia như trước gói 3 (Shipper khoảng 2/5, Tuyến
+ * phần còn lại); thiếu chỗ thì Tuyến nhường tới 110px, Shipper giữ tối thiểu SHIPPER_MIN (SO-GON-08 mục 20, gói 8: 20px Đơn giá
+ * bớt ra thành của Shipper, trước Shipper bị ép tới 70px và chữ chủ hàng thành "…").
  * Phần rộng hơn mốc (màn rộng) chia theo thứ tự:
  *   1. Cột phí riêng: được trước, tới khi tên loại phí nằm trên một dòng. Cột cần ít được trước, để nhiều tên vừa một dòng nhất.
  *   2. Tuyến và Shipper tới mức trần, để chúng không ăn hết chỗ dư.
@@ -12,6 +13,7 @@ const SoKhachV7ChiaCot = (() => {
   'use strict';
   const ROUTE_MAX = 300;
   const SHIPPER_MAX = 240;
+  const SHIPPER_MIN = 90;
   // Bề ngang dành cho cột ở khổ 1280 có thanh cuộn: vùng sổ đo được khoảng 1175px, trừ 28px lề; chừa thêm cho sai số phông chữ.
   const REF_FIT = 1160;
 
@@ -34,7 +36,7 @@ const SoKhachV7ChiaCot = (() => {
       if (fit && spare < 0) {
         const fromRoute = Math.min(-spare, wide[route] - 110);
         wide[route] -= fromRoute;
-        if (shipper >= 0) wide[shipper] -= Math.min(-spare - fromRoute, wide[shipper] - 70);
+        if (shipper >= 0) wide[shipper] -= Math.max(0, Math.min(-spare - fromRoute, wide[shipper] - SHIPPER_MIN));
       }
       return wide;
     }
@@ -72,16 +74,33 @@ const SoKhachV7ChiaCot = (() => {
   const FEE_HEAD_PAD = 40;
   /** @type {CanvasRenderingContext2D | null | undefined} */
   let pen;
-  /** Bề ngang cần để tên cột phí nằm một dòng; không đo được chữ (chạy ngoài trình duyệt) thì ước theo số ký tự. */
+  /** Bề ngang chữ theo phông; null khi không đo được (chạy ngoài trình duyệt). */
+  function measure(text, font) {
+    if (!font) return null;
+    if (pen === undefined) pen = globalThis.document?.createElement('canvas')?.getContext?.('2d') ?? null;
+    if (!pen) return null;
+    pen.font = font;
+    return pen.measureText(text).width;
+  }
+  /** Bề ngang cần để tên cột phí nằm một dòng; không đo được chữ thì ước theo số ký tự. */
   function feeHeadWidth(name, font = '') {
     const text = String(name ?? '');
-    if (!font) return text.length * 8 + FEE_HEAD_PAD;
-    if (pen === undefined) pen = globalThis.document?.createElement('canvas')?.getContext?.('2d') ?? null;
-    if (!pen) return text.length * 8 + FEE_HEAD_PAD;
-    pen.font = font;
-    return Math.ceil(pen.measureText(text).width) + FEE_HEAD_PAD;
+    const width = measure(text, font);
+    return width === null ? text.length * 8 + FEE_HEAD_PAD : Math.ceil(width) + FEE_HEAD_PAD;
   }
 
-  return { spread, feeHeadWidth, ROUTE_MAX, SHIPPER_MAX, REF_FIT };
+  // Sổ có bảng giá: ô Đơn giá in số hàng trăm triệu và nhãn "≠ bảng" (13px đậm, cách số 6px) cùng dòng, hoặc lý do thiếu giá
+  // thay số; đệm ô 10px mỗi bên. Segoe UI vừa PRICE_TABLE_MIN; phông rộng hơn (DejaVu trên Linux) thì cột rộng theo chữ đo được.
+  const PRICE_TABLE_MIN = 136;
+  /** @param {string} family phông của sổ (rỗng: không đo, dùng mức tối thiểu) */
+  function priceTableWidth(family = '') {
+    const number = measure('500.000.000', family && `400 14px ${family}`);
+    const tag = measure('≠ bảng', family && `600 13px ${family}`);
+    const reason = measure('ngoài ngày có giá', family && `600 14px ${family}`);
+    if (number === null || tag === null || reason === null) return PRICE_TABLE_MIN;
+    return Math.max(PRICE_TABLE_MIN, Math.ceil(Math.max(number + 6 + tag, reason)) + 22);
+  }
+
+  return { spread, feeHeadWidth, priceTableWidth, ROUTE_MAX, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN, REF_FIT };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;

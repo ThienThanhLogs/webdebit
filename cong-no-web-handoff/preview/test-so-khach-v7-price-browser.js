@@ -23,6 +23,13 @@ test('chuyến chưa có giá: nhãn "chờ điền giá" cùng dòng, áp cả 
   assert.match(await typed.innerText(), /^50\.000\.000\s*≠ bảng$/);
   assert.match(await typed.getAttribute('title'), /Khác bảng giá: bảng 55\.000\.000/);
   assert.ok((await typed.boundingBox()).height <= 40, 'ô Đơn giá một dòng');
+  // SO-GON-08 gói 8: sổ thường có Đơn giá 116px; sổ có bảng giá ít nhất 136px (Segoe UI), phông rộng hơn như DejaVu trên CI thì
+  // rộng theo chữ đo được, để nhãn "≠ bảng" và lý do thiếu giá cùng dòng với số.
+  assert.ok(parseInt(await page.evaluate(() => document.querySelector('.ledger-head col.col-6').style.width), 10) >= 136);
+  assert.equal(await typed.evaluate(cell => {
+    const tag = cell.querySelector('.price-diff').getBoundingClientRect(), box = cell.getBoundingClientRect();
+    return tag.right <= box.right && cell.scrollWidth <= cell.clientWidth;
+  }), true, 'nhãn "≠ bảng" nằm trọn trong ô');
   assert.equal(await typed.evaluate(cell => cell.classList.contains('price-differs')), true);
   await shot('bang-gia-o-don-gia');
 

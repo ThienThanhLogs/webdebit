@@ -1,15 +1,18 @@
 /* Sổ khách V7 — bộ cột phụ phí dùng chung mọi sổ (COT-PHU-PHI-02) và cột riêng của sổ (COT-PHU-PHI-03), so-khach-v7-cot-phi-ui.js: tên cột phí là nút mở menu,
  * nút "+ Cột phí" trên thanh bảng chuyến, menu nổi, cột vừa đổi sáng lên. Màu và bo góc qua token của so-khach-v7-priority.css
  * (lint:tok); nạp sau file đó để cột sáng lên đè nền tiêu đề phí. */
-:root{--col-btn-radius:6px;--col-btn-line:#8daac9;--col-btn-ink:#173d65;--col-btn-hover:#eef4fb}
+:root{--col-btn-line:#8daac9;--col-btn-hover:#eef4fb}
 
 /* Tên cột phí: trông như chữ tiêu đề, có ▾ nhỏ; rê chuột hoặc menu đang mở thì thành nút. Ô tiêu đề giữ đệm 10px như mọi cột
-   số (số thẳng cột với ô và dòng tổng); nút lấn vào phần đệm (-7px mỗi bên) để vùng bấm rộng, chữ vẫn cách mép 10px. */
-.fee-col-menu{display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;box-sizing:border-box;width:calc(100% + 14px);margin:0 -7px;
-  min-height:30px;padding:2px 6px;
-  border:1px solid transparent;border-radius:var(--col-btn-radius);background:transparent;color:inherit;font:inherit;font-weight:inherit;
+   số (số thẳng cột với ô và dòng tổng); nút lấn vào phần đệm (trái 7px, phải hết 10px) để vùng bấm rộng, chữ vẫn cách mép 10px. */
+.fee-col-menu{position:relative;display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;box-sizing:border-box;width:calc(100% + 17px);margin:0 -10px 0 -7px;
+  min-height:30px;padding:2px 10px 2px 6px;
+  border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:inherit;font:inherit;font-weight:inherit;
   line-height:1.15;text-align:right;overflow-wrap:normal;cursor:pointer}
-.fee-col-menu::after{content:"▾";flex:none;font-size:13px;opacity:.55}
+/* SO-GON-08 gói 8: dấu ▾ nằm trong phần đệm phải của ô, chữ tên cột thẳng mép phải với số của cột; cột 100px chứa được tên
+   dài cỡ "Health + KĐ" trên một dòng nên hàng tiêu đề giữ 35px. */
+.fee-col-menu::after{content:"▾";position:absolute;top:50%;right:0;transform:translateY(-50%);font-size:13px;opacity:.55}
+.ledger .columns th.fee-narrow .fee-col-menu{min-height:0;padding-top:0;padding-bottom:0;line-height:1.05}
 .fee-col-menu:hover{border-color:var(--col-btn-line);background:var(--surface)}
 .fee-col-menu[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
 .fee-col-menu:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
@@ -18,11 +21,11 @@
 .fee-col-pop-head small{display:block;margin-top:2px;font-size:13px}
 
 /* "+ Cột phí": cùng kiểu nút "Hiện cột phí trống" bên cạnh. */
-.fee-col-add{min-height:36px;padding:0 12px;border:1px solid var(--col-btn-line);border-radius:var(--col-btn-radius);background:var(--surface);
-  color:var(--col-btn-ink);font:inherit;font-size:14px;cursor:pointer}
-.fee-col-add:hover{background:var(--col-btn-hover)}
+.fee-col-add{min-height:36px;padding:0 12px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;
+  color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.fee-col-add:hover{border-color:var(--col-btn-line);background:var(--col-btn-hover)}
 .fee-col-add[aria-expanded="true"]{border-color:var(--accent-ink);background:var(--accent-soft)}
-.fee-col-add:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+.fee-col-add:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 
 /* Menu nổi: kiểu danh sách việc của dòng (.row-menu), vị trí do JS đặt dưới nút. */
 .fee-col-pop{position:fixed;z-index:80;box-sizing:border-box;width:340px;max-width:calc(100vw - 16px);padding:6px 0;background:var(--surface);
