@@ -97,6 +97,26 @@ test('Bấm chip: sổ đổi sang tháng đó, cuộn tới ngay dưới phần
   assert.equal(world.requests.length, 0);
 }, nineMonths));
 
+// Người dùng báo 10/12/2026: có dải "chuyến mới từ Sheet chờ duyệt" (không dính, nằm trên thanh chip) thì mỗi lần đổi tháng
+// trang trượt xuống bằng chiều cao dải. Đầu tháng còn trong tầm nhìn thì bấm chip không cuộn.
+test('Bấm chip khi đầu tháng còn thấy: trang đứng yên, dải chuyến mới chờ duyệt và thanh chip không bị kéo đi', async () => withPage(async ({ page }) => {
+  const geo = () => page.evaluate(() => ({ y: Math.round(scrollY), strip: Math.round(document.querySelector('.sheet-new-strip').getBoundingClientRect().top),
+    chips: Math.round(document.querySelector('.month-chips').getBoundingClientRect().top) }));
+  await page.locator('.sheet-new-strip').waitFor();
+  const before = await geo();
+  assert.equal(before.y, 0);
+  for (const key of [MONTHS[7], MONTHS[6], MONTHS[8]]) {
+    await page.locator(`.month-chip[data-month="${key}"]`).click();
+    await page.locator(`#thang-${key} .month-body`).waitFor();
+    await page.waitForTimeout(300);   // html cuộn mượt: chờ hết một lượt cuộn nếu có
+    assert.deepEqual(await geo(), before, `bấm ${key}`);
+  }
+}, world => {
+  nineMonths(world);
+  world.sheetSync = { ...world.sheetSync, new_count: 1, items: [{ sync_state: 'NEW', source_row: 5, book_match: 'COMMODITY_OK',
+    event_date: `${MONTHS[8]}-05`, container: 'NEWU1234567', carrier: 'WH', origin: 'A', destination: 'B' }] };
+}));
+
 test('Không sang tháng khác khi tháng đang xem có dòng hỏi; số tiền không đổi', async () => withPage(async ({ page, world }) => {
   const key = MONTHS[8];
   const total = await page.locator('.head-item.total strong').textContent();
