@@ -4214,6 +4214,8 @@ Làm sau khi release có file mới đã lên `hao` (`Deploy hao` xanh); trướ
 
 ## Gỡ đối soát theo Sheet sổ nợ (đợt 2 của gỡ mã theo Sheet) — lên `hao` bằng `Deploy hao`
 
+Đã lên `hao` 10/12/2026 (#962, `3bb8f613`), kiểm sau triển khai đạt ([nhật ký](deploys/2026-12-10-go-sheet-dot-2.md)).
+
 Đợt 2 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md), sau lượt audit chuyển hẳn cuối tháng 11
 ([nhật ký](deploys/2026-12-10-audit-chuyen-han-thang-11.md)). Chỉ xóa mã: máy đối soát, xuất xlsx, log sửa Sheet, gợi ý lệch,
 audit chuyển hẳn, phía Sheet của kiểm booking; ở web là route đối chiếu, vùng ô, giải thích lệch, tab Số nợ lệch và khối Sheet cần sửa
