@@ -23,7 +23,6 @@ import v7_auto_price_table as auto_table
 from v7_api_sheet import (  # hàm đọc dùng chung chỉ chạy một lần mỗi lượt
     INSURANCE_INDEX,
     SharedReads,
-    cached_load,
     header_projection,
     paste_sheet_rows,
     price_projection,
@@ -95,8 +94,6 @@ _RELOCK_FAILED_LOCK = threading.Lock()
 CACHE_VERSION = 1
 CACHE_FILE_NAME = "hop-viec.json"
 RESTORE_MAX_SECONDS = 1800
-# MAY-DOI-SOAT-01: kết quả lượt đối soát gần nhất của máy (tools/v7_reconcile_auto.py, timer mỗi giờ), API chỉ đọc.
-RECONCILE_PATH = os.getenv("WEBDEBIT_RECONCILE_PATH") or "/var/lib/webdebit-sheet-sync/reconcile.json"
 
 
 def auto_prices(prices: dict[str, Any]) -> list[dict[str, Any]]:
@@ -190,25 +187,6 @@ def in_month(runner, customer_id: int, version: int, ledger: dict[str, Any], mon
             if not failed:
                 raise
     return version
-
-
-def _read_reconcile(path: str) -> dict[str, Any]:
-    with open(path, encoding="utf-8") as stream:
-        data = json.load(stream)
-    if not isinstance(data, dict) or data.get("version") != 1:
-        raise ValueError("reconcile file invalid")
-    return data
-
-
-def reconcile_result() -> dict[str, Any] | None:
-    """Kết quả máy đối soát gần nhất; chưa có file hoặc file hỏng thì None, không làm hỏng hộp việc. Đã thôi dùng Sheet sổ nợ
-    (WEB-CHINH-01) thì cũng None: file đứng ở lượt cuối, khách lệch trong đó không còn là việc đang chờ."""
-    if debt_sheet_off() is not None:
-        return None
-    try:
-        return cached_load(_read_reconcile, RECONCILE_PATH)
-    except (OSError, ValueError):
-        return None
 
 
 def _epoch(at: Any) -> float | None:
@@ -1276,16 +1254,8 @@ class Inbox:
                     "price_items": [{**entry, "at": iso(entry["at"])} for entry in price_done[:100]],
                     "ps_items": [{**entry, "at": iso(entry["at"])} for entry in ps_done[:100]],
                     "table_items": [{**entry, "at": iso(entry["at"])} for entry in table_done[:100]]}
-            # Sổ đã khớp Sheet ở lượt đối soát gần nhất và tổng chưa đổi từ đó: việc còn treo của sổ không làm số đúng hơn. Riêng giá
-            # khác giá Sheet vẫn hiện: tổng khớp mà giá từng chuyến lệch là hai chỗ bù trừ nhau, phép khớp tổng không thấy.
-            reconcile = reconcile_result()
-            matched = (reconcile or {}).get("matched") or {}
             return {"state": state, "computed_at": iso(self.computed_at), "auto": auto, "debt_sheet_off": debt_sheet_off(),
                     "sheet_at": self.sheet_status().get("sheet_at"), "refreshing": self.running,
                     "insurance": certs,
                     "books_total": self.total, "books_done": self.done, "failed": sorted(self.failed),
-                    "reconcile": None if reconcile is None else {**{k: v for k, v in reconcile.items() if k != "matched"},
-                                                                  "matched_ids": sorted(int(key) for key in matched)},
-                    "books": [{**book, "sheet_matched": str(book["customer_id"]) in matched and matched[str(book["customer_id"])] == book.get("outstanding_vnd")
-                               and not book.get("prices_conflict")}
-                              for book in sorted(self.books.values(), key=lambda b: b["customer_id"])]}
+                    "books": [dict(book) for book in sorted(self.books.values(), key=lambda b: b["customer_id"])]}

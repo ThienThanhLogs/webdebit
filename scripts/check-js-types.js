@@ -24,7 +24,6 @@ const MONEY_MODELS = [
   "so-khach-v7-model.js",
   "so-khach-v7-tinh-hinh-model.js",
   "thu-chi-model.js",
-  "viec-can-lam-doi-chieu-model.js",
 ].map((name) => `${PREVIEW}/${name}`);
 
 // `tsc` chỉ nhận chỉ thị trong các chú thích đứng trước dòng mã đầu tiên.

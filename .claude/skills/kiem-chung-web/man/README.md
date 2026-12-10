@@ -39,12 +39,14 @@ Một lệnh lái hết: `node scripts/kiem-chung-web.js --tat-ca --ra <thư m�
 
 ### Quản trị
 
+- [viec-can-lam](viec-can-lam.md): việc còn dở trên từng sổ web: giá chuyến, chuyến cần xử lý, thiết lập sổ; mở chi tiết tại dòng.
+- [may-chay](may-chay.md): job máy chủ chạy đúng lịch không, việc máy ghi hôm nay, bảng việc Hermes, kiểm sổ với booking.
 - [loai-phu-phi](loai-phu-phi.md): danh mục loại phụ phí dùng chung cho mọi sổ: thêm, đổi tên, đổi tính chất, ngừng dùng.
 - [theo-doi-viec](theo-doi-viec.md): bảng việc cho sếp: hôm nay đã lên web gì, bảng cột, lịch sử theo ngày.
 
 ## Chưa có bản đồ
 
-Các trang còn lại trong `cong-no-web-handoff/preview/` (Tổng quan, Công nợ theo tháng, Bảng thu, Báo cáo tháng, Đội xe, Máy chạy, Người dùng, Khách, Việc cần làm…) chưa có file ở đây. Kiểm các màn đó bằng test trình duyệt của màn cho tới khi có bản đồ.
+Các trang còn lại trong `cong-no-web-handoff/preview/` (Tổng quan, Công nợ theo tháng, Bảng thu, Báo cáo tháng, Đội xe, Người dùng, Khách…) chưa có file ở đây. Kiểm các màn đó bằng test trình duyệt của màn cho tới khi có bản đồ.
 
 ## Thêm một màn
 

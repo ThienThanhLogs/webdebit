@@ -54,9 +54,9 @@
     "bo": 3
   },
   "may-chay.css": {
-    "mau": 4,
+    "mau": 3,
     "chu": 10,
-    "bo": 14
+    "bo": 10
   },
   "nguoi-dung.css": {
     "mau": 43,
@@ -136,10 +136,9 @@
     "bo": 16
   },
   "viec-can-lam.css": {
-    "mau": 174,
-    "chu": 4,
-    "bo": 26,
-    "vien": 1
+    "mau": 111,
+    "chu": 2,
+    "bo": 15
   },
   "zalo-chat.css": {
     "mau": 13,

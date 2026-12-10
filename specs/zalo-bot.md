@@ -194,7 +194,7 @@ Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md):
 | `no_cuoi_thang` | tổng nợ cả công ty cuối từng tháng (mặc định 12 tháng, tối đa 36), số khách còn nợ, khách trả dư, nợ tăng hay giảm (từ 8/12/2026) | `/api/v7/month-end-totals` ([`TONG-NO-THANG-01`](../docs/decisions/tong-no-thang-01.md)): mỗi sổ như thanh tháng Sổ khách, cộng như thẻ Tổng nợ | user |
 | `viec_da_lam` | hôm qua máy và người đã ghi gì | `/api/v7/activity` | admin |
 | `viec_can_lam` | hôm nay cần sửa gì: bao nhiêu sổ còn việc, việc gì, sổ nào nhiều việc (phần Sheet cần sửa bỏ 5/12/2026) | `/api/v7/inbox`, `/api/v7/dashboard`, `/api/v7/dashboard/debt`, đếm như menu Quản trị và trang Việc cần làm (bản Python của `InboxTable.books` và `DoiChieuModel.openIds`, test so với JS trên `tests/golden/viec-can-lam-so.json`). Thêm 4/12/2026 | admin (trang Việc cần làm chỉ của quản lý, [`QUYEN-01`](../docs/decisions/quyen-01.md)) |
-| `may_chay` | máy có chạy không, lần đối soát cuối, kiểm booking | `/api/v7/machine/now`, `/api/v7/machine/booking` | admin |
+| `may_chay` | máy có chạy không, kiểm booking (lần đối soát cuối gỡ 10/12/2026) | `/api/v7/machine/now`, `/api/v7/machine/booking` | admin |
 | `doi_xe` | tài xế (tên) còn ứng, xe (biển số) chạy bao nhiêu chặng (`so_chang`, xe nhiều chặng lên trước) và còn chặng chưa phí (`so_chang_chua_phi`), sổ một người hay một xe | `/api/v7/doixe`, `/api/v7/doixe/so`, `/api/v7/doixe/bang-ke` | admin |
 | `thu_chi` | khách báo chuyển bao nhiêu, khoản nào chưa vào sổ | `/api/v7/cash-chat`, bỏ chữ gốc và ảnh | admin |
 | `nhat_ky_web` | web mới thêm gì | `/api/v7/nhat-ky` | admin |

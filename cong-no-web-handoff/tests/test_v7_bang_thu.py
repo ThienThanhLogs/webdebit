@@ -9,8 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
 import v7_ledger_api as api  # noqa: E402
 from v7_api_tables import ASSETS  # noqa: E402
-from v7_receipt_queue import reference, review_reference  # noqa: E402
-from v7_sheet_fix import NO_DATE_NOTE  # noqa: E402
+from v7_receipt_queue import NO_DATE_NOTE, reference, review_reference  # noqa: E402
 
 FUNCTIONS = ROOT / "tools/v7_backend_functions.sql"
 MIGRATION = ROOT / "tools/migrations/2026-11-04-v7-bang-thu.sql"

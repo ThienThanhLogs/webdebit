@@ -1,5 +1,5 @@
 {
-  "_": "Ngày tượng trưng của phiếu không rõ ngày: ngày cuối tháng, không sau hôm nay. Ca chung cho month_end (web/v7_sheet_fix.py) và CongNoFormat.symbolicDate (preview/cong-no-format.js).",
+  "_": "Ngày tượng trưng của phiếu không rõ ngày: ngày cuối tháng, không sau hôm nay. Ca của CongNoFormat.symbolicDate (preview/cong-no-format.js); bản Python month_end gỡ 10/12/2026 cùng máy đối soát.",
   "cases": [
     {"month": "2026-08", "today": "2026-11-04", "date": "2026-08-31"},
     {"month": "2024-02-01", "today": "2026-11-04", "date": "2024-02-29"},

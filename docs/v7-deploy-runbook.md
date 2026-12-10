@@ -1496,6 +1496,8 @@ PITR, script trạng thái và máy canh với nhau trong Docker; không chứng
 
 ## Đối soát cuối tháng — mốc xét chuyển hẳn (SONG-SONG-01)
 
+**Đã gỡ 10/12/2026** (đợt 2 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)): `v7_sheet_export_xlsx.py` và `v7_cutover_audit.py` đã xóa; lượt audit cuối chạy 10/12/2026 ([nhật ký](deploys/2026-12-10-audit-chuyen-han-thang-11.md)). Lệnh dưới là lịch sử.
+
 Theo [`SONG-SONG-01`](decisions/song-song-01.md), chỉ chuyển hẳn sang web sau ít nhất một lần cuối tháng Sheet và web khớp tổng từng khách. Chạy sau khi người nhập đã dán hết thay đổi tháng đó lên web và cả hai bên ngừng nhập. Claude chạy được toàn bộ, chỉ đọc, không ghi Sheet hay DB. Kết quả có tên khách và số tiền nên nằm ngoài Git: bản tải xlsx trong `captures/<ngày>-doi-soat-cuoi-thang/`, còn thư mục `--out` của bước 2 và 3 phải ở ngoài `D:\webdebit\` (ví dụ `D:\doi-soat\<ngày>\`), vì `D:\webdebit\` có `.git` bao ngoài và hai công cụ từ chối ghi vào thư mục nằm trong một Git.
 
 1. **Tải sổ gốc trên `hao`** (user `v7app`, cùng env với runner giá):
@@ -2144,6 +2146,8 @@ Rollback: `DROP FUNCTION sokhach.get_receipt_book(date), sokhach._legacy_pay_dat
 
 ## Máy tự đối soát (MAY-DOI-SOAT-01) — timer `v7-reconcile-auto`
 
+**Đã gỡ 10/12/2026** (đợt 2 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)): `v7_reconcile_auto.py` đã xóa; unit chạy `v7_booking_web_hourly.py` từ đợt 1 (mục cuối runbook). Lệnh dưới là lịch sử, đừng cài lại.
+
 Không có SQL: mã lên bằng `Deploy hao` ([quyết định](decisions/may-doi-soat-01.md), [spec](../specs/v7-may-doi-soat.md)). Chưa cài timer thì release mới không đổi gì; API thấy chưa có `reconcile.json` thì không hiện dải đối soát. Có `--fix` là **ghi tiền**.
 
 Unit chạy dưới `v7app`, đọc bản tải Sheet bằng tài khoản dịch vụ như runner giá, vào DB như API. Cần thêm bộ CSV mốc sổ gốc mà `v7_export_clean` dùng (`loader.FILES`, trừ xlsx) ở `/srv/v7/so-goc-20261020`, chủ `root:v7app`, thư mục 750, file 640, ngoài Git.
@@ -2267,6 +2271,8 @@ WantedBy=timers.target
 
 ## Log sửa Sheet (SHEET-LOG-01)
 
+**Đã gỡ 10/12/2026** (đợt 2 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)): `v7_sheet_log.py` và `scripts/sheet-capture/` đã xóa; biến `WEBDEBIT_EDIT_LOG_ID` không còn ai đọc. Apps Script đã gắn trên file Sheet (nếu còn) nằm ngoài repo, không tự gỡ.
+
 Không có SQL, không ghi tiền theo log ([quyết định](decisions/sheet-log-01.md), [spec](../specs/sheet-log-doi-soat.md)). Mã lên bằng `Deploy hao`; chưa đặt biến thì `edit_log.status` là `OFF`, màn như cũ.
 
 1. **Quyền:** chủ file log chia sẻ quyền **xem** cho tài khoản dịch vụ (cùng địa chỉ đang đọc Sheet sổ gốc). Không đổi quyền nào khác.
@@ -2351,6 +2357,8 @@ Kiểm: `--migration-test` (ca `AUDIT-KT.01`), backup và kiểm đọc lại, �
 Rollback: chạy lại `2026-11-16-v7-chuan-hoa-chu.sql` (bản trước của `edit_trip_info`) và phần `record_mark` của `2026-11-01-v7-zalo-group.sql` (cả file chạy lại được), dữ liệu và quyền giữ nguyên.
 
 ## Vùng ô Sheet cho khối "Sheet cần sửa" (KIEM-TAB-01 đợt 3c) — đổi release và thêm drop-in cho API (ĐÃ CHẠY trên `hao` 16/11/2026, [nhật ký](deploys/2026-11-16-kiem-tab.md))
+
+**Đã gỡ 10/12/2026** (đợt 2 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)): `web/v7_sheet_region.py` và khối Sheet cần sửa đã xóa; drop-in của API để nguyên, không còn ai đọc.
 
 Route mới `GET /api/v7/sheet/vung-o?customer=<id>&finding=<số>` ([spec](../specs/v7-sheet-can-sua.md)) đọc **một vùng nhỏ** của Sheet (`spreadsheets.get` kèm `includeGridData`, tài khoản dịch vụ chỉ đọc có sẵn) khi người dùng mở một chỗ sai. Vùng do server tính, client không gửi A1; cache 60 giây; không ghi gì. Không SQL, không migration, không `v7_load*`: `Deploy hao` tự đổi release.
 
@@ -2667,7 +2675,7 @@ Không đổi unit; mã lên bằng `Deploy hao`. Chưa thêm biến nào thì m
 
 Nhóm nào chưa có link riêng thì về check chính; riêng lưới an toàn chưa có link riêng thì đi chung check tiền. Nghỉ dài
 (Tết) muốn yên thì Pause check của nhóm ồn (thường là tiền: nguồn chuyến trống), **không Pause nhịp sống**. Máy canh cũng
-báo hai việc mới trong nhóm tiền: `reconcile.json` ghi `mode` khác `fix`, và cầu dao hơn 40 khách lệch giữ hai lượt liền.
+báo hai việc mới trong nhóm tiền: `reconcile.json` ghi `mode` khác `fix`, và cầu dao hơn 40 khách lệch giữ hai lượt liền. Hai việc này gỡ 10/12/2026 cùng máy đối soát.
 Rollback: xóa bốn dòng, mọi nhóm về lại check chính.
 
 **Bổ sung 9/12/2026: check giấy bảo hiểm** ([`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-9122026-check-riêng-cho-giấy-bảo-hiểm)).
@@ -3708,6 +3716,8 @@ Rollback: revert PR (bỏ route và trang). Bảng và hai lệnh không đụng
 
 ## Máy tự tạo sổ cho khách mới (MAY-TAO-SO-01) — nâng DB đang có
 
+**Đã gỡ 10/12/2026** (đợt 2 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)): đường máy gọi `create_book_from_sheet` đã xóa; hàm SQL giữ (đợt 2 không đổi SQL).
+
 Đã nâng DB, đổi release và cho máy tạo sổ 4/11/2026, xem [nhật ký](deploys/2026-11-04-may-tao-so.md).
 
 Migration `cong-no-web-handoff/tools/migrations/2026-11-04-v7-tao-so.sql` ([quyết định](decisions/may-tao-so-01.md), [spec](../specs/v7-may-tao-so.md)) chỉ THÊM một hàm ghi `create_book_from_sheet(text,text,text,jsonb,jsonb,jsonb,bigint,text)`, cấp cho app, không cấp reader. Không đổi bảng, view, hàm cũ, quyền cũ hay dữ liệu. Chạy lại được.
@@ -3837,6 +3847,8 @@ Migration `cong-no-web-handoff/tools/migrations/2026-10-30-v7-doi-no.sql` ([`NHA
 Rollback: `DROP TABLE sokhach.reminder_log; DROP FUNCTION sokhach.record_reminder(bigint,text), sokhach.get_reminders();` dưới `sokhach_owner` (không gì tham chiếu tới); release app cũ chạy được dù DB có bảng/hàm mới.
 
 ## Tab Máy chạy (MAY-CHAY-01) — bảng việc của quản lý
+
+**Đã gỡ 10/12/2026** (đợt 2 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)): phần lượt đối soát của trang và `reconcile-run.json`, `reconcile-run-history.jsonl` thôi đọc; file cũ trên `hao` để nguyên.
 
 Trang và job tự lên qua `Deploy hao`, không có migration. Job tự tạo `reconcile-run.json` và `reconcile-run-history.jsonl` (mode 600) cạnh `reconcile.json`; unit của job đã có `ReadWritePaths` cho thư mục đó. Tab đọc được ngay.
 
@@ -4158,7 +4170,7 @@ Từng bước lùi độc lập, theo thứ tự ngược: `sudo rm /etc/webdeb
 
 ### CÒN MỞ (không thuộc lệnh ở trên)
 
-- Audit chuyển hẳn (`v7_cutover_audit.py`) vẫn đọc `reconcile.json` nếu ai chạy tay: sau 1/12 thôi dùng lệnh này (WEB-CHINH-01).
+- Audit chuyển hẳn (`v7_cutover_audit.py`): lượt cuối chạy 10/12/2026, mã gỡ cùng ngày (đợt 2).
 - Chuyến bộ có chủ hàng mới (chưa có tên gán trên web) sau 1/12 nằm ở "chờ tab" mãi: cần nút chọn sổ (`AMBIGUOUS_TAB` / `TAB_FAR` / `NO_TAB`), thuộc phiên kiểm đường nhập web.
 - Tháng 11 tự khóa ngày 1/12 (WEB-CHINH-01 mục 5): xem mục [Giữ tháng 11 mở ở sổ còn chuyến chưa giá](#giữ-tháng-11-mở-ở-sổ-còn-chuyến-chưa-giá-web-chinh-01--chưa-chạy).
 
@@ -4188,6 +4200,18 @@ Làm sau khi release có file mới đã lên `hao` (`Deploy hao` xanh); trướ
    chỉ vì chuyến mới nhập giữa hai lượt); `systemctl show -p Environment,EnvironmentFiles v7-reconcile-auto.service` không còn
    `sheet-prices.env`; lượt `:05` kế tiếp thoát 0 và máy canh lượt kế không báo.
 4. **Lùi:** chép lại `60-booking-only.conf` từ thư mục bằng chứng, `daemon-reload`.
+
+## Gỡ đối soát theo Sheet sổ nợ (đợt 2 của gỡ mã theo Sheet) — lên `hao` bằng `Deploy hao`
+
+Đợt 2 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md), sau lượt audit chuyển hẳn cuối tháng 11
+([nhật ký](deploys/2026-12-10-audit-chuyen-han-thang-11.md)). Chỉ xóa mã: máy đối soát, xuất xlsx, log sửa Sheet, gợi ý lệch,
+audit chuyển hẳn, phía Sheet của kiểm booking; ở web là route đối chiếu, vùng ô, giải thích lệch, tab Số nợ lệch và khối Sheet cần sửa
+ở Việc cần làm, phần lượt đối soát và nút "Sheet sổ nợ" ở Máy chạy. Không đổi DB, unit hay drop-in: unit `v7-reconcile-auto` đã chạy
+`v7_booking_web_hourly.py` từ đợt 1. API `/api/v7/machine/booking` chỉ còn `web_check`; máy canh thôi đọc `reconcile.json`.
+
+- **Kiểm sau `Deploy hao`:** lượt `:05` kế tiếp của `v7-reconcile-auto` thoát 0; máy canh lượt kế không báo mới; Sổ khách, Việc cần làm,
+  Máy chạy mở được qua cổng 8443 và không còn các khối đã gỡ. File cũ (`reconcile*.json*`, `booking-check.json`, `reconcile-run*`) để nguyên.
+- **Lùi:** revert PR rồi `Deploy hao`; không có gì trên máy phải đổi lại.
 
 ## Giữ tháng 11 mở ở sổ còn chuyến chưa giá (WEB-CHINH-01) — CHƯA CHẠY
 

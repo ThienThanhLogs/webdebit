@@ -4,7 +4,7 @@ Một luồng nền trong tiến trình API, mỗi 5 phút hỏi GitHub danh sá
 304 không tính, xem `github_token`), lấy thêm số dòng/số file của PR mới, xếp khu theo file đã sửa (`v7_khu_viec`, PR chưa đo
 thì theo từ khóa trong tên),
 bỏ PR không phải việc (nhật ký triển khai, bot nâng thư viện). Ngày nào có PR mới thì nhờ Claude (key có sẵn trên
-máy chủ, `v7_ai_explain._key`) viết lại tiêu đề và vài câu lời thường cho ngày đó, tối đa mỗi 30 phút một lần.
+máy chủ, `anthropic_key`) viết lại tiêu đề và vài câu lời thường cho ngày đó, tối đa mỗi 30 phút một lần.
 
 Từ 4/12/2026 (THEO-DOI-02) mỗi PR có thêm số đo mức phức tạp và một câu vì sao (`v7_muc_phuc_tap`); trang là tab Lịch sử
 của màn Theo dõi việc. Lưu ở `WEBDEBIT_NHAT_KY_DIR/store.json` (ngoài repo, mode 600). Chưa có file thì nạp `nhat-ky-seed.json` cạnh file này
@@ -26,13 +26,30 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-import v7_ai_explain
 from v7_khu_viec import GUIDE, LANES, LEGACY, lane_id
 from v7_muc_phuc_tap import LIMITS, Complexity, stats
 
 REPO = "ThienThanhLogs/webdebit"
 API = f"https://api.github.com/repos/{REPO}"
 DEFAULT_DIR = "/var/lib/webdebit-sheet-sync/nhat-ky"
+# Haiku 5.5: suy nghĩ luôn bật và tính vào max_tokens, nên effort "low" (skill claude-api, 23/11/2026). `ANTHROPIC_MODEL` đổi được.
+MODEL = "claude-haiku-5-5"
+
+
+def anthropic_key() -> str | None:
+    """Key Claude của Nhật ký và Theo dõi việc: `WEBDEBIT_ANTHROPIC_KEY_FILE` trỏ file chỉ chủ đọc được, không thì `ANTHROPIC_API_KEY`.
+
+    Trước 10/12/2026 hàm này ở `v7_ai_explain` (nút giải thích lệch Sheet, gỡ ở đợt 2 của specs/go-ma-theo-sheet-so-no.md)."""
+    path = os.getenv("WEBDEBIT_ANTHROPIC_KEY_FILE")
+    if path:
+        try:
+            source = Path(path)
+            if os.name == "posix" and stat.S_IMODE(source.stat().st_mode) & 0o077:
+                return None
+            return source.read_text(encoding="utf-8").strip()
+        except OSError:
+            return None
+    return os.getenv("ANTHROPIC_API_KEY")
 
 
 def github_token() -> str | None:
@@ -115,7 +132,7 @@ def _clean_summary(raw) -> dict | None:
 def ask_json(opener, key: str, system: str, content: str, schema: dict | None = None):
     """Hỏi Claude một lần (Nhật ký, Theo dõi việc), trả đối tượng JSON trong câu trả lời; lỗi mạng hay sai dạng thì None.
     Có `schema` thì bắt câu trả lời đúng khuôn (structured outputs) thay vì chỉ dặn trong lời nhắc."""
-    model = os.getenv("ANTHROPIC_MODEL", v7_ai_explain.MODEL)
+    model = os.getenv("ANTHROPIC_MODEL", MODEL)
     payload = {"model": model, "max_tokens": 4000, "output_config": {"effort": "low"}, "system": system,
                "messages": [{"role": "user", "content": content}]}
     if schema:
@@ -135,7 +152,7 @@ def ask_json(opener, key: str, system: str, content: str, schema: dict | None = 
 
 
 class Journal(Complexity):
-    def __init__(self, directory: str | None = None, *, opener=urlopen, clock=time.time, key=v7_ai_explain._key, seed: Path = SEED):
+    def __init__(self, directory: str | None = None, *, opener=urlopen, clock=time.time, key=anthropic_key, seed: Path = SEED):
         self.path = Path(directory or os.getenv("WEBDEBIT_NHAT_KY_DIR", DEFAULT_DIR)) / "store.json"
         self.opener, self.clock, self.key, self.seed = opener, clock, key, seed
         self.lock = threading.Lock()

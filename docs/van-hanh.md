@@ -19,7 +19,7 @@ canh. Người dùng mở web qua Tailscale Serve (cổng 8443 → API `127.0.0.
 | API bản thử (`v7-ledger-api-staging`): mỗi lượt `Deploy hao` lên đây trước máy thật; DB `webdebit_v7_staging`, cổng 8781, Serve 8446; chỉ quản lý vào; không máy 15 phút, không ra mạng. [Bản thử](hao-auto-deploy.md#bản-thử-staging) | `hao`, luôn chạy | không | email GitHub: lượt `Deploy hao` kế tiếp đỏ ở bước bản thử, máy thật không đổi | `systemctl stop v7-ledger-api-staging` (lượt deploy sau dừng ở bước bản thử) | chạy |
 | Làm mới DB bản thử (`v7-staging-refresh`): phục hồi bản sao lưu mới nhất vào `webdebit_v7_staging`, chép danh sách login (chỉ quản lý); bản thử có migration máy thật chưa có thì giữ DB cũ | `hao`, 04:30 | không | sao lưu: nhóm bản thử (chưa có check riêng thì về đây): timer tắt, lượt lỗi (nêu bước theo mã), quá 26 giờ chưa làm mới được; bản thử vẫn chạy DB cũ | `systemctl disable --now v7-staging-refresh.timer` | chạy |
 | Máy 15 phút trong API (`WEBDEBIT_AUTO_SHEET`): dán chuyến, phí PS, chữ, tách phí; chép giá từ Sheet sổ nợ tắt từ 1/12/2026 | `hao`, nhịp nền mỗi phút, tính lại mỗi đợt bản chụp | **có** | tiền: hộp việc không tính được, cũ quá 90 phút, máy lỗi hai lượt liền, thiếu cờ | bỏ cờ trong `WEBDEBIT_AUTO_SHEET` (drop-in `auto-sheet.conf` của API), `daemon-reload`, restart | chạy |
-| Đối soát tự sửa (`v7-reconcile-auto`): So tổng từng khách, ghi khi khớp. Từ 1/12/2026 chỉ so sổ web với booking, không ghi; từ 10/12/2026 chạy `v7_booking_web_hourly.py`, không nạp mã Sheet sổ nợ | `hao`, Mỗi giờ, 7–22 giờ | không | tiền: `booking-web.json` cũ hoặc lỗi | `systemctl disable --now v7-reconcile-auto.timer` | chạy |
+| So sổ với booking (`v7-reconcile-auto`): So chuyến booking với sổ web, không ghi. Trước 1/12/2026 là lượt đối soát tự sửa theo Sheet sổ nợ; từ 10/12/2026 chạy `v7_booking_web_hourly.py`, mã đối soát đã gỡ | `hao`, Mỗi giờ, 7–22 giờ | không | tiền: `booking-web.json` cũ hoặc lỗi | `systemctl disable --now v7-reconcile-auto.timer` | chạy |
 | Bản chụp Sheet (`webdebit-sheet-sync`): Đọc CONT_NGUON, CONT_BO | `hao`, 15 phút một lần | không | tiền: file cũ quá 60 phút, nguồn booking trống 3 ngày, một lượt mất từ 10 dòng chuyến ([spec](../specs/v7-sheet-contract.md#nguồn-mất-nhiều-dòng-cùng-lúc-không-báo-sheet-đã-xóa-2122026)) | `systemctl disable --now webdebit-sheet-sync.timer` | chạy |
 | Giá Sheet (`webdebit-sheet-prices`): Đọc giá và phiếu thu | `hao`, 15 phút một lần | không | không ai | service đã `mask` | tắt: thôi dùng Sheet sổ nợ từ 1/12/2026 ([nhật ký](deploys/2026-12-01-tat-may-theo-sheet.md)) |
 | Phí PS (`webdebit-ps-snapshot`): Đọc cột PS | `hao`, 15 phút một lần | không | tiền: file cũ quá 60 phút | `systemctl disable --now webdebit-ps-snapshot.timer` | chạy |
@@ -96,8 +96,7 @@ Không có email cho: khách cần xem, web đi trước Sheet, tab chưa tạo 
 
 Theo thứ tự, trên `hao` (sudo); nhớ ghi nhật ký vào `docs/deploys/`:
 
-1. Máy đối soát không còn ghi từ 1/12/2026 (chỉ so sổ web với booking). Đã lùi về `--fix` thì
-   `systemctl disable --now v7-reconcile-auto.timer`.
+1. Máy đối soát không còn ghi từ 1/12/2026 và mã gỡ 10/12/2026: `v7-reconcile-auto` chỉ so sổ web với booking, không cần dừng.
 2. Sửa `/etc/systemd/system/v7-ledger-api.service.d/auto-sheet.conf` thành `Environment=WEBDEBIT_AUTO_SHEET=` (chép bản cũ ra
    trước), `systemctl daemon-reload`, `systemctl restart v7-ledger-api` — máy 15 phút trong API. Web vẫn mở, người vẫn bấm được.
    Máy canh sẽ báo nhóm tiền vì thiếu cờ: đúng ý. Dừng lâu thì thêm `WEBDEBIT_ALERT_AUTO_FLAGS=` (trống) vào `alert.env`,
@@ -141,7 +140,7 @@ trong lúc dừng, nhập lại và tìm phần mất: [ghi-tam-khi-web-dung.md]
 | Cần | Lệnh hoặc chỗ |
 | --- | --- |
 | Máy canh thấy gì | `journalctl -u v7-watchdog.service -n 5 -o cat` |
-| Lượt đối soát | tab Việc cần làm; `/var/lib/webdebit-sheet-sync/reconcile.json`, `reconcile-log.jsonl` |
+| So sổ với booking | trang Máy chạy, khối Kiểm sổ với booking; `/var/lib/webdebit-sheet-sync/booking-web.json` |
 | Máy 15 phút | `journalctl -u v7-ledger-api --since -1h \| grep "V7 máy"`; `/healthz` phần `inbox` |
 | Sao lưu | `journalctl -u v7-backup-daily -n 1 -o cat`; `pull.log` trên PC |
 | Diễn tập phục hồi | `restore-drill.log` cạnh bản đã kéo trên PC (bước hỏng, chi tiết); `sudo cat /var/lib/webdebit-restore-drill/<nhãn>.json` trên `hao` |

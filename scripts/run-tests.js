@@ -51,7 +51,6 @@ const suites = {
     "scripts/test-check-secrets.js",
     "scripts/test-flaky-repeat.js",
     "scripts/test-kiem-chung-web.js",
-    "scripts/sheet-capture/test.js",
     "scripts/thong-tin-cty/test.js",
     ...previewTests(false),
     ...toolTests(),

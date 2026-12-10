@@ -137,9 +137,9 @@ def build(ctx: tools.Context, limit: int = 30) -> tuple[list[Case], int]:
     _hard_cases(ctx, rows, add)
     if ctx.user.role == "admin":
         machine = _get(ctx, "may_chay", {}) or {}
-        finished = ((machine.get("luot_doi_soat") or {}).get("finished_at"))
-        add("doi_soat_cuoi", "may_chay", "Lượt đối soát gần nhất chạy xong lúc mấy giờ?",
-            [model._clock(finished)[:5]] if finished else None)
+        checked = (machine.get("kiem_booking") or {}).get("checked_at")
+        add("kiem_booking_cuoi", "may_chay", "Lượt so sổ với booking gần nhất chạy lúc mấy giờ?",
+            [model._clock(checked)[:5]] if checked else None)
         cash = _get(ctx, "thu_chi", {}) or {}
         add("bao_chuyen", "thu_chi", "Bảy ngày qua khách báo chuyển tổng bao nhiêu?", _money((cash.get("tong") or {}).get("thu_vnd")))
         todo = _get(ctx, "viec_can_lam", {}) or {}

@@ -1,8 +1,9 @@
-"""Tab Máy chạy (MAY-CHAY-01): đọc lượt đối soát, lịch các job, bảng việc của quản lý Hermes. Không đọc, không ghi sổ.
+"""Tab Máy chạy (MAY-CHAY-01): lịch các job, bảng việc của quản lý Hermes, máy Zalo. Không đọc, không ghi sổ.
 
-Nguồn là các file job để cạnh reconcile.json và `systemctl show`. Ghi duy nhất là `office/state.json`: bảng việc tách khỏi DB sổ, nên lỗi ở đây
-không đụng được tiền. `summary()` là thứ duy nhất đưa cho Hermes: chỉ có mã khách, mã lý do và số đếm; không tên, không tiền, không chữ tự do lấy
-từ Sheet hay Zalo, để câu lệnh lừa nằm trong dữ liệu không có đường tới model.
+Nguồn là các file job trong thư mục của máy (`base_dir`) và `systemctl show`. Ghi duy nhất là `office/state.json`: bảng việc tách khỏi DB sổ,
+nên lỗi ở đây không đụng được tiền. `summary()` là thứ duy nhất đưa cho Hermes: chỉ có mã trạng thái và số đếm; không tên, không tiền, không
+chữ tự do lấy từ Sheet hay Zalo, để câu lệnh lừa nằm trong dữ liệu không có đường tới model. Lượt đối soát với Sheet sổ nợ (các lượt, khách
+lệch) gỡ 10/12/2026 cùng máy đối soát.
 """
 
 from __future__ import annotations
@@ -24,39 +25,12 @@ from v7_api_validate import ApiError
 from v7_price_queue import debt_sheet_off
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
-RUNS_KEPT = 120         # khoảng một tuần theo nhịp 16 lượt mỗi ngày
 JOBS_TTL = 2.0          # trang hỏi mỗi 2 giây; job Sheet chỉ chạy 4–13 giây nên cache dài hơn là không thấy; systemctl đo 27 ms trên hao
-LOST_SIGNAL = 300       # job báo đang chạy mà systemd thấy đã tắt và file đứng yên chừng này giây thì coi như chết giữa chừng
 WORKING_STALE = 900     # Hermes báo đang làm quá 15 phút mà không báo xong thì coi như đã dừng
 LEVELS = ("info", "warn", "urgent")
 KEY = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 MONEY = re.compile(r"\d{7,}|\d{1,3}(?:[.,]\d{3}){2,}")
 MAX_TITLE, MAX_BODY, MAX_TASKS = 120, 600, 30
-# Lý do máy không xử lý được: bản tóm tắt chỉ mang mã và câu cố định dưới đây.
-OPEN_REASONS = {
-    "NO_EXACT_FIX": "Không có tổ hợp nào bằng đúng số lệch",
-    "AMBIGUOUS_FIX": "Có hơn một tổ hợp cùng ra đúng số lệch",
-    "NOTHING_TO_WRITE": "Lệch mà không có việc nào đang chờ để ghi",
-    "TOO_MANY_GROUPS": "Quá nhiều nhóm việc để máy xét",
-    "TOO_MANY_DIFFERENT": "Quá nhiều khách lệch cùng lúc, lượt này không ghi",
-    "SHEET_SHUFFLED": "Giá trên Sheet đổi chỗ trong tháng",
-    "DETAIL_DIFFERS": "Khớp tổng nhưng Sheet còn khoản web chưa theo",
-    "WEB_KEPT": "Sheet sửa hoặc bỏ khoản web đã có, web giữ nguyên chờ người",
-    "WRITE_ERROR": "Lỗi khi ghi",
-    "CHECK_ERROR": "Lỗi khi kiểm",
-    "VERIFY_FAILED": "Ghi xong đọc lại không khớp",
-    "HELD": "Tab đọc không được, khách bị giữ lại",
-    "WEB_AHEAD": "Web đi trước Sheet",
-    "CHI_CO_WEB": "Có sổ trên web, không thấy trên Sheet",
-    "WEB_BOOK": "Sổ tạo trên web, không cần tab Sheet",
-    "CHI_CO_SHEET": "Có trên Sheet, chưa có sổ web",
-    "THIEU_SO": "Thiếu số để so",
-    "BOOK_OVERLAP": "Tab mới trùng chuyến với sổ khác",
-    "TOO_MANY_NEW_BOOKS": "Quá nhiều tab mới cùng lúc",
-    "WOULD_FIX": "Sẽ ghi nếu bật chế độ ghi",
-    "WOULD_CREATE_BOOK": "Sẽ tạo sổ nếu bật chế độ ghi",
-    "LECH_TONG": "Lệch tổng",
-}
 JOBS_FILE = Path(__file__).with_name("v7_jobs.json")   # danh sách job chung (JOB-01); tab chỉ lấy các mục `tab: true`
 
 
@@ -73,7 +47,6 @@ def _load_tab_jobs(path: Path = JOBS_FILE) -> tuple[dict[str, Any], ...]:
 
 _jobs_cache: dict[str, Any] = {"at": 0.0, "rows": []}
 SHEET_OFF_JOBS = ("prices",)
-BOOKING_ONLY = {"name": "So sổ với booking", "does": "So chuyến booking với sổ web, không ghi"}
 # ZALO-AGENT-01 Phần 6: máy có Zalo ghi `status.json` mỗi phút, đẩy lên đây. Chỉ có mã và số đếm.
 ZALO_STATUS = "/srv/v7/zalo-agent/status.json"
 ZALO_LATE = 900         # im lặng, chờ Zalo hay xử lý chậm quá 15 phút thì máy canh báo
@@ -102,23 +75,6 @@ def _read_json(path: Path) -> Any:
         return None
 
 
-def _read_lines(path: Path, keep: int) -> list[dict[str, Any]]:
-    """Các dòng JSON cuối file; dòng hỏng thì bỏ, đang ghi dở cũng không làm hỏng trang."""
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()[-keep:]
-    except OSError:
-        return []
-    rows = []
-    for line in lines:
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(row, dict):
-            rows.append(row)
-    return rows
-
-
 def _when(text: Any) -> datetime | None:
     try:
         return datetime.fromisoformat(str(text))
@@ -127,32 +83,6 @@ def _when(text: Any) -> datetime | None:
 
 
 JOBS = _load_tab_jobs()
-
-
-def runs(folder: Path | None = None) -> list[dict[str, Any]]:
-    """Các lượt cũ tới mới. Dòng log chỉ có số đếm; lượt từ khi có tín hiệu thì kèm `detail` để xem lại từng trạm."""
-    folder = folder or base_dir()
-    traces = _read_lines(folder / "reconcile-run-history.jsonl", RUNS_KEPT)
-    log = _read_lines(folder / "reconcile-log.jsonl", RUNS_KEPT)
-    out, used = [], set()
-    for line in log:
-        at = _when(line.get("checked_at"))
-        row = {"finished_at": line.get("checked_at"), "mode": line.get("mode"), "counts": line.get("counts") or {}, "total": line.get("total"),
-               "fixed": line.get("fixed") or 0, "created": line.get("created") or 0, "detail": None}
-        for index, trace in enumerate(traces):
-            start, end = _when(trace.get("started_at")), _when(trace.get("finished_at"))
-            if at and start and end and index not in used and start <= at <= end:
-                row["detail"] = trace
-                used.add(index)
-                break
-        out.append(row)
-    # Lượt lỗi không có dòng log: vẫn phải thấy.
-    for index, trace in enumerate(traces):
-        if index not in used:
-            out.append({"finished_at": trace.get("finished_at"), "mode": trace.get("mode"), "counts": trace.get("counts") or {}, "total": trace.get("books"),
-                        "fixed": trace.get("fixed") or 0, "created": trace.get("created") or 0, "detail": trace})
-    out.sort(key=lambda row: str(row["finished_at"]))
-    return out[-RUNS_KEPT:]
 
 
 def _systemd_time(text: str) -> str | None:
@@ -177,11 +107,11 @@ def _parse_show(output: str) -> dict[str, dict[str, str]]:
 
 def jobs(now: float | None = None) -> list[dict[str, Any]]:
     """Lịch và tình trạng từng job. systemctl lỗi thì `state` là unknown, không làm hỏng trang. Đã thôi dùng Sheet sổ nợ (WEB-CHINH-01)
-    thì không còn job đọc giá Sheet, và lượt mỗi giờ chỉ so sổ web với booking (`--booking-only`)."""
+    thì không còn job đọc giá Sheet."""
     rows = _jobs(now)
     if debt_sheet_off() is None:
         return rows
-    return [{**row, **BOOKING_ONLY} if row["id"] == "reconcile" else row for row in rows if row["id"] not in SHEET_OFF_JOBS]
+    return [row for row in rows if row["id"] not in SHEET_OFF_JOBS]
 
 
 def _jobs(now: float | None = None) -> list[dict[str, Any]]:
@@ -230,22 +160,6 @@ def _office(folder: Path, now: float) -> dict[str, Any]:
     if state == "working" and (updated is None or now - updated.timestamp() > WORKING_STALE):
         state = "idle"
     return {"state": state, "tasks": data.get("tasks") or {}, "updated_at": data.get("updated_at"), "model_called_at": data.get("model_called_at")}
-
-
-def _current_run(folder: Path, rows: list[dict[str, Any]], now: float) -> Any:
-    """Lượt đang chạy hoặc vừa xong. Job bị giết thì file đứng mãi ở "running": systemd đã tắt và file cũ thì báo là lượt đã chết, không vẽ tiếp."""
-    path = folder / "reconcile-run.json"
-    run = _read_json(path)
-    if not isinstance(run, dict) or run.get("state") != "running":
-        return run
-    state = next((row["state"] for row in rows if row["id"] == "reconcile"), "unknown")
-    try:
-        changed = path.stat().st_mtime
-    except OSError:
-        return run
-    if state in ("running", "unknown") or now - changed < LOST_SIGNAL:
-        return run
-    return {**run, "state": "failed", "stage": None, "reason": "MAT_TIN_HIEU", "finished_at": datetime.fromtimestamp(changed, VN).isoformat(timespec="seconds")}
 
 
 def _aware(text: Any) -> datetime | None:
@@ -454,27 +368,8 @@ def now_view(now: float | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
     folder = base_dir()
     rows = jobs(now)
-    return {"now": datetime.fromtimestamp(now, VN).isoformat(timespec="seconds"), "run": _current_run(folder, rows, now),
-            "jobs": rows, "office": _office(folder, now), "zalo": zalo(now), "zalo_bot": zalo_bot(now), "debt_sheet_off": debt_sheet_off(),
+    return {"now": datetime.fromtimestamp(now, VN).isoformat(timespec="seconds"), "jobs": rows, "office": _office(folder, now), "zalo": zalo(now), "zalo_bot": zalo_bot(now), "debt_sheet_off": debt_sheet_off(),
             "all_jobs": v7_job_status.cached(now)}   # khối Mọi job (JOB-01 phần 2), đọc lại 30 giây một lần
-
-
-def view(now: float | None = None) -> dict[str, Any]:
-    return {**now_view(now), "runs": runs()}
-
-
-def _streaks(traces: list[dict[str, Any]]) -> dict[str, int]:
-    """Mỗi khách đã lệch bao nhiêu lượt liền, tính ngược từ lượt mới nhất."""
-    streak: dict[str, int] = {}
-    alive: set[str] | None = None
-    for trace in reversed(traces):
-        here = {key for key, row in (trace.get("customers") or {}).items() if row.get("reason") in OPEN_REASONS}
-        alive = here if alive is None else alive & here
-        if not alive:
-            break
-        for key in alive:
-            streak[key] = streak.get(key, 0) + 1
-    return streak
 
 
 # Vòng phản hồi đọc ảnh tuần này (ZALO-AGENT-01 Phần 5): v7_cash_chat ghi mỗi lần dựng trang Thu chi có hôm nay; chỉ số đếm và mã cố định.
@@ -484,33 +379,10 @@ FEEDBACK: dict[str, Any] = {}
 def summary(now: float | None = None) -> dict[str, Any]:
     """Bản đưa cho Hermes. Thêm trường nào vào đây phải là số, mã cố định hoặc câu cố định."""
     now = time.time() if now is None else now
-    folder = base_dir()
-    day = datetime.fromtimestamp(now, VN).date().isoformat()
-    every = runs(folder)
-    today = [row for row in every if str(row["finished_at"]).startswith(day)]
-    traces = [trace for trace in _read_lines(folder / "reconcile-run-history.jsonl", 30) if trace.get("state") == "done"]
-    last = traces[-1] if traces else None
-    streak = _streaks(traces)
-    off = debt_sheet_off()
-    if off is not None:   # WEB-CHINH-01: thôi dùng Sheet sổ nợ thì khách lệch của lượt đối soát cuối không còn là việc của quản lý
-        last = None
-    open_rows = []
-    for key, row in sorted(((last or {}).get("customers") or {}).items(), key=lambda item: int(item[0])):
-        reason = row.get("reason")
-        if reason in OPEN_REASONS and isinstance(row.get("customer_id"), int):
-            open_rows.append({"customer": f"kh-{row['customer_id']}", "reason": reason, "note": OPEN_REASONS[reason], "runs_in_a_row": streak.get(key, 1)})
-    latest = _read_json(folder / "reconcile-run.json")
     return {
-        "day": day,
-        "books_total": every[-1]["total"] if every else None,
-        "runs": [{"at": str(row["finished_at"])[11:16], "matched": (row["counts"] or {}).get("KHOP", 0), "different": (row["total"] or 0) - (row["counts"] or {}).get("KHOP", 0),
-                  "fixed": row["fixed"], "created": row["created"]} for row in today[-8:]],
-        "open": open_rows,
-        "unlinked": {reason: count for reason, count in ((last or {}).get("unlinked") or {}).items() if reason in OPEN_REASONS and isinstance(count, int)},
-        "too_many_different": bool((last or {}).get("too_many")),
-        "last_run_failed": isinstance(latest, dict) and latest.get("state") == "failed",
+        "day": datetime.fromtimestamp(now, VN).date().isoformat(),
         "jobs": {job["id"]: job["state"] for job in jobs(now)},
-        "debt_sheet_off": off,
+        "debt_sheet_off": debt_sheet_off(),
         "zalo": _zalo_summary(now),
         "thu_chi_anh_tuan": dict(FEEDBACK) or None,   # None: chưa ai mở trang Thu chi từ lần khởi động API
     }

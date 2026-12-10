@@ -130,7 +130,7 @@ Mẫu đủ các bước: ThienThanhLogs/webdebit#695 (KHACH-THANG-02) và nhậ
    (`systemctl daemon-reload`, rồi `restart` hoặc `enable --now`), sửa luôn đoạn unit trong runbook, ghi nhật ký trong
    `deploys/`. Unit mới chạy mã release thì ghi `ExecStart` vào runbook như các unit khác: `tests/test_release_paths.py`
    đọc runbook để kiểm module của unit có trong gói.
-4. Máy 15 phút và máy đối soát (`tools/v7_reconcile_auto.py`) ghi tiền: chạy harness liên quan, đối chiếu luật tiền trong
+4. Máy 15 phút ghi tiền (máy đối soát theo Sheet gỡ 10/12/2026): chạy harness liên quan, đối chiếu luật tiền trong
    `AGENTS.md`. Cần dừng trong lúc sửa: [dừng mọi máy ghi tiền](van-hanh.md#dừng-mọi-máy-ghi-tiền).
 5. Máy mới hay cách hỏng mới: thêm phép kiểm vào máy canh `tools/v7_watchdog.py` để có email
    ([`CANH-BAO-01`](decisions/canh-bao-01.md)).
@@ -301,7 +301,7 @@ Xin chủ dự án trước khi bắt đầu. Repo không ghi link, ID hay thôn
   - healthchecks.io: các check của máy canh và email nhận cảnh báo;
   - Cloudflare: DNS của tên miền cổng 8445 và token gia hạn chứng chỉ;
   - Google Cloud: tài khoản dịch vụ chỉ đọc mà máy bản chụp dùng đọc Sheet;
-  - key Anthropic: giải thích bằng AI trên web (`web/v7_ai_explain.py`) và bot Zalo, khi bật.
+  - key Anthropic: trang Nhật ký, Theo dõi việc (`web/v7_nhat_ky.py`) và bot Zalo, khi bật.
 - **Thứ khác:**
   - tài khoản quản trị trên `hao` (SSH qua tailnet, sudo);
   - khóa `age` giải mã bản sao lưu và các PC đang kéo bản sao ([rebuild-hao.md](rebuild-hao.md));

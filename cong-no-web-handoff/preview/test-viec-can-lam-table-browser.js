@@ -69,9 +69,7 @@ async function withPage(opts, fn) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 560 } });
     await page.goto(`http://127.0.0.1:${server.address().port}/viec-can-lam.html`);
     await page.locator('.viec-status').waitFor();
-    // File này kiểm bảng sổ × loại việc và phần ghi của nó (tab Dọn chi tiết); tab Số nợ lệch ở test-viec-can-lam-doi-chieu-browser.js.
-    // Đã thôi dùng Sheet sổ nợ thì chỉ còn Dọn chi tiết, không có dải tab để bấm.
-    if (await page.locator('[data-tab="don"]').count()) await page.locator('[data-tab="don"]').click();
+    // File này kiểm bảng sổ × loại việc và phần ghi của nó. Tab Số nợ lệch (đối soát với Sheet sổ nợ) gỡ 10/12/2026.
     await fn(page);
   } finally { await browser.close(); server.close(); }
 }
@@ -95,10 +93,9 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     await page.setViewportSize({ width: 1280, height: 760 });
     await page.addStyleTag({ content: '#demo-banner{display:none}' }); // Chỉ bỏ banner fixture khi so reference.
     await page.waitForFunction(() => document.querySelectorAll('.work-row').length === 8);
-    const geometry = await page.locator('.page-head,.viec-tabs,.work-card').evaluateAll(nodes => nodes.map(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
+    const geometry = await page.locator('.page-head,.work-card').evaluateAll(nodes => nodes.map(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
     assert.deepEqual(geometry[0], [76, 40, 1204, 53]);   // QUYEN-02: dải thẻ Quản trị 40px phía trên
-    assert.deepEqual(geometry[1].slice(0, 3).map(Math.round), [104, 69 - 6 + (geometry[1][1] - 63 > 0 ? Math.round(geometry[1][1] - 63) : 0), 1144]);
-    assert.ok(geometry[2][1] > geometry[1][1] + geometry[1][3], 'bảng nằm dưới hàng tab');
+    assert.ok(geometry[1][1] > geometry[0][1] + geometry[0][3], 'bảng nằm dưới đầu trang (hàng tab Số nợ lệch gỡ 10/12/2026)');
     assert.match(await page.locator('tfoot').innerText(), /240 tr \+1[\s\S]*1 giá Sheet · 1 giá khác · 4 chưa giá[\s\S]*1 Sheet xóa · 6 cần xem · 3 mới/);
     assert.deepEqual(await page.locator('[data-filter] b').allTextContents(), ['5', '2', '2']);
     assert.deepEqual(await page.locator('.work-row .book-name').allTextContents(), ['Lộc Phát', 'An Phát', 'Đông Á', 'Bình Minh', 'Kim Ngân', 'Minh Châu', 'Nam Việt', 'Phú Quý'].map(n => `Công ty Mẫu ${n}`));
@@ -113,19 +110,12 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     assert.deepEqual(await page.evaluate(() => ['9,2', '9.2', '0,000001'].map(v => globalThis.InboxTable.parseMillions(v))), ['9200000', '9200000', '1']);
     for (const value of ['', '0', '-1', '9x', '9.200.000', '0,0000001', '9223372036855']) assert.equal(await page.evaluate(v => { try { globalThis.InboxTable.parseMillions(v); return false; } catch { return true; } }, value), true);
   }));
-  test('WEB-CHINH-01: thôi dùng Sheet sổ nợ thì dòng đầu nói rõ, không còn tab Số nợ lệch hay cột phiếu thu từ Sheet', async () => {
-    const reconcile = { version: 1, checked_at: '2026-11-30T22:05:00+07:00', counts: { KHOP: 1, LECH_TONG: 1 }, total: 2, customers: [{ customer_id: 1, status: 'LECH_TONG', reason: 'NO_EXACT_FIX', difference_vnd: '5' }] };
-    const on = { ...sample, reconcile };
-    const off = { ...sample, debt_sheet_off: '2026-12-01', reconcile: null, books: [book(4, { trips_new: 3 }), book(6, { text_diff: 3 })] };
-    await withPage({ inbox: on }, async page => {
-      assert.match(await page.locator('.viec-status').innerText(), /khớp Sheet/);
-      assert.equal(await page.locator('[data-tab="lech"]').count(), 1);
-      assert.match(await page.locator('.work-table thead').innerText(), /Phiếu thu/);
-    });
+  test('WEB-CHINH-01: thôi dùng Sheet sổ nợ thì dòng đầu nói rõ, không có tab Số nợ lệch hay cột phiếu thu từ Sheet', async () => {
+    const off = { ...sample, debt_sheet_off: '2026-12-01', books: [book(4, { trips_new: 3 }), book(6, { text_diff: 3 })] };
     await withPage({ inbox: off }, async page => {
       assert.match(await page.locator('.viec-status').innerText(), /Sheet sổ nợ đã thôi dùng từ 01\/12\/2026/);
       assert.doesNotMatch(await page.locator('.viec-status').innerText(), /khớp Sheet/);
-      // Chỉ còn Dọn chi tiết (việc đã ghi là trang Lịch sử ghi sổ, LICH-SU-GHI-SO-01) nên không vẽ dải tab một nút.
+      // Việc đã ghi là trang Lịch sử ghi sổ (LICH-SU-GHI-SO-01); tab Số nợ lệch đã gỡ: không có dải tab.
       assert.equal(await page.locator('[data-tab], [role="tablist"], [role="tabpanel"]').count(), 0);
       const head = await page.locator('.work-table thead').innerText();
       assert.doesNotMatch(head, /Phiếu thu/);

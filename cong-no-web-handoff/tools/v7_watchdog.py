@@ -5,7 +5,7 @@ Chạy trên hao dưới user runner (timer v7-watchdog, 15 phút một lần):
 
     v7_watchdog.py [--dry-run] [--test-fail [NHÓM]]
 
-Mỗi lượt kiểm tại chỗ, chỉ đọc: web còn trả lời, lượt đối soát còn mới và không báo lỗi ghi, bản chụp Sheet còn mới, nguồn booking
+Mỗi lượt kiểm tại chỗ, chỉ đọc: web còn trả lời, lượt so sổ web với booking còn mới, bản chụp Sheet còn mới, nguồn booking
 còn chuyến mới, hộp việc của API còn tính được, các timer còn bật, sao lưu không lỗi, đĩa còn chỗ, ổ cứng còn khỏe (SMART, bổ sung
 3/12/2026, `v7_smart_watch.py`; chỉ ghi file mốc của chính nó), diễn tập phục hồi bản sao lưu trên PC còn đạt (bổ sung 8/12/2026,
 `v7_restore_watch.py`), lưu WAL ra ngoài máy còn chạy khi đã cài (WAL-PITR-01, `v7_wal_watch.py`), và lưới an toàn trên sổ
@@ -79,7 +79,8 @@ BACKUP_TIMERS: dict[str, float | None] = {"v7-backup-hourly": 12, "v7-backup-dai
 TIMERS: dict[str, float | None] = {**MONEY_TIMERS, **BACKUP_TIMERS}
 # WEB-CHINH-01, tắt máy ngày 1/12/2026: thôi đọc Sheet sổ nợ khi có file đánh dấu (cùng file API đọc, `v7_price_queue.debt_sheet_off`)
 # hoặc `WEBDEBIT_ALERT_DEBT_SHEET=off` trong alert.env. Khi đó không canh bản chụp và timer của Sheet sổ nợ, canh lượt so sổ web với
-# booking (`booking-web.json`) thay cho kết quả đối soát, và cờ máy 15 phút phải có mặc định bỏ `prices`, `headers`.
+# booking (`booking-web.json`), và cờ máy 15 phút phải có mặc định bỏ `prices`, `headers`. Canh kết quả đối soát Sheet sổ nợ
+# (`reconcile.json`) gỡ ngày 10/12/2026 (đợt 2 của specs/go-ma-theo-sheet-so-no.md): lượt so booking được canh cả khi chưa tắt.
 DEBT_SHEET_SNAPSHOTS = ("prices.json", "receipts.json")
 DEBT_SHEET_TIMERS = ("webdebit-sheet-prices",)
 DEBT_SHEET_FLAGS = ("prices", "headers")
@@ -143,72 +144,9 @@ def check_api(url: str, opener: Callable = urllib.request.urlopen) -> list[str]:
     return [] if code == 200 else [f"Web báo lỗi ({code})."]
 
 
-RECONCILE_MAX_DIFFERENT = 40   # = v7_reconcile_auto.MAX_DIFFERENT: hơn số này khách lệch thì máy không ghi gì cả lượt
-
-
-def previous_too_many(path: Path, checked_at: str) -> bool:
-    """Lượt đối soát ngay trước lượt `checked_at` cũng hơn 40 khách lệch? Đọc đuôi `reconcile-log.jsonl` (mỗi lượt một dòng số đếm)."""
-    try:
-        with path.with_name("reconcile-log.jsonl").open("rb") as stream:
-            size = stream.seek(0, os.SEEK_END)
-            stream.seek(max(0, size - 16384))
-            raw = stream.read().splitlines()
-    except OSError:
-        return False
-    lines = []
-    for item in raw[1:] if size > 16384 else raw:   # dòng đầu của khúc đuôi có thể bị cắt
-        try:
-            line = json.loads(item)
-        except ValueError:
-            continue
-        if isinstance(line, dict) and str(line.get("checked_at") or "") < checked_at:
-            lines.append(line)
-    return bool(lines) and ((lines[-1].get("counts") or {}).get("LECH_TONG") or 0) > RECONCILE_MAX_DIFFERENT
-
-
-def check_reconcile(path: Path, now: dt.datetime) -> list[str]:
-    """Cùng luật "có thể cũ" với tab Việc cần làm: một lượt lỗi lẻ thì lượt sau tự lành, quá 3 giờ trong ngày mới là máy đã dừng.
-    Máy chạy chế độ chỉ báo (thiếu `--fix`) và cầu dao hơn 40 khách lệch hai lượt liền cũng báo (audit vận hành 23/11/2026, O4):
-    hai trường hợp này lượt vẫn mới mà máy không ghi gì."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        checked = dt.datetime.fromisoformat(data["checked_at"]) if data.get("checked_at") else None
-    except (OSError, ValueError, TypeError):
-        return ["Không đọc được kết quả đối soát."]
-    found = []
-    if checked is not None and data.get("mode") not in (None, "fix"):
-        found.append(f"Máy đối soát đang chạy chế độ {data['mode']}: không tự sửa (thiếu --fix trong unit v7-reconcile-auto).")
-    if checked is not None and (data.get("details") or {}).get("skipped") == "TOO_MANY_DIFFERENT" \
-            and previous_too_many(path, data["checked_at"]):
-        count = (data.get("counts") or {}).get("LECH_TONG")
-        found.append(f"Máy đối soát dừng ghi hai lượt liền vì {count} khách lệch (quá {RECONCILE_MAX_DIFFERENT}). Cần xem ngay.")
-    code = (data.get("last_error") or {}).get("reason")
-    tail = f" (lỗi gần nhất: {code})" if code else ""
-    if checked is None:
-        found.append(f"Máy đối soát chưa có lượt nào chạy được{tail}.")
-    else:
-        hours = (now - checked).total_seconds() / 3600
-        if hours > 14 or (10 <= now.hour <= 22 and hours > 3):
-            found.append(f"Máy đối soát chưa chạy được từ {checked:%H:%M ngày %d/%m}{tail}.")
-    rows = data.get("customers") or []
-    wrong = sum(row.get("reason") == "VERIFY_FAILED" for row in rows)
-    failed = sum(row.get("reason") in ("WRITE_ERROR", "CHECK_ERROR") and row.get("error") != "STALE_LEDGER" for row in rows)
-    if wrong:
-        found.append(f"Máy đối soát ghi xong mà không khớp ở {wrong} khách. Cần xem ngay.")
-    if failed:
-        found.append(f"Máy đối soát lỗi khi xử lý {failed} khách.")
-    # SHEET-LOG-01: log dừng thì máy không còn biết tab vừa sửa. Hết giờ hay lỗi lẻ của Google thì lượt sau tự lành; mã quyền thì không.
-    edit_log = data.get("edit_log") or {}
-    if edit_log.get("status") == "STALE":
-        found.append("Log sửa Sheet không có dòng mới quá 26 giờ: bộ ghi Apps Script có thể đã dừng.")
-    elif edit_log.get("status") == "UNAVAILABLE" and edit_log.get("reason") in ("401", "403", "404"):
-        found.append(f"Máy không còn đọc được log sửa Sheet ({edit_log['reason']}).")
-    return found
-
-
 def check_booking_web(path: Path, now: dt.datetime) -> list[str]:
-    """Sau khi thôi theo Sheet sổ nợ, timer đối soát chỉ so sổ web với booking (`--booking-only`): canh lượt đó như canh lượt đối soát
-    (quá 3 giờ trong ngày hay quá 14 giờ là đã dừng). Lỗi của lượt nằm ở `last_error`, kết quả lượt đạt trước vẫn giữ."""
+    """Timer `v7-reconcile-auto` so sổ web với booking mỗi giờ (`v7_booking_web_hourly.py`): quá 3 giờ trong ngày hay quá 14 giờ
+    là đã dừng. Lỗi của lượt nằm ở `last_error`, kết quả lượt đạt trước vẫn giữ."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         checked = dt.datetime.fromisoformat(data["checked_at"]) if data.get("checked_at") else None
@@ -700,10 +638,9 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
     """(nhóm, dòng) cho từng phép kiểm, theo thứ tự. Một phép kiểm hỏng không được che các phép kiểm khác."""
     moment = now.timestamp()
     off = debt_sheet_off()
-    run_check: Callable[[], list[str]] = ((lambda: check_booking_web(reconcile.with_name(BOOKING_WEB), now)) if off
-                                          else (lambda: check_reconcile(reconcile, now)))
     checks: tuple[tuple[str, str, Callable[[], list[str]]], ...] = (
-        ("tien", "web", lambda: check_api(healthz)), ("tien", "so booking" if off else "đối soát", run_check),
+        ("tien", "web", lambda: check_api(healthz)),
+        ("tien", "so booking", lambda: check_booking_web(reconcile.with_name(BOOKING_WEB), now)),   # cùng thư mục với reconcile.json
         ("tien", "bản chụp", lambda: check_snapshots(snapshots, moment, snapshot_names(off))),
         ("tien", "máy canh Sheet", lambda: check_sheet_watch(snapshots / SHEET_WATCH, moment)),
         ("tien", "nguồn chuyến", lambda: check_sources(snapshots, now.date())),

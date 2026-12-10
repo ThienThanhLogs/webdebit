@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): gợi ý lệch và nút giải thích gỡ cùng bảng đối chiếu. Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Khi một khách lệch mà máy đối soát không tự sửa được, máy **đoán chỗ gây lệch và nói ra**, chỉ để người xem, **không ghi theo lời đoán**. Có bốn kiểu, cả bốn đều là ca thật ngày 9/11/2026:

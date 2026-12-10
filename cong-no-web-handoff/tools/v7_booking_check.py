@@ -1,31 +1,21 @@
 #!/usr/bin/env python3
-"""Kiểm sổ so với booking mỗi giờ: sổ web (DU-CHUYEN-01, tiêu chí số 1) và Sheet sổ nợ (KIEM-BOOKING-01;
-NGUON-CHUYEN-01, specs/v7-chuyen-theo-nguon.md).
+"""Kiểm sổ web so với booking (DU-CHUYEN-01, tiêu chí số 1; NGUON-CHUYEN-01, specs/v7-chuyen-theo-nguon.md).
 
-Phần sổ web (`run_web_safely`) chạy trong lượt đối soát sau khi lượt đọc sổ mọi khách, ghi `booking-web.json` cạnh file kiểm
-Sheet. Phần Sheet dưới đây giữ như trước.
+Lượt mỗi giờ `v7_booking_web_hourly.py` đọc sổ mọi khách rồi gọi `run_web_safely`. Nguồn booking là hai bản chụp timer
+`webdebit-sheet-sync` ghi: `snapshot.json` (CONT_NGUON, chuyến biển) và `road.json` (CONT_BO, chuyến bộ). Ghép và phân nhóm bằng
+đúng luật của công cụ GĐ1 (`v7_trip_source_match`), chỉ trong khoảng hai bản chụp phủ (`WINDOW`).
 
-Chạy trong lượt đối soát máy (`v7_reconcile_auto.py`), trên chính bản xlsx sổ gốc lượt đó vừa tải, nên không tải Sheet thêm lần nào.
-Nguồn booking là hai bản chụp timer `webdebit-sheet-sync` ghi: `snapshot.json` (CONT_NGUON, chuyến biển) và `road.json` (CONT_BO,
-chuyến bộ). Ghép và phân nhóm bằng đúng luật của công cụ GĐ1 (`v7_trip_source_match`), chỉ trong khoảng hai bản chụp phủ (`WINDOW`).
-
-Chỉ đọc: không vào DB, không ghi sổ, không ghi Sheet. Kết quả ghi `booking-check.json` (mode 600, có tên tab khách và số tiền) để
-API `GET /api/v7/machine/booking` trả sau xác thực; stdout và log chỉ có số đếm. Bản chụp nguồn thiếu, hỏng, rỗng hoặc cũ thì không
-kiểm: giữ kết quả lượt trước, thêm `last_error` để trang báo lỗi chứ không báo "không có gì lệch".
-
-Chạy tay (bản tải theo runbook, thư mục ngoài Git):
-
-    v7_booking_check.py --xlsx SO_GOC.xlsx [--snapshot snapshot.json --road road.json] --output DIR/booking-check.json
+Không ghi sổ, không ghi Sheet. Kết quả ghi `booking-web.json` và `booking-report-web.json` (mode 600, có tên sổ và số tiền) để API trả
+sau xác thực; stdout và log chỉ có số đếm. Bản chụp nguồn thiếu, hỏng, rỗng hoặc cũ thì không kiểm: giữ kết quả lượt trước, thêm
+`last_error` để trang báo lỗi chứ không báo "không có gì lệch". Phép kiểm Sheet sổ nợ ↔ booking (KIEM-BOOKING-01) gỡ ngày 10/12/2026
+(đợt 2 của specs/go-ma-theo-sheet-so-no.md).
 """
 
 from __future__ import annotations
 
-import argparse
 import contextlib
 import datetime as dt
 import json
-import os
-import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
@@ -42,7 +32,6 @@ FOLDER = Path("/var/lib/webdebit-sheet-sync")
 # CONT_BO từ 08/2025 (07/2025 có 2 chuyến). Trước các tháng này không báo "không có nguồn" hay "booking có, sổ chưa tính".
 WINDOW = {"BIEN": "2025-12", "BO": "2025-08"}
 SOURCE_MAX_AGE = dt.timedelta(hours=3)   # timer bản chụp 15 phút một lần; quá 3 giờ là timer hỏng, nguồn thiếu chuyến mới
-TIMEOUT = 900   # giây; đo 13/11/2026 một lượt khoảng 250 giây, unit đối soát có TimeoutStartSec=1500
 # Mã nhóm của công cụ GĐ1 -> nhóm trên trang, theo thứ tự chủ sổ hỏi: bốn nhóm đầu đụng tiền, ba nhóm sau chỉ để biết.
 # Không lên trang, chỉ đếm: TRUOC_KHI_CO_SO (chuyến trước tháng đầu của tab khách nằm trong số dư đầu kỳ; đo 13/11/2026: 550 chuyến,
 # toàn bộ 08–12/2025) và GIA_KHAC (bản chụp CONT_NGUON không có cột giá chữ nên không sinh ra).
@@ -53,9 +42,6 @@ GROUPS = {
     "LECH_NGAY": "date", "NGAY_TU_NGUON": "nodate", "THANG_CUOI": "recent",
 }
 ORDER = ("dup", "missing", "other", "nosource", "date", "nodate", "recent")
-# Bản chép 0đ trong báo cáo tháng: cùng ngưỡng 31 ngày với nhóm lệch ngày của công cụ GĐ1. Đo 16/11/2026: khối tháng cũ để 0đ ngày 07/10
-# cho chuyến đã tính ở khối sau ngày 26/10 (19 ngày). Dòng 0đ không mang tiền nên nới ngưỡng không che được tiền tính hai lần.
-COPY_DAYS = 31
 # Khoảng đếm chuyến booking và dòng sổ cùng container quanh một chuyến "booking có, sổ chưa tính" (lọc nhiễu 24/11/2026).
 NEAR_COUNT_DAYS = 45
 
@@ -160,38 +146,6 @@ def shown(code: str, sheet_row: dict | None, source_row: dict | None, window: di
     return month >= window.get(family or "", max(window.values()))
 
 
-def check(xlsx: Path, sea_path: Path, road_path: Path, now: dt.datetime, window: dict[str, str] | None = None) -> dict[str, Any]:
-    """Tên sổ là tên tab khách trên Sheet; trang ghép với sổ web theo tên như lượt đối soát."""
-    return evaluate(xlsx, sea_path, road_path, now, window)[0]
-
-
-def evaluate(xlsx: Path, sea_path: Path, road_path: Path, now: dt.datetime,
-             window: dict[str, str] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Kết quả kiểm cho tab Máy chạy và báo cáo tháng (BAO-CAO-THANG-01) từ cùng một lần đọc và ghép."""
-    window = window or WINDOW
-    sea, road = read_snapshot(sea_path, "SEA", now), read_snapshot(road_path, "ROAD", now)
-    source, stats, fix = snapshot_sources(sea, road)
-    if not source:
-        raise CheckError("SOURCE_EMPTY")
-    sheet = match.load_sheet(Path(xlsx))
-    end = now.date().isoformat()[:7]
-    s_pair, b_pair = match.pair(sheet, source)
-    found, dup_counts = match.review(sheet, source, s_pair, b_pair, end, window)
-    rows, hidden, in_window = page_rows(sheet, source, s_pair, b_pair, found, end, window)
-    if not in_window:   # Sheet đổi cấu trúc thì không được ra "0/0 khớp, không thấy gì lệch"
-        raise CheckError("SHEET_EMPTY")
-    result = {
-        **head(now, window, end, sea, road, source, stats),
-        "sheet": {"rows": len(in_window), "paired": sum(1 for i in in_window if i in s_pair)},
-        "counts": {group: sum(1 for row in rows if row["group"] == group) for group in ORDER},
-        "dup_groups": dup_counts.get("nhom_trung", 0), "hidden": dict(hidden),
-        "rows": rows,
-        # Chuyến có số container mà ô ngày booking trống hay sai: người giữ booking sửa ở tab nguồn (người dùng chọn 24/11/2026).
-        "booking_fix": fix,
-    }
-    return result, month_report(sheet, source, s_pair, found, now, window)
-
-
 def head(now: dt.datetime, window: dict[str, str], end: str, sea: dict, road: dict, source: list[dict], stats: Counter) -> dict[str, Any]:
     return {"version": 1, "checked_at": now.isoformat(timespec="seconds"), "window": {**window, "end": end},
             "sources": {name: {"created_at": data["runner"]["created_at"], "sha256": data.get("sha256"), "rows": len(data["rows"])}
@@ -261,7 +215,7 @@ def web_rows(books: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def evaluate_web(books: list[dict[str, Any]], sea_path: Path, road_path: Path, now: dt.datetime,
                  window: dict[str, str] | None = None) -> dict[str, Any]:
-    """Sổ web so với booking (DU-CHUYEN-01: đủ chuyến booking là tiêu chí số 1), cùng luật ghép và nhóm như phép kiểm Sheet.
+    """Sổ web so với booking (DU-CHUYEN-01: đủ chuyến booking là tiêu chí số 1), luật ghép và nhóm của công cụ GĐ1.
 
     `booking`: số chuyến booking trong khoảng kiểm (trừ chuyến trước tháng đầu của sổ, nằm trong số dư đầu kỳ) và số đã có trên web.
     `web`: số dòng chuyến web trong khoảng kiểm và số ghép được booking."""
@@ -270,8 +224,8 @@ def evaluate_web(books: list[dict[str, Any]], sea_path: Path, road_path: Path, n
 
 def evaluate_web_report(books: list[dict[str, Any]], sea_path: Path, road_path: Path, now: dt.datetime,
                         window: dict[str, str] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Như `evaluate_web`, kèm báo cáo tháng sổ web ↔ booking từ cùng một lần ghép (`month_report(..., compare="web")`). Báo cáo tháng
-    đọc báo cáo này khi đã thôi dùng Sheet sổ nợ (WEB-CHINH-01; R2 của specs/go-ma-theo-sheet-so-no.md)."""
+    """Như `evaluate_web`, kèm báo cáo tháng sổ web ↔ booking từ cùng một lần ghép (`month_report`). Báo cáo tháng đọc báo cáo này
+    khi đã thôi dùng Sheet sổ nợ (WEB-CHINH-01; R2 của specs/go-ma-theo-sheet-so-no.md)."""
     window = window or WINDOW
     sea, road = read_snapshot(sea_path, "SEA", now), read_snapshot(road_path, "ROAD", now)
     source, stats, fix = snapshot_sources(sea, road)
@@ -295,7 +249,7 @@ def evaluate_web_report(books: list[dict[str, Any]], sea_path: Path, road_path: 
         "dup_groups": dup_counts.get("nhom_trung", 0), "hidden": dict(hidden),
         "rows": rows, "booking_fix": fix,
     }
-    return result, month_report(sheet, source, s_pair, found, now, window, compare="web")
+    return result, month_report(sheet, source, s_pair, found, now, window)
 
 
 def book_ids(rows: list[dict[str, Any]], books: list[dict[str, Any]]) -> None:
@@ -310,11 +264,6 @@ def book_ids(rows: list[dict[str, Any]], books: list[dict[str, Any]]) -> None:
             suggest["customer_id"] = found[0]
 
 
-def web_path(output: Path) -> Path:
-    """File kết quả so sổ web, cạnh file kiểm Sheet."""
-    return output.with_name("booking-web.json")
-
-
 def web_report_path(output: Path) -> Path:
     """Báo cáo tháng sổ web ↔ booking, cạnh `booking-web.json`; Báo cáo tháng đọc file này khi đã thôi dùng Sheet sổ nợ."""
     return output.with_name("booking-report-web.json")
@@ -322,9 +271,9 @@ def web_report_path(output: Path) -> Path:
 
 def run_web_safely(books: list[dict[str, Any]], output: Path, sea_path: Path, road_path: Path,
                    now: dt.datetime | None = None) -> dict[str, Any]:
-    """Cho lượt đối soát, sau khi đọc sổ mọi khách: ghép ngay trong tiến trình (vài giây, không đọc xlsx). Lỗi thành mã và
-    `last_error`, kết quả lượt đạt trước vẫn giữ; không bao giờ ném ra (lượt có thể đã ghi tiền). Cùng lượt đạt ghi cả báo cáo
-    tháng sổ web ↔ booking (`web_report_path`); lượt lỗi giữ nguyên báo cáo cũ."""
+    """Cho lượt mỗi giờ, sau khi đọc sổ mọi khách: ghép ngay trong tiến trình (vài giây). Lỗi thành mã và `last_error`, kết quả
+    lượt đạt trước vẫn giữ; không bao giờ ném ra. Cùng lượt đạt ghi cả báo cáo tháng sổ web ↔ booking (`web_report_path`); lượt lỗi
+    giữ nguyên báo cáo cũ."""
     now, started = now or now_vn(), time.monotonic()
     try:
         result, report = evaluate_web_report(books, sea_path, road_path, now)
@@ -341,37 +290,22 @@ def run_web_safely(books: list[dict[str, Any]], output: Path, sea_path: Path, ro
 
 
 def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], found: list, now: dt.datetime,
-                 window: dict[str, str], compare: str = "sheet") -> dict[str, Any]:
+                 window: dict[str, str]) -> dict[str, Any]:
     """Báo cáo tháng (BAO-CAO-THANG-01): mọi chuyến theo tháng NGÀY CHUYẾN, từ tháng cả hai bản chụp cùng phủ tới tháng hiện tại.
 
-    Mỗi dòng là một chuyến (hoặc một dòng Sheet không thành chuyến), trạng thái:
-    - `khop`: dòng Sheet ghép được chuyến booking; tháng theo ngày booking (NGUON-CHUYEN-01: ngày theo nguồn).
-    - `chep`: dòng Sheet 0đ không ghép được, mà cùng container đã có dòng Sheet khác ghép booking cách không quá `COPY_DAYS` ngày (ví dụ một tab chép
-      chuyến của tab khác cùng khách, hay khối tháng cũ để 0đ khi chuyến đã tính ở khối sau). Không đếm là chuyến.
-    - `khong_booking`: dòng Sheet có ngày, không ghép được, không phải bản chép. `khong_ngay`: dòng Sheet không ngày, không ghép được;
-      tháng theo khối tháng của Sheet. `ngoai`: dòng Sheet không thuộc biển hay bộ (hàng nhập, bán cước), không có booking để so.
-    - `lech_ngay`: dòng Sheet chưa ghép nhưng có chuyến booking cùng container lệch 4–31 ngày (nhóm LECH_NGAY của công cụ GĐ1): vẫn
+    `sheet` là dòng sổ web (`web_rows`), "tab" là tên sổ; mỗi dòng mang `customer_id` (mã sổ). Mỗi dòng là một chuyến, trạng thái:
+    - `khop`: dòng sổ ghép được chuyến booking; tháng theo ngày booking (NGUON-CHUYEN-01: ngày theo nguồn).
+    - `khong_booking`: dòng sổ có ngày, không ghép được; chuyến web chưa giá vẫn là chuyến. `khong_ngay`: dòng sổ không ngày, không
+      ghép được; tháng theo tháng của dòng. `ngoai`: dòng sổ không thuộc biển hay bộ (hàng nhập, bán cước), không có booking để so.
+    - `lech_ngay`: dòng sổ chưa ghép nhưng có chuyến booking cùng container lệch 4–31 ngày (nhóm LECH_NGAY của công cụ GĐ1): vẫn
       là một chuyến ở cả hai bên, chỉ lệch ngày; tháng theo ngày booking.
-    - `thieu`: chuyến booking không dòng Sheet nào ghép; tab là sổ máy đoán (có thể trống). Chuyến trước tháng đầu của tab khách nằm
-      trong số dư đầu kỳ, không cộng lại (AGENTS.md): chỉ đếm ở `before_book`, không thành dòng.
-
-    `compare="web"` (sau WEB-CHINH-01, R2 của specs/go-ma-theo-sheet-so-no.md): `sheet` là dòng sổ web (`web_rows`), "tab" là tên sổ;
-    mỗi dòng mang `customer_id` (mã sổ) và báo cáo mang `"compare": "web"`. Không có bản chép 0đ: chuyến web chưa giá vẫn là chuyến.
+    - `thieu`: chuyến booking không dòng sổ nào ghép; tab là sổ máy đoán (có thể trống). Chuyến trước tháng đầu của sổ nằm trong số
+      dư đầu kỳ, không cộng lại (AGENTS.md): chỉ đếm ở `before_book`, không thành dòng.
     """
-    copies = compare != "web"
     start, end = max(window.values()), now.date().isoformat()[:7]
     early = {id(b) for code, s, b, _note in found if s is None and b is not None and code == "TRUOC_KHI_CO_SO"}
     unpaired = {id(s) for i, s in enumerate(sheet) if i not in s_pair}
-    holder = {id(source[j]): sheet[i] for i, j in s_pair.items()}
-    near, copied = {}, set()
-    for code, s, b, _note in found:
-        if code == "LECH_NGAY" and s is not None and id(s) in unpaired:
-            near[id(s)] = b
-            if copies and id(b) in holder:   # a 0đ copy took the trip and this row charges it: the trip is this row's, the copy is `chep`
-                copied.add(id(holder[id(b)]))
-    paired_at = defaultdict(list)   # container -> ngày của các dòng Sheet đã ghép, để nhận bản chép 0đ
-    for i, j in s_pair.items():
-        paired_at[sheet[i]["cont"]].append(source[j]["date"])
+    near = {id(s): b for code, s, b, _note in found if code == "LECH_NGAY" and s is not None and id(s) in unpaired}
     months: dict[str, list[dict[str, Any]]] = {}
     before = Counter()
 
@@ -384,7 +318,7 @@ def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], 
         row = {"tab": s["tab"], "row": s["row"], "block": s["month"], "cont": s["cont"], "family": family,
                "amount_vnd": str(s["amount"]) if s["amount"] else None, "date": s["date"],
                **({"customer_id": s["customer_id"]} if "customer_id" in s else {})}
-        if i in s_pair and id(s) not in copied:
+        if i in s_pair:
             b = source[s_pair[i]]
             put(b["date"][:7], {**row, "status": "khop", "family": b["family"], "booking": {"date": b["date"], "owner": b["owner"], "ref": b["ref"]}})
         elif id(s) in near:
@@ -394,8 +328,6 @@ def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], 
             put(s["month"], {**row, "status": "khong_ngay"})
         elif family is None:
             put(s["date"][:7], {**row, "status": "ngoai"})
-        elif copies and not s["amount"] and any(match.days(s["date"], day) <= COPY_DAYS for day in paired_at.get(s["cont"], ())):
-            put(s["date"][:7], {**row, "status": "chep"})
         else:
             put(s["date"][:7], {**row, "status": "khong_booking"})
     paired, close = set(s_pair.values()), {id(b) for b in near.values()}
@@ -411,21 +343,15 @@ def month_report(sheet: list[dict], source: list[dict], s_pair: dict[int, int], 
     for rows in months.values():
         rows.sort(key=lambda row: (row["tab"] or "", (row.get("booking") or {}).get("date") or row["date"] or "", row["cont"]))
     return {"version": 1, "checked_at": now.isoformat(timespec="seconds"), "start": start, "end": end,
-            **({"compare": compare} if compare != "sheet" else {}),
+            "compare": "web",
             "before_book": {month: count for month, count in sorted(before.items()) if start <= month <= end},
             "months": dict(sorted(months.items()))}
-
-
-def report_path(output: Path) -> Path:
-    return output.with_name("booking-report.json")
 
 
 def failure_code(exc: Exception) -> str:
     if isinstance(exc, CheckError):
         return exc.code
-    # LoadError chỉ có ở đường đọc xlsx Sheet sổ nợ, đường duy nhất nạp loader; lượt so sổ web không nạp (đợt 1, go-ma-theo-sheet-so-no).
-    loader = sys.modules.get("v7_load_real_copy")
-    return str(exc) if loader and isinstance(exc, loader.LoadError) else type(exc).__name__
+    return type(exc).__name__
 
 
 def record_failure(output: Path, reason: str, now: dt.datetime) -> None:
@@ -440,101 +366,3 @@ def record_failure(output: Path, reason: str, now: dt.datetime) -> None:
     json_file.write(data, output)
 
 
-def counts_line(result: dict[str, Any]) -> dict[str, Any]:
-    """Cho stdout, journal và sổ theo dõi: không tên, không tiền."""
-    return {"counts": result["counts"], "sheet_rows": result["sheet"]["rows"], "paired": result["sheet"]["paired"],
-            "source_trips": result["source_trips"], "booking_fix": len(result.get("booking_fix") or ())}
-
-
-def run_safely(xlsx: Path, output: Path, sea_path: Path, road_path: Path, now: dt.datetime | None = None) -> dict[str, Any]:
-    """Lỗi thành mã và `last_error`; kết quả lượt đạt trước vẫn giữ."""
-    now, started = now or now_vn(), time.monotonic()
-    try:
-        result, report = evaluate(xlsx, sea_path, road_path, now)
-        json_file.write(result, output)
-        json_file.write(report, report_path(output))   # cùng lượt đạt: trang Báo cáo tháng không hiện số của lượt hỏng
-    except Exception as exc:  # noqa: BLE001  (lỗi thành mã, không in dữ liệu)
-        code = failure_code(exc)
-        print(f"V7 kiểm booking: không kiểm được ({code})", file=sys.stderr, flush=True)
-        with contextlib.suppress(Exception):
-            record_failure(output, code, now)
-        return {"error": code, "seconds": round(time.monotonic() - started)}
-    return {**counts_line(result), "seconds": round(time.monotonic() - started)}
-
-
-@contextlib.contextmanager
-def alongside(xlsx: Path, output: Path, sea_path: Path, road_path: Path, *, enabled: bool = True, timeout: float = TIMEOUT):
-    """Cho lượt đối soát: chạy phép kiểm ở tiến trình con song song với lượt (đọc xlsx mất khoảng 4 phút trên hao, lượt đối soát
-    chủ yếu chờ DB), nên lượt không dài thêm. Ra khỏi khối thì chờ con xong, `xlsx` phải còn tới lúc đó; hạn `timeout` tính từ lúc
-    con bắt đầu. Khối lỗi thì giết con và ghi `RUN_FAILED`, để trang không hiện số cũ như số mới. Mọi lỗi của phần này thành mã ở
-    `job["result"]`, không bao giờ làm đổ lượt (lượt có thể đã ghi tiền)."""
-    job: dict[str, Any] = {"result": {"skipped": "OFF"}}
-    process, deadline = None, time.monotonic() + timeout
-    if enabled:
-        try:
-            process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--xlsx", str(xlsx), "--output", str(output),
-                                        "--snapshot", str(sea_path), "--road", str(road_path)], stdout=subprocess.PIPE, text=True)
-        except Exception as exc:  # noqa: BLE001
-            job["result"] = fail(output, f"START_{type(exc).__name__}")
-    try:
-        yield job
-    except BaseException:
-        if process:
-            with contextlib.suppress(Exception):
-                process.kill()
-                process.communicate()
-            fail(output, "RUN_FAILED")
-        raise
-    if process:
-        try:
-            job["result"] = finish(process, output, max(deadline - time.monotonic(), 1.0))
-        except Exception as exc:  # noqa: BLE001
-            job["result"] = fail(output, type(exc).__name__)
-
-
-def fail(output: Path, code: str) -> dict[str, str]:
-    """Ghi mã lỗi cho trang; chính việc ghi lỗi cũng không được ném ra."""
-    print(f"V7 kiểm booking: không kiểm được ({code})", file=sys.stderr, flush=True)
-    with contextlib.suppress(Exception):
-        record_failure(output, code, now_vn())
-    return {"error": code}
-
-
-def finish(process: subprocess.Popen, output: Path, timeout: float) -> dict[str, Any]:
-    try:
-        printed, _ = process.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.communicate()
-        return fail(output, "TIMEOUT")
-    try:
-        line = json.loads(printed.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        line = None
-    if not isinstance(line, dict):
-        return fail(output, f"EXIT_{process.returncode}")
-    if line.get("ok"):
-        return {key: value for key, value in line.items() if key != "ok"}
-    if "error" in line:
-        return {"error": str(line["error"])}   # con đã ghi last_error
-    return fail(output, str(line.get("reason") or f"EXIT_{process.returncode}"))
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--xlsx", required=True, type=Path, help="bản tải sổ gốc")
-    parser.add_argument("--snapshot", type=Path, default=Path(os.getenv("WEBDEBIT_SNAPSHOT_PATH") or FOLDER / "snapshot.json"))
-    parser.add_argument("--road", type=Path, default=Path(os.getenv("WEBDEBIT_ROAD_SNAPSHOT_PATH") or FOLDER / "road.json"))
-    parser.add_argument("--output", type=Path, required=True, help="file kết quả; có tên khách, phải ngoài Git")
-    args = parser.parse_args(argv)
-    out = args.output.resolve()
-    if match.REPO in out.parents:
-        print(json.dumps({"ok": False, "reason": "OUT_INSIDE_REPO"}))
-        return 2
-    line = run_safely(args.xlsx, out, args.snapshot, args.road)
-    print(json.dumps({"ok": "error" not in line, **line}, ensure_ascii=False))
-    return 2 if "error" in line else 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

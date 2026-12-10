@@ -36,8 +36,8 @@ DATA = {
     "/api/v7/receivables/detail?customer=7&month=2026-08-01": {"outstanding_vnd": "120500000"},
     "/api/v7/receivables/detail?customer=9&month=2026-11-01": {"outstanding_vnd": "45000"},
     "/api/v7/receipt-book?month=2026-11-01": {"summary": {"total_vnd": "45000"}, "days": [{"date": "2026-11-21", "total_vnd": "12000", "rows": []}]},
-    "/api/v7/machine/now": {"run": {"state": "done", "finished_at": "2026-11-22T14:09:30+07:00"}},
-    "/api/v7/machine/booking": {"state": "ok"},
+    "/api/v7/machine/now": {"jobs": []},
+    "/api/v7/machine/booking": {"web_check": {"state": "ok", "checked_at": "2026-11-22T14:09:30+07:00"}},
     "/api/v7/cash-chat": {"totals": {"thu_vnd": 45000}, "items": []},
     "/api/v7/ledger?customer=7": {"trips": [
         {"id": 1, "month": "2026-10-01", "event_date": "2026-10-03", "container": "TESU 1000101", "status": "confirmed", "amount_vnd": "3300000"},
@@ -73,8 +73,8 @@ class EvalTests(unittest.TestCase):
         gate = model.BookGate(by_id["no_khach_7"].question)   # tìm ra hai sổ: câu nêu mã sổ 7 thì sổ kia bị chặn, sổ 7 thì không
         gate.seen("tim_khach", {"khach": [{"khach_id": 7, "ten": "Khách A"}, {"khach_id": 70, "ten": "Khách Anh"}]})
         self.assertEqual(gate.blocked, {70})
-        self.assertFalse(any(case.id.startswith("doi_soat_") and case.id != "doi_soat_cuoi" for case in cases))   # thôi đối chiếu Sheet
-        self.assertEqual(by_id["doi_soat_cuoi"].expect, [["14:09"]])
+        self.assertFalse(any(case.id.startswith("doi_soat_") for case in cases))   # thôi đối chiếu Sheet sổ nợ
+        self.assertEqual(by_id["kiem_booking_cuoi"].expect, [["14:09"]])
         self.assertEqual(by_id["bao_chuyen"].expect, [["45.000 đ"]])
         self.assertEqual(by_id["viec_can_lam"].expect, [["2"]])                       # hai sổ nợ chưa ghi mặt hàng
         self.assertEqual((by_id["ten_gan_giong"].question, by_id["ten_gan_giong"].expect), ("Khách Khách còn nợ bao nhiêu?", [["Khách A"], ["Khách B"]]))

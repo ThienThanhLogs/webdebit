@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 from urllib.parse import parse_qs, urlsplit
 
-import v7_ai_explain
 import v7_api_state
 import v7_api_zalo
 import v7_identity
@@ -110,8 +109,6 @@ def handle(method: str, target: str, headers: dict[str, str], raw: bytes, runner
         # Bỏ dấu đọc lấy trước lệnh ghi. Bỏ lần nữa sau khi ghi xong, kể cả khi ghi lỗi, để GET sau không dùng dấu cũ.
         v7_api_state.READS.forget_stamp()
         try:
-            if parts.path == "/api/v7/ai/explain":
-                return v7_ai_explain.explain(raw, runner, actor)
             special = POST_HANDLERS.get(parts.path)
             if special is not None:
                 status, body = special(raw, runner, actor)

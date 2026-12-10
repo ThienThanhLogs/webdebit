@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): máy không còn tạo sổ từ tab Sheet. Hàm SQL `create_book_from_sheet` giữ nguyên (đợt 2 không đổi SQL) nhưng không còn đường gọi. Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Người dùng chốt: **máy tự tạo sổ cho khách mới**, thay vì chỉ báo để Claude tạo tay từng lần. Khách mới là tab khách trên Sheet đã có trên TONG mà web chưa có sổ. Người nhập vẫn chỉ làm trên Sheet: thêm tab, thêm tên vào TONG như vẫn làm.

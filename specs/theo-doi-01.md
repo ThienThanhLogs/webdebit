@@ -143,7 +143,7 @@ Code: `web/v7_theo_doi_tu_them.py` (lớp trộn vào `Board`), chạy trong m�
   merge mà Nhật ký đếm là việc, merge từ ngày mở bảng `AUTO_SINCE = 2026-12-03` → thẻ ở **Đã lên web**, ngày xong là giờ merge.
   Việc trước ngày đó xem ở Nhật ký. Thẻ ghi lịch sử "Máy: Thêm vào <cột> theo PR", rồi chạy theo PR như mọi thẻ.
 - Mảng: luật `lane_of` của Nhật ký trên tên PR. Tên tạm: tên PR bỏ mã trong ngoặc ("(GHI-CAU-BAO-01)", "(#739)").
-- Tên lời thường: cùng key Claude với Nhật ký (`v7_ai_explain._key`, model mặc định Haiku 5.5), mỗi nhịp tối đa 20 thẻ; Claude
+- Tên lời thường: cùng key Claude với Nhật ký (`v7_nhat_ky.anthropic_key`, model mặc định Haiku 5.5), mỗi nhịp tối đa 20 thẻ; Claude
   trả tên ≤ khoảng 12 chữ, không số PR, mã, chữ kỹ thuật, không tên khách, số tiền, container, biển số; được chọn lại mảng.
   Câu trả lời bị khóa theo khuôn (structured outputs: `id` chỉ được là mã thẻ của lượt hỏi, `mang` là một mảng có sẵn); tên PR
   gửi đi đã bỏ mã trong ngoặc. Lý do: bản đầu chỉ dặn khuôn trong lời nhắc, hỏi 9 thẻ một lượt thì Claude lấy mã quyết định hay

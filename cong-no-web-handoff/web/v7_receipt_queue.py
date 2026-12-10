@@ -253,3 +253,8 @@ def reference(note: str) -> str:
 
 def review_reference(source: str) -> str:
     return "Sheet #" + source + ": "
+
+
+# Đuôi ghi chú của phiếu máy đối soát ghi khi dòng Sheet không ngày (ngày cuối tháng khối). Máy đã gỡ ngày 10/12/2026 (đợt 2 của
+# specs/go-ma-theo-sheet-so-no.md) nhưng phiếu cũ còn mang đuôi này: SQL `get_receipt_book` (Bảng thu) nhận và bỏ đúng chuỗi này.
+NO_DATE_NOTE = " · ngày theo cuối tháng khối Sheet"

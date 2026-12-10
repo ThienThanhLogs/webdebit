@@ -11,8 +11,6 @@ from typing import Any
 from urllib.parse import SplitResult, parse_qs
 
 import v7_access
-import v7_ai_explain
-import v7_api_doi_chieu
 import v7_api_doixe
 import v7_api_khach
 import v7_api_sheet_remember
@@ -32,7 +30,6 @@ import v7_month_missing
 import v7_month_report
 import v7_nhat_ky
 import v7_presence
-import v7_read_cache
 import v7_role
 import v7_theo_doi
 import v7_theo_doi_tep
@@ -113,9 +110,6 @@ POST_HANDLERS = {
     "/api/v7/sheet/resolve": resolve_sheet_conflict,
     "/api/v7/sheet/prices": approve_prices,
     "/api/v7/sheet/prices/conflicts": approve_price_conflicts,
-    "/api/v7/sheet/doi-chieu/ghi": v7_api_doi_chieu.write,
-    "/api/v7/sheet/doi-chieu/giu": v7_api_doi_chieu.keep,
-    "/api/v7/sheet/doi-chieu/hoan-tac": v7_api_doi_chieu.undo,
     "/api/v7/sheet/receipts": approve_receipts,
     "/api/v7/ps/fees": approve_ps_fees,
     "/api/v7/sheet/refresh": lambda raw, runner, actor: refresh_sheet("POST", raw, actor),
@@ -132,7 +126,7 @@ POST_HANDLERS = {
     "/api/v7/admin/booking-names": v7_api_khach.handle_booking_name,   # KHACH-WEB-01
     "/api/v7/admin/booking-names/remember": v7_api_sheet_remember.remember,   # TEN-MAT-HANG-01: Việc cần làm, "Vào sổ, nhớ tên"
 }
-MACHINE_READS = {"/api/v7/machine": v7_machine.view, "/api/v7/machine/now": v7_machine.now_view, "/api/v7/machine/summary": v7_machine.summary}
+MACHINE_READS = {"/api/v7/machine": v7_machine.now_view, "/api/v7/machine/now": v7_machine.now_view, "/api/v7/machine/summary": v7_machine.summary}
 
 # Bảng định tuyến (5/12/2026): mỗi route mới thêm một dòng vào QUIET_POSTS, POST_HANDLERS hoặc GET_HANDLERS, không thêm nhánh
 # vào `handle`. Như POST_HANDLERS, bảng giữ thẳng hàm (test thay một dòng bằng patch.dict). Đối tượng toàn cục mà test thay cả
@@ -258,7 +252,7 @@ GET_HANDLERS: dict[str, GetRoute] = {
         200, v7_todo_badge.handle_get(parts.query, runner, v7_api_state.READS, v7_api_state.INBOX, actor)),
     # KIEM-BOOKING-01 + DU-CHUYEN-01: kết quả kiểm Sheet sổ nợ và sổ web so với booking (hai file của lượt đối soát). Dòng
     # "tháng này chưa lên sổ" của phần Sheet được gắn chuyến web qua get_trip_month (bộ nhớ đọc).
-    "/api/v7/machine/booking": _no_query(lambda runner, actor: v7_booking_view.both(runner, v7_api_state.READS, actor)),
+    "/api/v7/machine/booking": _no_query(lambda runner, actor: v7_booking_view.check()),
     # ZALO-THU-CHI-01: khoản thu/chi/ứng báo trong nhóm Zalo đã chọn, đối chiếu chỉ đọc với phiếu thu và Đội xe; tin chat không
     # vào model. Luồng 3: danh sách sổ, xe, tài xế cho ô "Gắn sổ/xe" (list_customers và doixe_get_tong).
     "/api/v7/cash-chat": lambda parts, runner, actor: (200, v7_cash_chat.handle_get(parts.query, runner, actor)),
@@ -270,12 +264,6 @@ GET_HANDLERS: dict[str, GetRoute] = {
     "/api/v7/report/month/missing": lambda parts, runner, actor: (
         200, v7_month_missing.handle_get(parts.query, runner, v7_api_state.READS, actor)),
     **dict.fromkeys(MACHINE_READS, _machine_read),
-    "/api/v7/sheet/doi-chieu": lambda parts, runner, actor: (200, v7_api_doi_chieu.statement(
-        _customer_id(parts.query), v7_read_cache.CachedReads(runner, v7_api_state.READS), actor)),
-    # KIEM-TAB-01 3c: vùng ô của một chỗ sai để dựng lại; chỉ đọc Sheet, vùng do server tính, không nhận A1.
-    "/api/v7/sheet/vung-o": lambda parts, runner, actor: (200, v7_api_doi_chieu.region(
-        parts.query, v7_read_cache.CachedReads(runner, v7_api_state.READS), actor)),
-    "/api/v7/ai/preview": lambda parts, runner, actor: (200, v7_ai_explain.preview(_customer_id(parts.query), runner, actor)),
     "/api/v7/debit-note/config": _debit_note_config,
     "/api/v7/company-info": _company_info,
     # QUYEN-02: danh sách login được vào sổ, ngoài DB. LAN-VAO-01: kèm lần vào gần nhất và ai đang có tab mở (nhịp "đang xem").

@@ -547,21 +547,22 @@ class ToolTests(unittest.TestCase):
 
     def test_todo_counts_like_the_menu_without_sheet_parts(self):
         """Hôm nay cần sửa gì (chốt 4/12/2026): số sổ như menu (so_con_viec, test so với JS), sổ nhiều việc trước; chỉ quản lý.
-        Từ 5/12/2026 không còn phần lệch Sheet hay tab Sheet cần sửa (máy thôi đối chiếu Sheet sổ nợ 1/12, WEB-CHINH-01)."""
+        Từ 5/12/2026 không còn phần lệch Sheet hay tab Sheet cần sửa (máy thôi đối chiếu Sheet sổ nợ 1/12, WEB-CHINH-01); từ 10/12/2026 sổ
+        khớp Sheet cũng không còn bị ẩn (gỡ đối soát), như menu."""
         golden = json.loads((ROOT / "tests" / "golden" / "viec-can-lam-so.json").read_text(encoding="utf-8"))
         with mock.patch.dict(DATA, {"/api/v7/inbox": golden["inbox"], "/api/v7/dashboard": {"as_of": "2026-12-04", **golden["dashboard"]},
                                     "/api/v7/dashboard/debt": golden["debt"]}):
             self.assertEqual(self.run_tool("viec_can_lam", {}, user=STAFF), ({"loi": "khong_co_cong_cu_nay"}, True))
             result, error = self.run_tool("viec_can_lam", {})
         self.assertFalse(error)
-        self.assertEqual((result["so_so_con_viec"], result["dang_tinh"]), (8, False))
+        self.assertEqual((result["so_so_con_viec"], result["dang_tinh"]), (10, False))
         self.assertFalse({"so_khach_lech_sheet", "sheet_can_sua"} & set(result))
         self.assertFalse(any("/sheet/" in url for _, url in self.opener.calls))
         self.assertEqual(result["theo_viec"]["so_phieu_thu_tu_sheet"], {"so_so": 1, "so_viec": 3})
         self.assertEqual(result["theo_viec"]["so_chuyen_cho_kiem"], {"so_so": 1, "so_viec": 2})
-        self.assertNotIn("so_chuyen_sheet_da_xoa", result["theo_viec"])          # sổ đã khớp Sheet không vào số menu
-        self.assertEqual([row["khach_id"] for row in result["cac_so"]], [1, 2, 18, 4, 13, 14, 15, 16])
-        self.assertEqual(result["cac_so"][0]["viec"], {"so_phieu_thu_tu_sheet": 3, "so_chuyen_can_xem": 1})
+        self.assertEqual(result["theo_viec"]["so_chuyen_sheet_da_xoa"], {"so_so": 1, "so_viec": 2})
+        self.assertEqual([row["khach_id"] for row in result["cac_so"]], [3, 1, 5, 2, 18, 4, 13, 14, 15, 16])
+        self.assertEqual(result["cac_so"][1]["viec"], {"so_phieu_thu_tu_sheet": 3, "so_chuyen_can_xem": 1})
         self.assertEqual((result["loai"], result["so_so_khong_hien"]), (None, 0))
         self.assertEqual(result["may_hom_nay"]["so_o_chu"], 3)
         self.assertEqual(result["link"], "https://web.example/viec-can-lam.html")

@@ -1,9 +1,7 @@
-"""Kết quả kiểm sổ so với booking cho khối "Kiểm booking" của tab Máy chạy: sổ web (DU-CHUYEN-01, `web_check`) và Sheet sổ nợ
-(KIEM-BOOKING-01).
+"""Kết quả so sổ web với booking (DU-CHUYEN-01, `web_check`) cho khối "Kiểm booking" của tab Máy chạy và dòng mờ của Sổ khách.
 
-Số của file job ghi. Riêng nhóm "tháng này chưa lên sổ" (`THANG_CUOI`), `with_web` đọc thêm sổ web (`get_trip_month`, hàm đọc của
-Báo cáo tháng): phép kiểm so tab khách trên Sheet, nên chuyến máy đã đưa vào sổ web vẫn nằm trong nhóm tới khi Sheet ghi (đo
-24/11/2026: 119/122 dòng).
+Số của file job ghi (`booking-web.json`, lượt mỗi giờ của `v7-reconcile-auto`). Phía Sheet sổ nợ (KIEM-BOOKING-01,
+`booking-check.json`) gỡ 10/12/2026 cùng phép kiểm Sheet ↔ booking.
 
 `state` nói trang được tin số tới đâu, để không bao giờ hiện "không có gì lệch" khi thật ra chưa kiểm:
 - `none`: chưa có lượt nào ghi được kết quả (kể cả khi chỉ có lỗi);
@@ -23,19 +21,14 @@ from typing import Any
 
 import v7_machine
 import v7_normalize as normalize
-from v7_api_validate import ApiError
 
 FIRST_HOUR, LAST_HOUR, MINUTE = 7, 22, 5      # lịch timer v7-reconcile-auto
 PAIR_DAYS = 3   # cùng luật ghép của NGUON-CHUYEN-01 (1) và Báo cáo tháng
 
 
-def path() -> Path:
-    return Path(os.getenv("WEBDEBIT_BOOKING_CHECK_PATH") or v7_machine.base_dir() / "booking-check.json")
-
-
 def web_path() -> Path:
-    """Kết quả so sổ web với booking (DU-CHUYEN-01), lượt đối soát ghi cạnh file kiểm Sheet."""
-    return Path(os.getenv("WEBDEBIT_BOOKING_WEB_PATH") or path().with_name("booking-web.json"))
+    """Kết quả so sổ web với booking (DU-CHUYEN-01) mà lượt mỗi giờ ghi trong thư mục của các job."""
+    return Path(os.getenv("WEBDEBIT_BOOKING_WEB_PATH") or v7_machine.base_dir() / "booking-web.json")
 
 
 def last_slot(now: datetime) -> datetime:
@@ -65,7 +58,7 @@ def _when(text: Any) -> datetime | None:
 def view(now: datetime | None = None, source: Path | None = None) -> dict[str, Any]:
     now = now or datetime.now(v7_machine.VN)
     try:
-        data = json.loads((source or path()).read_text(encoding="utf-8"))
+        data = json.loads((source or web_path()).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         data = None
     if not isinstance(data, dict):
@@ -83,11 +76,9 @@ def view(now: datetime | None = None, source: Path | None = None) -> dict[str, A
     return {**data, "state": state, "now": now.isoformat(timespec="seconds")}
 
 
-def both(runner, reads, actor: str, now: datetime | None = None) -> dict[str, Any]:
-    """Body của `GET /api/v7/machine/booking`: kết quả kiểm Sheet (như trước, kèm `with_web`) và `web_check` là kết quả so sổ web, cùng
-    cách tính `state`. Trang mặc định hiện phần sổ web (tiêu chí số 1)."""
-    now = now or datetime.now(v7_machine.VN)
-    return {**with_web(view(now), runner, reads, actor), "web_check": view(now, web_path())}
+def check(now: datetime | None = None) -> dict[str, Any]:
+    """Body của `GET /api/v7/machine/booking`: `web_check` là kết quả so sổ web với booking, kèm `state`."""
+    return {"web_check": view(now)}
 
 
 def _cont(raw: Any) -> str:
@@ -149,47 +140,3 @@ def book_missing(ledger: dict[str, Any], data: dict[str, Any] | None) -> dict[st
                       "ref": source.get("ref") or ""})
     items.sort(key=lambda item: (item["date"], item["container"] or ""))
     return {"checked_at": data["checked_at"], "items": items}
-
-
-def with_web(body: dict[str, Any], runner, reads, actor: str) -> dict[str, Any]:
-    """Gắn `web` (sổ, ngày của chuyến web cùng container, lệch không quá 3 ngày, sổ nào cũng được) cho dòng `THANG_CUOI`.
-
-    `recent_web`: `checked` khi đã so; `unavailable` khi đọc sổ web lỗi, trang giữ một nhóm như trước. Một chuyến web chỉ ghép
-    một dòng, cặp lệch ít ngày nhất trước. Chuyến web "chờ kiểm" cũng tính là đã có (hàm đọc chỉ bỏ chuyến đã xóa và bị từ chối).
-    Không sửa kết quả đọc (có thể là bản của bộ nhớ đọc).
-    """
-    rows = [row for row in body.get("rows") or () if isinstance(row, dict) and row.get("code") == "THANG_CUOI"]
-    if body.get("state") == "none" or not rows:
-        return body
-    days = [_day((row.get("source") or {}).get("date")) for row in rows]
-    trips: dict[tuple[int, str, date], None] = {}   # khóa (sổ, container, ngày): hai tháng liền kề cùng trả chuyến ở mép tháng
-    names: dict[int, Any] = {}
-    try:
-        for month in sorted({day.isoformat()[:7] for day in days if day}):
-            web = reads.run(runner, "get_trip_month", {"month": f"{month}-01"}, actor)
-            web = web if isinstance(web, dict) else {}
-            names.update({book["id"]: book.get("name") for book in web.get("books") or ()})
-            for trip in web.get("trips") or ():
-                if (day := _day(trip.get("date"))) is not None:
-                    trips[(trip["customer_id"], _cont(trip.get("container")), day)] = None
-    except (ApiError, ValueError):
-        return {**body, "recent_web": "unavailable"}
-    by_cont: dict[str, list[tuple[int, date]]] = {}
-    for book, cont, day in trips:
-        by_cont.setdefault(cont, []).append((book, day))
-    pairs = []
-    for index, (row, day) in enumerate(zip(rows, days, strict=True)):
-        for book, web_day in by_cont.get(_cont(row.get("container")), ()) if day else ():
-            gap = abs((web_day - day).days)
-            if gap <= PAIR_DAYS:
-                pairs.append((gap, index, book, web_day))
-    used_rows: set[int] = set()
-    used_trips: set[tuple[int, str, date]] = set()
-    for _gap, index, book, web_day in sorted(pairs):
-        trip = (book, _cont(rows[index].get("container")), web_day)
-        if index in used_rows or trip in used_trips:
-            continue
-        used_rows.add(index)
-        used_trips.add(trip)
-        rows[index]["web"] = {"customer_id": book, "name": names.get(book), "date": web_day.isoformat()}
-    return {**body, "recent_web": "checked"}

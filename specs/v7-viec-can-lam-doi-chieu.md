@@ -1,5 +1,7 @@
 # Việc cần làm: số nợ lệch, bảng đối chiếu, ba tab
 
+**Đã gỡ từ 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): tab Số nợ lệch, bảng đối chiếu (`web/v7_api_doi_chieu.py`, `preview/viec-can-lam-doi-chieu*.js`). Spec giữ làm lịch sử.
+
 Trạng thái: ĐÃ CHỐT (người dùng, 6/11/2026, [`VIEC-DOI-CHIEU-01`](../docs/decisions/viec-doi-chieu-01.md)). Bản thử trên canvas, trang "Việc cần làm: kiến trúc mới".
 
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)

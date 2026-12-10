@@ -1,9 +1,9 @@
 """Sổ còn việc của trang Việc cần làm (VIEC-DOI-CHIEU-01), cho công cụ `viec_can_lam` của bot (ZALO-BOT-01, chốt 4/12/2026).
 
 Trang và số trên menu đếm trong trình duyệt: `InboxTable.books` (`preview/viec-can-lam-table.js`) từ hộp chờ (`/api/v7/inbox`),
-việc chờ của Tổng quan (`/api/v7/dashboard`) và sổ chưa phân loại (`/api/v7/dashboard/debt`); tab Số nợ lệch đếm bằng
-`DoiChieuModel.openIds`. Bản Python này chép đúng hai phép đếm đó (đếm sổ, không phải tiền) và có test so với chính hàm JS trên cùng
-dữ liệu giả (`tests/golden/viec-can-lam-so.json`), để bot nói đúng số menu và trang đang hiện.
+việc chờ của Tổng quan (`/api/v7/dashboard`) và sổ chưa phân loại (`/api/v7/dashboard/debt`). Bản Python này chép đúng phép đếm
+đó (đếm sổ, không phải tiền) và có test so với chính hàm JS trên cùng dữ liệu giả (`tests/golden/viec-can-lam-so.json`), để bot nói
+đúng số menu và trang đang hiện.
 """
 
 from __future__ import annotations
@@ -43,12 +43,12 @@ def unsorted(debt: object) -> list[dict]:
             and mat_hang.commodity_key(row.get("commodity"), row.get("transport_mode")) == mat_hang.UNSORTED]
 
 
-def books(data: object, dashboard: object, unsorted_rows: list[dict], show_matched: bool = False) -> list[dict]:
-    """`InboxTable.books`: sổ còn ít nhất một việc. Mặc định như menu: bỏ sổ đã khớp Sheet, và chuyến chưa giá của sổ đó."""
+def books(data: object, dashboard: object, unsorted_rows: list[dict]) -> list[dict]:
+    """`InboxTable.books`: sổ còn ít nhất một việc."""
     data = data if isinstance(data, dict) else {}
     found: dict[object, dict] = {}
     for book in data.get("books") or []:
-        if isinstance(book, dict) and (show_matched or not book.get("sheet_matched")):
+        if isinstance(book, dict):
             found[book.get("customer_id")] = dict(book)
 
     def add(items: object, key: str) -> None:
@@ -57,36 +57,14 @@ def books(data: object, dashboard: object, unsorted_rows: list[dict], show_match
                 row = found.setdefault(item.get("customer_id"), {"customer_id": item.get("customer_id")})
                 row[key] = item["count"] if item.get("count") is not None else 1
 
-    reconcile = data.get("reconcile") if isinstance(data.get("reconcile"), dict) else {}
-    settled = set() if show_matched else set(reconcile.get("matched_ids") or [])
     todo = dashboard.get("todo") if isinstance(dashboard, dict) and isinstance(dashboard.get("todo"), dict) else None
     if todo is not None:
-        add([item for item in todo.get("missing_price") or [] if isinstance(item, dict) and item.get("customer_id") not in settled], "missing")
+        add(todo.get("missing_price"), "missing")
         add(todo.get("pending_review"), "pending")
         add(todo.get("no_baseline"), "baseline")
     add([row for row in unsorted_rows if not row.get("commodity")], "commodity")
     add([row for row in unsorted_rows if row.get("commodity")], "transport")
     return [book for book in found.values() if any(count(book, key) for key in KEYS)]
-
-
-AHEAD_CHECK = frozenset({"ahead_old", "ahead_other_book"})
-
-
-def open_ids(reconcile: object) -> set:
-    """`DoiChieuModel.openIds`: khách của tab Số nợ lệch phải xem. Bỏ sổ tạo trên web, khách máy đã sửa, web đi trước (trừ khi
-    có chuyến để lâu hay Sheet ghi ở tab sổ khác: vẫn phải xem)."""
-    rows = reconcile.get("customers") if isinstance(reconcile, dict) else None
-    found = set()
-    for row in rows or []:
-        if not isinstance(row, dict):
-            continue
-        reason = row.get("reason")
-        check = any(isinstance(hint, dict) and hint.get("kind") in AHEAD_CHECK for hint in row.get("hints") or [])
-        ahead = (reason == "WEB_AHEAD" or (reason == "FIXED" and row.get("status") != "KHOP")) and not check
-        done = reason in ("FIXED", "BOOK_CREATED")
-        if reason != "WEB_BOOK" and (check or (not done and not ahead)) and row.get("customer_id"):
-            found.add(row["customer_id"])
-    return found
 
 
 def rank(book: dict) -> int:
