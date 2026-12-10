@@ -16,8 +16,8 @@ khoảng 1 giờ 45 phút khi có PC bật; ngoài giờ là bản ngày 02:40. 
 tìm và nhập lại phần mất ở [mục 5 của trang ghi tạm](ghi-tam-khi-web-dung.md#5-khoảng-mất-khi-dựng-lại-từ-bản-sao). Ổ còn tốt
 thì cho chính ổ đó chạy lại thay vì dựng từ bản sao (mục 3 của trang đó).
 
-**Khi đã có kho R2 của lưu WAL** ([`WAL-PITR-01`](decisions/wal-pitr-01.md); 9/12/2026 mới có kho trên máy, mất máy hay ổ thì kho đó
-mất theo, nên vẫn đi bước 14–17): mất tối đa khoảng 5 phút
+**Khi đã có kho R2 của lưu WAL** ([`WAL-PITR-01`](decisions/wal-pitr-01.md); kho trên máy từ 9/12/2026, kho R2 từ 10/12/2026): mất
+tối đa khoảng 5 phút
 thay vì 1 giờ 45 phút, và bước 14–17 thay bằng một lệnh phục hồi từ kho ngoài máy (nhánh PITR ở cuối mục D). Bản `pg_dump` vẫn là
 đường dự phòng: kho không đọc được (mất mật khẩu mã hóa, mất tài khoản R2) thì đi bước 14–17 như cũ.
 
@@ -123,8 +123,9 @@ Diễn tập: cài gói 81 giây (mạng PC), user 1 phút.
 
 **Nhánh PITR (thay bước 14–17 khi đã cài lưu WAL).** Cài `pgbackrest` cùng bản với `inventory/packages.txt`; chép
 `files/etc/pgbackrest.conf` (640 `root:postgres`; có khóa kho và mật khẩu mã hóa); tạo `/var/spool/pgbackrest`,
-`/var/log/pgbackrest` (postgres, 750). Dừng cụm, làm trống `/var/lib/postgresql/18/main`, rồi
-`sudo -u postgres pgbackrest --stanza=main --repo=1 restore` (tới cuối WAL đã đẩy; cần về một giờ cụ thể thì thêm
+`/var/log/pgbackrest`, `/srv/pgbackrest` (postgres, 750; kho 1 của cấu hình, trên máy mới trống). Dừng cụm, làm trống
+`/var/lib/postgresql/18/main`, rồi `sudo -u postgres pgbackrest --stanza=main --repo=2 restore` (kho 2 là R2 trong cấu hình của
+`hao`; tới cuối WAL đã đẩy; cần về một giờ cụ thể thì thêm
 `--type=time "--target=<giờ +07>" --target-action=promote`), khởi động cụm, theo
 [L5 của runbook](v7-deploy-runbook.md#l5-phục-hồi-về-một-thời-điểm). Cả cụm về nguyên: role, DB V7, hai DB legacy, catalog đúng
 từng byte (không vấp bẫy view ở bước 16). Migration sau giờ phục hồi thì không có, nên bước 16 vẫn đối chiếu. **Đạt khi**

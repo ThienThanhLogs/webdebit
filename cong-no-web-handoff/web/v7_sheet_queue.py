@@ -193,6 +193,8 @@ def build_queue(snapshot: dict[str, Any], customers: list[dict[str, Any]], basel
     # GIA-BOOKING-01: chữ giá booking của dòng READY theo số dòng nguồn. Để ngoài `items`: `removed_identity` băm cả dòng hàng
     # chờ, nên thêm một trường vào dòng là đổi dấu vân mọi chuyến "Giữ" đã chốt (và mỗi lần ô giá trên Sheet đổi).
     booking_prices: dict[Any, str] = {}
+    # CONSIGNEE-01: chữ CONSIGNEE của dòng READY theo số dòng nguồn, để ngoài `items` vì cùng lý do với giá booking.
+    consignees: dict[Any, str] = {}
     skipped_out_of_scope = 0
     for source in snapshot["rows"]:
         if not isinstance(source, dict):
@@ -238,11 +240,14 @@ def build_queue(snapshot: dict[str, Any], customers: list[dict[str, Any]], basel
         price_text = str(source.get("booking_price") or "").strip()
         if status == "READY" and price_text:
             booking_prices[source.get("source_row")] = price_text
+        consignee = str(source.get("consignee") or "").strip()
+        if status == "READY" and consignee:
+            consignees[source.get("source_row")] = consignee
     return {"source": snapshot.get("source"), "snapshot_sha256": snapshot["sha256"],
             "snapshot_created_at": (snapshot.get("runner") or {}).get("created_at"),
             "baseline_cutover_id": baseline["cutover_id"], "items": items,
             "row_count": len(items), "ready_count": 0, "review_count": len(items),
-            "skipped_out_of_scope": skipped_out_of_scope, "booking_prices": booking_prices,
+            "skipped_out_of_scope": skipped_out_of_scope, "booking_prices": booking_prices, "consignees": consignees,
             "source_drop": snapshot.get("source_drop"), "name_variants": name_variants}
 
 
@@ -554,20 +559,19 @@ def removed_trips(queue: dict[str, Any], ledger: dict[str, Any], *, include_kept
     return result
 
 
-def project_booking_prices(queue: dict[str, Any], ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Giá chữ booking làm gợi ý cho chuyến web chưa có đơn giá của sổ (GIA-BOOKING-01); người bấm mới điền, máy không ghi.
+def live_trips(ledger: dict[str, Any]) -> list[dict[str, Any]]:
+    """Chuyến web chưa xóa, chưa loại (kể cả chuyến chờ kiểm): những chuyến giành dòng nguồn khi ghép."""
+    return [trip for trip in ledger.get("trips") or [] if type(trip.get("id")) is int and not trip.get("deleted")
+            and trip.get("status") != "rejected"]
+
+
+def sole_source_rows(queue: dict[str, Any], ledger: dict[str, Any], trips: list[dict[str, Any]]) -> dict[int, Any]:
+    """Mã chuyến → số dòng nguồn, chỉ khi ghép chắc (GIA-BOOKING-01, CONSIGNEE-01).
 
     Ghép theo NGUON-CHUYEN-01 (1): cùng container, ngày lệch không quá 3 ngày, với dòng hàng chờ READY đã gắn đúng sổ này.
-    Chỉ gợi ý khi chuyến ghép đúng một dòng nguồn và dòng đó cũng chỉ ghép một chuyến của sổ (chuyến chưa xóa, chưa loại,
-    kể cả chuyến chờ kiểm): nhiều dòng hay nhiều chuyến thì không biết giá là của chuyến nào. Dòng sổ gốc không xét.
-    Chữ không đọc được thành số, hay số ngoài `BOOKING_UNIT_RANGE`, vẫn trả `text` để người đọc; hai số là None.
+    Chuyến ghép đúng một dòng nguồn và dòng đó cũng chỉ ghép một chuyến trong `trips`: nhiều dòng hay nhiều chuyến thì không
+    biết dòng nào của chuyến nào. Dòng sổ gốc không xét.
     """
-    texts = queue.get("booking_prices") or {}
-    trips = [trip for trip in ledger.get("trips") or [] if type(trip.get("id")) is int and not trip.get("deleted")
-             and trip.get("status") != "rejected"]
-    # Hộp việc chiếu mọi sổ mỗi lượt: sổ không có chuyến chưa giá thì không duyệt hàng chờ.
-    if not texts or not any(trip.get("status") == "confirmed" and trip.get("unit_price_vnd") is None for trip in trips):
-        return {}
     rows: dict[str, list[tuple[dict[str, Any], dt.date]]] = {}
     for row in queue["items"]:
         if row.get("customer_id") != ledger.get("customer_id") or row.get("status") != "READY":
@@ -582,15 +586,28 @@ def project_booking_prices(queue: dict[str, Any], ledger: dict[str, Any]) -> dic
         found = [row for row, other in rows.get(_container(trip.get("container")), ()) if day and abs((day - other).days) <= 3]
         matches[trip["id"]] = found
         claims.update(row.get("source_row") for row in found)
+    return {trip_id: found[0].get("source_row") for trip_id, found in matches.items()
+            if len(found) == 1 and claims[found[0].get("source_row")] == 1}
+
+
+def project_booking_prices(queue: dict[str, Any], ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Giá chữ booking làm gợi ý cho chuyến web chưa có đơn giá của sổ (GIA-BOOKING-01); người bấm mới điền, máy không ghi.
+
+    Chỉ chuyến đã xác nhận, chưa giá, ghép chắc một dòng nguồn (`sole_source_rows`). Chữ không đọc được thành số, hay số ngoài `BOOKING_UNIT_RANGE`, vẫn trả `text` để người đọc; hai số là None.
+    """
+    texts = queue.get("booking_prices") or {}
+    trips = live_trips(ledger)
+    # Hộp việc chiếu mọi sổ mỗi lượt: sổ không có chuyến chưa giá thì không duyệt hàng chờ.
+    if not texts or not any(trip.get("status") == "confirmed" and trip.get("unit_price_vnd") is None for trip in trips):
+        return {}
+    sources = sole_source_rows(queue, ledger, trips)
     low, high = BOOKING_UNIT_RANGE
     result = {}
     for trip in trips:
-        found = matches[trip["id"]]
-        if trip.get("status") != "confirmed" or trip.get("unit_price_vnd") is not None or len(found) != 1:
+        if trip.get("status") != "confirmed" or trip.get("unit_price_vnd") is not None or trip["id"] not in sources:
             continue
-        source = found[0].get("source_row")
-        text = texts.get(source)
-        if claims[source] != 1 or not text:
+        text = texts.get(sources[trip["id"]])
+        if not text:
             continue
         price = booking_price_vnd(text)
         if price and not (low <= price[0] <= high and (price[1] is None or price[1] <= high)):

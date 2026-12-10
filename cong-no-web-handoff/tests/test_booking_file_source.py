@@ -50,7 +50,7 @@ def trip(header, **cells):
     names = {"container": "SỐ CONT", "owner": "CHỦ HÀNG", "date": "Ngày đóng hàng", "product": "TEN HANG", "booking": "BOOKING",
              "carrier": "HÃNG TÀU", "origin": "KHO", "destination": "CẢNG ĐẾN", "shipper": "SHIPPER", "price": "GIÁ + NEO +\n ĐIỆN + GHÉP",
              "temp": "TEMP/VENT" if "TEMP/VENT" in header else "TEM/VENT", "seal": "SỐ SEAL", "truck": "NHÀ XE", "ship": "TÊN TÀU",
-             "count": "STT"}
+             "count": "STT", "consignee": "CONSIGNEE"}
     base = {"carrier": "WH", "origin": "Kho Thử", "destination": "Cảng Thử", "shipper": "Ship Thử", "booking": "bk 01"}
     row = [""] * len(header)
     for key, value in {**base, **cells}.items():
@@ -123,7 +123,7 @@ class BookingFileSourceTests(unittest.TestCase):
     def test_read_booking_matches_the_cont_nguon_snapshot_shape_and_statuses(self):
         old = [OLD_HEADER,
                trip(OLD_HEADER, container=" faku 1000001 ", owner="Khách\xa0A", date=serial("2025-12-30"), product="FROZEN DURIAN",
-                    temp="-18C", price="38TR+1"),
+                    temp="-18C", price="38TR+1", consignee="  Nhận Thử Co "),
                trip(OLD_HEADER, container="FAKU1000002", owner="", date=serial("2025-12-31"))]
         new = [NEW_HEADER,
                trip(NEW_HEADER, container="FAKU1000003", owner="Khách A", date="13/11/2026", product="FRESH DURIAN", seal=34196990,
@@ -153,6 +153,8 @@ class BookingFileSourceTests(unittest.TestCase):
                           third["ten_tau"], third["booking"], third["source_flag"]),
                          ("2026-11-13", "13/11/2026", "fresh", "34196990", "Xe Thử", "Tàu Thử", "263012345", ""))
         self.assertEqual(rows[3]["nhiet_do"], "7/30")
+        # CONSIGNEE-01: người nhận hàng giữ nguyên chữ ô (cắt khoảng trắng hai đầu); ô trống là chuỗi rỗng.
+        self.assertEqual((first["consignee"], third["consignee"]), ("Nhận Thử Co", ""))
         self.assertEqual((rows[6]["container"], rows[6]["source_date"], rows[6]["commodity"]), ("", "30/12/1899", "(CHƯA GHI)"))
         # Cùng khóa với bản chụp CONT_NGUON để API, máy kiểm booking và công cụ so hai nguồn đọc như nhau.
         cont_nguon = connector.parse_source_values([

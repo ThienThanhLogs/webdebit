@@ -1295,8 +1295,8 @@ trong `npm run check`. Không chứng minh chạy root, peer của `pg_dumpall`,
 
 ## Lưu WAL liên tục — pgBackRest (WAL-PITR-01)
 
-Quyết định: [`WAL-PITR-01`](decisions/wal-pitr-01.md) (ĐỀ XUẤT; kho trên máy ĐÃ CÀI trên `hao` 9/12/2026, [nhật ký](deploys/2026-12-09-luu-wal.md), kho R2 chưa); spec: [v7-wal-pitr](../specs/v7-wal-pitr.md). Thêm cạnh các sao
-lưu ở trên, không thay. PostgreSQL đẩy từng đoạn WAL ra hai kho (kho 1 Cloudflare R2 mã hóa trên `hao`, kho 2 `/srv/pgbackrest`),
+Quyết định: [`WAL-PITR-01`](decisions/wal-pitr-01.md) (kho trên máy ĐÃ CÀI trên `hao` 9/12/2026, [nhật ký](deploys/2026-12-09-luu-wal.md); kho R2 ĐÃ CÀI 10/12/2026, [nhật ký](deploys/2026-12-10-wal-r2.md)); spec: [v7-wal-pitr](../specs/v7-wal-pitr.md). Thêm cạnh các sao
+lưu ở trên, không thay. PostgreSQL đẩy từng đoạn WAL ra hai kho (kho 1 `/srv/pgbackrest`, kho 2 Cloudflare R2 mã hóa trên `hao`; số theo cấu hình thật trên `hao`),
 timer chụp bản nền mỗi đêm; phục hồi được về bất kỳ thời điểm nào trong khoảng 2 tuần. Diễn tập trước trên PC có Docker (S3 giả,
 dữ liệu giả; dòng cuối `XONG: mọi bước đạt`):
 
@@ -1308,13 +1308,14 @@ bash cong-no-web-handoff/tools/rehearse_wal_pitr.sh
 khóa API chỉ đọc/ghi bucket đó, tự điền khóa và mật khẩu mã hóa vào `/etc/pgbackrest.conf` ở L2, không gửi qua chat; (3) L3 khởi
 động lại PostgreSQL: xin lượt ở phiên điều phối, ngoài giờ nhập. Nhật ký trong `deploys/`. Trước L3 chạy bản ngày tay
 (`sudo systemctl start v7-backup-daily.service`, xem `journalctl -u v7-backup-daily -n 1 -o cat`) và chép `/etc/postgresql/18/main`
-vào `<evidence_dir>`. Người dùng chưa đồng ý cloud thì cài một kho trên máy: ở L2 bỏ mọi dòng `repo1-*` và đổi `repo2-` thành
-`repo1-` (chống xóa nhầm, không chống hỏng ổ); ở L4 chỉ một lệnh backup (`--repo=1`), `ExecStart` của timer bỏ vòng `for`.
+vào `<evidence_dir>`. Người dùng chưa đồng ý cloud thì cài một kho trên máy: ở L2 bỏ mọi dòng `repo2-*` (chống xóa nhầm, không chống hỏng
+ổ); ở L4 chỉ một lệnh backup (`--repo=1`), `ExecStart` của timer bỏ vòng `for`.
 
 Đợt cài 9/12/2026 (phiên điều phối duyệt thay người dùng, xem bổ sung của [`WAL-PITR-01`](decisions/wal-pitr-01.md)): chỉ kho trên
 máy như trên; cùng lần khởi động lại ở L3 nâng `max_connections` 20 → 30 bằng `conf.d/webdebit-ket-noi.conf`. Thêm kho R2 sau này
 (người dùng đồng ý và tự điền khóa) không cần khởi động lại PostgreSQL: thêm `repo2-*` theo L2, `stanza-create`, bản full vào kho
-mới, timer lặp `for repo in 1 2`.
+mới, timer lặp `for repo in 1 2`. Đã làm 10/12/2026 ([nhật ký](deploys/2026-12-10-wal-r2.md)): người dùng dán khóa vào script
+trên `hao` (không qua chat), mật khẩu mã hóa sinh trên `hao`; script trả cấu hình về bản trước nếu `stanza-create` hay `check` lỗi.
 
 ### L1. Gói và thư mục
 
@@ -1330,24 +1331,24 @@ sudo install -d -o postgres -g v7app -m 750 /var/lib/webdebit-wal
 ### L2. Cấu hình (người dùng điền phần bí mật)
 
 `/etc/pgbackrest.conf`, `root:postgres` 640 (gói cài sẵn một file mẫu, ghi đè). Mật khẩu mã hóa người dùng tự sinh
-(`openssl rand -base64 48`) và lưu vào trình quản lý mật khẩu trước khi dùng; mất nó là mất kho 1. Gói cấu hình `v7-config` mang
+(`openssl rand -base64 48`) và lưu vào trình quản lý mật khẩu trước khi dùng; mất nó là mất kho 2 (R2). Gói cấu hình `v7-config` mang
 file này từ lần chạy kế (ghim lại `v7_backup.py` theo [B1](#b1-bản-ghim-và-thư-mục)).
 
 ```ini
 [global]
-repo1-type=s3
-repo1-path=/webdebit
-repo1-s3-bucket=<bucket>
-repo1-s3-endpoint=<account_id>.r2.cloudflarestorage.com
-repo1-s3-region=auto
-repo1-s3-uri-style=path
-repo1-s3-key=<người dùng điền>
-repo1-s3-key-secret=<người dùng điền>
-repo1-cipher-type=aes-256-cbc
-repo1-cipher-pass=<người dùng điền>
+repo1-type=posix
+repo1-path=/srv/pgbackrest
 repo1-retention-full=2
-repo2-type=posix
-repo2-path=/srv/pgbackrest
+repo2-type=s3
+repo2-path=/webdebit
+repo2-s3-bucket=<bucket>
+repo2-s3-endpoint=<account_id>.r2.cloudflarestorage.com
+repo2-s3-region=auto
+repo2-s3-uri-style=path
+repo2-s3-key=<người dùng điền>
+repo2-s3-key-secret=<người dùng điền>
+repo2-cipher-type=aes-256-cbc
+repo2-cipher-pass=<người dùng điền>
 repo2-retention-full=2
 compress-type=zst
 archive-async=y
@@ -1470,21 +1471,24 @@ Không phục hồi đè `hao` đang chạy để lấy lại vài dòng: phục
   `/var/lib/postgresql/18/main`):
 
   ```bash
-  sudo -u postgres pgbackrest --stanza=main --repo=1 restore                       # tới cuối WAL đã đẩy
-  sudo -u postgres pgbackrest --stanza=main --repo=1 --type=time "--target=2026-12-20 10:15:00+07" --target-action=promote restore
+  sudo -u postgres pgbackrest --stanza=main --repo=2 restore                       # kho R2; tới cuối WAL đã đẩy
+  sudo -u postgres pgbackrest --stanza=main --repo=2 --type=time "--target=2026-12-20 10:15:00+07" --target-action=promote restore
   sudo systemctl start postgresql@18-main
   ```
 
-  Còn đọc được ổ cũ thì dùng `--repo=2` (nhanh, không tải). Sau khi lên: `SELECT pg_is_in_recovery()` là `f`, chạy checker sau
+  Còn đọc được ổ cũ thì dùng `--repo=1` (nhanh, không tải). Sau khi lên: `SELECT pg_is_in_recovery()` là `f`, chạy checker sau
   triển khai như rebuild-hao.md. Bật lại lưu WAL (L3) khi máy mới thay hẳn `hao`: cụm mới chạy timeline mới cùng stanza.
 - **Lấy lại dữ liệu xóa nhầm:** phục hồi vào PostgreSQL 18 khác (PC trong Docker như `tools/rehearse_wal_pitr.sh`, hoặc cụm thứ
   hai trên `hao` với `--pg1-path` khác và cổng khác, không bật lưu WAL ở cụm đó) với `--type=time`, rồi chép bảng hay dòng cần
   bằng `pg_dump --table`/`COPY`. Ghi nhật ký, đối soát tổng khách sau khi chép.
+  Cụm thứ hai cần `postgresql.conf`, `pg_hba.conf` riêng trong thư mục dữ liệu (Debian để bản thật ở `/etc`), `archive_mode = off`,
+  và `max_connections` không thấp hơn cụm thật (30; thấp hơn thì cụm đang phục hồi không khởi động). Làm mẫu: script thử phục hồi
+  từ R2 ngày 10/12/2026 ([nhật ký](deploys/2026-12-10-wal-r2.md)).
 
 ### L6. Theo dõi và rollback
 
 Hằng tuần: `sudo -u postgres pgbackrest --stanza=main info` có bản full trong 7 ngày ở cả hai kho; hằng tháng
-`sudo -u postgres pgbackrest --stanza=main --repo=1 verify`. Rollback (cần khởi động lại, xin lượt như L3):
+`sudo -u postgres pgbackrest --stanza=main --repo=2 verify` (kho R2). Rollback (cần khởi động lại, xin lượt như L3):
 `sudo rm /etc/postgresql/18/main/conf.d/wal-archive.conf && sudo systemctl restart postgresql@18-main`, rồi
 `sudo systemctl disable --now webdebit-pgbackrest-full.timer webdebit-pgbackrest-diff.timer webdebit-wal-status.timer` và xóa
 `/var/lib/webdebit-wal` (thư mục không có thì máy canh im). Kho giữ nguyên tới khi người dùng xóa bucket.

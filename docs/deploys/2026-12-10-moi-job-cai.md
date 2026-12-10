@@ -24,7 +24,19 @@ Hermes Telegram. Danh sách job ghi `ref` là tên project compose (`hermes-web`
 đủ chạy thì không dòng nào, dừng `hermes-web-hermes-1` thì có đúng một dòng. Container cổng ra (`*-egress-1`) không có job riêng,
 không canh.
 
-Còn lại phía `hao` sau khi PR lên: `enable --now webdebit-job-report-local.timer` lại, chạy máy canh thử.
+Sau khi [#958](https://github.com/ThienThanhLogs/webdebit/pull/958) lên `hao` (Deploy hao xanh, bản `2c3a88dd`, 12:13): bật lại
+`webdebit-job-report-local.timer`, chạy service một lần (`hao.json` 12:15), máy canh `--dry-run` theo lệnh kiểm của runbook (có
+`SupplementaryGroups=systemd-journal`, `EnvironmentFile`): không dòng nào về container Hermes.
+
+## Check riêng trên healthchecks.io
+
+| Giờ | Việc | Kết quả |
+| --- | --- | --- |
+| 12:21 | Tạo check `webdebit mọi job` (thẻ `webdebit`, chu kỳ 15 phút, ân hạn 45 phút, email) trong trình duyệt của app Claude; người dùng tự đăng nhập | check mới |
+| 12:23 | Người dùng dán link ping vào script trên `hao` (Claude không gõ link): script lấy đúng dạng `hc-ping.com/<uuid>`, chặn nếu trùng link nhóm khác, chép `alert.env` vào thư mục bằng chứng rồi thêm `WEBDEBIT_ALERT_PING_URL_MAYPC` | `alert.env` giữ 640 `root:v7app`, 6 dòng ping |
+| 12:24 | `systemctl start v7-watchdog.service` | `success`, 6 nhóm; check `webdebit mọi job` xanh, ping đầu 12:24 |
+
+Bằng chứng (không có link): `/srv/v7/backup-20261210-wal-r2/maypc.log`, `alert.env.before-maypc`.
 
 ## PC `anhhao`
 
@@ -48,6 +60,4 @@ chỉ hiện trên tab.
 ## Còn mở
 
 - MSI: cài theo runbook khi máy bật lại (khóa, thư mục, dòng `authorized_keys` nhãn `msi`, task).
-- Check `webdebit mọi job` trên healthchecks.io và dòng `WEBDEBIT_ALERT_PING_URL_MAYPC` trong `/etc/webdebit/alert.env`: người
-  dùng tự tạo. Chưa có thì nhóm này báo về check chính.
-- Thử báo theo tiêu chí của spec (tắt task một PC 25 phút trong giờ thì có email) sau khi có check riêng.
+- Thử báo theo tiêu chí của spec (tắt task một PC 25 phút trong giờ thì có email).

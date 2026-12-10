@@ -49,7 +49,7 @@ SEA_COLUMNS = {"container": "SỐ CONT", "owner": "CHỦ HÀNG", "date": "NGÀY 
 # Cột tùy chọn (`OPTIONAL_SOURCE_COLUMNS`), mẫu tên như công thức CONT_NGUON: "TEM/VENT" ở tab cũ, "TEMP/VENT" ở tab mới;
 # cột giá là "GIÁ + NEO + ĐIỆN + GHÉP" (không bắt "ĐƠN GIÁ/…").
 SEA_OPTIONAL = {"nha_xe": r"NHÀ XE", "seal": r"SỐ SEAL", "nhiet_do": r"TEMP?/VENT.*", "ten_tau": r"TÊN TÀU",
-                "booking_price": r"GIÁ( \+.*)?"}
+                "booking_price": r"GIÁ( \+.*)?", "consignee": r"CONSIGNEE"}
 # CAU_HINH!X12:Y23 của CHAU_HAO ngày 2/12/2026, xét từ trên xuống; trống → "(CHƯA GHI)", không khớp → "KHÁC".
 COMMODITY_KEYWORDS = (("BANANA", "CHUỐI"), ("DURIAN", "SẦU RIÊNG"), ("COCONUT", "DỪA"), ("MANGO", "XOÀI"),
                       ("JACKFRUIT", "MÍT"), ("POMELO|GRAPEFRUIT", "BƯỞI"), ("LONGAN", "NHÃN"), ("GINGER", "GỪNG"),
