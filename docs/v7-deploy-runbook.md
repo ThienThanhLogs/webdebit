@@ -2972,7 +2972,10 @@ Register-ScheduledTask -TaskName 'Webdebit Job Report' -Description 'Báo tình 
 ```
 
 **Kiểm sau cài.** Trên `hao`, dưới `v7app`: `sudo systemd-run --quiet --wait --pipe --collect -p User=v7app -p Group=v7app
-/usr/bin/python3 <current>/cong-no-web-handoff/tools/v7_watchdog.py --dry-run` không có dòng nào về MSI, PC hay container.
+-p SupplementaryGroups=systemd-journal -p EnvironmentFile=/etc/webdebit/alert.env
+/usr/bin/python3 <current>/cong-no-web-handoff/tools/v7_watchdog.py --dry-run` không có dòng nào về MSI, PC hay container (thiếu
+nhóm `systemd-journal` thì có thêm dòng báo giả "thiếu nhóm systemd-journal"). `ref` của job Docker là tên container thật trong
+`docker ps` (compose đặt `<project>-<service>-<số>`, ví dụ `hermes-web-hermes-1`), không phải tên project.
 Tab Máy chạy có khối "Mọi job trên mọi máy", mỗi máy một nhóm, "Báo lúc …" mới. Thử báo (theo tiêu chí của spec, trong giờ 7–20):
 `Disable-ScheduledTask 'Webdebit Job Report'` trên một PC 25 phút thì máy canh có câu "<máy> im từ …" và check `webdebit mọi job`
 đỏ, có email; `Enable-ScheduledTask` thì lượt sau xanh. Ghi giờ và kết quả vào nhật ký cài.
