@@ -1,0 +1,48 @@
+# Mọi job: cài phía `hao` và PC `anhhao` (10/12/2026)
+
+**ĐÃ TRIỂN KHAI 10/12/2026: phía `hao` 11:43 giờ VN, PC `anhhao` 11:46 giờ VN. MSI CHƯA CÀI: máy tắt (Tailscale offline từ
+khoảng 23 giờ ngày 9/12). ĐÃ KIỂM CHỨNG: PC `anhhao` gửi thật `SENT jobs=5`, file tới `hao` đúng quyền; máy canh đọc được.**
+Quyết định: [`JOB-01`](../decisions/job-01.md) phần 2, người dùng chọn check email riêng (10/12/2026, hộp chọn trong chat);
+cách làm theo [runbook](../v7-deploy-runbook.md#mọi-job-máy-pc-tự-báo-container-trên-hao-bổ-sung-9122026--webdebit-job-report-task-webdebit-job-report).
+Không migration, không đổi DB, không ghi tiền. Phiên điều phối không còn chạy, không phiên nào khác đang giữ lượt ghi `hao`.
+Bằng chứng trên `hao`: `/srv/v7/backup-20261210-job-report` (bản `authorized_keys` trước khi sửa).
+
+## Phía `hao`
+
+| Việc | Kết quả |
+| --- | --- |
+| Chép `authorized_keys` của tài khoản quản trị vào thư mục bằng chứng | 8 dòng |
+| Bốn file của `scripts/deploy/job-report/` chép bằng `git show 33c90782:…` | không ký tự CR; SHA-256 trên `hao` trùng bản `git show` |
+| `install` hai script vào `/usr/local/sbin/` (root 755), hai unit vào `/etc/systemd/system/` (644) | đúng |
+| `install -d -o <admin> -g v7app -m 2770 /var/lib/webdebit-job-report` | `drwxrws---`, đúng chủ, nhóm |
+| `enable --now webdebit-job-report-local.timer`, chạy service một lần | `hao.json` 640 nhóm `v7app`, đủ container |
+
+**Lỗi tìm ra khi kiểm:** máy canh chạy thử báo "Hermes của web (container hermes-web): không thấy container" và tương tự cho
+Hermes Telegram. Danh sách job ghi `ref` là tên project compose (`hermes-web`), còn `docker inspect` trả tên container
+`hermes-web-hermes-1`. Đã **tắt timer và xóa `hao.json`** lúc 11:44, trước lượt máy canh 11:47, nên không email nào báo nhầm
+(máy chưa từng báo thì máy canh im). Sửa `ref` thành tên container thật trong PR kèm nhật ký này; kiểm bằng danh sách container thật:
+đủ chạy thì không dòng nào, dừng `hermes-web-hermes-1` thì có đúng một dòng. Container cổng ra (`*-egress-1`) không có job riêng,
+không canh.
+
+Còn lại phía `hao` sau khi PR lên: `enable --now webdebit-job-report-local.timer` lại, chạy máy canh thử.
+
+## PC `anhhao`
+
+| Việc | Kết quả |
+| --- | --- |
+| Khóa `webdebit-job-report-ed25519` (ed25519, không mật khẩu) | tạo mới |
+| Thư mục `<job_tools>` riêng: `job_reporter.py`, `v7_jobs.json` của commit `33c90782` (`git show`), file `COMMIT` | đủ |
+| Chạy thử `--dry-run` | 5 job (`zalo-audit-watchdog`, `zalo-boss-alert`, kéo bản sao ngày, kéo bản giờ, diễn tập phục hồi), 2 thư mục code |
+| Thêm một dòng `restrict,from="<IP PC>",command="/usr/local/sbin/webdebit-job-report anhhao" ssh-ed25519 … webdebit-job-report` | bỏ CR của khóa Windows trước; 8 → 9 dòng; `diff` với bản trước chỉ có dòng đó |
+| Lượt gửi thật bằng tay | mã thoát 0, log `SENT jobs=5 code=2 gateway=None bad=0`; `/var/lib/webdebit-job-report/anhhao.json` 640 nhóm `v7app` |
+| Task `Webdebit Job Report` (`pythonw`, 5 phút, người dùng đăng nhập) | đăng ký xong |
+
+Thư mục code của hai job Zalo trên `anhhao` có file sửa tay (5 và 13 dòng `git status`): đúng như kiểm kê ngày 9/12, việc của phần 3,
+chỉ hiện trên tab.
+
+## Còn mở
+
+- MSI: cài theo runbook khi máy bật lại (khóa, thư mục, dòng `authorized_keys` nhãn `msi`, task).
+- Check `webdebit mọi job` trên healthchecks.io và dòng `WEBDEBIT_ALERT_PING_URL_MAYPC` trong `/etc/webdebit/alert.env`: người
+  dùng tự tạo. Chưa có thì nhóm này báo về check chính.
+- Thử báo theo tiêu chí của spec (tắt task một PC 25 phút trong giờ thì có email) sau khi có check riêng.
