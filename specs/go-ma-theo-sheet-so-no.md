@@ -239,7 +239,9 @@ Mỗi đợt một nhánh, một PR. Test của phần bị gỡ xóa cùng mã;
   - `/api/v7/sheet/batch/undo` **giữ**: Việc cần làm còn dùng để hoàn tác lần máy ghi giá (`inbox.undo`), không riêng đối chiếu.
   - Khóa Anthropic (A10) **giữ**: trang Nhật ký và Theo dõi việc dùng; hàm đọc khóa chuyển sang `web/v7_nhat_ky.py`.
   - `SQL["create_book_from_sheet"]` bỏ khỏi bảng lệnh API (không route nào gọi); hàm SQL giữ.
-  Lên `hao` bằng `Deploy hao`, không đổi unit (mục "Gỡ đối soát theo Sheet sổ nợ (đợt 2…)" của runbook).
+  Lên `hao` bằng `Deploy hao`, không đổi unit (mục "Gỡ đối soát theo Sheet sổ nợ (đợt 2…)" của runbook). **ĐÃ TRIỂN KHAI** trên
+  `hao` 10/12/2026: ThienThanhLogs/webdebit#962 (`3bb8f613`, merge 22:50 giờ VN); kiểm sau triển khai và lượt so booking chạy tay
+  thoát 0 ([nhật ký](../docs/deploys/2026-12-10-go-sheet-dot-2.md)).
 
 **Đợt 3 — gỡ đường giá, phiếu, phụ phí theo tên cột, bảng chi tiết.**
 
