@@ -4,7 +4,7 @@
 Chạy trên hao dưới user runner (timer v7-reconcile-auto, mỗi giờ từ 7 tới 22 giờ VN), cùng biến môi trường với runner giá:
 
     v7_reconcile_auto.py --source-dir /srv/v7/so-goc-20261020 [--fix]
-    v7_reconcile_auto.py --booking-only      # sau khi thôi theo Sheet sổ nợ (1/12/2026): chỉ so sổ web với booking
+    v7_reconcile_auto.py --booking-only      # đường cũ của timer sau 1/12/2026; nay chạy v7_booking_web_hourly.py (đợt 1, gỡ ở đợt 2)
 
 Mỗi lượt: tải bản xlsx sổ gốc (chỉ đọc), làm sạch đúng như đối soát chính thức, đọc tổng từng khách trên web. Khách lệch thì tìm đúng
 một tổ hợp việc đang chờ (phiếu thu, giá) đưa tổng web về tổng Sheet tới từng đồng, tổng và việc đều lấy từ cùng bản tải. Khách có
@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 
 import sheet_sync_runner
 import v7_booking_check as booking_check
+import v7_booking_web_hourly as booking_hourly
 import v7_cutover_audit as audit
 import v7_export_clean as clean
 import v7_load_real_copy as loader
@@ -609,18 +610,9 @@ def run(args: argparse.Namespace, trace: run_trace.RunTrace | None = None) -> di
 
 
 def booking_only(args: argparse.Namespace) -> int:
-    """Chỉ so sổ web với booking (DU-CHUYEN-01), không tải Sheet sổ nợ, không đọc hay ghi `reconcile.json`: chế độ của timer sau khi
-    thôi theo Sheet sổ nợ (WEB-CHINH-01, tắt máy ngày 1/12/2026). Chỉ đọc DB; kết quả ở `booking-web.json` như trong lượt đối soát."""
-    if not args.booking_check:
-        print(json.dumps({"ok": True, "mode": "booking-only", "booking_web": {"skipped": "OFF"}}))
-        return 0
-    started = time.monotonic()
-    db = PsqlDirect(args.socket_dir, args.database, args.db_user)
-    books: list[dict] = []
-    read_web(db, db.run("list_customers", {}, ACTOR).get("customers", []), books=books)
-    result = booking_check.run_web_safely(books, booking_check.web_path(args.booking_output), args.snapshot, args.road)
-    print(json.dumps({"ok": "error" not in result, "mode": "booking-only", "booking_web": result, "seconds": round(time.monotonic() - started)}))
-    return 2 if "error" in result else 0
+    """Chỉ so sổ web với booking: chuyển cho `v7_booking_web_hourly.py` (đợt 1 của specs/go-ma-theo-sheet-so-no.md), cùng file kết quả
+    `booking-web.json` cạnh `--output`. Cờ giữ tới khi drop-in của timer trên hao trỏ thẳng file mới; gỡ cùng file này ở đợt 2."""
+    return booking_hourly.run(argparse.Namespace(**{**vars(args), "output": booking_check.web_path(args.booking_output)}))
 
 
 def fixed_earlier_today(output: Path, day: str) -> list[dict[str, Any]]:

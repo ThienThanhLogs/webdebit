@@ -996,7 +996,8 @@ class BookingOnlyTests(unittest.TestCase):
         def compare(books, output, sea, road):
             seen.update(books=books, output=output)
             return {"counts": {"khop": 1}, "booking": 1, "web_rows": 1, "paired": 1, "seconds": 0}
-        with patch.object(job, "PsqlDirect", return_value=db), patch.object(job.booking_check, "run_web_safely", compare), \
+        # Cờ chuyển cho v7_booking_web_hourly (đợt 1 của go-ma-theo-sheet-so-no): đọc DB ở đó.
+        with patch.object(job.booking_hourly, "PsqlDirect", return_value=db), patch.object(job.booking_check, "run_web_safely", compare), \
                 patch.object(job, "download", side_effect=AssertionError("không được tải Sheet")), \
                 patch.dict("os.environ", env or {"WEBDEBIT_BOOKING_CHECK": "on"}), redirect_stdout(printed), patch("sys.stderr"):
             code = job.main(["--booking-only", "--output", str(self.output), *extra])

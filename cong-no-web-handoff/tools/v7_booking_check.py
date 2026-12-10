@@ -33,8 +33,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import v7_load_real_copy as loader
-import v7_price_snapshot as snapshots
+import v7_json_file as json_file
 import v7_trip_source_match as match
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -244,13 +243,13 @@ def web_rows(books: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Chuyến của sổ web (chuyến web và dòng chuyến sổ gốc, bản hiện hành, chưa xóa) thành dòng sổ dạng công cụ GĐ1 (DU-CHUYEN-01).
 
     `books`: mỗi sổ `{"id", "name", "transport_mode", "trips"}` với `trips` là `v7_price_queue.targets` của `get_ledger` (lượt đối soát
-    đã đọc sẵn, không vào DB thêm). Biển hay bộ theo `transport_mode` của sổ; sổ chưa gán thì theo tên như sổ gốc (`mode_of`). Tiền:
+    đã đọc sẵn, không vào DB thêm). Biển hay bộ theo `transport_mode` của sổ; sổ chưa gán thì theo tên như sổ gốc (`mode_by_name`). Tiền:
     đơn giá của chuyến web, tổng đã tính của dòng sổ gốc; chưa có thì 0, chỉ để ưu tiên dòng mang tiền khi ghép (công cụ GĐ1 cũng gộp
     như vậy)."""
     rows = []
     for book in books:
         mode = book.get("transport_mode")
-        mode = mode if mode in ("CANG", "BO") else match.mode_of(str(book.get("name") or ""), {})
+        mode = mode if mode in ("CANG", "BO") else match.mode_by_name(str(book.get("name") or ""))
         for trip in book.get("trips") or ():
             day = trip.get("date")
             money = trip.get("total") if trip.get("kind") == "legacy" else trip.get("price")
@@ -329,8 +328,8 @@ def run_web_safely(books: list[dict[str, Any]], output: Path, sea_path: Path, ro
     now, started = now or now_vn(), time.monotonic()
     try:
         result, report = evaluate_web_report(books, sea_path, road_path, now)
-        snapshots.write(result, output)
-        snapshots.write(report, web_report_path(output))
+        json_file.write(result, output)
+        json_file.write(report, web_report_path(output))
     except Exception as exc:  # noqa: BLE001  (lỗi thành mã, không in dữ liệu)
         code = failure_code(exc)
         print(f"V7 kiểm booking với sổ web: không kiểm được ({code})", file=sys.stderr, flush=True)
@@ -424,7 +423,9 @@ def report_path(output: Path) -> Path:
 def failure_code(exc: Exception) -> str:
     if isinstance(exc, CheckError):
         return exc.code
-    return str(exc) if isinstance(exc, loader.LoadError) else type(exc).__name__
+    # LoadError chỉ có ở đường đọc xlsx Sheet sổ nợ, đường duy nhất nạp loader; lượt so sổ web không nạp (đợt 1, go-ma-theo-sheet-so-no).
+    loader = sys.modules.get("v7_load_real_copy")
+    return str(exc) if loader and isinstance(exc, loader.LoadError) else type(exc).__name__
 
 
 def record_failure(output: Path, reason: str, now: dt.datetime) -> None:
@@ -436,7 +437,7 @@ def record_failure(output: Path, reason: str, now: dt.datetime) -> None:
     if not isinstance(data, dict):
         data = {"version": 1}
     data["last_error"] = {"at": now.isoformat(timespec="seconds"), "reason": reason}
-    snapshots.write(data, output)
+    json_file.write(data, output)
 
 
 def counts_line(result: dict[str, Any]) -> dict[str, Any]:
@@ -450,8 +451,8 @@ def run_safely(xlsx: Path, output: Path, sea_path: Path, road_path: Path, now: d
     now, started = now or now_vn(), time.monotonic()
     try:
         result, report = evaluate(xlsx, sea_path, road_path, now)
-        snapshots.write(result, output)
-        snapshots.write(report, report_path(output))   # cùng lượt đạt: trang Báo cáo tháng không hiện số của lượt hỏng
+        json_file.write(result, output)
+        json_file.write(report, report_path(output))   # cùng lượt đạt: trang Báo cáo tháng không hiện số của lượt hỏng
     except Exception as exc:  # noqa: BLE001  (lỗi thành mã, không in dữ liệu)
         code = failure_code(exc)
         print(f"V7 kiểm booking: không kiểm được ({code})", file=sys.stderr, flush=True)
