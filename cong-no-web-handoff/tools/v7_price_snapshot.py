@@ -24,15 +24,18 @@ import hashlib
 import json
 import os
 import pathlib
-import tempfile
 
 import sheet_sync_runner as runner
 import v7_fee_headers as fee_headers
+import v7_json_file
 import v7_load_real_copy as loader
 import v7_price_match as match
 import v7_receipt_queue as receipt_queue  # web layer, on the path through v7_price_match
 import v7_sheets_api_reader as sheets_api
 import v7_tab_health as tab_health
+
+# Hàm ghi chung từ đợt 1 của specs/go-ma-theo-sheet-so-no.md; tên cũ giữ cho người gọi cũ tới khi runner giá gỡ ở đợt 3.
+write = v7_json_file.write
 
 
 def snapshot(rows: list[dict], source: dict, tabs: dict | None = None) -> dict:
@@ -104,20 +107,6 @@ def build(xlsx: pathlib.Path) -> dict:
 def build_from_api(spreadsheet_id: str, credentials_path: str, token_exchange=runner.exchange_token,
                    opener=None) -> dict:
     return build_all_from_api(spreadsheet_id, credentials_path, token_exchange, opener)[0]
-
-
-def write(snapshot: dict, output: pathlib.Path) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output.parent,
-                                     prefix=".price-snapshot-", delete=False) as stream:
-        temporary = pathlib.Path(stream.name)
-        json.dump(snapshot, stream, ensure_ascii=False)
-        stream.write("\n")
-    try:
-        os.chmod(temporary, 0o600)
-        os.replace(temporary, output)   # readers never see a half-written file
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def main(argv=None) -> int:

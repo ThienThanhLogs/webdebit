@@ -32,8 +32,10 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import v7_load_real_copy as loader
-from v7_normalize import container_code  # lớp web; tools được phép gọi
+# Lớp web (tools được phép gọi). Trước đợt 1 của specs/go-ma-theo-sheet-so-no.md đường này có nhờ loader sổ gốc chèn sẵn; nay luật
+# ghép không nạp loader (lượt so sổ web với booking mỗi giờ), loader chỉ nạp ở đường đọc xlsx Sheet sổ nợ (`_sheet_loader`).
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "web"))
+from v7_normalize import container_code, normalized
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 ISO = re.compile(r"[A-Z]{4}\d{7}")
@@ -49,7 +51,7 @@ NEAR_DAYS = 31  # unpaired, same container, 4-31 days apart: maybe a mistyped da
 LATE_DAY = 16
 # First month each family has sources, measured 3/11/2026 (booking 2025 + CONT_NGUON + CONT_BO).
 START = {"BIEN": "2025-01", "BO": "2025-03"}
-LAYOUTS = {  # field -> headers after loader.normalized, first one found wins; date2 is the per-row fallback
+LAYOUTS = {  # field -> headers after normalized, first one found wins; date2 is the per-row fallback
     "NGUON": {"cont": ["SO CONT"], "date": ["NGAY DONG"], "owner": ["CHU HANG CHUAN"], "ref": ["BOOKING"],
               "price": ["GIA PHI GOC"], "kind": ["LOAI"]},
     "BO": {"cont": ["SO CONT"], "date": ["NGAY DONG HANG"], "date2": ["NGAY KHOI HANH"], "owner": ["CHU HANG"],
@@ -98,7 +100,7 @@ def day_first(text: Any, year: int | None = None) -> str | None:
 
 def _squashed(name: Any) -> str:
     """Letters and digits only: 'HTH 343' -> 'HTH343'."""
-    return re.sub(r"[^A-Z0-9]", "", loader.normalized(str(name or "")))
+    return re.sub(r"[^A-Z0-9]", "", normalized(str(name or "")))
 
 
 def same_owner(a: str, b: str) -> bool:
@@ -114,7 +116,7 @@ def owner_in_tab(key: str, tab: str) -> bool:
 def owner_key(name: Any) -> str:
     """'NGUYỄN VĂN A 12', 'Nguyen Van A' and 'NGUYEN VAN A HTH12' compare equal: no marks, digits or HTH/TTH codes. An owner written
     only as a code keeps it ('HTH343'): dropping it left '' for every such owner, so HTH343 and HTH198 counted as one (8/12/2026)."""
-    text = re.sub(r"\b(?:HTH|TTH)\s*\d+\b", " ", loader.normalized(str(name or "")))
+    text = re.sub(r"\b(?:HTH|TTH)\s*\d+\b", " ", normalized(str(name or "")))
     return re.sub(r"[^A-Z]", "", text) or _squashed(name)
 
 
@@ -133,7 +135,7 @@ def price_vnd(text: Any) -> int | None:
 
 
 def tab_kind(title: str) -> str | None:
-    n = loader.normalized(title)
+    n = normalized(title)
     if n in ("CONT NGUON", "CONT BO"):
         return "NGUON" if n == "CONT NGUON" else "BO"
     if re.fullmatch(r"THANG \d{1,2} \d{4}", n):
@@ -144,7 +146,7 @@ def tab_kind(title: str) -> str | None:
 
 
 def columns(header: list[Any], layout: dict[str, list[str]], title: str) -> dict[str, int]:
-    names = [loader.normalized(str(h or "")) for h in header]
+    names = [normalized(str(h or "")) for h in header]
     found = {field: names.index(w) for field, wanted in layout.items() for w in reversed(wanted) if w in names}
     missing = {"cont", "date"} - found.keys()
     if missing:
@@ -178,17 +180,30 @@ def load_sources(paths: list[pathlib.Path]) -> tuple[list[dict[str, Any]], Count
                     stats["dong_lap_tab_truoc"] += 1
                     continue
                 seen[cont].append((when, tab_id))
-                family = FAMILY.get(kind) or ("BO" if loader.normalized(got.get("kind", "")) == "BO" else "BIEN")
+                family = FAMILY.get(kind) or ("BO" if normalized(got.get("kind", "")) == "BO" else "BIEN")
                 rows.append({"family": family, "tab": title, "line": line, "cont": cont, "date": day,
                              "owner": got.get("owner", ""), "ref": got.get("ref", ""), "price": got.get("price", "")})
     return rows, stats
 
 
+def _sheet_loader():
+    """Loader sổ gốc: chỉ đường đọc xlsx Sheet sổ nợ cần (`--xlsx`, `load_sheet`, nhãn LOAI HANG của tab TONG). Lượt so sổ web với
+    booking không qua đây nên không nạp loader (đợt 1 của specs/go-ma-theo-sheet-so-no.md); đường xlsx gỡ ở đợt 2."""
+    import v7_load_real_copy as loader
+    return loader
+
+
 def mode_of(tab: str, tong: dict[str, str | None]) -> str:
-    found = loader.commodity_of(tong.get(loader.normalized(tab)))
+    """Biển hay bộ của tab Sheet: nhãn LOAI HANG trên tab TONG trước, không có thì theo tên (`mode_by_name`)."""
+    found = _sheet_loader().commodity_of(tong.get(normalized(tab)))
     if found and found[1]:
         return found[1]
-    n = loader.normalized(tab)
+    return mode_by_name(tab)
+
+
+def mode_by_name(tab: str) -> str:
+    """Biển hay bộ theo tên tab hoặc tên sổ: "… ĐƯỜNG BỘ", "… BỘ", "BÁN CƯỚC …", "HÀNG NHẬP …"; còn lại là cảng."""
+    n = normalized(tab)
     if "DUONG BO" in n or n.endswith(" BO"):
         return "BO"
     if n.startswith("BAN CUOC"):
@@ -197,10 +212,11 @@ def mode_of(tab: str, tong: dict[str, str | None]) -> str:
 
 
 def load_sheet(xlsx: pathlib.Path) -> list[dict[str, Any]]:
+    loader = _sheet_loader()
     tong = loader.tong_commodities(xlsx)
     rows = []
     for tab, result in loader.scan_tabs(loader.workbook_rows(xlsx)).items():
-        n = loader.normalized(tab)
+        n = normalized(tab)
         if re.fullmatch(r"SHEET\d+", n) or n.startswith("COPY ") or "AMBIGUOUS_SOURCE_TAB" in result.get("issues", {}):
             continue
         mode = mode_of(tab, tong)
@@ -453,6 +469,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": False, "reason": "OUT_INSIDE_REPO"}))
         return 2
     end = args.end_month or previous_month_vn()
+    loader = _sheet_loader()
     try:
         source, stats = load_sources(args.source)
         sheet = load_sheet(args.xlsx)

@@ -1,6 +1,6 @@
 # Gỡ mã theo Sheet sổ nợ sau ngày thôi gõ Sheet
 
-Trạng thái: ĐỀ XUẤT (Claude, 28/11/2026). Giai đoạn 1 là spec này: chỉ đọc mã `main` tại `d33abc1` và đọc `hao`, không xóa mã, không đổi gì trên `hao`. Giai đoạn 2 (gỡ) chưa bắt đầu; điều kiện ở mục [Điều kiện bắt đầu gỡ](#điều-kiện-bắt-đầu-gỡ).
+Trạng thái: ĐỀ XUẤT (Claude, 28/11/2026). Giai đoạn 1 là spec này: chỉ đọc mã `main` tại `d33abc1` và đọc `hao`, không xóa mã, không đổi gì trên `hao`. Giai đoạn 2 (gỡ): người dùng giao làm ngày 10/12/2026, bắt đầu từ đợt 1; điều kiện ở mục [Điều kiện bắt đầu gỡ](#điều-kiện-bắt-đầu-gỡ).
 
 Phạm vi là Sheet sổ nợ "2026 debit" (tab TONG và các tab khách, kể cả tab "CHI TIET …"), như [`WEB-CHINH-01`](../docs/decisions/web-chinh-01.md) khoanh. Không đụng file nguồn chuyến CHAU_HAO (`CONT_NGUON`, `CONT_BO`, bảng PS của bộ lập bill) và Sheet "thông tin khách hàng" (`THONG-TIN-CTY-01`).
 
@@ -216,6 +216,11 @@ Mỗi đợt một nhánh, một PR. Test của phần bị gỡ xóa cùng mã;
 - `write` sang module chung của `tools/`; `normalized` sang `web/v7_normalize.py`.
 - Trên `hao`: drop-in `v7-reconcile-auto` trỏ `ExecStart` sang entry mới và thôi nạp `sheet-prices.env`. Runbook ghi `ExecStart` mới, để `test_release_paths` theo.
 - Kiểm: journal in `"mode": "booking-only"`, `"ok": true`; `booking-web.json` có `checked_at` mới; số đếm như lượt trước.
+- Làm 10/12/2026: entry `tools/v7_booking_web_hourly.py` (cờ `--booking-only` cũ của `v7_reconcile_auto.py` chuyển sang nó tới khi
+  drop-in đổi; gỡ cùng file ở đợt 2), `write` ở `tools/v7_json_file.py`. `normalized` được **chép** sang `web/v7_normalize.py`, không
+  chuyển: loader sổ gốc giữ bản của nó vì đổi `tools/v7_load*` thì `Deploy hao` dừng ở cổng; test giữ hai bản cho cùng kết quả. Luật ghép
+  chỉ nạp loader ở đường xlsx (`_sheet_loader`), `web_rows` lấy biển/bộ theo tên sổ bằng `mode_by_name`. Drop-in trên `hao`: mục "Lượt mỗi
+  giờ chạy file riêng" của runbook.
 
 **Đợt 2 — gỡ đối soát theo Sheet và mọi thứ ăn `reconcile.json`.**
 
@@ -264,6 +269,11 @@ Mỗi đợt một nhánh, một PR. Test của phần bị gỡ xóa cùng mã;
 PR ThienThanhLogs/webdebit#698 (dòng trạng thái quyết định) đã merge ngày 28/11/2026, không còn chặn việc sửa `docs/decisions/`.
 
 Ngày dự kiến sớm nhất: **4/12/2026**, nếu tắt máy đúng đêm 30/11 và ba ngày 1–3/12 sạch.
+
+Kiểm 10/12/2026, chỉ đọc `hao`: (1) có nhật ký tắt máy; (3) R1–R4 đã lên từ 29/11. (2) Từ giờ tắt máy (07:16 ngày 1/12) tới lượt 11:05
+ngày 10/12, `v7-reconcile-auto` chạy 143 lượt `booking-only`, lượt nào cũng `"ok": true`, journal không có lỗi. Máy canh 1–4/12 có lượt
+`fail`, nhưng mọi lượt đều về máy Zalo (`msi` im lặng, Zalo chưa mở) và nguồn `CONT_NGUON` không có chuyến mới đầu tháng; không lượt nào
+về Sheet sổ nợ, đối soát hay lượt so booking. Số dư từng sổ không đo lại ở lần kiểm này.
 
 ## Nguồn quyết định
 

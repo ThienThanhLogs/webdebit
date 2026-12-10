@@ -4159,6 +4159,31 @@ Từng bước lùi độc lập, theo thứ tự ngược: `sudo rm /etc/webdeb
 - Chuyến bộ có chủ hàng mới (chưa có tên gán trên web) sau 1/12 nằm ở "chờ tab" mãi: cần nút chọn sổ (`AMBIGUOUS_TAB` / `TAB_FAR` / `NO_TAB`), thuộc phiên kiểm đường nhập web.
 - Tháng 11 tự khóa ngày 1/12 (WEB-CHINH-01 mục 5): xem mục [Giữ tháng 11 mở ở sổ còn chuyến chưa giá](#giữ-tháng-11-mở-ở-sổ-còn-chuyến-chưa-giá-web-chinh-01--chưa-chạy).
 
+## Lượt mỗi giờ chạy file riêng, không nạp mã Sheet sổ nợ (đợt 1 của gỡ mã theo Sheet) — CHƯA CHẠY
+
+Đợt 1 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md): lượt so sổ web với booking mỗi giờ (DU-CHUYEN-01) chạy
+`tools/v7_booking_web_hourly.py` thay cho `v7_reconcile_auto.py --booking-only`. Cùng kết quả (`booking-web.json`,
+`booking-report-web.json`), cùng dòng journal (`"mode": "booking-only"`), cùng tên unit `v7-reconcile-auto` (máy canh, trang Máy chạy
+không đổi). Khác: không nạp loader sổ gốc, runner giá hay đối soát, và unit thôi nạp `sheet-prices.env` (mã Sheet sổ nợ). Không đổi DB.
+Làm sau khi release có file mới đã lên `hao` (`Deploy hao` xanh); trước đó cờ `--booking-only` cũ vẫn chạy và chuyển sang file mới.
+
+1. **Trước:** chép `60-booking-only.conf` vào thư mục bằng chứng riêng của lượt (mode 700); ghi `checked_at` và số đếm `booking`, `web`
+   của `booking-web.json`, `systemctl is-active v7-reconcile-auto.service` phải là `inactive`.
+2. **Đổi drop-in** `/etc/systemd/system/v7-reconcile-auto.service.d/60-booking-only.conf`:
+   ```ini
+   [Service]
+   EnvironmentFile=
+   EnvironmentFile=/etc/webdebit/sheet-sync.env
+   ExecStart=
+   ExecStart=/usr/bin/python3 /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_booking_web_hourly.py
+   ```
+   `EnvironmentFile=` rỗng xóa hai dòng của unit gốc, rồi chỉ nạp lại `sheet-sync.env` (đường hai bản chụp booking). Rồi
+   `sudo systemd-analyze verify v7-reconcile-auto.service`, `sudo systemctl daemon-reload`, `sudo systemctl start v7-reconcile-auto.service`.
+3. **Kiểm:** journal in `"mode": "booking-only"`, `"ok": true`; `booking-web.json` có `checked_at` mới và số đếm như lượt trước (lệch
+   chỉ vì chuyến mới nhập giữa hai lượt); `systemctl show -p Environment,EnvironmentFiles v7-reconcile-auto.service` không còn
+   `sheet-prices.env`; lượt `:05` kế tiếp thoát 0 và máy canh lượt kế không báo.
+4. **Lùi:** chép lại `60-booking-only.conf` từ thư mục bằng chứng, `daemon-reload`.
+
 ## Giữ tháng 11 mở ở sổ còn chuyến chưa giá (WEB-CHINH-01) — CHƯA CHẠY
 
 Lịch đã đặt trên `hao` 25/11/2026, chưa lượt ghi nào chạy: [nhật ký](deploys/2026-11-25-giu-mo-thang-11.md). Tiêu đề giữ "CHƯA CHẠY" để link cũ không gãy, tới lượt 30/11.
