@@ -814,7 +814,9 @@ Cài lần đầu là thêm khóa SSH, thư mục, unit và lịch Windows ngoà
 ([`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md)). Ngày 31/10/2026 người dùng duyệt thêm PC thứ hai (máy làm việc chính
 từ 30/10) kéo cùng hộp chờ, **đã cài cùng ngày**, kéo 04:40 ([nhật ký](deploys/2026-10-31-v7-backup-hourly-config.md)): mỗi PC một khóa age, một khóa SSH, một dòng `authorized_keys`; làm lại O1, O2 (phần recipient
 và khóa), O4, O5 cho PC đó. Cùng ngày thêm PC thứ ba (máy làm việc chính từ 31/10) theo đúng các bước đó, kéo 04:50
-([nhật ký](deploys/2026-10-31-v7-backup-pull-pc3.md)). Hộp chờ còn có gói cấu hình [`v7-config-…`](#gói-cấu-hình-và-globals--timer-v7-backup-config);
+([nhật ký](deploys/2026-10-31-v7-backup-pull-pc3.md)). Ngày 10/12/2026 người dùng thôi dùng PC thứ hai (`desktop`) để kéo:
+`hao` đã gỡ khóa SSH, khóa age và nhãn máy canh của nó ([nhật ký](deploys/2026-12-10-thoi-keo-desktop.md)); còn PC
+`anhhao` (04:30) và `msi` (04:50). Hộp chờ còn có gói cấu hình [`v7-config-…`](#gói-cấu-hình-và-globals--timer-v7-backup-config);
 script kéo từ commit có `config` kéo cả hai họ, bản cũ hơn bỏ qua gói cấu hình.
 
 | Mục | Chọn | Lý do |
@@ -823,7 +825,7 @@ script kéo từ commit có `config` kéo cả hai họ, bản cũ hơn bỏ qua
 | Mã hóa | `v7_backup.py offsite`: tar `MANIFEST.json` + `sokhach.dump` của bản mới nhất có `MANIFEST.json`, đổ thẳng vào `age` tới một recipient | dump có tên khách, số tiền, ảnh chứng từ; không có bản rõ thứ hai trên đĩa; khóa giải mã chỉ ở PC |
 | Kiểm hash | trước khi mã hóa: `verify` (SHA-256 dump khớp `MANIFEST.json`); sau: `<bản>.tar.age.sha256` dạng `sha256sum`; PC tính lại trước khi giữ file; giải mã xong lại `verify` | bắt hỏng ở `hao`, trên đường truyền và trên đĩa PC; hai bước đầu không cần khóa |
 | Hộp chờ | `/srv/v7-backup-offsite`, chủ `postgres`, nhóm `<admin>`, 2750; tệp 640 (`UMask=0027`); giữ 14 bản | chỉ có bản đã mã hóa; PC tắt hai tuần vẫn kéo bù được |
-| Giờ | `hao` 03:00 giờ VN (`Persistent=true`, `After=v7-backup-daily.service`); PC 04:30, PC thứ hai 04:40, PC thứ ba 04:50 (`StartWhenAvailable`) | sau backup 02:40 và gói cấu hình 02:50; lệch Vaultwarden 03:30 trên `hao` và 04:15 trên PC; các PC không kéo cùng lúc |
+| Giờ | `hao` 03:00 giờ VN (`Persistent=true`, `After=v7-backup-daily.service`); PC 04:30, PC thứ ba 04:50 (`StartWhenAvailable`; PC thứ hai 04:40 thôi kéo từ 10/12/2026) | sau backup 02:40 và gói cấu hình 02:50; lệch Vaultwarden 03:30 trên `hao` và 04:15 trên PC; các PC không kéo cùng lúc |
 | Kênh | SFTP qua tailnet bằng khóa ed25519 riêng của từng PC; mỗi PC một dòng `authorized_keys` của `<admin>` có `restrict`, `from="<pc_ip>"`, `command="/usr/lib/openssh/sftp-server -R -d /srv/v7-backup-offsite"` | không shell, không ghi, không forward, chỉ từ đúng PC; gỡ một PC không đụng PC kia; không đổi `sshd_config`. Giới hạn: SFTP chỉ đọc vẫn đọc được tệp mà `<admin>` đọc được, chấp nhận vì PC đã có khóa quản trị `hao` |
 | Đích | `<pc_dir>` trên ổ dữ liệu của PC, ngoài OneDrive; giữ 30 cặp mỗi họ (bản dữ liệu, gói cấu hình); `pull.log` một dòng mỗi lượt | 30 bản qua được một kỳ cuối tháng; log không có tên khách hay tiền |
 | Khóa age | `age-keygen` trên từng PC, file trong `%USERPROFILE%\.ssh\`; `v7-offsite.recipients` mỗi dòng một PC nên mỗi bản giải được bằng khóa của bất kỳ PC nào; chủ máy chép thêm một bản mỗi khóa ra USB hoặc giấy, cất riêng | mất khóa là mọi bản trên PC đó vô dụng; khóa không lên `hao`, không vào repo |
@@ -1059,6 +1061,11 @@ Hằng tháng: O5 với bản mới nhất; từ 8/12/2026 phần phục hồi c
 `Disable-ScheduledTask -TaskName 'Webdebit V7 Backup Pull'` trên PC, xóa dòng `authorized_keys` của O2; giữ các bản đã có.
 Gỡ hẳn: xóa hai unit, `daemon-reload`; chỉ xóa hộp chờ và bản trên PC khi người dùng đồng ý. Đổi khóa age (mất hoặc lộ):
 tạo cặp mới ở O1, thay `/etc/webdebit-backup/v7-offsite.recipients`; giữ khóa cũ tới khi bản mã hóa bằng nó hết hạn giữ.
+Gỡ một PC (thôi dùng máy đó để kéo): chép bản trước vào `<evidence_dir>`, rồi xóa dòng `authorized_keys` của khóa kéo PC đó,
+nhãn của nó trong `WEBDEBIT_OFFSITE_PULL_KEYS` (`/etc/webdebit/alert.env`) và dòng của nó trong
+`v7-offsite.recipients`; PC khác không đổi. Trên PC: `Disable-ScheduledTask` hai task kéo. Chủ sổ xóa check
+`webdebit kéo bản sao <tên PC>`. Các bản đã có trên PC đó vẫn giải được bằng khóa của nó
+([làm ngày 10/12/2026](deploys/2026-12-10-thoi-keo-desktop.md)).
 
 Còn mở:
 - PC và `hao` cùng một nơi: cháy hoặc mất trộm cả nơi vẫn mất cả hai. Muốn chống thì thêm bản đã mã hóa lên mây (bản
