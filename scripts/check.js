@@ -31,14 +31,42 @@ function parseSkipKeys(argv) {
     .filter(Boolean);
 }
 
+// Hai đường cùng chỉ một thư mục (so theo đường thật; Windows không phân biệt hoa thường, có tên ngắn kiểu RUNNER~1).
+function sameDir(a, b) {
+  try {
+    const norm = (p) => fs.realpathSync.native(p).toLowerCase();
+    return norm(a) === norm(b);
+  } catch {
+    return path.resolve(a) === path.resolve(b);
+  }
+}
+
+// Các gốc có thể giữ .venv: checkout đang chạy, rồi checkout chính khi đang ở worktree. Worktree
+// (.claude/worktrees/<tên>) không có .venv riêng; thiếu gốc thứ hai thì ruff và Python rơi về bản cài chung
+// của máy, lệch bản CI ghim (đỏ oan bước lint:py ở mọi phiên chạy trong worktree).
+function venvRoots(root = ROOT) {
+  const roots = [root];
+  const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, encoding: "utf-8" });
+  if (!common.error && common.status === 0) {
+    const main = path.dirname(common.stdout.trim());
+    if (!sameDir(main, root)) roots.push(main);
+  }
+  return roots;
+}
+
+// File chạy trong .venv (Windows: Scripts/<tên>.exe, nơi khác: bin/<tên>); null khi không gốc nào có.
+function venvExecutable(name) {
+  for (const r of venvRoots()) {
+    for (const c of [path.join(r, ".venv", "Scripts", `${name}.exe`), path.join(r, ".venv", "bin", name)]) {
+      if (fs.existsSync(c)) return c;
+    }
+  }
+  return null;
+}
+
 // Ruff nằm trong .venv của dự án khi chạy ở máy, nằm trên PATH khi chạy trong CI.
 function ruffCommand() {
-  const candidates = [
-    path.join(ROOT, ".venv", "Scripts", "ruff.exe"),
-    path.join(ROOT, ".venv", "bin", "ruff"),
-  ];
-  for (const c of candidates) if (fs.existsSync(c)) return c;
-  return "ruff";
+  return venvExecutable("ruff") || "ruff";
 }
 
 // Ba bẫy máy dev từng chỉ nằm trong ghi chú (ruff lệch bản CI, file mới chưa `git add`, `bash` là WSL) nay do chính
@@ -51,7 +79,7 @@ function ruffPin(requirementsText) {
 }
 
 // Ruff khác bản ghim báo lỗi không có thật ở file không ai sửa (ví dụ I001 khi luật xếp import đổi giữa hai bản):
-// worktree không có .venv thì `ruff` rơi về bản cài chung của máy. Trả câu báo, hoặc false khi khớp hay không so được
+// không gốc nào (venvRoots) có .venv thì `ruff` rơi về bản cài chung của máy. Trả câu báo, hoặc false khi khớp hay không so được
 // (không chạy được ruff thì để bước lint:py tự báo).
 function ruffMismatch(versionOutput, pin) {
   const have = /ruff (\d[\w.]*)/.exec(versionOutput || "");
@@ -104,11 +132,8 @@ function withPathFirst(env, dir) {
 // Windows `python` thường là stub của Microsoft Store (gọi là hỏng) còn trên
 // runner CI thì `python` lại đúng là bản setup-python vừa cài.
 function pythonCommand() {
-  const venv = [
-    path.join(ROOT, ".venv", "Scripts", "python.exe"),
-    path.join(ROOT, ".venv", "bin", "python"),
-  ];
-  for (const c of venv) if (fs.existsSync(c)) return { cmd: c, args: [] };
+  const venv = venvExecutable("python");
+  if (venv) return { cmd: venv, args: [] };
 
   // Môi trường đang kích hoạt (CI chạy qua `uv run`, nó đặt VIRTUAL_ENV). Phải
   // đứng trước `python3`: venv trên Windows không có python3.exe, nên `python3`
@@ -376,4 +401,4 @@ function main(argv) {
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { planStep, summarize, stepKey, parseSkipKeys, ruffPin, ruffMismatch, untrackedFiles, untrackedReason, withPathFirst };
+module.exports = { planStep, summarize, stepKey, parseSkipKeys, ruffPin, ruffMismatch, untrackedFiles, untrackedReason, withPathFirst, venvRoots, sameDir };
