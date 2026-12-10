@@ -52,8 +52,23 @@ mốc cuối tháng:
 So với [lượt 11/11](../chuyen-han-checklist.md#lượt-đo-11112026): số dòng ghép được mà tiền khác không được đếm ở lượt đó; số sổ lệch
 tổng ở lượt 22:05 (9) cao hơn lượt 11/11 (0 lệch chưa giải thích, 3 web đi trước).
 
-## Còn mở
+## Kết luận rà P2
 
-- Chủ sổ rà từng mục trên bằng `bao-cao.txt` trên `hao` ([PLAN](../../PLAN.md) P2). Máy không còn so Sheet. Đợt 2 (gỡ mã đối soát
-  và lệnh audit) chờ chủ sổ rà xong P2 mới merge (người dùng chốt 10/12/2026).
-- Sổ 82: đối chiếu VAT tới đồng vẫn chưa làm.
+**ĐÃ CHỐT 10/12/2026** (người dùng, chat): người nhập đã chuyển sang web từ 1/12, nên web là số đúng; không đối chiếu hay sửa
+theo Sheet sổ nợ nữa. Việc P2 ở [PLAN](../../PLAN.md) đóng; đợt 2 gỡ mã theo Sheet hết phải chờ.
+
+Trước khi chốt, Claude rà cùng ngày, chỉ đọc: báo cáo trên, lượt so 22:05 ngày 30/11, bản chụp phiếu thu cuối của Sheet và DB hôm
+nay (truy vấn `default_transaction_read_only`). Không ghi DB, không ghi Sheet. Bảng chi tiết có tên khách và số tiền:
+`ra-p2-20261210.txt` cùng thư mục bằng chứng trên `hao`. Kết quả theo mã sổ:
+
+| Nhóm | Sổ |
+| --- | --- |
+| Web đi trước (giá gõ trên web, Sheet trống hoặc 0) | 104 (tháng 11), 107, 149 (tháng 11), 153 (11 chuyến tháng 11), 238 |
+| Cùng tổng, khác cách ghi | 82 tháng 7–9 (Sheet ghi giá gồm VAT, web tính VAT riêng), 205 (phí kiểm định ghi bằng điều chỉnh tháng) |
+| Chuyến đã chuyển sổ, Sheet còn giữ dòng | 134 (sang sổ 85 ngày 25/11, [nhật ký](2026-11-25-chuyen-85.md)) |
+| Máy không đọc được phiếu thu của tab | 104, 228 (228 nợ 0, khớp TONG) |
+| Tab Sheet đặt tên khác, tiền tháng 11 khớp | 250, 254 |
+| Còn khác Sheet, giữ số web theo lần chốt này | 64, 82 (VAT tháng 6), 104, 108, 114, 153 (1 chuyến), 232, 239, 252 |
+
+Sổ 239 và 252 có người nhập sửa trên web ngày 10/12. Sổ 82: web tính VAT từ tháng 6/2026 theo cấu hình đặt ngày 30/11; trong các
+tháng web tính VAT, tháng 6 là tháng duy nhất Sheet không tính.
