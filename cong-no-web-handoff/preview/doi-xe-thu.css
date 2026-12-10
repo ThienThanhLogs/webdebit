@@ -49,7 +49,7 @@
 .dxt-ls-h{display:flex;align-items:center;gap:12px;margin-bottom:6px}
 .dxt-ls-h .dx-lk{margin-left:auto}
 .dxt-ev{display:grid;grid-template-columns:100px 110px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--line-soft);font-size:14px}
-.dxt-sel{height:40px;padding:0 8px;border:1px solid #b9c3cf;border-radius:6px;background:#fff;font-size:15px;color:var(--ink)}
+.dxt-sel{height:40px;padding:0 8px;border:1px solid #b9c3cf;border-radius:var(--radius-control);background:#fff;font-size:15px;color:var(--ink)}
 .dxt-chk{display:inline-flex;align-items:center;gap:6px;min-height:40px;font-size:14px;color:var(--ink-2);cursor:pointer}
 .dxt-chk input{width:18px;height:18px}
 
