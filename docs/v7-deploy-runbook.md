@@ -4162,7 +4162,9 @@ Từng bước lùi độc lập, theo thứ tự ngược: `sudo rm /etc/webdeb
 - Chuyến bộ có chủ hàng mới (chưa có tên gán trên web) sau 1/12 nằm ở "chờ tab" mãi: cần nút chọn sổ (`AMBIGUOUS_TAB` / `TAB_FAR` / `NO_TAB`), thuộc phiên kiểm đường nhập web.
 - Tháng 11 tự khóa ngày 1/12 (WEB-CHINH-01 mục 5): xem mục [Giữ tháng 11 mở ở sổ còn chuyến chưa giá](#giữ-tháng-11-mở-ở-sổ-còn-chuyến-chưa-giá-web-chinh-01--chưa-chạy).
 
-## Lượt mỗi giờ chạy file riêng, không nạp mã Sheet sổ nợ (đợt 1 của gỡ mã theo Sheet) — CHƯA CHẠY
+## Lượt mỗi giờ chạy file riêng, không nạp mã Sheet sổ nợ (đợt 1 của gỡ mã theo Sheet) — ĐÃ CHẠY 10/12/2026
+
+Đã chạy trên `hao` lúc 11:33 giờ VN ngày 10/12/2026 ([nhật ký](deploys/2026-12-10-go-sheet-dot-1.md)).
 
 Đợt 1 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md): lượt so sổ web với booking mỗi giờ (DU-CHUYEN-01) chạy
 `tools/v7_booking_web_hourly.py` thay cho `v7_reconcile_auto.py --booking-only`. Cùng kết quả (`booking-web.json`,

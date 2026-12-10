@@ -220,7 +220,8 @@ Mỗi đợt một nhánh, một PR. Test của phần bị gỡ xóa cùng mã;
   drop-in đổi; gỡ cùng file ở đợt 2), `write` ở `tools/v7_json_file.py`. `normalized` được **chép** sang `web/v7_normalize.py`, không
   chuyển: loader sổ gốc giữ bản của nó vì đổi `tools/v7_load*` thì `Deploy hao` dừng ở cổng; test giữ hai bản cho cùng kết quả. Luật ghép
   chỉ nạp loader ở đường xlsx (`_sheet_loader`), `web_rows` lấy biển/bộ theo tên sổ bằng `mode_by_name`. Drop-in trên `hao`: mục "Lượt mỗi
-  giờ chạy file riêng" của runbook.
+  giờ chạy file riêng" của runbook. **ĐÃ TRIỂN KHAI** trên `hao` 10/12/2026: ThienThanhLogs/webdebit#956, drop-in đổi lúc 11:33 giờ VN
+  ([nhật ký](../docs/deploys/2026-12-10-go-sheet-dot-1.md)).
 
 **Đợt 2 — gỡ đối soát theo Sheet và mọi thứ ăn `reconcile.json`.**
 
