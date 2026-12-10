@@ -229,7 +229,8 @@ Mỗi đợt một nhánh, một PR. Test của phần bị gỡ xóa cùng mã;
 - Gỡ D5–D8, D10 (phần đối soát), D11 (phía Sheet), D18 (route đối chiếu, vùng ô, giải thích, `batch/undo`), D20, D21, phần đối soát của D9 và A9.
 - Gỡ E5, E7 (phần đối soát, nút "Sheet sổ nợ"), `scripts/sheet-capture/` (MAP.md cùng PR).
 - Không đổi SQL.
-- Điều kiện riêng: lượt audit chuyển hẳn cuối tháng 11 đã chạy và có nhật ký.
+- Điều kiện riêng: lượt audit chuyển hẳn cuối tháng 11 đã chạy và có nhật ký. Đã chạy 10/12/2026 ([nhật ký](../docs/deploys/2026-12-10-audit-chuyen-han-thang-11.md)).
+- Chờ chủ sổ rà đối soát tháng 11 ([PLAN](../PLAN.md) P2) rồi mới merge đợt 2 (người dùng chốt 10/12/2026, chat: "Chờ rà P2").
 
 **Đợt 3 — gỡ đường giá, phiếu, phụ phí theo tên cột, bảng chi tiết.**
 
