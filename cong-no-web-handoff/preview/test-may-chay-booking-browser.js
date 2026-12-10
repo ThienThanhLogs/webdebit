@@ -4,9 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { launchShared, test } = require('./shared-browser.js');
 
-// KIEM-BOOKING-01 + DU-CHUYEN-01: khối "Kiểm sổ với booking" của tab Máy chạy. Dữ liệu giả; chỉ xem nên không có lệnh POST nào ngoài presence.
+// DU-CHUYEN-01: khối "Kiểm sổ với booking" của tab Máy chạy, so sổ web với booking. Phía Sheet sổ nợ (KIEM-BOOKING-01) gỡ 10/12/2026.
+// Dữ liệu giả, là `web_check` của API; chỉ xem nên không có lệnh POST nào ngoài presence.
 const NOW = '2026-11-13T10:30:00+07:00';
-const machine = () => ({ now: NOW, run: null, jobs: [], office: { state: 'off', tasks: {} }, runs: [] });
+const machine = () => ({ now: NOW, jobs: [], office: { state: 'off', tasks: {} } });
 const CUSTOMERS = [{ id: 7, name: 'KHACH BAY', status: 'active' }, { id: 9, name: 'KHACH CHIN', status: 'active' }];
 const src = (date, kind = 'BIEN', owner = 'CHU HANG GIA') => ({ kind, date, owner, ref: 'BK1', tab: kind === 'BO' ? 'CONT_BO' : 'CONT_NGUON', line: 4 });
 const ROWS = [
@@ -19,7 +20,7 @@ const ROWS = [
 ];
 const COUNTS = { dup: 3, missing: 1, other: 0, nosource: 1, date: 0, nodate: 1, recent: 0 };
 const ok = (extra = {}) => ({ version: 1, state: 'ok', now: NOW, checked_at: '2026-11-13T10:14:02+07:00', window: { BIEN: '2025-12', BO: '2025-08', end: '2026-11' },
-  sheet: { rows: 7641, paired: 7308 }, counts: COUNTS, rows: ROWS, ...extra });
+  booking: { trips: 7692, on_web: 7621 }, counts: COUNTS, rows: ROWS, ...extra });
 
 function makeServer(state) {
   return http.createServer((request, response) => {
@@ -27,7 +28,7 @@ function makeServer(state) {
     const send = (status, type, body) => { response.writeHead(status, { 'Content-Type': type }); response.end(body); };
     const out = (body, status = 200) => send(status, 'application/json', JSON.stringify(body));
     state.calls.push(`${request.method} ${route}`);
-    if (route === '/api/v7/machine/booking') return state.booking === null ? out({ error: 'X' }, 503) : out(state.booking);
+    if (route === '/api/v7/machine/booking') return state.booking === null ? out({ error: 'X' }, 503) : out({ web_check: state.booking });
     if (route === '/api/v7/machine' || route === '/api/v7/machine/now') return out(machine());
     if (route === '/api/v7/customers') return out({ customers: CUSTOMERS });
     if (route.startsWith('/api/v7/presence')) return out({ people: [] });
@@ -61,12 +62,13 @@ async function withPage(booking, fn, viewport = { width: 1265, height: 560 }) {
 const status = page => page.locator('#bk-status').innerText();
 const CLEAN = 'Không thấy chuyến nào';
 
-test('Kiểm booking: lượt đạt hiện giờ, số dòng khớp, nhóm đụng tiền trước; nhóm 0 không bấm được', () => withPage(ok(), async page => {
-  assert.equal(await status(page), 'Lượt 10:14 hôm nay · 7.308/7.641 dòng chuyến khớp booking');
+test('Kiểm booking: lượt đạt hiện giờ, số chuyến đã có trên web, nhóm đụng tiền trước; nhóm 0 không bấm được', () => withPage(ok(), async page => {
+  assert.equal(await status(page), 'Lượt 10:14 hôm nay · 7.621/7.692 chuyến booking đã có trên sổ web');
+  assert.equal(await page.locator('[data-side]').count(), 0, 'không còn nút chọn phía Sheet sổ nợ');
   assert.ok((await page.locator('#bk-scope').innerText()).includes('chuyến biển từ 12/2025, chuyến bộ từ 8/2025'));
   const groups = await page.locator('.bk-group').allInnerTexts();
-  assert.deepEqual(groups.map(text => text.replace(/\s+/g, ' ')), ['Nghi tính hai lần 3', 'Booking có, sổ chưa tính 1', 'Sổ khác khách booking 0', 'Trên sổ, booking không có 1',
-    'Lệch ngày 0', 'Sổ thiếu ngày 1', 'Tháng này chưa lên sổ 0']);
+  assert.deepEqual(groups.map(text => text.replace(/\s+/g, ' ')), ['Booking có, web chưa có 1', 'Nghi tính hai lần 3', 'Sổ khác khách booking 0', 'Trên web, booking không có 1',
+    'Lệch ngày 0', 'Web thiếu ngày 1', 'Tháng này, web chưa có 0']);
   assert.equal(await page.locator('[data-group="fix"]').count(), 0, 'lượt chưa có booking_fix: không hiện nhóm như thể 0 dòng lỗi');
   assert.equal(await page.locator('[data-group="other"]').isDisabled(), true);
   assert.equal(await page.locator('#bk-list').isVisible(), false);
@@ -97,45 +99,6 @@ test('Kiểm booking: mở nhóm thấy từng dòng, link mở sổ đúng thá
   assert.ok((await page.locator('#bk-body tr').innerText()).includes('ĐÃ TT'));
   await page.locator('[data-group="nodate"]').click();
   assert.equal(await page.locator('#bk-list').isVisible(), false);
-}));
-
-// Nhóm "tháng này" đã so với sổ web (đo 24/11/2026: 119/122 dòng máy đã đưa vào web): tách dòng web chưa có ra để xem.
-const RECENT = [
-  { group: 'recent', code: 'THANG_CUOI', tab: null, row: null, month: '2026-11', date: null, container: 'WEBU1111111', amount_vnd: null,
-    source: src('2026-11-10'), suggest: { tab: 'KHACH BAY', from: '2025-12' }, web: { customer_id: 9, name: 'KHACH CHIN', date: '2026-11-11' } },
-  { group: 'recent', code: 'THANG_CUOI', tab: null, row: null, month: '2026-11', date: null, container: 'WEBU2222222', amount_vnd: null,
-    source: src('2026-11-12', 'BO', 'KHO GIA'), suggest: null, web: { customer_id: 7, name: 'KHACH BAY', date: '2026-11-12' } },
-  { group: 'recent', code: 'THANG_CUOI', tab: null, row: null, month: '2026-11', date: null, container: 'NEWU3333333', amount_vnd: null,
-    source: src('2026-11-04'), suggest: { tab: 'KHACH BAY', from: '2025-12' } },
-];
-const RECENT_COUNTS = { ...COUNTS, recent: 3 };
-
-test('Kiểm booking: tháng này tách "web chưa có" với "web có, Sheet chưa ghi"; dòng web có link tới sổ web', () => withPage(ok({
-  counts: RECENT_COUNTS, rows: [...ROWS, ...RECENT], recent_web: 'checked',
-}), async page => {
-  const info = (await page.locator('.bk-info .bk-group').allInnerTexts()).map(text => text.replace(/\s+/g, ' '));
-  assert.deepEqual(info, ['Lệch ngày 0', 'Sổ thiếu ngày 1', 'Tháng này, web chưa có 1', 'Web có, Sheet chưa ghi 2']);
-  await page.locator('[data-group="recent"]').click();
-  const row = await page.locator('#bk-body tr').innerText();
-  assert.ok(row.includes('NEWU3333333') && row.includes('gợi ý') && row.includes('Web chưa có'), row);
-  assert.equal(await page.locator('#bk-body tr a', { hasText: 'xem lý do' }).getAttribute('href'), '/bao-cao-thang.html?month=2026-11&webchua=1');
-  await page.locator('[data-group="recent_web"]').click();
-  assert.equal(await page.locator('#bk-list-name').innerText(), 'Web có, Sheet chưa ghi · 2');
-  const rows = await page.locator('#bk-body tr').allInnerTexts();
-  assert.ok(rows[0].includes('KHACH CHIN') && rows[0].includes('Đã vào sổ web ngày 11/11/2026; giá nhập ở Sổ khách') && !rows[0].includes('gợi ý'), rows[0]);
-  assert.equal(await page.locator('#bk-body tr').first().locator('a').getAttribute('href'), '/so-khach-v7-live.html?customer=9&month=2026-11');
-  await page.locator('#bk-book').selectOption('KHACH BAY');
-  assert.deepEqual((await page.locator('#bk-body tr').allInnerTexts()).map(text => text.includes('WEBU2222222')), [true]);
-}));
-
-test('Kiểm booking: đọc sổ web lỗi thì nhóm tháng này giữ một nút như trước', () => withPage(ok({
-  counts: RECENT_COUNTS, rows: [...ROWS, ...RECENT.map(({ web: _web, ...row }) => row)], recent_web: 'unavailable',
-}), async page => {
-  const info = (await page.locator('.bk-info .bk-group').allInnerTexts()).map(text => text.replace(/\s+/g, ' '));
-  assert.deepEqual(info, ['Lệch ngày 0', 'Sổ thiếu ngày 1', 'Tháng này chưa lên sổ 3']);
-  await page.locator('[data-group="recent"]').click();
-  assert.ok((await page.locator('#bk-body').innerText()).includes('Tháng này, sổ có thể chưa ghi'));
-  assert.equal(await page.locator('#bk-body a', { hasText: 'xem lý do' }).count(), 0);
 }));
 
 // Lọc nhiễu 24/11/2026: dòng booking thiếu ngày liệt kê theo tab nguồn cho người giữ booking; chuyến chưa tính nói rõ sổ có mấy dòng.
@@ -178,7 +141,7 @@ test('Kiểm booking: nhóm Booking thiếu ngày lọc theo tab nguồn; chuy�
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
 }));
 
-// DU-CHUYEN-01: phía sổ web (tiêu chí số 1) là mặc định khi API có `web_check`; dòng mang mã sổ web nên có link không cần ghép tên.
+// DU-CHUYEN-01: dòng mang mã sổ web nên có link không cần ghép tên.
 const WEB_ROWS = [
   { group: 'missing', code: 'CHUA_TINH', tab: null, row: null, month: '2026-05', date: null, container: 'MISU3333333', amount_vnd: null,
     source: src('2026-05-20', 'BO', 'KHO GIA'), suggest: { tab: 'SO WEB TEN KHAC', from: '2025-08' }, pair: null, paired: false, near: { booking: 1, sheet: 0 } },
@@ -193,10 +156,8 @@ const WEB = {
   rows: WEB_ROWS, booking_fix: [],
 };
 
-test('Kiểm booking: mặc định so sổ web; đếm chuyến booking đã có trên web; tên nhóm nói web; chuyển sang Sheet rồi về', () => withPage(ok({ web_check: WEB }), async page => {
+test('Kiểm booking: đếm chuyến booking đã có trên web; tên nhóm nói web; dòng có mã sổ web thì có link', () => withPage(WEB, async page => {
   assert.equal(await page.locator('#bk-title').innerText(), 'Kiểm sổ với booking');
-  assert.equal(await page.locator('#bk-sides').isVisible(), true);
-  assert.equal(await page.locator('[data-side="web"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await status(page), 'Lượt 10:15 hôm nay · 7.621/7.692 chuyến booking đã có trên sổ web');
   assert.ok((await page.locator('#bk-scope').innerText()).includes('tiêu chí số 1'));
   const groups = (await page.locator('.bk-group').allInnerTexts()).map(text => text.replace(/\s+/g, ' '));
@@ -209,30 +170,14 @@ test('Kiểm booking: mặc định so sổ web; đếm chuyến booking đã c�
   const recent = await page.locator('#bk-body tr').innerText();
   assert.ok(recent.includes('Web chưa có'), recent);
   assert.equal(await page.locator('#bk-body tr a', { hasText: 'xem lý do' }).getAttribute('href'), '/bao-cao-thang.html?month=2026-11&webchua=1');
-  await page.locator('[data-side="sheet"]').click();
-  assert.equal(await page.locator('[data-side="sheet"]').getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('#bk-list').isVisible(), false, 'đổi phía thì đóng danh sách đang mở');
-  assert.equal(await status(page), 'Lượt 10:14 hôm nay · 7.308/7.641 dòng chuyến khớp booking');
-  assert.ok((await page.locator('.bk-group').allInnerTexts()).some(text => text.includes('Booking có, sổ chưa tính')));
-  await page.locator('[data-side="web"]').click();
-  assert.ok((await status(page)).includes('chuyến booking đã có trên sổ web'));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
 }));
 
-test('Kiểm booking: phía sổ web chưa có lượt nào thì nói rõ, không hiện như ổn; API cũ không có web_check thì không có nút chọn', async () => {
-  await withPage(ok({ web_check: { state: 'none', now: NOW } }), async page => {
-    assert.ok((await status(page)).startsWith('Chưa có lượt kiểm nào'));
-    assert.equal(await page.locator('#bk-groups').isVisible(), false);
-    await page.locator('[data-side="sheet"]').click();
-    assert.ok((await status(page)).includes('dòng chuyến khớp booking'));
-  });
-  await withPage(ok({ web_check: { state: 'none', now: NOW, last_error: { at: '2026-11-13T10:15:00+07:00', reason: 'WEB_EMPTY' } } }), async page => {
+test('Kiểm booking: lượt lỗi vì sổ web trống thì nói rõ, không hiện như ổn', () => withPage(
+  { state: 'none', now: NOW, last_error: { at: '2026-11-13T10:15:00+07:00', reason: 'WEB_EMPTY' } }, async page => {
     assert.ok((await status(page)).includes('đọc sổ web không thấy dòng chuyến nào'));
-  });
-  await withPage(ok(), async page => {
-    assert.equal(await page.locator('#bk-sides').isVisible(), false);
-  });
-});
+    assert.equal(await page.locator('#bk-groups').isVisible(), false);
+  }));
 
 test('Kiểm booking: chưa có lượt, lượt lỗi, kết quả cũ, không tải được đều không hiện như "không có gì lệch"', async () => {
   await withPage({ state: 'none', now: NOW }, async page => {
@@ -268,7 +213,7 @@ test('Kiểm booking: chưa có lượt, lượt lỗi, kết quả cũ, không 
   });
 });
 
-test('Kiểm booking: chữ từ Sheet không chèn được HTML; tên dài và khổ điện thoại không tràn ngang, nút đủ to', () => withPage(ok({
+test('Kiểm booking: chữ từ booking không chèn được HTML; tên dài và khổ điện thoại không tràn ngang, nút đủ to', () => withPage(ok({
   rows: [{ ...ROWS[0], tab: '<img src=x onerror=alert(1)>', source: src('2026-03-10', 'BIEN', '<b>CHU</b> RAT DAI '.repeat(8)) }, ROWS[1], ROWS[2]],
 }), async page => {
   await page.locator('[data-group="dup"]').click();

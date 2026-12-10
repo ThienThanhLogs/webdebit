@@ -1,5 +1,7 @@
 # Khối "Sheet cần sửa": chỉ đúng ô lỗi trên Sheet, dựng lại vùng ô quanh nó
 
+**Đã gỡ từ 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): khối Sheet cần sửa (`web/v7_sheet_region.py`, `preview/viec-can-lam-sheet-can-sua.js`). Spec giữ làm lịch sử.
+
 Trạng thái: ĐỀ XUẤT (Claude, 16/11/2026), đợt 3 của [KIEM-TAB-01](v7-kiem-tab-truoc-khi-ghi.md). Hướng (bản dựng lại vùng ô, khoanh ô lỗi) đã được người dùng duyệt qua phiên điều phối 16/11/2026; bố cục cụ thể dưới đây là ĐỀ XUẤT chờ xem bản dựng. Chưa code UI.
 
 ## 1. Bài toán

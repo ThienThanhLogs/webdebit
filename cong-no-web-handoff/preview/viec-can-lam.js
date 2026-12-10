@@ -86,12 +86,7 @@
   }
 
   // Hộp P2 (specs/v7-hop-ngoai-le-p2.md): sổ đã chọn, khung xem lại, kết quả lần ghi; giữ qua các lần tự tải lại.
-  const TAB_KEY = 'webdebit.todoTab';
-  const savedTab = () => { try { const tab = sessionStorage.getItem(TAB_KEY); return ['lech', 'don'].includes(tab) ? tab : 'lech'; } catch { return 'lech'; } };
-  const inbox = { data: undefined, selected: new Set(), selectedPrices: new Set(), review: null, result: null, busy: false, keys: new Map(), filter: '', open: null, details: new Map(), action: null, tab: savedTab(),
-    tongOpen: false,   // danh sách chỗ tab TONG chưa cộng đủ (KIEM-TONG-01) đang mở; giữ qua các lần tự tải lại
-    // Bảng đối chiếu: khách đang mở, số từng khách, khoản đang chọn, chuyến bỏ ra, nhóm đang xem từng dòng, kết quả lần ghi.
-    dc: { open: null, closed: false, filter: '', data: new Map(), hintsUnverified: new Set(), sel: new Map(), off: new Map(), kept: new Map(), dismissed: new Map(), xem: new Set(), undo: new Map(), ai: new Map(), regionOpen: new Set(), region: new Map(), regionSeen: new Set() } };
+  const inbox = { data: undefined, selected: new Set(), selectedPrices: new Set(), review: null, result: null, busy: false, keys: new Map(), filter: '', open: null, details: new Map(), action: null };
   const inboxLabel = book => {
     const row = currentCustomers.find(c => c.id === book.customer_id);
     if (!row) return `Sổ #${book.customer_id}`;
@@ -157,13 +152,13 @@
     if (!inbox.stale) globalThis.AppNav?.saveTodoSnapshot({ inbox: inbox.data, dashboard, unsorted, customers: currentCustomers });
   }
   // Đang hiện bản cũ của tab: xem được, mở dòng được; mọi nút ghi khóa tới khi có bản mới (thường dưới 1 giây).
-  const VIEW_ONLY = ['data-sc-view', 'data-sc-refresh', 'data-filter', 'data-open-book', 'data-tab', 'data-dc-open', 'data-dc-filter', 'data-dc-xem', 'data-dc-retry', 'data-tong-toggle'];
+  const VIEW_ONLY = ['data-filter', 'data-open-book'];
   function paintInbox() {
     if (!firstLoadDone || inbox.data === undefined) return;
     const html = globalThis.InboxTable.render(inbox.data, {
       F, esc, href: ledgerHref, failedText: F.loadError('việc từ Sheet'), label: inboxLabel,
       selected: inbox.selected, selectedPrices: inbox.selectedPrices, review: inbox.review, result: inbox.result, busy: inbox.busy,
-      stale: inbox.stale, dashboard, unsorted, filter: inbox.filter, open: inbox.open, details: inbox.details, tab: inbox.tab, dc: inbox.dc, action: inbox.action, actionHtml: actionHtml(), notice: inbox.notice, tongOpen: inbox.tongOpen,
+      stale: inbox.stale, dashboard, unsorted, filter: inbox.filter, open: inbox.open, details: inbox.details, action: inbox.action, actionHtml: actionHtml(), notice: inbox.notice,
       undoHtml: inbox.undo?.length && !inbox.action && !inbox.review && !inbox.result?.unknown ? `<div class="inbox-result" role="status">${esc(inbox.undo.length === 1 && inbox.undo[0].text ? inbox.undo[0].text : 'Đã ghi các mục vừa chọn.')} <button type="button" class="btn" data-undo-batch>Hoàn tác</button></div>` : '',
     });
     root.replaceChildren();
@@ -174,10 +169,9 @@
     paintedHtml = html;
     const active = document.activeElement;
     const scrollLeft = inboxRoot.querySelector('.work-scroll:has(.work-table)')?.scrollLeft ?? 0;
-    const gridScroll = new Map([...inboxRoot.querySelectorAll('.sf-card')].map(card => [card.dataset.scFinding, card.querySelector('.sf-scroll')?.scrollLeft ?? 0]));
     // Nút của khung xem lại / hỏi lại cũng giữ focus: lượt đọc về muộn (chi tiết sổ vừa mở, bảng đối chiếu, tự tải lại đã chạy
     // trước lúc mở khung) vẽ lại khi khung đang mở thì focus về lại đúng nút đang đứng (Ghi, Xác nhận, Thôi…), không rơi về body (CHAP-CHON-01).
-    const focusAttr = inboxRoot.contains(active) && ['data-pick', 'data-pick-price', 'data-filter', 'data-open-book', 'data-tab', 'data-sc-view', 'data-sc-refresh', 'data-dc-open', 'data-dc-filter', 'data-dc-pick', 'data-dc-row', 'data-dc-xem', 'data-review', 'data-manual-price', 'data-group-price', 'data-receipt-date', 'data-commodity', 'data-transport', 'data-trip-book', 'data-tong-toggle',
+    const focusAttr = inboxRoot.contains(active) && ['data-pick', 'data-pick-price', 'data-filter', 'data-open-book', 'data-review', 'data-manual-price', 'data-group-price', 'data-receipt-date', 'data-commodity', 'data-transport', 'data-trip-book', 
       'data-write', 'data-write-retry', 'data-review-cancel', 'data-action-write', 'data-action-cancel'].find(attr => active.hasAttribute(attr));
     const focusValue = focusAttr ? active.getAttribute(focusAttr) : null;
     const caret = focusAttr && active.tagName === 'INPUT' && active.type !== 'checkbox' ? active.selectionStart : null;
@@ -199,7 +193,6 @@
     }
     const scroller = inboxRoot.querySelector('.work-scroll:has(.work-table)');
     if (scroller) scroller.scrollLeft = scrollLeft;
-    for (const card of inboxRoot.querySelectorAll('.sf-card')) { const wrap = card.querySelector('.sf-scroll'); if (wrap && gridScroll.has(card.dataset.scFinding)) wrap.scrollLeft = gridScroll.get(card.dataset.scFinding); }
   }
 
   async function loadInboxNow() {
@@ -225,138 +218,6 @@
       if (inbox.data && (inbox.data.state === 'computing' || inbox.data.refreshing)) inboxTimer = setTimeout(loadInbox, 5_000);
     } finally { inboxLoading = false; }
     if (inbox.open !== null) track(refreshDetail(inbox.open));
-    syncStatement();
-  }
-
-  // Bảng đối chiếu: khách lệch lớn nhất mở sẵn; đóng tay thì để đóng. Khách hết lệch thì đóng.
-  const Doi = globalThis.DoiChieuModel;
-  function syncStatement() {
-    const dc = inbox.dc;
-    const ids = Doi.openRows(inbox.data?.reconcile).map(row => row.customer_id).filter(Boolean);
-    if (dc.open !== null && !ids.includes(dc.open)) dc.open = null;
-    if (dc.open === null && !dc.closed && ids.length) dc.open = ids[0];
-    if (dc.open !== null) track(refreshStatement(dc.open));
-    paintInbox();
-  }
-  // Khối "Sheet cần sửa": vùng ô của chỗ sai đầu tiên mở sẵn (một lần cho mỗi khách; người dùng đóng thì để đóng); các chỗ sau mở khi bấm.
-  function autoOpenRegion(id, statement) {
-    const dc = inbox.dc, first = statement.blocked.findings?.findIndex(finding => finding.cells?.length) ?? -1;
-    if (first < 0 || dc.regionSeen.has(id)) return;
-    dc.regionSeen.add(id);
-    dc.regionOpen.add(`${id}:${first}`);
-    track(loadRegion(id, first));
-  }
-  async function loadRegion(id, index, fresh = false) {
-    const dc = inbox.dc, key = `${id}:${index}`;
-    if (fresh || !dc.region.has(key)) dc.region.delete(key);
-    paintInbox();
-    const body = await json(`/api/v7/sheet/vung-o?customer=${id}&finding=${index}${fresh ? '&fresh=1' : ''}`).catch(() => null);
-    dc.region.set(key, body);
-    paintInbox();
-    centerError(key);
-  }
-  // Ô lỗi tự cuộn vào giữa khung lưới (điện thoại 390px: lưới cuộn ngang trong khung riêng). Cả cặp ô lỗi vừa khung thì giữa cả cặp,
-  // không thì giữa ô lỗi đầu tiên.
-  function centerError(key) {
-    const wrap = inboxRoot.querySelector(`[data-sc-view="${key}"]`)?.closest('.sf-card')?.querySelector('.sf-scroll');
-    const marks = [...(wrap?.querySelectorAll('td.sf-error') ?? [])];
-    if (!wrap || !marks.length) return;
-    const left = Math.min(...marks.map(mark => mark.offsetLeft)), right = Math.max(...marks.map(mark => mark.offsetLeft + mark.offsetWidth));
-    const span = right - left <= wrap.clientWidth - 24 ? [left, right] : [marks[0].offsetLeft, marks[0].offsetLeft + marks[0].offsetWidth];
-    wrap.scrollLeft = Math.max(0, span[0] - (wrap.clientWidth - (span[1] - span[0])) / 2);
-  }
-  let statementRead = 0;
-  // Tải nền không đè lựa chọn; khoản hay chuyến không còn thì bỏ khỏi lựa chọn. Đọc lỗi thì giữ số đang hiện, chưa có số thì báo.
-  async function refreshStatement(id) {
-    const read = ++statementRead;
-    const dc = inbox.dc;
-    dc.hintsUnverified.add(id);
-    paintInbox();
-    const statement = await json(`/api/v7/sheet/doi-chieu?customer=${id}`).catch(() => null);
-    if (read !== statementRead || inbox.action || inbox.busy) return;
-    if (statement === null && dc.data.get(id)) return;
-    dc.data.set(id, statement);
-    if (statement?.blocked) autoOpenRegion(id, statement);
-    if (statement) {
-      dc.hintsUnverified.delete(id);
-      const groups = new Set(statement.groups.map(group => group.id));
-      const rows = new Set(statement.groups.flatMap(group => group.kind === 'prices' ? group.rows.map(row => row.key) : []));
-      for (const key of dc.sel.get(id) ?? []) if (!groups.has(key)) dc.sel.get(id).delete(key);
-      for (const key of dc.off.get(id) ?? []) if (!rows.has(key)) dc.off.get(id).delete(key);
-    }
-    paintInbox();
-  }
-  async function previewAi(id) {
-    inbox.dc.ai.set(id, { loading: true }); paintInbox();
-    try {
-      const preview = await json(`/api/v7/ai/preview?customer=${id}`);
-      inbox.dc.ai.set(id, { preview });
-    } catch { inbox.dc.ai.set(id, { error: 'Không tải được bản xem trước AI. Thử lại sau.' }); }
-    paintInbox();
-  }
-  async function explainAi(id) {
-    const state = inbox.dc.ai.get(id), preview = state?.preview;
-    if (!preview?.enabled || state.sending) return;
-    inbox.dc.ai.set(id, { preview, sending: true }); paintInbox();
-    try {
-      const body = await CongNoNet.postJson('/api/v7/ai/explain', { customer_id: id, fingerprint: preview.fingerprint, consent: true },
-        { what: 'lời giải thích' });
-      inbox.dc.ai.set(id, { preview, result: body });
-    } catch (error) { inbox.dc.ai.set(id, { preview, error: CongNoNet.messageOf(error, 'Claude chưa trả lời được.') }); }
-    paintInbox();
-  }
-  const dcSet = (map, id) => { if (!map.has(id)) map.set(id, new Set()); return map.get(id); };
-  function reviewStatement(id) {
-    const dc = inbox.dc, statement = dc.data.get(id);
-    if (!statement || inbox.action) return;
-    const sum = Doi.summarize(statement, dc.sel.get(id), dc.off.get(id));
-    if (!sum.items.length) return;
-    const gap = sum.remaining === null ? 'Chưa so được với Sheet. ' : sum.remaining === '0' ? 'Sau khi ghi khớp Sheet tới từng đồng. ' : `Sau khi ghi vẫn lệch Sheet ${globalThis.DoiChieuView.money(sum.remaining, F)} tr. `;
-    const locked = sum.lockedMonths.length ? `Tháng đang khóa (${sum.lockedMonths.map(month => `T${Number(month.slice(5, 7))}`).join(', ')}): web mở, ghi, rồi khóa lại. ` : '';
-    inbox.action = { id, rowKey: `dc:${id}`, doiChieu: 'ghi', count: sum.items.length, title: 'Ghi đối chiếu', path: '/api/v7/sheet/doi-chieu/ghi',
-      text: `Ghi ${sum.items.length} khoản. Còn nợ ${F.full(sum.web)} → ${F.full(sum.after)}. ${gap}${locked}Có ghi Lịch sử.`,
-      body: { customer_id: id, expected_version: statement.version, prices_sha256: statement.prices_sha256, receipts_sha256: statement.receipts_sha256, items: sum.items } };
-    paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
-  }
-  function reviewKeep(id, rows) {
-    const statement = inbox.dc.data.get(id);
-    if (!statement || inbox.action || !rows.length) return;
-    inbox.action = { id, rowKey: `dc:${id}`, doiChieu: 'giu', count: rows.length, title: 'Giữ số web', path: '/api/v7/sheet/doi-chieu/giu',
-      text: `Giữ số web cho ${rows.length} chuyến. Nợ không đổi, vẫn lệch Sheet. Việc này ẩn đi tới khi dòng trên Sheet đổi. Có ghi Lịch sử.`,
-      body: { customer_id: id, expected_version: statement.version, idempotency_key: crypto.randomUUID(),
-        rows: rows.map(row => { const [kind, target] = row.key.split(':'); return { target_kind: kind, target_id: Number(target), source_fingerprint: row.source_fingerprint }; }) } };
-    paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
-  }
-  // K3: "Đã xem, hết báo" gợi ý của máy (dòng Sheet không ghi được). Chỉ ghi Lịch sử, nợ không đổi; dòng Sheet đổi thì gợi ý hiện lại.
-  function reviewDismiss(id, source) {
-    const statement = inbox.dc.data.get(id);
-    if (!statement || inbox.action || !/^[0-9a-f]{64}$/.test(source ?? '')) return;
-    inbox.action = { id, rowKey: `dc:${id}`, doiChieu: 'dong', source, title: 'Đã xem, hết báo', path: '/api/v7/sheet/tasks/keep',
-      text: 'Ẩn gợi ý này. Nợ không đổi, vẫn lệch Sheet; không ghi tiền. Dòng này trên Sheet đổi thì hiện lại. Có ghi Lịch sử.',
-      body: { customer_id: id, expected_version: statement.version, idempotency_key: crypto.randomUUID(), task_kind: 'source', scope: 'price', source_fingerprint: source } };
-    paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
-  }
-  function reviewUndo(id) {
-    const undo = inbox.dc.undo.get(id);
-    if (!undo?.keys || inbox.action) return;
-    inbox.action = { id, rowKey: `dc:${id}`, doiChieu: 'hoan-tac', title: 'Hoàn tác', path: '/api/v7/sheet/doi-chieu/hoan-tac',
-      text: `Hoàn tác lần vừa ghi. Còn nợ ${F.full(undo.after)} → ${F.full(undo.before)}. Có ghi Lịch sử.`,
-      body: { customer_id: id, expected_version: undo.version, idempotency_key: crypto.randomUUID(), command_keys: undo.keys, months: undo.months } };
-    paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
-  }
-  function statementWritten(a, body) {
-    const dc = inbox.dc, id = a.id;
-    if (a.doiChieu === 'ghi') {
-      dc.sel.delete(id); dc.off.delete(id);
-      dc.undo.set(id, { text: `Đã ghi ${a.count} khoản. Còn nợ ${F.full(body.before_vnd)} → ${F.full(body.after_vnd)}.`, keys: body.undo?.command_keys ?? null, months: body.undo?.months ?? [],
-        version: body.version, before: body.before_vnd, after: body.after_vnd, note: body.undo ? '' : 'Muốn sửa thì mở sổ.' });
-    } else if (a.doiChieu === 'dong') {
-      dcSet(dc.dismissed, id).add(a.source);
-    } else if (a.doiChieu === 'giu') {
-      dcSet(dc.kept, id).clear();
-      for (const row of a.body.rows) dc.kept.get(id).add(`${row.target_kind}:${row.target_id}`);
-      dc.undo.delete(id);
-    } else dc.undo.set(id, { text: 'Đã hoàn tác lần vừa ghi.', keys: null, note: '' });
   }
 
   const readDetail = async id => {
@@ -644,12 +505,9 @@
       } else {
         inbox.action = null;
         if (a.body.trip_id) { drafts.delete(`price:${a.body.trip_id}`); drafts.delete(`reason:${a.body.trip_id}`); bookingFill.delete(String(a.body.trip_id)); }
-        if (a.doiChieu) statementWritten(a, body);
-        else {
-          inbox.details.delete(a.id);
-          inbox.notice = body.complete === false ? `Đã ghi ${body.written ?? body.approved}; còn ${body.remaining} mục chưa ghi. Mở lại sổ để kiểm tra.` : a.doneText ?? `Đã xử lý: ${a.title}. Mở sổ xem Lịch sử nếu cần kiểm tra.`;
-          await loadDetail(a.id, true);
-        }
+        inbox.details.delete(a.id);
+        inbox.notice = body.complete === false ? `Đã ghi ${body.written ?? body.approved}; còn ${body.remaining} mục chưa ghi. Mở lại sổ để kiểm tra.` : a.doneText ?? `Đã xử lý: ${a.title}. Mở sổ xem Lịch sử nếu cần kiểm tra.`;
+        await loadDetail(a.id, true);
       }
     } catch {
       a.unknown = true;
@@ -761,18 +619,6 @@
   }
   inboxRoot.addEventListener('change', event => {
     if (inbox.busy || inbox.review || inbox.action) return;
-    const dcPick = event.target.closest('[data-dc-pick]');
-    if (dcPick && inbox.dc.open !== null) {
-      const set = dcSet(inbox.dc.sel, inbox.dc.open);
-      if (dcPick.checked) set.add(dcPick.dataset.dcPick); else set.delete(dcPick.dataset.dcPick);
-      paintInbox(); return;
-    }
-    const dcRow = event.target.closest('[data-dc-row]');
-    if (dcRow && inbox.dc.open !== null) {
-      const set = dcSet(inbox.dc.off, inbox.dc.open);
-      if (dcRow.checked) set.delete(dcRow.dataset.dcRow); else set.add(dcRow.dataset.dcRow);
-      paintInbox(); return;
-    }
     const price = event.target.closest('[data-pick-price]');
     if (price) {
       const id = Number(price.dataset.pickPrice);
@@ -800,40 +646,6 @@
     if (button.hasAttribute('data-filter')) {
       inbox.filter = inbox.filter === button.dataset.filter ? '' : button.dataset.filter; paintInbox(); return;
     }
-    if (button.hasAttribute('data-tab')) {
-      inbox.tab = button.dataset.tab;
-      try { sessionStorage.setItem(TAB_KEY, inbox.tab); } catch { /* chỉ để nhớ tab, không có cũng được */ }
-      paintInbox(); return;
-    }
-    if (button.hasAttribute('data-tong-toggle')) { inbox.tongOpen = !inbox.tongOpen; paintInbox(); return; }
-    if (button.hasAttribute('data-dc-filter')) { inbox.dc.filter = button.dataset.dcFilter; paintInbox(); return; }
-    if (button.hasAttribute('data-dc-open')) {
-      const id = Number(button.dataset.dcOpen), dc = inbox.dc;
-      dc.closed = dc.open === id;
-      dc.open = dc.open === id ? null : id;
-      paintInbox();
-      if (dc.open !== null) await refreshStatement(dc.open);
-      return;
-    }
-    if (button.hasAttribute('data-sc-view')) {
-      const key = button.dataset.scView, [id, index] = key.split(':').map(Number), dc = inbox.dc;
-      if (dc.regionOpen.has(key)) { dc.regionOpen.delete(key); paintInbox(); return; }
-      dc.regionOpen.add(key);
-      await loadRegion(id, index);
-      return;
-    }
-    if (button.hasAttribute('data-sc-refresh')) { const [id, index] = button.dataset.scRefresh.split(':').map(Number); await loadRegion(id, index, true); return; }
-    if (button.hasAttribute('data-dc-retry')) { inbox.dc.data.delete(Number(button.dataset.dcRetry)); paintInbox(); await refreshStatement(Number(button.dataset.dcRetry)); return; }
-    if (button.hasAttribute('data-ai-preview')) { await previewAi(Number(button.dataset.aiPreview)); return; }
-    if (button.hasAttribute('data-ai-send')) { await explainAi(Number(button.dataset.aiSend)); return; }
-    if (button.hasAttribute('data-ai-close')) { inbox.dc.ai.delete(Number(button.dataset.aiClose)); paintInbox(); return; }
-    if (button.hasAttribute('data-dc-xem')) {
-      const set = inbox.dc.xem, key = button.dataset.dcXem;
-      if (set.has(key)) set.delete(key); else set.add(key);
-      paintInbox(); return;
-    }
-    if (button.hasAttribute('data-dc-ghi')) { reviewStatement(Number(button.dataset.dcGhi)); return; }
-    if (button.hasAttribute('data-dc-dong')) { reviewDismiss(inbox.dc.open, button.dataset.dcDong); return; }
     if (button.hasAttribute('data-close-source')) {
       if (inbox.action || inbox.review) return;
       const ledger = inbox.details.get(inbox.open);
@@ -845,16 +657,8 @@
         body: { customer_id: inbox.open, expected_version: ledger.version, idempotency_key: crypto.randomUUID(), task_kind: 'source', scope, source_fingerprint: source } };
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus(); return;
     }
-    if (button.hasAttribute('data-dc-undo')) { reviewUndo(Number(button.dataset.dcUndo)); return; }
-    if (button.hasAttribute('data-dc-giu') || button.hasAttribute('data-dc-giu-row')) {
-      const id = inbox.dc.open, rows = (inbox.dc.data.get(id)?.groups ?? []).flatMap(group => group.rows.filter(row => row.status === 'CONFLICT' && row.source_fingerprint
-        && (button.dataset.dcGiuRow ? row.key === button.dataset.dcGiuRow : group.id === button.dataset.dcGiu)));
-      reviewKeep(id, rows);
-      return;
-    }
     if (button.hasAttribute('data-pick-ready')) {
-      const hidden = Doi.openIds(inbox.data?.reconcile);   // khoản của khách lệch ghi ở bảng đối chiếu, không chọn ngầm ở đây
-      const shown = (inbox.data?.books ?? []).filter(b => !hidden.has(b.customer_id));
+      const shown = inbox.data?.books ?? [];
       inbox.selected = new Set(shown.filter(globalThis.InboxCard.canWrite).map(b => b.customer_id));
       inbox.selectedPrices = new Set(shown.filter(b => b.prices?.ready).map(b => b.customer_id));
       if (inbox.selectedPrices.size) { await reviewCombined(); return; }

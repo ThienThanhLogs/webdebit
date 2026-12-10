@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): tab Số nợ lệch, bảng đối chiếu và khối Sheet cần sửa ở Việc cần làm đã gỡ; trang chỉ còn bảng sổ còn việc. Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Tab **Việc cần làm** trả lời trước một câu: **số nợ hôm nay có đúng với Sheet không?** Đơn vị của trang đổi từ "một việc" sang "một khách lệch".

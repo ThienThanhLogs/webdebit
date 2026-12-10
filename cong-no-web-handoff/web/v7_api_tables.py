@@ -406,10 +406,6 @@ SQL["create_customer"] = ("WITH b AS (SELECT :'payload'::jsonb AS j) SELECT sokh
 SQL["set_booking_name"] = ("WITH b AS (SELECT :'payload'::jsonb AS j) SELECT sokhach.set_booking_name("
                            "(j->>'customer_id')::bigint, (j->>'expected_version')::bigint, j->>'idempotency_key', j->>'name', "
                            "(j->>'remove')::boolean) FROM b;")
-# MAY-TAO-SO-01: máy đối soát tạo sổ khách mới; không có route, API không gọi.
-SQL["create_book_from_sheet"] = ("WITH b AS (SELECT :'payload'::jsonb AS j) SELECT sokhach.create_book_from_sheet("
-                                 "j->>'book_name', j->>'commodity_name', j->>'book_mode', j->'openings', j->'legacy', j->'month_checks', "
-                                 "(j->>'control_total')::bigint, j->>'report_sha256') FROM b;")
 # CHI-PHI-XE-01: đội xe. Lệnh ghi nhận nguyên thân lệnh (jsonb), hàm SQL kiểm lại; đọc nhận tham số đã kiểm ở v7_api_doixe.
 for _name in ("luu_chang", "sua_chang", "xoa_chang", "ghi_ung", "huy_ung", "ghi_hoan", "huy_hoan", "khoa_thang"):
     SQL["doixe_" + _name] = f"SELECT doixe.{_name}(:'payload'::jsonb);"

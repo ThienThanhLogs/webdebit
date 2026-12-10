@@ -76,96 +76,6 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(dog.check_api("x", refused), ["Web không trả lời (URLError)."])
 
 
-class ReconcileTests(Base):
-    def test_fresh_run_is_quiet_even_with_customers_to_review(self):
-        self.write(checked_at="2026-11-04T11:12:00+07:00", customers=[{"customer": "KHACH THAT", "reason": "NO_EXACT_FIX", "status": "LECH_TONG"}])
-        self.assertEqual(dog.check_reconcile(self.path, NOON), [])
-
-    def test_one_failed_run_self_heals_so_no_alert_until_three_hours(self):
-        self.write(checked_at="2026-11-04T10:12:00+07:00", last_error={"at": "2026-11-04T11:05:00+07:00", "reason": "HTTPError"}, customers=[])
-        self.assertEqual(dog.check_reconcile(self.path, NOON), [])
-        self.assertEqual(dog.check_reconcile(self.path, NOON + dt.timedelta(hours=2)),
-                         ["Máy đối soát chưa chạy được từ 10:12 ngày 04/11 (lỗi gần nhất: HTTPError)."])
-
-    def test_overnight_gap_is_not_a_stop(self):
-        self.write(checked_at="2026-11-03T22:12:00+07:00", customers=[])
-        self.assertEqual(dog.check_reconcile(self.path, dt.datetime(2026, 11, 4, 7, 30, tzinfo=VN)), [])
-        self.assertEqual(dog.check_reconcile(self.path, dt.datetime(2026, 11, 4, 9, 30, tzinfo=VN)), [])   # lượt 7 và 8 giờ lỗi: tới 10 giờ mới báo
-        self.assertTrue(dog.check_reconcile(self.path, dt.datetime(2026, 11, 4, 10, 30, tzinfo=VN)))
-        self.write(checked_at="2026-11-02T22:12:00+07:00", customers=[])
-        self.assertTrue(dog.check_reconcile(self.path, dt.datetime(2026, 11, 4, 2, 0, tzinfo=VN)))         # đêm mà đã hơn 14 giờ
-
-    def test_never_ran_and_unreadable_file_are_reported(self):
-        self.write(last_error={"at": "x", "reason": "KeyError"})
-        self.assertEqual(dog.check_reconcile(self.path, NOON), ["Máy đối soát chưa có lượt nào chạy được (lỗi gần nhất: KeyError)."])
-        self.assertEqual(dog.check_reconcile(self.root / "khong-co.json", NOON), ["Không đọc được kết quả đối soát."])
-        self.path.write_text("{hỏng", encoding="utf-8")
-        self.assertEqual(dog.check_reconcile(self.path, NOON), ["Không đọc được kết quả đối soát."])
-
-    def test_write_problems_are_counted_without_names_and_a_race_with_a_person_is_ignored(self):
-        self.write(checked_at="2026-11-04T11:12:00+07:00", customers=[
-            {"customer": "KHACH THAT 1", "reason": "VERIFY_FAILED", "difference_vnd": "123456"},
-            {"customer": "KHACH THAT 2", "reason": "WRITE_ERROR", "error": "MONTH_LOCKED"},
-            {"customer": "KHACH THAT 3", "reason": "CHECK_ERROR", "error": "KeyError"},
-            {"customer": "KHACH THAT 4", "reason": "WRITE_ERROR", "error": "STALE_LEDGER"}])
-        found = dog.check_reconcile(self.path, NOON)
-        self.assertEqual(found, ["Máy đối soát ghi xong mà không khớp ở 1 khách. Cần xem ngay.", "Máy đối soát lỗi khi xử lý 2 khách."])
-        self.assertNotIn("KHACH", " ".join(found))
-        self.assertNotIn("123456", " ".join(found))
-
-    def test_edit_log_stopped_or_lost_access_is_reported_and_a_one_off_error_is_not(self):
-        fresh = {"checked_at": "2026-11-04T11:12:00+07:00", "customers": []}
-        for state in ({"status": "OK", "last_event_at": "x"}, {"status": "OFF"}, {"status": "UNAVAILABLE", "reason": "TimeoutError"},
-                      {"status": "UNAVAILABLE", "reason": "503"}, None):
-            self.write(**fresh, edit_log=state)
-            self.assertEqual(dog.check_reconcile(self.path, NOON), [], state)
-        self.write(**fresh)   # bản reconcile.json trước khi có trường này
-        self.assertEqual(dog.check_reconcile(self.path, NOON), [])
-        self.write(**fresh, edit_log={"status": "STALE", "last_event_at": None})
-        self.assertEqual(dog.check_reconcile(self.path, NOON), ["Log sửa Sheet không có dòng mới quá 26 giờ: bộ ghi Apps Script có thể đã dừng."])
-        self.write(**fresh, edit_log={"status": "UNAVAILABLE", "reason": "403"})
-        self.assertEqual(dog.check_reconcile(self.path, NOON), ["Máy không còn đọc được log sửa Sheet (403)."])
-
-    def test_report_mode_is_reported_and_fix_or_old_files_are_quiet(self):
-        fresh = {"checked_at": "2026-11-04T11:12:00+07:00", "customers": []}
-        for mode in ("fix", None):
-            self.write(**fresh, **({"mode": mode} if mode else {}))
-            self.assertEqual(dog.check_reconcile(self.path, NOON), [], mode)
-        self.write(**fresh, mode="report")
-        self.assertEqual(dog.check_reconcile(self.path, NOON),
-                         ["Máy đối soát đang chạy chế độ report: không tự sửa (thiếu --fix trong unit v7-reconcile-auto)."])
-
-    def log(self, *counts):
-        lines = [json.dumps({"checked_at": f"2026-11-04T{8 + index:02d}:12:00+07:00", "mode": "fix", "counts": {"LECH_TONG": count}})
-                 for index, count in enumerate(counts)]
-        (self.root / "reconcile-log.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-    def test_breaker_must_hold_two_runs_in_a_row_before_an_email(self):
-        tripped = {"checked_at": "2026-11-04T11:12:00+07:00", "mode": "fix", "customers": [], "counts": {"LECH_TONG": 52, "KHOP": 180},
-                   "details": {"skipped": "TOO_MANY_DIFFERENT"}}
-        self.write(**tripped)
-        self.assertEqual(dog.check_reconcile(self.path, NOON), [])          # chưa có sổ theo dõi: một lượt thì im
-        self.log(3, 2, 45)                                                    # lượt 10:12 cũng quá 40
-        self.assertEqual(dog.check_reconcile(self.path, NOON),
-                         ["Máy đối soát dừng ghi hai lượt liền vì 52 khách lệch (quá 40). Cần xem ngay."])
-        self.log(3, 2, 40)                                                    # lượt trước đúng 40: máy vẫn ghi
-        self.assertEqual(dog.check_reconcile(self.path, NOON), [])
-        self.log(50, 51, 2, 52)                                               # dòng của chính lượt 11:12 không tính là lượt trước
-        self.assertEqual(dog.check_reconcile(self.path, NOON), [])
-        (self.root / "reconcile-log.jsonl").write_text("{hỏng\n", encoding="utf-8")
-        self.assertEqual(dog.check_reconcile(self.path, NOON), [])
-        self.log(45)
-        self.write(**{**tripped, "details": {}})
-        self.assertEqual(dog.check_reconcile(self.path, NOON), [])
-
-    def test_breaker_reads_only_the_tail_of_a_long_log(self):
-        self.write(checked_at="2026-11-04T11:12:00+07:00", customers=[], counts={"LECH_TONG": 41}, details={"skipped": "TOO_MANY_DIFFERENT"})
-        old = json.dumps({"checked_at": "2026-10-01T08:12:00+07:00", "counts": {"LECH_TONG": 0}, "pad": "x" * 200})
-        last = json.dumps({"checked_at": "2026-11-04T10:12:00+07:00", "counts": {"LECH_TONG": 41}})
-        (self.root / "reconcile-log.jsonl").write_text("\n".join([old] * 200 + [last]) + "\n", encoding="utf-8")
-        self.assertEqual(len(dog.check_reconcile(self.path, NOON)), 1)
-
-
 class SnapshotTests(Base):
     def test_old_and_missing_files_are_named_and_a_late_tick_is_not(self):
         now = NOON.timestamp()
@@ -373,12 +283,12 @@ class CollectTests(Base):
         self.assertIn("Không kiểm được phần lưới an toàn (ImportError).", found)
         self.assertIn("Không kiểm được phần bản sao ngoài máy (TimeoutError).", found)
         self.assertIn("Nguồn chuyến biển (CONT_NGUON) không có chuyến mới.", found)
-        self.assertTrue(any(line.startswith("Máy đối soát chưa chạy được") for line in found))
+        self.assertIn("Không đọc được kết quả so sổ web với booking.", found)
         self.assertTrue(any(line.startswith("Thiếu bản chụp") for line in found))
 
     def test_safety_net_lines_are_sent_like_the_others(self):
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
-                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+                 ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
         for item in quiet.values():
             item.start()
             self.addCleanup(item.stop)
@@ -390,7 +300,7 @@ class CollectTests(Base):
     def test_disk_health_goes_to_the_backup_group_and_a_failure_hides_nothing(self):
         """Bổ sung 3/12/2026: ổ cứng (SMART) báo về nhóm sao lưu; module hỏng chỉ thành một dòng."""
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
-                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units")}
+                 ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units")}
         for item in quiet.values():
             item.start()
             self.addCleanup(item.stop)
@@ -407,7 +317,7 @@ class CollectTests(Base):
     def test_restore_drill_goes_to_the_backup_group_and_a_failure_hides_nothing(self):
         """Bổ sung 8/12/2026 (PHUC-HOI-THU-01): diễn tập phục hồi trên PC báo về nhóm sao lưu; module hỏng chỉ thành một dòng."""
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
-                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+                 ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
         for item in quiet.values():
             item.start()
             self.addCleanup(item.stop)
@@ -431,7 +341,7 @@ class CollectTests(Base):
     def test_wal_archiving_goes_to_the_backup_group_and_a_failure_hides_nothing(self):
         """WAL-PITR-01 (ĐỀ XUẤT): lưu WAL báo về nhóm sao lưu, sau diễn tập phục hồi; module hỏng chỉ thành một dòng."""
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
-                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+                 ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
         for item in quiet.values():
             item.start()
             self.addCleanup(item.stop)
@@ -461,7 +371,7 @@ class CollectTests(Base):
         """Bổ sung 9/12/2026 (BAO-HIEM-ZALO-01 F3): job giấy bảo hiểm Zalo trên hao báo về nhóm riêng `baohiem` (lúc đầu chung nhóm
         Zalo, tách cùng ngày); module hỏng chỉ thành một dòng."""
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
-                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+                 ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
         for item in quiet.values():
             item.start()
             self.addCleanup(item.stop)
@@ -501,7 +411,7 @@ class CollectTests(Base):
     def test_staging_refresh_goes_to_its_own_group_and_a_failure_hides_nothing(self):
         """Bổ sung 9/12/2026 (MIGRATION-BAN-THU-01): làm mới bản thử báo về nhóm bản thử, sau lưu WAL; module hỏng chỉ thành một dòng."""
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
-                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+                 ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
         for item in quiet.values():
             item.start()
             self.addCleanup(item.stop)
@@ -522,7 +432,7 @@ class CollectTests(Base):
     def test_all_jobs_go_to_their_own_group_and_a_failure_hides_nothing(self):
         """JOB-01 phần 2 (9/12/2026): máy PC và container báo về nhóm maypc; module hỏng chỉ thành một dòng."""
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
-                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+                 ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
         for item in quiet.values():
             item.start()
             self.addCleanup(item.stop)
@@ -869,7 +779,7 @@ class ZaloTests(Base):
 
     def test_collect_includes_the_zalo_check_and_one_failure_does_not_hide_others(self):
         quiet = {name: patch.object(dog, name, return_value=[]) for name in
-                 ("check_api", "check_reconcile", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
+                 ("check_api", "check_booking_web", "check_snapshots", "check_sources", "check_inbox", "check_units", "check_disks")}
         for item in quiet.values():
             item.start()
             self.addCleanup(item.stop)
@@ -1053,8 +963,8 @@ class MainTests(Base):
 
 
 class DebtSheetOffTests(Base):
-    """WEB-CHINH-01, tắt máy 1/12/2026: `WEBDEBIT_ALERT_DEBT_SHEET=off` thì không canh bản chụp, timer và kết quả đối soát của Sheet sổ nợ,
-    mà canh lượt so sổ web với booking. Bật (mặc định) thì như cũ."""
+    """WEB-CHINH-01, tắt máy 1/12/2026: `WEBDEBIT_ALERT_DEBT_SHEET=off` thì không canh bản chụp và timer của Sheet sổ nợ. Lượt so sổ web
+    với booking được canh cả hai phía (canh kết quả đối soát gỡ ở đợt 2)."""
 
     def booking(self, **data):
         (self.root / "booking-web.json").write_text(json.dumps(data), encoding="utf-8")
@@ -1109,7 +1019,7 @@ class DebtSheetOffTests(Base):
             found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root, safety=lambda now: [], offsite=lambda now: [],
                                 zalo=lambda now: [], zalo_bot=lambda now: [])
         self.assertIn("Thiếu bản chụp Sheet prices.json.", found)   # chưa tắt: thiếu bản chụp giá vẫn là lỗi
-        self.assertTrue(any(line.startswith("Máy đối soát chưa chạy được") for line in found))
+        self.assertFalse(any("đối soát" in line for line in found), "đợt 2: không còn canh kết quả đối soát Sheet sổ nợ")
 
 
 if __name__ == "__main__":

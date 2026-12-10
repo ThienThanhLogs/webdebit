@@ -1,18 +1,9 @@
-import csv
-import io
-import json
 import sys
-import tempfile
 import unittest
-from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
 import v7_trip_source_match as match
-
-NGUON_HEAD = ["Số cont", "Ngày đóng", "Booking", "Chủ hàng (chuẩn)", "Loại", "Giá + phí (gốc)"]
-MONTH_HEAD = ["STT", "GIÁ + NEO +\n ĐIỆN + GHÉP", "BOOKING", "SỐ CONT", "CHỦ HÀNG", "Ngày đóng hàng"]
 
 
 def sheet(tab, row, cont, day, month=None, amount=40_000_000, mode="CANG"):
@@ -30,44 +21,14 @@ def found_for(rows, source, end="2026-10"):
     return s_pair, match.review(rows, source, s_pair, b_pair, end)[0]
 
 
-def write(folder, name, payload):
-    path = Path(folder) / name
-    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    return path
-
-
 class TripSourceMatchTests(unittest.TestCase):
-    def test_reads_booking_text(self):
-        self.assertEqual(match.day_first("6/3/2025"), "2025-03-06")
-        self.assertEqual(match.day_first("25/08", 2025), "2025-08-25")
-        self.assertIsNone(match.day_first("25/08"))
-        self.assertIsNone(match.day_first("30/12/1899"))
+    def test_reads_container_owner_and_price_text(self):
         self.assertEqual(match.container_key(" abcu 123456-7 "), "ABCU1234567")
         self.assertEqual(match.owner_key("NGUYỄN VĂN A 12"), match.owner_key("Nguyen Van A HTH12"))
         self.assertEqual(match.price_vnd("38TR+1"), 39_000_000)
         self.assertEqual(match.price_vnd("41.5tr"), 41_500_000)
         self.assertIsNone(match.price_vnd("HC +5TR"))
         self.assertIsNone(match.price_vnd(""))
-
-    def test_sources_by_header_newest_first(self):
-        newest = {"tabs": {"CONT_NGUON": [NGUON_HEAD, ["ABCU1234567", "06/03/2025", "BK1", "KHACH A", "BIỂN", "38TR"]]}}
-        older = {"year": 2025, "tabs": {
-            "THÁNG 3/2025": [MONTH_HEAD,
-                             ["1", "40TR", "BK1", "ABCU1234567", "KHACH A", "7/3/2025"],  # repeats the newer tab
-                             ["2", "40TR", "BK2", "WXYZ7654321", "KHACH B", "9/3/2025"],
-                             ["3", "40TR", "BK3", "WXYZ7654321", "KHACH B", "10/3/2025"]],  # same tab: kept
-            "SẦU TƯƠI ĐƯỜNG BỘ": [["STT", "KHÁCH", "SỐ CONT", "SỐ XE", "NGÀY LÊN KHO", "NGÀY XUẤT PHÁT"],
-                                    ["1", "KHACH C", "QRSU1111111", "51C-1", "x", "25/08"]],
-            "BANG TET": [["a"]]}}
-        with tempfile.TemporaryDirectory() as folder:
-            rows, stats = match.load_sources([write(folder, "new.json", newest), write(folder, "old.json", older)])
-            self.assertEqual([(r["cont"], r["date"], r["family"]) for r in rows], [
-                ("ABCU1234567", "2025-03-06", "BIEN"), ("WXYZ7654321", "2025-03-09", "BIEN"),
-                ("WXYZ7654321", "2025-03-10", "BIEN"), ("QRSU1111111", "2025-08-25", "BO")])
-            self.assertEqual((stats["dong_lap_tab_truoc"], stats["tab_bo_qua"]), (1, 1))
-            self.assertEqual(rows[1]["price"], "40TR")
-            with self.assertRaises(ValueError):
-                match.load_sources([write(folder, "bad.json", {"tabs": {"CONT_BO": [["STT"], ["1"]]}})])
 
     def test_pairs_one_to_one_by_smallest_gap(self):
         rows = [sheet("A", 5, "ABCU1234567", "2026-03-05"), sheet("A", 6, "ABCU1234567", "2026-03-06"),
@@ -200,31 +161,6 @@ class TripSourceMatchTests(unittest.TestCase):
         undated = sheet("M", 300, "NYKU1000003", None, month="2026-07")   # another unpaired money row of the container
         _, found = found_for([copy, money, undated], [src("NYKU1000003", "2026-08-29")])
         self.assertEqual([g for g, s, *_ in found if s is money], ["TRUNG_GAN"])
-
-    def test_cli_prints_counts_only_and_keeps_files_out_of_repo(self):
-        book = [(1, {"A": "THÁNG 3/2026"}),
-                (2, {"A": "Marks & Nos", "B": "CONTAINER NO", "C": "DATE", "D": "UNIT PRICE", "E": "TOTAL(VND)",
-                     "F": "NGAY TT(STK)", "G": "SỐ ĐÃ ỨNG TRƯỚC/ĐÃ THU TRONG THÁNG", "H": "SỐ CÒN PHẢI THU CUỐI THÁNG"}),
-                (3, {"A": "1", "B": "ABCU1234567", "C": "06/03/2026", "D": "40000000", "E": "40000000"})]
-        source = {"tabs": {"CONT_NGUON": [NGUON_HEAD, ["ABCU1234567", "06/03/2026", "BK1", "FAKE OWNER ZQ", "BIỂN", ""],
-                                          ["WXYZ7654321", "09/03/2026", "BK2", "FAKE OWNER ZQ", "BIỂN", ""]]}}
-        loader = match._sheet_loader()   # chỉ đường --xlsx nạp loader sổ gốc
-        with tempfile.TemporaryDirectory() as folder, \
-                patch.object(loader, "workbook_rows", return_value=[("FAKE BOOK", book)]), \
-                patch.object(loader, "tong_commodities", return_value={}):
-            args = ["--xlsx", "so-goc.xlsx", "--source", str(write(folder, "src.json", source)), "--end-month", "2026-10"]
-            buffer = io.StringIO()
-            with redirect_stdout(buffer):
-                self.assertEqual(match.main([*args, "--out", str(Path(folder) / "out")]), 0)
-            self.assertNotIn("FAKE", buffer.getvalue())
-            self.assertEqual(json.loads(buffer.getvalue())["coverage"]["2026 CANG"]["paired"], 1)
-            with open(Path(folder) / "out" / "can_xem.csv", encoding="utf-8-sig") as stream:
-                self.assertEqual([r["nhom"] for r in csv.DictReader(stream)], ["CHUA_TINH"])
-            with redirect_stdout(io.StringIO()):
-                self.assertEqual(match.main([*args, "--out", str(match.REPO / "tmp-can-xem")]), 2)
-                self.assertEqual(match.main(["--xlsx", "x", "--source", str(Path(folder) / "none.json"),
-                                             "--out", str(Path(folder) / "out")]), 2)
-            self.assertFalse((match.REPO / "tmp-can-xem").exists())
 
 
 if __name__ == "__main__":

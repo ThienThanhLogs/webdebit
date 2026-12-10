@@ -601,7 +601,6 @@ test('Việc cần làm P2: chọn sổ, xem lại nợ trước → sau, ghi; s
     let release;
     const held = new Promise(resolve => { release = resolve; });
     await page.route(url => url.pathname === '/api/v7/ledger', async route => { await held; await route.continue(); });
-    await page.locator('[data-tab="don"]').click();
     const group = page.locator('.inbox');
     await group.locator('.work-row').first().waitFor();
     assert.equal(await group.locator('[data-book="7"] input').count(), 0);   // phiếu cần xem: không chọn được
@@ -640,7 +639,6 @@ test('Việc cần làm P2: mất kết nối khi ghi thì Thử lại gửi đ�
     // Cắt ngay trong trình duyệt (cắt socket ở server thì Chrome tự gửi lại): lần gửi đầu mất kết nối, ghi lại khóa đã gửi.
     const lost = [];
     await page.route('**/api/v7/sheet/receipts', route => { lost.push(route.request().postDataJSON()); return route.abort(); }, { times: 1 });
-    await page.locator('[data-tab="don"]').click();
     const group = page.locator('.inbox');
     await group.locator('[data-pick="1"]').check();
     await group.locator('[data-review]').click();
@@ -663,11 +661,9 @@ test('Việc cần làm P3a: lệch chữ còn lại ghi rõ máy bật hay chư
     items: [{ at: '2026-11-01T12:00:00+00:00', customer_id: 2, container: 'MAUU0000001', field: 'destination', before: 'CANG C', after: 'CANG D' },
       { at: '2026-11-01T12:00:00+00:00', customer_id: 2, container: 'MAUU0000001', field: 'origin', before: null, after: 'KHO B' }] };
   await withPage({ inbox: { ...INBOX_EMPTY, auto, books: [inboxBook(1, { text_diff: 3 })] } }, async page => {
-    await page.locator('[data-tab="don"]').click();
     assert.match(await page.locator('.inbox .inbox-note').innerText(), /3 chỗ ở 1 sổ\. Không đụng tiền; máy lấy theo Sheet ở lượt tính tới/);
   }, '/viec-can-lam.html');
   await withPage({ inbox: { ...INBOX_EMPTY, auto: { ...auto, text_enabled: false, today_count: 0, items: [] }, books: [inboxBook(1, { text_diff: 3 })] } }, async page => {
-    await page.locator('[data-tab="don"]').click();
     await page.locator('.inbox .inbox-note').waitFor();
     assert.match(await page.locator('.inbox .inbox-note').innerText(), /máy chưa bật tự lấy theo Sheet/);
     assert.equal(await page.locator('.auto-list').count(), 0);

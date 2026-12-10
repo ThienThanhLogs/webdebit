@@ -1,5 +1,7 @@
 # Audit chỉ đọc trước khi chuyển hẳn khỏi Sheet sổ nợ
 
+**Đã gỡ từ 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): `tools/v7_cutover_audit.py`, `tools/v7_sheet_export_xlsx.py`; lượt audit cuối chạy 10/12/2026 ([nhật ký](../docs/deploys/2026-12-10-audit-chuyen-han-thang-11.md)). Spec giữ làm lịch sử.
+
 Trạng thái: ĐỀ XUẤT (Claude, 11/11/2026). Người dùng yêu cầu trong chat 11/11/2026: hỏi "cần audit những gì" để nói web thay được Sheet, bấm "Chạy phần chỉ đọc", rồi "Đưa vào repo". Danh mục kiểm ở [checklist chuyển hẳn](../docs/chuyen-han-checklist.md) do Claude đặt, chưa được duyệt từng mục.
 
 ## Đầu ra

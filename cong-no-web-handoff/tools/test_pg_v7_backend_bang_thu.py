@@ -24,7 +24,7 @@ from pg_v7_harness import (
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
 from v7_receipt_queue import pay_date, reference, review_reference
 
-NO_DATE_NOTE = " · ngày theo cuối tháng khối Sheet"  # tests/test_v7_bang_thu.py giữ chuỗi này khớp v7_sheet_fix.NO_DATE_NOTE
+NO_DATE_NOTE = " · ngày theo cuối tháng khối Sheet"  # tests/test_v7_bang_thu.py giữ chuỗi này khớp v7_receipt_queue.NO_DATE_NOTE
 # Cùng bộ ví dụ cho pay_date (Python) và _legacy_pay_date (SQL): hai nơi phải đọc ngày giống hệt nhau.
 DATE_TEXTS = ("45870", "45870.0", "2026-10-22", "2026-10-22 00:00:00", "2026-13-01", "23/10/2026", "1/2/2026", "23/10/2026 tt",
               "DA TT 30/10/2026", "CK 5.10.2026 VCB", "5-10-2026", "32/13/2026", "31/02/2026", "22210/2026", "123/10/2026 1/2/2026",

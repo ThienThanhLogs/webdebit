@@ -13,11 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
 sys.path.insert(0, str(ROOT / "tools"))
 import v7_load_real_copy as loader  # noqa: E402
+import v7_price_queue as price_queue  # noqa: E402
 import v7_price_snapshot as snapshots  # noqa: E402
-import v7_reconcile_auto as job  # noqa: E402
-import v7_sheet_fix as fix  # noqa: E402
 import v7_tab_health as tab_health  # noqa: E402
-from v7_api_validate import ApiError  # noqa: E402
 
 TODAY = dt.date(2026, 11, 16)
 HEADERS = ["Marks & Nos", "CONTAINER NO", "DATE", "UNIT PRICE", "OTHER FEE", "TOTAL(VND)", "NGAY TT(STK)",
@@ -171,7 +169,7 @@ class MoreFindingsTests(unittest.TestCase):
         health = scan(trip(3, "MAUU0000001", total="1", price="1"), trip(4, "MAUU0000001"))["health"]
         self.assertEqual(health["status"], "ok")
         snap = snapshot(tabs={TAB: health})
-        self.assertEqual(fix.customer_health(snap, ledger(), list(CUSTOMERS))["status"], "ok")
+        self.assertEqual(price_queue.customer_health(snap, ledger(), list(CUSTOMERS))["status"], "ok")
 
 
 class BlockAnchorTests(unittest.TestCase):
@@ -247,11 +245,6 @@ CUSTOMERS = ({"id": 7, "name": TAB},)
 SHIFT = {"kind": "row_shift", "level": "error", "month": "2026-10", "rows": [3, 4], "cells": ["B3", "F4"], "message": "m", "fix": "f"}
 
 
-def fee_row(source_row, total, month="2026-10"):
-    return {"customer_tab": TAB, "source_row": source_row, "debt_month": month, "container": "", "date": month + "-01",
-            "sheet_unit_price_vnd": total, "sheet_other_fee_vnd": None, "sheet_total_vnd": total}
-
-
 def ledger():
     return {"customer_id": 7, "version": 9, "today_month": "2026-11-01", "trips": [], "legacy_rows": [], "adjustments": [],
             "month_locks": [], "receipts": [], "events": []}
@@ -265,59 +258,15 @@ def broken_tabs():
     return {TAB: {"status": "broken", "findings": [SHIFT]}}
 
 
-class PlanBlockTests(unittest.TestCase):
-    ROWS = (fee_row(4, 44710920), fee_row(6, 42546330))
-    RECEIPTS: ClassVar[dict] = {"rows": [], "sha256": "b" * 64}
-
-    def test_the_fee_rows_the_old_plan_proposed_are_there_for_a_healthy_tab(self):
-        groups, _, _ = fix.plan(snapshot(*self.ROWS, tabs={TAB: {"status": "ok", "findings": []}}), self.RECEIPTS, ledger(), list(CUSTOMERS), TODAY)
-        self.assertEqual([(g["kind"], g["delta_vnd"]) for g in groups], [("fee_rows", 44710920 + 42546330)])
-
-    def test_broken_tab_gives_no_group_at_all(self):
-        groups, ahead, shuffled = fix.plan(snapshot(*self.ROWS, tabs=broken_tabs()), self.RECEIPTS, ledger(), list(CUSTOMERS), TODAY)
-        self.assertEqual((groups, ahead, shuffled), ([], 0, []))
-
-    def test_old_snapshot_without_tabs_means_no_verdict(self):
-        groups, _, _ = fix.plan(snapshot(*self.ROWS), self.RECEIPTS, ledger(), list(CUSTOMERS), TODAY)
-        self.assertEqual(len(groups), 1)
+class BookHealthTests(unittest.TestCase):
 
     def test_health_only_counts_tabs_of_this_book(self):
         other = {"Tab khac": {"status": "broken", "findings": [SHIFT]}}
-        self.assertEqual(fix.customer_health(snapshot(tabs=other), ledger(), list(CUSTOMERS))["status"], "ok")
-        health = fix.customer_health(snapshot(tabs=broken_tabs()), ledger(), list(CUSTOMERS))
+        self.assertEqual(price_queue.customer_health(snapshot(tabs=other), ledger(), list(CUSTOMERS))["status"], "ok")
+        health = price_queue.customer_health(snapshot(tabs=broken_tabs()), ledger(), list(CUSTOMERS))
         self.assertEqual((health["status"], health["findings"][0]["tab"], health["findings"][0]["cells"]), ("broken", TAB, ["B3", "F4"]))
         note = {"KHACH GIA": {"status": "broken", "findings": [SHIFT, {"kind": "two_row_layout", "level": "note"}]}}
-        self.assertEqual(len(fix.customer_health(snapshot(tabs=note), ledger(), list(CUSTOMERS))["findings"]), 1)   # chú thích không vào lý do chặn
-
-
-class Db:
-    def __init__(self):
-        self.calls = []
-
-    def run(self, function, payload, actor):
-        self.calls.append(function)
-        if function == "get_ledger":
-            return ledger() | {"total_outstanding_vnd": "100"}
-        return {"version": 10}
-
-
-class ApplyBlockTests(unittest.TestCase):
-    def test_apply_fix_refuses_a_broken_tab_before_any_command(self):
-        db = Db()
-        group = {"kind": "fee_rows", "month": "2026-11", "delta_vnd": 43, "rows": [{"source_row": 4, "amount_vnd": "43"}]}
-        health = fix.customer_health(snapshot(tabs=broken_tabs()), ledger(), list(CUSTOMERS))
-        with self.assertRaises(ApiError) as caught:
-            fix.apply_fix(db, 7, {"version": 9, "today_month": "2026-11-01", "month_locks": []}, [group], "d" * 64, TODAY, actor="x", health=health)
-        self.assertEqual((caught.exception.status, caught.exception.code), (409, "TAB_BROKEN"))
-        self.assertEqual(db.calls, [])
-
-
-class MachineTests(unittest.TestCase):
-    def test_machine_holds_a_book_whose_tab_has_a_shift_even_when_no_issue_was_counted(self):
-        db, row = Db(), {"customer": TAB, "sheet_total_vnd": 50}
-        job.settle(db, row, 7, list(CUSTOMERS), snapshot(*PlanBlockTests.ROWS, tabs=broken_tabs()), PlanBlockTests.RECEIPTS, TODAY, write=True)
-        self.assertEqual((row["reason"], row["held_reasons"]), ("HELD", {"ROW_SHIFT": 1}))
-        self.assertEqual(db.calls, ["get_ledger"])
+        self.assertEqual(len(price_queue.customer_health(snapshot(tabs=note), ledger(), list(CUSTOMERS))["findings"]), 1)   # chú thích không vào lý do chặn
 
 
 class NoPriceColumnTests(unittest.TestCase):

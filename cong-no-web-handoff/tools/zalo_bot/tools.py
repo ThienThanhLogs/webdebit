@@ -789,13 +789,12 @@ def viec_da_lam(ctx: Context, args: dict) -> dict:
 
 
 def may_chay(ctx: Context, args: dict) -> dict:
+    # Lượt đối soát với Sheet sổ nợ gỡ 10/12/2026; kiểm booking là phía sổ web (`web_check`, DU-CHUYEN-01).
     now, booking = ctx.get("machine"), ctx.get("booking")
-    run = now.get("run") if isinstance(now.get("run"), dict) else {}
+    web = booking.get("web_check") if isinstance(booking.get("web_check"), dict) else {}
     return {**ctx.stamp("Máy chạy", "/may-chay.html"),
-            "luot_doi_soat": {**compact({key: value for key, value in run.items() if key != "customers"}, "may_chay"),
-                              "dem": counts(run.get("counts"))},
             "viec": compact(now.get("jobs"), "may_chay"), "may_zalo": compact(now.get("zalo"), "may_chay"),
-            "kiem_booking": {"state": booking.get("state"), "checked_at": booking.get("checked_at"), "dem": counts(booking.get("counts"))}}
+            "kiem_booking": {"state": web.get("state"), "checked_at": web.get("checked_at"), "dem": counts(web.get("counts"))}}
 
 
 def doi_xe(ctx: Context, args: dict) -> dict:

@@ -1,5 +1,7 @@
 # Đối soát biết tab Sheet vừa sửa, tra lịch sử sửa
 
+**Đã gỡ từ 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): `tools/v7_sheet_log.py` và Apps Script `scripts/sheet-capture/`. Spec giữ làm lịch sử.
+
 Trạng thái: ĐÃ CHỐT (Claude theo ủy quyền của người dùng, 5/11/2026, [`SHEET-LOG-01`](../docs/decisions/sheet-log-01.md))
 
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)

@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 10/12/2026** ([đợt 2 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): phép kiểm tab TONG chạy trong lượt đối soát, gỡ cùng máy đối soát. Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Máy đối soát mỗi giờ ([`MAY-DOI-SOAT-01`](may-doi-soat-01.md)) **kiểm thêm tab TONG** của Sheet sổ nợ: khối tháng mới nhất (ngoài cùng bên phải) có cộng đủ các tab khách không. **Chỉ báo**: không ghi tiền, không sửa Sheet, không đổi điều kiện máy ghi hay cách máy nhận tab mới ([`MAY-TAO-SO-01`](may-tao-so-01.md)).
