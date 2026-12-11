@@ -83,6 +83,19 @@ class XemNhomTests(unittest.TestCase):
         group, = self.collect()["nhom"]
         self.assertEqual((group["luot"], [f["ghi_chu"] for f in group["bao_sai_roi"]]), ([], ["sai"]))
 
+    def test_flag_of_a_question_outside_the_range_is_kept_with_its_id_and_counted(self):
+        self.log([{"at": iso(5), "msg_id": "old", "outcome": "flagged", "group_id": GID, "ghi_chu": "sai"}])
+        data = self.collect()
+        group, = data["nhom"]
+        self.assertEqual((group["luot"], group["bao_sai_roi"][0]["msg_id"], data["tong_hop"]["bao_sai"]), ([], "old", 1))
+        self.assertIn("(câu old)", xem_nhom.render(data))
+
+    def test_broken_bytes_and_other_months_do_not_stop_the_command(self):
+        (self.dir / "log" / "2026-12.jsonl").write_bytes(b"\xff\xfe loi\n" + json.dumps(
+            {"at": iso(1), "msg_id": "m", "outcome": "answered", "group_id": GID, "question": "q"}).encode() + b"\n")
+        (self.dir / "log" / "2026-01.jsonl").write_bytes(b"\xff\xff")   # tháng ngoài khoảng: không đọc
+        self.assertEqual(len(xem_nhom.read_log(self.dir / "log", ms(0), ms(10))), 1)
+
     def test_nhom_filter_accepts_chat_id_and_everything_adds_unlisted_inboxes(self):
         self.inbox("vao", 0, "hỏi", "An", group="8888")
         self.log([{"at": iso(1), "msg_id": "z", "outcome": "answered", "group_id": "8888", "question": "hỏi"}])

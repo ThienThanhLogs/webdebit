@@ -38,10 +38,14 @@ def answer(made, question, text="trả lời", now=NOW):
 
 class FlagWordsTests(unittest.TestCase):
     def test_start_of_text_decides(self):
-        for text in ("sai", "Sai rồi", "SAI, khách này trả rồi", "chưa đúng", "Không đúng nhé", "  sai.", "- sai"):
+        for text in ("sai", "Sai rồi", "SAI, khách này trả rồi", "chưa đúng", "Không đúng nhé", "  sai.", "- sai", "ko đúng", "k đúng!",
+                     "không đúng, khách trả rồi", "chưa đúng: phải 3 sổ", "chua dung", "khong dung", "ko dung", "sai roi"):
             self.assertTrue(core.flag_words(msg("m", text)), text)
-        for text in ("saigon", "khách này sai", "đúng rồi", "chưa chắc", "không", "sai1"):
+        for text in ("Sài Gòn còn nợ bao nhiêu?", "sái", "sải", "không dùng tháng 11 thì sao", "chưa dùng mã sổ", "Không dừng ở đó",
+                     "không đúng hạn thì sao", "chưa đúng hạn nhé", "saigon", "khách này sai", "đúng rồi", "chưa chắc", "không", "sai1",
+                     "khong dung thang 11", "chua dung ma so", "không đúng thì sao nhỉ"):
             self.assertFalse(core.flag_words(msg("m", text)), text)
+        self.assertFalse(core.flag_words(msg("m", "chua dung, nhưng còn nợ không?")))   # tin có dấu: không nhận kiểu không dấu
 
     def test_mention_before_the_words_is_dropped(self):
         text = "@Bot sai rồi"
@@ -89,6 +93,36 @@ class FlagFlowTests(unittest.TestCase):
         second = made.on_message(msg("f2", "sai nữa", quote="b-q1"), NOW + 2)
         self.assertEqual(len(first.commands), 1)
         self.assertEqual((second.counter, second.commands, second.log["outcome"], second.log["replies"]), ("zalo_flagged", [], "flagged", 0))
+
+    def test_ack_pace_is_per_sender_every_two_minutes_and_apart_from_fixed_replies(self):
+        made = brain()
+        answer(made, msg("q1", "nợ khách A?"))
+        first = made.on_message(msg("f1", "sai", quote="b-q1", frm="3333"), NOW + 1)
+        other = made.on_message(msg("f2", "sai", quote="b-q1", frm="4444"), NOW + 2)
+        again = made.on_message(msg("f3", "sai", quote="b-q1", frm="3333"), NOW + 30)
+        later = made.on_message(msg("f4", "sai", quote="b-q1", frm="3333"), NOW + core.FLAG_ACK_EVERY + 2)
+        self.assertEqual([len(item.commands) for item in (first, other, again, later)], [1, 1, 0, 1])
+        self.assertTrue(made.fixed_ok(msg("x", "hỏi"), NOW + 40))   # báo sai không làm im câu cố định của nhóm
+
+    def test_stale_flag_is_logged_without_an_ack(self):
+        made = brain()
+        answer(made, msg("q1", "nợ khách A?"))
+        old = NOW - core.STALE_SECONDS - 5
+        out = made.on_message(msg("f1", "sai", quote="b-q1", ts=old), NOW)
+        self.assertEqual((out.counter, out.commands, out.log["outcome"]), ("zalo_flagged", [], "flagged"))
+
+    def test_group_flags_are_capped_per_sender_per_hour_with_one_log_line(self):
+        made = brain()
+        answer(made, msg("q1", "nợ khách A?"))
+        for i in range(core.FLAG_CAP):
+            self.assertEqual(made.on_message(msg(f"f{i}", "sai", quote="b-q1"), NOW + i).counter, "zalo_flagged")
+        over = made.on_message(msg("fx", "sai", quote="b-q1"), NOW + 100)
+        again = made.on_message(msg("fy", "sai", quote="b-q1"), NOW + 101)
+        self.assertEqual((over.counter, over.log["outcome"], over.commands), ("flag_cap", "flag_cap", []))
+        self.assertEqual((again.counter, again.log), ("flag_cap", None))
+        self.assertEqual(made.on_message(msg("fz", "sai", quote="b-q1", frm="4444"), NOW + 102).counter, "zalo_flagged")
+        later = made.on_message(msg("fw", "sai", quote="b-q1"), NOW + core.SENDER_WINDOW + 5)
+        self.assertEqual(later.counter, "zalo_flagged")
 
     def test_ack_is_dropped_when_the_minute_is_full_but_flag_is_logged(self):
         made = brain()

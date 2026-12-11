@@ -235,7 +235,7 @@ class HermesAnswerer:
         # Vai trò chỉ để Hermes chọn lời (kỹ năng gioi-thieu, viec-quan-ly); công cụ vẫn chặn theo vai trò mang trong phiên.
         first = (f"Mã phiên: {ticket}\nVai trò người hỏi: {ROLE_WORDS.get(role, ROLE_WORDS['user'])}\n"
                  f"{'' if screens else TEXT_ONLY_LINE}\n"
-                 f"{model.with_history(question, history, started, previous, ready, who)}")
+                 f"{model.with_history(question, history, started, previous, ready, asker=who)}")
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": first}]
         session_id: str | None = None
         charged: dict[str, dict[str, int]] = {}

@@ -186,6 +186,17 @@ class AnswererTests(unittest.TestCase):
         self.assertEqual(self.budget.spent, out.cost_nano_usd)
         self.assertEqual(self.sessions._open, {})
 
+    def test_group_asker_reaches_hermes_first_message_by_name(self):
+        self.hermes = FakeHermes(self.sessions, [([("no_khach", {"khach_id": 7})], "Khách nợ {t1.no_vnd}.")], [TOTALS])
+        answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions, budget=self.budget,
+                                         api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
+                                         http=self.hermes)
+        out = answerer.answer(ADMIN, "còn tháng trước?", [("[An] khách A?", "đáp\nSổ đã nói: Khách A (sổ 7)")], who="Bình")
+        self.assertEqual(out.outcome, "answered")
+        first = self.hermes.requests[0]["body"]["messages"][1]["content"]
+        self.assertIn("Câu hỏi mới do [Bình] hỏi", first)
+        self.assertIn(model.BOOK_NOTE, first)
+
     def test_tools_hermes_calls_are_reported_once_each_for_the_web_steps(self):
         self.hermes = FakeHermes(self.sessions, [([("tim_khach", {"ten": "khach a"}), ("no_khach", {"khach_id": 7})],
                                                   "Khách {t2.ten} còn nợ {t2.no_vnd}.")], [TOTALS])

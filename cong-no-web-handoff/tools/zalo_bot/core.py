@@ -36,7 +36,14 @@ BOT_MSG_MAX = 2000
 FLAG_ACK = "Đã ghi, cảm ơn."
 FLAG_NOTE_MAX = 500
 FLAG_PRIVATE_SECONDS = 1800   # chat riêng: "sai" không trích tin vẫn gắn vào câu trả lời gần nhất nếu cách chưa quá 30 phút
-FLAG_START = re.compile(r"^(sai|chua dung|khong dung)(?![a-z0-9])")   # chữ đã bỏ dấu, chữ thường, bỏ @tên
+FLAG_ACK_EVERY = 120           # nhóm: câu "Đã ghi" tối đa một lần mỗi 2 phút cho mỗi người gửi (nhịp riêng, không chung câu cố định 10 phút)
+FLAG_CAP = 30                  # nhóm: tối đa 30 dòng `flagged` mỗi giờ mỗi người gửi; quá thì bỏ (một dòng `flag_cap` mỗi giờ)
+FLAG_NOTE_IN_TURN = 200        # ghi chú báo sai đính vào lượt ngữ cảnh của câu bị chê
+_END = r"(?=$|[\s.,!?:;\-…])"
+FLAG_SAI = re.compile(rf"^sai{_END}")   # từ trọn "sai" (chữ thường, còn dấu: "sài", "sái" không khớp)
+_TAIL = r"(?:\s+(?:rồi|nhé|nha))?\s*(?:$|[.,:;!?\-…])"   # sau "không đúng" phải hết câu hay dấu câu: "không đúng hạn…" là câu hỏi
+FLAG_WRONG = re.compile(rf"^(?:chưa|không|ko|k) đúng{_TAIL}")
+FLAG_WRONG_PLAIN = re.compile(rf"^(?:chua|khong|ko|k) dung{_TAIL}")   # chỉ khi cả tin gõ không dấu
 LEADING_AT = re.compile(r"^(?:@\S+\s*)+")
 ASKED_MAX = 500
 ALL = "-1"                 # uid của @All trong nhắc tên zca-js: không phải nhắc một người
@@ -58,19 +65,20 @@ def send_to(msg: protocol.Message, ref: str, text: str, quote_msg_id: str | None
     return protocol.send(ref, msg.thread_id, text, quote_msg_id, group=msg.group)
 
 
-def fold(text: str) -> str:
-    """Chữ thường, bỏ dấu (đ → d), gộp khoảng trắng."""
-    text = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
-    return " ".join("".join(ch for ch in text if unicodedata.category(ch) != "Mn").lower().split())
+def unaccented(text: str) -> bool:
+    """Cả tin không có chữ có dấu tiếng Việt (người gõ không dấu)."""
+    return not any(ord(ch) > 127 for ch in text)
 
 
 def flag_words(msg: protocol.Message) -> bool:
-    """Chữ tin (bỏ @tên đã nhắc, bỏ dấu, chữ thường) bắt đầu bằng "sai", "chưa đúng" hay "không đúng"."""
+    """Chữ tin (bỏ @tên đã nhắc, chữ thường, còn dấu) bắt đầu bằng từ trọn "sai", hay "chưa/không/ko/k đúng" đứng một mình hoặc theo
+    sau là dấu câu ("không đúng, khách trả rồi"). Tin không dấu nào cũng nhận "chua/khong/ko/k dung". "Sài Gòn…", "không đúng hạn…",
+    "không dùng…" không phải báo sai."""
     text = msg.text or ""
     for item in sorted(msg.mentions, key=lambda mention: mention.pos, reverse=True):
         text = text[:item.pos] + text[item.pos + item.length:]
-    text = LEADING_AT.sub("", text.strip())
-    return bool(FLAG_START.match(fold(text).lstrip(" .,!?:;-")))
+    text = unicodedata.normalize("NFC", LEADING_AT.sub("", text.strip())).lower().lstrip(" .,!?:;-")
+    return bool(FLAG_SAI.match(text) or FLAG_WRONG.match(text) or (unaccented(text) and FLAG_WRONG_PLAIN.match(text)))
 
 
 def sender(msg: protocol.Message) -> str:
@@ -162,6 +170,9 @@ class Brain:
         self._sent: dict[str, collections.deque[float]] = collections.defaultdict(collections.deque)
         self._refs = 0
         self._asked: dict[str, tuple[str, str]] = {}      # ref lệnh gửi → (cuộc, mã tin câu hỏi), chờ kênh báo mã tin đã gửi
+        self._acked: dict[str, float] = {}                # người gửi (nhóm) → lúc gửi câu "Đã ghi" gần nhất
+        self._flags: dict[str, collections.deque[float]] = collections.defaultdict(collections.deque)   # người gửi (nhóm) → lúc các báo sai
+        self._flag_capped: dict[str, float] = {}          # người gửi → lúc ghi nhật ký `flag_cap` gần nhất
         self._last_reply: dict[str, tuple[float, str]] = {}   # cuộc → (lúc, mã tin câu hỏi) của câu trả lời bot gửi gần nhất
 
     def _ref(self) -> str:
@@ -278,13 +289,27 @@ class Brain:
 
     def _flag(self, msg: protocol.Message, user: User, now: float) -> Outcome | None:
         """Báo sai (ZALO-BOT-01 "Báo sai trên Zalo"): ghi nhật ký `flagged` gắn câu bị chê, đáp "Đã ghi, cảm ơn." không qua model, không
-        qua bộ lọc nhóm, không tính cầu dao. Nhịp 6 tin/phút và câu cố định nhóm (10 phút) vẫn áp cho câu đáp; hết lượt thì vẫn ghi."""
+        qua bộ lọc nhóm, không tính cầu dao. Nhịp 6 tin/phút và câu đáp có nhịp riêng (nhóm: một lần mỗi 2 phút mỗi người gửi); hết lượt, tin cũ thì vẫn ghi, không đáp."""
         flagged, asked, bot_id = self.flag_target(msg, now)
         if not flagged:
             return None
+        key = sender(msg)
+        if msg.group:
+            times = self._flags[key]
+            while times and now - times[0] >= SENDER_WINDOW:
+                times.popleft()
+            if len(times) >= FLAG_CAP:
+                if now - self._flag_capped.get(key, -SENDER_WINDOW - 1) < SENDER_WINDOW:
+                    return Outcome("flag_cap")
+                self._flag_capped[key] = now
+                return Outcome("flag_cap", log={"login": user.login, "msg_id": msg.msg_id, "outcome": "flag_cap", "group_id": msg.thread_id,
+                                                "from_id": msg.from_id})
+            times.append(now)
         commands: list[bytes] = []
-        if self.room(msg.thread_id, now) > 0 and self.fixed_ok(msg, now):
+        fresh = now - msg.ts_ms / 1000 <= STALE_SECONDS   # tin cũ (kênh nối lại): vẫn ghi nhật ký, không đáp
+        if fresh and self.room(msg.thread_id, now) > 0 and (not msg.group or now - self._acked.get(key, -FLAG_ACK_EVERY - 1) >= FLAG_ACK_EVERY):
             commands, _complete = self.reply(msg, FLAG_ACK, now, track=False)
+            self._acked[key] = now
         note = " ".join((msg.text or "").split())[:FLAG_NOTE_MAX]
         log = {"login": user.login, "msg_id": asked, "flag_msg_id": msg.msg_id, "bot_msg_id": bot_id, "kind": msg.kind,
                "outcome": "flagged", "ghi_chu": note, "from_id": msg.from_id, "replies": len(commands),

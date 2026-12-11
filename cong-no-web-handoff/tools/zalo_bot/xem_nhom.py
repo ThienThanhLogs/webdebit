@@ -42,8 +42,12 @@ def parse_day(text: str, end: bool = False) -> int:
 def read_log(folder: Path, since_ms: int, until_ms: int) -> list[dict]:
     """Dòng nhật ký trong khoảng, thêm `ms`. Dòng hỏng bỏ qua."""
     out = []
+    first = dt.datetime.fromtimestamp(since_ms / 1000, VN).strftime("%Y-%m")
+    last = dt.datetime.fromtimestamp(max(until_ms - 1, since_ms) / 1000, VN).strftime("%Y-%m")
     for path in sorted(folder.glob("????-??.jsonl")):
-        for line in path.read_text(encoding="utf-8").splitlines():
+        if not first <= path.stem <= last:
+            continue   # chỉ đọc file tháng trong khoảng
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():   # một byte hỏng không làm dừng lệnh
             try:
                 record = json.loads(line)
                 ms = int(dt.datetime.fromisoformat(record["at"]).timestamp() * 1000)
@@ -66,7 +70,8 @@ def group_ids(cfg: config.Config, everything: bool) -> list[str]:
 
 
 def _claim(rows: list[dict], used: set[int], first_ms: int, record: dict) -> tuple[int | None, str]:
-    """Chỉ số tin người nhắn là câu hỏi của lượt: theo mã tin (hộp thư mới có), rồi chữ câu hỏi, rồi giờ."""
+    """Chỉ số tin người nhắn là câu hỏi của lượt: theo mã tin nếu hàng hộp thư có `msg_id` (hộp thư hiện chưa lưu mã tin, nên thường
+    không có), rồi theo chữ câu hỏi (`question` của dòng answered), rồi theo giờ (tin chữ/ảnh gần nhất trước dòng nhật ký)."""
     near = [i for i, row in enumerate(rows) if row["chieu"] == "vao" and i not in used and first_ms - BACK_MS <= row["luc"] <= first_ms + SLACK_MS]
     for way, match in (("ma_tin", lambda row: row.get("msg_id") == record.get("msg_id")),
                        ("chu", lambda row: bool(record.get("question")) and row["chu"] == record["question"])):
@@ -105,10 +110,15 @@ def build_group(gid: str, records: list[dict], rows: list[dict]) -> dict:
     by_id: dict[str, list[dict]] = {}
     loose = []
     for record in records:
+        if record["outcome"] == "flag_cap":
+            continue   # dòng báo "người này báo sai quá nhiều", không phải một lượt hỏi
         if record["outcome"] == "flagged" and not record.get("msg_id"):
             loose.append({"luc": record["ms"], "ghi_chu": record.get("ghi_chu")})
         elif record.get("msg_id"):
             by_id.setdefault(record["msg_id"], []).append(record)
+    for msg_id in [key for key, recs in by_id.items() if all(r["outcome"] == "flagged" for r in recs)]:
+        # Báo sai của câu ngoài khoảng ngày (không còn dòng kết quả): liệt kê riêng kèm mã tin câu hỏi, không làm rơi.
+        loose += [{"luc": r["ms"], "ghi_chu": r.get("ghi_chu"), "msg_id": msg_id} for r in by_id.pop(msg_id)]
     used: set[int] = set()
     turns = [_turn(msg_id, recs, rows, used) for msg_id, recs in sorted(by_id.items(), key=lambda item: min(r["ms"] for r in item[1]))
              if any(r["outcome"] != "flagged" for r in recs)]
@@ -181,7 +191,8 @@ def render(data: dict) -> str:
             out.append("  " + " | ".join(facts))
             out += [f"  BÁO SAI [{_at(flag['luc'])}]: {flag['ghi_chu']}" for flag in turn["bao_sai"]]
             out += [f"  Sau đó [{_at(item['luc'])}] {item['nguoi'] or '?'}: {item['chu'] or '(không chữ)'}" for item in turn["sau"]]
-        out += [f"BÁO SAI không gắn được câu [{_at(flag['luc'])}]: {flag['ghi_chu']}" for flag in group["bao_sai_roi"]]
+        out += [f"BÁO SAI không gắn được câu [{_at(flag['luc'])}]: {flag['ghi_chu']}" + (f" (câu {flag['msg_id']})" if flag.get("msg_id") else "")
+                for flag in group["bao_sai_roi"]]
     total = data["tong_hop"]
     out += ["", "--- Tổng hợp ---", f"Số lượt: {total['so_luot']}", f"Theo kết quả: {total['theo_ket_qua']}",
             f"Bỏ qua theo lý do: {total['bo_qua_theo_ly_do']}", f"Báo sai: {total['bao_sai']}", f"Tiền: {total['tien_usd']} USD",

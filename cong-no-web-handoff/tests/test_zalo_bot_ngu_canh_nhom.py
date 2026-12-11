@@ -2,6 +2,7 @@
 nhóm ghi người hỏi; trích câu trả lời cũ thì lượt đó đứng cuối. Bộ trả lời giả, dữ liệu giả."""
 
 import asyncio
+import json
 import sys
 import tempfile
 import unittest
@@ -53,10 +54,11 @@ class BooksSaidTests(unittest.TestCase):
         plain = model.with_history("hỏi", [("a", "b")], NOW)
         self.assertNotIn(model.BOOK_NOTE, plain)
         self.assertNotIn("[An]", plain)
-        full = model.with_history("hỏi", [("[An] a", "b\nSổ đã nói: K (sổ 1)")], NOW, None, (), "An")
+        full = model.with_history("hỏi", [("[An] a", "b\nSổ đã nói: K (sổ 1)")], NOW, None, (), asker="An")
         self.assertIn(model.BOOK_NOTE, full)
         self.assertIn("Hỏi: [An] a", full)
         self.assertIn("do [An] hỏi", full)
+        self.assertNotIn(model.FOLLOW_NOTE, full)   # chưa có lượt nào được hỏi tiếp: không nói "ưu tiên lượt cuối"
 
 
 class ContextTests(unittest.TestCase):
@@ -95,7 +97,8 @@ class ContextTests(unittest.TestCase):
         ask(service, GROUP, message("m2", "khách B thì sao", frm="4444", name="Bình"))
         ask(service, GROUP, message("m3", "tháng trước?", frm="3333", name="An", quote="b1"))
         asked = [turn[0] for turn in record[2][1]]
-        self.assertEqual(asked, ["[Bình] khách B thì sao", "[An] nợ khách A?"])
+        self.assertEqual(asked, ["[Bình] khách B thì sao", "[An] nợ khách A?" + model.FOLLOW_MARK])
+        self.assertIn(model.FOLLOW_NOTE, model.with_history("q", record[2][1], NOW))
         ask(service, GROUP, message("m4", "tháng trước?", frm="3333", name="An"))
         self.assertEqual([turn[0] for turn in record[3][1]][-1], "[An] tháng trước?")   # không trích: giữ thứ tự thời gian
 
@@ -106,6 +109,34 @@ class ContextTests(unittest.TestCase):
         ask(service, GROUP, message("m2", "khách B thì sao", frm="4444", name="Bình"))
         ask(service, GROUP, message("m3", "hỏi", frm="3333", name="An", quote="khong-biet"))
         self.assertEqual([turn[0] for turn in record[2][1]], ["[An] nợ khách A?", "[Bình] khách B thì sao"])
+        self.assertNotIn(model.FOLLOW_NOTE, model.with_history("q", record[2][1], NOW))
+
+    def test_flagged_turn_stays_in_context_with_the_complaint(self):
+        record = []
+        service = make_service(record)
+        ask(service, GROUP, message("m1", "nợ khách A?", frm="3333", name="An"))
+        service.brain.memory.bot_asks["b1"] = "m1"
+        service.brain.memory.bot_msgs["b1"] = int(NOW)
+        flag = message("f1", "sai, khách này trả rồi", frm="3333", name="An", quote="b1")
+        service.on_line(json.dumps({"v": 1, "type": "message", "msg_id": "f1", "thread_id": "7777", "from_id": "3333", "ts": int(NOW * 1000),
+                                    "kind": "text", "text": flag.text, "thread_type": "group", "quote": {"owner_id": "999", "msg_id": "b1"}}).encode())
+        ask(service, GROUP, message("m2", "còn tháng trước?", frm="3333", name="An"))
+        said = record[1][1][0][1]
+        self.assertIn("(Người hỏi báo câu trả lời này sai: sai, khách này trả rồi)", said)
+        self.assertIn("Sổ đã nói: Khách A (sổ 12)", said)
+
+    def test_sent_line_with_a_ref_links_the_answer_but_a_page_send_does_not(self):
+        service = make_service([])
+        commands, _ = service.brain.reply(message("m1", "hỏi"), "đáp", NOW)
+        ref = json.loads(commands[0])["ref"]
+        service.on_line(json.dumps({"v": 1, "type": "sent", "ref": ref, "ok": True, "msg_id": "b9"}).encode())
+        self.assertEqual(service.brain.memory.bot_asks, {"b9": "m1"})
+        waiter = NS(done=lambda: False, set_result=lambda event: None)
+        commands, _ = service.brain.reply(message("m2", "hỏi"), "đáp", NOW)
+        ref = json.loads(commands[0])["ref"]
+        service.waiting[ref] = waiter
+        service.on_line(json.dumps({"v": 1, "type": "sent", "ref": ref, "ok": True, "msg_id": "b10"}).encode())
+        self.assertNotIn("b10", service.brain.memory.bot_asks)
 
 
 if __name__ == "__main__":

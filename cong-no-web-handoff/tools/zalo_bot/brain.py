@@ -134,7 +134,14 @@ class Service:
         target = next((turn for turn in alive if followed and len(turn) > 3 and turn[3] == followed), None)
         if target is not None:
             shown = [turn for turn in kept if turn is not target][-(HISTORY_TURNS - 1):] + [target]
-        return [(turn[1], turn[2]) for turn in shown]
+        return [(turn[1] + (model.FOLLOW_MARK if turn is target else ""), turn[2]) for turn in shown]
+
+    def mark_flagged(self, question_msg_id: str, note: str) -> None:
+        """Câu trả lời bị báo sai vẫn ở ngữ cảnh, kèm dòng báo sai để câu hỏi tiếp không lặp lại chỗ sai."""
+        line = f"(Người hỏi báo câu trả lời này sai: {note[:core.FLAG_NOTE_IN_TURN]})"
+        for key, turns in self._history.items():
+            self._history[key] = [(*turn[:2], f"{turn[2]}\n{line}", *turn[3:]) if len(turn) > 3 and turn[3] == question_msg_id else turn
+                                  for turn in turns]
 
     def label(self, msg: protocol.Message) -> str:
         """Tên người hỏi trong ngữ cảnh nhóm: tên hiển thị Zalo, không có thì "Người N" theo thứ tự thấy trong nhóm. Không đưa mã Zalo."""
@@ -193,6 +200,8 @@ class Service:
         self.counters.add(outcome.counter, now)
         if outcome.log is not None:
             self.write_log(outcome.log, now)
+        if outcome.counter == "zalo_flagged" and outcome.log and outcome.log.get("msg_id"):
+            self.mark_flagged(outcome.log["msg_id"], outcome.log.get("ghi_chu") or "")
         if outcome.counter != "duplicate":
             self.save_memory()
         self.note_message(event, outcome.counter, now)
