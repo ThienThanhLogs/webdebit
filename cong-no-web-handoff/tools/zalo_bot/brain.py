@@ -265,8 +265,10 @@ class Service:
             self.counters.add("hermes" if result.engine == "hermes" else "hermes_down", now)
         if result.outcome == "answered" and result.body:
             self._history.setdefault(user.zalo_id, []).append((now, question, result.body))
+        used = getattr(answerer, "model", None)   # model thật của câu: bộ Hermes mang tên model của nó (như nhật ký kênh web)
+        used = used if isinstance(used, str) and used else self.cfg.model
         self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": result.outcome, "bo": result.engine,
-                        "question": msg.text, "truncated": msg.truncated, "tools": result.tools, "problems": result.problems, "model": self.cfg.model,
+                        "question": msg.text, "truncated": msg.truncated, "tools": result.tools, "problems": result.problems, "model": used,
                         "cost_nano_usd": result.cost_nano_usd, "steps": result.steps, "latency_ms": int((now - started) * 1000),
                         "context_turns": len(history), "replies": len(commands), **({} if complete else {"rate_limited": True}),
                         **({"group_id": msg.thread_id, "from_id": msg.from_id} if msg.group else {})}, now)

@@ -345,6 +345,25 @@ class WebChoiceTests(unittest.TestCase):
         self.assertEqual([line["bo"] for line in lines], ["hermes", "bot", "hermes"])
         self.assertEqual(service.counters.snapshot(NOW)["hermes"], 2)
 
+    def test_zalo_hermes_down_falls_back_to_bot_counts_and_logs_bo_bot(self):
+        old = FakeAnswerer(answered())
+        down = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=hermes_tools.Sessions(),
+                                     budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                     api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
+                                     fallback=old, http=FakeHermes(hermes_tools.Sessions(), [hermes.HermesDown("x")]))
+        people = {"1111": config.User("1111", ADMIN.login, "admin")}
+        service = brain.Service(self.cfg, people, core.Memory(), clock=lambda: NOW, answerer=old, hermes_answerer=down,
+                                hermes_logins=frozenset({ADMIN.login}))
+
+        async def send(commands, *, record=True):
+            pass
+        service.send = send
+        asyncio.run(service.answer(people["1111"], protocol.Message("m1", "1111", "1111", int(NOW * 1000), "text", "hỏi", False)))
+        self.assertEqual(len(old.calls), 1)
+        line = json.loads((self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8").splitlines()[0])
+        self.assertEqual((line["bo"], line["outcome"]), ("bot", "answered"))
+        self.assertEqual(service.counters.snapshot(NOW)["hermes_down"], 1)
+
 
 class ConfigTests(unittest.TestCase):
     def users_file(self, data):
