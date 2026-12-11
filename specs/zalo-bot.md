@@ -90,7 +90,7 @@ hao: v7-zalo-bot (Python; user riêng; không nạp zca-js)
 ### Phần 1: Kênh Zalo
 
 - **Thư viện:** zca-js, API Zalo Web không chính thức (MIT; bản 2.3.0 trên npm ngày 14/11/2026; cần Node 18 trở lên; 8 phụ thuộc). Thư viện giả làm trình duyệt mở Zalo Web.
-- **Nick phụ:** người dùng tạo bằng SIM riêng, kết bạn với nick chính. **Không bao giờ dùng nick làm việc với khách** (nick đang chạy Zalo PC trên msi): nick đó bị khóa thì mất liên lạc với khách và mất đường thu tin của `zalo-agent`.
+- **Nick phụ:** người dùng tạo bằng SIM riêng, kết bạn với nick chính. **Không bao giờ dùng nick làm việc với khách** (nick đang chạy Zalo PC trên msi): nick đó bị khóa thì mất liên lạc với khách và mất đường thu tin của `zalo-agent`. **Sửa 11/12/2026:** kênh chạy bằng nick làm việc, người dùng chấp nhận rủi ro khóa nick ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#kênh-dùng-nick-làm-việc--đã-chốt-11122026)); "nick phụ" trong spec này từ đó là nick kênh đăng nhập.
 - **Rủi ro người dùng đã chấp nhận:**
   - README của zca-js ghi nick dùng thư viện có thể bị khóa hoặc cấm; DISCLAIMER của zalo-agent-cli ghi Zalo chủ động dò và chặn kiểu dùng này;
   - Zalo đổi giao thức thì thư viện gãy tới khi có bản sửa;
@@ -99,7 +99,7 @@ hao: v7-zalo-bot (Python; user riêng; không nạp zca-js)
   - Claude tạo file yêu cầu `login-request` trong thư mục của kênh. Kênh (vẫn trong hộp cát mạng) gọi `loginQR` và ghi ảnh QR quyền 0600: 3 mã liền, mỗi mã sống 100 giây. Claude chép ảnh gửi người dùng; người dùng quét bằng app Zalo của nick phụ. Ảnh QR chỉ mời một tài khoản vào phiên của `hao`, không chứa khóa của nick phụ.
   - Sau đó `hao` giữ `cookie`, `imei`, `userAgent` để tự đăng nhập lại khi khởi động (`login`). Ai có file này là điều khiển được nick phụ: file quyền 0600 của user kênh, không vào repo, log hay chat.
   - Tắt kiểm bản mới của thư viện (`checkUpdate`, gọi npm registry mỗi lần đăng nhập) và tắt in log của thư viện (in uid, tên); nâng bản do người làm, sau khi đọc diff.
-- **Một phiên web mỗi nick:** mở Zalo Web bằng nick phụ trên trình duyệt thì kênh tự ngắt. Người dùng zca-js còn báo đăng nhập nick vào Zalo PC cũng có thể làm listener bị đá (mã 3003). Nick phụ chỉ đăng nhập trên điện thoại.
+- **Một phiên web mỗi nick:** mở Zalo Web bằng nick phụ trên trình duyệt thì kênh tự ngắt (11/12/2026: Zalo Web của job bảo hiểm chạy cùng nick mà kênh không bị đá; theo dõi tiếp). Người dùng zca-js còn báo đăng nhập nick vào Zalo PC cũng có thể làm listener bị đá (mã 3003). Nick phụ chỉ đăng nhập trên điện thoại.
 - **Giữ phiên** (rút từ mã zca-js 2.3.0 và zalo-agent-cli):
   - rớt mạng thì đăng nhập lại bằng file đã lưu để có API mới, chờ 5 giây gấp đôi tới 5 phút. Không dùng tự nối của zca-js: nó không thử lại mã 1006 và không đặt lại bộ đếm lần thử;
   - mã 3000 hoặc 3003, hay 3 lần đóng sớm (nối chưa tới 60 giây) trong 10 phút, là bị phiên khác đá: kênh thôi tự nối và báo `kicked`, để không giành phiên qua lại với người đang dùng nick phụ;
@@ -392,7 +392,7 @@ Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt the
 
 - **Q1, model:** ĐÃ CHỐT. Claude qua API, chọn bằng số đo: chạy bộ 30 câu mẫu trên Haiku 5.5, Sonnet 5.5 và Opus 5.5, người dùng chọn model rẻ nhất không sai số tiền nào. Đo 4/12/2026: chọn Sonnet 5.5 ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md#bộ-câu-mẫu-chọn-model-q1)). Phương án khác là Gemini (repo có đường gọi Gemini cho ảnh, chưa có khóa chạy thật).
 - **Q2, ai chạy vòng gọi công cụ:** ĐÃ CHỐT. Tiến trình bộ não trên `hao`, gọi Messages API bằng SDK chính thức trong venv riêng. Không dùng Managed Agents vì lịch sử phiên nằm ở Anthropic tới khi xóa và đang beta.
-- **Q3, kênh:** ĐÃ CHỌN ngày 22/11/2026: zca-js với nick phụ ([Phần 1](#phần-1-kênh-zalo)).
+- **Q3, kênh:** ĐÃ CHỌN ngày 22/11/2026: zca-js với nick phụ ([Phần 1](#phần-1-kênh-zalo)). **Sửa 11/12/2026:** zca-js với nick làm việc ("giu nick lam viec", [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#kênh-dùng-nick-làm-việc--đã-chốt-11122026)).
 - **Q4, chi phí:** **ĐÃ CHỐT 24/11/2026** (người dùng nhờ Claude chốt): trần 3 USD mỗi ngày giờ VN trong lúc thử; chạm trần thì không gọi model, trả "Hôm nay đã hết hạn mức hỏi, mai hỏi lại giúp mình.", đếm `over_budget`. Ngày 7/12/2026 người dùng nâng trần lên 10 USD/ngày (cấu hình chặn trên 10, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md) Q4); nâng nữa cần quyết định mới. Ước tính thô với bảng giá hiện hành, chưa đo. Kênh zca-js không tốn phí ngoài SIM cho nick phụ; tiền nằm ở model (giá vào / ra mỗi triệu token):
   - Opus 5.5 (4 / 20 USD): khoảng 0,12–0,22 USD mỗi câu, tức 75–130 USD/tháng nếu hỏi 20 câu mỗi ngày;
   - Sonnet 5.5 (2 / 10 USD): khoảng một nửa, 40–65 USD/tháng;
@@ -425,7 +425,7 @@ Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt the
   Phần "Không gửi" còn: chữ tin chat, ảnh chuyển khoản, số tài khoản, số điện thoại, ghi chú, lý do và số tham chiếu gõ tay (sửa ô loại này thì chỉ gửi tên ô), email đăng nhập. Mã: `TRIP_TEXT`, `EVENT_SHAPE`, `FREE_TEXT_FIELDS` trong `tools.py`; bộ kiểm số coi các chữ này là trường tên (`NAME_FIELDS` trong `verify.py`).
 - **Q6, nhật ký hỏi đáp:** ĐÃ CHỐT. Giữ 90 ngày trên `hao`.
 - **Q7, truy vấn tự do (tầng C):** ĐÃ CHỐT. Chỉ làm sau khi tầng A và B đạt số đo; cần migration nên có spec con.
-- **Q8, phạm vi trả lời:** ĐÃ CHỐT. Chỉ chat riêng. Không trả lời trong nhóm có khách, kể cả khi mở rộng; nick phụ không vào nhóm khách. **Sửa 11/12/2026** (người dùng chọn "Quyền admin", [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#q8-sửa-đổi--đã-chốt-11122026)): trả lời mọi người nhắn trong nhóm nội bộ có trong mục `groups`, bằng login và quyền của dòng nhóm; vẫn không trả lời nhóm có khách.
+- **Q8, phạm vi trả lời:** ĐÃ CHỐT. Chỉ chat riêng. Không trả lời trong nhóm có khách, kể cả khi mở rộng; nick phụ không vào nhóm khách. **Sửa 11/12/2026** (người dùng chọn "Quyền admin", [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#q8-sửa-đổi--đã-chốt-11122026)): trả lời mọi người nhắn trong nhóm nội bộ có trong mục `groups`, bằng login và quyền của dòng nhóm; vẫn không trả lời nhóm có khách. Từ 11/12/2026 quản lý bật/tắt nhóm trên trang Bot Zalo, gõ đúng tên nhóm mới bật ([`bot-zalo-trang.md`](bot-zalo-trang.md#tab-nhóm-zalo)).
 
 ## Ngoài phạm vi
 

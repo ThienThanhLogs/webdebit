@@ -128,7 +128,8 @@ class ServiceInboxTests(unittest.TestCase):
 
     def test_channel_online_asks_group_names_and_only_listed_names_are_kept(self):
         out = self.service.on_line(line(type="state", state="online"))
-        self.assertEqual([json.loads(item) for item in out], [{"v": 1, "type": "group_name", "thread_id": "7777"}])
+        self.assertEqual([json.loads(item) for item in out], [{"v": 1, "type": "group_name", "thread_id": "7777"},
+                                                              {"v": 1, "type": "list_groups"}])   # kênh 0.4.0: mọi nhóm nick đang ở
         self.assertEqual(self.service.on_line(line(type="state", state="connecting")), [])
         self.service.on_line(line(type="group_name", thread_id="7777", name="Test"))
         self.service.on_line(line(type="group_name", thread_id="9999", name="Khách"))

@@ -19,6 +19,7 @@ const QR_ATTEMPTS = 3; // 3 mã QR liền, mỗi mã sống 100 giây
 const LOGIN_TRIES = 3; // đăng nhập bằng file lỗi 3 lần liền thì coi như phải quét QR lại
 const REFRESH_PAUSE = 5000; // nghỉ giữa lúc đóng phiên cũ và đăng nhập lại (zca-js #331: đóng không sạch thì bị đá)
 const CLOSE_CODE = { 1000: "closed_rapidly", 1006: "abnormal_closure", 3000: "duplicate_connection", 3003: "kick_connection" };
+const INFO_BATCH = 50; // nhóm mỗi lần gọi getGroupInfo khi lấy danh sách nhóm cho trang Bot Zalo
 
 function writePrivate(file, data, encoding) {
   const tmp = `${file}.tmp-${process.pid}`;
@@ -235,6 +236,30 @@ class ZaloSession extends EventEmitter {
       return core.nameOf(info?.gridInfoMap?.[groupId]?.name);
     } catch {
       this.emit("note", "group_name_failed");
+      return null;
+    }
+  }
+
+  // Mọi nhóm nick đang ở, kèm tên và số thành viên, cho trang Bot Zalo chọn nhóm: getAllGroups lấy mã, getGroupInfo lấy tên
+  // theo lô INFO_BATCH. Lỗi hay chưa online thì null; không đổi trạng thái phiên.
+  async listGroups() {
+    if (!this.api || this.state !== "online") return null;
+    try {
+      const all = await this.api.getAllGroups();
+      const ids = Object.keys(all?.gridVerMap ?? {}).filter((id) => core.ID.test(id)).slice(0, core.MAX_GROUPS);
+      const groups = [];
+      for (let start = 0; start < ids.length; start += INFO_BATCH) {
+        const batch = ids.slice(start, start + INFO_BATCH);
+        const info = await this.api.getGroupInfo(batch);
+        for (const id of batch) {
+          const item = info?.gridInfoMap?.[id];
+          const members = Number.isSafeInteger(item?.totalMember) && item.totalMember >= 0 ? item.totalMember : null;
+          groups.push({ thread_id: id, name: core.nameOf(item?.name), members });
+        }
+      }
+      return groups;
+    } catch {
+      this.emit("note", "list_groups_failed");
       return null;
     }
   }

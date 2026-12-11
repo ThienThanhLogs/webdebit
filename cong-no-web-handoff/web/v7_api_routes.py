@@ -159,7 +159,8 @@ QUIET_POSTS = {
     v7_hoi_ghim.OPEN_PATH: v7_hoi_ghim.open_pin,
     # HOI-MAN-01 mục 7: xóa một cuộc hỏi đã lưu; các cuộc ở bộ não, API chỉ chuyển theo login đã giải.
     v7_hoi_cuoc.DELETE_PATH: v7_hoi_cuoc.delete,
-    v7_bot_zalo.SEND_PATH: v7_bot_zalo.send,   # trang Bot Zalo (chỉ quản lý): nick phụ gửi tin vào cuộc trong danh sách
+    v7_bot_zalo.SEND_PATH: v7_bot_zalo.send,   # trang Bot Zalo (chỉ quản lý): nick của bot gửi tin vào cuộc trong danh sách
+    v7_bot_zalo.GROUPS_PATH: v7_bot_zalo.toggle,   # trang Bot Zalo: bật/tắt bot cho một nhóm (gõ đúng tên nhóm khi bật)
     v7_client_log.PATH: v7_client_log.post,   # GHI-CAU-BAO-01: chỉ in một dòng vào log
 }
 
@@ -251,6 +252,7 @@ GET_HANDLERS: dict[str, GetRoute] = {
     v7_hoi_cuoc.VIEW_PATH: lambda parts, runner, actor: v7_hoi_cuoc.view(parts.query, actor),
     v7_bot_zalo.PATH: _no_query(lambda runner, actor: v7_bot_zalo.overview(actor)),   # trang Bot Zalo, chỉ quản lý
     v7_bot_zalo.VIEW_PATH: lambda parts, runner, actor: v7_bot_zalo.view(parts.query, actor),
+    v7_bot_zalo.GROUPS_PATH: _no_query(lambda runner, actor: v7_bot_zalo.groups(actor)),   # trang Bot Zalo: nhóm của nick
     # Số đệm menu Quản trị: ba nguồn của Việc cần làm, chỉ phần hàm đếm cần.
     "/api/v7/todo-badge": lambda parts, runner, actor: (
         200, v7_todo_badge.handle_get(parts.query, runner, v7_api_state.READS, v7_api_state.INBOX, actor)),

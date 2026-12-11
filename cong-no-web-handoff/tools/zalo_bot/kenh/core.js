@@ -9,6 +9,8 @@ const MAX_TEXT_OUT = 2000;
 const ID = /^[0-9A-Za-z_.:-]{1,64}$/;
 const CODE = /^[a-z_]{1,40}$/;
 const MAX_NAME = 100; // tên người gửi, tên nhóm gửi lên bộ não (trang Bot Zalo): dài hơn thì cắt
+const MAX_GROUPS = 500; // nhóm tối đa trong danh sách gửi lên trang Bot Zalo
+const GROUP_PAGE = 20; // nhóm mỗi dòng `groups`: 20 × ~500 byte (tên 100 ký tự UTF-8) vẫn dưới MAX_LINE của bộ não
 const THREAD_USER = 0; // ThreadType.User của zca-js (models/Enum.ts)
 const THREAD_GROUP = 1; // ThreadType.Group: tin nhóm chuyển lên bộ não kèm `thread_type`, bộ não chỉ trả lời nhóm trong danh sách
 // msgType của zca-js (utils.ts): chữ là "webchat" với content là chuỗi; còn lại content là object.
@@ -63,6 +65,7 @@ function parseCommand(raw) {
     return { drop: "bad_json" };
   }
   if (!data || typeof data !== "object" || data.v !== PROTOCOL_VERSION) return { drop: "bad_version" };
+  if (data.type === "list_groups") return { command: { type: "list_groups" } };   // trang Bot Zalo: mọi nhóm nick đang ở
   if (typeof data.thread_id !== "string" || !ID.test(data.thread_id)) return { drop: "bad_thread_id" };
   const threadType = data.thread_type ?? "user";
   if (threadType !== "user" && threadType !== "group") return { drop: "bad_thread_type" };
@@ -175,7 +178,17 @@ function vnClock(ms) {
   return { day: shifted.toISOString().slice(0, 10), hour: shifted.getUTCHours(), minute: shifted.getUTCMinutes() };
 }
 
+// Danh sách nhóm (hay null khi lấy lỗi) → các dòng `groups` gửi bộ não, mỗi dòng tối đa GROUP_PAGE nhóm, dòng cuối có `last`.
+function groupPages(groups) {
+  if (!Array.isArray(groups)) return [{ type: "groups", ok: false, groups: [], last: true }];
+  const pages = [];
+  for (let start = 0; start < groups.length || start === 0; start += GROUP_PAGE) {
+    pages.push({ type: "groups", ok: true, groups: groups.slice(start, start + GROUP_PAGE), last: start + GROUP_PAGE >= groups.length });
+  }
+  return pages;
+}
+
 module.exports = {
-  PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, MAX_NAME, ID, CODE, THREAD_USER, THREAD_GROUP,
-  kindOf, normalize, nameOf, encode, parseCommand, LineBuffer, Backoff, CloseJudge, Recent, vnClock,
+  PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, MAX_NAME, MAX_GROUPS, GROUP_PAGE, ID, CODE, THREAD_USER, THREAD_GROUP,
+  kindOf, normalize, nameOf, encode, parseCommand, groupPages, LineBuffer, Backoff, CloseJudge, Recent, vnClock,
 };

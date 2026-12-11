@@ -4,6 +4,8 @@ nằm ở bộ não (`tools/zalo_bot/trang_zalo.py`), API không giữ gì. Ch�
 - `GET /api/v7/bot-zalo` → `{"tinh_trang": {...}, "cuoc": [{"id", "loai", "ten", "tin_cuoi"}]}`.
 - `GET /api/v7/bot-zalo/cuoc?id=<16 hex>` → `{"cuoc": {"id", "loai", "ten", "tin": [...]}}`.
 - `POST /api/v7/bot-zalo/gui` `{"id": "<16 hex>", "chu": "…"}` → `{"da_gui": true, "cuoc": {...}}` sau khi kênh báo đã gửi.
+- `GET /api/v7/bot-zalo/nhom` → `{"nhom": [...], "lay_luc", "lich_su": [...]}`: mọi nhóm nick đang ở, nhóm nào bot đang trả lời.
+- `POST /api/v7/bot-zalo/nhom` `{"id", "bat": true, "ten": "<gõ đúng tên nhóm>"}` hay `{"id", "bat": false}` → như GET sau khi đổi.
 
 Login người gửi là người API đã giải (ACCESS-01), không lấy từ thân yêu cầu. Không đụng DB. Dòng bộ não trả qua lại các kiểm khuôn
 dưới đây; sai khuôn thì 503 như bộ não không chạy.
@@ -21,12 +23,18 @@ from v7_api_validate import ApiError
 PATH = "/api/v7/bot-zalo"
 VIEW_PATH = "/api/v7/bot-zalo/cuoc"
 SEND_PATH = "/api/v7/bot-zalo/gui"
+GROUPS_PATH = "/api/v7/bot-zalo/nhom"
 CHAT_ID = re.compile(r"^[0-9a-f]{16}$")
 CODE = re.compile(r"^[a-z_]{1,40}$")
 MAX_TEXT = 2000               # một tin Zalo (protocol.MAX_TEXT_OUT của bộ não)
 MAX_NAME = 120
 MAX_ROWS = 60
 SEND_SECONDS = 20             # bộ não chờ kênh tối đa 15 giây
+GROUP_SECONDS = 15            # bộ não chờ kênh trả danh sách nhóm tối đa 10 giây
+MAX_GROUPS = 600
+MAX_HISTORY = 50
+MAX_TYPED = 200
+GROUP_KEYS = ("id", "ten", "co_ten", "thanh_vien", "bat", "co_dinh", "roi_nhom", "bat_boi", "bat_luc")
 STATES = ("connecting", "online", "login_required", "login_pending", "kicked", "offline", "error", "sandbox_missing")   # protocol.STATES
 DOWN = (503, "BOT_ZALO_TAT", "Bot Zalo chưa chạy hoặc không trả lời. Bạn thử lại sau ít phút.")
 ERRORS = {
@@ -34,6 +42,12 @@ ERRORS = {
     "kenh": (409, "KENH_KHONG_CHAY", "Kênh Zalo đang không chạy, chưa gửi được. Tin vẫn giữ trong ô."),
     "nhip": (429, "QUA_NHIP", "Cuộc này vừa nhận 6 tin trong một phút. Đợi một phút rồi gửi lại."),
     "zalo": (502, "ZALO_LOI", "Zalo chưa nhận tin. Bạn thử gửi lại."),
+}
+GROUP_ERRORS = {
+    "khong_co": (404, "NHOM_KHONG_CO", "Nick Zalo của bot không còn ở nhóm này, hoặc chưa đọc được tên nhóm. Bấm Đọc lại rồi thử lại."),
+    "ten_sai": (409, "TEN_NHOM_SAI", "Tên gõ vào chưa đúng tên nhóm. Gõ lại đúng từng chữ, kể cả dấu và chữ hoa."),
+    "co_dinh": (409, "NHOM_CO_DINH", "Nhóm này bật trong cấu hình máy chủ, trang không tắt được."),
+    "ghi": (500, "NHOM_GHI_LOI", "Bot chưa lưu được lựa chọn. Bạn thử lại."),
 }
 
 
@@ -49,7 +63,7 @@ def _text(value: object, limit: int, empty: bool = True) -> bool:
     return (value is None and empty) or (isinstance(value, str) and len(value) <= limit)
 
 
-def _send(message: dict, login: str, kind: str, timeout: float) -> dict:
+def _send(message: dict, login: str, kind: str, timeout: float, errors: dict[str, tuple[int, str, str]] = ERRORS) -> dict:
     try:
         reply = v7_hoi.HOI.transport({"v": 1, **message, "login": login}, timeout)
         if not isinstance(reply, dict) or reply.get("v") != 1 or reply.get("type") != kind or not isinstance(reply.get("ok"), bool):
@@ -58,7 +72,7 @@ def _send(message: dict, login: str, kind: str, timeout: float) -> dict:
         raise ApiError(*DOWN) from None
     if not reply["ok"]:
         code = reply.get("loi")
-        raise ApiError(*(ERRORS.get(code, DOWN) if isinstance(code, str) else DOWN))
+        raise ApiError(*(errors.get(code, DOWN) if isinstance(code, str) else DOWN))
     return reply
 
 
@@ -150,3 +164,57 @@ def send(raw: bytes, login: str) -> tuple[int, dict]:
         raise ApiError(400, "CHU_SAI", f"Tin phải có chữ và không quá {MAX_TEXT} ký tự.")
     reply = _send({"type": "zalo_gui", "id": wanted, "chu": text}, login, "zalo_gui", SEND_SECONDS)
     return 200, {"da_gui": True, "cuoc": _chat(reply.get("cuoc"), wanted)}
+
+
+def _group_row(row: object) -> dict:
+    if (not isinstance(row, dict) or not isinstance(row.get("id"), str) or not CHAT_ID.fullmatch(row["id"])
+            or not _text(row.get("ten"), MAX_NAME, empty=False) or not row["ten"]
+            or not all(isinstance(row.get(name), bool) for name in ("co_ten", "bat", "co_dinh", "roi_nhom"))
+            or not (row.get("thanh_vien") is None or _int(row["thanh_vien"]))
+            or not _text(row.get("bat_boi"), MAX_NAME) or not _ms(row.get("bat_luc"))):
+        raise ValueError("group shape")
+    return {name: row.get(name) for name in GROUP_KEYS}
+
+
+def _history_row(row: object) -> dict:
+    if (not isinstance(row, dict) or not _int(row.get("luc")) or not _text(row.get("ai"), MAX_NAME, empty=False)
+            or not isinstance(row.get("id"), str) or not CHAT_ID.fullmatch(row["id"])
+            or not _text(row.get("ten"), MAX_NAME, empty=False) or not isinstance(row.get("bat"), bool)):
+        raise ValueError("history shape")
+    return {name: row[name] for name in ("luc", "ai", "id", "ten", "bat")}
+
+
+def _groups(reply: dict) -> dict:
+    try:
+        rows, history = reply.get("nhom"), reply.get("lich_su")
+        if (not isinstance(rows, list) or len(rows) > MAX_GROUPS or not isinstance(history, list) or len(history) > MAX_HISTORY
+                or not _ms(reply.get("lay_luc"))):
+            raise ValueError("groups shape")
+        return {"nhom": [_group_row(row) for row in rows], "lay_luc": reply.get("lay_luc"), "lich_su": [_history_row(row) for row in history]}
+    except ValueError:
+        raise ApiError(*DOWN) from None
+
+
+def groups(login: str) -> dict:
+    """Mọi nhóm nick của bot đang ở (bộ não hỏi kênh nếu danh sách cũ hơn một phút) và nhóm nào bot đang trả lời."""
+    return _groups(_send({"type": "zalo_nhom"}, login, "zalo_nhom", GROUP_SECONDS, GROUP_ERRORS))
+
+
+def toggle(raw: bytes, login: str) -> tuple[int, dict]:
+    """Bật bot cho một nhóm (phải gõ đúng tên nhóm) hay tắt. Bộ não so tên và ghi lịch sử kèm login người bấm."""
+    try:
+        body = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        body = None
+    on = body.get("bat") if isinstance(body, dict) else None
+    if not isinstance(body, dict) or not isinstance(on, bool) or set(body) != ({"id", "bat", "ten"} if on else {"id", "bat"}):
+        raise ApiError(400, "NHOM_SAI", "Thiếu nhóm hoặc lựa chọn bật/tắt.")
+    if not isinstance(body["id"], str) or not CHAT_ID.fullmatch(body["id"]):
+        raise ApiError(400, "NHOM_SAI", "Mã nhóm không hợp lệ.")
+    message = {"type": "zalo_nhom_doi", "id": body["id"], "bat": on}
+    if on:
+        typed = body["ten"]
+        if not isinstance(typed, str) or not typed.strip() or len(typed) > MAX_TYPED:
+            raise ApiError(400, "TEN_NHOM_SAI", "Gõ đúng tên nhóm để xác nhận bật bot.")
+        message["ten"] = typed
+    return 200, _groups(_send(message, login, "zalo_nhom_doi", GROUP_SECONDS, GROUP_ERRORS))

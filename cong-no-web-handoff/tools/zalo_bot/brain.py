@@ -37,6 +37,7 @@ from . import (
     hop_thu,
     man_truoc,
     model,
+    nhom_zalo,
     protocol,
     state,
     tools,
@@ -90,6 +91,12 @@ class Service:
         self.inbox = hop_thu.Store(cfg.state_dir / hop_thu.DIR_NAME)   # trang Bot Zalo: tin đi qua bot của cuộc trong danh sách
         self.names: dict[str, str] = {}                                # tên file hộp thư → tên Zalo (người gửi, tên nhóm)
         self.waiting: dict[str, asyncio.Future] = {}                   # ref tin gửi từ trang Bot Zalo → chờ kênh báo `sent`
+        self.fixed_groups = frozenset(self.brain.groups)               # nhóm ở mục `groups` của cấu hình: trang không tắt được
+        self.picks = nhom_zalo.Picks(cfg.state_dir / nhom_zalo.FILE_NAME)   # nhóm bật/tắt trên trang Bot Zalo
+        self.listing = nhom_zalo.Listing()                             # mọi nhóm nick đang ở, lượt kênh trả gần nhất
+        nhom_zalo.merge(self)
+        if self.picks.broken:
+            print("zalo-bot: nhom-bat.json hỏng, coi như chưa bật nhóm nào trên trang", file=sys.stderr)
 
     def _spawn(self, coroutine) -> None:
         task = asyncio.get_running_loop().create_task(coroutine)
@@ -122,8 +129,15 @@ class Service:
             return []
         if isinstance(event, protocol.State):
             self.kenh.set(event.state, event.code, now)
-            # Kênh vừa chạy: hỏi tên các nhóm trong danh sách cho trang Bot Zalo (kênh trả dòng `group_name`).
-            return [protocol.group_name(group_id) for group_id in self.brain.groups] if event.state == "online" else []
+            if event.state != "online":
+                return []
+            # Kênh vừa chạy: hỏi tên các nhóm trong danh sách (dòng `group_name`) và mọi nhóm nick đang ở (các dòng `groups`,
+            # kênh 0.4.0; kênh cũ bỏ lệnh lạ) cho trang Bot Zalo.
+            self.listing.asked(now)
+            return [*(protocol.group_name(group_id) for group_id in self.brain.groups), protocol.list_groups()]
+        if isinstance(event, protocol.GroupPage):
+            nhom_zalo.on_page(self, event, now)
+            return []
         if isinstance(event, protocol.GroupName):
             if event.thread_id in self.brain.groups and event.name:
                 self.names[hop_thu.file_key(True, event.thread_id)] = event.name

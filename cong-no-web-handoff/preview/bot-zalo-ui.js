@@ -1,7 +1,8 @@
 (() => {
   'use strict';
   // Trang Bot Zalo (ZALO-BOT-01, specs/bot-zalo-trang.md), chỉ quản lý: tình trạng kênh và bot, các cuộc trong danh sách của bot
-  // (người ở `users`, nhóm ở `groups`), tin đi qua bot, nhắn qua nick phụ. Dữ liệu ở bộ não; trang đọc lại mỗi 8 giây khi tab mở.
+  // (người ở `users`, nhóm bật cho bot), tin đi qua bot, nhắn qua nick của bot. Dữ liệu ở bộ não; trang đọc lại mỗi 8 giây khi tab
+  // mở. Tab "Nhóm Zalo" (bật/tắt bot từng nhóm) ở bot-zalo-nhom.js.
   // Chữ gõ dở giữ riêng từng cuộc: đổi cuộc không mang chữ sang cuộc khác (tránh gửi nhầm nhóm).
   const F = CongNoFormat;
   const { esc } = F;
@@ -11,7 +12,7 @@
   const KENH = {
     online: ['ok', 'Kênh Zalo đang chạy'], connecting: ['warn', 'Kênh Zalo đang nối'],
     login_required: ['bad', 'Kênh Zalo cần quét QR lại'], login_pending: ['warn', 'Kênh Zalo đang chờ quét QR'],
-    kicked: ['bad', 'Nick phụ bị phiên Zalo khác đá ra'], offline: ['bad', 'Mất kết nối tới kênh Zalo'],
+    kicked: ['bad', 'Nick Zalo của bot bị phiên khác đá ra'], offline: ['bad', 'Mất kết nối tới kênh Zalo'],
     error: ['bad', 'Kênh Zalo báo lỗi'], sandbox_missing: ['bad', 'Kênh Zalo không chạy: chưa chặn mạng'],
   };
   const KIND = { image: '[ảnh]', sticker: '[sticker]', file: '[file]' };
@@ -35,6 +36,7 @@
     const day = dayName(ms);
     return day === 'Hôm nay' ? hm(ms) : day === 'Hôm qua' ? day : day.slice(0, 5);
   }
+  window.BotZaloTime = { short: shortWhen, full: ms => (dayName(ms) === 'Hôm nay' ? hm(ms) : `${hm(ms)} ${dayName(ms)}`) };   // tab Nhóm Zalo
   const usd = nano => (nano / NANO).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const online = () => overview?.tinh_trang.kenh.trang_thai === 'online';
 
@@ -110,7 +112,7 @@
     $('send').textContent = sending ? 'Đang gửi…' : 'Gửi';
     const count = len > MAX_TEXT - 200 ? ` ${len}/${MAX_TEXT} ký tự.` : '';
     $('send-note').textContent = !online() ? 'Kênh Zalo đang không chạy nên chưa gửi được. Chữ gõ dở vẫn giữ trong ô.'
-      : `Gửi bằng nick phụ của bot${current?.loai === 'nhom' ? ', cả nhóm thấy' : ''}. Ctrl+Enter để gửi.${count}`;
+      : `Gửi bằng nick Zalo của bot${current?.loai === 'nhom' ? ', cả nhóm thấy' : ''}. Ctrl+Enter để gửi.${count}`;
   }
 
   // Ô nhắn một dòng, cao dần theo chữ tới 6 dòng (khung tin ở 1280×560 còn chỗ).
