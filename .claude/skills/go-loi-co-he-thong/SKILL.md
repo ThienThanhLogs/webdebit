@@ -1,6 +1,6 @@
 ---
 name: go-loi-co-he-thong
-description: Quy trình gỡ lỗi trong repo webdebit: tìm nguyên nhân gốc trước khi sửa. Dùng khi gặp lỗi, test đỏ (local hoặc CI), số tiền/số dư lệch, Deploy hao đỏ hoặc hành vi lạ — trước khi đề xuất bất kỳ cách sửa nào.
+description: 'Quy trình gỡ lỗi trong repo webdebit: tìm nguyên nhân gốc trước khi sửa. Dùng khi gặp lỗi, test đỏ (local hoặc CI), số tiền/số dư lệch, Deploy hao đỏ hoặc hành vi lạ — trước khi đề xuất bất kỳ cách sửa nào.'
 ---
 
 **Mục đích:** sửa đúng gốc, không vá triệu chứng. Chưa xong bước 1 thì chưa đề xuất sửa.
