@@ -23,9 +23,9 @@ MAX_VERSIONS = 21
 LOGIN = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}$")   # config.LOGIN của bộ não
 BAD_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 SECONDS = 5
-DOWN = (503, "LOI_DAN_LOI", "Bot chưa chạy hoặc không trả lời, chưa đọc hay lưu được lời dặn. Bạn thử lại sau ít phút.")
-WRONG = (400, "LOI_DAN_SAI", "Lời dặn tối đa 2.000 chữ và không có ký tự lạ.")
-ERRORS = {"sai": WRONG, "ghi": (500, "LOI_DAN_GHI_LOI", "Bot chưa lưu được lời dặn. Bạn bấm Lưu lại.")}
+DOWN: tuple[int, str, str] = (503, "LOI_DAN_LOI", "Bot chưa chạy hoặc không trả lời, chưa đọc hay lưu được lời dặn. Bạn thử lại sau ít phút.")
+WRONG: tuple[int, str, str] = (400, "LOI_DAN_SAI", "Lời dặn tối đa 2.000 chữ và không có ký tự lạ.")
+ERRORS: dict[str, tuple[int, str, str]] = {"sai": WRONG, "ghi": (500, "LOI_DAN_GHI_LOI", "Bot chưa lưu được lời dặn. Bạn bấm Lưu lại.")}
 
 
 def clean(text: object) -> str:

@@ -20,7 +20,20 @@ import v7_role  # noqa: E402
 from test_zalo_bot_hermes import TOTALS, FakeHermes  # noqa: E402
 from test_zalo_bot_model import ADMIN, NOW, FakeClient, Opener, final  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
-from zalo_bot import brain, budget, config, core, hermes, hermes_tools, loi_dan, model, protocol, state, tools, webapi  # noqa: E402
+from zalo_bot import (  # noqa: E402
+    brain,
+    budget,
+    config,
+    core,
+    hermes,
+    hermes_tools,
+    loi_dan,
+    model,
+    protocol,
+    state,
+    tools,
+    webapi,
+)
 from zalo_bot import web as web_channel  # noqa: E402
 from zalo_bot.protocol import ProtocolError  # noqa: E402
 
