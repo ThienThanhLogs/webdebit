@@ -84,6 +84,7 @@ NAME_FIELDS = frozenset({"ten", "name", "display_name", "customer_name", "mat_ha
                          # dịch vụ hay chi hộ của loại phụ phí (loai_phu_phi, 7/12/2026)
                          "cot", "khu", "vai_tro", "loai", "ly_do_xu_ly", "cach_hieu"})
 # `last`, `next`: lượt chạy trước, sau của việc định kỳ (`may_chay`); 11/12/2026 bộ chấm thấy bot không nói được giờ lượt kiểm booking.
+MONTH_FIELDS = frozenset({"thang", "month", "den_thang_no", "thang_no_cu_nhat"})   # cùng các trường `*_month`; giá trị có thể là ngày mùng 1
 DATE_FIELDS = frozenset({"thang", "ngay", "tu_ngay", "den_ngay", "den_thang_no", "tra_lan_cuoi", "chuyen_gan_nhat", "thang_no_cu_nhat", "luc",
                          "as_of", "month", "date", "day", "at", "checked_at", "finished_at", "started_at", "last", "next"})
 # Số đếm API đặt tên tiếng Anh (`tong_quan` hôm nay: chuyến, phiếu, phiếu hủy; `bang_thu` tháng: số khách trả). 7/12/2026: bản nháp
@@ -219,6 +220,9 @@ def fill(draft: str, results: list[object]) -> tuple[str, list[tuple[int, int]]]
             raise FillError(f"{match.group(0)} (trường này không trích được; tiền, tên sổ, ngày, số đếm mới được)")
         if kind == "name" and path[-1] in COUNT_FIELDS and isinstance(value, int) and not isinstance(value, bool):
             kind = "count"   # `booking`: số booking (chữ) ở chuyến, số chuyến theo booking (số) ở Báo cáo tháng
+        if kind == "date" and (path[-1] in MONTH_FIELDS or path[-1].endswith("_month")) and isinstance(value, str) \
+                and re.fullmatch(r"\d{4}-\d{2}-01", value.strip()):
+            value = value.strip()[:7]   # tháng lưu là ngày mùng 1 (`debt_month`): "08/2026", không "từ tháng 01/08/2026" (12/12/2026)
         text = _render(kind, value) if not isinstance(value, (dict, list)) else None
         if text is None:
             raise FillError(match.group(0))

@@ -103,6 +103,12 @@ class FillTests(unittest.TestCase):
         self.assertEqual(verify.fill("{t1.thang} {t1.tra_lan_cuoi} mã {t1.khach_id} {t1.ti_le_phan_tram}%", data)[0],
                          "10/2026 05/10/2026 mã 7 80,5%")
 
+    def test_a_month_stored_as_its_first_day_is_written_as_a_month(self):
+        """12/12/2026: `oldest_open_month` là ngày mùng 1, hai bộ đều viết "nợ cũ nhất từ tháng 01/08/2026"."""
+        data = [{"khach_no_nhieu_nhat": [{"oldest_open_month": "2026-08-01"}], "thang": "2026-11-01", "tra_lan_cuoi": "2026-11-01"}]
+        self.assertEqual(verify.fill("từ tháng {t1.khach_no_nhieu_nhat.0.oldest_open_month}, {t1.thang}, trả {t1.tra_lan_cuoi}", data)[0],
+                         "từ tháng 08/2026, 11/2026, trả 01/11/2026")
+
     def test_urls_written_by_the_model_are_removed(self):
         self.assertEqual(verify.strip_urls("Xem https://evil.example/x?a=1 hoặc www.evil.example ngay."), "Xem  hoặc  ngay.")
 
