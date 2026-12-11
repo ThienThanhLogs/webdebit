@@ -200,7 +200,7 @@ def image(query: str, login: str) -> tuple[str, bytes]:
 
 def image_headers(kind: str, length: int) -> tuple[tuple[str, str], ...]:
     """Đầu trả lời của ảnh: loại đã kiểm, không đoán loại, chỉ trình duyệt của người xem giữ (ảnh có thể là chuyển khoản)."""
-    return (("Content-Type", kind), ("Content-Length", str(length)), ("Cache-Control", "private, max-age=86400"),
+    return (("Content-Type", kind), ("Content-Length", str(length)), ("Cache-Control", "private, no-store"),
             ("X-Content-Type-Options", "nosniff"), ("Content-Disposition", "inline"), ("Referrer-Policy", "no-referrer"),
             ("Content-Security-Policy", "sandbox; default-src 'none'; frame-ancestors 'none'"))
 

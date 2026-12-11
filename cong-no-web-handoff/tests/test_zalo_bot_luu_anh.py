@@ -57,10 +57,11 @@ def image_line(msg_id, *, thread="1111", frm="1111", group=False, text=None, **e
 
 
 class FakeKenh:
-    """Writer giả: lệnh `fetch_image` thì trả dòng `image` theo `images` (mã tin → base64, hay mã lỗi); không trả nếu `silent`."""
+    """Writer giả: lệnh `fetch_image` thì trả dòng `image` theo `images` (mã tin → base64, hay mã lỗi), sau `delay` giây (0: lượt
+    vòng lặp kế); không trả nếu `silent`."""
 
-    def __init__(self, service, images, silent=False):
-        self.service, self.images, self.silent, self.lines = service, images, silent, []
+    def __init__(self, service, images, silent=False, delay=0.0):
+        self.service, self.images, self.silent, self.delay, self.lines = service, images, silent, delay, []
 
     def write(self, data):
         item = json.loads(data)
@@ -69,7 +70,7 @@ class FakeKenh:
             got = self.images.get(item["msg_id"], "no_image")
             reply = (line(type="image", msg_id=item["msg_id"], ok=True, du_lieu=got) if got != "no_image" and got != "too_big"
                      else line(type="image", msg_id=item["msg_id"], ok=False, code=got))
-            asyncio.get_running_loop().call_soon(self.service.on_line, reply)
+            asyncio.get_running_loop().call_later(self.delay, self.service.on_line, reply)
 
     async def drain(self):
         return None
@@ -154,6 +155,44 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(self.store.prune(NOW), 1)   # còn hai ảnh, trần chỉ đủ một: xóa ảnh cũ hơn
         self.assertEqual(os.listdir(self.store.folder), [refs[2] + ".jpg"])
 
+    def test_prune_skips_odd_entries_and_files_it_cannot_delete(self):
+        refs = [anh_luu.ref_of("u-1111", f"m{i}") for i in range(2)]
+        for ref in refs:
+            self.store.save(ref, doc_anh.Image("image/jpeg", JPEG), NOW)
+        for ref in refs:
+            os.utime(self.store.folder / (ref + ".jpg"), (NOW - anh_luu.KEEP_SECONDS - 10,) * 2)
+        odd = self.store.folder / "thu-muc"
+        odd.mkdir()
+        os.utime(odd, (NOW - anh_luu.KEEP_SECONDS - 10,) * 2)
+        stuck = str(self.store.folder / (refs[0] + ".jpg"))
+        real_unlink = os.unlink
+
+        def unlink(path):
+            if str(path) == stuck:
+                raise PermissionError(path)
+            real_unlink(path)
+        with patch.object(anh_luu.os, "unlink", unlink):
+            self.assertEqual(self.store.prune(NOW), 1)   # file kẹt không chặn file sau; thư mục lạ không đụng
+        self.assertEqual(sorted(os.listdir(self.store.folder)), sorted([refs[0] + ".jpg", "thu-muc"]))
+        self.store.save(anh_luu.ref_of("u-1111", "m9"), doc_anh.Image("image/jpeg", JPEG), NOW)   # vẫn lưu được ảnh mới
+
+    def test_missing_file_of_a_young_message_reads_as_failed_not_expired(self):
+        self.assertEqual(self.store.state(self.ref, 3600), "loi")   # bộ não chạy lại giữa lúc tải: mất hàng chờ, chưa quá 90 ngày
+        self.assertEqual(self.store.state(self.ref, anh_luu.KEEP_SECONDS + 1), "het")
+        self.assertEqual(self.store.state(self.ref), "het")
+
+    def test_queue_keeps_at_most_four_requests_in_flight(self):
+        refs = {f"m{i}": anh_luu.ref_of("u-1111", f"m{i}") for i in range(anh_luu.MAX_PENDING + 1)}
+        accepted = [self.store.begin(msg_id, ref, NOW) for msg_id, ref in refs.items()]
+        self.assertEqual(accepted, [True] * anh_luu.MAX_PENDING + [False])
+        self.assertEqual(self.store.due(NOW), ["m0", "m1", "m2", "m3"])
+        self.assertEqual(self.store.due(NOW), [])
+        self.assertEqual(self.store.done("m1"), refs["m1"])
+        self.assertEqual(self.store.due(NOW), ["m4"])
+        self.assertFalse(self.store.claim("m9", NOW))    # còn chờ lượt: lượt đọc tự xin, coi như đang bay
+        self.assertTrue(self.store.claim("m9", NOW))
+        self.assertEqual(self.store.due(NOW), [])
+
 
 class ServiceTests(unittest.TestCase):
     def test_listed_chats_fetch_each_image_once_on_arrival_and_the_inbox_row_carries_the_ref(self):
@@ -166,7 +205,51 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(service.photos.load(private["anh"]).data, JPEG)
         group = inbox(service, "g-7777")[0]
         self.assertEqual((group["chu"], service.photos.state(group["anh"])), ("ảnh cont", "co"))   # ảnh nhóm không liên quan vẫn lưu
-        self.assertEqual(service.photos.pending, {})
+        self.assertEqual((service.photos.pending, service.photos.flying), ({}, set()))
+
+    def test_arrivals_queue_behind_four_requests_and_extra_images_are_dropped(self):
+        service = make_service()
+        kenh = FakeKenh(service, {}, silent=True)
+        total = anh_luu.MAX_PENDING + 2
+        run(service, kenh, [image_line(f"p{i}") for i in range(total)])
+        self.assertEqual(kenh.fetched(), ["p0", "p1", "p2", "p3"])
+        rows = [row for row in inbox(service, "u-1111") if row["loai"] == "image"]
+        self.assertEqual([("anh" in row) for row in rows], [True] * anh_luu.MAX_PENDING + [False, False])
+        self.assertEqual(service.counters.snapshot(NOW).get("anh_bo"), 2)
+        service.on_line(line(type="image", msg_id="p0", ok=True, du_lieu=JPEG))   # một lệnh xong: lệnh kế trong hàng đi
+        self.assertEqual(kenh.fetched(), ["p0", "p1", "p2", "p3", "p4"])
+        self.assertEqual(service.photos.state(rows[0]["anh"]), "co")
+
+    def test_reading_waits_for_the_arrival_fetch_instead_of_asking_again(self):
+        read = []
+        service = make_service(doc=lambda image: read.append(image.data) or (NS(name="doc_anh"), 0))
+        kenh = FakeKenh(service, {"p1": JPEG}, delay=0.05)   # kênh trả chậm: lượt đọc tới lúc ảnh còn đang tải
+        run(service, kenh, [image_line("p1")])
+        self.assertEqual((kenh.fetched(), read), (["p1"], [JPEG]))
+        self.assertEqual(service.photos.state(inbox(service, "u-1111")[0]["anh"]), "co")
+
+    def test_a_reconnect_resends_images_in_flight_through_the_new_connection(self):
+        read = []
+        service = make_service(doc=lambda image: read.append(image.data) or (NS(name="doc_anh"), 0))
+        old, new = FakeKenh(service, {}, silent=True), FakeKenh(service, {"p1": JPEG})
+
+        async def go():
+            service.writer = old
+            service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
+            for item in service.on_line(image_line("p1")):
+                old.write(item)
+            for _ in range(100):   # lượt đọc đang chờ dòng `image` của kết nối cũ
+                if "p1" in service._images:
+                    break
+                await asyncio.sleep(0)
+            self.assertIn("p1", service._images)
+            service.writer = new
+            anh_luu.attach(service, NOW)
+            while service._tasks:
+                await asyncio.gather(*list(service._tasks))
+        asyncio.run(go())
+        self.assertEqual((old.fetched(), new.fetched(), read), (["p1"], ["p1"], [JPEG]))
+        self.assertEqual(service.photos.state(inbox(service, "u-1111")[0]["anh"]), "co")
 
     def test_strangers_unlisted_groups_and_old_channels_fetch_nothing(self):
         service = make_service()
@@ -238,6 +321,8 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self.call(trang_zalo.ViewPhoto("a", "0" * 16, self.ref))["loi"], "khong_co")   # cuộc ngoài danh sách
         os.unlink(self.service.photos.folder / (self.ref + ".jpg"))
         self.assertEqual(self.call(trang_zalo.ViewPhoto("a", self.chat, self.ref))["loi"], "het")
+        rows = self.call(trang_zalo.ViewChat("chu@example.com", self.chat))["cuoc"]["tin"]
+        self.assertEqual(rows[0]["anh"]["tt"], "loi")   # tin mới mà mất file: trang báo không tải được, không gọi API
 
 
 class ApiTests(unittest.TestCase):
@@ -281,7 +366,7 @@ class ApiTests(unittest.TestCase):
     def test_headers_never_let_the_browser_guess_or_share(self):
         headers = dict(v7_bot_zalo.image_headers("image/jpeg", 10))
         self.assertEqual((headers["Content-Type"], headers["X-Content-Type-Options"]), ("image/jpeg", "nosniff"))
-        self.assertTrue(headers["Cache-Control"].startswith("private"))
+        self.assertEqual(headers["Cache-Control"], "private, no-store")
 
     def test_view_keeps_well_formed_photo_refs_only(self):
         good = {"luc": 1, "chieu": "vao", "tu": "nguoi", "ten": "Lan", "loai": "image", "chu": None}

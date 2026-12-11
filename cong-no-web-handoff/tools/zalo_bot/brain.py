@@ -375,6 +375,7 @@ class Service:
             self.writer.close()
         self.writer = writer
         self.kenh.attach(now)
+        anh_luu.attach(self, now)   # lệnh tải ảnh gửi qua kết nối cũ: gửi lại
         try:
             while True:
                 try:
@@ -402,7 +403,7 @@ class Service:
         now = self.clock()
         self.write_status()
         with contextlib.suppress(OSError):
-            self.photos.expire(now)   # ảnh kênh chưa trả sau 60 giây: coi là tải lỗi
+            anh_luu.tick(self, now)   # ảnh kênh chưa trả sau 60 giây: coi là tải lỗi; gửi tiếp hàng chờ
         if now - self._pruned_at >= PRUNE_EVERY:
             self._pruned_at = now
             self.brain.memory.prune(now)

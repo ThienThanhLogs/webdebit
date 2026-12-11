@@ -147,7 +147,7 @@ def _with_photo(service, item: dict) -> dict:
     if ref is None:
         return item
     try:
-        state = service.photos.state(ref)
+        state = service.photos.state(ref, service.clock() - item["luc"] / 1000)
     except (OSError, ValueError):
         state = "het"
     return {**item, "anh": {"ma": ref, "tt": state}}

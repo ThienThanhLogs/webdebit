@@ -178,9 +178,13 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
   `anh_luu.py`): tin ảnh của cuộc vào hộp thư (chat riêng của người trong danh sách, nhóm được bật) thì bộ não xin kênh tải ngay
   (`fetch_image`, cùng ràng buộc tải ở trên, kênh từ 0.5.0, không đổi kênh), ghi dòng hộp thư kèm mã ảnh (sha256 của tên file hộp
   thư và mã tin), kiểm loại bằng byte đầu rồi ghi `<state>/anh/<mã>.jpg|png|webp` (thư mục 0700, file 0600). Ảnh lưu cả khi bộ lọc
-  nhóm cho là không liên quan, nhưng chỉ ảnh qua luật đọc ở trên mới tới model; lượt đọc lấy file đã lưu, không tải lần hai. Tải
-  lỗi hay kênh không trả trong 60 giây: file rỗng `<mã>.loi`, không tải lại. Giữ 90 ngày theo giờ ghi file, xóa mỗi ngày; tổng quá
-  2 GB thì xóa ảnh cũ nhất trước. Nhật ký không có ảnh, mã ảnh hay chữ; chỉ bộ đếm (`anh_<mã lỗi>`, `anh_luu_loi`, `anh_luu_bo`).
+  nhóm cho là không liên quan, nhưng chỉ ảnh qua luật đọc ở trên mới tới model; lượt đọc lấy file đã lưu, hay chờ lệnh tải đang
+  bay, không tải lần hai. Tải theo hàng: tối đa 4 lệnh `fetch_image` đang bay, tổng 16 ảnh chờ; quá thì bỏ ảnh đó (`anh_bo`, trang
+  hiện "[ảnh]"). Kênh nối lại giữa lúc tải: lệnh đang bay gửi lại qua kết nối mới. Tải lỗi hay kênh không trả trong 60–120 giây (xét
+  mỗi phút): file rỗng `<mã>.loi`, không tải lại. Ghi file tạm, `fsync` rồi đổi tên. Giữ 90 ngày theo giờ ghi file, xóa mỗi ngày;
+  tổng quá 2 GB thì xóa ảnh cũ nhất trước; file không xóa được hay mục lạ trong thư mục thì bỏ qua. Bộ não chạy lại giữa lúc tải
+  (mất hàng chờ): ảnh không file, không dấu lỗi, tin chưa quá 90 ngày thì trang báo "không tải được". Nhật ký không có ảnh, mã ảnh
+  hay chữ; chỉ bộ đếm (`anh_<mã lỗi>`, `anh_luu_loi`, `anh_bo`).
   Kênh cũ (chưa có `fetch_image`) hay kênh đứt lúc tin tới: không lưu, trang hiện "[ảnh]".
 - **Tin được trích** lên bộ não theo khuôn `quote: {"owner_id", "msg_id"?}` (kênh lấy `quote.ownerId`, `quote.globalMsgId` của
   zca-js); `msg_id` dùng để nhận tin gọi thẳng bot, sau này dùng cho việc báo sai một câu trả lời.

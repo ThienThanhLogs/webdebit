@@ -7,15 +7,24 @@
   const { esc } = CongNoFormat;
   const URL_ANH = '/api/v7/bot-zalo/anh', KEEP = 120;
   const NOTE = { dang_tai: '[đang tải ảnh…]', loi: '[ảnh không tải được]', het: '[ảnh đã quá hạn]' };
-  const cache = new Map();   // mã ảnh → địa chỉ blob: (giữ tới khi rời trang, tối đa KEEP ảnh) hay 'het'
+  const cache = new Map();   // mã ảnh → địa chỉ blob: (giữ tới khi rời trang, chừng KEEP ảnh) hay 'het'
   let observer = null, chatId = null;
 
+  // Ảnh đang hiện (trong khung tin hay hộp xem lớn) thì không thu hồi blob của nó.
+  function shown(url) {
+    return [...document.querySelectorAll('#messages .bz-pic img, #pic-viewer img')].some(img => img.getAttribute('src') === url);
+  }
+
+  // Quá KEEP ảnh thì bỏ ảnh cũ nhất không còn hiện trên trang.
   function remember(ma, value) {
     cache.set(ma, value);
     if (cache.size <= KEEP) return;
-    const [oldest, url] = cache.entries().next().value;
-    cache.delete(oldest);
-    if (url !== 'het') URL.revokeObjectURL(url);
+    for (const [old, url] of cache) {
+      if (old === ma || (url !== 'het' && shown(url))) continue;
+      cache.delete(old);
+      if (url !== 'het') URL.revokeObjectURL(url);
+      return;
+    }
   }
 
   // Phần thân của một tin ảnh: ảnh nhỏ (chờ tải), hay câu ngắn theo tình trạng; chú thích ảnh (nếu có) ở dưới.
@@ -39,7 +48,7 @@
   async function load(button) {
     const ma = button.dataset.ma, id = chatId;
     try {
-      const response = await CongNoNet.fetchResponse(`${URL_ANH}?id=${id}&ma=${ma}`, { what: 'ảnh', cache: 'default', timeoutMs: 20000 });
+      const response = await CongNoNet.fetchResponse(`${URL_ANH}?id=${id}&ma=${ma}`, { what: 'ảnh', cache: 'no-store', timeoutMs: 20000 });
       if (response.status === 404) {
         remember(ma, 'het');
         if (button.isConnected) gone(button);

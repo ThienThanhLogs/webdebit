@@ -98,11 +98,11 @@ async def fetch(service, msg: protocol.Message) -> doc_anh.Image | None:
         return stored   # đã có, hay lượt tải lúc tin tới đã lỗi (đã đếm): không tải lại
     if service.writer is None:
         return None
-    asked = msg.msg_id in service.photos.pending   # kênh đang tải cho hộp thư: chờ dòng `image` đó, không xin lần hai
+    asked = msg.msg_id in service.photos.pending   # ảnh trong hàng tải cho hộp thư: lượt lưu tự đếm lỗi
     waiter = asyncio.get_running_loop().create_future()
     service._images[msg.msg_id] = waiter
     try:
-        if not asked:
+        if not service.photos.claim(msg.msg_id, service.clock()):   # kênh chưa được xin (hay ảnh còn chờ lượt): xin ngay
             await service.send([protocol.fetch_image(msg.msg_id)], record=False)
         got = await asyncio.wait_for(waiter, FETCH_WAIT)
     except TimeoutError:

@@ -24,7 +24,8 @@ Người thao tác: quản lý (QUYEN-01). Người dùng thường không thấ
    **Ảnh** (từ 11/12/2026, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#lưu-ảnh-trên-hao-hiện-trên-trang-bot-zalo--đã-chốt-11122026)):
    ảnh nhỏ trong khung tin (ô 200×200, ảnh hiện trọn, chỉ tải khi cuộn tới), chú thích ở dưới; bấm thì xem lớn trong hộp phủ, đóng
    bằng Esc, bấm ra ngoài hay nút Đóng. Ảnh chưa tải xong: "[đang tải ảnh…]"; kênh tải lỗi lúc tin tới: "[ảnh không tải được]"; file
-   không còn (quá 90 ngày): "[ảnh đã quá hạn]"; tin ảnh trước bản này (chưa lưu): "[ảnh]". Mất mạng lúc tải ảnh nhỏ: "Chưa tải được
+   không còn (quá 90 ngày): "[ảnh đã quá hạn]" (tin chưa quá 90 ngày mà mất file, như bộ não chạy lại giữa lúc tải: "[ảnh không
+   tải được]"); tin ảnh trước bản này (chưa lưu): "[ảnh]". Mất mạng lúc tải ảnh nhỏ: "Chưa tải được
    ảnh. Bấm để thử lại."
 5. **Nhắn:** ô chữ dưới cuộc đang mở, tối đa 2000 ký tự, nút Gửi (Ctrl+Enter cũng gửi). Bấm Gửi thì nút khóa tới khi có kết quả:
    - đã gửi: tin hiện trong cuộc, ô chữ trống;
@@ -95,7 +96,7 @@ API (chỉ quản lý: thêm `/api/v7/bot-zalo` vào `ADMIN_API_PREFIXES`; bộ 
 - `GET /api/v7/bot-zalo/cuoc?id=<16 hex>` → `{"cuoc": {"id", "loai", "ten", "tin": [{"luc", "chieu", "tu", "ten", "loai", "chu"}]}}`;
   không có cuộc: 404 `CUOC_KHONG_CO`. Tin ảnh đã lưu có thêm `"anh": {"ma": "<64 hex>", "tt": "co"|"dang_tai"|"loi"|"het"}`.
 - `GET /api/v7/bot-zalo/anh?id=<16 hex>&ma=<64 hex>` → byte ảnh, `Content-Type` theo loại bộ não kiểm bằng byte đầu và API kiểm lại
-  (JPEG, PNG, WebP), `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=86400`, CSP `sandbox`. Lỗi: 400 `ANH_SAI`
+  (JPEG, PNG, WebP), `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` (trang giữ ảnh trong bộ nhớ, không để đĩa trình duyệt), CSP `sandbox`. Lỗi: 400 `ANH_SAI`
   (mã sai khuôn), 404 `ANH_KHONG_CO` (mã không thuộc cuộc đó, hay cuộc ngoài danh sách), 404 `ANH_HET` (file không còn, tải lỗi),
   503 như trên. Trang đọc ảnh bằng `fetch` rồi hiện bằng `blob:` (CSP của trang chỉ cho ảnh `'self'` và `blob:`).
 - `POST /api/v7/bot-zalo/gui` `{"id": "<16 hex>", "chu": "…"}` → `{"da_gui": true, "cuoc": {…}}`. Lỗi: 400 `CHU_SAI` (rỗng, quá

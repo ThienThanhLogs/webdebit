@@ -171,8 +171,8 @@ cùng lúc ("xác nhận"), lý do: dùng lâu dài và thời gian thực.
   sách và người lạ: không tải, không lưu. Ảnh trong nhóm mà bộ lọc cho là không liên quan vẫn được lưu (vẫn là tin trong hộp thư)
   nhưng không gửi model; việc gửi model giữ đúng luật (a)(b)(c) của mục trên.
 - **Giữ 90 ngày** như hộp thư và nhật ký (Q6), quá hạn tự xóa mỗi ngày; trang hiện "[ảnh đã quá hạn]" khi file không còn, "[ảnh không
-  tải được]" khi lúc tin tới kênh tải lỗi, "[ảnh]" cho tin ảnh trước bản này. Tổng ảnh quá 2 GB thì xóa ảnh cũ nhất trước (Claude đặt,
-  để ảnh không làm đầy đĩa của `hao`, nơi có DB sổ).
+  tải được]" khi lúc tin tới kênh tải lỗi hay không trả trong 60–120 giây, "[ảnh]" cho tin ảnh trước bản này. Tổng ảnh quá 2 GB thì
+  xóa ảnh cũ nhất trước (Claude chốt mức này, để ảnh không làm đầy đĩa của `hao`, nơi có DB sổ; người dùng chưa chọn mức khác).
 - **Ai xem:** trang Bot Zalo, chỉ quản lý ([`QUYEN-01`](quyen-01.md)): ảnh nhỏ trong khung tin, bấm xem lớn. API trả ảnh chỉ khi mã ảnh
   nằm trong hộp thư của chính cuộc đó và cuộc còn trong danh sách.
 - **Rủi ro** (ghi kèm quyết định): ảnh chuyển khoản, biên lai gửi cho bot có số tài khoản, tên người chuyển, số tiền; nay
