@@ -244,6 +244,23 @@ class AnswererTests(unittest.TestCase):
         out = self.answer([hermes.HermesDown("x")])
         self.assertEqual((out.outcome, out.problems), ("error", ["hermes_down"]))
 
+    def test_when_hermes_is_full_the_bot_answers_at_once(self):
+        """11/12/2026: từ 4 câu cùng lúc Hermes chậm hẳn, 8 câu quá giờ cả 8; câu quá `BUSY_MAX` do bộ cũ trả lời ngay."""
+        fallback = FakeAnswerer(answered())
+        self.hermes = FakeHermes(self.sessions, [([], "Còn nợ.")], [TOTALS])
+        answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions, budget=self.budget,
+                                         api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
+                                         fallback=fallback, http=self.hermes)
+        for _ in range(hermes.BUSY_MAX):
+            answerer.slots.acquire()   # đang có đủ số câu Hermes chạy
+        out = answerer.answer(ADMIN, "khách A còn nợ bao nhiêu")
+        self.assertEqual((out.engine, out.problems, self.hermes.requests), ("bot", ["hermes_ban"], []))
+        self.assertEqual(fallback.calls[0][:2], (ADMIN.login, "khách A còn nợ bao nhiêu"))
+        answerer.slots.release()
+        out = answerer.answer(ADMIN, "khách A còn nợ bao nhiêu")
+        self.assertEqual((out.engine, len(fallback.calls)), ("hermes", 1))
+        self.assertTrue(answerer.slots.acquire(blocking=False))   # câu Hermes xong thì trả chỗ
+
     def test_slow_or_broken_hermes(self):
         self.assertEqual(self.answer([TimeoutError()]).outcome, "too_slow")
         out = self.answer([urllib.error.HTTPError("http://x", 401, "", {}, None)])
