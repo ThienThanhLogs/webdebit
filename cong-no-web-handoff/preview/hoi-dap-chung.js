@@ -38,7 +38,7 @@ globalThis.HoiDapChung = (() => {
     bang_thu: 'Xem phiếu thu', hua_tra: 'Xem hứa trả', bao_cao_thang: 'Xem báo cáo tháng', lan_cuoi_noi_chuyen: 'Xem lần nhắn gần nhất',
     tim_container: 'Tìm container', tra_tai_lieu: 'Tra quy tắc trong tài liệu', viec_da_lam: 'Xem việc đã làm', may_chay: 'Xem máy chạy',
     doi_xe: 'Xem đội xe', thu_chi: 'Xem thu chi', nhat_ky_web: 'Xem nhật ký web', viec_can_lam: 'Xem việc cần làm', tinh: 'Tính số',
-    dung_man: 'Dựng màn', viec_web: 'Xem bảng theo dõi việc', nguoi_dung_web: 'Xem ai dùng web', loai_phu_phi: 'Xem loại phụ phí',
+    dung_man: 'Dựng màn', man_co_san: 'Tra và dựng màn', viec_web: 'Xem bảng theo dõi việc', nguoi_dung_web: 'Xem ai dùng web', loai_phu_phi: 'Xem loại phụ phí',
     doc_anh: 'Đọc ảnh gửi kèm', phieu_thu_nhap: 'Soạn phiếu thu nháp', mo_dung_cho: 'Đặt nút mở đúng chỗ',
   };
   const buocTen = name => (Object.hasOwn(STEP_WORDS, name) ? STEP_WORDS[name] : 'Tra thêm');

@@ -8,8 +8,7 @@ description: Câu của quản lý - việc cần làm, máy có chạy không, 
 Vai trò người dùng thì không gọi các công cụ này, nói phần đó chỉ quản lý xem được.
 
 - `viec_can_lam`: số sổ còn việc trên menu, số mục theo loại, danh sách `cac_so`. `loai` lọc loại việc.
-  `chi_tiet_viec`: đúng chuyến và lý do của một sổ, mọi tháng; không dò từng tháng. Có `bo_qua_tiep` thì đọc tiếp.
-  `dang_tinh`, sổ lỗi hoặc nguồn chưa đọc được: kết quả có thể thiếu. Không suy lý do từ số đếm.
+  `chi_tiet_viec`: có `bo_qua_tiep` thì đọc tiếp. `dang_tinh`, sổ lỗi hoặc nguồn chưa đọc được: kết quả có thể thiếu.
 - `may_chay`: kiểm booking, việc định kỳ, máy Zalo. Có lỗi hay im lâu thì nói việc nào, từ lúc nào; ổn thì một câu.
 - `doi_xe` `thang`: tài xế còn ứng, xe còn chặng chưa phí. Theo tên tài xế hay biển số: gọi không `loai` để tìm id, rồi gọi lại
   với `loai` (`nguoi`/`xe`) và `id`.

@@ -15,5 +15,3 @@ description: Số cont của khách nào, chuyến và phiếu của khách tron
   mở Sổ khách. `dung_man` báo lỗi thì liệt kê 10 dòng đầu, nói còn bao nhiêu.
 - `bao_cao_thang` lệch nghĩa là còn chuyến cần nhập hay cần kiểm; không tự kết luận ai sai.
 - Đa số khách tính giá từng chuyến; chỉ một số khách có bảng giá (`co_bang_gia`). `chuyen_khac_bang_gia`: chuyến lệch bảng giá.
-
-`container_trung`: cont nhiều khách, mọi tháng và sổ gốc; chưa kết luận ghi nợ trùng.

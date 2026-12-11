@@ -28,7 +28,7 @@ from typing import Any
 
 import v7_office_mcp
 
-from . import man, mo_cho, model, phieu_nhap, tools
+from . import man, man_co_san, mo_cho, model, phieu_nhap, tools
 
 SERVER = {"name": "webdebit-so-web", "version": "1"}
 TICKET = re.compile(r"^[0-9a-f]{16}$")
@@ -123,6 +123,14 @@ class Sessions:
                 if built is not None:
                     session.man, session.man_args = built, args
                 return reply
+            if name == man_co_san.NAME:
+                if session.calls > model.MAX_TOOL_CALLS:
+                    return {"loi": "qua_so_lan_tra", "goi_y": "trả lời bằng kết quả đã có"}
+                built, used, reply = man_co_san.run(args, session.results, lambda tool, call: _look(session, tool, call),
+                                                    not session.text_only)
+                if built is not None:
+                    session.man, session.man_args = built, used
+                return reply
             if name == mo_cho.NAME:
                 opened, reply = model.run_open(args, session.results, session.calls)
                 if opened is not None:
@@ -141,14 +149,30 @@ class Sessions:
             return {"ma": f"t{len(session.results)}", **result}
 
     def table(self) -> v7_office_mcp.Table:
-        """Mọi công cụ của bot, `tinh`, `dung_man`, `phieu_thu_nhap` và `mo_dung_cho` (Hermes web chỉ trả lời trên web). Công cụ quản lý vẫn liệt kê vì một Hermes
+        """Mọi công cụ của bot, `tinh`, `dung_man`, `man_co_san`, `phieu_thu_nhap` và `mo_dung_cho`. Công cụ quản lý vẫn liệt kê vì một Hermes
         phục vụ mọi người; người vai trò user gọi thì `tools.run` trả `khong_co_cong_cu_nay`."""
-        definitions = [tool.schema() for tool in tools.TOOLS] + [model.CALC_TOOL, man.TOOL, phieu_nhap.TOOL, mo_cho.TOOL]
+        definitions = [tool.schema() for tool in tools.TOOLS] + [model.CALC_TOOL, man.TOOL, man_co_san.TOOL, phieu_nhap.TOOL, mo_cho.TOOL]
 
         def make(name: str) -> Callable[[dict[str, Any]], Any]:
             return lambda args: self.call(name, args)
 
         return {item["name"]: (item["description"], with_phien(item["input_schema"]), make(item["name"])) for item in definitions}
+
+
+def _look(session: Session, name: str, args: dict) -> tuple[int, dict, bool]:
+    """Một lần tra của `man_co_san` trong phiên: kết quả đã có trong câu (cùng công cụ, cùng tham số: lần tra sẵn, câu trước, lần
+    model đã gọi) thì dùng lại; không thì chạy như một lần Hermes gọi (`model.run_tool`, trần số lần theo lần gọi `man_co_san`),
+    nối vào kết quả và công thức của phiên. Lỗi ném `man_co_san.Miss`. Gọi khi đang giữ khóa của phiên."""
+    for index, (done, done_args) in enumerate(session.recipe):
+        if done == name and done_args == args and index < len(session.results):
+            return index + 1, session.results[index], False
+    result, error = model.run_tool(session.ctx, name, args, session.results, session.calls, session.gate)
+    if error:
+        raise man_co_san.Miss(result)
+    session.results.append(result)
+    session.recipe.append((name, dict(args)))
+    session.gate.seen(name, result)
+    return len(session.results), result, True
 
 
 def _parse(line: bytes) -> dict | None:

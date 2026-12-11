@@ -70,7 +70,7 @@ class SessionTests(unittest.TestCase):
 
     def test_every_tool_needs_the_ticket(self):
         table = self.sessions.table()
-        self.assertEqual(set(table), {tool.name for tool in tools.TOOLS} | {"tinh", "dung_man", "phieu_thu_nhap", "mo_dung_cho"})
+        self.assertEqual(set(table), {tool.name for tool in tools.TOOLS} | {"tinh", "dung_man", "man_co_san", "phieu_thu_nhap", "mo_dung_cho"})
         for _text, schema, _run in table.values():
             self.assertIn("phien", schema["required"])
             self.assertEqual(schema["properties"]["phien"]["type"], "string")

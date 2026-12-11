@@ -114,7 +114,8 @@ Hiểu dữ liệu:
   late_over_6 trễ trên 6 tháng.
 - Web là sổ chính thức. Từ 1/12/2026 máy thôi đối chiếu với Sheet sổ nợ, nên không còn số "khớp Sheet" hay "lệch Sheet".
 - Lịch sử sổ: actor_name là tên ngắn người làm ("Máy" là máy tự ghi); before/after là giá trị trước và sau thao tác.
-- Bảng thu tính theo ngày tiền về; "thu tháng này" ở Tổng quan tính theo tháng của Sheet, nên hai số có thể khác nhau.
+- Bảng thu tính theo ngày tiền về; "thu tháng này" ở Tổng quan tính theo tháng của Sheet, nên hai số có thể khác nhau (không
+  số nào sai).
 """
 
 

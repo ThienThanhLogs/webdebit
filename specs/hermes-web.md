@@ -60,9 +60,10 @@ trình duyệt → API web (v7_hoi) → socket kênh web → bộ não (v7-zalo-
 
 MCP qua `so_bridge.py` (dùng lại của HERMES-HAO-01) tới `/run/v7-hermes-web/so.sock`. Bộ não nghe socket này (thư mục `2750 v7zalobot:v7hermesweb`, socket 0660), container vào nhóm `v7hermesweb`.
 
-- `tools/list`: mọi công cụ của bot (`tools.TOOLS`), `tinh` và `dung_man` (màn ở ngăn phải trang Hỏi đáp, [`hoi-web.md`](hoi-web.md#màn-bot-dựng-hoi-man-01-mục-4); phiên giữ màn cuối, gửi kèm câu `answered`) và `phieu_thu_nhap` (phiếu thu nháp, [`hoi-web.md`](hoi-web.md#phiếu-thu-nháp-hoi-lam-01-mục-1); phiên giữ câu hỏi để kiểm số người hỏi đã gõ và các phiếu, gửi kèm câu `answered`) và `mo_dung_cho` (nút mở đúng chỗ, [`hoi-web.md`](hoi-web.md#nút-mở-đúng-chỗ-hoi-lam-01-mục-4); phiên giữ bộ nút cuối, gửi kèm câu `answered`), mỗi công cụ thêm `phien` (chuỗi, bắt buộc).
+- `tools/list`: mọi công cụ của bot (`tools.TOOLS`), `tinh` và `dung_man` (màn ở ngăn phải trang Hỏi đáp, [`hoi-web.md`](hoi-web.md#màn-bot-dựng-hoi-man-01-mục-4); phiên giữ màn cuối, gửi kèm câu `answered`) và `phieu_thu_nhap` (phiếu thu nháp, [`hoi-web.md`](hoi-web.md#phiếu-thu-nháp-hoi-lam-01-mục-1); phiên giữ câu hỏi để kiểm số người hỏi đã gõ và các phiếu, gửi kèm câu `answered`) và `mo_dung_cho` (nút mở đúng chỗ, [`hoi-web.md`](hoi-web.md#nút-mở-đúng-chỗ-hoi-lam-01-mục-4); phiên giữ bộ nút cuối, gửi kèm câu `answered`) và `man_co_san` (màn hay gặp, dưới đây), mỗi công cụ thêm `phien` (chuỗi, bắt buộc).
 - `tools/call`: bỏ `phien` khỏi tham số, tìm phiên. Không có hay hết hạn: lỗi `phien_sai`. Có: chạy như `model.Answerer` (`model.run_tool`: tối đa 8 lần, `tinh` chỉ với số đã có, `BookGate` khi nhiều sổ khớp tên, công cụ quản lý chỉ cho vai trò admin), kết quả có `ma: tN`, lưu vào phiên để bộ kiểm số dùng. Lỗi của công cụ (`phien_sai`, `qua_so_lan_tra`, `chua_chon_so`, tham số sai, API báo lỗi) trả về như kết quả thường `{"loi", "goi_y"}`, không cờ `isError`: Hermes ngắt cả máy chủ `so` 60 giây cho mọi người khi 3 lỗi MCP liền nhau (sửa 7/12/2026 sau khi một câu chạm trần 8 lần tra làm ba câu sau không tra được).
 - Phiên mở khi câu bắt đầu, đóng khi câu xong (cả khi lỗi); quá 120 giây tự hết.
+- `man_co_san` (12/12/2026, `tools/zalo_bot/man_co_san.py`): công thức dựng màn hay gặp nằm trong code thay vì trong kỹ năng. Hermes chỉ chọn `mau` (tình hình một khách, vì sao nợ tháng đổi, so hai khách, nợ từng tháng của khách, nợ cuối các tháng của khách, rủi ro, tuổi nợ, khách nợ nhiều nhất, nợ theo mặt hàng, nợ cuối tháng cả công ty, thu nhiều tháng, thu từng ngày, hứa lỡ hẹn, danh sách khách) và tham số (`khach_id`, `khach_id_2`, `thang`, `cac_thang`, `chi_tiet`, bộ lọc danh sách). Bộ não tự gọi các công cụ đọc của mẫu qua `model.run_tool` (`BookGate`, chặn theo vai trò, trường ra ngoài qua `KEEP`; một lần gọi `man_co_san` tính một lần vào trần 8 lần, mỗi mẫu tra tối đa 6 lần); mỗi kết quả vẫn là một `tN` riêng ghi công cụ và tham số thật, nên bộ kiểm số, dòng Sổ/Nguồn, ghim màn và màn câu trước chạy như khi Hermes tự gọi; kết quả cùng công cụ, cùng tham số đã có trong phiên (tra trước sổ N) thì dùng lại. Rồi dựng màn bằng `man.build` (thử dạng đủ trước, thiếu dữ liệu thì dạng gọn hơn), giữ như `dung_man`, và trả `goi_y` có câu mẫu với chỗ trống `{tN.…}` đúng mã. Kênh chỉ chữ (Zalo): tra đủ, không dựng màn. Công cụ con lỗi: trả lỗi đó kèm các kết quả đã có, như lỗi thường. Trang Hỏi đáp ghi bước này là "Tra và dựng màn".
 
 ## Container `hermes-web`
 
@@ -78,6 +79,7 @@ Mỗi kỹ năng là `scripts/hermes-web/skills/<tên>/SKILL.md`: phần đầu 
 
 - Lượt đầu gửi Hermes: `Mã phiên: …`, rồi `Vai trò người hỏi: quản lý|người dùng` (theo vai trò dò trên web, không phải theo file bot), rồi câu hỏi kèm ngữ cảnh. Dòng vai trò chỉ để chọn lời; công cụ quản lý vẫn chặn theo vai trò của phiên.
 - Thêm hay sửa kỹ năng là PR sửa file trong `skills/`, rồi cài lại bản compose và `up -d` (runbook). Hermes không tự viết hay sửa kỹ năng.
+- Kỹ năng không chép lại luật đã có trong `model.SYSTEM` (Hermes nhận cả hai) hay mô tả công cụ; màn hay gặp chỉ ghi tên mẫu `man_co_san`. Lời dặn ghép từ 19 998 còn 14 521 ký tự (12/12/2026).
 
 ## Hành vi và bất biến
 
@@ -96,6 +98,7 @@ Mỗi kỹ năng là `scripts/hermes-web/skills/<tên>/SKILL.md`: phần đầu 
 - [ ] Unit Python (Linux): khứ hồi MCP qua socket Unix thật của bộ não.
 - [ ] Unit: compose khóa (không ổ đĩa lạ, không docker socket, mạng kín, cổng ra chỉ Anthropic), `boot.py` chép cấu hình.
 - [ ] Unit: `boot.py` ghép mọi kỹ năng theo tên thư mục, bỏ dòng tiêu đề; kỹ năng sai khuôn hay SOUL quá dài thì không ghi file nào; mỗi kỹ năng trong repo đúng khuôn; chỗ trống trong câu mẫu bộ kiểm số điền được; cấu hình không có bộ `skills`, tắt lượt tự rút kinh nghiệm; dòng vai trò theo vai trò dò trên web.
+- [x] Unit Python `test_zalo_bot_man_co_san.py` (12/12/2026): mỗi mẫu dựng màn sạch bằng một lần gọi, câu mẫu điền được, kết quả trong phiên khớp công cụ và tham số thật; dùng lại kết quả có sẵn; dạng gọn khi thiếu dữ liệu; kênh chỉ chữ không dựng màn; tham số sai, công cụ con lỗi trả như kết quả thường; ghim màn phát lại ra cùng màn.
 - [ ] `npm run check` xanh.
 - [ ] Trên `hao`: container chạy, chỉ có công cụ `mcp-so`; vài câu của chủ sổ trả lời đúng số với web; câu của login user không thấy công cụ quản lý; mạng ra ngoài ngoài Anthropic bị chặn.
 - [ ] Người dùng tự hỏi thử rồi quyết mở cho mọi người.
