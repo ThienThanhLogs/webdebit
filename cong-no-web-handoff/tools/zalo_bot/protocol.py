@@ -7,7 +7,7 @@ Kênh → bộ não:
     {"v":1,"type":"hello","kenh_version":"0.1.0","own_id":"<uid nick phụ>"|null}
     {"v":1,"type":"state","state":"online","code":null}
     {"v":1,"type":"message","msg_id":"…","thread_id":"…","from_id":"…","ts":<ms>,"kind":"text","text":"…"[,"thread_type":"group"]}
-    {"v":1,"type":"sent","ref":"…","ok":true,"code":null}
+    {"v":1,"type":"sent","ref":"…","ok":true,"code":null[,"msg_id":"<mã tin vừa gửi>"]}
 Bộ não → kênh:
     {"v":1,"type":"send","ref":"…","thread_id":"…","text":"…","quote_msg_id":"…"|null[,"thread_type":"group"]}
     {"v":1,"type":"typing","thread_id":"…"[,"thread_type":"group"]}
@@ -22,6 +22,17 @@ Trang Bot Zalo (11/12/2026, specs/bot-zalo-trang.md), kênh 0.3.0: dòng `messag
 Chọn nhóm trên trang Bot Zalo (11/12/2026), kênh 0.4.0: bộ não hỏi mọi nhóm nick đang ở bằng `{"v":1,"type":"list_groups"}`, kênh trả
 một hay nhiều dòng `{"v":1,"type":"groups","ok":true,"groups":[{"thread_id","name","members"}],"last":false}` (tối đa 20 nhóm mỗi
 dòng, dòng cuối `last` là true; lấy lỗi thì một dòng `ok` false, `groups` rỗng).
+
+Bot tự nhận ra tin nhóm liên quan, đọc ảnh (11/12/2026, ZALO-BOT-01), kênh 0.5.0:
+- kênh gửi lại `hello` khi đã biết `own_id` (sau khi đăng nhập); `sent` kèm `msg_id` của tin vừa gửi. Tin trích lại một tin bot
+  gửi (`quote.msg_id`) là gọi thẳng bot; nhắc tên `own_id` là nhắc chủ nick (nick làm việc), không phải gọi bot.
+- `message` có thể kèm `mentions` (`[{"uid","pos","len"}]`, tối đa 20, vị trí tính theo ký tự Unicode của `text`) và `quote`
+  (`{"owner_id":"<uid người viết tin được trích>"[,"msg_id":"<mã tin được trích>"]}`). Tin ảnh có thể kèm `text` là chú thích ảnh.
+- Bộ não xin ảnh của một tin bằng `{"v":1,"type":"fetch_image","msg_id":"…"}`; kênh tải ảnh từ CDN Zalo rồi trả
+  `{"v":1,"type":"image","msg_id":"…","ok":true,"du_lieu":"<base64>"}` hay `{…,"ok":false,"code":"…"}`. Chỉ dòng `image` được dài
+  tới `MAX_IMAGE_LINE`; ảnh không ghi đĩa ở cả hai phía.
+Kênh cũ thiếu các khóa đó: bộ não không biết tin nào gọi thẳng bot (mọi tin chữ nhóm qua bộ lọc) và không xin ảnh
+(`anh_zalo.kenh_reads`).
 """
 
 from __future__ import annotations
@@ -32,6 +43,10 @@ from dataclasses import dataclass
 
 VERSION = 1
 MAX_LINE = 16_384          # byte mỗi dòng nhận; dài hơn thì bỏ cả dòng
+MAX_IMAGE_B64 = 2_000_000  # base64 của ảnh tối đa 1,5 MB (= doc_anh.MAX_B64)
+MAX_IMAGE_LINE = MAX_IMAGE_B64 + 1024   # riêng dòng `image` được dài tới đây
+MAX_MENTIONS = 20
+B64 = re.compile(r"^[A-Za-z0-9+/]+={0,2}$")
 MAX_TEXT_IN = 4000         # ký tự câu hỏi nhận vào; dài hơn thì cắt và đánh dấu `truncated`
 MAX_TEXT_OUT = 2000        # ký tự mỗi tin gửi; bộ não tự tách trước khi gửi
 ID = re.compile(r"^[0-9A-Za-z_.:-]{1,64}$")
@@ -74,6 +89,33 @@ class Message:
     truncated: bool
     group: bool = False     # tin trong nhóm: thread_id là mã nhóm
     from_name: str | None = None   # tên Zalo người gửi (kênh từ 0.3.0), chỉ để hiện trên trang Bot Zalo
+    mentions: tuple[Mention, ...] = ()   # người được nhắc tên trong `text` (kênh từ 0.5.0)
+    quote: Quote | None = None           # tin được trích (kênh từ 0.5.0)
+
+
+@dataclass(frozen=True)
+class Mention:
+    uid: str
+    pos: int      # vị trí trong `text`, tính theo ký tự
+    length: int
+
+
+@dataclass(frozen=True)
+class Quote:
+    """Tin mà tin này trả lời (trích): người viết và, nếu kênh có, mã tin đó (để biết người ta trả lời câu nào của bot)."""
+
+    owner_id: str
+    msg_id: str | None
+
+
+@dataclass(frozen=True)
+class ImageData:
+    """Ảnh kênh tải cho một lần `fetch_image`. `data` là base64 (chưa kiểm loại ảnh: `doc_anh.from_zalo` kiểm)."""
+
+    msg_id: str
+    ok: bool
+    data: str | None
+    code: str | None
 
 
 @dataclass(frozen=True)
@@ -103,6 +145,7 @@ class Sent:
     ref: str
     ok: bool
     code: str | None
+    msg_id: str | None = None   # kênh 0.5.0: mã tin vừa gửi (zca-js sendMessage), để biết tin nào trích lại tin của bot
 
 
 def _id(data: dict, key: str) -> str:
@@ -132,9 +175,45 @@ def _name(value: object) -> str | None:
     return value.strip()[:MAX_NAME]
 
 
-def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage:
+def _mentions(data: dict) -> tuple[Mention, ...]:
+    rows = data.get("mentions")
+    if rows is None:
+        return ()
+    if not isinstance(rows, list) or len(rows) > MAX_MENTIONS:
+        raise ProtocolError("bad_mentions")
+    out = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ProtocolError("bad_mentions")
+        pos, length = row.get("pos"), row.get("len")
+        if not isinstance(pos, int) or not isinstance(length, int) or isinstance(pos, bool) or isinstance(length, bool) \
+                or not (0 <= pos <= MAX_TEXT_IN and 0 <= length <= MAX_TEXT_IN):
+            raise ProtocolError("bad_mentions")
+        out.append(Mention(_id(row, "uid"), pos, length))
+    return tuple(out)
+
+
+def _quote(data: dict) -> Quote | None:
+    raw = data.get("quote")
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ProtocolError("bad_quote")
+    return Quote(_id(raw, "owner_id"), _optional_id(raw, "msg_id"))
+
+
+def _image(data: dict) -> ImageData:
+    ok, body = data.get("ok"), data.get("du_lieu")
+    if not isinstance(ok, bool):
+        raise ProtocolError("bad_ok")
+    if ok and not (isinstance(body, str) and 0 < len(body) <= MAX_IMAGE_B64 and B64.fullmatch(body)):
+        raise ProtocolError("bad_image")
+    return ImageData(_id(data, "msg_id"), ok, body if ok else None, _code(data))
+
+
+def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage | ImageData:
     """Một dòng kênh gửi → đối tượng đã kiểm. Sai khuôn: `ProtocolError` với mã ngắn."""
-    if len(line) > MAX_LINE:
+    if len(line) > MAX_IMAGE_LINE:
         raise ProtocolError("too_long")
     try:
         data = json.loads(line)
@@ -143,6 +222,10 @@ def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage
     if not isinstance(data, dict) or data.get("v") != VERSION:
         raise ProtocolError("bad_version")
     kind = data.get("type")
+    if kind == "image":
+        return _image(data)
+    if len(line) > MAX_LINE:
+        raise ProtocolError("too_long")
     if kind == "hello":
         version = data.get("kenh_version")
         if not isinstance(version, str) or not KENH_VERSION.fullmatch(version):
@@ -168,11 +251,12 @@ def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage
             raise ProtocolError("bad_thread_type")
         truncated = text is not None and len(text) > MAX_TEXT_IN
         return Message(_id(data, "msg_id"), _id(data, "thread_id"), _id(data, "from_id"), ts, data["kind"],
-                       text[:MAX_TEXT_IN] if text is not None and truncated else text, truncated, thread_type == "group", _name(data.get("from_name")))
+                       text[:MAX_TEXT_IN] if text is not None and truncated else text, truncated, thread_type == "group", _name(data.get("from_name")),
+                       _mentions(data), _quote(data))
     if kind == "sent":
         if not isinstance(data.get("ok"), bool):
             raise ProtocolError("bad_ok")
-        return Sent(_id(data, "ref"), data["ok"], _code(data))
+        return Sent(_id(data, "ref"), data["ok"], _code(data), _optional_id(data, "msg_id"))
     if kind == "group_name":
         return GroupName(_id(data, "thread_id"), _name(data.get("name")))
     if kind == "groups":
@@ -215,6 +299,13 @@ def send(ref: str, thread_id: str, text: str, quote_msg_id: str | None = None, *
 def list_groups() -> bytes:
     """Hỏi kênh mọi nhóm nick đang ở (trang Bot Zalo chọn nhóm); kênh trả các dòng `groups`."""
     return _line({"type": "list_groups"})
+
+
+def fetch_image(msg_id: str) -> bytes:
+    """Xin kênh tải ảnh của một tin (kênh từ 0.5.0); kênh trả dòng `image`."""
+    if not ID.fullmatch(msg_id):
+        raise ValueError("bad id")
+    return _line({"type": "fetch_image", "msg_id": msg_id})
 
 
 def group_name(thread_id: str) -> bytes:

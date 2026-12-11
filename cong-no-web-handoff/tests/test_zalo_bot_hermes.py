@@ -364,6 +364,29 @@ class WebChoiceTests(unittest.TestCase):
         self.assertEqual((line["bo"], line["outcome"]), ("bot", "answered"))
         self.assertEqual(service.counters.snapshot(NOW)["hermes_down"], 1)
 
+    def test_zalo_image_results_go_to_hermes_as_extra_text_only(self):
+        seen = []
+
+        class Recorder:
+            model = "claude-sonnet-5-5"
+
+            def answer(self, user, question, history=(), *, extra=(), screens=False, **rest):
+                seen.append((user.login, extra, screens))
+                return model.Answer("Hermes trả lời.", "answered", body="Hermes trả lời.", engine="hermes", cost_nano_usd=100)
+
+        people = {"1111": config.User("1111", ADMIN.login, "admin")}
+        service = brain.Service(self.cfg, people, core.Memory(), clock=lambda: NOW, answerer=FakeAnswerer(), hermes_answerer=Recorder(),
+                                hermes_logins=frozenset({ADMIN.login}))
+
+        async def send(commands, *, record=True):
+            pass
+        service.send = send
+        asyncio.run(service._answer(people["1111"], protocol.Message("m1", "1111", "1111", int(NOW * 1000), "text", "ảnh gì", False),
+                                    extra=("ket-qua-doc-anh",), read_cost=7, images=1))
+        self.assertEqual(seen, [(ADMIN.login, ("ket-qua-doc-anh",), False)])
+        line = json.loads((self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8").splitlines()[0])
+        self.assertEqual((line["bo"], line["anh"], line["cost_nano_usd"]), ("hermes", 1, 107))
+
 
 class ConfigTests(unittest.TestCase):
     def users_file(self, data):

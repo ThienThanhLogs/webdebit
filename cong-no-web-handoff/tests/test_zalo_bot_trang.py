@@ -35,6 +35,7 @@ def message_line(msg_id="m1", *, thread="1111", frm="1111", group=False, name="C
                "kind": "text", "text": text}
     if group:
         payload["thread_type"] = "group"
+        payload["quote"] = {"owner_id": "999", "msg_id": "b1"}   # trích lại tin bot gửi: không qua bộ lọc tin nhóm (11/12/2026)
     if name is not None:
         payload["from_name"] = name
     return line(**payload)
@@ -43,7 +44,8 @@ def message_line(msg_id="m1", *, thread="1111", frm="1111", group=False, name="C
 def service_with(folder: Path, clock):
     cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                         release_link=folder / "current")
-    return brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"1111", "7777"}), clock=clock, groups={"7777": GROUP})
+    return brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"1111", "g:7777"}, bot_msgs={"b1": int(NOW)}),
+                         clock=clock, groups={"7777": GROUP})
 
 
 class ProtocolNameTests(unittest.TestCase):
@@ -104,6 +106,7 @@ class ServiceInboxTests(unittest.TestCase):
         self.folder = Path(tempfile.mkdtemp())
         self.clock = [NOW]
         self.service = service_with(self.folder, lambda: self.clock[0])
+        self.service.on_line(line(type="hello", kenh_version="0.5.0", own_id="999"))
 
     def rows(self, key):
         return self.service.inbox.read(key, int(self.clock[0] * 1000))

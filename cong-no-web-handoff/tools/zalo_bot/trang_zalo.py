@@ -21,7 +21,8 @@ from .protocol import ProtocolError
 
 SEND_WAIT = 15            # giây chờ kênh báo `sent` cho tin gửi từ web
 LIMIT = 50                # tin mỗi lần xem một cuộc: 50 × 2000 chữ vẫn dưới trần một dòng trả lời của API (v7_hoi.MAX_REPLY_BYTES)
-ACCEPTED = ("ask", "fixed", "late", "image", "not_text", "disabled", "rate_limited")   # tin tới của cuộc trong danh sách
+ACCEPTED = ("ask", "fixed", "late", "image", "not_text", "disabled", "rate_limited",   # tin tới của cuộc trong danh sách
+            "group_quiet", "group_bot", "group_cap", "fixed_quiet", "loc")
 UNSURE = ("not_sure", "refused")
 FAILED = ("error", "too_slow", "over_budget")
 
