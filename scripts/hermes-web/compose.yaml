@@ -35,7 +35,9 @@ services:
   hermes:
     <<: *locked
     pids_limit: 256
-    mem_limit: 1g
+    # Hermes giữ phiên trong RAM tới 65% trần này rồi xóa bớt 16 phiên cũ nhất. 1g: 12/12/2026 lúc nghỉ đã 701 MB, chấm thì cứ 5 phút
+    # xóa một lần (ZALO-BOT-01 "Thử tải Hermes"); phiên bị xóa thì câu hỏi tiếp phải dựng lại.
+    mem_limit: 1536m
     entrypoint: ["/opt/hermes/.venv/bin/python3", "/office/hermes-web/boot.py"]
     env_file: [/etc/webdebit-hermes-web/hermes.env]
     environment:

@@ -424,3 +424,8 @@ vì dòng giữ kết nối của Hermes làm lại thời hạn đọc của `u
 - Mỗi lần đọc luồng SSE chỉ chờ phần còn lại tới hạn của câu (`hermes._lines`): Hermes im giữa chừng thì câu dừng đúng 90 giây.
 - Câu Hermes quá giờ hay lỗi thì 180 giây sau đó bộ cũ trả lời mọi câu (`hermes.REST_SECONDS`, vấn đề `hermes_nghi`, chung cho người
   hỏi thật và câu chấm); hết giờ nghỉ thì hỏi Hermes lại. Không có bộ cũ thì vẫn hỏi Hermes.
+
+Trần bộ nhớ container Hermes web lên 1536 MB (người dùng chốt 12/12/2026: "Nâng và đo lại"). Hermes giữ phiên trong RAM tới 65% trần
+(`memory.max`), quá thì xóa 16 phiên cũ nhất; phiên bị xóa thì câu hỏi tiếp của nhóm Zalo phải dựng lại. Với 1 GB, từ 10/12 tới 12/12
+Hermes xóa phiên 22 lần, đều trong các lượt chấm, cứ chừng 5 phút một lần (bộ nhớ lúc xóa 824–927 MB); lúc nghỉ đã 701 MB, quá mức
+giữ 665 MB. `hao` có 7,3 GB, còn trống chừng 3 GB.
