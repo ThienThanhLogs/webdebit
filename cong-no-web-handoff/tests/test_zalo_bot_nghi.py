@@ -232,14 +232,14 @@ class AnswererTests(unittest.TestCase):
     def test_cut_stream_is_an_error_answer_not_a_hand_off(self):
         fallback = FakeAnswerer(answered())
         out = self.hermes_answerer(ThinkingHermes(self.sessions, [hermes_luong.StreamCut("hermes_stream_cut")]), fallback).answer(
-            ADMIN, "khách A còn nợ bao nhiêu", think=lambda text: None)
+            ADMIN, "khách A còn nợ bao nhiêu", think=lambda text: None, screens=True)
         self.assertEqual((out.outcome, out.problems, fallback.calls), ("error", ["StreamCut"], []))
 
     def test_hermes_down_hands_think_to_the_old_answerer(self):
         fallback = FakeAnswerer(answered(), thoughts=["Hermes tắt, bot cũ nghĩ."])
         thoughts = []
         out = self.hermes_answerer(ThinkingHermes(self.sessions, [hermes.HermesDown("x")]), fallback).answer(
-            ADMIN, "khách A còn nợ bao nhiêu", think=thoughts.append)
+            ADMIN, "khách A còn nợ bao nhiêu", think=thoughts.append, screens=True)
         self.assertEqual((out.engine, thoughts), ("bot", ["Hermes tắt, bot cũ nghĩ."]))
 
 
