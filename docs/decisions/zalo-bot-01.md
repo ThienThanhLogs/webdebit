@@ -337,3 +337,20 @@ Không đổi DB, quyền, hạn mức, luật tiền, bộ kiểm số hay SOUL
 CÒN MỞ: tin gõ từ chính nick làm việc không tới bot (kênh tắt nghe tin của chính nick, chống vòng lặp); muốn hỏi bằng nick đó cần
 quyết định riêng. Câu đầu sau vài giờ không ai hỏi có lúc quá 90 giây (Hermes, đệm và máy chủ công cụ nguội) và nhận câu "Tra lâu
 quá".
+
+## Chấm bộ cũ và Hermes cho Zalo — ĐÃ CHỐT 11/12/2026
+
+Người dùng thấy bot trên Zalo chậm (chat, 11/12/2026: "sao bot performance kem vay"). Số đo trên `hao` tháng 12: câu Zalo trả lời
+bằng Hermes trung vị chừng 16 giây, bằng bộ cũ chừng 4,5 giây; bộ cũ được chấm 27/28 câu mẫu đúng ngày 4/12/2026, Hermes chưa được
+chấm. Người dùng hỏi "neu de hoi dap tren zalo thi cai nao se chinh xac va hieu qua nhat?", Claude nêu cách đo và chi phí (chừng 1–1,5
+USD tiền model, tính chung hạn mức ngày); người dùng chọn "Đo cả hai trước".
+
+- Bộ câu mẫu chấm được từng bộ ở chế độ kênh Zalo (`v7_zalo_bot_eval.py --bo cu|hermes`): hỏi qua dòng `cham_hoi` trên socket kênh
+  web của bộ não (`cham_hai_bo.py`), như một câu chat riêng không ngữ cảnh; chữ trả về đã gọn như lúc gửi Zalo. Lý do đi qua bộ não:
+  Hermes chỉ tra sổ qua socket công cụ của bộ não đang chạy (mã phiên chỉ nằm trong RAM bộ não).
+- Chỉ login quản lý trong danh sách hỏi; dòng này không ghi ngữ cảnh, không gửi Zalo; nhật ký `kenh: cham` không có chữ câu hỏi;
+  tiền tính vào hạn mức ngày chung. Câu dữ liệu chèn (`ten_chen`) bỏ qua vì không cài được dữ liệu giả vào bộ não.
+- `--cau-them`: câu hỏi thật lấy từ nhóm thử (file JSON chỉ trên `hao`), không có đáp án máy tính được, người đọc câu trả lời.
+- Kết quả ở `/srv/v7/zalo-bot/eval/` (có tên khách, không rời `hao`); báo người dùng số đếm theo mức chấm, thời gian và chi phí.
+
+Không đổi bộ trả lời đang dùng, DB, quyền, hạn mức hay luật tiền. Chọn bộ cho Zalo sau khi có số là quyết định riêng của người dùng.
