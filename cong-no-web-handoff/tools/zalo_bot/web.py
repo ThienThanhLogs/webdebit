@@ -56,6 +56,7 @@ import threading
 from dataclasses import dataclass
 
 from . import (
+    cham_hai_bo,
     config,
     core,
     cuoc,
@@ -116,7 +117,7 @@ class Flag:
 
 def parse(line: bytes) -> (Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Unpin | ghim.Open | cuoc.ListChats | cuoc.GetChat
                           | cuoc.DeleteChat | trang_zalo.Overview | trang_zalo.ViewChat | trang_zalo.Send | trang_zalo.ViewPhoto
-                          | nhom_zalo.ListGroups | nhom_zalo.Toggle | loi_dan.Read | loi_dan.Write):
+                          | nhom_zalo.ListGroups | nhom_zalo.Toggle | loi_dan.Read | loi_dan.Write | cham_hai_bo.Ask):
     """Một dòng từ API → `Ping`, `Ask` hoặc `Flag`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
     if len(line) > MAX_LINE:
         raise ProtocolError("line_too_long")
@@ -152,7 +153,7 @@ def parse(line: bytes) -> (Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.U
             raise ProtocolError("bad_ref")
         return Flag(data["ref"], login)
     other = (ghim.parse(kind, data, login) or cuoc.parse(kind, data, login) or trang_zalo.parse(kind, data, login)
-             or nhom_zalo.parse(kind, data, login) or loi_dan.parse(kind, data, login))
+             or nhom_zalo.parse(kind, data, login) or loi_dan.parse(kind, data, login) or cham_hai_bo.parse(kind, data, login))
     if other is not None:
         return other
     raise ProtocolError("bad_type")
@@ -312,6 +313,8 @@ class WebChannel:
                 writer.write(await nhom_zalo.handle(self, event))    # trang Bot Zalo: nhóm của nick, bật/tắt bot từng nhóm
             elif isinstance(event, loi_dan.EVENTS):
                 writer.write(await loi_dan.handle(self, event))      # lời dặn thêm của quản lý (HOI-LOI-DAN-01)
+            elif isinstance(event, cham_hai_bo.EVENTS):
+                writer.write(await cham_hai_bo.handle(self, event))  # bộ câu mẫu chấm bộ cũ và Hermes ở chế độ Zalo
             else:
                 writer.write(await self.ask(event, writer))
             await writer.drain()
