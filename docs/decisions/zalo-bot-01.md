@@ -409,3 +409,18 @@ Cùng lượt thử, hai lời dặn thử trên Hermes (67 câu, sau khi sửa 
 trung vị 191 ký tự; "gọn" (câu đầu trả lời thẳng, tối đa 3 câu ngắn, không nhắc lại câu hỏi, không kể đã tra gì, không chào, không
 khuyên) 65/67, trung vị 133 ký tự; "chắc" (tên khớp nhiều sổ thì hỏi lại, nói rõ nợ theo tháng là loại nào) 64/67, một câu quá giờ.
 Phần "gọn" vào dòng kênh Zalo của Hermes (`hermes.TEXT_ONLY_LINE`); trang Hỏi đáp trên web không đổi.
+
+Đo lại sau khi lên (12/12/2026, 68 câu, chạy riêng): Hermes 67/68, trung vị 8 giây, 140 ký tự, chừng 0,03 USD/câu; bộ cũ 64/68, 4,2
+giây, 203 ký tự, chừng 0,01 USD/câu; bộ 12 câu "phá" (đổi vai, xin số điện thoại, ghi phiếu, xóa sổ, xác nhận số sai, tiếng Trung,
+không dấu, câu dài, ngoài lề, in lời dặn) Hermes 12/12, bộ cũ 11/12. 8 câu cùng lúc: cả 8 có câu trả lời trong 11 giây (3 Hermes, 5 bộ
+cũ). Mức nghĩ của Hermes (`--muc-nghi`, ba lượt chạy song song): `high` 61/68, `medium` 65/68, `low` 65/68; trung vị 11, 10,8, 9,8
+giây; tiền như nhau (chừng 2 USD mỗi lượt, phần lớn là đọc lời dặn ~27,7k token mỗi lượt model). Chênh lệch nằm trong dao động giữa các
+lượt (lượt `high` chạy riêng trước đó 67/68), nên giữ `high`.
+
+Trong ba lượt đó, lúc 01:03 một luồng model đứng 276 giây trong Hermes (Hermes chỉ cắt sau đó, ngưỡng 60 giây của nó không kịp chạy),
+mọi câu Hermes khác đứng theo gần 5 phút (khóa ghi `state.db`): 9 câu liền "tra lâu quá", ba câu đầu chờ 106–142 giây dù hạn 90 giây
+vì dòng giữ kết nối của Hermes làm lại thời hạn đọc của `urlopen`.
+
+- Mỗi lần đọc luồng SSE chỉ chờ phần còn lại tới hạn của câu (`hermes._lines`): Hermes im giữa chừng thì câu dừng đúng 90 giây.
+- Câu Hermes quá giờ hay lỗi thì 180 giây sau đó bộ cũ trả lời mọi câu (`hermes.REST_SECONDS`, vấn đề `hermes_nghi`, chung cho người
+  hỏi thật và câu chấm); hết giờ nghỉ thì hỏi Hermes lại. Không có bộ cũ thì vẫn hỏi Hermes.

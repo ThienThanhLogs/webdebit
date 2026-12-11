@@ -54,7 +54,7 @@ trình duyệt → API web (v7_hoi) → socket kênh web → bộ não (v7-zalo-
 - Tiền: sau mỗi lượt, `GET <url>/api/sessions/<id>` lấy `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` (cộng dồn của phiên); bộ não cộng phần tăng vào `Budget` của bot theo giá Anthropic, ghi nhớ đệm theo giá 1 giờ (cao hơn) cho chắc. Không đọc được thì tính cả `prompt_tokens` theo giá đầu vào.
 - Bản nháp qua `model.check_draft` (chỗ trống, kiểm số, nhiều sổ). Sai thì gửi thêm một lượt có bản nháp và lỗi, như bot; vẫn sai thì "chưa chắc".
 - Nối không được (từ chối kết nối, không tới được) thì gọi bộ trả lời cũ cho câu đó, đếm `web_hermes_down`. Quá giờ (90 giây như bot) thì "tra lâu quá".
-- Từ 11/12/2026 ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#thử-tải-hermes--đã-chốt-11122026)): đã có 3 câu Hermes đang chạy (`hermes.BUSY_MAX`, chung cho web, Zalo và câu chấm) thì bộ trả lời cũ trả lời câu mới ngay, vấn đề `hermes_ban` trong nhật ký; không có bộ cũ thì vẫn hỏi Hermes.
+- Từ 11/12/2026 ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#thử-tải-hermes--đã-chốt-11122026)): đã có 3 câu Hermes đang chạy (`hermes.BUSY_MAX`, chung cho web, Zalo và câu chấm) thì bộ trả lời cũ trả lời câu mới ngay, vấn đề `hermes_ban` trong nhật ký; không có bộ cũ thì vẫn hỏi Hermes. Từ 12/12/2026: câu Hermes quá giờ hay lỗi thì 180 giây sau đó bộ cũ trả lời mọi câu (`hermes.REST_SECONDS`, vấn đề `hermes_nghi`); mỗi lần đọc luồng chỉ chờ phần còn lại tới hạn 90 giây (`hermes._lines`), dòng giữ kết nối không kéo dài câu.
 
 ### Hermes web → bộ não (công cụ)
 

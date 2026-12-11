@@ -3,6 +3,7 @@ một lần, tiền vào hạn mức chung, dự phòng khi Hermes tắt), kênh
 model thật; khứ hồi MCP qua socket Unix thật chỉ chạy trên Linux."""
 
 import asyncio
+import copy
 import http.server
 import json
 import os
@@ -11,6 +12,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 from pathlib import Path
@@ -270,6 +272,26 @@ class AnswererTests(unittest.TestCase):
         self.assertEqual((out.engine, len(fallback.calls)), ("hermes", 1))
         self.assertTrue(answerer.slots.acquire(blocking=False))   # câu Hermes xong thì trả chỗ
 
+    def test_after_a_slow_or_failed_hermes_answer_the_bot_answers_for_a_while(self):
+        """12/12/2026: Hermes đứng gần 5 phút, 9 câu liền "tra lâu quá"; sau câu đầu quá giờ, bộ cũ trả lời `REST_SECONDS`."""
+        now = [NOW]
+        fallback = FakeAnswerer(answered(), answered(), answered())
+        self.hermes = FakeHermes(self.sessions, [TimeoutError(), ([], "Còn nợ."), urllib.error.HTTPError("http://x", 500, "", {}, None),
+                                                 ([], "Còn nợ.")], [TOTALS])
+        answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions, budget=self.budget,
+                                         api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: now[0],
+                                         fallback=fallback, http=self.hermes)
+        self.assertEqual(answerer.answer(ADMIN, "khách A còn nợ bao nhiêu").outcome, "too_slow")
+        now[0] += hermes.REST_SECONDS - 1
+        out = answerer.answer(ADMIN, "khách A còn nợ bao nhiêu")
+        self.assertEqual((out.engine, out.problems, len(self.hermes.requests)), ("bot", ["hermes_nghi"], 1))
+        now[0] += 1
+        self.assertEqual(answerer.answer(ADMIN, "khách A còn nợ bao nhiêu").engine, "hermes")   # hết giờ nghỉ: hỏi Hermes lại
+        self.assertEqual(answerer.answer(ADMIN, "khách A còn nợ bao nhiêu").outcome, "error")    # lỗi cũng cho Hermes nghỉ
+        self.assertEqual(answerer.answer(ADMIN, "khách A còn nợ bao nhiêu").problems, ["hermes_nghi"])
+        clone = copy.copy(answerer)   # bản sao nông của câu chấm dùng chung giờ nghỉ với người hỏi thật
+        self.assertEqual(clone.answer(ADMIN, "khách A còn nợ bao nhiêu").problems, ["hermes_nghi"])
+
     def test_slow_or_broken_hermes(self):
         self.assertEqual(self.answer([TimeoutError()]).outcome, "too_slow")
         out = self.answer([urllib.error.HTTPError("http://x", 401, "", {}, None)])
@@ -489,6 +511,38 @@ class HttpTests(unittest.TestCase):
             closed = probe.getsockname()[1]
         with self.assertRaises(hermes.HermesDown):
             hermes.http_json("POST", f"http://127.0.0.1:{closed}/v1/chat/completions", "k" * 32, {}, timeout=5)
+
+    def test_a_stream_that_goes_quiet_stops_at_the_deadline(self):
+        """12/12/2026: Hermes đứng giữa luồng sau một dòng giữ kết nối, câu chờ 140 giây dù hạn 90: mỗi lần đọc chỉ chờ phần còn lại."""
+        quiet = threading.Event()
+
+        class Quiet(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                for _ in range(2):   # dòng thứ hai tới sát hạn: thời hạn của `urlopen` lại tính từ đó
+                    self.wfile.write(b": keepalive\n\n")
+                    self.wfile.flush()
+                    quiet.wait(1.5)
+                quiet.wait(10)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions"
+        try:
+            started = time.monotonic()
+            with self.assertRaises(TimeoutError):
+                hermes.http_json("POST", url, "k" * 32, {"model": "hermes-agent", "stream": True, "messages": []}, timeout=2)
+            self.assertLess(time.monotonic() - started, 3)   # trước 12/12/2026: chừng 1,5 + 2 giây
+        finally:
+            quiet.set()
+            server.shutdown()
+            server.server_close()
 
 
 @unittest.skipUnless(os.name == "posix", "socket Unix chỉ có trên Linux; hao chạy Linux")
