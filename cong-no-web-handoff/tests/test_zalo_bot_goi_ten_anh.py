@@ -335,7 +335,7 @@ class ServiceTests(unittest.TestCase):
     def test_ids_of_sent_answers_make_quotes_direct_calls_but_web_sends_do_not(self):
         asked = []
 
-        def answer(user, question, history):
+        def answer(user, question, history, who=None):
             asked.append(question)
             return model.Answer("Còn nợ.", "answered", body="Còn nợ.")
 
@@ -369,7 +369,7 @@ class ServiceTests(unittest.TestCase):
     def test_a_burst_of_images_is_read_once_and_answered_once(self):
         asked, read = [], []
 
-        def answer(user, question, history, extra=()):
+        def answer(user, question, history, extra=(), who=None):
             asked.append((question, extra))
             return model.Answer("Khoản chuyển [t1.so_tien_vnd].", "answered", body="x", cost_nano_usd=100)
 
@@ -396,7 +396,7 @@ class ServiceTests(unittest.TestCase):
     def test_a_second_burst_while_the_first_is_read_is_kept_and_answered(self):
         asked = []
 
-        def answer(user, question, history, extra=()):
+        def answer(user, question, history, extra=(), who=None):
             asked.append(question)
             return model.Answer("Đã xem.", "answered", body="Đã xem.")
 
@@ -445,7 +445,7 @@ class ServiceTests(unittest.TestCase):
     def test_caption_is_the_question_and_unreadable_images_get_one_short_reply(self):
         asked = []
 
-        def answer(user, question, history, extra=()):
+        def answer(user, question, history, extra=(), who=None):
             asked.append(question)
             return model.Answer("Đã xem.", "answered", body="Đã xem.")
 
@@ -497,7 +497,7 @@ class FilterServiceTests(unittest.TestCase):
     def test_rule_3_related_text_is_answered_and_chatter_is_only_logged(self):
         asked, judged = [], []
 
-        def answer(user, question, history):
+        def answer(user, question, history, who=None):
             asked.append(question)
             return model.Answer("Còn nợ.", "answered", body="Còn nợ.")
 
@@ -557,7 +557,7 @@ class FilterServiceTests(unittest.TestCase):
     def test_rule_5_captioned_images_follow_the_filter_before_any_download(self):
         asked = []
 
-        def answer(user, question, history, extra=()):
+        def answer(user, question, history, extra=(), who=None):
             asked.append(question)
             return model.Answer("Đã xem.", "answered", body="Đã xem.")
 

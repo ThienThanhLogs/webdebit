@@ -235,6 +235,23 @@ Triển khai tự động khi merge qua `Deploy hao`. Không đổi DB, quyền,
 
 Thêm 7/12/2026, cùng mục tiêu đó: **`loai_phu_phi`**, trang Loại phụ phí (COT-PHU-PHI-02), chỉ quản lý như trang: tên loại, phí dịch vụ hay chi hộ, cộng hay trừ vào tiền chuyến, còn dùng không, số chuyến và số sổ đang có. Không gửi nhật ký sửa loại. Đối chiếu menu: mọi trang trong menu đã có công cụ đọc, trừ Đòi nợ (đã ẩn, NHAC-NO-01) và Thông tin công ty (có số tài khoản ngân hàng, đã loại từ đầu).
 
+## Báo sai trên Zalo — ĐÃ CHỐT 11/12/2026
+
+Người dùng (chat, 11/12/2026): "mình cũng muốn dựa vào log trong nhóm chat đó để cải thiện bot á, nhóm đó dùng để ng dùng test và xem bot hạn chế ở đâu để cải thiện". Claude đề xuất ba bước, người dùng đồng ý và chọn đọc nhật ký khi người dùng nhắn "xem nhóm test" (không chạy theo giờ). Bước 1 và 2 là mục này; bước 3 (đọc bản gom, viết danh sách chỗ yếu) do phiên điều phối làm tay.
+
+Chi tiết do Claude đặt (ĐỀ XUẤT trong mục tiêu đã chốt):
+
+- **Báo sai:** người thử trả lời (trích) một tin do bot gửi, chữ bắt đầu bằng "sai", "chưa đúng" hay "không đúng" (bỏ dấu, chữ thường, bỏ @tên đầu câu), ví dụ "sai, khách này trả rồi". Trong nhóm bắt buộc trích (tránh nhầm "sai" trong chuyện phiếm). Chat riêng thêm một trường hợp: không trích gì mà bot vừa trả lời trong 30 phút qua thì gắn vào câu đó. Tin trích bot mà chữ khác như cũ gọi bot.
+- **Không tốn model:** không qua bộ lọc nhóm, không gọi model, không tính cầu dao 20 câu/giờ. Bot đáp "Đã ghi, cảm ơn." theo nhịp 6 tin/phút và, trong nhóm, giới hạn câu cố định 10 phút mỗi nhóm; hết lượt thì không đáp nhưng vẫn ghi nhật ký. Tin báo sai vẫn vào hộp thư như tin thường.
+- **Gắn đúng câu bị chê:** bộ não nhớ ref lệnh gửi → mã tin câu hỏi (`core.Brain._asked`); kênh 0.5.0 báo mã tin bot đã gửi trong dòng `sent` thì ghi `Memory.bot_asks` (mã tin bot → mã tin câu hỏi, lưu trong `brain-state.json`, giữ như `bot_msgs` 7 ngày). Câu trả lời nhiều tin: mỗi tin trỏ về cùng một câu hỏi. Tin bot gửi trước bản này (chưa có `bot_asks`) vẫn ghi báo sai nhưng `msg_id` rỗng.
+- **Nhật ký:** một dòng `outcome: "flagged"` cùng khuôn nhóm với dòng Zalo khác (`login`, `group_id` nếu nhóm, `from_id`, `kind`), `msg_id` = mã tin câu hỏi bị chê (trùng dòng `answered` của câu đó), `flag_msg_id` = mã tin báo sai, `bot_msg_id` = tin bot được trích, `ghi_chu` = chữ người thử (cắt 500 ký tự), `replies` 0 hay 1. Bộ đếm `zalo_flagged`. Cùng `outcome` với nút "Báo sai" của kênh web (`web.py` `flag`, khóa `ref` và `kenh: "web"`) để công cụ gom đọc chung.
+- **Gom nhật ký:** `tools/zalo_bot/xem_nhom.py` (chỉ đọc, in ra stdout, không ghi file): từng lượt gồm câu hỏi, câu trả lời, kết quả, công cụ, giờ, tiền, bộ lọc, báo sai và tin người nhắn trong 5 phút sau. Cách chạy ở [runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Dữ liệu có tên khách, số tiền thật nên chỉ ra màn hình, không vào repo.
+- **Từ khóa chặt (Claude chốt sau review):** so chữ thường CÒN DẤU: từ trọn "sai" (không phải "sài", "sái"), hay "chưa/không/ko/k đúng" đứng một mình hoặc theo sau là dấu câu ("không đúng, khách trả rồi"); "không đúng hạn…", "không dùng…", "Sài Gòn…" là câu hỏi thường. Kiểu không dấu ("chua dung", "ko dung") chỉ nhận khi cả tin không có dấu.
+- **Nhịp và trần (Claude chốt):** câu "Đã ghi, cảm ơn." trong nhóm tối đa một lần mỗi 2 phút mỗi người gửi (vẫn trong 6 tin/phút), không chung nhịp 10 phút của câu cố định nên báo sai và câu báo lỗi không làm im nhau; chat riêng không giới hạn riêng. Tin báo sai cũ quá 10 phút (kênh nối lại) vẫn ghi nhật ký, không đáp. Nhóm: tối đa 30 dòng `flagged` mỗi giờ mỗi người gửi, quá thì bỏ và ghi một dòng `flag_cap` mỗi giờ.
+- **Ngữ cảnh sau báo sai (Claude chốt):** lượt bị báo sai vẫn ở ngữ cảnh, kèm dòng "(Người hỏi báo câu trả lời này sai: <ghi chú ≤200 ký tự>)" để câu hỏi tiếp không lặp lại chỗ sai (`Service.mark_flagged`).
+
+Không đổi DB, quyền, hạn mức hay luật tiền. Triển khai khi merge qua `Deploy hao` (bộ não tự chạy lại khi bản phát hành đổi). CÒN MỞ: hộp thư chưa lưu mã tin, nên `xem_nhom` nối theo chữ câu hỏi rồi theo giờ (ghi rõ `noi` mỗi lượt).
+
 ## Zalo dùng Hermes — ĐÃ CHỐT 11/12/2026
 
 Người dùng chốt trong chat 11/12/2026 ("làm 1") sau khi Claude nêu đề xuất: cho kênh Zalo dùng Hermes web như trang web.
@@ -245,3 +262,13 @@ Người dùng chốt trong chat 11/12/2026 ("làm 1") sau khi Claude nêu đề
 - **Nhật ký** kênh Zalo ghi thêm `bo` ("hermes" hay "bot"); bộ đếm thêm `hermes` và `hermes_down`.
 - **Chi phí đã nêu khi chốt**: mỗi câu đắt hơn khoảng 2–3 lần (khoảng 0,025–0,067 USD so với 0,02–0,03 USD) và chậm hơn vài giây.
 - **Trạng thái**: ĐÃ CODE, CHƯA TRIỂN KHAI, chưa đo trên hao.
+
+## Ngữ cảnh hỏi tiếp trên Zalo — ĐÃ CHỐT 11/12/2026
+
+Claude nêu hai lựa chọn (mỗi người một ngữ cảnh, hay chung cả nhóm); người dùng (chat, 11/12/2026 15:26): "chung thì ok hơn ko". GIỮ ngữ cảnh chung cả nhóm (Q8); Claude đề xuất ba điểm thêm, người dùng đồng ý:
+
+- **Giữ mã sổ:** lượt lưu kèm dòng "Sổ đã nói: <tên> (sổ N) · <kỳ>" lấy từ dòng "Sổ:" của chân câu trả lời (`model.books_said`), không kèm số tiền. Câu hỏi tiếp dùng thẳng mã sổ (`BOOK_NOTE` ở lượt người dùng), không `tim_khach` lại theo tên nên không ra `can_chon` khi tên khớp nhiều sổ. Áp cho chat riêng và nhóm, bộ cũ và Hermes (cùng `model.with_history`).
+- **Nhóm ghi người hỏi:** mỗi lượt ghi `[tên hiển thị]` (không có thì "Người N" theo thứ tự thấy trong nhóm; không đưa mã Zalo vào model); `GROUP_NOTE` ở lượt người dùng (không đổi SYSTEM, giữ nhớ đệm): "khách đó", "như trên" ưu tiên lượt gần nhất của chính người hỏi câu mới.
+- **Trích câu trả lời cũ:** tin trích một tin bot gửi thì lượt hỏi–đáp của đúng tin đó đứng cuối ngữ cảnh, kể cả khi đã có người hỏi chen (nối `Memory.bot_asks` → mã tin câu hỏi lưu cùng lượt).
+
+Không đổi DB, quyền, hạn mức hay luật tiền. Mã: `brain.Service.recent`/`label`, `model.with_history`; test `test_zalo_bot_ngu_canh_nhom.py`.

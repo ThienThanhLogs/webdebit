@@ -209,6 +209,31 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(rest, f"{loi_dan.HEADER}\nXưng em.\n\nchào bot")
         self.assertEqual(self.answer(lambda: "")["messages"], plain["messages"])   # lời dặn rỗng: như chưa có tính năng
 
+    def test_note_and_group_asker_both_reach_the_old_answerer_by_name(self):
+        tools.reset_cache()
+        client = FakeClient(final("Chào."))
+        answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                  api=webapi.WebApi(opener=Opener()), clock=lambda: NOW, notes=lambda: "Xưng em.")
+        answerer.answer(ADMIN, "còn tháng trước?", [("[An] khách A?", "đáp\nSổ đã nói: Khách A (sổ 7)")], who="Bình")
+        sent = client.requests[0]["messages"][0]["content"]
+        self.assertIn(f"{loi_dan.HEADER}\nXưng em.\n\n{model.HISTORY_NOTE}", sent)   # lời dặn quản lý trước, rồi ghi chú ngữ cảnh
+        self.assertIn("Câu hỏi mới do [Bình] hỏi", sent)
+        self.assertIn(model.BOOK_NOTE, sent)
+        self.assertEqual(client.requests[0]["system"][0]["text"], model.SYSTEM)
+
+    def test_note_and_group_asker_both_reach_hermes_by_name(self):
+        tools.reset_cache()
+        sessions = hermes_tools.Sessions(clock=lambda: NOW)
+        fake = FakeHermes(sessions, [([], "Dạ.")], [TOTALS])
+        answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=sessions,
+                                         budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                         api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
+                                         http=fake, notes=lambda: "Xưng em.")
+        answerer.answer(ADMIN, "còn tháng trước?", [("[An] khách A?", "đáp\nSổ đã nói: Khách A (sổ 7)")], who="Bình")
+        first = fake.requests[0]["body"]["messages"][1]["content"]
+        self.assertIn(f"{loi_dan.HEADER}\nXưng em.\n\n{model.HISTORY_NOTE}", first)
+        self.assertIn("Câu hỏi mới do [Bình] hỏi", first)
+
     def test_hermes_note_goes_in_user_turn_and_system_stays(self):
         tools.reset_cache()
         sessions = hermes_tools.Sessions(clock=lambda: NOW)

@@ -179,8 +179,9 @@ class HermesAnswerer:
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
                link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
                progress: Callable[[str], None] | None = None, think: Callable[[str], None] | None = None,
-               extra: list[tra_truoc.Lookup] | tuple = ()) -> model.Answer:
-        """`screens`: kênh có ngăn vẽ màn (trang Hỏi đáp). Hermes web luôn có công cụ `dung_man`; không có cờ thì bỏ màn.
+               extra: list[tra_truoc.Lookup] | tuple = (), who: str | None = None) -> model.Answer:
+        """`who`: như `model.Answerer.answer` (nhóm Zalo dùng chung ngữ cảnh).
+        `screens`: kênh có ngăn vẽ màn (trang Hỏi đáp). Hermes web luôn có công cụ `dung_man`; không có cờ thì bỏ màn.
         `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`), mở phiên với các kết quả đó.
         `progress`: gọi với tên từng công cụ Hermes gọi, chậm nhất `WATCH_SECONDS` (kênh web hiện dần các bước tra); lần tra sẵn
         (`tra_truoc`, chạy trước khi gửi Hermes) báo ở lượt xem đầu tiên.
@@ -209,7 +210,7 @@ class HermesAnswerer:
                                     text_only=not screens)
         watch = StepWatch(self.sessions, ticket, progress, sent=len(extra)) if progress is not None else None
         try:
-            result = self._run(ticket, question, history, started, out, asker.role, previous, ready, think, screens)
+            result = self._run(ticket, question, history, started, out, asker.role, previous, ready, think, screens, who)
             result.man = result.man if screens else None   # màn chỉ đi kèm kênh có ngăn vẽ (trang Hỏi đáp)
             result.viec = result.viec if screens else []   # phiếu nháp cũng vậy (HOI-LAM-01 mục 1)
             result.mo_them = result.mo_them if screens else []   # nút mở đúng chỗ cũng vậy (HOI-LAM-01 mục 4)
@@ -222,7 +223,8 @@ class HermesAnswerer:
                 watch.stop()
             self.sessions.close(ticket)
             return self.fallback.answer(user, question, history, link_base=link_base, screens=screens, previous=previous,
-                                        progress=progress, think=think, **({"extra": extra} if extra else {}))
+                                        progress=progress, think=think, **({"extra": extra} if extra else {}),
+                                        **({"who": who} if who else {}))
         finally:
             if watch is not None:
                 watch.stop()
@@ -235,11 +237,11 @@ class HermesAnswerer:
 
     def _run(self, ticket: str, question: str, history, started: float, out: model.Answer, role: str,
              previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = (),
-             think: Callable[[str], None] | None = None, screens: bool = True) -> model.Answer:
+             think: Callable[[str], None] | None = None, screens: bool = True, who: str | None = None) -> model.Answer:
         # Vai trò chỉ để Hermes chọn lời (kỹ năng gioi-thieu, viec-quan-ly); công cụ vẫn chặn theo vai trò mang trong phiên.
         first = (f"Mã phiên: {ticket}\nVai trò người hỏi: {ROLE_WORDS.get(role, ROLE_WORDS['user'])}\n"
                  f"{'' if screens else TEXT_ONLY_LINE}\n"
-                 f"{model.with_history(question, history, started, previous, ready, self._note())}")
+                 f"{model.with_history(question, history, started, previous, ready, note=self._note(), asker=who)}")
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": first}]
         session_id: str | None = None
         charged: dict[str, dict[str, int]] = {}

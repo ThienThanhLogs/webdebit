@@ -148,7 +148,7 @@ class ServiceGroupTests(unittest.TestCase):
                             release_link=folder / "current", model="claude-sonnet-5-5")
         asked = []
 
-        def answer(user, question, history):
+        def answer(user, question, history, who=None):
             asked.append((user, question, history))
             return model.Answer("Có 2 sổ còn nợ.", "answered", body="Có 2 sổ còn nợ.", tools=["tong_quan"])
 

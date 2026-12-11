@@ -100,6 +100,20 @@ class AnswererTests(unittest.TestCase):
         self.assertEqual(second["system"][0]["cache_control"], {"type": "ephemeral"})
         self.assertIn("tinh", [tool["name"] for tool in second["tools"]])
 
+    def test_group_asker_and_book_note_reach_the_model_and_footer_books_are_said_without_money(self):
+        client = FakeClient(tool_use(("tim_khach", {"ten": "khach a"})), tool_use(("no_khach", {"khach_id": 7})),
+                            final("Khách {t2.ten} còn nợ {t2.no_vnd}."))
+        answerer = model.Answerer(client, model="claude-opus-5-5", effort="medium", budget=self.budget, api=webapi.WebApi(opener=Opener()),
+                                  link_base="https://web.example", clock=lambda: NOW)
+        history = [("[An] khách A còn nợ?", "đáp\nSổ đã nói: Khách A (sổ 7) · số hiện tại")]
+        out = answerer.answer(ADMIN, "còn tháng trước?", history, who="Bình")
+        sent = client.requests[0]["messages"][0]["content"]
+        self.assertIn(model.BOOK_NOTE, sent)
+        self.assertIn("Câu hỏi mới do [Bình] hỏi", sent)
+        self.assertIn("Hỏi: [An] khách A còn nợ?", sent)
+        self.assertEqual(model.books_said(out.footer), "Sổ đã nói: Khách A (sổ 7) · số hiện tại")
+        self.assertNotIn("350", model.books_said(out.footer))
+
     def test_typed_number_is_sent_back_once_then_fixed(self):
         client = FakeClient(tool_use(("no_khach", {"khach_id": 7})), final("Khách nợ 351.000.000 đ."), final("Khách nợ {t1.no_vnd}."))
         out = self.answer(client)
