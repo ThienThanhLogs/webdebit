@@ -1,6 +1,6 @@
 # Bot Zalo
 
-Tình trạng bot Zalo và các cuộc trò chuyện đi qua bot, nhắn qua nick phụ của bot ([`ZALO-BOT-01`](../../../../docs/decisions/zalo-bot-01.md), [spec](../../../../specs/bot-zalo-trang.md)). Chỉ quản lý thấy. Trang `bot-zalo.html`, test `test-bot-zalo-browser.js`.
+Tình trạng bot Zalo và các cuộc trò chuyện đi qua bot, nhắn qua nick Zalo của bot (nick làm việc), bật/tắt bot từng nhóm Zalo ([`ZALO-BOT-01`](../../../../docs/decisions/zalo-bot-01.md), [spec](../../../../specs/bot-zalo-trang.md)). Chỉ quản lý thấy. Trang `bot-zalo.html`, test `test-bot-zalo-browser.js`.
 
 ## Có gì
 
@@ -10,6 +10,10 @@ Tình trạng bot Zalo và các cuộc trò chuyện đi qua bot, nhắn qua nic
 - Ô nhắn dưới cuộc đang mở: Gửi hoặc Ctrl+Enter; gửi xong tin hiện trong cuộc, ô trống. Chữ gõ dở giữ riêng từng cuộc.
 - Kênh không chạy: vẫn xem tin, nút Gửi khóa, dòng dưới ô báo lý do. Bộ não không chạy: chỉ còn hộp báo lỗi, nút Đọc lại.
 - Trang tự đọc lại mỗi 8 giây khi tab đang mở; nút Đọc lại ở góc phải thanh đầu trang.
+- Tab **Nhóm Zalo** cạnh tab Cuộc trò chuyện: mọi nhóm nick đang ở (tên, số thành viên, nhãn "Bot bật"), nhóm bot bật lên đầu, ô tìm
+  không phân biệt dấu. Bấm một nhóm: khung phải cho biết bot có trả lời không, ai bật lúc nào, lịch sử bật/tắt. Nhóm chưa bật: cảnh báo
+  ai trong nhóm cũng hỏi được công nợ, ô gõ đúng tên nhóm, nút Bật chỉ mở khi gõ trùng. Nhóm đã bật: nút Tắt. Nhóm trong file cấu hình
+  máy chủ: không có nút. Bật xong nhóm hiện trong tab Cuộc trò chuyện.
 
 ## Vào bằng đường nào
 
@@ -30,7 +34,11 @@ Tình trạng bot Zalo và các cuộc trò chuyện đi qua bot, nhắn qua nic
      "steps": [{"click": "#chats .bz-conv[data-id=\"b2b2b2b2b2b2b2b2\"]"}, {"waitFor": "#messages .bz-msg.web"}]},
     {"name": "3-gui", "note": "gõ rồi gửi: tin mới hiện cuối cuộc, ô trống",
      "steps": [{"click": "#chats .bz-conv[data-id=\"a1a1a1a1a1a1a1a1\"]"}, {"waitFor": "#messages .bz-msg >> nth=0"},
-               {"fill": ["#text", "Tin thử của bản đồ"]}, {"click": "#send"}, {"waitFor": ".bz-msg.web:has-text(\"Tin thử của bản đồ\")"}]}
+               {"fill": ["#text", "Tin thử của bản đồ"]}, {"click": "#send"}, {"waitFor": ".bz-msg.web:has-text(\"Tin thử của bản đồ\")"}]},
+    {"name": "4-nhom-zalo", "note": "tab Nhóm Zalo: gõ đúng tên rồi bật một nhóm, lịch sử có dòng mới",
+     "steps": [{"waitFor": "#chats .bz-conv >> nth=0"}, {"click": "#tab-nhom"}, {"waitFor": "#groups .bz-conv >> nth=2"},
+               {"click": "#groups .bz-conv:has-text(\"Đội xe nội bộ\")"}, {"fill": ["#g-typed", "Đội xe nội bộ"]},
+               {"click": "#g-on"}, {"waitFor": "#g-body .bz-hist li:has-text(\"Đội xe nội bộ\")"}]}
   ]
 }
 ```
@@ -41,3 +49,6 @@ Tình trạng bot Zalo và các cuộc trò chuyện đi qua bot, nhắn qua nic
 - Trang chỉ có tin đi qua bot từ lúc bộ não có hộp thư; tin cũ trong Zalo không có. Cuộc trống không phải lỗi.
 - Tên nhóm do kênh hỏi Zalo khi kênh vào trạng thái chạy; vừa nâng kênh hay bộ não vừa chạy lại thì nhóm có thể hiện "Nhóm …1234" tới lúc kênh báo chạy.
 - Giờ trên dải và trong cuộc theo giờ Việt Nam của máy chạy lệnh; "Hôm nay", "Hôm qua" theo ngày đó.
+- Tab Nhóm Zalo cần kênh 0.4.0; kênh cũ thì tab báo chưa lấy được danh sách. Danh sách lấy từ Zalo, cũ hơn 5 phút mới hỏi lại: nick
+  vừa vào nhóm mới có thể chưa hiện ngay. Trên `hao` danh sách có tên nhóm khách thật: không chụp ảnh tab này trên `hao`.
+- Gõ tên phải trùng từng chữ (có dấu, hoa thường); bỏ khoảng trắng hai đầu.

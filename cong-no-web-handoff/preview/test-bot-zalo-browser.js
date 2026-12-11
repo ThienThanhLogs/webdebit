@@ -8,11 +8,11 @@ const { launchShared, test } = require('./shared-browser.js');
 // giữ hộp thư như bộ não (tin gửi từ web thêm vào cuộc, lỗi theo mã của API thật).
 const NOW = '2026-12-11T11:00:00+07:00';
 const at = (hm, day = '2026-12-11') => Date.parse(`${day}T${hm}:00+07:00`);
-const PRIVATE = 'a1a1a1a1a1a1a1a1', GROUP = 'b2b2b2b2b2b2b2b2', EMPTY = 'c3c3c3c3c3c3c3c3';
+const PRIVATE = 'a1a1a1a1a1a1a1a1', GROUP = 'b2b2b2b2b2b2b2b2', EMPTY = 'c3c3c3c3c3c3c3c3', KHO = 'd4d4d4d4d4d4d4d4';
 
 function fresh() {
   return {
-    tinh_trang: { kenh: { trang_thai: 'online', ma: null, ban: '0.3.0', tu_luc: at('08:00'), tin_cuoi: at('10:58') }, bat: true,
+    tinh_trang: { kenh: { trang_thai: 'online', ma: null, ban: '0.4.0', tu_luc: at('08:00'), tin_cuoi: at('10:58') }, bat: true,
       hom_nay: { tin_toi: 12, tra_loi: 10, khong_chac: 1, loi: 0, tien_nano_usd: 420000000, tran_nano_usd: 10000000000 } },
     chats: {
       [GROUP]: { id: GROUP, loai: 'nhom', ten: 'Nhóm thử nghiệm', tin: [
@@ -25,8 +25,16 @@ function fresh() {
       ] },
       [EMPTY]: { id: EMPTY, loai: 'nhom', ten: 'Nhóm …7777', tin: [] },
     },
+    groups: [
+      { id: GROUP, ten: 'Nhóm thử nghiệm', co_ten: true, thanh_vien: 4, bat: true, co_dinh: false, roi_nhom: false, bat_boi: 'quanly', bat_luc: at('16:00', '2026-12-10') },
+      { id: EMPTY, ten: 'Nhóm …7777', co_ten: false, thanh_vien: null, bat: true, co_dinh: true, roi_nhom: false, bat_boi: null, bat_luc: null },
+      { id: KHO, ten: 'Đội xe nội bộ', co_ten: true, thanh_vien: 12, bat: false, co_dinh: false, roi_nhom: false, bat_boi: null, bat_luc: null },
+      { id: 'e5e5e5e5e5e5e5e5', ten: 'Kế toán', co_ten: true, thanh_vien: 3, bat: false, co_dinh: false, roi_nhom: false, bat_boi: null, bat_luc: null },
+    ],
+    history: [{ luc: at('16:00', '2026-12-10'), ai: 'quanly', id: GROUP, ten: 'Nhóm thử nghiệm', bat: true }],
   };
 }
+const groupView = data => ({ nhom: [...data.groups].sort((a, b) => (b.bat - a.bat) || a.ten.localeCompare(b.ten, 'vi')), lay_luc: at('10:58'), lich_su: data.history });
 
 function makeServer(state) {
   return http.createServer((request, response) => {
@@ -58,6 +66,22 @@ function makeServer(state) {
       });
       return undefined;
     }
+    if (route === '/api/v7/bot-zalo/nhom' && request.method === 'GET') { state.groupReads += 1; return out(groupView(data)); }
+    if (route === '/api/v7/bot-zalo/nhom' && request.method === 'POST') {
+      let raw = '';
+      request.on('data', chunk => { raw += chunk; });
+      request.on('end', () => {
+        const body = JSON.parse(raw), row = data.groups.find(item => item.id === body.id);
+        state.groupPosts.push(body);
+        if (state.groupFails) return out({ error: 'TEN_NHOM_SAI', message: 'Tên gõ vào chưa đúng tên nhóm. Gõ lại đúng từng chữ, kể cả dấu và chữ hoa.' }, 409);
+        Object.assign(row, { bat: body.bat, bat_boi: body.bat ? 'boss' : null, bat_luc: body.bat ? at('11:00') : null });
+        data.history.unshift({ luc: at('11:00'), ai: 'boss', id: row.id, ten: row.ten, bat: body.bat });
+        if (body.bat) data.chats[row.id] = { id: row.id, loai: 'nhom', ten: row.ten, tin: [] };
+        else delete data.chats[row.id];
+        return out(groupView(data));
+      });
+      return undefined;
+    }
     if (route === '/api/v7/customers') return out({ customers: [] });
     if (route === '/api/v7/todo-badge') return out({ inbox: { state: 'ready', books: [] }, dashboard: { todo: { missing_price: [], pending_review: [], no_baseline: [], credit: [] } }, debt: { customers: [] } });
     if (route.startsWith('/api/')) return out({}, 404);
@@ -69,7 +93,7 @@ function makeServer(state) {
 }
 
 async function withPage(options, fn, viewport = { width: 1265, height: 560 }) {
-  const state = { posts: [], reads: 0, ...options, data: fresh() };
+  const state = { posts: [], reads: 0, groupPosts: [], groupReads: 0, ...options, data: fresh() };
   if (options.edit) options.edit(state.data);
   const server = makeServer(state);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -93,7 +117,7 @@ const noSideScroll = page => page.evaluate(() => document.documentElement.scroll
 test('Bot Zalo: dải tình trạng, cuộc mới có tin lên đầu, thẻ Quản trị sáng, vừa khung 1265×560', () => withPage({}, async page => {
   await page.locator('#chats .bz-conv').first().waitFor();
   assert.equal(await page.locator('nav.admin-tabs a.active').innerText(), 'Bot Zalo');
-  assert.match(await page.locator('#status').innerText(), /Kênh Zalo đang chạy[\s\S]*bản 0\.3\.0[\s\S]*Tự trả lời\s*Bật[\s\S]*12 tin tới · 10 câu trả lời · 1 không chắc · 0 lỗi[\s\S]*0,42 \/ 10,00 USD/);
+  assert.match(await page.locator('#status').innerText(), /Kênh Zalo đang chạy[\s\S]*bản 0\.4\.0[\s\S]*Tự trả lời\s*Bật[\s\S]*12 tin tới · 10 câu trả lời · 1 không chắc · 0 lỗi[\s\S]*0,42 \/ 10,00 USD/);
   assert.deepEqual(await names(page), ['Nhóm thử nghiệm', 'Chủ', 'Nhóm …7777']);
   assert.match(await page.locator('#chats .bz-conv').nth(0).innerText(), /10:47[\s\S]*Nhóm/);
   assert.match(await page.locator('#chats .bz-conv').nth(2).innerText(), /chưa có tin/);
@@ -180,4 +204,70 @@ test('Bot Zalo: màn điện thoại xem danh sách rồi cuộc, nút ← về 
   assert.ok(await noSideScroll(page));
   await page.locator('#back-list').click();
   assert.equal(await page.locator('.bz-list').isVisible(), true);
+}, { width: 390, height: 760 }));
+
+const groupNames = page => page.locator('#groups .bz-conv .nm').allInnerTexts();
+
+test('Nhóm Zalo: tab liệt kê nhóm, bot bật lên đầu, tìm không dấu; bật phải gõ đúng tên, xong thì ghi lịch sử và có trong Cuộc trò chuyện', () => withPage({}, async (page, state) => {
+  await page.locator('#chats .bz-conv').first().waitFor();
+  assert.equal(state.groupReads, 0);   // chưa mở tab thì không hỏi danh sách nhóm
+  await page.locator('#tab-nhom').click();
+  await page.locator('#groups .bz-conv').first().waitFor();
+  assert.equal(await page.locator('#tab-nhom').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('#chats').isVisible(), false);
+  assert.deepEqual(await groupNames(page), ['Nhóm …7777', 'Nhóm thử nghiệm', 'Đội xe nội bộ', 'Kế toán']);   // thứ tự máy chủ trả
+  assert.match(await page.locator('#groups .bz-conv').nth(1).innerText(), /Bot bật[\s\S]*4 thành viên/);
+  assert.match(await page.locator('#g-note').innerText(), /Bot đang trả lời 2 nhóm\. Danh sách lấy từ Zalo lúc 10:58\./);
+  assert.match(await page.locator('#g-body').innerText(), /Lịch sử bật\/tắt[\s\S]*quanly bật bot cho Nhóm thử nghiệm/);
+  await page.locator('#g-filter').fill('doi xe');
+  assert.deepEqual(await groupNames(page), ['Đội xe nội bộ']);
+  await page.locator('#groups .bz-conv').first().click();
+  assert.match(await page.locator('#g-body').innerText(), /Bot không trả lời nhóm này[\s\S]*Ai trong nhóm này cũng hỏi được công nợ/);
+  assert.equal(await page.locator('#g-on').isDisabled(), true);
+  await page.locator('#g-typed').fill('đội xe nội bộ');   // sai chữ hoa: chưa bật được
+  assert.equal(await page.locator('#g-on').isDisabled(), true);
+  await page.locator('#g-typed').fill('Đội xe nội bộ ');
+  assert.equal(await page.locator('#g-on').isDisabled(), false);
+  await page.locator('#g-on').click();
+  await page.locator('#g-off').waitFor();
+  assert.deepEqual(state.groupPosts, [{ id: KHO, bat: true, ten: 'Đội xe nội bộ ' }]);
+  assert.match(await page.locator('#g-body').innerText(), /Bot đang trả lời nhóm này\s*boss bật lúc 11:00[\s\S]*boss bật bot cho Đội xe nội bộ/);
+  await page.locator('#g-off').click();
+  await page.locator('#g-typed').waitFor();
+  assert.deepEqual(state.groupPosts.at(-1), { id: KHO, bat: false });
+  assert.equal(await page.locator('#g-typed').inputValue(), '');
+  await page.locator('#g-typed').fill('Đội xe nội bộ');
+  await page.locator('#g-on').click();
+  await page.locator('#g-off').waitFor();
+  await page.locator('#tab-cuoc').click();
+  await page.locator('#refresh').click();
+  await page.locator('#chats .bz-conv', { hasText: 'Đội xe nội bộ' }).waitFor();
+}));
+
+test('Nhóm Zalo: nhóm bật trong cấu hình không có nút tắt; bật lỗi thì báo lý do và giữ chữ đã gõ', () => withPage({ groupFails: true }, async (page, state) => {
+  await page.locator('#chats .bz-conv').first().waitFor();
+  await page.locator('#tab-nhom').click();
+  await page.locator('#groups .bz-conv', { hasText: 'Nhóm …7777' }).click();
+  assert.match(await page.locator('#g-body').innerText(), /Bot đang trả lời nhóm này[\s\S]*cấu hình máy chủ nên trang không tắt được/);
+  assert.equal(await page.locator('#g-off').count(), 0);
+  await page.locator('#groups .bz-conv', { hasText: 'Kế toán' }).click();
+  await page.locator('#g-typed').fill('Kế toán');
+  await page.locator('#g-on').click();
+  await page.locator('#g-error').filter({ hasText: 'Tên gõ vào chưa đúng tên nhóm' }).waitFor();
+  assert.equal(state.groupPosts.length, 1);
+  assert.equal(await page.locator('#g-typed').inputValue(), 'Kế toán');
+  assert.match(await page.locator('#g-body').innerText(), /Bot không trả lời nhóm này/);
+}));
+
+test('Nhóm Zalo: màn điện thoại xem danh sách nhóm rồi nhóm, nút ← về danh sách, không cuộn ngang', () => withPage({}, async page => {
+  await page.addStyleTag({ content: 'body { letter-spacing: .8px }' });
+  await page.locator('#chats .bz-conv').first().waitFor();
+  await page.locator('#tab-nhom').click();
+  await page.locator('#groups .bz-conv', { hasText: 'Kế toán' }).click();
+  await page.locator('#g-typed').waitFor();
+  assert.equal(await page.locator('.bz-list').isVisible(), false);
+  assert.ok(await noSideScroll(page), 'khung nhóm tràn ngang');
+  await page.locator('#g-back').click();
+  assert.equal(await page.locator('.bz-list').isVisible(), true);
+  assert.ok(await noSideScroll(page), 'danh sách nhóm tràn ngang');
 }, { width: 390, height: 760 }));

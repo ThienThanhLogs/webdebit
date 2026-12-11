@@ -18,7 +18,8 @@ const { ZaloSession } = require("./zalo");
 
 // 0.2.0 (11/12/2026): chuyển tin nhóm lên bộ não, gửi trả lời vào nhóm (Q8 sửa đổi).
 // 0.3.0 (11/12/2026): tên người gửi trong tin, trả tên nhóm khi bộ não hỏi (trang Bot Zalo).
-const VERSION = "0.3.0";
+// 0.4.0 (11/12/2026): trả mọi nhóm nick đang ở (`list_groups` → các dòng `groups`) để trang Bot Zalo bật/tắt bot từng nhóm.
+const VERSION = "0.4.0";
 const QUEUE_MAX = 50; // tin đến lúc bộ não chưa nối: giữ 50 tin gần nhất, nối lại thì gửi (bộ não tự chống trùng)
 const TICK_MS = 10000;
 const REFRESH_AT = { hour: 4, minute: 30 }; // giờ VN đăng nhập lại mỗi ngày
@@ -158,6 +159,10 @@ async function main(env = process.env) {
   bridge.on("command", async (command) => {
     if (command.type === "typing") {
       await session.typing(command.threadId, command.group);
+      return;
+    }
+    if (command.type === "list_groups") {
+      for (const page of core.groupPages(await session.listGroups())) bridge.write(page);
       return;
     }
     if (command.type === "group_name") {

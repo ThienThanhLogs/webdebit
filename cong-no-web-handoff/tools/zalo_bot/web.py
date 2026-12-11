@@ -64,6 +64,7 @@ from . import (
     man_truoc,
     model,
     nghi,
+    nhom_zalo,
     protocol,
     tools,
     trang_zalo,
@@ -113,7 +114,8 @@ class Flag:
 
 
 def parse(line: bytes) -> (Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Unpin | ghim.Open | cuoc.ListChats | cuoc.GetChat
-                          | cuoc.DeleteChat | trang_zalo.Overview | trang_zalo.ViewChat | trang_zalo.Send):
+                          | cuoc.DeleteChat | trang_zalo.Overview | trang_zalo.ViewChat | trang_zalo.Send
+                          | nhom_zalo.ListGroups | nhom_zalo.Toggle):
     """Một dòng từ API → `Ping`, `Ask` hoặc `Flag`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
     if len(line) > MAX_LINE:
         raise ProtocolError("line_too_long")
@@ -148,7 +150,8 @@ def parse(line: bytes) -> (Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.U
         if not isinstance(data["ref"], str) or not REF.fullmatch(data["ref"]):
             raise ProtocolError("bad_ref")
         return Flag(data["ref"], login)
-    other = ghim.parse(kind, data, login) or cuoc.parse(kind, data, login) or trang_zalo.parse(kind, data, login)
+    other = (ghim.parse(kind, data, login) or cuoc.parse(kind, data, login) or trang_zalo.parse(kind, data, login)
+             or nhom_zalo.parse(kind, data, login))
     if other is not None:
         return other
     raise ProtocolError("bad_type")
@@ -304,6 +307,8 @@ class WebChannel:
                 writer.write(await cuoc.handle(self, event))
             elif isinstance(event, trang_zalo.EVENTS):
                 writer.write(await trang_zalo.handle(self, event))   # trang Bot Zalo (specs/bot-zalo-trang.md)
+            elif isinstance(event, nhom_zalo.EVENTS):
+                writer.write(await nhom_zalo.handle(self, event))    # trang Bot Zalo: nhóm của nick, bật/tắt bot từng nhóm
             else:
                 writer.write(await self.ask(event, writer))
             await writer.drain()

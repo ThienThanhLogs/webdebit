@@ -18,6 +18,10 @@ trong nhóm; thiếu hay "user" là chat riêng như trước, nên kênh và b�
 Trang Bot Zalo (11/12/2026, specs/bot-zalo-trang.md), kênh 0.3.0: dòng `message` có thể kèm `from_name` (tên Zalo người gửi, tối
 đa 100 ký tự); bộ não hỏi tên nhóm bằng `{"v":1,"type":"group_name","thread_id":"…"}`, kênh trả
 `{"v":1,"type":"group_name","thread_id":"…","name":"…"|null}`.
+
+Chọn nhóm trên trang Bot Zalo (11/12/2026), kênh 0.4.0: bộ não hỏi mọi nhóm nick đang ở bằng `{"v":1,"type":"list_groups"}`, kênh trả
+một hay nhiều dòng `{"v":1,"type":"groups","ok":true,"groups":[{"thread_id","name","members"}],"last":false}` (tối đa 20 nhóm mỗi
+dòng, dòng cuối `last` là true; lấy lỗi thì một dòng `ok` false, `groups` rỗng).
 """
 
 from __future__ import annotations
@@ -36,6 +40,8 @@ KENH_VERSION = re.compile(r"^[0-9A-Za-z.+-]{1,20}$")
 KINDS = ("text", "image", "sticker", "file", "other")
 THREAD_TYPES = ("user", "group")
 MAX_NAME = 100              # tên người gửi, tên nhóm: dài hơn thì cắt
+GROUP_PAGE = 20             # nhóm tối đa mỗi dòng `groups` (kenh/core.js GROUP_PAGE)
+MAX_MEMBERS = 1_000_000     # số thành viên lớn hơn là rác
 # Trạng thái kênh: đang nối, đã nhận tin, cần quét QR, đang chờ quét, bị phiên khác đá, mất kết nối, lỗi, thiếu hộp cát mạng.
 STATES = ("connecting", "online", "login_required", "login_pending", "kicked", "offline", "error", "sandbox_missing")
 TS_MAX = 10**14            # mili giây; lớn hơn là rác
@@ -77,6 +83,22 @@ class GroupName:
 
 
 @dataclass(frozen=True)
+class GroupEntry:
+    thread_id: str
+    name: str | None
+    members: int | None
+
+
+@dataclass(frozen=True)
+class GroupPage:
+    """Một dòng danh sách nhóm; `last` là dòng cuối của lượt. `ok` false: kênh lấy danh sách lỗi."""
+
+    ok: bool
+    groups: tuple[GroupEntry, ...]
+    last: bool
+
+
+@dataclass(frozen=True)
 class Sent:
     ref: str
     ok: bool
@@ -110,7 +132,7 @@ def _name(value: object) -> str | None:
     return value.strip()[:MAX_NAME]
 
 
-def parse(line: bytes) -> Hello | State | Message | Sent | GroupName:
+def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage:
     """Một dòng kênh gửi → đối tượng đã kiểm. Sai khuôn: `ProtocolError` với mã ngắn."""
     if len(line) > MAX_LINE:
         raise ProtocolError("too_long")
@@ -153,7 +175,24 @@ def parse(line: bytes) -> Hello | State | Message | Sent | GroupName:
         return Sent(_id(data, "ref"), data["ok"], _code(data))
     if kind == "group_name":
         return GroupName(_id(data, "thread_id"), _name(data.get("name")))
+    if kind == "groups":
+        return _group_page(data)
     raise ProtocolError("bad_type")
+
+
+def _group_page(data: dict) -> GroupPage:
+    rows, ok, last = data.get("groups"), data.get("ok"), data.get("last")
+    if not isinstance(ok, bool) or not isinstance(last, bool) or not isinstance(rows, list) or len(rows) > GROUP_PAGE:
+        raise ProtocolError("bad_groups")
+    entries = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ProtocolError("bad_groups")
+        members = row.get("members")
+        if members is not None and (not isinstance(members, int) or isinstance(members, bool) or not 0 <= members < MAX_MEMBERS):
+            raise ProtocolError("bad_members")
+        entries.append(GroupEntry(_id(row, "thread_id"), _name(row.get("name")), members))
+    return GroupPage(ok, tuple(entries), last)
 
 
 def _line(payload: dict) -> bytes:
@@ -171,6 +210,11 @@ def send(ref: str, thread_id: str, text: str, quote_msg_id: str | None = None, *
     if not text or len(text) > MAX_TEXT_OUT:
         raise ValueError("text length")
     return _line({"type": "send", "ref": ref, "thread_id": thread_id, "text": text, "quote_msg_id": quote_msg_id, **_group(group)})
+
+
+def list_groups() -> bytes:
+    """Hỏi kênh mọi nhóm nick đang ở (trang Bot Zalo chọn nhóm); kênh trả các dòng `groups`."""
+    return _line({"type": "list_groups"})
 
 
 def group_name(thread_id: str) -> bytes:

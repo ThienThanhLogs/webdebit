@@ -40,7 +40,7 @@ Claude chốt theo quyền người dùng trao 21/10, đúng đề xuất trong 
 ĐÃ CHỐT hướng làm ngày 22/11/2026. Mã đã merge (PR-1 đến PR-3c, sửa theo audit 23/11/2026), bộ não **ĐÃ CÀI trên `hao` 4/12/2026** và trả lời ô chat web ([`HOI-WEB-01`](hoi-web-01.md)); kênh Zalo **ĐÃ CÀI trên `hao` 11/12/2026**, nick phụ đăng nhập 11/12/2026, người dùng hỏi thử ([nhật ký](../deploys/2026-12-11-kenh-zalo.md)).
 
 - Không thay [`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 1: thu tin vẫn qua `zalo-agent`. Đưa nick phụ vào nhóm khách hoặc dùng nick phụ để thu tin thì cần quyết định riêng.
-- Không bao giờ chạy zca-js bằng nick làm việc với khách.
+- ~~Không bao giờ chạy zca-js bằng nick làm việc với khách.~~ Thay 11/12/2026: kênh chạy bằng nick làm việc ([mục dưới](#kênh-dùng-nick-làm-việc--đã-chốt-11122026)).
 - Bot chỉ đọc. Tin chat không ghi tiền; tin chat của khách không vào model ([`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 3).
 
 ## Q8 sửa đổi — ĐÃ CHỐT 11/12/2026
@@ -71,6 +71,41 @@ của spec, và nhắn ra ngoài danh sách thì trái Q8, dễ bị khóa nick.
 - Không gửi gì mới tới Anthropic: tin gửi từ web không qua model.
 
 CÒN MỞ: tắt bot tự trả lời từng cuộc, gửi ảnh hay file từ web.
+
+## Kênh dùng nick làm việc — ĐÃ CHỐT 11/12/2026
+
+Sau sự cố 12:27 ([nhật ký](../deploys/2026-12-11-kenh-zalo.md#sự-cố-1227-bot-trả-lời-nhầm-nhóm)), người dùng cho biết (chat ở phiên
+điều phối, 11/12/2026): "nick phu la nick lam viec luon do". Nick quét QR sáng 11/12 là nick làm việc, đang ở các nhóm làm việc và
+nhóm có khách, không phải nick phụ như Q3 và spec giả định. Claude nêu rủi ro: zca-js có thể làm khóa nick, khi đó mất liên lạc với
+khách và dừng luôn job bảo hiểm Zalo trên `hao` chạy cùng nick ([`BAO-HIEM-ZALO-01`](bao-hiem-zalo-01.md)); sự cố 12:27 đã có tin
+ra dưới tên nick này. Người dùng chọn "giu nick lam viec".
+
+- Kênh zca-js chạy bằng nick làm việc; thay Q3 (nick phụ) và câu "không bao giờ chạy zca-js bằng nick làm việc với khách". Người
+  dùng chấp nhận rủi ro khóa nick. Mọi tin bot gửi (câu trả lời, câu cố định, tin quản lý gõ trên trang) ra dưới tên nick này.
+- Nick ở nhiều nhóm có khách nên Q8 giữ chặt: bot chỉ trả lời chat riêng của người trong danh sách và nhóm được bật (cấu hình hay
+  trang Bot Zalo, mục dưới). Nhóm có khách không bao giờ bật; tin của nhóm khác bị bỏ, không vào model, hộp thư hay nhật ký chữ.
+- Kênh không nghe tin của chính nick (`selfListen` tắt): người dùng không tự hỏi bot bằng nick này được; hỏi bằng nick khác trong
+  danh sách, hay nhờ người khác nhắn trong nhóm đã bật.
+- Zalo Web của job bảo hiểm chạy cùng nick: 11/12/2026 kênh và Zalo Web cùng chạy, kênh không bị đá, job bảo hiểm vẫn đọc (phiên điều
+  phối kiểm). Spec cũ ghi mở Zalo Web thì kênh tự ngắt: theo dõi tiếp; bị đá thì kênh báo `kicked`, trang Bot Zalo báo đỏ.
+- [`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 1 giữ: bot không thu tin; tin chat của khách không vào model.
+
+## Chọn nhóm trên trang — ĐÃ CHỐT 11/12/2026
+
+Sáng 11/12 mã nhóm Test được thêm theo giờ tin tới trong nhật ký và thêm nhầm một nhóm khác (sự cố 12:27). Người dùng giao (qua phiên
+điều phối) liệt kê mọi nhóm nick đang ở kèm tên lên trang Bot Zalo để chọn nhóm. Claude hỏi bật ở đâu, nêu rằng bật một nhóm là ai
+trong nhóm cũng hỏi được số nợ với quyền quản lý; người dùng chọn "Bật/tắt ngay trên trang".
+
+- Tab "Nhóm Zalo" của trang Bot Zalo, chỉ quản lý: mọi nhóm nick đang ở, số thành viên, nhóm nào bot đang trả lời, lịch sử bật/tắt.
+  Kênh 0.4.0 lấy mã nhóm bằng `getAllGroups`, tên và số thành viên bằng `getGroupInfo`.
+- Bật: gõ đúng từng chữ tên nhóm Zalo trả; trang nói rõ ai trong nhóm cũng hỏi được công nợ với quyền quản lý, chỉ bật nhóm nội bộ.
+  Bật xong bot trả lời nhóm đó ngay, bằng login và quyền quản lý của người bật. Tắt: bấm một lần.
+- Lưu ở file của bộ não `/srv/v7/zalo-bot/nhom-bat.json` (0600), gộp với mục `groups` của file cấu hình; nhóm trong file cấu hình là
+  cố định, trang không tắt được. Mỗi lần bật/tắt ghi lịch sử (mã nhóm, login, giờ) và một dòng nhật ký không có tên nhóm.
+- Tên nhóm chỉ hiện trên trang cho quản lý, không ghi vào repo, nhật ký hay file của bộ não (tên nhóm có thể có tên khách).
+- Trang không tự nhận ra nhóm có khách: người bật chịu trách nhiệm giữ Q8.
+
+CÒN MỞ: rời nhóm khách từ trang; tắt bot từng người trong mục `users` trên trang.
 
 ## Q4, Q5 — ĐÃ CHỐT 24/11/2026
 

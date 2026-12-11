@@ -142,8 +142,15 @@ function fakeZca({ loginFails = 0, qr = null } = {}) {
     async sendMessage(content, threadId, type) { this.sent.push({ content, threadId, type }); return { message: { msgId: 1 } }; }
     async sendTypingEvent(threadId, type) { this.typed.push({ threadId, type }); return { status: 0 }; }
     async getGroupInfo(groupId) {
-      if (groupId === "hong") throw new Error("zalo");
-      return { gridInfoMap: groupId === "g" ? { g: { name: " Test " } } : {} };
+      const ids = Array.isArray(groupId) ? groupId : [groupId];
+      this.infoCalls = (this.infoCalls ?? 0) + 1;
+      if (ids.includes("hong")) throw new Error("zalo");
+      const known = { g: { name: " Test ", totalMember: 3 }, g2: { name: "Nhóm hai", totalMember: -1 } };
+      return { gridInfoMap: Object.fromEntries(ids.filter((id) => known[id]).map((id) => [id, known[id]])) };
+    }
+    async getAllGroups() {
+      if (this.allGroups === "hong") throw new Error("zalo");
+      return { version: "1", gridVerMap: this.allGroups ?? { g: "1", g2: "1", "../x": "1", g3: "1" } };
     }
   }
   class Zalo {
@@ -218,6 +225,39 @@ test("tên nhóm cho trang Bot Zalo: lấy từ getGroupInfo; không có, lỗi 
   assert.equal(await h.session.groupName("khac"), null);
   assert.equal(await h.session.groupName("hong"), null);
   assert.equal(h.session.state, "online");
+});
+
+test("danh sách nhóm cho trang Bot Zalo: mã hợp lệ, tên và số thành viên theo lô; lỗi hay chưa online thì null", async () => {
+  const h = harness();
+  assert.equal(await h.session.listGroups(), null);   // chưa đăng nhập
+  await h.session.start();
+  h.made.apis[0].listener.emit("connected");
+  const api = h.made.apis[0];
+  assert.deepEqual(await h.session.listGroups(), [
+    { thread_id: "g", name: "Test", members: 3 },
+    { thread_id: "g2", name: "Nhóm hai", members: null },   // số thành viên âm: không tin
+    { thread_id: "g3", name: null, members: null },          // Zalo không trả thông tin: vẫn liệt kê, không tên
+  ]);
+  api.allGroups = Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`n${i}`, "1"]));
+  api.infoCalls = 0;
+  assert.equal((await h.session.listGroups()).length, 120);
+  assert.equal(api.infoCalls, 3);                         // lô 50 nhóm mỗi lần
+  api.allGroups = "hong";
+  assert.equal(await h.session.listGroups(), null);
+  api.allGroups = { g: "1", hong: "1" };
+  assert.equal(await h.session.listGroups(), null);
+  assert.equal(h.session.state, "online");
+});
+
+test("dòng groups: mỗi dòng tối đa 20 nhóm, dòng cuối có last; lấy lỗi thì một dòng ok false; lệnh list_groups không cần thread_id", () => {
+  assert.deepEqual(core.parseCommand(JSON.stringify({ v: 1, type: "list_groups" })).command, { type: "list_groups" });
+  assert.deepEqual(core.groupPages(null), [{ type: "groups", ok: false, groups: [], last: true }]);
+  assert.deepEqual(core.groupPages([]), [{ type: "groups", ok: true, groups: [], last: true }]);
+  const many = Array.from({ length: 45 }, (_, i) => ({ thread_id: `n${i}`, name: "x".repeat(core.MAX_NAME), members: 9 }));
+  const pages = core.groupPages(many);
+  assert.deepEqual(pages.map((page) => [page.groups.length, page.last]), [[20, false], [20, false], [5, true]]);
+  const widest = many.slice(0, 20).map((item) => ({ ...item, name: "Ệ".repeat(core.MAX_NAME), thread_id: "9".repeat(64) }));
+  assert.ok(Buffer.byteLength(core.encode(core.groupPages(widest)[0])) < core.MAX_LINE);
 });
 
 test("rớt mạng thì đăng nhập lại bằng API mới theo nhịp chờ; bị đá thì dừng tự nối", async () => {

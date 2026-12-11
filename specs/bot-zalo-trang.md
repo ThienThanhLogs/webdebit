@@ -31,6 +31,29 @@ Người thao tác: quản lý (QUYEN-01). Người dùng thường không thấ
 Bị chặn: không phải quản lý (403); bộ não không chạy (trang báo "Bot Zalo chưa chạy", không có danh sách); cuộc không có trong danh
 sách; kênh không ở trạng thái chạy (không gửi, vẫn xem được).
 
+## Tab Nhóm Zalo
+
+Thêm 11/12/2026 ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#chọn-nhóm-trên-trang--đã-chốt-11122026), người dùng chọn
+"Bật/tắt ngay trên trang"). Kênh chạy bằng nick làm việc, nick ở nhiều nhóm có khách, nên bật nhầm một nhóm là lộ số cho khách.
+
+1. Khung trái có hai tab: **Cuộc trò chuyện** (như trên) và **Nhóm Zalo**. Mở tab Nhóm Zalo thì trang mới hỏi danh sách nhóm.
+2. **Danh sách nhóm:** mọi nhóm nick đang ở: tên, số thành viên, nhãn "Bot bật" ở nhóm bot đang trả lời; nhóm bot đang trả lời lên
+   đầu, còn lại theo tên (bỏ dấu). Ô tìm theo tên, không phân biệt dấu và hoa thường. Dòng dưới: số nhóm bot đang trả lời, giờ lấy
+   danh sách từ Zalo. Trang đọc lại mỗi 30 giây khi tab đang mở; bộ não hỏi lại Zalo khi danh sách cũ hơn 5 phút.
+3. **Chọn một nhóm** (khung phải): bot có đang trả lời không, ai bật lúc nào; lịch sử bật/tắt 20 lần gần nhất của mọi nhóm.
+   - Nhóm chưa bật: khung cảnh báo "Ai trong nhóm này cũng hỏi được công nợ, tiền thu của mọi khách… Chỉ bật cho nhóm nội bộ", ô
+     "Gõ đúng tên nhóm để xác nhận" và nút **Bật bot cho nhóm này**, khóa tới khi chữ gõ (bỏ khoảng trắng hai đầu) trùng từng chữ tên
+     nhóm. Bộ não so lại với tên Zalo trả; sai thì 409 `TEN_NHOM_SAI`, giữ chữ đã gõ.
+   - Nhóm đã bật: nút **Tắt bot cho nhóm này**, bấm một lần (tắt là chiều an toàn).
+   - Nhóm trong mục `groups` của file cấu hình: "bật trong cấu hình máy chủ", không có nút tắt.
+   - Nick đã rời nhóm hay Zalo không trả tên: không bật được; nhóm đang bật mà nick đã rời vẫn hiện để tắt.
+4. Bật xong: bot trả lời nhóm đó ngay (không khởi động lại), nhóm hiện trong tab Cuộc trò chuyện; lịch sử có dòng mới. Mất mạng lúc
+   bấm thì báo "chưa rõ đã đổi chưa", không mời bấm lại ngay.
+
+Dữ liệu: danh sách nhóm do kênh 0.4.0 lấy (`getAllGroups` rồi `getGroupInfo` theo lô 50, tối đa 500 nhóm), bộ não giữ lượt mới nhất
+trong bộ nhớ. Nhóm bật từ trang ở `/srv/v7/zalo-bot/nhom-bat.json` (0600, file hỏng thì coi như chưa bật nhóm nào), gộp với mục
+`groups` của cấu hình. Tên nhóm không ghi ra đĩa hay nhật ký: nhật ký chỉ ghi `nhom_bat`/`nhom_tat`, mã nhóm, login.
+
 ## Nguồn dữ liệu
 
 | Phần | Nguồn | Có sẵn | Thêm |
@@ -68,14 +91,23 @@ API (chỉ quản lý: thêm `/api/v7/bot-zalo` vào `ADMIN_API_PREFIXES`; bộ 
   2000), 404 `CUOC_KHONG_CO`, 409 `KENH_KHONG_CHAY`, 429 `QUA_NHIP`, 502 `ZALO_LOI` (kênh báo không gửi được hay quá 15 giây không
   báo). API ghi login người gửi từ danh tính đã giải (ACCESS-01), không lấy từ thân yêu cầu.
 
+- `GET /api/v7/bot-zalo/nhom` → `{"nhom": [{"id", "ten", "co_ten", "thanh_vien", "bat", "co_dinh", "roi_nhom", "bat_boi",
+  "bat_luc"}], "lay_luc", "lich_su": [{"luc", "ai", "id", "ten", "bat"}]}`. `id` là mã cuộc 16 hex như tab Cuộc trò chuyện.
+- `POST /api/v7/bot-zalo/nhom` `{"id", "bat": true, "ten": "<chữ gõ>"}` hay `{"id", "bat": false}` → như GET sau khi đổi. Lỗi: 400
+  `NHOM_SAI`/`TEN_NHOM_SAI` (thân sai, chữ rỗng hay quá 200), 404 `NHOM_KHONG_CO` (nick không ở nhóm hay chưa có tên), 409
+  `TEN_NHOM_SAI`, 409 `NHOM_CO_DINH`, 500 `NHOM_GHI_LOI`. Người bật là login API đã giải.
+
 Socket kênh web của bộ não (`/run/v7-zalo-web/web.sock`, như HOI-WEB-01): `zalo_tong_quan`, `zalo_cuoc` `{id}`, `zalo_gui` `{id, chu}`,
-mỗi dòng kèm `v`, `login`; trả một dòng cùng `type`, `ok`, `loi`.
+`zalo_nhom`, `zalo_nhom_doi` `{id, bat[, ten]}`, mỗi dòng kèm `v`, `login`; trả một dòng cùng `type`, `ok`, `loi`.
 
 Giao thức kênh ↔ bộ não (kênh 0.3.0, thiếu khóa thì như bản cũ):
 
 - dòng `message` thêm `from_name` (tên Zalo người gửi, tối đa 100 ký tự, có thể null);
 - bộ não → kênh `{"type": "group_name", "thread_id"}`, kênh → bộ não `{"type": "group_name", "thread_id", "name"}` (null khi Zalo
   không trả). Bộ não hỏi tên các nhóm trong danh sách mỗi khi kênh báo `online`.
+- kênh 0.4.0: bộ não → kênh `{"type": "list_groups"}`; kênh → bộ não một hay nhiều dòng `{"type": "groups", "ok", "groups":
+  [{"thread_id", "name", "members"}], "last"}`, tối đa 20 nhóm mỗi dòng (dòng dưới 16 KB), lấy lỗi thì một dòng `ok` false. Bộ não
+  hỏi khi kênh báo `online` và khi trang đọc mà danh sách cũ hơn 5 phút. Kênh cũ bỏ lệnh lạ: tab Nhóm Zalo báo chưa lấy được.
 
 ## Ảnh chụp giao diện
 
@@ -88,7 +120,10 @@ Bản thử: `cong-no-web-handoff/preview/ban-thu-du-lieu/bot-zalo.js` (dữ li�
   "states": [
     {"name": "1-tong-quan", "note": "mới mở trang: tình trạng và danh sách cuộc", "steps": [{"waitFor": "#chats .bz-conv >> nth=0"}]},
     {"name": "2-mo-nhom", "note": "mở nhóm, gõ dở một tin",
-     "steps": [{"click": "#chats .bz-conv >> nth=0"}, {"waitFor": "#messages .bz-msg >> nth=0"}, {"fill": ["#text", "Mai 8 giờ họp nhé"]}]}
+     "steps": [{"click": "#chats .bz-conv >> nth=0"}, {"waitFor": "#messages .bz-msg >> nth=0"}, {"fill": ["#text", "Mai 8 giờ họp nhé"]}]},
+    {"name": "3-nhom-zalo", "note": "tab Nhóm Zalo, chọn nhóm chưa bật, gõ tên xác nhận",
+     "steps": [{"waitFor": "#chats .bz-conv >> nth=0"}, {"click": "#tab-nhom"}, {"waitFor": "#groups .bz-conv >> nth=2"},
+               {"click": "#groups .bz-conv >> nth=2"}, {"fill": ["#g-typed", "Đội xe nội bộ"]}]}
   ]
 }
 ```
@@ -107,8 +142,14 @@ Bản thử: `cong-no-web-handoff/preview/ban-thu-du-lieu/bot-zalo.js` (dữ li�
 - [ ] Chữ gõ dở giữ riêng từng cuộc: đổi cuộc không mang chữ sang cuộc khác (tránh gửi nhầm nhóm). Mất mạng lúc gửi thì báo "chưa
   rõ đã gửi chưa", không mời bấm lại ngay.
 
+- [ ] Tab Nhóm Zalo: danh sách đủ mọi nhóm nick đang ở, đúng tên (kiểm trên `hao` với nhóm test người dùng đặt); bật phải gõ đúng
+  tên, sai một chữ thì không bật (test); bật xong bot trả lời nhóm đó không cần khởi động lại; tắt xong tin trong nhóm bị bỏ; nhóm
+  cấu hình không tắt được trên trang; lịch sử ghi login và giờ; tên nhóm không có trong nhật ký và file của bộ não.
+
 ## CÒN MỞ
 
-- Tắt bot tự trả lời từng cuộc để quản lý trả lời tay (như `ai_reply_enabled` của techies-bcm): chưa làm, cần người dùng chọn.
+- Tắt bot tự trả lời từng cuộc để quản lý trả lời tay (như `ai_reply_enabled` của techies-bcm): nhóm thì tắt được ở tab Nhóm Zalo
+  (11/12/2026); người trong mục `users` chưa làm.
+- Rời nhóm có khách từ trang: chưa làm; người dùng rời bằng điện thoại.
 - Gửi ảnh, file từ web: chưa làm.
 - Nhắn người hay nhóm ngoài danh sách: không làm (Q8; dễ bị khóa nick phụ). Muốn nhắn thêm ai thì thêm vào danh sách trước.
