@@ -7,7 +7,7 @@
 //   số trong phần nghĩ đã che như bộ não che). Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): sẵn bốn cuộc đã lưu ở Hôm nay, Hôm qua, 7 ngày
 //   qua, 30 ngày qua; câu hỏi mới lưu vào cuộc theo mã trang gửi; mở, xóa cuộc giữ trong trang. Mỗi câu tra chừng 3 giây, các bước
 //   hiện dần, để thử được Thôi chờ (Esc) và gõ câu tiếp lúc bot đang tra (hoi-dap-cho-gui.js). Câu gửi kèm ảnh (HOI-MAN-01 mục 9)
-//   trả câu đọc ảnh chuyển khoản giả, bước đầu là "Đọc ảnh gửi kèm".
+//   trả câu đọc ảnh chuyển khoản giả, bước đầu là "Đọc ảnh gửi kèm". Lời dặn cho bot (HOI-LOI-DAN-01): sẵn một lời dặn, hai lần sửa.
 (() => {
 'use strict';
 const SO = '/so-khach-v7-live.html?customer=7';
@@ -184,4 +184,17 @@ BanThu.on('GET', '/api/v7/customers', () => ({ customers: [
   { id: 10, name: 'KHACH BAY CU', commodity: 'durian', status: 'inactive' },
 ] }));
 BanThu.on('GET', '/api/v7/todo-badge', () => ({}));
+// Lời dặn cho bot (HOI-LOI-DAN-01, chỉ quản lý): sẵn một lời dặn và hai lần sửa trước; Lưu giữ trong trang, người lưu là "Bạn".
+let note = { chu: 'Xưng em, gọi người hỏi là anh/chị. Nói nợ của khách thì nêu luôn số tháng trễ.', sua: Date.UTC(2026, 11, 10, 2, 5),
+  nguoi: 'Chủ', tran: 2000, lich_su: [
+    { chu: 'Xưng em, gọi người hỏi là anh/chị.', sua: Date.UTC(2026, 11, 8, 9, 40), nguoi: 'Chủ' },
+    { chu: '', sua: Date.UTC(2026, 11, 7, 3, 15), nguoi: 'Phó' }] };
+BanThu.on('GET', '/api/v7/admin/hoi-loi-dan', () => note);
+BanThu.on('POST', '/api/v7/admin/hoi-loi-dan', body => {
+  const chu = String(body.chu ?? '').trim();
+  if (chu === note.chu) return note;
+  const { lich_su: past, tran, ...head } = note;
+  note = { chu, sua: Date.now(), nguoi: 'Bạn', tran, lich_su: [head, ...past].slice(0, 20) };
+  return note;
+});
 })();
