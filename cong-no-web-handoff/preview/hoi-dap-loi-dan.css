@@ -46,7 +46,7 @@
 .hdt-ld-thoi{border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 .hdt-ld-thoi:hover{background:var(--line-soft)}
 .hdt-ld-luu{border:0;background:var(--accent-ink);color:#fff}
-.hdt-ld-luu:disabled{background:var(--line);color:var(--ink-3);cursor:default}
+.hdt-ld-luu:disabled{background:var(--line-soft);color:var(--ink-3);cursor:default}
 @media (max-width:760px){
   .hdt-ld{width:100vw;max-width:none;margin:auto 0 0;border-radius:var(--radius-lg) var(--radius-lg) 0 0}
   .hdt-ld-than,.hdt-ld-chan{padding-left:16px;padding-right:16px}

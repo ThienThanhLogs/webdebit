@@ -20,6 +20,7 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Chỉ quản lý (HOI-MAN-01 mục 8): ô chọn mức model sau chip "Chỉ xem sổ" (Thường · Sonnet 5.5 / Nhanh · Haiku 5.5 / Kỹ · Opus 5.5), nhớ qua lần tải lại; dưới câu trả lời, cuối hàng nút, dòng xám "Opus 5.5 · câu này 0,051 USD · hôm nay 1,23/10 USD". Vai trò người dùng không có ô chọn, không có dòng chi phí. Ngăn màn mở thì dòng mẹo phím cạnh nút gửi ẩn; ở đó và trên điện thoại chip "Chỉ xem sổ" của quản lý chỉ còn ổ khóa.
 - Gửi kèm ảnh (HOI-MAN-01 mục 9, mọi tài khoản): nút kẹp giấy đầu hàng dưới ô gõ, hay dán (Ctrl+V), kéo ảnh vào ô gõ. Trên ô chữ hiện ảnh nhỏ, cỡ ("Ảnh · 120 KB") và nút Bỏ ảnh; chỉ có ảnh thì vẫn gửi được, câu là "Xem ảnh này giúp mình.". Câu đã gửi có ảnh nhỏ trên bong bóng; bước tra đầu là "Đọc ảnh gửi kèm", câu trả lời có ghi chú "Số đọc từ ảnh bằng máy, có thể sai…". Đang tra thì không gửi ảnh (báo chờ). Ảnh không lưu: tải lại trang chỉ còn dòng "Kèm một ảnh (ảnh không lưu lại)".
 - Phiếu thu nháp (HOI-LAM-01 mục 1, mọi tài khoản): hỏi kiểu "ghi phiếu thu 5 triệu cho KHACH AN" hay gửi ảnh chuyển khoản rồi nhờ ghi. Dưới chữ trả lời có thẻ "Phiếu thu nháp" nhãn "Chưa ghi": Khách, Số tiền, Ngày ("Chưa có, gõ ở Sổ khách" khi không có), Tham chiếu khi số đọc từ ảnh; nút "Mở sổ để ghi" mở Sổ khách của khách đó với khung Ghi phiếu thu điền sẵn (xem [Sổ khách](so-khach-v7-live.md)). Một câu tối đa 4 thẻ, mỗi sổ một thẻ. Khung nổi có nút "Ghi phiếu: <khách>" thay thẻ. Bot không ghi gì.
+- Lời dặn cho bot (HOI-LOI-DAN-01, chỉ quản lý): nút "Lời dặn cho bot" (bút chì) ở đáy thanh Các cuộc hỏi; thanh thu hẹp thì chỉ còn biểu tượng. Bấm mở hộp giữa màn: một câu giải thích, ô gõ (tối đa 2.000 chữ, đếm "78/2.000 chữ"), "Sửa lần cuối: <tên>, <giờ ngày>" hay "Chưa có lời dặn.", mục gập "Các lần sửa trước (N)" mỗi bản có người, giờ và nút "Dùng lại" (chép vào ô, chưa lưu). Nút Lưu chỉ sáng khi chữ khác bản đang dùng; xóa hết chữ thì nút thành "Bỏ lời dặn". Lưu xong: "Đã lưu. Bot dùng lời dặn này từ câu hỏi sau." Esc khi còn chữ chưa lưu không đóng hộp mà nhắc; Thôi, dấu × hay Esc khi không có gì chưa lưu thì đóng, tiêu điểm về nút. Bot tắt: báo lỗi, ô khóa. Người dùng không có nút.
 - Nút mở đúng chỗ (HOI-LAM-01 mục 4, mọi tài khoản): câu trả lời nói tới một sổ, một tháng hay vài chuyến thì sau nút Mở trang có 1–3 nút như "Sổ KHACH AN · tháng 11/2026 · 2 chuyến", bấm là sang Sổ khách đúng tháng, các chuyến đó đã tô (xem [Sổ khách](so-khach-v7-live.md)). Nhãn dài cắt bằng dấu …, rê chuột thấy đủ. Khung nổi có cùng nút.
 
 ## Vào bằng đường nào
@@ -28,6 +29,7 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Câu mới nhất trong khung nổi có màn thì có nút "Xem bảng", dẫn tới trang với màn mở sẵn.
 - Màn ở ngăn phải: tự mở khi câu trả lời có màn (máy tính); trên điện thoại không tự mở, bấm thẻ trong cột chat thì màn phủ cả trang.
 - Chỉ tài khoản được bật hỏi đáp mới gõ được; chưa bật thì trang báo "chưa bật" và khóa ô gõ, không có thanh các cuộc hỏi.
+- Lời dặn cho bot: nút ở đáy thanh Các cuộc hỏi (trên điện thoại ở đáy ngăn kéo), chỉ quản lý.
 - Điện thoại: thanh các cuộc hỏi mở bằng nút (đồng hồ có mũi tên) cạnh nút ☰, thành ngăn kéo từ trái; Esc, bấm nền hay chọn cuộc thì đóng.
 
 ## Ảnh chụp giao diện
@@ -92,7 +94,9 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
                {"waitFor": ".hdt-dap .hdp"}, {"waitFor": ".hdt-dap:not(.hien)"}]},
     {"name": "20-mo-dung-cho", "note": "hỏi chuyến chưa có giá: sau Mở trang có nút Sổ KHACH AN · tháng 11/2026 · 2 chuyến",
      "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"fill": ["#hdt-cau", "KHACH AN còn chuyến nào chưa có giá?"]}, {"press": "Enter"},
-               {"waitFor": ".hdt-dap .hdt-mo-cho"}, {"waitFor": ".hdt-dap:not(.hien)"}]}
+               {"waitFor": ".hdt-dap .hdt-mo-cho"}, {"waitFor": ".hdt-dap:not(.hien)"}]},
+    {"name": "21-loi-dan", "note": "quản lý bấm Lời dặn cho bot: hộp có lời dặn giả, người sửa lần cuối, đếm chữ, Các lần sửa trước (2)",
+     "steps": [{"waitFor": "#hdt-goi-y button >> nth=0"}, {"click": "#hdt-ld-mo"}, {"waitFor": "#hdt-ld-chu:not([disabled])"}]}
   ]
 }
 ```
@@ -112,4 +116,5 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 - Thanh các cuộc hỏi trong bản thử có sẵn bốn cuộc giả, giờ tính theo lúc mở bản thử (2 giờ trước, hôm qua, 4 và 12 ngày trước), nên ảnh luôn đủ bốn nhóm; câu hỏi trong bản thử lưu vào cuộc theo mã trang gửi. Thu gọn nhớ ở `localStorage`: chụp ảnh khác sau ảnh "13-thu-gon" trong cùng trình duyệt thì thanh vẫn thu. Không mở được cuộc khác khi đang tra, cuộc bị xóa ở tab khác, máy chủ chưa có lịch sử (lỗi, Thử lại), ngăn kéo điện thoại: có trong test trình duyệt.
 - Chép (cần quyền clipboard) và Tải CSV (tải tệp) không có trong kịch bản: có trong test trình duyệt (chép giả clipboard, đọc tệp tải về).
 - Gửi kèm ảnh cần một tệp ảnh: kịch bản chụp không chọn được tệp, nên ảnh trên ô gõ, câu có ảnh và câu trả lời đọc ảnh của bản thử (câu nào có ảnh cũng ra cùng một câu chuyển khoản giả) chỉ xem được khi tự bấm thử hay trong test trình duyệt. Bản thử không đọc ảnh thật: không chứng minh bộ não đọc đúng số (test `test_zalo_bot_doc_anh.py`).
+- Lời dặn cho bot trong bản thử lưu trong trang (người lưu là "Bạn"), tải lại là về lời dặn giả: không chứng minh bộ não lưu, cũng không chứng minh bot làm theo (test `test_zalo_bot_loi_dan.py`; thử thật trên hao theo [spec](../../../../specs/hoi-loi-dan.md)). Esc nhắc chữ chưa lưu, bot tắt, lưu hỏng, người dùng không thấy nút: test trình duyệt `test-hoi-dap-loi-dan-browser.js`.
 - ↑ gọi lại chỉ chạy khi ô gõ trống và trong tab đã hỏi câu nào; bản thử mới mở chưa có câu nào: có trong test trình duyệt. Câu chờ về ô gõ khi Thôi chờ, nút Sửa, nối câu thứ hai: test trình duyệt; ô tìm chỉ xem tên cuộc (câu hỏi đầu), không tìm trong các câu sau của cuộc.
