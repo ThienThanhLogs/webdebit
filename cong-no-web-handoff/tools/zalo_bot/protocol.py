@@ -7,7 +7,7 @@ Kênh → bộ não:
     {"v":1,"type":"hello","kenh_version":"0.1.0","own_id":"<uid nick phụ>"|null}
     {"v":1,"type":"state","state":"online","code":null}
     {"v":1,"type":"message","msg_id":"…","thread_id":"…","from_id":"…","ts":<ms>,"kind":"text","text":"…"[,"thread_type":"group"]}
-    {"v":1,"type":"sent","ref":"…","ok":true,"code":null}
+    {"v":1,"type":"sent","ref":"…","ok":true,"code":null[,"msg_id":"<mã tin vừa gửi>"]}
 Bộ não → kênh:
     {"v":1,"type":"send","ref":"…","thread_id":"…","text":"…","quote_msg_id":"…"|null[,"thread_type":"group"]}
     {"v":1,"type":"typing","thread_id":"…"[,"thread_type":"group"]}
@@ -24,7 +24,8 @@ một hay nhiều dòng `{"v":1,"type":"groups","ok":true,"groups":[{"thread_id"
 dòng, dòng cuối `last` là true; lấy lỗi thì một dòng `ok` false, `groups` rỗng).
 
 Bot tự nhận ra tin nhóm liên quan, đọc ảnh (11/12/2026, ZALO-BOT-01), kênh 0.5.0:
-- kênh gửi lại `hello` khi đã biết `own_id` (sau khi đăng nhập).
+- kênh gửi lại `hello` khi đã biết `own_id` (sau khi đăng nhập); `sent` kèm `msg_id` của tin vừa gửi. Tin trích lại một tin bot
+  gửi (`quote.msg_id`) là gọi thẳng bot; nhắc tên `own_id` là nhắc chủ nick (nick làm việc), không phải gọi bot.
 - `message` có thể kèm `mentions` (`[{"uid","pos","len"}]`, tối đa 20, vị trí tính theo ký tự Unicode của `text`) và `quote`
   (`{"owner_id":"<uid người viết tin được trích>"[,"msg_id":"<mã tin được trích>"]}`). Tin ảnh có thể kèm `text` là chú thích ảnh.
 - Bộ não xin ảnh của một tin bằng `{"v":1,"type":"fetch_image","msg_id":"…"}`; kênh tải ảnh từ CDN Zalo rồi trả
@@ -144,6 +145,7 @@ class Sent:
     ref: str
     ok: bool
     code: str | None
+    msg_id: str | None = None   # kênh 0.5.0: mã tin vừa gửi (zca-js sendMessage), để biết tin nào trích lại tin của bot
 
 
 def _id(data: dict, key: str) -> str:
@@ -254,7 +256,7 @@ def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage
     if kind == "sent":
         if not isinstance(data.get("ok"), bool):
             raise ProtocolError("bad_ok")
-        return Sent(_id(data, "ref"), data["ok"], _code(data))
+        return Sent(_id(data, "ref"), data["ok"], _code(data), _optional_id(data, "msg_id"))
     if kind == "group_name":
         return GroupName(_id(data, "thread_id"), _name(data.get("name")))
     if kind == "groups":

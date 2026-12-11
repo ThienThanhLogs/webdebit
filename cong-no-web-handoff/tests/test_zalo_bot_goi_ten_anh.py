@@ -1,7 +1,8 @@
 """Nhóm: bot tự nhận ra tin liên quan, đọc ảnh trên Zalo (ZALO-BOT-01, 11/12/2026): giao thức kênh 0.5.0 (nhắc tên, tin được
-trích, xin ảnh); trong nhóm tin nhắc tên hay trả lời tin của bot được trả lời ngay, tin nhắc người khác thì im, tin chữ khác qua bộ
-lọc (`loc_nhom`, model giả); kiểm còn lượt gửi trước khi gọi model; gom loạt ảnh rồi đọc bằng `doc_anh` một lần trả lời. Không cần
-Zalo, mạng hay model thật."""
+trích, mã tin bot gửi, xin ảnh); trong nhóm chỉ tin trích lại một tin bot gửi là gọi thẳng bot, tin nhắc người khác thì im, tin chữ
+khác (kể cả @chủ nick) qua bộ lọc (`loc_nhom`, model giả); bot khác bị nhớ và bỏ; cầu dao theo người gửi; câu cố định nhóm 10 phút
+một lần; kiểm còn lượt gửi trước khi gọi model; gom loạt ảnh rồi đọc bằng `doc_anh` một lần trả lời. Không cần Zalo, mạng hay model
+thật."""
 
 import asyncio
 import base64
@@ -10,6 +11,7 @@ import datetime as dt
 import json
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -22,6 +24,7 @@ from zalo_bot import anh_zalo, brain, config, core, doc_anh, loc_nhom, model, pr
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 NOW = dt.datetime(2026, 12, 11, 15, 0, tzinfo=VN).timestamp()
 BOT = "999"
+BOT_MSG = "b1"   # mã một tin bot đã gửi (kênh báo trong dòng `sent`)
 OWNER = config.User("1111", "chu@example.com", "admin")
 GROUP = config.User("g:7777", "chu@example.com", "admin")
 JPEG = base64.b64encode(b"\xff\xd8\xff\xe0" + b"\0" * 20).decode()
@@ -33,7 +36,7 @@ def line(**payload) -> bytes:
 
 def msg(msg_id="m1", *, thread="7777", frm="3333", kind="text", text="khách A còn nợ bao nhiêu", group=True, mentions=(), quote=None):
     return protocol.Message(msg_id, thread, frm, int(NOW * 1000), kind, text, False, group, mentions=tuple(mentions),
-                            quote=protocol.Quote(quote, None) if quote else None)
+                            quote=protocol.Quote(*quote) if quote else None)
 
 
 def at_bot(text="@Bot khách A còn nợ bao nhiêu", **kw):
@@ -99,28 +102,31 @@ class ProtocolTests(unittest.TestCase):
 
 class GroupTests(unittest.TestCase):
     def setUp(self):
-        self.brain = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(greeted={"g:7777"}), run_id="t", answering=True,
-                                groups={"7777": GROUP})
+        self.brain = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(greeted={"g:7777"}, bot_msgs={BOT_MSG: int(NOW)}),
+                                run_id="t", answering=True, groups={"7777": GROUP})
         self.brain.own_id = BOT
 
-    def test_rule_1_mention_or_reply_to_the_bot_asks_at_once_without_the_name(self):
-        out = self.brain.on_message(at_bot("Cho hỏi @Bot  khách A còn nợ bao nhiêu"), NOW)
-        self.assertEqual((out.counter, out.ask, out.question, out.check), ("ask", GROUP, "Cho hỏi khách A còn nợ bao nhiêu", False))
-        reply = self.brain.on_message(msg("m2", text="còn tháng trước?", quote=BOT), NOW)
-        self.assertEqual((reply.counter, reply.question, reply.check), ("ask", "còn tháng trước?", False))
+    def test_rule_1_only_quoting_a_message_the_bot_sent_is_a_direct_call(self):
+        out = self.brain.on_message(msg(text="còn tháng trước?\nkhách A", quote=(BOT, BOT_MSG)), NOW)
+        self.assertEqual((out.counter, out.ask, out.question, out.check), ("ask", GROUP, "còn tháng trước?\nkhách A", False))
+        typed_by_owner = self.brain.on_message(msg("m2", text="khách A còn nợ?", quote=(BOT, "x9")), NOW)   # chủ nick tự gõ
+        self.assertEqual((typed_by_owner.counter, typed_by_owner.check), ("loc", True))
+        no_id = self.brain.on_message(msg("m3", quote=(BOT, None)), NOW)   # kênh cũ: không có mã tin được trích
+        self.assertEqual(no_id.counter, "loc")
 
-    def test_rule_2_mentioning_someone_else_stays_silent(self):
+    def test_rule_2_naming_the_owner_goes_to_the_filter_naming_others_stays_silent(self):
+        named = at_bot()
+        self.assertTrue(self.brain.owner_named(named))
+        self.assertEqual(self.brain.on_message(named, NOW).counter, "loc")
         other = msg("m9", text="@Lan khách A còn nợ bao nhiêu", mentions=[protocol.Mention("4444", 0, 4)])
         self.assertEqual(self.brain.on_message(other, NOW), core.Outcome("group_quiet"))
-        self.brain.own_id = None   # kênh chưa báo uid nick: nhắc tên ai cũng không biết là bot, im
-        self.assertEqual(self.brain.on_message(at_bot(msg_id="m10"), NOW).counter, "group_quiet")
+        everyone = msg("m10", text="@All khách A còn nợ bao nhiêu", mentions=[protocol.Mention(core.ALL, 0, 4)])
+        self.assertEqual(self.brain.on_message(everyone, NOW).counter, "loc")
 
     def test_rule_3_other_text_waits_for_the_filter_without_greeting_or_typing(self):
         for i, text in enumerate(("ăn cơm chưa", "🔁 Container đổi tàu", "khách A còn nợ bao nhiêu")):
             out = self.brain.on_message(msg(f"m{i}", text=text), NOW)
             self.assertEqual((out.counter, out.commands, out.ask, out.question, out.check), ("loc", [], GROUP, text, True))
-        reply_other = self.brain.on_message(msg("m7", text="ok", quote="4444"), NOW)   # trả lời người khác: vẫn để bộ lọc xét
-        self.assertEqual(reply_other.counter, "loc")
 
     def test_without_a_model_or_for_old_and_non_text_messages_the_group_stays_silent(self):
         old = dataclasses.replace(msg("o1"), ts_ms=int((NOW - core.STALE_SECONDS - 1) * 1000))
@@ -130,37 +136,65 @@ class GroupTests(unittest.TestCase):
         fixed.own_id = BOT
         self.assertEqual(fixed.on_message(msg("f1"), NOW).counter, "group_quiet")
 
-    def test_only_the_name_gets_a_fixed_prompt_without_the_model(self):
-        out = self.brain.on_message(at_bot("@Bot"), NOW)
-        self.assertEqual((out.counter, out.ask, texts(out.commands)), ("ask_what", None, [core.ASK_WHAT]))
+    def test_a_known_other_bot_is_dropped_even_when_it_quotes_the_bot(self):
+        self.brain.mark_bot(msg(), NOW)
+        out = self.brain.on_message(msg("m2", quote=(BOT, BOT_MSG)), NOW + 60)
+        self.assertEqual((out.counter, out.log, out.ask), ("group_bot", None, None))
+        self.assertEqual(self.brain.on_message(msg("m3", frm="4444", quote=(BOT, BOT_MSG)), NOW + 60).counter, "ask")
+        again = core.Memory.from_json(json.loads(json.dumps(self.brain.memory.to_json())))   # nhớ qua khởi động lại
+        self.assertEqual((again.bots, again.bot_msgs), ({"7777:3333": int(NOW)}, {BOT_MSG: int(NOW)}))
+        later = NOW + core.BOT_KEEP + 1
+        self.assertEqual(self.brain.on_message(dataclasses.replace(msg("m4", quote=(BOT, BOT_MSG)), ts_ms=int(later * 1000)), later)
+                         .counter, "ask")
 
-    def test_rule_5_images_are_related_and_captions_go_through_rules_1_to_3(self):
+    def test_sender_breaker_stops_one_sender_after_twenty_answers_an_hour(self):
+        for i in range(core.SENDER_MAX):
+            self.brain.answering_to(msg(f"a{i}"), NOW + i)
+        first = self.brain.on_message(msg("m1", quote=(BOT, BOT_MSG)), NOW + 100)
+        self.assertEqual((first.counter, first.log["outcome"], first.log["replies"]), ("group_cap", "group_cap", 0))
+        self.assertEqual(self.brain.on_message(msg("m2", quote=(BOT, BOT_MSG)), NOW + 200), core.Outcome("group_cap"))   # một dòng
+        self.assertEqual(self.brain.on_message(msg("m3", frm="4444", quote=(BOT, BOT_MSG)), NOW + 200).counter, "ask")
+        later = NOW + core.SENDER_WINDOW + core.SENDER_MAX
+        self.assertEqual(self.brain.on_message(dataclasses.replace(msg("m4", quote=(BOT, BOT_MSG)), ts_ms=int(later * 1000)), later)
+                         .counter, "ask")
+
+    def test_group_fixed_replies_at_most_once_every_ten_minutes(self):
+        stale = NOW - core.STALE_SECONDS - 1
+        late = [self.brain.on_message(dataclasses.replace(msg(f"l{i}", quote=(BOT, BOT_MSG)), ts_ms=int(stale * 1000)), NOW + i)
+                for i in range(2)]
+        self.assertEqual([(out.counter, texts(out.commands)) for out in late], [("late", [core.LATE]), ("fixed_quiet", [])])
+
+    def test_images_are_read_when_quoting_the_bot_when_the_caption_passes_or_right_after_a_question(self):
         self.brain.read_images = True
-        plain = self.brain.on_message(msg("p0", kind="image", text=None), NOW)
-        self.assertEqual((plain.counter, plain.check, plain.question), ("ask", False, ""))
-        captioned = self.brain.on_message(msg("p1", kind="image", text="ảnh chuyển khoản hôm qua"), NOW)
-        self.assertEqual((captioned.counter, captioned.check), ("loc", True))
-        called = self.brain.on_message(at_bot("@Bot ảnh chuyển khoản", msg_id="p2", kind="image"), NOW)
-        self.assertEqual((called.counter, called.question, called.check), ("ask", "ảnh chuyển khoản", False))
-        other = msg("p3", kind="image", text="@Lan xem", mentions=[protocol.Mention("4444", 0, 4)])
+        quoting = self.brain.on_message(msg("p0", kind="image", text=None, quote=(BOT, BOT_MSG)), NOW)   # (a)
+        self.assertEqual((quoting.counter, quoting.check), ("ask", False))
+        captioned = self.brain.on_message(msg("p1", kind="image", text="ảnh chuyển khoản hôm qua"), NOW)   # (b)
+        self.assertEqual((captioned.counter, captioned.check, captioned.question), ("loc", True, "ảnh chuyển khoản hôm qua"))
+        self.assertEqual(self.brain.on_message(msg("p2", kind="image", text=None), NOW).counter, "group_quiet")   # ảnh cont, seal
+        self.brain.answering_to(msg("q1", text="đọc giúp ảnh này"), NOW)   # (c) cùng người vừa hỏi
+        self.assertEqual(self.brain.on_message(msg("p3", kind="image", text=None), NOW + 60).counter, "ask")
+        self.assertEqual(self.brain.on_message(msg("p4", kind="image", text=None, frm="4444"), NOW + 60).counter, "group_quiet")
+        later = NOW + core.RELATED_SECONDS + 1
+        self.assertEqual(self.brain.on_message(dataclasses.replace(msg("p5", kind="image", text=None), ts_ms=int(later * 1000)), later)
+                         .counter, "group_quiet")
+        other = msg("p6", kind="image", text="@Lan xem", mentions=[protocol.Mention("4444", 0, 4)])
         self.assertEqual(self.brain.on_message(other, NOW).counter, "group_quiet")
 
     def test_rule_7_group_greeting_is_short_once_and_says_how_to_ask_again(self):
-        fresh = core.Brain({}, enabled=True, memory=core.Memory(greeted={"7777"}), run_id="t", answering=True, groups={"7777": GROUP})
-        fresh.own_id = BOT
-        first = texts(fresh.on_message(at_bot(), NOW).commands)
+        fresh = core.Brain({}, enabled=True, memory=core.Memory(greeted={"7777"}, bot_msgs={BOT_MSG: int(NOW)}), run_id="t",
+                           answering=True, groups={"7777": GROUP})
+        first = texts(fresh.on_message(msg(quote=(BOT, BOT_MSG)), NOW).commands)
         self.assertEqual(first, [f"{core.GREETING} {core.GROUP_HINT}"])
-        self.assertNotIn("@", first[0])
-        self.assertEqual(texts(fresh.on_message(at_bot(msg_id="m2"), NOW).commands), [])
+        self.assertEqual(texts(fresh.on_message(msg("m2", quote=(BOT, BOT_MSG)), NOW).commands), [])
 
     def test_rule_6_no_room_to_send_means_no_model_call_not_even_the_filter(self):
         self.brain._sent["7777"].extend([NOW] * core.RATE_MAX)
-        for out in (self.brain.on_message(at_bot(), NOW), self.brain.on_message(msg("m2", text="ăn cơm chưa"), NOW)):
+        for out in (self.brain.on_message(msg(quote=(BOT, BOT_MSG)), NOW), self.brain.on_message(msg("m2", text="ăn cơm chưa"), NOW)):
             self.assertEqual((out.counter, out.ask, out.commands, out.log["replies"]), ("rate_limited", None, [], 0))
-        greet = core.Brain({}, enabled=True, memory=core.Memory(), run_id="t", answering=True, groups={"7777": GROUP})
-        greet.own_id = BOT
+        greet = core.Brain({}, enabled=True, memory=core.Memory(bot_msgs={BOT_MSG: int(NOW)}), run_id="t", answering=True,
+                           groups={"7777": GROUP})
         greet._sent["7777"].extend([NOW] * (core.RATE_MAX - 1))   # còn một lượt: để cho câu trả lời, chưa chào
-        out = greet.on_message(at_bot(), NOW)
+        out = greet.on_message(msg(quote=(BOT, BOT_MSG)), NOW)
         self.assertEqual((out.counter, texts(out.commands)), ("ask", []))
         self.assertNotIn("g:7777", greet.memory.greeted)
 
@@ -169,10 +203,12 @@ class GroupTests(unittest.TestCase):
         said = [texts(private.on_message(msg(f"p{i}", thread="1111", frm="1111", kind="image", text=None, group=False), NOW + i).commands)
                 for i in range(6)]
         self.assertEqual(said, [[core.NO_IMAGE]] + [[]] * 5)
-        at = NOW + core.NO_IMAGE_EVERY + 6
+        at = NOW + core.FIXED_EVERY + 6
         later = private.on_message(dataclasses.replace(msg("p9", thread="1111", frm="1111", kind="image", text=None, group=False),
                                                        ts_ms=int(at * 1000)), at)
         self.assertEqual(texts(later.commands), [core.NO_IMAGE])
+        text = private.on_message(msg("t1", thread="1111", frm="1111", text="a\n  b", group=False), NOW)
+        self.assertEqual(text.question, "a\n  b")   # chat riêng: câu hỏi giữ nguyên như trước
 
 
 class FakeClient:
@@ -259,7 +295,8 @@ def make_service(answer, doc=None, loc=None):
     folder = Path(tempfile.mkdtemp())
     cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                         release_link=folder / "current", model="claude-sonnet-5-5")
-    service = brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"1111", "g:7777"}), clock=lambda: NOW, answerer=NS(answer=answer),
+    service = brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"1111", "g:7777"}, bot_msgs={BOT_MSG: int(NOW)}),
+                            clock=lambda: NOW, answerer=NS(answer=answer),
                             doc=doc, groups={"7777": GROUP}, loc=loc)
     service.album_wait = 0
     return service, cfg
@@ -295,25 +332,23 @@ class ServiceTests(unittest.TestCase):
         bare.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
         self.assertFalse(bare.brain.read_images)   # không có bộ đọc ảnh (chưa bật model)
 
-    def test_group_question_reaches_the_model_without_the_bot_name(self):
+    def test_ids_of_sent_answers_make_quotes_direct_calls_but_web_sends_do_not(self):
         asked = []
 
         def answer(user, question, history):
             asked.append(question)
             return model.Answer("Còn nợ.", "answered", body="Còn nợ.")
 
-        service, _cfg = make_service(answer)
-        service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
+        service, cfg = make_service(answer)
+        service.on_line(line(type="sent", ref="t-1", ok=True, code=None, msg_id="b7"))
+        service.waiting["web-1"] = NS(done=lambda: True)   # tin quản lý gõ trên trang Bot Zalo
+        service.on_line(line(type="sent", ref="web-1", ok=True, code=None, msg_id="w8"))
+        self.assertEqual(set(service.brain.memory.bot_msgs), {BOT_MSG, "b7"})
+        self.assertIn("b7", json.loads(cfg.memory_file.read_text(encoding="utf-8"))["bot_msgs"])
         kenh = FakeKenh(service, {})
-        run(service, kenh, [
-            line(type="message", msg_id="m1", thread_id="7777", from_id="3333", ts=int(NOW * 1000), kind="text", text="ăn cơm chưa @Lan",
-                 thread_type="group", mentions=[{"uid": "4444", "pos": 12, "len": 4}]),
-            line(type="message", msg_id="m2", thread_id="7777", from_id="3333", ts=int(NOW * 1000), kind="text",
-                 text="@Bot khách A còn nợ bao nhiêu", thread_type="group", mentions=[{"uid": BOT, "pos": 0, "len": 4}]),
-        ])
-        self.assertEqual(asked, ["khách A còn nợ bao nhiêu"])
-        self.assertEqual([item["text"] for item in kenh.lines if item["type"] == "send"], ["Còn nợ."])
-        self.assertEqual(service.counters.snapshot(NOW).get("group_quiet"), 1)
+        run(service, kenh, [group_line("m1", "còn tháng trước?", quote={"owner_id": BOT, "msg_id": "b7"}),
+                            group_line("m2", "còn tháng trước nữa?", quote={"owner_id": BOT, "msg_id": "w8"})])
+        self.assertEqual(asked, ["còn tháng trước?"])   # tin thứ hai qua bộ lọc (chưa có bộ lọc: im)
 
     def test_queued_question_without_room_does_not_call_the_model(self):
         asked = []
@@ -323,6 +358,13 @@ class ServiceTests(unittest.TestCase):
         asyncio.run(service._answer(user, msg(thread="1111", frm="1111", group=False)))
         self.assertEqual(asked, [])
         self.assertEqual([(row["outcome"], row["replies"]) for row in logs(cfg)], [("rate_limited", 0)])
+
+    def test_group_failures_are_said_once_every_ten_minutes(self):
+        service, cfg = make_service(lambda user, question, history: model.Answer(model.FAILED, "error"))
+        kenh = FakeKenh(service, {})
+        run(service, kenh, [group_line(f"m{i}", "còn nợ?", quote={"owner_id": BOT, "msg_id": BOT_MSG}) for i in range(2)])
+        self.assertEqual([item["text"] for item in kenh.lines if item["type"] == "send"], [model.FAILED])
+        self.assertEqual([(row["outcome"], row["replies"]) for row in logs(cfg)], [("error", 1), ("error", 0)])
 
     def test_a_burst_of_images_is_read_once_and_answered_once(self):
         asked, read = [], []
@@ -351,6 +393,55 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual((row["outcome"], row["anh"], row["cost_nano_usd"]), ("answered", 5, 121))
         self.assertNotIn(JPEG, (cfg.log_dir / "2026-12.jsonl").read_text(encoding="utf-8"))
 
+    def test_a_second_burst_while_the_first_is_read_is_kept_and_answered(self):
+        asked = []
+
+        def answer(user, question, history, extra=()):
+            asked.append(question)
+            return model.Answer("Đã xem.", "answered", body="Đã xem.")
+
+        def doc(image):
+            time.sleep(0.2)   # đọc chậm: ảnh thứ hai tới khi loạt đầu đã đóng mà chưa đọc xong
+            return NS(name="doc_anh"), 0
+
+        service, _cfg = make_service(answer, doc=doc)
+        service.album_wait = 0.02
+        service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
+        kenh = FakeKenh(service, {"a0": JPEG, "a1": JPEG})
+
+        async def go():
+            service.writer = kenh
+            service.on_line(image_line("a0"))
+            await asyncio.sleep(0.1)
+            service.on_line(image_line("a1"))
+            while service._tasks:
+                await asyncio.gather(*list(service._tasks))   # task nào ném lỗi (KeyError) thì test đỏ
+
+        asyncio.run(go())
+        self.assertEqual([item["msg_id"] for item in kenh.lines if item["type"] == "fetch_image"], ["a0", "a1"])
+        self.assertEqual(asked, [core.IMAGE_QUESTION, core.IMAGE_QUESTION])
+        self.assertEqual(service._albums, {})
+
+    def test_reading_stops_when_no_send_is_left_and_the_spent_money_is_logged(self):
+        service, cfg = make_service(lambda *a, **k: self.fail("không gọi model khi hết lượt gửi"))
+
+        def doc(image):
+            service.brain._sent["1111"].extend([NOW] * core.RATE_MAX)   # lượt gửi hết trong lúc đọc ảnh đầu
+            return NS(name="doc_anh"), 7
+
+        service.doc_anh = doc
+        service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
+        kenh = FakeKenh(service, {f"a{i}": JPEG for i in range(3)})
+        run(service, kenh, [image_line(f"a{i}") for i in range(3)])
+        self.assertEqual([item["msg_id"] for item in kenh.lines if item["type"] == "fetch_image"], ["a0"])
+        self.assertEqual([(row["outcome"], row["anh"], row["cost_nano_usd"]) for row in logs(cfg)], [("rate_limited", 3, 7)])
+
+    def test_reset_caption_logs_the_reading_cost(self):
+        service, cfg = make_service(lambda *a, **k: None, doc=lambda image: (NS(name="doc_anh"), 9))
+        service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
+        run(service, FakeKenh(service, {"c1": JPEG}), [image_line("c1", text="mới")])
+        self.assertEqual([(row["outcome"], row["anh"], row["cost_nano_usd"]) for row in logs(cfg)], [("reset", 1, 9)])
+
     def test_caption_is_the_question_and_unreadable_images_get_one_short_reply(self):
         asked = []
 
@@ -360,19 +451,41 @@ class ServiceTests(unittest.TestCase):
 
         service, _cfg = make_service(answer, doc=lambda image: (NS(name="doc_anh"), 0))
         service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
-        run(service, FakeKenh(service, {"c1": JPEG}), [image_line("c1", thread="7777", frm="3333", text="@Bot tiền của ai",
-                                                                  thread_type="group", mentions=[{"uid": BOT, "pos": 0, "len": 4}])])
+        run(service, FakeKenh(service, {"c1": JPEG}), [image_line("c1", thread="7777", frm="3333", text="tiền của ai",
+                                                                  thread_type="group", quote={"owner_id": BOT, "msg_id": BOT_MSG})])
         self.assertEqual(asked, ["tiền của ai"])
 
         never = []
         broken, cfg = make_service(lambda *a, **k: never.append(1), doc=lambda image: (None, 3))
         broken.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
-        kenh = FakeKenh(broken, {"b0": "too_big", "b1": JPEG})
+        kenh = FakeKenh(broken, {"b0": "too_big", "b1": JPEG, "b2": JPEG})
         run(broken, kenh, [image_line("b0"), image_line("b1")])
+        broken.album_wait = 0
+        run(broken, kenh, [image_line("b2")])   # loạt sau trong 10 phút: không nói lại
         self.assertEqual(never, [])
         self.assertEqual([item["text"] for item in kenh.lines if item["type"] == "send"], [core.IMAGE_UNREAD])
-        self.assertEqual([(row["outcome"], row["anh"], row["cost_nano_usd"]) for row in logs(cfg)], [("error", 2, 3)])
+        self.assertEqual([(row["outcome"], row["anh"], row["cost_nano_usd"], row["replies"]) for row in logs(cfg)],
+                         [("error", 2, 3, 1), ("error", 1, 3, 0)])
         self.assertEqual(broken.counters.snapshot(NOW).get("anh_too_big"), 1)
+
+    def test_over_budget_images_say_so_without_downloading(self):
+        reader = NS(budget=NS(allows=lambda now: False))
+        service, cfg = make_service(lambda *a, **k: None, doc=reader)
+        service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
+        kenh = FakeKenh(service, {"c1": JPEG})
+        run(service, kenh, [image_line("c1")])
+        self.assertEqual([item["type"] for item in kenh.lines if item["type"] != "typing"], ["send"])
+        self.assertEqual([item["text"] for item in kenh.lines if item["type"] == "send"], [model.OVER_BUDGET])
+        self.assertEqual(logs(cfg)[0]["problems"], ["het_han_muc"])
+
+    def test_group_images_that_cannot_be_read_stay_silent_unless_they_quote_the_bot(self):
+        service, cfg = make_service(lambda *a, **k: None, doc=lambda image: (None, 0))
+        service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
+        service.brain.answering_to(msg("q1", text="đọc giúp ảnh này"), NOW)
+        kenh = FakeKenh(service, {"g1": JPEG})
+        run(service, kenh, [image_line("g1", thread="7777", frm="3333", thread_type="group")])
+        self.assertEqual([item for item in kenh.lines if item["type"] == "send"], [])
+        self.assertEqual([(row["outcome"], row["replies"]) for row in logs(cfg)], [("error", 0)])
 
 
 def group_line(msg_id, text, **extra):
@@ -388,8 +501,8 @@ class FilterServiceTests(unittest.TestCase):
             asked.append(question)
             return model.Answer("Còn nợ.", "answered", body="Còn nợ.")
 
-        def loc(question, context):
-            judged.append((question, context))
+        def loc(question, context, owner_named):
+            judged.append((question, context, owner_named))
             return loc_nhom.Verdict("nợ" in question, "hoi_bot" if "nợ" in question else "chuyen_phiem", 90)
 
         service, cfg = make_service(answer, loc=loc)
@@ -397,9 +510,10 @@ class FilterServiceTests(unittest.TestCase):
         service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
         kenh = FakeKenh(service, {})
         run(service, kenh, [group_line("m1", "ăn cơm chưa")])
-        run(service, kenh, [group_line("m2", "khách A còn nợ bao nhiêu")])
-        self.assertEqual(asked, ["khách A còn nợ bao nhiêu"])
-        self.assertEqual(judged[1], ("khách A còn nợ bao nhiêu", [("Người khác", "ăn cơm chưa")]))
+        run(service, kenh, [group_line("m2", "@Chủ khách A còn nợ bao nhiêu", mentions=[{"uid": BOT, "pos": 0, "len": 4}])])
+        self.assertEqual(asked, ["@Chủ khách A còn nợ bao nhiêu"])
+        self.assertEqual(judged[0][2], False)
+        self.assertEqual(judged[1], ("@Chủ khách A còn nợ bao nhiêu", [("Người khác", "ăn cơm chưa")], True))
         self.assertEqual([item["text"] for item in kenh.lines if item["type"] == "send"], [f"{core.GREETING} {core.GROUP_HINT}", "Còn nợ."])
         rows = logs(cfg)
         self.assertEqual([(row["outcome"], row.get("ly_do"), row["cost_nano_usd"]) for row in rows],
@@ -407,8 +521,21 @@ class FilterServiceTests(unittest.TestCase):
         self.assertNotIn("ăn cơm", json.dumps(rows[0], ensure_ascii=False))   # tin bỏ qua: nhật ký không có chữ tin
         self.assertEqual(rows[0]["model"], "claude-haiku-5-5")
 
+    def test_a_sender_judged_as_another_bot_is_remembered_and_dropped_even_when_quoting_the_bot(self):
+        calls = []
+        service, cfg = make_service(lambda *a, **k: self.fail("không trả lời bot khác"),
+                                    loc=lambda *a: calls.append(1) or loc_nhom.Verdict(False, "bot_khac", 50))
+        kenh = FakeKenh(service, {})
+        run(service, kenh, [group_line("m1", "🔁 Container đổi tàu. Thay đổi so với lần báo trước")])
+        run(service, kenh, [group_line("m2", "Em chỉ hỗ trợ tra booking", quote={"owner_id": BOT, "msg_id": BOT_MSG}),
+                            group_line("m3", "🔁 Container đổi tàu")])
+        self.assertEqual(calls, [1])
+        self.assertEqual([(row["outcome"], row["ly_do"]) for row in logs(cfg)], [("bo_qua", "bot_khac")])   # ghi một lần
+        self.assertEqual(service.counters.snapshot(NOW).get("group_bot"), 2)
+        self.assertIn("7777:3333", json.loads(cfg.memory_file.read_text(encoding="utf-8"))["bots"])
+
     def test_rule_4_filter_errors_or_no_filter_mean_silence(self):
-        for loc, reason in ((lambda q, c: loc_nhom.Verdict(False, "qua_gio"), "qua_gio"), (None, "chua_co_bo_loc")):
+        for loc, reason in ((lambda *a: loc_nhom.Verdict(False, "qua_gio"), "qua_gio"), (None, "chua_co_bo_loc")):
             with self.subTest(reason=reason):
                 asked = []
                 service, cfg = make_service(lambda *a, asked=asked, **k: asked.append(1), loc=loc)
@@ -417,6 +544,15 @@ class FilterServiceTests(unittest.TestCase):
                 run(service, kenh, [group_line("m1", "khách A còn nợ bao nhiêu")])
                 self.assertEqual((asked, [item for item in kenh.lines if item["type"] == "send"]), ([], []))
                 self.assertEqual([(row["outcome"], row["ly_do"]) for row in logs(cfg)], [("loc_loi", reason)])
+
+    def test_the_filter_runs_at_most_twenty_times_a_minute_per_group(self):
+        calls = []
+        service, cfg = make_service(lambda *a, **k: None, loc=lambda *a: calls.append(1) or loc_nhom.Verdict(False, "chuyen_phiem"))
+        kenh = FakeKenh(service, {})
+        for i in range(loc_nhom.MAX_PER_MINUTE + 1):
+            run(service, kenh, [group_line(f"m{i}", f"tin {i}")])
+        self.assertEqual(len(calls), loc_nhom.MAX_PER_MINUTE)
+        self.assertEqual((logs(cfg)[-1]["outcome"], logs(cfg)[-1]["ly_do"]), ("loc_loi", "dang_ban"))
 
     def test_rule_5_captioned_images_follow_the_filter_before_any_download(self):
         asked = []
@@ -429,7 +565,7 @@ class FilterServiceTests(unittest.TestCase):
             with self.subTest(related=related):
                 asked.clear()
                 service, _cfg = make_service(answer, doc=lambda image: (NS(name="doc_anh"), 0),
-                                            loc=lambda q, c, related=related: loc_nhom.Verdict(related, "hoi_bot" if related else "khac"))
+                                             loc=lambda *a, related=related: loc_nhom.Verdict(related, "hoi_bot" if related else "khac"))
                 service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
                 kenh = FakeKenh(service, {"c1": JPEG})
                 run(service, kenh, [image_line("c1", thread="7777", frm="3333", text="ck hôm qua", thread_type="group")])

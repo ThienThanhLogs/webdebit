@@ -1,12 +1,15 @@
 """Đọc ảnh gửi qua Zalo (ZALO-BOT-01, mục "Nhóm: bot tự nhận ra tin liên quan, đọc ảnh trên Zalo" 11/12/2026).
 
-Ảnh không đi theo dòng `message`: bộ não quyết ảnh nào được đọc (người trong danh sách; trong nhóm ảnh coi là liên quan, chú
-thích qua bộ lọc tin nhóm), rồi mới xin kênh tải (`fetch_image`). Kênh tải từ CDN Zalo trong hộp cát mạng của nó và trả base64 trong dòng `image`; bộ não không tải URL nào, nên
-không có đường để mã bên thứ ba chỉ bộ não (có quyền gọi API web) gọi tới địa chỉ khác. Ảnh chỉ nằm trong RAM tới khi đọc xong.
+Ảnh không đi theo dòng `message`: bộ não quyết ảnh nào được đọc (`core.Brain.on_message`: chat riêng của người trong danh sách;
+nhóm khi ảnh trích tin bot, chú thích qua bộ lọc là liên quan, hay cùng người vừa có tin chữ được trả lời trong 2 phút), rồi mới
+xin kênh tải (`fetch_image`). Kênh tải từ CDN Zalo trong hộp cát mạng của nó và trả base64 trong dòng `image`; bộ não không tải URL
+nào, nên không có đường để mã bên thứ ba chỉ bộ não (có quyền gọi API web) gọi tới địa chỉ khác. Ảnh chỉ nằm trong RAM tới khi
+đọc xong.
 
 Loạt ảnh của cùng một người trong một cuộc được gom: chờ `ALBUM_WAIT` giây sau ảnh cuối (tối đa `ALBUM_ROUNDS` lượt), đọc tối đa
 `MAX_IMAGES` ảnh bằng `doc_anh.DocAnh` (mỗi ảnh một lượt Sonnet), rồi trả lời một câu như kênh web làm với câu có ảnh: kết quả
-đọc là lần tra sẵn, số tiền vẫn qua bộ kiểm số, câu trả lời có dòng nhắc đối chiếu ảnh. Không đọc được ảnh nào: một câu ngắn.
+đọc là lần tra sẵn, số tiền vẫn qua bộ kiểm số, câu trả lời có dòng nhắc đối chiếu ảnh. Không đọc được ảnh nào: một câu ngắn
+(hết hạn mức thì câu hết hạn mức), tối đa một lần mỗi 10 phút mỗi cuộc; nhóm mà không gọi thẳng bot thì im.
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ import asyncio
 import dataclasses
 import re
 
-from . import core, doc_anh, loc_nhom, protocol
+from . import core, doc_anh, loc_nhom, model, protocol
 
 ALBUM_WAIT = 4.0       # giây chờ ảnh kế của cùng người trước khi đọc cả loạt
 ALBUM_ROUNDS = 4       # tối đa 4 lượt chờ (~16 giây) dù ảnh vẫn tới
@@ -48,31 +51,38 @@ def start(service, user, msg: protocol.Message, caption: str | None, *, check: b
     """Ảnh đầu của một loạt: mở loạt và chạy việc gom rồi đọc (người gọi đã tăng `_pending` của người hỏi). `check`: ảnh nhóm
     có chú thích mà không gọi thẳng bot: chú thích qua bộ lọc tin nhóm trước khi đọc (cả loạt theo ảnh đầu)."""
     key = _key(msg)
-    service._albums[key] = [_with_text(msg, caption)]
-    service._spawn(_run(service, user, key, check))
+    album = [_with_text(msg, caption)]
+    service._albums[key] = album
+    service._spawn(_run(service, user, key, album, check))
 
 
 def _with_text(msg: protocol.Message, text: str | None) -> protocol.Message:
-    """Tin ảnh với chữ là chú thích đã bỏ @tên bot (rỗng thì None), hay câu hỏi đưa model."""
+    """Tin ảnh với chữ là chú thích (rỗng thì None), hay câu hỏi đưa model."""
     return dataclasses.replace(msg, text=text or None)
 
 
-async def _run(service, user, key: tuple[str, str], check: bool) -> None:
+async def _run(service, user, key: tuple[str, str], album: list[protocol.Message], check: bool) -> None:
     try:
         seen = 0
         for _ in range(ALBUM_ROUNDS):   # chờ tới khi một lượt không có ảnh mới
             await asyncio.sleep(service.album_wait)
-            if len(service._albums[key]) == seen:
+            if len(album) == seen:
                 break
-            seen = len(service._albums[key])
-        events = service._albums.pop(key)
-        if check and not (await loc_nhom.judge(service, user, events[0], events[0].text or "")).related:
+            seen = len(album)
+        _close(service, key, album)   # ảnh tới sau lúc này mở loạt mới
+        if check and not (await loc_nhom.judge(service, user, album[0], album[0].text or "")).related:
             return   # chú thích không nói với bot: im, không tải, không đọc ảnh
         async with service._locks.setdefault(user.zalo_id, asyncio.Lock()):
-            await _read(service, user, events)
+            await _read(service, user, list(album))
     finally:
-        service._albums.pop(key, None)
+        _close(service, key, album)
         service._pending[user.zalo_id] = max(service._pending.get(user.zalo_id, 1) - 1, 0)
+
+
+def _close(service, key: tuple[str, str], album: list[protocol.Message]) -> None:
+    """Bỏ loạt khỏi chỗ gom, chỉ khi đó vẫn là loạt này (loạt mới của cùng người không bị xóa nhầm)."""
+    if service._albums.get(key) is album:
+        del service._albums[key]
 
 
 async def fetch(service, msg_id: str) -> doc_anh.Image | None:
@@ -98,6 +108,18 @@ async def fetch(service, msg_id: str) -> doc_anh.Image | None:
     return image
 
 
+async def _short(service, first: protocol.Message, text: str, base: dict, problem: str, cost: int, started: float) -> None:
+    """Không đọc được ảnh nào: một câu ngắn. Nhóm mà không gọi thẳng bot thì im; còn lại tối đa một lần mỗi 10 phút mỗi cuộc."""
+    now = service.clock()
+    direct = not first.group or service.brain.called(first)
+    say = direct and service.brain.fixed_ok(first, now, private_too=True)
+    commands = service.brain.reply(first, text, now)[0] if say else []
+    await service.send(commands)
+    service.counters.add("anh_loi", now)
+    service.write_log({**base, "outcome": "error", "problems": [problem], "cost_nano_usd": cost,
+                       "latency_ms": int((now - started) * 1000), "replies": len(commands)}, now)
+
+
 async def _read(service, user, events: list[protocol.Message]) -> None:
     first = events[0]
     started = service.clock()
@@ -109,9 +131,15 @@ async def _read(service, user, events: list[protocol.Message]) -> None:
         service.write_log({**base, "outcome": "late_queued" if started - first.ts_ms / 1000 > core.STALE_SECONDS else "rate_limited"},
                           started)
         return
+    budget = getattr(service.doc_anh, "budget", None)
+    if budget is not None and not budget.allows(started):
+        await _short(service, first, model.OVER_BUDGET, base, "het_han_muc", 0, started)
+        return
     await service.send([*service.brain.opening(first, started), protocol.typing(first.thread_id, group=first.group)])
     lookups, cost = [], 0
     for msg in events[:MAX_IMAGES]:
+        if service.brain.room(first.thread_id, service.clock()) <= 0:
+            break   # lượt gửi vừa hết: đọc thêm là tốn tiền mà câu trả lời không gửi được
         image = await fetch(service, msg.msg_id)
         if image is None:
             continue
@@ -120,12 +148,7 @@ async def _read(service, user, events: list[protocol.Message]) -> None:
         if seen is not None:
             lookups.append(seen)
     if not lookups:
-        now = service.clock()
-        commands, _complete = service.brain.reply(first, core.IMAGE_UNREAD, now)
-        await service.send(commands)
-        service.counters.add("anh_loi", now)
-        service.write_log({**base, "outcome": "error", "problems": ["anh_khong_doc"], "cost_nano_usd": cost,
-                           "latency_ms": int((now - started) * 1000), "replies": len(commands)}, now)
+        await _short(service, first, core.IMAGE_UNREAD, base, "anh_khong_doc", cost, started)
         return
     caption = next((msg.text for msg in events if msg.text), None)
     question = caption or (core.IMAGE_QUESTION if len(events) == 1 else core.IMAGES_QUESTION)

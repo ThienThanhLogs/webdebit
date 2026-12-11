@@ -202,14 +202,16 @@ test("đăng nhập bằng file, tắt checkUpdate và logging, nhận tin, tr�
   api.listener.emit("message", userMessage({ type: 1, threadId: "g" }, { msgId: "6001" }));
   assert.equal(h.lines.length, 2);
   assert.equal(h.lines[1].thread_type, "group");
-  assert.deepEqual(await h.session.send("1111", "Chào", "5001"), { ok: true, code: null });
+  assert.deepEqual(await h.session.send("1111", "Chào", "5001"), { ok: true, code: null, msgId: "1" });   // 0.5.0: mã tin bot gửi
   assert.equal(api.sent[0].type, 0);
   assert.equal(api.sent[0].content.quote.msgId, "5001");
   await h.session.send("1111", "Không trích", null);
   assert.equal(api.sent[1].content.quote, undefined);
   await h.session.typing("1111");
   assert.deepEqual(api.typed, [{ threadId: "1111", type: 0 }]);
-  assert.deepEqual(await h.session.send("g", "Trong nhóm", "6001", true), { ok: true, code: null });
+  assert.deepEqual(await h.session.send("g", "Trong nhóm", "6001", true), { ok: true, code: null, msgId: "1" });
+  api.sendMessage = async () => ({ message: null, attachment: [] });   // zca-js không trả mã: không có msgId
+  assert.deepEqual(await h.session.send("g", "Không mã", null, true), { ok: true, code: null });
   assert.equal(api.sent[2].type, 1);
   assert.equal(api.sent[2].content.quote.msgId, "6001");
   await h.session.typing("g", true);

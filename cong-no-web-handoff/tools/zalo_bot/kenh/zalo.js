@@ -223,8 +223,10 @@ class ZaloSession extends EventEmitter {
     if (!this.api || this.state !== "online") return { ok: false, code: "not_online" };
     const quote = this.recent.get(quoteMsgId);
     try {
-      await this.api.sendMessage(quote ? { msg: text, quote } : { msg: text }, threadId, this.threadType(group));
-      return { ok: true, code: null };
+      const result = await this.api.sendMessage(quote ? { msg: text, quote } : { msg: text }, threadId, this.threadType(group));
+      // 0.5.0: mã tin vừa gửi (SendMessageResponse.message.msgId), để bộ não biết tin nào trích lại tin của bot.
+      const msgId = String(result?.message?.msgId ?? "");
+      return core.ID.test(msgId) ? { ok: true, code: null, msgId } : { ok: true, code: null };
     } catch {
       return { ok: false, code: "zalo_error" };
     }

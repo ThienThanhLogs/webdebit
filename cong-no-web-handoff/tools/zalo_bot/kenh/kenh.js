@@ -19,8 +19,8 @@ const { ZaloSession } = require("./zalo");
 // 0.2.0 (11/12/2026): chuyển tin nhóm lên bộ não, gửi trả lời vào nhóm (Q8 sửa đổi).
 // 0.3.0 (11/12/2026): tên người gửi trong tin, trả tên nhóm khi bộ não hỏi (trang Bot Zalo).
 // 0.4.0 (11/12/2026): trả mọi nhóm nick đang ở (`list_groups` → các dòng `groups`) để trang Bot Zalo bật/tắt bot từng nhóm.
-// 0.5.0 (11/12/2026): nhắc tên, tin được trích, chú thích ảnh trong tin; `hello` gửi lại khi biết uid nick; tải ảnh khi bộ não
-// xin (`fetch_image` → dòng `image`) — bot nhận ra tin nhóm liên quan, đọc ảnh trên Zalo.
+// 0.5.0 (11/12/2026): nhắc tên, tin được trích, chú thích ảnh trong tin; `sent` kèm mã tin vừa gửi; `hello` gửi lại khi biết uid
+// nick; tải ảnh khi bộ não xin (`fetch_image` → dòng `image`) — bot nhận ra tin nhóm liên quan, đọc ảnh trên Zalo.
 const VERSION = "0.5.0";
 const QUEUE_MAX = 50; // tin đến lúc bộ não chưa nối: giữ 50 tin gần nhất, nối lại thì gửi (bộ não tự chống trùng)
 const TICK_MS = 10000;
@@ -179,7 +179,7 @@ async function main(env = process.env) {
       return;
     }
     const result = await session.send(command.threadId, command.text, command.quoteMsgId, command.group);
-    bridge.write({ type: "sent", ref: command.ref, ok: result.ok, code: result.code });
+    bridge.write({ type: "sent", ref: command.ref, ok: result.ok, code: result.code, ...(result.msgId ? { msg_id: result.msgId } : {}) });
   });
   await session.start();
   let refreshedDay = core.vnClock(Date.now()).day;

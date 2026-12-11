@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import collections
 import contextlib
 import dataclasses
 import datetime as dt
@@ -52,6 +53,7 @@ from .core import BUSY_REPLY, MAX_PENDING, RESET_REPLY, RESET_WORDS
 from .webapi import WebApi
 
 HEARTBEAT = 60
+FIXED_OUTCOMES = ("error", "too_slow", "over_budget")   # câu trả lời là câu cố định của bộ trả lời (model.FAILED, …)
 PRUNE_EVERY = 86_400
 TYPING_EVERY = 8          # giây: báo đang gõ lại trong lúc tra
 HISTORY_TURNS = 10        # ngữ cảnh: 10 lượt gần nhất trong 2 giờ, theo từng người (spec Phần 2)
@@ -105,6 +107,7 @@ class Service:
         self.album_wait = anh_zalo.ALBUM_WAIT
         self.loc = loc                                                     # bộ lọc tin nhóm không gọi thẳng bot; None: im
         self._checking: dict[str, int] = {}                                # nhóm → số tin đang lọc
+        self._check_times: dict[str, collections.deque] = {}               # nhóm → lúc các lượt lọc trong phút qua
         if self.picks.broken:
             print("zalo-bot: nhom-bat.json hỏng, coi như chưa bật nhóm nào trên trang", file=sys.stderr)
 
@@ -162,6 +165,10 @@ class Service:
             return []
         if isinstance(event, protocol.Sent):
             self.counters.add("sent_ok" if event.ok else "sent_failed", now)
+            if event.ok and event.msg_id and event.ref not in self.waiting:
+                # Mã tin bot vừa trả lời (kênh 0.5.0; không tính tin quản lý gõ trên trang): trích lại tin này là gọi thẳng bot.
+                self.brain.bot_sent(event.msg_id, now)
+                self.save_memory()
             waiter = self.waiting.get(event.ref)
             if waiter is not None and not waiter.done():
                 waiter.set_result(event)
@@ -191,11 +198,14 @@ class Service:
         """Nhận một câu cần tra (`commands`: câu chào, báo đang gõ): quá 3 câu chờ thì nhờ đợi, không thì mở việc tra ở luồng riêng.
         Trả các lệnh gửi ngay; lệnh `send` trong đó chưa vào hộp thư (người gọi ghi)."""
         if self._pending.get(user.zalo_id, 0) >= MAX_PENDING:
-            busy, _complete = self.brain.reply(event, BUSY_REPLY, now)
+            # Nhóm: câu nhờ đợi là câu cố định, tối đa một lần mỗi 10 phút mỗi nhóm.
+            busy, _complete = self.brain.reply(event, BUSY_REPLY, now) if self.brain.fixed_ok(event, now) else ([], True)
             self.counters.add("busy", now)
             self.write_log({"login": user.login, "msg_id": event.msg_id, "kind": event.kind, "outcome": "busy"}, now)
             return [command for command in commands if b'"typing"' not in command] + busy
         self._pending[user.zalo_id] = self._pending.get(user.zalo_id, 0) + 1
+        if event.group:
+            self.brain.answering_to(event, now)   # cầu dao 20 câu/giờ mỗi người gửi; mở 2 phút cho ảnh theo sau tin chữ
         if event.kind == "image":
             anh_zalo.start(self, user, event, question, check=check)   # loạt ảnh của một người: gom rồi trả lời một lần
         else:
@@ -265,26 +275,28 @@ class Service:
         """`extra`: kết quả đọc ảnh (`doc_anh`) của loạt ảnh, `read_cost` tiền đã đọc, `images` số ảnh trong loạt (anh_zalo)."""
         started = self.clock()
         question = msg.text or ""
+        group = {"group_id": msg.thread_id, "from_id": msg.from_id} if msg.group else {}
+        spent = {"anh": images, "cost_nano_usd": read_cost} if images else {}   # tiền đọc ảnh đã tiêu dù không trả lời
         if started - msg.ts_ms / 1000 > core.STALE_SECONDS:
-            # Câu chờ sau câu khác quá 10 phút: không trả lời số cũ, nhờ hỏi lại (F9).
-            commands, _complete = self.brain.reply(msg, core.LATE, started)
+            # Câu chờ sau câu khác quá 10 phút: không trả lời số cũ, nhờ hỏi lại (F9); nhóm: câu cố định mỗi 10 phút một lần.
+            commands, _complete = self.brain.reply(msg, core.LATE, started) if self.brain.fixed_ok(msg, started) else ([], True)
             await self.send(commands)
             self.counters.add("late_queued", started)
-            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "late_queued"}, started)
+            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "late_queued", **spent, **group},
+                           started)
             return
         if tools.fold(question).strip(" .!?") in RESET_WORDS:
             self._history.pop(user.zalo_id, None)
             commands, _complete = self.brain.reply(msg, RESET_REPLY, started)
             await self.send(commands)
             self.counters.add("reset", started)
-            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "reset"}, started)
+            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "reset", **spent, **group}, started)
             return
-        group = {"group_id": msg.thread_id, "from_id": msg.from_id} if msg.group else {}
         if self.brain.room(msg.thread_id, started) <= 0:
             # Hết lượt gửi (6 tin/phút): không gọi model, vì câu trả lời không gửi được mà vẫn tốn tiền.
             self.counters.add("rate_limited", started)
             self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "rate_limited", "replies": 0,
-                            **({"anh": images, "cost_nano_usd": read_cost} if images else {}), **group}, started)
+                            **spent, **group}, started)
             return
         history = self.recent(user.zalo_id, started)
         ask = self.answerer.answer
@@ -303,7 +315,10 @@ class Service:
         text = result.text
         if extra and result.outcome == "answered":
             text = "\n\n".join([text, *notes, doc_anh.NOTE])   # số đọc từ ảnh là máy đọc: nhắc đối chiếu
-        commands, complete = self.brain.reply(msg, text, now)
+        if msg.group and result.outcome in FIXED_OUTCOMES and not self.brain.fixed_ok(msg, now):
+            commands, complete = [], True   # nhóm: câu hết hạn mức, lỗi, quá giờ tối đa một lần mỗi 10 phút, còn lại im
+        else:
+            commands, complete = self.brain.reply(msg, text, now)
         await self.send(commands)
         self.counters.add(result.outcome, now)
         if result.outcome == "answered" and result.body:

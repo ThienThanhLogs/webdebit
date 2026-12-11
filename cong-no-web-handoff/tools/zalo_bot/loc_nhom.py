@@ -1,9 +1,11 @@
 """Bộ lọc tin nhóm (ZALO-BOT-01, mục "Nhóm: bot tự nhận ra tin liên quan, đọc ảnh trên Zalo" 11/12/2026).
 
-Trong nhóm có trong danh sách, tin không nhắc tên bot và không trả lời tin của bot (`core.Brain.called`) qua một lượt model nhỏ
+Trong nhóm có trong danh sách, tin không trích lại một tin bot gửi (`core.Brain.called`) qua một lượt model nhỏ
 trước khi trả lời: Haiku, không công cụ, không suy nghĩ, trả một nhãn `lien_quan`/`khong`. Liên quan thì bộ não trả lời như tin
 gọi bot; không liên quan, bộ lọc lỗi, quá giờ hay hết hạn mức ngày thì im, chỉ ghi nhật ký (kết quả, lý do, tiền; không ghi chữ
 tin). Kèm tối đa 3 tin ngay trước trong nhóm (hộp thư trang Bot Zalo) làm ngữ cảnh. Tiền tính vào hạn mức ngày chung của bot.
+Người gửi bị nhận là bot khác thì bộ não nhớ 24 giờ và bỏ mọi tin của họ trong nhóm đó (`core.Brain.mark_bot`). Nick là nick làm
+việc của người dùng: tin @nhắc tên nick là nhắc một người thật, bộ lọc được báo điều đó để quyết.
 
 Chi phí: lời dặn chừng 600 token, ngữ cảnh và tin chừng 200 token, nhãn chừng 20 token → chừng 0,0001 USD một tin.
 """
@@ -11,6 +13,7 @@ Chi phí: lời dặn chừng 600 token, ngữ cảnh và tin chừng 200 token,
 from __future__ import annotations
 
 import asyncio
+import collections
 import json
 import time
 from collections.abc import Callable
@@ -25,6 +28,8 @@ TIMEOUT_SECONDS = 15.0
 CONTEXT_ROWS = 3           # số tin nhóm ngay trước đưa kèm
 CONTEXT_CHARS = 300        # mỗi tin ngữ cảnh cắt còn chừng này chữ
 MAX_CHECKING = 3           # mỗi nhóm tối đa 3 tin đang lọc cùng lúc; hơn nữa (nhóm nhắn dồn) thì bỏ, không lọc
+MAX_PER_MINUTE = 20        # mỗi nhóm tối đa 20 lượt lọc mỗi phút; hơn nữa thì bỏ (`dang_ban`)
+OWNER_NOTE = "Lưu ý: tin có @nhắc tên chủ nick (một người thật, không phải bot)."
 REASONS = ("hoi_bot", "hoi_ve_bot", "chuyen_phiem", "bot_khac", "tra_loi_nguoi_khac", "khac")
 SYSTEM = (
     "Bạn là bộ lọc tin cho một bot hỏi đáp trong một nhóm Zalo của công ty vận tải Việt Nam. Bot tra số trên web công nợ: "
@@ -61,27 +66,28 @@ def _usage(usage: object) -> dict:
     return {key: getattr(usage, key, 0) or 0 for key in keys}
 
 
-def prompt(question: str, context: list[tuple[str, str]]) -> str:
+def prompt(question: str, context: list[tuple[str, str]], owner_named: bool = False) -> str:
     """Tin cần xét kèm các tin ngay trước (ai nói: "Bot", "Cùng người", "Người khác"; cũ trước mới sau)."""
     lines = [f"{who}: {' '.join(text.split())[:CONTEXT_CHARS]}" for who, text in context]
     before = "\n".join(lines) if lines else "(không có)"
-    return f"Các tin ngay trước trong nhóm, cũ trước mới sau:\n{before}\n\nTin cần xét:\n{question}"
+    note = f"\n{OWNER_NOTE}" if owner_named else ""
+    return f"Các tin ngay trước trong nhóm, cũ trước mới sau:\n{before}\n\nTin cần xét:\n{question}{note}"
 
 
 class LocNhom:
-    """Gọi `loc(cau, ngu_canh)` → `Verdict`. Chặn tới lúc xét xong hay quá giờ; gọi từ luồng riêng."""
+    """Gọi `loc(cau, ngu_canh, nhac_chu_nick)` → `Verdict`. Chặn tới lúc xét xong hay quá giờ; gọi từ luồng riêng."""
 
     def __init__(self, client, budget: Budget, clock: Callable[[], float] = time.time):
         self.client, self.budget, self.clock = client, budget, clock
 
-    def __call__(self, question: str, context: list[tuple[str, str]]) -> Verdict:
+    def __call__(self, question: str, context: list[tuple[str, str]], owner_named: bool = False) -> Verdict:
         if not self.budget.allows(self.clock()):
             return Verdict(False, "het_han_muc")
         try:
             response = self.client.messages.create(
                 model=MODEL, max_tokens=MAX_TOKENS,
                 system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
-                messages=[{"role": "user", "content": prompt(question, context)}], thinking={"type": "disabled"},
+                messages=[{"role": "user", "content": prompt(question, context, owner_named)}], thinking={"type": "disabled"},
                 output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}}, timeout=TIMEOUT_SECONDS)
         except Exception as error:  # noqa: BLE001 - mạng, quá giờ, API từ chối: im lặng, ghi nhật ký
             return Verdict(False, "qua_gio" if "timeout" in type(error).__name__.lower() else "loi")
@@ -112,21 +118,36 @@ def context_of(service, msg: protocol.Message) -> list[tuple[str, str]]:
     return out
 
 
+def _busy(service, thread_id: str, now: float) -> bool:
+    """Nhóm đang có 3 tin lọc dở hay đã lọc 20 tin trong phút qua; không thì ghi một lượt lọc."""
+    times = service._check_times.setdefault(thread_id, collections.deque())
+    while times and now - times[0] >= 60:
+        times.popleft()
+    if service._checking.get(thread_id, 0) >= MAX_CHECKING or len(times) >= MAX_PER_MINUTE:
+        return True
+    times.append(now)
+    return False
+
+
 async def judge(service, user, msg: protocol.Message, question: str) -> Verdict:
-    """Xét một tin nhóm; ghi nhật ký và bộ đếm mọi kết quả (liên quan, bỏ qua, lỗi). Không ghi chữ tin."""
+    """Xét một tin nhóm; ghi nhật ký và bộ đếm mọi kết quả (liên quan, bỏ qua, lỗi). Không ghi chữ tin. Bộ lọc nhận là bot
+    khác thì nhớ người gửi đó (nhật ký dòng này là lần ghi duy nhất; tin sau của họ chỉ đếm `group_bot`)."""
     started = service.clock()
-    busy = service._checking.get(msg.thread_id, 0) >= MAX_CHECKING
-    if busy:
-        verdict = Verdict(False, "dang_ban")
-    elif service.loc is None:
+    if service.loc is None:
         verdict = Verdict(False, "chua_co_bo_loc")
+    elif _busy(service, msg.thread_id, started):
+        verdict = Verdict(False, "dang_ban")
     else:
         service._checking[msg.thread_id] = service._checking.get(msg.thread_id, 0) + 1
         try:
-            verdict = await asyncio.to_thread(service.loc, question, context_of(service, msg))
+            context = await asyncio.to_thread(context_of, service, msg)   # đọc file hộp thư ngoài vòng sự kiện
+            verdict = await asyncio.to_thread(service.loc, question, context, service.brain.owner_named(msg))
         finally:
             service._checking[msg.thread_id] -= 1
     now = service.clock()
+    if not verdict.related and verdict.reason == "bot_khac":
+        service.brain.mark_bot(msg, now)
+        service.save_memory()
     outcome = "lien_quan" if verdict.related else "bo_qua" if verdict.reason in REASONS else "loc_loi"
     service.counters.add(outcome, now)
     service.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": outcome, "ly_do": verdict.reason,
