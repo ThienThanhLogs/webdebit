@@ -397,7 +397,7 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
     debt = ctx.get("debt")
     rows = [row for row in debt.get("customers", []) if isinstance(row, dict) and isinstance(row.get("customer_id"), int)]
     rows = [row for row in rows if LIST_FILTERS[loc](row) and (goods is None or fold(goods) in fold(str(row.get("commodity") or "")))]
-    time_filter = {}
+    time_filter, late = {}, {}
     if "tre_thang" in args:
         months = args["tre_thang"]
         comparison = args.get("so_sanh", "gt")
@@ -406,25 +406,25 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
         today = _vn_today(ctx)
         # Same month-age rule as get_dashboard_debt; do not approximate the 3-6 month bucket.
         cutoff = lookup.shift_month(today.replace(day=1), -(months + 1 + (comparison == "gt")))
+        stop = cutoff.isoformat()
         if any(not isinstance(row.get("months"), list) for row in rows):
             raise ToolError("thieu_chi_tiet_thang_no")
-        rows = [row for row in rows if any(_vnd(m.get("outstanding_vnd")) > 0 and m.get("month", "9999") <= cutoff.isoformat()
-                                         for m in row["months"])]
+        rows = [row for row in rows if any(_vnd(m.get("outstanding_vnd")) > 0 and m.get("month", "9999") <= stop for m in row["months"])]
+        late = {row["customer_id"]: sum(_vnd(m.get("outstanding_vnd")) for m in row["months"] if m.get("month", "9999") <= stop) for row in rows}
         time_filter = {"den_thang_no": cutoff.strftime("%Y-%m"), "ngay_chot": today.isoformat(), "so_thang": months, "tre_thang": months,
-                       "so_sanh": comparison, "cach_hieu": "Trễ theo tháng như Tổng quan: tháng nợ cộng một tháng là tháng đến hạn"}
+                       "so_sanh": comparison, "tong_tre_khop_vnd": str(sum(late.values())), "cach_hieu": "Trễ theo tháng như Tổng "
+                       "quan: tháng nợ cộng một tháng là tháng đến hạn; nợ đã trễ: tre_vnd từng khách, tong_tre_khop_vnd cả nhóm"}
     rows.sort(key=lambda row: (LIST_ORDERS[xep](row), row["customer_id"]))
     picked = [{"khach_id": row["customer_id"], "ten": row.get("name"),
                "mat_hang": row.get("commodity"), "no_vnd": row.get("outstanding_vnd"), "qua_han_vnd": row.get("overdue_vnd"),
                "qua_han_lau_vnd": row.get("long_overdue_vnd"), "thang_no_cu_nhat": row.get("oldest_open_month"),
                "tra_lan_cuoi": row.get("last_receipt_date"), "so_ngay_tu_lan_tra": row.get("pay_days"), "muc": row.get("risk")}
-              for row in rows]
-    result = {**ctx.stamp("Tổng quan", "/dashboard-v7.html", debt), **time_filter, "loc": loc, "xep": xep, "so_khach_khop": len(rows),
-            "mat_hang": goods, "bo_qua": offset, "tiep_tu": offset + len(picked) if offset + len(picked) < len(rows) else None,
-            "so_khach_con_lai": max(0, len(rows) - offset - len(picked)),
-            "so_khach_tra_ve": len(picked), "tong_no_khop_vnd": str(sum(_vnd(row.get("outstanding_vnd")) for row in rows)),
-            "tong_qua_han_khop_vnd": str(sum(_vnd(row.get("overdue_vnd")) for row in rows)), "khach": picked,
-            "ghi_chu_bot": "chỉ khách đang nợ (khách hết nợ hay đang dư không có); tong_*_khop_vnd cộng mọi khách khớp, không chỉ "
-                           "các dòng trả về; muc: high cần chú ý, watch nên theo dõi, ok không quá hạn; qua_han_lau_vnd trễ từ 3 tháng"}
+              | ({"tre_vnd": str(late[row["customer_id"]])} if late else {}) for row in rows]
+    result = {**ctx.stamp("Tổng quan", "/dashboard-v7.html", debt), **time_filter, "loc": loc, "xep": xep, "mat_hang": goods,
+              "tong_no_khop_vnd": str(sum(_vnd(row.get("outstanding_vnd")) for row in rows)),
+              "tong_qua_han_khop_vnd": str(sum(_vnd(row.get("overdue_vnd")) for row in rows)), "khach": picked,
+              "ghi_chu_bot": "chỉ khách đang nợ (khách hết nợ hay đang dư không có); tong_*_khop_vnd cộng mọi khách khớp, không chỉ "
+                             "các dòng trả về; muc: high cần chú ý, watch nên theo dõi, ok không quá hạn; qua_han_lau_vnd trễ từ 3 tháng"}
     token = phan_trang.put(owner, query, ctx.now, result)
     return _page_result(result, token, offset, limit)
 

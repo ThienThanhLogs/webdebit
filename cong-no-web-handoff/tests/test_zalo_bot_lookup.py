@@ -141,6 +141,31 @@ class LookupTests(unittest.TestCase):
         del self.data["/api/v7/dashboard/debt"]["customers"][0]["months"]
         self.assertTrue(tools.run(self.ctx, "danh_sach_khach", {"tre_thang": 3})[1])
 
+    def test_late_part_matches_dashboard_long_overdue(self):
+        # Hôm nay 7/12/2026: tháng 6 trễ 5, tháng 7 trễ 4, tháng 8 trễ 3, tháng 10 trễ 1, tháng 11 chưa trễ (như tầng tuổi nợ).
+        self.data["/api/v7/dashboard/debt"]["customers"] = [
+            {"customer_id": 7, "outstanding_vnd": "180", "overdue_vnd": "150", "long_overdue_vnd": "150", "months": [
+                {"month": "2026-06-01", "outstanding_vnd": "50"}, {"month": "2026-08-01", "outstanding_vnd": "100"},
+                {"month": "2026-11-01", "outstanding_vnd": "30"}]},
+            {"customer_id": 8, "outstanding_vnd": "240", "overdue_vnd": "240", "long_overdue_vnd": "200", "months": [
+                {"month": "2026-07-01", "outstanding_vnd": "200"}, {"month": "2026-10-01", "outstanding_vnd": "40"}]},
+            {"customer_id": 9, "outstanding_vnd": "70", "overdue_vnd": "0", "long_overdue_vnd": "0", "months": [
+                {"month": "2026-11-01", "outstanding_vnd": "70"}]}]
+        inclusive = self.run_tool("danh_sach_khach", {"tre_thang": 3, "so_sanh": "gte"})
+        strict = self.run_tool("danh_sach_khach", {"tre_thang": 3, "so_sanh": "gt"})
+        matched = self.data["/api/v7/dashboard/debt"]["customers"][:2]
+        self.assertEqual({r["khach_id"]: r["tre_vnd"] for r in inclusive["khach"]}, {7: "150", 8: "200"})
+        self.assertEqual(int(inclusive["tong_tre_khop_vnd"]), sum(int(row["long_overdue_vnd"]) for row in matched))
+        self.assertEqual(inclusive["tong_no_khop_vnd"], "420", "tổng nợ cả khách vẫn là số riêng")
+        self.assertEqual({r["khach_id"]: r["tre_vnd"] for r in strict["khach"]}, {7: "50", 8: "200"})
+        self.assertLessEqual(int(strict["tong_tre_khop_vnd"]), int(inclusive["tong_tre_khop_vnd"]))
+        self.assertIn("tong_tre_khop_vnd", inclusive["cach_hieu"])
+        self.assertIn("350", verify.fill("Đã trễ {t1.tong_tre_khop_vnd}, {t1.khach.1.tre_vnd}", [inclusive])[0])
+        plain = self.run_tool("danh_sach_khach", {})
+        self.assertNotIn("tong_tre_khop_vnd", plain)
+        self.assertNotIn("tre_vnd", plain["khach"][0])
+        self.assertNotIn("cach_hieu", plain)
+
     def test_duplicate_route_validation_and_tool(self):
         self.assertEqual(validate_get("/api/v7/containers/duplicates", "offset=20"), ("find_duplicate_containers", {"offset": 20}))
         for query in ("offset=-1", "offset=1&offset=2", "q=x", "offset=1000000"):

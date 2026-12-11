@@ -266,6 +266,8 @@ Triển khai tự động khi merge qua `Deploy hao`. Không đổi DB, quyền,
 
 Thêm 7/12/2026, cùng mục tiêu đó: **`loai_phu_phi`**, trang Loại phụ phí (COT-PHU-PHI-02), chỉ quản lý như trang: tên loại, phí dịch vụ hay chi hộ, cộng hay trừ vào tiền chuyến, còn dùng không, số chuyến và số sổ đang có. Không gửi nhật ký sửa loại. Đối chiếu menu: mọi trang trong menu đã có công cụ đọc, trừ Đòi nợ (đã ẩn, NHAC-NO-01) và Thông tin công ty (có số tài khoản ngân hàng, đã loại từ đầu).
 
+Sửa 12/12/2026 (người dùng hỏi "nợ trễ trên 3 tháng bao nhiêu", bộ cũ trả sai khi chấm; Claude chốt sửa): `danh_sach_khach` có `tre_thang` trả thêm `tre_vnd` từng khách (phần nợ của các tháng tới tháng chốt dùng để lọc) và `tong_tre_khop_vnd` cộng mọi khách khớp, cùng cách cộng tầng tuổi nợ của Tổng quan (`tre_thang=3`, `so_sanh=gte` bằng tổng `long_overdue_vnd`). Trước đó chỉ có `tong_no_khop_vnd` (cả nợ của các khách khớp) nên model lấy nhầm. Không đổi luật tiền.
+
 ## Báo sai trên Zalo — ĐÃ CHỐT 11/12/2026
 
 Người dùng (chat, 11/12/2026): "mình cũng muốn dựa vào log trong nhóm chat đó để cải thiện bot á, nhóm đó dùng để ng dùng test và xem bot hạn chế ở đâu để cải thiện". Claude đề xuất ba bước, người dùng đồng ý và chọn đọc nhật ký khi người dùng nhắn "xem nhóm test" (không chạy theo giờ). Bước 1 và 2 là mục này; bước 3 (đọc bản gom, viết danh sách chỗ yếu) do phiên điều phối làm tay.
