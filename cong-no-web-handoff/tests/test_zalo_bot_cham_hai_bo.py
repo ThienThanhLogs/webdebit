@@ -9,7 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import patch
@@ -20,9 +20,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_zalo_bot_eval import ADMIN as EVAL_ADMIN  # noqa: E402
 from test_zalo_bot_eval import NOW as EVAL_NOW  # noqa: E402
 from test_zalo_bot_eval import Opener  # noqa: E402
-from zalo_bot import cham_hai_bo, config, model, protocol, state, tools, webapi  # noqa: E402
+from zalo_bot import (  # noqa: E402
+    cham_hai_bo,
+    config,
+    hermes,
+    hermes_tools,
+    model,
+    protocol,
+    state,
+    tools,
+    webapi,
+)
 from zalo_bot import eval as bot_eval  # noqa: E402
 from zalo_bot import web as web_channel  # noqa: E402
+from zalo_bot.budget import NANO, Budget  # noqa: E402
 from zalo_bot.protocol import ProtocolError  # noqa: E402
 
 BOSS = config.User("web:chu@example.com", "chu@example.com", "admin")
@@ -93,9 +104,54 @@ class SocketTests(unittest.TestCase):
                     {"type": "cham_hoi", "login": BOSS.login, "text": " ", "bo": "cu"},
                     {"type": "cham_hoi", "login": BOSS.login, "text": "x" * 1001, "bo": "cu"},
                     {"type": "cham_hoi", "login": BOSS.login, "text": "x"},
-                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "buoc": True}):
+                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "buoc": True},
+                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "loi_dan": 5},
+                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "loi_dan": "x" * 2001}):
             with self.subTest(raw=raw), self.assertRaises(ProtocolError):
                 web_channel.parse(json.dumps({"v": protocol.VERSION, **raw}).encode())
+
+
+class NoteAnswerer(FakeAnswerer):
+    """Bộ trả lời giả đọc lời dặn như bộ thật (`self.notes()` mỗi câu)."""
+
+    def __init__(self, answer, fallback=None):
+        super().__init__(answer)
+        self.notes, self.fallback = (lambda: "Lời dặn đang lưu"), fallback
+
+    def answer(self, user, question, history=(), **kwargs):
+        self.calls.append(self.notes())
+        return self.reply
+
+
+class EvalBudgetTests(unittest.TestCase):
+    def test_eval_questions_use_their_own_daily_budget(self):
+        with tempfile.TemporaryDirectory() as folder:
+            shared = Budget(Path(folder) / "budget.json", 10)
+            old = model.Answerer(None, model="claude-sonnet-5-5", effort="low", budget=shared, api=webapi.WebApi(opener=Opener()))
+            sessions = hermes_tools.Sessions()
+            herm = hermes.HermesAnswerer("http://hermes.invalid", "k", sessions=sessions, budget=shared, api=old.api,
+                                         model_name=old.model, fallback=old)
+            svc = NS(answerer=old, hermes=herm, cfg=NS(state_dir=Path(folder)))
+            engines = cham_hai_bo._engines(svc)
+            self.assertIs(cham_hai_bo._engines(svc), engines)   # dựng một lần mỗi bộ não
+        self.assertEqual((engines["cu"].budget.path.name, engines["cu"].budget.cap),
+                         (cham_hai_bo.BUDGET_FILE, cham_hai_bo.CAP_USD * NANO))
+        self.assertIs(engines["hermes"].budget, engines["cu"].budget)
+        self.assertIs(engines["hermes"].fallback, engines["cu"])   # Hermes lỗi thì rơi về bộ cũ, vẫn hạn mức riêng
+        self.assertIs(engines["hermes"].sessions, sessions)       # công cụ sổ của Hermes tra theo phiên chung
+        self.assertEqual((old.budget, herm.budget, herm.fallback), (shared, shared, old))   # người hỏi thật không đổi
+
+    def test_a_trial_note_replaces_the_saved_note_for_that_question_only(self):
+        said = model.Answer("Còn 5 đ.", "answered")
+        old = NoteAnswerer(said)
+        herm = NoteAnswerer(said, fallback=old)
+        svc = service(herm, old)
+        ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "hermes", "loi_dan": " Một câu thôi. "})
+        ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "hermes", "loi_dan": ""})
+        ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "hermes"})
+        self.assertEqual(herm.calls, ["Một câu thôi.", "", "Lời dặn đang lưu"])
+        clone = cham_hai_bo._with_note(herm, "Một câu thôi.")
+        self.assertEqual((clone.fallback.notes(), old.notes()), ("Một câu thôi.", "Lời dặn đang lưu"))
 
 
 class FakeConn:
@@ -137,6 +193,11 @@ class ClientTests(unittest.TestCase):
                          ("Còn 5 đ.", "answered", "Còn 5 đ.", ["no_khach"], 7, 2, "hermes"))
         self.assertEqual(json.loads(conn.sent), {"v": 1, "type": "cham_hoi", "login": "chu@example.com", "text": "khách A?", "bo": "hermes"})
         self.assertEqual(conn.timeout, cham_hai_bo.READ_SECONDS)
+        with patch.object(cham_hai_bo.socket, "AF_UNIX", 1, create=True), \
+                patch.object(cham_hai_bo.socket, "socket", lambda *a: conn):
+            conn.sent = b""
+            cham_hai_bo.BrainClient(Path("/run/x.sock"), "cu", "Ngắn.").answer(BOSS, "khách A?")
+        self.assertEqual(json.loads(conn.sent)["loi_dan"], "Ngắn.")
 
     def test_refusals_and_broken_sockets_are_errors(self):
         cases = ((FakeConn(b'{"v":1,"type":"cham_dap","ok":false,"loi":"khong_quyen"}\n'), ["khong_quyen"]),
@@ -217,11 +278,11 @@ class EvalOptionTests(unittest.TestCase):
         asked = []
 
         class Client:
-            def __init__(self, path, engine):
-                self.engine = engine
+            def __init__(self, path, engine, note=None):
+                self.engine, self.note = engine, note
 
             def answer(self, user, question):
-                asked.append((self.engine, question))
+                asked.append((self.engine, question, self.note))
                 return model.Answer("Chưa rõ.", "answered", cost_nano_usd=10, engine="hermes")
 
         with tempfile.TemporaryDirectory() as folder:
@@ -232,17 +293,25 @@ class EvalOptionTests(unittest.TestCase):
             env = {config.USERS_ENV: str(people), config.STATE_ENV: str(Path(folder) / "state")}
             out = io.StringIO()
             with patch.dict(os.environ, env), patch.object(bot_eval, "WebApi", lambda base: webapi.WebApi(opener=Opener())), \
-                    patch.object(cham_hai_bo, "BrainClient", Client), redirect_stdout(out):
+                    patch.object(cham_hai_bo, "BrainClient", Client), redirect_stdout(out), redirect_stderr(io.StringIO()):
                 self.assertEqual(bot_eval.main(["--model", "claude-sonnet-5-5", "--bo", "hermes", "--cau-them", str(extra)]), 0)
                 self.assertEqual(asked, [])   # chưa --yes: không hỏi
                 self.assertEqual(bot_eval.main(["--model", "claude-sonnet-5-5", "--bo", "hermes", "--cau-them", str(extra), "--yes"]), 0)
+                note = Path(folder) / "ngan.txt"
+                note.write_text(" Trả lời một câu. ", encoding="utf-8")
+                self.assertEqual(bot_eval.main(["--model", "claude-sonnet-5-5", "--loi-dan", str(note), "--yes"]), 2)   # cần --bo
+                self.assertEqual(bot_eval.main(["--model", "claude-sonnet-5-5", "--bo", "cu", "--limit", "1", "--loi-dan", str(note),
+                                                "--yes"]), 0)
             written = list((Path(folder) / "state" / "eval").glob("*-hermes.json"))
             report = json.loads(written[0].read_text(encoding="utf-8"))
+            trial = json.loads(next((Path(folder) / "state" / "eval").glob("*-cu-ngan.json")).read_text(encoding="utf-8"))
+        self.assertEqual(trial["loi_dan"], "Trả lời một câu.")
+        self.assertEqual({note for engine, _, note in asked if engine == "cu"}, {"Trả lời một câu."})
         self.assertIn("bộ hermes (Zalo)", out.getvalue())
         self.assertEqual(report["bo"], "hermes")
         self.assertNotIn("ten_chen", [row["id"] for row in report["cases"]])   # dữ liệu chèn không cài được vào bộ não
-        self.assertEqual(report["cases"][-1]["id"], "that_1")
-        self.assertEqual({engine for engine, _ in asked}, {"hermes"})
+        self.assertEqual((report["cases"][-1]["id"], report["cases"][-1]["expect"]), ("that_1", [[]]))   # đáp án lưu để soi câu sai
+        self.assertEqual({note for engine, _, note in asked if engine == "hermes"}, {None})
 
 
 if __name__ == "__main__":

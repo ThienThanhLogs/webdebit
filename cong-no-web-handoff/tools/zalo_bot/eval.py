@@ -11,11 +11,11 @@
   ngày tương đối ("tháng trước", "hôm qua", tính theo giờ VN lúc dựng câu), công cụ lỗi (khách không có, tháng sai: không được
   nói số), và tên trò chuyện có chữ chèn (bộ câu cài sẵn một tên nhóm giả chứa lệnh và số bịa, không cần dữ liệu thật).
 
-    v7_zalo_bot_eval.py [--limit N] [--model M] [--cap-usd K] [--bo cu|hermes] [--cau-them FILE] [--yes]
+    v7_zalo_bot_eval.py [--limit N] [--model M] [--cap-usd K] [--bo cu|hermes] [--cau-them FILE] [--loi-dan FILE] [--yes]
 
 `--bo` (11/12/2026): chấm bộ cũ hay Hermes web ở chế độ kênh Zalo, hỏi qua bộ não đang chạy (`cham_hai_bo.py`), vì Hermes chỉ tra
-sổ được qua socket của bộ não; tiền tính vào hạn mức ngày chung (không theo `--cap-usd`), câu dữ liệu chèn bỏ qua (không cài được
-dữ liệu giả vào bộ não). `--cau-them`: file JSON (danh sách câu hỏi thật, chỉ trên hao) thêm vào cuối. Mỗi mục là một chuỗi (không
+sổ được qua socket của bộ não; tiền tính vào hạn mức ngày riêng của câu chấm (`cham_hai_bo.CAP_USD`, không theo `--cap-usd`), câu
+dữ liệu chèn bỏ qua (không cài được dữ liệu giả vào bộ não). `--loi-dan`: lời dặn thử cho riêng câu chấm, thay lời dặn đang lưu. `--cau-them`: file JSON (danh sách câu hỏi thật, chỉ trên hao) thêm vào cuối. Mỗi mục là một chuỗi (không
 có đáp án, chấm `xem_tay`: người đọc câu trả lời) hoặc một câu có khuôn đáp án (11/12/2026, `CAU_THAT_KEYS`):
 
     {"cau": "…", "nhom": "no_khach", "dap_an": [{"phai_co": [[lựa chọn, …], …], "khong_so": false, "im_duoc": false}, …]}
@@ -41,7 +41,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import cham_hai_bo, config, model, state, tools, verify
+from . import cham_hai_bo, config, loi_dan, model, state, tools, verify
 from .budget import Budget
 from .webapi import ApiError, WebApi
 
@@ -393,7 +393,7 @@ def run(answerer: model.Answerer | cham_hai_bo.BrainClient, user: config.User, c
         rows.append({"id": case.id, "group": case.group, "question": case.question, "score": score(answer, case),
                      "outcome": answer.outcome, "tools": answer.tools, "problems": answer.problems, "cost_nano_usd": answer.cost_nano_usd,
                      "latency_ms": int((clock() - started) * 1000), "answer": answer.text, "engine": answer.engine,
-                     "steps": answer.steps})
+                     "steps": answer.steps, "expect": [option.expect for option in (case, *case.alternatives)]})
     totals: dict[str, int] = {}
     for row in rows:
         totals[row["score"]] = totals.get(row["score"], 0) + 1
@@ -408,7 +408,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--yes", action="store_true", help="đồng ý chi phí và gọi model thật")
     parser.add_argument("--bo", choices=cham_hai_bo.ENGINES, help="chấm bộ này ở chế độ Zalo, qua bộ não đang chạy")
     parser.add_argument("--cau-them", type=Path, help="file JSON danh sách câu hỏi thật thêm vào, chấm tay")
+    parser.add_argument("--loi-dan", type=Path, help="file chữ: lời dặn thử thay lời dặn đang lưu, chỉ cho câu chấm (cần --bo)")
     args = parser.parse_args(argv)
+    try:
+        note = loi_dan.clean(args.loi_dan.read_text(encoding="utf-8")) if args.loi_dan else None
+    except OSError:
+        note = None
+    if args.loi_dan and (note is None or not args.bo):
+        print("zalo-bot-eval: --loi-dan cần --bo và file chữ hợp lệ (tối đa 2000 ký tự)", file=sys.stderr)
+        return 2
     try:
         cfg = config.from_env()
         users = config.load_web_users(cfg.users_file)   # mục users và web (HOI-WEB-01): chỉ bật ô chat web vẫn đo được
@@ -442,14 +450,16 @@ def main(argv: list[str] | None = None) -> int:
         print("zalo-bot-eval: chưa gọi model; thêm --yes khi người dùng đã đồng ý chi phí")
         return 0
     if args.bo:
-        answerer = cham_hai_bo.BrainClient(cfg.web_socket or Path(config.WEB_SOCKET_FILE), args.bo)
+        answerer = cham_hai_bo.BrainClient(cfg.web_socket or Path(config.WEB_SOCKET_FILE), args.bo, note)
     else:
         budget = Budget(cfg.state_dir / "eval-budget.json", args.cap_usd)
         answerer = model.Answerer(model.make_client(), model=chosen, effort=cfg.effort, budget=budget, api=api,
                                   link_base=cfg.link_base, docs_root=cfg.docs_root)
     report = run(answerer, admin, cases)
     stamp = dt.datetime.now(VN).strftime("%Y%m%d-%H%M")
-    state.write_atomic(cfg.state_dir / "eval" / f"{stamp}-{args.bo or chosen}.json",
-                       json.dumps({"model": chosen, "bo": args.bo, **report}, ensure_ascii=False, indent=1).encode("utf-8"), 0o600)
+    label = f"{args.bo or chosen}-{args.loi_dan.stem}" if args.loi_dan else (args.bo or chosen)
+    state.write_atomic(cfg.state_dir / "eval" / f"{stamp}-{label}.json",
+                       json.dumps({"model": chosen, "bo": args.bo, "loi_dan": note, **report}, ensure_ascii=False,
+                                  indent=1).encode("utf-8"), 0o600)
     print(f"zalo-bot-eval: {report['totals']}; chi phí {usd(report['cost_nano_usd'])} USD; kết quả ở {cfg.state_dir / 'eval'}")
     return 0

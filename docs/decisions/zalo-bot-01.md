@@ -385,4 +385,10 @@ chốt "Gom câu thật đi".
   thoại hay câu hỏi ý kiến. File chỉ trên `hao` (`<state>/eval/`, 0600) vì có tên khách và số cont.
 - Chạy khô (không `--yes`) kiểm mọi đáp án tính được trước khi tốn tiền model. Chạy chấm thật vẫn theo đồng ý chi phí từng lần.
 
-Không đổi bộ trả lời, lời dặn, kỹ năng, DB, quyền, hạn mức hay luật tiền.
+Cùng tối người dùng cho tiền thử: "mình cho bạn budget 30$ đó, cứ stress test, thử hết để optimize nha". Để tiền thử không ăn hạn mức
+10 USD/ngày của người hỏi thật (Q4), câu chấm (`cham_hoi`) tính vào hạn mức ngày riêng `cham-budget.json`, trần 15 USD/ngày
+(`cham_hai_bo.CAP_USD`); hạn mức của người hỏi thật không đổi. Dòng chấm nhận thêm `loi_dan`: lời dặn thử thay lời dặn đang lưu cho
+riêng câu đó (`v7_zalo_bot_eval.py --loi-dan FILE`), để so cách dặn mà không đổi bot đang trả lời người thật. Cách dặn nào tốt hơn thì
+đưa vào lời dặn của bot bằng PR riêng.
+
+Không đổi bộ trả lời, lời dặn đang lưu, kỹ năng, DB, quyền, hạn mức của người hỏi thật hay luật tiền.
