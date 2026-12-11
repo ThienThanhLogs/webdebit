@@ -106,7 +106,7 @@ hao: v7-zalo-bot (Python; user riêng; không nạp zca-js)
   - đăng nhập bằng file lỗi 3 lần liền: báo cần quét QR (`login_required`);
   - mỗi ngày 04:30 giờ Việt Nam kênh đăng nhập lại một lần, vì người dùng zca-js thấy listener để lâu thì không nhận tin nữa.
 - **Phiên hết hạn hoặc bị đá:** nhịp tim kênh chuyển đỏ, máy canh gửi email, người dùng quét QR lại.
-- **Nick phụ chỉ làm đúng một việc:** trả lời tin chat riêng của người trong danh sách, và từ 11/12/2026 tin của mọi người trong nhóm nội bộ có trong danh sách (Q8 sửa đổi). Không tự nhắn trước (trừ tin quản lý gõ trên trang Bot Zalo, chỉ vào người và nhóm trong danh sách, [`bot-zalo-trang.md`](bot-zalo-trang.md)), không kết bạn, không vào nhóm có khách, không gửi hàng loạt. Tin người lạ, tin của chính nick phụ và tin nhóm không có trong danh sách bị bỏ, chỉ đếm.
+- **Nick phụ chỉ làm đúng một việc:** trả lời tin chat riêng của người trong danh sách, và từ 11/12/2026 tin của mọi người trong nhóm nội bộ có trong danh sách (Q8 sửa đổi; cùng ngày sửa tiếp: trong nhóm chỉ tin bot nhận ra là liên quan, [mục dưới](#nhóm-bot-tự-nhận-ra-tin-liên-quan-đọc-ảnh-11122026)). Không tự nhắn trước (trừ tin quản lý gõ trên trang Bot Zalo, chỉ vào người và nhóm trong danh sách, [`bot-zalo-trang.md`](bot-zalo-trang.md)), không kết bạn, không vào nhóm có khách, không gửi hàng loạt. Tin người lạ, tin của chính nick phụ và tin nhóm không có trong danh sách bị bỏ, chỉ đếm.
   - Kênh chuyển mọi tin nhóm lên bộ não kèm `thread_type: "group"` (mã nhóm ở `thread_id`, người nhắn ở `from_id`), vì kênh không đọc được danh sách; bộ não lọc nhóm. Lệnh gửi và báo đang gõ vào nhóm cũng mang `thread_type: "group"` để kênh dùng `ThreadType.Group` của zca-js.
 - **Chống trùng** theo mã tin, nhớ 24 giờ qua khởi động lại. Kênh nối lại mà nhận tin cũ hơn 10 phút thì không trả lời số, chỉ báo "tin đến muộn, hỏi lại giúp". Tin cũ zca-js phát lại lúc nối (`old_messages`) không được chuyển cho bộ não.
 - **Gửi:**
@@ -115,8 +115,70 @@ hao: v7-zalo-bot (Python; user riêng; không nạp zca-js)
   - câu dài tách tin khoảng 2000 ký tự cho dễ đọc trên điện thoại; P0 đo giới hạn thật;
   - chặn vòng lặp do lỗi: tối đa vài tin mỗi phút cho mỗi người;
   - biểu đồ gửi dạng ảnh, làm ở PR-3.
-- Người dùng gửi ảnh cho nick phụ: giai đoạn đầu trả một câu cố định là chưa đọc ảnh. Đọc ảnh chuyển khoản vẫn là việc của `zalo-agent`.
+- Người dùng gửi ảnh cho nick phụ: giai đoạn đầu trả một câu cố định là chưa đọc ảnh. Đọc ảnh chuyển khoản vẫn là việc của `zalo-agent`. **Sửa 11/12/2026:** bot đọc ảnh người hỏi gửi (mục dưới); thu tin chuyển khoản vào trang Thu chi vẫn là việc của `zalo-agent`.
 - Câu chào cố định nói rõ đây là máy trả lời tự động.
+
+#### Nhóm: bot tự nhận ra tin liên quan, đọc ảnh (11/12/2026)
+
+Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự-nhận-ra-tin-liên-quan-đọc-ảnh-trên-zalo--đã-chốt-11122026). Kênh và giao thức 0.5.0.
+
+- **Tin gọi thẳng bot** (`core.Brain.called`): chỉ tin trích lại một tin do bot gửi (`quote.msg_id` có trong `Memory.bot_msgs`).
+  Kênh báo mã tin vừa gửi trong dòng `sent` (`msg_id`, từ `message.msgId` zca-js trả khi gửi); bộ não nhớ mã 7 ngày, tối đa 2000
+  mã, lưu trong `brain-state.json` (khóa `bot_msgs`). Tin quản lý gõ trên trang Bot Zalo (`ref` trong `Service.waiting`) không tính.
+  Trả lời luôn, không qua bộ lọc. Nick kênh là nick làm việc của người dùng, nên @tên nick hay trích tin người dùng tự gõ **không**
+  là gọi thẳng bot. Kênh cũ (không báo `msg_id`): không có gọi thẳng, mọi tin chữ qua bộ lọc.
+- **Tin nhắc người khác** (`mentions` có `uid` khác `own_id` và khác `-1` của @All) mà không gọi thẳng bot: bộ đếm `group_quiet`,
+  vào hộp thư, không gọi model, không gửi gì. Sticker, tệp, tin cũ hơn 10 phút, hay tin chữ khi bộ não chưa có model cũng vậy.
+- **Bot khác** (`core.Brain.is_bot`): người gửi bộ lọc nhận `bot_khac` được nhớ theo nhóm 24 giờ (khóa `bots`, qua khởi động lại);
+  mọi tin của họ bị bỏ (`group_bot`, kể cả tin trích tin bot), không gọi model.
+- **Cầu dao theo người gửi** (`core.Brain.capped`): tối đa 20 câu trả lời mỗi giờ cho một người trong một nhóm; quá thì im,
+  `group_cap` ghi nhật ký một lần mỗi cửa sổ.
+- **Tin chữ khác: bộ lọc** (`loc_nhom.py`), kể cả tin @nhắc chủ nick hay @All. `on_message` trả `loc` (`check`), chưa chào, chưa
+  báo gõ; `Service` chạy `loc_nhom.run`:
+  1. Mỗi nhóm tối đa 3 tin đang lọc và 20 lượt lọc mỗi phút; hơn nữa thì bỏ (`loc_loi`, `dang_ban`).
+  2. Một lượt `claude-haiku-5-5`, `max_tokens` 128, `thinking` tắt, effort thấp, không công cụ, 15 giây; lời dặn cố định có
+     `cache_control`; đầu ra JSON theo khuôn `{"nhan": "lien_quan"|"khong", "ly_do": …}` (`ly_do`: `hoi_bot`, `hoi_ve_bot`,
+     `chuyen_phiem`, `bot_khac`, `tra_loi_nguoi_khac`, `khac`). Hạn mức ngày Q4 chung (`Budget`). Kèm tối đa 3 tin chữ ngay trước
+     trong hộp thư nhóm (đọc trong luồng phụ), mỗi tin cắt 300 chữ, ghi người nói là "Bot", "Cùng người" hay "Người khác" (không gửi
+     tên). Tin @nhắc chủ nick thì thêm dòng "tin có @nhắc tên chủ nick (một người thật, không phải bot)".
+  3. Nhật ký một dòng mỗi tin lọc: `outcome` `lien_quan`, `bo_qua` hay `loc_loi`; `ly_do`; `model`; `cost_nano_usd`; `latency_ms`;
+     mã nhóm, người nhắn. Không ghi chữ tin. Lỗi, quá giờ, JSON sai, hết hạn mức (`het_han_muc`), chưa có bộ lọc
+     (`chua_co_bo_loc`) là `loc_loi`, im.
+  4. Liên quan: chào (nếu nhóm chưa chào), báo gõ rồi tra như tin gọi bot (`Service.ask`: hàng chờ 3 câu, `BUSY_REPLY`).
+- **Câu hỏi**: chữ tin, hay chú thích ảnh, giữ nguyên (cả xuống dòng); chat riêng như trước.
+- **Câu chào nhóm:** một lần mỗi nhóm (khóa `g:<mã nhóm>` trong `brain-state.json`), là câu chào chung cộng "Trong nhóm, bạn trả lời
+  tin của mình để hỏi tiếp.".
+- **Câu cố định trong nhóm** (tin đến muộn, hết hạn mức, lỗi, quá giờ, đang bận, `IMAGE_UNREAD`, `NO_IMAGE`; `core.Brain.fixed_ok`):
+  tối đa một lần mỗi 10 phút mỗi nhóm, ngoài ra im (`fixed_quiet`). `IMAGE_UNREAD`, `NO_IMAGE` theo cùng nhịp ở chat riêng.
+- **Còn lượt gửi rồi mới gọi model:** lúc nhận tin, hết lượt (6 tin/phút mỗi cuộc) thì `rate_limited`, không lọc, không xếp câu hỏi;
+  còn một lượt thì chưa chào, để lượt đó cho câu trả lời. Lúc câu chờ tới lượt (`Service._answer`) và trước mỗi ảnh trong loạt cũng
+  kiểm lại; hết lượt thì dừng đọc, nhật ký vẫn ghi `anh` và tiền đọc đã tiêu.
+- **Ảnh trong nhóm** chỉ đọc khi (a) ảnh trích một tin bot gửi, (b) chú thích qua bộ lọc là liên quan (cả loạt theo ảnh đầu), hay
+  (c) cùng người vừa có tin chữ được trả lời (gọi thẳng hay liên quan) trong 2 phút trước (`core.Brain.related_recently`). Khác thì
+  im, không tải. Đọc lỗi trong nhóm mà không gọi thẳng bot: im.
+- **Đọc ảnh** (`anh_zalo.py`), chỉ khi có bộ đọc ảnh (bộ não có model) và kênh từ 0.5.0; khác thì câu `NO_IMAGE` theo nhịp câu cố
+  định ở trên:
+  1. Ảnh đầu của (cuộc, người gửi) mở một loạt; ảnh sau của người đó vào loạt, không gửi gì thêm. Chờ 4 giây không có ảnh mới thì
+     đóng loạt (tối đa 4 lượt chờ). Cả loạt tính một câu trong hàng chờ 3 câu của người hỏi.
+  2. Bộ não gửi `fetch_image` cho tối đa 3 ảnh đầu, chờ mỗi ảnh tối đa 20 giây. Kênh lấy URL `content.href` của tin `chat.photo` vừa
+     nhận (giữ 200 tin gần nhất), chỉ https trên `*.zdn.vn`, `*.zadn.vn`, không cổng, không tài khoản, `redirect: "error"`, 15 giây,
+     tối đa 1,5 MB, byte đầu phải là JPEG, PNG hay WebP; trả dòng `image` có `du_lieu` base64, hay `ok: false` với mã (`no_image`,
+     `fetch_failed`, `http_error`, `too_big`, `not_image`). Bộ não đếm mã lỗi (`anh_<mã>`), kiểm lại loại ảnh (`doc_anh.from_zalo`).
+  3. Mỗi ảnh qua `doc_anh.DocAnh` (hạn mức ngày Q4); các kết quả đọc là `extra` của bộ trả lời, như kênh web. Câu hỏi: chú thích đầu
+     tiên trong loạt, không có thì "Xem ảnh này giúp mình." (một ảnh) hay "Xem các ảnh này giúp mình.".
+  4. Trả lời một câu, trích ảnh đầu; câu `answered` thêm dòng nhắc đối chiếu ảnh và, nếu loạt hơn 3 ảnh, số ảnh chưa đọc. Không đọc
+     được ảnh nào: `IMAGE_UNREAD` (hết hạn mức ngày thì `OVER_BUDGET`, không tải ảnh), không gọi model. Nhật ký ghi `anh` (số ảnh trong loạt) và tiền đọc cộng tiền trả lời.
+- **Vì sao kênh tải chứ không phải bộ não:** bộ não gọi được API web (uid đã khai là peer chỉ đọc) còn URL ảnh do zca-js đưa lên; để
+  bộ não tải thì mã bên thứ ba chỉ được bộ não gọi tới địa chỉ khác. Kênh đã chạy trong hộp cát mạng (chặn loopback, tailnet), chỉ tải
+  khi bộ não xin, nên ảnh của tin bị bỏ (người lạ, nhóm ngoài danh sách, chú thích bộ lọc bỏ) không được tải. Dòng `image` là dòng duy nhất được dài tới
+  `MAX_IMAGE_LINE` (khoảng 2 MB); dòng khác vẫn tối đa 16 KB.
+- **Tin được trích** lên bộ não theo khuôn `quote: {"owner_id", "msg_id"?}` (kênh lấy `quote.ownerId`, `quote.globalMsgId` của
+  zca-js); `msg_id` dùng để nhận tin gọi thẳng bot, sau này dùng cho việc báo sai một câu trả lời.
+- Kênh cũ, bộ não mới: không có `msg_id` trong `sent`, `mentions`, `quote` nên không có gọi thẳng, mọi tin chữ nhóm qua bộ lọc,
+  ảnh nhóm chỉ theo (c); ảnh chat riêng nhận câu chưa đọc ảnh. Kênh mới, bộ não cũ: khóa
+  mới bị bỏ qua, bộ não cũ không gửi `fetch_image`; tin ảnh có chú thích vẫn là tin ảnh. Thứ tự cài ở runbook.
+- **Chưa đo trên tin thật** (kiểm khi cài): chú thích ảnh ở `content.title`, host CDN của ảnh, `quote.globalMsgId` của tin trích tin
+  bot có trùng `msgId` zca-js trả khi gửi không (không trùng thì không có gọi thẳng), độ đúng của bộ lọc trên tin nhóm thật. Host khác thì kênh trả `no_image` và bộ đếm `anh_no_image` tăng.
 - **Đường lui:** nick phụ bị khóa hoặc zca-js gãy lâu thì thay Phần 1 bằng bot chính thức của Zalo Bot Platform, gói Basic miễn phí (theo trang chủ ngày 22/11/2026: tối đa 3 bot, 50 người mỗi bot, 3000 tin bot gửi mỗi tháng). Phần 2–6 giữ nguyên.
 
 ### Phần 2: Bộ não

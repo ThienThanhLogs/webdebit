@@ -26,7 +26,7 @@ Người thao tác: quản lý (QUYEN-01). Người dùng thường không thấ
    - đã gửi: tin hiện trong cuộc, ô chữ trống;
    - không gửi được: giữ chữ trong ô, câu báo theo lý do (kênh không chạy, Zalo báo lỗi, quá 6 tin một phút ở cuộc này, cuộc không
      còn trong danh sách).
-   Người nhận trả lời thì bot trả lời như mọi tin (chat riêng: người trong danh sách; nhóm: ai nhắn cũng được).
+   Người nhận trả lời thì bot trả lời như mọi tin (chat riêng: người trong danh sách; nhóm: tin bot nhận ra là liên quan, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự-nhận-ra-tin-liên-quan-đọc-ảnh-trên-zalo--đã-chốt-11122026)).
 
 Bị chặn: không phải quản lý (403); bộ não không chạy (trang báo "Bot Zalo chưa chạy", không có danh sách); cuộc không có trong danh
 sách; kênh không ở trạng thái chạy (không gửi, vẫn xem được).

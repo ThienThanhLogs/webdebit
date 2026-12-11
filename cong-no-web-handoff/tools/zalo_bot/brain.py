@@ -15,8 +15,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import collections
 import contextlib
+import dataclasses
 import datetime as dt
+import functools
 import json
 import os
 import signal
@@ -27,6 +30,7 @@ from collections.abc import Callable
 
 from . import (
     VERSION,
+    anh_zalo,
     config,
     core,
     cuoc,
@@ -35,6 +39,7 @@ from . import (
     hermes,
     hermes_tools,
     hop_thu,
+    loc_nhom,
     man_truoc,
     model,
     nhom_zalo,
@@ -48,6 +53,7 @@ from .core import BUSY_REPLY, MAX_PENDING, RESET_REPLY, RESET_WORDS
 from .webapi import WebApi
 
 HEARTBEAT = 60
+FIXED_OUTCOMES = ("error", "too_slow", "over_budget")   # câu trả lời là câu cố định của bộ trả lời (model.FAILED, …)
 PRUNE_EVERY = 86_400
 TYPING_EVERY = 8          # giây: báo đang gõ lại trong lúc tra
 HISTORY_TURNS = 10        # ngữ cảnh: 10 lượt gần nhất trong 2 giờ, theo từng người (spec Phần 2)
@@ -59,7 +65,8 @@ class Service:
     def __init__(self, cfg: config.Config, users: dict[str, config.User], memory: core.Memory, clock: Callable[[], float] = time.time,
                  answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
                  hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset(),
-                 doc: doc_anh.DocAnh | None = None, groups: dict[str, config.User] | None = None):
+                 doc: doc_anh.DocAnh | None = None, groups: dict[str, config.User] | None = None,
+                 loc: loc_nhom.LocNhom | None = None):
         self.cfg = cfg
         self.tiers = web.tier_answerers(answerer)   # mức model quản lý chọn trên trang Hỏi đáp (HOI-MAN-01 mục 8)
         self.doc_anh = doc   # đọc ảnh gửi kèm trên trang Hỏi đáp (HOI-MAN-01 mục 9); None: câu có ảnh báo chưa đọc được
@@ -95,6 +102,12 @@ class Service:
         self.picks = nhom_zalo.Picks(cfg.state_dir / nhom_zalo.FILE_NAME)   # nhóm bật/tắt trên trang Bot Zalo
         self.listing = nhom_zalo.Listing()                             # mọi nhóm nick đang ở, lượt kênh trả gần nhất
         nhom_zalo.merge(self)
+        self._albums: dict[tuple[str, str], list[protocol.Message]] = {}   # loạt ảnh đang gom của (cuộc, người gửi), anh_zalo
+        self._images: dict[str, asyncio.Future] = {}                       # mã tin → chờ kênh trả dòng `image`
+        self.album_wait = anh_zalo.ALBUM_WAIT
+        self.loc = loc                                                     # bộ lọc tin nhóm không gọi thẳng bot; None: im
+        self._checking: dict[str, int] = {}                                # nhóm → số tin đang lọc
+        self._check_times: dict[str, collections.deque] = {}               # nhóm → lúc các lượt lọc trong phút qua
         if self.picks.broken:
             print("zalo-bot: nhom-bat.json hỏng, coi như chưa bật nhóm nào trên trang", file=sys.stderr)
 
@@ -126,6 +139,14 @@ class Service:
         self.kenh.seen(now)
         if isinstance(event, protocol.Hello):
             self.kenh.version = event.kenh_version
+            if event.own_id:   # kênh gửi lại `hello` khi đã đăng nhập; dòng lúc mới nối chưa có uid thì giữ uid cũ
+                self.brain.own_id = event.own_id
+            self.brain.read_images = self.doc_anh is not None and anh_zalo.kenh_reads(event.kenh_version)
+            return []
+        if isinstance(event, protocol.ImageData):
+            waiter = self._images.get(event.msg_id)
+            if waiter is not None and not waiter.done():
+                waiter.set_result(event)
             return []
         if isinstance(event, protocol.State):
             self.kenh.set(event.state, event.code, now)
@@ -144,6 +165,10 @@ class Service:
             return []
         if isinstance(event, protocol.Sent):
             self.counters.add("sent_ok" if event.ok else "sent_failed", now)
+            if event.ok and event.msg_id and event.ref not in self.waiting:
+                # Mã tin bot vừa trả lời (kênh 0.5.0; không tính tin quản lý gõ trên trang): trích lại tin này là gọi thẳng bot.
+                self.brain.bot_sent(event.msg_id, now)
+                self.save_memory()
             waiter = self.waiting.get(event.ref)
             if waiter is not None and not waiter.done():
                 waiter.set_result(event)
@@ -157,17 +182,35 @@ class Service:
         self.note_message(event, outcome.counter, now)
         if outcome.ask is not None:
             user = outcome.ask
-            if self._pending.get(user.zalo_id, 0) >= MAX_PENDING:
-                busy, _complete = self.brain.reply(event, BUSY_REPLY, now)
-                self.counters.add("busy", now)
-                self.write_log({"login": user.login, "msg_id": event.msg_id, "kind": event.kind, "outcome": "busy"}, now)
-                commands = [command for command in outcome.commands if b'"typing"' not in command] + busy
-                self.note_sent(commands, now)
-                return commands
-            self._pending[user.zalo_id] = self._pending.get(user.zalo_id, 0) + 1
-            self._spawn(self.answer(user, event))
-        self.note_sent(outcome.commands, now)
-        return outcome.commands
+            if event.kind == "image" and anh_zalo.join(self, event, outcome.question):
+                return []   # ảnh kế trong loạt đang gom: không chào, không báo gõ thêm
+            if outcome.check and event.kind != "image":
+                self._spawn(loc_nhom.run(self, user, event, outcome.question or ""))   # tin nhóm không gọi bot: lọc trước
+                return []
+            commands = self.ask(user, event, outcome.question, outcome.commands, now, check=outcome.check)
+        else:
+            commands = outcome.commands
+        self.note_sent(commands, now)
+        return commands
+
+    def ask(self, user: config.User, event: protocol.Message, question: str | None, commands: list[bytes], now: float, *,
+            check: bool = False) -> list[bytes]:
+        """Nhận một câu cần tra (`commands`: câu chào, báo đang gõ): quá 3 câu chờ thì nhờ đợi, không thì mở việc tra ở luồng riêng.
+        Trả các lệnh gửi ngay; lệnh `send` trong đó chưa vào hộp thư (người gọi ghi)."""
+        if self._pending.get(user.zalo_id, 0) >= MAX_PENDING:
+            # Nhóm: câu nhờ đợi là câu cố định, tối đa một lần mỗi 10 phút mỗi nhóm.
+            busy, _complete = self.brain.reply(event, BUSY_REPLY, now) if self.brain.fixed_ok(event, now) else ([], True)
+            self.counters.add("busy", now)
+            self.write_log({"login": user.login, "msg_id": event.msg_id, "kind": event.kind, "outcome": "busy"}, now)
+            return [command for command in commands if b'"typing"' not in command] + busy
+        self._pending[user.zalo_id] = self._pending.get(user.zalo_id, 0) + 1
+        if event.group:
+            self.brain.answering_to(event, now)   # cầu dao 20 câu/giờ mỗi người gửi; mở 2 phút cho ảnh theo sau tin chữ
+        if event.kind == "image":
+            anh_zalo.start(self, user, event, question, check=check)   # loạt ảnh của một người: gom rồi trả lời một lần
+        else:
+            self._spawn(self.answer(user, dataclasses.replace(event, text=question)))
+        return commands
 
     def note_inbox(self, key: str, item: dict) -> None:
         """Một tin vào hộp thư trang Bot Zalo; ghi không được thì chỉ đếm, việc trả lời vẫn chạy."""
@@ -227,25 +270,39 @@ class Service:
         finally:
             self._pending[user.zalo_id] = max(self._pending.get(user.zalo_id, 1) - 1, 0)
 
-    async def _answer(self, user: config.User, msg: protocol.Message) -> None:
+    async def _answer(self, user: config.User, msg: protocol.Message, *, extra: tuple = (), read_cost: int = 0, images: int = 0,
+                      notes: tuple[str, ...] = ()) -> None:
+        """`extra`: kết quả đọc ảnh (`doc_anh`) của loạt ảnh, `read_cost` tiền đã đọc, `images` số ảnh trong loạt (anh_zalo)."""
         started = self.clock()
         question = msg.text or ""
+        group = {"group_id": msg.thread_id, "from_id": msg.from_id} if msg.group else {}
+        spent = {"anh": images, "cost_nano_usd": read_cost} if images else {}   # tiền đọc ảnh đã tiêu dù không trả lời
         if started - msg.ts_ms / 1000 > core.STALE_SECONDS:
-            # Câu chờ sau câu khác quá 10 phút: không trả lời số cũ, nhờ hỏi lại (F9).
-            commands, _complete = self.brain.reply(msg, core.LATE, started)
+            # Câu chờ sau câu khác quá 10 phút: không trả lời số cũ, nhờ hỏi lại (F9); nhóm: câu cố định mỗi 10 phút một lần.
+            commands, _complete = self.brain.reply(msg, core.LATE, started) if self.brain.fixed_ok(msg, started) else ([], True)
             await self.send(commands)
             self.counters.add("late_queued", started)
-            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "late_queued"}, started)
+            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "late_queued", **spent, **group},
+                           started)
             return
         if tools.fold(question).strip(" .!?") in RESET_WORDS:
             self._history.pop(user.zalo_id, None)
             commands, _complete = self.brain.reply(msg, RESET_REPLY, started)
             await self.send(commands)
             self.counters.add("reset", started)
-            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "reset"}, started)
+            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "reset", **spent, **group}, started)
+            return
+        if self.brain.room(msg.thread_id, started) <= 0:
+            # Hết lượt gửi (6 tin/phút): không gọi model, vì câu trả lời không gửi được mà vẫn tốn tiền.
+            self.counters.add("rate_limited", started)
+            self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "rate_limited", "replies": 0,
+                            **spent, **group}, started)
             return
         history = self.recent(user.zalo_id, started)
-        job = asyncio.ensure_future(asyncio.to_thread(self.answerer.answer, user, question, history))
+        ask = self.answerer.answer
+        # Bộ trả lời giả trong test không có tham số `extra`: chỉ truyền khi có ảnh đã đọc.
+        call = functools.partial(ask, user, question, history, extra=extra) if extra else functools.partial(ask, user, question, history)
+        job = asyncio.ensure_future(asyncio.to_thread(call))
         while not job.done():
             await asyncio.wait({job}, timeout=TYPING_EVERY)
             if not job.done():
@@ -255,16 +312,22 @@ class Service:
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
             result = model.Answer(model.FAILED, "error", problems=["unexpected"])
         now = self.clock()
-        commands, complete = self.brain.reply(msg, result.text, now)
+        text = result.text
+        if extra and result.outcome == "answered":
+            text = "\n\n".join([text, *notes, doc_anh.NOTE])   # số đọc từ ảnh là máy đọc: nhắc đối chiếu
+        if msg.group and result.outcome in FIXED_OUTCOMES and not self.brain.fixed_ok(msg, now):
+            commands, complete = [], True   # nhóm: câu hết hạn mức, lỗi, quá giờ tối đa một lần mỗi 10 phút, còn lại im
+        else:
+            commands, complete = self.brain.reply(msg, text, now)
         await self.send(commands)
         self.counters.add(result.outcome, now)
         if result.outcome == "answered" and result.body:
             self._history.setdefault(user.zalo_id, []).append((now, question, result.body))
         self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": result.outcome, "question": msg.text,
                         "truncated": msg.truncated, "tools": result.tools, "problems": result.problems, "model": self.cfg.model,
-                        "cost_nano_usd": result.cost_nano_usd, "steps": result.steps, "latency_ms": int((now - started) * 1000),
-                        "context_turns": len(history), "replies": len(commands), **({} if complete else {"rate_limited": True}),
-                        **({"group_id": msg.thread_id, "from_id": msg.from_id} if msg.group else {})}, now)
+                        "cost_nano_usd": result.cost_nano_usd + read_cost, "steps": result.steps,
+                        "latency_ms": int((now - started) * 1000), "context_turns": len(history), "replies": len(commands),
+                        **({} if complete else {"rate_limited": True}), **({"anh": images} if images else {}), **group}, now)
 
     def _admin(self) -> config.User | None:
         return next((user for user in self.users.values() if user.role == "admin"), None)
@@ -409,12 +472,13 @@ async def _serve_web(service: Service, path: os.PathLike | None) -> asyncio.Abst
 async def serve(cfg: config.Config, users: dict[str, config.User], *, ready: Callable[[Service], None] | None = None,
                 answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
                 hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset(),
-                doc: doc_anh.DocAnh | None = None, groups: dict[str, config.User] | None = None) -> int:
+                doc: doc_anh.DocAnh | None = None, groups: dict[str, config.User] | None = None,
+                loc: loc_nhom.LocNhom | None = None) -> int:
     """Chạy tới khi nhận SIGTERM/SIGINT hoặc bản phát hành đổi. `ready` (cho test) nhận `Service` khi socket đã nghe."""
     service = Service(cfg, users, state.load_memory(cfg.memory_file), answerer=answerer, web_users=web_users,
-                      hermes_answerer=hermes_answerer, hermes_logins=hermes_logins, doc=doc, groups=groups)
+                      hermes_answerer=hermes_answerer, hermes_logins=hermes_logins, doc=doc, groups=groups, loc=loc)
     _clear_socket(cfg.socket)
-    server = await asyncio.start_unix_server(service.handle, path=str(cfg.socket), limit=protocol.MAX_LINE + 1)
+    server = await asyncio.start_unix_server(service.handle, path=str(cfg.socket), limit=protocol.MAX_IMAGE_LINE + 1)   # dòng ảnh dài
     os.chmod(cfg.socket, 0o660)
     web_server = await _serve_web(service, cfg.web_socket)
     hermes_server = await _serve_hermes(service, cfg.hermes_socket)
@@ -479,9 +543,11 @@ def main(argv: list[str] | None = None) -> int:
         answerer = make_answerer(cfg)
         # Đọc ảnh gửi kèm (HOI-MAN-01 mục 9) dùng chung khóa và hạn mức ngày với bộ trả lời cũ: một lượt Sonnet mỗi ảnh.
         doc = doc_anh.DocAnh(answerer.client, answerer.budget) if answerer is not None else None
+        # Bộ lọc tin nhóm (11/12/2026): một lượt Haiku mỗi tin nhóm không gọi thẳng bot, cùng khóa và hạn mức ngày.
+        loc = loc_nhom.LocNhom(answerer.client, answerer.budget) if answerer is not None else None
         return asyncio.run(serve(cfg, users, answerer=answerer, web_users=web_users,
                                  hermes_answerer=make_hermes(cfg, answerer), hermes_logins=hermes_logins, doc=doc,
-                                 groups=groups))
+                                 groups=groups, loc=loc))
     except config.ConfigError as error:
         print(f"zalo-bot: cấu hình sai ({error})", file=sys.stderr)
         return 2

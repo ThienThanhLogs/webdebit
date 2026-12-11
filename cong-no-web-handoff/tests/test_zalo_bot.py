@@ -62,7 +62,8 @@ class ProtocolTests(unittest.TestCase):
             line(type="state", state="error", code="Có chữ tự do"): "bad_code",
             line(type="sent", ref="r", ok="yes"): "bad_ok",
             line(type="hack"): "bad_type",
-            b"x" * (protocol.MAX_LINE + 1): "too_long",
+            line(**{**good, "text": "x" * protocol.MAX_LINE}): "too_long",   # chỉ dòng `image` được dài hơn MAX_LINE
+            b"x" * (protocol.MAX_IMAGE_LINE + 1): "too_long",
         }
         for raw, code in cases.items():
             with self.subTest(code=code), self.assertRaises(protocol.ProtocolError) as caught:
