@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="hoi-dap-ghim.css">
   <link rel="stylesheet" href="hoi-dap-cuoc.css">
   <link rel="stylesheet" href="hoi-dap-phieu.css">
+  <link rel="stylesheet" href="hoi-dap-loi-dan.css">
   <link rel="stylesheet" href="ban-moi.css">
 </head>
 <body class="hdt-body">
@@ -30,6 +31,9 @@
       </div>
       <p class="hdt-ls-loi" id="hdt-ls-loi" role="status" hidden></p>
       <div class="hdt-ls-ds" id="hdt-ls-ds"></div>
+      <div class="hdt-ls-chan" id="hdt-ld-chan" hidden>
+        <button type="button" class="hdt-ls-ld" id="hdt-ld-mo" aria-haspopup="dialog" title="Lời dặn thêm cho bot, áp cho mọi người hỏi. Chỉ quản lý thấy."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="hdt-ls-ld-chu">Lời dặn cho bot</span></button>
+      </div>
     </nav>
     <button type="button" class="hdt-ls-mo" id="hdt-ls-mo" aria-controls="hdt-ls" aria-expanded="false" aria-label="Các cuộc hỏi đã lưu" title="Các cuộc hỏi đã lưu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/></svg></button>
     <div class="hdt-ls-che" id="hdt-ls-che" hidden></div>
@@ -89,6 +93,29 @@
         <button type="submit" class="hdt-gui" id="hdt-gui" aria-label="Gửi câu hỏi" title="Gửi (Enter)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
       </div>
     </form>
+    <dialog class="hdt-ld" id="hdt-ld" aria-labelledby="hdt-ld-ten">
+      <form class="hdt-ld-khung" id="hdt-ld-form">
+        <header class="hdt-ld-dau">
+          <h2 id="hdt-ld-ten">Lời dặn cho bot</h2>
+          <button type="button" class="hdt-ld-x" data-dong aria-label="Đóng" title="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </header>
+        <div class="hdt-ld-than">
+          <p class="hdt-ld-giai">Bot đọc lời dặn này trước mọi câu hỏi của mọi người, trên web và Zalo, từ câu hỏi sau khi lưu. Lời dặn không đổi được luật của bot: số tiền vẫn lấy từ sổ, bot vẫn chỉ đọc.</p>
+          <label class="hdt-ld-nhan" for="hdt-ld-chu">Lời dặn</label>
+          <textarea id="hdt-ld-chu" rows="7" maxlength="2000" placeholder="Ví dụ: Xưng em, gọi người hỏi là anh/chị. Nói nợ của khách thì nêu luôn số tháng trễ." disabled></textarea>
+          <div class="hdt-ld-dem"><span id="hdt-ld-sua"></span><span id="hdt-ld-so"></span></div>
+          <p class="hdt-ld-bao" id="hdt-ld-bao" role="status" hidden></p>
+          <details class="hdt-ld-cu" id="hdt-ld-cu" hidden>
+            <summary id="hdt-ld-cu-ten">Các lần sửa trước</summary>
+            <ol id="hdt-ld-cu-ds"></ol>
+          </details>
+        </div>
+        <footer class="hdt-ld-chan">
+          <button type="button" class="hdt-ld-thoi" data-dong>Thôi</button>
+          <button type="submit" class="hdt-ld-luu" id="hdt-ld-luu" disabled>Lưu lời dặn</button>
+        </footer>
+      </form>
+    </dialog>
   </main>
   <script src="cong-no-format.js"></script>
   <script src="cong-no-net.js"></script>
@@ -110,5 +137,6 @@
   <script src="hoi-dap-trang.js"></script>
   <script src="hoi-dap-ghim.js"></script>
   <script src="hoi-dap-cuoc.js"></script>
+  <script src="hoi-dap-loi-dan.js"></script>
 </body>
 </html>

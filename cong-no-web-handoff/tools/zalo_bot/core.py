@@ -7,7 +7,9 @@ nên test chạy được trên mọi máy.
 from __future__ import annotations
 
 import collections
+import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 
 from . import protocol
@@ -31,6 +33,19 @@ BOT_KEEP = 86_400          # người gửi bộ lọc nhận là bot khác: b�
 RELATED_SECONDS = 120      # ảnh không chú thích được đọc khi cùng người vừa có tin chữ được trả lời trong 2 phút
 BOT_MSG_KEEP = 7 * 86_400  # mã tin bot đã gửi: trích lại trong 7 ngày là gọi thẳng bot
 BOT_MSG_MAX = 2000
+FLAG_ACK = "Đã ghi, cảm ơn."
+FLAG_NOTE_MAX = 500
+FLAG_PRIVATE_SECONDS = 1800   # chat riêng: "sai" không trích tin vẫn gắn vào câu trả lời gần nhất nếu cách chưa quá 30 phút
+FLAG_ACK_EVERY = 120           # nhóm: câu "Đã ghi" tối đa một lần mỗi 2 phút cho mỗi người gửi (nhịp riêng, không chung câu cố định 10 phút)
+FLAG_CAP = 30                  # nhóm: tối đa 30 dòng `flagged` mỗi giờ mỗi người gửi; quá thì bỏ (một dòng `flag_cap` mỗi giờ)
+FLAG_NOTE_IN_TURN = 200        # ghi chú báo sai đính vào lượt ngữ cảnh của câu bị chê
+_END = r"(?=$|[\s.,!?:;\-…])"
+FLAG_SAI = re.compile(rf"^sai{_END}")   # từ trọn "sai" (chữ thường, còn dấu: "sài", "sái" không khớp)
+_TAIL = r"(?:\s+(?:rồi|nhé|nha))?\s*(?:$|[.,:;!?\-…])"   # sau "không đúng" phải hết câu hay dấu câu: "không đúng hạn…" là câu hỏi
+FLAG_WRONG = re.compile(rf"^(?:chưa|không|ko|k) đúng{_TAIL}")
+FLAG_WRONG_PLAIN = re.compile(rf"^(?:chua|khong|ko|k) dung{_TAIL}")   # chỉ khi cả tin gõ không dấu
+LEADING_AT = re.compile(r"^(?:@\S+\s*)+")
+ASKED_MAX = 500
 ALL = "-1"                 # uid của @All trong nhắc tên zca-js: không phải nhắc một người
 
 STALE_SECONDS = 600        # kênh nối lại mà tin cũ hơn 10 phút: không trả lời số, chỉ nhờ hỏi lại
@@ -48,6 +63,22 @@ BUSY_REPLY = "Mình đang tra câu trước của bạn, đợi chút rồi hỏ
 def send_to(msg: protocol.Message, ref: str, text: str, quote_msg_id: str | None) -> bytes:
     """Lệnh gửi vào đúng cuộc trò chuyện của tin được hỏi: chat riêng hay nhóm."""
     return protocol.send(ref, msg.thread_id, text, quote_msg_id, group=msg.group)
+
+
+def unaccented(text: str) -> bool:
+    """Cả tin không có chữ có dấu tiếng Việt (người gõ không dấu)."""
+    return not any(ord(ch) > 127 for ch in text)
+
+
+def flag_words(msg: protocol.Message) -> bool:
+    """Chữ tin (bỏ @tên đã nhắc, chữ thường, còn dấu) bắt đầu bằng từ trọn "sai", hay "chưa/không/ko/k đúng" đứng một mình hoặc theo
+    sau là dấu câu ("không đúng, khách trả rồi"). Tin không dấu nào cũng nhận "chua/khong/ko/k dung". "Sài Gòn…", "không đúng hạn…",
+    "không dùng…" không phải báo sai."""
+    text = msg.text or ""
+    for item in sorted(msg.mentions, key=lambda mention: mention.pos, reverse=True):
+        text = text[:item.pos] + text[item.pos + item.length:]
+    text = unicodedata.normalize("NFC", LEADING_AT.sub("", text.strip())).lower().lstrip(" .,!?:;-")
+    return bool(FLAG_SAI.match(text) or FLAG_WRONG.match(text) or (unaccented(text) and FLAG_WRONG_PLAIN.match(text)))
 
 
 def sender(msg: protocol.Message) -> str:
@@ -78,10 +109,11 @@ class Memory:
     khởi động lại."""
 
     def __init__(self, seen: dict[str, int] | None = None, greeted: set[str] | None = None, bot_msgs: dict[str, int] | None = None,
-                 bots: dict[str, int] | None = None):
+                 bots: dict[str, int] | None = None, bot_asks: dict[str, str] | None = None):
         self.seen = dict(seen or {})        # mã tin → giây Unix (số nguyên) lúc thấy
         self.greeted = set(greeted or ())
         self.bot_msgs = dict(bot_msgs or {})   # mã tin bot gửi (kênh báo trong dòng `sent`) → lúc gửi
+        self.bot_asks = dict(bot_asks or {})   # mã tin bot gửi → mã tin câu hỏi nó trả lời (báo sai gắn đúng câu bị chê)
         self.bots = dict(bots or {})           # "nhóm:người gửi" bộ lọc nhận là bot khác → lúc nhận
 
     def seen_before(self, msg_id: str, now: float) -> bool:
@@ -99,10 +131,11 @@ class Memory:
         self.seen = fresh
         self.bot_msgs = dict(sorted(_stamps(self.bot_msgs, BOT_MSG_KEEP, now).items(), key=lambda item: item[1])[-BOT_MSG_MAX:])
         self.bots = _stamps(self.bots, BOT_KEEP, now)
+        self.bot_asks = {key: asked for key, asked in self.bot_asks.items() if key in self.bot_msgs}
 
     def to_json(self) -> dict:
         return {"schema": 1, "seen": dict(self.seen), "greeted": sorted(self.greeted), "bot_msgs": dict(self.bot_msgs),
-                "bots": dict(self.bots)}
+                "bots": dict(self.bots), "bot_asks": dict(self.bot_asks)}
 
     @classmethod
     def from_json(cls, data: object) -> Memory:
@@ -111,8 +144,11 @@ class Memory:
             return cls()
         greeted = data.get("greeted")
         clean_greeted = {key for key in greeted if isinstance(key, str) and protocol.ID.fullmatch(key)} if isinstance(greeted, list) else set()
+        asks = data.get("bot_asks")
+        clean_asks = {key: asked for key, asked in asks.items() if isinstance(key, str) and protocol.ID.fullmatch(key)
+                      and isinstance(asked, str) and protocol.ID.fullmatch(asked)} if isinstance(asks, dict) else {}
         return cls(_stamps(data.get("seen"), SEEN_KEEP), clean_greeted, _stamps(data.get("bot_msgs"), BOT_MSG_KEEP),
-                   _stamps(data.get("bots"), BOT_KEEP))
+                   _stamps(data.get("bots"), BOT_KEEP), clean_asks)
 
 
 class Brain:
@@ -133,10 +169,24 @@ class Brain:
         self.run_id = run_id or format(int(time.time()), "x")
         self._sent: dict[str, collections.deque[float]] = collections.defaultdict(collections.deque)
         self._refs = 0
+        self._asked: dict[str, tuple[str, str]] = {}      # ref lệnh gửi → (cuộc, mã tin câu hỏi), chờ kênh báo mã tin đã gửi
+        self._acked: dict[str, float] = {}                # người gửi (nhóm) → lúc gửi câu "Đã ghi" gần nhất
+        self._flags: dict[str, collections.deque[float]] = collections.defaultdict(collections.deque)   # người gửi (nhóm) → lúc các báo sai
+        self._flag_capped: dict[str, float] = {}          # người gửi → lúc ghi nhật ký `flag_cap` gần nhất
+        self._last_reply: dict[str, tuple[float, str]] = {}   # cuộc → (lúc, mã tin câu hỏi) của câu trả lời bot gửi gần nhất
 
     def _ref(self) -> str:
         self._refs += 1
         return f"{self.run_id}-{self._refs}"
+
+    def _send(self, msg: protocol.Message, text: str, quote_msg_id: str | None, *, track: bool = True) -> bytes:
+        """Lệnh gửi một phần câu trả lời cho `msg`; nhớ ref → câu hỏi để khi kênh báo mã tin thì gắn được (báo sai)."""
+        ref = self._ref()
+        if track:
+            if len(self._asked) >= ASKED_MAX:
+                self._asked.pop(next(iter(self._asked)))
+            self._asked[ref] = (msg.thread_id, msg.msg_id)
+        return send_to(msg, ref, text, quote_msg_id)
 
     def room(self, thread_id: str, now: float) -> int:
         """Số tin còn gửi được vào cuộc này trong phút hiện tại (nhịp chặn 6 tin/phút)."""
@@ -156,8 +206,12 @@ class Brain:
         của người dùng, nên trích tin chủ nick tự gõ hay nhắc tên nick không phải gọi bot. Kênh cũ không báo mã: không có."""
         return msg.quote is not None and msg.quote.msg_id is not None and msg.quote.msg_id in self.memory.bot_msgs
 
-    def bot_sent(self, msg_id: str, now: float) -> None:
+    def bot_sent(self, msg_id: str, now: float, ref: str | None = None) -> None:
         self.memory.bot_msgs[msg_id] = int(now)
+        asked = self._asked.pop(ref, None) if ref else None
+        if asked is not None:
+            self.memory.bot_asks[msg_id] = asked[1]
+            self._last_reply[asked[0]] = (now, asked[1])
         if len(self.memory.bot_msgs) > BOT_MSG_MAX:
             self.memory.prune(now)
 
@@ -215,7 +269,52 @@ class Brain:
             return []
         self.memory.greeted.add(key)
         self._allow(msg.thread_id, now)
-        return [send_to(msg, self._ref(), text, msg.msg_id)]
+        return [self._send(msg, text, msg.msg_id)]
+
+    def flag_target(self, msg: protocol.Message, now: float) -> tuple[bool, str | None, str | None]:
+        """Tin này là báo sai không? Trả (đúng/không, mã tin câu hỏi bị chê hay None, mã tin bot bị chê hay None).
+        Chữ phải bắt đầu bằng "sai"/"chưa đúng"/"không đúng" và: trích một tin bot đã gửi (nhóm bắt buộc, tránh nhầm "sai" trong chuyện
+        phiếm), hay (chat riêng, không trích gì) bot vừa trả lời trong 30 phút qua."""
+        if msg.kind != "text" or not msg.text or not flag_words(msg):
+            return False, None, None
+        if msg.quote is not None and msg.quote.msg_id is not None and self.called(msg):
+            bot_id = msg.quote.msg_id
+            return True, self.memory.bot_asks.get(bot_id), bot_id
+        if msg.group or msg.quote is not None:
+            return False, None, None
+        last = self._last_reply.get(msg.thread_id)
+        if last is None or now - last[0] > FLAG_PRIVATE_SECONDS:
+            return False, None, None
+        return True, last[1], None
+
+    def _flag(self, msg: protocol.Message, user: User, now: float) -> Outcome | None:
+        """Báo sai (ZALO-BOT-01 "Báo sai trên Zalo"): ghi nhật ký `flagged` gắn câu bị chê, đáp "Đã ghi, cảm ơn." không qua model, không
+        qua bộ lọc nhóm, không tính cầu dao. Nhịp 6 tin/phút và câu đáp có nhịp riêng (nhóm: một lần mỗi 2 phút mỗi người gửi); hết lượt, tin cũ thì vẫn ghi, không đáp."""
+        flagged, asked, bot_id = self.flag_target(msg, now)
+        if not flagged:
+            return None
+        key = sender(msg)
+        if msg.group:
+            times = self._flags[key]
+            while times and now - times[0] >= SENDER_WINDOW:
+                times.popleft()
+            if len(times) >= FLAG_CAP:
+                if now - self._flag_capped.get(key, -SENDER_WINDOW - 1) < SENDER_WINDOW:
+                    return Outcome("flag_cap")
+                self._flag_capped[key] = now
+                return Outcome("flag_cap", log={"login": user.login, "msg_id": msg.msg_id, "outcome": "flag_cap", "group_id": msg.thread_id,
+                                                "from_id": msg.from_id})
+            times.append(now)
+        commands: list[bytes] = []
+        fresh = now - msg.ts_ms / 1000 <= STALE_SECONDS   # tin cũ (kênh nối lại): vẫn ghi nhật ký, không đáp
+        if fresh and self.room(msg.thread_id, now) > 0 and (not msg.group or now - self._acked.get(key, -FLAG_ACK_EVERY - 1) >= FLAG_ACK_EVERY):
+            commands, _complete = self.reply(msg, FLAG_ACK, now, track=False)
+            self._acked[key] = now
+        note = " ".join((msg.text or "").split())[:FLAG_NOTE_MAX]
+        log = {"login": user.login, "msg_id": asked, "flag_msg_id": msg.msg_id, "bot_msg_id": bot_id, "kind": msg.kind,
+               "outcome": "flagged", "ghi_chu": note, "from_id": msg.from_id, "replies": len(commands),
+               **({"group_id": msg.thread_id} if msg.group else {})}
+        return Outcome("zalo_flagged", commands, log)
 
     def _group(self, msg: protocol.Message, user: User, base: dict, now: float) -> Outcome | None:
         """Lọc tin nhóm trước mọi việc khác; None: đi tiếp. Bot khác (bộ lọc đã nhận) bị bỏ kể cả khi trích tin bot; nhắc tên
@@ -245,6 +344,9 @@ class Brain:
                 self._other_groups.add(msg.thread_id)
                 return Outcome("group_other", log={"outcome": "group_other", "group_id": msg.thread_id})
             base = {"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "group_id": msg.thread_id, "from_id": msg.from_id}
+            flagged = self._flag(msg, user, now) if self.enabled and not self.is_bot(msg, now) else None
+            if flagged is not None:
+                return flagged
             quiet = self._group(msg, user, base, now)
             if quiet is not None:
                 return quiet
@@ -257,6 +359,9 @@ class Brain:
             if msg.thread_id != msg.from_id:
                 # Chat riêng của zca-js có thread = người gửi; khác là tin lạ không đánh dấu nhóm: không trả lời.
                 return Outcome("not_private", log={**base, "outcome": "not_private"})
+            flagged = self._flag(msg, user, now) if self.enabled else None
+            if flagged is not None:
+                return flagged
         if not self.enabled:
             return Outcome("disabled", log={**base, "outcome": "disabled"})
         fresh = now - msg.ts_ms / 1000 <= STALE_SECONDS
@@ -298,16 +403,16 @@ class Brain:
             for part in protocol.split_text(text):
                 if not self._allow(msg.thread_id, now):
                     return Outcome("rate_limited", commands, {**base, "outcome": "rate_limited", "replies": len(commands)})
-                commands.append(send_to(msg, self._ref(), part, None if commands else msg.msg_id))
+                commands.append(self._send(msg, part, None if commands else msg.msg_id))
         question = msg.text if msg.kind == "text" else None
         return Outcome(outcome, commands, {**base, "outcome": outcome, "question": question, "truncated": msg.truncated,
                                            "replies": len(commands)})
 
-    def reply(self, msg: protocol.Message, text: str, now: float) -> tuple[list[bytes], bool]:
+    def reply(self, msg: protocol.Message, text: str, now: float, *, track: bool = True) -> tuple[list[bytes], bool]:
         """Câu trả lời đã kiểm → lệnh gửi (tách tin dài, trích câu hỏi ở tin đầu). `False` nếu bị giới hạn 6 tin/phút cắt."""
         commands: list[bytes] = []
         for part in protocol.split_text(text):
             if not self._allow(msg.thread_id, now):
                 return commands, False
-            commands.append(send_to(msg, self._ref(), part, None if commands else msg.msg_id))
+            commands.append(self._send(msg, part, None if commands else msg.msg_id, track=track))
         return commands, True

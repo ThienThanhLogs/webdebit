@@ -219,9 +219,9 @@ def attach(service, now: float) -> None:
 
 
 def request(service, key: str, msg: protocol.Message, now: float, *, fetches: bool) -> str | None:
-    """Tin ảnh của cuộc trong danh sách: vào hàng tải để lưu. Trả mã ảnh ghi vào dòng hộp thư; kênh đứt, kênh cũ (`fetches` sai:
-    chưa có `fetch_image`) hay hàng đã đủ `MAX_PENDING` thì None (trang hiện "[ảnh]" như tin cũ)."""
-    if service.writer is None or not fetches:
+    """Tin ảnh của cuộc trong danh sách: vào hàng tải để lưu. Trả mã ảnh ghi vào dòng hộp thư; tin không phải ảnh, kênh đứt, kênh cũ
+    (`fetches` sai: chưa có `fetch_image`) hay hàng đã đủ `MAX_PENDING` thì None (trang hiện "[ảnh]" như tin cũ)."""
+    if msg.kind != "image" or service.writer is None or not fetches:
         return None
     ref = ref_of(key, msg.msg_id)
     if not service.photos.begin(msg.msg_id, ref, now):

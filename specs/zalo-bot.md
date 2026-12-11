@@ -192,6 +192,15 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
   ảnh nhóm chỉ theo (c); ảnh chat riêng nhận câu chưa đọc ảnh. Kênh mới, bộ não cũ: khóa
   mới bị bỏ qua, bộ não cũ không gửi `fetch_image`; tin ảnh có chú thích vẫn là tin ảnh. Thứ tự cài ở runbook. Lưu ảnh (mục trên)
   chỉ cần bộ não mới và kênh 0.5.0.
+- **Báo sai trên Zalo** (`core.Brain.flag_target`/`_flag`, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#báo-sai-trên-zalo--đã-chốt-11122026)):
+  tin trích một tin bot gửi mà chữ (bỏ dấu, bỏ @tên) bắt đầu "sai"/"chưa đúng"/"không đúng" (`core.flag_words`); chat riêng cũng nhận
+  không trích nếu bot vừa trả lời ≤ 30 phút. Chạy trước bộ lọc và cầu dao, không gọi model: nhật ký `flagged` (`msg_id` = câu hỏi bị
+  chê, `flag_msg_id`, `bot_msg_id`, `ghi_chu`), bộ đếm `zalo_flagged`, đáp "Đã ghi, cảm ơn." theo nhịp 6 tin/phút và câu cố định nhóm.
+  Nối tin bot → câu hỏi: `Brain._asked` (ref) → `Memory.bot_asks` khi kênh báo `sent`.
+- **Gom nhật ký nhóm thử** (`xem_nhom.py`, test `test_zalo_bot_xem_nhom.py`): chỉ đọc nhật ký và hộp thư, in từng lượt (câu hỏi, câu
+  trả lời, kết quả, công cụ, giờ, tiền, bộ lọc, báo sai, tin 5 phút sau) cùng tổng hợp; hộp thư chưa có mã tin nên nối theo chữ rồi theo giờ.
+- **Ngữ cảnh hỏi tiếp** ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#ngữ-cảnh-hỏi-tiếp-trên-zalo--đã-chốt-11122026)): nhóm dùng chung một
+  ngữ cảnh; lượt lưu kèm "Sổ đã nói: tên (sổ N)", nhóm ghi `[người hỏi]`, tin trích câu trả lời cũ đưa lượt đó xuống cuối (`brain.Service.recent`).
 - **Chưa đo trên tin thật** (kiểm khi cài): chú thích ảnh ở `content.title`, host CDN của ảnh, `quote.globalMsgId` của tin trích tin
   bot có trùng `msgId` zca-js trả khi gửi không (không trùng thì không có gọi thẳng), độ đúng của bộ lọc trên tin nhóm thật. Host khác thì kênh trả `no_image` và bộ đếm `anh_no_image` tăng.
 - **Đường lui:** nick phụ bị khóa hoặc zca-js gãy lâu thì thay Phần 1 bằng bot chính thức của Zalo Bot Platform, gói Basic miễn phí (theo trang chủ ngày 22/11/2026: tối đa 3 bot, 50 người mỗi bot, 3000 tin bot gửi mỗi tháng). Phần 2–6 giữ nguyên.

@@ -41,6 +41,7 @@ from . import (
     hermes_tools,
     hop_thu,
     loc_nhom,
+    loi_dan,
     man_truoc,
     model,
     nhom_zalo,
@@ -89,10 +90,12 @@ class Service:
         self._tasks: set[asyncio.Task] = set()
         self._locks: dict[str, asyncio.Lock] = {}
         self._pending: dict[str, int] = {}
-        self._history: dict[str, list[tuple[float, str, str]]] = {}
+        self._history: dict[str, list[tuple]] = {}        # (lúc, câu hỏi, câu đáp[, mã tin câu hỏi]); Zalo có mã tin, web không
+        self._askers: dict[str, dict[str, str]] = {}      # nhóm → từ id → tên trong ngữ cảnh (`label`)
         self._previous: dict[str, man_truoc.Previous] = {}   # kênh web: kết quả và màn của câu trả lời gần nhất (sửa màn)
         self.pins = ghim.Store(cfg.state_dir / ghim.FILE_NAME, clock)   # kênh web: màn đã ghim (HOI-MAN-01 mục 5)
         self.chats = cuoc.Store(cfg.state_dir / cuoc.DIR_NAME)   # kênh web: lịch sử cuộc hỏi (HOI-MAN-01 mục 7)
+        self.loi_dan = loi_dan.Store(cfg.state_dir / loi_dan.FILE_NAME)   # lời dặn thêm của quản lý (HOI-LOI-DAN-01)
         self.api = WebApi(cfg.api_base)
         self.tool_check: dict | None = None
         self._tool_check_day: str | None = None
@@ -125,11 +128,32 @@ class Service:
             return self.hermes
         return self.answerer
 
-    def recent(self, zalo_id: str, now: float) -> list[tuple[str, str]]:
-        """Ngữ cảnh của một người: tối đa 10 lượt trả lời được trong 2 giờ qua, cũ trước mới sau."""
-        kept = [turn for turn in self._history.get(zalo_id, []) if now - turn[0] <= HISTORY_SECONDS][-HISTORY_TURNS:]
+    def recent(self, zalo_id: str, now: float, followed: str | None = None) -> list[tuple[str, str]]:
+        """Ngữ cảnh của một người (nhóm: chung cả nhóm): tối đa 10 lượt trả lời được trong 2 giờ qua, cũ trước mới sau. `followed`: mã
+        tin câu hỏi của câu trả lời đang được trích (hỏi tiếp); lượt đó (nếu còn trong 2 giờ) đứng cuối, kể cả khi đã có người hỏi chen."""
+        alive = [turn for turn in self._history.get(zalo_id, []) if now - turn[0] <= HISTORY_SECONDS]
+        kept = alive[-HISTORY_TURNS:]
         self._history[zalo_id] = kept
-        return [(asked, said) for _at, asked, said in kept]
+        shown = list(kept)
+        target = next((turn for turn in alive if followed and len(turn) > 3 and turn[3] == followed), None)
+        if target is not None:
+            shown = [turn for turn in kept if turn is not target][-(HISTORY_TURNS - 1):] + [target]
+        return [(turn[1] + (model.FOLLOW_MARK if turn is target else ""), turn[2]) for turn in shown]
+
+    def mark_flagged(self, question_msg_id: str, note: str) -> None:
+        """Câu trả lời bị báo sai vẫn ở ngữ cảnh, kèm dòng báo sai để câu hỏi tiếp không lặp lại chỗ sai."""
+        line = f"(Người hỏi báo câu trả lời này sai: {note[:core.FLAG_NOTE_IN_TURN]})"
+        for key, turns in self._history.items():
+            self._history[key] = [(*turn[:2], f"{turn[2]}\n{line}", *turn[3:]) if len(turn) > 3 and turn[3] == question_msg_id else turn
+                                  for turn in turns]
+
+    def label(self, msg: protocol.Message) -> str:
+        """Tên người hỏi trong ngữ cảnh nhóm: tên hiển thị Zalo, không có thì "Người N" theo thứ tự thấy trong nhóm. Không đưa mã Zalo."""
+        names = self._askers.setdefault(msg.thread_id, {})
+        if msg.from_id not in names:
+            clean = " ".join((msg.from_name or "").replace("[", " ").replace("]", " ").split())[:40]
+            names[msg.from_id] = clean or f"Người {len(names) + 1}"
+        return names[msg.from_id]
 
     def on_line(self, line: bytes) -> list[bytes]:
         """Một dòng từ kênh → các dòng trả lại kênh. Không ném lỗi vì dữ liệu kênh."""
@@ -171,7 +195,7 @@ class Service:
             self.counters.add("sent_ok" if event.ok else "sent_failed", now)
             if event.ok and event.msg_id and event.ref not in self.waiting:
                 # Mã tin bot vừa trả lời (kênh 0.5.0; không tính tin quản lý gõ trên trang): trích lại tin này là gọi thẳng bot.
-                self.brain.bot_sent(event.msg_id, now)
+                self.brain.bot_sent(event.msg_id, now, event.ref)
                 self.save_memory()
             waiter = self.waiting.get(event.ref)
             if waiter is not None and not waiter.done():
@@ -181,6 +205,8 @@ class Service:
         self.counters.add(outcome.counter, now)
         if outcome.log is not None:
             self.write_log(outcome.log, now)
+        if outcome.counter == "zalo_flagged" and outcome.log and outcome.log.get("msg_id"):
+            self.mark_flagged(outcome.log["msg_id"], outcome.log.get("ghi_chu") or "")
         if outcome.counter != "duplicate":
             self.save_memory()
         self.note_message(event, outcome.counter, now)
@@ -224,15 +250,13 @@ class Service:
             self.counters.add("hop_thu_loi", self.clock())
 
     def note_message(self, msg: protocol.Message, counter: str, now: float) -> None:
-        """Tin tới của cuộc trong danh sách → hộp thư (người lạ, nhóm ngoài danh sách, tin trùng thì không). Tin ảnh: xin kênh tải
-        ngay để lưu cho trang Bot Zalo (`anh_luu`), dòng hộp thư mang mã ảnh."""
+        """Tin tới của cuộc trong danh sách → hộp thư (người lạ, nhóm ngoài danh sách, tin trùng thì không); tin ảnh kèm mã ảnh."""
         if counter in ("duplicate", "stranger", "group_other", "not_private"):
             return
         key = hop_thu.file_key(msg.group, msg.thread_id)
         if not msg.group and msg.from_name:
             self.names[key] = msg.from_name   # chat riêng: tên cuộc là tên Zalo của người đó
-        photo = (anh_luu.request(self, key, msg, now, fetches=anh_zalo.kenh_reads(self.kenh.version)) if msg.kind == "image"
-                 else None)
+        photo = anh_luu.request(self, key, msg, now, fetches=anh_zalo.kenh_reads(self.kenh.version))   # tin ảnh: tải để lưu
         self.note_inbox(key, hop_thu.row(msg.ts_ms, "vao", "nguoi", msg.from_name, msg.kind, msg.text, photo))
 
     def note_sent(self, commands: list[bytes], now: float) -> None:
@@ -305,12 +329,15 @@ class Service:
             self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "rate_limited", "replies": 0,
                             **spent, **group}, started)
             return
-        history = self.recent(user.zalo_id, started)
+        quoted = msg.quote.msg_id if msg.quote is not None else None
+        history = self.recent(user.zalo_id, started, self.brain.memory.bot_asks.get(quoted) if quoted else None)
+        who = self.label(msg) if msg.group else None
         # Zalo chỉ hiện chữ: Hermes chạy với `screens=False` (không màn, phiếu nháp, nút mở; công cụ đó báo lỗi trong phiên).
         answerer = self.web_answerer(user.login)
         ask = answerer.answer
         # Bộ trả lời giả trong test không có tham số `extra`: chỉ truyền khi có ảnh đã đọc.
-        call = functools.partial(ask, user, question, history, extra=extra) if extra else functools.partial(ask, user, question, history)
+        options = {**({"extra": extra} if extra else {}), **({"who": who} if who else {})}
+        call = functools.partial(ask, user, question, history, **options)
         job = asyncio.ensure_future(asyncio.to_thread(call))
         while not job.done():
             await asyncio.wait({job}, timeout=TYPING_EVERY)
@@ -333,7 +360,8 @@ class Service:
         if answerer is self.hermes:
             self.counters.add("hermes" if result.engine == "hermes" else "hermes_down", now)
         if result.outcome == "answered" and result.body:
-            self._history.setdefault(user.zalo_id, []).append((now, question, result.body))
+            said = "\n".join(line for line in (result.body, model.books_said(result.footer)) if line)   # kèm sổ đã tra, không kèm số tiền
+            self._history.setdefault(user.zalo_id, []).append((now, f"[{who}] {question}" if who else question, said, msg.msg_id))
         used = getattr(answerer, "model", None)   # model thật của câu: bộ Hermes mang tên model của nó (như nhật ký kênh web)
         used = used if isinstance(used, str) and used else self.cfg.model
         self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": result.outcome, "bo": result.engine,
@@ -451,7 +479,8 @@ def make_answerer(cfg: config.Config) -> model.Answerer | None:
     except ImportError:
         raise config.ConfigError("sdk_missing") from None
     return model.Answerer(client, model=cfg.model, effort=cfg.effort, budget=Budget(cfg.state_dir / "budget.json", cfg.cap_usd),
-                          api=WebApi(cfg.api_base), link_base=cfg.link_base, docs_root=cfg.docs_root)
+                          api=WebApi(cfg.api_base), link_base=cfg.link_base, docs_root=cfg.docs_root,
+                          notes=loi_dan.Store(cfg.state_dir / loi_dan.FILE_NAME).text)   # đọc mỗi câu (HOI-LOI-DAN-01)
 
 
 def make_hermes(cfg: config.Config, answerer: model.Answerer | None) -> hermes.HermesAnswerer | None:
@@ -460,7 +489,7 @@ def make_hermes(cfg: config.Config, answerer: model.Answerer | None) -> hermes.H
         return None
     return hermes.HermesAnswerer(cfg.hermes_url, cfg.hermes_key, sessions=hermes_tools.Sessions(), budget=answerer.budget,
                                  api=WebApi(cfg.api_base), model_name=answerer.model, link_base=cfg.link_base,
-                                 docs_root=cfg.docs_root, fallback=answerer)
+                                 docs_root=cfg.docs_root, fallback=answerer, notes=answerer.notes)
 
 
 async def _serve_hermes(service: Service, path: os.PathLike | None) -> hermes_tools.ToolSocket | None:
