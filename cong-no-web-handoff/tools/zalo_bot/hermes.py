@@ -25,6 +25,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from typing import Any
 from urllib.parse import quote
 
 from . import hermes_luong, loi_dan, man_truoc, model, tools, tra_truoc, verify
@@ -52,9 +53,10 @@ TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tok
 # thêm ngoài số ("lâu lắm rồi chưa thấy đồng nào về", "chạy hàng đều") và tự khuyên cách đòi nợ. Dòng này đi ở lượt người hỏi, không
 # vào SOUL (sát trần) hay SYSTEM (nhớ đệm).
 TEXT_ONLY_LINE = ("Kênh: Zalo, chỉ hiện chữ. Không dùng dung_man, phieu_thu_nhap, mo_dung_cho; không nhắc \"màn\", \"bảng bên "
-                  "cạnh\" hay nút. Viết ngắn: trả đúng điều được hỏi, số trước, thường 2–4 câu, không quá 6 dòng; không in đậm, "
-                  "tiêu đề hay bảng. Chỉ nói điều kết quả tra cho thấy, không đoán thêm về khách (như \"lâu không trả\", \"chạy "
-                  "hàng đều\"); không tự khuyên cách đòi nợ hay việc nên làm khi người hỏi không xin. Không nêu mã sổ trong "
+                  "cạnh\" hay nút. Viết ngắn: câu đầu trả lời thẳng điều được hỏi (số tiền, tên khách, ngày, số đếm), cả câu "
+                  "trả lời tối đa 3 câu ngắn, không quá 6 dòng; không nhắc lại câu hỏi, không kể đã tra những gì, không chào, không "
+                  "hỏi \"cần gì thêm không\"; không in đậm, tiêu đề hay bảng. Chỉ nói điều kết quả tra cho thấy, không đoán "
+                  "thêm về khách (như \"lâu không trả\", \"chạy hàng đều\"); không tự khuyên cách đòi nợ hay việc nên làm khi người hỏi không xin. Không nêu mã sổ trong "
                   "câu, trừ khi phải chọn giữa các sổ gần giống tên.\n")
 STATUS_SECONDS = 5
 MAX_REPLY = 1 << 20
@@ -163,6 +165,12 @@ class StepWatch:
             self._flush()
 
 
+# Số câu Hermes chạy cùng lúc; câu quá số này do bộ cũ trả lời ngay. Đo 11/12/2026 qua dòng chấm của bộ não: 1 câu 7 giây, 3 câu cùng
+# lúc mỗi câu chừng 10 giây, 4 câu chừng 28 giây, 8 câu quá 90 giây cả 8 (Hermes kẹt ở khóa ghi state.db); bộ cũ 8 câu cùng lúc
+# trung vị 3,4 giây, bộ câu chấm đúng 64/67 so với Hermes 65/67.
+BUSY_MAX = 3
+
+
 class HermesAnswerer:
     def __init__(self, url: str, key: str, *, sessions: Sessions, budget: Budget, api: WebApi, model_name: str,
                  link_base: str = "", clock: Callable[[], float] = time.time, docs_root=None, fallback=None,
@@ -181,11 +189,38 @@ class HermesAnswerer:
         self.fallback = fallback
         self.http = http
         self.notes = notes
+        self.slots = threading.BoundedSemaphore(BUSY_MAX)   # bản sao nông (câu chấm, lời dặn thử) dùng chung giới hạn này
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
                link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
                progress: Callable[[str], None] | None = None, think: Callable[[str], None] | None = None,
                extra: list[tra_truoc.Lookup] | tuple = (), who: str | None = None) -> model.Answer:
+        """Đã có `BUSY_MAX` câu Hermes đang chạy thì bộ cũ trả lời ngay (vấn đề `hermes_ban`), không chờ; không có bộ cũ thì vẫn hỏi
+        Hermes. Tham số như `_answer`."""
+        args: dict[str, Any] = {"link_base": link_base, "screens": screens, "previous": previous, "progress": progress, "think": think,
+                                "extra": extra, "who": who}
+        if not self.slots.acquire(blocking=False):
+            if self.fallback is not None:
+                out = self._fall_back(user, question, history, **args)
+                out.problems = [*out.problems, "hermes_ban"]
+                return out
+            return self._answer(user, question, history, **args)
+        try:
+            return self._answer(user, question, history, **args)
+        finally:
+            self.slots.release()
+
+    def _fall_back(self, user: User, question: str, history, *, link_base, screens, previous, progress, think, extra,
+                   who) -> model.Answer:
+        assert self.fallback is not None
+        return self.fallback.answer(user, question, history, link_base=link_base, screens=screens, previous=previous,
+                                    progress=progress, think=think, **({"extra": extra} if extra else {}),
+                                    **({"who": who} if who else {}))
+
+    def _answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
+                link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
+                progress: Callable[[str], None] | None = None, think: Callable[[str], None] | None = None,
+                extra: list[tra_truoc.Lookup] | tuple = (), who: str | None = None) -> model.Answer:
         """`who`: như `model.Answerer.answer` (nhóm Zalo dùng chung ngữ cảnh).
         `screens`: kênh có ngăn vẽ màn (trang Hỏi đáp). Hermes web luôn có công cụ `dung_man`; không có cờ thì bỏ màn.
         `previous`: kết quả tra và màn của câu trước (`man_truoc`, chỉ khi có `screens`), mở phiên với các kết quả đó.
@@ -228,9 +263,8 @@ class HermesAnswerer:
             if watch is not None:
                 watch.stop()
             self.sessions.close(ticket)
-            return self.fallback.answer(user, question, history, link_base=link_base, screens=screens, previous=previous,
-                                        progress=progress, think=think, **({"extra": extra} if extra else {}),
-                                        **({"who": who} if who else {}))
+            return self._fall_back(user, question, history, link_base=link_base, screens=screens, previous=previous,
+                                   progress=progress, think=think, extra=extra, who=who)
         finally:
             if watch is not None:
                 watch.stop()

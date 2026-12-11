@@ -392,3 +392,19 @@ riêng câu đó (`v7_zalo_bot_eval.py --loi-dan FILE`), để so cách dặn m�
 đưa vào lời dặn của bot bằng PR riêng.
 
 Không đổi bộ trả lời, lời dặn đang lưu, kỹ năng, DB, quyền, hạn mức của người hỏi thật hay luật tiền.
+
+### Thử tải Hermes — ĐÃ CHỐT 11/12/2026
+
+Trong phần thử người dùng cho ("cứ stress test, thử hết để optimize"), Claude hỏi bộ não nhiều câu cùng lúc qua dòng chấm: Hermes 1 câu
+7 giây; 3 câu cùng lúc mỗi câu chừng 10 giây; 4 câu xong cùng lúc sau chừng 28 giây; 8 câu quá 90 giây cả 8 ("tra lâu quá"). Nhật
+ký Hermes báo chờ khóa ghi `state.db` và bộ nhớ sát trần 1 GB của container (không bị tắt). Bộ cũ 8 câu cùng lúc trung vị 3,4 giây; trên
+bộ câu chấm bộ cũ đúng 64/67, Hermes 65/67.
+
+- Bộ não cho tối đa 3 câu Hermes chạy cùng lúc (`hermes.BUSY_MAX`, chung cho web, Zalo và câu chấm); câu thứ tư trở đi do bộ cũ trả
+  lời ngay, nhật ký có vấn đề `hermes_ban`. Như khi Hermes không nối được, người hỏi vẫn có câu trả lời thay vì chờ rồi hỏng.
+- Không đổi Hermes (khóa ghi nằm trong Hermes v0.23.6), trần bộ nhớ container, bộ trả lời của từng kênh, hạn mức hay luật tiền.
+
+Cùng lượt thử, hai lời dặn thử trên Hermes (67 câu, sau khi sửa đáp án ba câu tên mơ hồ và một câu tên phụ): không lời dặn 65/67,
+trung vị 191 ký tự; "gọn" (câu đầu trả lời thẳng, tối đa 3 câu ngắn, không nhắc lại câu hỏi, không kể đã tra gì, không chào, không
+khuyên) 65/67, trung vị 133 ký tự; "chắc" (tên khớp nhiều sổ thì hỏi lại, nói rõ nợ theo tháng là loại nào) 64/67, một câu quá giờ.
+Phần "gọn" vào dòng kênh Zalo của Hermes (`hermes.TEXT_ONLY_LINE`); trang Hỏi đáp trên web không đổi.
