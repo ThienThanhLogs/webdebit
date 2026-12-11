@@ -169,7 +169,10 @@ test('Bot Zalo: bộ não không chạy thì báo lỗi, không có danh sách; 
 }));
 
 test('Bot Zalo: màn điện thoại xem danh sách rồi cuộc, nút ← về danh sách, không cuộn ngang', () => withPage({}, async page => {
+  // Phông DejaVu của Ubuntu (CI) rộng hơn Segoe UI: giãn chữ để máy Windows cũng thấy chữ tràn như CI.
+  await page.addStyleTag({ content: 'body { letter-spacing: .8px }' });
   await page.locator('#chats .bz-conv').first().waitFor();
+  assert.ok(await noSideScroll(page), 'danh sách tràn ngang');
   assert.equal(await page.locator('.bz-detail').isVisible(), false);
   await page.locator('#chats .bz-conv', { hasText: 'Chủ' }).click();
   await page.locator('#messages .bz-msg').first().waitFor();

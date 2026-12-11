@@ -76,7 +76,7 @@
 .bz-send-error { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--critical-soft); color: var(--critical); font-size: 14px; }
 
 @media (max-width: 760px) {
-  .bz-st { padding: 0 10px; }
+  .bz-st { padding: 0 10px; white-space: normal; }   /* phông rộng (DejaVu trên Linux) làm dòng nowrap tràn khung 390px */
   .bz-st + .bz-st { border-left: 0; }
   .bz-chat { grid-template-columns: 1fr; }
   .bz-chat .bz-detail { display: none; }
