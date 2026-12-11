@@ -3216,6 +3216,16 @@ systemd-run --uid=v7zalobot --gid=v7zalobot --pipe --wait -p EnvironmentFile=/et
 
 Hermes ~9 giây mỗi câu, hỏi lần lượt (hỏi song song làm bộ não chuyển câu dư sang bộ cũ): tập khó ~20 câu × 3 lần chừng 10 phút và 4 USD. **Quy tắc cho PR đổi cách bot trả lời** (`model.SYSTEM`, `hermes.NOTE`, `scripts/hermes-web/SOUL.md`, kỹ năng `scripts/hermes-web/skills/`, lời dặn thêm lưu sẵn): chạy `--kho --lan 3` cho bộ bị đổi và ghi số đếm (pass@1, pass^3, số câu, tiền; không tên khách, không mã câu) vào mô tả PR. Bộ chấm chỉ hỏi được bộ não đang chạy trên `hao`, nên bản chưa merge chưa đo được: số **trước** chạy trước khi merge (bản đang chạy), số **sau** chạy khi `Deploy hao` xanh; pass^3 tập khó tụt so với số trước thì sửa tiếp hay hoàn tác bằng PR mới. Đổi chỉ là chữ lời dặn thì thử trước khi lưu bằng `--loi-dan FILE`. Mỗi lần ghi hay chạy trên `hao` xin lượt phiên điều phối trước, và tiền chấm trong hạn mức ngày riêng (30 USD), không ăn hạn mức của người hỏi thật.
 
+**Báo sai thành câu chấm nháp (bổ sung 12/12/2026).** Mỗi câu người dùng báo sai (nút "Báo sai" trên web, "sai, …" trong nhóm Zalo) là một ca thử có thật. `zalo_bot.bao_sai_nhap` đọc các dòng `flagged` trong nhật ký và thêm một mục nháp mỗi câu vào file `--cau-them` của bộ chấm: câu hỏi, chữ bot đã trả lời và ghi chú của người báo, kèm `"nhom": "bao_sai"`, `"kho": true`, `"nhap": true`, `"dap_an": []`. Chạy dưới user của bộ não (để file ghi ra đọc lại được, 0600); không `--thu` thì ghi file, màn hình chỉ in số đếm. Câu đã có trong file (không phân biệt hoa thường, dấu, dấu câu) không thêm lần nữa, mục có sẵn giữ nguyên; chat riêng Zalo chưa gom (như `xem_nhom`).
+
+```bash
+systemd-run --uid=v7zalobot --gid=v7zalobot --pipe --wait -p EnvironmentFile=/etc/webdebit/zalo-bot.env \
+  -p WorkingDirectory=/srv/v7/auto-releases/current/cong-no-web-handoff/tools \
+  /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.bao_sai_nhap --cau-them <file câu thật> [--tu YYYY-MM-DD] [--den YYYY-MM-DD] [--thu]
+```
+
+Mục nháp có `nhap`: bộ chấm bỏ qua cho tới khi người (hay Claude, đọc chữ bot trả lời và đối chiếu sổ) điền `dap_an` theo khuôn `--cau-them` rồi xóa khóa `nhap`; từ đó câu là ca chấm máy trong tập khó. Các khóa `nguon`, `luc`, `ghi_chu`, `tra_loi_bi_che` chỉ để người đọc. Dòng dry-run của bộ chấm tính nháp vào số "bỏ qua".
+
 **Hoàn tác:** `systemctl disable --now v7-zalo-kenh v7-zalo-bot`, xóa hai unit và `/etc/tmpfiles.d/v7-zalo-sock.conf`, `rm -rf /srv/v7/zalo-kenh` (file đăng nhập nick phụ).
 
 **Xem nhóm thử (bổ sung 11/12/2026, chỉ đọc, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#báo-sai-trên-zalo--đã-chốt-11122026)):** gom nhật ký và hộp thư của các nhóm bật thành từng lượt hỏi đáp, kèm báo sai ("sai…" trích tin bot). In ra màn hình, không ghi file; dữ liệu có tên khách và số tiền thật nên không chép vào repo hay nhật ký triển khai.

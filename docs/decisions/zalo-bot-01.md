@@ -497,3 +497,8 @@ tiền chấm trong hạn mức ngày riêng của câu chấm (30 USD).
    dấu `"kho": true`. Ước tính tiền gồm cả K; vượt hạn mức ngày của câu chấm thì lệnh từ chối chạy. Quy tắc cho PR đổi lời dặn hay
    kỹ năng của bot: số pass^3 tập khó trước (bản đang chạy) và sau (khi `Deploy hao` xanh) ghi vào PR, xem
    [runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh).
+2. **Báo sai thành câu chấm nháp:** `zalo_bot.bao_sai_nhap` đọc các dòng `outcome: "flagged"` (web và nhóm Zalo) và thêm mỗi câu bị
+   chê một mục nháp vào file `--cau-them` (câu hỏi, chữ bot đã trả lời, ghi chú người báo; `nhom: bao_sai`, `kho: true`, `nhap: true`,
+   `dap_an: []`), không trùng câu đã có. File chỉ ở `hao` (0600, có tên khách); màn hình chỉ in số đếm. Bộ chấm bỏ qua nháp tới khi
+   người hay Claude điền `dap_an` và xóa khóa `nhap`: đáp án do người chốt, máy không tự đoán. Không đổi nhật ký, nút Báo sai hay
+   câu trả lời của bot.
