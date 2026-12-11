@@ -274,8 +274,11 @@ def hua_lo_hen(p: dict, look: Look) -> tuple[list[dict], str]:
 def _list_columns(call: dict) -> list[dict]:
     """Cột bảng khách theo điều kiện lọc, xếp (tối đa 6): tên, còn nợ, rồi đúng các cột câu hỏi cần."""
     loc, xep = call.get("loc") or "tat_ca", call.get("xep") or "no"
-    cols = [_col("ten", "Khách"), _col("no_vnd", "Còn nợ"), _col("qua_han_vnd", "Quá hạn")]
-    if loc in ("tre_lau", "can_chu_y") or "tre_thang" in call:
+    cols = [_col("ten", "Khách"), _col("no_vnd", "Còn nợ")]
+    if "tre_thang" in call:   # phần nợ đã trễ theo đúng số tháng hỏi (tre_vnd), không phải cột "từ 3 tháng" cố định
+        cols.append(_col("tre_vnd", "Đã trễ"))
+    cols.append(_col("qua_han_vnd", "Quá hạn"))
+    if loc in ("tre_lau", "can_chu_y") and "tre_thang" not in call:
         cols.append(_col("qua_han_lau_vnd", "Trễ từ 3 tháng"))
     if xep == "no_cu" or "tre_thang" in call:
         cols.append(_col("thang_no_cu_nhat", "Nợ từ tháng"))
@@ -296,8 +299,10 @@ def danh_sach_khach(p: dict, look: Look) -> tuple[list[dict], str]:
     title += f" – {call['mat_hang']}" if isinstance(call.get("mat_hang"), str) else ""
     if not _rows(result.get("khach")):
         return [], "Không khách nào khớp: nói vậy."
+    late = f"nợ đã trễ {{t{d}.tong_tre_khop_vnd}} (tổng nợ {{t{d}.tong_no_khop_vnd}})" if _has(result, "tong_tre_khop_vnd") \
+        else f"tổng nợ {{t{d}.tong_no_khop_vnd}}"
     return ([{"loai": "bang", "tieu_de": title, "nguon": f"t{d}.khach", "cot": _list_columns(call)}],
-            f"{{t{d}.so_khach_khop}} khách khớp, tổng nợ {{t{d}.tong_no_khop_vnd}}, khách đầu {{t{d}.khach.0.ten}}; còn "
+            f"{{t{d}.so_khach_khop}} khách khớp, {late}, khách đầu {{t{d}.khach.0.ten}}; còn "
             f"{{t{d}.so_khach_con_lai}} khách không lên bảng thì mời mở Tổng quan.")
 
 

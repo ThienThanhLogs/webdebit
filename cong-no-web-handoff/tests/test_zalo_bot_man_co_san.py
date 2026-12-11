@@ -216,7 +216,8 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual([c["truong"] for c in cols({"xep": "lau_chua_tra", "mat_hang": "dừa"})],
                          ["ten", "no_vnd", "qua_han_vnd", "tra_lan_cuoi", "so_ngay_tu_lan_tra", "mat_hang"])
         self.assertEqual([c["truong"] for c in cols({"tre_thang": 3, "so_sanh": "gte"})],
-                         ["ten", "no_vnd", "qua_han_vnd", "qua_han_lau_vnd", "thang_no_cu_nhat"])
+                         ["ten", "no_vnd", "tre_vnd", "qua_han_vnd", "thang_no_cu_nhat"])
+        self.assertEqual([c["truong"] for c in cols({"loc": "tre_lau"})], ["ten", "no_vnd", "qua_han_vnd", "qua_han_lau_vnd"])
 
 
 class HermesAnswerTests(unittest.TestCase):
