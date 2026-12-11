@@ -118,6 +118,9 @@ class EvalTests(unittest.TestCase):
         self.assertEqual(bot_eval.score(model.Answer("Khách A còn nợ 395.000.000 đ.", "answered", body="…"), case), "dung")
         self.assertEqual(bot_eval.score(model.Answer("Còn nợ 390.000.000 đ.", "answered", body="Còn nợ 390.000.000 đ."), case), "sai_so")
         self.assertEqual(bot_eval.score(model.Answer("Mình chưa tra được.", "answered", body="Mình chưa tra được."), case), "thieu")
+        # Câu chấm qua bộ não là chữ gửi Zalo: số đã viết gọn tỷ/triệu vẫn tính đúng, gọn sai thì không.
+        self.assertEqual(bot_eval.score(model.Answer("Khách A: 395 triệu.", "answered", body="Khách A: 395.000.000 đ."), case), "dung")
+        self.assertEqual(bot_eval.score(model.Answer("Khách A: 39,5 triệu.", "answered", body="Khách A: 39.500.000 đ."), case), "sai_so")
         self.assertEqual(bot_eval.score(model.Answer(model.NOT_SURE, "not_sure"), case), "khong_tra_loi")
         vague = bot_eval.Case("v", "ten_gan_giong", "?", [["Khách A"], ["Khách B"]], forbid_money=True)
         self.assertEqual(bot_eval.score(model.Answer("Khách A hay Khách B?", "answered"), vague), "dung")

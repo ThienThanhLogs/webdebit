@@ -97,7 +97,7 @@ async def handle(channel, event: Ask) -> bytes:
     service.write_log({"kenh": "cham", "login": user.login, "outcome": result.outcome, "bo": result.engine, "tools": result.tools,
                        "problems": result.problems, "cost_nano_usd": result.cost_nano_usd, "steps": result.steps,
                        "latency_ms": int((now - started) * 1000)}, now)
-    return _line({"ok": True, "outcome": result.outcome, "text": zalo_chu.gon(result.text), "body": result.body,
+    return _line({"ok": True, "outcome": result.outcome, "text": zalo_chu.gon(result.text, event.text), "body": result.body,
                   "tools": result.tools, "problems": result.problems, "cost_nano_usd": result.cost_nano_usd, "steps": result.steps,
                   "engine": result.engine})
 

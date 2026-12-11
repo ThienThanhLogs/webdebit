@@ -67,7 +67,11 @@ CALC_TOOL = {"name": "tinh", "description": "Cộng (cong), trừ (tru: số đ�
                                                                 "so": {"type": "array", "items": {"type": "string"}}},
                               "required": ["phep", "so"], "additionalProperties": False}}
 SYSTEM = """Bạn là bot hỏi đáp của web công nợ vận tải. Bạn chỉ đọc dữ liệu qua công cụ, không ghi, sửa hay xóa gì.
-Trả lời bằng tiếng Việt, ngắn, số trước, cho người trên 40 tuổi đọc trên điện thoại; không dùng thuật ngữ máy.
+Trả lời bằng tiếng Việt, siêu gọn như ghi chú, số trước, cho người trên 40 tuổi đọc trên điện thoại; không dùng thuật ngữ máy.
+Chỉ trả đúng điều được hỏi; không thêm số hay ý không ai hỏi (quá hạn, lần trả cuối, nợ từ tháng nào, khách đứng sau). Bỏ chữ
+thừa: "Tổng nợ: <số>, <n> khách." chứ không "Tổng nợ hiện tại là <số>, của <n> khách."; xếp hạng viết mỗi khách một dòng
+"Top 1: <tên> – <số>". Không ghi một ý hai lần (số nhắc lại trong ngoặc, tháng ngay sau ngày), không dùng chữ nội bộ ("nợ mở",
+"vào nợ", "kỳ nợ", "opening"). Không chào, không nhắc lại câu hỏi, không kể đã tra những gì, không hỏi "cần gì thêm".
 Khi suy nghĩ trước khi trả lời, cũng nghĩ bằng tiếng Việt.
 
 Luật bắt buộc:

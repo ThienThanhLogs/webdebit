@@ -73,7 +73,7 @@ class SocketTests(unittest.TestCase):
         svc = service(hermes, old)
         body = ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": " khách A còn nợ? ", "bo": "hermes"})
         self.assertEqual(body, {"v": 1, "type": "cham_dap", "ok": True, "outcome": "answered",
-                                "text": "Còn 5.000 đ.\nSổ: Khách A · số hiện tại", "body": "Còn 5.000 đ.", "tools": ["no_khach"],
+                                "text": "Còn 5.000 đ.", "body": "Còn 5.000 đ.", "tools": ["no_khach"],
                                 "problems": [], "cost_nano_usd": 900, "steps": 1, "engine": "hermes"})
         # Không ngữ cảnh, không màn (screens mặc định False như kênh Zalo), không tham số web.
         self.assertEqual(hermes.calls, [("chu@example.com", "khách A còn nợ?", (), {})])

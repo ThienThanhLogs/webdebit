@@ -333,7 +333,32 @@ Claude chốt chi tiết (quyền người dùng trao, [`CLAUDE-ALL-01`](claude-
 
 Không đổi DB, quyền, hạn mức, luật tiền, bộ kiểm số hay SOUL/kỹ năng Hermes. Mã: `loc_nhom.prompt`, `core.Brain.related_recently`,
 `zalo_chu.py`, `hermes.TEXT_ONLY_LINE`; test `test_zalo_bot_goi_ten_anh.py`, `test_zalo_bot_zalo_chu.py`. Trạng thái: ĐÃ CHỐT; lên
-`hao` theo Deploy hao (chỉ bộ não, kênh không đổi). Chưa đo lại trên tin thật.
+`hao` theo Deploy hao (chỉ bộ não, kênh không đổi). Chưa đo lại trên tin thật. Điểm 2, 3 thay một phần bởi mục "Siêu gọn" dưới đây.
+
+### Siêu gọn — ĐÃ CHỐT 12/12/2026
+
+Claude cho người dùng xem câu trả lời thật của lượt chấm (chữ đã gọn như gửi Zalo). Người dùng (chat, 12/12/2026, chép đúng lời):
+"hmmm mình thấy cách ghi hiện tại vẫn khó hiểu ấy với nhjiều thông tin thừa". Hỏi hai điểm, người dùng chọn "Chỉ đúng điều hỏi" (một
+câu, chỉ điều được hỏi, muốn thêm thì hỏi tiếp) và "Làm tròn tỷ/triệu" (số chính xác thì hỏi "số chính xác"), rồi gửi thêm một câu
+trả lời của trang Hỏi đáp web kèm lời: "với cả bot dùng mấy từ ko cần thiết nhìu quá, mình thích siêu gọn. ví dụ thay vì ghi khách
+đứng thứ 2 thì ghi: top 2: xyz". Claude chốt chi tiết:
+
+1. **Cách viết, mọi kênh** (`model.SYSTEM`, dùng chung cho bộ cũ và Hermes, web và Zalo): siêu gọn như ghi chú; chỉ trả đúng điều
+   được hỏi, không thêm quá hạn, lần trả cuối, nợ từ tháng nào hay khách đứng sau khi không ai hỏi; "Tổng nợ: <số>, <n> khách"
+   thay cho câu đầy đủ; xếp hạng mỗi khách một dòng "Top 1: <tên> – <số>"; không ghi một ý hai lần, không dùng chữ nội bộ ("nợ mở",
+   "vào nợ", "kỳ nợ"); không chào, không nhắc lại câu hỏi, không kể đã tra gì. Câu đổi trên cả trang Hỏi đáp web vì câu người dùng
+   chê là câu của web.
+2. **Dòng kênh Zalo** (`hermes.TEXT_ONLY_LINE`) chỉ còn điều riêng Zalo: không màn, phiếu nháp, nút; tối đa 3 câu, 6 dòng; không in
+   đậm, tiêu đề, bảng; không đoán thêm về khách, không tự khuyên; không nêu mã sổ trừ khi phải chọn giữa các sổ gần giống tên.
+3. **Chữ gửi Zalo** (`zalo_chu.gon`): bỏ cả chân câu trả lời (dòng "Sổ:", "Kỳ:", "Nguồn:", "Mở:" đúng khuôn `model.footer`; câu
+   model viết lệch khuôn và lưu ý giữ). Số tiền có đơn vị từ 1 triệu viết theo tỷ hoặc triệu, một chữ số lẻ, làm tròn nửa lên, bỏ
+   ",0"; dưới 1 triệu giữ nguyên; số không có đơn vị tiền (mã, ngày, số đếm) không đụng. Câu hỏi có "chính xác", "cụ thể", "từng
+   đồng", "đầy đủ", "chi tiết" hay "số lẻ" thì giữ đủ từng đồng. Chỉ là cách hiện trên Zalo: số vẫn điền và qua bộ kiểm số đủ từng
+   đồng trước khi làm tròn; sổ, web, câu lưu cho ngữ cảnh hỏi tiếp không đổi (luật VND nguyên chính xác giữ nguyên).
+4. **Chấm** (`eval._grade`): câu chấm qua bộ não là chữ gửi Zalo, đáp án số tiền nhận cả dạng gọn (`zalo_chu.tron`).
+
+Không đổi DB, quyền, hạn mức, bộ kiểm số hay SOUL. Mã: `model.SYSTEM`, `hermes.TEXT_ONLY_LINE`, `zalo_chu.py`, `core.Brain.reply`,
+`cham_hai_bo`, `eval._grade`; test `test_zalo_bot_zalo_chu.py`, `test_zalo_bot_eval.py`.
 
 CÒN MỞ: tin gõ từ chính nick làm việc không tới bot (kênh tắt nghe tin của chính nick, chống vòng lặp); muốn hỏi bằng nick đó cần
 quyết định riêng. Câu đầu sau vài giờ không ai hỏi có lúc quá 90 giây (Hermes, đệm và máy chủ công cụ nguội) và nhận câu "Tra lâu

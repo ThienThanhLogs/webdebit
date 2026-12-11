@@ -1,57 +1,65 @@
-"""Chữ câu trả lời gửi lên Zalo (ZALO-BOT-01, mục "Giọng văn và bộ lọc trên Zalo", 11/12/2026).
+"""Chữ câu trả lời gửi lên Zalo (ZALO-BOT-01, mục "Giọng văn và bộ lọc trên Zalo", 11/12/2026 và 12/12/2026).
 
 Zalo chỉ hiện chữ thô: dấu in đậm `**…**` hay tiêu đề `#` của câu viết cho web hiện nguyên ký tự. Bộ não làm gọn ngay trước lúc
 gửi (`core.Brain.reply`). Câu lưu cho ngữ cảnh hỏi tiếp và chân "Sổ: tên (mã N)" để `model.books_said` đọc vẫn là bản gốc.
 
-- Bỏ `**`, `__` và dấu `#` đầu dòng; không đổi chữ hay số nào khác.
+- Bỏ `**`, `__` và dấu `#` đầu dòng.
 - "đ đ" ngay sau một số (model viết thêm "đ" sau số đã có đơn vị) → "đ".
-- Chân câu trả lời: các dòng "Sổ: tên (mã N) · kỳ" của cùng một sổ gộp thành một dòng "Sổ: tên · kỳ 1, kỳ 2", không ghi "mã N"
-  (người hỏi trên Zalo không biết mã sổ là gì). Sổ không rõ tên thì ghi "sổ số N trên web".
-- Bỏ dòng "Nguồn: … · dữ liệu lúc …" và dòng "Mở: <link>" của chân (người dùng chốt 11/12/2026: rườm trên Zalo); dòng "Sổ:",
-  "Kỳ:" và lưu ý giữ nguyên. Web vẫn có đủ chân.
+- Bỏ cả chân câu trả lời của `model.footer`: dòng "Sổ: tên (mã N) · kỳ", "Kỳ: … (trang)", "Nguồn: … · dữ liệu lúc …" và
+  "Mở: <link>" (người dùng chốt 11/12 bỏ Nguồn, Mở; 12/12 bỏ nốt Sổ, Kỳ: thừa trên Zalo). Câu model viết lệch khuôn và lưu ý giữ.
+  Web vẫn có đủ chân.
+- Số tiền từ 1 triệu viết gọn theo tỷ hoặc triệu, một chữ số lẻ, bỏ ",0" (người dùng chốt 12/12/2026); dưới 1 triệu giữ nguyên.
+  Người hỏi xin số chính xác ("chính xác", "cụ thể", "từng đồng", "đầy đủ", "chi tiết", "số lẻ") thì giữ đủ từng đồng. Chỉ đổi
+  cách hiện trên Zalo: số đã qua bộ kiểm số, sổ và web vẫn đủ từng đồng.
 """
 
 from __future__ import annotations
 
 import re
 
+from .tools import fold
+
 MARKS = re.compile(r"\*\*|__")
 HEADING = re.compile(r"^#{1,6}[ \t]+", re.MULTILINE)
 DOUBLE_DONG = re.compile(r"(\d)[ \t]*đ(?:[ \t]+đ)+(?!\w)")
-BOOK_LINE = re.compile(r"Sổ: (.+) \(mã (\d+)\)(?: · (.+))?")
-# Đúng khuôn dòng nguồn và dòng link của `model.footer`; câu model viết không trùng khuôn này thì giữ.
-DROPPED = (re.compile(r"Nguồn: .+ · dữ liệu lúc .+"), re.compile(r"Mở: https?://\S+"))
-UNKNOWN_NAME = "chưa rõ tên"
+# Đúng khuôn các dòng chân của `model.footer`; câu model viết không trùng khuôn này thì giữ.
+FOOTER = (re.compile(r"Sổ: .+ \(mã \d+\)(?: · .+)?"), re.compile(r"Kỳ: .+ \([^()\n]+\)"),
+          re.compile(r"Nguồn: .+ · dữ liệu lúc .+"), re.compile(r"Mở: https?://\S+"))
+BLANKS = re.compile(r"\n{3,}")
+# Số tiền nhóm chấm có đơn vị tiền ngay sau (khuôn của `verify.format_vnd`); số không đơn vị (mã, container, ngày) không đụng.
+AMOUNT = re.compile(r"(?<![\d.,])(-?)(\d{1,3}(?:\.\d{3})+)[ \t]*(?:đồng|đ|VNĐ|VND)(?!\w)")
+EXACT = re.compile(r"chinh xac|cu the|tung dong|day du|chi tiet|so le")
+UNITS = ((10**9, "tỷ"), (10**6, "triệu"))
 
 
-def _books(lines: list[str]) -> list[str]:
-    """Gộp các dòng "Sổ:" cùng mã sổ vào chỗ dòng đầu của sổ đó; dòng khác giữ nguyên thứ tự."""
-    out: list[str | None] = []
-    first: dict[str, int] = {}
-    names: dict[str, str] = {}
-    periods: dict[str, list[str]] = {}
-    for line in lines:
-        found = BOOK_LINE.fullmatch(line)
-        if found is None:
-            out.append(line)
-            continue
-        name, book, when = found.groups()
-        if book not in first:
-            first[book] = len(out)
-            out.append(None)
-            periods[book] = []
-        if name != UNKNOWN_NAME:
-            names.setdefault(book, name)
-        if when and when not in periods[book]:
-            periods[book].append(when)
-    for book, index in first.items():
-        label = names.get(book) or f"sổ số {book} trên web"
-        out[index] = f"Sổ: {label}" + (f" · {', '.join(periods[book])}" if periods[book] else "")
-    return [line for line in out if line is not None]
+def wants_exact(question: str | None) -> bool:
+    """Người hỏi xin số đủ từng đồng (xem đầu file)."""
+    return bool(question) and EXACT.search(fold(question)) is not None
 
 
-def gon(text: str) -> str:
-    """Câu trả lời → chữ gửi Zalo (xem đầu file)."""
+def _short(value: int) -> str | None:
+    """Số đồng (không âm) → "21,5 tỷ", "85 triệu"; dưới 1 triệu → None (giữ nguyên). Làm tròn nửa lên ở chữ số lẻ đầu."""
+    for size, unit in UNITS:
+        if value >= size:
+            tenths = (value * 10 + size // 2) // size
+            if unit == "triệu" and tenths >= 10_000:   # 999,95 triệu trở lên tròn thành 1 tỷ
+                return "1 tỷ"
+            whole, part = divmod(tenths, 10)
+            return f"{whole:,}".replace(",", ".") + (f",{part}" if part else "") + f" {unit}"
+    return None
+
+
+def tron(text: str) -> str:
+    """Số tiền từ 1 triệu trong câu → tỷ/triệu (xem đầu file)."""
+    def swap(found: re.Match) -> str:
+        short = _short(int(found.group(2).replace(".", "")))
+        return found.group(0) if short is None else found.group(1) + short
+    return AMOUNT.sub(swap, text)
+
+
+def gon(text: str, question: str | None = None) -> str:
+    """Câu trả lời → chữ gửi Zalo (xem đầu file). `question`: câu người hỏi, để biết có xin số chính xác không."""
     text = DOUBLE_DONG.sub(r"\1 đ", HEADING.sub("", MARKS.sub("", text)))
-    kept = [line for line in text.split("\n") if not any(rule.fullmatch(line) for rule in DROPPED)]
-    return "\n".join(_books(kept)).rstrip()
+    kept = "\n".join(line for line in text.split("\n") if not any(rule.fullmatch(line) for rule in FOOTER))
+    kept = BLANKS.sub("\n\n", kept).strip()
+    return kept if wants_exact(question) else tron(kept)
