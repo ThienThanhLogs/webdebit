@@ -30,7 +30,18 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
-from . import calc, man, man_truoc, mo_cho, nghi, phieu_nhap, tools, tra_truoc, verify
+from . import (
+    calc,
+    loi_dan,
+    man,
+    man_truoc,
+    mo_cho,
+    nghi,
+    phieu_nhap,
+    tools,
+    tra_truoc,
+    verify,
+)
 from .budget import Budget
 from .config import User
 from .webapi import WebApi
@@ -185,10 +196,12 @@ def today_line(now: float) -> str:
 
 
 def with_history(question: str, history: list[tuple[str, str]] | tuple, now: float | None = None,
-                 previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = (), *, asker: str | None = None) -> str:
-    """Lượt người dùng gửi model: dòng ngày hôm nay (nếu có `now`), các lượt trước (nếu có), màn trước (nếu có), kết quả bot đã
-    tra sẵn (nếu có; mã nối sau kết quả dùng lại của màn trước), rồi câu hỏi."""
-    head = f"{today_line(now)}\n\n" if now is not None else ""
+                 previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = (), *, note: str = "",
+                 asker: str | None = None) -> str:
+    """Lượt người dùng gửi model: dòng ngày hôm nay (nếu có `now`), lời dặn thêm của quản lý (nếu có, `loi_dan.block`), các lượt
+    trước (nếu có), màn trước (nếu có), kết quả bot đã tra sẵn (nếu có; mã nối sau kết quả dùng lại của màn trước), rồi câu hỏi.
+    Lời dặn ở đây chứ không ở lời dặn hệ thống: lời dặn hệ thống được nhớ đệm (HOI-LOI-DAN-01)."""
+    head = (f"{today_line(now)}\n\n" if now is not None else "") + (f"{note}\n\n" if note else "")
     if not history and previous is None and not ready:
         return f"{head}{question}"
     parts = [HISTORY_NOTE, *([BOOK_NOTE] if any(BOOK_MARK in said for _asked, said in history) else []),
@@ -272,7 +285,8 @@ def mixed_books(draft: str, results: list[dict]) -> list[str]:
 
 class Answerer:
     def __init__(self, client, *, model: str, effort: str, budget: Budget, api: WebApi, link_base: str = "", clock=time.time,
-                 docs_root=None):
+                 docs_root=None, notes: Callable[[], str] | None = None):
+        """`notes`: đọc lời dặn thêm của quản lý (`loi_dan.Store.text`) mỗi câu; None là không có lời dặn."""
         self.client = client
         self.model = model
         self.effort = effort
@@ -281,6 +295,7 @@ class Answerer:
         self.link_base = link_base
         self.clock = clock
         self.docs_root = docs_root
+        self.notes = notes
 
     def _ask(self, user: User, messages: list, timeout: float, screens: bool = False, summarize: bool = False) -> object:
         definitions = [tool.schema() for tool in tools.for_role(user.role)] + [CALC_TOOL] + ([man.TOOL, phieu_nhap.TOOL, mo_cho.TOOL] if screens else [])
@@ -325,7 +340,8 @@ class Answerer:
             if progress is not None and index >= len(extra):
                 progress(lookup.name)
         out.prefetched = len(ready)
-        messages: list = [{"role": "user", "content": with_history(question, history, started, previous, ready, asker=who)}]
+        note = loi_dan.block(self.notes()) if self.notes is not None else ""
+        messages: list = [{"role": "user", "content": with_history(question, history, started, previous, ready, note=note, asker=who)}]
         gate = BookGate(question)
         calls = len(ready)   # lần tra sẵn tính vào trần MAX_TOOL_CALLS của câu
         retried = False

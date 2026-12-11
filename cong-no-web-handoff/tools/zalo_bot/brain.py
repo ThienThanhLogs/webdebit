@@ -40,6 +40,7 @@ from . import (
     hermes_tools,
     hop_thu,
     loc_nhom,
+    loi_dan,
     man_truoc,
     model,
     nhom_zalo,
@@ -93,6 +94,7 @@ class Service:
         self._previous: dict[str, man_truoc.Previous] = {}   # kênh web: kết quả và màn của câu trả lời gần nhất (sửa màn)
         self.pins = ghim.Store(cfg.state_dir / ghim.FILE_NAME, clock)   # kênh web: màn đã ghim (HOI-MAN-01 mục 5)
         self.chats = cuoc.Store(cfg.state_dir / cuoc.DIR_NAME)   # kênh web: lịch sử cuộc hỏi (HOI-MAN-01 mục 7)
+        self.loi_dan = loi_dan.Store(cfg.state_dir / loi_dan.FILE_NAME)   # lời dặn thêm của quản lý (HOI-LOI-DAN-01)
         self.api = WebApi(cfg.api_base)
         self.tool_check: dict | None = None
         self._tool_check_day: str | None = None
@@ -468,7 +470,8 @@ def make_answerer(cfg: config.Config) -> model.Answerer | None:
     except ImportError:
         raise config.ConfigError("sdk_missing") from None
     return model.Answerer(client, model=cfg.model, effort=cfg.effort, budget=Budget(cfg.state_dir / "budget.json", cfg.cap_usd),
-                          api=WebApi(cfg.api_base), link_base=cfg.link_base, docs_root=cfg.docs_root)
+                          api=WebApi(cfg.api_base), link_base=cfg.link_base, docs_root=cfg.docs_root,
+                          notes=loi_dan.Store(cfg.state_dir / loi_dan.FILE_NAME).text)   # đọc mỗi câu (HOI-LOI-DAN-01)
 
 
 def make_hermes(cfg: config.Config, answerer: model.Answerer | None) -> hermes.HermesAnswerer | None:
@@ -477,7 +480,7 @@ def make_hermes(cfg: config.Config, answerer: model.Answerer | None) -> hermes.H
         return None
     return hermes.HermesAnswerer(cfg.hermes_url, cfg.hermes_key, sessions=hermes_tools.Sessions(), budget=answerer.budget,
                                  api=WebApi(cfg.api_base), model_name=answerer.model, link_base=cfg.link_base,
-                                 docs_root=cfg.docs_root, fallback=answerer)
+                                 docs_root=cfg.docs_root, fallback=answerer, notes=answerer.notes)
 
 
 async def _serve_hermes(service: Service, path: os.PathLike | None) -> hermes_tools.ToolSocket | None:
