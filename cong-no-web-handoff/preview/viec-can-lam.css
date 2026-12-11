@@ -27,7 +27,6 @@ svg{flex:none;vertical-align:middle}
 .band-count{display:flex;align-items:baseline;gap:6px;margin:0 8px 0 0;font-size:15px;font-weight:600;color:#52514e}
 .band-count strong{font-size:18px;font-weight:800;color:#0d2a4d}
 .band-count .all-done{color:#0f766e}
-.pick-ready{border-color:#1c5cab;color:#1c5cab}
 .computing{padding:4px 12px;border:1px solid #f1dfb8;border-radius:15px;background:#fdf0d8;color:#8a5300;font-weight:700}
 .work-card{min-width:0;padding:12px 20px;border:1px solid #e3e7ec;border-radius:12px;background:#fff}
 .work-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
@@ -35,8 +34,6 @@ svg{flex:none;vertical-align:middle}
 .filter-chip{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px solid #d7dce3;border-radius:20px;background:#fff;cursor:pointer;font-weight:600;color:#1a1a19}
 .filter-chip[aria-pressed=true]{background:#eef3f9;border-color:#1c5cab}
 .filter-chip b{display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}.filter-chip svg{color:#6f6d67}
-.work-toolbar>[data-review]{margin-left:auto;height:44px;padding:0 18px;border:0}
-.work-toolbar .pick-ready{margin-left:auto}
 .work-scroll{position:relative;overflow-x:auto;margin-top:8px;max-width:100%}
 .work-table{width:100%;min-width:860px;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
 .work-table th,.work-table td{text-align:left;padding:6px 8px;vertical-align:middle}
@@ -53,8 +50,6 @@ svg{flex:none;vertical-align:middle}
 .work-pill:hover{color:#1c5cab;text-decoration:underline}.work-pill strong{font-weight:700}
 .work-pill.warn{color:#6e4300}
 .work-pill.danger{padding:0 10px;background:#fdecea;color:#8f1d14}
-.ready-pick{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 8px;border:1.5px solid #9fb4cc;border-radius:var(--radius-control);background:#fff;color:#0d2a4d;font-weight:700;white-space:nowrap;cursor:pointer}
-.ready-pick:has(:checked){border-color:#1c5cab;background:#e4edf8}.ready-pick input{width:17px;height:17px;margin:0;accent-color:#1c5cab}
 .work-row>td:last-child{padding:0 4px;text-align:center}
 .row-toggle{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid #c9d0d8;border-radius:var(--radius-control);background:#fff;color:#1c5cab;cursor:pointer}
 .expanded .row-toggle{border-color:#1c5cab}.dimmed{opacity:.3}
@@ -78,7 +73,7 @@ svg{flex:none;vertical-align:middle}
 .row-error,.inbox-error{color:#b42318}.row-error{font-size:13px;font-weight:400}.action-description{white-space:pre-line}.inbox-note{font-size:13px;color:#52514e}
 .empty{display:flex;align-items:center;gap:12px;margin:18px 6px 10px;color:#0f5f58;font-size:16px;font-weight:600}
 .sr-only{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
-@media(max-width:700px){.todo-page{margin-left:64px}.page-head.topbar{padding:0 12px}#inbox-root,#todo-root,#error{margin:0 12px 12px}.work-card{padding:12px}.work-toolbar h2{width:100%}.work-toolbar>[data-review],.work-toolbar .pick-ready{margin-left:0}.filter-chip{padding:0 10px}.status-line .status-time{margin-left:0}.viec-tabs button{padding:0 10px}}
+@media(max-width:700px){.todo-page{margin-left:64px}.page-head.topbar{padding:0 12px}#inbox-root,#todo-root,#error{margin:0 12px 12px}.work-card{padding:12px}.work-toolbar h2{width:100%}.filter-chip{padding:0 10px}.status-line .status-time{margin-left:0}.viec-tabs button{padding:0 10px}}
 .review-reason{grid-column:3/-1;display:flex;align-items:center;gap:8px;padding:6px 0;color:#52514e}.review-reason input{flex:1;min-width:0;height:38px;padding:0 10px;border:1px solid #b9c3cf;border-radius:var(--radius-control);background:white}.receipt-review .num{text-align:right}
 
 /* VIEC-DOI-CHIEU-01: dòng đầu trang, ba tab, bảng khách lệch, bảng đối chiếu. Màu lấy từ bộ màu sẵn có của trang. */

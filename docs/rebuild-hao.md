@@ -175,7 +175,7 @@ Diễn tập: E (cả hai lần sửa) khoảng 2 phút.
     từng khách với `customer_totals` của `MANIFEST.json`: `get_ledger(id)->'total_outstanding_vnd'` trong giao dịch
     `BEGIN READ ONLY; SET LOCAL sokhach.actor='…'`. **Đạt khi** checker thoát 0 và 0 khách lệch (25/11: 246/246).
 26. Bật runner chỉ đọc: `webdebit-sheet-sync`, `webdebit-ps-snapshot`, `webdebit-company-info`, `.path` làm mới, máy canh
-    Sheet `webdebit-sheet-watch` (`CANH-SHEET-01`; `webdebit-sheet-prices` chỉ khi chưa tắt Sheet sổ nợ theo `WEB-CHINH-01`). **Đạt khi** bản chụp trong
+    Sheet `webdebit-sheet-watch` (`CANH-SHEET-01`; không bật `webdebit-sheet-prices`: runner giá Sheet sổ nợ gỡ 11/12/2026). **Đạt khi** bản chụp trong
     `/var/lib/webdebit-sheet-sync` mới dưới 15 phút.
 27. Bật sao lưu (`v7-backup-hourly`, `-daily`, `-config`, `-offsite`, `-offsite-hourly`), chạy tay mỗi cái một lượt. Đã cài
     lưu WAL thì thêm `conf.d/wal-archive.conf` (đã về ở bước 13; chưa chạy stanza thì đẩy lỗi, bình thường), `pgbackrest

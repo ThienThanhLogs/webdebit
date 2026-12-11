@@ -7,22 +7,12 @@
   "auto": {
    "today_count": 3,
    "today_trips": 2,
-   "today_prices": 1,
    "today_table": 0,
    "today_ps": 0
   },
   "books": [
    {
     "customer_id": 1,
-    "receipts": {
-     "ready": 2,
-     "review": 1,
-     "ready_amount_vnd": "5000000"
-    },
-    "prices": {
-     "ready": 0,
-     "review": 0
-    },
     "removed": {
      "count": 0,
      "amount_vnd": "0"
@@ -43,15 +33,6 @@
    },
    {
     "customer_id": 2,
-    "receipts": {
-     "ready": 0,
-     "review": 0,
-     "ready_amount_vnd": "0"
-    },
-    "prices": {
-     "ready": 0,
-     "review": 0
-    },
     "removed": {
      "count": 0,
      "amount_vnd": "0"
@@ -70,15 +51,6 @@
    },
    {
     "customer_id": 3,
-    "receipts": {
-     "ready": 0,
-     "review": 0,
-     "ready_amount_vnd": "0"
-    },
-    "prices": {
-     "ready": 0,
-     "review": 0
-    },
     "removed": {
      "count": 2,
      "amount_vnd": "100"
@@ -97,15 +69,6 @@
    },
    {
     "customer_id": 4,
-    "receipts": {
-     "ready": 0,
-     "review": 0,
-     "ready_amount_vnd": "0"
-    },
-    "prices": {
-     "ready": 0,
-     "review": 0
-    },
     "removed": {
      "count": 0,
      "amount_vnd": "0"
@@ -124,15 +87,6 @@
    },
    {
     "customer_id": 18,
-    "receipts": {
-     "ready": 0,
-     "review": 0,
-     "ready_amount_vnd": "0"
-    },
-    "prices": {
-     "ready": 0,
-     "review": 2
-    },
     "removed": {
      "count": 0,
      "amount_vnd": "0"
@@ -207,7 +161,6 @@
     {
      "customer_id": 1,
      "viec": {
-      "receipts": 3,
       "trips_check": 1
      }
     },
@@ -233,7 +186,6 @@
     {
      "customer_id": 18,
      "viec": {
-      "prices": 2,
       "trips_new": 2
      }
     },

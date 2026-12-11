@@ -16,10 +16,9 @@ import v7_booking_web_hourly as job  # noqa: E402
 import v7_load_real_copy as loader  # noqa: E402
 from v7_normalize import normalized  # noqa: E402
 
-# Mã đọc Sheet sổ nợ mà lượt mỗi giờ không được nạp: loader sổ gốc (kéo theo harness và API), runner giá. Đối soát, audit, sửa sổ
-# đã gỡ ở đợt 2 (10/12/2026).
-SHEET_MODULES = ("v7_load_real_copy", "test_pg_v7_backend", "v7_ledger_api", "v7_price_snapshot", "v7_price_match", "v7_reconcile_sheet",
-                 "sheet_sync_runner")
+# Mã đọc Sheet sổ nợ mà lượt mỗi giờ không được nạp: loader sổ gốc (kéo theo harness và API). Đối soát, audit, sửa sổ đã gỡ ở
+# đợt 2 (10/12/2026), runner giá ở đợt 3 (11/12/2026).
+SHEET_MODULES = ("v7_load_real_copy", "test_pg_v7_backend", "v7_ledger_api", "v7_reconcile_sheet", "sheet_sync_runner")
 
 
 class Db:

@@ -9,7 +9,7 @@ SQL trong `tools/` kế thừa bản xuất có chọn lọc. Domain/ERD/DDL ng�
 Máy chạy trên `hao` (từ 22/10/2026), mã trong repo, cấu hình ngoài repo:
 
 - **API** `web/v7_ledger_api.py` có nhịp nền mỗi phút (`web/v7_inbox.py`): tính hộp việc theo bản chụp Sheet và, theo cờ `WEBDEBIT_AUTO_SHEET`, tự dán chuyến, ghi giá, phí PS, điền giá theo bảng giá (`web/v7_auto_price_table.py`, BANG-GIA-06). Đây là đường ghi tiền thứ nhất của máy.
-- **Runner bản chụp Sheet** (`tools/sheet_sync_runner.py`, `v7_price_snapshot.py`, `v7_ps_snapshot.py`; timer 15 phút) chỉ đọc Google Sheet và ghi JSON vào `/var/lib/webdebit-sheet-sync`. **Máy canh Sheet** (`tools/v7_sheet_watch.py`, service chạy liên tục) hỏi Drive giờ sửa file 30 giây một lần và gọi các runner này sớm khi file đổi ([`CANH-SHEET-01`](decisions/canh-sheet-01.md)).
+- **Runner bản chụp Sheet** (`tools/sheet_sync_runner.py`, `v7_ps_snapshot.py`; timer 15 phút; runner giá Sheet sổ nợ gỡ 11/12/2026) chỉ đọc Google Sheet và ghi JSON vào `/var/lib/webdebit-sheet-sync`. **Máy canh Sheet** (`tools/v7_sheet_watch.py`, service chạy liên tục) hỏi Drive giờ sửa file 30 giây một lần và gọi các runner này sớm khi file đổi ([`CANH-SHEET-01`](decisions/canh-sheet-01.md)).
 - **So sổ với booking** `tools/v7_booking_web_hourly.py` (timer `v7-reconcile-auto` mỗi giờ): so chuyến booking với sổ web, không ghi. Máy đối soát theo Sheet (đường ghi tiền thứ hai cũ) gỡ 10/12/2026.
 - **Sao lưu** `tools/v7_backup.py` (bản ghim ngoài release): dump mỗi giờ và hằng ngày, gói cấu hình, hộp chờ mã hóa `age` mà các PC kéo bằng `tools/v7_offsite_pull.py`.
 - **Máy canh** `tools/v7_watchdog.py` (timer 15 phút): kiểm mọi thứ trên, gồm lưới an toàn `tools/v7_safety_net.py`, báo về healthchecks.io theo nhóm.

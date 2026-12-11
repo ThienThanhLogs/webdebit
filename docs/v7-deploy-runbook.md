@@ -1744,6 +1744,8 @@ không có event/chuyến/phiếu mới, trang live tải giao diện mới. Kh�
 
 ## Ghi giá từ Sheet — đổi release app và thêm runner bản chụp giá
 
+**Đã gỡ 11/12/2026** (đợt 3 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)): `v7_price_snapshot.py` và hàng chờ giá đã xóa; unit `webdebit-sheet-prices` vẫn `mask` tới đợt 5. Mục giữ làm lịch sử.
+
 Phạm vi: PR FinanceBullkk/webdebit#109, spec [`specs/v7-price-queue.md`](../specs/v7-price-queue.md). Soạn 27/10/2026.
 
 **ĐÃ TRIỂN KHAI trên `hao` tối 27/10/2026.** Kiểm chỉ đọc lúc 11:41 ngày 28/10/2026 (giờ VN), bằng `systemctl`, `journalctl` và `ls` trên `hao`:
@@ -2522,6 +2524,8 @@ Theo [DEPLOY-CLAUDE-01](decisions/deploy-claude-01.md): chạy `test_pg_v7_backe
 Rollback: áp lại `save_price_table` từ `2026-10-29-v7-bang-gia.sql`, `DROP FUNCTION sokhach._reprice_from_table(bigint,text)` dưới `sokhach_owner`, trỏ release về bản trước. Giá đã tự đổi là `trip_price_rev` bình thường: giữ trong Lịch sử, sửa bằng lệnh sửa giá nếu cần.
 
 ## Thêm loại Cân hàng, Local charge và máy tách theo tên cột (TACH-PHI-TIEU-DE-01 bổ sung) — nâng DB, release, bật máy
+
+**Máy tách đã gỡ 11/12/2026** (đợt 3 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)): cờ `headers` không còn tác dụng; hai loại phụ phí giữ.
 
 Đã nâng DB, ghi 11 chuyến và bật máy 19/11/2026, xem [nhật ký](deploys/2026-11-19-tach-phi-loai-moi.md). DB thử không vào được bằng `v7_app` (`pg_hba` chỉ cho `webdebit_v7`): thử máy bằng `postgres` rồi `SET ROLE v7_app` đầu phiên, như nhật ký.
 
@@ -3764,6 +3768,8 @@ Rollback: dừng tạo sổ bằng cách bỏ `--fix` như mục máy đối so�
 
 ## Máy tự ghi giá Sheet (MAY-GIA-01)
 
+**Đã gỡ 11/12/2026** (đợt 3 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md)): cờ `prices` không còn tác dụng. Mục giữ làm lịch sử.
+
 Không có SQL: `Deploy hao` tự lên khi PR merge ([`MAY-GIA-01`](decisions/may-gia-01.md), [spec](../specs/v7-price-queue.md#máy-tự-ghi-giá-sheet-may-gia-01-3112026)). Công tắc tắt thì release mới không ghi gì thêm. Máy này **ghi tiền**, nên tổng nợ đổi sau khi bật.
 
 1. **Đo trước (chỉ đọc):** với cả 236 sổ, đếm dòng `sheet_prices` mà máy ghi được (`READY` và `MONTH_LOCKED`, tháng từ 10/2026) và tổng tiền sẽ cộng (đơn giá + phụ phí của dòng web chưa có giá). Ghi lại tổng nợ từng khách.
@@ -4244,6 +4250,20 @@ audit chuyển hẳn, phía Sheet của kiểm booking; ở web là route đối
 
 - **Kiểm sau `Deploy hao`:** lượt `:05` kế tiếp của `v7-reconcile-auto` thoát 0; máy canh lượt kế không báo mới; Sổ khách, Việc cần làm,
   Máy chạy mở được qua cổng 8443 và không còn các khối đã gỡ. File cũ (`reconcile*.json*`, `booking-check.json`, `reconcile-run*`) để nguyên.
+- **Lùi:** revert PR rồi `Deploy hao`; không có gì trên máy phải đổi lại.
+
+## Gỡ đường giá, phiếu, phụ phí theo tên cột, bảng chi tiết (đợt 3 của gỡ mã theo Sheet) — lên `hao` bằng `Deploy hao`
+
+Đợt 3 của [gỡ mã theo Sheet sổ nợ](../specs/go-ma-theo-sheet-so-no.md). Chỉ xóa mã: runner giá (`v7_price_snapshot.py`), hàng chờ giá
+và phiếu từ Sheet, máy tự ghi giá (cờ `prices`), máy tách phụ phí theo tên cột (cờ `headers`), Bảng chi tiết; ở web là route
+`/api/v7/sheet/prices`, `/prices/conflicts`, `/receipts`, `/receipts/review`, `/tasks/price`, phần chiếu `sheet_prices`,
+`sheet_receipts`, `sheet_details`, dòng "Giá Sheet" ở Máy chạy. Không đổi DB, unit hay drop-in: `webdebit-sheet-prices` đã `mask` từ
+1/12/2026 (mục tắt máy ở dưới) nên mục "Ghi giá từ Sheet" P4 không dùng lại được. API vẫn đọc `prices.json` đứng yên (chỉ `rows`) cho
+hàng chờ chuyến bộ và chuyến bị giữ ngoài sổ. Máy canh thôi canh `prices.json`, `receipts.json`, timer giá và bỏ công tắc
+`debt-sheet-off`; hộp việc lên phiên bản 2 nên lần khởi động đầu tính lại từ đầu (không hiện kết quả cũ).
+
+- **Kiểm sau `Deploy hao`:** máy canh lượt kế không báo mới; `/healthz` của hộp việc về `ready`; Sổ khách, Việc cần làm, Bảng thu,
+  Đòi nợ, Máy chạy mở được qua cổng 8443 và không còn khối đã gỡ. File cũ (`prices.json`, `receipts.json`, `details.json`) để nguyên.
 - **Lùi:** revert PR rồi `Deploy hao`; không có gì trên máy phải đổi lại.
 
 ## Giữ tháng 11 mở ở sổ còn chuyến chưa giá (WEB-CHINH-01) — CHƯA CHẠY

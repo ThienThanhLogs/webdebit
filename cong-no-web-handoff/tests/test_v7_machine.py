@@ -46,15 +46,6 @@ Id=webdebit-sheet-sync.service
 ActiveState=activating
 Result=success
 
-Id=webdebit-sheet-prices.timer
-ActiveState=active
-LastTriggerUSec=Fri 2026-11-06 02:30:30 UTC
-NextElapseUSecRealtime=n/a
-
-Id=webdebit-sheet-prices.service
-ActiveState=failed
-Result=exit-code
-
 Id=v7-watchdog.timer
 ActiveState=inactive
 LastTriggerUSec=Fri 2026-11-06 02:32:11 UTC
@@ -119,8 +110,6 @@ class MachineTests(unittest.TestCase):
         self.assertEqual(rows["reconcile"]["state"], "ok")
         self.assertEqual(rows["reconcile"]["next"], "2026-11-06T10:05:00+07:00")
         self.assertEqual(rows["sheet"]["state"], "running")
-        self.assertEqual(rows["prices"]["state"], "failed")
-        self.assertIsNone(rows["prices"]["next"])
         self.assertEqual(rows["watchdog"]["state"], "off")
         self.assertEqual(rows["backup-hourly"]["state"], "late")
         self.assertEqual(rows["ps"]["state"], "unknown")
@@ -132,7 +121,7 @@ class MachineTests(unittest.TestCase):
         marker = self.dir / "debt-sheet-off"
         marker.write_text("2026-12-01", encoding="utf-8")
         with mock.patch.object(machine.subprocess, "run", return_value=done), mock.patch.dict(machine._jobs_cache, {"at": 0.0, "rows": []}), \
-                patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+                patch("v7_book_match.DEBT_SHEET_OFF_PATH", str(marker)):
             rows = {job["id"]: job for job in machine.jobs(now)}
             summary = machine.summary(now)
             view = machine.now_view(now)

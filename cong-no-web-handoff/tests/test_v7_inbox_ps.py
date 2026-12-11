@@ -48,8 +48,7 @@ class AutoPsTest(unittest.TestCase):
         def project(runner, ledger, actor):
             ps = {"snapshot_sha256": "f" * 64, "ready": [] if test.written else test.ready,
                   "review": [r for r in test.review if not test.written or r["status"] != "MONTH_LOCKED"]}
-            return {"sheet_sync": {"items": [], "removed_items": []}, "sheet_receipts": {"ready": [], "review": []},
-                    "sheet_prices": {"ready": [], "review": []}, "ps_fees": ps}
+            return {"sheet_sync": {"items": [], "removed_items": []}, "ps_fees": ps}
         self.written = False
         self.inbox = v7_inbox.Inbox(project, lambda: (str(path),))
 
@@ -116,7 +115,7 @@ class AutoPsTest(unittest.TestCase):
         self.assertEqual((auto["ps_enabled"], auto["today_ps"], auto["today_ps_books"], auto["errors"]), (True, 3, 1, 0))
         self.assertEqual({(i["container"], i["locked"], i["month"]) for i in auto["ps_items"]},
                          {("C21", True, "2026-06"), ("C22", True, "2026-06"), ("C11", False, "2026-11")})
-        self.assertEqual((auto["today_count"], auto["today_trips"], auto["today_prices"]), (0, 0, 0))
+        self.assertEqual((auto["today_count"], auto["today_trips"]), (0, 0))
 
     def test_same_key_on_retry_matches_the_button_path(self):
         self.ready, self.review = [item(11, "2026-11")], []

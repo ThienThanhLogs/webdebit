@@ -6,11 +6,7 @@ const { launchShared, test } = require('./shared-browser.js');
 
 const sha = 'c'.repeat(64);
 const book = (id, extra = {}) => ({ customer_id: id, version: 3, outstanding_vnd: '1000000000',
-  receipts: { ready: 0, review: 0, amount_vnd: '0', items: [] }, prices: { ready: 0, review: 0 },
   removed: { count: 0, amount_vnd: '0' }, trips_new: 0, trips_check: { count: 0, reasons: {} }, ps: { ready: 0, review: 0 }, text_diff: 0, ...extra });
-const writable = (id, extra = {}) => book(id, { receipts: { ready: 1, review: 1, amount_vnd: '50000000', ready_amount_vnd: '50000000', snapshot_sha256: sha,
-  locked_months: ['2026-09'], items: [{ status: 'READY', date: '2026-10-30', amount_vnd: '50000000', note: 'Chuyển khoản' },
-    { status: 'NO_DATE', date: null, amount_vnd: null, note: 'Thiếu ngày' }] }, ...extra });
 const names = ['Công ty Mẫu An Phát', 'Mẫu Minh Châu 明珠 · tên khách dài để kiểm bố cục', 'Công ty Mẫu Phú Gia', 'Công ty Mẫu Hoa Nam', 'Công ty Mẫu Cửu Long', 'Công ty Mẫu Gia Lai', 'Công ty Mẫu Lộc Phát', 'Công ty Mẫu Bình An'];
 const customers = names.map((name, i) => ({ id: i + 1, name, commodity: 'Chuối', transport_mode: 'CANG' }));
 const dashboard = { as_of: '2026-11-02', demo: true,
@@ -18,12 +14,11 @@ const dashboard = { as_of: '2026-11-02', demo: true,
   today: { trips: 9, receipts: 2, voids: 1, received_vnd: '70000000', by_actor: [{ actor: 'Người nhập mẫu', trips: 9, receipts: 2, voids: 1, received_vnd: '70000000' }] } };
 const emptyDash = { ...dashboard, todo: { missing_price: [], pending_review: [], no_baseline: [], credit: [] }, today: { trips: 0, receipts: 0, voids: 0, received_vnd: '0', by_actor: [] } };
 const sample = { state: 'ready', sheet_at: '2026-11-02T09:15:00Z', computed_at: '2026-11-02T09:32:00Z', failed: [],
-  books: [writable(1), writable(3), book(2, { prices: { ready: 1, review: 1 }, trips_check: { count: 2, reasons: { OTHER_BOOK_LEGACY: 2 } } }),
+  books: [book(1, { trips_new: 1 }), book(3, { text_diff: 1 }), book(2, { trips_check: { count: 2, reasons: { OTHER_BOOK_LEGACY: 2 } } }),
     book(4, { trips_new: 3 }), book(5, { ps: { ready: 2, review: 0 } }), book(6, { text_diff: 3 }), book(7, { removed: { count: 1, amount_vnd: '12500000' } })],
   auto: { today_count: 2, today_books: 1, items: [{ customer_id: 2, container: 'MAUU0000001', field: 'origin', before: null, after: 'KHO MẪU' }],
     today_trips: 2, today_trip_books: 1, today_trips_pending: 1, trip_items: [{ customer_id: 1, container: 'MAUU0000002', event_date: '2026-11-02', pending: true }] } };
-const ledger = { version: 7, total_outstanding_vnd: '100000000', trips: [], sheet_sync: { items: [], removed_items: [] },
-  sheet_prices: { ready: [{ container: 'MAUU0000001', date: '2026-11-02', sheet_unit_price_vnd: '9200000', sheet_other_fee_vnd: null }], review: [], snapshot_sha256: sha } };
+const ledger = { version: 7, total_outstanding_vnd: '100000000', trips: [], sheet_sync: { items: [], removed_items: [] } };
 function serverFor(opts = {}) {
   const value = x => typeof x === 'function' ? x() : x;
   return http.createServer((req, res) => {
@@ -76,14 +71,13 @@ async function withPage(opts, fn) {
 // Cùng dữ liệu giả của package để đo hình học; không dùng số liệu khách thật.
 function designFixture() {
   const titles = ['Lộc Phát', 'An Phát', 'Đông Á', 'Bình Minh', 'Kim Ngân', 'Minh Châu', 'Nam Việt', 'Phú Quý'];
-  const receipt = (id, n, amount, review = 0) => writable(id, { receipts: { ready: n, review, ready_amount_vnd: amount, amount_vnd: amount, snapshot_sha256: sha, items: [], locked_months: [] } });
   return { priceStatus: { trips: [1, 2].map(trip_id => ({ trip_id, ready: true, lookup: { unit_price_vnd: '9200000' } })) }, customers: titles.map((name, i) => ({ id: i + 1, name: `Công ty Mẫu ${name}`, commodity: i === 7 ? null : 'Sầu riêng', transport_mode: 'CANG' })),
     unsorted: [{ customer_id: 8, name: 'Công ty Mẫu Phú Quý', commodity: null }],
     dashboard: { ...dashboard, todo: { missing_price: [{ customer_id: 2, count: 2 }, { customer_id: 4, count: 1 }, { customer_id: 5, count: 1 }], pending_review: [{ customer_id: 3, count: 3 }, { customer_id: 6, count: 1 }], no_baseline: [{ customer_id: 8 }], credit: [] },
       today: { ...dashboard.today, by_actor: [{ actor: 'Lan', trips: 9, receipts: 2, received_vnd: '70000000', voids: 1 }, { actor: 'Tuấn', trips: 5, receipts: 1, received_vnd: '25000000', voids: 0 }] } },
-    inbox: { ...sample, books: [book(1, { removed: { count: 1, amount_vnd: '12500000' }, prices: { ready: 0, review: 1 } }), receipt(2, 2, '180000000'), receipt(3, 1, '60000000', 1), book(4, { prices: { ready: 1, review: 0 } }), book(6, { trips_new: 3 }), book(7, { ps: { ready: 2, review: 0 } })].map(b => b.customer_id === 3 ? { ...b, trips_check: { count: 2 } } : b),
+    inbox: { ...sample, books: [book(1, { removed: { count: 1, amount_vnd: '12500000' } }), book(3, { trips_check: { count: 2 } }), book(6, { trips_new: 3 }), book(7, { ps: { ready: 2, review: 0 } })],
       auto: { ...sample.auto, today_trips: 3, today_count: 18 } },
-    ledger: { ...ledger, sheet_prices: { ...ledger.sheet_prices, ready: [] }, trips: [1, 2].map((id, i) => ({ id, container: `TGHU 76543${i + 2}-${i ? 7 : 1}`, event_date: `2026-10-${30 + i}`, status: 'confirmed', unit_price_vnd: null, other_fee_vnd: null, editable: true, origin: 'Ea Súp', destination: 'Cát Lái' })) } };
+    ledger: { ...ledger, trips: [1, 2].map((id, i) => ({ id, container: `TGHU 76543${i + 2}-${i ? 7 : 1}`, event_date: `2026-10-${30 + i}`, status: 'confirmed', unit_price_vnd: null, other_fee_vnd: null, editable: true, origin: 'Ea Súp', destination: 'Cát Lái' })) } };
 }
 if (process.argv.includes('--preview') || process.argv.includes('--design-preview')) {
   const port = Number(process.env.UX_PREVIEW_PORT ?? (process.argv.includes('--design-preview') ? 18767 : 18765));
@@ -96,11 +90,10 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     const geometry = await page.locator('.page-head,.work-card').evaluateAll(nodes => nodes.map(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
     assert.deepEqual(geometry[0], [76, 40, 1204, 53]);   // QUYEN-02: dải thẻ Quản trị 40px phía trên
     assert.ok(geometry[1][1] > geometry[0][1] + geometry[0][3], 'bảng nằm dưới đầu trang (hàng tab Số nợ lệch gỡ 10/12/2026)');
-    assert.match(await page.locator('tfoot').innerText(), /240 tr \+1[\s\S]*1 giá Sheet · 1 giá khác · 4 chưa giá[\s\S]*1 Sheet xóa · 6 cần xem · 3 mới/);
-    assert.deepEqual(await page.locator('[data-filter] b').allTextContents(), ['5', '2', '2']);
-    assert.deepEqual(await page.locator('.work-row .book-name').allTextContents(), ['Lộc Phát', 'An Phát', 'Đông Á', 'Bình Minh', 'Kim Ngân', 'Minh Châu', 'Nam Việt', 'Phú Quý'].map(n => `Công ty Mẫu ${n}`));
-    await page.locator('[data-pick="2"]').check();
-    assert.match(await page.locator('[data-review]').innerText(), /Xem lại 2 mục/);
+    assert.match(await page.locator('tfoot').innerText(), /4 chưa giá[\s\S]*1 Sheet xóa · 6 cần xem · 3 mới/);
+    assert.deepEqual(await page.locator('[data-filter] b').allTextContents(), ['4', '2', '2']);
+    // Sổ Sheet xóa lên đầu, rồi sổ nhiều chuyến chưa giá; sổ chỉ còn việc khác xếp theo tên.
+    assert.deepEqual(await page.locator('.work-row .book-name').allTextContents(), ['Lộc Phát', 'An Phát', 'Bình Minh', 'Kim Ngân', 'Đông Á', 'Minh Châu', 'Nam Việt', 'Phú Quý'].map(n => `Công ty Mẫu ${n}`));
     await page.locator('[data-book="2"] .book-name').click();
     await page.locator('[data-manual-price]').first().waitFor();
     const input = page.locator('[data-manual-price]').first();
@@ -141,14 +134,14 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     await input.fill('9,2'); await page.locator('[data-command="price"]').first().click();
     assert.doesNotMatch(await page.locator('.pending-action').innerText(), /Kiểm lại đơn vị/);
   }));
-  test('bảng bốn cột: gộp đúng ID, lọc sổ, chữ Hán/tên dài, 1280 có scrollbar và màn hẹp', async () => withPage({}, async page => {
+  test('bảng ba cột: gộp đúng ID, lọc sổ, chữ Hán/tên dài, 1280 có scrollbar và màn hẹp', async () => withPage({}, async page => {
     await page.waitForFunction(() => document.querySelectorAll('.work-row').length === 8);
-    assert.deepEqual(await page.locator('.work-table thead th').allTextContents(), ['Khách', 'Phiếu thu tr', 'Giá chuyến', 'Chuyến cần xử lý', 'Thiết lập sổ', 'Mở']);
+    assert.deepEqual(await page.locator('.work-table thead th').allTextContents(), ['Khách', 'Giá chuyến', 'Chuyến cần xử lý', 'Thiết lập sổ', 'Mở']);
     assert.equal(await page.locator('#todo-badge').innerText(), '8');
     await page.locator('[data-filter="trips"]').click();
-    assert.equal(await page.locator('.work-row').count(), 2);
-    await page.locator('[data-filter="setup"]').click();
     assert.equal(await page.locator('.work-row').count(), 3);
+    await page.locator('[data-filter="setup"]').click();
+    assert.equal(await page.locator('.work-row').count(), 4);
     await page.locator('[data-filter=""]').click();
     await page.locator('[data-book="2"] .book-name').click();
     await page.locator('.work-detail .loading').waitFor({state:'hidden'});
@@ -162,77 +155,6 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(await page.locator('.work-scroll').evaluate(e => e.scrollWidth > e.clientWidth), true);
   }));
-  test('phiếu: chỉ mục READY được chọn, xem lại nợ trước/sau, tháng khóa và khách dư, hủy không ghi', async () => withPage({ inbox: { ...sample, books: [writable(1, { outstanding_vnd: '30000000' }), book(2, { receipts: { ready: 0, review: 1, amount_vnd: '9000000', items: [{ status: 'NO_DATE', date: null, amount_vnd: null }] } })] } }, async page => {
-    assert.equal(await page.locator('[data-book="2"] input').count(), 0);
-    await page.locator('[data-book="2"] .book-name').click();
-    assert.match(await page.locator('.work-detail').innerText(), /Phiếu cần xem[\s\S]*—[\s\S]*Máy chưa tự khớp được phiếu này/i);
-    await page.locator('[data-pick="1"]').check();
-    assert.equal(await page.locator('[data-pick="1"]').evaluate(e => e === document.activeElement), true);
-    await page.locator('[data-review]').click();
-    const text = await page.locator('.receipt-review').innerText();
-    assert.match(text, /30 → −20/);
-    assert.match(text, /khách sẽ dư 20 triệu/);
-    assert.match(text, /T9/);
-    assert.equal(await page.locator('[data-write]').evaluate(e => e === document.activeElement), true);
-    await page.locator('[data-review-cancel]').click();
-    assert.equal(await page.locator('.receipt-review').count(), 0);
-  }));
-  test('phiếu: thành công từng sổ, lỗi STALE_LEDGER giữ nguyên tại dòng', async () => {
-    const posted = []; let done = false;
-    await withPage({ posted, inbox: () => ({ ...sample, books: [...(done ? [] : [writable(1)]), writable(3)] }), post: (_route, b) => b.customer_id === 1 ? (done = true, { status: 200, json: { complete: true, written: 1 } }) : { status: 409, json: { message: 'Sổ đã thay đổi. Tải lại rồi thử tiếp.' } } }, async page => {
-      await page.locator('[data-pick-ready]').click();
-      await page.locator('[data-write]').click();
-      await page.waitForFunction(() => document.querySelector('.inbox-result')?.textContent.includes('Đã ghi 1 phiếu'));
-      assert.match(await page.locator('[data-book="3"] .row-error').innerText(), /Sổ đã thay đổi/);
-      await page.waitForFunction(() => !document.querySelector('[data-book="1"]'));
-      assert.deepEqual(posted.map(p => [p.body.customer_id, p.body.expected_version, p.body.snapshot_sha256]), [[1, 3, sha], [3, 3, sha]]);
-    });
-  });
-  test('phiếu mất mạng: khóa và payload giữ nguyên, chặn thao tác khác khi chưa rõ kết quả', async () => {
-    const posted = []; const lost = [];
-    await withPage({ posted }, async page => {
-      await page.route('**/api/v7/sheet/receipts', route => { lost.push(route.request().postDataJSON()); return route.abort(); }, { times: 1 });
-      await page.locator('[data-pick="1"]').check(); await page.locator('[data-review]').click(); await page.locator('[data-write]').click();
-      await page.locator('[data-write-retry]').waitFor();
-      await page.keyboard.press('Escape');
-      await page.locator('[data-filter="setup"]').click();
-      assert.equal(await page.locator('[data-filter="setup"]').getAttribute('aria-pressed'), 'false');
-      await page.locator('[data-write-retry]').click();
-      await page.waitForFunction(() => document.querySelector('.inbox-result')?.textContent.includes('Đã ghi 1 phiếu'));
-      assert.deepEqual(posted[0].body, lost[0]);
-    });
-  });
-  test('giá: đọc phiên bản mới, nợ trước/sau đúng, mất mạng gửi lại nguyên yêu cầu', async () => {
-    const posted = []; const lost = [];
-    await withPage({ posted }, async page => {
-      await page.locator('[data-pick-price="2"]').check(); await page.locator('[data-review]').click();
-      assert.match(await page.locator('#h-action').innerText(), /Xem lại trước khi ghi/);
-      assert.match(await page.locator('.receipt-review').innerText(), /100 → 109,2/);
-      await page.route('**/api/v7/sheet/prices', route => { lost.push(route.request().postDataJSON()); return route.abort(); }, { times: 1 });
-      await page.locator('[data-action-write]').click(); await page.locator('[data-action-write]', { hasText: 'Thử lại' }).waitFor();
-      await page.locator('[data-action-write]').click();
-      await page.waitForFunction(() => document.querySelector('#h-action')?.textContent.includes('Đã ghi các mục'));
-      assert.deepEqual(posted[0].body, lost[0]); assert.equal(posted[0].body.expected_version, 7);
-    });
-  });
-  test('chọn chung giá + phiếu: nợ cuối đúng, phiên bản nối tiếp, lô xong không bị gửi lại', async () => {
-    const posted = [];
-    const mixed = { ...ledger, sheet_receipts: { ready: [{ amount_vnd: '50000000' }], snapshot_sha256: sha } };
-    await withPage({ posted, ledger: mixed, inbox: { ...sample, books: [writable(1, { prices: { ready: 1, review: 0 } })] },
-      post: (route, body) => ({ status: 200, json: { complete: true, written: 1, version: body.expected_version + 1 } }) }, async page => {
-      const lost = [];
-      await page.route('**/api/v7/sheet/receipts', route => { lost.push(route.request().postDataJSON()); return route.abort(); }, { times: 1 });
-      await page.locator('[data-pick-ready]').click();
-      assert.match(await page.locator('.action-description').innerText(), /100 → 59,2/);
-      await page.locator('[data-action-write]').click();
-      await page.locator('[data-action-write]', { hasText: 'Thử lại' }).waitFor();
-      assert.equal(posted.length, 1);
-      await page.locator('[data-action-write]').click();
-      await page.waitForFunction(() => document.querySelector('#h-action')?.textContent.includes('Đã ghi các mục'));
-      assert.deepEqual(posted.map(p => [p.route, p.body.expected_version]), [['/api/v7/sheet/prices', 7], ['/api/v7/sheet/receipts', 8]]);
-      assert.deepEqual(posted[1].body, lost[0]);
-    });
-  });
   test('chi tiết: nhập giá triệu đồng, kết luận cần lý do, PS giữ tổng, xóa có xem lại; không ghi tháng khóa', async () => {
     const posted = [];
     const detail = { ...ledger,
@@ -269,14 +191,12 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       await page.keyboard.press('Escape'); assert.equal(await page.locator('#h-action').count(), 0);
     });
   });
-  test('Giữ giá web và Giữ chuyến lưu server; mất mạng thử lại cùng khóa, nợ không đổi', async () => {
-    const posted = [], lost = [], drop = new Set();
-    const detail = { ...ledger, sheet_prices: { ready: [], review: [{ status: 'CONFLICT', target_kind: 'trip', target_id: 12,
-      container: 'FAKE12', date: '2026-11-01', web_unit_price_vnd: '8500000', web_other_fee_vnd: null, sheet_unit_price_vnd: '9000000', sheet_other_fee_vnd: null, source_fingerprint: sha }] },
-      sheet_sync: { items: [], removed_items: [{ trip_id: 13, container: 'FAKE13', amount_vnd: '12000000', source_fingerprint: sha }] } };
-    await withPage({ posted, drop, ledger: detail }, async page => {
+  test('Giữ chuyến lưu server; mất mạng thử lại cùng khóa, nợ không đổi', async () => {
+    const posted = [], lost = [];
+    const detail = { ...ledger, sheet_sync: { items: [], removed_items: [{ trip_id: 13, container: 'FAKE13', amount_vnd: '12000000', source_fingerprint: sha }] } };
+    await withPage({ posted, ledger: detail }, async page => {
       await page.locator('[data-book="2"] .book-name').click();
-      await page.locator('[data-keep-price="trip:12"]').click();
+      await page.locator('[data-keep-trip="13"]').click();
       assert.match(await page.locator('.action-description').innerText(), /nợ không đổi/);
       await page.route('**/api/v7/sheet/tasks/keep', async route => {
         lost.push(route.request().postDataJSON()); await route.abort();
@@ -288,25 +208,15 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
       assert.equal(posted[0].route, '/api/v7/sheet/tasks/keep');
       assert.deepEqual(posted[0].body, lost[0]);
-      assert.equal(posted[0].body.task_kind, 'price');
-      await page.locator('[data-book="2"] .book-name').click();
-      await page.locator('[data-book="2"] .book-name').click();
-      await page.locator('[data-keep-trip="13"]').click();
-      await page.locator('[data-action-write]').click();
-      await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
-      assert.equal(posted[1].body.task_kind, 'removed');
-      assert.equal(posted[1].body.target_id, 13);
+      assert.equal(posted[0].body.task_kind, 'removed');
+      assert.equal(posted[0].body.target_id, 13);
       assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes('sheet-giu')).length), 0);
     });
   });
-  test('Đã xem, hết báo: nút ở dòng giá/PS/chuyến máy không ghi được, ghi theo dấu vân không cần chuyến, mất mạng gửi lại cùng khóa', async () => {
+  test('Đã xem, hết báo: nút ở dòng PS/chuyến máy không ghi được, ghi theo dấu vân không cần chuyến, mất mạng gửi lại cùng khóa', async () => {
     const posted = [], lost = [];
-    const price = 'b'.repeat(64), ps = 'c'.repeat(64), trip = 'd'.repeat(64);
+    const ps = 'c'.repeat(64), trip = 'd'.repeat(64);
     const detail = { ...ledger, version: 9,
-      sheet_prices: { ready: [], review: [
-        { status: 'AMBIGUOUS', closable: true, target_kind: '', target_id: '', container: 'FAKE20', date: '2026-11-01', source_fingerprint: price },
-        { status: 'CONFLICT', closable: false, target_kind: 'trip', target_id: 12, container: 'FAKE12', date: '2026-11-01', web_unit_price_vnd: '8500000',
-          web_other_fee_vnd: null, sheet_unit_price_vnd: '9000000', sheet_other_fee_vnd: null, source_fingerprint: sha }] },
       ps_fees: { ready: [], review: [{ status: 'AMBIGUOUS', closable: true, container: 'FAKE21', message: 'Cont khớp nhiều chuyến', source_fingerprint: ps }] },
       sheet_sync: { removed_items: [], items: [
         { sync_state: 'NEW', closable: true, closed: false, container: 'FAKE22', event_date: '2026-08-02', candidate_books: [], source_fingerprint: trip },
@@ -315,12 +225,11 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     await withPage({ posted, ledger: detail }, async page => {
       await page.locator('[data-book="2"] .book-name').click();
       await page.locator('[data-close-source]').first().waitFor();
-      // Chỉ ba dòng đóng được có nút; dòng đã đóng không hiện; dòng giá khác web (CONFLICT) vẫn chỉ có nút giữ theo chuyến.
-      assert.deepEqual(await page.locator('[data-close-source]').evaluateAll(nodes => nodes.map(node => node.dataset.closeSource.split(':')[0])), ['price', 'trip', 'ps']);
+      // Chỉ hai dòng đóng được có nút; dòng đã đóng không hiện.
+      assert.deepEqual(await page.locator('[data-close-source]').evaluateAll(nodes => nodes.map(node => node.dataset.closeSource.split(':')[0])), ['trip', 'ps']);
       assert.equal(await page.getByText('FAKE23').count(), 0);
-      assert.equal(await page.locator('[data-keep-price="trip:12"]').count(), 1);
       assert.match(await page.locator('li', { hasText: 'FAKE21' }).first().innerText(), /Cont khớp nhiều chuyến/);
-      await page.locator(`[data-close-source="price:${price}"]`).click();
+      await page.locator(`[data-close-source="ps:${ps}"]`).click();
       assert.match(await page.locator('.action-description').innerText(), /Ẩn việc · nợ không đổi/);
       await page.route('**/api/v7/sheet/tasks/keep', async route => { lost.push(route.request().postDataJSON()); await route.abort(); });
       await page.locator('[data-action-write]').click();
@@ -330,48 +239,14 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
       assert.deepEqual(posted[0].body, lost[0]);   // gửi lại đúng yêu cầu cũ, cùng khóa
       assert.equal(posted[0].route, '/api/v7/sheet/tasks/keep');
-      assert.deepEqual({ ...posted[0].body, idempotency_key: 'k' }, { customer_id: 2, expected_version: 9, idempotency_key: 'k', task_kind: 'source', scope: 'price', source_fingerprint: price });
+      assert.deepEqual({ ...posted[0].body, idempotency_key: 'k' }, { customer_id: 2, expected_version: 9, idempotency_key: 'k', task_kind: 'source', scope: 'ps', source_fingerprint: ps });
       assert.equal('target_id' in posted[0].body || 'target_kind' in posted[0].body, false);
-      await page.locator('[data-book="2"] .book-name').click();
-      await page.locator('[data-book="2"] .book-name').click();
-      await page.locator(`[data-close-source="ps:${ps}"]`).click();
-      await page.locator('[data-action-write]').click();
-      await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
-      assert.equal(posted[1].body.scope, 'ps');
       await page.locator('[data-book="2"] .book-name').click();
       await page.locator('[data-book="2"] .book-name').click();
       await page.locator(`[data-close-source="trip:${trip}"]`).click();
       await page.locator('[data-action-write]').click();
       await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
-      assert.equal(posted[2].body.scope, 'trip');
-    });
-  });
-  test('Lấy giá Sheet và ghi phiếu thiếu ngày đều xem lại nợ, giữ yêu cầu khi thử lại', async () => {
-    const posted = [];
-    const detail = { ...ledger, trips: [{ id: 12, container: 'FAKE12', status: 'confirmed', unit_price_vnd: '8500000', other_fee_vnd: null, amount_vnd: '8500000' }],
-      sheet_prices: { ready: [], review: [{ status: 'CONFLICT', target_kind: 'trip', target_id: 12, month_locked: false,
-        container: 'FAKE12', date: '2026-11-01', web_unit_price_vnd: '8500000', web_other_fee_vnd: null, sheet_unit_price_vnd: '9000000', sheet_other_fee_vnd: null, source_fingerprint: sha }] },
-      sheet_receipts: { review: [{ status: 'NO_DATE', amount_vnd: '35000000', note: 'CK đợt 2', source_fingerprint: sha, debt_month: '2026-01-01' }] } };
-    await withPage({ posted, ledger: detail }, async page => {
-      await page.locator('[data-book="2"] .book-name').click();
-      await page.locator('[data-use-sheet-price="trip:12"]').click();
-      assert.match(await page.locator('.action-description').innerText(), /100 → 100,5 tr/);
-      await page.locator('[data-action-write]').click();
-      await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
-      assert.equal(posted[0].route, '/api/v7/sheet/tasks/price');
-      assert.equal(posted[0].body.source_fingerprint, sha);
-      await page.locator('[data-book="2"] .book-name').click(); await page.locator('[data-book="2"] .book-name').click();
-      await page.locator('[data-receipt-date]').fill('31/2');
-      await page.locator('[data-record-sheet-receipt]').click();
-      assert.equal(await page.locator('[data-action-write]').count(), 0);
-      await page.locator('[data-receipt-date]').fill('2/1');
-      await page.locator('[data-record-sheet-receipt]').click();
-      assert.match(await page.locator('.action-description').innerText(), /02\/01\/2026.*100 → 65 tr/);
-      await page.locator('[data-action-write]').click();
-      await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
-      assert.equal(posted[1].route, '/api/v7/sheet/receipts/review');
-      assert.equal(posted[1].body.date, '2026-01-02');
-      assert.equal(posted[1].body.amount_vnd, undefined);
+      assert.equal(posted[1].body.scope, 'trip');
     });
   });
   // Lỗi 4/11: sổ Sầu riêng đã có mặt hàng nhưng thiếu cảng/bộ vẫn bị hỏi mặt hàng; lưu thành công mà việc còn nguyên, bấm lại báo "Sổ đã thay đổi".
@@ -434,7 +309,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       assert.match(await page.locator('body').innerText(), /Đã nhớ\. Máy đưa chuyến vào sổ ở lượt sau\./);
     });
   });
-  test('chọn sổ cho riêng chuyến; gán mặt hàng riêng; hoàn tác đúng khóa lô vừa ghi', async () => {
+  test('chọn sổ cho riêng chuyến; gán mặt hàng riêng', async () => {
     const posted = [];
     const detail = { ...ledger, sheet_sync: { items: [{ sync_state: 'NEW', source_fingerprint: sha, container: 'FAKE-NEW', event_date: '2026-01-02',
       candidate_books: [{ id: 2, name: 'Mẫu', commodity: 'Sầu riêng' }, { id: 3, name: 'Mẫu', commodity: 'Dừa' }] }], removed_items: [] } };
@@ -484,18 +359,6 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       assert.equal(choosePosts[0].route, '/api/v7/sheet/road/assign');
       assert.deepEqual([choosePosts[0].body.target_customer_id, choosePosts[0].body.source_fingerprint], [3, 'd'.repeat(64)]);
     });
-    const undoPosts = [];
-    await withPage({ posted: undoPosts, post: route => ({ status: 200, json: route.endsWith('/undo')
-      ? { complete: true, undone: 1, version: 5 } : { complete: true, written: 1, version: 4, undo_keys: [sha] } }) }, async page => {
-      await page.locator('[data-pick="1"]').check(); await page.locator('[data-review]').click(); await page.locator('[data-write]').click();
-      await page.locator('[data-undo-batch]').click();
-      assert.match(await page.locator('.receipt-review').innerText(), /Hoàn tác lần vừa ghi/);
-      assert.match(await page.locator('.action-description').innerText(), /950 →\s*1.000/);
-      await page.locator('[data-action-write]').click();
-      await page.waitForFunction(() => document.querySelector('#h-action')?.textContent.includes('Đã hoàn tác'));
-      assert.equal(undoPosts[1].route, '/api/v7/sheet/batch/undo');
-      assert.deepEqual(undoPosts[1].body.command_keys, [sha]); assert.equal(undoPosts[1].body.expected_version, 4);
-    });
   });
   // Giữ các request API tới khi gọi release(): thấy đúng màn trong lúc đang tải.
   const holdApi = async (page, pattern) => {
@@ -506,7 +369,8 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
   };
   const inboxOrDash = /\/api\/v7\/(inbox|dashboard|dashboard\/debt|customers)$/;
   test('vào lại trang: thấy bảng ngay từ bản gần nhất của tab, nút ghi khóa tới khi có bản mới', async () => {
-    await withPage({ dashboard: emptyDash }, async page => {
+    const detail = { ...ledger, sheet_sync: { items: [], removed_items: [{ trip_id: 13, container: 'FAKE13', amount_vnd: '12000000', source_fingerprint: sha }] } };
+    await withPage({ dashboard: emptyDash, ledger: detail }, async page => {
       await page.locator('.work-row').first().waitFor();
       const rows = await page.locator('.work-row').count();
       const release = await holdApi(page, inboxOrDash);
@@ -514,12 +378,13 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       await page.locator('.refreshing').waitFor();
       assert.equal(await page.locator('.work-row').count(), rows, 'bảng hiện ngay khi API chưa trả lời');
       assert.equal(await page.locator('.loading').count(), 0, 'không còn dòng Đang tải');
-      assert.equal(await page.locator('[data-pick-ready]').isDisabled(), true, 'bản cũ không chọn ghi được');
-      assert.equal(await page.locator('[data-pick]').first().isDisabled(), true);
       assert.equal(await page.locator('[data-open-book]').first().isDisabled(), false, 'vẫn mở xem được');
+      await page.locator('[data-book="7"] .book-name').click();
+      await page.locator('[data-keep-trip="13"]').waitFor();
+      assert.equal(await page.locator('[data-keep-trip="13"]').isDisabled(), true, 'bản cũ không ghi được');
       release();
       await page.locator('.refreshing').waitFor({ state: 'detached' });
-      assert.equal(await page.locator('[data-pick-ready]').isDisabled(), false, 'có bản mới thì ghi được');
+      assert.equal(await page.locator('[data-keep-trip="13"]').isDisabled(), false, 'có bản mới thì ghi được');
       assert.equal(await page.locator('.work-row').count(), rows);
     });
   });

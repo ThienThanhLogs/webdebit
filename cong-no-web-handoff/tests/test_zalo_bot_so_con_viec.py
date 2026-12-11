@@ -34,9 +34,10 @@ class SoConViecTests(unittest.TestCase):
 
     def test_rank_like_the_table(self):
         removed = {"removed": {"count": 1}}
-        money = {"receipts": {"ready": 1, "review": 0, "ready_amount_vnd": "250000"}, "missing": 2}
+        money = {"missing": 2}
         self.assertEqual(so_con_viec.rank(removed), 1_000_001)
-        self.assertEqual(so_con_viec.rank(money), 2 + 2 + 1)
+        self.assertEqual(so_con_viec.rank(money), 2 + 1)
+        self.assertEqual(so_con_viec.rank({"receipts": {"ready": 1, "ready_amount_vnd": "250000"}}), 0)   # phiếu từ Sheet gỡ 11/12/2026
         self.assertEqual(so_con_viec.rank({"text_diff": 3}), 0)
 
 

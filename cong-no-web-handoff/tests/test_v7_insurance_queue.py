@@ -237,8 +237,7 @@ class SnapshotTest(unittest.TestCase):
             result = v7_api_sheet.insurance_projection(Runner(), book, "fake")
         self.assertEqual((result["snapshot_sha256"], result["review_count"]), (snapshot(cert())["sha256"], 1))
         with patch.object(v7_api_sheet, "INSURANCE_SNAPSHOT_PATH", str(self.path.with_name("missing.json"))), \
-                patch.object(v7_api_sheet, "sheet_projection", return_value={"items": []}), \
-                patch.object(v7_api_sheet, "price_projection", return_value={"ready": []}):
+                patch.object(v7_api_sheet, "sheet_projection", return_value={"items": []}):
             parts = v7_api_sheet.ledger_projections(Runner(), book, "fake")
         self.assertEqual(parts["insurance"], {"unavailable": True, "review": [], "done": [], "review_count": 0})
 

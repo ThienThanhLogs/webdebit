@@ -118,10 +118,6 @@ def task_rows(ledger: dict, book: dict) -> list[dict]:
         if book.get(key):
             out.append({"loai": kind, "ly_do_xu_ly": label, "ma_chuyen": None})
     for source, field, kind in (("sheet_sync", "removed_items", "chuyen_sheet_da_xoa"),
-                                ("sheet_prices", "ready", "gia_tu_sheet"),
-                                ("sheet_prices", "review", "gia_tu_sheet"),
-                                ("sheet_receipts", "ready", "phieu_thu_tu_sheet"),
-                                ("sheet_receipts", "review", "phieu_thu_tu_sheet"),
                                 ("ps_fees", "review", "phu_phi_ps"),
                                 ("ps_fees", "ready", "phu_phi_ps")):
         for row in (ledger.get(source) or {}).get(field) or []:

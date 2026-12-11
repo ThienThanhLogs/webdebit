@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 11/12/2026** ([đợt 3 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): máy tự ghi giá Sheet (cờ `prices`) và hàng chờ giá theo Sheet sổ nợ đã gỡ. Giá chuyến vào sổ bằng gõ tay hoặc bảng giá (máy theo bảng giá, cờ `table`). Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Người dùng chốt: **máy tự ghi giá Sheet, không cần người bấm, ở mọi tháng: cả tháng đang mở lẫn tháng đã khóa.** Thay vế "giá từ Sheet vẫn do người bấm ghi ở hộp chung" của [`HANG-CHO-01`](hang-cho-01.md) Q5. Phiếu thu từ Sheet (Q3) vẫn do người bấm.

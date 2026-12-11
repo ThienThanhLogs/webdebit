@@ -18,7 +18,7 @@ import unicodedata
 from collections import Counter
 from typing import Any
 
-from v7_price_queue import container_key, iso, name_key, owners, targets
+from v7_book_match import container_key, iso, name_key, owners, targets
 from v7_sheet_queue import _same_legacy_trip, read_snapshot
 
 ROAD_FROM = "2026-10"   # tháng nạp V7: trước đó sổ gốc là chuẩn (MAY-KHOA-01)

@@ -32,32 +32,20 @@ const debt = { as_of: '2026-10-29', month: '2026-10-01', rule, receivable_vnd: '
 
 // Hộp ngoại lệ P1: kết quả GET /api/v7/inbox giả (specs/v7-hop-ngoai-le-p1.md).
 const INBOX_EMPTY = { state: 'ready', computed_at: '2026-11-01T08:02:00+00:00', sheet_at: '2026-11-01T07:45:00+00:00', refreshing: false, books_total: 3, books_done: 3, failed: [], books: [] };
-const inboxBook = (id, extra = {}) => ({ customer_id: id, receipts: { ready: 0, review: 0, amount_vnd: '0' }, removed: { count: 0, amount_vnd: '0' },
-  trips_new: 0, trips_check: { count: 0, reasons: {} }, text_diff: 0, prices: { ready: 0, review: 0 }, ps: { ready: 0, review: 0 }, ...extra });
+const inboxBook = (id, extra = {}) => ({ customer_id: id, removed: { count: 0, amount_vnd: '0' },
+  trips_new: 0, trips_check: { count: 0, reasons: {} }, text_diff: 0, ps: { ready: 0, review: 0 }, ...extra });
 
 // KHACH-THANG-01: tháng không có khách (mặc định của máy chủ giả).
 const MONTH_EMPTY = month => ({ month, charges_vnd: '0', received_vnd: '0', outstanding_vnd: '0', customers: [] });
 
 // `drop`: tập đường API mà máy chủ cắt kết nối (giả mất mạng); test xóa khỏi tập để lần sau tải được.
-function makeServer({ payload = dashboard, debtPayload = debt, dashboardStatus = 200, debtStatus = 200, customerStatus = 200, customers = [{ id: 1, name: 'Khách A' }, { id: 2, name: 'Khách C' }], people = [], drop = new Set(), inbox = INBOX_EMPTY, inboxStatus = 200, receiptPost = null, posted = [], role, monthCustomers = MONTH_EMPTY, containers = () => ({ query: '', more: false, items: [] }), asked = [] } = {}) {
+function makeServer({ payload = dashboard, debtPayload = debt, dashboardStatus = 200, debtStatus = 200, customerStatus = 200, customers = [{ id: 1, name: 'Khách A' }, { id: 2, name: 'Khách C' }], people = [], drop = new Set(), inbox = INBOX_EMPTY, inboxStatus = 200, role, monthCustomers = MONTH_EMPTY, containers = () => ({ query: '', more: false, items: [] }), asked = [] } = {}) {
   return http.createServer((req, res) => {
     const route = req.url.split('?')[0];
     const file = path.join(__dirname, route.replace(/^\//, ''));
     const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type }); res.end(body); };
     const value = item => JSON.stringify(typeof item === 'function' ? item() : item);
     if (drop.has(route)) { req.socket.destroy(); return; }
-    if (req.method === 'POST' && route === '/api/v7/sheet/receipts') {   // hộp P2: ghi phiếu thu từ Sheet của một sổ
-      let raw = '';
-      req.on('data', chunk => { raw += chunk; });
-      req.on('end', () => {
-        const body = JSON.parse(raw);
-        posted.push(body);
-        const reply = receiptPost(body, posted.length);
-        if (reply === 'drop') { req.socket.destroy(); return; }
-        send(reply.status, 'application/json', JSON.stringify(reply.json));
-      });
-      return;
-    }
     if (route === '/api/v7/dashboard') return send(dashboardStatus, 'application/json', value(payload));
     if (route === '/api/v7/dashboard/debt') return send(debtStatus, 'application/json', value(debtPayload));
     if (route.startsWith('/api/v7/presence')) return send(200, 'application/json', JSON.stringify({ people }));   // PRESENCE-01
@@ -588,83 +576,7 @@ test('dải đầu toàn trong hạn, số nhỏ: khối Quá hạn nằm trong 
   }
 }));
 
-// Bố cục nhóm cũ thay bằng bảng bốn cột; các ca tải/lọc/trống/lỗi/mở sổ nằm trong test-viec-can-lam-table-browser.js.
-const writable = (id, extra = {}) => inboxBook(id, { version: 3, outstanding_vnd: '1000000000', ...extra,
-  receipts: { ready: 1, review: 0, amount_vnd: '50000000', ready_amount_vnd: '50000000', snapshot_sha256: 'c'.repeat(64), locked_months: [],
-    items: [{ status: 'READY', date: '2026-10-30', amount_vnd: '50000000', debt_month: '2026-09-01', note: '30/10 tt' }], ...(extra.receipts ?? {}) } });
-
-test('Việc cần làm P2: chọn sổ, xem lại nợ trước → sau, ghi; sổ lỗi ở lại với câu của server', async () => {
-  const posted = [];
-  let written = false;
-  const books = () => [
-    ...(written ? [] : [writable(1, { receipts: { ready: 2, amount_vnd: '400000000', ready_amount_vnd: '400000000', locked_months: ['2026-09'],
-      items: [{ status: 'READY', date: '2026-09-28', amount_vnd: '300000000', debt_month: '2026-08-01', note: '' },
-        { status: 'READY', date: '2026-10-02', amount_vnd: '100000000', debt_month: '2026-09-01', note: 'ck' }] } })]),
-    writable(2, { outstanding_vnd: '30000000' }),
-    inboxBook(7, { receipts: { ready: 0, review: 1, amount_vnd: '9000000', items: [{ status: 'NO_DATE', date: null, amount_vnd: '9000000', debt_month: '2026-08-01', note: '?' }] } }),
-  ];
-  await withPage({ viewport: { width: 1280, height: 560 }, posted, inbox: () => ({ ...INBOX_EMPTY, books: books() }),
-    receiptPost: body => (body.customer_id === 1 ? (written = true, { status: 200, json: { written: 2, remaining: 0, complete: true, version: 5 } })
-      : { status: 409, json: { error: 'STALE_LEDGER', message: 'Sổ đã thay đổi. Tải lại rồi thử tiếp.' } }) }, async page => {
-    // CHAP-CHON-01: chi tiết sổ 7 về sau khi khung xem lại đã mở (máy bận làm đỏ ca cũ ở focus nút Ghi): giữ lượt đọc tới khi ca thả.
-    let release;
-    const held = new Promise(resolve => { release = resolve; });
-    await page.route(url => url.pathname === '/api/v7/ledger', async route => { await held; await route.continue(); });
-    const group = page.locator('.inbox');
-    await group.locator('.work-row').first().waitFor();
-    assert.equal(await group.locator('[data-book="7"] input').count(), 0);   // phiếu cần xem: không chọn được
-    await group.locator('[data-book="7"] .book-name').click();
-    assert.match(await group.locator('.work-detail').innerText(), /Phiếu cần xem[\s\S]*máy chỉ tự ghi khi khớp đúng tổng Sheet/i);
-    assert.equal(await group.locator('[data-review]').count(), 0);
-    await page.locator('[data-pick-ready]').click();
-    // Chọn hết mở ngay bước xem lại như bản thiết kế đã chọn.
-    const review = group.locator('.receipt-review');
-    const text = await review.innerText();
-    assert.match(text, /Xem lại trước khi ghi · 3 phiếu thu ở 2 sổ/);
-    assert.match(text, /1\.000 → 600/);
-    assert.match(text, /có phiếu ngày trong tháng đang khóa \(T9\): vẫn ghi được/);
-    assert.match(text, /khách sẽ dư 20 triệu/);
-    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-write')), true);
-    // Chi tiết sổ về muộn vẽ lại hộp việc dưới khung đang mở: khung còn nguyên, focus vẫn ở nút Ghi (không rơi về body).
-    release();
-    await group.locator('[data-detail-retry="7"]').waitFor();
-    assert.match(await review.innerText(), /Xem lại trước khi ghi · 3 phiếu thu ở 2 sổ/);
-    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-write')), true, 'vẽ lại muộn vẫn giữ focus ở nút Ghi');
-    await review.locator('[data-write]').click();
-    await page.locator('.inbox-result').waitFor();
-    assert.match(await page.locator('.inbox-result').innerText(), /Đã ghi 2 phiếu ở 1 sổ, tổng 400 triệu[\s\S]*1 sổ chưa ghi xong/);
-    assert.match(await group.locator('[data-book="2"] .row-error').innerText(), /Sổ đã thay đổi\. Tải lại rồi thử tiếp\./);
-    await page.waitForFunction(() => !document.querySelector('[data-book="1"]'));
-    assert.deepEqual(posted.map(body => [body.customer_id, body.expected_version, body.snapshot_sha256.length, typeof body.idempotency_key]),
-      [[1, 3, 64, 'string'], [2, 3, 64, 'string']]);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  }, '/viec-can-lam.html');
-});
-
-test('Việc cần làm P2: mất kết nối khi ghi thì Thử lại gửi đúng khóa cũ, không ghi trùng; Thôi đóng khung xem lại', async () => {
-  const posted = [];
-  await withPage({ posted, inbox: () => ({ ...INBOX_EMPTY, books: [writable(1)] }),
-    receiptPost: () => ({ status: 200, json: { written: 1, remaining: 0, complete: true, version: 4 } }) }, async page => {
-    // Cắt ngay trong trình duyệt (cắt socket ở server thì Chrome tự gửi lại): lần gửi đầu mất kết nối, ghi lại khóa đã gửi.
-    const lost = [];
-    await page.route('**/api/v7/sheet/receipts', route => { lost.push(route.request().postDataJSON()); return route.abort(); }, { times: 1 });
-    const group = page.locator('.inbox');
-    await group.locator('[data-pick="1"]').check();
-    await group.locator('[data-review]').click();
-    await group.locator('[data-review-cancel]').click();
-    assert.equal(await group.locator('.receipt-review').count(), 0);
-    await group.locator('[data-review]').click();
-    await group.locator('[data-write]').click();
-    await page.locator('[data-write-retry]').waitFor();
-    assert.match(await group.locator('[data-book="1"] .row-error').innerText(), /Mất kết nối khi ghi: chưa rõ sổ này đã ghi chưa/);
-    await page.locator('[data-write-retry]').click();
-    await page.waitForFunction(() => document.querySelector('.inbox-result')?.textContent.includes('Đã ghi 1 phiếu'));
-    assert.equal(lost.length, 1);
-    assert.equal(posted.length, 1);
-    assert.equal(posted[0].idempotency_key, lost[0].idempotency_key);
-  }, '/viec-can-lam.html');
-});
-
+// Bảng việc: các ca tải/lọc/trống/lỗi/mở sổ nằm trong test-viec-can-lam-table-browser.js.
 test('Việc cần làm P3a: lệch chữ còn lại ghi rõ máy bật hay chưa (việc máy đã ghi xem ở trang Lịch sử ghi sổ, LICH-SU-GHI-SO-01)', async () => {
   const auto = { text_enabled: true, last_run: '2026-11-01T12:00:00+00:00', errors: 0, today_count: 2, today_books: 1,
     items: [{ at: '2026-11-01T12:00:00+00:00', customer_id: 2, container: 'MAUU0000001', field: 'destination', before: 'CANG C', after: 'CANG D' },

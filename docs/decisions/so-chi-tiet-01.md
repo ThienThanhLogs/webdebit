@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 11/12/2026** ([đợt 3 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): Bảng chi tiết của sổ (bảng gọn, Đủ cột, cảnh báo lệch bảng kê) đã gỡ hẳn, người dùng chốt 11/12/2026 (chat: "Gỡ hẳn"): số của bảng không vào sổ, web đã có debit note. Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Sổ mà Sheet ghi mỗi container hai dòng hiện theo bảng kê gửi khách, mỗi container một dòng (spec [`v7-so-chi-tiet.md`](../../specs/v7-so-chi-tiet.md)):

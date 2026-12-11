@@ -12,7 +12,7 @@ import hashlib
 from typing import Any
 
 from v7_api_validate import ApiError
-from v7_price_queue import targets
+from v7_book_match import targets
 
 ACTOR = "may-theo-bang-gia"   # người làm trong Lịch sử, hiện là "Máy (theo bảng giá)" (v7_presence.MACHINE_NAMES)
 BATCH = 500   # trần trip_ids của apply_price_table (1–500 chuyến mỗi lệnh)

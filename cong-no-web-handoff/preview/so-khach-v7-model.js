@@ -594,41 +594,6 @@ const SoKhachV7Model = (() => {
     return vnd(afterVnd) - vnd(beforeVnd);
   }
 
-  // Ghi giá từ Sheet (specs/v7-price-queue.md): tiền là chuỗi số nguyên từ server; phụ phí null = 0 khi có đơn giá (V7-BE).
-  function sheetPriceAmount(item) {
-    return vnd(item.sheet_unit_price_vnd) + (item.sheet_other_fee_vnd == null ? 0n : vnd(item.sheet_other_fee_vnd));
-  }
-
-  // Giá Sheet ở mục "Cần xem" có thể âm (giảm trừ): đọc có dấu, chỉ để hiển thị.
-  function sheetVnd(value) {
-    return value == null ? null : vnd(value, true);
-  }
-
-  function planSheetPrices(ready, totalOutstandingVnd) {
-    const increaseVnd = ready.reduce((sum, item) => sum + sheetPriceAmount(item), 0n);
-    const beforeVnd = vnd(totalOutstandingVnd, true);   // khách đang dư thì tổng còn nợ âm
-    return { count: ready.length, increaseVnd, beforeVnd, afterVnd: beforeVnd + increaseVnd };
-  }
-
-  function planSheetPriceConflicts(items, totalOutstandingVnd) {
-    const beforeVnd = vnd(totalOutstandingVnd, true);
-    const deltaVnd = items.reduce((sum, item) => {
-      const oldAmount = item.target_kind === 'legacy' ? vnd(item.web_total_vnd, true)
-        : vnd(item.web_unit_price_vnd, true) + (item.web_other_fee_vnd == null ? 0n : vnd(item.web_other_fee_vnd, true));
-      const newAmount = vnd(item.sheet_unit_price_vnd, true)
-        + (item.sheet_other_fee_vnd == null ? 0n : vnd(item.sheet_other_fee_vnd, true));
-      return sum + newAmount - oldAmount;
-    }, 0n);
-    return { beforeVnd, afterVnd: beforeVnd + deltaVnd, deltaVnd };
-  }
-
-  // Ghi phiếu thu từ Sheet (specs/v7-receipt-queue.md): tiền là chuỗi số nguyên dương từ server.
-  function planSheetReceipts(ready, totalOutstandingVnd) {
-    const totalVnd = ready.reduce((sum, item) => sum + vnd(item.amount_vnd), 0n);
-    const beforeVnd = vnd(totalOutstandingVnd, true);
-    return { count: ready.length, totalVnd, beforeVnd, afterVnd: beforeVnd - totalVnd };
-  }
-
   // Bước xem lại trước khi ghi một phiếu thu tay (SO-GON-04 H5): tổng còn nợ trước → sau; sau âm là khách dư (creditVnd).
   // Phần trừ nợ từng tháng do server quyết định (record_receipt rồi phân bổ lại mọi phiếu), trang không tính trước.
   function planReceiptPreview(totalOutstandingVnd, amountVnd) {
@@ -1419,7 +1384,7 @@ const SoKhachV7Model = (() => {
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, monthSeries, creditOf, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    sheetPriceAmount, sheetVnd, priceTableChange, planSheetPrices, planSheetPriceConflicts, planSheetReceipts, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
+    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();

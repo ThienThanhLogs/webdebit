@@ -5,9 +5,9 @@
   "cong-no-web-handoff/preview/so-khach-v7-browser-world.js": 1000,
   "cong-no-web-handoff/preview/so-khach-v7-debit-ui.js": 1000,
   "cong-no-web-handoff/preview/so-khach-v7-edit-ui.js": 1000,
-  "cong-no-web-handoff/preview/so-khach-v7-model.js": 1426,
+  "cong-no-web-handoff/preview/so-khach-v7-model.js": 1391,
   "cong-no-web-handoff/preview/so-khach-v7-price-ui.js": 1026,
-  "cong-no-web-handoff/preview/so-khach-v7-ui.js": 1008,
+  "cong-no-web-handoff/preview/so-khach-v7-ui.js": 1006,
   "cong-no-web-handoff/preview/viec-can-lam.js": 1000,
   "cong-no-web-handoff/preview/zalo-chat.js": 1000,
   "cong-no-web-handoff/tools/v7_backup.py": 1000,
@@ -19,9 +19,9 @@
   "cong-no-web-handoff/tools/zalo_bot/tools.py": 1251,
   "cong-no-web-handoff/tools/zalo_web_bundle.py": 1000,
   "cong-no-web-handoff/web/v7_api_doixe.py": 1000,
-  "cong-no-web-handoff/web/v7_api_sheet.py": 1273,
+  "cong-no-web-handoff/web/v7_api_sheet.py": 1000,
   "cong-no-web-handoff/web/v7_cash_chat.py": 1061,
-  "cong-no-web-handoff/web/v7_inbox.py": 1261,
+  "cong-no-web-handoff/web/v7_inbox.py": 1080,
   "cong-no-web-handoff/web/v7_sheet_queue.py": 1000,
   "cong-no-web-handoff/web/v7_zalo_chat.py": 1000
 }

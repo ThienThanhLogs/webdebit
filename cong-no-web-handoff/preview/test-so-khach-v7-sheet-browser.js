@@ -1,4 +1,4 @@
-/* Trình duyệt (Playwright) cho đối chiếu Sheet, ghi giá từ Sheet và Làm mới trên sổ khách V7. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
+/* Trình duyệt (Playwright) cho đối chiếu Sheet và Làm mới trên sổ khách V7. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const { clock, withPage, posts, viewMonth, reload, settled } = require('./so-khach-v7-browser-world');
@@ -185,104 +185,6 @@ test('lệch shipper ở tháng khóa: Lấy Sheet báo ngay trong khung, Giữ 
       origin: 'Nơi A', destination: 'Nơi B', existing_kind: 'trip', existing_id: 11, changed_fields: ['shipper'], existing_values: { shipper: null } },
   ] };
 }));
-// ---- Ghi giá từ Sheet (specs/v7-price-queue.md, mockup ghi-gia-tu-sheet đã duyệt 27/10/2026) ----
-const priceItem = (kind, id, price, fee, extra = {}) => ({ target_kind: kind, target_id: id, sheet_unit_price_vnd: price,
-  sheet_other_fee_vnd: fee, web_unit_price_vnd: null, web_other_fee_vnd: null, status: 'READY', container: 'FAKEU0000000',
-  date: '2026-09-16', source_tab: 'Khách Thử Sửa', source_row: 40, ...extra });
-const withPrices = world => {
-  world.trips.push({ ...world.trips[0], id: 12, container: 'DEMU7654321', event_date: '2026-09-16', unit_price_vnd: null,
-    other_fee_vnd: null, amount_vnd: null, is_missing_price: true });
-  world.sheetPrices = { snapshot_sha256: 'c'.repeat(64), ready: [priceItem('trip', 12, '12500000', '300000'),
-    priceItem('legacy', 21, '13000000', null)], review: [], ready_count: 2, review_count: 0 };
-};
-
-test('Ghi giá từ Sheet: dòng vàng chưa tính, khung xác nhận có số tăng, ghi một lệnh cho cả lô', async () => withPage(async ({ page, world, shot }) => {
-  const button = page.locator('.price-approve');
-  assert.equal(await button.innerText(), 'Ghi 2 giá từ Sheet');
-  assert.equal(await page.locator('tr.from-sheet').count(), 2);
-  const tripRow = page.locator('[data-row="trip-12"]');
-  assert.match(await tripRow.locator('[data-field="unit_price_vnd"]').innerText(), /12\.500\.000\s*giá Sheet/);
-  assert.match(await tripRow.innerText(), /12\.800\.000\s*chưa tính/);
-  assert.equal(await page.locator('.book-head .head-item.total strong').textContent(), '0 đ');
-  await shot('gia-sheet-1-cho-ghi');
-  await button.click();
-  const confirm = page.locator('.price-panel.confirm');
-  assert.match(await confirm.innerText(), /Ghi giá Sheet cho 2 chuyến tháng 9\/2026\?/);
-  assert.match(await confirm.innerText(), /tăng 25\.800\.000 đ/);
-  assert.equal(await page.evaluate(() => document.activeElement.className), 'price-write primary');
-  await shot('gia-sheet-2-xac-nhan');
-  await page.locator('.price-cancel').click();
-  assert.equal(await page.locator('.price-panel').count(), 0);
-  await settled(page);
-  assert.equal(world.requests.length, 0);
-  await button.click();
-  await page.locator('.price-write').click();
-  await page.waitForFunction(() => !document.querySelector('tr.from-sheet'));
-  const [path, body] = posts(world).at(-1);
-  assert.equal(path, '/api/v7/sheet/prices');
-  assert.deepEqual(Object.keys(body).sort(), ['customer_id', 'expected_version', 'idempotency_key', 'snapshot_sha256']);
-  assert.equal(body.snapshot_sha256, 'c'.repeat(64));
-  await settled(page);
-  assert.equal(world.requests.length, 1);
-  assert.match(await page.locator('.live-notice').innerText(), /Đã ghi 2 giá từ Sheet\./);
-  assert.equal(await page.locator('.price-approve').count(), 0);
-  assert.equal(await tripRow.locator('[data-field="unit_price_vnd"]').innerText(), '12.500.000');
-}, withPrices));
-
-test('Ghi giá từ Sheet: Sheet đổi giữa chừng thì không ghi gì và mời tải lại', async () => withPage(async ({ page, world }) => {
-  await page.locator('.price-approve').click();
-  await page.locator('.price-write').click();
-  const error = page.locator('.price-panel.err');
-  await error.waitFor();
-  assert.match(await error.innerText(), /Chưa ghi giá nào\. Sheet đã đổi sau khi mở sổ\./);
-  assert.equal(await page.locator('tr.from-sheet').count(), 2);
-  world.priceStale = false;
-  await page.locator('.price-reload').click();
-  await page.waitForFunction(() => !document.querySelector('.price-panel'));
-}, world => { withPrices(world); world.priceStale = true; }));
-
-test('Giá từ Sheet cần xem: tháng khóa mở khóa, lệch giá lấy Sheet, khớp nhiều chuyến chỉ báo', async () => withPage(async ({ page, world, shot }) => {
-  assert.equal(await page.locator('.price-approve').count(), 0);
-  assert.match(await page.locator('.price-strip').innerText(), /Giá Sheet chưa ghi được:\s*5/);
-  await page.locator('.price-review-toggle').click();
-  const items = page.locator('.price-panel li');
-  assert.equal(await items.count(), 5);
-  assert.match(await items.nth(0).innerText(), /Tháng 8\/2026 đang khóa/);
-  assert.match(await items.nth(1).innerText(), /Web 50\.000\.000 đ · Sheet 52\.000\.000 đ/);
-  assert.match(await items.nth(2).innerText(), /Khớp nhiều chuyến/);
-  // MANUAL có hai lý do, mỗi lý do một câu riêng (một sổ thật 16/11: phụ phí chia loại từng bị báo nhầm là "số âm").
-  assert.match(await items.nth(3).innerText(), /phụ phí Sheet 3\.000\.000 đ, web 4\.500\.000 đ\s*Phụ phí trên web đã chia theo loại/);
-  assert.doesNotMatch(await items.nth(3).innerText(), /số âm/);
-  assert.match(await items.nth(4).innerText(), /Sheet có số âm \(giảm trừ\)/);
-  assert.equal(await items.nth(2).locator('button').count(), 0);
-  await shot('gia-sheet-3-can-xem');
-  await items.nth(1).locator('.price-use-sheet').click();
-  await page.waitForFunction(() => document.querySelector('[data-row="trip-11"] [data-field="unit_price_vnd"]')?.textContent.includes('52.000.000'));
-  await settled(page);
-  assert.deepEqual(posts(world).at(-1)[1].unit_price_vnd, '52000000');
-  await settled(page);
-  assert.equal(posts(world).at(-1)[0], '/api/v7/trips/price');
-  // Khung "Cần xem" vẫn mở sau khi ghi một dòng, để xử lý tiếp dòng khác.
-  // SO-GON-04 (H6): mở khóa từ khung giá Sheet cũng hỏi một câu trước.
-  await page.locator('.price-unlock').click();
-  assert.match(await page.locator('.lock-ask').innerText(), /Mở khóa tháng 8\/2026\?/);
-  await page.locator('.lock-yes').click();
-  await settled(page);
-  const [lockPath, lockBody] = posts(world).at(-1);
-  assert.deepEqual([lockPath, lockBody.month, lockBody.locked], ['/api/v7/months/lock', '2026-08-01', false]);
-}, world => {
-  world.locks.push({ month: '2026-08-01', locked: true });
-  world.trips.push({ ...world.trips[0], id: 13, month: '2026-08-01', container: 'DEMU0800001', event_date: '2026-08-20',
-    unit_price_vnd: null, amount_vnd: null, is_missing_price: true, editable: false, info_editable: false });
-  world.trips.push({ ...world.trips[0], id: 14, container: 'DEMU0000014', has_typed_fee: true });
-  world.sheetPrices = { snapshot_sha256: 'd'.repeat(64), ready: [], ready_count: 0, review_count: 5, review: [
-    priceItem('trip', 13, '11000000', null, { status: 'MONTH_LOCKED', container: 'DEMU0800001', date: '2026-08-20' }),
-    priceItem('trip', 11, '52000000', null, { status: 'CONFLICT', web_unit_price_vnd: '50000000', container: 'DEMU1234567' }),
-    priceItem('', '', '12500000', null, { status: 'AMBIGUOUS', container: 'DEMU0000009' }),
-    priceItem('trip', 14, '80000000', '3000000', { status: 'MANUAL', container: 'DEMU0000014', web_other_fee_vnd: '4500000' }),
-    priceItem('trip', 11, '-500000', null, { status: 'MANUAL' })] };
-}));
-
 test('Làm mới đọc Sheet ngay: đang lấy → xong thì tải lại sổ; đang nhập thì không gửi; lỗi báo chưa lấy được', async () => withPage(async ({ page, world, shot }) => {
   const old = '2026-10-28T04:45:00Z', fresh = '2026-10-28T04:52:00Z';
   let state = 'idle';
@@ -413,14 +315,3 @@ test('WEB-CHINH-01: chuyến bộ chờ chọn sổ hiện ở sổ ứng viên 
     container: 'MAUU0000041', event_date: `${clock.slice(0, 7)}-05`, message: 'Tab Sheet ghi container này ở nhiều dòng hoặc nhiều sổ · chọn sổ nhận chuyến',
     candidate_books: [{ id: 1, name: 'Khách Thử Sửa' }, { id: 2, name: 'Công ty Mẫu Phú Gia' }] }] };
 }));
-
-// VAT-SO-02: giá Sheet là trước thuế; tháng có VAT thì khung xác nhận nói rõ số sau chưa gồm VAT (máy chủ cộng khi ghi).
-test('Ghi giá từ Sheet vào tháng có VAT: khung xác nhận báo chưa gồm VAT; tháng không VAT thì không', async () => withPage(async ({ page, world }) => {
-  await page.locator('.price-approve').click();
-  assert.match(await page.locator('.price-panel.confirm').innerText(), /\(chưa gồm VAT của phần đổi, máy chủ cộng khi ghi\)/);
-  await page.locator('.price-cancel').click();
-  world.vat = [{ from_month: '2026-10-01', base: 'price', rate_pct: 8 }];
-  await reload(page);
-  await page.locator('.price-approve').click();
-  assert.doesNotMatch(await page.locator('.price-panel.confirm').innerText(), /chưa gồm VAT/);
-}, world => { withPrices(world); world.vat = [{ from_month: '2026-09-01', base: 'price', rate_pct: 8 }]; }));

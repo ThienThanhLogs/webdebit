@@ -23,19 +23,14 @@ import v7_auto_price_table as auto_table
 from v7_api_sheet import (  # hàm đọc dùng chung chỉ chạy một lần mỗi lượt
     INSURANCE_INDEX,
     SharedReads,
-    header_projection,
     paste_sheet_rows,
-    price_projection,
     ps_projection,
     road_projection,
     sheet_projection,
-    write_header_items,
-    write_price_items,
     write_ps_items,
 )
 from v7_api_validate import ApiError
-from v7_header_fees import writable
-from v7_price_queue import adds_only, debt_sheet_off, snapshot_stale
+from v7_book_match import debt_sheet_off
 from v7_ps_queue import auto_ps
 from v7_road_queue import NOTE as ROAD_NOTE
 
@@ -70,15 +65,10 @@ AUTO_LOCKED_TRIPS_FROM = "2026-10"
 # chỉ bắt từ 10 dòng một lượt): không xóa chuyến nào, để người xem.
 REMOVE_AFTER_SECONDS = 3600
 REMOVE_MAX_PER_ROUND = 5
-# MAY-GIA-01 (3/11/2026): máy ghi giá Sheet sẵn sàng (READY, và dòng chỉ vướng tháng khóa) như nút "Ghi N giá từ Sheet",
-# ở mọi tháng nợ từ mốc này, tháng mở hay khóa; tháng khóa thì mở, ghi, khóa lại. Bật bằng WEBDEBIT_AUTO_SHEET=prices.
-AUTO_PRICES_FROM = AUTO_LOCKED_TRIPS_FROM
 # NGUON-CHUYEN-01 GĐ3 (3/11/2026): máy đưa chuyến bộ mới (CONT_BO) vào sổ của tab khách trên Sheet, bằng đúng đường dán của
 # chuyến biển, chưa có giá; tháng khóa thì mở, dán, khóa lại. Bật bằng WEBDEBIT_AUTO_SHEET=road.
 # MAY-PS-01 (4/11/2026): máy tự tách phụ phí theo bảng PS và tự chọn cột, ở mọi tháng vì không đổi tiền; tháng khóa thì mở,
 # ghi, khóa lại. Bật bằng WEBDEBIT_AUTO_SHEET=ps.
-# TACH-PHI-TIEU-DE-01 (bổ sung 19/11/2026): máy tự tách phụ phí theo tên cột tab khách (`sheet_fees` trong prices.json) bằng
-# đúng hàm `plan` của máy PS, mọi tháng vì không đổi tiền; tháng khóa thì mở, ghi, khóa lại. Bật bằng WEBDEBIT_AUTO_SHEET=headers.
 # Rà máy tự ghi 4/11/2026: mở–ghi–khóa là ba lệnh riêng, API tắt giữa chừng (mỗi lần triển khai) thì tháng nằm mở. Lượt sau
 # khóa lại tháng máy đã mở mà chưa khóa, khi lần mở cũ hơn chừng này (không giành tháng của một lượt máy khác đang ghi dở).
 RELOCK_AFTER_SECONDS = 600
@@ -91,22 +81,9 @@ _RELOCK_FAILED_LOCK = threading.Lock()
 # KHOI-DONG-LAI-01: kết quả lượt nền lưu ra file để API khởi động lại hiện ngay (đang tính lại) thay vì "đang tính" khoảng 46 giây
 # (đo trên `hao` 3/12/2026, mỗi lượt deploy một lần). Bản lưu cũ hơn RESTORE_MAX_SECONDS thì bỏ: API tắt lâu thì báo đang tính như
 # trước, và tuổi hộp không chạm ngưỡng 90 phút của máy canh (INBOX_MAX_MINUTES) chỉ vì một bản lưu cũ.
-CACHE_VERSION = 1
+CACHE_VERSION = 2   # 2: sổ thôi có nhóm phiếu thu và giá Sheet (đợt 3 của specs/go-ma-theo-sheet-so-no.md, 11/12/2026)
 CACHE_FILE_NAME = "hop-viec.json"
 RESTORE_MAX_SECONDS = 1800
-
-
-def auto_prices(prices: dict[str, Any]) -> list[dict[str, Any]]:
-    """Dòng giá Sheet máy được ghi (MAY-GIA-01): READY và MONTH_LOCKED, tháng nợ từ AUTO_PRICES_FROM.
-
-    Giá khác web, nhiều chuyến khớp, phụ phí gõ tay, chuyến chờ kiểm vẫn ở "Cần xem" cho người quyết. Tab của sổ hỏng (KIEM-TAB-01)
-    hoặc bản chụp giá cũ hơn SNAPSHOT_MAX_AGE_SECONDS thì không ghi dòng nào (audit 23/11/2026, O1 + O7). Từ 25/11/2026 (WEB-CHINH-01
-    (3)) chỉ dòng `adds_only`: dòng sẵn sàng mà đè số web đang có (đổi giảm trừ âm, thay phụ phí web, đổi số sổ gốc đã tính) để người bấm.
-    """
-    if (prices.get("tab_health") or {}).get("status") == "broken" or snapshot_stale(prices.get("snapshot_created_at")):
-        return []
-    rows = list(prices.get("ready") or []) + [row for row in prices.get("review") or [] if row.get("status") == "MONTH_LOCKED"]
-    return [row for row in rows if str(row.get("month") or "") >= AUTO_PRICES_FROM and adds_only(row)]
 
 
 def date_fill(item: dict[str, Any]) -> bool:
@@ -118,7 +95,8 @@ def date_fill(item: dict[str, Any]) -> bool:
 
 
 # BANG-GIA-06 (4/12/2026): `table` = máy điền giá theo bảng giá cho chuyến chưa có giá ở tháng đang mở (v7_auto_price_table).
-AUTO_KINDS = ("text", "trips", "prices", "road", "ps", "headers", "table")
+# `prices` (MAY-GIA-01) và `headers` (TACH-PHI-TIEU-DE-01), hai máy đọc Sheet sổ nợ, gỡ ở đợt 3 của specs/go-ma-theo-sheet-so-no.md.
+AUTO_KINDS = ("text", "trips", "road", "ps", "table")
 
 
 def auto_enabled(kind: str) -> bool:
@@ -133,8 +111,8 @@ def auto_flags() -> str:
 def _vn_day(timestamp: float) -> str:
     return datetime.fromtimestamp(timestamp + 7 * 3600, UTC).date().isoformat()
 TEXT_FIELDS = {"origin", "destination", "shipper", "carrier", "shipper_unavailable"}
-# Sổ chỉ có việc máy tách theo tên cột (không có trong `books`).
-NO_WORK = {"text_diff": 0, "trips_new": 0, "road_new": 0, "container_fix": 0, "prices_auto": 0, "ps_auto": 0}
+# Sổ chỉ có việc máy điền giá theo bảng (không có trong `books`).
+NO_WORK = {"text_diff": 0, "trips_new": 0, "road_new": 0, "container_fix": 0, "ps_auto": 0}
 
 
 def _vnd(value: Any) -> int | None:
@@ -240,8 +218,7 @@ def machine_entries(customer_id: int, ledger: dict[str, Any], day: str) -> list[
     def locked(month: str, at: float) -> bool:   # máy vừa mở tháng này trong cùng lượt: tháng đang khóa
         return any(m == month and 0 <= at - t <= RELOCK_AFTER_SECONDS for t, m in unlocks)
     entries: list[dict[str, Any]] = []
-    legacy_prices: dict[Any, dict[str, Any]] = {}
-    for at, kind, before, after in reversed(events):   # cũ trước: gộp hai ô giá của cùng một dòng sổ gốc
+    for at, kind, before, after in reversed(events):   # cũ trước
         base = {"at": at, "customer_id": customer_id}
         if kind == "sheet_conflict_resolved" and after.get("decision") == "use_sheet":
             target = after.get("target") or {}
@@ -260,25 +237,6 @@ def machine_entries(customer_id: int, ledger: dict[str, Any], day: str) -> list[
             if new.get("field") == "event_date":
                 entries.append(base | {"container": new.get("container"), "field": "event_date",
                                        "before": old.get("value"), "after": new.get("value")})
-            elif new.get("field") in ("unit_price_vnd", "other_fee_vnd"):
-                month = str(new.get("debt_month") or new.get("month") or "")[:7]
-                entry = legacy_prices.get(new.get("legacy_row_id"))
-                if entry is None:
-                    entry = legacy_prices[new.get("legacy_row_id")] = base | {
-                        "kind": "price", "container": new.get("container"), "date": new.get("event_date"), "month": month,
-                        "before_unit_price_vnd": old.get("unit_price_vnd"), "before_other_fee_vnd": old.get("other_fee_vnd"),
-                        "locked": locked(month, at)}
-                    entries.append(entry)
-                entry.update(at=at, unit_price_vnd=new.get("unit_price_vnd"), other_fee_vnd=new.get("other_fee_vnd"))
-        elif kind == "price_edit":
-            new, old = after.get("price") or {}, before.get("price") or {}
-            trip = trips.get(new.get("trip_id")) or {}
-            month = str(trip.get("month") or "")[:7]
-            entries.append(base | {"kind": "price", "container": trip.get("container"), "date": trip.get("event_date"),
-                                   "month": month, "unit_price_vnd": new.get("unit_price_vnd"),
-                                   "other_fee_vnd": new.get("other_fee_vnd"),
-                                   "before_unit_price_vnd": old.get("unit_price_vnd"),
-                                   "before_other_fee_vnd": old.get("other_fee_vnd"), "locked": locked(month, at)})
         elif kind == "rewrite_trip_fees":
             for target in after.get("targets") or []:
                 row = trips.get(target.get("trip_id")) or legacy.get(target.get("legacy_row_id")) or {}
@@ -293,28 +251,16 @@ def machine_entries(customer_id: int, ledger: dict[str, Any], day: str) -> list[
     return sorted(entries, key=lambda entry: entry["at"], reverse=True)
 
 
-def _receipt_item(row: dict[str, Any], ready: bool) -> dict[str, Any]:
-    note = str(row.get("note") or "").strip()
-    return {"status": "READY" if ready else str(row.get("status") or "REVIEW"), "date": row.get("date"),
-            "amount_vnd": row.get("amount_vnd"), "debt_month": str(row.get("debt_month") or "")[:10] or None,
-            "note": note[:80]}
-
-
 def summarize(customer_id: int, ledger: dict[str, Any]) -> dict[str, Any] | None:
-    """Gom kết quả chiếu của một sổ thành bảy nhóm; None khi sổ không có việc.
+    """Gom kết quả chiếu của một sổ thành các nhóm việc, kèm phiên bản và tổng còn nợ của sổ; None khi sổ không có việc.
 
-    P2 (specs/v7-hop-ngoai-le-p2.md): kèm phiên bản và tổng còn nợ của sổ, danh sách phiếu thu và bản chụp để hộp ghi
-    được phiếu bằng lệnh duyệt đang có, và các tháng đang khóa của phiếu sẵn sàng (chỉ để báo, lệnh ghi không chặn).
+    Nhóm phiếu thu và giá theo Sheet sổ nợ gỡ ở đợt 3 của specs/go-ma-theo-sheet-so-no.md (11/12/2026).
     """
     sync = ledger.get("sheet_sync") or {}
-    receipts = ledger.get("sheet_receipts") or {}
-    prices = ledger.get("sheet_prices") or {}
     ps = ledger.get("ps_fees") or {}
-    for part in (sync, receipts, prices, ps):
+    for part in (sync, ps):
         if part.get("unavailable"):
             raise ValueError("projection unavailable")
-    receipt_rows = list(receipts.get("ready") or []) + list(receipts.get("review") or [])
-    receipt_amounts = [_vnd(row.get("amount_vnd")) for row in receipt_rows]
     removed = list(sync.get("removed_items") or [])
     removed_amounts = [_vnd(row.get("amount_vnd")) for row in removed]
     trips_new = 0
@@ -348,18 +294,10 @@ def summarize(customer_id: int, ledger: dict[str, Any]) -> dict[str, Any] | None
             key = "ROAD_" + str(item.get("sync_reason") or "")
             check_reasons[key] = check_reasons.get(key, 0) + 1
     trips_new += road_new
-    ready_rows = list(receipts.get("ready") or [])
     book = {
         "customer_id": customer_id,
         "version": ledger.get("version"),
         "outstanding_vnd": ledger.get("total_outstanding_vnd"),
-        "receipts": {"ready": len(ready_rows), "review": len(receipts.get("review") or []),
-                     "amount_vnd": str(sum(a for a in receipt_amounts if a is not None)),
-                     "ready_amount_vnd": str(sum(a for a in (_vnd(r.get("amount_vnd")) for r in ready_rows) if a is not None)),
-                     "snapshot_sha256": receipts.get("snapshot_sha256"),
-                     "items": [_receipt_item(r, True) for r in ready_rows]
-                     + [_receipt_item(r, False) for r in receipts.get("review") or []],
-                     "locked_months": _locked_months(ledger, {str(r.get("date") or "")[:7] for r in ready_rows if r.get("date")})},
         "removed": {"count": len(removed), "amount_vnd": str(sum(a for a in removed_amounts if a is not None)),
                     "trip_ids": [row["trip_id"] for row in removed if type(row.get("trip_id")) is int]},   # MAY-XOA-CHUYEN-01
         "trips_new": trips_new,
@@ -367,14 +305,10 @@ def summarize(customer_id: int, ledger: dict[str, Any]) -> dict[str, Any] | None
         "container_fix": container_fix,   # phần "booking sửa container" trong `trips_check`; không cộng vào `busy`
         "trips_check": {"count": sum(check_reasons.values()), "reasons": check_reasons},
         "text_diff": text_diff,
-        "prices": {"ready": len(prices.get("ready") or []), "review": len(prices.get("review") or [])},
-        "prices_auto": len(auto_prices(prices)),   # phần của hai nhóm trên máy ghi được; không cộng vào `busy`
-        "prices_conflict": sum(row.get("status") == "CONFLICT" for row in prices.get("review") or []),   # không cộng vào `busy`
         "ps": {"ready": len(ps.get("ready") or []), "review": len(ps.get("review") or [])},
         "ps_auto": len(auto_ps(ps)),   # phần của nhóm trên máy tách được; không cộng vào `busy`
     }
-    busy = (book["receipts"]["ready"] + book["receipts"]["review"] + book["removed"]["count"] + trips_new
-            + book["trips_check"]["count"] + text_diff + sum(book["prices"].values()) + sum(book["ps"].values()))
+    busy = book["removed"]["count"] + trips_new + book["trips_check"]["count"] + text_diff + sum(book["ps"].values())
     return book if busy else None
 
 
@@ -415,7 +349,6 @@ class Inbox:
         self.relock_due: dict[int, float] = {}          # sổ có tháng máy mới mở, chưa tới hạn khóa lại → lúc tới hạn
         self.relocking = False
         self.machine_seen: dict[int, list[dict]] = {}   # việc máy làm hôm nay theo Lịch sử, chờ nạp vào auto_log
-        self.header_todo: set[int] = set()   # sổ có chuyến tách được theo tên cột (lượt nền vừa đọc), khi bật `headers`
         self.table_todo: set[int] = set()   # sổ có chuyến chưa giá ở tháng mở (lượt nền vừa đọc), khi bật `table`
         self.seeded_day: str | None = None
         self.stopped = threading.Event()   # đặt để dừng nhịp nền (test)
@@ -453,23 +386,10 @@ class Inbox:
                 self.versions[customer_id] = ledger.get("version")
             with contextlib.suppress(Exception):   # đọc Lịch sử của máy hỏng không làm sổ thành `failed`
                 self._note_machine(customer_id, ledger)
-            self._note_headers(runner, customer_id, ledger)
             self._note_table(customer_id, ledger)
             return customer_id, summarize(customer_id, self.project(runner, ledger, ACTOR)), True
         except Exception:  # noqa: BLE001  một sổ lỗi không chặn sổ khác; sổ đó vào `failed`
             return customer_id, None, False
-
-    def _note_headers(self, runner, customer_id: int, ledger: dict[str, Any]) -> None:
-        """Nhớ sổ có chuyến máy tách được theo tên cột; không cộng vào việc của sổ (máy tự làm, không ai phải bấm)."""
-        found = False
-        if auto_enabled("headers"):
-            with contextlib.suppress(Exception):   # prices.json hỏng: không có việc tách, sổ vẫn tính
-                found = bool(writable(header_projection(runner, ledger, ACTOR)[1]))
-        with self.lock:
-            if found:
-                self.header_todo.add(customer_id)
-            else:
-                self.header_todo.discard(customer_id)
 
     def _note_table(self, customer_id: int, ledger: dict[str, Any]) -> None:
         """Nhớ sổ có chuyến chưa giá ở tháng mở để máy tra bảng giá (BANG-GIA-06); không cộng vào việc của sổ."""
@@ -629,22 +549,20 @@ class Inbox:
         self._seed_log()   # trước các bước máy của lượt này, để RAM chưa có việc nào của lượt
         errors_before = self.auto_errors
         self._relock(shared)
-        text, trips, prices, road, ps, headers, table = (auto_enabled(kind) for kind in AUTO_KINDS)
+        text, trips, road, ps, table = (auto_enabled(kind) for kind in AUTO_KINDS)
 
         def pasting(book: dict) -> bool:
             return bool((trips and book["trips_new"] - book["road_new"]) or (road and book["road_new"]))
         with self.lock:
-            header_todo = set(self.header_todo) & set(customers) if headers else set()   # sổ thôi active thì bỏ
-            self.header_todo &= set(customers)
-            table_todo = set(self.table_todo) & set(customers) if table else set()
+            table_todo = set(self.table_todo) & set(customers) if table else set()   # sổ thôi active thì bỏ
             self.table_todo &= set(customers)
         due = self._removal_due(books) if trips else {}
         todo = sorted({cid for cid, book in books.items() if (text and book["text_diff"]) or pasting(book)
                        or (trips and book["container_fix"])
-                       or (prices and book["prices_auto"]) or (ps and book["ps_auto"])} | header_todo | table_todo | set(due))
+                       or (ps and book["ps_auto"])} | table_todo | set(due))
         if todo and key is not None:
             for customer_id in todo:
-                # Sổ chỉ có việc tách theo tên cột thì không có trong `books` (việc máy không cộng vào việc của sổ).
+                # Sổ chỉ có việc điền giá theo bảng thì không có trong `books` (việc máy không cộng vào việc của sổ).
                 book = books.get(customer_id) or NO_WORK
                 with self.lock:
                     before = self.versions.get(customer_id)
@@ -661,17 +579,11 @@ class Inbox:
                         self._auto_trips(SharedReads(shared.runner), customer_id)
                     if road and book["road_new"]:
                         self._auto_road(SharedReads(shared.runner), customer_id)
-                    if prices and (book["prices_auto"] or pasting(book)):
-                        # Sau lượt dán: chuyến máy vừa đưa vào sổ (chưa giá) nhận giá Sheet ngay trong lượt này.
-                        self._auto_prices(shared, customer_id)
                     if table and (customer_id in table_todo or pasting(book)):
-                        # Sau giá Sheet: chuyến máy vừa đưa vào sổ, hay chuyến chưa giá ở tháng mở, nhận giá theo bảng giá (BANG-GIA-06).
+                        # Sau lượt dán: chuyến máy vừa đưa vào sổ, hay chuyến chưa giá ở tháng mở, nhận giá theo bảng giá (BANG-GIA-06).
                         self._auto_table(shared, customer_id)
                     if ps and book["ps_auto"]:
                         self._auto_ps(shared, customer_id)
-                    if headers:
-                        # Sau giá: chuyến máy vừa ghi giá (phụ phí một khoản Khác) được tách theo tên cột ngay trong lượt này.
-                        self._auto_headers(shared, customer_id)
                 except Exception as exc:  # noqa: BLE001  lỗi lạ ở một sổ dừng các bước máy của sổ đó, không dừng sổ khác hay cả lượt
                     self._error("bước máy", customer_id, exc)
                 result = self._one(shared, customer_id)
@@ -1005,51 +917,6 @@ class Inbox:
                 self._error(step, customer_id, out.get("error") or "INCOMPLETE")
                 return
 
-    def _auto_prices(self, runner, customer_id: int) -> None:
-        """Ghi giá Sheet của một sổ bằng đúng đường của nút "Ghi N giá từ Sheet" (`write_price_items`), MAY-GIA-01.
-
-        Chỉ dòng `auto_prices`; gom theo tháng nợ của chuyến, tháng khóa chỉ mở rồi khóa lại một lần cho cả tháng. Khóa chống ghi
-        trùng cố định theo (bản chụp giá, đích, ô) như nút. Lỗi ở một sổ dừng sổ đó, lượt sau thử lại.
-        """
-        try:
-            ledger = runner.run("get_ledger", {"customer_id": customer_id}, AUTO_ACTOR)
-            projection = price_projection(runner, ledger, AUTO_ACTOR)
-        except (ApiError, ValueError) as exc:
-            self._error("đọc giá", customer_id, exc)
-            return
-        rows = auto_prices(projection)
-        if not rows:
-            return
-        digest, key = projection.get("snapshot_sha256"), f"{AUTO_ACTOR}:prices:{customer_id}"
-        months: dict[str, list[dict[str, Any]]] = {}
-        for row in rows:
-            months.setdefault(row["month"], []).append(row)
-        version = ledger.get("version")
-        for month in sorted(months):
-            batch, out = months[month], {}
-
-            def write(at, batch=batch, out=out):
-                out.update(write_price_items(batch, customer_id, at, digest, key, runner, AUTO_ACTOR)[1])
-                return out["version"] if out.get("complete") else \
-                    runner.run("get_ledger", {"customer_id": customer_id}, AUTO_ACTOR)["version"]
-            try:
-                version = in_month(runner, customer_id, version, ledger, month, key, write)
-            except ApiError as exc:
-                self._error("ghi giá", customer_id, exc)
-                return
-            with self.lock:
-                for row in batch[:out.get("written", 0)]:
-                    self.auto_log.appendleft({"at": self.clock(), "kind": "price", "customer_id": customer_id,
-                                              "container": row.get("container"), "date": row.get("date"), "month": month,
-                                              "unit_price_vnd": row.get("sheet_unit_price_vnd"),
-                                              "other_fee_vnd": row.get("sheet_other_fee_vnd"),
-                                              "before_unit_price_vnd": row.get("web_unit_price_vnd"),
-                                              "before_other_fee_vnd": row.get("web_other_fee_vnd"),
-                                              "locked": bool(row.get("month_locked"))})
-            if not out.get("complete"):
-                self._error("ghi giá", customer_id, out.get("error") or "INCOMPLETE")
-                return
-
     def _auto_table(self, runner, customer_id: int) -> None:
         """Điền giá theo bảng giá cho chuyến chưa có giá ở tháng mở, bằng đúng lệnh của nút "Điền giá theo bảng" (BANG-GIA-06).
 
@@ -1106,50 +973,6 @@ class Inbox:
                 self._error("tách phụ phí", customer_id, out.get("error") or "INCOMPLETE")
                 break
         # COT-PHU-PHI-02 (7): máy thôi tự thêm cột; khoản của loại chưa có cột nằm ở cột Khác tới khi người bấm + Cột phí.
-
-    def _auto_headers(self, runner, customer_id: int) -> None:
-        """Tách phụ phí theo tên cột tab khách của một sổ (TACH-PHI-TIEU-DE-01), như `_auto_ps` nhưng nguồn là `prices.json`.
-
-        Chỉ dòng `READY`/`MONTH_LOCKED` của `v7_header_fees.plan_rows`: tổng ô phí bằng đúng TOTAL − đơn giá và bằng tổng phụ
-        phí trên web, nên không đổi tiền. Gom theo tháng, tháng khóa chỉ mở rồi khóa lại một lần. Không thêm cột (COT-PHU-PHI-02
-        (7)). Lỗi ở một sổ dừng sổ đó, lượt sau thử lại.
-        """
-        try:
-            ledger = runner.run("get_ledger", {"customer_id": customer_id}, AUTO_ACTOR)
-            digest, plans = header_projection(runner, ledger, AUTO_ACTOR)
-        except Exception as exc:  # noqa: BLE001  prices.json lạ không được làm lượt nền kẹt `running`
-            self._error("đọc tên cột phụ phí", customer_id, exc)
-            return
-        items = writable(plans)
-        if not items:
-            return
-        key = f"{AUTO_ACTOR}:headers:{customer_id}"
-        months: dict[str, list[dict[str, Any]]] = {}
-        for item in items:
-            months.setdefault(str(item["target"]["month"])[:7], []).append(item)
-        version = ledger.get("version")
-        locked_months = set(_locked_months(ledger, set(months)))
-        for month in sorted(months):
-            batch, out = months[month], {}
-
-            def write(at, batch=batch, out=out):
-                out.update(write_header_items(batch, customer_id, at, digest, key, runner, AUTO_ACTOR)[1])
-                return out["version"] if out.get("complete") else \
-                    runner.run("get_ledger", {"customer_id": customer_id}, AUTO_ACTOR)["version"]
-            try:
-                version = in_month(runner, customer_id, version, ledger, month, key, write)
-            except ApiError as exc:
-                self._error("tách phụ phí theo tên cột", customer_id, exc)
-                break
-            done = batch[:out.get("written", 0)]
-            with self.lock:
-                for item in done:
-                    self.auto_log.appendleft({"at": self.clock(), "kind": "ps", "source": "header", "customer_id": customer_id,
-                                              "container": item["row"].get("container"), "date": item["row"].get("date"),
-                                              "month": month, "locked": month in locked_months})
-            if not out.get("complete"):
-                self._error("tách phụ phí theo tên cột", customer_id, out.get("error") or "INCOMPLETE")
-                break
 
     def auto_today(self) -> list[dict[str, Any]]:
         """Việc máy đã ghi hôm nay qua hộp chờ, mới trước, cho tab Máy chạy (MAY-CHAY-01). Chỉ đọc trong RAM, không chạm DB. Giờ theo VN."""
@@ -1236,22 +1059,18 @@ class Inbox:
             done_today = [entry for entry in self.auto_log if _vn_day(entry["at"]) == today]
             text_done = [entry for entry in done_today if "kind" not in entry]
             trip_done = [entry for entry in done_today if entry.get("kind") == "trip"]
-            price_done = [entry for entry in done_today if entry.get("kind") == "price"]
             ps_done = [entry for entry in done_today if entry.get("kind") == "ps"]
             table_done = [entry for entry in done_today if entry.get("kind") == "table"]
             auto = {"text_enabled": auto_enabled("text"), "trips_enabled": auto_enabled("trips"),
-                    "prices_enabled": auto_enabled("prices"), "ps_enabled": auto_enabled("ps"),
-                    "headers_enabled": auto_enabled("headers"), "table_enabled": auto_enabled("table"),
+                    "ps_enabled": auto_enabled("ps"), "table_enabled": auto_enabled("table"),
                     "last_run": iso(self.auto_run_at), "errors": self.auto_errors,
                     "today_count": len(text_done), "today_books": len({entry["customer_id"] for entry in text_done}),
                     "today_trips": len(trip_done), "today_trip_books": len({entry["customer_id"] for entry in trip_done}),
                     "today_trips_pending": sum(1 for entry in trip_done if entry.get("pending")),
-                    "today_prices": len(price_done), "today_price_books": len({entry["customer_id"] for entry in price_done}),
                     "today_ps": len(ps_done), "today_ps_books": len({entry["customer_id"] for entry in ps_done}),
                     "today_table": len(table_done), "today_table_books": len({entry["customer_id"] for entry in table_done}),
                     "items": [{**entry, "at": iso(entry["at"])} for entry in text_done[:100]],
                     "trip_items": [{**entry, "at": iso(entry["at"])} for entry in trip_done[:100]],
-                    "price_items": [{**entry, "at": iso(entry["at"])} for entry in price_done[:100]],
                     "ps_items": [{**entry, "at": iso(entry["at"])} for entry in ps_done[:100]],
                     "table_items": [{**entry, "at": iso(entry["at"])} for entry in table_done[:100]]}
             return {"state": state, "computed_at": iso(self.computed_at), "auto": auto, "debt_sheet_off": debt_sheet_off(),

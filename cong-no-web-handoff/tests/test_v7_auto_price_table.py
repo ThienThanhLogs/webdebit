@@ -124,8 +124,7 @@ class InboxTableTests(unittest.TestCase):
                     return test.ledgers[payload["customer_id"]]
                 return test.runner.run(function, payload, actor)
         self.inbox = v7_inbox.Inbox(lambda runner, ledger, actor: {
-            "sheet_sync": {"items": [], "removed_items": []}, "sheet_receipts": {"ready": [], "review": []},
-            "sheet_prices": {"ready": [], "review": []}, "ps_fees": {"ready": [], "review": []}},
+            "sheet_sync": {"items": [], "removed_items": []}, "ps_fees": {"ready": [], "review": []}},
             lambda: (str(self.path),), clock=lambda: NOW)
         self.outer = Runner()
 
@@ -153,7 +152,7 @@ class InboxTableTests(unittest.TestCase):
         self.assertEqual((auto["table_enabled"], auto["today_table"], auto["today_table_books"], auto["errors"]), (True, 1, 1, 0))
         self.assertEqual({(i["customer_id"], i["container"], i["unit_price_vnd"], i["tier"]) for i in auto["table_items"]},
                          {(1, "FAKE0000011", "75000000", "khach")})
-        self.assertEqual((auto["today_prices"], auto["today_trips"]), (0, 0))   # đếm riêng, không vào giá Sheet hay chuyến
+        self.assertEqual(auto["today_trips"], 0)   # đếm riêng, không vào chuyến máy dán
 
     def test_error_counts_and_next_round_retries(self):
         self.runner.fail_on = 11
@@ -166,8 +165,7 @@ class InboxTableTests(unittest.TestCase):
     def test_runs_after_machine_trips_in_the_same_pass(self):
         self.ledgers[1] = ledger(trip(11, price="75000000"))   # chưa có chuyến chưa giá lúc đọc: chỉ chuyến máy sắp dán
         self.inbox.project = lambda runner, ledger, actor: {
-            "sheet_sync": {"items": [{"sync_state": "NEW"}], "removed_items": []}, "sheet_receipts": {"ready": [], "review": []},
-            "sheet_prices": {"ready": [], "review": []}, "ps_fees": {"ready": [], "review": []}}
+            "sheet_sync": {"items": [{"sync_state": "NEW"}], "removed_items": []}, "ps_fees": {"ready": [], "review": []}}
         order = []
         with patch.object(v7_inbox.Inbox, "_auto_trips", lambda inbox, runner, c: order.append(("trips", c))), \
                 patch.object(v7_inbox.Inbox, "_auto_table", lambda inbox, runner, c: order.append(("table", c))):

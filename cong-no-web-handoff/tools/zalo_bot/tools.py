@@ -888,7 +888,7 @@ def viec_can_lam(ctx: Context, args: dict) -> dict:
             "so_so_con_viec": len(rows), "theo_viec": by_key, "loai": kind, "cac_so": listed,
             "so_so_khong_hien": len(shown) - len(listed),
             "may_hom_nay": {"so_o_chu": auto.get("today_count"), "so_chuyen_moi": auto.get("today_trips"),
-                            "so_gia_theo_sheet": auto.get("today_prices"), "so_gia_theo_bang_gia": auto.get("today_table"),
+                            "so_gia_theo_bang_gia": auto.get("today_table"),
                             "so_phu_phi_ps": auto.get("today_ps")},
             "ghi_chu_bot": "so_so_con_viec là số sổ trên menu Quản trị; theo_viec: so_so là số sổ có việc đó, so_viec là số mục. "
                            "cac_so là từng sổ còn việc (có loai thì chỉ sổ có việc đó), sổ nhiều việc trước, kèm số mục từng việc; "
@@ -1024,7 +1024,7 @@ def chi_tiet_viec(ctx: Context, args: dict) -> dict:
     return {**_book(ctx, customer, "Việc cần làm", f"/so-khach-v7-live.html?customer={customer}", ledger),
             "pham_vi": "Mọi tháng của sổ", "so_viec": len(rows), "chi_tiet": rows[offset:offset + 20],
             "bo_qua_tiep": offset + 20 if len(rows) > offset + 20 else None,
-            "nguon_chua_doc_duoc": [key for key in ("sheet_sync", "sheet_road", "sheet_prices", "sheet_receipts", "ps_fees")
+            "nguon_chua_doc_duoc": [key for key in ("sheet_sync", "sheet_road", "ps_fees")
                                    if (ledger.get(key) or {}).get("unavailable")],
             "dang_tinh": inbox.get("state") == "computing", "so_so_chua_tinh_duoc": len(inbox.get("failed") or []),
             "ghi_chu_bot": "Không suy chuyến từ số đếm. ma_chuyen trống: việc cấp sổ hoặc dòng nguồn chưa vào sổ; "

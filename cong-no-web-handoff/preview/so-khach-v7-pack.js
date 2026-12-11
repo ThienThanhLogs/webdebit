@@ -1560,41 +1560,6 @@ const SoKhachV7Model = (() => {
     return vnd(afterVnd) - vnd(beforeVnd);
   }
 
-  // Ghi giá từ Sheet (specs/v7-price-queue.md): tiền là chuỗi số nguyên từ server; phụ phí null = 0 khi có đơn giá (V7-BE).
-  function sheetPriceAmount(item) {
-    return vnd(item.sheet_unit_price_vnd) + (item.sheet_other_fee_vnd == null ? 0n : vnd(item.sheet_other_fee_vnd));
-  }
-
-  // Giá Sheet ở mục "Cần xem" có thể âm (giảm trừ): đọc có dấu, chỉ để hiển thị.
-  function sheetVnd(value) {
-    return value == null ? null : vnd(value, true);
-  }
-
-  function planSheetPrices(ready, totalOutstandingVnd) {
-    const increaseVnd = ready.reduce((sum, item) => sum + sheetPriceAmount(item), 0n);
-    const beforeVnd = vnd(totalOutstandingVnd, true);   // khách đang dư thì tổng còn nợ âm
-    return { count: ready.length, increaseVnd, beforeVnd, afterVnd: beforeVnd + increaseVnd };
-  }
-
-  function planSheetPriceConflicts(items, totalOutstandingVnd) {
-    const beforeVnd = vnd(totalOutstandingVnd, true);
-    const deltaVnd = items.reduce((sum, item) => {
-      const oldAmount = item.target_kind === 'legacy' ? vnd(item.web_total_vnd, true)
-        : vnd(item.web_unit_price_vnd, true) + (item.web_other_fee_vnd == null ? 0n : vnd(item.web_other_fee_vnd, true));
-      const newAmount = vnd(item.sheet_unit_price_vnd, true)
-        + (item.sheet_other_fee_vnd == null ? 0n : vnd(item.sheet_other_fee_vnd, true));
-      return sum + newAmount - oldAmount;
-    }, 0n);
-    return { beforeVnd, afterVnd: beforeVnd + deltaVnd, deltaVnd };
-  }
-
-  // Ghi phiếu thu từ Sheet (specs/v7-receipt-queue.md): tiền là chuỗi số nguyên dương từ server.
-  function planSheetReceipts(ready, totalOutstandingVnd) {
-    const totalVnd = ready.reduce((sum, item) => sum + vnd(item.amount_vnd), 0n);
-    const beforeVnd = vnd(totalOutstandingVnd, true);
-    return { count: ready.length, totalVnd, beforeVnd, afterVnd: beforeVnd - totalVnd };
-  }
-
   // Bước xem lại trước khi ghi một phiếu thu tay (SO-GON-04 H5): tổng còn nợ trước → sau; sau âm là khách dư (creditVnd).
   // Phần trừ nợ từng tháng do server quyết định (record_receipt rồi phân bổ lại mọi phiếu), trang không tính trước.
   function planReceiptPreview(totalOutstandingVnd, amountVnd) {
@@ -2385,7 +2350,7 @@ const SoKhachV7Model = (() => {
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, monthSeries, creditOf, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    sheetPriceAmount, sheetVnd, priceTableChange, planSheetPrices, planSheetPriceConflicts, planSheetReceipts, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
+    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();
@@ -2777,13 +2742,13 @@ if (typeof module !== 'undefined') module.exports = TinhHinhModel;
     // gentle (hàng đợi ghi nền): vẽ qua onPatched để không thay #app giữa lúc người dùng đang gõ ô kế tiếp.
     const read = options => track(readLedger(options));
     // Audit 19/11/2026 (A05): lần đọc bắt đầu trước một lần đọc đã cài (thường là lần đọc lại ngay sau lệnh ghi) mà trả về sau
-    // thì không cài, kể cả cùng version — phần chiếu (giá Sheet…) đổi được khi version sổ không đổi. Bản có version nhỏ hơn bản
+    // thì không cài, kể cả cùng version — phần chiếu (chuyến Sheet, PS…) đổi được khi version sổ không đổi. Bản có version nhỏ hơn bản
     // đang giữ cũng không cài. Lần đọc bị bỏ vẫn trả về (bản sổ đang giữ) để người chờ không treo, và không vẽ lại.
     let readStarted = 0, readInstalled = 0, seenRaw = null;
     // Phần chiếu không phải số dư. Lượt `book` giữ màu đang có cho tới lượt đọc đầy đủ.
     // `background` (màu Sheet sau khi ghi, tự cập nhật 60 giây): trong lúc chờ mà người dùng đã gõ, mở câu hỏi hay gửi lệnh
     // (isBusy) thì bỏ bản này. Không đổi cả bản đang giữ, để lệnh gửi từ màn cũ vẫn mang phiên bản của màn cũ.
-    const projectionKeys = ['sheet_sync', 'sheet_prices', 'sheet_receipts', 'ps_fees', 'insurance', 'sheet_road', 'sheet_details', 'booking_missing'];
+    const projectionKeys = ['sheet_sync', 'ps_fees', 'insurance', 'sheet_road', 'booking_missing'];
     async function readLedger({ gentle = false, book = false, paint = false, background = false } = {}) {
       const generation = ++readStarted;
       const early = book ? null : prefetched();
@@ -3324,13 +3289,13 @@ const SoKhachV7Ctx = (() => {
   'use strict';
   const FIELDS = {
     // Lõi: dữ liệu và hàm dùng chung.
-    root: ['core', 'giá trị', 'act ask cols contact copy debit detail edit entry fee history loc month offset overview pay phone presence price ps receipts sheet split tabs trips vat', 'phần tử #app chứa cả sổ'],
-    model: ['core', 'giá trị', 'act ask cols debit edit entry fee history month offset overview price ps receipts sheet split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
-    api: ['core', 'giá trị', 'ask cols contact debit edit entry fee history images offset overview price ps receipts sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
+    root: ['core', 'giá trị', 'act ask cols contact copy debit edit entry fee history loc month offset overview pay phone presence price ps sheet split tabs trips vat', 'phần tử #app chứa cả sổ'],
+    model: ['core', 'giá trị', 'act ask cols debit edit entry fee history month offset overview price ps split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
+    api: ['core', 'giá trị', 'ask cols contact debit edit entry fee history images offset overview price ps sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'contact debit edit entry offset presence price split tabs', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
-    customerId: ['core', 'giá trị', 'contact debit entry images offset presence price ps receipts sheet split tabs', 'mã khách của sổ đang mở'],
-    escape: ['core', 'hàm', 'act ask cols contact debit detail edit entry fee history images month offset overview pay phone price ps receipts sheet split tabs trips vat', 'thoát HTML (CongNoFormat.esc)'],
-    fmt: ['core', 'hàm', 'ask detail edit entry history month pay price trips', 'chuỗi VND nguyên → "1.234.567"; trống → "–"'],
+    customerId: ['core', 'giá trị', 'contact debit entry images offset presence price ps sheet split tabs', 'mã khách của sổ đang mở'],
+    escape: ['core', 'hàm', 'act ask cols contact debit edit entry fee history images month offset overview pay phone price ps sheet split tabs trips vat', 'thoát HTML (CongNoFormat.esc)'],
+    fmt: ['core', 'hàm', 'ask edit entry history month pay price trips', 'chuỗi VND nguyên → "1.234.567"; trống → "–"'],
     cell: ['core', 'hàm', 'pay trips', 'ô <td> chữ đã thoát'],
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
     empty: ['core', 'hàm', 'trips', 'ô <td> trống'],
@@ -3338,7 +3303,7 @@ const SoKhachV7Ctx = (() => {
     dateText: ['core', 'hàm', 'ask contact edit entry fee history images month offset pay price ps sheet split trips', 'yyyy-mm-dd → dd/mm/yyyy'],
     sheetDay: ['core', 'hàm', 'trips', 'ngày trong ô Sheet (số ngày Excel, ISO có giờ) → dd/mm/yyyy'],
     dateInput: ['core', 'hàm', 'edit offset', 'dd/mm/yyyy gõ vào → yyyy-mm-dd'],
-    monthKey: ['core', 'hàm', 'ask cols contact edit entry fee history loc month overview pay price ps receipts sheet', 'ngày/tháng → "yyyy-mm"'],
+    monthKey: ['core', 'hàm', 'ask cols contact edit entry fee history loc month overview pay price ps sheet', 'ngày/tháng → "yyyy-mm"'],
     monthLabel: ['core', 'hàm', 'ask contact debit edit entry history month overview pay price ps sheet split vat', '"yyyy-mm" → "7/2026"'],
     liveOpenMonth: ['core', 'giá trị', 'edit entry month overview', 'tháng hiện tại theo đồng hồ máy (giờ VN), khi server chưa trả today_month'],
     methods: ['core', 'giá trị', 'edit entry split', 'các hình thức thu'],
@@ -3349,11 +3314,11 @@ const SoKhachV7Ctx = (() => {
     resolvableSheetFields: ['core', 'giá trị', 'sheet', 'cột lệch Sheet được lấy theo Sheet'],
     moneyText: ['core', 'hàm', 'edit entry', 'chữ gõ vào → chuỗi VND nguyên (qua model)'],
     referenceFields: ['core', 'hàm', 'entry offset', 'ô Tham chiếu của khung Ghi phiếu thu → { reference }'],
-    showNotice: ['core', 'hàm', 'act ask cols copy edit entry fee images month offset price ps receipts sheet split', 'băng thông báo trên sổ'],
-    renderSnapshot: ['core', 'hàm', 'ps receipts sheet', 'vẽ cả sổ từ một bản GET'],
-    redraw: ['core', 'hàm', 'detail edit fee images loc month pay price', 'vẽ lại từ bản đang có (không tải lại)'],
+    showNotice: ['core', 'hàm', 'act ask cols copy edit entry fee images month offset price ps sheet split', 'băng thông báo trên sổ'],
+    renderSnapshot: ['core', 'hàm', 'ps sheet', 'vẽ cả sổ từ một bản GET'],
+    redraw: ['core', 'hàm', 'edit fee images loc month pay price', 'vẽ lại từ bản đang có (không tải lại)'],
     redrawWhenFree: ['core', 'hàm', 'fee images price', 'vẽ lại vì dữ liệu về muộn: trong #app đang có dòng hỏi hay ô đang gõ thì hoãn tới khi hết'],
-    submit: ['core', 'hàm', 'ask edit entry fee images ps sheet vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
+    submit: ['core', 'hàm', 'ask edit entry fee images ps vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit month price trips', 'khung cột hiện tại: count, trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols contact edit fee history ps trips', 'mã loại phụ phí → tên'],
     feeTypes: ['core+fee', 'đọc/ghi', 'cols debit edit fee', 'danh mục loại phụ phí (fee nạp)'],
@@ -3363,7 +3328,7 @@ const SoKhachV7Ctx = (() => {
     feeEmpty: ['core', 'đọc', 'month', 'số cột riêng trống cả tháng đang xem (SO-GON-07)'],
     feeShowAll: ['core', 'đọc', 'month', 'đang hiện cả cột phí trống: tháng mở, hoặc đã bấm nút (SO-GON-07 sửa đổi 25/11/2026)'],
     toggleFeeColumns: ['core', 'hàm', 'month', 'đổi tạm hiện/ẩn cột phí trống của tháng đang xem rồi vẽ lại (SO-GON-07)'],
-    snapshot: ['core', 'đọc', 'ask cols contact debit edit entry fee history images month offset overview price ps receipts sheet split trips vat', 'bản GET đang vẽ'],
+    snapshot: ['core', 'đọc', 'ask cols contact debit edit entry fee history images offset overview price ps sheet split trips vat', 'bản GET đang vẽ'],
     historyOpen: ['core+edit', 'đọc/ghi', 'edit history', 'khung Lịch sử đang mở'],
     busyChecks: ['core', 'danh sách', 'act ask cols core debit entry fee images price split', 'hàm báo đang mở khung/nhập dở → tạm dừng tự cập nhật'],
     // Phần vẽ vùng màn hình.
@@ -3372,12 +3337,6 @@ const SoKhachV7Ctx = (() => {
     overviewPane: ['overview', 'hàm', 'tabs', 'khung thẻ Tình hình vẽ từ bản GET đang vẽ (TRANG-KHACH-01, PR A2)'],
     contactPane: ['contact', 'hàm', 'tabs', 'khung thẻ Trao đổi hoặc Hồ sơ vẽ từ bản GET đang vẽ (TRANG-KHACH-01, PR A3)'],
     historyList: ['history', 'hàm', 'core', 'phần thân khung Lịch sử từ bản GET đang vẽ; thân GET không có events thì nạp riêng khi khung mở, theo version (MO-SO-NHANH-02)'],
-    detailOn: ['detail', 'hàm', 'month', 'sổ đang hiện bảng chi tiết thay bảng chuyến (SO-CHI-TIET-01)'],
-    detailCount: ['detail', 'hàm', 'month', 'số chuyến của tháng trên bảng chi tiết'],
-    detailMissing: ['detail', 'hàm', 'month', 'số chuyến chưa có giá của tháng trên bảng chi tiết'],
-    detailTools: ['detail', 'hàm', 'month', 'chip lọc, Gọn | Đủ cột, nút đổi về bảng sổ của một tháng; sổ không có bảng chi tiết thì rỗng'],
-    detailTable: ['detail', 'hàm', 'month', 'bảng chi tiết của một tháng'],
-    detailShowMissing: ['detail', 'hàm', 'month', 'bật lọc Chưa có giá của một tháng (bấm nhãn "N chưa giá" ở đầu tháng)'],
     legacyTripRow: ['trips', 'hàm', 'month', 'hàng chuyến của dòng sổ gốc'],
     webTripRow: ['trips', 'hàm', 'month', 'hàng chuyến web'],
     sheetPendingRows: ['trips', 'hàm', 'month', 'hàng chuyến Sheet chờ duyệt/lệch chưa nối'],
@@ -3388,7 +3347,7 @@ const SoKhachV7Ctx = (() => {
     shownMonthKey: ['month', 'hàm', 'cols core', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
     shownMonthOpen: ['month', 'hàm', 'core', 'tháng sẽ vẽ có sửa được không: tháng mở hiện đủ cột phí (SO-GON-07 sửa đổi 25/11/2026)'],
     monthsAfterRender: ['month', 'hàm', 'core', 'cuộn tới tháng của ?month= và tô chip tháng đang xem sau khi vẽ'],
-    showMonth: ['month', 'hàm', 'edit entry overview ps receipts sheet', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
+    showMonth: ['month', 'hàm', 'edit entry overview ps sheet', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
     locAfterRender: ['loc', 'hàm', 'core', 'tô dòng và thanh ?loc= sau khi vẽ'],
     locMonths: ['loc', 'hàm', 'month', 'tháng có dòng ?loc= cần xử lý (để tự hiện chi tiết)'],
     bookWork: ['month', 'hàm', 'overview', 'việc chờ của cả sổ theo loại, cộng mọi chip tháng (thẻ Sổ và thẻ Tình hình cùng số)'],
@@ -3398,7 +3357,6 @@ const SoKhachV7Ctx = (() => {
     contactShown: ['contact', 'hàm', 'tabs', 'vừa mở một thẻ: thẻ Trao đổi, Hồ sơ đọc lần nhắc, chat, hạn trả, bảng giá khi cần'],
     showLoc: ['loc', 'hàm', 'month overview', 'mở ?loc= ngay trong trang, không tải lại (việc chờ ở thẻ Tình hình)'],
     reviewReasonText: ['history', 'giá trị', 'edit', 'lý do CHỜ KIỂM → câu tiếng Việt'],
-    decoratePrices: ['sheet', 'hàm', 'core', 'gợi ý giá Sheet trên ô Đơn giá sau khi vẽ'],
     todayIso: ['offset', 'hàm', 'contact edit entry overview split', 'hôm nay (giờ VN) dạng yyyy-mm-dd'],
     startOffset: ['offset', 'hàm', 'entry', 'kiểm phiếu CẤN TRỪ của khung Ghi phiếu thu và mở hộp xác nhận cấn trừ'],
     openOffsetReceipt: ['offset', 'hàm', 'act edit', 'mở hỏi hủy/sửa khoản cấn trừ'],
@@ -3423,6 +3381,7 @@ const SoKhachV7Ctx = (() => {
     afterOffsetSaved: ['entry', 'hàm', 'offset', 'cấn trừ ghi xong: khung Ghi phiếu thu về trống và đóng'],
     openSplit: ['split', 'hàm', 'entry', 'mở khung Một lần chuyển cho nhiều sổ, điền sẵn chữ đang gõ ở khung Ghi phiếu thu (PHIEU-WEB-01)'],
     // Móc: lõi/phần khác gọi bằng ?. — phần không cài được (thiếu DOM, thiếu Presence) thì không có.
+    newTripsAfterRender: ['sheet', 'móc', 'core', 'dải "n chuyến mới từ Sheet chờ duyệt" trên thanh việc, sau khi vẽ'],
     removedAfterRender: ['sheet', 'móc', 'core', 'báo dòng Sheet không còn, sau khi vẽ'],
     roadChoicesAfterRender: ['sheet', 'móc', 'core', 'chuyến bộ chờ chọn sổ (WEB-CHINH-01): dải và khung chọn sổ, sau khi vẽ'],
     feeAfterRender: ['fee', 'móc', 'core', 'khôi phục khung phụ phí sau khi vẽ'],
@@ -3442,8 +3401,6 @@ const SoKhachV7Ctx = (() => {
     priceAfterRender: ['price', 'móc', 'core', 'chữ nhỏ giá theo bảng ở ô Đơn giá sau khi vẽ'],
     priceTableOn: ['price', 'móc', 'core', 'sổ có bảng giá: ô Đơn giá có thể in nhãn "≠ bảng" hay lý do thiếu giá nên cột rộng 136px (SO-GON-08 gói 8)'],
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
-    receiptButton: ['receipts', 'móc', 'core', 'nút ghi phiếu thu từ Sheet ở đầu sổ'],
-    receiptsAfterRender: ['receipts', 'móc', 'core', 'khung phiếu thu Sheet sau khi vẽ'],
     phoneAfterRender: ['phone', 'móc', 'core', 'bảng chuyến ba cột và khung chi tiết trên điện thoại, sau khi vẽ (DIEN-THOAI-CHUYEN-01)'],
   };
   const PARTS = [
@@ -3465,10 +3422,8 @@ const SoKhachV7Ctx = (() => {
     ['price', 'so-khach-v7-price-ui.js', []],
     ['vat', 'so-khach-v7-vat-ui.js', []],
     ['ps', 'so-khach-v7-ps-ui.js', []],
-    ['receipts', 'so-khach-v7-receipt-ui.js', []],
     ['split', 'so-khach-v7-split-ui.js', []],
     ['entry', 'so-khach-v7-entry-ui.js', []],
-    ['detail', 'so-khach-v7-detail-ui.js', []],
     ['trips', 'so-khach-v7-trips-ui.js', ['rowPick', 'rowMore']],
     ['pay', 'so-khach-v7-pay-ui.js', ['rowMore']],
     ['month', 'so-khach-v7-month-ui.js', ['legacyTripRow', 'webTripRow', 'sheetPendingRows', 'bookingMissingRows', 'payRows', 'rowPick', 'rowMore']],
@@ -3999,97 +3954,22 @@ globalThis.LichSuCau = (() => {
     Object.assign(ctx, { reviewReasonText, historyList });
 };
 ;
-/* Sổ khách V7 bản live — Đối chiếu Sheet và ghi giá từ Sheet.
+/* Sổ khách V7 bản live — Đối chiếu chuyến theo Sheet: chuyến mới, ô khác Sheet, chuyến Sheet không còn, chuyến bộ chờ chọn sổ.
+ * Khối giá từ Sheet sổ nợ ("Ghi … giá từ Sheet", "Lấy Sheet" cho giá) gỡ ở đợt 3 của specs/go-ma-theo-sheet-so-no.md (11/12/2026).
  * Tách từ so-khach-v7-ui.js (29/10/2026) để các PR ít đụng nhau; nạp trước so-khach-v7-ui.js,
  * dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).sheet = ctx => {
   'use strict';
-  const { root, model, api, customerId, escape, spanOf, dateText, monthKey, monthLabel, sheetFieldLabel, resolvableSheetFields, showNotice, renderSnapshot, submit } = ctx;
-    // Ghi giá từ Sheet (specs/v7-price-queue.md): null | 'confirm' | 'review' | { error }; giữ qua lần vẽ lại.
-    let priceView = null;
-    let priceApproval = null;
-    const conflictSelection = new Set();
+  const { root, api, customerId, escape, spanOf, dateText, monthKey, monthLabel, sheetFieldLabel, resolvableSheetFields, showNotice, renderSnapshot } = ctx;
     // DUYET-TAI-HANG-01 (9/11/2026): chuyến mới duyệt ngay ở hàng của nó; thanh việc chỉ báo số và nút "Đến chuyến".
     const newRows = data => (data.sheet_sync?.items ?? []).filter(item => item.sync_state === 'NEW' && item.source_row != null);
     function newStrip(data, active) {
       const count = active ? newRows(data).length : 0;
       return count ? `<div class="price-strip sheet-new-strip"><span><strong>${count}</strong> chuyến mới từ Sheet chờ duyệt</span><button type="button" class="sheet-new-next">Đến chuyến${count > 1 ? ' tiếp' : ''}</button></div>` : '';
     }
-    // ---- Ghi giá từ Sheet: server chọn dòng chắc chắn (READY), trang chỉ hiện và gửi một lệnh cho cả lô ----
-    const priceRows = data => new Map([...(data.trips ?? []).map(row => [`trip-${row.id}`, row]),
-      ...(data.legacy_rows ?? []).map(row => [`legacy-${row.id}`, row])]);
-    const vndText = value => value == null ? '' : model.formatVnd(model.sheetVnd(value));
-    const conflictKey = item => `${item.target_kind}:${item.target_id}:${item.source_row}`;
-    const selectedConflicts = data => (data.sheet_prices?.review ?? []).filter(item =>
-      item.status === 'CONFLICT' && item.batchable && conflictSelection.has(conflictKey(item)));
-    function priceMonths(data, items) {
-      const rows = priceRows(data);
-      const keys = [...new Set(items.map(item => monthKey(rows.get(`${item.target_kind}-${item.target_id}`)?.month)).filter(Boolean))].sort();
-      return keys.map(key => `tháng ${monthLabel(key)}`).join(', ');
-    }
-    // Số Sheet là trước thuế; tháng sổ có VAT thì máy chủ cộng thêm VAT khi ghi, trang không tự tính (VAT-SO-02).
-    const vatNote = (data, items) => {
-      const rows = priceRows(data);
-      return items.some(item => model.vatAt(data.vat, monthKey(rows.get(`${item.target_kind}-${item.target_id}`)?.month)) !== null)
-        ? ` ${model.VAT_PREVIEW_NOTE}` : '';
-    };
-    function pricePanel(data) {
-      const ready = data.sheet_prices?.ready ?? [];
-      if (priceView === 'confirm' && ready.length) {
-        const plan = model.planSheetPrices(ready, data.total_outstanding_vnd);
-        return `<div class="price-panel confirm" role="region" aria-label="Xác nhận ghi giá từ Sheet"><p><strong>Ghi giá Sheet cho ${plan.count} chuyến ${escape(priceMonths(data, ready))}?</strong> Tổng còn nợ tăng <strong>${model.formatVnd(plan.increaseVnd)} đ</strong> (từ ${model.formatVnd(plan.beforeVnd)} lên ${model.formatVnd(plan.afterVnd)})${vatNote(data, ready)}. Phiếu thu tự phân bổ lại theo nợ cũ trước.</p><div class="price-actions"><button type="button" class="price-write primary">Ghi ${plan.count} giá</button><button type="button" class="price-cancel">Thôi</button></div></div>`;
-      }
-      if (priceView === 'conflict-confirm') {
-        const chosen = selectedConflicts(data);
-        const plan = model.planSheetPriceConflicts(chosen, data.total_outstanding_vnd);
-        return `<div class="price-panel confirm" role="region" aria-label="Xác nhận lấy giá Sheet đã chọn"><p><strong>Lấy Sheet cho ${chosen.length} dòng đã chọn?</strong> Tổng còn nợ dự kiến ${model.formatVnd(plan.beforeVnd)} đ → ${model.formatVnd(plan.afterVnd)} đ (chênh ${model.formatVnd(plan.deltaVnd)} đ)${vatNote(data, chosen)}. Phiếu thu tự phân bổ lại theo nợ cũ trước.</p><ul>${chosen.map(item => `<li><div class="what">${escape(item.container)} · ${escape(dateText(item.date))} · giá Web ${vndText(item.web_unit_price_vnd)} đ → Sheet ${vndText(item.sheet_unit_price_vnd)} đ<small>Phụ phí Web ${vndText(item.web_other_fee_vnd ?? '0')} đ → Sheet ${vndText(item.sheet_other_fee_vnd ?? '0')} đ</small></div></li>`).join('')}</ul><div class="price-actions"><button type="button" class="price-conflict-write primary">Ghi ${chosen.length} giá</button><button type="button" class="price-conflict-cancel">Quay lại</button></div></div>`;
-      }
-      if (priceView?.error) return `<div class="price-panel err" role="alert"><p><strong>${priceView.unknown ? 'Chưa rõ kết quả.' : 'Chưa ghi giá nào.'}</strong> ${escape(priceView.error)}</p><div class="price-actions"><button type="button" class="price-reload primary">Tải lại sổ</button></div></div>`;
-      if (priceView !== 'review') return '';
-      const rows = priceRows(data);
-      const line = item => {
-        const what = `${escape(item.container)} · ${escape(dateText(item.date))}`;
-        const month = monthKey(rows.get(`${item.target_kind}-${item.target_id}`)?.month);
-        if (item.status === 'MONTH_LOCKED') return `<li><div class="what">${what} · giá Sheet ${vndText(item.sheet_unit_price_vnd)} đ<small>Tháng ${monthLabel(month)} đang khóa nên chưa ghi được.</small></div><button type="button" class="price-unlock" data-month="${escape(month)}-01">Mở khóa tháng ${Number(month.slice(5))}</button></li>`;
-        if (item.status === 'CONFLICT') return `<li>${item.batchable ? `<input type="checkbox" class="price-conflict-select" aria-label="Chọn ${what} để lấy giá Sheet" data-key="${escape(conflictKey(item))}" ${conflictSelection.has(conflictKey(item)) ? 'checked' : ''}>` : ''}<div class="what">${what} · Web ${vndText(item.web_unit_price_vnd)} đ · Sheet ${vndText(item.sheet_unit_price_vnd)} đ<small>${item.batchable ? 'Web đã có giá khác Sheet.' : 'Cần xử lý riêng; không thể ghi hàng loạt.'}</small></div><button type="button" class="price-use-sheet" data-kind="${escape(item.target_kind)}" data-id="${escape(item.target_id)}" data-price="${escape(item.sheet_unit_price_vnd)}" data-fee="${escape(item.sheet_other_fee_vnd ?? '')}">Lấy Sheet</button></li>`;
-        if (item.status === 'MANUAL') {
-          // Hai lý do máy để người làm: phụ phí web đã chia theo loại (xét trước, như v7_price_queue), hoặc giá Sheet âm.
-          const row = rows.get(`${item.target_kind}-${item.target_id}`);
-          const typed = row?.has_typed_fee ?? row?.current?.has_typed_fee;
-          const negative = String(item.sheet_unit_price_vnd ?? '').startsWith('-');
-          if (negative && !typed) return `<li><div class="what">${what} · giá Sheet ${vndText(item.sheet_unit_price_vnd)} đ · phụ phí ${vndText(item.sheet_other_fee_vnd ?? '0')} đ<small>Sheet có số âm (giảm trừ). Nhập tay tại ô của chuyến.</small></div></li>`;
-          return `<li><div class="what">${what} · giá Sheet ${vndText(item.sheet_unit_price_vnd)} đ · phụ phí Sheet ${vndText(item.sheet_other_fee_vnd ?? '0')} đ, web ${vndText(item.web_other_fee_vnd ?? '0')} đ<small>Phụ phí trên web đã chia theo loại nên máy không tự sửa. Sửa tay ô phụ phí của chuyến, hoặc sửa Sheet cho khớp.</small></div></li>`;
-        }
-        return `<li><div class="what">Dòng Sheet ${escape(item.source_row)} · ${what} · giá Sheet ${vndText(item.sheet_unit_price_vnd)} đ<small>Khớp nhiều chuyến cùng container. Điền giá tay tại ô của đúng chuyến.</small></div></li>`;
-      };
-      const selectable = (data.sheet_prices?.review ?? []).filter(item => item.status === 'CONFLICT' && item.batchable);
-      const actions = selectable.length ? `<div class="price-conflict-actions"><button type="button" class="price-conflict-all">${conflictSelection.size === selectable.length ? 'Bỏ chọn tất cả' : `Chọn ${selectable.length} dòng đủ điều kiện`}</button><button type="button" class="price-conflict-confirm primary" ${conflictSelection.size ? '' : 'disabled'}>Xem trước ${conflictSelection.size} giá đã chọn</button></div>` : '';
-      return `<div class="price-panel" role="region" aria-label="Giá từ Sheet cần xem">${actions}<ul>${(data.sheet_prices?.review ?? []).map(line).join('')}</ul></div>`;
-    }
-    function decoratePrices(data, active) {
-      const prices = active ? data.sheet_prices ?? {} : {};
-      for (const item of prices.ready ?? []) {
-        const row = root.querySelector(`[data-row="${CSS.escape(`${item.target_kind}-${item.target_id}`)}"]`);
-        if (!row) continue;
-        row.classList.add('from-sheet');
-        const price = row.querySelector('[data-field="unit_price_vnd"]');
-        const fee = row.querySelector('[data-field="other_fee_vnd"]');
-        if (price) price.innerHTML = `<span class="sheet-price">${vndText(item.sheet_unit_price_vnd)}<small>giá Sheet</small></span>`;
-        if (fee && item.sheet_other_fee_vnd != null) fee.innerHTML = `<span class="sheet-price">${vndText(item.sheet_other_fee_vnd)}</span>`;
-        if (fee?.nextElementSibling) fee.nextElementSibling.innerHTML = `<span class="sheet-price">${model.formatVnd(model.sheetPriceAmount(item))}<small>chưa tính</small></span>`;
-      }
-      if (!prices.ready_count && priceView === 'confirm') priceView = null;
-      const review = prices.review ?? [];
-      const available = new Set(review.filter(item => item.status === 'CONFLICT' && item.batchable).map(conflictKey));
-      for (const key of conflictSelection) if (!available.has(key)) conflictSelection.delete(key);
-      if (priceView === 'conflict-confirm' && !conflictSelection.size) priceView = 'review';
-      if (!review.length && priceView === 'review') priceView = null;
-      // SK-N2: nói rõ khác "chờ điền giá" của bảng giá — đây là giá Sheet máy không tự ghi được (lệch web, tháng khóa, nhiều chuyến…).
-      const strip = review.length ? `<div class="price-strip">Giá Sheet chưa ghi được: <strong>${review.length}</strong> <button type="button" class="price-review-toggle" aria-expanded="${priceView === 'review'}">${priceView === 'review' ? 'Đóng' : 'Xem'}</button></div>` : '';
-      // SO-GON-06: dải "cần xem" là một ô trong thanh việc; khung mở ra nằm ngay dưới thanh.
+    // SO-GON-06: dải "cần xem" là một ô trong thanh việc.
+    function decorateNew(data, active) {
       root.querySelector('.book-tasks')?.insertAdjacentHTML('afterbegin', newStrip(data, active));
-      root.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', strip);
-      root.querySelector('.book-bar')?.insertAdjacentHTML('afterend', pricePanel(data));
     }
     const openSheetDetail = button => {
       const trip = ctx.snapshot.sheet_sync.items[Number(button.dataset.index)];
@@ -4167,141 +4047,6 @@ globalThis.LichSuCau = (() => {
         showNotice('Đã xử lý đối chiếu.');
       } catch (error) { detailNotice(CongNoNet.messageOf(error, 'Không xử lý được dòng đối chiếu.')); action.disabled = false; }
     }));
-    root.addEventListener('change', event => {
-      const checkbox = event.target.closest('.price-conflict-select');
-      if (!checkbox) return;
-      if (checkbox.checked) conflictSelection.add(checkbox.dataset.key);
-      else conflictSelection.delete(checkbox.dataset.key);
-      renderSnapshot(ctx.snapshot);
-      root.querySelector(`.price-conflict-select[data-key="${CSS.escape(checkbox.dataset.key)}"]`)?.focus();
-    });
-    // "Lấy Sheet" cho dòng sổ gốc: chưa có lệnh ghi đơn giá và phụ phí một lần, nên phụ phí chỉ gửi khi đơn giá đã lưu (hoặc đã
-    // đúng sẵn — NO_CHANGE, như khi bấm lại sau Thử lại). Đã lưu hay chưa đọc ở api.lastOutcome(), không ở giá trị submit trả về
-    // (hợp đồng ở submit, so-khach-v7-api.js; audit 19/11/2026, A02). submit ném lỗi (đang bận…) thì chưa gửi gì, câu lỗi đã hiện.
-    async function useSheetLegacy(id, price, fee) {
-      const result = await submit('legacyEdit', { legacy_row_id: id, field: 'unit_price_vnd', value: price });
-      const outcome = api.lastOutcome();
-      if (!fee || !outcome) return;
-      if (outcome.status === 'saved' || (outcome.status === 'error' && outcome.result?.error === 'NO_CHANGE')) {
-        await submit('legacyEdit', { legacy_row_id: id, field: 'other_fee_vnd', value: fee });
-        return;
-      }
-      if (outcome.status === 'unknown' || api.hasPending()) {
-        showNotice('Chưa rõ đơn giá đã lưu chưa nên chưa ghi phụ phí Sheet. Bấm Thử lại ở đầu sổ, xong rồi bấm Lấy Sheet lần nữa để ghi phụ phí.');
-        return;
-      }
-      const why = outcome.status === 'stale' ? 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.'
-        : result?.message || outcome.result?.message || 'Không lưu được thao tác.';
-      showNotice(`Chưa lưu đơn giá nên chưa ghi phụ phí Sheet: ${why}`);
-    }
-    root.addEventListener('click', api.tracked(async event => {
-      const target = event.target.closest('.price-approve,.price-cancel,.price-review-toggle,.price-reload,.price-write,.price-unlock,.price-use-sheet,.price-conflict-all,.price-conflict-confirm,.price-conflict-cancel,.price-conflict-write');
-      if (!target || target.disabled || !ctx.snapshot) return;
-      if (target.matches('.price-conflict-all')) {
-        const available = (ctx.snapshot.sheet_prices?.review ?? []).filter(item => item.status === 'CONFLICT' && item.batchable);
-        if (conflictSelection.size === available.length) conflictSelection.clear();
-        else for (const item of available) conflictSelection.add(conflictKey(item));
-        renderSnapshot(ctx.snapshot);
-        root.querySelector('.price-conflict-all')?.focus();
-        return;
-      }
-      if (target.matches('.price-conflict-confirm,.price-conflict-cancel')) {
-        priceView = target.matches('.price-conflict-confirm') ? 'conflict-confirm' : 'review';
-        renderSnapshot(ctx.snapshot);
-        root.querySelector(priceView === 'conflict-confirm' ? '.price-conflict-write' : '.price-conflict-confirm')?.focus();
-        return;
-      }
-      if (target.matches('.price-conflict-write')) {
-        if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
-        const conflicts = selectedConflicts(ctx.snapshot).map(({ target_kind, target_id, source_row }) =>
-          ({ target_kind, target_id, source_row }));
-        if (!conflicts.length) return;
-        const request = { customer_id: customerId, expected_version: ctx.snapshot.version,
-          snapshot_sha256: ctx.snapshot.sheet_prices.snapshot_sha256, idempotency_key: crypto.randomUUID(), conflicts };
-        target.disabled = true;
-        let response, result;
-        try {
-          response = await fetch('/api/v7/sheet/prices/conflicts', { method: 'POST',
-            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
-          result = await response.json();
-        } catch {
-          priceView = { error: 'Tải lại sổ để kiểm tra trước khi thử lại.', unknown: true };
-          renderSnapshot(ctx.snapshot);
-          return;
-        }
-        if (!response.ok) {
-          priceView = { error: result.message || 'Giá hoặc sổ đã đổi. Tải lại rồi xem lại.',
-            unknown: result.error === 'RESULT_UNKNOWN' };
-          renderSnapshot(ctx.snapshot);
-          return;
-        }
-        conflictSelection.clear();
-        priceView = 'review';
-        try { await api.read(); } catch { showNotice('Đã ghi giá; không tải được sổ mới. Tải lại trang để kiểm tra.'); return; }
-        showNotice(result.complete === false
-          ? `Đã ghi ${result.written} giá; còn ${result.remaining} giá chưa ghi (${result.error}). Xem lại các dòng còn lệch.`
-          : `Đã ghi ${result.written} giá từ Sheet.`);
-        return;
-      }
-      if (target.matches('.price-approve,.price-cancel,.price-review-toggle')) {
-        priceView = target.matches('.price-approve') ? 'confirm'
-          : target.matches('.price-review-toggle') && priceView !== 'review' ? 'review' : null;
-        renderSnapshot(ctx.snapshot);
-        root.querySelector(priceView === 'confirm' ? '.price-write' : '.price-review-toggle')?.focus();
-        return;
-      }
-      if (target.matches('.price-reload')) {
-        priceView = null;
-        priceApproval = null;
-        conflictSelection.clear();
-        await api.read({ paint: true }).catch(() => showNotice('Không tải được sổ mới. Thử lại.'));
-        return;
-      }
-      if (target.matches('.price-unlock')) { ctx.askLock(target, target.dataset.month, false); return; }
-      if (target.matches('.price-use-sheet')) {
-        const { kind, id, price, fee } = target.dataset;
-        target.disabled = true;
-        if (kind === 'trip') await submit('price', { trip_id: Number(id), unit_price_vnd: price, other_fee_vnd: fee || null });
-        else await useSheetLegacy(Number(id), price, fee);
-        return;
-      }
-      // Ghi cả lô: giữ nguyên khóa khi chưa rõ kết quả để bấm lại không ghi trùng.
-      if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
-      priceApproval ??= { customer_id: customerId, expected_version: ctx.snapshot.version,
-        snapshot_sha256: ctx.snapshot.sheet_prices.snapshot_sha256, idempotency_key: crypto.randomUUID() };
-      target.disabled = true;
-      let response, result;
-      try {
-        response = await fetch('/api/v7/sheet/prices', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(priceApproval) });
-        result = await response.json();
-      } catch {
-        target.disabled = false;
-        showNotice('Chưa rõ kết quả ghi giá. Tải lại sổ để kiểm tra trước khi thử lại.');
-        return;
-      }
-      priceApproval = null;
-      if (!response.ok) {
-        priceView = { error: result.error === 'STALE_SHEET' ? 'Sheet đã đổi sau khi mở sổ.'
-          : result.error === 'STALE_LEDGER' ? 'Sổ vừa thay đổi.' : result.message || 'Không ghi được giá từ Sheet.' };
-        renderSnapshot(ctx.snapshot);
-        return;
-      }
-      priceView = null;
-      try { await api.read(); } catch { showNotice('Đã ghi giá; không tải được sổ mới. Tải lại trang để kiểm tra.'); return; }
-      // Audit 19/11/2026 (A06): dòng sổ gốc ghi giá bằng hai lệnh; lệnh phụ phí lỗi thì dòng đã có đơn giá nên sang "Giá cần xem"
-      // (lệch giá), không còn trong lô. Nói đúng chỗ ghi tiếp: nút "Lấy Sheet" của dòng đó (đơn giá đã đúng thì chỉ ghi phụ phí).
-      const half = result.partial?.length ?? 0;
-      const rest = result.remaining - half;
-      const finish = result.error === 'FEE_LINES_TYPED'
-        ? 'phụ phí đã phân loại nên sửa tay ở dòng đó.'
-        : 'ghi tiếp bằng "Lấy Sheet" ở dòng đó trong "Giá cần xem" (tháng đang khóa thì mở khóa trước).';
-      showNotice(result.complete === false
-        ? `Đã ghi ${result.written} giá; còn ${result.remaining} giá chưa ghi.`
-          + (half ? ` ${half} dòng sổ gốc mới ghi đơn giá, chưa ghi phụ phí: ${finish}` : '')
-          + (rest > 0 ? ` Bấm "Ghi … giá từ Sheet" để ghi ${rest} giá còn lại.` : '')
-        : `Đã ghi ${result.written} giá từ Sheet.`);
-    }));
     // Duyệt một chuyến tại hàng: cùng lệnh /api/v7/sheet/approve, chỉ dòng đó (source_rows). Chưa rõ kết quả thì bấm lại
     // gửi đúng khóa cũ để không dán trùng. Chuyến vào sổ chưa có giá nên tổng còn nợ không đổi lúc duyệt.
     const rowApprovals = new Map();
@@ -4351,7 +4096,7 @@ globalThis.LichSuCau = (() => {
       if (added) { added.scrollIntoView({ block: 'center' }); flash(added); }
       showNotice(!response.ok ? result.message || `Không duyệt được ${what}.`
         : result.review_count ? `Đã duyệt ${what}, nhưng nghi trùng với chuyến đã có nên thành "chờ kiểm": bấm nhãn chờ kiểm ở hàng đó để kết luận.`
-          : `Đã duyệt ${what} vào tháng ${monthLabel(monthKey(item.event_date))}. Chưa có giá nên chưa tính tiền; có giá trên Sheet thì máy tự điền.`);
+          : `Đã duyệt ${what} vào tháng ${monthLabel(monthKey(item.event_date))}. Chưa có giá nên chưa tính tiền.`);
     }));
     // ---- Sheet không còn dòng này (specs/v7-sheet-removed-trips.md): xóa qua lệnh xóa chuyến có sẵn. MAY-XOA-CHUYEN-01: máy (cờ
     // `trips`) tự xóa sau REMOVE_AFTER_SECONDS của v7_inbox nếu booking vẫn không có; Giữ là cách người giữ chuyến có thật. ----
@@ -4484,7 +4229,7 @@ globalThis.LichSuCau = (() => {
       showNotice(result.review_count ? `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}, nhưng nghi trùng nên đang chờ kiểm ở sổ đó.`
         : `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}. Chưa có giá; mở sổ đó để ghi giá.`);
     }));
-    Object.assign(ctx, { decoratePrices, removedAfterRender: decorateRemoved, roadChoicesAfterRender: decorateRoad });
+    Object.assign(ctx, { newTripsAfterRender: decorateNew, removedAfterRender: decorateRemoved, roadChoicesAfterRender: decorateRoad });
 };
 ;
 /* Sổ khách V7 bản live — Cấn trừ hai sổ (CT-2SO).
@@ -6959,16 +6704,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
       return { month, cell: { row, col: colKey(td), editing: active !== td && active.matches('input,textarea,select') } };
     }
 
-    // Khóa dòng ổn định từ data-row của bảng sổ hoặc data-detail của bảng chi tiết (trip-11 → trip:11), hai bảng dùng chung mã dòng.
-    // Hàng nháp, dòng cộng, phiếu rời không có khóa.
+    // Khóa dòng ổn định từ data-row của bảng sổ (trip-11 → trip:11). Hàng nháp, dòng cộng, phiếu rời không có khóa.
     function rowKey(td) {
-      const row = td.closest('tr[data-row],tr[data-detail]');
-      const key = (row?.dataset.row ?? row?.dataset.detail)?.match(/^([a-z]+)-([0-9]+)$/);
+      const key = td.closest('tr[data-row]')?.dataset.row?.match(/^([a-z]+)-([0-9]+)$/);
       return key ? `${key[1]}:${key[2]}` : null;
     }
 
-    // Ba bảng có cột khác nhau nên cột kèm chữ cho biết bảng: c = bảng sổ, g = chi tiết gọn, d = chi tiết đủ cột.
-    const colKey = td => `${td.closest('.dt-gon') ? 'g' : td.closest('.dt-du') ? 'd' : 'c'}${td.cellIndex}`;
+    // Cột kèm chữ `c` (bảng sổ). Bảng chi tiết (g, d) gỡ 11/12/2026; tab chưa tải lại còn gửi g/d thì về ô container.
+    const colKey = td => `c${td.cellIndex}`;
 
     // Mức 2: chuột của mình trên bảng sổ, quy về ô + phần nghìn trong ô.
     let mouse = null;
@@ -6989,11 +6732,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
     function target(cell) {
       const [kind, id] = cell.row.split(':');
       const key = CSS.escape(`${kind}-${id}`);
-      const row = root.querySelector(`tr[data-row="${key}"],tr[data-detail="${key}"]`);
+      const row = root.querySelector(`tr[data-row="${key}"]`);
       if (!row) return null;
-      // Người kia xem bảng khác thì cột của họ không có nghĩa ở đây: chỉ ô container của đúng dòng (cột 1 ở cả ba bảng).
-      const sameTable = colKey(row.cells[0])[0] === cell.col[0];
-      return row.cells[sameTable ? Number(cell.col.slice(1)) : 1] ?? null;
+      return row.cells[cell.col[0] === 'c' ? Number(cell.col.slice(1)) : 1] ?? null;
     }
 
     function decorate(people, colors) {
@@ -11111,116 +10852,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   Object.assign(ctx, { psAfterRender });
 };
 ;
-/* Sổ khách V7 bản live — Ghi phiếu thu từ Sheet (specs/v7-receipt-queue.md, THU-SHEET-01).
- * Server chọn phiếu chắc chắn (READY), trang chỉ hiện và gửi một lệnh cho cả lô; phiếu còn lại
- * nằm ở "Phiếu thu Sheet cần xem". Nạp trước so-khach-v7-ui.js, dùng chung phạm vi qua ctx (hợp đồng: so-khach-v7-ctx.js). */
-(window.SoKhachV7LiveParts ??= {}).receipts = ctx => {
-  'use strict';
-  const { root, model, api, customerId, escape, monthKey, showNotice, renderSnapshot } = ctx;
-  // null | 'confirm' | 'review' | { error }; giữ qua lần vẽ lại.
-  let view = null;
-  let approval = null;
-  const money = value => model.formatVnd(model.sheetVnd(value));
-  const day = iso => /^\d{4}-\d\d-\d\d$/.test(iso ?? '') ? `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '';
-  const month = key => `${Number(String(key).slice(5, 7))}/${String(key).slice(0, 4)}`;
-  const note = item => item.note ? ` · Sheet ghi "${escape(item.note)}"` : '';
-
-  function button(data, active) {
-    const count = active ? data.sheet_receipts?.ready_count : 0;
-    return count ? `<button class="receipt-approve">Ghi ${count} phiếu thu từ Sheet</button>` : '';
-  }
-
-  function panel(data) {
-    const ready = data.sheet_receipts?.ready ?? [];
-    if (view === 'confirm' && ready.length) {
-      const plan = model.planSheetReceipts(ready, data.total_outstanding_vnd);
-      const lines = ready.map(item => `<li><div class="what">${day(item.date)} · <strong>${money(item.amount_vnd)} đ</strong> · nợ tháng ${month(item.debt_month)} trên Sheet${note(item)}</div></li>`).join('');
-      return `<div class="price-panel confirm receipt-panel" role="region" aria-label="Xác nhận ghi phiếu thu từ Sheet"><p><strong>Ghi ${plan.count} phiếu thu từ Sheet, tổng ${model.formatVnd(plan.totalVnd)} đ?</strong> Tổng còn nợ giảm từ ${model.formatVnd(plan.beforeVnd)} xuống ${model.formatVnd(plan.afterVnd)}. Phiếu tự phân bổ theo nợ cũ trước.</p><ul>${lines}</ul><div class="price-actions"><button type="button" class="receipt-write primary">Ghi ${plan.count} phiếu</button><button type="button" class="receipt-cancel">Thôi</button></div></div>`;
-    }
-    if (view?.error) return `<div class="price-panel err receipt-panel" role="alert"><p><strong>Chưa ghi phiếu thu nào.</strong> ${escape(view.error)}</p><div class="price-actions"><button type="button" class="receipt-reload primary">Tải lại sổ</button></div></div>`;
-    if (view !== 'review') return '';
-    const line = item => {
-      const what = `Nợ tháng ${month(item.debt_month)} · ${money(item.amount_vnd)} đ${note(item)}`;
-      if (item.status === 'NO_DATE') return `<li><div class="what">${what}<small>Sheet không ghi ngày thu. Hỏi ngày thu rồi nhập tay ở hàng phiếu thu.</small></div></li>`;
-      if (item.status === 'FUTURE_DATE') return `<li><div class="what">${what}<small>Ngày thu ${day(item.date)} sau hôm nay. Sửa ngày trên Sheet.</small></div></li>`;
-      if (item.status === 'WEB_DELETED') return `<li><div class="what">${what}<small>Web đã xóa khoản thu sổ gốc này, Sheet vẫn còn. Muốn trừ lại thì nhập phiếu tay.</small></div></li>`;
-      if (item.status === 'WEB_VOIDED') return `<li><div class="what">${what}<small>Phiếu ghi từ dòng này đã bị hủy trên web, Sheet vẫn còn. Máy không ghi lại. Hủy đúng thì xóa dòng thu trên Sheet; muốn trừ lại thì nhập phiếu tay.</small></div></li>`;
-      const old = (item.web_legacy ?? []).map(entry => `${money(entry.amount_vnd)} đ`).join(', ');
-      const first = item.web_legacy?.[0]?.id;
-      return `<li><div class="what">${what}<small>Sheet đã sửa phiếu thu tháng ${month(item.debt_month)}: web còn khoản thu sổ gốc ${old} không thấy trên Sheet. Xóa khoản cũ (thùng rác cuối dòng của nó) thì lần lấy Sheet sau phiếu này vào lô ghi.</small></div>${first == null ? '' : `<button type="button" class="receipt-goto" data-id="${escape(first)}">Xem khoản cũ</button>`}</li>`;
-    };
-    return `<div class="price-panel receipt-panel" role="region" aria-label="Phiếu thu từ Sheet cần xem"><ul>${(data.sheet_receipts?.review ?? []).map(line).join('')}</ul></div>`;
-  }
-
-  function decorate(data, active) {
-    const receipts = active ? data.sheet_receipts ?? {} : {};
-    if (!receipts.ready_count && view === 'confirm') view = null;
-    const review = receipts.review ?? [];
-    if (!review.length && view === 'review') view = null;
-    const strip = review.length ? `<div class="price-strip receipt-strip">Phiếu thu Sheet cần xem: <strong>${review.length}</strong> <button type="button" class="receipt-review-toggle" aria-expanded="${view === 'review'}">${view === 'review' ? 'Đóng' : 'Xem'}</button></div>` : '';
-    root.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', strip);
-    root.querySelector('.book-bar')?.insertAdjacentHTML('afterend', panel(data));
-  }
-
-  root.addEventListener('click', api.tracked(async event => {
-    const target = event.target.closest('.receipt-approve,.receipt-cancel,.receipt-review-toggle,.receipt-reload,.receipt-write,.receipt-goto');
-    if (!target || target.disabled || !ctx.snapshot) return;
-    if (target.matches('.receipt-approve,.receipt-cancel,.receipt-review-toggle')) {
-      view = target.matches('.receipt-approve') ? 'confirm'
-        : target.matches('.receipt-review-toggle') && view !== 'review' ? 'review' : null;
-      renderSnapshot(ctx.snapshot);
-      root.querySelector(view === 'confirm' ? '.receipt-write' : '.receipt-review-toggle')?.focus();
-      return;
-    }
-    if (target.matches('.receipt-goto')) {
-      // SO-GON-04: khoản cũ nằm trong tháng đang thu gọn thì hiện chi tiết tháng đó trước.
-      ctx.showMonth(monthKey((ctx.snapshot.legacy_rows ?? []).find(row => String(row.id) === target.dataset.id)?.month));
-      // Nút ⋯ của khoản cũ (NUT-XOA-DONG-02): tháng khóa thì mục xóa trong đó mờ, nên báo mở khóa trước.
-      const more = root.querySelector(`.row-more[data-more="legacy:${CSS.escape(target.dataset.id)}"]`);
-      if (!more || more.dataset.locked === '1') showNotice('Tháng của khoản cũ đang khóa. Mở khóa tháng rồi bấm ⋯ cuối dòng để xóa.');
-      if (!more) return;
-      more.scrollIntoView({ block: 'center' });
-      more.focus();
-      return;
-    }
-    if (target.matches('.receipt-reload')) {
-      view = null;
-      approval = null;
-      await api.read({ paint: true }).catch(() => showNotice('Không tải được sổ mới. Thử lại.'));
-      return;
-    }
-    // Ghi cả lô: giữ nguyên khóa khi chưa rõ kết quả để bấm lại không ghi trùng.
-    if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
-    approval ??= { customer_id: customerId, expected_version: ctx.snapshot.version,
-      snapshot_sha256: ctx.snapshot.sheet_receipts.snapshot_sha256, idempotency_key: crypto.randomUUID() };
-    target.disabled = true;
-    let response, result;
-    try {
-      response = await fetch('/api/v7/sheet/receipts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(approval) });
-      result = await response.json();
-    } catch {
-      target.disabled = false;
-      showNotice('Chưa rõ kết quả ghi phiếu thu. Tải lại sổ để kiểm tra trước khi thử lại.');
-      return;
-    }
-    approval = null;
-    if (!response.ok) {
-      view = { error: result.error === 'STALE_SHEET' ? 'Sheet đã đổi sau khi mở sổ.'
-        : result.error === 'STALE_LEDGER' ? 'Sổ vừa thay đổi.' : result.message || 'Không ghi được phiếu thu từ Sheet.' };
-      renderSnapshot(ctx.snapshot);
-      return;
-    }
-    view = null;
-    try { await api.read(); } catch { showNotice('Đã ghi phiếu thu; không tải được sổ mới. Tải lại trang để kiểm tra.'); return; }
-    showNotice(result.complete === false
-      ? `Đã ghi ${result.written} phiếu thu; còn ${result.remaining} phiếu chưa ghi. Bấm "Ghi … phiếu thu từ Sheet" để ghi tiếp.`
-      : `Đã ghi ${result.written} phiếu thu từ Sheet.`);
-  }));
-
-  Object.assign(ctx, { receiptButton: button, receiptsAfterRender: decorate });
-};
-;
 /* Sổ khách V7 bản live — Một lần chuyển cho nhiều sổ (PHIEU-WEB-01 mục 2). Khung riêng cùng mẫu khung Ghi phiếu thu (ngoài #app),
  * mở từ nút "Một lần chuyển cho nhiều sổ…" của khung đó. Người nhập tổng tiền chuyển, ngày, hình thức, tham chiếu, rồi chia cho
  * các sổ: sổ đang mở đứng đầu, thêm sổ bằng ô tìm. Tổng các phần phải đúng bằng tổng chuyển (model.planReceiptSplit).
@@ -12333,259 +11964,6 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   Object.assign(ctx, { entryButton, entryAfterRender, entryImageKey, afterOffsetSaved });
 };
 ;
-/* Sổ khách V7 bản live — bảng chi tiết theo bảng kê gửi khách (SO-CHI-TIET-01, specs/v7-so-chi-tiet.md). Chỉ để xem: mỗi container
- * một dòng. Mặc định là bảng gọn (phí + cước mình thu = Tổng, cước khách tự trả đứng ngoài, bấm dòng để bung phép cộng); "Đủ cột" theo
- * thứ tự file. Sửa dữ liệu vẫn ở bảng sổ, đổi bằng nút trên thanh chuyến.
- * Mọi số và trạng thái lấy nguyên từ `sheet_details` của GET; phần này không cộng trừ tiền (ARCH-03). Trường ctx: so-khach-v7-ctx.js. */
-(window.SoKhachV7LiveParts ??= {}).detail = ctx => {
-  'use strict';
-  const { root, escape, fmt, redraw } = ctx;
-  // Tên gọi bảng kê chỉ đặt ở đây: người dùng có thể đổi thành "Debit" sau.
-  const KE = 'Bảng kê';
-  const ke = KE.toLowerCase();
-  const STORE = 'so-khach-bang';
-  const remembered = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
-  const remember = value => { try { localStorage.setItem(STORE, value); } catch { /* không lưu được thì chỉ đổi trong phiên */ } };
-  let ledgerView = remembered() === 'so';
-  let mode = remembered() === 'du' ? 'du' : 'gon';
-  // Điện thoại (dưới 760px) luôn bảng gọn: 15 cột theo file không đọc được ở bề ngang 390px; phần bung đã có Bill, tàu, ETD/ETA.
-  const phone = typeof matchMedia === 'function' ? matchMedia('(max-width: 760px)') : null;
-  const shownMode = () => (phone?.matches ? 'gon' : mode);
-  phone?.addEventListener?.('change', () => { if (mode === 'du') redraw(); });
-  // Lọc và dòng đang mở sống qua các lần vẽ lại, nên tự tải lại không làm mất.
-  let filter = null;
-  let openRow = null;
-  const has = data => (data.sheet_details?.rows ?? []).length > 0;
-  // ?loc= cần hàng của bảng sổ để cuộn tới và tô.
-  const locating = () => new URLSearchParams(location.search).has('loc');
-  const detailOn = data => has(data) && !ledgerView && !locating();
-  const rowsOf = (data, key) => data.sheet_details.rows.filter(row => row.month === key);
-  const detailCount = (data, key) => rowsOf(data, key).filter(row => row.container).length;
-  const detailMissing = (data, key) => rowsOf(data, key).filter(row => row.state === 'no_price').length;
-  const rowKey = row => `${row.kind}-${row.id}`;
-
-  const GROUPS = [
-    { id: 'chua-gia', label: 'Chưa có giá', states: ['no_price'] },
-    { id: 'doi-chieu', label: `Đối chiếu ${ke}`, states: ['differs', 'no_add'] },
-    { id: 'khong-co', label: `Chưa có trên ${ke}`, states: ['no_detail'] },
-  ];
-  const inGroup = (row, group) => group.states.includes(row.state);
-  // Lọc thuộc một tháng; hết dòng khớp (ví dụ vừa có giá) thì coi như không lọc, không để bảng trống.
-  const activeGroup = (rows, key) => {
-    const group = filter?.month === key ? GROUPS.find(item => item.id === filter.id) : null;
-    return group && rows.some(row => inGroup(row, group)) ? group : null;
-  };
-
-  const ICON = {
-    edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
-    down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
-    up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
-  };
-
-  function chips(data, key) {
-    const rows = rowsOf(data, key);
-    const active = activeGroup(rows, key);
-    const shown = GROUPS.map(group => ({ group, count: rows.filter(row => inGroup(row, group)).length })).filter(item => item.count);
-    if (!shown.length) return '';
-    return `<div class="dt-chips" role="group" aria-label="Lọc theo tình trạng">${shown.map(({ group, count }) => {
-      const on = active === group;
-      return `<button type="button" class="dt-chip" data-filter="${group.id}" aria-pressed="${on}">${group.label} ${count}${on ? ' ✕' : ''}</button>`;
-    }).join('')}</div>`;
-  }
-  // Thanh chuyến: chip lọc, Gọn | Đủ cột, nút sang bảng sổ. Đang ở bảng sổ thì chỉ còn nút quay lại.
-  function detailTools(data, key) {
-    if (!has(data) || locating()) return '';
-    if (!detailOn(data)) return '<button type="button" class="detail-toggle">Xem bảng chi tiết</button>';
-    const modeButton = (id, label) => `<button type="button" class="dt-mode" data-mode="${id}" aria-pressed="${mode === id}">${label}</button>`;
-    return `${chips(data, key)}<div class="dt-views"><div class="dt-modes" role="group" aria-label="Cách xem bảng">${modeButton('gon', 'Gọn')}${modeButton('du', 'Đủ cột')}</div>`
-      + `<button type="button" class="detail-toggle dt-edit" aria-label="Sửa ở bảng sổ" title="Sửa ở bảng sổ">${ICON.edit}</button></div>`;
-  }
-
-  const zero = value => /^0+$/.test(value);
-  const money = value => value == null || zero(value) ? '–' : fmt(value);
-  const absMoney = value => fmt(value.replace('-', ''));
-  const over = value => value.startsWith('-') ? 'kém' : 'hơn';
-  const customerOf = row => row.has_detail && !row.of_counted ? row.of_vnd : null;
-  const flagged = row => row.state === 'differs' || row.state === 'no_add';
-  const status = row => ({
-    differs: () => `${KE} ${over(row.sheet_diff_vnd)} ${absMoney(row.sheet_diff_vnd)}`,
-    no_add: () => `${KE} không cộng ra Tổng`,
-    no_detail: () => `Chưa có trên ${ke}`,
-    no_price: () => 'Chưa có giá',
-    loose: () => 'Không gắn container',
-  })[row.state]();
-  const statusCell = (row, span) => `<td colspan="${span}" class="dt-status dt-status-${row.state}">${escape(status(row))}</td>`;
-  // Ô Tổng luôn là số của sổ. Rê chuột thấy số của bảng kê; đủ số thì không cần.
-  function totalTitle(row) {
-    if (row.sheet_total_vnd == null) return '';
-    if (row.state === 'no_price') return `Sổ chưa có giá, ${ke} ghi ${fmt(row.sheet_total_vnd)}`;
-    if (row.state === 'differs') return `${KE} ghi ${fmt(row.sheet_total_vnd)}`;
-    if (row.state === 'no_add') return `Các khoản trên ${ke} cộng lại ${fmt(row.parts_vnd)}, Tổng ${ke} ghi ${fmt(row.sheet_total_vnd)}`;
-    return '';
-  }
-  const totalCell = row => {
-    const title = totalTitle(row);
-    return `<td class="num dt-total${flagged(row) ? ' dt-differs' : ''}"${title ? ` title="${escape(title)}"` : ''}>${row.total_vnd == null ? '–' : fmt(row.total_vnd)}</td>`;
-  };
-  const containerCell = row => row.container ? `<td class="dt-cont">${escape(row.container)}</td>` : '<td>Phí lẻ</td>';
-
-  // ---- Bảng gọn ----
-  const line = (kind, sign, label, value) => `<div class="dt-line dt-line-${kind}"><span>${sign}</span><span>${escape(label)}</span><span>${value}</span></div>`;
-  const partLines = row => line('plain', '', 'Phí phát sinh', money(row.fee_vnd)) + line('plain', '+', 'Phí DV hải quan', money(row.service_vnd))
-    + line('plain', '+', 'Cước nội địa', money(row.truck_vnd)) + line('plain', '+', 'VAT 8%', money(row.vat_vnd));
-  const customerLine = (row, label) => money(customerOf(row)) === '–' ? '' : line('outside', '', label, money(customerOf(row)));
-  const ledgerOnly = row => line('total', '=', 'Sổ đang tính', money(row.total_vnd));
-  // Phép cộng đúng theo số trên dòng: dòng không cộng ra thì ghi "Các khoản cộng lại", không đặt dấu = trước số không phải kết quả.
-  function moreLines(row) {
-    const ofMine = label => row.of_counted ? line('plain', '+', label, money(row.of_vnd)) : '';
-    if (row.state === 'ok') {
-      return partLines(row) + ofMine('Cước tàu mình thu') + line('total', '=', 'Tổng', money(row.total_vnd)) + customerLine(row, 'Cước tàu khách tự trả, không tính');
-    }
-    if (row.state === 'differs') {
-      const written = row.adds_up ? line('total', '=', `${KE} ghi`, money(row.sheet_total_vnd))
-        : line('total', '=', 'Các khoản cộng lại', money(row.parts_vnd)) + line('strong', '', `${KE} ghi`, money(row.sheet_total_vnd));
-      return partLines(row) + ofMine('Cước tàu mình thu') + written + line('strong', '', 'Sổ đang tính, số nợ theo số này', money(row.total_vnd))
-        + line('plain', '', `${KE} ${over(row.sheet_diff_vnd)} sổ`, absMoney(row.sheet_diff_vnd)) + customerLine(row, 'Cước tàu khách tự trả, không tính');
-    }
-    if (row.state === 'no_add') {
-      const written = row.sheet_total_vnd == null ? line('strong', '', 'Sổ đang tính, số nợ theo số này', money(row.total_vnd))
-        : line('strong', '', `Tổng ghi trên ${ke}, sổ đang tính số này`, money(row.sheet_total_vnd));
-      const gap = row.adds_diff_vnd == null ? '' : line('plain', '', `Các khoản ${over(row.adds_diff_vnd)} Tổng`, absMoney(row.adds_diff_vnd));
-      return partLines(row) + ofMine('Cước tàu') + line('total', '=', 'Các khoản cộng lại', money(row.parts_vnd)) + written + gap + customerLine(row, `Cước tàu trên ${ke}, ngoài phép cộng này`);
-    }
-    if (row.state === 'no_price') return row.sheet_total_vnd == null ? '' : line('strong', '', `${KE} ghi`, money(row.sheet_total_vnd));
-    return ledgerOnly(row);
-  }
-  const HINT = {
-    differs: `Nếu ${ke} đã cũ, dán lại trên Sheet; khớp thì dòng này hết báo.`,
-    no_detail: `Chưa tách được từng khoản. ${KE} mới có chuyến này thì tự hiện.`,
-    no_price: 'Chờ giá từ Sheet. Chuyến này chưa tính vào nợ.',
-    loose: 'Khoản này lấy nguyên từ sổ.',
-  };
-  function moreRow(row) {
-    const infos = row.container ? [['Bill', row.bill], ['Tên tàu', row.ship], ['ETD · ETA', `${row.etd || '–'} · ${row.eta || '–'}`], ['Nơi đóng hàng', row.from], ['Cảng đến', row.to]] : [['Ngày', row.day]];
-    return `<tr class="dt-more"><td colspan="9"><div class="dt-more-grid"><dl class="dt-infos">${infos.map(([label, value]) => `<dt>${label}</dt><dd>${escape(value || '–')}</dd>`).join('')}</dl>`
-      + `<div class="dt-lines">${moreLines(row)}${HINT[row.state] ? `<p class="dt-hint">${escape(HINT[row.state])}</p>` : ''}</div></div></td></tr>`;
-  }
-  function compactRow(row, number) {
-    const open = openRow === rowKey(row);
-    const route = [row.from, row.to].filter(Boolean).join(' → ') || '–';
-    const middle = row.state === 'ok'
-      ? `<td class="num dt-mine">${money(row.phi_vnd)}</td><td class="num dt-mine dt-of-mine">${row.of_counted ? money(row.of_vnd) : '–'}</td>`
-      : statusCell(row, 2);
-    const arrow = `<td class="dt-arrow-cell"><button type="button" class="dt-arrow" data-open="${escape(rowKey(row))}" aria-expanded="${open}" `
-      + `aria-label="${open ? 'Thu gọn' : 'Xem chi tiết'} ${escape(row.container || 'phí lẻ')}">${open ? ICON.up : ICON.down}</button></td>`;
-    return `<tr class="dt-row${open ? ' dt-open' : ''}" data-detail="${escape(rowKey(row))}"><td class="dt-stt">${row.container ? number : '–'}</td>${containerCell(row)}<td>${escape(row.day)}</td>`
-      + `<td class="dt-route">${escape(route)}</td>${middle}${totalCell(row)}<td class="num dt-customer">${money(customerOf(row))}</td>${arrow}</tr>${open ? moreRow(row) : ''}`;
-  }
-  const footLabel = summary => summary.diff_vnd == null ? 'Cộng cả tháng' : zero(summary.diff_vnd) ? 'Cộng cả tháng, bằng Phát sinh' : 'Phát sinh của sổ';
-  function compactTable(rows, summary, numbered) {
-    return '<table class="detail-table dt-gon" aria-label="Bảng chi tiết của tháng"><colgroup><col class="c-stt"><col class="c-cont"><col class="c-pack"><col><col class="c-phi"><col class="c-of"><col class="c-total"><col class="c-customer"><col class="c-arrow"></colgroup>'
-      + '<thead><tr><th scope="col" class="dt-stt">STT</th><th scope="col">Số container</th><th scope="col">Ngày đóng</th><th scope="col">Nơi đóng hàng → Cảng đến</th><th scope="col" class="num dt-own">Phí mình thu</th>'
-      + '<th scope="col" class="num dt-own">+ Cước tàu mình thu</th><th scope="col" class="num dt-own">= Tổng</th><th scope="col" class="num dt-customer">Cước khách tự trả (không tính)</th><th scope="col" aria-label="Mở dòng"></th></tr></thead>'
-      + `<tbody>${rows.map(row => compactRow(row, numbered.get(row))).join('')}</tbody>`
-      + `<tfoot><tr><td colspan="6" class="dt-foot-label">${footLabel(summary)}</td><td class="num dt-foot-total">${fmt(summary.charges_vnd ?? summary.total_vnd)}</td>`
-      + `<td class="num dt-foot-customer"><span class="ph-only">Cước khách tự trả, không tính: </span>${money(summary.of_customer_vnd)}</td><td></td></tr></tfoot></table>`;
-  }
-
-  // ---- Đủ cột: 15 cột theo thứ tự file ----
-  const moneyCell = (value, cls) => `<td class="num ${cls}">${money(value)}</td>`;
-  // Cước tàu: có số mà nằm trong Tổng thì mình thu (xanh đậm), ngoài Tổng là khách tự trả (cam), không có số thì trống.
-  const ofCell = row => row.of_vnd == null ? '<td class="num dt-own">–</td>'
-    : row.of_counted ? `<td class="num dt-of-own" title="Mình thu, đã tính vào Tổng">${fmt(row.of_vnd)}</td>`
-      : `<td class="num dt-of-customer" title="Khách tự trả, không tính vào Tổng">${fmt(row.of_vnd)}</td>`;
-  const moneyCells = row => row.state === 'ok'
-    ? moneyCell(row.fee_vnd, 'dt-own') + moneyCell(row.service_vnd, 'dt-own') + moneyCell(row.truck_vnd, 'dt-own') + ofCell(row) + moneyCell(row.vat_vnd, 'dt-own')
-    : statusCell(row, 5);
-  const text = value => `<td class="dt-text" title="${escape(value)}">${escape(value)}</td>`;
-  // Cột ngày chỉ đủ chỗ cho dd/mm. Ô gõ nhầm không cắt bớt vì 5/110/2026 cắt còn 5/11 là đọc thành ngày khác.
-  const dayCell = value => {
-    if (!value || /^\d{1,2}\/\d{1,2}$/.test(value)) return `<td>${escape(value)}</td>`;
-    const message = escape(`${KE} ghi ${value}, chưa đọc được ngày. Sửa trên Sheet.`);
-    return `<td class="dt-day-bad" title="${message}" aria-label="${message}">?</td>`;
-  };
-  const fullRow = (row, number) => `<tr data-detail="${escape(rowKey(row))}"><td>${row.container ? number : '–'}</td>${containerCell(row)}${text(row.bill)}${text(row.ship)}`
-    + `<td>${escape(row.day)}</td>${dayCell(row.etd)}${dayCell(row.eta)}${text(row.from)}${text(row.to)}${moneyCells(row)}${totalCell(row)}</tr>`;
-  function fullTable(rows, summary, numbered) {
-    const legend = `<span><i class="dt-swatch own" aria-hidden="true"></i>Mình thu, tính vào Tổng</span><span><i class="dt-swatch customer" aria-hidden="true"></i>Khách tự trả ${money(summary.of_customer_vnd)}, không tính</span>`;
-    return '<table class="detail-table dt-du" aria-label="Bảng chi tiết của tháng"><colgroup><col class="c-stt"><col class="c-cont"><col class="c-bill"><col class="c-ship">'
-      + '<col class="c-pack"><col class="c-day"><col class="c-day"><col class="c-from"><col class="c-to"><col class="c-fee"><col class="c-service"><col class="c-truck"><col class="c-of"><col class="c-vat"><col class="c-total"></colgroup>'
-      + '<thead><tr><th scope="col">STT</th><th scope="col">Số container</th><th scope="col">Bill</th><th scope="col">Tên tàu</th><th scope="col">Ngày đóng</th>'
-      + '<th scope="col">ETD</th><th scope="col">ETA</th><th scope="col">Nơi đóng hàng</th><th scope="col">Cảng đến</th><th scope="col" class="num dt-own">Phí phát sinh</th>'
-      + '<th scope="col" class="num dt-own">Phí DV hải quan</th><th scope="col" class="num dt-own">Cước nội địa</th><th scope="col" class="num">Cước tàu OF</th>'
-      + `<th scope="col" class="num dt-own">VAT 8%</th><th scope="col" class="num">Tổng</th></tr></thead><tbody>${rows.map(row => fullRow(row, numbered.get(row))).join('')}</tbody>`
-      + `<tfoot><tr><td colspan="15"><div class="dt-foot-row">${legend}<strong class="dt-foot-total">${footLabel(summary)}: ${fmt(summary.charges_vnd ?? summary.total_vnd)}</strong></div></td></tr></tfoot></table>`;
-  }
-
-  // Khi lọc Đối chiếu: một dòng báo phần chênh. Cộng các dòng lệch Phát sinh (điều chỉnh tháng) thì báo cả khi không lọc.
-  function compareNote(summary) {
-    const parts = [];
-    if (summary.compare_differs) {
-      const diff = summary.compare_diff_vnd;
-      parts.push(`${KE} khác sổ ở ${summary.compare_differs} container, cộng lại ${zero(diff) ? 'bằng sổ' : `${over(diff)} sổ ${absMoney(diff)}`}.`);
-    }
-    if (summary.compare_no_add) parts.push(`${summary.compare_no_add} container có các khoản ${ke} không cộng ra Tổng.`);
-    parts.push('Tổng và số nợ theo sổ.');
-    return `<p class="detail-note" role="status">${parts.join(' ')}</p>`;
-  }
-  const monthNote = summary => summary.diff_vnd == null || zero(summary.diff_vnd) ? ''
-    : `<p class="detail-note" role="status">Cộng các dòng ${fmt(summary.total_vnd)}, Phát sinh của sổ ${fmt(summary.charges_vnd)}: lệch ${fmt(summary.diff_vnd)}.</p>`;
-
-  function detailTable(data, key) {
-    const all = rowsOf(data, key);
-    const summary = data.sheet_details.months?.[key];
-    if (!all.length || !summary) return '<p class="detail-note">Tháng này chưa có chuyến.</p>';
-    // STT theo cả tháng, lọc không đánh số lại: người đọc còn đối chiếu được với file.
-    let number = 0;
-    const numbered = new Map(all.map(row => [row, row.container ? ++number : 0]));
-    const group = activeGroup(all, key);
-    const rows = group ? all.filter(row => inGroup(row, group)) : all;
-    const note = group?.id === 'doi-chieu' ? compareNote(summary) : '';
-    return monthNote(summary) + note + (shownMode() === 'du' ? fullTable(rows, summary, numbered) : compactTable(rows, summary, numbered));
-  }
-
-  function setFilter(month, id) {
-    filter = { month, id };
-    openRow = null;
-    redraw();
-  }
-  function detailShowMissing(key) {
-    setFilter(key, 'chua-gia');
-    root.querySelector('.dt-chip[data-filter="chua-gia"]')?.focus();
-  }
-  root.addEventListener('click', event => {
-    const target = event.target;
-    if (target.closest('.detail-toggle')) {
-      ledgerView = !ledgerView;
-      remember(ledgerView ? 'so' : mode);
-      redraw();
-      root.querySelector('.detail-toggle')?.focus({ preventScroll: true });
-      return;
-    }
-    const pickMode = target.closest('.dt-mode');
-    if (pickMode) {
-      mode = pickMode.dataset.mode;
-      remember(mode);
-      redraw();
-      return;
-    }
-    const chip = target.closest('.dt-chip');
-    if (chip) {
-      const month = chip.closest('section')?.id.replace('thang-', '');
-      if (chip.getAttribute('aria-pressed') === 'true') { filter = null; openRow = null; redraw(); } else setFilter(month, chip.dataset.filter);
-      return;
-    }
-    const row = target.closest('tr.dt-row');
-    // Kéo chọn số container để chép thì không bung dòng.
-    if (!row || String(getSelection())) return;
-    openRow = openRow === row.dataset.detail ? null : row.dataset.detail;
-    redraw();
-    root.querySelector('tr.dt-more')?.scrollIntoView({ block: 'nearest' });
-  });
-
-  Object.assign(ctx, { detailOn, detailCount, detailMissing, detailTools, detailTable, detailShowMissing });
-};
-;
 /* Sổ khách V7 bản live — bảng chuyến bên trái của mỗi tháng (SO-GON-02): dòng sổ gốc, chuyến web, chuyến Sheet chờ duyệt
  * và nhãn KHÁC trên dòng lệch Sheet. Tách từ renderSnapshot của so-khach-v7-ui.js (31/10/2026, DOM không đổi).
  * Mọi số tiền lấy nguyên từ GET; phần này chỉ định dạng (ARCH-03). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
@@ -13118,23 +12496,20 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       + `<div class="pay-head">Khách trả trong tháng <span class="pay-count">· ${payCount ? `${payCount} phiếu` : 'chưa có phiếu thu'}</span></div>`
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
       + `<colgroup><col style="width:84px"><col style="width:104px"><col><col style="width:112px"><col style="width:104px"><col class="pay-act-col"></colgroup><tbody>${pays}</tbody></table></div></td></tr>`;
-    // SO-CHI-TIET-01: sổ có bảng chi tiết thì bảng đó thay bảng chuyến, chỉ để xem; sửa ở bảng sổ (nút trên thanh chuyến).
-    const detailed = ctx.detailOn(data);
-    const missing = detailed ? ctx.detailMissing(data, key) : trips.filter(row => row.is_missing_price && row.status === 'confirmed').length
+    const missing = trips.filter(row => row.is_missing_price && row.status === 'confirmed').length
       + legacy.filter(line => line.trip && line.trip.current?.unit_price_vnd == null && (line.trip.d.flags ?? []).includes('MISSING_PRICE')).length;
     const badge = missing ? `<button type="button" class="month-missing" data-missing-month="${escape(key)}" title="Xem ${missing} chuyến chưa có giá">ⓘ ${missing} chưa giá</button>` : '';
-    const heading = detailed ? `<h3>${ctx.detailCount(data, key)} chuyến trong tháng</h3>`
-      : `<h3>Chuyến trong tháng <span>· ${sttBase + trips.filter(row => !row.deleted).length} chuyến</span></h3>`;
+    const heading = `<h3>Chuyến trong tháng <span>· ${sttBase + trips.filter(row => !row.deleted).length} chuyến</span></h3>`;
     // SO-GON-07 (sửa đổi 25/11/2026): tháng mở hiện đủ cột phụ phí riêng, tháng khóa ẩn cột trống; nút đổi tạm cho tháng đang xem
-    // (bảng chi tiết có cột riêng của nó). Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
-    const feeToggle = detailed || !ctx.feeEmpty ? ''
+    // Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
+    const feeToggle = !ctx.feeEmpty ? ''
       : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}">${ctx.feeShowAll ? `Ẩn ${ctx.feeEmpty} cột phí trống` : `Hiện ${ctx.feeEmpty} cột phí trống`}</button>`;
-    // COT-PHU-PHI-03: "+ Cột phí" thêm cột cho sổ này (so-khach-v7-cot-phi-ui.js); bảng chi tiết không có cột riêng.
-    const feeAdd = detailed ? '' : ctx.feeColumnAdd?.() ?? '';
-    const toolbar = `<div class="trip-toolbar">${heading}${feeToggle}${feeAdd}${ctx.detailTools(data, key)}<div class="trip-tools"></div></div>`;
+    // COT-PHU-PHI-03: "+ Cột phí" thêm cột cho sổ này (so-khach-v7-cot-phi-ui.js).
+    const feeAdd = ctx.feeColumnAdd?.() ?? '';
+    const toolbar = `<div class="trip-toolbar">${heading}${feeToggle}${feeAdd}<div class="trip-tools"></div></div>`;
     const body = `${payBlock}<tr class="month-body"><td class="trip-side" colspan="${columns.trip()}">`
-      + (detailed ? ctx.detailTable(data, key) : `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`
-      + `<tbody>${tripRows}</tbody></table>`) + '</td></tr>';
+      + `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`
+      + `<tbody>${tripRows}</tbody></table></td></tr>`;
     const feeTotals = model.feeColumnTotals([...legacyRows.filter(row => row.kind === 'trip'),
       ...trips.filter(trip => trip.status === 'confirmed')].map(row => row.fee_lines ?? []), ctx.shownFeeIds);
     const vatTotal = model.vatTotal(trips, legacyRows);
@@ -13143,8 +12518,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     return [`<section id="thang-${escape(key)}"><table class="ledger${locked ? ' locked' : ''}" aria-label="Sổ khách tháng ${monthLabel(key)}">`
       + `<colgroup>${columns.all()}</colgroup><tbody>`,
     monthBar(item, key, { locked, active, debit, totals }).replace('Phát sinh <b>', `Phát sinh ${badge}<b>`),
-    detailed ? body : `${body}${sheetPendingRows(sheetRows, locked)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, { openHere, lockedHere: active && locked })}${ghostRows(key)}`,
-    `${detailed ? '' : subtotalRow(item, key, { locked, active, feeTotalCells, totals })}</tbody></table>${toolbar}</section>`].join(GAP);
+    `${body}${sheetPendingRows(sheetRows, locked)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, { openHere, lockedHere: active && locked })}${ghostRows(key)}`,
+    `${subtotalRow(item, key, { locked, active, feeTotalCells, totals })}</tbody></table>${toolbar}</section>`].join(GAP);
   }
 
   // Chip một tháng trên thanh tháng (THANH-THANG-01, thay cách ghi năm của SK-N8): chữ luôn là "T9", năm đứng riêng ở nhãn
@@ -13252,12 +12627,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   root.addEventListener('click', event => {
     if (event.target.closest('.fee-cols-toggle')) { ctx.toggleFeeColumns(); return; }
     const missing = event.target.closest('.month-missing');
-    if (missing) {
-      // Bảng chi tiết tự lọc được tại chỗ, không phải rời sang bảng sổ.
-      if (ctx.detailOn(ctx.snapshot)) ctx.detailShowMissing(missing.dataset.missingMonth);
-      else ctx.showLoc('thieu-gia');
-      return;
-    }
+    if (missing) { ctx.showLoc('thieu-gia'); return; }
     const year = event.target.closest('.month-year');
     if (year) { toggleYear(year); return; }
     const chip = event.target.closest('.month-chip');
@@ -14783,8 +14153,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
       // Khóa, In. Không còn menu "Cài đặt ▾".
       const price = ctx.priceButtons?.(active) ?? { task: '', setting: '' };
       // Chuyến mới từ Sheet duyệt tại hàng (DUYET-TAI-HANG-01); dải "n chuyến mới chờ duyệt" do so-khach-v7-sheet-ui.js chèn.
-      const barButtons = (active && data.sheet_prices?.ready_count ? `<button class="price-approve">Ghi ${data.sheet_prices.ready_count} giá từ Sheet</button>` : '')
-        + (ctx.receiptButton?.(data, active) ?? '') + price.task;
+      const barButtons = price.task;
       // COT-PHU-PHI-02: không còn nút Cài đặt phụ phí; cột phí đổi ngay trên tiêu đề cột (so-khach-v7-cot-phi-ui.js).
       const bookTools = `<div class="book-tools" role="group" aria-label="Cài đặt sổ">${price.setting}${ctx.vatSetting?.() ?? ''}</div>`;
       return { total: `${fmt(data.total_outstanding_vnd)}${data.total_outstanding_vnd == null ? '' : ' đ'}`, notice,
@@ -14834,10 +14203,9 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
       const { sections, chips, work } = monthSections(data, active);
       renderShell({ ...head, sections, chips, pageHead: ctx.pageHead(work), panes: ctx.tabPanes(), history: historyList(data) });
       conflictsAfterRender(data);
-      decoratePrices(data, active);
+      ctx.newTripsAfterRender?.(data, active);
       ctx.removedAfterRender?.(data, active);
       ctx.roadChoicesAfterRender?.(data, active);
-      ctx.receiptsAfterRender?.(data, active);
       ctx.priceAfterRender?.(active);
       ctx.psAfterRender?.(data, active);
       ctx.entryAfterRender();
@@ -14948,7 +14316,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
       get historyOpen() { return historyOpen; }, set historyOpen(value) { historyOpen = value; },
       busyChecks: [] };
     SoKhachV7Ctx.install(ctx, window.SoKhachV7LiveParts ?? {});
-    const { monthSections, monthsAfterRender, historyList, conflictsAfterRender, decoratePrices, locAfterRender } = ctx;
+    const { monthSections, monthsAfterRender, historyList, conflictsAfterRender, locAfterRender } = ctx;
     // Đổi khổ màn qua mốc 1878px thì bề rộng cột tính lại (cột phụ phí riêng lấy chỗ khác nhau ở hai khổ).
     if (typeof matchMedia === 'function') matchMedia('(max-width:1877px)').addEventListener?.('change', () => redrawWhenFree());
     // Audit UX 31/10/2026 (P1-6): đọc sổ lỗi thì một câu tiếng Việt và nút Thử lại; không hiện chữ của trình duyệt.

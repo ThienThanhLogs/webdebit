@@ -2,7 +2,7 @@
  * câu báo sổ vừa đổi kèm tên. Máy chủ giả không có SSE nên trang hỏi định kỳ. Dữ liệu giả. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { todayMonth, withPage, tripCell, reload, settled } = require('./so-khach-v7-browser-world');
+const { withPage, tripCell, reload, settled } = require('./so-khach-v7-browser-world');
 
 const lan = { id: 'p1', name: 'Lan', color: 0, page: 'so-khach', customer_id: 1, month: '2026-09', cell: { row: 'trip:11', col: 'c2', editing: true }, pointer: null };
 const hoa = { id: 'p2', name: 'Hoa', color: 2, page: 'dashboard', customer_id: null, month: null, cell: null, pointer: null };
@@ -106,54 +106,24 @@ test('báo chuột của mình: ô + phần nghìn trong ô; rời bảng thì b
   assert.equal(world.requests.length, 0);
 }));
 
-// Bảng chi tiết (SO-CHI-TIET-01) là bảng mặc định của sổ có bảng kê: dòng có data-detail, không có data-row.
-const KEY = todayMonth.slice(0, 7);
-const detailRow = { kind: 'legacy', id: 1, month: KEY, container: 'ABCU2000011', has_detail: true, day: '03/09', bill: 'MAU1', ship: 'TÀU MẪU', etd: '06/09', eta: '10/09', from: 'KHO', to: 'SHEKOU',
-  of_counted: false, ledger_vnd: '22750200', differs: false, fee_vnd: '565000', service_vnd: '6000000', truck_vnd: '14500000', of_vnd: '21000000', vat_vnd: '1685200', total_vnd: '22750200',
-  sheet_total_vnd: '22750200', state: 'ok', adds_up: true, phi_vnd: '22750200', parts_vnd: '22750200', adds_diff_vnd: null, sheet_diff_vnd: '0' };
-const withDetail = (world, people = []) => {
-  world.month = null;
-  world.trips = [{ id: 900, month: `${KEY}-01`, container: 'ABCU2000011', carrier: 'WH', event_date: todayMonth, origin: 'KHO', destination: 'CANG', unit_price_vnd: '1000000', other_fee_vnd: null,
-    amount_vnd: '1000000', status: 'confirmed', is_missing_price: false, is_fee_only: false, editable: true, info_editable: true, deleted: false }];
-  world.details = { rows: [detailRow], months: { [KEY]: { total_vnd: '22750200', charges_vnd: '22750200', of_customer_vnd: '21000000', diff_vnd: '0', no_detail: 0, differs: [], sheet_diff_vnd: '0', compare_differs: 0, compare_diff_vnd: '0', compare_no_add: 0 } } };
-  world.people = people;
-};
-const pointerInCell = (page, index) => page.evaluate(i => {
-  const arrow = document.querySelector('.presence-pointer');
-  const td = document.querySelector('tr[data-detail="legacy-1"]')?.cells[i].getBoundingClientRect();
-  if (!arrow || !td) return false;
-  const x = parseFloat(arrow.style.left) - scrollX, y = parseFloat(arrow.style.top) - scrollY;
-  return x >= td.left && x <= td.right && y >= td.top && y <= td.bottom;
-}, index);
-const onDetail = (col, fx = 500) => ({ ...lan, cell: null, pointer: { row: 'legacy:1', col, fx, fy: 500 } });
-
-test('bảng chi tiết: báo được chuột của mình, kèm cột theo đúng bảng đang xem', async () => withPage(async ({ page, world }) => {
-  const cell = page.locator('tr[data-detail="legacy-1"] > td').nth(1);
-  await cell.waitFor();
-  const box = await cell.boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const last = await reportWhere(page, world, report => report?.pointer);
-  assert.equal(last?.pointer?.row, 'legacy:1');
-  assert.equal(last?.pointer?.col, 'g1');
-}, world => withDetail(world)));
-
-test('bảng chi tiết: thấy mũi tên người khác ngay tại ô họ đang trỏ', async () => withPage(async ({ page }) => {
-  await page.locator('.presence-pointer').waitFor();
-  assert.equal(await pointerInCell(page, 3), true);
-}, world => withDetail(world, [onDetail('g3')])));
-
-test('hai người xem hai bảng khác nhau: mũi tên về ô container của đúng dòng, không sang cột sai', async () => withPage(async ({ page }) => {
-  await page.locator('.presence-pointer').waitFor();
-  assert.equal(await pointerInCell(page, 1), true);   // người kia trỏ cột 12 của Đủ cột; bảng gọn của mình chỉ có 9 cột
-}, world => withDetail(world, [onDetail('d12')])));
-
 test('chưa bấm ô nào vẫn báo tháng đang xem, để người khác biết vì sao không thấy mũi tên của mình', async () => withPage(async ({ page, world }) => {
-  await page.locator('tr[data-detail="legacy-1"]').waitFor();
-  assert.equal((await reportWhere(page, world, report => report?.month))?.month, KEY);
-}, world => withDetail(world)));
+  await page.locator('tr[data-row="trip-11"]').waitFor();
+  assert.equal((await reportWhere(page, world, report => report?.month))?.month, '2026-09');
+}));
+
+test('tab chưa tải lại còn báo cột bảng chi tiết (đã gỡ): mũi tên về ô container của đúng dòng', async () => withPage(async ({ page }) => {
+  await page.locator('.presence-pointer').waitFor();
+  const inContainer = await page.evaluate(() => {
+    const arrow = document.querySelector('.presence-pointer');
+    const td = document.querySelector('tr[data-row="trip-11"]').cells[1].getBoundingClientRect();
+    const x = parseFloat(arrow.style.left) - scrollX, y = parseFloat(arrow.style.top) - scrollY;
+    return x >= td.left && x <= td.right && y >= td.top && y <= td.bottom;
+  });
+  assert.equal(inContainer, true);
+}, world => { world.people = [{ ...lan, cell: null, pointer: { row: 'trip:11', col: 'd12', fx: 500, fy: 500 } }]; }));
 
 test('quay lại tab: báo ngay, không đợi nhịp 10 giây', async () => withPage(async ({ page, world }) => {
-  await page.locator('tr[data-detail="legacy-1"]').waitFor();
+  await page.locator('tr[data-row="trip-11"]').waitFor();
   // "Ngay" là ngay trong lúc xử lý sự kiện: lệnh báo phải được gọi trước khi dispatchEvent trả về. Đo bằng cách nhìn
   // fetch trong chính lượt đó, không đếm báo cáo trong một cửa sổ giờ (nhịp hỏi 2 giây có thể rơi vào, máy chậm thì lỡ).
   const sent = await page.evaluate(() => {
@@ -167,8 +137,8 @@ test('quay lại tab: báo ngay, không đợi nhịp 10 giây', async () => wit
     return presence;
   });
   assert.ok(sent, 'không gửi báo vị trí khi tab hiện lại');
-  await reportWhere(page, world, report => report?.month === KEY);   // lệnh vừa gửi về tới máy chủ, đúng tháng đang xem
-}, world => withDetail(world)));
+  await reportWhere(page, world, report => report?.month === '2026-09');   // lệnh vừa gửi về tới máy chủ, đúng tháng đang xem
+}));
 
 // MOT-DUONG-01: cả trình duyệt một luồng SSE do một tab giữ. Luồng đó hỏng (máy chủ giả không có SSE) thì tab không giữ luồng
 // cũng hỏi định kỳ (2 giây), không đứng chờ gói từ tab kia rồi chỉ còn nhịp 10 giây. Đếm 3 lần báo của tab đó: hỏi định kỳ thì

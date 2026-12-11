@@ -1,5 +1,7 @@
 # V7: điền giá từ Sheet ("Ghi N giá")
 
+**Đã gỡ từ 11/12/2026** ([đợt 3 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): `web/v7_price_queue.py`, runner `tools/v7_price_snapshot.py`, máy tự ghi giá (cờ `prices`), route `/api/v7/sheet/prices`, `/prices/conflicts`, `/tasks/price` và phần giá ở Sổ khách, Việc cần làm, Máy chạy. Hàm SQL `apply_sheet_price` giữ, không còn đường gọi. Spec giữ làm lịch sử.
+
 Trạng thái: **ĐÃ CHỐT** luồng và mockup (người dùng duyệt trong chat 27/10/2026: "Mockup được, chọn nguồn giá B"). Backend và giao diện sổ khách **ĐÃ CODE** (xem Tiến độ), kiểm bằng máy chủ giả. **ĐÃ TRIỂN KHAI trên `hao` tối 27/10/2026** (release `522556f`, runner giá 15 phút một lần; bằng chứng ở [runbook](../docs/v7-deploy-runbook.md#ghi-giá-từ-sheet--đổi-release-app-và-thêm-runner-bản-chụp-giá)). Không đổi luật tiền.
 
 ## Người dùng và luồng (bước 1)

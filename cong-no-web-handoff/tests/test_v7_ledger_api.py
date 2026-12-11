@@ -674,8 +674,6 @@ class LedgerApiTest(unittest.TestCase):
             with self.subTest(rows=rows), self.assertRaises(api.ApiError) as caught:
                 api.approve_sheet(json.dumps(body | {"source_rows": rows}).encode(), runner, "tester")
             self.assertEqual(caught.exception.code, "INVALID_REQUEST")
-        with self.assertRaises(api.ApiError):
-            api.approve_prices(json.dumps(body | {"source_rows": [2]}).encode(), runner, "tester")
 
     def test_review_trip_boundary(self):
         body = self.common | {"trip_id": 7, "decision": "confirm", "reason": "đã đối chiếu sổ gốc"}
@@ -2296,12 +2294,13 @@ class LedgerSpeed(unittest.TestCase):
         def broken(runner, ledger, actor):
             raise api.ApiError(503, "DB_UNAVAILABLE", "x")
 
-        with patch.object(v7_api_sheet, "sheet_projection", uses_customers("sync")),                 patch.object(v7_api_sheet, "price_projection", uses_customers("prices")),                 patch.object(v7_api_sheet, "receipt_projection", broken),                 patch.object(v7_api_sheet, "ps_projection", uses_customers("ps")):
+        with patch.object(v7_api_sheet, "sheet_projection", uses_customers("sync")),                 patch.object(v7_api_sheet, "road_projection", broken), \
+                patch.object(v7_api_sheet, "ps_projection", uses_customers("ps")):
             result = v7_api_sheet.ledger_projections(Runner(), {"customer_id": 7, "trips": []}, "tester")
         self.assertEqual(calls, ["list_customers"])   # trước đây 4 lần mỗi lần mở sổ
         self.assertEqual(result["sheet_sync"], {"from": "sync", "customer": 7})
         self.assertEqual(result["ps_fees"], {"from": "ps", "customer": 7})
-        self.assertTrue(result["sheet_receipts"]["unavailable"])
+        self.assertTrue(result["sheet_road"]["unavailable"])
         self.assertEqual(result["trips"], [])
 
     def test_unexpected_error_in_one_projection_marks_it_unavailable_and_the_book_still_opens(self):
@@ -2312,17 +2311,17 @@ class LedgerSpeed(unittest.TestCase):
         def fine(name):
             return lambda runner, ledger, actor: {"from": name}
 
-        names = [name for _, name, _ in v7_api_sheet.PROJECTION_PARTS if name != "price_projection"]
+        names = [name for _, name, _ in v7_api_sheet.PROJECTION_PARTS if name != "road_projection"]
         with ExitStack() as stack:
             for name in names:
                 stack.enter_context(patch.object(v7_api_sheet, name, fine(name)))
-            stack.enter_context(patch.object(v7_api_sheet, "price_projection", odd))
+            stack.enter_context(patch.object(v7_api_sheet, "road_projection", odd))
             journal = stack.enter_context(patch("sys.stderr", io.StringIO()))
             result = v7_api_sheet.ledger_projections(Mock(), {"customer_id": 7, "trips": []}, "tester")
-        self.assertTrue(result["sheet_prices"]["unavailable"])
+        self.assertTrue(result["sheet_road"]["unavailable"])
         self.assertEqual(result["sheet_sync"], {"from": "sheet_projection"})
         self.assertTrue(result[v7_api_sheet._PROJECTION_FAILED])   # bộ nhớ chiếu không giữ bản thiếu
-        self.assertEqual(journal.getvalue(), "V7 API: phần chiếu sheet_prices dừng vì lỗi KeyError\n")
+        self.assertEqual(journal.getvalue(), "V7 API: phần chiếu sheet_road dừng vì lỗi KeyError\n")
 
     def test_snapshot_read_once_until_file_changes(self):
         loads = []

@@ -12,13 +12,13 @@ from . import mat_hang
 
 # Ba nhóm cột của bảng Dọn chi tiết, cùng thứ tự với `groups` của trang.
 GROUPS = (
-    ("tien_vao_so", ("receipts", "prices", "missing", "removed")),
+    ("tien_vao_so", ("missing", "removed")),
     ("chuyen", ("trips_new", "trips_check", "pending")),
     ("thiet_lap_so", ("baseline", "commodity", "transport", "ps", "text_diff")),
 )
 KEYS = tuple(key for _group, keys in GROUPS for key in keys)
 # Tên việc bot nói, theo chữ của trang.
-WORDS = {"receipts": "phieu_thu_tu_sheet", "prices": "gia_tu_sheet", "missing": "chuyen_chua_gia", "removed": "chuyen_sheet_da_xoa",
+WORDS = {"missing": "chuyen_chua_gia", "removed": "chuyen_sheet_da_xoa",
          "trips_new": "chuyen_moi_tu_sheet", "trips_check": "chuyen_can_xem", "pending": "chuyen_cho_kiem",
          "baseline": "chua_co_so_du_dau", "commodity": "chua_ghi_mat_hang", "transport": "chua_ghi_cang_bo",
          "ps": "phu_phi_ps", "text_diff": "o_chu_khac_sheet"}
@@ -68,10 +68,7 @@ def books(data: object, dashboard: object, unsorted_rows: list[dict]) -> list[di
 
 
 def rank(book: dict) -> int:
-    """Thứ tự của bảng Dọn chi tiết: sổ có chuyến Sheet đã xóa trước, rồi nhiều tiền phiếu thu sẵn sàng, nhiều chuyến chưa giá."""
-    receipts = book.get("receipts") if isinstance(book.get("receipts"), dict) else {}
-    ready = receipts.get("ready_amount_vnd")
-    amount = int(ready) if isinstance(ready, str) and ready.lstrip("-").isdigit() else 0
+    """Thứ tự của bảng Dọn chi tiết: sổ có chuyến Sheet đã xóa trước, rồi nhiều chuyến chưa giá (phiếu và giá từ Sheet gỡ 11/12/2026)."""
     money = any(count(book, key) for key in GROUPS[0][1])
-    return (1_000_000 if count(book, "removed") else 0) + amount // 100_000 + count(book, "missing") + (1 if money else 0)
+    return (1_000_000 if count(book, "removed") else 0) + count(book, "missing") + (1 if money else 0)
 

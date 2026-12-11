@@ -35,9 +35,8 @@
     "bo": 24
   },
   "doi-no.css": {
-    "mau": 20,
-    "chu": 1,
-    "bo": 3
+    "mau": 19,
+    "bo": 1
   },
   "doi-xe-thu.css": {
     "mau": 46,
@@ -82,11 +81,6 @@
     "chu": 5,
     "bo": 5
   },
-  "so-khach-v7-detail.css": {
-    "mau": 63,
-    "bo": 1,
-    "vien": 2
-  },
   "so-khach-v7-live.html": {
     "mau": 2
   },
@@ -97,9 +91,9 @@
     "vien": 1
   },
   "so-khach-v7-phone.css": {
-    "mau": 49,
-    "chu": 3,
-    "bo": 5
+    "mau": 41,
+    "chu": 2,
+    "bo": 4
   },
   "so-khach-v7-priority.css": {
     "mau": 49,
@@ -135,7 +129,7 @@
     "bo": 10
   },
   "viec-can-lam.css": {
-    "mau": 111,
+    "mau": 104,
     "chu": 2,
     "bo": 10
   },

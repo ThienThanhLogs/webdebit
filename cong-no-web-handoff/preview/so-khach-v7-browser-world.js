@@ -141,9 +141,7 @@ function ledger(world) {
     total_outstanding_vnd: world.total === undefined ? '0' : world.total, trips: trips.map(trip => ({ ...trip, fee_lines: trip.fee_lines ?? [] })), adjustments: world.adjustments, opening: [], source_exceptions: [], receipts: world.receipts, outgoing_offsets: world.outgoing ?? [],
     legacy_rows: legacy.map(row => ({ ...row, month: row.current?.month ?? row.month, fee_lines: row.fee_lines ?? [],
       counted_differs: row.current?.unit_price_vnd != null && BigInt(row.current.counted_vnd) !== BigInt(row.current.unit_price_vnd) + feeSum(row.fee_lines ?? []) })), sheet_sync: world.sheetSync,
-    sheet_prices: world.sheetPrices ?? { ready: [], review: [], ready_count: 0, review_count: 0 },
-    sheet_receipts: world.sheetReceipts ?? { ready: [], review: [], ready_count: 0, review_count: 0 },
-    ...(world.psFees ? { ps_fees: world.psFees } : {}), ...(world.details ? { sheet_details: world.details } : {}),
+    ...(world.psFees ? { ps_fees: world.psFees } : {}),
     ...(world.bookingMissing ? { booking_missing: world.bookingMissing } : {}), ...(world.sheetRoad ? { sheet_road: world.sheetRoad } : {}),
     ...(world.consignee !== undefined ? { consignee: world.consignee } : {}) };
 }
@@ -315,51 +313,6 @@ function apply(world, url, body) {
     world.sheetSync = { ...world.sheetSync, items: [], new_count: 0, conflict_count: 0 };
     world.version += 1;
     return [200, { approved: 1, remaining: 0, complete: true }];
-  }
-  if (url === '/api/v7/sheet/prices') {
-    if (world.priceStale || body.snapshot_sha256 !== world.sheetPrices.snapshot_sha256) return [409, { error: 'STALE_SHEET', message: 'Sheet đã đổi. Tải lại rồi ghi.' }];
-    const written = world.sheetPrices.ready.length;
-    for (const item of world.sheetPrices.ready) {
-      const row = item.target_kind === 'trip' ? world.trips.find(trip => trip.id === item.target_id)
-        : world.legacy.find(line => line.id === item.target_id).current;
-      Object.assign(row, { unit_price_vnd: item.sheet_unit_price_vnd, other_fee_vnd: item.sheet_other_fee_vnd, is_missing_price: false });
-    }
-    world.sheetPrices = { ...world.sheetPrices, ready: [], ready_count: 0 };
-    world.version += 1;
-    return [200, { written, remaining: 0, complete: true, version: world.version }];
-  }
-  if (url === '/api/v7/sheet/prices/conflicts') {
-    if (world.priceConflictStale || body.snapshot_sha256 !== world.sheetPrices.snapshot_sha256)
-      return [409, { error: 'STALE_SHEET', message: 'Sheet đã đổi.' }];
-    const selected = body.conflicts.map(key => world.sheetPrices.review.find(item => item.status === 'CONFLICT' && item.batchable &&
-      item.target_kind === key.target_kind && item.target_id === key.target_id && item.source_row === key.source_row));
-    if (selected.some(item => !item)) return [409, { error: 'STALE_SHEET', message: 'Dòng giá đã đổi.' }];
-    for (const item of selected) {
-      const row = item.target_kind === 'trip' ? world.trips.find(trip => trip.id === item.target_id)
-        : world.legacy.find(line => line.id === item.target_id).current;
-      const fee = BigInt(item.sheet_other_fee_vnd ?? '0');
-      Object.assign(row, { unit_price_vnd: item.sheet_unit_price_vnd, other_fee_vnd: item.sheet_other_fee_vnd,
-        counted_vnd: item.target_kind === 'legacy' ? String(BigInt(item.sheet_unit_price_vnd) + fee) : row.counted_vnd,
-        amount_vnd: item.target_kind === 'trip' ? String(BigInt(item.sheet_unit_price_vnd) + fee) : row.amount_vnd });
-      world.sheetPrices.review.splice(world.sheetPrices.review.indexOf(item), 1);
-      world.version += 1;
-    }
-    world.sheetPrices.review_count = world.sheetPrices.review.length;
-    return [200, { written: selected.length, remaining: 0, complete: true, version: world.version }];
-  }
-  // THU-SHEET-01: mỗi phiếu READY thành một phiếu thu web, như record_receipt.
-  if (url === '/api/v7/sheet/receipts') {
-    if (world.receiptStale || body.snapshot_sha256 !== world.sheetReceipts.snapshot_sha256) return [409, { error: 'STALE_SHEET', message: 'Sheet đã đổi. Tải lại rồi ghi.' }];
-    for (const item of world.sheetReceipts.ready) {
-      const pid = `PH-${String(world.receipts.length + 1).padStart(3, '0')}`;
-      world.receipts.push({ id: world.receipts.length + 1, pid, date: item.date, method: 'THU TIỀN', amount_vnd: item.amount_vnd,
-        reference: `Sheet: ${item.note}`, voided_by_event: null, void_reason: null,
-        allocations: [{ id: 1, month: monthOf(item.date), kind: 'debt', amount_vnd: item.amount_vnd, superseded_by_event: null }] });
-    }
-    const written = world.sheetReceipts.ready.length;
-    world.sheetReceipts = { ...world.sheetReceipts, ready: [], ready_count: 0 };
-    world.version += 1;
-    return [200, { written, remaining: 0, complete: true, version: world.version }];
   }
   // Tách phụ phí theo bảng PS: thay khoản của từng chuyến READY bằng kế hoạch "sau", tổng giữ nguyên.
   if (url === '/api/v7/ps/fees') {

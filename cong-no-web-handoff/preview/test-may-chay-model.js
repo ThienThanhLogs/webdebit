@@ -23,12 +23,12 @@ test('dòng trạng thái: so sổ với booking đang nghỉ nêu lượt kế,
 
 test('hôm nay: việc máy ghi qua hộp chờ gom theo sổ và loại việc, mới trước; giá một chuyến nêu trước → sau', () => {
   const auto = [
-    { at: '2026-11-06T08:10:00+07:00', kind: 'price', customer_id: 7, container: 'MAUU0000001', before_unit_price_vnd: '100', unit_price_vnd: '200' },
+    { at: '2026-11-06T08:10:00+07:00', kind: 'table', customer_id: 7, container: 'MAUU0000001', before_unit_price_vnd: '100', unit_price_vnd: '200' },
     { at: '2026-11-06T09:10:00+07:00', kind: 'trip', customer_id: 9 },
     { at: '2026-11-06T09:20:00+07:00', kind: 'trip', customer_id: 9, pending: true },
   ];
   const items = M.todayMoney(auto);
-  assert.deepEqual(items.map(item => [item.id, item.tag]), [[9, 'Thêm chuyến'], [7, 'Ghi giá']]);
+  assert.deepEqual(items.map(item => [item.id, item.tag]), [[9, 'Thêm chuyến'], [7, 'Điền giá theo bảng']]);
   assert.equal(items[1].amt, '100đ → 200đ');
   assert.deepEqual(M.todayMoney(undefined), []);
 });

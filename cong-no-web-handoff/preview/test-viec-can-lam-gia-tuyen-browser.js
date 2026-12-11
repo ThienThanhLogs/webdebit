@@ -36,7 +36,7 @@ function bookingWorld() {
   return world;
 }
 const ledgerOf = world => ({ version: world.version, total_outstanding_vnd: world.total, trips: world.trips,
-  sheet_sync: { items: [], removed_items: [], booking_prices: world.booking ?? {} }, sheet_prices: { ready: [], review: [] } });
+  sheet_sync: { items: [], removed_items: [], booking_prices: world.booking ?? {} } });
 const dashboard = { as_of: '2026-11-13', demo: true, todo: { missing_price: [{ customer_id: 2, count: 11 }], pending_review: [], no_baseline: [], credit: [] },
   today: { trips: 0, receipts: 0, voids: 0, received_vnd: '0', by_actor: [] } };
 const inbox = { state: 'ready', sheet_at: '2026-11-13T02:00:00Z', computed_at: '2026-11-13T02:05:00Z', failed: [], books: [], auto: {} };

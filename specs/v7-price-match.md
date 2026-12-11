@@ -1,5 +1,7 @@
 # V7: đo tỉ lệ ghép giá Sheet → web (chỉ đọc)
 
+**Đã gỡ từ 11/12/2026** ([đợt 3 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): `tools/v7_price_match.py` cùng hàng chờ giá. Spec giữ làm lịch sử.
+
 Trạng thái: ĐỀ XUẤT công cụ đo (người dùng đồng ý làm trong chat 27/10/2026). Chưa có hàng chờ giá, chưa có đường ghi. Không đổi luật tiền.
 
 ## Mục đích

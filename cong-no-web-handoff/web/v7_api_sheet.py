@@ -1,8 +1,10 @@
-"""Đồng bộ Sheet/PS → sổ web của API V7: chiếu hàng chờ (chuyến, giá, phiếu thu, phụ phí PS), duyệt theo lô, xử lý xung đột, yêu cầu lấy Sheet.
+"""Đồng bộ booking/PS → sổ web của API V7: chiếu hàng chờ (chuyến, chuyến bộ, phụ phí PS, bảo hiểm), duyệt theo lô, xử lý xung đột,
+yêu cầu lấy Sheet. Hàng chờ giá, phiếu thu, bảng chi tiết và phụ phí theo tên cột của Sheet sổ nợ gỡ ở đợt 3 của
+specs/go-ma-theo-sheet-so-no.md (11/12/2026).
 
 Đường ghi vẫn là các hàm `sokhach.*` qua runner; module này chỉ chọn hàng NEW/READY và gọi từng
-lệnh với khóa idempotency riêng. Tách từ `v7_ledger_api.py` 31/10/2026: bốn hàm `approve_*` dùng
-chung `approve_request`, phần còn lại giữ nguyên. Đường snapshot và các hàm chiếu là biến toàn cục
+lệnh với khóa idempotency riêng. Tách từ `v7_ledger_api.py` 31/10/2026: các hàm `approve_*` dùng
+chung `approve_request`. Đường snapshot và các hàm chiếu là biến toàn cục
 của module này: test muốn vá (patch) thì vá ở đây, không vá bản re-export trong `v7_ledger_api`.
 """
 
@@ -20,17 +22,19 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs
-from zoneinfo import ZoneInfo
 
 import v7_booking_view
 import v7_sheet_refresh
 from v7_api_tables import ERRORS, MAX_BIGINT
 from v7_api_validate import ApiError, bad, no_duplicates, positive_int
 from v7_book_fingerprint import needs_suggestion, ranker_for
+from v7_book_match import (
+    DEBT_SHEET_OFF_PATH,
+    book_rows,
+    debt_sheet_off,
+    load_price_snapshot,
+)
 from v7_consignee import consignee_projection  # noqa: F401  PROJECTION_PARTS gọi theo tên
-from v7_detail_queue import load_detail_snapshot, project_details
-from v7_header_fees import project as project_headers
-from v7_header_fees import write_lines as header_lines
 from v7_insurance_queue import (
     ContainerIndex,
     cert_pdf,
@@ -38,21 +42,8 @@ from v7_insurance_queue import (
     orphan_items,
     project_insurance,
 )
-from v7_price_queue import (
-    DEBT_SHEET_OFF_PATH,
-    SNAPSHOT_MAX_AGE_SECONDS,
-    book_rows,
-    debt_sheet_off,
-    load_price_snapshot,
-    project_prices,
-    sheet_off_projection,
-    snapshot_stale,
-)
 from v7_ps_queue import load_ps_snapshot, project_ps
 from v7_psql import Psql
-from v7_receipt_queue import METHOD as RECEIPT_METHOD
-from v7_receipt_queue import load_receipt_snapshot, project_receipts, review_reference
-from v7_receipt_queue import reference as receipt_reference
 from v7_road_queue import (
     build_road_queue,
     load_road_snapshot,
@@ -71,12 +62,9 @@ from v7_sheet_task_keep import SOURCE_SCOPES, source_kept
 SHEET_SNAPSHOT_PATH = os.getenv("WEBDEBIT_SNAPSHOT_PATH", "/var/lib/webdebit-sheet-sync/snapshot.json")
 # GĐ2 NGUON-CHUYEN-01: runner ghi CONT_BO cạnh snapshot.json khi bật WEBDEBIT_ROAD_SNAPSHOT_PATH; chưa có file thì không có việc.
 ROAD_SNAPSHOT_PATH = os.getenv("WEBDEBIT_ROAD_SNAPSHOT_PATH") or str(Path(SHEET_SNAPSHOT_PATH).with_name("road.json"))
+# Bản chụp tab khách Sheet sổ nợ, đứng yên từ 1/12/2026: chỉ còn là lịch sử tab cho chuyến bộ và container dùng lại (gỡ ở đợt 4).
 PRICE_SNAPSHOT_PATH = os.getenv("WEBDEBIT_PRICE_SNAPSHOT_PATH", "/var/lib/webdebit-sheet-sync/prices.json")
 PS_SNAPSHOT_PATH = os.getenv("WEBDEBIT_PS_SNAPSHOT_PATH", "/var/lib/webdebit-sheet-sync/ps.json")
-# Runner giá ghi phiếu thu cạnh prices.json (THU-SHEET-01), nên mặc định đi theo đường giá.
-RECEIPT_SNAPSHOT_PATH = os.getenv("WEBDEBIT_RECEIPT_SNAPSHOT_PATH") or str(Path(PRICE_SNAPSHOT_PATH).with_name("receipts.json"))
-# SO-CHI-TIET-01: bảng chi tiết từ tab "CHI TIET ...", runner giá ghi cạnh prices.json; chưa có file thì sổ không có bảng chi tiết.
-DETAIL_SNAPSHOT_PATH = os.getenv("WEBDEBIT_DETAIL_SNAPSHOT_PATH") or str(Path(PRICE_SNAPSHOT_PATH).with_name("details.json"))
 # BAO-HIEM-ZALO-01: bản gọn giấy bảo hiểm do máy có Zalo đẩy lên; PDF nằm ở `pdf/<sha256>.pdf` cạnh file (hoặc WEBDEBIT_INSURANCE_PDF_DIR).
 INSURANCE_SNAPSHOT_PATH = os.getenv("WEBDEBIT_INSURANCE_SNAPSHOT_PATH", "/srv/v7/insurance/insurance-web.json")
 INSURANCE_INDEX = ContainerIndex()   # chuyến mọi sổ theo container, trong RAM; hộp việc nuôi và đánh dấu đủ
@@ -434,10 +422,10 @@ APPROVE_KEYS = {"customer_id", "expected_version", "snapshot_sha256", "idempoten
 
 def approve_request(raw: bytes, runner: Psql, actor: str, optional: frozenset = frozenset()
                     ) -> tuple[int, int, str, str, dict]:
-    """Phần chung của bốn lệnh duyệt theo lô: đọc thân JSON, kiểm đúng bốn trường, đọc sổ, so trạng thái và phiên bản.
+    """Phần chung của các lệnh duyệt theo lô: đọc thân JSON, kiểm đúng bốn trường, đọc sổ, so trạng thái và phiên bản.
 
-    Trả (customer_id, expected_version, snapshot_sha256, idempotency_key, sổ); mọi lỗi ném `ApiError`
-    đúng như bốn bản chép tay trước khi gộp (31/10/2026). `optional`: trường thêm mà lệnh đó nhận, lệnh tự kiểm.
+    Trả (customer_id, expected_version, snapshot_sha256, idempotency_key, sổ); mọi lỗi ném `ApiError`. `optional`: trường thêm mà
+    lệnh đó nhận, lệnh tự kiểm.
     """
     try:
         request = json.loads(raw.decode("utf-8"), object_pairs_hook=no_duplicates)
@@ -530,167 +518,6 @@ def paste_sheet_rows(runner: Psql, customer: int, version: int, digest: str, key
     return {"approved": approved, "remaining": 0, "complete": True,
             "review_count": len(pending), "pending_review": pending, "pasted": pasted}
 
-
-def tab_broken(health: dict) -> ApiError:
-    kinds = sorted({str(finding.get("kind")) for finding in health.get("findings") or []})
-    return ApiError(409, "TAB_BROKEN", "Tab Sheet của khách đang có lỗi (" + ", ".join(kinds) + "). Sửa Sheet rồi chờ máy đọc lại; chưa ghi gì.")
-
-
-def require_writable(projection: dict) -> None:
-    """Nút ghi giá/phiếu theo Sheet (audit 23/11/2026, O1 + O7): tab của sổ hỏng thì 409 TAB_BROKEN; bản chụp cũ hơn
-    SNAPSHOT_MAX_AGE_SECONDS (runner đọc Sheet đang dừng) thì 409 SHEET_STALE. Chưa ghi gì trong cả hai trường hợp."""
-    health = projection.get("tab_health") or {}
-    if health.get("status") == "broken":
-        raise tab_broken(health)
-    if snapshot_stale(projection.get("snapshot_created_at")):
-        raise ApiError(409, "SHEET_STALE", f"Bản đọc Sheet đã cũ hơn {SNAPSHOT_MAX_AGE_SECONDS // 60} phút (máy đọc Sheet đang dừng). "
-                                           "Chưa ghi gì; chờ máy đọc lại Sheet rồi thử lại.")
-
-
-def price_projection(runner: Psql, ledger: dict, actor: str, *, include_kept=False) -> dict:
-    if (off := debt_sheet_off()) is not None:   # WEB-CHINH-01: thôi dùng Sheet sổ nợ, bản chụp giá đứng yên
-        return sheet_off_projection(off)
-    snapshot = cached_load(load_price_snapshot, PRICE_SNAPSHOT_PATH)
-    customers = named_rows(runner.run("list_customers", {}, actor).get("customers", []))
-    return project_prices(snapshot, ledger, customers, include_kept=include_kept)
-
-
-def write_price_items(items: list[dict], customer: int, version: int, digest: str, key: str,
-                      runner: Psql, actor: str, *, conflict: bool = False) -> tuple[int, dict]:
-    undo_keys = []
-    written = commands_done = 0
-    for item in items:
-        price, fee = str(item["sheet_unit_price_vnd"]), item["sheet_other_fee_vnd"]
-        if item["target_kind"] == "trip":
-            commands = [("edit_trip_price", {"trip_id": item["target_id"], "unit_price_vnd": price,
-                                             "other_fee_vnd": None if fee is None else str(fee)})]
-        else:
-            commands = []
-            if item.get("web_unit_price_vnd") is None or str(item["web_unit_price_vnd"]) != price:
-                commands.append(("edit_legacy_trip", {"legacy_row_id": item["target_id"],
-                                                     "field": "unit_price_vnd", "value": price}))
-            fee_changed = (item.get("web_other_fee_vnd") or "0") != (fee or "0")
-            if (conflict and fee_changed) or (not conflict and fee is not None):
-                commands.append(("edit_legacy_trip", {"legacy_row_id": item["target_id"], "field": "other_fee_vnd",
-                                                      "value": "" if fee is None else str(fee)}))
-        saved_fields = []
-        for function, fields in commands:
-            # One key per target and field: a repeated click replays the stored result, never a second write.
-            command_key = hashlib.sha256(
-                f"{key}:{digest}:{item['target_kind']}:{item['target_id']}:{fields.get('field', 'price')}".encode()).hexdigest()
-            try:
-                result = runner.run(function, {"customer_id": customer, "expected_version": version,
-                                               "idempotency_key": command_key, **fields}, actor)
-            except ApiError as exc:
-                # Audit 19/11/2026 (A06): ghi dở vẫn trả mọi khóa lệnh đã lưu (hoàn tác được) và dòng nào chỉ mới lưu một ô.
-                partial = [{"target_kind": item["target_kind"], "target_id": item["target_id"],
-                            "saved_fields": saved_fields}] if saved_fields else []
-                if exc.code == "FEE_LINES_TYPED":
-                    return 200, {"written": written, "remaining": len(items) - written,
-                                 "complete": False, "error": exc.code, "undo_keys": undo_keys, "partial": partial,
-                                 "review": [{**item, "status": "MANUAL"}]}
-                if not commands_done:
-                    raise   # nothing written yet: a plain error, same as one price edit
-                return 200, {"written": written, "remaining": len(items) - written,
-                             "complete": False, "error": exc.code, "undo_keys": undo_keys, "partial": partial}
-            version = result["version"] if type(result.get("version")) is int else                 runner.run("get_ledger", {"customer_id": customer}, actor)["version"]
-            commands_done += 1
-            undo_keys.append(command_key)
-            saved_fields.append(fields.get("field", "price"))
-        written += 1
-    return 200, {"written": written, "remaining": 0, "complete": True, "version": version, "undo_keys": undo_keys}
-
-
-def approve_prices(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
-    """Write every READY Sheet price of one customer through the existing price commands."""
-    customer, version, digest, key, ledger = approve_request(raw, runner, actor)
-    try:
-        projection = price_projection(runner, ledger, actor)
-    except ValueError as exc:
-        raise ApiError(503, "SHEET_PRICES_UNAVAILABLE", "Không đọc được giá từ Sheet.") from exc
-    require_writable(projection)
-    if projection["snapshot_sha256"] != digest:
-        raise ApiError(409, "STALE_SHEET", "Sheet đã đổi. Tải lại rồi ghi.")
-    return write_price_items(projection["ready"], customer, version, digest, key, runner, actor)
-
-
-def approve_price_conflicts(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
-    """Write only explicitly selected, still matching Sheet price conflicts."""
-    try:
-        request = json.loads(raw.decode("utf-8"), object_pairs_hook=no_duplicates)
-    except (UnicodeError, ValueError, TypeError):
-        bad()
-    if not isinstance(request, dict) or set(request) != {"customer_id", "expected_version", "snapshot_sha256",
-                                                     "idempotency_key", "conflicts"}:
-        bad()
-    selected = request["conflicts"]
-    if (type(selected) is not list or not 1 <= len(selected) <= 200 or
-            any(type(item) is not dict or set(item) != {"target_kind", "target_id", "source_row"} or
-                item["target_kind"] not in ("trip", "legacy") or not positive_int(item["target_id"]) or
-                not positive_int(item["source_row"]) for item in selected)):
-        bad()
-    keys = [(item["target_kind"], item["target_id"], item["source_row"]) for item in selected]
-    if len(set(keys)) != len(keys):
-        bad()
-    base = {name: value for name, value in request.items() if name != "conflicts"}
-    customer, version, digest, key, ledger = approve_request(json.dumps(base).encode(), runner, actor)
-    try:
-        projection = price_projection(runner, ledger, actor)
-    except ValueError as exc:
-        raise ApiError(503, "SHEET_PRICES_UNAVAILABLE", "Không đọc được giá từ Sheet.") from exc
-    require_writable(projection)
-    if projection["snapshot_sha256"] != digest:
-        raise ApiError(409, "STALE_SHEET", "Sheet đã đổi. Tải lại rồi ghi.")
-    available = {(item["target_kind"], item["target_id"], item["source_row"]): item
-                 for item in projection["review"] if item["status"] == "CONFLICT" and item["batchable"]}
-    if any(item not in available for item in keys):
-        raise ApiError(409, "STALE_SHEET", "Dòng giá đã đổi hoặc cần xử lý riêng. Tải lại sổ rồi xem lại.")
-    return write_price_items([available[item] for item in keys], customer, version, digest, key, runner, actor,
-                             conflict=True)
-
-
-def receipt_projection(runner: Psql, ledger: dict, actor: str) -> dict:
-    if (off := debt_sheet_off()) is not None:   # WEB-CHINH-01: thôi dùng Sheet sổ nợ, bản chụp phiếu đứng yên
-        return sheet_off_projection(off)
-    snapshot = cached_load(load_receipt_snapshot, RECEIPT_SNAPSHOT_PATH)
-    customers = named_rows(runner.run("list_customers", {}, actor).get("customers", []))
-    return project_receipts(snapshot, ledger, customers, datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date())
-
-
-def approve_receipts(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
-    """Record every READY Sheet receipt of one customer through record_receipt (THU-SHEET-01)."""
-    customer, version, digest, key, ledger = approve_request(raw, runner, actor)
-    try:
-        projection = receipt_projection(runner, ledger, actor)
-    except ValueError as exc:
-        raise ApiError(503, "SHEET_RECEIPTS_UNAVAILABLE", "Không đọc được phiếu thu từ Sheet.") from exc
-    require_writable(projection)
-    if projection["snapshot_sha256"] != digest:
-        raise ApiError(409, "STALE_SHEET", "Sheet đã đổi. Tải lại rồi ghi.")
-    undo_keys = []
-    written = 0
-    for item in projection["ready"]:
-        # One key per Sheet receipt: a repeated click replays the stored result, never a second receipt.
-        command_key = hashlib.sha256(
-            f"{key}:{digest}:{item['customer_tab']}:{item['source_row']}:{item['amount_vnd']}:{item['date']}".encode()).hexdigest()
-        try:
-            result = runner.run("record_receipt", {
-                "customer_id": customer, "expected_version": version, "idempotency_key": command_key,
-                "date": item["date"], "method": RECEIPT_METHOD, "amount_vnd": item["amount_vnd"],
-                "reference": receipt_reference(item["note"])}, actor)
-        except ApiError as exc:
-            if not written:
-                raise   # nothing written yet: a plain error, same as one receipt
-            # Each receipt stands alone; the rest stays READY and the next read matches what was written.
-            return 200, {"written": written, "remaining": len(projection["ready"]) - written,
-                         "complete": False, "error": exc.code}
-        version = result["version"] if type(result.get("version")) is int else \
-            runner.run("get_ledger", {"customer_id": customer}, actor)["version"]
-        undo_keys.append(command_key)
-        written += 1
-    return 200, {"written": written, "remaining": 0, "complete": True, "version": version, "undo_keys": undo_keys}
-
-
 def ps_projection(runner: Psql, ledger: dict, actor: str, *, include_kept=False) -> dict:
     snapshot = cached_load(load_ps_snapshot, PS_SNAPSHOT_PATH)
     customers = named_rows(runner.run("list_customers", {}, actor).get("customers", []))
@@ -762,43 +589,6 @@ def write_ps_items(items: list[dict], customer: int, version: int, digest: str, 
             runner.run("get_ledger", {"customer_id": customer}, actor)["version"]
         written += 1
     return 200, {"written": written, "remaining": 0, "complete": True, "version": version}
-
-
-def header_projection(runner: Psql, ledger: dict, actor: str) -> tuple[str, list[dict]]:
-    """(hash bản chụp giá, kế hoạch tách phụ phí theo tên cột của sổ) — TACH-PHI-TIEU-DE-01, chỉ máy theo Sheet dùng."""
-    snapshot = cached_load(load_price_snapshot, PRICE_SNAPSHOT_PATH)
-    customers = named_rows(runner.run("list_customers", {}, actor).get("customers", []))
-    return snapshot.get("sha256"), project_headers(snapshot, ledger, customers,
-                                                   runner.run("get_fee_types", {}, actor).get("fee_types", []))
-
-
-def write_header_items(items: list[dict], customer: int, version: int, digest: str, key: str,
-                       runner: Psql, actor: str) -> tuple[int, dict]:
-    """Một lệnh `rewrite_trip_fees` mỗi chuyến, giữ nguyên tổng phụ phí; như `write_ps_items`, nguồn là tên cột tab khách."""
-    written = 0
-    for item in items:
-        target, lines = item["target"], header_lines(item)
-        # Khóa theo bản chụp, đích, khoản cũ và bộ khoản mới: lượt sau với cùng Sheet trả lại kết quả đã lưu, không ghi lần
-        # hai; khoản trên web đã đổi (người sửa tay) thì là lệnh mới, không vướng khóa cũ.
-        before = [line["id"] for line in item["info"]["before"]]
-        command_key = hashlib.sha256(f"{key}:{digest}:{target['kind']}:{target['id']}:{before}:"
-                                     f"{json.dumps(lines, sort_keys=True)}".encode()).hexdigest()
-        try:
-            result = runner.run("rewrite_trip_fees", {
-                "customer_id": customer, "expected_version": version, "idempotency_key": command_key,
-                "target": {"trip_id" if target["kind"] == "trip" else "legacy_row_id": target["id"]},
-                "expected_line_ids": [line["id"] for line in item["info"]["before"]], "lines": lines,
-                "source": {"kind": "sheet_header", "reason": "named_columns", "row": item["row"]["source_row"],
-                           "snapshot_sha256": digest}}, actor)
-        except ApiError as exc:
-            if not written:
-                raise
-            return 200, {"written": written, "remaining": len(items) - written, "complete": False, "error": exc.code}
-        version = result["version"] if type(result.get("version")) is int else \
-            runner.run("get_ledger", {"customer_id": customer}, actor)["version"]
-        written += 1
-    return 200, {"written": written, "remaining": 0, "complete": True, "version": version}
-
 
 def refresh_snapshot_paths() -> tuple[str, ...]:
     """Các bản chụp mà nút Làm mới và `/healthz` lấy giờ (giờ của file cũ nhất: chuyến và giá phải cùng mới).
@@ -886,8 +676,6 @@ def resolve_sheet_conflict(raw: bytes, runner: Psql, actor: str) -> tuple[int, d
 
 def _source_closable(runner: Psql, ledger: dict, actor: str, scope: str, source: str) -> bool:
     """K3: dấu vân này hiện còn là một dòng người đóng được (đọc lại hàng chờ, kể cả dòng đã đóng): dòng Sheet đổi thì không còn."""
-    if scope == "price":
-        return source in price_projection(runner, ledger, actor, include_kept=True)["closable_sources"]
     if scope == "ps":
         return any(r.get("closable") and r.get("source_fingerprint") == source
                    for r in ps_projection(runner, ledger, actor, include_kept=True)["review"])
@@ -896,7 +684,7 @@ def _source_closable(runner: Psql, ledger: dict, actor: str, scope: str, source:
 
 def keep_source(request: dict, runner: Psql, actor: str) -> tuple[int, dict]:
     """K3 (`task_kind = "source"`): "Đã xem, hết báo" một dòng Sheet theo dấu vân, không cần chuyến đích. Chỉ ghi Lịch sử; tiền không đổi.
-    Thân: customer_id, expected_version, idempotency_key, task_kind, scope (price | ps | trip), source_fingerprint."""
+    Thân: customer_id, expected_version, idempotency_key, task_kind, scope (ps | trip), source_fingerprint."""
     key, scope = request.get("idempotency_key"), request.get("scope")
     if (set(request) != {"customer_id", "expected_version", "idempotency_key", "task_kind", "scope", "source_fingerprint"}
             or not positive_int(request["customer_id"]) or type(request["expected_version"]) is not int
@@ -927,15 +715,16 @@ def keep_source(request: dict, runner: Psql, actor: str) -> tuple[int, dict]:
     return 200, runner.run("keep_sheet_task", payload, actor)
 
 
-def keep_sheet_task(raw: bytes, runner: Psql, actor: str, *, apply_price=False) -> tuple[int, dict]:
-    """Acknowledge a current Sheet difference without changing financial state."""
+def keep_sheet_task(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
+    """Acknowledge a current Sheet difference without changing financial state. `task_kind` `price` ("Giữ giá web") gỡ ở đợt 3 của
+    specs/go-ma-theo-sheet-so-no.md; SQL vẫn nhận để đọc Lịch sử cũ."""
     from v7_sheet_task_keep import web_value
 
     try:
         request = json.loads(raw.decode("utf-8"), object_pairs_hook=no_duplicates)
     except (UnicodeError, ValueError, TypeError):
         bad("INVALID_SHEET_RESOLUTION")
-    if isinstance(request, dict) and request.get("task_kind") == "source" and not apply_price:
+    if isinstance(request, dict) and request.get("task_kind") == "source":
         return keep_source(request, runner, actor)
     required = {"customer_id", "expected_version", "idempotency_key", "task_kind", "target_kind", "target_id", "source_fingerprint"}
     if not isinstance(request, dict) or set(request) != required:
@@ -943,40 +732,27 @@ def keep_sheet_task(raw: bytes, runner: Psql, actor: str, *, apply_price=False) 
     key = request["idempotency_key"]
     if (not positive_int(request["customer_id"]) or not positive_int(request["target_id"])
             or type(request["expected_version"]) is not int or not 0 <= request["expected_version"] <= MAX_BIGINT
-            or request["task_kind"] not in ("price", "removed", "ps") or request["target_kind"] not in ("trip", "legacy")
+            or request["task_kind"] not in ("removed", "ps") or request["target_kind"] not in ("trip", "legacy")
             or (request["task_kind"] == "removed" and request["target_kind"] != "trip")
-            or (apply_price and request["task_kind"] != "price")
             or not isinstance(request["source_fingerprint"], str) or not re.fullmatch(r"[0-9a-f]{64}", request["source_fingerprint"])
             or not isinstance(key, str) or not 1 <= len(key) <= 128 or not key.strip() or any(ord(c) < 32 for c in key)):
         bad("INVALID_SHEET_RESOLUTION")
     ledger = runner.run("get_ledger", {"customer_id": request["customer_id"]}, actor)
-    command = "apply_sheet_price" if apply_price else "keep_sheet_task"
-    decision = "use_sheet" if apply_price else "keep_web"
     target = {"kind": request["target_kind"], "id": request["target_id"]}
     for event in ledger.get("events", []):
         after = event.get("after") or {}
         if after.get("request_key") != key:
             continue
         if (event.get("kind") != "sheet_conflict_resolved" or after.get("target") != target
-                or after.get("decision") != decision
+                or after.get("decision") != "keep_web"
                 or after.get("field") != "task_" + request["task_kind"]
                 or after.get("sheet_value") != request["source_fingerprint"]):
             raise ApiError(409, "IDEMPOTENCY_CONFLICT", ERRORS["IDEMPOTENCY_CONFLICT"][1])
-        payload = {**request, "web_value": after.get("web_value") if apply_price else after["target_value"]}
-        if apply_price:
-            payload["sheet_price"] = after["requested_price"]
-        return 200, runner.run(command, payload, actor)
+        return 200, runner.run("keep_sheet_task", {**request, "web_value": after["target_value"]}, actor)
     if ledger.get("version") != request["expected_version"]:
         raise ApiError(409, "STALE_LEDGER", ERRORS["STALE_LEDGER"][1])
     try:
-        if request["task_kind"] == "price":
-            projection = price_projection(runner, ledger, actor, include_kept=True)
-            if apply_price:
-                require_writable(projection)   # "Lấy giá Sheet" ghi tiền; "Giữ giá web" không đổi tiền nên không chặn
-            rows = projection["review"]
-            rows = [r for r in rows if r["status"] == "CONFLICT" and r["target_kind"] == target["kind"] and r["target_id"] == target["id"]]
-            current = {"unit_price_vnd": rows[0]["web_unit_price_vnd"], "other_fee_vnd": rows[0]["web_other_fee_vnd"]} if len(rows) == 1 else None
-        elif request["task_kind"] == "ps":
+        if request["task_kind"] == "ps":
             # PS-HOI-01: "Không thu, hết báo" — chỉ dòng PS cần xem còn hiện, có chuyến đích, là câu hỏi về tiền.
             from v7_sheet_task_keep import ps_web_value
             rows = [r for r in ps_projection(runner, ledger, actor, include_kept=True)["review"]
@@ -986,19 +762,12 @@ def keep_sheet_task(raw: bytes, runner: Psql, actor: str, *, apply_price=False) 
         else:
             rows = [r for r in sheet_projection(runner, ledger, actor)["removed_items"] if r["trip_id"] == target["id"]]
             trip = next((r for r in ledger.get("trips", []) if r["id"] == target["id"]), {})
-            current = web_value("removed", trip)
+            current = web_value(trip)
     except ValueError as exc:
         raise ApiError(503, "SHEET_SNAPSHOT_UNAVAILABLE", "Không đọc được Sheet để đối chiếu.") from exc
     if len(rows) != 1 or rows[0].get("source_fingerprint") != request["source_fingerprint"]:
         raise ApiError(409, "STALE_SHEET", "Dòng Sheet đã đổi. Tải lại rồi thử lại.")
-    payload = {**request, "web_value": current}
-    if apply_price:
-        payload["sheet_price"] = {"unit_price_vnd": rows[0]["sheet_unit_price_vnd"], "other_fee_vnd": rows[0]["sheet_other_fee_vnd"]}
-    return 200, runner.run(command, payload, actor)
-
-
-def apply_sheet_price(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
-    return keep_sheet_task(raw, runner, actor, apply_price=True)
+    return 200, runner.run("keep_sheet_task", {**request, "web_value": current}, actor)
 
 
 def assign_sheet_trip(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
@@ -1035,61 +804,6 @@ def assign_sheet_trip(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
     row = {k: rows[0].get(k) for k in ("source_row", "container", "carrier", "shipper", "event_date", "origin", "destination", "booking")}
     return 200, runner.run("assign_sheet_trip", {**request, "source_row": row}, actor)
 
-
-def review_sheet_receipt(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
-    """Supply a missing receipt date; link the written receipt to its source row content."""
-    from datetime import date
-
-    try:
-        request = json.loads(raw.decode("utf-8"), object_pairs_hook=no_duplicates)
-    except (UnicodeError, ValueError, TypeError):
-        bad()
-    if not isinstance(request, dict) or set(request) != {"customer_id", "expected_version", "idempotency_key", "source_fingerprint", "date"}:
-        bad()
-    if (not positive_int(request["customer_id"]) or type(request["expected_version"]) is not int
-            or not 0 <= request["expected_version"] <= MAX_BIGINT
-            or not isinstance(request["source_fingerprint"], str) or not re.fullmatch(r"[0-9a-f]{64}", request["source_fingerprint"])
-            or not isinstance(request["idempotency_key"], str) or not 1 <= len(request["idempotency_key"]) <= 128
-            or not request["idempotency_key"].strip() or any(ord(c) < 32 for c in request["idempotency_key"])
-            or not isinstance(request["date"], str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", request["date"])):
-        bad()
-    try:
-        chosen = date.fromisoformat(request["date"])
-    except ValueError:
-        bad()
-    if chosen > datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date():
-        bad("FUTURE_DATE")
-    ledger = runner.run("get_ledger", {"customer_id": request["customer_id"]}, actor)
-    prefix = review_reference(request["source_fingerprint"])
-    existing = [r for r in ledger.get("receipts", []) if not r.get("voided_by_event") and (r.get("reference") or "").startswith(prefix)]
-    if existing:
-        if len(existing) != 1 or existing[0].get("date") != request["date"]:
-            raise ApiError(409, "STALE_LEDGER", "Phiếu đã ghi với ngày khác. Mở sổ đối chiếu.")
-        return 200, {"written": 1, "complete": True, "receipt_id": existing[0]["id"], "version": ledger["version"]}
-    if ledger.get("version") != request["expected_version"]:
-        raise ApiError(409, "STALE_LEDGER", ERRORS["STALE_LEDGER"][1])
-    try:
-        rows = [r for r in receipt_projection(runner, ledger, actor)["review"]
-                if r["status"] == "NO_DATE" and r.get("source_fingerprint") == request["source_fingerprint"]]
-    except ValueError as exc:
-        raise ApiError(503, "SHEET_RECEIPTS_UNAVAILABLE", "Không đọc được phiếu Sheet.") from exc
-    if len(rows) != 1:
-        raise ApiError(409, "STALE_SHEET", "Phiếu Sheet đã đổi. Tải lại rồi thử lại.")
-    row = rows[0]
-    result = runner.run("record_receipt", {"customer_id": request["customer_id"], "expected_version": request["expected_version"],
-        "idempotency_key": request["idempotency_key"], "date": request["date"], "method": RECEIPT_METHOD,
-        "amount_vnd": row["amount_vnd"], "reference": (prefix + row["note"])[:500]}, actor)
-    return 200, {**result, "written": 1, "complete": True}
-
-
-def detail_projection(_runner: Psql, ledger: dict, _actor: str) -> dict:
-    # WEB-CHINH-01: đã thôi dùng Sheet sổ nợ thì runner giá bị mask, bảng kê từ tab "CHI TIET ..." đứng yên ở ngày tắt máy; chiếu tiếp
-    # thì chuyến sửa trên web sau đó bị báo lệch kèm câu "dán lại trên Sheet". Sổ không hiện bảng (R3 của specs/go-ma-theo-sheet-so-no.md).
-    if (off := debt_sheet_off()) is not None:
-        return {"unavailable": True, "rows": [], "months": {}, "sheet_off": off}
-    return project_details(cached_load(load_detail_snapshot, DETAIL_SNAPSHOT_PATH), ledger)
-
-
 def booking_projection(_runner: Psql, ledger: dict, _actor: str) -> dict:
     """DONG-MO-BOOKING-01: chuyến booking sổ này chưa có, theo lượt so sổ web gần nhất (file của job, đọc lại khi file đổi)."""
     return v7_booking_view.book_missing(ledger, cached_load(v7_booking_view.load_web, v7_booking_view.web_path()))
@@ -1099,19 +813,16 @@ def booking_projection(_runner: Psql, ledger: dict, _actor: str) -> dict:
 PROJECTION_PARTS = (
     ("sheet_sync", "sheet_projection", {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0,
                                         "removed_items": [], "removed_count": 0, "booking_prices": {}}),
-    ("sheet_prices", "price_projection", {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
-    ("sheet_receipts", "receipt_projection", {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
     ("ps_fees", "ps_projection", {"unavailable": True, "ready": [], "review": [], "ready_count": 0, "review_count": 0}),
     ("insurance", "insurance_projection", {"unavailable": True, "review": [], "done": [], "review_count": 0}),
     ("sheet_road", "road_projection", {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0}),
-    ("sheet_details", "detail_projection", {"unavailable": True, "rows": [], "months": {}}),
     ("booking_missing", "booking_projection", {"unavailable": True, "items": []}),
     ("consignee", "consignee_projection", None),
 )
 
 
 def _run_projections(runner: Psql, ledger: dict, actor: str) -> tuple[dict, bool]:
-    """Chiếu chín phần. Phần nào ném lỗi thì đánh dấu thiếu và `failed`, để bộ nhớ không giữ bản đó."""
+    """Chiếu mọi phần của PROJECTION_PARTS. Phần nào ném lỗi thì đánh dấu thiếu và `failed`, để bộ nhớ không giữ bản đó."""
     shared = SharedReads(runner)
     with ThreadPoolExecutor(max_workers=len(PROJECTION_PARTS)) as pool:
         futures = [(key, pool.submit(globals()[name], shared, ledger, actor), empty)
@@ -1149,8 +860,8 @@ def projection_sources() -> tuple:
     """Dấu các nguồn ngoài DB mà các phép chiếu đọc: file (chưa có vẫn là một dấu, để lúc file xuất hiện thì chiếu lại) và
     cờ "đã đọc đủ mọi sổ" của bảng tra bảo hiểm trong RAM."""
     paths = [
-        SHEET_SNAPSHOT_PATH, SHEET_BASELINE_PATH, PRICE_SNAPSHOT_PATH, PS_SNAPSHOT_PATH, RECEIPT_SNAPSHOT_PATH,
-        DETAIL_SNAPSHOT_PATH, INSURANCE_SNAPSHOT_PATH, ROAD_SNAPSHOT_PATH, DEBT_SHEET_OFF_PATH,
+        SHEET_SNAPSHOT_PATH, SHEET_BASELINE_PATH, PRICE_SNAPSHOT_PATH, PS_SNAPSHOT_PATH, INSURANCE_SNAPSHOT_PATH,
+        ROAD_SNAPSHOT_PATH, DEBT_SHEET_OFF_PATH,
         str(v7_booking_view.web_path()),
     ]
     if CUSTOMER_NAME_MAPPING_PATH:

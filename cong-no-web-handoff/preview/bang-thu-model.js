@@ -190,19 +190,6 @@ const BangThuModel = (() => {
     });
   }
 
-  /**
-   * Phiếu Sheet chưa ghi vào web, cùng cách đếm với tab Đòi nợ; có lọc thì chỉ sổ thuộc mặt hàng đó.
-   * Trả 'computing' (API vừa khởi động), 'unknown' (không đọc được), null (không còn phiếu) hoặc { count, amount }.
-   */
-  function pending(inbox, key = null, coms = null) {
-    if (inbox?.state === 'computing') return 'computing';
-    if (inbox?.state !== 'ready') return 'unknown';
-    const books = (inbox.books ?? []).filter(book => !book.sheet_matched && book.receipts.ready + book.receipts.review > 0
-      && (key == null || commodityOf(coms, book.customer_id) === key));
-    if (!books.length) return null;
-    return { count: books.reduce((total, book) => total + book.receipts.ready + book.receipts.review, 0), amount: String(sum(books.map(book => book.receipts.amount_vnd))) };
-  }
-
-  return { commodityMap, commodityOptions, scope, scopeDay, receiptsOf, byCustomer, byCommodity, receiptParts, byDebtMonth, lastYear, dayStrip, pending };
+  return { commodityMap, commodityOptions, scope, scopeDay, receiptsOf, byCustomer, byCommodity, receiptParts, byDebtMonth, lastYear, dayStrip };
 })();
 if (typeof module !== 'undefined') module.exports = BangThuModel;

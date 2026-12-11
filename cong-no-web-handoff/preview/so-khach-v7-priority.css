@@ -147,7 +147,6 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Gói 8: lề phải 14px nằm ở khung cuộn (không ở bảng) để cột Thành tiền ghim dừng đúng mép phải chung của sổ. */
 .trip-head-scroll,.trip-body-scroll{box-sizing:border-box;padding-right:14px}
 .trip-head-scroll>.ledger-head,.trip-body-scroll>.ledger{width:calc(100% - 14px);margin:0 0 0 14px}
-.trip-card:has(.detail-table) .trip-head-scroll{display:none}
 /* SO-GON-07 (23/11/2026, người dùng chọn A): bảng vẫn rộng hơn khung (nhiều cột phí có khoản trong tháng) thì chỉ phần giữa
    cuộn ngang; cột Thành tiền ghim phải, luôn thấy. */
 .ledger-book.fee-over .trip-card .ledger-head th.amount-h,.ledger-book.fee-over .trip-card .trip-list tr>td:last-child,

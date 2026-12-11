@@ -27,9 +27,7 @@ from v7_api_handle import handle  # noqa: F401
 from v7_api_http import Handler
 from v7_api_server import WORKERS, TailnetHTTPSServer, ThreadingHTTPServer
 from v7_api_sheet import (
-    approve_prices,  # noqa: F401
     approve_ps_fees,  # noqa: F401
-    approve_receipts,  # noqa: F401
     approve_sheet,  # noqa: F401
     customer_name_mapping,  # noqa: F401
     named_customer,  # noqa: F401

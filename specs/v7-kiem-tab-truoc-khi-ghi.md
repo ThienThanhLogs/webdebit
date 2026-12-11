@@ -1,5 +1,7 @@
 # Kiểm tab trước khi ghi, danh tính máy, hết báo chung
 
+**Phần kiểm tab đã gỡ từ 11/12/2026** ([đợt 3 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): `tools/v7_tab_health.py` chỉ phục vụ đường ghi giá và phiếu theo Sheet sổ nợ. Danh tính máy và "Đã xem, hết báo" vẫn dùng cho chuyến và PS.
+
 Trạng thái: ĐỀ XUẤT (Claude, 16/11/2026, theo yêu cầu người dùng "viết đề xuất kiến trúc"). Chưa chốt, chưa code.
 
 ## Vì sao

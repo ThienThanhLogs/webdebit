@@ -493,16 +493,13 @@ function workWorld(world) {
   world.query = '&loc=thieu-gia';
   world.priceStatus = { customer_id: 1, version: 1, has_table: true, ready_count: 2, ready_total_vnd: '18000000', ready_months: ['2026-11-01'], reapply_count: 0,
     trips: [17, 18].map(id => ({ trip_id: id, unit_price_vnd: null, from_table: false, lookup: lookupPrice, ready: true, differs: false })) };
-  world.sheetPrices = { snapshot_sha256: 'd'.repeat(64), ready: [], ready_count: 0, review_count: 24, review: Array.from({ length: 24 }, (_, i) => ({
-    target_kind: 'trip', target_id: 11 + (i % 6), status: 'CONFLICT', batchable: true, container: `DEMU${String(1000000 + i)}`, date: '2026-11-01',
-    source_row: 10 + i, sheet_unit_price_vnd: '9300000', web_unit_price_vnd: '9200000', sheet_other_fee_vnd: null })) };
   // Tham chiếu dài làm bảng phiếu tháng 11 rộng hơn tháng trống: trước SK-N4 nút Ghi phiếu thu chạy theo bề ngang bảng.
   world.receipts.push({ id: 3, pid: 'PH-003', date: '2026-11-03', method: 'Chuyển khoản', amount_vnd: '1000000', voided_by_event: null,
     reference: 'Chuyển thay cho công ty bên kia, đợt hai, đối chiếu theo bảng kê gửi qua Zalo ngày 3/11',
     allocations: [{ month: '2026-08-01', amount_vnd: '1000000', superseded_by_event: null }] });
 }
 
-test('SK-N2/N3: việc giá, ?loc= và Sheet cần xem nằm trên một thanh; chỉ Ghi phiếu thu là nút đậm; thấy ≥ 5 chuyến ở đầu bảng', async () => withPage(async ({ page, world, shot }) => {
+test('SK-N2/N3: việc giá và ?loc= nằm trên một thanh; chỉ Ghi phiếu thu là nút đậm; thấy ≥ 5 chuyến ở đầu bảng', async () => withPage(async ({ page, world, shot }) => {
   await page.setViewportSize({ width: 1265, height: 560 });
   await reload(page);
   await page.locator('.book-tasks .loc-bar').waitFor();
@@ -516,14 +513,13 @@ test('SK-N2/N3: việc giá, ?loc= và Sheet cần xem nằm trên một thanh; 
       between: (() => { const out = []; for (let node = document.querySelector('.book-bar').nextElementSibling; node && !node.matches('.layout'); node = node.nextElementSibling) if (node.getBoundingClientRect().height > 0) out.push(node.className); return out; })(), filled: filled.map(node => node.className),
       apply: getComputedStyle(document.querySelector('.price-table-apply')).backgroundColor, locOutside: document.querySelectorAll('.loc-bar:not(.book-tasks *)').length };
   });
-  assert.deepEqual(bar.kinds, ['price-table-apply', 'loc-bar', 'price-strip'], 'mục ?loc= đứng ngay sau Điền giá theo bảng');
+  assert.deepEqual(bar.kinds, ['price-table-apply', 'loc-bar'], 'mục ?loc= đứng ngay sau Điền giá theo bảng');
   assert.equal(bar.tops, 1, 'mọi việc trên một hàng');
   assert.ok(bar.height <= 56, `thanh việc cao một thanh: ${bar.height}`);
   assert.equal(bar.locOutside, 0, 'không còn dải ?loc= riêng trên thẻ tháng');
   assert.deepEqual(bar.between, [], 'giữa thanh việc và sổ không còn dải nào');
   assert.deepEqual(bar.filled, ['entry-open'], 'SK-N3: chỉ "+ Ghi phiếu thu" nền đậm');
   assert.equal(bar.apply, 'rgb(255, 255, 255)');
-  assert.match(await page.locator('.book-tasks .price-strip').innerText(), /Giá Sheet chưa ghi được:\s*24/);
   assert.match(await page.locator('.loc-bar').innerText(), /2 chuyến thiếu đơn giá/);
   assert.equal(await page.locator('.loc-clear').getAttribute('aria-label'), 'Bỏ đánh dấu');
   // Cuộn tới đầu bảng chuyến (tiêu đề cột dính dưới chip tháng): thấy đủ ít nhất 5 dòng chuyến.

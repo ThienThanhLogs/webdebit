@@ -83,8 +83,8 @@ class SnapshotTests(Base):
             (self.root / name).write_text("{}", encoding="utf-8")
             os.utime(self.root / name, (now - 45 * 60, now - 45 * 60))
         self.assertEqual(dog.check_snapshots(self.root, now), [f"Thiếu bản chụp Sheet {dog.SNAPSHOTS[-1]}."])
-        os.utime(self.root / "prices.json", (now - 95 * 60, now - 95 * 60))
-        self.assertIn("Bản chụp Sheet prices.json đã cũ 95 phút.", dog.check_snapshots(self.root, now))
+        os.utime(self.root / "road.json", (now - 95 * 60, now - 95 * 60))
+        self.assertIn("Bản chụp Sheet road.json đã cũ 95 phút.", dog.check_snapshots(self.root, now))
 
     def test_sheet_watch_is_quiet_until_installed_then_must_keep_polling(self):
         path, now = self.root / dog.SHEET_WATCH, NOON.timestamp()
@@ -207,9 +207,9 @@ class InboxTests(unittest.TestCase):
 
     def test_machine_flag_off_or_errors_two_rounds_are_reported(self):
         # Audit vận hành 23/11/2026, O4: drop-in sửa tay làm mất cờ, hay máy lỗi ghi lặp lại, mà web vẫn 200.
-        full = {"auto_flags": "text,trips,prices,road,ps,headers,table", "auto_errors_last_round": 0, "auto_error_rounds": 0}
+        full = {"auto_flags": "text,trips,road,ps,table", "auto_errors_last_round": 0, "auto_error_rounds": 0}
         self.assertEqual(dog.check_inbox("x", health_opener(**full)), [])
-        self.assertEqual(dog.check_inbox("x", health_opener(**{**full, "auto_flags": "text,prices,road,ps,headers,table"})),
+        self.assertEqual(dog.check_inbox("x", health_opener(**{**full, "auto_flags": "text,road,ps,table"})),
                          ["Máy 15 phút trong API đang tắt trips (WEBDEBIT_AUTO_SHEET): "
                           "chuyến, giá hay phí theo Sheet không tự vào web nữa."])
         self.assertEqual(len(dog.check_inbox("x", health_opener(**{**full, "auto_flags": ""}))), 1)
@@ -217,8 +217,8 @@ class InboxTests(unittest.TestCase):
         self.assertEqual(dog.check_inbox("x", health_opener(**{**full, "auto_errors_last_round": 3, "auto_error_rounds": 2})),
                          ["Máy 15 phút trong API lỗi 3 lần ở lượt vừa rồi, 2 lượt liền: "
                           "xem journalctl -u v7-ledger-api | grep 'V7 máy'."])
-        with patch.object(dog, "AUTO_FLAGS", ("text", "prices")):   # cố ý tắt cờ khác: sửa WEBDEBIT_ALERT_AUTO_FLAGS cùng lúc
-            self.assertEqual(dog.check_inbox("x", health_opener(**{**full, "auto_flags": "text,prices"})), [])
+        with patch.object(dog, "AUTO_FLAGS", ("text", "ps")):   # cố ý tắt cờ khác: sửa WEBDEBIT_ALERT_AUTO_FLAGS cùng lúc
+            self.assertEqual(dog.check_inbox("x", health_opener(**{**full, "auto_flags": "text,ps"})), [])
 
     def test_body_of_a_503_is_still_read(self):
         body = json.dumps({"ok": False, "db": "error", "inbox": {"state": "ready", "books": 10, "failed": 3, "failed_rounds": 4,
@@ -962,32 +962,12 @@ class MainTests(Base):
         self.assertEqual(self.run_main(url="https://ping.test/x", sent=False)[0], 3)
 
 
-class DebtSheetOffTests(Base):
-    """WEB-CHINH-01, tắt máy 1/12/2026: `WEBDEBIT_ALERT_DEBT_SHEET=off` thì không canh bản chụp và timer của Sheet sổ nợ. Lượt so sổ web
-    với booking được canh cả hai phía (canh kết quả đối soát gỡ ở đợt 2)."""
+class BookingWebTests(Base):
+    """Lượt so sổ web với booking được canh; bản chụp, timer và cờ của Sheet sổ nợ thôi canh (đợt 2 và đợt 3 của
+    specs/go-ma-theo-sheet-so-no.md), không còn công tắc."""
 
     def booking(self, **data):
         (self.root / "booking-web.json").write_text(json.dumps(data), encoding="utf-8")
-
-    def test_switch_and_lists(self):
-        self.assertEqual((dog.debt_sheet_off({}), dog.debt_sheet_off({"WEBDEBIT_ALERT_DEBT_SHEET": "off"})), (False, True))
-        self.assertEqual(dog.snapshot_names(False), dog.SNAPSHOTS)
-        self.assertEqual(dog.snapshot_names(True), ("snapshot.json", "road.json", "ps.json"))
-        self.assertNotIn("webdebit-sheet-prices", dog.money_timers(True))
-        self.assertEqual(set(dog.money_timers(True)), {"v7-reconcile-auto", "webdebit-sheet-sync", "webdebit-ps-snapshot"})
-        self.assertEqual(dog.money_timers(False), dog.MONEY_TIMERS)
-
-    def test_the_marker_file_shared_with_the_api_also_turns_it_off(self):
-        marker = self.root / "debt-sheet-off"
-        env = {"WEBDEBIT_DEBT_SHEET_OFF_PATH": str(marker)}
-        self.assertFalse(dog.debt_sheet_off(env))
-        marker.write_text("2026-12-01", encoding="utf-8")
-        self.assertTrue(dog.debt_sheet_off(env))
-        self.assertEqual(dog.auto_flags(False), dog.AUTO_FLAGS)
-        with patch.object(dog, "AUTO_FLAGS_SET", None):
-            self.assertEqual(dog.auto_flags(True), ("text", "trips", "road", "ps", "table"))
-        with patch.object(dog, "AUTO_FLAGS_SET", "text,trips"), patch.object(dog, "AUTO_FLAGS", ("text", "trips")):
-            self.assertEqual(dog.auto_flags(True), ("text", "trips"))   # đặt biến thì theo đúng biến
 
     def test_booking_run_is_watched_like_the_reconcile_run(self):
         self.booking(checked_at="2026-11-04T11:10:00+07:00")
@@ -999,7 +979,7 @@ class DebtSheetOffTests(Base):
                          ["Phép so sổ web với booking chưa có lượt nào chạy được (lỗi gần nhất: SEA_MISSING)."])
         self.assertEqual(dog.check_booking_web(self.root / "khong-co.json", NOON), ["Không đọc được kết quả so sổ web với booking."])
 
-    def test_collect_with_the_sheet_off_skips_debt_sheet_checks(self):
+    def test_collect_does_not_watch_the_debt_sheet(self):
         self.write(checked_at="2026-11-01T22:05:00+07:00", mode="fix", customers=[])   # đối soát cũ từ lúc tắt: không báo nữa
         self.booking(checked_at="2026-11-04T11:10:00+07:00")
         for name in ("snapshot.json", "road.json", "ps.json"):
@@ -1009,17 +989,14 @@ class DebtSheetOffTests(Base):
         for item in quiet.values():
             item.start()
             self.addCleanup(item.stop)
-        with patch.object(dog, "check_units", side_effect=lambda show, moment, timers: units.append(sorted(timers)) or []), \
-                patch.dict(os.environ, {"WEBDEBIT_ALERT_DEBT_SHEET": "off"}):
-            found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root, safety=lambda now: [], offsite=lambda now: [],
-                                zalo=lambda now: [], zalo_bot=lambda now: [])
-        self.assertEqual(found, [])
+        for switch in ("off", "on"):   # biến cũ trong alert.env không còn tác dụng
+            with self.subTest(switch=switch), patch.dict(os.environ, {"WEBDEBIT_ALERT_DEBT_SHEET": switch}), \
+                    patch.object(dog, "check_units", side_effect=lambda show, moment, timers: units.append(sorted(timers)) or []):
+                found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root, safety=lambda now: [],
+                                    offsite=lambda now: [], zalo=lambda now: [], zalo_bot=lambda now: [])
+                self.assertEqual(found, [])   # thiếu prices.json, receipts.json không còn là lỗi
         self.assertEqual(units[0], ["v7-reconcile-auto", "webdebit-ps-snapshot", "webdebit-sheet-sync"])
-        with patch.object(dog, "check_units", return_value=[]), patch.dict(os.environ, {"WEBDEBIT_ALERT_DEBT_SHEET": "on"}):
-            found = dog.collect(NOON, healthz="x", reconcile=self.path, snapshots=self.root, safety=lambda now: [], offsite=lambda now: [],
-                                zalo=lambda now: [], zalo_bot=lambda now: [])
-        self.assertIn("Thiếu bản chụp Sheet prices.json.", found)   # chưa tắt: thiếu bản chụp giá vẫn là lỗi
-        self.assertFalse(any("đối soát" in line for line in found), "đợt 2: không còn canh kết quả đối soát Sheet sổ nợ")
+        self.assertEqual(dog.AUTO_FLAGS, ("text", "trips", "road", "ps", "table"))
 
 
 if __name__ == "__main__":

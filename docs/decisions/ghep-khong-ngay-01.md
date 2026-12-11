@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 11/12/2026** ([đợt 3 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): luật ghép nằm ở hàng chờ giá theo Sheet sổ nợ (`candidates`), gỡ cùng hàng chờ. Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Hàng chờ giá Sheet ([spec](../../specs/v7-price-queue.md)) thôi hỏi một kiểu "khớp nhiều chuyến" mà thật ra không có gì để làm:

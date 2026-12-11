@@ -120,7 +120,7 @@ class SheetRefreshApiTest(unittest.TestCase):
             with patch.object(v7_api_sheet, "SHEET_REFRESH_PATH", str(signal)), \
                     patch.object(v7_api_sheet, "SHEET_SNAPSHOT_PATH", str(base / "snapshot.json")), \
                     patch.object(v7_api_sheet, "PRICE_SNAPSHOT_PATH", str(base / "prices.json")), \
-                    patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+                    patch("v7_book_match.DEBT_SHEET_OFF_PATH", str(marker)):
                 # Chưa có file công tắc: như trước, giá cũ 3 ngày nghĩa là runner giá hỏng, nút báo chưa lấy được.
                 self.assertEqual(self.call("GET", "/api/v7/sheet/refresh")[1]["state"], "failed")
                 marker.write_text("2026-12-01\n", encoding="utf-8")

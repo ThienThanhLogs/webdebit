@@ -978,61 +978,6 @@ test('A05: lần đọc mới nhất mà version nhỏ hơn bản đang giữ th
   assert.equal(api.snapshot().version, 4);
 });
 
-// ---- Audit 19/11/2026 (A02): "Lấy Sheet" cho dòng sổ gốc gửi phụ phí chỉ khi đơn giá đã lưu ----
-async function legacyUseSheet(firstPost, { kind = 'legacy', fee = '30' } = {}) {
-  const handlers = [], posts = [], notices = [];
-  const api = create({ customerId: 7, key: () => `a02-key-${posts.length}`, onNotice: text => notices.push(text),
-    fetcher: async (_url, options) => {
-      if (options?.method !== 'POST') return reply(200, ledger(posts.length ? 2 : 1));
-      posts.push(JSON.parse(options.body));
-      if (posts.length === 1 && firstPost === 'reject') return reply(422, { error: 'INVALID_COMMAND', message: 'Từ chối giả.' });
-      if (posts.length === 1 && firstPost === 'nochange') return reply(409, { error: 'NO_CHANGE', message: 'Không có thay đổi.' });
-      if (posts.length === 1 && firstPost === 'network') throw Error('offline');
-      return reply(200, { version: 2 });
-    } });
-  await api.read();
-  const context = { window: {}, Map, Set };
-  vm.runInNewContext(fs.readFileSync(require.resolve('./so-khach-v7-sheet-ui.js'), 'utf8'), context);
-  // Như submit của so-khach-v7-ui.js: lỗi ném ra thì hiện ở băng thông báo, trả undefined.
-  const submit = async (...args) => { try { return await api.submit(...args); } catch (error) { notices.push(error.message); } };
-  context.window.SoKhachV7LiveParts.sheet({ root: { addEventListener: (type, fn) => handlers.push({ type, fn }) },
-    api, customerId: 7, snapshot: ledger(1), submit, showNotice: text => notices.push(text) });
-  const button = { disabled: false, dataset: { kind, id: '4', price: '120', fee },
-    matches: selector => selector.split(',').includes('.price-use-sheet') };
-  const event = { target: { closest: selector => selector.split(',').includes('.price-use-sheet') ? button : null } };
-  for (const handler of handlers.filter(item => item.type === 'click')) await handler.fn(event);
-  return { posts, notices, api };
-}
-
-test('A02: đơn giá sổ gốc lưu xong thì gửi tiếp phụ phí, đúng thứ tự và version mới', async () => {
-  const { posts, api } = await legacyUseSheet('ok');
-  assert.deepEqual(posts.map(body => [body.legacy_row_id, body.field, body.value, body.expected_version]),
-    [[4, 'unit_price_vnd', '120', 1], [4, 'other_fee_vnd', '30', 2]]);
-  assert.equal(api.hasPending(), false);
-});
-
-test('A02: đơn giá sổ gốc bị từ chối thì không gửi phụ phí và báo lý do', async () => {
-  const { posts, notices } = await legacyUseSheet('reject');
-  assert.deepEqual(posts.map(body => body.field), ['unit_price_vnd']);
-  assert.equal(notices.at(-1), 'Chưa lưu đơn giá nên chưa ghi phụ phí Sheet: Từ chối giả.');
-});
-
-test('A02: đơn giá sổ gốc chưa rõ kết quả (mất mạng) thì không gửi phụ phí, giữ lệnh chờ Thử lại', async () => {
-  const { posts, notices, api } = await legacyUseSheet('network');
-  assert.deepEqual(posts.map(body => body.field), ['unit_price_vnd']);
-  assert.equal(api.hasPending(), true);
-  assert.match(notices.at(-1), /^Chưa rõ đơn giá đã lưu chưa nên chưa ghi phụ phí Sheet\./);
-  await api.retry();   // Thử lại chỉ gửi lại đúng lệnh đơn giá, cùng khóa
-  assert.deepEqual(posts.map(body => [body.field, body.idempotency_key]), [['unit_price_vnd', 'a02-key-0'], ['unit_price_vnd', 'a02-key-0']]);
-});
-
-test('A02: đơn giá đã đúng sẵn (NO_CHANGE, bấm lại sau Thử lại) thì vẫn ghi phụ phí; đối chứng chuyến và dòng không phụ phí', async () => {
-  assert.deepEqual((await legacyUseSheet('nochange')).posts.map(body => body.field), ['unit_price_vnd', 'other_fee_vnd']);
-  assert.deepEqual((await legacyUseSheet('ok', { fee: '' })).posts.map(body => body.field), ['unit_price_vnd']);
-  const trip = (await legacyUseSheet('ok', { kind: 'trip' })).posts;
-  assert.deepEqual(trip.map(body => [body.trip_id, body.unit_price_vnd, body.other_fee_vnd]), [[4, '120', '30']]);
-});
-
 // ---- Audit 19/11/2026 (A07): hàng đợi ghi nền trả kết quả mọi lệnh khi dừng ----
 function quickApi(answers, { failReadAfterFirst = false } = {}) {
   const posts = [], notices = [];

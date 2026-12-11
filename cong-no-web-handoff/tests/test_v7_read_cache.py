@@ -366,7 +366,7 @@ class ApiWiringTests(unittest.TestCase):
                 patch.object(v7_api_sheet, "ledger_projections", side_effect=project), \
                 patch.object(v7_api_sheet, "projection_sources", return_value=(("snap", 1),)):
             bodies = [self.get(runner, "/api/v7/ledger?customer=7")[1] for _ in range(3)]
-        self.assertEqual([(body["version"], body["sheet_prices"]["from"]) for body in bodies], [(1, 1), (2, 2), (2, 2)])
+        self.assertEqual([(body["version"], body["ps_fees"]["from"]) for body in bodies], [(1, 1), (2, 2), (2, 2)])
 
     def test_a_newer_ledger_never_gets_the_projection_of_an_older_one(self):
         runner = Runner()
@@ -381,7 +381,7 @@ class ApiWiringTests(unittest.TestCase):
             first = v7_api_sheet.attach_projections(runner, {"customer_id": 7, "version": 1}, "fake", reads, stamp)
             # Dấu lấy trước lệnh ghi, sổ đọc sau lệnh ghi: phiên bản sổ mới hơn thì phải chiếu lại.
             second = v7_api_sheet.attach_projections(runner, {"customer_id": 7, "version": 2}, "fake", reads, stamp)
-        self.assertEqual((first["sheet_prices"]["from"], second["sheet_prices"]["from"]), (1, 2))
+        self.assertEqual((first["ps_fees"]["from"], second["ps_fees"]["from"]), (1, 2))
 
     def test_projection_reads_other_books_through_the_cache(self):
         # HIEU-NANG-03: phép chiếu kiểm container ở sổ khác; sổ đó đọc qua bộ nhớ theo sổ, không chạy lại get_ledger mỗi lần.

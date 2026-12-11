@@ -170,7 +170,7 @@ class WebModeTests(unittest.TestCase):
 
     def test_file_follows_the_debt_sheet_switch(self):
         marker = self.dir / "debt-sheet-off"
-        with mock.patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+        with mock.patch("v7_book_match.DEBT_SHEET_OFF_PATH", str(marker)):
             self.assertEqual(report.path(), self.dir / "booking-report.json", "chưa thôi Sheet: như cũ")
             marker.write_text("2026-12-01\n", encoding="utf-8")
             self.assertEqual(report.path(), self.dir / "booking-report-web.json")
@@ -204,7 +204,7 @@ class WebModeTests(unittest.TestCase):
         self.write()
         (self.dir / "booking-report-web.json").write_text(json.dumps(WEB_FILE, ensure_ascii=False), encoding="utf-8")
         marker = self.dir / "debt-sheet-off"
-        with mock.patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+        with mock.patch("v7_book_match.DEBT_SHEET_OFF_PATH", str(marker)):
             _, body, _ = self.request("/api/v7/report/month?month=2026-10", WEB_NOW)
             self.assertEqual((body.get("compare"), body["totals"]["ALL"]["sheet"]), (None, 3), "chưa thôi Sheet: đọc báo cáo Sheet")
             marker.write_text("2026-12-01\n", encoding="utf-8")

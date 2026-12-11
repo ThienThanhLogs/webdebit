@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 11/12/2026** ([đợt 3 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): hàng chờ phiếu thu từ Sheet sổ nợ (route, ô Việc cần làm, chip ở Bảng thu và Đòi nợ) đã gỡ; phiếu thu nhập trên web. Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Phiếu thu trên Sheet lên web bằng hàng chờ, như giá: runner đọc tab khách, sổ khách có nút "Ghi N phiếu thu từ Sheet", người nhập bấm thì ghi cả lô qua lệnh ghi phiếu thu có sẵn. (1) Không cắt theo ngày mốc; phiếu đã có trên web nhận ra bằng ghép với dòng thu sổ gốc (tháng, số tiền, chữ ngày thu) và phiếu web (số tiền, ngày, lệch ≤ 3 ngày). (2) Không tự ghi khi: Sheet không ghi ngày thu, ngày thu sau hôm nay, cùng tháng còn dòng thu sổ gốc không thấy trên Sheet (Sheet đã sửa phiếu cũ), phiếu trùng dòng sổ gốc đã xóa trên web, tab có lỗi cấu trúc. (3) Hình thức `THU TIỀN`, chứng từ "Sheet: <chữ ngày thu>". (4) Phân bổ theo nợ cũ trước như mọi phiếu.

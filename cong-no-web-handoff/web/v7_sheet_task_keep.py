@@ -10,9 +10,9 @@ def fingerprint(value: dict) -> str:
                                      separators=(",", ":")).encode()).hexdigest()
 
 
-def web_value(kind: str, row: dict) -> dict:
-    fields = ("unit_price_vnd", "other_fee_vnd") if kind == "price" else ("container", "event_date", "status", "booking")
-    return {field: row.get(field) for field in fields}
+def web_value(row: dict) -> dict:
+    """Phần web của việc "chuyến không còn trên Sheet" (`removed`). Việc giá (`price`) gỡ ở đợt 3 của specs/go-ma-theo-sheet-so-no.md."""
+    return {field: row.get(field) for field in ("container", "event_date", "status", "booking")}
 
 
 def kept(ledger: dict, kind: str, target_kind: str, target_id: int, source: str, current: dict) -> bool:
@@ -25,7 +25,7 @@ def kept(ledger: dict, kind: str, target_kind: str, target_id: int, source: str,
     return bool(latest and latest.get("sheet_value") == source and latest.get("target_value") == current)
 
 
-SOURCE_SCOPES = ("price", "ps", "trip")
+SOURCE_SCOPES = ("ps", "trip")
 
 
 def source_kept(ledger: dict, scope: str, source: str) -> bool:
@@ -37,18 +37,6 @@ def source_kept(ledger: dict, scope: str, source: str) -> bool:
                 and (after.get("target") or {}).get("scope") == scope):
             return True
     return False
-
-
-def closed_sources(ledger: dict, scope: str) -> set[str]:
-    """Dấu vân các dòng Sheet đã "Đã xem, hết báo" ở một nhóm (cho màn đối chiếu lọc gợi ý đã đóng)."""
-    return {(event.get("after") or {}).get("sheet_value") for event in ledger.get("events", [])
-            if event.get("kind") == "sheet_conflict_resolved" and (event.get("after") or {}).get("field") == "task_source"
-            and ((event.get("after") or {}).get("target") or {}).get("scope") == scope} - {None}
-
-
-def price_identity(row: dict) -> str:
-    return fingerprint({key: row.get(key) for key in (
-        "container", "date", "sheet_unit_price_vnd", "sheet_other_fee_vnd", "sheet_total_vnd")})
 
 
 def ps_identity(row: dict) -> str:

@@ -97,7 +97,7 @@ class AreaTest(unittest.TestCase):
                  "cong-no-web-handoff/preview/dashboard-v7-model.js": "bao-cao",
                  "cong-no-web-handoff/preview/doi-xe-thu-ui.js": "doi-xe", "cong-no-web-handoff/web/v7_api_doixe.py": "doi-xe",
                  "cong-no-web-handoff/preview/khach-ui.js": "quan-tri", "cong-no-web-handoff/web/v7_theo_doi.py": "quan-tri",
-                 "cong-no-web-handoff/tools/the_viec.py": "quan-tri", "cong-no-web-handoff/web/v7_price_queue.py": "quan-tri",
+                 "cong-no-web-handoff/tools/the_viec.py": "quan-tri", "cong-no-web-handoff/web/v7_ps_queue.py": "quan-tri",
                  "cong-no-web-handoff/tools/v7_load_x.py": "he-thong", "scripts/check.js": "he-thong", ".github/workflows/ci.yml": "he-thong",
                  "cong-no-web-handoff/web/v7_telegram.py": "he-thong", "cong-no-web-handoff/preview/hoi-dap.js": "he-thong",
                  # Dùng chung cho mọi màn: không bỏ phiếu

@@ -31,9 +31,6 @@ function debtor(world) {
     trip(44, '2026-11', { container: null, unit_price_vnd: null, other_fee_vnd: '500000', amount_vnd: '500000', is_fee_only: true }));
   world.sheetSync = { snapshot_sha256: 'a'.repeat(64), new_count: 1, conflict_count: 0, items: [
     { sync_state: 'NEW', event_date: '2026-11-13', container: 'NEWU7654321', carrier: 'WH', origin: 'A', destination: 'B' }] };
-  world.sheetPrices = { snapshot_sha256: 'c'.repeat(64), review: [], ready_count: 1, review_count: 0, ready: [{ target_kind: 'trip', target_id: 41,
-    sheet_unit_price_vnd: '1200000', sheet_other_fee_vnd: null, web_unit_price_vnd: null, web_other_fee_vnd: null, status: 'READY',
-    container: 'TINH0000041', date: '2026-11-12', source_tab: 'Khách Thử Sửa', source_row: 41 }] };
   world.debt = { as_of: TODAY, month: '2026-11-01', rule: RULE, receivable_vnd: M(491), customers: [{ customer_id: 1, name: 'Khách Thử Sửa',
     commodity: null, transport_mode: null, outstanding_vnd: M(491), tiers_vnd: [M(50), M(200), M(233), M(8), '0'], overdue_vnd: M(241),
     long_overdue_vnd: M(8), oldest_open_month: '2026-07-01', last_receipt_date: '2026-11-05', last_receipt_exact: true, pay_days: 10,

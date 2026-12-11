@@ -22,8 +22,7 @@ from v7_api_validate import ApiError
 
 
 def projection(**parts):
-    base = {"sheet_sync": {"items": [], "removed_items": []}, "sheet_receipts": {"ready": [], "review": []},
-            "sheet_prices": {"ready": [], "review": []}, "ps_fees": {"ready": [], "review": []}}
+    base = {"sheet_sync": {"items": [], "removed_items": []}, "ps_fees": {"ready": [], "review": []}}
     base.update(parts)
     return base
 
@@ -59,23 +58,18 @@ class SummarizeTests(unittest.TestCase):
                  {"sync_state": "CONFLICT", "sync_reason": "OTHER_BOOK_LEGACY", "changed_fields": []}]
         book = v7_inbox.summarize(7, projection(
             sheet_sync={"items": items, "removed_items": [{"amount_vnd": "300"}, {"amount_vnd": None}]},
-            sheet_receipts={"ready": [{"amount_vnd": "100"}], "review": [{"amount_vnd": "50"}, {"amount_vnd": ""}]},
-            sheet_prices={"ready": [], "review": [{}]}, ps_fees={"ready": [{}], "review": [{}, {}]}))
-        # Trường của P2 (phiếu chi tiết, phiên bản, nợ) có test riêng; ở đây so bảy nhóm.
-        book = {key: value for key, value in book.items() if key not in ("version", "outstanding_vnd")}
-        book["receipts"] = {key: book["receipts"][key] for key in ("ready", "review", "amount_vnd")}
+            ps_fees={"ready": [{}], "review": [{}, {}]}, version=12, total_outstanding_vnd="900"))
+        # Nhóm phiếu thu và giá theo Sheet sổ nợ gỡ ở đợt 3 (11/12/2026): sổ không còn hai khóa đó.
         self.assertEqual(book, {
             "customer_id": 7,
-            "receipts": {"ready": 1, "review": 2, "amount_vnd": "150"},   # phiếu không có số tiền không cộng như 0
+            "version": 12,
+            "outstanding_vnd": "900",
             "removed": {"count": 2, "amount_vnd": "300", "trip_ids": []},   # dòng không có mã chuyến: không vào danh sách xóa
             "trips_new": 2,
             "road_new": 0,
             "container_fix": 0,
             "trips_check": {"count": 3, "reasons": {"FIELDS": 1, "OTHER_BOOK_LEGACY": 2}},
             "text_diff": 1,
-            "prices": {"ready": 0, "review": 1},
-            "prices_auto": 0,
-            "prices_conflict": 0,
             "ps": {"ready": 1, "review": 2},
             "ps_auto": 1})
 
@@ -97,56 +91,14 @@ class SummarizeTests(unittest.TestCase):
         book = v7_inbox.summarize(7, projection(sheet_sync={"items": items, "removed_items": []}))
         self.assertEqual((book["trips_new"], book["trips_check"]), (1, {"count": 1, "reasons": {"AMBIGUOUS_MATCH": 1}}))
 
-    def test_machine_price_rows_from_october_open_or_locked(self):
-        new = {"sheet_unit_price_vnd": "100", "sheet_other_fee_vnd": None, "web_unit_price_vnd": None, "web_other_fee_vnd": None, "web_total_vnd": None}
-        prices = {"ready": [{**new, "month": "2026-11"}, {**new, "month": "2026-09"}],
-                  "review": [{**new, "status": "MONTH_LOCKED", "month": "2026-10"}, {**new, "status": "MONTH_LOCKED", "month": "2026-09"},
-                             {"status": "CONFLICT", "month": "2026-10"}, {"status": "MANUAL", "month": "2026-10"},
-                             {"status": "AMBIGUOUS", "month": "2026-10"}]}
-        # Trước 10/2026 sổ gốc là chuẩn; giá khác web, phụ phí gõ tay, nhiều chuyến khớp để người quyết.
-        self.assertEqual([r["month"] for r in v7_inbox.auto_prices(prices)], ["2026-11", "2026-10"])
-        book = v7_inbox.summarize(7, projection(sheet_prices=prices))
-        self.assertEqual((book["prices"], book["prices_auto"]), ({"ready": 2, "review": 5}, 2))
-
-    def test_machine_price_rows_only_add_what_the_web_lacks(self):
-        """WEB-CHINH-01 (3): dòng sẵn sàng mà ghi vào là đè số web đang có thì máy giá 15 phút không ghi, để người bấm."""
-        new = {"status": "MONTH_LOCKED", "month": "2026-10", "sheet_unit_price_vnd": "100", "sheet_other_fee_vnd": None,
-               "web_unit_price_vnd": None, "web_other_fee_vnd": None, "web_total_vnd": None}
-        rows = {"chuyến chưa giá": new,
-                "phụ phí web bằng Sheet": {**new, "sheet_other_fee_vnd": "7", "web_other_fee_vnd": "7"},
-                "sổ gốc chưa tính đồng nào": {**new, "target_kind": "legacy", "web_total_vnd": "0"},
-                "sổ gốc đã tính đúng bằng": {**new, "target_kind": "legacy", "sheet_other_fee_vnd": "5", "web_total_vnd": "105"},
-                "đổi giảm trừ âm": {**new, "web_unit_price_vnd": "100", "sheet_other_fee_vnd": "-9", "web_other_fee_vnd": "-5"},
-                "thay phụ phí web": {**new, "web_other_fee_vnd": "7"},
-                "đổi số sổ gốc đã tính": {**new, "target_kind": "legacy", "web_total_vnd": "90"}}
-        written = {name for name, row in rows.items() if v7_inbox.auto_prices({"review": [row]})}
-        self.assertEqual(written, {"chuyến chưa giá", "phụ phí web bằng Sheet", "sổ gốc chưa tính đồng nào", "sổ gốc đã tính đúng bằng"})
-
-    def test_receipt_details_for_writing_at_the_inbox(self):
-        ledger = projection(sheet_receipts={"snapshot_sha256": "b" * 64,
-            "ready": [{"date": "2026-10-30", "amount_vnd": "100", "debt_month": "2026-09-01", "note": " 30/10 tt "},
-                      {"date": "2026-09-05", "amount_vnd": "40", "debt_month": "2026-08-01", "note": ""},
-                      {"date": "2026-11-01", "amount_vnd": "5", "debt_month": "2026-11-01", "note": ""}],
-            "review": [{"date": None, "amount_vnd": "7", "debt_month": "2026-08-01", "note": "?", "status": "NO_DATE"}]})
-        ledger.update(version=12, total_outstanding_vnd="900", today_month="2026-11-01",
-                      month_locks=[{"month": "2026-09-01", "locked": True}, {"month": "2026-10-01", "locked": False}])
-        receipts = v7_inbox.summarize(7, ledger)["receipts"]
-        book = v7_inbox.summarize(7, ledger)
-        self.assertEqual((book["version"], book["outstanding_vnd"]), (12, "900"))
-        self.assertEqual((receipts["ready"], receipts["review"], receipts["ready_amount_vnd"], receipts["amount_vnd"]), (3, 1, "145", "152"))
-        self.assertEqual(receipts["snapshot_sha256"], "b" * 64)
-        self.assertEqual(receipts["items"][0], {"status": "READY", "date": "2026-10-30", "amount_vnd": "100",
-                                                "debt_month": "2026-09-01", "note": "30/10 tt"})
-        self.assertEqual(receipts["items"][-1]["status"], "NO_DATE")
-        # T9 khóa theo cờ, T10 mở theo cờ, T11 là tháng hiện tại (không có hàng) nên mở.
-        self.assertEqual(receipts["locked_months"], ["2026-09"])
-        ledger["month_locks"] = []
-        self.assertEqual(v7_inbox.summarize(7, ledger)["receipts"]["locked_months"], ["2026-09", "2026-10"])
-
     def test_empty_book_is_dropped_and_unavailable_raises(self):
         self.assertIsNone(v7_inbox.summarize(7, projection()))
         with self.assertRaises(ValueError):
-            v7_inbox.summarize(7, projection(sheet_receipts={"unavailable": True, "ready": [], "review": []}))
+            v7_inbox.summarize(7, projection(sheet_sync={"unavailable": True, "items": [], "removed_items": []}))
+        with self.assertRaises(ValueError):
+            v7_inbox.summarize(7, projection(ps_fees={"unavailable": True, "ready": [], "review": []}))
+        # Phần chiếu giá/phiếu Sheet cũ (nếu còn) không còn làm sổ thiếu: máy chủ không đọc nữa.
+        self.assertIsNone(v7_inbox.summarize(7, projection(sheet_receipts={"unavailable": True}, sheet_prices={"unavailable": True})))
 
 
 class InboxTests(unittest.TestCase):
@@ -200,16 +152,16 @@ class InboxTests(unittest.TestCase):
         def failing_relock(runner, customers=()):
             self.inbox._error("khóa lại tháng", 1, "X")
             self.inbox._error("khóa lại tháng", 2, "X")
-        with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "prices, text,unknown"}), \
+        with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "ps, prices, text,unknown"}), \
                 patch.object(self.inbox, "_relock", side_effect=failing_relock), redirect_stderr(io.StringIO()):
             self.inbox.refresh_all(Runner([1, 2]))
             self.inbox.refresh_all(Runner([1, 2]))
             health = self.inbox.health(self.inbox.computed_at)
-        self.assertEqual((health["auto_flags"], health["auto_errors_last_round"], health["auto_error_rounds"]), ("text,prices", 2, 2))
+        self.assertEqual((health["auto_flags"], health["auto_errors_last_round"], health["auto_error_rounds"]), ("text,ps", 2, 2))   # `prices` gỡ 11/12/2026: cờ lạ, không bật
         self.inbox.refresh_all(Runner([1, 2]))   # lượt không lỗi: đếm lại
         health = self.inbox.health(self.inbox.computed_at)
         self.assertEqual((health["auto_errors_last_round"], health["auto_error_rounds"]), (0, 0))
-        self.inbox.auto_log.extend([{"at": 1_800_000_000.4, "kind": "price"}, {"at": 1_700_000_000.0, "kind": "trip"}])
+        self.inbox.auto_log.extend([{"at": 1_800_000_000.4, "kind": "table"}, {"at": 1_700_000_000.0, "kind": "trip"}])
         self.assertEqual(self.inbox.health(self.inbox.computed_at)["last_write_at"], "2027-01-15T08:00:00+00:00")
         self.assertFalse(any(isinstance(value, (list, dict)) for value in health.values()))   # chỉ số đếm, không mã sổ
 
@@ -251,7 +203,7 @@ class InboxTests(unittest.TestCase):
         self.inbox.start(runner)
         wait_idle(self.inbox)
         self.outputs[1] = projection()
-        self.outputs[2] = projection(sheet_receipts={"ready": [{"amount_vnd": "9"}], "review": []})
+        self.outputs[2] = projection(sheet_sync={"items": [{"sync_state": "NEW"}], "removed_items": []})
         self.inbox.mark_dirty(1, 2, None, "x")
         view = self.inbox.view(runner)
         self.assertFalse(view["refreshing"])
@@ -271,7 +223,7 @@ class InboxTests(unittest.TestCase):
                 barrier.wait()
             return plain(function, payload, actor)
         runner.run = run
-        self.outputs[2] = projection(sheet_receipts={"ready": [{"amount_vnd": "9"}], "review": []})
+        self.outputs[2] = projection(sheet_sync={"items": [{"sync_state": "NEW"}], "removed_items": []})
         self.inbox.mark_dirty(1, 2, 3)
         view = self.inbox.view(runner)
         self.assertFalse(barrier.broken)
@@ -414,7 +366,7 @@ class InboxTests(unittest.TestCase):
         """WEB-CHINH-01: hộp việc báo ngày thôi dùng Sheet sổ nợ; không còn kết quả đối soát (gỡ đợt 2, 10/12/2026)."""
         marker = Path(self.dir.name) / "debt-sheet-off"
         runner = Runner([1])
-        with patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+        with patch("v7_book_match.DEBT_SHEET_OFF_PATH", str(marker)):
             self.inbox.start(runner)
             wait_idle(self.inbox)
             self.assertIsNone(self.inbox.view(runner)["debt_sheet_off"])
@@ -609,132 +561,6 @@ class AutoTripsTests(unittest.TestCase):
         # Lệnh dán lỗi trong tháng khóa: máy vẫn khóa lại tháng đã mở rồi mới dừng sổ.
         last = [(c[0], c[1].get("locked")) for c in self.calls if c[0] in ("paste_trips", "set_month_lock")][-3:]
         self.assertEqual(last, [("set_month_lock", False), ("paste_trips", None), ("set_month_lock", True)])
-
-
-def price_row(kind, target, month, status="READY", fee=None, web=None):
-    return {"target_kind": kind, "target_id": target, "month": month, "status": status, "container": f"CONT{target}",
-            "date": f"{month}-05", "source_row": target, "sheet_unit_price_vnd": "50000000", "sheet_other_fee_vnd": fee,
-            "web_unit_price_vnd": web, "web_other_fee_vnd": None, "month_locked": month != "2026-11"}
-
-
-class AutoPricesTests(unittest.TestCase):
-    """MAY-GIA-01: máy ghi giá Sheet sẵn sàng như nút "Ghi N giá từ Sheet", tháng khóa thì mở, ghi, khóa lại."""
-
-    NOW = 1793595600.0   # 2/11/2026 12:00 giờ VN
-
-    def setUp(self):
-        self.dir = tempfile.TemporaryDirectory()
-        self.path = Path(self.dir.name) / "p.json"
-        self.path.write_text("{}", encoding="utf-8")
-        self.calls, self.written, self.fail = [], False, None
-        self.ready = [price_row("trip", 11, "2026-11"), price_row("trip", 12, "2026-09")]   # T9: trước mốc, để người
-        self.review = [price_row("trip", 21, "2026-10", "MONTH_LOCKED"),
-                       price_row("legacy", 22, "2026-10", "MONTH_LOCKED", fee="300000"),
-                       price_row("trip", 23, "2026-09", "MONTH_LOCKED"),
-                       price_row("trip", 24, "2026-10", "CONFLICT", web="49000000")]
-
-        def project(runner, ledger, actor):
-            if self.written:
-                return projection(sheet_prices={"ready": [self.ready[1]], "review": self.review[2:]})
-            return projection(sheet_prices={"ready": self.ready, "review": self.review})
-        self.inbox = v7_inbox.Inbox(project, lambda: (str(self.path),), clock=lambda: self.NOW)
-        test = self
-
-        class Runner:
-            version = 3
-
-            def run(self, function, payload, actor):
-                test.calls.append((function, payload, actor))
-                if function == "list_customers":
-                    return {"customers": [{"id": 1, "status": "active"}]}
-                if function == "get_ledger":
-                    return {"customer_id": 1, "version": self.version, "today_month": "2026-11-01", "month_locks": []}
-                if function in ("set_month_lock", "edit_trip_price", "edit_legacy_trip"):
-                    if function == "edit_trip_price" and payload["trip_id"] == test.fail:
-                        raise ApiError(409, "STALE_LEDGER", "x")
-                    test.written = function != "set_month_lock" or test.written
-                    self.version += 1
-                    return {"version": self.version}
-                raise AssertionError(function)
-        self.runner = Runner()
-
-    def tearDown(self):
-        self.dir.cleanup()
-
-    def run_once(self):
-        prices = {"snapshot_sha256": "f" * 64, "ready": self.ready, "review": self.review}
-        with patch.object(v7_inbox, "price_projection", return_value=prices):
-            self.inbox.start(self.runner)
-            wait_idle(self.inbox)
-        return self.inbox.view(self.runner)
-
-    def writes(self):
-        out = []
-        for function, payload, actor in self.calls:
-            if function == "set_month_lock":
-                out.append((function, payload["month"], payload["locked"], payload["expected_version"], actor))
-            elif function in ("edit_trip_price", "edit_legacy_trip"):
-                out.append((function, payload.get("trip_id") or payload.get("legacy_row_id"), payload.get("field"),
-                            payload["expected_version"], actor))
-        return out
-
-    def test_off_by_default(self):
-        with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "text,trips"}):
-            view = self.run_once()
-        self.assertEqual(self.writes(), [])
-        self.assertEqual((view["auto"]["prices_enabled"], view["books"][0]["prices_auto"]), (False, 3))
-
-    def test_writes_ready_and_locked_rows_from_october(self):
-        with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "prices"}):
-            view = self.run_once()
-        machine = v7_inbox.AUTO_ACTOR
-        # Tháng 10 khóa: mở một lần, ghi chuyến web và dòng sổ gốc (đơn giá rồi phụ phí), khóa lại; tháng 11 mở ghi thẳng.
-        self.assertEqual(self.writes(), [
-            ("set_month_lock", "2026-10-01", False, 3, machine),
-            ("edit_trip_price", 21, None, 4, machine),
-            ("edit_legacy_trip", 22, "unit_price_vnd", 5, machine),
-            ("edit_legacy_trip", 22, "other_fee_vnd", 6, machine),
-            ("set_month_lock", "2026-10-01", True, 7, machine),
-            ("edit_trip_price", 11, None, 8, machine)])
-        trip_21 = next(c[1] for c in self.calls if c[0] == "edit_trip_price" and c[1]["trip_id"] == 21)
-        self.assertEqual((trip_21["unit_price_vnd"], trip_21["other_fee_vnd"]), ("50000000", None))
-        auto = view["auto"]
-        self.assertEqual((auto["prices_enabled"], auto["today_prices"], auto["today_price_books"], auto["errors"]),
-                         (True, 3, 1, 0))
-        self.assertEqual({(i["container"], i["locked"], i["month"]) for i in auto["price_items"]},
-                         {("CONT21", True, "2026-10"), ("CONT22", True, "2026-10"), ("CONT11", False, "2026-11")})
-        self.assertEqual((auto["today_count"], auto["today_trips"]), (0, 0))   # giá đếm riêng, không vào ô chữ hay chuyến
-        self.assertEqual(view["books"][0]["prices_auto"], 0)
-
-    def test_same_keys_on_rerun_and_error_relocks_then_stops_book(self):
-        with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "prices"}):
-            self.run_once()
-            self.written, self.inbox.key = False, None
-            self.run_once()
-        keys = [c[1]["idempotency_key"] for c in self.calls if c[0] in ("edit_trip_price", "edit_legacy_trip")]
-        self.assertEqual((len(keys), len(set(keys))), (8, 4))   # cùng bản chụp giá, cùng đích và ô: DB trả lại kết quả cũ
-        self.calls, self.fail, self.written, self.inbox.key = [], 21, False, None
-        with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "prices"}):
-            view = self.run_once()
-        # Lệnh ghi lỗi trong tháng khóa: vẫn khóa lại tháng đã mở, rồi dừng sổ (tháng 11 chờ lượt sau).
-        self.assertEqual([(w[0], w[1], w[2]) for w in self.writes()],
-                         [("set_month_lock", "2026-10-01", False), ("edit_trip_price", 21, None),
-                          ("set_month_lock", "2026-10-01", True)])
-        self.assertEqual((view["auto"]["errors"], view["auto"]["today_prices"]), (1, 6))
-
-    def test_prices_follow_machine_trips_in_the_same_pass(self):
-        self.inbox.project = lambda runner, ledger, actor: projection(
-            sheet_sync={"items": [{"sync_state": "NEW"}], "removed_items": []})
-        order = []
-        with patch.object(v7_inbox.Inbox, "_auto_trips", lambda inbox, runner, c: order.append("trips")), \
-                patch.object(v7_inbox.Inbox, "_auto_prices", lambda inbox, runner, c: order.append("prices")):
-            with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "prices"}):
-                self.run_once()
-            self.assertEqual(order, [])   # chưa có giá máy ghi được, máy không dán chuyến: không chạy
-            self.inbox.key = None
-            with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "trips,prices"}):
-                self.run_once()
-        self.assertEqual(order, ["trips", "prices"])
 
 
 class AutoRoadTests(unittest.TestCase):
@@ -1084,7 +910,7 @@ class AutoRemovedTests(unittest.TestCase):
                 self.inbox.refresh_all(self.runner)
             self.assertEqual(deleted, [(1, [9, 10, 12])])
             deleted.clear()
-            with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "text,prices"}):
+            with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "text,ps"}):
                 self.inbox.refresh_all(self.runner)
         self.assertEqual(deleted, [])
 
@@ -1162,19 +988,13 @@ class MachineAfterRestartTests(unittest.TestCase):
     def test_entries_rebuilt_from_history_in_auto_log_shape(self):
         entries = v7_inbox.machine_entries(1, self.history(), "2026-11-02")
         brief = [(e.get("kind"), e["container"]) for e in entries]
-        self.assertEqual(brief, [("trip", "CONT31"), ("trip", "CONT32"), (None, "CONT40"), (None, "D1"),
-                                 ("price", "CONT21"), ("price", "CONT22")])
+        # Giá máy ghi theo Sheet sổ nợ (price_edit, ô giá dòng sổ gốc) không dựng lại nữa: máy giá Sheet gỡ 11/12/2026.
+        self.assertEqual(brief, [("trip", "CONT31"), ("trip", "CONT32"), (None, "CONT40"), (None, "D1")])
         text, date, trip, road = entries[2], entries[3], entries[0], entries[1]
         self.assertEqual((text["field"], text["before"], text["after"]), ("origin", "KHO A", "KHO B"))
         self.assertEqual((date["field"], date["before"], date["after"]), ("event_date", None, "2026-10-07"))
         self.assertEqual((trip["trip_id"], trip["pending"], "road" in trip), (31, False, False))
         self.assertEqual((road["pending"], road["road"]), (True, True))
-        legacy_price = entries[5]   # hai ô giá của cùng dòng sổ gốc gộp một dòng, tháng 10 máy vừa mở nên "tháng khóa"
-        self.assertEqual({k: legacy_price[k] for k in ("unit_price_vnd", "other_fee_vnd", "before_unit_price_vnd",
-                                                        "before_other_fee_vnd", "month", "date", "locked")},
-                         {"unit_price_vnd": "45000000", "other_fee_vnd": "300000", "before_unit_price_vnd": None,
-                          "before_other_fee_vnd": None, "month": "2026-10", "date": "2026-10-05", "locked": True})
-        self.assertEqual((entries[4]["unit_price_vnd"], entries[4]["month"], entries[4]["locked"]), ("50000000", "2026-10", True))
 
     def runner(self, ledger, calls):
         class Runner:
@@ -1202,8 +1022,8 @@ class MachineAfterRestartTests(unittest.TestCase):
                 inbox.start(self.runner(ledger, calls))
                 wait_idle(inbox)
                 auto = inbox.view(self.runner(ledger, calls))["auto"]
-                self.assertEqual((auto["today_trips"], auto["today_trips_pending"], auto["today_count"], auto["today_prices"]),
-                                 (2, 1, 2, 2))
+                self.assertEqual((auto["today_trips"], auto["today_trips_pending"], auto["today_count"]), (2, 1, 2))
+                self.assertNotIn("today_prices", auto)
                 locks = [(c[1]["month"], c[1]["locked"], c[1]["expected_version"], c[2]) for c in calls if c[0] == "set_month_lock"]
                 self.assertEqual(locks, [("2026-09-01", True, 9, self.MACHINE)])
                 inbox.key = None   # lượt sau cùng ngày: không nạp trùng
@@ -1429,7 +1249,7 @@ class InboxRestartCacheTests(unittest.TestCase):
         no_path = self.inbox(clock=lambda: saved)
         no_path.cache_path = None
         self.assertFalse(no_path.restore())
-        for broken in ("{", json.dumps({**good, "version": 2}), json.dumps({**good, "books": [{"customer_id": "1"}]}),
+        for broken in ("{", json.dumps({**good, "version": v7_inbox.CACHE_VERSION - 1}), json.dumps({**good, "books": [{"customer_id": "1"}]}),
                        json.dumps({**good, "failed": [0]}), json.dumps({**good, "unavailable": "false"}),
                        json.dumps({**good, "books": ["x"]}), json.dumps({k: v for k, v in good.items() if k != "total"})):
             with self.subTest(broken=broken[:60]):
