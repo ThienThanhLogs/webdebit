@@ -182,6 +182,7 @@ class AnswererTests(unittest.TestCase):
             f"Mã phiên: {self.hermes.ticket}\nVai trò người hỏi: quản lý\n\nHôm nay: 2026-11-22"))
         self.assertTrue(model.MIN_CALL_SECONDS <= post["timeout"] <= model.DEADLINE)
         self.assertEqual(self.hermes.requests[1]["url"], "http://172.30.21.10:8642/api/sessions/s1")
+        self.assertNotIn("model_options", post["body"])   # mức nghĩ theo config.yaml của container
         self.assertEqual(out.cost_nano_usd, 1000 * 2000 + 200 * 10000)
         self.assertEqual(self.budget.spent, out.cost_nano_usd)
         self.assertEqual(self.sessions._open, {})
@@ -243,6 +244,14 @@ class AnswererTests(unittest.TestCase):
         self.assertEqual(self.sessions._open, {})
         out = self.answer([hermes.HermesDown("x")])
         self.assertEqual((out.outcome, out.problems), ("error", ["hermes_down"]))
+
+    def test_a_set_effort_goes_with_each_request(self):
+        self.hermes = FakeHermes(self.sessions, [([], "Còn nợ.")], [TOTALS])
+        answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions, budget=self.budget,
+                                         api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
+                                         http=self.hermes, effort="medium")
+        answerer.answer(ADMIN, "khách A còn nợ bao nhiêu")
+        self.assertEqual(self.hermes.requests[0]["body"]["model_options"], {"reasoning_effort": "medium"})
 
     def test_when_hermes_is_full_the_bot_answers_at_once(self):
         """11/12/2026: từ 4 câu cùng lúc Hermes chậm hẳn, 8 câu quá giờ cả 8; câu quá `BUSY_MAX` do bộ cũ trả lời ngay."""

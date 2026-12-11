@@ -174,9 +174,11 @@ BUSY_MAX = 3
 class HermesAnswerer:
     def __init__(self, url: str, key: str, *, sessions: Sessions, budget: Budget, api: WebApi, model_name: str,
                  link_base: str = "", clock: Callable[[], float] = time.time, docs_root=None, fallback=None,
-                 http: Http = http_json, notes: Callable[[], str] | None = None):
+                 http: Http = http_json, notes: Callable[[], str] | None = None, effort: str | None = None):
         """`notes`: đọc lời dặn thêm của quản lý mỗi câu (`loi_dan.Store.text`, HOI-LOI-DAN-01); đặt trong lượt người hỏi, không
-        vào SYSTEM hay SOUL (nhớ đệm, SOUL sát trần 20 000 ký tự)."""
+        vào SYSTEM hay SOUL (nhớ đệm, SOUL sát trần 20 000 ký tự).
+        `effort`: mức nghĩ gửi kèm từng câu (`model_options.reasoning_effort` của Hermes v0.23.6); None thì theo `agent.reasoning_effort`
+        trong `config.yaml` của container. Hiện chỉ câu chấm đặt (`cham_hai_bo`, `muc_nghi`)."""
         self.url = url.rstrip("/")
         self.key = key
         self.sessions = sessions
@@ -189,6 +191,7 @@ class HermesAnswerer:
         self.fallback = fallback
         self.http = http
         self.notes = notes
+        self.effort = effort
         self.slots = threading.BoundedSemaphore(BUSY_MAX)   # bản sao nông (câu chấm, lời dặn thử) dùng chung giới hạn này
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
@@ -299,7 +302,8 @@ class HermesAnswerer:
             headers = {"X-Hermes-Session-Id": session_id} if session_id else None
             try:
                 reply, got = self.http("POST", f"{self.url}/v1/chat/completions", self.key,
-                                       {"model": "hermes-agent", "stream": True, "messages": messages},
+                                       {"model": "hermes-agent", "stream": True, "messages": messages,
+                                        **({"model_options": {"reasoning_effort": self.effort}} if self.effort else {})},
                                        timeout=max(left, model.MIN_CALL_SECONDS), headers=headers, **thinking)
             except (HermesDown, TimeoutError) as error:
                 if isinstance(error, HermesDown):

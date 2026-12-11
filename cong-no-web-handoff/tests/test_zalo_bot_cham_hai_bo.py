@@ -106,7 +106,8 @@ class SocketTests(unittest.TestCase):
                     {"type": "cham_hoi", "login": BOSS.login, "text": "x"},
                     {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "buoc": True},
                     {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "loi_dan": 5},
-                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "loi_dan": "x" * 2001}):
+                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "loi_dan": "x" * 2001},
+                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "muc_nghi": "max"}):
             with self.subTest(raw=raw), self.assertRaises(ProtocolError):
                 web_channel.parse(json.dumps({"v": protocol.VERSION, **raw}).encode())
 
@@ -153,6 +154,21 @@ class EvalBudgetTests(unittest.TestCase):
         clone = cham_hai_bo._with_note(herm, "Một câu thôi.")
         self.assertEqual((clone.fallback.notes(), old.notes()), ("Một câu thôi.", "Lời dặn đang lưu"))
 
+    def test_a_trial_effort_applies_to_that_question_only(self):
+        """12/12/2026: đo Hermes ở mức nghĩ thấp hơn `high` của container mà không đổi bot đang trả lời người thật."""
+        seen = []
+
+        class EffortAnswerer(FakeAnswerer):
+            def answer(self, user, question, history=(), **kwargs):
+                seen.append(getattr(self, "effort", None))
+                return self.reply
+
+        herm = EffortAnswerer(model.Answer("Còn 5 đ.", "answered"))
+        svc = service(herm, FakeAnswerer(model.Answer("x", "answered")))
+        ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "hermes", "muc_nghi": "low"})
+        ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "hermes"})
+        self.assertEqual((seen, getattr(herm, "effort", None)), (["low", None], None))
+
 
 class FakeConn:
     def __init__(self, reply=b"", error=None):
@@ -198,6 +214,11 @@ class ClientTests(unittest.TestCase):
             conn.sent = b""
             cham_hai_bo.BrainClient(Path("/run/x.sock"), "cu", "Ngắn.").answer(BOSS, "khách A?")
         self.assertEqual(json.loads(conn.sent)["loi_dan"], "Ngắn.")
+        with patch.object(cham_hai_bo.socket, "AF_UNIX", 1, create=True), \
+                patch.object(cham_hai_bo.socket, "socket", lambda *a: conn):
+            conn.sent = b""
+            cham_hai_bo.BrainClient(Path("/run/x.sock"), "hermes", None, "medium").answer(BOSS, "khách A?")
+        self.assertEqual((json.loads(conn.sent)["muc_nghi"], "loi_dan" in json.loads(conn.sent)), ("medium", False))
 
     def test_refusals_and_broken_sockets_are_errors(self):
         cases = ((FakeConn(b'{"v":1,"type":"cham_dap","ok":false,"loi":"khong_quyen"}\n'), ["khong_quyen"]),
@@ -278,8 +299,8 @@ class EvalOptionTests(unittest.TestCase):
         asked = []
 
         class Client:
-            def __init__(self, path, engine, note=None):
-                self.engine, self.note = engine, note
+            def __init__(self, path, engine, note=None, effort=None):
+                self.engine, self.note, self.effort = engine, note, effort
 
             def answer(self, user, question):
                 asked.append((self.engine, question, self.note))
@@ -302,10 +323,15 @@ class EvalOptionTests(unittest.TestCase):
                 self.assertEqual(bot_eval.main(["--model", "claude-sonnet-5-5", "--loi-dan", str(note), "--yes"]), 2)   # cần --bo
                 self.assertEqual(bot_eval.main(["--model", "claude-sonnet-5-5", "--bo", "cu", "--limit", "1", "--loi-dan", str(note),
                                                 "--yes"]), 0)
+                self.assertEqual(bot_eval.main(["--model", "claude-sonnet-5-5", "--muc-nghi", "low", "--yes"]), 2)   # cần --bo
+                self.assertEqual(bot_eval.main(["--model", "claude-sonnet-5-5", "--bo", "hermes", "--limit", "1", "--muc-nghi", "low",
+                                                "--yes"]), 0)
             written = list((Path(folder) / "state" / "eval").glob("*-hermes.json"))
             report = json.loads(written[0].read_text(encoding="utf-8"))
             trial = json.loads(next((Path(folder) / "state" / "eval").glob("*-cu-ngan.json")).read_text(encoding="utf-8"))
+            low = json.loads(next((Path(folder) / "state" / "eval").glob("*-hermes-low.json")).read_text(encoding="utf-8"))
         self.assertEqual(trial["loi_dan"], "Trả lời một câu.")
+        self.assertEqual((low["muc_nghi"], report["muc_nghi"]), ("low", None))
         self.assertEqual({note for engine, _, note in asked if engine == "cu"}, {"Trả lời một câu."})
         self.assertIn("bộ hermes (Zalo)", out.getvalue())
         self.assertEqual(report["bo"], "hermes")

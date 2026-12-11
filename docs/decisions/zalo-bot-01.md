@@ -389,7 +389,8 @@ Cùng tối người dùng cho tiền thử: "mình cho bạn budget 30$ đó, c
 10 USD/ngày của người hỏi thật (Q4), câu chấm (`cham_hoi`) tính vào hạn mức ngày riêng `cham-budget.json`, trần 15 USD/ngày
 (`cham_hai_bo.CAP_USD`); hạn mức của người hỏi thật không đổi. Dòng chấm nhận thêm `loi_dan`: lời dặn thử thay lời dặn đang lưu cho
 riêng câu đó (`v7_zalo_bot_eval.py --loi-dan FILE`), để so cách dặn mà không đổi bot đang trả lời người thật. Cách dặn nào tốt hơn thì
-đưa vào lời dặn của bot bằng PR riêng.
+đưa vào lời dặn của bot bằng PR riêng. Từ 12/12/2026 dòng chấm nhận thêm `muc_nghi` (`--muc-nghi`): mức nghĩ thử cho riêng câu đó,
+để đo Hermes ở mức thấp hơn `high` của container (bộ cũ đang `medium`); mức nào đổi cho người thật cũng bằng PR riêng.
 
 Không đổi bộ trả lời, lời dặn đang lưu, kỹ năng, DB, quyền, hạn mức của người hỏi thật hay luật tiền.
 
