@@ -8,7 +8,8 @@ const MAX_LINE = 16384;
 const MAX_TEXT_OUT = 2000;
 const ID = /^[0-9A-Za-z_.:-]{1,64}$/;
 const CODE = /^[a-z_]{1,40}$/;
-const THREAD_USER = 0; // ThreadType.User của zca-js 2.3.0 (models/Enum.ts); nhóm là 1
+const THREAD_USER = 0; // ThreadType.User của zca-js (models/Enum.ts)
+const THREAD_GROUP = 1; // ThreadType.Group: tin nhóm chuyển lên bộ não kèm `thread_type`, bộ não chỉ trả lời nhóm trong danh sách
 // msgType của zca-js (utils.ts): chữ là "webchat" với content là chuỗi; còn lại content là object.
 const KIND_BY_MSG_TYPE = { "chat.photo": "image", "chat.sticker": "sticker", "share.file": "file" };
 
@@ -18,22 +19,26 @@ function kindOf(data) {
 }
 
 // Tin zca-js → dòng `message` của giao thức, hoặc { drop: lý do }. Mã tin là số lớn (json-bigint) nên đổi sang chuỗi trước.
+// Tin nhóm (ZALO-BOT-01 Q8 sửa đổi 11/12/2026) đi lên kèm `thread_type: "group"`: thread là mã nhóm, from là người nhắn. Kênh
+// không đọc được danh sách nhóm (file của bộ não), nên bộ não bỏ nhóm không có trong danh sách và không ghi chữ của tin đó.
 function normalize(message) {
   if (!message || typeof message !== "object" || !message.data || typeof message.data !== "object") return { drop: "shape" };
   if (message.isSelf) return { drop: "self" };
-  if (message.type !== THREAD_USER) return { drop: "group" };
+  const group = message.type === THREAD_GROUP;
+  if (!group && message.type !== THREAD_USER) return { drop: "thread_type" };
   const data = message.data;
   const msgId = String(data.msgId ?? "");
   const threadId = String(message.threadId ?? "");
   const fromId = String(data.uidFrom ?? "");
   if (!ID.test(msgId) || !ID.test(threadId) || !ID.test(fromId)) return { drop: "bad_id" };
-  if (threadId !== fromId) return { drop: "not_private" };
+  if (!group && threadId !== fromId) return { drop: "not_private" };
   const ts = Number(data.ts);
   if (!Number.isSafeInteger(ts) || ts <= 0) return { drop: "bad_ts" };
   const kind = kindOf(data);
   const text = kind === "text" ? data.content : null;
   if (kind === "text" && !text.trim()) return { drop: "empty" };
-  return { line: { v: PROTOCOL_VERSION, type: "message", msg_id: msgId, thread_id: threadId, from_id: fromId, ts, kind, text } };
+  const line = { v: PROTOCOL_VERSION, type: "message", msg_id: msgId, thread_id: threadId, from_id: fromId, ts, kind, text };
+  return { line: group ? { ...line, thread_type: "group" } : line };
 }
 
 function encode(payload) {
@@ -50,13 +55,16 @@ function parseCommand(raw) {
   }
   if (!data || typeof data !== "object" || data.v !== PROTOCOL_VERSION) return { drop: "bad_version" };
   if (typeof data.thread_id !== "string" || !ID.test(data.thread_id)) return { drop: "bad_thread_id" };
-  if (data.type === "typing") return { command: { type: "typing", threadId: data.thread_id } };
+  const threadType = data.thread_type ?? "user";
+  if (threadType !== "user" && threadType !== "group") return { drop: "bad_thread_type" };
+  const group = threadType === "group";
+  if (data.type === "typing") return { command: { type: "typing", threadId: data.thread_id, group } };
   if (data.type !== "send") return { drop: "bad_type" };
   if (typeof data.ref !== "string" || !ID.test(data.ref)) return { drop: "bad_ref" };
   if (typeof data.text !== "string" || !data.text || data.text.length > MAX_TEXT_OUT) return { drop: "bad_text" };
   const quote = data.quote_msg_id;
   if (quote !== null && quote !== undefined && (typeof quote !== "string" || !ID.test(quote))) return { drop: "bad_quote" };
-  return { command: { type: "send", ref: data.ref, threadId: data.thread_id, text: data.text, quoteMsgId: quote || null } };
+  return { command: { type: "send", ref: data.ref, threadId: data.thread_id, text: data.text, quoteMsgId: quote || null, group } };
 }
 
 // Gom dữ liệu socket thành dòng; dòng dài quá MAX_LINE bị bỏ cả dòng (đếm qua `dropped`).
@@ -158,6 +166,6 @@ function vnClock(ms) {
 }
 
 module.exports = {
-  PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, ID, CODE, THREAD_USER,
+  PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, ID, CODE, THREAD_USER, THREAD_GROUP,
   kindOf, normalize, encode, parseCommand, LineBuffer, Backoff, CloseJudge, Recent, vnClock,
 };

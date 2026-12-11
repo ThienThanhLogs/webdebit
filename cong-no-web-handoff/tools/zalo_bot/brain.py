@@ -56,7 +56,7 @@ class Service:
     def __init__(self, cfg: config.Config, users: dict[str, config.User], memory: core.Memory, clock: Callable[[], float] = time.time,
                  answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
                  hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset(),
-                 doc: doc_anh.DocAnh | None = None):
+                 doc: doc_anh.DocAnh | None = None, groups: dict[str, config.User] | None = None):
         self.cfg = cfg
         self.tiers = web.tier_answerers(answerer)   # mức model quản lý chọn trên trang Hỏi đáp (HOI-MAN-01 mục 8)
         self.doc_anh = doc   # đọc ảnh gửi kèm trên trang Hỏi đáp (HOI-MAN-01 mục 9); None: câu có ảnh báo chưa đọc được
@@ -66,7 +66,7 @@ class Service:
         self.answerer = answerer
         self.hermes = hermes_answerer
         self.hermes_logins = hermes_logins
-        self.brain = core.Brain(users, enabled=cfg.enabled, memory=memory, answering=answerer is not None)
+        self.brain = core.Brain(users, enabled=cfg.enabled, memory=memory, answering=answerer is not None, groups=groups)
         self.kenh = state.KenhView(since=clock())
         self.counters = state.Counters()
         self.logbook = state.LogBook(cfg.log_dir)
@@ -191,7 +191,7 @@ class Service:
         while not job.done():
             await asyncio.wait({job}, timeout=TYPING_EVERY)
             if not job.done():
-                await self.send([protocol.typing(msg.thread_id)])
+                await self.send([protocol.typing(msg.thread_id, group=msg.group)])
         try:
             result = job.result()
         except Exception:  # noqa: BLE001 (lỗi bất ngờ trong vòng model: trả câu cố định, bộ não vẫn chạy)
@@ -205,7 +205,8 @@ class Service:
         self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": result.outcome, "question": msg.text,
                         "truncated": msg.truncated, "tools": result.tools, "problems": result.problems, "model": self.cfg.model,
                         "cost_nano_usd": result.cost_nano_usd, "steps": result.steps, "latency_ms": int((now - started) * 1000),
-                        "context_turns": len(history), "replies": len(commands), **({} if complete else {"rate_limited": True})}, now)
+                        "context_turns": len(history), "replies": len(commands), **({} if complete else {"rate_limited": True}),
+                        **({"group_id": msg.thread_id, "from_id": msg.from_id} if msg.group else {})}, now)
 
     def _admin(self) -> config.User | None:
         return next((user for user in self.users.values() if user.role == "admin"), None)
@@ -350,10 +351,10 @@ async def _serve_web(service: Service, path: os.PathLike | None) -> asyncio.Abst
 async def serve(cfg: config.Config, users: dict[str, config.User], *, ready: Callable[[Service], None] | None = None,
                 answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
                 hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset(),
-                doc: doc_anh.DocAnh | None = None) -> int:
+                doc: doc_anh.DocAnh | None = None, groups: dict[str, config.User] | None = None) -> int:
     """Chạy tới khi nhận SIGTERM/SIGINT hoặc bản phát hành đổi. `ready` (cho test) nhận `Service` khi socket đã nghe."""
     service = Service(cfg, users, state.load_memory(cfg.memory_file), answerer=answerer, web_users=web_users,
-                      hermes_answerer=hermes_answerer, hermes_logins=hermes_logins, doc=doc)
+                      hermes_answerer=hermes_answerer, hermes_logins=hermes_logins, doc=doc, groups=groups)
     _clear_socket(cfg.socket)
     server = await asyncio.start_unix_server(service.handle, path=str(cfg.socket), limit=protocol.MAX_LINE + 1)
     os.chmod(cfg.socket, 0o660)
@@ -400,6 +401,7 @@ def main(argv: list[str] | None = None) -> int:
         users = config.load_users(cfg.users_file)
         web_users = config.load_web_users(cfg.users_file)
         hermes_logins = config.load_hermes_logins(cfg.users_file)
+        groups = config.load_groups(cfg.users_file)
     except config.ConfigError as error:
         print(f"zalo-bot: cấu hình sai ({error})", file=sys.stderr)
         return 2
@@ -409,7 +411,7 @@ def main(argv: list[str] | None = None) -> int:
         askers = f"mọi login web cho vào ({named} login có dòng riêng)" if config.EVERYONE in web_users else f"{named} login"
         hermes_mode = ("tắt" if not cfg.hermes_url else "mọi người hỏi web" if config.EVERYONE in hermes_logins
                        else f"{len(hermes_logins)} login")
-        print(f"zalo-bot: {len(users)} người trong danh sách, {askers} hỏi trên web; "
+        print(f"zalo-bot: {len(users)} người trong danh sách, {len(groups)} nhóm Zalo, {askers} hỏi trên web; "
               f"trả lời {'bật' if cfg.enabled else 'tắt'}; {brain_mode}; Hermes web: {hermes_mode}")
         return 0
     if os.name != "posix":
@@ -420,7 +422,8 @@ def main(argv: list[str] | None = None) -> int:
         # Đọc ảnh gửi kèm (HOI-MAN-01 mục 9) dùng chung khóa và hạn mức ngày với bộ trả lời cũ: một lượt Sonnet mỗi ảnh.
         doc = doc_anh.DocAnh(answerer.client, answerer.budget) if answerer is not None else None
         return asyncio.run(serve(cfg, users, answerer=answerer, web_users=web_users,
-                                 hermes_answerer=make_hermes(cfg, answerer), hermes_logins=hermes_logins, doc=doc))
+                                 hermes_answerer=make_hermes(cfg, answerer), hermes_logins=hermes_logins, doc=doc,
+                                 groups=groups))
     except config.ConfigError as error:
         print(f"zalo-bot: cấu hình sai ({error})", file=sys.stderr)
         return 2

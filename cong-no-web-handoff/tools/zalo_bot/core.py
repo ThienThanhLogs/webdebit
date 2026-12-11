@@ -32,6 +32,11 @@ MAX_PENDING = 3           # mỗi người tối đa 3 câu chờ tra (kể cả
 BUSY_REPLY = "Mình đang tra câu trước của bạn, đợi chút rồi hỏi tiếp nhé."
 
 
+def send_to(msg: protocol.Message, ref: str, text: str, quote_msg_id: str | None) -> bytes:
+    """Lệnh gửi vào đúng cuộc trò chuyện của tin được hỏi: chat riêng hay nhóm."""
+    return protocol.send(ref, msg.thread_id, text, quote_msg_id, group=msg.group)
+
+
 @dataclass
 class Outcome:
     counter: str
@@ -79,8 +84,11 @@ class Memory:
 
 
 class Brain:
-    def __init__(self, users: dict[str, User], *, enabled: bool, memory: Memory, run_id: str | None = None, answering: bool = False):
+    def __init__(self, users: dict[str, User], *, enabled: bool, memory: Memory, run_id: str | None = None, answering: bool = False,
+                 groups: dict[str, User] | None = None):
         self.users = users
+        self.groups = groups or {}      # mã nhóm → người hỏi chung của nhóm (config.load_groups, Q8 sửa đổi 11/12/2026)
+        self._other_groups: set[str] = set()   # nhóm không có trong danh sách đã ghi nhật ký một lần trong lượt chạy này
         self.enabled = enabled
         self.memory = memory
         self.answering = answering      # có model (PR-2b): câu hỏi chữ được tra, thay cho câu cố định
@@ -104,24 +112,35 @@ class Brain:
     def on_message(self, msg: protocol.Message, now: float) -> Outcome:
         if self.memory.seen_before(msg.msg_id, now):
             return Outcome("duplicate")
-        user = self.users.get(msg.from_id)
-        if user is None:
-            # Người lạ: không trả lời; nhật ký một dòng có id người gửi (để P0 thêm người dùng vào danh sách), không có nội dung.
-            return Outcome("stranger", log={"outcome": "stranger", "from_id": msg.from_id})
-        base = {"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind}
-        if msg.thread_id != msg.from_id:
-            # Chat riêng của zca-js có thread = người gửi; khác là tin nhóm lọt qua kênh. Không trả lời trong nhóm (Q8).
-            return Outcome("not_private", log={**base, "outcome": "not_private"})
+        if msg.group:
+            # Tin nhóm: chỉ nhóm trong mục `groups` được trả lời, ai nhắn cũng vậy (Q8 sửa đổi 11/12/2026). Nhóm khác (kể cả nhóm
+            # có khách) bị bỏ; nhật ký ghi mã nhóm một lần mỗi lượt chạy (để thêm nhóm vào danh sách), không có người gửi hay chữ.
+            user = self.groups.get(msg.thread_id)
+            if user is None:
+                if msg.thread_id in self._other_groups:
+                    return Outcome("group_other")
+                self._other_groups.add(msg.thread_id)
+                return Outcome("group_other", log={"outcome": "group_other", "group_id": msg.thread_id})
+            base = {"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "group_id": msg.thread_id, "from_id": msg.from_id}
+        else:
+            user = self.users.get(msg.from_id)
+            if user is None:
+                # Người lạ: không trả lời; nhật ký một dòng có id người gửi (để P0 thêm người dùng vào danh sách), không có nội dung.
+                return Outcome("stranger", log={"outcome": "stranger", "from_id": msg.from_id})
+            base = {"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind}
+            if msg.thread_id != msg.from_id:
+                # Chat riêng của zca-js có thread = người gửi; khác là tin lạ không đánh dấu nhóm: không trả lời.
+                return Outcome("not_private", log={**base, "outcome": "not_private"})
         if not self.enabled:
             return Outcome("disabled", log={**base, "outcome": "disabled"})
         fresh = now - msg.ts_ms / 1000 <= STALE_SECONDS
         if self.answering and fresh and msg.kind == "text":
             opening: list[bytes] = []
-            if msg.from_id not in self.memory.greeted:
-                self.memory.greeted.add(msg.from_id)
+            if msg.thread_id not in self.memory.greeted:   # chào một lần mỗi cuộc trò chuyện (chat riêng: thread là người gửi)
+                self.memory.greeted.add(msg.thread_id)
                 if self._allow(msg.thread_id, now):
-                    opening.append(protocol.send(self._ref(), msg.thread_id, GREETING, msg.msg_id))
-            return Outcome("ask", [*opening, protocol.typing(msg.thread_id)], ask=user)
+                    opening.append(send_to(msg, self._ref(), GREETING, msg.msg_id))
+            return Outcome("ask", [*opening, protocol.typing(msg.thread_id, group=msg.group)], ask=user)
         if not fresh:
             outcome, replies = "late", [LATE]
         elif msg.kind == "image":
@@ -130,15 +149,15 @@ class Brain:
             outcome, replies = "not_text", [TEXT_ONLY]
         else:
             outcome, replies = "fixed", [NOT_READY]
-        if msg.from_id not in self.memory.greeted:
+        if msg.thread_id not in self.memory.greeted:
             replies = [GREETING, *replies]
-            self.memory.greeted.add(msg.from_id)
+            self.memory.greeted.add(msg.thread_id)
         commands: list[bytes] = []
         for text in replies:
             for part in protocol.split_text(text):
                 if not self._allow(msg.thread_id, now):
                     return Outcome("rate_limited", commands, {**base, "outcome": "rate_limited", "replies": len(commands)})
-                commands.append(protocol.send(self._ref(), msg.thread_id, part, None if commands else msg.msg_id))
+                commands.append(send_to(msg, self._ref(), part, None if commands else msg.msg_id))
         question = msg.text if msg.kind == "text" else None
         return Outcome(outcome, commands, {**base, "outcome": outcome, "question": question, "truncated": msg.truncated,
                                            "replies": len(commands)})
@@ -149,5 +168,5 @@ class Brain:
         for part in protocol.split_text(text):
             if not self._allow(msg.thread_id, now):
                 return commands, False
-            commands.append(protocol.send(self._ref(), msg.thread_id, part, None if commands else msg.msg_id))
+            commands.append(send_to(msg, self._ref(), part, None if commands else msg.msg_id))
         return commands, True

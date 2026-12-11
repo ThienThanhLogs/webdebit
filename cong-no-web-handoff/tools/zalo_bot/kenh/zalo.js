@@ -212,21 +212,25 @@ class ZaloSession extends EventEmitter {
     return true;
   }
 
-  async send(threadId, text, quoteMsgId) {
+  threadType(group) {
+    return group ? this.zca.ThreadType.Group : this.zca.ThreadType.User;
+  }
+
+  async send(threadId, text, quoteMsgId, group = false) {
     if (!this.api || this.state !== "online") return { ok: false, code: "not_online" };
     const quote = this.recent.get(quoteMsgId);
     try {
-      await this.api.sendMessage(quote ? { msg: text, quote } : { msg: text }, threadId, this.zca.ThreadType.User);
+      await this.api.sendMessage(quote ? { msg: text, quote } : { msg: text }, threadId, this.threadType(group));
       return { ok: true, code: null };
     } catch {
       return { ok: false, code: "zalo_error" };
     }
   }
 
-  async typing(threadId) {
+  async typing(threadId, group = false) {
     if (!this.api || this.state !== "online") return;
     try {
-      await this.api.sendTypingEvent(threadId, this.zca.ThreadType.User);
+      await this.api.sendTypingEvent(threadId, this.threadType(group));
     } catch {
       // chỉ là báo đang gõ
     }

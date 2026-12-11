@@ -29,9 +29,19 @@ test("tin chữ chat riêng thành dòng message; mã số lớn đổi sang chu
   assert.equal(core.normalize(userMessage({}, { msgType: "chat.voice", content: {} })).line.kind, "other");
 });
 
-test("tin của chính nick phụ, tin nhóm, thread khác người gửi và tin rỗng bị bỏ", () => {
+test("tin nhóm đi lên kèm thread_type group: thread là mã nhóm, from là người nhắn; bộ não lọc nhóm", () => {
+  assert.deepEqual(core.normalize(userMessage({ type: 1, threadId: "group-1" }, { uidFrom: "3333" })).line, {
+    v: 1, type: "message", msg_id: "5001", thread_id: "group-1", from_id: "3333", ts: TS, kind: "text", text: "khách A còn nợ bao nhiêu",
+    thread_type: "group",
+  });
+  assert.deepEqual(core.normalize(userMessage({ type: 1, threadId: "group-1", isSelf: true })), { drop: "self" });
+  assert.deepEqual(core.normalize(userMessage({ type: 1, threadId: "có dấu" })), { drop: "bad_id" });
+  assert.deepEqual(core.normalize(userMessage({ type: 1, threadId: "group-1" }, { content: " " })), { drop: "empty" });
+});
+
+test("tin của chính nick phụ, loại thread lạ, thread khác người gửi và tin rỗng bị bỏ", () => {
   assert.deepEqual(core.normalize(userMessage({ isSelf: true })), { drop: "self" });
-  assert.deepEqual(core.normalize(userMessage({ type: 1, threadId: "group-1" })), { drop: "group" });
+  assert.deepEqual(core.normalize(userMessage({ type: 2 })), { drop: "thread_type" });
   assert.deepEqual(core.normalize(userMessage({ threadId: "2222" })), { drop: "not_private" });
   assert.deepEqual(core.normalize(userMessage({}, { content: "   " })), { drop: "empty" });
   assert.deepEqual(core.normalize(userMessage({}, { msgId: "có dấu" })), { drop: "bad_id" });
@@ -41,8 +51,13 @@ test("tin của chính nick phụ, tin nhóm, thread khác người gửi và ti
 
 test("lệnh từ bộ não: chỉ gửi tin và báo đang gõ, sai khuôn thì bỏ", () => {
   const send = { v: 1, type: "send", ref: "a-1", thread_id: "1111", text: "Chào", quote_msg_id: "5001" };
-  assert.deepEqual(core.parseCommand(JSON.stringify(send)).command, { type: "send", ref: "a-1", threadId: "1111", text: "Chào", quoteMsgId: "5001" });
-  assert.deepEqual(core.parseCommand(JSON.stringify({ v: 1, type: "typing", thread_id: "1111" })).command, { type: "typing", threadId: "1111" });
+  assert.deepEqual(core.parseCommand(JSON.stringify(send)).command,
+    { type: "send", ref: "a-1", threadId: "1111", text: "Chào", quoteMsgId: "5001", group: false });
+  assert.deepEqual(core.parseCommand(JSON.stringify({ v: 1, type: "typing", thread_id: "1111" })).command, { type: "typing", threadId: "1111", group: false });
+  assert.equal(core.parseCommand(JSON.stringify({ ...send, thread_type: "group" })).command.group, true);
+  assert.equal(core.parseCommand(JSON.stringify({ v: 1, type: "typing", thread_id: "g-1", thread_type: "group" })).command.group, true);
+  assert.equal(core.parseCommand(JSON.stringify({ ...send, thread_type: "user" })).command.group, false);
+  assert.equal(core.parseCommand(JSON.stringify({ ...send, thread_type: "kenh" })).drop, "bad_thread_type");
   assert.equal(core.parseCommand("rác").drop, "bad_json");
   assert.equal(core.parseCommand(JSON.stringify({ ...send, v: 2 })).drop, "bad_version");
   assert.equal(core.parseCommand(JSON.stringify({ ...send, type: "delete" })).drop, "bad_type");
@@ -154,7 +169,7 @@ test("không có file đăng nhập thì báo cần quét QR, không gọi Zalo"
   assert.equal(h.made.logins, 0);
 });
 
-test("đăng nhập bằng file, tắt checkUpdate và logging, nhận tin, trả lời có trích bằng ThreadType.User", async () => {
+test("đăng nhập bằng file, tắt checkUpdate và logging, nhận tin, trả lời có trích đúng ThreadType User/Group", async () => {
   const h = harness();
   await h.session.start();
   assert.deepEqual(h.made.options[0], { selfListen: false, checkUpdate: false, logging: false });
@@ -164,8 +179,9 @@ test("đăng nhập bằng file, tắt checkUpdate và logging, nhận tin, tr�
   api.listener.emit("connected");
   assert.equal(h.session.state, "online");
   api.listener.emit("message", userMessage());
-  api.listener.emit("message", userMessage({ type: 1, threadId: "g" }));
-  assert.equal(h.lines.length, 1);
+  api.listener.emit("message", userMessage({ type: 1, threadId: "g" }, { msgId: "6001" }));
+  assert.equal(h.lines.length, 2);
+  assert.equal(h.lines[1].thread_type, "group");
   assert.deepEqual(await h.session.send("1111", "Chào", "5001"), { ok: true, code: null });
   assert.equal(api.sent[0].type, 0);
   assert.equal(api.sent[0].content.quote.msgId, "5001");
@@ -173,6 +189,11 @@ test("đăng nhập bằng file, tắt checkUpdate và logging, nhận tin, tr�
   assert.equal(api.sent[1].content.quote, undefined);
   await h.session.typing("1111");
   assert.deepEqual(api.typed, [{ threadId: "1111", type: 0 }]);
+  assert.deepEqual(await h.session.send("g", "Trong nhóm", "6001", true), { ok: true, code: null });
+  assert.equal(api.sent[2].type, 1);
+  assert.equal(api.sent[2].content.quote.msgId, "6001");
+  await h.session.typing("g", true);
+  assert.deepEqual(api.typed[1], { threadId: "g", type: 1 });
 });
 
 test("rớt mạng thì đăng nhập lại bằng API mới theo nhịp chờ; bị đá thì dừng tự nối", async () => {
@@ -275,7 +296,7 @@ test("cầu nối: giữ tin lúc bộ não chưa nối, nối thì gửi; lện
   sockets[0].emit("connect");
   assert.deepEqual(sockets[0].written.map((line) => JSON.parse(line).msg_id), ["1"]);
   sockets[0].emit("data", `${JSON.stringify({ v: 1, type: "typing", thread_id: "1111" })}\n{"v":1,"type":"exec","thread_id":"1111"}\n`);
-  assert.deepEqual(commands, [{ type: "typing", threadId: "1111" }]);
+  assert.deepEqual(commands, [{ type: "typing", threadId: "1111", group: false }]);
   assert.deepEqual(notes, ["bad_command_bad_type"]);
   sockets[0].emit("close");
   assert.equal(timers[0].delay, 1000);

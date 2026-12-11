@@ -1,6 +1,6 @@
 # Bot Zalo hỏi đáp công nợ (ZALO-BOT-01)
 
-Trạng thái: **ĐÃ CHỐT hướng làm** ngày 22/11/2026 ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md)). Mã PR-1 đến PR-3c đã merge. Bộ não **ĐÃ CÀI trên `hao` 4/12/2026**, bật cho ô chat web ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md)) với Sonnet 5.5 theo số đo Q1 ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md)); kênh Zalo **ĐÃ CÀI trên `hao` 11/12/2026**, nick phụ đăng nhập 11/12/2026, người dùng hỏi thử ([nhật ký](../docs/deploys/2026-12-11-kenh-zalo.md)). Ngày 23/11/2026 sửa theo audit (bộ kiểm số danh sách trắng, dòng sổ và kỳ, ngày hôm nay, dữ liệu gửi ra theo danh sách giữ lại): xem [Điều kiện bật](#điều-kiện-bật-audit-23112026). Q4 và Q5 ĐÃ CHỐT ngày 24/11/2026 (người dùng nhờ Claude chốt, đúng đề xuất); Q5 nới ngày 5/12/2026 (tên người làm, tài xế, biển số, số cont, trước → sau) và bỏ phần đối chiếu Sheet đã tắt.
+Trạng thái: **ĐÃ CHỐT hướng làm** ngày 22/11/2026 ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md)). Mã PR-1 đến PR-3c đã merge. Bộ não **ĐÃ CÀI trên `hao` 4/12/2026**, bật cho ô chat web ([`HOI-WEB-01`](../docs/decisions/hoi-web-01.md)) với Sonnet 5.5 theo số đo Q1 ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md)); kênh Zalo **ĐÃ CÀI trên `hao` 11/12/2026**, nick phụ đăng nhập 11/12/2026, người dùng hỏi thử ([nhật ký](../docs/deploys/2026-12-11-kenh-zalo.md)). Ngày 23/11/2026 sửa theo audit (bộ kiểm số danh sách trắng, dòng sổ và kỳ, ngày hôm nay, dữ liệu gửi ra theo danh sách giữ lại): xem [Điều kiện bật](#điều-kiện-bật-audit-23112026). Q4 và Q5 ĐÃ CHỐT ngày 24/11/2026 (người dùng nhờ Claude chốt, đúng đề xuất); Q5 nới ngày 5/12/2026 (tên người làm, tài xế, biển số, số cont, trước → sau) và bỏ phần đối chiếu Sheet đã tắt. Q8 sửa ngày 11/12/2026: trả lời mọi người trong nhóm nội bộ có trong danh sách (nhóm Test, quyền admin).
 
 Người dùng đã chọn bốn điều trong chat ngày 22/11/2026:
 
@@ -106,7 +106,8 @@ hao: v7-zalo-bot (Python; user riêng; không nạp zca-js)
   - đăng nhập bằng file lỗi 3 lần liền: báo cần quét QR (`login_required`);
   - mỗi ngày 04:30 giờ Việt Nam kênh đăng nhập lại một lần, vì người dùng zca-js thấy listener để lâu thì không nhận tin nữa.
 - **Phiên hết hạn hoặc bị đá:** nhịp tim kênh chuyển đỏ, máy canh gửi email, người dùng quét QR lại.
-- **Nick phụ chỉ làm đúng một việc:** trả lời tin chat riêng của người trong danh sách. Không tự nhắn trước, không kết bạn, không vào nhóm, không gửi hàng loạt. Tin nhóm, tin người lạ và tin của chính nick phụ bị bỏ, chỉ đếm.
+- **Nick phụ chỉ làm đúng một việc:** trả lời tin chat riêng của người trong danh sách, và từ 11/12/2026 tin của mọi người trong nhóm nội bộ có trong danh sách (Q8 sửa đổi). Không tự nhắn trước, không kết bạn, không vào nhóm có khách, không gửi hàng loạt. Tin người lạ, tin của chính nick phụ và tin nhóm không có trong danh sách bị bỏ, chỉ đếm.
+  - Kênh chuyển mọi tin nhóm lên bộ não kèm `thread_type: "group"` (mã nhóm ở `thread_id`, người nhắn ở `from_id`), vì kênh không đọc được danh sách; bộ não lọc nhóm. Lệnh gửi và báo đang gõ vào nhóm cũng mang `thread_type: "group"` để kênh dùng `ThreadType.Group` của zca-js.
 - **Chống trùng** theo mã tin, nhớ 24 giờ qua khởi động lại. Kênh nối lại mà nhận tin cũ hơn 10 phút thì không trả lời số, chỉ báo "tin đến muộn, hỏi lại giúp". Tin cũ zca-js phát lại lúc nối (`old_messages`) không được chuyển cho bộ não.
 - **Gửi:**
   - báo đang gõ (`sendTypingEvent`) trong lúc tra;
@@ -243,6 +244,7 @@ Chỗ thiếu đã biết:
 
 - **Danh sách người hỏi:** `/etc/webdebit-zalo-bot/zalo-bot.json`, ánh xạ Zalo user id → login web → quyền admin hoặc user như [`QUYEN-01`](../docs/decisions/quyen-01.md).
   - Giai đoạn đầu chỉ có người dùng.
+  - Mục `groups` (Q8 sửa đổi 11/12/2026): mã nhóm Zalo → login → quyền. Mọi người nhắn trong nhóm đó hỏi bằng login và quyền của dòng nhóm. Chỉ nhóm nội bộ không có khách; mỗi nhóm người dùng chốt. Mã nhóm lấy từ dòng `group_other` của nhật ký sau khi có người nhắn trong nhóm.
   - P0 lấy id từ tin đầu tiên người dùng nhắn nick phụ. Thêm người về sau thì dùng mã ghép một lần (PR-5).
 - **Bot đọc với danh tính của người hỏi.**
   - API tin header `Tailscale-User-Login` khi yêu cầu đến từ `127.0.0.1` (thiết kế hiện có cho tiến trình trên máy). Bot gửi login đã ánh xạ của người hỏi, nên API áp đúng danh sách login và quyền theo trang như khi người đó mở web.
@@ -305,8 +307,8 @@ Bảng go-live của audit chỉ đọc ngày 23/11/2026 (mục 4), cập nhật
 
 | Điều kiện | Trạng thái |
 | --- | --- |
-| Chỉ Zalo id trong danh sách được trả lời; người lạ và nhóm không nhận gì | MET (mã + test với Zalo giả) |
-| Câu trả lời chỉ đi vào chat riêng của người hỏi | MET |
+| Chỉ Zalo id trong danh sách được trả lời; người lạ và nhóm không có trong danh sách không nhận gì | MET (mã + test với Zalo giả) |
+| Câu trả lời chỉ đi vào chat riêng của người hỏi, hoặc vào nhóm có trong danh sách mà tin được hỏi nằm ở đó (Q8 sửa đổi) | MET |
 | Lớp HTTP chỉ GET, tuyến cố định, khuôn tham số, quyền ở tuyến admin | MET (test) |
 | Tiến trình kênh không tới được API và tailnet; tự thử khi khởi động | MET trong runbook; chưa biết trên `hao` tới khi cài và thử |
 | Số tiền bịa bị chặn ở mọi kiểu viết thường gặp (F1) | MET (danh sách trắng; mọi dòng phép thử của audit là test đơn vị) |
@@ -355,14 +357,14 @@ Còn phải làm trước khi bật kênh Zalo: P0; người dùng dùng thử. 
 - **PR-4, tầng C:** spec con, migration role và schema `bot`, harness PostgreSQL.
 - **PR-5, mở rộng** (mỗi mục hỏi người dùng trước):
   - thêm người;
-  - nhóm nội bộ không có khách;
+  - nhóm nội bộ không có khách (nhóm Test làm ngày 11/12/2026, Q8 sửa đổi);
   - một ô hỏi trên web dùng chung bộ não. Dùng chung cho nhóm Telegram thì phải sửa [`TELEGRAM-01`](../docs/decisions/telegram-01.md) mục 4 (bot Telegram không nhận lệnh).
 - **Cổng mở cho người khác:** dùng thử một tuần, bộ câu hỏi mẫu không có câu nào sai số tiền, và người dùng đồng ý.
 
 ## Tiêu chí nghiệm thu (P0–PR-3)
 
 - [ ] P0: nhật ký thử ghi được tin sót/trùng, độ trễ, giới hạn chữ, thời gian giữ phiên; gọi được API model từ `hao`.
-- [ ] Người lạ nhắn nick phụ: không nhận được dữ liệu; nhật ký ghi một dòng có id người gửi, không có chữ tin. Tin nhóm và tin của chính nick phụ cũng bị bỏ (test với Zalo giả).
+- [ ] Người lạ nhắn nick phụ: không nhận được dữ liệu; nhật ký ghi một dòng có id người gửi, không có chữ tin. Tin nhóm không có trong danh sách và tin của chính nick phụ cũng bị bỏ (test với Zalo giả); nhóm có trong danh sách thì ai nhắn cũng được trả lời trong nhóm.
 - [ ] Trên `hao`, user của kênh không gọi được `127.0.0.1:8780` và địa chỉ tailnet của `hao`, nhưng vẫn ra được máy chủ Zalo. Kênh tự thử nối API khi khởi động; nối được thì không đăng nhập và báo `sandbox_missing`.
 - [ ] Lớp HTTP: test chứng minh từ chối POST, PUT, DELETE và đường dẫn ngoài bảng công cụ.
 - [ ] 30 câu mẫu phủ các nhóm:
@@ -423,7 +425,7 @@ Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt the
   Phần "Không gửi" còn: chữ tin chat, ảnh chuyển khoản, số tài khoản, số điện thoại, ghi chú, lý do và số tham chiếu gõ tay (sửa ô loại này thì chỉ gửi tên ô), email đăng nhập. Mã: `TRIP_TEXT`, `EVENT_SHAPE`, `FREE_TEXT_FIELDS` trong `tools.py`; bộ kiểm số coi các chữ này là trường tên (`NAME_FIELDS` trong `verify.py`).
 - **Q6, nhật ký hỏi đáp:** ĐÃ CHỐT. Giữ 90 ngày trên `hao`.
 - **Q7, truy vấn tự do (tầng C):** ĐÃ CHỐT. Chỉ làm sau khi tầng A và B đạt số đo; cần migration nên có spec con.
-- **Q8, phạm vi trả lời:** ĐÃ CHỐT. Chỉ chat riêng. Không trả lời trong nhóm có khách, kể cả khi mở rộng; nick phụ không vào nhóm khách.
+- **Q8, phạm vi trả lời:** ĐÃ CHỐT. Chỉ chat riêng. Không trả lời trong nhóm có khách, kể cả khi mở rộng; nick phụ không vào nhóm khách. **Sửa 11/12/2026** (người dùng chọn "Quyền admin", [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#q8-sửa-đổi--đã-chốt-11122026)): trả lời mọi người nhắn trong nhóm nội bộ có trong mục `groups`, bằng login và quyền của dòng nhóm; vẫn không trả lời nhóm có khách.
 
 ## Ngoài phạm vi
 

@@ -16,7 +16,7 @@ const path = require("node:path");
 const core = require("./core");
 const { ZaloSession } = require("./zalo");
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0"; // 0.2.0 (11/12/2026): chuyển tin nhóm lên bộ não, gửi trả lời vào nhóm (Q8 sửa đổi)
 const QUEUE_MAX = 50; // tin đến lúc bộ não chưa nối: giữ 50 tin gần nhất, nối lại thì gửi (bộ não tự chống trùng)
 const TICK_MS = 10000;
 const REFRESH_AT = { hour: 4, minute: 30 }; // giờ VN đăng nhập lại mỗi ngày
@@ -155,10 +155,10 @@ async function main(env = process.env) {
   session.on("note", log);
   bridge.on("command", async (command) => {
     if (command.type === "typing") {
-      await session.typing(command.threadId);
+      await session.typing(command.threadId, command.group);
       return;
     }
-    const result = await session.send(command.threadId, command.text, command.quoteMsgId);
+    const result = await session.send(command.threadId, command.text, command.quoteMsgId, command.group);
     bridge.write({ type: "sent", ref: command.ref, ok: result.ok, code: result.code });
   });
   await session.start();

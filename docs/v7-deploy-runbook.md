@@ -3051,6 +3051,8 @@ printf '{"users": []}\n' | install -o root -g v7zalobot -m 0640 /dev/stdin /etc/
 
 Danh sách người hỏi: `{"users": [{"zalo_id": "<uid>", "login": "<login Tailscale>", "role": "admin" | "user"}]}`. Lấy `<uid>` ở dòng `"outcome": "stranger"` trong `/srv/v7/zalo-bot/log/<tháng>.jsonl` sau khi người dùng nhắn nick phụ lần đầu (dòng đó có id, không có chữ tin), rồi `systemctl restart v7-zalo-bot`.
 
+Nhóm nội bộ được trả lời ([`ZALO-BOT-01`](decisions/zalo-bot-01.md#q8-sửa-đổi--đã-chốt-11122026), chỉ nhóm không có khách, người dùng chốt từng nhóm): mục `"groups": [{"group_id": "<mã nhóm>", "login": "<login Tailscale>", "role": "admin" | "user"}]`, ai nhắn trong nhóm cũng hỏi bằng login và quyền đó. Cần kênh từ 0.2.0. Lấy `<mã nhóm>` ở dòng `"outcome": "group_other"` của nhật ký sau khi có người nhắn trong nhóm (mỗi nhóm một dòng mỗi lượt chạy bộ não, không có người gửi hay chữ tin); nhiều nhóm thì hỏi người dùng nhóm nào vừa nhắn. Sao lưu file trước khi sửa, giữ `root:v7zalobot` 0640, `v7_zalo_bot.py --check` in "N nhóm Zalo", rồi `systemctl restart v7-zalo-bot`.
+
 Kênh chạy từ bản cài riêng `/opt/webdebit-zalo-kenh`, không theo deploy tự động: mã bên thứ ba cầm phiên nick phụ thì chỉ nâng có chủ đích.
 
 ```bash
@@ -3156,7 +3158,7 @@ install -o v7zalokenh -g v7zalokenh -m 0600 /dev/null /srv/v7/zalo-kenh/login-re
 
 Trong 10 giây kênh ghi `/srv/v7/zalo-kenh/qr.png` (3 mã liền, mỗi mã 100 giây). Claude chép ảnh về cho người dùng quét; quét xong kênh lưu `credentials.json` (0600) và xóa ảnh.
 
-**Nâng kênh:** chép lại năm file như trên, `npm ci --ignore-scripts --omit=dev`, `systemctl restart v7-zalo-kenh`. Đổi bản zca-js thì đọc diff thư viện trước. Bộ não tự thoát khi `current` đổi, systemd chạy lại bằng mã mới.
+**Nâng kênh:** chép lại năm file như trên, `npm ci --ignore-scripts --omit=dev`, `systemctl restart v7-zalo-kenh`. Kênh 0.2.0 gửi cả tin nhóm kèm `thread_type`; bộ não chưa có mã nhóm (trước 11/12/2026) không đọc khóa đó, coi tin nhóm như chat riêng có thread khác người gửi và bỏ (`not_private` hay `stranger`), nên nâng theo thứ tự nào cũng không trả lời sai chỗ. Vẫn nâng kênh sau khi Deploy hao xong. Đổi bản zca-js thì đọc diff thư viện trước. Bộ não tự thoát khi `current` đổi, systemd chạy lại bằng mã mới.
 
 **Bật trả lời bằng model (PR-2b)** — chỉ sau P0, khi người dùng đã chốt Q1 (model), Q4 (trần chi phí) và Q5 (dữ liệu gửi Anthropic):
 

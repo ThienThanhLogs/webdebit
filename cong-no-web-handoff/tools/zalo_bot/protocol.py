@@ -6,11 +6,14 @@ Khuôn mỗi loại dòng ghi ở `specs/zalo-bot.md` (Phần 1) và được k�
 Kênh → bộ não:
     {"v":1,"type":"hello","kenh_version":"0.1.0","own_id":"<uid nick phụ>"|null}
     {"v":1,"type":"state","state":"online","code":null}
-    {"v":1,"type":"message","msg_id":"…","thread_id":"…","from_id":"…","ts":<ms>,"kind":"text","text":"…"}
+    {"v":1,"type":"message","msg_id":"…","thread_id":"…","from_id":"…","ts":<ms>,"kind":"text","text":"…"[,"thread_type":"group"]}
     {"v":1,"type":"sent","ref":"…","ok":true,"code":null}
 Bộ não → kênh:
-    {"v":1,"type":"send","ref":"…","thread_id":"…","text":"…","quote_msg_id":"…"|null}
-    {"v":1,"type":"typing","thread_id":"…"}
+    {"v":1,"type":"send","ref":"…","thread_id":"…","text":"…","quote_msg_id":"…"|null[,"thread_type":"group"]}
+    {"v":1,"type":"typing","thread_id":"…"[,"thread_type":"group"]}
+
+`thread_type` (11/12/2026, ZALO-BOT-01 Q8 sửa đổi): có giá trị "group" thì `thread_id` là mã nhóm và `from_id` là người nhắn
+trong nhóm; thiếu hay "user" là chat riêng như trước, nên kênh và bộ não khác bản vẫn hiểu nhau.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ ID = re.compile(r"^[0-9A-Za-z_.:-]{1,64}$")
 CODE = re.compile(r"^[a-z_]{1,40}$")
 KENH_VERSION = re.compile(r"^[0-9A-Za-z.+-]{1,20}$")
 KINDS = ("text", "image", "sticker", "file", "other")
+THREAD_TYPES = ("user", "group")
 # Trạng thái kênh: đang nối, đã nhận tin, cần quét QR, đang chờ quét, bị phiên khác đá, mất kết nối, lỗi, thiếu hộp cát mạng.
 STATES = ("connecting", "online", "login_required", "login_pending", "kicked", "offline", "error", "sandbox_missing")
 TS_MAX = 10**14            # mili giây; lớn hơn là rác
@@ -57,6 +61,7 @@ class Message:
     kind: str
     text: str | None
     truncated: bool
+    group: bool = False     # tin trong nhóm: thread_id là mã nhóm
 
 
 @dataclass(frozen=True)
@@ -115,9 +120,12 @@ def parse(line: bytes) -> Hello | State | Message | Sent:
             raise ProtocolError("bad_text")
         if data["kind"] == "text" and not (text and text.strip()):
             raise ProtocolError("empty_text")
+        thread_type = data.get("thread_type", "user")
+        if thread_type not in THREAD_TYPES:
+            raise ProtocolError("bad_thread_type")
         truncated = text is not None and len(text) > MAX_TEXT_IN
         return Message(_id(data, "msg_id"), _id(data, "thread_id"), _id(data, "from_id"), ts, data["kind"],
-                       text[:MAX_TEXT_IN] if truncated else text, truncated)
+                       text[:MAX_TEXT_IN] if truncated else text, truncated, thread_type == "group")
     if kind == "sent":
         if not isinstance(data.get("ok"), bool):
             raise ProtocolError("bad_ok")
@@ -129,19 +137,23 @@ def _line(payload: dict) -> bytes:
     return (json.dumps({"v": VERSION, **payload}, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
 
 
-def send(ref: str, thread_id: str, text: str, quote_msg_id: str | None = None) -> bytes:
-    """Lệnh gửi một tin. Tin dài hơn `MAX_TEXT_OUT` phải được tách trước (`split_text`)."""
+def _group(group: bool) -> dict:
+    return {"thread_type": "group"} if group else {}
+
+
+def send(ref: str, thread_id: str, text: str, quote_msg_id: str | None = None, *, group: bool = False) -> bytes:
+    """Lệnh gửi một tin (vào nhóm khi `group`). Tin dài hơn `MAX_TEXT_OUT` phải được tách trước (`split_text`)."""
     if not ID.fullmatch(ref) or not ID.fullmatch(thread_id) or (quote_msg_id is not None and not ID.fullmatch(quote_msg_id)):
         raise ValueError("bad id")
     if not text or len(text) > MAX_TEXT_OUT:
         raise ValueError("text length")
-    return _line({"type": "send", "ref": ref, "thread_id": thread_id, "text": text, "quote_msg_id": quote_msg_id})
+    return _line({"type": "send", "ref": ref, "thread_id": thread_id, "text": text, "quote_msg_id": quote_msg_id, **_group(group)})
 
 
-def typing(thread_id: str) -> bytes:
+def typing(thread_id: str, *, group: bool = False) -> bytes:
     if not ID.fullmatch(thread_id):
         raise ValueError("bad id")
-    return _line({"type": "typing", "thread_id": thread_id})
+    return _line({"type": "typing", "thread_id": thread_id, **_group(group)})
 
 
 def split_text(text: str, limit: int = MAX_TEXT_OUT) -> list[str]:
