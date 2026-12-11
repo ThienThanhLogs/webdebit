@@ -67,6 +67,7 @@ MCP qua `so_bridge.py` (dùng lại của HERMES-HAO-01) tới `/run/v7-hermes-w
 ## Container `hermes-web`
 
 - Ảnh Hermes cùng digest với Hermes Telegram; uid 10000, bỏ mọi capability, `no-new-privileges`, không gắn ổ đĩa ngoài `so_bridge.py`, cấu hình trong repo và thư mục socket.
+- Trần bộ nhớ 1536 MB (12/12/2026, trước là 1 GB, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#thử-tải-hermes--đã-chốt-11122026)): Hermes tự đặt mức giữ phiên bằng 65% trần (`memory.max` của cgroup), quá mức thì xóa 16 phiên cũ nhất.
 - Mạng `hermes-web-internal` (kín, subnet cố định, Hermes có IP cố định để bộ não gọi), cổng ra chỉ cho `api.anthropic.com:443` (`EGRESS_ALLOW`, không bật chế độ công khai).
 - Khóa trong `/etc/webdebit-hermes-web/hermes.env` (root 600, không vào repo): `ANTHROPIC_API_KEY` chép từ file môi trường của bộ não, `API_SERVER_KEY` mới. Bộ não đọc `WEBDEBIT_ZALO_BOT_HERMES_URL` và `WEBDEBIT_ZALO_BOT_HERMES_KEY` từ `/etc/webdebit-hermes-web/brain.env`.
 - `boot.py`: chép `config.yaml` và ghi `SOUL.md` (SOUL của repo rồi mọi kỹ năng theo tên thư mục) vào volume mỗi lần khởi động rồi chạy `hermes gateway run`. Kỹ năng sai khuôn (thiếu phần đầu, tên lệch thư mục, thiếu mô tả) hay SOUL ghép từ 20.000 ký tự trở lên thì không ghi gì và container không chạy (bộ não về bộ trả lời cũ). Cấu hình: model Anthropic Sonnet 5.5, bộ công cụ của API server và CLI chỉ `mcp-so` (không có bộ `skills`), tắt trí nhớ, hồ sơ người dùng, đặt tên phiên và lượt tự rút kinh nghiệm sau mỗi câu, nhớ đệm 1 giờ, giờ VN.

@@ -75,7 +75,8 @@ class LockedContainerTests(unittest.TestCase):
         telegram = (SCRIPTS / "hermes-hao" / "compose.yaml").read_text(encoding="utf-8")
         self.assertEqual(DIGEST.findall(text), DIGEST.findall(telegram), "cùng bản Hermes với Hermes Telegram")
         for needle in ('user: "10000:10000"', "cap_drop: [ALL]", "no-new-privileges:true", "read_only: true", "internal: true",
-                       'EGRESS_ALLOW: "api.anthropic.com"', "ipv4_address: 172.30.21.10", "/run/v7-hermes-web:/office/so:ro"):
+                       'EGRESS_ALLOW: "api.anthropic.com"', "ipv4_address: 172.30.21.10", "/run/v7-hermes-web:/office/so:ro",
+                       "mem_limit: 1536m"):
             self.assertIn(needle, text)
         for banned in ("docker.sock", "EGRESS_PUBLIC", "EGRESS_RELAY", ".ssh", "/srv/", "privileged", "network_mode", "ports:"):
             self.assertNotIn(banned, text)
