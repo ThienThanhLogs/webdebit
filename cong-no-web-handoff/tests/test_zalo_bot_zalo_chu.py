@@ -27,8 +27,15 @@ class GonTests(unittest.TestCase):
                             "Nguồn: Sổ khách · dữ liệu lúc 20:00 11/12", "Mở: https://web.example/so-khach-v7-live.html?customer=12"])
         self.assertEqual(zalo_chu.gon("Còn nợ.\n\n" + footer).split("\n"), [
             "Còn nợ.", "", "Sổ: Khách A · số hiện tại, năm 2026, tháng 11/2026", "Sổ: sổ số 40 trên web · tháng 10/2026",
-            "Sổ: Khách B · số hiện tại", "Nguồn: Sổ khách · dữ liệu lúc 20:00 11/12",
-            "Mở: https://web.example/so-khach-v7-live.html?customer=12"])
+            "Sổ: Khách B · số hiện tại"])
+
+    def test_source_and_link_lines_are_dropped_but_other_lines_stay(self):
+        results = [{"trang": "Tổng quan", "du_lieu_luc": "2026-12-11T20:00+07:00", "link": "https://web.example/dashboard-v7.html"}]
+        footer = model.footer(results, "{t1.tong_no_vnd}")
+        self.assertEqual(footer.split("\n"), ["Nguồn: Tổng quan · dữ liệu lúc 20:00 11/12", "Mở: https://web.example/dashboard-v7.html"])
+        self.assertEqual(zalo_chu.gon("Tổng nợ 5 đ.\n\n" + footer), "Tổng nợ 5 đ.")   # chỉ còn thân, không dòng trống thừa
+        kept = "Nguồn tiền: khách chuyển khoản.\nMở: sổ trên web\nKỳ: tháng 12/2026 (Bảng thu)\nLưu ý: có phiếu chờ kiểm."
+        self.assertEqual(zalo_chu.gon(kept), kept)   # câu model viết lệch khuôn chân, dòng Kỳ và lưu ý thì giữ
 
     def test_the_real_footer_shape_is_what_gets_merged(self):
         results = [{"trang": "Sổ khách", "khach_id": 12, "ten": "Khách A", "du_lieu_luc": "2026-12-11T20:00+07:00"},

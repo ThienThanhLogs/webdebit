@@ -328,7 +328,8 @@ Claude chốt chi tiết (quyền người dùng trao, [`CLAUDE-ALL-01`](claude-
    nợ khi người hỏi không xin; không nêu mã sổ trong câu, trừ khi phải chọn giữa các sổ gần giống tên.
 3. **Chữ gửi Zalo** (`zalo_chu.gon`, trong `core.Brain.reply`): bỏ `**`, `__`, `#` đầu dòng; "đ đ" sau số thành "đ"; các dòng
    "Sổ: tên (mã N) · kỳ" của cùng sổ gộp một dòng "Sổ: tên · kỳ 1, kỳ 2", không ghi mã (sổ không rõ tên ghi "sổ số N trên web");
-   link "Mở:" giữ nguyên. Câu lưu cho ngữ cảnh hỏi tiếp vẫn là bản gốc có mã sổ (`model.books_said`).
+   link "Mở:" giữ nguyên (sửa cùng ngày, xem mục "Kết quả chấm và chân gọn hơn"). Câu lưu cho ngữ cảnh hỏi tiếp vẫn là bản gốc có mã
+   sổ (`model.books_said`).
 
 Không đổi DB, quyền, hạn mức, luật tiền, bộ kiểm số hay SOUL/kỹ năng Hermes. Mã: `loc_nhom.prompt`, `core.Brain.related_recently`,
 `zalo_chu.py`, `hermes.TEXT_ONLY_LINE`; test `test_zalo_bot_goi_ten_anh.py`, `test_zalo_bot_zalo_chu.py`. Trạng thái: ĐÃ CHỐT; lên
@@ -354,3 +355,19 @@ USD tiền model, tính chung hạn mức ngày); người dùng chọn "Đo c�
 - Kết quả ở `/srv/v7/zalo-bot/eval/` (có tên khách, không rời `hao`); báo người dùng số đếm theo mức chấm, thời gian và chi phí.
 
 Không đổi bộ trả lời đang dùng, DB, quyền, hạn mức hay luật tiền. Chọn bộ cho Zalo sau khi có số là quyết định riêng của người dùng.
+
+### Kết quả chấm và chân gọn hơn — ĐÃ CHỐT 11/12/2026
+
+Chạy trên `hao` tối 11/12/2026 (38 câu: 28 câu mẫu, 10 câu thật hỏi trong nhóm thử; chế độ Zalo, sau bản sửa giọng văn): Hermes 27/28
+câu mẫu đúng, bộ cũ 24/28; trung vị 9,7 giây và 5,4 giây (hỏi liền nhau, đệm ấm); chữ trung vị 341 và 485 ký tự; tiền chừng 0,035 và
+0,011 USD mỗi câu. Khi chạy có lời dặn thêm của quản lý ([`HOI-LOI-DAN-01`](hoi-loi-dan-01.md)) bảo bot nói giọng đòi nợ: bộ cũ làm
+theo (tự kể, tự khuyên đòi nợ), Hermes từ chối nhưng nói ra lời từ chối với người hỏi. Bộ trả lời của Zalo giữ nguyên (Hermes).
+
+Người dùng chốt trong chat cùng tối ("tắt 2 cái kia", chọn "Cả lời dặn và 2 dòng"):
+
+- Lời dặn thêm đó bị xóa (Claude lưu chữ rỗng qua `POST /api/v7/admin/hoi-loi-dan` bằng login của người dùng; bản cũ còn trong lịch
+  sử lời dặn, dùng lại được trên trang Hỏi đáp).
+- Câu gửi Zalo bỏ dòng "Nguồn: … · dữ liệu lúc …" và dòng "Mở: <link>" (`zalo_chu.DROPPED`, đúng khuôn của `model.footer`); dòng
+  "Sổ:", "Kỳ:" và lưu ý giữ. Trang Hỏi đáp trên web không đổi.
+
+Không đổi DB, quyền, hạn mức, luật tiền, bộ kiểm số hay SOUL/kỹ năng Hermes.
