@@ -21,10 +21,8 @@ import v7_api_doixe
 import v7_api_guard
 import v7_api_handle
 import v7_api_restart
-import v7_api_sheet
 import v7_ban_web
 import v7_identity
-import v7_insurance_queue
 import v7_kiem_sau_deploy
 import v7_role
 import v7_theo_doi
@@ -38,7 +36,7 @@ from v7_api_guard import (
     declared_length,
     healthz_allowed,
 )
-from v7_api_routes import presence_stream_query
+from v7_api_routes import file_reply, presence_stream_query
 from v7_api_send import EXPORT_PATH, ResponseSender
 from v7_api_server import ThreadingHTTPServer
 from v7_api_tables import MAX_IMAGE_BODY, PAGES
@@ -322,16 +320,12 @@ class Handler(ResponseSender):
                 self.end_headers()
                 self.send_body(data)
                 return
-            if self.command == "GET" and route.path.startswith(v7_insurance_queue.CERT_PREFIX):
-                # BAO-HIEM-ZALO-01: PDF giấy bảo hiểm, sau xác thực danh tính như mọi /api/v7/*; chỉ giấy trong bản chụp hiện tại.
-                if route.query:
-                    bad()
-                data = v7_api_sheet.insurance_cert(route.path.removeprefix(v7_insurance_queue.CERT_PREFIX))
+            reply = file_reply(route.path, route.query, actor) if self.command == "GET" else None
+            if reply is not None:
+                # Giấy bảo hiểm PDF, ảnh trang Bot Zalo: byte, không phải JSON (v7_api_routes.file_reply).
+                headers, data = reply
                 self.send_response(200)
-                for name, field in (("Content-Type", "application/pdf"), ("Content-Length", str(len(data))),
-                                    ("Content-Disposition", 'inline; filename="giay-bao-hiem.pdf"'),
-                                    ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff"),
-                                    ("Referrer-Policy", "no-referrer")):
+                for name, field in headers:
                     self.send_header(name, field)
                 self.end_headers()
                 self.send_body(data)

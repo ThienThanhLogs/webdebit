@@ -1,7 +1,8 @@
 """Hộp thư của trang Bot Zalo (ZALO-BOT-01, specs/bot-zalo-trang.md): tin đi qua bot của từng cuộc trong danh sách người hỏi.
 
 Mỗi cuộc một file JSON Lines `<state>/hop-thu/u-<mã Zalo>` (chat riêng) hay `g-<mã nhóm>`; thư mục 0700, file 0600, chỉ bộ não
-đọc ghi. Một dòng một tin `{"luc": ms, "chieu": "vao"|"ra", "tu": "nguoi"|"bot"|"web", "ten": …, "loai": …, "chu": …}`. Giữ 90 ngày
+đọc ghi. Một dòng một tin `{"luc": ms, "chieu": "vao"|"ra", "tu": "nguoi"|"bot"|"web", "ten": …, "loai": …, "chu": …}`; tin ảnh có
+thêm `"anh": <mã ảnh 64 hex>` khi bộ não đã xin kênh tải để lưu (`anh_luu`, 11/12/2026; tin ảnh cũ không có khóa này). Giữ 90 ngày
 như nhật ký hỏi đáp (Q6) và tối đa 500 tin mỗi cuộc. Trình duyệt chỉ thấy mã cuộc 16 hex (`chat_id`), không thấy mã Zalo.
 
 Tin của nhóm ngoài danh sách và của người lạ không vào đây: bộ não chỉ ghi cuộc có trong danh sách (`brain.Service`).
@@ -22,6 +23,7 @@ TRIM_AT = 600                 # quá số dòng này thì viết lại file còn
 MAX_TEXT = 2000               # chữ một tin lưu lại (bằng một tin Zalo bot gửi; câu dài đã tách thành nhiều tin)
 CHAT_ID = re.compile(r"^[0-9a-f]{16}$")
 KEY = re.compile(r"^[ug]-[0-9A-Za-z_.:-]{1,64}$")   # đuôi theo khuôn mã của giao thức (protocol.ID)
+PHOTO = re.compile(r"^[0-9a-f]{64}$")   # mã ảnh đã lưu (anh_luu.REF)
 WAYS = ("vao", "ra")
 WHO = ("nguoi", "bot", "web")
 
@@ -39,17 +41,19 @@ def chat_id(key: str) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
 
 
-def row(luc: int, chieu: str, tu: str, ten: str | None, loai: str, chu: str | None) -> dict:
-    if chieu not in WAYS or tu not in WHO:
+def row(luc: int, chieu: str, tu: str, ten: str | None, loai: str, chu: str | None, anh: str | None = None) -> dict:
+    if chieu not in WAYS or tu not in WHO or not (anh is None or PHOTO.fullmatch(anh)):
         raise ValueError("bad row")
-    return {"luc": luc, "chieu": chieu, "tu": tu, "ten": ten, "loai": loai, "chu": None if chu is None else chu[:MAX_TEXT]}
+    item = {"luc": luc, "chieu": chieu, "tu": tu, "ten": ten, "loai": loai, "chu": None if chu is None else chu[:MAX_TEXT]}
+    return {**item, "anh": anh} if anh else item
 
 
 def _valid(item: object) -> bool:
     return (isinstance(item, dict) and isinstance(item.get("luc"), int) and not isinstance(item.get("luc"), bool)
             and item.get("chieu") in WAYS and item.get("tu") in WHO and isinstance(item.get("loai"), str)
             and (item.get("ten") is None or isinstance(item.get("ten"), str))
-            and (item.get("chu") is None or isinstance(item.get("chu"), str)))
+            and (item.get("chu") is None or isinstance(item.get("chu"), str))
+            and (item.get("anh") is None or (isinstance(item.get("anh"), str) and PHOTO.fullmatch(item["anh"]) is not None)))
 
 
 class Store:

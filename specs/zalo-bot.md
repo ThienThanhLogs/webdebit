@@ -155,12 +155,14 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
   kiểm lại; hết lượt thì dừng đọc, nhật ký vẫn ghi `anh` và tiền đọc đã tiêu.
 - **Ảnh trong nhóm** chỉ đọc khi (a) ảnh trích một tin bot gửi, (b) chú thích qua bộ lọc là liên quan (cả loạt theo ảnh đầu), hay
   (c) cùng người vừa có tin chữ được trả lời (gọi thẳng hay liên quan) trong 2 phút trước (`core.Brain.related_recently`). Khác thì
-  im, không tải. Đọc lỗi trong nhóm mà không gọi thẳng bot: im.
+  im, không đọc (từ 11/12/2026 ảnh vẫn được tải một lần để lưu cho trang Bot Zalo, mục "Lưu ảnh" dưới). Đọc lỗi trong nhóm mà không
+  gọi thẳng bot: im.
 - **Đọc ảnh** (`anh_zalo.py`), chỉ khi có bộ đọc ảnh (bộ não có model) và kênh từ 0.5.0; khác thì câu `NO_IMAGE` theo nhịp câu cố
   định ở trên:
   1. Ảnh đầu của (cuộc, người gửi) mở một loạt; ảnh sau của người đó vào loạt, không gửi gì thêm. Chờ 4 giây không có ảnh mới thì
      đóng loạt (tối đa 4 lượt chờ). Cả loạt tính một câu trong hàng chờ 3 câu của người hỏi.
-  2. Bộ não gửi `fetch_image` cho tối đa 3 ảnh đầu, chờ mỗi ảnh tối đa 20 giây. Kênh lấy URL `content.href` của tin `chat.photo` vừa
+  2. Bộ não lấy tối đa 3 ảnh đầu: ảnh đã lưu lúc tin tới (mục "Lưu ảnh"), hay chờ lượt tải đang chạy; chưa xin thì gửi
+     `fetch_image`, chờ mỗi ảnh tối đa 20 giây. Kênh lấy URL `content.href` của tin `chat.photo` vừa
      nhận (giữ 200 tin gần nhất), chỉ https trên `*.zdn.vn`, `*.zadn.vn`, không cổng, không tài khoản, `redirect: "error"`, 15 giây,
      tối đa 1,5 MB, byte đầu phải là JPEG, PNG hay WebP; trả dòng `image` có `du_lieu` base64, hay `ok: false` với mã (`no_image`,
      `fetch_failed`, `http_error`, `too_big`, `not_image`). Bộ não đếm mã lỗi (`anh_<mã>`), kiểm lại loại ảnh (`doc_anh.from_zalo`).
@@ -170,13 +172,26 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
      được ảnh nào: `IMAGE_UNREAD` (hết hạn mức ngày thì `OVER_BUDGET`, không tải ảnh), không gọi model. Nhật ký ghi `anh` (số ảnh trong loạt) và tiền đọc cộng tiền trả lời.
 - **Vì sao kênh tải chứ không phải bộ não:** bộ não gọi được API web (uid đã khai là peer chỉ đọc) còn URL ảnh do zca-js đưa lên; để
   bộ não tải thì mã bên thứ ba chỉ được bộ não gọi tới địa chỉ khác. Kênh đã chạy trong hộp cát mạng (chặn loopback, tailnet), chỉ tải
-  khi bộ não xin, nên ảnh của tin bị bỏ (người lạ, nhóm ngoài danh sách, chú thích bộ lọc bỏ) không được tải. Dòng `image` là dòng duy nhất được dài tới
+  khi bộ não xin, nên ảnh của người lạ và nhóm ngoài danh sách không được tải. Dòng `image` là dòng duy nhất được dài tới
   `MAX_IMAGE_LINE` (khoảng 2 MB); dòng khác vẫn tối đa 16 KB.
+- **Lưu ảnh cho trang Bot Zalo** (11/12/2026, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#lưu-ảnh-trên-hao-hiện-trên-trang-bot-zalo--đã-chốt-11122026);
+  `anh_luu.py`): tin ảnh của cuộc vào hộp thư (chat riêng của người trong danh sách, nhóm được bật) thì bộ não xin kênh tải ngay
+  (`fetch_image`, cùng ràng buộc tải ở trên, kênh từ 0.5.0, không đổi kênh), ghi dòng hộp thư kèm mã ảnh (sha256 của tên file hộp
+  thư và mã tin), kiểm loại bằng byte đầu rồi ghi `<state>/anh/<mã>.jpg|png|webp` (thư mục 0700, file 0600). Ảnh lưu cả khi bộ lọc
+  nhóm cho là không liên quan, nhưng chỉ ảnh qua luật đọc ở trên mới tới model; lượt đọc lấy file đã lưu, hay chờ lệnh tải đang
+  bay, không tải lần hai. Tải theo hàng: tối đa 4 lệnh `fetch_image` đang bay, tổng 16 ảnh chờ; quá thì bỏ ảnh đó (`anh_bo`, trang
+  hiện "[ảnh]"). Kênh nối lại giữa lúc tải: lệnh đang bay gửi lại qua kết nối mới. Tải lỗi hay kênh không trả trong 60–120 giây (xét
+  mỗi phút): file rỗng `<mã>.loi`, không tải lại. Ghi file tạm, `fsync` rồi đổi tên. Giữ 90 ngày theo giờ ghi file, xóa mỗi ngày;
+  tổng quá 2 GB thì xóa ảnh cũ nhất trước; file không xóa được hay mục lạ trong thư mục thì bỏ qua. Bộ não chạy lại giữa lúc tải
+  (mất hàng chờ): ảnh không file, không dấu lỗi, tin chưa quá 90 ngày thì trang báo "không tải được". Nhật ký không có ảnh, mã ảnh
+  hay chữ; chỉ bộ đếm (`anh_<mã lỗi>`, `anh_luu_loi`, `anh_bo`).
+  Kênh cũ (chưa có `fetch_image`) hay kênh đứt lúc tin tới: không lưu, trang hiện "[ảnh]".
 - **Tin được trích** lên bộ não theo khuôn `quote: {"owner_id", "msg_id"?}` (kênh lấy `quote.ownerId`, `quote.globalMsgId` của
   zca-js); `msg_id` dùng để nhận tin gọi thẳng bot, sau này dùng cho việc báo sai một câu trả lời.
 - Kênh cũ, bộ não mới: không có `msg_id` trong `sent`, `mentions`, `quote` nên không có gọi thẳng, mọi tin chữ nhóm qua bộ lọc,
   ảnh nhóm chỉ theo (c); ảnh chat riêng nhận câu chưa đọc ảnh. Kênh mới, bộ não cũ: khóa
-  mới bị bỏ qua, bộ não cũ không gửi `fetch_image`; tin ảnh có chú thích vẫn là tin ảnh. Thứ tự cài ở runbook.
+  mới bị bỏ qua, bộ não cũ không gửi `fetch_image`; tin ảnh có chú thích vẫn là tin ảnh. Thứ tự cài ở runbook. Lưu ảnh (mục trên)
+  chỉ cần bộ não mới và kênh 0.5.0.
 - **Báo sai trên Zalo** (`core.Brain.flag_target`/`_flag`, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#báo-sai-trên-zalo--đã-chốt-11122026)):
   tin trích một tin bot gửi mà chữ (bỏ dấu, bỏ @tên) bắt đầu "sai"/"chưa đúng"/"không đúng" (`core.flag_words`); chat riêng cũng nhận
   không trích nếu bot vừa trả lời ≤ 30 phút. Chạy trước bộ lọc và cầu dao, không gọi model: nhật ký `flagged` (`msg_id` = câu hỏi bị

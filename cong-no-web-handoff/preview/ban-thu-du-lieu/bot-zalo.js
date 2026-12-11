@@ -1,20 +1,36 @@
 // Dữ liệu giả cho bản bấm thử trang Quản trị › Bot Zalo (ZALO-BOT-01, specs/bot-zalo-trang.md). Nạp sau ban-thu-shim.js, trước
 // script của trang. Tên người, tên nhóm, câu hỏi đều bịa; không tên khách, không số tiền. Tin gửi thử giữ trong RAM tới khi tải lại.
+// Ảnh là hình tự vẽ (SVG), không phải ảnh thật.
 (() => {
 'use strict';
 const ago = minutes => Date.now() - minutes * 60000;
+const ma = letter => letter.repeat(64);
+const PHOTOS = {
+  [ma('a')]: '<rect x="20" y="70" width="280" height="140" rx="6" fill="#4a7fb5"/>'
+    + [60, 100, 140, 180, 220, 260].map(x => `<rect x="${x - 6}" y="80" width="8" height="120" fill="#3b6a99"/>`).join('')
+    + '<text x="160" y="50" font-size="20" text-anchor="middle" fill="#333">Ảnh thử: container</text>',
+  [ma('b')]: '<rect x="70" y="20" width="180" height="280" rx="8" fill="#fff" stroke="#999"/>'
+    + [70, 100, 130, 160, 190, 220].map(y => `<rect x="90" y="${y}" width="${y % 60 ? 140 : 100}" height="10" rx="3" fill="#ccc"/>`).join('')
+    + '<text x="160" y="270" font-size="18" text-anchor="middle" fill="#333">Ảnh thử: phiếu</text>',
+};
+const picture = key => new Response(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">`
+  + `<rect width="320" height="320" fill="#eef1f4"/>${PHOTOS[key]}</svg>`], { type: 'image/svg+xml' }), { status: 200, headers: { 'Content-Type': 'image/svg+xml' } });
 const chats = {
   b2b2b2b2b2b2b2b2: { id: 'b2b2b2b2b2b2b2b2', loai: 'nhom', ten: 'Nhóm thử nghiệm', tin: [
     { luc: ago(1500), chieu: 'vao', tu: 'nguoi', ten: 'Lan', loai: 'text', chu: 'Khách A còn bao nhiêu chuyến chưa thu?' },
     { luc: ago(1499), chieu: 'ra', tu: 'bot', ten: null, loai: 'text', chu: 'Khách A còn 12 chuyến chưa thu, cũ nhất từ tháng 10.' },
-    { luc: ago(30), chieu: 'vao', tu: 'nguoi', ten: 'Minh', loai: 'image', chu: null },
-    { luc: ago(29), chieu: 'ra', tu: 'bot', ten: null, loai: 'text', chu: 'Bot chưa đọc được ảnh trong nhóm. Anh gõ câu hỏi bằng chữ giúp em.' },
+    { luc: ago(1490), chieu: 'vao', tu: 'nguoi', ten: 'Minh', loai: 'image', chu: null },
+    { luc: ago(30), chieu: 'vao', tu: 'nguoi', ten: 'Minh', loai: 'image', chu: 'Cont vừa hạ bãi chiều nay', anh: { ma: ma('a'), tt: 'co' } },
+    { luc: ago(29), chieu: 'vao', tu: 'nguoi', ten: 'Minh', loai: 'image', chu: null, anh: { ma: ma('c'), tt: 'het' } },
     { luc: ago(12), chieu: 'ra', tu: 'web', ten: 'quanly', loai: 'text', chu: 'Chiều nay 3 giờ mọi người xem lại sổ tháng 11 nhé.' },
     { luc: ago(8), chieu: 'vao', tu: 'nguoi', ten: 'Lan', loai: 'text', chu: 'Dạ em nhận.' },
   ] },
   a1a1a1a1a1a1a1a1: { id: 'a1a1a1a1a1a1a1a1', loai: 'rieng', ten: 'Chủ', tin: [
     { luc: ago(90), chieu: 'vao', tu: 'nguoi', ten: 'Chủ', loai: 'text', chu: 'Hôm nay thu được mấy phiếu?' },
     { luc: ago(89), chieu: 'ra', tu: 'bot', ten: null, loai: 'text', chu: 'Hôm nay sổ ghi 4 phiếu thu ở 3 sổ khách.' },
+    { luc: ago(60), chieu: 'vao', tu: 'nguoi', ten: 'Chủ', loai: 'image', chu: 'phiếu này của sổ nào?', anh: { ma: ma('b'), tt: 'co' } },
+    { luc: ago(59), chieu: 'ra', tu: 'bot', ten: null, loai: 'text', chu: 'Phiếu trong ảnh ghi ngày 10/12, nội dung "thanh toán cước". Số đọc từ ảnh bằng máy, có thể sai: đối chiếu lại với ảnh.' },
+    { luc: ago(40), chieu: 'vao', tu: 'nguoi', ten: 'Chủ', loai: 'image', chu: null, anh: { ma: ma('d'), tt: 'loi' } },
   ] },
   c3c3c3c3c3c3c3c3: { id: 'c3c3c3c3c3c3c3c3', loai: 'nhom', ten: 'Nhóm …7777', tin: [] },
 };
@@ -27,6 +43,10 @@ BanThu.on('GET', '/api/v7/bot-zalo/cuoc', (_, query) => {
   const chat = chats[query.get('id')];
   if (!chat) throw BanThu.fail(404, 'CUOC_KHONG_CO', 'Cuộc này không còn trong danh sách của bot.');
   return { cuoc: chat };
+});
+BanThu.on('GET', '/api/v7/bot-zalo/anh', (_, query) => {
+  if (!PHOTOS[query.get('ma')]) throw BanThu.fail(404, 'ANH_HET', 'Ảnh này không còn trên máy chủ: đã quá 90 ngày hoặc chưa tải được.');
+  return picture(query.get('ma'));
 });
 BanThu.on('POST', '/api/v7/bot-zalo/gui', body => {
   const chat = chats[body.id];

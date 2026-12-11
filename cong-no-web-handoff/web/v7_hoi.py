@@ -84,9 +84,10 @@ LOST = "Bot hỏi đáp đang tắt hoặc vừa khởi động lại, chưa tra
 Transport = Callable[..., dict]   # transport(payload, timeout, on_step=None) → dòng trả lời của bộ não; on_step(tool[, chu])
 
 
-def read_lines(sock: socket.socket, deadline: float):
+def read_lines(sock: socket.socket, deadline: float, limit: int | None = None):
     """Các dòng bộ não gửi trên một kết nối, tới khi nó đóng. Quá `deadline` (giờ monotonic) thì `TimeoutError`; cả kết nối quá
-    `MAX_REPLY_BYTES` thì `ValueError`."""
+    `limit` byte (mặc định `MAX_REPLY_BYTES`; ảnh trang Bot Zalo dùng trần riêng) thì `ValueError`."""
+    limit = MAX_REPLY_BYTES if limit is None else limit
     buffer, total = b"", 0
     while True:
         cut = buffer.find(b"\n")
@@ -104,7 +105,7 @@ def read_lines(sock: socket.socket, deadline: float):
                 yield buffer
             return
         total += len(chunk)
-        if total > MAX_REPLY_BYTES:
+        if total > limit:
             raise ValueError("reply too large")
         buffer += chunk
 
@@ -114,7 +115,7 @@ def unix_transport(path: str) -> Transport:
     (khi câu hỏi có `buoc`): tên công cụ hợp khuôn thì gọi `on_step(tool)`, đoạn nghĩ (`tool` là `THINK`, có `chu`) thì
     `on_step(THINK, chu)`, sai thì bỏ. Lỗi nối, quá hạn (cả lượt, không phải mỗi lần đọc), thân hỏng đều ném `OSError`/`ValueError`."""
 
-    def send(payload: dict, timeout: float, on_step: Callable[..., None] | None = None) -> dict:
+    def send(payload: dict, timeout: float, on_step: Callable[..., None] | None = None, limit: int | None = None) -> dict:
         family = getattr(socket, "AF_UNIX", None)
         if family is None:
             raise OSError("no unix socket")   # máy dev Windows: không có bộ não, nút không hiện
@@ -124,7 +125,7 @@ def unix_transport(path: str) -> Transport:
             sock.connect(path)
             sock.settimeout(timeout)
             sock.sendall((json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
-            for raw in read_lines(sock, deadline):
+            for raw in read_lines(sock, deadline, limit):
                 reply = json.loads(raw)
                 if not isinstance(reply, dict):
                     raise ValueError("reply shape")

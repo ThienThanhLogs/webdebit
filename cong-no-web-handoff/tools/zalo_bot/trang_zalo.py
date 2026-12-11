@@ -5,6 +5,10 @@ API (chỉ quản lý, `web/v7_bot_zalo.py`) gửi một dòng, bộ não trả 
     {"v":1,"type":"zalo_tong_quan","login":"…"}                 → {"tinh_trang": {…}, "cuoc": [{"id","loai","ten","tin_cuoi"}]}
     {"v":1,"type":"zalo_cuoc","login":"…","id":"<16 hex>"}      → {"cuoc": {"id","loai","ten","tin": [...]}}
     {"v":1,"type":"zalo_gui","login":"…","id":"…","chu":"…"}    → {"cuoc": {…}} sau khi kênh báo đã gửi
+    {"v":1,"type":"zalo_anh","login":"…","id":"…","ma":"<64 hex>"} → {"loai": "image/jpeg"|…, "du_lieu": "<base64>"}
+
+Tin ảnh có mã ảnh (`anh_luu`) thì `tin[]` mang `"anh": {"ma", "tt"}`, `tt` là `co`, `dang_tai`, `loi`, `het` (anh_luu.STATES).
+Ảnh chỉ trả khi mã nằm ở một dòng hộp thư của chính cuộc đó và cuộc còn trong danh sách (`khong_co`); file không còn thì `het`.
 
 Cuộc chỉ là người ở mục `users` và nhóm ở mục `groups` của danh sách người hỏi: gửi tới chỗ khác không có đường (quyết định
 "Trang Bot Zalo và nhắn từ web"). Login là người API đã giải; quyền quản lý do API chặn (`ADMIN_API_PREFIXES`).
@@ -16,7 +20,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 
-from . import hop_thu, protocol
+from . import anh_luu, hop_thu, protocol
 from .protocol import ProtocolError
 
 SEND_WAIT = 15            # giây chờ kênh báo `sent` cho tin gửi từ web
@@ -45,7 +49,14 @@ class Send:
     text: str
 
 
-EVENTS = (Overview, ViewChat, Send)
+@dataclass(frozen=True)
+class ViewPhoto:
+    login: str
+    chat_id: str
+    ref: str
+
+
+EVENTS = (Overview, ViewChat, Send, ViewPhoto)
 
 
 def _chat_id(data: dict) -> str:
@@ -55,7 +66,7 @@ def _chat_id(data: dict) -> str:
     return value
 
 
-def parse(kind: object, data: dict, login: str) -> Overview | ViewChat | Send | None:
+def parse(kind: object, data: dict, login: str) -> Overview | ViewChat | Send | ViewPhoto | None:
     """Dòng đã qua kiểm `v`, `login` ở `web.parse` → sự kiện; loại khác thì None."""
     keys = set(data)
     if kind == "zalo_tong_quan" and keys == {"v", "type", "login"}:
@@ -67,6 +78,11 @@ def parse(kind: object, data: dict, login: str) -> Overview | ViewChat | Send | 
         if not isinstance(text, str) or not text.strip() or len(text) > protocol.MAX_TEXT_OUT:
             raise ProtocolError("bad_text")
         return Send(login, _chat_id(data), text.strip())
+    if kind == "zalo_anh" and keys == {"v", "type", "login", "id", "ma"}:
+        ref = data["ma"]
+        if not isinstance(ref, str) or not anh_luu.REF.fullmatch(ref):
+            raise ProtocolError("bad_ref")
+        return ViewPhoto(login, _chat_id(data), ref)
     return None
 
 
@@ -121,8 +137,35 @@ def view(service, cid: str) -> dict | None:
     if found is None:
         return None
     key, zalo_id, group = found
-    rows = service.inbox.read(key, int(service.clock() * 1000), LIMIT)
+    rows = [_with_photo(service, item) for item in service.inbox.read(key, int(service.clock() * 1000), LIMIT)]
     return {"id": cid, "loai": "nhom" if group else "rieng", "ten": _name(service, key, zalo_id, group), "tin": rows}
+
+
+def _with_photo(service, item: dict) -> dict:
+    """Dòng hộp thư có mã ảnh → kèm tình trạng ảnh cho trang (có, đang tải, tải lỗi, không còn)."""
+    ref = item.get("anh")
+    if ref is None:
+        return item
+    try:
+        state = service.photos.state(ref, service.clock() - item["luc"] / 1000)
+    except (OSError, ValueError):
+        state = "het"
+    return {**item, "anh": {"ma": ref, "tt": state}}
+
+
+async def photo(service, event: ViewPhoto) -> bytes:
+    """Ảnh đã lưu của một tin trong cuộc đang xem: base64 cùng loại đã kiểm bằng byte đầu."""
+    found = chats(service).get(event.chat_id)
+    rows = service.inbox.read(found[0], int(service.clock() * 1000), hop_thu.TRIM_AT) if found else []
+    if not any(item.get("anh") == event.ref for item in rows):
+        return _line({"type": "zalo_anh", "ok": False, "loi": "khong_co"})
+    try:
+        image = await asyncio.to_thread(service.photos.load, event.ref)
+    except (OSError, ValueError):
+        image = None
+    if image is None:
+        return _line({"type": "zalo_anh", "ok": False, "loi": "het"})
+    return _line({"type": "zalo_anh", "ok": True, "loi": None, "loai": image.kind, "du_lieu": image.data})
 
 
 async def send(service, event: Send) -> bytes:
@@ -157,10 +200,12 @@ async def send(service, event: Send) -> bytes:
     return _line({"type": "zalo_gui", "ok": True, "loi": None, "cuoc": view(service, event.chat_id)})
 
 
-async def handle(channel, event: Overview | ViewChat | Send) -> bytes:
+async def handle(channel, event: Overview | ViewChat | Send | ViewPhoto) -> bytes:
     service = channel.service
     if isinstance(event, Send):
         return await send(service, event)
+    if isinstance(event, ViewPhoto):
+        return await photo(service, event)
     # Đọc ngay trên vòng sự kiện: hộp thư mỗi cuộc tối đa 600 dòng, và bộ đệm giờ tin cuối của hộp thư không có khóa luồng.
     if isinstance(event, ViewChat):
         chat = view(service, event.chat_id)

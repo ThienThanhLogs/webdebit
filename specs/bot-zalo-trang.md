@@ -19,9 +19,14 @@ Người thao tác: quản lý (QUYEN-01). Người dùng thường không thấ
 3. **Cuộc trò chuyện:** mỗi người trong mục `users` (chat riêng) và mỗi nhóm trong mục `groups` một dòng: tên, loại (riêng/nhóm),
    tin cuối lúc nào. Tên người là tên Zalo trong tin gần nhất người đó gửi; tên nhóm do kênh hỏi Zalo khi kênh vào trạng thái chạy.
    Chưa có tên thì hiện "Chat riêng" hay "Nhóm" kèm bốn số cuối mã. Cuộc mới có tin lên đầu.
-4. **Mở một cuộc:** tối đa 50 tin gần nhất, cũ trên mới dưới: tin người nhắn (tên, giờ, chữ; ảnh, sticker, file hiện "[ảnh]",
-   "[sticker]", "[file]"), câu bot trả lời, tin quản lý gửi từ web (ghi tên ngắn người gửi). Trang tự đọc lại mỗi 8 giây khi tab
-   đang mở.
+4. **Mở một cuộc:** tối đa 50 tin gần nhất, cũ trên mới dưới: tin người nhắn (tên, giờ, chữ; sticker, file hiện "[sticker]",
+   "[file]"), câu bot trả lời, tin quản lý gửi từ web (ghi tên ngắn người gửi). Trang tự đọc lại mỗi 8 giây khi tab đang mở.
+   **Ảnh** (từ 11/12/2026, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#lưu-ảnh-trên-hao-hiện-trên-trang-bot-zalo--đã-chốt-11122026)):
+   ảnh nhỏ trong khung tin (ô 200×200, ảnh hiện trọn, chỉ tải khi cuộn tới), chú thích ở dưới; bấm thì xem lớn trong hộp phủ, đóng
+   bằng Esc, bấm ra ngoài hay nút Đóng. Ảnh chưa tải xong: "[đang tải ảnh…]"; kênh tải lỗi lúc tin tới: "[ảnh không tải được]"; file
+   không còn (quá 90 ngày): "[ảnh đã quá hạn]" (tin chưa quá 90 ngày mà mất file, như bộ não chạy lại giữa lúc tải: "[ảnh không
+   tải được]"); tin ảnh trước bản này (chưa lưu): "[ảnh]". Mất mạng lúc tải ảnh nhỏ: "Chưa tải được
+   ảnh. Bấm để thử lại."
 5. **Nhắn:** ô chữ dưới cuộc đang mở, tối đa 2000 ký tự, nút Gửi (Ctrl+Enter cũng gửi). Bấm Gửi thì nút khóa tới khi có kết quả:
    - đã gửi: tin hiện trong cuộc, ô chữ trống;
    - không gửi được: giữ chữ trong ô, câu báo theo lý do (kênh không chạy, Zalo báo lỗi, quá 6 tin một phút ở cuộc này, cuộc không
@@ -75,7 +80,10 @@ Không có dữ liệu sổ nào mới: câu bot trả lời đã hiện trong Z
 - Mỗi cuộc một file JSON Lines trong `/srv/v7/zalo-bot/hop-thu/` (thư mục 0700, file 0600 của bộ não). Tên file `u-<mã>` hay
   `g-<mã>`; mã Zalo không ra khỏi bộ não, trình duyệt chỉ thấy mã cuộc 16 hex (băm của loại và mã).
 - Một dòng một tin: `{"luc": ms, "chieu": "vao"|"ra", "tu": "nguoi"|"bot"|"web", "ten": tên hay login ngắn, "loai": "text"|…,
-  "chu": chữ hay null}`. Giữ 90 ngày như nhật ký (Q6) và tối đa 500 tin mỗi cuộc; ghi thêm thì cắt phần cũ.
+  "chu": chữ hay null}`; tin ảnh có thêm `"anh": <mã ảnh 64 hex>` khi bộ não đã xin kênh tải để lưu. Giữ 90 ngày như nhật ký (Q6)
+  và tối đa 500 tin mỗi cuộc; ghi thêm thì cắt phần cũ.
+- Ảnh: `/srv/v7/zalo-bot/anh/<mã ảnh>.jpg|png|webp` (0700/0600), mã là sha256 của tên file hộp thư và mã tin Zalo, giữ 90 ngày, tổng
+  tối đa 2 GB; cách tải và lưu ở [`zalo-bot.md`](zalo-bot.md) (Lưu ảnh cho trang Bot Zalo).
 - Ghi khi: bộ não nhận tin của cuộc trong danh sách; bộ não gửi câu trả lời hay câu cố định; quản lý gửi từ web và kênh báo đã gửi.
 
 ## Giao tiếp
@@ -86,7 +94,11 @@ API (chỉ quản lý: thêm `/api/v7/bot-zalo` vào `ADMIN_API_PREFIXES`; bộ 
   "hom_nay": {"tin_toi", "tra_loi", "khong_chac", "loi", "tien_nano_usd", "tran_nano_usd"}}, "cuoc": [{"id", "loai": "rieng"|"nhom",
   "ten", "tin_cuoi"}]}`. Giờ là ms.
 - `GET /api/v7/bot-zalo/cuoc?id=<16 hex>` → `{"cuoc": {"id", "loai", "ten", "tin": [{"luc", "chieu", "tu", "ten", "loai", "chu"}]}}`;
-  không có cuộc: 404 `CUOC_KHONG_CO`.
+  không có cuộc: 404 `CUOC_KHONG_CO`. Tin ảnh đã lưu có thêm `"anh": {"ma": "<64 hex>", "tt": "co"|"dang_tai"|"loi"|"het"}`.
+- `GET /api/v7/bot-zalo/anh?id=<16 hex>&ma=<64 hex>` → byte ảnh, `Content-Type` theo loại bộ não kiểm bằng byte đầu và API kiểm lại
+  (JPEG, PNG, WebP), `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` (trang giữ ảnh trong bộ nhớ, không để đĩa trình duyệt), CSP `sandbox`. Lỗi: 400 `ANH_SAI`
+  (mã sai khuôn), 404 `ANH_KHONG_CO` (mã không thuộc cuộc đó, hay cuộc ngoài danh sách), 404 `ANH_HET` (file không còn, tải lỗi),
+  503 như trên. Trang đọc ảnh bằng `fetch` rồi hiện bằng `blob:` (CSP của trang chỉ cho ảnh `'self'` và `blob:`).
 - `POST /api/v7/bot-zalo/gui` `{"id": "<16 hex>", "chu": "…"}` → `{"da_gui": true, "cuoc": {…}}`. Lỗi: 400 `CHU_SAI` (rỗng, quá
   2000), 404 `CUOC_KHONG_CO`, 409 `KENH_KHONG_CHAY`, 429 `QUA_NHIP`, 502 `ZALO_LOI` (kênh báo không gửi được hay quá 15 giây không
   báo). API ghi login người gửi từ danh tính đã giải (ACCESS-01), không lấy từ thân yêu cầu.
@@ -98,7 +110,9 @@ API (chỉ quản lý: thêm `/api/v7/bot-zalo` vào `ADMIN_API_PREFIXES`; bộ 
   `TEN_NHOM_SAI`, 409 `NHOM_CO_DINH`, 500 `NHOM_GHI_LOI`. Người bật là login API đã giải.
 
 Socket kênh web của bộ não (`/run/v7-zalo-web/web.sock`, như HOI-WEB-01): `zalo_tong_quan`, `zalo_cuoc` `{id}`, `zalo_gui` `{id, chu}`,
-`zalo_nhom`, `zalo_nhom_doi` `{id, bat[, ten]}`, mỗi dòng kèm `v`, `login`; trả một dòng cùng `type`, `ok`, `loi`.
+`zalo_nhom`, `zalo_nhom_doi` `{id, bat[, ten]}`, `zalo_anh` `{id, ma}` (trả `loai`, `du_lieu` base64; `loi` là `khong_co` hay `het`),
+mỗi dòng kèm `v`, `login`; trả một dòng cùng `type`, `ok`, `loi`. Riêng `zalo_anh`, API đọc tới trần cỡ ảnh (khoảng 2 MB) thay vì trần
+chung của dòng trả lời.
 
 Giao thức kênh ↔ bộ não (kênh 0.3.0, thiếu khóa thì như bản cũ):
 
@@ -123,7 +137,10 @@ Bản thử: `cong-no-web-handoff/preview/ban-thu-du-lieu/bot-zalo.js` (dữ li�
      "steps": [{"click": "#chats .bz-conv >> nth=0"}, {"waitFor": "#messages .bz-msg >> nth=0"}, {"fill": ["#text", "Mai 8 giờ họp nhé"]}]},
     {"name": "3-nhom-zalo", "note": "tab Nhóm Zalo, chọn nhóm chưa bật, gõ tên xác nhận",
      "steps": [{"waitFor": "#chats .bz-conv >> nth=0"}, {"click": "#tab-nhom"}, {"waitFor": "#groups .bz-conv >> nth=2"},
-               {"click": "#groups .bz-conv >> nth=2"}, {"fill": ["#g-typed", "Đội xe nội bộ"]}]}
+               {"click": "#groups .bz-conv >> nth=2"}, {"fill": ["#g-typed", "Đội xe nội bộ"]}]},
+    {"name": "4-anh", "note": "chat riêng có ảnh: ảnh nhỏ, ảnh tải lỗi; bấm ảnh xem lớn",
+     "steps": [{"click": "#chats .bz-conv:has-text(\"Chủ\")"}, {"waitFor": "#messages .bz-pic img"}, {"click": "#messages .bz-pic"},
+               {"waitFor": "#pic-viewer[open] img"}]}
   ]
 }
 ```
@@ -137,6 +154,8 @@ Bản thử: `cong-no-web-handoff/preview/ban-thu-du-lieu/bot-zalo.js` (dữ li�
 - [ ] Gửi từ web: tin tới đúng cuộc trên điện thoại, hiện trong cuộc trên trang, hộp thư ghi login người gửi; gửi lặp khi đang chờ
   không ra hai tin; kênh tắt thì báo, giữ chữ.
 - [ ] Tin của nhóm ngoài danh sách không vào hộp thư (test).
+- [ ] Ảnh: gửi một ảnh vào chat riêng (trên `hao`) thì trang hiện ảnh nhỏ trong vài giây, bấm xem lớn; ảnh của nhóm ngoài danh sách
+  không có file (test); lượt bot đọc ảnh không tải lần hai (test); nhật ký không có ảnh hay mã ảnh (test); ảnh quá 90 ngày tự xóa (test).
 - [ ] Bàn phím: Tab tới danh sách, Enter mở cuộc, Ctrl+Enter gửi; trang hẹp (điện thoại) hiện danh sách, bấm cuộc thì hiện cuộc,
   nút ← về danh sách.
 - [ ] Chữ gõ dở giữ riêng từng cuộc: đổi cuộc không mang chữ sang cuộc khác (tránh gửi nhầm nhóm). Mất mạng lúc gửi thì báo "chưa
@@ -151,5 +170,5 @@ Bản thử: `cong-no-web-handoff/preview/ban-thu-du-lieu/bot-zalo.js` (dữ li�
 - Tắt bot tự trả lời từng cuộc để quản lý trả lời tay (như `ai_reply_enabled` của techies-bcm): nhóm thì tắt được ở tab Nhóm Zalo
   (11/12/2026); người trong mục `users` chưa làm.
 - Rời nhóm có khách từ trang: chưa làm; người dùng rời bằng điện thoại.
-- Gửi ảnh, file từ web: chưa làm.
+- Gửi ảnh, file từ web: chưa làm. (Xem ảnh tin đi qua bot: có từ 11/12/2026.)
 - Nhắn người hay nhóm ngoài danh sách: không làm (Q8; dễ bị khóa nick phụ). Muốn nhắn thêm ai thì thêm vào danh sách trước.

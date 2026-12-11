@@ -13,6 +13,7 @@ from urllib.parse import SplitResult, parse_qs
 import v7_access
 import v7_api_doixe
 import v7_api_khach
+import v7_api_sheet
 import v7_api_sheet_remember
 import v7_api_state
 import v7_api_zalo
@@ -26,6 +27,7 @@ import v7_hoi
 import v7_hoi_cuoc
 import v7_hoi_ghim
 import v7_hoi_loi_dan
+import v7_insurance_queue
 import v7_last_seen
 import v7_machine
 import v7_month_missing
@@ -61,6 +63,24 @@ def presence_tab(query: str) -> str:
     if set(values) != {"tab"} or len(values["tab"]) != 1 or not v7_presence.TAB.fullmatch(values["tab"][0]):
         bad()
     return values["tab"][0]
+
+
+def file_reply(path: str, query: str, actor: str) -> tuple[tuple[tuple[str, str], ...], bytes] | None:
+    """GET trả byte, không phải JSON: (đầu trả lời, thân), hay None khi không phải đường loại này. Gọi sau xác thực danh tính và
+    sau `v7_role` (đường chỉ quản lý đã bị chặn với người dùng thường)."""
+    if path == v7_bot_zalo.IMAGE_PATH:
+        # ZALO-BOT-01: ảnh đã lưu của tin đi qua bot (tiền tố /api/v7/bot-zalo: chỉ quản lý).
+        kind, data = v7_bot_zalo.image(query, actor)
+        return v7_bot_zalo.image_headers(kind, len(data)), data
+    if path.startswith(v7_insurance_queue.CERT_PREFIX):
+        # BAO-HIEM-ZALO-01: PDF giấy bảo hiểm; chỉ giấy trong bản chụp hiện tại.
+        if query:
+            bad()
+        data = v7_api_sheet.insurance_cert(path.removeprefix(v7_insurance_queue.CERT_PREFIX))
+        return (("Content-Type", "application/pdf"), ("Content-Length", str(len(data))),
+                ("Content-Disposition", 'inline; filename="giay-bao-hiem.pdf"'), ("Cache-Control", "private, no-store"),
+                ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer")), data
+    return None
 
 
 def presence_stream_query(query: str) -> tuple[str, str | None]:

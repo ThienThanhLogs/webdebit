@@ -9,6 +9,9 @@ const { launchShared, test } = require('./shared-browser.js');
 const NOW = '2026-12-11T11:00:00+07:00';
 const at = (hm, day = '2026-12-11') => Date.parse(`${day}T${hm}:00+07:00`);
 const PRIVATE = 'a1a1a1a1a1a1a1a1', GROUP = 'b2b2b2b2b2b2b2b2', EMPTY = 'c3c3c3c3c3c3c3c3', KHO = 'd4d4d4d4d4d4d4d4';
+// Ảnh bộ não đã lưu (mã 64 hex): PHOTO còn, GONE đã xóa (máy chủ 404), FAILED lúc tải đã lỗi. PNG 1×1 tự tạo.
+const PHOTO = 'a'.repeat(64), GONE = 'b'.repeat(64), FAILED = 'c'.repeat(64);
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
 
 function fresh() {
   return {
@@ -22,6 +25,10 @@ function fresh() {
       ] },
       [PRIVATE]: { id: PRIVATE, loai: 'rieng', ten: 'Chủ', tin: [
         { luc: at('09:30'), chieu: 'vao', tu: 'nguoi', ten: 'Chủ', loai: 'text', chu: 'chào' },
+        { luc: at('09:31'), chieu: 'vao', tu: 'nguoi', ten: 'Chủ', loai: 'image', chu: 'phiếu này của ai', anh: { ma: PHOTO, tt: 'co' } },
+        { luc: at('09:32'), chieu: 'vao', tu: 'nguoi', ten: 'Chủ', loai: 'image', chu: null, anh: { ma: GONE, tt: 'co' } },
+        { luc: at('09:33'), chieu: 'vao', tu: 'nguoi', ten: 'Chủ', loai: 'image', chu: null, anh: { ma: FAILED, tt: 'loi' } },
+        { luc: at('09:34'), chieu: 'vao', tu: 'nguoi', ten: 'Chủ', loai: 'image', chu: null, anh: { ma: GONE, tt: 'het' } },
       ] },
       [EMPTY]: { id: EMPTY, loai: 'nhom', ten: 'Nhóm …7777', tin: [] },
     },
@@ -66,6 +73,11 @@ function makeServer(state) {
       });
       return undefined;
     }
+    if (route === '/api/v7/bot-zalo/anh') {
+      state.photoReads.push(url.search);
+      if (url.searchParams.get('ma') === PHOTO) return send(200, 'image/png', PNG);
+      return out({ error: 'ANH_HET', message: 'Ảnh này không còn trên máy chủ: đã quá 90 ngày hoặc chưa tải được.' }, 404);
+    }
     if (route === '/api/v7/bot-zalo/nhom' && request.method === 'GET') { state.groupReads += 1; return out(groupView(data)); }
     if (route === '/api/v7/bot-zalo/nhom' && request.method === 'POST') {
       let raw = '';
@@ -93,7 +105,7 @@ function makeServer(state) {
 }
 
 async function withPage(options, fn, viewport = { width: 1265, height: 560 }) {
-  const state = { posts: [], reads: 0, groupPosts: [], groupReads: 0, ...options, data: fresh() };
+  const state = { posts: [], reads: 0, groupPosts: [], groupReads: 0, photoReads: [], ...options, data: fresh() };
   if (options.edit) options.edit(state.data);
   const server = makeServer(state);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -156,6 +168,35 @@ test('Bot Zalo: mở nhóm thấy tin theo ngày, người nhắn, câu bot, ả
   assert.equal(await page.locator('#send').isEnabled(), true);
   const box = await page.locator('#messages').evaluate(node => node.scrollHeight - node.scrollTop - node.clientHeight);
   assert.ok(box < 2, 'gửi xong cuộn tới tin mới');
+}));
+
+test('Bot Zalo: ảnh trong tin hiện ảnh nhỏ, bấm xem lớn, Esc hay bấm ngoài thì đóng; ảnh hết hạn, tải lỗi hiện chữ', () => withPage({ hash: `#${PRIVATE}` }, async (page, state) => {
+  const pic = page.locator('#messages .bz-pic img');
+  await pic.waitFor();
+  assert.ok(await pic.evaluate(img => img.complete && img.naturalWidth > 0), 'ảnh nhỏ chưa hiện');
+  assert.match(await pic.getAttribute('src'), /^blob:/);
+  assert.ok(state.photoReads.includes(`?id=${PRIVATE}&ma=${PHOTO}`));
+  const bubbles = page.locator('#messages .bz-msg');
+  assert.match(await bubbles.nth(1).innerText(), /phiếu này của ai/);
+  await bubbles.nth(2).locator('.body.other', { hasText: '[ảnh đã quá hạn]' }).waitFor();   // máy chủ không còn file: 404
+  assert.match(await bubbles.nth(3).innerText(), /\[ảnh không tải được\]/);
+  assert.match(await bubbles.nth(4).innerText(), /\[ảnh đã quá hạn\]/);
+  assert.equal(state.photoReads.filter(query => query.includes(FAILED)).length, 0);   // tải lỗi, hết hạn: không hỏi máy chủ
+  const box = await page.locator('#messages .bz-pic').boundingBox();
+  assert.ok(box.width <= 202 && box.height <= 202, `ảnh nhỏ quá cỡ: ${JSON.stringify(box)}`);
+  await page.locator('#messages .bz-pic').click();
+  await page.locator('#pic-viewer[open] img').waitFor();
+  assert.match(await page.locator('#pic-viewer img').getAttribute('src'), /^blob:/);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#pic-viewer').evaluate(node => node.open), false);
+  await page.locator('#messages .bz-pic').click();
+  await page.locator('#pic-viewer[open]').waitFor();
+  await page.mouse.click(5, 5);   // bấm ra ngoài ảnh
+  assert.equal(await page.locator('#pic-viewer').evaluate(node => node.open), false);
+  const reads = state.photoReads.length;
+  await page.locator('#refresh').click();   // đọc lại cuộc: ảnh đã có thì không tải lại
+  await page.waitForTimeout(200);
+  assert.equal(state.photoReads.length, reads);
 }));
 
 test('Bot Zalo: gửi lỗi giữ chữ và báo lý do; chữ trống không gửi', () => withPage({ sendFails: true, hash: `#${PRIVATE}` }, async (page, state) => {

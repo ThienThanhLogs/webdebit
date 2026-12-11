@@ -381,7 +381,8 @@ class ServiceTests(unittest.TestCase):
         service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
         kenh = FakeKenh(service, {f"a{i}": JPEG for i in range(5)})
         run(service, kenh, [image_line(f"a{i}") for i in range(5)])
-        self.assertEqual([item["msg_id"] for item in kenh.lines if item["type"] == "fetch_image"], ["a0", "a1", "a2"])
+        # Mỗi ảnh tải một lần lúc tin tới để lưu cho trang Bot Zalo (anh_luu); lượt đọc lấy ảnh đã lưu, không xin kênh lần hai.
+        self.assertEqual([item["msg_id"] for item in kenh.lines if item["type"] == "fetch_image"], [f"a{i}" for i in range(5)])
         self.assertEqual(len(read), anh_zalo.MAX_IMAGES)
         self.assertEqual(len(asked), 1)
         self.assertEqual((asked[0][0], len(asked[0][1])), (core.IMAGES_QUESTION, 3))
@@ -433,7 +434,7 @@ class ServiceTests(unittest.TestCase):
         service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
         kenh = FakeKenh(service, {f"a{i}": JPEG for i in range(3)})
         run(service, kenh, [image_line(f"a{i}") for i in range(3)])
-        self.assertEqual([item["msg_id"] for item in kenh.lines if item["type"] == "fetch_image"], ["a0"])
+        self.assertEqual([item["msg_id"] for item in kenh.lines if item["type"] == "fetch_image"], ["a0", "a1", "a2"])   # lưu cả ba
         self.assertEqual([(row["outcome"], row["anh"], row["cost_nano_usd"]) for row in logs(cfg)], [("rate_limited", 3, 7)])
 
     def test_reset_caption_logs_the_reading_cost(self):
@@ -468,13 +469,13 @@ class ServiceTests(unittest.TestCase):
                          [("error", 2, 3, 1), ("error", 1, 3, 0)])
         self.assertEqual(broken.counters.snapshot(NOW).get("anh_too_big"), 1)
 
-    def test_over_budget_images_say_so_without_downloading(self):
+    def test_over_budget_images_say_so_without_reading(self):
         reader = NS(budget=NS(allows=lambda now: False))
         service, cfg = make_service(lambda *a, **k: None, doc=reader)
         service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
         kenh = FakeKenh(service, {"c1": JPEG})
         run(service, kenh, [image_line("c1")])
-        self.assertEqual([item["type"] for item in kenh.lines if item["type"] != "typing"], ["send"])
+        self.assertEqual([item["type"] for item in kenh.lines if item["type"] != "typing"], ["fetch_image", "send"])   # tải để lưu
         self.assertEqual([item["text"] for item in kenh.lines if item["type"] == "send"], [model.OVER_BUDGET])
         self.assertEqual(logs(cfg)[0]["problems"], ["het_han_muc"])
 
@@ -554,7 +555,7 @@ class FilterServiceTests(unittest.TestCase):
         self.assertEqual(len(calls), loc_nhom.MAX_PER_MINUTE)
         self.assertEqual((logs(cfg)[-1]["outcome"], logs(cfg)[-1]["ly_do"]), ("loc_loi", "dang_ban"))
 
-    def test_rule_5_captioned_images_follow_the_filter_before_any_download(self):
+    def test_rule_5_captioned_images_follow_the_filter_before_any_reading(self):
         asked = []
 
         def answer(user, question, history, extra=(), who=None):
@@ -564,13 +565,15 @@ class FilterServiceTests(unittest.TestCase):
         for related in (False, True):
             with self.subTest(related=related):
                 asked.clear()
-                service, _cfg = make_service(answer, doc=lambda image: (NS(name="doc_anh"), 0),
+                read = []
+                service, _cfg = make_service(answer, doc=lambda image, read=read: read.append(1) or (NS(name="doc_anh"), 0),
                                              loc=lambda *a, related=related: loc_nhom.Verdict(related, "hoi_bot" if related else "khac"))
                 service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
                 kenh = FakeKenh(service, {"c1": JPEG})
                 run(service, kenh, [image_line("c1", thread="7777", frm="3333", text="ck hôm qua", thread_type="group")])
                 fetched = [item["msg_id"] for item in kenh.lines if item["type"] == "fetch_image"]
-                self.assertEqual((fetched, asked), (["c1"], ["ck hôm qua"]) if related else ([], []))
+                # Ảnh nhóm trong danh sách luôn được tải một lần để lưu (trang Bot Zalo), nhưng chỉ đọc khi chú thích liên quan.
+                self.assertEqual((fetched, len(read), asked), (["c1"], 1, ["ck hôm qua"]) if related else (["c1"], 0, []))
 
 
 if __name__ == "__main__":
