@@ -1,0 +1,67 @@
+"""pass@1 và pass^k của bộ chấm (ZALO-BOT-01 "Chấm theo chuẩn ngành", 12/12/2026).
+
+Model không trả lời giống nhau mỗi lần, nên một lượt chạy mỗi câu (như trước) che mất câu lúc đúng lúc sai. `eval.py --lan K` hỏi
+mỗi câu K lần, rồi tính theo từng nhóm (chuẩn tau-bench):
+
+- pass@1: tỷ lệ lượt `dung` trên mọi lượt (một người hỏi một lần thì gặp đúng bấy nhiêu phần);
+- pass^K: tỷ lệ câu mà cả K lượt đều `dung` (người hỏi cùng câu nhiều lần, hay nhiều người hỏi cùng câu, đều gặp đúng).
+
+Chỉ tính câu máy chấm được: `xem_tay` (câu thật chưa có đáp án) và `bo_qua` không vào mẫu số. Con số là số đếm nguyên, không
+tên khách; tên câu (mã) chỉ nằm ở file kết quả trên hao.
+"""
+
+from __future__ import annotations
+
+NOT_GRADED = ("xem_tay", "bo_qua")
+
+
+def percent(part: int, whole: int) -> int:
+    """Phần trăm làm tròn nửa lên, số nguyên (không dùng số thực)."""
+    return (part * 200 + whole) // (2 * whole) if whole else 0
+
+
+def _bucket(by_case: dict[str, list[str]]) -> dict:
+    return {"cau": len(by_case), "luot": sum(len(scores) for scores in by_case.values()),
+            "dung_luot": sum(scores.count("dung") for scores in by_case.values()),
+            "dung_ca_k": sum(1 for scores in by_case.values() if all(score == "dung" for score in scores))}
+
+
+def summarize(rows: list[dict], lan: int, engine: str = "bot") -> dict:
+    """Các dòng kết quả của `eval.run` (mỗi lượt một dòng, có `id`, `group`, `hard`, `score`, `outcome`, `engine`) → tổng hợp.
+    `engine`: bộ được hỏi ("bot" hay "hermes"); lượt do bộ khác trả lời (Hermes bận hay đang nghỉ thì bộ cũ trả lời thay) đếm ở `khac_bo`."""
+    graded = [row for row in rows if row["score"] not in NOT_GRADED]
+    scores: dict[str, list[str]] = {}
+    for row in graded:
+        scores.setdefault(row["id"], []).append(row["score"])
+    meta = {row["id"]: row for row in graded}
+
+    def pick(keep) -> dict[str, list[str]]:
+        return {case: results for case, results in scores.items() if keep(meta[case])}
+
+    groups = sorted({row["group"] for row in graded})
+    return {"lan": lan, "chung": _bucket(scores), "kho": _bucket(pick(lambda row: row["hard"])),
+            "theo_nhom": {group: _bucket(pick(lambda row, group=group: row["group"] == group)) for group in groups},
+            "xem_tay": sum(1 for row in rows if row["score"] == "xem_tay"),
+            "het_han_muc": sum(1 for row in rows if row["outcome"] == "over_budget"),
+            "khac_bo": sum(1 for row in rows if row["outcome"] == "answered" and row["engine"] != engine),
+            "sai_han": sorted(case for case, results in scores.items() if "dung" not in results),
+            "lung_lay": sorted(case for case, results in scores.items() if "dung" in results and not all(s == "dung" for s in results))}
+
+
+def _line(label: str, bucket: dict, lan: int) -> str:
+    return (f"  {label}: pass@1 {bucket['dung_luot']}/{bucket['luot']} lượt ({percent(bucket['dung_luot'], bucket['luot'])}%), "
+            f"pass^{lan} {bucket['dung_ca_k']}/{bucket['cau']} câu ({percent(bucket['dung_ca_k'], bucket['cau'])}%)")
+
+
+def render(summary: dict) -> list[str]:
+    """Các dòng in ra màn hình: chỉ số đếm và tên nhóm, không tên khách, không mã câu."""
+    lan = summary["lan"]
+    out = [_line("chung", summary["chung"], lan)]
+    if summary["kho"]["cau"]:
+        out.append(_line("tập khó", summary["kho"], lan))
+    out += [_line(group, bucket, lan) for group, bucket in summary["theo_nhom"].items()]
+    out.append(f"  sai cả {lan} lần: {len(summary['sai_han'])} câu; lúc đúng lúc sai: {len(summary['lung_lay'])} câu; "
+               f"chưa chấm máy được (xem tay): {summary['xem_tay']} lượt")
+    if summary["het_han_muc"] or summary["khac_bo"]:
+        out.append(f"  CHÚ Ý: {summary['het_han_muc']} lượt hết hạn mức ngày, {summary['khac_bo']} lượt do bộ khác trả lời thay: số trên kém tin")
+    return out

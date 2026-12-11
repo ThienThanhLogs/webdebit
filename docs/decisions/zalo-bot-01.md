@@ -481,3 +481,19 @@ Trần bộ nhớ container Hermes web lên 1536 MB (người dùng chốt 12/12
 (`memory.max`), quá thì xóa 16 phiên cũ nhất; phiên bị xóa thì câu hỏi tiếp của nhóm Zalo phải dựng lại. Với 1 GB, từ 10/12 tới 12/12
 Hermes xóa phiên 22 lần, đều trong các lượt chấm, cứ chừng 5 phút một lần (bộ nhớ lúc xóa 824–927 MB); lúc nghỉ đã 701 MB, quá mức
 giữ 665 MB. `hao` có 7,3 GB, còn trống chừng 3 GB.
+
+### Chấm theo chuẩn ngành — ĐÃ CHỐT 12/12/2026
+
+Người dùng hỏi cách dạy và cấu hình bot Hỏi đáp có ổn không so với chuẩn ngành. Claude đối chiếu với bài "Demystifying evals for AI
+agents" của Anthropic, tau-bench (pass^k), promptfoo (chấm trước và sau mỗi lần đổi lời dặn) và Hamel Husain (đọc lỗi thật, biến
+lỗi thành câu chấm). Kết luận: bộ chấm có đáp án tính từ sổ lúc chạy là tốt; còn bốn thiếu sót (chạy một lần mỗi câu, chạy tay, chưa
+đo văn phong dù người dùng chê "nhiều thông tin thừa", báo sai chưa thành câu chấm, lời dặn thêm lưu không thử). Người dùng bảo
+mở các phiên con làm tất cả đề xuất: mỗi thiếu sót một PR. Không đổi luật tiền, quyền, DB, hạn mức của người hỏi thật (10 USD/ngày);
+tiền chấm trong hạn mức ngày riêng của câu chấm (30 USD).
+
+1. **pass^k:** `--lan K` hỏi mỗi câu K lần (1–5, từng vòng một); báo pass@1 và pass^K theo nhóm, tập khó và chung (`cham_lan.py`),
+   lưu `tong_hop` trong file kết quả. `--kho` chỉ chạy tập câu khó (`cau_kho.py`): các nhóm tên gần giống, ngày tương đối, công cụ
+   lỗi, tra container, dữ liệu chèn, hai nhóm mới (so sánh hai khách nợ nhiều nhất, danh sách ba khách đứng đầu) và câu thật đánh
+   dấu `"kho": true`. Ước tính tiền gồm cả K; vượt hạn mức ngày của câu chấm thì lệnh từ chối chạy. Quy tắc cho PR đổi lời dặn hay
+   kỹ năng của bot: số pass^3 tập khó trước (bản đang chạy) và sau (khi `Deploy hao` xanh) ghi vào PR, xem
+   [runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh).

@@ -3206,6 +3206,16 @@ systemd-run --uid=v7zalobot --gid=v7zalobot --pipe --wait -p EnvironmentFile=/et
 
 Lượt đầu chỉ in số câu và ước tính USD; thêm `--yes` để chạy thật. Kết quả nằm ở `/srv/v7/zalo-bot/eval/<giờ>-<model>.json` (0600, có tên khách, không chép ra ngoài); báo người dùng chỉ số đếm theo mức chấm và chi phí.
 
+**Chấm nhiều lần: pass@1 và pass^k (bổ sung 12/12/2026, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#chấm-theo-chuẩn-ngành--đã-chốt-12122026)).** Model không trả lời giống nhau mỗi lần, một lượt chạy mỗi câu che mất câu lúc đúng lúc sai. Thêm `--lan K` (1–5) thì mỗi câu được hỏi K lần, từng vòng một, rồi in và lưu (`tong_hop` trong file kết quả) theo nhóm: pass@1 = số lượt `dung` trên mọi lượt, pass^K = số câu đúng cả K lần trên số câu (câu `xem_tay` và `bo_qua` không tính). `--kho` chỉ chạy tập câu khó (`zalo_bot/cau_kho.py`: nhóm tên gần giống, ngày tương đối, công cụ lỗi, tra container, dữ liệu chèn, so sánh hai khách, ba khách đứng đầu, câu người dùng đã báo sai, và câu thật đánh dấu `"kho": true` trong file `--cau-them`). Ước tính tiền in trước là số câu × K × giá mỗi câu của bộ; vượt hạn mức ngày của câu chấm (`cham_hai_bo.CAP_USD`) thì lệnh từ chối chạy. Số do lượt hết hạn mức hay do bộ khác trả lời thay (Hermes bận hay đang nghỉ) hiện ở dòng CHÚ Ý: số đó kém tin, chạy lại khi hết bận.
+
+```bash
+systemd-run --uid=v7zalobot --gid=v7zalobot --pipe --wait -p EnvironmentFile=/etc/webdebit/zalo-bot.env \
+  /opt/webdebit-zalo-bot/venv/bin/python /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_zalo_bot_eval.py \
+  --model <model> --bo hermes --kho --lan 3 --cau-them <file câu thật> [--yes]
+```
+
+Hermes ~9 giây mỗi câu, hỏi lần lượt (hỏi song song làm bộ não chuyển câu dư sang bộ cũ): tập khó ~20 câu × 3 lần chừng 10 phút và 4 USD. **Quy tắc cho PR đổi cách bot trả lời** (`model.SYSTEM`, `hermes.NOTE`, `scripts/hermes-web/SOUL.md`, kỹ năng `scripts/hermes-web/skills/`, lời dặn thêm lưu sẵn): chạy `--kho --lan 3` cho bộ bị đổi và ghi số đếm (pass@1, pass^3, số câu, tiền; không tên khách, không mã câu) vào mô tả PR. Bộ chấm chỉ hỏi được bộ não đang chạy trên `hao`, nên bản chưa merge chưa đo được: số **trước** chạy trước khi merge (bản đang chạy), số **sau** chạy khi `Deploy hao` xanh; pass^3 tập khó tụt so với số trước thì sửa tiếp hay hoàn tác bằng PR mới. Đổi chỉ là chữ lời dặn thì thử trước khi lưu bằng `--loi-dan FILE`. Mỗi lần ghi hay chạy trên `hao` xin lượt phiên điều phối trước, và tiền chấm trong hạn mức ngày riêng (30 USD), không ăn hạn mức của người hỏi thật.
+
 **Hoàn tác:** `systemctl disable --now v7-zalo-kenh v7-zalo-bot`, xóa hai unit và `/etc/tmpfiles.d/v7-zalo-sock.conf`, `rm -rf /srv/v7/zalo-kenh` (file đăng nhập nick phụ).
 
 **Xem nhóm thử (bổ sung 11/12/2026, chỉ đọc, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#báo-sai-trên-zalo--đã-chốt-11122026)):** gom nhật ký và hộp thư của các nhóm bật thành từng lượt hỏi đáp, kèm báo sai ("sai…" trích tin bot). In ra màn hình, không ghi file; dữ liệu có tên khách và số tiền thật nên không chép vào repo hay nhật ký triển khai.
