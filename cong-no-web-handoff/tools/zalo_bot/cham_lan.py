@@ -15,6 +15,12 @@ from __future__ import annotations
 NOT_GRADED = ("xem_tay", "bo_qua")
 
 
+def usd(nano: int) -> str:
+    """nano-USD → "1,23" (USD, hai chữ số thập phân), số nguyên để không có số thực ở đường tính tiền."""
+    cents = (nano + 5_000_000) // 10_000_000
+    return f"{cents // 100},{cents % 100:02d}"
+
+
 def percent(part: int, whole: int) -> int:
     """Phần trăm làm tròn nửa lên, số nguyên (không dùng số thực)."""
     return (part * 200 + whole) // (2 * whole) if whole else 0

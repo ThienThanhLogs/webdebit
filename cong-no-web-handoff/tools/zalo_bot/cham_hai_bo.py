@@ -25,6 +25,7 @@ import json
 import socket
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from . import hermes, loi_dan, model, protocol, zalo_chu
 from .budget import Budget
@@ -80,7 +81,7 @@ async def handle(channel, event: Ask) -> bytes:
     user = channel.user(event.login)
     if user is None or user.role != "admin":
         return _line({"ok": False, "loi": "khong_quyen"})
-    answerer = _engines(service).get(event.engine)
+    answerer = engines(service).get(event.engine)
     if answerer is not None and event.note is not None:
         answerer = _with_note(answerer, event.note)
     if answerer is not None and event.effort is not None:
@@ -102,7 +103,7 @@ async def handle(channel, event: Ask) -> bytes:
                   "engine": result.engine})
 
 
-def _engines(service) -> dict:
+def engines(service) -> dict:
     """Bộ cũ và Hermes cho câu chấm: bản sao nông (dùng chung client, phiên, API) với hạn mức ngày riêng, dựng một lần mỗi bộ não;
     Hermes lỗi thì rơi về bản sao bộ cũ, cũng hạn mức riêng. Bộ trả lời không phải bộ thật (bản giả trong test) thì dùng nguyên."""
     found = getattr(service, "cham_bo", None)
@@ -131,6 +132,23 @@ def _clone(answerer, **fields):
     return clone
 
 
+class NoUnixSocket(OSError):
+    """Máy này không có socket Unix (Windows): bộ chấm chỉ chạy trên hao."""
+
+
+def exchange(path: Path, ask: dict) -> Any:
+    """Một dòng hỏi, một dòng đáp qua socket kênh web của bộ não. Nối không được: `OSError`; dòng đáp hỏng: `ValueError`."""
+    family = getattr(socket, "AF_UNIX", None)
+    if family is None:
+        raise NoUnixSocket("khong_co_socket_unix")
+    line = json.dumps(ask, ensure_ascii=False).encode("utf-8") + b"\n"
+    with socket.socket(family, socket.SOCK_STREAM) as conn:
+        conn.settimeout(READ_SECONDS)
+        conn.connect(str(path))
+        conn.sendall(line)
+        return json.loads(conn.makefile("rb").readline())
+
+
 class BrainClient:
     """Phía bộ chấm: `answer(user, câu)` → `model.Answer`, hỏi bộ não qua socket kênh web. Lỗi nối hay bộ não từ chối: câu `error`."""
 
@@ -141,16 +159,10 @@ class BrainClient:
         ask = {"v": protocol.VERSION, "type": "cham_hoi", "login": user.login, "text": question, "bo": self.engine}
         ask.update({"loi_dan": self.note} if self.note is not None else {})
         ask.update({"muc_nghi": self.effort} if self.effort is not None else {})
-        line = json.dumps(ask, ensure_ascii=False).encode("utf-8") + b"\n"
-        family = getattr(socket, "AF_UNIX", None)   # chỉ chạy trên hao; máy không có socket Unix thì báo lỗi như nối không được
-        if family is None:
-            return model.Answer(model.FAILED, "error", problems=["khong_co_socket_unix"])
         try:
-            with socket.socket(family, socket.SOCK_STREAM) as conn:
-                conn.settimeout(READ_SECONDS)
-                conn.connect(str(self.path))
-                conn.sendall(line)
-                data = json.loads(conn.makefile("rb").readline())
+            data = exchange(self.path, ask)
+        except NoUnixSocket:   # chỉ chạy trên hao; máy không có socket Unix thì báo lỗi như nối không được
+            return model.Answer(model.FAILED, "error", problems=["khong_co_socket_unix"])
         except (OSError, ValueError) as error:
             return model.Answer(model.FAILED, "error", problems=[type(error).__name__])
         if not isinstance(data, dict) or not data.get("ok"):

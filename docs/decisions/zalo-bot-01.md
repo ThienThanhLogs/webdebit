@@ -502,3 +502,9 @@ tiền chấm trong hạn mức ngày riêng của câu chấm (30 USD).
    `dap_an: []`), không trùng câu đã có. File chỉ ở `hao` (0600, có tên khách); màn hình chỉ in số đếm. Bộ chấm bỏ qua nháp tới khi
    người hay Claude điền `dap_an` và xóa khóa `nhap`: đáp án do người chốt, máy không tự đoán. Không đổi nhật ký, nút Báo sai hay
    câu trả lời của bot.
+3. **Chấm văn phong bằng Haiku:** `cham_van_phong.py`, rubric "chỉ trả đúng điều được hỏi, không kể thêm số hay lời khuyên, không chữ
+   nội bộ, Zalo tối đa 3 câu ngắn": điểm 1–5 kèm một lý do cho mỗi câu trả lời, chỉ về văn phong. Chạy kèm lần chấm
+   (`--van-phong`) hay riêng trên file kết quả; tập đối chiếu với điểm người cho (`--doi-chieu`) để chỉnh rubric và báo độ khớp.
+   Dữ liệu gửi Anthropic chỉ là câu hỏi và câu trả lời bot đã gửi (trong phạm vi Q5), không lời dặn thêm hay dữ liệu sổ khác. Haiku
+   chạy ở bộ não (dòng `cham_van` trên socket kênh web) để tiền vào hạn mức ngày riêng của câu chấm, không giẫm lên file tiền của bộ
+   não; chừng 0,0001 USD mỗi câu.

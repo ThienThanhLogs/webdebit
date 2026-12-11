@@ -3226,6 +3226,19 @@ systemd-run --uid=v7zalobot --gid=v7zalobot --pipe --wait -p EnvironmentFile=/et
 
 Mục nháp có `nhap`: bộ chấm bỏ qua cho tới khi người (hay Claude, đọc chữ bot trả lời và đối chiếu sổ) điền `dap_an` theo khuôn `--cau-them` rồi xóa khóa `nhap`; từ đó câu là ca chấm máy trong tập khó. Các khóa `nguon`, `luc`, `ghi_chu`, `tra_loi_bi_che` chỉ để người đọc. Dòng dry-run của bộ chấm tính nháp vào số "bỏ qua".
 
+**Chấm văn phong bằng Haiku (bổ sung 12/12/2026).** Bộ chấm số chỉ thấy đúng hay sai; người dùng chê "nhiều thông tin thừa" thì đo bằng điểm văn phong 1–5 (`zalo_bot/cham_van_phong.py`): Haiku (`claude-haiku-5-5`, không công cụ, không nghĩ) đọc câu hỏi và câu bot đã gửi, chấm theo lời dặn `SYSTEM` ("chỉ trả đúng điều được hỏi, không kể thêm số hay lời khuyên, không chữ nội bộ, Zalo tối đa 3 câu ngắn") và nêu một lý do. Chỉ chấm văn phong, không chấm số liệu. Dữ liệu gửi Anthropic là câu hỏi và câu trả lời đã gửi (trong phạm vi Q5), không lời dặn thêm, không dữ liệu sổ khác. Gọi Haiku ở bộ não qua dòng `cham_van` trên socket kênh web (chỉ quản lý) để tiền vào hạn mức ngày riêng của câu chấm, cùng file `cham-budget.json` với tiền câu trả lời; chừng 0,0001 USD một câu. Ba cách chạy:
+
+```bash
+# kèm lần chấm (cần --bo); thêm ước tính ~0,0004 USD mỗi câu mỗi lần vào dòng in trước
+... v7_zalo_bot_eval.py --model <model> --bo hermes --van-phong [--kho --lan 3] [--yes]
+# riêng, trên file kết quả có sẵn (chấm câu chưa có điểm, ghi lại file; --kenh web nếu là câu của ô chat web)
+... -m zalo_bot.cham_van_phong --ket-qua /srv/v7/zalo-bot/eval/<file>.json [--kenh zalo|web] [--yes]
+# đối chiếu với điểm người cho: file [{"cau","tra_loi","nguoi":1-5,"kenh"}], in độ khớp, lý do từng mục ghi ra <file>.doi-chieu-ket-qua.json
+... -m zalo_bot.cham_van_phong --doi-chieu <file>.json [--yes]
+```
+
+(`...` là tiền tố `systemd-run` của lệnh bộ chấm ở trên; hai lệnh `-m` thêm `-p WorkingDirectory=…/tools` như lệnh báo sai.) Kết quả: điểm trung bình (số nguyên ×100), phân bố 1–5, số câu còn thừa (≤ 3) chung và theo nhóm, nằm trong file kết quả (`van_phong`, từng dòng có `van_phong.diem` và `ly_do`); màn hình chỉ in số đếm. Chỉnh `SYSTEM` bằng `--doi-chieu`: độ khớp báo ba con số (khớp đúng, lệch 1, lệch từ 2) và người chê / Haiku có chê, người ưng / Haiku có ưng; lệch nhiều thì sửa tiêu chí trong `SYSTEM`, chạy lại.
+
 **Hoàn tác:** `systemctl disable --now v7-zalo-kenh v7-zalo-bot`, xóa hai unit và `/etc/tmpfiles.d/v7-zalo-sock.conf`, `rm -rf /srv/v7/zalo-kenh` (file đăng nhập nick phụ).
 
 **Xem nhóm thử (bổ sung 11/12/2026, chỉ đọc, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#báo-sai-trên-zalo--đã-chốt-11122026)):** gom nhật ký và hộp thư của các nhóm bật thành từng lượt hỏi đáp, kèm báo sai ("sai…" trích tin bot). In ra màn hình, không ghi file; dữ liệu có tên khách và số tiền thật nên không chép vào repo hay nhật ký triển khai.
