@@ -284,15 +284,28 @@ test("cầu nối: giữ tin lúc bộ não chưa nối, nối thì gửi; lện
   bridge.close();
 });
 
-test("tự kiểm chặn mạng: chỉ EPERM/EACCES là có chặn; nối được hay bị từ chối là thiếu chặn", async () => {
-  const fake = (event, payload) => () => {
+test("tự kiểm chặn mạng: EPERM/EACCES hay quá giờ ở cả cổng API lẫn cổng không ai nghe là có chặn", async () => {
+  // Mỗi cổng một kết quả: "timeout" gọi hàm hẹn giờ của socket, mã lỗi thành sự kiện error, "connect" là nối được.
+  const fake = (byPort) => ({ port }) => {
     const socket = new EventEmitter();
-    socket.setTimeout = () => {};
+    const outcome = byPort[port];
+    socket.setTimeout = (_ms, onTimeout) => {
+      if (outcome === "timeout") setImmediate(onTimeout);
+    };
     socket.destroy = () => {};
-    setImmediate(() => socket.emit(event, payload));
+    if (outcome === "connect") setImmediate(() => socket.emit("connect"));
+    else if (outcome !== "timeout") setImmediate(() => socket.emit("error", Object.assign(new Error("x"), { code: outcome })));
     return socket;
   };
-  assert.equal(await sandboxed({ connect: fake("error", Object.assign(new Error("x"), { code: "EPERM" })) }), true);
-  assert.equal(await sandboxed({ connect: fake("error", Object.assign(new Error("x"), { code: "ECONNREFUSED" })) }), false);
-  assert.equal(await sandboxed({ connect: fake("connect") }), false);
+  assert.equal(await sandboxed({ connect: fake({ 8780: "EPERM" }) }), true);
+  assert.equal(await sandboxed({ connect: fake({ 8780: "EACCES" }) }), true);
+  assert.equal(await sandboxed({ connect: fake({ 8780: "ECONNREFUSED" }) }), false);
+  assert.equal(await sandboxed({ connect: fake({ 8780: "connect" }) }), false);
+  assert.equal(await sandboxed({ connect: fake({ 8780: "EHOSTUNREACH" }) }), false);
+  // Kernel bỏ gói tin: cả hai cổng quá giờ (hao, 11/12/2026), hay cổng thử trả EPERM.
+  assert.equal(await sandboxed({ connect: fake({ 8780: "timeout", 9: "timeout" }) }), true);
+  assert.equal(await sandboxed({ connect: fake({ 8780: "timeout", 9: "EPERM" }) }), true);
+  // API treo nhưng không có chặn: cổng không ai nghe từ chối ngay. Cổng thử có ai nghe cũng là thiếu chặn.
+  assert.equal(await sandboxed({ connect: fake({ 8780: "timeout", 9: "ECONNREFUSED" }) }), false);
+  assert.equal(await sandboxed({ connect: fake({ 8780: "timeout", 9: "connect" }) }), false);
 });

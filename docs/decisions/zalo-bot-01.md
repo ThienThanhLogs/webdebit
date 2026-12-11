@@ -37,7 +37,7 @@ Claude chốt theo quyền người dùng trao 21/10, đúng đề xuất trong 
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT hướng làm ngày 22/11/2026. Mã đã merge (PR-1 đến PR-3c, sửa theo audit 23/11/2026), bộ não **ĐÃ CÀI trên `hao` 4/12/2026** và trả lời ô chat web ([`HOI-WEB-01`](hoi-web-01.md)); kênh Zalo **chưa cài** (chờ nick phụ, P0).
+ĐÃ CHỐT hướng làm ngày 22/11/2026. Mã đã merge (PR-1 đến PR-3c, sửa theo audit 23/11/2026), bộ não **ĐÃ CÀI trên `hao` 4/12/2026** và trả lời ô chat web ([`HOI-WEB-01`](hoi-web-01.md)); kênh Zalo **ĐÃ CÀI trên `hao` 11/12/2026**, chờ quét QR nick phụ ([nhật ký](../deploys/2026-12-11-kenh-zalo.md)).
 
 - Không thay [`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 1: thu tin vẫn qua `zalo-agent`. Đưa nick phụ vào nhóm khách hoặc dùng nick phụ để thu tin thì cần quyết định riêng.
 - Không bao giờ chạy zca-js bằng nick làm việc với khách.
