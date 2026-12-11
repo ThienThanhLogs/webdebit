@@ -24,7 +24,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 from urllib.parse import quote
 
@@ -87,7 +87,7 @@ def http_json(method: str, url: str, key: str, body: dict | None = None, *, time
             got = {name.lower(): value for name, value in response.headers.items()}
             if streaming and got.get("content-type", "").startswith("text/event-stream"):
                 try:
-                    streamed = hermes_luong.read(iter(response.readline, b""), think, deadline)
+                    streamed = hermes_luong.read(_lines(response, deadline), think, deadline)
                 except http.client.HTTPException as error:   # đứt giữa một mẩu (IncompleteRead)
                     raise hermes_luong.StreamCut(type(error).__name__) from None
             else:
@@ -116,6 +116,19 @@ def http_json(method: str, url: str, key: str, body: dict | None = None, *, time
     if streaming and think is not None and isinstance(reasoning, str) and reasoning.strip():
         think(reasoning)   # Hermes trả JSON dù xin luồng: phần nghĩ về một lần ở cuối
     return reply, got
+
+
+def _lines(response, deadline: float) -> Iterator[bytes]:
+    """Dòng của luồng SSE; mỗi lần đọc chờ không quá phần còn lại tới `deadline`. Thời hạn của `urlopen` tính cho từng lần đọc: 12/12/2026
+    Hermes đứng giữa luồng, dòng giữ kết nối thôi đến, câu chờ 140 giây dù hạn là 90."""
+    sock = getattr(getattr(getattr(response, "fp", None), "raw", None), "_sock", None)   # http.client: fp = sock.makefile("rb")
+    while True:
+        if sock is not None:
+            sock.settimeout(max(deadline - time.monotonic(), 0.05))
+        line = response.readline()
+        if not line:
+            return
+        yield line
 
 
 def _message(reply: dict) -> dict:
@@ -169,6 +182,9 @@ class StepWatch:
 # lúc mỗi câu chừng 10 giây, 4 câu chừng 28 giây, 8 câu quá 90 giây cả 8 (Hermes kẹt ở khóa ghi state.db); bộ cũ 8 câu cùng lúc
 # trung vị 3,4 giây, bộ câu chấm đúng 64/67 so với Hermes 65/67.
 BUSY_MAX = 3
+# Câu Hermes quá giờ hay lỗi thì chừng này giây sau đó bộ cũ trả lời mọi câu (vấn đề `hermes_nghi`). 12/12/2026 01:03: một luồng model
+# đứng 276 giây trong Hermes, mọi câu Hermes khác đứng theo gần 5 phút (khóa ghi `state.db`): 9 câu "tra lâu quá" liền nhau.
+REST_SECONDS = 180
 
 
 class HermesAnswerer:
@@ -193,15 +209,20 @@ class HermesAnswerer:
         self.notes = notes
         self.effort = effort
         self.slots = threading.BoundedSemaphore(BUSY_MAX)   # bản sao nông (câu chấm, lời dặn thử) dùng chung giới hạn này
+        self.rest = [0.0]   # giờ (`clock`) Hermes được hỏi lại sau một câu quá giờ hay lỗi; bản sao nông dùng chung
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
                link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
                progress: Callable[[str], None] | None = None, think: Callable[[str], None] | None = None,
                extra: list[tra_truoc.Lookup] | tuple = (), who: str | None = None) -> model.Answer:
-        """Đã có `BUSY_MAX` câu Hermes đang chạy thì bộ cũ trả lời ngay (vấn đề `hermes_ban`), không chờ; không có bộ cũ thì vẫn hỏi
-        Hermes. Tham số như `_answer`."""
+        """Đã có `BUSY_MAX` câu Hermes đang chạy thì bộ cũ trả lời ngay (vấn đề `hermes_ban`), không chờ; trong `REST_SECONDS` sau một
+        câu Hermes quá giờ hay lỗi cũng vậy (`hermes_nghi`). Không có bộ cũ thì vẫn hỏi Hermes. Tham số như `_answer`."""
         args: dict[str, Any] = {"link_base": link_base, "screens": screens, "previous": previous, "progress": progress, "think": think,
                                 "extra": extra, "who": who}
+        if self.fallback is not None and self.clock() < self.rest[0]:
+            out = self._fall_back(user, question, history, **args)
+            out.problems = [*out.problems, "hermes_nghi"]
+            return out
         if not self.slots.acquire(blocking=False):
             if self.fallback is not None:
                 out = self._fall_back(user, question, history, **args)
@@ -209,9 +230,12 @@ class HermesAnswerer:
                 return out
             return self._answer(user, question, history, **args)
         try:
-            return self._answer(user, question, history, **args)
+            out = self._answer(user, question, history, **args)
         finally:
             self.slots.release()
+        if out.engine == "hermes" and out.outcome in ("too_slow", "error"):
+            self.rest[0] = max(self.rest[0], self.clock() + REST_SECONDS)
+        return out
 
     def _fall_back(self, user: User, question: str, history, *, link_base, screens, previous, progress, think, extra,
                    who) -> model.Answer:
