@@ -414,7 +414,7 @@ class Brain:
         """Câu trả lời đã kiểm → lệnh gửi (gọn cho Zalo, tách tin dài, trích câu hỏi ở tin đầu). `False` nếu bị giới hạn 6
         tin/phút cắt."""
         commands: list[bytes] = []
-        for part in protocol.split_text(zalo_chu.gon(text)):
+        for part in protocol.split_text(zalo_chu.gon(text, msg.text)):
             if not self._allow(msg.thread_id, now):
                 return commands, False
             commands.append(self._send(msg, part, None if commands else msg.msg_id, track=track))

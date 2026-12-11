@@ -41,7 +41,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import cham_hai_bo, config, loi_dan, model, state, tools, verify
+from . import cham_hai_bo, config, loi_dan, model, state, tools, verify, zalo_chu
 from .budget import Budget
 from .webapi import ApiError, WebApi
 
@@ -258,7 +258,8 @@ def _grade(answer: model.Answer, case: Case) -> str:
     if case.forbid_money and verify.typed_amounts(answer.body or answer.text):
         return "sai_so"
     text = tools.fold(answer.text)
-    if all(any(tools.fold(option) in text for option in group) for group in case.expect):
+    # Câu chấm qua bộ não là chữ gửi Zalo, số tiền đã viết gọn tỷ/triệu (`zalo_chu.tron`): nhận cả dạng gọn của đáp án.
+    if all(any(tools.fold(option) in text or tools.fold(zalo_chu.tron(option)) in text for option in group) for group in case.expect):
         return "dung"
     expected = {verify._as_vnd(option.replace(".", "").replace(" đ", "")) for group in case.expect for option in group}
     typed = verify.typed_amounts(answer.body or answer.text)
