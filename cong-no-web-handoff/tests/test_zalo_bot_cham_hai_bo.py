@@ -17,8 +17,10 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_zalo_bot_eval import ADMIN as EVAL_ADMIN  # noqa: E402
+from test_zalo_bot_eval import NOW as EVAL_NOW  # noqa: E402
 from test_zalo_bot_eval import Opener  # noqa: E402
-from zalo_bot import cham_hai_bo, config, model, protocol, state, webapi  # noqa: E402
+from zalo_bot import cham_hai_bo, config, model, protocol, state, tools, webapi  # noqa: E402
 from zalo_bot import eval as bot_eval  # noqa: E402
 from zalo_bot import web as web_channel  # noqa: E402
 from zalo_bot.protocol import ProtocolError  # noqa: E402
@@ -146,18 +148,70 @@ class ClientTests(unittest.TestCase):
 
 
 class EvalOptionTests(unittest.TestCase):
-    def test_extra_questions_are_scored_by_hand(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "cau.json"
-            path.write_text(json.dumps(["khách A còn nợ bao nhiêu", " ai trả nợ giỏi nhất "]), encoding="utf-8")
-            cases = bot_eval.extra_cases(path)
-            path.write_text(json.dumps(["x", 5]), encoding="utf-8")
-            with self.assertRaises(ValueError):
-                bot_eval.extra_cases(path)
-        self.assertEqual([(case.id, case.group, case.question) for case in cases],
-                         [("that_1", "cau_that", "khách A còn nợ bao nhiêu"), ("that_2", "cau_that", "ai trả nợ giỏi nhất")])
+    def setUp(self):
+        tools.reset_cache()
+        self.ctx = tools.Context(webapi.WebApi(opener=Opener()), EVAL_ADMIN, now=EVAL_NOW)
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+
+    def extra(self, items):
+        path = Path(self.folder.name) / "cau.json"
+        path.write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
+        return bot_eval.extra_cases(path, self.ctx)
+
+    def test_plain_questions_are_scored_by_hand(self):
+        cases, skipped = self.extra(["khách A còn nợ bao nhiêu", " ai trả nợ giỏi nhất "])
+        self.assertEqual([(case.id, case.group, case.question, case.review) for case in cases],
+                         [("that_1", "cau_that", "khách A còn nợ bao nhiêu", True), ("that_2", "cau_that", "ai trả nợ giỏi nhất", True)])
+        self.assertEqual(skipped, 0)
         self.assertEqual(bot_eval.score(model.Answer("Khách A còn nợ 5 đ.", "answered"), cases[0]), "xem_tay")
         self.assertEqual(bot_eval.score(model.Answer(model.NOT_SURE, "not_sure"), cases[0]), "khong_tra_loi")
+
+    def test_answer_recipes_are_computed_from_the_tools_when_the_set_is_built(self):
+        debt = {"cong_cu": "no_khach", "tham_so": {"khach_id": 7}, "truong": "no_vnd"}
+        cases, skipped = self.extra([
+            {"cau": "khách a còn nợ bao nhiêu", "nhom": "no_khach", "dap_an": [{"phai_co": [[debt]]}]},
+            {"cau": "khách a trả lần cuối ngày nào", "dap_an": [{"phai_co": [[
+                {"cong_cu": "no_khach", "tham_so": {"khach_id": 7}, "truong": "tra_lan_cuoi"}]]}]},
+            {"cau": "tháng trước thu bao nhiêu", "dap_an": [{"phai_co": [[
+                {"cong_cu": "bang_thu", "tham_so": {"thang": "{thang_truoc}"}, "truong": "tong_thang.total_vnd"}]]}]},
+            {"cau": "sổ 7 tên gì", "dap_an": [{"phai_co": [[
+                {"cong_cu": "no_khach", "tham_so": {"khach_id": 7}, "truong": "ten", "tu_dau": 1}]]}]},
+            {"cau": "mấy khách đang nợ", "dap_an": [{"phai_co": [[
+                {"cong_cu": "tong_quan", "truong": "so_khach_no", "mau": "{} khách"}]]}]},
+            {"cau": "khách b quá hạn bao nhiêu", "dap_an": [{"phai_co": [[
+                {"cong_cu": "no_khach", "tham_so": {"khach_id": 9}, "truong": "qua_han_vnd"}]]}]},
+            {"cau": "khách z còn nợ", "dap_an": [{"phai_co": [[{"cong_cu": "no_khach", "tham_so": {"khach_id": 999}, "truong": "no_vnd"}]]}]},
+        ])
+        self.assertEqual(skipped, 1)   # sổ 999 không có: không tính được đáp án, cả câu bỏ qua
+        self.assertEqual([case.group for case in cases], ["no_khach", "cau_that", "cau_that", "cau_that", "cau_that", "cau_that"])
+        self.assertEqual(cases[0].expect, [["395.000.000 đ"]])
+        self.assertIn("20/10/2026", cases[1].expect[0])
+        self.assertEqual(cases[2].expect, [["88.000 đ"]])   # 22/11/2026 giờ VN: tháng trước là tháng 10
+        self.assertEqual(cases[3].expect, [["Khách"]])
+        self.assertEqual(cases[4].expect, [["2 khách"]])   # số đếm đặt vào câu mẫu, không khớp nhầm chữ số khác
+        self.assertEqual(cases[5].expect, [bot_eval.ZERO_WORDS])
+        self.assertEqual(bot_eval.score(model.Answer("Khách B không còn nợ quá hạn.", "answered"), cases[5]), "dung")
+
+    def test_any_matching_answer_counts_and_otherwise_the_first_one_grades(self):
+        cases, _ = self.extra([{"cau": "khách a còn nợ", "dap_an": [
+            {"phai_co": [[{"cong_cu": "no_khach", "tham_so": {"khach_id": 7}, "truong": "no_vnd"}]]},
+            {"phai_co": [["Khách A"], ["Khách B"]], "khong_so": True}]}])
+        case = cases[0]
+        self.assertEqual(len(case.alternatives), 1)
+        self.assertEqual(bot_eval.score(model.Answer("Còn 395.000.000 đ.", "answered"), case), "dung")
+        self.assertEqual(bot_eval.score(model.Answer("Khách A hay Khách B?", "answered"), case), "dung")
+        self.assertEqual(bot_eval.score(model.Answer("Còn 1.000 đ.", "answered", body="Còn 1.000 đ."), case), "sai_so")
+        self.assertEqual(bot_eval.score(model.Answer("Sổ nào?", "answered"), case), "thieu")
+
+    def test_wrong_shapes_stop_the_run(self):
+        for items in ({"cau": "x"}, [5], [{"cau": "x"}], [{"cau": "x", "dap_an": []}], [{"cau": "x", "dap_an": [{"phai_co": [[]]}]}],
+                      [{"cau": "x", "dap_an": [{"phai_co": [[{"cong_cu": "no_khach"}]]}]}], [{"cau": "x", "dap_an": [{"khac": 1}]}],
+                      [{"cau": "x", "dap_an": [{"khong_so": "co"}]}], [{"cau": "x", "la": 1, "dap_an": [{}]}],
+                      [{"cau": "x", "dap_an": [{"phai_co": [[{"cong_cu": "tong_quan", "truong": "a", "mau": "khách"}]]}]}],
+                      [{"cau": "x", "dap_an": [{"phai_co": [[{"cong_cu": "tong_quan", "truong": "a", "mau": 5}]]}]}]):
+            with self.subTest(items=items), self.assertRaises(ValueError):
+                self.extra(items)
 
     def test_engine_runs_go_through_the_brain_and_skip_planted_data(self):
         asked = []

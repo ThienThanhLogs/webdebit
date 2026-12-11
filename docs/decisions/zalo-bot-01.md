@@ -371,3 +371,18 @@ Người dùng chốt trong chat cùng tối ("tắt 2 cái kia", chọn "Cả l
   "Sổ:", "Kỳ:" và lưu ý giữ. Trang Hỏi đáp trên web không đổi.
 
 Không đổi DB, quyền, hạn mức, luật tiền, bộ kiểm số hay SOUL/kỹ năng Hermes.
+
+### Bộ câu thật có đáp án — ĐÃ CHỐT 11/12/2026
+
+Người dùng hỏi có repo nào dạy lại bot trả lời đúng và gọn hơn. Không huấn luyện lại model được; các công cụ tự sửa lời dặn, kỹ năng
+theo điểm chấm (GEPA, hermes-agent-self-evolution) cần một bộ câu chấm máy được. Claude đề xuất gom câu hỏi thật trước; người dùng
+chốt "Gom câu thật đi".
+
+- `--cau-them` nhận thêm câu có khuôn đáp án: đáp án là chữ cố định (luật, tên trong câu hỏi) hoặc trường của một công cụ chỉ đọc,
+  tính lúc dựng câu nên luôn theo sổ hôm chạy, không lưu số tiền nào trong file. Một câu có thể có nhiều đáp án (trả lời thẳng, hay
+  hỏi lại khi tên mơ hồ): khớp một cái là đúng. Tiền 0 nhận cả cách nói "hết nợ"; số đếm đi kèm chữ ("… khách", "… phiếu").
+- Câu lấy từ nhật ký câu hỏi tháng 12 (web và Zalo): câu đứng một mình, đáp án tính được bằng công cụ; bỏ câu phải có ngữ cảnh hội
+  thoại hay câu hỏi ý kiến. File chỉ trên `hao` (`<state>/eval/`, 0600) vì có tên khách và số cont.
+- Chạy khô (không `--yes`) kiểm mọi đáp án tính được trước khi tốn tiền model. Chạy chấm thật vẫn theo đồng ý chi phí từng lần.
+
+Không đổi bộ trả lời, lời dặn, kỹ năng, DB, quyền, hạn mức hay luật tiền.
