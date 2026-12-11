@@ -265,3 +265,14 @@ Người dùng giao mục tiêu (chat, 6/12/2026): bot hỏi đáp "toàn diện
 Triển khai tự động khi merge qua `Deploy hao`. Không đổi DB, quyền, hạn mức hay luật tiền.
 
 Thêm 7/12/2026, cùng mục tiêu đó: **`loai_phu_phi`**, trang Loại phụ phí (COT-PHU-PHI-02), chỉ quản lý như trang: tên loại, phí dịch vụ hay chi hộ, cộng hay trừ vào tiền chuyến, còn dùng không, số chuyến và số sổ đang có. Không gửi nhật ký sửa loại. Đối chiếu menu: mọi trang trong menu đã có công cụ đọc, trừ Đòi nợ (đã ẩn, NHAC-NO-01) và Thông tin công ty (có số tài khoản ngân hàng, đã loại từ đầu).
+
+## Zalo dùng Hermes — ĐÃ CHỐT 11/12/2026
+
+Người dùng chốt trong chat 11/12/2026 ("làm 1") sau khi Claude nêu đề xuất: cho kênh Zalo dùng Hermes web như trang web.
+
+- **Phạm vi**: câu hỏi qua Zalo (chat riêng và nhóm nội bộ có trong danh sách) của login có trong `hermes_web` (hay mục `"*"`) do Hermes web trả lời, cùng luật chọn như web (`Service.web_answerer`). Trong nhóm, Hermes được chọn theo login của dòng nhóm (người bật nhóm trong danh sách), không theo người nhắn. Login khác vẫn bộ cũ. Hermes không tới được thì câu đó về bộ cũ, như web.
+- **Zalo chỉ hiện chữ**: phiên Hermes của câu Zalo mở với cờ chỉ-chữ. Các công cụ chỉ có trên trang Hỏi đáp (`dung_man`, `phieu_thu_nhap`, `mo_dung_cho`) trả `khong_co_cong_cu_nay` như kết quả thường (không tính vào 8 lần tra, không kích cầu dao MCP), và dòng đầu lượt người dùng nói rõ kênh Zalo. Không đổi SOUL hay kỹ năng (sát trần 20 000 ký tự). Câu trả lời vẫn qua bộ kiểm số và dòng chân của bot.
+- **Giữ nguyên**: ngữ cảnh hỏi nối tiếp (10 lượt, 2 giờ theo cuộc, "mới" xóa), hạn mức chung 10 USD/ngày, quyền theo vai trò web của người hỏi.
+- **Nhật ký** kênh Zalo ghi thêm `bo` ("hermes" hay "bot"); bộ đếm thêm `hermes` và `hermes_down`.
+- **Chi phí đã nêu khi chốt**: mỗi câu đắt hơn khoảng 2–3 lần (khoảng 0,025–0,067 USD so với 0,02–0,03 USD) và chậm hơn vài giây.
+- **Trạng thái**: ĐÃ CODE, CHƯA TRIỂN KHAI, chưa đo trên hao.

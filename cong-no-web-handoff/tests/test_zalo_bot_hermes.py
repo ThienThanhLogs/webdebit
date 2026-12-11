@@ -28,6 +28,7 @@ from zalo_bot import (  # noqa: E402
     hermes,
     hermes_tools,
     model,
+    protocol,
     tools,
     verify,
     web,
@@ -160,12 +161,12 @@ class AnswererTests(unittest.TestCase):
         self.budget = budget.Budget(Path(tempfile.mkdtemp()) / "budget.json", cap_usd=3)
         self.sessions = hermes_tools.Sessions(clock=lambda: NOW)
 
-    def answer(self, turns, totals=(), fallback=None, user=ADMIN):
+    def answer(self, turns, totals=(), fallback=None, user=ADMIN, screens=True):
         self.hermes = FakeHermes(self.sessions, turns, totals)
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions, budget=self.budget,
                                          api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5",
                                          link_base="https://web.example", clock=lambda: NOW, fallback=fallback, http=self.hermes)
-        return answerer.answer(user, "khách A còn nợ bao nhiêu")
+        return answerer.answer(user, "khách A còn nợ bao nhiêu", screens=screens)
 
     def test_tools_then_filled_answer_with_bot_lines(self):
         out = self.answer([([("tim_khach", {"ten": "khach a"}), ("no_khach", {"khach_id": 7})], "Khách {t2.ten} còn nợ {t2.no_vnd}.")],
@@ -245,6 +246,40 @@ class AnswererTests(unittest.TestCase):
         self.assertEqual(hermes.ROLE_WORDS, {"admin": "quản lý", "user": "người dùng"})
 
 
+    # Kênh Zalo chỉ hiện chữ (ZALO-BOT-01 "Zalo dùng Hermes"): `screens=False`.
+    def test_web_only_tools_are_refused_and_not_counted(self):
+        draft = "Khách {t1.ten} còn nợ {t1.no_vnd}."
+        out = self.answer([([("tim_khach", {"ten": "khach a"}), ("dung_man", {"khoi": []}), ("phieu_thu_nhap", {}),
+                             ("mo_dung_cho", {}), ("no_khach", {"khach_id": 7})], draft.replace("t1", "t2"))], [TOTALS], screens=False)
+        self.assertEqual(out.outcome, "answered")
+        self.assertEqual((out.man, out.viec, out.mo_them), (None, [], []))
+        self.assertEqual(len(out.results), 2)   # chỉ tim_khach và no_khach thành kết quả
+
+    def test_refusal_is_a_plain_result_and_session_flag_comes_from_screens(self):
+        text_only = self.sessions.open(context(), "hỏi", text_only=True)
+        for name in ("dung_man", "phieu_thu_nhap", "mo_dung_cho"):
+            reply = self.call_tool(text_only, name)
+            self.assertEqual(reply["loi"], "khong_co_cong_cu_nay")
+        self.assertEqual(self.sessions.get(text_only).calls, 0)
+        self.assertEqual(self.sessions.get(text_only).tools, [])
+        web = self.sessions.open(context(), "hỏi")
+        self.assertNotEqual(self.call_tool(web, "mo_dung_cho").get("loi"), "khong_co_cong_cu_nay")
+
+    def call_tool(self, ticket, name, **args):
+        return self.sessions.table()[name][2]({**args, "phien": ticket})
+
+    def test_user_turn_says_zalo_and_web_turn_does_not(self):
+        self.answer([([], "Chưa tra được, bạn xem trên web nhé.")], [TOTALS], screens=False)
+        first = self.hermes.requests[0]["body"]["messages"][1]["content"]
+        self.assertIn(hermes.TEXT_ONLY_LINE, first)
+        self.answer([([], "Chưa tra được, bạn xem trên web nhé.")], [TOTALS])
+        self.assertNotIn("Zalo", self.hermes.requests[0]["body"]["messages"][1]["content"])
+
+    def test_system_prompt_unchanged_for_cache(self):
+        self.answer([([], "Chưa tra được, bạn xem trên web nhé.")], [TOTALS], screens=False)
+        self.assertEqual(self.hermes.requests[0]["body"]["messages"][0], {"role": "system", "content": hermes.SYSTEM})
+
+
 class SkillPlaceholderTests(unittest.TestCase):
     """Câu mẫu trong kỹ năng Hermes web (scripts/hermes-web/skills) chỉ dùng chỗ trống mà bộ kiểm số điền được."""
 
@@ -285,6 +320,72 @@ class WebChoiceTests(unittest.TestCase):
         everyone = brain.Service(self.cfg, {}, core.Memory(), answerer=old, hermes_answerer=new, hermes_logins=frozenset({"*"}))
         self.assertIs(everyone.web_answerer(USER.login), new)
         self.assertIs(brain.Service(self.cfg, {}, core.Memory(), answerer=old).web_answerer(ADMIN.login), old)
+
+    def test_zalo_question_follows_the_same_choice_logs_bo_and_keeps_context(self):
+        old, new = FakeAnswerer(answered(), answered()), FakeAnswerer(*[model.Answer("Hermes trả lời.", "answered", body="Hermes trả lời.",
+                                                                                   engine="hermes")] * 2)
+        sent = []
+        people = {"1111": config.User("1111", ADMIN.login, "admin"), "2222": config.User("2222", USER.login, "user")}
+        service = brain.Service(self.cfg, people, core.Memory(), clock=lambda: NOW, answerer=old, hermes_answerer=new,
+                                hermes_logins=frozenset({ADMIN.login}))
+
+        async def send(commands, *, record=True):
+            sent.extend(commands)
+        service.send = send
+
+        async def run():
+            for who in ("1111", "2222"):
+                await service.answer(people[who], protocol.Message("m" + who, who, who, int(NOW * 1000), "text", "hỏi", False))
+            await service.answer(people["1111"], protocol.Message("m3", "1111", "1111", int(NOW * 1000), "text", "còn nữa", False))
+        asyncio.run(run())
+        self.assertEqual(([call[0] for call in new.calls], [call[0] for call in old.calls]), ([ADMIN.login] * 2, [USER.login]))
+        self.assertEqual(new.calls[1][2], [("hỏi", "Hermes trả lời.")])   # hỏi nối tiếp mang ngữ cảnh sang Hermes
+        self.assertFalse(any(call[4] for call in new.calls))              # screens=False: Zalo chỉ hiện chữ
+        lines = [json.loads(line) for line in (self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([line["bo"] for line in lines], ["hermes", "bot", "hermes"])
+        self.assertEqual(service.counters.snapshot(NOW)["hermes"], 2)
+
+    def test_zalo_hermes_down_falls_back_to_bot_counts_and_logs_bo_bot(self):
+        old = FakeAnswerer(answered())
+        down = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=hermes_tools.Sessions(),
+                                     budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                     api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
+                                     fallback=old, http=FakeHermes(hermes_tools.Sessions(), [hermes.HermesDown("x")]))
+        people = {"1111": config.User("1111", ADMIN.login, "admin")}
+        service = brain.Service(self.cfg, people, core.Memory(), clock=lambda: NOW, answerer=old, hermes_answerer=down,
+                                hermes_logins=frozenset({ADMIN.login}))
+
+        async def send(commands, *, record=True):
+            pass
+        service.send = send
+        asyncio.run(service.answer(people["1111"], protocol.Message("m1", "1111", "1111", int(NOW * 1000), "text", "hỏi", False)))
+        self.assertEqual(len(old.calls), 1)
+        line = json.loads((self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8").splitlines()[0])
+        self.assertEqual((line["bo"], line["outcome"]), ("bot", "answered"))
+        self.assertEqual(service.counters.snapshot(NOW)["hermes_down"], 1)
+
+    def test_zalo_image_results_go_to_hermes_as_extra_text_only(self):
+        seen = []
+
+        class Recorder:
+            model = "claude-sonnet-5-5"
+
+            def answer(self, user, question, history=(), *, extra=(), screens=False, **rest):
+                seen.append((user.login, extra, screens))
+                return model.Answer("Hermes trả lời.", "answered", body="Hermes trả lời.", engine="hermes", cost_nano_usd=100)
+
+        people = {"1111": config.User("1111", ADMIN.login, "admin")}
+        service = brain.Service(self.cfg, people, core.Memory(), clock=lambda: NOW, answerer=FakeAnswerer(), hermes_answerer=Recorder(),
+                                hermes_logins=frozenset({ADMIN.login}))
+
+        async def send(commands, *, record=True):
+            pass
+        service.send = send
+        asyncio.run(service._answer(people["1111"], protocol.Message("m1", "1111", "1111", int(NOW * 1000), "text", "ảnh gì", False),
+                                    extra=("ket-qua-doc-anh",), read_cost=7, images=1))
+        self.assertEqual(seen, [(ADMIN.login, ("ket-qua-doc-anh",), False)])
+        line = json.loads((self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8").splitlines()[0])
+        self.assertEqual((line["bo"], line["anh"], line["cost_nano_usd"]), ("hermes", 1, 107))
 
 
 class ConfigTests(unittest.TestCase):

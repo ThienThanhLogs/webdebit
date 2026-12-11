@@ -119,7 +119,8 @@ class Service:
         task.add_done_callback(self._tasks.discard)
 
     def web_answerer(self, login: str):
-        """Bộ trả lời cho một câu trên web: Hermes web nếu login nằm trong `hermes_web` (hay mục có `"*"`), không thì bộ cũ."""
+        """Bộ trả lời cho một câu của login (web và Zalo, ZALO-BOT-01 "Zalo dùng Hermes"): Hermes web nếu login nằm trong
+        `hermes_web` (hay mục có `"*"`), không thì bộ cũ."""
         if self.hermes is not None and (login in self.hermes_logins or config.EVERYONE in self.hermes_logins):
             return self.hermes
         return self.answerer
@@ -305,7 +306,9 @@ class Service:
                             **spent, **group}, started)
             return
         history = self.recent(user.zalo_id, started)
-        ask = self.answerer.answer
+        # Zalo chỉ hiện chữ: Hermes chạy với `screens=False` (không màn, phiếu nháp, nút mở; công cụ đó báo lỗi trong phiên).
+        answerer = self.web_answerer(user.login)
+        ask = answerer.answer
         # Bộ trả lời giả trong test không có tham số `extra`: chỉ truyền khi có ảnh đã đọc.
         call = functools.partial(ask, user, question, history, extra=extra) if extra else functools.partial(ask, user, question, history)
         job = asyncio.ensure_future(asyncio.to_thread(call))
@@ -327,10 +330,14 @@ class Service:
             commands, complete = self.brain.reply(msg, text, now)
         await self.send(commands)
         self.counters.add(result.outcome, now)
+        if answerer is self.hermes:
+            self.counters.add("hermes" if result.engine == "hermes" else "hermes_down", now)
         if result.outcome == "answered" and result.body:
             self._history.setdefault(user.zalo_id, []).append((now, question, result.body))
-        self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": result.outcome, "question": msg.text,
-                        "truncated": msg.truncated, "tools": result.tools, "problems": result.problems, "model": self.cfg.model,
+        used = getattr(answerer, "model", None)   # model thật của câu: bộ Hermes mang tên model của nó (như nhật ký kênh web)
+        used = used if isinstance(used, str) and used else self.cfg.model
+        self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": result.outcome, "bo": result.engine,
+                        "question": msg.text, "truncated": msg.truncated, "tools": result.tools, "problems": result.problems, "model": used,
                         "cost_nano_usd": result.cost_nano_usd + read_cost, "steps": result.steps,
                         "latency_ms": int((now - started) * 1000), "context_turns": len(history), "replies": len(commands),
                         **({} if complete else {"rate_limited": True}), **({"anh": images} if images else {}), **group}, now)
