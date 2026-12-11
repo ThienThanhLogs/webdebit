@@ -214,7 +214,9 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
   người hỏi kèm dòng kênh Zalo (`hermes.TEXT_ONLY_LINE`: không màn, tối đa 3 câu, không đoán thêm, không tự khuyên, không nêu mã sổ);
   cách viết siêu gọn chung mọi kênh ở `model.SYSTEM`; lúc gửi `zalo_chu.gon` bỏ `**`, `__`, `#` đầu dòng, "đ đ" thành "đ", bỏ cả chân
   câu trả lời, số tiền từ 1 triệu viết gọn tỷ/triệu trừ khi người hỏi xin số chính xác
-  ([siêu gọn](../docs/decisions/zalo-bot-01.md#siêu-gọn--đã-chốt-12122026)).
+  ([siêu gọn](../docs/decisions/zalo-bot-01.md#siêu-gọn--đã-chốt-12122026)). Câu dễ trên Zalo (tra một khách, cont, thu theo kỳ, tổng
+  nợ; `cau_de.de`) bộ cũ trả lời trước, chưa chắc thì Hermes; cả hai bộ nhận dòng kênh Zalo `model.ZALO_LINE`
+  ([nhanh hơn](../docs/decisions/zalo-bot-01.md#nhanh-hơn--đã-chốt-12122026)).
 - **Model:** Claude qua Anthropic API, chọn bằng số đo (Q1):
   - chạy bộ câu hỏi mẫu trên `claude-haiku-5-5`, `claude-sonnet-5-5` và `claude-opus-5-5`; người dùng chọn model rẻ nhất không sai số tiền nào. Claude không tự hạ hay nâng model;
   - mức suy nghĩ (`effort`) đặt rõ rồi chỉnh theo số đo;

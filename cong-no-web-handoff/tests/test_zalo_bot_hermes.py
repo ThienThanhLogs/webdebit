@@ -255,6 +255,25 @@ class AnswererTests(unittest.TestCase):
         answerer.answer(ADMIN, "khách A còn nợ bao nhiêu")
         self.assertEqual(self.hermes.requests[0]["body"]["model_options"], {"reasoning_effort": "medium"})
 
+    def test_easy_zalo_questions_go_to_the_bot_first(self):
+        """12/12/2026 ("Nhanh hơn"): câu dễ trên Zalo (`cau_de`) bộ cũ trả lời, Hermes không được hỏi; web (có màn) và câu kèm ảnh vẫn
+        hỏi Hermes; bộ cũ chưa chắc thì Hermes trả lời, tiền cộng cả hai."""
+        unsure = model.Answer(model.NOT_SURE, "not_sure", cost_nano_usd=7)
+        fallback = FakeAnswerer(answered(), unsure)
+        self.hermes = FakeHermes(self.sessions, [([], "Còn nợ."), ([], "Còn nợ."), ([], "Còn nợ.")], [TOTALS] * 3)
+        answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions, budget=self.budget,
+                                         api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
+                                         fallback=fallback, http=self.hermes)
+        out = answerer.answer(ADMIN, "khách A còn nợ bao nhiêu")
+        self.assertEqual((out.engine, out.problems, self.hermes.requests), ("bot", ["cau_de"], []))
+        self.assertEqual(answerer.answer(ADMIN, "khách nào nợ nhiều nhất").engine, "hermes")   # câu khó
+        self.assertEqual(answerer.answer(ADMIN, "khách A còn nợ bao nhiêu", screens=True).engine, "hermes")   # web
+        self.assertEqual(len(fallback.calls), 1)
+        out = answerer.answer(ADMIN, "khách A còn nợ bao nhiêu")
+        self.assertEqual((out.engine, out.problems), ("hermes", ["cau_de_chua_chac"]))
+        self.assertEqual(out.cost_nano_usd, 1000 * 2000 + 200 * 10000 + 7)
+        self.assertEqual(len(fallback.calls), 2)
+
     def test_when_hermes_is_full_the_bot_answers_at_once(self):
         """11/12/2026: từ 4 câu cùng lúc Hermes chậm hẳn, 8 câu quá giờ cả 8; câu quá `BUSY_MAX` do bộ cũ trả lời ngay."""
         fallback = FakeAnswerer(answered())
@@ -264,11 +283,11 @@ class AnswererTests(unittest.TestCase):
                                          fallback=fallback, http=self.hermes)
         for _ in range(hermes.BUSY_MAX):
             answerer.slots.acquire()   # đang có đủ số câu Hermes chạy
-        out = answerer.answer(ADMIN, "khách A còn nợ bao nhiêu")
+        out = answerer.answer(ADMIN, "khách nào nợ nhiều nhất")
         self.assertEqual((out.engine, out.problems, self.hermes.requests), ("bot", ["hermes_ban"], []))
-        self.assertEqual(fallback.calls[0][:2], (ADMIN.login, "khách A còn nợ bao nhiêu"))
+        self.assertEqual(fallback.calls[0][:2], (ADMIN.login, "khách nào nợ nhiều nhất"))
         answerer.slots.release()
-        out = answerer.answer(ADMIN, "khách A còn nợ bao nhiêu")
+        out = answerer.answer(ADMIN, "khách nào nợ nhiều nhất")
         self.assertEqual((out.engine, len(fallback.calls)), ("hermes", 1))
         self.assertTrue(answerer.slots.acquire(blocking=False))   # câu Hermes xong thì trả chỗ
 
@@ -281,16 +300,16 @@ class AnswererTests(unittest.TestCase):
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions, budget=self.budget,
                                          api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: now[0],
                                          fallback=fallback, http=self.hermes)
-        self.assertEqual(answerer.answer(ADMIN, "khách A còn nợ bao nhiêu").outcome, "too_slow")
+        self.assertEqual(answerer.answer(ADMIN, "khách nào nợ nhiều nhất").outcome, "too_slow")
         now[0] += hermes.REST_SECONDS - 1
-        out = answerer.answer(ADMIN, "khách A còn nợ bao nhiêu")
+        out = answerer.answer(ADMIN, "khách nào nợ nhiều nhất")
         self.assertEqual((out.engine, out.problems, len(self.hermes.requests)), ("bot", ["hermes_nghi"], 1))
         now[0] += 1
-        self.assertEqual(answerer.answer(ADMIN, "khách A còn nợ bao nhiêu").engine, "hermes")   # hết giờ nghỉ: hỏi Hermes lại
-        self.assertEqual(answerer.answer(ADMIN, "khách A còn nợ bao nhiêu").outcome, "error")    # lỗi cũng cho Hermes nghỉ
-        self.assertEqual(answerer.answer(ADMIN, "khách A còn nợ bao nhiêu").problems, ["hermes_nghi"])
+        self.assertEqual(answerer.answer(ADMIN, "khách nào nợ nhiều nhất").engine, "hermes")   # hết giờ nghỉ: hỏi Hermes lại
+        self.assertEqual(answerer.answer(ADMIN, "khách nào nợ nhiều nhất").outcome, "error")    # lỗi cũng cho Hermes nghỉ
+        self.assertEqual(answerer.answer(ADMIN, "khách nào nợ nhiều nhất").problems, ["hermes_nghi"])
         clone = copy.copy(answerer)   # bản sao nông của câu chấm dùng chung giờ nghỉ với người hỏi thật
-        self.assertEqual(clone.answer(ADMIN, "khách A còn nợ bao nhiêu").problems, ["hermes_nghi"])
+        self.assertEqual(clone.answer(ADMIN, "khách nào nợ nhiều nhất").problems, ["hermes_nghi"])
 
     def test_slow_or_broken_hermes(self):
         self.assertEqual(self.answer([TimeoutError()]).outcome, "too_slow")

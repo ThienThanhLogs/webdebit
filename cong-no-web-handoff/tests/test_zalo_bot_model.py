@@ -87,7 +87,7 @@ class AnswererTests(unittest.TestCase):
                                    "Sổ: Khách A (mã 7) · số hiện tại\n"
                                    "Nguồn: Sổ khách · dữ liệu lúc 15:00 22/11\nMở: https://web.example/so-khach-v7-live.html?customer=7")
         first = client.requests[0]
-        self.assertTrue(first["messages"][0]["content"].startswith("Hôm nay: 2026-11-22 (Chủ nhật), giờ Việt Nam.\n\n"))
+        self.assertTrue(first["messages"][0]["content"].startswith(model.ZALO_LINE + "Hôm nay: 2026-11-22 (Chủ nhật), giờ Việt Nam.\n\n"))
         self.assertEqual((first["max_tokens"], first["cache_control"]), (16000, {"type": "ephemeral"}))   # F10
         self.assertTrue(model.MIN_CALL_SECONDS <= first["timeout"] <= model.DEADLINE)                    # F9
         self.assertTrue({"temperature", "top_p", "top_k", "thinking", "tool_choice"}.isdisjoint(first))
@@ -171,7 +171,7 @@ class AnswererTests(unittest.TestCase):
                                   api=webapi.WebApi(opener=Opener()), clock=lambda: NOW)
         out = answerer.answer(ADMIN, "còn khách đó?", [("khách A nợ bao nhiêu", "Khách A còn nợ 350.000.000 đ.")])
         first = client.requests[0]["messages"][0]["content"]
-        self.assertTrue(first.startswith(model.today_line(NOW) + "\n\n" + model.HISTORY_NOTE))
+        self.assertTrue(first.startswith(model.ZALO_LINE + model.today_line(NOW) + "\n\n" + model.HISTORY_NOTE))
         self.assertIn("Hỏi: khách A nợ bao nhiêu\nĐáp: Khách A còn nợ 350.000.000 đ.", first)
         self.assertTrue(first.endswith("Câu hỏi mới: còn khách đó?"))
         self.assertEqual(out.outcome, "not_sure")      # số chỉ có trong lượt cũ: bộ kiểm số chặn vì lượt này chưa tra lại

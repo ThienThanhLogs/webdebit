@@ -360,6 +360,33 @@ trả lời của trang Hỏi đáp web kèm lời: "với cả bot dùng mấy 
 Không đổi DB, quyền, hạn mức, bộ kiểm số hay SOUL. Mã: `model.SYSTEM`, `hermes.TEXT_ONLY_LINE`, `zalo_chu.py`, `core.Brain.reply`,
 `cham_hai_bo`, `eval._grade`; test `test_zalo_bot_zalo_chu.py`, `test_zalo_bot_eval.py`.
 
+### Nhanh hơn — ĐÃ CHỐT 12/12/2026
+
+Sau mục "Siêu gọn", Claude đề xuất việc tiếp; người dùng (chat, 12/12/2026, chép đúng lời): "mình cho bạn budget thêm 20$, fine tune
+làm việc 1 và 3" (việc 1: sửa nốt câu còn kể thêm và câu "tháng trước còn nợ" hiểu sai; việc 3: câu dễ cho bộ cũ trả lời cho nhanh).
+
+Số đo cùng bộ 68 câu trước khi sửa (Zalo, chữ đã gọn): Hermes 67/68, trung vị 7,0 giây; bộ cũ 64/68, trung vị 4,3 giây. Bộ cũ đúng
+hết các câu tra một khách, tìm cont, thu theo kỳ, tổng nợ, thường trong 1–5 giây (Hermes 4–12 giây cùng câu); bộ cũ sai 3 câu phân
+tích (nợ trễ trên 3 tháng, có khách nào trả dư, tháng 13) và chưa chắc một câu (giờ lượt so booking). Hermes sai câu "tháng trước
+khách X còn nợ": lấy số dư cuối tháng thay cho nợ của riêng tháng đó. Claude chốt chi tiết:
+
+1. **Câu dễ cho bộ cũ** (`cau_de.de`, gọi ở đầu `hermes.HermesAnswerer.answer`): chỉ kênh Zalo (không màn, không ảnh kèm). Câu có
+   số cont; câu bắt đầu "tổng nợ" không kèm tuổi nợ, mặt hàng, tháng hay xác nhận số; câu hỏi nợ, quá hạn, lần trả cuối, tuổi nợ một
+   khách; câu thu được bao nhiêu trong một kỳ: bộ cũ trả lời (vấn đề `cau_de`). Có chữ phân tích, so sánh, danh sách, xác nhận, việc
+   ghi/sửa, tháng không có thật hay câu dài quá 160 chữ: Hermes như cũ. Bộ cũ trả "chưa chắc" thì Hermes trả lời (`cau_de_chua_chac`,
+   tiền cộng cả hai). Trang Hỏi đáp web không đổi.
+2. **Dòng kênh Zalo chung** (`model.ZALO_LINE`): bộ cũ trên Zalo nay cũng nhận dòng kênh như Hermes (tối đa 3 câu, danh sách tối đa 10
+   dòng, không in đậm, xưng "mình", không đoán thêm, không tự khuyên, không nêu mã sổ, chưa chắc sổ nào thì hỏi lại một câu ngắn);
+   `hermes.TEXT_ONLY_LINE` là phần cấm công cụ màn cộng dòng chung.
+3. **Kể thêm**: kỹ năng Hermes `cach-trinh-bay` bỏ "sau đó tối đa 8 dòng", thay bằng chỉ trả đúng điều được hỏi, kết quả nhiều số thì
+   chỉ nêu số trả lời câu hỏi, danh sách dạng "Top 1: <tên> – <số>". Đổi kỹ năng phải cài lại container Hermes web.
+4. **"Tháng X còn nợ"**: mô tả công cụ `so_khach_thang` nói rõ câu "tháng X (tháng trước, tháng này) khách còn nợ bao nhiêu" dùng
+   `no_theo_thang` có `thang`; số dư cuối tháng chỉ khi người hỏi nói "cuối tháng", "số dư" (khớp kỹ năng `no-mot-khach`).
+5. **Trần chấm** `cham_hai_bo.CAP_USD` 15 → 30 USD/ngày cho khoản thêm 20 USD; hạn mức người hỏi thật không đổi.
+
+Không đổi DB, quyền, hạn mức người hỏi thật, luật tiền hay bộ kiểm số. Mã: `cau_de.py`, `hermes.py`, `model.py`, `tools.py`,
+`cham_hai_bo.py`, `scripts/hermes-web/skills/cach-trinh-bay/SKILL.md`; test `test_zalo_bot_cau_de.py`, `test_zalo_bot_hermes.py`.
+
 CÒN MỞ: tin gõ từ chính nick làm việc không tới bot (kênh tắt nghe tin của chính nick, chống vòng lặp); muốn hỏi bằng nick đó cần
 quyết định riêng. Câu đầu sau vài giờ không ai hỏi có lúc quá 90 giây (Hermes, đệm và máy chủ công cụ nguội) và nhận câu "Tra lâu
 quá".

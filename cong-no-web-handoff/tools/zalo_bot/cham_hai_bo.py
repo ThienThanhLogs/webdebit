@@ -35,7 +35,7 @@ ENGINES = ("cu", "hermes")
 MAX_TEXT_IN = 1000
 READ_SECONDS = 150.0      # một câu Hermes có lúc gần 90 giây cộng phần dựng phiên
 BUDGET_FILE = "cham-budget.json"
-CAP_USD = 15              # trần ngày riêng của câu chấm (người dùng cho 30 USD thử 11/12/2026); hạn mức người hỏi thật không đổi
+CAP_USD = 30              # trần ngày riêng của câu chấm (người dùng cho 30 USD thử 11/12, thêm 20 USD 12/12/2026); hạn mức người hỏi thật không đổi
 
 
 @dataclass(frozen=True)

@@ -204,7 +204,9 @@ class PromptTests(unittest.TestCase):
         noted = self.answer(lambda: "Xưng em.")
         self.assertEqual(noted["system"], plain["system"])
         self.assertEqual(plain["system"][0]["text"], model.SYSTEM)
-        today, rest = noted["messages"][0]["content"].split("\n\n", 1)
+        line, sent = noted["messages"][0]["content"][:len(model.ZALO_LINE)], noted["messages"][0]["content"][len(model.ZALO_LINE):]
+        self.assertEqual(line, model.ZALO_LINE)   # không màn (Zalo): dòng kênh Zalo đứng đầu lượt người hỏi
+        today, rest = sent.split("\n\n", 1)
         self.assertTrue(today.startswith("Hôm nay: "))
         self.assertEqual(rest, f"{loi_dan.HEADER}\nXưng em.\n\nchào bot")
         self.assertEqual(self.answer(lambda: "")["messages"], plain["messages"])   # lời dặn rỗng: như chưa có tính năng

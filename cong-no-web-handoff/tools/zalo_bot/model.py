@@ -57,6 +57,13 @@ REFUSED = "Mình không trả lời được câu này."
 OVER_BUDGET = "Hôm nay đã hết hạn mức hỏi, mai hỏi lại giúp mình."   # ZALO-BOT-01 Q4 (24/11/2026)
 TOO_SLOW = "Tra lâu quá, bạn hỏi gọn lại giúp mình."
 FAILED = "Bot đang lỗi, chưa tra được. Bạn xem trên web giúp mình nhé."
+# Kênh Zalo (ZALO-BOT-01 "Giọng văn và bộ lọc trên Zalo", "Siêu gọn", "Nhanh hơn"): chỉ hiện chữ, người hỏi chê "sai" khi bot đoán
+# thêm ngoài số và tự khuyên cách đòi nợ. Đi ở đầu lượt người hỏi của cả bộ cũ (`screens` False) và Hermes (`hermes.TEXT_ONLY_LINE`),
+# không vào SYSTEM (nhớ đệm, dùng chung với web).
+ZALO_LINE = ("Kênh: Zalo, chỉ hiện chữ. Tối đa 3 câu (danh sách người hỏi xin: mỗi mục một dòng, tối đa 10 dòng); không in đậm, tiêu đề hay bảng; xưng \"mình\", gọi "
+             "\"bạn\". Chỉ nói điều kết quả tra cho thấy, không đoán thêm về khách (như \"lâu không trả\", \"chạy hàng đều\"); "
+             "không tự khuyên cách đòi nợ hay việc nên làm khi người hỏi không xin. Không nêu mã sổ, trừ khi phải chọn giữa các "
+             "sổ gần giống tên; chưa chắc sổ nào thì hỏi lại một câu ngắn (\"Ý bạn là <tên>?\").\n")
 WEEKDAYS = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
 # Câu nói về tiền mà không trích số (F4): "đã trả hết", "còn nợ nhiều"… phải trích bằng chỗ trống.
 MONEY_WORDS = re.compile(r"(?<![a-zà-ỹđ])(nợ|trả hết|tiền|đồng|thu|dư|quá hạn|còn thiếu)(?![a-zà-ỹđ])", re.IGNORECASE)
@@ -345,7 +352,8 @@ class Answerer:
                 progress(lookup.name)
         out.prefetched = len(ready)
         note = loi_dan.block(self.notes()) if self.notes is not None else ""
-        messages: list = [{"role": "user", "content": with_history(question, history, started, previous, ready, note=note, asker=who)}]
+        turn = with_history(question, history, started, previous, ready, note=note, asker=who)
+        messages: list = [{"role": "user", "content": turn if screens else ZALO_LINE + turn}]
         gate = BookGate(question)
         calls = len(ready)   # lần tra sẵn tính vào trần MAX_TOOL_CALLS của câu
         retried = False
