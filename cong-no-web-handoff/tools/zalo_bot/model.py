@@ -30,7 +30,18 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
-from . import calc, loi_dan, man, man_truoc, mo_cho, nghi, phieu_nhap, tools, tra_truoc, verify
+from . import (
+    calc,
+    loi_dan,
+    man,
+    man_truoc,
+    mo_cho,
+    nghi,
+    phieu_nhap,
+    tools,
+    tra_truoc,
+    verify,
+)
 from .budget import Budget
 from .config import User
 from .webapi import WebApi

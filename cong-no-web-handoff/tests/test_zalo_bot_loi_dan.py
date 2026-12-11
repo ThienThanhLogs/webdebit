@@ -17,12 +17,11 @@ sys.path.insert(0, str(ROOT / "web"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import v7_hoi_loi_dan  # noqa: E402
 import v7_role  # noqa: E402
+from test_zalo_bot_model import ADMIN, NOW, FakeClient, Opener, final  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
 from zalo_bot import budget, loi_dan, model, protocol, state, tools, webapi  # noqa: E402
 from zalo_bot import web as web_channel  # noqa: E402
 from zalo_bot.protocol import ProtocolError  # noqa: E402
-
-from test_zalo_bot_model import ADMIN, NOW, FakeClient, Opener, final  # noqa: E402
 
 BOSS = "chu@example.com"
 OTHER = "pho@example.com"
