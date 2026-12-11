@@ -46,6 +46,7 @@ PAGES = {
     "/thu-chi.html": "thu-chi.html",   # ZALO-THU-CHI-01, chỉ quản lý
     "/khach.html": "khach.html",   # KHACH-WEB-01, chỉ quản lý
     "/loai-phu-phi.html": "loai-phu-phi.html",   # COT-PHU-PHI-02, chỉ quản lý
+    "/bot-zalo.html": "bot-zalo.html",   # ZALO-BOT-01 trang Bot Zalo, chỉ quản lý (specs/bot-zalo-trang.md)
     "/sheet-trip-queue.html": "sheet-trip-queue-live.html",
 }
 PAGE_FILE = re.compile(r'<script src="([a-z0-9-]+\.js)"></script>|<link rel="stylesheet" href="([a-z0-9-]+\.css)">')

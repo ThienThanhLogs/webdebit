@@ -43,6 +43,7 @@ Một lệnh lái hết: `node scripts/kiem-chung-web.js --tat-ca --ra <thư m�
 - [may-chay](may-chay.md): job máy chủ chạy đúng lịch không, việc máy ghi hôm nay, bảng việc Hermes, kiểm sổ với booking.
 - [loai-phu-phi](loai-phu-phi.md): danh mục loại phụ phí dùng chung cho mọi sổ: thêm, đổi tên, đổi tính chất, ngừng dùng.
 - [theo-doi-viec](theo-doi-viec.md): bảng việc cho sếp: hôm nay đã lên web gì, bảng cột, lịch sử theo ngày.
+- [bot-zalo](bot-zalo.md): tình trạng bot Zalo, tin đi qua bot của từng người và nhóm trong danh sách, nhắn qua nick phụ.
 
 ## Chưa có bản đồ
 

@@ -55,6 +55,23 @@ Kênh Zalo vừa cài, người dùng đã đưa nick phụ vào một nhóm Zal
 
 Mã: `config.load_groups`, `core.Brain` (tin nhóm), giao thức thêm `thread_type` (kênh 0.2.0, thiếu khóa là chat riêng). Cài: Deploy hao cập nhật bộ não; kênh ở `/opt` chép tay theo [runbook](../v7-deploy-runbook.md), rồi thêm mã nhóm Test vào danh sách ([nhật ký](../deploys/2026-12-11-kenh-zalo.md)).
 
+## Trang Bot Zalo và nhắn từ web — ĐÃ CHỐT 11/12/2026
+
+Người dùng hỏi (chat, 11/12/2026) có thể dựng một màn kiểu dashboard của bot techies-bcm, "có phần message để mình nhắn thông qua
+bot không". Claude đề xuất trang "Bot Zalo" chỉ cho quản lý: tình trạng kênh và số hôm nay, danh sách cuộc trò chuyện của bot, xem
+tin đi qua bot, ô nhắn để nick phụ gửi tin vào cuộc đó; nêu rằng nhắn từ web là nick phụ chủ động gửi, trái câu "không tự nhắn trước"
+của spec, và nhắn ra ngoài danh sách thì trái Q8, dễ bị khóa nick. Người dùng trả lời "Làm theo đề xuất".
+
+- Trang `/bot-zalo.html` và API `/api/v7/bot-zalo*` chỉ cho quản lý ([`QUYEN-01`](quyen-01.md)); spec [`bot-zalo-trang.md`](../../specs/bot-zalo-trang.md).
+- Nick phụ được gửi tin do quản lý gõ trên trang, **chỉ vào người ở mục `users` và nhóm ở mục `groups`** của danh sách người hỏi.
+  Mỗi lần bấm một tin; nhịp chặn 6 tin mỗi phút mỗi cuộc dùng chung với bot. Không nhắn người lạ, khách hay nhóm ngoài danh sách,
+  không kết bạn, không gửi hàng loạt.
+- Bộ não giữ hộp thư mỗi cuộc trong danh sách (tin tới, câu bot trả lời, tin gửi từ web kèm login người gửi) 90 ngày như nhật ký
+  (Q6), trên `hao`, không vào repo. Tin của nhóm ngoài danh sách và người lạ không vào hộp thư.
+- Không gửi gì mới tới Anthropic: tin gửi từ web không qua model.
+
+CÒN MỞ: tắt bot tự trả lời từng cuộc, gửi ảnh hay file từ web.
+
 ## Q4, Q5 — ĐÃ CHỐT 24/11/2026
 
 Người dùng nhờ Claude chốt (24/11/2026, qua phiên điều phối "Kiểm toàn bộ website"); Claude chốt đúng đề xuất trong spec. Phạm vi: bot hỏi đáp Zalo trong lúc người dùng thử; đổi model, trần hay danh sách trường cần quyết định mới.

@@ -26,7 +26,8 @@ USER_PAGES = frozenset({
 # API chỉ trang quản lý gọi: Máy chạy, Đội xe, Nhật ký công việc, Thu chi. API mà trang người dùng cần (company-info cho
 # debit note, inbox cho việc Sheet trong Sổ khách…) vẫn mở cho mọi login được vào.
 ADMIN_API_PREFIXES = ("/api/v7/machine", "/api/v7/doixe", "/api/v7/nhat-ky", "/api/v7/admin",   # admin: QUYEN-02
-                      "/api/v7/cash-chat")   # Thu chi: có khoản chi, ứng (QUYEN-01 sửa đổi 30/11/2026)
+                      "/api/v7/cash-chat",   # Thu chi: có khoản chi, ứng (QUYEN-01 sửa đổi 30/11/2026)
+                      "/api/v7/bot-zalo")    # trang Bot Zalo: tin chat của bot, nhắn qua nick phụ (specs/bot-zalo-trang.md)
 
 FORBIDDEN_MESSAGE = "Mục này chỉ dành cho quản lý."
 _HTML_OPEN = b'<html lang="vi"'

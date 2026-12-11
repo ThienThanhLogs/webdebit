@@ -106,7 +106,7 @@ hao: v7-zalo-bot (Python; user riêng; không nạp zca-js)
   - đăng nhập bằng file lỗi 3 lần liền: báo cần quét QR (`login_required`);
   - mỗi ngày 04:30 giờ Việt Nam kênh đăng nhập lại một lần, vì người dùng zca-js thấy listener để lâu thì không nhận tin nữa.
 - **Phiên hết hạn hoặc bị đá:** nhịp tim kênh chuyển đỏ, máy canh gửi email, người dùng quét QR lại.
-- **Nick phụ chỉ làm đúng một việc:** trả lời tin chat riêng của người trong danh sách, và từ 11/12/2026 tin của mọi người trong nhóm nội bộ có trong danh sách (Q8 sửa đổi). Không tự nhắn trước, không kết bạn, không vào nhóm có khách, không gửi hàng loạt. Tin người lạ, tin của chính nick phụ và tin nhóm không có trong danh sách bị bỏ, chỉ đếm.
+- **Nick phụ chỉ làm đúng một việc:** trả lời tin chat riêng của người trong danh sách, và từ 11/12/2026 tin của mọi người trong nhóm nội bộ có trong danh sách (Q8 sửa đổi). Không tự nhắn trước (trừ tin quản lý gõ trên trang Bot Zalo, chỉ vào người và nhóm trong danh sách, [`bot-zalo-trang.md`](bot-zalo-trang.md)), không kết bạn, không vào nhóm có khách, không gửi hàng loạt. Tin người lạ, tin của chính nick phụ và tin nhóm không có trong danh sách bị bỏ, chỉ đếm.
   - Kênh chuyển mọi tin nhóm lên bộ não kèm `thread_type: "group"` (mã nhóm ở `thread_id`, người nhắn ở `from_id`), vì kênh không đọc được danh sách; bộ não lọc nhóm. Lệnh gửi và báo đang gõ vào nhóm cũng mang `thread_type: "group"` để kênh dùng `ThreadType.Group` của zca-js.
 - **Chống trùng** theo mã tin, nhớ 24 giờ qua khởi động lại. Kênh nối lại mà nhận tin cũ hơn 10 phút thì không trả lời số, chỉ báo "tin đến muộn, hỏi lại giúp". Tin cũ zca-js phát lại lúc nối (`old_messages`) không được chuyển cho bộ não.
 - **Gửi:**

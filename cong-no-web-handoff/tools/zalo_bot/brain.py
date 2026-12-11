@@ -17,6 +17,7 @@ import argparse
 import asyncio
 import contextlib
 import datetime as dt
+import json
 import os
 import signal
 import stat
@@ -33,6 +34,7 @@ from . import (
     ghim,
     hermes,
     hermes_tools,
+    hop_thu,
     man_truoc,
     model,
     protocol,
@@ -85,6 +87,9 @@ class Service:
         self.api = WebApi(cfg.api_base)
         self.tool_check: dict | None = None
         self._tool_check_day: str | None = None
+        self.inbox = hop_thu.Store(cfg.state_dir / hop_thu.DIR_NAME)   # trang Bot Zalo: tin đi qua bot của cuộc trong danh sách
+        self.names: dict[str, str] = {}                                # tên file hộp thư → tên Zalo (người gửi, tên nhóm)
+        self.waiting: dict[str, asyncio.Future] = {}                   # ref tin gửi từ trang Bot Zalo → chờ kênh báo `sent`
 
     def _spawn(self, coroutine) -> None:
         task = asyncio.get_running_loop().create_task(coroutine)
@@ -117,9 +122,17 @@ class Service:
             return []
         if isinstance(event, protocol.State):
             self.kenh.set(event.state, event.code, now)
+            # Kênh vừa chạy: hỏi tên các nhóm trong danh sách cho trang Bot Zalo (kênh trả dòng `group_name`).
+            return [protocol.group_name(group_id) for group_id in self.brain.groups] if event.state == "online" else []
+        if isinstance(event, protocol.GroupName):
+            if event.thread_id in self.brain.groups and event.name:
+                self.names[hop_thu.file_key(True, event.thread_id)] = event.name
             return []
         if isinstance(event, protocol.Sent):
             self.counters.add("sent_ok" if event.ok else "sent_failed", now)
+            waiter = self.waiting.get(event.ref)
+            if waiter is not None and not waiter.done():
+                waiter.set_result(event)
             return []
         outcome = self.brain.on_message(event, now)
         self.counters.add(outcome.counter, now)
@@ -127,16 +140,44 @@ class Service:
             self.write_log(outcome.log, now)
         if outcome.counter != "duplicate":
             self.save_memory()
+        self.note_message(event, outcome.counter, now)
         if outcome.ask is not None:
             user = outcome.ask
             if self._pending.get(user.zalo_id, 0) >= MAX_PENDING:
                 busy, _complete = self.brain.reply(event, BUSY_REPLY, now)
                 self.counters.add("busy", now)
                 self.write_log({"login": user.login, "msg_id": event.msg_id, "kind": event.kind, "outcome": "busy"}, now)
-                return [command for command in outcome.commands if b'"typing"' not in command] + busy
+                commands = [command for command in outcome.commands if b'"typing"' not in command] + busy
+                self.note_sent(commands, now)
+                return commands
             self._pending[user.zalo_id] = self._pending.get(user.zalo_id, 0) + 1
             self._spawn(self.answer(user, event))
+        self.note_sent(outcome.commands, now)
         return outcome.commands
+
+    def note_inbox(self, key: str, item: dict) -> None:
+        """Một tin vào hộp thư trang Bot Zalo; ghi không được thì chỉ đếm, việc trả lời vẫn chạy."""
+        try:
+            self.inbox.append(key, item, int(self.clock() * 1000))
+        except OSError:
+            self.counters.add("hop_thu_loi", self.clock())
+
+    def note_message(self, msg: protocol.Message, counter: str, now: float) -> None:
+        """Tin tới của cuộc trong danh sách → hộp thư (người lạ, nhóm ngoài danh sách, tin trùng thì không)."""
+        if counter in ("duplicate", "stranger", "group_other", "not_private"):
+            return
+        key = hop_thu.file_key(msg.group, msg.thread_id)
+        if not msg.group and msg.from_name:
+            self.names[key] = msg.from_name   # chat riêng: tên cuộc là tên Zalo của người đó
+        self.note_inbox(key, hop_thu.row(msg.ts_ms, "vao", "nguoi", msg.from_name, msg.kind, msg.text))
+
+    def note_sent(self, commands: list[bytes], now: float) -> None:
+        """Câu bot gửi (lệnh `send`) → hộp thư của cuộc đó."""
+        for command in commands:
+            data = json.loads(command)
+            if data.get("type") == "send":
+                key = hop_thu.file_key(data.get("thread_type") == "group", data["thread_id"])
+                self.note_inbox(key, hop_thu.row(int(now * 1000), "ra", "bot", None, "text", data["text"]))
 
     def write_log(self, record: dict, now: float) -> bool:
         """Một dòng nhật ký hỏi đáp; ghi không được thì đặt lỗi cho nhịp tim và trả False."""
@@ -147,14 +188,17 @@ class Service:
             return False
         return True
 
-    async def send(self, commands: list[bytes]) -> None:
-        """Gửi lệnh qua kết nối kênh hiện tại; kênh đang đứt thì câu trả lời mất (đếm `reply_lost`), người dùng hỏi lại."""
+    async def send(self, commands: list[bytes], *, record: bool = True) -> None:
+        """Gửi lệnh qua kết nối kênh hiện tại; kênh đang đứt thì câu trả lời mất (đếm `reply_lost`), người dùng hỏi lại.
+        `record`: ghi câu bot gửi vào hộp thư; tin gửi từ trang Bot Zalo tự ghi sau khi kênh báo đã gửi (`trang_zalo.send`)."""
         if not commands:
             return
         writer = self.writer
         if writer is None:
             self.counters.add("reply_lost", self.clock())
             return
+        if record:
+            self.note_sent(commands, self.clock())
         for command in commands:
             writer.write(command)
         with contextlib.suppress(ConnectionError, OSError):

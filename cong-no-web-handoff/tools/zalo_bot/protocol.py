@@ -14,6 +14,10 @@ Bộ não → kênh:
 
 `thread_type` (11/12/2026, ZALO-BOT-01 Q8 sửa đổi): có giá trị "group" thì `thread_id` là mã nhóm và `from_id` là người nhắn
 trong nhóm; thiếu hay "user" là chat riêng như trước, nên kênh và bộ não khác bản vẫn hiểu nhau.
+
+Trang Bot Zalo (11/12/2026, specs/bot-zalo-trang.md), kênh 0.3.0: dòng `message` có thể kèm `from_name` (tên Zalo người gửi, tối
+đa 100 ký tự); bộ não hỏi tên nhóm bằng `{"v":1,"type":"group_name","thread_id":"…"}`, kênh trả
+`{"v":1,"type":"group_name","thread_id":"…","name":"…"|null}`.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ CODE = re.compile(r"^[a-z_]{1,40}$")
 KENH_VERSION = re.compile(r"^[0-9A-Za-z.+-]{1,20}$")
 KINDS = ("text", "image", "sticker", "file", "other")
 THREAD_TYPES = ("user", "group")
+MAX_NAME = 100              # tên người gửi, tên nhóm: dài hơn thì cắt
 # Trạng thái kênh: đang nối, đã nhận tin, cần quét QR, đang chờ quét, bị phiên khác đá, mất kết nối, lỗi, thiếu hộp cát mạng.
 STATES = ("connecting", "online", "login_required", "login_pending", "kicked", "offline", "error", "sandbox_missing")
 TS_MAX = 10**14            # mili giây; lớn hơn là rác
@@ -62,6 +67,13 @@ class Message:
     text: str | None
     truncated: bool
     group: bool = False     # tin trong nhóm: thread_id là mã nhóm
+    from_name: str | None = None   # tên Zalo người gửi (kênh từ 0.3.0), chỉ để hiện trên trang Bot Zalo
+
+
+@dataclass(frozen=True)
+class GroupName:
+    thread_id: str
+    name: str | None
 
 
 @dataclass(frozen=True)
@@ -71,13 +83,15 @@ class Sent:
     code: str | None
 
 
-def _id(data: dict, key: str, *, optional: bool = False) -> str | None:
+def _id(data: dict, key: str) -> str:
     value = data.get(key)
-    if value is None and optional:
-        return None
     if not isinstance(value, str) or not ID.fullmatch(value):
         raise ProtocolError(f"bad_{key}")
     return value
+
+
+def _optional_id(data: dict, key: str) -> str | None:
+    return None if data.get(key) is None else _id(data, key)
 
 
 def _code(data: dict) -> str | None:
@@ -89,7 +103,14 @@ def _code(data: dict) -> str | None:
     return value
 
 
-def parse(line: bytes) -> Hello | State | Message | Sent:
+def _name(value: object) -> str | None:
+    """Tên do Zalo đặt: chuỗi bỏ khoảng trắng đầu cuối, cắt `MAX_NAME`; không phải chuỗi hay rỗng thì None (không làm hỏng dòng)."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return value.strip()[:MAX_NAME]
+
+
+def parse(line: bytes) -> Hello | State | Message | Sent | GroupName:
     """Một dòng kênh gửi → đối tượng đã kiểm. Sai khuôn: `ProtocolError` với mã ngắn."""
     if len(line) > MAX_LINE:
         raise ProtocolError("too_long")
@@ -104,7 +125,7 @@ def parse(line: bytes) -> Hello | State | Message | Sent:
         version = data.get("kenh_version")
         if not isinstance(version, str) or not KENH_VERSION.fullmatch(version):
             raise ProtocolError("bad_kenh_version")
-        return Hello(version, _id(data, "own_id", optional=True))
+        return Hello(version, _optional_id(data, "own_id"))
     if kind == "state":
         if data.get("state") not in STATES:
             raise ProtocolError("bad_state")
@@ -125,11 +146,13 @@ def parse(line: bytes) -> Hello | State | Message | Sent:
             raise ProtocolError("bad_thread_type")
         truncated = text is not None and len(text) > MAX_TEXT_IN
         return Message(_id(data, "msg_id"), _id(data, "thread_id"), _id(data, "from_id"), ts, data["kind"],
-                       text[:MAX_TEXT_IN] if truncated else text, truncated, thread_type == "group")
+                       text[:MAX_TEXT_IN] if text is not None and truncated else text, truncated, thread_type == "group", _name(data.get("from_name")))
     if kind == "sent":
         if not isinstance(data.get("ok"), bool):
             raise ProtocolError("bad_ok")
         return Sent(_id(data, "ref"), data["ok"], _code(data))
+    if kind == "group_name":
+        return GroupName(_id(data, "thread_id"), _name(data.get("name")))
     raise ProtocolError("bad_type")
 
 
@@ -148,6 +171,13 @@ def send(ref: str, thread_id: str, text: str, quote_msg_id: str | None = None, *
     if not text or len(text) > MAX_TEXT_OUT:
         raise ValueError("text length")
     return _line({"type": "send", "ref": ref, "thread_id": thread_id, "text": text, "quote_msg_id": quote_msg_id, **_group(group)})
+
+
+def group_name(thread_id: str) -> bytes:
+    """Hỏi kênh tên một nhóm (trang Bot Zalo); kênh trả dòng `group_name`."""
+    if not ID.fullmatch(thread_id):
+        raise ValueError("bad id")
+    return _line({"type": "group_name", "thread_id": thread_id})
 
 
 def typing(thread_id: str, *, group: bool = False) -> bytes:
