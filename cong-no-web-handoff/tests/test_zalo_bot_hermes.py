@@ -432,6 +432,9 @@ class ConfigTests(unittest.TestCase):
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
+        # Đọc hết thân trước khi trả: trên Windows, đóng socket còn byte chưa đọc thì gửi RST, client nhận
+        # WinError 10053 thay vì câu trả lời (test đỏ chập chờn trên windows-latest 8/12 và 9/12/2026).
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
         code = 503 if self.path == "/ban" else 200
         self.send_response(code)
         self.send_header("X-Hermes-Session-Id", "s9")
