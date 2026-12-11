@@ -394,3 +394,102 @@ test("tự kiểm chặn mạng: EPERM/EACCES hay quá giờ ở cả cổng API
   assert.equal(await sandboxed({ connect: fake({ 8780: "timeout", 9: "ECONNREFUSED" }) }), false);
   assert.equal(await sandboxed({ connect: fake({ 8780: "timeout", 9: "connect" }) }), false);
 });
+
+// Nhắc tên, tin được trích, đọc ảnh trên Zalo (kênh 0.5.0, 11/12/2026).
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(20)]);
+const PHOTO_URL = "https://b-f1-zpg-r.zdn.vn/1/anh.jpg";
+
+function photo(data = {}) {
+  return userMessage({}, { msgId: "7001", msgType: "chat.photo", content: { title: "", href: PHOTO_URL, thumb: "", params: "{}" }, ...data });
+}
+
+test("0.5.0: nhắc tên tính theo ký tự Unicode, tin được trích, chú thích ảnh đi lên bộ não; nhắc tên sai khuôn bị bỏ", () => {
+  const text = "😀 @Bot còn nợ bao nhiêu"; // emoji chiếm 2 đơn vị UTF-16 nhưng 1 ký tự
+  const line = core.normalize(userMessage({ type: 1, threadId: "g" }, { content: text,
+    mentions: [{ uid: "999", pos: 3, len: 4, type: 0 }, { uid: "-1", pos: 0, len: 2, type: 1 }, { uid: "x y", pos: 0, len: 1 },
+      { uid: "5", pos: 90, len: 1 }, { uid: "6", pos: -1, len: 1 }],
+    quote: { ownerId: 999, globalMsgId: 7123456789012345678n, msg: "câu cũ" } })).line;
+  assert.deepEqual(line.mentions, [{ uid: "999", pos: 2, len: 4 }, { uid: "-1", pos: 0, len: 1 }]);
+  assert.equal([...text].slice(line.mentions[0].pos, line.mentions[0].pos + 4).join(""), "@Bot");
+  assert.deepEqual(line.quote, { owner_id: "999", msg_id: "7123456789012345678" });
+  assert.deepEqual(core.quoteOf({ ownerId: "999" }), { owner_id: "999" });
+  assert.equal(core.quoteOf({ ownerId: "có dấu" }), null);
+  const plain = core.normalize(userMessage()).line;
+  assert.equal("mentions" in plain || "quote" in plain, false);
+  const captioned = core.normalize(photo({ content: { title: "@Bot xem giúp", href: PHOTO_URL }, mentions: [{ uid: "999", pos: 0, len: 4 }] })).line;
+  assert.deepEqual([captioned.kind, captioned.text, captioned.mentions], ["image", "@Bot xem giúp", [{ uid: "999", pos: 0, len: 4 }]]);
+  assert.equal(core.normalize(photo()).line.text, null);
+  const many = Array.from({ length: 30 }, () => ({ uid: "1", pos: 0, len: 1 }));
+  assert.equal(core.mentionsOf(many, "abc").length, core.MAX_MENTIONS);
+});
+
+test("0.5.0: lệnh fetch_image cần mã tin hợp lệ; ảnh chỉ tải từ https CDN Zalo", () => {
+  assert.deepEqual(core.parseCommand(JSON.stringify({ v: 1, type: "fetch_image", msg_id: "7001" })).command, { type: "fetch_image", msgId: "7001" });
+  assert.equal(core.parseCommand(JSON.stringify({ v: 1, type: "fetch_image", msg_id: "../x" })).drop, "bad_msg_id");
+  const data = (href, msgType = "chat.photo") => ({ msgType, content: { href } });
+  assert.equal(core.imageUrl(data(PHOTO_URL)), PHOTO_URL);
+  assert.equal(core.imageUrl(data("https://photo-stal.zadn.vn/a.jpg")), "https://photo-stal.zadn.vn/a.jpg");
+  for (const bad of ["http://b.zdn.vn/a.jpg", "https://zdn.vn.evil.com/a.jpg", "https://evilzdn.vn/a.jpg", "https://b.zdn.vn:8443/a.jpg",
+    "https://u:p@b.zdn.vn/a.jpg", "https://127.0.0.1/a.jpg", "không phải url"]) {
+    assert.equal(core.imageUrl(data(bad)), null, bad);
+  }
+  assert.equal(core.imageUrl(data(PHOTO_URL, "share.file")), null);
+  assert.equal(core.imageUrl(null), null);
+  assert.equal(core.isImage(JPEG), true);
+  assert.equal(core.isImage(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8)])), true);
+  assert.equal(core.isImage(Buffer.from("RIFF0000WEBPVP8 ")), true);
+  assert.equal(core.isImage(Buffer.from("<html>không phải ảnh</html>")), false);
+});
+
+function fakeFetch({ status = 200, chunks = [JPEG], length = null, fail = false } = {}) {
+  const calls = [];
+  const impl = async (url, options) => {
+    calls.push({ url, options });
+    if (fail) throw new TypeError("fetch failed");
+    return { ok: status === 200, status, headers: { get: (name) => (name === "content-length" ? length : null) },
+      body: (async function* body() { for (const chunk of chunks) yield chunk; })() };
+  };
+  return { impl, calls };
+}
+
+test("0.5.0: tải ảnh vào RAM, không theo chuyển hướng; lỗi, quá cỡ thì mã ngắn", async () => {
+  const ok = fakeFetch({ chunks: [JPEG.subarray(0, 10), JPEG.subarray(10)] });
+  assert.deepEqual(await core.download(PHOTO_URL, { fetchImpl: ok.impl }), JPEG);
+  assert.equal(ok.calls[0].options.redirect, "error");
+  assert.ok(ok.calls[0].options.signal, "phải có hạn giờ");
+  const code = (promise) => promise.then(() => "ok", (error) => error.code);
+  assert.equal(await code(core.download(PHOTO_URL, { fetchImpl: fakeFetch({ fail: true }).impl })), "fetch_failed");
+  assert.equal(await code(core.download(PHOTO_URL, { fetchImpl: fakeFetch({ status: 404 }).impl })), "http_error");
+  assert.equal(await code(core.download(PHOTO_URL, { fetchImpl: fakeFetch({ length: "99999999" }).impl })), "too_big");
+  assert.equal(await code(core.download(PHOTO_URL, { fetchImpl: fakeFetch({ chunks: [JPEG, JPEG] }).impl, limit: 30 })), "too_big");
+});
+
+test("0.5.0: phiên trả ảnh của tin vừa nhận; tin lạ, tin không phải ảnh, nội dung không phải ảnh thì ok false", async () => {
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "zalo-kenh-"));
+  fs.writeFileSync(path.join(stateDir, "credentials.json"), JSON.stringify({ imei: "i", cookie: [], userAgent: "UA" }));
+  const { zca, made } = fakeZca();
+  let fetched = fakeFetch();
+  const session = new ZaloSession({ zca, stateDir, fetchImpl: (...args) => fetched.impl(...args), setTimer: () => 1, clearTimer: () => {} });
+  await session.start();
+  const api = made.apis[0];
+  api.listener.emit("connected");
+  api.listener.emit("message", photo());
+  api.listener.emit("message", userMessage({}, { msgId: "7002" }));
+  assert.deepEqual(await session.image("7001"), { ok: true, du_lieu: JPEG.toString("base64") });
+  assert.equal(fetched.calls[0].url, PHOTO_URL);
+  assert.deepEqual(await session.image("7002"), { ok: false, code: "no_image" });
+  assert.deepEqual(await session.image("khong-co"), { ok: false, code: "no_image" });
+  fetched = fakeFetch({ chunks: [Buffer.from("<html>đăng nhập</html>")] });
+  assert.deepEqual(await session.image("7001"), { ok: false, code: "not_image" });
+});
+
+test("0.5.0: đăng nhập xong báo uid (kênh gửi lại hello)", () => {
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "zalo-kenh-"));
+  const session = new ZaloSession({ zca: fakeZca().zca, stateDir, setTimer: () => 1, clearTimer: () => {} });
+  const seen = [];
+  session.on("identity", () => seen.push(session.ownId));
+  const listener = new EventEmitter();
+  listener.start = () => {};
+  session.attach({ getOwnId: () => 999, listener });
+  assert.deepEqual(seen, ["999"]);
+});

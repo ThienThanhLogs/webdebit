@@ -29,9 +29,10 @@ function writePrivate(file, data, encoding) {
 }
 
 class ZaloSession extends EventEmitter {
-  constructor({ zca, stateDir, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, random = Math.random }) {
+  constructor({ zca, stateDir, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, random = Math.random,
+    fetchImpl = globalThis.fetch }) {
     super();
-    Object.assign(this, { zca, stateDir, now, setTimer, clearTimer });
+    Object.assign(this, { zca, stateDir, now, setTimer, clearTimer, fetchImpl });
     this.credentialsFile = path.join(stateDir, "credentials.json");
     this.qrFile = path.join(stateDir, "qr.png");
     this.state = "connecting";
@@ -99,6 +100,7 @@ class ZaloSession extends EventEmitter {
     if (this.stopped) return;
     this.api = api;
     this.ownId = String(api.getOwnId());
+    this.emit("identity"); // kênh gửi lại `hello` có own_id: bộ não cần uid để biết tin nhóm nào nhắc tên hay trích tin bot
     const listener = api.listener;
     listener.on("error", () => this.emit("note", "listener_error"));
     listener.on("connected", () => {
@@ -262,6 +264,20 @@ class ZaloSession extends EventEmitter {
       this.emit("note", "list_groups_failed");
       return null;
     }
+  }
+
+  // Ảnh của một tin vừa chuyển lên bộ não (bộ não xin bằng `fetch_image`): tải từ CDN Zalo vào RAM, trả base64; không ghi đĩa.
+  async image(msgId) {
+    const url = core.imageUrl(this.recent.get(msgId));
+    if (!url) return { ok: false, code: "no_image" };
+    let body;
+    try {
+      body = await core.download(url, { fetchImpl: this.fetchImpl });
+    } catch (error) {
+      return { ok: false, code: error instanceof core.KenhError ? error.code : "fetch_failed" };
+    }
+    if (!core.isImage(body)) return { ok: false, code: "not_image" };
+    return { ok: true, du_lieu: body.toString("base64") };
   }
 
   async typing(threadId, group = false) {

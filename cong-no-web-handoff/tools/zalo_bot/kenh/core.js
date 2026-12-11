@@ -11,6 +11,12 @@ const CODE = /^[a-z_]{1,40}$/;
 const MAX_NAME = 100; // tên người gửi, tên nhóm gửi lên bộ não (trang Bot Zalo): dài hơn thì cắt
 const MAX_GROUPS = 500; // nhóm tối đa trong danh sách gửi lên trang Bot Zalo
 const GROUP_PAGE = 20; // nhóm mỗi dòng `groups`: 20 × ~500 byte (tên 100 ký tự UTF-8) vẫn dưới MAX_LINE của bộ não
+const MAX_TEXT_IN = 4000; // bộ não cắt câu hỏi ở đây; nhắc tên nằm quá chỗ này thì không gửi (protocol.py kiểm pos, len)
+const MAX_MENTIONS = 20;
+const MAX_IMAGE_BYTES = 1500000; // = doc_anh.MAX_BYTES của bộ não; ảnh lớn hơn thì không tải hết, báo too_big
+const IMAGE_TIMEOUT_MS = 15000;
+// Ảnh trong tin Zalo nằm trên CDN của Zalo; kênh chỉ tải từ các host này, qua https, không theo chuyển hướng.
+const IMAGE_HOST = /(^|\.)(zdn\.vn|zadn\.vn)$/;
 const THREAD_USER = 0; // ThreadType.User của zca-js (models/Enum.ts)
 const THREAD_GROUP = 1; // ThreadType.Group: tin nhóm chuyển lên bộ não kèm `thread_type`, bộ não chỉ trả lời nhóm trong danh sách
 // msgType của zca-js (utils.ts): chữ là "webchat" với content là chuỗi; còn lại content là object.
@@ -38,12 +44,103 @@ function normalize(message) {
   const ts = Number(data.ts);
   if (!Number.isSafeInteger(ts) || ts <= 0) return { drop: "bad_ts" };
   const kind = kindOf(data);
-  const text = kind === "text" ? data.content : null;
+  const text = kind === "text" ? data.content : kind === "image" ? captionOf(data.content) : null;
   if (kind === "text" && !text.trim()) return { drop: "empty" };
   const line = { v: PROTOCOL_VERSION, type: "message", msg_id: msgId, thread_id: threadId, from_id: fromId, ts, kind, text };
   const fromName = nameOf(data.dName);
   if (fromName) line.from_name = fromName;
+  // 0.5.0: người được nhắc tên và tin được trích, để bộ não biết tin nhóm nào gọi thẳng bot.
+  const mentions = mentionsOf(data.mentions, text);
+  if (mentions.length) line.mentions = mentions;
+  const quote = quoteOf(data.quote);
+  if (quote) line.quote = quote;
   return { line: group ? { ...line, thread_type: "group" } : line };
+}
+
+// Tin được trích (`quote` của zca-js) → `{owner_id, msg_id?}`: người viết tin đó và mã tin (`globalMsgId`, cùng loại mã với
+// `msg_id` của dòng message). Không có hay uid sai khuôn thì null.
+function quoteOf(quote) {
+  if (!quote || typeof quote !== "object") return null;
+  const ownerId = String(quote.ownerId ?? "");
+  if (!ID.test(ownerId)) return null;
+  const msgId = String(quote.globalMsgId ?? "");
+  return ID.test(msgId) ? { owner_id: ownerId, msg_id: msgId } : { owner_id: ownerId };
+}
+
+// Chú thích ảnh (tin chat.photo: `content.title`); không có thì null.
+function captionOf(content) {
+  const title = content && typeof content === "object" ? content.title : null;
+  return typeof title === "string" && title.trim() ? title : null;
+}
+
+// Nhắc tên của zca-js (`{uid, pos, len, type}`, vị trí theo đơn vị UTF-16 của JS) → `{uid, pos, len}` theo ký tự Unicode, như
+// cách Python đếm chuỗi. Dòng sai khuôn, nằm ngoài chữ hay quá MAX_TEXT_IN thì bỏ dòng đó; tối đa MAX_MENTIONS.
+function mentionsOf(rows, text) {
+  if (!text || !Array.isArray(rows)) return [];
+  const out = [];
+  for (const row of rows) {
+    if (out.length >= MAX_MENTIONS) break;
+    const uid = String(row?.uid ?? "");
+    const { pos, len } = row ?? {};
+    if (!ID.test(uid) || !Number.isSafeInteger(pos) || !Number.isSafeInteger(len) || pos < 0 || len < 0 || pos + len > text.length) continue;
+    const start = [...text.slice(0, pos)].length;
+    const length = [...text.slice(pos, pos + len)].length;
+    if (start + length <= MAX_TEXT_IN) out.push({ uid, pos: start, len: length });
+  }
+  return out;
+}
+
+// Địa chỉ ảnh của một tin ảnh đã nhận (dữ liệu zca-js giữ ở Recent): chỉ https trên CDN Zalo, không cổng, không tài khoản.
+function imageUrl(data) {
+  if (!data || data.msgType !== "chat.photo" || !data.content || typeof data.content.href !== "string") return null;
+  let url;
+  try {
+    url = new URL(data.content.href);
+  } catch {
+    return null;
+  }
+  const plain = url.protocol === "https:" && !url.port && !url.username && !url.password;
+  return plain && IMAGE_HOST.test(url.hostname) ? url.href : null;
+}
+
+// Byte đầu của ảnh JPEG, PNG hay WebP (loại Anthropic đọc được); khác thì false.
+function isImage(body) {
+  if (!Buffer.isBuffer(body) || body.length < 12) return false;
+  const jpeg = body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff;
+  const png = body.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const webp = body.subarray(0, 4).toString("latin1") === "RIFF" && body.subarray(8, 12).toString("latin1") === "WEBP";
+  return jpeg || png || webp;
+}
+
+class KenhError extends Error {
+  constructor(code) {
+    super(code);
+    this.code = code;
+  }
+}
+
+// Tải một ảnh vào RAM (không ghi đĩa): quá giờ, chuyển hướng, mã HTTP lỗi hay lớn hơn `limit` thì ném KenhError có mã ngắn.
+async function download(url, { fetchImpl = globalThis.fetch, limit = MAX_IMAGE_BYTES, timeoutMs = IMAGE_TIMEOUT_MS } = {}) {
+  let response;
+  try {
+    response = await fetchImpl(url, { redirect: "error", signal: AbortSignal.timeout(timeoutMs) });
+  } catch {
+    throw new KenhError("fetch_failed");
+  }
+  if (!response.ok) throw new KenhError("http_error");
+  if (Number(response.headers?.get?.("content-length")) > limit) throw new KenhError("too_big");
+  const chunks = [];
+  let total = 0;
+  try {
+    for await (const chunk of response.body) {
+      total += chunk.length;
+      if (total > limit) throw new KenhError("too_big");
+      chunks.push(Buffer.from(chunk));
+    }
+  } catch (error) {
+    throw error instanceof KenhError ? error : new KenhError("fetch_failed");
+  }
+  return Buffer.concat(chunks);
 }
 
 // Tên Zalo đặt (tên người gửi `dName`, tên nhóm): chuỗi bỏ khoảng trắng hai đầu, cắt MAX_NAME; khác thì null.
@@ -66,6 +163,10 @@ function parseCommand(raw) {
   }
   if (!data || typeof data !== "object" || data.v !== PROTOCOL_VERSION) return { drop: "bad_version" };
   if (data.type === "list_groups") return { command: { type: "list_groups" } };   // trang Bot Zalo: mọi nhóm nick đang ở
+  if (data.type === "fetch_image") {   // 0.5.0: bộ não xin ảnh của một tin đã chuyển lên
+    if (typeof data.msg_id !== "string" || !ID.test(data.msg_id)) return { drop: "bad_msg_id" };
+    return { command: { type: "fetch_image", msgId: data.msg_id } };
+  }
   if (typeof data.thread_id !== "string" || !ID.test(data.thread_id)) return { drop: "bad_thread_id" };
   const threadType = data.thread_type ?? "user";
   if (threadType !== "user" && threadType !== "group") return { drop: "bad_thread_type" };
@@ -189,6 +290,7 @@ function groupPages(groups) {
 }
 
 module.exports = {
-  PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, MAX_NAME, MAX_GROUPS, GROUP_PAGE, ID, CODE, THREAD_USER, THREAD_GROUP,
-  kindOf, normalize, nameOf, encode, parseCommand, groupPages, LineBuffer, Backoff, CloseJudge, Recent, vnClock,
+  PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, MAX_NAME, MAX_GROUPS, GROUP_PAGE, MAX_MENTIONS, MAX_IMAGE_BYTES, ID, CODE, THREAD_USER,
+  THREAD_GROUP, kindOf, normalize, nameOf, mentionsOf, quoteOf, imageUrl, isImage, download, KenhError, encode, parseCommand, groupPages,
+  LineBuffer, Backoff, CloseJudge, Recent, vnClock,
 };

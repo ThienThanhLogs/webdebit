@@ -169,7 +169,9 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.service.names["g-8888"], "Đội xe")
         # Tin trong nhóm vừa bật được bộ não nhận như nhóm trong danh sách, không bị bỏ như nhóm lạ.
         self.service.brain.enabled = False
-        outcome = self.service.brain.on_message(protocol.Message("m1", "8888", "4444", int(NOW * 1000), "text", "hỏi", False, True), NOW)
+        self.service.brain.own_id = "999"
+        outcome = self.service.brain.on_message(protocol.Message("m1", "8888", "4444", int(NOW * 1000), "text", "@Bot hỏi", False, True,
+                                                                 mentions=(protocol.Mention("999", 0, 4),)), NOW)
         self.assertEqual(outcome.counter, "disabled")
         # Lần chạy sau: nhóm bật từ trang vẫn bật (file của bộ não).
         again = make_service(self.folder, lambda: self.clock[0])

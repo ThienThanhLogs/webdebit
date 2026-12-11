@@ -25,8 +25,12 @@ def line(**payload) -> bytes:
     return json.dumps({"v": 1, **payload}).encode()
 
 
-def group_message(msg_id="m1", *, group="7777", frm="3333", ts=None, kind="text", text="khách A còn nợ bao nhiêu"):
-    return protocol.Message(msg_id, group, frm, int((NOW if ts is None else ts) * 1000), kind, text, False, True)
+BOT = "999"   # uid nick kênh (dòng hello); tin trong test trả lời tin của bot nên không qua bộ lọc tin nhóm (11/12/2026)
+
+
+def group_message(msg_id="m1", *, group="7777", frm="3333", ts=None, kind="text", text="khách A còn nợ bao nhiêu", quote=BOT):
+    return protocol.Message(msg_id, group, frm, int((NOW if ts is None else ts) * 1000), kind, text, False, True,
+                            quote=protocol.Quote(quote, None) if quote else None)
 
 
 def commands(lines):
@@ -86,12 +90,13 @@ class ConfigGroupTests(unittest.TestCase):
 class BrainGroupTests(unittest.TestCase):
     def setUp(self):
         self.brain = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(), run_id="t", groups={"7777": GROUP})
+        self.brain.own_id = BOT
 
     def test_anyone_in_a_listed_group_is_answered_in_the_group(self):
         out = self.brain.on_message(group_message(frm="3333"), NOW)
         self.assertEqual(out.counter, "fixed")
         sent = commands(out.commands)
-        self.assertEqual([item["text"] for item in sent], [core.GREETING, core.NOT_READY])
+        self.assertEqual([item["text"] for item in sent], [self.brain.greeting(group_message())[1], core.NOT_READY])
         self.assertEqual({(item["thread_id"], item["thread_type"]) for item in sent}, {("7777", "group")})
         self.assertEqual(sent[0]["quote_msg_id"], "m1")
         self.assertEqual((out.log["login"], out.log["group_id"], out.log["from_id"]), ("chu@example.com", "7777", "3333"))
@@ -99,7 +104,8 @@ class BrainGroupTests(unittest.TestCase):
         self.assertEqual([item["text"] for item in commands(again.commands)], [core.NOT_READY])   # chào một lần cho cả nhóm
 
     def test_with_a_model_the_question_waits_for_the_group_asker_and_typing_goes_to_the_group(self):
-        brain_ = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(greeted={"7777"}), groups={"7777": GROUP}, answering=True)
+        brain_ = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(greeted={"g:7777"}), groups={"7777": GROUP}, answering=True)
+        brain_.own_id = BOT
         out = brain_.on_message(group_message(), NOW)
         self.assertEqual((out.counter, out.ask), ("ask", GROUP))
         self.assertEqual(commands(out.commands), [{"v": 1, "type": "typing", "thread_id": "7777", "thread_type": "group"}])
@@ -140,14 +146,15 @@ class ServiceGroupTests(unittest.TestCase):
             asked.append((user, question, history))
             return model.Answer("Có 2 sổ còn nợ.", "answered", body="Có 2 sổ còn nợ.", tools=["tong_quan"])
 
-        service = brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"7777"}), clock=lambda: NOW, answerer=NS(answer=answer),
+        service = brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"g:7777"}), clock=lambda: NOW, answerer=NS(answer=answer),
                                 groups={"7777": GROUP})
+        service.brain.own_id = BOT
         writer = FakeWriter()
         service.writer = writer
 
         async def run():
             out = service.on_line(line(type="message", msg_id="m1", thread_id="7777", from_id="3333", ts=int(NOW * 1000), kind="text",
-                                       text="còn bao nhiêu sổ nợ", thread_type="group"))
+                                       text="@Bot còn bao nhiêu sổ nợ", thread_type="group", mentions=[{"uid": BOT, "pos": 0, "len": 4}]))
             for item in out:
                 writer.write(item)
             await asyncio.gather(*service._tasks)

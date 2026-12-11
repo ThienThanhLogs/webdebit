@@ -86,6 +86,24 @@ def decode(raw: object) -> Image | None:
     return Image(kind, data)
 
 
+ZALO_KINDS = ((HEAD, "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"))   # ảnh Zalo: JPEG, đôi khi PNG; WebP xét riêng
+
+
+def from_zalo(data: str) -> Image | None:
+    """Base64 ảnh kênh Zalo tải (`protocol.ImageData`) → `Image`, nhận loại theo byte đầu (JPEG, PNG, WebP); khác hay quá cỡ thì None."""
+    if not data or len(data) > MAX_B64:
+        return None
+    try:
+        body = base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    if len(body) > MAX_BYTES:
+        return None
+    if body[:4] == b"RIFF" and body[8:12] == b"WEBP":
+        return Image("image/webp", data)
+    return next((Image(kind, data) for head, kind in ZALO_KINDS if body.startswith(head)), None)
+
+
 def _text(value: object, limit: int = MAX_FIELD, lines: bool = False) -> str:
     """Chữ một trường: gộp khoảng trắng (trường `chu` giữ xuống dòng), cắt theo trần."""
     if not isinstance(value, str):
