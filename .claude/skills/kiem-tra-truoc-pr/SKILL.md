@@ -1,6 +1,6 @@
 ---
 name: kiem-tra-truoc-pr
-description: Kiểm tra bắt buộc trước khi commit hoặc mở PR trong repo webdebit: check, quét secrets, rà diff, đối chiếu phạm vi. Dùng khi người dùng nói "sẵn sàng PR", "kiểm trước commit" hoặc khi chuẩn bị mở PR.
+description: 'Kiểm tra bắt buộc trước khi commit hoặc mở PR trong repo webdebit: check, quét secrets, rà diff, đối chiếu phạm vi. Dùng khi người dùng nói "sẵn sàng PR", "kiểm trước commit" hoặc khi chuẩn bị mở PR.'
 allowed-tools: Bash(npm run check), Bash(npm run check:may), Bash(node --test *), Bash(node scripts/check-secrets.js*), Bash(git status*), Bash(git diff*), Bash(git log*), Read, Grep, Glob
 ---
 
