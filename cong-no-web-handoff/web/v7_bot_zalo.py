@@ -4,6 +4,8 @@ nằm ở bộ não (`tools/zalo_bot/trang_zalo.py`), API không giữ gì. Ch�
 - `GET /api/v7/bot-zalo` → `{"tinh_trang": {...}, "cuoc": [{"id", "loai", "ten", "tin_cuoi"}]}`.
 - `GET /api/v7/bot-zalo/cuoc?id=<16 hex>` → `{"cuoc": {"id", "loai", "ten", "tin": [...]}}`.
 - `POST /api/v7/bot-zalo/gui` `{"id": "<16 hex>", "chu": "…"}` → `{"da_gui": true, "cuoc": {...}}` sau khi kênh báo đã gửi.
+- `GET /api/v7/bot-zalo/anh?id=<16 hex>&ma=<64 hex>` → byte ảnh đã lưu của một tin trong cuộc (JPEG, PNG, WebP; loại kiểm lại bằng
+  byte đầu ở đây), `nosniff`, cache riêng. Tin ảnh trong `tin[]` có `"anh": {"ma", "tt"}` (`co`, `dang_tai`, `loi`, `het`).
 - `GET /api/v7/bot-zalo/nhom` → `{"nhom": [...], "lay_luc", "lich_su": [...]}`: mọi nhóm nick đang ở, nhóm nào bot đang trả lời.
 - `POST /api/v7/bot-zalo/nhom` `{"id", "bat": true, "ten": "<gõ đúng tên nhóm>"}` hay `{"id", "bat": false}` → như GET sau khi đổi.
 
@@ -13,6 +15,8 @@ dưới đây; sai khuôn thì 503 như bộ não không chạy.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import re
 from urllib.parse import parse_qs
@@ -24,7 +28,14 @@ PATH = "/api/v7/bot-zalo"
 VIEW_PATH = "/api/v7/bot-zalo/cuoc"
 SEND_PATH = "/api/v7/bot-zalo/gui"
 GROUPS_PATH = "/api/v7/bot-zalo/nhom"
+IMAGE_PATH = "/api/v7/bot-zalo/anh"
 CHAT_ID = re.compile(r"^[0-9a-f]{16}$")
+PHOTO_ID = re.compile(r"^[0-9a-f]{64}$")   # mã ảnh bộ não lưu (tools/zalo_bot/anh_luu.REF)
+PHOTO_STATES = ("co", "dang_tai", "loi", "het")
+# Ảnh bộ não trả: tối đa 1,5 MB như ảnh kênh tải (doc_anh.MAX_BYTES; tầng web không import bộ não), loại nhận theo byte đầu.
+IMAGE_HEADS = {"image/jpeg": (b"\xff\xd8\xff",), "image/png": (b"\x89PNG\r\n\x1a\n",), "image/webp": (b"RIFF",)}
+IMAGE_SECONDS = 10
+IMAGE_REPLY_BYTES = v7_hoi.MAX_IMAGE_B64 + 4096
 CODE = re.compile(r"^[a-z_]{1,40}$")
 MAX_TEXT = 2000               # một tin Zalo (protocol.MAX_TEXT_OUT của bộ não)
 MAX_NAME = 120
@@ -42,6 +53,10 @@ ERRORS = {
     "kenh": (409, "KENH_KHONG_CHAY", "Kênh Zalo đang không chạy, chưa gửi được. Tin vẫn giữ trong ô."),
     "nhip": (429, "QUA_NHIP", "Cuộc này vừa nhận 6 tin trong một phút. Đợi một phút rồi gửi lại."),
     "zalo": (502, "ZALO_LOI", "Zalo chưa nhận tin. Bạn thử gửi lại."),
+}
+PHOTO_ERRORS = {
+    "khong_co": (404, "ANH_KHONG_CO", "Ảnh này không thuộc cuộc nào trong danh sách của bot."),
+    "het": (404, "ANH_HET", "Ảnh này không còn trên máy chủ: đã quá 90 ngày hoặc chưa tải được."),
 }
 GROUP_ERRORS = {
     "khong_co": (404, "NHOM_KHONG_CO", "Nick Zalo của bot không còn ở nhóm này, hoặc chưa đọc được tên nhóm. Bấm Đọc lại rồi thử lại."),
@@ -63,9 +78,10 @@ def _text(value: object, limit: int, empty: bool = True) -> bool:
     return (value is None and empty) or (isinstance(value, str) and len(value) <= limit)
 
 
-def _send(message: dict, login: str, kind: str, timeout: float, errors: dict[str, tuple[int, str, str]] = ERRORS) -> dict:
+def _send(message: dict, login: str, kind: str, timeout: float, errors: dict[str, tuple[int, str, str]] = ERRORS,
+          **limit: int) -> dict:
     try:
-        reply = v7_hoi.HOI.transport({"v": 1, **message, "login": login}, timeout)
+        reply = v7_hoi.HOI.transport({"v": 1, **message, "login": login}, timeout, **limit)
         if not isinstance(reply, dict) or reply.get("v") != 1 or reply.get("type") != kind or not isinstance(reply.get("ok"), bool):
             raise ValueError("reply shape")
     except (OSError, ValueError):
@@ -105,7 +121,12 @@ def _message(row: object) -> dict | None:
             or row.get("tu") not in ("nguoi", "bot", "web") or not _text(row.get("ten"), MAX_NAME)
             or not (isinstance(row.get("loai"), str) and CODE.fullmatch(row["loai"])) or not _text(row.get("chu"), MAX_TEXT)):
         return None
-    return {name: row.get(name) for name in ("luc", "chieu", "tu", "ten", "loai", "chu")}
+    out = {name: row.get(name) for name in ("luc", "chieu", "tu", "ten", "loai", "chu")}
+    photo = row.get("anh")
+    if (isinstance(photo, dict) and set(photo) == {"ma", "tt"} and isinstance(photo["ma"], str) and PHOTO_ID.fullmatch(photo["ma"])
+            and photo["tt"] in PHOTO_STATES):
+        out["anh"] = {"ma": photo["ma"], "tt": photo["tt"]}   # mã ảnh sai khuôn thì bỏ mã, tin vẫn hiện như ảnh cũ "[ảnh]"
+    return out
 
 
 def _chat(value: object, wanted: str) -> dict:
@@ -149,6 +170,39 @@ def view(query: str, login: str) -> tuple[int, dict]:
     wanted = chat_id(values[0])
     reply = _send({"type": "zalo_cuoc", "id": wanted}, login, "zalo_cuoc", v7_hoi.PING_SECONDS)
     return 200, {"cuoc": _chat(reply.get("cuoc"), wanted)}
+
+
+def image(query: str, login: str) -> tuple[str, bytes]:
+    """Ảnh đã lưu của một tin trong cuộc: (loại, byte). Bộ não chỉ trả ảnh có mã nằm trong hộp thư của chính cuộc đó; ở đây kiểm
+    lại base64, cỡ và byte đầu khớp loại, sai thì 503 như bộ não không trả lời."""
+    try:
+        params = parse_qs(query, keep_blank_values=True, max_num_fields=2)
+    except ValueError:
+        params = {}
+    if set(params) != {"id", "ma"} or any(len(values) != 1 for values in params.values()):
+        raise ApiError(400, "ANH_SAI", "Mã ảnh không hợp lệ.")
+    wanted, ref = chat_id(params["id"][0]), params["ma"][0]
+    if not PHOTO_ID.fullmatch(ref):
+        raise ApiError(400, "ANH_SAI", "Mã ảnh không hợp lệ.")
+    reply = _send({"type": "zalo_anh", "id": wanted, "ma": ref}, login, "zalo_anh", IMAGE_SECONDS, PHOTO_ERRORS,
+                  limit=IMAGE_REPLY_BYTES)
+    kind, data = reply.get("loai"), reply.get("du_lieu")
+    try:
+        if kind not in IMAGE_HEADS or not isinstance(data, str) or not 0 < len(data) <= v7_hoi.MAX_IMAGE_B64:
+            raise ValueError("image shape")
+        body = base64.b64decode(data, validate=True)
+        if len(body) > v7_hoi.MAX_IMAGE_BYTES or not body.startswith(IMAGE_HEADS[kind]) or (kind == "image/webp" and body[8:12] != b"WEBP"):
+            raise ValueError("image bytes")
+    except (binascii.Error, ValueError):
+        raise ApiError(*DOWN) from None
+    return kind, body
+
+
+def image_headers(kind: str, length: int) -> tuple[tuple[str, str], ...]:
+    """Đầu trả lời của ảnh: loại đã kiểm, không đoán loại, chỉ trình duyệt của người xem giữ (ảnh có thể là chuyển khoản)."""
+    return (("Content-Type", kind), ("Content-Length", str(length)), ("Cache-Control", "private, max-age=86400"),
+            ("X-Content-Type-Options", "nosniff"), ("Content-Disposition", "inline"), ("Referrer-Policy", "no-referrer"),
+            ("Content-Security-Policy", "sandbox; default-src 'none'; frame-ancestors 'none'"))
 
 
 def send(raw: bytes, login: str) -> tuple[int, dict]:

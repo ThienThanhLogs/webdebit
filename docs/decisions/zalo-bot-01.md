@@ -89,7 +89,8 @@ danh sách là nhóm để người dùng thử bot và tìm chỗ bot còn hạ
   5. **Ảnh trong nhóm** (Claude chốt chi tiết 11/12/2026 theo câu người dùng "phải nhận ra tin nào liên quan", vì ảnh làm việc
      như ảnh cont, seal không phải hỏi bot mà mỗi loạt đọc tốn chừng 0,03 USD): đọc khi (a) ảnh trích một tin bot gửi, (b) chú thích
      qua bộ lọc là liên quan, hay (c) cùng người vừa có một tin chữ được trả lời (gọi thẳng hay liên quan) trong 2 phút trước, ví
-     dụ "đọc giúp ảnh này" rồi gửi ảnh. Khác thì im, không tải, không đọc. Loạt ảnh gom thành một câu. Đọc lỗi trong nhóm mà không
+     dụ "đọc giúp ảnh này" rồi gửi ảnh. Khác thì im, không đọc (từ 11/12/2026 ảnh vẫn được tải một lần để lưu cho trang Bot Zalo,
+     [mục dưới](#lưu-ảnh-trên-hao-hiện-trên-trang-bot-zalo--đã-chốt-11122026), nhưng không gửi model). Loạt ảnh gom thành một câu. Đọc lỗi trong nhóm mà không
      gọi thẳng bot thì im.
   6. **Chống vòng lặp, chống tốn tiền:** giữ nhịp chặn 6 tin/phút; kiểm còn lượt gửi trước khi gọi model, cả bộ lọc lẫn câu trả
      lời. Người gửi bộ lọc nhận là bot khác (`bot_khac`) bị nhớ theo nhóm 24 giờ (qua khởi động lại) và bỏ mọi tin của họ, kể cả
@@ -116,10 +117,12 @@ danh sách là nhóm để người dùng thử bot và tìm chỗ bot còn hạ
   ảnh đầu, trả lời một câu; câu trả lời ghi số ảnh chưa đọc. Một loạt tốn tối đa chừng 0,03 USD tiền đọc cộng một câu trả lời, và
   dùng một lượt gửi. Không đọc được ảnh nào (kênh tải lỗi, ảnh quá 1,5 MB, model lỗi): một câu ngắn; hết hạn mức ngày thì câu hết
   hạn mức, không tải ảnh.
-- **Ảnh đi đâu:** bộ não quyết ảnh nào được đọc rồi mới xin kênh tải (`fetch_image`); kênh (trong hộp cát mạng, chỉ https tới CDN
-  Zalo `zdn.vn`, `zadn.vn`, không theo chuyển hướng, tối đa 1,5 MB, 15 giây) trả base64 trong một dòng giao thức. Bộ não không tải
-  URL nào, vì bộ não gọi được API web còn URL do mã bên thứ ba đưa lên. Ảnh chỉ nằm trong RAM tới khi đọc xong, không ghi đĩa hay
-  nhật ký; hộp thư chỉ ghi loại tin và chú thích (trang hiện "[ảnh]"). Ảnh người hỏi tự gửi cho bot đi Anthropic như ảnh gửi kèm
+- **Ảnh đi đâu:** bộ não quyết ảnh nào được đọc; kênh (trong hộp cát mạng, chỉ https tới CDN Zalo `zdn.vn`, `zadn.vn`, không theo
+  chuyển hướng, tối đa 1,5 MB, 15 giây) tải khi bộ não xin (`fetch_image`) và trả base64 trong một dòng giao thức. Bộ não không tải
+  URL nào, vì bộ não gọi được API web còn URL do mã bên thứ ba đưa lên. ~~Ảnh chỉ nằm trong RAM tới khi đọc xong, không ghi đĩa hay
+  nhật ký; hộp thư chỉ ghi loại tin và chú thích (trang hiện "[ảnh]").~~ Sửa 11/12/2026: ảnh của cuộc trong danh sách được tải lúc
+  tin tới và lưu trên đĩa `hao` 90 ngày cho trang Bot Zalo ([mục dưới](#lưu-ảnh-trên-hao-hiện-trên-trang-bot-zalo--đã-chốt-11122026));
+  vẫn không ghi vào nhật ký. Ảnh người hỏi tự gửi cho bot đi Anthropic như ảnh gửi kèm
   trên web; Q5 "không gửi ảnh" vẫn giữ cho ảnh trong sổ và tin chat của khách. Tin nhóm đưa bộ lọc cũng đi Anthropic; nhóm trong
   danh sách là nhóm nội bộ không có khách (Q8 sửa đổi), nên không trái [`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 3.
 - **Tin được trích** lên bộ não theo khuôn `quote: {owner_id, msg_id}` (người viết tin được trích, mã tin đó); `msg_id` so với mã
@@ -154,6 +157,34 @@ của spec, và nhắn ra ngoài danh sách thì trái Q8, dễ bị khóa nick.
 - Không gửi gì mới tới Anthropic: tin gửi từ web không qua model.
 
 CÒN MỞ: tắt bot tự trả lời từng cuộc, gửi ảnh hay file từ web.
+
+## Lưu ảnh trên hao, hiện trên trang Bot Zalo — ĐÃ CHỐT 11/12/2026
+
+Trang Bot Zalo chỉ hiện "[ảnh]" cho tin ảnh vì ảnh không được lưu (mục trên). Claude đưa hai cách: A, trang tải ảnh từ Zalo lúc mở
+cuộc, không lưu (chỉ được 200 tin gần nhất kênh còn giữ, mất khi kênh khởi động lại, CDN Zalo chỉ giữ ảnh chừng 2–3 tuần); B, lưu ảnh
+trên `hao` ngay lúc tin tới. Người dùng chọn B ở phiên webdebit-c8 (chat, 11/12/2026, khoảng 15:10) và xác nhận lại ở phiên điều phối
+cùng lúc ("xác nhận"), lý do: dùng lâu dài và thời gian thực.
+
+- **Sửa** câu "ảnh không ghi đĩa hay nhật ký" của mục [Nhóm: bot tự nhận ra tin liên quan, đọc ảnh trên Zalo](#nhóm-bot-tự-nhận-ra-tin-liên-quan-đọc-ảnh-trên-zalo--đã-chốt-11122026):
+  ảnh của tin đi qua bot nay ghi đĩa `hao`; nhật ký vẫn không có ảnh, mã ảnh hay chữ tin.
+- **Phạm vi:** chỉ ảnh của cuộc có hộp thư: chat riêng của người ở mục `users`, nhóm được bật (cấu hình hay trang). Nhóm ngoài danh
+  sách và người lạ: không tải, không lưu. Ảnh trong nhóm mà bộ lọc cho là không liên quan vẫn được lưu (vẫn là tin trong hộp thư)
+  nhưng không gửi model; việc gửi model giữ đúng luật (a)(b)(c) của mục trên.
+- **Giữ 90 ngày** như hộp thư và nhật ký (Q6), quá hạn tự xóa mỗi ngày; trang hiện "[ảnh đã quá hạn]" khi file không còn, "[ảnh không
+  tải được]" khi lúc tin tới kênh tải lỗi, "[ảnh]" cho tin ảnh trước bản này. Tổng ảnh quá 2 GB thì xóa ảnh cũ nhất trước (Claude đặt,
+  để ảnh không làm đầy đĩa của `hao`, nơi có DB sổ).
+- **Ai xem:** trang Bot Zalo, chỉ quản lý ([`QUYEN-01`](quyen-01.md)): ảnh nhỏ trong khung tin, bấm xem lớn. API trả ảnh chỉ khi mã ảnh
+  nằm trong hộp thư của chính cuộc đó và cuộc còn trong danh sách.
+- **Rủi ro** (ghi kèm quyết định): ảnh chuyển khoản, biên lai gửi cho bot có số tài khoản, tên người chuyển, số tiền; nay
+  nằm trên đĩa `hao` 90 ngày (thư mục chỉ user bộ não đọc được) thay vì chỉ trong RAM. Ai có quyền root trên `hao` hay bản sao lưu đĩa
+  thì xem được. Không đổi Q5: ảnh lưu không gửi Anthropic thêm lần nào.
+
+Cách làm (Claude đặt): kênh không đổi (0.5.0 đã có `fetch_image`); bộ não xin kênh tải mọi ảnh của cuộc trong hộp thư lúc tin tới
+và dùng lại ảnh đó cho lượt đọc, không tải hai lần. Mã: `anh_luu.py` (lưu, xóa quá hạn), `brain.Service.note_message`, `anh_zalo.fetch`,
+`trang_zalo` (`zalo_anh`), API `GET /api/v7/bot-zalo/anh` (`web/v7_bot_zalo.py`), trang `bot-zalo-anh.js`. Spec:
+[`zalo-bot.md`](../../specs/zalo-bot.md) (Lưu ảnh cho trang Bot Zalo), [`bot-zalo-trang.md`](../../specs/bot-zalo-trang.md).
+
+Trạng thái: ĐÃ CHỐT 11/12/2026; mã viết xong, **chưa triển khai** trên `hao` (lên theo Deploy hao, cần kênh 0.5.0 đã cài).
 
 ## Kênh dùng nick làm việc — ĐÃ CHỐT 11/12/2026
 

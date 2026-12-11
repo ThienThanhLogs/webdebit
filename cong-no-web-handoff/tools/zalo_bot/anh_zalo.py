@@ -2,9 +2,9 @@
 
 Ảnh không đi theo dòng `message`: bộ não quyết ảnh nào được đọc (`core.Brain.on_message`: chat riêng của người trong danh sách;
 nhóm khi ảnh trích tin bot, chú thích qua bộ lọc là liên quan, hay cùng người vừa có tin chữ được trả lời trong 2 phút), rồi mới
-xin kênh tải (`fetch_image`). Kênh tải từ CDN Zalo trong hộp cát mạng của nó và trả base64 trong dòng `image`; bộ não không tải URL
-nào, nên không có đường để mã bên thứ ba chỉ bộ não (có quyền gọi API web) gọi tới địa chỉ khác. Ảnh chỉ nằm trong RAM tới khi
-đọc xong.
+đọc. Kênh tải từ CDN Zalo trong hộp cát mạng của nó và trả base64 trong dòng `image`; bộ não không tải URL nào, nên không có đường
+để mã bên thứ ba chỉ bộ não (có quyền gọi API web) gọi tới địa chỉ khác. Từ 11/12/2026 mọi ảnh của cuộc trong danh sách được tải
+một lần lúc tin tới và lưu cho trang Bot Zalo (`anh_luu`); lượt đọc lấy ảnh đã lưu, chỉ xin kênh khi chưa có (`fetch`).
 
 Loạt ảnh của cùng một người trong một cuộc được gom: chờ `ALBUM_WAIT` giây sau ảnh cuối (tối đa `ALBUM_ROUNDS` lượt), đọc tối đa
 `MAX_IMAGES` ảnh bằng `doc_anh.DocAnh` (mỗi ảnh một lượt Sonnet), rồi trả lời một câu như kênh web làm với câu có ảnh: kết quả
@@ -18,7 +18,7 @@ import asyncio
 import dataclasses
 import re
 
-from . import core, doc_anh, loc_nhom, model, protocol
+from . import anh_luu, core, doc_anh, hop_thu, loc_nhom, model, protocol
 
 ALBUM_WAIT = 4.0       # giây chờ ảnh kế của cùng người trước khi đọc cả loạt
 ALBUM_ROUNDS = 4       # tối đa 4 lượt chờ (~16 giây) dù ảnh vẫn tới
@@ -85,25 +85,37 @@ def _close(service, key: tuple[str, str], album: list[protocol.Message]) -> None
         del service._albums[key]
 
 
-async def fetch(service, msg_id: str) -> doc_anh.Image | None:
-    """Xin kênh ảnh của một tin; kênh đứt, chậm quá `FETCH_WAIT`, tải lỗi hay ảnh sai loại thì None (đếm theo mã)."""
+async def fetch(service, msg: protocol.Message) -> doc_anh.Image | None:
+    """Ảnh của một tin: ảnh đã lưu lúc tin tới (`anh_luu`), hay chờ lượt tải đang chạy, chỉ xin kênh khi chưa xin. Kênh đứt, chậm
+    quá `FETCH_WAIT`, tải lỗi hay ảnh sai loại thì None (đếm theo mã; lượt tải lúc tin tới tự đếm)."""
+    ref = anh_luu.ref_of(hop_thu.file_key(msg.group, msg.thread_id), msg.msg_id)
+    try:
+        stored = service.photos.load(ref)
+        failed = stored is None and msg.msg_id not in service.photos.pending and service.photos.failed(ref)
+    except OSError:
+        stored, failed = None, False
+    if stored is not None or failed:
+        return stored   # đã có, hay lượt tải lúc tin tới đã lỗi (đã đếm): không tải lại
     if service.writer is None:
         return None
+    asked = msg.msg_id in service.photos.pending   # kênh đang tải cho hộp thư: chờ dòng `image` đó, không xin lần hai
     waiter = asyncio.get_running_loop().create_future()
-    service._images[msg_id] = waiter
+    service._images[msg.msg_id] = waiter
     try:
-        await service.send([protocol.fetch_image(msg_id)], record=False)
+        if not asked:
+            await service.send([protocol.fetch_image(msg.msg_id)], record=False)
         got = await asyncio.wait_for(waiter, FETCH_WAIT)
     except TimeoutError:
         service.counters.add("anh_kenh_cham", service.clock())
         return None
     finally:
-        service._images.pop(msg_id, None)
+        service._images.pop(msg.msg_id, None)
     if not got.ok:
-        service.counters.add(f"anh_{got.code or 'loi'}", service.clock())
+        if not asked:
+            service.counters.add(f"anh_{got.code or 'loi'}", service.clock())
         return None
     image = doc_anh.from_zalo(got.data or "")
-    if image is None:
+    if image is None and not asked:
         service.counters.add("anh_sai_loai", service.clock())
     return image
 
@@ -140,7 +152,7 @@ async def _read(service, user, events: list[protocol.Message]) -> None:
     for msg in events[:MAX_IMAGES]:
         if service.brain.room(first.thread_id, service.clock()) <= 0:
             break   # lượt gửi vừa hết: đọc thêm là tốn tiền mà câu trả lời không gửi được
-        image = await fetch(service, msg.msg_id)
+        image = await fetch(service, msg)
         if image is None:
             continue
         seen, spent = await asyncio.to_thread(service.doc_anh, image)

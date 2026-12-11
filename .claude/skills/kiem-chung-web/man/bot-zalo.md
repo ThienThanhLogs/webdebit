@@ -7,6 +7,7 @@ Tình trạng bot Zalo và các cuộc trò chuyện đi qua bot, nhắn qua nic
 - Dải tình trạng trên đầu: kênh Zalo (chấm xanh khi chạy; vàng khi đang nối hay chờ quét QR; đỏ khi cần quét QR, bị đá, mất kết nối), bản kênh, tự trả lời Bật/Tắt, số tin hôm nay, tiền model hôm nay trên trần ngày.
 - Danh sách cuộc bên trái: mỗi người và mỗi nhóm trong danh sách của bot một dòng, cuộc có tin mới lên đầu; cuộc chưa có tin ghi "chưa có tin".
 - Bấm một cuộc: tin theo ngày, cũ trên mới dưới; tin người nhắn bên trái (tên Zalo), câu bot trả lời bên phải nền xanh, tin quản lý gửi từ web bên phải nền xanh lá có tên ngắn người gửi.
+- Tin ảnh: ảnh nhỏ 200×200 trong khung tin (tải khi cuộn tới), chú thích ở dưới; bấm ảnh thì xem lớn, Esc hay bấm ra ngoài hay nút Đóng để đóng. Ảnh hết hạn hiện "[ảnh đã quá hạn]", kênh tải lỗi hiện "[ảnh không tải được]", tin ảnh cũ trước khi có lưu ảnh hiện "[ảnh]". Bộ não lưu ảnh trên `hao` 90 ngày, chỉ của người và nhóm trong danh sách.
 - Ô nhắn dưới cuộc đang mở: Gửi hoặc Ctrl+Enter; gửi xong tin hiện trong cuộc, ô trống. Chữ gõ dở giữ riêng từng cuộc.
 - Kênh không chạy: vẫn xem tin, nút Gửi khóa, dòng dưới ô báo lý do. Bộ não không chạy: chỉ còn hộp báo lỗi, nút Đọc lại.
 - Trang tự đọc lại mỗi 8 giây khi tab đang mở; nút Đọc lại ở góc phải thanh đầu trang.
@@ -38,7 +39,10 @@ Tình trạng bot Zalo và các cuộc trò chuyện đi qua bot, nhắn qua nic
     {"name": "4-nhom-zalo", "note": "tab Nhóm Zalo: gõ đúng tên rồi bật một nhóm, lịch sử có dòng mới",
      "steps": [{"waitFor": "#chats .bz-conv >> nth=0"}, {"click": "#tab-nhom"}, {"waitFor": "#groups .bz-conv >> nth=2"},
                {"click": "#groups .bz-conv:has-text(\"Đội xe nội bộ\")"}, {"fill": ["#g-typed", "Đội xe nội bộ"]},
-               {"click": "#g-on"}, {"waitFor": "#g-body .bz-hist li:has-text(\"Đội xe nội bộ\")"}]}
+               {"click": "#g-on"}, {"waitFor": "#g-body .bz-hist li:has-text(\"Đội xe nội bộ\")"}]},
+    {"name": "5-anh", "note": "chat riêng có ảnh: ảnh nhỏ hiện, bấm xem lớn",
+     "steps": [{"click": "#chats .bz-conv[data-id=\"a1a1a1a1a1a1a1a1\"]"}, {"waitFor": "#messages .bz-pic img"},
+               {"click": "#messages .bz-pic"}, {"waitFor": "#pic-viewer[open] img"}]}
   ]
 }
 ```
@@ -46,6 +50,7 @@ Tình trạng bot Zalo và các cuộc trò chuyện đi qua bot, nhắn qua nic
 ## Chỗ hay lừa
 
 - Bản thử không có Zalo: "gửi" chỉ thêm tin vào dữ liệu giả trong RAM. Tin tới điện thoại thật chỉ kiểm được trên `hao` (tiêu chí của spec).
+- Ảnh trong bản thử là hình tự vẽ (SVG); trên `hao` ảnh là ảnh thật của người nhắn, có thể là chuyển khoản có số tài khoản: không chụp màn cuộc có ảnh trên `hao` để chia sẻ.
 - Trang chỉ có tin đi qua bot từ lúc bộ não có hộp thư; tin cũ trong Zalo không có. Cuộc trống không phải lỗi.
 - Tên nhóm do kênh hỏi Zalo khi kênh vào trạng thái chạy; vừa nâng kênh hay bộ não vừa chạy lại thì nhóm có thể hiện "Nhóm …1234" tới lúc kênh báo chạy.
 - Giờ trên dải và trong cuộc theo giờ Việt Nam của máy chạy lệnh; "Hôm nay", "Hôm qua" theo ngày đó.

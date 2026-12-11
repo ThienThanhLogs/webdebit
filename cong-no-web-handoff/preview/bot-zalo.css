@@ -66,6 +66,17 @@
 .bz-msg .meta .who { font-weight: 600; color: var(--ink-2); }
 .bz-msg .body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; }
 .bz-msg .body.other { color: var(--ink-2); font-style: italic; }
+/* Ảnh trong tin (bot-zalo-anh.js): ô 200×200 cố định để tin không nhảy khi ảnh tải xong; ảnh dọc (chuyển khoản) hiện trọn. */
+.bz-pic { display: flex; align-items: center; justify-content: center; width: 200px; height: 200px; max-width: 100%; margin: 2px 0;
+  padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--head); overflow: hidden; cursor: zoom-in; }
+.bz-pic:disabled { cursor: default; }
+.bz-pic:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bz-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.bz-pic .wait { padding: 0 12px; color: var(--ink-3); font-size: 13px; }
+.bz-viewer { max-width: 96vw; max-height: 96vh; padding: 8px; border: 0; border-radius: var(--radius); background: var(--ink); }
+.bz-viewer::backdrop { background: color-mix(in srgb, var(--ink) 70%, transparent); }
+.bz-viewer img { display: block; max-width: calc(96vw - 16px); max-height: calc(96vh - 64px); margin: 0 auto; }
+.bz-viewer .close { display: flex; margin: 0 0 8px auto; }
 
 .bz-composer { display: grid; gap: 4px; padding: 8px 12px 6px; border-top: 1px solid var(--line); background: var(--surface); }
 .bz-composer .row { display: flex; align-items: flex-end; gap: 8px; }

@@ -30,6 +30,7 @@ from collections.abc import Callable
 
 from . import (
     VERSION,
+    anh_luu,
     anh_zalo,
     config,
     core,
@@ -105,6 +106,7 @@ class Service:
         self._albums: dict[tuple[str, str], list[protocol.Message]] = {}   # loạt ảnh đang gom của (cuộc, người gửi), anh_zalo
         self._images: dict[str, asyncio.Future] = {}                       # mã tin → chờ kênh trả dòng `image`
         self.album_wait = anh_zalo.ALBUM_WAIT
+        self.photos = anh_luu.Store(cfg.state_dir / anh_luu.DIR_NAME)      # ảnh tin đi qua bot, cho trang Bot Zalo (anh_luu)
         self.loc = loc                                                     # bộ lọc tin nhóm không gọi thẳng bot; None: im
         self._checking: dict[str, int] = {}                                # nhóm → số tin đang lọc
         self._check_times: dict[str, collections.deque] = {}               # nhóm → lúc các lượt lọc trong phút qua
@@ -144,6 +146,7 @@ class Service:
             self.brain.read_images = self.doc_anh is not None and anh_zalo.kenh_reads(event.kenh_version)
             return []
         if isinstance(event, protocol.ImageData):
+            anh_luu.on_image(self, event, now)   # ảnh xin lúc tin tới: lưu cho trang Bot Zalo
             waiter = self._images.get(event.msg_id)
             if waiter is not None and not waiter.done():
                 waiter.set_result(event)
@@ -220,13 +223,16 @@ class Service:
             self.counters.add("hop_thu_loi", self.clock())
 
     def note_message(self, msg: protocol.Message, counter: str, now: float) -> None:
-        """Tin tới của cuộc trong danh sách → hộp thư (người lạ, nhóm ngoài danh sách, tin trùng thì không)."""
+        """Tin tới của cuộc trong danh sách → hộp thư (người lạ, nhóm ngoài danh sách, tin trùng thì không). Tin ảnh: xin kênh tải
+        ngay để lưu cho trang Bot Zalo (`anh_luu`), dòng hộp thư mang mã ảnh."""
         if counter in ("duplicate", "stranger", "group_other", "not_private"):
             return
         key = hop_thu.file_key(msg.group, msg.thread_id)
         if not msg.group and msg.from_name:
             self.names[key] = msg.from_name   # chat riêng: tên cuộc là tên Zalo của người đó
-        self.note_inbox(key, hop_thu.row(msg.ts_ms, "vao", "nguoi", msg.from_name, msg.kind, msg.text))
+        photo = (anh_luu.request(self, key, msg, now, fetches=anh_zalo.kenh_reads(self.kenh.version)) if msg.kind == "image"
+                 else None)
+        self.note_inbox(key, hop_thu.row(msg.ts_ms, "vao", "nguoi", msg.from_name, msg.kind, msg.text, photo))
 
     def note_sent(self, commands: list[bytes], now: float) -> None:
         """Câu bot gửi (lệnh `send`) → hộp thư của cuộc đó."""
@@ -388,12 +394,16 @@ class Service:
         """Việc mỗi phút: nhịp tim, dọn nhật ký mỗi ngày, phát hiện bản phát hành mới."""
         now = self.clock()
         self.write_status()
+        with contextlib.suppress(OSError):
+            self.photos.expire(now)   # ảnh kênh chưa trả sau 60 giây: coi là tải lỗi
         if now - self._pruned_at >= PRUNE_EVERY:
             self._pruned_at = now
             self.brain.memory.prune(now)
             self.save_memory()
             with contextlib.suppress(OSError):
                 self.logbook.prune(now)
+            with contextlib.suppress(OSError):
+                self.photos.prune(now)   # ảnh quá 90 ngày
         if os.path.realpath(self.cfg.release_link) != self.release:
             print("zalo-bot: bản phát hành đổi, thoát để systemd chạy lại", file=sys.stderr)
             self.stop.set()

@@ -31,7 +31,7 @@ lại); khuôn và cách làm ở `ghim.py`.
 Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): `web_ask` và `web_open` nhận thêm `"cuoc":"<16 hex>"` (mã cuộc trang đặt). Có mã thì ngữ
 cảnh và kết quả tra của câu trước theo từng cuộc (không theo login), và lượt vừa trả lời được ghi vào cuộc trước khi gửi về;
 `web_chats`, `web_chat`, `web_chat_del` đọc, xóa cuộc. Khuôn và cách lưu ở `cuoc.py`. Không có mã (trang cũ) thì như trước.
-`zalo_tong_quan`, `zalo_cuoc`, `zalo_gui` của trang Bot Zalo (chỉ quản lý): khuôn ở `trang_zalo.py`.
+`zalo_tong_quan`, `zalo_cuoc`, `zalo_gui`, `zalo_anh` của trang Bot Zalo (chỉ quản lý): khuôn ở `trang_zalo.py`.
 
 `web_flag` là nút "Báo sai" dưới một câu trả lời (chốt 4/12/2026): bộ não ghi một dòng nhật ký `outcome: "flagged"` cùng `ref` của
 lượt trả lời để xem lại, đếm `web_flagged`. Bộ não tự kiểm mã đó là câu `answered` của chính login này trong nhật ký, trong
@@ -114,7 +114,7 @@ class Flag:
 
 
 def parse(line: bytes) -> (Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Unpin | ghim.Open | cuoc.ListChats | cuoc.GetChat
-                          | cuoc.DeleteChat | trang_zalo.Overview | trang_zalo.ViewChat | trang_zalo.Send
+                          | cuoc.DeleteChat | trang_zalo.Overview | trang_zalo.ViewChat | trang_zalo.Send | trang_zalo.ViewPhoto
                           | nhom_zalo.ListGroups | nhom_zalo.Toggle):
     """Một dòng từ API → `Ping`, `Ask` hoặc `Flag`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
     if len(line) > MAX_LINE:

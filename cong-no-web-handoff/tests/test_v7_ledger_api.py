@@ -1029,12 +1029,19 @@ class LedgerApiTest(unittest.TestCase):
                              # COT-PHU-PHI-02: trang Loại phụ phí đọc danh mục kèm lịch sử, chỉ quản lý.
                              "/api/v7/admin/fee-types",
                              # Trang Bot Zalo: tin chat của bot và nhắn qua nick phụ, chỉ quản lý (specs/bot-zalo-trang.md).
-                             "/api/v7/bot-zalo", "/api/v7/bot-zalo/cuoc?id=abababababababab"):
+                             "/api/v7/bot-zalo", "/api/v7/bot-zalo/cuoc?id=abababababababab",
+                             # Ảnh đã lưu của tin đi qua bot (ZALO-BOT-01, lưu ảnh 11/12/2026): cũng chỉ quản lý.
+                             "/api/v7/bot-zalo/anh?id=abababababababab&ma=" + "c" * 64):
                     with self.subTest(path=path):
                         status, _, _, data = request("staff@example.test", path)
                         self.assertEqual((status, json.loads(data)["error"]), (403, "ADMIN_ONLY"))
                 self.assertEqual(self.runner.calls, [])
                 self.assertEqual(request("boss@example.test", "/api/v7/nhat-ky")[0], 200)
+                png = b"\x89PNG\r\n\x1a\n" + b"x" * 8
+                brain = {"v": 1, "type": "zalo_anh", "ok": True, "loi": None, "loai": "image/png", "du_lieu": base64.b64encode(png).decode()}
+                with patch.object(v7_api_http.v7_bot_zalo.v7_hoi, "HOI", Mock(transport=lambda *a, **k: brain)):
+                    status, kind, _, data = request("boss@example.test", "/api/v7/bot-zalo/anh?id=abababababababab&ma=" + "c" * 64)
+                self.assertEqual((status, kind, data), (200, "image/png", png))
                 for path in ("/", "/dashboard-v7.html", "/so-khach-v7-live.html", "/bang-thu.html", "/bao-cao-thang.html",
                              "/cong-no-theo-thang.html", "/zalo-chat.html", "/lich-su-ghi-so.html"):
                     with self.subTest(path=path):

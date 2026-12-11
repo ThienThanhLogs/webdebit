@@ -15,7 +15,7 @@
     kicked: ['bad', 'Nick Zalo của bot bị phiên khác đá ra'], offline: ['bad', 'Mất kết nối tới kênh Zalo'],
     error: ['bad', 'Kênh Zalo báo lỗi'], sandbox_missing: ['bad', 'Kênh Zalo không chạy: chưa chặn mạng'],
   };
-  const KIND = { image: '[ảnh]', sticker: '[sticker]', file: '[file]' };
+  const KIND = { sticker: '[sticker]', file: '[file]' };   // ảnh: bot-zalo-anh.js (ảnh nhỏ, xem lớn)
   const drafts = {};
   let overview = null, current = null, shownJson = '', loading = false, sending = false;
   let openId = CHAT_ID.test(location.hash.slice(1)) ? location.hash.slice(1) : null;
@@ -71,7 +71,8 @@
 
   function bubble(item) {
     const who = item.tu === 'bot' ? 'Bot trả lời' : item.tu === 'web' ? `${item.ten || 'Quản lý'} gửi từ web` : item.ten || 'Người nhắn';
-    const body = item.loai === 'text' ? `<div class="body">${esc(item.chu ?? '')}</div>` : `<div class="body other">${KIND[item.loai] ?? '[tin khác]'}</div>`;
+    const body = item.loai === 'text' ? `<div class="body">${esc(item.chu ?? '')}</div>`
+      : item.loai === 'image' ? window.BotZaloAnh.html(item) : `<div class="body other">${KIND[item.loai] ?? '[tin khác]'}</div>`;
     return `<div class="bz-msg${item.chieu === 'ra' ? ' own' : ''}${item.tu === 'web' ? ' web' : ''}"><div class="meta">`
       + `<span class="who">${esc(who)}</span><time>${hm(item.luc)}</time></div>${body}</div>`;
   }
@@ -92,6 +93,7 @@
       return head + bubble(item);
     }).join('') : '<p class="empty">Chưa có tin nào đi qua bot trong cuộc này.</p>';
     if (atEnd) box.scrollTop = box.scrollHeight;
+    window.BotZaloAnh.watch(box, chat.id);
   }
 
   function clearDetail() {
