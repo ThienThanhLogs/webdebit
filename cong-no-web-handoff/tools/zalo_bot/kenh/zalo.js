@@ -227,6 +227,18 @@ class ZaloSession extends EventEmitter {
     }
   }
 
+  // Tên một nhóm cho trang Bot Zalo (getGroupInfo của zca-js); lỗi hay không có thì null, không đổi trạng thái phiên.
+  async groupName(groupId) {
+    if (!this.api || this.state !== "online") return null;
+    try {
+      const info = await this.api.getGroupInfo(groupId);
+      return core.nameOf(info?.gridInfoMap?.[groupId]?.name);
+    } catch {
+      this.emit("note", "group_name_failed");
+      return null;
+    }
+  }
+
   async typing(threadId, group = false) {
     if (!this.api || this.state !== "online") return;
     try {

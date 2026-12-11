@@ -1015,7 +1015,7 @@ class LedgerApiTest(unittest.TestCase):
             try:
                 for path in ("/may-chay.html", "/viec-can-lam.html", "/doi-xe.html", "/thong-tin-cty.html",
                              "/nhat-ky-cong-viec.html", "/theo-doi-viec.html", "/doi-no.html", "/sheet-trip-queue.html", "/thu-chi.html",
-                             "/loai-phu-phi.html"):
+                             "/loai-phu-phi.html", "/bot-zalo.html"):
                     with self.subTest(path=path):
                         status, kind, _, data = request("staff@example.test", path)
                         self.assertEqual((status, kind), (403, "text/html; charset=utf-8"))
@@ -1027,7 +1027,9 @@ class LedgerApiTest(unittest.TestCase):
                              # QUYEN-01 sửa đổi 30/11/2026: Thu chi chỉ quản lý, cả hai đường đọc.
                              "/api/v7/cash-chat", "/api/v7/cash-chat/targets", "/api/v7/cash-chat/review",
                              # COT-PHU-PHI-02: trang Loại phụ phí đọc danh mục kèm lịch sử, chỉ quản lý.
-                             "/api/v7/admin/fee-types"):
+                             "/api/v7/admin/fee-types",
+                             # Trang Bot Zalo: tin chat của bot và nhắn qua nick phụ, chỉ quản lý (specs/bot-zalo-trang.md).
+                             "/api/v7/bot-zalo", "/api/v7/bot-zalo/cuoc?id=abababababababab"):
                     with self.subTest(path=path):
                         status, _, _, data = request("staff@example.test", path)
                         self.assertEqual((status, json.loads(data)["error"]), (403, "ADMIN_ONLY"))

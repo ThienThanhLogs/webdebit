@@ -8,6 +8,7 @@ const MAX_LINE = 16384;
 const MAX_TEXT_OUT = 2000;
 const ID = /^[0-9A-Za-z_.:-]{1,64}$/;
 const CODE = /^[a-z_]{1,40}$/;
+const MAX_NAME = 100; // tên người gửi, tên nhóm gửi lên bộ não (trang Bot Zalo): dài hơn thì cắt
 const THREAD_USER = 0; // ThreadType.User của zca-js (models/Enum.ts)
 const THREAD_GROUP = 1; // ThreadType.Group: tin nhóm chuyển lên bộ não kèm `thread_type`, bộ não chỉ trả lời nhóm trong danh sách
 // msgType của zca-js (utils.ts): chữ là "webchat" với content là chuỗi; còn lại content là object.
@@ -38,7 +39,15 @@ function normalize(message) {
   const text = kind === "text" ? data.content : null;
   if (kind === "text" && !text.trim()) return { drop: "empty" };
   const line = { v: PROTOCOL_VERSION, type: "message", msg_id: msgId, thread_id: threadId, from_id: fromId, ts, kind, text };
+  const fromName = nameOf(data.dName);
+  if (fromName) line.from_name = fromName;
   return { line: group ? { ...line, thread_type: "group" } : line };
+}
+
+// Tên Zalo đặt (tên người gửi `dName`, tên nhóm): chuỗi bỏ khoảng trắng hai đầu, cắt MAX_NAME; khác thì null.
+function nameOf(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  return value.trim().slice(0, MAX_NAME);
 }
 
 function encode(payload) {
@@ -59,6 +68,7 @@ function parseCommand(raw) {
   if (threadType !== "user" && threadType !== "group") return { drop: "bad_thread_type" };
   const group = threadType === "group";
   if (data.type === "typing") return { command: { type: "typing", threadId: data.thread_id, group } };
+  if (data.type === "group_name") return { command: { type: "group_name", threadId: data.thread_id } };
   if (data.type !== "send") return { drop: "bad_type" };
   if (typeof data.ref !== "string" || !ID.test(data.ref)) return { drop: "bad_ref" };
   if (typeof data.text !== "string" || !data.text || data.text.length > MAX_TEXT_OUT) return { drop: "bad_text" };
@@ -166,6 +176,6 @@ function vnClock(ms) {
 }
 
 module.exports = {
-  PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, ID, CODE, THREAD_USER, THREAD_GROUP,
-  kindOf, normalize, encode, parseCommand, LineBuffer, Backoff, CloseJudge, Recent, vnClock,
+  PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, MAX_NAME, ID, CODE, THREAD_USER, THREAD_GROUP,
+  kindOf, normalize, nameOf, encode, parseCommand, LineBuffer, Backoff, CloseJudge, Recent, vnClock,
 };

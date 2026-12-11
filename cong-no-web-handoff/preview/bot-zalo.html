@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Bot Zalo: tình trạng kênh và bot, tin đi qua bot của từng người và nhóm trong danh sách, nhắn qua nick phụ. Chỉ quản lý.">
+  <title>Công nợ HTH · Bot Zalo</title>
+  <link rel="stylesheet" href="cong-no-theme.css">
+  <link rel="stylesheet" href="bot-zalo.css">
+  <link rel="stylesheet" href="app-nav.css">
+<link rel="stylesheet" href="hoi-dap.css">
+<link rel="stylesheet" href="ban-moi.css">
+</head>
+<body class="bz">
+  <div id="demo-banner" hidden role="status"></div>
+  <aside class="app-nav" data-active="bot-zalo"></aside>
+  <main class="page app-page">
+    <div class="page-head topbar">
+      <h1>Bot Zalo</h1>
+      <time class="asof" id="as-of"></time>
+      <div class="live-controls"><button id="refresh" class="bz-icon" type="button" aria-label="Đọc lại"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
+    </div>
+    <div id="error" class="bz-error" role="alert" hidden></div>
+    <p id="loading" class="bz-loading">Đang tải…</p>
+    <section id="status" class="bz-status" aria-label="Tình trạng bot" hidden>
+      <p class="bz-st"><span id="st-kenh" class="bz-kenh"><span class="dot" aria-hidden="true"></span><b id="st-kenh-text"></b></span> <span id="st-kenh-sub" class="sub"></span></p>
+      <p class="bz-st"><span class="lbl">Tự trả lời</span> <b id="st-bat"></b></p>
+      <p class="bz-st"><span class="lbl">Hôm nay</span> <span id="st-today"></span></p>
+      <p class="bz-st"><span class="lbl">Tiền model</span> <span id="st-money" class="num"></span></p>
+    </section>
+    <div id="chat" class="bz-chat" hidden>
+      <section class="bz-pane bz-list" aria-labelledby="list-title">
+        <div class="bz-pane-head"><h2 id="list-title">Cuộc trò chuyện</h2><span id="count" class="count"></span></div>
+        <div id="chats" class="bz-chats"></div>
+        <p class="bz-note">Người và nhóm trong danh sách của bot. Chỉ có tin đi qua bot, không có tin cũ trong Zalo.</p>
+      </section>
+      <section class="bz-pane bz-detail" aria-labelledby="title">
+        <div class="bz-pane-head">
+          <button type="button" class="bz-icon back-list" id="back-list" aria-label="Về danh sách cuộc">←</button>
+          <div class="title-box"><h2 id="title">Chọn một cuộc</h2><small id="subtitle"></small></div>
+        </div>
+        <div id="messages" class="bz-messages" aria-live="polite"><p class="empty">Chọn một cuộc bên trái để xem tin.</p></div>
+        <form id="composer" class="bz-composer" novalidate hidden>
+          <label class="sr-only" for="text">Tin nhắn gửi qua bot</label>
+          <div class="row">
+            <textarea id="text" rows="1" maxlength="2000" placeholder="Nhắn qua bot…" aria-describedby="send-note"></textarea>
+            <button type="submit" class="bz-btn primary" id="send">Gửi</button>
+          </div>
+          <p id="send-error" class="bz-send-error" role="alert" hidden></p>
+          <p id="send-note" class="bz-hint"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+  <script src="cong-no-format.js"></script>
+  <script src="cong-no-net.js"></script>
+  <script src="ban-moi.js"></script>
+  <script src="dashboard-v7-model.js"></script>
+  <script src="viec-can-lam-table.js"></script>
+  <script src="tim-cont.js"></script>
+  <script src="app-nav.js"></script>
+  <script src="bot-zalo-ui.js"></script>
+  <script src="hoi-dap-chu.js"></script>
+  <script src="hoi-dap-chung.js"></script>
+  <script src="hoi-dap.js"></script>
+</body>
+</html>

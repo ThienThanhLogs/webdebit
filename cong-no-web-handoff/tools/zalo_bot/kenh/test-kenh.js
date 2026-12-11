@@ -29,6 +29,13 @@ test("tin chữ chat riêng thành dòng message; mã số lớn đổi sang chu
   assert.equal(core.normalize(userMessage({}, { msgType: "chat.voice", content: {} })).line.kind, "other");
 });
 
+test("tên Zalo người gửi đi kèm dòng message nếu có (trang Bot Zalo): bỏ khoảng trắng, cắt 100 ký tự", () => {
+  assert.equal(core.normalize(userMessage({}, { dName: "  Chủ  " })).line.from_name, "Chủ");
+  assert.equal(core.normalize(userMessage({}, { dName: "x".repeat(300) })).line.from_name.length, core.MAX_NAME);
+  assert.equal("from_name" in core.normalize(userMessage({}, { dName: "   " })).line, false);
+  assert.equal("from_name" in core.normalize(userMessage({}, { dName: 5 })).line, false);
+});
+
 test("tin nhóm đi lên kèm thread_type group: thread là mã nhóm, from là người nhắn; bộ não lọc nhóm", () => {
   assert.deepEqual(core.normalize(userMessage({ type: 1, threadId: "group-1" }, { uidFrom: "3333" })).line, {
     v: 1, type: "message", msg_id: "5001", thread_id: "group-1", from_id: "3333", ts: TS, kind: "text", text: "khách A còn nợ bao nhiêu",
@@ -58,6 +65,8 @@ test("lệnh từ bộ não: chỉ gửi tin và báo đang gõ, sai khuôn thì
   assert.equal(core.parseCommand(JSON.stringify({ v: 1, type: "typing", thread_id: "g-1", thread_type: "group" })).command.group, true);
   assert.equal(core.parseCommand(JSON.stringify({ ...send, thread_type: "user" })).command.group, false);
   assert.equal(core.parseCommand(JSON.stringify({ ...send, thread_type: "kenh" })).drop, "bad_thread_type");
+  assert.deepEqual(core.parseCommand(JSON.stringify({ v: 1, type: "group_name", thread_id: "7777" })).command, { type: "group_name", threadId: "7777" });
+  assert.equal(core.parseCommand(JSON.stringify({ v: 1, type: "group_name", thread_id: "../x" })).drop, "bad_thread_id");
   assert.equal(core.parseCommand("rác").drop, "bad_json");
   assert.equal(core.parseCommand(JSON.stringify({ ...send, v: 2 })).drop, "bad_version");
   assert.equal(core.parseCommand(JSON.stringify({ ...send, type: "delete" })).drop, "bad_type");
@@ -132,6 +141,10 @@ function fakeZca({ loginFails = 0, qr = null } = {}) {
     }
     async sendMessage(content, threadId, type) { this.sent.push({ content, threadId, type }); return { message: { msgId: 1 } }; }
     async sendTypingEvent(threadId, type) { this.typed.push({ threadId, type }); return { status: 0 }; }
+    async getGroupInfo(groupId) {
+      if (groupId === "hong") throw new Error("zalo");
+      return { gridInfoMap: groupId === "g" ? { g: { name: " Test " } } : {} };
+    }
   }
   class Zalo {
     constructor(options) { made.options.push(options); }
@@ -194,6 +207,17 @@ test("đăng nhập bằng file, tắt checkUpdate và logging, nhận tin, tr�
   assert.equal(api.sent[2].content.quote.msgId, "6001");
   await h.session.typing("g", true);
   assert.deepEqual(api.typed[1], { threadId: "g", type: 1 });
+});
+
+test("tên nhóm cho trang Bot Zalo: lấy từ getGroupInfo; không có, lỗi hay chưa online thì null", async () => {
+  const h = harness();
+  assert.equal(await h.session.groupName("g"), null);   // chưa đăng nhập
+  await h.session.start();
+  h.made.apis[0].listener.emit("connected");
+  assert.equal(await h.session.groupName("g"), "Test");
+  assert.equal(await h.session.groupName("khac"), null);
+  assert.equal(await h.session.groupName("hong"), null);
+  assert.equal(h.session.state, "online");
 });
 
 test("rớt mạng thì đăng nhập lại bằng API mới theo nhịp chờ; bị đá thì dừng tự nối", async () => {
