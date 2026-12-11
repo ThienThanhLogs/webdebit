@@ -926,7 +926,12 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Cùng khuôn với menu chung app-nav.css (25/11/2026): ô tối thiểu 50px, đệm trên dưới 2px, cách đều 3px (56px, 4px, 4px tới khi
    thêm mục Lịch sử 4/12/2026), Quản trị ở đáy dải. Đo bằng DejaVu Sans như CI Ubuntu ("Tìm khách" cũng xuống hai dòng): đáy mục cuối 552px.
    6/12/2026 thêm mục Hỏi đáp (HOI-MAN-01 mục 3), tám mục: ô tối thiểu 44px, đệm 1px, cách đều 2px như app-nav.css; ô Tìm kiếm cùng khuôn, tối thiểu 48px. CI Ubuntu (DejaVu Sans) đo đáy Quản trị 560,19px khi ô Tìm kiếm giữ đệm 2px cách 4px tối thiểu 52px, nên thu cả ô này. */
-.topbar>nav a,.topbar .picker-open{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-height:44px;margin:0 4px;padding:1px;border:0;border-radius:10px;background:transparent;color:#c3d1e0;text-decoration:none}
+/* MENU-NHAN-NGAN-01 (11/12/2026): như app-nav.css, nhãn một dòng ("Nợ tháng", "Báo cáo"; tên đủ ở title), ô tối thiểu 48px,
+   mục đang mở có vạch 3px --nav-active sát mép trái và nét biểu tượng đậm hơn. Chỗ cao thêm lấy từ nút ☰ đã ẩn ở màn máy tính. */
+.topbar>nav a,.topbar .picker-open{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:48px;margin:0 4px;padding:0 2px;border:0;border-radius:10px;background:transparent;color:#c3d1e0;text-decoration:none}
+.topbar>nav a.active::before{content:"";position:absolute;left:-4px;top:10px;bottom:10px;width:3px;background:var(--nav-active)}
+.topbar>nav a.active svg{stroke-width:2.3}
+.topbar.expanded>nav a.active::before{left:-8px}
 .topbar>nav a.nav-admin,.topbar.expanded>nav a.nav-admin{margin-top:auto}
 .topbar .picker-open{min-height:48px}
 .topbar>nav a span,.picker-open span{position:static;width:auto;height:auto;max-width:none;overflow:visible;clip-path:none;white-space:normal;font-size:13px;font-weight:600;line-height:1.15;text-align:center;text-wrap:balance}

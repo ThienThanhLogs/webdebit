@@ -166,7 +166,7 @@ test('Trang Hỏi đáp: màn chào giữa khung, bốn gợi ý, ô gõ sẵn s
   // HOI-MAN-01 mục 3 (người dùng chốt 6/12/2026): menu có mục Hỏi đáp sau Lịch sử, đang sáng; tám mục lọt khung 560, Quản trị không tràn.
   const items = page.locator('.app-nav nav a');
   assert.deepEqual((await items.allInnerTexts()).map(text => text.split('\n')[0]),
-    ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử', 'Hỏi đáp', 'Quản trị']);
+    ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp', 'Quản trị']);
   assert.equal(await page.locator('.app-nav nav a.active').getAttribute('href'), '/hoi-dap.html');
   const last = await items.last().boundingBox();
   assert.ok(last.y + last.height <= 560, `Quản trị trong khung: ${JSON.stringify(last)}`);

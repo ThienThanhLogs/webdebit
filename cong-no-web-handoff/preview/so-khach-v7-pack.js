@@ -780,12 +780,13 @@ globalThis.AppNav = (() => {
   const ICON_HOI_DAP = '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path>';
   // QUYEN-02 (20/11/2026): các trang làm sổ cho mọi người (năm trang, thêm Lịch sử ghi sổ từ 4/12/2026, Hỏi đáp từ 6/12/2026); quản lý có thêm một mục Quản trị (vào thẳng Việc cần làm, mang số
   // "sổ còn việc"), các màn quản lý chuyển nhau bằng dải thẻ ở đầu trang.
+  // MENU-NHAN-NGAN-01 (11/12/2026): nhãn trên dải một dòng; tên đủ của trang ở phần tử thứ năm, hiện khi rê chuột (title).
   const PAGES = [
     ['tong-quan', '/dashboard-v7.html', 'Tổng quan', '<rect x="4" y="4" width="7" height="7" rx="1"></rect><rect x="13" y="4" width="7" height="7" rx="1"></rect><rect x="4" y="13" width="7" height="7" rx="1"></rect><rect x="13" y="13" width="7" height="7" rx="1"></rect>'],
-    ['theo-thang', '/cong-no-theo-thang.html', 'Công nợ theo tháng', '<rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path>'],
+    ['theo-thang', '/cong-no-theo-thang.html', 'Nợ tháng', '<rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path>', 'Công nợ theo tháng'],
     ['so-khach', '/so-khach-v7-live.html', 'Sổ khách', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"></path><path d="M5 17a3 3 0 0 1 3-3h11"></path>'],
     ['bang-thu', '/bang-thu.html', 'Bảng thu', '<rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6.5 9.5v.01M17.5 14.5v.01"></path>'],
-    ['bao-cao-thang', '/bao-cao-thang.html', 'Báo cáo tháng', '<path d="M5 3h10l4 4v14H5z"></path><path d="M15 3v4h4M8 17v-3M12 17v-6M16 17v-4"></path>'],
+    ['bao-cao-thang', '/bao-cao-thang.html', 'Báo cáo', '<path d="M5 3h10l4 4v14H5z"></path><path d="M15 3v4h4M8 17v-3M12 17v-6M16 17v-4"></path>', 'Báo cáo tháng'],
     // LICH-SU-GHI-SO-01 (4/12/2026): mọi lần ghi vào sổ theo ngày, cho mọi người; trước là tab Đã làm trong Việc cần làm (chỉ quản lý).
     // Đồng hồ quay ngược theo bộ Lucide "history" (giấy phép ISC).
     ['lich-su-ghi-so', '/lich-su-ghi-so.html', 'Lịch sử', ICON_LICH_SU],
@@ -819,7 +820,7 @@ globalThis.AppNav = (() => {
       + `<label class="search">${svg('<circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path>')}<span class="search-label">Tìm kiếm</span>`
       + '<input id="customer-search" type="search" aria-label="Tìm khách, mặt hàng hoặc số cont" placeholder="Khách, mặt hàng, số cont" autocomplete="off">'
       + '<div id="customer-results" role="listbox" hidden></div></label>'
-      + `<nav aria-label="Điều hướng chính">${PAGES.map(([id, href, label, paths]) => `<a${navClass(id, active)} href="${href}">`
+      + `<nav aria-label="Điều hướng chính">${PAGES.map(([id, href, label, paths, full]) => `<a${navClass(id, active)} href="${href}"${full ? ` title="${full}"` : ''}>`
         + `${svg(paths)}${label}${id === 'quan-tri' ? '<span class="badge" id="todo-badge" data-todo-badge hidden></span>' : ''}</a>`).join('')}</nav>`;
     mountTabs(root.dataset.active);
     root.querySelector('#nav-toggle').addEventListener('click', event => {

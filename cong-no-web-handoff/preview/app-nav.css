@@ -20,10 +20,16 @@
 .app-nav>button:hover{background:#21405f;color:#fff}
 .app-nav nav{display:flex;flex:1;flex-direction:column;gap:2px;margin-top:4px;padding-top:6px;
   background:linear-gradient(#ffffff24,#ffffff24) 14px 0/calc(100% - 28px) 1px no-repeat}
-.app-nav nav a{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;margin:0 4px;padding:1px;
+/* MENU-NHAN-NGAN-01 (11/12/2026, người dùng chốt phương án A trên canvas): nhãn một dòng ("Nợ tháng", "Báo cáo"; tên đủ ở
+   title và tiêu đề trang), mọi ô tối thiểu 48px. Màn máy tính không còn ☰ (10/12/2026) nên dư 42px: tám mục 48px cộng ô Tìm
+   kiếm vẫn lọt 1280×560, kể cả khi phông rộng (DejaVu Sans của CI) làm nhãn hai chữ xuống dòng và ô cao hơn 48px.
+   Mục đang mở: thêm vạch 3px màu --nav-active sát mép trái dải và nét biểu tượng đậm hơn, ngoài nền sáng có sẵn. */
+.app-nav nav a{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;margin:0 4px;padding:0 2px;
   border-radius:10px;font-size:13px;line-height:1.15;font-weight:600;text-align:center;text-wrap:balance;color:#c3d1e0;text-decoration:none}
 .app-nav nav a:hover{--ring:#21405f;background:#21405f;color:#fff}
 .app-nav nav a.active{--ring:#2a5179;background:#2a5179;color:#fff}
+.app-nav nav a.active::before{content:"";position:absolute;left:-4px;top:10px;bottom:10px;width:3px;background:var(--nav-active)}
+.app-nav nav a.active svg{stroke-width:2.3}
 .app-nav nav a:focus-visible,.app-nav>button:focus-visible{outline:2px solid #6da7ec;outline-offset:2px}
 /* Số "sổ còn việc": chấm nhỏ ở góc trên phải biểu tượng, viền cùng màu nền ô để không dính vào nét vẽ. */
 .app-nav .badge{position:absolute;top:3px;left:calc(50% + 5px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#e8a33d;color:#1a1a19;
@@ -81,6 +87,7 @@ body:has(> .app-nav) > #demo-banner{margin-left:76px}
   .app-nav.menu-open nav a{flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;margin:0 8px;padding:0 14px;font-size:15px;text-align:left}
   .app-nav.menu-open .badge{position:static;margin-left:auto;box-shadow:none}
   .app-nav.menu-open nav a.nav-admin{margin-top:auto}
+  .app-nav.menu-open nav a.active::before{left:-8px}
   .app-nav.menu-open .search:not(:focus-within){width:auto;height:48px;margin:0 8px;padding:0 14px;flex-direction:row;justify-content:flex-start;gap:12px}
   .app-nav.menu-open .search:not(:focus-within) .search-label{font-size:15px}
   .app-nav:not(.menu-open){position:absolute;bottom:auto;width:60px;padding:6px;background:transparent}
