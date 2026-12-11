@@ -525,3 +525,7 @@ Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt the
 ## Tra cứu đúng và đủ (7/12/2026)
 
 Bốn nhóm yêu cầu và kiểm chấp nhận ở [spec tra cứu](bot-tra-cuu-du-viec.md). Công cụ thêm: `chi_tiet_viec` (quản lý), `container_trung` và `khoang_thoi_gian`; tìm khách thêm gợi ý gần đúng có bước chọn; danh sách nợ thêm so sánh tuổi nợ chính xác. Đang phát triển, chưa triển khai.
+
+## Zalo dùng Hermes (11/12/2026)
+
+Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#zalo-dùng-hermes--đã-chốt-11122026). Câu hỏi Zalo (chat riêng, nhóm trong danh sách) của login thuộc `hermes_web` do Hermes web trả lời qua `Service.web_answerer`, không thì bộ cũ; Hermes không tới được thì về bộ cũ. Kênh chỉ hiện chữ nên phiên Hermes mở với `screens=False`: `dung_man`, `phieu_thu_nhap`, `mo_dung_cho` bị từ chối (`khong_co_cong_cu_nay`), màn, phiếu nháp và nút mở bị bỏ. Bộ kiểm số, dòng chân, ngữ cảnh 10 lượt/2 giờ và hạn mức 10 USD/ngày chung giữ nguyên; nhật ký thêm `bo`. Đang phát triển, chưa triển khai.

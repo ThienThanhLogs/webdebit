@@ -48,6 +48,8 @@ DOWN_HTTP = {502, 503}
 SESSION_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 ROLE_WORDS = {"admin": "quản lý", "user": "người dùng"}
 TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
+TEXT_ONLY_LINE = ("Kênh: Zalo, chỉ hiện chữ. Không dùng dung_man, phieu_thu_nhap, mo_dung_cho; trả lời bằng chữ ngắn, "
+                  "không nhắc \"màn\", \"bảng bên cạnh\" hay nút.\n")
 STATUS_SECONDS = 5
 MAX_REPLY = 1 << 20
 
@@ -200,10 +202,11 @@ class HermesAnswerer:
         ready = [*extra, *tra_truoc.run(ctx, question, recipe)]
         out.prefetched = len(ready)
         ticket = self.sessions.open(ctx, question, [*seed, *(lookup.result for lookup in ready)],
-                                    [*recipe, *((lookup.name, lookup.args) for lookup in ready)], [lookup.name for lookup in ready])
+                                    [*recipe, *((lookup.name, lookup.args) for lookup in ready)], [lookup.name for lookup in ready],
+                                    text_only=not screens)
         watch = StepWatch(self.sessions, ticket, progress, sent=len(extra)) if progress is not None else None
         try:
-            result = self._run(ticket, question, history, started, out, asker.role, previous, ready, think)
+            result = self._run(ticket, question, history, started, out, asker.role, previous, ready, think, screens)
             result.man = result.man if screens else None   # màn chỉ đi kèm kênh có ngăn vẽ (trang Hỏi đáp)
             result.viec = result.viec if screens else []   # phiếu nháp cũng vậy (HOI-LAM-01 mục 1)
             result.mo_them = result.mo_them if screens else []   # nút mở đúng chỗ cũng vậy (HOI-LAM-01 mục 4)
@@ -226,9 +229,10 @@ class HermesAnswerer:
 
     def _run(self, ticket: str, question: str, history, started: float, out: model.Answer, role: str,
              previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = (),
-             think: Callable[[str], None] | None = None) -> model.Answer:
+             think: Callable[[str], None] | None = None, screens: bool = True) -> model.Answer:
         # Vai trò chỉ để Hermes chọn lời (kỹ năng gioi-thieu, viec-quan-ly); công cụ vẫn chặn theo vai trò mang trong phiên.
-        first = (f"Mã phiên: {ticket}\nVai trò người hỏi: {ROLE_WORDS.get(role, ROLE_WORDS['user'])}\n\n"
+        first = (f"Mã phiên: {ticket}\nVai trò người hỏi: {ROLE_WORDS.get(role, ROLE_WORDS['user'])}\n"
+                 f"{'' if screens else TEXT_ONLY_LINE}\n"
                  f"{model.with_history(question, history, started, previous, ready)}")
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": first}]
         session_id: str | None = None

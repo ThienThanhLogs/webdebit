@@ -248,3 +248,14 @@ Chi tiết do Claude đặt (ĐỀ XUẤT trong mục tiêu đã chốt):
 - **Gom nhật ký:** `tools/zalo_bot/xem_nhom.py` (chỉ đọc, in ra stdout, không ghi file): từng lượt gồm câu hỏi, câu trả lời, kết quả, công cụ, giờ, tiền, bộ lọc, báo sai và tin người nhắn trong 5 phút sau. Cách chạy ở [runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Dữ liệu có tên khách, số tiền thật nên chỉ ra màn hình, không vào repo.
 
 Không đổi DB, quyền, hạn mức hay luật tiền. Triển khai khi merge qua `Deploy hao` (bộ não tự chạy lại khi bản phát hành đổi). CÒN MỞ: hộp thư chưa lưu mã tin, nên `xem_nhom` nối theo chữ câu hỏi rồi theo giờ (ghi rõ `noi` mỗi lượt).
+
+## Zalo dùng Hermes — ĐÃ CHỐT 11/12/2026
+
+Người dùng chốt trong chat 11/12/2026 ("làm 1") sau khi Claude nêu đề xuất: cho kênh Zalo dùng Hermes web như trang web.
+
+- **Phạm vi**: câu hỏi qua Zalo (chat riêng và nhóm nội bộ có trong danh sách) của login có trong `hermes_web` (hay mục `"*"`) do Hermes web trả lời, cùng luật chọn như web (`Service.web_answerer`). Trong nhóm, Hermes được chọn theo login của dòng nhóm (người bật nhóm trong danh sách), không theo người nhắn. Login khác vẫn bộ cũ. Hermes không tới được thì câu đó về bộ cũ, như web.
+- **Zalo chỉ hiện chữ**: phiên Hermes của câu Zalo mở với cờ chỉ-chữ. Các công cụ chỉ có trên trang Hỏi đáp (`dung_man`, `phieu_thu_nhap`, `mo_dung_cho`) trả `khong_co_cong_cu_nay` như kết quả thường (không tính vào 8 lần tra, không kích cầu dao MCP), và dòng đầu lượt người dùng nói rõ kênh Zalo. Không đổi SOUL hay kỹ năng (sát trần 20 000 ký tự). Câu trả lời vẫn qua bộ kiểm số và dòng chân của bot.
+- **Giữ nguyên**: ngữ cảnh hỏi nối tiếp (10 lượt, 2 giờ theo cuộc, "mới" xóa), hạn mức chung 10 USD/ngày, quyền theo vai trò web của người hỏi.
+- **Nhật ký** kênh Zalo ghi thêm `bo` ("hermes" hay "bot"); bộ đếm thêm `hermes` và `hermes_down`.
+- **Chi phí đã nêu khi chốt**: mỗi câu đắt hơn khoảng 2–3 lần (khoảng 0,025–0,067 USD so với 0,02–0,03 USD) và chậm hơn vài giây.
+- **Trạng thái**: ĐÃ CODE, CHƯA TRIỂN KHAI, chưa đo trên hao.
