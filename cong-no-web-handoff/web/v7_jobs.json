@@ -86,7 +86,7 @@
      "machine": "hao", "kind": "systemd-service", "ref": "v7-zalo-kenh",
      "every": "luôn chạy", "late_after": null, "writes_money": false, "alert": "zalo", "stop": "`systemctl stop v7-zalo-kenh`",
      "code": {"repo": "webdebit", "path": "/opt/webdebit-zalo-kenh", "pin": "ghim-tay"},
-     "status": "on", "reason": "cài 11/12/2026, chờ quét QR nick phụ"},
+     "status": "on"},
     {"id": "hermes-so", "name": "Công cụ tra sổ cho Hermes", "does": "mỗi kết nối một tiến trình `v7_hermes_so.py`, user `v7hermes`", "machine": "hao", "kind": "systemd-socket",
      "ref": "v7-hermes-so.socket", "every": "khi Hermes gọi", "late_after": null, "writes_money": false, "alert": "khong",
      "stop": "`systemctl stop v7-hermes-so.socket`", "code": {"repo": "webdebit", "path": "/srv/v7/auto-releases/current", "pin": "deploy-hao"}, "status": "on"},
