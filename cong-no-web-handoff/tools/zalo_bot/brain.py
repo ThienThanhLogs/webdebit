@@ -167,7 +167,7 @@ class Service:
             self.counters.add("sent_ok" if event.ok else "sent_failed", now)
             if event.ok and event.msg_id and event.ref not in self.waiting:
                 # Mã tin bot vừa trả lời (kênh 0.5.0; không tính tin quản lý gõ trên trang): trích lại tin này là gọi thẳng bot.
-                self.brain.bot_sent(event.msg_id, now)
+                self.brain.bot_sent(event.msg_id, now, event.ref)
                 self.save_memory()
             waiter = self.waiting.get(event.ref)
             if waiter is not None and not waiter.done():

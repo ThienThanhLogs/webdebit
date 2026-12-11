@@ -234,3 +234,17 @@ Người dùng giao mục tiêu (chat, 6/12/2026): bot hỏi đáp "toàn diện
 Triển khai tự động khi merge qua `Deploy hao`. Không đổi DB, quyền, hạn mức hay luật tiền.
 
 Thêm 7/12/2026, cùng mục tiêu đó: **`loai_phu_phi`**, trang Loại phụ phí (COT-PHU-PHI-02), chỉ quản lý như trang: tên loại, phí dịch vụ hay chi hộ, cộng hay trừ vào tiền chuyến, còn dùng không, số chuyến và số sổ đang có. Không gửi nhật ký sửa loại. Đối chiếu menu: mọi trang trong menu đã có công cụ đọc, trừ Đòi nợ (đã ẩn, NHAC-NO-01) và Thông tin công ty (có số tài khoản ngân hàng, đã loại từ đầu).
+
+## Báo sai trên Zalo — ĐÃ CHỐT 11/12/2026
+
+Người dùng (chat, 11/12/2026): "mình cũng muốn dựa vào log trong nhóm chat đó để cải thiện bot á, nhóm đó dùng để ng dùng test và xem bot hạn chế ở đâu để cải thiện". Claude đề xuất ba bước, người dùng đồng ý và chọn đọc nhật ký khi người dùng nhắn "xem nhóm test" (không chạy theo giờ). Bước 1 và 2 là mục này; bước 3 (đọc bản gom, viết danh sách chỗ yếu) do phiên điều phối làm tay.
+
+Chi tiết do Claude đặt (ĐỀ XUẤT trong mục tiêu đã chốt):
+
+- **Báo sai:** người thử trả lời (trích) một tin do bot gửi, chữ bắt đầu bằng "sai", "chưa đúng" hay "không đúng" (bỏ dấu, chữ thường, bỏ @tên đầu câu), ví dụ "sai, khách này trả rồi". Trong nhóm bắt buộc trích (tránh nhầm "sai" trong chuyện phiếm). Chat riêng thêm một trường hợp: không trích gì mà bot vừa trả lời trong 30 phút qua thì gắn vào câu đó. Tin trích bot mà chữ khác như cũ gọi bot.
+- **Không tốn model:** không qua bộ lọc nhóm, không gọi model, không tính cầu dao 20 câu/giờ. Bot đáp "Đã ghi, cảm ơn." theo nhịp 6 tin/phút và, trong nhóm, giới hạn câu cố định 10 phút mỗi nhóm; hết lượt thì không đáp nhưng vẫn ghi nhật ký. Tin báo sai vẫn vào hộp thư như tin thường.
+- **Gắn đúng câu bị chê:** bộ não nhớ ref lệnh gửi → mã tin câu hỏi (`core.Brain._asked`); kênh 0.5.0 báo mã tin bot đã gửi trong dòng `sent` thì ghi `Memory.bot_asks` (mã tin bot → mã tin câu hỏi, lưu trong `brain-state.json`, giữ như `bot_msgs` 7 ngày). Câu trả lời nhiều tin: mỗi tin trỏ về cùng một câu hỏi. Tin bot gửi trước bản này (chưa có `bot_asks`) vẫn ghi báo sai nhưng `msg_id` rỗng.
+- **Nhật ký:** một dòng `outcome: "flagged"` cùng khuôn nhóm với dòng Zalo khác (`login`, `group_id` nếu nhóm, `from_id`, `kind`), `msg_id` = mã tin câu hỏi bị chê (trùng dòng `answered` của câu đó), `flag_msg_id` = mã tin báo sai, `bot_msg_id` = tin bot được trích, `ghi_chu` = chữ người thử (cắt 500 ký tự), `replies` 0 hay 1. Bộ đếm `zalo_flagged`. Cùng `outcome` với nút "Báo sai" của kênh web (`web.py` `flag`, khóa `ref` và `kenh: "web"`) để công cụ gom đọc chung.
+- **Gom nhật ký:** `tools/zalo_bot/xem_nhom.py` (chỉ đọc, in ra stdout, không ghi file): từng lượt gồm câu hỏi, câu trả lời, kết quả, công cụ, giờ, tiền, bộ lọc, báo sai và tin người nhắn trong 5 phút sau. Cách chạy ở [runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Dữ liệu có tên khách, số tiền thật nên chỉ ra màn hình, không vào repo.
+
+Không đổi DB, quyền, hạn mức hay luật tiền. Triển khai khi merge qua `Deploy hao` (bộ não tự chạy lại khi bản phát hành đổi). CÒN MỞ: hộp thư chưa lưu mã tin, nên `xem_nhom` nối theo chữ câu hỏi rồi theo giờ (ghi rõ `noi` mỗi lượt).

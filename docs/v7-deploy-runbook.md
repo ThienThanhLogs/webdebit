@@ -3202,6 +3202,15 @@ Lượt đầu chỉ in số câu và ước tính USD; thêm `--yes` để ch�
 
 **Hoàn tác:** `systemctl disable --now v7-zalo-kenh v7-zalo-bot`, xóa hai unit và `/etc/tmpfiles.d/v7-zalo-sock.conf`, `rm -rf /srv/v7/zalo-kenh` (file đăng nhập nick phụ).
 
+**Xem nhóm thử (bổ sung 11/12/2026, chỉ đọc, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#báo-sai-trên-zalo--đã-chốt-11122026)):** gom nhật ký và hộp thư của các nhóm bật thành từng lượt hỏi đáp, kèm báo sai ("sai…" trích tin bot). In ra màn hình, không ghi file; dữ liệu có tên khách và số tiền thật nên không chép vào repo hay nhật ký triển khai.
+
+```bash
+cd /srv/v7/auto-releases/current/cong-no-web-handoff/tools
+sudo -n /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.xem_nhom [--tu YYYY-MM-DD] [--den YYYY-MM-DD] [--nhom <16 hex chat_id>|--tat-ca] [--json]
+```
+
+Mặc định 7 ngày gần nhất, nhóm trong mục `groups` và nhóm bật trên trang; `--tat-ca` thêm mọi nhóm có hộp thư.
+
 ### Ô chat hỏi đáp trên web (HOI-WEB-01) — kênh web của bộ não
 
 ĐÃ CÀI trên `hao` 4/12/2026 ([nhật ký](deploys/2026-12-04-hoi-dap-web.md)).
