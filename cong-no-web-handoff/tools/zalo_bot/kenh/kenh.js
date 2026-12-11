@@ -25,9 +25,8 @@ function log(text) {
   console.log(`zalo-kenh: ${text}`);
 }
 
-// Kênh có bị chặn tới API web không: chỉ lỗi EPERM/EACCES (eBPF của systemd chặn) mới là có chặn. Nối được, bị từ chối
-// (ECONNREFUSED: tới được loopback) hay quá giờ đều coi là thiếu chặn.
-function sandboxed({ host = "127.0.0.1", port = 8780, timeoutMs = 2000, connect = net.connect } = {}) {
+// Một lần nối thử: "blocked" (EPERM/EACCES), "timeout", "open", "refused" hay "error" (lỗi khác).
+function probe({ host, port, timeoutMs, connect }) {
   return new Promise((resolve) => {
     const socket = connect({ host, port });
     let settled = false;
@@ -37,10 +36,25 @@ function sandboxed({ host = "127.0.0.1", port = 8780, timeoutMs = 2000, connect 
       socket.destroy();
       resolve(value);
     };
-    socket.setTimeout(timeoutMs, () => done(false));
-    socket.once("connect", () => done(false));
-    socket.once("error", (error) => done(error.code === "EPERM" || error.code === "EACCES"));
+    socket.setTimeout(timeoutMs, () => done("timeout"));
+    socket.once("connect", () => done("open"));
+    socket.once("error", (error) => {
+      if (error.code === "EPERM" || error.code === "EACCES") done("blocked");
+      else done(error.code === "ECONNREFUSED" ? "refused" : "error");
+    });
   });
+}
+
+// Kênh có bị chặn tới API web không. Lọc IP của systemd (eBPF) trả EPERM ở kernel cũ; kernel của hao (7.0, systemd 259,
+// đo 11/12/2026) bỏ gói tin nên lần nối chỉ quá giờ. Quá giờ trên loopback còn có thể do API treo đầy hàng chờ, nên thử thêm
+// một cổng loopback không ai nghe: không chặn thì máy từ chối ngay (ECONNREFUSED), có chặn thì cũng quá giờ hay EPERM.
+// Nối được, bị từ chối hay lỗi khác đều là thiếu chặn; cổng thử có ai nghe thì cũng coi là thiếu chặn (an toàn về phía dừng).
+async function sandboxed({ host = "127.0.0.1", port = 8780, closedPort = 9, timeoutMs = 2000, connect = net.connect } = {}) {
+  const api = await probe({ host, port, timeoutMs, connect });
+  if (api === "blocked") return true;
+  if (api !== "timeout") return false;
+  const closed = await probe({ host, port: closedPort, timeoutMs, connect });
+  return closed === "blocked" || closed === "timeout";
 }
 
 // Socket tới bộ não: tự nối lại (1 giây, gấp đôi tới 30 giây), giữ tin trong lúc đứt, kiểm từng lệnh bộ não gửi.

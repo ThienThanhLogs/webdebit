@@ -3020,7 +3020,7 @@ Task Scheduler, `authorized_keys`, Docker hay healthchecks.io thật: phần đ�
 
 ## Bot Zalo hỏi đáp (ZALO-BOT-01) — unit `v7-zalo-bot` và `v7-zalo-kenh`
 
-Bộ não `v7-zalo-bot` ĐÃ CÀI trên `hao` 4/12/2026 cho ô chat trên web ([nhật ký](deploys/2026-12-04-hoi-dap-web.md)); kênh Zalo `v7-zalo-kenh` và user `v7zalokenh` CHƯA CÀI (chờ nick phụ, P0): làm các dòng của kênh khi tới bước đó.
+Bộ não `v7-zalo-bot` ĐÃ CÀI trên `hao` 4/12/2026 cho ô chat trên web ([nhật ký](deploys/2026-12-04-hoi-dap-web.md)); kênh Zalo `v7-zalo-kenh` và user `v7zalokenh` ĐÃ CÀI 11/12/2026 ([nhật ký](deploys/2026-12-11-kenh-zalo.md)).
 
 Spec: [`specs/zalo-bot.md`](../specs/zalo-bot.md). PR-1 chỉ trả câu cố định; trả lời số từ PR-2. Cài lần đầu theo [`TU-LAM-01`](decisions/tu-lam-01.md), ghi nhật ký trong `docs/deploys/`.
 
@@ -3054,12 +3054,15 @@ Danh sách người hỏi: `{"users": [{"zalo_id": "<uid>", "login": "<login Tai
 Kênh chạy từ bản cài riêng `/opt/webdebit-zalo-kenh`, không theo deploy tự động: mã bên thứ ba cầm phiên nick phụ thì chỉ nâng có chủ đích.
 
 ```bash
-node --version    # zca-js 2.3.0 cần Node 18 trở lên
+/usr/bin/node --version    # zca-js 2.4.0 cần Node 18 trở lên; unit chạy /usr/bin/node
+NEEDRESTART_MODE=l apt-get install -y nodejs    # khi chưa có: Node của Ubuntu (22 trên hao 11/12/2026), needrestart chỉ liệt kê
 install -d -o root -g root -m 0755 /opt/webdebit-zalo-kenh
 cd /srv/v7/auto-releases/current/cong-no-web-handoff/tools/zalo_bot/kenh
 install -o root -g root -m 0644 package.json package-lock.json core.js zalo.js kenh.js /opt/webdebit-zalo-kenh/
 cd /opt/webdebit-zalo-kenh && npm ci --ignore-scripts --omit=dev --no-audit --no-fund
 ```
+
+`hao` không cài `npm` của distro (gói kéo theo nhiều gói `node-*`): chạy `npm ci` bằng npm của nvm trong nhà `aohanh`, thêm `PATH=/home/aohanh/.nvm/versions/node/<bản>/bin:$PATH` trước lệnh. `--ignore-scripts` nên không mã nào của gói chạy lúc cài; Node của nvm chỉ dùng lúc cài, unit không dùng (`ProtectHome`).
 
 `/etc/systemd/system/v7-zalo-bot.service`:
 
@@ -3141,12 +3144,14 @@ systemctl enable --now v7-zalo-bot v7-zalo-kenh
 journalctl -u v7-zalo-kenh -n 20 --no-pager
 ```
 
-Dòng `state login_required no_credentials` là đúng khi chưa quét QR. Dòng `state sandbox_missing api_reachable` nghĩa là unit thiếu chặn mạng: kênh không đăng nhập, sửa unit rồi khởi động lại.
+Dòng `state login_required no_credentials` là đúng khi chưa quét QR. Dòng `state sandbox_missing api_reachable` nghĩa là unit thiếu chặn mạng: kênh không đăng nhập, sửa unit rồi khởi động lại. Kernel của `hao` (7.0, systemd 259) bỏ gói tin bị chặn chứ không trả `EPERM`, nên lần nối thử chỉ quá giờ; từ 11/12/2026 kênh thử thêm cổng loopback 9 (không ai nghe): cũng quá giờ mới là có chặn. Kiểm tay cùng cách: `systemd-run --pipe --wait -p User=v7zalokenh -p IPAddressDeny=127.0.0.0/8 /usr/bin/curl -m 3 http://127.0.0.1:8780/` phải quá giờ.
+
+Máy canh thấy unit thì canh kênh ([`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-9122026-kênh-bot-zalo-chưa-cài)): cài xong mà chưa quét QR thì 7–20 giờ có email "nick phụ cần quét QR".
 
 **Quét QR** (người dùng quét bằng app Zalo của nick phụ trên điện thoại; không mở nick phụ trên Zalo Web hay Zalo PC):
 
 ```bash
-sudo -u v7zalokenh touch /srv/v7/zalo-kenh/login-request
+install -o v7zalokenh -g v7zalokenh -m 0600 /dev/null /srv/v7/zalo-kenh/login-request    # sudo của aohanh chỉ chạy dưới root: không dùng sudo -u
 ```
 
 Trong 10 giây kênh ghi `/srv/v7/zalo-kenh/qr.png` (3 mã liền, mỗi mã 100 giây). Claude chép ảnh về cho người dùng quét; quét xong kênh lưu `credentials.json` (0600) và xóa ảnh.
