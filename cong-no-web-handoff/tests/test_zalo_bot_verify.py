@@ -66,6 +66,18 @@ class FillTests(unittest.TestCase):
         with self.assertRaises(verify.FillError):          # một danh sách dưới khóa số đếm vẫn không trích được
             verify.fill("{t1.trips}", [{"trips": [{"date": "2026-12-01"}]}])
 
+    def test_monthly_report_counts_and_job_run_times_can_be_cited(self):
+        """Số chuyến của Báo cáo tháng và giờ lượt chạy của việc định kỳ: 11/12/2026 bộ chấm thấy cả hai bộ trả lời phải nói "chưa
+        chắc" vì các trường này không trích được."""
+        data = [{"tong": {"ALL": {"booking": 156, "sheet": None, "web": 155, "thieu": 1}}},
+                {"viec": [{"name": "booking", "last": "2026-12-11T22:05:37+07:00", "next": "2026-12-11T22:35:00+07:00"}]}]
+        text, spans = verify.fill("Tháng này {t1.tong.ALL.web} chuyến trên web, {t1.tong.ALL.booking} theo booking, thiếu "
+                                  "{t1.tong.ALL.thieu}. Lượt kiểm gần nhất {t2.viec.0.last}.", data)
+        self.assertEqual(text, "Tháng này 155 chuyến trên web, 156 theo booking, thiếu 1. Lượt kiểm gần nhất 22:05 11/12/2026.")
+        self.assertEqual(verify.check_text(text, spans, data), [])
+        with self.assertRaises(verify.FillError):          # Sheet chưa có số: không điền được, không thành 0
+            verify.fill("{t1.tong.ALL.sheet}", data)
+
     def test_money_list_and_month_table_elements_are_money(self):
         """Tuổi nợ `theo_han_vnd` (5 số) và nợ từng tháng `theo_thang_vnd` (tháng → số) trích được từng phần tử, như ô màn bot dựng.
         Trước đây bản nháp bị trả lại và Hermes gọi `tinh` `cong` một số chỉ để trỏ được (thêm một vòng model)."""
