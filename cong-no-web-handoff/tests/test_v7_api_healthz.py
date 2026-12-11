@@ -81,7 +81,7 @@ class HealthzTest(unittest.TestCase):
         bản cũ hơn trong hai file; có file thì chỉ theo bản chụp chuyến, kể cả khi không còn `prices.json`."""
         os.utime(self.prices, (900_000, 900_000))
         marker = self.sheet.with_name("debt-sheet-off")
-        with patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+        with patch("v7_book_match.DEBT_SHEET_OFF_PATH", str(marker)):
             self.assertEqual(v7_api_guard.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 100_900)
             marker.write_text("2026-12-01\n", encoding="utf-8")
             self.assertEqual(v7_api_guard.healthz(self.runner, 1_000_900)[1]["sheet_snapshot_age_seconds"], 900)
@@ -94,7 +94,7 @@ class HealthzTest(unittest.TestCase):
         os.utime(self.prices, (900_000, 900_000))
         marker = self.sheet.with_name("debt-sheet-off")
         signal = self.sheet.with_name("refresh.request")   # chưa ai bấm Làm mới: file tín hiệu chưa có
-        with patch.object(v7_api_sheet, "SHEET_REFRESH_PATH", str(signal)), patch("v7_price_queue.DEBT_SHEET_OFF_PATH", str(marker)):
+        with patch.object(v7_api_sheet, "SHEET_REFRESH_PATH", str(signal)), patch("v7_book_match.DEBT_SHEET_OFF_PATH", str(marker)):
             self.assertEqual(v7_api_state.INBOX.sheet_status()["sheet_at"], datetime.fromtimestamp(900_000, UTC).isoformat())
             marker.write_text("2026-12-01\n", encoding="utf-8")
             status = v7_api_state.INBOX.sheet_status()

@@ -1,5 +1,7 @@
 # Bảng chi tiết của sổ theo bảng kê gửi khách
 
+**Đã gỡ từ 11/12/2026** ([đợt 3 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)), người dùng chốt gỡ hẳn: `web/v7_detail_queue.py`, `so-khach-v7-detail-ui.js`, `.css` và phần chiếu `sheet_details`. Spec giữ làm lịch sử.
+
 Trạng thái: ĐÃ CHỐT (chủ nghiệp vụ, 4–5/11/2026, chat; phạm vi: chỉ xem, sổ có tab chi tiết). Quyết định: [`SO-CHI-TIET-01`](../docs/decisions/so-chi-tiet-01.md).
 
 ## Người dùng và luồng

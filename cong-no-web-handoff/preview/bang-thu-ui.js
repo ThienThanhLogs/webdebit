@@ -19,8 +19,6 @@
     next: svg('<path d="M9 6l6 6-6 6"/>'),
     people: svg('<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/>'),
     receipt: svg('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
-    sheet: svg('<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M9 13h6M9 17h6"/>'),
-    clock: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'),
     calendar: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
     box: svg('<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>'),
     bars: svg('<path d="M4 20V10M10 20V4M16 20v-8M3 20h18"/>'),
@@ -46,7 +44,7 @@
     view: VIEWS.some(view => view.id === query.get('xem')) ? query.get('xem') : DEFAULT_VIEW,
     com: query.get('mh') || null,
     day: /^\d{4}-\d{2}-\d{2}$/.test(query.get('ngay') ?? '') ? query.get('ngay') : null, open: null,
-    book: null, inbox: null, customers: null, labels: null, coms: null, options: [], showVoided: false, painted: null,
+    book: null, customers: null, labels: null, coms: null, options: [], showVoided: false, painted: null,
   };
   let turn = 0;
 
@@ -227,19 +225,6 @@
   }
 
   // ---- Khối tiền về ----
-  function pendingPill(pending) {
-    if (!pending) return '';
-    if (pending === 'computing') {
-      return `<span class="pill warn" id="pending" tabindex="0"${tipAttr(['Đang kiểm phiếu thu trên Sheet chờ ghi', 'Máy chủ vừa khởi động, mất vài phút', 'Số ở đây có thể còn thiếu'])}>${ICON.clock}Đang kiểm Sheet</span>`;
-    }
-    if (pending === 'unknown') {
-      return `<span class="pill warn" id="pending" tabindex="0"${tipAttr(['Chưa kiểm được phiếu thu trên Sheet chờ ghi', 'Số ở đây có thể còn thiếu'])}>${ICON.sheet}Chưa kiểm được Sheet</span>`;
-    }
-    // QUYEN-01: người dùng không mở được Việc cần làm nên viên này chỉ để đọc.
-    const admin = globalThis.AppNav?.isAdmin() ?? true;
-    return (admin ? '<a class="pill warn" id="pending" href="/viec-can-lam.html"' : '<span class="pill warn" id="pending" tabindex="0"')
-      + `${tipAttr([`Còn ${count(pending.count)} trên Sheet chưa ghi vào web`, `${full(pending.amount)} · số ở đây có thể còn thiếu`, admin && 'Bấm để mở Việc cần làm'])}>${ICON.sheet}${pending.count} · ${esc(short(pending.amount))}<span class="sr-only"> phiếu trên Sheet chưa ghi</span>${admin ? '</a>' : '</span>'}`;
-  }
   // TUONG-TAC-01: cột là nút lọc một ngày, bong bóng nằm dưới dải để không che số lớn. Dải luôn vẽ cả tháng, kể cả khi đang lọc.
   function stripPart(monthScoped, book, picked) {
     const mm = book.month.slice(5, 7);
@@ -277,7 +262,7 @@
     return `<button type="button" class="today-card" id="fig-today" data-day="${esc(book.as_of)}" aria-pressed="${on}"${tipAttr([name, full(monthly.today_vnd), on ? 'Bấm để bỏ lọc' : 'Bấm để chỉ xem hôm nay'])}><span class="lbl">${esc(name)}</span>`
       + `<b>${esc(short(monthly.today_vnd))}</b><small>${ICON.receipt}${esc(count(monthly.today_count))}</small></button>`;
   }
-  function bandPart(scoped, monthScoped, book, pending) {
+  function bandPart(scoped, monthScoped, book) {
     const s = scoped.summary;
     const monthly = monthScoped.summary;
     const com = activeCom();
@@ -296,7 +281,7 @@
     const strip = state.view !== YEAR_VIEW && (monthScoped.days.length || monthScoped.undated.length) ? stripPart(monthScoped, book, picked) : '';
     const ofMonth = picked ? `<small class="of-month">trong ${esc(short(monthly.total_vnd))} của ${esc(monthName)}</small>` : '';
     return `<section class="band" aria-label="Tiền về trong tháng"><div class="band-main" id="fig-month"><span class="lbl">${esc(label)}</span>${ofMonth}<div class="band-row">`
-      + `<b class="big-money${hasMoney ? '' : ' zero'}" tabindex="0"${tipAttr([label, full(s.total_vnd)])}>${esc(short(s.total_vnd))}</b>${counts}${dayChip}${pendingPill(pending)}${undated}</div>${strip}</div>${todayCard(monthly, book, picked)}</section>`;
+      + `<b class="big-money${hasMoney ? '' : ' zero'}" tabindex="0"${tipAttr([label, full(s.total_vnd)])}>${esc(short(s.total_vnd))}</b>${counts}${dayChip}${undated}</div>${strip}</div>${todayCard(monthly, book, picked)}</section>`;
   }
 
   // ---- Hàng tab và bộ lọc ----
@@ -362,8 +347,7 @@
     const book = state.book;
     if (!book) return;
     const com = activeCom();
-    const pending = M.pending(state.inbox, com, state.coms);
-    const signature = JSON.stringify([book, pending, state.view, com, state.day, state.open, state.options, state.showVoided, state.labels ? [...state.labels] : null]);
+    const signature = JSON.stringify([book, state.view, com, state.day, state.open, state.options, state.showVoided, state.labels ? [...state.labels] : null]);
     if (signature === state.painted) return;
     state.painted = signature;
     const focused = document.activeElement?.id;
@@ -371,7 +355,7 @@
     const scoped = M.scopeDay(monthScoped, activeDay(book));
     paintMonthNav(book);
     $('tip').hidden = true;  // phần tử dưới chuột vừa thay: chú thích cũ không còn đúng
-    root.innerHTML = `${bandPart(scoped, monthScoped, book, pending)}<section class="list" aria-label="Danh sách phiếu thu">${barPart()}${listBody(scoped, book)}${footPart(scoped)}</section>`;
+    root.innerHTML = `${bandPart(scoped, monthScoped, book)}<section class="list" aria-label="Danh sách phiếu thu">${barPart()}${listBody(scoped, book)}${footPart(scoped)}</section>`;
     // Vẽ lại không làm mất tiêu điểm; nút đổi tháng vừa bị khóa (hết tháng) thì chuyển sang nút còn lại.
     const again = focused ? $(focused) : null;
     if (again?.disabled) $(focused === 'month-older' ? 'month-newer' : 'month-older')?.focus();
@@ -412,15 +396,13 @@
   async function load() {
     const mine = ++turn;
     try {
-      const [book, customers, inbox] = await Promise.all([
+      const [book, customers] = await Promise.all([
         json(`/api/v7/receipt-book${state.month ? `?month=${state.month}-01` : ''}`),
         state.labels ? null : CongNoNet.customers().then(body => body.customers ?? []).catch(() => null),
-        json('/api/v7/inbox').catch(() => null),
       ]);
       if (mine !== turn) return;   // người dùng vừa đổi tháng: lượt mới hơn sẽ vẽ
       if (customers) useCustomers(customers);
       state.book = book;
-      state.inbox = inbox;
       const banner = $('demo-banner');
       banner.hidden = !book.demo && !book.real_copy;
       banner.textContent = book.real_copy ? 'Dữ liệu thật · bản sao cô lập, chưa phải prod' : book.demo ? 'Dữ liệu thử · DỮ LIỆU GIẢ' : '';

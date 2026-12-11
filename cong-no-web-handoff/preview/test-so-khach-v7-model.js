@@ -519,22 +519,6 @@ test("NUT-XOA-DONG-02: tổng các dòng đang tích cộng chính xác, bỏ d�
   assert.equal(model.sumVnd(["0"]), 0n);
 });
 
-test('Ghi giá từ Sheet: tổng tăng tính bằng BigInt, phụ phí null là 0, tổng âm vẫn đọc được', () => {
-  const ready = [{ sheet_unit_price_vnd: '12500000', sheet_other_fee_vnd: '300000' }, { sheet_unit_price_vnd: '13000000', sheet_other_fee_vnd: null }];
-  assert.equal(model.sheetPriceAmount(ready[0]), 12800000n);
-  assert.deepEqual(model.planSheetPrices(ready, '-1000000'), { count: 2, increaseVnd: 25800000n, beforeVnd: -1000000n, afterVnd: 24800000n });
-  assert.equal(model.sheetVnd('-500000'), -500000n);
-  assert.equal(model.sheetVnd(null), null);
-  assert.throws(() => model.planSheetPrices([{ sheet_unit_price_vnd: 12500000 }], '0'));   // tiền phải là chuỗi
-});
-
-test('THU-SHEET-01: phiếu thu từ Sheet trừ tổng còn nợ bằng BigInt, khách đang dư vẫn đọc được', () => {
-  const ready = [{ amount_vnd: '300000000' }, { amount_vnd: '20000000' }];
-  assert.deepEqual(model.planSheetReceipts(ready, '600000000'), { count: 2, totalVnd: 320000000n, beforeVnd: 600000000n, afterVnd: 280000000n });
-  assert.equal(model.planSheetReceipts(ready, '-1000000').afterVnd, -321000000n);
-  assert.throws(() => model.planSheetReceipts([{ amount_vnd: 300000000 }], '0'));   // tiền phải là chuỗi
-});
-
 test('SO-GON-04: xem lại phiếu thu tay — tổng còn nợ trước → sau bằng BigInt; vượt nợ hay khách đang dư thì ra số dư', () => {
   assert.deepEqual(model.planReceiptPreview('1250000000', '50000000'), { beforeVnd: 1250000000n, afterVnd: 1200000000n, creditVnd: 0n });
   assert.deepEqual(model.planReceiptPreview('10000000', '25000000'), { beforeVnd: 10000000n, afterVnd: -15000000n, creditVnd: 15000000n });

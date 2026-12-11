@@ -1,6 +1,6 @@
 # Sổ khách
 
-Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cuối tháng. Màn chính của web. Trang `so-khach-v7-live.html` nạp gói sinh `so-khach-v7-pack.js`/`.css`; test là các file `test-so-khach-v7-*-browser.js`.
+Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cuối tháng. Màn chính của web. Trang `so-khach-v7-live.html` nạp gói sinh `so-khach-v7-pack.js`/`.css`; test là các file `test-so-khach-v7-*-browser.js`. Ghi giá, phiếu thu từ Sheet sổ nợ và Bảng chi tiết gỡ 11/12/2026 ([spec gỡ mã theo Sheet](../../../../specs/go-ma-theo-sheet-so-no.md)).
 
 ## Có gì
 

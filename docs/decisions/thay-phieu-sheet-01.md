@@ -2,6 +2,8 @@
 
 [← Sổ quyết định](../decisions.md)
 
+**Hết hiệu lực 11/12/2026** ([đợt 3 gỡ mã theo Sheet sổ nợ](../../specs/go-ma-theo-sheet-so-no.md)): phiếu thu không còn đi từ Sheet sổ nợ lên web nên không còn phiếu nào để máy thay. Trang giữ làm lịch sử.
+
 ## Quyết định
 
 Sheet sửa hoặc xóa một phiếu thu mà web đã ghi từ Sheet thì máy đối soát theo Sheet: hủy phiếu cũ, ghi phiếu mới. Khách đã khớp tổng mà Sheet còn khoản web chưa theo thì máy vẫn xét: bù đủ thì ghi, không bù đủ thì báo người xem.

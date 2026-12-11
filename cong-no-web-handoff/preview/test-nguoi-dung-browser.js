@@ -61,10 +61,10 @@ function makeServer(state) {
       return undefined;
     }
     if (route === '/api/v7/customers') return out({ customers: [] });
-    if (route === '/api/v7/inbox') return out({ state: 'ready', books: [{ customer_id: 7, receipts: { ready: 2, review: 0, amount_vnd: '10' } }] });
+    if (route === '/api/v7/inbox') return out({ state: 'ready', books: [{ customer_id: 7, trips_new: 2 }] });
     if (route === '/api/v7/dashboard') return out({ todo: { missing_price: [], pending_review: [], no_baseline: [], credit: [] } });
     if (route === '/api/v7/dashboard/debt') return out({ customers: [] });
-    if (route === '/api/v7/todo-badge') return out({ inbox: { state: 'ready', books: [{ customer_id: 7, receipts: { ready: 2, review: 0, amount_vnd: '10' } }] },
+    if (route === '/api/v7/todo-badge') return out({ inbox: { state: 'ready', books: [{ customer_id: 7, trips_new: 2 }] },
       dashboard: { todo: { missing_price: [], pending_review: [], no_baseline: [], credit: [] } }, debt: { customers: [] } });
     if (route.startsWith('/api/v7/presence')) return out({ people: [] });
     if (route.startsWith('/api/')) return out({}, 404);

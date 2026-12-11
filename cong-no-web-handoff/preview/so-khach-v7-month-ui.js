@@ -202,23 +202,20 @@
       + `<div class="pay-head">Khách trả trong tháng <span class="pay-count">· ${payCount ? `${payCount} phiếu` : 'chưa có phiếu thu'}</span></div>`
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
       + `<colgroup><col style="width:84px"><col style="width:104px"><col><col style="width:112px"><col style="width:104px"><col class="pay-act-col"></colgroup><tbody>${pays}</tbody></table></div></td></tr>`;
-    // SO-CHI-TIET-01: sổ có bảng chi tiết thì bảng đó thay bảng chuyến, chỉ để xem; sửa ở bảng sổ (nút trên thanh chuyến).
-    const detailed = ctx.detailOn(data);
-    const missing = detailed ? ctx.detailMissing(data, key) : trips.filter(row => row.is_missing_price && row.status === 'confirmed').length
+    const missing = trips.filter(row => row.is_missing_price && row.status === 'confirmed').length
       + legacy.filter(line => line.trip && line.trip.current?.unit_price_vnd == null && (line.trip.d.flags ?? []).includes('MISSING_PRICE')).length;
     const badge = missing ? `<button type="button" class="month-missing" data-missing-month="${escape(key)}" title="Xem ${missing} chuyến chưa có giá">ⓘ ${missing} chưa giá</button>` : '';
-    const heading = detailed ? `<h3>${ctx.detailCount(data, key)} chuyến trong tháng</h3>`
-      : `<h3>Chuyến trong tháng <span>· ${sttBase + trips.filter(row => !row.deleted).length} chuyến</span></h3>`;
+    const heading = `<h3>Chuyến trong tháng <span>· ${sttBase + trips.filter(row => !row.deleted).length} chuyến</span></h3>`;
     // SO-GON-07 (sửa đổi 25/11/2026): tháng mở hiện đủ cột phụ phí riêng, tháng khóa ẩn cột trống; nút đổi tạm cho tháng đang xem
-    // (bảng chi tiết có cột riêng của nó). Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
-    const feeToggle = detailed || !ctx.feeEmpty ? ''
+    // Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
+    const feeToggle = !ctx.feeEmpty ? ''
       : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}">${ctx.feeShowAll ? `Ẩn ${ctx.feeEmpty} cột phí trống` : `Hiện ${ctx.feeEmpty} cột phí trống`}</button>`;
-    // COT-PHU-PHI-03: "+ Cột phí" thêm cột cho sổ này (so-khach-v7-cot-phi-ui.js); bảng chi tiết không có cột riêng.
-    const feeAdd = detailed ? '' : ctx.feeColumnAdd?.() ?? '';
-    const toolbar = `<div class="trip-toolbar">${heading}${feeToggle}${feeAdd}${ctx.detailTools(data, key)}<div class="trip-tools"></div></div>`;
+    // COT-PHU-PHI-03: "+ Cột phí" thêm cột cho sổ này (so-khach-v7-cot-phi-ui.js).
+    const feeAdd = ctx.feeColumnAdd?.() ?? '';
+    const toolbar = `<div class="trip-toolbar">${heading}${feeToggle}${feeAdd}<div class="trip-tools"></div></div>`;
     const body = `${payBlock}<tr class="month-body"><td class="trip-side" colspan="${columns.trip()}">`
-      + (detailed ? ctx.detailTable(data, key) : `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`
-      + `<tbody>${tripRows}</tbody></table>`) + '</td></tr>';
+      + `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`
+      + `<tbody>${tripRows}</tbody></table></td></tr>`;
     const feeTotals = model.feeColumnTotals([...legacyRows.filter(row => row.kind === 'trip'),
       ...trips.filter(trip => trip.status === 'confirmed')].map(row => row.fee_lines ?? []), ctx.shownFeeIds);
     const vatTotal = model.vatTotal(trips, legacyRows);
@@ -227,8 +224,8 @@
     return [`<section id="thang-${escape(key)}"><table class="ledger${locked ? ' locked' : ''}" aria-label="Sổ khách tháng ${monthLabel(key)}">`
       + `<colgroup>${columns.all()}</colgroup><tbody>`,
     monthBar(item, key, { locked, active, debit, totals }).replace('Phát sinh <b>', `Phát sinh ${badge}<b>`),
-    detailed ? body : `${body}${sheetPendingRows(sheetRows, locked)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, { openHere, lockedHere: active && locked })}${ghostRows(key)}`,
-    `${detailed ? '' : subtotalRow(item, key, { locked, active, feeTotalCells, totals })}</tbody></table>${toolbar}</section>`].join(GAP);
+    `${body}${sheetPendingRows(sheetRows, locked)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, { openHere, lockedHere: active && locked })}${ghostRows(key)}`,
+    `${subtotalRow(item, key, { locked, active, feeTotalCells, totals })}</tbody></table>${toolbar}</section>`].join(GAP);
   }
 
   // Chip một tháng trên thanh tháng (THANH-THANG-01, thay cách ghi năm của SK-N8): chữ luôn là "T9", năm đứng riêng ở nhãn
@@ -336,12 +333,7 @@
   root.addEventListener('click', event => {
     if (event.target.closest('.fee-cols-toggle')) { ctx.toggleFeeColumns(); return; }
     const missing = event.target.closest('.month-missing');
-    if (missing) {
-      // Bảng chi tiết tự lọc được tại chỗ, không phải rời sang bảng sổ.
-      if (ctx.detailOn(ctx.snapshot)) ctx.detailShowMissing(missing.dataset.missingMonth);
-      else ctx.showLoc('thieu-gia');
-      return;
-    }
+    if (missing) { ctx.showLoc('thieu-gia'); return; }
     const year = event.target.closest('.month-year');
     if (year) { toggleYear(year); return; }
     const chip = event.target.closest('.month-chip');

@@ -81,7 +81,7 @@ class ReleasePathsTests(unittest.TestCase):
         starts = entry_points()
         names = {path.name for path in starts}
         # Các máy đang chạy từ release (runbook): đọc được thì danh sách điểm chạy không rỗng một cách âm thầm.
-        for expected in ("v7_ledger_api.py", "v7_booking_web_hourly.py", "v7_watchdog.py", "v7_price_snapshot.py", "sheet_sync_runner.py",
+        for expected in ("v7_ledger_api.py", "v7_booking_web_hourly.py", "v7_watchdog.py", "sheet_sync_runner.py",
                          "v7_ps_snapshot.py", "v7_zalo_bot.py", "v7_company_info_snapshot.py"):
             self.assertIn(expected, names)
         needed = {path.relative_to(REPO).as_posix() for path in closure(starts)}

@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "web"))
 
 import v7_api_khach as khach  # noqa: E402
 import v7_api_sheet  # noqa: E402
-import v7_price_queue  # noqa: E402
+import v7_book_match  # noqa: E402
 import v7_role  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
 
@@ -70,7 +70,7 @@ class Snapshots:
             if road is not None else none,
         }
         switch = self.write("debt-sheet-off", off) if off is not None else none
-        with patch.multiple(v7_api_sheet, **paths), patch.object(v7_price_queue, "DEBT_SHEET_OFF_PATH", switch):
+        with patch.multiple(v7_api_sheet, **paths), patch.object(v7_book_match, "DEBT_SHEET_OFF_PATH", switch):
             yield
 
 

@@ -8,7 +8,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
 import v7_api_sheet as sheet  # noqa: E402
-import v7_price_queue  # noqa: E402
+import v7_book_match  # noqa: E402
 import v7_road_queue  # noqa: E402
 import v7_sheet_queue  # noqa: E402
 import v7_sheet_task_keep  # noqa: E402
@@ -167,8 +167,8 @@ class NameKeyTests(unittest.TestCase):
         cases = {None: "", "": "", 0: "", "  A  B ": "A B", "A/B:C": "ABC", "x'y": "xy", 12: "12", 1.5: "1.5", "A\tB\nC": "A B C"}
         for value, expected in cases.items():
             with self.subTest(value=value):
-                self.assertEqual(v7_price_queue.name_key(value), expected)
-                self.assertEqual(v7_price_queue.name_key(value), expected)   # lần hai trả đúng như lần đầu
+                self.assertEqual(v7_book_match.name_key(value), expected)
+                self.assertEqual(v7_book_match.name_key(value), expected)   # lần hai trả đúng như lần đầu
 
 
 if __name__ == "__main__":

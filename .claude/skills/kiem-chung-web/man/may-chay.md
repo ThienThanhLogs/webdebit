@@ -2,8 +2,8 @@
 
 Các job của máy chủ có chạy đúng lịch không, hôm nay máy đã ghi gì vào sổ, bảng việc của quản lý Hermes (MAY-CHAY-01). Trang
 `may-chay.html`, test `test-may-chay-browser.js`, `test-may-chay-booking-browser.js`, `test-may-chay-model.js`. Văn phòng vẽ lượt đối soát
-với Sheet sổ nợ, dải lượt đã chạy, diễn tập và nút "Sheet sổ nợ" ở Kiểm booking gỡ 10/12/2026
-([spec gỡ mã theo Sheet](../../../../specs/go-ma-theo-sheet-so-no.md)).
+với Sheet sổ nợ, dải lượt đã chạy, diễn tập và nút "Sheet sổ nợ" ở Kiểm booking gỡ 10/12/2026; job "Giá Sheet" và việc máy ghi giá
+theo Sheet gỡ 11/12/2026 ([spec gỡ mã theo Sheet](../../../../specs/go-ma-theo-sheet-so-no.md)).
 
 ## Có gì
 

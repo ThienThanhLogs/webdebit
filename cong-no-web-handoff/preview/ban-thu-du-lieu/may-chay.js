@@ -14,8 +14,7 @@ const allJobs = [
   { machine: 'hao', name: 'Máy chủ hao', head: 'Báo lúc 09:38', head_tone: 'ok', tone: 'ok', jobs: [
     row('api', 'API + web', 'luôn chạy', 'ok', 'ok', 'Đang chạy'),
     row('backup-hourly', 'Sao lưu theo giờ', 'mỗi giờ', 'ok', 'ok', 'Ổn', { last: at(9, 0), next: at(10, 0) }),
-    row('hermes-web', 'Hermes của web', 'luôn chạy', 'running', 'ok', 'Đang chạy từ 06:12'),
-    row('prices', 'Giá Sheet', '15 phút', 'off', 'off', 'thôi dùng Sheet sổ nợ') ] },
+    row('hermes-web', 'Hermes của web', 'luôn chạy', 'running', 'ok', 'Đang chạy từ 06:12') ] },
   { machine: 'msi', name: 'MSI', head: 'Báo lúc 09:37', head_tone: 'ok', tone: 'bad', jobs: [
     row('gia-wechat', 'Giá WeChat', 'mỗi giờ', 'failed', 'bad', 'Lỗi 2 lượt liền', { last: at(9, 0), next: at(10, 0), commit: 'a1b2c3d', dirty: 0 }),
     row('phi-cont', 'Phí cont Zalo', 'mỗi giờ', 'failed_once', 'warn', 'Lượt cuối lỗi', { last: at(9, 1), next: at(10, 1) }),
@@ -28,7 +27,7 @@ const allJobs = [
     row('workflows', 'Tests, Deploy hao', 'theo PR', 'elsewhere', 'off', 'Canh nơi khác: email GitHub') ] },
 ];
 const auto = [{ at: at(8, 12), kind: 'trip', customer_id: 1, container: 'MAUU0000001', pending: true },
-  { at: at(9, 2), kind: 'price', customer_id: 2, container: 'MAUU0000002', before_unit_price_vnd: null, unit_price_vnd: '9200000' }];
+  { at: at(9, 2), kind: 'table', customer_id: 2, container: 'MAUU0000002', before_unit_price_vnd: null, unit_price_vnd: '9200000' }];
 const body = () => ({ now: at(9, 40), jobs, office: { state: 'off', tasks: {}, updated_at: null }, zalo: { state: 'missing' },
   zalo_bot: { state: 'missing' }, debt_sheet_off: '2026-12-01', all_jobs: allJobs, auto });
 BanThu.on('GET', '/api/v7/machine', () => ({ ...body(), run: null, runs: [] }));   // trang trước 10/12/2026 đọc thêm route này (ảnh Trước)

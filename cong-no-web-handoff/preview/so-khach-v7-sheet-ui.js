@@ -1,94 +1,19 @@
-/* Sổ khách V7 bản live — Đối chiếu Sheet và ghi giá từ Sheet.
+/* Sổ khách V7 bản live — Đối chiếu chuyến theo Sheet: chuyến mới, ô khác Sheet, chuyến Sheet không còn, chuyến bộ chờ chọn sổ.
+ * Khối giá từ Sheet sổ nợ ("Ghi … giá từ Sheet", "Lấy Sheet" cho giá) gỡ ở đợt 3 của specs/go-ma-theo-sheet-so-no.md (11/12/2026).
  * Tách từ so-khach-v7-ui.js (29/10/2026) để các PR ít đụng nhau; nạp trước so-khach-v7-ui.js,
  * dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).sheet = ctx => {
   'use strict';
-  const { root, model, api, customerId, escape, spanOf, dateText, monthKey, monthLabel, sheetFieldLabel, resolvableSheetFields, showNotice, renderSnapshot, submit } = ctx;
-    // Ghi giá từ Sheet (specs/v7-price-queue.md): null | 'confirm' | 'review' | { error }; giữ qua lần vẽ lại.
-    let priceView = null;
-    let priceApproval = null;
-    const conflictSelection = new Set();
+  const { root, api, customerId, escape, spanOf, dateText, monthKey, monthLabel, sheetFieldLabel, resolvableSheetFields, showNotice, renderSnapshot } = ctx;
     // DUYET-TAI-HANG-01 (9/11/2026): chuyến mới duyệt ngay ở hàng của nó; thanh việc chỉ báo số và nút "Đến chuyến".
     const newRows = data => (data.sheet_sync?.items ?? []).filter(item => item.sync_state === 'NEW' && item.source_row != null);
     function newStrip(data, active) {
       const count = active ? newRows(data).length : 0;
       return count ? `<div class="price-strip sheet-new-strip"><span><strong>${count}</strong> chuyến mới từ Sheet chờ duyệt</span><button type="button" class="sheet-new-next">Đến chuyến${count > 1 ? ' tiếp' : ''}</button></div>` : '';
     }
-    // ---- Ghi giá từ Sheet: server chọn dòng chắc chắn (READY), trang chỉ hiện và gửi một lệnh cho cả lô ----
-    const priceRows = data => new Map([...(data.trips ?? []).map(row => [`trip-${row.id}`, row]),
-      ...(data.legacy_rows ?? []).map(row => [`legacy-${row.id}`, row])]);
-    const vndText = value => value == null ? '' : model.formatVnd(model.sheetVnd(value));
-    const conflictKey = item => `${item.target_kind}:${item.target_id}:${item.source_row}`;
-    const selectedConflicts = data => (data.sheet_prices?.review ?? []).filter(item =>
-      item.status === 'CONFLICT' && item.batchable && conflictSelection.has(conflictKey(item)));
-    function priceMonths(data, items) {
-      const rows = priceRows(data);
-      const keys = [...new Set(items.map(item => monthKey(rows.get(`${item.target_kind}-${item.target_id}`)?.month)).filter(Boolean))].sort();
-      return keys.map(key => `tháng ${monthLabel(key)}`).join(', ');
-    }
-    // Số Sheet là trước thuế; tháng sổ có VAT thì máy chủ cộng thêm VAT khi ghi, trang không tự tính (VAT-SO-02).
-    const vatNote = (data, items) => {
-      const rows = priceRows(data);
-      return items.some(item => model.vatAt(data.vat, monthKey(rows.get(`${item.target_kind}-${item.target_id}`)?.month)) !== null)
-        ? ` ${model.VAT_PREVIEW_NOTE}` : '';
-    };
-    function pricePanel(data) {
-      const ready = data.sheet_prices?.ready ?? [];
-      if (priceView === 'confirm' && ready.length) {
-        const plan = model.planSheetPrices(ready, data.total_outstanding_vnd);
-        return `<div class="price-panel confirm" role="region" aria-label="Xác nhận ghi giá từ Sheet"><p><strong>Ghi giá Sheet cho ${plan.count} chuyến ${escape(priceMonths(data, ready))}?</strong> Tổng còn nợ tăng <strong>${model.formatVnd(plan.increaseVnd)} đ</strong> (từ ${model.formatVnd(plan.beforeVnd)} lên ${model.formatVnd(plan.afterVnd)})${vatNote(data, ready)}. Phiếu thu tự phân bổ lại theo nợ cũ trước.</p><div class="price-actions"><button type="button" class="price-write primary">Ghi ${plan.count} giá</button><button type="button" class="price-cancel">Thôi</button></div></div>`;
-      }
-      if (priceView === 'conflict-confirm') {
-        const chosen = selectedConflicts(data);
-        const plan = model.planSheetPriceConflicts(chosen, data.total_outstanding_vnd);
-        return `<div class="price-panel confirm" role="region" aria-label="Xác nhận lấy giá Sheet đã chọn"><p><strong>Lấy Sheet cho ${chosen.length} dòng đã chọn?</strong> Tổng còn nợ dự kiến ${model.formatVnd(plan.beforeVnd)} đ → ${model.formatVnd(plan.afterVnd)} đ (chênh ${model.formatVnd(plan.deltaVnd)} đ)${vatNote(data, chosen)}. Phiếu thu tự phân bổ lại theo nợ cũ trước.</p><ul>${chosen.map(item => `<li><div class="what">${escape(item.container)} · ${escape(dateText(item.date))} · giá Web ${vndText(item.web_unit_price_vnd)} đ → Sheet ${vndText(item.sheet_unit_price_vnd)} đ<small>Phụ phí Web ${vndText(item.web_other_fee_vnd ?? '0')} đ → Sheet ${vndText(item.sheet_other_fee_vnd ?? '0')} đ</small></div></li>`).join('')}</ul><div class="price-actions"><button type="button" class="price-conflict-write primary">Ghi ${chosen.length} giá</button><button type="button" class="price-conflict-cancel">Quay lại</button></div></div>`;
-      }
-      if (priceView?.error) return `<div class="price-panel err" role="alert"><p><strong>${priceView.unknown ? 'Chưa rõ kết quả.' : 'Chưa ghi giá nào.'}</strong> ${escape(priceView.error)}</p><div class="price-actions"><button type="button" class="price-reload primary">Tải lại sổ</button></div></div>`;
-      if (priceView !== 'review') return '';
-      const rows = priceRows(data);
-      const line = item => {
-        const what = `${escape(item.container)} · ${escape(dateText(item.date))}`;
-        const month = monthKey(rows.get(`${item.target_kind}-${item.target_id}`)?.month);
-        if (item.status === 'MONTH_LOCKED') return `<li><div class="what">${what} · giá Sheet ${vndText(item.sheet_unit_price_vnd)} đ<small>Tháng ${monthLabel(month)} đang khóa nên chưa ghi được.</small></div><button type="button" class="price-unlock" data-month="${escape(month)}-01">Mở khóa tháng ${Number(month.slice(5))}</button></li>`;
-        if (item.status === 'CONFLICT') return `<li>${item.batchable ? `<input type="checkbox" class="price-conflict-select" aria-label="Chọn ${what} để lấy giá Sheet" data-key="${escape(conflictKey(item))}" ${conflictSelection.has(conflictKey(item)) ? 'checked' : ''}>` : ''}<div class="what">${what} · Web ${vndText(item.web_unit_price_vnd)} đ · Sheet ${vndText(item.sheet_unit_price_vnd)} đ<small>${item.batchable ? 'Web đã có giá khác Sheet.' : 'Cần xử lý riêng; không thể ghi hàng loạt.'}</small></div><button type="button" class="price-use-sheet" data-kind="${escape(item.target_kind)}" data-id="${escape(item.target_id)}" data-price="${escape(item.sheet_unit_price_vnd)}" data-fee="${escape(item.sheet_other_fee_vnd ?? '')}">Lấy Sheet</button></li>`;
-        if (item.status === 'MANUAL') {
-          // Hai lý do máy để người làm: phụ phí web đã chia theo loại (xét trước, như v7_price_queue), hoặc giá Sheet âm.
-          const row = rows.get(`${item.target_kind}-${item.target_id}`);
-          const typed = row?.has_typed_fee ?? row?.current?.has_typed_fee;
-          const negative = String(item.sheet_unit_price_vnd ?? '').startsWith('-');
-          if (negative && !typed) return `<li><div class="what">${what} · giá Sheet ${vndText(item.sheet_unit_price_vnd)} đ · phụ phí ${vndText(item.sheet_other_fee_vnd ?? '0')} đ<small>Sheet có số âm (giảm trừ). Nhập tay tại ô của chuyến.</small></div></li>`;
-          return `<li><div class="what">${what} · giá Sheet ${vndText(item.sheet_unit_price_vnd)} đ · phụ phí Sheet ${vndText(item.sheet_other_fee_vnd ?? '0')} đ, web ${vndText(item.web_other_fee_vnd ?? '0')} đ<small>Phụ phí trên web đã chia theo loại nên máy không tự sửa. Sửa tay ô phụ phí của chuyến, hoặc sửa Sheet cho khớp.</small></div></li>`;
-        }
-        return `<li><div class="what">Dòng Sheet ${escape(item.source_row)} · ${what} · giá Sheet ${vndText(item.sheet_unit_price_vnd)} đ<small>Khớp nhiều chuyến cùng container. Điền giá tay tại ô của đúng chuyến.</small></div></li>`;
-      };
-      const selectable = (data.sheet_prices?.review ?? []).filter(item => item.status === 'CONFLICT' && item.batchable);
-      const actions = selectable.length ? `<div class="price-conflict-actions"><button type="button" class="price-conflict-all">${conflictSelection.size === selectable.length ? 'Bỏ chọn tất cả' : `Chọn ${selectable.length} dòng đủ điều kiện`}</button><button type="button" class="price-conflict-confirm primary" ${conflictSelection.size ? '' : 'disabled'}>Xem trước ${conflictSelection.size} giá đã chọn</button></div>` : '';
-      return `<div class="price-panel" role="region" aria-label="Giá từ Sheet cần xem">${actions}<ul>${(data.sheet_prices?.review ?? []).map(line).join('')}</ul></div>`;
-    }
-    function decoratePrices(data, active) {
-      const prices = active ? data.sheet_prices ?? {} : {};
-      for (const item of prices.ready ?? []) {
-        const row = root.querySelector(`[data-row="${CSS.escape(`${item.target_kind}-${item.target_id}`)}"]`);
-        if (!row) continue;
-        row.classList.add('from-sheet');
-        const price = row.querySelector('[data-field="unit_price_vnd"]');
-        const fee = row.querySelector('[data-field="other_fee_vnd"]');
-        if (price) price.innerHTML = `<span class="sheet-price">${vndText(item.sheet_unit_price_vnd)}<small>giá Sheet</small></span>`;
-        if (fee && item.sheet_other_fee_vnd != null) fee.innerHTML = `<span class="sheet-price">${vndText(item.sheet_other_fee_vnd)}</span>`;
-        if (fee?.nextElementSibling) fee.nextElementSibling.innerHTML = `<span class="sheet-price">${model.formatVnd(model.sheetPriceAmount(item))}<small>chưa tính</small></span>`;
-      }
-      if (!prices.ready_count && priceView === 'confirm') priceView = null;
-      const review = prices.review ?? [];
-      const available = new Set(review.filter(item => item.status === 'CONFLICT' && item.batchable).map(conflictKey));
-      for (const key of conflictSelection) if (!available.has(key)) conflictSelection.delete(key);
-      if (priceView === 'conflict-confirm' && !conflictSelection.size) priceView = 'review';
-      if (!review.length && priceView === 'review') priceView = null;
-      // SK-N2: nói rõ khác "chờ điền giá" của bảng giá — đây là giá Sheet máy không tự ghi được (lệch web, tháng khóa, nhiều chuyến…).
-      const strip = review.length ? `<div class="price-strip">Giá Sheet chưa ghi được: <strong>${review.length}</strong> <button type="button" class="price-review-toggle" aria-expanded="${priceView === 'review'}">${priceView === 'review' ? 'Đóng' : 'Xem'}</button></div>` : '';
-      // SO-GON-06: dải "cần xem" là một ô trong thanh việc; khung mở ra nằm ngay dưới thanh.
+    // SO-GON-06: dải "cần xem" là một ô trong thanh việc.
+    function decorateNew(data, active) {
       root.querySelector('.book-tasks')?.insertAdjacentHTML('afterbegin', newStrip(data, active));
-      root.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', strip);
-      root.querySelector('.book-bar')?.insertAdjacentHTML('afterend', pricePanel(data));
     }
     const openSheetDetail = button => {
       const trip = ctx.snapshot.sheet_sync.items[Number(button.dataset.index)];
@@ -166,141 +91,6 @@
         showNotice('Đã xử lý đối chiếu.');
       } catch (error) { detailNotice(CongNoNet.messageOf(error, 'Không xử lý được dòng đối chiếu.')); action.disabled = false; }
     }));
-    root.addEventListener('change', event => {
-      const checkbox = event.target.closest('.price-conflict-select');
-      if (!checkbox) return;
-      if (checkbox.checked) conflictSelection.add(checkbox.dataset.key);
-      else conflictSelection.delete(checkbox.dataset.key);
-      renderSnapshot(ctx.snapshot);
-      root.querySelector(`.price-conflict-select[data-key="${CSS.escape(checkbox.dataset.key)}"]`)?.focus();
-    });
-    // "Lấy Sheet" cho dòng sổ gốc: chưa có lệnh ghi đơn giá và phụ phí một lần, nên phụ phí chỉ gửi khi đơn giá đã lưu (hoặc đã
-    // đúng sẵn — NO_CHANGE, như khi bấm lại sau Thử lại). Đã lưu hay chưa đọc ở api.lastOutcome(), không ở giá trị submit trả về
-    // (hợp đồng ở submit, so-khach-v7-api.js; audit 19/11/2026, A02). submit ném lỗi (đang bận…) thì chưa gửi gì, câu lỗi đã hiện.
-    async function useSheetLegacy(id, price, fee) {
-      const result = await submit('legacyEdit', { legacy_row_id: id, field: 'unit_price_vnd', value: price });
-      const outcome = api.lastOutcome();
-      if (!fee || !outcome) return;
-      if (outcome.status === 'saved' || (outcome.status === 'error' && outcome.result?.error === 'NO_CHANGE')) {
-        await submit('legacyEdit', { legacy_row_id: id, field: 'other_fee_vnd', value: fee });
-        return;
-      }
-      if (outcome.status === 'unknown' || api.hasPending()) {
-        showNotice('Chưa rõ đơn giá đã lưu chưa nên chưa ghi phụ phí Sheet. Bấm Thử lại ở đầu sổ, xong rồi bấm Lấy Sheet lần nữa để ghi phụ phí.');
-        return;
-      }
-      const why = outcome.status === 'stale' ? 'Sổ vừa thay đổi. Kiểm tra dữ liệu mới rồi thực hiện lại.'
-        : result?.message || outcome.result?.message || 'Không lưu được thao tác.';
-      showNotice(`Chưa lưu đơn giá nên chưa ghi phụ phí Sheet: ${why}`);
-    }
-    root.addEventListener('click', api.tracked(async event => {
-      const target = event.target.closest('.price-approve,.price-cancel,.price-review-toggle,.price-reload,.price-write,.price-unlock,.price-use-sheet,.price-conflict-all,.price-conflict-confirm,.price-conflict-cancel,.price-conflict-write');
-      if (!target || target.disabled || !ctx.snapshot) return;
-      if (target.matches('.price-conflict-all')) {
-        const available = (ctx.snapshot.sheet_prices?.review ?? []).filter(item => item.status === 'CONFLICT' && item.batchable);
-        if (conflictSelection.size === available.length) conflictSelection.clear();
-        else for (const item of available) conflictSelection.add(conflictKey(item));
-        renderSnapshot(ctx.snapshot);
-        root.querySelector('.price-conflict-all')?.focus();
-        return;
-      }
-      if (target.matches('.price-conflict-confirm,.price-conflict-cancel')) {
-        priceView = target.matches('.price-conflict-confirm') ? 'conflict-confirm' : 'review';
-        renderSnapshot(ctx.snapshot);
-        root.querySelector(priceView === 'conflict-confirm' ? '.price-conflict-write' : '.price-conflict-confirm')?.focus();
-        return;
-      }
-      if (target.matches('.price-conflict-write')) {
-        if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
-        const conflicts = selectedConflicts(ctx.snapshot).map(({ target_kind, target_id, source_row }) =>
-          ({ target_kind, target_id, source_row }));
-        if (!conflicts.length) return;
-        const request = { customer_id: customerId, expected_version: ctx.snapshot.version,
-          snapshot_sha256: ctx.snapshot.sheet_prices.snapshot_sha256, idempotency_key: crypto.randomUUID(), conflicts };
-        target.disabled = true;
-        let response, result;
-        try {
-          response = await fetch('/api/v7/sheet/prices/conflicts', { method: 'POST',
-            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request) });
-          result = await response.json();
-        } catch {
-          priceView = { error: 'Tải lại sổ để kiểm tra trước khi thử lại.', unknown: true };
-          renderSnapshot(ctx.snapshot);
-          return;
-        }
-        if (!response.ok) {
-          priceView = { error: result.message || 'Giá hoặc sổ đã đổi. Tải lại rồi xem lại.',
-            unknown: result.error === 'RESULT_UNKNOWN' };
-          renderSnapshot(ctx.snapshot);
-          return;
-        }
-        conflictSelection.clear();
-        priceView = 'review';
-        try { await api.read(); } catch { showNotice('Đã ghi giá; không tải được sổ mới. Tải lại trang để kiểm tra.'); return; }
-        showNotice(result.complete === false
-          ? `Đã ghi ${result.written} giá; còn ${result.remaining} giá chưa ghi (${result.error}). Xem lại các dòng còn lệch.`
-          : `Đã ghi ${result.written} giá từ Sheet.`);
-        return;
-      }
-      if (target.matches('.price-approve,.price-cancel,.price-review-toggle')) {
-        priceView = target.matches('.price-approve') ? 'confirm'
-          : target.matches('.price-review-toggle') && priceView !== 'review' ? 'review' : null;
-        renderSnapshot(ctx.snapshot);
-        root.querySelector(priceView === 'confirm' ? '.price-write' : '.price-review-toggle')?.focus();
-        return;
-      }
-      if (target.matches('.price-reload')) {
-        priceView = null;
-        priceApproval = null;
-        conflictSelection.clear();
-        await api.read({ paint: true }).catch(() => showNotice('Không tải được sổ mới. Thử lại.'));
-        return;
-      }
-      if (target.matches('.price-unlock')) { ctx.askLock(target, target.dataset.month, false); return; }
-      if (target.matches('.price-use-sheet')) {
-        const { kind, id, price, fee } = target.dataset;
-        target.disabled = true;
-        if (kind === 'trip') await submit('price', { trip_id: Number(id), unit_price_vnd: price, other_fee_vnd: fee || null });
-        else await useSheetLegacy(Number(id), price, fee);
-        return;
-      }
-      // Ghi cả lô: giữ nguyên khóa khi chưa rõ kết quả để bấm lại không ghi trùng.
-      if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
-      priceApproval ??= { customer_id: customerId, expected_version: ctx.snapshot.version,
-        snapshot_sha256: ctx.snapshot.sheet_prices.snapshot_sha256, idempotency_key: crypto.randomUUID() };
-      target.disabled = true;
-      let response, result;
-      try {
-        response = await fetch('/api/v7/sheet/prices', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(priceApproval) });
-        result = await response.json();
-      } catch {
-        target.disabled = false;
-        showNotice('Chưa rõ kết quả ghi giá. Tải lại sổ để kiểm tra trước khi thử lại.');
-        return;
-      }
-      priceApproval = null;
-      if (!response.ok) {
-        priceView = { error: result.error === 'STALE_SHEET' ? 'Sheet đã đổi sau khi mở sổ.'
-          : result.error === 'STALE_LEDGER' ? 'Sổ vừa thay đổi.' : result.message || 'Không ghi được giá từ Sheet.' };
-        renderSnapshot(ctx.snapshot);
-        return;
-      }
-      priceView = null;
-      try { await api.read(); } catch { showNotice('Đã ghi giá; không tải được sổ mới. Tải lại trang để kiểm tra.'); return; }
-      // Audit 19/11/2026 (A06): dòng sổ gốc ghi giá bằng hai lệnh; lệnh phụ phí lỗi thì dòng đã có đơn giá nên sang "Giá cần xem"
-      // (lệch giá), không còn trong lô. Nói đúng chỗ ghi tiếp: nút "Lấy Sheet" của dòng đó (đơn giá đã đúng thì chỉ ghi phụ phí).
-      const half = result.partial?.length ?? 0;
-      const rest = result.remaining - half;
-      const finish = result.error === 'FEE_LINES_TYPED'
-        ? 'phụ phí đã phân loại nên sửa tay ở dòng đó.'
-        : 'ghi tiếp bằng "Lấy Sheet" ở dòng đó trong "Giá cần xem" (tháng đang khóa thì mở khóa trước).';
-      showNotice(result.complete === false
-        ? `Đã ghi ${result.written} giá; còn ${result.remaining} giá chưa ghi.`
-          + (half ? ` ${half} dòng sổ gốc mới ghi đơn giá, chưa ghi phụ phí: ${finish}` : '')
-          + (rest > 0 ? ` Bấm "Ghi … giá từ Sheet" để ghi ${rest} giá còn lại.` : '')
-        : `Đã ghi ${result.written} giá từ Sheet.`);
-    }));
     // Duyệt một chuyến tại hàng: cùng lệnh /api/v7/sheet/approve, chỉ dòng đó (source_rows). Chưa rõ kết quả thì bấm lại
     // gửi đúng khóa cũ để không dán trùng. Chuyến vào sổ chưa có giá nên tổng còn nợ không đổi lúc duyệt.
     const rowApprovals = new Map();
@@ -350,7 +140,7 @@
       if (added) { added.scrollIntoView({ block: 'center' }); flash(added); }
       showNotice(!response.ok ? result.message || `Không duyệt được ${what}.`
         : result.review_count ? `Đã duyệt ${what}, nhưng nghi trùng với chuyến đã có nên thành "chờ kiểm": bấm nhãn chờ kiểm ở hàng đó để kết luận.`
-          : `Đã duyệt ${what} vào tháng ${monthLabel(monthKey(item.event_date))}. Chưa có giá nên chưa tính tiền; có giá trên Sheet thì máy tự điền.`);
+          : `Đã duyệt ${what} vào tháng ${monthLabel(monthKey(item.event_date))}. Chưa có giá nên chưa tính tiền.`);
     }));
     // ---- Sheet không còn dòng này (specs/v7-sheet-removed-trips.md): xóa qua lệnh xóa chuyến có sẵn. MAY-XOA-CHUYEN-01: máy (cờ
     // `trips`) tự xóa sau REMOVE_AFTER_SECONDS của v7_inbox nếu booking vẫn không có; Giữ là cách người giữ chuyến có thật. ----
@@ -483,5 +273,5 @@
       showNotice(result.review_count ? `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}, nhưng nghi trùng nên đang chờ kiểm ở sổ đó.`
         : `Đã đưa ${item.container} vào sổ ${book?.name ?? ''}. Chưa có giá; mở sổ đó để ghi giá.`);
     }));
-    Object.assign(ctx, { decoratePrices, removedAfterRender: decorateRemoved, roadChoicesAfterRender: decorateRoad });
+    Object.assign(ctx, { newTripsAfterRender: decorateNew, removedAfterRender: decorateRemoved, roadChoicesAfterRender: decorateRoad });
 };

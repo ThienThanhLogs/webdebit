@@ -49,7 +49,8 @@ from booking_file_source import month_key
 HEALTHZ = "http://127.0.0.1:8780/healthz"
 RECONCILE = "/var/lib/webdebit-sheet-sync/reconcile.json"
 SNAPSHOT_DIR = "/var/lib/webdebit-sheet-sync"
-SNAPSHOTS = ("snapshot.json", "prices.json", "receipts.json", "road.json", "ps.json")
+# `prices.json`, `receipts.json` của Sheet sổ nợ đứng yên từ 1/12/2026, thôi canh từ đợt 3 của specs/go-ma-theo-sheet-so-no.md.
+SNAPSHOTS = ("snapshot.json", "road.json", "ps.json")
 SNAPSHOT_MAX_MINUTES = 60   # runner 15 phút một lần, lỗi lẻ tự lành ở lượt sau (audit DevOps #14: 5 lần trong 2 ngày)
 SHEET_WATCH = "sheet-watch.json"   # trạng thái máy canh Sheet (CANH-SHEET-01)
 SHEET_WATCH_MAX_MINUTES = 10       # hỏi 30 giây một lần: lỗi mạng lẻ tự lành trong vài lượt
@@ -69,42 +70,16 @@ INBOX_FAILED_ROUNDS = 2
 # Cờ máy 15 phút phải bật (= drop-in auto-sheet.conf trên hao, audit vận hành 23/11/2026, O4). Cố ý tắt một cờ thì sửa biến này
 # trong alert.env cùng lúc, không thì nhóm tiền báo (đúng ý: tắt nhầm khi sửa drop-in tay là chuyến/giá ngừng vào web mà web vẫn 200).
 AUTO_FLAGS_SET = os.getenv("WEBDEBIT_ALERT_AUTO_FLAGS")
-AUTO_FLAGS = tuple(flag.strip() for flag in (AUTO_FLAGS_SET or "text,trips,prices,road,ps,headers,table").split(",") if flag.strip())
+AUTO_FLAGS = tuple(flag.strip() for flag in (AUTO_FLAGS_SET or "text,trips,road,ps,table").split(",") if flag.strip())
 # Timer phải còn bật. Sao lưu có thêm số giờ tối đa từ lần chạy trước; các job 15 phút và đối soát đã có kiểm riêng theo kết quả.
-MONEY_TIMERS: dict[str, float | None] = {"v7-reconcile-auto": None, "webdebit-sheet-sync": None, "webdebit-sheet-prices": None,
-                                         "webdebit-ps-snapshot": None}
+MONEY_TIMERS: dict[str, float | None] = {"v7-reconcile-auto": None, "webdebit-sheet-sync": None, "webdebit-ps-snapshot": None}
 # v7-backup-offsite-hourly (RPO 25/11/2026): bản giờ ra hộp chờ cho PC kéo; 6–22 giờ nên đêm trống 8 giờ, ngưỡng 12 như bản giờ.
 BACKUP_TIMERS: dict[str, float | None] = {"v7-backup-hourly": 12, "v7-backup-daily": 26, "v7-backup-config": 26, "v7-backup-offsite": 26,
                                           "v7-backup-offsite-hourly": 12}
 TIMERS: dict[str, float | None] = {**MONEY_TIMERS, **BACKUP_TIMERS}
-# WEB-CHINH-01, tắt máy ngày 1/12/2026: thôi đọc Sheet sổ nợ khi có file đánh dấu (cùng file API đọc, `v7_price_queue.debt_sheet_off`)
-# hoặc `WEBDEBIT_ALERT_DEBT_SHEET=off` trong alert.env. Khi đó không canh bản chụp và timer của Sheet sổ nợ, canh lượt so sổ web với
-# booking (`booking-web.json`), và cờ máy 15 phút phải có mặc định bỏ `prices`, `headers`. Canh kết quả đối soát Sheet sổ nợ
-# (`reconcile.json`) gỡ ngày 10/12/2026 (đợt 2 của specs/go-ma-theo-sheet-so-no.md): lượt so booking được canh cả khi chưa tắt.
-DEBT_SHEET_SNAPSHOTS = ("prices.json", "receipts.json")
-DEBT_SHEET_TIMERS = ("webdebit-sheet-prices",)
-DEBT_SHEET_FLAGS = ("prices", "headers")
-DEBT_SHEET_OFF_PATH = "/etc/webdebit/debt-sheet-off"
+# WEB-CHINH-01: công tắc thôi dùng Sheet sổ nợ (`/etc/webdebit/debt-sheet-off`, `WEBDEBIT_ALERT_DEBT_SHEET`) gỡ khỏi máy canh ở đợt 3 của
+# specs/go-ma-theo-sheet-so-no.md (11/12/2026): bản chụp giá, timer giá và cờ `prices`, `headers` đã gỡ hẳn nên không còn gì để bật tắt.
 BOOKING_WEB = "booking-web.json"
-
-
-def debt_sheet_off(env: Mapping[str, str] = os.environ) -> bool:
-    if (env.get("WEBDEBIT_ALERT_DEBT_SHEET") or "on").strip() == "off":
-        return True
-    return os.path.exists(env.get("WEBDEBIT_DEBT_SHEET_OFF_PATH") or DEBT_SHEET_OFF_PATH)
-
-
-def auto_flags(off: bool) -> tuple[str, ...]:
-    """Cờ máy 15 phút phải bật. Đặt WEBDEBIT_ALERT_AUTO_FLAGS thì theo đúng biến đó; không đặt thì mặc định, bỏ cờ Sheet sổ nợ khi đã thôi."""
-    return AUTO_FLAGS if AUTO_FLAGS_SET or not off else tuple(flag for flag in AUTO_FLAGS if flag not in DEBT_SHEET_FLAGS)
-
-
-def snapshot_names(off: bool) -> tuple[str, ...]:
-    return tuple(name for name in SNAPSHOTS if not (off and name in DEBT_SHEET_SNAPSHOTS))
-
-
-def money_timers(off: bool) -> dict[str, float | None]:
-    return {name: hours for name, hours in MONEY_TIMERS.items() if not (off and name in DEBT_SHEET_TIMERS)}
 DISKS = ("/", "/srv", "/var/lib/postgresql")
 DISK_MIN_FREE = 0.10
 TEST_BODY = "Thử cảnh báo của máy công nợ, không có lỗi thật. Lượt kế sẽ báo ổn lại."
@@ -259,7 +234,7 @@ def check_booking_month(folder: Path, today: dt.date) -> list[str]:
             f"chuyến biển tháng này chưa vào web."]
 
 
-def check_inbox(url: str, opener: Callable = urllib.request.urlopen, flags_needed: tuple[str, ...] | None = None) -> list[str]:
+def check_inbox(url: str, opener: Callable = urllib.request.urlopen) -> list[str]:
     """Hộp việc của API (dán chuyến, ghi giá, phí PS) qua phần `inbox` của /healthz. Web không trả lời thì phần web đã báo, ở đây im;
     API cũ chưa có phần này thì cũng im."""
     try:
@@ -288,7 +263,7 @@ def check_inbox(url: str, opener: Callable = urllib.request.urlopen, flags_neede
     # API cũ chưa có các trường dưới thì im (O4).
     flags = inbox.get("auto_flags")
     if isinstance(flags, str):
-        missing = [flag for flag in (AUTO_FLAGS if flags_needed is None else flags_needed) if flag not in flags.split(",")]
+        missing = [flag for flag in AUTO_FLAGS if flag not in flags.split(",")]
         if missing:
             found.append(f"Máy 15 phút trong API đang tắt {', '.join(missing)} (WEBDEBIT_AUTO_SHEET): "
                          "chuyến, giá hay phí theo Sheet không tự vào web nữa.")
@@ -637,16 +612,15 @@ def collect_groups(now: dt.datetime, *, healthz: str, reconcile: Path, snapshots
                    all_jobs: Callable[[dt.datetime], list[str]] = check_all_jobs) -> list[tuple[str, list[str]]]:
     """(nhóm, dòng) cho từng phép kiểm, theo thứ tự. Một phép kiểm hỏng không được che các phép kiểm khác."""
     moment = now.timestamp()
-    off = debt_sheet_off()
     checks: tuple[tuple[str, str, Callable[[], list[str]]], ...] = (
         ("tien", "web", lambda: check_api(healthz)),
         ("tien", "so booking", lambda: check_booking_web(reconcile.with_name(BOOKING_WEB), now)),   # cùng thư mục với reconcile.json
-        ("tien", "bản chụp", lambda: check_snapshots(snapshots, moment, snapshot_names(off))),
+        ("tien", "bản chụp", lambda: check_snapshots(snapshots, moment)),
         ("tien", "máy canh Sheet", lambda: check_sheet_watch(snapshots / SHEET_WATCH, moment)),
         ("tien", "nguồn chuyến", lambda: check_sources(snapshots, now.date())),
         ("tien", "nguồn mất dòng", lambda: check_source_drop(snapshots)),
         ("tien", "tab tháng booking", lambda: check_booking_month(snapshots, now.date())),
-        ("tien", "hộp việc", lambda: check_inbox(healthz, flags_needed=auto_flags(off))), ("tien", "timer", lambda: check_units(show, moment, money_timers(off))),
+        ("tien", "hộp việc", lambda: check_inbox(healthz)), ("tien", "timer", lambda: check_units(show, moment, MONEY_TIMERS)),
         ("saoluu", "timer sao lưu", lambda: check_units(show, moment, BACKUP_TIMERS)), ("saoluu", "đĩa", lambda: check_disks(DISKS)),
         ("saoluu", "ổ cứng", lambda: disk(now)),
         ("luoi", "lưới an toàn", lambda: safety(now)), ("saoluu", "bản sao ngoài máy", lambda: offsite(now)),

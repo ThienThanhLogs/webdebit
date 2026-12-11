@@ -16,10 +16,10 @@ Người dùng yêu cầu code theo bản HTML đã chọn ngày 2/11: `ViecCanL
 
 | Thao tác | Entry point | Kiểm |
 |---|---|---|
-| Tải/lọc/mở sổ | `viec-can-lam.js`, `viec-can-lam-inbox.js` | browser bảng bốn cột |
+| Tải/lọc/mở sổ | `viec-can-lam.js`, `viec-can-lam-table.js` | browser bảng bốn cột |
 | Ghi phiếu | `viec-can-lam.js` → `/sheet/receipts` | browser P2: lỗi từng sổ, mất mạng/chống trùng |
 | Ghi giá | `viec-can-lam.js` → `/ledger` → `/sheet/prices` | browser: xem lại, phiên bản mới, thử lại |
-| Chi tiết/soát máy | `viec-can-lam-inbox.js` | browser: đúng ID, không lộ fixture vào production |
+| Chi tiết/soát máy | `viec-can-lam-table.js` | browser: đúng ID, không lộ fixture vào production |
 
 Giới hạn: số dư đầu và phụ phí PS dẫn về sổ hiện hành; không giả lập thao tác sửa Sheet hoặc tự đặt nguồn tiền. Giữ nhãn giá và trạng thái thật từ API. Nhập giá theo triệu như package; nhận dấu phẩy hoặc dấu chấm thập phân, không chấp nhận chuỗi có hai dấu. Giá gợi ý chỉ lấy từ `/price-table/status`, giữ đủ độ chính xác khi điền ô. Kiểm fixture không thay kiểm tích hợp hoặc người dùng đi hết luồng trên bản thử.
 

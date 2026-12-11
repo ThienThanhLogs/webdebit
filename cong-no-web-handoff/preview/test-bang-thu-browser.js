@@ -47,10 +47,8 @@ const empty = () => ({ month: '2026-10-01', as_of: AS_OF, today_month: '2026-11-
 const LONG_NAME = '陈氏贸易有限公司 RẤT DÀI TÊN KHÁCH ĐỂ THỬ BỐ CỤC';
 const customers = [{ id: 7, name: 'SỔ A', commodity: 'Sầu riêng', transport_mode: 'CANG' }, { id: 8, name: 'SỔ B', commodity: 'Chuối', transport_mode: null },
   { id: 9, name: LONG_NAME, commodity: null, transport_mode: null }];
-const box = (id, ready, review, amount, extra) => ({ customer_id: id, receipts: { ready, review, amount_vnd: amount }, ...extra });
-const inboxReady = { state: 'ready', books: [box(7, 2, 0, '50000000'), box(8, 0, 1, '35000000'), box(9, 5, 0, '1000', { sheet_matched: true })] };
 
-function makeServer({ book, inbox = inboxReady, bookStatus = () => 200, customersStatus = () => 200, calls = [], customerRows = customers, role }) {
+function makeServer({ book, bookStatus = () => 200, customersStatus = () => 200, calls = [], customerRows = customers, role }) {
   return http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const route = url.pathname;
@@ -62,7 +60,6 @@ function makeServer({ book, inbox = inboxReady, bookStatus = () => 200, customer
       return status === 200 ? out(book(url.searchParams.get('month'))) : out({ error: 'X' }, status);
     }
     if (route === '/api/v7/customers') return customersStatus() === 200 ? out({ customers: customerRows }) : out({}, 503);
-    if (route === '/api/v7/inbox') return inbox ? out(inbox) : out({}, 503);
     if (route.startsWith('/api/v7/presence')) return out({ people: [] });
     if (route.startsWith('/api/')) return out({}, 404);
     if (route === '/so-khach-v7-live.html') return send(200, 'text/html', '<!doctype html><title>Sổ</title><p id="so">sổ</p>');
@@ -288,7 +285,6 @@ test('Bảng thu: bộ lọc mặt hàng lọc cả số tháng, hôm nay, dải
   assert.match(await page.locator('#fig-today').innerText(), /120 tr/);
   assert.equal(await page.locator('tr.pay').count(), 1);
   assert.equal(await page.locator('#day-strip button').count(), 1);
-  assert.equal(clean(await page.locator('a#pending').innerText()), '2 · 50 tr phiếu trên Sheet chưa ghi');
   assert.equal(new URL(page.url()).searchParams.get('mh'), 'Sầu riêng cảng');
   assert.equal(await page.locator('#com-filter').evaluate(node => node === document.activeElement), true, 'giữ tiêu điểm ở ô lọc');
 
@@ -408,35 +404,6 @@ test('Bảng thu: cấn trừ liệt kê riêng; phiếu hủy gom một dòng, 
   assert.match(shown, /02\/07\/2026 · hủy 03\/07\/2026 · nhập trùng/);
   assert.equal(await page.locator('#void-toggle').getAttribute('aria-expanded'), 'true');
 }));
-
-test('Bảng thu: phiếu Sheet chưa ghi là một chip dẫn sang Việc cần làm; sổ đã khớp Sheet không tính', () => withPage({ book: byMonth }, async page => {
-  await page.locator('tr.pay').first().waitFor();
-  const line = page.locator('a#pending');
-  assert.equal(clean(await line.innerText()), '3 · 85 tr phiếu trên Sheet chưa ghi');
-  assert.equal(await line.getAttribute('href'), '/viec-can-lam.html');
-  assert.match(await line.getAttribute('data-tip'), /Còn 3 phiếu trên Sheet chưa ghi vào web\n85\.000\.000 đ · số ở đây có thể còn thiếu/);
-}));
-
-test('Bảng thu: không còn phiếu chờ thì không có chip; không đọc được việc chờ thì nói rõ', async () => {
-  await withPage({ book: byMonth, inbox: { state: 'ready', books: [box(7, 0, 0, '0')] } }, async page => {
-    await page.locator('tr.pay').first().waitFor();
-    assert.equal(await page.locator('#pending').count(), 0);
-  });
-  await withPage({ book: byMonth, inbox: null }, async page => {
-    await page.locator('tr.pay').first().waitFor();
-    assert.equal(clean(await page.locator('span#pending').innerText()), 'Chưa kiểm được Sheet');
-    assert.match(await page.locator('span#pending').getAttribute('data-tip'), /Số ở đây có thể còn thiếu/);
-  });
-  await withPage({ book: byMonth, inbox: { state: 'unavailable' } }, async page => {
-    await page.locator('tr.pay').first().waitFor();
-    assert.equal(clean(await page.locator('span#pending').innerText()), 'Chưa kiểm được Sheet');
-  });
-  // Vài phút đầu sau khi API khởi động lại: đang tính, không phải lỗi.
-  await withPage({ book: byMonth, inbox: { state: 'computing', books: [] } }, async page => {
-    await page.locator('tr.pay').first().waitFor();
-    assert.equal(clean(await page.locator('span#pending').innerText()), 'Đang kiểm Sheet');
-  });
-});
 
 test('Bảng thu: hôm nay chưa có phiếu thì nói chữ, không hiện 0 đ; tháng năm khác ghi kèm năm', async () => {
   await withPage({ book: () => {
@@ -565,15 +532,12 @@ test('Menu riêng của Sổ khách cũng có Bảng thu, Báo cáo tháng, Lị
   assert.ok(last.y + last.height <= 560, `mục cuối ra ngoài khung 560: ${last.y + last.height}`);
 }));
 
-test('QUYEN-01: người dùng chỉ thấy bảy mục (sáu trang làm sổ, thêm Lịch sử LICH-SU-GHI-SO-01, và Hỏi đáp HOI-MAN-01), không số Việc cần làm; chip phiếu Sheet chỉ để đọc', () => withPage({ book: byMonth, role: 'user' }, async (page, base) => {
+test('QUYEN-01: người dùng chỉ thấy bảy mục (sáu trang làm sổ, thêm Lịch sử LICH-SU-GHI-SO-01, và Hỏi đáp HOI-MAN-01), không số Việc cần làm', () => withPage({ book: byMonth, role: 'user' }, async (page, base) => {
   await page.locator('tr.pay').first().waitFor();
   assert.equal(await page.locator('html').getAttribute('data-role'), 'user');
   const texts = (await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]);
   assert.deepEqual(texts, ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp']);
   assert.equal(await page.locator('.app-nav .nav-extra, #todo-badge').count(), 0);
-  const chip = page.locator('span#pending');
-  assert.equal(clean(await chip.innerText()), '3 · 85 tr phiếu trên Sheet chưa ghi');
-  assert.doesNotMatch(await chip.getAttribute('data-tip'), /Bấm để mở/);
   assert.equal(await page.locator('a[href="/viec-can-lam.html"]').count(), 0);
   // Menu viết sẵn của Sổ khách: app-nav bỏ các link quản lý khi trang là của người dùng.
   const html = fs.readFileSync(path.join(__dirname, 'so-khach-v7-live.html'), 'utf8');

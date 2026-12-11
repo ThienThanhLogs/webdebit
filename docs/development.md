@@ -76,7 +76,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-tabs-ui.js` | trang khách (`TRANG-KHACH-01`): phần trái đầu trang (← Quay lại, tên khách, thanh bốn thẻ), đổi thẻ bằng `<body data-the>` và `history.replaceState` |
 | `so-khach-v7-overview-ui.js`, `so-khach-v7-overview.css` | thẻ Tình hình: bốn số và mức rủi ro, hình 12 tháng, số chuyến 6 tháng, việc chờ, lần nhắc gần nhất; đọc `dashboard/debt` và `reminders` chỉ khi thẻ đang mở |
 | `so-khach-v7-history-ui.js` | Lịch sử: diễn giải sự kiện, danh sách trong khung Lịch sử |
-| `so-khach-v7-sheet-ui.js` | đối chiếu Sheet, ghi giá từ Sheet |
+| `so-khach-v7-sheet-ui.js` | đối chiếu chuyến theo nguồn booking: chuyến mới, ô khác, chuyến nguồn không còn, chuyến bộ chờ chọn sổ |
 | `so-khach-v7-offset-ui.js` | cấn trừ hai sổ (CT-2SO): ô chọn sổ nguồn trong khung Ghi phiếu thu, hộp xác nhận, hủy/đổi ngày cấn trừ |
 | `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến/phiếu, xóa dòng, chuyển tháng, hỏi một câu trước khi khóa/mở khóa tháng (`askLock`) |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |

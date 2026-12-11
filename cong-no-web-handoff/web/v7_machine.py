@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 
 import v7_job_status
 from v7_api_validate import ApiError
-from v7_price_queue import debt_sheet_off
+from v7_book_match import debt_sheet_off
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 JOBS_TTL = 2.0          # trang hỏi mỗi 2 giây; job Sheet chỉ chạy 4–13 giây nên cache dài hơn là không thấy; systemctl đo 27 ms trên hao
@@ -46,7 +46,6 @@ def _load_tab_jobs(path: Path = JOBS_FILE) -> tuple[dict[str, Any], ...]:
 
 
 _jobs_cache: dict[str, Any] = {"at": 0.0, "rows": []}
-SHEET_OFF_JOBS = ("prices",)
 # ZALO-AGENT-01 Phần 6: máy có Zalo ghi `status.json` mỗi phút, đẩy lên đây. Chỉ có mã và số đếm.
 ZALO_STATUS = "/srv/v7/zalo-agent/status.json"
 ZALO_LATE = 900         # im lặng, chờ Zalo hay xử lý chậm quá 15 phút thì máy canh báo
@@ -106,15 +105,8 @@ def _parse_show(output: str) -> dict[str, dict[str, str]]:
 
 
 def jobs(now: float | None = None) -> list[dict[str, Any]]:
-    """Lịch và tình trạng từng job. systemctl lỗi thì `state` là unknown, không làm hỏng trang. Đã thôi dùng Sheet sổ nợ (WEB-CHINH-01)
-    thì không còn job đọc giá Sheet."""
-    rows = _jobs(now)
-    if debt_sheet_off() is None:
-        return rows
-    return [row for row in rows if row["id"] not in SHEET_OFF_JOBS]
-
-
-def _jobs(now: float | None = None) -> list[dict[str, Any]]:
+    """Lịch và tình trạng từng job. systemctl lỗi thì `state` là unknown, không làm hỏng trang. Job "Giá Sheet" (runner giá của Sheet sổ
+    nợ) gỡ khỏi danh sách ở đợt 3 của specs/go-ma-theo-sheet-so-no.md."""
     now = time.time() if now is None else now
     if now - _jobs_cache["at"] < JOBS_TTL and _jobs_cache["rows"]:
         return _jobs_cache["rows"]

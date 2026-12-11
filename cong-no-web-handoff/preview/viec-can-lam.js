@@ -41,7 +41,7 @@
   const readCustomers = () => (customersRead ??= json('/api/v7/customers').then(body => body.customers ?? []).finally(() => { customersRead = null; }));
 
   async function loadNow() {
-    if (loading || inbox.busy || inbox.review || inbox.action) return;
+    if (loading || inbox.busy || inbox.action) return;
     loading = true;
     try {
       // Đọc cùng lúc ba nguồn: đọc nối tiếp làm mở trang chậm thêm thời gian của /dashboard (0,25 giây trên hao).
@@ -85,8 +85,8 @@
     } finally { loading = false; }
   }
 
-  // Hộp P2 (specs/v7-hop-ngoai-le-p2.md): sổ đã chọn, khung xem lại, kết quả lần ghi; giữ qua các lần tự tải lại.
-  const inbox = { data: undefined, selected: new Set(), selectedPrices: new Set(), review: null, result: null, busy: false, keys: new Map(), filter: '', open: null, details: new Map(), action: null };
+  // Hộp việc: bộ lọc, sổ đang mở, khung xác nhận đang mở; giữ qua các lần tự tải lại.
+  const inbox = { data: undefined, busy: false, filter: '', open: null, details: new Map(), action: null };
   const inboxLabel = book => {
     const row = currentCustomers.find(c => c.id === book.customer_id);
     if (!row) return `Sổ #${book.customer_id}`;
@@ -94,7 +94,7 @@
     return currentCustomers.filter(c => (c.display_name ?? c.name) === name).length === 1 ? name : customerLabels(currentCustomers).get(String(row.id));
   };
   const drafts = new Map();
-  const draftKey = input => input.hasAttribute('data-group-price') ? `group:${inbox.open}:${input.dataset.groupPrice}` : input.hasAttribute('data-trip-book') ? `trip-book:${input.dataset.tripBook}` : input.hasAttribute('data-commodity') ? `commodity:${input.dataset.commodity}` : input.hasAttribute('data-transport') ? `transport:${input.dataset.transport}` : input.hasAttribute('data-receipt-date') ? `receipt-date:${input.dataset.receiptDate}` : input.hasAttribute('data-manual-price') ? `price:${input.dataset.manualPrice}` : `reason:${input.dataset.reason}`;
+  const draftKey = input => input.hasAttribute('data-group-price') ? `group:${inbox.open}:${input.dataset.groupPrice}` : input.hasAttribute('data-trip-book') ? `trip-book:${input.dataset.tripBook}` : input.hasAttribute('data-commodity') ? `commodity:${input.dataset.commodity}` : input.hasAttribute('data-transport') ? `transport:${input.dataset.transport}` : input.hasAttribute('data-manual-price') ? `price:${input.dataset.manualPrice}` : `reason:${input.dataset.reason}`;
   // GIA-TUYEN-01: chuyến người đã tự gõ giá riêng; gõ ở hàng tuyến không đè các ô này.
   const priceTouched = new Set();
   // GIA-BOOKING-01: giá booking người đã bấm điền, theo mã chuyến: { unit, fee }. Phụ phí booking chỉ đi vào lệnh ghi giá khi ô còn
@@ -157,9 +157,9 @@
     if (!firstLoadDone || inbox.data === undefined) return;
     const html = globalThis.InboxTable.render(inbox.data, {
       F, esc, href: ledgerHref, failedText: F.loadError('việc từ Sheet'), label: inboxLabel,
-      selected: inbox.selected, selectedPrices: inbox.selectedPrices, review: inbox.review, result: inbox.result, busy: inbox.busy,
+      busy: inbox.busy,
       stale: inbox.stale, dashboard, unsorted, filter: inbox.filter, open: inbox.open, details: inbox.details, action: inbox.action, actionHtml: actionHtml(), notice: inbox.notice,
-      undoHtml: inbox.undo?.length && !inbox.action && !inbox.review && !inbox.result?.unknown ? `<div class="inbox-result" role="status">${esc(inbox.undo.length === 1 && inbox.undo[0].text ? inbox.undo[0].text : 'Đã ghi các mục vừa chọn.')} <button type="button" class="btn" data-undo-batch>Hoàn tác</button></div>` : '',
+      undoHtml: inbox.undo?.length && !inbox.action ? `<div class="inbox-result" role="status">${esc(inbox.undo.length === 1 && inbox.undo[0].text ? inbox.undo[0].text : 'Đã ghi các mục vừa chọn.')} <button type="button" class="btn" data-undo-batch>Hoàn tác</button></div>` : '',
     });
     root.replaceChildren();
     globalThis.AppNav?.setTodoCount(globalThis.InboxTable.books(inbox.data, dashboard, unsorted ?? []).length);
@@ -171,12 +171,12 @@
     const scrollLeft = inboxRoot.querySelector('.work-scroll:has(.work-table)')?.scrollLeft ?? 0;
     // Nút của khung xem lại / hỏi lại cũng giữ focus: lượt đọc về muộn (chi tiết sổ vừa mở, bảng đối chiếu, tự tải lại đã chạy
     // trước lúc mở khung) vẽ lại khi khung đang mở thì focus về lại đúng nút đang đứng (Ghi, Xác nhận, Thôi…), không rơi về body (CHAP-CHON-01).
-    const focusAttr = inboxRoot.contains(active) && ['data-pick', 'data-pick-price', 'data-filter', 'data-open-book', 'data-review', 'data-manual-price', 'data-group-price', 'data-receipt-date', 'data-commodity', 'data-transport', 'data-trip-book', 
-      'data-write', 'data-write-retry', 'data-review-cancel', 'data-action-write', 'data-action-cancel'].find(attr => active.hasAttribute(attr));
+    const focusAttr = inboxRoot.contains(active) && ['data-filter', 'data-open-book', 'data-manual-price', 'data-group-price', 'data-commodity', 'data-transport', 'data-trip-book', 
+      'data-action-write', 'data-action-cancel'].find(attr => active.hasAttribute(attr));
     const focusValue = focusAttr ? active.getAttribute(focusAttr) : null;
     const caret = focusAttr && active.tagName === 'INPUT' && active.type !== 'checkbox' ? active.selectionStart : null;
     inboxRoot.innerHTML = html;
-    for (const input of inboxRoot.querySelectorAll('[data-manual-price],[data-group-price],[data-reason],[data-receipt-date],[data-commodity],[data-transport],[data-trip-book]')) input.value = drafts.get(draftKey(input)) ?? input.dataset.suggestedPrice ?? '';
+    for (const input of inboxRoot.querySelectorAll('[data-manual-price],[data-group-price],[data-reason],[data-commodity],[data-transport],[data-trip-book]')) input.value = drafts.get(draftKey(input)) ?? input.dataset.suggestedPrice ?? '';
     for (const input of inboxRoot.querySelectorAll('[data-manual-price]')) setPriceValidity(input);
     for (const button of inboxRoot.querySelectorAll('[data-price-group]')) setGroupState(button.dataset.priceGroup);
     // Tuyến đang xem lại hay đang ghi: khóa ô giá các chuyến của tuyến. Số trên dòng xem lại là số sẽ ghi; muốn đổi thì bấm Thôi.
@@ -184,7 +184,6 @@
       input.disabled = true;
       for (const own of input.closest('.detail-actions')?.querySelectorAll('[data-command="price"],[data-use-booking]') ?? []) own.disabled = true;
     }
-    for (const input of inboxRoot.querySelectorAll('[data-pick],[data-pick-price]')) input.disabled = inbox.busy || !!inbox.review || !!inbox.action;
     if (inbox.stale) for (const control of inboxRoot.querySelectorAll('button,input,select')) if (!VIEW_ONLY.some(attr => control.hasAttribute(attr))) control.disabled = true;
     if (focusAttr) {
       const again = inboxRoot.querySelector(`[${focusAttr}="${CSS.escape(focusValue)}"]:not(:disabled)`);
@@ -196,7 +195,7 @@
   }
 
   async function loadInboxNow() {
-    if (inboxLoading || !globalThis.InboxCard || inbox.busy || inbox.review || inbox.action) return;   // không vẽ lại khi đang xem lại/ghi
+    if (inboxLoading || !globalThis.InboxTable || inbox.busy || inbox.action) return;   // không vẽ lại khi đang xem lại/ghi
     inboxLoading = true;
     clearTimeout(inboxTimer);
     try {
@@ -204,10 +203,6 @@
         currentCustomers.length ? currentCustomers : readCustomers().catch(() => [])]);
       inbox.data = data;
       if (!currentCustomers.length) currentCustomers = customers;
-      // Bỏ chọn sổ không còn ghi được (đã ghi xong, phiếu đổi sang cần xem…).
-      const writable = new Set((data.books ?? []).filter(globalThis.InboxCard.canWrite).map(book => book.customer_id));
-      for (const id of inbox.selected) if (!writable.has(id)) inbox.selected.delete(id);
-      for (const id of inbox.selectedPrices) if (!data.books?.some(b => b.customer_id === id && b.prices.ready)) inbox.selectedPrices.delete(id);
       // Sổ đang đóng mở lại thì đọc mới; sổ đang mở giữ bản đang hiện tới khi refreshDetail có bản mới.
       for (const id of inbox.details.keys()) if (id !== inbox.open) inbox.details.delete(id);
       markFresh('inbox');
@@ -245,62 +240,21 @@
     if (!inbox.details.get(id)) { await loadDetail(id, true); return; }
     const read = ++detailRead;
     const ledger = await readDetail(id).catch(() => null);
-    if (!ledger || read !== detailRead || inbox.open !== id || inbox.busy || inbox.review || inbox.action) return;
+    if (!ledger || read !== detailRead || inbox.open !== id || inbox.busy || inbox.action) return;
     inbox.details.set(id, ledger);
     paintInbox();
   }
 
-  async function reviewCombined() {
-    if (inbox.busy || inbox.action || inbox.review) return;
-    inbox.busy = true; paintInbox();
-    try {
-      const tasks = [], lines = [], rows = [];
-      for (const id of new Set([...inbox.selected, ...inbox.selectedPrices])) {
-        const ledger = await json(`/api/v7/ledger?customer=${id}`);
-        const parts = [], kinds = [];
-        let after = ledger.total_outstanding_vnd;
-        const before = F.full(after); // validate known total before offering write
-        if (inbox.selectedPrices.has(id)) {
-          const price = ledger.sheet_prices;
-          if (!price?.ready?.length || price.unavailable) throw Error('Giá từ Sheet đã đổi. Tải lại việc rồi chọn lại.');
-          const plan = SoKhachV7Model.planSheetPrices(price.ready, after);
-          after = plan.afterVnd.toString();
-          parts.push(`${plan.count} giá Sheet`); kinds.push(['prices', price]);
-        }
-        if (inbox.selected.has(id)) {
-          const receipt = ledger.sheet_receipts;
-          if (!receipt?.ready?.length || receipt.unavailable) throw Error('Phiếu thu đã đổi. Tải lại việc rồi chọn lại.');
-          const plan = SoKhachV7Model.planSheetReceipts(receipt.ready, after);
-          after = plan.afterVnd.toString();
-          parts.push(`${plan.count} phiếu thu`); kinds.push(['receipts', receipt]);
-        }
-        for (const [kind, part] of kinds) {
-          if (!Number.isInteger(ledger.version) || !/^[0-9a-f]{64}$/.test(part.snapshot_sha256 ?? '')) throw Error('Sổ chưa đủ dữ liệu để ghi. Tải lại rồi chọn lại.');
-          tasks.push({ count: part.ready.length, path: `/api/v7/sheet/${kind}`, body: { customer_id: id, expected_version: ledger.version,
-            snapshot_sha256: part.snapshot_sha256, idempotency_key: crypto.randomUUID() }, kind, done: false });
-        }
-        const credit = F.toBig(after) < 0n ? ` · khách sẽ dư ${F.full(-F.toBig(after))}` : '';
-        lines.push(`${inboxLabel({ customer_id: id })}: ${parts.join(' · ')}; còn nợ ${before} → ${F.full(after)}${credit}`);
-        rows.push({ id, name: inboxLabel({ customer_id: id }), what: parts.join(' · '), before: ledger.total_outstanding_vnd, after, note: credit });
-      }
-      inbox.open = null;
-      inbox.action = { title: 'Xem lại trước khi ghi', text: lines.join('\n'), rows, tasks, count: tasks.reduce((n, t) => n + t.count, 0), path: 'batch' };
-    } catch {
-      inbox.action = { title: 'Chưa xem lại được', text: 'Không tải đủ phiếu thu, giá hoặc số nợ của sổ. Tải lại rồi chọn lại; chưa ghi mục nào.' };
-    }
-    inbox.busy = false; paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
-  }
-
   function reviewRemove(id) {
-    if (inbox.action || inbox.review) return;
+    if (inbox.action) return;
     const ledger = inbox.details.get(inbox.open);
     const row = ledger?.sheet_sync?.removed_items?.find(r => r.trip_id === id);
     if (!row || row.month_locked || !Number.isInteger(ledger.version)) return;
     const counted = row.status === 'confirmed' ? row.amount_vnd : '0';
     if (counted == null) return;
-    const preview = `Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(globalThis.InboxCard.changePreview(ledger.total_outstanding_vnd, counted, '0'))}.`;
+    const preview = `Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, counted, '0'))}.`;
     inbox.action = { title: `Xóa chuyến ${row.container}`, id: inbox.open, rowKey: `removed:${id}`,
-      inlineText: `Xóa chuyến · nợ ${globalThis.InboxTable.million(ledger.total_outstanding_vnd)} → ${globalThis.InboxTable.million(globalThis.InboxCard.changePreview(ledger.total_outstanding_vnd, counted, '0'))} tr`,
+      inlineText: `Xóa chuyến · nợ ${globalThis.InboxTable.million(ledger.total_outstanding_vnd)} → ${globalThis.InboxTable.million(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, counted, '0'))} tr`,
       text: `Sheet không còn dòng này. ${preview} Xóa trên web có ghi Lịch sử.`,
       path: '/api/v7/trips/delete', body: { customer_id: inbox.open, expected_version: ledger.version,
         trip_id: id, idempotency_key: crypto.randomUUID() } };
@@ -308,7 +262,7 @@
   }
 
   function reviewCommand(button) {
-    if (inbox.action || inbox.review) return;
+    if (inbox.action) return;
     const ledger = inbox.details.get(inbox.open);
     if (!Number.isInteger(ledger?.version)) return;
     const kind = button.dataset.command;
@@ -357,8 +311,8 @@
           title = `${kind === 'confirm' ? 'Tính vào sổ' : 'Loại chuyến'} ${row.container}`;
           path = '/api/v7/trips/review';
         }
-        text = `${warn}Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(globalThis.InboxCard.changePreview(ledger.total_outstanding_vnd, '0', next))}. ${feeText}${body.reason ?? 'Chuyến bắt đầu tính nợ theo đơn giá đã nhập.'}`;
-        inlineText = `${warn}${kind === 'price' ? `Ghi giá ${globalThis.InboxTable.million(body.unit_price_vnd)} tr${feeNote}` : kind === 'confirm' ? 'Chuyến riêng' : 'Bỏ chuyến'} · ${next === '0' ? 'nợ không đổi' : `nợ ${globalThis.InboxTable.million(ledger.total_outstanding_vnd)} → ${globalThis.InboxTable.million(globalThis.InboxCard.changePreview(ledger.total_outstanding_vnd, '0', next))} tr`}`;
+        text = `${warn}Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, '0', next))}. ${feeText}${body.reason ?? 'Chuyến bắt đầu tính nợ theo đơn giá đã nhập.'}`;
+        inlineText = `${warn}${kind === 'price' ? `Ghi giá ${globalThis.InboxTable.million(body.unit_price_vnd)} tr${feeNote}` : kind === 'confirm' ? 'Chuyến riêng' : 'Bỏ chuyến'} · ${next === '0' ? 'nợ không đổi' : `nợ ${globalThis.InboxTable.million(ledger.total_outstanding_vnd)} → ${globalThis.InboxTable.million(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, '0', next))} tr`}`;
       }
       inbox.action = { title, text, inlineText, path, body, id: inbox.open, rowKey: row ? `${kind === 'price' ? 'price' : 'review'}:${row.id}` : null, reasonRequired: kind === 'confirm' || kind === 'reject' };
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
@@ -373,7 +327,7 @@
   // Khóa lệnh 64 ký tự hex để "Hoàn tác" của Việc cần làm (/sheet/batch/undo) nhận được các lần ghi giá này.
   const hexKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
   function reviewPriceGroup(key) {
-    if (inbox.action || inbox.review) return;
+    if (inbox.action) return;
     const T = globalThis.InboxTable;
     const ledger = inbox.details.get(inbox.open);
     const group = Number.isInteger(ledger?.version) ? T.priceGroups(ledger).find(g => g.key === key) : null;
@@ -477,8 +431,8 @@
     const a = inbox.action;
     if (!a) return '';
     if (a.rowKey) return '';
-    if (a.rows) return `<section class="receipt-review" role="dialog" aria-labelledby="h-action"><h3 id="h-action">${esc(a.title)} · ${a.count} mục ở ${a.rows.length} sổ</h3><div class="work-scroll"><table><thead><tr><th>Khách</th><th>Ghi</th><th class="num">Còn nợ trước → sau <span class="muted">tr</span></th><th>Lưu ý</th></tr></thead><tbody>${a.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.what)}</td><td class="num action-description" title="${esc(`${F.full(r.before)} → ${F.full(r.after)}`)}">${globalThis.InboxTable.million(r.before)} → <strong>${globalThis.InboxTable.million(r.after)}</strong></td><td>${esc(r.note)}</td></tr>`).join('')}</tbody></table></div><p>${a.undo ? 'Hủy đúng phiếu vừa ghi với lý do hoàn tác; trả giá về trước lần ghi. Sổ đã đổi thì dừng để đối chiếu.' : 'Phiếu ghi đúng ngày trên Sheet, trừ vào nợ cũ trước. Chuyến có giá thì bắt đầu cộng vào nợ.'}</p>${a.error ? `<p role="alert">${esc(a.error)}</p>` : ''}<div class="actions">${a.path ? `<button class="btn primary" type="button" data-action-write${inbox.busy ? ' disabled' : ''}>${inbox.busy ? 'Đang ghi…' : a.unknown ? 'Thử lại' : `${a.undo ? 'Hoàn tác' : 'Ghi'} ${a.count} mục`}</button>` : ''}${a.unknown ? '' : '<button class="btn" type="button" data-action-cancel>Thôi</button>'}</div></section>`;
-    return `<section class="receipt-review" role="dialog" aria-labelledby="h-action"><h3 id="h-action">${esc(a.title)}</h3><p class="action-description">${esc(a.text)}</p>${a.tasks ? '<p>Giá có nguồn mới bắt đầu tính nợ. Phiếu thu trừ nợ cũ trước; ngày trong tháng khóa vẫn ghi được.</p>' : ''}${a.error ? `<p role="alert">${esc(a.error)}</p>` : ''}<div class="actions">${a.path ? `<button type="button" class="btn primary" data-action-write${inbox.busy ? ' disabled' : ''}>${inbox.busy ? 'Đang ghi…' : a.unknown ? 'Thử lại' : 'Xác nhận'}</button>` : ''}${a.unknown ? '' : `<button type="button" class="btn" data-action-cancel${inbox.busy ? ' disabled' : ''}>Thôi</button>`}</div></section>`;
+    if (a.rows) return `<section class="receipt-review" role="dialog" aria-labelledby="h-action"><h3 id="h-action">${esc(a.title)} · ${a.count} mục ở ${a.rows.length} sổ</h3><div class="work-scroll"><table><thead><tr><th>Khách</th><th>Ghi</th><th class="num">Còn nợ trước → sau <span class="muted">tr</span></th><th>Lưu ý</th></tr></thead><tbody>${a.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.what)}</td><td class="num action-description" title="${esc(`${F.full(r.before)} → ${F.full(r.after)}`)}">${globalThis.InboxTable.million(r.before)} → <strong>${globalThis.InboxTable.million(r.after)}</strong></td><td>${esc(r.note)}</td></tr>`).join('')}</tbody></table></div><p>Trả giá về trước lần ghi, có Lịch sử. Sổ đã đổi thì dừng để đối chiếu.</p>${a.error ? `<p role="alert">${esc(a.error)}</p>` : ''}<div class="actions">${a.path ? `<button class="btn primary" type="button" data-action-write${inbox.busy ? ' disabled' : ''}>${inbox.busy ? 'Đang ghi…' : a.unknown ? 'Thử lại' : `Hoàn tác ${a.count} mục`}</button>` : ''}${a.unknown ? '' : '<button class="btn" type="button" data-action-cancel>Thôi</button>'}</div></section>`;
+    return `<section class="receipt-review" role="dialog" aria-labelledby="h-action"><h3 id="h-action">${esc(a.title)}</h3><p class="action-description">${esc(a.text)}</p>${a.error ? `<p role="alert">${esc(a.error)}</p>` : ''}<div class="actions">${a.path ? `<button type="button" class="btn primary" data-action-write${inbox.busy ? ' disabled' : ''}>${inbox.busy ? 'Đang ghi…' : a.unknown ? 'Thử lại' : 'Xác nhận'}</button>` : ''}${a.unknown ? '' : `<button type="button" class="btn" data-action-cancel${inbox.busy ? ' disabled' : ''}>Thôi</button>`}</div></section>`;
   }
 
   async function writeAction() {
@@ -493,7 +447,7 @@
     }
     inbox.busy = true; paintInbox();
     if (a.priceBatch) { await writePriceBatch(a); return; }
-    if (a.tasks) { await writeCombined(a); return; }
+    if (a.undo) { await writeUndo(a); return; }
     inbox.undo = null;
     try {
       const response = await fetch(a.path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a.body) });
@@ -517,7 +471,8 @@
     if (!inbox.action) { loadInbox(); load(); }
   }
 
-  async function writeCombined(a) {
+  // Hoàn tác lần ghi giá tuyến vừa rồi: mỗi sổ một lô /sheet/batch/undo, lô sau mang phiên bản sổ của lô trước.
+  async function writeUndo(a) {
     try {
       for (const task of a.tasks.filter(t => !t.done)) {
         const response = await fetch(task.path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(task.body) });
@@ -528,8 +483,7 @@
           a.error = body.message ?? `Ghi được ${body.written ?? 0} mục trong lô rồi dừng. Mở sổ kiểm tra; tải lại trước khi chọn lại.`;
           break;
         }
-        task.done = true; task.undoKeys = body.undo_keys; task.version = body.version;
-        if (task.kind === 'prices') inbox.selectedPrices.delete(task.body.customer_id); else inbox.selected.delete(task.body.customer_id);
+        task.done = true;
         const next = a.tasks.find(t => !t.done && t.body.customer_id === task.body.customer_id);
         if (next) {
           if (!Number.isInteger(body.version)) { a.path = null; a.error = 'Đã ghi một lô; chưa nhận được phiên bản mới. Mở sổ kiểm tra trước khi làm tiếp.'; break; }
@@ -538,14 +492,8 @@
       }
       if (a.tasks.every(t => t.done)) {
         a.path = null;
-        a.title = a.undo ? 'Đã hoàn tác các mục vừa ghi' : 'Đã ghi các mục đã chọn';
-        if (a.undo) inbox.undo = null;
-        else if (a.tasks.every(t => t.undoKeys?.length && Number.isInteger(t.version))) {
-          inbox.undo = a.rows.map(row => {
-            const tasks = a.tasks.filter(t => t.body.customer_id === row.id);
-            return { id: row.id, before: row.before, after: row.after, version: tasks.at(-1).version, keys: tasks.flatMap(t => t.undoKeys) };
-          });
-        }
+        a.title = 'Đã hoàn tác các mục vừa ghi';
+        inbox.undo = null;
         loadInbox(); load();
       } else a.title = `Đã ghi ${a.tasks.filter(t => t.done).length}/${a.tasks.length} lô theo sổ`;
     } catch {
@@ -555,53 +503,11 @@
     inbox.busy = false; paintInbox();
   }
 
-  // Ghi phiếu của từng sổ đã xem lại bằng lệnh duyệt đang có. Khóa chống ghi trùng gắn với (sổ, phiên bản, bản chụp):
-  // bấm lại hay "Thử lại" sau mất mạng dùng đúng khóa đó; sổ đã ghi một phần thì server báo sổ đã đổi, không ghi lại.
-  async function writeReceipts() {
-    const books = inbox.review ?? [];
-    if (!books.length || inbox.busy) return;
-    inbox.busy = true;
-    paintInbox();
-    if (!inbox.result?.unknown) inbox.undo = null;
-    const outcome = [];
-    let unknown = false;
-    for (const book of books) {
-      const tag = `${book.customer_id}:${book.version}:${book.receipts.snapshot_sha256}`;
-      if (!inbox.keys.has(tag)) inbox.keys.set(tag, globalThis.crypto?.randomUUID?.() ?? `hop-${Date.now()}-${Math.random().toString(16).slice(2)}`);
-      const row = { customer_id: book.customer_id, written: 0, amount_vnd: book.receipts.ready_amount_vnd };
-      try {
-        const response = await fetch('/api/v7/sheet/receipts', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ customer_id: book.customer_id, expected_version: book.version,
-            snapshot_sha256: book.receipts.snapshot_sha256, idempotency_key: inbox.keys.get(tag) }) });
-        const body = await response.json();
-        if (response.ok && body.complete) {
-          outcome.push({ ...row, ok: true, written: body.written });
-          if (body.undo_keys?.length && Number.isInteger(body.version)) {
-            inbox.undo ??= [];
-            inbox.undo.push({ id: book.customer_id, version: body.version, keys: body.undo_keys, before: book.outstanding_vnd,
-              after: globalThis.InboxCard.changePreview(book.outstanding_vnd, book.receipts.ready_amount_vnd, '0') });
-          }
-        }
-        else if (response.ok) outcome.push({ ...row, ok: false, message: `Ghi được ${body.written}/${book.receipts.ready} phiếu rồi dừng. Mở sổ xem phiếu còn lại.` });
-        else outcome.push({ ...row, ok: false, message: body.message ?? 'Chưa ghi được sổ này. Tải lại rồi thử lại.' });
-      } catch {
-        unknown = true;
-        outcome.push({ ...row, ok: false, message: 'Mất kết nối khi ghi: chưa rõ sổ này đã ghi chưa. Bấm Thử lại (không ghi trùng).' });
-      }
-    }
-    for (const row of outcome) if (row.ok) inbox.selected.delete(row.customer_id);
-    inbox.result = { books: outcome, unknown };
-    inbox.review = unknown ? books.filter(book => outcome.some(row => row.customer_id === book.customer_id && !row.ok)) : null;
-    inbox.busy = false;
-    paintInbox();
-    if (!unknown) loadInbox();   // sổ vừa ghi được API tính lại ngay ở lần đọc này
-  }
-
   inboxRoot.addEventListener('input', event => {
     if (event.target.matches('[data-action-reason]')) { event.target.setCustomValidity(''); return; }
     const group = event.target.closest('[data-group-price]');
     if (group) { group.setCustomValidity(''); fillGroup(group); return; }
-    const input = event.target.closest('[data-manual-price],[data-reason],[data-receipt-date],[data-commodity],[data-transport],[data-trip-book]');
+    const input = event.target.closest('[data-manual-price],[data-reason],[data-commodity],[data-transport],[data-trip-book]');
     if (input) { input.setCustomValidity(''); drafts.set(draftKey(input), input.value); if (input.hasAttribute('data-manual-price')) setPriceValidity(input); }
     if (input?.dataset.priceRoute) { priceTouched.add(input.dataset.manualPrice); setGroupState(input.dataset.priceRoute); }
   });
@@ -617,53 +523,25 @@
     try { globalThis.InboxTable.parseMillions(input.value); button.disabled = inbox.busy; }
     catch { button.disabled = true; }
   }
-  inboxRoot.addEventListener('change', event => {
-    if (inbox.busy || inbox.review || inbox.action) return;
-    const price = event.target.closest('[data-pick-price]');
-    if (price) {
-      const id = Number(price.dataset.pickPrice);
-      if (price.checked) inbox.selectedPrices.add(id); else inbox.selectedPrices.delete(id);
-      paintInbox(); return;
-    }
-    const pick = event.target.closest('[data-pick]');
-    const all = event.target.closest('[data-pick-all]');
-    if (!pick && !all) return;
-    if (pick) {
-      const id = Number(pick.dataset.pick);
-      if (pick.checked) inbox.selected.add(id); else inbox.selected.delete(id);
-    } else {
-      const writable = (inbox.data?.books ?? []).filter(globalThis.InboxCard.canWrite).map(book => book.customer_id);
-      inbox.selected = new Set(all.checked ? writable : []);
-    }
-    paintInbox();
-  });
   inboxRoot.addEventListener('click', async event => {
     if (inbox.busy) return;
     const button = event.target.closest('button');
     if (!button) return;
-    if ((inbox.action?.unknown || inbox.result?.unknown) && !button.matches('[data-action-write],[data-write-retry]')) return;
-    if ((inbox.action || inbox.review) && !button.matches('[data-action-write],[data-action-cancel],[data-write],[data-write-retry],[data-review-cancel]')) return;
+    if (inbox.action?.unknown && !button.matches('[data-action-write]')) return;
+    if (inbox.action && !button.matches('[data-action-write],[data-action-cancel]')) return;
     if (button.hasAttribute('data-filter')) {
       inbox.filter = inbox.filter === button.dataset.filter ? '' : button.dataset.filter; paintInbox(); return;
     }
     if (button.hasAttribute('data-close-source')) {
-      if (inbox.action || inbox.review) return;
+      if (inbox.action) return;
       const ledger = inbox.details.get(inbox.open);
       const [scope, source] = button.dataset.closeSource.split(':');
-      if (!ledger || !['price', 'ps', 'trip'].includes(scope) || !/^[0-9a-f]{64}$/.test(source ?? '')) return;
+      if (!ledger || !['ps', 'trip'].includes(scope) || !/^[0-9a-f]{64}$/.test(source ?? '')) return;
       inbox.action = { id: inbox.open, title: 'Đã xem, hết báo', rowKey: scope === 'trip' ? `assignment:${source}` : `source:${source}`,
         text: 'Ẩn việc này. Nợ không đổi, không ghi tiền. Dòng này trên Sheet đổi thì hiện lại. Lưu người làm trong Lịch sử.',
         inlineText: 'Ẩn việc · nợ không đổi', path: '/api/v7/sheet/tasks/keep',
         body: { customer_id: inbox.open, expected_version: ledger.version, idempotency_key: crypto.randomUUID(), task_kind: 'source', scope, source_fingerprint: source } };
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus(); return;
-    }
-    if (button.hasAttribute('data-pick-ready')) {
-      const shown = inbox.data?.books ?? [];
-      inbox.selected = new Set(shown.filter(globalThis.InboxCard.canWrite).map(b => b.customer_id));
-      inbox.selectedPrices = new Set(shown.filter(b => b.prices?.ready).map(b => b.customer_id));
-      if (inbox.selectedPrices.size) { await reviewCombined(); return; }
-      inbox.review = (inbox.data?.books ?? []).filter(b => inbox.selected.has(b.customer_id));
-      inbox.result = null; paintInbox(); inboxRoot.querySelector('[data-write]')?.focus(); return;
     }
     if (button.hasAttribute('data-open-book')) {
       const id = Number(button.dataset.openBook);
@@ -674,9 +552,9 @@
       return;
     }
     if (button.hasAttribute('data-undo-batch')) {
-      if (inbox.action || inbox.review || !inbox.undo?.length) return;
+      if (inbox.action || !inbox.undo?.length) return;
       inbox.action = { undo: true, title: 'Hoàn tác lần vừa ghi', path: 'batch', count: inbox.undo.reduce((n, r) => n + r.keys.length, 0),
-        rows: inbox.undo.map(row => ({ id: row.id, name: inboxLabel({ customer_id: row.id }), what: 'Hoàn tác phần vừa ghi', before: row.after, after: row.before, note: 'Hủy phiếu / phục hồi giá, có Lịch sử' })),
+        rows: inbox.undo.map(row => ({ id: row.id, name: inboxLabel({ customer_id: row.id }), what: 'Hoàn tác phần vừa ghi', before: row.after, after: row.before, note: 'Phục hồi giá, có Lịch sử' })),
         tasks: inbox.undo.map(row => ({ kind: 'undo', path: '/api/v7/sheet/batch/undo', count: row.keys.length, done: false,
           body: { customer_id: row.id, expected_version: row.version, idempotency_key: crypto.randomUUID(), command_keys: row.keys } })) };
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus(); return;
@@ -695,7 +573,7 @@
     if (button.hasAttribute('data-use-booking') || button.hasAttribute('data-use-booking-group')) { useBooking(button); return; }
     if (button.hasAttribute('data-price-group')) { reviewPriceGroup(button.dataset.priceGroup); return; }
     if (button.hasAttribute('data-assign-trip')) {
-      if (inbox.action || inbox.review) return;
+      if (inbox.action) return;
       const ledger = inbox.details.get(inbox.open), source = button.dataset.assignTrip;
       // Chuyến biển chưa rõ sổ (`sheet_sync`, NEW) hoặc chuyến bộ máy giữ lại (`sheet_road`, NEEDS_BOOK, WEB-CHINH-01): cùng ô chọn sổ.
       const sea = ledger?.sheet_sync?.items?.find(r => r.source_fingerprint === source && r.sync_state === 'NEW');
@@ -719,7 +597,7 @@
       button.disabled = false; return;
     }
     if (button.hasAttribute('data-remember-trip')) {
-      if (inbox.action || inbox.review) return;
+      if (inbox.action) return;
       // TEN-MAT-HANG-01 (B4): gán tên chủ hàng của dòng cho sổ gợi ý; chuyến vào sổ ở lượt máy sau, chuyến khác mặt hàng ở lại sổ cũ.
       const ledger = inbox.details.get(inbox.open), source = button.dataset.rememberTrip;
       const row = ledger?.sheet_sync?.items?.find(r => r.source_fingerprint === source && r.suggested_books?.length);
@@ -736,7 +614,7 @@
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus(); return;
     }
     if (button.hasAttribute('data-save-commodity')) {
-      if (inbox.action || inbox.review) return;
+      if (inbox.action) return;
       const ledger = inbox.details.get(inbox.open);
       const commodity = inboxRoot.querySelector('[data-commodity]')?.value;
       if (!commodity || !Number.isInteger(ledger?.version)) return;
@@ -747,7 +625,7 @@
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus(); return;
     }
     if (button.hasAttribute('data-save-transport')) {
-      if (inbox.action || inbox.review) return;
+      if (inbox.action) return;
       const ledger = inbox.details.get(inbox.open);
       const mode = inboxRoot.querySelector('[data-transport]')?.value;
       if (!mode || !Number.isInteger(ledger?.version)) return;
@@ -758,75 +636,26 @@
         body: { customer_id: inbox.open, expected_version: ledger.version, idempotency_key: crypto.randomUUID(), transport_mode: mode } };
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus(); return;
     }
-    if (button.hasAttribute('data-record-sheet-receipt')) {
-      if (inbox.action || inbox.review) return;
+    if (button.hasAttribute('data-keep-trip')) {
+      if (inbox.action) return;
       const ledger = inbox.details.get(inbox.open);
-      const source = button.dataset.recordSheetReceipt;
-      const row = ledger?.sheet_receipts?.review?.find(r => r.source_fingerprint === source && r.status === 'NO_DATE');
-      if (!row) return;
-      const input = inboxRoot.querySelector(`[data-receipt-date="${source}"]`);
-      try {
-        const text = input.value.trim();
-        const supplied = /^\d{1,2}\/\d{1,2}$/.test(text) ? `${text}/${row.debt_month.slice(0, 4)}` : text;
-        const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
-        const date = SoKhachV7Model.parseCellEdit('event_date', supplied, today);
-        const after = globalThis.InboxCard.changePreview(ledger.total_outstanding_vnd, row.amount_vnd, '0');
-        inbox.action = { id: inbox.open, title: 'Ghi phiếu thu', rowKey: `receipt:${source}`,
-          text: `Ghi phiếu ${F.full(row.amount_vnd)}, ngày ${F.dateText(date)}. Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(after)}.`,
-          inlineText: `Ghi phiếu ngày ${F.dateText(date)} · nợ ${globalThis.InboxTable.million(ledger.total_outstanding_vnd)} → ${globalThis.InboxTable.million(after)} tr`,
-          path: '/api/v7/sheet/receipts/review', body: { customer_id: inbox.open, expected_version: ledger.version,
-            idempotency_key: crypto.randomUUID(), source_fingerprint: source, date } };
-        paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
-      } catch (error) { input.setCustomValidity(error.message); input.reportValidity(); }
-      return;
-    }
-    if (button.hasAttribute('data-keep-trip') || button.hasAttribute('data-keep-price') || button.hasAttribute('data-use-sheet-price')) {
-      if (inbox.action || inbox.review) return;
-      const ledger = inbox.details.get(inbox.open);
-      const useSheet = button.hasAttribute('data-use-sheet-price');
-      const price = useSheet || button.hasAttribute('data-keep-price');
-      const row = price ? ledger?.sheet_prices?.review?.find(r => `${r.target_kind}:${r.target_id}` === (button.dataset.keepPrice ?? button.dataset.useSheetPrice))
-        : ledger?.sheet_sync?.removed_items?.find(r => r.trip_id === Number(button.dataset.keepTrip));
+      const row = ledger?.sheet_sync?.removed_items?.find(r => r.trip_id === Number(button.dataset.keepTrip));
       if (!row?.source_fingerprint) return;
-      inbox.action = { id: inbox.open, title: price ? 'Giữ giá web' : 'Giữ chuyến',
+      inbox.action = { id: inbox.open, title: 'Giữ chuyến',
         text: 'Giữ số liệu web, nợ không đổi. Lưu người làm trong Lịch sử. Dòng Sheet liên quan đổi thì hỏi lại.',
-        inlineText: 'Giữ số liệu web · nợ không đổi', rowKey: price ? `sheet-price:${row.target_kind}:${row.target_id}` : `removed:${row.trip_id}`,
+        inlineText: 'Giữ số liệu web · nợ không đổi', rowKey: `removed:${row.trip_id}`,
         path: '/api/v7/sheet/tasks/keep', body: { customer_id: inbox.open, expected_version: ledger.version,
-          idempotency_key: crypto.randomUUID(), task_kind: price ? 'price' : 'removed',
-          target_kind: price ? row.target_kind : 'trip', target_id: price ? row.target_id : row.trip_id, source_fingerprint: row.source_fingerprint } };
-      if (useSheet) {
-        const current = row.target_kind === 'trip' ? ledger.trips?.find(t => t.id === row.target_id)
-          : ledger.legacy_rows?.find(t => t.id === row.target_id)?.current;
-        if (!current || row.month_locked) { inbox.action = null; return; }
-        const next = SoKhachV7Model.tripAmount({ container: row.container, status: 'confirmed', unitPriceVnd: row.sheet_unit_price_vnd, otherFeeVnd: row.sheet_other_fee_vnd }).amountVnd;
-        if (next == null || (current.amount_vnd ?? current.counted_vnd) == null) { inbox.action = null; return; }
-        const after = globalThis.InboxCard.changePreview(ledger.total_outstanding_vnd, current.amount_vnd ?? current.counted_vnd, next.toString());
-        Object.assign(inbox.action, { title: 'Đổi sang giá Sheet', path: '/api/v7/sheet/tasks/price',
-          text: `Đơn giá ${F.full(row.web_unit_price_vnd)} → ${F.full(row.sheet_unit_price_vnd)}, phụ phí ${row.web_other_fee_vnd == null ? '—' : F.full(row.web_other_fee_vnd)} → ${row.sheet_other_fee_vnd == null ? '—' : F.full(row.sheet_other_fee_vnd)}. Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(after)}.`,
-          inlineText: `Đổi sang giá Sheet ${globalThis.InboxTable.million(row.sheet_unit_price_vnd)} tr · nợ ${globalThis.InboxTable.million(ledger.total_outstanding_vnd)} → ${globalThis.InboxTable.million(after)} tr` });
-      }
+          idempotency_key: crypto.randomUUID(), task_kind: 'removed', target_kind: 'trip', target_id: row.trip_id, source_fingerprint: row.source_fingerprint } };
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus(); return;
     }
     if (button.hasAttribute('data-action-cancel')) { inbox.action = null; paintInbox(); loadInbox(); return; }
     if (button.hasAttribute('data-action-write')) { await writeAction(); return; }
     if (event.target.closest('[data-inbox-retry]')) { loadInbox(); return; }
-    if (event.target.closest('[data-review]')) {
-      if (inbox.selectedPrices.size) { await reviewCombined(); return; }
-      inbox.action = null;
-      inbox.result = null;
-      inbox.review = (inbox.data?.books ?? []).filter(book => inbox.selected.has(book.customer_id) && globalThis.InboxCard.canWrite(book));
-      paintInbox();
-      inboxRoot.querySelector('[data-write]')?.focus();
-      return;
-    }
-    if (event.target.closest('[data-review-cancel]')) { inbox.review = null; paintInbox(); return; }
-    if (event.target.closest('[data-write]') || event.target.closest('[data-write-retry]')) writeReceipts();
   });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || inbox.busy) return;
-    if (inbox.action?.unknown || inbox.result?.unknown) return;
-    inbox.review = null; inbox.action = null; paintInbox();
-    inboxRoot.querySelector('[data-review]')?.focus();
+    if (inbox.action?.unknown) return;
+    inbox.action = null; paintInbox();
   });
 
   // Có bản gần nhất của tab thì vẽ ngay, rồi đọc lại như thường: lần vào trang không còn phải ngồi đợi.

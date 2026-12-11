@@ -8,80 +8,54 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
 import v7_api_sheet as api
 from v7_api_validate import ApiError
-from v7_price_queue import project_prices
-from v7_sheet_task_keep import kept, price_identity, removed_identity, source_kept
+from v7_sheet_task_keep import kept, removed_identity, source_kept
+
+FINGERPRINT = "f" * 64
 
 
-def source_event(fingerprint, scope="price", event_id=7, key="close-test"):
+def source_event(fingerprint, scope="trip", event_id=7, key="close-test"):
     return {"id": event_id, "kind": "sheet_conflict_resolved", "after": {
         "field": "task_source", "target": {"kind": "source", "scope": scope}, "sheet_value": fingerprint,
         "target_value": {"scope": scope}, "decision": "keep_web", "request_key": key}}
 
 
 class SourceCloseTests(unittest.TestCase):
-    """K3: `task_kind = "source"` đóng một dòng Sheet theo dấu vân nội dung, không cần chuyến đích."""
+    """K3: `task_kind = "source"` đóng một dòng Sheet theo dấu vân nội dung, không cần chuyến đích. Nhóm `price` gỡ ở đợt 3 của
+    specs/go-ma-theo-sheet-so-no.md; còn `trip` và `ps`."""
 
     def setUp(self):
-        # Hai chuyến chưa giá cùng container, cùng ngày: dòng Sheet khớp cả hai nên là AMBIGUOUS (không biết chuyến nào).
-        self.ledger = {"customer_id": 1, "version": 3, "today_month": "2026-11-01", "trips": [
-            {"id": i, "container": "FAKE1", "event_date": "2026-11-01", "month": "2026-11-01", "unit_price_vnd": None,
-             "other_fee_vnd": None, "status": "confirmed"} for i in (2, 3)]}
-        self.row = {"container": "FAKE1", "date": "2026-11-01", "sheet_unit_price_vnd": 200, "sheet_other_fee_vnd": None,
-                    "customer_tab": "FAKE", "source_row": 4}
-        self.sheet_only = {"container": "FAKE9 取消", "date": None, "sheet_unit_price_vnd": 700, "sheet_other_fee_vnd": None,
-                           "sheet_total_vnd": 700, "customer_tab": "FAKE", "source_row": 9}
-        self.snapshot = {"sha256": "a" * 64, "rows": [self.row, self.sheet_only]}
-        self.customers = [{"id": 1, "name": "FAKE"}]
-        self.fingerprint = price_identity(self.row)
-
-    def project(self, include_kept=False, **extra):
-        return project_prices(self.snapshot, {**self.ledger, **extra}, self.customers, include_kept=include_kept)
-
-    def test_ambiguous_row_is_closable_and_hidden_once_closed(self):
-        shown = self.project()
-        self.assertEqual([(r["status"], r["closable"]) for r in shown["review"]], [("AMBIGUOUS", True)])
-        self.assertIn(self.fingerprint, shown["closable_sources"])
-        self.assertIn(price_identity(self.sheet_only), shown["closable_sources"])   # dòng không khớp chuyến nào cũng đóng được
-        events = [source_event(self.fingerprint)]
-        self.assertEqual(self.project(events=events)["review"], [])
-        self.assertEqual(len(self.project(include_kept=True, events=events)["review"]), 1)   # đường kiểm của API vẫn thấy dòng đã đóng
-
-    def test_changed_sheet_row_comes_back_and_other_scopes_do_not_hide_it(self):
-        events = [source_event(self.fingerprint)]
-        self.row["sheet_unit_price_vnd"] = 210   # dòng Sheet đổi: dấu vân đổi
-        self.assertEqual(self.project(events=events)["review_count"], 1)
-        self.row["sheet_unit_price_vnd"] = 200
-        self.assertEqual(self.project(events=[source_event(self.fingerprint, "ps")])["review_count"], 1)
-        self.assertFalse(source_kept({"events": events}, "trip", self.fingerprint))
-        self.assertTrue(source_kept({"events": events}, "price", self.fingerprint))
-
-    def test_a_conflict_row_is_never_closable_by_source(self):
-        self.ledger["trips"] = [{**self.ledger["trips"][0], "unit_price_vnd": "100"}]   # một chuyến có giá khác: CONFLICT, giữ theo chuyến
-        shown = self.project(events=[source_event(self.fingerprint)])
-        self.assertEqual([(r["status"], r["closable"]) for r in shown["review"]], [("CONFLICT", False)])
-        self.assertNotIn(self.fingerprint, shown["closable_sources"])
+        self.ledger = {"customer_id": 1, "version": 3, "today_month": "2026-11-01", "trips": []}
 
     def keep(self, **fields):
-        body = {"customer_id": 1, "expected_version": 3, "idempotency_key": "close-test", "task_kind": "source", "scope": "price",
-                "source_fingerprint": self.fingerprint, **fields}
+        body = {"customer_id": 1, "expected_version": 3, "idempotency_key": "close-test", "task_kind": "source", "scope": "trip",
+                "source_fingerprint": FINGERPRINT, **fields}
         return json.dumps(body).encode()
+
+    def closable(self, *fingerprints):
+        return patch.object(api, "sheet_projection", return_value={"items": [{"closable": True, "source_fingerprint": f} for f in fingerprints]})
+
+    def test_closed_source_is_kept_only_in_its_own_scope(self):
+        events = [source_event(FINGERPRINT)]
+        self.assertTrue(source_kept({"events": events}, "trip", FINGERPRINT))
+        self.assertFalse(source_kept({"events": events}, "ps", FINGERPRINT))
+        self.assertFalse(source_kept({"events": events}, "trip", "b" * 64))
 
     def test_api_writes_a_source_close_without_a_target(self):
         runner = Mock()
         runner.run.side_effect = [self.ledger, {"kept": True, "version": 4}]
-        with patch.object(api, "price_projection", return_value={"closable_sources": [self.fingerprint]}):
+        with self.closable(FINGERPRINT):
             status, result = api.keep_sheet_task(self.keep(), runner, "actor")
         self.assertEqual((status, result["kept"]), (200, True))
         self.assertEqual(runner.run.call_args.args[0], "keep_sheet_task")
         payload = runner.run.call_args.args[1]
         self.assertEqual((payload["task_kind"], payload["target_kind"], payload["target_id"], payload["web_value"]),
-                         ("source", None, None, {"scope": "price"}))
+                         ("source", None, None, {"scope": "trip"}))
 
     def test_api_retry_replays_the_saved_close_without_reprojecting(self):
         runner = Mock()
-        self.ledger.update(version=4, events=[source_event(self.fingerprint)])
+        self.ledger.update(version=4, events=[source_event(FINGERPRINT)])
         runner.run.side_effect = [self.ledger, {"kept": True, "version": 4}]
-        with patch.object(api, "price_projection", side_effect=AssertionError("retry must not reproject")):
+        with patch.object(api, "sheet_projection", side_effect=AssertionError("retry must not reproject")):
             status, _ = api.keep_sheet_task(self.keep(), runner, "actor")
         self.assertEqual(status, 200)
         runner.run.side_effect = [self.ledger]
@@ -90,8 +64,8 @@ class SourceCloseTests(unittest.TestCase):
         self.assertEqual(caught.exception.status, 409)
 
     def test_api_rejects_bad_input_stale_version_and_a_row_that_is_no_longer_closable(self):
-        for fields in ({"scope": "money"}, {"scope": None}, {"source_fingerprint": "bad"}, {"expected_version": -1}, {"extra": 1},
-                       {"idempotency_key": ""}):
+        for fields in ({"scope": "money"}, {"scope": None}, {"scope": "price"}, {"source_fingerprint": "bad"}, {"expected_version": -1},
+                       {"extra": 1}, {"idempotency_key": ""}):
             runner = Mock()
             with self.subTest(fields=fields), self.assertRaises(ApiError):
                 api.keep_sheet_task(self.keep(**fields), runner, "actor")
@@ -103,7 +77,7 @@ class SourceCloseTests(unittest.TestCase):
         self.assertEqual(stale.exception.code, "STALE_LEDGER")
         runner = Mock()
         runner.run.return_value = self.ledger
-        with patch.object(api, "price_projection", return_value={"closable_sources": []}), self.assertRaises(ApiError) as changed:
+        with self.closable(), self.assertRaises(ApiError) as changed:
             api.keep_sheet_task(self.keep(), runner, "actor")
         self.assertEqual(changed.exception.code, "STALE_SHEET")
         self.assertEqual(runner.run.call_count, 1)   # chưa ghi gì
@@ -113,106 +87,78 @@ class SourceCloseTests(unittest.TestCase):
         self.assertEqual([api._month_locked(ledger, m) for m in ("2026-11", "2026-10", "2026-08", "2026-07", "")],
                          [False, False, True, True, False])   # cờ ghi thắng; tháng không có hàng thì chỉ tháng hiện tại mở
 
-    def test_the_old_price_path_still_needs_a_target(self):
+    def test_the_removed_price_task_is_refused(self):
         runner = Mock()
-        with self.assertRaises(ApiError):
-            api.keep_sheet_task(json.dumps({"customer_id": 1, "expected_version": 3, "idempotency_key": "k", "task_kind": "price",
-                                            "target_kind": None, "target_id": None, "source_fingerprint": self.fingerprint}).encode(),
-                                runner, "actor")
+        for target in ({"target_kind": None, "target_id": None}, {"target_kind": "trip", "target_id": 2}):
+            with self.subTest(target=target), self.assertRaises(ApiError):
+                api.keep_sheet_task(json.dumps({"customer_id": 1, "expected_version": 3, "idempotency_key": "k", "task_kind": "price",
+                                                **target, "source_fingerprint": FINGERPRINT}).encode(), runner, "actor")
         runner.run.assert_not_called()
 
 
 class SheetTaskKeepTests(unittest.TestCase):
+    """Việc "chuyến không còn trên Sheet" (`removed`): giữ theo chuyến đích, gửi lại thì nhận kết quả cũ."""
+
     def setUp(self):
-        self.row = {"container": "FAKE1", "date": "2026-11-01", "sheet_unit_price_vnd": 200,
-                    "sheet_other_fee_vnd": None, "customer_tab": "FAKE", "source_row": 4}
-        self.ledger = {"customer_id": 1, "version": 3, "today_month": "2026-11-01", "trips": [
-            {"id": 2, "container": "FAKE1", "event_date": "2026-11-01", "month": "2026-11-01",
-             "unit_price_vnd": "100", "other_fee_vnd": None, "status": "confirmed"}]}
+        self.trip = {"id": 2, "container": "FAKE1", "event_date": "2026-11-01", "month": "2026-11-01", "unit_price_vnd": "100",
+                     "other_fee_vnd": None, "status": "confirmed", "booking": "BK-FAKE"}
+        self.ledger = {"customer_id": 1, "version": 3, "today_month": "2026-11-01", "trips": [self.trip]}
         self.request = {"customer_id": 1, "expected_version": 3, "idempotency_key": "keep-test",
-                        "task_kind": "price", "target_kind": "trip", "target_id": 2,
-                        "source_fingerprint": price_identity(self.row)}
+                        "task_kind": "removed", "target_kind": "trip", "target_id": 2, "source_fingerprint": FINGERPRINT}
+        self.web = {"container": "FAKE1", "event_date": "2026-11-01", "status": "confirmed", "booking": "BK-FAKE"}
         self.event = {"id": 5, "kind": "sheet_conflict_resolved", "after": {
-            "field": "task_price", "target": {"kind": "trip", "id": 2},
-            "sheet_value": self.request["source_fingerprint"], "target_value": {"unit_price_vnd": "100", "other_fee_vnd": None},
+            "field": "task_removed", "target": {"kind": "trip", "id": 2}, "sheet_value": FINGERPRINT, "target_value": self.web,
             "decision": "keep_web", "request_key": "keep-test"}}
 
-    def test_projection_is_row_scoped_and_exact(self):
-        self.ledger["events"] = [self.event]
-        snapshot = {"sha256": "a" * 64, "rows": [self.row]}
-        customers = [{"id": 1, "name": "FAKE"}]
-        self.assertEqual(project_prices(snapshot, self.ledger, customers)["review_count"], 0)
-        snapshot["sha256"] = "b" * 64
-        self.row["source_row"] = 40
-        snapshot["rows"].append({**self.row, "container": "UNRELATED"})
-        self.assertEqual(project_prices(snapshot, self.ledger, customers)["review_count"], 0)
-        self.row["sheet_other_fee_vnd"] = 0
-        self.assertEqual(project_prices(snapshot, self.ledger, customers)["review_count"], 1)
-        self.row["sheet_other_fee_vnd"] = None
-        self.ledger["trips"][0]["unit_price_vnd"] = "110"
-        self.assertEqual(project_prices(snapshot, self.ledger, customers)["review_count"], 1)
+    def removed(self, *rows):
+        return patch.object(api, "sheet_projection", return_value={"removed_items": list(rows)})
 
     def test_latest_event_wins_independent_of_order(self):
+        self.assertTrue(kept({"events": [self.event]}, "removed", "trip", 2, FINGERPRINT, self.web))
         newer = {**self.event, "id": 9, "after": {**self.event["after"], "sheet_value": "b" * 64}}
-        self.ledger["events"] = [newer, self.event]
-        self.assertFalse(kept(self.ledger, "price", "trip", 2, self.request["source_fingerprint"], self.event["after"]["target_value"]))
+        self.assertFalse(kept({"events": [newer, self.event]}, "removed", "trip", 2, FINGERPRINT, self.web))
+        self.assertFalse(kept({"events": [self.event]}, "removed", "trip", 2, FINGERPRINT, {**self.web, "status": "pending_review"}))
 
     def test_removed_related_rows_only(self):
-        trip = self.ledger["trips"][0]
         queue = {"items": [{"container": "OTHER", "booking": "A"}]}
-        source = removed_identity(queue, self.ledger, trip)
+        source = removed_identity(queue, self.ledger, self.trip)
         queue["items"][0]["booking"] = "B"
-        self.assertEqual(source, removed_identity(queue, self.ledger, trip))
+        self.assertEqual(source, removed_identity(queue, self.ledger, self.trip))
         queue["items"].append({"container": "FAKE1", "booking": "NEW"})
-        self.assertNotEqual(source, removed_identity(queue, self.ledger, trip))
+        self.assertNotEqual(source, removed_identity(queue, self.ledger, self.trip))
 
-    def test_api_validates_source_and_replays_original_after_unknown(self):
+    def test_api_writes_web_value_from_the_server_and_replays_original_after_unknown(self):
         runner = Mock()
         runner.run.side_effect = [self.ledger, {"kept": True, "version": 4}]
-        row = {**self.request, "status": "CONFLICT", "web_unit_price_vnd": "100", "web_other_fee_vnd": None}
-        with patch.object(api, "price_projection", return_value={"review": [row]}):
+        with self.removed({"trip_id": 2, "source_fingerprint": FINGERPRINT}):
             status, result = api.keep_sheet_task(json.dumps(self.request).encode(), runner, "actor")
         self.assertEqual((status, result["version"]), (200, 4))
         original = runner.run.call_args
+        self.assertEqual((original.args[0], original.args[1]["web_value"]), ("keep_sheet_task", self.web))
         self.ledger.update(version=4, events=[self.event])
         runner.run.side_effect = [self.ledger, result]
-        with patch.object(api, "price_projection", side_effect=AssertionError("retry must not reproject")):
+        with patch.object(api, "sheet_projection", side_effect=AssertionError("retry must not reproject")):
             api.keep_sheet_task(json.dumps(self.request).encode(), runner, "actor")
         self.assertEqual(runner.run.call_args, original)
 
     def test_bad_or_stale_input_never_writes(self):
-        for fields in ({"target_id": True}, {"task_kind": None}, {"source_fingerprint": "bad"}, {"expected_version": -1}, {"extra": 1}):
+        for fields in ({"target_id": True}, {"task_kind": None}, {"target_kind": "legacy"}, {"source_fingerprint": "bad"},
+                       {"expected_version": -1}, {"extra": 1}):
             runner = Mock()
             with self.subTest(fields=fields), self.assertRaises(ApiError):
                 api.keep_sheet_task(json.dumps({**self.request, **fields}).encode(), runner, "actor")
             runner.run.assert_not_called()
-        runner = Mock()
-        runner.run.return_value = self.ledger
-        with patch.object(api, "price_projection", return_value={"review": []}), self.assertRaises(ApiError):
-            api.keep_sheet_task(json.dumps(self.request).encode(), runner, "actor")
-        self.assertEqual(runner.run.call_count, 1)
-
-    def test_apply_price_uses_server_values_and_retries_original(self):
-        runner = Mock()
-        result = {"written": 1, "version": 6}
-        runner.run.side_effect = [self.ledger, result]
-        row = {**self.request, "status": "CONFLICT", "web_unit_price_vnd": "100", "web_other_fee_vnd": None,
-               "sheet_unit_price_vnd": "200", "sheet_other_fee_vnd": None}
-        with patch.object(api, "price_projection", return_value={"review": [row]}):
-            api.apply_sheet_price(json.dumps(self.request).encode(), runner, "actor")
-        original = runner.run.call_args
-        self.assertEqual(original.args[0], "apply_sheet_price")
-        self.assertEqual(original.args[1]["sheet_price"], {"unit_price_vnd": "200", "other_fee_vnd": None})
-        self.event["after"].update(decision="use_sheet", requested_price=original.args[1]["sheet_price"], web_value=original.args[1]["web_value"])
-        self.ledger.update(version=6, events=[self.event])
-        runner.run.side_effect = [self.ledger, result]
-        with patch.object(api, "price_projection", side_effect=AssertionError("retry reprojected")):
-            api.apply_sheet_price(json.dumps(self.request).encode(), runner, "actor")
-        self.assertEqual(runner.run.call_args, original)
+        for rows in ((), ({"trip_id": 2, "source_fingerprint": "b" * 64},)):
+            runner = Mock()
+            runner.run.return_value = self.ledger
+            with self.subTest(rows=rows), self.removed(*rows), self.assertRaises(ApiError) as caught:
+                api.keep_sheet_task(json.dumps(self.request).encode(), runner, "actor")
+            self.assertEqual((caught.exception.code, runner.run.call_count), ("STALE_SHEET", 1))
 
     def test_sql_copies_match(self):
         from test_v7_fee_sql_sync import FUNCTIONS, ROOT, definition
         # Audit SQL F4 (23/11/2026): keep_sheet_task, apply_sheet_price, undo_sheet_batch đọc một chuyến thay vì cả sổ; bản mới nhất ở so-gon.
+        # apply_sheet_price còn trong SQL (Lịch sử cũ) dù API đã gỡ đường gọi ở đợt 3 của specs/go-ma-theo-sheet-so-no.md.
         migration = (ROOT / "cong-no-web-handoff/tools/migrations/2026-11-23-v7-so-gon.sql").read_text(encoding="utf-8")
         for name in ("keep_sheet_task", "apply_sheet_price", "undo_sheet_batch", "_trip_current_row"):
             with self.subTest(name=name):

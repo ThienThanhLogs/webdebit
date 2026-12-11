@@ -49,8 +49,7 @@ def _inbox_projections(runner, ledger, actor):
 
 INBOX = v7_inbox.Inbox(
     _inbox_projections,
-    lambda: (v7_api_sheet.SHEET_SNAPSHOT_PATH, v7_api_sheet.PRICE_SNAPSHOT_PATH,
-             v7_api_sheet.RECEIPT_SNAPSHOT_PATH, v7_api_sheet.PS_SNAPSHOT_PATH)
+    lambda: (v7_api_sheet.SHEET_SNAPSHOT_PATH, v7_api_sheet.PRICE_SNAPSHOT_PATH, v7_api_sheet.PS_SNAPSHOT_PATH)
     # road.json (chuyến bộ, NGUON-CHUYEN-01) chỉ có khi runner bật: thiếu file không được làm hộp thành "chưa đọc được".
     + tuple(path for path in (v7_api_sheet.ROAD_SNAPSHOT_PATH,) if os.path.exists(path)),
     # Giờ "Sheet lúc …" ở Việc cần làm: cùng bộ bản chụp với nút Làm mới và /healthz (R1). Đã thôi Sheet sổ nợ thì `prices.json` đứng

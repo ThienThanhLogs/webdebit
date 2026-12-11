@@ -27,7 +27,7 @@ import v7_booking_view
 import v7_machine
 import v7_normalize as normalize
 from v7_api_validate import bad
-from v7_price_queue import debt_sheet_off
+from v7_book_match import debt_sheet_off
 
 MONTH = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])")
 PAIR_DAYS = 3   # cùng luật ghép của NGUON-CHUYEN-01 (1)

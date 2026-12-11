@@ -437,8 +437,7 @@ class ApproveTest(unittest.TestCase):
 
     def test_ledger_read_falls_back_when_ps_snapshot_is_missing(self):
         with patch.object(v7_api_sheet, "PS_SNAPSHOT_PATH", str(ROOT / "missing-ps.json")), \
-                patch.object(v7_api_sheet, "sheet_projection", return_value={"items": []}), \
-                patch.object(v7_api_sheet, "price_projection", return_value={"ready": []}):
+                patch.object(v7_api_sheet, "sheet_projection", return_value={"items": []}):
             status, result = api.handle("GET", "/api/v7/ledger?customer=7", {"host": "127.0.0.1:8780"}, b"",
                                         Runner(), port=8780, host="127.0.0.1", actor="fake-actor")
         self.assertEqual((status, result["ps_fees"]["unavailable"], result["ps_fees"]["ready"]), (200, True, []))

@@ -75,22 +75,11 @@ test('ghi phiếu xong, đang gõ giá trong lúc số sổ chưa về: không c
   assert.deepEqual(tripPrices(world), []);
 }));
 
-// ---- Lượt đọc vẽ ngay (nút duyệt, sổ vừa đổi): vẽ lại không phải rời ô, không gửi chữ đang gõ dở ----
+// ---- Lượt đọc vẽ ngay (sổ vừa đổi): vẽ lại không phải rời ô, không gửi chữ đang gõ dở ----
 const edits = world => posts(world).filter(([path]) => /trips\/price|legacy\/edit|trips\/fees/.test(path))
   .map(([, body]) => body.unit_price_vnd ?? body.value ?? body.amount_vnd);
-const withSheetPrice = world => {
-  world.feeColumns = [4];
-  world.trips.push({ ...world.trips[0], id: 12, container: 'DEMU7654321', unit_price_vnd: null, amount_vnd: null, is_missing_price: true });
-  world.sheetPrices = { snapshot_sha256: 'c'.repeat(64), review: [], ready_count: 1, review_count: 0, ready: [{ target_kind: 'trip', target_id: 12,
-    sheet_unit_price_vnd: '12500000', sheet_other_fee_vnd: null, status: 'READY', container: 'DEMU7654321', date: '2026-09-16', source_row: 40 }] };
-};
+const withFeeColumn = world => { world.feeColumns = [4]; };
 const flows = {
-  'duyệt giá từ Sheet': async page => {
-    await page.locator('.price-approve').click();
-    const held = await holdReads(page, () => true);
-    await page.locator('.price-write').click();
-    return held;
-  },
   'ghi phiếu thì sổ vừa đổi (STALE_LEDGER)': async (page, world) => {
     world.version = 5;   // máy khác vừa ghi: lệnh của trang mang phiên bản cũ
     const held = await holdReads(page, () => true);
@@ -132,7 +121,7 @@ for (const [flow, start] of Object.entries(flows)) {
       await page.keyboard.press('Enter');
       await settled(page);
       assert.deepEqual(edits(world), ['45000000']);
-    }, withSheetPrice));
+    }, withFeeColumn));
   }
 }
 
@@ -156,7 +145,7 @@ test('ô cột phụ phí riêng đóng bằng Esc: không báo chưa lưu, khô
   assert.equal(await cell.locator('input').count(), 0);
   assert.equal(await page.getByText('Chưa lưu "').count(), 0);
   assert.deepEqual(edits(world), []);
-}, withSheetPrice));
+}, withFeeColumn));
 
 test('điều chỉnh cả tháng: bấm Enter lần nữa trong lúc số sổ chưa về không ghi dòng thứ hai', async () => withPage(async ({ page, world }) => {
   await settled(page);

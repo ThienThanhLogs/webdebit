@@ -202,18 +202,6 @@ test('Dải ngày: đủ ngày của tháng, cột theo ngày nhiều tiền nh�
   assert.equal(M.dayStrip(february, february).length, 29);
 });
 
-test('Phiếu Sheet chờ: bỏ sổ đã khớp, lọc theo mặt hàng; đang tính và không đọc được phân biệt rõ', () => {
-  const box = (id, ready, review, amount, extra) => ({ customer_id: id, receipts: { ready, review, amount_vnd: amount }, ...extra });
-  const inbox = { state: 'ready', books: [box(1, 2, 0, '50000000'), box(3, 0, 1, '35000000'), box(4, 5, 0, '1000', { sheet_matched: true }), box(2, 0, 0, '0')] };
-  assert.deepEqual(M.pending(inbox), { count: 3, amount: '85000000' });
-  assert.deepEqual(M.pending(inbox, 'Chuối', coms), { count: 1, amount: '35000000' });
-  assert.equal(M.pending(inbox, 'Mít', coms), null);
-  assert.equal(M.pending({ state: 'ready', books: [] }), null);
-  assert.equal(M.pending({ state: 'computing', books: [] }), 'computing');
-  assert.equal(M.pending({ state: 'unavailable' }), 'unknown');
-  assert.equal(M.pending(null), 'unknown');
-});
-
 test('Số tiền sai dạng từ API thì báo lỗi, không cộng bừa', () => {
   const data = book();
   data.days[0].rows[0].allocations = [{ month: '2026-07-01', kind: 'debt', amount_vnd: 'abc' }];

@@ -551,7 +551,7 @@ def removed_trips(queue: dict[str, Any], ledger: dict[str, Any], *, include_kept
             continue
         from v7_sheet_task_keep import kept, removed_identity, web_value
         source = removed_identity(queue, ledger, trip)
-        if not include_kept and kept(ledger, "removed", "trip", trip["id"], source, web_value("removed", trip)):
+        if not include_kept and kept(ledger, "removed", "trip", trip["id"], source, web_value(trip)):
             continue
         result.append({"source_fingerprint": source, "trip_id": trip["id"], "container": trip.get("container"), "event_date": date.isoformat(),
                        "month": trip.get("month"), "status": trip.get("status"), "amount_vnd": trip.get("amount_vnd"),

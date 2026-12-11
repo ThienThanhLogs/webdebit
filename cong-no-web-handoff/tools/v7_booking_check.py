@@ -196,7 +196,7 @@ def page_rows(sheet: list[dict], source: list[dict], s_pair: dict[int, int], b_p
 def web_rows(books: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Chuyến của sổ web (chuyến web và dòng chuyến sổ gốc, bản hiện hành, chưa xóa) thành dòng sổ dạng công cụ GĐ1 (DU-CHUYEN-01).
 
-    `books`: mỗi sổ `{"id", "name", "transport_mode", "trips"}` với `trips` là `v7_price_queue.targets` của `get_ledger` (lượt đối soát
+    `books`: mỗi sổ `{"id", "name", "transport_mode", "trips"}` với `trips` là `v7_book_match.targets` của `get_ledger` (lượt đối soát
     đã đọc sẵn, không vào DB thêm). Biển hay bộ theo `transport_mode` của sổ; sổ chưa gán thì theo tên như sổ gốc (`mode_by_name`). Tiền:
     đơn giá của chuyến web, tổng đã tính của dòng sổ gốc; chưa có thì 0, chỉ để ưu tiên dòng mang tiền khi ghép (công cụ GĐ1 cũng gộp
     như vậy)."""

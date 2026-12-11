@@ -24,7 +24,7 @@ from pathlib import Path
 import v7_booking_check as booking_check
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
-from v7_price_queue import targets
+from v7_book_match import targets
 from v7_psql import PsqlDirect
 
 ACTOR = "doi-soat-tu-dong"   # chỉ đọc; cùng tên người đọc với lượt đối soát cũ

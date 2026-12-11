@@ -22,7 +22,7 @@ const MayChayModel = (() => {
 
   // `table` (BANG-GIA-06): máy điền giá theo bảng giá của sổ, không theo Sheet. `container` (MAY-SUA-CONT-01): booking sửa số cont;
   // `removed` (MAY-XOA-CHUYEN-01): booking xóa dòng.
-  const WROTE_AUTO = { price: ['Ghi giá', 'chuyến'], ps: ['Tách phụ phí', 'chuyến'], trip: ['Thêm chuyến', 'chuyến'], event_date: ['Điền ngày', 'chuyến'], table: ['Điền giá theo bảng', 'chuyến'],
+  const WROTE_AUTO = { ps: ['Tách phụ phí', 'chuyến'], trip: ['Thêm chuyến', 'chuyến'], event_date: ['Điền ngày', 'chuyến'], table: ['Điền giá theo bảng', 'chuyến'],
     container: ['Sửa số container', 'chuyến'], removed: ['Xóa chuyến booking đã bỏ', 'chuyến'] };
   function autoCards(entries) {
     const groups = new Map();
@@ -35,7 +35,7 @@ const MayChayModel = (() => {
     return [...groups.values()].map(({ kind, id, list }) => {
       const [tag, unit] = WROTE_AUTO[kind] ?? ['Điền chữ', 'chỗ'];
       const pending = list.filter(entry => entry.pending).length, one = list.length === 1 ? list[0] : null;
-      const amt = (kind === 'price' || kind === 'table') && one ? `${money(one.before_unit_price_vnd)} → ${money(one.unit_price_vnd)}` : null;
+      const amt = kind === 'table' && one ? `${money(one.before_unit_price_vnd)} → ${money(one.unit_price_vnd)}` : null;
       return { at: list.reduce((acc, entry) => (entry.at > acc ? entry.at : acc), ''), id, tag, tone: 'ok', amt, why: `${list.length} ${unit} ${kind === 'table' ? 'theo bảng giá' : 'theo Sheet'}${one?.container ? `, cont ${one.container}` : ''}${pending ? `; ${pending} chưa có giá nên chưa cộng nợ` : ''}.` };
     });
   }

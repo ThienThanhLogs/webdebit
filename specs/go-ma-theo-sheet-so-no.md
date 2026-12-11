@@ -1,6 +1,6 @@
 # Gỡ mã theo Sheet sổ nợ sau ngày thôi gõ Sheet
 
-Trạng thái: ĐỀ XUẤT (Claude, 28/11/2026). Giai đoạn 1 là spec này: chỉ đọc mã `main` tại `d33abc1` và đọc `hao`, không xóa mã, không đổi gì trên `hao`. Giai đoạn 2 (gỡ): người dùng giao làm ngày 10/12/2026, bắt đầu từ đợt 1; đợt 1 và đợt 2 làm 10/12/2026; điều kiện ở mục [Điều kiện bắt đầu gỡ](#điều-kiện-bắt-đầu-gỡ).
+Trạng thái: ĐỀ XUẤT (Claude, 28/11/2026). Giai đoạn 1 là spec này: chỉ đọc mã `main` tại `d33abc1` và đọc `hao`, không xóa mã, không đổi gì trên `hao`. Giai đoạn 2 (gỡ): người dùng giao làm ngày 10/12/2026, bắt đầu từ đợt 1; đợt 1 và đợt 2 làm 10/12/2026, đợt 3 làm 11/12/2026; điều kiện ở mục [Điều kiện bắt đầu gỡ](#điều-kiện-bắt-đầu-gỡ).
 
 Phạm vi là Sheet sổ nợ "2026 debit" (tab TONG và các tab khách, kể cả tab "CHI TIET …"), như [`WEB-CHINH-01`](../docs/decisions/web-chinh-01.md) khoanh. Không đụng file nguồn chuyến CHAU_HAO (`CONT_NGUON`, `CONT_BO`, bảng PS của bộ lập bill) và Sheet "thông tin khách hàng" (`THONG-TIN-CTY-01`).
 
@@ -249,6 +249,16 @@ Mỗi đợt một nhánh, một PR. Test của phần bị gỡ xóa cùng mã;
 - Gỡ cờ `prices`, `headers` khỏi `AUTO_KINDS`.
 - Gỡ E1–E3, E6, E8; phần giá của A9 và E7.
 - Giữ một hàm đọc `prices.json` tối thiểu (chỉ `rows`) cho D14–D16 tới đợt 4.
+- Mã làm 11/12/2026, sau khi người dùng chốt bảng chi tiết (chat: "Gỡ hẳn, làm đợt 3"). Xóa C1–C6, `v7_price_queue`,
+  `v7_detail_queue`, `v7_header_fees`, phần giá, phiếu, header của `v7_inbox` (bản lưu hộp việc lên phiên bản 2), job `prices` ở Máy
+  chạy, nhóm phiếu và giá từ Sheet ở bot (`viec_can_lam`); ở trang xóa giá và phiếu từ Sheet ở Sổ khách, Bảng chi tiết, ô phiếu và giá
+  ở Việc cần làm, chip phiếu Sheet ở Bảng thu và Đòi nợ, dòng "Giá Sheet" ở Máy chạy. Lệch so với kế hoạch:
+  - Hàm dùng chung (đọc `prices.json` chỉ `rows`, `book_rows`, `targets`, công tắc `debt_sheet_off`) chuyển sang `web/v7_book_match.py`.
+  - Máy canh bỏ công tắc `debt-sheet-off` ngay ở đợt này (kế hoạch: đợt 5): nhánh "chưa tắt" chỉ canh runner giá, `prices.json`,
+    `receipts.json` và cờ `prices`, `headers`, đều đã gỡ. API vẫn đọc công tắc tới đợt 5.
+  - `/api/v7/sheet/batch/undo` vẫn giữ: Việc cần làm dùng để hoàn tác lần ghi giá theo tuyến.
+  - Cờ `prices`, `headers` còn trong `WEBDEBIT_AUTO_SHEET` trên `hao` thành cờ lạ, máy bỏ qua; xóa khỏi drop-in ở đợt 5.
+  Không đổi SQL, unit hay drop-in; lên `hao` bằng `Deploy hao` (mục "Gỡ đường giá, phiếu… (đợt 3…)" của runbook).
 
 **Đợt 4 — thay lịch sử tab (đủ đường dự phòng ở [phụ thuộc 3](#phụ-thuộc-chéo-phải-tách-trước)).**
 
@@ -372,7 +382,7 @@ Giai đoạn 1, ngày 28/11/2026, chỉ đọc:
 ## Câu hỏi mở
 
 1. ~~Báo cáo tháng sau 1/12 (R2)~~: người dùng đồng ý 29/11/2026 bỏ cột Sheet, chỉ so booking với web ([`BAO-CAO-THANG-01`](../docs/decisions/bao-cao-thang-01.md)). Cột và chữ ở spec trang; người dùng xem lại trên `hao` sau 1/12.
-2. Bảng chi tiết (SO-CHI-TIET-01, R3): ĐỀ XUẤT gỡ hẳn (số không vào sổ, web đã có debit note). Cách khác: giữ như bảng kê đóng băng tới 30/11, bỏ cảnh báo lệch.
+2. ~~Bảng chi tiết (SO-CHI-TIET-01, R3)~~: người dùng chốt gỡ hẳn 11/12/2026 (chat: "Gỡ hẳn, làm đợt 3"); gỡ ở đợt 3.
 3. `prices.json` (phụ thuộc 3): ĐỀ XUẤT gỡ ở đợt 4 khi có nút chọn sổ cho `NO_TAB` và đo lại đủ. Cách khác: giữ đóng băng lâu dài.
 4. Ba hàm SQL chỉ phục vụ Sheet (bảng F): ĐỀ XUẤT giữ, không thu quyền.
 5. ~~Khóa Anthropic (A10)~~: không còn là câu hỏi; từ khi có trang Nhật ký và Theo dõi việc, khóa có việc khác, giữ (10/12/2026).

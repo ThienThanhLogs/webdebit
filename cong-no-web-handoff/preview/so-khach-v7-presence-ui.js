@@ -19,16 +19,14 @@
       return { month, cell: { row, col: colKey(td), editing: active !== td && active.matches('input,textarea,select') } };
     }
 
-    // Khóa dòng ổn định từ data-row của bảng sổ hoặc data-detail của bảng chi tiết (trip-11 → trip:11), hai bảng dùng chung mã dòng.
-    // Hàng nháp, dòng cộng, phiếu rời không có khóa.
+    // Khóa dòng ổn định từ data-row của bảng sổ (trip-11 → trip:11). Hàng nháp, dòng cộng, phiếu rời không có khóa.
     function rowKey(td) {
-      const row = td.closest('tr[data-row],tr[data-detail]');
-      const key = (row?.dataset.row ?? row?.dataset.detail)?.match(/^([a-z]+)-([0-9]+)$/);
+      const key = td.closest('tr[data-row]')?.dataset.row?.match(/^([a-z]+)-([0-9]+)$/);
       return key ? `${key[1]}:${key[2]}` : null;
     }
 
-    // Ba bảng có cột khác nhau nên cột kèm chữ cho biết bảng: c = bảng sổ, g = chi tiết gọn, d = chi tiết đủ cột.
-    const colKey = td => `${td.closest('.dt-gon') ? 'g' : td.closest('.dt-du') ? 'd' : 'c'}${td.cellIndex}`;
+    // Cột kèm chữ `c` (bảng sổ). Bảng chi tiết (g, d) gỡ 11/12/2026; tab chưa tải lại còn gửi g/d thì về ô container.
+    const colKey = td => `c${td.cellIndex}`;
 
     // Mức 2: chuột của mình trên bảng sổ, quy về ô + phần nghìn trong ô.
     let mouse = null;
@@ -49,11 +47,9 @@
     function target(cell) {
       const [kind, id] = cell.row.split(':');
       const key = CSS.escape(`${kind}-${id}`);
-      const row = root.querySelector(`tr[data-row="${key}"],tr[data-detail="${key}"]`);
+      const row = root.querySelector(`tr[data-row="${key}"]`);
       if (!row) return null;
-      // Người kia xem bảng khác thì cột của họ không có nghĩa ở đây: chỉ ô container của đúng dòng (cột 1 ở cả ba bảng).
-      const sameTable = colKey(row.cells[0])[0] === cell.col[0];
-      return row.cells[sameTable ? Number(cell.col.slice(1)) : 1] ?? null;
+      return row.cells[cell.col[0] === 'c' ? Number(cell.col.slice(1)) : 1] ?? null;
     }
 
     function decorate(people, colors) {

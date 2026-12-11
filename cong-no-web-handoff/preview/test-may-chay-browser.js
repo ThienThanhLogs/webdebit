@@ -10,10 +10,10 @@ const at = (h, m, s = 0, day = '2026-11-06') => `${day}T${String(h).padStart(2, 
 const JOBS = [
   { id: 'reconcile', name: 'So sổ với booking', does: 'So chuyến booking với sổ web, không ghi', every: 'Mỗi giờ, 7–22 giờ', last: at(9, 5), next: at(10, 5), state: 'ok' },
   { id: 'sheet', name: 'Bản chụp Sheet', does: 'Đọc CONT_NGUON, CONT_BO', every: '15 phút một lần', last: at(9, 30), next: at(9, 45), state: 'ok' },
-  { id: 'prices', name: 'Giá Sheet', does: 'Đọc giá và phiếu thu', every: '15 phút một lần', last: null, next: null, state: 'failed' },
+  { id: 'ps', name: 'Bảng PS', does: 'Đọc bảng phụ phí PS', every: '15 phút một lần', last: null, next: null, state: 'failed' },
 ];
 const TASKS = { 'kh-9-lech': { title: 'kh-9 còn lệch', body: 'Đã 4 lượt liền với kh-9. Cần chủ sổ xem.', level: 'warn' }, 'sao-luu-tre': { title: 'Sao lưu trễ', body: 'Cần xem.', level: 'urgent' } };
-const AUTO = [{ at: at(8, 12), kind: 'price', customer_id: 7, container: 'CONT1', unit_price_vnd: '260800000', before_unit_price_vnd: '248300000' }];
+const AUTO = [{ at: at(8, 12), kind: 'table', customer_id: 7, container: 'CONT1', unit_price_vnd: '260800000', before_unit_price_vnd: '248300000' }];
 const base = () => ({ now: at(9, 40), jobs: JOBS, office: { state: 'idle', tasks: TASKS, updated_at: at(9, 15), model_called_at: at(9, 15) }, auto: AUTO });
 const CUSTOMERS = [{ id: 7, name: 'KHACH BAY', status: 'active' }, { id: 9, name: 'KHACH CHIN', status: 'active' }];
 
@@ -63,7 +63,7 @@ async function pollsApplied(page) {
 }
 
 test('Máy chạy: dòng trạng thái nêu lượt so booking kế và job cần xem; việc máy ghi hôm nay; không còn văn phòng hay dải lượt', () => withPage({}, async page => {
-  assert.equal(await now(page), 'So sổ với booking đang nghỉ, lượt kế 10:05. Cần xem: Giá Sheet.');
+  assert.equal(await now(page), 'So sổ với booking đang nghỉ, lượt kế 10:05. Cần xem: Bảng PS.');
   assert.equal(await page.locator('#lamp').getAttribute('class'), 'lamp bad');
   for (const gone of ['#office', '#scrub', '#live-pill', '#sheet-off', '.slot', '[data-drill]']) assert.equal(await page.locator(gone).count(), 0, gone);
   const cards = await page.locator('#cards').innerText();
@@ -101,7 +101,7 @@ test('Máy chạy: job đang chạy thì nói ngay, xong thì vào nhật ký k�
 });
 
 test('Máy chạy: việc máy ghi qua hộp chờ cũng hiện trong "hôm nay", gom theo sổ, nói rõ chuyến chưa có giá', () => withPage({ data: () => ({ ...base(), auto: [
-  { at: at(9, 31), kind: 'price', customer_id: 9, container: 'CONT1', unit_price_vnd: '12000000', before_unit_price_vnd: null },
+  { at: at(9, 31), kind: 'table', customer_id: 9, container: 'CONT1', unit_price_vnd: '12000000', before_unit_price_vnd: null },
   { at: at(9, 32), kind: 'trip', customer_id: 7, container: 'CONT2', pending: true },
   { at: at(9, 33), kind: 'trip', customer_id: 7, container: 'CONT3', pending: false },
 ] }) }, async page => {
@@ -110,7 +110,7 @@ test('Máy chạy: việc máy ghi qua hộp chờ cũng hiện trong "hôm nay"
   assert.ok(text.includes('Hôm nay máy đã ghi 2 việc'), text);   // một thẻ mỗi sổ và loại việc
   assert.ok(text.includes('— → 12.000.000đ'), text);
   assert.ok(text.includes('2 chuyến theo Sheet; 1 chưa có giá nên chưa cộng nợ'), text);
-  assert.ok(text.indexOf('Thêm chuyến') < text.indexOf('Ghi giá'), 'mới nhất lên trên');
+  assert.ok(text.indexOf('Thêm chuyến') < text.indexOf('Điền giá theo bảng'), 'mới nhất lên trên');
   const cut = await page.evaluate(() => [...document.querySelectorAll('#cards .card, #cards .why, #log span')].filter(node => node.scrollWidth > node.clientWidth + 1 && node.clientWidth > 0).map(node => node.textContent.slice(0, 40)));
   assert.deepEqual(cut, [], 'chữ trong khung bên phải xuống dòng, không bị cắt');
 }));

@@ -5,7 +5,7 @@ const D = require('./dashboard-v7-model.js');
 
 const T = globalThis.InboxTable;
 // Thứ tự việc của ba nhóm cột bảng Dọn chi tiết.
-const KEYS = ['receipts', 'prices', 'missing', 'removed', 'trips_new', 'trips_check', 'pending', 'baseline', 'commodity', 'transport', 'ps', 'text_diff'];
+const KEYS = ['missing', 'removed', 'trips_new', 'trips_check', 'pending', 'baseline', 'commodity', 'transport', 'ps', 'text_diff'];
 
 test('books: ca chung với bot hỏi đáp (tests/golden/viec-can-lam-so.json)', () => {
   const golden = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'tests', 'golden', 'viec-can-lam-so.json'), 'utf8'));

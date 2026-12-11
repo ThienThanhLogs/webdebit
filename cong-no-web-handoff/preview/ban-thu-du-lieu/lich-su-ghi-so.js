@@ -42,7 +42,7 @@ BanThu.on('GET', '/api/v7/customers', () => ({ customers: [] }));
 const dashboard = { as_of: today, todo: { missing_price: [], pending_review: [], no_baseline: [], credit: [] },
   today: { trips: 7, receipts: 2, voids: 0, received_vnd: '17500000', by_actor: [{ actor: 'Chị Thu', trips: 0, receipts: 2, voids: 0, received_vnd: '17500000' }, { actor: 'Lan', trips: 0, receipts: 0, voids: 0, received_vnd: '0' }] } };
 const inbox = { state: 'ready', sheet_at: at(today, '07:00'), computed_at: at(today, '07:01'), failed: [], reconcile: null, debt_sheet_off: '2026-12-01',
-  auto: { today_count: 0, today_trips: 7, today_prices: 1, today_ps: 0, today_table: 1 }, books: [] };
+  auto: { today_count: 0, today_trips: 7, today_ps: 0, today_table: 1 }, books: [] };
 BanThu.on('GET', '/api/v7/inbox', () => inbox);
 BanThu.on('GET', '/api/v7/dashboard', () => dashboard);
 BanThu.on('GET', '/api/v7/dashboard/debt', () => ({ customers: [] }));

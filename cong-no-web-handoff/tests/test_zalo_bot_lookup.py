@@ -120,14 +120,14 @@ class LookupTests(unittest.TestCase):
     def test_task_kind_filters_preserve_source_identity(self):
         ledger = self.data["/api/v7/ledger"]
         ledger["sheet_sync"]["items"].append({"sync_state": "NEW", "container": "FAKE-NEW", "sync_reason": "NEEDS_BOOK"})
-        ledger["sheet_prices"] = {"review": [{"target_kind": "legacy", "target_id": 12, "status": "AMBIGUOUS"}]}
+        ledger["ps_fees"] = {"review": [{"target_kind": "legacy", "target_id": 12, "status": "AMBIGUOUS"}]}
         rows = lookup.task_rows(ledger, {"commodity": 1})
         self.assertIn("chuyen_moi_tu_sheet", [r["loai"] for r in rows])
         self.assertIn("chua_ghi_mat_hang", [r["loai"] for r in rows])
-        price = next(r for r in rows if r["loai"] == "gia_tu_sheet")
-        self.assertIsNone(price["ma_chuyen"])
-        self.assertEqual(price["ma_dong_goc"], 12)
-        self.assertIn("12", str(verify.fill("Dòng gốc {t1.ma_dong_goc}", [price])))
+        fee = next(r for r in rows if r["loai"] == "phu_phi_ps")
+        self.assertIsNone(fee["ma_chuyen"])
+        self.assertEqual(fee["ma_dong_goc"], 12)
+        self.assertIn("12", str(verify.fill("Dòng gốc {t1.ma_dong_goc}", [fee])))
 
     def test_strict_overdue_boundary_and_missing_evidence(self):
         self.data["/api/v7/dashboard/debt"]["customers"] = [

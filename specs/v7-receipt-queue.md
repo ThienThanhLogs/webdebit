@@ -1,5 +1,7 @@
 # V7: ghi phiếu thu từ Sheet ("Ghi N phiếu thu")
 
+**Đã gỡ từ 11/12/2026** ([đợt 3 gỡ mã theo Sheet sổ nợ](go-ma-theo-sheet-so-no.md)): hàng chờ phiếu (`/api/v7/sheet/receipts`, `/receipts/review`), ô phiếu ở Việc cần làm, chip phiếu Sheet ở Bảng thu và Đòi nợ. `web/v7_receipt_queue.py` chỉ còn hàm ngày trả và tham chiếu phiếu dùng chung. Spec giữ làm lịch sử.
+
 Trạng thái: **ĐÃ CHỐT** hướng (người dùng chọn "Làm đồng bộ phiếu thu" trong chat 30/10/2026, sau đối soát chỉ đọc cùng ngày). Quy tắc ghép và giao diện dưới đây là **ĐỀ XUẤT** của Claude theo [`CLAUDE-ALL-01`](../docs/decisions/claude-all-01.md); người dùng đi hết luồng trên bản thật rồi mới coi là nghiệm thu. Quyết định: [`THU-SHEET-01`](../docs/decisions/thu-sheet-01.md). Không đổi luật tiền: ghi bằng lệnh `record_receipt` có sẵn.
 
 ## Người dùng và luồng (bước 1)

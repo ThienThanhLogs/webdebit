@@ -40,18 +40,13 @@ import v7_theo_doi_tep
 import v7_todo_badge
 import v7_zalo_chat
 from v7_api_sheet import (
-    apply_sheet_price,
-    approve_price_conflicts,
-    approve_prices,
     approve_ps_fees,
-    approve_receipts,
     approve_sheet,
     assign_road_trip,
     assign_sheet_trip,
     keep_sheet_task,
     refresh_sheet,
     resolve_sheet_conflict,
-    review_sheet_receipt,
 )
 from v7_api_tables import ERRORS
 from v7_api_validate import ApiError, bad, positive_int, validate_get
@@ -125,14 +120,9 @@ def handle_reminder(raw: bytes, runner: Psql, actor: str) -> tuple[int, dict]:
 POST_HANDLERS = {
     "/api/v7/sheet/trips/assign": assign_sheet_trip,
     "/api/v7/sheet/road/assign": assign_road_trip,
-    "/api/v7/sheet/receipts/review": review_sheet_receipt,
-    "/api/v7/sheet/tasks/price": apply_sheet_price,
     "/api/v7/sheet/tasks/keep": keep_sheet_task,
     "/api/v7/sheet/approve": approve_sheet,
     "/api/v7/sheet/resolve": resolve_sheet_conflict,
-    "/api/v7/sheet/prices": approve_prices,
-    "/api/v7/sheet/prices/conflicts": approve_price_conflicts,
-    "/api/v7/sheet/receipts": approve_receipts,
     "/api/v7/ps/fees": approve_ps_fees,
     "/api/v7/sheet/refresh": lambda raw, runner, actor: refresh_sheet("POST", raw, actor),
     "/api/v7/reminders": handle_reminder,

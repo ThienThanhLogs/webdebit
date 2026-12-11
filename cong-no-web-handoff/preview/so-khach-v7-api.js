@@ -275,13 +275,13 @@
     // gentle (hàng đợi ghi nền): vẽ qua onPatched để không thay #app giữa lúc người dùng đang gõ ô kế tiếp.
     const read = options => track(readLedger(options));
     // Audit 19/11/2026 (A05): lần đọc bắt đầu trước một lần đọc đã cài (thường là lần đọc lại ngay sau lệnh ghi) mà trả về sau
-    // thì không cài, kể cả cùng version — phần chiếu (giá Sheet…) đổi được khi version sổ không đổi. Bản có version nhỏ hơn bản
+    // thì không cài, kể cả cùng version — phần chiếu (chuyến Sheet, PS…) đổi được khi version sổ không đổi. Bản có version nhỏ hơn bản
     // đang giữ cũng không cài. Lần đọc bị bỏ vẫn trả về (bản sổ đang giữ) để người chờ không treo, và không vẽ lại.
     let readStarted = 0, readInstalled = 0, seenRaw = null;
     // Phần chiếu không phải số dư. Lượt `book` giữ màu đang có cho tới lượt đọc đầy đủ.
     // `background` (màu Sheet sau khi ghi, tự cập nhật 60 giây): trong lúc chờ mà người dùng đã gõ, mở câu hỏi hay gửi lệnh
     // (isBusy) thì bỏ bản này. Không đổi cả bản đang giữ, để lệnh gửi từ màn cũ vẫn mang phiên bản của màn cũ.
-    const projectionKeys = ['sheet_sync', 'sheet_prices', 'sheet_receipts', 'ps_fees', 'insurance', 'sheet_road', 'sheet_details', 'booking_missing'];
+    const projectionKeys = ['sheet_sync', 'ps_fees', 'insurance', 'sheet_road', 'booking_missing'];
     async function readLedger({ gentle = false, book = false, paint = false, background = false } = {}) {
       const generation = ++readStarted;
       const early = book ? null : prefetched();

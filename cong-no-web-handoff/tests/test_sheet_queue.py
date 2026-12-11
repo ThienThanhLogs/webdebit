@@ -559,7 +559,7 @@ class SheetProjectionTabRowsTests(unittest.TestCase):
 
     def project(self, prices, ledger=PROJECTION_LEDGER, whole=False):
         import v7_api_sheet
-        from v7_price_queue import load_price_snapshot
+        from v7_book_match import load_price_snapshot
 
         class Runner:
             def run(self, function, payload, actor):
@@ -798,7 +798,7 @@ class SheetProjectionBookingTests(unittest.TestCase):
     """sheet_projection trả `booking_prices` của chuyến trong sổ; GET /api/v7/sheet-queue không mang chữ giá của mọi dòng."""
 
     def load(self, loader, path):
-        from v7_price_queue import load_price_snapshot
+        from v7_book_match import load_price_snapshot
         if loader is load_price_snapshot:
             raise ValueError("Sheet price snapshot unavailable")
         return BOOKING_SNAPSHOT if loader is sheet_queue.load_snapshot else PROJECTION_BASELINE

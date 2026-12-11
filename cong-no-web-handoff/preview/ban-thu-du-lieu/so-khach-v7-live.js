@@ -53,9 +53,7 @@ const ledger = () => {
     month_locks: [{ month: prev, locked: false }, { month: cur, locked: false }], vat: [], months: rows,
     total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips, adjustments: [], opening: [], source_exceptions: [],
     receipts: book.receipts, outgoing_offsets: [], legacy_rows: [],
-    sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [] },
-    sheet_prices: { ready: [], review: [], ready_count: 0, review_count: 0 },
-    sheet_receipts: { ready: [], review: [], ready_count: 0, review_count: 0 } };
+    sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [] } };
 };
 const feeTypes = [
   ...['Lưu bãi', 'Health + KĐ', 'Phí hủy', 'Sửa bill'].map((name, index) => ({ id: index + 1, name, kind: 'service',
