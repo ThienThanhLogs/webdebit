@@ -6,7 +6,9 @@ gửi (`core.Brain.reply`). Câu lưu cho ngữ cảnh hỏi tiếp và chân "S
 - Bỏ `**`, `__` và dấu `#` đầu dòng; không đổi chữ hay số nào khác.
 - "đ đ" ngay sau một số (model viết thêm "đ" sau số đã có đơn vị) → "đ".
 - Chân câu trả lời: các dòng "Sổ: tên (mã N) · kỳ" của cùng một sổ gộp thành một dòng "Sổ: tên · kỳ 1, kỳ 2", không ghi "mã N"
-  (người hỏi trên Zalo không biết mã sổ là gì; link "Mở:" vẫn chỉ đúng sổ). Sổ không rõ tên thì ghi "sổ số N trên web".
+  (người hỏi trên Zalo không biết mã sổ là gì). Sổ không rõ tên thì ghi "sổ số N trên web".
+- Bỏ dòng "Nguồn: … · dữ liệu lúc …" và dòng "Mở: <link>" của chân (người dùng chốt 11/12/2026: rườm trên Zalo); dòng "Sổ:",
+  "Kỳ:" và lưu ý giữ nguyên. Web vẫn có đủ chân.
 """
 
 from __future__ import annotations
@@ -17,6 +19,8 @@ MARKS = re.compile(r"\*\*|__")
 HEADING = re.compile(r"^#{1,6}[ \t]+", re.MULTILINE)
 DOUBLE_DONG = re.compile(r"(\d)[ \t]*đ(?:[ \t]+đ)+(?!\w)")
 BOOK_LINE = re.compile(r"Sổ: (.+) \(mã (\d+)\)(?: · (.+))?")
+# Đúng khuôn dòng nguồn và dòng link của `model.footer`; câu model viết không trùng khuôn này thì giữ.
+DROPPED = (re.compile(r"Nguồn: .+ · dữ liệu lúc .+"), re.compile(r"Mở: https?://\S+"))
 UNKNOWN_NAME = "chưa rõ tên"
 
 
@@ -49,4 +53,5 @@ def _books(lines: list[str]) -> list[str]:
 def gon(text: str) -> str:
     """Câu trả lời → chữ gửi Zalo (xem đầu file)."""
     text = DOUBLE_DONG.sub(r"\1 đ", HEADING.sub("", MARKS.sub("", text)))
-    return "\n".join(_books(text.split("\n")))
+    kept = [line for line in text.split("\n") if not any(rule.fullmatch(line) for rule in DROPPED)]
+    return "\n".join(_books(kept)).rstrip()
