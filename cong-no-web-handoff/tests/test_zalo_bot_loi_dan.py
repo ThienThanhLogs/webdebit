@@ -17,9 +17,10 @@ sys.path.insert(0, str(ROOT / "web"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import v7_hoi_loi_dan  # noqa: E402
 import v7_role  # noqa: E402
+from test_zalo_bot_hermes import TOTALS, FakeHermes  # noqa: E402
 from test_zalo_bot_model import ADMIN, NOW, FakeClient, Opener, final  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
-from zalo_bot import budget, loi_dan, model, protocol, state, tools, webapi  # noqa: E402
+from zalo_bot import brain, budget, config, core, hermes, hermes_tools, loi_dan, model, protocol, state, tools, webapi  # noqa: E402
 from zalo_bot import web as web_channel  # noqa: E402
 from zalo_bot.protocol import ProtocolError  # noqa: E402
 
@@ -194,6 +195,36 @@ class PromptTests(unittest.TestCase):
         self.assertTrue(today.startswith("Hôm nay: "))
         self.assertEqual(rest, f"{loi_dan.HEADER}\nXưng em.\n\nchào bot")
         self.assertEqual(self.answer(lambda: "")["messages"], plain["messages"])   # lời dặn rỗng: như chưa có tính năng
+
+    def test_hermes_note_goes_in_user_turn_and_system_stays(self):
+        tools.reset_cache()
+        sessions = hermes_tools.Sessions(clock=lambda: NOW)
+        fake = FakeHermes(sessions, [([], "Dạ, em chào anh.")], [TOTALS])
+        answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=sessions,
+                                         budget=budget.Budget(Path(tempfile.mkdtemp()) / "b.json", cap_usd=3),
+                                         api=webapi.WebApi(opener=Opener()), model_name="claude-sonnet-5-5", clock=lambda: NOW,
+                                         http=fake, notes=lambda: "Xưng em.")
+        self.assertEqual(answerer.answer(ADMIN, "chào bot", screens=True).outcome, "answered")
+        system, first = fake.requests[0]["body"]["messages"]
+        self.assertEqual(system, {"role": "system", "content": hermes.SYSTEM})
+        self.assertNotIn("Xưng em.", hermes.SYSTEM)
+        self.assertIn(f"\n\n{loi_dan.HEADER}\nXưng em.\n\nchào bot", first["content"])
+        self.assertTrue(first["content"].startswith(f"Mã phiên: {fake.ticket}\nVai trò người hỏi: quản lý\n\nHôm nay: "))
+
+    def test_brain_wires_one_file_for_page_and_answerers(self):
+        folder = Path(tempfile.mkdtemp())
+        cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
+                            release_link=folder / "current", hermes_url="http://172.30.21.10:8642", hermes_key="k" * 32)
+        cfg.state_dir.mkdir()
+        old = model.Answerer(FakeClient(), model="claude-sonnet-5-5", effort="medium", budget=budget.Budget(folder / "b.json", cap_usd=3),
+                             api=webapi.WebApi(opener=Opener()), notes=loi_dan.Store(cfg.state_dir / loi_dan.FILE_NAME).text)
+        service = brain.Service(cfg, {}, core.Memory(), clock=lambda: NOW, answerer=old)
+        event = web_channel.parse(json.dumps({"v": 1, "type": "loi_dan_ghi", "login": BOSS, "chu": "Xưng em."}).encode())
+        self.assertTrue(json.loads(asyncio.run(loi_dan.handle(service.web, event)))["ok"])
+        self.assertEqual(service.loi_dan.path, cfg.state_dir / loi_dan.FILE_NAME)
+        self.assertEqual(old.notes(), "Xưng em.")                           # lưu xong, câu sau đọc được ngay
+        self.assertEqual(brain.make_hermes(cfg, old).notes(), "Xưng em.")     # Hermes dùng chung lời dặn với bộ trả lời cũ
+        self.assertEqual({tier.notes() for tier in service.tiers.values()}, {"Xưng em."})
 
     def test_with_history_places_note_before_previous_turns(self):
         text = model.with_history("còn tháng trước?", [("khách A nợ bao nhiêu", "Khách A nợ X.")], None, note="NOTE")

@@ -27,7 +27,7 @@ import urllib.request
 from collections.abc import Callable
 from urllib.parse import quote
 
-from . import hermes_luong, man_truoc, model, tools, tra_truoc, verify
+from . import hermes_luong, loi_dan, man_truoc, model, tools, tra_truoc, verify
 from .budget import Budget
 from .config import User
 from .hermes_tools import Sessions
@@ -160,7 +160,9 @@ class StepWatch:
 class HermesAnswerer:
     def __init__(self, url: str, key: str, *, sessions: Sessions, budget: Budget, api: WebApi, model_name: str,
                  link_base: str = "", clock: Callable[[], float] = time.time, docs_root=None, fallback=None,
-                 http: Http = http_json):
+                 http: Http = http_json, notes: Callable[[], str] | None = None):
+        """`notes`: đọc lời dặn thêm của quản lý mỗi câu (`loi_dan.Store.text`, HOI-LOI-DAN-01); đặt trong lượt người hỏi, không
+        vào SYSTEM hay SOUL (nhớ đệm, SOUL sát trần 20 000 ký tự)."""
         self.url = url.rstrip("/")
         self.key = key
         self.sessions = sessions
@@ -172,6 +174,7 @@ class HermesAnswerer:
         self.docs_root = docs_root
         self.fallback = fallback
         self.http = http
+        self.notes = notes
 
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
                link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
@@ -227,13 +230,16 @@ class HermesAnswerer:
             if held is not None:
                 out.tools, out.results, out.recipe = list(held.tools), list(held.results), list(held.recipe)
 
+    def _note(self) -> str:
+        return loi_dan.block(self.notes()) if self.notes is not None else ""
+
     def _run(self, ticket: str, question: str, history, started: float, out: model.Answer, role: str,
              previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = (),
              think: Callable[[str], None] | None = None, screens: bool = True) -> model.Answer:
         # Vai trò chỉ để Hermes chọn lời (kỹ năng gioi-thieu, viec-quan-ly); công cụ vẫn chặn theo vai trò mang trong phiên.
         first = (f"Mã phiên: {ticket}\nVai trò người hỏi: {ROLE_WORDS.get(role, ROLE_WORDS['user'])}\n"
                  f"{'' if screens else TEXT_ONLY_LINE}\n"
-                 f"{model.with_history(question, history, started, previous, ready)}")
+                 f"{model.with_history(question, history, started, previous, ready, self._note())}")
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": first}]
         session_id: str | None = None
         charged: dict[str, dict[str, int]] = {}
