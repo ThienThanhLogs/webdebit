@@ -139,8 +139,10 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
   2. Một lượt `claude-haiku-5-5`, `max_tokens` 128, `thinking` tắt, effort thấp, không công cụ, 15 giây; lời dặn cố định có
      `cache_control`; đầu ra JSON theo khuôn `{"nhan": "lien_quan"|"khong", "ly_do": …}` (`ly_do`: `hoi_bot`, `hoi_ve_bot`,
      `chuyen_phiem`, `bot_khac`, `tra_loi_nguoi_khac`, `khac`). Hạn mức ngày Q4 chung (`Budget`). Kèm tối đa 3 tin chữ ngay trước
-     trong hộp thư nhóm (đọc trong luồng phụ), mỗi tin cắt 300 chữ, ghi người nói là "Bot", "Cùng người" hay "Người khác" (không gửi
-     tên). Tin @nhắc chủ nick thì thêm dòng "tin có @nhắc tên chủ nick (một người thật, không phải bot)".
+     trong hộp thư nhóm (đọc trong luồng phụ), mỗi tin cắt 300 chữ (câu bot 1500 chữ, từ 11/12/2026), ghi người nói là "Bot",
+     "Cùng người" hay "Người khác" (không gửi tên). Tin @nhắc chủ nick thì thêm dòng "tin có @nhắc tên chủ nick (một người thật, không
+     phải bot)". Người gửi có tin chữ được trả lời trong 10 phút qua thì thêm dòng "người gửi tin này vừa được bot trả lời"; hỏi
+     tiếp, chê sai hay hỏi nghĩa một chữ trong câu vừa trả lời là liên quan ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#giọng-văn-và-bộ-lọc-trên-zalo--đã-chốt-11122026)).
   3. Nhật ký một dòng mỗi tin lọc: `outcome` `lien_quan`, `bo_qua` hay `loc_loi`; `ly_do`; `model`; `cost_nano_usd`; `latency_ms`;
      mã nhóm, người nhắn. Không ghi chữ tin. Lỗi, quá giờ, JSON sai, hết hạn mức (`het_han_muc`), chưa có bộ lọc
      (`chua_co_bo_loc`) là `loc_loi`, im.
@@ -208,6 +210,9 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
 ### Phần 2: Bộ não
 
 - **Một câu hỏi:** câu hỏi + ngữ cảnh → model chọn công cụ → bot chạy công cụ → model đọc kết quả → (lặp) → bản nháp → kiểm số → gửi.
+- **Chữ gửi Zalo** (11/12/2026, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#giọng-văn-và-bộ-lọc-trên-zalo--đã-chốt-11122026)): lượt
+  người hỏi kèm dòng kênh Zalo (`hermes.TEXT_ONLY_LINE`: ngắn, số trước, không đoán thêm, không tự khuyên, không nêu mã sổ); lúc gửi
+  `zalo_chu.gon` bỏ `**`, `__`, `#` đầu dòng, "đ đ" thành "đ", gộp các dòng "Sổ: tên (mã N)" cùng sổ thành "Sổ: tên · các kỳ".
 - **Model:** Claude qua Anthropic API, chọn bằng số đo (Q1):
   - chạy bộ câu hỏi mẫu trên `claude-haiku-5-5`, `claude-sonnet-5-5` và `claude-opus-5-5`; người dùng chọn model rẻ nhất không sai số tiền nào. Claude không tự hạ hay nâng model;
   - mức suy nghĩ (`effort`) đặt rõ rồi chỉnh theo số đo;

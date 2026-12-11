@@ -303,3 +303,37 @@ Claude nêu hai lựa chọn (mỗi người một ngữ cảnh, hay chung cả 
 - **Trích câu trả lời cũ:** tin trích một tin bot gửi thì lượt hỏi–đáp của đúng tin đó đứng cuối ngữ cảnh, kể cả khi đã có người hỏi chen (nối `Memory.bot_asks` → mã tin câu hỏi lưu cùng lượt).
 
 Không đổi DB, quyền, hạn mức hay luật tiền. Mã: `brain.Service.recent`/`label`, `model.with_history`; test `test_zalo_bot_ngu_canh_nhom.py`.
+
+## Giọng văn và bộ lọc trên Zalo — ĐÃ CHỐT 11/12/2026
+
+Người dùng hỏi (chat, 11/12/2026) vì sao người hỏi trong nhóm Test không được bot trả lời, rồi thêm (chép đúng lời): "voi ca giong
+van cua bot hoi dai dong, voi nguoi dung keu la bot tra loi sai". Claude đọc nhật ký và hộp thư nhóm trên `hao` (số đếm, không chép
+chữ tin vào repo):
+
+- Một câu hỏi tiếp của người vừa được trả lời (hỏi nghĩa "mã" sổ bot vừa nêu, viết đùa) bị bộ lọc cho là không liên quan
+  (`bo_qua`, `khac`): chữ đó nằm ở khoảng ký tự 700 của câu bot trả lời trước, mà ngữ cảnh bộ lọc cắt mỗi tin 300 chữ.
+- Câu trả lời về một sổ đoán thêm ngoài số ("lâu lắm rồi chưa thấy đồng nào về", "chạy hàng đều"), dù trước tháng nợ cũ nhất khách
+  không nợ gì, rồi tự khuyên cách đòi nợ nhiều dòng; người hỏi chê "sai". Số nợ, quá hạn đúng với sổ trên web.
+- Zalo hiện nguyên dấu `**` của chữ in đậm kiểu web, có câu ghi "đ đ" sau số tiền, chân câu trả lời có tới năm dòng "Sổ: … (mã N)"
+  cho một sổ, và người hỏi không biết "mã N" là gì.
+
+Claude chốt chi tiết (quyền người dùng trao, [`CLAUDE-ALL-01`](claude-all-01.md)); chỉ áp cho Zalo, web giữ như cũ:
+
+1. **Bộ lọc nhóm** (`loc_nhom.py`): câu bot trong ngữ cảnh cắt 1500 chữ (tin người vẫn 300). Người gửi có tin chữ được trả lời
+   trong 10 phút qua (`core.FOLLOW_SECONDS`, cùng mốc với ảnh theo sau) thì bộ lọc được báo "người gửi tin này vừa được bot trả
+   lời"; lời dặn bộ lọc thêm: hỏi lại, hỏi tiếp, chê sai, hỏi nghĩa một chữ hay một số trong câu bot vừa trả lời là liên quan, kể
+   cả viết đùa hay tiếng lóng; chỉ cảm ơn, chào hay nói với người khác vẫn là không. Lời dặn dài thêm chừng 80 token, nhớ đệm.
+2. **Giọng văn** (`hermes.TEXT_ONLY_LINE`, ở lượt người hỏi, không vào SOUL hay SYSTEM): viết ngắn, số trước, thường 2–4 câu, không
+   quá 6 dòng, không in đậm, tiêu đề hay bảng; chỉ nói điều kết quả tra cho thấy, không đoán thêm về khách; không tự khuyên cách đòi
+   nợ khi người hỏi không xin; không nêu mã sổ trong câu, trừ khi phải chọn giữa các sổ gần giống tên.
+3. **Chữ gửi Zalo** (`zalo_chu.gon`, trong `core.Brain.reply`): bỏ `**`, `__`, `#` đầu dòng; "đ đ" sau số thành "đ"; các dòng
+   "Sổ: tên (mã N) · kỳ" của cùng sổ gộp một dòng "Sổ: tên · kỳ 1, kỳ 2", không ghi mã (sổ không rõ tên ghi "sổ số N trên web");
+   link "Mở:" giữ nguyên. Câu lưu cho ngữ cảnh hỏi tiếp vẫn là bản gốc có mã sổ (`model.books_said`).
+
+Không đổi DB, quyền, hạn mức, luật tiền, bộ kiểm số hay SOUL/kỹ năng Hermes. Mã: `loc_nhom.prompt`, `core.Brain.related_recently`,
+`zalo_chu.py`, `hermes.TEXT_ONLY_LINE`; test `test_zalo_bot_goi_ten_anh.py`, `test_zalo_bot_zalo_chu.py`. Trạng thái: ĐÃ CHỐT; lên
+`hao` theo Deploy hao (chỉ bộ não, kênh không đổi). Chưa đo lại trên tin thật.
+
+CÒN MỞ: tin gõ từ chính nick làm việc không tới bot (kênh tắt nghe tin của chính nick, chống vòng lặp); muốn hỏi bằng nick đó cần
+quyết định riêng. Câu đầu sau vài giờ không ai hỏi có lúc quá 90 giây (Hermes, đệm và máy chủ công cụ nguội) và nhận câu "Tra lâu
+quá".

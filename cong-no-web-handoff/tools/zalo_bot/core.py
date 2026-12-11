@@ -12,7 +12,7 @@ import time
 import unicodedata
 from dataclasses import dataclass, field
 
-from . import protocol
+from . import protocol, zalo_chu
 from .config import User
 
 GREETING = ("Chào bạn. Đây là máy trả lời tự động của web công nợ: chỉ đọc số, không ghi gì. "
@@ -31,6 +31,7 @@ SENDER_MAX = 20            # cầu dao nhóm: tối đa 20 câu trả lời mỗ
 SENDER_WINDOW = 3600
 BOT_KEEP = 86_400          # người gửi bộ lọc nhận là bot khác: bỏ mọi tin của họ trong nhóm đó 24 giờ
 RELATED_SECONDS = 120      # ảnh không chú thích được đọc khi cùng người vừa có tin chữ được trả lời trong 2 phút
+FOLLOW_SECONDS = 600       # bộ lọc nhóm được báo "người này vừa được bot trả lời" khi tin chữ trước của họ được trả lời trong 10 phút
 BOT_MSG_KEEP = 7 * 86_400  # mã tin bot đã gửi: trích lại trong 7 ngày là gọi thẳng bot
 BOT_MSG_MAX = 2000
 FLAG_ACK = "Đã ghi, cảm ơn."
@@ -252,8 +253,9 @@ class Brain:
         if msg.kind == "text":
             self._related[sender(msg)] = now
 
-    def related_recently(self, msg: protocol.Message, now: float) -> bool:
-        return now - self._related.get(sender(msg), -RELATED_SECONDS - 1) <= RELATED_SECONDS
+    def related_recently(self, msg: protocol.Message, now: float, seconds: float = RELATED_SECONDS) -> bool:
+        """Cùng người vừa có tin chữ được trả lời trong `seconds` giây (ảnh theo sau: 2 phút; bộ lọc hỏi tiếp: `FOLLOW_SECONDS`)."""
+        return now - self._related.get(sender(msg), -seconds - 1) <= seconds
 
     def greeting(self, msg: protocol.Message) -> tuple[str, str]:
         """(khóa đã chào, câu chào). Nhóm có khóa riêng `g:<mã nhóm>` và câu chào thêm cách hỏi tiếp (nhóm đã chào trước
@@ -409,9 +411,10 @@ class Brain:
                                            "replies": len(commands)})
 
     def reply(self, msg: protocol.Message, text: str, now: float, *, track: bool = True) -> tuple[list[bytes], bool]:
-        """Câu trả lời đã kiểm → lệnh gửi (tách tin dài, trích câu hỏi ở tin đầu). `False` nếu bị giới hạn 6 tin/phút cắt."""
+        """Câu trả lời đã kiểm → lệnh gửi (gọn cho Zalo, tách tin dài, trích câu hỏi ở tin đầu). `False` nếu bị giới hạn 6
+        tin/phút cắt."""
         commands: list[bytes] = []
-        for part in protocol.split_text(text):
+        for part in protocol.split_text(zalo_chu.gon(text)):
             if not self._allow(msg.thread_id, now):
                 return commands, False
             commands.append(self._send(msg, part, None if commands else msg.msg_id, track=track))

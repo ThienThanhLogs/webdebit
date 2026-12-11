@@ -271,6 +271,19 @@ class LocNhomTests(unittest.TestCase):
         self.assertEqual(loc_nhom.LocNhom(shut, FakeBudget(False), clock=lambda: NOW)("x", []), loc_nhom.Verdict(False, "het_han_muc"))
         self.assertEqual(shut.calls, [])
 
+    def test_bot_answers_are_cut_longer_and_a_recent_answer_is_noted(self):
+        # 11/12/2026: chữ hỏi lại nằm ở cuối câu trả lời dài ("mã 108 là gì"); cắt 300 chữ thì bộ lọc không thấy, cho là chuyện phiếm.
+        answer, chatter = "A" * 700 + " sổ 108", "B" * 400
+        text = loc_nhom.prompt("108 là gì vậy", [("Bot", answer), ("Người khác", chatter)], followed=True)
+        self.assertIn("sổ 108", text)
+        self.assertIn("B" * loc_nhom.CONTEXT_CHARS + "\n", text)
+        self.assertNotIn("B" * (loc_nhom.CONTEXT_CHARS + 1), text)
+        self.assertTrue(text.endswith(loc_nhom.FOLLOW_NOTE))
+        self.assertNotIn(loc_nhom.FOLLOW_NOTE, loc_nhom.prompt("x", []))
+        client = FakeClient(json.dumps({"nhan": "lien_quan", "ly_do": "hoi_bot"}))
+        loc_nhom.LocNhom(client, FakeBudget(), clock=lambda: NOW)("x", [], False, True)
+        self.assertIn(loc_nhom.FOLLOW_NOTE, client.calls[0]["messages"][0]["content"])
+
 
 class FakeKenh:
     """Writer giả: ghi lệnh; lệnh `fetch_image` thì trả dòng `image` theo `images` (mã tin → base64, hay mã lỗi)."""
@@ -489,8 +502,8 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual([(row["outcome"], row["replies"]) for row in logs(cfg)], [("error", 0)])
 
 
-def group_line(msg_id, text, **extra):
-    return line(type="message", msg_id=msg_id, thread_id="7777", from_id="3333", ts=int(NOW * 1000), kind="text", text=text,
+def group_line(msg_id, text, from_id="3333", **extra):
+    return line(type="message", msg_id=msg_id, thread_id="7777", from_id=from_id, ts=int(NOW * 1000), kind="text", text=text,
                 thread_type="group", **extra)
 
 
@@ -502,7 +515,7 @@ class FilterServiceTests(unittest.TestCase):
             asked.append(question)
             return model.Answer("Còn nợ.", "answered", body="Còn nợ.")
 
-        def loc(question, context, owner_named):
+        def loc(question, context, owner_named, followed=False):
             judged.append((question, context, owner_named))
             return loc_nhom.Verdict("nợ" in question, "hoi_bot" if "nợ" in question else "chuyen_phiem", 90)
 
@@ -534,6 +547,26 @@ class FilterServiceTests(unittest.TestCase):
         self.assertEqual([(row["outcome"], row["ly_do"]) for row in logs(cfg)], [("bo_qua", "bot_khac")])   # ghi một lần
         self.assertEqual(service.counters.snapshot(NOW).get("group_bot"), 2)
         self.assertIn("7777:3333", json.loads(cfg.memory_file.read_text(encoding="utf-8"))["bots"])
+
+    def test_the_filter_is_told_when_the_same_sender_was_just_answered(self):
+        followed = []
+
+        def loc(question, context, owner_named, recent=False):
+            followed.append((question, recent))
+            return loc_nhom.Verdict(True, "hoi_bot", 10)
+
+        service, _cfg = make_service(lambda *a, **k: model.Answer("Còn nợ.", "answered", body="Còn nợ."), loc=loc)
+        service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
+        kenh = FakeKenh(service, {})
+        run(service, kenh, [group_line("m1", "khách A còn nợ bao nhiêu")])
+        run(service, kenh, [group_line("m2", "mã 108 là gì vậy")])
+        run(service, kenh, [group_line("m3", "còn khách B", from_id="4444")])
+        self.assertEqual(followed, [("khách A còn nợ bao nhiêu", False), ("mã 108 là gì vậy", True), ("còn khách B", False)])
+        brain_ = service.brain
+        sample = msg()
+        self.assertTrue(brain_.related_recently(sample, NOW + core.FOLLOW_SECONDS, core.FOLLOW_SECONDS))
+        self.assertFalse(brain_.related_recently(sample, NOW + core.FOLLOW_SECONDS + 1, core.FOLLOW_SECONDS))
+        self.assertFalse(brain_.related_recently(sample, NOW + core.RELATED_SECONDS + 1))   # ảnh theo sau vẫn 2 phút
 
     def test_rule_4_filter_errors_or_no_filter_mean_silence(self):
         for loc, reason in ((lambda *a: loc_nhom.Verdict(False, "qua_gio"), "qua_gio"), (None, "chua_co_bo_loc")):
