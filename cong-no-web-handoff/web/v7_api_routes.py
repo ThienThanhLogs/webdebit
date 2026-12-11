@@ -25,6 +25,7 @@ import v7_debit_note_config
 import v7_hoi
 import v7_hoi_cuoc
 import v7_hoi_ghim
+import v7_hoi_loi_dan
 import v7_last_seen
 import v7_machine
 import v7_month_missing
@@ -159,6 +160,8 @@ QUIET_POSTS = {
     v7_hoi_ghim.OPEN_PATH: v7_hoi_ghim.open_pin,
     # HOI-MAN-01 mục 7: xóa một cuộc hỏi đã lưu; các cuộc ở bộ não, API chỉ chuyển theo login đã giải.
     v7_hoi_cuoc.DELETE_PATH: v7_hoi_cuoc.delete,
+    # HOI-LOI-DAN-01: lời dặn thêm cho bot, lưu ở bộ não; dưới /api/v7/admin nên v7_role chỉ cho quản lý.
+    v7_hoi_loi_dan.PATH: lambda raw, actor: v7_hoi_loi_dan.save(raw, actor, _display_names()),
     v7_bot_zalo.SEND_PATH: v7_bot_zalo.send,   # trang Bot Zalo (chỉ quản lý): nick của bot gửi tin vào cuộc trong danh sách
     v7_bot_zalo.GROUPS_PATH: v7_bot_zalo.toggle,   # trang Bot Zalo: bật/tắt bot cho một nhóm (gõ đúng tên nhóm khi bật)
     v7_client_log.PATH: v7_client_log.post,   # GHI-CAU-BAO-01: chỉ in một dòng vào log
@@ -250,6 +253,7 @@ GET_HANDLERS: dict[str, GetRoute] = {
     v7_hoi_ghim.PATH: _no_query(lambda runner, actor: v7_hoi_ghim.listing(actor)),
     v7_hoi_cuoc.PATH: _no_query(lambda runner, actor: v7_hoi_cuoc.listing(actor)),   # HOI-MAN-01 mục 7: lịch sử cuộc hỏi
     v7_hoi_cuoc.VIEW_PATH: lambda parts, runner, actor: v7_hoi_cuoc.view(parts.query, actor),
+    v7_hoi_loi_dan.PATH: _no_query(lambda runner, actor: v7_hoi_loi_dan.view(actor, _display_names())),   # HOI-LOI-DAN-01, chỉ quản lý
     v7_bot_zalo.PATH: _no_query(lambda runner, actor: v7_bot_zalo.overview(actor)),   # trang Bot Zalo, chỉ quản lý
     v7_bot_zalo.VIEW_PATH: lambda parts, runner, actor: v7_bot_zalo.view(parts.query, actor),
     v7_bot_zalo.GROUPS_PATH: _no_query(lambda runner, actor: v7_bot_zalo.groups(actor)),   # trang Bot Zalo: nhóm của nick
