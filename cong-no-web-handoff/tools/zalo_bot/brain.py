@@ -104,7 +104,8 @@ class Service:
         task.add_done_callback(self._tasks.discard)
 
     def web_answerer(self, login: str):
-        """Bộ trả lời cho một câu trên web: Hermes web nếu login nằm trong `hermes_web` (hay mục có `"*"`), không thì bộ cũ."""
+        """Bộ trả lời cho một câu của login (web và Zalo, ZALO-BOT-01 "Zalo dùng Hermes"): Hermes web nếu login nằm trong
+        `hermes_web` (hay mục có `"*"`), không thì bộ cũ."""
         if self.hermes is not None and (login in self.hermes_logins or config.EVERYONE in self.hermes_logins):
             return self.hermes
         return self.answerer
@@ -245,7 +246,9 @@ class Service:
             self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": "reset"}, started)
             return
         history = self.recent(user.zalo_id, started)
-        job = asyncio.ensure_future(asyncio.to_thread(self.answerer.answer, user, question, history))
+        # Zalo chỉ hiện chữ: Hermes chạy với `screens=False` (không màn, phiếu nháp, nút mở; công cụ đó báo lỗi trong phiên).
+        answerer = self.web_answerer(user.login)
+        job = asyncio.ensure_future(asyncio.to_thread(answerer.answer, user, question, history))
         while not job.done():
             await asyncio.wait({job}, timeout=TYPING_EVERY)
             if not job.done():
@@ -258,10 +261,12 @@ class Service:
         commands, complete = self.brain.reply(msg, result.text, now)
         await self.send(commands)
         self.counters.add(result.outcome, now)
+        if answerer is self.hermes:
+            self.counters.add("hermes" if result.engine == "hermes" else "hermes_down", now)
         if result.outcome == "answered" and result.body:
             self._history.setdefault(user.zalo_id, []).append((now, question, result.body))
-        self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": result.outcome, "question": msg.text,
-                        "truncated": msg.truncated, "tools": result.tools, "problems": result.problems, "model": self.cfg.model,
+        self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": result.outcome, "bo": result.engine,
+                        "question": msg.text, "truncated": msg.truncated, "tools": result.tools, "problems": result.problems, "model": self.cfg.model,
                         "cost_nano_usd": result.cost_nano_usd, "steps": result.steps, "latency_ms": int((now - started) * 1000),
                         "context_turns": len(history), "replies": len(commands), **({} if complete else {"rate_limited": True}),
                         **({"group_id": msg.thread_id, "from_id": msg.from_id} if msg.group else {})}, now)

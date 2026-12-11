@@ -54,7 +54,12 @@ class Session:
     question: str = ""             # câu đang trả lời: `phieu_thu_nhap` chỉ nhận số tiền người hỏi đã gõ trong câu
     viec: list[dict] = field(default_factory=list)   # phiếu thu nháp (HOI-LAM-01 mục 1)
     mo_them: list[dict] = field(default_factory=list)   # nút mở đúng chỗ (HOI-LAM-01 mục 4): bộ sau thay bộ trước
+    text_only: bool = False        # kênh chỉ hiện chữ (Zalo): `dung_man`, `phieu_thu_nhap`, `mo_dung_cho` báo lỗi, không chạy
     lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+WEB_ONLY = {man.NAME, phieu_nhap.NAME, mo_cho.NAME}
+NOT_HERE = {"loi": "khong_co_cong_cu_nay", "goi_y": "kênh này chỉ hiện chữ: trả lời bằng chữ, không vẽ màn, không phiếu nháp, không nút mở"}
 
 
 def with_phien(schema: dict) -> dict:
@@ -70,10 +75,11 @@ class Sessions:
         self._lock = threading.Lock()
 
     def open(self, ctx: tools.Context, question: str, seed: tuple[dict, ...] | list[dict] = (), recipe: tuple | list = (),
-             called: tuple | list = ()) -> str:
+             called: tuple | list = (), text_only: bool = False) -> str:
         """Phiên mới cho một câu hỏi, mang login và vai trò trong `ctx`. `seed`: kết quả dùng lại của câu trước (`man_truoc`) rồi
         kết quả bot đã tra sẵn (`tra_truoc`), giữ mã t1…tK; kết quả mới nối tiếp. `recipe`: (công cụ, tham số) của các kết quả
-        đó. `called`: tên các lần tra sẵn, tính vào số lần tra của phiên như lần Hermes gọi. Trả mã phiên."""
+        đó. `called`: tên các lần tra sẵn, tính vào số lần tra của phiên như lần Hermes gọi. `text_only`: kênh chỉ hiện chữ (Zalo), các công
+        cụ chỉ có trên trang Hỏi đáp (`WEB_ONLY`) bị từ chối. Trả mã phiên."""
         now = self.clock()
         ticket = secrets.token_hex(8)
         with self._lock:
@@ -82,7 +88,8 @@ class Sessions:
             while len(self._open) >= MAX_OPEN:
                 del self._open[min(self._open, key=lambda key: self._open[key].expires)]
             self._open[ticket] = Session(ctx, model.BookGate(question), now + TTL, results=list(seed), tools=list(called),
-                                         calls=len(called), recipe=list(recipe), question=question)
+                                         calls=len(called), recipe=list(recipe), question=question,
+                                         text_only=text_only)
         return ticket
 
     def get(self, ticket: object) -> Session | None:
@@ -106,6 +113,8 @@ class Sessions:
         session = self.get(args.pop("phien", None))
         if session is None:
             return dict(WRONG)
+        if session.text_only and name in WEB_ONLY:
+            return dict(NOT_HERE)   # không tính vào số lần tra
         with session.lock:
             session.calls += 1
             session.tools.append(name)
