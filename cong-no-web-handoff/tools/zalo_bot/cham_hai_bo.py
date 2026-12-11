@@ -3,7 +3,7 @@
 Hermes web chỉ tra sổ được qua socket công cụ của bộ não đang chạy (mã phiên nằm trong RAM bộ não), nên bộ câu mẫu (`eval.py
 --bo`) không tự gọi model mà hỏi qua socket kênh web của bộ não, một dòng mỗi chiều:
 
-    bộ chấm → bộ não  {"v":1,"type":"cham_hoi","login":"…","text":"…","bo":"cu"|"hermes"[,"loi_dan":"…"]}
+    bộ chấm → bộ não  {"v":1,"type":"cham_hoi","login":"…","text":"…","bo":"cu"|"hermes"[,"loi_dan":"…"][,"muc_nghi":"low"|"medium"|"high"]}
     bộ não → bộ chấm  {"v":1,"type":"cham_dap","ok":true,"outcome":"…","text":"…","body":"…","tools":[…],"problems":[…],
                        "cost_nano_usd":n,"steps":n,"engine":"bot"|"hermes"}   hay {"v":1,"type":"cham_dap","ok":false,"loi":"…"}
 
@@ -13,7 +13,8 @@ hỏi). Không lưu ngữ cảnh, không gửi Zalo.
 
 Từ 11/12/2026 (người dùng cho 30 USD để thử): tiền câu chấm tính vào hạn mức ngày riêng `cham-budget.json` (`CAP_USD`), không ăn
 hạn mức ngày của người hỏi thật; `loi_dan` (tùy chọn) thay lời dặn thêm của quản lý cho riêng câu đó, để thử cách dặn mà không đổi
-bot đang trả lời người thật.
+bot đang trả lời người thật. Từ 12/12/2026: `muc_nghi` (tùy chọn) đặt mức nghĩ cho riêng câu đó (bộ cũ: `effort` của Anthropic; Hermes:
+`model_options.reasoning_effort`), để đo mức thấp hơn có nhanh hơn mà vẫn đúng không.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from pathlib import Path
 
 from . import hermes, loi_dan, model, protocol, zalo_chu
 from .budget import Budget
-from .config import User
+from .config import EFFORTS, User
 from .protocol import ProtocolError
 
 ENGINES = ("cu", "hermes")
@@ -43,6 +44,7 @@ class Ask:
     text: str
     engine: str
     note: str | None = None   # lời dặn thử cho riêng câu này; None: dùng lời dặn đang lưu
+    effort: str | None = None   # mức nghĩ thử cho riêng câu này; None: như bộ đang chạy
 
 
 EVENTS = (Ask,)
@@ -50,7 +52,8 @@ EVENTS = (Ask,)
 
 def parse(kind: object, data: dict, login: str) -> Ask | None:
     """Dòng đã qua kiểm `v`, `login` ở `web.parse` → sự kiện; loại khác thì None."""
-    if kind != "cham_hoi" or not {"v", "type", "login", "text", "bo"} <= set(data) <= {"v", "type", "login", "text", "bo", "loi_dan"}:
+    if kind != "cham_hoi" or not {"v", "type", "login", "text", "bo"} <= set(data) <= {"v", "type", "login", "text", "bo", "loi_dan",
+                                                                                     "muc_nghi"}:
         return None
     text, engine = data["text"], data["bo"]
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT_IN:
@@ -60,7 +63,10 @@ def parse(kind: object, data: dict, login: str) -> Ask | None:
     note = loi_dan.clean(data["loi_dan"]) if "loi_dan" in data else None
     if "loi_dan" in data and note is None:
         raise ProtocolError("bad_note")
-    return Ask(login, text.strip(), engine, note)
+    effort = data.get("muc_nghi")
+    if "muc_nghi" in data and effort not in EFFORTS:
+        raise ProtocolError("bad_effort")
+    return Ask(login, text.strip(), engine, note, effort)
 
 
 def _line(payload: dict) -> bytes:
@@ -77,6 +83,8 @@ async def handle(channel, event: Ask) -> bytes:
     answerer = _engines(service).get(event.engine)
     if answerer is not None and event.note is not None:
         answerer = _with_note(answerer, event.note)
+    if answerer is not None and event.effort is not None:
+        answerer = _clone(answerer, effort=event.effort)   # bộ dự phòng của Hermes giữ mức của nó
     if answerer is None:
         return _line({"ok": False, "loi": "khong_co_bo_nay"})
     started = service.clock()
@@ -126,12 +134,14 @@ def _clone(answerer, **fields):
 class BrainClient:
     """Phía bộ chấm: `answer(user, câu)` → `model.Answer`, hỏi bộ não qua socket kênh web. Lỗi nối hay bộ não từ chối: câu `error`."""
 
-    def __init__(self, path: Path, engine: str, note: str | None = None):
-        self.path, self.engine, self.note = path, engine, note
+    def __init__(self, path: Path, engine: str, note: str | None = None, effort: str | None = None):
+        self.path, self.engine, self.note, self.effort = path, engine, note, effort
 
     def answer(self, user: User, question: str) -> model.Answer:
         ask = {"v": protocol.VERSION, "type": "cham_hoi", "login": user.login, "text": question, "bo": self.engine}
-        line = json.dumps(ask if self.note is None else {**ask, "loi_dan": self.note}, ensure_ascii=False).encode("utf-8") + b"\n"
+        ask.update({"loi_dan": self.note} if self.note is not None else {})
+        ask.update({"muc_nghi": self.effort} if self.effort is not None else {})
+        line = json.dumps(ask, ensure_ascii=False).encode("utf-8") + b"\n"
         family = getattr(socket, "AF_UNIX", None)   # chỉ chạy trên hao; máy không có socket Unix thì báo lỗi như nối không được
         if family is None:
             return model.Answer(model.FAILED, "error", problems=["khong_co_socket_unix"])
