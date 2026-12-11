@@ -1039,7 +1039,7 @@ class LedgerApiTest(unittest.TestCase):
                 self.assertEqual(request("boss@example.test", "/api/v7/nhat-ky")[0], 200)
                 png = b"\x89PNG\r\n\x1a\n" + b"x" * 8
                 brain = {"v": 1, "type": "zalo_anh", "ok": True, "loi": None, "loai": "image/png", "du_lieu": base64.b64encode(png).decode()}
-                with patch.object(v7_api_http.v7_bot_zalo.v7_hoi, "HOI", Mock(transport=lambda *a, **k: brain)):
+                with patch.object(v7_api_routes.v7_bot_zalo.v7_hoi, "HOI", Mock(transport=lambda *a, **k: brain)):
                     status, kind, _, data = request("boss@example.test", "/api/v7/bot-zalo/anh?id=abababababababab&ma=" + "c" * 64)
                 self.assertEqual((status, kind, data), (200, "image/png", png))
                 for path in ("/", "/dashboard-v7.html", "/so-khach-v7-live.html", "/bang-thu.html", "/bao-cao-thang.html",
