@@ -216,7 +216,7 @@ test('QUYEN-01 + WEB-CHINH-01: người dùng không có link sang Việc cần 
   assert.equal(await page.locator('#missing-list').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'missing-price', 'Esc trả tiêu điểm về viên');
   assert.deepEqual((await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]),
-    ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử', 'Hỏi đáp']);
+    ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp']);
 }));
 
 test('WEB-CHINH-01: danh sách chưa giá nhiều sổ xếp theo hàng, cuộn dọc, không tràn ngang (25 sổ như hao 25/11)', async () => withDashboard({ role: 'user',
@@ -555,6 +555,15 @@ test('điện thoại 390px: menu thu về nút ☰, năm người online nằm 
   // Menu đang bung từ điện thoại, kéo rộng quá 760px: màn máy tính không có ☰ (như Sổ khách, SO-GON-08 mục 16), menu về dải 76px.
   assert.equal(await page.locator('#nav-toggle').isVisible(), false, 'màn máy tính không có nút ☰');
   assert.deepEqual(await Promise.all([box('aside.app-nav'), box('main')]).then(([nav, m]) => [nav.width, m.left]), [76, 76]);
+  // MENU-NHAN-NGAN-01: nhãn một dòng, tên đủ ở title; ô tối thiểu 48px; mục đang mở có vạch 3px sát mép trái dải.
+  const menu = await page.locator('.app-nav nav a').evaluateAll(links => links.map(a => ({ text: a.innerText.split('\n')[0], title: a.title,
+    h: a.getBoundingClientRect().height })));
+  assert.deepEqual(menu.filter(item => item.title).map(item => [item.text, item.title]), [['Nợ tháng', 'Công nợ theo tháng'], ['Báo cáo', 'Báo cáo tháng']]);
+  assert.ok(menu.every(item => item.h >= 48), JSON.stringify(menu));
+  assert.deepEqual(await page.locator('.app-nav nav a.active').evaluate(a => {
+    const bar = getComputedStyle(a, '::before');
+    return { w: bar.width, left: a.getBoundingClientRect().left + parseFloat(bar.left), nen: bar.backgroundColor };
+  }), { w: '3px', left: 0, nen: 'rgb(109, 167, 236)' });
 }));
 
 // Thấy 18/11/2026 (ca thử nút Tải cả sổ): cả sổ chỉ 350.000 đ, toàn bộ còn trong hạn. Vạch Trong hạn rộng 100% cộng khối

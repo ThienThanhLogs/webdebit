@@ -206,7 +206,7 @@ test('Báo cáo tháng: lỗi tải có nút Thử lại; số cũ báo rõ; khu
   await withPage({}, async page => {
     const items = await page.locator('.app-nav nav a').allInnerTexts();
     assert.equal(items.length, 8);   // QUYEN-02: năm trang làm sổ + Lịch sử (LICH-SU-GHI-SO-01) + Hỏi đáp (HOI-MAN-01) + Quản trị
-    assert.ok(items.some(text => text.includes('Báo cáo tháng')));
+    assert.ok(items.some(text => text.split('\n')[0] === 'Báo cáo'));   // MENU-NHAN-NGAN-01: nhãn ngắn trên menu, tên đủ ở title
     const last = await page.locator('.app-nav nav a').last().boundingBox();
     assert.ok(last.y + last.height <= 560, `mục cuối menu lọt khung: ${last.y + last.height}`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));

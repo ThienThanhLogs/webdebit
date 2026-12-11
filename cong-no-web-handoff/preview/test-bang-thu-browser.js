@@ -490,7 +490,7 @@ test('Bảng thu: bố cục ở khung thấy thật 1280×560 có thanh cuộn:
   const overflow = await page.locator('tr.pay .note').last().evaluate(node => ({ height: node.closest('tr').getBoundingClientRect().height }));
   assert.ok(overflow.height <= 48, `dòng cao ${overflow.height}`);
   const links = page.locator('.app-nav nav a');
-  assert.deepEqual((await links.allInnerTexts()).map(text => text.split('\n')[0]), ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử', 'Hỏi đáp', 'Quản trị']);
+  assert.deepEqual((await links.allInnerTexts()).map(text => text.split('\n')[0]), ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp', 'Quản trị']);
   const last = await links.last().boundingBox();
   assert.ok(last.y + last.height <= 560, `mục cuối ra ngoài khung 560: ${last.y + last.height}`);
   // Đo với font mặc định, rồi với font rộng hơn như máy không có Segoe UI.
@@ -554,7 +554,10 @@ test('Bảng thu: dữ liệu thử có băng báo', () => withPage({ book: () =
 test('Menu riêng của Sổ khách cũng có Bảng thu, Báo cáo tháng, Lịch sử, Hỏi đáp, Quản trị (QUYEN-02, LICH-SU-GHI-SO-01, HOI-MAN-01) và lọt khung 1280×560', () => withPage({ book: byMonth }, async (page, base) => {
   const html = fs.readFileSync(path.join(__dirname, 'so-khach-v7-live.html'), 'utf8');
   const order = [...html.match(/<nav aria-label="Điều hướng chính">.*?<\/nav>/s)[0].matchAll(/<span>([^<]+)<\/span>/g)].map(match => match[1]);
-  assert.deepEqual(order, ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử', 'Hỏi đáp', 'Quản trị']);
+  assert.deepEqual(order, ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp', 'Quản trị']);
+  // MENU-NHAN-NGAN-01: tên đủ ở title như menu chung.
+  assert.match(html, /<a href="\/cong-no-theo-thang\.html" title="Công nợ theo tháng">/);
+  assert.match(html, /<a href="\/bao-cao-thang\.html" title="Báo cáo tháng">/);
   await page.goto(`${base}/test-fixture-none`);
   await page.setContent(`<!doctype html><link rel="stylesheet" href="${base}/so-khach-v7.css"><link rel="stylesheet" href="${base}/so-khach-v7-priority.css">${html.match(/<header class="topbar">.*?<\/header>/s)[0]}`);
   await page.waitForLoadState('load');
@@ -566,7 +569,7 @@ test('QUYEN-01: người dùng chỉ thấy bảy mục (sáu trang làm sổ, t
   await page.locator('tr.pay').first().waitFor();
   assert.equal(await page.locator('html').getAttribute('data-role'), 'user');
   const texts = (await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]);
-  assert.deepEqual(texts, ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử', 'Hỏi đáp']);
+  assert.deepEqual(texts, ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp']);
   assert.equal(await page.locator('.app-nav .nav-extra, #todo-badge').count(), 0);
   const chip = page.locator('span#pending');
   assert.equal(clean(await chip.innerText()), '3 · 85 tr phiếu trên Sheet chưa ghi');
@@ -582,7 +585,7 @@ test('QUYEN-01: người dùng chỉ thấy bảy mục (sáu trang làm sổ, t
     + `<script src="${base}/cong-no-format.js"></script><script src="${base}/app-nav.js"></script></body></html>`);
   await ledger.waitForLoadState('load');
   const order = [...await ledger.locator('.topbar > nav a span').allInnerTexts()];
-  assert.deepEqual(order, ['Tổng quan', 'Công nợ theo tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo tháng', 'Lịch sử', 'Hỏi đáp']);
+  assert.deepEqual(order, ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp']);
   assert.deepEqual(errors, []);
 }));
 
