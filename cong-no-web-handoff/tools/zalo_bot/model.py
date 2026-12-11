@@ -157,19 +157,42 @@ HISTORY_NOTE = ("Các lượt trước trong 2 giờ qua, chỉ để hiểu câ
                 "Không dùng lại số trong đó: muốn nói số thì tra lại bằng công cụ.")
 
 
+BOOK_NOTE = ("Dòng \"Sổ đã nói\" dưới một lượt là sổ (mã) và kỳ lượt đó đã tra: hỏi tiếp về khách đó thì dùng thẳng mã sổ ấy "
+             "(khach_id), không tìm lại theo tên.")
+GROUP_NOTE = ("Đây là nhóm nhiều người dùng chung; mỗi lượt ghi người hỏi trong [ ]. Câu hỏi mới do [{asker}] hỏi: \"khách đó\", "
+              "\"như trên\" là khách trong lượt gần nhất của chính [{asker}]. Lượt cuối danh sách có thể là câu đang được hỏi tiếp "
+              "(người hỏi trích câu trả lời đó): ưu tiên lượt đó.")
+
+
+BOOK_MARK = "Sổ đã nói:"
+
+
+def books_said(footer: str) -> str:
+    """Từ dòng "Sổ: tên (mã N) · kỳ" của chân câu trả lời: dòng "Sổ đã nói: tên (sổ N) · kỳ" lưu cùng lượt, để câu hỏi tiếp dùng thẳng
+    mã sổ. Không có số tiền; chân không có dòng sổ thì rỗng."""
+    out = []
+    for line in footer.splitlines():
+        found = re.fullmatch(r"Sổ: (.+) \(mã (\d+)\)(?: · (.+))?", line)
+        if found:
+            out.append(f"{BOOK_MARK} {found.group(1)} (sổ {found.group(2)})" + (f" · {found.group(3)}" if found.group(3) else ""))
+    return "\n".join(out)
+
+
 def today_line(now: float) -> str:
     day = dt.datetime.fromtimestamp(now, VN).date()
     return f"Hôm nay: {day.isoformat()} ({WEEKDAYS[day.weekday()]}), giờ Việt Nam."
 
 
 def with_history(question: str, history: list[tuple[str, str]] | tuple, now: float | None = None,
-                 previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = ()) -> str:
+                 previous: man_truoc.Previous | None = None, ready: list[tra_truoc.Lookup] | tuple = (), asker: str | None = None) -> str:
     """Lượt người dùng gửi model: dòng ngày hôm nay (nếu có `now`), các lượt trước (nếu có), màn trước (nếu có), kết quả bot đã
     tra sẵn (nếu có; mã nối sau kết quả dùng lại của màn trước), rồi câu hỏi."""
     head = f"{today_line(now)}\n\n" if now is not None else ""
     if not history and previous is None and not ready:
         return f"{head}{question}"
-    parts = [HISTORY_NOTE, "\n\n".join(f"Hỏi: {asked}\nĐáp: {said}" for asked, said in history)] if history else []
+    parts = [HISTORY_NOTE, *([BOOK_NOTE] if any(BOOK_MARK in said for _asked, said in history) else []),
+             *([GROUP_NOTE.format(asker=asker)] if asker else []),
+             "\n\n".join(f"Hỏi: {asked}\nĐáp: {said}" for asked, said in history)] if history else []
     if previous is not None:
         parts.append(man_truoc.note(previous, len(ready)))
     if ready:
@@ -269,8 +292,9 @@ class Answerer:
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
                link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
                progress: Callable[[str], None] | None = None, think: Callable[[str], None] | None = None,
-               extra: list[tra_truoc.Lookup] | tuple = ()) -> Answer:
-        """`history`: các cặp (câu hỏi, câu trả lời) gần đây của người này, chỉ để hiểu "khách đó", "tháng trước". Lượt cũ đưa
+               extra: list[tra_truoc.Lookup] | tuple = (), who: str | None = None) -> Answer:
+        """`who`: tên người hỏi câu này khi nhiều người dùng chung một ngữ cảnh (nhóm Zalo); lượt trước ghi người hỏi trong [ ].
+        `history`: các cặp (câu hỏi, câu trả lời) gần đây của người này, chỉ để hiểu "khách đó", "tháng trước". Lượt cũ đưa
         vào dưới dạng chữ, không đưa lại kết quả công cụ cũ; số trong đó không qua được bộ kiểm số nếu không tra lại.
         `link_base`: gốc link của kênh này; kênh web truyền "" để link là đường trong web (HOI-WEB-01).
         `screens`: có công cụ `dung_man` (kênh web, HOI-MAN-01 mục 4), `phieu_thu_nhap` và `mo_dung_cho` (HOI-LAM-01 mục 1, 4); màn,
@@ -299,7 +323,7 @@ class Answerer:
             if progress is not None and index >= len(extra):
                 progress(lookup.name)
         out.prefetched = len(ready)
-        messages: list = [{"role": "user", "content": with_history(question, history, started, previous, ready)}]
+        messages: list = [{"role": "user", "content": with_history(question, history, started, previous, ready, who)}]
         gate = BookGate(question)
         calls = len(ready)   # lần tra sẵn tính vào trần MAX_TOOL_CALLS của câu
         retried = False

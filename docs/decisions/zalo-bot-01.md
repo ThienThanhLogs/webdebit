@@ -259,3 +259,13 @@ Người dùng chốt trong chat 11/12/2026 ("làm 1") sau khi Claude nêu đề
 - **Nhật ký** kênh Zalo ghi thêm `bo` ("hermes" hay "bot"); bộ đếm thêm `hermes` và `hermes_down`.
 - **Chi phí đã nêu khi chốt**: mỗi câu đắt hơn khoảng 2–3 lần (khoảng 0,025–0,067 USD so với 0,02–0,03 USD) và chậm hơn vài giây.
 - **Trạng thái**: ĐÃ CODE, CHƯA TRIỂN KHAI, chưa đo trên hao.
+
+## Ngữ cảnh hỏi tiếp trên Zalo — ĐÃ CHỐT 11/12/2026
+
+Claude nêu hai lựa chọn (mỗi người một ngữ cảnh, hay chung cả nhóm); người dùng (chat, 11/12/2026 15:26): "chung thì ok hơn ko". GIỮ ngữ cảnh chung cả nhóm (Q8); Claude đề xuất ba điểm thêm, người dùng đồng ý:
+
+- **Giữ mã sổ:** lượt lưu kèm dòng "Sổ đã nói: <tên> (sổ N) · <kỳ>" lấy từ dòng "Sổ:" của chân câu trả lời (`model.books_said`), không kèm số tiền. Câu hỏi tiếp dùng thẳng mã sổ (`BOOK_NOTE` ở lượt người dùng), không `tim_khach` lại theo tên nên không ra `can_chon` khi tên khớp nhiều sổ. Áp cho chat riêng và nhóm, bộ cũ và Hermes (cùng `model.with_history`).
+- **Nhóm ghi người hỏi:** mỗi lượt ghi `[tên hiển thị]` (không có thì "Người N" theo thứ tự thấy trong nhóm; không đưa mã Zalo vào model); `GROUP_NOTE` ở lượt người dùng (không đổi SYSTEM, giữ nhớ đệm): "khách đó", "như trên" ưu tiên lượt gần nhất của chính người hỏi câu mới.
+- **Trích câu trả lời cũ:** tin trích một tin bot gửi thì lượt hỏi–đáp của đúng tin đó đứng cuối ngữ cảnh, kể cả khi đã có người hỏi chen (nối `Memory.bot_asks` → mã tin câu hỏi lưu cùng lượt).
+
+Không đổi DB, quyền, hạn mức hay luật tiền. Mã: `brain.Service.recent`/`label`, `model.with_history`; test `test_zalo_bot_ngu_canh_nhom.py`.
