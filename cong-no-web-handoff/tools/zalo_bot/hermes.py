@@ -48,8 +48,14 @@ DOWN_HTTP = {502, 503}
 SESSION_ID = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 ROLE_WORDS = {"admin": "quản lý", "user": "người dùng"}
 TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
-TEXT_ONLY_LINE = ("Kênh: Zalo, chỉ hiện chữ. Không dùng dung_man, phieu_thu_nhap, mo_dung_cho; trả lời bằng chữ ngắn, "
-                  "không nhắc \"màn\", \"bảng bên cạnh\" hay nút.\n")
+# Kênh Zalo (ZALO-BOT-01, "Giọng văn và bộ lọc trên Zalo" 11/12/2026): người dùng chê câu dài dòng, người hỏi chê "sai" khi bot đoán
+# thêm ngoài số ("lâu lắm rồi chưa thấy đồng nào về", "chạy hàng đều") và tự khuyên cách đòi nợ. Dòng này đi ở lượt người hỏi, không
+# vào SOUL (sát trần) hay SYSTEM (nhớ đệm).
+TEXT_ONLY_LINE = ("Kênh: Zalo, chỉ hiện chữ. Không dùng dung_man, phieu_thu_nhap, mo_dung_cho; không nhắc \"màn\", \"bảng bên "
+                  "cạnh\" hay nút. Viết ngắn: trả đúng điều được hỏi, số trước, thường 2–4 câu, không quá 6 dòng; không in đậm, "
+                  "tiêu đề hay bảng. Chỉ nói điều kết quả tra cho thấy, không đoán thêm về khách (như \"lâu không trả\", \"chạy "
+                  "hàng đều\"); không tự khuyên cách đòi nợ hay việc nên làm khi người hỏi không xin. Không nêu mã sổ trong "
+                  "câu, trừ khi phải chọn giữa các sổ gần giống tên.\n")
 STATUS_SECONDS = 5
 MAX_REPLY = 1 << 20
 
