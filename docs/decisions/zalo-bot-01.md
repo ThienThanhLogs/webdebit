@@ -19,7 +19,7 @@ Claude chốt theo quyền người dùng trao 21/10, đúng đề xuất trong 
 - **Q2:** vòng gọi công cụ chạy ở tiến trình bộ não trên `hao`, gọi Messages API bằng SDK chính thức trong venv riêng; không dùng Managed Agents.
 - **Q6:** nhật ký hỏi đáp giữ 90 ngày trên `hao`, không vào repo.
 - **Q7:** truy vấn tự do (tầng C) chỉ làm sau khi tầng A và B đạt số đo, có spec con.
-- **Q8:** chỉ chat riêng; không trả lời trong nhóm có khách; nick phụ không vào nhóm khách.
+- **Q8:** chỉ chat riêng; không trả lời trong nhóm có khách; nick phụ không vào nhóm khách. Sửa ngày 11/12/2026: trả lời cả nhóm nội bộ có trong danh sách, xem [Q8 sửa đổi](#q8-sửa-đổi--đã-chốt-11122026).
 
 ## Rủi ro đã nêu, người dùng chấp nhận
 
@@ -42,6 +42,18 @@ Claude chốt theo quyền người dùng trao 21/10, đúng đề xuất trong 
 - Không thay [`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 1: thu tin vẫn qua `zalo-agent`. Đưa nick phụ vào nhóm khách hoặc dùng nick phụ để thu tin thì cần quyết định riêng.
 - Không bao giờ chạy zca-js bằng nick làm việc với khách.
 - Bot chỉ đọc. Tin chat không ghi tiền; tin chat của khách không vào model ([`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 3).
+
+## Q8 sửa đổi — ĐÃ CHỐT 11/12/2026
+
+Kênh Zalo vừa cài, người dùng đã đưa nick phụ vào một nhóm Zalo nội bộ tên "Test" và nhắn (chat, 11/12/2026): "mình muốn ai trong group đó nhắn thì bot sẽ đều rep cho mình dễ test". Claude nêu phạm vi và rủi ro: chỉ nhóm đó, khóa theo mã nhóm; ai trong nhóm cũng đọc được dữ liệu sổ theo quyền chọn; mỗi câu khoảng 0,03 USD tính chung trần ngày. Người dùng chọn "Quyền admin".
+
+- **Q8 mới:** bot trả lời chat riêng của người trong danh sách như cũ, và trả lời **mọi người nhắn trong nhóm có trong mục `groups`** của danh sách người hỏi (`/etc/webdebit-zalo-bot/zalo-bot.json`), bằng login và quyền của dòng nhóm. Nhóm Test: login quản lý của người dùng, quyền admin (web vẫn quyết quyền mỗi câu, như chat riêng). Câu trả lời gửi vào nhóm, trích tin được hỏi.
+- Nhóm không có trong mục `groups` (kể cả nhóm có khách) bị bỏ như trước. Nhật ký ghi mã nhóm đó một lần mỗi lượt chạy bộ não, không ghi người gửi hay chữ tin, để thêm nhóm nội bộ vào danh sách.
+- **Giữ nguyên:** không trả lời trong nhóm có khách; không đưa nhóm có khách vào mục `groups`; nick phụ không vào nhóm khách; tin chat của khách không vào model ([`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 3).
+- Ai vào được nhóm trong danh sách là đọc được mọi số mà quyền của dòng nhóm đọc được: người dùng giữ ai được vào nhóm. Thêm nhóm khác vào mục `groups` cần người dùng chốt từng nhóm.
+- Cả nhóm dùng chung một hàng chờ, một ngữ cảnh 10 lượt trong 2 giờ ("mới" xóa ngữ cảnh cả nhóm) và một nhịp chặn 6 tin mỗi phút; chi phí tính chung trần ngày Q4. Nhật ký hỏi đáp ghi chữ câu hỏi như chat riêng, thêm mã nhóm và Zalo id người nhắn.
+
+Mã: `config.load_groups`, `core.Brain` (tin nhóm), giao thức thêm `thread_type` (kênh 0.2.0, thiếu khóa là chat riêng). Cài: Deploy hao cập nhật bộ não; kênh ở `/opt` chép tay theo [runbook](../v7-deploy-runbook.md), rồi thêm mã nhóm Test vào danh sách ([nhật ký](../deploys/2026-12-11-kenh-zalo.md)).
 
 ## Q4, Q5 — ĐÃ CHỐT 24/11/2026
 

@@ -10,6 +10,10 @@ Mục `web` (HOI-WEB-01, không bắt buộc): login chỉ hỏi qua ô chat tr�
 Dòng `{"login": "*"}` (người dùng chốt 4/12/2026 "mở cho mọi người trên web") cho mọi login mà web đã cho vào (ACCESS-01,
 QUYEN-02) hỏi trên web: API chỉ khai login đã qua danh sách của web. Login có dòng riêng thì theo dòng riêng.
 
+Mục `groups` (ZALO-BOT-01 Q8 sửa đổi 11/12/2026, không bắt buộc): nhóm Zalo nội bộ mà bot trả lời mọi người nhắn trong
+nhóm, bằng login và vai trò của dòng nhóm: `{"groups": [{"group_id": "<mã nhóm Zalo>", "login": "<login>", "role": "admin"}]}`.
+Nhóm không có trong mục này (kể cả nhóm có khách) bị bỏ như trước. Không để khách vào nhóm có trong mục này.
+
 Vai trò lấy từ web mỗi câu hỏi (trang Người dùng, QUYEN-02; `tools.web_role`), nên hạ quyền trên web là bot theo ngay.
 `role` trong file không bắt buộc và chỉ hạ được quyền: ghi "user" thì bot luôn coi là user dù web là admin. Bộ não chỉ trả lời
 người có trong file; thiếu file là không ai được hỏi.
@@ -164,6 +168,30 @@ def load_users(path: Path) -> dict[str, User]:
             raise ConfigError("user_duplicate")
         users[zalo_id] = User(zalo_id, login, role)
     return users
+
+
+def load_groups(path: Path) -> dict[str, User]:
+    """Nhóm Zalo được trả lời (mục `groups`), theo mã nhóm → người hỏi chung của nhóm. `zalo_id` của người đó là `g:<mã nhóm>`
+    để hàng chờ, khóa và ngữ cảnh của nhóm tách khỏi chat riêng. Không có mục hay không có file: rỗng. Sai khuôn: `ConfigError`."""
+    data = _read(path)
+    rows = data.get("groups", []) if isinstance(data, dict) else []
+    if not isinstance(rows, list):
+        raise ConfigError("groups_shape")
+    groups: dict[str, User] = {}
+    for row in rows:
+        if not isinstance(row, dict) or not {"group_id", "login"} <= set(row) <= {"group_id", "login", "role"}:
+            raise ConfigError("group_shape")
+        group_id, login, role = row["group_id"], row["login"], row.get("role", "admin")   # "admin": trần, web quyết
+        if not isinstance(group_id, str) or not ID.fullmatch(group_id) or len(group_id) > 62:
+            raise ConfigError("group_id")
+        if not isinstance(login, str) or not LOGIN.fullmatch(login):
+            raise ConfigError("user_login")
+        if role not in ROLES:
+            raise ConfigError("user_role")
+        if group_id in groups:
+            raise ConfigError("group_duplicate")
+        groups[group_id] = User(f"g:{group_id}", login, role)
+    return groups
 
 
 def load_web_users(path: Path) -> dict[str, User]:
