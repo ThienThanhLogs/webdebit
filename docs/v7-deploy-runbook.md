@@ -3614,6 +3614,8 @@ Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-
 
 ## Giá từng cont ở Báo cáo tháng (BAO-CAO-THANG-03) — nâng DB đang có
 
+**ĐÃ CHẠY trên `hao` 13/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-13-bao-cao-thang-gia.md)).
+
 Người dùng chốt cho Báo cáo tháng (sổ web) hiện tiền theo khách và bung từng khách ra giá từng cont (chat 12/12/2026,
 [quyết định](decisions/bao-cao-thang-03.md)). Migration `cong-no-web-handoff/tools/migrations/2026-12-12-v7-bao-cao-thang-gia.sql`
 chạy sau `2026-12-09-v7-view-so-sanh-hang.sql`, chỉ thay hàm đọc `get_trip_month(date)` (cùng chữ ký, cùng quyền `sokhach_app`,

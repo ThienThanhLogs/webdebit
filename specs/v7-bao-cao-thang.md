@@ -203,4 +203,5 @@ Thành tiền của cont tính vào nợ tháng khác vẫn hiện, chữ nhạt
     `_legacy_current`, không đổi version sổ;
   - `preview/test-bao-cao-thang-browser.js`: tiêu đề hai tầng, Phát sinh đủ đồng, dòng Cộng, bung đủ cột giá, chờ kiểm, phép cộng cuối
     bảng, cont tính vào nợ tháng khác không cộng, link Tổng quan.
-- [ ] BAO-CAO-THANG-03 trên `hao`: với vài khách tháng 12/2026, Phát sinh bằng Tổng quan lọc tháng; bung khách, phép cộng ra đúng số.
+- [x] BAO-CAO-THANG-03 trên `hao` (13/12/2026, [nhật ký](../docs/deploys/2026-12-13-bao-cao-thang-gia.md)): tháng 11 và 12/2026
+  Phát sinh mọi khách bằng Tổng quan lọc tháng, 0 lệch; bung từng khách tháng 11, phép cộng ra đúng số ở hàng khách.

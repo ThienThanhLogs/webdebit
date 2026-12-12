@@ -50,6 +50,7 @@ Cont ở Tổng quan. Chữ từng dòng và cách xử lý cont tính vào nợ
 - "Khoản khác" gom mọi phần Phát sinh không nằm ở dòng cont trong bảng: VAT tính trên tổng tháng, phí lẻ không container, điều chỉnh
   chuyến và tháng, chuyến có tháng nợ này mà ngày chuyến ngoài cửa sổ ±3 ngày hay không ghép vào khách, phần chênh của dòng sổ gốc
   (tháng trước khi lên web lấy phát sinh theo số Sheet tháng). Trang không tách thêm; muốn xem từng khoản thì mở sổ.
+- ĐÃ TRIỂN KHAI trên `hao` 13/12/2026, ĐÃ KIỂM CHỨNG trên dữ liệu thật ([nhật ký](../deploys/2026-12-13-bao-cao-thang-gia.md)).
 - CÒN MỞ: người dùng tự đi hết trang trên `hao`.
 
 Spec: [`specs/v7-bao-cao-thang.md`](../../specs/v7-bao-cao-thang.md#tiền-theo-khách-bao-cao-thang-03).
