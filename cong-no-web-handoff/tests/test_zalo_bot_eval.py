@@ -113,6 +113,45 @@ class EvalTests(unittest.TestCase):
             case = {case.id: case for case in bot_eval.build(ctx, limit=100)[0]}["mat_hang"]
         self.assertEqual((case.question, case.expect), ("Hàng Sầu riêng cảng còn phải thu bao nhiêu?", [["600.000.000 đ"]]))
 
+    def test_a_list_index_under_a_money_field_is_money_so_a_second_answer_key_can_ask_for_the_age_table(self):
+        """12/12/2026 `that_20`: đáp án thứ hai là bảng tuổi nợ (`theo_han_vnd.N`); ô thứ N của danh sách tiền là tiền, không phải số trơn."""
+        debt = {"customers": [{"customer_id": 7, "outstanding_vnd": "395000000", "overdue_vnd": "120500000", "last_receipt_date": "2026-10-20",
+                               "oldest_open_month": "2026-08-01", "tiers_vnd": ["370000000", "2400000000", "14712000000", "0"]}]}
+        total = {"cong_cu": "no_khach", "tham_so": {"khach_id": 7}, "truong": "qua_han_vnd"}
+        table = [[{"cong_cu": "no_khach", "tham_so": {"khach_id": 7}, "truong": f"theo_han_vnd.{index}"}] for index in range(3)]
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(DATA, {"/api/v7/dashboard/debt": debt}):
+            path = Path(tmp) / "cau-that.json"
+            path.write_text(json.dumps([{"cau": "khách a tuổi nợ thế nào", "dap_an": [{"phai_co": [[total]]}, {"phai_co": table}]}]), encoding="utf-8")
+            cases, skipped = bot_eval.extra_cases(path, self.ctx)
+        self.assertEqual(skipped, 0)
+        self.assertEqual(cases[0].expect, [["120.500.000 đ"]])
+        self.assertEqual([option.expect for option in cases[0].alternatives], [[["370.000.000 đ"], ["2.400.000.000 đ"], ["14.712.000.000 đ"]]])
+        said = "Chưa tới hạn 370.000.000 đ, đến hạn 2.400.000.000 đ, trễ 1–2 tháng 14.712.000.000 đ."
+        self.assertEqual(bot_eval.score(model.Answer(said, "answered", body=said), cases[0]), "dung")
+        half = "Chưa tới hạn 370.000.000 đ, đến hạn 2.400.000.000 đ."
+        self.assertEqual(bot_eval.score(model.Answer(half, "answered", body=half), cases[0]), "sai_so")   # thiếu một ô và không có kết quả để đối chiếu
+
+    def test_a_real_figure_that_is_not_the_key_is_missing_not_wrong_money(self):
+        """12/12/2026 `that_20`: câu "tuổi nợ thế nào", đáp án mẫu là tổng quá hạn; trả bảng tuổi nợ (số có thật) là thiếu ý, không sai số."""
+        case = bot_eval.Case("x", "no_khach", "?", [["18.800.000.000 đ"]])
+        table = "Chưa tới hạn 370.000.000 đ, trễ 1–2 tháng 14.712.000.000 đ."
+        real = [{"not_due_vnd": 370_000_000, "late_vnd": 14_712_000_000, "overdue_vnd": 18_800_000_000}]
+        self.assertEqual(bot_eval.score(model.Answer(table, "answered", body=table, results=real), case), "thieu")          # trong kết quả công cụ
+        self.assertEqual(bot_eval.score(model.Answer(table, "answered", body=table, money=[370_000_000, 14_712_000_000]), case), "thieu")   # qua socket
+        invented = "Chưa tới hạn 370.000.000 đ, trễ 1–2 tháng 14.713.000.000 đ."
+        self.assertEqual(bot_eval.score(model.Answer(invented, "answered", body=invented, results=real), case), "sai_so")   # một số không có thật
+        self.assertEqual(bot_eval.score(model.Answer(table, "answered", body=table), case), "sai_so")                         # chưa biết kết quả: giữ nghiêm
+        # Chỉ còn chữ gửi Zalo (không `body`): số đã gọn, khớp khi viết gọn giống số có thật; có `body` thì phải khớp từng đồng.
+        short = "Chưa tới hạn 370 triệu, trễ 1–2 tháng 14,7 tỷ."
+        self.assertEqual(bot_eval.score(model.Answer(short, "answered", results=real), case), "thieu")
+        self.assertEqual(bot_eval.score(model.Answer(short, "answered", body=short, results=real), case), "sai_so")   # có body: không nới
+        wrong_short = "Chưa tới hạn 370 triệu, trễ 1–2 tháng 14,8 tỷ."
+        self.assertEqual(bot_eval.score(model.Answer(wrong_short, "answered", results=real), case), "sai_so")
+        rounded_body = "Trễ 1–2 tháng 14.700.000.000 đ."
+        self.assertEqual(bot_eval.score(model.Answer(rounded_body, "answered", body=rounded_body, results=real), case), "sai_so")
+        forbidden = bot_eval.Case("f", "cong_cu_loi", "?", [], forbid_money=True, silent_ok=True)
+        self.assertEqual(bot_eval.score(model.Answer(table, "answered", body=table, results=real), forbidden), "sai_so")   # câu cấm số tiền: không nới
+
     def test_scoring(self):
         case = bot_eval.Case("x", "no_khach", "?", [["395.000.000 đ"]])
         self.assertEqual(bot_eval.score(model.Answer("Khách A còn nợ 395.000.000 đ.", "answered", body="…"), case), "dung")

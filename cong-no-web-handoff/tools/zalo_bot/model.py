@@ -136,6 +136,7 @@ class Answer:
     mo_them: list[dict] = field(default_factory=list)   # nút mở đúng chỗ (HOI-LAM-01 mục 4), chỉ câu `answered` của kênh web
     screen_args: dict | None = None  # tham số `dung_man` đã dựng `man`: câu sau sửa màn từ đây (man_truoc)
     results: list[dict] = field(default_factory=list)   # kết quả công cụ của câu này, kể cả kết quả dùng lại của câu trước
+    money: list[int] = field(default_factory=list)   # số tiền trong `results`; câu chấm qua socket không mang `results`, chỉ mang số này
     reused: int = 0              # số kết quả dùng lại của câu trước (t1…tK)
     recipe: list[tuple[str, dict]] = field(default_factory=list)   # (công cụ, tham số) của từng kết quả, cùng thứ tự: ghim màn
     prefetched: int = 0          # số kết quả bot tra sẵn trước khi gọi model (`tra_truoc`), nối sau kết quả dùng lại

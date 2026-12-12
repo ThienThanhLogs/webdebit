@@ -5,7 +5,8 @@ Hermes web chỉ tra sổ được qua socket công cụ của bộ não đang c
 
     bộ chấm → bộ não  {"v":1,"type":"cham_hoi","login":"…","text":"…","bo":"cu"|"hermes"[,"loi_dan":"…"][,"muc_nghi":"low"|"medium"|"high"][,"model":"claude-…"]}
     bộ não → bộ chấm  {"v":1,"type":"cham_dap","ok":true,"outcome":"…","text":"…","body":"…","tools":[…],"problems":[…],
-                       "cost_nano_usd":n,"steps":n,"engine":"bot"|"hermes"}   hay {"v":1,"type":"cham_dap","ok":false,"loi":"…"}
+                       "cost_nano_usd":n,"steps":n,"engine":"bot"|"hermes","so_tien":[n,…]}   hay {"v":1,"type":"cham_dap","ok":false,"loi":"…"}
+    (`so_tien`: các số tiền, đồng, trong kết quả công cụ của câu đó; bộ chấm dùng để không gọi "sai số" một số có thật)
 
 Câu hỏi như một câu chat riêng trên Zalo: không ngữ cảnh, không màn (`screens=False`, Hermes có dòng kênh Zalo), chữ trả về đã qua
 `zalo_chu.gon` như lúc gửi Zalo. Chỉ login quyền quản lý trong danh sách hỏi. Nhật ký một dòng `kenh: cham` (không ghi chữ câu
@@ -28,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import hermes, loi_dan, model, protocol, zalo_chu
+from . import hermes, loi_dan, model, protocol, verify, zalo_chu
 from .budget import Budget
 from .config import EFFORTS, MODELS, User
 from .protocol import ProtocolError
@@ -107,7 +108,7 @@ async def handle(channel, event: Ask) -> bytes:
                        "latency_ms": int((now - started) * 1000)}, now)
     return _line({"ok": True, "outcome": result.outcome, "text": zalo_chu.gon(result.text, event.text), "body": result.body,
                   "tools": result.tools, "problems": result.problems, "cost_nano_usd": result.cost_nano_usd, "steps": result.steps,
-                  "engine": result.engine})
+                  "engine": result.engine, "so_tien": sorted(verify.result_money(result.results))})
 
 
 def engines(service) -> dict:
@@ -156,6 +157,13 @@ def exchange(path: Path, ask: dict) -> Any:
         return json.loads(conn.makefile("rb").readline())
 
 
+def _amounts(raw: object) -> list[int]:
+    """`so_tien` của dòng đáp: danh sách số nguyên; dòng cũ không có hay sai khuôn là danh sách trống (bộ chấm coi như chưa biết)."""
+    if not isinstance(raw, list) or not all(isinstance(item, int) and not isinstance(item, bool) for item in raw):
+        return []
+    return list(raw)
+
+
 class BrainClient:
     """Phía bộ chấm: `answer(user, câu)` → `model.Answer`, hỏi bộ não qua socket kênh web. Lỗi nối hay bộ não từ chối: câu `error`."""
 
@@ -177,4 +185,4 @@ class BrainClient:
             return model.Answer(model.FAILED, "error", problems=[str((data or {}).get("loi") or "khong_ro")])
         return model.Answer(str(data["text"]), str(data["outcome"]), body=str(data.get("body") or ""), tools=list(data["tools"]),
                             problems=list(data["problems"]), cost_nano_usd=int(data["cost_nano_usd"]), steps=int(data["steps"]),
-                            engine=str(data["engine"]))
+                            engine=str(data["engine"]), money=_amounts(data.get("so_tien")))

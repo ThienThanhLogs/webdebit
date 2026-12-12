@@ -37,7 +37,7 @@ def wants_exact(question: str | None) -> bool:
     return bool(question) and EXACT.search(fold(question)) is not None
 
 
-def _short(value: int) -> str | None:
+def short(value: int) -> str | None:
     """Số đồng (không âm) → "21,5 tỷ", "85 triệu"; dưới 1 triệu → None (giữ nguyên). Làm tròn nửa lên ở chữ số lẻ đầu."""
     for size, unit in UNITS:
         if value >= size:
@@ -52,8 +52,8 @@ def _short(value: int) -> str | None:
 def tron(text: str) -> str:
     """Số tiền từ 1 triệu trong câu → tỷ/triệu (xem đầu file)."""
     def swap(found: re.Match) -> str:
-        short = _short(int(found.group(2).replace(".", "")))
-        return found.group(0) if short is None else found.group(1) + short
+        shown = short(int(found.group(2).replace(".", "")))
+        return found.group(0) if shown is None else found.group(1) + shown
     return AMOUNT.sub(swap, text)
 
 

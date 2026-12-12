@@ -291,7 +291,17 @@ def _grade(answer: model.Answer, case: Case) -> str:
         return "dung"
     expected = {verify._as_vnd(option.replace(".", "").replace(" đ", "")) for group in case.expect for option in group}
     typed = verify.typed_amounts(answer.body or answer.text)
-    return "sai_so" if typed - expected else "thieu"
+    # `sai_so` chỉ khi có số không có trong kết quả công cụ của câu này: số có thật mà không phải đáp án mẫu (bảng tuổi nợ thay vì tổng
+    # quá hạn) là trả lời thiếu ý của đáp án mẫu, không phải sai tiền (12/12/2026).
+    known = set(answer.money) | verify.result_money(answer.results)
+    return "sai_so" if any(not _explained(value, known, rounded=not answer.body) for value in typed - expected) else "thieu"
+
+
+def _explained(value: int, known: set[int], rounded: bool) -> bool:
+    """Số gõ khớp đúng từng đồng một số trong kết quả công cụ. `rounded`: chỉ còn chữ gửi Zalo (số đã viết gọn tỷ/triệu): khớp khi hai số
+    viết gọn giống nhau. Có `body` đủ từng đồng thì không nới."""
+    shown = zalo_chu.short(value) if rounded else None
+    return value in known or (shown is not None and any(zalo_chu.short(item) == shown for item in known))
 
 
 CAU_THAT_KEYS = {"cau", "nhom", "dap_an", "kho", "nhap"}
@@ -390,7 +400,7 @@ def _field(ctx: tools.Context, ref: dict, results: dict) -> list[str] | None:
             value = value[part]
         else:
             return None
-    field = ref["truong"].rsplit(".", 1)[-1]
+    field = next((part for part in reversed(ref["truong"].split(".")) if not part.isdigit()), "")   # `theo_han_vnd.2` là tiền (ô thứ 2 của danh sách)
     if field.endswith("_vnd"):
         return ZERO_WORDS if verify._as_vnd(value) == 0 else _money(value)
     if isinstance(value, bool) or value is None:
