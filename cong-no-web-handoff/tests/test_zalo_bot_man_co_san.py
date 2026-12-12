@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import urllib.parse
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -151,6 +152,17 @@ class TemplateTests(unittest.TestCase):
                 self.assertEqual(held.calls, 1, "một lần gọi, dù tra nhiều lần")
                 self.assertEqual([item["ma"] for item in reply["ket_qua"]], [f"t{n}" for n in range(1, len(lookups) + 1)])
                 self.assertEqual(self.sessions.get(ticket).man_args["loai"], loai)
+
+    def test_late_list_shows_the_late_part(self):
+        late_months = [{"month": "2026-05-01", "outstanding_vnd": "50000000"}, {"month": "2026-07-01", "outstanding_vnd": "70000000"},
+                       {"month": "2026-11-01", "outstanding_vnd": "100000000"}]
+        debt = DATA["/api/v7/dashboard/debt"]
+        rows = [{**debt["customers"][0], "months": late_months}, *debt["customers"][1:]]
+        with mock.patch.dict(DATA, {"/api/v7/dashboard/debt": {**debt, "customers": rows}}):
+            reply, held = self.built(self.open(), mau="danh_sach_khach", tre_thang=3, so_sanh="gte")
+        self.assertEqual([c["nhan"] for c in held.man["cot"]], ["Khách", "Còn nợ", "Đã trễ", "Quá hạn", "Nợ từ tháng"])
+        self.assertEqual(held.man["dong"][0][:3], ["Khách A", 350000000, 120000000], "bằng long_overdue_vnd của khách")
+        self.assertIn("nợ đã trễ {t1.tong_tre_khop_vnd}", reply["goi_y"])
 
     def test_screen_values_come_from_the_results(self):
         reply, held = self.built(self.open(), mau="rui_ro")

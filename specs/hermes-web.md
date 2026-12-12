@@ -79,7 +79,7 @@ Mỗi kỹ năng là `scripts/hermes-web/skills/<tên>/SKILL.md`: phần đầu 
 
 - Lượt đầu gửi Hermes: `Mã phiên: …`, rồi `Vai trò người hỏi: quản lý|người dùng` (theo vai trò dò trên web, không phải theo file bot), rồi câu hỏi kèm ngữ cảnh. Dòng vai trò chỉ để chọn lời; công cụ quản lý vẫn chặn theo vai trò của phiên.
 - Thêm hay sửa kỹ năng là PR sửa file trong `skills/`, rồi cài lại bản compose và `up -d` (runbook). Hermes không tự viết hay sửa kỹ năng.
-- Kỹ năng không chép lại luật đã có trong `model.SYSTEM` (Hermes nhận cả hai) hay mô tả công cụ; màn hay gặp chỉ ghi tên mẫu `man_co_san`. Lời dặn ghép từ 19 998 còn 14 521 ký tự (12/12/2026).
+- Kỹ năng không chép lại luật đã có trong `model.SYSTEM` (Hermes nhận cả hai) hay mô tả công cụ; màn hay gặp chỉ ghi tên mẫu `man_co_san`. Lời dặn ghép từ 19 998 còn 14 567 ký tự (12/12/2026).
 
 ## Hành vi và bất biến
 
