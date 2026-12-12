@@ -527,3 +527,9 @@ tiền chấm trong hạn mức ngày riêng của câu chấm (30 USD).
    điều phối chỉ ra 12/12/2026 (đo của `bot-goi-man`): chấm `--bo hermes` trên tập khó có 19-20 trên 26 lượt do bộ cũ trả lời vì câu dễ đi
    bộ cũ; nên kết quả tách pass@1/pass^K theo bộ thật sự trả lời (`theo_bo`), số của Hermes là dòng "bộ hermes", cách đọc ở
    [runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Cách làm là đề xuất của Claude.
+   Đã chạy trên `hao` 12/12/2026: đánh dấu `"kho": true` cho 8 câu thật sai ít nhất một lượt trong 12-18 lượt đã chạy (bản sao lưu
+   trước khi đánh dấu cạnh file); hiệu chỉnh rubric văn phong trên 24 câu trả lời đã chạy (12 câu đầu của bộ cũ trước khi bot gọn, 12 câu
+   của lượt chấm mới nhất) với điểm 1-5 do Claude chấm theo rubric thay người (chưa có điểm người): khớp đúng 13/24, lệch 1 điểm 11/24,
+   không câu nào lệch từ 2 điểm; phân loại chê (từ 2 điểm xuống) hay ưng khớp 24/24; Haiku cho điểm cao hơn 6 câu, thấp hơn 5 câu (không
+   lệch một chiều); tiền 0,0023 USD. Điểm thay người là bằng chứng yếu hơn điểm người thật: người dùng cho điểm một vài chục câu thì chạy
+   lại `--doi-chieu`.
