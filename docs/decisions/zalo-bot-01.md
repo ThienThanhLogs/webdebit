@@ -533,3 +533,13 @@ tiền chấm trong hạn mức ngày riêng của câu chấm (30 USD).
    không câu nào lệch từ 2 điểm; phân loại chê (từ 2 điểm xuống) hay ưng khớp 24/24; Haiku cho điểm cao hơn 6 câu, thấp hơn 5 câu (không
    lệch một chiều); tiền 0,0023 USD. Điểm thay người là bằng chứng yếu hơn điểm người thật: người dùng cho điểm một vài chục câu thì chạy
    lại `--doi-chieu`.
+6. **`sai_so` chỉ khi số không có thật (phiên điều phối chốt 12/12/2026, sau đo câu dễ):** `that_20` ("tuổi nợ thế nào", đáp án mẫu là tổng quá
+   hạn) bị chấm `sai_so` ở cả Sonnet lẫn Haiku vì bot trả bảng tuổi nợ, mọi số trong đó có thật. `eval._grade` trước đó gọi `sai_so` mỗi khi
+   có số ngoài đáp án mẫu; nay chỉ gọi khi có số không nằm trong kết quả công cụ của câu (`verify.result_money`; dòng `cham_dap` mang
+   thêm `so_tien` vì kết quả công cụ không đi qua socket), còn lại là `thieu`. Chỉ có chữ gửi Zalo (không `body`) thì số đã gọn tỷ/triệu: khớp
+   khi viết gọn giống số có thật; có `body` đủ từng đồng thì phải khớp từng đồng. Câu cấm số tiền (`khong_so`) và dòng cũ không có `so_tien`
+   giữ nghiêm như trước. Cái giá: một câu nêu số có thật nhưng sai chỗ (số khách khác, kỳ khác trong cùng kết quả công cụ) giờ là `thieu`,
+   không còn bị gọi `sai_so`, nên sổ sách "không có `sai_so` mới" mất một phần sức; đọc cả câu `thieu` mới khi so trước/sau. Khuôn đáp án
+   gọi được ô của danh sách tiền (`theo_han_vnd.2`), để câu thật thêm đáp án thứ hai theo bảng tuổi nợ. Chấm lại ngoại tuyến các file kết
+   quả cũ (không lưu kết quả công cụ, đối chiếu bằng kết quả công cụ hiện tại của công cụ trong đáp án mẫu, nên chỉ là ước chừng): 14 dòng
+   `sai_so` của câu thật, 9 thành `thieu` (`that_20` 5, `that_8` 2, `that_36` 2), 5 vẫn `sai_so` (`that_4`: số không có trong công cụ đáp án mẫu). Cách làm là đề xuất của Claude.

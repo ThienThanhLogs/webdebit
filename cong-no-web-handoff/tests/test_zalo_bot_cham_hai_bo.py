@@ -74,7 +74,7 @@ class SocketTests(unittest.TestCase):
         body = ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": " khách A còn nợ? ", "bo": "hermes"})
         self.assertEqual(body, {"v": 1, "type": "cham_dap", "ok": True, "outcome": "answered",
                                 "text": "Còn 5.000 đ.", "body": "Còn 5.000 đ.", "tools": ["no_khach"],
-                                "problems": [], "cost_nano_usd": 900, "steps": 1, "engine": "hermes"})
+                                "problems": [], "cost_nano_usd": 900, "steps": 1, "engine": "hermes", "so_tien": []})
         # Không ngữ cảnh, không màn (screens mặc định False như kênh Zalo), không tham số web.
         self.assertEqual(hermes.calls, [("chu@example.com", "khách A còn nợ?", (), {})])
         self.assertEqual(ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu"})["engine"], "bot")
@@ -83,6 +83,12 @@ class SocketTests(unittest.TestCase):
                                        "tools": ["no_khach"], "problems": [], "cost_nano_usd": 900, "steps": 1, "latency_ms": 0})
         self.assertNotIn("khách A", json.dumps(svc.logs, ensure_ascii=False))   # nhật ký không ghi chữ câu hỏi
         self.assertEqual(svc.counters.snapshot(NOW), {"cham": 2})
+
+    def test_the_reply_carries_the_amounts_of_the_tool_results_so_the_grader_can_tell_a_real_figure_from_an_invented_one(self):
+        said = model.Answer("Còn 5.000 đ.", "answered", body="Còn 5.000 đ.", engine="bot",
+                            results=[{"outstanding_vnd": "5000", "overdue_vnd": 3000, "months": [{"total_vnd": "2000"}], "id": 77}])
+        body = ask(service(FakeAnswerer(said), FakeAnswerer(said)), {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu"})
+        self.assertEqual(body["so_tien"], [2000, 3000, 5000])   # chỉ trường `_vnd`; mã số 77 không là tiền
 
     def test_only_admins_and_only_engines_that_exist(self):
         hermes = FakeAnswerer(model.Answer("x", "answered"))
@@ -225,11 +231,13 @@ class ClientTests(unittest.TestCase):
 
     def test_a_reply_line_becomes_an_answer(self):
         line = json.dumps({"v": 1, "type": "cham_dap", "ok": True, "outcome": "answered", "text": "Còn 5 đ.", "body": "Còn 5 đ.",
-                           "tools": ["no_khach"], "problems": [], "cost_nano_usd": 7, "steps": 2, "engine": "hermes"}).encode() + b"\n"
+                           "tools": ["no_khach"], "problems": [], "cost_nano_usd": 7, "steps": 2, "engine": "hermes",
+                           "so_tien": [5, 90]}).encode() + b"\n"
         conn = FakeConn(line)
         got = self.client_with(conn)
-        self.assertEqual((got.text, got.outcome, got.body, got.tools, got.cost_nano_usd, got.steps, got.engine),
-                         ("Còn 5 đ.", "answered", "Còn 5 đ.", ["no_khach"], 7, 2, "hermes"))
+        self.assertEqual((got.text, got.outcome, got.body, got.tools, got.cost_nano_usd, got.steps, got.engine, got.money),
+                         ("Còn 5 đ.", "answered", "Còn 5 đ.", ["no_khach"], 7, 2, "hermes", [5, 90]))
+        self.assertEqual([cham_hai_bo._amounts(raw) for raw in (None, "5", [1, "2"], [True], [1.5])], [[]] * 5)   # sai khuôn: chưa biết số nào
         self.assertEqual(json.loads(conn.sent), {"v": 1, "type": "cham_hoi", "login": "chu@example.com", "text": "khách A?", "bo": "hermes"})
         self.assertEqual(conn.timeout, cham_hai_bo.READ_SECONDS)
         with patch.object(cham_hai_bo.socket, "AF_UNIX", 1, create=True), \

@@ -480,6 +480,11 @@ def _check_amount(item: _Number, before: str, money: set[int], signed: set[int],
     return []
 
 
+def result_money(results: Iterable[object]) -> set[int]:
+    """Số tiền (đồng, trị tuyệt đối) trong kết quả công cụ: bộ chấm dùng để phân biệt số có thật nhưng không phải đáp án mẫu với số bịa."""
+    return _collect(list(results))[0]
+
+
 def typed_amounts(text: str) -> set[int]:
     """Số tiền gõ tay (có đơn vị tiền hoặc nhóm chữ số) trong câu trả lời đã điền: dùng để chấm bộ câu hỏi mẫu."""
     low = _masked(text, [])
