@@ -59,6 +59,13 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bc .cust-table td,.bc .cust-table tbody th{padding:6px 12px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:middle;font-weight:400}
 .bc .cust-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bc .cust-table td.num{font-weight:600}
+.bc .cust-table td.money.zero,.bc .cust-table td.money.none{color:var(--ink-l);font-weight:400}
+.bc .cust-table.grouped thead{position:sticky;top:0;z-index:1}
+.bc .cust-table.grouped thead th{position:static;vertical-align:bottom}
+.bc .cust-table.grouped thead th.grp{text-align:center;padding-bottom:4px}
+.bc .cust-table.grouped thead tr.sub th{padding-top:4px}
+.bc .quiet{color:var(--ink-l);font-size:14px}
+.bc .cust-table tfoot th,.bc .cust-table tfoot td{padding:8px 12px;border-top:1px solid var(--edge);background:var(--head);font-weight:700;text-align:left}
 .bc .cust-btn{display:flex;align-items:baseline;gap:8px;width:100%;padding:2px 0;border:0;background:none;text-align:left;cursor:pointer}
 .bc .cust-btn .who{font-weight:700}
 .bc .cust-btn .com{color:var(--ink-l);font-size:13px}
@@ -81,6 +88,16 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bc .trip-table th{padding:4px 8px;color:var(--ink-m);font-size:14px;text-align:left;border-bottom:1px solid var(--edge)}
 .bc .trip-table td{padding:4px 8px;border-bottom:1px solid var(--line-soft)}
 .bc .trip-table .day{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bc .trip-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bc .trip-table.priced{width:100%}
+.bc .sum-notes a{color:var(--blue);font-weight:600}
+.bc .trip-table td.amount{font-weight:600}
+.bc .trip-table td.other{color:var(--ink-l)}
+.bc .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bc .trip-table tfoot th,.bc .trip-table tfoot td{padding:4px 8px;border-bottom:0;color:var(--ink);font-weight:400}
+.bc .trip-table tfoot td.num{font-weight:600}
+.bc .trip-table tfoot tr:first-child > *{padding-top:10px}
+.bc .trip-table tfoot tr.total > *{border-top:1px solid var(--edge);font-weight:700}
 .bc .trip-table .cont{font-family:Consolas,"Cascadia Mono",monospace;font-weight:600}
 .bc .trip-table tr.t-bad td{background:#fff7f6}
 .bc .trip-links{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:24px}

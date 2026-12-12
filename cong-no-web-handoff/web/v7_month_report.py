@@ -11,6 +11,10 @@ nguyên như mọi API, cộng bằng int.
 specs/go-ma-theo-sheet-so-no.md, specs/v7-bao-cao-thang.md). File là `booking-report-web.json` do lượt so sổ web với booking ghi mỗi
 giờ, `"compare": "web"`: mỗi dòng là một chuyến web (kèm mã sổ) hoặc một chuyến booking web chưa có. Dòng chuyến web ghép lại với
 chuyến web lúc mở trang theo chính ngày chuyến web; chuyến web ghi sau lượt so là "chờ lượt so", không đếm là cần xem.
+
+Tiền (BAO-CAO-THANG-03, chỉ báo cáo sổ web): mỗi chuyến web kèm tháng nợ, đơn giá, phụ phí, thành tiền như dòng chuyến của Sổ khách
+(get_trip_month); mỗi khách kèm Phát sinh tháng của sổ (`charges_vnd`, get_month_customers, cùng số Tổng quan lọc tháng). Trang
+cộng tiền các cont rồi đối chiếu với Phát sinh; đã thu, còn nợ để ở Tổng quan.
 """
 
 from __future__ import annotations
@@ -41,6 +45,12 @@ FAMILY_OF_MODE = {"CANG": "BIEN", "BO": "BO"}
 # vốn là chuyến web lấy lại đúng chuyến của nó trước; chuyến booking web chưa có (`thieu`) chỉ lấy phần còn lại (chuyến ghi sau lượt so).
 SHEET_ORDER = (("khop", "lech_ngay", "khong_booking", "ngoai", "thieu"), ("khong_ngay",), ("chep",))
 WEB_ORDER = (("khop", "lech_ngay", "khong_booking", "ngoai"), ("khong_ngay",), ("thieu",))
+# Chuyến web gắn vào dòng: ngày, nguồn và (BAO-CAO-THANG-03) trạng thái, tháng nợ, giá. DB chưa áp migration giá thì chỉ có hai khóa đầu.
+WEB_FIELDS = ("date", "source", "status", "debt_month", "unit_price_vnd", "other_fee_vnd", "amount_vnd")
+
+
+def _web(trip: dict[str, Any]) -> dict[str, Any]:
+    return {key: trip[key] for key in WEB_FIELDS if key in trip}
 
 
 def path() -> Path:
@@ -132,7 +142,7 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
             return None
         best = min(found, key=lambda t: (_gap(t["date"], day) if day else 0, t["date"]))
         pool.remove(best)
-        return {"date": best["date"], "source": best["source"]}
+        return _web(best)
 
     def take_any(row: dict[str, Any]) -> int | None:
         """Sổ có chuyến web gần ngày booking nhất (cùng khoảng cách thì sổ id nhỏ trước, để kết quả không đổi theo thứ tự)."""
@@ -142,7 +152,7 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
             return None
         best, book = min(found, key=lambda pair: (_gap(pair[0]["date"], day), pair[1], pair[0]["date"]))
         trips[(book, row["cont"])].remove(best)
-        row["web"] = {"date": best["date"], "source": best["source"]}
+        row["web"] = _web(best)
         return book
 
     for row in rows:
@@ -164,7 +174,7 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
                 info = books.get(book) or {}
                 rows.append({"tab": info.get("name"), "book_id": book, "row": None, "block": None, "cont": cont,
                              "family": FAMILY_OF_MODE.get(info.get("transport_mode")), "amount_vnd": None, "date": None,
-                             "status": "chi_web", "web": {"date": trip["date"], "source": trip["source"]}})
+                             "status": "chi_web", "web": _web(trip)})
 
     groups: dict[str, dict[str, Any]] = {}
     for row in rows:
@@ -224,11 +234,25 @@ def summary(rows: list[dict[str, Any]], covered: bool, month: str, web: bool = F
     return out
 
 
+def add_charges(body: dict[str, Any], books: set[Any], month_customers: Any) -> None:
+    """Phát sinh tháng của từng khách (BAO-CAO-THANG-03). Sổ đang hoạt động mà get_month_customers không trả (tháng không phát sinh,
+    không thu, không nợ) là "0"; chủ hàng chưa có sổ web là None (trang hiện "—", không như 0)."""
+    rows = month_customers.get("customers", []) if isinstance(month_customers, dict) else []
+    charges = {item["customer_id"]: item["charges_vnd"] for item in rows}
+    for item in body["customers"]:
+        book = item.get("book_id")
+        item["charges_vnd"] = charges.get(book, "0") if book in books else None
+
+
 def handle_get(query: str, runner, reads, actor: str, now: datetime | None = None) -> dict[str, Any]:
     now = now or datetime.now(v7_machine.VN)
     month = parse_month(query, now)
     web = reads.run(runner, "get_trip_month", {"month": f"{month}-01"}, actor)
-    body = build(month, read_report(), web if isinstance(web, dict) else {}, now)
+    web = web if isinstance(web, dict) else {}
+    body = build(month, read_report(), web, now)
     if debt_sheet_off() is not None:   # chưa có báo cáo sổ web (lượt đầu chưa chạy): trang vẫn nói đúng là so booking với sổ web
         body["compare"] = "web"
+    if body.get("compare") == "web":
+        add_charges(body, {book["id"] for book in web.get("books", [])},
+                    reads.run(runner, "get_month_customers", {"month": f"{month}-01"}, actor))
     return body
