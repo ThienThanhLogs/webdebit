@@ -199,22 +199,29 @@ def snapshot_source(snapshot: Any) -> str | None:
 
 
 def check_source_drop(folder: Path) -> list[str]:
-    """Bản chụp chuyến biển còn `source_drop` (tools/sheet_source_drop.py): nguồn vừa mất nhiều dòng chuyến cùng lúc, thường là một tab
-    tháng không còn đọc được. Web đang tạm không báo "Sheet đã xóa" cho các chuyến đó; người phải xem tab của file nguồn."""
-    try:
-        snapshot = json.loads((folder / "snapshot.json").read_text(encoding="utf-8"))
-        drop = snapshot.get("source_drop")
-        since = dt.datetime.fromisoformat(drop["since"]).astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
-        until = dt.datetime.fromisoformat(drop["until"]).astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
-        count = int(drop["count"])
-    except (OSError, ValueError, AttributeError, KeyError, TypeError):
-        return []   # thiếu hay hỏng file: phần bản chụp đã báo; không có `source_drop` là bình thường
-    if snapshot_source(snapshot) == "booking":
-        where, cause = "file booking", "tab tháng của file booking có thể vừa bị đổi tên, xóa hoặc dời dòng sang tab khác"
-    else:
-        where, cause = "CONT_NGUON", "tab tháng của file booking có thể chưa vào tab gộp (CAU_HINH)"
-    return [f"Nguồn chuyến biển ({where}) mất {count} dòng chuyến cùng lúc từ {since:%H:%M %d/%m}: {cause}. "
-            f"Web tạm không báo \"Sheet đã xóa\" cho các chuyến đó tới {until:%H:%M %d/%m}."]
+    """Bản chụp chuyến biển hay chuyến bộ (từ 12/12/2026) còn `source_drop` (tools/sheet_source_drop.py): nguồn vừa mất nhiều dòng
+    chuyến cùng lúc, thường là một tab không còn đọc được. Web đang tạm không báo "Sheet đã xóa" cho các chuyến đó; người phải xem tab
+    của file nguồn."""
+    out = []
+    for name, kind in (("snapshot.json", "biển"), ("road.json", "bộ")):
+        try:
+            snapshot = json.loads((folder / name).read_text(encoding="utf-8"))
+            drop = snapshot.get("source_drop")
+            since = dt.datetime.fromisoformat(drop["since"]).astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
+            until = dt.datetime.fromisoformat(drop["until"]).astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
+            count = int(drop["count"])
+        except (OSError, ValueError, AttributeError, KeyError, TypeError):
+            continue   # thiếu hay hỏng file: phần bản chụp đã báo; không có `source_drop` là bình thường
+        if snapshot_source(snapshot) == "booking":
+            where = "file booking"
+            cause = f"tab {'tháng' if kind == 'biển' else 'CONT BỘ'} của file booking có thể vừa bị đổi tên, xóa hoặc dời dòng sang tab khác"
+        elif kind == "biển":
+            where, cause = "CONT_NGUON", "tab tháng của file booking có thể chưa vào tab gộp (CAU_HINH)"
+        else:
+            where, cause = "CONT_BO", "tab CONT_BO có thể vừa bị đổi tên hoặc xóa dòng"
+        out.append(f"Nguồn chuyến {kind} ({where}) mất {count} dòng chuyến cùng lúc từ {since:%H:%M %d/%m}: {cause}. "
+                   f"Web tạm không báo \"Sheet đã xóa\" cho các chuyến đó tới {until:%H:%M %d/%m}.")
+    return out
 
 
 def check_booking_month(folder: Path, today: dt.date) -> list[str]:

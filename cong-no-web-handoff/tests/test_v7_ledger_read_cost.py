@@ -131,6 +131,22 @@ class RemovedTripsTests(unittest.TestCase):
         result = v7_sheet_queue.removed_trips({"items": [queue_row()]}, ledger)
         self.assertEqual([row["trip_id"] for row in result], [5])
 
+    def test_road_trips_are_checked_against_road_rows_only(self):
+        # 12/12/2026 (MAY-XOA-CHUYEN-01): booking bộ gõ thiếu số rồi sửa; chuyến số sai bị báo, chuyến bộ còn dòng ±3 ngày thì giữ.
+        def road_trip(trip_id, container, date):
+            return {**sheet_trip(trip_id, container, date), "note": v7_road_queue.NOTE, "month": "2026-12-01"}
+        ledger = {"customer_id": 9, "events": [], "trips": [
+            sheet_trip(), road_trip(6, "FAKU123456", "2026-12-09"), road_trip(7, "FAKU1234567", "2026-12-11")]}
+        road = [{"container": "FAKU1234567", "event_date": "2026-12-13", "status": "READY"}]
+        flagged = v7_sheet_queue.removed_trips({"items": road}, ledger, note=v7_road_queue.NOTE)
+        self.assertEqual([(row["trip_id"], row["month"]) for row in flagged], [(6, "2026-12-01")])
+        # Bộ dò chuyến biển không đụng chuyến bộ, như trước.
+        self.assertEqual([row["trip_id"] for row in v7_sheet_queue.removed_trips({"items": [queue_row()]}, ledger)], [5])
+        # Booking bộ mất hàng loạt (sheet_source_drop): dòng mất còn giữ chuyến; road.json rỗng thì không báo gì.
+        drop = {"missing": [["FAKU123456", "2026-12-09"]]}
+        self.assertEqual(v7_sheet_queue.removed_trips({"items": road, "source_drop": drop}, ledger, note=v7_road_queue.NOTE), [])
+        self.assertEqual(v7_sheet_queue.removed_trips({"items": []}, ledger, note=v7_road_queue.NOTE), [])
+
 
 def road_item(container, date="2026-10-02", customer_id=9):
     return {"customer_id": customer_id, "container": container, "event_date": date, "tab_debt_month": date[:7]}

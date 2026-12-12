@@ -25,7 +25,8 @@ ROAD_FROM = "2026-10"   # tháng nạp V7: trước đó sổ gốc là chuẩn 
 DATE_WINDOW_DAYS = 3
 OWNER_MIN_TRIPS = 3     # chủ hàng phải có từng ấy chuyến tab đã xếp, đều một sổ (đo 16/11/2026: nhỏ nhất 4 chuyến)
 TAB_FAR_DAYS = 31       # dòng tab cùng container chưa ai nhận trong khoảng này: chờ tab, không tự thêm
-NOTE = "Chuyến bộ đồng bộ"   # khác "Chuyến đồng bộ": bộ dò "Sheet đã xóa" chỉ so với CONT_NGUON, không được báo chuyến bộ
+# Khác "Chuyến đồng bộ": bộ dò "Sheet không còn dòng này" so chuyến biển với CONT_NGUON, chuyến bộ với road.json (12/12/2026).
+NOTE = "Chuyến bộ đồng bộ"
 NO_WAREHOUSE = "—"   # CONT_BO để trống KHO ở hầu hết dòng; paste_trips bắt buộc nơi đi
 MESSAGES = {"NEW": "Chuyến bộ theo CONT_BO, chưa có trên sổ", "OTHER_CUSTOMER": "Container ở khách khác",
             "OTHER_BOOK_LEGACY": "Đã có ở sổ gốc của sổ khác",

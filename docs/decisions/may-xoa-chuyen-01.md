@@ -12,7 +12,31 @@ Người dùng chốt: **chuyến máy lấy từ booking mà booking đã xóa 
 4. **Nghi lỗi nguồn thì không xóa gì.** Một lượt thấy hơn 5 chuyến mất ở mọi sổ (`REMOVE_MAX_PER_ROUND`) thì máy không xóa chuyến nào, ghi một dòng journal, để người xem. Chốt cũ vẫn giữ: một lượt chụp mất từ 10 dòng thì các dòng đó không bị coi là đã xóa trong 72 giờ (`tools/sheet_source_drop.py`).
 5. **Cách xóa.** Bằng đúng lệnh xóa chuyến của người (`delete_trip`), Lịch sử ghi "Máy (theo Sheet)" và ảnh trước của chuyến. Tháng mở xóa thẳng; tháng khóa từ 10/2026 thì máy mở, xóa, khóa lại ([`MAY-KHOA-01`](may-khoa-01.md)); tháng khóa cũ hơn để người. Cùng cờ `trips` của `WEBDEBIT_AUTO_SHEET`. Trang Máy chạy hiện thẻ "Xóa chuyến booking đã bỏ".
 
-Không đổi: luật nhận chuyến "Sheet không còn dòng này", nút Xóa trên web và Giữ, chuyến người gõ tay, dòng sổ gốc, chuyến bộ (CONT_BO). Không đổi DB, quyền, loại lệnh ghi.
+Không đổi: luật nhận chuyến "Sheet không còn dòng này", nút Xóa trên web và Giữ, chuyến người gõ tay, dòng sổ gốc. Chuyến bộ (CONT_BO) vốn đứng ngoài; từ 12/12/2026 vào cùng luật này (mục dưới). Không đổi DB, quyền, loại lệnh ghi.
+
+## Bổ sung 12/12/2026: chuyến bộ
+
+Người dùng chốt: **booking bộ bỏ dòng thì máy cũng tự xóa chuyến bộ máy đã lấy từ booking bộ**, như chuyến biển. Đây vẫn là đổi quy tắc tiền.
+
+Cách làm là ĐỀ XUẤT của Claude:
+
+1. **Chuyến nào.** Chuyến web ghi chú "Chuyến bộ đồng bộ" (máy dán, hay người chọn sổ cho chuyến bộ), chưa xóa, không bị loại. Bị báo khi `road.json` không còn dòng nào cùng container, ngày cách không quá 3 ngày, ở bất kỳ chủ hàng nào. Dòng booking bộ không có số booking, nên chỉ container và ngày giữ chuyến lại.
+2. **Báo và xóa chung đường chuyến biển.** Chuyến vào `sheet_sync.removed_items`: Sổ khách báo "Sheet không còn dòng này", có nút Giữ; máy chờ một giờ, trần 5 chuyến mỗi lượt cho cả biển lẫn bộ, cùng cờ `trips`.
+3. **Chốt mất hàng loạt cho booking bộ.** Một lượt chụp `road.json` mất từ 10 dòng thì các dòng đó không bị coi là đã xóa trong 72 giờ (`tools/sheet_source_drop.py`, như bản chụp biển). Máy canh báo khi `road.json` còn chốt này.
+4. **Thiếu hay hỏng `road.json` thì không báo chuyến bộ nào.**
+
+Không đổi: [`MAY-SUA-CONT-01`](may-sua-cont-01.md) vẫn chỉ cho chuyến biển. Ca booking bộ gõ nhầm số container rồi sửa: máy dán chuyến số đúng như mọi chuyến bộ mới, chuyến số sai bị báo rồi xóa sau một giờ.
+
+Ngày / nguồn: 12/12/2026, chat. Người dùng hỏi trên Báo cáo tháng vì sao một sổ đi bộ có chuyến "Booking không có". Claude tra ra một ca: booking bộ gõ thiếu một chữ số container rồi 5 phút sau sửa; máy giữ chuyến số sai vì luật này chưa xét chuyến bộ. Claude xóa tay chuyến đó ([nhật ký](../deploys/2026-12-12-xoa-chuyen-bo-thua-917.md)). Claude hỏi có cho máy tự xóa cả chuyến bộ không; người dùng: "Cho máy tự xóa". Đo trên `hao` trước khi lên (chỉ đọc, sau khi đã xóa chuyến đó): 282 chuyến bộ đồng bộ, không chuyến nào sẽ bị báo.
+
+Hiệu lực: ĐÃ CHỐT hướng. Đổi code app:
+
+- `web/v7_sheet_queue.py`: `removed_trips` có tham số `note`;
+- `web/v7_api_sheet.py`: `road_removed`, nối vào `sheet_projection`;
+- `tools/sheet_sync_runner.py`: `source_drop` cho `road.json`;
+- `tools/v7_watchdog.py`: thêm báo `source_drop` của `road.json`.
+
+Kiểm bằng dữ liệu giả ở các file `tests/test_v7_ledger_read_cost.py`, `tests/test_v7_road_queue.py`, `tests/test_sheet_sync_runner.py`, `tests/test_v7_watchdog.py`.
 
 ## Thay thế
 

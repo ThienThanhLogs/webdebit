@@ -52,6 +52,27 @@ class SheetSyncRunnerTests(unittest.TestCase):
             self.assertEqual((lost["source_drop"]["count"], saved["source_drop"]["count"]), (15, 15))
             self.assertNotIn("source_drop", back)
 
+    def test_road_snapshot_also_records_a_mass_row_loss(self):
+        # 12/12/2026: máy cũng xóa chuyến bộ khi booking bộ không còn dòng (MAY-XOA-CHUYEN-01), nên road.json có chốt mất hàng loạt.
+        def rows(count):
+            return [{"container": f"FAKU{index:07d}", "event_date": "2026-12-05", "status": "READY"} for index in range(count)]
+        with tempfile.TemporaryDirectory() as directory:
+            credential_path = Path(directory) / "credential.json"
+            credential_path.write_text(json.dumps({
+                "type": "service_account", "client_email": "reader@example.com", "private_key": "unused",
+            }), encoding="utf-8")
+            road_path = Path(directory) / "road.json"
+            reads = iter([rows(30), rows(29), rows(15)])
+            with patch.object(runner, "read_road", lambda sheet, token: (
+                    lambda found: {"row_count": len(found), "sha256": "c" * 64, "rows": found})(next(reads))):
+                first = runner.run_road_once(str(credential_path), "sheet-id", str(road_path), lambda _: "token")
+                one = runner.run_road_once(str(credential_path), "sheet-id", str(road_path), lambda _: "token")
+                lost = runner.run_road_once(str(credential_path), "sheet-id", str(road_path), lambda _: "token")
+            self.assertNotIn("source_drop", first)
+            self.assertNotIn("source_drop", one)   # bớt một dòng là sửa thường: chuyến đó được báo, máy xóa sau một giờ
+            self.assertEqual(json.loads(road_path.read_text(encoding="utf-8"))["source_drop"]["count"], lost["source_drop"]["count"])
+            self.assertEqual(lost["source_drop"]["count"], 14)
+
     def test_road_output_is_atomic_mode_600_and_a_failed_read_keeps_the_previous_file(self):
         # GĐ2 NGUON-CHUYEN-01: road.json cạnh snapshot.json, cùng lượt timer.
         with tempfile.TemporaryDirectory() as directory:
