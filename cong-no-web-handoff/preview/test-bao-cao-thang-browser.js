@@ -186,7 +186,8 @@ test('Báo cáo tháng sau khi thôi Sheet sổ nợ: chỉ so booking với web
     await page.locator('tr.cust').nth(1).locator('.cust-btn').click();
     const bo = await page.locator('tr.trips').nth(1).innerText();
     assert.match(bo, /GIAU2000001[\s\S]*500\.000\s+20\.000\s+520\.000/);
-    assert.match(bo, /Cộng 0 cont · 1 cont tính vào nợ tháng khác, không cộng\s+0/, 'chuyến tính vào nợ tháng 11 không cộng vào tháng 12');
+    assert.match(bo, /Cộng 0 cont · 1 cont tính vào nợ tháng khác, không cộng\s+–/, 'chuyến tính vào nợ tháng 11 không cộng vào tháng 12');
+    assert.match(bo, /Phát sinh tháng 12\/2026\s+–/, 'Phát sinh 0 ghi "–" như cột Phát sinh của hàng khách');
     assert.doesNotMatch(bo, /Khoản khác/);
     await page.locator('tr.cust').nth(1).locator('.cust-btn').click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'không cuộn ngang');
