@@ -523,4 +523,7 @@ tiền chấm trong hạn mức ngày riêng của câu chấm (30 USD).
    đổi model đang chạy:** luật chọn model của người dùng (Q1, 4/12/2026) là "rẻ nhất không sai số tiền nào", đổi cần người dùng chốt
    khi có số. Tập câu khó thêm nhóm `no_tre`: "nợ trễ trên N tháng" và "nợ trễ từ N tháng" (`gt`, `gte`), đáp án là
    `tong_tre_khop_vnd` của `danh_sach_khach` (bộ cũ từng lấy nhầm tổng nợ cả khách, đã sửa ở #1004), để kiểm trước/sau mỗi lần đổi
-   công cụ hay lời dặn. Cách làm là đề xuất của Claude.
+   công cụ hay lời dặn; thêm nhóm `phan_tich` (tổng nợ quá hạn, số khách nợ trễ từ 3 tháng) gồm câu mà `cau_de.de` trả False. Phiên
+   điều phối chỉ ra 12/12/2026 (đo của `bot-goi-man`): chấm `--bo hermes` trên tập khó có 19-20 trên 26 lượt do bộ cũ trả lời vì câu dễ đi
+   bộ cũ; nên kết quả tách pass@1/pass^K theo bộ thật sự trả lời (`theo_bo`), số của Hermes là dòng "bộ hermes", cách đọc ở
+   [runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Cách làm là đề xuất của Claude.

@@ -76,6 +76,25 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual((got["trung_vi_ms"], got["nano_moi_luot"]), (2000, 1_500_000))
         self.assertIn("  trung vị 2,0 giây một câu trả lời được; tiền trung bình 0,0015 USD một lượt", cham_lan.render(got))
 
+    def test_pass_is_split_by_the_engine_that_really_answered_each_trial(self):
+        """12/12/2026: chấm `--bo hermes`, câu dễ do bộ cũ trả lời; số của Hermes thật phải tách ra, pass^k chỉ tính câu đủ K lượt của bộ đó."""
+        hermes = {"engine": "hermes", "latency_ms": 9000, "cost": 70_000_000}
+        old = {"engine": "bot", "latency_ms": 2000, "cost": 20_000_000}
+        rows = [row("a", "g", "dung", **hermes), row("a", "g", "dung", **hermes),           # cả 2 lượt Hermes, đúng
+                row("b", "g", "dung", **hermes), row("b", "g", "dung", **old),              # lẫn hai bộ: không vào pass^2 của bộ nào
+                row("c", "g", "dung", **old), row("c", "g", "sai_so", **old)]               # cả 2 lượt bộ cũ, một lượt sai
+        got = cham_lan.summarize(rows, 2, engine="hermes")["theo_bo"]
+        self.assertEqual((got["hermes"]["luot"], got["hermes"]["dung_luot"], got["hermes"]["cau_du_k"], got["hermes"]["dung_ca_k"]), (3, 3, 1, 1))
+        self.assertEqual((got["bot"]["luot"], got["bot"]["dung_luot"], got["bot"]["cau_du_k"], got["bot"]["dung_ca_k"]), (3, 2, 1, 0))
+        self.assertEqual((got["hermes"]["trung_vi_ms"], got["hermes"]["nano_moi_luot"], got["bot"]["nano_moi_luot"]), (9000, 70_000_000, 20_000_000))
+        lines = cham_lan.render(cham_lan.summarize(rows, 2, engine="hermes"))
+        self.assertIn("  bộ hermes trả lời: pass@1 3/3 lượt (100%), pass^2 1/1 câu đủ 2 lượt (100%), trung vị 9,0 giây, 0,0700 USD một lượt", lines)
+        self.assertIn("  bộ cũ trả lời: pass@1 2/3 lượt (67%), pass^2 0/1 câu đủ 2 lượt (0%), trung vị 2,0 giây, 0,0200 USD một lượt", lines)
+
+    def test_one_answering_engine_needs_no_split_lines(self):
+        lines = cham_lan.render(cham_lan.summarize([row("a", "g", "dung"), row("b", "g", "sai_so")], 1))
+        self.assertFalse(any("trả lời:" in line for line in lines))
+
     def test_speed_and_cost_need_no_timing_in_old_rows_and_empty_runs(self):
         got = cham_lan.summarize([row("a", "g", "dung")], 1)   # file kết quả cũ không có latency_ms, cost_nano_usd
         self.assertEqual((got["trung_vi_ms"], got["nano_moi_luot"]), (0, 0))
@@ -131,7 +150,7 @@ class HardSetTests(unittest.TestCase):
             cau_kho.add_cases(self.ctx, rows, lambda *args, **flags: added.append(args), lambda name, customer: name)
             names[3] = "Khách A"
             cau_kho.add_cases(self.ctx, rows, lambda *args, **flags: added.append(args), lambda name, customer: name)
-        added = [item for item in added if not item[0].startswith("no_tre")]   # hai câu nợ trễ có test riêng
+        added = [item for item in added if item[0] in ("so_sanh", "top_3")]   # câu nợ trễ và phân tích có test riêng
         self.assertEqual([item[0] for item in added], ["so_sanh", "top_3", "so_sanh"])   # tên trùng: không còn câu ba khách
         self.assertEqual(added[1][3:], (["Khách A"], ["Khách B"], ["Khách C"]))
 
@@ -141,26 +160,31 @@ class HardSetTests(unittest.TestCase):
 
         def run(ctx, name, args):
             asked.append((name, args))
-            return {"tong_tre_khop_vnd": "1500000" if args["so_sanh"] == "gt" else "2500000", "tong_no_khop_vnd": "9999999"}, None
+            if name == "tong_quan":
+                return {"qua_han_vnd": "7000000"}, None
+            return {"tong_tre_khop_vnd": "1500000" if args["so_sanh"] == "gt" else "2500000", "tong_no_khop_vnd": "9999999",
+                    "so_khach_khop": 4}, None
 
         added = []
         with patch.object(cau_kho.tools, "run", run):
             cau_kho.add_cases(self.ctx, [], lambda *args, **flags: added.append(args), lambda name, customer: name)
         self.assertEqual(asked, [("danh_sach_khach", {"tre_thang": 3, "so_sanh": "gt", "toi_da": 1}),
+                                 ("danh_sach_khach", {"tre_thang": 3, "so_sanh": "gte", "toi_da": 1}), ("tong_quan", {}),
                                  ("danh_sach_khach", {"tre_thang": 3, "so_sanh": "gte", "toi_da": 1})])
         self.assertEqual([(item[0], item[1], item[3]) for item in added],
-                         [("no_tre_gt", "no_tre", ["1.500.000 đ"]), ("no_tre_gte", "no_tre", ["2.500.000 đ"])])
+                         [("no_tre_gt", "no_tre", ["1.500.000 đ"]), ("no_tre_gte", "no_tre", ["2.500.000 đ"]),
+                          ("tong_qua_han", "phan_tich", ["7.000.000 đ"]), ("so_khach_tre", "phan_tich", ["4 khách"])])
         self.assertIn("trên 3 tháng", added[0][2])
         self.assertIn("từ 3 tháng trở lên", added[1][2])
-        self.assertIn("no_tre", cau_kho.HARD_GROUPS)
-        self.assertFalse(any(cau_de.de(item[2]) for item in added))   # câu phân tích: Hermes trả lời, không phải bộ cũ
+        self.assertTrue({"no_tre", "phan_tich"} <= cau_kho.HARD_GROUPS)
+        self.assertFalse(any(cau_de.de(item[2]) for item in added))   # câu phân tích: Hermes thật trả lời, không phải bộ cũ
 
     def test_late_debt_cases_are_skipped_when_the_tool_cannot_give_a_total_or_it_is_zero(self):
         for result in (({}, "thieu_chi_tiet_thang_no"), ({"tong_tre_khop_vnd": "0"}, None), ({"tong_tre_khop_vnd": "x"}, None)):
             added: list = []
             with self.subTest(result=result), patch.object(cau_kho.tools, "run", lambda ctx, name, args, result=result: result):
                 cau_kho.add_cases(self.ctx, [], lambda *args, bucket=added, **flags: bucket.append(args), lambda name, customer: name)
-                self.assertEqual([item[3:] for item in added], [(None,), (None,)])   # `add` bỏ qua câu có đáp án None
+                self.assertEqual([item[3:] for item in added], [(None,)] * 4)   # `add` bỏ qua câu có đáp án None
 
     def test_real_questions_are_hard_by_flag_or_group(self):
         with tempfile.TemporaryDirectory() as folder:
