@@ -151,7 +151,7 @@ class EvalBudgetTests(unittest.TestCase):
         ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "hermes", "loi_dan": ""})
         ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "hermes"})
         self.assertEqual(herm.calls, ["Một câu thôi.", "", "Lời dặn đang lưu"])
-        clone = cham_hai_bo._with_note(herm, "Một câu thôi.")
+        clone = cham_hai_bo.with_note(herm, "Một câu thôi.")
         self.assertEqual((clone.fallback.notes(), old.notes()), ("Một câu thôi.", "Lời dặn đang lưu"))
 
     def test_a_trial_effort_applies_to_that_question_only(self):

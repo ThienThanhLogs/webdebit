@@ -83,7 +83,7 @@ async def handle(channel, event: Ask) -> bytes:
         return _line({"ok": False, "loi": "khong_quyen"})
     answerer = engines(service).get(event.engine)
     if answerer is not None and event.note is not None:
-        answerer = _with_note(answerer, event.note)
+        answerer = with_note(answerer, event.note)
     if answerer is not None and event.effort is not None:
         answerer = _clone(answerer, effort=event.effort)   # bộ dự phòng của Hermes giữ mức của nó
     if answerer is None:
@@ -118,10 +118,10 @@ def engines(service) -> dict:
     return found
 
 
-def _with_note(answerer, note: str):
+def with_note(answerer, note: str):
     """Bản sao đọc lời dặn thử thay lời dặn đang lưu, cả bộ dự phòng của Hermes."""
     fallback = getattr(answerer, "fallback", None)
-    fields = {"fallback": _with_note(fallback, note)} if fallback is not None else {}
+    fields = {"fallback": with_note(fallback, note)} if fallback is not None else {}
     return _clone(answerer, notes=lambda: note, **fields)
 
 

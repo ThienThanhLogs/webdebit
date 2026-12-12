@@ -510,3 +510,10 @@ tiền chấm trong hạn mức ngày riêng của câu chấm (30 USD).
    Dữ liệu gửi Anthropic chỉ là câu hỏi và câu trả lời bot đã gửi (trong phạm vi Q5), không lời dặn thêm hay dữ liệu sổ khác. Haiku
    chạy ở bộ não (dòng `cham_van` trên socket kênh web) để tiền vào hạn mức ngày riêng của câu chấm, không giẫm lên file tiền của bộ
    não; chừng 0,0001 USD mỗi câu.
+4. **Thử lời dặn trước khi lưu:** trong hộp Lời dặn cho bot ([`HOI-LOI-DAN-01`](hoi-loi-dan-01.md)) quản lý bấm "Thử với câu mẫu":
+   bộ não hỏi tối đa 10 câu của tập khó (dựng từ sổ lúc thử) hai lần, với lời dặn đang gõ và với lời dặn đang lưu, rồi trả đúng/sai,
+   điểm văn phong (Haiku, mục 3) và chữ trả lời của hai bên để so trước khi bấm Lưu (`thu_loi_dan.py`, `thu_chay.py`; API
+   `GET|POST /api/v7/admin/hoi-loi-dan/thu`). Trần 6 lần thử mỗi ngày, một lần một lúc; tiền (khoảng 1,4 USD một lần với Hermes, bên
+   đang lưu dùng lại kết quả trong 1 giờ) trong hạn mức ngày riêng của câu chấm, không ăn hạn mức người hỏi thật. Thử không đổi lời
+   dặn đang lưu hay câu trả lời cho người thật. Hướng do phiên điều phối giao 12/12/2026; cách làm là đề xuất của Claude, spec
+   [hoi-loi-dan.md](../../specs/hoi-loi-dan.md#thử-lời-dặn-trước-khi-lưu-bổ-sung-12122026).

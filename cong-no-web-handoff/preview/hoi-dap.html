@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="hoi-dap-cuoc.css">
   <link rel="stylesheet" href="hoi-dap-phieu.css">
   <link rel="stylesheet" href="hoi-dap-loi-dan.css">
+  <link rel="stylesheet" href="hoi-dap-loi-dan-thu.css">
   <link rel="stylesheet" href="ban-moi.css">
 </head>
 <body class="hdt-body">
@@ -105,6 +106,29 @@
           <textarea id="hdt-ld-chu" rows="7" maxlength="2000" placeholder="Ví dụ: Xưng em, gọi người hỏi là anh/chị. Nói nợ của khách thì nêu luôn số tháng trễ." disabled></textarea>
           <div class="hdt-ld-dem"><span id="hdt-ld-sua"></span><span id="hdt-ld-so"></span></div>
           <p class="hdt-ld-bao" id="hdt-ld-bao" role="status" hidden></p>
+          <section class="hdt-ld-thu" id="hdt-ld-thu" aria-labelledby="hdt-ld-thu-ten" data-poll="2000">
+            <div class="hdt-ld-thu-dau">
+              <div>
+                <h3 id="hdt-ld-thu-ten">Thử trước khi lưu</h3>
+                <p class="hdt-ld-thu-giai">Bot trả lời vài câu khó bằng lời dặn đang gõ và bằng lời dặn đang lưu, để bạn so hai bên. Thử không đổi gì ở bot.</p>
+              </div>
+              <button type="button" class="hdt-ld-thu-bat" id="hdt-ld-thu-bat" disabled>Thử với câu mẫu</button>
+            </div>
+            <p class="hdt-ld-thu-con" id="hdt-ld-thu-con"></p>
+            <p class="hdt-ld-bao" id="hdt-ld-thu-tin" role="status" hidden></p>
+            <progress class="hdt-ld-thu-tien" id="hdt-ld-thu-tien" max="1" value="0" aria-label="Tiến độ lần thử" hidden></progress>
+            <div id="hdt-ld-thu-kq" hidden>
+              <p class="hdt-ld-thu-ketluan" id="hdt-ld-thu-ketluan"></p>
+              <p class="hdt-ld-thu-cu" id="hdt-ld-thu-cu" hidden>Chữ trong ô đã khác bản vừa thử. <button type="button" class="hdt-ld-dung" id="hdt-ld-thu-chep">Chép lời dặn đã thử vào ô</button></p>
+              <table class="hdt-ld-thu-bang" id="hdt-ld-thu-bang"></table>
+              <p class="hdt-ld-thu-khac" id="hdt-ld-thu-khac" hidden></p>
+              <p class="hdt-ld-thu-luc" id="hdt-ld-thu-luc"></p>
+              <details class="hdt-ld-thu-cau" id="hdt-ld-thu-cau">
+                <summary id="hdt-ld-thu-cau-ten">Xem từng câu</summary>
+                <ol id="hdt-ld-thu-ds"></ol>
+              </details>
+            </div>
+          </section>
           <details class="hdt-ld-cu" id="hdt-ld-cu" hidden>
             <summary id="hdt-ld-cu-ten">Các lần sửa trước</summary>
             <ol id="hdt-ld-cu-ds"></ol>
@@ -138,5 +162,6 @@
   <script src="hoi-dap-ghim.js"></script>
   <script src="hoi-dap-cuoc.js"></script>
   <script src="hoi-dap-loi-dan.js"></script>
+  <script src="hoi-dap-loi-dan-thu.js"></script>
 </body>
 </html>
