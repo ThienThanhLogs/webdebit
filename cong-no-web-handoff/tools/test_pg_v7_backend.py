@@ -60,6 +60,7 @@ from test_pg_v7_backend_activity import check_activity
 from test_pg_v7_backend_audit_kien_truc import check_audit_kien_truc
 from test_pg_v7_backend_audit_sql import check_audit_sql
 from test_pg_v7_backend_bang_thu import check_bang_thu
+from test_pg_v7_backend_bao_cao_thang import check_bao_cao_thang_gia
 from test_pg_v7_backend_can_du import check_can_du
 from test_pg_v7_backend_cash_review import check_cash_review
 from test_pg_v7_backend_chan_trung import check_chan_trung
@@ -319,6 +320,7 @@ CASES.append(case("VAT-SO.03", "BEHAVIOR", "PS fee split on a whole-row VAT book
 # TIM-CONT-01, KHACH-THANG-01 28/11/2026: tìm chuyến theo số cont; khách theo tháng cộng như thẻ Thu tháng và ma trận. Chỉ đọc.
 CASES.append(case("TIM-CONT.01", "BEHAVIOR", "Find trips by container across books; month customers match dashboard flow, matrix and ledger month bar", check="tim_cont", functions=("find_container", "get_month_customers")))
 CASES.append(case("TONG-NO-THANG.01", "BEHAVIOR", "Month-end debt of every active book per month equals the sum of ledger month bars; receivable and credit split like the dashboard; range checks; read only", check="tong_no_thang", functions=("get_month_end_totals",)))
+CASES.append(case("BAO-CAO-THANG.03", "BEHAVIOR", "Month report trips carry status, debt month, unit price, fee and amount equal to the ledger trip rows (row VAT included, pending and unpriced stay null); legacy rows priced like _legacy_current; read only", check="bao_cao_thang_gia", functions=("get_trip_month",)))
 CASES.append(case("VCL-GIU.01", "BEHAVIOR", "Keep one Sheet task with audit, unchanged money, retry and validation", check="sheet_keep", functions=("keep_sheet_task",)))
 
 # BANG-THU-01 4/11/2026: tiền về theo ngày qua mọi sổ, chỉ đọc; không đổi số nợ.
@@ -357,7 +359,7 @@ CASES.append(case("AUDIT-SQL.01", "BEHAVIOR", "Catalog manifest = fresh schema; 
 CASES.append(case("PHUC-HOI.01", "BEHAVIOR", "pg_dump -Fc then pg_restore keeps pg_get_viewdef of every view and the whole "
                   "catalog manifest", check="dump_restore", functions=("_catalog_manifest",)))
 
-CHECKS = {"ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
+CHECKS = {"ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
           "fee_commands": check_fee_commands, "fee_catalog": check_fee_catalog,
           "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "edit_month_adjustment": check_edit_month_adjustment, "delete_rows": check_delete_rows, "field_adjustment": check_field_adjustment,
           "adjustment_source": check_adjustment_source, "shipper_write_sync": check_shipper_write_sync,
@@ -612,6 +614,14 @@ def check_migration(pg: Pg) -> None:
     require(copy.value("SELECT pg_get_viewdef('sokhach.v_vat_row_legacy'::regclass)") != flat,
             "view-so-sanh-hang rollback left the plain AND join")
     copy.sql(so_sanh_hang)
+    # BAO-CAO-THANG-03: get_trip_month trả giá từng chuyến; nâng hai lượt, rollback trả bản không giá, rồi nâng lại; catalog so ở dưới.
+    gia = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-12-v7-bao-cao-thang-gia.sql").read_text(encoding="utf-8")
+    copy.sql(gia)
+    copy.sql(gia)
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-12-v7-bao-cao-thang-gia.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("position('amount_vnd' in pg_get_functiondef('sokhach.get_trip_month(date)'::regprocedure))=0",
+              "bao-cao-thang-gia rollback left the trip prices")
+    copy.sql(gia)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này
@@ -750,6 +760,7 @@ def main() -> int:
     ap.add_argument("--khach-web-only", action="store_true", help="focused web-created book and booking name checks")
     ap.add_argument("--activity-only", action="store_true", help="focused activity-by-day checks")
     ap.add_argument("--vat-only", action="store_true", help="focused per-book VAT checks (VAT-SO-01)")
+    ap.add_argument("--bao-cao-thang-only", action="store_true", help="focused month report trip price checks (BAO-CAO-THANG-03)")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--expect-red", action="store_true", default=True,
                       help="default: missing command functions may fail")
@@ -762,6 +773,7 @@ def main() -> int:
                 and (not args.khach_web_only or c["id"] == "KHACH-WEB.01")
                 and (not args.activity_only or c["id"] == "HOAT-DONG.01")
                 and (not args.vat_only or c["id"].startswith("VAT-SO."))
+                and (not args.bao_cao_thang_only or c["id"] == "BAO-CAO-THANG.03")
                 and (not args.fee_migration_only or c["id"] == "CSM.03")]
     if args.list:
         for c in CASES:

@@ -3612,6 +3612,26 @@ trên DB mới: kết quả lệnh có thêm khóa `reallocated`, code cũ khôn
 Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-01`; các lượt phân bổ lại đã ghi là sự kiện
 `reallocation` hợp lệ, giữ nguyên); lùi DB thì lùi code cùng lúc.
 
+## Giá từng cont ở Báo cáo tháng (BAO-CAO-THANG-03) — nâng DB đang có
+
+Người dùng chốt cho Báo cáo tháng (sổ web) hiện tiền theo khách và bung từng khách ra giá từng cont (chat 12/12/2026,
+[quyết định](decisions/bao-cao-thang-03.md)). Migration `cong-no-web-handoff/tools/migrations/2026-12-12-v7-bao-cao-thang-gia.sql`
+chạy sau `2026-12-09-v7-view-so-sanh-hang.sql`, chỉ thay hàm đọc `get_trip_month(date)` (cùng chữ ký, cùng quyền `sokhach_app`,
+`sokhach_reader`): mỗi chuyến thêm `status`, `debt_month`, `unit_price_vnd`, `other_fee_vnd`, `amount_vnd` như dòng chuyến của
+`get_ledger`. Không đổi bảng, view, hàm ghi, dữ liệu; không tăng `schema_level`. Chạy lại được. Harness `BAO-CAO-THANG.03`.
+
+Thứ tự với release: chạy migration trước. Release mới trên DB chưa áp: trang vẫn chạy nhưng bảng bung ghi "Chưa có giá" ở mọi
+cont (API chỉ lấy khóa có trong kết quả); checker báo lệch bảng băm đúng hàm đó. Release cũ trên DB đã áp: như cũ (bỏ qua khóa mới).
+
+1. **DB:** theo mục "Áp một migration V7" (bản thử trước, máy thật sau). `CREATE OR REPLACE FUNCTION` không cần dừng ghi. Tổng
+   khách trước/sau trùng.
+2. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`. Sau khi API chạy lại: mở Báo cáo
+   tháng hiện tại, bung vài khách: dòng "Phát sinh tháng" ở cuối bảng bung bằng cột Phát sinh của hàng khách và bằng Phát sinh của
+   khách đó ở Tổng quan lọc cùng tháng (chỉ ghi khớp/lệch, không chép số).
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-12-v7-bao-cao-thang-gia.rollback.sql` (trả hàm bản `BAO-CAO-THANG-01`); lùi DB thì lùi code cùng lúc (bảng băm).
+
 ## View giữ bảng băm sau phục hồi (PHUC-HOI-THU-01) — nâng DB đang có
 
 **ĐÃ CHẠY trên `hao` 9/12/2026** ([nhật ký](deploys/2026-12-09-view-so-sanh-hang.md)); bản thử chưa áp (thiếu quyền TEMP).

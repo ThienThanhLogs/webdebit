@@ -392,7 +392,7 @@
   "get_receivables_matrix(integer)": "66357a661a7de8266488030a7fc10a25",
   "get_reminders()": "cd6be66aefa0de540dd85685e26ea128",
   "get_safety_net(jsonb)": "6828705de3aeed05f9fa4ee8e2be5fe6",
-  "get_trip_month(date)": "776ff116a130a016010a20f89d8689b8",
+  "get_trip_month(date)": "a4e90184d938731748a1bba98342f978",
   "get_zalo_links()": "f8b0dcc1fafa67635c430a69adb6a692",
   "guard_cutover_customer_status()": "0086cbb11577e077274320643b58eb46",
   "guard_cutover_evidence()": "a27417a3a31106680f6a6103d8f80119",

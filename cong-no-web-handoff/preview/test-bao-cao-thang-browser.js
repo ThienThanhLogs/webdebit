@@ -28,18 +28,25 @@ const REPORT = month => ({
 // R2 (specs/go-ma-theo-sheet-so-no.md): đã thôi Sheet sổ nợ, API trả `compare: 'web'`, `sheet` là null, dòng chuyến web mang mã sổ.
 const webTrip = (cont, status, extra = {}) => ({ tab: 'KHACH GIA A', customer_id: 7, row: 'trip:1', block: '2026-12', cont, family: 'BIEN',
   amount_vnd: null, date: '2026-12-03', status, booking: { date: '2026-12-03', owner: 'CHU HANG GIA', ref: 'BKGIA1' },
-  web: { date: '2026-12-03', source: 'web' }, ...extra });
+  web: { date: '2026-12-03', source: 'web', status: 'confirmed', debt_month: '2026-12-01', unit_price_vnd: '1000000', other_fee_vnd: null,
+    amount_vnd: '1000000' }, ...extra });
+// BAO-CAO-THANG-03: chuyến web kèm tháng nợ và giá như dòng chuyến Sổ khách; khách kèm Phát sinh tháng của sổ.
+const pendingWeb = { date: '2026-12-03', source: 'web', status: 'pending_review', debt_month: '2026-12-01', unit_price_vnd: null,
+  other_fee_vnd: null, amount_vnd: null };
+const lastMonthWeb = { date: '2026-12-01', source: 'web', status: 'confirmed', debt_month: '2026-11-01', unit_price_vnd: '500000',
+  other_fee_vnd: '20000', amount_vnd: '520000' };
 const REPORT_WEB = month => ({
   ...REPORT(month), compare: 'web', checked_at: '2026-12-02T10:05:00+07:00', now: '2026-12-02T10:30:00+07:00', current: true,
   totals: { BIEN: counts({ booking: 263, sheet: null, web: 262, web_chua: 1 }), BO: counts({ booking: 201, sheet: null, web: 201 }),
     ALL: counts({ booking: 464, sheet: null, web: 463, web_chua: 1 }) },
   customers: [
-    { name: 'KHACH GIA A', owner: null, book_id: 7, commodity: 'Dừa', families: ['BIEN'],
+    { name: 'KHACH GIA A', owner: null, book_id: 7, commodity: 'Dừa', families: ['BIEN'], charges_vnd: '1250000',
       ...counts({ booking: 3, sheet: null, web: 3, web_chua: 1, chi_web: 1, issues: 1 }),
       rows: [webTrip('GIAU1000001', 'khop'),
         webTrip('GIAU1000003', 'thieu', { customer_id: undefined, row: null, date: null, web: null, booking: { date: '2026-12-01', owner: 'CHU HANG GIA', ref: 'BKGIA2' } }),
-        webTrip('GIAU1000004', 'chi_web', { row: null, booking: undefined, date: null })] },
-    { name: 'KHACH GIA BO 样本', owner: null, book_id: 8, commodity: null, families: ['BO'], ...counts({ sheet: null }), rows: [webTrip('GIAU2000001', 'khop', { family: 'BO' })] },
+        webTrip('GIAU1000004', 'chi_web', { row: null, booking: undefined, date: null, web: pendingWeb })] },
+    { name: 'KHACH GIA BO 样本', owner: null, book_id: 8, commodity: null, families: ['BO'], charges_vnd: '0', ...counts({ sheet: null }),
+      rows: [webTrip('GIAU2000001', 'khop', { family: 'BO', web: lastMonthWeb })] },
   ],
 });
 const shots = process.env.SHOTS_DIR;
@@ -159,13 +166,29 @@ test('Báo cáo tháng sau khi thôi Sheet sổ nợ: chỉ so booking với web
     assert.doesNotMatch(notes, /Sheet/);
     assert.doesNotMatch(await page.locator('.cust-table thead').innerText(), /Sheet/);
     const first = page.locator('tr.cust').first();
-    assert.match(await first.innerText(), /KHACH GIA A\s+Dừa\s+Biển\s+3\s+3\s+Web chưa có 1\s+Chờ lượt so 1$/);
+    assert.match(await page.locator('.cust-table thead').innerText(), /Số cont[\s\S]*Phát sinh \(đ\)[\s\S]*Booking\s+Web/);
+    assert.match(notes, /Đã thu, còn nợ: Tổng quan tháng 12\/2026/);
+    assert.equal(await page.locator('.sum-notes a').getAttribute('href'), '/dashboard-v7.html?thang=2026-12');
+    assert.match(await first.innerText(), /KHACH GIA A\s+Dừa\s+Biển\s+3\s+3\s+Web chưa có 1\s+Chờ lượt so 1\s+1\.250\.000$/);
+    assert.match(await page.locator('tr.cust').nth(1).innerText(), /Khớp\s+–$/, 'Phát sinh 0 viết gạch ngắn, khớp là chữ nhạt');
+    assert.match(await page.locator('.cust-table tfoot').innerText(), /Cộng 2 khách\s+5\s+5\s+1\.250\.000/);
     await first.locator('.cust-btn').click();
     assert.doesNotMatch(await page.locator('.trip-table thead').innerText(), /Sheet/);
+    assert.match(await page.locator('.trip-table thead').innerText(), /Container\s+Ngày chuyến\s+Booking\s+Web\s+Đơn giá\s+Phụ phí\s+Thành tiền\s+Tình trạng/);
     const trips = await page.locator('tr.trips').innerText();
-    assert.match(trips, /GIAU1000001\s+03\/12\/2026\s+03\/12 · BKGIA1\s+03\/12\s+Khớp/);
-    assert.match(trips, /GIAU1000003\s+01\/12\/2026\s+01\/12 · BKGIA2\s+—\s+Web chưa có/);
-    assert.match(trips, /GIAU1000004\s+03\/12\/2026\s+—\s+03\/12\s+Web mới ghi, chờ lượt so/);
+    assert.match(trips, /GIAU1000001\s+03\/12\/2026\s+03\/12 · BKGIA1\s+03\/12\s+1\.000\.000\s+–\s+1\.000\.000\s+Khớp/);
+    assert.match(trips, /GIAU1000003\s+01\/12\/2026\s+01\/12 · BKGIA2\s+—\s+—\s+—\s+—\s+Web chưa có/);
+    assert.match(trips, /GIAU1000004\s+03\/12\/2026\s+—\s+03\/12\s+—\s+–\s+Chờ kiểm\s+Web mới ghi, chờ lượt so/);
+    // Phép cộng cuối bảng: tiền các cont + khoản khác = Phát sinh, đúng số ở hàng khách.
+    assert.match(trips, /Cộng 1 cont · 1 cont chưa có giá hoặc chờ kiểm, không cộng\s+1\.000\.000/);
+    assert.match(trips, /Khoản khác: VAT, phí lẻ, điều chỉnh\s+\+ 250\.000/);
+    assert.match(trips, /Phát sinh tháng 12\/2026\s+1\.250\.000/);
+    await page.locator('tr.cust').nth(1).locator('.cust-btn').click();
+    const bo = await page.locator('tr.trips').nth(1).innerText();
+    assert.match(bo, /GIAU2000001[\s\S]*500\.000\s+20\.000\s+520\.000/);
+    assert.match(bo, /Cộng 0 cont · 1 cont tính vào nợ tháng khác, không cộng\s+0/, 'chuyến tính vào nợ tháng 11 không cộng vào tháng 12');
+    assert.doesNotMatch(bo, /Khoản khác/);
+    await page.locator('tr.cust').nth(1).locator('.cust-btn').click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'không cuộn ngang');
     if (shots) await page.screenshot({ path: path.join(shots, 'bao-cao-thang-web-1265x560.png') });
   }, { query: '?month=2026-12' });

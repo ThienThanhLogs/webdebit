@@ -116,8 +116,8 @@ Trạng thái: người dùng đồng ý ngày 29/11/2026 (chat, qua phiên audi
 | --- | --- |
 | Bảng tổng (Biển, Bộ, Tổng) | Booking có · Web đã ghi · Booking có, web chưa có (bấm mở danh sách như cũ). Bỏ "Sheet sổ nợ đã ghi", "Booking có, Sheet chưa ghi", "Sheet có, web chưa có" |
 | Ghi chú dưới bảng tổng | "So booking với sổ web theo lượt máy lúc HH:MM dd/mm; web theo lúc mở trang." Giữ câu hai tab booking và câu số dư đầu kỳ; bỏ câu "chuyến mới thường lên Sheet chậm" |
-| Bảng theo khách | Khách · Loại · Booking · Web · Cần xem. Bỏ cột Sheet và "Tiền trên Sheet" (tiền xem ở Sổ khách) |
-| Danh sách cont | Container · Ngày chuyến · Booking · Web · Tình trạng |
+| Bảng theo khách | Khách · Loại · Booking · Web · Cần xem. Bỏ cột Sheet và "Tiền trên Sheet" (từ 12/12/2026 thêm Phát sinh, [mục dưới](#tiền-theo-khách-bao-cao-thang-03)) |
+| Danh sách cont | Container · Ngày chuyến · Booking · Web · Tình trạng (từ 12/12/2026 thêm Đơn giá, Phụ phí, Thành tiền) |
 | Chip Cần xem | Web chưa có N (đỏ) · Booking không có N (đỏ) · Lệch ngày N · Không ngày N (vàng) · Chờ lượt so N (xám) |
 
 Tình trạng một chuyến:
@@ -137,6 +137,35 @@ Câu báo trạng thái:
 - `none`: "Chưa có kết quả so booking với sổ web. Máy chạy mỗi giờ từ 7 tới 22 giờ; bảng dưới chỉ có số web."
 - `stale`: "Số so booking là của lượt HH:MM dd/mm, cũ hơn một giờ: lượt máy gần nhất chưa chạy xong hoặc bị lỗi."
 - `outside`: giữ câu cũ (tháng trước khi có đủ hai bảng booking).
+
+## Tiền theo khách (BAO-CAO-THANG-03)
+
+Trạng thái: người dùng chốt ngày 12/12/2026 ([`BAO-CAO-THANG-03`](../docs/decisions/bao-cao-thang-03.md)). Chỉ ở báo cáo sổ web
+(`compare: "web"`).
+
+**Câu hỏi.** Tháng này mỗi khách đi bao nhiêu cont, ra bao nhiêu tiền; bung một khách thì thấy giá từng cont và biết tiền các cont
+cộng lại ra số ở hàng khách thế nào. Đã thu, còn nợ không ở trang này (Tổng quan lọc tháng, có link ở ghi chú).
+
+**Dữ liệu.**
+
+- `get_trip_month(date)`: mỗi chuyến thêm `status` (chuyến web: `confirmed`/`pending_review`; dòng sổ gốc: null), `debt_month`,
+  `unit_price_vnd`, `other_fee_vnd`, `amount_vnd` (chuỗi hoặc null). Chuyến web như dòng chuyến của `get_ledger` (giá bản mới nhất,
+  `_trip_total` có VAT theo dòng, chỉ chuyến đã xác nhận); dòng sổ gốc như `_legacy_current` (`counted_vnd`; đơn giá trống và tiền
+  tính 0 thì null). Migration `2026-12-12-v7-bao-cao-thang-gia.sql`, hoàn tác `.rollback.sql`.
+- `GET /api/v7/report/month`: `web` của mỗi dòng mang thêm các trường trên. Khi `compare` là `web`, API đọc thêm
+  `get_month_customers(tháng)` và gắn `charges_vnd` cho mỗi khách: sổ đang hoạt động không có trong danh sách tháng là `"0"`, chủ hàng
+  chưa có sổ web là null.
+
+**Trang.**
+
+| Chỗ | Hiện |
+| --- | --- |
+| Ghi chú dưới bảng tổng | Thêm "Phát sinh: tiền chuyến, phụ phí, điều chỉnh của tháng, đơn vị đồng. Đã thu, còn nợ: Tổng quan tháng MM/YYYY" (link `/dashboard-v7.html?thang=`) |
+| Bảng theo khách | Tiêu đề hai tầng: Khách · Loại · Số cont (Booking, Web) · Cần xem · Phát sinh (đ). Đủ đồng; 0 là "–", null là "—". Dòng khớp ghi chữ nhạt "Khớp". Cuối bảng "Cộng N khách" (cont, tiền của khách đang hiện) |
+| Bung một khách | Container · Ngày chuyến · Booking · Web · Đơn giá · Phụ phí · Thành tiền · Tình trạng. Chưa giá: "Chưa có giá"; chờ kiểm: "Chờ kiểm"; phụ phí trống: "–"; cont web chưa có: "—" |
+| Cuối bảng bung | "Cộng N cont" (cont có thành tiền và tháng nợ là tháng đang xem) · "Khoản khác: VAT, phí lẻ, điều chỉnh" (Phát sinh − tiền các cont, ẩn khi 0) · "Phát sinh tháng MM/YYYY" (đậm, đúng số ở hàng khách). Cont chưa giá/chờ kiểm, tính vào nợ tháng khác: số đếm cạnh dòng Cộng, "không cộng" |
+
+Thành tiền của cont tính vào nợ tháng khác vẫn hiện, chữ nhạt, rê chuột thấy "Tính vào nợ tháng …".
 
 ## Hành vi và bất biến
 
@@ -165,3 +194,13 @@ Câu báo trạng thái:
   - `preview/test-bao-cao-thang-model.js`, `preview/test-bao-cao-thang-browser.js`: không cột hay chữ Sheet, bảng tổng ba hàng, chip, không cuộn ngang; ảnh render 1280×720 và 1265×560 (dữ liệu giả).
 - [ ] R2 trên `hao` trước 1/12 (chỉ đếm): `booking-report-web.json` có sau lượt mỗi giờ đầu tiên; số chuyến booking tháng 11 bằng số trong `booking-report.json`.
 - [ ] R2 trên `hao` sau khi tắt máy 1/12: Báo cáo tháng 12 có bảng tổng ba hàng, không cột Sheet.
+- [x] BAO-CAO-THANG-03, test:
+  - `tests/test_v7_month_report.py`: chuyến web mang giá, khách mang Phát sinh (sổ không có trong tháng là 0, chủ hàng chưa có sổ là
+    null), DB chưa có giá chỉ ngày và nguồn, báo cáo Sheet không có tiền sổ web;
+  - `tests/test_v7_fee_sql_sync.py`: `get_trip_month` của migration mới trùng file chuẩn;
+  - harness `tools/test_pg_v7_backend_bao_cao_thang.py` (ca `BAO-CAO-THANG.03`, PostgreSQL 18.6): giá, trạng thái, tháng nợ của mọi
+    chuyến web trùng dòng chuyến `get_ledger` (cả VAT theo dòng), chuyến chưa giá và chờ kiểm không có thành tiền, dòng sổ gốc như
+    `_legacy_current`, không đổi version sổ;
+  - `preview/test-bao-cao-thang-browser.js`: tiêu đề hai tầng, Phát sinh đủ đồng, dòng Cộng, bung đủ cột giá, chờ kiểm, phép cộng cuối
+    bảng, cont tính vào nợ tháng khác không cộng, link Tổng quan.
+- [ ] BAO-CAO-THANG-03 trên `hao`: với vài khách tháng 12/2026, Phát sinh bằng Tổng quan lọc tháng; bung khách, phép cộng ra đúng số.

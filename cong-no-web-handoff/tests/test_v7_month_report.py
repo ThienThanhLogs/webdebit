@@ -211,6 +211,30 @@ class WebModeTests(unittest.TestCase):
             _, body, _ = self.request("/api/v7/report/month?month=2026-10", WEB_NOW)
             self.assertEqual((body["compare"], body["totals"]["ALL"]["web_chua"]), ("web", 2))
 
+    def test_web_report_carries_trip_prices_and_the_month_charges_of_each_book(self):
+        """BAO-CAO-THANG-03: chuyến web kèm giá như dòng chuyến Sổ khách, khách kèm Phát sinh tháng của sổ (get_month_customers)."""
+        self.write()
+        (self.dir / "booking-report-web.json").write_text(json.dumps(WEB_FILE, ensure_ascii=False), encoding="utf-8")
+        priced = {"status": "confirmed", "debt_month": "2026-10-01", "unit_price_vnd": "1000000", "other_fee_vnd": None, "amount_vnd": "1000000"}
+        web = {**WEB_NOW, "trips": [{**WEB_NOW["trips"][0], **priced}, *WEB_NOW["trips"][1:]]}
+        month = {"month": "2026-10-01", "customers": [{"customer_id": 1, "charges_vnd": "1250000"}]}
+        runner = mock.Mock()
+        runner.run.side_effect = lambda name, payload, actor: month if name == "get_month_customers" else web
+        marker = self.dir / "debt-sheet-off"
+        marker.write_text("2026-12-01\n", encoding="utf-8")
+        with mock.patch("v7_book_match.DEBT_SHEET_OFF_PATH", str(marker)):
+            _, body = api.handle("GET", "/api/v7/report/month?month=2026-10", {"Host": "127.0.0.1:8780"}, b"", runner, port=8780,
+                                 host="127.0.0.1", actor="nguoi@test")
+        runner.run.assert_any_call("get_month_customers", {"month": "2026-10-01"}, "nguoi@test")
+        people = {item["name"] or item["owner"]: item for item in body["customers"]}
+        self.assertEqual((people["KHACH A"]["charges_vnd"], people["KHACH C"]["charges_vnd"], people["CHU HANG"]["charges_vnd"]),
+                         ("1250000", "0", None), "sổ không có trong danh sách tháng là 0; chủ hàng chưa có sổ là không có số")
+        trips = {r["cont"]: r.get("web") for r in people["KHACH A"]["rows"]}
+        self.assertEqual(trips["AAAU1000001"], {"date": "2026-10-03", "source": "web", **priced})
+        self.assertEqual(trips["AAAU1000002"], {"date": "2026-10-20", "source": "web"}, "DB chưa có giá: chỉ ngày và nguồn")
+        sheet = report.build("2026-10", json.loads(json.dumps(FILE)), WEB, NOW)
+        self.assertNotIn("charges_vnd", sheet["customers"][0], "báo cáo Sheet không có tiền sổ web")
+
 
 # BAO-CAO-THANG-02: dữ liệu giả cho MissingReasonTests.
 MISS_ROWS = [row("KHACH A", "REUS1000001", "thieu", booking="2026-11-04"), row("KHACH A", "NOBK1000002", "thieu", booking="2026-11-05"),

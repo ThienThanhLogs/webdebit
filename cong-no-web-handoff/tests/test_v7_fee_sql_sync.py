@@ -68,6 +68,8 @@ SUA_DC_THANG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08
 # TONG-NO-THANG-01 8/12/2026: get_month_end_totals chỉ có ở migration này.
 TONG_NO_THANG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-08-v7-tong-no-cuoi-thang.sql"
 BAO_CAO_THANG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-16-v7-bao-cao-thang.sql"
+# BAO-CAO-THANG-03 12/12/2026: get_trip_month kèm giá từng chuyến bằng migration này thay bản BAO-CAO-THANG-01.
+BAO_CAO_THANG_GIA_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-12-v7-bao-cao-thang-gia.sql"
 TIM_CONT_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-28-v7-tim-cont-khach-thang.sql"  # TIM-CONT-01, KHACH-THANG-01
 # KHACH-THANG-02 28/11/2026: get_month_customers (thêm nợ đầu tháng, còn nợ cuối tháng) bằng migration này thay bản KHACH-THANG-01.
 SO_THANG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-28-v7-khach-thang-so-thang.sql"
@@ -180,9 +182,11 @@ class FeeSqlSync(unittest.TestCase):
         with self.subTest(name="get_month_end_totals"):
             self.assertEqual(definition(TONG_NO_THANG_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_month_end_totals"),
                              definition(canonical, "FUNCTION", "get_month_end_totals"))
-        report = BAO_CAO_THANG_MIGRATION.read_text(encoding="utf-8")
-        with self.subTest(name="get_trip_month"):
-            self.assertEqual(definition(report, "FUNCTION", "get_trip_month"), definition(canonical, "FUNCTION", "get_trip_month"))
+        with self.subTest(name="get_trip_month", latest="bao-cao-thang-gia"):
+            self.assertEqual(definition(BAO_CAO_THANG_GIA_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_trip_month"),
+                             definition(canonical, "FUNCTION", "get_trip_month"))
+            self.assertNotEqual(definition(BAO_CAO_THANG_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_trip_month"),
+                                definition(canonical, "FUNCTION", "get_trip_month"))   # bản BAO-CAO-THANG-01 đã được thay
         tim_cont = TIM_CONT_MIGRATION.read_text(encoding="utf-8")
         with self.subTest(name="find_container"):
             self.assertEqual(definition(tim_cont, "FUNCTION", "find_container"), definition(canonical, "FUNCTION", "find_container"))
