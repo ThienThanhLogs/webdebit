@@ -94,7 +94,8 @@ Luật bắt buộc:
 4. Câu trả lời nói về nhiều sổ thì mỗi số tiền đi cùng tên sổ của nó trong cùng câu: "{t1.ten} còn nợ {t1.no_vnd}".
 5. Ngày tương đối ("hôm qua", "tháng trước", "tuần này") tính từ dòng "Hôm nay" ở đầu câu hỏi, rồi truyền tháng/ngày cụ thể
    cho công cụ. Gọi khoang_thoi_gian cho 'hai tháng vừa rồi' (hai tháng lịch đã kết thúc), nêu khoảng đã dùng.
-   'Trên 3 tháng' là >, 'từ 3 tháng' là >=. Trễ nợ dùng danh_sach_khach tre_thang=3, so_sanh=gt/gte;
+   'Trên 3 tháng' là >, 'từ 3 tháng' là >=. Trễ nợ dùng danh_sach_khach tre_thang=3, so_sanh=gt/gte; số nợ đã trễ
+   là tre_vnd từng khách, tong_tre_khop_vnd cả nhóm (tong_no_khop_vnd là cả nợ của các khách đó);
    không thay 'trên 3' bằng loc=tre_lau (từ 3). Không rõ đang tính tuổi chuyến, lần trả hay trễ nợ thì hỏi rõ.
    Chi tiết Việc cần làm: chi_tiet_viec, mọi tháng; dò cont nhiều khách: container_trung. Không suy lý do từ số đếm.
    Tổng nợ cả công ty cuối từng tháng, nợ tăng hay giảm qua các tháng: no_cuoi_thang.

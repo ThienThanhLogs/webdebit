@@ -11,7 +11,8 @@
   ngày tương đối ("tháng trước", "hôm qua", tính theo giờ VN lúc dựng câu), công cụ lỗi (khách không có, tháng sai: không được
   nói số), và tên trò chuyện có chữ chèn (bộ câu cài sẵn một tên nhóm giả chứa lệnh và số bịa, không cần dữ liệu thật).
 
-    v7_zalo_bot_eval.py [--limit N] [--model M] [--cap-usd K] [--bo cu|hermes] [--cau-them FILE] [--loi-dan FILE] [--muc-nghi M] [--yes]
+    v7_zalo_bot_eval.py [--limit N] [--model M] [--cap-usd K] [--bo cu|hermes] [--cau-them FILE] [--loi-dan FILE] [--muc-nghi M]
+        [--lan K] [--kho] [--yes]
 
 `--bo` (11/12/2026): chấm bộ cũ hay Hermes web ở chế độ kênh Zalo, hỏi qua bộ não đang chạy (`cham_hai_bo.py`), vì Hermes chỉ tra
 sổ được qua socket của bộ não; tiền tính vào hạn mức ngày riêng của câu chấm (`cham_hai_bo.CAP_USD`, không theo `--cap-usd`), câu
@@ -26,6 +27,10 @@ ngày; số đếm ra chữ số; `tu_dau` giữ k chữ đầu của tên; `mau
 Tham số "{thang_nay}", "{thang_truoc}", "{hom_nay}" tính theo giờ VN lúc dựng câu, để đáp án luôn theo sổ hôm đó. Đáp án đầu là
 đáp án chính; câu khớp một đáp án nào là `dung`, không khớp thì chấm theo đáp án chính. Lựa chọn nào không tính được thì cả câu
 `bo_qua`.
+
+`--lan K` (12/12/2026) hỏi mỗi câu K lần và báo pass@1, pass^K (`cham_lan.py`); `--kho` chỉ chạy tập câu khó (`cau_kho.py`; câu thật
+thêm khóa `"kho": true` để vào tập này). Mục có `"nhap": true` là bản nháp từ câu bị báo sai (`bao_sai_nhap.py`, chưa có `dap_an`):
+bộ chấm bỏ qua cho tới khi người điền đáp án và xóa khóa `nhap`; các khóa `nguon`, `luc`, `ghi_chu`, `tra_loi_bi_che` chỉ để người đọc.
 """
 
 from __future__ import annotations
@@ -280,7 +285,8 @@ def _grade(answer: model.Answer, case: Case) -> str:
     return "sai_so" if typed - expected else "thieu"
 
 
-CAU_THAT_KEYS = {"cau", "nhom", "dap_an", "kho"}
+CAU_THAT_KEYS = {"cau", "nhom", "dap_an", "kho", "nhap"}
+NOTE_KEYS = {"nguon", "luc", "ghi_chu", "tra_loi_bi_che"}   # chữ cho người điền đáp án (`bao_sai_nhap.py`), bộ chấm bỏ qua
 ANSWER_KEYS = {"phai_co", "khong_so", "im_duoc"}
 REF_KEYS = {"cong_cu", "tham_so", "truong", "tu_dau", "mau"}
 ZERO_WORDS = ["0 đ", "hết nợ", "không còn nợ", "không nợ", "đã trả hết"]
@@ -301,6 +307,9 @@ def extra_cases(path: Path, ctx: tools.Context) -> tuple[list[Case], int]:
             continue
         if not isinstance(item, dict) or not _valid_item(item):
             raise ValueError("cau_them_sai_khuon")
+        if item.get("nhap"):   # bản nháp từ câu báo sai (`bao_sai_nhap.py`): chưa có đáp án, người điền rồi xóa khóa `nhap`
+            skipped += 1
+            continue
         options = [_answer_case(ctx, f"that_{index}", item, answer, results) for answer in item["dap_an"]]
         found = [option for option in options if option is not None]
         if len(found) < len(options):
@@ -311,11 +320,13 @@ def extra_cases(path: Path, ctx: tools.Context) -> tuple[list[Case], int]:
 
 
 def _valid_item(item: object) -> bool:
-    if not isinstance(item, dict) or not {"cau", "dap_an"} <= set(item) <= CAU_THAT_KEYS:
+    if not isinstance(item, dict) or not {"cau", "dap_an"} <= set(item) <= CAU_THAT_KEYS | NOTE_KEYS:
         return False
     answers = item["dap_an"]
-    return (isinstance(item["cau"], str) and bool(item["cau"].strip()) and isinstance(item.get("nhom", ""), str)
-            and isinstance(item.get("kho", False), bool) and isinstance(answers, list) and bool(answers) and all(_valid_answer(answer) for answer in answers))
+    flags_ok = all(isinstance(item.get(flag, False), bool) for flag in ("kho", "nhap"))
+    return (isinstance(item["cau"], str) and bool(item["cau"].strip()) and isinstance(item.get("nhom", ""), str) and flags_ok
+            and all(isinstance(item.get(key, ""), str) for key in NOTE_KEYS) and isinstance(answers, list)
+            and (bool(answers) or item.get("nhap") is True) and all(_valid_answer(answer) for answer in answers))
 
 
 def _valid_answer(answer: object) -> bool:
