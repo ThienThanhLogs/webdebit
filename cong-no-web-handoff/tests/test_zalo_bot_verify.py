@@ -164,6 +164,62 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(problems[0].text.endswith("999.999 đ") and problems[1].text.endswith("7 triệu"))
 
 
+MONTHS = [{"thang": "2026-09", "tong_thang": {"total_vnd": "1500000"}}, {"thang": "2026-10", "tong_thang": {"total_vnd": "2500000"}},
+          {"thang": "2026-11", "tong_thang": {"total_vnd": "3500000"}}]
+
+
+class RewriteCauseTests(unittest.TestCase):
+    """Các bản nháp Hermes bị trả lại 5–12/12/2026 dù số có nguồn (đọc `state.db`, số và tên ở đây là giả): mỗi lần trả lại là một vòng
+    model nữa, chừng 9 giây. Kiểm số tiền không đổi."""
+
+    def test_clock_time_with_seconds_is_a_time(self):
+        self.assertEqual(codes("Lượt kiểm booking gần nhất lúc 22:05:39, lượt sau lúc 22:35."), [])
+        self.assertEqual(codes("Lượt kiểm lúc 22:05:39 thấy 900 đ."), ["unknown_amount"])
+
+    def test_months_in_the_results_can_be_listed_and_ranged(self):
+        for draft in ("Thu theo tháng 9, 10 và 11 đều có phiếu.", "3 tháng vừa kết thúc (9–11/2026):", "3 tháng đã kết thúc (9 đến 11):",
+                      "Tháng 9 đến tháng 11 thu đều."):
+            with self.subTest(draft=draft):
+                self.assertEqual(codes(draft, MONTHS), [])
+        self.assertEqual(codes("Thu theo tháng 9, 10 và 11 đều có phiếu."), ["unknown_number", "unknown_number"])   # tháng không có nguồn
+        self.assertEqual(codes("Khách A còn nợ 900.", MONTHS), ["unknown_number"])
+        self.assertEqual(codes("Tháng 9 thu 10 triệu.", MONTHS), ["unknown_amount"])
+
+    def test_day_hour_and_range_words(self):
+        self.assertEqual(codes("Năm âm lịch tính từ mùng 1 Tết; trả khoảng 11 giờ 38, lúc 15h20; trễ 3 đến 6 tháng, 1 tới 2 chuyến."), [])
+        self.assertEqual(codes("Khách giờ còn 300."), ["unknown_number"])     # "giờ" là bây giờ: vẫn kiểm
+        self.assertEqual(codes("Có 3 đến 6 còn nợ."), ["unknown_number", "unknown_number"])
+
+    def test_report_counts_job_end_and_price_dates_can_be_cited(self):
+        data = [{"tong": {"ALL": {"chi_web": 3, "lech_ngay": 2, "khong_booking": 1}}},
+                {"viec": [{"name": "booking", "ended": "2026-12-11T22:05:39+07:00"}]},
+                {"bang_gia": [{"valid_from": "2026-11-01", "gia_vnd": "1500000"}]}]
+        text, spans = verify.fill("{t1.tong.ALL.chi_web} chuyến chỉ có trên web, {t1.tong.ALL.lech_ngay} lệch ngày, "
+                                  "{t1.tong.ALL.khong_booking} không booking. Lượt trước xong {t2.viec.0.ended}. Giá từ {t3.bang_gia.0.valid_from}.",
+                                  data)
+        self.assertEqual(text, "3 chuyến chỉ có trên web, 2 lệch ngày, 1 không booking. Lượt trước xong 22:05 11/12/2026. "
+                               "Giá từ 01/11/2026.")
+        self.assertEqual(verify.check_text(text, spans, data), [])
+
+    def test_typed_book_name_right_before_its_amount_names_the_book(self):
+        self.assertEqual(model.mixed_books("KHACH A còn nợ {t1.no_vnd}, nhiều hơn Khách B còn nợ {t2.no_vnd}.", PROBE), [])
+        self.assertEqual(model.mixed_books("Sổ 11 nợ {t1.no_vnd}, sổ mã 22 nợ {t2.no_vnd}.", PROBE), [])
+        self.assertEqual(model.mixed_books("{t2.ten} nợ ít, KHACH A còn nợ {t1.no_vnd} và quá hạn {t1.qua_han_vnd}.", PROBE), [])
+        # Tên gần nhất trước số phải đúng sổ của số đó: đổi chỗ, hay hai tên rồi mới hai số, vẫn bị trả lại.
+        self.assertEqual(model.mixed_books("KHACH A còn nợ {t2.no_vnd}, KHACH B còn nợ {t1.no_vnd}.", PROBE),
+                         ["nhieu_so_thieu_ten «{t2.no_vnd}»", "nhieu_so_thieu_ten «{t1.no_vnd}»"])
+        self.assertEqual(model.mixed_books("KHACH A và KHACH B nợ lần lượt {t1.no_vnd} và {t2.no_vnd}.", PROBE),
+                         ["nhieu_so_thieu_ten «{t1.no_vnd}»"])
+        self.assertEqual(model.mixed_books("Sổ 33 nợ {t1.no_vnd}, KHACH B nợ {t2.no_vnd}.", PROBE), ["nhieu_so_thieu_ten «{t1.no_vnd}»"])
+
+    def test_a_typed_name_must_be_the_whole_name(self):
+        named = [{**PROBE[0], "ten": "A TANK SR"}, {**PROBE[1], "ten": "A TANK"}]
+        self.assertEqual(model.mixed_books("A TANK SR nợ {t1.no_vnd}, A TANK nợ {t2.no_vnd}.", named), [])
+        self.assertEqual(model.mixed_books("A TANK SR nợ {t2.no_vnd}, A TANK nợ {t1.no_vnd}.", named),
+                         ["nhieu_so_thieu_ten «{t2.no_vnd}»", "nhieu_so_thieu_ten «{t1.no_vnd}»"])
+        self.assertEqual(model.mixed_books("TANK nợ {t1.no_vnd}, A TANK nợ {t2.no_vnd}.", named), ["nhieu_so_thieu_ten «{t1.no_vnd}»"])
+
+
 class AuditProbeTests(unittest.TestCase):
     """F1: số bịa viết theo mọi kiểu thường gặp đều bị chặn (trước 23/11 chỉ ba dòng đầu bị chặn)."""
 

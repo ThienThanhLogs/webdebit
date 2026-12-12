@@ -13,9 +13,10 @@
      "khoảng/gần/hơn…" ngay trước và đúng chiều ("hơn" thì số thật không nhỏ hơn, "gần" thì không lớn hơn); `0 đ` gõ tay luôn bị
      chặn (số 0 phải là chỗ trống); số âm gõ tay phải có đúng giá trị âm đó;
    - số nhóm chữ số không kèm đơn vị, và số trơn từ 4 chữ số, phải trùng một giá trị trong kết quả công cụ (năm 2000–2099 được);
-   - số nhỏ (tới 3 chữ số) trơn phải trùng một số trong kết quả công cụ, hoặc đứng cạnh từ đếm ("3 chuyến", "tháng 10");
+   - số nhỏ (tới 3 chữ số) trơn phải trùng một số trong kết quả công cụ (kể cả số tháng của trường tháng/ngày "2026-09"), hoặc
+     đứng cạnh từ đếm ("3 chuyến", "tháng 10", "mùng 1", "lúc 15", "3 đến 6 tháng");
    - phần trăm phải trùng một tỉ lệ trong kết quả công cụ (công cụ `tinh`).
-   Phần bot vừa điền từ trường tiền và tên được che trước khi kiểm; ngày, giờ dạng dd/mm/yyyy, hh:mm, yyyy-mm-dd cũng được che.
+   Phần bot vừa điền từ trường tiền và tên được che trước khi kiểm; ngày, giờ dạng dd/mm/yyyy, hh:mm(:ss), yyyy-mm-dd cũng được che.
    Tên sổ có chữ số mà model gõ lại đúng như trường tên trong kết quả công cụ cũng được che (`name_patterns`, 4/12/2026), và số
    thứ tự đầu dòng ("1. ", "2) ") không phải số liệu.
 
@@ -43,7 +44,7 @@ APPROX = re.compile(r"(khoảng|khoang|xấp xỉ|xap xi|chừng|tầm|cỡ|đ�
 ABOVE = ("hơn", "hon", "trên", "tren")
 BELOW = ("gần", "gan", "dưới", "duoi")
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:[+-]\d{2}:\d{2}|Z)?)?\b|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"
-                  r"|\b\d{1,2}/\d{4}\b|\b\d{1,2}:\d{2}\b|\b\d{4}-\d{2}\b")
+                  r"|\b\d{1,2}/\d{4}\b|\b\d{1,2}:\d{2}(?::\d{2})?\b|\b\d{4}-\d{2}\b")
 NUMBER = re.compile(
     r"(?<![\w.,'’])(-\s?)?"
     r"(\d{1,3}(?:([.,'’ ])\d{3})(?:\3\d{3})*(?![\d])|\d+(?:[.,]\d+)?)"     # nhóm 3 chữ số cùng một dấu, hoặc số trơn/thập phân
@@ -56,12 +57,14 @@ PERCENT = re.compile(r"\s*(%|phần trăm|phan tram)")
 COUNT_AFTER = re.compile(
     r"\s*(chuyen|khach|so|phieu|thang|ngay|tuan|nam|gio|phut|giay|lan|cont|container|xe|tai xe|nguoi|tin|nhom|muc|dong|hang|"
     r"cau|viec|booking|buoc|ky|lo|tab|tieng|cot|loai|mat hang|file|trang|thao tac|dieu chinh|khoan|cuoc|bang|ban|"
-    r"loi|canh bao|van de|tac vu|dich vu|luot)(?![a-z])")
+    r"loi|canh bao|van de|tac vu|dich vu|luot|h)(?![a-z])")
 # "2 chỗ cần xem": so trên chữ còn dấu, vì bỏ dấu thì "chỗ" lẫn với "cho" ("trả 300 cho khách" không phải số đếm).
 COUNT_AFTER_MARKED = re.compile(r"\s*chỗ(?![a-zà-ỹđ])")
-# Khoảng hai số nhỏ trước từ đếm ("trễ 3–6 tháng", "1-2 chuyến"): số đầu khoảng cũng là số đếm.
-RANGE_AFTER = re.compile(r"\s*[-–—]\s*\d{1,3}(?![\d.,])")
-COUNT_BEFORE = re.compile(r"(thang|ngay|nam|quy|tuan|lan|lan thu|ma|so|top|hang|buoc|muc|ky|thu|phien|tab|trang|nhom|lo)\s*$")
+# Khoảng hai số nhỏ trước từ đếm ("trễ 3–6 tháng", "1-2 chuyến", "3 đến 6 tháng"): số đầu khoảng cũng là số đếm.
+RANGE_AFTER = re.compile(r"\s*(?:[-–—]|den|toi)\s*\d{1,3}(?![\d.,])")
+# "mùng 1", "lúc 15", "11 giờ 38" (12/12/2026: 9 bản nháp bị trả lại vì giờ, ngày âm lịch viết kiểu này). "giờ" chỉ sau một số: "giờ còn
+# 300" (giờ là bây giờ) vẫn kiểm.
+COUNT_BEFORE = re.compile(r"(thang|ngay|nam|quy|tuan|lan|lan thu|ma|so|top|hang|buoc|muc|ky|thu|phien|tab|trang|nhom|lo|mung|luc|\d\s*gio)\s*$")
 YEARS = range(2000, 2100)
 URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 # Số thứ tự đầu dòng của danh sách ("1. Tên", "2) Tên"): không phải số liệu. Chỉ tới 2 chữ số, ngay sau là ". " hay ") ".
@@ -85,13 +88,18 @@ NAME_FIELDS = frozenset({"ten", "name", "display_name", "customer_name", "mat_ha
                          "cot", "khu", "vai_tro", "loai", "ly_do_xu_ly", "cach_hieu"})
 # `last`, `next`: lượt chạy trước, sau của việc định kỳ (`may_chay`); 11/12/2026 bộ chấm thấy bot không nói được giờ lượt kiểm booking.
 MONTH_FIELDS = frozenset({"thang", "month", "den_thang_no", "thang_no_cu_nhat"})   # cùng các trường `*_month`; giá trị có thể là ngày mùng 1
+# `started`, `ended`: lần chạy của việc định kỳ (`may_chay`); `valid_from`, `valid_to`: hiệu lực dòng bảng giá (`bang_gia`). 12/12/2026: bản
+# nháp trỏ các trường này bị trả lại "không trích được", Hermes phải viết lại lần hai.
 DATE_FIELDS = frozenset({"thang", "ngay", "tu_ngay", "den_ngay", "den_thang_no", "tra_lan_cuoi", "chuyen_gan_nhat", "thang_no_cu_nhat", "luc",
-                         "as_of", "month", "date", "day", "at", "checked_at", "finished_at", "started_at", "last", "next"})
+                         "as_of", "month", "date", "day", "at", "checked_at", "finished_at", "started_at", "last", "next",
+                         "started", "ended", "valid_from", "valid_to"})
 # Số đếm API đặt tên tiếng Anh (`tong_quan` hôm nay: chuyến, phiếu, phiếu hủy; `bang_thu` tháng: số khách trả). 7/12/2026: bản nháp
 # trỏ `tong_thang.customers`, `hom_nay.trips` bị trả lại "không trích được", Hermes phải viết lại lần hai. Số chuyến theo booking, Sheet,
 # web, số thiếu, số việc của Báo cáo tháng (`bao_cao_thang` `tong.ALL.web`): 11/12/2026 bộ chấm thấy bot không nói được số chuyến tháng.
 COUNT_FIELDS = frozenset({"nam", "tong", "khach_id", "customer_id", "ma_chuyen", "ma_dong_goc", "count", "total", "ready_count", "reapply_count",
-                          "customers", "trips", "receipts", "voids", "booking", "sheet", "web", "thieu", "issues"})
+                          "customers", "trips", "receipts", "voids", "booking", "sheet", "web", "thieu", "issues",
+                          # các cột còn lại của tổng Báo cáo tháng (`v7_month_report.summary`), đều là số chuyến (12/12/2026)
+                          "khong_booking", "lech_ngay", "khong_ngay", "chep", "ngoai", "chi_web", "web_thieu", "web_chua", "thieu_web"})
 
 
 class FillError(ValueError):
@@ -262,6 +270,11 @@ def _collect(results: Iterable[object]) -> tuple[set[int], set[int], set[int], s
                 number = _decimal(str(node))
                 if number is not None:
                     percents.add(abs(number))
+            if field_kind(key) == "date" and isinstance(node, str):
+                # Tháng có trong kết quả ("2026-09", "2026-09-01"): "tháng 9, 10 và 11", "(9 đến 11)" là số tháng có nguồn (12/12/2026).
+                month = re.match(r"\d{4}-(0[1-9]|1[0-2])(?:-|$)", node.strip())
+                if month:
+                    numbers.add(int(month.group(1)))
             value = _as_vnd(node)
             if value is None:
                 return

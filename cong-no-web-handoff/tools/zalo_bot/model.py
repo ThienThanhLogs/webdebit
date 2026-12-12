@@ -280,7 +280,9 @@ def _sentences(text: str) -> list[str]:
 
 
 def mixed_books(draft: str, results: list[dict]) -> list[str]:
-    """F2: số tiền của nhiều sổ trong một câu trả lời thì mỗi số tiền phải cùng câu với tên sổ của nó ({tN.ten}, cùng N)."""
+    """F2: số tiền của nhiều sổ trong một câu trả lời thì mỗi số tiền phải cùng câu với tên sổ của nó: chỗ trống {tN.ten} cùng N,
+    hay (12/12/2026) tên sổ gần nhất đứng trước số đó trong câu là sổ đó, viết bằng chỗ trống tên, gõ lại nguyên tên trong kết quả
+    hay "sổ <mã>". Hermes hay gõ lại tên ("A còn nợ {t2.no_vnd}, B còn nợ {t3.no_vnd}"): 5 bản nháp 11–12/12 bị trả lại vì vậy."""
     owners: dict[int, object] = {}
     for match in verify.PLACEHOLDER.finditer(draft):
         index, path = int(match.group(1)), match.group(2)
@@ -290,11 +292,45 @@ def mixed_books(draft: str, results: list[dict]) -> list[str]:
         return []
     problems = []
     for sentence in _sentences(draft):
+        mentions = _book_mentions(sentence, results, set(owners.values()))
         for match in verify.PLACEHOLDER.finditer(sentence):
             index = int(match.group(1))
-            if index in owners and match.group(2).endswith("_vnd") and f"{{t{index}.ten}}" not in sentence:
+            if index not in owners or not match.group(2).endswith("_vnd") or f"{{t{index}.ten}}" in sentence:
+                continue
+            near = [book for at, book in mentions if at < match.start()]
+            if not near or near[-1] != owners[index]:
                 problems.append(f"nhieu_so_thieu_ten «{match.group(0)}»")
     return problems
+
+
+def _book_mentions(sentence: str, results: list[dict], books: set[object]) -> list[tuple[int, object]]:
+    """(vị trí, mã sổ) của các lần câu nêu một sổ trong `books`: chỗ trống {tN.ten}, nguyên tên sổ gõ lại (bỏ dấu, không phân biệt
+    hoa thường; tên dài trước, để "A TANK" không khớp trong "A TANK SR"; tên trùng giữa hai sổ thì không tính), "sổ <mã>"."""
+    found: list[tuple[int, object]] = []
+    for match in verify.PLACEHOLDER.finditer(sentence):
+        index = int(match.group(1))
+        if match.group(2) == ".ten" and 1 <= index <= len(results) and results[index - 1].get("khach_id") in books:
+            found.append((match.start(), results[index - 1]["khach_id"]))
+    names: dict[str, set[object]] = {}
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        name = result.get("ten")
+        if result.get("khach_id") in books and isinstance(name, str) and len(name.strip()) >= 3:
+            names.setdefault("".join(verify._fold_char(ch) for ch in name.strip()), set()).add(result["khach_id"])
+    fold = verify.PLACEHOLDER.sub(lambda match: " " * len(match.group(0)), "".join(verify._fold_char(ch) for ch in sentence))
+    taken: list[tuple[int, int]] = []
+    for name in sorted(names, key=len, reverse=True):
+        if len(names[name]) != 1:
+            continue
+        for match in re.finditer(r"(?<!\w)" + re.escape(name) + r"(?!\w)", fold):
+            if not any(start < match.end() and match.start() < end for start, end in taken):
+                taken.append(match.span())
+                found.append((match.start(), next(iter(names[name]))))
+    for match in re.finditer(r"sổ\s*(?:mã\s*)?(\d{1,7})(?!\d)", sentence.lower()):
+        if int(match.group(1)) in books:
+            found.append((match.start(), int(match.group(1))))
+    return sorted(found, key=lambda pair: pair[0])
 
 
 class Answerer:
