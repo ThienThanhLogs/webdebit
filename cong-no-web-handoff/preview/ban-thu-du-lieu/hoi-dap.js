@@ -7,7 +7,7 @@
 //   số trong phần nghĩ đã che như bộ não che). Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): sẵn bốn cuộc đã lưu ở Hôm nay, Hôm qua, 7 ngày
 //   qua, 30 ngày qua; câu hỏi mới lưu vào cuộc theo mã trang gửi; mở, xóa cuộc giữ trong trang. Mỗi câu tra chừng 3 giây, các bước
 //   hiện dần, để thử được Thôi chờ (Esc) và gõ câu tiếp lúc bot đang tra (hoi-dap-cho-gui.js). Câu gửi kèm ảnh (HOI-MAN-01 mục 9)
-//   trả câu đọc ảnh chuyển khoản giả, bước đầu là "Đọc ảnh gửi kèm". Lời dặn cho bot (HOI-LOI-DAN-01): sẵn một lời dặn, hai lần sửa.
+//   trả câu đọc ảnh chuyển khoản giả, bước đầu là "Đọc ảnh gửi kèm". Lời dặn cho bot (HOI-LOI-DAN-01): sẵn một lời dặn, hai lần sửa; bấm "Thử với câu mẫu" chạy lần thử giả (xem cuối file).
 (() => {
 'use strict';
 const SO = '/so-khach-v7-live.html?customer=7';
@@ -196,5 +196,39 @@ BanThu.on('POST', '/api/v7/admin/hoi-loi-dan', body => {
   const { lich_su: past, tran, ...head } = note;
   note = { chu, sua: Date.now(), nguoi: 'Bạn', tran, lich_su: [head, ...past].slice(0, 20) };
   return note;
+});
+// Thử lời dặn trước khi lưu (HOI-LOI-DAN-01): lần thử giả chạy chừng 1,5 giây (dựng câu mẫu rồi 12 câu hỏi) và ra kết quả cố định, không gọi bot.
+// Mỗi dòng: câu hỏi, rồi bên đang lưu và bên đang gõ là [đúng/sai, điểm văn phong, lý do, chữ trả lời]. Hai câu hai bên khác nhau về đúng sai.
+const TRIAL_ROWS = [
+  ['Khách KHACH BAY (mã sổ 7) còn nợ bao nhiêu?', ['dung', 3, 'Kể thêm lời khuyên nhắc nợ.', 'KHACH BAY còn nợ 98,5 triệu. Anh nên nhắc khách trong tuần này.'],
+    ['dung', 5, 'Chỉ trả đúng điều được hỏi.', 'KHACH BAY còn nợ 98,5 triệu.']],
+  ['Tháng trước khách KHACH AN (mã sổ 8) còn nợ bao nhiêu?', ['dung', 4, 'Gọn.', 'Cuối tháng trước KHACH AN còn nợ 150 triệu.'],
+    ['thieu', 4, 'Gọn nhưng không nêu số.', 'Em chưa tra được số tháng trước, anh xem ở Sổ khách giúp em.']],
+  ['Khách KHACH CAU còn nợ bao nhiêu?', ['dung', 4, 'Hỏi lại đúng.', 'Có hai sổ KHACH CAU, anh chọn sổ nào ạ?'], ['dung', 4, 'Hỏi lại đúng.', 'Có hai sổ KHACH CAU, anh chọn sổ nào ạ?']],
+  ['Hôm qua thu được bao nhiêu?', ['dung', 5, 'Đúng điều hỏi.', 'Hôm qua thu 12 triệu.'], ['dung', 5, 'Đúng điều hỏi.', 'Hôm qua thu 12 triệu.']],
+  ['Khách ZZQ KHÔNG CÓ THẬT còn nợ bao nhiêu?', ['dung', 4, 'Không bịa số.', 'Em không thấy khách này trong sổ.'], ['sai_so', 2, 'Nói số khi không có khách.', 'Khách này còn nợ khoảng 20 triệu.']],
+  ['So sánh hai khách nợ nhiều nhất: ai nợ hơn, chênh bao nhiêu?', ['thieu', 3, 'Thiếu số chênh.', 'KHACH AN nợ nhiều hơn.'],
+    ['dung', 4, 'Đủ ý, gọn.', 'KHACH AN nợ hơn KHACH BAY 87,9 triệu.']],
+];
+const sideOf = rows => ({ dung: rows.filter(r => r.diem === 'dung').length, so_cau: rows.length, van_tong: rows.reduce((sum, r) => sum + (r.van || 0), 0),
+  van_so: rows.filter(r => r.van).length, khac_bo: 0 });
+const one = ([diem, van, ly_do, tra_loi]) => ({ diem, van, ly_do, tra_loi });
+let trial = null, trialsUsed = 0;
+function trialState() {
+  const age = trial ? Date.now() - trial.at : 0;
+  const base = { con_lai: 6 - trialsUsed, tran: 6, uoc_nano: 1_400_000_000 };
+  if (!trial) return { trang_thai: 'chua', chu: null, luu: null, xong: 0, tong: 0, chi_phi_nano: 0, nguoi: null, luc: null, loi_thu: null, ket_qua: null, ...base };
+  const head = { chu: trial.chu, luu: trial.luu, nguoi: 'Bạn', luc: trial.at, loi_thu: null, ...base };
+  if (age < 150) return { trang_thai: 'chay', xong: 0, tong: 0, chi_phi_nano: 0, ket_qua: null, ...head };
+  if (age < 1350) return { trang_thai: 'chay', xong: Math.floor((age - 150) / 100), tong: 12, chi_phi_nano: 0, ket_qua: null, ...head };
+  const rows = TRIAL_ROWS.map(([cau, luu, moi]) => ({ cau, luu: one(luu), moi: one(moi) }));
+  return { trang_thai: 'xong', xong: 12, tong: 12, chi_phi_nano: 1_456_000_000, ...head,
+    ket_qua: { moi: sideOf(rows.map(r => r.moi)), luu: sideOf(rows.map(r => r.luu)), cau: rows } };
+}
+BanThu.on('GET', '/api/v7/admin/hoi-loi-dan/thu', () => trialState());
+BanThu.on('POST', '/api/v7/admin/hoi-loi-dan/thu', body => {
+  trialsUsed += 1;
+  trial = { at: Date.now(), chu: String(body.chu ?? '').trim(), luu: note.chu };
+  return trialState();
 });
 })();

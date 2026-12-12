@@ -3,7 +3,8 @@
  *
  * Chỉ quản lý thấy nút: trang của người dùng có <html data-role="user"> (QUYEN-01), và API cũng chặn. Hộp là <dialog> thật
  * (showModal: chặn trang sau, Esc đóng, tiêu điểm về nút). Esc khi còn chữ chưa lưu thì không đóng mà nhắc bấm Thôi. Xóa hết chữ
- * rồi bấm "Bỏ lời dặn" là bot trả lời như mặc định. "Dùng lại" chép một bản cũ vào ô, chưa lưu. Chữ gán bằng textContent. */
+ * rồi bấm "Bỏ lời dặn" là bot trả lời như mặc định. "Dùng lại" chép một bản cũ vào ô, chưa lưu. Chữ gán bằng textContent.
+ * Mỗi lần chữ hay trạng thái đổi, hộp báo `hdt-ld-doi` ({ saved, typed }) cho khối "Thử trước khi lưu". */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -34,6 +35,7 @@
     els.count.textContent = `${els.box.value.length.toLocaleString('vi-VN')}/${MAX.toLocaleString('vi-VN')} chữ`;
     els.save.disabled = busy || !dirty();
     els.save.textContent = !typed() && saved ? 'Bỏ lời dặn' : 'Lưu lời dặn';
+    dialog.dispatchEvent(new CustomEvent('hdt-ld-doi', { detail: { saved, typed: typed() } }));   // cho khối Thử (hoi-dap-loi-dan-thu.js)
   }
 
   function version(row) {

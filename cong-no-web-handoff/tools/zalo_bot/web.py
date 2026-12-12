@@ -69,6 +69,7 @@ from . import (
     nghi,
     nhom_zalo,
     protocol,
+    thu_loi_dan,
     tools,
     trang_zalo,
 )
@@ -119,7 +120,7 @@ class Flag:
 def parse(line: bytes) -> (Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Unpin | ghim.Open | cuoc.ListChats | cuoc.GetChat
                           | cuoc.DeleteChat | trang_zalo.Overview | trang_zalo.ViewChat | trang_zalo.Send | trang_zalo.ViewPhoto
                           | nhom_zalo.ListGroups | nhom_zalo.Toggle | loi_dan.Read | loi_dan.Write | cham_hai_bo.Ask
-                          | cham_van_phong.Judge):
+                          | cham_van_phong.Judge | thu_loi_dan.Read | thu_loi_dan.Start):
     """Một dòng từ API → `Ping`, `Ask` hoặc `Flag`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
     if len(line) > MAX_LINE:
         raise ProtocolError("line_too_long")
@@ -156,7 +157,7 @@ def parse(line: bytes) -> (Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.U
         return Flag(data["ref"], login)
     other = (ghim.parse(kind, data, login) or cuoc.parse(kind, data, login) or trang_zalo.parse(kind, data, login)
              or nhom_zalo.parse(kind, data, login) or loi_dan.parse(kind, data, login) or cham_hai_bo.parse(kind, data, login)
-             or cham_van_phong.parse(kind, data, login))
+             or cham_van_phong.parse(kind, data, login) or thu_loi_dan.parse(kind, data, login))
     if other is not None:
         return other
     raise ProtocolError("bad_type")
@@ -320,6 +321,8 @@ class WebChannel:
                 writer.write(await cham_hai_bo.handle(self, event))  # bộ câu mẫu chấm bộ cũ và Hermes ở chế độ Zalo
             elif isinstance(event, cham_van_phong.EVENTS):
                 writer.write(await cham_van_phong.handle(self, event))   # chấm văn phong câu trả lời bằng Haiku (bộ chấm)
+            elif isinstance(event, thu_loi_dan.EVENTS):
+                writer.write(await thu_loi_dan.handle(self, event))      # thử lời dặn trước khi lưu (HOI-LOI-DAN-01)
             else:
                 writer.write(await self.ask(event, writer))
             await writer.drain()
