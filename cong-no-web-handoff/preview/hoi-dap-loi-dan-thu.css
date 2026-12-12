@@ -24,7 +24,7 @@
 .hdt-ld-thu-hoi{margin:0;font-size:14px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
 .hdt-ld-thu-hai{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .hdt-ld-thu-ben{min-width:0;display:flex;flex-direction:column;gap:4px}
-.hdt-ld-thu-ben-ten{margin:0;color:var(--ink-3);font-size:12px;font-weight:600}
+.hdt-ld-thu-ben-ten{margin:0;color:var(--ink-3);font-size:13px;font-weight:600}
 .hdt-ld-thu-nhan{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0;color:var(--ink-2);font-size:13px}
 .hdt-ld-thu-diem{padding:1px 8px;border-radius:999px;background:var(--line-soft);font-weight:600}
 .hdt-ld-thu-diem[data-diem="dung"]{background:var(--ok-soft);color:var(--ok)}

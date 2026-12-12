@@ -22,7 +22,16 @@ from test_zalo_bot_cham_hai_bo import BOSS, STAFF, service  # noqa: E402
 from test_zalo_bot_cham_van_phong import Haiku, verdict  # noqa: E402
 from test_zalo_bot_eval import NOW, Opener  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
-from zalo_bot import cham_van_phong, loi_dan, model, protocol, thu_chay, thu_loi_dan, tools, webapi  # noqa: E402
+from zalo_bot import (  # noqa: E402
+    cham_van_phong,
+    loi_dan,
+    model,
+    protocol,
+    thu_chay,
+    thu_loi_dan,
+    tools,
+    webapi,
+)
 from zalo_bot import eval as bot_eval  # noqa: E402
 from zalo_bot import web as web_channel  # noqa: E402
 from zalo_bot.budget import Budget  # noqa: E402
@@ -122,7 +131,7 @@ class TrialTests(unittest.TestCase):
         self.assertEqual((body["con_lai"], body["tran"]), (thu_loi_dan.MAX_PER_DAY - 1, thu_loi_dan.MAX_PER_DAY))
         self.assertEqual(body["chi_phi_nano"], 16 * 1000 + 16 * HAIKU_COST)
         # Mỗi câu hỏi đúng hai lần với đúng lời dặn của từng bên; người hỏi là người bấm; lời dặn đang lưu không đổi.
-        self.assertEqual(sorted((call[2] for call in brain.calls)), ["Cũ"] * 8 + ["Mới"] * 8)
+        self.assertEqual(sorted(call[2] for call in brain.calls), ["Cũ"] * 8 + ["Mới"] * 8)
         self.assertEqual({call[0] for call in brain.calls}, {BOSS.login})
         self.assertEqual(svc.loi_dan.text(), "Cũ")
         self.assertEqual([log["outcome"] for log in svc.logs], ["thu_loi_dan"])
@@ -246,7 +255,7 @@ class ApiTests(unittest.TestCase):
     def transport(self, payload, timeout):
         self.sent.append(payload)
         event = web_channel.parse(json.dumps(payload).encode())
-        channel = NS(service=self.svc, user=lambda login: {BOSS.login: BOSS, STAFF.login: STAFF}.get(login))
+        channel = NS(service=self.svc, user={BOSS.login: BOSS, STAFF.login: STAFF}.get)
         return json.loads(asyncio.run(thu_loi_dan.handle(channel, event)))
 
     def test_only_admin_can_reach_the_path(self):
@@ -278,9 +287,9 @@ class ApiTests(unittest.TestCase):
                                   ("het_luot", 429, "LOI_DAN_THU_HET_LUOT"), ("het_han_muc", 429, "LOI_DAN_THU_HET_HAN_MUC"),
                                   ("sai", 400, "LOI_DAN_SAI"), ("chua_san_sang", 503, "LOI_DAN_LOI"), ("khong_quyen", 503, "LOI_DAN_LOI")):
             reply = {"v": 1, "type": "thu_loi_dan_xem", "ok": False, "loi": loi}
-            with patch.object(v7_hoi_loi_dan_thu.v7_hoi, "HOI", NS(transport=lambda payload, timeout, reply=reply: reply)):
-                with self.assertRaises(ApiError) as caught:
-                    v7_hoi_loi_dan_thu.start(json.dumps({"chu": "x"}).encode(), BOSS.login)
+            bot = NS(transport=lambda payload, timeout, reply=reply: reply)
+            with patch.object(v7_hoi_loi_dan_thu.v7_hoi, "HOI", bot), self.assertRaises(ApiError) as caught:
+                v7_hoi_loi_dan_thu.start(json.dumps({"chu": "x"}).encode(), BOSS.login)
             self.assertEqual((caught.exception.status, caught.exception.code, loi), (status, code, loi))
 
     def test_a_dead_bot_or_an_odd_reply_is_503(self):
