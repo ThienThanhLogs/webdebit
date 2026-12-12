@@ -205,12 +205,14 @@
     const left = [[onWeb.filter(row => row.web.amount_vnd == null).length, 'chưa có giá hoặc chờ kiểm'],
       [onWeb.filter(row => row.web.amount_vnd != null && !counted(row.web)).length, 'tính vào nợ tháng khác']]
       .filter(([n]) => n).map(([n, text]) => `${number(n)} cont ${text}`);
+    // Số 0 ghi "–" như cột Phát sinh của hàng khách, để hai chỗ đọc giống nhau.
+    const sum = value => (F.sum([value]) === 0n ? '<span class="muted">–</span>' : number(value.toString()));
     const line = (label, value, cls = '') => `<tr class="${cls}"><th scope="row" colspan="6">${label}</th><td class="num">${value}</td><td></td></tr>`;
-    const sums = [line(`Cộng ${number(inSum.length)} cont${left.length ? ` <span class="muted">· ${left.join(' · ')}, không cộng</span>` : ''}`, number(contSum.toString()))];
+    const sums = [line(`Cộng ${number(inSum.length)} cont${left.length ? ` <span class="muted">· ${left.join(' · ')}, không cộng</span>` : ''}`, sum(contSum))];
     if (item.charges_vnd != null) {
       const other = F.sum([item.charges_vnd]) - contSum;
       if (other !== 0n) sums.push(line('Khoản khác: VAT, phí lẻ, điều chỉnh', `${other > 0n ? '+ ' : '− '}${number((other > 0n ? other : -other).toString())}`));
-      sums.push(line(`Phát sinh ${esc(monthTitle(body.month).toLowerCase())}`, number(item.charges_vnd), 'total'));
+      sums.push(line(`Phát sinh ${esc(monthTitle(body.month).toLowerCase())}`, sum(item.charges_vnd), 'total'));
     }
     const head = '<tr><th scope="col">Container</th><th scope="col">Ngày chuyến</th><th scope="col">Booking</th><th scope="col">Web</th>'
       + '<th scope="col" class="num">Đơn giá</th><th scope="col" class="num">Phụ phí</th><th scope="col" class="num">Thành tiền</th><th scope="col">Tình trạng</th></tr>';
