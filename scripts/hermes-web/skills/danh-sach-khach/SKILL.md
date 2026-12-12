@@ -15,7 +15,5 @@ Hỏi nhiều khách theo điều kiện (hơn 10 khách, hay lọc, hay xếp k
   `tre_vnd` (từng khách), `tong_tre_khop_vnd` (cả nhóm).
 - Có `khach_id` từng dòng: tra tiếp `no_khach`, `so_khach_thang` không cần `tim_khach`.
 
-Màn: từ 3 khách gọi `dung_man` `loai` `bang`, `nguon` `tN.khach` (tN là mã kết quả `danh_sach_khach`), cột chọn theo câu hỏi
-trong `ten` (Khách), `no_vnd` (Còn nợ), `qua_han_vnd` (Quá hạn), `qua_han_lau_vnd` (Trễ từ 3 tháng), `tre_vnd` (Đã trễ), `thang_no_cu_nhat` (Nợ từ
-tháng), `tra_lan_cuoi` (Trả lần cuối), `so_ngay_tu_lan_tra` (Số ngày chưa trả), `mat_hang` (Mặt hàng); tối đa 6 cột. Chữ nêu số
-khách khớp, tổng, khách đầu; `so_khach_khop` lớn hơn số dòng thì nói còn bao nhiêu và mời mở Tổng quan.
+Màn: muốn xem từ 3 khách thì gọi `man_co_san` `danh_sach_khach` với đúng `loc`, `xep`, `mat_hang`, `tre_thang`, `so_sanh`,
+`toi_da` (thay cho `danh_sach_khach` và `dung_man`; bot chọn cột), rồi viết chữ theo `goi_y`.

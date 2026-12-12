@@ -1090,6 +1090,7 @@ test('Trang Hỏi đáp: kẹp giấy chọn ảnh, dán ảnh vào ô gõ; ản
   // Ảnh không vào sessionStorage: chỉ cờ "có ảnh".
   assert.equal(await page.evaluate(() => sessionStorage.getItem('hoi-dap-v1').includes('du_lieu')), false);
   assert.equal(await page.evaluate(() => globalThis.HoiDapChung.buocTen('doc_anh')), 'Đọc ảnh gửi kèm');
+  assert.equal(await page.evaluate(() => globalThis.HoiDapChung.buocTen('man_co_san')), 'Tra và dựng màn');
   // Câu sau không mang ảnh cũ; ↑ không gọi lại câu mặc định của ảnh.
   await page.fill('#hdt-cau', 'Câu chữ');
   await page.keyboard.press('Enter');

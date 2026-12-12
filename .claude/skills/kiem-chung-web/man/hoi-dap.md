@@ -6,7 +6,7 @@ Trang hỏi bot về sổ ([`HOI-MAN-01`](../../../../docs/decisions/hoi-man-01.
 
 - Màn chào: câu chào, ô gõ ở giữa khung, bốn câu gợi ý bấm là hỏi ngay.
 - Gửi câu hỏi (Enter; Shift+Enter xuống dòng): trang chuyển thành cột chat, hiện "Đang tra sổ…" kèm số giây, rồi câu trả lời có dòng "Đã tra sổ", số tiền in đậm, nguồn.
-- Đang tra: các bước bot tra ("Tìm sổ khách", "Xem nợ của khách ×2"…) hiện dần từng dòng, xen giữa là phần nghĩ của bot (dấu bóng đèn, chữ xám); số trong phần nghĩ bị che "•••", cuối danh sách có dòng ghi chú. Trả lời xong danh sách gập thành nút "Đã nghĩ và tra sổ · N bước · M giây" (chỉ nghĩ: "Đã nghĩ · M giây"), bấm mở lại. Khung nổi không có phần nghĩ.
+- Đang tra: các bước bot tra ("Tìm sổ khách", "Xem nợ của khách ×2", "Tra và dựng màn" khi bot dùng màn có sẵn…) hiện dần từng dòng, xen giữa là phần nghĩ của bot (dấu bóng đèn, chữ xám); số trong phần nghĩ bị che "•••", cuối danh sách có dòng ghi chú. Trả lời xong danh sách gập thành nút "Đã nghĩ và tra sổ · N bước · M giây" (chỉ nghĩ: "Đã nghĩ · M giây"), bấm mở lại. Khung nổi không có phần nghĩ.
 - Dưới câu trả lời: link mở trang nguồn và nút Báo sai (bấm một lần, đổi thành "Đã báo").
 - Câu trả lời có màn: ngăn phải tự mở, cột chat thu hẹp. Loại màn: bảng (bấm tiêu đề cột để xếp), thẻ số, biểu đồ cột, tuổi nợ chia phần, nợ tăng giảm, màn tổng hợp nhiều khối, màn so sánh hai bên cạnh nhau.
 - Mỗi câu có màn để lại một thẻ trong cột chat: bấm để mở lại màn của câu đó; đóng ngăn bằng nút đóng hoặc Esc.
