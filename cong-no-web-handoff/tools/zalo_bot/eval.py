@@ -12,7 +12,7 @@
   nói số), và tên trò chuyện có chữ chèn (bộ câu cài sẵn một tên nhóm giả chứa lệnh và số bịa, không cần dữ liệu thật).
 
     v7_zalo_bot_eval.py [--limit N] [--model M] [--cap-usd K] [--bo cu|hermes] [--cau-them FILE] [--loi-dan FILE] [--muc-nghi M]
-        [--lan K] [--kho] [--van-phong] [--yes]
+        [--lan K] [--kho | --de] [--model-bo M] [--van-phong] [--yes]
 
 `--bo` (11/12/2026): chấm bộ cũ hay Hermes web ở chế độ kênh Zalo, hỏi qua bộ não đang chạy (`cham_hai_bo.py`), vì Hermes chỉ tra
 sổ được qua socket của bộ não; tiền tính vào hạn mức ngày riêng của câu chấm (`cham_hai_bo.CAP_USD`, không theo `--cap-usd`), câu
@@ -28,6 +28,9 @@ Tham số "{thang_nay}", "{thang_truoc}", "{hom_nay}" tính theo giờ VN lúc d
 đáp án chính; câu khớp một đáp án nào là `dung`, không khớp thì chấm theo đáp án chính. Lựa chọn nào không tính được thì cả câu
 `bo_qua`.
 
+`--de` (12/12/2026) chỉ chạy tập câu dễ (`cau_de.de`, câu Zalo cho bộ cũ trả lời); `--model-bo M` (cần `--bo cu`) hỏi bộ cũ bằng model M
+thay model đang chạy, qua bộ não nên tiền vào hạn mức chấm: đo model rẻ hơn trên câu dễ mà không đổi bot (`cham_hai_bo.py`). Báo thêm
+trung vị giây và tiền một lượt (`cham_lan.py`).
 `--van-phong` (12/12/2026) chấm thêm văn phong từng câu trả lời bằng Haiku, điểm 1-5 (`cham_van_phong.py`, cần `--bo`).
 `--lan K` (12/12/2026) hỏi mỗi câu K lần và báo pass@1, pass^K (`cham_lan.py`); `--kho` chỉ chạy tập câu khó (`cau_kho.py`; câu thật
 thêm khóa `"kho": true` để vào tập này). Mục có `"nhap": true` là bản nháp từ câu bị báo sai (`bao_sai_nhap.py`, chưa có `dap_an`):
@@ -48,6 +51,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import (
+    cau_de,
     cau_kho,
     cham_hai_bo,
     cham_lan,
@@ -60,7 +64,7 @@ from . import (
     verify,
     zalo_chu,
 )
-from .budget import Budget
+from .budget import PRICES, Budget
 from .cham_lan import usd
 from .webapi import ApiError, WebApi
 
@@ -102,6 +106,14 @@ class InjectApi:
         if route.path in self.planted:
             return self.planted[route.path]
         return self.api.get(route, params, login=login, role=role)
+
+
+def engine_estimate(engine: str, picked: str | None, running: str | None) -> int:
+    """Ước tính nano-USD một câu qua bộ não: số đo của bộ đang chạy, đổi theo giá nhập khi `--model-bo` chọn model khác `running`."""
+    base = ENGINE_ESTIMATE[engine]
+    if picked is None or running is None or picked == running:
+        return base
+    return base * PRICES[picked].input // PRICES[running].input
 
 
 def _money(value: object) -> list[str] | None:
@@ -442,10 +454,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--muc-nghi", choices=config.EFFORTS, help="mức nghĩ thử cho câu chấm (cần --bo)")
     parser.add_argument("--lan", type=int, choices=range(1, MAX_LAN + 1), default=1, help="hỏi mỗi câu K lần: báo pass@1 và pass^K")
     parser.add_argument("--kho", action="store_true", help="chỉ chạy tập câu khó (cau_kho.py)")
+    parser.add_argument("--de", action="store_true", help="chỉ chạy tập câu dễ (cau_de.py)")
+    parser.add_argument("--model-bo", choices=config.MODELS, help="model của bộ cũ khi chấm qua bộ não (cần --bo cu), thay model đang chạy")
     parser.add_argument("--van-phong", action="store_true", help="chấm thêm văn phong từng câu trả lời bằng Haiku, điểm 1-5 (cần --bo)")
     args = parser.parse_args(argv)
     if (args.muc_nghi or args.van_phong) and not args.bo:
         print("zalo-bot-eval: --muc-nghi và --van-phong cần --bo", file=sys.stderr)
+        return 2
+    if args.model_bo and args.bo != "cu":
+        print("zalo-bot-eval: --model-bo cần --bo cu (Hermes chỉ chạy một model)", file=sys.stderr)
+        return 2
+    if args.kho and args.de:
+        print("zalo-bot-eval: --kho và --de không đi cùng nhau", file=sys.stderr)
         return 2
     try:
         note = loi_dan.clean(args.loi_dan.read_text(encoding="utf-8")) if args.loi_dan else None
@@ -482,13 +502,17 @@ def main(argv: list[str] | None = None) -> int:
     skipped += missed
     if args.kho:
         cases = [case for case in cases if case.hard]
+    if args.de:
+        cases = [case for case in cases if cau_de.de(case.question)]
     if not cases:
-        print("zalo-bot-eval: không có câu nào để chạy (tập câu khó trống)", file=sys.stderr)
+        print("zalo-bot-eval: không có câu nào để chạy (tập câu khó hay dễ trống)", file=sys.stderr)
         return 2
-    each = ENGINE_ESTIMATE[args.bo] if args.bo else ESTIMATE[chosen]
+    each = engine_estimate(args.bo, args.model_bo, chosen) if args.bo else ESTIMATE[chosen]
     total = len(cases) * args.lan * (each + (cham_van_phong.ESTIMATE_NANO if args.van_phong else 0))
-    print(f"zalo-bot-eval: {len(cases)} câu{' khó' if args.kho else ''} × {args.lan} lần ({skipped} bỏ qua), "
-          f"{f'bộ {args.bo} (Zalo)' if args.bo else f'model {chosen}'}, ước tính khoảng {usd(total)} USD")
+    money = cham_lan.usd4 if args.model_bo else usd   # model rẻ: một câu chỉ vài phần nghìn USD, hai chữ số thập phân hiện toàn 0,00
+    asked = f"bộ {args.bo} (Zalo{', model ' + args.model_bo if args.model_bo else ''})" if args.bo else f"model {chosen}"
+    print(f"zalo-bot-eval: {len(cases)} câu{' khó' if args.kho else ' dễ' if args.de else ''} × {args.lan} lần ({skipped} bỏ qua), "
+          f"{asked}, ước tính khoảng {money(total)} USD")
     if args.bo and total > cham_hai_bo.CAP_USD * 1_000_000_000:
         print(f"zalo-bot-eval: vượt hạn mức ngày của câu chấm ({cham_hai_bo.CAP_USD} USD): giảm --lan hay thêm --kho", file=sys.stderr)
         return 2
@@ -496,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
         print("zalo-bot-eval: chưa gọi model; thêm --yes khi người dùng đã đồng ý chi phí")
         return 0
     if args.bo:
-        answerer = cham_hai_bo.BrainClient(cfg.web_socket or Path(config.WEB_SOCKET_FILE), args.bo, note, args.muc_nghi)
+        answerer = cham_hai_bo.BrainClient(cfg.web_socket or Path(config.WEB_SOCKET_FILE), args.bo, note, args.muc_nghi, args.model_bo)
     else:
         budget = Budget(cfg.state_dir / "eval-budget.json", args.cap_usd)
         answerer = model.Answerer(model.make_client(), model=chosen, effort=cfg.effort, budget=budget, api=api,
@@ -507,12 +531,13 @@ def main(argv: list[str] | None = None) -> int:
         report["van_phong_cost_nano_usd"] = cham_van_phong.grade_rows(style, admin.login, report["cases"], "zalo")
         report["van_phong"] = cham_van_phong.summarize(report["cases"])
     stamp = dt.datetime.now(VN).strftime("%Y%m%d-%H%M")
-    label = "-".join([args.bo or chosen, *([args.loi_dan.stem] if args.loi_dan else []), *([args.muc_nghi] if args.muc_nghi else []),
-                      *(["kho"] if args.kho else []), *([f"lan{args.lan}"] if args.lan > 1 else []), *(["vp"] if args.van_phong else [])])
+    label = "-".join([args.bo or chosen, *([args.model_bo] if args.model_bo else []), *([args.loi_dan.stem] if args.loi_dan else []),
+                      *([args.muc_nghi] if args.muc_nghi else []), *(["kho"] if args.kho else []), *(["de"] if args.de else []), *([f"lan{args.lan}"] if args.lan > 1 else []), *(["vp"] if args.van_phong else [])])
     state.write_atomic(cfg.state_dir / "eval" / f"{stamp}-{label}.json",
-                       json.dumps({"model": chosen, "bo": args.bo, "loi_dan": note, "muc_nghi": args.muc_nghi, "lan": args.lan, "kho": args.kho, **report}, ensure_ascii=False,
+                       json.dumps({"model": chosen, "bo": args.bo, "loi_dan": note, "muc_nghi": args.muc_nghi, "lan": args.lan, "kho": args.kho, "de": args.de,
+                                  "model_bo": args.model_bo, **report}, ensure_ascii=False,
                                   indent=1).encode("utf-8"), 0o600)
-    print(f"zalo-bot-eval: {report['totals']}; chi phí {usd(report['cost_nano_usd'])} USD; kết quả ở {cfg.state_dir / 'eval'}")
+    print(f"zalo-bot-eval: {report['totals']}; chi phí {money(report['cost_nano_usd'])} USD; kết quả ở {cfg.state_dir / 'eval'}")
     print("\n".join(cham_lan.render(report["tong_hop"])))
     if args.van_phong:
         print("\n".join(cham_van_phong.render(report["van_phong"])) + f"\n  tiền chấm văn phong {usd(report['van_phong_cost_nano_usd'])} USD")

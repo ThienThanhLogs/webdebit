@@ -8,6 +8,9 @@ mỗi câu K lần, rồi tính theo từng nhóm (chuẩn tau-bench):
 
 Chỉ tính câu máy chấm được: `xem_tay` (câu thật chưa có đáp án) và `bo_qua` không vào mẫu số. Con số là số đếm nguyên, không
 tên khách; tên câu (mã) chỉ nằm ở file kết quả trên hao.
+
+Kèm tốc độ và tiền (đo model rẻ hơn trên câu dễ, 12/12/2026): trung vị thời gian trả lời của các lượt `answered` và tiền trung bình
+một lượt (cả câu trả lời, nhưng không gồm tiền chấm văn phong).
 """
 
 from __future__ import annotations
@@ -19,6 +22,25 @@ def usd(nano: int) -> str:
     """nano-USD → "1,23" (USD, hai chữ số thập phân), số nguyên để không có số thực ở đường tính tiền."""
     cents = (nano + 5_000_000) // 10_000_000
     return f"{cents // 100},{cents % 100:02d}"
+
+
+def usd4(nano: int) -> str:
+    """nano-USD → "0,0123" (USD, bốn chữ số thập phân): tiền một câu của model rẻ chỉ vài phần nghìn USD, hai chữ số hiện toàn 0,00."""
+    units = (nano + 50_000) // 100_000
+    return f"{units // 10_000},{units % 10_000:04d}"
+
+
+def tenth(value: int, divisor: int) -> str:
+    """Số nguyên chia `divisor`, một chữ số thập phân, không dùng số thực: 3250, 1000 → "3,3"."""
+    units = (value * 10 + divisor // 2) // divisor
+    return f"{units // 10},{units % 10}"
+
+
+def median(values: list[int]) -> int:
+    """Trung vị số nguyên (hai số giữa thì lấy trung bình làm tròn xuống); danh sách trống là 0."""
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    return 0 if not ordered else ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) // 2
 
 
 def percent(part: int, whole: int) -> int:
@@ -45,7 +67,9 @@ def summarize(rows: list[dict], lan: int, engine: str = "bot") -> dict:
         return {case: results for case, results in scores.items() if keep(meta[case])}
 
     groups = sorted({row["group"] for row in graded})
+    spoken = [row.get("latency_ms", 0) for row in rows if row["outcome"] == "answered"]
     return {"lan": lan, "chung": _bucket(scores), "kho": _bucket(pick(lambda row: row["hard"])),
+            "trung_vi_ms": median(spoken), "nano_moi_luot": sum(row.get("cost_nano_usd", 0) for row in rows) // len(rows) if rows else 0,
             "theo_nhom": {group: _bucket(pick(lambda row, group=group: row["group"] == group)) for group in groups},
             "xem_tay": sum(1 for row in rows if row["score"] == "xem_tay"),
             "het_han_muc": sum(1 for row in rows if row["outcome"] == "over_budget"),
@@ -66,6 +90,8 @@ def render(summary: dict) -> list[str]:
     if summary["kho"]["cau"]:
         out.append(_line("tập khó", summary["kho"], lan))
     out += [_line(group, bucket, lan) for group, bucket in summary["theo_nhom"].items()]
+    if summary.get("trung_vi_ms") or summary.get("nano_moi_luot"):
+        out.append(f"  trung vị {tenth(summary['trung_vi_ms'], 1000)} giây một câu trả lời được; tiền trung bình {usd4(summary['nano_moi_luot'])} USD một lượt")
     out.append(f"  sai cả {lan} lần: {len(summary['sai_han'])} câu; lúc đúng lúc sai: {len(summary['lung_lay'])} câu; "
                f"chưa chấm máy được (xem tay): {summary['xem_tay']} lượt")
     if summary["het_han_muc"] or summary["khac_bo"]:

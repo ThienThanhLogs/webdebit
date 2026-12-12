@@ -107,7 +107,10 @@ class SocketTests(unittest.TestCase):
                     {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "buoc": True},
                     {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "loi_dan": 5},
                     {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "loi_dan": "x" * 2001},
-                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "muc_nghi": "max"}):
+                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "muc_nghi": "max"},
+                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "model": "claude-lạ-9"},
+                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "model": 5},
+                    {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "hermes", "model": "claude-haiku-5-5"}):
             with self.subTest(raw=raw), self.assertRaises(ProtocolError):
                 web_channel.parse(json.dumps({"v": protocol.VERSION, **raw}).encode())
 
@@ -121,6 +124,18 @@ class NoteAnswerer(FakeAnswerer):
 
     def answer(self, user, question, history=(), **kwargs):
         self.calls.append(self.notes())
+        return self.reply
+
+
+class ModelAnswerer(FakeAnswerer):
+    """Ghi model của bản sao đang trả lời, như `Answerer.model`."""
+
+    def __init__(self, answer, name):
+        super().__init__(answer)
+        self.model, self.seen = name, []
+
+    def answer(self, user, question, history=(), **kwargs):
+        self.seen.append(self.model)
         return self.reply
 
 
@@ -153,6 +168,14 @@ class EvalBudgetTests(unittest.TestCase):
         self.assertEqual(herm.calls, ["Một câu thôi.", "", "Lời dặn đang lưu"])
         clone = cham_hai_bo.with_note(herm, "Một câu thôi.")
         self.assertEqual((clone.fallback.notes(), old.notes()), ("Một câu thôi.", "Lời dặn đang lưu"))
+
+    def test_a_trial_model_applies_to_that_question_only_and_only_for_the_old_engine(self):
+        """12/12/2026: đo Haiku trên câu dễ qua bộ não (tiền vào hạn mức chấm) mà bot đang chạy vẫn dùng model của nó."""
+        old = ModelAnswerer(model.Answer("Còn 5 đ.", "answered"), "claude-sonnet-5-5")
+        svc = service(None, old)
+        ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu", "model": "claude-haiku-5-5"})
+        ask(svc, {"type": "cham_hoi", "login": BOSS.login, "text": "x", "bo": "cu"})
+        self.assertEqual((old.seen, old.model), (["claude-haiku-5-5", "claude-sonnet-5-5"], "claude-sonnet-5-5"))   # bản sao đổi, bộ thật không
 
     def test_a_trial_effort_applies_to_that_question_only(self):
         """12/12/2026: đo Hermes ở mức nghĩ thấp hơn `high` của container mà không đổi bot đang trả lời người thật."""
@@ -219,6 +242,16 @@ class ClientTests(unittest.TestCase):
             conn.sent = b""
             cham_hai_bo.BrainClient(Path("/run/x.sock"), "hermes", None, "medium").answer(BOSS, "khách A?")
         self.assertEqual((json.loads(conn.sent)["muc_nghi"], "loi_dan" in json.loads(conn.sent)), ("medium", False))
+        with patch.object(cham_hai_bo.socket, "AF_UNIX", 1, create=True), \
+                patch.object(cham_hai_bo.socket, "socket", lambda *a: conn):
+            conn.sent = b""
+            cham_hai_bo.BrainClient(Path("/run/x.sock"), "cu", model_name="claude-haiku-5-5").answer(BOSS, "khách A?")
+        self.assertEqual(json.loads(conn.sent)["model"], "claude-haiku-5-5")
+        with patch.object(cham_hai_bo.socket, "AF_UNIX", 1, create=True), \
+                patch.object(cham_hai_bo.socket, "socket", lambda *a: conn):
+            conn.sent = b""
+            cham_hai_bo.BrainClient(Path("/run/x.sock"), "cu").answer(BOSS, "khách A?")
+        self.assertNotIn("model", json.loads(conn.sent))
 
     def test_refusals_and_broken_sockets_are_errors(self):
         cases = ((FakeConn(b'{"v":1,"type":"cham_dap","ok":false,"loi":"khong_quyen"}\n'), ["khong_quyen"]),
@@ -299,7 +332,7 @@ class EvalOptionTests(unittest.TestCase):
         asked = []
 
         class Client:
-            def __init__(self, path, engine, note=None, effort=None):
+            def __init__(self, path, engine, note=None, effort=None, model_name=None):
                 self.engine, self.note, self.effort = engine, note, effort
 
             def answer(self, user, question):

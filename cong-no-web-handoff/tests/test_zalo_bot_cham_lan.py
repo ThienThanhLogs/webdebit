@@ -16,12 +16,23 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_zalo_bot_eval import ADMIN, NOW, Opener  # noqa: E402
-from zalo_bot import cau_kho, cham_hai_bo, cham_lan, config, model, tools, webapi  # noqa: E402
+from zalo_bot import (  # noqa: E402
+    cau_de,
+    cau_kho,
+    cham_hai_bo,
+    cham_lan,
+    config,
+    model,
+    tools,
+    webapi,
+)
 from zalo_bot import eval as bot_eval  # noqa: E402
 
 
-def row(case_id, group, score, hard=False, outcome="answered", engine="bot"):
-    return {"id": case_id, "group": group, "hard": hard, "score": score, "outcome": outcome, "engine": engine}
+def row(case_id, group, score, hard=False, outcome="answered", engine="bot", latency_ms=None, cost=None):
+    extra = {"latency_ms": latency_ms} if latency_ms is not None else {}
+    return {"id": case_id, "group": group, "hard": hard, "score": score, "outcome": outcome, "engine": engine,
+            **extra, **({"cost_nano_usd": cost} if cost is not None else {})}
 
 
 class SummaryTests(unittest.TestCase):
@@ -54,6 +65,24 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(lines[0], "  chung: pass@1 2/3 lượt (67%), pass^3 1/2 câu (50%)")
         self.assertTrue(lines[1].startswith("  tập khó: pass@1 2/3"))
         self.assertEqual((cham_lan.percent(1, 3), cham_lan.percent(1, 0), cham_lan.percent(5, 5)), (33, 0, 100))
+
+
+    def test_median_seconds_and_cost_per_trial_for_the_cheaper_model_comparison(self):
+        """12/12/2026: đo Haiku 5.5 cho câu dễ cần tốc độ và tiền một lượt cạnh pass@1, pass^k."""
+        rows = [row("a", "g", "dung", latency_ms=3000, cost=1_000_000), row("b", "g", "dung", latency_ms=1000, cost=2_000_000),
+                row("c", "g", "dung", latency_ms=2000, cost=3_000_000),
+                row("d", "g", "khong_tra_loi", outcome="over_budget", latency_ms=90_000, cost=0)]   # lượt hết hạn mức không tính vào tốc độ
+        got = cham_lan.summarize(rows, 1)
+        self.assertEqual((got["trung_vi_ms"], got["nano_moi_luot"]), (2000, 1_500_000))
+        self.assertIn("  trung vị 2,0 giây một câu trả lời được; tiền trung bình 0,0015 USD một lượt", cham_lan.render(got))
+
+    def test_speed_and_cost_need_no_timing_in_old_rows_and_empty_runs(self):
+        got = cham_lan.summarize([row("a", "g", "dung")], 1)   # file kết quả cũ không có latency_ms, cost_nano_usd
+        self.assertEqual((got["trung_vi_ms"], got["nano_moi_luot"]), (0, 0))
+        self.assertFalse(any("trung vị" in line for line in cham_lan.render(got)))
+        self.assertEqual((cham_lan.median([]), cham_lan.median([4, 1, 3, 2]), cham_lan.median([5])), (0, 2, 5))
+        self.assertEqual((cham_lan.tenth(3250, 1000), cham_lan.tenth(950, 1000), cham_lan.usd4(12_345_678), cham_lan.usd4(0)),
+                         ("3,3", "1,0", "0,0123", "0,0000"))
 
 
 class RunTests(unittest.TestCase):
@@ -102,8 +131,36 @@ class HardSetTests(unittest.TestCase):
             cau_kho.add_cases(self.ctx, rows, lambda *args, **flags: added.append(args), lambda name, customer: name)
             names[3] = "Khách A"
             cau_kho.add_cases(self.ctx, rows, lambda *args, **flags: added.append(args), lambda name, customer: name)
+        added = [item for item in added if not item[0].startswith("no_tre")]   # hai câu nợ trễ có test riêng
         self.assertEqual([item[0] for item in added], ["so_sanh", "top_3", "so_sanh"])   # tên trùng: không còn câu ba khách
         self.assertEqual(added[1][3:], (["Khách A"], ["Khách B"], ["Khách C"]))
+
+    def test_late_debt_cases_ask_both_comparisons_and_take_the_total_from_the_tool(self):
+        """12/12/2026: "nợ trễ trên/từ N tháng" — bộ cũ từng lấy nhầm tổng nợ cả khách; đáp án là `tong_tre_khop_vnd` của công cụ."""
+        asked = []
+
+        def run(ctx, name, args):
+            asked.append((name, args))
+            return {"tong_tre_khop_vnd": "1500000" if args["so_sanh"] == "gt" else "2500000", "tong_no_khop_vnd": "9999999"}, None
+
+        added = []
+        with patch.object(cau_kho.tools, "run", run):
+            cau_kho.add_cases(self.ctx, [], lambda *args, **flags: added.append(args), lambda name, customer: name)
+        self.assertEqual(asked, [("danh_sach_khach", {"tre_thang": 3, "so_sanh": "gt", "toi_da": 1}),
+                                 ("danh_sach_khach", {"tre_thang": 3, "so_sanh": "gte", "toi_da": 1})])
+        self.assertEqual([(item[0], item[1], item[3]) for item in added],
+                         [("no_tre_gt", "no_tre", ["1.500.000 đ"]), ("no_tre_gte", "no_tre", ["2.500.000 đ"])])
+        self.assertIn("trên 3 tháng", added[0][2])
+        self.assertIn("từ 3 tháng trở lên", added[1][2])
+        self.assertIn("no_tre", cau_kho.HARD_GROUPS)
+        self.assertFalse(any(cau_de.de(item[2]) for item in added))   # câu phân tích: Hermes trả lời, không phải bộ cũ
+
+    def test_late_debt_cases_are_skipped_when_the_tool_cannot_give_a_total_or_it_is_zero(self):
+        for result in (({}, "thieu_chi_tiet_thang_no"), ({"tong_tre_khop_vnd": "0"}, None), ({"tong_tre_khop_vnd": "x"}, None)):
+            added: list = []
+            with self.subTest(result=result), patch.object(cau_kho.tools, "run", lambda ctx, name, args, result=result: result):
+                cau_kho.add_cases(self.ctx, [], lambda *args, bucket=added, **flags: bucket.append(args), lambda name, customer: name)
+                self.assertEqual([item[3:] for item in added], [(None,), (None,)])   # `add` bỏ qua câu có đáp án None
 
     def test_real_questions_are_hard_by_flag_or_group(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -155,11 +212,54 @@ class MainTests(unittest.TestCase):
             with patch.object(bot_eval, "build", lambda ctx, limit: ([bot_eval.Case("a", "no_khach", "q", [["1 đ"]])], 0)):
                 code, _, err = self.run_main(["--model", "claude-sonnet-5-5", "--bo", "cu", "--kho"], folder)
         self.assertEqual(code, 2)
-        self.assertIn("tập câu khó trống", err)
+        self.assertIn("tập câu khó hay dễ trống", err)
+
+    def test_dry_run_of_the_easy_set_on_a_cheaper_model_prices_by_the_input_price(self):
+        """`--de` chỉ chạy câu dễ; `--model-bo` hỏi bộ cũ bằng model khác: ước tính đổi theo giá nhập, in bốn chữ số thập phân."""
+        easy = [bot_eval.Case(f"e{n}", "no_khach", f"Khách A (mã sổ {n}) còn nợ bao nhiêu?", [["1 đ"]]) for n in range(3)]
+        hard = [bot_eval.Case("h", "no_tre", "Nợ trễ trên 3 tháng của mọi khách tổng cộng là bao nhiêu?", [["1 đ"]], hard=True)]
+        with tempfile.TemporaryDirectory() as folder, patch.object(bot_eval, "build", lambda ctx, limit: (easy + hard, 0)):
+            code, cheap, _ = self.run_main(["--model", "claude-sonnet-5-5", "--bo", "cu", "--de", "--model-bo", "claude-haiku-5-5", "--lan", "3"], folder)
+            _, plain, _ = self.run_main(["--model", "claude-sonnet-5-5", "--bo", "cu", "--de"], folder)
+        self.assertEqual(code, 0)
+        self.assertIn("3 câu dễ × 3 lần (0 bỏ qua), bộ cu (Zalo, model claude-haiku-5-5), ước tính khoảng 0,0090 USD", cheap)   # 3 × 3 × 20M × 100/2000
+        self.assertIn("3 câu dễ × 1 lần (0 bỏ qua), bộ cu (Zalo), ước tính khoảng 0,06 USD", plain)   # model đang chạy: số đo 0,02 mỗi câu
+        self.assertEqual(cau_de.de(easy[0].question), True)
+
+    def test_easy_set_options_are_checked_before_anything_is_called(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for argv, said in ((["--bo", "hermes", "--model-bo", "claude-haiku-5-5"], "--model-bo cần --bo cu"),
+                               (["--model-bo", "claude-haiku-5-5"], "--model-bo cần --bo cu"),
+                               (["--bo", "cu", "--kho", "--de"], "--kho và --de không đi cùng nhau")):
+                with self.subTest(argv=argv):
+                    code, out, err = self.run_main(["--model", "claude-sonnet-5-5", *argv, "--yes"], folder)
+                    self.assertEqual((code, out), (2, ""))
+                    self.assertIn(said, err)
+
+    def test_real_run_of_the_easy_set_sends_the_model_and_reports_speed_and_cost(self):
+        asked, built = [], []
+
+        class Client:
+            def __init__(self, path, engine, note=None, effort=None, model_name=None):
+                built.append((engine, model_name))
+
+            def answer(self, user, question):
+                asked.append(question)
+                return model.Answer("Còn 1 đ.", "answered", cost_nano_usd=1_000_000, engine="bot")
+
+        easy = [bot_eval.Case("e1", "no_khach", "Khách A (mã sổ 7) còn nợ bao nhiêu?", [["1 đ"]])]
+        hard = [bot_eval.Case("h", "no_tre", "Nợ trễ trên 3 tháng của mọi khách tổng cộng là bao nhiêu?", [["1 đ"]], hard=True)]
+        with tempfile.TemporaryDirectory() as folder, patch.object(bot_eval, "build", lambda ctx, limit: (easy + hard, 0)):
+            code, out, _ = self.run_main(["--model", "claude-sonnet-5-5", "--bo", "cu", "--de", "--model-bo", "claude-haiku-5-5", "--yes"], folder, Client)
+            report = json.loads(next((Path(folder) / "state" / "eval").glob("*-cu-claude-haiku-5-5-de.json")).read_text(encoding="utf-8"))
+        self.assertEqual((code, built, asked), (0, [("cu", "claude-haiku-5-5")], ["Khách A (mã sổ 7) còn nợ bao nhiêu?"]))
+        self.assertEqual((report["de"], report["model_bo"], report["tong_hop"]["nano_moi_luot"]), (True, "claude-haiku-5-5", 1_000_000))
+        self.assertIn("chi phí 0,0010 USD", out)
+        self.assertIn("tiền trung bình 0,0010 USD một lượt", out)
 
     def test_real_run_saves_the_summary_and_prints_counts_only(self):
         class Client:
-            def __init__(self, path, engine, note=None, effort=None):
+            def __init__(self, path, engine, note=None, effort=None, model_name=None):
                 self.calls = 0
 
             def answer(self, user, question):

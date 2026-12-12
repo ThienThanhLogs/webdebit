@@ -517,3 +517,10 @@ tiền chấm trong hạn mức ngày riêng của câu chấm (30 USD).
    đang lưu dùng lại kết quả trong 1 giờ) trong hạn mức ngày riêng của câu chấm, không ăn hạn mức người hỏi thật. Thử không đổi lời
    dặn đang lưu hay câu trả lời cho người thật. Hướng do phiên điều phối giao 12/12/2026; cách làm là đề xuất của Claude, spec
    [hoi-loi-dan.md](../../specs/hoi-loi-dan.md#thử-lời-dặn-trước-khi-lưu-bổ-sung-12122026).
+5. **Đo Haiku 5.5 cho câu dễ (chỉ đo):** phiên điều phối chốt làm 12/12/2026 sau câu hỏi của người dùng. `--de` chạy tập câu dễ
+   (`cau_de.de`), `--model-bo` hỏi bộ cũ bằng model khác qua bộ não (dòng `cham_hoi` có khóa `model`, chỉ `bo: cu`, chỉ model trong
+   `config.MODELS`; Hermes chỉ chạy một model) với tiền trong hạn mức chấm; kết quả in thêm trung vị giây và tiền một lượt. **Không
+   đổi model đang chạy:** luật chọn model của người dùng (Q1, 4/12/2026) là "rẻ nhất không sai số tiền nào", đổi cần người dùng chốt
+   khi có số. Tập câu khó thêm nhóm `no_tre`: "nợ trễ trên N tháng" và "nợ trễ từ N tháng" (`gt`, `gte`), đáp án là
+   `tong_tre_khop_vnd` của `danh_sach_khach` (bộ cũ từng lấy nhầm tổng nợ cả khách, đã sửa ở #1004), để kiểm trước/sau mỗi lần đổi
+   công cụ hay lời dặn. Cách làm là đề xuất của Claude.
