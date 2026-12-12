@@ -303,7 +303,7 @@ class EvalOptionTests(unittest.TestCase):
         env = {config.USERS_ENV: str(people), config.STATE_ENV: str(Path(folder) / "state")}
 
         class Brain:
-            def __init__(self, path, engine, note=None, effort=None):
+            def __init__(self, path, engine, note=None, effort=None, model_name=None):
                 pass
 
             def answer(self, user, question):

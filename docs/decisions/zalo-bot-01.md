@@ -517,3 +517,19 @@ tiền chấm trong hạn mức ngày riêng của câu chấm (30 USD).
    đang lưu dùng lại kết quả trong 1 giờ) trong hạn mức ngày riêng của câu chấm, không ăn hạn mức người hỏi thật. Thử không đổi lời
    dặn đang lưu hay câu trả lời cho người thật. Hướng do phiên điều phối giao 12/12/2026; cách làm là đề xuất của Claude, spec
    [hoi-loi-dan.md](../../specs/hoi-loi-dan.md#thử-lời-dặn-trước-khi-lưu-bổ-sung-12122026).
+5. **Đo Haiku 5.5 cho câu dễ (chỉ đo):** phiên điều phối chốt làm 12/12/2026 sau câu hỏi của người dùng. `--de` chạy tập câu dễ
+   (`cau_de.de`), `--model-bo` hỏi bộ cũ bằng model khác qua bộ não (dòng `cham_hoi` có khóa `model`, chỉ `bo: cu`, chỉ model trong
+   `config.MODELS`; Hermes chỉ chạy một model) với tiền trong hạn mức chấm; kết quả in thêm trung vị giây và tiền một lượt. **Không
+   đổi model đang chạy:** luật chọn model của người dùng (Q1, 4/12/2026) là "rẻ nhất không sai số tiền nào", đổi cần người dùng chốt
+   khi có số. Tập câu khó thêm nhóm `no_tre`: "nợ trễ trên N tháng" và "nợ trễ từ N tháng" (`gt`, `gte`), đáp án là
+   `tong_tre_khop_vnd` của `danh_sach_khach` (bộ cũ từng lấy nhầm tổng nợ cả khách, đã sửa ở #1004), để kiểm trước/sau mỗi lần đổi
+   công cụ hay lời dặn; thêm nhóm `phan_tich` (tổng nợ quá hạn, số khách nợ trễ từ 3 tháng) gồm câu mà `cau_de.de` trả False. Phiên
+   điều phối chỉ ra 12/12/2026 (đo của `bot-goi-man`): chấm `--bo hermes` trên tập khó có 19-20 trên 26 lượt do bộ cũ trả lời vì câu dễ đi
+   bộ cũ; nên kết quả tách pass@1/pass^K theo bộ thật sự trả lời (`theo_bo`), số của Hermes là dòng "bộ hermes", cách đọc ở
+   [runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Cách làm là đề xuất của Claude.
+   Đã chạy trên `hao` 12/12/2026: đánh dấu `"kho": true` cho 8 câu thật sai ít nhất một lượt trong 12-18 lượt đã chạy (bản sao lưu
+   trước khi đánh dấu cạnh file); hiệu chỉnh rubric văn phong trên 24 câu trả lời đã chạy (12 câu đầu của bộ cũ trước khi bot gọn, 12 câu
+   của lượt chấm mới nhất) với điểm 1-5 do Claude chấm theo rubric thay người (chưa có điểm người): khớp đúng 13/24, lệch 1 điểm 11/24,
+   không câu nào lệch từ 2 điểm; phân loại chê (từ 2 điểm xuống) hay ưng khớp 24/24; Haiku cho điểm cao hơn 6 câu, thấp hơn 5 câu (không
+   lệch một chiều); tiền 0,0023 USD. Điểm thay người là bằng chứng yếu hơn điểm người thật: người dùng cho điểm một vài chục câu thì chạy
+   lại `--doi-chieu`.
