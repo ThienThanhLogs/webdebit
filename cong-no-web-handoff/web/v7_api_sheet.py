@@ -44,6 +44,7 @@ from v7_insurance_queue import (
 )
 from v7_ps_queue import load_ps_snapshot, project_ps
 from v7_psql import Psql
+from v7_road_queue import NOTE as ROAD_NOTE
 from v7_road_queue import (
     build_road_queue,
     load_road_snapshot,
@@ -56,6 +57,7 @@ from v7_sheet_queue import (
     load_snapshot,
     project_booking_prices,
     project_customer,
+    removed_trips,
 )
 from v7_sheet_task_keep import SOURCE_SCOPES, source_kept
 
@@ -333,9 +335,10 @@ def sheet_projection(runner: Psql, ledger: dict, actor: str) -> dict:
                       "suggested_books": suggested})
     # CHUYEN-KHONG-HOI-01: dòng chờ tab Sheet chỉ để xem; dòng người đã gán sang sổ khác thì không còn chờ ở sổ này.
     waiting = [row for row in result.get("waiting_items") or [] if trip_identity(row) not in assigned]
+    removed = result["removed_items"] + road_removed(ledger)
     return {**result, "items": items, "new_count": sum(r["sync_state"] == "NEW" and not r["closed"] for r in items),
             "conflict_count": sum(r["sync_state"] == "CONFLICT" and not r["closed"] for r in items),
-            "waiting_items": waiting, "waiting_count": len(waiting),
+            "waiting_items": waiting, "waiting_count": len(waiting), "removed_items": removed, "removed_count": len(removed),
             # GIA-BOOKING-01: gợi ý giá booking cho chuyến chưa có đơn giá, chỉ theo dòng đã gắn đúng sổ này (hàng chờ trước khi
             # nhận dòng chưa gắn sổ của cả nhà); Việc cần làm hiện nút điền, người vẫn bấm Ghi giá rồi Xác nhận.
             "booking_prices": project_booking_prices(base, ledger)}
@@ -356,6 +359,18 @@ def cached_road_queue(road: dict, prices: dict, customers: list) -> dict:
     with _ROAD_LOCK:
         _ROAD[:] = [road, prices, key, queue]
     return queue
+
+
+def road_removed(ledger: dict) -> list[dict]:
+    """Chuyến bộ đồng bộ mà road.json không còn dòng cùng container ±3 ngày (MAY-XOA-CHUYEN-01, bổ sung 12/12/2026): đi chung
+    `removed_items` với chuyến biển (chữ báo, nút Giữ, máy xóa sau một giờ). Thiếu hay hỏng road.json thì không báo, không đoán."""
+    if not any(trip.get("note") == ROAD_NOTE for trip in ledger.get("trips") or []) or not os.path.exists(ROAD_SNAPSHOT_PATH):
+        return []
+    try:
+        road = cached_load(load_road_snapshot, ROAD_SNAPSHOT_PATH)
+    except ValueError:
+        return []
+    return removed_trips({"items": road["rows"], "source_drop": road.get("source_drop")}, ledger, note=ROAD_NOTE)
 
 
 def road_projection(runner: Psql, ledger: dict, actor: str) -> dict:

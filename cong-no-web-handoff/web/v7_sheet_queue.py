@@ -18,6 +18,8 @@ from v7_booking_name_split import Routes
 
 # Rows before this year sit in the opening balance; later years stay in scope with no upper bound.
 QUEUE_FIRST_YEAR = 2026
+# Ghi chú của chuyến biển máy (hay nút Duyệt) lấy từ CONT_NGUON; chuyến bộ ghi v7_road_queue.NOTE.
+SYNC_NOTE = "Chuyến đồng bộ"
 # Cột "Mặt hàng" của booking sheet ghi thế này thì không dùng để chọn sổ (đo trên hao 1/11/2026).
 UNKNOWN_COMMODITY = {"KHÁC", "(CHƯA GHI)"}
 # DU-CHUYEN-01: từ tháng này booking tự quyết container dùng lại là chuyến mới (như v7_inbox.AUTO_LOCKED_TRIPS_FROM); tháng cũ chủ sổ xem.
@@ -497,8 +499,13 @@ def _container_changes(visible: list[dict[str, Any]], removed: list[dict[str, An
     return paired
 
 
-def removed_trips(queue: dict[str, Any], ledger: dict[str, Any], *, include_kept=False) -> list[dict[str, Any]]:
-    """Web trips taken from the Sheet whose Sheet row is gone; report only, never delete."""
+def removed_trips(queue: dict[str, Any], ledger: dict[str, Any], *, include_kept=False,
+                  note: str = SYNC_NOTE) -> list[dict[str, Any]]:
+    """Web trips taken from the Sheet whose Sheet row is gone; the machine deletes them after an hour (MAY-XOA-CHUYEN-01).
+
+    `note` picks the synced trips to check: sea trips (SYNC_NOTE) against CONT_NGUON, road trips (v7_road_queue.NOTE) against
+    road.json (bổ sung 12/12/2026). A road row has no booking number, so only container and date (±3 days) keep a trip.
+    """
     ready = [row for row in queue["items"] if row.get("status") == "READY"]
     # An empty read (tab renamed, runner failure) must not flag every trip.
     if not ready:
@@ -534,7 +541,7 @@ def removed_trips(queue: dict[str, Any], ledger: dict[str, Any], *, include_kept
         if trip.get("id") in assigned:
             continue
         # get_ledger stopped returning source_ref on 22/10; the queue approval note still marks Sheet trips.
-        from_sheet = _source_row(trip.get("source_ref")) is not None or trip.get("note") == "Chuyến đồng bộ"
+        from_sheet = trip.get("note") == note or (note == SYNC_NOTE and _source_row(trip.get("source_ref")) is not None)
         container = _container(trip.get("container"))
         if (not from_sheet or not container or trip.get("deleted") or trip.get("status") == "rejected"
                 or type(trip.get("id")) is not int):

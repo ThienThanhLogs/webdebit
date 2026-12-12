@@ -149,6 +149,15 @@ class SourceTests(Base):
         (self.root / "snapshot.json").write_text(json.dumps({"rows": [], "source_drop": {"since": "sai"}}), encoding="utf-8")
         self.assertEqual(dog.check_source_drop(self.root), [])
 
+    def test_mass_row_loss_of_road_trips_is_reported_too(self):
+        # 12/12/2026: chuyến bộ cũng bị báo và máy xóa khi booking bộ không còn dòng, nên road.json mất hàng loạt cũng phải báo.
+        held = {"since": "2026-12-12T07:15:20+00:00", "until": "2026-12-15T07:15:20+00:00", "count": 14, "missing": []}
+        (self.root / "road.json").write_text(json.dumps({"runner": {"source": "booking"}, "rows": [], "source_drop": held}),
+                                             encoding="utf-8")
+        self.assertEqual(dog.check_source_drop(self.root), [
+            "Nguồn chuyến bộ (file booking) mất 14 dòng chuyến cùng lúc từ 14:15 12/12: tab CONT BỘ của file booking có thể vừa bị "
+            "đổi tên, xóa hoặc dời dòng sang tab khác. Web tạm không báo \"Sheet đã xóa\" cho các chuyến đó tới 14:15 15/12."])
+
     def test_booking_source_names_the_booking_file_not_the_merged_tabs(self):
         # Từ 2/12/2026 nguồn là file booking (giai đoạn 2b): không còn tab gộp, CAU_HINH để chỉ người xem.
         booking = {"runner": {"source": "booking"}}

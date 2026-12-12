@@ -348,6 +348,22 @@ class RoadProjectionApiTests(unittest.TestCase):
         self.assertEqual([(r["container"], r["sync_state"], r["sync_reason"]) for r in result["items"]],
                          [("FAKU1000001", "NEW", ""), ("FAKU1000003", "CONFLICT", "OTHER_CUSTOMER")])
 
+    def test_road_trip_gone_from_road_json_is_reported_as_removed(self):
+        # MAY-XOA-CHUYEN-01 (bổ sung 12/12/2026): chuyến bộ máy lấy từ booking bộ mà road.json không còn dòng thì vào `removed_items`.
+        def trip(trip_id, container, note=NOTE):
+            return {"id": trip_id, "container": container, "event_date": "2026-10-03", "note": note, "status": "confirmed",
+                    "month": "2026-10-01", "info_editable": True}
+        book = ledger(trips=[trip(5, "FAKU1000001"), trip(6, "FAKU1000009"), trip(7, "FAKU1000008", note="tay")])
+        book["events"] = []
+        with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)):
+            self.assertEqual([row["trip_id"] for row in v7_api_sheet.road_removed(book)], [6])
+            self.assertEqual(v7_api_sheet.road_removed(ledger(trips=[trip(7, "FAKU1000008", note="tay")])), [])
+        with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(Path(self.dir.name) / "none.json")):
+            self.assertEqual(v7_api_sheet.road_removed(book), [])   # chưa có road.json: không báo gì
+        self.road.write_text("{", encoding="utf-8")
+        with patch.object(v7_api_sheet, "ROAD_SNAPSHOT_PATH", str(self.road)):
+            self.assertEqual(v7_api_sheet.road_removed(book), [])   # road.json hỏng: không đoán
+
     def test_paste_keeps_the_road_source_and_note(self):
         pasted = []
 

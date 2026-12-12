@@ -167,8 +167,12 @@ def run_road_once(credentials_path: str, spreadsheet_id: str, output_path: str,
         return read_booking_road(booking_id, token) if booking_id else read_road(spreadsheet_id, token)
 
     snapshot = with_timeout_retry(read, sleep=sleep)
-    snapshot["runner"] = {"created_at": dt.datetime.now(dt.UTC).isoformat(), "mode": "read-only",
-                          "source": "booking" if booking_id else "cont_bo"}
+    now = dt.datetime.now(dt.UTC)
+    snapshot["runner"] = {"created_at": now.isoformat(), "mode": "read-only", "source": "booking" if booking_id else "cont_bo"}
+    # Từ 12/12/2026 chuyến bộ cũng bị báo và máy xóa khi booking bộ không còn dòng (MAY-XOA-CHUYEN-01): chốt mất hàng loạt như biển.
+    drop = source_drop(read_previous(output_path), snapshot, now)
+    if drop:
+        snapshot["source_drop"] = drop
     write_snapshot(snapshot, output_path)
     return snapshot
 
