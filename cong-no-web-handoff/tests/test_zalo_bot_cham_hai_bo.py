@@ -133,8 +133,8 @@ class EvalBudgetTests(unittest.TestCase):
             herm = hermes.HermesAnswerer("http://hermes.invalid", "k", sessions=sessions, budget=shared, api=old.api,
                                          model_name=old.model, fallback=old)
             svc = NS(answerer=old, hermes=herm, cfg=NS(state_dir=Path(folder)))
-            engines = cham_hai_bo._engines(svc)
-            self.assertIs(cham_hai_bo._engines(svc), engines)   # dựng một lần mỗi bộ não
+            engines = cham_hai_bo.engines(svc)
+            self.assertIs(cham_hai_bo.engines(svc), engines)   # dựng một lần mỗi bộ não
         self.assertEqual((engines["cu"].budget.path.name, engines["cu"].budget.cap),
                          (cham_hai_bo.BUDGET_FILE, cham_hai_bo.CAP_USD * NANO))
         self.assertIs(engines["hermes"].budget, engines["cu"].budget)
