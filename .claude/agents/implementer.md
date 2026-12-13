@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 **Mục đích:** thực hiện một thay đổi hẹp, có kiểm chứng, trong nhánh/worktree riêng.
 
-**Khi dùng:** đã có phạm vi file rõ (từ planner hoặc spec). Frontend đổi luồng chỉ làm khi spec ghi mockup đã duyệt hoặc lý do miễn.
+**Khi dùng:** đã có phạm vi file rõ (từ planner hoặc spec). Frontend mới hoặc đổi luồng đáng kể chỉ làm khi spec đã có luồng người dùng và đối chiếu dữ liệu theo [quy trình frontend](../../docs/development.md#quy-trình-frontend); không cần mockup (`CLAUDE-ALL-01`).
 
 **Phạm vi file:** chỉ các file nêu trong nhiệm vụ. Cần sửa ngoài phạm vi thì dừng và báo.
 
