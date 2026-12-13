@@ -282,7 +282,9 @@ class _PsqlRunner:
                 env=env,
             )
         except subprocess.TimeoutExpired as exc:
-            reading = read_only or function in ("get_ledger", "get_ledger_events", "list_offset_sources", "get_price_table", "get_price_status", "preview_price_table", "preview_customer_vat", "preview_delete_rows")
+            # Lượt GET (`consistent`) chạy trong giao dịch READ ONLY: hết giờ cũng không thể đã ghi, nên báo sổ tạm không
+            # truy cập được, không báo "chưa rõ lệnh đã lưu" như lệnh ghi.
+            reading = read_only or consistent or function in ("get_ledger", "get_ledger_events", "list_offset_sources", "get_price_table", "get_price_status", "preview_price_table", "preview_customer_vat", "preview_delete_rows")
             raise ApiError(
                 503,
                 "DB_UNAVAILABLE" if reading else "RESULT_UNKNOWN",
