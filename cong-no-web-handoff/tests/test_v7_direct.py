@@ -89,9 +89,12 @@ class DirectTests(unittest.TestCase):
             if code == "OFFSET_EXCEEDS_CREDIT":
                 self.assertEqual(caught.exception.extra, {"available_credit_vnd": "123"})
         self.run.side_effect = subprocess.TimeoutExpired([], 25)
-        for function, expected in (("get_ledger", "DB_UNAVAILABLE"), ("record_receipt", "RESULT_UNKNOWN")):
-            with self.assertRaises(api.ApiError) as caught:
-                runner.run(function, {}, "fake")
+        # Lượt GET (consistent) của hàm đọc ngoài danh sách viết thẳng, như Tổng quan, cũng là đọc: không báo "chưa rõ lệnh đã lưu".
+        for function, flags, expected in (("get_ledger", {}, "DB_UNAVAILABLE"), ("record_receipt", {}, "RESULT_UNKNOWN"),
+                                          ("get_dashboard_debt", {"consistent": True}, "DB_UNAVAILABLE"),
+                                          ("list_customers", {"consistent": True}, "DB_UNAVAILABLE")):
+            with self.subTest(function=function, **flags), self.assertRaises(api.ApiError) as caught:
+                runner.run(function, {}, "fake", **flags)
             self.assertEqual(caught.exception.code, expected)
 
     def test_cli_target_and_explicit_database(self):
