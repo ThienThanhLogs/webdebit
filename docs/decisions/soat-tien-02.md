@@ -30,7 +30,7 @@ Hướng B (nhận ra Bảo hiểm bằng mã hệ thống thay tên) không ch�
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT. Đổi một hàm SQL (`_change_fee_type`) bằng migration `2026-12-13-v7-khoa-ten-bao-hiem.sql`, mã lỗi trong
+ĐÃ CHỐT; ĐÃ TRIỂN KHAI trên `hao` 14/12/2026, bản thử và máy thật ([nhật ký](../deploys/2026-12-14-khoa-ten-bao-hiem.md)). Đổi một hàm SQL (`_change_fee_type`) bằng migration `2026-12-13-v7-khoa-ten-bao-hiem.sql`, mã lỗi trong
 `web/v7_api_tables.py`; kiểm bằng ca `PRB.02` của harness PostgreSQL (`check_fee_catalog`). Lúc chốt, trên `hao` có 4 sổ từng bật VAT
 cả dòng và chưa sổ nào có dòng phí Bảo hiểm, nên chưa có số nào sai. Không chặn đổi tên các loại khác mà máy tách PS tìm theo tên
 (chỉ làm máy mất dấu, không đổi tiền).
