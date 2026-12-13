@@ -211,6 +211,17 @@ def check_fee_catalog(pg):
     require(len(call(pg, "get_fee_type_overview")["events"]) <= 50, "overview keeps 50 events")
     for name, value in (("rename_fee_type", "SYSTEM"), ("set_fee_type_kind", "pass_through"), ("set_fee_type_active", False)):
         reject_call(pg, name, "system-" + name, other, value, error="FEE_TYPE_SYSTEM")
+    # SOAT-TIEN-02: phí Bảo hiểm miễn VAT theo tên loại (_vat_exempt), nên tên đó cố định: không đổi tên loại Bảo hiểm, không đặt
+    # tên loại khác là Bảo hiểm; lệnh bị từ chối không ghi gì. Đổi mà name_key vẫn là "bảo hiểm" thì được.
+    insured = int(pg.value("SELECT id FROM sokhach.fee_type WHERE name_key='bảo hiểm'"))
+    insured_name = pg.value(f"SELECT name FROM sokhach.fee_type WHERE id={insured}")
+    audits = pg.value("SELECT count(*) FROM sokhach.fee_type_audit")
+    reject_call(pg, "rename_fee_type", "insured-rename", insured, "Bảo hiểm hàng", error="FEE_TYPE_NAME_LOCKED")
+    reject_call(pg, "rename_fee_type", "insured-take", ft, " bảo hiểm ", error="FEE_TYPE_NAME_LOCKED")
+    require(pg.value(f"SELECT name FROM sokhach.fee_type WHERE id={insured}") == insured_name
+            and pg.value("SELECT count(*) FROM sokhach.fee_type_audit") == audits, "refused insurance rename wrote")
+    call(pg, "rename_fee_type", "insured-same-key", insured, f" {insured_name} ")
+    require(pg.value(f"SELECT name_key FROM sokhach.fee_type WHERE id={insured}") == "bảo hiểm", "same-key insurance rename")
     set_columns("no-columns", defaults, [])
     require(columns() == [], "zero columns")
     set_columns("columns-back", [], defaults)   # các case sau dùng bộ mặc định
@@ -277,5 +288,7 @@ def check_fee_catalog(pg):
     pg.sql(f"INSERT INTO sokhach.book_fee_column(customer_id,fee_type_id,position) VALUES({d},{ft},1)")
     pg.sql(cot_rieng)
     require((own(c), own(d)) == ([ft2], [ft]), "cot-rieng migration rerun removed own columns")
+    # COT-PHU-PHI-03 vừa trả _change_fee_type bản 4/12; SOAT-TIEN-02 trả về bản hiện hành (khóa tên Bảo hiểm).
+    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-13-v7-khoa-ten-bao-hiem.sql").read_text(encoding="utf-8"))
     pg.sql(f"DELETE FROM sokhach.book_fee_column WHERE customer_id IN ({c},{d}) AND fee_type_id IN ({ft},{ft2})")
     require(pg.value("SELECT jsonb_agg(to_jsonb(v) ORDER BY customer_id,debt_month) FROM sokhach.v_outstanding_month v") == snapshot, "migration changed money")

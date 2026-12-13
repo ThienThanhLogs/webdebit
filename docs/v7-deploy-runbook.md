@@ -3612,6 +3612,28 @@ trên DB mới: kết quả lệnh có thêm khóa `reallocated`, code cũ khôn
 Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-01`; các lượt phân bổ lại đã ghi là sự kiện
 `reallocation` hợp lệ, giữ nguyên); lùi DB thì lùi code cùng lúc.
 
+## Khóa tên loại phụ phí Bảo hiểm (SOAT-TIEN-02) — nâng DB đang có
+
+**CHƯA CHẠY trên `hao`.**
+
+Người dùng chốt sau lượt soát hàm ghi tiền (chat 13/12/2026, [quyết định](decisions/soat-tien-02.md)): phí Bảo hiểm miễn VAT theo tên
+loại, nên tên đó cố định. Migration `cong-no-web-handoff/tools/migrations/2026-12-13-v7-khoa-ten-bao-hiem.sql` chạy sau
+`2026-12-12-v7-bao-cao-thang-gia.sql`, chỉ thay hàm nội bộ `_change_fee_type(text,text,bigint,text,text)` (cùng chữ ký, không cấp cho
+vai nào): `rename_fee_type` từ chối `FEE_TYPE_NAME_LOCKED` khi đổi tên loại Bảo hiểm sang tên khác hoặc đặt tên loại khác thành Bảo
+hiểm. Không đổi bảng, view, dữ liệu, tiền; không tăng `schema_level`. Chạy lại được. Harness `PRB.02`.
+
+Thứ tự với release: chạy migration trước. Release mới trên DB chưa áp: đổi tên vẫn lọt như cũ, checker báo lệch bảng băm đúng hàm đó.
+Release cũ trên DB đã áp: lệnh bị từ chối vẫn không ghi gì nhưng báo "Sổ tạm thời không truy cập được." (503) thay câu riêng,
+vì mã chưa có trong bảng của API.
+
+1. **DB:** theo mục "Áp một migration V7" (bản thử trước, máy thật sau). `CREATE OR REPLACE FUNCTION` không cần dừng ghi. Tổng
+   khách trước/sau trùng. Kiểm: `pg_get_functiondef` của `_change_fee_type` có `FEE_TYPE_NAME_LOCKED`; tên loại Bảo hiểm không đổi.
+2. **Đổi release:** `Deploy hao` dừng ở cổng SQL là chủ ý; đưa release tay và đặt `.release-sha`. Không thử đổi tên trên máy thật
+   (lệnh bị từ chối không ghi gì, nhưng không cần chạm danh mục thật).
+3. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-13-v7-khoa-ten-bao-hiem.rollback.sql` (trả hàm bản `COT-PHU-PHI-03`); lùi DB thì lùi code cùng lúc (bảng băm).
+
 ## Giá từng cont ở Báo cáo tháng (BAO-CAO-THANG-03) — nâng DB đang có
 
 **ĐÃ CHẠY trên `hao` 13/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-13-bao-cao-thang-gia.md)).

@@ -162,6 +162,9 @@ ERRORS = {
     "FEE_TYPE_INACTIVE": (422, "Loại phụ phí không tồn tại hoặc đã ngừng dùng."),
     "FEE_TYPE_SYSTEM": (422, "Không được chọn loại phụ phí hệ thống."),
     "FEE_TYPE_DUPLICATE": (409, "Tên loại phụ phí đã tồn tại."),
+    # SOAT-TIEN-02: phí Bảo hiểm miễn VAT theo tên loại, nên tên đó cố định.
+    "FEE_TYPE_NAME_LOCKED": (422, "Tên Bảo hiểm không đổi được: web dựa vào tên này để không tính VAT phí bảo hiểm. "
+                                  "Không đổi tên loại Bảo hiểm, cũng không đặt tên loại khác là Bảo hiểm."),
     "FEE_COLUMNS_MAX": (422, "Sổ chỉ được chọn tối đa 3 cột phụ phí."),
     "FEE_COLUMNS_CHANGED": (409, "Bộ cột phụ phí vừa được người khác đổi. Đã tải bộ mới, xem lại rồi thử tiếp."),
     "FEE_LINES_TYPED": (409, "Chuyến có phụ phí đã phân loại. Sửa trong khung chi tiết."),
