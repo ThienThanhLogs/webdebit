@@ -852,6 +852,16 @@ class LedgerApiTest(unittest.TestCase):
             self.assertIn("AT TIME ZONE 'Asia/Ho_Chi_Minh'", body)
             self.assertIn("RAISE EXCEPTION 'FUTURE_RECEIPT_DATE'", body)
 
+    def test_insurance_fee_name_locked_error(self):
+        # SOAT-TIEN-02: SQL từ chối đổi tên loại Bảo hiểm trước khi ghi; API trả mã riêng, không phải lỗi chung.
+        status, message = api.ERRORS["FEE_TYPE_NAME_LOCKED"]
+        self.assertEqual(status, 422)
+        self.assertIn("Bảo hiểm", message)
+        sql = (ROOT / "tools/v7_backend_functions.sql").read_text(encoding="utf-8")
+        body = sql.split("CREATE OR REPLACE FUNCTION sokhach._change_fee_type(", 1)[1].split("END $$;", 1)[0]
+        rename = body.split("WHEN 'rename_fee_type' THEN", 1)[1].split("WHEN 'set_fee_type_kind'", 1)[0]
+        self.assertLess(rename.index("RAISE EXCEPTION 'FEE_TYPE_NAME_LOCKED'"), rename.index("UPDATE sokhach.fee_type"))
+
     def test_real_copy_cli_and_demo_exclusion(self):
         with patch.object(sys, "argv", ["v7_ledger_api.py", "--container", "fake", "--real-copy"]), \
              patch.object(api, "Psql"), patch.object(api, "ThreadingHTTPServer") as server, \

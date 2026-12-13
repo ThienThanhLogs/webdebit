@@ -288,7 +288,7 @@
   "_cash_review_state(text,bigint)": "f02758178020d3fd43c228c8401daa90",
   "_catalog_manifest()": "e097a1226d6429bc87e9929a40069ed9",
   "_catalog_view_text(text)": "16b9b638ff64c516c7c39403860f99a9",
-  "_change_fee_type(text,text,bigint,text,text)": "0f854ec47ffc940db838866068f27fd2",
+  "_change_fee_type(text,text,bigint,text,text)": "26714076b0b9a8520419e333a7261b8f",
   "_change_legacy(bigint,bigint,text,bigint,text,text,boolean)": "7faf63b3b47eee53611ebb1e434a58fd",
   "_change_legacy(bigint,bigint,text,bigint,text,text,boolean,bigint)": "8f1baeb271a24599db4d51b800c67d40",
   "_change_offset(bigint,bigint,bigint,text,bigint,date,text,boolean)": "401e68575ee03c20802a03d631ac49a1",

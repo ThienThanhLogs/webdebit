@@ -1267,7 +1267,12 @@ BEGIN
  WHEN 'add_fee_type' THEN
    INSERT INTO sokhach.fee_type(name,kind,sign,sort) SELECT btrim(p_value),p_kind,'positive',coalesce(max(sort),0)+1
      FROM sokhach.fee_type RETURNING * INTO v_new;
- WHEN 'rename_fee_type' THEN UPDATE sokhach.fee_type SET name=btrim(p_value) WHERE id=p_id RETURNING * INTO v_new;
+ WHEN 'rename_fee_type' THEN
+   -- SOAT-TIEN-02 (13/12/2026): phí loại Bảo hiểm miễn VAT theo tên (_vat_exempt so name_key), nên tên đó cố định: không đổi
+   -- tên loại Bảo hiểm sang tên khác, không đặt tên loại khác thành Bảo hiểm. Đổi mà name_key vẫn là 'bảo hiểm' thì được.
+   IF (v_old.name_key='bảo hiểm') IS DISTINCT FROM (lower(btrim(p_value))='bảo hiểm') THEN
+     RAISE EXCEPTION 'FEE_TYPE_NAME_LOCKED'; END IF;
+   UPDATE sokhach.fee_type SET name=btrim(p_value) WHERE id=p_id RETURNING * INTO v_new;
  WHEN 'set_fee_type_kind' THEN UPDATE sokhach.fee_type SET kind=p_kind WHERE id=p_id RETURNING * INTO v_new;
  WHEN 'set_fee_type_active' THEN
    IF p_value IS NULL OR p_value NOT IN ('true','false') THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;

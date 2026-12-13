@@ -622,6 +622,14 @@ def check_migration(pg: Pg) -> None:
     copy.true("position('amount_vnd' in pg_get_functiondef('sokhach.get_trip_month(date)'::regprocedure))=0",
               "bao-cao-thang-gia rollback left the trip prices")
     copy.sql(gia)
+    # SOAT-TIEN-02: _change_fee_type khóa tên Bảo hiểm; nâng hai lượt, rollback trả bản đổi tên được, rồi nâng lại; catalog so ở dưới.
+    khoa_ten = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-13-v7-khoa-ten-bao-hiem.sql").read_text(encoding="utf-8")
+    copy.sql(khoa_ten)
+    copy.sql(khoa_ten)
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-13-v7-khoa-ten-bao-hiem.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("position('FEE_TYPE_NAME_LOCKED' in pg_get_functiondef('sokhach._change_fee_type(text,text,bigint,text,text)'::regprocedure))=0",
+              "khoa-ten-bao-hiem rollback left the name lock")
+    copy.sql(khoa_ten)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này
