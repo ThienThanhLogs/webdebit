@@ -3614,7 +3614,7 @@ Rollback: `2026-12-06-v7-ps-phan-bo-lai.rollback.sql` (trả hàm bản `MAY-PS-
 
 ## Khóa tên loại phụ phí Bảo hiểm (SOAT-TIEN-02) — nâng DB đang có
 
-**CHƯA CHẠY trên `hao`.**
+**ĐÃ CHẠY trên `hao` 14/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-14-khoa-ten-bao-hiem.md)).
 
 Người dùng chốt sau lượt soát hàm ghi tiền (chat 13/12/2026, [quyết định](decisions/soat-tien-02.md)): phí Bảo hiểm miễn VAT theo tên
 loại, nên tên đó cố định. Migration `cong-no-web-handoff/tools/migrations/2026-12-13-v7-khoa-ten-bao-hiem.sql` chạy sau
