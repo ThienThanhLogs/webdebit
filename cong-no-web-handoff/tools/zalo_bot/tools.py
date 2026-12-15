@@ -377,7 +377,7 @@ def _vnd(value: object) -> int:
 
 def danh_sach_khach(ctx: Context, args: dict) -> dict:
     """Mọi khách đang nợ (danh sách của Tổng quan, không chỉ 10 khách đầu), lọc theo quá hạn, mức chú ý, mặt hàng và xếp."""
-    loc, xep = args.get("loc") or "tat_ca", args.get("xep") or "no"
+    loc, xep = args.get("loc") or "tat_ca", args.get("xep") or ("qua_han" if "tre_thang" in args else "no")
     if loc not in LIST_FILTERS or xep not in LIST_ORDERS:
         raise ToolError("loc_hay_xep_sai")
     limit = args.get("toi_da", 20)
@@ -1105,7 +1105,7 @@ TOOLS: tuple[Tool, ...] = (
          "(trả nhiều hơn nợ; tên và số tiền ở viec_cho.credit), việc chờ, hôm nay (trang Tổng quan).", {}, (), tong_quan),
     Tool("danh_sach_khach", "Danh sách mọi khách đang nợ (không chỉ 10 khách đầu của tong_quan): lọc `loc` (tat_ca, qua_han, tre_lau "
          "= trễ từ 3 tháng, can_chu_y, moi), `mat_hang` (chữ, không cần dấu; thêm cảng/bộ được: 'sầu riêng cảng'), "
-         "xếp `xep` (no, qua_han: có tre_thang thì theo phần đã trễ, lau_chua_tra, no_cu), `toi_da` 1-40 dòng (mặc định 20). Xem tiếp ngay trong chat: giữ "
+         "xếp `xep` (no, qua_han, lau_chua_tra, no_cu; có tre_thang thì mặc định qua_han, xếp theo phần đã trễ), `toi_da` 1-40 dòng (mặc định 20). Xem tiếp ngay trong chat: giữ "
          "loc/xep/mat_hang và đặt bo_qua bằng tiep_tu của kết quả trước, kèm đúng phien_du_lieu để giữ nguyên bản dữ liệu (hạn 10 phút), tới khi tiep_tu là null; "
          "không yêu cầu mở trang khác. Có tổng nợ và tổng quá hạn của mọi khách khớp.",
          {"loc": {"type": "string", "enum": list(LIST_FILTERS)}, "xep": {"type": "string", "enum": list(LIST_ORDERS)},

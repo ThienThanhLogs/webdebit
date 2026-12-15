@@ -34,7 +34,7 @@ Kênh không có mã bên thứ ba nên chạy thẳng từ bản phát hành v�
 Quyết định: `WECHAT-BOT-01` mục 7.
 
 1. Kênh khai `gui_anh: true` trong dòng `hello`. Bộ não chỉ bật ảnh khi kênh khai vậy và máy có Pillow cùng phông chữ; thiếu thì mọi câu trả lời bằng chữ như trước. Kênh Zalo chưa khai nên không đổi gì.
-2. Khi bật, lời dặn của câu hỏi có thêm đoạn `anh_bang.LINE`: danh sách từ 3 khách nợ thì tra `danh_sach_khach`, viết tóm tắt và thêm dòng cuối `[[bang t1]]` (`[[bang t1 5]]` khi người hỏi xin đúng 5 khách). Bot bỏ dòng đó trước khi kiểm số; nó trỏ sai chỗ thì bản nháp bị trả lại như khi sai số.
+2. Khi bật, lời dặn của câu hỏi có thêm đoạn `anh_bang.LINE`: danh sách từ 3 khách nợ thì tra `danh_sach_khach`, viết tóm tắt và thêm dòng cuối `[[bang t1]]` (`[[bang t1 5]]` khi người hỏi xin đúng 5 khách; "ai nợ nhiều nhất" thì 10). Câu hỏi số đếm, tổng tiền hay một khách thì không có dòng đó. Bot bỏ dòng đó trước khi kiểm số; nó trỏ sai chỗ thì bản nháp bị trả lại như khi sai số.
 3. Dòng của bảng lấy từ kết quả tra đã giữ trong bộ nhớ 10 phút (`phan_trang`), nên model chỉ xem 10 khách mà ảnh vẫn đủ. Tối đa 30 khách; còn nữa thì ảnh ghi còn bao nhiêu.
 4. Ba cột: tên khách, tổng nợ, và số theo câu hỏi.
 

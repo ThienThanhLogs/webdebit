@@ -19,10 +19,13 @@ TEXT_ROWS = 10       # khách tối đa khi phải gửi bằng chữ
 WAIT = 60            # giây chờ kênh báo đã gửi: xin chỗ, tải lên, gửi
 MARK = re.compile(r"^[ \t]*\[\[[ \t]*bang[ \t]+t(\d{1,2})(?:[ \t]+(\d{1,2}))?[ \t]*\]\][ \t]*$", re.MULTILINE | re.IGNORECASE)
 BAD = "anh_bang_sai «{}» (phải trỏ tới kết quả danh_sach_khach có khách; không thì bỏ dòng đó và kể bằng chữ)"
-LINE = ("Kênh này gửi được ảnh bảng. Câu trả lời là danh sách từ 3 khách nợ trở lên thì tra danh_sach_khach, không kể từng khách, chỉ viết "
-        "một hai câu tóm tắt (bao nhiêu khách, tổng bao nhiêu), rồi thêm một dòng cuối đúng khuôn [[bang tM]], tM là mã kết quả "
-        "danh_sach_khach đó. Người hỏi xin đúng số khách thì ghi số đó, như [[bang tM 5]]. Bot vẽ ảnh có tên, tổng nợ và số đang hỏi của "
-        "từng khách theo cách xếp của kết quả, gồm cả khách chưa hiện trong kết quả, nên đừng mời xem tiếp và đừng nhắc tới dòng này.\n")
+LINE = ("Kênh này gửi được ảnh bảng. Câu hỏi xin danh sách khách nợ (khách nào trễ từ 3 tháng, danh sách khách quá hạn, ai nợ nhiều nhất, "
+        "ai lâu chưa trả nhất, 5 khách nợ nhiều nhất) thì tra danh_sach_khach, viết một hai câu tóm tắt: bao nhiêu khách, tổng bao nhiêu, ai "
+        "đứng đầu; không liệt kê các khách còn lại. Rồi thêm một dòng cuối [[bang tM 10]]: tM là mã kết quả danh_sach_khach đó, 10 là số khách "
+        "lên ảnh; người hỏi xin số khác thì ghi số đó, hỏi mọi khách khớp điều kiện thì bỏ số, chỉ ghi [[bang tM]]. Bot thay dòng đó bằng ảnh "
+        "có tên, tổng nợ và số đang hỏi của từng khách, gồm cả khách chưa hiện trong kết quả, nên đừng mời xem tiếp. Mọi câu khác (hỏi có bao "
+        "nhiêu khách, tổng bao nhiêu, một khách có tên, hay chỉ có một hai khách khớp) thì trả lời như thường, không có dòng đó. Không nói với "
+        "người hỏi vì sao có ảnh hay không có ảnh.\n")
 ORDER_SAID = {"no": "xếp theo tổng nợ", "qua_han": "xếp theo quá hạn", "lau_chua_tra": "lâu chưa trả trước", "no_cu": "nợ cũ trước"}
 
 
@@ -51,7 +54,7 @@ def table(ctx: tools.Context, result: dict, call: dict, want: int | None = None)
     drawn = man_khoi.table({"tieu_de": title, "nguon": "t1.khach", "cot": [
         {"truong": "ten", "nhan": "Khách"}, {"truong": "no_vnd", "nhan": "Tổng nợ"}, {"truong": field, "nhan": name}]}, [page], "bang")
     rows, matched = drawn["dong"], page.get("so_khach_khop")
-    order = "xếp theo phần đã trễ" if "tre_thang" in call and call.get("xep") == "qua_han" else ORDER_SAID[call.get("xep") or "no"]
+    order = "xếp theo phần đã trễ" if "tre_thang" in call and page["xep"] == "qua_han" else ORDER_SAID[page["xep"]]
     first = page.get("bo_qua") or 0
     return {"tieu_de": title, "cot": drawn["cot"], "dong": rows, "tu": first + 1, "khop": matched if isinstance(matched, int) else len(rows),
             "xep": order, "luc": verify.format_date(result.get("du_lieu_luc")),

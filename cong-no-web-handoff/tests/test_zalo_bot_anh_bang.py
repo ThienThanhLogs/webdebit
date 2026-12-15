@@ -77,7 +77,7 @@ class TableTests(unittest.TestCase):
         self.assertEqual(self.api.calls, calls, "lấy từ bản tra đã giữ, không đọc API lần nữa")
         self.assertEqual(table["tieu_de"], "Khách trễ từ 3 tháng")
         self.assertEqual([head["nhan"] for head in table["cot"]], ["Khách", "Tổng nợ", "Đã trễ"])
-        self.assertEqual(table["dong"], [["Khách A", 9010, 10], ["Khách B", 700, 700], ["Khách C", 305, 300]])
+        self.assertEqual(table["dong"], [["Khách B", 700, 700], ["Khách C", 305, 300], ["Khách A", 9010, 10]])
         self.assertEqual((table["khop"], table["tong"], table["tu"]), (3, [10015, 1010], 1))
 
     def test_count_asked_for_and_page_after(self):
@@ -93,9 +93,13 @@ class TableTests(unittest.TestCase):
 
     def test_late_filter_sorted_by_overdue_uses_the_late_part(self):
         # 15/12/2026: "ai nợ trễ trên 3 tháng" xếp theo tổng quá hạn, khách trễ ít đứng trên khách trễ nhiều.
-        result, args = self.look(tre_thang=3, so_sanh="gte", xep="qua_han")
-        self.assertEqual([row["ten"] for row in result["khach"]], ["Khách B", "Khách C", "Khách A"])
-        self.assertEqual(anh_bang.table(self.ctx, result, args)["xep"], "xếp theo phần đã trễ")
+        for chosen in ({}, {"xep": "qua_han"}):   # model hay quên chọn cách xếp: lọc trễ thì mặc định theo phần đã trễ
+            result, args = self.look(tre_thang=3, so_sanh="gte", **chosen)
+            self.assertEqual([row["ten"] for row in result["khach"]], ["Khách B", "Khách C", "Khách A"])
+            self.assertEqual(anh_bang.table(self.ctx, result, args)["xep"], "xếp theo phần đã trễ")
+        by_debt, args = self.look(tre_thang=3, so_sanh="gte", xep="no")
+        self.assertEqual([row["ten"] for row in by_debt["khach"]], ["Khách A", "Khách B", "Khách C"])
+        self.assertEqual(anh_bang.table(self.ctx, by_debt, args)["xep"], "xếp theo tổng nợ")
         plain, args = self.look(xep="qua_han")
         self.assertEqual([row["ten"] for row in plain["khach"]], ["Khách A", "Khách B", "Khách C", "Khách D"])
         self.assertEqual(anh_bang.table(self.ctx, plain, args)["xep"], "xếp theo quá hạn")
