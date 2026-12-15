@@ -7,7 +7,7 @@
 Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([`ZALO-BOT-01`](zalo-bot-01.md)), chỉ thay cổng nhắn tin. Spec: [`bot-wechat.md`](../../specs/bot-wechat.md).
 
 1. **Cổng là iLink**, cổng bot của chính WeChat. Không dùng WeChat Web: ngày 15/12/2026 quét QR bằng nick phụ thì điện thoại báo "this service is unavailable" (mới thử một nick, một lần).
-2. **Một bot iLink riêng cho webdebit**, ghép với nick WeChat của người dùng. Nick này trước đó ghép bot của Hermes Telegram ([`HERMES-HAO-01`](hermes-hao-01.md)); Hermes thôi dùng WeChat, vẫn dùng Telegram. Không ghép lại Hermes với nick này.
+2. **Một bot iLink riêng cho webdebit**, ghép với nick WeChat của người dùng. Nick này trước đó ghép bot của Hermes Telegram ([`HERMES-HAO-01`](hermes-hao-01.md)); Hermes thôi dùng WeChat, rồi được tắt hẳn cùng ngày. Không ghép lại Hermes với nick này.
 3. **Bản đầu chỉ người dùng hỏi, chỉ chat riêng, chỉ tin chữ.** Chạy ổn thì thử người thứ hai, rồi mới mở cho nhân viên; mỗi bước hỏi lại người dùng.
 4. **Dùng nguyên bộ não bot Zalo:** công cụ chỉ đọc, bộ kiểm số, quyền theo login trên web, nhật ký 90 ngày, danh sách trường Q5. Chạy thành tiến trình riêng, có thư mục, danh sách người hỏi và hạn mức riêng.
 5. **Hạn mức riêng 1 USD/ngày**, ngoài 10 USD/ngày của bot Zalo và ô chat web (Q4).
