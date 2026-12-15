@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from zalo_bot import man, tools, verify, webapi  # noqa: E402
+from zalo_bot import man, model, tools, verify, webapi  # noqa: E402
 from zalo_bot.config import User  # noqa: E402
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -204,6 +204,8 @@ class ToolTests(unittest.TestCase):
         self.assertFalse(error)
         self.assertEqual([(row["khach_id"], row["so_cont"], row["so_cont_cho_kiem"]) for row in result["khach"]], [(9, 3, 0), (7, 2, 1)])
         self.assertEqual((result["so_khach"], result["tong_so_cont"], result["so_cont_booking_chua_vao_so"]), (2, 5, 3))
+        said = "{t1.so_khach} khách, {t1.tong_so_cont} cont"   # lời dặn của công cụ bảo mở đầu bằng hai số này: chỗ trống phải điền được
+        self.assertEqual(model.check_draft(said, [result]), ("2 khách, 5 cont", []))
         short = self.run_tool("so_cont_khach", {"thang": "2026-10", "toi_da": 1})[0]   # cắt bớt thì nói rõ còn bao nhiêu
         self.assertEqual((len(short["khach"]), short["so_khach_con_lai"], short["so_cont_con_lai"], short["tong_so_cont"]), (1, 1, 2, 5))
         one = self.run_tool("so_cont_khach", {"thang": "2026-10", "khach_id": 7})[0]

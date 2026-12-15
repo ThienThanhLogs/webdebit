@@ -65,6 +65,8 @@ RANGE_AFTER = re.compile(r"\s*(?:[-–—]|den|toi)\s*\d{1,3}(?![\d.,])")
 # "mùng 1", "lúc 15", "11 giờ 38" (12/12/2026: 9 bản nháp bị trả lại vì giờ, ngày âm lịch viết kiểu này). "giờ" chỉ sau một số: "giờ còn
 # 300" (giờ là bây giờ) vẫn kiểm.
 COUNT_BEFORE = re.compile(r"(thang|ngay|nam|quy|tuan|lan|lan thu|ma|so|top|hang|buoc|muc|ky|thu|phien|tab|trang|nhom|lo|mung|luc|\d\s*gio)\s*$")
+# "hạng 11–19", "top 11 - 19": số cuối khoảng thứ hạng (16/12/2026 số 19 bị bắt, câu thành "Chưa chắc số này"). Chỉ thứ hạng.
+RANK_RANGE_BEFORE = re.compile(r"(?<![a-z])(top|hang)\s*\d{1,3}\s*(?:[-–—]|den|toi)\s*$")
 YEARS = range(2000, 2100)
 URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 # Số thứ tự đầu dòng của danh sách ("1. Tên", "2) Tên"): không phải số liệu. Chỉ tới 2 chữ số, ngay sau là ". " hay ") ".
@@ -99,7 +101,9 @@ DATE_FIELDS = frozenset({"thang", "ngay", "tu_ngay", "den_ngay", "den_thang_no",
 COUNT_FIELDS = frozenset({"nam", "tong", "khach_id", "customer_id", "ma_chuyen", "ma_dong_goc", "count", "total", "ready_count", "reapply_count",
                           "customers", "trips", "receipts", "voids", "booking", "sheet", "web", "thieu", "issues",
                           # các cột còn lại của tổng Báo cáo tháng (`v7_month_report.summary`), đều là số chuyến (12/12/2026)
-                          "khong_booking", "lech_ngay", "khong_ngay", "chep", "ngoai", "chi_web", "web_thieu", "web_chua", "thieu_web"})
+                          "khong_booking", "lech_ngay", "khong_ngay", "chep", "ngoai", "chi_web", "web_thieu", "web_chua", "thieu_web",
+                          # số dòng chưa đưa ra ở cuối danh sách đã cắt (`tools.compact`)
+                          "con_lai"})
 
 
 class FillError(ValueError):
@@ -127,6 +131,8 @@ def field_kind(key: str) -> str | None:
     """Loại trường được trích qua chỗ trống: money | name | date | count | percent; None là không được trích."""
     if key.endswith("_vnd"):
         return "money"
+    if key.startswith("tong_so_"):   # tổng của một số đếm (`so_cont_khach.tong_so_cont`)
+        return "count"
     if key in NAME_FIELDS:
         return "name"
     if key in DATE_FIELDS or key.endswith(("_luc", "_at", "_date", "_month")) or key.startswith("ngay_"):
@@ -487,7 +493,8 @@ def check(text: str, spans: list[tuple[int, int]], money: set[int], numbers: set
         span = RANGE_AFTER.match(fold, item.end)
         after = span.end() if span else item.end
         if (COUNT_AFTER.match(fold, after) or COUNT_AFTER_MARKED.match(low, after)
-                or COUNT_BEFORE.search(fold[max(item.start - 12, 0):item.start])):
+                or COUNT_BEFORE.search(fold[max(item.start - 12, 0):item.start])
+                or RANK_RANGE_BEFORE.search(fold[max(item.start - 20, 0):item.start] + ("-" if item.negative else ""))):
             continue
         add(item.start, [Problem("unknown_number", snippet(item))])
     problems = [problem for _position, problem in sorted(found, key=lambda pair: pair[0])]
