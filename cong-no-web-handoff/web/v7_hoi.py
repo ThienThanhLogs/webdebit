@@ -363,7 +363,7 @@ class Hoi:
             self._prune(self.clock())
             job = self.jobs.get(values[0])
         if job is None or job.login != login:
-            raise ApiError(404, "HOI_KHONG_CO", "Không còn câu hỏi này. Bạn hỏi lại nhé.")
+            raise ApiError(404, "HOI_KHONG_CO", "Không còn câu hỏi này. Hỏi lại.")
         if not job.done.is_set():
             if not self.waiters.acquire(blocking=False):
                 return 200, job.waiting(seen, thought)   # nhiều người cùng chờ: trả ngay, trang hỏi lại

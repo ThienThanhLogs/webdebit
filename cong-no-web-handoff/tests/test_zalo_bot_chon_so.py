@@ -98,16 +98,16 @@ class WidenTest(unittest.TestCase):
 
 
 class AgreedTest(unittest.TestCase):
-    ASK = "Mình không thấy đúng tên đó. Ý bạn là SAO 泛星?"
+    ASK = "Không thấy đúng tên đó. Sổ SAO 泛星?"
 
     def test_yes_picks_the_one_book_the_bot_named(self):
         self.assertEqual(chon_so.agreed("đúng", "SAO", ROWS, "sao hn nợ nhiêu", self.ASK), 7)
-        self.assertEqual(chon_so.agreed("ừ", "a khang hn", ROWS, "a khang hn trả nợ chưa", 'Mình không thấy "a khang hn". Ý bạn là A KHANG 913 / A KHANG 976?'), 13)
-        self.assertEqual(chon_so.agreed("đúng rồi", "sao đường bộ", ROWS, "", "Ý bạn là DUONG BO SAO 泛星 956?"), 8)   # không lẫn sang SAO 泛星
+        self.assertEqual(chon_so.agreed("ừ", "a khang hn", ROWS, "a khang hn trả nợ chưa", 'Không thấy "a khang hn". Sổ A KHANG 913 / A KHANG 976?'), 13)
+        self.assertEqual(chon_so.agreed("đúng rồi", "sao đường bộ", ROWS, "", "Sổ DUONG BO SAO 泛星 956?"), 8)   # không lẫn sang SAO 泛星
 
     def test_anything_new_in_the_question_or_two_books_named_is_not_a_yes(self):
         two = "Bạn hỏi sổ nào? SAO 泛星 hay DUONG BO SAO 泛星 956"
-        for question, name, said in (("đúng", "SAO", two), ("đúng", "SAO", "Ý bạn là SAO hoặc DUONG BO SAO 泛星 956?"), ("không phải", "SAO", self.ASK),
+        for question, name, said in (("đúng", "SAO", two), ("đúng", "SAO", "Sổ SAO hoặc DUONG BO SAO 泛星 956?"), ("không phải", "SAO", self.ASK),
                                      ("đúng không", "SAO", self.ASK), ("đúng, nebo", "SAO", self.ASK), ("đúng", "SAO", "SAO, DUONG BO SAO 泛星 956?"),
                                      ("sao nợ bao nhiêu", "SAO", self.ASK), ("cái đường bộ", "SAO", self.ASK), ("956", "SAO", self.ASK),
                                      ("đúng", "TRUC", self.ASK), ("đúng", "SAO", ""), ("đúng", "", self.ASK), ("đúng", "SAO", "Bạn nói rõ tên nhé?")):

@@ -1,5 +1,5 @@
 """Báo sai trên Zalo (ZALO-BOT-01 "Báo sai trên Zalo", 11/12/2026): trích tin của bot kèm "sai…" → một dòng nhật ký `flagged` gắn
-đúng câu bị chê, đáp "Đã ghi, cảm ơn." không qua model và bộ lọc. Dữ liệu giả, không cần Zalo hay mạng."""
+đúng câu bị chê, đáp `core.FLAG_ACK` không qua model và bộ lọc. Dữ liệu giả, không cần Zalo hay mạng."""
 
 import json
 import sys
@@ -22,7 +22,7 @@ def msg(msg_id, text, *, group=True, quote=None, mentions=(), frm="3333", ts=NOW
 
 
 def brain():
-    made = core.Brain({"1111": USER}, enabled=True, memory=core.Memory(greeted={"g:7777", "1111"}), run_id="t", groups={"7777": GROUP},
+    made = core.Brain({"1111": USER}, enabled=True, memory=core.Memory(), run_id="t", groups={"7777": GROUP},
                       answering=True)
     made.own_id = "999"
     return made

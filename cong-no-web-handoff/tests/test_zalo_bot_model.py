@@ -176,7 +176,7 @@ class AnswererTests(unittest.TestCase):
         idle = FakeClient()
         capped = self.answer(idle)
         self.assertEqual(capped.outcome, "over_budget")
-        self.assertEqual(capped.text, "Hôm nay đã hết hạn mức hỏi, mai hỏi lại giúp mình.")   # Q4, 24/11/2026
+        self.assertEqual(capped.text, "Hết hạn mức hỏi hôm nay. Mai hỏi lại.")   # Q4, 24/11/2026; chữ 16/12/2026
         self.assertEqual(idle.requests, [])
         tomorrow = NOW + 24 * 3600                                               # sang ngày giờ VN thì hỏi lại được
         self.assertTrue(self.budget.allows(tomorrow))
@@ -344,7 +344,7 @@ class ServiceAnswerTests(unittest.TestCase):
             return first, service.writer.lines
 
         first, sent = asyncio.run(scenario())
-        self.assertEqual([line["type"] for line in first], ["send", "typing"])       # câu chào, rồi đang gõ
+        self.assertEqual([line["type"] for line in first], ["typing"])       # chỉ báo đang gõ, không câu chào
         self.assertEqual([(line["type"], line["text"], line["quote_msg_id"]) for line in sent], [("send", "Đã tra: nợ khách A", "m1")])
         log = json.loads((cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8").splitlines()[-1])
         self.assertEqual((log["outcome"], log["tools"], log["cost_nano_usd"], log["model"]), ("answered", ["no_khach"], 5, "claude-haiku-5-5"))
@@ -363,7 +363,7 @@ class ServiceAnswerTests(unittest.TestCase):
             clock[0] += 400                                     # mỗi câu tra mất gần 7 phút
             return model.Answer(f"Đáp {text}", "answered")
 
-        service = brain.Service(cfg, {"1111": ADMIN}, core.Memory(greeted={"1111"}), clock=lambda: clock[0], answerer=NS(answer=answer))
+        service = brain.Service(cfg, {"1111": ADMIN}, core.Memory(), clock=lambda: clock[0], answerer=NS(answer=answer))
 
         def line(msg_id):
             return json.dumps({"v": 1, "type": "message", "msg_id": msg_id, "thread_id": "1111", "from_id": "1111",

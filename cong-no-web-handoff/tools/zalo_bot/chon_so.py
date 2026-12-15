@@ -189,7 +189,7 @@ def _near(query: object, asked: list[str], books: list[Book]) -> list[tuple[dict
         if score:
             found.append((book.row, kind, score))
     found.sort(key=lambda item: (-item[2], item[0]["id"]))
-    # "mau linh hn": chỉ một sổ được gõ đủ tên riêng thì hỏi đúng sổ đó ("Ý bạn là …?"), người hỏi chỉ cần đáp "đúng".
+    # "mau linh hn": chỉ một sổ được gõ đủ tên riêng thì hỏi đúng sổ đó ("Sổ …?"), người hỏi chỉ cần đáp "đúng".
     typed = {book.row["id"] for book in books if book.whole([part for part in words if part in book.words])}
     best = [item for item in found if item[0]["id"] in typed]
     return best if len(best) == 1 else found[:MAX_NEAR]
@@ -247,7 +247,7 @@ def _qualifier(whole: list[tuple[str, str]], at: int, *, forward: bool) -> int:
 
 
 def agreed(question: object, name: object, rows: list[dict], before: object, reply: object) -> int | None:
-    """Người hỏi chỉ đáp "đúng", "ừ" cho câu bot vừa hỏi lại ("Ý bạn là …?", `reply`): mã sổ, nếu câu bot nêu đúng một sổ và tên model đưa là của
+    """Người hỏi chỉ đáp "đúng", "ừ" cho câu bot vừa hỏi lại ("Sổ …?", `reply`): mã sổ, nếu câu bot nêu đúng một sổ và tên model đưa là của
     sổ đó hay là tên người hỏi gõ ở câu trước (`before`). Câu đáp có chữ khác, hay câu bot nêu hai sổ ("A hay B?") thì None (chọn như thường)."""
     typed, asked = [raw for _, raw in _pairs(question)], tokens(name)
     if not asked or not set(typed) & YES or not set(typed) <= YES | ASIDE:

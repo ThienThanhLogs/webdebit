@@ -1,7 +1,7 @@
 """File của bộ não trên hao: nhịp tim `status.json`, nhớ chống trùng, nhật ký hỏi đáp theo tháng.
 
 - `status.json` (0644): chỉ mã, số đếm và giờ; tab Máy chạy và máy canh đọc (`web/v7_machine.py`, `zalo_bot()`).
-- `brain-state.json` (0600): mã tin đã thấy và người đã được chào.
+- `brain-state.json` (0600): mã tin đã thấy, mã tin bot đã gửi, người gửi là bot khác.
 - `log/<YYYY-MM>.jsonl` (0640): mỗi lượt hỏi một dòng, có câu hỏi; giữ 90 ngày (Q6), không vào repo.
 """
 

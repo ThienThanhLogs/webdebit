@@ -39,7 +39,7 @@ def make_service(folder: Path, clock):
     cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                         release_link=folder / "current")
     (folder / "state").mkdir(exist_ok=True)
-    return brain.Service(cfg, {"1111": config.User("1111", "chu@example.com", "admin")}, core.Memory(greeted={"1111"}),
+    return brain.Service(cfg, {"1111": config.User("1111", "chu@example.com", "admin")}, core.Memory(),
                          clock=clock, groups={"7777": FIXED})
 
 

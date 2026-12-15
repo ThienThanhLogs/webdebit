@@ -214,7 +214,7 @@ class Service:
         if outcome.ask is not None:
             user = outcome.ask
             if event.kind == "image" and anh_zalo.join(self, event, outcome.question):
-                return []   # ảnh kế trong loạt đang gom: không chào, không báo gõ thêm
+                return []   # ảnh kế trong loạt đang gom: không báo gõ thêm
             if outcome.check and event.kind != "image":
                 self._spawn(loc_nhom.run(self, user, event, outcome.question or ""))   # tin nhóm không gọi bot: lọc trước
                 return []
@@ -226,7 +226,7 @@ class Service:
 
     def ask(self, user: config.User, event: protocol.Message, question: str | None, commands: list[bytes], now: float, *,
             check: bool = False) -> list[bytes]:
-        """Nhận một câu cần tra (`commands`: câu chào, báo đang gõ): quá 3 câu chờ thì nhờ đợi, không thì mở việc tra ở luồng riêng.
+        """Nhận một câu cần tra (`commands`: báo đang gõ): quá 3 câu chờ thì nhờ đợi, không thì mở việc tra ở luồng riêng.
         Trả các lệnh gửi ngay; lệnh `send` trong đó chưa vào hộp thư (người gọi ghi)."""
         if self._pending.get(user.zalo_id, 0) >= MAX_PENDING:
             # Nhóm: câu nhờ đợi là câu cố định, tối đa một lần mỗi 10 phút mỗi nhóm.

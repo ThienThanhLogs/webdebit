@@ -98,7 +98,7 @@ class BrainGroupTests(unittest.TestCase):
         out = self.brain.on_message(group_message(frm="3333"), NOW)
         self.assertEqual(out.counter, "fixed")
         sent = commands(out.commands)
-        self.assertEqual([item["text"] for item in sent], [self.brain.greeting(group_message())[1], core.NOT_READY])
+        self.assertEqual([item["text"] for item in sent], [core.NOT_READY])
         self.assertEqual({(item["thread_id"], item["thread_type"]) for item in sent}, {("7777", "group")})
         self.assertEqual(sent[0]["quote_msg_id"], "m1")
         self.assertEqual((out.log["login"], out.log["group_id"], out.log["from_id"]), ("chu@example.com", "7777", "3333"))
@@ -106,10 +106,10 @@ class BrainGroupTests(unittest.TestCase):
         self.assertEqual((again.counter, again.commands), ("fixed_quiet", []))   # nhóm: câu cố định tối đa một lần mỗi 10 phút
         later = NOW + core.FIXED_EVERY + 1
         again = self.brain.on_message(group_message("m3", frm="4444", ts=later), later)
-        self.assertEqual([item["text"] for item in commands(again.commands)], [core.NOT_READY])   # chào một lần cho cả nhóm
+        self.assertEqual([item["text"] for item in commands(again.commands)], [core.NOT_READY])
 
     def test_with_a_model_the_question_waits_for_the_group_asker_and_typing_goes_to_the_group(self):
-        brain_ = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(greeted={"g:7777"}, bot_msgs=SENT), groups={"7777": GROUP},
+        brain_ = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(bot_msgs=SENT), groups={"7777": GROUP},
                             answering=True)
         brain_.own_id = BOT
         out = brain_.on_message(group_message(), NOW)
@@ -152,7 +152,7 @@ class ServiceGroupTests(unittest.TestCase):
             asked.append((user, question, history))
             return model.Answer("Có 2 sổ còn nợ.", "answered", body="Có 2 sổ còn nợ.", tools=["tong_quan"])
 
-        service = brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"g:7777"}, bot_msgs=SENT), clock=lambda: NOW, answerer=NS(answer=answer),
+        service = brain.Service(cfg, {"1111": OWNER}, core.Memory(bot_msgs=SENT), clock=lambda: NOW, answerer=NS(answer=answer),
                                 groups={"7777": GROUP})
         service.brain.own_id = BOT
         writer = FakeWriter()

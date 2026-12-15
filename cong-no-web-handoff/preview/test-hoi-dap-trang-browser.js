@@ -150,7 +150,7 @@ const noOverflow = page => page.evaluate(() => {
 
 test('Trang Hỏi đáp: màn chào giữa khung, bốn gợi ý, ô gõ sẵn sàng; lọt 1280×560, không thanh cuộn trang', () => withPage({}, async page => {
   await ready(page);
-  assert.equal(await page.locator('#hdt-home h1').textContent(), 'Hôm nay bạn muốn xem gì trong sổ?');
+  assert.equal(await page.locator('#hdt-home h1').textContent(), 'Hỏi về sổ công nợ');
   assert.equal(await page.locator('#hdt-chat').isVisible(), false);
   assert.equal(await page.locator('#hdt-goi-y button').count(), 4);
   assert.equal(await page.locator('#hdt-gui').isDisabled(), true);   // ô trống thì chưa gửi được

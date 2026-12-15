@@ -55,18 +55,19 @@ MAX_STEPS = 12
 DEADLINE = 90
 MIN_CALL_SECONDS = 10       # lượt gọi model chờ ít nhất chừng này, kể cả khi gần hết 90 giây
 MAX_TOKENS = 16000          # suy nghĩ luôn bật và tính vào trần này (skill claude-api: mặc định ~16000 khi không stream)
-NOT_SURE = "Chưa chắc số này, bạn xem trên web giúp mình nhé."
-REFUSED = "Mình không trả lời được câu này."
-OVER_BUDGET = "Hôm nay đã hết hạn mức hỏi, mai hỏi lại giúp mình."   # ZALO-BOT-01 Q4 (24/11/2026)
-TOO_SLOW = "Tra lâu quá, bạn hỏi gọn lại giúp mình."
-FAILED = "Bot đang lỗi, chưa tra được. Bạn xem trên web giúp mình nhé."
+# Câu cố định chỉ ghi thông tin, như `core` (ZALO-BOT-01 "Thuần thông tin", 16/12/2026).
+NOT_SURE = "Chưa chắc số này. Xem trên web."
+REFUSED = "Không trả lời được câu này."
+OVER_BUDGET = "Hết hạn mức hỏi hôm nay. Mai hỏi lại."   # ZALO-BOT-01 Q4 (24/11/2026)
+TOO_SLOW = "Tra quá lâu, chưa có kết quả. Hỏi gọn lại."
+FAILED = "Bot lỗi, chưa tra được. Xem trên web."
 # Kênh Zalo (ZALO-BOT-01 "Giọng văn và bộ lọc trên Zalo", "Siêu gọn", "Nhanh hơn"): chỉ hiện chữ, người hỏi chê "sai" khi bot đoán
 # thêm ngoài số và tự khuyên cách đòi nợ. Đi ở đầu lượt người hỏi của cả bộ cũ (`screens` False) và Hermes (`hermes.TEXT_ONLY_LINE`),
 # không vào SYSTEM (nhớ đệm, dùng chung với web).
-ZALO_LINE = ("Kênh: Zalo, chỉ hiện chữ. Tối đa 3 câu (danh sách người hỏi xin: mỗi mục một dòng, tối đa 10 dòng); không in đậm, tiêu đề hay bảng; xưng \"mình\", gọi "
-             "\"bạn\". Chỉ nói điều kết quả tra cho thấy, không đoán thêm về khách (như \"lâu không trả\", \"chạy hàng đều\"); "
+ZALO_LINE = ("Kênh: Zalo, chỉ hiện chữ. Tối đa 3 câu (danh sách người hỏi xin: mỗi mục một dòng, tối đa 10 dòng); không in đậm, tiêu đề hay bảng. "
+             "Chỉ nói điều kết quả tra cho thấy, không đoán thêm về khách (như \"lâu không trả\", \"chạy hàng đều\"); "
              "không tự khuyên cách đòi nợ hay việc nên làm khi người hỏi không xin. Không nêu mã sổ, trừ khi phải chọn giữa các "
-             "sổ gần giống tên; chưa chắc sổ nào thì hỏi lại một câu ngắn (\"Ý bạn là <tên>?\").\n")
+             "sổ gần giống tên; chưa chắc sổ nào thì hỏi lại, chỉ viết \"Sổ <tên>?\" hay \"Sổ <tên> hay <tên>?\".\n")
 WEEKDAYS = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
 # Câu nói về tiền mà không trích số (F4): "đã trả hết", "còn nợ nhiều"… phải trích bằng chỗ trống.
 MONEY_WORDS = re.compile(r"(?<![a-zà-ỹđ])(nợ|trả hết|tiền|đồng|thu|dư|quá hạn|còn thiếu)(?![a-zà-ỹđ])", re.IGNORECASE)
@@ -82,7 +83,9 @@ Trả lời bằng tiếng Việt, siêu gọn như ghi chú, số trước, cho
 Chỉ trả đúng điều được hỏi; không thêm số hay ý không ai hỏi (quá hạn, lần trả cuối, nợ từ tháng nào, khách đứng sau). Bỏ chữ
 thừa: "Tổng nợ: <số>, <n> khách." chứ không "Tổng nợ hiện tại là <số>, của <n> khách."; xếp hạng viết mỗi khách một dòng
 "Top 1: <tên> – <số>". Không ghi một ý hai lần (số nhắc lại trong ngoặc, tháng ngay sau ngày), không dùng chữ nội bộ ("nợ mở",
-"vào nợ", "kỳ nợ", "opening"). Không chào, không nhắc lại câu hỏi, không kể đã tra những gì, không hỏi "cần gì thêm".
+"vào nợ", "kỳ nợ", "opening"). Không nhắc lại câu hỏi, không kể đã tra những gì, không hỏi "cần gì thêm".
+Chỉ ghi thông tin, không lời xã giao: không chào, cảm ơn, xin lỗi, chúc; không xưng hô ("mình", "em", "bạn", "anh", "chị"); không đệm
+"nhé", "ạ", "dạ". Người hỏi chỉ chào hay cảm ơn thì chỉ viết: "Hỏi về sổ, khách, chuyến."
 Khi suy nghĩ trước khi trả lời, cũng nghĩ bằng tiếng Việt.
 
 Luật bắt buộc:
