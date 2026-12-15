@@ -3314,6 +3314,7 @@ Hermes Agent riêng của người dùng (chat Telegram) chạy 24/7 trên `hao`
 | Công cụ tra sổ `v7_hermes_so.py` | `v7-hermes-so.socket` + `v7-hermes-so@.service`, user `v7hermes`, mỗi kết nối một tiến trình từ bản phát hành | Theo `Deploy hao`: kết nối mới chạy mã mới; kết nối đang mở tự thoát sau lượt trả lời đầu tiên kể từ khi `current` đổi, Hermes tự sinh lại và gọi lại lượt sau |
 | Cổng ra và Hermes | Docker compose `hermes-telegram` từ bản cài `/opt/webdebit-hermes` | Tay, có chủ đích: image bên thứ ba ghim digest trong `scripts/hermes-hao/compose.yaml` |
 | Cấu hình, trí nhớ, kỹ năng, khóa của Hermes | volume Docker `hermes-telegram-home` | Hermes tự ghi; không vào repo |
+| Plugin WeChat `weixin` | `/opt/data/plugins/weixin` trong volume đó | Tay (`hermes plugins update weixin`); cập nhật xong phải vá lại, xem dưới |
 
 **Vì sao không ghi được sổ:** công cụ gọi API qua `127.0.0.1:8780` kèm header login như bộ não bot, dưới uid `v7hermes` được khai là peer chỉ đọc, nên mọi lệnh không phải GET nhận 403 `READ_ONLY_PEER`. Container không có đường nào khác tới sổ: mạng internal, ra ngoài chỉ qua `egress` (máy công khai cổng 443, địa chỉ nội bộ/loopback/tailnet bị chặn, một cổng chuyển thẳng tới router model); chỉ gắn volume của nó, cầu nối `so_bridge.py` và thư mục socket.
 
@@ -3432,6 +3433,19 @@ Bản cài compose: chép từ repo theo SHA đã merge, ví dụ từ PC `git a
 - Trong container `hermes`: `id` là uid 10000; không có `/var/run/docker.sock`, `/root/.ssh`; nối thẳng ra Internet, tới IP tailnet của `hao` hay tới `172.30.20.1:20128` đều hỏng (mạng internal); CONNECT qua egress tới tên máy trỏ về địa chỉ nội bộ bị từ chối; `http://egress:20128/v1/models` trả lời.
 - Một câu thử bằng CLI trong container (`hermes chat -q "Tổng nợ hiện tại bao nhiêu?"`) gọi công cụ `so`; journal có dòng `hermes-so: tong_quan ok`.
 - Người dùng nhắn Hermes trên Telegram, Hermes trả lời.
+
+**WeChat: vá lượt chờ tin.** Cổng WeChat cắt lượt chờ ở khoảng 15 giây và trả HTTP 524 khi không có tin; plugin `weixin` coi là lỗi và nghỉ 30 giây sau mỗi ba lượt. `patch_weixin_poll.py` cho mỗi lượt dừng ở 14 giây. Chạy lại sau mỗi lần cập nhật plugin; plugin đổi mã thì script báo `KHÔNG VÁ` và không ghi. Trong `/opt/webdebit-hermes/scripts/hermes-hao` (`</dev/null` để lệnh không nuốt phần còn lại của script gửi qua SSH):
+
+```bash
+docker compose --env-file /etc/webdebit-hermes/compose.env run --rm --no-deps \
+  -v ./patch_weixin_poll.py:/office/patch_weixin_poll.py:ro --entrypoint /opt/hermes/.venv/bin/python3 hermes \
+  /office/patch_weixin_poll.py /opt/data/plugins/weixin/adapter.py </dev/null
+docker compose --env-file /etc/webdebit-hermes/compose.env up -d --force-recreate </dev/null
+```
+
+Tin có tới hay không thì xem `/opt/data/logs/gateway.log` trong container (`inbound message: platform=weixin`); `docker logs` chỉ có cảnh báo trở lên.
+
+**Tạo lại container khi `docker exec` báo `task ... not found`:** Docker đã mất dấu tiến trình. `docker compose stop` báo "Stopped" nhưng tiến trình cũ vẫn sống, dựng bản mới lúc đó là hai Hermes cùng nhận tin. Lấy id container trước, `docker compose ... stop`, rồi `systemctl stop docker-<id đầy đủ>.scope` cho từng container; chỉ `up -d --force-recreate` khi `grep -l <id> /proc/[0-9]*/cgroup` không còn gì ([nhật ký 15/12/2026](deploys/2026-12-15-hermes-wechat.md)).
 
 **Hoàn tác:** `docker compose ... down` (giữ volume); bật lại Hermes trên PC: `schtasks /Change /TN Hermes_Gateway /ENABLE` rồi chạy tác vụ. Gỡ hẳn: `ufw delete allow from 172.30.20.0/24 to any port 20128 proto tcp`; `systemctl disable --now v7-hermes-so.socket`, xóa hai unit, bỏ uid `v7hermes` khỏi drop-in API, `daemon-reload`, restart `v7-ledger-api`. Volume chỉ xóa khi người dùng muốn bỏ hẳn dữ liệu Hermes trên `hao`.
 
