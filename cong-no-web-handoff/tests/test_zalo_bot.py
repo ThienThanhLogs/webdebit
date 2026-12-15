@@ -310,14 +310,14 @@ class SocketTests(unittest.TestCase):
             writer.write(line(type="hello", kenh_version="0.1.0", own_id=None) + b"\n")
             writer.write(line(type="message", msg_id="m1", thread_id="1111", from_id="1111", ts=int(time.time() * 1000), kind="text", text="hỏi") + b"\n")
             await writer.drain()
-            replies = [json.loads(await asyncio.wait_for(reader.readline(), 5)) for _ in range(2)]
+            reply = json.loads(await asyncio.wait_for(reader.readline(), 5))
             writer.close()
             started[0].stop.set()
             self.assertEqual(await asyncio.wait_for(task, 5), 0)
-            return replies
+            return reply
 
-        replies = asyncio.run(scenario())
-        self.assertEqual([r["type"] for r in replies], ["send", "send"])
+        reply = asyncio.run(scenario())
+        self.assertEqual((reply["type"], reply["text"]), ("send", core.NOT_READY))
         self.assertFalse(cfg.socket.exists())
         self.assertEqual(json.loads(cfg.status_file.read_text(encoding="utf-8"))["kenh"]["state"], "offline")
 
