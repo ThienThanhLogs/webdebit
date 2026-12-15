@@ -610,6 +610,22 @@ dùng chốt "Sửa đi". Sửa ở công cụ, nên Hermes, bộ cũ và ảnh 
 
 Danh sách 40 khách vốn sát trần 12.000 ký tự, tên web dài hơn làm nó bị cắt còn 20; bỏ cờ ngày chính xác ở khách có ngày rõ thì đủ 40 lại.
 
+### Xin đủ danh sách thì kể đủ — 16/12/2026
+
+Người dùng hỏi trên WeChat "tháng này có bao nhiêu khách", "cụ thể", rồi "cụ thể 32 khách": bot kể 10 khách, rồi đáp "Chưa chắc số này. Xem trên
+web." và báo "bot không trả lời được". Dựng lại đúng đoạn chat đó thấy ba chỗ, Claude sửa cả ba:
+
+1. **Chỗ trống bị từ chối oan.** `so_cont_khach` dặn mở đầu bằng `tong_so_cont`, mà bộ kiểm số không cho trích trường này. Bản nháp đầu
+   luôn bị trả lại, mất lượt viết lại duy nhất; bản sau vướng thêm chỗ nào là thành "Chưa chắc số này". Nay `tong_so_…` và `con_lai` (số dòng
+   chưa đưa ra của danh sách đã cắt) trích được như số đếm khác.
+2. **"hạng 11–19"** bị bắt ở số cuối khoảng. Nay số cuối của khoảng thứ hạng ("hạng", "top") là thứ hạng; "11–19 triệu" vẫn bị kiểm.
+3. **Trần 10 dòng** của dòng kênh áp cả khi người hỏi xin đủ. Nay bình thường kể 10 mục đầu; người hỏi xin đủ thì kể hết, tối đa 40 dòng (trần
+   của công cụ), còn nữa mới ghi còn bao nhiêu. Dòng kênh thôi gọi tên Zalo, vì WeChat dùng chung. Áp cho Zalo (cả Hermes) và WeChat; trang
+   Hỏi đáp không đổi.
+
+Hỏi lại bằng mã nhánh trên sổ thật, chỉ đọc: câu hỏng 3/3 lần ra đủ 32 khách, cộng từng dòng khớp tổng; sáu lượt hỏi khác cũng đúng, không bản nháp nào
+bị trả lại.
+
 ### Thuần thông tin — ĐÃ CHỐT 16/12/2026
 
 Người dùng chốt trong chat: **"mình muốn bot thuần thông tin thôi, ko văn phong chào hỏi gì hết"**. Áp cho mọi cổng của bot: Zalo, WeChat, trang

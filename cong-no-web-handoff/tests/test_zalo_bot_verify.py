@@ -64,6 +64,10 @@ class FillTests(unittest.TestCase):
         self.assertEqual((text, spans), ("5 tin, lần cuối 09:15 20/11/2026.", []))
         self.assertEqual(verify.check_text(text, spans, evil), [])
 
+    def test_the_count_left_out_of_a_cut_list_can_be_cited(self):
+        text, _spans = verify.fill("Còn {t1.khach.1.con_lai} khách.", [{"khach": [{"ten": "Khách A"}, {"con_lai": 22}]}])
+        self.assertEqual(text, "Còn 22 khách.")
+
     def test_counts_named_by_the_api_and_the_book_name_in_history_can_be_cited(self):
         """Số chuyến, phiếu hôm nay (`tong_quan`), số khách trả trong tháng (`bang_thu`), tên sổ ở thao tác của Lịch sử ghi sổ: trước
         7/12/2026 các chỗ trống này bị trả lại "không trích được" dù là số đếm và tên sổ."""
@@ -167,6 +171,12 @@ class CheckTests(unittest.TestCase):
     def test_small_range_before_a_count_word_is_a_count(self):
         self.assertEqual(codes("Phần nợ trễ 3–6 tháng nhiều hơn, trễ 1-2 tháng ít hơn; mỗi khách 2 — 4 chuyến."), [])
         self.assertEqual(codes("Có 3–6 còn nợ."), ["unknown_number", "unknown_number"])
+
+    def test_second_end_of_a_rank_range_is_a_rank(self):
+        """16/12/2026, WeChat "cụ thể 32 khách": "hạng 11–19" bị bắt ở số 19 nên câu thành "Chưa chắc số này"."""
+        self.assertEqual(codes("Còn lại là hạng 11–19, top 11 - 19, top 21 đến 29."), [])
+        self.assertEqual(codes("Còn 11–19 đang nợ."), ["unknown_number", "unknown_number"])
+        self.assertEqual(codes("Hạng 11–19 triệu."), ["unknown_amount"])
 
     def test_every_bad_number_is_reported_in_text_order(self):
         _text, problems = run("Khách A nợ 999.999 đ và khách B nợ 7 triệu.")
