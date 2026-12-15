@@ -9,7 +9,7 @@ description: Nợ của một khách - còn nợ, quá hạn, mức hạn, trả
 
 Đọc `no_khach`:
 
-- `no_vnd` âm: khách đang dư (trả trước). `qua_han_vnd`: trễ từ 1 tháng.
+- `tra_du_vnd`: khách trả dư, nói "trả dư" số này, không nói số âm. `qua_han_vnd`: trễ từ 1 tháng.
 - `theo_han_vnd`: 5 số theo thứ tự chưa tới hạn, đến hạn tháng này, trễ 1–2 tháng, trễ 3–6 tháng, trễ trên 6 tháng. Trỏ
   thẳng phần tử, ví dụ trễ 3–6 tháng là `{t2.theo_han_vnd.3}`; chỉ gọi `tinh` `cong` khi cần cộng nhiều mức.
 - `tra_lan_cuoi_chinh_xac` = false: sổ chỉ biết tháng trả, nói "khoảng tháng …", không nói số ngày. Trống: chưa thấy lần trả nào.

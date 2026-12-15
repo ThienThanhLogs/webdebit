@@ -197,7 +197,7 @@ class LookupTests(unittest.TestCase):
         self.assertEqual(self.api.calls[-1], ("/api/v7/month-end-totals", {"from": "2026-11-01", "to": "2026-12-01"}))
         self.assertEqual((result["tu"], result["den"], result["thang_hien_tai"]), ("2026-11", "2026-12", "2026-12"))
         self.assertEqual(result["theo_thang"][0], {
-            "thang": "2026-11", "no_cuoi_thang_vnd": "1100", "so_khach_con_no": 3, "tra_du_vnd": "-100", "so_khach_tra_du": 1,
+            "thang": "2026-11", "no_cuoi_thang_vnd": "1100", "so_khach_con_no": 3, "tra_du_vnd": "100", "so_khach_tra_du": 1,
             "so_du_rong_vnd": "1000", "so_du_dau_thang_vnd": "900", "phat_sinh_vnd": "300", "da_thu_vnd": "200"})
         self.run_tool("no_cuoi_thang", {})
         self.assertEqual(self.api.calls[-1], ("/api/v7/month-end-totals", {"to": "2026-12-01"}))

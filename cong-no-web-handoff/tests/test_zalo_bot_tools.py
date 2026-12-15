@@ -567,10 +567,37 @@ class ToolTests(unittest.TestCase):
         with mock.patch.dict(DATA, {"/api/v7/dashboard": {**DATA["/api/v7/dashboard"], "todo": {"credit": [owed]}}}):
             board, error = self.run_tool("tong_quan", {}, user=STAFF)
         self.assertFalse(error)
-        self.assertEqual(board["viec_cho"]["credit"], [owed])
+        self.assertEqual(board["viec_cho"]["credit"], [{"customer_id": 9, "name": "KHACH B", "tra_du_vnd": "2500000"}], "số dương: \"trả dư …\"")
         listing, _ = self.run_tool("danh_sach_khach", {})
         for text in (tools.BY_NAME["tong_quan"].schema()["description"], board["ghi_chu_bot"], listing["ghi_chu_bot"]):
             self.assertIn("viec_cho.credit", text)
+
+    def test_one_customer_in_credit_has_a_positive_amount_to_say(self):
+        with mock.patch.dict(DATA, {"/api/v7/ledger?customer=9": {**DATA["/api/v7/ledger?customer=9"], "total_outstanding_vnd": "-2500000"}}):
+            result, _ = self.run_tool("no_khach", {"khach_id": 9})
+        self.assertEqual((result["no_vnd"], result["tra_du_vnd"]), ("-2500000", "2500000"))
+        self.assertIn("tra_du_vnd", result["ghi_chu_bot"])
+        self.assertNotIn("tra_du_vnd", self.run_tool("no_khach", {"khach_id": 9})[0], "hết nợ thì không có số dư")
+
+    def test_every_tool_calls_a_book_by_the_name_the_web_shows(self):
+        """16/12/2026: 31 trong 54 sổ có hai tên, câu danh sách nói tên lúc lập sổ còn câu một khách nói tên web đang hiện."""
+        old = {"customer_id": 7, "name": "KHACH A - SR"}
+        other = {"customer_id": 7, "name": "Người khác"}
+        with mock.patch.dict(DATA, {
+                "/api/v7/dashboard": {**DATA["/api/v7/dashboard"], "top_debtors": [old], "todo": {"missing_price": [old, other]}},
+                "/api/v7/receipt-book?month=2026-11-01": {"days": [{"date": "2026-11-02", "rows": [{"id": 8, **old}]}]}}):
+            board, _ = self.run_tool("tong_quan", {})
+            day, _ = self.run_tool("bang_thu", {"thang": "2026-11", "ngay": "2026-11-02"})
+        self.assertEqual([row["name"] for row in (*board["khach_no_nhieu_nhat"], *day["ngay"]["rows"])], ["Khách A", "Khách A"])
+        self.assertEqual([row["name"] for row in board["viec_cho"]["missing_price"]], ["Khách A", "Người khác"],
+                         "chỉ đổi đúng tên cũ của mã sổ đứng cạnh, không đổi chữ khác")
+
+    def test_names_stay_when_the_customer_list_cannot_be_read(self):
+        old = {"customer_id": 7, "name": "KHACH A - SR"}
+        with mock.patch.dict(DATA, {"/api/v7/dashboard": {**DATA["/api/v7/dashboard"], "top_debtors": [old]}}), \
+                mock.patch.object(tools, "_names", side_effect=tools.ApiError("503")):
+            board, error = self.run_tool("tong_quan", {})
+        self.assertEqual((error, board["khach_no_nhieu_nhat"][0]["name"]), (False, "KHACH A - SR"))
 
     def test_overview_by_commodity_only_when_the_page_would_draw_it(self):
         """Luật ARCH-03: nợ theo mặt hàng là bản Python của khối Tổng quan (test_zalo_bot_mat_hang so với model JS); tổng không

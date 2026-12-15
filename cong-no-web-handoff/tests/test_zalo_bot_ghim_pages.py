@@ -31,7 +31,7 @@ class PinnedPageTests(unittest.TestCase):
         calls = [("danh_sach_khach", {"toi_da": 20}), ("missing_tool", {}),
                  ("danh_sach_khach", {"toi_da": 20, "bo_qua": 20, "phien_du_lieu": "a" * 32}),
                  ("danh_sach_khach", {"toi_da": 20, "bo_qua": 40, "phien_du_lieu": "a" * 32})]
-        with mock.patch.dict(base.DATA, {"/api/v7/dashboard/debt": {**DEBT, "customers": rows}}), \
+        with mock.patch.dict(base.DATA, {"/api/v7/dashboard/debt": {**DEBT, "customers": rows}, "/api/v7/customers": {"customers": []}}), \
                 mock.patch.object(phan_trang, "get", wraps=phan_trang.get) as cache_get:
             screen, names, results = self.replay(calls, (1, 3, 4))
         self.assertEqual(names, [name for name, _args in calls])
@@ -43,7 +43,7 @@ class PinnedPageTests(unittest.TestCase):
     def test_standalone_page_is_seeded_without_inserting_a_result(self):
         rows = [{**ROWS[0], "customer_id": i + 1, "name": f"K{i:02d}"} for i in range(50)]
         calls = [("danh_sach_khach", {"toi_da": 20, "bo_qua": 20, "phien_du_lieu": "b" * 32})]
-        with mock.patch.dict(base.DATA, {"/api/v7/dashboard/debt": {**DEBT, "customers": rows}}):
+        with mock.patch.dict(base.DATA, {"/api/v7/dashboard/debt": {**DEBT, "customers": rows}, "/api/v7/customers": {"customers": []}}):
             screen, names, results = self.replay(calls, (1,))
         self.assertEqual((len(names), len(results)), (1, 1))
         self.assertEqual(screen["dong"], [[f"K{i:02d}"] for i in range(20, 40)])
@@ -53,7 +53,7 @@ class PinnedPageTests(unittest.TestCase):
         rows = [{**ROWS[0], "customer_id": i + 1, "name": f"K{i:02d}"} for i in range(60)]
         calls = [("danh_sach_khach", {"toi_da": 20}), ("danh_sach_khach", {"toi_da": 40}),
                  ("danh_sach_khach", {"toi_da": 20, "bo_qua": 20, "phien_du_lieu": "d" * 32})]
-        with mock.patch.dict(base.DATA, {"/api/v7/dashboard/debt": {**DEBT, "customers": rows}}):
+        with mock.patch.dict(base.DATA, {"/api/v7/dashboard/debt": {**DEBT, "customers": rows}, "/api/v7/customers": {"customers": []}}):
             screen, _names, results = self.replay(calls, (1, 3))
         self.assertEqual(results[2]["bo_qua"], 20)
         self.assertEqual(screen["dong"], [[f"K{i:02d}"] for i in range(40)])
