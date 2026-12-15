@@ -47,7 +47,8 @@
 
   function drawStatus() {
     const state = overview.tinh_trang, kenh = state.kenh, today = state.hom_nay;
-    const [tone, label] = KENH[kenh.trang_thai] ?? ['bad', 'Kênh Zalo không rõ tình trạng'];
+    const idle = kenh.trang_thai === 'online' && kenh.ma === 'no_messages';   // đứng tin, kênh đã tự đăng nhập lại một lần (kênh 0.6.0)
+    const [tone, label] = idle ? ['warn', 'Kênh Zalo vẫn nối mà không có tin mới'] : KENH[kenh.trang_thai] ?? ['bad', 'Kênh Zalo không rõ tình trạng'];
     $('st-kenh').className = `bz-kenh ${tone}`;
     $('st-kenh-text').textContent = label;
     $('st-kenh-sub').textContent = [kenh.tu_luc != null && `từ ${shortWhen(kenh.tu_luc)}`, kenh.ban && `bản ${kenh.ban}`].filter(Boolean).join(' · ');

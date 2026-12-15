@@ -88,6 +88,11 @@ test('Bot Zalo: nick phụ cần quét QR, bị đá, lỗi có mã và số ph�
   assert.equal(day.tone, 'warn');
 });
 
+test('Bot Zalo: kênh vẫn nối mà đứng tin sau khi đã tự đăng nhập lại thì tô vàng kèm số phút, không ghi "Đang nhận tin"', () => {
+  const idle = M.botLines(bot({ kenh_code: 'no_messages', kenh_minutes: 16 }));
+  assert.deepEqual([texts(idle)[0], idle.tone], ['Nick phụ: Vẫn nối mà không có tin mới, đã tự đăng nhập lại (16 phút)', 'warn']);
+});
+
 test('Bot Zalo: bộ não im thì một dòng đỏ; cờ trả lời tắt thì nói rõ; bộ não báo lỗi thì thêm dòng', () => {
   const silent = M.botLines({ state: 'silent', at: at(8, 5) });
   assert.deepEqual([silent.head, texts(silent), silent.tone], ['Không nghe bot Zalo từ 08:05', ['Bộ não: Không ghi nhịp tim'], 'bad']);

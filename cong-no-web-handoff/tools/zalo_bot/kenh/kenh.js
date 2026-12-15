@@ -21,7 +21,8 @@ const { ZaloSession } = require("./zalo");
 // 0.4.0 (11/12/2026): trả mọi nhóm nick đang ở (`list_groups` → các dòng `groups`) để trang Bot Zalo bật/tắt bot từng nhóm.
 // 0.5.0 (11/12/2026): nhắc tên, tin được trích, chú thích ảnh trong tin; `sent` kèm mã tin vừa gửi; `hello` gửi lại khi biết uid
 // nick; tải ảnh khi bộ não xin (`fetch_image` → dòng `image`) — bot nhận ra tin nhóm liên quan, đọc ảnh trên Zalo.
-const VERSION = "0.5.0";
+// 0.6.0 (15/12/2026): đứng tin quá lâu thì tự đăng nhập lại một lần, rồi báo `online` kèm mã `no_messages` tới khi có tin.
+const VERSION = "0.6.0";
 const QUEUE_MAX = 50; // tin đến lúc bộ não chưa nối: giữ 50 tin gần nhất, nối lại thì gửi (bộ não tự chống trùng)
 const TICK_MS = 10000;
 const REFRESH_AT = { hour: 4, minute: 30 }; // giờ VN đăng nhập lại mỗi ngày
@@ -186,13 +187,14 @@ async function main(env = process.env) {
   const interval = setInterval(() => {
     if (fs.existsSync(loginRequest)) {
       fs.rmSync(loginRequest, { force: true });
-      if (session.state !== "online" && session.state !== "login_pending") session.loginQR().catch(() => log("qr_error"));
+      if (session.wantsQR()) session.loginQR().catch(() => log("qr_error"));
     }
     const day = dueForRefresh(refreshedDay, Date.now());
     if (day) {
       refreshedDay = day;
       session.refresh();
     }
+    session.checkIdle();
   }, TICK_MS);
   const shutdown = () => {
     clearInterval(interval);

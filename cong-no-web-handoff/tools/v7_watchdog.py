@@ -537,6 +537,8 @@ ZALO_BOT_TEXT = {"login_required": "nick phụ cần quét QR đăng nhập lạ
                  "kicked": "nick phụ bị phiên khác đá ra (có ai mở nick phụ trên Zalo Web hay Zalo PC?)",
                  "offline": "tiến trình kênh không nối với bộ não", "connecting": "kênh nối mãi chưa được", "error": "kênh báo lỗi",
                  "sandbox_missing": "kênh không chạy vì unit thiếu chặn mạng tới API", "unknown": "kênh báo trạng thái lạ"}
+# Kênh `online` kèm mã này: đứng tin quá 90 phút của ngày làm việc, đã tự đăng nhập lại mà chưa có tin nào (kênh 0.6.0, `checkIdle`).
+ZALO_KENH_IDLE = "no_messages"
 
 
 # Bộ đếm trong ngày của bot (F8): hết hạn mức là báo ngay; "chưa chắc" và lỗi model vượt ngưỡng ngày thì báo.
@@ -579,6 +581,9 @@ def check_zalo_bot(now: dt.datetime) -> list[str]:
     if view["enabled"] and view["kenh"] != "online" and (minutes is None or minutes > limit) and zalo_kenh_installed():
         how = "" if minutes is None else f", {minutes} phút"
         found.append(f"Bot Zalo: {ZALO_BOT_TEXT.get(view['kenh'], ZALO_BOT_TEXT['unknown'])}{how}.")
+    if view["enabled"] and view["kenh"] == "online" and view["kenh_code"] == ZALO_KENH_IDLE and minutes is not None and minutes > limit:
+        found.append(f"Bot Zalo: kênh vẫn nối mà không có tin mới nào dù đã tự đăng nhập lại, {minutes} phút: "
+                     "nhắn thử nick của bot từ nick khác, không thấy trả lời thì quét QR lại.")
     if view["error"]:
         found.append(f"Bot Zalo: bộ não báo lỗi {view['error']}.")
     check = view.get("tool_check") or {}

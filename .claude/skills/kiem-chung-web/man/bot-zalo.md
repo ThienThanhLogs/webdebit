@@ -4,7 +4,7 @@ Tình trạng bot Zalo và các cuộc trò chuyện đi qua bot, nhắn qua nic
 
 ## Có gì
 
-- Dải tình trạng trên đầu: kênh Zalo (chấm xanh khi chạy; vàng khi đang nối hay chờ quét QR; đỏ khi cần quét QR, bị đá, mất kết nối), bản kênh, tự trả lời Bật/Tắt, số tin hôm nay, tiền model hôm nay trên trần ngày.
+- Dải tình trạng trên đầu: kênh Zalo (chấm xanh khi chạy; vàng khi đang nối, chờ quét QR, hay vẫn nối mà không có tin mới dù đã tự đăng nhập lại; đỏ khi cần quét QR, bị đá, mất kết nối), bản kênh, tự trả lời Bật/Tắt, số tin hôm nay, tiền model hôm nay trên trần ngày.
 - Danh sách cuộc bên trái: mỗi người và mỗi nhóm trong danh sách của bot một dòng, cuộc có tin mới lên đầu; cuộc chưa có tin ghi "chưa có tin".
 - Bấm một cuộc: tin theo ngày, cũ trên mới dưới; tin người nhắn bên trái (tên Zalo), câu bot trả lời bên phải nền xanh, tin quản lý gửi từ web bên phải nền xanh lá có tên ngắn người gửi.
 - Tin ảnh: ảnh nhỏ 200×200 trong khung tin (tải khi cuộn tới), chú thích ở dưới; bấm ảnh thì xem lớn, Esc hay bấm ra ngoài hay nút Đóng để đóng. Ảnh hết hạn hiện "[ảnh đã quá hạn]", kênh tải lỗi hiện "[ảnh không tải được]", tin ảnh cũ trước khi có lưu ảnh hiện "[ảnh]". Bộ não lưu ảnh trên `hao` 90 ngày, chỉ của người và nhóm trong danh sách.

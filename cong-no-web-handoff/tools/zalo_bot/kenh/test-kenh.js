@@ -338,6 +338,86 @@ test("đăng nhập lại mỗi ngày: đóng listener cũ, nghỉ 5 giây rồi
   assert.equal(h.timers.length, 1);
 });
 
+// 22/11/2026 giờ VN: TS là 10:00.
+const at = (hour, minute = 0, day = 22) => Date.UTC(2026, 10, day, hour - 7, minute);
+
+test("đứng tin: quá 90 phút của ngày làm việc 7-20 giờ VN; đêm, sáng sớm và tối vắng tin không tính", () => {
+  const idle = core.idleTooLong;
+  assert.deepEqual([idle(at(10), at(11, 30)), idle(at(10), at(11, 31))], [false, true]);
+  assert.deepEqual([idle(at(22, 0, 21), at(6, 59)), idle(at(22, 0, 21), at(8, 30)), idle(at(22, 0, 21), at(8, 31))], [false, false, true]);
+  assert.deepEqual([idle(at(18, 30), at(23)), idle(at(18, 29), at(23))], [false, true]); // sau 20:00 không cộng thêm
+  assert.equal(idle(at(21), at(23)), false);
+});
+
+test("đứng tin thì tự đăng nhập lại đúng một lần; tới khi có tin thì online kèm no_messages, có tin là hết", async () => {
+  const h = harness();
+  await h.session.start();
+  h.made.apis[0].listener.emit("connected");
+  h.advance(80 * 60000);
+  h.made.apis[0].listener.emit("message", userMessage({ isSelf: true })); // tin kênh bỏ vẫn là tin: đếm lại từ đây
+  h.advance(90 * 60000);
+  assert.equal(h.session.checkIdle(), false);
+  h.advance(60000);
+  assert.equal(h.session.checkIdle(), true);
+  assert.equal(h.made.apis[0].listener.stopped, 1);
+  assert.equal(h.timers.at(-1).delay, 5000);
+  assert.equal(h.session.checkIdle(), false); // đang nối: không đăng nhập chồng
+  await h.timers.at(-1).fn();
+  h.made.apis[1].listener.emit("connected");
+  assert.deepEqual([h.session.state, h.session.code], ["online", "no_messages"]);
+  h.advance(100 * 60000);
+  assert.equal(h.session.checkIdle(), false); // đã thử một lần, chưa có tin: không đăng nhập dồn dập
+  h.made.apis[1].listener.emit("closed", 1006); // rớt mạng giữa lúc đứng tin: nối lại vẫn giữ mã
+  await h.timers.at(-1).fn();
+  h.made.apis[2].listener.emit("connected");
+  assert.deepEqual([h.session.state, h.session.code], ["online", "no_messages"]);
+  h.made.apis[2].listener.emit("message", userMessage());
+  assert.deepEqual([h.session.state, h.session.code, h.lines.length], ["online", null, 1]);
+  h.advance(91 * 60000);
+  assert.equal(h.session.checkIdle(), true); // lượt đứng tin sau được thử lại
+  assert.deepEqual(h.states, ["online", "connecting:idle_refresh", "connecting", "online:no_messages", "offline:abnormal_closure", "connecting",
+    "online:no_messages", "online", "connecting:idle_refresh"]);
+});
+
+test("đứng tin: chưa online thì không đụng tới phiên; lượt đăng nhập hằng ngày bắt đầu đếm lại", async () => {
+  const h = harness();
+  await h.session.start();
+  h.advance(5 * 3600000);
+  assert.equal(h.session.checkIdle(), false); // đang nối
+  assert.equal(h.session.idleRefreshed, false);
+  h.made.apis[0].listener.emit("connected");
+  h.advance(91 * 60000);
+  assert.equal(h.session.checkIdle(), true);
+  await h.timers.at(-1).fn();
+  h.made.apis[1].listener.emit("connected");
+  assert.equal(h.session.refresh(), true);
+  await h.timers.at(-1).fn();
+  h.made.apis[2].listener.emit("connected");
+  assert.deepEqual([h.session.state, h.session.code], ["online", null]);
+  h.made.apis[2].listener.emit("closed", 3003);
+  h.advance(24 * 3600000);
+  assert.equal(h.session.checkIdle(), false); // bị đá: chờ người, không tự giành phiên
+  assert.equal(h.session.state, "kicked");
+});
+
+test("yêu cầu quét QR: đang nhận tin thì bỏ qua; đứng tin sau khi đã tự đăng nhập lại thì cho quét, quét xong mã cũ hết", async () => {
+  const h = harness({ qr: async (_callback, makeApi) => makeApi() });
+  await h.session.start();
+  assert.equal(h.session.wantsQR(), true);
+  h.made.apis[0].listener.emit("connected");
+  assert.equal(h.session.wantsQR(), false);
+  h.advance(91 * 60000);
+  h.session.checkIdle();
+  await h.timers.at(-1).fn();
+  h.made.apis[1].listener.emit("connected");
+  assert.equal(h.session.wantsQR(), true);
+  const scanning = h.session.loginQR();
+  assert.equal(h.session.wantsQR(), false); // đang chờ quét: không mở lượt QR chồng
+  assert.equal(await scanning, true);
+  h.made.apis[2].listener.emit("connected");
+  assert.deepEqual([h.session.state, h.session.code], ["online", null]);
+});
+
 function fakeSocket() {
   const socket = new EventEmitter();
   socket.written = [];

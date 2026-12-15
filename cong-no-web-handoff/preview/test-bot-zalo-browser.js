@@ -222,6 +222,15 @@ test('Bot Zalo: kênh không chạy thì vẫn xem tin nhưng nút Gửi khóa, 
   assert.match(await page.locator('#send-note').innerText(), /đang không chạy/);
 }));
 
+test('Bot Zalo: kênh vẫn nối mà đứng tin thì dải tình trạng tô vàng và nói rõ, vẫn nhắn được', () => withPage({
+  hash: `#${PRIVATE}`, edit: data => { data.tinh_trang.kenh = { trang_thai: 'online', ma: 'no_messages', ban: '0.6.0', tu_luc: at('10:00'), tin_cuoi: at('10:00') }; },
+}, async page => {
+  await page.locator('#messages .bz-msg').first().waitFor();
+  assert.match(await page.locator('#st-kenh').innerText(), /vẫn nối mà không có tin mới/);
+  assert.equal(await page.locator('#st-kenh').evaluate(node => node.classList.contains('warn')), true);
+  assert.equal(await page.locator('#send').isDisabled(), false);
+}));
+
 test('Bot Zalo: bộ não không chạy thì báo lỗi, không có danh sách; đọc lại được khi bot chạy lại', () => withPage({ down: true }, async (page, state) => {
   await page.locator('#error').waitFor();
   assert.match(await page.locator('#error').innerText(), /Bot Zalo chưa chạy/);
