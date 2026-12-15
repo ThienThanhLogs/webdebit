@@ -145,6 +145,19 @@ test('Máy Zalo: Zalo đã mở mà chưa đọc được tin (reprobing) quá 5
   assert.deepEqual(texts(silent), ['Gói chat: Không nghe máy Zalo từ 08:05']);   // máy im thì không biết Zalo ra sao
 });
 
+test('Máy Zalo: vẫn nối mà không có tin mới lâu bất thường (idle_minutes) thì nói kèm số phút; dòng WeChat không đổi', () => {
+  // 15/12/2026: Zalo bị đăng xuất từ 10:27 tới 14:21 mà tab vẫn ghi "kịp tin mới".
+  const both = [{ id: 'bundle', state: 'ok' }, { id: 'wechat', state: 'ok', lag: null, minutes: null, error: null, messages: 53 }];
+  const idle = M.zaloLines(zalo({ idle_minutes: 186 }, both));
+  assert.deepEqual([texts(idle), idle.tone], [
+    ['Gói chat: Không có tin mới 186 phút, xem Zalo có đang ở màn đăng nhập không', 'WeChat: Đang chạy, 53 tin đã nhập'], 'warn']);
+  assert.deepEqual(texts(M.zaloLines(zalo({ idle_minutes: null }))), ['Gói chat: Đang chạy, kịp tin mới']);
+  const failing = M.zaloLines(zalo({ idle_minutes: 186 }, [{ id: 'bundle', state: 'error', error: 'ssh_failed' }]));
+  assert.deepEqual([texts(failing), failing.tone], [['Gói chat: Gặp lỗi, mã: ssh_failed'], 'bad']);   // lỗi thật không bị câu này che
+  const silent = M.zaloLines(zalo({ state: 'silent', at: at(8, 5), idle_minutes: 186 }));
+  assert.deepEqual(texts(silent), ['Gói chat: Không nghe máy Zalo từ 08:05']);
+});
+
 test('Máy Zalo: WeChat ghi "đọc lần cuối" và "tin mới nhất"; quá ngưỡng chưa đọc được lượt nào thì nói im; tin mới nhất cũ không phải lỗi', () => {
   // 23/11/2026: WeChat ngừng đọc mà tab vẫn ghi "Đang chạy" (nhịp tim sáng, không có lượt đọc nào).
   const line = item => M.zaloLines(zalo({}, [{ id: 'wechat', state: 'ok', messages: 53, app: 'logged_in', groups: 1, ...item }]));

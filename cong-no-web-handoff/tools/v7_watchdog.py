@@ -480,7 +480,7 @@ def check_wechat(row: dict, limit: int) -> list[str]:
 
 def check_zalo(now: dt.datetime) -> list[str]:
     """Máy Zalo còn báo về (ZALO-AGENT-01 Phần 6): `status.json` cũ quá 15 phút, Zalo chưa mở hay đã mở mà chưa đọc được tin quá
-    15 phút (`ZALO_IDENTITY_TEXT`), WeChat tắt / chờ cập nhật /
+    15 phút (`ZALO_IDENTITY_TEXT`), Zalo vẫn nối mà đứng tin quá 90 phút của ngày làm việc (`idle_minutes`), WeChat tắt / chờ cập nhật /
     chờ đăng nhập hay không giải được ảnh quá 15 phút (WECHAT-01), WeChat đã đăng nhập mà quá ngưỡng chưa đọc được lượt nào, tin WeChat có
     ở máy Zalo mà chưa có trong gói trên hao (`check_wechat`, 23/11/2026), một bộ xử lý chậm quá
     15 phút, hoặc một bộ xử lý / việc đẩy lên báo lỗi quá 15 phút (đo từ `error_since`, thiếu thì `last_ok_at`, thiếu cả hai thì báo ngay),
@@ -505,6 +505,8 @@ def check_zalo(now: dt.datetime) -> list[str]:
     quiet = view["quiet_minutes"]
     if view["identity"] in ZALO_IDENTITY_TEXT and quiet is not None and quiet > limit:
         found.append(ZALO_IDENTITY_TEXT[view["identity"]].format(quiet))
+    if view["idle_minutes"] is not None:   # vẫn `attached` mà đứng tin (15/12/2026): luật và ngưỡng ở v7_machine._idle_minutes
+        found.append(f"Zalo trên máy Zalo không có tin mới nào {duration_text(view['idle_minutes'])}: mở Zalo trên máy đó xem có đang ở màn đăng nhập không.")
     total = view.get("latency", {}).get("hour", {}).get("total") or {}
     if total.get("n", 0) >= ZALO_LATENCY_MIN and (total.get("p95") or 0) > ZALO_LATENCY_P95:
         found.append(f"Máy Zalo: tin mới lên web chậm, 95% lượt trong 60 phút qua mất tới {int(total['p95'] // 60)} phút ({total['n']} lượt).")
