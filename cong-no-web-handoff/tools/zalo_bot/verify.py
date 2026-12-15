@@ -246,6 +246,20 @@ def fill(draft: str, results: list[object]) -> tuple[str, list[tuple[int, int]]]
     return "".join(out), spans
 
 
+def money_at(value: object, results: list) -> int | None:
+    """Số tiền mà một chỗ trống trỏ tới (`{t1.no_vnd}`, model hay viết thiếu ngoặc `t1.no_vnd`); None khi `value` không phải chỗ
+    trống, trỏ tới trường không có hay không phải tiền. Cho tham số của `tinh`: cùng cách trỏ với câu trả lời."""
+    text = value.strip() if isinstance(value, str) else ""
+    match = PLACEHOLDER.fullmatch(text if text.startswith("{") else "{" + text + "}")
+    if match is None or not 1 <= int(match.group(1)) <= len(results):
+        return None
+    path = match.group(2).lstrip(".").split(".")
+    try:
+        return _as_vnd(_lookup(results[int(match.group(1)) - 1], path)) if placeholder_kind(path) == "money" else None
+    except KeyError:
+        return None
+
+
 def collect_values(results: Iterable[object]) -> tuple[set[int], set[int]]:
     """(giá trị tiền, mọi số nguyên) có trong kết quả công cụ, trị tuyệt đối: tiền là trường `*_vnd`; số nguyên gồm cả số đếm, mã."""
     money, numbers, _signed, _percents = _collect(results)

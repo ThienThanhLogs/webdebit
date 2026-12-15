@@ -321,7 +321,7 @@ def replay(api, user: config.User, docs_root: Path | None, recipe: Recipe, now: 
         names.append(name)
         if progress is not None:
             progress(name)
-        found = [item for item in results if item is not None]
+        found = [item if item is not None else {} for item in results]   # lần lỗi giữ chỗ rỗng: `tinh` trỏ theo mã tN
         result, error = _replay_tool(ctx, name, args, found, fresh_pages, page_tokens)
         results.append(None if error else result)
     screen, _reply = man.build(recipe.screen_args, results)

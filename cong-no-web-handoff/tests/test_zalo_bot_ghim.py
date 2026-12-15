@@ -176,6 +176,15 @@ class WebPinTests(unittest.TestCase):
         out = self.open(self.pin(OTHER)["id"], ref="0123456789abcdee")
         self.assertEqual((out["outcome"], out["text"]), ("ghim_loi", ghim.FAILED))   # màn trỏ tới lần tra lỗi: không dựng
 
+    def test_sum_by_placeholder_follows_the_new_numbers_even_after_a_failed_lookup(self):
+        """`tinh` với chỗ trống trỏ theo mã tN: lần tra lỗi đứng trước vẫn giữ chỗ, không làm lệch sang kết quả khác."""
+        calls = (("no_khach", {"khach_id": "sai"}), ("no_khach", {"khach_id": 7}), ("tinh", {"phep": "cong", "so": ["{t2.no_vnd}", "{t2.no_vnd}"]}))
+        cards = {"loai": "the_so", "tieu_de": "Tổng", "o": [{"cho": "t3.ket_qua_vnd", "nhan": "Tổng"}]}
+        screen, _names, results = ghim.replay(self.service.api, config.User("", LOGIN, "admin"), None,
+                                              ghim.Recipe("Tổng", "the_so", calls, cards), NOW)
+        self.assertEqual([item is None for item in results], [True, False, False])
+        self.assertEqual(screen["o"][0]["gia_tri"], 700000000)
+
     def test_a_chain_of_follow_up_questions_past_eight_lookups_still_replays(self):
         calls = tuple(("no_khach", {"khach_id": 7}) for _ in range(10))
         cards = {**CARDS, "o": [{"cho": "t10.no_vnd", "nhan": "Còn nợ"}]}

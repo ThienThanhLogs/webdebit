@@ -52,6 +52,13 @@ def commodity_text(commodity: object, mode: object) -> str:
     return f"{commodity} · {transport_text(mode)}" if transport_text(mode) else str(commodity)
 
 
+def matches(query: str, commodity: object, mode: object) -> bool:
+    """Khách có mặt hàng đang hỏi (`danh_sach_khach`): chữ hỏi nằm trong tên mặt hàng, hoặc là tên mặt hàng kèm cảng/bộ như khối của
+    Tổng quan ("Sầu riêng cảng", "sầu riêng đường bộ"). So cảng/bộ theo từ, để "bơ" không thành "bộ"."""
+    want, goods, by = fold(query), fold(commodity), fold(transport_text(mode))
+    return bool(want) and (want in goods or bool(goods and by and want.startswith(goods + " ") and want.split()[-1] == by))
+
+
 def _big(value: object) -> int:
     if not isinstance(value, str) or not MONEY.fullmatch(value):
         raise ValueError("money")

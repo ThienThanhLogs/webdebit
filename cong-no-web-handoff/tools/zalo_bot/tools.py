@@ -347,7 +347,7 @@ def tong_quan(ctx: Context, args: dict) -> dict:
             "ghi_chu_bot": "theo_mat_hang như khối Công nợ theo mặt hàng của Tổng quan: chỉ sầu riêng tách cảng/bộ; mặt hàng có tổng "
                            "dưới 1% tổng nợ gộp vào 'Khác' (gom = các mặt hàng trong đó); 'Chưa phân loại' là sổ thiếu mặt hàng hay sầu "
                            "riêng chưa ghi cảng/bộ; qua_han_vnd là phần quá hạn dương. null: trang không vẽ khối (tổng không khớp), "
-                           "không có số theo mặt hàng."}
+                           "không có số theo mặt hàng. viec_cho.credit: khách đang trả dư, name và credit_vnd (số âm)."}
 
 
 LIST_FILTERS = {"tat_ca": lambda row: True, "qua_han": lambda row: _vnd(row.get("overdue_vnd")) > 0,
@@ -396,7 +396,7 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
         return _page_result(phan_trang.get(token, owner, query, ctx.now), token, offset, limit)
     debt = ctx.get("debt")
     rows = [row for row in debt.get("customers", []) if isinstance(row, dict) and isinstance(row.get("customer_id"), int)]
-    rows = [row for row in rows if LIST_FILTERS[loc](row) and (goods is None or fold(goods) in fold(str(row.get("commodity") or "")))]
+    rows = [row for row in rows if LIST_FILTERS[loc](row) and (goods is None or mat_hang.matches(goods, row.get("commodity"), row.get("transport_mode")))]
     time_filter, late = {}, {}
     if "tre_thang" in args:
         months = args["tre_thang"]
@@ -423,7 +423,7 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
     result = {**ctx.stamp("Tổng quan", "/dashboard-v7.html", debt), **time_filter, "loc": loc, "xep": xep, "mat_hang": goods,
               "tong_no_khop_vnd": str(sum(_vnd(row.get("outstanding_vnd")) for row in rows)),
               "tong_qua_han_khop_vnd": str(sum(_vnd(row.get("overdue_vnd")) for row in rows)), "khach": picked,
-              "ghi_chu_bot": "chỉ khách đang nợ (khách hết nợ hay đang dư không có); tong_*_khop_vnd cộng mọi khách khớp, không chỉ "
+              "ghi_chu_bot": "chỉ khách đang nợ (tên khách trả dư: tong_quan viec_cho.credit); tong_*_khop_vnd cộng mọi khách khớp, không chỉ "
                              "các dòng trả về; muc: high cần chú ý, watch nên theo dõi, ok không quá hạn; qua_han_lau_vnd trễ từ 3 tháng"}
     token = phan_trang.put(owner, query, ctx.now, result)
     return _page_result(result, token, offset, limit)
@@ -1066,8 +1066,8 @@ def no_cuoi_thang(ctx: Context, args: dict) -> dict:
     return {**ctx.stamp("Tổng quan", "/dashboard-v7.html", data), "tu": data["from"][:7], "den": data["to"][:7],
             "thang_hien_tai": data["current_month"][:7], "theo_thang": rows,
             "ghi_chu_bot": "no_cuoi_thang_vnd cộng các khách còn nợ cuối tháng, như Tổng nợ trên Tổng quan; tra_du_vnd (số âm) là khách "
-                           "trả dư; so_du_rong_vnd = hai phần cộng lại = so_du_dau_thang_vnd + phat_sinh_vnd − da_thu_vnd. Tháng hiện "
-                           "tại chưa hết: số là đến hôm nay. Mọi sổ đang hoạt động, tính như thanh tháng Sổ khách."}
+                           "trả dư (tên hôm nay: tong_quan viec_cho.credit); so_du_rong_vnd = hai phần cộng lại = so_du_dau_thang_vnd + phat_sinh_vnd "
+                           "− da_thu_vnd. Tháng hiện tại chưa hết: số là đến hôm nay. Mọi sổ đang hoạt động, tính như thanh tháng Sổ khách."}
 
 
 def khoang_thoi_gian(ctx: Context, args: dict) -> dict:
@@ -1101,12 +1101,12 @@ TOOLS: tuple[Tool, ...] = (
          {"cau": {"type": "string"}}, ("cau",), khoang_thoi_gian),
     Tool("tim_khach", "Tìm sổ khách theo tên (không cần dấu). Dùng trước mọi công cụ cần khach_id. Nhiều sổ khớp thì hỏi lại người dùng.",
          {"ten": {"type": "string"}}, ("ten",), tim_khach),
-    Tool("tong_quan", "Tổng nợ mọi khách, nợ theo hạn trả, quá hạn, nợ theo mặt hàng, khách nợ nhiều nhất, việc chờ, hôm nay "
-         "(trang Tổng quan).", {}, (), tong_quan),
+    Tool("tong_quan", "Tổng nợ mọi khách, nợ theo hạn trả, quá hạn, nợ theo mặt hàng, khách nợ nhiều nhất, khách nào đang trả dư "
+         "(trả nhiều hơn nợ; tên và số tiền ở viec_cho.credit), việc chờ, hôm nay (trang Tổng quan).", {}, (), tong_quan),
     Tool("danh_sach_khach", "Danh sách mọi khách đang nợ (không chỉ 10 khách đầu của tong_quan): lọc `loc` (tat_ca, qua_han, tre_lau "
-         "= trễ từ 3 tháng, can_chu_y, moi), `mat_hang` (chữ, không cần dấu), xếp `xep` (no, qua_han, lau_chua_tra, no_cu), "
-         "`toi_da` 1-40 dòng (mặc định 20). Xem tiếp ngay trong chat: giữ loc/xep/mat_hang và đặt bo_qua bằng tiep_tu của "
-         "kết quả trước, kèm đúng phien_du_lieu để giữ nguyên bản dữ liệu (hạn 10 phút), tới khi tiep_tu là null; "
+         "= trễ từ 3 tháng, can_chu_y, moi), `mat_hang` (chữ, không cần dấu; thêm cảng/bộ được: 'sầu riêng cảng'), "
+         "xếp `xep` (no, qua_han, lau_chua_tra, no_cu), `toi_da` 1-40 dòng (mặc định 20). Xem tiếp ngay trong chat: giữ "
+         "loc/xep/mat_hang và đặt bo_qua bằng tiep_tu của kết quả trước, kèm đúng phien_du_lieu để giữ nguyên bản dữ liệu (hạn 10 phút), tới khi tiep_tu là null; "
          "không yêu cầu mở trang khác. Có tổng nợ và tổng quá hạn của mọi khách khớp.",
          {"loc": {"type": "string", "enum": list(LIST_FILTERS)}, "xep": {"type": "string", "enum": list(LIST_ORDERS)},
           "mat_hang": {"type": "string"}, "toi_da": {"type": "integer"},

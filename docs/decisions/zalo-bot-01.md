@@ -543,3 +543,20 @@ tiền chấm trong hạn mức ngày riêng của câu chấm (30 USD).
    gọi được ô của danh sách tiền (`theo_han_vnd.2`), để câu thật thêm đáp án thứ hai theo bảng tuổi nợ. Chấm lại ngoại tuyến các file kết
    quả cũ (không lưu kết quả công cụ, đối chiếu bằng kết quả công cụ hiện tại của công cụ trong đáp án mẫu, nên chỉ là ước chừng): 14 dòng
    `sai_so` của câu thật, 9 thành `thieu` (`that_20` 5, `that_8` 2, `that_36` 2), 5 vẫn `sai_so` (`that_4`: số không có trong công cụ đáp án mẫu). Cách làm là đề xuất của Claude.
+
+### Bốn kiểu câu hay trượt — ĐÃ CHỐT 15/12/2026
+
+Trước khi mở bot WeChat cho người thứ hai, người dùng hỏi bot trả lời đã ổn chưa. Lần chấm 12/12 của bộ cũ (74 câu × 3 lần) đúng 210/222 lượt;
+bốn kiểu câu chỉ đúng 1/3. Người dùng chốt "Sửa và chấm lại". Không câu nào sai vì số trong sổ: cả bốn là công cụ đưa thiếu hoặc khó dùng.
+
+| Câu | Vì sao trượt | Sửa |
+| --- | --- | --- |
+| Hai khách, ai nợ nhiều hơn bao nhiêu | Lời dặn cấm gõ chữ số tiền nên model đưa chỗ trống (`{t1.no_vnd}`) vào `tinh`; `tinh` chỉ nhận chữ số, trả `bad_value` ba lượt liền | `tinh` nhận cùng chỗ trống với câu trả lời (`verify.money_at`); lỗi kèm gợi ý cách viết |
+| Khách nào trả dư | Tên có sẵn ở `viec_cho.credit` của `tong_quan` nhưng không mô tả nào chỉ tới | Mô tả `tong_quan`, ghi chú của `tong_quan`, `no_cuoi_thang`, `danh_sach_khach` chỉ tới đó |
+| Nợ hàng "Sầu riêng cảng" | Bộ lọc `mat_hang` chỉ so tên mặt hàng, không biết cảng/bộ nên ra 0 khách | Nhận tên mặt hàng kèm cảng/bộ như khối mặt hàng của Tổng quan, so theo từ để "bơ" không thành "bộ" |
+| Tiền trả trừ vào nợ nào trước | Tra tài liệu bằng câu hỏi thường ra hàng nghìn đoạn, quy tắc không nằm trong năm đoạn đầu | Quy tắc trừ nợ cũ trước ([`D03`](d03.md)) vào thẳng lời dặn của bộ cũ |
+
+- Số gõ tay không có trong kết quả công cụ vẫn bị `tinh` từ chối như cũ; chỗ trống chỉ trỏ được vào trường tiền có thật.
+- Màn đã ghim chạy lại `tinh` bằng chỗ trống thì ra tổng của số hôm nay, không còn kẹt ở số lúc ghim.
+- Công cụ dùng chung nên Zalo, WeChat, trang Hỏi đáp và Hermes cùng được; lời dặn của Hermes (SOUL) không đổi.
+- Hỏi thử bằng code mới trước khi merge: bốn câu × 3 lần đúng 12/12. Cách sửa từng chỗ là đề xuất của Claude.

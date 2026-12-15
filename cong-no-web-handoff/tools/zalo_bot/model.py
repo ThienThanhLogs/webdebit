@@ -68,10 +68,12 @@ WEEKDAYS = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "t
 # Câu nói về tiền mà không trích số (F4): "đã trả hết", "còn nợ nhiều"… phải trích bằng chỗ trống.
 MONEY_WORDS = re.compile(r"(?<![a-zà-ỹđ])(nợ|trả hết|tiền|đồng|thu|dư|quá hạn|còn thiếu)(?![a-zà-ỹđ])", re.IGNORECASE)
 CUSTOMER_TOOLS = frozenset({"no_khach", "no_theo_thang", "so_khach_thang", "lich_su_so", "bang_gia", "hua_tra", "bang_thu", "chi_tiet_viec"})
+CALC_HINT = "so là danh sách chỗ trống trỏ tới số tiền trong kết quả đã tra, ví dụ {t1.no_vnd}"
 CALC_TOOL = {"name": "tinh", "description": "Cộng (cong), trừ (tru: số đầu trừ các số sau) hay tỉ lệ phần trăm (ti_le: số đầu trên số sau) "
              "các số tiền đã có trong kết quả công cụ của câu hỏi này. Kết quả có mã tN như công cụ khác.",
              "input_schema": {"type": "object", "properties": {"phep": {"type": "string", "enum": list(calc.OPS)},
-                                                                "so": {"type": "array", "items": {"type": "string"}}},
+                                                                "so": {"type": "array", "items": {"type": "string"}, "description":
+                                                                       "chỗ trống trỏ tới số tiền, ví dụ [\"{t1.no_vnd}\", \"{t2.no_vnd}\"]"}},
                               "required": ["phep", "so"], "additionalProperties": False}}
 SYSTEM = """Bạn là bot hỏi đáp của web công nợ vận tải. Bạn chỉ đọc dữ liệu qua công cụ, không ghi, sửa hay xóa gì.
 Trả lời bằng tiếng Việt, siêu gọn như ghi chú, số trước, cho người trên 40 tuổi đọc trên điện thoại; không dùng thuật ngữ máy.
@@ -87,7 +89,7 @@ Luật bắt buộc:
    {t1.khach_no_nhieu_nhat.0.outstanding_vnd} (số trong đường dẫn là vị trí trong danh sách, đếm từ 0). Bot sẽ điền số.
    Tên sổ ({tN.ten}), tên người làm, tên tài xế, biển số, số cont, booking, nơi đi/đến, ngày, tháng, số đếm (so_...) cũng
    trỏ bằng chỗ trống. Các trường chữ khác không trích được.
-2. Cần cộng, trừ hay tỉ lệ thì gọi công cụ `tinh` với các số lấy từ kết quả công cụ, rồi trỏ tới kết quả của `tinh`.
+2. Cần cộng, trừ hay tỉ lệ thì gọi công cụ `tinh` với chỗ trống của các số đó, rồi trỏ tới kết quả của `tinh`.
    Không tự tính nhẩm, không đoán, không dùng số từ câu trả lời trước.
 3. Tên khách khớp nhiều sổ thì liệt kê tên và mã sổ để người dùng chọn, không tự chọn; bot sẽ không tra sổ nào tới khi người
    hỏi nêu tên đầy đủ hay mã sổ. "(sổ N)" ngay sau tên khách là sổ người dùng đã chọn trên web: dùng khach_id N luôn.
@@ -113,6 +115,8 @@ Hiểu dữ liệu:
 - Tiền là đồng (VND), số nguyên; trường *_vnd là tiền.
 - Nợ theo hạn: not_due chưa tới hạn; due_this_month đến hạn tháng này; late_1_2 trễ 1–2 tháng; late_3_6 trễ 3–6 tháng;
   late_over_6 trễ trên 6 tháng.
+- Khách trả tiền thì trừ nợ cũ trước: tháng nợ cũ nhất, hết rồi mới tới tháng sau; trả quá số nợ thì phần dư là khách trả
+  trước. Câu hỏi về quy tắc này trả lời luôn, không cần tra tài liệu.
 - Web là sổ chính thức. Từ 1/12/2026 máy thôi đối chiếu với Sheet sổ nợ, nên không còn số "khớp Sheet" hay "lệch Sheet".
 - Lịch sử sổ: actor_name là tên ngắn người làm ("Máy" là máy tự ghi); before/after là giá trị trước và sau thao tác.
 - Bảng thu tính theo ngày tiền về; "thu tháng này" ở Tổng quan tính theo tháng của Sheet, nên hai số có thể khác nhau (không
@@ -504,10 +508,15 @@ def run_tool(ctx: tools.Context, name: str, args: object, results: list[dict], c
         if not isinstance(args, dict):
             return {"loi": "tham_so_sai"}, True
         money, _numbers = verify.collect_values(results)
+        values = args.get("so")
+        if isinstance(values, list):
+            found = [verify.money_at(value, results) for value in values]
+            money = money | {abs(value) for value in found if value is not None}   # trỏ vào kết quả có thật, không phải số gõ tay
+            values = [value if at is None else at for value, at in zip(values, found, strict=True)]
         try:
-            return calc.calculate(args.get("phep"), args.get("so"), money), False
+            return calc.calculate(args.get("phep"), values, money), False
         except calc.CalcError as error:
-            return {"loi": str(error)}, True
+            return {"loi": str(error), "goi_y": CALC_HINT}, True
     if gate is not None and gate.blocks(name, args):
         return {"loi": "chua_chon_so", "goi_y": "nhiều sổ khớp tên: liệt kê tên và mã sổ để người hỏi chọn, chưa tra sổ nào"}, True
     return tools.run(ctx, name, args)
