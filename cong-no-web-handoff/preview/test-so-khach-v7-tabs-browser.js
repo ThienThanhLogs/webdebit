@@ -94,8 +94,8 @@ test('Đầu trang 52px giống nhau ở bốn thẻ: "Tên ▾" · bốn thẻ 
         meta: document.querySelectorAll('.book-head .page-meta').length };
     }));
   }
-  const want = { height: 52, inside: true, more: true, who: LONG, meta: 0 };
-  assert.deepEqual(heads, [want, want, want, want], 'cùng một đầu trang; mặt hàng không lặp ở đầu trang');
+  const want = { height: 52, inside: true, more: true, who: `${LONG} Sầu riêng · cảng`, meta: 0 };
+  assert.deepEqual(heads, [want, want, want, want], 'cùng một đầu trang, mặt hàng ở dòng nhỏ dưới tên');
   assert.equal(await page.locator('.book-head .head-item.total strong').textContent(), '12.345.678.900 đ');
   await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
   const geo = await page.evaluate(() => ({ banner: document.querySelector('#demo-banner').offsetHeight,
@@ -109,6 +109,34 @@ test('Đầu trang 52px giống nhau ở bốn thẻ: "Tên ▾" · bốn thẻ 
   world.total = '12345678900';
   world.customers = [{ id: 1, name: LONG, commodity: 'Sầu riêng', transport_mode: 'CANG', status: 'active' }];
 }));
+
+// SO-GON-08 mục 23: một sổ một mặt hàng (V7-MH), đầu trang nói rõ đang ở sổ nào.
+const GOODS = [['Chuối', null, 'Chuối', false], ['Sầu riêng', 'BO', 'Sầu riêng · bộ', false],
+  ['Sầu riêng', null, 'Sầu riêng · chưa ghi cảng/bộ', true], [null, null, 'Chưa phân loại', true]];
+for (const [commodity, mode, text, missing] of GOODS) {
+  test(`Đầu trang ghi "${text}" dưới tên khách`, async () => withPage(async ({ page }) => {
+    assert.equal(await page.locator('.customer-switch .page-goods').innerText(), text);
+    assert.equal(await page.locator('[data-hoi-dap-khach]').innerText(), 'KHÁCH 九龙', 'Hỏi đáp vẫn đọc đúng tên, không dính mặt hàng');
+    const got = await page.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      return { below: box('.page-goods').top >= box('.page-name').bottom, button: box('.customer-switch').height, head: box('.book-head').height,
+        sameColor: getComputedStyle(document.querySelector('.page-goods')).color === getComputedStyle(document.querySelector('.customer-switch')).color };
+    });
+    assert.deepEqual(got, { below: true, button: 40, head: 52, sameColor: !missing });
+  }, world => { world.customers = [{ id: 1, name: 'KHÁCH 九龙', commodity, transport_mode: mode, status: 'active' }]; }));
+}
+
+test('Điện thoại 390px: tên dài xuống dòng, mặt hàng ở dòng riêng, nút ⋯ cùng hàng, không cuộn ngang', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const got = await page.evaluate(() => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect();
+    const who = box('.customer-switch'), more = box('.page-more>summary'), name = box('.page-name');
+    return { below: box('.page-goods').top >= name.bottom, lines: Math.round(name.height / 19), sameRow: more.left >= who.right && more.top < who.bottom,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+  assert.ok(got.lines >= 2 && got.lines <= 3, `tên ${got.lines} dòng`);
+  assert.deepEqual({ below: got.below, sameRow: got.sameRow, overflow: got.overflow }, { below: true, sameRow: true, overflow: 0 });
+}, world => { world.customers = [{ id: 1, name: LONG, commodity: 'Sầu riêng', transport_mode: 'CANG', status: 'active' }]; }));
 
 test('Đang gõ dở trong khung Ghi phiếu thu, sang thẻ khác rồi quay lại: số đã gõ còn nguyên; Ghi phiếu thu ở thẻ khác mở thẻ Sổ', async () => withPage(async ({ page, world }) => {
   const drawer = page.locator('.entry-drawer');

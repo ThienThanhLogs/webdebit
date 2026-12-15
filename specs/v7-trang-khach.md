@@ -134,7 +134,7 @@ Mặt hàng, cảng/bộ, giá đang áp, cột phụ phí riêng, ảnh chứng
 
 ### Đầu trang (dính, một dòng, cao ≤ 44px)
 
-**Thay bằng chuẩn chung 3/11/2026** (canvas Claude Design, khung UuTien; phiên điều phối review thấy bốn thẻ mỗi thẻ một kiểu đầu trang): mọi thẻ dùng một thanh trắng cao 52px — **Sổ khách / Tên ▾** (bấm mở hộp đổi khách) · bốn thẻ · nút **⋯** ở phải (Lịch sử, Cài đặt, Tổng còn nợ mọi tháng). Không còn dòng mặt hàng dưới tên: mặt hàng · vận chuyển chỉ ở đầu thẻ Hồ sơ. Menu trái 76px và đầu trang giống nhau ở bốn thẻ, thẻ Tình hình không có kiểu riêng. Phần dưới đây là bản A1, giữ để biết lịch sử.
+**Thay bằng chuẩn chung 3/11/2026** (canvas Claude Design, khung UuTien; phiên điều phối review thấy bốn thẻ mỗi thẻ một kiểu đầu trang): mọi thẻ dùng một thanh trắng cao 52px — **Sổ khách / Tên ▾** (bấm mở hộp đổi khách) · bốn thẻ · nút **⋯** ở phải (Lịch sử, Cài đặt, Tổng còn nợ mọi tháng). ~~Không còn dòng mặt hàng dưới tên: mặt hàng · vận chuyển chỉ ở đầu thẻ Hồ sơ.~~ Từ 15/12/2026 mặt hàng · cảng/bộ ở dòng nhỏ dưới tên, cả bốn thẻ ([`SO-GON-08`](../docs/decisions/so-gon-08.md) mục 23). Menu trái 76px và đầu trang giống nhau ở bốn thẻ, thẻ Tình hình không có kiểu riêng. Phần dưới đây là bản A1, giữ để biết lịch sử.
 
 - Một dòng, từ trái sang phải:
   - **← Quay lại**, theo trang vừa đến (audit 4.1);
