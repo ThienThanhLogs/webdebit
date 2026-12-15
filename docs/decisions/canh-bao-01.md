@@ -224,3 +224,18 @@ còn trong bộ nhớ nên trạng thái vẫn `attached`. Claude đặt chi ti�
 
 Luật, cách đo và giới hạn ở [spec máy Zalo](../../specs/zalo-agent.md#đứng-tin-khi-vẫn-attached-15122026), test ở
 `tests/test_v7_watchdog.py`, `tests/test_v7_machine.py`.
+
+## Bổ sung 15/12/2026: kênh bot Zalo đứng tin
+
+Người dùng giao "Làm đi" trong chat ngày 15/12/2026, khi Claude đề xuất đem luật đứng tin ở mục trên sang bot Zalo và cho kênh tự
+đăng nhập lại trước khi báo. Claude đặt chi tiết. Không đổi nhóm, email, DB hay tiền.
+
+- Kênh `online` mà quá 90 phút của ngày làm việc không có tin nào thì tự đăng nhập lại đúng một lần, bằng file đã lưu như lượt 04:30.
+- Đăng nhập lại xong mà quá 15 phút vẫn không có tin nào thì nhóm Zalo báo: nhắn thử nick của bot, không thấy trả lời thì quét QR lại.
+  Tab Máy chạy và trang Bot Zalo tô vàng.
+- Một lần mỗi đợt đứng tin, vì kênh chạy bằng nick làm việc ([`ZALO-BOT-01`](zalo-bot-01.md#kênh-dùng-nick-làm-việc--đã-chốt-11122026)).
+  Bị phiên khác đá thì vẫn chờ người như trước.
+
+Luật và số đo ở [spec bot Zalo](../../specs/zalo-bot.md#phần-1-kênh-zalo), nâng kênh theo
+[runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh), test ở
+`tools/zalo_bot/kenh/test-kenh.js`, `tests/test_zalo_bot.py`.

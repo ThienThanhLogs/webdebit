@@ -5,6 +5,7 @@
 // - luôn gắn handler `error` cho listener, thiếu là Node chết;
 // - không dùng lại Listener cũ: rớt thì đăng nhập lại bằng file đã lưu để có API mới (zca-js PR #387);
 // - tự nối lại theo Backoff, vì `retryOnClose` của zca-js không thử lại mã 1006 và không đặt lại bộ đếm (PR #371);
+// - vẫn nối mà đứng tin lâu bất thường thì đăng nhập lại một lần; tới khi có tin thì báo `online` kèm mã `no_messages`;
 // - mã QR hết hạn sau 100 giây; có callback thì phải gọi retry()/abort(), không thì promise treo;
 // - tự ghi ảnh QR (0600) vào thư mục trạng thái thay vì để zca-js ghi `qr.png` ở thư mục làm việc.
 // `zca` là module zca-js (test truyền module giả), nên file này không tự import zca-js.
@@ -40,6 +41,8 @@ class ZaloSession extends EventEmitter {
     this.api = null;
     this.ownId = null;
     this.connectedAt = 0;
+    this.lastMessageAt = 0;
+    this.idleRefreshed = false; // đã tự đăng nhập lại vì đứng tin, chưa thấy tin nào từ đó
     this.loginFailures = 0;
     this.timer = null;
     this.stopped = false;
@@ -107,7 +110,7 @@ class ZaloSession extends EventEmitter {
       if (this.api !== api) return;
       this.connectedAt = this.now();
       this.backoff.reset();
-      this.setState("online");
+      this.setState("online", this.idleRefreshed ? "no_messages" : null);
     });
     listener.on("message", (message) => {
       if (this.api === api) this.onMessage(message);
@@ -119,6 +122,9 @@ class ZaloSession extends EventEmitter {
   }
 
   onMessage(message) {
+    this.lastMessageAt = this.now(); // tin nào cũng tính, cả tin kênh bỏ: có tin về là phiên còn sống
+    this.idleRefreshed = false;
+    if (this.state === "online") this.setState("online");
     const result = core.normalize(message);
     if (result.drop) {
       this.emit("note", `drop_${result.drop}`);
@@ -167,12 +173,25 @@ class ZaloSession extends EventEmitter {
   }
 
   // Đăng nhập lại có chủ đích (mỗi ngày một lần): người dùng zca-js thấy listener để lâu thì không nhận tin nữa (#153, #198).
-  refresh() {
+  refresh(code = "daily_refresh") {
     if (this.stopped || this.state !== "online") return false;
+    this.idleRefreshed = code === "idle_refresh";
     this.closeApi();
-    this.setState("connecting", "daily_refresh");
+    this.setState("connecting", code);
     this.retryLater(REFRESH_PAUSE);
     return true;
+  }
+
+  // Đứng tin khi vẫn `online` (`core.idleTooLong`): đăng nhập lại đúng một lần. Vẫn không có tin thì máy canh báo theo mã
+  // `no_messages`, kênh không thử tiếp (nick làm việc: đăng nhập dồn dập dễ bị Zalo khóa); lượt hằng ngày bắt đầu lại từ đầu.
+  checkIdle() {
+    if (this.idleRefreshed || !core.idleTooLong(Math.max(this.lastMessageAt, this.connectedAt), this.now())) return false;
+    return this.refresh("idle_refresh");
+  }
+
+  // Nhận yêu cầu quét QR khi không có phiên đang nhận tin: `online` mà đứng tin sau khi đã tự đăng nhập lại thì vẫn cho quét.
+  wantsQR() {
+    return this.state !== "login_pending" && (this.state !== "online" || this.idleRefreshed);
   }
 
   // Quét QR: chỉ chạy khi có yêu cầu (file `login-request`), ghi ảnh QR cho người dùng quét bằng app Zalo của nick phụ.
@@ -205,6 +224,7 @@ class ZaloSession extends EventEmitter {
       this.setState("login_required", "qr_not_scanned");
       return false;
     }
+    this.idleRefreshed = false; // phiên mới: đếm đứng tin lại từ đầu
     const ctx = api.getContext();
     const credentials = { imei: ctx.imei, cookie: ctx.cookie.toJSON().cookies, userAgent: ctx.userAgent, language: ctx.language };
     writePrivate(this.credentialsFile, JSON.stringify(credentials), "utf8");

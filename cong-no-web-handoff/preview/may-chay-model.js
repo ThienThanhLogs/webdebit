@@ -129,9 +129,10 @@ const MayChayModel = (() => {
       return { tone: 'bad', head: bot.at ? `Không nghe bot Zalo từ ${hhmm(bot.at)}` : 'Không nghe bot Zalo',
         rows: [{ id: 'brain', name: 'Bộ não', text: 'Không ghi nhịp tim', tone: 'bad' }] };
     }
-    const [state, tone] = BOT_KENH[bot.kenh] ?? BOT_KENH.unknown;
+    const idle = bot.kenh === 'online' && bot.kenh_code === 'no_messages';   // vẫn nối mà đứng tin, đã tự đăng nhập lại một lần
+    const [state, tone] = idle ? ['Vẫn nối mà không có tin mới, đã tự đăng nhập lại', 'warn'] : BOT_KENH[bot.kenh] ?? BOT_KENH.unknown;
     const code = bot.kenh === 'error' && bot.kenh_code ? `, mã: ${bot.kenh_code}` : '';
-    const minutes = bot.kenh !== 'online' && Number.isInteger(bot.kenh_minutes) && bot.kenh_minutes > 0 ? ` (${bot.kenh_minutes} phút)` : '';
+    const minutes = (idle || bot.kenh !== 'online') && Number.isInteger(bot.kenh_minutes) && bot.kenh_minutes > 0 ? ` (${bot.kenh_minutes} phút)` : '';
     const rows = [{ id: 'kenh', name: 'Nick phụ', text: `${state}${code}${minutes}`, tone }];
     const count = key => (Number.isInteger(bot.counts?.[key]) ? bot.counts[key] : 0);
     if (!bot.enabled) rows.push({ id: 'tra-loi', name: 'Trả lời', text: 'Đang tắt', tone: 'warn' });
