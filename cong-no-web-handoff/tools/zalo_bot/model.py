@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 from . import (
     anh_bang,
     calc,
+    dem_theo,
     loi_dan,
     man,
     man_truoc,
@@ -64,7 +65,7 @@ FAILED = "Bot lỗi, chưa tra được. Xem trên web."
 # Kênh Zalo (ZALO-BOT-01 "Giọng văn và bộ lọc trên Zalo", "Siêu gọn", "Nhanh hơn"): chỉ hiện chữ, người hỏi chê "sai" khi bot đoán
 # thêm ngoài số và tự khuyên cách đòi nợ. Đi ở đầu lượt người hỏi của cả bộ cũ (`screens` False) và Hermes (`hermes.TEXT_ONLY_LINE`),
 # không vào SYSTEM (nhớ đệm, dùng chung với web).
-ZALO_LINE = ("Kênh: nhắn tin, chỉ hiện chữ. Tối đa 3 câu; không in đậm, tiêu đề hay bảng. Danh sách: mỗi mục một dòng, thường 10 mục đầu. "
+ZALO_LINE = ("Kênh: nhắn tin, chỉ hiện chữ. Tối đa 3 câu; không in đậm, tiêu đề hay bảng. Danh sách: mỗi mục một dòng; tới 30 mục thì kể hết, dài hơn thì 10 mục đầu. "
              "Người hỏi xin đủ (\"cụ thể\", \"kể hết\", \"tất cả\", \"đủ 32 khách\") thì tra với toi_da=40 rồi kể từng mục cho hết, tối đa 40 "
              "dòng; còn nữa mới ghi còn bao nhiêu. Không nói kênh hiện được mấy dòng. "
              "Chỉ nói điều kết quả tra cho thấy, không đoán thêm về khách (như \"lâu không trả\", \"chạy hàng đều\"); "
@@ -493,7 +494,7 @@ class Answerer:
             draft = verify.strip_urls("".join(getattr(block, "text", "") for block in response.content
                                               if getattr(block, "type", None) == "text")).strip()
             draft, out.bang, missed = anh_bang.split(ctx, draft, results, out.recipe) if pictures else (draft, None, [])
-            text, problems = check_draft(draft, results)
+            text, problems = check_draft(draft, results, screen=screen is not None or out.bang is not None)
             problems += missed
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = footer(results, draft) if not problems else ""
@@ -570,10 +571,13 @@ def run_open(args: object, results: list[dict], calls: int) -> tuple[list[dict] 
     return mo_cho.build(args, results)
 
 
-def check_draft(draft: str, results: list[dict]) -> tuple[str, list[str]]:
-    """Bản nháp của model → (chữ đã điền, danh sách lỗi). Lỗi rỗng là qua bộ kiểm số."""
+def check_draft(draft: str, results: list[dict], *, screen: bool = False) -> tuple[str, list[str]]:
+    """Bản nháp của model → (chữ đã điền, danh sách lỗi). Lỗi rỗng là qua bộ kiểm số. `screen`: có màn hay ảnh bảng đi kèm, nên "còn lại"
+    là số khách không lên bảng, không tính theo các khách kể trong chữ."""
     if not draft:
         return "", ["empty_draft"]
+    if not screen:
+        draft, results = dem_theo.settle(draft, results)
     try:
         text, spans = verify.fill(draft, results)
     except verify.FillError as error:

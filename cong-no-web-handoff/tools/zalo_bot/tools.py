@@ -27,7 +27,16 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import bang_gia as price_rows
-from . import cach_ghi, chon_so, lookup, mat_hang, phan_trang, so_con_viec, tai_lieu
+from . import (
+    cach_ghi,
+    chon_so,
+    dem_theo,
+    lookup,
+    mat_hang,
+    phan_trang,
+    so_con_viec,
+    tai_lieu,
+)
 from .config import User
 from .lookup import fold
 from .webapi import ApiError, Route, WebApi
@@ -610,10 +619,12 @@ def bao_cao_thang(ctx: Context, args: dict) -> dict:
 
 
 def so_cont_khach(ctx: Context, args: dict) -> dict:
-    """Số cont từng khách đi trong một tháng (16/12/2026), đếm như cột Web của Báo cáo tháng: chuyến có số cont, ngày chuyến trong
-    tháng, trên mọi sổ. Danh sách đủ khách rồi mới cắt theo `toi_da`; có `khach_id` thì chỉ khách đó (không có chuyến là 0)."""
-    month = _pattern(args, "thang", MONTH) or _vn_today(ctx).strftime("%Y-%m")
-    limit = args.get("toi_da", 10)
+    """Số cont từng khách đi trong một tháng hay một ngày (16/12/2026), đếm như cột Web của Báo cáo tháng: chuyến có số cont, theo ngày
+    chuyến, trên mọi sổ. Danh sách đủ khách rồi mới cắt theo `toi_da`; có `khach_id` thì chỉ khách đó (không có chuyến là 0)."""
+    day = _pattern(args, "ngay", DAY)
+    month = day[:7] if day else _pattern(args, "thang", MONTH) or _vn_today(ctx).strftime("%Y-%m")
+    when = {"ngay": day} if day else {"thang": month}
+    limit = args.get("toi_da", LIST_MAX if day else 10)   # một ngày ít khách: đưa đủ
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= LIST_MAX:
         raise ToolError("toi_da_sai")
     only = _customer_id(args) if args.get("khach_id") is not None else None
@@ -623,24 +634,21 @@ def so_cont_khach(ctx: Context, args: dict) -> dict:
         raise ToolError("khong_co_bao_cao_thang")
     rows, unbooked = [], 0
     for item in customers:
-        trips = [trip for row in item.get("rows") or [] if isinstance(trip := row.get("web"), dict) and str(trip.get("date", "")).startswith(month)]
+        trips = dem_theo.trips(item, day or month)
         book = item.get("book_id")
         unbooked += item.get("web_chua") or 0
         if book is None or not trips or only not in (None, book):
             continue
         rows.append({"khach_id": book, "ten": _name(ctx, book) or item.get("name"), "mat_hang": item.get("commodity"), "so_cont": len(trips),
-                     "so_cont_cho_kiem": sum(trip.get("status") == "pending_review" for trip in trips)})
+                     "so_cont_cho_kiem": sum("cho_kiem" in trip for trip in trips), **({"chuyen": trips} if day else {})})
     rows.sort(key=lambda row: (-row["so_cont"], fold(row["ten"] or "")))
-    note = ("so_cont đếm chuyến có số cont, ngày chuyến trong tháng, đã vào sổ web (gồm so_cont_cho_kiem chưa tính tiền); không gồm dịch vụ lẻ "
-            "không có cont. so_cont_booking_chua_vao_so: cont booking báo mà sổ web chưa có, mọi khách. "
-            "Kể từng khách thì mở đầu bằng tong_so_cont, so_khach; còn khách chưa kể thì cuối câu ghi so_khach_con_lai, so_cont_con_lai")
     if only is not None:
         found = rows[0] if rows else {"mat_hang": (_names(ctx).get(only) or {}).get("commodity"), "so_cont": 0, "so_cont_cho_kiem": 0}
-        return {**_book(ctx, only, "Báo cáo tháng", f"/bao-cao-thang.html?month={month}", data), **found, "thang": month, "ghi_chu_bot": note.split(". ")[0]}
+        return {**_book(ctx, only, "Báo cáo tháng", f"/bao-cao-thang.html?month={month}", data), **found, **when, "ghi_chu_bot": dem_theo.CONT_NOTE.split(". ")[0]}
     picked = rows[:limit]
-    return {**ctx.stamp("Báo cáo tháng", f"/bao-cao-thang.html?month={month}", data), "thang": month, "so_khach": len(rows),
+    return {**ctx.stamp("Báo cáo tháng", f"/bao-cao-thang.html?month={month}", data), **when, "so_khach": len(rows),
             "tong_so_cont": sum(row["so_cont"] for row in rows), "khach": picked, "so_khach_con_lai": len(rows) - len(picked),
-            "so_cont_con_lai": sum(row["so_cont"] for row in rows[limit:]), "so_cont_booking_chua_vao_so": unbooked, "ghi_chu_bot": note}
+            "so_cont_con_lai": sum(row["so_cont"] for row in rows[limit:]), "so_cont_booking_chua_vao_so": unbooked, "ghi_chu_bot": dem_theo.CONT_NOTE}
 
 
 def lan_cuoi_noi_chuyen(ctx: Context, args: dict) -> dict:
@@ -764,13 +772,9 @@ def viec_da_lam(ctx: Context, args: dict) -> dict:
     day = _pattern(args, "ngay", DAY)
     data = ctx.get("activity", **({"day": day} if day else {}))
     events = [row for row in data.get("events", []) if isinstance(row, dict)]
-    kinds: dict[str, int] = {}
-    for row in events:
-        kinds[str(row.get("kind"))] = kinds.get(str(row.get("kind")), 0) + 1
-    by_person = sum(1 for row in events if row.get("actor_name"))
     # LICH-SU-GHI-SO-01: màn là trang Lịch sử ghi sổ trên menu; link mở đúng ngày đã hỏi.
-    return {**ctx.stamp("Lịch sử ghi sổ", "/lich-su-ghi-so.html" + (f"?ngay={day}" if day else "")), "ngay": data.get("day"), "tong": data.get("total"), "theo_loai": kinds,
-            "so_viec_nguoi_lam": by_person, "so_viec_may_lam": len(events) - by_person,
+    return {**ctx.stamp("Lịch sử ghi sổ", "/lich-su-ghi-so.html" + (f"?ngay={day}" if day else "")), "ngay": data.get("day"), "tong": data.get("total"),
+            **dem_theo.day_log(events),
             "thao_tac": compact([{key: row.get(key) for key in ("customer_id", "customer", "kind", "at", "actor_name")} for row in events],
                                 "viec_da_lam")}
 
@@ -1129,8 +1133,9 @@ TOOLS: tuple[Tool, ...] = (
          "chưa tới hẹn); `hua_lo_hen` là các lời hứa đã lỡ hẹn, mỗi dòng có tên khách. Chỉ tra từng khách.",
          ID_PARAM, ("khach_id",), hua_tra),
     Tool("so_cont_khach", "Từng khách đi bao nhiêu cont trong một tháng, nhiều trước; kèm tổng số cont và số khách. Có `khach_id` thì số cont của "
-         "riêng khách đó. Mọi câu đếm cont, đếm chuyến theo khách dùng công cụ này, không tự đếm dòng của công cụ khác.",
-         {"thang": MONTH_PARAM, "toi_da": {"type": "integer", "description": "1-40 khách, mặc định 10"},
+         "riêng khách đó. Có `ngay` thì chỉ chuyến ngày đó, kèm số cont từng chuyến (hôm qua có chuyến nào, hôm nay khách nào đi). Mọi câu đếm "
+         "cont, đếm chuyến theo khách dùng công cụ này, không tự đếm dòng của công cụ khác.",
+         {"thang": MONTH_PARAM, "ngay": DAY_PARAM, "toi_da": {"type": "integer", "description": "1-40 khách, mặc định 10, có `ngay` thì 40"},
           "khach_id": ID_PARAM["khach_id"]}, (), so_cont_khach),
     Tool("bao_cao_thang", "Số chuyến theo booking, Sheet, web của một tháng; `thieu` = true để kèm danh sách chuyến thiếu (chậm hơn).",
          {"thang": MONTH_PARAM, "thieu": {"type": "boolean"}}, (), bao_cao_thang),
@@ -1143,7 +1148,7 @@ TOOLS: tuple[Tool, ...] = (
          "phải làm khi web dừng, theo từ khóa (không cần dấu): dùng cho câu hỏi "
          "'vì sao', 'luật là gì', 'trang này dùng làm gì', 'làm thế nào'. Trả đoạn trích kèm file nguồn và mã quyết định.",
          {"tu_khoa": {"type": "string"}}, ("tu_khoa",), tra_tai_lieu),
-    Tool("viec_da_lam", "Ai (tên người làm, hay máy) đã ghi gì vào sổ nào trong một ngày (mặc định hôm nay).", {"ngay": DAY_PARAM}, (),
+    Tool("viec_da_lam", "Ai (tên người làm, hay máy) đã ghi gì vào sổ nào trong một ngày (mặc định hôm nay); hôm đó đã nhập, sửa khách nào.", {"ngay": DAY_PARAM}, (),
          viec_da_lam, admin=True),
     Tool("may_chay", "Máy có chạy không: lượt kiểm booking, các việc định kỳ, máy Zalo.", {}, (), may_chay, admin=True),
     Tool("doi_xe", "Đội xe trong tháng: từng tài xế (tên) còn ứng bao nhiêu; từng xe (biển số) chạy bao nhiêu chặng (`so_chang`, xe "

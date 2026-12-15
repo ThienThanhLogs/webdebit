@@ -4,7 +4,7 @@ Quyết định: [`WECHAT-BOT-01`](../docs/decisions/wechat-bot-01.md). Cài và
 
 ## Luồng
 
-Người dùng nhắn chữ cho bot trong WeChat. Bot không chào, tra sổ rồi trả lời chừng 10–20 giây sau, tối đa 3 câu như trên Zalo; danh sách thường 10 dòng đầu, xin đủ thì kể hết, tối đa 40 dòng. Nhắn "sai …" trong 30 phút sau câu trả lời là báo sai. Người hỏi gửi ảnh, giọng nói hay tệp thì nhận một câu cố định nói bot chỉ đọc chữ. Người ngoài danh sách không được trả lời.
+Người dùng nhắn chữ cho bot trong WeChat. Bot không chào, tra sổ rồi trả lời chừng 10–20 giây sau, tối đa 3 câu như trên Zalo; danh sách tới 30 mục thì kể hết, dài hơn thì 10 mục đầu; xin đủ thì tối đa 40 dòng. Nhắn "sai …" trong 30 phút sau câu trả lời là báo sai. Người hỏi gửi ảnh, giọng nói hay tệp thì nhận một câu cố định nói bot chỉ đọc chữ. Người ngoài danh sách không được trả lời.
 
 Câu trả lời là danh sách từ 3 khách nợ trở lên thì bot gửi một, hai câu tóm tắt, rồi một ảnh bảng (xem [Ảnh bảng](#ảnh-bảng)).
 

@@ -352,7 +352,7 @@ class HermesAnswerer:
             held = self.sessions.get(ticket)
             results = held.results if held is not None else []
             draft = verify.strip_urls(_draft(reply)).strip()
-            text, problems = model.check_draft(draft, results)
+            text, problems = model.check_draft(draft, results, screen=held is not None and held.man is not None)
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = model.footer(results, draft) if not problems else ""
                 out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text
