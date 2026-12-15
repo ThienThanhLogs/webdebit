@@ -34,7 +34,7 @@ def make_service(record):
         record.append((question, list(history), kwargs))
         return model.Answer(f"đáp {question}", "answered", body=f"đáp {question}", footer=FOOTER if "khách A" in question else "")
 
-    service = brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"g:7777"}), clock=lambda: NOW, answerer=NS(answer=answer),
+    service = brain.Service(cfg, {"1111": OWNER}, core.Memory(), clock=lambda: NOW, answerer=NS(answer=answer),
                             groups={"7777": GROUP})
     return service
 

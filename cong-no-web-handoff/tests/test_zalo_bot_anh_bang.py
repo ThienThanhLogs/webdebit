@@ -330,7 +330,7 @@ class SendTests(unittest.TestCase):
             self.asked.append((options, list(history)))
             return model.Answer("Có 2 khách trễ.", outcome, body="Có 2 khách trễ.", bang=TABLE if bang and options.get("pictures") else None)
 
-        service = brain.Service(self.cfg, {"1111": USER}, core.Memory(greeted={"1111"}), clock=lambda: NOW, answerer=NS(answer=answer))
+        service = brain.Service(self.cfg, {"1111": USER}, core.Memory(), clock=lambda: NOW, answerer=NS(answer=answer))
         writer = Writer(service, ok)
         hello = {"v": 1, "type": "hello", "kenh_version": "0.3.0", "own_id": None, **({"gui_anh": True} if gui_anh else {})}
 

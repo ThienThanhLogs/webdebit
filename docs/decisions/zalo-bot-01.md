@@ -100,7 +100,7 @@ danh sách là nhóm để người dùng thử bot và tìm chỗ bot còn hạ
   7. Câu cố định trong nhóm (tin đến muộn, hết hạn mức, lỗi, quá giờ, đang bận, chưa đọc được ảnh, chưa đọc ảnh) tối đa một lần
      mỗi 10 phút mỗi nhóm; ngoài ra im.
   8. Câu chào nhóm một lần, ngắn, kèm "Trong nhóm, bạn trả lời tin của mình để hỏi tiếp."; nhóm đã chào trước ngày này được chào
-     lại một lần với câu mới.
+     lại một lần với câu mới. Đã bỏ 16/12/2026 ([Thuần thông tin](#thuần-thông-tin--đã-chốt-16122026)).
 - **Chi phí bộ lọc** (ước tính, chưa đo trên `hao`): lời dặn cố định chừng 600 token, ngữ cảnh và tin chừng 200 token, nhãn chừng
   20 token; Haiku 0,10/0,50 USD mỗi triệu token → chừng 0,0001 USD một tin (nghìn tin chừng 0,1 USD), tính chung trần ngày Q4. Lời
   dặn đánh dấu nhớ đệm (Haiku 5.5 nhớ đệm từ 512 token); ngắn hơn mức đó thì vẫn tính giá thường như trên.
@@ -595,3 +595,21 @@ vậy bot chỉ trả lời thẳng khi chắc đúng sổ, còn lại hỏi; kh
 | Bộ chấm 75 câu (trước khi sửa mục 6, 7) | 73 đúng; hai câu trượt: cont (mục 7) và "tháng 13" nêu thêm tổng nợ hiện tại. Hỏi lại sau khi sửa: 6/6 và 3/3 |
 
 Chưa đo riêng bằng Hermes (câu khó trên Zalo, trang Hỏi đáp); nó dùng chung công cụ và cổng chọn sổ.
+
+### Thuần thông tin — ĐÃ CHỐT 16/12/2026
+
+Người dùng chốt trong chat: **"mình muốn bot thuần thông tin thôi, ko văn phong chào hỏi gì hết"**. Áp cho mọi cổng của bot: Zalo, WeChat, trang
+và khung Hỏi đáp trên web. Chữ từng câu là đề xuất của Claude.
+
+1. **Bỏ câu chào.** Bot từng chào một lần mỗi cuộc ("Chào bạn. Đây là máy trả lời tự động…"), nhóm thêm câu chỉ cách hỏi tiếp. Nay tin đầu tiên
+   cũng được trả lời thẳng. Câu chào cũ còn sai một chỗ: nói mọi câu có số đều kèm nguồn, trong khi Zalo và WeChat đã bỏ dòng nguồn.
+2. **Câu cố định** (tin đến muộn, đang tra câu trước, chưa chắc số, hết hạn mức, lỗi, quá giờ, chưa đọc ảnh, báo sai, câu mới) chỉ còn chuyện
+   gì xảy ra và làm gì tiếp. Không "giúp mình nhé", không cảm ơn. Test chặn các chữ đó quay lại.
+3. **Câu trả lời của AI:** không chào, cảm ơn, xin lỗi, chúc; không xưng hô (thay "xưng mình" của [Giọng văn](#giọng-văn-và-bộ-lọc-trên-zalo--đã-chốt-11122026));
+   không đệm "nhé", "ạ", "dạ". Người hỏi chỉ chào hay cảm ơn thì bot ghi một dòng nói hỏi được về gì.
+4. **Giữ nguyên:** chưa chắc sổ nào thì vẫn hỏi lại ("Sổ <tên>?"), vì đó là để đúng số. Số, tên sổ và nút trên web không đổi.
+5. **Trang Hỏi đáp:** câu lớn giữa màn lúc chưa hỏi gì đổi thành "Hỏi về sổ công nợ".
+
+Hỏi thử trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai (Sonnet 5.5, bộ cũ): 12 câu gồm câu chào, câu cảm ơn, câu gọi bot là
+"em", câu ngoài sổ đều không có lời xã giao. 10 tên khách gõ thiếu một chữ: bot hỏi lại cả 10; đáp "đúng" thì các câu chỉ nêu một sổ ra đúng sổ
+đó, các câu nêu nhiều sổ thì bot hỏi tiếp. Hermes chưa thử ở bước này vì container chỉ nhận lời dặn mới sau khi cài lại.

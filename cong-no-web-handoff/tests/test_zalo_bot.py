@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "web"))
 import v7_machine  # noqa: E402
 import v7_watchdog as dog  # noqa: E402
-from zalo_bot import brain, config, core, protocol, state  # noqa: E402
+from zalo_bot import brain, config, core, ghim, model, protocol, state, web  # noqa: E402
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 NOW = dt.datetime(2026, 11, 22, 10, 0, tzinfo=VN).timestamp()
@@ -145,11 +145,11 @@ class BrainTests(unittest.TestCase):
     def setUp(self):
         self.brain = core.Brain({"1111": USER}, enabled=True, memory=core.Memory(), run_id="t")
 
-    def test_first_question_gets_greeting_then_fixed_reply_quoting_the_question(self):
+    def test_first_question_gets_the_fixed_reply_quoting_it_without_a_greeting(self):
         out = self.brain.on_message(message(), NOW)
         self.assertEqual(out.counter, "fixed")
-        self.assertEqual(sent_texts(out.commands), [core.GREETING, core.NOT_READY])
-        self.assertEqual([json.loads(c)["quote_msg_id"] for c in out.commands], ["m1", None])
+        self.assertEqual(sent_texts(out.commands), [core.NOT_READY])
+        self.assertEqual([json.loads(c)["quote_msg_id"] for c in out.commands], ["m1"])
         self.assertEqual(out.log["question"], "khách A còn nợ bao nhiêu")
         again = self.brain.on_message(message("m2"), NOW + 1)
         self.assertEqual(sent_texts(again.commands), [core.NOT_READY])
@@ -173,13 +173,11 @@ class BrainTests(unittest.TestCase):
         self.assertNotIn("question", out.log)
 
     def test_late_image_and_other_kinds_get_fixed_sentences(self):
-        self.brain.memory.greeted.add("1111")
         self.assertEqual(sent_texts(self.brain.on_message(message("a", ts=NOW - 601), NOW).commands), [core.LATE])
         self.assertEqual(sent_texts(self.brain.on_message(message("b", kind="image", text=None), NOW).commands), [core.NO_IMAGE])
         self.assertEqual(sent_texts(self.brain.on_message(message("c", kind="sticker", text=None), NOW).commands), [core.TEXT_ONLY])
 
     def test_runaway_loop_is_cut_at_six_messages_a_minute(self):
-        self.brain.memory.greeted.add("1111")
         counters = [self.brain.on_message(message(f"m{i}"), NOW + i).counter for i in range(8)]
         self.assertEqual(counters, ["fixed"] * 6 + ["rate_limited"] * 2)
         self.assertEqual(self.brain.on_message(message("later"), NOW + 61).counter, "fixed")
@@ -188,13 +186,31 @@ class BrainTests(unittest.TestCase):
         memory = core.Memory()
         memory.seen_before("old", NOW - 90_000)
         memory.seen_before("new", NOW)
-        memory.greeted.add("1111")
         back = core.Memory.from_json(json.loads(json.dumps(memory.to_json())))
-        self.assertEqual((set(back.seen), back.greeted), ({"old", "new"}, {"1111"}))
+        self.assertEqual(set(back.seen), {"old", "new"})
         back.prune(NOW)
         self.assertEqual(set(back.seen), {"new"})
         self.assertEqual(core.Memory.from_json({"schema": 9}).seen, {})
-        self.assertEqual(core.Memory.from_json({"schema": 1, "seen": {"có dấu": 1, "ok": True}, "greeted": [5]}).seen, {})
+        self.assertEqual(core.Memory.from_json({"schema": 1, "seen": {"có dấu": 1, "ok": True}}).seen, {})
+        before = core.Memory.from_json({"schema": 1, "seen": {"m1": int(NOW)}, "greeted": ["1111"]})   # file của bản còn câu chào
+        self.assertEqual((before.seen, "greeted" in before.to_json()), ({"m1": int(NOW)}, False))
+
+
+class FixedTextTests(unittest.TestCase):
+    """Thuần thông tin (ZALO-BOT-01, 16/12/2026): câu bot tự nói không chào, nhờ vả, cảm ơn hay xưng hô."""
+
+    def test_no_fixed_sentence_greets_thanks_or_addresses_the_reader(self):
+        said = [core.NOT_READY, core.LATE, core.NO_IMAGE, core.TEXT_ONLY, core.IMAGE_UNREAD, core.FLAG_ACK, core.RESET_REPLY,
+                core.BUSY_REPLY, model.NOT_SURE, model.REFUSED, model.OVER_BUDGET, model.TOO_SLOW, model.FAILED, ghim.FAILED,
+                ghim.GONE, web.IMAGE_UNREAD]
+        for text in said:
+            with self.subTest(text=text):
+                self.assertNotRegex(text.lower(), r"\b(chào|cảm ơn|xin|giúp|nhé|nha|ạ|dạ|mình|em|bạn)\b")
+
+    def test_the_prompts_ask_for_information_only(self):
+        self.assertIn("không chào, cảm ơn, xin lỗi", model.SYSTEM)
+        for text in (model.SYSTEM, model.ZALO_LINE):
+            self.assertNotIn("xưng \"mình\"", text)
 
 
 class StateTests(unittest.TestCase):
@@ -240,8 +256,8 @@ class StateTests(unittest.TestCase):
         path = self.dir / "brain-state.json"
         path.write_text("{hỏng", encoding="utf-8")
         self.assertEqual(state.load_memory(path).seen, {})
-        state.save_memory(path, core.Memory({"a": NOW}, {"1111"}))
-        self.assertEqual(state.load_memory(path).greeted, {"1111"})
+        state.save_memory(path, core.Memory(bot_msgs={"b1": int(time.time())}))
+        self.assertEqual(set(state.load_memory(path).bot_msgs), {"b1"})
 
 
 class ServiceTests(unittest.TestCase):
@@ -257,7 +273,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.service.on_line(line(type="hello", kenh_version="0.1.0", own_id="999")), [])
         self.service.on_line(line(type="state", state="online"))
         out = self.service.on_line(line(type="message", msg_id="m1", thread_id="1111", from_id="1111", ts=int(NOW * 1000), kind="text", text="hỏi"))
-        self.assertEqual(len(out), 2)
+        self.assertEqual(len(out), 1)
         self.assertEqual((self.service.kenh.state, self.service.kenh.version), ("online", "0.1.0"))
         self.assertEqual(self.service.counters.snapshot(NOW), {"bad_line": 1, "fixed": 1})
         log = (self.cfg.log_dir / "2026-11.jsonl").read_text(encoding="utf-8")
@@ -294,14 +310,14 @@ class SocketTests(unittest.TestCase):
             writer.write(line(type="hello", kenh_version="0.1.0", own_id=None) + b"\n")
             writer.write(line(type="message", msg_id="m1", thread_id="1111", from_id="1111", ts=int(time.time() * 1000), kind="text", text="hỏi") + b"\n")
             await writer.drain()
-            replies = [json.loads(await asyncio.wait_for(reader.readline(), 5)) for _ in range(2)]
+            reply = json.loads(await asyncio.wait_for(reader.readline(), 5))
             writer.close()
             started[0].stop.set()
             self.assertEqual(await asyncio.wait_for(task, 5), 0)
-            return replies
+            return reply
 
-        replies = asyncio.run(scenario())
-        self.assertEqual([r["type"] for r in replies], ["send", "send"])
+        reply = asyncio.run(scenario())
+        self.assertEqual((reply["type"], reply["text"]), ("send", core.NOT_READY))
         self.assertFalse(cfg.socket.exists())
         self.assertEqual(json.loads(cfg.status_file.read_text(encoding="utf-8"))["kenh"]["state"], "offline")
 

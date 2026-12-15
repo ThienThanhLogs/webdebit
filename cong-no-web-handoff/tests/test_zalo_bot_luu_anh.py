@@ -83,7 +83,7 @@ def make_service(clock=lambda: NOW, answer=None, doc=None, loc=None):
     folder = Path(tempfile.mkdtemp())
     cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                         release_link=folder / "current", model="claude-sonnet-5-5")
-    service = brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"1111", "g:7777"}), clock=clock,
+    service = brain.Service(cfg, {"1111": OWNER}, core.Memory(), clock=clock,
                             answerer=NS(answer=answer or (lambda *a, **k: model.Answer("Đã xem.", "answered", body="x"))),
                             doc=doc, groups={"7777": GROUP}, loc=loc)
     service.album_wait = 0

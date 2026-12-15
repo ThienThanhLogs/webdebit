@@ -62,9 +62,9 @@ MAX_RECIPE_BYTES = 20_000    # tối đa 8 lần tra, mỗi lần vài tham số
 REF = re.compile(r"^[0-9a-f]{16}$")
 PIN_ID = re.compile(r"^[0-9a-f]{8}$")
 OPENED = "Mở lại màn đã ghim, số vừa tra lại lúc {gio}."
-FAILED = ("Chưa tra lại được màn đã ghim này (sổ đã đổi hoặc tra lỗi), nên không hiện số cũ. Bạn hỏi lại câu đó để dựng màn mới, "
+FAILED = ("Chưa tra lại được màn đã ghim này (sổ đã đổi hoặc tra lỗi), nên không hiện số cũ. Hỏi lại câu đó để dựng màn mới, "
           "rồi ghim lại nếu cần.")
-GONE = "Không còn màn đã ghim này. Bạn mở danh sách màn đã ghim lại nhé."
+GONE = "Không còn màn đã ghim này. Mở lại danh sách màn đã ghim."
 
 
 def owner(login: str) -> str:

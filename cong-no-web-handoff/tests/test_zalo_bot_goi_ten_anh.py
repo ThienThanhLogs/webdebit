@@ -102,7 +102,7 @@ class ProtocolTests(unittest.TestCase):
 
 class GroupTests(unittest.TestCase):
     def setUp(self):
-        self.brain = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(greeted={"g:7777"}, bot_msgs={BOT_MSG: int(NOW)}),
+        self.brain = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(bot_msgs={BOT_MSG: int(NOW)}),
                                 run_id="t", answering=True, groups={"7777": GROUP})
         self.brain.own_id = BOT
 
@@ -180,26 +180,19 @@ class GroupTests(unittest.TestCase):
         other = msg("p6", kind="image", text="@Lan xem", mentions=[protocol.Mention("4444", 0, 4)])
         self.assertEqual(self.brain.on_message(other, NOW).counter, "group_quiet")
 
-    def test_rule_7_group_greeting_is_short_once_and_says_how_to_ask_again(self):
-        fresh = core.Brain({}, enabled=True, memory=core.Memory(greeted={"7777"}, bot_msgs={BOT_MSG: int(NOW)}), run_id="t",
+    def test_rule_7_the_first_question_of_a_group_gets_no_greeting(self):
+        fresh = core.Brain({}, enabled=True, memory=core.Memory(bot_msgs={BOT_MSG: int(NOW)}), run_id="t",
                            answering=True, groups={"7777": GROUP})
-        first = texts(fresh.on_message(msg(quote=(BOT, BOT_MSG)), NOW).commands)
-        self.assertEqual(first, [f"{core.GREETING} {core.GROUP_HINT}"])
-        self.assertEqual(texts(fresh.on_message(msg("m2", quote=(BOT, BOT_MSG)), NOW).commands), [])
+        out = fresh.on_message(msg(quote=(BOT, BOT_MSG)), NOW)
+        self.assertEqual((out.counter, texts(out.commands)), ("ask", []))
 
     def test_rule_6_no_room_to_send_means_no_model_call_not_even_the_filter(self):
         self.brain._sent["7777"].extend([NOW] * core.RATE_MAX)
         for out in (self.brain.on_message(msg(quote=(BOT, BOT_MSG)), NOW), self.brain.on_message(msg("m2", text="ăn cơm chưa"), NOW)):
             self.assertEqual((out.counter, out.ask, out.commands, out.log["replies"]), ("rate_limited", None, [], 0))
-        greet = core.Brain({}, enabled=True, memory=core.Memory(bot_msgs={BOT_MSG: int(NOW)}), run_id="t", answering=True,
-                           groups={"7777": GROUP})
-        greet._sent["7777"].extend([NOW] * (core.RATE_MAX - 1))   # còn một lượt: để cho câu trả lời, chưa chào
-        out = greet.on_message(msg(quote=(BOT, BOT_MSG)), NOW)
-        self.assertEqual((out.counter, texts(out.commands)), ("ask", []))
-        self.assertNotIn("g:7777", greet.memory.greeted)
 
     def test_private_images_without_reader_say_no_image_once_per_ten_minutes(self):
-        private = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(greeted={"1111"}), run_id="t", answering=True)
+        private = core.Brain({"1111": OWNER}, enabled=True, memory=core.Memory(), run_id="t", answering=True)
         said = [texts(private.on_message(msg(f"p{i}", thread="1111", frm="1111", kind="image", text=None, group=False), NOW + i).commands)
                 for i in range(6)]
         self.assertEqual(said, [[core.NO_IMAGE]] + [[]] * 5)
@@ -308,7 +301,7 @@ def make_service(answer, doc=None, loc=None):
     folder = Path(tempfile.mkdtemp())
     cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                         release_link=folder / "current", model="claude-sonnet-5-5")
-    service = brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"1111", "g:7777"}, bot_msgs={BOT_MSG: int(NOW)}),
+    service = brain.Service(cfg, {"1111": OWNER}, core.Memory(bot_msgs={BOT_MSG: int(NOW)}),
                             clock=lambda: NOW, answerer=NS(answer=answer),
                             doc=doc, groups={"7777": GROUP}, loc=loc)
     service.album_wait = 0
@@ -521,7 +514,6 @@ class FilterServiceTests(unittest.TestCase):
             return loc_nhom.Verdict("nợ" in question, "hoi_bot" if "nợ" in question else "chuyen_phiem", 90)
 
         service, cfg = make_service(answer, loc=loc)
-        service.brain.memory.greeted.discard("g:7777")
         service.on_line(line(type="hello", kenh_version="0.5.0", own_id=BOT))
         kenh = FakeKenh(service, {})
         run(service, kenh, [group_line("m1", "ăn cơm chưa")])
@@ -529,7 +521,7 @@ class FilterServiceTests(unittest.TestCase):
         self.assertEqual(asked, ["@Chủ khách A còn nợ bao nhiêu"])
         self.assertEqual(judged[0][2], False)
         self.assertEqual(judged[1], ("@Chủ khách A còn nợ bao nhiêu", [("Người khác", "ăn cơm chưa")], True))
-        self.assertEqual([item["text"] for item in kenh.lines if item["type"] == "send"], [f"{core.GREETING} {core.GROUP_HINT}", "Còn nợ."])
+        self.assertEqual([item["text"] for item in kenh.lines if item["type"] == "send"], ["Còn nợ."])
         rows = logs(cfg)
         self.assertEqual([(row["outcome"], row.get("ly_do"), row["cost_nano_usd"]) for row in rows],
                          [("bo_qua", "chuyen_phiem", 90), ("lien_quan", "hoi_bot", 90), ("answered", None, 0)])

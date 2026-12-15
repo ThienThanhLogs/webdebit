@@ -15,17 +15,15 @@ from dataclasses import dataclass, field
 from . import protocol, zalo_chu
 from .config import User
 
-GREETING = ("Chào bạn. Đây là máy trả lời tự động của web công nợ: chỉ đọc số, không ghi gì. "
-            "Câu trả lời có số luôn kèm nguồn và giờ dữ liệu.")
-NOT_READY = "Bot đang được dựng, chưa trả lời số. Bạn xem số trên web giúp mình nhé."
-LATE = "Tin đến muộn, bạn hỏi lại giúp mình."
-NO_IMAGE = "Mình chưa đọc ảnh. Ảnh chuyển khoản vẫn do máy Zalo đọc và đưa lên trang Thu chi."
-TEXT_ONLY = "Mình chỉ đọc câu hỏi bằng chữ."
+# Câu cố định chỉ ghi thông tin: không chào, không nhờ vả, không cảm ơn, không xưng hô (ZALO-BOT-01 "Thuần thông tin", 16/12/2026).
+NOT_READY = "Bot chưa trả lời số. Xem số trên web."
+LATE = "Tin đến muộn, chưa tra. Gửi lại câu hỏi."
+NO_IMAGE = "Chưa đọc ảnh. Ảnh chuyển khoản do máy Zalo đọc và đưa lên trang Thu chi."
+TEXT_ONLY = "Chỉ đọc câu hỏi bằng chữ."
 # Nhóm: bot tự nhận ra tin liên quan, đọc ảnh trên Zalo (ZALO-BOT-01, 11/12/2026).
-GROUP_HINT = "Trong nhóm, bạn trả lời tin của mình để hỏi tiếp."
 IMAGE_QUESTION = "Xem ảnh này giúp mình."        # ảnh không chú thích: như trang Hỏi đáp (hoi-dap-trang.js IMAGE_QUESTION)
 IMAGES_QUESTION = "Xem các ảnh này giúp mình."
-IMAGE_UNREAD = "Mình chưa đọc được ảnh. Bạn gửi lại ảnh rõ hơn, hay gõ số tiền, ngày trong ảnh vào câu hỏi."
+IMAGE_UNREAD = "Chưa đọc được ảnh. Gửi lại ảnh rõ hơn, hay gõ số tiền, ngày trong ảnh vào câu hỏi."
 FIXED_EVERY = 600          # câu cố định (chưa đọc ảnh mọi cuộc; trong nhóm mọi câu cố định) tối đa một lần mỗi 10 phút mỗi cuộc
 SENDER_MAX = 20            # cầu dao nhóm: tối đa 20 câu trả lời mỗi giờ cho một người gửi; quá thì im tới khi lượt cũ hết giờ
 SENDER_WINDOW = 3600
@@ -34,7 +32,7 @@ RELATED_SECONDS = 120      # ảnh không chú thích được đọc khi cùng 
 FOLLOW_SECONDS = 600       # bộ lọc nhóm được báo "người này vừa được bot trả lời" khi tin chữ trước của họ được trả lời trong 10 phút
 BOT_MSG_KEEP = 7 * 86_400  # mã tin bot đã gửi: trích lại trong 7 ngày là gọi thẳng bot
 BOT_MSG_MAX = 2000
-FLAG_ACK = "Đã ghi, cảm ơn."
+FLAG_ACK = "Đã ghi báo sai."
 FLAG_NOTE_MAX = 500
 FLAG_PRIVATE_SECONDS = 1800   # chat riêng: "sai" không trích tin vẫn gắn vào câu trả lời gần nhất nếu cách chưa quá 30 phút
 FLAG_ACK_EVERY = 120           # nhóm: câu "Đã ghi" tối đa một lần mỗi 2 phút cho mỗi người gửi (nhịp riêng, không chung câu cố định 10 phút)
@@ -56,9 +54,9 @@ SEEN_KEEP = 86_400         # nhớ mã tin 24 giờ để chống trùng qua kh�
 SEEN_MAX = 2000
 # Dùng chung cho kênh Zalo (brain.py) và kênh web (web.py, HOI-WEB-01).
 RESET_WORDS = frozenset({"moi", "moi nhe", "cau moi", "hoi moi", "xoa ngu canh"})
-RESET_REPLY = "Đã xóa ngữ cảnh. Bạn hỏi câu mới nhé."
+RESET_REPLY = "Đã xóa ngữ cảnh."
 MAX_PENDING = 3           # mỗi người tối đa 3 câu chờ tra (kể cả câu đang tra); hơn nữa thì nhờ đợi, không xếp hàng (F9)
-BUSY_REPLY = "Mình đang tra câu trước của bạn, đợi chút rồi hỏi tiếp nhé."
+BUSY_REPLY = "Đang tra câu trước, chưa nhận câu này. Có trả lời rồi hỏi lại."
 
 
 def send_to(msg: protocol.Message, ref: str, text: str, quote_msg_id: str | None) -> bytes:
@@ -106,13 +104,11 @@ def _stamps(raw: object, keep: float, now: float | None = None) -> dict[str, int
 
 
 class Memory:
-    """Mã tin đã thấy, người đã được chào, mã tin bot đã gửi và người gửi là bot khác; lưu ở `brain-state.json` để còn qua
-    khởi động lại."""
+    """Mã tin đã thấy, mã tin bot đã gửi và người gửi là bot khác; lưu ở `brain-state.json` để còn qua khởi động lại."""
 
-    def __init__(self, seen: dict[str, int] | None = None, greeted: set[str] | None = None, bot_msgs: dict[str, int] | None = None,
+    def __init__(self, seen: dict[str, int] | None = None, bot_msgs: dict[str, int] | None = None,
                  bots: dict[str, int] | None = None, bot_asks: dict[str, str] | None = None):
         self.seen = dict(seen or {})        # mã tin → giây Unix (số nguyên) lúc thấy
-        self.greeted = set(greeted or ())
         self.bot_msgs = dict(bot_msgs or {})   # mã tin bot gửi (kênh báo trong dòng `sent`) → lúc gửi
         self.bot_asks = dict(bot_asks or {})   # mã tin bot gửi → mã tin câu hỏi nó trả lời (báo sai gắn đúng câu bị chê)
         self.bots = dict(bots or {})           # "nhóm:người gửi" bộ lọc nhận là bot khác → lúc nhận
@@ -135,21 +131,19 @@ class Memory:
         self.bot_asks = {key: asked for key, asked in self.bot_asks.items() if key in self.bot_msgs}
 
     def to_json(self) -> dict:
-        return {"schema": 1, "seen": dict(self.seen), "greeted": sorted(self.greeted), "bot_msgs": dict(self.bot_msgs),
-                "bots": dict(self.bots), "bot_asks": dict(self.bot_asks)}
+        return {"schema": 1, "seen": dict(self.seen), "bot_msgs": dict(self.bot_msgs), "bots": dict(self.bots),
+                "bot_asks": dict(self.bot_asks)}
 
     @classmethod
     def from_json(cls, data: object) -> Memory:
-        """File hỏng hay sai khuôn: bắt đầu lại rỗng (chỉ mất chống trùng 24 giờ và câu chào, không mất dữ liệu)."""
+        """File hỏng hay sai khuôn: bắt đầu lại rỗng (chỉ mất chống trùng 24 giờ, không mất dữ liệu)."""
         if not isinstance(data, dict) or data.get("schema") != 1:
             return cls()
-        greeted = data.get("greeted")
-        clean_greeted = {key for key in greeted if isinstance(key, str) and protocol.ID.fullmatch(key)} if isinstance(greeted, list) else set()
         asks = data.get("bot_asks")
         clean_asks = {key: asked for key, asked in asks.items() if isinstance(key, str) and protocol.ID.fullmatch(key)
                       and isinstance(asked, str) and protocol.ID.fullmatch(asked)} if isinstance(asks, dict) else {}
-        return cls(_stamps(data.get("seen"), SEEN_KEEP), clean_greeted, _stamps(data.get("bot_msgs"), BOT_MSG_KEEP),
-                   _stamps(data.get("bots"), BOT_KEEP), clean_asks)
+        return cls(_stamps(data.get("seen"), SEEN_KEEP), _stamps(data.get("bot_msgs"), BOT_MSG_KEEP), _stamps(data.get("bots"), BOT_KEEP),
+                   clean_asks)
 
 
 class Brain:
@@ -264,22 +258,6 @@ class Brain:
         """Cùng người vừa có tin chữ được trả lời trong `seconds` giây (ảnh theo sau: 2 phút; bộ lọc hỏi tiếp: `FOLLOW_SECONDS`)."""
         return now - self._related.get(sender(msg), -seconds - 1) <= seconds
 
-    def greeting(self, msg: protocol.Message) -> tuple[str, str]:
-        """(khóa đã chào, câu chào). Nhóm có khóa riêng `g:<mã nhóm>` và câu chào thêm cách hỏi tiếp (nhóm đã chào trước
-        11/12/2026 được chào lại một lần với câu này)."""
-        if not msg.group:
-            return msg.thread_id, GREETING
-        return f"g:{msg.thread_id}", f"{GREETING} {GROUP_HINT}"
-
-    def opening(self, msg: protocol.Message, now: float) -> list[bytes]:
-        """Câu chào (một lần mỗi cuộc) trước câu trả lời sắp tra; chỉ khi còn ít nhất hai lượt gửi, để chừa một lượt cho câu trả lời."""
-        key, text = self.greeting(msg)
-        if key in self.memory.greeted or self.room(msg.thread_id, now) < 2:
-            return []
-        self.memory.greeted.add(key)
-        self._allow(msg.thread_id, now)
-        return [self._send(msg, text, msg.msg_id)]
-
     def flag_target(self, msg: protocol.Message, now: float) -> tuple[bool, str | None, str | None]:
         """Tin này là báo sai không? Trả (đúng/không, mã tin câu hỏi bị chê hay None, mã tin bot bị chê hay None).
         Chữ phải bắt đầu bằng "sai"/"chưa đúng"/"không đúng" và: trích một tin bot đã gửi (nhóm bắt buộc, tránh nhầm "sai" trong chuyện
@@ -297,7 +275,7 @@ class Brain:
         return True, last[1], None
 
     def _flag(self, msg: protocol.Message, user: User, now: float) -> Outcome | None:
-        """Báo sai (ZALO-BOT-01 "Báo sai trên Zalo"): ghi nhật ký `flagged` gắn câu bị chê, đáp "Đã ghi, cảm ơn." không qua model, không
+        """Báo sai (ZALO-BOT-01 "Báo sai trên Zalo"): ghi nhật ký `flagged` gắn câu bị chê, đáp `FLAG_ACK` không qua model, không
         qua bộ lọc nhóm, không tính cầu dao. Nhịp 6 tin/phút và câu đáp có nhịp riêng (nhóm: một lần mỗi 2 phút mỗi người gửi); hết lượt, tin cũ thì vẫn ghi, không đáp."""
         flagged, asked, bot_id = self.flag_target(msg, now)
         if not flagged:
@@ -385,34 +363,29 @@ class Brain:
             if not fresh or not (followed or filtered):
                 return Outcome("group_quiet")
             check = not followed
-        greet_key, greeting = self.greeting(msg)
         readable = msg.kind == "image" and self.read_images
         if self.answering and fresh and ((msg.kind == "text" and question) or readable):
             # Kiểm còn lượt gửi trước khi gọi model (cả bộ lọc): hết lượt thì không tra, vì câu trả lời không gửi được mà vẫn tốn tiền.
             if self.room(msg.thread_id, now) <= 0:
                 return Outcome("rate_limited", [], {**base, "outcome": "rate_limited", "replies": 0})
             if check:
-                return Outcome("loc", [], ask=user, question=question, check=True)   # chưa chào, chưa báo gõ: chờ bộ lọc
-            return Outcome("ask", [*self.opening(msg, now), protocol.typing(msg.thread_id, group=msg.group)], ask=user, question=question)
+                return Outcome("loc", [], ask=user, question=question, check=True)   # chưa báo gõ: chờ bộ lọc
+            return Outcome("ask", [protocol.typing(msg.thread_id, group=msg.group)], ask=user, question=question)
         if not fresh:
-            outcome, replies = "late", [LATE]
+            outcome, text = "late", LATE
         elif msg.kind == "image":
-            outcome, replies = "image", [NO_IMAGE]
+            outcome, text = "image", NO_IMAGE
         elif msg.kind != "text":
-            outcome, replies = "not_text", [TEXT_ONLY]
+            outcome, text = "not_text", TEXT_ONLY
         else:
-            outcome, replies = "fixed", [NOT_READY]
+            outcome, text = "fixed", NOT_READY
         if not self.fixed_ok(msg, now, private_too=outcome == "image"):
             return Outcome("fixed_quiet")   # câu cố định vừa nói trong 10 phút qua: loạt ảnh, nhóm nhắn dồn không làm bot nói lặp
-        if greet_key not in self.memory.greeted:
-            replies = [greeting, *replies]
-            self.memory.greeted.add(greet_key)
         commands: list[bytes] = []
-        for text in replies:
-            for part in protocol.split_text(text):
-                if not self._allow(msg.thread_id, now):
-                    return Outcome("rate_limited", commands, {**base, "outcome": "rate_limited", "replies": len(commands)})
-                commands.append(self._send(msg, part, None if commands else msg.msg_id))
+        for part in protocol.split_text(text):
+            if not self._allow(msg.thread_id, now):
+                return Outcome("rate_limited", commands, {**base, "outcome": "rate_limited", "replies": len(commands)})
+            commands.append(self._send(msg, part, None if commands else msg.msg_id))
         question = msg.text if msg.kind == "text" else None
         return Outcome(outcome, commands, {**base, "outcome": outcome, "question": question, "truncated": msg.truncated,
                                            "replies": len(commands)})

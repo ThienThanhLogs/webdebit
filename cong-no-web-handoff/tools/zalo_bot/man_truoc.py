@@ -145,7 +145,7 @@ def presentation(question: str, previous: Previous | None) -> tuple[dict | None,
 
     text = tools.fold(question).strip(" .!?\n")
     if text in ("doi dang bieu do", "doi kieu bieu do", "doi cach ve") and previous is not None:
-        return None, "Bạn muốn cột ngang, cột đứng hay đường? Có thể chọn Cách vẽ ngay trên màn để giữ nguyên số liệu."
+        return None, "Cột ngang, cột đứng hay đường? Chọn được ở Cách vẽ ngay trên màn, số liệu giữ nguyên."
     match = re.fullmatch(
         r"(?:hay |giup toi )?(?:doi|chuyen|ve lai|hien|cho xem)(?: lai)?(?: dang| kieu)?(?: bieu do)?"
         r"(?: nay)?(?: thanh| sang)? (bang|bang so lieu|bieu do cot|cot ngang|cot dung|bieu do duong|duong)"

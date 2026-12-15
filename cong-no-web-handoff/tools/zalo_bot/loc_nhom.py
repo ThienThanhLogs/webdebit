@@ -165,10 +165,9 @@ async def judge(service, user, msg: protocol.Message, question: str) -> Verdict:
 
 
 async def run(service, user, msg: protocol.Message, question: str) -> None:
-    """Tin chữ nhóm không gọi thẳng bot: lọc, liên quan thì trả lời như tin gọi bot (chào lần đầu, báo đang gõ, tra)."""
+    """Tin chữ nhóm không gọi thẳng bot: lọc, liên quan thì trả lời như tin gọi bot (báo đang gõ, tra)."""
     verdict = await judge(service, user, msg, question)
     if not verdict.related:
         return
     now = service.clock()   # hết lượt gửi trong lúc lọc thì _answer bỏ, không gọi model trả lời
-    opening = [*service.brain.opening(msg, now), protocol.typing(msg.thread_id, group=True)]
-    await service.send(service.ask(user, msg, question, opening, now))
+    await service.send(service.ask(user, msg, question, [protocol.typing(msg.thread_id, group=True)], now))
