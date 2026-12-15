@@ -1,0 +1,30 @@
+# WECHAT-BOT-01
+
+[← Sổ quyết định](../decisions.md)
+
+## Quyết định
+
+Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([`ZALO-BOT-01`](zalo-bot-01.md)), chỉ thay cổng nhắn tin. Spec: [`bot-wechat.md`](../../specs/bot-wechat.md).
+
+1. **Cổng là iLink**, cổng bot của chính WeChat. Không dùng WeChat Web: ngày 15/12/2026 quét QR bằng nick phụ thì điện thoại báo "this service is unavailable" (mới thử một nick, một lần).
+2. **Một bot iLink riêng cho webdebit.** Hermes Telegram ([`HERMES-HAO-01`](hermes-hao-01.md)) giữ bot WeChat của nó.
+3. **Bản đầu chỉ người dùng hỏi, chỉ chat riêng, chỉ tin chữ.** Chạy ổn thì thử người thứ hai, rồi mới mở cho nhân viên; mỗi bước hỏi lại người dùng.
+4. **Dùng nguyên bộ não bot Zalo:** công cụ chỉ đọc, bộ kiểm số, quyền theo login trên web, nhật ký 90 ngày, danh sách trường Q5. Chạy thành tiến trình riêng, có thư mục, danh sách người hỏi và hạn mức riêng.
+5. **Hạn mức riêng 1 USD/ngày**, ngoài 10 USD/ngày của bot Zalo và ô chat web (Q4).
+
+## Rủi ro đã nêu
+
+- Câu hỏi và câu trả lời, gồm tên khách và số tiền, đi qua máy chủ của Tencent và nằm trong lịch sử chat WeChat.
+- Tencent chưa công bố iLink như sản phẩm cho lập trình viên, có thể đổi mà không báo trước. Hỏng thì chỉ mất đường hỏi qua WeChat.
+- Chưa biết một nick giữ được cùng lúc bot iLink của Hermes và bot này không. Hỏi người dùng trước khi quét QR.
+- Chưa biết người khác có nhắn được cho cùng một bot không.
+
+## Ngày / nguồn
+
+15/12/2026, chat. Người dùng hỏi "sao k apply architecture cua bot zalo cho bot nay"; Claude đề xuất giữ bộ não bot Zalo, thay cổng bằng iLink, bản đầu cho một người và chỉ tin chữ; người dùng trả lời "Làm đi". Mục 1–3 nằm trong đề xuất đó. Mục 4 phần tách tiến trình và mục 5 là cách làm do Claude đặt, là ĐỀ XUẤT.
+
+## Hiệu lực và giới hạn
+
+Không đổi luật tiền, quyền ghi, DB hay cách bot Zalo và ô chat web trả lời.
+
+CÒN MỞ: ảnh, nhóm, báo đang gõ, máy canh, mở cho người khác.

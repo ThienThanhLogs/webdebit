@@ -3307,6 +3307,122 @@ ls -l /run/v7-zalo-web/        # web.sock: srw-rw---- v7zalobot v7zaloweb
 
 **Hoàn tác:** xóa hai drop-in và `/etc/tmpfiles.d/v7-zalo-web.conf`, `daemon-reload`, restart `v7-zalo-bot` và `v7-ledger-api`; bộ não thôi mở kênh web, trang không vẽ nút.
 
+## Bot WeChat hỏi đáp (WECHAT-BOT-01) — unit `v7-wechat-bot` và `v7-wechat-kenh`
+
+Spec: [`specs/bot-wechat.md`](../specs/bot-wechat.md). Bộ não là bản chạy thứ hai của `v7_zalo_bot.py`, cùng user `v7zalobot` nên API đã khai sẵn uid chỉ đọc và không phải khởi động lại; `ReadWritePaths` giữ nó không ghi được vào thư mục của bot Zalo. Kênh chạy dưới user riêng vì giữ token của bot.
+
+Provision một lần (root), sau khi mục bot Zalo ở trên đã cài:
+
+```bash
+useradd --system --no-create-home --shell /usr/sbin/nologin v7wechatkenh
+groupadd --system v7wechatsock
+usermod -aG v7wechatsock v7zalobot
+usermod -aG v7wechatsock v7wechatkenh
+install -d -o v7zalobot -g v7zalobot -m 0750 /srv/v7/wechat-bot
+install -d -o v7wechatkenh -g v7wechatkenh -m 0700 /srv/v7/wechat-kenh     # account.json có token của bot
+ln -s /srv/v7/zalo-bot/loi-dan.json /srv/v7/wechat-bot/loi-dan.json         # dùng chung lời dặn của quản lý (HOI-LOI-DAN-01)
+printf 'd /run/v7-wechat-sock 2750 v7zalobot v7wechatsock -\n' > /etc/tmpfiles.d/v7-wechat-sock.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/v7-wechat-sock.conf
+install -d -o root -g v7zalobot -m 0750 /etc/webdebit-wechat-bot
+printf '{"users": []}\n' | install -o root -g v7zalobot -m 0640 /dev/stdin /etc/webdebit-wechat-bot/users.json
+```
+
+`/etc/systemd/system/v7-wechat-bot.service`:
+
+```ini
+[Unit]
+Description=Bot WeChat hỏi đáp: bộ não (WECHAT-BOT-01)
+After=network-online.target v7-ledger-api.service
+
+[Service]
+Type=simple
+User=v7zalobot
+Group=v7zalobot
+SupplementaryGroups=v7wechatsock
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=WEBDEBIT_ZALO_BOT=1
+Environment=WEBDEBIT_ZALO_BOT_SOCKET=/run/v7-wechat-sock/kenh.sock
+Environment=WEBDEBIT_ZALO_BOT_STATE=/srv/v7/wechat-bot
+Environment=WEBDEBIT_ZALO_BOT_USERS=/etc/webdebit-wechat-bot/users.json
+# Thư mục không có thật để không mở kênh web: bỏ dòng này thì bộ não nhắm vào socket ô chat web của bot Zalo.
+Environment=WEBDEBIT_ZALO_BOT_WEB_SOCKET=/run/v7-wechat-khong-mo/web.sock
+EnvironmentFile=/etc/webdebit/zalo-bot.env
+Environment=WEBDEBIT_ZALO_BOT_MODEL=<model đang dùng của v7-zalo-bot>
+Environment=WEBDEBIT_ZALO_BOT_EFFORT=medium
+Environment=WEBDEBIT_ZALO_BOT_CAP_USD=1
+Environment=WEBDEBIT_ZALO_BOT_LINK_BASE=https://<địa chỉ Tailscale Serve của web>
+WorkingDirectory=/srv/v7/auto-releases/current
+ExecStart=/opt/webdebit-zalo-bot/venv/bin/python /srv/v7/auto-releases/current/cong-no-web-handoff/tools/v7_zalo_bot.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/v7/wechat-bot /run/v7-wechat-sock
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`/etc/systemd/system/v7-wechat-kenh.service`:
+
+```ini
+[Unit]
+Description=Bot WeChat hỏi đáp: kênh iLink (WECHAT-BOT-01)
+Wants=network-online.target
+After=network-online.target v7-wechat-bot.service
+
+[Service]
+Type=simple
+User=v7wechatkenh
+Group=v7wechatkenh
+SupplementaryGroups=v7wechatsock
+WorkingDirectory=/srv/v7/auto-releases/current
+ExecStart=/usr/bin/node /srv/v7/auto-releases/current/cong-no-web-handoff/tools/zalo_bot/kenh_wechat/kenh.js
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/v7/wechat-kenh
+UMask=0077
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# Chỉ ra Internet, như kênh Zalo (máy DNS khác 127.0.0.53 thì xem ghi chú ở mục bot Zalo).
+IPAddressDeny=localhost 100.64.0.0/10 fd7a:115c:a1e0::/48
+IPAddressAllow=127.0.0.53
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Kênh cần Node 21 trở lên. Bật và kiểm:
+
+```bash
+systemd-analyze verify /etc/systemd/system/v7-wechat-bot.service /etc/systemd/system/v7-wechat-kenh.service
+systemctl daemon-reload
+systemctl enable --now v7-wechat-bot v7-wechat-kenh
+journalctl -u v7-wechat-bot -u v7-wechat-kenh -n 20 --no-pager
+```
+
+Chưa quét QR thì kênh ghi `state login_required no_credentials`. Bộ não ghi "chưa có thư mục socket kênh web" là đúng. Trong `status.json` của `/srv/v7/zalo-bot` kênh Zalo vẫn phải `online`.
+
+**Quét QR.** Hỏi người dùng trước: chưa rõ quét bằng nick đang ghép bot của Hermes có làm Hermes mất phiên không.
+
+```bash
+install -o v7wechatkenh -g v7wechatkenh -m 0600 /dev/null /srv/v7/wechat-kenh/login-request
+```
+
+Trong vài giây kênh ghi `/srv/v7/wechat-kenh/qr-link.txt`. Vẽ chữ đó thành QR trên PC bằng thư viện có sẵn (`python -c "import qrcode, sys; qrcode.make(sys.stdin.read()).save('qr.png')"`), không dán vào trang web tạo QR. Mã hết hạn thì kênh tự thay chữ mới, tối đa 3 mã trong 8 phút. Quét xong kênh lưu `account.json` và xóa `qr-link.txt`.
+
+**Thêm người hỏi.** Mã của người vừa quét QR là khóa `owner` trong `account.json`; người khác thì nhắn bot một tin rồi lấy mã ở dòng `"outcome": "stranger"` trong `/srv/v7/wechat-bot/log/<tháng>.jsonl`. Ghi vào `users.json` theo khuôn của bot Zalo, mã đặt ở `zalo_id`, rồi `systemctl restart v7-wechat-bot`.
+
+**Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh chưa canh hai unit này.
+
+**Hoàn tác:** `systemctl disable --now v7-wechat-kenh v7-wechat-bot`, xóa hai unit và `/etc/tmpfiles.d/v7-wechat-sock.conf`, `rm -rf /srv/v7/wechat-kenh` (token của bot). Bot Zalo, ô chat web và Hermes không liên quan.
+
 ## Hermes chat Telegram (HERMES-HAO-01)
 
 Hermes Agent riêng của người dùng (chat Telegram) chạy 24/7 trên `hao` trong container khóa và tra sổ chỉ đọc qua socket. Quyết định: [`HERMES-HAO-01`](decisions/hermes-hao-01.md). Cài lần đầu theo [`TU-LAM-01`](decisions/tu-lam-01.md), ghi nhật ký trong `docs/deploys/`.

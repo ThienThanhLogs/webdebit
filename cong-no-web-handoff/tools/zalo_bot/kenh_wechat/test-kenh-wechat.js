@@ -1,0 +1,219 @@
+"use strict";
+// Kênh WeChat qua iLink (WECHAT-BOT-01): khuôn tin, đăng nhập QR, lấy tin, gửi trả lời. Mạng là hàm giả, không gọi iLink thật.
+
+const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const core = require("../kenh/core");
+const ilink = require("./ilink");
+const { Kenh } = require("./kenh");
+
+const BOT = "bot1@im.bot";
+const PEER = "o9c_a-B1@im.wechat";
+const THREAD = "o9c_a-B1:im.wechat";
+const raw = { message_id: "m1", from_user_id: PEER, to_user_id: BOT, message_type: 1, create_time_ms: 5000, context_token: "ctx-1",
+  item_list: [{ type: 1, text_item: { text: "còn nợ bao nhiêu" } }] };
+const account = () => ({ bot_id: BOT, token: "t", base_url: ilink.LOGIN_BASE, owner: THREAD, cursor: "c0" });
+
+// Mạng giả: mỗi lượt gọi lấy một câu trả lời (Response, lỗi để ném, hay object thành JSON) và ghi lại lượt gọi.
+function network(...replies) {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, headers: options.headers, body: options.body ? JSON.parse(options.body) : null });
+    assert.ok(replies.length, `gọi thừa: ${url}`);
+    const reply = replies.shift();
+    if (reply instanceof Error) throw reply;
+    return reply instanceof Response ? reply : Response.json(reply);
+  };
+  return { calls, fetchImpl, sleep: async () => {} };
+}
+
+function timeoutError() {
+  return Object.assign(new Error("het gio"), { name: "TimeoutError" });
+}
+
+class FakeBridge extends EventEmitter {
+  constructor() {
+    super();
+    this.lines = [];
+  }
+
+  write(line) {
+    this.lines.push(line);
+    return true;
+  }
+
+  message(line) {
+    this.lines.push(line);
+  }
+
+  of(type) {
+    return this.lines.filter((line) => line.type === type);
+  }
+}
+
+function setup(net, { saved = account(), request = false } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wechat-kenh-"));
+  if (saved) fs.writeFileSync(path.join(dir, "account.json"), JSON.stringify(saved));
+  if (request) fs.writeFileSync(path.join(dir, "login-request"), "");
+  const bridge = new FakeBridge();
+  const kenh = new Kenh({ dir, bridge, fetchImpl: net.fetchImpl, sleep: net.sleep, note: () => {} });
+  return { dir, bridge, kenh, stored: () => JSON.parse(fs.readFileSync(path.join(dir, "account.json"), "utf8")) };
+}
+
+function sendCommand(ref, text, thread = THREAD) {
+  return core.parseCommand(JSON.stringify({ v: 1, type: "send", ref, thread_id: thread, text, quote_msg_id: "m1" })).command;
+}
+
+test("tin chữ thành dòng giao thức, mã người đổi qua đổi lại được", () => {
+  const { line } = ilink.normalize(raw, BOT, 9000);
+  assert.deepEqual(line, { type: "message", msg_id: "m1", thread_id: THREAD, from_id: THREAD, ts: 5000, kind: "text", text: "còn nợ bao nhiêu" });
+  assert.equal(ilink.userId(line.thread_id), PEER);
+  assert.equal(ilink.normalize({ ...raw, create_time_ms: undefined }, BOT, 9000).line.ts, 9000);
+});
+
+test("bỏ tin của bot, tin nhóm và mã sai khuôn", () => {
+  const drop = (change) => ilink.normalize({ ...raw, ...change }, BOT, 9000).drop;
+  assert.equal(drop({ from_user_id: BOT }), "self");
+  assert.equal(drop({ message_type: 2 }), "self");
+  assert.equal(drop({ group_id: "g1" }), "group");
+  assert.equal(drop({ room_id: "g1" }), "group");
+  assert.equal(drop({ from_user_id: "a:b@im.wechat" }), "bad_id");
+  assert.equal(drop({ from_user_id: "khong-co-a-cong" }), "bad_id");
+  assert.equal(drop({ message_id: undefined }), "bad_id");
+  assert.equal(drop({ item_list: [] }), "empty");
+  assert.equal(ilink.normalize(null, BOT, 9000).drop, "shape");
+});
+
+test("tin không có chữ đi lên với loại của nó, tin quá dài vẫn lọt một dòng", () => {
+  const image = ilink.normalize({ ...raw, item_list: [{ type: 2, image_item: {} }] }, BOT, 9000).line;
+  assert.deepEqual([image.kind, image.text], ["image", null]);
+  assert.equal(ilink.normalize({ ...raw, item_list: [{ type: 3 }] }, BOT, 9000).line.kind, "other");
+  const long = ilink.normalize({ ...raw, item_list: [{ type: 1, text_item: { text: "ữ".repeat(9000) } }] }, BOT, 9000).line;
+  assert.equal(long.text.length, 4001);   // bộ não cắt ở 4000 và đánh dấu đã cắt
+  assert.ok(Buffer.byteLength(core.encode(long)) <= core.MAX_LINE);
+});
+
+test("địa chỉ iLink ngoài weixin.qq.com bị từ chối", () => {
+  assert.equal(ilink.trustedBase("https://sz.weixin.qq.com/abc"), "https://sz.weixin.qq.com");
+  for (const bad of ["http://ilinkai.weixin.qq.com", "https://weixin.qq.com.example", "https://xweixin.qq.com", "https://a@ilinkai.weixin.qq.com",
+    "https://ilinkai.weixin.qq.com:8443", "khong phai url"]) {
+    assert.throws(() => ilink.trustedBase(bad), { code: "bad_host" }, bad);
+  }
+});
+
+test("quét QR: mã hết hạn thì xin mã mới, chuyển máy chủ, rồi lưu tài khoản và xóa chữ QR", async () => {
+  const net = network(
+    { qrcode: "q1", qrcode_img_content: "link-1" }, { status: "expired" },
+    { qrcode: "q2", qrcode_img_content: "link-2" }, timeoutError(), { status: "scaned" },
+    { status: "scaned_but_redirect", redirect_host: "sz.weixin.qq.com" },
+    { status: "confirmed", ilink_bot_id: BOT, bot_token: "moi", baseurl: "https://sz.weixin.qq.com", ilink_user_id: PEER },
+  );
+  const { kenh, dir, stored, bridge } = setup(net, { saved: null, request: true });
+  const links = [];
+  const write = kenh.write.bind(kenh);
+  kenh.write = (name, text) => {
+    if (name === "qr-link.txt") links.push(text);
+    write(name, text);
+  };
+  await kenh.step();
+  assert.deepEqual(links, ["link-1", "link-2"]);
+  assert.deepEqual(stored(), { bot_id: BOT, token: "moi", base_url: "https://sz.weixin.qq.com", owner: THREAD, cursor: "" });
+  assert.deepEqual(fs.readdirSync(dir), ["account.json"]);
+  assert.ok(net.calls.at(-1).url.startsWith("https://sz.weixin.qq.com/ilink/bot/get_qrcode_status?qrcode=q2"));
+  assert.equal(bridge.of("state").at(-1).state, "login_pending");
+});
+
+test("quét QR lỗi thì tài khoản cũ còn nguyên", async () => {
+  const net = network({ qrcode: "q1", qrcode_img_content: "link-1" },
+    { status: "confirmed", ilink_bot_id: BOT, bot_token: "moi", baseurl: "https://ke-xau.example", ilink_user_id: PEER });
+  const { kenh, stored, bridge, dir } = setup(net, { request: true });
+  await kenh.step();
+  assert.deepEqual(stored(), account());
+  assert.deepEqual(kenh.account, account());
+  assert.deepEqual(bridge.of("state").at(-1), { type: "state", state: "login_required", code: "bad_host" });
+  assert.deepEqual(fs.readdirSync(dir), ["account.json"]);
+});
+
+test("chưa có tài khoản thì báo cần quét QR, không gọi mạng", async () => {
+  const net = network();
+  const { kenh, bridge } = setup(net, { saved: null });
+  await kenh.step();
+  await kenh.step();
+  assert.deepEqual(bridge.lines, [{ type: "state", state: "login_required", code: "no_credentials" }]);
+});
+
+test("tin tới, bộ não trả lời: gửi đúng người kèm context_token mới nhất, mốc lưu sau khi chuyển tin", async () => {
+  const net = network({ ret: 0, msgs: [raw, { ...raw, message_id: "m2", context_token: "ctx-2" }], get_updates_buf: "c1" }, { ret: 0 });
+  const { kenh, bridge, stored } = setup(net);
+  await kenh.step();
+  assert.deepEqual(bridge.of("message").map((line) => line.msg_id), ["m1", "m2"]);
+  assert.equal(net.calls[0].body.get_updates_buf, "c0");
+  assert.equal(net.calls[0].headers.Authorization, "Bearer t");
+  assert.equal(stored().cursor, "c1");
+  bridge.emit("command", sendCommand("r1", "Còn nợ 0 đồng."));
+  await kenh.sending;
+  const { msg } = net.calls[1].body;
+  assert.deepEqual([msg.to_user_id, msg.context_token, msg.item_list[0].text_item.text], [PEER, "ctx-2", "Còn nợ 0 đồng."]);
+  const [sent] = bridge.of("sent");
+  assert.deepEqual([sent.ref, sent.ok, sent.code, sent.msg_id], ["r1", true, null, msg.client_id]);
+  assert.match(sent.msg_id, core.ID);   // bộ não nhớ mã này để nhận ra báo sai
+});
+
+test("hai tin có mã 64 bit liền nhau vẫn là hai mã", async () => {
+  const body = `{"ret":0,"get_updates_buf":"c1","msgs":[${["7447123456789012345", "7447123456789012346"].map((id) =>
+    JSON.stringify({ ...raw, message_id: "X" }).replace('"X"', id)).join(",")}]}`;
+  const { kenh, bridge } = setup(network(new Response(body)));
+  await kenh.step();
+  assert.deepEqual(bridge.of("message").map((line) => line.msg_id), ["7447123456789012345", "7447123456789012346"]);
+});
+
+test("hết lượt chờ không có tin là bình thường: vẫn online, giữ mốc", async () => {
+  const net = network(new Response("", { status: 524 }), timeoutError());
+  const { kenh, bridge, stored } = setup(net);
+  await kenh.step();
+  await kenh.step();
+  assert.deepEqual(bridge.of("state").map((line) => line.state), ["online"]);
+  assert.equal(stored().cursor, "c0");
+});
+
+test("hết phiên thì báo cần quét QR nhưng giữ tài khoản; lỗi mạng thì báo mất kết nối", async () => {
+  const net = network({ ret: -14 }, new Error("dut mang"), { errcode: 5 });
+  const { kenh, bridge, stored } = setup(net);
+  for (let turn = 0; turn < 3; turn += 1) await kenh.step();
+  assert.deepEqual(bridge.of("state").map((line) => `${line.state}/${line.code}`),
+    ["login_required/session_expired", "offline/fetch_failed", "offline/ilink_error"]);
+  assert.deepEqual(stored(), account());
+});
+
+test("iLink từ chối thì thử lại một lần không kèm context_token; không rõ kết quả thì không gửi lại", async () => {
+  const net = network({ ret: 0, msgs: [raw], get_updates_buf: "c1" }, { ret: -2, errmsg: "prepare failed" }, { ret: 0 }, timeoutError());
+  const { kenh, bridge } = setup(net);
+  await kenh.step();
+  bridge.emit("command", sendCommand("r1", "một"));
+  bridge.emit("command", sendCommand("r2", "hai"));
+  await kenh.sending;
+  assert.deepEqual(net.calls.slice(1).map((call) => [call.body.msg.item_list[0].text_item.text, call.body.msg.context_token]),
+    [["một", "ctx-1"], ["một", undefined], ["hai", "ctx-1"]]);
+  assert.equal(net.calls[1].body.msg.client_id, net.calls[2].body.msg.client_id);
+  assert.deepEqual(bridge.of("sent").map((line) => [line.ref, line.ok, line.code]), [["r1", true, null], ["r2", false, "timeout"]]);
+});
+
+test("không gửi cho người chưa nhắn kể từ khi kênh chạy", async () => {
+  const net = network();
+  const { kenh, bridge } = setup(net);
+  bridge.emit("command", sendCommand("r1", "chào", "nguoi-la:im.wechat"));
+  await kenh.sending;
+  assert.deepEqual(bridge.of("sent"), [{ type: "sent", ref: "r1", ok: false, code: "no_thread" }]);
+});
+
+test("nối lại bộ não thì khai phiên bản và trạng thái đang có", async () => {
+  const { kenh, bridge } = setup(network({ ret: 0 }));
+  await kenh.step();
+  bridge.lines.length = 0;
+  bridge.emit("connect");
+  assert.deepEqual(bridge.lines, [{ type: "hello", kenh_version: "0.1.0", own_id: null }, { type: "state", state: "online", code: null }]);
+});
