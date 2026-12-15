@@ -12,7 +12,6 @@ Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([
 4. **Dùng nguyên bộ não bot Zalo:** công cụ chỉ đọc, bộ kiểm số, quyền theo login trên web, nhật ký 90 ngày, danh sách trường Q5. Chạy thành tiến trình riêng, có thư mục, danh sách người hỏi và hạn mức riêng.
 5. **Hạn mức riêng 1 USD/ngày**, ngoài 10 USD/ngày của bot Zalo và ô chat web (Q4).
 6. **Mỗi người hỏi có một bot iLink riêng**, tự quét QR bằng nick của mình; một kênh giữ mọi bot, một bộ não, một hạn mức chung. Mới là phần kênh: thêm từng người vẫn hỏi lại người dùng như mục 3. Chỉ mở cho nhân viên có login web.
-
 7. **Câu trả lời là danh sách khách nợ thì kèm ảnh bảng** (15/12/2026). Bot viết một, hai câu tóm tắt rồi gửi một ảnh có tên, tổng nợ và số đang hỏi (đã trễ, quá hạn…) của từng khách. Câu chỉ có một con số vẫn là chữ. Máy vẽ ảnh từ số trong sổ, model không gõ hay vẽ số nào. Ảnh in giờ lấy số. Không vẽ hay không gửi được ảnh thì bot gửi danh sách đó bằng chữ. WeChat trước, Zalo sau. Sửa câu "chỉ tin chữ" của mục 3 ở chiều bot gửi đi; người hỏi gửi ảnh vào thì bot vẫn chưa đọc.
 
 ## Rủi ro đã nêu
@@ -21,7 +20,6 @@ Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([
 - Tencent chưa công bố iLink như sản phẩm cho lập trình viên, có thể đổi mà không báo trước. Hỏng thì chỉ mất đường hỏi qua WeChat.
 - Một nick có vẻ chỉ giữ được một bot iLink: 15/12/2026 quét QR của bot này bằng nick đang ghép với Hermes thì 16 giây sau Hermes báo hết phiên (`-14`). Mới thấy một lần. Hỏi người dùng trước khi quét QR.
 - Tài liệu cộng đồng nói một bot chỉ dùng được với nick đã quét, và nhiều người thì mỗi người quét một lần ([wechat-clawbot](https://awesome.ecosyste.ms/projects/github.com%2Fnightsailer%2Fwechat-clawbot), [V2EX](https://www.v2ex.com/t/1200122)). Chưa có nguồn chính thức của Tencent, chưa thử với người thứ hai.
-
 - Ảnh bảng có tên khách và số nợ của nhiều khách cùng lúc, dễ bị chuyển tiếp hơn chữ, và nằm trên máy chủ của Tencent như tin chữ. Giờ lấy số in trên ảnh để người xem sau biết số của lúc nào.
 
 ## Ngày / nguồn
