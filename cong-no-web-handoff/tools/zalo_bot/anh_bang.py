@@ -21,11 +21,11 @@ MARK = re.compile(r"^[ \t]*\[\[[ \t]*bang[ \t]+t(\d{1,2})(?:[ \t]+(\d{1,2}))?[ \
 BAD = "anh_bang_sai «{}» (phải trỏ tới kết quả danh_sach_khach có khách; không thì bỏ dòng đó và kể bằng chữ)"
 LINE = ("Kênh này gửi được ảnh bảng. Câu hỏi xin danh sách khách nợ (khách nào trễ từ 3 tháng, danh sách khách quá hạn, ai nợ nhiều nhất, "
         "ai lâu chưa trả nhất, 5 khách nợ nhiều nhất) thì tra danh_sach_khach, viết một hai câu tóm tắt: bao nhiêu khách, tổng bao nhiêu, ai "
-        "đứng đầu; không liệt kê các khách còn lại. Rồi thêm một dòng cuối [[bang tM 10]]: tM là mã kết quả danh_sach_khach đó, 10 là số khách "
-        "lên ảnh; người hỏi xin số khác thì ghi số đó, hỏi mọi khách khớp điều kiện thì bỏ số, chỉ ghi [[bang tM]]. Bot thay dòng đó bằng ảnh "
-        "có tên, tổng nợ và số đang hỏi của từng khách, gồm cả khách chưa hiện trong kết quả, nên đừng mời xem tiếp. Mọi câu khác (hỏi có bao "
-        "nhiêu khách, tổng bao nhiêu, một khách có tên, hay chỉ có một hai khách khớp) thì trả lời như thường, không có dòng đó. Không nói với "
-        "người hỏi vì sao có ảnh hay không có ảnh.\n")
+        "đứng đầu; không liệt kê các khách còn lại. Rồi thêm một dòng cuối [[bang tM]], tM là mã kết quả danh_sach_khach đó: bot thay dòng này "
+        "bằng ảnh có tên, tổng nợ và số đang hỏi của mọi khách khớp, gồm cả khách chưa hiện trong kết quả, nên đừng mời xem tiếp. Chỉ ghi thêm "
+        "số khách khi hỏi ai nhất ([[bang tM 10]]) hay xin đúng số khách ([[bang tM 5]]). Mọi câu khác (hỏi có bao nhiêu khách, tổng bao "
+        "nhiêu, một khách có tên, hay chỉ có một hai khách khớp) thì trả lời như thường, không có dòng đó. Không nói với người hỏi vì sao có "
+        "ảnh hay không có ảnh.\n")
 ORDER_SAID = {"no": "xếp theo tổng nợ", "qua_han": "xếp theo quá hạn", "lau_chua_tra": "lâu chưa trả trước", "no_cu": "nợ cũ trước"}
 
 
