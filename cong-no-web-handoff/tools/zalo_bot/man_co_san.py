@@ -289,14 +289,19 @@ def _list_columns(call: dict) -> list[dict]:
     return cols[:6]
 
 
-def danh_sach_khach(p: dict, look: Look) -> tuple[list[dict], str]:
-    call = {key: p[key] for key in LIST_ARGS if key in p}
-    d, result = look("danh_sach_khach", call)
+def list_title(call: dict) -> str:
+    """Tên bảng khách theo điều kiện lọc; dùng chung với ảnh bảng trong chat (`anh_bang`)."""
     if "tre_thang" in call:
         title = f"Khách trễ {'từ' if call.get('so_sanh') == 'gte' else 'trên'} {call['tre_thang']} tháng"
     else:
         title = LIST_TITLES.get(call.get("loc") or "tat_ca", "Khách đang nợ")
-    title += f" – {call['mat_hang']}" if isinstance(call.get("mat_hang"), str) else ""
+    return title + (f" – {call['mat_hang']}" if isinstance(call.get("mat_hang"), str) else "")
+
+
+def danh_sach_khach(p: dict, look: Look) -> tuple[list[dict], str]:
+    call = {key: p[key] for key in LIST_ARGS if key in p}
+    d, result = look("danh_sach_khach", call)
+    title = list_title(call)
     if not _rows(result.get("khach")):
         return [], "Không khách nào khớp: nói vậy."
     late = f"nợ đã trễ {{t{d}.tong_tre_khop_vnd}} (tổng nợ {{t{d}.tong_no_khop_vnd}})" if _has(result, "tong_tre_khop_vnd") \

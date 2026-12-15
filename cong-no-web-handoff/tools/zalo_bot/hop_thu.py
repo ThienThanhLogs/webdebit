@@ -48,6 +48,16 @@ def row(luc: int, chieu: str, tu: str, ten: str | None, loai: str, chu: str | No
     return {**item, "anh": anh} if anh else item
 
 
+def note_sent(service, commands: list[bytes], now: float) -> None:
+    """Câu bot gửi (lệnh `send`, ảnh bảng `send_image`) → hộp thư của cuộc đó; ảnh bảng chỉ ghi là có ảnh."""
+    for command in commands:
+        data = json.loads(command)
+        kind = {"send": "text", "send_image": "image"}.get(data.get("type"))
+        if kind:
+            key = file_key(data.get("thread_type") == "group", data["thread_id"])
+            service.note_inbox(key, row(int(now * 1000), "ra", "bot", None, kind, data.get("text")))
+
+
 def _valid(item: object) -> bool:
     return (isinstance(item, dict) and isinstance(item.get("luc"), int) and not isinstance(item.get("luc"), bool)
             and item.get("chieu") in WAYS and item.get("tu") in WHO and isinstance(item.get("loai"), str)

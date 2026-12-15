@@ -389,8 +389,7 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
     goods = args.get("mat_hang")
     if goods is not None and (not isinstance(goods, str) or not goods.strip() or len(goods) > 60):
         raise ToolError("mat_hang_sai")
-    owner, query = (ctx.user.login, ctx.user.role), ("danh_sach_khach", loc, xep, goods,
-                                                    args.get("tre_thang"), args.get("so_sanh", "gt"))
+    owner, query = (ctx.user.login, ctx.user.role), ("danh_sach_khach", loc, xep, goods, args.get("tre_thang"), args.get("so_sanh", "gt"))
     token = args.get("phien_du_lieu")
     if token is not None or offset:
         return _page_result(phan_trang.get(token, owner, query, ctx.now), token, offset, limit)
@@ -414,7 +413,8 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
         time_filter = {"den_thang_no": cutoff.strftime("%Y-%m"), "ngay_chot": today.isoformat(), "so_thang": months, "tre_thang": months,
                        "so_sanh": comparison, "tong_tre_khop_vnd": str(sum(late.values())), "cach_hieu": "Trễ theo tháng như Tổng "
                        "quan: tháng nợ cộng một tháng là tháng đến hạn; nợ đã trễ: tre_vnd từng khách, tong_tre_khop_vnd cả nhóm"}
-    rows.sort(key=lambda row: (LIST_ORDERS[xep](row), row["customer_id"]))
+    order = (lambda row: -late[row["customer_id"]]) if late and xep == "qua_han" else LIST_ORDERS[xep]   # lọc trễ N tháng: xếp theo phần đã trễ
+    rows.sort(key=lambda row: (order(row), row["customer_id"]))
     picked = [{"khach_id": row["customer_id"], "ten": row.get("name"), "mat_hang": row.get("commodity"), "no_vnd": row.get("outstanding_vnd"),
                "qua_han_vnd": row.get("overdue_vnd"), "qua_han_lau_vnd": row.get("long_overdue_vnd"), "thang_no_cu_nhat": row.get("oldest_open_month"),
                "tra_lan_cuoi": row.get("last_receipt_date"), "so_ngay_tu_lan_tra": row.get("pay_days"), "muc": row.get("risk")}
@@ -1105,7 +1105,7 @@ TOOLS: tuple[Tool, ...] = (
          "(trả nhiều hơn nợ; tên và số tiền ở viec_cho.credit), việc chờ, hôm nay (trang Tổng quan).", {}, (), tong_quan),
     Tool("danh_sach_khach", "Danh sách mọi khách đang nợ (không chỉ 10 khách đầu của tong_quan): lọc `loc` (tat_ca, qua_han, tre_lau "
          "= trễ từ 3 tháng, can_chu_y, moi), `mat_hang` (chữ, không cần dấu; thêm cảng/bộ được: 'sầu riêng cảng'), "
-         "xếp `xep` (no, qua_han, lau_chua_tra, no_cu), `toi_da` 1-40 dòng (mặc định 20). Xem tiếp ngay trong chat: giữ "
+         "xếp `xep` (no, qua_han: có tre_thang thì theo phần đã trễ, lau_chua_tra, no_cu), `toi_da` 1-40 dòng (mặc định 20). Xem tiếp ngay trong chat: giữ "
          "loc/xep/mat_hang và đặt bo_qua bằng tiep_tu của kết quả trước, kèm đúng phien_du_lieu để giữ nguyên bản dữ liệu (hạn 10 phút), tới khi tiep_tu là null; "
          "không yêu cầu mở trang khác. Có tổng nợ và tổng quá hạn của mọi khách khớp.",
          {"loc": {"type": "string", "enum": list(LIST_FILTERS)}, "xep": {"type": "string", "enum": list(LIST_ORDERS)},

@@ -2,6 +2,7 @@
 // Kênh WeChat qua iLink (WECHAT-BOT-01): khuôn tin, đăng nhập QR, lấy tin, gửi trả lời. Mạng là hàm giả, không gọi iLink thật.
 
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -29,7 +30,7 @@ const scan = (code, bot, token, peer) => [{ qrcode: code, qrcode_img_content: `l
 function network(...replies) {
   const calls = [];
   const fetchImpl = async (url, options) => {
-    calls.push({ url, headers: options.headers, body: options.body ? JSON.parse(options.body) : null });
+    calls.push({ url, headers: options.headers, body: typeof options.body === "string" ? JSON.parse(options.body) : options.body ?? null });
     assert.ok(replies.length, `gọi thừa: ${url}`);
     const reply = replies.shift();
     if (reply instanceof Error) throw reply;
@@ -78,6 +79,64 @@ function setup(net, { saved = account(), second = null } = {}) {
 function sendCommand(ref, text, thread = THREAD) {
   return core.parseCommand(JSON.stringify({ v: 1, type: "send", ref, thread_id: thread, text, quote_msg_id: "m1" })).command;
 }
+
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(100, 7)]);
+const picture = (ref, change = {}) => core.parseCommand(JSON.stringify({ v: 1, type: "send_image", ref, thread_id: THREAD,
+  du_lieu: PNG.toString("base64"), ...change }));
+const uploaded = () => new Response("", { headers: { "x-encrypted-param": "param-1" } });
+
+test("ảnh bảng: mã hóa, tải lên CDN không kèm token, gửi sau câu chữ, WeChat mở lại được đúng ảnh", async () => {
+  const net = network({ ret: 0 }, { ret: 0, upload_full_url: "https://novac2c.cdn.weixin.qq.com/c2c/upload?a=1" }, uploaded(), { ret: 0 });
+  const { kenh, bot, bridge, settled } = setup(net);
+  kenh.receive(bot(), raw);
+  bridge.emit("command", sendCommand("r1", "Có 2 khách trễ."));
+  bridge.emit("command", picture("r2").command);
+  await settled();
+  const [text, ask, put, send] = net.calls;
+  assert.equal(text.body.msg.item_list[0].text_item.text, "Có 2 khách trễ.");
+  assert.ok(ask.url.endsWith("/ilink/bot/getuploadurl"));
+  assert.deepEqual([ask.body.media_type, ask.body.to_user_id, ask.body.rawsize, ask.body.filesize, ask.body.rawfilemd5],
+    [1, PEER, PNG.length, put.body.length, crypto.createHash("md5").update(PNG).digest("hex")]);
+  assert.equal(put.url, "https://novac2c.cdn.weixin.qq.com/c2c/upload?a=1");
+  assert.deepEqual(put.headers, { "Content-Type": "application/octet-stream" });
+  const { msg } = send.body;
+  const { media, mid_size: size } = msg.item_list[0].image_item;
+  assert.deepEqual([msg.item_list[0].type, msg.context_token, media.encrypt_query_param, media.encrypt_type, size], [2, "ctx-1", "param-1", 1, put.body.length]);
+  const hex = Buffer.from(media.aes_key, "base64").toString();   // base64 của chuỗi hex, cùng khóa đã báo lúc xin chỗ
+  assert.equal(hex, ask.body.aeskey);
+  const decipher = crypto.createDecipheriv("aes-128-ecb", Buffer.from(hex, "hex"), null);
+  assert.deepEqual(Buffer.concat([decipher.update(put.body), decipher.final()]), PNG);
+  assert.deepEqual(bridge.of("sent").map((line) => [line.ref, line.ok]), [["r1", true], ["r2", true]]);
+});
+
+test("ảnh bảng: iLink chỉ trả upload_param thì tải lên CDN của WeChat", async () => {
+  const net = network({ ret: 0, upload_param: "a+b/c=" }, uploaded(), { ret: 0 });
+  await ilink.sendImage(account(), PEER, PNG, null, net);
+  assert.equal(net.calls[1].url, `https://novac2c.cdn.weixin.qq.com/c2c/upload?encrypted_query_param=a%2Bb%2Fc%3D&filekey=${net.calls[0].body.filekey}`);
+});
+
+test("ảnh bảng không tải lên được thì báo lỗi để bộ não gửi bằng chữ, không gửi tin ảnh", async () => {
+  const link = { ret: 0, upload_full_url: "https://novac2c.cdn.weixin.qq.com/up" };
+  for (const [code, ...replies] of [["upload_failed", link, new Response("", { status: 500 })], ["upload_failed", link, new Response("")],
+    ["upload_failed", link, new Error("dut mang")], ["bad_host", { ret: 0, upload_full_url: "https://ke-xau.example/up" }],
+    ["bad_reply", { ret: 0 }], ["session_expired", { ret: -14 }], ["ilink_error", { ret: 5 }]]) {
+    const net = network(...replies);
+    const { kenh, bot, bridge, settled } = setup(net);
+    kenh.receive(bot(), raw);
+    bridge.emit("command", picture("r1").command);
+    await settled();
+    assert.deepEqual(bridge.of("sent").map((line) => [line.ok, line.code]), [[false, code]]);
+    assert.equal(net.calls.length, replies.length);
+  }
+});
+
+test("lệnh gửi ảnh chỉ nhận base64 của một ảnh, trong cỡ cho phép", () => {
+  assert.deepEqual(picture("r1").command.image, PNG);
+  for (const bad of [undefined, "", "không phải base64", Buffer.from("<html>").toString("base64"), PNG.toString("base64") + "A".repeat(2000000)]) {
+    assert.equal(picture("r1", { du_lieu: bad }).drop, "bad_image");
+  }
+  assert.equal(picture("../x").drop, "bad_ref");
+});
 
 test("tin chữ thành dòng giao thức, mã người đổi qua đổi lại được", () => {
   const { line } = ilink.normalize(raw, BOT, 9000);
@@ -324,10 +383,10 @@ test("không gửi cho người chưa nhắn kể từ khi kênh chạy", async 
   assert.deepEqual(bridge.of("sent"), [{ type: "sent", ref: "r1", ok: false, code: "no_thread" }]);
 });
 
-test("nối lại bộ não thì khai phiên bản và trạng thái đang có", async () => {
+test("nối lại bộ não thì khai phiên bản, gửi được ảnh và trạng thái đang có", async () => {
   const { bridge, poll } = setup(network({ ret: 0 }));
   await poll();
   bridge.lines.length = 0;
   bridge.emit("connect");
-  assert.deepEqual(bridge.lines, [{ type: "hello", kenh_version: VERSION, own_id: null }, { type: "state", state: "online", code: null }]);
+  assert.deepEqual(bridge.lines, [{ type: "hello", kenh_version: VERSION, own_id: null, gui_anh: true }, { type: "state", state: "online", code: null }]);
 });

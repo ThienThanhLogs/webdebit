@@ -31,7 +31,9 @@ Bot tự nhận ra tin nhóm liên quan, đọc ảnh (11/12/2026, ZALO-BOT-01),
 - Bộ não xin ảnh của một tin bằng `{"v":1,"type":"fetch_image","msg_id":"…"}`; kênh tải ảnh từ CDN Zalo rồi trả
   `{"v":1,"type":"image","msg_id":"…","ok":true,"du_lieu":"<base64>"}` hay `{…,"ok":false,"code":"…"}`. Chỉ dòng `image` được dài
   tới `MAX_IMAGE_LINE`; ảnh không ghi đĩa ở cả hai phía.
-Kênh cũ thiếu các khóa đó: bộ não không biết tin nào gọi thẳng bot (mọi tin chữ nhóm qua bộ lọc) và không xin ảnh
+Ảnh bảng kèm câu trả lời (15/12/2026, WECHAT-BOT-01 mục 7): kênh gửi được ảnh thì `hello` có `"gui_anh": true`; bộ não gửi PNG bằng
+`{"v":1,"type":"send_image","ref":"…","thread_id":"…","du_lieu":"<base64>"[,"thread_type":"group"]}`, kênh trả dòng `sent` như tin chữ.
+Kênh cũ thiếu các khóa của 0.5.0: bộ não không biết tin nào gọi thẳng bot (mọi tin chữ nhóm qua bộ lọc) và không xin ảnh
 (`anh_zalo.kenh_reads`).
 """
 
@@ -70,6 +72,7 @@ class ProtocolError(ValueError):
 class Hello:
     kenh_version: str
     own_id: str | None
+    gui_anh: bool = False   # kênh nhận lệnh `send_image`
 
 
 @dataclass(frozen=True)
@@ -230,7 +233,7 @@ def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage
         version = data.get("kenh_version")
         if not isinstance(version, str) or not KENH_VERSION.fullmatch(version):
             raise ProtocolError("bad_kenh_version")
-        return Hello(version, _optional_id(data, "own_id"))
+        return Hello(version, _optional_id(data, "own_id"), data.get("gui_anh") is True)
     if kind == "state":
         if data.get("state") not in STATES:
             raise ProtocolError("bad_state")
@@ -294,6 +297,15 @@ def send(ref: str, thread_id: str, text: str, quote_msg_id: str | None = None, *
     if not text or len(text) > MAX_TEXT_OUT:
         raise ValueError("text length")
     return _line({"type": "send", "ref": ref, "thread_id": thread_id, "text": text, "quote_msg_id": quote_msg_id, **_group(group)})
+
+
+def send_image(ref: str, thread_id: str, data: str, *, group: bool = False) -> bytes:
+    """Lệnh gửi một ảnh; `data` là base64. Chỉ gửi cho kênh đã khai `gui_anh`."""
+    if not ID.fullmatch(ref) or not ID.fullmatch(thread_id):
+        raise ValueError("bad id")
+    if len(data) > MAX_IMAGE_B64 or not B64.fullmatch(data):
+        raise ValueError("bad image")
+    return _line({"type": "send_image", "ref": ref, "thread_id": thread_id, "du_lieu": data, **_group(group)})
 
 
 def list_groups() -> bytes:

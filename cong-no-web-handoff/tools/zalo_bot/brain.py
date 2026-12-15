@@ -20,7 +20,6 @@ import contextlib
 import dataclasses
 import datetime as dt
 import functools
-import json
 import os
 import signal
 import stat
@@ -30,6 +29,7 @@ from collections.abc import Callable
 
 from . import (
     VERSION,
+    anh_bang,
     anh_luu,
     anh_zalo,
     config,
@@ -83,6 +83,7 @@ class Service:
         self.counters = state.Counters()
         self.logbook = state.LogBook(cfg.log_dir)
         self.writer: asyncio.StreamWriter | None = None
+        self.sends_pictures = False   # kênh đang nối khai gửi được ảnh (`hello`): danh sách khách kèm ảnh bảng (anh_bang)
         self.release = os.path.realpath(cfg.release_link)
         self.stop = asyncio.Event()
         self.error: str | None = None
@@ -165,7 +166,7 @@ class Service:
             return []
         self.kenh.seen(now)
         if isinstance(event, protocol.Hello):
-            self.kenh.version = event.kenh_version
+            self.kenh.version, self.sends_pictures = event.kenh_version, event.gui_anh
             if event.own_id:   # kênh gửi lại `hello` khi đã đăng nhập; dòng lúc mới nối chưa có uid thì giữ uid cũ
                 self.brain.own_id = event.own_id
             self.brain.read_images = self.doc_anh is not None and anh_zalo.kenh_reads(event.kenh_version)
@@ -220,7 +221,7 @@ class Service:
             commands = self.ask(user, event, outcome.question, outcome.commands, now, check=outcome.check)
         else:
             commands = outcome.commands
-        self.note_sent(commands, now)
+        hop_thu.note_sent(self, commands, now)
         return commands
 
     def ask(self, user: config.User, event: protocol.Message, question: str | None, commands: list[bytes], now: float, *,
@@ -259,14 +260,6 @@ class Service:
         photo = anh_luu.request(self, key, msg, now, fetches=anh_zalo.kenh_reads(self.kenh.version))   # tin ảnh: tải để lưu
         self.note_inbox(key, hop_thu.row(msg.ts_ms, "vao", "nguoi", msg.from_name, msg.kind, msg.text, photo))
 
-    def note_sent(self, commands: list[bytes], now: float) -> None:
-        """Câu bot gửi (lệnh `send`) → hộp thư của cuộc đó."""
-        for command in commands:
-            data = json.loads(command)
-            if data.get("type") == "send":
-                key = hop_thu.file_key(data.get("thread_type") == "group", data["thread_id"])
-                self.note_inbox(key, hop_thu.row(int(now * 1000), "ra", "bot", None, "text", data["text"]))
-
     def write_log(self, record: dict, now: float) -> bool:
         """Một dòng nhật ký hỏi đáp; ghi không được thì đặt lỗi cho nhịp tim và trả False."""
         try:
@@ -286,7 +279,7 @@ class Service:
             self.counters.add("reply_lost", self.clock())
             return
         if record:
-            self.note_sent(commands, self.clock())
+            hop_thu.note_sent(self, commands, self.clock())
         for command in commands:
             writer.write(command)
         with contextlib.suppress(ConnectionError, OSError):
@@ -336,7 +329,8 @@ class Service:
         answerer = self.web_answerer(user.login)
         ask = answerer.answer
         # Bộ trả lời giả trong test không có tham số `extra`: chỉ truyền khi có ảnh đã đọc.
-        options = {**({"extra": extra} if extra else {}), **({"who": who} if who else {})}
+        options = {**({"extra": extra} if extra else {}), **({"who": who} if who else {}),
+                   **({"pictures": True} if anh_bang.ready(self, answerer) else {})}
         call = functools.partial(ask, user, question, history, **options)
         job = asyncio.ensure_future(asyncio.to_thread(call))
         while not job.done():
@@ -360,15 +354,17 @@ class Service:
         if answerer is self.hermes:
             self.counters.add("hermes" if result.engine == "hermes" else "hermes_down", now)
         if result.outcome == "answered" and result.body:
-            said = "\n".join(line for line in (result.body, model.books_said(result.footer)) if line)   # kèm sổ đã tra, không kèm số tiền
+            said = "\n".join(line for line in (result.body, anh_bang.said(result.bang), model.books_said(result.footer)) if line)   # kèm sổ đã tra, không kèm số tiền
             self._history.setdefault(user.zalo_id, []).append((now, f"[{who}] {question}" if who else question, said, msg.msg_id))
+        drawn = await anh_bang.send(self, msg, result.bang) if result.bang and result.outcome == "answered" else None
         used = getattr(answerer, "model", None)   # model thật của câu: bộ Hermes mang tên model của nó (như nhật ký kênh web)
         used = used if isinstance(used, str) and used else self.cfg.model
         self.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": result.outcome, "bo": result.engine,
                         "question": msg.text, "truncated": msg.truncated, "tools": result.tools, "problems": result.problems, "model": used,
                         "cost_nano_usd": result.cost_nano_usd + read_cost, "steps": result.steps,
                         "latency_ms": int((now - started) * 1000), "context_turns": len(history), "replies": len(commands),
-                        **({} if complete else {"rate_limited": True}), **({"anh": images} if images else {}), **group}, now)
+                        **({} if complete else {"rate_limited": True}), **({"anh": images} if images else {}),
+                        **({"anh_bang": drawn} if drawn else {}), **group}, now)
 
     def _admin(self) -> config.User | None:
         return next((user for user in self.users.values() if user.role == "admin"), None)

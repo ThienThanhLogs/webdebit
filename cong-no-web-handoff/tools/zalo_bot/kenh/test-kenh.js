@@ -427,6 +427,21 @@ function fakeSocket() {
   return socket;
 }
 
+test("cầu nối: lệnh ảnh bảng dài chỉ lọt ở kênh mở trần dòng cho nó", () => {
+  const image = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(1400000)]);
+  const line = `${JSON.stringify({ v: 1, type: "send_image", ref: "r1", thread_id: "1111", du_lieu: image.toString("base64") })}\n`;
+  for (const [maxLine, seen] of [[core.MAX_PICTURE_LINE, 1], [undefined, 0]]) {
+    const socket = fakeSocket();
+    const bridge = new Bridge({ socketPath: "x", maxLine, connect: () => socket });
+    const commands = [];
+    bridge.on("command", (command) => commands.push(command));
+    bridge.start();
+    for (let at = 0; at < line.length; at += 65536) socket.emit("data", line.slice(at, at + 65536));
+    assert.equal(commands.length, seen);
+    if (seen) assert.ok(commands[0].image.equals(image));
+  }
+});
+
 test("cầu nối: giữ tin lúc bộ não chưa nối, nối thì gửi; lệnh hợp lệ mới tới phiên; đứt thì tự nối lại", () => {
   const sockets = [];
   const timers = [];

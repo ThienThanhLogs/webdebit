@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
 from . import (
+    anh_bang,
     calc,
     loi_dan,
     man,
@@ -143,6 +144,7 @@ class Answer:
     money: list[int] = field(default_factory=list)   # số tiền trong `results`; câu chấm qua socket không mang `results`, chỉ mang số này
     reused: int = 0              # số kết quả dùng lại của câu trước (t1…tK)
     recipe: list[tuple[str, dict]] = field(default_factory=list)   # (công cụ, tham số) của từng kết quả, cùng thứ tự: ghim màn
+    bang: dict | None = None     # bảng khách gửi thành ảnh (`anh_bang`), chỉ khi kênh gửi được ảnh
     prefetched: int = 0          # số kết quả bot tra sẵn trước khi gọi model (`tra_truoc`), nối sau kết quả dùng lại
 
 
@@ -363,7 +365,7 @@ class Answerer:
     def answer(self, user: User, question: str, history: list[tuple[str, str]] | tuple = (), *,
                link_base: str | None = None, screens: bool = False, previous: man_truoc.Previous | None = None,
                progress: Callable[[str], None] | None = None, think: Callable[[str], None] | None = None,
-               extra: list[tra_truoc.Lookup] | tuple = (), who: str | None = None) -> Answer:
+               extra: list[tra_truoc.Lookup] | tuple = (), who: str | None = None, pictures: bool = False) -> Answer:
         """`who`: tên người hỏi câu này khi nhiều người dùng chung một ngữ cảnh (nhóm Zalo); lượt trước ghi người hỏi trong [ ].
         `history`: các cặp (câu hỏi, câu trả lời) gần đây của người này, chỉ để hiểu "khách đó", "tháng trước". Lượt cũ đưa
         vào dưới dạng chữ, không đưa lại kết quả công cụ cũ; số trong đó không qua được bộ kiểm số nếu không tra lại.
@@ -375,6 +377,7 @@ class Answerer:
         sau khi tra được, trước lượt gọi model đầu tiên.
         `think`: gọi với chữ nghĩ (bản tóm tắt, chưa che số) của mỗi lượt model về, trước các công cụ của lượt đó; có `think` thì
         mới xin bản tóm tắt.
+        `pictures`: kênh chỉ chữ nhưng gửi được ảnh: danh sách khách thành ảnh bảng (`out.bang`, `anh_bang`).
         `extra`: kết quả kênh đã có trước (ảnh kèm đã đọc, `doc_anh`), đứng trước các sổ tra sẵn; kênh đã tự báo bước của chúng."""
         started = self.clock()
         user = dataclasses.replace(user, role=tools.web_role(self.api, user, started))   # vai trò theo web (F11)
@@ -396,7 +399,7 @@ class Answerer:
         out.prefetched = len(ready)
         note = loi_dan.block(self.notes()) if self.notes is not None else ""
         turn = with_history(question, history, started, previous, ready, note=note, asker=who)
-        messages: list = [{"role": "user", "content": turn if screens else ZALO_LINE + turn}]
+        messages: list = [{"role": "user", "content": turn if screens else ZALO_LINE + (anh_bang.LINE if pictures else "") + turn}]
         gate = BookGate(question)
         calls = len(ready)   # lần tra sẵn tính vào trần MAX_TOOL_CALLS của câu
         retried = False
@@ -473,7 +476,9 @@ class Answerer:
                 return out
             draft = verify.strip_urls("".join(getattr(block, "text", "") for block in response.content
                                               if getattr(block, "type", None) == "text")).strip()
+            draft, out.bang, missed = anh_bang.split(ctx, draft, results, out.recipe) if pictures else (draft, None, [])
             text, problems = check_draft(draft, results)
+            problems += missed
             if not problems or (retried and problems == ["chua_trich_so"]):
                 tail = footer(results, draft) if not problems else ""
                 out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text

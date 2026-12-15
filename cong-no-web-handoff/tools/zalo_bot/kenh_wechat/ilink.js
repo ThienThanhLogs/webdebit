@@ -1,5 +1,5 @@
 "use strict";
-// Gọi iLink, cổng bot của WeChat (WECHAT-BOT-01, specs/bot-wechat.md): xin QR, lấy tin mới, gửi chữ. Khuôn gọi theo plugin
+// Gọi iLink, cổng bot của WeChat (WECHAT-BOT-01, specs/bot-wechat.md): xin QR, lấy tin mới, gửi chữ và ảnh. Khuôn gọi theo plugin
 // weixin của Hermes (MIT) đang chạy trên hao. Chỉ dùng thư viện chuẩn của Node. Lỗi là `KenhError` mang mã ngắn, không kèm chữ
 // tin, token hay địa chỉ.
 
@@ -21,6 +21,11 @@ const RETRY_MS = 3000;
 const SESSION_EXPIRED = -14;
 const REFUSED = -2; // iLink từ chối tin: gửi dồn, hay context_token đã cũ
 const ITEM_TEXT = 1;
+const ITEM_IMAGE = 2;
+const MEDIA_IMAGE = 1; // media_type của getuploadurl, khác số với ITEM_IMAGE
+// Chỗ tải ảnh lên khi iLink chỉ trả `upload_param`; có `upload_full_url` thì dùng địa chỉ đó.
+const CDN_BASE = "https://novac2c.cdn.weixin.qq.com/c2c";
+const UPLOAD_MS = 30000;
 const KIND_BY_ITEM = { 2: "image", 4: "file" };
 const FROM_BOT = 2; // message_type của tin bot
 const MAX_TEXT = 4001; // bộ não cắt câu hỏi ở 4000 và đánh dấu đã cắt: gửi dư một ký tự để nó biết
@@ -37,8 +42,8 @@ function userId(thread) {
   return thread.replace(":", "@");
 }
 
-// Gốc địa chỉ iLink trả lúc quét QR: chỉ https trên máy chủ của WeChat (HOST), không cổng, không tài khoản.
-function trustedBase(value) {
+// Địa chỉ iLink trả về: chỉ https trên máy chủ của WeChat (HOST), không cổng, không tài khoản.
+function trusted(value) {
   let url;
   try {
     url = new URL(value);
@@ -46,7 +51,11 @@ function trustedBase(value) {
     throw new core.KenhError("bad_host");
   }
   if (url.protocol !== "https:" || url.port || url.username || url.password || !HOST.test(url.hostname)) throw new core.KenhError("bad_host");
-  return url.origin;
+  return url;
+}
+
+function trustedBase(value) {
+  return trusted(value).origin;
 }
 
 // `message_id` là số nguyên 64 bit, quá cỡ số của JS: giữ nguyên chữ số, nếu không hai tin liền nhau thành một mã.
@@ -135,27 +144,66 @@ async function updates(account, { fetchImpl = globalThis.fetch } = {}) {
     if (error.code === "timeout") return { messages: [], cursor: account.cursor };
     throw error;
   }
-  const code = refusal(data);
-  if (code === SESSION_EXPIRED) throw new core.KenhError("session_expired");
-  if (code) throw new core.KenhError("ilink_error");
+  check(refusal(data));
   return { messages: Array.isArray(data.msgs) ? data.msgs : [], cursor: typeof data.get_updates_buf === "string" && data.get_updates_buf
     ? data.get_updates_buf : account.cursor };
 }
 
-// Gửi một tin chữ, trả mã tin do kênh đặt. iLink từ chối (-2) là chắc chắn chưa gửi: chờ rồi thử lại một lần, bỏ context_token.
+// Mã từ chối của iLink mà thử lại không ích gì.
+function check(code) {
+  if (code === SESSION_EXPIRED) throw new core.KenhError("session_expired");
+  if (code) throw new core.KenhError("ilink_error");
+}
+
+// Gửi một tin, trả mã tin do kênh đặt. iLink từ chối (-2) là chắc chắn chưa gửi: chờ rồi thử lại một lần, bỏ context_token.
 // Quá giờ hay đứt mạng thì không biết tin đã tới chưa, nên không gửi lại.
-async function send(account, to, text, contextToken, { fetchImpl = globalThis.fetch, sleep = delay } = {}) {
+async function deliver(account, to, item, contextToken, { fetchImpl = globalThis.fetch, sleep = delay } = {}) {
   const clientId = `webdebit-${crypto.randomUUID()}`;
   for (const token of contextToken ? [contextToken, null] : [null]) {
     const msg = { from_user_id: "", to_user_id: to, client_id: clientId, message_type: FROM_BOT, message_state: 2,
-      item_list: [{ type: ITEM_TEXT, text_item: { text } }], ...(token ? { context_token: token } : {}) };
+      item_list: [item], ...(token ? { context_token: token } : {}) };
     const code = refusal(await call(`${account.base_url}/ilink/bot/sendmessage`, { fetchImpl, token: account.token, payload: { msg } }));
     if (!code) return clientId;
-    if (code === SESSION_EXPIRED) throw new core.KenhError("session_expired");
-    if (code !== REFUSED) throw new core.KenhError("ilink_error");
+    if (code !== REFUSED) check(code);
     if (token) await sleep(RETRY_MS);
   }
   throw new core.KenhError("refused");
+}
+
+function send(account, to, text, contextToken, net) {
+  return deliver(account, to, { type: ITEM_TEXT, text_item: { text } }, contextToken, net);
+}
+
+// Tải một ảnh lên CDN của WeChat: mã hóa AES-128-ECB bằng khóa dùng một lần, xin chỗ, rồi gửi phần đã mã hóa. Token của bot chỉ đi
+// tới iLink, không tới CDN. Trả phần `image_item` trỏ tới ảnh.
+async function upload(account, to, image, { fetchImpl = globalThis.fetch } = {}) {
+  const key = crypto.randomBytes(16);
+  const filekey = crypto.randomBytes(16).toString("hex");
+  const cipher = crypto.createCipheriv("aes-128-ecb", key, null);
+  const body = Buffer.concat([cipher.update(image), cipher.final()]);
+  const data = await call(`${account.base_url}/ilink/bot/getuploadurl`, { fetchImpl, token: account.token, payload: {
+    filekey, media_type: MEDIA_IMAGE, to_user_id: to, rawsize: image.length, rawfilemd5: crypto.createHash("md5").update(image).digest("hex"),
+    filesize: body.length, no_need_thumb: true, aeskey: key.toString("hex") } });
+  check(refusal(data));
+  if (!data.upload_full_url && !data.upload_param) throw new core.KenhError("bad_reply");
+  const url = trusted(data.upload_full_url
+    || `${CDN_BASE}/upload?encrypted_query_param=${encodeURIComponent(data.upload_param)}&filekey=${filekey}`);
+  let response;
+  try {
+    response = await fetchImpl(url.href, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body, redirect: "error",
+      signal: AbortSignal.timeout(UPLOAD_MS) });
+  } catch {
+    throw new core.KenhError("upload_failed");
+  }
+  const param = response.ok ? response.headers.get("x-encrypted-param") : null;
+  if (!param) throw new core.KenhError("upload_failed");
+  // iLink đợi khóa là base64 của chuỗi hex, không phải base64 của byte: sai thì ảnh hiện thành ô xám.
+  const aesKey = Buffer.from(key.toString("hex")).toString("base64");
+  return { type: ITEM_IMAGE, image_item: { media: { encrypt_query_param: param, aes_key: aesKey, encrypt_type: 1 }, mid_size: body.length } };
+}
+
+async function sendImage(account, to, image, contextToken, net) {
+  return deliver(account, to, await upload(account, to, image, net), contextToken, net);
 }
 
 // Tin iLink → dòng `message` của giao thức kênh (zalo_bot/protocol.py), hoặc { drop: lý do }. Chỉ chat riêng; tin không có chữ đi
@@ -176,4 +224,4 @@ function normalize(raw, botId, nowMs) {
     text: hasText ? [...text].slice(0, MAX_TEXT).join("") : null } };
 }
 
-module.exports = { LOGIN_BASE, POLL_MS, delay, threadId, userId, trustedBase, login, updates, send, normalize };
+module.exports = { LOGIN_BASE, POLL_MS, delay, threadId, userId, trustedBase, login, updates, send, sendImage, normalize };
