@@ -420,7 +420,7 @@ def inspect_volume(volume: str, run_id: str) -> None:
             and labels.get(LABEL_RUN) == run_id, "run volume identity/labels mismatch")
 
 
-def _wait_ready(name: str) -> None:
+def wait_ready(name: str) -> None:
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         logs = run(["docker", "logs", name], check=False, timeout=10)
@@ -463,7 +463,7 @@ def disposable_database(report: dict, *, socket_dir: Path | None = None):
         container_id = inspect_owned(name, volume, run_id)
         require(container_id is not None, "container absent after Docker run")
         report["container_id"] = container_id
-        _wait_ready(name)
+        wait_ready(name)
         pg = Pg(name, run_id)
         pg.sql(f"CREATE DATABASE {DATABASE}", database="postgres")
         inspect_owned(name, volume, run_id, container_id)

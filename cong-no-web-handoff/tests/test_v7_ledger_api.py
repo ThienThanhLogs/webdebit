@@ -1975,6 +1975,7 @@ class LedgerDockerTest(unittest.TestCase):
     @contextmanager
     def fake_container(self):
         sys.path.insert(0, str(ROOT / "tools"))
+        from pg_v7_harness import wait_ready
         from test_pg_v7_backend import (
             DATABASE,
             FUNCTIONS,
@@ -2011,14 +2012,7 @@ class LedgerDockerTest(unittest.TestCase):
                  "--env", "POSTGRES_HOST_AUTH_METHOD=trust", IMAGE], timeout=240)
             container_id = inspect_owned(name, volume, run_id)
             self.assertIsNotNone(container_id)
-            deadline = time.monotonic() + 90
-            while time.monotonic() < deadline:
-                logs = run(["docker", "logs", name], check=False, timeout=10)
-                if "PostgreSQL init process complete; ready for start up." in logs.stdout + logs.stderr:
-                    break
-                time.sleep(0.25)
-            else:
-                self.fail("PostgreSQL init marker timed out")
+            wait_ready(name)
             pg = Pg(name, run_id)
             self.assertEqual(pg.sql("SELECT current_database()", database="postgres").stdout.strip(), "postgres")
             inspect_owned(name, volume, run_id, container_id)

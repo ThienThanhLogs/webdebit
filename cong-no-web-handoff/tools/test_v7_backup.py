@@ -9,12 +9,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 import uuid
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+
+from pg_v7_harness import wait_ready
 
 try:
     from . import test_pg_v7_backend as harness
@@ -347,14 +348,7 @@ class DockerEndToEndTests(unittest.TestCase):
                          "POSTGRES_HOST_AUTH_METHOD=trust", harness.IMAGE], timeout=240)
             container_id = harness.inspect_owned(name, volume, run_id)
             self.assertIsNotNone(container_id)
-            deadline = time.monotonic() + 90
-            while time.monotonic() < deadline:
-                logs = harness.run(["docker", "logs", container_id], check=False, timeout=10)
-                if "PostgreSQL init process complete; ready for start up." in logs.stdout + logs.stderr:
-                    break
-                time.sleep(0.25)
-            else:
-                self.fail("PostgreSQL init marker timed out")
+            wait_ready(name)
             prefix = ["docker", "exec", "-i", "--env", "PGUSER=postgres", "--env", "PGCLIENTENCODING=UTF8",
                       "--env", f"PGAPPNAME=codex_v7_backup_{run_id}", container_id]
             # Host libpq settings must never leak into a test connection.
