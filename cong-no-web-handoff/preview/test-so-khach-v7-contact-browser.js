@@ -140,7 +140,7 @@ test('Hồ sơ (HO-SO-01): đầu hồ sơ, hai cột đúng thứ tự mục; h
   await shot('ho-so');
   assert.deepEqual([await pane.locator('.hs-initials').innerText(), await pane.locator('.hs-name').innerText(), await pane.locator('.hs-facts').innerText()],
     ['TS', 'Khách Thử Sửa', 'Sầu riêng · Đường cảng']);
-  assert.equal(await page.locator('.book-head').innerText().then(head => head.includes('Sầu riêng')), false, 'mặt hàng chỉ ở đầu hồ sơ');
+  assert.equal(await page.locator('.book-head .page-goods').innerText(), 'Sầu riêng · cảng', 'đầu trang ghi mặt hàng ở cả thẻ Hồ sơ (SO-GON-08 mục 23)');
   assert.deepEqual(await pane.locator('.hs-main h3').allInnerTexts(), ['Thông tin doanh nghiệp', 'Thỏa thuận làm việc', 'Giá và phụ phí áp dụng']);
   assert.deepEqual(await pane.locator('.hs-side h3').allInnerTexts(), ['Người liên hệ', 'Ghi chú khi làm việc', 'Tài liệu'], 'chưa gắn group thì không có mục Nhóm trao đổi');
   const terms = await pane.locator('.hs-term').evaluateAll(nodes => nodes.map(node => node.innerText.replace(/\s+/g, ' ').trim()));
