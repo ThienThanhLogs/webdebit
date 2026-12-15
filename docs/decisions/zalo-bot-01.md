@@ -619,12 +619,21 @@ web." và báo "bot không trả lời được". Dựng lại đúng đoạn ch
    luôn bị trả lại, mất lượt viết lại duy nhất; bản sau vướng thêm chỗ nào là thành "Chưa chắc số này". Nay `tong_so_…` và `con_lai` (số dòng
    chưa đưa ra của danh sách đã cắt) trích được như số đếm khác.
 2. **"hạng 11–19"** bị bắt ở số cuối khoảng. Nay số cuối của khoảng thứ hạng ("hạng", "top") là thứ hạng; "11–19 triệu" vẫn bị kiểm.
-3. **Trần 10 dòng** của dòng kênh áp cả khi người hỏi xin đủ. Nay bình thường kể 10 mục đầu; người hỏi xin đủ thì kể hết, tối đa 40 dòng (trần
+3. **Trần 10 dòng** của dòng kênh áp cả khi người hỏi xin đủ. Nay danh sách tới 30 mục thì kể hết, dài hơn thì 10 mục đầu; người hỏi xin đủ thì kể hết, tối đa 40 dòng (trần
    của công cụ), còn nữa mới ghi còn bao nhiêu. Dòng kênh thôi gọi tên Zalo, vì WeChat dùng chung. Áp cho Zalo (cả Hermes) và WeChat; trang
    Hỏi đáp không đổi.
 
 Hỏi lại bằng mã nhánh trên sổ thật, chỉ đọc: câu hỏng 3/3 lần ra đủ 32 khách, cộng từng dòng khớp tổng; sáu lượt hỏi khác cũng đúng, không bản nháp nào
 bị trả lại.
+
+**Hai câu hỏng nữa trong cùng đoạn chat** (16/12/2026), và lỗi đếm thấy khi hỏi lại:
+
+4. **"hôm qua có chuyến nào":** bot đáp chưa tra được chuyến theo ngày. Nay `so_cont_khach` nhận `ngay`, kèm số cont từng chuyến.
+5. **"hqa đã điền khách nào":** `viec_da_lam` chỉ đưa 30 thao tác đầu của ngày nên bot kể thiếu khách. Nay công cụ đếm trước đủ cả ngày theo
+   khách (`theo_khach`) và theo người (`theo_nguoi`). Việc của "Máy (theo Sheet)", "Máy (theo bảng giá)" tính là máy; trước tính nhầm là người.
+6. **Model đếm nhẩm hay lệch một:** kể thiếu khách cuối mà vẫn ghi tổng đủ, hay ghi sai số khách chưa kể. Nay bot tự tính (`dem_theo.settle`,
+   chạy trước bộ kiểm số, dùng chung bộ cũ và Hermes): số khách, số cont "còn lại" theo đúng các khách đã kể; kể rớt một hai khách cuối thì tự
+   thêm các khách đó theo khuôn dòng trên. Câu có màn hay ảnh bảng đi kèm thì không đụng.
 
 ### Thuần thông tin — ĐÃ CHỐT 16/12/2026
 

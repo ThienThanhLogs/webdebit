@@ -214,6 +214,69 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(self.run_tool("so_cont_khach", {"thang": "2026-09"}), ({"loi": "khong_co_bao_cao_thang"}, True))
         self.assertEqual(self.run_tool("so_cont_khach", {"toi_da": 0}), ({"loi": "toi_da_sai"}, True))
 
+    def test_trips_of_one_day(self):
+        """16/12/2026, WeChat "hôm qua có chuyến nào": bot đáp "Chưa tra được chuyến theo từng ngày"."""
+        result, error = self.run_tool("so_cont_khach", {"ngay": "2026-10-09"})
+        self.assertFalse(error)
+        self.assertEqual((result["ngay"], result["so_khach"], result["tong_so_cont"]), ("2026-10-09", 1, 1))
+        self.assertNotIn("thang", result)
+        self.assertEqual(result["khach"][0]["chuyen"], [{"container": "X2", "cho_kiem": True}])
+        self.assertEqual(model.check_draft("{t1.ngay}: {t1.khach.0.ten}, cont {t1.khach.0.chuyen.0.container}", [result]),
+                         ("09/10/2026: Khách A, cont X2", []))
+        self.assertEqual(self.run_tool("so_cont_khach", {"ngay": "2026-10-20"})[0]["khach"], [])
+        self.assertEqual(self.run_tool("so_cont_khach", {"ngay": "2026-10-09", "khach_id": 9})[0]["so_cont"], 0)
+        self.assertEqual(self.run_tool("so_cont_khach", {"ngay": "2026-10-9"}), ({"loi": "ngay_sai"}, True))
+        self.assertNotIn("chuyen", self.run_tool("so_cont_khach", {"thang": "2026-10"})[0]["khach"][0])   # cả tháng: chỉ số đếm
+
+    def test_day_log_counts_every_customer_and_person(self):
+        """16/12/2026, WeChat "hqa đã điền khách nào": ngày có 72 thao tác, bot chỉ đọc 30 nên kể thiếu khách."""
+        many = [{"customer_id": n % 35 + 1, "customer": f"Sổ {n % 35 + 1}", "kind": "paste", "actor_name": "An" if n % 2 else "Máy (theo Sheet)" if n % 3 else None,
+                 "at": "2026-11-22T09:00+07:00"} for n in range(72)]
+        with mock.patch.dict(DATA, {"/api/v7/activity": {"day": "2026-11-22", "total": 72, "events": many}}):
+            result = self.run_tool("viec_da_lam", {})[0]
+        self.assertEqual((result["so_khach"], len(result["theo_khach"]), sum(row["so_viec"] for row in result["theo_khach"])), (35, 35, 72))
+        self.assertEqual(result["theo_khach"][0], {"khach_id": 1, "ten": "Sổ 1", "so_viec": 3})
+        self.assertEqual(result["theo_nguoi"], [{"ten": "An", "so_viec": 36}, {"ten": "Máy (theo Sheet)", "so_viec": 24}, {"ten": "Máy", "so_viec": 12}])
+        self.assertEqual((result["so_viec_nguoi_lam"], result["so_viec_may_lam"]), (36, 36))   # máy có tên vẫn là máy
+        self.assertEqual(result["thao_tac"][-1], {"con_lai": 42})
+
+    def test_leftover_counts_follow_the_customers_the_answer_lists(self):
+        """16/12/2026: công cụ đưa 10 khách, bot kể 9 rồi chép "Còn 2 khách, 2 cont" của công cụ; đúng là 3 khách, 3 cont."""
+        rows = [{"khach_id": n, "ten": f"Sổ {'ABCDE'[n]}", "so_cont": 9 - n} for n in range(5)]
+        result = {"so_khach": 7, "tong_so_cont": 38, "khach": rows, "so_khach_con_lai": 2, "so_cont_con_lai": 3}
+        listed = "\n".join(f"{{t1.khach.{n}.ten}} – {{t1.khach.{n}.so_cont}} cont" for n in range(4))
+        text, problems = model.check_draft(listed + "\nCòn {t1.so_khach_con_lai} khách, {t1.so_cont_con_lai} cont.", [result])
+        self.assertEqual((text.splitlines()[-1], problems), ("Còn 3 khách, 8 cont.", []))
+        self.assertEqual(model.check_draft(listed + "\nCòn 3 khách nữa.", [result])[1], [])
+        for typed, right in (("Còn 2 khách nữa.", "Còn 3 khách nữa."), ("4 khách còn lại mỗi khách 1 cont.", "3 khách còn lại mỗi khách 1 cont.")):
+            text, problems = model.check_draft(f"{listed}\n{typed}", [result])   # số model đếm nhẩm: bot thay bằng phép trừ
+            self.assertEqual((text.splitlines()[-1], problems), (right, []))
+        other = listed + "\n5 khách đi từ 5 cont trở lên. Còn 2 khách dưới 5 cont."    # không phải "số khách chưa kể": giữ nguyên
+        self.assertTrue(model.check_draft(other, [result])[0].endswith("5 khách đi từ 5 cont trở lên. Còn 2 khách dưới 5 cont."))
+        named = listed + "\nCòn 3 khách, có {t1.khach.4.ten}."          # tên kể sau chữ "còn" là của phần còn lại
+        self.assertEqual(model.check_draft(named, [result])[1], [])
+        self.assertEqual(result["so_khach_con_lai"], 2)                 # kết quả gốc giữ nguyên cho màn và câu sau
+        one = "Nhiều nhất {t1.khach.0.ten}. Còn {t1.so_khach_con_lai} khách không lên bảng."   # không phải danh sách: giữ số của công cụ
+        self.assertEqual(model.check_draft(one, [result]), ("Nhiều nhất Sổ A. Còn 2 khách không lên bảng.", []))
+
+    def test_a_list_that_drops_its_last_customers_names_them(self):
+        """16/12/2026: "12 khách, 20 cont" rồi chỉ kể 11 khách, hai lần liền. Bot tự thêm tên khách bị rớt."""
+        rows = [{"khach_id": n, "ten": f"Sổ {'ABCDEFG'[n]}", "so_cont": 9 - n} for n in range(7)]
+        result = {"so_khach": 7, "tong_so_cont": 42, "khach": rows, "so_khach_con_lai": 0, "so_cont_con_lai": 0}
+
+        def said(count, head="{t1.so_khach} khách:", mark=""):
+            lines = [f"{mark and f'{n + 1}. '}{{t1.khach.{n}.ten}} – {{t1.khach.{n}.so_cont}} cont" for n in range(count)]
+            text, problems = model.check_draft("\n".join([head, *lines]), [result])
+            self.assertEqual(problems, [])
+            return text.splitlines()[-1]
+
+        self.assertEqual(said(6), "Sổ G – 3 cont")                      # bù đúng khuôn của dòng trên
+        self.assertEqual(said(5, "Có 7 khách:"), "Sổ G – 3 cont")
+        self.assertEqual(said(6, mark="1"), "Còn 1 khách: Sổ G.")       # dòng có số gõ tay (số thứ tự): không chép khuôn được
+        self.assertEqual(said(7), "Sổ G – 3 cont")                      # kể đủ: không thêm gì
+        self.assertEqual(said(4), "Sổ D – 6 cont")                      # kể vài khách đầu theo câu hỏi, không phải kể rớt
+        self.assertEqual(said(6, "Khách đi từ 4 cont:"), "Sổ F – 4 cont")   # không nói tổng số khách thì không có gì để lệch
+
     def test_vat_of_a_book_follows_the_last_mark_before_the_month(self):
         marks = [{"from_month": "2026-10-01", "base": "price", "rate_pct": 8}, {"from_month": "2026-12-01", "base": "price", "rate_pct": 8},
                  {"from_month": "2026-12-01", "base": "none", "rate_pct": 8}]
