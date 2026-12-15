@@ -28,6 +28,8 @@ Cách làm ở các mục 1–4 (container, cổng ra, socket, uid chỉ đọc)
 
 ## Hiệu lực và giới hạn
 
+**ĐÃ TẮT 15/12/2026 16:47**: người dùng bảo "tatt bot telegram kia di" sau khi nick WeChat chuyển sang bot công nợ ([`WECHAT-BOT-01`](wechat-bot-01.md)). Hai container dừng, volume `hermes-telegram-home` còn nguyên; bật lại bằng `docker compose -p hermes-telegram start` trên `hao`. Việc hẹn giờ "Đối chiếu cont định kỳ" trong Hermes nghỉ theo; các lần gần đây việc này đã lỗi vì token Google hết hiệu lực. Các đoạn dưới là trạng thái trước khi tắt.
+
 ĐÃ CHỐT 5/12/2026. ĐÃ TRIỂN KHAI trên `hao` 5/12/2026 ([nhật ký](../deploys/2026-12-05-hermes-hao.md)). Không đổi luật tiền, quyền ghi, DB, danh sách đăng nhập web hay vai trò của bộ não bot. Cài đặt theo [runbook](../v7-deploy-runbook.md#hermes-chat-telegram-hermes-hao-01) và [`TU-LAM-01`](tu-lam-01.md).
 
 WeChat (15/12/2026): người dùng nhắn thật qua WeChat, Hermes trả lời và tra được sổ bằng cùng công cụ chỉ đọc (nền tảng không khai trong `platform_toolsets` vẫn nhận mọi MCP đang bật). Lỗi `HTTP 524` là lượt chờ không có tin, đã vá ([nhật ký](../deploys/2026-12-15-hermes-wechat.md)). Hermes chỉ gửi được sau khi người dùng nhắn trước. Tên khách và số tiền trong câu trả lời đi qua máy chủ WeChat: đã nói với người dùng ngày 15/12, kèm cách tắt; chưa có quyết định riêng.
