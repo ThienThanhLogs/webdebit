@@ -211,3 +211,16 @@ mặc định đã ghi trong `JOB-01`); chưa có check thì về check chính. 
 Chi tiết ở [spec](../../specs/van-hanh-danh-sach-job.md#phần-2-máy-tự-báo-máy-canh-và-tab-máy-chạy), cài theo
 [runbook](../v7-deploy-runbook.md#mọi-job-máy-pc-tự-báo-container-trên-hao-bổ-sung-9122026--webdebit-job-report-task-webdebit-job-report),
 test ở `tests/test_v7_job_status.py`, `tests/test_v7_watchdog.py`.
+
+## Bổ sung 15/12/2026: Zalo đứng tin mà vẫn báo đang nối
+
+Giao ngày 15/12/2026 qua phiên điều phối, sau khi Zalo trên máy Zalo bị đăng xuất gần 4 giờ mà máy canh không báo: khóa đọc tin
+còn trong bộ nhớ nên trạng thái vẫn `attached`. Claude đặt chi tiết. Không đổi kênh, nhóm, luật "Zalo chưa mở" và "chưa đọc
+được tin", DB hay tiền.
+
+- Vẫn `attached` mà quá 90 phút của ngày làm việc (7:00–20:00 giờ VN, đồng hồ chạy từ 7:00) không có tin mới nào thì nhóm Zalo
+  báo: mở Zalo trên máy Zalo xem có đang ở màn đăng nhập không. Tab Máy chạy, đầu trang Chat và Thu chi nói cùng luật.
+- Ngưỡng đo trên giờ tin thật 31/10–23/11/2026: 90 phút báo giả 1 ngày trong 24, là một chủ nhật.
+
+Luật, cách đo và giới hạn ở [spec máy Zalo](../../specs/zalo-agent.md#đứng-tin-khi-vẫn-attached-15122026), test ở
+`tests/test_v7_watchdog.py`, `tests/test_v7_machine.py`.

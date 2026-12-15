@@ -245,21 +245,23 @@ const CongNoFormat = (() => {
   }
 
   /** Tuổi dữ liệu Zalo (ZALO-THU-CHI-01 "Bị chặn"), dùng chung cho trang Thu chi và Chat Zalo để hai trang nói cùng một câu.
-   *  `zalo`: nhịp tim máy Zalo của máy chủ ({state, at, identity, quiet_minutes}); `fallbackAt`: giờ dựng gói khi chưa có máy Zalo báo về;
+   *  `zalo`: nhịp tim máy Zalo của máy chủ ({state, at, identity, quiet_minutes, idle_minutes}); `fallbackAt`: giờ dựng gói khi chưa có máy Zalo báo về;
    *  `stamp(iso)`: định dạng giờ theo trang. Máy im, hoặc từ 5 phút Zalo chưa mở hay đã mở mà máy chưa đọc được tin (`reprobing`;
    *  lúc Zalo vừa mở thì chỉ thoáng qua, 22/11/2026 kẹt hơn 18 giờ ở cỡ màn đăng nhập), thì "lần cuối" kèm một câu cảnh báo: không giả
-   *  là đang mới. Hai trạng thái Zalo chỉ chặn tin Zalo (WeChat đọc kho riêng); máy im thì mọi tin. */
+   *  là đang mới. `idle_minutes`: vẫn nối mà đứng tin lâu bất thường (máy chủ tính, null khi chưa quá ngưỡng). Các trạng thái Zalo chỉ chặn tin Zalo (WeChat đọc kho riêng); máy im thì mọi tin. */
   function zaloFreshness(zalo, fallbackAt, stamp) {
     const beat = zalo ?? {};
     const at = beat.state === 'ok' || beat.state === 'silent' ? beat.at : fallbackAt;
     const long = (beat.quiet_minutes ?? 0) >= 5;
     const closed = beat.identity === 'waiting_for_zalo' && long, unread = beat.identity === 'reprobing' && long;
-    const stale = beat.state === 'silent' || closed || unread;
+    const idle = Number.isInteger(beat.idle_minutes);
+    const stale = beat.state === 'silent' || closed || unread || idle;
     const label = at ? `Zalo cập nhật ${stale ? 'lần cuối ' : ''}lúc ${stamp(at)}` : 'Zalo: chưa có tin';
     const minutes = Number(beat.quiet_minutes).toLocaleString('vi-VN');
     const warn = beat.state === 'silent' ? `Máy Zalo không báo về${beat.at ? ` từ ${stamp(beat.at)}` : ''}. Tin mới có thể chưa lên.`
       : closed ? `Zalo chưa mở trên máy Zalo (${minutes} phút). Tin Zalo mới chưa lên.`
-        : unread ? `Zalo đã mở trên máy Zalo nhưng chưa đọc được tin (${minutes} phút), có thể đang chờ đăng nhập lại. Tin Zalo mới chưa lên.` : '';
+        : unread ? `Zalo đã mở trên máy Zalo nhưng chưa đọc được tin (${minutes} phút), có thể đang chờ đăng nhập lại. Tin Zalo mới chưa lên.`
+          : idle ? `Zalo trên máy Zalo không có tin mới nào ${beat.idle_minutes.toLocaleString('vi-VN')} phút, có thể đang ở màn đăng nhập. Tin Zalo mới có thể chưa lên.` : '';
     return { label, stale, warn };
   }
 

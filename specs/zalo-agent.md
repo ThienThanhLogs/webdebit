@@ -287,6 +287,7 @@ Mốc nằm trong `pending.timing` của con trỏ `bundle` nên lượt đẩy 
   - "Đang chạy, kịp tin mới";
   - "Zalo chưa mở trên máy Zalo";
   - "Zalo đã mở nhưng chưa đọc được tin, có thể đang chờ đăng nhập (N phút)": `reprobing` từ 5 phút (lúc Zalo vừa mở thì chỉ thoáng qua), như dòng đầu trang Chat và Thu chi;
+  - "Không có tin mới N phút, xem Zalo có đang ở màn đăng nhập không": vẫn `attached` mà đứng tin, theo `idle_minutes` ([luật đứng tin](#đứng-tin-khi-vẫn-attached-15122026));
   - "Chậm 12 phút";
   - "Không nghe máy Zalo từ 08:05";
   - dòng WeChat (WECHAT-01): "Chưa mở trên máy Zalo (12 phút)", "Đang chờ cập nhật, chưa mở lại trên máy Zalo", "Chờ đăng nhập trên máy Zalo, xác nhận trên điện thoại", "Đang chạy, không giải được ảnh"; "Đang chạy, đọc lần cuối 3 phút trước, tin mới nhất 14 giờ trước, 53 tin đã nhập", "Im 16 phút: chưa đọc được lượt nào" (23/11/2026, xem "Sức khỏe đọc tin" ở mục Nguồn WeChat).
@@ -294,6 +295,7 @@ Mốc nằm trong `pending.timing` của con trỏ `bundle` nên lượt đẩy 
   - `status.json` cũ quá 15 phút → "máy Zalo im lặng";
   - `waiting_for_zalo` quá 15 phút (tính từ `identity_since`) → "Zalo chưa mở";
   - `reprobing` quá 15 phút (tính từ `identity_since`) → "Zalo đã mở nhưng máy chưa đọc được tin: xem Zalo có đang chờ đăng nhập lại không". Thêm 23/11/2026: ngày 22/11 Zalo mở lại 06:03 rồi kẹt như vậy hơn 18 giờ (cửa sổ Zalo ở cỡ màn đăng nhập), mà máy canh, tab Máy chạy và dòng đầu Chat đều coi là ổn;
+  - `attached` mà đứng tin quá 90 phút trong ngày làm việc → "Zalo không có tin mới nào N: mở Zalo trên máy đó xem có đang ở màn đăng nhập không" ([luật đứng tin](#đứng-tin-khi-vẫn-attached-15122026));
   - `processors.wechat.app` là `closed`, `update` hay `login` quá 15 phút (tính từ `app_since`) → "WeChat chưa mở / đang chờ cập nhật / đang chờ đăng nhập trên máy Zalo"; `images` = `no_key` quá 15 phút → "WeChat không giải được ảnh". `unknown` không báo;
   - WeChat im (23/11/2026): `groups` > 0 và lượt đọc thành công gần nhất (`read_ok_at`, hoặc `started_at` nếu muộn hơn) cũ hơn ngưỡng = 3 nhịp đọc (`read_every`), tối thiểu 15 phút → "WeChat im N phút: chưa đọc được lượt nào". Không phụ thuộc trạng thái app. Chỉ bỏ câu này khi câu khác về cùng nguyên nhân THẬT SỰ được báo: app đóng/chờ cập nhật/chờ đăng nhập quá 15 phút, hay lỗi quá 15 phút. App vừa đóng 3 phút hay `unknown` kéo dài thì vẫn báo "im", để người dùng tắt/mở lại WeChat không làm cảnh báo biến mất (email "đã ổn") rồi lỗi lại. Không báo khi tuổi lượt đọc thiếu (agent cũ) hay chưa chọn nhóm WeChat. `started_at` = lúc agent chạy lại hoặc msi ngủ dậy (`step` cách nhau quá 2 phút): giờ đọc cũ nạp từ `<state>` chưa nói được gì tới khi lượt đọc đầu (có thể kèm lượt ảnh 7 ngày, 2 × 60 giây) xong. Email "đã ổn" chỉ khi lượt đọc thành công mới hơn ngưỡng, không phải khi nhịp tim sáng lại. Giờ tin mới nhất (`newest_at`) chỉ để hiển thị: nhóm có thể im cả đêm;
   - tin WeChat mất trên đường lên (23/11/2026): với mỗi ngày trong `processors.wechat.daily` (số tin của nhóm đã chọn đã vào kho ở máy Zalo quá 30 phút), số tin khác mã của các hội thoại "WeChat · …" trong gói trên `hao` (`messages.jsonl` cộng `messages-delta.jsonl` tới `delta_bytes`, đúng như trang chat đọc) ít hơn → "tin WeChat có ở máy Zalo mà chưa có trong gói trên máy chủ (dd/mm: gói a/b tin)". Chỉ số đếm. Thư mục gói lấy như API (`WEBDEBIT_ZALO_EXPORT_DIR`, mặc định `/srv/v7/zalo-bundle`, thuộc nhóm `v7app` nên user chạy máy canh phải đọc được); không đọc được gói (thiếu thư mục, thiếu quyền, sai khuôn) thì không kết luận lệch nhưng VẪN báo "máy canh không đối chiếu được số tin WeChat", để đường sai hay thiếu quyền không làm phép này chết im. Tin đã ghi trước khi agent chạy lại tính như vào kho lúc khởi động (chờ đủ 30 phút mới đưa vào số đếm). Zalo chưa đối chiếu (nguồn là kho live-sync, không rẻ);
@@ -302,6 +304,16 @@ Mốc nằm trong `pending.timing` của con trỏ `bundle` nên lượt đẩy 
   - tin mới lên web chậm: `latency.hour.total` có ít nhất 3 lượt và p95 quá 5 phút (mục tiêu 30 giây) → "tin mới lên web chậm". Chặng `zalo` không xét: tin đọc bù sau khi máy tắt qua đêm luôn dài và không do agent;
   - hàng chờ đọc ảnh đứng: còn ảnh chờ, bộ xử lý không báo lỗi (lỗi đã có cảnh báo riêng), và quá 15 phút kể từ mốc muộn hơn trong (`pending_since`, `last_done_at`) không ảnh nào xong → "đọc ảnh chuyển khoản đứng". Bắt được tiến trình OCR chết lặp lại (bộ xử lý nghỉ tới 1 giờ mà không có mã lỗi).
 - Báo qua kênh email có sẵn ([`CANH-BAO-01`](../docs/decisions/canh-bao-01.md)). Hết lỗi thì có email "đã ổn".
+
+#### Đứng tin khi vẫn `attached` (15/12/2026)
+
+Ngày 15/12/2026 Zalo trên `msi` bị đăng xuất lúc khoảng 10:27, cửa sổ về màn mã QR, đăng nhập lại lúc 14:21. Khóa đọc tin còn trong bộ nhớ tiến trình Zalo nên live-sync vẫn ghi `attached`; `revision_at` đứng ở 11:15. Máy canh, tab Máy chạy và dòng đầu trang Chat, Thu chi đều coi là ổn.
+
+- **Luật**, tính một chỗ ở `v7_machine._idle_minutes`, trả `idle_minutes` cho cả máy canh và web: `identity` là `attached`, và phần của ngày làm việc (7:00–20:00 giờ VN hôm nay) đã trôi qua kể từ tin cuối dài quá 90 phút. `idle_minutes` là số phút thật từ tin cuối; chưa quá ngưỡng thì `null`.
+- **Mốc tin cuối** là giờ muộn hơn trong `revision_at` và `identity_since`: Zalo vừa nối lại thì chờ tin về đã. Thiếu `revision_at` thì tính từ `identity_since`; thiếu cả hai thì không biết từ lúc nào, không báo.
+- **Đêm và sáng sớm:** đồng hồ chạy từ 7:00, nên sớm nhất là sau 8:30 mới báo. Máy canh im ngoài 7:00–20:00. Web vẫn ghi tới nửa đêm nếu tin đã đứng quá ngưỡng từ trong ngày, vì giờ sau 20:00 không cộng thêm.
+- **Vì sao 90 phút:** chạy lại đúng luật này trên giờ của mọi tin trong bản sao kho live-sync, 5 phút một lần, 24 ngày từ 31/10 tới 23/11/2026 (lúc đó khoảng 300–1.200 tin một ngày). Số ngày báo giả: ngưỡng 60 phút 9 ngày, 75 phút 3 ngày, 90 phút 1 ngày (một chủ nhật, 15 phút), 105 phút 0 ngày. Ngày thường khoảng trống dài nhất là 78 phút, rơi vào giờ nghỉ trưa. Chọn 90 để biết sớm hơn; tháng 12 có khoảng 900–1.200 tin một ngày nên khoảng trống còn ngắn hơn. Với ngày 15/12 luật báo từ 12:46.
+- **Giới hạn:** ngày lễ, Tết vắng tin có thể báo giả. Luật chỉ thấy hết tin, không biết chắc Zalo đang ở màn đăng nhập; live-sync tự nhận ra màn đăng nhập là việc của repo `zalo-audit-viewer`.
 
 Thay A4 của spec Thu chi: `pushed_at` trong `export-report.json` không cần nữa vì `status.json` mang đủ.
 

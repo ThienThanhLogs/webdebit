@@ -51,6 +51,10 @@ ZALO_STATUS = "/srv/v7/zalo-agent/status.json"
 ZALO_LATE = 900         # im lặng, chờ Zalo hay xử lý chậm quá 15 phút thì máy canh báo
 ZALO_FUTURE = 300       # `at` ở tương lai quá chừng này giây thì coi như file hỏng
 ZALO_SLOW_SHOW = 120    # chậm dưới 2 phút chỉ là đang đuổi kịp
+# Đứng tin: 15/12/2026 Zalo bị đăng xuất gần 4 giờ mà live-sync vẫn báo `attached` (khóa đọc tin còn trong bộ nhớ). 90 phút đo trên giờ
+# tin thật 31/10–23/11/2026: báo giả 1 ngày trong 24 (một chủ nhật), 60 phút thì 9 ngày; cách đo ở specs/zalo-agent.md "Đứng tin".
+ZALO_IDLE = 90 * 60
+ZALO_IDLE_HOURS = (7, 20)   # chỉ đếm phần trong ngày làm việc (giờ VN), để đêm vắng tin không thành báo giả lúc sáng sớm
 ZALO_PROCESSORS = ("bundle", "insurance", "money_images", "wechat")   # chỉ các bộ xử lý này được hiện, theo thứ tự này
 ZALO_IDENTITY = ("attached", "waiting_for_zalo", "reprobing", "unknown")
 WECHAT_APP = ("logged_in", "login", "closed", "update", "unknown")   # app WeChat trên máy Zalo (zalo_agent/wechat_app.py)
@@ -219,6 +223,16 @@ def _minutes_since(text: Any, now: float) -> int | None:
     return None if at is None else max(int((now - at.timestamp()) // 60), 0)
 
 
+def _idle_minutes(live: dict[str, Any], now: float) -> int | None:
+    """Số phút từ tin cuối khi Zalo vẫn `attached` mà đứng tin quá `ZALO_IDLE` của ngày làm việc hôm nay; None khi chưa quá. Zalo vừa nối
+    lại (`identity_since` muộn hơn `revision_at`) thì đếm từ lúc nối; thiếu cả hai mốc thì không biết từ lúc nào, không báo."""
+    marks = [at.timestamp() for at in (_aware(live.get("revision_at")), _aware(live.get("identity_since"))) if at]
+    if live.get("identity") != "attached" or not marks:
+        return None
+    opens, closes = (datetime.fromtimestamp(now, VN).replace(hour=hour, minute=0, second=0, microsecond=0).timestamp() for hour in ZALO_IDLE_HOURS)
+    return int((now - max(marks)) // 60) if min(now, closes) - max(*marks, opens) > ZALO_IDLE else None
+
+
 def _error_minutes(item: dict[str, Any], error: str | None, now: float) -> int | None:
     """Lỗi đã kéo dài bao nhiêu phút: từ `error_since` (lúc lỗi bắt đầu); bản agent cũ chưa ghi thì từ `last_ok_at`. None khi không
     lỗi hoặc không có mốc nào (lỗi ngay từ đầu, chưa từng xong lần nào)."""
@@ -237,7 +251,7 @@ def zalo(now: float | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
     path = Path(os.getenv("WEBDEBIT_ZALO_AGENT_STATUS") or ZALO_STATUS)
     silent: dict[str, Any] = {"state": "silent", "at": None, "silent_minutes": None, "selected_groups": None, "identity": "unknown",
-                              "quiet_minutes": None, "processors": [], "push_error": None, "push_error_minutes": None, "latency": {}}
+                              "quiet_minutes": None, "idle_minutes": None, "processors": [], "push_error": None, "push_error_minutes": None, "latency": {}}
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -252,7 +266,8 @@ def zalo(now: float | None = None) -> dict[str, Any]:
     # `at` ở tương lai quá 5 phút (đồng hồ máy Zalo lệch) thì không tin được: coi như hỏng.
     if not isinstance(data, dict) or data.get("schema") != 1 or at is None or at.timestamp() - now > ZALO_FUTURE:
         return silent
-    live = data.get("live_sync") if isinstance(data.get("live_sync"), dict) else {}
+    reported_live = data.get("live_sync")
+    live: dict[str, Any] = reported_live if isinstance(reported_live, dict) else {}
     identity = live.get("identity") if live.get("identity") in ZALO_IDENTITY else "unknown"
     rows = []
     reported = data.get("processors") if isinstance(data.get("processors"), dict) else {}
@@ -295,11 +310,11 @@ def zalo(now: float | None = None) -> dict[str, Any]:
     return {"state": "silent" if silent_for > ZALO_LATE else "ok", "at": at.astimezone(VN).isoformat(timespec="seconds"),
             "silent_minutes": int(silent_for // 60), "selected_groups": _count(data.get("selected_groups")), "identity": identity,
             # Số phút `identity` đã giữ giá trị hiện tại (`identity_since`); bản agent cũ chưa ghi thì lấy phút từ lần live-sync thấy thay đổi cuối.
-            "quiet_minutes": quiet, "processors": rows, "push_error": _code(push.get("error")),
+            "quiet_minutes": quiet, "idle_minutes": _idle_minutes(live, now), "processors": rows, "push_error": _code(push.get("error")),
             "push_error_minutes": _error_minutes(push, _code(push.get("error")), now), "latency": _latency(data.get("latency"))}
 
 
-ZALO_BRIEF = ("state", "at", "silent_minutes", "identity", "quiet_minutes")
+ZALO_BRIEF = ("state", "at", "silent_minutes", "identity", "quiet_minutes", "idle_minutes")
 
 
 def zalo_brief(now: float | None = None) -> dict[str, Any]:

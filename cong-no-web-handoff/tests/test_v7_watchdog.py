@@ -537,7 +537,7 @@ class ZaloTests(Base):
         self.assertEqual(dog.check_zalo(ten), [])
         self.report(ten, identity="waiting_for_zalo", revision_age=16)
         self.assertEqual(dog.check_zalo(ten), ["Zalo chưa mở trên máy Zalo: không đọc được tin mới 16 phút."])
-        self.report(ten, identity="attached", revision_age=90)       # Zalo mở, chỉ là không có tin mới: không báo
+        self.report(ten, identity="attached", revision_age=90)       # vẫn nối, chưa quá ngưỡng đứng tin: không báo
         self.assertEqual(dog.check_zalo(ten), [])
 
     def test_zalo_open_but_unreadable_reports_after_15_minutes(self):
@@ -552,6 +552,37 @@ class ZaloTests(Base):
         self.assertEqual(dog.check_zalo(night), [])                  # ngoài giờ làm việc thì im như các phép kiểm Zalo khác
         self.report(ten, identity="unknown", revision_age=2000, since_age=236)
         self.assertEqual(dog.check_zalo(ten), [])                    # mã lạ không báo bừa
+
+    def test_attached_without_new_messages_reports_in_work_hours(self):
+        # 15/12/2026: Zalo bị đăng xuất mà khóa đọc tin còn trong bộ nhớ tiến trình: vẫn `attached`, tin cuối 11:15, không ai được báo.
+        at = lambda hour, minute=0: dt.datetime(2026, 12, 15, hour, minute, tzinfo=VN)  # noqa: E731
+        self.report(at(12, 45), revision_age=90, since_age=101)
+        self.assertEqual(dog.check_zalo(at(12, 45)), [])
+        self.report(at(12, 46), revision_age=91, since_age=102)
+        self.assertEqual(dog.check_zalo(at(12, 46)), [
+            "Zalo trên máy Zalo không có tin mới nào 1 giờ 31 phút: mở Zalo trên máy đó xem có đang ở màn đăng nhập không."])
+        self.report(at(14), revision_age=2, since_age=400)           # tin vẫn về
+        self.assertEqual(dog.check_zalo(at(14)), [])
+        self.report(at(22), revision_age=400, since_age=900)         # ngoài giờ làm việc thì im
+        self.assertEqual(dog.check_zalo(at(22)), [])
+
+    def test_attached_quiet_night_is_not_reported_in_the_early_morning(self):
+        at = lambda hour, minute=0: dt.datetime(2026, 12, 15, hour, minute, tzinfo=VN)  # noqa: E731
+        self.report(at(8, 30), revision_age=570, since_age=2000)     # tin cuối 23:00 hôm trước; đồng hồ chạy từ 7:00
+        self.assertEqual(dog.check_zalo(at(8, 30)), [])
+        self.report(at(8, 31), revision_age=571, since_age=2000)
+        self.assertEqual(len(dog.check_zalo(at(8, 31))), 1)
+        self.assertIn("không có tin mới nào 9 giờ 31 phút", dog.check_zalo(at(8, 31))[0])
+        self.report(at(10), revision_age=900, since_age=3)           # Zalo vừa nối lại: chờ tin về đã
+        self.assertEqual(dog.check_zalo(at(10)), [])
+
+    def test_attached_without_revision_at_counts_from_identity_since(self):
+        ten = dt.datetime(2026, 12, 15, 10, 0, tzinfo=VN)
+        stamp = lambda minutes: (ten - dt.timedelta(minutes=minutes)).isoformat(timespec="seconds")  # noqa: E731
+        for since, expected in ((stamp(91), 1), (stamp(90), 0), (None, 0)):   # thiếu cả hai mốc: không biết từ lúc nào thì không báo bừa
+            with self.subTest(since=since):
+                self.report(ten, live_sync={"revision": None, "revision_at": None, "identity": "attached", "identity_since": since})
+                self.assertEqual(len(dog.check_zalo(ten)), expected)
 
     def test_identity_since_wins_over_revision_at_when_present(self):
         ten = dt.datetime(2026, 11, 20, 10, 0, tzinfo=VN)

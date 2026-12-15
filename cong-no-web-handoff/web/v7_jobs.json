@@ -111,7 +111,7 @@
 
     {"id": "zalo-agent", "name": "Máy Zalo", "does": "agent đọc Zalo/WeChat, đẩy gói lên `hao`", "note": "[spec](../specs/zalo-agent.md#triển-khai-agent-từ-bản-ghim-23112026)",
      "machine": "msi", "kind": "win-task", "ref": "ZaloAgent", "every": "luôn chạy, đọc mỗi phút", "late_after": 900, "hours": "7-20", "writes_money": false,
-     "alert": "zalo", "alert_when": "7–20 giờ: im quá 15 phút, Zalo/WeChat chưa mở, lỗi xử lý", "stop": "`Disable-ScheduledTask ZaloAgent` trên `msi`",
+     "alert": "zalo", "alert_when": "7–20 giờ: im quá 15 phút, Zalo/WeChat chưa mở, Zalo đứng tin quá 90 phút, lỗi xử lý", "stop": "`Disable-ScheduledTask ZaloAgent` trên `msi`",
      "code": {"repo": "webdebit", "path": "D:/zalo-agent/releases/<sha>", "pin": "thu-muc-sha"}, "status": "on"},
     {"id": "insurance-sync-msi", "name": "Đọc giấy bảo hiểm ở PC", "does": "`insurance_sync.py` đọc nhóm, tải PDF, OCR, ghi `insurance-snapshot.json`", "machine": "msi", "kind": "win-task",
      "ref": "ZaloInsuranceSync", "every": "15 phút", "late_after": 2700, "writes_money": false, "alert": "may-pc", "alert_when": "7–20 giờ: task tắt, lỗi 2 lượt liền, quá 45 phút không chạy", "stop": "`Disable-ScheduledTask ZaloInsuranceSync` trên `msi`",
