@@ -415,15 +415,15 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
                        "so_sanh": comparison, "tong_tre_khop_vnd": str(sum(late.values())), "cach_hieu": "Trễ theo tháng như Tổng "
                        "quan: tháng nợ cộng một tháng là tháng đến hạn; nợ đã trễ: tre_vnd từng khách, tong_tre_khop_vnd cả nhóm"}
     rows.sort(key=lambda row: (LIST_ORDERS[xep](row), row["customer_id"]))
-    picked = [{"khach_id": row["customer_id"], "ten": row.get("name"),
-               "mat_hang": row.get("commodity"), "no_vnd": row.get("outstanding_vnd"), "qua_han_vnd": row.get("overdue_vnd"),
-               "qua_han_lau_vnd": row.get("long_overdue_vnd"), "thang_no_cu_nhat": row.get("oldest_open_month"),
+    picked = [{"khach_id": row["customer_id"], "ten": row.get("name"), "mat_hang": row.get("commodity"), "no_vnd": row.get("outstanding_vnd"),
+               "qua_han_vnd": row.get("overdue_vnd"), "qua_han_lau_vnd": row.get("long_overdue_vnd"), "thang_no_cu_nhat": row.get("oldest_open_month"),
                "tra_lan_cuoi": row.get("last_receipt_date"), "so_ngay_tu_lan_tra": row.get("pay_days"), "muc": row.get("risk")}
               | ({"tre_vnd": str(late[row["customer_id"]])} if late else {}) for row in rows]
     result = {**ctx.stamp("Tổng quan", "/dashboard-v7.html", debt), **time_filter, "loc": loc, "xep": xep, "mat_hang": goods,
               "tong_no_khop_vnd": str(sum(_vnd(row.get("outstanding_vnd")) for row in rows)),
               "tong_qua_han_khop_vnd": str(sum(_vnd(row.get("overdue_vnd")) for row in rows)), "khach": picked,
-              "ghi_chu_bot": "chỉ khách đang nợ (tên khách trả dư: tong_quan viec_cho.credit); tong_*_khop_vnd cộng mọi khách khớp, không chỉ "
+              "ghi_chu_bot": ("kể từng khách thì mỗi khách ghi cả tổng nợ no_vnd lẫn phần đã trễ tre_vnd, nói rõ số nào là gì; " if late else "")
+                             + "chỉ khách đang nợ (tên khách trả dư: tong_quan viec_cho.credit); tong_*_khop_vnd cộng mọi khách khớp, không chỉ "
                              "các dòng trả về; muc: high cần chú ý, watch nên theo dõi, ok không quá hạn; qua_han_lau_vnd trễ từ 3 tháng"}
     token = phan_trang.put(owner, query, ctx.now, result)
     return _page_result(result, token, offset, limit)
