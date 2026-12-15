@@ -279,6 +279,16 @@ function vnClock(ms) {
   return { day: shifted.toISOString().slice(0, 10), hour: shifted.getUTCHours(), minute: shifted.getUTCMinutes() };
 }
 
+// Đứng tin: kênh vẫn nối mà quá 90 phút của ngày làm việc (7:00–20:00 giờ VN hôm nay) không có tin nào từ `lastMs`. Cùng luật và
+// ngưỡng với máy đọc Zalo (`_idle_minutes` ở web/v7_machine.py); đêm và sáng sớm vắng tin không tính.
+const IDLE_MS = 90 * 60000;
+const IDLE_HOURS = [7, 20];
+function idleTooLong(lastMs, nowMs) {
+  const midnight = Date.parse(`${vnClock(nowMs).day}T00:00:00+07:00`);
+  const [opens, closes] = IDLE_HOURS.map((hour) => midnight + hour * 3600000);
+  return Math.min(nowMs, closes) - Math.max(lastMs, opens) > IDLE_MS;
+}
+
 // Danh sách nhóm (hay null khi lấy lỗi) → các dòng `groups` gửi bộ não, mỗi dòng tối đa GROUP_PAGE nhóm, dòng cuối có `last`.
 function groupPages(groups) {
   if (!Array.isArray(groups)) return [{ type: "groups", ok: false, groups: [], last: true }];
@@ -292,5 +302,5 @@ function groupPages(groups) {
 module.exports = {
   PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, MAX_NAME, MAX_GROUPS, GROUP_PAGE, MAX_MENTIONS, MAX_IMAGE_BYTES, ID, CODE, THREAD_USER,
   THREAD_GROUP, kindOf, normalize, nameOf, mentionsOf, quoteOf, imageUrl, isImage, download, KenhError, encode, parseCommand, groupPages,
-  LineBuffer, Backoff, CloseJudge, Recent, vnClock,
+  LineBuffer, Backoff, CloseJudge, Recent, vnClock, idleTooLong,
 };

@@ -359,6 +359,21 @@ class HeartbeatReaderTests(unittest.TestCase):
         self.write(error="log_write_failed")
         self.assertEqual(dog.check_zalo_bot(ten), ["Bot Zalo: bộ não báo lỗi log_write_failed."])
 
+    def test_watchdog_reports_an_online_channel_that_gets_no_messages(self):
+        """Kênh 0.6.0: `online` kèm `no_messages` là đứng tin quá 90 phút và đã tự đăng nhập lại một lần mà chưa có tin nào."""
+        ten = dt.datetime.fromtimestamp(NOW, VN)
+
+        def idle(minutes, code="no_messages", **extra):
+            self.write(kenh={"state": "online", "code": code, "since": state.now_iso(NOW - minutes * 60)}, **extra)
+            return dog.check_zalo_bot(ten)
+        self.assertEqual(idle(15), [])                                      # vừa đăng nhập lại: chờ tin về đã
+        self.assertEqual(idle(16), ["Bot Zalo: kênh vẫn nối mà không có tin mới nào dù đã tự đăng nhập lại, 16 phút: "
+                                    "nhắn thử nick của bot từ nick khác, không thấy trả lời thì quét QR lại."])
+        self.assertEqual(idle(600, code=None), [])                          # đang nhận tin bình thường
+        self.assertEqual(idle(600, enabled=False), [])                      # cờ trả lời tắt: không canh kênh
+        idle(600)
+        self.assertEqual(dog.check_zalo_bot(dt.datetime(2026, 11, 22, 20, 0, tzinfo=VN)), [])
+
     def test_channel_not_installed_is_not_a_stuck_channel(self):
         """Kênh `v7-zalo-kenh` chưa cài (chờ nick phụ) mà cờ trả lời bật cho ô chat web: kênh "offline" là đúng, không báo.
         Các dòng khác của bot vẫn báo; hỏi systemd lỗi thì coi như đã cài để không giấu kênh hỏng thật."""
