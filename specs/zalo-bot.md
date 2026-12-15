@@ -118,7 +118,8 @@ hao: v7-zalo-bot (Python; user riêng; không nạp zca-js)
   - chặn vòng lặp do lỗi: tối đa vài tin mỗi phút cho mỗi người;
   - biểu đồ gửi dạng ảnh, làm ở PR-3.
 - Người dùng gửi ảnh cho nick phụ: giai đoạn đầu trả một câu cố định là chưa đọc ảnh. Đọc ảnh chuyển khoản vẫn là việc của `zalo-agent`. **Sửa 11/12/2026:** bot đọc ảnh người hỏi gửi (mục dưới); thu tin chuyển khoản vào trang Thu chi vẫn là việc của `zalo-agent`.
-- Câu chào cố định nói rõ đây là máy trả lời tự động.
+- Không có câu chào. Câu bot tự nói (tin đến muộn, hết hạn mức, lỗi…) và câu trả lời chỉ ghi thông tin: không cảm ơn, nhờ vả, xin lỗi,
+  xưng hô ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#thuần-thông-tin--đã-chốt-16122026), 16/12/2026; trước đó bot chào mỗi cuộc một lần).
 
 #### Nhóm: bot tự nhận ra tin liên quan, đọc ảnh (11/12/2026)
 
@@ -135,7 +136,7 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
   mọi tin của họ bị bỏ (`group_bot`, kể cả tin trích tin bot), không gọi model.
 - **Cầu dao theo người gửi** (`core.Brain.capped`): tối đa 20 câu trả lời mỗi giờ cho một người trong một nhóm; quá thì im,
   `group_cap` ghi nhật ký một lần mỗi cửa sổ.
-- **Tin chữ khác: bộ lọc** (`loc_nhom.py`), kể cả tin @nhắc chủ nick hay @All. `on_message` trả `loc` (`check`), chưa chào, chưa
+- **Tin chữ khác: bộ lọc** (`loc_nhom.py`), kể cả tin @nhắc chủ nick hay @All. `on_message` trả `loc` (`check`), chưa
   báo gõ; `Service` chạy `loc_nhom.run`:
   1. Mỗi nhóm tối đa 3 tin đang lọc và 20 lượt lọc mỗi phút; hơn nữa thì bỏ (`loc_loi`, `dang_ban`).
   2. Một lượt `claude-haiku-5-5`, `max_tokens` 128, `thinking` tắt, effort thấp, không công cụ, 15 giây; lời dặn cố định có
@@ -148,14 +149,12 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
   3. Nhật ký một dòng mỗi tin lọc: `outcome` `lien_quan`, `bo_qua` hay `loc_loi`; `ly_do`; `model`; `cost_nano_usd`; `latency_ms`;
      mã nhóm, người nhắn. Không ghi chữ tin. Lỗi, quá giờ, JSON sai, hết hạn mức (`het_han_muc`), chưa có bộ lọc
      (`chua_co_bo_loc`) là `loc_loi`, im.
-  4. Liên quan: chào (nếu nhóm chưa chào), báo gõ rồi tra như tin gọi bot (`Service.ask`: hàng chờ 3 câu, `BUSY_REPLY`).
+  4. Liên quan: báo gõ rồi tra như tin gọi bot (`Service.ask`: hàng chờ 3 câu, `BUSY_REPLY`).
 - **Câu hỏi**: chữ tin, hay chú thích ảnh, giữ nguyên (cả xuống dòng); chat riêng như trước.
-- **Câu chào nhóm:** một lần mỗi nhóm (khóa `g:<mã nhóm>` trong `brain-state.json`), là câu chào chung cộng "Trong nhóm, bạn trả lời
-  tin của mình để hỏi tiếp.".
 - **Câu cố định trong nhóm** (tin đến muộn, hết hạn mức, lỗi, quá giờ, đang bận, `IMAGE_UNREAD`, `NO_IMAGE`; `core.Brain.fixed_ok`):
   tối đa một lần mỗi 10 phút mỗi nhóm, ngoài ra im (`fixed_quiet`). `IMAGE_UNREAD`, `NO_IMAGE` theo cùng nhịp ở chat riêng.
-- **Còn lượt gửi rồi mới gọi model:** lúc nhận tin, hết lượt (6 tin/phút mỗi cuộc) thì `rate_limited`, không lọc, không xếp câu hỏi;
-  còn một lượt thì chưa chào, để lượt đó cho câu trả lời. Lúc câu chờ tới lượt (`Service._answer`) và trước mỗi ảnh trong loạt cũng
+- **Còn lượt gửi rồi mới gọi model:** lúc nhận tin, hết lượt (6 tin/phút mỗi cuộc) thì `rate_limited`, không lọc, không xếp câu hỏi.
+  Lúc câu chờ tới lượt (`Service._answer`) và trước mỗi ảnh trong loạt cũng
   kiểm lại; hết lượt thì dừng đọc, nhật ký vẫn ghi `anh` và tiền đọc đã tiêu.
 - **Ảnh trong nhóm** chỉ đọc khi (a) ảnh trích một tin bot gửi, (b) chú thích qua bộ lọc là liên quan (cả loạt theo ảnh đầu), hay
   (c) cùng người vừa có tin chữ được trả lời (gọi thẳng hay liên quan) trong 2 phút trước (`core.Brain.related_recently`). Khác thì
@@ -199,7 +198,7 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
 - **Báo sai trên Zalo** (`core.Brain.flag_target`/`_flag`, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#báo-sai-trên-zalo--đã-chốt-11122026)):
   tin trích một tin bot gửi mà chữ (bỏ dấu, bỏ @tên) bắt đầu "sai"/"chưa đúng"/"không đúng" (`core.flag_words`); chat riêng cũng nhận
   không trích nếu bot vừa trả lời ≤ 30 phút. Chạy trước bộ lọc và cầu dao, không gọi model: nhật ký `flagged` (`msg_id` = câu hỏi bị
-  chê, `flag_msg_id`, `bot_msg_id`, `ghi_chu`), bộ đếm `zalo_flagged`, đáp "Đã ghi, cảm ơn." theo nhịp 6 tin/phút và câu cố định nhóm.
+  chê, `flag_msg_id`, `bot_msg_id`, `ghi_chu`), bộ đếm `zalo_flagged`, đáp "Đã ghi báo sai." theo nhịp 6 tin/phút và câu cố định nhóm.
   Nối tin bot → câu hỏi: `Brain._asked` (ref) → `Memory.bot_asks` khi kênh báo `sent`.
 - **Gom nhật ký nhóm thử** (`xem_nhom.py`, test `test_zalo_bot_xem_nhom.py`): chỉ đọc nhật ký và hộp thư, in từng lượt (câu hỏi, câu
   trả lời, kết quả, công cụ, giờ, tiền, bộ lọc, báo sai, tin 5 phút sau) cùng tổng hợp; hộp thư chưa có mã tin nên nối theo chữ rồi theo giờ.
@@ -497,7 +496,7 @@ Mỗi câu kèm đề xuất của Claude. Câu ĐÃ CHỐT do Claude chốt the
 - **Q1, model:** ĐÃ CHỐT. Claude qua API, chọn bằng số đo: chạy bộ 30 câu mẫu trên Haiku 5.5, Sonnet 5.5 và Opus 5.5, người dùng chọn model rẻ nhất không sai số tiền nào. Đo 4/12/2026: chọn Sonnet 5.5 ([nhật ký](../docs/deploys/2026-12-04-hoi-dap-web.md#bộ-câu-mẫu-chọn-model-q1)). Phương án khác là Gemini (repo có đường gọi Gemini cho ảnh, chưa có khóa chạy thật).
 - **Q2, ai chạy vòng gọi công cụ:** ĐÃ CHỐT. Tiến trình bộ não trên `hao`, gọi Messages API bằng SDK chính thức trong venv riêng. Không dùng Managed Agents vì lịch sử phiên nằm ở Anthropic tới khi xóa và đang beta.
 - **Q3, kênh:** ĐÃ CHỌN ngày 22/11/2026: zca-js với nick phụ ([Phần 1](#phần-1-kênh-zalo)). **Sửa 11/12/2026:** zca-js với nick làm việc ("giu nick lam viec", [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#kênh-dùng-nick-làm-việc--đã-chốt-11122026)).
-- **Q4, chi phí:** **ĐÃ CHỐT 24/11/2026** (người dùng nhờ Claude chốt): trần 3 USD mỗi ngày giờ VN trong lúc thử; chạm trần thì không gọi model, trả "Hôm nay đã hết hạn mức hỏi, mai hỏi lại giúp mình.", đếm `over_budget`. Ngày 7/12/2026 người dùng nâng trần lên 10 USD/ngày (cấu hình chặn trên 10, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md) Q4); nâng nữa cần quyết định mới. Ước tính thô với bảng giá hiện hành, chưa đo. Kênh zca-js không tốn phí ngoài SIM cho nick phụ; tiền nằm ở model (giá vào / ra mỗi triệu token):
+- **Q4, chi phí:** **ĐÃ CHỐT 24/11/2026** (người dùng nhờ Claude chốt): trần 3 USD mỗi ngày giờ VN trong lúc thử; chạm trần thì không gọi model, trả "Hết hạn mức hỏi hôm nay. Mai hỏi lại." (chữ từ 16/12/2026), đếm `over_budget`. Ngày 7/12/2026 người dùng nâng trần lên 10 USD/ngày (cấu hình chặn trên 10, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md) Q4); nâng nữa cần quyết định mới. Ước tính thô với bảng giá hiện hành, chưa đo. Kênh zca-js không tốn phí ngoài SIM cho nick phụ; tiền nằm ở model (giá vào / ra mỗi triệu token):
   - Opus 5.5 (4 / 20 USD): khoảng 0,12–0,22 USD mỗi câu, tức 75–130 USD/tháng nếu hỏi 20 câu mỗi ngày;
   - Sonnet 5.5 (2 / 10 USD): khoảng một nửa, 40–65 USD/tháng;
   - Haiku 5.5 (0,10 / 0,50 USD): khoảng vài USD/tháng;

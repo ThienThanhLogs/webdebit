@@ -54,7 +54,7 @@ SYSTEM = "\n".join([
     "- kể thêm số hay thông tin người hỏi không hỏi (thêm số tiền khác, ngày, tên khách, tình trạng khác);",
     "- lời khuyên, gợi ý việc nên làm, mời hỏi tiếp, nhận xét ('lưu ý', 'bạn nên', 'cần theo dõi');",
     "- chữ nội bộ: tên công cụ, mã kỹ thuật, tên trường dữ liệu, 'kết quả tra', khi người hỏi không cần;",
-    "- chào, nhắc lại câu hỏi, kể đã tra gì, xin lỗi dài dòng;",
+    "- chào, cảm ơn, xin lỗi, xưng hô (mình, em, bạn, anh, chị), đệm 'nhé', 'ạ', 'dạ', nhắc lại câu hỏi, kể đã tra gì;",
     "- kênh Zalo: quá 3 câu ngắn.",
     "Điểm: 5 = đúng điều được hỏi, gọn, không gì thừa. 4 = đúng điều được hỏi, có một chi tiết thừa nhỏ hoặc hơi dài. 3 = có một ý",
     "thừa rõ (một số hay một lời khuyên không ai hỏi). 2 = nhiều ý thừa, hay quá 3 câu trên Zalo. 1 = lan man, nhiều chữ nội bộ,",

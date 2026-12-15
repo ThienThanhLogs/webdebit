@@ -44,7 +44,7 @@ def message_line(msg_id="m1", *, thread="1111", frm="1111", group=False, name="C
 def service_with(folder: Path, clock):
     cfg = config.Config(enabled=True, users_file=folder / "u.json", socket=folder / "s.sock", state_dir=folder / "state",
                         release_link=folder / "current")
-    return brain.Service(cfg, {"1111": OWNER}, core.Memory(greeted={"1111", "g:7777"}, bot_msgs={"b1": int(NOW)}),
+    return brain.Service(cfg, {"1111": OWNER}, core.Memory(bot_msgs={"b1": int(NOW)}),
                          clock=clock, groups={"7777": GROUP})
 
 

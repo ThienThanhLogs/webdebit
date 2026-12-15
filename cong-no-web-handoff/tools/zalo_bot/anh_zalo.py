@@ -147,7 +147,7 @@ async def _read(service, user, events: list[protocol.Message]) -> None:
     if budget is not None and not budget.allows(started):
         await _short(service, first, model.OVER_BUDGET, base, "het_han_muc", 0, started)
         return
-    await service.send([*service.brain.opening(first, started), protocol.typing(first.thread_id, group=first.group)])
+    await service.send([protocol.typing(first.thread_id, group=first.group)])
     lookups, cost = [], 0
     for msg in events[:MAX_IMAGES]:
         if service.brain.room(first.thread_id, service.clock()) <= 0:
@@ -165,6 +165,6 @@ async def _read(service, user, events: list[protocol.Message]) -> None:
     caption = next((msg.text for msg in events if msg.text), None)
     question = caption or (core.IMAGE_QUESTION if len(events) == 1 else core.IMAGES_QUESTION)
     skipped = len(events) - MAX_IMAGES
-    notes = (f"Mình đọc {MAX_IMAGES} ảnh đầu; {skipped} ảnh sau chưa đọc, gửi riêng nếu cần.",) if skipped > 0 else ()
+    notes = (f"Đã đọc {MAX_IMAGES} ảnh đầu; {skipped} ảnh sau chưa đọc, gửi riêng nếu cần.",) if skipped > 0 else ()
     await service._answer(user, _with_text(first, question), extra=tuple(lookups), read_cost=cost, images=len(events),
                           notes=notes)

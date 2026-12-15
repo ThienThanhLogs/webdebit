@@ -7,7 +7,7 @@
 Hỏi đáp trên web có thêm **trang Hỏi đáp kiểu khung chat AI nền sáng** (như khung chat của Claude, ChatGPT), và về sau bot **dựng được màn bên phải** (bảng, thẻ số, cột) từ số của công cụ. Spec: [`hoi-web.md`](../../specs/hoi-web.md) mục Trang Hỏi đáp.
 
 1. **Kiểu khung chat sáng** (người dùng chốt 5/12/2026). Trang riêng `/hoi-dap.html`, cho mọi login web được vào ([`QUYEN-01`](quyen-01.md)):
-   - Chưa hỏi gì: màn chào giữa trang, câu "Hôm nay bạn muốn xem gì trong sổ?", ô gõ lớn bo tròn ghi "Chỉ xem sổ", bốn câu gợi ý.
+   - Chưa hỏi gì: màn chào giữa trang, câu "Hôm nay bạn muốn xem gì trong sổ?" (từ 16/12/2026 là "Hỏi về sổ công nợ", [`ZALO-BOT-01`](zalo-bot-01.md#thuần-thông-tin--đã-chốt-16122026)), ô gõ lớn bo tròn ghi "Chỉ xem sổ", bốn câu gợi ý.
    - Đã hỏi: cột chat giữa trang, rộng tối đa 760px. Câu hỏi là bong bóng xám bên phải (từ 6/12/2026 xanh nhạt theo màu của web, mục 3). Câu trả lời là chữ thẳng trên nền trắng, không khung, có dòng "Đã tra sổ · N giây" ở đầu.
    - Chữ trả lời hiện dần trong khoảng một giây. Máy đặt giảm chuyển động thì hiện ngay.
    - Đang tra: dòng "Đang tra sổ… N giây" có vệt sáng chạy qua và nút Thôi chờ.
