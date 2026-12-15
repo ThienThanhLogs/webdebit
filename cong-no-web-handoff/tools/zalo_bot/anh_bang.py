@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import calendar
+import datetime as dt
 import re
+from typing import Any
 
-from . import man_co_san, man_khoi, protocol, tools, ve_bang, verify
+from . import man_co_san, man_khoi, protocol, tools, ve_bang, verify, zalo_chu
 
 TOOL = "danh_sach_khach"
 MAX_ROWS = 30        # khách tối đa trong một ảnh
@@ -27,19 +30,53 @@ LINE = ("Kênh này gửi được ảnh bảng. Câu hỏi xin danh sách khác
         "nhiêu, một khách có tên, hay chỉ có một hai khách khớp) thì trả lời như thường, không có dòng đó. Không nói với người hỏi vì sao có "
         "ảnh hay không có ảnh.\n")
 ORDER_SAID = {"no": "xếp theo tổng nợ", "qua_han": "xếp theo quá hạn", "lau_chua_tra": "lâu chưa trả trước", "no_cu": "nợ cũ trước"}
+SORTED_BY = {"qua_han": "qua_han_vnd", "lau_chua_tra": "tra_lan_cuoi", "no_cu": "thang_no_cu_nhat"}   # cột gạch chân như Tổng quan
 
 
-def _third(call: dict) -> tuple[str, str, str | None]:
-    """Cột thứ ba theo điều câu hỏi đang hỏi: (trường, nhãn, trường tổng của mọi khách khớp)."""
+def _asked(call: dict) -> tuple[str, str, str | None]:
+    """Cột tiền theo điều câu hỏi đang hỏi: (trường, nhãn, trường tổng của mọi khách khớp)."""
     if "tre_thang" in call:
         return "tre_vnd", "Đã trễ", "tong_tre_khop_vnd"
     if call.get("loc") == "tre_lau":
         return "qua_han_lau_vnd", "Trễ từ 3 tháng", None
     if call.get("xep") == "lau_chua_tra":
-        return "tra_lan_cuoi", "Trả lần cuối", None
+        return "tra_lan_cuoi", "Trả gần nhất", None
     if call.get("xep") == "no_cu":
         return "thang_no_cu_nhat", "Nợ từ tháng", None
     return "qua_han_vnd", "Quá hạn", "tong_qua_han_khop_vnd"
+
+
+def _due(ctx: tools.Context, page: dict, call: dict) -> dict | None:
+    """Nợ của mọi khách khớp chia theo năm nhóm hạn trả của Tổng quan. Không cộng ra đúng tổng nợ của bản tra thì None: ảnh bỏ phần
+    này, không vẽ số lệch (bản tra giữ từ câu trước, sổ đã đổi)."""
+    ids, part = [], {"tiep_tu": 0}
+    while part["tiep_tu"] is not None:
+        part, error = tools.run(ctx, TOOL, {**call, "phien_du_lieu": page.get("phien_du_lieu"), "toi_da": tools.LIST_MAX, "bo_qua": part["tiep_tu"]})
+        if error or not part["khach"]:
+            return None
+        ids += [row["khach_id"] for row in part["khach"]]
+    try:
+        debt: Any = ctx.get("debt")
+        tiers = {row["customer_id"]: [int(value) for value in row["tiers_vnd"]] for row in debt["customers"]}
+        sums = [sum(column) for column in zip(*(tiers[ident] for ident in ids), strict=True)]
+        day = dt.date.fromisoformat(debt["as_of"])
+    except (tools.ApiError, KeyError, TypeError, ValueError):
+        return None
+    total = sum(sums)
+    if len(sums) != 5 or total <= 0 or total != verify._as_vnd(page.get("tong_no_khop_vnd")) or not 0 <= sum(sums[:2]) <= total:
+        return None
+    end = calendar.monthrange(day.year, day.month)[1]
+    return {"nhan": ["Chưa đến hạn", f"Hạn {end}/{day.month}", "1–2 tháng", "3–6 tháng", "> 6 tháng"], "tien": sums}
+
+
+def _days(ctx: tools.Context, rows: list[dict]) -> dict | None:
+    """Số ngày từ lần trả gần nhất của từng dòng, kèm ngưỡng tô màu của Tổng quan (`rule`): quá số đầu vàng, quá số sau đỏ."""
+    try:
+        debt: Any = ctx.get("debt")
+        rule = debt["rule"]
+        return {"so": [row["so_ngay_tu_lan_tra"] for row in rows], "vang": int(rule["active_trip_days"]), "do": int(rule["no_pay_days"])}
+    except (tools.ApiError, KeyError, TypeError, ValueError):
+        return None
 
 
 def table(ctx: tools.Context, result: dict, call: dict, want: int | None = None) -> dict:
@@ -49,16 +86,22 @@ def table(ctx: tools.Context, result: dict, call: dict, want: int | None = None)
     page, error = tools.run(ctx, TOOL, {**call, "phien_du_lieu": result.get("phien_du_lieu"), "toi_da": limit})
     if error:
         page = {**result, "khach": (result.get("khach") or [])[:limit]}
-    field, name, total = _third(call)
+    field, label, total = _asked(call)
     title = man_co_san.list_title(call)
     drawn = man_khoi.table({"tieu_de": title, "nguon": "t1.khach", "cot": [
-        {"truong": "ten", "nhan": "Khách"}, {"truong": "no_vnd", "nhan": "Tổng nợ"}, {"truong": field, "nhan": name}]}, [page], "bang")
-    rows, matched = drawn["dong"], page.get("so_khach_khop")
-    order = "xếp theo phần đã trễ" if "tre_thang" in call and page["xep"] == "qua_han" else ORDER_SAID[page["xep"]]
+        {"truong": "ten", "nhan": "Khách"}, {"truong": field, "nhan": label}, {"truong": "no_vnd", "nhan": "Còn nợ"}]}, [page], "bang")
+    rows, matched, by = drawn["dong"], page.get("so_khach_khop"), page["xep"]
+    if field == "thang_no_cu_nhat":   # tháng, không phải ngày mùng 1
+        rows = [[name, month[3:] if month else None, debt] for name, month, debt in rows]
+    late = "tre_thang" in call and by == "qua_han"
     first = page.get("bo_qua") or 0
+    shown = page["khach"][:len(rows)]
     return {"tieu_de": title, "cot": drawn["cot"], "dong": rows, "tu": first + 1, "khop": matched if isinstance(matched, int) else len(rows),
-            "xep": order, "luc": verify.format_date(result.get("du_lieu_luc")),
-            "tong": [verify._as_vnd(page.get("tong_no_khop_vnd")), verify._as_vnd(page.get(total)) if total else None]}
+            "xep": "xếp theo phần đã trễ" if late else ORDER_SAID[by], "cot_xep": 1 if by == "no" else 0 if late or SORTED_BY[by] == field else None,
+            "luc": verify.format_date(result.get("du_lieu_luc")), "muc": [row.get("muc") for row in shown],
+            "ngay": _days(ctx, shown) if field == "tra_lan_cuoi" else None, "han": _due(ctx, page, call),
+            "lon": 0 if total and ("tre_thang" in call or "qua_han" in (call.get("loc"), by)) else 1,
+            "tong": [verify._as_vnd(page.get(total)) if total else None, verify._as_vnd(page.get("tong_no_khop_vnd"))]}
 
 
 def split(ctx: tools.Context, draft: str, results: list[dict], recipe: list[tuple[str, dict]]) -> tuple[str, dict | None, list[str]]:
@@ -84,9 +127,9 @@ def _cell(kind: str, value: object) -> str:
 
 def as_text(table: dict) -> str:
     """Các khách của bảng bằng chữ, mỗi khách một dòng; `zalo_chu.gon` đổi sang triệu, tỷ khi gửi."""
-    third = table["cot"][2]
-    lines = [f"{name}: nợ {_cell('tien', debt)}, {third['nhan'].lower()} {_cell(third['kieu'], value)}"
-             for name, debt, value in table["dong"][:TEXT_ROWS]]
+    asked = table["cot"][1]
+    lines = [f"{name}: nợ {_cell('tien', debt)}, {asked['nhan'].lower()} {_cell(asked['kieu'], value)}"
+             for name, value, debt in table["dong"][:TEXT_ROWS]]
     rest = table["khop"] - (table["tu"] - 1) - len(lines)
     return "\n".join([*lines, *([f"Còn {rest} khách nữa."] if rest > 0 else [])])
 
@@ -105,7 +148,7 @@ def ready(service, answerer) -> bool:
 
 async def _deliver(service, msg: protocol.Message, table: dict) -> str:
     try:
-        body = await asyncio.to_thread(ve_bang.png, table)
+        body = await asyncio.to_thread(ve_bang.png, table, exact=zalo_chu.wants_exact(msg.text))
     except Exception:  # noqa: BLE001 (lỗi vẽ bất ngờ: danh sách đi bằng chữ, nhật ký ghi mã)
         return "ve_loi"
     if service.writer is None:

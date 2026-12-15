@@ -16,7 +16,8 @@ Venv chậm hơn file khóa: repo đã ghim `anthropic` 2.20.0 mà `hao` còn 2.
 
 | Kiểm | Kết quả |
 | --- | --- |
-| Phông | `NotoSansCJK-Bold.ttc` số 2 đọc ra "Noto Sans CJK SC"; ảnh mẫu dữ liệu giả vẽ trên `hao` đủ dấu tiếng Việt và chữ Hán |
+| Phông | `fonts-noto-core` và `fonts-noto-cjk` có sẵn, không cài thêm; ảnh mẫu dữ liệu giả vẽ trên `hao` đủ dấu tiếng Việt và chữ Hán |
+| Ảnh theo màn Tổng quan | 7 loại danh sách vẽ trên `hao` bằng dữ liệu giả, khoảng 1 giây một ảnh, 135–260 KB; 30 khách tên dài 847 KB |
 | Hỏi thật bằng mã của nhánh, trong thư mục tạm | lượt cuối 8/8 câu đúng loại: 6 câu danh sách có ảnh, 2 câu một con số chỉ có chữ; danh sách trễ xếp giảm dần |
 | Tải ảnh giả lên CDN của WeChat | xin chỗ 200, tải lên 200, có mã ảnh; lệnh gửi tin bị chặn trong script nên không ai nhận |
 | Ảnh tới điện thoại người hỏi | CHƯA KIỂM lúc ghi nhật ký này: cần mã đã merge và một câu hỏi thật từ người dùng |

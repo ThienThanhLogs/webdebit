@@ -7,6 +7,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -30,9 +31,12 @@ from zalo_bot import (  # noqa: E402
 
 NOW = dt.datetime(2026, 12, 7, 9, 0, tzinfo=tools.VN).timestamp()
 USER = config.User("1111", "chu@example.com", "admin")
-TABLE = {"tieu_de": "Khách trễ từ 3 tháng", "xep": "xếp theo tổng nợ", "luc": "09:00 07/12/2026", "tu": 1, "khop": 2,
-         "cot": [{"nhan": "Khách", "kieu": "chu"}, {"nhan": "Tổng nợ", "kieu": "tien"}, {"nhan": "Đã trễ", "kieu": "tien"}],
-         "dong": [["Khách A", 3_978_431_850, 726_906_099], [None, 10, None]], "tong": [3_978_431_860, 726_906_099]}
+DUE = {"nhan": ["Chưa đến hạn", "Hạn 31/12", "1–2 tháng", "3–6 tháng", "> 6 tháng"],
+       "tien": [2_000_000_000, 0, 1_251_525_761, 700_000_000, 26_906_099]}
+TABLE = {"tieu_de": "Khách trễ từ 3 tháng", "xep": "xếp theo phần đã trễ", "cot_xep": 0, "luc": "09:00 07/12/2026", "tu": 1, "khop": 2,
+         "cot": [{"nhan": "Khách", "kieu": "chu"}, {"nhan": "Đã trễ", "kieu": "tien"}, {"nhan": "Còn nợ", "kieu": "tien"}],
+         "dong": [["Khách A", 726_906_099, 3_978_431_850], [None, None, 10]], "muc": ["high", None], "ngay": None, "han": DUE, "lon": 0,
+         "tong": [726_906_099, 3_978_431_860]}
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(40)
 
 
@@ -43,13 +47,16 @@ def customer(ident, name, *months, **extra):
             "months": [{"month": f"{month}-01", "outstanding_vnd": str(money)} for month, money in months], **extra}
 
 
+RULE = {"active_trip_days": 30, "no_pay_days": 60}
+
+
 class Api:
     def __init__(self, customers):
         self.customers, self.calls = customers, 0
 
     def get(self, route, params=None, **_kwargs):
         self.calls += 1
-        return {"customers": self.customers} if route.path == "/api/v7/dashboard/debt" else {}
+        return {"customers": self.customers, "as_of": "2026-12-07", "rule": RULE} if route.path == "/api/v7/dashboard/debt" else {}
 
 
 class TableTests(unittest.TestCase):
@@ -76,15 +83,15 @@ class TableTests(unittest.TestCase):
         self.assertEqual((text, problems), ("Có 3 khách trễ.", []))
         self.assertEqual(self.api.calls, calls, "lấy từ bản tra đã giữ, không đọc API lần nữa")
         self.assertEqual(table["tieu_de"], "Khách trễ từ 3 tháng")
-        self.assertEqual([head["nhan"] for head in table["cot"]], ["Khách", "Tổng nợ", "Đã trễ"])
-        self.assertEqual(table["dong"], [["Khách B", 700, 700], ["Khách C", 305, 300], ["Khách A", 9010, 10]])
-        self.assertEqual((table["khop"], table["tong"], table["tu"]), (3, [10015, 1010], 1))
+        self.assertEqual([head["nhan"] for head in table["cot"]], ["Khách", "Đã trễ", "Còn nợ"])
+        self.assertEqual(table["dong"], [["Khách B", 700, 700], ["Khách C", 300, 305], ["Khách A", 10, 9010]])
+        self.assertEqual((table["khop"], table["tong"], table["tu"], table["lon"], table["cot_xep"]), (3, [1010, 10015], 1, 0, 0))
 
     def test_count_asked_for_and_page_after(self):
         seen = self.look(toi_da=2)
         _text, table, _problems = self.split("Hai khách nợ nhiều nhất.\n[[bang t1 2]]", seen)
         self.assertEqual([row[0] for row in table["dong"]], ["Khách A", "Khách B"])
-        self.assertEqual(ve_bang.subtitle({**table, "luc": ""}), "2 trong 4 khách · xếp theo tổng nợ")
+        self.assertEqual((table["khop"], table["lon"], table["cot_xep"]), (4, 1, 1), "xếp theo nợ: số lớn và cột gạch chân là Còn nợ")
         self.assertIn("Còn 2 khách nữa.", anh_bang.as_text(table))
         later = self.look(toi_da=2, bo_qua=2, phien_du_lieu=seen[0]["phien_du_lieu"])
         _text, table, _problems = self.split("Hai khách tiếp theo.\n[[bang t1]]", later)
@@ -104,10 +111,40 @@ class TableTests(unittest.TestCase):
         self.assertEqual([row["ten"] for row in plain["khach"]], ["Khách A", "Khách B", "Khách C", "Khách D"])
         self.assertEqual(anh_bang.table(self.ctx, plain, args)["xep"], "xếp theo quá hạn")
 
-    def test_third_column_follows_the_question(self):
-        for args, name in (({}, "Quá hạn"), ({"loc": "tre_lau"}, "Trễ từ 3 tháng"), ({"xep": "lau_chua_tra"}, "Trả lần cuối"),
+    def test_asked_column_follows_the_question(self):
+        for args, name in (({}, "Quá hạn"), ({"loc": "tre_lau"}, "Trễ từ 3 tháng"), ({"xep": "lau_chua_tra"}, "Trả gần nhất"),
                            ({"xep": "no_cu"}, "Nợ từ tháng")):
-            self.assertEqual(anh_bang._third(args)[1], name)
+            self.assertEqual(anh_bang._asked(args)[1], name)
+
+    def test_debt_by_due_date_covers_every_matched_customer(self):
+        self.api.customers = [customer(n, f"Khách {n}", ("2026-06", n), tiers_vnd=["0", "0", "0", str(n), "0"], risk="high") for n in range(1, 51)]
+        tools.reset_cache()
+        table = anh_bang.table(self.ctx, *self.look(toi_da=1), 3)
+        self.assertEqual((len(table["dong"]), table["khop"], table["muc"]), (3, 50, ["high"] * 3))
+        self.assertEqual(table["han"], {"nhan": DUE["nhan"], "tien": [0, 0, 0, 1275, 0]}, "cộng cả 50 khách, không chỉ 3 khách trong ảnh")
+
+    def test_debt_by_due_date_is_left_out_when_it_does_not_add_up(self):
+        self.assertIsNone(anh_bang.table(self.ctx, *self.look())["han"], "API không có tiers_vnd")
+        for tiers in (["0", "0", "0", "9", "0"], ["0", "10"], ["-5", "0", "15", "0", "0"]):
+            self.api.customers = [customer(1, "Khách A", ("2026-06", 10), tiers_vnd=tiers)]
+            tools.reset_cache()
+            ctx = tools.Context(self.api, USER, now=NOW)
+            result, _error = tools.run(ctx, "danh_sach_khach", {})
+            self.assertIsNone(anh_bang.table(ctx, result, {})["han"], tiers)
+
+    def test_last_payment_carries_days_and_the_overview_limits(self):
+        self.api.customers = [customer(1, "Khách A", ("2026-06", 10), pay_days=70, last_receipt_date="2026-09-28"), customer(2, "Khách B", ("2026-06", 5))]
+        tools.reset_cache()
+        table = anh_bang.table(self.ctx, *self.look(xep="lau_chua_tra"))
+        self.assertEqual(table["dong"], [["Khách A", "28/09/2026", 10], ["Khách B", None, 5]])
+        self.assertEqual(table["ngay"], {"so": [70, None], "vang": 30, "do": 60})
+        with mock.patch.dict(RULE, clear=True):
+            self.assertIsNone(anh_bang.table(self.ctx, *self.look(xep="lau_chua_tra"))["ngay"], "thiếu ngưỡng thì ghi ngày, không tô màu")
+
+    def test_oldest_month_is_a_month(self):
+        self.api.customers = [customer(1, "Khách A", ("2026-06", 10), oldest_open_month="2026-06-01"), customer(2, "Khách B", ("2026-06", 5))]
+        tools.reset_cache()
+        self.assertEqual([row[1] for row in anh_bang.table(self.ctx, *self.look(xep="no_cu"))["dong"]], ["06/2026", None])
 
     def test_mark_pointing_nowhere_goes_back_to_the_model(self):
         seen = self.look(toi_da=2)
@@ -132,57 +169,105 @@ class TableTests(unittest.TestCase):
         self.assertNotIn("978", anh_bang.said(table))
 
 
-@unittest.skipIf(ve_bang.Image is None, "cần Pillow")
+class CellTests(unittest.TestCase):
+    """Chữ trong ô và màu: giống màn Tổng quan."""
+
+    def test_money_reads_like_the_overview(self):
+        for value, text in ((1_165_000_000, "1,17 tỷ"), (7_235_250_000, "7,24 tỷ"), (3_000_000_000, "3 tỷ"), (915_400_000, "915,4 triệu"),
+                            (999_950_000, "1 tỷ"), (999_949_999, "999,9 triệu"), (1_234_500_000_000, "1.234,5 tỷ"), (860_000, "860.000 đ"),
+                            (0, "0 đ"), (-12_000_000, "−12 triệu")):
+            self.assertEqual(ve_bang.money(value), text)
+        self.assertEqual(ve_bang.money(1_165_000_001, exact=True), "1.165.000.001")
+
+    def test_days_read_like_the_overview(self):
+        self.assertEqual([ve_bang.ago(days, 30, 60) for days in (None, 0, 30, 31, 61, 91)],
+                         [("chưa có", "bad"), ("hôm nay", ""), ("30 ngày trước", ""), ("31 ngày trước", "warn"), ("61 ngày trước", "bad"),
+                          ("3 tháng trước", "bad")])
+
+    def test_empty_is_said_and_zero_is_a_dash(self):
+        table = {**TABLE, "dong": [["A", None, 5], ["B", 0, 5], [None, "06/2026", 5]]}
+        self.assertEqual([cell[:2] for cell in ve_bang._cells(table, False)], [("A", "chưa có"), ("B", "–"), ("–", "06/2026")])
+
+    def test_every_colour_comes_from_the_overview_stylesheet(self):
+        css = "".join((ROOT / "preview" / name).read_text(encoding="utf-8") for name in ("dashboard-v7.css", "cong-no-theme.css")).lower()
+        drawn = set(re.findall(r'"(#[0-9a-f]{6})"', (ROOT / "tools" / "zalo_bot" / "ve_bang.py").read_text(encoding="utf-8")))
+        self.assertGreater(len(drawn), 15)
+        self.assertEqual({color for color in drawn if color not in css and color != "#ffffff"}, set())
+
+    def test_wrap_cuts_only_what_does_not_fit(self):
+        self.assertEqual(ve_bang.wrap("AA BB CC", len, 5), ["AA BB", "CC"])
+        self.assertEqual(ve_bang.wrap("AA BB CC DD EE", len, 5, 2), ["AA BB", "CC D…"])
+        self.assertEqual(ve_bang.wrap("ABCDEFGH", len, 5), ["ABCD…"])
+        self.assertEqual(ve_bang.wrap("", len, 5), ["–"])
+
+
+@unittest.skipIf(not ve_bang.PILLOW, "cần Pillow")
 class PictureTests(unittest.TestCase):
     @staticmethod
-    def font(_bold, size):
+    def font(_bold, size, _han):
         return ve_bang.ImageFont.load_default(size=size)
 
-    def opened(self, table):
-        return ve_bang.Image.open(io.BytesIO(ve_bang.png(table, self.font)))
+    def opened(self, table, **options):
+        return ve_bang.Image.open(io.BytesIO(ve_bang.png(table, font=self.font, **options)))
 
     def test_png_fits_one_line_of_the_channel(self):
-        rows = [[f"Khach {n} " + "ten dai " * 12, 10**13 + n, 10**12] for n in range(anh_bang.MAX_ROWS)]
-        body = ve_bang.png({**TABLE, "dong": rows, "khop": 99}, self.font)
+        rows = [[f"Khach {n} " + "ten dai " * 12, 10**12, 10**13 + n] for n in range(anh_bang.MAX_ROWS)]
+        body = ve_bang.png({**TABLE, "dong": rows, "muc": ["high"] * len(rows), "khop": 99}, exact=True, font=self.font)
         self.assertTrue(body.startswith(PNG[:8]))
         self.assertLess(len(base64.b64encode(body)), protocol.MAX_IMAGE_B64)
 
     def test_width_is_fixed_and_height_follows_the_rows(self):
-        small, tall = self.opened(TABLE), self.opened({**TABLE, "dong": TABLE["dong"] * 4})
+        small, tall = self.opened(TABLE), self.opened({**TABLE, "dong": TABLE["dong"] * 4, "muc": TABLE["muc"] * 4, "khop": 8})
         self.assertEqual((small.format, small.width, tall.width), ("PNG", ve_bang.WIDTH, ve_bang.WIDTH))
-        self.assertEqual(tall.height - small.height, 6 * (ve_bang.LINE + 2 * ve_bang.CELL))
+        self.assertAlmostEqual(tall.height - small.height, 6 * ve_bang.ROW * ve_bang.S, delta=1)
+        self.assertLess(self.opened({**TABLE, "han": None}).height, small.height)
 
-    def test_every_number_is_drawn_whole_inside_the_picture(self):
-        drawn = []
-        real = ve_bang.ImageDraw.ImageDraw.text
+    def test_small_patches_keep_their_colour_in_a_tall_picture(self):
+        rows = [[f"Khach {n}", 10**9 + n, 10**10] for n in range(anh_bang.MAX_ROWS)]
+        due = {**DUE, "tien": [10**9, 10**8, 10**9, 10**9, 10**7]}
+        tall = self.opened({**TABLE, "dong": rows, "muc": ["high", "watch", "ok"] * 10, "khop": 99, "han": due}).convert("RGB")
+        colours = {"#{:02x}{:02x}{:02x}".format(*rgb) for _count, rgb in tall.getcolors(1 << 24)}
+        self.assertLessEqual({*ve_bang.TIERS, *(risk[0] for risk in ve_bang.RISK.values()), ve_bang.PAGE, ve_bang.STRIP}, colours)
 
-        def spy(draw, at, text, font=None, anchor=None, **kwargs):
-            width = font.getlength(text)
-            left = at[0] - width if anchor == "rm" else at[0]
-            drawn.append((text, at[1], left, left + width))
-            return real(draw, at, text, font=font, anchor=anchor, **kwargs)
+    def drawn(self, table, **options):
+        """Chữ đã vẽ: (chữ, dòng, mép trái, mép phải), tính bằng điểm ảnh."""
+        out, real = [], ve_bang.ImageDraw.ImageDraw.text
+
+        def spy(draw, at, text, font=None, **kwargs):
+            out.append((text, round(at[1]), at[0], at[0] + font.getlength(text)))
+            return real(draw, at, text, font=font, **kwargs)
 
         with mock.patch.object(ve_bang.ImageDraw.ImageDraw, "text", spy):
-            self.opened({**TABLE, "dong": [["Tên rất dài " * 9, 10**12 - 1, 10**12 - 1]], "tong": [10**13 - 1, 10**13 - 1]})
-        texts = [item[0] for item in drawn]
-        for number in ("999.999.999.999", "9.999.999.999.999"):
-            self.assertEqual(texts.count(number), 2)
-        for _text, _y, left, right in drawn:
-            self.assertTrue(left >= 0 and right <= ve_bang.WIDTH, _text)
-        for text, y, left, right in drawn:
-            for other, other_y, other_left, other_right in drawn:
-                if (text, left) != (other, other_left) and y == other_y:
-                    self.assertTrue(right <= other_left or other_right <= left, f"{text} đè {other}")
+            self.opened(table, **options)
+        return out
 
-    def test_wrap_cuts_only_what_does_not_fit(self):
-        font = NS(getlength=len)
-        self.assertEqual(ve_bang.wrap("AA BB CC", font, 5), ["AA BB", "CC"])
-        self.assertEqual(ve_bang.wrap("AA BB CC DD EE", font, 5, 2), ["AA BB", "CC D…"])
-        self.assertEqual(ve_bang.wrap("ABCDEFGH", font, 5), ["ABCD…"])
-        self.assertEqual(ve_bang.wrap("", font, 5), ["–"])
+    def test_nothing_is_cut_off_or_drawn_over(self):
+        long = [["Tên rất dài " * 9, 99_999_999_999, 99_999_999_999]]
+        days = {"so": [None], "vang": 30, "do": 60}
+        for more, options in (({}, {}), ({}, {"exact": True}), ({"lon": 1}, {"exact": True}), ({"ngay": days}, {})):
+            drawn = self.drawn({**TABLE, "dong": long, "muc": ["high"], "tong": [99_999_999_999, 99_999_999_999], **more}, **options)
+            for text, _y, left, right in drawn:
+                self.assertTrue(left >= 0 and right <= ve_bang.WIDTH, text)
+            for text, y, left, right in drawn:
+                for other, other_y, other_left, other_right in drawn:
+                    if (text, left) != (other, other_left) and y == other_y:
+                        self.assertTrue(right <= other_left + 1 or other_right <= left + 1, f"{text} đè {other}")
+        self.assertIn("99.999.999.999", [item[0] for item in self.drawn({**TABLE, "dong": long, "muc": ["high"]}, exact=True)])
 
-    def test_empty_cell_is_a_dash_not_zero(self):
-        self.assertEqual((ve_bang.shown("tien", None), ve_bang.shown("tien", 0), ve_bang.shown("ngay", "01/11/2026")), ("–", "0", "01/11/2026"))
+    def test_says_how_many_are_shown_and_the_unit_of_whole_numbers(self):
+        texts = [item[0] for item in self.drawn({**TABLE, "khop": 9}, exact=True)]
+        self.assertIn("Hiện 2 trong 9 khách · Đơn vị: đồng", texts)
+        self.assertNotIn("Hiện 2 trong 2 khách", [item[0] for item in self.drawn(TABLE)])
+
+    def test_han_characters_use_the_other_font(self):
+        asked = []
+
+        def font(bold, size, han):
+            asked.append(han)
+            return self.font(bold, size, han)
+
+        ve_bang.png({**TABLE, "dong": [["Khách 东亚", 1, 1]], "muc": ["ok"]}, font=font)
+        self.assertEqual(set(asked), {False, True})
 
 
 class ProtocolTests(unittest.TestCase):
@@ -230,13 +315,17 @@ class SendTests(unittest.TestCase):
         base = Path(folder.name)
         self.cfg = config.from_env({"WEBDEBIT_ZALO_BOT": "1", "WEBDEBIT_ZALO_BOT_STATE": str(base), "WEBDEBIT_ZALO_BOT_USERS": str(base / "u.json"),
                                     "WEBDEBIT_ZALO_BOT_SOCKET": str(base / "k.sock")})
-        self.asked = []
-        patches = mock.patch.object(ve_bang, "available", lambda: True), mock.patch.object(ve_bang, "png", lambda _table: PNG)
+        self.asked, self.exact = [], []
+        patches = mock.patch.object(ve_bang, "available", lambda: True), mock.patch.object(ve_bang, "png", self.paint)
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
 
-    def ask(self, *, gui_anh=True, ok=True, bang=True, outcome="answered"):
+    def paint(self, _table, *, exact):
+        self.exact.append(exact)
+        return PNG
+
+    def ask(self, *, gui_anh=True, ok=True, bang=True, outcome="answered", text="khách nào trễ từ 3 tháng"):
         def answer(_user, _question, history, **options):
             self.asked.append((options, list(history)))
             return model.Answer("Có 2 khách trễ.", outcome, body="Có 2 khách trễ.", bang=TABLE if bang and options.get("pictures") else None)
@@ -250,7 +339,7 @@ class SendTests(unittest.TestCase):
             service.on_line(json.dumps(hello).encode())
             for n in (1, 2):
                 message = {"v": 1, "type": "message", "msg_id": f"m{n}", "thread_id": "1111", "from_id": "1111", "ts": int(NOW * 1000),
-                           "kind": "text", "text": "khách nào trễ từ 3 tháng"}
+                           "kind": "text", "text": text}
                 service.on_line(json.dumps(message).encode())
                 while service._tasks:
                     await asyncio.gather(*service._tasks)
@@ -270,6 +359,11 @@ class SendTests(unittest.TestCase):
         self.assertEqual(self.asked[0][0], {"pictures": True})
         self.assertIn("1. Khách A", self.asked[1][1][0][1])
         self.assertNotIn("du_lieu", json.dumps(logs))
+
+    def test_exact_numbers_only_when_asked_for(self):
+        self.ask()
+        self.ask(text="danh sách khách trễ, ghi số chính xác")
+        self.assertEqual(self.exact, [False, False, True, True])
 
     def test_picture_not_sent_then_the_list_goes_as_text(self):
         _service, writer, logs = self.ask(ok=False)

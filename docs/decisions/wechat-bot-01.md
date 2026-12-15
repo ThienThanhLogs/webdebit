@@ -12,7 +12,7 @@ Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([
 4. **Dùng nguyên bộ não bot Zalo:** công cụ chỉ đọc, bộ kiểm số, quyền theo login trên web, nhật ký 90 ngày, danh sách trường Q5. Chạy thành tiến trình riêng, có thư mục, danh sách người hỏi và hạn mức riêng.
 5. **Hạn mức riêng 1 USD/ngày**, ngoài 10 USD/ngày của bot Zalo và ô chat web (Q4).
 6. **Mỗi người hỏi có một bot iLink riêng**, tự quét QR bằng nick của mình; một kênh giữ mọi bot, một bộ não, một hạn mức chung. Mới là phần kênh: thêm từng người vẫn hỏi lại người dùng như mục 3. Chỉ mở cho nhân viên có login web.
-7. **Câu trả lời là danh sách khách nợ thì kèm ảnh bảng** (15/12/2026). Bot viết một, hai câu tóm tắt rồi gửi một ảnh có tên, tổng nợ và số đang hỏi (đã trễ, quá hạn…) của từng khách. Câu chỉ có một con số vẫn là chữ. Máy vẽ ảnh từ số trong sổ, model không gõ hay vẽ số nào. Ảnh in giờ lấy số. Không vẽ hay không gửi được ảnh thì bot gửi danh sách đó bằng chữ. WeChat trước, Zalo sau. Sửa câu "chỉ tin chữ" của mục 3 ở chiều bot gửi đi; người hỏi gửi ảnh vào thì bot vẫn chưa đọc.
+7. **Câu trả lời là danh sách khách nợ thì kèm ảnh bảng** (15/12/2026). Bot viết một, hai câu tóm tắt rồi gửi một ảnh có tên, tổng nợ và số đang hỏi (đã trễ, quá hạn…) của từng khách. Câu chỉ có một con số vẫn là chữ. Máy vẽ ảnh từ số trong sổ, model không gõ hay vẽ số nào. Ảnh trình bày đúng như màn Tổng quan của web ở khổ điện thoại (người dùng yêu cầu cùng ngày) và in giờ lấy số. Không vẽ hay không gửi được ảnh thì bot gửi danh sách đó bằng chữ. WeChat trước, Zalo sau. Sửa câu "chỉ tin chữ" của mục 3 ở chiều bot gửi đi; người hỏi gửi ảnh vào thì bot vẫn chưa đọc.
 
 ## Rủi ro đã nêu
 
