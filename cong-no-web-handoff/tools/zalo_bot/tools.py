@@ -19,7 +19,6 @@ import datetime as dt
 import json
 import re
 import time
-import unicodedata
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -27,8 +26,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import bang_gia as price_rows
-from . import lookup, mat_hang, phan_trang, so_con_viec
+from . import chon_so, lookup, mat_hang, phan_trang, so_con_viec, tai_lieu
 from .config import User
+from .lookup import fold
 from .webapi import ApiError, Route, WebApi
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -199,12 +199,6 @@ class Tool:
                 "input_schema": {"type": "object", "properties": self.params, "required": list(self.required), "additionalProperties": False}}
 
 
-def fold(text: str) -> str:
-    """Chữ thường, bỏ dấu tiếng Việt, gộp khoảng trắng: để tìm tên khách không phân biệt dấu."""
-    plain = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
-    return " ".join("".join(ch for ch in plain if unicodedata.category(ch) != "Mn").split())
-
-
 CODE_KEYS = frozenset({"reason", "error"})
 CODE = re.compile(r"[A-Za-z0-9_]{1,60}")
 
@@ -303,8 +297,11 @@ def _names(ctx: Context) -> dict[int, dict]:
 
 
 def _name(ctx: Context, customer: int) -> str | None:
-    row = _names(ctx).get(customer)
-    return (row.get("display_name") or row.get("name")) if row else None
+    """Tên sổ để nói với người hỏi (`chon_so.labels`): hai sổ không trùng tên."""
+    shown = ctx.memo.get(("ten_so",))
+    if not isinstance(shown, dict):
+        shown = ctx.memo[("ten_so",)] = chon_so.labels(list(_names(ctx).values()))
+    return shown.get(customer)
 
 
 def _book(ctx: Context, customer: int, page: str, path: str, data: object) -> dict:
@@ -313,24 +310,24 @@ def _book(ctx: Context, customer: int, page: str, path: str, data: object) -> di
 
 # ---- Công cụ người dùng thường (sáu trang của QUYEN-01) ----
 
+# Bot thêm vào tham số (`model.BookGate.asked_name`), không có trong lược đồ model thấy: mã sổ người hỏi vừa đáp "đúng", và tên do model tự sửa.
+AGREED, GUESSED = "so_da_xac_nhan", "ten_tu_sua"
+
+
 def tim_khach(ctx: Context, args: dict) -> dict:
     query = args.get("ten")
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 100:
         raise ToolError("ten_sai")
-    found = []
-    for row in _names(ctx).values():
-        names = [row.get("name"), row.get("display_name"), *(row.get("aliases") or [])]
-        score, match = lookup.name_match(query, names)
-        if score:
-            found.append({"khach_id": row["id"], "ten": row.get("display_name") or row.get("name"), "mat_hang": row.get("commodity"),
-                          "van_chuyen": row.get("transport_mode"), "trang_thai": row.get("status"), "kieu_khop": match, "score": score})
-    if any(item["kieu_khop"] != "fuzzy" for item in found):
-        found = [item for item in found if item["kieu_khop"] != "fuzzy"]
-    found.sort(key=lambda item: (-item["score"], item["khach_id"]))
-    uncertain = len(found) > 1 or bool(found and found[0]["kieu_khop"] in ("fuzzy", "initials"))
+    agreed = _names(ctx).get(args[AGREED]) if AGREED in args else None
+    picked, sure = ([(agreed, "xac_nhan", 100)], True) if agreed else chon_so.find(query, list(_names(ctx).values()))
+    sure = sure and not args.get(GUESSED)
+    found = [{"khach_id": row["id"], "ten": _name(ctx, row["id"]), "mat_hang": row.get("commodity"), "van_chuyen": row.get("transport_mode"),
+              "trang_thai": row.get("status"), "kieu_khop": match, "score": score} for row, match, score in picked]
+    near = bool(args.get(GUESSED)) or (bool(found) and all(item["kieu_khop"] not in ("exact", "full", "ma_so") for item in found))
+    tip = ("Không có sổ nào đủ các chữ này: nói không thấy đúng tên đó, rồi hỏi có phải một trong các sổ gần giống" if near else
+           "Nhiều sổ khớp: ghi tên từng sổ kèm mặt hàng, cảng/bộ và hỏi người dùng muốn sổ nào")
     return {**ctx.stamp("Tìm khách", None), "so_ket_qua": len(found), "khach": found[:10],
-            "can_chon": uncertain, "so_khong_hien": max(0, len(found) - 10),
-            **({"goi_y": "Tên chưa chắc: đưa lựa chọn và hỏi người dùng muốn sổ nào"} if uncertain else {})}
+            "can_chon": bool(found) and not sure, "so_khong_hien": max(0, len(found) - 10), **({"goi_y": tip} if found and not sure else {})}
 
 
 def tong_quan(ctx: Context, args: dict) -> dict:
@@ -417,7 +414,8 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
     rows.sort(key=lambda row: (order(row), row["customer_id"]))
     picked = [{"khach_id": row["customer_id"], "ten": row.get("name"), "mat_hang": row.get("commodity"), "no_vnd": row.get("outstanding_vnd"),
                "qua_han_vnd": row.get("overdue_vnd"), "qua_han_lau_vnd": row.get("long_overdue_vnd"), "thang_no_cu_nhat": row.get("oldest_open_month"),
-               "tra_lan_cuoi": row.get("last_receipt_date"), "so_ngay_tu_lan_tra": row.get("pay_days"), "muc": row.get("risk")}
+               "tra_lan_cuoi": row.get("last_receipt_date"), "tra_lan_cuoi_chinh_xac": row.get("last_receipt_exact"),
+               "so_ngay_tu_lan_tra": row.get("pay_days"), "muc": row.get("risk")}
               | ({"tre_vnd": str(late[row["customer_id"]])} if late else {}) for row in rows]
     result = {**ctx.stamp("Tổng quan", "/dashboard-v7.html", debt), **time_filter, "loc": loc, "xep": xep, "mat_hang": goods,
               "tong_no_khop_vnd": str(sum(_vnd(row.get("outstanding_vnd")) for row in rows)),
@@ -477,6 +475,22 @@ def _in_month(row: dict, month: str) -> bool:
     return any(isinstance(value, str) and value.startswith(month) for key, value in row.items() if "date" in key or "month" in key)
 
 
+VAT_BASES = {"price": "trên đơn giá", "row": "trên cả chuyến (giá và phụ phí, trừ bảo hiểm)"}
+
+
+def _vat(ledger: object, month: str | None) -> dict:
+    """VAT của sổ ở một tháng (VAT-SO-01), như `vatAt` của trang Sổ khách: mốc cuối có tháng bắt đầu không sau tháng đó; không có là không tính."""
+    marks = ledger.get("vat") if isinstance(ledger, dict) else None
+    if not isinstance(marks, list) or month is None:
+        return {}   # không đọc được thì không nói có hay không
+    last = None
+    for mark in marks:
+        if isinstance(mark, dict) and str(mark.get("from_month") or "9999")[:7] <= month:
+            last = mark if last is None or str(mark["from_month"]) >= str(last["from_month"]) else last
+    base = VAT_BASES.get(str((last or {}).get("base")))
+    return {"vat": "có", "vat_tinh": base, "vat_pct": (last or {}).get("rate_pct"), "vat_tu_thang": str((last or {}).get("from_month"))[:7]} if base else {"vat": "không"}
+
+
 def so_khach_thang(ctx: Context, args: dict) -> dict:
     customer = _customer_id(args)
     month = _pattern(args, "thang", MONTH, required=True)
@@ -494,7 +508,7 @@ def so_khach_thang(ctx: Context, args: dict) -> dict:
     if not isinstance(locked, bool):
         locked = month != today if MONTH.fullmatch(today) else None
     return {**_book(ctx, customer, "Sổ khách", f"/so-khach-v7-live.html?customer={customer}&month={month}", data), "thang": month,
-            "thang_khoa": locked,
+            "thang_khoa": locked, **_vat(data, month),
             "tong_no_vnd": data.get("total_outstanding_vnd"), "thang_nay": compact(summary, "so_khach_thang"),
             "chuyen": compact(pick("trips"), "so_khach_thang"), "phieu_thu": compact(pick("receipts"), "so_khach_thang"),
             "dieu_chinh": compact(pick("adjustments"), "so_khach_thang")}
@@ -586,6 +600,40 @@ def bao_cao_thang(ctx: Context, args: dict) -> dict:
     return out
 
 
+def so_cont_khach(ctx: Context, args: dict) -> dict:
+    """Số cont từng khách đi trong một tháng (16/12/2026), đếm như cột Web của Báo cáo tháng: chuyến có số cont, ngày chuyến trong
+    tháng, trên mọi sổ. Danh sách đủ khách rồi mới cắt theo `toi_da`; có `khach_id` thì chỉ khách đó (không có chuyến là 0)."""
+    month = _pattern(args, "thang", MONTH) or _vn_today(ctx).strftime("%Y-%m")
+    limit = args.get("toi_da", 10)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= LIST_MAX:
+        raise ToolError("toi_da_sai")
+    only = _customer_id(args) if args.get("khach_id") is not None else None
+    data = ctx.get("report", month=month)
+    customers = data.get("customers") if isinstance(data, dict) else None
+    if not isinstance(customers, list):
+        raise ToolError("khong_co_bao_cao_thang")
+    rows, unbooked = [], 0
+    for item in customers:
+        trips = [trip for row in item.get("rows") or [] if isinstance(trip := row.get("web"), dict) and str(trip.get("date", "")).startswith(month)]
+        book = item.get("book_id")
+        unbooked += item.get("web_chua") or 0
+        if book is None or not trips or only not in (None, book):
+            continue
+        rows.append({"khach_id": book, "ten": _name(ctx, book) or item.get("name"), "mat_hang": item.get("commodity"), "so_cont": len(trips),
+                     "so_cont_cho_kiem": sum(trip.get("status") == "pending_review" for trip in trips)})
+    rows.sort(key=lambda row: (-row["so_cont"], fold(row["ten"] or "")))
+    note = ("so_cont đếm chuyến có số cont, ngày chuyến trong tháng, đã vào sổ web (gồm so_cont_cho_kiem chưa tính tiền); không gồm dịch vụ lẻ "
+            "không có cont. so_cont_booking_chua_vao_so: cont booking báo mà sổ web chưa có, mọi khách. "
+            "Kể từng khách thì mở đầu bằng tong_so_cont, so_khach; còn khách chưa kể thì cuối câu ghi so_khach_con_lai, so_cont_con_lai")
+    if only is not None:
+        found = rows[0] if rows else {"mat_hang": (_names(ctx).get(only) or {}).get("commodity"), "so_cont": 0, "so_cont_cho_kiem": 0}
+        return {**_book(ctx, only, "Báo cáo tháng", f"/bao-cao-thang.html?month={month}", data), **found, "thang": month, "ghi_chu_bot": note.split(". ")[0]}
+    picked = rows[:limit]
+    return {**ctx.stamp("Báo cáo tháng", f"/bao-cao-thang.html?month={month}", data), "thang": month, "so_khach": len(rows),
+            "tong_so_cont": sum(row["so_cont"] for row in rows), "khach": picked, "so_khach_con_lai": len(rows) - len(picked),
+            "so_cont_con_lai": sum(row["so_cont"] for row in rows[limit:]), "so_cont_booking_chua_vao_so": unbooked, "ghi_chu_bot": note}
+
+
 def lan_cuoi_noi_chuyen(ctx: Context, args: dict) -> dict:
     query = args.get("ten")
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 100 or re.search(r"[\x00-\x1f&#]", query):
@@ -673,6 +721,8 @@ def tim_container(ctx: Context, args: dict) -> dict:
                                 "sổ). tinh_tien: da_tinh đã cộng vào nợ (tien_chuyen_vnd gồm VAT), chua_co_gia chưa có giá nên chưa "
                                 "cộng, cho_kiem chờ kiểm (ngoài số dư), so_goc tiền tính theo sổ gốc (xem trên Sổ khách), khong_ro "
                                 "không đọc được. con_nua = true: còn chuyến khác, hỏi người dùng gõ đủ số cont."}
+    if len({row["container"] for row in rows}) == 1:
+        out["container"] = rows[0]["container"]   # câu trả lời hay nhắc lại số cont
     owners = {row["khach_id"] for row in rows}
     if len(owners) == 1:
         customer = rows[0]["khach_id"]
@@ -687,87 +737,15 @@ def tim_container(ctx: Context, args: dict) -> dict:
 
 # ---- Tầng B: tra quy tắc và tài liệu (PR-3b) ----
 
-DOC_STOP = frozenset({"la", "cua", "va", "co", "khong", "gi", "nao", "the", "nhu", "cho", "de", "duoc", "trong", "khi", "thi", "mot",
-                      "cac", "nhung", "voi", "ve", "tai", "sao", "bao", "nhieu", "minh", "ban", "toi", "dung", "lam", "can"})
-DOC_CHARS = 800
-# Cách dùng từng màn (6/12/2026): bản đồ tính năng của skill kiem-chung-web chỉ lấy hai mục cho người dùng; mục ảnh chụp và
-# "Chỗ hay lừa" là chữ cho máy lái thử, không đưa bot. Trang ghi tạm khi web dừng là hướng dẫn người nhập (GHI-TAM-01).
-MAP_DIR = Path(".claude/skills/kiem-chung-web/man")
-MAP_SECTIONS = frozenset({"Có gì", "Vào bằng đường nào"})
-GUIDES = ("docs/ghi-tam-khi-web-dung.md",)
-_doc_cache: dict[str, list[tuple[str, str, str, str, str]]] = {}
-
-
-def _doc_chunks(root: Path) -> list[tuple[str, str, str, str, str]]:
-    """Đoạn văn của `docs/business-rules.md`, `docs/decisions.md`, `docs/decisions/*.md`, `specs/*.md`, hướng dẫn người dùng
-    (`GUIDES`) và hai mục cho người dùng của bản đồ màn (`MAP_DIR`, mục `MAP_SECTIONS`, tên mục ghi kèm tên màn) trong bản phát
-    hành: (đường dẫn, mục gần nhất, mã quyết định, chữ, chữ đã bỏ dấu). Đọc một lần mỗi tiến trình (bản phát hành đổi thì bộ não
-    chạy lại)."""
-    key = str(root)
-    if key in _doc_cache:
-        return _doc_cache[key]
-    files = [root / "docs" / "business-rules.md", root / "docs" / "decisions.md",
-             *sorted((root / "docs" / "decisions").glob("*.md")), *sorted((root / "specs").glob("*.md")),
-             *(root / guide for guide in GUIDES), *sorted(path for path in (root / MAP_DIR).glob("*.md") if path.name != "README.md")]
-    chunks = []
-    for path in files:
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        rel = path.relative_to(root).as_posix()
-        code = path.stem.upper() if path.parent.name == "decisions" else ""
-        is_map = path.parent == root / MAP_DIR
-        screen = heading = ""
-        for raw in re.split(r"\n\s*\n", text):
-            body = raw.strip()
-            if body.startswith("#"):
-                heading = body.splitlines()[0].lstrip("#").strip()
-                body = "\n".join(body.splitlines()[1:]).strip()
-                if is_map and raw.lstrip().startswith("# "):
-                    screen = heading
-            if is_map and heading not in MAP_SECTIONS:
-                continue
-            shown = f"Màn {screen}: {heading}" if is_map else heading
-            if len(body) >= 40:
-                chunks.append((rel, shown, code, body, fold(f"{shown} {body}")))
-    _doc_cache[key] = chunks
-    return chunks
-
-
-def _is_guide(rel: str) -> bool:
-    """Đoạn hướng dẫn người dùng: trang trong `GUIDES` hay mục của bản đồ màn."""
-    return rel in GUIDES or rel.startswith(MAP_DIR.as_posix() + "/")
-
-
 def tra_tai_lieu(ctx: Context, args: dict) -> dict:
     query = args.get("tu_khoa")
     if not isinstance(query, str) or not 2 <= len(query.strip()) <= 200:
         raise ToolError("tu_khoa_sai")
-    words = sorted({word for word in re.split(r"[^a-z0-9-]+", fold(query)) if len(word) >= 2 and word not in DOC_STOP})
-    if not words:
-        raise ToolError("tu_khoa_sai")
-    chunks = _doc_chunks(ctx.docs_root) if ctx.docs_root else []
-    if not chunks:
-        raise ToolError("khong_co_tai_lieu")
-    scored = []
-    for rel, heading, code, text, folded in chunks:
-        hits = sum(1 for word in words if word in folded)
-        if hits:
-            scored.append((hits, -len(text), rel, heading, code, text))
-    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    picked = scored[:5]
-    # Câu "làm sao, bấm ở đâu": đoạn hướng dẫn dùng màn thường dài hơn đoạn spec cùng số từ khớp nên bị đẩy khỏi năm đoạn đầu.
-    # Giữ tối đa 2 chỗ cho đoạn hướng dẫn khớp gần bằng đoạn tốt nhất (thiếu tối đa một từ), thay các đoạn cuối.
-    top = scored[0][0] if scored else 0
-    room = 2 - sum(1 for item in picked if _is_guide(item[2]))
-    extra = [item for item in scored[5:] if _is_guide(item[2]) and item[0] >= top - 1][:max(room, 0)]
-    if extra:
-        picked = picked[:5 - len(extra)] + extra
-    best = [{"nguon": rel, "muc": heading, "ma_quyet_dinh": code or None,
-             "chu": text if len(text) <= DOC_CHARS else text[:DOC_CHARS].rstrip() + "…"}
-            for _hits, _size, rel, heading, code, text in picked]
-    return {**ctx.stamp("Tài liệu dự án", None), "tu_khoa": query.strip(), "so_doan_khop": len(scored), "doan": best,
+    try:
+        found, best = tai_lieu.search(query, ctx.docs_root)
+    except ValueError as error:
+        raise ToolError(str(error)) from None
+    return {**ctx.stamp("Tài liệu dự án", None), "tu_khoa": query.strip(), "so_doan_khop": found, "doan": best,
             "ghi_chu_bot": "đoạn trích tài liệu trong repo; quyết định ĐỀ XUẤT hay CÒN MỞ chưa là chính sách"}
 
 
@@ -1099,7 +1077,8 @@ TOOLS: tuple[Tool, ...] = (
     Tool("khoang_thoi_gian", "Đổi 'hai tháng vừa rồi', 'trên 3 tháng', 'từ 3 tháng' ra mốc lịch giờ Việt Nam. "
          "Nêu khoảng đã dùng. Riêng trễ nợ dùng danh_sach_khach tre_thang/so_sanh, không dùng tuổi ngày chuyến.",
          {"cau": {"type": "string"}}, ("cau",), khoang_thoi_gian),
-    Tool("tim_khach", "Tìm sổ khách theo tên (không cần dấu). Dùng trước mọi công cụ cần khach_id. Nhiều sổ khớp thì hỏi lại người dùng.",
+    Tool("tim_khach", "Tìm sổ khách theo tên (không cần dấu) hay mã sổ (\"sổ 12\"). Dùng trước mọi công cụ cần khach_id. Đưa đủ chữ người hỏi gõ về "
+         "khách: tên, mã HTH, mặt hàng, cảng/đường bộ. can_chon=false là chắc đúng sổ: trả lời luôn; can_chon=true thì hỏi lại.",
          {"ten": {"type": "string"}}, ("ten",), tim_khach),
     Tool("tong_quan", "Tổng nợ mọi khách, nợ theo hạn trả, quá hạn, nợ theo mặt hàng, khách nợ nhiều nhất, khách nào đang trả dư "
          "(trả nhiều hơn nợ; tên và số tiền ở viec_cho.credit), việc chờ, hôm nay (trang Tổng quan).", {}, (), tong_quan),
@@ -1122,7 +1101,7 @@ TOOLS: tuple[Tool, ...] = (
          {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id",), no_theo_thang),
     Tool("so_khach_thang", "Chuyến (số cont, booking, nơi đi/đến, shipper, hãng tàu, giá), phiếu thu, điều chỉnh của một khách trong "
          "một tháng (trang Sổ khách); `thang_khoa`: tháng đó của sổ khóa hay mở (theo từng sổ; chưa mở/khóa tay thì chỉ tháng hiện tại "
-         "mở). Câu \"tháng X (tháng trước) còn nợ bao nhiêu\" dùng `no_theo_thang` có `thang`; số dư cuối tháng chỉ khi hỏi \"cuối tháng\".", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
+         "mở); `vat`: sổ có tính VAT ở tháng đó không, tính trên gì. Câu \"tháng X (tháng trước) còn nợ bao nhiêu\" dùng `no_theo_thang` có `thang`; số dư cuối tháng chỉ khi hỏi \"cuối tháng\".", {**ID_PARAM, "thang": MONTH_PARAM}, ("khach_id", "thang"), so_khach_thang),
     Tool("lich_su_so", "Ai sửa gì trong sổ một khách: tên người làm (Máy là máy tự ghi), loại thao tác, giá trị trước → sau, lúc nào; "
          "mặc định 7 ngày gần nhất, tối đa 50 thao tác. Không có chữ ghi chú hay lý do gõ tay.",
          {**ID_PARAM, "tu_ngay": DAY_PARAM, "den_ngay": DAY_PARAM}, ("khach_id",), lich_su_so),
@@ -1140,6 +1119,10 @@ TOOLS: tuple[Tool, ...] = (
     Tool("hua_tra", "Một khách hứa trả khi nào, đã báo chuyển chưa, hứa có giữ không (`status` kept giữ, missed lỡ hẹn, pending "
          "chưa tới hẹn); `hua_lo_hen` là các lời hứa đã lỡ hẹn, mỗi dòng có tên khách. Chỉ tra từng khách.",
          ID_PARAM, ("khach_id",), hua_tra),
+    Tool("so_cont_khach", "Từng khách đi bao nhiêu cont trong một tháng, nhiều trước; kèm tổng số cont và số khách. Có `khach_id` thì số cont của "
+         "riêng khách đó. Mọi câu đếm cont, đếm chuyến theo khách dùng công cụ này, không tự đếm dòng của công cụ khác.",
+         {"thang": MONTH_PARAM, "toi_da": {"type": "integer", "description": "1-40 khách, mặc định 10"},
+          "khach_id": ID_PARAM["khach_id"]}, (), so_cont_khach),
     Tool("bao_cao_thang", "Số chuyến theo booking, Sheet, web của một tháng; `thieu` = true để kèm danh sách chuyến thiếu (chậm hơn).",
          {"thang": MONTH_PARAM, "thieu": {"type": "boolean"}}, (), bao_cao_thang),
     Tool("lan_cuoi_noi_chuyen", "Lần cuối nhắn với khách trên Zalo (chỉ giờ và số tin, không có chữ tin).",

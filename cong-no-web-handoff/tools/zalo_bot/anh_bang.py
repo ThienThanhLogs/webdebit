@@ -27,7 +27,7 @@ LINE = ("Kênh này gửi được ảnh bảng. Câu hỏi xin danh sách khác
         "đứng đầu; không liệt kê các khách còn lại. Rồi thêm một dòng cuối [[bang tM]], tM là mã kết quả danh_sach_khach đó: bot thay dòng này "
         "bằng ảnh có tên, tổng nợ và số đang hỏi của mọi khách khớp, gồm cả khách chưa hiện trong kết quả, nên đừng mời xem tiếp. Chỉ ghi thêm "
         "số khách khi hỏi ai nhất ([[bang tM 10]]) hay xin đúng số khách ([[bang tM 5]]). Mọi câu khác (hỏi có bao nhiêu khách, tổng bao "
-        "nhiêu, một khách có tên, hay chỉ có một hai khách khớp) thì trả lời như thường, không có dòng đó. Không nói với người hỏi vì sao có "
+        "nhiêu, một khách có tên, cần gọi hay cần đòi ai, hay chỉ có một hai khách khớp) thì trả lời như thường, không có dòng đó. Không nói với người hỏi vì sao có "
         "ảnh hay không có ảnh.\n")
 ORDER_SAID = {"no": "xếp theo tổng nợ", "qua_han": "xếp theo quá hạn", "lau_chua_tra": "lâu chưa trả trước", "no_cu": "nợ cũ trước"}
 SORTED_BY = {"qua_han": "qua_han_vnd", "lau_chua_tra": "tra_lan_cuoi", "no_cu": "thang_no_cu_nhat"}   # cột gạch chân như Tổng quan

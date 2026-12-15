@@ -284,7 +284,7 @@ class HermesAnswerer:
         out.prefetched = len(ready)
         ticket = self.sessions.open(ctx, question, [*seed, *(lookup.result for lookup in ready)],
                                     [*recipe, *((lookup.name, lookup.args) for lookup in ready)], [lookup.name for lookup in ready],
-                                    text_only=not screens)
+                                    text_only=not screens, history=history)
         watch = StepWatch(self.sessions, ticket, progress, sent=len(extra)) if progress is not None else None
         try:
             result = self._run(ticket, question, history, started, out, asker.role, previous, ready, think, screens, who)

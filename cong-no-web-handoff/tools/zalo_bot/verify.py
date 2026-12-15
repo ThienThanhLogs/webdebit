@@ -208,6 +208,23 @@ def _render(kind: str, value: object) -> str | None:
     return None
 
 
+def _where(result: object, key: str, index: int) -> str:
+    """Chỗ trống trỏ nhầm tầng ("{t1.container}" khi số cont nằm trong `chuyen`): tối đa ba chỗ có trường cùng tên, để model sửa đúng trong lượt
+    trả lại duy nhất (16/12/2026: câu "cont này của khách nào" hay thành "Chưa chắc số này")."""
+    found: list[str] = []
+
+    def walk(node: object, path: str) -> None:
+        items = node.items() if isinstance(node, dict) else enumerate(node) if isinstance(node, list) else ()
+        for name, value in items:
+            if len(found) < 3 and str(name) == key and not isinstance(value, (dict, list)) and value is not None:
+                found.append(f"{{t{index}{path}.{name}}}")
+            walk(value, f"{path}.{name}")
+
+    if not key.isdigit():
+        walk(result, "")
+    return f" (trường này ở {', '.join(found)})" if found else ""
+
+
 def fill(draft: str, results: list[object]) -> tuple[str, list[tuple[int, int]]]:
     """Điền chỗ trống bằng giá trị trong kết quả công cụ (đánh số từ 1 theo thứ tự gọi). Trả chữ đã điền và các khoảng được
     che khi kiểm số: phần điền từ trường tiền và tên. Ngày, số đếm, tỉ lệ vẫn đi qua bộ kiểm như chữ model viết."""
@@ -222,7 +239,7 @@ def fill(draft: str, results: list[object]) -> tuple[str, list[tuple[int, int]]]
         try:
             value = _lookup(results[index - 1], path)
         except KeyError:
-            raise FillError(match.group(0)) from None
+            raise FillError(match.group(0) + _where(results[index - 1], path[-1], index)) from None
         kind = placeholder_kind(path)
         if kind is None:
             raise FillError(f"{match.group(0)} (trường này không trích được; tiền, tên sổ, ngày, số đếm mới được)")
