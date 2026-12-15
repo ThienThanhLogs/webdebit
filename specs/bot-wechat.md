@@ -4,14 +4,17 @@ Quyết định: [`WECHAT-BOT-01`](../docs/decisions/wechat-bot-01.md). Cài và
 
 ## Luồng
 
-Người dùng nhắn chữ cho bot trong WeChat. Bot chào một lần, tra sổ rồi trả lời chừng 10–20 giây sau, tối đa 3 câu như trên Zalo. Nhắn "sai …" trong 30 phút sau câu trả lời là báo sai. Ảnh, giọng nói, tệp nhận một câu cố định nói bot chỉ đọc chữ. Người ngoài danh sách không được trả lời.
+Người dùng nhắn chữ cho bot trong WeChat. Bot chào một lần, tra sổ rồi trả lời chừng 10–20 giây sau, tối đa 3 câu như trên Zalo. Nhắn "sai …" trong 30 phút sau câu trả lời là báo sai. Người hỏi gửi ảnh, giọng nói hay tệp thì nhận một câu cố định nói bot chỉ đọc chữ. Người ngoài danh sách không được trả lời.
+
+Câu trả lời là danh sách từ 3 khách nợ trở lên thì bot gửi một, hai câu tóm tắt, rồi một ảnh bảng (xem [Ảnh bảng](#ảnh-bảng)).
 
 ## Cấu trúc
 
 | Phần | Ở đâu | Ghi chú |
 | --- | --- | --- |
 | Kênh `v7-wechat-kenh` | `tools/zalo_bot/kenh_wechat/` | Lấy tin và gửi tin qua iLink. Dùng lại cầu nối socket, khuôn dòng và lần thử chặn mạng của kênh Zalo |
-| Bộ não `v7-wechat-bot` | `tools/v7_zalo_bot.py` | Bản chạy thứ hai của bộ não bot Zalo, không sửa code; đường dẫn và hạn mức đặt bằng biến môi trường |
+| Bộ não `v7-wechat-bot` | `tools/v7_zalo_bot.py` | Bản chạy thứ hai của bộ não bot Zalo, cùng một code; đường dẫn và hạn mức đặt bằng biến môi trường |
+| Ảnh bảng | `tools/zalo_bot/anh_bang.py`, `ve_bang.py` | Dựng bảng từ kết quả tra, vẽ PNG bằng Pillow và hai phông Noto Sans có sẵn trên `hao` |
 
 Kênh không có mã bên thứ ba nên chạy thẳng từ bản phát hành và tự chạy lại khi `current` đổi, khác kênh Zalo phải ghim tay.
 
@@ -26,6 +29,33 @@ Kênh không có mã bên thứ ba nên chạy thẳng từ bản phát hành v�
 - **Trạng thái:** bộ não chỉ có một trạng thái kênh. Còn một bot nhận tin là `online`, kèm mã lỗi của bot đang hỏng nếu có. Bot nào hỏng thì xem nhật ký kênh, ghi theo tên file tài khoản.
 - **Token** chỉ gửi tới `https://*.weixin.qq.com` và `https://*.wechat.com` (nick quốc tế được chuyển sang `ilinkai.wechat.com`). Nhật ký không có chữ tin, mã người hay token.
 
+## Ảnh bảng
+
+Quyết định: `WECHAT-BOT-01` mục 7.
+
+1. Kênh khai `gui_anh: true` trong dòng `hello`. Bộ não chỉ bật ảnh khi kênh khai vậy và máy có Pillow cùng hai phông chữ; thiếu thì mọi câu trả lời bằng chữ như trước. Kênh Zalo chưa khai nên không đổi gì.
+2. Khi bật, lời dặn của câu hỏi có thêm đoạn `anh_bang.LINE`: danh sách từ 3 khách nợ thì tra `danh_sach_khach`, viết tóm tắt và thêm dòng cuối `[[bang t1]]` (`[[bang t1 5]]` khi người hỏi xin đúng 5 khách; "ai nợ nhiều nhất" thì 10). Câu hỏi số đếm, tổng tiền hay một khách thì không có dòng đó. Bot bỏ dòng đó trước khi kiểm số; nó trỏ sai chỗ thì bản nháp bị trả lại như khi sai số.
+3. Dòng của bảng lấy từ kết quả tra đã giữ trong bộ nhớ 10 phút (`phan_trang`), nên model chỉ xem 10 khách mà ảnh vẫn đủ. Tối đa 30 khách; còn nữa thì ảnh ghi "Hiện 30 trong 34 khách".
+4. Ảnh theo đúng màn Tổng quan ở khổ điện thoại (người dùng yêu cầu 15/12/2026 sau khi xem mẫu đầu): cùng màu, cỡ chữ, thứ tự cột và cách viết số. Màu lấy từ `preview/dashboard-v7.css`, có test so; đổi bố cục hay cỡ chữ ở file đó thì sửa `ve_bang.py` cùng PR. Từ trên xuống:
+   - thanh tên: tên danh sách, giờ lấy số, cách xếp;
+   - dải tổng của **mọi** khách khớp, không chỉ khách trong ảnh: số đang hỏi, số khách, thanh và năm ô theo hạn trả. Năm ô không cộng ra đúng tổng nợ thì bỏ cả phần hạn trả;
+   - bảng khách: số thứ tự, chấm mức rủi ro, tên, số đang hỏi, Còn nợ; cột đang xếp gạch chân.
+
+| Câu hỏi về | Cột số đang hỏi |
+| --- | --- |
+| trễ N tháng (`tre_thang`) | Đã trễ |
+| trễ lâu (`loc=tre_lau`) | Trễ từ 3 tháng |
+| lâu chưa trả (`xep=lau_chua_tra`) | Trả gần nhất, viên màu theo ngưỡng của Tổng quan |
+| nợ cũ nhất (`xep=no_cu`) | Nợ từ tháng |
+| còn lại | Quá hạn |
+
+5. Tiền viết gọn như Tổng quan ("1,17 tỷ", "915,4 triệu"). Câu hỏi xin số chính xác (`zalo_chu.wants_exact`) thì bảng ghi đủ từng đồng. Phông là Noto Sans: Segoe UI của web là phông của Windows, không cài lên `hao` được.
+6. Bộ não gửi ảnh cho kênh bằng `{"v":1,"type":"send_image","ref","thread_id","du_lieu":"<base64 PNG>"}`, tính vào nhịp 6 tin mỗi phút. Kênh mã hóa AES-128-ECB, xin chỗ bằng `getuploadurl`, tải lên CDN của WeChat rồi gửi `image_item`. Ảnh không ghi đĩa ở cả hai phía.
+7. Vẽ lỗi, hết nhịp, kênh báo lỗi hay sau 60 giây chưa báo đã gửi: bot gửi danh sách bằng chữ, tối đa 10 khách. Nhật ký hỏi đáp có khóa `anh_bang`: `ok` hay mã lỗi.
+8. Ngữ cảnh câu sau có tên khách theo thứ tự trong ảnh, để hiểu "khách thứ hai".
+
+Chưa có ảnh: khách trả dư, container, phiếu thu, so sánh hai khách.
+
 ## Tiêu chí xong
 
 1. Người trong danh sách hỏi nợ một khách, số trả lời khớp web.
@@ -33,5 +63,6 @@ Kênh không có mã bên thứ ba nên chạy thẳng từ bản phát hành v�
 3. Khởi động lại kênh và bộ não, câu hỏi sau vẫn được trả lời một lần.
 4. Bot Zalo, ô chat web và Hermes Telegram chạy như trước.
 5. Nhiều người: người thứ hai quét QR và được trả lời qua bot của mình theo quyền login của mình; trong lúc đó và sau đó bot của người thứ nhất vẫn trả lời.
+6. Hỏi danh sách khách trễ nợ thì nhận một câu tóm tắt và một ảnh bảng, số trong ảnh khớp Tổng quan; hỏi một con số thì không có ảnh.
 
-Test tự động: `tools/zalo_bot/kenh_wechat/test-kenh-wechat.js` (mạng giả). Các tiêu chí trên kiểm trên `hao`, ghi trong nhật ký triển khai.
+Test tự động: `tools/zalo_bot/kenh_wechat/test-kenh-wechat.js` (mạng giả), `tests/test_zalo_bot_anh_bang.py`. Các tiêu chí trên kiểm trên `hao`, ghi trong nhật ký triển khai.

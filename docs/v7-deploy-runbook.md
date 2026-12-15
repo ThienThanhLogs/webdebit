@@ -3421,6 +3421,18 @@ Trong vài giây kênh ghi `/srv/v7/wechat-kenh/qr-link.txt`. Vẽ chữ đó th
 
 **Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh chưa canh hai unit này.
 
+**Ảnh bảng** (15/12/2026, `WECHAT-BOT-01` mục 7). Cần Pillow trong venv của bot và hai gói phông `fonts-noto-core`, `fonts-noto-cjk`; thiếu một thứ thì bot trả lời bằng chữ, không báo lỗi. Venv này bot Zalo cũng dùng, nên chỉ cài riêng Pillow: cài cả `requirements.txt` sẽ nâng luôn SDK `anthropic`, việc đó làm riêng. Ghi lại danh sách gói trước:
+
+```bash
+/opt/webdebit-zalo-bot/venv/bin/pip freeze > /srv/backups/zalo-bot-venv-$(date +%Y%m%d-%H%M).txt
+awk '/^[a-z]/{p=/^pillow==/} p' /srv/v7/auto-releases/current/cong-no-web-handoff/tools/zalo_bot/requirements.txt \
+  | /opt/webdebit-zalo-bot/venv/bin/pip install --require-hashes --no-deps --only-binary=:all: -r /dev/stdin
+systemctl restart v7-wechat-bot
+cd /srv/v7/auto-releases/current/cong-no-web-handoff/tools && /opt/webdebit-zalo-bot/venv/bin/python -c 'from zalo_bot import ve_bang; print(ve_bang.available())'
+```
+
+Lệnh cuối in `True`. Hỏi một câu danh sách thì nhật ký hỏi đáp có `"anh_bang": "ok"`; mã khác là ảnh không đi được và danh sách đã đi bằng chữ. Bỏ ảnh: `pip uninstall pillow` trong venv đó rồi khởi động lại `v7-wechat-bot`.
+
 **Hoàn tác:** `systemctl disable --now v7-wechat-kenh v7-wechat-bot`, xóa hai unit và `/etc/tmpfiles.d/v7-wechat-sock.conf`, `rm -rf /srv/v7/wechat-kenh` (token của bot). Bot Zalo, ô chat web và Hermes không liên quan.
 
 ## Hermes chat Telegram (HERMES-HAO-01)

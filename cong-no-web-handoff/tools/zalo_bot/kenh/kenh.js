@@ -65,9 +65,10 @@ async function sandboxed({ host = "127.0.0.1", port = 8780, closedPort = 9, time
 
 // Socket tới bộ não: tự nối lại (1 giây, gấp đôi tới 30 giây), giữ tin trong lúc đứt, kiểm từng lệnh bộ não gửi.
 class Bridge extends EventEmitter {
-  constructor({ socketPath, connect = (file) => net.createConnection(file), setTimer = setTimeout, clearTimer = clearTimeout, random = Math.random }) {
+  // `maxLine`: kênh nhận `send_image` thì mở trần dòng lên `core.MAX_PICTURE_LINE`; kênh Zalo chưa nhận ảnh bảng nên giữ trần cũ.
+  constructor({ socketPath, maxLine = core.MAX_LINE, connect = (file) => net.createConnection(file), setTimer = setTimeout, clearTimer = clearTimeout, random = Math.random }) {
     super();
-    Object.assign(this, { socketPath, connect, setTimer, clearTimer });
+    Object.assign(this, { socketPath, maxLine, connect, setTimer, clearTimer });
     this.backoff = new core.Backoff({ base: 1000, max: 30000, random });
     this.socket = null;
     this.queue = [];
@@ -78,7 +79,7 @@ class Bridge extends EventEmitter {
   start() {
     if (this.closed) return;
     const socket = this.connect(this.socketPath);
-    const lines = new core.LineBuffer();
+    const lines = new core.LineBuffer(this.maxLine);
     socket.setEncoding("utf8");
     socket.on("connect", () => {
       this.socket = socket;

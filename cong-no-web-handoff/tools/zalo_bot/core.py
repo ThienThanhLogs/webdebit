@@ -189,6 +189,13 @@ class Brain:
             self._asked[ref] = (msg.thread_id, msg.msg_id)
         return send_to(msg, ref, text, quote_msg_id)
 
+    def picture(self, msg: protocol.Message, data: str, now: float) -> tuple[str, bytes] | None:
+        """Lệnh gửi một ảnh (base64) vào cuộc của `msg`, kèm mã lệnh để chờ kênh báo; None: hết lượt gửi trong phút này."""
+        if not self._allow(msg.thread_id, now):
+            return None
+        ref = self._ref()
+        return ref, protocol.send_image(ref, msg.thread_id, data, group=msg.group)
+
     def room(self, thread_id: str, now: float) -> int:
         """Số tin còn gửi được vào cuộc này trong phút hiện tại (nhịp chặn 6 tin/phút)."""
         times = self._sent[thread_id]

@@ -18,7 +18,8 @@ const ilink = require("./ilink");
 
 // Dưới 0.5.0 thì bộ não không xin ảnh (`anh_zalo.kenh_reads`): tin ảnh nhận câu "chưa đọc ảnh".
 // 0.2.0 (15/12/2026): giữ nhiều tài khoản bot, mỗi người hỏi một bot.
-const VERSION = "0.2.0";
+// 0.3.0 (15/12/2026): gửi ảnh bảng (`send_image`), khai `gui_anh` trong `hello`.
+const VERSION = "0.3.0";
 const RELEASE = "/srv/v7/auto-releases/current";
 const RELEASE_CHECK_MS = 60000;
 const TICK_MS = 5000;
@@ -46,12 +47,12 @@ class Kenh {
     this.loginError = null;
     this.current = { state: "connecting", code: null };
     bridge.on("connect", () => {
-      bridge.write({ type: "hello", kenh_version: VERSION, own_id: null });
+      bridge.write({ type: "hello", kenh_version: VERSION, own_id: null, gui_anh: true });
       bridge.write({ type: "state", ...this.current });
     });
     // Câu dài đi thành nhiều lệnh `send`: mỗi cuộc gửi lần lượt để tới đúng thứ tự, cuộc này chậm không giữ cuộc khác.
     bridge.on("command", (command) => {
-      if (command.type !== "send") return;
+      if (command.type !== "send" && command.type !== "send_image") return;
       const before = this.sending.get(command.threadId) ?? Promise.resolve();
       this.sending.set(command.threadId, before.then(() => this.send(command)));
     });
@@ -120,12 +121,13 @@ class Kenh {
     this.showAll();
   }
 
-  async send({ ref, threadId, text, group }) {
+  async send({ ref, threadId, text, image, group }) {
     let result;
     try {
       const route = this.routes.get(threadId);
       if (group || !route) throw new core.KenhError("no_thread");
-      const msgId = await ilink.send(route.account.saved, ilink.userId(threadId), text, route.token, this.net);
+      const msgId = await (image ? ilink.sendImage(route.account.saved, ilink.userId(threadId), image, route.token, this.net)
+        : ilink.send(route.account.saved, ilink.userId(threadId), text, route.token, this.net));
       result = { ok: true, code: null, msg_id: msgId };
     } catch (error) {
       result = { ok: false, code: codeOf(error, "send_failed") };
@@ -221,7 +223,7 @@ async function main(env = process.env) {
   process.umask(0o077);
   const dir = env.WECHAT_KENH_STATE || "/srv/v7/wechat-kenh";
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const bridge = new Bridge({ socketPath: env.WECHAT_KENH_SOCKET || "/run/v7-wechat-sock/kenh.sock" });
+  const bridge = new Bridge({ socketPath: env.WECHAT_KENH_SOCKET || "/run/v7-wechat-sock/kenh.sock", maxLine: core.MAX_PICTURE_LINE });
   bridge.on("note", log);
   const kenh = new Kenh({ dir, bridge });
   bridge.start();

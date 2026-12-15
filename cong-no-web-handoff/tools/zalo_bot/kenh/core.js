@@ -15,6 +15,9 @@ const MAX_TEXT_IN = 4000; // bộ não cắt câu hỏi ở đây; nhắc tên n
 const MAX_MENTIONS = 20;
 const MAX_IMAGE_BYTES = 1500000; // = doc_anh.MAX_BYTES của bộ não; ảnh lớn hơn thì không tải hết, báo too_big
 const IMAGE_TIMEOUT_MS = 15000;
+const MAX_PICTURE_B64 = 2000000; // ảnh bảng bộ não gửi đi (`send_image`), = protocol.MAX_IMAGE_B64
+const MAX_PICTURE_LINE = MAX_PICTURE_B64 + 1024; // trần dòng của kênh nhận `send_image`
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 // Ảnh trong tin Zalo nằm trên CDN của Zalo; kênh chỉ tải từ các host này, qua https, không theo chuyển hướng.
 const IMAGE_HOST = /(^|\.)(zdn\.vn|zadn\.vn)$/;
 const THREAD_USER = 0; // ThreadType.User của zca-js (models/Enum.ts)
@@ -153,6 +156,13 @@ function encode(payload) {
   return `${JSON.stringify({ v: PROTOCOL_VERSION, ...payload })}\n`;
 }
 
+// Ảnh bảng trong lệnh `send_image` (WECHAT-BOT-01 mục 7): base64 của một ảnh thật, khác thì null.
+function pictureOf(value) {
+  if (typeof value !== "string" || value.length > MAX_PICTURE_B64 || !B64.test(value)) return null;
+  const body = Buffer.from(value, "base64");
+  return isImage(body) ? body : null;
+}
+
 // Một dòng bộ não gửi → lệnh đã kiểm, hoặc { drop: lý do }. Kênh không làm gì ngoài gửi tin và báo đang gõ.
 function parseCommand(raw) {
   let data;
@@ -173,8 +183,12 @@ function parseCommand(raw) {
   const group = threadType === "group";
   if (data.type === "typing") return { command: { type: "typing", threadId: data.thread_id, group } };
   if (data.type === "group_name") return { command: { type: "group_name", threadId: data.thread_id } };
-  if (data.type !== "send") return { drop: "bad_type" };
+  if (data.type !== "send" && data.type !== "send_image") return { drop: "bad_type" };
   if (typeof data.ref !== "string" || !ID.test(data.ref)) return { drop: "bad_ref" };
+  if (data.type === "send_image") {
+    const image = pictureOf(data.du_lieu);
+    return image ? { command: { type: "send_image", ref: data.ref, threadId: data.thread_id, image, group } } : { drop: "bad_image" };
+  }
   if (typeof data.text !== "string" || !data.text || data.text.length > MAX_TEXT_OUT) return { drop: "bad_text" };
   const quote = data.quote_msg_id;
   if (quote !== null && quote !== undefined && (typeof quote !== "string" || !ID.test(quote))) return { drop: "bad_quote" };
@@ -300,7 +314,7 @@ function groupPages(groups) {
 }
 
 module.exports = {
-  PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, MAX_NAME, MAX_GROUPS, GROUP_PAGE, MAX_MENTIONS, MAX_IMAGE_BYTES, ID, CODE, THREAD_USER,
+  PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, MAX_NAME, MAX_GROUPS, GROUP_PAGE, MAX_MENTIONS, MAX_IMAGE_BYTES, MAX_PICTURE_LINE, ID, CODE, THREAD_USER,
   THREAD_GROUP, kindOf, normalize, nameOf, mentionsOf, quoteOf, imageUrl, isImage, download, KenhError, encode, parseCommand, groupPages,
   LineBuffer, Backoff, CloseJudge, Recent, vnClock, idleTooLong,
 };
