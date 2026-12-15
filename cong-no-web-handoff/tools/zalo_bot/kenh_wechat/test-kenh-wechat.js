@@ -97,9 +97,11 @@ test("tin không có chữ đi lên với loại của nó, tin quá dài vẫn 
   assert.ok(Buffer.byteLength(core.encode(long)) <= core.MAX_LINE);
 });
 
-test("địa chỉ iLink ngoài weixin.qq.com bị từ chối", () => {
+test("chỉ nhận máy chủ iLink trên weixin.qq.com và wechat.com (nick quốc tế)", () => {
+  assert.equal(ilink.trustedBase("https://ilinkai.wechat.com"), "https://ilinkai.wechat.com");
   assert.equal(ilink.trustedBase("https://sz.weixin.qq.com/abc"), "https://sz.weixin.qq.com");
-  for (const bad of ["http://ilinkai.weixin.qq.com", "https://weixin.qq.com.example", "https://xweixin.qq.com", "https://a@ilinkai.weixin.qq.com",
+  for (const bad of ["http://ilinkai.weixin.qq.com", "https://weixin.qq.com.example", "https://xweixin.qq.com", "https://xwechat.com",
+    "https://wechat.com.example", "https://wechat.qq.com", "https://a@ilinkai.weixin.qq.com",
     "https://ilinkai.weixin.qq.com:8443", "khong phai url"]) {
     assert.throws(() => ilink.trustedBase(bad), { code: "bad_host" }, bad);
   }

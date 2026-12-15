@@ -21,7 +21,7 @@ Kênh không có mã bên thứ ba nên chạy thẳng từ bản phát hành v�
 - **Lấy tin:** mỗi lượt chờ 14 giây. Không có tin thì máy chủ Tencent cắt ở khoảng 15 giây bằng HTTP 524 (đo 15/12/2026), là bình thường. Mốc đọc chỉ lưu sau khi đã chuyển tin cho bộ não; tin lặp do bộ não chống trùng.
 - **Gửi tin:** lần lượt từng tin, kèm `context_token` của tin mới nhất. iLink từ chối (`-2`) thì thử lại một lần không kèm token. Quá giờ hay đứt mạng thì không gửi lại, vì không biết tin đã tới chưa.
 - **Phiên:** mã `-14` là hết phiên: báo cần quét QR, giữ tài khoản cũ, 10 phút thử lại một lần. Quét QR xong mới thay tài khoản.
-- **Token** chỉ gửi tới `https://*.weixin.qq.com`. Nhật ký không có chữ tin, mã người hay token.
+- **Token** chỉ gửi tới `https://*.weixin.qq.com` và `https://*.wechat.com` (nick quốc tế được chuyển sang `ilinkai.wechat.com`). Nhật ký không có chữ tin, mã người hay token.
 
 ## Tiêu chí xong
 

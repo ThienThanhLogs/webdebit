@@ -7,7 +7,8 @@ const crypto = require("node:crypto");
 const core = require("../kenh/core");
 
 const LOGIN_BASE = "https://ilinkai.weixin.qq.com";
-const HOST = /(^|\.)weixin\.qq\.com$/; // token bot chỉ gửi tới máy chủ của WeChat, kể cả khi iLink trả địa chỉ khác
+// Token bot chỉ gửi tới máy chủ của WeChat, kể cả khi iLink trả địa chỉ khác. Nick quốc tế được chuyển sang ilinkai.wechat.com.
+const HOST = /(^|\.)(weixin\.qq|wechat)\.com$/;
 const CHANNEL_VERSION = "2.2.0";
 const APP_HEADERS = { "iLink-App-Id": "bot", "iLink-App-ClientVersion": String((2 << 16) | (2 << 8)) };
 const CALL_MS = 15000;
@@ -36,7 +37,7 @@ function userId(thread) {
   return thread.replace(":", "@");
 }
 
-// Gốc địa chỉ iLink trả lúc quét QR: chỉ https trên weixin.qq.com, không cổng, không tài khoản.
+// Gốc địa chỉ iLink trả lúc quét QR: chỉ https trên máy chủ của WeChat (HOST), không cổng, không tài khoản.
 function trustedBase(value) {
   let url;
   try {
