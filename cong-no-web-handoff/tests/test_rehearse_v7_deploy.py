@@ -150,6 +150,16 @@ class StartupReadinessTests(unittest.TestCase):
                 self.assertNotIn('sql', state['events'])
                 self.assertEqual(state['error'], 'PostgreSQL readiness timed out')
 
+    def test_every_postgres_container_waits_for_pg_isready(self):
+        missing = set()
+        for folder in ('tools', 'tests'):
+            for path in (ROOT / folder).rglob('*.py'):
+                text = path.read_text(encoding='utf-8')
+                if 'POSTGRES_HOST_AUTH_METHOD' in text and 'pg_isready' not in text and 'wait_ready(' not in text:
+                    missing.add(path.name)
+        # v7_load_real_copy.py còn thiếu: diff có tools/v7_load* làm Deploy hao dừng ở cổng loader, sửa cùng lần đổi loader sau.
+        self.assertEqual(missing, {'v7_load_real_copy.py'})
+
 
 if __name__ == '__main__':
     unittest.main()

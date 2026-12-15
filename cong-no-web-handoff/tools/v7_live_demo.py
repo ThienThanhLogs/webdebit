@@ -7,7 +7,6 @@ import argparse
 import json
 import shutil
 import sys
-import time
 import uuid
 from datetime import date as Date
 from pathlib import Path
@@ -15,6 +14,7 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 
+from pg_v7_harness import wait_ready  # noqa: E402  (stdout reconfigured above)
 from test_pg_v7_backend import (  # noqa: E402  (stdout reconfigured above)
     DATABASE,
     FUNCTIONS,
@@ -118,14 +118,7 @@ def main() -> int:
              "--env", "POSTGRES_HOST_AUTH_METHOD=trust", IMAGE], timeout=240)
         container_id = inspect_owned(name, volume, run_id)
         require(container_id is not None, "demo container absent")
-        deadline = time.monotonic() + 90
-        while time.monotonic() < deadline:
-            logs = run(["docker", "logs", name], check=False, timeout=10)
-            if "PostgreSQL init process complete; ready for start up." in logs.stdout + logs.stderr:
-                break
-            time.sleep(0.25)
-        else:
-            raise HarnessError("PostgreSQL init marker timed out")
+        wait_ready(name)
         pg = Pg(name, run_id)
         require(pg.sql("SELECT current_database()", database="postgres").stdout.strip() == "postgres",
                 "unexpected initial database")
