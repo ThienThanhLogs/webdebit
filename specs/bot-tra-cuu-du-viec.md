@@ -8,7 +8,7 @@ Không ghi giao dịch, không đổi số dư, không tự kết luận trùng 
 | --- | --- | --- |
 | Từ Việc cần làm hỏi chuyến nào, vì sao | `chi_tiet_viec` → ledger mọi tháng → `lookup.task_rows` | Đúng ID, ngày, tháng và mã lý do; pending không lẫn thiếu giá; dòng phí lẻ không thành thiếu giá; phân trang rõ |
 | Cont ở nhiều khách, không biết trước số | `container_trung` → `/api/v7/containers/duplicates` → `find_duplicate_containers` | Ít nhất hai khách khác nhau; web và sổ gốc theo bản sửa mới nhất; bỏ xóa, loại, sổ lưu trữ; phân trang sau nhóm |
-| Tên gần đúng, viết tắt, dấu nối | `tim_khach` → `lookup.name_match` → `BookGate` | Bỏ dấu/ký tự nối, tìm alias và chữ đầu; gợi ý gần đúng dù một kết quả vẫn phải chọn; số tháng không phải mã sổ |
+| Tên gần đúng, viết tắt, dấu nối | `tim_khach` → `chon_so.find` (gợi ý gần giống: `lookup.name_match`) → `BookGate` | Bỏ dấu/ký tự nối, tìm alias, tên trên booking và chữ đầu; chỉ trả lời thẳng khi chắc đúng một sổ ([luật](zalo-bot.md)), gợi ý gần đúng dù một kết quả vẫn phải chọn; số tháng không phải mã sổ |
 | Trên/từ ba tháng; hai tháng vừa rồi | `danh_sach_khach` và `khoang_thoi_gian` | `>` khác `>=`; trễ nợ theo tháng đến hạn của Tổng quan; hai tháng lịch đã kết thúc, ghi ngày đầu/cuối; test qua năm, tháng nhuận, múi giờ VN |
 
 Quy ước “hai tháng vừa rồi” là hai tháng lịch đã kết thúc, phải nói rõ trong câu trả lời.

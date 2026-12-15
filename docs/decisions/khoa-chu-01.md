@@ -10,7 +10,7 @@ Người dùng chốt: ở **tháng đã khóa** vẫn sửa được **bốn ô
 - Mỗi lần sửa ghi Lịch sử như mọi thao tác: người làm, trước → sau.
 
 Vẫn khóa như cũ ở tháng khóa:
-- **tiền**: đơn giá, phụ phí, phiếu thu. Tháng khóa chỉ sửa tiền bằng dòng điều chỉnh, theo [`V7-SO`](v7-so.md);
+- **tiền của chuyến**: đơn giá, phụ phí, điều chỉnh. Muốn sửa giá, phụ phí hay điều chỉnh thì mở khóa tháng trước; phiếu thu vẫn nhập, sửa được ([khóa tháng 24/10/2026](khoa-thang-2026-10-24.md));
 - **ngày chuyến** (đổi ngày làm chuyến chuyển tháng) và **container** (dùng để kiểm trùng);
 - **xóa chuyến**.
 

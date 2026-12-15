@@ -7,6 +7,12 @@ import unicodedata
 from difflib import SequenceMatcher
 
 
+def fold(text: str) -> str:
+    """Chữ thường, bỏ dấu tiếng Việt, gộp khoảng trắng: để tìm tên khách không phân biệt dấu."""
+    plain = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return " ".join("".join(ch for ch in plain if unicodedata.category(ch) != "Mn").split())
+
+
 def words(value: str) -> str:
     value = unicodedata.normalize("NFKD", value.lower().replace("đ", "d"))
     return re.sub(r"[^a-z0-9]+", " ", "".join(c for c in value if not unicodedata.combining(c))).strip()

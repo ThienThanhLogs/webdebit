@@ -565,3 +565,33 @@ Chấm lại cùng ngày sau khi lên `hao`: 218/222 lượt đúng, 72/74 câu 
 bốn lượt chưa đạt là một câu: "khách nào trễ từ 3 tháng, mỗi khách nợ bao nhiêu" lúc ra tổng nợ, lúc ra phần đã trễ, cả bản cũ lẫn bản mới.
 Người dùng chốt "Sửa vậy đi" (15/12/2026): kể từng khách trễ nợ thì ghi cả tổng nợ lẫn phần đã trễ. Lời dặn nằm ở `ghi_chu_bot` của
 `danh_sach_khach` khi có `tre_thang`, không ở `cach_hieu` vì trường đó chép được ra câu trả lời; câu hỏi tổng hay số khách vẫn trả lời gọn.
+
+### Chọn đúng sổ, số cont theo khách — ĐÃ CHỐT 16/12/2026
+
+Người dùng muốn bot giỏi hơn trước khi đưa người khác dùng. Claude đọc câu hỏi thật trong nhật ký, hỏi lại 16 câu và đề xuất đợt 1: hiểu
+đúng tên khách, thêm số cont theo khách và VAT của sổ, câu "cần gọi ai", chấm bằng câu thật. Người dùng chốt: **"quan trọng là chính xác"**. Vì
+vậy bot chỉ trả lời thẳng khi chắc đúng sổ, còn lại hỏi; không tự nhớ cách gọi tắt. Cách làm từng chỗ là đề xuất của Claude.
+
+1. **Chọn sổ (`chon_so.py`):** luật ở [spec](../../specs/zalo-bot.md). Luật cũ so tên theo điểm nên có hai lỗi ngược nhau: lẳng lặng chọn một
+   sổ khi còn sổ khác cùng khớp (khách có sổ cảng và sổ bộ, hai sổ cùng mặt hàng), và hỏi lại khi người hỏi đã gõ đủ tên kèm mã hay mặt hàng.
+2. **Tên sổ trong câu trả lời:** 38 trong 257 sổ trùng tên hiển thị với sổ khác (một khách, mỗi mặt hàng một sổ) mà Zalo không có dòng "Sổ: …".
+   Các sổ đó nay gọi bằng tên sổ đầy đủ, và câu về một khách luôn ghi tên sổ.
+3. **Số cont từng khách (`so_cont_khach`)** đếm như cột Web của Báo cáo tháng. **VAT** của sổ theo tháng nằm trong `so_khach_thang`.
+4. **"Cần gọi ai":** tám khách quá hạn nhiều nhất kèm ngày trả lần cuối, nói rõ cách xếp. Không nêu lý do lỡ hẹn vì chưa khách quá hạn nào có lời
+   hứa trả ghi trên sổ.
+5. **"Trả được bao nhiêu cont":** phiếu thu không ghi trả cho cont nào nên bot nói vậy và cho số tiền, không suy ra số cont.
+6. **Tháng khóa:** bot từng trả lời theo luật cũ ("sửa bằng điều chỉnh", "mở khóa không ghi Lịch sử") vì đoạn tài liệu tìm được là bản chưa sửa,
+   mà bộ chấm vẫn cho đúng. Luật hiện hành ([khóa tháng 24/10/2026](khoa-thang-2026-10-24.md), [`KHOA-CHU-01`](khoa-chu-01.md),
+   [`V7-CSM`](v7-csm.md)) nay nằm trong lời dặn của bộ cũ; hai quyết định cũ ghi rõ vế đã đổi.
+7. **"Cont này của khách nào":** bản đang chạy trượt 4/4 lần ("Chưa chắc số này") vì model trỏ nhầm tầng của kết quả. `tim_container` trả thêm số
+   cont ở tầng ngoài; lượt trả lại của bộ kiểm số chỉ ra trường đó nằm ở đâu.
+
+Đo trên `hao` trước khi merge, mã của nhánh, chỉ đọc, không gửi ai (Sonnet 5.5):
+
+| Phép đo | Kết quả |
+| --- | --- |
+| Gõ lại tên của cả 257 sổ theo bốn cách | Không lần nào chọn nhầm sổ; gõ kèm mặt hàng và cảng/bộ: ra thẳng 241 sổ (luật cũ 63), còn lại hỏi |
+| Câu thật và câu thử chọn sổ, lượt cuối | 41/41 câu có đáp án đúng, không nhầm sổ, không hỏi thừa; 7 câu xem tay |
+| Bộ chấm 75 câu (trước khi sửa mục 6, 7) | 73 đúng; hai câu trượt: cont (mục 7) và "tháng 13" nêu thêm tổng nợ hiện tại. Hỏi lại sau khi sửa: 6/6 và 3/3 |
+
+Chưa đo riêng bằng Hermes (câu khó trên Zalo, trang Hỏi đáp); nó dùng chung công cụ và cổng chọn sổ.

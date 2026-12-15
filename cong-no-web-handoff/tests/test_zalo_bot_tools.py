@@ -104,6 +104,15 @@ DATA = {
         {"id": 4, "customer_id": 8, "kind": "promise", "amount_vnd": "1000000", "on_date": "2026-11-12", "status": "cancelled",
          "paid_vnd": "0", "cancelled_at": "2026-11-11T08:00:00+07:00"}]},
     "/api/v7/marks?customer=9": {"marks": []},
+    # KHÁCH A: hai chuyến tháng 10 (một chờ kiểm), một chuyến booking lệch ngày mà ngày web sang tháng 11; dòng cuối là chủ hàng chưa có sổ.
+    "/api/v7/report/month?month=2026-10": {"month": "2026-10", "state": "ok", "customers": [
+        {"name": "Khách A", "book_id": 7, "commodity": "Dừa", "web": 2, "web_chua": 0, "rows": [
+            {"cont": "X1", "web": {"date": "2026-10-03", "status": "confirmed"}}, {"cont": "X2", "web": {"date": "2026-10-09", "status": "pending_review"}},
+            {"cont": "X3", "web": {"date": "2026-11-01", "status": "confirmed"}}]},
+        {"name": "KHACH B", "book_id": 9, "commodity": None, "web": 3, "web_chua": 1, "rows": [
+            *({"cont": f"Y{n}", "web": {"date": f"2026-10-1{n}", "status": None}} for n in range(3)), {"cont": "Y9", "web": None}]},
+        {"name": None, "owner": "CHU LA", "book_id": None, "web": 0, "web_chua": 2, "rows": [{"cont": "Z1", "web": None}, {"cont": "Z2", "web": None}]}]},
+    "/api/v7/report/month?month=2026-09": {"error": "x"},
     # COT-PHU-PHI-02: loại phụ phí kèm số chuyến, số sổ đang dùng; events là nhật ký sửa loại (người sửa, trước → sau).
     "/api/v7/admin/fee-types": {"fee_types": [
         {"id": 1, "name": "Nâng hạ", "kind": "service", "sign": "positive", "system_key": None, "active": True, "sort": 1, "trips": 40, "books": 6},
@@ -168,12 +177,12 @@ class ToolTests(unittest.TestCase):
 
     def test_staff_only_get_the_six_user_pages_tools(self):
         staff = {tool.name for tool in tools.for_role("user")}
-        self.assertEqual(len(staff), 17)                  # thêm cont nhiều khách, khoảng thời gian, tổng nợ cuối tháng
+        self.assertEqual(len(staff), 18)                  # thêm cont nhiều khách, khoảng thời gian, tổng nợ cuối tháng, số cont từng khách
         self.assertIn("tra_tai_lieu", staff)
         self.assertIn("no_cuoi_thang", staff)             # TONG-NO-THANG-01: số cả công ty như Tổng quan, mọi login xem được
         self.assertFalse(staff & {"viec_da_lam", "may_chay", "doi_xe", "thu_chi", "nhat_ky_web", "viec_can_lam", "viec_web",
                                   "nguoi_dung_web", "loai_phu_phi", "chi_tiet_viec"})
-        self.assertEqual(len(tools.for_role("admin")), 27)
+        self.assertEqual(len(tools.for_role("admin")), 28)
         self.assertNotIn("doi_soat", tools.BY_NAME)       # WEB-CHINH-01: thôi đối chiếu Sheet sổ nợ từ 1/12/2026
         for tool in tools.TOOLS:
             schema = tool.schema()["input_schema"]
@@ -189,6 +198,26 @@ class ToolTests(unittest.TestCase):
         self.assertEqual([row["khach_id"] for row in result["khach"]], [7, 8])
         self.assertIn("goi_y", result)
         self.assertEqual(self.run_tool("tim_khach", {"ten": "khách á hai"})[0]["khach"][0]["khach_id"], 8)
+
+    def test_containers_per_customer_count_like_the_month_report(self):
+        result, error = self.run_tool("so_cont_khach", {"thang": "2026-10"})
+        self.assertFalse(error)
+        self.assertEqual([(row["khach_id"], row["so_cont"], row["so_cont_cho_kiem"]) for row in result["khach"]], [(9, 3, 0), (7, 2, 1)])
+        self.assertEqual((result["so_khach"], result["tong_so_cont"], result["so_cont_booking_chua_vao_so"]), (2, 5, 3))
+        short = self.run_tool("so_cont_khach", {"thang": "2026-10", "toi_da": 1})[0]   # cắt bớt thì nói rõ còn bao nhiêu
+        self.assertEqual((len(short["khach"]), short["so_khach_con_lai"], short["so_cont_con_lai"], short["tong_so_cont"]), (1, 1, 2, 5))
+        one = self.run_tool("so_cont_khach", {"thang": "2026-10", "khach_id": 7})[0]
+        self.assertEqual((one["ten"], one["so_cont"], one["so_cont_cho_kiem"]), ("Khách A", 2, 1))
+        self.assertEqual(self.run_tool("so_cont_khach", {"thang": "2026-10", "khach_id": 8})[0]["so_cont"], 0)   # khách không có chuyến
+        self.assertEqual(self.run_tool("so_cont_khach", {"thang": "2026-09"}), ({"loi": "khong_co_bao_cao_thang"}, True))
+        self.assertEqual(self.run_tool("so_cont_khach", {"toi_da": 0}), ({"loi": "toi_da_sai"}, True))
+
+    def test_vat_of_a_book_follows_the_last_mark_before_the_month(self):
+        marks = [{"from_month": "2026-10-01", "base": "price", "rate_pct": 8}, {"from_month": "2026-12-01", "base": "price", "rate_pct": 8},
+                 {"from_month": "2026-12-01", "base": "none", "rate_pct": 8}]
+        self.assertEqual([tools._vat({"vat": marks}, month)["vat"] for month in ("2026-09", "2026-10", "2026-11", "2026-12")], ["không", "có", "có", "không"])
+        self.assertEqual(tools._vat({"vat": marks}, "2026-11"), {"vat": "có", "vat_tinh": "trên đơn giá", "vat_pct": 8, "vat_tu_thang": "2026-10"})
+        self.assertEqual((tools._vat({"vat": []}, "2026-11"), tools._vat({}, "2026-11")), ({"vat": "không"}, {}))   # thiếu trường thì không nói
 
     def test_debt_answer_carries_money_and_link_without_sheet_status(self):
         result, error = self.run_tool("no_khach", {"khach_id": 7})
@@ -379,7 +408,7 @@ class ToolTests(unittest.TestCase):
                                                                                      "tim_container", "viec_can_lam", "danh_sach_khach",
                                                                                  "viec_web", "nguoi_dung_web", "loai_phu_phi",
                                                                                  "chi_tiet_viec", "container_trung", "khoang_thoi_gian",
-                                                                                 "no_cuoi_thang"})
+                                                                                 "no_cuoi_thang", "so_cont_khach"})
 
     def test_viec_web_lists_open_work_first_and_recent_done_without_tech_or_history(self):
         """THEO-DOI-01: việc chờ sếp quyết trước, rồi đang làm; việc đã lên mới trước; không chi tiết kỹ thuật, lịch sử, ảnh."""
@@ -494,7 +523,7 @@ class ToolTests(unittest.TestCase):
         Người dùng thường dùng được; gõ có khoảng trắng hay chữ thường vẫn ra cùng chuỗi tìm."""
         result, error = self.run_tool("tim_container", {"so": " tesu 2000201 "}, user=STAFF)
         self.assertFalse(error)
-        self.assertEqual((result["tim"], result["so_chuyen"], result["con_nua"], result["khach_id"]), ("TESU2000201", 1, False, 8))
+        self.assertEqual((result["tim"], result["container"], result["so_chuyen"], result["con_nua"], result["khach_id"]), ("TESU2000201", "TESU2000201", 1, False, 8))
         self.assertEqual(result["chuyen"], [{"khach_id": 8, "ten": "KHACH A2", "thang": "2026-11", "ngay": "2026-11-05",
                                              "container": "TESU2000201", "khop_du_so": True, "nguon": "so_web", "tinh_tien": "da_tinh",
                                              "tien_chuyen_vnd": "3300000"}])
@@ -505,7 +534,7 @@ class ToolTests(unittest.TestCase):
         từ 5/12/2026 (Q5 nới) kèm số cont đầy đủ trong sổ để người hỏi biết đúng cont nào."""
         result, error = self.run_tool("tim_container", {"so": "0020"})
         self.assertFalse(error)
-        self.assertNotIn("khach_id", result)
+        self.assertFalse({"khach_id", "container"} & set(result))
         self.assertEqual((result["trang"], result["link"], result["so_chuyen"], result["con_nua"]), ("Tìm khách (số cont)", None, 4, True))
         self.assertEqual([(row["khach_id"], row["thang"], row["nguon"], row["tinh_tien"], row["khop_du_so"]) for row in result["chuyen"]],
                          [(8, "2026-11", "so_web", "chua_co_gia", False), (8, "2026-11", "cho_kiem", "cho_kiem", False),

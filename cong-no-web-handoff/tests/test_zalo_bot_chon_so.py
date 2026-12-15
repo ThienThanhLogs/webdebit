@@ -1,0 +1,168 @@
+"""Chọn sổ theo tên người hỏi gõ (chon_so.py, 16/12/2026): chắc mới trả lời thẳng, còn lại hỏi. Tên sổ ở đây là tên giả."""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "tools"))
+
+from zalo_bot import chon_so, model, tools
+
+
+def book(ident, name, shown=None, goods=None, mode=None, aliases=None, booking=None):
+    return {"id": ident, "name": name, "display_name": shown, "aliases": aliases, "booking_names": booking, "commodity": goods, "transport_mode": mode}
+
+
+ROWS = [
+    book(1, "MAU LINH-SR", "MAU LINH HTH907", "Sầu riêng", "CANG"),
+    book(2, "DUONG BO MAU LINH HTH992- SRDL", "MAU LINH HTH992", "Sầu riêng", "BO"),
+    book(3, "TRUC -DỪA", "TRUC", "Dừa"),
+    book(4, "NEBO 星 -XOÀI", "NEBO", "Xoài"),
+    book(5, "XOAI NEBO", "NEBO", "Xoài", "BO"),
+    book(6, "GIA LOI MAU- CHUOI", "GIA LOI MAU", "Chuối"),
+    book(7, "SAO 泛星", None, "Sầu riêng", "CANG"),
+    book(8, "DUONG BO SAO 泛星 956", None, "Sầu riêng", "BO"),
+    book(9, "QQ", None, "Thanh long"),
+    book(10, "QQ - DỪA", "QQ", "Dừa"),
+    book(11, "QQ - A TEST 902", None, "Dừa"),
+    book(12, "HTH998- CHUOI", "HTH998", "Chuối"),
+    book(13, "A KHANG HTH913", "A KHANG 913 / A KHANG 976", "Sầu riêng", "CANG"),
+    book(907, "ZETA", None, "Mít"),
+    book(14, "JUNA 娟 902- CHUOI", "JUNA 娟 902", "Chuối", booking=["JUNA 娟 926"]),
+]
+
+
+def find(query):
+    rows, sure = chon_so.find(query, ROWS)
+    return [row["id"] for row, _, _ in rows], sure
+
+
+class FindTest(unittest.TestCase):
+    def test_every_typed_word_in_one_book_only_is_sure(self):
+        for query, ident in (("maulinh 907", 1), ("mau linh hth 907", 1), ("MAU LINH-SR", 1), ("mau linh đường bộ", 2), ("mâu linh cảng", 1),
+                             ("truc", 3), ("trúc dừa", 3), ("khách Trúc", 3), ("chuối hth998", 12), ("sao cảng", 7), ("SAO 泛星", 7), ("sao 956", 8),
+                             ("nebo xoài đi bộ", 5), ("qq a test", 11), ("QQ - DỪA", 10), ("qq thanh long", 9), ("a khang 976", 13), ("juna 926", 14),
+                             ("sổ 3", 3), ("mã 12", 12)):
+            with self.subTest(query=query):
+                self.assertEqual(find(query), ([ident], True))
+
+    def test_anything_less_asks_back(self):
+        """Hai sổ cùng khớp, một chữ không có ở sổ nào, mặt hàng khác, mới gõ một phần tên, hay chỉ một con số: không chắc."""
+        for query, some in (("mau linh", {1, 2}), ("nebo xoài", {4, 5}), ("sao", {7, 8}), ("qq", {9, 10, 11}), ("qq dừa 902", {11}),
+                            ("mau linh hn", {1, 2}), ("mau linh 908", {1, 2}), ("trúc chuối", {3}), ("gia", {6}), ("998", {12}), ("sổ 907", {1, 907})):
+            with self.subTest(query=query):
+                found, sure = find(query)
+                self.assertFalse(sure)
+                self.assertTrue(some <= set(found), found)
+
+    def test_one_book_with_its_whole_name_typed_is_the_only_suggestion(self):
+        """"a khang hn": chữ "hn" lạ nên vẫn hỏi, nhưng hỏi đúng một sổ để người hỏi chỉ cần đáp "đúng"."""
+        self.assertEqual(find("a khang hn"), ([13], False))
+        self.assertEqual(find("trúc chuối"), ([3], False))
+
+    def test_nothing_to_go_on_finds_nothing(self):
+        for query in ("", "---", "sầu riêng", "zzzzzz", "khách"):
+            with self.subTest(query=query):
+                self.assertEqual(find(query), ([], False))
+
+    def test_shared_display_names_become_distinct_labels(self):
+        labels = chon_so.labels(ROWS)
+        self.assertEqual((labels[9], labels[10]), ("QQ (Thanh long)", "QQ - DỪA"))
+        self.assertEqual((labels[4], labels[5]), ("NEBO 星 -XOÀI", "XOAI NEBO"))
+        self.assertEqual((labels[1], labels[3]), ("MAU LINH HTH907", "TRUC"))   # tên hiển thị riêng thì giữ
+        self.assertEqual(len(set(labels.values())), len(ROWS))
+        self.assertEqual(chon_so.labels([book(1, "BAN MAU -SR", "SAO KHAC 922")]), {1: "BAN MAU -SR"})   # tên hiển thị khác hẳn tên sổ
+
+
+class WidenTest(unittest.TestCase):
+    def test_words_next_to_the_name_come_back(self):
+        for question, name, want in (("trúc chuối còn nợ bao nhiêu", "trúc", "trúc chuoi"), ("chuối hth998 nợ nhiêu", "HTH998", "chuoi HTH998"),
+                                     ("đường bộ mau linh nợ bao nhiêu", "mau linh", "duong bo mau linh"), ("maulinh 907 nợ", "mau linh", "mau linh 907"),
+                                     ("sao bộ còn nợ", "sao", "sao bo")):
+            with self.subTest(question=question):
+                self.assertEqual(chon_so.widen(question, name), want)
+
+    def test_other_words_and_amounts_stay_out(self):
+        for question, name in (("trúc nhận hàng chưa", "trúc"), ("trúc đưa tiền chưa", "trúc"), ("trúc 500 triệu trả chưa", "trúc"),
+                               ("trúc bỏ hàng à", "trúc"), ("còn nợ bao nhiêu", "trúc"), ("trúc tháng 11", "trúc"), ("trúc trả 500 chưa", "trúc")):
+            with self.subTest(question=question):
+                self.assertEqual(chon_so.widen(question, name), name)
+
+
+    def test_a_word_of_the_name_the_model_dropped_comes_back(self):
+        """Model gọi với "a test", người hỏi gõ "qq a test": chữ "qq" cùng sổ đó nên được thêm lại; chữ thường thì không."""
+        self.assertEqual(chon_so.widen("qq a test còn nợ bao nhiêu", "a test", ROWS), "qq a test")
+        self.assertEqual(chon_so.widen("gia lợi mau nợ", "loi mau", ROWS), "gia loi mau")
+        self.assertEqual(chon_so.widen("khách trúc có nợ không", "trúc", ROWS), "trúc")
+        self.assertEqual(chon_so.widen("sao linh tinh vậy", "sao", ROWS), "sao")   # "linh" thuộc sổ khác, không cùng sổ SAO
+
+
+class AgreedTest(unittest.TestCase):
+    ASK = "Mình không thấy đúng tên đó. Ý bạn là SAO 泛星?"
+
+    def test_yes_picks_the_one_book_the_bot_named(self):
+        self.assertEqual(chon_so.agreed("đúng", "SAO", ROWS, "sao hn nợ nhiêu", self.ASK), 7)
+        self.assertEqual(chon_so.agreed("ừ", "a khang hn", ROWS, "a khang hn trả nợ chưa", 'Mình không thấy "a khang hn". Ý bạn là A KHANG 913 / A KHANG 976?'), 13)
+        self.assertEqual(chon_so.agreed("đúng rồi", "sao đường bộ", ROWS, "", "Ý bạn là DUONG BO SAO 泛星 956?"), 8)   # không lẫn sang SAO 泛星
+
+    def test_anything_new_in_the_question_or_two_books_named_is_not_a_yes(self):
+        two = "Bạn hỏi sổ nào? SAO 泛星 hay DUONG BO SAO 泛星 956"
+        for question, name, said in (("đúng", "SAO", two), ("đúng", "SAO", "Ý bạn là SAO hoặc DUONG BO SAO 泛星 956?"), ("không phải", "SAO", self.ASK),
+                                     ("đúng không", "SAO", self.ASK), ("đúng, nebo", "SAO", self.ASK), ("đúng", "SAO", "SAO, DUONG BO SAO 泛星 956?"),
+                                     ("sao nợ bao nhiêu", "SAO", self.ASK), ("cái đường bộ", "SAO", self.ASK), ("956", "SAO", self.ASK),
+                                     ("đúng", "TRUC", self.ASK), ("đúng", "SAO", ""), ("đúng", "", self.ASK), ("đúng", "SAO", "Bạn nói rõ tên nhé?")):
+            with self.subTest(question=question, name=name, said=said):
+                self.assertIsNone(chon_so.agreed(question, name, ROWS, "sao hn nợ nhiêu", said))
+
+
+class GateTest(unittest.TestCase):
+    def test_a_name_contained_in_another_book_is_not_a_choice(self):
+        """Câu "sao nợ bao nhiêu" có nguyên tên sổ SAO, nhưng sổ đường bộ cũng tên đó: vẫn phải hỏi."""
+        rows = [{"khach_id": 7, "ten": "SAO", "mat_hang": "Sầu riêng", "van_chuyen": "CANG"},
+                {"khach_id": 8, "ten": "DUONG BO SAO 956", "mat_hang": "Sầu riêng", "van_chuyen": "BO"}]
+        gate = model.BookGate("sao nợ bao nhiêu")
+        gate.seen("tim_khach", {"khach": rows, "can_chon": True})
+        self.assertTrue(gate.blocks("no_khach", {"khach_id": 7}))
+        self.assertTrue(gate.blocks("so_cont_khach", {"khach_id": 8}))
+        gate = model.BookGate("DUONG BO SAO 956 nợ bao nhiêu")
+        gate.seen("tim_khach", {"khach": rows, "can_chon": True})
+        self.assertEqual((gate.blocks("no_khach", {"khach_id": 7}), gate.blocks("no_khach", {"khach_id": 8})), (True, False))
+
+    def test_gate_gives_the_tool_the_full_name_the_asker_typed(self):
+        gate = model.BookGate("trúc chuối còn nợ bao nhiêu")
+        self.assertEqual(gate.asked_name({"ten": "trúc"}, ROWS), {"ten": "trúc chuoi"})
+        self.assertEqual(gate.asked_name({"ten": 5}, ROWS), {"ten": 5})
+
+    def test_a_name_the_model_changed_by_itself_is_never_sure(self):
+        """Người hỏi gõ "mau linh 908", model gọi với "mau linh 907": đúng một sổ khớp nhưng không phải chữ người hỏi gõ, nên vẫn hỏi."""
+        ctx = tools.Context(None, None, now=0)
+        ctx.memo[("customers", ())] = {"customers": ROWS}
+
+        def pick(question, name, history=()):
+            found, _ = tools.run(ctx, "tim_khach", model.BookGate(question, history).asked_name({"ten": name}, ROWS))
+            return [row["khach_id"] for row in found["khach"]], found["can_chon"]
+
+        self.assertEqual(pick("mau linh 908 nợ nhiêu", "mau linh 907"), ([1], True))
+        self.assertEqual(pick("truk nợ nhiêu", "TRUC"), ([3], True))
+        self.assertEqual(pick("maulinh 907 nợ nhiêu", "MAU LINH HTH907"), ([1], False))                        # viết khác nhưng cùng mã
+        self.assertEqual(pick("mau linh sr cảng nợ nhiêu", "mau linh sầu riêng đi cảng"), ([1], False))        # viết khác, cùng mặt hàng
+        self.assertEqual(pick("泛星公路还欠多少", "DUONG BO SAO 泛星 956"), ([8], True))                          # chữ Hán không nói cảng hay bộ
+        self.assertEqual(pick("cái đầu", "MAU LINH HTH907", [("mau linh", "MAU LINH HTH907 hay MAU LINH HTH992?")]), ([1], False))
+
+    def test_yes_reaches_the_tool_as_the_confirmed_book(self):
+        gate = model.BookGate("đúng", [("sao hn nợ nhiêu", AgreedTest.ASK)])
+        args = gate.asked_name({"ten": "sao", tools.AGREED: 3}, ROWS)   # tham số lạ model tự thêm thì bỏ
+        self.assertEqual(args, {"ten": "sao", tools.AGREED: 7})
+        ctx = tools.Context(None, None, now=0)
+        ctx.memo[("customers", ())] = {"customers": ROWS}
+        found, error = tools.run(ctx, "tim_khach", args)
+        self.assertFalse(error)
+        self.assertEqual(([row["khach_id"] for row in found["khach"]], found["can_chon"]), ([7], False))
+        unsure, _ = tools.run(ctx, "tim_khach", {"ten": "sao"})
+        self.assertTrue(unsure["can_chon"])
+        self.assertIn("ghi tên từng sổ", unsure["goi_y"])
+        self.assertIn("không thấy đúng tên", tools.run(ctx, "tim_khach", {"ten": "a khang hn"})[0]["goi_y"])
+
+
+if __name__ == "__main__":
+    unittest.main()

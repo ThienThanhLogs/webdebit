@@ -32,6 +32,16 @@ def codes(draft, results=RESULTS):
 
 
 class FillTests(unittest.TestCase):
+    def test_wrong_level_placeholder_says_where_the_field_is(self):
+        """Model trỏ nhầm tầng: lượt trả lại chỉ đúng chỗ, không chỉ báo sai."""
+        result = {"ten": "Khách A", "chuyen": [{"container": "MAU-1", "ngay": "2026-10-03"}, {"container": None}]}
+        with self.assertRaises(verify.FillError) as caught:
+            verify.fill("{t1.container} của {t1.ten}", [result])
+        self.assertEqual(str(caught.exception), "{t1.container} (trường này ở {t1.chuyen.0.container})")
+        with self.assertRaises(verify.FillError) as caught:
+            verify.fill("{t1.khong_co}", [result])
+        self.assertEqual(str(caught.exception), "{t1.khong_co}")
+
     def test_money_fields_are_formatted_like_the_web(self):
         text, spans = verify.fill("Tổng nợ {t1.tong_no_vnd}, khách {t2.rows.0.ten} nợ {t2.rows.0.no_vnd}.", RESULTS)
         self.assertEqual(text, "Tổng nợ 1.234.567.890 đ, khách Khách A nợ 350.000.000 đ.")
