@@ -30,4 +30,6 @@ Cách làm ở các mục 1–4 (container, cổng ra, socket, uid chỉ đọc)
 
 ĐÃ CHỐT 5/12/2026. ĐÃ TRIỂN KHAI trên `hao` 5/12/2026 ([nhật ký](../deploys/2026-12-05-hermes-hao.md)). Không đổi luật tiền, quyền ghi, DB, danh sách đăng nhập web hay vai trò của bộ não bot. Cài đặt theo [runbook](../v7-deploy-runbook.md#hermes-chat-telegram-hermes-hao-01) và [`TU-LAM-01`](tu-lam-01.md).
 
-CÒN MỞ: WeChat nối được nhưng có lỗi phiên khi gửi, chưa kiểm nhắn thật; MCP `rea` của PC không chạy trong container; giọng nói và trình duyệt chưa kiểm; điều khoản gói ChatGPT như trên.
+WeChat (15/12/2026): người dùng nhắn thật qua WeChat, Hermes trả lời và tra được sổ bằng cùng công cụ chỉ đọc (nền tảng không khai trong `platform_toolsets` vẫn nhận mọi MCP đang bật). Lỗi `HTTP 524` là lượt chờ không có tin, đã vá ([nhật ký](../deploys/2026-12-15-hermes-wechat.md)). Hermes chỉ gửi được sau khi người dùng nhắn trước. Tên khách và số tiền trong câu trả lời đi qua máy chủ WeChat: đã nói với người dùng ngày 15/12, kèm cách tắt; chưa có quyết định riêng.
+
+CÒN MỞ: MCP `rea` của PC không chạy trong container; giọng nói và trình duyệt chưa kiểm; điều khoản gói ChatGPT như trên.
