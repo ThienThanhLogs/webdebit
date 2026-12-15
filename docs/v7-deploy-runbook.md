@@ -3405,15 +3405,19 @@ journalctl -u v7-wechat-bot -u v7-wechat-kenh -n 20 --no-pager
 
 Chưa quét QR thì kênh ghi `state login_required no_credentials`. Bộ não ghi "chưa có thư mục socket kênh web" là đúng. Trong `status.json` của `/srv/v7/zalo-bot` kênh Zalo vẫn phải `online`.
 
-**Quét QR.** Hỏi người dùng trước: quét bằng nick đang ghép bot của Hermes thì Hermes mất phiên WeChat (thấy một lần, 15/12/2026), ghép lại Hermes thì nhiều khả năng bot này mất phiên.
+**Quét QR.** Mỗi người hỏi quét một lần bằng nick của mình và có bot riêng; các bot khác vẫn chạy trong lúc chờ quét. Hỏi người dùng trước: nick đang ghép bot khác (như Hermes) thì bot kia mất phiên (thấy một lần, 15/12/2026). Mã sống khoảng 2 phút nên chỉ tạo khi người quét đang cầm máy.
 
 ```bash
 install -o v7wechatkenh -g v7wechatkenh -m 0600 /dev/null /srv/v7/wechat-kenh/login-request
 ```
 
-Trong vài giây kênh ghi `/srv/v7/wechat-kenh/qr-link.txt`. Vẽ chữ đó thành QR trên PC bằng thư viện có sẵn (`python -c "import qrcode, sys; qrcode.make(sys.stdin.read()).save('qr.png')"`), không dán vào trang web tạo QR. Mã hết hạn thì kênh tự thay chữ mới, tối đa 3 mã trong 8 phút. Quét xong kênh lưu `account.json` và xóa `qr-link.txt`.
+Trong vài giây kênh ghi `/srv/v7/wechat-kenh/qr-link.txt`. Vẽ chữ đó thành QR trên PC bằng thư viện có sẵn (`python -c "import qrcode, sys; qrcode.make(sys.stdin.read()).save('qr.png')"`), không dán vào trang web tạo QR. Mã hết hạn thì kênh tự thay chữ mới, tối đa 3 mã trong 8 phút. Quét xong kênh xóa `qr-link.txt` và ghi nhật ký `account-2.json added` (người mới, file trống kế tiếp) hay `account.json replaced` (người đã có bot quét lại, giữ nguyên file).
 
-**Thêm người hỏi.** Mã của người vừa quét QR là khóa `owner` trong `account.json`; người khác thì nhắn bot một tin rồi lấy mã ở dòng `"outcome": "stranger"` trong `/srv/v7/wechat-bot/log/<tháng>.jsonl`. Ghi vào `users.json` theo khuôn của bot Zalo, mã đặt ở `zalo_id`, rồi `systemctl restart v7-wechat-bot`.
+**Thêm người hỏi.** Mã của người vừa quét QR là khóa `owner` trong file tài khoản mà nhật ký vừa nêu. Chưa có trong `users.json` thì bot không trả lời. Ghi vào `users.json` theo khuôn của bot Zalo, mã đặt ở `zalo_id`, login web của đúng người đó ở `login`, rồi `systemctl restart v7-wechat-bot`. Hạn mức ngày chung cho mọi người hỏi.
+
+**Gỡ một người:** bỏ dòng của họ trong `users.json` và khởi động lại `v7-wechat-bot` là bot thôi trả lời. Muốn bỏ cả bot thì `systemctl stop v7-wechat-kenh`, xóa file tài khoản có `owner` đó, rồi `start` lại (xóa lúc đang chạy thì kênh ghi lại file).
+
+**Một bot hết phiên:** nhật ký kênh ghi `<file tài khoản> login_required session_expired`; người có `owner` trong file đó quét lại QR.
 
 **Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh chưa canh hai unit này.
 
