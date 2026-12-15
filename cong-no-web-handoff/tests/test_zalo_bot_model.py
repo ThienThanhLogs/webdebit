@@ -132,6 +132,25 @@ class AnswererTests(unittest.TestCase):
                             final("Phần chưa quá hạn {t2.ket_qua_vnd}."))
         self.assertTrue(self.answer(client).text.startswith("Phần chưa quá hạn 229.500.000 đ."))
 
+    def test_calculator_takes_the_same_placeholders_as_the_answer(self):
+        """15/12/2026: lời dặn cấm gõ chữ số tiền nên model đưa chỗ trống vào `tinh`, bị `bad_value` và báo "công cụ tính bị lỗi"."""
+        ctx = tools.Context(webapi.WebApi(opener=Opener()), ADMIN, now=NOW)
+        results = [{"no_vnd": "350000000", "qua_han_vnd": "120500000", "theo_thang_vnd": {"8": "70000000"}, "so_khach": 3},
+                   {"no_vnd": "-5000000"}]
+
+        def tinh(op, *values):
+            return model.run_tool(ctx, "tinh", {"phep": op, "so": list(values)}, results, 1)
+
+        self.assertEqual(tinh("tru", "{t1.no_vnd}", "{t1.qua_han_vnd}"), ({"ket_qua_vnd": "229500000"}, False))
+        self.assertEqual(tinh("tru", "t1.no_vnd", " t2.no_vnd "), ({"ket_qua_vnd": "355000000"}, False))   # thiếu ngoặc, số âm
+        self.assertEqual(tinh("cong", "{t1.theo_thang_vnd.8}", "350000000"), ({"ket_qua_vnd": "420000000"}, False))
+        self.assertEqual(tinh("ti_le", "{t1.qua_han_vnd}", "{t1.no_vnd}"), ({"ti_le_phan_tram": "34,4"}, False))
+        for wrong in ("{t3.no_vnd}", "{t1.khong_co_vnd}", "{t1.so_khach}", "{t1.no_vnd} + 1", "123456789", "no_vnd", ""):
+            reply, error = tinh("cong", wrong, "{t1.no_vnd}")
+            self.assertTrue(error, wrong)
+            self.assertEqual(reply["goi_y"], model.CALC_HINT)      # model biết sửa thế nào, không thử mò
+        self.assertEqual(tinh("cong", "123456789")[0]["loi"], "value_not_from_tools")   # số gõ tay không có nguồn: vẫn chặn
+
     def test_no_sheet_note_since_web_is_the_official_book(self):
         """WEB-CHINH-01: máy thôi đối chiếu Sheet sổ nợ từ 1/12/2026, nên câu trả lời không còn dòng "khớp/lệch Sheet"."""
         out = self.answer(FakeClient(tool_use(("no_khach", {"khach_id": 9})), final("Sổ {t1.ten} nợ {t1.no_vnd}.")))

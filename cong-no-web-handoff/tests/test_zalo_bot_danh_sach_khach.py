@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "tools"))
 import test_zalo_bot_tools as base  # noqa: E402
-from zalo_bot import verify  # noqa: E402
+from zalo_bot import tools, verify  # noqa: E402
 
 ROWS = [
     {"customer_id": 7, "name": "KHACH AN", "commodity": "Sầu riêng", "outstanding_vnd": "350000000", "overdue_vnd": "120500000",
@@ -62,6 +62,25 @@ class ListTests(unittest.TestCase):
         self.assertEqual([row["khach_id"] for row in attention["khach"]], [8])
         one, _ = self.run_list({"toi_da": 1})
         self.assertEqual((len(one["khach"]), one["so_khach_khop"], one["tong_no_khop_vnd"]), (1, 3, "940000000"))
+
+    def test_goods_with_port_or_road_like_the_overview_block(self):
+        """15/12/2026: Tổng quan tách "Sầu riêng cảng"/"Sầu riêng bộ"; hỏi đúng tên đó thì bộ lọc ra 0 khách, bot trả số của cả sầu riêng."""
+        rows = [{**ROWS[0], "transport_mode": "CANG"}, {**ROWS[1], "commodity": "Bơ", "transport_mode": "CANG"},
+                {**ROWS[2], "transport_mode": "BO"}, {**ROWS[2], "customer_id": 10, "transport_mode": None}]
+
+        def matched(goods):
+            tools.reset_cache()
+            with mock.patch.dict(base.DATA, {"/api/v7/dashboard/debt": {**DEBT, "customers": rows}}):
+                result, error = self.run_tool("danh_sach_khach", {"mat_hang": goods}, user=base.STAFF)
+            self.assertFalse(error)
+            return sorted(row["khach_id"] for row in result["khach"]), result["tong_no_khop_vnd"]
+
+        self.assertEqual(matched("Sầu riêng cảng"), ([7], "350000000"))
+        self.assertEqual(matched("sau rieng bo"), ([9], "500000000"))
+        self.assertEqual(matched("sầu riêng đường bộ"), ([9], "500000000"))
+        self.assertEqual(matched("Sầu riêng")[0], [7, 9, 10])       # không nói cảng hay bộ: cả sầu riêng, kể cả sổ chưa ghi
+        self.assertEqual(matched("bơ")[0], [8])                      # "bơ" bỏ dấu là "bo": không lẫn với đường bộ
+        self.assertEqual(matched("chuối cảng")[0], [])
 
     def test_bad_arguments_are_refused(self):
         for args in ({"loc": "het_no"}, {"xep": "ten"}, {"toi_da": 0}, {"toi_da": 41}, {"toi_da": True}, {"mat_hang": " "}):

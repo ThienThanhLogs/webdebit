@@ -532,6 +532,17 @@ class ToolTests(unittest.TestCase):
                 self.assertEqual(self.run_tool("tim_container", {"so": bad}), ({"loi": "so_sai"}, True))
         self.assertEqual(self.opener.calls, [])
 
+    def test_customers_in_credit_are_named_and_every_tool_about_them_points_there(self):
+        """15/12/2026: "khách nào trả dư" chỉ nói được số khách và tổng tiền, vì không công cụ nào chỉ tới tên (có sẵn trong Tổng quan)."""
+        owed = {"customer_id": 9, "name": "KHACH B", "credit_vnd": "-2500000"}
+        with mock.patch.dict(DATA, {"/api/v7/dashboard": {**DATA["/api/v7/dashboard"], "todo": {"credit": [owed]}}}):
+            board, error = self.run_tool("tong_quan", {}, user=STAFF)
+        self.assertFalse(error)
+        self.assertEqual(board["viec_cho"]["credit"], [owed])
+        listing, _ = self.run_tool("danh_sach_khach", {})
+        for text in (tools.BY_NAME["tong_quan"].schema()["description"], board["ghi_chu_bot"], listing["ghi_chu_bot"]):
+            self.assertIn("viec_cho.credit", text)
+
     def test_overview_by_commodity_only_when_the_page_would_draw_it(self):
         """Luật ARCH-03: nợ theo mặt hàng là bản Python của khối Tổng quan (test_zalo_bot_mat_hang so với model JS); tổng không
         khớp thì null, không có số."""
