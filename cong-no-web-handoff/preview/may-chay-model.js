@@ -57,7 +57,7 @@ const MayChayModel = (() => {
 
   // ZALO-AGENT-01: nhóm "Máy Zalo", mỗi bộ xử lý một dòng câu thường. `zalo` là phần `zalo` của /api/v7/machine (chỉ mã, số, giờ).
   // Thứ tự ưu tiên của một dòng: không nghe máy > WeChat tắt/chờ đăng nhập (dòng WeChat) > Zalo chưa mở > Zalo mở mà chưa đọc được
-  // > lỗi > WeChat im (đã đăng nhập mà quá ngưỡng chưa đọc được lượt nào) > không giải được ảnh (dòng WeChat) > chậm > đang đuổi kịp > bình thường.
+  // > lỗi > WeChat im (đã đăng nhập mà quá ngưỡng chưa đọc được lượt nào) > không giải được ảnh (dòng WeChat) > Zalo đứng tin > chậm > đang đuổi kịp > bình thường.
   const ZALO_NAMES = { bundle: 'Gói chat', insurance: 'Bảo hiểm', money_images: 'Ảnh chuyển khoản', wechat: 'WeChat' };
   const TONE_RANK = { ok: 0, warn: 1, bad: 2 };
   // WECHAT-01: WeChat đọc kho riêng, không theo revision của Zalo: Zalo chưa mở không làm WeChat dừng, và "kịp tin mới" không đo được;
@@ -88,6 +88,9 @@ const MayChayModel = (() => {
     const silent = zalo.state === 'silent';
     const unread = zalo.identity === 'reprobing' && Number.isInteger(zalo.quiet_minutes) && zalo.quiet_minutes >= ZALO_UNREAD_MINUTES
       ? `Zalo đã mở nhưng chưa đọc được tin, có thể đang chờ đăng nhập (${zalo.quiet_minutes.toLocaleString('vi-VN')} phút)` : '';
+    // Vẫn nối mà đứng tin lâu bất thường (máy chủ tính `idle_minutes`, null khi chưa quá ngưỡng): không ghi "kịp tin mới".
+    const idle = Number.isInteger(zalo.idle_minutes)
+      ? `Không có tin mới ${zalo.idle_minutes.toLocaleString('vi-VN')} phút, xem Zalo có đang ở màn đăng nhập không` : '';
     const lost = zalo.at ? `Không nghe máy Zalo từ ${hhmm(zalo.at)}` : 'Không nghe máy Zalo';
     const rows = (zalo.processors ?? []).map(item => {
       const wechat = item.id === 'wechat';
@@ -99,6 +102,7 @@ const MayChayModel = (() => {
       else if (unread && !wechat) { text = unread; tone = 'warn'; }
       else if (item.state === 'error') { text = `Gặp lỗi, mã: ${item.error}`; tone = 'bad'; }
       else if (wechat && item.images === 'no_key') { text = 'Đang chạy, không giải được ảnh'; tone = 'warn'; }
+      else if (idle && !wechat) { text = idle; tone = 'warn'; }
       else if (item.state === 'slow') { text = item.minutes === null ? 'Chậm, chưa xong lần nào' : `Chậm ${item.minutes} phút`; tone = 'warn'; }
       else if (item.state === 'catching_up') text = 'Đang đuổi kịp tin mới';
       return { id: item.id, name: ZALO_NAMES[item.id] ?? item.id, text, tone };

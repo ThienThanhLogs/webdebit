@@ -215,6 +215,14 @@ test('zaloFreshness: cùng một câu cho Thu chi và Chat Zalo; máy im, Zalo c
   assert.deepEqual([reattach.stale, reattach.warn], [false, '']);   // Zalo vừa mở: thoáng qua rồi tự đọc lại
   const noSince = F.zaloFreshness({ state: 'ok', at: '2026-11-22T09:30:00+07:00', identity: 'reprobing', quiet_minutes: null }, null, stamp);
   assert.deepEqual([noSince.stale, noSince.warn], [false, '']);   // không rõ từ lúc nào: không báo bừa
+  // 15/12/2026: Zalo bị đăng xuất mà vẫn báo `attached`; máy chủ tính `idle_minutes` (null khi chưa quá ngưỡng).
+  const idle = F.zaloFreshness({ state: 'ok', at: '2026-12-15T14:20:00+07:00', identity: 'attached', quiet_minutes: 196, idle_minutes: 1085 }, null, stamp);
+  assert.deepEqual(idle, { label: 'Zalo cập nhật lần cuối lúc 14:20', stale: true,
+    warn: 'Zalo trên máy Zalo không có tin mới nào 1.085 phút, có thể đang ở màn đăng nhập. Tin Zalo mới có thể chưa lên.' });
+  const lively = F.zaloFreshness({ state: 'ok', at: '2026-12-15T14:20:00+07:00', identity: 'attached', quiet_minutes: 196, idle_minutes: null }, null, stamp);
+  assert.deepEqual([lively.stale, lively.warn], [false, '']);
+  const gone = F.zaloFreshness({ state: 'silent', at: '2026-12-15T14:20:00+07:00', identity: 'attached', idle_minutes: 120 }, null, stamp);
+  assert.match(gone.warn, /^Máy Zalo không báo về từ 14:20/);   // máy im thì nói máy im
   assert.deepEqual(F.zaloFreshness({ state: 'missing' }, '2026-11-22T03:00:00+07:00', stamp), { label: 'Zalo cập nhật lúc 03:00', stale: false, warn: '' });
   assert.deepEqual(F.zaloFreshness(undefined, null, stamp), { label: 'Zalo: chưa có tin', stale: false, warn: '' });
 });

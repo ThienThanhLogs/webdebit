@@ -68,7 +68,7 @@ KEEP = {
                                 "commodity", "family", "reason", "machine_book", "cont", "owner"}),
     "viec_da_lam": frozenset({"customer", "actor_name"}),
     "may_chay": frozenset({"state", "mode", "started_at", "finished_at", "stage", "done", "reason", "name", "every", "last", "next",
-                           "started", "ended", "silent_minutes", "selected_groups", "quiet_minutes", "push_error_minutes",
+                           "started", "ended", "silent_minutes", "selected_groups", "quiet_minutes", "idle_minutes", "push_error_minutes",
                            "processors", "lag", "minutes", "error", "error_minutes", "pending", "done_1h", "stalled_minutes"}),
     "doi_xe": frozenset({"vai", "xe_id", "chua_hoan", "nhom", "thue_ngoai", "tai_xe_id", "chang", "chua_phi", "the", "ung", "dot",
                          "ngay", "luc", "so_dong", "loai", "tra", "km", "sau_khoa", "da_bo",
