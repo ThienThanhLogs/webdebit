@@ -65,11 +65,17 @@ def _rows(node: object) -> bool:
 
 
 def _cards(i: int, result: dict, title: str) -> dict:
-    """Thẻ còn nợ, quá hạn của một kết quả `no_khach` (khách hết nợ chỉ có còn nợ)."""
+    """Thẻ còn nợ, quá hạn của một kết quả `no_khach` (khách hết nợ chỉ có còn nợ, khách trả dư chỉ có số dư)."""
+    if "tra_du_vnd" in result:
+        return {"loai": "the_so", "tieu_de": title, "o": [{"cho": f"t{i}.tra_du_vnd", "nhan": "Trả dư"}]}
     cells = [{"cho": f"t{i}.no_vnd", "nhan": "Còn nợ"}]
     if "qua_han_vnd" in result:
         cells.append({"cho": f"t{i}.qua_han_vnd", "nhan": "Quá hạn", "muc": "xau"})
     return {"loai": "the_so", "tieu_de": title, "o": cells}
+
+
+def _owes(i: int, result: dict) -> str:
+    return f"trả dư {{t{i}.tra_du_vnd}}" if "tra_du_vnd" in result else f"còn nợ {{t{i}.no_vnd}}"
 
 
 def _ages(title: str, refs: list[str]) -> dict:
@@ -102,7 +108,7 @@ def tinh_hinh_khach(p: dict, look: Look) -> tuple[list[dict], str]:
     title = f"Tình hình nợ {_name(result)}"
     cards = _cards(k, result, "Còn nợ")
     if "qua_han_vnd" not in result:
-        return [cards | {"tieu_de": title}], f"Khách hết nợ hay đang dư: chỉ nói còn nợ {{t{k}.no_vnd}}."
+        return [cards | {"tieu_de": title}], f"Khách hết nợ hay đang trả dư: chỉ nói {_owes(k, result)}."
     ages = f", nhóm trễ nặng nhất còn nợ (trễ 3–6 tháng là {{t{k}.theo_han_vnd.3}})" if _has(result, "theo_han_vnd.3") else ""
     return ([{"loai": "nhieu", "tieu_de": title, "khoi": [cards, _book_ages(k)]}, cards | {"tieu_de": title}],
             f"Một câu: còn nợ {{t{k}.no_vnd}}, quá hạn {{t{k}.qua_han_vnd}}{ages}.")
@@ -142,7 +148,7 @@ def so_sanh_khach(p: dict, look: Look) -> tuple[list[dict], str]:
         screens.insert(0, {"loai": "nhieu", "canh": True, "tieu_de": title,
                            "khoi": [cards_a, _book_ages(a), cards_b, _book_ages(b)]})
     return screens, (f"Khách nào nợ nhiều hơn, quá hạn nhiều hơn; mỗi số tiền đi cùng tên sổ của nó trong cùng câu "
-                     f"({{t{a}.ten}} còn nợ {{t{a}.no_vnd}}, {{t{b}.ten}} còn nợ {{t{b}.no_vnd}}).")
+                     f"({{t{a}.ten}} {_owes(a, left)}, {{t{b}.ten}} {_owes(b, right)}).")
 
 
 def no_tung_thang(p: dict, look: Look) -> tuple[list[dict], str]:

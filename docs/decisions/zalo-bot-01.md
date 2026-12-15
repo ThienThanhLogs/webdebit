@@ -596,6 +596,20 @@ vậy bot chỉ trả lời thẳng khi chắc đúng sổ, còn lại hỏi; kh
 
 Chưa đo riêng bằng Hermes (câu khó trên Zalo, trang Hỏi đáp); nó dùng chung công cụ và cổng chọn sổ.
 
+### Ba lỗi cách ghi — ĐÃ CHỐT 16/12/2026
+
+Sau đợt trên, người dùng giao "Chấm Hermes đi". Hermes đúng 30/30 câu nó trả lời (15 câu khó, 15 câu có tên khách gần giống), mỗi câu hỏi một
+lần ở chế độ kênh Zalo; chưa chấm chế độ trang Hỏi đáp. Đọc từng câu trả lời của cả hai bộ thì thấy ba lỗi máy chấm không bắt được, và người
+dùng chốt "Sửa đi". Sửa ở công cụ, nên Hermes, bộ cũ và ảnh bảng cùng đổi:
+
+1. **Ngày chỉ biết tháng:** API đưa ngày cuối tháng kèm cờ `last_receipt_exact` = false, bot in "khoảng tháng 31/08/2026". Nay công cụ chỉ đưa
+   tháng (`2026-08`), bot viết "khoảng tháng 08/2026" như web. Chuyến gần nhất (`last_trip_exact`) cũng vậy. Lúc đo: 12 trong 65 khách đang nợ.
+2. **Khách trả dư:** "dư -2,5 triệu" thành "trả dư 2,5 triệu". Công cụ đưa `tra_du_vnd` là số dương ở `tong_quan`, `no_khach`, `no_cuoi_thang`.
+3. **Một sổ hai tên:** Tổng quan, Bảng thu, Báo cáo tháng, việc đã làm và Thu chi trả tên lúc lập sổ, còn câu về một khách dùng tên web đang
+   hiện (khác nhau ở 35 trong 65 khách đang nợ). Nay kết quả mọi công cụ đi qua `cach_ghi.py`, chỉ đổi chữ đúng bằng tên cũ của mã sổ đứng cạnh.
+
+Danh sách 40 khách vốn sát trần 12.000 ký tự, tên web dài hơn làm nó bị cắt còn 20; bỏ cờ ngày chính xác ở khách có ngày rõ thì đủ 40 lại.
+
 ### Thuần thông tin — ĐÃ CHỐT 16/12/2026
 
 Người dùng chốt trong chat: **"mình muốn bot thuần thông tin thôi, ko văn phong chào hỏi gì hết"**. Áp cho mọi cổng của bot: Zalo, WeChat, trang

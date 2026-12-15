@@ -193,10 +193,12 @@ class TemplateTests(unittest.TestCase):
         reply, held = self.built(self.open(), mau="vi_sao_no_doi", khach_id=9, thang="2026-10")   # không phiếu: chỉ thác
         self.assertEqual(held.man["loai"], "thac")
         reply, held = self.built(self.open(), mau="tinh_hinh_khach", khach_id=13)   # hết nợ: chỉ thẻ còn nợ
-        self.assertEqual((held.man["loai"], [c["gia_tri"] for c in held.man["o"]]), ("the_so", [-2000000]))
+        self.assertEqual((held.man["loai"], [c["gia_tri"] for c in held.man["o"]]), ("the_so", [2000000]))
+        self.assertIn("trả dư {t1.tra_du_vnd}", reply["goi_y"], "khách trả dư: không nói còn nợ số âm")
         self.assertNotIn("qua_han", reply["goi_y"])
         reply, held = self.built(self.open(), mau="so_sanh_khach", khach_id=7, khach_id_2=13)
         self.assertEqual(reply["khoi"], ["the_so", "the_so"])
+        self.assertIn("còn nợ {t1.no_vnd}, {t2.ten} trả dư {t2.tra_du_vnd}", reply["goi_y"])
 
     def test_no_screen_when_nothing_fits_and_text_only_channel(self):
         ticket = self.open()

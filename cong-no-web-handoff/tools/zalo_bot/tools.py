@@ -15,6 +15,7 @@ login nên bot tự giữ quyền theo trang. Mỗi kết quả tối đa khoả
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import json
 import re
@@ -26,7 +27,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import bang_gia as price_rows
-from . import chon_so, lookup, mat_hang, phan_trang, so_con_viec, tai_lieu
+from . import cach_ghi, chon_so, lookup, mat_hang, phan_trang, so_con_viec, tai_lieu
 from .config import User
 from .lookup import fold
 from .webapi import ApiError, Route, WebApi
@@ -304,6 +305,13 @@ def _name(ctx: Context, customer: int) -> str | None:
     return shown.get(customer)
 
 
+def _web_name(ctx: Context, book: int, text: str) -> str | None:
+    """Tên web của sổ khi `text` là tên cũ của nó (`cach_ghi.web_names`); không đọc được danh sách khách thì giữ tên cũ."""
+    with contextlib.suppress(ApiError):
+        return _name(ctx, book) if (_names(ctx).get(book) or {}).get("name") == text else None
+    return None
+
+
 def _book(ctx: Context, customer: int, page: str, path: str, data: object) -> dict:
     return {**ctx.stamp(page, path, data), "khach_id": customer, "ten": _name(ctx, customer)}
 
@@ -339,12 +347,12 @@ def tong_quan(ctx: Context, args: dict) -> dict:
             "so_khach_qua_han": summary.get("overdue_customers"), "theo_han": compact(debt.get("due_tiers"), "tong_quan"),
             "khach_no_nhieu_nhat": compact(board.get("top_debtors"), "tong_quan", 10),
             "thu_thang_nay_theo_thang_sheet_vnd": (debt.get("this_month") or {}).get("received_vnd"),
-            "hom_nay": compact(board.get("today"), "tong_quan"), "viec_cho": compact(board.get("todo"), "tong_quan"),
+            "hom_nay": compact(board.get("today"), "tong_quan"), "viec_cho": cach_ghi.credit_rows(compact(board.get("todo"), "tong_quan")),
             "theo_mat_hang": mat_hang.by_commodity(debt),
             "ghi_chu_bot": "theo_mat_hang như khối Công nợ theo mặt hàng của Tổng quan: chỉ sầu riêng tách cảng/bộ; mặt hàng có tổng "
                            "dưới 1% tổng nợ gộp vào 'Khác' (gom = các mặt hàng trong đó); 'Chưa phân loại' là sổ thiếu mặt hàng hay sầu "
                            "riêng chưa ghi cảng/bộ; qua_han_vnd là phần quá hạn dương. null: trang không vẽ khối (tổng không khớp), "
-                           "không có số theo mặt hàng. viec_cho.credit: khách đang trả dư, name và credit_vnd (số âm)."}
+                           "không có số theo mặt hàng. viec_cho.credit: khách đang trả dư, name và tra_du_vnd."}
 
 
 LIST_FILTERS = {"tat_ca": lambda row: True, "qua_han": lambda row: _vnd(row.get("overdue_vnd")) > 0,
@@ -412,10 +420,10 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
                        "quan: tháng nợ cộng một tháng là tháng đến hạn; nợ đã trễ: tre_vnd từng khách, tong_tre_khop_vnd cả nhóm"}
     order = (lambda row: -late[row["customer_id"]]) if late and xep == "qua_han" else LIST_ORDERS[xep]   # lọc trễ N tháng: xếp theo phần đã trễ
     rows.sort(key=lambda row: (order(row), row["customer_id"]))
-    picked = [{"khach_id": row["customer_id"], "ten": row.get("name"), "mat_hang": row.get("commodity"), "no_vnd": row.get("outstanding_vnd"),
+    picked = [{"khach_id": row["customer_id"], "ten": _name(ctx, row["customer_id"]) or row.get("name"), "mat_hang": row.get("commodity"),
+               "no_vnd": row.get("outstanding_vnd"),
                "qua_han_vnd": row.get("overdue_vnd"), "qua_han_lau_vnd": row.get("long_overdue_vnd"), "thang_no_cu_nhat": row.get("oldest_open_month"),
-               "tra_lan_cuoi": row.get("last_receipt_date"), "tra_lan_cuoi_chinh_xac": row.get("last_receipt_exact"),
-               "so_ngay_tu_lan_tra": row.get("pay_days"), "muc": row.get("risk")}
+               **cach_ghi.last_paid(row), "so_ngay_tu_lan_tra": row.get("pay_days"), "muc": row.get("risk")}
               | ({"tre_vnd": str(late[row["customer_id"]])} if late else {}) for row in rows]
     result = {**ctx.stamp("Tổng quan", "/dashboard-v7.html", debt), **time_filter, "loc": loc, "xep": xep, "mat_hang": goods,
               "tong_no_khop_vnd": str(sum(_vnd(row.get("outstanding_vnd")) for row in rows)),
@@ -433,13 +441,14 @@ def no_khach(ctx: Context, args: dict) -> dict:
     row = next((r for r in debt.get("customers", []) if isinstance(r, dict) and r.get("customer_id") == customer), None)
     out = _book(ctx, customer, "Sổ khách", f"/so-khach-v7-live.html?customer={customer}", debt)
     if row is None:
-        ledger = ctx.get("ledger", customer=str(customer))
-        return {**out, "no_vnd": ledger.get("total_outstanding_vnd"), "ghi_chu_bot": "khách không có trong danh sách đang nợ của Tổng quan"}
+        total = ctx.get("ledger", customer=str(customer)).get("total_outstanding_vnd")
+        credit = cach_ghi.credit(total)
+        return {**out, "no_vnd": total, **credit,
+                "ghi_chu_bot": "khách không có trong danh sách đang nợ của Tổng quan" + ("; đang trả dư: nói trả dư tra_du_vnd" if credit else "")}
     return {**out, "no_vnd": row.get("outstanding_vnd"), "qua_han_vnd": row.get("overdue_vnd"), "theo_han_vnd": row.get("tiers_vnd"),
-            "thang_no_cu_nhat": row.get("oldest_open_month"), "tra_lan_cuoi": row.get("last_receipt_date"),
-            "tra_lan_cuoi_chinh_xac": row.get("last_receipt_exact"), "so_ngay_tu_lan_tra": row.get("pay_days"),
-            "chuyen_gan_nhat": row.get("last_trip_date"), "so_ngay_tu_chuyen": row.get("trip_days"), "muc": row.get("risk"),
-            "theo_thang": compact(row.get("months"), "no_khach", 24)}
+            "thang_no_cu_nhat": row.get("oldest_open_month"), **cach_ghi.last_paid(row), "so_ngay_tu_lan_tra": row.get("pay_days"),
+            "chuyen_gan_nhat": cach_ghi.fact_day(row.get("last_trip_date"), row.get("last_trip_exact")),
+            "so_ngay_tu_chuyen": row.get("trip_days"), "muc": row.get("risk"), "theo_thang": compact(row.get("months"), "no_khach", 24)}
 
 
 def _month_rows(year: str, months: object, last: int) -> list[dict] | None:
@@ -1038,13 +1047,13 @@ def no_cuoi_thang(ctx: Context, args: dict) -> dict:
         raise ToolError("khoang_thang_sai_toi_da_36")
     data = ctx.get("month_end", **{"to": f"{den}-01", **({"from": f"{tu}-01"} if tu else {})})
     rows = [{"thang": row["month"][:7], "no_cuoi_thang_vnd": row["receivable_vnd"], "so_khach_con_no": row["receivable_customers"],
-             "tra_du_vnd": row["credit_vnd"], "so_khach_tra_du": row["credit_customers"],
+             "tra_du_vnd": str(abs(int(row["credit_vnd"]))), "so_khach_tra_du": row["credit_customers"],
              "so_du_rong_vnd": row["end_of_month_vnd"], "so_du_dau_thang_vnd": row["prior_months_vnd"],
              "phat_sinh_vnd": row["charges_vnd"], "da_thu_vnd": row["received_vnd"]} for row in data["months"]]
     return {**ctx.stamp("Tổng quan", "/dashboard-v7.html", data), "tu": data["from"][:7], "den": data["to"][:7],
             "thang_hien_tai": data["current_month"][:7], "theo_thang": rows,
-            "ghi_chu_bot": "no_cuoi_thang_vnd cộng các khách còn nợ cuối tháng, như Tổng nợ trên Tổng quan; tra_du_vnd (số âm) là khách "
-                           "trả dư (tên hôm nay: tong_quan viec_cho.credit); so_du_rong_vnd = hai phần cộng lại = so_du_dau_thang_vnd + phat_sinh_vnd "
+            "ghi_chu_bot": "no_cuoi_thang_vnd cộng các khách còn nợ cuối tháng, như Tổng nợ trên Tổng quan; tra_du_vnd là phần khách "
+                           "trả dư (tên hôm nay: tong_quan viec_cho.credit); so_du_rong_vnd = no_cuoi_thang_vnd − tra_du_vnd = so_du_dau_thang_vnd + phat_sinh_vnd "
                            "− da_thu_vnd. Tháng hiện tại chưa hết: số là đến hôm nay. Mọi sổ đang hoạt động, tính như thanh tháng Sổ khách."}
 
 
@@ -1210,7 +1219,10 @@ def run(ctx: Context, name: str, args: object) -> tuple[dict, bool]:
     if not isinstance(args, dict):
         return {"loi": "tham_so_sai"}, True
     try:
-        result = fit(tool.run(ctx, args))
+        result = tool.run(ctx, args)
+        if "phien_du_lieu" not in result:   # bản tra nhiều trang đã giữ tên web: trang sau không đọc lại danh sách khách
+            result = cach_ghi.web_names(result, lambda book, text: _web_name(ctx, book, text))
+        result = fit(result)
         if name == "danh_sach_khach":
             # fit may shorten the page: the next page must start after rows actually delivered.
             delivered = len(result["khach"])

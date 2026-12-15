@@ -122,6 +122,8 @@ def _money(value: object) -> list[str] | None:
 
 
 def _day(value: object) -> list[str] | None:
+    if isinstance(value, str) and tools.MONTH.fullmatch(value):   # sổ chỉ biết tháng
+        return [f"{value[5:]}/{value[:4]}", f"{int(value[5:])}/{value[:4]}"]
     try:
         day = dt.date.fromisoformat(str(value)[:10])
     except ValueError:

@@ -42,10 +42,24 @@ class ListTests(unittest.TestCase):
         self.assertNotIn("note", result["khach"][1])
         row = result["khach"][1]
         self.assertEqual((row["ten"], row["no_vnd"], row["thang_no_cu_nhat"], row["so_ngay_tu_lan_tra"]),
-                         ("KHACH AN", "350000000", "2026-08-01", 20))
+                         ("Khách A", "350000000", "2026-08-01", 20), "tên web đang hiện, không phải tên lúc lập sổ")
         for key in ("ten", "mat_hang", "no_vnd", "qua_han_vnd", "qua_han_lau_vnd", "thang_no_cu_nhat", "tra_lan_cuoi",
                     "so_ngay_tu_lan_tra", "khach_id"):
             self.assertIsNotNone(verify.field_kind(key), f"{key} phải lên được chỗ trống và màn")
+
+    def test_a_receipt_known_only_by_month_has_no_day(self):
+        """16/12/2026: sổ chỉ biết tháng trả (API đưa ngày cuối tháng) mà bot viết "khoảng tháng 31/08/2026"."""
+        rows = [{**ROWS[0], "last_receipt_date": "2026-08-31", "last_receipt_exact": False, "last_trip_date": "2026-07-31",
+                 "last_trip_exact": False}, {**ROWS[2], "last_receipt_exact": True, "last_trip_date": "2026-11-19", "last_trip_exact": True}]
+        with mock.patch.dict(base.DATA, {"/api/v7/dashboard/debt": {**DEBT, "customers": rows}}):
+            listed, _ = self.run_tool("danh_sach_khach", {"xep": "no"})
+            vague, _ = self.run_tool("no_khach", {"khach_id": 7})
+            sure, _ = self.run_tool("no_khach", {"khach_id": 9})
+        self.assertEqual([row["tra_lan_cuoi"] for row in listed["khach"]], ["2026-11-20", "2026-08"])
+        self.assertEqual([row.get("tra_lan_cuoi_chinh_xac") for row in (*listed["khach"], vague, sure)], [None, False, False, None])
+        self.assertEqual((vague["tra_lan_cuoi"], vague["chuyen_gan_nhat"]), ("2026-08", "2026-07"))
+        self.assertEqual((sure["tra_lan_cuoi"], sure["chuyen_gan_nhat"]), ("2026-11-20", "2026-11-19"))
+        self.assertEqual(verify.fill("khoảng tháng {t1.tra_lan_cuoi}", [vague])[0], "khoảng tháng 08/2026")
 
     def test_filters_goods_order_and_limit(self):
         late, _ = self.run_list({"loc": "tre_lau"})
