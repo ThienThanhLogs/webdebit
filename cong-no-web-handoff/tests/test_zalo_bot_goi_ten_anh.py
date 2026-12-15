@@ -426,7 +426,8 @@ class ServiceTests(unittest.TestCase):
         async def go():
             service.writer = kenh
             service.on_line(image_line("a0"))
-            await asyncio.sleep(0.1)
+            while service._albums:   # chờ đúng lúc loạt đầu đóng: ngủ cứng thì máy CI chậm gom cả hai ảnh vào một loạt
+                await asyncio.sleep(0.005)
             service.on_line(image_line("a1"))
             while service._tasks:
                 await asyncio.gather(*list(service._tasks))   # task nào ném lỗi (KeyError) thì test đỏ
