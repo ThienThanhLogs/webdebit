@@ -16,7 +16,7 @@ Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([
 
 - Câu hỏi và câu trả lời, gồm tên khách và số tiền, đi qua máy chủ của Tencent và nằm trong lịch sử chat WeChat.
 - Tencent chưa công bố iLink như sản phẩm cho lập trình viên, có thể đổi mà không báo trước. Hỏng thì chỉ mất đường hỏi qua WeChat.
-- Chưa biết một nick giữ được cùng lúc bot iLink của Hermes và bot này không. Hỏi người dùng trước khi quét QR.
+- Một nick có vẻ chỉ giữ được một bot iLink: 15/12/2026 quét QR của bot này bằng nick đang ghép với Hermes thì 16 giây sau Hermes báo hết phiên (`-14`). Mới thấy một lần. Hỏi người dùng trước khi quét QR.
 - Chưa biết người khác có nhắn được cho cùng một bot không.
 
 ## Ngày / nguồn

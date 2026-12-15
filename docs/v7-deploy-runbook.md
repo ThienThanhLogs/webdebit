@@ -3314,15 +3314,13 @@ Spec: [`specs/bot-wechat.md`](../specs/bot-wechat.md). Bộ não là bản chạ
 Provision một lần (root), sau khi mục bot Zalo ở trên đã cài:
 
 ```bash
-useradd --system --no-create-home --shell /usr/sbin/nologin v7wechatkenh
-groupadd --system v7wechatsock
-usermod -aG v7wechatsock v7zalobot
-usermod -aG v7wechatsock v7wechatkenh
+useradd --system --user-group --no-create-home --shell /usr/sbin/nologin v7wechatkenh    # sudo hỏi mật khẩu: người dùng tự chạy
 install -d -o v7zalobot -g v7zalobot -m 0750 /srv/v7/wechat-bot
 install -d -o v7wechatkenh -g v7wechatkenh -m 0700 /srv/v7/wechat-kenh     # account.json có token của bot
 ln -s /srv/v7/zalo-bot/loi-dan.json /srv/v7/wechat-bot/loi-dan.json         # dùng chung lời dặn của quản lý (HOI-LOI-DAN-01)
-printf 'd /run/v7-wechat-sock 2750 v7zalobot v7wechatsock -\n' > /etc/tmpfiles.d/v7-wechat-sock.conf
-systemd-tmpfiles --create /etc/tmpfiles.d/v7-wechat-sock.conf
+# setgid: socket bộ não tạo ở đây mang nhóm của kênh, nên kênh nối được mà không cần nhóm chung
+printf 'd /run/v7-wechat-sock 2750 v7zalobot v7wechatkenh -\n' > /etc/tmpfiles.d/v7-wechat-sock.conf
+install -d -o v7zalobot -g v7wechatkenh -m 2750 /run/v7-wechat-sock         # như tmpfiles sẽ dựng lại sau mỗi lần khởi động máy
 install -d -o root -g v7zalobot -m 0750 /etc/webdebit-wechat-bot
 printf '{"users": []}\n' | install -o root -g v7zalobot -m 0640 /dev/stdin /etc/webdebit-wechat-bot/users.json
 ```
@@ -3338,7 +3336,6 @@ After=network-online.target v7-ledger-api.service
 Type=simple
 User=v7zalobot
 Group=v7zalobot
-SupplementaryGroups=v7wechatsock
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=WEBDEBIT_ZALO_BOT=1
 Environment=WEBDEBIT_ZALO_BOT_SOCKET=/run/v7-wechat-sock/kenh.sock
@@ -3378,7 +3375,6 @@ After=network-online.target v7-wechat-bot.service
 Type=simple
 User=v7wechatkenh
 Group=v7wechatkenh
-SupplementaryGroups=v7wechatsock
 WorkingDirectory=/srv/v7/auto-releases/current
 ExecStart=/usr/bin/node /srv/v7/auto-releases/current/cong-no-web-handoff/tools/zalo_bot/kenh_wechat/kenh.js
 Restart=always
@@ -3409,7 +3405,7 @@ journalctl -u v7-wechat-bot -u v7-wechat-kenh -n 20 --no-pager
 
 Chưa quét QR thì kênh ghi `state login_required no_credentials`. Bộ não ghi "chưa có thư mục socket kênh web" là đúng. Trong `status.json` của `/srv/v7/zalo-bot` kênh Zalo vẫn phải `online`.
 
-**Quét QR.** Hỏi người dùng trước: chưa rõ quét bằng nick đang ghép bot của Hermes có làm Hermes mất phiên không.
+**Quét QR.** Hỏi người dùng trước: quét bằng nick đang ghép bot của Hermes thì Hermes mất phiên WeChat (thấy một lần, 15/12/2026), ghép lại Hermes thì nhiều khả năng bot này mất phiên.
 
 ```bash
 install -o v7wechatkenh -g v7wechatkenh -m 0600 /dev/null /srv/v7/wechat-kenh/login-request
