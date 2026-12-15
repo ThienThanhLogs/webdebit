@@ -3421,12 +3421,12 @@ Trong vài giây kênh ghi `/srv/v7/wechat-kenh/qr-link.txt`. Vẽ chữ đó th
 
 **Nâng:** cả hai theo `Deploy hao` và tự chạy lại khi `current` đổi. Máy canh chưa canh hai unit này.
 
-**Ảnh bảng** (15/12/2026, `WECHAT-BOT-01` mục 7). Cần Pillow trong venv của bot và gói `fonts-noto-cjk`; thiếu một trong hai thì bot trả lời bằng chữ, không báo lỗi. Cài sau khi bản phát hành có Pillow trong `requirements.txt` đã là `current`. Venv này bot Zalo cũng dùng, nên ghi lại danh sách gói trước; thêm gói không làm đổi tiến trình đang chạy.
+**Ảnh bảng** (15/12/2026, `WECHAT-BOT-01` mục 7). Cần Pillow trong venv của bot và gói `fonts-noto-cjk`; thiếu một trong hai thì bot trả lời bằng chữ, không báo lỗi. Venv này bot Zalo cũng dùng, nên chỉ cài riêng Pillow: cài cả `requirements.txt` sẽ nâng luôn SDK `anthropic`, việc đó làm riêng. Ghi lại danh sách gói trước:
 
 ```bash
-/opt/webdebit-zalo-bot/venv/bin/pip freeze | tee /srv/backups/zalo-bot-venv-$(date +%Y%m%d-%H%M).txt
-/opt/webdebit-zalo-bot/venv/bin/pip install --require-hashes --no-deps \
-  -r /srv/v7/auto-releases/current/cong-no-web-handoff/tools/zalo_bot/requirements.txt
+/opt/webdebit-zalo-bot/venv/bin/pip freeze > /srv/backups/zalo-bot-venv-$(date +%Y%m%d-%H%M).txt
+awk '/^[a-z]/{p=/^pillow==/} p' /srv/v7/auto-releases/current/cong-no-web-handoff/tools/zalo_bot/requirements.txt \
+  | /opt/webdebit-zalo-bot/venv/bin/pip install --require-hashes --no-deps --only-binary=:all: -r /dev/stdin
 systemctl restart v7-wechat-bot
 cd /srv/v7/auto-releases/current/cong-no-web-handoff/tools && /opt/webdebit-zalo-bot/venv/bin/python -c 'from zalo_bot import ve_bang; print(ve_bang.available())'
 ```

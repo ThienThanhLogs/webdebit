@@ -34,6 +34,6 @@ Mục 7: cùng ngày, người dùng hỏi "có build dc kiểu khi hỏi thì g
 
 ## Hiệu lực và giới hạn
 
-Không đổi luật tiền, quyền ghi, DB hay cách bot Zalo và ô chat web trả lời. ĐÃ TRIỂN KHAI trên `hao` 15/12/2026 ([nhật ký](../deploys/2026-12-15-bot-wechat.md)).
+Không đổi luật tiền, quyền ghi, DB hay cách bot Zalo và ô chat web trả lời. ĐÃ TRIỂN KHAI trên `hao` 15/12/2026 ([nhật ký](../deploys/2026-12-15-bot-wechat.md)); thư viện vẽ của mục 7 cài cùng ngày ([nhật ký](../deploys/2026-12-15-bot-wechat-anh-bang.md)).
 
 CÒN MỞ: người thứ hai là ai, nâng hạn mức khi đông người, đọc ảnh người hỏi gửi, ảnh bảng trên Zalo, nhóm, báo đang gõ, máy canh.
