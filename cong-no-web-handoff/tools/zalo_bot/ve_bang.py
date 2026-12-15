@@ -72,6 +72,8 @@ def subtitle(table: dict) -> str:
 
 def png(table: dict, font=_noto) -> bytes:
     """`font(đậm, cỡ)` trả phông; test truyền phông có sẵn của Pillow."""
+    if Image is None:
+        raise RuntimeError("thiếu Pillow")
     body, strong, small = font(False, BODY), font(True, BODY), font(False, SMALL)
     heads, kinds = [head["nhan"] for head in table["cot"]], [head["kieu"] for head in table["cot"]]
     rows = [[row[0] or "–", *(shown(kind, value) for kind, value in zip(kinds[1:], row[1:], strict=True))] for row in table["dong"]]
