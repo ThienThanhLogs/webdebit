@@ -1,9 +1,11 @@
 "use strict";
 // Tiến trình kênh `v7-wechat-kenh` (WECHAT-BOT-01, specs/bot-wechat.md): lấy tin chat riêng từ iLink, chuyển sang một bản riêng của
 // bộ não bot Zalo qua socket Unix và gửi câu trả lời về WeChat. Cầu nối, khuôn dòng và lần thử chặn mạng dùng của kênh Zalo.
+// Mỗi người hỏi quét QR một lần và có bot riêng; kênh giữ mọi bot cùng lúc, mỗi bot một file tài khoản và một vòng lấy tin.
 //
 //   WECHAT_KENH_SOCKET   socket của bộ não (mặc định /run/v7-wechat-sock/kenh.sock)
-//   WECHAT_KENH_STATE    thư mục trạng thái 0700: account.json, login-request, qr-link.txt (mặc định /srv/v7/wechat-kenh)
+//   WECHAT_KENH_STATE    thư mục trạng thái 0700: account.json, account-2.json…, login-request, qr-link.txt
+//                        (mặc định /srv/v7/wechat-kenh)
 //
 // Quét QR: tạo file `<WECHAT_KENH_STATE>/login-request`; kênh ghi `qr-link.txt` (chữ phải vẽ thành QR) rồi tự xóa khi xong.
 // Nhật ký chỉ có mã trạng thái, không có chữ tin, mã người hay token.
@@ -15,12 +17,14 @@ const { Bridge, sandboxed } = require("../kenh/kenh");
 const ilink = require("./ilink");
 
 // Dưới 0.5.0 thì bộ não không xin ảnh (`anh_zalo.kenh_reads`): tin ảnh nhận câu "chưa đọc ảnh".
-const VERSION = "0.1.0";
+// 0.2.0 (15/12/2026): giữ nhiều tài khoản bot, mỗi người hỏi một bot.
+const VERSION = "0.2.0";
 const RELEASE = "/srv/v7/auto-releases/current";
 const RELEASE_CHECK_MS = 60000;
 const TICK_MS = 5000;
 const IDLE_MS = 1000; // nghỉ sau mỗi lượt không có tin, phòng khi iLink trả lời ngay thay vì giữ lượt chờ
-const EXPIRED_TICKS = 120; // hết phiên: cứ 10 phút thử lại một lần, trong lúc đó vẫn nhận yêu cầu quét QR
+const EXPIRED_MS = 600000; // hết phiên: cứ 10 phút thử lại một lần
+const ACCOUNT_FILE = /^account(-[0-9]+)?[.]json$/;
 
 function log(text) {
   console.log(`wechat-kenh: ${text}`);
@@ -34,18 +38,22 @@ function codeOf(error, fallback) {
 class Kenh {
   constructor({ dir, bridge, fetchImpl = globalThis.fetch, sleep = ilink.delay, note = log }) {
     Object.assign(this, { dir, bridge, sleep, note, net: { fetchImpl, sleep } });
-    this.backoff = new core.Backoff();
-    this.tokens = new Map(); // cuộc → context_token của tin mới nhất: iLink cần nó để nhận câu trả lời
+    this.accounts = this.read();
+    // cuộc → { account, token }: bot người đó đang nhắn và context_token của tin mới nhất, iLink cần nó để nhận câu trả lời.
+    this.routes = new Map();
+    this.sending = new Map(); // cuộc → lượt gửi đang chờ
+    this.scanning = false;
+    this.loginError = null;
     this.current = { state: "connecting", code: null };
-    this.sending = Promise.resolve();
-    this.account = this.read();
     bridge.on("connect", () => {
       bridge.write({ type: "hello", kenh_version: VERSION, own_id: null });
       bridge.write({ type: "state", ...this.current });
     });
-    // Câu dài đi thành nhiều lệnh `send`: gửi lần lượt để tới đúng thứ tự.
+    // Câu dài đi thành nhiều lệnh `send`: mỗi cuộc gửi lần lượt để tới đúng thứ tự, cuộc này chậm không giữ cuộc khác.
     bridge.on("command", (command) => {
-      if (command.type === "send") this.sending = this.sending.then(() => this.send(command));
+      if (command.type !== "send") return;
+      const before = this.sending.get(command.threadId) ?? Promise.resolve();
+      this.sending.set(command.threadId, before.then(() => this.send(command)));
     });
   }
 
@@ -53,32 +61,71 @@ class Kenh {
     return path.join(this.dir, name);
   }
 
-  read() {
-    try {
-      const saved = JSON.parse(fs.readFileSync(this.file("account.json"), "utf8"));
-      return { ...saved, base_url: ilink.trustedBase(saved.base_url) };
-    } catch {
-      return null;
-    }
-  }
-
   write(name, text) {
     fs.writeFileSync(this.file(`${name}.new`), text, { mode: 0o600 });
     fs.renameSync(this.file(`${name}.new`), this.file(name));
   }
 
-  report(state, code = null) {
+  // Một tài khoản bot: `saved` là phần nằm trong file `name`, còn lại chỉ ở bộ nhớ.
+  open(name, saved) {
+    return { name, saved, state: "connecting", code: null, backoff: new core.Backoff() };
+  }
+
+  save(account) {
+    this.write(account.name, JSON.stringify(account.saved));
+  }
+
+  // File hỏng thì bỏ qua và để nguyên, các tài khoản khác vẫn chạy.
+  read() {
+    const accounts = [];
+    for (const name of fs.readdirSync(this.dir).filter((file) => ACCOUNT_FILE.test(file))) {
+      try {
+        const saved = JSON.parse(fs.readFileSync(this.file(name), "utf8"));
+        accounts.push(this.open(name, { ...saved, base_url: ilink.trustedBase(saved.base_url) }));
+      } catch {
+        this.note(`${name} unreadable`);
+      }
+    }
+    return accounts;
+  }
+
+  freeName() {
+    let name = "account.json";
+    for (let n = 2; fs.existsSync(this.file(name)); n += 1) name = `account-${n}.json`;
+    return name;
+  }
+
+  // Bộ não chỉ có một trạng thái cho cả kênh.
+  show(state, code = null) {
     if (this.current.state === state && this.current.code === code) return;
     this.current = { state, code };
     this.bridge.write({ type: "state", state, code });
     this.note(`state ${state}${code ? ` ${code}` : ""}`);
   }
 
+  // Gộp trạng thái các bot: còn một bot nhận tin thì kênh là `online`, kèm mã lỗi của bot đang hỏng nếu có.
+  showAll() {
+    const broken = this.accounts.find((account) => account.code);
+    if (this.accounts.some((account) => account.state === "online")) this.show("online", broken?.code);
+    else if (this.scanning) this.show("login_pending");
+    else if (broken) this.show(broken.state, broken.code);
+    else if (!this.accounts.length) this.show("login_required", this.loginError ?? "no_credentials");
+  }
+
+  // Trạng thái một bot đổi: nhật ký ghi tên file tài khoản để biết bot nào, không ghi mã người.
+  report(account, state, code = null) {
+    if (account.state === state && account.code === code) return;
+    Object.assign(account, { state, code });
+    this.note(`${account.name} ${state}${code ? ` ${code}` : ""}`);
+    this.showAll();
+  }
+
   async send({ ref, threadId, text, group }) {
     let result;
     try {
-      if (group || !this.account || !this.tokens.has(threadId)) throw new core.KenhError("no_thread");
-      const msgId = await ilink.send(this.account, ilink.userId(threadId), text, this.tokens.get(threadId), this.net);
+      const route = this.routes.get(threadId);
+      if (group || !route) throw new core.KenhError("no_thread");
+      const msgId = await ilink.send(route.account.saved, ilink.userId(threadId), text, route.token, this.net);
       result = { ok: true, code: null, msg_id: msgId };
     } catch (error) {
       result = { ok: false, code: codeOf(error, "send_failed") };
@@ -87,65 +134,87 @@ class Kenh {
     this.bridge.write({ type: "sent", ref, ...result });
   }
 
-  receive(raw) {
-    const { line, drop } = ilink.normalize(raw, this.account.bot_id, Date.now());
+  receive(account, raw) {
+    const { line, drop } = ilink.normalize(raw, account.saved.bot_id, Date.now());
     if (drop) {
       this.note(`drop ${drop}`);
       return;
     }
-    this.tokens.set(line.thread_id, typeof raw.context_token === "string" ? raw.context_token : "");
+    this.routes.set(line.thread_id, { account, token: typeof raw.context_token === "string" ? raw.context_token : "" });
     this.bridge.message(line);
   }
 
-  // Quét QR xong mới thay tài khoản; hết hạn hay lỗi thì tài khoản cũ còn nguyên.
+  // Quét QR xong thì thêm một bot; người đã có bot (cùng `owner`) quét lại thì bot mới thay bot cũ của họ, trong cùng file.
+  // Hết hạn hay lỗi thì mọi tài khoản còn nguyên. Trả tài khoản mới, hay null.
   async login() {
     fs.rmSync(this.file("login-request"), { force: true });
-    this.report("login_pending");
+    this.scanning = true;
+    this.loginError = null;
+    this.showAll();
     try {
-      this.account = await ilink.login((link) => this.write("qr-link.txt", link), this.net);
-      this.tokens.clear();
-      this.write("account.json", JSON.stringify(this.account));
+      const saved = await ilink.login((link) => this.write("qr-link.txt", link), this.net);
+      const old = this.accounts.find((account) => account.saved.bot_id === saved.bot_id || (saved.owner && account.saved.owner === saved.owner));
+      const account = this.open(old?.name ?? this.freeName(), saved);
+      this.save(account);
+      this.accounts = [...this.accounts.filter((other) => other !== old), account];
+      for (const [thread, route] of this.routes) if (route.account === old) this.routes.delete(thread);
+      this.note(`${account.name} ${old ? "replaced" : "added"}`);
+      return account;
     } catch (error) {
-      this.report("login_required", codeOf(error, "login_failed"));
+      this.loginError = codeOf(error, "login_failed");
+      this.note(`login ${this.loginError}`);
+      return null;
     } finally {
       fs.rmSync(this.file("qr-link.txt"), { force: true });
+      this.scanning = false;
+      this.showAll();
     }
   }
 
-  async waitForLogin(ticks) {
-    for (let tick = 0; tick < ticks && !fs.existsSync(this.file("login-request")); tick += 1) await this.sleep(TICK_MS);
-  }
-
-  async step() {
-    if (fs.existsSync(this.file("login-request"))) {
-      await this.login();
-      return;
-    }
-    if (!this.account) {
-      if (this.current.state !== "login_required") this.report("login_required", "no_credentials");
-      await this.waitForLogin(1);
-      return;
-    }
+  // Một lượt lấy tin của một bot. Bot vừa bị thay trong lúc chờ thì thôi, không ghi đè file của bot mới.
+  async poll(account) {
     try {
-      const { messages, cursor } = await ilink.updates(this.account, this.net);
-      this.backoff.reset();
-      this.report("online");
-      for (const raw of messages) this.receive(raw);
-      if (cursor !== this.account.cursor) {
-        this.account.cursor = cursor;
-        this.write("account.json", JSON.stringify(this.account));
+      const { messages, cursor } = await ilink.updates(account.saved, this.net);
+      if (!this.accounts.includes(account)) return;
+      account.backoff.reset();
+      this.report(account, "online");
+      for (const raw of messages) this.receive(account, raw);
+      if (cursor !== account.saved.cursor) {
+        account.saved.cursor = cursor;
+        this.save(account);
       }
       if (!messages.length) await this.sleep(IDLE_MS);
     } catch (error) {
+      if (!this.accounts.includes(account)) return;
       if (error.code === "session_expired") {
-        this.report("login_required", "session_expired");
-        await this.waitForLogin(EXPIRED_TICKS);
+        this.report(account, "login_required", "session_expired");
+        await this.sleep(EXPIRED_MS);
       } else {
-        this.report("offline", codeOf(error, "error"));
-        await this.sleep(this.backoff.next());
+        this.report(account, "offline", codeOf(error, "error"));
+        await this.sleep(account.backoff.next());
       }
     }
   }
+
+  async serve(account) {
+    while (this.accounts.includes(account)) await this.poll(account);
+  }
+
+  // Mỗi bot một vòng riêng, nên chờ một người quét QR (tối đa 8 phút) hay một bot mất kết nối không chặn người khác.
+  async run() {
+    for (const account of this.accounts) this.serve(account);
+    this.showAll();
+    for (;;) {
+      const added = fs.existsSync(this.file("login-request")) ? await this.login() : null;
+      if (added) this.serve(added);
+      else await this.sleep(TICK_MS);
+    }
+  }
+}
+
+function fail(error) {
+  console.error(`wechat-kenh: dừng vì lỗi ${error && error.name}`);
+  process.exit(1);
 }
 
 async function main(env = process.env) {
@@ -159,22 +228,20 @@ async function main(env = process.env) {
   const quit = () => process.exit(0); // tin chưa lưu mốc thì iLink gửi lại, bộ não tự chống trùng
   process.on("SIGTERM", quit);
   process.on("SIGINT", quit);
+  process.on("unhandledRejection", fail); // vòng của một bot hỏng ngoài dự kiến: dừng để systemd chạy lại, không chạy thiếu bot
   if (!(await sandboxed())) {
-    kenh.report("sandbox_missing", "api_reachable"); // unit thiếu chặn mạng: không gọi iLink, chờ người sửa unit
+    kenh.show("sandbox_missing", "api_reachable"); // unit thiếu chặn mạng: không gọi iLink, chờ người sửa unit
     return;
   }
   const release = fs.realpathSync(RELEASE);
   setInterval(() => {
     if (fs.realpathSync(RELEASE) !== release) quit(); // bản phát hành đổi: systemd chạy lại bằng mã mới, như bộ não
   }, RELEASE_CHECK_MS);
-  for (;;) await kenh.step();
+  await kenh.run();
 }
 
 if (require.main === module) {
-  main().catch((error) => {
-    console.error(`wechat-kenh: dừng vì lỗi ${error && error.name}`);
-    process.exit(1);
-  });
+  main().catch(fail);
 }
 
 module.exports = { Kenh, VERSION };

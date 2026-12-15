@@ -11,13 +11,14 @@ Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([
 3. **Bản đầu chỉ người dùng hỏi, chỉ chat riêng, chỉ tin chữ.** Chạy ổn thì thử người thứ hai, rồi mới mở cho nhân viên; mỗi bước hỏi lại người dùng.
 4. **Dùng nguyên bộ não bot Zalo:** công cụ chỉ đọc, bộ kiểm số, quyền theo login trên web, nhật ký 90 ngày, danh sách trường Q5. Chạy thành tiến trình riêng, có thư mục, danh sách người hỏi và hạn mức riêng.
 5. **Hạn mức riêng 1 USD/ngày**, ngoài 10 USD/ngày của bot Zalo và ô chat web (Q4).
+6. **Mỗi người hỏi có một bot iLink riêng**, tự quét QR bằng nick của mình; một kênh giữ mọi bot, một bộ não, một hạn mức chung. Mới là phần kênh: thêm từng người vẫn hỏi lại người dùng như mục 3. Chỉ mở cho nhân viên có login web.
 
 ## Rủi ro đã nêu
 
 - Câu hỏi và câu trả lời, gồm tên khách và số tiền, đi qua máy chủ của Tencent và nằm trong lịch sử chat WeChat.
 - Tencent chưa công bố iLink như sản phẩm cho lập trình viên, có thể đổi mà không báo trước. Hỏng thì chỉ mất đường hỏi qua WeChat.
 - Một nick có vẻ chỉ giữ được một bot iLink: 15/12/2026 quét QR của bot này bằng nick đang ghép với Hermes thì 16 giây sau Hermes báo hết phiên (`-14`). Mới thấy một lần. Hỏi người dùng trước khi quét QR.
-- Chưa biết người khác có nhắn được cho cùng một bot không.
+- Tài liệu cộng đồng nói một bot chỉ dùng được với nick đã quét, và nhiều người thì mỗi người quét một lần ([wechat-clawbot](https://awesome.ecosyste.ms/projects/github.com%2Fnightsailer%2Fwechat-clawbot), [V2EX](https://www.v2ex.com/t/1200122)). Chưa có nguồn chính thức của Tencent, chưa thử với người thứ hai.
 
 ## Ngày / nguồn
 
@@ -25,8 +26,10 @@ Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([
 
 Cùng ngày, sau khi lượt quét đầu làm Hermes mất phiên WeChat, người dùng được hỏi giữ nick này cho bot công nợ hay dùng nick khác, và trả lời "Giữ nick này".
 
+Mục 6: cùng ngày, người dùng hỏi có mở cho người khác được không; Claude nêu cách mỗi người một bot, hạn mức chung và rủi ro dữ liệu; người dùng trả lời "Sửa kênh đi".
+
 ## Hiệu lực và giới hạn
 
 Không đổi luật tiền, quyền ghi, DB hay cách bot Zalo và ô chat web trả lời. ĐÃ TRIỂN KHAI trên `hao` 15/12/2026 ([nhật ký](../deploys/2026-12-15-bot-wechat.md)).
 
-CÒN MỞ: ảnh, nhóm, báo đang gõ, máy canh, mở cho người khác.
+CÒN MỞ: người thứ hai là ai, nâng hạn mức khi đông người, ảnh, nhóm, báo đang gõ, máy canh.
