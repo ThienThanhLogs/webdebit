@@ -4,7 +4,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 
 ## Có gì
 
-- Chọn khách: ô tìm theo tên khách, mặt hàng hoặc số cont; nút đổi khách trên tiêu đề.
+- Chọn khách: ô tìm theo tên khách, mặt hàng hoặc số cont; nút đổi khách trên tiêu đề, dòng nhỏ dưới tên là mặt hàng của sổ (chưa gán hay sầu riêng thiếu cảng/bộ thì chữ nâu).
 - Bốn thẻ trang: Tình hình, Sổ, Trao đổi, Hồ sơ.
 - Dải tháng theo năm; tháng đang xem là thẻ trắng nối với khối bên dưới, tháng khác chỉ là chữ (rê chuột hiện thẻ), tháng không dữ liệu là chữ mờ.
 - Bảng chuyến của tháng: sửa tại ô số cont, hãng tàu, ngày chuyến, nơi đi, nơi đến, đơn giá; ô phụ phí mở chi tiết từng khoản; nút việc với từng chuyến; ô chọn nhiều chuyến.

@@ -62,7 +62,7 @@ const feeTypes = [
   { id: 8, name: 'Giảm trừ', kind: 'service', sign: 'negative', system_key: 'discount', active: true, sort: 101 },
 ];
 
-BanThu.on('GET', '/api/v7/customers', () => ({ customers: [{ id: 1, name: 'Khách Thử', status: 'active' }], demo: true }));
+BanThu.on('GET', '/api/v7/customers', () => ({ customers: [{ id: 1, name: 'Khách Thử', commodity: 'Sầu riêng', transport_mode: 'CANG', status: 'active' }], demo: true }));
 BanThu.on('GET', '/api/v7/ledger', ledger);
 BanThu.on('GET', '/api/v7/ledger/events', () => ({ customer_id: 1, version: book.version, events: [] }));
 BanThu.on('GET', '/api/v7/presence', () => ({ people: [] }));
