@@ -165,6 +165,12 @@ class LookupTests(unittest.TestCase):
         self.assertNotIn("tong_tre_khop_vnd", plain)
         self.assertNotIn("tre_vnd", plain["khach"][0])
         self.assertNotIn("cach_hieu", plain)
+        # 15/12/2026: "mỗi khách nợ bao nhiêu" lúc ra tổng nợ, lúc ra phần đã trễ. Lời dặn ở `ghi_chu_bot`: `cach_hieu` chép được ra câu trả lời.
+        both = "ghi cả tổng nợ no_vnd lẫn phần đã trễ tre_vnd"
+        self.assertIn(both, inclusive["ghi_chu_bot"])
+        self.assertNotIn(both, plain["ghi_chu_bot"])
+        with self.assertRaises(verify.FillError):
+            verify.fill("{t1.ghi_chu_bot}", [inclusive])
 
     def test_duplicate_route_validation_and_tool(self):
         self.assertEqual(validate_get("/api/v7/containers/duplicates", "offset=20"), ("find_duplicate_containers", {"offset": 20}))

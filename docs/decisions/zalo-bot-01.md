@@ -560,3 +560,8 @@ bốn kiểu câu chỉ đúng 1/3. Người dùng chốt "Sửa và chấm lạ
 - Màn đã ghim chạy lại `tinh` bằng chỗ trống thì ra tổng của số hôm nay, không còn kẹt ở số lúc ghim.
 - Công cụ dùng chung nên Zalo, WeChat, trang Hỏi đáp và Hermes cùng được; lời dặn của Hermes (SOUL) không đổi.
 - Hỏi thử bằng code mới trước khi merge: bốn câu × 3 lần đúng 12/12. Cách sửa từng chỗ là đề xuất của Claude.
+
+Chấm lại cùng ngày sau khi lên `hao`: 218/222 lượt đúng, 72/74 câu đúng cả 3 lần, không lượt nào `sai_so`; bốn kiểu câu trên đều 3/3. Ba trong
+bốn lượt chưa đạt là một câu: "khách nào trễ từ 3 tháng, mỗi khách nợ bao nhiêu" lúc ra tổng nợ, lúc ra phần đã trễ, cả bản cũ lẫn bản mới.
+Người dùng chốt "Sửa vậy đi" (15/12/2026): kể từng khách trễ nợ thì ghi cả tổng nợ lẫn phần đã trễ. Lời dặn nằm ở `ghi_chu_bot` của
+`danh_sach_khach` khi có `tre_thang`, không ở `cach_hieu` vì trường đó chép được ra câu trả lời; câu hỏi tổng hay số khách vẫn trả lời gọn.
