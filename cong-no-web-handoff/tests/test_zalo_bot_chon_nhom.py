@@ -144,7 +144,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual((rows["Nội bộ"]["bat"], rows["Nội bộ"]["co_dinh"], rows["Đội xe"]["bat"]), (True, True, False))
         self.assertEqual((rows["Đội xe"]["thanh_vien"], rows["Kế toán"]["thanh_vien"]), (3, None))
         self.assertEqual(reply["lay_luc"], int(NOW * 1000))
-        self.assertEqual(self.service.names, {"g-7777": "Nội bộ"})   # chỉ tên nhóm bot đang trả lời, cho tab Cuộc trò chuyện
+        self.assertEqual(self.service.names, {"g-7777": "Nội bộ"})   # chỉ tên nhóm bot đang trả lời, cho tab Trò chuyện
         self.assertNotIn("8888", json.dumps(reply["nhom"]))          # trình duyệt chỉ thấy mã cuộc, không thấy mã Zalo
 
     def test_failed_page_keeps_the_old_list(self):

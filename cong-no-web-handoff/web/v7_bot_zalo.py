@@ -8,6 +8,7 @@ nằm ở bộ não (`tools/zalo_bot/trang_zalo.py`), API không giữ gì. Ch�
   byte đầu ở đây), `nosniff`, cache riêng. Tin ảnh trong `tin[]` có `"anh": {"ma", "tt"}` (`co`, `dang_tai`, `loi`, `het`).
 - `GET /api/v7/bot-zalo/nhom` → `{"nhom": [...], "lay_luc", "lich_su": [...]}`: mọi nhóm nick đang ở, nhóm nào bot đang trả lời.
 - `POST /api/v7/bot-zalo/nhom` `{"id", "bat": true, "ten": "<gõ đúng tên nhóm>"}` hay `{"id", "bat": false}` → như GET sau khi đổi.
+- `GET /api/v7/bot-zalo/cau-hong` → `{"cau": [...], "so_chua", "tu"}`: câu bot trả lời hỏng ở Zalo, WeChat và câu web của chính người xem.
 
 Login người gửi là người API đã giải (ACCESS-01), không lấy từ thân yêu cầu. Không đụng DB. Dòng bộ não trả qua lại các kiểm khuôn
 dưới đây; sai khuôn thì 503 như bộ não không chạy.
@@ -29,6 +30,7 @@ VIEW_PATH = "/api/v7/bot-zalo/cuoc"
 SEND_PATH = "/api/v7/bot-zalo/gui"
 GROUPS_PATH = "/api/v7/bot-zalo/nhom"
 IMAGE_PATH = "/api/v7/bot-zalo/anh"
+BAD_PATH = "/api/v7/bot-zalo/cau-hong"
 CHAT_ID = re.compile(r"^[0-9a-f]{16}$")
 PHOTO_ID = re.compile(r"^[0-9a-f]{64}$")   # mã ảnh bộ não lưu (tools/zalo_bot/anh_luu.REF)
 PHOTO_STATES = ("co", "dang_tai", "loi", "het")
@@ -46,6 +48,10 @@ MAX_GROUPS = 600
 MAX_HISTORY = 50
 MAX_TYPED = 200
 GROUP_KEYS = ("id", "ten", "co_ten", "thanh_vien", "bat", "co_dinh", "roi_nhom", "bat_boi", "bat_luc")
+BAD_SECONDS = 15              # bộ não đọc lại nhật ký và hộp thư mỗi lần xem
+MAX_BAD = 100
+BAD_REASONS = ("bao_sai", "chua_chac", "loi", "che", "nhan_sai", "chiu", "hoi_lai")   # cau_hong.REASONS của bộ não
+BAD_ERRORS = {"doc": (500, "CAU_HONG_DOC_LOI", "Chưa đọc được nhật ký của bot. Bạn thử lại sau ít phút.")}
 STATES = ("connecting", "online", "login_required", "login_pending", "kicked", "offline", "error", "sandbox_missing")   # protocol.STATES
 DOWN = (503, "BOT_ZALO_TAT", "Bot Zalo chưa chạy hoặc không trả lời. Bạn thử lại sau ít phút.")
 ERRORS = {
@@ -272,3 +278,29 @@ def toggle(raw: bytes, login: str) -> tuple[int, dict]:
             raise ApiError(400, "TEN_NHOM_SAI", "Gõ đúng tên nhóm để xác nhận bật bot.")
         message["ten"] = typed
     return 200, _groups(_send(message, login, "zalo_nhom_doi", GROUP_SECONDS, GROUP_ERRORS))
+
+
+def _bad_row(row: object) -> dict:
+    if (not isinstance(row, dict) or not isinstance(row.get("id"), str) or not CHAT_ID.fullmatch(row["id"]) or not _int(row.get("luc"))
+            or row.get("cong") not in ("zalo", "wechat", "web") or row.get("loai") not in ("rieng", "nhom", "web")
+            or not _text(row.get("ai"), MAX_NAME) or not _text(row.get("hoi"), MAX_TEXT, empty=False)
+            or not _text(row.get("dap"), MAX_TEXT, empty=False) or not _text(row.get("sau"), MAX_TEXT)
+            or not isinstance(row.get("ly_do"), list) or not row["ly_do"] or any(name not in BAD_REASONS for name in row["ly_do"])):
+        raise ValueError("bad answer shape")
+    done = row.get("xong")
+    if done is not None and (not isinstance(done, dict) or not _int(done.get("luc")) or not _text(done.get("ghi_chu"), MAX_TYPED)):
+        raise ValueError("mark shape")
+    return {**{name: row.get(name) for name in ("id", "luc", "cong", "loai", "ai", "hoi", "dap", "ly_do", "sau")},
+            "xong": None if done is None else {"luc": done["luc"], "ghi_chu": done.get("ghi_chu")}}
+
+
+def bad_answers(login: str) -> dict:
+    """Câu bot trả lời hỏng hoặc không chắc 14 ngày gần đây; câu chưa xử lý trước. Bộ não tính lại mỗi lần xem."""
+    reply = _send({"type": "zalo_cau_hong"}, login, "zalo_cau_hong", BAD_SECONDS, BAD_ERRORS)
+    try:
+        rows = reply.get("cau")
+        if not isinstance(rows, list) or len(rows) > MAX_BAD or not _int(reply.get("so_chua")) or not _int(reply.get("tu")):
+            raise ValueError("bad answers shape")
+        return {"cau": [_bad_row(row) for row in rows], "so_chua": reply["so_chua"], "tu": reply["tu"]}
+    except ValueError:
+        raise ApiError(*DOWN) from None

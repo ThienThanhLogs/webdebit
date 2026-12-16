@@ -116,17 +116,7 @@
     }
   }
 
-  function setMode(groups) {
-    active = groups;
-    $('chat').classList.toggle('mode-nhom', groups);
-    $('chat').classList.remove('show-detail', 'show-group');
-    $('tab-cuoc').setAttribute('aria-selected', String(!groups));
-    $('tab-nhom').setAttribute('aria-selected', String(groups));
-    if (groups) load();
-  }
-
-  $('tab-cuoc').addEventListener('click', () => setMode(false));
-  $('tab-nhom').addEventListener('click', () => setMode(true));
+  window.BotZaloTab.on('nhom', shown => { active = shown; if (shown) load(); });
   $('g-filter').addEventListener('input', () => { if (data) drawList(); });
   $('groups').addEventListener('click', event => {
     const item = event.target.closest('.bz-conv');
