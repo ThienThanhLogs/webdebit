@@ -35,6 +35,7 @@ from . import (
     anh_bang,
     calc,
     dem_theo,
+    ke_ds,
     loi_dan,
     man,
     man_truoc,
@@ -65,9 +66,8 @@ FAILED = "Bot lỗi, chưa tra được. Xem trên web."
 # Kênh Zalo (ZALO-BOT-01 "Giọng văn và bộ lọc trên Zalo", "Siêu gọn", "Nhanh hơn"): chỉ hiện chữ, người hỏi chê "sai" khi bot đoán
 # thêm ngoài số và tự khuyên cách đòi nợ. Đi ở đầu lượt người hỏi của cả bộ cũ (`screens` False) và Hermes (`hermes.TEXT_ONLY_LINE`),
 # không vào SYSTEM (nhớ đệm, dùng chung với web).
-ZALO_LINE = ("Kênh: nhắn tin, chỉ hiện chữ. Tối đa 3 câu; không in đậm, tiêu đề hay bảng. Danh sách: mỗi mục một dòng; tới 30 mục thì kể hết, dài hơn thì 10 mục đầu. "
-             "Người hỏi xin đủ (\"cụ thể\", \"kể hết\", \"tất cả\", \"đủ 32 khách\") thì tra với toi_da=40 rồi kể từng mục cho hết, tối đa 40 "
-             "dòng; còn nữa mới ghi còn bao nhiêu. Không nói kênh hiện được mấy dòng. "
+ZALO_LINE = ("Kênh: nhắn tin, chỉ hiện chữ. Tối đa 3 câu; không in đậm, tiêu đề hay bảng. "
+             + ke_ds.LINE +
              "Chỉ nói điều kết quả tra cho thấy, không đoán thêm về khách (như \"lâu không trả\", \"chạy hàng đều\"); "
              "không tự khuyên cách đòi nợ hay việc nên làm khi người hỏi không xin. Không nêu mã sổ, trừ khi phải chọn giữa các "
              "sổ gần giống tên; chưa chắc sổ nào thì hỏi lại, chỉ viết \"Sổ <tên>?\" hay \"Sổ <tên> hay <tên>?\".\n")
@@ -493,11 +493,13 @@ class Answerer:
                 return out
             draft = verify.strip_urls("".join(getattr(block, "text", "") for block in response.content
                                               if getattr(block, "type", None) == "text")).strip()
+            draft, listed, unread = ke_ds.expand(ctx, draft, results, out.recipe, question=question, pictures=pictures, text_only=not screens)
             draft, out.bang, missed = anh_bang.split(ctx, draft, results, out.recipe) if pictures else (draft, None, [])
-            text, problems = check_draft(draft, results, screen=screen is not None or out.bang is not None)
-            problems += missed
+            text, problems = check_draft(draft, listed, screen=screen is not None or out.bang is not None)
+            problems = unread + problems + missed
             if not problems or (retried and problems == ["chua_trich_so"]):
-                tail = footer(results, draft) if not problems else ""
+                tail = footer(listed, draft) if not problems else ""
+                out.money = sorted(verify.result_money(listed))   # dòng máy in có thể không nằm trong `results` (phần đã cắt)
                 out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text
                 out.footer = tail
                 out.problems = problems

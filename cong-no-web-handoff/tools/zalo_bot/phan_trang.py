@@ -2,20 +2,40 @@
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import copy
 import json
 import secrets
 import threading
+from collections.abc import Iterator
 
 TTL = 600
 MAX_SNAPSHOTS = 64
 MAX_BYTES = 400_000
+WHOLE_ROWS = 2000     # trần dòng khi máy tự in danh sách (`ke_ds`), thay các trần dành cho phần đưa model
+WHOLE_CHARS = 400_000
+_whole = contextvars.ContextVar("whole", default=False)
 _lock = threading.Lock()
 _snapshots: dict[str, tuple[float, tuple, tuple, dict]] = {}
 
 
 class PageError(ValueError):
     """Missing, expired or mismatched continuation: restart explicitly from page zero."""
+
+
+@contextlib.contextmanager
+def whole() -> Iterator[None]:
+    """Trong khối này công cụ trả đủ dòng (tới `WHOLE_ROWS`), không cắt theo phần đưa model."""
+    token = _whole.set(True)
+    try:
+        yield
+    finally:
+        _whole.reset(token)
+
+
+def cap(rows: int, full: int = WHOLE_ROWS) -> int:
+    return max(rows, full) if _whole.get() else rows
 
 
 def reset() -> None:

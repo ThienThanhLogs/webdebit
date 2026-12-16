@@ -13,7 +13,7 @@ from . import verify
 LISTS = ("khach", "theo_khach")      # danh sách khách trong kết quả công cụ
 CONT_NOTE = ("so_cont đếm chuyến có số cont, theo ngày chuyến, đã vào sổ web (gồm so_cont_cho_kiem chưa tính tiền); không gồm dịch vụ lẻ "
              "không có cont. so_cont_booking_chua_vao_so: cont booking cả tháng báo mà sổ web chưa có, mọi khách. "
-             "Kể từng khách thì mở đầu bằng tong_so_cont, so_khach; còn khách chưa kể thì cuối câu ghi so_khach_con_lai, so_cont_con_lai")
+             "Kể từng khách thì mở đầu bằng tong_so_cont, so_khach")
 LISTED_FROM = 3                       # kể từ 3 khách mới là danh sách; ít hơn là nêu ví dụ
 DROPPED_MAX = 2                       # rớt một hai khách cuối là kể thiếu; nhiều hơn là người hỏi chỉ xin vài khách đầu
 LEFT_FIELD = re.compile(r"\{t\d+\.so_khach_con_lai\}")
@@ -44,7 +44,7 @@ def day_log(events: Iterable[dict]) -> dict:
             "theo_khach": sorted(books.values(), key=lambda book: (-book["so_viec"], str(book["ten"]))),
             "theo_nguoi": [{"ten": name, "so_viec": count} for name, count in sorted(people.items(), key=lambda pair: (-pair[1], pair[0]))],
             "ghi_chu_bot": "theo_khach, theo_nguoi đếm đủ cả ngày; thao_tac chỉ là các thao tác đầu, không đếm từ đó. Hỏi hôm đó ghi khách nào: "
-                           "kể hết theo_khach (tới 40), mỗi khách một dòng"}
+                           "kể theo_khach"}
 
 
 def _add_rows(draft: str, path: str, skipped: list[int]) -> str:

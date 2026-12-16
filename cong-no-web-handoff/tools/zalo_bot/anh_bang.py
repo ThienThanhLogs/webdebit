@@ -14,19 +14,33 @@ import datetime as dt
 import re
 from typing import Any
 
-from . import man_co_san, man_khoi, protocol, tools, ve_bang, verify, zalo_chu
+from . import (
+    ke_ds,
+    man_co_san,
+    man_khoi,
+    protocol,
+    tools,
+    ve_bang,
+    verify,
+    zalo_chu,
+)
 
 TOOL = "danh_sach_khach"
 MAX_ROWS = 30        # khách tối đa trong một ảnh
 TEXT_ROWS = 10       # khách tối đa khi phải gửi bằng chữ
 WAIT = 60            # giây chờ kênh báo đã gửi: xin chỗ, tải lên, gửi
-MARK = re.compile(r"^[ \t]*\[\[[ \t]*bang[ \t]+t(\d{1,2})(?:[ \t]+(\d{1,2}))?[ \t]*\]\][ \t]*$", re.MULTILINE | re.IGNORECASE)
-BAD = "anh_bang_sai «{}» (phải trỏ tới kết quả danh_sach_khach có khách; không thì bỏ dòng đó và kể bằng chữ)"
+MARK = re.compile(r"^[ \t]*\[\[[ \t]*bang[ \t]+t(\d{1,2})([^\]\n]*)\]\][ \t]*$", re.MULTILINE | re.IGNORECASE)
+BAD = ("anh_bang_sai «{}» (phải trỏ tới kết quả danh_sach_khach có khách; lọc được no_vnd, qua_han_vnd, qua_han_lau_vnd, "
+       "tre_vnd, so_ngay_tu_lan_tra; không thì bỏ dòng đó và kể bằng chữ)")
+# Cột lọc được ở dòng `[[bang tM | no_vnd>=500000000]]` và chữ ghi vào tên bảng.
+FILTERS = {"no_vnd": "còn nợ", "qua_han_vnd": "quá hạn", "qua_han_lau_vnd": "trễ từ 3 tháng", "tre_vnd": "đã trễ", "so_ngay_tu_lan_tra": "số ngày chưa trả"}
+SAID_OPS = {">=": "từ", ">": "trên", "<=": "không quá", "<": "dưới"}
 LINE = ("Kênh này gửi được ảnh bảng. Câu hỏi xin danh sách khách nợ (khách nào trễ từ 3 tháng, danh sách khách quá hạn, ai nợ nhiều nhất, "
         "ai lâu chưa trả nhất, 5 khách nợ nhiều nhất) thì tra danh_sach_khach, viết một hai câu tóm tắt: bao nhiêu khách, tổng bao nhiêu, ai "
         "đứng đầu; không liệt kê các khách còn lại. Rồi thêm một dòng cuối [[bang tM]], tM là mã kết quả danh_sach_khach đó: bot thay dòng này "
         "bằng ảnh có tên, tổng nợ và số đang hỏi của mọi khách khớp, gồm cả khách chưa hiện trong kết quả, nên đừng mời xem tiếp. Chỉ ghi thêm "
-        "số khách khi hỏi ai nhất ([[bang tM 10]]) hay xin đúng số khách ([[bang tM 5]]). Mọi câu khác (hỏi có bao nhiêu khách, tổng bao "
+        "số khách khi hỏi ai nhất ([[bang tM 10]]) hay xin đúng số khách ([[bang tM 5]]). Hỏi theo mức tiền thì lọc ngay ở dòng đó: [[bang tM | no_vnd>500000000]] "
+        "(no_vnd, qua_han_vnd, tre_vnd); số khách hợp mức viết {so_dong}, tổng nợ của họ viết {tong.no_vnd}. Mọi câu khác (hỏi có bao nhiêu khách, tổng bao "
         "nhiêu, một khách có tên, cần gọi hay cần đòi ai, hay chỉ có một hai khách khớp) thì trả lời như thường, không có dòng đó. Không nói với người hỏi vì sao có "
         "ảnh hay không có ảnh.\n")
 ORDER_SAID = {"no": "xếp theo tổng nợ", "qua_han": "xếp theo quá hạn", "lau_chua_tra": "lâu chưa trả trước", "no_cu": "nợ cũ trước"}
@@ -46,15 +60,44 @@ def _asked(call: dict) -> tuple[str, str, str | None]:
     return "qua_han_vnd", "Quá hạn", "tong_qua_han_khop_vnd"
 
 
-def _due(ctx: tools.Context, page: dict, call: dict) -> dict | None:
-    """Nợ của mọi khách khớp chia theo năm nhóm hạn trả của Tổng quan. Không cộng ra đúng tổng nợ của bản tra thì None: ảnh bỏ phần
-    này, không vẽ số lệch (bản tra giữ từ câu trước, sổ đã đổi)."""
-    ids, part = [], {"tiep_tu": 0}
+def _matched(ctx: tools.Context, page: dict, call: dict) -> list[dict]:
+    """Mọi khách khớp lần tra, kể cả phần chưa đưa model; không lấy được đủ thì danh sách rỗng."""
+    rows, part = [], {"tiep_tu": 0}
     while part["tiep_tu"] is not None:
         part, error = tools.run(ctx, TOOL, {**call, "phien_du_lieu": page.get("phien_du_lieu"), "toi_da": tools.LIST_MAX, "bo_qua": part["tiep_tu"]})
         if error or not part["khach"]:
-            return None
-        ids += [row["khach_id"] for row in part["khach"]]
+            return []
+        rows += part["khach"]
+    return rows
+
+
+def _filtered(ctx: tools.Context, result: dict, call: dict, rules: list[tuple[str, str, str]]) -> dict:
+    """Kết quả tra chỉ còn khách hợp điều kiện của dòng `[[bang …]]`, tổng cộng lại theo đúng các khách đó."""
+    if any(name not in FILTERS or op not in SAID_OPS for name, op, _want in rules):
+        raise man_khoi.ManError("loc_sai")
+    rows = [row for row in _matched(ctx, result, call) if all(ke_ds.keep(row.get(name), op, want) for name, op, want in rules)]
+    sums = {key: str(sum(verify._as_vnd(row.get(field)) or 0 for row in rows))
+            for key, field in (("tong_no_khop_vnd", "no_vnd"), ("tong_qua_han_khop_vnd", "qua_han_vnd"), ("tong_tre_khop_vnd", "tre_vnd")) if key in result}
+    return {**result, **sums, "khach": rows, "so_khach_khop": len(rows), "bo_qua": 0}
+
+
+def _said_rules(rules: list[tuple[str, str, str]]) -> str:
+    """", còn nợ trên 500.000.000 đ": phần tên bảng cho biết ảnh đã lọc theo mức nào."""
+    out = ""
+    for name, op, typed in rules:
+        want, limit = typed, ke_ds.number(typed)
+        if name.endswith("_vnd") and limit is not None:
+            even = limit % (10**8 if limit >= 10**9 else 10**5) == 0   # viết gọn không mất số lẻ: 500 triệu, 1,5 tỷ
+            want = (zalo_chu.short(limit) if even else None) or verify.format_vnd(limit)
+        out += f", {FILTERS[name]} {SAID_OPS[op]} {want}"
+    return out
+
+
+def _due(ctx: tools.Context, page: dict, ids: list[int]) -> dict | None:
+    """Nợ của mọi khách khớp chia theo năm nhóm hạn trả của Tổng quan. Không cộng ra đúng tổng nợ của bản tra thì None: ảnh bỏ phần
+    này, không vẽ số lệch (bản tra giữ từ câu trước, sổ đã đổi)."""
+    if not ids:
+        return None
     try:
         debt: Any = ctx.get("debt")
         tiers = {row["customer_id"]: [int(value) for value in row["tiers_vnd"]] for row in debt["customers"]}
@@ -79,15 +122,20 @@ def _days(ctx: tools.Context, rows: list[dict]) -> dict | None:
         return None
 
 
-def table(ctx: tools.Context, result: dict, call: dict, want: int | None = None) -> dict:
+def table(ctx: tools.Context, result: dict, call: dict, want: int | None = None, rules: list[tuple[str, str, str]] | tuple = ()) -> dict:
     """Bảng của một lần tra `danh_sach_khach`. Dòng lấy từ bản tra còn giữ trong bộ nhớ (`phan_trang`), nên model chỉ xem 10 khách mà
-    ảnh vẫn đủ; `want` là số khách người hỏi xin. Không có khách nào thì `man_khoi.ManError`."""
-    limit = min(want or MAX_ROWS, MAX_ROWS)
-    page, error = tools.run(ctx, TOOL, {**call, "phien_du_lieu": result.get("phien_du_lieu"), "toi_da": limit})
-    if error:
-        page = {**result, "khach": (result.get("khach") or [])[:limit]}
+    ảnh vẫn đủ; `want` là số khách người hỏi xin, `rules` là điều kiện lọc thêm. Không có khách nào thì `man_khoi.ManError`."""
+    limit, rules = min(want or MAX_ROWS, MAX_ROWS), list(rules)
+    if rules:
+        page = _filtered(ctx, result, call, rules)
+        ids, page = [row["khach_id"] for row in page["khach"]], {**page, "khach": page["khach"][:limit]}
+    else:
+        page, error = tools.run(ctx, TOOL, {**call, "phien_du_lieu": result.get("phien_du_lieu"), "toi_da": limit})
+        if error:
+            page = {**result, "khach": (result.get("khach") or [])[:limit]}
+        ids = [row["khach_id"] for row in _matched(ctx, page, call)]
     field, label, total = _asked(call)
-    title = man_co_san.list_title(call)
+    title = man_co_san.list_title(call) + _said_rules(rules)
     drawn = man_khoi.table({"tieu_de": title, "nguon": "t1.khach", "cot": [
         {"truong": "ten", "nhan": "Khách"}, {"truong": field, "nhan": label}, {"truong": "no_vnd", "nhan": "Còn nợ"}]}, [page], "bang")
     rows, matched, by = drawn["dong"], page.get("so_khach_khop"), page["xep"]
@@ -99,7 +147,7 @@ def table(ctx: tools.Context, result: dict, call: dict, want: int | None = None)
     return {"tieu_de": title, "cot": drawn["cot"], "dong": rows, "tu": first + 1, "khop": matched if isinstance(matched, int) else len(rows),
             "xep": "xếp theo phần đã trễ" if late else ORDER_SAID[by], "cot_xep": 1 if by == "no" else 0 if late or SORTED_BY[by] == field else None,
             "luc": verify.format_date(result.get("du_lieu_luc")), "muc": [row.get("muc") for row in shown],
-            "ngay": _days(ctx, shown) if field == "tra_lan_cuoi" else None, "han": _due(ctx, page, call),
+            "ngay": _days(ctx, shown) if field == "tra_lan_cuoi" else None, "han": _due(ctx, page, ids),
             "lon": 0 if total and ("tre_thang" in call or "qua_han" in (call.get("loc"), by)) else 1,
             "tong": [verify._as_vnd(page.get(total)) if total else None, verify._as_vnd(page.get("tong_no_khop_vnd"))]}
 
@@ -114,8 +162,9 @@ def split(ctx: tools.Context, draft: str, results: list[dict], recipe: list[tupl
     try:
         if not 0 <= index < len(results) or recipe[index][0] != TOOL:
             raise man_khoi.ManError("khong_phai_danh_sach")
-        return clean, table(ctx, results[index], recipe[index][1], int(mark.group(2) or 0) or None), []
-    except man_khoi.ManError:
+        rules, count, _every, _template = ke_ds.parse(mark.group(2), "")
+        return clean, table(ctx, results[index], recipe[index][1], count, rules), []
+    except (man_khoi.ManError, ke_ds.MarkError):
         return clean, None, [BAD.format(mark.group(0).strip())]
 
 
