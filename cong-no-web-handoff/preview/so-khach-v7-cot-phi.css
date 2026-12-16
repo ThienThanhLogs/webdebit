@@ -49,3 +49,13 @@
 .ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{background:var(--hit);transition:background-color .4s}
 @media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{transition:none}}
 @media print{.fee-col-add,.fee-col-pop{display:none}.fee-col-menu::after{content:none}}
+
+/* COT-CUOC-TAU-01: sổ có cột Cước tàu tách Đơn giá thành DV hải quan, Nội địa, Cước tàu. Hai cột đầu chỉ là phần trong Đơn giá
+   nên chữ nhạt hơn cột cộng vào nợ; chuyến có giá mà chưa có cước tàu thì ô ghi "chưa nhập". */
+.ledger td.price-part,.ledger .columns th.price-part-h{color:var(--ink-2)}
+.ledger td.price-part.part-bad{color:var(--critical);font-weight:600}
+.ledger td.fee.fee-ask:empty::before{content:'chưa nhập';color:var(--warning);font-size:14px}
+/* Bảng này thường rộng hơn khung: cuộn ngang thì cột Số container đứng yên bên trái, như cột Thành tiền đứng bên phải. */
+.ledger-book.fee-over.has-ocean .trip-card .ledger-head th:nth-child(2),
+.ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(2):not([colspan]){position:sticky;left:0;z-index:2;padding-left:10px;box-shadow:2px 0 0 var(--pin-line)}
+.ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(2):not([colspan]){background:var(--surface)}

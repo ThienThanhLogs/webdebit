@@ -64,6 +64,7 @@ from test_pg_v7_backend_bao_cao_thang import check_bao_cao_thang_gia
 from test_pg_v7_backend_can_du import check_can_du
 from test_pg_v7_backend_cash_review import check_cash_review
 from test_pg_v7_backend_chan_trung import check_chan_trung
+from test_pg_v7_backend_cuoc_tau import check_cuoc_tau
 from test_pg_v7_backend_dashboard_debt import check_dashboard_debt
 from test_pg_v7_backend_doc_nhat_quan import check_doc_nhat_quan
 from test_pg_v7_backend_doi_no import check_doi_no
@@ -320,6 +321,9 @@ CASES.append(case("VAT-SO.03", "BEHAVIOR", "PS fee split on a whole-row VAT book
 # TIM-CONT-01, KHACH-THANG-01 28/11/2026: tìm chuyến theo số cont; khách theo tháng cộng như thẻ Thu tháng và ma trận. Chỉ đọc.
 CASES.append(case("TIM-CONT.01", "BEHAVIOR", "Find trips by container across books; month customers match dashboard flow, matrix and ledger month bar", check="tim_cont", functions=("find_container", "get_month_customers")))
 CASES.append(case("TONG-NO-THANG.01", "BEHAVIOR", "Month-end debt of every active book per month equals the sum of ledger month bars; receivable and credit split like the dashboard; range checks; read only", check="tong_no_thang", functions=("get_month_end_totals",)))
+CASES.append(case("COT-CUOC-TAU.01", "BEHAVIOR", "Ocean fee always subtracts (row VAT, FIFO) and can be one book's own column, never shared; "
+                  "domestic share of a trip is audited, leaves money unchanged, refuses locked months",
+                  check="cuoc_tau", functions=("set_trip_domestic", "set_trip_fee_type", "set_book_fee_columns", "get_ledger")))
 CASES.append(case("BAO-CAO-THANG.03", "BEHAVIOR", "Month report trips carry status, debt month, unit price, fee and amount equal to the ledger trip rows (row VAT included, pending and unpriced stay null); legacy rows priced like _legacy_current; read only", check="bao_cao_thang_gia", functions=("get_trip_month",)))
 CASES.append(case("VCL-GIU.01", "BEHAVIOR", "Keep one Sheet task with audit, unchanged money, retry and validation", check="sheet_keep", functions=("keep_sheet_task",)))
 
@@ -359,7 +363,7 @@ CASES.append(case("AUDIT-SQL.01", "BEHAVIOR", "Catalog manifest = fresh schema; 
 CASES.append(case("PHUC-HOI.01", "BEHAVIOR", "pg_dump -Fc then pg_restore keeps pg_get_viewdef of every view and the whole "
                   "catalog manifest", check="dump_restore", functions=("_catalog_manifest",)))
 
-CHECKS = {"ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
+CHECKS = {"cuoc_tau": check_cuoc_tau, "ps_fee_vat_row": check_ps_fee_vat_row, "audit_sql": check_audit_sql, "dump_restore": check_dump_restore, "audit_kien_truc": check_audit_kien_truc, "doc_nhat_quan": check_doc_nhat_quan, "kiem_tab": check_kiem_tab, "read_stamp": check_read_stamp, "ledger_stamp": check_ledger_stamp, "activity": check_activity, "ledger_events": check_ledger_events, "ledger_jit_off": check_ledger_jit_off, "dashboard_debt_jit_off": check_dashboard_debt_jit_off, "tao_so": check_tao_so, "khach_web": check_khach_web, "thang_hien_tai": check_thang_hien_tai, "vat": check_vat, "vat_so_goc": check_vat_so_goc, "tim_cont": check_tim_cont, "tong_no_thang": check_tong_no_thang, "bao_cao_thang_gia": check_bao_cao_thang_gia, "bang_thu": check_bang_thu, "sheet_keep": check_sheet_keep, "can_du": check_can_du, "chan_trung": check_chan_trung, "khoa_chu": check_khoa_chu, "zalo_group": check_zalo_group, "cash_review": check_cash_review, "dashboard": check_dashboard, "dashboard_debt": check_dashboard_debt, "doi_no": check_doi_no, "ps_fee": check_ps_fee, "ra_ghi_tien": check_ra_ghi_tien, "receipt_images": check_receipt_images, "price_table": check_price_table, "nhap_sheet": check_nhap_sheet, "csm_reference": check_csm_reference, "csm_locks": check_csm_locks, "csm_migration": check_csm_migration,
           "fee_commands": check_fee_commands, "fee_catalog": check_fee_catalog,
           "dedup": check_dedup, "trip_review": check_trip_review, "monthly_identity": check_monthly_identity, "da_thu": check_da_thu, "delete_month_adjustment": check_delete_month_adjustment, "edit_month_adjustment": check_edit_month_adjustment, "delete_rows": check_delete_rows, "field_adjustment": check_field_adjustment,
           "adjustment_source": check_adjustment_source, "shipper_write_sync": check_shipper_write_sync,
@@ -630,6 +634,22 @@ def check_migration(pg: Pg) -> None:
     copy.true("position('FEE_TYPE_NAME_LOCKED' in pg_get_functiondef('sokhach._change_fee_type(text,text,bigint,text,text)'::regprocedure))=0",
               "khoa-ten-bao-hiem rollback left the name lock")
     copy.sql(khoa_ten)
+    # COT-CUOC-TAU-01: loại Cước tàu, bảng và lệnh cước nội địa; nâng hai lượt, rollback trả bốn hàm và bỏ phần mới, rồi nâng lại;
+    # danh mục có sẵn loại trùng tên thì dừng. Catalog so ở dưới.
+    cuoc_tau = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-cot-cuoc-tau.sql").read_text(encoding="utf-8")
+    copy.sql("INSERT INTO sokhach.fee_type(name,kind,sign,sort) VALUES('CƯỚC TÀU','service','positive',99)")
+    copy.rejects(cuoc_tau, message="FEE_TYPE_NAME_TAKEN")
+    copy.sql("DELETE FROM sokhach.fee_type WHERE name='CƯỚC TÀU'")
+    copy.sql(cuoc_tau)
+    copy.sql(cuoc_tau)
+    copy.true("(SELECT count(*)=1 FROM sokhach.fee_type WHERE system_key='ocean' AND sign='negative')", "ocean fee type missing")
+    copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-cot-cuoc-tau.rollback.sql").read_text(encoding="utf-8"))
+    copy.true("to_regclass('sokhach.trip_domestic_rev') IS NULL AND "
+              "to_regprocedure('sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint)') IS NULL AND "
+              "NOT EXISTS(SELECT 1 FROM sokhach.fee_type WHERE system_key='ocean') AND "
+              "position('domestic_vnd' in pg_get_functiondef('sokhach.get_ledger(bigint)'::regprocedure))=0",
+              "cot-cuoc-tau rollback left objects")
+    copy.sql(cuoc_tau)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7
                      "2026-10-24-v7-shipper.sql", "2026-10-26-v7-ledger-shipper-read.sql"}  # chạy ở cuối hàm này
@@ -686,6 +706,7 @@ def check_migration(pg: Pg) -> None:
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v7-vat-so-goc.sql").read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql").read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
     copy.sql(so_sanh_hang)  # v_vat_row_legacy hiện hành (vat-so-goc ở trên dựng lại bản so sánh hàng)
+    copy.sql(cuoc_tau)  # COT-CUOC-TAU-01: get_ledger hiện hành
     copy.sql(f"\\set db_v7 {db}\n\\set loader_role v7_loader\n\\set manifest /tmp/v7_catalog_manifest.json\n" + checker)
     # MIGRATION-GHI: lệnh áp có ghi bảng chạy thật trên DB vừa nâng (sao lưu, cùng giao dịch, ghi bù, từ chối chạy lại).
     check_migrate_tool(pg, db)

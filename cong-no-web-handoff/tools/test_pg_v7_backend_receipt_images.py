@@ -7,6 +7,7 @@ import hashlib
 import json
 
 from pg_v7_harness import (
+    COT_CUOC_TAU_MIGRATION,
     DIEU_CHINH_THEO_GIA_MIGRATION,
     GOM_NO_CHUYEN_MIGRATION,
     ROOT,
@@ -133,5 +134,6 @@ def check_receipt_images(pg: Pg) -> None:
     pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     pg.sql(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
     pg.sql(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
+    pg.sql(COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"))  # COT-CUOC-TAU-01: get_ledger, cột phí hiện hành
     # Hoàn tác từ chối khi đã có ảnh.
     pg.rejects(ROLLBACK.read_text(encoding="utf-8"), message="RECEIPT_IMAGES_PRESENT")

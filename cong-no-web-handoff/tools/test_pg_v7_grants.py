@@ -81,6 +81,7 @@ WRITE = {
     'set_fee_type_kind(text,bigint,text)', 'set_fee_type_active(text,bigint,boolean)',
     'set_fee_columns(text,jsonb,jsonb)',  # COT-PHU-PHI-02: bộ cột chung, app ghi
     'set_book_fee_columns(bigint,bigint,text,jsonb)',  # COT-PHU-PHI-03: cột riêng của một sổ, app ghi
+    'set_trip_domestic(bigint,bigint,text,bigint,bigint)',  # COT-CUOC-TAU-01: cước nội địa của chuyến, app ghi
     'set_customer_vat(bigint,bigint,text,date,text,boolean)',  # VAT-SO-01, VAT-SO-02
     'preview_customer_vat(bigint,date,text)',  # VAT-SO-02: xem trước, chỉ đọc, chỉ app
     'save_price_table(bigint,bigint,text,jsonb)', 'apply_price_table(bigint,bigint,text,jsonb)',
@@ -149,6 +150,7 @@ KNOWN_FUNCTIONS.add('find_duplicate_containers')
 KNOWN_FUNCTIONS.add('get_month_end_totals')  # TONG-NO-THANG-01
 KNOWN_FUNCTIONS.update({'delete_rows', 'preview_delete_rows'})  # NUT-XOA-DONG-02
 KNOWN_FUNCTIONS.add('edit_month_adjustment')  # SUA-DC-THANG-01
+KNOWN_FUNCTIONS.add('set_trip_domestic')  # COT-CUOC-TAU-01
 KNOWN_FUNCTIONS.update({'_legacy_undated_match', 'list_legacy_trip_refs'})  # chặn trùng hàng chờ 1/11/2026
 KNOWN_FUNCTIONS.update({'link_zalo', 'unlink_zalo', 'get_zalo_links', '_mark_json', 'record_mark', 'cancel_mark',
                         'get_marks'})  # ZALO-GROUP-01

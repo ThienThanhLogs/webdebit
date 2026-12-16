@@ -361,6 +361,10 @@ UPDATE sokhach.fee_type f SET default_position=d.n
 INSERT INTO sokhach.fee_type(name,kind,sign,system_key,sort) VALUES
  ('Cân hàng','service','positive',NULL,11),('Local charge','service','positive',NULL,12)
  ON CONFLICT(name_key) DO NOTHING;
+-- COT-CUOC-TAU-01 (16/12/2026): cước tàu khách tự trả hãng tàu, trừ khỏi giá trọn gói. Loại hệ thống (không đổi tên, không ngừng
+-- dùng) nhưng được làm cột riêng của sổ; luôn là số âm nên đi cùng đường tiền và VAT như mọi phụ phí.
+INSERT INTO sokhach.fee_type(name,kind,sign,system_key,sort) VALUES('Cước tàu','service','negative','ocean',103)
+ ON CONFLICT(name_key) DO NOTHING;
 
 CREATE TABLE sokhach.receipt (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -657,6 +661,16 @@ CREATE TABLE IF NOT EXISTS sokhach.customer_vat(
  rate_pct integer NOT NULL CHECK(rate_pct BETWEEN 1 AND 100),created_by_event bigint NOT NULL REFERENCES sokhach.event(id));
 CREATE INDEX IF NOT EXISTS customer_vat_lookup ON sokhach.customer_vat(customer_id,from_month,id);
 CREATE OR REPLACE TRIGGER customer_vat_immutable BEFORE UPDATE OR DELETE ON sokhach.customer_vat FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+
+-- COT-CUOC-TAU-01: cước nội địa của chuyến web, chỉ để tách đơn giá trọn gói trên màn; không tính vào nợ. Chỉ thêm dòng
+-- (set_trip_domestic), dòng mới nhất là số hiện tại, NULL là đã xóa ô.
+CREATE TABLE IF NOT EXISTS sokhach.trip_domestic_rev(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,trip_id bigint NOT NULL,customer_id bigint NOT NULL,
+ domestic_vnd bigint CHECK(domestic_vnd>0),created_by_event bigint NOT NULL,
+ FOREIGN KEY(trip_id,customer_id) REFERENCES sokhach.trip(id,customer_id),
+ FOREIGN KEY(created_by_event,customer_id) REFERENCES sokhach.event(id,customer_id));
+CREATE INDEX IF NOT EXISTS trip_domestic_rev_latest ON sokhach.trip_domestic_rev(trip_id,id DESC);
+CREATE OR REPLACE TRIGGER trip_domestic_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.trip_domestic_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 CREATE TRIGGER trip_immutable BEFORE UPDATE OR DELETE ON sokhach.trip
     FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 CREATE TRIGGER trip_price_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.trip_price_rev
@@ -1379,7 +1393,7 @@ BEGIN
    IF jsonb_typeof(v_type)<>'number' OR v_type::text !~ '^[1-9][0-9]*$' OR v_type::text::bigint=ANY(v_seen)
    THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
    SELECT f.default_position IS NOT NULL INTO v_shared FROM sokhach.fee_type f
-    WHERE f.id=v_type::text::bigint AND f.active AND f.system_key IS NULL;
+    WHERE f.id=v_type::text::bigint AND f.active AND coalesce(f.system_key,'ocean')='ocean';
    IF NOT FOUND THEN RAISE EXCEPTION 'FEE_TYPE_INACTIVE'; END IF;
    IF v_shared THEN RAISE EXCEPTION 'FEE_COLUMNS_CHANGED'; END IF;
    v_seen:=array_append(v_seen,v_type::text::bigint);
@@ -1407,7 +1421,7 @@ BEGIN
  RETURN jsonb_build_object(
    'fee_types',(SELECT coalesce(jsonb_agg((to_jsonb(f)-'name_key')
                   ||jsonb_build_object('trips',coalesce(u.trips,0),'books',coalesce(u.books,0),
-                     'own_books',CASE WHEN f.default_position IS NULL AND f.active AND f.system_key IS NULL
+                     'own_books',CASE WHEN f.default_position IS NULL AND f.active AND coalesce(f.system_key,'ocean')='ocean'
                                       THEN coalesce(o.books,0) ELSE 0 END) ORDER BY f.sort,f.id),'[]')
      FROM sokhach.fee_type f
      LEFT JOIN (SELECT l.fee_type_id,count(DISTINCT (l.trip_id,l.legacy_row_id)) trips,count(DISTINCT l.customer_id) books
@@ -1575,12 +1589,13 @@ END $$;
 CREATE OR REPLACE FUNCTION sokhach._fee_columns(p_customer bigint) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path=pg_catalog,sokhach,pg_temp AS $$
  SELECT coalesce(jsonb_agg(jsonb_build_object('fee_type_id',c.id,'position',c.n)
-          ||CASE WHEN c.own THEN '{"book":true}'::jsonb ELSE '{}'::jsonb END ORDER BY c.n),'[]')
- FROM (SELECT x.id,x.own,row_number() OVER (ORDER BY x.own,x.pos) n
-         FROM (SELECT f.id,false own,f.default_position pos FROM sokhach.fee_type f WHERE f.default_position IS NOT NULL
+          ||CASE WHEN c.own THEN '{"book":true}'::jsonb ELSE '{}'::jsonb END
+          ||CASE WHEN c.ocean THEN '{"ocean":true}'::jsonb ELSE '{}'::jsonb END ORDER BY c.n),'[]')
+ FROM (SELECT x.id,x.own,x.ocean,row_number() OVER (ORDER BY x.own,x.pos) n
+         FROM (SELECT f.id,false own,false ocean,f.default_position pos FROM sokhach.fee_type f WHERE f.default_position IS NOT NULL
                UNION ALL
-               SELECT b.fee_type_id,true,b.position FROM sokhach.book_fee_column b JOIN sokhach.fee_type f ON f.id=b.fee_type_id
-                WHERE b.customer_id=p_customer AND f.default_position IS NULL AND f.active AND f.system_key IS NULL) x) c
+               SELECT b.fee_type_id,true,f.system_key IS NOT NULL,b.position FROM sokhach.book_fee_column b JOIN sokhach.fee_type f ON f.id=b.fee_type_id
+                WHERE b.customer_id=p_customer AND f.default_position IS NULL AND f.active AND coalesce(f.system_key,'ocean')='ocean') x) c
 $$;
 
 CREATE OR REPLACE FUNCTION sokhach._ledger_events(p_customer bigint) RETURNS jsonb
@@ -1706,6 +1721,8 @@ BEGIN
         'origin',t.origin,'destination',t.destination,'note',t.note,
         'unit_price_vnd',p.unit_price_vnd::text,'other_fee_vnd',p.other_fee_vnd::text,
         'fee_lines',sokhach._fee_lines(t.id,NULL),
+        -- COT-CUOC-TAU-01: cước nội địa người nhập ghi để tách đơn giá trọn gói; không nằm trong phép cộng nợ nào.
+        'domestic_vnd',(SELECT d.domestic_vnd::text FROM sokhach.trip_domestic_rev d WHERE d.trip_id=t.id ORDER BY d.id DESC LIMIT 1),
         'has_typed_fee',EXISTS (SELECT 1 FROM sokhach.trip_fee_line fl JOIN sokhach.fee_type ft ON ft.id=fl.fee_type_id
             WHERE fl.trip_id=t.id AND fl.voided_by_event IS NULL
               AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial')),

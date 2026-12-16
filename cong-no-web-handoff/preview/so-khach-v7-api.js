@@ -34,6 +34,7 @@
     // NHAP-SHEET-01: sửa một ô / xóa hẳn, mọi tháng kể cả tháng khóa; value luôn là chuỗi.
     tripInfo: ['/api/v7/trips/info', ['trip_id', 'field', 'value']],
     tripDelete: ['/api/v7/trips/delete', ['trip_id']],
+    tripDomestic: ['/api/v7/trips/domestic', ['trip_id', 'domestic_vnd']],   // COT-CUOC-TAU-01: cước nội địa, không tính nợ
     legacyEdit: ['/api/v7/legacy/edit', ['legacy_row_id', 'field', 'value']],
     legacyDelete: ['/api/v7/legacy/delete', ['legacy_row_id']],
     // NUT-XOA-DONG-02: xóa nhiều dòng (chuyến, dòng sổ gốc, điều chỉnh cả tháng) trong một lệnh, tất cả hoặc không dòng nào.

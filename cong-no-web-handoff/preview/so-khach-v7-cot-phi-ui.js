@@ -34,13 +34,13 @@
   const shownIn = list => ctx.shownFeeIds.filter(id => list.includes(id));
   function columnMenu(id) {
     const shown = shownIn(groupOf(id));
-    return menus.column({ escape, money, name: name(id), book: ctx.bookFeeIds.includes(id), at: shown.indexOf(id),
+    return menus.column({ escape, money, name: name(id), book: ctx.bookFeeIds.includes(id), at: shown.indexOf(id), ocean: id === ctx.oceanId,
       count: shown.length, sum: monthSums().get(id), admin: isAdmin() });
   }
   function addMenu() {
     const sums = monthSums(), have = new Set(ctx.feeColumnIds);
-    const types = (ctx.feeTypes ?? []).filter(type => type.active && !type.system_key && !have.has(Number(type.id)))
-      .map(type => ({ id: Number(type.id), name: String(type.name), sum: sums.get(Number(type.id)) }));
+    const types = (ctx.feeTypes ?? []).filter(type => type.active && (!type.system_key || type.system_key === 'ocean') && !have.has(Number(type.id)))
+      .map(type => ({ id: Number(type.id), name: String(type.name), sum: sums.get(Number(type.id)), ocean: type.system_key === 'ocean' }));
     return menus.add({ escape, money, types, admin: isAdmin() });
   }
 
@@ -87,7 +87,8 @@
     else if (event.key === 'Home') go(0);
     else if (event.key === 'End') go(list.length - 1);
   }
-  const notShown = id => ctx.shownFeeIds.includes(id) ? '' : ' Tháng đang xem khóa và không có khoản loại này nên cột chưa hiện.';
+  const notShown = id => ctx.shownFeeIds.includes(id) ? ''
+    : ` Tháng đang xem ${ctx.shownMonthOpen(ctx.snapshot) ? '' : 'khóa và '}không có khoản loại này nên cột chưa hiện.`;
   function choose(event) {
     const button = event.target.closest('.fee-col-item');
     if (!button || button.disabled) return;

@@ -46,11 +46,21 @@
   const withMore = (html, more) => html.replace(/<\/td>$/, `${more}</td>`);
   // PHU-PHI-01: cụm cột phụ phí = cột riêng của sổ (0–3, theo fee_columns) + Khác. Số lấy từ fee_lines của server,
   // model cộng để hiện (ARCH-03). Ô cột riêng: bấm gõ số; ô Khác: mở khung chi tiết (so-khach-v7-fee-ui.js).
-  const feeCells = (target, what, lines, editable) => {
+  // COT-CUOC-TAU-01: `trip` (chuyến web) cho hai cột tách giá: DV hải quan máy tính, Nội địa gõ được. Dòng sổ gốc để trống hai cột đó.
+  const feeCells = (target, what, lines, editable, trip = null) => {
     const cells = model.feeCells(lines ?? [], ctx.shownFeeIds);
-    const own = ctx.shownFeeIds.map((id, index) => `<td class="num fee own${editable ? ' fee-edit' : ''}" data-fee-target="${target}" `
-      + `data-fee-type="${id}"${editable ? ` tabindex="0" role="button" aria-label="Sửa ${escape(feeTypeName(id))} ${escape(what)}"` : ''}>`
-      + `${cells.own[index] === null ? '' : model.formatVnd(cells.own[index])}</td>`).join('');
+    const parts = trip && ctx.oceanId ? model.priceParts(trip, ctx.oceanId) : { customs: null, domestic: null };
+    const ownCell = (key, name, value, edit, extra = '', hint = '') => `<td class="num fee own${edit ? ' fee-edit' : ''}${extra}" data-fee-target="${target}" `
+      + `data-fee-type="${key}"${edit ? ` tabindex="0" role="button" aria-label="Sửa ${escape(name)} ${escape(what)}${hint}"` : ''}>`
+      + `${value === null ? '' : model.formatVnd(value)}</td>`;
+    const own = ctx.shownCols.map(col => {
+      if (col === 'customs') return customsCell(parts.customs);
+      if (col === 'domestic') return ownCell(col, model.PART_NAMES.domestic, parts.domestic, editable && trip !== null, ' price-part');
+      const value = cells.own[ctx.shownFeeIds.indexOf(col)];
+      // Chuyến đã có giá mà chưa có cước tàu thì nợ đang tính cả phần khách tự trả: ô nhắc "chưa nhập" (CSS) ở tháng mở.
+      const ask = col === ctx.oceanId && editable && value === null && trip?.unit_price_vnd != null;
+      return ownCell(col, feeTypeName(col), value, editable, ask ? ' fee-ask' : '', ask ? ', chưa nhập' : '');
+    }).join('');
     // SO-GON-04 (P0-4): ô Khác trống ghi "–"; "+ thêm" chỉ hiện khi rê chuột, đứng ở dòng hoặc tick chọn dòng (CSS).
     // SO-GON-05: ô có khoản chỉ hiện số (hàng đều một dòng); số khoản ở chữ rê chuột và nhãn đọc màn hình.
     const other = cells.otherCount ? `<span class="fee-sum">${model.formatVnd(cells.otherVnd)}</span>`
@@ -59,7 +69,11 @@
     return `${own}<td class="num fee fee-other" data-field="other_fee_vnd" data-fee-target="${target}" tabindex="0" role="button" `
       + `${count ? `title="Phụ phí khác${count}" ` : ''}aria-label="Chi tiết phụ phí ${escape(what)}${count}">${other}</td>`;
   };
-  const feeEmpty = () => ctx.shownFeeIds.map(() => empty('num fee')).join('') + empty('num fee') + vatEmpty();
+  // Âm: Cước tàu cộng Nội địa vượt Đơn giá, thường là gõ thừa số 0 hay nhầm dòng.
+  const customsCell = value => value === null ? empty('num fee price-part') : value < 0n
+    ? `<td class="num fee price-part part-bad" title="Cước tàu cộng Nội địa lớn hơn Đơn giá: kiểm lại ba ô này">${model.formatVnd(value)}</td>`
+    : `<td class="num fee price-part" title="Đơn giá − Cước tàu − Nội địa, máy tính">${model.formatVnd(value)}</td>`;
+  const feeEmpty = () => ctx.shownCols.map(() => empty('num fee')).join('') + empty('num fee') + vatEmpty();
   // VAT-SO-01/02: ô VAT lấy nguyên vat_vnd của GET, cả chuyến web lẫn dòng sổ gốc.
   function vatEmpty() { return columns.vat() ? empty('num vat') : ''; }
   const vatValue = (row, shown) => !columns.vat() ? '' : shown && row.vat_vnd != null && !row.saving
@@ -146,7 +160,7 @@
     return `<tr${rowKey ? ` data-row="${rowKey}"` : ''}${moved.has(rowKey) ? ' class="moved"' : ''}>${stt}
             ${infoCells}
             ${price}
-            ${trip ? feeCells(`trip:${trip.id}`, what, trip.fee_lines, feeEditable) + vatCell(trip) : feeEmpty()}
+            ${trip ? feeCells(`trip:${trip.id}`, what, trip.fee_lines, feeEditable, trip) + vatCell(trip) : feeEmpty()}
             ${amount}
             </tr>${movedTag(rowKey)}`;
   }

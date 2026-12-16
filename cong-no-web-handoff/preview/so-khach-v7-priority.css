@@ -153,8 +153,10 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* SO-GON-07 (23/11/2026, người dùng chọn A): bảng vẫn rộng hơn khung (nhiều cột phí có khoản trong tháng) thì chỉ phần giữa
    cuộn ngang; cột Thành tiền ghim phải, luôn thấy. */
 .ledger-book.fee-over .trip-card .ledger-head th.amount-h,.ledger-book.fee-over .trip-card .trip-list tr>td:last-child,
-.ledger-book.fee-over .trip-card tr.subtotal>td.amount-total{position:sticky;right:0;z-index:2;box-shadow:-2px 0 0 var(--pin-line)}
-.ledger-book.fee-over .trip-card .trip-list tr>td:last-child{background:#fff}
+.ledger-book.fee-over .trip-card tr.subtotal>td.amount-total{position:sticky;right:0;z-index:2;
+  /* bóng 14px bên phải che phần đệm của khung cuộn: không có nó thì số của cột khuất lộ ra sau cột ghim */
+  box-shadow:-2px 0 0 var(--pin-line),14px 0 0 var(--pin-gap,var(--col-head))}
+.ledger-book.fee-over .trip-card .trip-list tr>td:last-child{--pin-gap:var(--surface);background:#fff}
 /* Nút phụ có chữ của bảng chuyến; "+ Điều chỉnh cả tháng" cùng kiểu (SO-GON-08 gói 7), chữ thường dù nằm trong dòng cộng đậm. */
 .fee-cols-toggle,.add-month-adjustment{min-height:36px;padding:0 12px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;vertical-align:middle;cursor:pointer}
 .fee-cols-toggle:hover,.add-month-adjustment:not(:disabled):hover{border-color:var(--control-line);background:var(--control-hover)}

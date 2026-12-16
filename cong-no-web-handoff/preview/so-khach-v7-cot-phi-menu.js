@@ -22,14 +22,15 @@ globalThis.SoKhachV7ColMenu = (() => {
   const sumNote = (sum, money) => sum === undefined ? 'Tháng này cột trống' : `Tháng này ${money(sum)} → cột Khác`;
 
   // Menu một cột. book: cột riêng của sổ; at/count: chỗ của cột trong nhóm đang hiện; sum: tiền loại đó tháng đang xem.
-  function column({ escape, money, name, book, at, count, sum, admin }) {
+  // ocean: cột Cước tàu (COT-CUOC-TAU-01) chỉ làm cột riêng của một sổ, không có mục Dùng cho mọi sổ.
+  function column({ escape, money, name, book, at, count, sum, admin, ocean = false }) {
     const label = escape(name);
     return `<p class="fee-col-pop-head">Cột <b>${label}</b> · ${book ? 'chỉ sổ này' : 'áp dụng cho mọi sổ'}</p>`
       + item(escape, 'left', '← Dời sang trái', { disabled: at <= 0 })
       + item(escape, 'right', 'Dời sang phải →', { disabled: at < 0 || at >= count - 1 })
       + '<div class="fee-col-pop-sep" role="separator"></div>'
       + (book
-        ? item(escape, 'share', 'Dùng cho mọi sổ', { note: 'Thêm vào bộ cột chung, hiện ở mọi sổ' })
+        ? (ocean ? '' : item(escape, 'share', 'Dùng cho mọi sổ', { note: 'Thêm vào bộ cột chung, hiện ở mọi sổ' }))
           + item(escape, 'drop', `Bỏ cột ${label} khỏi sổ này`, { note: sumNote(sum, money) })
         : item(escape, 'hide', `Ẩn cột ${label}`, { note: sumNote(sum, money) }))
       + footer(admin);
@@ -39,7 +40,8 @@ globalThis.SoKhachV7ColMenu = (() => {
     const list = [...types].sort((a, b) => (a.sum === undefined) - (b.sum === undefined)
       || (a.sum !== undefined && b.sum !== a.sum ? (b.sum > a.sum ? 1 : -1) : 0) || a.name.localeCompare(b.name, 'vi'));
     const items = list.map(type => item(escape, 'add', escape(type.name),
-      { typeId: type.id, note: type.sum === undefined ? 'tháng này chưa có' : `trong Khác: ${money(type.sum)}` })).join('');
+      { typeId: type.id, note: type.sum !== undefined ? `trong Khác: ${money(type.sum)}`
+        : type.ocean ? 'khách tự trả hãng tàu, trừ khỏi tiền; kèm cột Nội địa, DV hải quan' : 'tháng này chưa có' })).join('');
     return '<p class="fee-col-pop-head">Thêm cột cho sổ này<small>Muốn có ở mọi sổ: thêm rồi bấm tên cột › Dùng cho mọi sổ.</small></p>'
       + (items ? `<div class="fee-col-grid">${items}</div>` : '<p class="fee-col-pop-empty">Mọi loại đang dùng đã có cột.</p>') + footer(admin);
   }

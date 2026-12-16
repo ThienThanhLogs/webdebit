@@ -3863,6 +3863,29 @@ DB thiếu hàm. Release cũ trên DB mới: như cũ (không gọi hàm mới).
 Rollback: `2026-12-08-v7-sua-dieu-chinh-thang.rollback.sql` (bỏ hàm; các dòng đã sửa là sự kiện của `adjust_month` và
 `delete_month_adjustment` như hai lệnh riêng); lùi DB thì lùi code cùng lúc.
 
+## Cột Cước tàu, Nội địa (COT-CUOC-TAU-01) — nâng DB đang có
+
+Người dùng giao 16/12/2026 ([quyết định](decisions/cot-cuoc-tau-01.md), [spec](../specs/v7-cot-cuoc-tau.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-16-v7-cot-cuoc-tau.sql`:
+
+- thêm loại phụ phí hệ thống "Cước tàu" (`system_key` `ocean`, luôn âm), dừng `FEE_TYPE_NAME_TAKEN` nếu danh mục đã có loại người
+  dùng đặt trùng tên;
+- thêm bảng `trip_domestic_rev` (rỗng, không sửa xóa được) và lệnh `set_trip_domestic(bigint,bigint,text,bigint,bigint)` cấp `sokhach_app`;
+- thay `_fee_columns`, `set_book_fee_columns`, `get_fee_type_overview` (nhận loại `ocean` làm cột riêng của sổ) và `get_ledger` (thêm
+  `domestic_vnd` mỗi chuyến).
+
+Không đổi khoản phụ phí, tiền, VAT, phân bổ, version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước. Release mới trên DB cũ: bảng băm hàm bắt thiếu. Release cũ trên DB mới: như cũ.
+
+1. **Trước khi áp** (chỉ đọc): `SELECT id,name,system_key FROM sokhach.fee_type WHERE name_key='cước tàu'` phải ra 0 dòng.
+2. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+3. **Sau release:** mở một sổ ở tháng mở, bấm "+ Cột phí": có dòng "Cước tàu". Không bấm thêm ở sổ không dùng.
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-16-v7-cot-cuoc-tau.rollback.sql`, dừng `OCEAN_FEE_IN_USE` khi đã có khoản Cước tàu (chuyển sang Giảm trừ bằng lệnh
+sổ trước); lùi DB thì lùi code cùng lúc.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

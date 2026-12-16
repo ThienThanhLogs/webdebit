@@ -15,12 +15,13 @@ $$;
 CREATE OR REPLACE FUNCTION sokhach._fee_columns(p_customer bigint) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path=pg_catalog,sokhach,pg_temp AS $$
  SELECT coalesce(jsonb_agg(jsonb_build_object('fee_type_id',c.id,'position',c.n)
-          ||CASE WHEN c.own THEN '{"book":true}'::jsonb ELSE '{}'::jsonb END ORDER BY c.n),'[]')
- FROM (SELECT x.id,x.own,row_number() OVER (ORDER BY x.own,x.pos) n
-         FROM (SELECT f.id,false own,f.default_position pos FROM sokhach.fee_type f WHERE f.default_position IS NOT NULL
+          ||CASE WHEN c.own THEN '{"book":true}'::jsonb ELSE '{}'::jsonb END
+          ||CASE WHEN c.ocean THEN '{"ocean":true}'::jsonb ELSE '{}'::jsonb END ORDER BY c.n),'[]')
+ FROM (SELECT x.id,x.own,x.ocean,row_number() OVER (ORDER BY x.own,x.pos) n
+         FROM (SELECT f.id,false own,false ocean,f.default_position pos FROM sokhach.fee_type f WHERE f.default_position IS NOT NULL
                UNION ALL
-               SELECT b.fee_type_id,true,b.position FROM sokhach.book_fee_column b JOIN sokhach.fee_type f ON f.id=b.fee_type_id
-                WHERE b.customer_id=p_customer AND f.default_position IS NULL AND f.active AND f.system_key IS NULL) x) c
+               SELECT b.fee_type_id,true,f.system_key IS NOT NULL,b.position FROM sokhach.book_fee_column b JOIN sokhach.fee_type f ON f.id=b.fee_type_id
+                WHERE b.customer_id=p_customer AND f.default_position IS NULL AND f.active AND coalesce(f.system_key,'ocean')='ocean') x) c
 $$;
 -- Nợ một chuyến web từ bản giá mới nhất (gom 30/11/2026, spec v7-so-vat): có đơn giá thì đơn giá + phụ phí (phụ phí trống
 -- tính 0, `V7-BE`); dòng không số cont chỉ có phụ phí thì phụ phí; còn lại NULL (chưa có giá, không phải 0). Mọi view và
@@ -745,6 +746,35 @@ RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,sokhach,p
     SELECT sokhach._change_legacy(customer_id,expected_version,idempotency_key,legacy_row_id,NULL,NULL,true)
 $$;
 
+-- COT-CUOC-TAU-01 (16/12/2026): cước nội địa của một chuyến web, để màn tách đơn giá trọn gói thành dịch vụ hải quan = đơn giá -
+-- cước tàu - nội địa như file Excel của người lập sổ. Không phải tiền nợ: không view hay hàm cộng nợ nào đọc, nên lệnh không
+-- phân bổ lại. Vẫn là số trên sổ: chuyến đã xác nhận, tháng phải mở, ghi Lịch sử như sửa ô chuyến (trip_edit, trước → sau).
+-- NULL là xóa ô.
+CREATE OR REPLACE FUNCTION sokhach.set_trip_domestic(customer_id bigint,expected_version bigint,idempotency_key text,
+ trip_id bigint,domestic_vnd bigint) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
+DECLARE v_payload jsonb:=jsonb_build_object('command','set_trip_domestic','trip_id',trip_id,'domestic_vnd',domestic_vnd::text);
+ v_retry jsonb; t sokhach.v_trip_current%ROWTYPE; v_old bigint; v_event bigint;
+BEGIN
+ v_retry:=sokhach._begin_command(customer_id,expected_version,idempotency_key,v_payload);
+ IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
+ PERFORM sokhach._baseline(customer_id);
+ SELECT * INTO t FROM sokhach.v_trip_current v WHERE v.id=trip_id AND v.customer_id=set_trip_domestic.customer_id AND NOT v.deleted;
+ IF NOT FOUND THEN RAISE EXCEPTION 'TRIP_NOT_FOUND'; END IF;
+ IF t.status<>'confirmed' THEN RAISE EXCEPTION 'TRIP_PENDING_REVIEW'; END IF;
+ PERFORM sokhach._month_open(customer_id,t.debt_month,clock_timestamp());
+ IF domestic_vnd<=0 THEN RAISE EXCEPTION 'INVALID_VND'; END IF;
+ SELECT d.domestic_vnd INTO v_old FROM sokhach.trip_domestic_rev d WHERE d.trip_id=t.id ORDER BY d.id DESC LIMIT 1;
+ IF v_old IS NOT DISTINCT FROM domestic_vnd THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
+ INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
+ VALUES(customer_id,'trip_edit',sokhach._actor(),
+   jsonb_build_object('trip',jsonb_build_object('id',t.id,'field','domestic_vnd','value',v_old::text,'debt_month',t.debt_month,'status',t.status)),
+   jsonb_build_object('trip',jsonb_build_object('id',t.id,'field','domestic_vnd','value',domestic_vnd::text,'debt_month',t.debt_month,'status',t.status)),
+   idempotency_key) RETURNING id INTO v_event;
+ INSERT INTO sokhach.trip_domestic_rev(trip_id,customer_id,domestic_vnd,created_by_event) VALUES(t.id,customer_id,domestic_vnd,v_event);
+ RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,jsonb_build_object('trip_id',t.id,'domestic_vnd',domestic_vnd::text));
+END $$;
+
 -- Legacy commands replace only the three compatibility types, then sync cache once.
 CREATE OR REPLACE FUNCTION sokhach._compat_trip_fee(p_customer bigint,p_trip bigint,p_fee bigint,p_event bigint) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sokhach,pg_temp AS $$
@@ -1305,6 +1335,8 @@ BEGIN
         'origin',t.origin,'destination',t.destination,'note',t.note,
         'unit_price_vnd',p.unit_price_vnd::text,'other_fee_vnd',p.other_fee_vnd::text,
         'fee_lines',sokhach._fee_lines(t.id,NULL),
+        -- COT-CUOC-TAU-01: cước nội địa người nhập ghi để tách đơn giá trọn gói; không nằm trong phép cộng nợ nào.
+        'domestic_vnd',(SELECT d.domestic_vnd::text FROM sokhach.trip_domestic_rev d WHERE d.trip_id=t.id ORDER BY d.id DESC LIMIT 1),
         'has_typed_fee',EXISTS (SELECT 1 FROM sokhach.trip_fee_line fl JOIN sokhach.fee_type ft ON ft.id=fl.fee_type_id
             WHERE fl.trip_id=t.id AND fl.voided_by_event IS NULL
               AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial')),
@@ -3094,7 +3126,7 @@ BEGIN
    IF jsonb_typeof(v_type)<>'number' OR v_type::text !~ '^[1-9][0-9]*$' OR v_type::text::bigint=ANY(v_seen)
    THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
    SELECT f.default_position IS NOT NULL INTO v_shared FROM sokhach.fee_type f
-    WHERE f.id=v_type::text::bigint AND f.active AND f.system_key IS NULL;
+    WHERE f.id=v_type::text::bigint AND f.active AND coalesce(f.system_key,'ocean')='ocean';
    IF NOT FOUND THEN RAISE EXCEPTION 'FEE_TYPE_INACTIVE'; END IF;
    IF v_shared THEN RAISE EXCEPTION 'FEE_COLUMNS_CHANGED'; END IF;
    v_seen:=array_append(v_seen,v_type::text::bigint);
@@ -3122,7 +3154,7 @@ BEGIN
  RETURN jsonb_build_object(
    'fee_types',(SELECT coalesce(jsonb_agg((to_jsonb(f)-'name_key')
                   ||jsonb_build_object('trips',coalesce(u.trips,0),'books',coalesce(u.books,0),
-                     'own_books',CASE WHEN f.default_position IS NULL AND f.active AND f.system_key IS NULL
+                     'own_books',CASE WHEN f.default_position IS NULL AND f.active AND coalesce(f.system_key,'ocean')='ocean'
                                       THEN coalesce(o.books,0) ELSE 0 END) ORDER BY f.sort,f.id),'[]')
      FROM sokhach.fee_type f
      LEFT JOIN (SELECT l.fee_type_id,count(DISTINCT (l.trip_id,l.legacy_row_id)) trips,count(DISTINCT l.customer_id) books
@@ -3642,6 +3674,8 @@ GRANT EXECUTE ON FUNCTION sokhach.set_fee_type_kind(text,bigint,text) TO sokhach
 GRANT EXECUTE ON FUNCTION sokhach.set_fee_type_active(text,bigint,boolean) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.set_fee_columns(text,jsonb,jsonb) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.set_book_fee_columns(bigint,bigint,text,jsonb) TO sokhach_app;
+REVOKE ALL ON FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint) FROM PUBLIC,sokhach_reader;
+GRANT EXECUTE ON FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint) TO sokhach_app;
 GRANT EXECUTE ON FUNCTION sokhach.get_fee_types() TO sokhach_app,sokhach_reader;
 GRANT EXECUTE ON FUNCTION sokhach.get_fee_type_overview() TO sokhach_app,sokhach_reader;
 GRANT EXECUTE ON FUNCTION sokhach.attach_receipt_image(bigint,bigint,text,text,text,bytea) TO sokhach_app;

@@ -33,8 +33,11 @@
 
   const types = () => ctx.feeTypes ?? [];
   const typeOf = id => types().find(type => Number(type.id) === Number(id));
-  // Khoản mới chọn được: loại đang dùng, trừ "Phụ phí ban đầu" (chỉ migration tạo). Khoản cũ giữ được loại hiện có.
-  const usable = keep => types().filter(type => type.active && type.system_key !== 'initial' || Number(type.id) === Number(keep));
+  // Khoản mới chọn được: loại đang dùng, trừ "Phụ phí ban đầu" (chỉ migration tạo) và Cước tàu khi sổ không có cột đó hay khi đổi
+  // loại một khoản có sẵn (COT-CUOC-TAU-01). Khoản cũ giữ được loại hiện có.
+  const offered = (type, keep) => type.active && type.system_key !== 'initial'
+    && (type.system_key !== 'ocean' || keep === undefined && Number(type.id) === ctx.oceanId);
+  const usable = keep => types().filter(type => offered(type, keep) || Number(type.id) === Number(keep));
   const options = (selectedId, keep) => usable(keep).map(type =>
     `<option value="${type.id}"${Number(type.id) === Number(selectedId) ? ' selected' : ''}>${escape(type.name)}</option>`).join('');
 
@@ -124,9 +127,11 @@
     const info = findTarget(td.dataset.feeTarget);
     if (!info) return;
     if (info.blocked) { showNotice(info.blocked); return; }
-    const typeId = Number(td.dataset.feeType), spot = ctx.markOf(td);
+    // COT-CUOC-TAU-01: ô Nội địa gõ như ô cột riêng nhưng là lệnh khác (tripDomestic) và không đổi Thành tiền.
+    const domestic = td.dataset.feeType === 'domestic', typeId = Number(td.dataset.feeType), spot = ctx.markOf(td);
+    const name = domestic ? model.PART_NAMES.domestic : ctx.feeTypeName(typeId);
     td.querySelector('.cell-error')?.remove();   // câu "Chưa lưu …" trong ô không phải số của ô
-    td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(ctx.feeTypeName(typeId))} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
+    td.innerHTML = `<input class="fee-own-input" inputmode="numeric" aria-label="${escape(name)} mới" value="${escape(td.textContent.trim())}"><span class="cell-error" role="status"></span>`;
     const input = td.querySelector('input');
     input.focus(); input.select();
     // SO-GON-04 (L5): Enter lưu rồi tiêu điểm xuống ô cùng cột hàng dưới; Esc/Thôi về lại chính ô này.
@@ -139,21 +144,22 @@
       event.preventDefault();
       const error = td.querySelector('.cell-error');
       let amount;
-      try { amount = model.parseFeeInput(input.value, typeOf(typeId)?.sign, { allowBlank: true }); }
+      try { amount = model.parseFeeInput(input.value, domestic ? 'domestic' : model.feeSign(typeOf(typeId)), { allowBlank: true }); }
       catch (problem) { error.textContent = problem.message; return; }
-      const current = model.feeCells(info.lines, [typeId]).own[0];
+      const current = domestic ? model.priceParts(info.row).domestic : model.feeCells(info.lines, [typeId]).own[0];
       if (current === amount) { close(); down(); return; }
       input.readOnly = true;
-      if (!await confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }])) { close(); ctx.findMark(spot)?.focus(); return; }
+      if (!domestic && !await confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }])) { close(); ctx.findMark(spot)?.focus(); return; }
       // NHAP-NHANH-01: ô hiện số ngay, Thành tiền của dòng "…" tới khi máy chủ tính; lệnh "đặt loại = số" ghi nền.
-      const fields = { target: info.payload, fee_type_id: typeId, amount_vnd: amount === null ? null : amount.toString() };
-      try { api.quick('feeSet', fields, { patch: data => model.patchLedger(data, 'feeSet', fields), label: `${ctx.feeTypeName(typeId)} của ${info.what}` }); }
+      const sent = amount === null ? null : amount.toString(), action = domestic ? 'tripDomestic' : 'feeSet';
+      const fields = domestic ? { ...info.payload, domestic_vnd: sent } : { target: info.payload, fee_type_id: typeId, amount_vnd: sent };
+      try { api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label: `${name} của ${info.what}` }); }
       catch (problem) { input.readOnly = false; showNotice(problem.message); if (td.isConnected) td.querySelector('.cell-error').textContent = problem.message; return; }
       if (!td.isConnected) { ctx.findMark(spot)?.focus(); return; }
       td.textContent = amount === null ? '' : model.formatVnd(amount);
       td.classList.add('is-saving');
       const total = td.closest('tr[data-row]')?.lastElementChild;
-      if (total && total !== td) { total.textContent = '…'; total.classList.add('is-saving'); }
+      if (total && total !== td && !domestic) { total.textContent = '…'; total.classList.add('is-saving'); }
       down();
     });
   }
@@ -188,7 +194,11 @@
       else items.push(...lines.map(line => ({ info, line })));
     }
     if (saving) { showNotice('Ô vừa sửa còn đang lưu. Đợi lưu xong rồi xóa.'); return; }
-    if (!items.length) { if (blocked.size) showNotice([...blocked.values()][0]); return; }
+    if (!items.length) {
+      if (blocked.size) showNotice([...blocked.values()][0]);
+      else if (cells.some(td => td.dataset.feeType === 'domestic' && td.textContent.trim())) showNotice('Ô Nội địa: Enter mở ô, xóa trắng rồi Enter.');
+      return;
+    }
     const spot = ctx.markOf(cells[0]);
     const rows = [...new Map(items.map(item => [item.info.target, item.info])).values()];   // một dòng sổ có thể chọn nhiều ô
     const list = items.map(({ info, line }) => `<li><b>${escape(info.what)}</b> · ${escape(ctx.feeTypeName(line.fee_type_id))} ${vndText(line.amount_vnd)}</li>`).join('');
@@ -332,7 +342,7 @@
     event.preventDefault();
     const line = lineOf(event.target.dataset.line), info = findTarget(drawer.target);
     let amount;
-    try { amount = model.parseFeeInput(event.target.value, typeOf(line.fee_type_id)?.sign); }
+    try { amount = model.parseFeeInput(event.target.value, model.feeSign(typeOf(line.fee_type_id))); }
     catch (problem) { drawerError = `${problem.message}${problem.message.startsWith('Nhập số') ? ' — muốn bỏ khoản thì bấm thùng rác' : ''}`; renderDrawer(); return; }
     if (amount === BigInt(line.amount_vnd)) { editingLine = null; renderDrawer(); return; }
     drawerCommand('feeReplace', { fee_line_id: line.id, fee_type_id: Number(line.fee_type_id), amount_vnd: amount.toString(), note: line.note ?? '' },
@@ -343,7 +353,7 @@
     const form = event.target;
     const typeId = Number(form.querySelector('.fee-add-type').value), note = form.querySelector('.fee-add-note').value.trim();
     let amount;
-    try { amount = model.parseFeeInput(form.querySelector('.fee-add-amount').value, typeOf(typeId)?.sign); }
+    try { amount = model.parseFeeInput(form.querySelector('.fee-add-amount').value, model.feeSign(typeOf(typeId))); }
     catch (problem) { form.querySelector('.fee-error').textContent = problem.message; form.querySelector('.fee-add-amount').focus(); return; }
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;   // bấm lặp không gửi hai lệnh

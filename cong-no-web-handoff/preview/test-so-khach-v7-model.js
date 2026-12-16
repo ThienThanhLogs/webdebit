@@ -554,6 +554,30 @@ test('PHU-PHI-01: cụm cột phụ phí, tổng tháng, số gõ tay theo dấu
   assert.equal(model.feeTotalAfter('75000000', legacy, { set: { typeId: 9, amountVnd: null } }), 75000000n);
 });
 
+test('COT-CUOC-TAU-01: DV hải quan = đơn giá − cước tàu − nội địa; thiếu một số thì chưa tính, gõ cước tàu số dương ghi thành khoản trừ', () => {
+  const row = (price, domestic, ocean) => ({ unit_price_vnd: price, domestic_vnd: domestic, fee_lines: ocean == null ? [] : [{ id: 1, fee_type_id: 40, amount_vnd: ocean }] });
+  assert.deepEqual(model.priceParts(row('40000000', '13500000', '-20000000'), 40), { domestic: 13500000n, customs: 6500000n });
+  assert.deepEqual(model.priceParts(row('40000000', '25000000', '-20000000'), 40).customs, -5000000n);
+  assert.deepEqual(model.priceParts(row('40000000', '13500000', null), 40), { domestic: 13500000n, customs: null });
+  assert.deepEqual(model.priceParts(row('40000000', null, '-20000000'), 40), { domestic: null, customs: null });
+  assert.equal(model.priceParts(row(null, '13500000', '-20000000'), 40).customs, null);
+  assert.deepEqual(model.pricePartTotals([row('40000000', '13500000', '-20000000'), row('40000000', '14500000', null)], 40), { domestic: 28000000n, customs: 6500000n });
+  assert.deepEqual(model.pricePartTotals([row('40000000', null, null)], 40), { domestic: null, customs: null });
+  const ocean = { system_key: 'ocean', sign: 'negative' };
+  assert.equal(model.feeSign(ocean), 'subtract');
+  assert.equal(model.feeSign({ system_key: 'discount', sign: 'negative' }), 'negative');
+  assert.equal(model.parseFeeInput('20.000.000', model.feeSign(ocean)), -20000000n);
+  assert.equal(model.parseFeeInput('-20.000.000', model.feeSign(ocean)), -20000000n);
+  assert.equal(model.parseFeeInput('', 'domestic', { allowBlank: true }), null);
+  assert.throws(() => model.parseFeeInput('-1', 'domestic'), /Nội địa nhập số dương/);
+  assert.throws(() => model.parseFeeInput('0', 'domestic'), /khác 0/);
+  // Debit note gửi khách: cước tàu là một cột riêng số âm, tổng bằng tổng Thành tiền; Nội địa và DV hải quan là cách tách nội bộ, không in.
+  const note = model.debitNote({ trips: [{ ...dnTrip('2025-12', '05', 'NANSHA', 40000000, [[40, -20000000]]), domestic_vnd: '13500000' }], legacy_rows: [], adjustments: [] },
+    '2025-12', [...dnFeeTypes, { id: 40, name: 'Cước tàu', system_key: 'ocean' }]);
+  assert.equal(note.totalVnd, 20000000n);
+  assert.deepEqual(note.feeColumns.map(fee => [fee.code, fee.totalVnd]), [['LUMP_SUM', 40000000n], ['OCEAN_FREIGHT', -20000000n]]);
+});
+
 // DEBIT-NOTE-02 (mẫu v3): số container giả nhưng đúng chữ số kiểm tra ISO 6346; số tiền theo các trường hợp kiểm thử của đặc tả.
 const dnFeeTypes = [{ id: 1, name: "Neo" }, { id: 2, name: "Điện" }, { id: 3, name: "Ghép" }, { id: 4, name: "Bảo hiểm" }, { id: 5, name: "Kiểm định" },
   { id: 6, name: "Health cert" }, { id: 7, name: "Khác" }, { id: 8, name: "Giảm trừ" }, { id: 9, name: "Phụ phí ban đầu" }, { id: 10, name: "Lưu kho" }, { id: 11, name: "Phí hủy cont" }];

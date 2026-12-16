@@ -59,6 +59,10 @@ COT_CHUNG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-04-v7
 COT_RIENG_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-04-v7-cot-rieng-cua-so.sql"
 # SOAT-TIEN-02 13/12/2026: _change_fee_type (khóa tên Bảo hiểm) bằng migration này thay bản COT-PHU-PHI-03.
 KHOA_TEN_BAO_HIEM_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-13-v7-khoa-ten-bao-hiem.sql"
+# COT-CUOC-TAU-01 16/12/2026: get_ledger (thêm domestic_vnd) và ba hàm cột phí (nhận loại Cước tàu) bằng migration này; set_trip_domestic,
+# bảng trip_domestic_rev và loại Cước tàu chỉ có ở migration này.
+COT_CUOC_TAU_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-cot-cuoc-tau.sql"
+COT_CUOC_TAU_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-cot-cuoc-tau.rollback.sql"
 # HIEU-NANG-01 13/11/2026: get_read_stamp chỉ có ở migration này.
 DAU_DOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-dau-doc.sql"
 # HIEU-NANG-03 1/12/2026: get_ledger_stamp chỉ có ở migration này.
@@ -251,9 +255,11 @@ class FeeSqlSync(unittest.TestCase):
                 self.assertEqual(definition(schema_copy, "FUNCTION", name), expected)
                 if name in ("_ledger_events", "get_ledger"):   # audit SQL F4: bản mới nhất ở so-gon, get_ledger giữ SET jit = off
                     latest = SO_GON_MIGRATION
-                    if name == "get_ledger":   # SK-C1, gom nợ chuyến, VAT-SO-01, VAT-SO-02 rồi SO-DOC-NHANH: mới nhất ở so-doc-nhanh
+                    if name == "get_ledger":   # SK-C1, gom nợ chuyến, VAT-SO-01, VAT-SO-02, SO-DOC-NHANH rồi COT-CUOC-TAU-01: mới nhất ở cot-cuoc-tau
                         self.assertEqual(expected.count(jit_off), 1)
-                        latest = SO_DOC_NHANH_MIGRATION
+                        latest = COT_CUOC_TAU_MIGRATION
+                        self.assertEqual(definition(COT_CUOC_TAU_ROLLBACK.read_text(encoding="utf-8"), "FUNCTION", name),
+                                         definition(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", name))
                         # Hoàn tác trả đúng bản vat-so-goc.
                         self.assertEqual(definition(SO_DOC_NHANH_ROLLBACK.read_text(encoding="utf-8"), "FUNCTION", name),
                                          definition(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", name))
@@ -328,7 +334,20 @@ class FeeSqlSync(unittest.TestCase):
         self.assertEqual([re.match(pattern, m).group(1) for m in khoa_ten], ["_change_fee_type"])
         for text in (canonical, schema):
             self.assertNotIn(rieng[1], text)
-        rieng = [b for b in rieng if re.match(pattern, b).group(1) != "_change_fee_type"]
+        # COT-CUOC-TAU-01 thay ba hàm cột phí của COT-PHU-PHI-03 (nhận loại Cước tàu); hoàn tác trả đúng bản COT-PHU-PHI-03.
+        cuoc_tau = [m.group() for m in re.finditer(pattern, COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"))]
+        names = [re.match(pattern, m).group(1) for m in cuoc_tau]
+        self.assertEqual(names, ["_fee_columns", "set_book_fee_columns", "get_fee_type_overview", "set_trip_domestic", "get_ledger"])
+        rollback = COT_CUOC_TAU_ROLLBACK.read_text(encoding="utf-8")
+        for block in (b for b in rieng if re.match(pattern, b).group(1) in names):
+            self.assertIn(block, rollback)
+            self.assertNotIn(block, canonical)
+        self.assertIn(cuoc_tau[3], canonical)   # set_trip_domestic chỉ có ở file hàm, không chép sang schema-draft
+        cuoc_tau_sql = COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8")
+        for created in (re.search(r"(?ms)^CREATE TABLE IF NOT EXISTS sokhach\.trip_domestic_rev\(.*?_immutable_change\(\);$", cuoc_tau_sql),
+                        re.search(r"(?ms)^INSERT INTO sokhach\.fee_type.*?;$", cuoc_tau_sql)):
+            self.assertIn(created.group(), schema)
+        rieng = [b for b in rieng if re.match(pattern, b).group(1) not in ("_change_fee_type", *names)] + cuoc_tau[:3] + cuoc_tau[4:]
         blocks += [m.group() for m in re.finditer(pattern, later) if m.group(1) != "get_ledger"] + khoa_chu + rieng + khoa_ten
         with self.subTest(signature="create_book_from_sheet"):
             self.assertIn(cot[1], canonical)
