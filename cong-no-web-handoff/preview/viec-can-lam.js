@@ -5,7 +5,16 @@
   const M = DashboardModel;
   const root = document.querySelector('#todo-root');
   const { esc, customerLabels } = F;
-  const ledgerHref = id => `/so-khach-v7-live.html?customer=${encodeURIComponent(id)}`;
+  // QT-01: `where` đưa tới đúng chuyến ({ trip | legacy | source | cont }), đúng tháng, và mở luôn hộp của việc (`mo`); so-khach-v7-loc-ui.js đọc.
+  const ledgerHref = (id, where = null) => {
+    const query = new URLSearchParams({ customer: id });
+    if (/^\d{4}-\d{2}/.test(where?.month ?? '')) query.set('month', where.month.slice(0, 7));
+    if (where?.trip || where?.legacy) query.set('chuyen', where.trip ?? `g${where.legacy}`);
+    if (where?.source) query.set('nguon', where.source.slice(0, 16));
+    if (where?.cont) query.set('cont', where.cont);
+    if (where?.mo) query.set('mo', where.mo);
+    return `/so-khach-v7-live.html?${query}`;
+  };
   let loading = false;
   let sheetRefresh = null;
   let currentCustomers = [];
@@ -85,8 +94,30 @@
     } finally { loading = false; }
   }
 
-  // Hộp việc: bộ lọc, sổ đang mở, khung xác nhận đang mở; giữ qua các lần tự tải lại.
-  const inbox = { data: undefined, busy: false, filter: '', open: null, details: new Map(), action: null };
+  // Hộp việc: bộ lọc, sổ đang mở, nhóm việc đang xem trong sổ, khung xác nhận đang mở; giữ qua các lần tự tải lại.
+  const inbox = { data: undefined, busy: false, filter: '', open: null, group: null, row: null, gone: '', reveal: null, details: new Map(), action: null };
+  // QT-05: bộ lọc, sổ, nhóm và dòng vừa mở nằm trên địa chỉ, nên Back, tải lại và tab mới đều về đúng chỗ.
+  const VIEW_KEYS = { loc: 'filter', so: 'open', nhom: 'group', dong: 'row' };
+  const VIEW_STORE = 'webdebit.viecDangXem';   // cho nút "Về Việc cần làm" của Sổ khách, trong tab này
+  function saveView() {
+    const query = new URLSearchParams(location.search);
+    for (const [name, field] of Object.entries(VIEW_KEYS)) if (inbox[field]) query.set(name, inbox[field]); else query.delete(name);
+    const text = query.size ? `?${query}` : '';
+    try {
+      if (text !== location.search) history.replaceState(history.state, '', `${location.pathname}${text}`);
+      sessionStorage.setItem(VIEW_STORE, text);
+    } catch { /* trình duyệt chặn đổi địa chỉ hay bộ nhớ tab (bản bấm thử): trang vẫn chạy, chỉ không nhớ chỗ */ }
+  }
+  function readView() {
+    const query = new URLSearchParams(location.search);
+    if (['money', 'trips', 'setup'].includes(query.get('loc'))) inbox.filter = query.get('loc');
+    if (!/^[1-9]\d{0,11}$/.test(query.get('so') ?? '')) return;
+    inbox.open = Number(query.get('so'));
+    if (Object.values(globalThis.InboxTable?.groupOf ?? {}).includes(query.get('nhom'))) inbox.group = query.get('nhom');
+    inbox.row = (query.get('dong') ?? '').slice(0, 200) || null;
+    inbox.reveal = { row: inbox.row, restored: true };
+    history.scrollRestoration = 'manual';
+  }
   const inboxLabel = book => {
     const row = currentCustomers.find(c => c.id === book.customer_id);
     if (!row) return `Sổ #${book.customer_id}`;
@@ -119,13 +150,16 @@
     const button = [...inboxRoot.querySelectorAll('[data-price-group]')].find(node => node.dataset.priceGroup === key);
     if (!button) return;
     let n = 0, bad = false;
-    for (const input of groupInputs(key)) {
+    const inputs = groupInputs(key), own = inputs.filter(input => priceTouched.has(input.dataset.manualPrice)).length;
+    const scope = [...inboxRoot.querySelectorAll('[data-route-scope]')].find(node => node.dataset.routeScope === key);
+    if (scope) scope.textContent = `Áp dụng cho ${inputs.length - own} chuyến bên dưới${own ? ` · ${own} chuyến đã gõ giá riêng` : ''}`;
+    for (const input of inputs) {
       if (!markPrice(input)) bad = true;
       else if (input.value.trim()) n += 1;
     }
     const head = groupInput(key);
     if (head) markPrice(head);
-    button.textContent = n ? `Ghi giá ${n} chuyến` : 'Ghi giá';
+    button.textContent = n ? `Ghi giá ${n} chuyến` : 'Ghi giá cả tuyến';
     button.disabled = inbox.busy || inbox.stale || bad || !n;
   }
   function fillGroup(head) {
@@ -143,6 +177,10 @@
   // Tự tải lại chạy nền mỗi 60 giây và mỗi lần quay lại tab: dữ liệu không đổi thì không đụng DOM, để người đang làm không mất
   // ô đang gõ, danh sách đang mở hay cú bấm rơi đúng lúc thay DOM.
   let paintedHtml = null;
+  // Dòng tên khách của sổ đang mở cuộn khuất thì thanh dính ở đầu màn mới ghi tên khách (QT-04).
+  const rowSeen = globalThis.IntersectionObserver ? new IntersectionObserver(([entry]) => {
+    inboxRoot.querySelector('.detail-bar')?.classList.toggle('is-stuck', !entry.isIntersecting && entry.boundingClientRect.top < 0);
+  }) : null;
   // Lần mở đầu chờ đủ cả hai bên (số Tổng quan và việc từ Sheet) rồi mới vẽ, để không chớp "Chưa đủ dữ liệu" trong lúc đang tải.
   let firstLoadDone = false;
   const fresh = { dashboard: false, inbox: false };
@@ -152,26 +190,28 @@
     if (!inbox.stale) globalThis.AppNav?.saveTodoSnapshot({ inbox: inbox.data, dashboard, unsorted, customers: currentCustomers });
   }
   // Đang hiện bản cũ của tab: xem được, mở dòng được; mọi nút ghi khóa tới khi có bản mới (thường dưới 1 giây).
-  const VIEW_ONLY = ['data-filter', 'data-open-book'];
+  const VIEW_ONLY = ['data-filter', 'data-open-book', 'data-work-group'];
   function paintInbox() {
     if (!firstLoadDone || inbox.data === undefined) return;
+    checkRestored();
+    saveView();
     const html = globalThis.InboxTable.render(inbox.data, {
       F, esc, href: ledgerHref, failedText: F.loadError('việc từ Sheet'), label: inboxLabel,
       busy: inbox.busy,
-      stale: inbox.stale, dashboard, unsorted, filter: inbox.filter, open: inbox.open, details: inbox.details, action: inbox.action, actionHtml: actionHtml(), notice: inbox.notice,
+      stale: inbox.stale, dashboard, unsorted, filter: inbox.filter, open: inbox.open, group: inbox.group, row: inbox.row, gone: inbox.gone, year: dashboard?.as_of?.slice(0, 4), details: inbox.details, action: inbox.action, actionHtml: actionHtml(), notice: inbox.notice,
       undoHtml: inbox.undo?.length && !inbox.action ? `<div class="inbox-result" role="status">${esc(inbox.undo.length === 1 && inbox.undo[0].text ? inbox.undo[0].text : 'Đã ghi các mục vừa chọn.')} <button type="button" class="btn" data-undo-batch>Hoàn tác</button></div>` : '',
     });
     root.replaceChildren();
     globalThis.AppNav?.setTodoCount(globalThis.InboxTable.books(inbox.data, dashboard, unsorted ?? []).length);
     const sheetAt = inbox.data?.sheet_at;
     document.querySelector('#sheet-clock').textContent = sheetAt ? new Date(sheetAt).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }) : '—';
-    if (html === paintedHtml) return;
+    if (html === paintedHtml) { revealWork(); return; }
     paintedHtml = html;
     const active = document.activeElement;
     const scrollLeft = inboxRoot.querySelector('.work-scroll:has(.work-table)')?.scrollLeft ?? 0;
     // Nút của khung xem lại / hỏi lại cũng giữ focus: lượt đọc về muộn (chi tiết sổ vừa mở, bảng đối chiếu, tự tải lại đã chạy
     // trước lúc mở khung) vẽ lại khi khung đang mở thì focus về lại đúng nút đang đứng (Ghi, Xác nhận, Thôi…), không rơi về body (CHAP-CHON-01).
-    const focusAttr = inboxRoot.contains(active) && ['data-filter', 'data-open-book', 'data-manual-price', 'data-group-price', 'data-commodity', 'data-transport', 'data-trip-book', 
+    const focusAttr = inboxRoot.contains(active) && ['data-filter', 'data-pill', 'data-open-book', 'data-work-group', 'data-manual-price', 'data-group-price', 'data-commodity', 'data-transport', 'data-trip-book',
       'data-action-write', 'data-action-cancel'].find(attr => active.hasAttribute(attr));
     const focusValue = focusAttr ? active.getAttribute(focusAttr) : null;
     const caret = focusAttr && active.tagName === 'INPUT' && active.type !== 'checkbox' ? active.selectionStart : null;
@@ -179,6 +219,7 @@
     for (const input of inboxRoot.querySelectorAll('[data-manual-price],[data-group-price],[data-reason],[data-commodity],[data-transport],[data-trip-book]')) input.value = drafts.get(draftKey(input)) ?? input.dataset.suggestedPrice ?? '';
     for (const input of inboxRoot.querySelectorAll('[data-manual-price]')) setPriceValidity(input);
     for (const button of inboxRoot.querySelectorAll('[data-price-group]')) setGroupState(button.dataset.priceGroup);
+    for (const select of inboxRoot.querySelectorAll('[data-trip-book]')) setAssignState(select);
     // Tuyến đang xem lại hay đang ghi: khóa ô giá các chuyến của tuyến. Số trên dòng xem lại là số sẽ ghi; muốn đổi thì bấm Thôi.
     if (inbox.action?.priceBatch) for (const input of groupInputs(inbox.action.groupKey)) {
       input.disabled = true;
@@ -192,6 +233,40 @@
     }
     const scroller = inboxRoot.querySelector('.work-scroll:has(.work-table)');
     if (scroller) scroller.scrollLeft = scrollLeft;
+    rowSeen?.disconnect();
+    const openRow = inboxRoot.querySelector('.work-row.expanded');
+    if (openRow) rowSeen?.observe(openRow);
+    revealWork();
+  }
+  // QT-05: mở lại trang mà sổ đang xem không còn việc trong bộ lọc đó: nói rõ, giữ bộ lọc, không mở nhầm sổ khác. Bản đủ mới kết luận.
+  function checkRestored() {
+    if (!inbox.reveal?.restored || inbox.stale || !fresh.dashboard || !fresh.inbox || inbox.data?.state === 'computing') return;
+    const T = globalThis.InboxTable, book = T.books(inbox.data, dashboard, unsorted ?? []).find(b => b.customer_id === inbox.open);
+    if (book && T.inFilter(book, inbox.filter)) return;
+    inbox.gone = `Sổ ${inboxLabel({ customer_id: inbox.open })} không còn việc${inbox.filter ? ' thuộc nhóm đang lọc' : ''}.`;
+    Object.assign(inbox, { open: null, group: null, row: null, reveal: null });
+  }
+  // QT-04, QT-05: bấm một ô ở bảng thì đưa đúng nhóm việc vào màn; quay lại từ sổ thì về đúng dòng vừa mở. Chờ chi tiết sổ tải xong.
+  function revealWork() {
+    const want = inbox.reveal;
+    if (!want || inbox.open === null || !inbox.details.get(inbox.open)) return;
+    inbox.reveal = null;
+    const detail = inboxRoot.querySelector('.work-detail');
+    if (!detail) return;
+    if (!want.row) {
+      detail.previousElementSibling?.scrollIntoView({ block: 'start' });
+      if (!want.restored) detail.querySelector('.detail-group h3')?.focus({ preventScroll: true });
+      return;
+    }
+    const row = [...detail.querySelectorAll('[data-detail-key]')].find(node => node.dataset.detailKey === want.row);
+    if (!row) {
+      Object.assign(inbox, { gone: 'Việc vừa mở đã xong hoặc không còn trong sổ này. Dưới đây là các việc còn lại.', row: null });
+      paintInbox();
+      inboxRoot.querySelector('.work-detail')?.previousElementSibling?.scrollIntoView({ block: 'start' });
+      return;
+    }
+    row.scrollIntoView({ block: 'center' });
+    row.querySelector('a,button')?.focus({ preventScroll: true });
   }
 
   async function loadInboxNow() {
@@ -268,7 +343,7 @@
     const kind = button.dataset.command;
     const row = ledger.trips?.find(r => r.id === Number(button.dataset.trip));
     const body = { customer_id: inbox.open, expected_version: ledger.version, idempotency_key: crypto.randomUUID() };
-    let title, text, path, inlineText, warn = '', feeNote = '', feeText = '';
+    let title, text, path, inlineText, warn = '', feeNote = '', feeText = '', lines = [];
     try {
       if (kind === 'ps' || kind === 'approve') {
         const part = kind === 'ps' ? ledger.ps_fees : ledger.sheet_sync;
@@ -277,13 +352,16 @@
         if (kind === 'ps') {
           const plan = SoKhachV7Model.planPsFees(part.ready);
           if (!plan.same) throw Error();
-          title = `Tách phụ phí cho ${plan.count} chuyến`;
+          title = `Tách phí đã tính của ${plan.count} chuyến`;
           text = `Tổng phụ phí ${F.full(plan.totalVnd)}, tổng còn nợ ${F.full(ledger.total_outstanding_vnd)} giữ nguyên.`;
           path = '/api/v7/ps/fees';
         } else {
-          const n = part.items.filter(r => r.sync_state === 'NEW').length;
-          title = `Duyệt ${n} chuyến mới`;
-          text = 'Chuyến vào sổ chưa có giá, chưa cộng nợ. Chuyến nghi trùng vào chờ kiểm.';
+          const all = part.items.filter(r => r.sync_state === 'NEW'), rows = all.filter(r => !r.closed);
+          if (!rows.length) throw Error();
+          // Có chuyến đã bấm "Đã xem, hết báo" thì chỉ gửi đúng các chuyến đang hiện, không đưa kèm chuyến đã ẩn.
+          if (rows.length < all.length) body.source_rows = rows.map(r => r.source_row);
+          title = `Đưa ${rows.length} chuyến mới vào sổ ${inboxLabel({ customer_id: inbox.open })}`;
+          text = `${rows.slice(0, 8).map(r => `${r.container} ngày ${F.dateText(r.event_date)}`).join(', ')}${rows.length > 8 ? ` và ${rows.length - 8} chuyến khác` : ''}. Chuyến vào sổ chưa có giá, chưa cộng nợ. Chuyến nghi trùng vào chờ kiểm.`;
           path = '/api/v7/sheet/approve';
         }
       } else {
@@ -302,6 +380,7 @@
           // Ô nhập bằng triệu: "45000000" thành 45 nghìn tỷ đồng, "0,5" chỉ 500 nghìn. Ngoài [1 triệu, 1 tỷ] thì nêu đầu câu hỏi.
           if (SoKhachV7Model.priceDoubt(body.unit_price_vnd)) warn = `Kiểm lại đơn vị: ${SoKhachV7Model.priceDoubtText(body.unit_price_vnd)} `;
           next = SoKhachV7Model.tripAmount({ unitPriceVnd: body.unit_price_vnd, otherFeeVnd: body.other_fee_vnd, container: row.container, status: row.status }).amountVnd.toString();
+          lines = otherBookings(ledger, [{ row, price: body.unit_price_vnd, fee: booked }]);
           title = `Ghi đơn giá ${F.full(body.unit_price_vnd)}${booked != null ? ` và phụ phí ${F.full(booked)}` : ''} cho ${row.container}`;
           path = '/api/v7/trips/price';
         } else {
@@ -312,9 +391,9 @@
           path = '/api/v7/trips/review';
         }
         text = `${warn}Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, '0', next))}. ${feeText}${body.reason ?? 'Chuyến bắt đầu tính nợ theo đơn giá đã nhập.'}`;
-        inlineText = `${warn}${kind === 'price' ? `Ghi giá ${globalThis.InboxTable.million(body.unit_price_vnd)} tr${feeNote}` : kind === 'confirm' ? 'Chuyến riêng' : 'Bỏ chuyến'} · ${next === '0' ? 'nợ không đổi' : `nợ ${globalThis.InboxTable.million(ledger.total_outstanding_vnd)} → ${globalThis.InboxTable.million(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, '0', next))} tr`}`;
+        inlineText = `${row.origin && row.destination ? `${row.origin} → ${row.destination}\n` : ''}${warn}${kind === 'price' ? `Ghi giá ${globalThis.InboxTable.million(body.unit_price_vnd)} tr${feeNote}` : kind === 'confirm' ? 'Chuyến riêng' : 'Bỏ chuyến'} · ${next === '0' ? 'nợ không đổi' : `nợ ${globalThis.InboxTable.million(ledger.total_outstanding_vnd)} → ${globalThis.InboxTable.million(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, '0', next))} tr`}`;
       }
-      inbox.action = { title, text, inlineText, path, body, id: inbox.open, rowKey: row ? `${kind === 'price' ? 'price' : 'review'}:${row.id}` : null, reasonRequired: kind === 'confirm' || kind === 'reject' };
+      inbox.action = { title, text, inlineText, lines, path, body, id: inbox.open, rowKey: row ? `${kind === 'price' ? 'price' : 'review'}:${row.id}` : kind, reasonRequired: kind === 'confirm' || kind === 'reject' };
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus();
     } catch {
       const alert = document.querySelector('#error');
@@ -326,6 +405,14 @@
   // GIA-TUYEN-01: một lần xem lại cho cả tuyến; mỗi chuyến vẫn là một lệnh ghi giá đang có (Lịch sử, phân bổ lại như ghi từng chuyến).
   // Khóa lệnh 64 ký tự hex để "Hoàn tác" của Việc cần làm (/sheet/batch/undo) nhận được các lần ghi giá này.
   const hexKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+  // QT-06: chuyến mà booking ghi khác giá sắp ghi (đơn giá khác, hoặc có phụ phí mà lệnh không kèm) thì nêu ra trước khi xác nhận.
+  function otherBookings(ledger, items) {
+    const T = globalThis.InboxTable;
+    const rows = items.map(({ row, price, fee }) => ({ row, price, fee, hint: T.bookingHint(ledger, row) }))
+      .filter(({ row, price, fee, hint }) => hint?.unit && (hint.unit !== price || (hint.fee != null && fee == null && row.other_fee_vnd == null)));
+    return [...rows.slice(0, 5).map(({ row, hint }) => `${row.container}${row.event_date ? ` ngày ${F.dateText(row.event_date)}` : ''}: booking ghi đơn giá ${T.millionInput(hint.unit)} tr${hint.fee != null ? `, phụ phí ${T.millionInput(hint.fee)} tr` : ''}`),
+      ...(rows.length > 5 ? [`và ${rows.length - 5} chuyến khác có giá booking khác giá sắp ghi`] : [])];
+  }
   function reviewPriceGroup(key) {
     if (inbox.action) return;
     const T = globalThis.InboxTable;
@@ -358,9 +445,9 @@
     const priceWarn = [...prices].filter(price => SoKhachV7Model.priceDoubt(price)).map(price => `Kiểm lại đơn vị: ${SoKhachV7Model.priceDoubtText(price)} `).join('');
     inbox.action = { id: inbox.open, rowKey: `price-group:${key}`, groupKey: key, route: group.label, priceBatch: true, path: '/api/v7/trips/price', count: items.length,
       groupTrips: group.trips.map(r => String(r.id)),
-      before, after, title: `Ghi giá ${items.length} chuyến ${group.label}`,
+      before, after, title: `Ghi giá ${items.length} chuyến ${group.label}`, lines: otherBookings(ledger, items),
       text: `${priceWarn}${summary}. Còn nợ ${F.full(before)} → ${F.full(after)}.${differ ? ` Giá gần nhất cùng tuyến là ${F.full(last.price)}${lastDate}.` : ''} Mỗi chuyến ghi Lịch sử riêng.`,
-      inlineText: `${priceWarn}Ghi ${summary} · nợ ${T.million(before)} → ${T.million(after)} tr${differ ? ` · khác giá gần nhất ${T.millionInput(last.price)} tr${lastDate}` : ''}`,
+      inlineText: `${inboxLabel({ customer_id: inbox.open })} · ${group.label}\n${priceWarn}Ghi ${summary}${items.length < group.trips.length ? ` (tuyến có ${group.trips.length} chuyến)` : ''} · nợ ${T.million(before)} → ${T.million(after)} tr${differ ? ` · khác giá gần nhất ${T.millionInput(last.price)} tr${lastDate}` : ''}`,
       tasks: items.map(({ row, price, fee }) => ({ done: false, body: { customer_id: inbox.open, expected_version: ledger.version, idempotency_key: hexKey(),
         trip_id: row.id, unit_price_vnd: price, other_fee_vnd: fee ?? row.other_fee_vnd } })) };
     inbox.action.summaryText = inbox.action.inlineText;
@@ -432,7 +519,7 @@
     if (!a) return '';
     if (a.rowKey) return '';
     if (a.rows) return `<section class="receipt-review" role="dialog" aria-labelledby="h-action"><h3 id="h-action">${esc(a.title)} · ${a.count} mục ở ${a.rows.length} sổ</h3><div class="work-scroll"><table><thead><tr><th>Khách</th><th>Ghi</th><th class="num">Còn nợ trước → sau <span class="muted">tr</span></th><th>Lưu ý</th></tr></thead><tbody>${a.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.what)}</td><td class="num action-description" title="${esc(`${F.full(r.before)} → ${F.full(r.after)}`)}">${globalThis.InboxTable.million(r.before)} → <strong>${globalThis.InboxTable.million(r.after)}</strong></td><td>${esc(r.note)}</td></tr>`).join('')}</tbody></table></div><p>Trả giá về trước lần ghi, có Lịch sử. Sổ đã đổi thì dừng để đối chiếu.</p>${a.error ? `<p role="alert">${esc(a.error)}</p>` : ''}<div class="actions">${a.path ? `<button class="btn primary" type="button" data-action-write${inbox.busy ? ' disabled' : ''}>${inbox.busy ? 'Đang ghi…' : a.unknown ? 'Thử lại' : `Hoàn tác ${a.count} mục`}</button>` : ''}${a.unknown ? '' : '<button class="btn" type="button" data-action-cancel>Thôi</button>'}</div></section>`;
-    return `<section class="receipt-review" role="dialog" aria-labelledby="h-action"><h3 id="h-action">${esc(a.title)}</h3><p class="action-description">${esc(a.text)}</p>${a.error ? `<p role="alert">${esc(a.error)}</p>` : ''}<div class="actions">${a.path ? `<button type="button" class="btn primary" data-action-write${inbox.busy ? ' disabled' : ''}>${inbox.busy ? 'Đang ghi…' : a.unknown ? 'Thử lại' : 'Xác nhận'}</button>` : ''}${a.unknown ? '' : `<button type="button" class="btn" data-action-cancel${inbox.busy ? ' disabled' : ''}>Thôi</button>`}</div></section>`;
+    return '';
   }
 
   async function writeAction() {
@@ -509,6 +596,7 @@
     if (group) { group.setCustomValidity(''); fillGroup(group); return; }
     const input = event.target.closest('[data-manual-price],[data-reason],[data-commodity],[data-transport],[data-trip-book]');
     if (input) { input.setCustomValidity(''); drafts.set(draftKey(input), input.value); if (input.hasAttribute('data-manual-price')) setPriceValidity(input); }
+    if (input?.hasAttribute('data-trip-book')) setAssignState(input);
     if (input?.dataset.priceRoute) { priceTouched.add(input.dataset.manualPrice); setGroupState(input.dataset.priceRoute); }
   });
   inboxRoot.addEventListener('keydown', event => {
@@ -517,6 +605,13 @@
     event.preventDefault();
     [...inboxRoot.querySelectorAll('[data-price-group]')].find(node => node.dataset.priceGroup === group.dataset.groupPrice && !node.disabled)?.click();
   });
+  // QT-07: chưa chọn sổ nhận thì nút "Vào sổ" của dòng khóa và nói lý do.
+  function setAssignState(select) {
+    const button = select.closest('.detail-actions')?.querySelector('[data-assign-trip]');
+    if (!button) return;
+    button.disabled = inbox.busy || !select.value;
+    button.title = select.value ? '' : 'Chọn sổ nhận chuyến trước';
+  }
   function setPriceValidity(input) {
     const button = input.closest('.detail-actions')?.querySelector('[data-command="price"]');
     if (!button) return;
@@ -524,13 +619,23 @@
     catch { button.disabled = true; }
   }
   inboxRoot.addEventListener('click', async event => {
+    const away = event.target.closest('a[href]');
+    if (away) { inbox.row = away.closest('[data-detail-key]')?.dataset.detailKey ?? null; inbox.gone = ''; saveView(); return; }   // sang Sổ khách: nhớ dòng vừa mở
     if (inbox.busy) return;
     const button = event.target.closest('button');
     if (!button) return;
     if (inbox.action?.unknown && !button.matches('[data-action-write]')) return;
     if (inbox.action && !button.matches('[data-action-write],[data-action-cancel]')) return;
     if (button.hasAttribute('data-filter')) {
-      inbox.filter = inbox.filter === button.dataset.filter ? '' : button.dataset.filter; paintInbox(); return;
+      Object.assign(inbox, { filter: inbox.filter === button.dataset.filter ? '' : button.dataset.filter, gone: '', row: null, reveal: null });
+      paintInbox(); return;
+    }
+    if (button.hasAttribute('data-work-group')) {
+      Object.assign(inbox, { group: button.dataset.workGroup || null, gone: '', row: null, reveal: null });
+      paintInbox();
+      const row = inboxRoot.querySelector('.work-detail')?.previousElementSibling;
+      if (row?.getBoundingClientRect().top < 0) row.scrollIntoView({ block: 'start' });   // đang ở giữa danh sách dài: nhóm mới bắt đầu từ đầu
+      return;
     }
     if (button.hasAttribute('data-close-source')) {
       if (inbox.action) return;
@@ -538,16 +643,18 @@
       const [scope, source] = button.dataset.closeSource.split(':');
       if (!ledger || !['ps', 'trip'].includes(scope) || !/^[0-9a-f]{64}$/.test(source ?? '')) return;
       inbox.action = { id: inbox.open, title: 'Đã xem, hết báo', rowKey: scope === 'trip' ? `assignment:${source}` : `source:${source}`,
-        text: 'Ẩn việc này. Nợ không đổi, không ghi tiền. Dòng này trên Sheet đổi thì hiện lại. Lưu người làm trong Lịch sử.',
-        inlineText: 'Ẩn việc · nợ không đổi', path: '/api/v7/sheet/tasks/keep',
+        text: `Chỉ ẩn việc này khỏi danh sách${scope === 'trip' ? '; chuyến không vào sổ' : ''}. Nợ không đổi, không ghi tiền. Dòng này trên Sheet đổi thì hiện lại. Lưu người làm trong Lịch sử.`,
+        inlineText: `Chỉ ẩn việc này · ${scope === 'trip' ? 'chuyến không vào sổ, ' : ''}nợ không đổi`, path: '/api/v7/sheet/tasks/keep',
         body: { customer_id: inbox.open, expected_version: ledger.version, idempotency_key: crypto.randomUUID(), task_kind: 'source', scope, source_fingerprint: source } };
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus(); return;
     }
     if (button.hasAttribute('data-open-book')) {
-      const id = Number(button.dataset.openBook);
-      inbox.open = inbox.open === id ? null : id;
+      // Bấm tên sổ hay mũi tên: mở cả sổ, bấm lần nữa thì đóng. Bấm một ô: mở đúng nhóm việc của ô đó; nhóm ấy đang mở thì đóng.
+      const id = Number(button.dataset.openBook), group = button.dataset.pill ? globalThis.InboxTable.groupOf[button.dataset.pill.split(':')[1]] : null;
+      const close = inbox.open === id && (!group || inbox.group === group);
+      Object.assign(inbox, { open: close ? null : id, group: close ? null : group, gone: '', row: null, reveal: group && !close ? {} : null });
       paintInbox();
-      inboxRoot.querySelector('[data-open-book="' + id + '"]')?.focus();
+      if (close || !group) inboxRoot.querySelector('[data-open-book="' + id + '"]')?.focus();
       if (inbox.open !== null) await loadDetail(id);
       return;
     }
@@ -676,6 +783,7 @@
       inboxRoot.replaceChildren();
     }
   }
+  readView();
   showSnapshot(globalThis.AppNav?.readTodoSnapshot());
   load();
   loadInbox();

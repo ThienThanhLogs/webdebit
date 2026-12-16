@@ -57,3 +57,71 @@ test('?chuyen= của chuyến đã xóa hay không có: thanh báo "không còn"
   assert.match(await page.locator('.loc-bar').innerText(), /Sổ này không còn chuyến Hỏi đáp chỉ tới/);
   assert.equal(await page.locator('tr.loc-hit').count(), 0);
 }, world => { world.query = '&chuyen=11'; world.trips[0].deleted = true; }));
+
+// AUDIT-UX-1217 (QT-01): mở từ một việc cụ thể của Việc cần làm.
+const psItem = (kind, id, extra = {}) => ({ key: 'k', source_row: 5, container: 'DEMU1234567', date: '2026-09-15', target_kind: kind, target_id: id, month: '2026-09', status: 'WEB_NO_FEE', keepable: true, closable: false,
+  source_fingerprint: 'c'.repeat(64), ps_total: '1100000', web_total: '0', message: '', before: [], after: [], ...extra });
+const psWorld = review => ({ snapshot_sha256: 'b'.repeat(64), ready: [], review, ready_count: 0, review_count: review.length });
+
+test('việc phụ phí từ Việc cần làm (?chuyen=&mo=ps): đúng tháng, đúng chuyến, mở luôn hộp phụ phí, có đường về đúng chỗ, không gửi lệnh nào', async () => withPage(async ({ page, world }) => {
+  await page.locator('.ps-pop').waitFor();
+  assert.deepEqual(await page.locator('tr.loc-hit').evaluateAll(rows => rows.map(row => row.dataset.row)), ['trip-11']);
+  assert.match(await page.locator('.ps-pop').innerText(), /DEMU1234567[\s\S]*1\.100\.000/);
+  assert.match(await page.locator('.loc-bar').innerText(), /1 chuyến mở từ Việc cần làm/);
+  assert.equal(await page.locator('.loc-bar a').getAttribute('href'), '/viec-can-lam.html');
+  await page.evaluate(() => sessionStorage.setItem('webdebit.viecDangXem', '?loc=setup&so=1&nhom=ps&dong=ps%3AWEB_NO_FEE%3Atrip%3A11'));
+  await page.reload();
+  await page.locator('.ps-pop').waitFor();
+  assert.equal(await page.locator('.loc-bar a').getAttribute('href'), '/viec-can-lam.html?loc=setup&so=1&nhom=ps&dong=ps%3AWEB_NO_FEE%3Atrip%3A11');
+  assert.equal(world.requests.filter(([method]) => method === 'POST').length, 0);
+}, world => { world.query = '&month=2026-09&chuyen=11&mo=ps'; world.psFees = psWorld([psItem('trip', 11)]); }));
+
+test('chuyến đã sang tháng khác từ lúc có liên kết: mở theo tháng thật; đang xem tháng khác thì có nút về đúng tháng', async () => withPage(async ({ page }) => {
+  await page.locator('tr.loc-hit').waitFor();
+  assert.equal(await page.locator('.month-chip.on').getAttribute('data-month'), '2026-09');
+  await page.locator('.month-chip:not(.on)').first().click();
+  await page.locator('.loc-month').waitFor();
+  assert.match(await page.locator('.loc-bar').innerText(), /1 chuyến mở từ Việc cần làm[\s\S]*Đến T9\/2026/);
+  await page.locator('.loc-month').click();
+  await page.locator('tr.loc-hit').waitFor();
+  assert.equal(await page.locator('.month-chip.on').getAttribute('data-month'), '2026-09');
+}, world => { world.month = '2026-08'; world.query = '&chuyen=11&mo=viec'; world.trips.push({ ...world.trips[0], id: 77, month: '2026-08-01', event_date: '2026-08-10' }); }));
+
+test('việc vừa xong hoặc chuyến không còn: thanh nói rõ, vẫn có đường về Việc cần làm; dòng sổ gốc mở bằng g<mã>', async () => {
+  await withPage(async ({ page }) => {
+    await page.locator('tr.loc-hit').waitFor();
+    assert.equal(await page.locator('tr.loc-hit').getAttribute('data-row'), 'legacy-21');
+    assert.match(await page.locator('.loc-bar').innerText(), /phụ phí đã xử lý xong/);
+    assert.equal(await page.locator('.ps-pop').count(), 0);
+  }, world => { world.query = '&month=2026-09&chuyen=g21&mo=ps'; world.psFees = psWorld([]); });
+  await withPage(async ({ page }) => {
+    await page.locator('.loc-bar').waitFor();
+    assert.match(await page.locator('.loc-bar').innerText(), /không còn chuyến mở từ Việc cần làm: chuyến đã xóa, sang sổ khác hoặc vừa xử lý xong/);
+    assert.equal(await page.locator('.loc-bar a').innerText(), 'Về Việc cần làm');
+  }, world => { world.query = '&month=2026-09&chuyen=999&mo=ps'; });
+});
+
+test('việc booking khác sổ (?mo=booking): mở luôn khung đối chiếu của chuyến; chuyến booking chưa vào sổ (?nguon=) tô đúng dòng chờ', async () => {
+  const row = { source_row: 8, source_fingerprint: 'e'.repeat(64), container: 'DEMU1234567', event_date: '2026-09-15', carrier: 'WH', shipper: 'Xe 9', origin: 'Nơi A', destination: 'Nơi B', booking: 'BK1' };
+  await withPage(async ({ page, world }) => {
+    await page.locator('.sheet-detail').waitFor();
+    assert.equal(await page.locator('.sheet-detail').evaluate(node => node.previousElementSibling.dataset.row), 'trip-11');
+    assert.equal(await page.locator('.loc-bar').innerText().then(text => /không còn khác/.test(text)), false);
+    // Sổ vẽ lại thì khung vẫn mở; người dùng bấm Đóng thì thôi.
+    await page.evaluate(() => document.querySelector('.month-chip.on').click());
+    await page.locator('.sheet-detail').waitFor();
+    await page.locator('.sheet-diff').click();
+    assert.equal(await page.locator('.sheet-detail').count(), 0);
+    assert.equal(world.requests.filter(([method]) => method === 'POST').length, 0);
+  }, world => {
+    world.query = '&month=2026-09&chuyen=11&mo=booking';
+    world.sheetSync = { ...world.sheetSync, conflict_count: 1, items: [{ ...row, sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', changed_fields: ['shipper'], existing_kind: 'trip', existing_id: 11, existing_values: { shipper: 'Xe 1' } }] };
+  });
+  await withPage(async ({ page }) => {
+    await page.locator('tr.loc-hit').waitFor();
+    assert.match(await page.locator('tr.loc-hit').innerText(), /DEMU0000088/);
+  }, world => {
+    world.query = `&month=2026-09&nguon=${'f'.repeat(16)}&mo=viec`;
+    world.sheetSync = { ...world.sheetSync, new_count: 1, items: [{ ...row, container: 'DEMU0000088', source_fingerprint: 'f'.repeat(64), sync_state: 'NEW', sync_reason: '', changed_fields: [], existing_kind: null, existing_id: null }] };
+  });
+});
