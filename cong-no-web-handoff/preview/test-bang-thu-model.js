@@ -195,9 +195,10 @@ test('Dải ngày: đủ ngày của tháng, cột theo ngày nhiều tiền nh�
   const strip = M.dayStrip(data, data);
   assert.equal(strip.length, 31);
   const plain = ({ customers: _customers, shares: _shares, ...cell }) => cell;
-  assert.deepEqual(plain(strip[29]), { day: 30, date: '2026-10-30', total: '600000000', count: 2, pct: 100, today: true, future: false });
-  assert.deepEqual(plain(strip[30]), { day: 31, date: '2026-10-31', total: null, count: 0, pct: 0, today: false, future: true });
+  assert.deepEqual(plain(strip[29]), { day: 30, date: '2026-10-30', total: '600000000', count: 2, voided: 0, pct: 100, today: true, future: false });
+  assert.deepEqual(plain(strip[30]), { day: 31, date: '2026-10-31', total: null, count: 0, voided: 0, pct: 0, today: false, future: true });
   assert.equal(strip[15].pct, F.barWidth('20700000', '600000000'));
+  assert.deepEqual([strip[1].total, strip[1].voided, strip[2].voided], [null, 1, 0], 'phiếu hủy đếm riêng theo ngày thu, không thành tiền của ngày');
   const february = { ...data, month: '2028-02-01', days: [] };
   assert.equal(M.dayStrip(february, february).length, 29);
 });
@@ -227,6 +228,8 @@ test('scopeDay: không lọc trả nguyên; lọc thì số cộng lại từ d�
 test('scopeDay: ngày không có phiếu thì mọi số bằng 0, không lỗi; gom theo khách và tháng nợ giữ đẳng thức', () => {
   const none = M.scopeDay(book(), '2026-10-02');
   assert.deepEqual([none.days, none.customers, none.summary.total_vnd, none.summary.count], [[], [], '0', 0]);
+  assert.deepEqual(none.voided.map(row => row.pid), ['PH-9'], 'BT-02: phiếu hủy theo ngày thu trên phiếu');
+  assert.deepEqual(M.scopeDay(book(), '2026-10-03').voided, [], 'không theo ngày hủy');
   const day = M.scopeDay(book(), '2026-10-30');
   const shown = F.sum(M.byDebtMonth(day).map(group => group.total));
   assert.equal(String(shown), day.summary.total_vnd);

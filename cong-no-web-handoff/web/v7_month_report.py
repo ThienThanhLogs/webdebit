@@ -65,6 +65,17 @@ def container_key(raw: Any) -> str:
     return normalize.container_code(raw) or re.sub(r"[^A-Z0-9]", "", str(raw or "").upper())
 
 
+def book_family(book: dict[str, Any]) -> str | None:
+    """Biển hay bộ của một sổ như lượt so booking (`v7_booking_check.web_rows`, web không được nhập tools/, ARCH-02): ô cảng/bộ của sổ,
+    sổ không ghi ô đó thì theo tên ("… ĐƯỜNG BỘ", "… BỘ"; còn lại là biển). None: bán cước, hàng nhập, không thuộc biển hay bộ."""
+    if book.get("transport_mode") in FAMILY_OF_MODE:
+        return FAMILY_OF_MODE[book["transport_mode"]]
+    name = normalize.normalized(str(book.get("name") or ""))
+    if "DUONG BO" in name or name.endswith(" BO"):
+        return "BO"
+    return None if name.startswith(("BAN CUOC", "HANG NHAP")) or "NHAP TRA VE" in name else "BIEN"
+
+
 def name_key(name: Any) -> str:
     """Như trang Máy chạy (may-chay-booking.js): bỏ khoảng trắng thừa, giữ hoa thường và dấu."""
     return " ".join(str(name or "").split())
@@ -173,7 +184,9 @@ def build(month: str, report: dict[str, Any] | None, web: dict[str, Any], now: d
             if trip["date"][:7] == month:
                 info = books.get(book) or {}
                 rows.append({"tab": info.get("name"), "book_id": book, "row": None, "block": None, "cont": cont,
-                             "family": FAMILY_OF_MODE.get(info.get("transport_mode")), "amount_vnd": None, "date": None,
+                             # BC-01 (audit 17/12/2026): chuyến ghi sau lượt so của sổ không ghi cảng/bộ từng không có loại, nên ô
+                             # Tổng của bảng đầu trang lớn hơn Biển cộng Bộ. Xếp loại như lượt so sẽ xếp.
+                             "family": book_family(info), "amount_vnd": None, "date": None,
                              "status": "chi_web", "web": _web(trip)})
 
     groups: dict[str, dict[str, Any]] = {}

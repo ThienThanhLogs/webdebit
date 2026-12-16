@@ -30,7 +30,7 @@ test('chip cần xem: chỉ loại có số, theo thứ tự đụng tiền', ()
 
 test('lọc khách lệch và biển/bộ', () => {
   const list = [customer('A', { issues: 2 }), customer('B', { families: ['BO'] }), customer('C', { families: ['BIEN', 'BO'], issues: 1 })];
-  assert.deepEqual(M.filter(list, { onlyIssues: true }).map(item => item.name), ['A', 'C']);
+  assert.deepEqual(M.filter(list, { show: 'lech' }).map(item => item.name), ['A', 'C']);
   assert.deepEqual(M.filter(list, { family: 'BO' }).map(item => item.name), ['B', 'C']);
   assert.deepEqual(M.filter(list).map(item => item.name), ['A', 'B', 'C']);
   assert.equal(M.familyText(['BIEN', 'BO']), 'Biển, Bộ');
@@ -48,10 +48,10 @@ test('bảng tổng: null là chưa có số, không thành 0', () => {
 
 test('chỉ so booking với web (đã thôi Sheet sổ nợ, R2): không chữ nào nói về Sheet', () => {
   const web = { date: '2026-12-03', source: 'web' };
-  assert.deepEqual(M.statusOf({ status: 'khop', web }, false, true), { text: 'Khớp', tone: 'ok' });
+  assert.deepEqual(M.statusOf({ status: 'khop', web }, false, true), { text: 'Khớp booking', tone: 'ok' });
   assert.deepEqual(M.statusOf({ status: 'khop' }, false, true), { text: 'Web chưa có', tone: 'warn' }, 'chuyến web xóa sau lượt so');
   assert.deepEqual(M.statusOf({ status: 'thieu' }, true, true), { text: 'Web chưa có', tone: 'bad' });
-  assert.deepEqual(M.statusOf({ status: 'thieu', web }, true, true), { text: 'Khớp', tone: 'ok' }, 'web vừa ghi sau lượt so');
+  assert.deepEqual(M.statusOf({ status: 'thieu', web }, true, true), { text: 'Khớp booking', tone: 'ok' }, 'web vừa ghi sau lượt so');
   assert.equal(M.statusOf({ status: 'khong_ngay' }, false, true).text, 'Web không ghi ngày');
   assert.deepEqual(M.statusOf({ status: 'chi_web', web }, false, true), { text: 'Web mới ghi, chờ lượt so', tone: 'muted' });
   assert.equal(M.statusOf({ status: 'lech_ngay', date: '2026-12-20', booking: { date: '2026-12-05' } }, false, true).text, 'Lệch ngày 15 ngày');
@@ -62,6 +62,45 @@ test('chỉ so booking với web (đã thôi Sheet sổ nợ, R2): không chữ 
   assert.deepEqual(rows[2].values, [null, null, 2]);
   assert.equal(rows[2].list, true, 'hàng web chưa có vẫn mở được danh sách');
   for (const row of rows) assert.doesNotMatch(row.label, /Sheet/);
+});
+
+// BC-02, BC-03 (audit 17/12/2026): khớp booking khác với đã tính tiền; chờ lượt so là việc của máy, có bộ lọc riêng.
+const priced = (status, amount_vnd, extra = {}) => ({ family: 'BIEN', status: 'khop', web: { status, amount_vnd, debt_month: '2026-12-01' }, ...extra });
+const many = (n, make) => Array.from({ length: n }, make);
+
+test('đếm cont đã tính, chưa giá, chờ kiểm, tính nợ tháng khác; thiếu số thì không đoán', () => {
+  const item = { rows: [...many(6, () => priced('confirmed', '1000')), ...many(12, () => priced('confirmed', null)), { family: 'BIEN', status: 'thieu', web: null }] };
+  assert.deepEqual(M.pricing(item, '2026-12'), { total: 18, done: 6, noPrice: 12, review: 0, other: 0 });
+  assert.equal(M.pricingText(M.pricing(item, '2026-12')), 'Đã tính 6/18 · 12 chưa giá');
+  const mixed = { rows: [priced('pending_review', null), priced('confirmed', '5', { web: { status: 'confirmed', amount_vnd: '5', debt_month: '2026-11-01' } }),
+    priced('confirmed', '0', { family: 'BO' })] };
+  assert.deepEqual(M.pricing(mixed, '2026-12'), { total: 3, done: 1, noPrice: 0, review: 1, other: 1 }, 'giá 0 đồng là đã tính, NULL là chưa');
+  assert.deepEqual(M.pricing(mixed, '2026-12', 'BO'), { total: 1, done: 1, noPrice: 0, review: 0, other: 0 });
+  assert.equal(M.pricingText(M.pricing(mixed, '2026-12')), 'Đã tính 1/3 · 1 chờ kiểm · 1 tính tháng khác', 'các phần cộng lại đủ 3');
+  assert.equal(M.pricingText(M.pricing(mixed, '2026-12', 'BO')), '', 'đủ giá thì không ghi gì');
+  assert.equal(M.pricing({ rows: [{ status: 'khop', web: { date: '2026-12-01' } }] }, '2026-12'), null, 'máy chủ chưa trả giá');
+  assert.equal(M.pricingText(null), '');
+  assert.equal(M.pricingSum([item, mixed], '2026-12').noPrice, 12);
+});
+
+test('lọc khách chờ lượt so, khách còn cont chưa tính tiền; kết hợp biển/bộ theo đúng loại của chuyến', () => {
+  const late = (family = 'BIEN') => priced('confirmed', '1', { status: 'chi_web', family });
+  const list = [customer('A', { chi_web: 1, rows: [late(), priced('confirmed', null)] }),
+    customer('B', { chi_web: 2, families: ['BIEN', 'BO'], rows: [late('BO'), late('BO')] }), customer('C', { rows: [priced('confirmed', '1')] })];
+  const opts = { month: '2026-12' };
+  assert.deepEqual(M.showCount(list, 'lech', opts), { customers: 0, trips: 0 }, 'chờ lượt so không thành việc người phải xem');
+  assert.deepEqual(M.showCount(list, 'cho-so', opts), { customers: 2, trips: 3 });
+  assert.deepEqual(M.showCount(list, 'cho-so', { ...opts, family: 'BIEN' }), { customers: 1, trips: 1 });
+  assert.deepEqual(M.filter(list, { ...opts, show: 'cho-so', family: 'BO' }).map(item => item.name), ['B']);
+  assert.deepEqual(M.filter(list, { ...opts, show: 'chua-gia' }).map(item => item.name), ['A']);
+  const rows = M.summaryRows({ ALL: { booking: 5, web: 5, web_chua: 0 } }, true, true, { customers: list, month: '2026-12' });
+  assert.deepEqual(rows.at(-1), { key: 'chua_gia', label: 'Web đã ghi, chưa tính tiền', values: [1, 0, 1], flag: true, show: 'chua-gia' });
+});
+
+test('ô Tổng hơn Biển cộng Bộ thì đếm được chuyến ngoài biển, bộ (BC-01)', () => {
+  assert.equal(M.outsideFamilies({ BIEN: { web: 236 }, BO: { web: 19 }, ALL: { web: 255 } }), 0);
+  assert.equal(M.outsideFamilies({ BIEN: { web: 4 }, BO: { web: 2 }, ALL: { web: 7 } }), 1);
+  assert.equal(M.outsideFamilies({ ALL: { web: 7 } }), 0, 'chưa có số thì không kết luận');
 });
 
 test('tháng chọn được từ tháng đầu tới tháng hiện tại, qua năm', () => {

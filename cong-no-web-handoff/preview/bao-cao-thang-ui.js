@@ -13,7 +13,8 @@
   const query = new URLSearchParams(location.search);
   const state = {
     month: M.MONTH.test(query.get('month') ?? '') ? query.get('month') : null,
-    onlyIssues: query.get('lech') === '1',
+    // Một bộ lọc việc một lúc: 'lech' (?lech=1, link cũ), 'cho-so' hoặc 'chua-gia' (?viec=).
+    show: query.get('lech') === '1' ? 'lech' : M.SHOWS.includes(query.get('viec')) ? query.get('viec') : null,
     family: ['BIEN', 'BO'].includes(query.get('loai')) ? query.get('loai') : null,
     showMissing: query.get('webchua') === '1',
     open: new Set(), body: null, painted: null,
@@ -37,7 +38,7 @@
   function syncAddress() {
     const next = new URLSearchParams();
     if (state.month) next.set('month', state.month);
-    if (state.onlyIssues) next.set('lech', '1');
+    if (state.show === 'lech') next.set('lech', '1'); else if (state.show) next.set('viec', state.show);
     if (state.family) next.set('loai', state.family);
     if (state.showMissing) next.set('webchua', '1');
     const text = next.toString();
@@ -72,17 +73,20 @@
 
   function summary(body) {
     const web = webOnly(body);
-    const rows = M.summaryRows(body.totals, body.current, web);
+    const rows = M.summaryRows(body.totals, body.current, web, { customers: body.customers, month: body.month });
+    const outside = M.outsideFamilies(body.totals);
     const cell = (value, flag) => `<td class="num${flag && value ? ' flag' : ''}">${number(value)}</td>`;
-    const label = row => (row.list && row.values[2] ? `<button type="button" class="sum-open" id="show-missing" aria-expanded="${state.showMissing}" aria-controls="missing"><span class="caret" aria-hidden="true"></span>${esc(row.label)}</button>` : esc(row.label));
+    const label = row => (row.list && row.values[2] ? `<button type="button" class="sum-open" id="show-missing" aria-expanded="${state.showMissing}" aria-controls="missing"><span class="caret" aria-hidden="true"></span>${esc(row.label)}</button>`
+      : row.show && row.values[2] ? `<button type="button" class="sum-open" id="sum-${row.key}" data-show="${row.show}" aria-pressed="${state.show === row.show}" title="Lọc bảng khách còn cont chưa tính tiền">${esc(row.label)}</button>` : esc(row.label));
     const at = timeText(body.checked_at);
     const notes = [
       !at ? 'Web theo lúc mở trang.' : web ? `So booking với sổ web theo lượt máy lúc ${esc(at)}; web theo lúc mở trang.`
         : `Booking và Sheet theo lượt máy lúc ${esc(at)}; web theo lúc mở trang.`,
       'Booking là hai tab CONT_NGUON (biển) và CONT_BO (bộ). Tháng theo ngày chuyến.',
       body.current && !web ? 'Tháng đang chạy: chuyến mới thường lên Sheet chậm một hai ngày.' : '',
+      outside ? `Ô Tổng của Web đã ghi gồm ${number(outside)} chuyến không thuộc biển hay bộ (bán cước, hàng nhập).` : '',
       body.before_book ? `${number(body.before_book)} chuyến booking trước khi có sổ khách nằm trong số dư đầu kỳ, không tính.` : '',
-      web ? `Phát sinh: tiền chuyến, phụ phí, điều chỉnh của tháng, đơn vị đồng. Đã thu, còn nợ: <a href="/dashboard-v7.html?thang=${esc(body.month)}">Tổng quan ${esc(monthTitle(body.month).toLowerCase())}</a>.` : '',
+      web ? `Phát sinh: tiền chuyến, phụ phí, điều chỉnh của tháng, đơn vị đồng; cont chưa có giá chưa cộng vào. Đã thu, còn nợ: <a href="/dashboard-v7.html?thang=${esc(body.month)}">Tổng quan ${esc(monthTitle(body.month).toLowerCase())}</a>.` : '',
     ].filter(Boolean);
     return `<section class="sum" aria-label="Tổng tháng"><table class="sum-table"><thead><tr><th scope="col">${esc(monthTitle(body.month))}</th><th scope="col">Biển</th><th scope="col">Bộ</th><th scope="col">Tổng</th></tr></thead>
       <tbody>${rows.map(row => `<tr class="${row.flag ? 'gap' : ''}${row.list && state.showMissing && row.values[2] ? ' open' : ''}"><th scope="row">${label(row)}</th>${row.values.map(value => cell(value, row.flag)).join('')}</tr>`).join('')}</tbody></table>
@@ -221,8 +225,14 @@
 
   // Phát sinh tháng của từng sổ (get_month_customers, cùng số với Tổng quan khi lọc tháng), viết đủ đồng như bảng xổ. null: chủ hàng
   // chưa có sổ web (hay máy chủ chưa có số), không như 0. Đã thu, còn nợ ở Tổng quan lọc tháng (link ở ghi chú đầu trang).
-  const moneyCell = (value, tip = '') => (value == null ? '<td class="num money none">—</td>'
-    : F.sum([value]) === 0n ? '<td class="num money zero">–</td>' : `<td class="num money"${tip ? tipAttr([tip]) : ''}>${number(value)}</td>`);
+  // BC-02: còn cont chưa tính thì ghi ngay dưới số tiền; chưa tính cont nào thì ghi "Chưa tính", không để giống tháng phát sinh 0.
+  const moneyCell = (value, tip = '', count = null) => {
+    const left = M.pricingText(count);
+    const under = left ? `<small class="left">${esc(left)}</small>` : '';
+    if (value == null) return '<td class="num money none">—</td>';
+    if (F.sum([value]) === 0n) return `<td class="num money zero">${left ? 'Chưa tính' : '–'}${under}</td>`;
+    return `<td class="num money"${tip ? tipAttr([tip]) : ''}>${number(value)}${under}</td>`;
+  };
   const moneyTotal = list => {
     const values = list.map(item => item.charges_vnd).filter(value => value != null);
     return values.length ? F.sum(values).toString() : null;
@@ -230,9 +240,17 @@
 
   function customers(body) {
     const onlyWeb = webOnly(body);
-    const list = M.filter(body.customers, state);
+    const list = M.filter(body.customers, { show: state.show, family: state.family, month: body.month });
     const all = body.customers.length;
-    const issues = body.customers.filter(item => item.issues > 0).length;
+    const countOf = show => M.showCount(body.customers, show, { family: state.family, month: body.month });
+    const issues = countOf('lech').customers;
+    const scope = { BIEN: ' biển', BO: ' bộ' }[state.family] ?? '';
+    // Việc của máy (chờ lượt so) và cont chưa tính tiền: nút lọc riêng, không gộp vào việc người phải xem (BC-02, BC-03).
+    const pick = (show, label) => {
+      const n = countOf(show);
+      if (!onlyWeb || (!n.customers && state.show !== show)) return '';
+      return `<button type="button" class="work${state.show === show ? ' on' : ''}" id="show-${show}" data-show="${show}" aria-pressed="${state.show === show}">${label} <span>${number(n.customers)} khách / ${number(n.trips)} chuyến</span></button>`;
+    };
     const seg = (value, label) => `<button type="button" class="seg${state.family === value ? ' on' : ''}" data-family="${value ?? ''}" aria-pressed="${state.family === value}">${label}</button>`;
     const rows = list.map(item => {
       const key = M.customerKey(item);
@@ -240,12 +258,12 @@
       const name = item.name ? esc(item.name) : `<span class="muted">Chưa rõ sổ · ${esc(item.owner || '—')}</span>`;
       const chips = M.chips(item, body.current, onlyWeb);
       const sheet = onlyWeb ? '' : `<td class="num">${number(item.sheet)}</td>`;
-      const money = onlyWeb ? moneyCell(item.charges_vnd)
+      const money = onlyWeb ? moneyCell(item.charges_vnd, '', M.pricing(item, body.month))
         : `<td class="num money">${item.amount_vnd && item.amount_vnd !== '0' ? esc(F.short(item.amount_vnd, 'tr')) : '—'}</td>`;
       return `<tr class="cust${item.issues ? ' has-issue' : ''}${open ? ' open' : ''}" data-key="${esc(key)}">
         <th scope="row"><button type="button" class="cust-btn" aria-expanded="${open}"><span class="caret" aria-hidden="true"></span><span class="who">${name}</span>${item.commodity ? `<span class="com">${esc(item.commodity)}</span>` : ''}</button></th>
         <td>${esc(M.familyText(item.families))}</td><td class="num">${number(item.booking)}</td>${sheet}<td class="num">${number(item.web)}</td>
-        <td><div class="chips">${chips.length ? chips.map(chipHtml).join('') : chipHtml({ text: 'Khớp', tone: 'ok' })}</div></td>${money}</tr>${open ? tripRows(item, body) : ''}`;
+        <td><div class="chips">${chips.length ? chips.map(chipHtml).join('') : chipHtml({ text: onlyWeb ? 'Khớp booking' : 'Khớp', tone: 'ok' })}</div></td>${money}</tr>${open ? tripRows(item, body) : ''}`;
     }).join('');
     // Sổ web: tiêu đề hai tầng để biết số nào là cont, số nào là tiền.
     const charges = `<th scope="col" class="num" rowspan="2" tabindex="0"${tipAttr(['Phát sinh', 'Chuyến, phụ phí, điều chỉnh của tháng (như dòng Tổng tháng của sổ)'])}>Phát sinh (đ)</th>`;
@@ -255,18 +273,23 @@
       : '<tr><th scope="col">Khách</th><th scope="col">Loại</th><th scope="col" class="num">Booking</th><th scope="col" class="num">Sheet</th><th scope="col" class="num">Web</th><th scope="col">Cần xem</th><th scope="col" class="num">Tiền trên Sheet</th></tr>';
     const count = field => list.reduce((total, item) => total + (item[field] ?? 0), 0);
     const foot = onlyWeb && list.length ? `<tfoot><tr><th scope="row">Cộng ${number(list.length)} khách</th><td></td><td class="num">${number(count('booking'))}</td><td class="num">${number(count('web'))}</td><td></td>${
-      moneyCell(moneyTotal(list), `Phát sinh, cộng ${number(list.length)} khách đang hiện`)}</tr></tfoot>` : '';
+      moneyCell(moneyTotal(list), `Phát sinh, cộng ${number(list.length)} khách đang hiện`, M.pricingSum(list, body.month))}</tr></tfoot>` : '';
+    // Không có việc tay mà máy còn chuyến chờ so: nói rõ để "0" không bị hiểu là mọi thứ đã so xong (BC-03).
+    const waiting = onlyWeb && state.show === 'lech' ? countOf('cho-so') : { customers: 0 };
+    const none = waiting.customers
+      ? `Không có khách${scope} nào cần xem. Còn ${number(waiting.customers)} khách / ${number(waiting.trips)} chuyến web ghi sau lượt so${timeText(body.checked_at) ? ` lúc ${esc(timeText(body.checked_at))}` : ''}, máy so ở lượt sau. <button type="button" class="btn" data-show="cho-so">Xem các khách này</button>`
+      : 'Không có khách nào khớp bộ lọc.';
     return `<section class="cust-box" aria-label="Theo khách"><div class="cust-tools"><h2>Khách <span class="muted">(${number(list.length)}${list.length !== all ? `/${number(all)}` : ''})</span></h2>
-      <label class="only"><input type="checkbox" id="only-issues"${state.onlyIssues ? ' checked' : ''}> Chỉ khách cần xem <span class="muted">(${number(issues)})</span></label>
+      <label class="only"><input type="checkbox" id="only-issues"${state.show === 'lech' ? ' checked' : ''}> Chỉ khách cần xem <span class="muted">(${number(issues)})</span></label>${pick('cho-so', 'Chờ lượt so')}${pick('chua-gia', 'Chưa tính tiền')}
       <div class="segs" role="group" aria-label="Lọc biển hay bộ">${seg(null, 'Tất cả')}${seg('BIEN', 'Biển')}${seg('BO', 'Bộ')}</div></div>
       <table class="cust-table${onlyWeb ? ' grouped' : ''}"><thead>${head}</thead>
-      <tbody>${rows || `<tr><td colspan="${onlyWeb ? 6 : 7}" class="empty">Không có khách nào khớp bộ lọc.</td></tr>`}</tbody>${foot}</table></section>`;
+      <tbody>${rows || `<tr><td colspan="${onlyWeb ? 6 : 7}" class="empty">${none}</td></tr>`}</tbody>${foot}</table></section>`;
   }
 
   function paint() {
     const body = state.body;
     if (!body) return;
-    const signature = JSON.stringify([body, state.onlyIssues, state.family, [...state.open], state.showMissing, state.missing]);
+    const signature = JSON.stringify([body, state.show, state.family, [...state.open], state.showMissing, state.missing]);
     if (signature === state.painted) return;
     state.painted = signature;
     paintMonthNav(body);
@@ -325,6 +348,13 @@
       return $('show-missing')?.focus({ preventScroll: true });
     }
     if (target.dataset.month) return showMonth(target.dataset.month);
+    if (target.dataset.show) {
+      state.show = state.show === target.dataset.show ? null : target.dataset.show;
+      syncAddress();
+      paint();
+      if (target.id.startsWith('sum-')) document.querySelector('.cust-box')?.scrollIntoView({ block: 'nearest' });
+      return $(target.id || 'show-cho-so')?.focus({ preventScroll: true });
+    }
     if (target.classList.contains('seg')) {
       state.family = target.dataset.family || null;
       syncAddress();
@@ -341,7 +371,7 @@
   document.addEventListener('change', event => {
     if (event.target.id === 'month-pick') showMonth(event.target.value);
     if (event.target.id === 'only-issues') {
-      state.onlyIssues = event.target.checked;
+      state.show = event.target.checked ? 'lech' : null;
       syncAddress();
       paint();
       $('only-issues')?.focus();

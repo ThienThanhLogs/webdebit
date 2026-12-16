@@ -193,6 +193,18 @@ class WebModeTests(unittest.TestCase):
         self.assertEqual((total["booking"], total["sheet"], total["web"], total["web_chua"]), (5, None, 5, 2))
         self.assertNotIn("compare", report.build("2026-10", json.loads(json.dumps(FILE)), WEB, NOW), "báo cáo Sheet không đổi")
 
+    def test_new_web_trip_counts_in_the_family_of_its_book(self):
+        """BC-01: chuyến ghi sau lượt so vào sổ chưa khai cảng/bộ vẫn vào ô Biển hay Bộ như lượt so kế tiếp sẽ xếp, để hai ô cộng bằng Tổng."""
+        books = [{"id": 1, "name": "KHACH A", "commodity": "Dừa", "transport_mode": None}, {"id": 2, "name": "KHACH B BỘ", "commodity": None},
+                 {"id": 3, "name": "Hàng bộ đường Đường bộ", "commodity": None}, {"id": 4, "name": "BÁN CƯỚC 2026", "commodity": None},
+                 {"id": 5, "name": "KHACH C BỘ", "commodity": None, "transport_mode": "CANG"}]
+        trips = [{"customer_id": book["id"], "date": "2026-10-15", "container": f"FAMU100000{book['id']}", "source": "web"} for book in books]
+        body = report.build("2026-10", {**WEB_FILE, "months": {"2026-10": []}}, {"books": books, "trips": trips}, NOW)
+        total = body["totals"]
+        self.assertEqual([total[key]["web"] for key in ("BIEN", "BO", "ALL")], [2, 2, 5], "sổ bán cước không là biển hay bộ; trang ghi chú phần này")
+        self.assertEqual({item["name"]: item["families"] for item in body["customers"]},
+                         {"KHACH A": ["BIEN"], "KHACH B BỘ": ["BO"], "Hàng bộ đường Đường bộ": ["BO"], "BÁN CƯỚC 2026": [], "KHACH C BỘ": ["BIEN"]})
+
     def test_late_web_date_is_a_date_gap_not_a_missing_trip(self):
         rows = [web_row("LATU1000009", "lech_ngay", date="2026-11-10", booking="2026-10-30")]   # web ghi sang tháng sau 11 ngày
         body = report.build("2026-10", {**WEB_FILE, "months": {"2026-10": rows}}, {"books": WEB["books"], "trips": []}, NOW)

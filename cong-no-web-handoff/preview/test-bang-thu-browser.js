@@ -122,7 +122,7 @@ test('Bảng thu: hôm nay, tháng này, gom theo ngày, mới nhất trên cùn
   assert.match(await page.locator('#pill-receipts').getAttribute('data-tip'), /3 phiếu có ngày thu/);
   assert.deepEqual((await page.locator('.group-head th').allInnerTexts()).map(clean), ['Hôm nay 04/11 1 phiếu', 'Hôm qua 03/11 1 phiếu', '01/11 1 phiếu']);
   assert.deepEqual(await page.locator('.group-head td.num').allInnerTexts(), ['120.000.000', '400.000.000', '88.500.000']);
-  assert.deepEqual(await cells(page.locator('tr.pay').first()), ['SỔ A Sầu riêng · cảng', '120.000.000', 'CK VCB', 'T8, T9', '']);
+  assert.deepEqual(await cells(page.locator('tr.pay').first()), ['SỔ A Sầu riêng · cảng', '120.000.000', 'CK VCB', 'T8 70.000.000 T9 50.000.000', '']);
   // Tháng khác năm ghi kèm năm; ứng trước ghi chữ; hình thức khác THU TIỀN ghi vào ghi chú.
   assert.equal(await page.locator('tr.pay').nth(1).locator('.debt').innerText(), 'T12/2025');
   const advance = page.locator('tr.pay').nth(2);
@@ -166,7 +166,7 @@ test('Bảng thu: dòng Sheet mở sổ ở tháng của khối, không phải t
   await page.locator('tr.pay').first().waitFor();
   assert.equal(await page.locator('#fig-today').count(), 0);
   const row = page.locator('tbody.day').first().locator('tr.pay').first();
-  assert.deepEqual(await cells(row), ['SỔ A Sầu riêng · cảng', '150.000.000', '15/07/2026 tt', 'T6', '']);
+  assert.deepEqual(await cells(row), ['SỔ A Sầu riêng · cảng', '150.000.000', '15/07/2026 tt', 'T6', 'Sổ T6/2026']);
   assert.equal(await row.locator('.debt').getAttribute('title'), 'Ghi ở khối 6/2026 trên Sheet');
   assert.match(await row.locator('a').getAttribute('href'), /customer=7&month=2026-06$/);
   assert.equal(await page.locator('.big-money').innerText(), '150 tr');
@@ -175,7 +175,8 @@ test('Bảng thu: dòng Sheet mở sổ ở tháng của khối, không phải t
   assert.equal(await undated.locator('.group-head td.num').innerText(), '40.000.000');
   assert.equal(await undated.locator('.group-head .hint').innerText(), 'chưa cộng vào tổng tháng');
   assert.deepEqual(await undated.locator('tr.pay .note').allInnerTexts(), ['da tt', '']);
-  assert.equal(clean(await page.locator('#fig-undated').innerText()), 'Không rõ ngày 40 tr');
+  assert.equal(clean(await page.locator('#fig-undated').innerText()), 'Không rõ ngày · 2 phiếu · 40 tr');
+  assert.match(clean(await page.locator('.band-row').innerText()), /Có ngày thu 1 khách 1 phiếu Không rõ ngày/, 'BT-04: số khách, số phiếu là của phần có ngày');
   assert.match(await page.locator('#fig-undated').getAttribute('data-tip'), /2 phiếu không rõ ngày thu\n40\.000\.000 đ · chưa cộng vào tổng tháng/);
   assert.equal(await page.locator('a#fig-undated').getAttribute('href'), '#khong-ro-ngay');
   assert.match(await page.locator('#sheet-note').innerText(), /khác "Đã thu"/);
@@ -192,7 +193,7 @@ test('Bảng thu: Theo khách xếp theo tiền, có thanh tỷ lệ; cột Khô
   assert.equal(await page.locator('tr.pay').nth(1).locator('.share').evaluate(node => node.style.width), '30%');
   await page.locator('#month-pick').selectOption('2026-07');
   await page.locator('.by-customer th', { hasText: 'Không rõ ngày' }).waitFor();
-  assert.deepEqual(await cells(page.locator('tr.pay').nth(1)), ['SỔ B Chuối', '', '—', '—', '30.000.000', '—', '']);
+  assert.deepEqual(await cells(page.locator('tr.pay').nth(1)), ['SỔ B Chuối', '', '—', '—', '1 phiếu 30.000.000', '—', '']);
   assert.equal(await page.locator('tr.pay').nth(1).locator('.share').count(), 0, 'sổ chỉ có khoản không rõ ngày thì không có thanh');
 }));
 
@@ -233,8 +234,8 @@ test('Bảng thu: Theo tháng nợ tách đúng phần tiền, nợ cũ trước
   assert.deepEqual((await heads.locator('th').allInnerTexts()).map(clean), ['Nợ T12/2025 1 khách', 'Nợ T8 1 khách', 'Nợ T9 1 khách', 'Ứng trước 1 khách']);
   assert.deepEqual((await heads.locator('td.num').allInnerTexts()).filter((_, i) => i % 2 === 0), ['400.000.000', '70.000.000', '50.000.000', '88.500.000']);
   // Cùng phiếu 120 triệu của SỔ A tách vào hai tháng.
-  assert.deepEqual(await cells(page.locator('tr.pay').nth(1)), ['SỔ A Sầu riêng · cảng', '', '70.000.000', '1', '04/11/2026', '']);
-  assert.deepEqual(await cells(page.locator('tr.pay').nth(2)), ['SỔ A Sầu riêng · cảng', '', '50.000.000', '1', '04/11/2026', '']);
+  assert.deepEqual(await cells(page.locator('tr.pay').nth(1)), ['SỔ A Sầu riêng · cảng', '', '70.000.000', '1', '04/11/2026', 'Sổ T8/2026']);
+  assert.deepEqual(await cells(page.locator('tr.pay').nth(2)), ['SỔ A Sầu riêng · cảng', '', '50.000.000', '1', '04/11/2026', 'Sổ T9/2026']);
   assert.match(await page.locator('tr.pay').nth(2).locator('a').getAttribute('href'), /customer=7&month=2026-09$/);
   assert.match(await heads.last().getAttribute('title'), /vượt nợ/);
   assert.match(await page.locator('#realloc-note').innerText(), /phân bổ lại theo nợ cũ trước/);
@@ -245,8 +246,8 @@ test('Bảng thu: Theo tháng nợ, dòng Sheet nằm ở tháng của khối, k
   await page.locator('.by-debt tr.pay').first().waitFor();
   assert.deepEqual((await page.locator('.group-head th').allInnerTexts()).map(clean), ['Nợ T6 1 khách', 'Nợ T7 2 khách']);
   assert.deepEqual(await cells(page.locator('.group-head').first()), ['', '150.000.000', '1', '—', '']);
-  assert.deepEqual(await cells(page.locator('.group-head').nth(1)), ['', '—', '—', '40.000.000', '']);
-  assert.deepEqual(await cells(page.locator('tr.pay').nth(1)), ['SỔ B Chuối', '', '—', '—', '30.000.000', '—', '']);
+  assert.deepEqual(await cells(page.locator('.group-head').nth(1)), ['', '—', '—', '2 phiếu 40.000.000', '']);
+  assert.deepEqual(await cells(page.locator('tr.pay').nth(1)), ['SỔ B Chuối', '', '—', '—', '1 phiếu 30.000.000', '—', '']);
 }));
 
 test('Bảng thu: 12 tháng đủ tháng liền, không có bộ lọc; bấm tháng mở Theo ngày của tháng đó, Back về lại', () => withPage({ book: byMonth, search: `?xem=12-thang&mh=${encodeURIComponent('Chuối')}` }, async (page, base) => {
@@ -254,21 +255,22 @@ test('Bảng thu: 12 tháng đủ tháng liền, không có bộ lọc; bấm th
   assert.equal(await page.locator('.by-year tbody tr').count(), 12);
   assert.equal(await page.locator('#com-filter').count(), 0);
   const rows = page.locator('.by-year tbody tr');
-  assert.deepEqual(await cells(rows.first()), ['T11/2026', '', '608.500.000', '—', '3', '']);
+  assert.deepEqual(await cells(rows.first()), ['T11/2026', '', '608.500.000', '3', '—', '']);
   assert.equal(await rows.first().getAttribute('aria-current'), 'true');
-  assert.deepEqual(await cells(rows.nth(1)), ['T10/2026', '', '300.000.000', '—', '1', '']);
-  assert.deepEqual(await cells(rows.nth(4)), ['T7/2026', '', '150.000.000', '40.000.000', '1', '']);
+  assert.deepEqual(await cells(rows.nth(1)), ['T10/2026', '', '300.000.000', '1', '—', '']);
+  assert.deepEqual(await cells(rows.nth(4)), ['T7/2026', '', '150.000.000', '1', '2 phiếu 40.000.000', '']);
   // Tháng không có phiếu vẫn có dòng, không có link.
   assert.deepEqual(await cells(rows.nth(2)), ['T9/2026', '', '—', '—', '—', '']);
   assert.equal(await rows.nth(2).locator('a').count(), 0);
   // Số tháng và tháng đang chọn không lọc ở tab này.
   assert.equal(await page.locator('.big-money').innerText(), '608,5 tr');
   assert.match(await page.locator('#sheet-note').innerText(), /khác "Đã thu"/);
+  assert.equal(clean(await page.locator('#year-scope').innerText()), 'Mọi mặt hàng, cả tháng · bỏ qua lọc Chuối');
   await rows.nth(4).locator('a').click();
-  await page.waitForURL(`${base}/bang-thu.html?month=2026-07&mh=**`);
+  await page.waitForURL(`${base}/bang-thu.html?month=2026-07`);
   await page.locator('#view-ngay[aria-pressed="true"]').waitFor();
   assert.equal(await page.locator('#month-pick').inputValue(), '2026-07');
-  assert.equal(await page.locator('#com-filter').inputValue(), 'Chuối', 'bộ lọc đi theo');
+  assert.equal(await page.locator('#com-filter').inputValue(), '', 'BT-01: dòng tổng tính mọi mặt hàng thì mở ra cũng mọi mặt hàng');
   await page.goBack();
   await page.locator('.by-year tbody tr').first().waitFor();
 }));
@@ -613,7 +615,7 @@ test('Lọc ngày ẩn phần thuộc cả tháng nhưng chip Không rõ ngày v
   await page.locator('#chip-day').waitFor();
   assert.equal(await page.locator('tbody.undated').count(), 0);
   assert.equal(await page.locator('#offsets').count(), 0);
-  assert.equal(await page.locator('#voided').count(), 0);
+  assert.match(clean(await page.locator('#voided').innerText()), /^Không có phiếu hủy nào ghi ngày thu 15\/07 Xem phiếu hủy cả tháng \(1\)$/);
   assert.match(await page.locator('#sheet-note').innerText(), /khác "Đã thu"/, 'dòng Sheet trong ngày vẫn có ghi chú');
   // Sổ A là Sầu riêng cảng: lọc Chuối thì ngày này không còn phiếu.
   await page.locator('#com-filter').selectOption('Chuối');
@@ -625,6 +627,107 @@ test('Lọc ngày ẩn phần thuộc cả tháng nhưng chip Không rõ ngày v
   await page.locator('#fig-undated').click();
   await page.locator('#khong-ro-ngay').waitFor();
   assert.equal(await page.locator('#chip-day').count(), 0);
+  assert.equal(await page.locator('#khong-ro-ngay .hint').innerText(), 'chưa cộng vào tổng tháng · đã bỏ lọc ngày 15/07 vì các phiếu này không rõ ngày');
+}));
+
+// ---- Audit 17/12/2026 ----
+test('BT-01: mở một tháng từ bảng 12 tháng ra đúng số phiếu và tiền của dòng, dù đang giữ lọc ngày hay mặt hàng', async () => {
+  const com = encodeURIComponent('Sầu riêng cảng');
+  for (const kept of ['', '&ngay=2026-11-04', `&mh=${com}`, `&mh=${com}&ngay=2026-11-04`]) {
+    await withPage({ book: byMonth, search: `?month=2026-11&xem=12-thang${kept}` }, async page => {
+      const row = page.locator('.by-year tbody tr').first();
+      await row.waitFor();
+      const [, , money, count] = await cells(row);
+      await row.locator('a').click();
+      await page.locator('.by-day tr.pay').first().waitFor();
+      const amounts = await page.locator('tr.pay .amt').allInnerTexts();
+      assert.equal(String(amounts.length), count, kept);
+      assert.equal(amounts.reduce((sum, text) => sum + BigInt(text.replaceAll('.', '')), 0n).toLocaleString('vi-VN'), money, kept);
+      assert.equal(await page.locator('#com-filter').inputValue(), '');
+      assert.equal(await page.locator('#chip-day').count(), 0);
+      await page.goBack();
+      await page.locator('#year-scope').waitFor();
+      assert.equal(/bỏ qua lọc/.test(await page.locator('#year-scope').innerText()), kept !== '', 'lọc đang giữ thì nói ra');
+      await page.locator('#view-ngay').click();   // về thẻ Theo ngày thì bộ lọc cũ còn nguyên
+      assert.equal(await page.locator('#com-filter').inputValue(), kept.includes('mh=') ? 'Sầu riêng cảng' : '');
+      assert.equal(await page.locator('#chip-day').count(), kept.includes('ngay=') ? 1 : 0);
+    });
+  }
+});
+
+test('BT-02: lọc ngày vẫn tra được phiếu hủy theo ngày thu; ngày chỉ có phiếu hủy khác ngày không có gì', () => withPage({ book: () => {
+  const book = july();
+  book.voided.push({ pid: 'PH-10', customer_id: 7, name: 'SỔ A', date: '2026-07-15', amount_vnd: '150000001', voided_on: '2026-07-15', void_reason: 'gõ nhầm số' });
+  return book;
+}, search: '?month=2026-07&ngay=2026-07-15' }, async page => {
+  await page.locator('#voided').waitFor();
+  assert.match(clean(await page.locator('#voided').innerText()), /^1 phiếu ghi ngày thu 15\/07 đã hủy, không tính tiền Xem Xem phiếu hủy cả tháng \(2\)$/);
+  assert.equal(await page.locator('.big-money').innerText(), '150 tr', 'phiếu hủy không cộng vào tiền của ngày');
+  await page.locator('#void-toggle').click();
+  assert.match(clean(await page.locator('#voided li').innerText()), /150\.000\.001 · SỔ A · Sầu riêng · cảng · thu 15\/07\/2026 · hủy 15\/07\/2026 · gõ nhầm số/);
+  const only = page.locator('#day-2026-07-02');   // ngày chỉ có phiếu hủy
+  assert.match(await only.getAttribute('aria-label'), /02\/07: 1 phiếu đã hủy, không tính tiền/);
+  await only.click();
+  assert.equal(await page.locator('#empty').innerText(), 'Ngày 02/07 chỉ có 1 phiếu đã hủy, không tính tiền. Xem ở dưới.');
+  assert.match(clean(await page.locator('#voided li').innerText()), /thu 02\/07\/2026 · hủy 03\/07\/2026/);
+  await page.locator('#void-month').click();
+  assert.equal(await page.locator('#voided li').count(), 2);
+  assert.equal(await page.locator('#chip-day').count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'void-toggle');
+  await page.goto(page.url().replace(/\?.*/, '?month=2026-07&ngay=2026-07-03'));   // ngày hủy, không phải ngày thu
+  await page.locator('#empty').waitFor();
+  assert.equal(await page.locator('#empty').innerText(), 'Không có phiếu ngày 03/07.');
+  assert.match(await page.locator('#voided').innerText(), /Không có phiếu hủy nào ghi ngày thu 03\/07/);
+}));
+
+test('BT-03: thấy đủ phần trừ từng tháng không cần rê chuột; link phiếu theo số phiếu; Back mở lại đúng dòng và bộ lọc', () => withPage({ book: () => {
+  const book = november();
+  book.days[0].rows.unshift(web(9, 7, 'SỔ A', '2026-11-04', '10000000', 'phiếu khác cùng ngày', [debt('2026-09-01', '10000000')]));
+  return book;
+}, search: `?xem=thang-no&ngay=2026-11-04&mh=${encodeURIComponent('Sầu riêng cảng')}` }, async (page, base) => {
+  await page.locator('.by-debt tr.pay').first().waitFor();
+  await page.locator('tr.pay').nth(1).locator('.row-link').click();   // SỔ A, phần Nợ T9
+  const line = page.locator('tr.sub', { hasText: 'Cả phiếu' });
+  assert.equal(clean(await line.locator('.debt').innerText()), 'Cả phiếu 120.000.000 T8 70.000.000 T9 50.000.000');
+  assert.equal(clean(await page.locator('.sub-open a').innerText()), 'Xem nợ T9/2026 trong sổ');
+  const back = page.url();
+  assert.match(new URL(back).searchParams.get('mo'), /^2026-09-01\|7$/);
+  await line.locator('a').click();
+  await page.locator('.by-day tr.is-target').waitFor();
+  assert.equal(await page.locator('tr.is-target').count(), 1, 'cùng ngày có hai phiếu vẫn chỉ đúng một phiếu');
+  assert.match(await page.locator('tr.is-target').innerText(), /120\.000\.000/);
+  assert.equal(new URL(page.url()).searchParams.get('mh'), 'Sầu riêng cảng');
+  await page.goBack();
+  await page.locator('tr.pay.open').waitFor();
+  assert.equal(page.url(), back);
+  assert.equal(await page.locator('tr.sub:not(.sub-open)').count(), 2, 'dòng vừa tra mở lại');
+  await page.locator('.sub-open a').click();   // sang sổ rồi Back cũng về đúng dòng
+  await page.waitForURL(`${base}/so-khach-v7-live.html?customer=7&month=2026-09`);
+  await page.goBack();
+  await page.locator('tr.pay.open').waitFor();
+  await page.goto(`${base}/bang-thu.html?month=2026-11&phieu=web-999`);
+  await page.locator('#receipt-gone').waitFor();
+  assert.equal(await page.locator('tr.is-target').count(), 0, 'phiếu không còn thì báo, không đánh dấu nhầm dòng khác');
+}));
+
+test('BT-03: từ tab Theo ngày sang sổ, Back đánh dấu đúng phiếu vừa bấm; đổi bộ lọc thì thôi đánh dấu', () => withPage({ book: byMonth }, async page => {
+  await page.locator('tr.pay').nth(1).locator('a.row-link').click();
+  await page.waitForURL('**/so-khach-v7-live.html**');
+  await page.goBack();
+  await page.locator('tr.is-target').waitFor();
+  assert.equal(await page.locator('tr.is-target').getAttribute('data-receipt'), 'web-2');
+  await page.locator('#com-filter').selectOption('Chuối');
+  assert.equal(await page.locator('tr.is-target').count(), 0);
+  assert.equal(new URL(page.url()).searchParams.has('phieu'), false);
+}));
+
+test('BT-04: tháng chỉ có khoản không rõ ngày thì nói rõ tháng vẫn có tiền về', () => withPage({ book: () => {
+  const book = july();
+  return { ...book, days: [], customers: book.customers.slice(1), summary: { ...book.summary, total_vnd: '0', count: 0, customers: 0 } };
+}, search: '?month=2026-07' }, async page => {
+  await page.locator('#only-undated').waitFor();
+  assert.equal(await page.locator('#only-undated').innerText(), 'Tháng 07/2026 chưa có phiếu nào rõ ngày thu. 2 phiếu không rõ ngày ở dưới cộng 40.000.000 đ, chưa tính vào số tháng.');
+  assert.equal(await page.locator('#empty').count(), 0);
 }));
 
 test('Chip khách, chip phiếu chuyển tab và báo đang chọn', () => withPage({ book: byMonth }, async page => {
@@ -659,7 +762,7 @@ test('Bấm tên khách mở phiếu tại dòng, số cộng bằng dòng khác
     assert.equal(await page.locator('tr.pay').first().locator('.row-link').getAttribute('aria-expanded'), 'true');
     assert.equal(await page.locator('tr.sub:not(.sub-open)').count(), 2);
     assert.deepEqual((await page.locator('tr.sub:not(.sub-open) td.amt').allInnerTexts()), ['30.000.000', '400.000.000']);
-    assert.match(clean(await page.locator('tr.sub').first().innerText()), /^04\/11\/2026 CK thêm/);
+    assert.match(clean(await page.locator('tr.sub').first().innerText()), /^Xem phiếu 04\/11\/2026 CK thêm/);
     assert.match(clean(await page.locator('tr.sub').first().locator('.debt').innerText()), /^Trừ T1$/);
     // Dải ngày tô phần của khách đang mở, kể cả khi đã rời chuột khỏi bảng.
     await page.locator('.big-money').hover();
@@ -705,7 +808,7 @@ test('Mở phiếu có khoản không rõ ngày: số nằm đúng cột, không
   await page.locator('.by-customer tr.pay').first().waitFor();
   await page.locator('tr.pay').nth(1).locator('.row-link').click();
   await page.locator('tr.sub').first().waitFor();
-  assert.deepEqual(await cells(page.locator('tr.sub').first()), ['Không rõ ngày da tt', 'Trừ T7', '', '', '30.000.000', '', '']);
+  assert.deepEqual(await cells(page.locator('tr.sub').first()), ['Xem phiếu không rõ ngày da tt', 'Trừ T7', '', '', '30.000.000', '', '']);
 }));
 
 test('Rê một dòng phiếu: dải ngày tô ngày khách đó trả; rời dòng thì hết; Tab tới dòng cũng vậy', () => withPage({ book: manyPayments }, async page => {
