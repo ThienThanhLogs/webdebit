@@ -370,7 +370,7 @@ test('cùng nơi đi, hai nơi đến giữ hai hàng giá riêng khi mở và l
     { location: 'DAK LAK', destination: 'CẢNG B', tier: 'khach', unit_price_vnd: '75000000' }] }] };
 }));
 
-test('BANG-GIA-02: lưu bảng giá báo trước khi lưu; sau khi lưu báo từng chuyến giá cũ → mới, tháng khóa và chuyến hết giá; chỉ gửi một lệnh', async () => withPage(async ({ page, world, shot }) => {
+test('BANG-GIA-02: lưu bảng giá báo trước khi lưu; sau khi lưu báo từng chuyến giá cũ → mới, chuyến tháng cũ và chuyến hết giá; chỉ gửi một lệnh', async () => withPage(async ({ page, world, shot }) => {
   const dialog = await saveEditedTable(page, '76000000');
   assert.match(await dialog.locator('.pm-hint').innerText(), /Lưu xong, chuyến đang theo bảng ở tháng mở tự đổi giá/);
   await shot('bang-gia-chua-luu');
@@ -378,7 +378,7 @@ test('BANG-GIA-02: lưu bảng giá báo trước khi lưu; sau khi lưu báo t�
   const notice = await page.locator('.live-notice').innerText();
   assert.match(notice, /Đã đổi giá 4 chuyến: FAKE-1 75\.000\.000 → 76\.000\.000; FAKE-2 75\.000\.000 → 76\.000\.000; FAKE-3 77\.000\.000 → 76\.000\.000 và 1 chuyến khác \(xem Lịch sử\)\./);
   assert.match(notice, /Tổng tiền các chuyến tăng 2\.000\.000 đ\./);
-  assert.match(notice, /2 chuyến ở tháng khóa chưa đổi: mở khóa tháng rồi bấm "Áp lại giá mới"\./);
+  assert.match(notice, /2 chuyến ở tháng cũ chưa đổi: bấm "Áp lại giá mới" nếu muốn đổi\./);
   assert.match(notice, /1 chuyến không còn giá trong bảng mới, giữ giá đang ghi\./);
   assert.doesNotMatch(notice, /không tự đổi/);
   assert.equal(await page.locator('.page-more').evaluate(node => node.open), false, 'menu ⋯ không che thông báo');
@@ -423,7 +423,7 @@ test('BANG-GIA-05: Xem lại trước khi lưu — số chuyến đổi giá do 
   assert.equal(await review.locator('.price-review-save').innerText(), 'Lưu và đổi giá 2 chuyến');
   assert.deepEqual(await review.locator('.rv-tile').evaluateAll(nodes => nodes.map(node => node.innerText.replace(/\s+/g, ' ').trim())),
     ['2 chuyến tự đổi sang giá mới', '+4.000.000 đ còn nợ của khách tăng']);
-  assert.equal(await review.locator('.rv-kept').innerText(), 'Giữ nguyên giá: 1 chuyến giá gõ tay khác bảng; 3 chuyến ở tháng khóa.');
+  assert.equal(await review.locator('.rv-kept').innerText(), 'Giữ nguyên giá: 1 chuyến giá gõ tay khác bảng; 3 chuyến ở tháng cũ.');
   assert.match(await review.locator('.rv-trips').innerText(), /FAKE-1\s+[\s\S]*giá khách\s+67\.000\.000\s+69\.000\.000/);
   const table = await review.locator('.rv-table').innerText();
   assert.match(table, /Thêm đợt giá từ 10\/11\/2026\./);

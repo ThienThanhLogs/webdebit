@@ -18,7 +18,7 @@ function makeWorld() {
     // Tuyến tên dài: hàng tuyến xuống dòng chứ không cắt (chữ trên Linux rộng hơn Segoe UI).
     ...[5, 6].map((id, i) => trip(id, `2026-11-0${3 + i * 3}`, { origin: B.origin, destination: B.destination })),
     trip(7, '2026-11-04', { origin: 'KHO MẪU C' }),
-    trip(8, '2026-10-30', { editable: false }),                // tháng khóa: không vào hàng tuyến
+    trip(8, '2026-10-30', { editable: false }),                // máy chủ báo không sửa được: không vào hàng tuyến
     trip(9, '2026-11-07', { origin: null }),                    // thiếu nơi đi: không gom
     trip(10, '2026-11-08', { shipper: 'TT MẪU' }), trip(11, '2026-11-09', { shipper: 'TT MẪU' }),
     trip(12, '2026-11-05', { container: null, other_fee_vnd: '300000' }),   // dòng phí lẻ: đã tính nợ bằng phụ phí, không phải chưa giá
@@ -122,7 +122,7 @@ if (process.argv.includes('--preview')) {
     ]);
     assert.equal(await page.locator('.use-last').count(), 1);
     assert.equal(await page.locator('.use-last').innerText(), 'Giá gần nhất 45 tr · 28/10');
-    // Tháng khóa và thiếu nơi đi: dòng riêng như cũ, không có ô của hàng tuyến.
+    // Chuyến không sửa được và thiếu nơi đi: dòng riêng như cũ, không có ô của hàng tuyến.
     assert.equal(await page.locator('[data-manual-price="8"]').count(), 0);
     assert.equal(await page.locator('[data-manual-price="9"]').getAttribute('data-price-route'), null);
     assert.equal(await page.locator('[data-manual-price="7"]').getAttribute('data-price-route'), null);
@@ -194,14 +194,14 @@ if (process.argv.includes('--preview')) {
 
   test('lỗi giữa chừng: dừng, báo đã ghi bao nhiêu, không đưa Hoàn tác', async () => {
     const posted = [];
-    const post = (route, body, n) => (n === 2 ? { status: 422, json: { error: 'MONTH_LOCKED', message: 'Tháng 11/2026 đã khóa.' } } : null);
+    const post = (route, body, n) => (n === 2 ? { status: 422, json: { error: 'TRIP_NOT_FOUND', message: 'Không tìm thấy chuyến.' } } : null);
     await withPage({ posted, post }, async page => {
       await groupInput(page).fill('45');
       await groupButton(page).click();
       await page.locator('.pending-action [data-action-write]').click();
       await page.locator('.inbox-result.warn[role=alert]').waitFor();
       assert.equal(posted.length, 2);
-      assert.match(await page.locator('.inbox-result.warn').innerText(), /Ghi được 1\/4 chuyến KHO MẪU A → CẢNG MẪU 1 · SHIP MẪU rồi dừng: Tháng 11\/2026 đã khóa\./);
+      assert.match(await page.locator('.inbox-result.warn').innerText(), /Ghi được 1\/4 chuyến KHO MẪU A → CẢNG MẪU 1 · SHIP MẪU rồi dừng: Không tìm thấy chuyến\./);
       assert.equal(await page.locator('[data-undo-batch]').count(), 0);
       // Chuyến chưa ghi vẫn giữ giá đã gõ để ghi tiếp.
       await page.locator('[data-manual-price="2"]').waitFor();

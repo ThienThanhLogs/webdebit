@@ -19,6 +19,6 @@ Trả lời bằng phần dưới; câu "vì sao" về quyết định hay thao 
 - Tiền thu trừ vào nợ cũ nhất trước. Kỳ nợ của chuyến giữ riêng với ngày chuyến (ngày xe nhập kho).
 - Từ 25/11/2026 web là sổ chính thức; từ 1/12/2026 nhập trên web, thôi gõ Sheet sổ nợ.
 - Không có bước duyệt; mọi thao tác lưu người làm và trước → sau.
-- Ổ khóa tháng: mặc định chỉ tháng hiện tại mở. Tháng khóa vẫn nhập/sửa phiếu thu, nhận chuyến mới; sửa hay xóa chuyến, phụ phí,
-  điều chỉnh thì phải mở khóa trước. Hủy phiếu bắt buộc lý do.
+- Sổ khách không còn ổ khóa tháng (từ 16/12/2026): tháng cũ sửa thẳng như tháng này, Lịch sử ghi ai sửa, số trước và sau. Hủy phiếu
+  bắt buộc lý do.
 - Ô trống là chưa biết, không phải 0.

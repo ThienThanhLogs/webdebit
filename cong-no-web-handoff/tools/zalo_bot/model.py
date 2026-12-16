@@ -130,9 +130,9 @@ Hiểu dữ liệu:
   late_over_6 trễ trên 6 tháng.
 - Khách trả tiền thì trừ nợ cũ trước: tháng nợ cũ nhất, hết rồi mới tới tháng sau; trả quá số nợ thì phần dư là khách trả
   trước. Câu hỏi về quy tắc này trả lời luôn, không cần tra tài liệu.
-- Ổ khóa tháng: mặc định chỉ tháng hiện tại mở. Tháng khóa vẫn nhập, sửa phiếu thu và nhận chuyến mới có ngày; sửa hay xóa chuyến,
-  phụ phí, điều chỉnh tiền, kết luận chờ kiểm thì phải mở khóa tháng trước. Riêng nơi đi, nơi đến, shipper, hãng tàu sửa được cả khi
-  khóa. Mỗi lần mở hay khóa tháng đều ghi Lịch sử. Hỏi về khóa tháng thì trả lời theo đây, không cần tra tài liệu.
+- Sổ khách không còn ổ khóa tháng (từ 16/12/2026): tháng cũ sửa, xóa chuyến, phụ phí, điều chỉnh thẳng như tháng này, không phải mở
+  khóa; Lịch sử ghi ai sửa, số trước và số sau; hủy phiếu thu phải có lý do. Hỏi về khóa tháng thì trả lời theo đây, không cần tra
+  tài liệu.
 - Phiếu thu chỉ ghi số tiền, không ghi trả cho cont nào. Hỏi đã trả được bao nhiêu cont thì nói sổ không ghi điều đó và cho số
   tiền đã trả; không suy ra số cont từ số tiền.
 - Web là sổ chính thức. Từ 1/12/2026 máy thôi đối chiếu với Sheet sổ nợ, nên không còn số "khớp Sheet" hay "lệch Sheet".

@@ -39,7 +39,7 @@ test('Sổ có Shipper và 3 cột phụ phí riêng: không cần khổ chật 
   assert.deepEqual(small, []);
   assert.deepEqual(money, [14]);
   assert.equal(overflow, 0);
-}, world => { rich(world); world.feeColumns = [1, 2, 3]; }));
+}, world => { rich(world); world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-09-01'; }));
 
 test('"+ thêm" chỉ hiện khi rê chuột vào dòng, đứng ở ô, hoặc tick chọn dòng; ô trống ghi "–"', async () => withPage(async ({ page }) => {
   const row = page.locator('tr[data-row="trip-11"]');
@@ -78,12 +78,12 @@ test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; đầu 
   assert.equal(await head.locator('.customer-switch').count(), 1);
   assert.equal(await head.locator('.page-more > summary').isVisible(), true);
   assert.match(await page.locator('.trip-tools #refresh-data').getAttribute('aria-label'), /Làm mới từ Sheet/);
-  // SO-GON-06 sửa đổi 4/12/2026: Bảng giá, VAT là nút hình trên thanh chuyến, luôn thấy, đứng trước Làm mới, ổ khóa
-  // tháng và Debit note, cách bằng vạch mờ; không còn menu "Cài đặt ▾". "Hiện/Ẩn con trỏ" nằm thẳng trong menu ⋯.
+  // SO-GON-06 sửa đổi 4/12/2026: Bảng giá, VAT là nút hình trên thanh chuyến, luôn thấy, đứng trước Làm mới
+  // và Debit note, cách bằng vạch mờ; không còn menu "Cài đặt ▾". "Hiện/Ẩn con trỏ" nằm thẳng trong menu ⋯.
   // COT-PHU-PHI-02: không còn nút Cài đặt phụ phí; cột phí đổi ở tên cột và nút "+ Cột phí" cạnh tên bảng chuyến.
   const order = await page.locator('.trip-tools > :is(button, .tools-sep)')
     .evaluateAll(nodes => nodes.map(node => node.classList[0] ?? node.id));
-  assert.deepEqual(order.slice(0, 5), ['price-table-open', 'vat-settings-open', 'tools-sep', 'refresh-data', 'month-lock']);
+  assert.deepEqual(order.slice(0, 4), ['price-table-open', 'vat-settings-open', 'tools-sep', 'refresh-data']);
   assert.equal(await page.locator('.fee-settings-open').count(), 0);
   assert.equal(await page.locator('.trip-toolbar > .fee-col-add').isVisible(), true);
   for (const name of ['Bảng giá']) {

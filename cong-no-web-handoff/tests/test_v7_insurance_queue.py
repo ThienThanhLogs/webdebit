@@ -100,15 +100,15 @@ class MatchTest(unittest.TestCase):
         _, (result,) = project([cert()], book)
         self.assertEqual(statuses(result), [("GIAY-a", "DONE")])
 
-    def test_classify_and_month_locked_show_in_review_with_hint(self):
+    def test_classify_shows_in_review_with_hint_in_every_month(self):
         book = ledger(trips=[trip(11, SOLD, lines=[line(1, KHAC, 1234567), line(2, KHAC, 500000)])])
         _, (result,) = project([cert()], book)
         self.assertEqual(statuses(result), [("GIAY-a", "CLASSIFY")])
         self.assertIn("đổi loại thành Bảo hiểm bằng nút sửa loại phí, tổng không đổi", result["review"][0]["message"])
         locked = ledger(trips=[trip(11, SOLD, lines=[line(1, 3, 1234567)], month="2026-10-01")])   # Phụ phí ban đầu, tháng khóa
         _, (result,) = project([cert()], locked)
-        self.assertEqual(statuses(result), [("GIAY-a", "MONTH_LOCKED")])
-        self.assertIn("Tháng 10/2026 đang khóa", result["review"][0]["message"])
+        self.assertEqual(statuses(result), [("GIAY-a", "CLASSIFY")])   # BO-KHOA-THANG-01: tháng khóa người vẫn đổi loại được
+        self.assertNotIn("khóa", result["review"][0]["message"])
         self.assertEqual(result["review_count"], 1)
 
     def test_sheet_missing_and_two_equal_other_lines(self):

@@ -6,7 +6,7 @@
  * (ARCH-03). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).entry = ctx => {
   'use strict';
-  const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, liveOpenMonth, methods, moneyText,
+  const { root, model, api, live, customerId, escape, fmt, dateText, monthKey, monthLabel, methods, moneyText,
     referenceFields, showNotice, submit } = ctx;
   // Khóa nháp ảnh chứng từ của khung (so-khach-v7-images-ui.js giữ ảnh theo khóa này tới khi phiếu ghi xong).
   const KEY = 'phieu-moi';
@@ -71,14 +71,8 @@
   // Xác nhận theo số dòng của bảng đang dán: số nghi nhầm đơn vị đã kiểm (`pasteOk`), dòng có thể đã ghi mà người vẫn muốn ghi
   // (`pasteDup`). Dán lại hay sửa ô thì xóa, hỏi lại từ đầu.
   const pasteOk = new Set(), pasteDup = new Set();
-  // Tháng khóa như bước xem lại của phiếu đơn: theo ổ khóa của sổ, chưa có dòng khóa thì chỉ tháng hiện tại mở.
-  const monthLocked = key => {
-    const data = ctx.snapshot ?? {};
-    const lock = (data.month_locks ?? []).find(row => monthKey(row.month) === key);
-    return lock ? lock.locked : key !== (monthKey(data.today_month) || liveOpenMonth);
-  };
   function pastePlan() {
-    const plan = model.parseReceiptPaste($('.paste-receipts').value, ctx.todayIso(), { receipts: ctx.snapshot?.receipts ?? [], isLocked: monthLocked });
+    const plan = model.parseReceiptPaste($('.paste-receipts').value, ctx.todayIso(), { receipts: ctx.snapshot?.receipts ?? [] });
     // Dòng có thể đã ghi: mặc định không ghi (người bấm "Vẫn ghi" mới ghi). Số nghi nhầm đơn vị: phải bấm "Đúng số này".
     plan.send = plan.rows.filter(row => !row.duplicate || pasteDup.has(row.line));
     plan.unchecked = plan.send.filter(row => row.doubt && !pasteOk.has(row.line));
@@ -90,7 +84,6 @@
         ? `giống dòng ${row.duplicate.line} trong bảng này (cùng số tiền, tham chiếu, ngày gần nhau)`
         : `có thể đã ghi rồi (${escape(row.duplicate.pid ?? 'phiếu')} cùng số tiền, ngày ${escape(dateText(row.duplicate.date))})`}</label>` : '',
       row.doubt && (!row.duplicate || pasteDup.has(row.line)) ? `<label class="paste-flag"><input type="checkbox" class="paste-ok" data-line="${row.line}"${pasteOk.has(row.line) ? ' checked' : ''}> Đúng số này. ${escape(row.doubtText)}</label>` : '',
-      row.locked ? '<small>Tháng đang khóa; phiếu vẫn ghi được.</small>' : '',
     ].filter(Boolean).join('');
     const skipped = row.duplicate && !pasteDup.has(row.line);
     // Ngày bằng chữ cạnh ngày số (review #676 lần 2): bảng ghi tháng/ngày mà cả hai phần ≤ 12 máy không nhận ra, người nhìn chữ thì thấy.
@@ -283,13 +276,11 @@
     focusReview();
   }
   // Bước xem lại (H5): phiếu nằm ở tháng của ngày trả; tổng còn nợ trước → sau từ model; phân bổ từng tháng do server quyết định
-  // nên chỉ hiện sau khi ghi. Tháng khóa vẫn ghi được phiếu (ghi phiếu không xét ổ khóa).
+  // nên chỉ hiện sau khi ghi.
   function paintReview() {
     const data = ctx.snapshot;
     const plan = model.planReceiptPreview(data.total_outstanding_vnd, review.amount);
     const key = monthKey(review.date);
-    const lock = (data.month_locks ?? []).find(row => monthKey(row.month) === key);
-    const locked = lock ? lock.locked : key !== (monthKey(data.today_month) || liveOpenMonth);
     const images = drawer.querySelectorAll('.entry-images .image-thumb').length;
     // Phiếu nghi trùng (PHIEU-TRUNG-01): sổ đã có phiếu chưa hủy cùng số tiền, ngày cách ≤ 31 ngày. Tính lại mỗi lần vẽ (sổ đổi
     // dưới tay thì có thể có phiếu mới); "Vẫn ghi" gắn với đúng phiếu đã hiện, phiếu nghi trùng khác thì hỏi lại.
@@ -300,7 +291,6 @@
       + (review.symbolic ? '<p class="entry-note">Không rõ ngày trả: ghi ngày cuối tháng (không sau hôm nay), tham chiếu có chữ "ngày tượng trưng". Biết ngày thật thì sửa ngày ở dòng phiếu.</p>' : '')
       + `<p>Tổng còn nợ: ${model.formatVnd(plan.beforeVnd)} đ → <b>${model.formatVnd(plan.afterVnd)} đ</b>.</p>`
       + (plan.creditVnd > 0n ? `<p class="entry-note">Sau phiếu này khách dư ${model.formatVnd(plan.creditVnd)} đ.</p>` : '')
-      + (locked ? `<p class="entry-note">Tháng ${monthLabel(key)} đang khóa; phiếu vẫn ghi được.</p>` : '')
       + (review.reference ? `<p>Tham chiếu: ${escape(review.reference)}</p>` : '')
       + (images ? `<p>Kèm ${images} ảnh chứng từ.</p>` : '')
       + (dup ? `<label class="paste-flag entry-dup"><input type="checkbox" class="entry-dup-ok"${review.dupOk === review.dup ? ' checked' : ''}> Vẫn ghi: có thể đã ghi rồi (${escape(review.dup)} cùng số tiền, ngày ${escape(dateText(dup.date))}${dup.method ? ` · ${escape(dup.method)}` : ''}${dupNote ? ` · ${escape(dupNote)}` : ''}). Chỉ bấm khi đây là một lần trả khác.</label>` : '')

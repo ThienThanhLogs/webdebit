@@ -561,8 +561,7 @@ def removed_trips(queue: dict[str, Any], ledger: dict[str, Any], *, include_kept
         if not include_kept and kept(ledger, "removed", "trip", trip["id"], source, web_value(trip)):
             continue
         result.append({"source_fingerprint": source, "trip_id": trip["id"], "container": trip.get("container"), "event_date": date.isoformat(),
-                       "month": trip.get("month"), "status": trip.get("status"), "amount_vnd": trip.get("amount_vnd"),
-                       "month_locked": trip.get("info_editable") is not True})
+                       "month": trip.get("month"), "status": trip.get("status"), "amount_vnd": trip.get("amount_vnd")})
     return result
 
 

@@ -169,8 +169,6 @@ class QueueTest(unittest.TestCase):
             (ps_row(neo="1500000"), ledger([trip(lines=[line(91, 1, 1000000)])]), "TOTAL_DIFF", "Sổ khách tính 1.000.000 đ phụ phí, PS ghi 1.500.000 đ"),
             (ps_row(neo="1500000"), ledger([trip()]), "WEB_NO_FEE", "PS ghi 1.500.000 đ phụ phí, sổ khách chưa thu"),
             (ps_row(neo="1500000"), ledger([trip(lines=[line(91, 6, 1500000)])]), "TYPED_CONFLICT", "Web đã phân loại khác PS"),
-            (ps_row(neo="1500000", date="2026-09-20"),
-             ledger([trip(date="2026-09-20", month="2026-09-01", lines=[line(91, 1, 1500000)])]), "MONTH_LOCKED", "Tháng 09/2026 đang khóa"),
             (ps_row(neo="1500000") | {"problems": [{"field": "ghep", "code": "PS_TYPO", "value": "1"}]},
              ledger([trip(lines=[line(91, 1, 1000000)])]), "PS_TYPO", "Ghép = 1 trên PS, có thể gõ sai"),
             (ps_row(neo="1500000") | {"combined_vnd": "3000000"}, ledger([trip()]), "WEB_NO_FEE",
@@ -298,11 +296,13 @@ class QueueTest(unittest.TestCase):
         item = project([ps_row(neo="1500000", khac="500000")], ledger([trip(lines=[line(91, 3, 4500000)])]))["ready"][0]
         self.assertEqual(self.fees(item), [(4, "1500000"), (1, "3000000")])
 
-    def test_partial_split_in_a_locked_month_goes_to_the_machine(self):
+    def test_partial_split_in_a_locked_month_is_ready_for_person_and_machine(self):
+        # BO-KHOA-THANG-01: khóa tháng không chặn người, nên dòng tháng khóa cũng có nút Tách như tháng mở.
         book = ledger([trip(date="2026-09-20", month="2026-09-01", lines=[line(91, 3, 4500000)])])
         result = project([ps_row(neo="1500000", date="2026-09-20")], book)
-        self.assertEqual((result["ready_count"], [r["status"] for r in result["review"]]), (0, ["MONTH_LOCKED"]))
-        self.assertEqual(self.fees(auto_ps(result)[0]), [(4, "1500000"), (1, "3000000")])
+        self.assertEqual((result["ready_count"], [r["status"] for r in result["review"]]), (1, []))
+        self.assertEqual(auto_ps(result), result["ready"])
+        self.assertEqual(self.fees(result["ready"][0]), [(4, "1500000"), (1, "3000000")])
 
     def test_after_the_partial_split_nothing_is_left_to_show(self):
         for lines in ([line(91, 4, 1500000), line(92, 1, 3000000)],   # as the machine wrote it
@@ -362,7 +362,7 @@ class QueueTest(unittest.TestCase):
         done = project([ps_row(neo="1500000") | typo], ledger([trip(lines=[line(91, 4, 1500000)])]))
         self.assertEqual((done["ready_count"], done["review_count"]), (0, 0))
         locked = ledger([trip(date="2026-09-20", month="2026-09-01", lines=[line(91, 3, 1500000)])])
-        self.assertEqual([r["status"] for r in project([ps_row(neo="1500000", date="2026-09-20") | typo], locked)["review"]], ["MONTH_LOCKED"])
+        self.assertEqual([r["status"] for r in project([ps_row(neo="1500000", date="2026-09-20") | typo], locked)["ready"]], ["READY"])
 
     def test_typo_or_bad_cell_still_shows_otherwise(self):
         typo = {"problems": [{"field": "ghep", "code": "PS_TYPO", "value": "1"}]}
@@ -381,13 +381,12 @@ class QueueTest(unittest.TestCase):
         plain = project([ps_row(neo="1500000")], ledger([trip()]))["review"][0]
         self.assertEqual((plain["status"], plain["ps_field"], plain["ps_value"]), ("WEB_NO_FEE", None, None))
 
-    def test_auto_ps_takes_ready_and_locked_but_keeps_notes(self):
+    def test_auto_ps_takes_ready_but_keeps_notes(self):
         ready = {"before": [{"note": None}], "after": [{"note": None}]}
-        locked = {"status": "MONTH_LOCKED", "before": [], "after": []}
         other = {"status": "TOTAL_DIFF", "before": [], "after": []}
         noted = {"before": [{"note": "gõ tay"}], "after": [{"note": None}]}
         kept = {"before": [{"note": "gõ tay"}], "after": [{"note": "gõ tay"}]}
-        self.assertEqual(auto_ps({"ready": [ready, noted, kept], "review": [locked, other]}), [ready, kept, locked])
+        self.assertEqual(auto_ps({"ready": [ready, noted, kept], "review": [other]}), [ready, kept])
         # Ghi chú do migration phụ phí tự sinh trên mọi khoản "Phụ phí ban đầu" không phải ghi chú của người.
         for note in ("migration: legacy fee", "migration: initial fee"):
             generated = {"before": [{"note": note}], "after": [{"note": None}]}

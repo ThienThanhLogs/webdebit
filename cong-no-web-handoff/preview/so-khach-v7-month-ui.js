@@ -1,5 +1,5 @@
 /* Sổ khách V7 bản live — các bảng tháng: tháng nào có chip, tháng nào đang xem, thanh chip tháng dính đầu sổ, thanh của
- * bảng tháng (ổ khóa, Debit note, dòng tóm tắt tiền của tháng), thân tháng (bảng chuyến của so-khach-v7-trips-ui.js bên trái,
+ * bảng tháng (Debit note, dòng tóm tắt tiền của tháng), thân tháng (bảng chuyến của so-khach-v7-trips-ui.js bên trái,
  * phiếu thu của so-khach-v7-pay-ui.js bên phải), dòng điều chỉnh, dòng mờ "đã chuyển sang tháng", dòng Tổng tháng.
  * SO-GON-05 (1/11/2026, thay H1 của SO-GON-04): một tháng trên màn hình; hàng chip là chỗ chọn tháng duy nhất. Số tiền lấy
  * nguyên từ GET; tổng cột phụ phí do model cộng (ARCH-03).
@@ -112,38 +112,33 @@
     return [...byRow.values()];
   }
 
-  // Thanh tháng: ổ khóa (V7-SO) kèm chữ trạng thái, Debit note khi tháng có chuyến tính tiền, dòng tóm tắt Nợ đầu tháng +
-  // Phát sinh − Đã thu = Còn nợ cuối tháng (SO-GON-05; số lấy nguyên từ GET, mỗi số tiền của tháng vẫn hiện một lần như SO-GON-03).
-  function monthBar(item, key, { locked, active, debit, totals }) {
+  // Thanh tháng: Debit note khi tháng có chuyến tính tiền, dòng tóm tắt Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng
+  // (SO-GON-05; số lấy nguyên từ GET, mỗi số tiền của tháng vẫn hiện một lần như SO-GON-03). Không còn ổ khóa tháng
+  // (BO-KHOA-THANG-01): người sửa được mọi tháng, khóa tháng chỉ còn chặn máy.
+  function monthBar(item, key, { debit, totals }) {
     const label = monthLabel(key);
-    // SK-N11: chữ rê chuột và tên đọc cho trình đọc màn hình nói cùng một câu: trạng thái rồi việc nút làm.
-    const lockSay = locked ? `Đang khóa · bấm để mở khóa tháng ${label}` : `Đang mở · bấm để khóa tháng ${label}`;
-    const lock = `<button class="month-lock" data-month="${escape(item.month)}" aria-label="${lockSay}" `
-      + `title="${lockSay}" aria-pressed="${!locked}" ${active ? '' : 'disabled'}>${locked ? '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>'}</button>`
-      + `<span class="month-lock-text">${locked ? 'Đã khóa' : 'Đang mở'}</span>`;
     const debitButton = debit ? `<button class="debit-open" data-month="${escape(key)}" aria-haspopup="dialog" aria-label="Debit note tháng ${label}" title="Debit note tháng ${label}"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></svg></button>` : '';
     const part = (name, value, cls) => `<span class="${cls}">${name} <b>${fmt(value)}${cls === 'month-end' && value != null ? ' đ' : ''}</b></span>`;
     // SO-GON-08 gói 8: dấu + và − vẽ bằng CSS ngay trước số (so-khach-v7-priority.css), không còn cột dấu riêng.
     const stats = `${part('Nợ đầu tháng', item.prior_months_vnd, 'month-prior')}${part('Phát sinh', totals.chargesVnd, 'month-charges')}`
       + `${part('Khách trả', totals.receivedVnd, 'month-received')}${part('Còn nợ cuối tháng', item.end_of_month_vnd, 'month-end')}`;
-    return `<tr class="month"><th colspan="${columns.count()}" scope="rowgroup"><span class="month-title">THÁNG ${label}${lock}${debitButton}`
+    return `<tr class="month"><th colspan="${columns.count()}" scope="rowgroup"><span class="month-title">THÁNG ${label}${debitButton}`
       + `</span></th></tr><tr class="month-summary"><td colspan="${columns.count()}"><div class="month-summary-layout">`
       + `<em class="month-stats" aria-label="Đối chiếu số nợ tháng ${label}">${stats}</em><div class="month-pay-slot"></div></div></td></tr>`;
   }
 
   // Góp ý 23/10/2026: không hiện dòng số dư đầu, dòng "Theo sổ gốc" và dòng chênh do sửa dòng cũ.
   // Các dòng đó vẫn nằm trong số tiền: dòng Tổng tháng lấy phát sinh/đã thu của Sheet từ server (DA-THU-01), chênh ghi ở Lịch sử.
-  // XOA-DC-THANG-01: điều chỉnh cả tháng xóa được khi tháng đang mở: ô tích ở cột STT và nút ⋯ trong ô số tiền như dòng chuyến
-  // (NUT-XOA-DONG-02); tháng khóa thì ⋯ có mục xóa mờ. Ô số tiền chỉ để đọc.
-  function adjustmentRows(adjustments, { openHere, lockedHere }) {
+  // XOA-DC-THANG-01: điều chỉnh cả tháng có ô tích ở cột STT và nút ⋯ trong ô số tiền như dòng chuyến (NUT-XOA-DONG-02). Ô số
+  // tiền chỉ để đọc.
+  function adjustmentRows(adjustments, active) {
     const label = row => `Điều chỉnh ${row.trip_id ? 'chuyến' : 'cả tháng'}${row.note ? ` · ${escape(row.note)}` : ''}`;
     const what = row => `điều chỉnh cả tháng ${fmt(row.amount_vnd)}`;
-    const start = row => (row.trip_id == null && openHere
+    const start = row => (row.trip_id == null && active
       ? `<td class="row-stt"><label class="row-pick-hit">${rowPick('adjustment', row.id, what(row))}</label></td>`
         + `<td colspan="${columns.trip() - 2}">${label(row)}</td>`
       : `<td colspan="${columns.trip() - 1}">${label(row)}</td>`);
-    const more = row => (row.trip_id != null || !(openHere || lockedHere) ? ''
-      : rowMore('adjustment', row.id, what(row), { locked: !openHere }));
+    const more = row => (row.trip_id != null || !active ? '' : rowMore('adjustment', row.id, what(row)));
     return adjustments.filter(row => row.legacy_row_id == null)
       .map(row => `<tr class="adjustment">${start(row)}${num(fmt(row.amount_vnd)).replace(/<\/td>$/, `${more(row)}</td>`)}</tr>`).join('');
   }
@@ -156,22 +151,19 @@
 
   // Dòng Tổng tháng: tổng từng cột phụ phí (chuyến đã tính tiền và dòng sổ gốc của tháng) và Thành tiền của server. Đã thu ở
   // dòng tóm tắt của thanh tháng và đầu khối phiếu thu (SO-GON-06).
-  function subtotalRow(item, key, { locked, active, feeTotalCells, totals }) {
+  function subtotalRow(item, { active, feeTotalCells, totals }) {
     return `<tr class="subtotal"><td colspan="${columns.unitPrice()}">`
-      // SK-N11: nút tắt ở tháng khóa nói lý do khi rê chuột.
-      + `<button class="add-month-adjustment" data-month="${escape(item.month)}" ${active && !locked ? ''
-        : `disabled${locked ? ' title="Tháng đang khóa, mở khóa trước"' : ''}`}>+ Điều chỉnh cả tháng</button>`
+      + `<button class="add-month-adjustment" data-month="${escape(item.month)}" ${active ? '' : 'disabled'}>+ Điều chỉnh cả tháng</button>`
       // SO-GON-08 gói 7: chữ "Cộng" ở cuối ô, sát số tổng (điện thoại có chữ riêng, so-khach-v7-phone-ui.js).
       + '<span class="subtotal-label">Cộng</span></td>'
       + `<td class="num unit-total" title="Chỉ cộng giá đã có; bỏ qua chuyến thiếu giá, chờ kiểm hoặc đã loại">${fmt(totals.unitPriceVnd)}</td>`
       + `${feeTotalCells}${num(fmt(totals.chargesVnd), 'amount-total')}</tr><tr class="spacer"><td colspan="${columns.count()}"></td></tr>`;
   }
 
-  function monthSection(item, { data, active, openKey, lockFlags, historical, outgoing }) {
+  function monthSection(item, { data, active, openKey, machineLocks, historical, outgoing }) {
     const key = monthKey(item.month);
     const legacyRows = historical.get(key) ?? [];
     const trips = (data.trips ?? []).filter(row => monthKey(row.month) === key);
-    const locked = lockFlags.has(key) ? lockFlags.get(key) : key !== openKey;
     const legacy = legacyPairs(legacyRows);
     const totals = { chargesVnd: item.charges_vnd, receivedVnd: item.received_vnd, unitPriceVnd: model.unitPriceTotal(trips, legacyRows) };
     const debit = legacy.some(line => line.trip) || trips.some(trip => trip.status === 'confirmed');
@@ -190,12 +182,11 @@
     // SO-GON-02 (29/10/2026, phương án A): phiếu thu là danh sách riêng, không chung hàng với chuyến, để không đọc nhầm
     // "chuyến này trả số tiền này". SO-GON-06 (1/11/2026): danh sách đó là khối ở đầu tháng, bảng chuyến dùng hết bề ngang.
     // Không có bảng nhập chuyến: chuyến vào sổ từ Sheet (NHAP-SHEET-02). Phiếu thu ghi ở khung "Ghi phiếu thu" (SO-GON-04).
-    const openHere = active && !locked;
     // STT chuyến web nối tiếp các dòng chuyến từ Sheet của tháng (dòng Sheet vẽ trước, như thứ tự trên Sheet).
     const sttBase = new Set(legacyRows.filter(row => row.kind !== 'receipt').map(row => row.display?.row)).size;
-    const tripRows = legacy.map(line => line.trip ? legacyTripRow(line.trip, locked) : '').join('')
-      + trips.map((trip, index) => webTripRow(trip, index, { locked, sttBase })).join('');
-    const pays = payRows(key, { legacy, receipts, locked });
+    const tripRows = legacy.map(line => line.trip ? legacyTripRow(line.trip) : '').join('')
+      + trips.map((trip, index) => webTripRow(trip, index, sttBase)).join('');
+    const pays = payRows(key, { legacy, receipts });
     // SK-G5 (audit 25/11/2026): tháng chưa có phiếu nói một lần, không kèm cả "· 0 phiếu" lẫn "Chưa có phiếu thu".
     const payCount = legacy.filter(line => line.receipt).length + receipts.filter(row => row.voided_by_event == null).length;
     const payBlock = `<tr class="month-pay"><td colspan="${columns.count()}"><div class="pay-block">`
@@ -210,7 +201,7 @@
       + legacy.filter(line => line.trip && line.trip.current?.unit_price_vnd == null && (line.trip.d.flags ?? []).includes('MISSING_PRICE')).length;
     const badge = missing ? `<button type="button" class="month-missing" data-missing-month="${escape(key)}" title="Xem ${missing} chuyến chưa có giá">ⓘ ${missing} chưa giá</button>` : '';
     const heading = `<h3>Chuyến trong tháng <span>· ${sttBase + trips.filter(row => !row.deleted).length} chuyến</span></h3>`;
-    // SO-GON-07 (sửa đổi 25/11/2026): tháng mở hiện đủ cột phụ phí riêng, tháng khóa ẩn cột trống; nút đổi tạm cho tháng đang xem
+    // SO-GON-07: tháng hiện tại hiện đủ cột phụ phí riêng, tháng cũ ẩn cột trống; nút đổi tạm cho tháng đang xem.
     // Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
     const feeToggle = !ctx.feeEmpty ? ''
       : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}">${ctx.feeShowAll ? `Ẩn ${ctx.feeEmpty} cột phí trống` : `Hiện ${ctx.feeEmpty} cột phí trống`}</button>`;
@@ -227,28 +218,25 @@
     const feeTotalCells = [...ctx.shownCols.map(col => partTotals && col in partTotals ? partTotals[col] : feeTotals.own[ctx.shownFeeIds.indexOf(col)]), feeTotals.otherVnd]
       .map(value => num(value === null ? '' : model.formatVnd(value), 'fee')).join('')
       + (columns.vat() ? num(vatTotal === null ? '' : model.formatVnd(vatTotal), 'vat') : '');
-    return [`<section id="thang-${escape(key)}"><table class="ledger${locked ? ' locked' : ''}" aria-label="Sổ khách tháng ${monthLabel(key)}">`
+    return [`<section id="thang-${escape(key)}"><table class="ledger" aria-label="Sổ khách tháng ${monthLabel(key)}">`
       + `<colgroup>${columns.all()}</colgroup><tbody>`,
-    monthBar(item, key, { locked, active, debit, totals }).replace('Phát sinh <b>', `Phát sinh ${badge}<b>`),
-    `${body}${sheetPendingRows(sheetRows, locked)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, { openHere, lockedHere: active && locked })}${ghostRows(key)}`,
-    `${subtotalRow(item, key, { locked, active, feeTotalCells, totals })}</tbody></table>${toolbar}</section>`].join(GAP);
+    monthBar(item, key, { debit, totals }).replace('Phát sinh <b>', `Phát sinh ${badge}<b>`),
+    `${body}${sheetPendingRows(sheetRows, machineLocks.get(key) ?? key !== openKey)}${bookingMissingRows(bookingMissing(data, key, sheetRows))}${adjustmentRows(adjustments, active)}${ghostRows(key)}`,
+    `${subtotalRow(item, { active, feeTotalCells, totals })}</tbody></table>${toolbar}</section>`].join(GAP);
   }
 
   // Chip một tháng trên thanh tháng (THANH-THANG-01, thay cách ghi năm của SK-N8): chữ luôn là "T9", năm đứng riêng ở nhãn
-  // nhóm phía trước; chip đang xem chỉ đổi màu, không đổi chữ. Dấu khóa chỉ để xem (khóa/mở khóa bấm ở thanh của bảng tháng),
-  // chấm cam là số việc chờ.
-  function monthChip(item, { data, openKey, lockFlags }) {
+  // nhóm phía trước; chip đang xem chỉ đổi màu, không đổi chữ. Chấm cam là số việc chờ.
+  function monthChip(item, data) {
     const key = monthKey(item.month);
-    const locked = lockFlags.has(key) ? lockFlags.get(key) : key !== openKey;
     const end = item.end_of_month_vnd == null ? '–' : short(item.end_of_month_vnd);
     const work = monthWork(data, key);
     const todo = work.map(([count, what]) => `${count} ${what}`).join(' · ');
     const total = work.reduce((sum, [count]) => sum + count, 0);
-    return `<a class="month-chip${locked ? ' locked' : ''}${key === selected ? ' on' : ''}" href="#thang-${escape(key)}" data-month="${escape(key)}" `
+    return `<a class="month-chip${key === selected ? ' on' : ''}" href="#thang-${escape(key)}" data-month="${escape(key)}" `
       + `${key === selected ? 'aria-current="true" ' : ''}`
-      + `aria-label="Tháng ${monthLabel(key)} · còn nợ cuối tháng ${escape(end)}${locked ? ' · đã khóa' : ''}${todo ? ` · ${escape(todo)}` : ''}">`
+      + `aria-label="Tháng ${monthLabel(key)} · còn nợ cuối tháng ${escape(end)}${todo ? ` · ${escape(todo)}` : ''}">`
       + `<span class="chip-name">T${Number(key.slice(5, 7))}</span>`
-      + `${locked ? '<span class="chip-lock" aria-hidden="true">🔒</span>' : ''}`
       + `${total ? `<span class="chip-work" title="${escape(todo)}" aria-hidden="true">${total}</span>` : ''}</a>`;
   }
 
@@ -260,7 +248,7 @@
   const yearOpen = new Map();
   const monthIndex = key => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1;
   const keyOf = index => `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`;
-  function monthStrip(groups, book, open) {
+  function monthStrip(groups, data, open) {
     const byKey = new Map(groups.map(item => [monthKey(item.month), item]));
     const keys = [...byKey.keys()];
     if (!keys.length) return '';
@@ -274,7 +262,7 @@
       const cells = [];
       for (let index = Math.max(first, Number(year) * 12); index <= Math.min(last, Number(year) * 12 + 11); index += 1) {
         const key = keyOf(index);
-        cells.push(byKey.has(key) ? monthChip(byKey.get(key), book)
+        cells.push(byKey.has(key) ? monthChip(byKey.get(key), data)
           : `<span class="month-empty" title="Tháng ${monthLabel(key)} không có số liệu">T${index % 12 + 1}</span>`);
       }
       return `<span class="month-group${expanded ? '' : ' collapsed'}"><button type="button" class="month-year${current ? ' current' : ''}" `
@@ -295,7 +283,8 @@
   // Các bảng tháng và thanh chip tháng của một bản GET.
   function monthSections(data, active) {
     const { groups, openKey, outgoing } = bookMonths(data, active);
-    const lockFlags = new Map((data.month_locks ?? []).map(row => [monthKey(row.month), row.locked]));
+    // Khóa tháng chỉ còn chặn máy (BO-KHOA-THANG-01): chỉ để nói vì sao máy chưa tự thêm một chuyến Sheet.
+    const machineLocks = new Map((data.month_locks ?? []).map(row => [monthKey(row.month), row.locked]));
     const historical = new Map();
     for (const row of data.legacy_rows ?? []) {
       const key = monthKey(row.month);
@@ -304,10 +293,10 @@
     }
     const open = openMonths(data, groups, openKey);
     lastOpen = open;
-    const book = { data, active, openKey, lockFlags, historical, outgoing };
+    const book = { data, active, openKey, machineLocks, historical, outgoing };
     // Chỉ vẽ tháng đang xem (SO-GON-05). work: tổng số việc chờ của mọi chip (số trên thẻ Sổ của trang khách, TRANG-KHACH-01).
     return { sections: groups.filter(item => monthKey(item.month) === open).map(item => monthSection(item, book)).join(''),
-      chips: `<nav class="month-chips" aria-label="Các tháng của sổ">${monthStrip(groups, book, open)}</nav>`,
+      chips: `<nav class="month-chips" aria-label="Các tháng của sổ">${monthStrip(groups, data, open)}</nav>`,
       work: bookWork(data, groups).reduce((sum, [count]) => sum + count, 0) };
   }
 
@@ -334,7 +323,7 @@
   // bị ảnh hưởng).
   function busyIn(section) {
     return [...section.querySelectorAll('.info-input,.money-input,.month-amount,.month-note,.saved-receipt-input')].some(input => input.value.trim())
-      || section.querySelector('.review-prompt,.void-prompt,.move-ask,.delete-prompt,.month-adjustment-input,.lock-ask,.paste-review');
+      || section.querySelector('.review-prompt,.void-prompt,.move-ask,.month-adjustment-input,.paste-review');
   }
   root.addEventListener('click', event => {
     if (event.target.closest('.fee-cols-toggle')) { ctx.toggleFeeColumns(); return; }
@@ -378,14 +367,8 @@
     const { groups, openKey } = bookMonths(data, data.status === 'active');
     return openMonths(data, groups, openKey);
   }
-  // Tháng đang xem có sửa được không (cùng luật khóa của monthSection): SO-GON-07 sửa đổi 25/11/2026 hiện đủ cột phí ở tháng mở.
-  function shownMonthOpen(data) {
-    const active = data.status === 'active';
-    const { groups, openKey } = bookMonths(data, active);
-    const key = openMonths(data, groups, openKey);
-    const lock = (data.month_locks ?? []).find(row => monthKey(row.month) === key);
-    return active && !(lock ? lock.locked : key !== openKey);
-  }
+  // Tháng đang xem có phải tháng hiện tại (giờ VN của server) không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07).
+  const shownMonthCurrent = data => data.status === 'active' && shownMonthKey(data) === (monthKey(data.today_month) || liveOpenMonth);
 
-  Object.assign(ctx, { monthSections, monthsAfterRender, showMonth, bookWork, shownMonthKey, shownMonthOpen });
+  Object.assign(ctx, { monthSections, monthsAfterRender, showMonth, bookWork, shownMonthKey, shownMonthCurrent });
 };

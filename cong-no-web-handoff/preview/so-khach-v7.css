@@ -50,7 +50,6 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .ledger .month th{height:48px;padding:4px 10px;background:var(--nav);color:#fff;font-size:15px;text-align:left}
 .month-title{display:flex;align-items:center;gap:12px}.month-title em{margin-left:auto;font-style:normal;font-size:15px;font-weight:400}
 .badge{padding:2px 8px;border-radius:var(--radius);background:var(--accent-soft);color:var(--ink);font-size:13px}.badge.open{background:var(--ok-soft);color:var(--ok)}
-.month-lock{min-width:32px;min-height:28px;border:1px solid var(--line);border-radius:var(--radius-control);background:#fff;cursor:pointer;font-size:16px}
 .change-customer,.history-toggle,.history-close{min-height:28px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);cursor:pointer;font:inherit}
 .change-customer,.history-toggle{white-space:nowrap}
 .history-panel{position:fixed;z-index:50;right:12px;top:66px;bottom:12px;width:min(420px,calc(100vw - 24px));overflow:auto;padding:12px;background:#fff;border:1px solid var(--control-line);box-shadow:0 8px 25px var(--shadow-pop)}
@@ -84,7 +83,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .ledger td.fee:empty::before{content:'–';color:var(--ink-3)}.ledger tr.subtotal td.fee:empty::before{content:none}
 /* PHU-PHI-01: cụm cột phụ phí (cột riêng của sổ + Khác), khung Chi tiết phụ phí, cài đặt loại phụ phí. */
 .ledger .columns th.fee-h{background:var(--col-fee);color:var(--col-fee-ink);text-align:right}
-.ledger td.fee{background:var(--col-fee-body)}.ledger.locked td.fee{background:var(--line-soft)}
+.ledger td.fee{background:var(--col-fee-body)}
 .ledger td.fee.fee-edit{cursor:text}.ledger td.fee-other{cursor:pointer}
 .ledger td.fee.fee-edit:hover:not(:focus-within),.ledger td.fee-other:hover{outline:1px solid var(--accent);outline-offset:-1px}
 .ledger td.fee.fee-edit:focus-visible,.ledger td.fee-other:focus-visible,.ledger td.fee-other.open{outline:2px solid var(--accent-ink);outline-offset:-2px}
@@ -125,7 +124,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .fee-panel{width:900px;max-width:calc(100vw - 32px);max-height:calc(100vh - 80px);overflow-y:auto;background:#fff;border-radius:var(--radius-lg);box-shadow:0 8px 30px var(--shadow-pop)}
 .fee-panel-body{padding:12px 16px}
 /* VAT-SO-01: khung VAT 8% của sổ (khung .fee-panel còn từ hộp Cài đặt phụ phí cũ, COT-PHU-PHI-02 đã bỏ hộp đó). */
-.vat-settings[hidden]{display:none}.vat-panel{width:560px}.vat-form{display:grid;gap:10px}.vat-base{display:grid;gap:6px;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius)}.vat-base label,.vat-month{display:flex;align-items:center;gap:8px;min-height:32px}.vat-preview{margin:0;padding-left:20px;max-height:180px;overflow:auto}.vat-preview small{display:block;font-size:13px}.vat-warn,.vat-blocked{color:var(--warning)}.vat-range,.vat-blocked{margin:0}.vat-typed{display:flex;align-items:flex-start;gap:8px}.vat-typed input{margin-top:4px}.vat-actions{display:flex;justify-content:flex-end}.vat-actions button,.vat-month select{min-height:36px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit}
+.vat-settings[hidden]{display:none}.vat-panel{width:560px}.vat-form{display:grid;gap:10px}.vat-base{display:grid;gap:6px;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius)}.vat-base label,.vat-month{display:flex;align-items:center;gap:8px;min-height:32px}.vat-preview{margin:0;padding-left:20px;max-height:180px;overflow:auto}.vat-preview small{display:block;font-size:13px}.vat-warn{color:var(--warning)}.vat-range{margin:0}.vat-typed{display:flex;align-items:flex-start;gap:8px}.vat-typed input{margin-top:4px}.vat-actions{display:flex;justify-content:flex-end}.vat-actions button,.vat-month select{min-height:36px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit}
 /* "Lưu" là nút ghi duy nhất của khung VAT: nút chính như "Ghi phiếu", "Khóa tháng" (SO-GON-08 gói 9; trước là nút mặc định của trình duyệt). */
 .vat-actions .vat-save{padding:0 22px;border-color:var(--accent-ink);background:var(--accent-ink);color:#fff;font-weight:700;cursor:pointer}
 .vat-actions .vat-save:disabled{opacity:.55;cursor:default}.vat-actions .vat-save:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
@@ -238,11 +237,9 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .saved-strip button{min-height:36px;padding:0 12px;border:1px solid var(--ok);border-radius:var(--radius-control);background:#fff;color:var(--ok);font:inherit;cursor:pointer}
 .saved-strip button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .ledger tr.just-saved td{background:var(--ok-soft)!important;transition:background .6s}
-/* SO-GON-04 (H6): hỏi một câu trước khi khóa/mở khóa tháng, ngay dưới nút đã bấm. */
-.lock-ask td,div.lock-ask,li.lock-ask{padding:8px 10px;background:var(--ask);color:var(--ink);font-size:15px;font-weight:600}
-div.lock-ask,li.lock-ask{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.lock-ask button{min-height:36px;margin-left:8px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
-div.lock-ask button,li.lock-ask button{margin-left:0}
+/* Câu hỏi khi đóng khung Chia cho nhiều sổ còn phiếu chưa ghi (so-khach-v7-split-ui.js). */
+.lock-ask{padding:8px 10px;background:var(--ask);color:var(--ink);font-size:15px;font-weight:600;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.lock-ask button{min-height:36px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 .lock-ask .lock-yes{border-color:var(--accent-ink);background:var(--accent-ink);color:#fff}
 .lock-ask button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .pay-list .void-prompt td{height:auto;padding:6px;background:transparent}
@@ -270,7 +267,7 @@ div.lock-ask button,li.lock-ask button{margin-left:0}
    Chọn con trực tiếp (tr>td>) vì danh sách phiếu thu nằm trong một hàng của sổ: rê vào khối phiếu không bật nút mọi dòng.
    Màn không rê chuột được (cảm ứng) thì luôn hiện. Dòng đang rê có vạch trên dưới để biết nút thuộc dòng nào. */
 :is(.trip-list,.pay-list)>tbody>tr:is([data-row],.adjustment,.pay-row):hover>td{box-shadow:inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent)}
-.delete-prompt td{font-size:16px}.delete-prompt button{min-height:40px;padding:0 16px;font:inherit;cursor:pointer}.delete-prompt button+button,.void-prompt button+button{margin-left:12px}
+.void-prompt button+button{margin-left:12px}
 .adjustment-note{min-width:250px;min-height:28px;font:inherit}
 .ledger .subtotal td{height:44px;background:var(--accent-soft);font-weight:700}
 .ledger .subtotal td.pay{background:var(--accent-soft)}
@@ -283,18 +280,16 @@ div.lock-ask button,li.lock-ask button{margin-left:0}
 .month-chips{position:sticky;top:calc(var(--banner) + var(--bar) + var(--head));z-index:32;display:flex;gap:4px;height:var(--chips);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;background:var(--col-head);border-bottom:1px solid var(--line)}
 .month-chip{display:inline-flex;flex:0 0 auto;align-items:center;gap:6px;height:100%;padding:0 10px;border:1px solid var(--line);border-bottom:0;border-radius:var(--radius-control) var(--radius-control) 0 0;background:#fff;color:var(--control-ink);font-size:14px;text-decoration:none;white-space:nowrap}
 .month-chip .chip-name{font-weight:700}.month-chip .chip-end{font-weight:600;font-variant-numeric:tabular-nums}
-.month-chip.locked{background:var(--line-soft);color:var(--ink-2)}
-.month-chip.on{background:var(--nav);border-color:var(--nav);color:#fff}.month-chip.locked.on{background:var(--ink-3);border-color:var(--ink-3)}
+.month-chip.on{background:var(--nav);border-color:var(--nav);color:#fff}
 .month-chip:hover{border-color:var(--accent-ink)}.month-chip:focus-visible{outline:3px solid var(--accent-ink);outline-offset:-3px}
 .month-chip .chip-work{min-width:20px;height:20px;padding:0 5px;border-radius:var(--radius);background:var(--critical);color:#fff;font-size:13px;font-weight:700;line-height:20px;text-align:center}
 /* SK-N8: dấu "… N tháng" giữa hai chip không liền nhau; chữ, không phải nút. */
-/* SO-GON-05: dòng tóm tắt của tháng đang xem (Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng) và chữ trạng thái khóa. */
-.month-lock-text{margin-left:-6px;font-size:14px;font-weight:400;color:var(--nav-ink)}
+/* SO-GON-05: dòng tóm tắt của tháng đang xem (Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng). */
 .month-stats i{font-style:normal;color:var(--nav-ink)}.month-stats .month-end b{font-size:18px}
 /* SO-GON-05: sổ co giãn theo bề ngang màn hình (trang live); tối thiểu bằng khổ cũ, cột giữ tỉ lệ nên cột chữ rộng ra. */
 #the-so .layout{max-width:none}#the-so .ledger-book{width:100%;min-width:1696px;flex:1 1 auto}
 a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
-/* Góp ý 23/10/2026: một thanh đầu sổ, tháng khóa tô xám, chuyển tháng, bảng nhập kiểu Sheet (NHAP-SHEET-01) */
+/* Góp ý 23/10/2026: một thanh đầu sổ, chuyển tháng, bảng nhập kiểu Sheet (NHAP-SHEET-01) */
 /* TRANG-KHACH-01 (A1): ô tìm khách lên thanh trên như Tổng quan (audit UX 4.1); danh sách khách mở khi đang ở trong ô. */
 #customer-picker.in-bar{position:relative;flex:0 1 240px;margin-left:auto;padding:0;border:0;background:none}
 #customer-picker.in-bar .dashboard-link{display:none}
@@ -304,9 +299,6 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 #customer-picker.in-bar #customer-list{position:absolute;top:42px;right:0;z-index:70;width:min(420px,calc(100vw - 24px));max-height:min(420px,70vh);margin:0;background:#fff;border:1px solid var(--control-line);border-radius:var(--radius-md);box-shadow:0 8px 20px var(--shadow-pop)}
 #customer-picker.in-bar:not(:focus-within) #customer-list{display:none}
 .topbar #customer-picker~.presence{margin-left:12px}
-.ledger.locked .month th{background:var(--ink-3)}
-.ledger.locked tr:is([data-row],.legacy) td:not(.pay):not(.missing){background:var(--line-soft)}
-.ledger.locked tr:is([data-row],.legacy) td.pay,.ledger.locked td.pay-side,.ledger.locked tr.pay-row td.pay{background:var(--line-soft)}
 .ledger tr.moved td:not(.pay){background:var(--warning-soft)!important}
 .ledger tr.sheet-new td:not(.pay){background:var(--new)!important}
 .ledger tr.sheet-conflict td:not(.pay){background:var(--critical-soft)!important}
@@ -521,7 +513,7 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .offset-actions button:disabled{opacity:.6;cursor:wait}
 .row-tag{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border-radius:999px;font:inherit;font-size:15px;font-weight:700;white-space:nowrap}.row-tag.review{border:1px solid var(--warning);background:var(--warning-soft);color:var(--warning)}button.row-tag{min-height:34px;cursor:pointer}.row-tag.rejected{background:var(--line-soft);color:var(--ink-2);text-decoration:line-through}.review-prompt td{background:var(--warning-soft);font-size:16px}.review-prompt input{min-height:32px;min-width:300px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);font:inherit}.review-prompt button{min-height:32px;padding:0 14px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;cursor:pointer}
 /* Nút làm việc chính của hộp hỏi tô đặc như khung hủy cấn trừ. */
-.void-prompt :is(.confirm-void,.sheet-removed-unlock),.review-prompt .review-confirm{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:700}
+.void-prompt .confirm-void,.review-prompt .review-confirm{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff;font-weight:700}
 .offset-void-prompt td{font-size:16px}.offset-void-head{margin-bottom:8px;line-height:1.5}
 .offset-void-prompt input{min-height:40px;min-width:280px;font:inherit;font-size:16px}
 @media(max-width:1877px){
@@ -679,7 +671,6 @@ body:not([data-the="tinh-hinh"]) #the-tinh-hinh,body:not([data-the="trao-doi"]) 
 .tab-go{min-height:40px;padding:0 16px;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:#fff;color:var(--accent-ink);font:inherit;font-weight:700;cursor:pointer}
 /* SO-GON-06: phiếu thu là khối riêng ở đầu tháng (bảng 3 cột, rộng vừa nội dung); bảng chuyến bên dưới dùng hết bề ngang. */
 .ledger tr.month-pay>td{height:auto;padding:8px 10px 10px;background:var(--accent-soft);border-right:0}
-.ledger.locked tr.month-pay>td{background:var(--line-soft)}
 .pay-block .pay-head{margin-bottom:6px;font-size:15px;font-weight:700;color:var(--ink)}
 .pay-block .pay-list{width:640px;max-width:100%;border-top:1px solid var(--line);border-left:1px solid var(--line)}
 .pay-block .pay-list.empty{display:none}

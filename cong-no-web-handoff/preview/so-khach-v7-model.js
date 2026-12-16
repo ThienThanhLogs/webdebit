@@ -632,9 +632,8 @@ const SoKhachV7Model = (() => {
   /** Dán nhiều phiếu thu vào một sổ (PHIEU-WEB-01 mục 3), cùng cách đọc bảng dán Tab của cột giá: mỗi dòng một phiếu. Cột cố
    *  định theo Tab, ô trống giữ chỗ: 1 ngày trả (d/m/yyyy), 2 số tiền, 3 hình thức (trống là THU TIỀN; THU TIỀN, ỨNG TRƯỚC, KHÁC),
    *  4 trở đi tham chiếu (nối bằng " · "). Dòng đầu không có chữ số ở ô ngày là dòng tiêu đề. CẤN TRỪ không dán được.
-   *  `receipts`: phiếu đang có trong sổ (bản GET), để đánh dấu dòng có thể đã ghi (nearReceipt: cùng số tiền, ngày cách ≤ 31 ngày);
-   *  `isLocked(yyyy-mm)`: tháng đang khóa (phiếu vẫn ghi được, chỉ nhắc).
-   *  Trả { rows: [{ line, date, method, amountVnd, reference, doubt, doubtText, maybeSwapped, locked, duplicate }], errors, warnings }.
+   *  `receipts`: phiếu đang có trong sổ (bản GET), để đánh dấu dòng có thể đã ghi (nearReceipt: cùng số tiền, ngày cách ≤ 31 ngày).
+   *  Trả { rows: [{ line, date, method, amountVnd, reference, doubt, doubtText, maybeSwapped, duplicate }], errors, warnings }.
    *  `doubt` theo luật hỏi lại của phiếu thu (receiptDoubt, như khung một phiếu): dưới 100.000 đ hay trên 1 tỷ đ thì người xác nhận.
    *  `duplicate`: { pid, date } khi sổ đã có phiếu giống, { line, date } khi một dòng trước trong cùng bảng giống (cùng số tiền,
    *  ngày cách ≤ 31 ngày, cùng tham chiếu); nhiều phiếu giống thì lấy phiếu ngày gần nhất. */
@@ -656,7 +655,7 @@ const SoKhachV7Model = (() => {
     }
     return best;
   }
-  function parseReceiptPaste(text, todayIso, { receipts = [], isLocked = /** @type {((monthKey: string) => unknown) | null} */ (null) } = {}) {
+  function parseReceiptPaste(text, todayIso, { receipts = [] } = {}) {
     const lines = String(text ?? "").replace(/\r\n?/g, "\n").split("\n");
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
     const rows = [], errors = [], warnings = [];
@@ -687,7 +686,7 @@ const SoKhachV7Model = (() => {
       const twin = rows.filter(row => row.amountVnd === amount && row.reference === reference && daysApart(row.date, date) <= RECEIPT_DUPLICATE_DAYS)
         .sort((a, b) => daysApart(a.date, date) - daysApart(b.date, date))[0];
       rows.push({ line, date, method, amountVnd: amount, reference, doubt: receiptDoubt(amount), doubtText: receiptDoubtText(amount),
-        maybeSwapped: day <= 12 && month <= 12 && day !== month, locked: Boolean(isLocked?.(date.slice(0, 7))),
+        maybeSwapped: day <= 12 && month <= 12 && day !== month,
         duplicate: near ? { pid: near.pid ?? null, date: near.date } : twin ? { line: twin.line, date: twin.date } : null });
     }
     if (!rows.length && !errors.length) errors.push("Chưa có dòng nào. Chép các cột ngày, số tiền (và hình thức, tham chiếu nếu có) rồi dán.");
@@ -697,8 +696,6 @@ const SoKhachV7Model = (() => {
     }
     const months = [...new Set(rows.map(row => row.date.slice(0, 7)))].sort();
     if (months.length > 1) warnings.push(`Các phiếu nằm ở ${months.length} tháng: ${months.map(key => `${Number(key.slice(5))}/${key.slice(0, 4)}`).join(", ")}. Kiểm lại nếu đây là một lần chép.`);
-    const locked = rows.filter(row => row.locked);
-    if (locked.length) warnings.push(`Dòng ${locked.map(row => row.line).join(", ")} nằm ở tháng đang khóa; phiếu vẫn ghi được.`);
     return { rows, errors, warnings };
   }
 
@@ -1205,7 +1202,6 @@ const SoKhachV7Model = (() => {
       if (row.status === "pending_review") return { ...info, status: "skip", reason: "chờ kiểm" };
       if (row.status !== "confirmed") return { ...info, status: "skip", reason: "đã loại" };
       if (row.is_fee_only || !row.container) return { ...info, status: "skip", reason: "dòng phí lẻ" };
-      if (row.editable !== true) return { ...info, status: "skip", reason: "tháng khóa" };
       const oldPriceVnd = row.unit_price_vnd ?? null;
       if (oldPriceVnd === pasted.priceVnd) return { ...info, status: "same", tripId: row.id, oldPriceVnd };
       const fee = row.other_fee_vnd == null ? 0n : vnd(row.other_fee_vnd, true);
@@ -1256,7 +1252,6 @@ const SoKhachV7Model = (() => {
       if (row.status === "pending_review") return { ...info, status: "skip", reason: "chờ kiểm" };
       if (row.status !== "confirmed") return { ...info, status: "skip", reason: "đã loại" };
       if (row.is_fee_only || !row.container) return { ...info, status: "skip", reason: "dòng phí lẻ" };
-      if (row.editable !== true) return { ...info, status: "skip", reason: "tháng khóa" };
       const domestic = typeId === "domestic";
       const oldVnd = domestic ? (row.domestic_vnd == null ? null : vnd(String(row.domestic_vnd))) : feeCells(row.fee_lines, [typeId]).own[0];
       const amount = vnd(pasted.priceVnd, true);

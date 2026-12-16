@@ -11,7 +11,7 @@ Người dùng chốt luồng sổ khách V7 "một sổ, một tháng đang là
 3. **H3 · Sửa phiếu vừa ghi nhầm:** băng kết quả có nút "Hủy phiếu vừa ghi". Nút này mở dòng hủy phiếu đang có, lý do điền sẵn "Ghi nhầm, hủy ngay sau khi ghi" (sửa được); người dùng tự bấm Hủy phiếu. **Không** có "Hoàn tác" một chạm, nên quy tắc hủy phiếu bắt buộc lý do của [`V7-SO`](v7-so.md) không có ngoại lệ.
 4. **H4 · Cỡ chữ khi 16px không vừa 1280:** số tiền giữ 16px, cột chữ (container, hãng tàu, nơi đi/đến) được xuống 15px. Không làm ẩn/hiện cột trong đợt này.
 5. **H5 · Phân bổ phiếu thu:** bước xem lại trước khi ghi chỉ hiện tổng còn nợ trước → sau, kèm câu "khách dư" hoặc "tháng đang khóa" khi có. Phân bổ từng tháng hiện ngay sau khi ghi, theo đúng `allocations` server trả về. Không thêm hàm đọc thử ở DB.
-6. **H6 · Hỏi lại khi khóa/mở tháng:** hỏi cả khi khóa lẫn khi mở khóa, kể cả nút "Mở khóa tháng" trong khung giá Sheet.
+6. **H6 · Hỏi lại khi khóa/mở tháng** (bỏ từ 16/12/2026 cùng ổ khóa, [`BO-KHOA-THANG-01`](bo-khoa-thang-01.md))**:** hỏi cả khi khóa lẫn khi mở khóa, kể cả nút "Mở khóa tháng" trong khung giá Sheet.
 
 **Sửa 31/10/2026 (đầu sổ, L7 của spec — PR 2c):** người dùng đồng ý ba điểm Claude làm khác spec khi code ("Đồng ý, merge"):
 (a) không có menu "Thêm ▾": đầu sổ dính giữ ô tìm khách, nút chính Ghi phiếu thu, nút phụ Lịch sử và Tổng còn nợ; Cài đặt phụ phí,

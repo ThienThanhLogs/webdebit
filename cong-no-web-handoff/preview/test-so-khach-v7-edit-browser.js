@@ -53,30 +53,34 @@ test('Sổ khách làm mới thủ công nhưng giữ dữ liệu đang gõ',asy
   assert.equal(await amount.inputValue(), '123', 'đóng khung không xóa chữ đã gõ');
 }));
 
-test('tháng khóa: chỉ bốn ô chữ sửa được (KHOA-CHU-01); tiền, ngày, container, xóa chỉ đọc; phiếu thu vẫn ghi được', async () => withPage(async ({ page, world }) => {
+test('BO-KHOA-THANG-01: tháng máy thấy khóa, người sửa giá, ngày, container như tháng này; không ổ khóa, không câu hỏi', async () => withPage(async ({ page, world }) => {
   const sept = page.locator('#thang-2026-09');
-  assert.equal(await sept.locator('.row-pick,td.editable').count(), 0);
-  const fields = await sept.locator('.info-edit').evaluateAll(cells => [...new Set(cells.map(cell => cell.dataset.field))].sort());
-  assert.deepEqual(fields.filter(field => !['carrier', 'shipper', 'origin', 'destination'].includes(field)), []);
-  assert.equal(fields.includes('carrier'), true);
-  assert.equal(await sept.locator('.add-month-adjustment').isDisabled(), true);
-  await sept.locator('.info-edit[data-kind="trip"][data-field="carrier"]').first().click();
-  await page.locator('.info-input').fill('Tàu tháng khóa');
+  assert.equal(await page.locator('.month-lock,.lock-ask,.chip-lock,.month-chip.locked,table.ledger.locked').count(), 0);
+  assert.doesNotMatch(await page.locator('#app').innerText(), /khóa/i);
+  const fields = await sept.locator('.info-edit[data-kind="trip"]').evaluateAll(cells => [...new Set(cells.map(cell => cell.dataset.field))].sort());
+  for (const field of ['carrier', 'container', 'destination', 'event_date', 'origin']) assert.equal(fields.includes(field), true, field);
+  assert.equal(await sept.locator('.row-pick[data-row-target="trip:11"]').count(), 1);
+  assert.equal(await sept.locator('.add-month-adjustment').isDisabled(), false);
+  await sept.locator('td.editable[data-trip="11"][data-field="unit_price_vnd"]').click();
+  await page.locator('.money-input').fill('48.000.000');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelector('#thang-2026-09 .info-edit[data-kind="trip"][data-field="carrier"]')?.textContent === 'Tàu tháng khóa');
   await settled(page);
-  assert.equal(world.requests.at(-1).path, '/api/v7/trips/info');
+  assert.deepEqual(posts(world).map(([path, body]) => [path, body.trip_id, body.unit_price_vnd]), [['/api/v7/trips/price', 11, '48000000']], 'một lệnh sửa giá, không mở khóa trước');
+  await sept.locator('.info-edit[data-kind="trip"][data-field="container"]').first().click();
+  await page.locator('.info-input').fill('DEMU7654321');
+  await page.keyboard.press('Enter');
   await settled(page);
-  assert.equal(world.requests.at(-1).body.field, 'carrier');
+  assert.deepEqual([world.requests.at(-1).path, world.requests.at(-1).body.field], ['/api/v7/trips/info', 'container']);
   world.requests.length = 0;
   await page.locator('.entry-open').click();
   await page.locator('.entry-drawer .receipt-date').fill('20/09/2026');
   await page.locator('.entry-drawer .receipt-amount').fill('1.000.000');
   await page.locator('.entry-drawer .receipt-amount').press('Enter');
-  assert.match(await page.locator('.entry-review').innerText(), /nằm ở tháng 9\/2026[\s\S]*Tháng 9\/2026 đang khóa; phiếu vẫn ghi được\./);
+  assert.match(await page.locator('.entry-review').innerText(), /nằm ở tháng 9\/2026/);
+  assert.doesNotMatch(await page.locator('.entry-review').innerText(), /khóa/);
   await settled(page);
   assert.equal(world.requests.length, 0);
-}, world => { world.locks = [{ month: '2026-09-01', locked: true }]; world.trips[0].editable = false; world.trips[0].info_editable = false; }));
+}, world => { world.locks = [{ month: '2026-09-01', locked: true }]; }));
 
 test('chuyến web tháng mở: sửa ô bằng Enter, Esc trả lại, Tab lưu; ghi Lịch sử trước → sau', async () => withPage(async ({ page, world, shot }) => {
   await tripCell(page, 'carrier').click();
@@ -327,11 +331,11 @@ test('ô tích ở cột STT: thanh "Đã chọn N dòng · cộng", Bỏ chọn
 
 test('hộp hỏi: máy chủ từ chối thì báo trong hộp, nút đỏ tắt; mất mạng khi tính thử thì có Tính lại', async () => withPage(async ({ page, world }) => {
   const more = page.locator('.row-more[data-more="trip:11"]');
-  world.failNext = { error: 'MONTH_LOCKED', message: 'Tháng 9/2026 đã khóa. Mở khóa tháng rồi xóa.' };
+  world.failNext = { error: 'ROW_NOT_FOUND', message: 'Không tìm thấy dòng, có thể đã xóa. Tải lại sổ.' };
   await more.click();
   await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa chuyến…' }).click();
   await askReady(page);
-  assert.equal(await ask(page).locator('.row-ask-error').innerText(), 'Tháng 9/2026 đã khóa. Mở khóa tháng rồi xóa.');
+  assert.equal(await ask(page).locator('.row-ask-error').innerText(), 'Không tìm thấy dòng, có thể đã xóa. Tải lại sổ.');
   assert.equal(await ask(page).locator('.row-ask-yes').isDisabled(), true);
   assert.equal(await ask(page).locator('.row-ask-retry').count(), 0);
   await page.keyboard.press('Escape');
@@ -387,24 +391,14 @@ test('hộp hỏi: tháng không còn dòng nào sau khi xóa thì nói rõ, kh�
   await page.keyboard.press('Escape');
 }));
 
-test('XOA-DC-THANG-01: điều chỉnh cả tháng xóa bằng ⋯ hoặc ô tích; tháng khóa: không ô tích, mục xóa mờ', async () => withPage(async ({ page, world }) => {
-  // Tháng 9 (khóa, đang xem): dòng điều chỉnh có ⋯, mục xóa mờ; bấm thì báo mở khóa, không gửi lệnh.
-  assert.equal(await page.locator('#thang-2026-09 tr.adjustment').count(), 1);
-  assert.equal(await page.locator('#thang-2026-09 .row-pick').count(), 0);
+test('XOA-DC-THANG-01: điều chỉnh cả tháng xóa bằng ⋯ hoặc ô tích, ở tháng cũ cũng vậy', async () => withPage(async ({ page, world }) => {
+  // Tháng 9 (máy thấy khóa, đang xem): ô tích và hai mục ⋯ bấm được như tháng này (BO-KHOA-THANG-01).
+  assert.equal(await page.locator('#thang-2026-09 .row-pick[data-row-target="adjustment:32"]').count(), 1);
   await page.locator('.row-more[data-more="adjustment:32"]').click();
-  const locked = page.locator('.row-menu').getByRole('menuitem', { name: /Xóa điều chỉnh…/ });
-  assert.equal(await locked.getAttribute('aria-disabled'), 'true');
-  assert.match(await locked.innerText(), /Tháng đã khóa · mở khóa tháng trước/);
-  // SUA-DC-THANG-01: mục sửa đứng trước, cũng mờ. Mục mờ vẫn bấm được (aria-disabled, không disabled) để nói vì sao;
-  // bàn phím: Enter trên mục đang đứng.
-  const lockedEdit = page.locator('.row-menu').getByRole('menuitem', { name: /Sửa điều chỉnh…/ });
-  assert.equal(await lockedEdit.getAttribute('aria-disabled'), 'true');
-  assert.equal(await focused(lockedEdit), true);
-  await page.keyboard.press('ArrowDown');
-  assert.equal(await focused(locked), true);
-  await page.keyboard.press('Enter');
-  assert.match(await page.locator('.cn-toast-text').innerText(), /Tháng này đang khóa.*rồi xóa/);
-  assert.equal(await page.locator('.row-ask-layer:not([hidden])').count(), 0);
+  for (const name of ['Sửa điều chỉnh…', 'Xóa điều chỉnh…']) {
+    assert.equal(await page.locator('.row-menu').getByRole('menuitem', { name }).getAttribute('aria-disabled'), null, name);
+  }
+  await page.keyboard.press('Escape');
   await viewMonth(page, todayMonth);
   // Điều chỉnh của một chuyến (trip_id) không xóa ở đây.
   assert.equal(await page.locator('[data-more="adjustment:33"], [data-row-target="adjustment:33"]').count(), 0);
@@ -471,10 +465,10 @@ test('SUA-DC-THANG-01: ⋯ → Sửa điều chỉnh… mở dòng nhập điề
   world.adjustments.push({ id: 31, month: todayMonth, trip_id: null, legacy_row_id: null, amount_vnd: '-12322942', note: 'nợ cũ' });
 }));
 
-test('XOA-THU-GOC-01: khoản thu sổ gốc xóa bằng ⋯ ở cột cuối; tháng khóa thì mục xóa mờ', async () => withPage(async ({ page, world }) => {
+test('XOA-THU-GOC-01: khoản thu sổ gốc xóa bằng ⋯ ở cột cuối, ở tháng cũ cũng vậy', async () => withPage(async ({ page, world }) => {
   await page.locator('#thang-2026-09 .pay-list').waitFor();
   await page.locator('.row-more[data-more="legacy:25"]').click();
-  assert.equal(await page.locator('.row-menu').getByRole('menuitem', { name: /Xóa khoản thu…/ }).getAttribute('aria-disabled'), 'true');
+  assert.equal(await page.locator('.row-menu').getByRole('menuitem', { name: 'Xóa khoản thu…' }).getAttribute('aria-disabled'), null);
   await page.keyboard.press('Escape');
   await viewMonth(page, todayMonth);
   const row = page.locator('tr.legacy-pay').filter({ has: page.locator('[data-more="legacy:24"]') });

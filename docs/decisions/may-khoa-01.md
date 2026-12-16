@@ -4,6 +4,8 @@
 
 ## Quyết định
 
+**Từ 16/12/2026 ([`BO-KHOA-THANG-01`](bo-khoa-thang-01.md)) khóa tháng không còn chặn người.** Cách máy mở, ghi, khóa lại ở dưới giữ nguyên.
+
 Người dùng chốt: **khóa tháng chỉ chặn người, không chặn máy (theo Sheet).** Người vẫn dùng khóa tháng như [`V7-SO`](v7-so.md) và [`KHOA-CHU-01`](khoa-chu-01.md).
 
 Máy làm thêm hai việc, kể cả ở tháng đã khóa:

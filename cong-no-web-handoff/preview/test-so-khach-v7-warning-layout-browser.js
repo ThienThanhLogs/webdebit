@@ -39,12 +39,13 @@ test('Cảnh báo Sheet, ba cột phí và số dư lớn: hành động không 
 }, world => {
   handoff(world);
   world.feeColumns = [1, 2, 3];
+  world.todayMonth = '2026-09-01';   // Sổ giả ở tháng 9/2026: để đó là tháng hiện tại cho hiện đủ cột phí trống (SO-GON-07, BO-KHOA-THANG-01).
   for (const month of world.months) {
     month.prior_months_vnd = '28123456789';
     month.end_of_month_vnd = '28123456789';
   }
   world.sheetSync = { ...world.sheetSync, removed_count: 6, removed_items: world.trips.slice(0, 6).map(trip => ({
     source_fingerprint: 'c'.repeat(64), trip_id: trip.id, container: trip.container, month: trip.month, event_date: trip.event_date,
-    status: trip.status, amount_vnd: trip.amount_vnd, month_locked: false,
+    status: trip.status, amount_vnd: trip.amount_vnd,
   })) };
 }));

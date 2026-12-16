@@ -78,7 +78,8 @@ test('ghi phiếu xong, đang gõ giá trong lúc số sổ chưa về: không c
 // ---- Lượt đọc vẽ ngay (sổ vừa đổi): vẽ lại không phải rời ô, không gửi chữ đang gõ dở ----
 const edits = world => posts(world).filter(([path]) => /trips\/price|legacy\/edit|trips\/fees/.test(path))
   .map(([, body]) => body.unit_price_vnd ?? body.value ?? body.amount_vnd);
-const withFeeColumn = world => { world.feeColumns = [4]; };
+// Sổ giả ở tháng 9/2026: để đó là tháng hiện tại cho hiện đủ cột phí trống (SO-GON-07, BO-KHOA-THANG-01).
+const withFeeColumn = world => { world.feeColumns = [4]; world.todayMonth = '2026-09-01'; };
 const flows = {
   'ghi phiếu thì sổ vừa đổi (STALE_LEDGER)': async (page, world) => {
     world.version = 5;   // máy khác vừa ghi: lệnh của trang mang phiên bản cũ
@@ -124,16 +125,6 @@ for (const [flow, start] of Object.entries(flows)) {
     }, withFeeColumn));
   }
 }
-
-test('ô đã gửi lệnh điều chỉnh chuyến hay đã đóng bằng Esc: sổ vẽ lại không báo chưa lưu', async () => withPage(async ({ page, world }) => {
-  await settled(page);
-  await price(page).click();
-  await price(page).locator('.money-input').fill('45000000');
-  await price(page).locator('.money-input').press('Enter');
-  await settled(page);
-  assert.equal(posts(world).filter(([path]) => path === '/api/v7/trips/adjust').length, 1);
-  assert.equal(await page.getByText('Chưa lưu "').count(), 0);
-}, world => { world.trips[0].editable = false; }));   // chuyến không sửa đè: Enter gửi điều chỉnh, ô còn mở tới khi sổ vẽ lại
 
 test('ô cột phụ phí riêng đóng bằng Esc: không báo chưa lưu, không gửi lệnh', async () => withPage(async ({ page, world }) => {
   await settled(page);
