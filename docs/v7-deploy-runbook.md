@@ -2921,7 +2921,7 @@ sudo systemd-run --wait --pipe --quiet -p User=v7app -p Group=v7app -p Supplemen
 
 **Máy canh** (nhóm bảo hiểm, cả ngày đêm; check riêng `webdebit giấy bảo hiểm` từ 9/12/2026, chưa có link thì chung check Zalo,
 xem [Nhiều check](#nhiều-check-bổ-sung-23112026-audit-vận-hành-o2)): bảng ca và ngưỡng ở [spec F3](../specs/v7-bao-hiem-zalo.md#f3-cảnh-báo-khi-job-đứng-giao-9122026).
-Mốc "chưa mở nhóm" ở `/var/lib/v7-watchdog/bao-hiem-zalo.json`; `--dry-run` không ghi.
+Từ F4 (16/12/2026) `status.json` do kênh bot Zalo ghi ở `/srv/v7/zalo-giay`, và mốc `/var/lib/v7-watchdog/bao-hiem-zalo.json` thôi dùng.
 
 **Hỏng thì làm gì.**
 
@@ -3064,7 +3064,7 @@ Kênh chạy từ bản cài riêng `/opt/webdebit-zalo-kenh`, không theo deplo
 NEEDRESTART_MODE=l apt-get install -y nodejs    # khi chưa có: Node của Ubuntu (22 trên hao 11/12/2026), needrestart chỉ liệt kê
 install -d -o root -g root -m 0755 /opt/webdebit-zalo-kenh
 cd /srv/v7/auto-releases/current/cong-no-web-handoff/tools/zalo_bot/kenh
-install -o root -g root -m 0644 package.json package-lock.json core.js zalo.js kenh.js /opt/webdebit-zalo-kenh/
+install -o root -g root -m 0644 package.json package-lock.json core.js giay.js zalo.js kenh.js /opt/webdebit-zalo-kenh/
 cd /opt/webdebit-zalo-kenh && npm ci --ignore-scripts --omit=dev --no-audit --no-fund
 ```
 
@@ -3115,6 +3115,7 @@ SupplementaryGroups=v7zalosock
 Environment=ZALO_KENH_SOCKET=/run/v7-zalo-sock/kenh.sock
 Environment=ZALO_KENH_STATE=/srv/v7/zalo-kenh
 Environment=ZALO_KENH_REQUIRE_SANDBOX=1
+Environment=ZALO_KENH_GIAY=/srv/v7/zalo-giay
 WorkingDirectory=/opt/webdebit-zalo-kenh
 ExecStart=/usr/bin/node /opt/webdebit-zalo-kenh/kenh.js
 Restart=always
@@ -3123,7 +3124,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/v7/zalo-kenh
+ReadWritePaths=/srv/v7/zalo-kenh /srv/v7/zalo-giay
 UMask=0077
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 # Chỉ ra Internet: chặn loopback và dải tailnet (API web, Tailscale Serve), chừa máy DNS cục bộ.
@@ -3162,11 +3163,20 @@ install -o v7zalokenh -g v7zalokenh -m 0600 /dev/null /srv/v7/zalo-kenh/login-re
 
 Trong 10 giây kênh ghi `/srv/v7/zalo-kenh/qr.png` (3 mã liền, mỗi mã 100 giây). Claude chép ảnh về cho người dùng quét; quét xong kênh lưu `credentials.json` (0600) và xóa ảnh.
 
-**Nâng kênh:** chép lại năm file như trên, `npm ci --ignore-scripts --omit=dev`, `systemctl restart v7-zalo-kenh`. Kênh 0.2.0 gửi cả tin nhóm kèm `thread_type`; bộ não chưa có mã nhóm (trước 11/12/2026) không đọc khóa đó, coi tin nhóm như chat riêng có thread khác người gửi và bỏ (`not_private` hay `stranger`), nên nâng theo thứ tự nào cũng không trả lời sai chỗ. Vẫn nâng kênh sau khi Deploy hao xong. Đổi bản zca-js thì đọc diff thư viện trước. Bộ não tự thoát khi `current` đổi, systemd chạy lại bằng mã mới.
+**Nâng kênh:** chép lại sáu file như trên, `npm ci --ignore-scripts --omit=dev`, `systemctl restart v7-zalo-kenh`. Kênh 0.2.0 gửi cả tin nhóm kèm `thread_type`; bộ não chưa có mã nhóm (trước 11/12/2026) không đọc khóa đó, coi tin nhóm như chat riêng có thread khác người gửi và bỏ (`not_private` hay `stranger`), nên nâng theo thứ tự nào cũng không trả lời sai chỗ. Vẫn nâng kênh sau khi Deploy hao xong. Đổi bản zca-js thì đọc diff thư viện trước. Bộ não tự thoát khi `current` đổi, systemd chạy lại bằng mã mới.
 
 **Kênh 0.5.0** (11/12/2026, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#nhóm-bot-tự-nhận-ra-tin-liên-quan-đọc-ảnh-trên-zalo--đã-chốt-11122026): mã tin đã gửi, nhắc tên, tin được trích, tải ảnh). Thứ tự: merge PR → chờ `Deploy hao` xanh (bộ não mới chạy, có bộ lọc tin nhóm) → nâng kênh tay như trên ngay sau đó. Giữa hai bước, kênh cũ không gửi `msg_id`/`mentions`/`quote` nên không có gọi thẳng bot, mọi tin chữ nhóm qua bộ lọc, ảnh nhóm chỉ đọc khi cùng người vừa được trả lời, ảnh chat riêng vẫn nhận câu "chưa đọc ảnh". Kênh mới với bộ não cũ: khóa mới bị bỏ qua, nên lỡ nâng kênh trước cũng không trả lời sai chỗ. Kiểm sau khi nâng: `kenh.version` trong `/srv/v7/zalo-bot/status.json` là `0.5.0`; trong nhóm Test, trả lời (trích) một câu bot vừa gửi thì được trả lời và nhật ký hỏi đáp không có dòng lọc cho tin đó; gửi một ảnh chuyển khoản vào chat riêng thì nhật ký hỏi đáp có dòng `anh`; tin chuyện phiếm trong nhóm ra dòng `bo_qua` (không có chữ tin). Bộ đếm `anh_no_image` tăng nghĩa là host CDN ảnh khác `zdn.vn`/`zadn.vn`: dừng, báo lại, không nới danh sách host khi chưa xem URL thật.
 
 **Kênh 0.6.0** (15/12/2026, [`CANH-BAO-01`](decisions/canh-bao-01.md#bổ-sung-15122026-kênh-bot-zalo-đứng-tin): đứng tin thì tự đăng nhập lại một lần). Thứ tự: merge PR → chờ `Deploy hao` xanh (máy canh, bộ não, trang) → nâng kênh tay như trên. Kênh cũ với máy canh mới: không có mã `no_messages` nên không báo gì thêm. Khởi động lại kênh là đăng nhập lại bằng file đã lưu, **kể cả khi kênh đang `kicked`**: hỏi người dùng có ai đang mở nick trên Zalo Web không rồi mới khởi động lại. Kiểm sau khi nâng: `kenh.version` trong `/srv/v7/zalo-bot/status.json` là `0.6.0`, `kenh.state` là `online`, `kenh.code` trống. Email "kênh vẫn nối mà không có tin mới": nhắn thử nick của bot từ nick khác; không thấy trả lời thì tạo `login-request` và quét QR như trên.
+
+**Kênh 0.7.0** (16/12/2026, [`BAO-HIEM-ZALO-01`](decisions/bao-hiem-zalo-01.md) F4, [spec](../specs/v7-bao-hiem-zalo.md#f4-kênh-bot-zalo-tải-giấy-chốt-16122026): tải giấy bảo hiểm, tách booking của hai nhóm). Cài sau khi `Deploy hao` xanh; bước 5 khởi động lại kênh nên hỏi người dùng trước như 0.6.0.
+
+1. Thư mục giấy (root): `install -d -o v7zalokenh -g aohanh -m 2750 /srv/v7/zalo-giay`. Bit setgid để file kênh ghi mang nhóm `aohanh`; kênh không tự tạo hay đổi quyền thư mục này được.
+2. Mã hai nhóm: `/srv/v7/zalo-kenh/nhom-giay.json`, `v7zalokenh` 0600, `{"bao_hiem": "<mã>", "booking": "<mã>"}`. Mã là phần số của `group-item-g<số>` trong `~/webdebit-insurance/insurance-browser/group-config.js`; không in ra, không vào repo.
+3. Dừng hai cron của job (giữ `job.lock`), sao lưu `~/webdebit-insurance/tools`, `bookings-seed.json`, hộp `~/webdebit-zalo-browser/Downloads/webdebit-insurance`. Gộp cặp của `bookings.json` cũ vào `bookings-seed.json`; chép PDF cũ sang `/srv/v7/zalo-giay` (`install -o v7zalokenh -g aohanh -m 0640`).
+4. Chép `insurance_import_downloads.py`, `insurance_watch_copy.sh` từ commit đã merge vào `~/webdebit-insurance/tools/`, so SHA-256, thả `job.lock`.
+5. Dừng `webdebit-zalo-web` (`docker update --restart=no` rồi `docker stop`), sửa unit (dòng `ZALO_KENH_GIAY` và `ReadWritePaths` ở trên), chép sáu file của kênh, `daemon-reload`, `systemctl restart v7-zalo-kenh`.
+6. Kiểm: kênh `online`; trong một phút `status.json` có `visit.at` mới, `error` rỗng, `gap` false; lượt nhập kế `failed` 0; máy canh `--dry-run` không có câu "Giấy bảo hiểm Zalo".
 
 **Lưu ảnh cho trang Bot Zalo** (11/12/2026, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#lưu-ảnh-trên-hao-hiện-trên-trang-bot-zalo--đã-chốt-11122026)). Chỉ bộ não và API đổi, lên theo `Deploy hao`; kênh giữ 0.5.0, không nâng tay. Cần kênh 0.5.0 đã chạy: kênh cũ thì bộ não không xin tải, tin ảnh hiện "[ảnh]" như trước. Bộ não tự tạo `/srv/v7/zalo-bot/anh` (0700, file 0600 của `v7zalobot`, đã trong `ReadWritePaths`); không cần đổi unit. Trước khi lên: `df -h /srv` còn trống trên 2 GB cộng chỗ cho DB (trần ảnh 2 GB do Claude chốt, người dùng chưa chọn mức khác). Kiểm sau khi `Deploy hao` xanh: `kenh.version` trong `status.json` là `0.5.0`; gửi một ảnh vào chat riêng với nick của bot (từ nick khác trong danh sách) thì `ls -l /srv/v7/zalo-bot/anh` có một file `<64 hex>.jpg` (hay `.png`, `.webp`) quyền `-rw-------`; trang Bot Zalo mở cuộc đó thấy ảnh nhỏ, bấm xem lớn; nhật ký hỏi đáp không có mã ảnh (`grep -c <mã> /srv/v7/zalo-bot/log/*.jsonl` ra 0). Có file `<mã>.loi` nghĩa là kênh tải lỗi: xem bộ đếm `anh_<mã lỗi>` trong `status.json`. Dung lượng: `du -sh /srv/v7/zalo-bot/anh`; bộ não tự giữ dưới 2 GB và 90 ngày. Hoàn tác: revert PR (bộ não cũ bỏ qua khóa `anh` của hộp thư); muốn bỏ ảnh đã lưu thì `rm -rf /srv/v7/zalo-bot/anh`.
 

@@ -10,6 +10,8 @@ Người dùng chốt ngày 19/11/2026 theo đề xuất của Claude, spec [`za
    - Zalo Bot chính thức đang thử nghiệm phần nhóm và chỉ nhận tin @nhắc.
    - Bot bằng nick cá nhân dễ bị khóa.
    - WeChat cá nhân không có bot chính thức.
+   - **Ngoại lệ chốt 16/12/2026** ([`BAO-HIEM-ZALO-01`](bao-hiem-zalo-01.md) F4, người dùng chọn "Cho bot tải luôn"): kênh bot Zalo tự tải
+     tệp PDF của nhóm bảo hiểm và tách cặp container–booking của nhóm booking. Ngoài hai nhóm đó bot vẫn không thu tin.
 2. **Gần thời gian thực.** Tin của nhóm đã chọn lên web trong 30 giây khi máy có Zalo bật. Đường đẩy dùng lại kênh ssh và thư mục G5, đẩy phần thêm. Không thêm DB, không đổi Tailscale. Máy canh báo email khi đường Zalo ngừng quá 15 phút trong giờ làm việc.
 3. **Trang Thu chi chỉ đọc.** Trang đọc tin theo mẫu `thu|chi|ứng <số> <đối tượng>` rồi đối chiếu với phiếu thu và sổ Đội xe. **Tin chat không bao giờ ghi tiền**, và nội dung chat không đi vào model nào.
 

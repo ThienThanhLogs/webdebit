@@ -5,6 +5,7 @@
 //
 //   ZALO_KENH_SOCKET   socket của bộ não (mặc định /run/v7-zalo-sock/kenh.sock)
 //   ZALO_KENH_STATE    thư mục trạng thái 0700: credentials.json, qr.png, login-request (mặc định /srv/v7/zalo-kenh)
+//   ZALO_KENH_GIAY     thư mục nhận giấy bảo hiểm và cặp container–booking (giay.js); không khai thì tắt phần này
 //
 // Quét QR: tạo file `<ZALO_KENH_STATE>/login-request`; kênh ghi `qr.png` (3 mã, mỗi mã 100 giây) rồi tự xóa khi xong.
 // Nhật ký chỉ có mã trạng thái, không có chữ tin hay id.
@@ -14,6 +15,7 @@ const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 const core = require("./core");
+const { GiayNhom } = require("./giay");
 const { ZaloSession } = require("./zalo");
 
 // 0.2.0 (11/12/2026): chuyển tin nhóm lên bộ não, gửi trả lời vào nhóm (Q8 sửa đổi).
@@ -22,7 +24,8 @@ const { ZaloSession } = require("./zalo");
 // 0.5.0 (11/12/2026): nhắc tên, tin được trích, chú thích ảnh trong tin; `sent` kèm mã tin vừa gửi; `hello` gửi lại khi biết uid
 // nick; tải ảnh khi bộ não xin (`fetch_image` → dòng `image`) — bot nhận ra tin nhóm liên quan, đọc ảnh trên Zalo.
 // 0.6.0 (15/12/2026): đứng tin quá lâu thì tự đăng nhập lại một lần, rồi báo `online` kèm mã `no_messages` tới khi có tin.
-const VERSION = "0.6.0";
+// 0.7.0 (16/12/2026): tải giấy bảo hiểm và tách cặp container–booking của hai nhóm (giay.js, BAO-HIEM-ZALO-01).
+const VERSION = "0.7.0";
 const QUEUE_MAX = 50; // tin đến lúc bộ não chưa nối: giữ 50 tin gần nhất, nối lại thì gửi (bộ não tự chống trùng)
 const TICK_MS = 10000;
 const REFRESH_AT = { hour: 4, minute: 30 }; // giờ VN đăng nhập lại mỗi ngày
@@ -163,6 +166,8 @@ async function main(env = process.env) {
   session.on("message", (line) => bridge.message(line));
   session.on("note", log);
   session.on("identity", hello);
+  const giay = GiayNhom.open({ outDir: env.ZALO_KENH_GIAY, stateDir, note: log });
+  if (giay) session.on("raw", (message) => giay.live(message));
   bridge.on("command", async (command) => {
     if (command.type === "typing") {
       await session.typing(command.threadId, command.group);
@@ -196,6 +201,7 @@ async function main(env = process.env) {
       session.refresh();
     }
     session.checkIdle();
+    if (giay && session.state === "online" && giay.due()) giay.visit(session.api).catch(() => log("giay_error"));
   }, TICK_MS);
   const shutdown = () => {
     clearInterval(interval);

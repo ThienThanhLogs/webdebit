@@ -1,10 +1,10 @@
-"""Import verified browser downloads on hao under the existing insurance job lock.
+"""Import the PDFs the Zalo bot channel downloaded (zalo_bot/kenh/giay.js) on hao under the existing insurance job lock.
 
 Each PDF is read on its own. One that cannot be read (OCR timeout, broken file) waits 1 h, 2 h, 4 h ... at most a
 day before the next try and never holds back the others. A PDF that is not a certificate is remembered, so OCR runs
 once per PDF for each version of the reading code instead of every five minutes.
 
-Bookings come from the booking group's messages, as on the Windows job: the browser extension keeps the
+Bookings come from the booking group's messages, as on the Windows job: the bot channel keeps the
 container-booking pairs in bookings.json, and bookings-seed.json holds the pairs of the messages before it ran. A
 certificate already in the snapshot whose container has a booking its rows lack is read again once to take it.
 """
@@ -28,7 +28,8 @@ from insurance_receive import load_insurance_snapshot, receive
 from zalo_agent.processors.insurance import build_rows, encode, rows_hash
 
 STATE = "webdebit-insurance/import-state.json"
-BOOKINGS = ("webdebit-zalo-browser/Downloads/webdebit-insurance/bookings.json", "webdebit-insurance/bookings-seed.json")
+INBOX = Path("/srv/v7/zalo-giay")   # v7zalokenh writes, the aohanh group reads
+SEED = "webdebit-insurance/bookings-seed.json"
 CONTAINER = re.compile(r"[A-Z]{4}\d{7}")
 BOOKING = re.compile(r"[A-Z0-9]{6,}")
 RETRY_SECONDS = 3600
@@ -137,15 +138,14 @@ def add(root, digest, data, rows):
 
 def run(now=time.time):
     root = Path("/srv/v7/insurance")
-    inbox = Path.home() / "webdebit-zalo-browser/Downloads/webdebit-insurance/pdf"
     state_path = Path.home() / STATE
     state = load_state(state_path, reader_version())
-    chat = load_chat([Path.home() / name for name in BOOKINGS])
+    chat = load_chat([INBOX / "bookings.json", Path.home() / SEED])
     known = defaultdict(list)
     for row in load_insurance_snapshot(root / "insurance-web.json")["rows"]:
         known[row["sha256"]].append(row)
     counts = {"downloads": 0, "known": 0, "added": 0, "relinked": 0, "other": 0, "failed": 0, "waiting": 0}
-    for pdf in sorted(inbox.glob("*.pdf")):
+    for pdf in sorted(INBOX.glob("*.pdf")):
         if pdf.is_symlink() or not 0 < pdf.stat().st_size <= 25 * 1024 * 1024:
             continue
         data = pdf.read_bytes()

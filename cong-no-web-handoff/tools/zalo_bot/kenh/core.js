@@ -20,6 +20,8 @@ const MAX_PICTURE_LINE = MAX_PICTURE_B64 + 1024; // trần dòng của kênh nh�
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 // Ảnh trong tin Zalo nằm trên CDN của Zalo; kênh chỉ tải từ các host này, qua https, không theo chuyển hướng.
 const IMAGE_HOST = /(^|\.)(zdn\.vn|zadn\.vn)$/;
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+const MAX_HOPS = 4; // tệp Zalo chuyển hướng hai lần (đo 16/12/2026)
 const THREAD_USER = 0; // ThreadType.User của zca-js (models/Enum.ts)
 const THREAD_GROUP = 1; // ThreadType.Group: tin nhóm chuyển lên bộ não kèm `thread_type`, bộ não chỉ trả lời nhóm trong danh sách
 // msgType của zca-js (utils.ts): chữ là "webchat" với content là chuỗi; còn lại content là object.
@@ -93,17 +95,22 @@ function mentionsOf(rows, text) {
   return out;
 }
 
-// Địa chỉ ảnh của một tin ảnh đã nhận (dữ liệu zca-js giữ ở Recent): chỉ https trên CDN Zalo, không cổng, không tài khoản.
-function imageUrl(data) {
-  if (!data || data.msgType !== "chat.photo" || !data.content || typeof data.content.href !== "string") return null;
+// Địa chỉ được phép tải: https trên một host của `hosts`, không cổng, không tài khoản; khác thì null.
+function cdnUrl(value, hosts, base) {
   let url;
   try {
-    url = new URL(data.content.href);
+    url = new URL(value, base);
   } catch {
     return null;
   }
   const plain = url.protocol === "https:" && !url.port && !url.username && !url.password;
-  return plain && IMAGE_HOST.test(url.hostname) ? url.href : null;
+  return plain && hosts.test(url.hostname) ? url.href : null;
+}
+
+// Địa chỉ ảnh của một tin ảnh đã nhận (dữ liệu zca-js giữ ở Recent), chỉ trên CDN ảnh của Zalo.
+function imageUrl(data) {
+  if (!data || data.msgType !== "chat.photo" || !data.content || typeof data.content.href !== "string") return null;
+  return cdnUrl(data.content.href, IMAGE_HOST);
 }
 
 // Byte đầu của ảnh JPEG, PNG hay WebP (loại Anthropic đọc được); khác thì false.
@@ -122,14 +129,28 @@ class KenhError extends Error {
   }
 }
 
-// Tải một ảnh vào RAM (không ghi đĩa): quá giờ, chuyển hướng, mã HTTP lỗi hay lớn hơn `limit` thì ném KenhError có mã ngắn.
-async function download(url, { fetchImpl = globalThis.fetch, limit = MAX_IMAGE_BYTES, timeoutMs = IMAGE_TIMEOUT_MS } = {}) {
-  let response;
-  try {
-    response = await fetchImpl(url, { redirect: "error", signal: AbortSignal.timeout(timeoutMs) });
-  } catch {
-    throw new KenhError("fetch_failed");
+// Gọi một địa chỉ. Có `hosts` thì theo chuyển hướng, mỗi chặng phải lại là địa chỉ được phép; không có thì chuyển hướng là lỗi.
+async function request(url, { fetchImpl, timeoutMs, hosts }) {
+  const signal = AbortSignal.timeout(timeoutMs);
+  let at = url;
+  for (let hop = 0; hop <= MAX_HOPS; hop += 1) {
+    let response;
+    try {
+      response = await fetchImpl(at, { redirect: hosts ? "manual" : "error", signal });
+    } catch {
+      throw new KenhError("fetch_failed");
+    }
+    if (!hosts || !REDIRECTS.has(response.status)) return response;
+    await response.body?.cancel?.();
+    at = cdnUrl(response.headers.get("location") ?? "", hosts, at);
+    if (!at) break;
   }
+  throw new KenhError("bad_redirect");
+}
+
+// Tải một ảnh hay tệp vào RAM (không ghi đĩa): quá giờ, chuyển hướng lạ, mã HTTP lỗi hay lớn hơn `limit` thì ném KenhError có mã ngắn.
+async function download(url, { fetchImpl = globalThis.fetch, limit = MAX_IMAGE_BYTES, timeoutMs = IMAGE_TIMEOUT_MS, hosts = null } = {}) {
+  const response = await request(url, { fetchImpl, timeoutMs, hosts });
   if (!response.ok) throw new KenhError("http_error");
   if (Number(response.headers?.get?.("content-length")) > limit) throw new KenhError("too_big");
   const chunks = [];
@@ -315,6 +336,6 @@ function groupPages(groups) {
 
 module.exports = {
   PROTOCOL_VERSION, MAX_LINE, MAX_TEXT_OUT, MAX_NAME, MAX_GROUPS, GROUP_PAGE, MAX_MENTIONS, MAX_IMAGE_BYTES, MAX_PICTURE_LINE, ID, CODE, THREAD_USER,
-  THREAD_GROUP, kindOf, normalize, nameOf, mentionsOf, quoteOf, imageUrl, isImage, download, KenhError, encode, parseCommand, groupPages,
+  THREAD_GROUP, kindOf, normalize, nameOf, mentionsOf, quoteOf, cdnUrl, imageUrl, isImage, download, KenhError, encode, parseCommand, groupPages,
   LineBuffer, Backoff, CloseJudge, Recent, vnClock, idleTooLong,
 };
