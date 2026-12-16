@@ -351,11 +351,11 @@ test('hộp hỏi: máy chủ từ chối thì báo trong hộp, nút đỏ tắ
 }));
 
 // Ảnh bản chạy 3/12/2026: dòng có nhãn trạng thái (chưa có giá) bị phần điện thoại bọc ⋯ vào span nên lệch cột; ⋯ phiếu thu
-// không được đặt tuyệt đối nên bị đẩy lên mép trên hàng.
-test('nút ⋯ là con trực tiếp của ô, nằm trọn và giữa hàng; ⋯ của bảng chuyến thẳng một cột', async () => withPage(async ({ page }) => {
+// không được đặt tuyệt đối nên bị đẩy lên mép trên hàng. SO-GON-08 (25): ⋯ phiếu thu đứng cạnh kẹp giấy trong .pay-tools.
+test('nút ⋯ nằm trọn và giữa hàng, của chuyến là con trực tiếp của ô; ⋯ của bảng chuyến thẳng một cột', async () => withPage(async ({ page }) => {
   const spots = await page.evaluate(() => [...document.querySelectorAll('.row-more')].map(button => {
     const b = button.getBoundingClientRect(), td = button.closest('td').getBoundingClientRect(), tr = button.closest('tr').getBoundingClientRect();
-    return { key: button.dataset.more, direct: button.parentElement.tagName === 'TD', right: Math.round(b.right),
+    return { key: button.dataset.more, direct: button.parentElement.tagName === 'TD' || button.parentElement.className === 'pay-tools', right: Math.round(b.right),
       inside: b.left >= td.left && b.right <= td.right && b.top >= tr.top && b.bottom <= tr.bottom,
       middle: Math.abs((b.top + b.bottom) / 2 - (tr.top + tr.bottom) / 2) <= 1 };
   }));
@@ -596,7 +596,7 @@ const webReceipt = (pid, month, date, amount, reference = null) => ({ id: pid, p
 // Mỗi hàng của danh sách phiếu thu trong tháng → [ngày trả, hình thức, số tiền].
 const payRows = (page, key) => page.evaluate(id => [...document.querySelectorAll(`#thang-${id} .pay-list tr.pay-row`)]
   .map(tr => { const pay = [...tr.querySelectorAll('td.pay')];
-    return { date: pay[0]?.textContent.trim() ?? '', method: pay[1]?.textContent.trim() ?? '', amount: (pay[4]?.querySelector('.receipt-sum') ?? pay[4])?.textContent.trim() ?? '' }; }), key);
+    return { date: pay[0]?.textContent.trim() ?? '', method: pay[1]?.textContent.trim() ?? '', amount: (pay[2]?.querySelector('.receipt-sum') ?? pay[2])?.textContent.trim() ?? '' }; }), key);
 
 test('danh sách phiếu thu: khoản thu Sheet trước, phiếu web sau; ngày Sheet dd/mm/yyyy', async () => withPage(async ({ page, world, shot }) => {
   world.legacy.push({ id: 23, month: '2026-09-01', kind: 'receipt', source_total_vnd: '1000000', editable: false, current: { month: '2026-09-01', deleted: false },
