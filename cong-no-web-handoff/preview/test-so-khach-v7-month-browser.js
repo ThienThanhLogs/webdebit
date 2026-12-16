@@ -42,7 +42,7 @@ test('Sổ 9 tháng: lúc mở chỉ một tháng (tháng hiện tại) với d�
   assert.ok(list[0].open);
   // Dòng tóm tắt: Nợ đầu tháng, Phát sinh, Khách trả, Còn nợ cuối tháng, số lấy nguyên từ GET. SO-GON-08 gói 8: dấu + và − vẽ
   // bằng CSS sát số (chỉ để nhìn), không nằm trong chữ; dòng cộng không còn dấu "=".
-  assert.match(list[0].bar, new RegExp(`Nợ đầu tháng 0\\s*Phát sinh 30\\.000\\.000\\s*Khách trả 0\\s*Còn nợ cuối tháng ${dots(endOf(8))}`));
+  assert.match(list[0].bar, new RegExp(`Nợ đầu tháng 0\\s*Phát sinh 30\\.000\\.000\\s*Khách trả 0\\s*Còn nợ cuối T12/2026 ${dots(endOf(8))}`));
   assert.equal(await page.locator('.month-lock, .month-chip.locked, .chip-lock').count(), 0, 'BO-KHOA-THANG-01: không còn ổ khóa tháng');
   assert.equal(await page.locator('.month-toggle, table.month-collapsed').count(), 0);
   // 9 tháng × 30 chuyến: lúc mở chỉ vẽ 30 dòng.
@@ -91,7 +91,7 @@ test('Bấm chip: sổ đổi sang tháng đó, cuộn tới ngay dưới phần
   await page.waitForFunction(id => document.querySelector(`.month-chip[data-month="${id}"]`).getAttribute('aria-current') === 'true', key);
   assert.equal(await page.locator('.month-chip[aria-current="true"]').count(), 1);
   assert.equal(await page.locator(`#thang-${key} .trip-list tr[data-row]`).count(), 30);
-  assert.match((await page.locator(`#thang-${key} .month-card`).innerText()).replace(/\s+/g, ' '), new RegExp(`Còn nợ cuối tháng ${dots(endOf(3))}`));
+  assert.match((await page.locator(`#thang-${key} .month-card`).innerText()).replace(/\s+/g, ' '), new RegExp(`Còn nợ cuối T7/2026 ${dots(endOf(3))}`));
   await settled(page);
   assert.equal(world.requests.length, 0);
 }, nineMonths));
@@ -193,7 +193,7 @@ test('SK-C1 + THANH-THANG-01: thanh tháng chia nhóm năm, năm cũ gom lại, 
   await page.locator(`.month-chip[data-month="${now}"]`).click();
   const bar = (await page.locator(`#thang-${now} .month-stats`).innerText()).replace(/\s+/g, ' ');
   // SO-GON-08 gói 8: dấu + và − là chữ CSS sát số (chỉ để nhìn), không nằm trong chữ của khối.
-  assert.match(bar, /^Nợ đầu tháng 2\.000\.000 Phát sinh 0 Khách trả 0 Còn nợ cuối tháng 2\.000\.000 đ$/);
+  assert.match(bar, /^Nợ đầu tháng 2\.000\.000 Phát sinh 0 Khách trả 0 Còn nợ cuối T\d+\/2026 2\.000\.000 đ$/);
   await shot('sk-c1-thang-hien-tai');
   // Bấm nút năm hiện tại: nhóm thu lại (chip ẩn, sổ không vẽ lại), bấm lần nữa thì mở ra.
   const nowYear = page.locator(`.month-year[data-year="${yearOf(now)}"]`);

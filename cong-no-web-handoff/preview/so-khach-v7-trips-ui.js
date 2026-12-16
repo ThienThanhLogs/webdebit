@@ -1,5 +1,5 @@
 /* Sổ khách V7 bản live — bảng chuyến bên trái của mỗi tháng (SO-GON-02): dòng sổ gốc, chuyến web, chuyến Sheet chờ duyệt
- * và nhãn KHÁC trên dòng lệch Sheet. Tách từ renderSnapshot của so-khach-v7-ui.js (31/10/2026, DOM không đổi).
+ * và nhãn trên dòng khác Sheet (chỉ đổi thông tin, hay cần chọn). Tách từ renderSnapshot của so-khach-v7-ui.js (31/10/2026, DOM không đổi).
  * Mọi số tiền lấy nguyên từ GET; phần này chỉ định dạng (ARCH-03). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).trips = ctx => {
   'use strict';
@@ -22,6 +22,16 @@
       container: 'booking sửa số container' })[field] || field).join(', ')
     : ({ OTHER_CUSTOMER: 'khách khác', OTHER_BOOK_LEGACY: 'đã có ở sổ gốc của sổ khác', BASELINE_MATCH_UNRESOLVED: 'bản mốc chưa nối',
       AMBIGUOUS_MATCH: 'nhiều chuyến trùng' })[row.sync_reason] || 'chưa rõ';
+  // Dòng khác Sheet chia hai loại (soát UX 17/12/2026 mục 7). `info`: chỉ khác ô chữ, các ô này không nằm trong phép cộng nào nên
+  // tiền không đổi dù chọn bên nào: nhãn và màu trung tính. Còn lại (ngày, số container, chưa nối được) có thể đổi tháng hay đổi
+  // chuyến: cần người chọn, màu cảnh báo. Màu đỏ để dành cho lệch tiền đã xác minh, bảng đối chiếu này không có loại đó.
+  const INFO_FIELDS = { carrier: 'hãng tàu', shipper: 'shipper', origin: 'nơi đi', destination: 'nơi đến', booking: 'booking', shipper_unavailable: '' };
+  const conflictInfo = row => Boolean(row.changed_fields?.length) && row.changed_fields.every(field => Object.hasOwn(INFO_FIELDS, field));
+  function infoText(row) {
+    const names = row.changed_fields.map(field => INFO_FIELDS[field]).filter(Boolean).join(', ');
+    return [names && `${names[0].toUpperCase()}${names.slice(1)} đổi`, row.changed_fields.includes('shipper_unavailable') && 'Sheet thiếu shipper']
+      .filter(Boolean).join(', ');
+  }
   // CHUYEN-KHONG-HOI-01: container đã có trong sổ, tab khách chưa có dòng riêng. Chỉ để xem: không nút, không tính là việc.
   const WAITING_WHY = 'Container này đã có trong sổ và tab khách trên Sheet chưa có dòng riêng cho chuyến này. '
     + 'Không cần làm gì trên web: tab có dòng riêng thì dòng này thành chuyến mới như thường.';
@@ -204,20 +214,27 @@
       + `href="/bao-cao-thang.html?month=${escape(month)}&amp;webchua=1" aria-label="Xem vì sao chuyến ${escape(row.container)} chưa vào sổ">Xem</a></td></tr>`;
   }).join('');
 
-  // Dòng trong sổ mà Sheet có dữ liệu khác: tô KHÁC và nút Xem (khung đối chiếu ở so-khach-v7-sheet-ui.js).
+  // Dòng trong sổ mà Sheet có dữ liệu khác: nhãn nói khác gì, tiền có đổi không, và nút Xem (khung đối chiếu ở so-khach-v7-sheet-ui.js).
+  // data-note là câu đủ cho khung chi tiết trên điện thoại (so-khach-v7-phone-ui.js).
   function conflictsAfterRender(data) {
     const sheetRows = data.sheet_sync?.items ?? [];
     for (const row of sheetRows.filter(item => item.sync_state === 'CONFLICT' && item.existing_id)) {
       const target = root.querySelector(`[data-row="${row.existing_kind}-${row.existing_id}"]`);
       if (target) {
+        const info = conflictInfo(row);
         target.classList.add('sheet-conflict');
-        target.title = 'Chuyến Sheet có dữ liệu khác. Giữ nguyên sổ hiện có.';
-        const label = document.createElement('small'); label.className = 'sheet-tag'; label.textContent = `KHÁC: ${conflictFields(row)}`;
+        target.classList.toggle('sheet-info', info);
+        target.title = info ? 'Sheet ghi khác ở ô thông tin. Sổ giữ chữ đang có, tiền không đổi.' : 'Chuyến Sheet có dữ liệu khác. Giữ nguyên sổ hiện có.';
+        const label = document.createElement('small'); label.className = 'sheet-tag';
+        label.textContent = info ? infoText(row) : `KHÁC: ${conflictFields(row)}`;
+        label.dataset.note = info ? `${infoText(row)} trên Sheet. Tiền không đổi.` : `Sheet ghi khác ở: ${conflictFields(row)}. Sổ vẫn tính theo số đang hiện.`;
         target.children[1]?.append(label);
         const button = document.createElement('button'); button.type = 'button'; button.className = 'sheet-diff';
         button.dataset.index = String(sheetRows.indexOf(row)); button.textContent = 'Xem';
         button.setAttribute('aria-expanded', 'false');
         label.append(' ', button);
+        // "Xem" đứng ngay sau nhãn để dòng chỉ cao ba hàng chữ: số container, nhãn và nút, tiền không đổi.
+        if (info) label.insertAdjacentHTML('beforeend', '<span class="sheet-money">Tiền không đổi</span>');
       }
     }
   }
