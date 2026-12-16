@@ -104,6 +104,27 @@ test('Gõ cước tàu bằng số dương: ghi thành khoản trừ; gõ Nội 
   await page.locator('.history-panel', { hasText: 'Chuyến DEMU1000001 · Nội địa: – → 13.500.000' }).waitFor();
 }, book));
 
+test('Debit note của sổ có cột Cước tàu (DEBIT-NOTE-07): tách DV hải quan, Nội địa; bảy cột phí trống không in; chữ không tràn cột; nhắc chuyến chưa nhập cước tàu', async () => withPage(async ({ page }) => {
+  await page.locator('.debit-open').first().click();
+  await page.waitForFunction(() => document.querySelector('.debit-status')?.textContent.includes('container'));
+  assert.match(await page.locator('.debit-status').innerText(), /^2 container · 64\.800\.000 đ · 1 chuyến chưa nhập cước tàu$/);
+  const sheet = page.frameLocator('.debit-preview').locator('[data-page]');
+  const heads = await sheet.locator('[data-reftop] > span > span:first-child').allInnerTexts();
+  assert.deepEqual(heads.slice(7), ['Unit price', 'Customs service', 'Inland transport', 'Ocean freight (paid by customer)', 'VAT 8%', 'Amount']);
+  const row = index => sheet.locator('[data-row]').nth(index).locator(':scope > span').allInnerTexts();
+  assert.deepEqual((await row(0)).slice(7), ['–', '6,500,000', '13,500,000', '20,000,000', '1,600,000', '21,600,000']);
+  assert.deepEqual((await row(1)).slice(7), ['40,000,000', '', '', '', '3,200,000', '43,200,000']);
+  const spill = await sheet.locator('[data-reftop] > span, [data-row] > span, [data-total] > span').evaluateAll(cells =>
+    cells.filter(cell => cell.scrollWidth > cell.clientWidth + 1).map(cell => cell.textContent));
+  assert.deepEqual(spill, []);
+}, world => {
+  book(world);
+  world.debitConfig = { ...require('./debit-note-config-thu.js'), template: 'v4', show_place_cn: true };
+  world.trips = [trip(31, '02', 'DEMU1000001', { origin: 'KHO THỬ - BẾN TRE', destination: 'SHEKOU', domestic_vnd: '13500000', vat_vnd: '1600000', amount_vnd: '21600000',
+    fee_lines: [{ id: 900, fee_type_id: OCEAN, amount_vnd: '-20000000' }] }),
+  trip(32, '03', 'DEMU1000002', { origin: 'KHO THỬ - TIỀN GIANG', destination: 'NANSHA', vat_vnd: '3200000', amount_vnd: '43200000' })];
+}));
+
 test('Nội địa cộng cước tàu vượt đơn giá: DV hải quan âm, tô đỏ và nói kiểm lại', async () => withPage(async ({ page }) => {
   await fee(page, 31, OCEAN).waitFor();
   const bad = page.locator('tr[data-row="trip-31"] td.part-bad');

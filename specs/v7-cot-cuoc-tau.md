@@ -50,7 +50,8 @@ Phụ phí âm đã đi đúng đường tiền từ trước (Giảm trừ), n�
 - [x] Harness PostgreSQL ca `COT-CUOC-TAU.01`: loại luôn âm, làm cột riêng được, không vào bộ chung; Nội địa không đổi nợ; tháng khóa từ chối; VAT trên cả chuyến tính trên giá đã trừ cước tàu.
 - [x] Migration chạy hai lần, rollback trả bản cũ, rollback dừng khi loại đã có khoản.
 - [x] `test-so-khach-v7-cuoc-tau-browser.js`: thứ tự cột, gõ, dán, xóa, Lịch sử, số âm, tháng khóa, cuộn ngang ở 1265×560, điện thoại.
-- [x] `test-so-khach-v7-model.js`: tách giá, dấu số gõ, debit note.
+- [x] `test-so-khach-v7-model.js`: tách giá, dấu số gõ, debit note mẫu v3.
+- [x] `test-debit-note-v4.js`, `test-so-khach-v7-cuoc-tau-browser.js`: debit note v4 tách DV hải quan, Nội địa, cước tàu không cộng ([DEBIT-NOTE-07](../docs/decisions/debit-note-07.md)).
 - [x] `test_v7_ps_queue.py`: cước tàu ngoài phép so và còn nguyên sau khi tách phí.
 - [ ] Người lập sổ tự nhập một tháng trên web và so từng dòng với Excel.
 
