@@ -34,6 +34,7 @@ import v7_machine
 import v7_month_missing
 import v7_month_report
 import v7_nhat_ky
+import v7_noi_wechat
 import v7_presence
 import v7_role
 import v7_theo_doi
@@ -176,6 +177,8 @@ QUIET_POSTS = {
     v7_hoi_loi_dan_thu.PATH: lambda raw, actor: v7_hoi_loi_dan_thu.start(raw, actor, _display_names()),   # thử lời dặn trước khi lưu
     v7_bot_zalo.SEND_PATH: v7_bot_zalo.send,   # trang Bot Zalo (chỉ quản lý): nick của bot gửi tin vào cuộc trong danh sách
     v7_bot_zalo.GROUPS_PATH: v7_bot_zalo.toggle,   # trang Bot Zalo: bật/tắt bot cho một nhóm (gõ đúng tên nhóm khi bật)
+    v7_noi_wechat.PATH: v7_noi_wechat.work,   # WECHAT-BOT-01 mục 8: người đang xem quét QR nối WeChat của mình, hoặc gỡ
+    v7_noi_wechat.ADMIN_PATH: v7_noi_wechat.allow,   # ai được dùng bot WeChat, chỉ quản lý
     v7_client_log.PATH: v7_client_log.post,   # GHI-CAU-BAO-01: chỉ in một dòng vào log
 }
 
@@ -271,6 +274,8 @@ GET_HANDLERS: dict[str, GetRoute] = {
     v7_bot_zalo.VIEW_PATH: lambda parts, runner, actor: v7_bot_zalo.view(parts.query, actor),
     v7_bot_zalo.GROUPS_PATH: _no_query(lambda runner, actor: v7_bot_zalo.groups(actor)),   # trang Bot Zalo: nhóm của nick
     v7_bot_zalo.BAD_PATH: _no_query(lambda runner, actor: v7_bot_zalo.bad_answers(actor)),   # trang Bot Zalo: câu bot trả lời hỏng
+    v7_noi_wechat.PATH: _no_query(lambda runner, actor: v7_noi_wechat.mine(actor)),   # trang Nối WeChat (WECHAT-BOT-01 mục 8)
+    v7_noi_wechat.ADMIN_PATH: _no_query(lambda runner, actor: v7_noi_wechat.everyone(actor)),   # ai được dùng, chỉ quản lý
     # Số đệm menu Quản trị: ba nguồn của Việc cần làm, chỉ phần hàm đếm cần.
     "/api/v7/todo-badge": lambda parts, runner, actor: (
         200, v7_todo_badge.handle_get(parts.query, runner, v7_api_state.READS, v7_api_state.INBOX, actor)),

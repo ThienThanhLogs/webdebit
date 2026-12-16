@@ -388,5 +388,91 @@ test("nối lại bộ não thì khai phiên bản, gửi được ảnh và tr�
   await poll();
   bridge.lines.length = 0;
   bridge.emit("connect");
-  assert.deepEqual(bridge.lines, [{ type: "hello", kenh_version: VERSION, own_id: null, gui_anh: true }, { type: "state", state: "online", code: null }]);
+  assert.deepEqual(bridge.lines, [{ type: "hello", kenh_version: VERSION, own_id: null, gui_anh: true, noi: true },
+    { type: "state", state: "online", code: null }, { type: "accounts", accounts: [{ owner: THREAD, state: "online", code: null }] }]);
+});
+
+// Lệnh của bộ não cho trang Nối WeChat (mục 8): đi qua đúng bộ kiểm lệnh như dòng thật trên socket.
+const order = (type, rest) => core.parseCommand(JSON.stringify({ v: 1, type, ...rest })).command;
+
+// Chạy một lượt quét từ web tới khi xong; bot mới không vào vòng lấy tin (có test riêng ở trên).
+async function pairUp(net, options) {
+  const ready = setup(net, options);
+  const served = [];
+  ready.kenh.serve = (entry) => served.push(entry.name);
+  ready.bridge.emit("command", order("login", { ref: "n1" }));
+  while (ready.kenh.logins.size) await new Promise((resolve) => setImmediate(resolve));
+  return { ...ready, served };
+}
+
+test("nối từ web: mã mới, đã quét, xong đều báo bộ não; mã QR không ghi ra đĩa, bot mới chạy ngay", async () => {
+  const [ask, done] = scan("q2", BOT2, "t2", PEER2);
+  const net = network({ qrcode: "q1", qrcode_img_content: "link-1" }, { status: "expired" }, ask, { status: "scaned" }, { status: "scaned" }, done);
+  const { bridge, dir, stored, served } = await pairUp(net);
+  assert.deepEqual(bridge.lines.filter((line) => line.ref), [{ type: "qr", ref: "n1", link: "link-1" }, { type: "qr", ref: "n1", link: "link-q2" },
+    { type: "qr_scanned", ref: "n1" }, { type: "login_done", ref: "n1", code: null, ok: true, owner: THREAD2 }]);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["account-2.json", "account.json"]);
+  assert.equal(stored("account-2.json").token, "t2");
+  assert.deepEqual(served, ["account-2.json"]);
+  assert.deepEqual(bridge.of("accounts").at(-1).accounts.map((row) => row.owner), [THREAD, THREAD2]);
+});
+
+test("nối từ web: thôi giữa chừng, không rõ người quét hay hỏng thì không giữ bot mới", async () => {
+  const [ask, done] = scan("q1", BOT2, "t2", PEER2);
+  const nameless = { ...done };
+  delete nameless.ilink_user_id;
+  for (const [code, ...replies] of [["no_owner", ask, nameless], ["bad_host", ask, { ...done, baseurl: "https://ke-xau.example" }]]) {
+    const { bridge, dir, served } = await pairUp(network(...replies));
+    assert.deepEqual(bridge.of("login_done"), [{ type: "login_done", ref: "n1", code, ok: false }]);
+    assert.deepEqual([fs.readdirSync(dir), served], [["account.json"], []]);
+  }
+  // Bấm Thôi lúc điện thoại vừa xác nhận: bot vừa tạo bị bỏ, tài khoản cũ còn nguyên.
+  const net = network(ask, done);
+  const { bridge, kenh, dir } = setup(net);
+  bridge.emit("command", order("login", { ref: "n1" }));
+  bridge.emit("command", order("login_cancel", { ref: "n1" }));
+  while (kenh.logins.size) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(bridge.of("login_done")[0].code, "cancelled");
+  assert.deepEqual(fs.readdirSync(dir), ["account.json"]);
+});
+
+test("nối từ web: bộ não vừa tắt đúng lúc quét xong thì bỏ bot của người mới, người cũ vẫn giữ bot", async () => {
+  for (const [peer, files] of [[PEER2, ["account.json"]], [PEER, ["account.json"]]]) {
+    const { kenh, bridge, dir } = setup(network(...scan("q1", BOT2, "t2", peer)));
+    kenh.serve = () => {};
+    const write = bridge.write.bind(bridge);
+    bridge.write = (line) => line.type !== "login_done" && write(line);
+    bridge.emit("command", order("login", { ref: "n1" }));
+    while (kenh.logins.size) await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(fs.readdirSync(dir), files);
+    assert.deepEqual(kenh.accounts.map((entry) => entry.saved.token), [peer === PEER ? "t2" : "t"]);
+  }
+});
+
+test("nối từ web: quá số lượt cùng lúc thì báo bận; bộ não nối lại thì bỏ các lượt cũ", async () => {
+  const net = { calls: [], fetchImpl: async (url) => Response.json(url.includes("get_bot_qrcode") ? { qrcode: "q", qrcode_img_content: "link" } : { status: "wait" }),
+    sleep: () => new Promise((resolve) => setImmediate(resolve)) };
+  const { kenh, bridge } = setup(net);
+  for (let n = 1; n <= 6; n += 1) bridge.emit("command", order("login", { ref: `n${n}` }));
+  assert.deepEqual(bridge.of("login_done"), [{ type: "login_done", ref: "n6", code: "busy", ok: false }]);
+  bridge.emit("connect");
+  while (kenh.logins.size) await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(bridge.of("login_done").slice(1).map((line) => line.code), Array(5).fill("cancelled"));
+});
+
+test("bỏ bot của một người: xóa file, thôi nhận tin, báo lại danh sách kể cả khi không còn bot nào của họ", async () => {
+  const { kenh, bridge, dir, bot } = setup(network(), { second: { ...account(), bot_id: BOT2, token: "t2", owner: THREAD2 } });
+  kenh.receive(bot(), raw);
+  bridge.emit("command", order("logout", { owner: THREAD }));
+  assert.deepEqual(fs.readdirSync(dir), ["account-2.json"]);
+  assert.deepEqual([kenh.accounts.map((entry) => entry.name), kenh.routes.size], [["account-2.json"], 0]);
+  bridge.emit("command", order("logout", { owner: THREAD }));
+  assert.deepEqual(bridge.of("accounts").map((line) => line.accounts.map((row) => row.owner)), [[THREAD2], [THREAD2]]);
+});
+
+test("lệnh nối và bỏ sai khuôn thì bỏ", () => {
+  for (const [line, drop] of [[{ type: "login" }, "bad_ref"], [{ type: "login", ref: "../x" }, "bad_ref"], [{ type: "login_cancel", ref: 5 }, "bad_ref"],
+    [{ type: "logout", owner: PEER }, "bad_owner"], [{ type: "logout" }, "bad_owner"]]) {
+    assert.deepEqual(core.parseCommand(JSON.stringify({ v: 1, ...line })), { drop });
+  }
 });

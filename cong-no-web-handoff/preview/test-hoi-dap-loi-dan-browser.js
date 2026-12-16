@@ -191,6 +191,7 @@ test('Lời dặn cho bot: bot tắt thì báo lỗi, ô khóa, không lưu đư
 test('Lời dặn cho bot: người dùng không có nút; thanh thu hẹp thì nút chỉ còn biểu tượng', async () => {
   await withPage({ role: 'user' }, async (page, state) => {
     assert.equal(await page.locator('#hdt-ld-mo').isVisible(), false);
+    assert.equal(await page.getByRole('link', { name: 'Hỏi qua WeChat' }).getAttribute('href'), '/noi-wechat.html');   // dòng này ai cũng có
     assert.equal(state.reads, 0);
   });
   await withPage({}, async page => {
@@ -198,7 +199,9 @@ test('Lời dặn cho bot: người dùng không có nút; thanh thu hẹp thì 
     await page.waitForFunction(() => document.getElementById('hoi-dap-trang').dataset.ls === 'thu');
     const box = await page.locator('#hdt-ld-mo').boundingBox();
     assert.ok(box.width <= 40 && box.height === 40, JSON.stringify(box));
-    assert.equal(await page.locator('.hdt-ls-ld-chu').evaluate(node => node.getBoundingClientRect().width <= 1), true);
+    const link = await page.getByRole('link', { name: 'Hỏi qua WeChat' }).boundingBox();
+    assert.ok(link.width <= 40 && link.height === 40, JSON.stringify(link));
+    assert.deepEqual(await page.locator('.hdt-ls-ld-chu').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width <= 1)), [true, true]);
   });
 });
 
