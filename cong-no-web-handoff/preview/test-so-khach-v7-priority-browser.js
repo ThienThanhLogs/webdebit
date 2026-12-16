@@ -34,7 +34,7 @@ test('Handoff: kích thước, vị trí, năm cột phiếu và một cột tuy
     assert.deepEqual(await page.locator('.ledger-head th').allTextContents(), ['STT', 'Số container', 'Hãng tàu', 'Shipper', 'Ngày chuyến', 'Tuyến', 'Đơn giá', 'Nâng hạ', 'Khác', 'Thành tiền']);
     // Năm cột phiếu và cột nút hủy/xóa ở cuối (NUT-XOA-DONG-01).
     assert.equal(await page.locator('.pay-list tr.pay-row').first().locator('td').count(), 6);
-    assert.deepEqual(await page.locator('.pay-list thead th').allTextContents(), ['Ngày', 'Hình thức', 'Số tiền', 'Ghi chú', 'Trừ nợ vào tháng', 'Thao tác']);
+    assert.deepEqual(await page.locator('.pay-list thead th').allTextContents(), ['Ngày thu', 'Hình thức', 'Số tiền', 'Ghi chú', 'Trừ nợ vào tháng', 'Thao tác']);
     assert.equal(await page.locator('.trip-list .route-cell').count(), 8);
     // Bảng giá, VAT | Làm mới, Debit note (SO-GON-06 sửa đổi 4/12/2026); nút Phụ phí thôi có từ COT-PHU-PHI-02,
     // "+ Cột phí" đứng ngoài nhóm công cụ, cạnh tên bảng.

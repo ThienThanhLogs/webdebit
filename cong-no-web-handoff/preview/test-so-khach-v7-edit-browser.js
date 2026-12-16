@@ -506,10 +506,10 @@ test('bàn phím: Enter trên ô mở sửa; 1280×720 không cuộn ngang', asy
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
 }));
 
-// Audit UX 31/10/2026 (đợt 1): Esc đóng bảng Lịch sử, tiêu điểm về nút "Lịch sử"; Esc trong ô đang sửa chỉ bỏ sửa ô đó.
-test('Lịch sử: Esc đóng bảng và trả tiêu điểm về nút Lịch sử; Esc trong ô đang sửa không đóng bảng', async () => withPage(async ({ page }) => {
+// Audit UX 31/10/2026 (đợt 1): Esc đóng bảng Lịch sử, tiêu điểm về nút ⋯ (menu đã đóng khi chọn Lịch sử); Esc trong ô đang sửa chỉ bỏ sửa ô đó.
+test('Lịch sử: Esc đóng bảng và trả tiêu điểm về nút ⋯; Esc trong ô đang sửa không đóng bảng', async () => withPage(async ({ page }) => {
   const panel = page.locator('#history-panel');
-  const toggleFocused = () => page.evaluate(() => document.activeElement?.classList.contains('history-toggle'));
+  const toggleFocused = () => page.evaluate(() => document.activeElement?.matches('.page-more > summary'));
   if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
   await page.locator('.history-toggle').click();
   await panel.waitFor();
@@ -523,7 +523,9 @@ test('Lịch sử: Esc đóng bảng và trả tiêu điểm về nút Lịch s�
   assert.equal(await page.locator('.history-toggle').getAttribute('aria-expanded'), 'false');
   assert.equal(await toggleFocused(), true);
   await page.keyboard.press('Enter');
+  await page.locator('.history-toggle').click();
   await panel.waitFor();
+  assert.equal(await page.locator('.page-more').evaluate(node => node.open), false, 'chọn Lịch sử thì menu đóng lại');
   await page.locator('.history-close').click();
   await panel.waitFor({ state: 'hidden' });
   assert.equal(await toggleFocused(), true);
@@ -653,9 +655,10 @@ test('danh sách phiếu thu: khoản thu Sheet trước, phiếu web sau; ngày
 
 test('mở từ Việc cần làm (?loc=thieu-gia): tô chuyến thiếu giá, nhảy tới dòng, bỏ đánh dấu; không ẩn dòng nào', async () => withPage(async ({ page }) => {
   await page.locator('.loc-bar').waitFor();
-  assert.match(await page.locator('.loc-bar').innerText(), /1 chuyến thiếu đơn giá/);
-  assert.equal(await page.locator('tr.loc-hit').count(), 1);
-  assert.equal(await page.locator('tr.loc-hit').getAttribute('data-row'), 'trip-12');
+  assert.match(await page.locator('.loc-bar').innerText(), /^2 chuyến thiếu đơn giá ở T9\/2026, chưa cộng vào Phát sinh/);
+  // Cả dòng sổ gốc lẫn chuyến nhập trên web: con số khớp nhãn "n chưa giá" cạnh Phát sinh.
+  assert.deepEqual(await page.locator('tr.loc-hit').evaluateAll(rows => rows.map(row => row.dataset.row)), ['legacy-21', 'trip-12']);
+  assert.match(await page.locator('.month-missing').innerText(), /2 chưa giá/);
   assert.equal(await page.locator('tr[data-row="trip-11"]').count(), 1);
   await page.locator('.loc-next').click();
   await page.locator('.loc-clear').click();

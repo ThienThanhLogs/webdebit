@@ -80,9 +80,9 @@ test('chuyến đã sang tháng khác từ lúc có liên kết: mở theo thán
   await page.locator('tr.loc-hit').waitFor();
   assert.equal(await page.locator('.month-chip.on').getAttribute('data-month'), '2026-09');
   await page.locator('.month-chip:not(.on)').first().click();
-  await page.locator('.loc-month').waitFor();
-  assert.match(await page.locator('.loc-bar').innerText(), /1 chuyến mở từ Việc cần làm[\s\S]*Đến T9\/2026/);
-  await page.locator('.loc-month').click();
+  await page.locator('.loc-go').waitFor();
+  assert.match(await page.locator('.loc-bar').innerText(), /T8\/2026 không có chuyến mở từ Việc cần làm\. T9\/2026 còn 1 chuyến[\s\S]*Xem T9\/2026/);
+  await page.locator('.loc-go').click();
   await page.locator('tr.loc-hit').waitFor();
   assert.equal(await page.locator('.month-chip.on').getAttribute('data-month'), '2026-09');
 }, world => { world.month = '2026-08'; world.query = '&chuyen=11&mo=viec'; world.trips.push({ ...world.trips[0], id: 77, month: '2026-08-01', event_date: '2026-08-10' }); }));

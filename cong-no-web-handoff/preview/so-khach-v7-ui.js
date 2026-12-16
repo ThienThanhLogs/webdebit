@@ -241,8 +241,8 @@
     // SK-N1: vẽ lại (sau mỗi lần sửa) giữ chỗ cuộn ngang của bảng chuyến rộng, không nhảy về cột đầu.
     const scrollX = new Map([...root.querySelectorAll?.('.trip-body-scroll') ?? []].map(box => [box.closest('section')?.id, box.scrollLeft]));
     // Một thanh đầu sổ (góp ý người dùng 23/10/2026): tên khách, Lịch sử, tổng còn nợ.
-    // Bản live: đầu trang một dòng = tên khách ▾ (so-khach-v7-head-ui.js, phần đó cũng dời ô tìm khách lên thanh trên), Tổng còn nợ,
-    // nút chính "Ghi phiếu thu" và nút phụ Lịch sử (SO-GON-04 L7). Phần còn lại của sổ — dải nút việc chờ và "Làm mới" (không dính),
+    // Bản live: đầu trang một dòng = tên khách ▾ (so-khach-v7-head-ui.js, phần đó cũng dời ô tìm khách lên thanh trên), Còn nợ hiện tại
+    // của cả sổ (soát UX 17/12/2026 mục 4: số phải thấy ngay, trước đây nằm trong menu ⋯) và menu ⋯ có Lịch sử. Phần còn lại của sổ — dải nút việc chờ và "Làm mới" (không dính),
     // các bảng tháng — nằm trong #the-so.
     const moreOpen = root.querySelector('.page-more')?.open;
     const liveControls = live && document.querySelector('#live-controls');
@@ -252,8 +252,8 @@
     const history = `<button class="history-toggle" aria-expanded="${historyOpen}" aria-controls="history-panel">Lịch sử</button>`;
     const total = `<div class="head-item total"><span>Tổng còn nợ (mọi tháng)</span><strong>${view.total}</strong></div></div>`;
     const head = live
-      ? `<div class="book-head">${view.pageHead}<details class="page-more"${moreOpen ? ' open' : ''}><summary aria-label="Thêm: Lịch sử, Tổng còn nợ">⋯</summary>`
-        + `<div class="page-more-menu">${history}<div class="head-item total"><span>Tổng còn nợ (mọi tháng)</span><strong>${view.total}</strong></div></div></details>${view.entryButton}</div>`
+      ? `<div class="book-head">${view.pageHead}<div class="head-item total" title="Tổng còn nợ của sổ, gộp mọi tháng"><span>Còn nợ hiện tại</span><strong>${view.total}</strong></div>`
+        + `<details class="page-more"${moreOpen ? ' open' : ''}><summary aria-label="Thêm: Lịch sử">⋯</summary><div class="page-more-menu">${history}</div></details>${view.entryButton}</div>`
       : `<div class="book-head"><h1>Sổ khách · ${escape(view.customer)}</h1>${history}${view.sheetButton ?? ''}${total}`;
     const pay = index => !live && index >= 9 && index <= 11;
     // COT-PHU-PHI-02: tên cột phí riêng là nút mở menu "Cột X · áp dụng cho mọi sổ" (dời, ẩn); cột Khác giữ chữ.
@@ -469,13 +469,13 @@
     let bookFeeIds = [];
     // SO-GON-07 (sửa đổi 25/11/2026, người dùng chọn A; SK-G7): tháng đang mở hiện đủ cột phụ phí riêng để gõ thẳng vào lưới như
     // Sheet; tháng khóa ẩn cột riêng không có khoản nào trong tháng. Cấu hình cột của sổ (feeColumnIds) giữ nguyên. Nút ở thanh
-    // bảng chuyến đổi tạm cho tháng đang xem (feeOverride), đổi tháng hay tải lại thì về mặc định; không nhớ theo trình duyệt nữa
-    // để mọi máy thấy cùng một bảng (khóa cũ 'so-khach.cot-phi-trong' bị xóa).
+    // bảng chuyến đổi cho mọi tháng của lần mở sổ này (feeOverride; trước 17/12/2026 đổi tháng là mất, so hai tháng phải bấm lại),
+    // tải lại thì về mặc định; không nhớ theo trình duyệt để mọi máy thấy cùng một bảng (khóa cũ 'so-khach.cot-phi-trong' bị xóa).
     let shownFeeIds = [];
     let oceanId = null, shownCols = [];   // COT-CUOC-TAU-01: xem feeView ở so-khach-v7-phi-model.js
     const columnName = col => model.PART_NAMES[col] ?? feeTypeName(col);
     let feeEmpty = 0, feeShowAll = false;
-    let feeOverride = null;   // { month, showAll } khi người dùng bấm nút ở tháng đang xem
+    let feeOverride = null;   // true | false khi người dùng đã bấm nút; null: theo mặc định của từng tháng
     try { localStorage.removeItem('so-khach.cot-phi-trong'); } catch { /* trình duyệt chặn lưu: không có gì để xóa */ }
     let feeTypes = [];
     const feeTypeName = id => feeTypes.find(type => Number(type.id) === Number(id))?.name ?? `Loại #${id}`;
@@ -567,7 +567,7 @@
       const shownKey = ctx.shownMonthKey(data);
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
-      const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), feeOverride?.month === shownKey ? feeOverride.showAll : null);
+      const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), feeOverride);
       ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
       // Sổ có cột Cước tàu: tháng đang xem chỉ một shipper thì cột Shipper nhường chỗ cho các cột tiền; tháng có hai shipper thì hiện.
       const ofMonth = row => monthKey(row?.month ?? row?.event_date) === shownKey;
@@ -700,7 +700,7 @@
       get feeTypes() { return feeTypes; }, set feeTypes(value) { feeTypes = value; },
       get feeColumnIds() { return feeColumnIds; }, get bookFeeIds() { return bookFeeIds; }, get shownFeeIds() { return shownFeeIds; }, get shownCols() { return shownCols; }, get oceanId() { return oceanId; }, get feeEmpty() { return feeEmpty; }, get feeShowAll() { return feeShowAll; },
       toggleFeeColumns: () => {
-        feeOverride = { month: ctx.shownMonthKey(snapshot), showAll: !feeShowAll };
+        feeOverride = !feeShowAll;
         redraw();
       }, get snapshot() { return snapshot; },
       get historyOpen() { return historyOpen; }, set historyOpen(value) { historyOpen = value; },

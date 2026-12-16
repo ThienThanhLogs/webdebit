@@ -93,12 +93,14 @@
     const note = status === 'duyet' ? `Chuyến mới từ Sheet, chưa tính vào nợ cho tới khi duyệt${why ? ` (${why})` : ''}.`
       : status === 'khac' ? `Sheet có chuyến này nhưng chưa nối được vào sổ (${sheetTag || 'chưa rõ'}).`
         : status === 'chua' ? 'Chưa có giá nên chưa tính vào nợ.'
-          : sheetTag ? `Sheet ghi khác ở: ${sheetTag}. Sổ vẫn tính theo số đang hiện.`
+          : sheetTag ? row.querySelector('.sheet-tag').dataset.note ?? ''
             : rowTag?.classList.contains('review') ? 'Đang chờ kiểm, chưa tính vào nợ.'
               : rowTag?.classList.contains('rejected') ? 'Đã loại, không tính vào nợ.' : '';
+    // Phụ phí phát sinh chưa có trong Thành tiền: màn hẹp không vẽ nhãn ở ô Khác nên nói ở đây.
+    const pending = row.querySelector('.ps-chip')?.dataset.note ?? '';
     const stt = textOf(cells[0]);
     return { title: textOf(cells[at('Số container')]), sub: `${stt === '–' ? 'Phí lẻ' : `Chuyến ${stt}`} · ${textOf(cells[at('Ngày chuyến')])}`,
-      infos, money, note };
+      infos, money, note: [note, pending].filter(Boolean).join(' ') };
   }
 
   function ensureSheet() {

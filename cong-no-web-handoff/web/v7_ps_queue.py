@@ -290,12 +290,18 @@ def project_ps(snapshot: dict, ledger: dict, customers: list[dict], fee_types: l
             if result["row"].get(field) and not any(x.get("fee_type_id") in covered for x in target["lines"]):
                 review.append(public(result, status))
     # PS-HOI-01: dòng người đã trả lời "Không thu, hết báo" không hiện nữa tới khi ô PS hoặc tiền chuyến trên web đổi.
+    # `waived`: khoản đã trả lời "Không tính khách", để ô Khác ghi "không tính" chứ không trống như chuyến không có khoản nào.
+    waived = []
     if not include_kept:
-        review = [r for r in review if not (r["keepable"] and kept(ledger, "ps", r["target_kind"], r["target_id"],
-                  r["source_fingerprint"], ps_web_value(ledger, r["target_kind"], r["target_id"])))
+        def answered(r: dict) -> bool:
+            return r["keepable"] and kept(ledger, "ps", r["target_kind"], r["target_id"], r["source_fingerprint"],
+                                          ps_web_value(ledger, r["target_kind"], r["target_id"]))
+        waived = [{k: r[k] for k in ("target_kind", "target_id", "ps_total")}
+                  for r in review if r["status"] == "WEB_NO_FEE" and answered(r)]
+        review = [r for r in review if not answered(r)
                   and not (r["closable"] and source_kept(ledger, "ps", r["source_fingerprint"]))]
     return {"snapshot_sha256": snapshot["sha256"], "snapshot_created_at": (snapshot.get("runner") or {}).get("created_at"),
-            "ready": ready, "review": review, "ready_count": len(ready), "review_count": len(review)}
+            "ready": ready, "review": review, "waived": waived, "ready_count": len(ready), "review_count": len(review)}
 
 
 def auto_ps(ps: dict[str, Any]) -> list[dict[str, Any]]:

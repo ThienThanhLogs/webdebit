@@ -92,8 +92,9 @@ test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; đầu 
     assert.equal(await button.getAttribute('title'), name);
   }
   assert.match(await page.locator('.trip-tools .vat-settings-open').getAttribute('aria-label'), /^VAT 8%: /);
-  // Cùng cỡ với ba nút hình đang có.
-  const sizes = await page.locator('.trip-tools > button').evaluateAll(nodes => [...new Set(nodes.map(node => `${node.offsetWidth}x${node.offsetHeight}`))]);
+  // Cùng cỡ với ba nút hình đang có; nút VAT có chữ trạng thái nên chỉ cùng chiều cao.
+  assert.equal(await page.locator('.trip-tools > .vat-settings-open').evaluate(node => node.offsetHeight), 36);
+  const sizes = await page.locator('.trip-tools > button:not(.vat-settings-open)').evaluateAll(nodes => [...new Set(nodes.map(node => `${node.offsetWidth}x${node.offsetHeight}`))]);
   assert.deepEqual(sizes, ['36x36']);
   assert.equal(await page.locator('.book-settings, .settings-menu, .book-bar > .book-tools').count(), 0);
   assert.equal(await page.locator('.page-more-menu > .presence-toggle').count(), 1);
