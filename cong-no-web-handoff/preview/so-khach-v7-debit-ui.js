@@ -364,7 +364,7 @@
     dialog.querySelector('.debit-excel').textContent = narrow() ? 'Gửi Excel' : 'Tải Excel';
     const missing = doc.rows.filter(row => !row.feeOnly && row.amount === null).length;
     dialog.querySelector('.debit-status').textContent = [doc.originLabel, `${doc.total.count} container`, `${dotted(doc.total.amount)} đ`,
-      missing ? `${missing} chuyến chưa có giá` : ''].filter(Boolean).join(' · ');
+      missing ? `${missing} chuyến chưa có giá` : '', doc.oceanMissing ? `${doc.oceanMissing} chuyến chưa nhập cước tàu` : ''].filter(Boolean).join(' · ');
     const target = dialog.querySelector('.debit-preview')?.contentDocument;
     if (target) {
       if (!target.querySelector('.debit-root')) {
