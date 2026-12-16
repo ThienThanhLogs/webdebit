@@ -270,6 +270,7 @@ GET_HANDLERS: dict[str, GetRoute] = {
     v7_bot_zalo.PATH: _no_query(lambda runner, actor: v7_bot_zalo.overview(actor)),   # trang Bot Zalo, chỉ quản lý
     v7_bot_zalo.VIEW_PATH: lambda parts, runner, actor: v7_bot_zalo.view(parts.query, actor),
     v7_bot_zalo.GROUPS_PATH: _no_query(lambda runner, actor: v7_bot_zalo.groups(actor)),   # trang Bot Zalo: nhóm của nick
+    v7_bot_zalo.BAD_PATH: _no_query(lambda runner, actor: v7_bot_zalo.bad_answers(actor)),   # trang Bot Zalo: câu bot trả lời hỏng
     # Số đệm menu Quản trị: ba nguồn của Việc cần làm, chỉ phần hàm đếm cần.
     "/api/v7/todo-badge": lambda parts, runner, actor: (
         200, v7_todo_badge.handle_get(parts.query, runner, v7_api_state.READS, v7_api_state.INBOX, actor)),
