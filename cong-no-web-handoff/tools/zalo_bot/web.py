@@ -31,6 +31,7 @@ lại); khuôn và cách làm ở `ghim.py`.
 Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): `web_ask` và `web_open` nhận thêm `"cuoc":"<16 hex>"` (mã cuộc trang đặt). Có mã thì ngữ
 cảnh và kết quả tra của câu trước theo từng cuộc (không theo login), và lượt vừa trả lời được ghi vào cuộc trước khi gửi về;
 `web_chats`, `web_chat`, `web_chat_del` đọc, xóa cuộc. Khuôn và cách lưu ở `cuoc.py`. Không có mã (trang cũ) thì như trước.
+`noi_*` của trang Nối WeChat (chỉ bộ não bot WeChat dùng): khuôn ở `noi_wechat.py`.
 `zalo_tong_quan`, `zalo_cuoc`, `zalo_gui`, `zalo_anh` của trang Bot Zalo (chỉ quản lý): khuôn ở `trang_zalo.py`; `zalo_cau_hong`: `cau_hong.py`.
 
 `web_flag` là nút "Báo sai" dưới một câu trả lời (chốt 4/12/2026): bộ não ghi một dòng nhật ký `outcome: "flagged"` cùng `ref` của
@@ -69,6 +70,7 @@ from . import (
     model,
     nghi,
     nhom_zalo,
+    noi_wechat,
     protocol,
     thu_loi_dan,
     tools,
@@ -121,7 +123,8 @@ class Flag:
 def parse(line: bytes) -> (Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.Unpin | ghim.Open | cuoc.ListChats | cuoc.GetChat
                           | cuoc.DeleteChat | trang_zalo.Overview | trang_zalo.ViewChat | trang_zalo.Send | trang_zalo.ViewPhoto
                           | nhom_zalo.ListGroups | nhom_zalo.Toggle | loi_dan.Read | loi_dan.Write | cham_hai_bo.Ask
-                          | cham_van_phong.Judge | thu_loi_dan.Read | thu_loi_dan.Start | cau_hong.View):
+                          | cham_van_phong.Judge | thu_loi_dan.Read | thu_loi_dan.Start | cau_hong.View
+                          | noi_wechat.Mine | noi_wechat.Everyone | noi_wechat.Allow):
     """Một dòng từ API → `Ping`, `Ask` hoặc `Flag`. Sai khuôn: `ProtocolError` với mã ngắn, không chứa dữ liệu của dòng."""
     if len(line) > MAX_LINE:
         raise ProtocolError("line_too_long")
@@ -158,7 +161,8 @@ def parse(line: bytes) -> (Ping | Ask | Flag | ghim.ListPins | ghim.Pin | ghim.U
         return Flag(data["ref"], login)
     other = (ghim.parse(kind, data, login) or cuoc.parse(kind, data, login) or trang_zalo.parse(kind, data, login)
              or nhom_zalo.parse(kind, data, login) or loi_dan.parse(kind, data, login) or cham_hai_bo.parse(kind, data, login)
-             or cham_van_phong.parse(kind, data, login) or thu_loi_dan.parse(kind, data, login) or cau_hong.parse(kind, data, login))
+             or cham_van_phong.parse(kind, data, login) or thu_loi_dan.parse(kind, data, login) or cau_hong.parse(kind, data, login)
+             or noi_wechat.parse(kind, data, login))
     if other is not None:
         return other
     raise ProtocolError("bad_type")
@@ -318,6 +322,8 @@ class WebChannel:
                 writer.write(await nhom_zalo.handle(self, event))    # trang Bot Zalo: nhóm của nick, bật/tắt bot từng nhóm
             elif isinstance(event, cau_hong.EVENTS):
                 writer.write(await cau_hong.handle(self, event))     # trang Bot Zalo: câu bot trả lời hỏng ở mọi cổng
+            elif isinstance(event, noi_wechat.EVENTS):
+                writer.write(await noi_wechat.handle(self, event))   # trang Nối WeChat: quét QR, ai được dùng
             elif isinstance(event, loi_dan.EVENTS):
                 writer.write(await loi_dan.handle(self, event))      # lời dặn thêm của quản lý (HOI-LOI-DAN-01)
             elif isinstance(event, cham_hai_bo.EVENTS):

@@ -105,7 +105,7 @@ test('Review #676: số nghi nhầm đơn vị phải bấm "Đúng số này"; 
   assert.match(text, /Dòng 1: 05\/01\/2026 \(5 tháng 1\) \(kiểm ngày\/tháng\)/);
   await drawer(page).locator('.paste-receipts').fill(`5/10/2026\t3.000.000\n${today}\t3.000.000`);
   assert.match(await preview.innerText(), /Các phiếu nằm ở 2 tháng/);
-  assert.match(await preview.innerText(), /Dòng 1 nằm ở tháng đang khóa; phiếu vẫn ghi được\./);
+  assert.doesNotMatch(await preview.innerText(), /khóa/);
 }, world => {
   world.total = '10000000';
   // Sổ đã có phiếu 5.000.000 đ hôm nay: dòng cùng số trong ±3 ngày là "có thể đã ghi".

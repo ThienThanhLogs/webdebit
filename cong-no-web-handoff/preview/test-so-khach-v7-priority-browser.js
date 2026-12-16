@@ -36,9 +36,9 @@ test('Handoff: kích thước, vị trí, năm cột phiếu và một cột tuy
     assert.equal(await page.locator('.pay-list tr.pay-row').first().locator('td').count(), 6);
     assert.deepEqual(await page.locator('.pay-list thead th').allTextContents(), ['Ngày', 'Hình thức', 'Số tiền', 'Ghi chú', 'Trừ nợ vào tháng', 'Thao tác']);
     assert.equal(await page.locator('.trip-list .route-cell').count(), 8);
-    // Bảng giá, VAT | Làm mới, ổ khóa, Debit note (SO-GON-06 sửa đổi 4/12/2026); nút Phụ phí thôi có từ COT-PHU-PHI-02,
+    // Bảng giá, VAT | Làm mới, Debit note (SO-GON-06 sửa đổi 4/12/2026); nút Phụ phí thôi có từ COT-PHU-PHI-02,
     // "+ Cột phí" đứng ngoài nhóm công cụ, cạnh tên bảng.
-    assert.equal(await page.locator('.trip-tools button').count(), 5);
+    assert.equal(await page.locator('.trip-tools button').count(), 4);
     assert.equal(await page.locator('.trip-toolbar > .fee-col-add').count(), 1);
     assert.equal(await page.locator('.month-missing').innerText(), 'ⓘ 2 chưa giá');
     assert.equal(await page.locator('#demo-banner').isVisible(), true);
@@ -188,7 +188,7 @@ test('Ưu tiên: 1265px có ba cột phí; màn hẹp chỉ cuộn ngang trong v
     assert.equal(await page.locator('.ledger-head .fee-h').count(), 4);
   }
   await shot('uu-tien-390');
-}, world => { world.feeColumns = [1, 2, 3]; }));
+}, world => { world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-09-01'; }));
 
 // Đo 12/11/2026 trên hao ở 390px: khối tổng tháng xếp dọc nhưng flex-basis 420px thành chiều cao, Còn nợ cuối tháng cách
 // ba dòng trên ~250px; dải menu 76px ăn 1/5 bề ngang. Điện thoại: khối cao theo nội dung, menu chỉ còn nút ☰ ở đầu sổ.
@@ -456,10 +456,7 @@ test('Sửa tham chiếu phiếu máy ghi: ô sửa không có mã, lưu vẫn g
   const sent = (await saved).postDataJSON();
   assert.equal(sent.pid, 'PH-002');
   assert.equal(sent.reference, 'Sheet #' + '5bd3cb'.repeat(10) + ': khách chuyển thiếu · ngày theo cuối tháng khối Sheet');
-}, world => {
-  payWorld(world);
-  world.locks = [{ month: '2026-09-01', locked: false }];
-}));
+}, payWorld));
 
 test('Bảng chuyến 1280: tổng phụ phí đậm không dính mép, sổ có Shipper và ba cột riêng không tràn ngang', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -485,6 +482,7 @@ test('Bảng chuyến 1280: tổng phụ phí đậm không dính mép, sổ có
     { id: 21, name: 'Ghép', kind: 'service', sign: 'positive', active: true, sort: 21 },
     { id: 22, name: 'Health + KĐ', kind: 'service', sign: 'positive', active: true, sort: 22 });
   world.feeColumns = [20, 21, 22];
+  world.todayMonth = '2026-09-01';   // tháng hiện tại hiện cả cột phí trống (SO-GON-07)
   world.legacy[1].fee_lines = [{ id: 501, fee_type_id: 9, amount_vnd: '17000000', note: null }];
   world.legacy[1].current.other_fee_vnd = '17000000';
 }));
@@ -616,10 +614,9 @@ test('Gói 8: nút phụ không khung khi đứng yên, mép trái và mép ph�
         return Math.round(range.getBoundingClientRect().left);
       };
       const right = el => Math.round(el.getBoundingClientRect().right);
-      const quiet = ['.trip-tools button:not(.month-lock)', '.page-more>summary', '.fee-col-add', '.pay-list .row-more', '.trip-list .row-more'];
+      const quiet = ['.trip-tools button', '.page-more>summary', '.fee-col-add', '.pay-list .row-more', '.trip-list .row-more'];
       return {
         quiet: quiet.map(selector => [selector, [...document.querySelectorAll(selector)].map(line).filter(color => color !== 'rgba(0, 0, 0, 0)')]),
-        lock: line(q('.trip-tools .month-lock')),
         left: [textLeft(q('.customer-switch')), textLeft(q('.month-prior')), textLeft(q('.trip-toolbar h3')), textLeft(q('.ledger-head .columns th')),
           Math.round(q('.row-pick').getBoundingClientRect().left)],
         right: [right(q('.page-more>summary')), right(q('.pay-list .row-more')), right(q('.trip-tools button:last-child')),
@@ -630,7 +627,6 @@ test('Gói 8: nút phụ không khung khi đứng yên, mép trái và mép ph�
       };
     });
     assert.deepEqual(got.quiet.filter(([, framed]) => framed.length), [], `${width}: nút phụ không khung khi đứng yên`);
-    assert.notEqual(got.lock, 'rgba(0, 0, 0, 0)', 'ổ khóa tháng giữ khung');
     assert.ok(Math.max(...got.left) - Math.min(...got.left) <= 1, `${width}: mép trái thẳng hàng ${got.left}`);
     assert.ok(Math.max(...got.right) - Math.min(...got.right) <= 1, `${width}: mép phải thẳng hàng ${got.right}`);
     assert.equal(got.signs.cells, 0, 'không còn cột dấu riêng');

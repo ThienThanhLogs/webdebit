@@ -2,12 +2,14 @@
    Claude, ChatGPT; bấm mở hộp giữa màn (<dialog>) rộng 600px: giải thích một câu, ô gõ, đếm chữ, người sửa lần cuối, mục gập các
    lần sửa trước, Thôi / Lưu ở chân. Thanh thu hẹp thì nút chỉ còn biểu tượng. Màu theo token và --hdt-* của hoi-dap-trang.css. */
 .hdt-ls-chan{flex:none;padding:8px;border-top:1px solid var(--line)}
+.hdt-ls-chan + .hdt-ls-chan{padding-top:0;border-top:0}   /* dòng "Hỏi qua WeChat" (mọi người) đứng trên, cùng một chân */
 .hdt-ls-ld{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 8px;border:0;border-radius:var(--radius);background:transparent;
   color:var(--ink-2);font-size:14px;text-align:left;white-space:nowrap;overflow:hidden}
 .hdt-ls-ld:hover{background:var(--line-soft);color:var(--ink)}
 .hdt-ls-ld svg{width:18px;height:18px}
 @media (min-width:761px){
   .hdt[data-ls="thu"] .hdt-ls-chan{padding:8px 6px}
+  .hdt[data-ls="thu"] .hdt-ls-chan + .hdt-ls-chan{padding-top:0}
   .hdt[data-ls="thu"] .hdt-ls-ld{justify-content:center;padding:0}
   .hdt[data-ls="thu"] .hdt-ls-ld-chu{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 }

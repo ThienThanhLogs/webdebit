@@ -1,8 +1,8 @@
-/* Trình duyệt (Playwright) cho khung "Ghi phiếu thu" có bước xem lại, băng kết quả, "Hủy phiếu vừa ghi" và câu hỏi trước khi
- * khóa/mở khóa tháng (SO-GON-04, specs/v7-so-khach-ux-dot-2.md, PR 2b). Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
+/* Trình duyệt (Playwright) cho khung "Ghi phiếu thu" có bước xem lại, băng kết quả, "Hủy phiếu vừa ghi"
+ * (SO-GON-04, specs/v7-so-khach-ux-dot-2.md, PR 2b). Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, todayMonth, withPage, posts, viewMonth, settled } = require('./so-khach-v7-browser-world');
+const { clock, withPage, posts, settled } = require('./so-khach-v7-browser-world');
 
 const today = `${clock.slice(8, 10)}/${clock.slice(5, 7)}/${clock.slice(0, 4)}`;
 const thisMonth = `${Number(clock.slice(5, 7))}/${clock.slice(0, 4)}`;
@@ -254,30 +254,6 @@ test('Hủy phiếu vừa ghi: mở dòng hủy có lý do điền sẵn; lý do
   assert.equal(posts(world).at(-1)[1].reason, 'Ghi nhầm, hủy ngay sau khi ghi');
   assert.match(await page.locator('.void-summary').innerText(), /1 phiếu đã hủy/);
 }));
-
-test('Khóa / mở khóa tháng: hỏi một câu dưới nút; Thôi hay Esc không gửi lệnh; Khóa tháng mới gửi', async () => withPage(async ({ page, world }) => {
-  const key = todayMonth.slice(0, 7), short = Number(key.slice(5));
-  await viewMonth(page, key);
-  const lock = page.locator(`.month-lock[data-month="${todayMonth}"]`);
-  await lock.click();
-  const ask = page.locator('.lock-ask');
-  // Khóa tháng 24/10/2026: tháng khóa không còn "sửa tiền thành dòng điều chỉnh"; muốn sửa thì mở khóa, phiếu thu vẫn ghi.
-  assert.match(await ask.innerText(), new RegExp(`Khóa tháng ${short}\\/${key.slice(0, 4)}\\? Sau khi khóa, sửa giá, phụ phí, chuyến hay điều chỉnh phải mở khóa lại; phiếu thu vẫn ghi được\\.`));
-  assert.doesNotMatch(await ask.innerText(), /dòng điều chỉnh/);
-  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('lock-yes')), true);
-  await ask.locator('.lock-no').click();
-  assert.equal(await page.locator('.lock-ask').count(), 0);
-  assert.equal(await lock.evaluate(button => document.activeElement === button), true, 'tiêu điểm về ổ khóa');
-  await lock.click();
-  await page.keyboard.press('Escape');
-  assert.equal(await page.locator('.lock-ask').count(), 0);
-  await settled(page);
-  assert.equal(world.requests.length, 0);
-  await lock.click();
-  await page.locator('.lock-yes').click();
-  await settled(page);
-  assert.deepEqual(posts(world).map(([path, body]) => [path, body.month, body.locked]), [['/api/v7/months/lock', todayMonth, true]]);
-}, world => { world.locks = [{ month: '2026-09-01', locked: false }, { month: todayMonth, locked: false }]; }));
 
 test('Dán ảnh khi chưa mở khung: khung Ghi phiếu thu tự mở và giữ ảnh', async () => withPage(async ({ page }) => {
   await page.evaluate(async () => {

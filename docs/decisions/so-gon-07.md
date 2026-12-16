@@ -22,6 +22,8 @@ Bảng chuyến của Sổ khách (bản live), phương án A người dùng ch
 
 Thay (1). Người dùng chọn phương án A (chat, 25/11/2026), vì từ 1/12/2026 gõ phí tại ô trên web là đường nhập duy nhất (người nhập thôi gõ Sheet sổ nợ) và audit Sổ khách 25/11/2026 (SK-G7) thấy hai máy mở cùng sổ hiện 8 cột và 1 cột phí do lựa chọn nhớ theo trình duyệt.
 
+(Từ 16/12/2026, [`BO-KHOA-THANG-01`](bo-khoa-thang-01.md): "tháng đang mở" là tháng hiện tại, "tháng khóa" là tháng cũ.)
+
 1. **Tháng đang mở** (sổ đang dùng, tháng không khóa) hiện đủ cột phụ phí riêng của sổ, kể cả cột trống, để gõ thẳng vào lưới như Sheet. Bảng rộng hơn khung thì cuộn ngang; tên cột và Thành tiền vẫn dính (SK-N1).
 2. **Tháng khóa** ẩn cột riêng trống cả tháng như (1) cũ, cho gọn để đọc.
 3. Nút ở thanh bảng chuyến ("Ẩn n cột phí trống" / "Hiện n cột phí trống") chỉ đổi tạm cho tháng đang xem; đổi tháng hay tải lại thì về mặc định. **Không nhớ theo trình duyệt** nữa: mọi máy thấy cùng một bảng.

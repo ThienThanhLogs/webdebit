@@ -2482,6 +2482,9 @@ AS $function$
 DECLARE v_locked boolean;
 BEGIN
     IF p_month IS NULL OR extract(day FROM p_month) <> 1 THEN RAISE EXCEPTION 'INVALID_MONTH'; END IF;
+    -- BO-KHOA-THANG-01 (16/12/2026): khóa tháng chỉ chặn máy. Người đăng nhập luôn mang login dạng email (có @) nên ghi được ở mọi
+    -- tháng; máy, công cụ và actor lạ không có @ nên vẫn bị chặn.
+    IF position('@' in sokhach._actor()) > 0 THEN RETURN; END IF;
     SELECT locked INTO v_locked FROM sokhach.month_state
     WHERE customer_id = p_customer AND month = p_month;
     IF coalesce(v_locked, p_month <> date_trunc('month', p_now AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
@@ -4600,17 +4603,14 @@ BEGIN
             AND (t.container IS NULL OR t.container=''),
         'is_missing_price',p.unit_price_vnd IS NULL AND NOT
             (p.other_fee_vnd IS NOT NULL AND (t.container IS NULL OR t.container='')),
-        'editable',t.status='confirmed' AND NOT coalesce(ms.locked,t.debt_month <>
-            date_trunc('month',clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date),
-        'info_editable',NOT coalesce(ms.locked,t.debt_month <>
-            date_trunc('month',clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date))
+        -- BO-KHOA-THANG-01: người sửa được mọi tháng; khóa tháng (month_locks) chỉ để máy đọc.
+        'editable',t.status='confirmed','info_editable',true)
         ORDER BY t.debt_month,t.id),'[]'::jsonb),
         count(*) FILTER (WHERE t.status='pending_review' OR p.unit_price_vnd IS NULL AND NOT
             (p.other_fee_vnd IS NOT NULL AND (t.container IS NULL OR t.container='')))
     INTO v_trips,v_pending FROM sokhach.v_trip_current t
     LEFT JOIN LATERAL (SELECT unit_price_vnd,other_fee_vnd FROM sokhach.trip_price_rev
         WHERE trip_id=t.id ORDER BY id DESC LIMIT 1) p ON true LEFT JOIN LATERAL sokhach._vat_at(t.customer_id,t.debt_month) vat ON true
-    LEFT JOIN sokhach.month_state ms ON (ms.customer_id,ms.month)=(t.customer_id,t.debt_month)
     -- Audit SQL 23/11/2026 (F4): lý do lúc dán đọc một lượt: mỗi event tạo chuyến của sổ bung mảng `trips` đúng một lần
     -- (trước: mỗi chuyến bung lại cả mảng của lô nó, bậc hai theo cỡ lô).
     LEFT JOIN (SELECT (x->>'trip_id')::bigint AS trip_id, x->>'review_reason' AS reason
@@ -4976,14 +4976,14 @@ CREATE OR REPLACE FUNCTION sokhach.get_price_status(customer_id bigint)
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'sokhach', 'pg_temp'
 AS $function$
-DECLARE v_version bigint;
+-- BO-KHOA-THANG-01: người điền, áp lại giá được ở mọi tháng nên thấy chuyến của mọi tháng; máy chỉ thấy tháng đang mở.
+DECLARE v_version bigint; v_all boolean := position('@' in sokhach._actor()) > 0;
 BEGIN
- PERFORM sokhach._actor();
  SELECT c.version INTO v_version FROM sokhach.customer c WHERE c.id=get_price_status.customer_id;
  IF NOT FOUND THEN RAISE EXCEPTION 'CUSTOMER_NOT_FOUND'; END IF;
  RETURN (WITH r AS (
    SELECT x.*,x.lookup->>'unit_price_vnd' AS table_price,
-     x.status='confirmed' AND x.month_open AND x.unit_price_vnd IS NULL AND x.lookup ? 'unit_price_vnd' AS ready,
+     x.status='confirmed' AND (v_all OR x.month_open) AND x.unit_price_vnd IS NULL AND x.lookup ? 'unit_price_vnd' AS ready,
      x.unit_price_vnd IS NOT NULL AND x.lookup ? 'unit_price_vnd'
        AND x.unit_price_vnd::text<>x.lookup->>'unit_price_vnd' AS differs
    FROM sokhach._price_trip_rows(get_price_status.customer_id) x)
@@ -4995,7 +4995,7 @@ BEGIN
    -- Chuyến chưa có giá chưa tính tiền; ghi đơn giá thì cộng thêm đơn giá + phụ phí (trống = 0 theo V7-BE).
    'ready_total_vnd',coalesce(sum(r.table_price::bigint+coalesce(r.other_fee_vnd,0)) FILTER (WHERE r.ready),0)::text,
    'ready_months',coalesce(jsonb_agg(DISTINCT r.debt_month) FILTER (WHERE r.ready),'[]'),
-   'reapply_count',count(*) FILTER (WHERE r.differs AND r.from_table AND r.status='confirmed' AND r.month_open))
+   'reapply_count',count(*) FILTER (WHERE r.differs AND r.from_table AND r.status='confirmed' AND (v_all OR r.month_open)))
   FROM r);
 END $function$;
 ALTER FUNCTION sokhach.get_price_status(bigint) OWNER TO sokhach_owner;
@@ -7194,8 +7194,8 @@ BEGIN
     INTO v_before;
     IF v_before = base THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
     v_effect := sokhach.preview_customer_vat(customer_id,from_month,base);
-    IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_effect->'months') x WHERE (x->>'locked')::boolean)
-    THEN RAISE EXCEPTION 'MONTH_LOCKED'; END IF;
+    PERFORM sokhach._month_open(set_customer_vat.customer_id,(x->>'month')::date,clock_timestamp())
+      FROM jsonb_array_elements(v_effect->'months') x;
     IF NOT confirm_typed AND (v_effect->>'typed_rows')::bigint>0 THEN RAISE EXCEPTION 'VAT_ALREADY_TYPED'; END IF;
     INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
     VALUES (customer_id,'customer_attr',sokhach._actor(),

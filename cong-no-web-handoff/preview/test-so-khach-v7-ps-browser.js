@@ -9,9 +9,10 @@ const item = (fields) => ({ key: `${fields.container}|${fields.date}`, source_ro
 // Sổ bật ba cột riêng Neo, Điện, Ghép. Chuyến web 11 và dòng sổ gốc 22 tách được; năm dòng cần trả lời.
 function setup(world) {
   world.feeColumns = [1, 2, 3];
+  world.todayMonth = '2026-09-01';   // Sổ giả ở tháng 9/2026: để đó là tháng hiện tại cho hiện đủ cột phí trống (SO-GON-07, BO-KHOA-THANG-01).
   world.trips[0].fee_lines = [{ id: 601, fee_type_id: 9, amount_vnd: '2000000', note: null }];
   Object.assign(world.trips[0], { other_fee_vnd: '2000000', amount_vnd: '52000000' });
-  world.psFees = { snapshot_sha256: sha, ready_count: 2, review_count: 5,
+  world.psFees = { snapshot_sha256: sha, ready_count: 2, review_count: 4,
     ready: [
       item({ container: 'DEMU1234567', date: '2026-09-15', target_kind: 'trip', target_id: 11, month: '2026-09', status: 'READY',
         before: [{ id: 601, fee_type_id: 9, amount_vnd: '2000000', note: null }],
@@ -19,7 +20,6 @@ function setup(world) {
       item({ container: 'OLDU0000002', date: '2026-09-03', target_kind: 'legacy', target_id: 22, month: '2026-09', status: 'READY',
         before: [{ id: 501, fee_type_id: 9, amount_vnd: '3000000', note: null }], after: [{ fee_type_id: 3, amount_vnd: '3000000', note: null }] })],
     review: [
-      item({ container: 'OLDU0000002', date: '2026-09-03', target_kind: 'legacy', target_id: 22, month: '2026-09', status: 'MONTH_LOCKED', message: 'Tháng 09/2026 đang khóa' }),
       item({ container: 'DEMU1234567', date: '2026-09-15', target_kind: 'trip', target_id: 11, month: '2026-09', status: 'NEED_HEALTH', keepable: true, source_fingerprint: 'e'.repeat(64), message: 'PS đánh dấu Health cert — nhập giá tay' }),
       item({ container: 'OLDU0000001', date: '2026-09-02', target_kind: 'legacy', target_id: 21, month: '2026-09', status: 'PS_BAD_AMOUNT', keepable: true,
         source_fingerprint: 'c'.repeat(64), ps_field: 'Khác', ps_value: '315789.5', ps_source: 'CHI PHI PS THANG 9 · dòng 73', message: 'PS ghi Khác = 315789.5, không phải số đồng nguyên nên máy không đọc' }),
@@ -71,14 +71,13 @@ test('tách PS: nút đúng số, khung xác nhận "Tổng tiền không đổi
 test('phụ phí phát sinh trong ô Khác: nhãn cam, bấm mở hộp nhỏ, cùng khoản trả lời một lần, Đến cont, không đổi tiền', async () => withPage(async ({ page, world, shot }) => {
   await page.waitForSelector('.ps-next');
   const strip = page.locator('.ps-strip');
-  assert.match(await strip.innerText(), /3 cont có phụ phí phát sinh cần xem\s*Đến cont tiếp\s*·\s*1 dòng phụ phí phát sinh không gắn chuyến\s*Xem/);
+  assert.match(await strip.innerText(), /2 cont có phụ phí phát sinh cần xem\s*Đến cont tiếp\s*·\s*1 dòng phụ phí phát sinh không gắn chuyến\s*Xem/);
   assert.equal(await page.locator('.ps-review').count(), 0, 'không có khung lớn giữa đầu sổ và bảng chuyến');
   assert.equal(await page.locator('tr.ps-ask-row').count(), 0, 'không chen hàng nào vào bảng chuyến');
   // PS-O-KHAC-01: nhãn nằm trong ô Khác của đúng chuyến.
   const chip = key => page.locator(`[data-row="${key}"] td.fee-other .ps-chip`);
   // Ô PS ghi =631579/2: Sheet hiện tròn 315.790 nên người dùng không tìm thấy "315789.5"; hộp chỉ đúng tab, dòng và cả hai số.
   assert.equal(await chip('legacy-21').innerText(), '315.789,5 ?');
-  assert.equal(await chip('legacy-22').innerText(), 'chờ tách');
   assert.equal(await chip('trip-11').innerText(), 'Health ? · 2', 'một chuyến hai câu: nhãn ghi số câu');
   await shot('ps-nhan-trong-o-khac');
 
@@ -105,10 +104,6 @@ test('phụ phí phát sinh trong ô Khác: nhãn cam, bấm mở hộp nhỏ, c
 
   // Đến cont: lần lượt từng chuyến, mở hộp, con trỏ vào nút đầu.
   await page.click('.ps-next');
-  assert.equal(await page.locator('[data-row="legacy-22"]').evaluate(row => row.classList.contains('ps-flash')), true);
-  assert.match(await pop.innerText(), /Chưa tách phụ phí: tháng đang khóa[\s\S]*Mở khóa tháng 9/);
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Mở khóa tháng 9');
-  await page.click('.ps-next');
   assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Không tính');
   await page.click('.ps-next');
   assert.equal(await page.locator('[data-row="legacy-21"]').evaluate(row => row.classList.contains('ps-flash')), true);
@@ -128,10 +123,6 @@ test('phụ phí phát sinh trong ô Khác: nhãn cam, bấm mở hộp nhỏ, c
   assert.equal(await chip('legacy-21').count(), 0, 'đã trả lời: nhãn mất');
   assert.equal(await chip('trip-11').innerText(), 'Health ?', 'chuyến còn câu Health cert');
   assert.equal(await page.locator('.book-head .head-item.total strong').textContent(), total, 'số nợ không đổi');
-  await chip('legacy-22').click();
-  await Promise.all([page.waitForResponse(response => response.url().endsWith('/api/v7/months/lock')), pop.locator('.ps-unlock').click()]);
-  await settled(page);
-  assert.deepEqual(posts(world).filter(([path]) => path === '/api/v7/months/lock').map(([, body]) => [body.month, body.locked]), [['2026-09-01', false]]);
 }, setup));
 
 // CI ubuntu 3/12/2026: font Linux làm hộp mở lên trên và che nút "Đến cont tiếp" (cột Khác lùi trái khi cột Thành tiền chừa chỗ cho ⋯).

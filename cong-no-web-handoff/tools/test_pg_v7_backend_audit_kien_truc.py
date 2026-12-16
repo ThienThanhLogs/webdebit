@@ -10,6 +10,7 @@ from pg_v7_harness import (
     COT_CUOC_TAU_MIGRATION,
     DIEU_CHINH_THEO_GIA_MIGRATION,
     GOM_NO_CHUYEN_MIGRATION,
+    NGUOI_QUA_KHOA_MIGRATION,
     SO_DOC_NHANH_MIGRATION,
     SO_GON_MIGRATION,
     THANG_HIEN_TAI_MIGRATION,
@@ -72,6 +73,7 @@ def check_audit_kien_truc(pg) -> str:
     pg.sql(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
     pg.sql(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
     pg.sql(COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"))  # COT-CUOC-TAU-01: get_ledger, cột phí hiện hành
+    pg.sql(NGUOI_QUA_KHOA_MIGRATION.read_text(encoding="utf-8"))  # BO-KHOA-THANG-01: _month_open, set_customer_vat, get_ledger hiện hành
     require(pg.value(CATALOG) == fresh, "audit migration rerun changed function catalog")
 
     # A12 — hai đường vào cùng một trạng thái cuối: sửa container, sửa ngày sang tháng có dòng sổ gốc không ngày.

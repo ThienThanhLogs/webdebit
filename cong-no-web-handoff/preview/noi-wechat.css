@@ -1,0 +1,73 @@
+/* Trang Nối WeChat (WECHAT-BOT-01 mục 8, specs/noi-wechat.md): một cột hai thẻ. Thẻ trên là việc của chính người đang xem, mỗi lúc
+   chỉ một trạng thái và một nút chính; lúc quét thì mã QR bên trái, ba bước bên phải, vừa khung 1280×560. Thẻ dưới chỉ quản lý thấy.
+   Chỉ dùng token của cong-no-theme.css. */
+.nwx [hidden]{display:none!important}
+.nwx-an{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.nwx-main{max-width:860px;display:flex;flex-direction:column;gap:16px}
+.nwx #error{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0}
+.nwx-card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
+.nwx-head{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 12px 6px 20px;border-bottom:1px solid var(--line)}
+.nwx-head h2{flex:1;margin:0;font-size:16px}
+.nwx-count{margin-left:6px;color:var(--ink-3);font-weight:400}
+.nwx-body{padding:18px 20px 20px}
+.nwx-body p{margin:0}
+.nwx-note{color:var(--ink-3)}
+.nwx-note.pad{margin:0;padding:16px 20px}
+.nwx-foot{margin:0;padding:10px 20px;border-top:1px solid var(--line-soft);color:var(--ink-3);font-size:14px}
+
+.nwx-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1px solid var(--control-line);
+  border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font-weight:600;white-space:nowrap;cursor:pointer}
+.nwx-btn:hover{background:var(--control-hover)}
+.nwx-btn.primary{min-height:44px;padding:0 24px;border-color:var(--accent-ink);background:var(--accent-ink);color:var(--surface);font-size:16px}
+.nwx-btn.primary:hover:not(:disabled){background:var(--nav)}
+.nwx-btn.danger{border-color:var(--critical);background:var(--critical);color:var(--surface)}
+.nwx-acts{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+
+/* Trạng thái của mình: dòng đầu đậm, có dấu tròn màu khi đã nối. */
+.nwx-lead{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600}
+.nwx-dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--warning)}
+.nwx-dot.ok{background:var(--ok)}
+.nwx-dot.bad{background:var(--critical)}
+.nwx-sub{margin-top:2px;color:var(--ink-3);font-size:14px;font-variant-numeric:tabular-nums}
+.nwx-steps{margin:12px 0 0;padding:0 0 0 22px;line-height:1.6}
+.nwx-steps li{padding-left:4px}
+.nwx-steps li + li{margin-top:4px}
+.nwx .nwx-hint{margin-top:12px;color:var(--ink-2);font-size:14px}
+.nwx .nwx-fail{margin-bottom:16px;padding:10px 14px;border:1px solid var(--critical-line);border-radius:var(--radius-control);background:var(--critical-soft);color:var(--critical);font-weight:600}
+.nwx-samples{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px}
+.nwx-samples li{padding:8px 14px;border-radius:var(--radius);background:var(--accent-soft)}
+
+/* Lượt quét: ô vuông giữ nguyên cỡ ở cả ba lúc (chờ mã, có mã, đã quét) để chữ bên phải không nhảy. */
+.nwx-scan{display:grid;grid-template-columns:264px minmax(0,1fr);gap:28px;align-items:center}
+.nwx-qr{display:grid;place-items:center;align-content:center;gap:12px;width:264px;height:264px;border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--surface);color:var(--ink-3);text-align:center}
+.nwx-qr svg.ma{display:block;width:100%;height:100%;fill:var(--ink);shape-rendering:crispEdges}
+.nwx-qr svg.tich{width:72px;height:72px;fill:none;stroke:var(--ok);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Ai được dùng: người | tình trạng | nút gạt. Dòng hỏi lại khi tắt người đang nối theo mẫu "dòng hỏi tại chỗ" của DESIGN.md. */
+.nwx-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 96px;align-items:center;gap:12px;min-height:56px;padding:8px 12px 8px 20px}
+.nwx-row + .nwx-row{border-top:1px solid var(--line-soft)}
+.nwx-who b{display:flex;align-items:center;gap:8px;font-weight:600;overflow-wrap:anywhere}
+.nwx-who span{display:block;color:var(--ink-3);font-size:14px;overflow-wrap:anywhere}
+.nwx-who b .nwx-me{display:inline;padding:0 8px;border-radius:999px;background:var(--line-soft);color:var(--ink-2);font-size:13px}
+.nwx-st{display:flex;align-items:center;gap:8px;color:var(--ink-2);font-size:14px;font-variant-numeric:tabular-nums}
+.nwx-st.off{color:var(--ink-3)}
+.nwx-st .nwx-dot{width:10px;height:10px}
+.nwx-fixed{justify-self:end;padding-right:8px;color:var(--ink-3);font-size:14px}
+.nwx-gat{justify-self:end;display:inline-flex;align-items:center;justify-content:flex-end;width:64px;height:40px;padding:0 8px;border:0;border-radius:var(--radius-control);
+  background:transparent;cursor:pointer}
+.nwx-gat i{position:relative;width:44px;height:24px;border-radius:999px;background:var(--ink-3);transition:background .15s}
+.nwx-gat i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--surface);transition:left .15s}
+.nwx-gat[aria-checked="true"] i{background:var(--accent-ink)}
+.nwx-gat[aria-checked="true"] i::after{left:23px}
+.nwx-row.hoi{grid-template-columns:minmax(0,1fr) auto;background:var(--ask)}
+.nwx-row.hoi .nwx-acts{margin:0}
+@media (prefers-reduced-motion:reduce){.nwx-gat i,.nwx-gat i::after{transition:none}}
+.nwx .nwx-dt{display:none}
+@media (max-width:760px){
+  .nwx .nwx-dt{display:block}
+  .nwx-scan{grid-template-columns:1fr;justify-items:center;gap:16px}
+  .nwx-row{grid-template-columns:minmax(0,1fr) 72px}
+  .nwx-row .nwx-st{grid-column:1;grid-row:2}
+  .nwx-row.hoi{grid-template-columns:1fr}
+}

@@ -39,15 +39,15 @@ class AutoPsTest(unittest.TestCase):
         path = Path(self.dir.name) / "sheet.json"
         path.write_text("{}", encoding="utf-8")
         self.calls, self.fail = [], None
-        self.ready = [item(11, "2026-11")]
-        self.review = [item(21, "2026-06", "MONTH_LOCKED"), item(22, "2026-06", "MONTH_LOCKED"), item(23, "2026-05", "TOTAL_DIFF")]
+        self.ready = [item(11, "2026-11"), item(21, "2026-06"), item(22, "2026-06")]   # tháng 6 khóa: máy mở, ghi, khóa lại
+        self.review = [item(23, "2026-05", "TOTAL_DIFF")]
         self.lines = []
         test = self
         os.utime(path, (time.time() - 1000, time.time() - 1000))
 
         def project(runner, ledger, actor):
             ps = {"snapshot_sha256": "f" * 64, "ready": [] if test.written else test.ready,
-                  "review": [r for r in test.review if not test.written or r["status"] != "MONTH_LOCKED"]}
+                  "review": test.review}
             return {"sheet_sync": {"items": [], "removed_items": []}, "ps_fees": ps}
         self.written = False
         self.inbox = v7_inbox.Inbox(project, lambda: (str(path),))
@@ -135,7 +135,7 @@ class AutoPsTest(unittest.TestCase):
         self.assertEqual(view["books"][0]["ps_auto"], 0)
 
     def test_error_relocks_what_was_written(self):
-        self.review = [item(21, "2026-05", "MONTH_LOCKED"), item(22, "2026-06", "MONTH_LOCKED")]
+        self.ready, self.review = [item(21, "2026-05"), item(22, "2026-06")], []
         self.fail = 22
         with patch.dict(os.environ, {"WEBDEBIT_AUTO_SHEET": "ps"}), patch("sys.stderr"):
             view = self.run_once()

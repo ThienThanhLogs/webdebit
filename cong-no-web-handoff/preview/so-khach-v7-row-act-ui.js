@@ -1,11 +1,11 @@
 /* Sổ khách V7 bản live — việc làm với dòng (NUT-XOA-DONG-02, specs/v7-xoa-dong-c.md; thay thùng rác hiện khi rê chuột của
  * NUT-XOA-DONG-01). Một dòng: nút ⋯ cuối dòng, luôn hiện, mở danh sách việc của dòng đó. Nhiều dòng: ô tích ở cột STT (dòng
- * xóa được của tháng mở) và thanh việc làm ở đầu sổ. Xóa/hủy luôn qua hộp hỏi giữa màn (ctx.askRows, so-khach-v7-row-ask-ui.js).
+ * xóa được) và thanh việc làm ở đầu sổ. Xóa/hủy luôn qua hộp hỏi giữa màn (ctx.askRows, so-khach-v7-row-ask-ui.js).
  * Danh sách việc nằm ngoài #app; sổ vẽ lại thì rowActAfterRender tích lại các dòng còn trên màn và bỏ dòng đã mất (đổi tháng
- * đang xem, dòng đã xóa, tháng vừa khóa). Số tiền lấy nguyên từ GET, tổng qua model (ARCH-03). Trường ctx: so-khach-v7-ctx.js. */
+ * đang xem, dòng đã xóa). Số tiền lấy nguyên từ GET, tổng qua model (ARCH-03). Trường ctx: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).act = ctx => {
   'use strict';
-  const { root, model, escape, showNotice } = ctx;
+  const { root, model, escape } = ctx;
   const picked = new Set();   // dòng đang tích: "trip:12", "legacy:5", "adjustment:3", theo thứ tự tích
   let menu = null;            // danh sách việc đang mở: { el, button, items }
   let menuEl = null;
@@ -14,12 +14,12 @@
   const attr = value => (typeof CSS !== 'undefined' ? CSS.escape(value) : String(value));
   const splitKey = key => { const at = String(key).indexOf(':'); return [key.slice(0, at), key.slice(at + 1)]; };
 
-  // Ô tích ở cột STT: chỉ dòng xóa được của tháng mở (phiếu thu không có: hủy phiếu cần lý do riêng từng phiếu).
+  // Ô tích ở cột STT: chỉ dòng xóa được (phiếu thu không có: hủy phiếu cần lý do riêng từng phiếu).
   const rowPick = (kind, id, what) => `<input type="checkbox" class="row-pick" data-row-target="${kind}:${escape(id)}" `
     + `aria-label="Chọn ${escape(what)}">`;
-  // Nút ⋯. flags: locked (tháng khóa: mục xóa mờ), fee (thêm phụ phí được), attrs (thuộc tính đã thoát, ví dụ cặp cấn trừ).
-  const rowMore = (kind, id, what, { locked = false, fee = false, attrs = '' } = {}) => `<button type="button" class="row-more" `
-    + `data-more="${kind}:${escape(id)}"${locked ? ' data-locked="1"' : ''}${fee ? ' data-fee="1"' : ''}${attrs} aria-haspopup="menu" `
+  // Nút ⋯. flags: fee (thêm phụ phí được), attrs (thuộc tính đã thoát, ví dụ cặp cấn trừ).
+  const rowMore = (kind, id, what, { fee = false, attrs = '' } = {}) => `<button type="button" class="row-more" `
+    + `data-more="${kind}:${escape(id)}"${fee ? ' data-fee="1"' : ''}${attrs} aria-haspopup="menu" `
     + `aria-expanded="false" aria-label="Việc với ${escape(what)}" title="Việc với dòng này">${DOTS}</button>`;
 
   const moreOf = key => root.querySelector(`.row-more[data-more="${attr(key)}"]`);
@@ -65,11 +65,11 @@
       return items;
     }
     const items = button.dataset.fee === '1' ? [{ label: 'Thêm phụ phí', run: click(`td.fee-other[data-fee-target="${attr(key)}"]`) }] : [];
-    // SUA-DC-THANG-01: điều chỉnh cả tháng sửa số/ghi chú tại dòng (so-khach-v7-edit-ui.js); tháng khóa thì mờ như mục xóa.
-    if (kind === 'adjustment') items.push({ label: 'Sửa điều chỉnh…', locked: button.dataset.locked === '1', verb: 'sửa', run: () => ctx.editAdjustment(id) });
+    // SUA-DC-THANG-01: điều chỉnh cả tháng sửa số/ghi chú tại dòng (so-khach-v7-edit-ui.js).
+    if (kind === 'adjustment') items.push({ label: 'Sửa điều chỉnh…', run: () => ctx.editAdjustment(id) });
     const label = kind === 'trip' ? 'Xóa chuyến…' : kind === 'adjustment' ? 'Xóa điều chỉnh…'
       : ctx.rowInfo(key)?.paid ? 'Xóa khoản thu…' : 'Xóa dòng…';
-    items.push({ label, danger: true, locked: button.dataset.locked === '1', run: () => ctx.askRows({ rows: [key] }, { back: key }) });
+    items.push({ label, danger: true, run: () => ctx.askRows({ rows: [key] }, { back: key }) });
     return items;
   }
   function openMenu(button) {
@@ -90,8 +90,7 @@
     menu = { el: menuEl, button, items };
     menuEl.setAttribute('aria-label', button.getAttribute('aria-label'));
     menuEl.innerHTML = items.map((item, index) => `<button type="button" role="menuitem" class="row-menu-item${item.danger ? ' danger' : ''}"`
-      + `${item.locked ? ' aria-disabled="true"' : ''} data-index="${index}">${item.danger ? TRASH : ''}<span>${escape(item.label)}`
-      + `${item.locked ? '<small>Tháng đã khóa · mở khóa tháng trước</small>' : ''}</span></button>`).join('');
+      + ` data-index="${index}">${item.danger ? TRASH : ''}<span>${escape(item.label)}</span></button>`).join('');
     menuEl.hidden = false;
     // Mở dưới nút, mép phải thẳng mép phải nút; sát đáy màn thì mở lên trên.
     const at = button.getBoundingClientRect();
@@ -114,11 +113,6 @@
   }
   function pick(item) {
     if (!item) return;
-    if (item.locked) {
-      closeMenu();
-      showNotice(`Tháng này đang khóa. Mở khóa tháng ở thanh tháng rồi ${item.verb ?? 'xóa'}.`);
-      return;
-    }
     closeMenu(false);
     item.run();
   }

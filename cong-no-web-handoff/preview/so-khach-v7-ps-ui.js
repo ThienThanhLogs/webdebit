@@ -3,7 +3,7 @@
  * cho cả lô. Tách chỉ đổi loại khoản, không đổi tiền. Nạp trước so-khach-v7-ui.js, dùng chung phạm vi qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).ps = ctx => {
   'use strict';
-  const { root, model, api, customerId, escape, dateText, monthKey, monthLabel, showNotice, renderSnapshot, submit } = ctx;
+  const { root, model, api, customerId, escape, dateText, monthKey, monthLabel, showNotice, renderSnapshot } = ctx;
   // null | 'confirm' | 'review' | { error }; giữ qua lần vẽ lại. psDone: chuyến vừa tách, tô xanh tới thao tác sau.
   let psView = null;
   let psApproval = null;
@@ -15,7 +15,6 @@
   // PS-HOI-01: câu trả lời được bằng nút "không" (chỉ ghi Lịch sử, không đổi tiền); ô PS hoặc phí chuyến trên web đổi thì hỏi lại.
   const ASK = new Set(['WEB_NO_FEE', 'PS_BAD_AMOUNT', 'PS_TYPO', 'TOTAL_DIFF', 'TYPED_CONFLICT', 'NEED_HEALTH', 'NEED_KD', 'PS_SOURCE_ERROR']);
   const HINTS = {
-    MONTH_LOCKED: 'Máy tự tách ở lượt chạy sau (tiền không đổi). Muốn tách ngay thì mở khóa tháng.',
     AMBIGUOUS: 'Container khớp nhiều chuyến nên máy không biết chuyến nào: phân loại tay ở đúng chuyến.',
     FEE_TYPE_MISSING: 'Thêm loại đó trong Cài đặt phụ phí.',
   };
@@ -85,7 +84,6 @@
       }
       case 'PS_SOURCE_ERROR': return { chip: 'lỗi ?', title: 'Bộ lập bill báo lỗi ở dòng này', text: item.message,
         no: 'Bỏ qua', yes: 'Cần sửa…', how: 'Sửa trong bộ lập bill; lần đọc sau web tự cập nhật.' };
-      case 'MONTH_LOCKED': return { chip: 'chờ tách', title: 'Chưa tách phụ phí: tháng đang khóa', text: HINTS.MONTH_LOCKED, unlock: true };
       default: return { chip: '?', title: item.message || 'Phụ phí phát sinh cần xem', text: HINTS[item.status] ?? '' };
     }
   }
@@ -122,17 +120,15 @@
     const view = explain(item);
     const group = asked.groups.get(groupKey(item)) ?? [item];
     const mates = group.filter(entry => entry !== item);
-    const month = monthKey(item.month);
     const keep = item.keepable && view.no
       ? `<button type="button" class="ps-keep primary" data-own="${escape(keyOf(item))}" data-keys="${escape(group.map(keyOf).join(' '))}">${escape(view.no)}</button>` : '';
     const yes = view.fee ? `<button type="button" class="ps-fee-open" data-target="${escape(rowKey(item))}">${escape(view.fee)}</button>`
       : view.yes ? `<button type="button" class="ps-yes" data-item="${escape(keyOf(item))}" aria-expanded="${shown.has(keyOf(item))}">${escape(view.yes)}</button>` : '';
-    const unlock = view.unlock && month ? `<button type="button" class="ps-unlock primary" data-month="${escape(month)}-01">Mở khóa tháng ${Number(month.slice(5))}</button>` : '';
     return `<section class="ps-pop-item"><h3>${escape(view.title)}</h3>`
       + (view.nums ? `<dl class="ps-nums">${view.nums.map(([label, value, cls]) => `<div${cls ? ` class="${cls}"` : ''}><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>` : '')
       + (view.text ? `<p>${escape(view.text)}</p>` : '') + (view.ask ? `<p class="ps-q">${escape(view.ask)}</p>` : '')
       + (keep && mates.length ? `<label class="ps-group"><input type="checkbox" class="ps-group-pick" data-item="${escape(keyOf(item))}"${alone.has(keyOf(item)) ? '' : ' checked'}> Trả lời luôn cho ${escape(contList(mates))} (cùng khoản)</label>` : '')
-      + `<div class="ps-pop-actions">${keep}${yes}${unlock}</div>`
+      + `<div class="ps-pop-actions">${keep}${yes}</div>`
       + (view.how ? `<p class="ps-how"${shown.has(keyOf(item)) ? '' : ' hidden'}>${escape(view.how)}</p>` : '') + '</section>';
   }
   function placePop() {
@@ -254,7 +250,7 @@
     renderPop();
   }
   root.addEventListener('click', api.tracked(async event => {
-    const target = event.target.closest('.ps-approve,.ps-cancel,.ps-review-toggle,.ps-reload,.ps-write,.ps-unlock,.ps-next');
+    const target = event.target.closest('.ps-approve,.ps-cancel,.ps-review-toggle,.ps-reload,.ps-write,.ps-next');
     if (!target || target.disabled || !ctx.snapshot) return;
     if (target.matches('.ps-next')) {
       // Lần lượt từng chuyến có câu hỏi: mở đúng tháng, cuộn tới hàng, con trỏ vào nút trả lời.
@@ -285,7 +281,6 @@
       await api.read({ paint: true }).catch(() => showNotice('Không tải được sổ mới. Thử lại.'));
       return;
     }
-    if (target.matches('.ps-unlock')) { await submit('lock', { month: target.dataset.month, locked: false }); return; }
     // Tách cả lô: giữ nguyên khóa khi chưa rõ kết quả để bấm lại không tách trùng (server cũng chặn theo từng chuyến).
     if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
     const ps = ctx.snapshot.ps_fees;

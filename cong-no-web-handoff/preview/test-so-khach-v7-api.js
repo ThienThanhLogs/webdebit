@@ -366,23 +366,26 @@ test('history formats every SQL event kind, snapshots and VN timestamp; hides un
   assert.deepEqual([...new Set(written)].filter(kind => !pendingUi.includes(kind) && !PENDING_UI_EVENT_KINDS.includes(kind) && !Object.hasOwn(feeKinds, kind)).sort(), Object.keys(kinds).sort());
 });
 
-// SO-GON-04: phiếu thu ghi ở khung "Ghi phiếu thu" (nút ở đầu sổ), không còn khung nhập trong từng tháng; tháng khóa vẫn ghi được.
-test('locked month: only the text cells open (KHOA-CHU-01); money, date, container stay read only; receipts from the Ghi phiếu thu button', async () => {
+// SO-GON-04: phiếu thu ghi ở khung "Ghi phiếu thu" (nút ở đầu sổ), không còn khung nhập trong từng tháng.
+test('BO-KHOA-THANG-01: a month the machine sees as locked is edited like any other; no lock button, text or prompt', async () => {
   const { root } = await livePage({ ...ledger(1), today_month: '2026-10-01',
     months: [{ month: '2026-01-01', charges_vnd: '100', received_vnd: '0', outstanding_vnd: '100', end_of_month_vnd: '100' }],
     month_locks: [{ month: '2026-01-01', locked: true }],
-    trips: [{ id: 1, month: '2026-01-01', status: 'confirmed', editable: false, info_editable: false,
-      container: 'FAKE-LOCK', carrier: 'FAKE', event_date: '2026-01-10', origin: 'A', destination: 'B',
+    trips: [{ id: 1, month: '2026-01-01', status: 'confirmed', editable: true, info_editable: true,
+      container: 'FAKE-OLD', carrier: 'FAKE', event_date: '2026-01-10', origin: 'A', destination: 'B',
       unit_price_vnd: '100', other_fee_vnd: null, amount_vnd: '100' }], receipts: [], legacy_rows: [],
-    adjustments: [], opening: [], source_exceptions: [], events: [] }, '?customer=7&month=2026-01');
+    adjustments: [{ id: 5, month: '2026-01-01', amount_vnd: '10', note: 'x' }], opening: [], source_exceptions: [], events: [] }, '?customer=7&month=2026-01');
   const block = root.innerHTML.match(/<section id="thang-2026-01">.*?<\/section>/s)[0];
-  assert.doesNotMatch(block, /data-trip="1"/);   // ô đơn giá
+  assert.match(block, /<td class="num editable [^"]*" data-trip="1" data-field="unit_price_vnd"/);
   const fields = [...block.matchAll(/data-kind="trip" data-id="1" data-field="(\w+)"/g)].map(match => match[1]);
-  assert.deepEqual(fields.sort(), ['carrier', 'destination', 'origin']);   // shipper ẩn cột khi sổ không có dữ liệu shipper
-  assert.doesNotMatch(block, /data-kind="trip"[^>]*data-field="(container|event_date)"/);
-  assert.doesNotMatch(block, /class="row-pick"|data-more="trip:1"/);   // tháng khóa: không ô tích; chuyến này không có ⋯ (NUT-XOA-DONG-02)
+  assert.deepEqual(fields.sort(), ['carrier', 'container', 'destination', 'event_date', 'origin']);   // shipper ẩn cột khi sổ không có dữ liệu shipper
+  for (const key of ['trip:1', 'adjustment:5']) {
+    assert.match(block, new RegExp(`class="row-pick" data-row-target="${key}"`));
+    assert.match(block, new RegExp(`class="row-more" data-more="${key}"`));
+  }
+  assert.match(block, /<button class="add-month-adjustment" data-month="2026-01-01" >/);
   assert.doesNotMatch(block, /receipt-amount|receipt-date/);
-  assert.match(block, /class="add-month-adjustment"[^>]*disabled/);
+  assert.doesNotMatch(root.innerHTML, /khóa|month-lock|🔒|\blocked\b/);
   assert.match(root.innerHTML, /<button type="button" class="entry-open" >\+ Ghi phiếu thu<\/button>/);
 });
 
@@ -408,8 +411,6 @@ test('THANH-THANG-01 + SK-C1: month strip groups by year, empty months dimmed, o
   assert.match(card, /<span class="month-prior">Nợ đầu tháng <b>1\.000<\/b><\/span>/);
   assert.match(card, /<span class="month-end">Còn nợ cuối tháng <b>1\.000 đ<\/b><\/span>/);
   assert.doesNotMatch(card.match(/<em class="month-stats".*?<\/em>/s)[0], /<b>–/);
-  // Tháng hiện tại mở: ổ khóa nói "Đang mở", nút điều chỉnh bật và không có chữ lý do.
-  assert.match(card, /aria-label="Đang mở · bấm để khóa tháng 11\/2026" title="Đang mở · bấm để khóa tháng 11\/2026"/);
   assert.match(card, /<button class="add-month-adjustment" data-month="2026-11-01" >/);
   // Xem tháng của năm cũ: năm đó mở ra (từ tháng đầu của sổ), năm mới nhất vẫn mở.
   const { root: old } = await livePage(book, '?customer=7&month=2025-08');
@@ -636,7 +637,7 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   assert.doesNotMatch(live.innerHTML, /\[object Object\]/);
   assert.match(live.innerHTML, /<div class="head-item total"><span>Tổng còn nợ \(mọi tháng\)<\/span><strong>10 đ<\/strong>/);
   // Tháng hiện tại chưa có dữ liệu vẫn có khối tháng; tháng không có dòng Sheet vẽ thẳng từ GET;
-  // cờ khóa lấy từ month_locks kể cả tháng không chuyến.
+  // cờ khóa của máy (month_locks) không hiện trên màn.
   const oldBook = { ...ledger(4), today_month: '2026-11-01',
     months: [
       { month: '2026-08-01', outstanding_vnd: '0', end_of_month_vnd: '0', prior_months_vnd: '0', charges_vnd: '0', received_vnd: '0' },
@@ -660,21 +661,19 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   assert.doesNotMatch(newMonth.innerHTML, /book-settings|settings-menu|Cài đặt ▾/);
   assert.doesNotMatch(newMonth.innerHTML, /receipt-amount|receipt-date|pay-entry|Ghi phiếu mới/);
   const block = (root, key) => root.innerHTML.match(new RegExp(`<section id="thang-${key}">.*?</section>`, 's'))[0];
-  // SO-GON-05: chỉ tháng đang xem có bảng (tháng gần nhất có số liệu, 9/2026 khóa): thanh tháng có ổ khóa kèm chữ, dòng tóm tắt;
+  // SO-GON-05: chỉ tháng đang xem có bảng (tháng gần nhất có số liệu, 9/2026): thanh tháng có dòng tóm tắt;
   // không còn tháng thu gọn hay nút "Xem chi tiết".
-  assert.match(block(newMonth, '2026-09'), /<table class="ledger locked" aria-label="Sổ khách tháng 9\/2026">/);
-  assert.match(block(newMonth, '2026-09'), /<span class="month-lock-text">Đã khóa<\/span>.*<em class="month-stats"[^>]*><span class="month-prior">Nợ đầu tháng <b>0<\/b><\/span>.*<span class="month-end">Còn nợ cuối tháng <b>500 đ<\/b><\/span><\/em>/);
+  assert.match(block(newMonth, '2026-09'), /<table class="ledger" aria-label="Sổ khách tháng 9\/2026">/);
+  assert.match(block(newMonth, '2026-09'), /<em class="month-stats"[^>]*><span class="month-prior">Nợ đầu tháng <b>0<\/b><\/span>.*<span class="month-end">Còn nợ cuối tháng <b>500 đ<\/b><\/span><\/em>/);
   assert.doesNotMatch(newMonth.innerHTML, /month-collapsed|month-toggle|id="thang-2026-08"/);
-  // Thanh chip tháng là chỗ chọn tháng duy nhất: tên tháng, còn nợ cuối tháng rút gọn, dấu khóa của tháng khóa; chip đang xem tô.
+  // Thanh chip tháng là chỗ chọn tháng duy nhất: tên tháng, còn nợ cuối tháng rút gọn; chip đang xem tô.
   // THANH-THANG-01: nhãn năm đứng trước nhóm, chip chỉ ghi "T8"; chip đang xem tô màu, chữ không đổi.
-  assert.match(newMonth.innerHTML, /<nav class="month-chips" aria-label="Các tháng của sổ"><span class="month-group"><button type="button" class="month-year current" data-year="2026" aria-expanded="true"[^>]*>2026 <span aria-hidden="true">▾<\/span><\/button><a class="month-chip" href="#thang-2026-08" data-month="2026-08" [^>]*><span class="chip-name">T8<\/span><\/a><a class="month-chip locked on" href="#thang-2026-09" data-month="2026-09" aria-current="true" [^>]*><span class="chip-name">T9<\/span><span class="chip-lock" aria-hidden="true">🔒<\/span><\/a>/);
+  assert.match(newMonth.innerHTML, /<nav class="month-chips" aria-label="Các tháng của sổ"><span class="month-group"><button type="button" class="month-year current" data-year="2026" aria-expanded="true"[^>]*>2026 <span aria-hidden="true">▾<\/span><\/button><a class="month-chip" href="#thang-2026-08" data-month="2026-08" [^>]*><span class="chip-name">T8<\/span><\/a><a class="month-chip on" href="#thang-2026-09" data-month="2026-09" aria-current="true" [^>]*><span class="chip-name">T9<\/span><\/a>/);
   assert.doesNotMatch(newMonth.innerHTML, /months-nav|DANH SÁCH THÁNG/);
   // THANH-THANG-01: tháng 10 không có số liệu vẫn có ô mờ không bấm được giữa 9 và 11.
   assert.match(newMonth.innerHTML, /data-month="2026-09"[^>]*>.*?<\/a><span class="month-empty" title="Tháng 10\/2026 không có số liệu">T10<\/span><a class="month-chip[^"]*" href="#thang-2026-11"[^>]*><span class="chip-name">T11<\/span>/);
-  // SK-N11: ổ khóa nói cùng một câu ở chữ rê chuột và tên đọc; nút tắt ở tháng khóa nói lý do.
-  assert.match(block(newMonth, '2026-09'), /<button class="month-lock" data-month="2026-09-01" aria-label="Đang khóa · bấm để mở khóa tháng 9\/2026" title="Đang khóa · bấm để mở khóa tháng 9\/2026" aria-pressed="false" >/);
-  assert.match(block(newMonth, '2026-09'), /<button class="add-month-adjustment" data-month="2026-09-01" disabled title="Tháng đang khóa, mở khóa trước">/);
-  // Tháng cũ hiện chi tiết qua ?month= (8/2026 đã mở khóa, 9/2026 khóa): không có khung nhập phiếu, bảng nhập chuyến
+  assert.match(block(newMonth, '2026-09'), /<button class="add-month-adjustment" data-month="2026-09-01" >/);
+  // Tháng cũ hiện chi tiết qua ?month=: không có khung nhập phiếu, bảng nhập chuyến
   // (NHAP-SHEET-02) hay ô "Dán các dòng từ Sheet".
   const august = page(true, oldBook, '?customer=7&month=2026-08');
   const september = page(true, oldBook, '?customer=7&month=2026-09');
@@ -683,7 +682,7 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
     assert.match(block(root, key), /class="month-body"/);
     assert.doesNotMatch(block(root, key), /receipt-amount|receipt-date|paste-input|Dán các dòng từ Sheet vào đây|draft-input|Nhập chuyến · dán từ Sheet/);
   }
-  assert.match(september.innerHTML, /<table class="ledger locked" aria-label="Sổ khách tháng 9\/2026">/);
+  assert.match(september.innerHTML, /<table class="ledger" aria-label="Sổ khách tháng 9\/2026">/);
   assert.match(august.innerHTML, /<table class="ledger" aria-label="Sổ khách tháng 8\/2026">/);
   assert.match(september.innerHTML, /class="subtotal"/);
   assert.match(september.innerHTML, /THÁNG 9\/2026.*Phát sinh <b>1\.234\.567<\/b>.*Khách trả <b>1\.234\.067<\/b>.*Còn nợ cuối tháng <b>500 đ<\/b>/);

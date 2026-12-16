@@ -9,11 +9,12 @@ const trip = (id, day, container, extra = {}) => ({ id, month: '2026-09-01', con
   event_date: `2026-09-${day}`, origin: 'Nơi A', destination: 'Nơi B', unit_price_vnd: '40000000', other_fee_vnd: null, amount_vnd: '40000000',
   status: 'confirmed', is_missing_price: false, is_fee_only: false, editable: true, info_editable: true, deleted: false, fee_lines: [], ...extra });
 const book = world => {
+  world.todayMonth = '2026-09-01';   // tháng hiện tại hiện đủ cột phí (SO-GON-07)
   world.feeTypes.push({ id: OCEAN, name: 'Cước tàu', kind: 'service', sign: 'negative', system_key: 'ocean', active: true, sort: 103 },
     { id: EXTRA, name: 'Phí phát sinh', kind: 'service', sign: 'positive', system_key: null, active: true, sort: 60 });
   world.feeColumns = [1, 2, 3];
   world.bookColumns = [EXTRA, OCEAN];
-  world.vat = [{ from_month: '2026-09-01', base: 'row', month_locked: false }];
+  world.vat = [{ from_month: '2026-09-01', base: 'row' }];
   world.legacy = [];
   world.trips = [trip(31, '02', 'DEMU1000001'), trip(32, '03', 'DEMU1000002'),
     trip(33, '04', 'DEMU1000003', { unit_price_vnd: null, amount_vnd: null, is_missing_price: true })];
@@ -38,7 +39,7 @@ async function typeInto(page, locator, text) {
 }
 const posts = (world, path) => world.requests.filter(item => item.path === path).map(item => item.body);
 
-test('Cột theo thứ tự file Excel; cột chung trống ẩn cả ở tháng mở; tháng một shipper thì không có cột Shipper', async () => withPage(async ({ page, world }) => {
+test('Cột theo thứ tự file Excel; cột chung trống ẩn cả ở tháng hiện tại; tháng một shipper thì không có cột Shipper', async () => withPage(async ({ page, world }) => {
   await fee(page, 31, OCEAN).waitFor();
   const names = await heads(page);
   assert.deepEqual(names.slice(names.indexOf('Đơn giá')), ['Đơn giá', 'Phí phát sinh', 'DV hải quan', 'Nội địa', 'Cước tàu', 'Khác', 'VAT 8%', 'Thành tiền']);
@@ -235,13 +236,13 @@ test('Cuộn ngang ở 1280×560: Số container đứng yên bên trái, Thành
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('.trip-list tr[data-row]')].every(tr => tr.getBoundingClientRect().height <= 40)), true);
 }, world => { book(world); world.consignee = { trips: {} }; }));
 
-test('Tháng khóa: có cước tàu thì hiện đủ ba cột để đọc, không gõ được; sổ không có cột Cước tàu thì không có gì mới', async () => withPage(async ({ page, world }) => {
+test('Tháng cũ: có cước tàu thì hiện đủ ba cột, gõ được như tháng này; sổ không có cột Cước tàu thì không có gì mới', async () => withPage(async ({ page, world }) => {
   await fee(page, 31, OCEAN).waitFor();
-  assert.equal(await page.locator('td.fee-edit').count(), 0);
+  assert.equal(await fee(page, 31, OCEAN).evaluate(td => td.classList.contains('fee-edit')), true);
   assert.equal(await cell(page, 31, 'DV hải quan'), '6.500.000');
   world.bookColumns = [];
   world.trips = [trip(31, '02', 'DEMU1000001')];
-  world.locks = [{ month: '2026-09-01', locked: false }];
+  world.todayMonth = '2026-09-01';
   world.version += 1;
   await reload(page);
   await page.locator('tr[data-row="trip-31"]').waitFor();
@@ -250,7 +251,7 @@ test('Tháng khóa: có cước tàu thì hiện đủ ba cột để đọc, kh
   assert.ok(names.includes('Shipper'));
   await page.locator('td.fee-other').first().click();
   assert.equal(await page.locator('.fee-add-type option', { hasText: 'Cước tàu' }).count(), 0);
-}, world => { book(world); world.locks = [{ month: '2026-09-01', locked: true }];
+}, world => { book(world); world.todayMonth = '2026-10-01'; world.locks = [{ month: '2026-09-01', locked: true }];
   Object.assign(world.trips[0], { domestic_vnd: '13500000', fee_lines: [{ id: 1, fee_type_id: OCEAN, amount_vnd: '-20000000', note: null }], other_fee_vnd: '-20000000' }); }));
 
 test('Điện thoại: khung chuyến ghi DV hải quan, Nội địa ngay dưới Đơn giá, cước tàu là dòng trừ', async () => withPage(async ({ page }) => {

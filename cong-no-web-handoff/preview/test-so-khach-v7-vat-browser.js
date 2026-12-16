@@ -1,5 +1,5 @@
 /* Trình duyệt (Playwright) cho VAT 8% của sổ (VAT-SO-01/02, specs/v7-so-vat.md): nút trong menu Cài đặt, khung xem trước → sau do
- * máy chủ tính, cảnh báo tính hai lần và tháng khóa, cột VAT trên cả chuyến web lẫn dòng sổ gốc, Lịch sử và debit note lấy VAT theo
+ * máy chủ tính, cảnh báo tính hai lần, cột VAT trên cả chuyến web lẫn dòng sổ gốc, Lịch sử và debit note lấy VAT theo
  * sổ. Máy chủ giả (cùng luật với SQL), dữ liệu giả. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
@@ -30,7 +30,7 @@ test('Sổ chưa VAT: bật trên đơn giá có xem trước của máy chủ, 
   await button.click();
   const dialog = page.getByRole('dialog', { name: 'VAT 8% của sổ' });
   await dialog.waitFor();
-  // Chỉ chọn được tháng đang mở: 9/2026 (cờ mở) và tháng hiện tại; chưa đổi lựa chọn thì nút Lưu khóa.
+  // Chọn được mọi tháng của sổ tới tháng hiện tại; chưa đổi lựa chọn thì nút Lưu khóa.
   const months = await dialog.locator('select[name="month"] option').allInnerTexts();
   assert.ok(months.includes('9/2026'), months.join(','));
   assert.equal(await dialog.locator('.vat-save').isDisabled(), true);
@@ -59,9 +59,8 @@ test('Sổ chưa VAT: bật trên đơn giá có xem trước của máy chủ, 
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   // Mốc từ 9/2026 cũng áp cho các tháng sau, nên nút (trạng thái tháng hiện tại) đổi theo.
   assert.equal(await (await openSettings(page)).getAttribute('aria-label'), 'VAT 8%: Trên đơn giá');
-  // Sổ đang tính VAT: nút xanh như ổ khóa tháng đang mở.
-  assert.equal(await (await openSettings(page)).evaluate(node => node.classList.contains('is-on')
-    && getComputedStyle(node).backgroundColor === getComputedStyle(document.querySelector('.trip-tools .month-lock[aria-pressed=true]') ?? node).backgroundColor), true);
+  // Sổ đang tính VAT: nút tô màu.
+  assert.equal(await (await openSettings(page)).evaluate(node => node.classList.contains('is-on')), true);
   await page.keyboard.press('Escape');
   await page.locator('.history-toggle').evaluate(element => element.click());
   await page.locator('.history-items li', { hasText: 'VAT 8%' }).waitFor();
@@ -88,14 +87,15 @@ test('Dòng đã có khoản phụ phí đúng bằng VAT: khung cảnh báo tí
   world.legacy[1].fee_lines = [{ id: 501, fee_type_id: 9, amount_vnd: '7200000', note: null }];
 }));
 
-test('Khung nói rõ khoảng bị đổi và tháng khóa trong khoảng: nút Lưu khóa; không xem trước được thì cũng khóa', async () => withPage(async ({ page, world }) => {
+test('Khung nói rõ khoảng bị đổi, tháng máy thấy khóa không chặn; không xem trước được thì nút Lưu tắt', async () => withPage(async ({ page, world }) => {
   let dialog = await openDialog(page);
   await dialog.locator('select[name="month"]').selectOption('2026-09');
   await dialog.getByLabel('Trên đơn giá').check();
-  await dialog.locator('.vat-blocked', { hasText: 'Mở khóa tháng 10/2026 rồi mới lưu được.' }).waitFor();
-  assert.equal(await dialog.locator('.vat-save').isDisabled(), true);
+  await dialog.locator('.vat-preview li', { hasText: 'Tháng 10/2026' }).waitFor();
+  assert.doesNotMatch(await dialog.innerText(), /khóa/);
+  assert.equal(await dialog.locator('.vat-save').isDisabled(), false);
   await page.keyboard.press('Escape');
-  // Đã có cài đặt riêng từ 10/2026: đặt từ 9/2026 chỉ đổi tới trước tháng đó, tháng 10 khóa không còn chặn.
+  // Đã có cài đặt riêng từ 10/2026: đặt từ 9/2026 chỉ đổi tới trước tháng đó.
   world.vat = [{ from_month: '2026-10-01', base: 'row', rate_pct: 8 }];
   world.version += 1;
   await reload(page);
@@ -103,7 +103,6 @@ test('Khung nói rõ khoảng bị đổi và tháng khóa trong khoảng: nút 
   await dialog.locator('select[name="month"]').selectOption('2026-09');
   await dialog.getByLabel('Trên đơn giá').check();
   await dialog.locator('.vat-range', { hasText: 'Chỉ đổi tới trước tháng 10/2026' }).waitFor();
-  assert.equal(await dialog.locator('.vat-blocked').count(), 0);
   assert.equal(await dialog.locator('.vat-save').isDisabled(), false);
   world.previewVatFail = true;
   await dialog.getByLabel('Trên cả chuyến', { exact: false }).check();
@@ -111,11 +110,11 @@ test('Khung nói rõ khoảng bị đổi và tháng khóa trong khoảng: nút 
   assert.equal(await dialog.locator('.vat-save').isDisabled(), true);
 }, world => {
   world.todayMonth = '2026-10-01';
-  world.locks = [{ month: '2026-09-01', locked: false }, { month: '2026-10-01', locked: true }];
+  world.locks = [{ month: '2026-09-01', locked: true }, { month: '2026-10-01', locked: true }];
   world.trips.push({ ...world.trips[0], id: 12, month: '2026-10-01', container: 'DEMU7654321', event_date: '2026-10-02' });
 }));
 
-test('Khung VAT: Esc đóng và trả tiêu điểm về nút; tháng khóa không có trong danh sách; máy chủ báo tháng khóa thì hiện câu báo', async () => withPage(async ({ page, world }) => {
+test('Khung VAT: Esc đóng và trả tiêu điểm về nút; chọn được tháng cũ; máy chủ từ chối thì hiện câu báo', async () => withPage(async ({ page, world }) => {
   await page.locator('#thang-2026-09').waitFor();
   world.locks = [{ month: '2026-09-01', locked: true }];
   world.version += 1;
@@ -123,7 +122,7 @@ test('Khung VAT: Esc đóng và trả tiêu điểm về nút; tháng khóa khô
   await (await openSettings(page)).click();
   const dialog = page.getByRole('dialog', { name: 'VAT 8% của sổ' });
   await dialog.waitFor();
-  assert.equal((await dialog.locator('select[name="month"] option').allInnerTexts()).includes('9/2026'), false);
+  assert.equal((await dialog.locator('select[name="month"] option').allInnerTexts()).includes('9/2026'), true);
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   // Đóng khung thì tiêu điểm về nút VAT trên thanh chuyến.
@@ -131,9 +130,9 @@ test('Khung VAT: Esc đóng và trả tiêu điểm về nút; tháng khóa khô
   await (await openSettings(page)).click();
   await dialog.getByLabel('Trên cả chuyến', { exact: false }).check();
   await dialog.locator('.vat-range').waitFor();
-  world.failNext = { error: 'MONTH_LOCKED', message: 'Tháng đang khóa.' };
+  world.failNext = { error: 'NO_CHANGE', message: 'Nội dung không thay đổi.' };
   await dialog.locator('.vat-save').click();
-  await dialog.locator('.fee-error', { hasText: 'Tháng đang khóa.' }).waitFor();
+  await dialog.locator('.fee-error', { hasText: 'Nội dung không thay đổi.' }).waitFor();
   assert.equal(await dialog.isVisible(), true);
 }));
 

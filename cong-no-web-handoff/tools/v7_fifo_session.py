@@ -205,7 +205,8 @@ class Session:
         same("chuyến (tháng, đơn giá, phụ phí, tiền, thiếu giá, sửa được)",
              {t["id"]: (t["month"], opt(t["unit_price_vnd"]), opt(t["other_fee_vnd"]), opt(t["amount_vnd"]),
                         t["is_missing_price"], t["editable"]) for t in ledger["trips"]},
-             {t.id: (t.month, t.unit, t.fee, t.amount, t.amount is None, not book.locked(t.month))
+             # BO-KHOA-THANG-01: người sửa được mọi tháng, khóa chỉ chặn actor máy của phiên này.
+             {t.id: (t.month, t.unit, t.fee, t.amount, t.amount is None, True)
               for t in book.live_trips()})
         same("chuyến thiếu giá", ledger["pending_count"], sum(t.amount is None for t in book.live_trips()))
         same("điều chỉnh tháng", {a["id"]: (a["month"], int(a["amount_vnd"])) for a in ledger["adjustments"]},

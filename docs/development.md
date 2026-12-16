@@ -78,7 +78,7 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-history-ui.js` | Lịch sử: diễn giải sự kiện, danh sách trong khung Lịch sử |
 | `so-khach-v7-sheet-ui.js` | đối chiếu chuyến theo nguồn booking: chuyến mới, ô khác, chuyến nguồn không còn, chuyến bộ chờ chọn sổ |
 | `so-khach-v7-offset-ui.js` | cấn trừ hai sổ (CT-2SO): ô chọn sổ nguồn trong khung Ghi phiếu thu, hộp xác nhận, hủy/đổi ngày cấn trừ |
-| `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến/phiếu, xóa dòng, chuyển tháng, hỏi một câu trước khi khóa/mở khóa tháng (`askLock`) |
+| `so-khach-v7-edit-ui.js` | CHỜ KIỂM, sửa ô chuyến/phiếu, xóa dòng, chuyển tháng |
 | `so-khach-v7-ps-ui.js`, `so-khach-v7-ps.css` | tách phụ phí theo bảng PS, phụ phí phát sinh cần xem: nhãn trong ô Khác và hộp nhỏ (PS-HOI-01, PS-O-KHAC-01) |
 | `so-khach-v7-debit-ui.js`, `debit-note-xlsx.js` | debit note theo tháng công nợ: hộp xem trước, in, ghi `.xlsx` (DEBIT-NOTE-01) |
 | `so-khach-v7-vat-ui.js` | VAT 8% của sổ: nút trong menu Cài đặt, khung chọn cơ sở và tháng áp, xem trước → sau (VAT-SO-01) |
@@ -332,7 +332,7 @@ Từ 29/10/2026 `test_pg_v7_backend.py` chỉ giữ danh sách case (`CASES`), b
 và `main`; lệnh chạy không đổi (vẫn một container cho mọi case). Phần dựng PostgreSQL dùng một lần và
 fixture chung (`Pg`, `PsqlSession`, `seed`, `new_book`, đường dẫn migration…) ở `tools/pg_v7_harness.py`;
 thân case ở `tools/test_pg_v7_backend_<nhóm>.py`: `opening` (opening/cutover, model, golden, dashboard),
-`receipts` (thu/hủy phiếu), `locks` (khóa tháng, migration CSM), `trips` (nhập/sửa ô/xóa chuyến, kiểm trùng,
+`receipts` (thu/hủy phiếu), `locks` (khóa tháng, migration CSM), `bo_khoa_thang` (người qua khóa, máy vẫn chặn), `trips` (nhập/sửa ô/xóa chuyến, kiểm trùng,
 duyệt chuyến), `offset` (cấn trừ CT-2SO), `sheet_fee` (Sheet, giá, phụ phí), `schema` (case SCHEMA). Case mới:
 viết hàm trong file nhóm, thêm `case(...)` vào `CASES` và tên vào `CHECKS`. Công cụ khác vẫn import helper từ
 `test_pg_v7_backend` (tên liệt kê ở `__all__`).

@@ -33,6 +33,12 @@ Bot tự nhận ra tin nhóm liên quan, đọc ảnh (11/12/2026, ZALO-BOT-01),
   tới `MAX_IMAGE_LINE`; ảnh không ghi đĩa ở cả hai phía.
 Ảnh bảng kèm câu trả lời (15/12/2026, WECHAT-BOT-01 mục 7): kênh gửi được ảnh thì `hello` có `"gui_anh": true`; bộ não gửi PNG bằng
 `{"v":1,"type":"send_image","ref":"…","thread_id":"…","du_lieu":"<base64>"[,"thread_type":"group"]}`, kênh trả dòng `sent` như tin chữ.
+Nối WeChat từ web (16/12/2026, WECHAT-BOT-01 mục 8, `noi_wechat.py`): kênh tự ghép được người mới thì `hello` có `"noi": true`.
+- Bộ não gửi `{"v":1,"type":"login","ref":"…"}`; kênh trả `{"type":"qr","ref","link"}` mỗi khi có mã mới (`link` là chữ phải vẽ thành QR),
+  `{"type":"qr_scanned","ref"}` khi điện thoại đã quét mà chưa xác nhận, rồi một dòng `{"type":"login_done","ref","ok","code","owner"}`.
+  `{"type":"login_cancel","ref"}` bỏ lượt đang chờ.
+- `{"v":1,"type":"logout","owner":"…"}`: bỏ bot của một người. Kênh gửi `{"type":"accounts","accounts":[{"owner","state","code"}]}` lúc mới
+  nối và mỗi khi một bot đổi trạng thái.
 Kênh cũ thiếu các khóa của 0.5.0: bộ não không biết tin nào gọi thẳng bot (mọi tin chữ nhóm qua bộ lọc) và không xin ảnh
 (`anh_zalo.kenh_reads`).
 """
@@ -58,6 +64,8 @@ KENH_VERSION = re.compile(r"^[0-9A-Za-z.+-]{1,20}$")
 KINDS = ("text", "image", "sticker", "file", "other")
 THREAD_TYPES = ("user", "group")
 MAX_NAME = 100              # tên người gửi, tên nhóm: dài hơn thì cắt
+MAX_ACCOUNTS = 100          # bot tối đa mỗi dòng `accounts`
+QR_LINK = re.compile(r"^[!-~]{1,400}$")   # chữ của mã QR: ASCII không khoảng trắng (trang web vẽ, không mở như link)
 GROUP_PAGE = 20             # nhóm tối đa mỗi dòng `groups` (kenh/core.js GROUP_PAGE)
 MAX_MEMBERS = 1_000_000     # số thành viên lớn hơn là rác
 # Trạng thái kênh: đang nối, đã nhận tin, cần quét QR, đang chờ quét, bị phiên khác đá, mất kết nối, lỗi, thiếu hộp cát mạng.
@@ -74,6 +82,7 @@ class Hello:
     kenh_version: str
     own_id: str | None
     gui_anh: bool = False   # kênh nhận lệnh `send_image`
+    noi: bool = False       # kênh nhận `login`, `login_cancel`, `logout` (kênh WeChat từ 0.4.0)
 
 
 @dataclass(frozen=True)
@@ -142,6 +151,39 @@ class GroupPage:
     ok: bool
     groups: tuple[GroupEntry, ...]
     last: bool
+
+
+@dataclass(frozen=True)
+class Qr:
+    ref: str
+    link: str
+
+
+@dataclass(frozen=True)
+class QrScanned:
+    ref: str
+
+
+@dataclass(frozen=True)
+class LoginDone:
+    """Lượt quét QR xong. `owner` là mã cuộc của người vừa quét, chỉ có khi `ok`."""
+
+    ref: str
+    ok: bool
+    code: str | None
+    owner: str | None
+
+
+@dataclass(frozen=True)
+class Account:
+    owner: str
+    state: str
+    code: str | None
+
+
+@dataclass(frozen=True)
+class Accounts:
+    rows: tuple[Account, ...]
 
 
 @dataclass(frozen=True)
@@ -221,7 +263,29 @@ def _image(data: dict) -> ImageData:
     return ImageData(_id(data, "msg_id"), ok, body if ok else None, _code(data))
 
 
-def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage | ImageData:
+def _noi(kind: object, data: dict) -> Qr | QrScanned | LoginDone | Accounts | None:
+    """Các dòng ghép người mới của kênh WeChat; loại khác thì None."""
+    if kind == "qr":
+        link = data.get("link")
+        if not isinstance(link, str) or not QR_LINK.fullmatch(link):
+            raise ProtocolError("bad_link")
+        return Qr(_id(data, "ref"), link)
+    if kind == "qr_scanned":
+        return QrScanned(_id(data, "ref"))
+    if kind == "login_done":
+        if not isinstance(data.get("ok"), bool):
+            raise ProtocolError("bad_ok")
+        return LoginDone(_id(data, "ref"), data["ok"], _code(data), _id(data, "owner") if data["ok"] else None)
+    if kind == "accounts":
+        rows = data.get("accounts")
+        if not isinstance(rows, list) or len(rows) > MAX_ACCOUNTS or not all(isinstance(row, dict) and row.get("state") in STATES for row in rows):
+            raise ProtocolError("bad_accounts")
+        return Accounts(tuple(Account(_id(row, "owner"), row["state"], _code(row)) for row in rows))
+    return None
+
+
+def parse(line: bytes) -> (Hello | State | Message | Sent | GroupName | GroupPage | ImageData | Qr | QrScanned | LoginDone
+                           | Accounts):
     """Một dòng kênh gửi → đối tượng đã kiểm. Sai khuôn: `ProtocolError` với mã ngắn."""
     if len(line) > MAX_IMAGE_LINE:
         raise ProtocolError("too_long")
@@ -240,7 +304,7 @@ def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage
         version = data.get("kenh_version")
         if not isinstance(version, str) or not KENH_VERSION.fullmatch(version):
             raise ProtocolError("bad_kenh_version")
-        return Hello(version, _optional_id(data, "own_id"), data.get("gui_anh") is True)
+        return Hello(version, _optional_id(data, "own_id"), data.get("gui_anh") is True, data.get("noi") is True)
     if kind == "state":
         if data.get("state") not in STATES:
             raise ProtocolError("bad_state")
@@ -272,6 +336,9 @@ def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage
         return GroupName(_id(data, "thread_id"), _name(data.get("name")))
     if kind == "groups":
         return _group_page(data)
+    paired = _noi(kind, data)
+    if paired is not None:
+        return paired
     raise ProtocolError("bad_type")
 
 
@@ -314,6 +381,26 @@ def send_image(ref: str, thread_id: str, data: str, *, group: bool = False) -> b
     if len(data) > MAX_IMAGE_B64 or not B64.fullmatch(data):
         raise ValueError("bad image")
     return _line({"type": "send_image", "ref": ref, "thread_id": thread_id, "du_lieu": data, **_group(group)})
+
+
+def _by_id(kind: str, key: str, value: str) -> bytes:
+    if not ID.fullmatch(value):
+        raise ValueError("bad id")
+    return _line({"type": kind, key: value})
+
+
+def login(ref: str) -> bytes:
+    """Xin kênh mở một lượt quét QR cho người mới (chỉ kênh đã khai `noi`)."""
+    return _by_id("login", "ref", ref)
+
+
+def login_cancel(ref: str) -> bytes:
+    return _by_id("login_cancel", "ref", ref)
+
+
+def logout(owner: str) -> bytes:
+    """Bỏ bot của một người: kênh xóa tài khoản và thôi lấy tin."""
+    return _by_id("logout", "owner", owner)
 
 
 def list_groups() -> bytes:

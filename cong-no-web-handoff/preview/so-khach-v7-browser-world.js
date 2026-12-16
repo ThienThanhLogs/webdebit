@@ -26,7 +26,7 @@ const feeCatalog = () => [
 // COT-PHU-PHI-03: cột riêng của sổ đọc được (như SQL _fee_columns): loại đang dùng, không ở bộ chung.
 const bookColumns = world => (world.bookColumns ?? []).filter(id => !world.feeColumns.includes(id)
   && world.feeTypes.some(type => type.id === id && type.active));
-// Sổ giả: chuyến web và dòng sổ gốc tháng 9 đang mở; mỗi test có thể khóa riêng.
+// Sổ giả: chuyến web và dòng sổ gốc tháng 9. locks là cờ khóa của máy (BO-KHOA-THANG-01): người sửa được cả tháng có cờ khóa.
 function makeWorld() {
   return {
     feeTypes: feeCatalog(), feeColumns: [], nextFeeLine: 600, catalogRequests: [],
@@ -168,14 +168,12 @@ function syncFee(info) {
   }
 }
 function applyFee(world, url, body) {
-  const locked = month => (world.locks.find(row => row.month === month)?.locked) ?? month !== todayMonth;
   const lineTarget = id => [...world.trips.map(row => ({ trip_id: row.id, lines: row.fee_lines ?? [] })),
     ...world.legacy.map(row => ({ legacy_row_id: row.id, lines: row.fee_lines ?? [] }))].find(item => item.lines.some(line => line.id === id));
   const targets = url.endsWith('/add') ? body.targets : url.endsWith('/set') ? [body.target]
     : (() => { const found = lineTarget(body.fee_line_id); return found ? [found.trip_id != null ? { trip_id: found.trip_id } : { legacy_row_id: found.legacy_row_id }] : []; })();
   if (!targets.length) return [409, { error: 'FEE_LINE_NOT_FOUND', message: 'Không tìm thấy khoản phụ phí. Tải lại sổ.' }];
   const infos = targets.map(target => feeTarget(world, target));
-  if (infos.some(info => locked(info.month))) return [422, { error: 'MONTH_LOCKED', message: 'Tháng đã khóa — mở khóa tháng để sửa phụ phí.' }];
   if (infos.some(info => info.legacy && info.row.current.unit_price_vnd == null)) return [422, { error: 'LEGACY_NO_UNIT_PRICE', message: 'Dòng sổ gốc chưa có đơn giá.' }];
   const type = world.feeTypes.find(item => item.id === body.fee_type_id);
   if (!url.endsWith('/void') && body.amount_vnd != null && type && ((type.sign === 'positive' && body.amount_vnd.startsWith('-')) || (type.sign === 'negative' && !body.amount_vnd.startsWith('-')))) {
@@ -287,7 +285,7 @@ function apply(world, url, body) {
     world.version += 1;
     return [200, { fee_columns: world.bookColumns, version: world.version }];
   }
-  // VAT-SO-01/02: máy chủ giả kiểm như SQL (tháng khóa, dòng nghi VAT gõ tay), thêm mốc, tính lại VAT chuyến web và dòng
+  // VAT-SO-01/02: máy chủ giả kiểm như SQL (dòng nghi VAT gõ tay), thêm mốc, tính lại VAT chuyến web và dòng
   // sổ gốc, ghi Lịch sử.
   if (url === '/api/v7/books/vat') {
     const model = require('./so-khach-v7-model.js');
@@ -295,7 +293,6 @@ function apply(world, url, body) {
     const before = model.vatAt(world.vat, key) ?? 'none';
     if (before === body.base) return [409, { error: 'NO_CHANGE', message: 'Nội dung không thay đổi.' }];
     const preview = vatPreview(world, body.month, body.base);
-    if (preview.months.some(row => row.locked)) return [409, { error: 'MONTH_LOCKED', message: 'Tháng đang khóa.' }];
     if (preview.typed_rows && !body.confirm_typed) return [409, { error: 'VAT_ALREADY_TYPED', message: 'Có dòng đã có khoản phụ phí đúng bằng VAT 8%.' }];
     world.vat = [...(world.vat ?? []), { from_month: body.month, base: body.base, rate_pct: 8 }];
     applyVat(world);
@@ -411,8 +408,6 @@ function apply(world, url, body) {
     Object.assign(trip, { unit_price_vnd: body.unit_price_vnd, other_fee_vnd: body.other_fee_vnd, is_missing_price: false,
       amount_vnd: body.unit_price_vnd == null ? null : String(BigInt(body.unit_price_vnd) + BigInt(body.other_fee_vnd ?? 0)) });
     event('price_edit', { price: {} }, { price: {} });
-  } else if (url === '/api/v7/months/lock') {
-    world.locks = world.locks.map(row => row.month === body.month ? { ...row, locked: body.locked } : row);
   } else if (url === '/api/v7/trips/info') {
     const trip = world.trips.find(row => row.id === body.trip_id && !row.deleted);
     const before = { id: trip.id, field: body.field, value: trip[body.field], debt_month: trip.month, status: trip.status };
@@ -493,9 +488,6 @@ function apply(world, url, body) {
     // WEB-CHINH-01: chuyến bộ chờ chọn sổ vào sổ khác; sổ đang mở không đổi tiền, dòng chờ thôi hiện.
     world.sheetRoad = { ...world.sheetRoad, items: world.sheetRoad.items.filter(item => item.source_fingerprint !== body.source_fingerprint) };
     return [200, { approved: 1, remaining: 0, complete: true, review_count: 0, pending_review: [], pasted: [], target_customer_id: body.target_customer_id }];
-  } else if (url === '/api/v7/trips/adjust') {
-    // Chuyến không sửa đè được: server ghi dòng điều chỉnh; sổ giả chỉ cần nhận lệnh và đổi phiên bản.
-    event('adjust_trip', {}, { trip_id: body.trip_id, field: body.field, new_value_vnd: body.new_value_vnd });
   } else if (url === '/api/v7/trips/paste') {
     for (const trip of body.trips) {
       const [d, m, y] = trip.date.split('/');

@@ -13,6 +13,7 @@ Làm bot hỏi đáp công nợ qua WeChat bằng kiến trúc của bot Zalo ([
 5. **Hạn mức riêng 1 USD/ngày**, ngoài 10 USD/ngày của bot Zalo và ô chat web (Q4).
 6. **Mỗi người hỏi có một bot iLink riêng**, tự quét QR bằng nick của mình; một kênh giữ mọi bot, một bộ não, một hạn mức chung. Mới là phần kênh: thêm từng người vẫn hỏi lại người dùng như mục 3. Chỉ mở cho nhân viên có login web.
 7. **Câu trả lời là danh sách khách nợ thì kèm ảnh bảng** (15/12/2026). Bot viết một, hai câu tóm tắt rồi gửi một ảnh có tên, tổng nợ và số đang hỏi (đã trễ, quá hạn…) của từng khách. Câu chỉ có một con số vẫn là chữ. Máy vẽ ảnh từ số trong sổ, model không gõ hay vẽ số nào. Ảnh trình bày đúng như màn Tổng quan của web ở khổ điện thoại (người dùng yêu cầu cùng ngày) và in giờ lấy số. Không vẽ hay không gửi được ảnh thì bot gửi danh sách đó bằng chữ. WeChat trước, Zalo sau. Sửa câu "chỉ tin chữ" của mục 3 ở chiều bot gửi đi; người hỏi gửi ảnh vào thì bot vẫn chưa đọc.
+8. **Người mới tự nối trên web** (16/12/2026), thay cách làm tay trên máy chủ. Trang Nối WeChat (`/noi-wechat.html`) hiện mã QR cho chính người đang mở; quét xong bot nhận đúng login web của họ, không phải khởi động lại gì. Quản lý bật từng người ở cùng trang; chưa bật thì không lấy được mã. Từ đây việc "hỏi lại người dùng" trước khi thêm người (mục 3, 6) là thao tác bật của quản lý. Tắt thì bot thôi trả lời ngay và bỏ bot của người đó. Một login giữ một WeChat nối từ web; nick đang thuộc login khác thì từ chối. Người trong file cấu hình trên máy chủ giữ nguyên, trang không tắt được. Hạn mức 1 USD/ngày không đổi. Spec: [`noi-wechat.md`](../../specs/noi-wechat.md).
 
 ## Rủi ro đã nêu
 
@@ -32,8 +33,10 @@ Mục 6: cùng ngày, người dùng hỏi có mở cho người khác được 
 
 Mục 7: cùng ngày, người dùng hỏi "có build dc kiểu khi hỏi thì gửi kèm ảnh luôn ko nhỉ"; Claude đề xuất chỉ kèm ảnh khi câu trả lời là danh sách, máy tự vẽ, WeChat trước, và nêu rủi ro chuyển tiếp; người dùng trả lời "Làm đi". Ba cột, tối đa 30 khách mỗi ảnh và số đủ từng đồng là cách làm do Claude đặt, là ĐỀ XUẤT.
 
+Mục 8: 16/12/2026, chat. Người dùng hỏi có làm gì để người mới thêm bot "đơn giản và hiệu quả nhất" không; Claude đề xuất trang tự nối, quản lý chọn ai được dùng, hạn mức giữ nguyên và thử với một người trước khi mở rộng; người dùng trả lời "Làm đi". Một login một WeChat, tối đa 5 lượt quét cùng lúc và từ chối nick của người khác là cách làm do Claude đặt, là ĐỀ XUẤT.
+
 ## Hiệu lực và giới hạn
 
 Không đổi luật tiền, quyền ghi, DB hay cách bot Zalo và ô chat web trả lời. ĐÃ TRIỂN KHAI trên `hao` 15/12/2026 ([nhật ký](../deploys/2026-12-15-bot-wechat.md)); thư viện vẽ của mục 7 cài cùng ngày ([nhật ký](../deploys/2026-12-15-bot-wechat-anh-bang.md)).
 
-CÒN MỞ: người thứ hai là ai, nâng hạn mức khi đông người, đọc ảnh người hỏi gửi, ảnh bảng trên Zalo, nhóm, báo đang gõ, máy canh.
+CÒN MỞ: người đầu tiên tự nối qua trang là ai, nối khi chỉ có điện thoại, nâng hạn mức khi đông người, đọc ảnh người hỏi gửi, ảnh bảng trên Zalo, nhóm, báo đang gõ, máy canh.

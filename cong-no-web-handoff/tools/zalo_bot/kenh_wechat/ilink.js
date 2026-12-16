@@ -105,13 +105,15 @@ async function newQR(fetchImpl) {
 }
 
 // Đăng nhập bằng QR: `saveLink` nhận chữ phải vẽ thành QR. Trả tài khoản bot mới; mã hết hạn thì xin mã khác, tối đa QR_MAX lần.
-async function login(saveLink, { fetchImpl = globalThis.fetch, sleep = delay, now = Date.now } = {}) {
+// `onScan` gọi một lần mỗi mã khi điện thoại đã quét mà chưa xác nhận; `cancelled` trả true thì bỏ lượt (lỗi `cancelled`).
+async function login(saveLink, { fetchImpl = globalThis.fetch, sleep = delay, now = Date.now, onScan = () => {}, cancelled = () => false } = {}) {
   const deadline = now() + QR_TOTAL_MS;
   for (let round = 0; round < QR_MAX; round += 1) {
     const qr = await newQR(fetchImpl);
     saveLink(qr.link);
     let base = LOGIN_BASE;
     let status = "wait";
+    let scanned = false;
     while (status !== "expired") {
       if (now() >= deadline) throw new core.KenhError("qr_expired");
       let data;
@@ -121,7 +123,12 @@ async function login(saveLink, { fetchImpl = globalThis.fetch, sleep = delay, no
         if (error.code !== "timeout" && error.code !== "fetch_failed") throw error;
         data = { status: "wait" };
       }
+      if (cancelled()) throw new core.KenhError("cancelled");
       status = data.status;
+      if (!scanned && (status === "scaned" || status === "scaned_but_redirect")) {
+        scanned = true;
+        onScan();
+      }
       if (status === "confirmed") {
         if (!data.ilink_bot_id || !data.bot_token) throw new core.KenhError("bad_reply");
         return { bot_id: String(data.ilink_bot_id), token: String(data.bot_token), base_url: trustedBase(data.baseurl || LOGIN_BASE),

@@ -3362,6 +3362,9 @@ ln -s /srv/v7/zalo-bot/loi-dan.json /srv/v7/wechat-bot/loi-dan.json         # d�
 # setgid: socket bộ não tạo ở đây mang nhóm của kênh, nên kênh nối được mà không cần nhóm chung
 printf 'd /run/v7-wechat-sock 2750 v7zalobot v7wechatkenh -\n' > /etc/tmpfiles.d/v7-wechat-sock.conf
 install -d -o v7zalobot -g v7wechatkenh -m 2750 /run/v7-wechat-sock         # như tmpfiles sẽ dựng lại sau mỗi lần khởi động máy
+# API (nhóm v7zaloweb, đã cài ở mục ô chat web) nối bộ não ở đây cho trang Nối WeChat
+printf 'd /run/v7-wechat-web 2750 v7zalobot v7zaloweb -\n' > /etc/tmpfiles.d/v7-wechat-web.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/v7-wechat-web.conf
 install -d -o root -g v7zalobot -m 0750 /etc/webdebit-wechat-bot
 printf '{"users": []}\n' | install -o root -g v7zalobot -m 0640 /dev/stdin /etc/webdebit-wechat-bot/users.json
 ```
@@ -3382,8 +3385,8 @@ Environment=WEBDEBIT_ZALO_BOT=1
 Environment=WEBDEBIT_ZALO_BOT_SOCKET=/run/v7-wechat-sock/kenh.sock
 Environment=WEBDEBIT_ZALO_BOT_STATE=/srv/v7/wechat-bot
 Environment=WEBDEBIT_ZALO_BOT_USERS=/etc/webdebit-wechat-bot/users.json
-# Thư mục không có thật để không mở kênh web: bỏ dòng này thì bộ não nhắm vào socket ô chat web của bot Zalo.
-Environment=WEBDEBIT_ZALO_BOT_WEB_SOCKET=/run/v7-wechat-khong-mo/web.sock
+# Socket cho trang Nối WeChat, riêng của bộ não này: bỏ dòng này thì bộ não nhắm vào socket ô chat web của bot Zalo.
+Environment=WEBDEBIT_ZALO_BOT_WEB_SOCKET=/run/v7-wechat-web/web.sock
 EnvironmentFile=/etc/webdebit/zalo-bot.env
 Environment=WEBDEBIT_ZALO_BOT_MODEL=<model đang dùng của v7-zalo-bot>
 Environment=WEBDEBIT_ZALO_BOT_EFFORT=medium
@@ -3397,7 +3400,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/v7/wechat-bot /run/v7-wechat-sock
+ReadWritePaths=/srv/v7/wechat-bot /run/v7-wechat-sock /run/v7-wechat-web
 UMask=0027
 
 [Install]
@@ -3444,7 +3447,9 @@ systemctl enable --now v7-wechat-bot v7-wechat-kenh
 journalctl -u v7-wechat-bot -u v7-wechat-kenh -n 20 --no-pager
 ```
 
-Chưa quét QR thì kênh ghi `state login_required no_credentials`. Bộ não ghi "chưa có thư mục socket kênh web" là đúng. Trong `status.json` của `/srv/v7/zalo-bot` kênh Zalo vẫn phải `online`.
+Chưa quét QR thì kênh ghi `state login_required no_credentials`. Bộ não ghi "chưa có thư mục socket kênh web" là thiếu bước tmpfiles: trang Nối WeChat báo bot chưa chạy. Trong `status.json` của `/srv/v7/zalo-bot` kênh Zalo vẫn phải `online`.
+
+**Thêm, gỡ người hỏi trên web** (từ 16/12/2026, `WECHAT-BOT-01` mục 8; spec [`noi-wechat.md`](../specs/noi-wechat.md)). Quản lý mở `/noi-wechat.html`, bật tên người đó rồi gửi họ link trang; họ tự bấm Nối WeChat và quét. Gạt tắt là gỡ. Bộ não giữ danh sách này ở `/srv/v7/wechat-bot/noi.json` (0600), gộp với `users.json`; không phải khởi động lại. File hỏng thì journal bộ não ghi "noi.json hỏng" và chỉ người trong `users.json` còn dùng được: lấy lại từ bản lưu, hoặc xóa file rồi bật, nối lại từ trang. Ba đoạn dưới đây là cách làm tay, dùng khi web không mở được hay cho người cố định trong cấu hình.
 
 **Quét QR.** Mỗi người hỏi quét một lần bằng nick của mình và có bot riêng; các bot khác vẫn chạy trong lúc chờ quét. Hỏi người dùng trước: nick đang ghép bot khác (như Hermes) thì bot kia mất phiên (thấy một lần, 15/12/2026). Mã sống khoảng 2 phút nên chỉ tạo khi người quét đang cầm máy.
 
@@ -3474,7 +3479,7 @@ cd /srv/v7/auto-releases/current/cong-no-web-handoff/tools && /opt/webdebit-zalo
 
 Lệnh cuối in `True`. Hỏi một câu danh sách thì nhật ký hỏi đáp có `"anh_bang": "ok"`; mã khác là ảnh không đi được và danh sách đã đi bằng chữ. Bỏ ảnh: `pip uninstall pillow` trong venv đó rồi khởi động lại `v7-wechat-bot`.
 
-**Hoàn tác:** `systemctl disable --now v7-wechat-kenh v7-wechat-bot`, xóa hai unit và `/etc/tmpfiles.d/v7-wechat-sock.conf`, `rm -rf /srv/v7/wechat-kenh` (token của bot). Bot Zalo, ô chat web và Hermes không liên quan.
+**Hoàn tác:** `systemctl disable --now v7-wechat-kenh v7-wechat-bot`, xóa hai unit, `/etc/tmpfiles.d/v7-wechat-sock.conf` và `/etc/tmpfiles.d/v7-wechat-web.conf`, `rm -rf /srv/v7/wechat-kenh` (token của bot). Bot Zalo, ô chat web và Hermes không liên quan.
 
 ## Hermes chat Telegram (HERMES-HAO-01)
 
@@ -3928,6 +3933,30 @@ Thứ tự với release: chạy migration trước. Release mới trên DB cũ:
 
 Rollback: `2026-12-16-v7-cot-cuoc-tau.rollback.sql`, dừng `OCEAN_FEE_IN_USE` khi đã có khoản Cước tàu (chuyển sang Giảm trừ bằng lệnh
 sổ trước); lùi DB thì lùi code cùng lúc.
+
+## Bỏ khóa tháng cho người dùng (BO-KHOA-THANG-01) — nâng DB đang có
+
+Người dùng chốt 16/12/2026 ([quyết định](decisions/bo-khoa-thang-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-16-v7-nguoi-qua-khoa-thang.sql` thay thân bốn hàm:
+
+- `_month_open`: người làm là login web (có `@`) đi qua ở mọi tháng; tên máy, công cụ vẫn nhận `MONTH_LOCKED`;
+- `set_customer_vat`: thôi tự đọc cờ khóa, đi qua chốt trên;
+- `get_ledger`: `editable`, `info_editable` theo trạng thái chuyến, không theo khóa tháng;
+- `get_price_status`: người thấy chuyến chờ điền giá, áp lại giá của mọi tháng; máy chỉ thấy tháng đang mở.
+
+Không đổi bảng, dữ liệu, cờ khóa, tiền, version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: người sửa được tháng cũ, màn vẫn còn ổ khóa. Release
+mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Trước khi áp** (chỉ đọc): mọi người làm là người trong `sokhach.event` có `@`, mọi tên máy không có:
+   `SELECT DISTINCT actor FROM sokhach.event WHERE position('@' in actor) = 0` chỉ ra tên máy và công cụ.
+2. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+3. **Sau release:** mở một sổ ở tháng trước: không có ổ khóa, ô đơn giá bấm vào mở ô nhập; Esc, không ghi. Lượt máy kế tiếp trong
+   journal không có lỗi mới.
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-16-v7-nguoi-qua-khoa-thang.rollback.sql`; lùi DB thì lùi code cùng lúc (màn mới không có nút mở khóa).
 
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 

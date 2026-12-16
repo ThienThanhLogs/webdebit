@@ -30,12 +30,13 @@ Một lệnh lái hết: `node scripts/kiem-chung-web.js --tat-ca --ra <thư m�
 
 ### Sổ và tiền
 
-- [so-khach-v7-live](so-khach-v7-live.md): sổ của một khách: chuyến theo tháng, ghi phiếu thu, sửa giá và phụ phí, khóa tháng.
+- [so-khach-v7-live](so-khach-v7-live.md): sổ của một khách: chuyến theo tháng, ghi phiếu thu, sửa giá và phụ phí ở mọi tháng.
 - [lich-su-ghi-so](lich-su-ghi-so.md): mọi lần ghi sổ trong một ngày, của máy và của người; lọc theo người, đổi ngày.
 
 ### Hỏi sổ
 
 - [hoi-dap](hoi-dap.md): trang hỏi bot về sổ: gõ câu hỏi, đọc câu trả lời, xem màn bảng, biểu đồ, so sánh ở ngăn phải.
+- [noi-wechat](noi-wechat.md): mỗi người tự quét mã để hỏi bot từ WeChat của mình; quản lý chọn ai được dùng.
 
 ### Quản trị
 

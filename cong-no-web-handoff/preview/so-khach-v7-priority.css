@@ -77,14 +77,13 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 #the-so .layout{max-width:none}#the-so .ledger-book{min-width:0;width:100%;padding-top:6px}
 .month-chips{position:sticky;top:calc(var(--banner) + var(--head));height:40px;align-items:flex-end;gap:4px;padding-left:6px;background:var(--line-soft);border:0;z-index:32}
 /* Gói 8: tháng chưa chọn chỉ là chữ (không nền, không khung), cao đủ 40px để dễ bấm; rê chuột hiện thẻ trắng. */
-.month-chip,.month-chip.locked{height:40px;padding:0 12px;border:1px solid transparent;border-radius:var(--radius-control) var(--radius-control) 0 0;background:transparent;color:var(--ink-2);font-size:14px;font-weight:600}
-.month-chip.on,.month-chip.locked.on{position:relative;top:1px;height:40px;background:#fff;color:#0d366b;border-color:var(--line);border-bottom-color:#fff;font-weight:700}
+.month-chip{height:40px;padding:0 12px;border:1px solid transparent;border-radius:var(--radius-control) var(--radius-control) 0 0;background:transparent;color:var(--ink-2);font-size:14px;font-weight:600}
+.month-chip.on{position:relative;top:1px;height:40px;background:#fff;color:#0d366b;border-color:var(--line);border-bottom-color:#fff;font-weight:700}
 /* THANH-THANG-01: dải tháng chia nhóm theo năm; nhãn năm đứng trước nhóm, tháng trống là ô mờ cùng cỡ, năm gom lại là nút năm thu/mở nhóm. */
 .month-group{display:flex;flex:0 0 auto;align-items:flex-end;align-self:stretch;gap:4px}.month-group+.month-group{margin-left:10px;padding-left:10px;border-left:1px solid var(--pin-line)}
 .month-year{display:inline-flex;align-items:center;align-self:center;gap:4px;min-height:32px;padding:0 8px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);font:inherit;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}.month-year:hover{border-color:var(--pin-line);background:var(--surface)}.month-year:focus-visible{outline:3px solid var(--accent-ink);outline-offset:1px}.month-year.current{color:var(--accent-ink)}
 .month-group.collapsed>:not(.month-year){display:none}
 .month-empty{display:inline-flex;flex:0 0 auto;align-items:center;height:40px;padding:0 12px;border:0;color:var(--ink-2);opacity:.45;font-size:14px;cursor:default}
-.month-chip.on:not(.locked)::before{content:"";width:8px;height:8px;border-radius:4px;background:#0f766e}.chip-lock{display:none}
 .ledger-book section{scroll-margin-top:calc(var(--banner) + var(--head) + var(--chips));margin:0}
 /* SO-GON-08 gói 6: hai thẻ (công nợ tháng, chuyến) bo và đổ bóng như thẻ các trang khác (.card của cong-no-theme.css), nổi khỏi nền
    xám. Góc trên trái của thẻ tháng vuông vì dính vào thẻ tháng đang xem. */
@@ -103,14 +102,14 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* SO-GON-08 gói 8 (PA1, người dùng chọn 10/12/2026): nút phụ không khung khi đứng yên, rê chuột hoặc Tab tới mới hiện khung và nền nhạt;
    chỉ nút đặc "+ Ghi phiếu thu", ổ khóa tháng và nút đang bật giữ khung. Bo góc nút 8px qua --radius-control. */
 :is(.trip-tools,.book-tools) button{margin:0;display:inline-flex;align-items:center;justify-content:center;min-width:36px;width:36px;min-height:36px;height:36px;padding:0;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);cursor:pointer}:is(.trip-tools,.book-tools) button:hover{border-color:var(--line);background:var(--col-head);color:var(--ink)}:is(.trip-tools,.book-tools) .month-lock{border-color:var(--line);background:var(--surface)}
-:is(.trip-tools,.book-tools) button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.trip-tools .month-lock[aria-pressed=true],:is(.trip-tools,.book-tools) .vat-settings-open.is-on{border-color:#a7d8cf;background:#e3f4f1;color:#0f766e}
+:is(.trip-tools,.book-tools) button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}:is(.trip-tools,.book-tools) .vat-settings-open.is-on{border-color:#a7d8cf;background:#e3f4f1;color:#0f766e}
 /* SO-GON-06 sửa đổi 4/12/2026: nút cài đặt sổ (Phụ phí, Bảng giá, VAT) cùng kiểu nút hình, vạch mờ tách với nút của tháng.
    Tháng không có bảng chuyến thì nhóm nút ở lại dải đầu thẻ Sổ (.book-tools). */
 :is(.trip-tools,.book-tools) .vat-settings-open{font:inherit;font-size:13px;font-weight:700}
 .tools-sep{flex:none;width:1px;height:24px;margin:0 4px;background:var(--line)}
 .book-tools{display:flex;align-items:center;gap:6px;margin-left:auto}
 #refresh-data{font-size:0}
-.month-lock-text{display:none}.ledger-head{position:sticky;top:calc(var(--banner) + var(--head) + var(--chips));z-index:30;width:100%}
+.ledger-head{position:sticky;top:calc(var(--banner) + var(--head) + var(--chips));z-index:30;width:100%}
 .ledger{color:var(--ink)}.ledger th,.ledger td{border-right:0;border-color:var(--line-soft)}.ledger .columns th{height:34px;padding:0 5px;background:var(--col-head);color:var(--ink-2);font-size:14px;font-weight:600;line-height:1.2;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ledger .columns th.num{text-align:right}.ledger td{height:34px;min-height:34px;padding:4px 5px;font-size:14px}.ledger td.num{font-size:14px}.ledger-book.tight .ledger td.num{font-size:14px}.ledger .month-body>.trip-side{padding:0;border:0}.ledger-inner td{background:#fff}.ledger tr.subtotal td{height:40px;background:var(--col-head);border:0;border-top:2px solid var(--line);font-size:14px}
 /* SO-GON-08 gói 7: ô đầu dòng cộng có nút bên trái, chữ "Cộng" bên phải sát số tổng. Đệm trên dưới 1px để nút 36px và nét
@@ -167,7 +166,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 
 #refresh-data{height:36px;min-height:36px;padding:0;border-color:transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2)}#refresh-data:not(:disabled):hover{border-color:var(--line);background:var(--col-head);color:var(--ink)}
 #refresh-data svg{flex:none;width:18px;height:18px}.month-stats{align-items:stretch}
-.ledger .columns th.fee-h{background:var(--col-head);color:var(--ink-2)}.ledger td.fee,.ledger.locked td.fee{background:#fff}
+.ledger .columns th.fee-h{background:var(--col-head);color:var(--ink-2)}.ledger td.fee{background:#fff}
 .book-bar{min-height:0;padding:0;border:0;background:transparent}
 
 

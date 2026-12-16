@@ -2,7 +2,9 @@
  * specs/v7-phu-phi-nhieu-loai.md. Máy chủ giả, dữ liệu giả, không chạm DB hay Sheet. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { withPage, reload, settled } = require('./so-khach-v7-browser-world');
+const { withPage: openPage, reload, settled } = require('./so-khach-v7-browser-world');
+// Sổ giả ở tháng 9/2026: để đó là tháng hiện tại cho hiện đủ cột phí trống (SO-GON-07, BO-KHOA-THANG-01).
+const withPage = (run, setup = () => {}) => openPage(run, world => { world.todayMonth = '2026-09-01'; setup(world); });
 
 const feePosts = world => world.requests.filter(item => /\/fees\/|fee-columns/.test(item.path)).map(item => [item.path, item.body]);
 const own = (page, target, type) => page.locator(`td.fee.own[data-fee-target="${target}"][data-fee-type="${type}"]`);
@@ -30,19 +32,19 @@ test('sổ mặc định chỉ có cột Khác; ba cột riêng vẫn vừa 1280
   assert.equal(await page.locator('text=sổ gốc').count(), 0);
 }));
 
-test('SK-G7: tháng mở hiện đủ cột phí, tháng khóa ẩn cột trống; nút chỉ đổi tạm, không nhớ theo trình duyệt', async () => withPage(async ({ page, world }) => {
+test('SK-G7: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống; nút chỉ đổi tạm, không nhớ theo trình duyệt', async () => withPage(async ({ page, world }) => {
   await page.locator('td.fee.own').first().waitFor();
   assert.deepEqual(await page.locator('.ledger-head th.fee-h').allInnerTexts(), ['Neo', 'Điện', 'Ghép', 'Khác']);
   assert.equal(await page.evaluate(() => localStorage.getItem('so-khach.cot-phi-trong')), null, 'khóa nhớ cũ bị xóa');
   await page.getByRole('button', { name: 'Ẩn 3 cột phí trống' }).click();
   await page.getByRole('button', { name: 'Hiện 3 cột phí trống' }).waitFor();
   assert.equal(await page.locator('td.fee.own').count(), 0);
-  // Tải lại: về mặc định của tháng mở, không giữ lựa chọn vừa bấm.
+  // Tải lại: về mặc định của tháng hiện tại, không giữ lựa chọn vừa bấm.
   await reload(page);
   await page.getByRole('button', { name: 'Ẩn 3 cột phí trống' }).waitFor();
   assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(key => key.includes('cot-phi')).length), 0);
-  // Tháng khóa: cột trống ẩn để đọc gọn; nút mở lại được.
-  world.locks = [{ month: '2026-09-01', locked: true }];
+  // Tháng cũ: cột trống ẩn để đọc gọn; nút mở lại được.
+  world.todayMonth = '2026-10-01';
   world.version += 1;
   await reload(page);
   await page.getByRole('button', { name: 'Hiện 3 cột phí trống' }).waitFor();
@@ -321,31 +323,25 @@ test('thêm một khoản cho nhiều chuyến: một lệnh cho mọi chuyến 
   assert.match(await page.locator('.live-notice').innerText(), /Đã thêm Bảo hiểm 300\.000 cho 2 chuyến/);
 }));
 
-test('tháng khóa: ô cột riêng chỉ đọc, khung không có form, không đánh dấu được; dòng chưa đơn giá cũng chỉ xem', async () => withPage(async ({ page, world }) => {
+test('BO-KHOA-THANG-01: tháng máy thấy khóa vẫn gõ được phụ phí; dòng chưa đơn giá chỉ xem', async () => withPage(async ({ page, world }) => {
   await other(page, 'legacy:21').click();
   assert.match(await page.locator('.fee-drawer .fee-info').innerText(), /chưa có đơn giá/);
   assert.equal(await page.locator('.fee-drawer .fee-add').count(), 0);
   await page.locator('.fee-drawer .fee-close').click();
   // Dòng chưa đơn giá vẫn tích được để xóa nhưng không vào lô phụ phí.
   assert.equal(await page.locator('.row-more[data-more="legacy:21"]').getAttribute('data-fee'), null);
-  world.locks = [{ month: '2026-09-01', locked: true }];
-  world.version += 1;
-  await reload(page);
-  await other(page, 'trip:11').waitFor();
-  assert.equal(await page.locator('#thang-2026-09 .row-pick').count(), 0);
-  // SO-GON-07 sửa đổi 25/11/2026: tháng khóa ẩn cột riêng trống; mở lại để thấy ô đó vẫn chỉ đọc.
+  // SO-GON-07: tháng cũ ẩn cột riêng trống; mở lại thì gõ vào ô như tháng này.
   assert.equal(await own(page, 'trip:11', 1).count(), 0);
   await page.getByRole('button', { name: 'Hiện 1 cột phí trống' }).click();
-  assert.equal(await own(page, 'trip:11', 1).getAttribute('tabindex'), null);
   await own(page, 'trip:11', 1).click();
-  assert.equal(await page.locator('.fee-own-input').count(), 0);
-  await other(page, 'legacy:22').click();
-  assert.match(await page.locator('.fee-drawer .fee-info').innerText(), /Tháng đã khóa — mở khóa tháng để sửa phụ phí/);
-  assert.equal(await page.locator('.fee-drawer .fee-add').count(), 0);
-  assert.equal(await page.locator('.fee-drawer select').count(), 0);
+  await page.locator('.fee-own-input').fill('300000');
+  await page.keyboard.press('Enter');
   await settled(page);
-  assert.equal(feePosts(world).length, 0);
-}, world => { world.feeColumns = [1]; }));
+  assert.deepEqual(feePosts(world).map(([path, body]) => [path, body.target, body.amount_vnd]), [['/api/v7/trips/fees/set', { trip_id: 11 }, '300000']]);
+  await other(page, 'legacy:22').click();
+  assert.equal(await page.locator('.fee-drawer .fee-add').count(), 1);
+  assert.doesNotMatch(await page.locator('.fee-drawer').innerText(), /khóa/);
+}, world => { world.feeColumns = [1]; world.todayMonth = '2026-10-01'; world.locks = [{ month: '2026-09-01', locked: true }]; }));
 
 test('dòng sổ gốc có Thành tiền khác đơn giá + phụ phí: hỏi lại với số trước → sau; Enter không bấm luôn Ghi', async () => withPage(async ({ page, world }) => {
   await own(page, 'legacy:22', 1).click();
@@ -505,9 +501,9 @@ test('COT-PHU-PHI-03: loại vừa được người khác đưa vào bộ chung
   assert.equal(await page.locator('.cn-toast-action').isVisible(), false, 'lệnh bị từ chối không có Hoàn tác');
 }, world => { someFees(world); world.bookColumns = [4, 2]; }));
 
-test('COT-PHU-PHI-02: menu cột đi bằng phím, Esc trả về tên cột; tháng khóa dời qua cột đang hiện; người dùng thường không có link Quản trị', async () => withPage(async ({ page, world }) => {
+test('COT-PHU-PHI-02: menu cột đi bằng phím, Esc trả về tên cột; tháng cũ dời qua cột đang hiện; người dùng thường không có link Quản trị', async () => withPage(async ({ page, world }) => {
   await page.locator('.fee-col-menu').first().waitFor();
-  // Tháng khóa ẩn cột trống: thấy Neo, Ghép (Điện trống ẩn). Dời Ghép sang trái là qua Neo, không chỉ qua Điện đang ẩn.
+  // Tháng cũ ẩn cột trống: thấy Neo, Ghép (Điện trống ẩn). Dời Ghép sang trái là qua Neo, không chỉ qua Điện đang ẩn.
   assert.deepEqual(await heads(page), ['Neo', 'Ghép', 'Khác']);
   const ghep = page.locator('.fee-col-menu[data-fee-type="3"]');
   await ghep.focus();
@@ -548,7 +544,7 @@ test('COT-PHU-PHI-02: menu cột đi bằng phím, Esc trả về tên cột; th
   assert.deepEqual(await menuItems(page), ['Bảo hiểm | tháng này chưa có']);
 }, world => {
   world.feeColumns = [1, 2, 3];
-  world.locks = [{ month: '2026-09-01', locked: true }];
+  world.todayMonth = '2026-10-01';
   world.trips[0].fee_lines = [{ id: 701, fee_type_id: 1, amount_vnd: '100000', note: null }, { id: 702, fee_type_id: 3, amount_vnd: '500000', note: null }];
 }));
 
@@ -645,15 +641,6 @@ test('đứng ở một ô phụ phí bấm Delete: hỏi rồi xóa đúng kho�
   assert.deepEqual(voids(world), [[702, 1]]);
   assert.deepEqual([await dash(other(page, 'trip:11')), await dash(other(page, 'trip:12'))], [1, 0]);
 }, world => { twoOther(world); world.feeColumns = [1]; }));
-
-test('tháng khóa: Delete không hỏi, không gửi, báo phải mở khóa', async () => withPage(async ({ page, world }) => {
-  await other(page, 'trip:12').focus();
-  await page.keyboard.press('Delete');
-  assert.match(await page.locator('.cn-toast').innerText(), /Tháng đã khóa/);
-  assert.equal(await page.locator('.fee-confirm').isHidden(), true);
-  await settled(page);
-  assert.equal(feePosts(world).length, 0);
-}, world => { twoOther(world); world.locks = [{ month: '2026-09-01', locked: true }]; }));
 
 test('khung phụ phí: xóa thì khoản mất ngay, xóa tiếp chuyến sau trong lúc còn đang lưu không báo lỗi', async () => withPage(async ({ page, world }) => {
   const release = await holdVoid(page);
