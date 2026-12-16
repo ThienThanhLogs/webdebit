@@ -1,9 +1,9 @@
-/* Sổ khách V7 bản live — phần trái đầu trang: tên khách ▾ và mặt hàng của sổ. Trang khách chỉ còn Sổ: ba thẻ Tình hình, Trao đổi,
+/* Sổ khách V7 bản live — phần trái đầu trang: tên khách ▾ và mặt hàng của sổ, cùng cách đóng menu ⋯. Trang khách chỉ còn Sổ: ba thẻ Tình hình, Trao đổi,
  * Hồ sơ và thanh thẻ đã bỏ (BO-THE-KHACH-01); link cũ còn the= thì vẫn mở Sổ vì không phần nào đọc tham số đó.
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).head = ctx => {
   'use strict';
-  const { live, customerId, escape } = ctx;
+  const { root, live, customerId, escape } = ctx;
   const { fold, commodityText, transportText } = CongNoFormat;
   // Ô tìm khách lên thanh trên như các trang khác (audit UX 4.1) để đầu trang đủ chỗ; dời ngay lúc cài (sổ đọc lỗi vẫn tìm được
   // khách khác), giữ trình nghe của so-khach-v7-api.js.
@@ -38,6 +38,22 @@
       + `<span><span class="page-name" role="heading" aria-level="1" data-hoi-dap-khach>${escape(shown)}</span>${goods(row)}</span>`
       + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>';
   }
+
+  // Menu ⋯ đóng khi bấm ra ngoài (gồm cả bấm chip tháng) hoặc bấm Esc; Esc trả tiêu điểm về nút ⋯. Sổ tự vẽ lại thì menu vẫn mở.
+  const closeMore = () => {
+    const more = root.querySelector('.page-more[open]');
+    if (more) more.open = false;
+    return more;
+  };
+  document.addEventListener('click', event => { if (!event.target.closest?.('.page-more')) closeMore(); }, true);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const more = closeMore();
+    if (!more) return;
+    event.preventDefault();
+    event.stopPropagation();
+    more.querySelector('summary').focus();
+  }, true);
 
   Object.assign(ctx, { pageHead });
 };

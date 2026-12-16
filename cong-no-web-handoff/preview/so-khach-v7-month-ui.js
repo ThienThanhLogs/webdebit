@@ -111,7 +111,7 @@
     const part = (name, value, cls) => `<span class="${cls}">${name} <b>${fmt(value)}${cls === 'month-end' && value != null ? ' đ' : ''}</b></span>`;
     // SO-GON-08 gói 8: dấu + và − vẽ bằng CSS ngay trước số (so-khach-v7-priority.css), không còn cột dấu riêng.
     const stats = `${part('Nợ đầu tháng', item.prior_months_vnd, 'month-prior')}${part('Phát sinh', totals.chargesVnd, 'month-charges')}`
-      + `${part('Khách trả', totals.receivedVnd, 'month-received')}${part('Còn nợ cuối tháng', item.end_of_month_vnd, 'month-end')}`;
+      + `${part('Khách trả', totals.receivedVnd, 'month-received')}${part(`Còn nợ cuối T${label}`, item.end_of_month_vnd, 'month-end')}`;
     return `<tr class="month"><th colspan="${columns.count()}" scope="rowgroup"><span class="month-title">THÁNG ${label}${debitButton}`
       + `</span></th></tr><tr class="month-summary"><td colspan="${columns.count()}"><div class="month-summary-layout">`
       + `<em class="month-stats" aria-label="Đối chiếu số nợ tháng ${label}">${stats}</em><div class="month-pay-slot"></div></div></td></tr>`;
@@ -185,13 +185,19 @@
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
       + '<colgroup><col class="pay-date-col"><col class="pay-method-col"><col class="pay-amount-col"><col class="pay-ref-col"><col class="pay-alloc-col"><col class="pay-act-col"></colgroup>'
       // SO-GON-08 (25): tiêu đề cột nói một lần cho cả bảng, dòng phiếu không lặp chữ "Trừ nợ".
-      + `${payCount ? '<thead><tr><th scope="col">Ngày</th><th scope="col">Hình thức</th><th scope="col" class="num">Số tiền</th><th scope="col" class="pay-reference">Ghi chú</th><th scope="col">Trừ nợ vào tháng</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead>' : ''}`
+      + `${payCount ? '<thead><tr><th scope="col">Ngày thu</th><th scope="col">Hình thức</th><th scope="col" class="num">Số tiền</th><th scope="col" class="pay-reference">Ghi chú</th><th scope="col">Trừ nợ vào tháng</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead>' : ''}`
       + `<tbody>${pays}</tbody></table></div></td></tr>`;
-    const missing = trips.filter(row => row.is_missing_price && row.status === 'confirmed').length
-      + legacy.filter(line => line.trip && line.trip.current?.unit_price_vnd == null && (line.trip.d.flags ?? []).includes('MISSING_PRICE')).length;
-    const badge = missing ? `<button type="button" class="month-missing" data-missing-month="${escape(key)}" title="Xem ${missing} chuyến chưa có giá">ⓘ ${missing} chưa giá</button>` : '';
-    const heading = `<h3>Chuyến trong tháng <span>· ${sttBase + trips.filter(row => !row.deleted).length} chuyến</span></h3>`;
-    // SO-GON-07: tháng hiện tại hiện đủ cột phụ phí riêng, tháng cũ ẩn cột trống; nút đổi tạm cho tháng đang xem.
+    const missing = ctx.missingPrice(data).filter(row => row.month === key);
+    const missingTip = missing.length ? `Xem ${missing.length} chuyến chưa có giá (${ctx.missingPriceNote(missing)})` : '';
+    const badge = missing.length ? `<button type="button" class="month-missing" data-missing-month="${escape(key)}" title="${missingTip}">ⓘ ${missing.length} chưa giá</button>` : '';
+    // Vài tháng của sổ gốc đánh STT không theo thứ tự dòng (1, 2, 7… rồi mới 3, 4): số nhảy trông như thiếu chuyến, nên nói rõ ngay
+    // cạnh số chuyến. Thứ tự dòng và số thứ tự đều giữ như Sheet (soát UX 17/12/2026 mục 5).
+    const sheetStt = legacy.map(line => /^\d+(\.0+)?$/.test(String(line.trip?.d.stt ?? '')) ? Number(line.trip.d.stt) : null).filter(value => value !== null);
+    const jumbled = sheetStt.some((value, index) => index > 0 && value < sheetStt[index - 1]);
+    const web = trips.filter(row => !row.deleted).length;
+    const order = jumbled ? ` <span class="stt-order" title="Dòng xếp đúng thứ tự trên sổ gốc, STT cũng là số sổ gốc đã đánh. Bảng có đủ ${sttBase} dòng sổ gốc${web ? ` và ${web} chuyến trên web` : ''}.">· STT nhảy số theo sổ gốc, không thiếu dòng</span>` : '';
+    const heading = `<h3>Chuyến trong tháng <span>· ${sttBase + web} chuyến</span>${order}</h3>`;
+    // SO-GON-07: tháng hiện tại hiện đủ cột phụ phí riêng, tháng cũ ẩn cột trống; bấm nút thì mọi tháng theo lựa chọn đó tới khi tải lại.
     // Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
     const feeToggle = !ctx.feeEmpty ? ''
       : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}">${ctx.feeShowAll ? `Ẩn ${ctx.feeEmpty} cột phí trống` : `Hiện ${ctx.feeEmpty} cột phí trống`}</button>`;
@@ -308,6 +314,16 @@
     redraw();
     return true;
   }
+  // Người bấm sang tháng khác (chip, "Xem T7/2026" của ?loc=): tháng đang xem còn ô gõ dở thì báo và đứng yên, trả về false.
+  function goMonth(key) {
+    const section = lastOpen && key !== lastOpen ? sectionOf(lastOpen) : null;
+    if (section && busyIn(section)) {
+      showNotice(`Tháng ${monthLabel(lastOpen)} còn ô đang sửa hoặc câu hỏi chưa trả lời. Làm xong hoặc bấm Thôi rồi hãy sang tháng khác.`);
+      return false;
+    }
+    showMonth(key);
+    return true;
+  }
   // Đổi tháng không được làm mất chữ đang gõ hay dòng hỏi đang mở ở tháng đang xem (khung Ghi phiếu thu nằm ngoài sổ, không
   // bị ảnh hưởng).
   function busyIn(section) {
@@ -324,12 +340,7 @@
     if (!chip) return;
     event.preventDefault();
     const key = chip.dataset.month;
-    const section = lastOpen && key !== lastOpen ? sectionOf(lastOpen) : null;
-    if (section && busyIn(section)) {
-      showNotice(`Tháng ${monthLabel(lastOpen)} còn ô đang sửa hoặc câu hỏi chưa trả lời. Làm xong hoặc bấm Thôi rồi hãy sang tháng khác.`);
-      return;
-    }
-    showMonth(key);
+    if (!goMonth(key)) return;
     revealMonth(key);
     root.querySelector(`.month-chip[data-month="${key}"]`)?.focus({ preventScroll: true });
   });
@@ -359,5 +370,5 @@
   // Tháng đang xem có phải tháng hiện tại (giờ VN của server) không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07).
   const shownMonthCurrent = data => data.status === 'active' && shownMonthKey(data) === (monthKey(data.today_month) || liveOpenMonth);
 
-  Object.assign(ctx, { monthSections, monthsAfterRender, showMonth, shownMonthKey, shownMonthCurrent });
+  Object.assign(ctx, { monthSections, monthsAfterRender, showMonth, goMonth, shownMonthKey, shownMonthCurrent });
 };

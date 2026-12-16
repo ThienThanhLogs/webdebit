@@ -50,7 +50,7 @@
   /* Hàng Sheet mới / lệch: so-khach-v7.css tô từng ô (!important); trên điện thoại tô cả hàng cho liền. */
   #the-so .trip-card tr.ph-row.sheet-new>td,#the-so .trip-card tr.ph-row.sheet-conflict>td{background:transparent!important}
   #the-so .trip-card tr.ph-row.sheet-new{background:#fff1ad}
-  #the-so .trip-card tr.ph-row.sheet-conflict{background:#ffd6d6}
+  #the-so .trip-card tr.ph-row.sheet-conflict{background:var(--sc-soft)}
   #the-so .trip-card tr.sheet-waiting,#the-so .trip-card tr.booking-missing{display:none}   /* chờ tab Sheet: chỉ để xem ở máy tính */
   #the-so .trip-card tr.ph-row:active{background:#eaf2fc}
   #the-so .trip-card .ph-cont small,#the-so .trip-card .ph-cont button,#the-so .trip-card .ph-cont input,
@@ -107,6 +107,7 @@
   #the-so .month-chip,#the-so .month-empty{height:40px}
   #the-so .month-chip.on{height:46px}
   #the-so .trip-tools button,#the-so .trip-tools #refresh-data{width:40px;min-width:40px;height:40px;min-height:40px}
+  #the-so .trip-tools .vat-settings-open{width:auto}
   /* Thanh chuyến có sáu nút (SO-GON-06 sửa đổi 4/12/2026): nút xuống hàng riêng dưới tiêu đề, không tràn khỏi khung. */
   #the-so .trip-toolbar{flex-wrap:wrap;row-gap:8px}
   #the-so .trip-tools{flex-basis:100%;margin-left:0}

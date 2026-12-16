@@ -181,7 +181,8 @@ test('phụ phí phát sinh ở tháng khác: Đến cont mở đúng tháng, h�
   assert.equal(await page.locator('.ps-next').innerText(), 'Đến cont');
   await page.click('.ps-next');
   await page.waitForSelector('[data-row="trip-11"] .ps-chip');
-  assert.equal(await page.locator('[data-row="trip-11"] .ps-chip').innerText(), '+315.789');
+  // Khoản chưa tính khách không mang dấu cộng: "+" dễ đọc là đã nằm trong Thành tiền (SO-GON-08).
+  assert.equal((await page.locator('[data-row="trip-11"] .ps-chip').innerText()).replace(/\s+/g, ' '), 'chưa tính 315.789');
   assert.match(await page.locator('.ps-pop').innerText(),
     /ABCU1000099 · 15\/09\/2026[\s\S]*Phụ phí phát sinh chưa tính khách\s*Bảng chi phí ghi\s*315\.789 đ\s*Sổ khách đang tính\s*0 đ\s*Chênh\s*\+315\.789 đ[\s\S]*Không tính khách\s*Tính khách…/);
   assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Không tính khách');

@@ -10,7 +10,7 @@ Người nhập thường xuyên cần biết đang xem tháng nào, số nợ h
 
 Phạm vi: điều hướng bên trái, đầu khách/thẻ, thanh tháng, tóm tắt tháng, vị trí ghi phiếu và tiêu đề bảng chuyến. Giữ danh sách phụ phí động, mọi hành động hiện có, phân bổ, khóa tháng, xác nhận và dữ liệu đang nhập. Không sao chép runtime React của mẫu. Không sửa API, SQL, Sheet, DB hay deploy.
 
-Nguồn số: `months[].prior_months_vnd`, `charges_vnd`, `received_vnd`, `end_of_month_vnd`; phiếu từ `receipts`, `legacy_rows`, `outgoing_offsets`. Tổng toàn sổ khác số cuối tháng: giữ trong menu ⋯ với nhãn “Tổng còn nợ (mọi tháng)”. NULL hiện dấu chưa biết, không chuyển thành 0. Footer cộng cột phụ phí và Thành tiền theo handoff.
+Nguồn số: `months[].prior_months_vnd`, `charges_vnd`, `received_vnd`, `end_of_month_vnd`; phiếu từ `receipts`, `legacy_rows`, `outgoing_offsets`. Tổng toàn sổ khác số cuối tháng: từ 17/12/2026 đứng cạnh tên khách với nhãn “Còn nợ hiện tại” (trước đó ở menu ⋯), số cuối tháng ghi rõ tháng ([`SO-GON-08`](../docs/decisions/so-gon-08.md) mục 26). NULL hiện dấu chưa biết, không chuyển thành 0. Footer cộng cột phụ phí và Thành tiền theo handoff.
 
 | Thao tác | Entry point | Kiểm |
 | --- | --- | --- |

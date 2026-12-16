@@ -149,6 +149,18 @@ class QueueTest(unittest.TestCase):
         khac_only = ledger([trip(lines=[line(91, 1, 300000)])])
         self.assertEqual(project([ps_row(khac="300000")], khac_only)["ready_count"], 0)
 
+    def test_waived_fee_is_listed_apart_from_review(self):
+        # Trả lời "Không tính khách": hết hỏi nhưng vẫn báo riêng để ô Khác ghi "không tính"; tiền chuyến đổi thì thành câu hỏi lại.
+        from v7_sheet_task_keep import ps_identity
+        row = ps_row(neo="1500000")
+        answer = [{"id": 1, "kind": "sheet_conflict_resolved", "after": {
+            "field": "task_ps", "target": {"kind": "trip", "id": 11}, "sheet_value": ps_identity(row),
+            "target_value": {"unit_price_vnd": "1000000", "other_fee_vnd": None}, "decision": "keep_web"}}]
+        result = project([row], {**ledger([trip()]), "events": answer})
+        self.assertEqual((result["review"], result["waived"]), ([], [{"target_kind": "trip", "target_id": 11, "ps_total": "1500000"}]))
+        again = project([row], {**ledger([trip(unit_price_vnd="2000000")]), "events": answer})
+        self.assertEqual((len(again["review"]), again["waived"]), (1, []))
+
     def test_kept_ps_row_hides_until_ps_or_web_changes(self):
         # PS-HOI-01: "Không thu, hết báo" giữ đúng dòng PS và tiền chuyến lúc trả lời; đổi một bên thì hỏi lại.
         from v7_sheet_task_keep import ps_identity

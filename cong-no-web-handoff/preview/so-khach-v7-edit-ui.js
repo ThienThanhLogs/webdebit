@@ -162,12 +162,14 @@
       // Tab hoặc bấm ra ngoài: lưu như Sheet; ô lỗi giữ nguyên ô nhập kèm lý do.
       input.addEventListener('blur', () => { save(); });
     }
-    // Bảng Lịch sử: mở/đóng vẽ lại sổ (giữ ô đang gõ), tiêu điểm về nút "Lịch sử". Esc đóng bảng (audit UX 31/10/2026),
+    // Bảng Lịch sử: mở/đóng vẽ lại sổ (giữ ô đang gõ). Chọn "Lịch sử" thì menu ⋯ đóng lại nên tiêu điểm về nút ⋯,
+    // không về mục nằm trong menu đã đóng (trình duyệt sẽ bỏ qua lệnh focus). Esc đóng bảng (audit UX 31/10/2026),
     // trừ khi Esc thuộc ô đang sửa ngoài bảng hoặc một hộp khác đang mở (hộp đó tự đóng trước).
     const setHistory = open => {
       ctx.historyOpen = open;
+      root.querySelector('.page-more')?.removeAttribute('open');
       if (ctx.snapshot) redraw();
-      root.querySelector('.history-toggle')?.focus();
+      root.querySelector('.page-more > summary')?.focus();
     };
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !ctx.historyOpen || event.defaultPrevented) return;

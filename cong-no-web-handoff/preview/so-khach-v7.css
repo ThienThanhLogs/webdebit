@@ -301,7 +301,11 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .topbar #customer-picker~.presence{margin-left:12px}
 .ledger tr.moved td:not(.pay){background:var(--warning-soft)!important}
 .ledger tr.sheet-new td:not(.pay){background:var(--new)!important}
-.ledger tr.sheet-conflict td:not(.pay){background:var(--critical-soft)!important}
+/* Dòng khác Sheet (soát UX 17/12/2026 mục 7): cần chọn thì màu cảnh báo, chỉ đổi thông tin (.sheet-info, tiền không đổi) thì xanh nhạt
+   trung tính. Đỏ để dành cho lệch tiền đã xác minh. */
+.ledger tr.sheet-conflict,.sheet-detail{--sc-soft:var(--warning-soft);--sc-ink:var(--warning);--sc-line:var(--warning-line)}
+.ledger tr.sheet-conflict.sheet-info,.sheet-detail.sheet-info{--sc-soft:var(--accent-soft);--sc-ink:var(--accent-ink);--sc-line:var(--control-line)}
+.ledger tr.sheet-conflict td:not(.pay){background:var(--sc-soft)!important}
 .ledger tr.sheet-waiting td:not(.pay),.ledger tr.booking-missing td{background:var(--col-head)!important;color:var(--ink-2)}
 .ledger tr.sheet-waiting td small.sheet-why,.ledger tr.booking-missing td small.sheet-why{color:var(--ink-2)}
 .ledger tr.sheet-removed td:not(.pay){background:var(--removed-soft)!important}
@@ -314,29 +318,29 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .loc-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0;padding:10px 14px;border:1px solid var(--warning-line);border-radius:var(--radius-lg);background:var(--warning-soft);font-size:16px}
 .loc-bar button,.loc-bar a{padding:6px 12px;border:1px solid var(--warning);border-radius:var(--radius-control);background:#fff;color:var(--warning);font-weight:600;cursor:pointer}
 .loc-bar .loc-next{margin-left:auto}
-.sheet-diff{margin-left:5px;border:0;background:transparent;color:var(--critical-ink);text-decoration:underline;cursor:pointer;font:inherit}
-.sheet-detail>td{padding:0;background:var(--critical-soft);color:var(--critical-ink)}
-.sheet-detail-content{padding:10px 14px;background:var(--critical-soft);border-top:1px solid var(--critical-line)}
-.sheet-detail-heading{display:flex;align-items:center;gap:12px;margin-bottom:8px;color:var(--critical-ink)}
+.sheet-diff{margin-left:5px;padding:0;border:0;background:transparent;color:var(--sc-ink,var(--accent-ink));text-decoration:underline;cursor:pointer;font:inherit}
+.sheet-detail>td{padding:0;background:var(--sc-soft);color:var(--ink)}
+.sheet-detail-content{padding:10px 14px;background:var(--sc-soft);border-top:1px solid var(--sc-line)}
+.sheet-detail-heading{display:flex;align-items:center;gap:12px;margin-bottom:8px;color:var(--sc-ink)}
 .sheet-detail-heading span{font-weight:700}
-.sheet-detail-fields{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:8px}
-.sheet-detail-field{min-width:0;padding:7px 8px;background:#fff;border:1px solid var(--critical-line);border-radius:var(--radius-sm)}
-.sheet-detail-field.sheet-value-conflict{border-color:var(--critical-line);background:var(--critical-soft)}
-.sheet-detail-label{display:block;color:var(--critical-ink);font-size:14px;font-weight:700}
-.sheet-detail-web{display:block;margin-top:4px;color:var(--ink-2)}
-.sheet-choice-hint{display:block;margin-top:4px;color:var(--critical-ink);font-size:14px;line-height:1.3}
-.sheet-detail-field strong{display:block;margin-top:2px;overflow-wrap:anywhere}
+.sheet-detail-fields{display:flex;flex-wrap:wrap;gap:8px}
+.sheet-detail-field{flex:0 1 420px;min-width:0;box-sizing:border-box;padding:7px 10px;background:#fff;border:1px solid var(--sc-line);border-radius:var(--radius-sm)}
+.sheet-detail-label{display:block;color:var(--sc-ink);font-size:14px;font-weight:700}
+.sheet-detail-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin-top:4px;overflow-wrap:anywhere}
+.sheet-detail-web{color:var(--ink-2)}
+.sheet-choice-hint{display:block;margin-top:6px;color:var(--ink-2);font-size:14px;line-height:1.3}
+.sheet-detail-same{display:flex;flex-wrap:wrap;gap:2px 16px;margin:8px 0 0;color:var(--ink-2);font-size:14px}.sheet-detail-same>span:first-child{font-weight:600}
 .sheet-choice-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
-.sheet-choice-actions button{min-height:40px;padding:2px 14px;border:1px solid var(--critical-line);border-radius:var(--radius-control);background:#fff;color:var(--critical-ink);font:inherit;font-size:14px;cursor:pointer}
-.sheet-choice-actions button[data-sheet-decision="use_sheet"]{background:var(--critical-ink);color:#fff}
+.sheet-choice-actions button{min-height:40px;padding:2px 14px;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:#fff;color:var(--accent-ink);font:inherit;font-size:14px;cursor:pointer}
+.sheet-choice-actions button[data-sheet-decision="use_sheet"]{background:var(--accent-ink);color:#fff}
 .sheet-detail-status{margin:8px 0 0;padding:6px 8px;background:var(--warning-soft);font-weight:600}
 .sheet-choice-actions button:disabled{opacity:.55;cursor:wait}
-@media (max-width:900px){.sheet-detail-fields{grid-template-columns:repeat(2,minmax(130px,1fr))}}
 .sheet-row-approve{min-height:32px;padding:3px 12px;border:1px solid var(--control-ink);border-radius:var(--radius-control);background:var(--control-ink);color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .sheet-row-approve:disabled{opacity:.6;cursor:default}
 .sheet-row-approve:focus-visible,.sheet-new-next:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
-/* Nhãn dưới số container: chữ giao diện (ô container dùng chữ đơn cách), nút Xem nằm cùng dòng nhãn để dòng KHÁC chỉ cao hai dòng. */
-.ledger td small.sheet-tag{display:block;font-family:"Segoe UI",system-ui,sans-serif;font-size:13px;font-weight:700;letter-spacing:0}.sheet-tag>.sheet-diff{font-weight:400}
+/* Nhãn dưới số container: chữ giao diện (ô container dùng chữ đơn cách), nút Xem nằm cùng dòng nhãn để dòng khác Sheet không cao thêm. */
+.ledger td small.sheet-tag{display:block;font-family:"Segoe UI",system-ui,sans-serif;font-size:13px;font-weight:700;letter-spacing:0}.sheet-tag>.sheet-diff{margin-left:2px;font-weight:400}
+.ledger tr.sheet-conflict small.sheet-tag{color:var(--sc-ink)}.sheet-tag>.sheet-money{display:block;color:var(--ink-2);font-weight:400}
 .ledger td small.sheet-why{display:block;max-width:220px;color:var(--warning);font-size:14px;line-height:1.3;white-space:normal}
 .book-tasks .sheet-new-strip{background:var(--new);border-color:var(--warning-line)}
 .sheet-new-next{margin-left:6px;padding:2px 10px;border:1px solid var(--warning);border-radius:var(--radius-control);background:#fff;color:var(--warning);font:inherit;font-weight:600;cursor:pointer}
