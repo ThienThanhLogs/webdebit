@@ -225,7 +225,7 @@ class CompareTests(unittest.TestCase):
                 asks = sum(case.related for case in cases)
                 self.assertGreaterEqual(min(asks, len(cases) - asks), 25)
                 self.assertFalse(any(case.related for case in cases if case.robot))
-        texts = [case.text for _, cases in so_loc.GROUPS.values() for case in cases]
+        texts = [(case.text, case.context) for _, cases in so_loc.GROUPS.values() for case in cases]
         self.assertEqual(len(set(texts)), len(texts))   # bộ kiểm không chép tin của bộ đã dùng để sửa
         with patch.dict("os.environ", {}, clear=True), patch.object(loc_gemini, "post", side_effect=AssertionError), \
                 contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:

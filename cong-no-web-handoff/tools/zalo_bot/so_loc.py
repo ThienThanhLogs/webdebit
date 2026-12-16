@@ -6,7 +6,7 @@ gồm tin viết tắt, không dấu, tiếng lóng, hỏi tiếp câu bot vừa
 Chạy trên `hao` với hai file khóa (runbook); không `--yes` thì chỉ in số tin, không gọi model. Tiền tính riêng (`so-loc-budget.json`, trần
 1 USD mỗi ngày), không ăn hạn mức của người hỏi. In cho mỗi bộ: số đúng, bỏ sót (nên trả lời mà im), chen nhầm (nên im mà trả lời), nhận
 nhầm người là bot, trung vị thời gian, tiền; rồi từng tin sai. Dòng ngưỡng cho biết Gemini sai bao nhiêu nếu đổi `RELATED_FROM`.
-Số đúng in cả theo lượt hỏi và theo tin: một tin sai cả 3 lần là 3 lượt nhưng vẫn là một tin. Bộ khó, bộ kiểm 2 và tin mập mờ
+Số đúng in cả theo lượt hỏi và theo tin: một tin sai cả 3 lần là 3 lượt nhưng vẫn là một tin. Bộ khó, bộ kiểm 2, 3 và tin mập mờ
 (`so_loc_tin.py`) chia theo loại, in thêm số tin sai mỗi loại; tin mập mờ không có đúng sai, chỉ in model chọn gì.
 """
 
@@ -120,8 +120,9 @@ def _kinds(kinds: so_loc_tin.Kinds) -> tuple[Case, ...]:
 
 
 GROUPS = {"chinh": ("bộ chỉnh", CASES), "kiem": ("bộ kiểm", HELD_OUT), "kho": ("bộ khó", _kinds(so_loc_tin.HARD)),
-          "kiem-2": ("bộ kiểm 2", _kinds(so_loc_tin.HELD_OUT_2)), "map-mo": ("tin mập mờ", _kinds(so_loc_tin.GRAY))}
-CHOICES = {name: (name,) for name in GROUPS} | {"ca-hai": ("chinh", "kiem"), "tat-ca": ("chinh", "kiem", "kho", "kiem-2")}
+          "kiem-2": ("bộ kiểm 2", _kinds(so_loc_tin.HELD_OUT_2)), "kiem-3": ("bộ kiểm 3", _kinds(so_loc_tin.HELD_OUT_3)),
+          "map-mo": ("tin mập mờ", _kinds(so_loc_tin.GRAY))}
+CHOICES = {name: (name,) for name in GROUPS} | {"ca-hai": ("chinh", "kiem"), "tat-ca": ("chinh", "kiem", "kho", "kiem-2", "kiem-3")}
 
 
 @dataclass(frozen=True)
@@ -203,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="So bộ lọc tin nhóm Gemini Decision 2 với Haiku trên tin giả (ZALO-BOT-01).")
     parser.add_argument("--yes", action="store_true", help="gọi model thật (chừng 0,02 USD một lượt cả hai model)")
     parser.add_argument("--bo", choices=tuple(CHOICES), default="ca-hai",
-                        help="chinh, kho: đã dùng để sửa lời hỏi; kiem, kiem-2: chỉ để chấm; map-mo: tin luật chưa nói rõ; tat-ca: bốn bộ có đúng sai")
+                        help="kiem-3: chỉ để chấm; chinh, kho, kiem-2: đã dùng để sửa lời hỏi; map-mo: tin luật chưa nói rõ; tat-ca: mọi bộ có đúng sai")
     parser.add_argument("--lan", type=int, choices=range(1, 6), default=1, help="số lần hỏi mỗi tin (model có thể đổi ý)")
     parser.add_argument("--cung-luc", type=int, choices=range(1, 41), default=1, help="số tin hỏi cùng lúc (ép tải)")
     args = parser.parse_args(argv)
