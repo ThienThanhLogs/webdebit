@@ -52,8 +52,9 @@ globalThis.TongQuanQuayLai = (() => {
       const node = document.createElement('p');
       node.id = 'list-gone';
       node.setAttribute('role', 'status');
-      node.textContent = `${nameOf(gone)} không còn trong danh sách đang lọc.`;
-      node.style.top = `${headHeight() + 4}px`;
+      const filtered = state.fresh || [state.tier, state.risk, state.com, state.month].some(value => value != null);
+      node.textContent = `${nameOf(gone)} không còn trong danh sách ${filtered ? 'đang lọc' : 'khách đang nợ'}.`;
+      node.style.top = `${headHeight()}px`;
       root.querySelector('.tbl-wrap').before(node);
     }
 

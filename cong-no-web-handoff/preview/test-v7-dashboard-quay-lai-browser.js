@@ -362,7 +362,7 @@ test('UX-01: bộ nhớ trang thật: về nguyên chỗ; số mới về mà kh
   const cases = [
     { name: 'không đổi gì', after: DANH_SACH },
     { name: 'đổi thứ tự', after: DANH_SACH.map(item => (item.id === 12 ? khach(12, { money: 1000000n }) : item)) },
-    { name: 'rời danh sách', after: DANH_SACH.filter(item => item.id !== 12), gone: 'Khách 12 không còn trong danh sách đang lọc.' },
+    { name: 'rời danh sách', after: DANH_SACH.filter(item => item.id !== 12), gone: 'Khách 12 không còn trong danh sách khách đang nợ.' },
     { name: 'đã tự cuộn', after: DANH_SACH.map(item => (item.id === 12 ? khach(12, { money: 1000000n }) : item)), scroll: 150 },
   ];
   for (const { name, after, gone = null, scroll } of cases) {

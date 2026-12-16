@@ -31,8 +31,8 @@ UX-03 (chia hai cột 65/35) **không làm**: chỉ có tác dụng ở màn r�
 1. Bấm một dòng khách (tên hoặc chỗ khác trên dòng) thì lưu vào `history.state` của Tổng quan: mã sổ vừa mở, đã mở hết danh sách chưa, khoảng cách từ dòng đó tới mép trên khung nhìn.
 2. Quay lại (hoặc tiến tới) trang bằng nút của trình duyệt: sau khi bảng vẽ xong, mở lại đủ số dòng rồi cuộn sao cho dòng khách đó nằm đúng chỗ cũ trên màn. Khách nay nằm ngoài 10 dòng đầu thì mở hết danh sách. Bộ lọc, cột xếp đã nằm trên địa chỉ trang, giữ nguyên cách cũ.
 3. Dòng vừa xem nền nhạt khoảng 3 giây rồi trở lại; người dùng bật giảm chuyển động thì nền đổi không chuyển dần.
-4. Khách không còn trong kết quả lọc: giữ bộ lọc và chỗ bảng khách trên màn, một dòng `role="status"` phía trên bảng: "<tên> không còn trong danh sách đang lọc." Không tô dòng nào.
-5. Trang mở lại từ bộ nhớ trình duyệt (`pageshow` với `persisted`): trạng thái còn nguyên, chỉ tô dòng vừa xem.
+4. Khách không còn trong kết quả lọc: giữ bộ lọc và chỗ bảng khách trên màn, một dòng `role="status"` phía trên bảng: "<tên> không còn trong danh sách đang lọc." (không lọc gì: "… không còn trong danh sách khách đang nợ."). Câu này dính dưới tiêu đề cột để đang ở giữa bảng vẫn đọc được, hết khi đổi bộ lọc. Không tô dòng nào.
+5. Trang mở lại từ bộ nhớ trình duyệt (`pageshow` với `persisted`): trạng thái còn nguyên, chỉ tô dòng vừa xem. Trang tự tải số mới ngay sau đó; khách đổi thứ tự hoặc rời danh sách thì lượt vẽ đó giữ chỗ và báo như điểm 2, 4, trừ khi người dùng đã tự cuộn.
 6. Mở trang mới, tải lại trang, hoặc đổi bộ lọc sau khi quay lại: không khôi phục gì. Lượt tự tải 60 giây không cuộn trang.
 
 ### Phần C — bảng khách và nhãn (UX-04, UX-05, UX-06)
@@ -41,7 +41,7 @@ UX-03 (chia hai cột 65/35) **không làm**: chỉ có tác dụng ở màn r�
 2. **Dòng tổng** `#list-sum` giữa hàng chip và bảng, chỉ hiện khi đang lọc, cộng **mọi** khách khớp bộ lọc kể cả khi bảng mới hiện 10 dòng:
    - lọc nhóm hạn trả: "**5 khách · 3,57 tỷ nợ > 6 tháng**" (tiền thuộc nhóm đó);
    - không lọc nhóm hạn trả: "**5 khách · 3,57 tỷ còn nợ**";
-   - đang lọc tháng: "**3 khách · phát sinh … · đã thu … · còn nợ cuối tháng …**", cùng bốn số của bảng tháng (cuối tháng âm ghi "dư …"; máy chủ chưa có số cuối tháng thì bỏ vế đó);
+   - đang lọc tháng: "**3 khách · phát sinh … · đã thu … · còn nợ cuối tháng …**", cùng bốn số của bảng tháng (cuối tháng âm ghi "cuối tháng dư …"; máy chủ chưa có số cuối tháng thì bỏ vế đó);
    - không có khách: "0 khách", câu "Không có khách nào khớp bộ lọc." của bảng giữ nguyên.
    Số đồng đầy đủ ở chú thích. Bên phải cùng dòng: nút **"Xóa tất cả bộ lọc"** (`data-clear="all"`) đưa về tất cả tháng, mọi mặt hàng, hạn trả, mức rủi ro, khách mới; cột xếp về mặc định nếu cột đang xếp chỉ có ở bảng tháng; sau khi bấm, focus về chip "Tất cả".
 3. Chip mức rủi ro và Khách mới đang chọn có thêm dấu × ở cuối, cùng nghĩa với chip tháng, hạn trả, mặt hàng: bấm là bỏ. Chip "Tất cả" vẫn chỉ đặt lại mức rủi ro.
