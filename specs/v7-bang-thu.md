@@ -1,5 +1,7 @@
 # Bảng thu: tiền về theo ngày, gom mọi sổ
 
+> Từ 17/12/2026: bảng 12 tháng tách phiếu có ngày và không rõ ngày, phiếu hủy theo ngày lọc, link ghi rõ tháng của sổ ([AUDIT-UX-1217](audit-ux-2026-12-17.md), BT-01 tới BT-05).
+
 Trạng thái: ĐÃ CHỐT (người dùng, 4/11/2026, [`BANG-THU-01`](../docs/decisions/bang-thu-01.md), [`BANG-THU-02`](../docs/decisions/bang-thu-02.md))
 
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)

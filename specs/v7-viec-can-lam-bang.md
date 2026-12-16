@@ -1,5 +1,7 @@
 # Việc cần làm — bảng bốn cột (2/11/2026)
 
+> Từ 17/12/2026: chi tiết sổ chia theo nhóm việc, dòng Cộng theo bộ lọc, link mở đúng chuyến, địa chỉ giữ chỗ đang xem ([AUDIT-UX-1217](audit-ux-2026-12-17.md), QT-01 tới QT-07). Chỗ nào dưới đây lệch thì theo spec đó.
+
 Người dùng yêu cầu code theo bản HTML đã chọn ngày 2/11: `ViecCanLamBang.dc.html`, tiêu đề “BẢN CHÍNH · bảng 4 cột có chữ”. File nguồn giữ ngoài Git trong Downloads; không nhập runtime React của bản thiết kế.
 
 ## Hợp đồng hoàn thành
