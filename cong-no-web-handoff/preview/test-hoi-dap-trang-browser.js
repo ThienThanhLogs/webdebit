@@ -774,7 +774,7 @@ const savedTurn = (hoi, luc, extra = {}) => ({ hoi, luc, tra: 3000, ma: null, ke
 function SAVED() {
   const now = Date.now();
   const midnight = Math.floor((now + 7 * 3600_000) / DAY) * DAY - 7 * 3600_000;   // 0 giờ hôm nay, giờ Việt Nam
-  const today = Math.max(midnight + 1000, now - 60_000);
+  const today = Math.max(midnight + 4000, now - 60_000);   // câu đầu bên dưới lùi 3 giây, vẫn phải là hôm nay khi test chạy ngay sau 0 giờ
   const chat = (id, tieu_de, at, extra) => ({ id, tieu_de, sua: at + 3000, luot: [savedTurn(tieu_de, at, extra)] });
   return [
     chat('aaaaaaaaaaaaaaa1', 'KHACH BAY còn nợ bao nhiêu?', today - 3000, { ma: '00000000000000a1' }),
