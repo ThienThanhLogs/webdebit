@@ -320,7 +320,7 @@ test('Chat Zalo: nút Tải tin cũ hơn ghép trang cũ lên trên, giữ thứ
   });
 });
 
-test('Chat Zalo: ?q= từ thẻ Trao đổi lọc sẵn và tự mở khi chỉ còn một hội thoại', async () => {
+test('Chat Zalo: ?q= (nút Chat ở Đòi nợ) lọc sẵn và tự mở khi chỉ còn một hội thoại', async () => {
   await withPage({}, async page => {
     await page.locator('.msg').first().waitFor();
     assert.equal(await page.locator('#conversation-search').inputValue(), 'Nguyễn Kim Mẫu');
@@ -468,7 +468,7 @@ test('Đánh dấu (G4): group chưa gắn sổ thì gắn ngay trong hộp, ghi
       message_sender: 'Mẫu', message_excerpt: 'Tin số 115', note: 'mai chuyển', amount_vnd: '50000000', on_date: todayVn(3) });
     assert.deepEqual(await page.locator('#links .chip a').allInnerTexts(), ['Nguyễn Kim Mẫu · Sầu riêng']);
     assert.match(await page.locator('.conv .books').innerText(), /Sổ: Nguyễn Kim Mẫu/);
-    assert.equal(await page.locator('#links a').getAttribute('href'), '/so-khach-v7-live.html?customer=7&the=trao-doi');
+    assert.equal(await page.locator('#links a').getAttribute('href'), '/so-khach-v7-live.html?customer=7');
   });
 });
 

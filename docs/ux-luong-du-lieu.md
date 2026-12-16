@@ -105,9 +105,9 @@ Nơi đi và nơi đến có thể ảnh hưởng giá vì bảng giá tính the
 | **Sổ khách (thẻ Sổ)** | Người nhập, người tra cứu | Hôm nay: nơi duyệt từng sổ và soi chi tiết | **Giữ, đổi vai:** nơi tra cứu và sửa một ngoại lệ, không phải nơi duyệt hàng loạt. Bố cục (bản thử "một tháng") để tới bước 04. |
 | **Tổng quan** | Sếp | Tổng nợ, khách lớn, quá hạn | **Giữ**, thêm độ tươi và cảnh báo việc chờ. |
 | **Đòi nợ** | Người đòi nợ | Ai cần nhắc, copy tin nhắc | **Giữ**, chặn hoặc cảnh báo tin nhắc khi khách còn phiếu thu chờ duyệt (tránh nhắc theo số cũ). |
-| **Chat Zalo** | Người đòi nợ | Đọc hội thoại | **Gộp** vào thẻ Trao đổi của trang khách; hai chỗ đang cùng một việc. |
+| **Chat Zalo** | Người đòi nợ | Đọc hội thoại | **Giữ**: thẻ Trao đổi của trang khách đã bỏ 17/12/2026, nên đây là chỗ duy nhất. |
 | **Công nợ theo tháng** | Sếp? | Ma trận khách × tháng | **Chưa quyết:** không có nhật ký xem để biết ai dùng. Hỏi sếp; nếu Tổng quan đã trả lời đủ "ai nợ, nợ từ bao giờ" thì gộp. |
-| **Trang khách: Tình hình, Hồ sơ** | Sếp, người đòi nợ | Bức tranh một khách | Giữ, xét lại ở bước 03 khi vẽ luồng của sếp. |
+| **Trang khách: Tình hình, Trao đổi, Hồ sơ** | Không ai | Bức tranh một khách | **Đã bỏ** 17/12/2026 ([`BO-THE-KHACH-01`](decisions/bo-the-khach-01.md)). |
 
 ## 7. Câu hỏi cần người dùng chốt
 

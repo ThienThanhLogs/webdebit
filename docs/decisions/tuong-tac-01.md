@@ -22,4 +22,6 @@ Chi tiết hành vi và trạng thái ở [spec](../../specs/v7-tuong-tac.md). K
 
 ## Hiệu lực và giới hạn
 
+**Sửa đổi 17/12/2026:** hành vi 1 (ghim tháng ở Tình hình) bỏ cùng thẻ đó theo [`BO-THE-KHACH-01`](bo-the-khach-01.md). Hành vi 2, 3 của Bảng thu giữ nguyên.
+
 ĐÃ CHỐT. Triển khai tự động khi merge qua `Deploy hao`. Chỉ đổi trang, không có migration, không ghi tiền. CÒN MỞ: người dùng tự đi hết luồng trên `hao`.

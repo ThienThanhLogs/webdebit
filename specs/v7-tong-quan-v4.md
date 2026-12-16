@@ -1,5 +1,7 @@
 # V7 — Tổng quan v4: màn theo dõi công nợ cho C-level (DASH-06)
 
+> **17/12/2026:** bấm tên khách nay mở thẳng Sổ; thẻ Tình hình đã bỏ ([`BO-THE-KHACH-01`](../docs/decisions/bo-the-khach-01.md)).
+
 Trạng thái: **ĐÃ CHỐT** ba điểm của [`DASH-06`](../docs/decisions/dash-06.md) (người dùng 6/11/2026, chat: "ok theo bạn đề xuất"): chia khách theo bốn tình trạng thay ba mức rủi ro, hình 12 tháng cả công ty, mốc "vẫn đi hàng" 30 ngày; và **hàng sổ lớn lên đầu khối khách** (người dùng 6/11/2026, chat: "Chọn B", sau khi bấm thử bản xem ba phương án). **ĐỀ XUẤT**, chờ người dùng: chỗ đặt và cách vẽ hình 12 tháng (mục Bố cục, phần 2); mốc 10% của sổ lớn. **CÒN MỞ**: luật "còn nợ cũ" (cuối spec). Chưa code, chưa triển khai. Bản xem dữ liệu giả: [`preview/mockups/tong-quan-v4/`](../cong-no-web-handoff/preview/mockups/tong-quan-v4/index.html).
 
 Spec này thay **khối khách** của [`v7-tong-quan-v3.md`](v7-tong-quan-v3.md) (DASH-05) và **thẻ Thu tháng**; dải đầu, thanh tiêu đề, menu trái, lọc theo nhóm hạn trả và mặt hàng giữ như v3. Quy tắc tính của [`DASH-03`](../docs/decisions/dash-03.md) giữ, trừ mục 2 (mức rủi ro) và mục 4 (không so tháng trước).

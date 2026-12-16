@@ -480,7 +480,7 @@
     // ---- Bàn phím trong bảng chuyến (SO-GON-04, L5) ----
     // Một ô nhận ra bằng thẻ + lớp đầu + các thuộc tính data-*: sổ vẽ lại (thay cả #app) sau mỗi lệnh vẫn tìm lại đúng ô đó.
     // Ô chỉ đọc không có data-*: nhận ra bằng dòng (data-row) + vị trí cột.
-    // Nút giống hệt nhau (thẻ Tình hình có hai nút sang Trao đổi) nhớ thêm thứ tự và số nút cùng dạng lúc ghi.
+    // Nút giống hệt nhau thì nhớ thêm thứ tự và số nút cùng dạng lúc ghi.
     function markOf(el) {
       const row = el.matches('td') && !Object.keys(el.dataset).length ? el.closest('tr[data-row]') : null;
       if (row) return { row: row.dataset.row, index: el.cellIndex };

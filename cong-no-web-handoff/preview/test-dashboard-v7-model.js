@@ -224,13 +224,11 @@ test('newCustomer (KHACH-MOI-01): câu dữ kiện của sổ mới theo cờ; k
   assert.equal(F.newCustomer({ is_new: false, first_trip_day: '2026-10-01' }, at), null);
   assert.equal(F.newCustomer({ risk: 'ok' }, at), null);
   assert.deepEqual(F.newCustomer({ is_new: true, first_trip_day: '2026-09-30', first_trip_exact: true, new_flag: 'no_pay',
-    oldest_unpaid_trip_day: '2026-09-30' }, at), { flag: 'no_pay', text: 'Chưa trả lần nào · chuyến đầu 50 ngày trước',
-    brief: 'chưa trả lần nào', first: '30/09/2026' });
+    oldest_unpaid_trip_day: '2026-09-30' }, at), { flag: 'no_pay', text: 'Chưa trả lần nào · chuyến đầu 50 ngày trước' });
   assert.deepEqual(F.newCustomer({ is_new: true, first_trip_day: '2026-09-10', first_trip_exact: true, new_flag: 'slow',
-    oldest_unpaid_trip_day: '2026-10-02' }, at), { flag: 'slow', text: 'Chuyến 02/10 chưa trả đủ · 48 ngày',
-    brief: 'chuyến 02/10 chưa trả đủ · 48 ngày', first: '10/09/2026' });
+    oldest_unpaid_trip_day: '2026-10-02' }, at), { flag: 'slow', text: 'Chuyến 02/10 chưa trả đủ · 48 ngày' });
   assert.deepEqual(F.newCustomer({ is_new: true, first_trip_day: '2026-10-31', first_trip_exact: false, new_flag: null,
-    oldest_unpaid_trip_day: '2026-10-31' }, at), { flag: null, text: 'Khách mới · chuyến đầu 19 ngày trước', brief: '', first: 'khoảng T10/2026' });
+    oldest_unpaid_trip_day: '2026-10-31' }, at), { flag: null, text: 'Khách mới · chuyến đầu 19 ngày trước' });
 });
 
 test('lọc khách mới (KHACH-MOI-01): scope/filterRows/monthFlow giữ mọi sổ mới, sổ cần để ý lên đầu; skip "fresh" bỏ chiều này', () => {

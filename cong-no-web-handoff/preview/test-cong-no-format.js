@@ -10,7 +10,7 @@ test('full keeps exact VND with Vietnamese grouping and minus sign', () => {
   assert.throws(() => F.full(12), /không hợp lệ/);
 });
 
-test('reminderText: tin nhắc chung của Đòi nợ và thẻ Trao đổi — tổng, quá hạn, từng tháng còn nợ; vnDay theo giờ VN', () => {
+test('reminderText: tin nhắc của Đòi nợ — tổng, quá hạn, từng tháng còn nợ; vnDay theo giờ VN', () => {
   assert.equal(F.reminderText('Khách A', { outstanding_vnd: '150000000', overdue_vnd: '100000000', months: [
     { month: '2026-08-01', outstanding_vnd: '100000000' }, { month: '2026-09-01', outstanding_vnd: '0' }, { month: '2026-10-01', outstanding_vnd: '50000000' }] }),
   'Kính gửi Khách A,\nTổng công nợ còn lại: 150.000.000 đ\nTrong đó quá hạn: 100.000.000 đ\nChi tiết nợ theo tháng:\n'

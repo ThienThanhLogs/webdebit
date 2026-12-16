@@ -588,11 +588,11 @@ def bang_thu(ctx: Context, args: dict) -> dict:
 
 
 def hua_tra(ctx: Context, args: dict) -> dict:
-    """Hứa trả, báo chuyển của một khách. `hua_lo_hen`: lời hứa sổ đã chấm `missed` (quá ngày hẹn mà tiền về trong hạn chưa đủ, như
-    thẻ Tình hình), mỗi dòng mang tên khách để `dung_man` gộp được một bảng từ nhiều khách (câu "khách nào hứa trả mà quá hẹn")."""
+    """Hứa trả, báo chuyển của một khách. `hua_lo_hen`: lời hứa sổ đã chấm `missed` (quá ngày hẹn mà tiền về trong hạn chưa đủ),
+    mỗi dòng mang tên khách để `dung_man` gộp được một bảng từ nhiều khách (câu "khách nào hứa trả mà quá hẹn")."""
     customer = _customer_id(args)
     data = ctx.get("marks", customer=str(customer))
-    book = _book(ctx, customer, "Sổ khách: Tình hình", f"/so-khach-v7-live.html?customer={customer}&the=tinh-hinh", data)
+    book = _book(ctx, customer, "Sổ khách", f"/so-khach-v7-live.html?customer={customer}", data)
     marks = data.get("marks") if isinstance(data.get("marks"), list) else []
     missed = [{"ten": book["ten"], "on_date": mark.get("on_date"), "amount_vnd": mark.get("amount_vnd"), "paid_vnd": mark.get("paid_vnd")}
               for mark in marks if isinstance(mark, dict) and mark.get("kind") == "promise" and mark.get("status") == "missed"]

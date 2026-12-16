@@ -1,5 +1,7 @@
 # Tương tác của Bảng thu và thẻ Tình hình
 
+> **17/12/2026:** phần Tình hình bỏ cùng thẻ đó ([`BO-THE-KHACH-01`](../docs/decisions/bo-the-khach-01.md)). Phần Bảng thu còn hiệu lực.
+
 Trạng thái: **ĐÃ CHỐT** hành vi ([`TUONG-TAC-01`](../docs/decisions/tuong-tac-01.md), người dùng, 5/11/2026). Bản xem dữ liệu giả: trang "Tương tác" của canvas Claude Design. Sửa cách bấm của [`v7-bang-thu.md`](v7-bang-thu.md) và [`v7-trang-khach.md`](v7-trang-khach.md); phần còn lại của hai spec đó giữ nguyên.
 
 ## Vì sao

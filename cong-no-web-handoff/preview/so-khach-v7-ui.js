@@ -241,10 +241,9 @@
     // SK-N1: vẽ lại (sau mỗi lần sửa) giữ chỗ cuộn ngang của bảng chuyến rộng, không nhảy về cột đầu.
     const scrollX = new Map([...root.querySelectorAll?.('.trip-body-scroll') ?? []].map(box => [box.closest('section')?.id, box.scrollLeft]));
     // Một thanh đầu sổ (góp ý người dùng 23/10/2026): tên khách, Lịch sử, tổng còn nợ.
-    // Bản live là trang khách (TRANG-KHACH-01, A1): đầu trang một dòng = tên khách ▾, thanh bốn thẻ
-    // (so-khach-v7-tabs-ui.js, phần đó cũng dời ô tìm khách lên thanh trên), Tổng còn nợ, nút chính "Ghi phiếu thu" và nút phụ
-    // Lịch sử (SO-GON-04 L7). Phần còn lại của sổ — dải nút việc chờ và "Làm mới" (không dính), các bảng tháng — là thẻ Sổ
-    // (#the-so); khung các thẻ khác nằm sau.
+    // Bản live: đầu trang một dòng = tên khách ▾ (so-khach-v7-head-ui.js, phần đó cũng dời ô tìm khách lên thanh trên), Tổng còn nợ,
+    // nút chính "Ghi phiếu thu" và nút phụ Lịch sử (SO-GON-04 L7). Phần còn lại của sổ — dải nút việc chờ và "Làm mới" (không dính),
+    // các bảng tháng — nằm trong #the-so.
     const moreOpen = root.querySelector('.page-more')?.open;
     const liveControls = live && document.querySelector('#live-controls');
     const refreshButton = live && document.querySelector('#refresh-data');
@@ -273,19 +272,18 @@
         + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${part ? ' price-part-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : fee && typeId === undefined ? ' title="Phụ phí"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
-    // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài thẻ Sổ (mở được ở
-    // mọi thẻ, nút ở đầu trang).
+    // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.
     const aside = `<aside id="history-panel" class="history-panel" aria-label="Lịch sử thay đổi" ${historyOpen ? '' : 'hidden'}><header><h2>Lịch sử</h2>`
       + `<button class="history-close" aria-label="Đóng lịch sử">Đóng</button></header>${view.history}</aside>`;
     const book = `${view.notice ?? ''}<div class="layout"><div class="ledger-book${tight ? ' tight' : ''}${live && feeOver ? ' fee-over' : ''}${live && ownTypeIds.includes('customs') ? ' has-ocean' : ''}">${view.chips ?? ''}<table class="ledger ledger-head" aria-label="Cột sổ khách">`
       + `<colgroup>${widths}</colgroup><thead><tr class="columns">${columnHead}</tr></thead></table>${view.sections}</div>`;
     const html = (live
-      ? [head, '<div id="the-so" class="tab-pane" role="tabpanel" aria-labelledby="tab-so"><div class="book-bar">'
-        + `<div class="book-tasks">${view.barButtons}</div><div class="live-slot"></div>${view.bookTools ?? ''}</div>${book}`, `</div></div>${aside}${view.panes}`]
+      ? [head, '<div id="the-so"><div class="book-bar">'
+        + `<div class="book-tasks">${view.barButtons}</div><div class="live-slot"></div>${view.bookTools ?? ''}</div>${book}`, `</div></div>${aside}`]
       : [head, book, `<nav class="months-nav" aria-label="Danh sách tháng"><h2>DANH SÁCH THÁNG</h2>${view.navigation}</nav></div>${aside}`]).join('\n    ');
     repainting = true;
     try { root.innerHTML = html; } finally { repainting = false; }
-    // "Cập nhật … · Làm mới" giữ trình nghe của sheet-refresh.js: chỉ dời vào dải đầu thẻ Sổ.
+    // "Cập nhật … · Làm mới" giữ trình nghe của sheet-refresh.js: chỉ dời vào dải đầu sổ.
     const liveSlot = root.querySelector('.live-slot');
     if (liveControls && liveSlot) liveSlot.append(liveControls);
     const more = root.querySelector('.page-more-menu');
@@ -299,7 +297,7 @@
         slot.append(pay);
         section.querySelector('.month-pay')?.remove();
         const entry = root.querySelector('.book-head .entry-open');
-        if (entry) (document.body.dataset.the === 'so' ? pay.querySelector('.pay-head') : more)?.append(entry);
+        if (entry) pay.querySelector('.pay-head')?.append(entry);
       }
       const columnTable = root.querySelector('.ledger-head');
       const table = section?.querySelector('table.ledger');
@@ -351,7 +349,7 @@
         }
         if (liveControls) controls?.prepend(liveControls);
         // SO-GON-06 sửa đổi 4/12/2026: nút cài đặt của sổ (Phụ phí, Bảng giá, VAT) đứng trước Làm mới, Khóa, In, cách bằng một
-        // vạch mờ. Tháng không có bảng chuyến thì nhóm nút ở lại dải đầu thẻ Sổ.
+        // vạch mờ. Tháng không có bảng chuyến thì nhóm nút ở lại dải đầu sổ.
         const tools = root.querySelector('.book-bar > .book-tools');
         if (tools && controls) {
           const gap = document.createElement('span');
@@ -420,7 +418,7 @@
   function initLive() {
     const customerId = Number(new URLSearchParams(location.search).get('customer'));
     if (!Number.isSafeInteger(customerId) || customerId < 1) {
-      // Trang chọn khách: một việc là tìm rồi mở sổ. Ô tìm nằm trong trang (có sổ thì lên thanh trên, so-khach-v7-tabs-ui.js),
+      // Trang chọn khách: một việc là tìm rồi mở sổ. Ô tìm nằm trong trang (có sổ thì lên thanh trên, so-khach-v7-head-ui.js),
       // con trỏ đặt sẵn; chưa có sổ nên không có gì để Làm mới.
       document.body?.classList?.add('picker-home');
       root.innerHTML = '<div class="picker-head"><h1>Sổ khách</h1><p>Chọn khách để mở sổ</p></div>';
@@ -525,8 +523,7 @@
       }));
     }
     // Đầu trang: tổng còn nợ, băng thông báo, nút chính "Ghi phiếu thu" (so-khach-v7-entry-ui.js) và dải nút của các phần ngay
-    // dưới đầu trang ở thẻ Sổ (phụ phí, bảng giá, duyệt Sheet, giá và phiếu thu Sheet) — SO-GON-04 L7. Tên khách và thanh thẻ:
-    // so-khach-v7-tabs-ui.js.
+    // dưới đầu trang (phụ phí, bảng giá, duyệt Sheet, giá và phiếu thu Sheet) — SO-GON-04 L7. Tên khách: so-khach-v7-head-ui.js.
     // THONG-BAO-01: băng đầu sổ chỉ còn tình trạng kéo dài; tin của từng thao tác hiện nổi ở góc (cong-no-thong-bao.js).
     const statusIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
       + '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>';
@@ -593,8 +590,8 @@
       }
       const active = data.status === 'active';
       const head = headView(data, active);
-      const { sections, chips, work } = monthSections(data, active);
-      renderShell({ ...head, sections, chips, pageHead: ctx.pageHead(work), panes: ctx.tabPanes(), history: historyList(data) });
+      const { sections, chips } = monthSections(data, active);
+      renderShell({ ...head, sections, chips, pageHead: ctx.pageHead(), history: historyList(data) });
       conflictsAfterRender(data);
       ctx.newTripsAfterRender?.(data, active);
       ctx.removedAfterRender?.(data, active);

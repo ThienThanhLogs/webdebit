@@ -324,7 +324,7 @@
     const box = $('links');
     box.hidden = !links.ok || !state.selected;
     if (box.hidden) return;
-    const chips = linkedBooks().map(row => `<span class="chip"><a href="/so-khach-v7-live.html?customer=${encodeURIComponent(row.customer_id)}&the=trao-doi">`
+    const chips = linkedBooks().map(row => `<span class="chip"><a href="/so-khach-v7-live.html?customer=${encodeURIComponent(row.customer_id)}">`
       + `${esc(row.customer_name)}</a><button type="button" class="chip-x" data-unlink="${esc(row.customer_id)}" aria-label="Bỏ gắn sổ ${esc(row.customer_name)}">×</button></span>`);
     box.innerHTML = `${chips.length ? `Sổ: ${chips.join('')}` : '<span class="hint">Chưa gắn sổ.</span>'}`
       + `<button type="button" class="link-btn" data-open-link>${chips.length ? 'Gắn thêm sổ' : 'Gắn sổ'}</button>`;

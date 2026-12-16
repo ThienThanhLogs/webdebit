@@ -139,8 +139,7 @@ const CongNoFormat = (() => {
 
   /**
    * KHACH-MOI-01: dữ kiện sổ mới từ một dòng của dashboard/debt (tên trường API) và ngày `asOf` (giờ VN); không phải sổ mới
-   * hoặc API cũ chưa có trường → null. `flag` 'no_pay' | 'slow' | null; `first` ngày chuyến đầu ("khoảng T10/2026" khi dòng
-   * không ngày); `text` câu cho Tổng quan; `brief` phần sau ngày chuyến đầu cho Tình hình (trống khi không có cờ).
+   * hoặc API cũ chưa có trường → null. `flag` 'no_pay' | 'slow' | null; `text` câu cho Tổng quan.
    */
   function newCustomer(item, asOf) {
     if (!item?.is_new || !item.first_trip_day || !asOf) return null;
@@ -149,11 +148,9 @@ const CongNoFormat = (() => {
     const dm = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
     const flag = item.new_flag ?? null;
     const unpaid = item.oldest_unpaid_trip_day ?? null;
-    const late = flag === 'slow' && unpaid ? `chuyến ${dm(unpaid)} chưa trả đủ · ${days(unpaid)} ngày` : '';
     const text = flag === 'no_pay' ? `Chưa trả lần nào · chuyến đầu ${days(item.first_trip_day)} ngày trước`
-      : late ? `C${late.slice(1)}` : `Khách mới · chuyến đầu ${days(item.first_trip_day)} ngày trước`;
-    return { flag, text, brief: flag === 'no_pay' ? 'chưa trả lần nào' : late,
-      first: item.first_trip_exact === false ? `khoảng T${monthLabel(item.first_trip_day)}` : dateText(item.first_trip_day) };
+      : flag === 'slow' && unpaid ? `Chuyến ${dm(unpaid)} chưa trả đủ · ${days(unpaid)} ngày` : `Khách mới · chuyến đầu ${days(item.first_trip_day)} ngày trước`;
+    return { flag, text };
   }
 
   /** Ngày "YYYY-MM-DD" theo giờ Việt Nam của một mốc tính bằng ms (giờ tin Zalo trong bản xuất chat). */
@@ -233,7 +230,7 @@ const CongNoFormat = (() => {
     return (prefix ? prefix.replace(/:? ?$/, ': ') : '') + next + tail;
   }
 
-  /** Tin nhắc nợ để dán vào Zalo (NHAC-NO-01), dùng chung cho tab Đòi nợ và thẻ Trao đổi của trang khách: tổng nợ, phần quá hạn,
+  /** Tin nhắc nợ để dán vào Zalo (NHAC-NO-01) ở tab Đòi nợ: tổng nợ, phần quá hạn,
    *  nợ từng tháng còn lại, số đồng chính xác. `row` là dòng của khách ở Tổng quan (`GET /api/v7/dashboard/debt`). */
   function reminderText(name, row) {
     const lines = [`Kính gửi ${name},`, `Tổng công nợ còn lại: ${full(row.outstanding_vnd)}`, `Trong đó quá hạn: ${full(row.overdue_vnd)}`];

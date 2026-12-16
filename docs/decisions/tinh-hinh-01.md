@@ -27,6 +27,8 @@ Số đo lúc chốt (khung 1265×560, sổ nợ lớn nhất): hình bắt đ�
 
 ## Hiệu lực và giới hạn
 
+**ĐÃ BỎ 17/12/2026** theo [`BO-THE-KHACH-01`](bo-the-khach-01.md): thẻ Tình hình không còn trên web. Phần dưới là lịch sử.
+
 ĐÃ CHỐT hướng và bố cục. Chỉ đổi trang, không có migration, không ghi tiền. Chi tiết ở [spec trang khách](../../specs/v7-trang-khach.md) và [spec tương tác](../../specs/v7-tuong-tac.md).
 
 CÒN MỞ:
