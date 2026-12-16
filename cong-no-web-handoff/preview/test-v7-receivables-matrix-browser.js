@@ -100,12 +100,11 @@ test('real matrix page loads API data, validates totals, changes year, filters a
     assert.match(await page.locator('#drawer-body table:not(.receipts) tfoot').innerText(), /Tổng 2 chuyến\s+150\.000/);
     const sum = await page.locator('#drawer-sum').innerText();
     assert.match(sum, /Phát sinh trong tháng\s+150\.000 đ/);
-    // Tháng không thành phép tính: hiện thẳng đã thu, bỏ dòng "thu đã trừ 0 đ" dễ hiểu nhầm là khách chưa trả.
-    assert.match(sum, /Đã thu trong tháng\s+50\.000 đ/);
+    // NT-02: số dư đầu đúng bằng phát sinh trừ đã thu thì hiện thành phép tính, không kèm câu nói ngược lại; bỏ dòng "thu đã trừ 0 đ".
+    assert.match(sum, /−\s+Đã thu trong tháng\s+50\.000 đ/);
     assert.doesNotMatch(sum, /Thu đã trừ vào nợ/);
-    assert.match(sum, /Còn lại tháng này\s+100\.000 đ/);
-    assert.match(sum, /số dư đầu theo sổ gốc/);
-    assert.doesNotMatch(sum, /[−=]\s*\n/);
+    assert.match(sum, /=\s+Còn lại tháng này\s+100\.000 đ/);
+    assert.doesNotMatch(sum, /số dư đầu|thấp hơn|cao hơn|trả thừa/);
     assert.doesNotMatch(await page.locator('#drawer').innerText(), /không có dòng chuyến|không khớp|chênh/);
     assert.doesNotMatch(await page.locator('#drawer-body').innerText(), /Phiếu thu|Không có phiếu thu/);
     // SO-GON-04: sổ mở đúng tháng đang xem ở ngăn kéo.
@@ -120,6 +119,7 @@ test('real matrix page loads API data, validates totals, changes year, filters a
     const feb = await page.locator('#drawer-sum').innerText();
     assert.match(feb, /−\s+Thu đã trừ vào nợ tháng này\s+30\.000 đ/);
     assert.match(feb, /=\s+Còn lại tháng này\s+−20\.000 đ/);
+    assert.match(feb, /Khách trả thừa\s+20\.000 đ/);
     assert.deepEqual(await page.locator('#drawer-body table:not(.receipts) thead th').allInnerTexts(), ['Ngày', 'Container', 'Đơn giá', 'Phụ phí', 'Thành tiền (đ)']);
     // Màn 1280: bảng chuyến có phụ phí vừa ngăn kéo, không cuộn ngang.
     assert.equal(await page.locator('#drawer-body').evaluate(el => el.scrollWidth <= el.clientWidth), true);
@@ -282,7 +282,8 @@ test('khách trả trước: chân bảng ba dòng như sổ kế toán, số â
     assert.match(await page.locator('.summary').innerText(), /Khách trả trước/);
     assert.match(await page.locator('#scope-receivable').innerText(), /110 triệu/);
     assert.match(await page.locator('#scope-credit').innerText(), /30 triệu/);
-    assert.match(await page.locator('#scope-status').innerText(), /1 trả trước/);
+    assert.deepEqual(await page.locator('#scope-all, #scope-debtors, #scope-creditors').allInnerTexts(), ['Toàn bộ 32 khách', '31 khách', '1 khách']);
+    assert.equal(await page.locator('#scope-status').isHidden(), true);
     const foot = await page.locator('#heat-foot tr').evaluateAll(rows => rows.map(row => [row.className, row.cells[0].innerText, row.cells[row.cells.length - 1].innerText]));
     assert.deepEqual(foot, [['sub', 'Phải thu 31 khách', '110'], ['sub', 'Trừ: trả trước 1 khách', '(30)'], ['net', 'Còn phải thu ròng', '80']]);
     assert.equal(await page.locator('#heat-foot tr.net td.khach').getAttribute('title'), 'Còn phải thu ròng · 32 khách');
@@ -374,3 +375,191 @@ test('mở từ Tổng quan (?xep=con-no&khach=): bỏ nhóm mặt hàng, nợ n
     app.close();
   }
 });
+
+// ---- AUDIT-UX-1217: Nợ tháng ----
+const blank = () => Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i + 1), '0']));
+// Số dư theo năm: { 2025: { tháng: đồng } }. Khách 4 chỉ có tháng trả thừa của năm trước, khách 6 có hai tháng bù nhau thành 0.
+const last = currentYear - 1;
+const BOOKS = [
+  [1, 'Mẫu An Phát', 'Sầu riêng', { [currentYear]: { 1: 900000000 } }],
+  [2, 'Mẫu Đông Á 東亞', 'Sầu riêng', { [currentYear]: { 1: 500000000 } }],
+  [3, 'Mẫu Hòa Bình', 'Chuối', { [currentYear]: { 2: 70000000 }, [last]: { 12: 30000000 } }],
+  [4, 'Mẫu Cửu Long', 'Chuối', { [last]: { 2: -2611000 } }],
+  [5, 'Mẫu Tân Thành', 'Chuối', { [currentYear]: { 2: 16000000 } }],
+  [6, 'Mẫu Bình Minh', null, { [currentYear]: { 1: 4000000 }, [last]: { 5: 12000000, 6: -12000000 } }],
+];
+function booksMatrix(books = BOOKS) {
+  return year => {
+    const add = map => Object.values(map ?? {}).reduce((sum, value) => sum + value, 0);
+    const customers = books.map(([id, name, commodity, years]) => ({ customer_id: id, name, commodity, transport_mode: commodity ? 'CANG' : null, oldest_open_month: null,
+      months: { ...blank(), ...Object.fromEntries(Object.entries(years[year] ?? {}).map(([month, value]) => [month, String(value)])) },
+      total_year_vnd: String(add(years[year])), total_all_vnd: String(Object.values(years).reduce((sum, map) => sum + add(map), 0)) }));
+    const total = key => String(customers.reduce((sum, row) => sum + Number(row[key]), 0));
+    return { as_of: currentYear + '-10-26', year, years_available: [last, currentYear], customers, grand_total_year_vnd: total('total_year_vnd'), grand_total_all_vnd: total('total_all_vnd') };
+  };
+}
+const monthDetail = (month, extra) => ({ status: 'active', month, outstanding_vnd: '0', charges_vnd: '0', received_vnd: '0', allocated_vnd: '0', credit_applied_vnd: '0', opening: false, receipts: [], trips: [], ...extra });
+async function withMatrix(options, fn) {
+  const app = server(options);
+  await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
+  const browser = await launchShared();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1265, height: 560 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const base = 'http://127.0.0.1:' + app.address().port;
+    await page.route('**/api/v7/customers', route => route.fulfill({ json: { customers: [{ id: 5, name: 'Mẫu Tân Thành', display_name: 'Tân Thành Co', aliases: ['TTX Logistics'] }] } }));
+    const open = async query => { await page.goto(base + '/cong-no-theo-thang.html' + (query ?? '')); await page.waitForFunction(() => document.querySelector('#recon').textContent.length > 25); };
+    await fn({ page, open });
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); app.close(); }
+}
+const names = page => page.locator('#heat-body td.khach a').allInnerTexts();
+
+test('NT-01: đi sang Sổ khách rồi Back về đúng năm, bộ lọc, thứ tự và ô đang mở; cả khi lọc tên còn một khách', async () => {
+  const detail = month => month === `${last}-02-01` ? monthDetail(month, { outstanding_vnd: '-2611000', charges_vnd: '34389000', received_vnd: '37000000', opening: true }) : monthDetail(month);
+  await withMatrix({ matrixPayload: booksMatrix(), detail }, async ({ page, open }) => {
+    await page.route('**/so-khach-v7-live.html*', route => route.fulfill({ contentType: 'text/html', body: '<p>sổ</p>' }));
+    await open('?con-no=1');
+    await page.locator('#sort').selectOption('debt');
+    await page.locator('#only-open').uncheck();
+    await page.locator('#year-prev').click();
+    await page.waitForFunction(year => document.querySelector('#year-cur').textContent === String(year), last);
+    const before = await names(page);
+    await page.locator('.cell-btn[data-id="4"][data-month="2"]').click();
+    await page.locator('#drawer-sum .result').waitFor();
+    await page.locator('#drawer-ledger').click();
+    await page.waitForURL('**/so-khach-v7-live.html*');
+    await page.goBack();
+    await page.locator('.cell-btn.active').waitFor();
+    assert.equal(await page.locator('#year-cur').innerText(), String(last));
+    assert.deepEqual(await names(page), before);
+    assert.deepEqual([await page.locator('#only-open').isChecked(), await page.locator('#sort').inputValue()], [false, 'debt']);
+    assert.deepEqual(await page.locator('.cell-btn.active').evaluate(node => [node.dataset.id, node.dataset.month]), ['4', '2']);
+    assert.equal(await page.locator('#drawer-title').innerText(), 'Mẫu Cửu Long');
+    assert.equal(await page.locator('#heat-body tr.focus').getAttribute('data-row'), '4');
+    // Ca B: lọc tên, mở ô, sang sổ, Back.
+    await open();
+    await page.locator('#find').fill('dong a');
+    assert.deepEqual(await names(page), ['Mẫu Đông Á 東亞']);
+    await page.locator('#commodity').selectOption('Sầu riêng · cảng');
+    await page.locator('#heat-body td.khach a').click();   // tên khách mở sổ, không mở ngăn kéo
+    await page.waitForURL('**/so-khach-v7-live.html*');
+    await page.goBack();
+    await page.locator('#heat-body tr.focus').waitFor();
+    assert.deepEqual([await page.locator('#find').inputValue(), await page.locator('#commodity').inputValue(), await names(page)], ['dong a', 'Sầu riêng · cảng', ['Mẫu Đông Á 東亞']]);
+    assert.equal(await page.locator('#drawer').isHidden(), true);
+    // Đóng ngăn kéo rồi tải lại: không tự mở lại ô.
+    await page.locator('.cell-btn').first().click();
+    assert.match(page.url(), /thang=1/);
+    await page.keyboard.press('Escape');
+    assert.doesNotMatch(page.url(), /thang=/);
+  });
+});
+
+test('NT-01: dòng vừa xem không còn khớp thì báo, giữ bộ lọc; số mới về khi ngăn kéo mở thì ngăn kéo đọc lại; địa chỉ sai thì bỏ qua', async () => {
+  let books = BOOKS;
+  let left = 900000000;
+  await withMatrix({ matrixPayload: year => booksMatrix(books)(year), detail: month => monthDetail(month, { charges_vnd: String(left), outstanding_vnd: String(left) }) }, async ({ page, open }) => {
+    await open('?mh=' + encodeURIComponent('Chuối · cảng') + '&khach=1&thang=1');
+    assert.match(await page.locator('#seen-gone').innerText(), /^Mẫu An Phát vừa xem không còn khớp bộ lọc đang chọn\. Bộ lọc giữ nguyên\. Mở sổ khách ›$/);
+    assert.deepEqual([await page.locator('#commodity').inputValue(), await page.locator('#drawer').isHidden(), await page.locator('#heat-body tr.focus').count()], ['Chuối · cảng', true, 0]);
+    assert.doesNotMatch(page.url(), /khach=|thang=/);
+    await page.locator('#only-open').check();
+    assert.equal(await page.locator('#seen-gone').isHidden(), true, 'đổi bộ lọc thì bỏ câu báo');
+    // Ngăn kéo đang mở: bấm Làm mới thì cả ô lẫn phép tính theo số mới; khách hết số dư thì đóng và báo.
+    await open('?khach=1&thang=1');
+    await page.locator('#drawer-sum .result').getByText('900.000.000 đ').waitFor();
+    books = BOOKS.map(book => book[0] === 1 ? [1, 'Mẫu An Phát', 'Sầu riêng', { [currentYear]: { 1: 850000000 } }] : book); left = 850000000;
+    await page.locator('#refresh-data').click();
+    await page.locator('#drawer-sum .result').getByText('850.000.000 đ').waitFor();
+    books = BOOKS.slice(1);
+    await page.locator('#refresh-data').click();
+    await page.locator('#seen-gone').waitFor();
+    assert.match(await page.locator('#seen-gone').innerText(), /Khách vừa xem không còn số dư ở năm nào/);
+    assert.equal(await page.locator('#drawer').isHidden(), true);
+    // Mặt hàng không còn khách nào vẫn là bộ lọc đang chọn, không âm thầm bỏ.
+    await open('?mh=' + encodeURIComponent('Dừa · bộ'));
+    assert.deepEqual([await page.locator('#commodity').inputValue(), await names(page)], ['Dừa · bộ', []]);
+    await open('?nam=19x&tuoi=9&thang=13&khach=abc&xep=la');
+    assert.deepEqual([await page.locator('#year-cur').innerText(), (await names(page)).length, await page.locator('#sort').inputValue()], [String(currentYear), 5, 'group']);
+  });
+});
+
+test('NT-02: phép tính của ô đúng với thành phần thật: trả thừa, số dư đầu không khớp, thu trừ từ và sang tháng khác, tất toán', async () => {
+  const details = {
+    // Số dư đầu bằng đúng phép trừ: khách trả thừa, không câu nào nói ngược.
+    2: { outstanding_vnd: '-2611000', charges_vnd: '34389000', received_vnd: '37000000', opening: true },
+    // Số dư đầu của sổ gốc không bằng phép trừ: nói thấp hơn bao nhiêu và lấy từ đâu.
+    3: { outstanding_vnd: '80000', charges_vnd: '150000', received_vnd: '50000', opening: true },
+    4: { outstanding_vnd: '120000', charges_vnd: '150000', received_vnd: '50000', allocated_vnd: '10000', opening: true },
+    // Thu ở tháng sau trừ vào tháng này, và thu tháng này trừ sang tháng khác.
+    5: { outstanding_vnd: '50000', charges_vnd: '100000', received_vnd: '0', allocated_vnd: '50000' },
+    6: { outstanding_vnd: '100000', charges_vnd: '100000', received_vnd: '50000', allocated_vnd: '0' },
+    7: { outstanding_vnd: '0', charges_vnd: '58000', received_vnd: '58000', allocated_vnd: '58000' },
+    8: {},
+  };
+  const book = [[1, 'Mẫu An Phát', 'Sầu riêng', { [currentYear]: Object.fromEntries(Object.entries(details).map(([month, row]) => [month, Number(row.outstanding_vnd ?? 0)])) }]];
+  await withMatrix({ matrixPayload: booksMatrix(book), detail: month => monthDetail(month, details[Number(month.slice(5, 7))] ?? {}) }, async ({ page, open }) => {
+    await open('?khach=1&thang=2');
+    const texts = {};
+    for (let month = 2; month <= 8; month += 1) {
+      await page.waitForFunction(m => document.querySelector('#drawer-month').textContent.startsWith(`Tháng ${m}/`) && /Phát sinh/.test(document.querySelector('#drawer-sum').textContent), month);
+      texts[month] = (await page.locator('#drawer-sum').innerText()).replace(/\s+/g, ' ');
+      if (month < 8) await page.locator('#drawer-next').click();
+    }
+    assert.match(texts[2], /^Phát sinh trong tháng 34\.389\.000 đ − Đã thu trong tháng 37\.000\.000 đ = Còn lại tháng này −2\.611\.000 đ Khách trả thừa 2\.611\.000 đ$/);
+    assert.match(texts[3], /^Phát sinh trong tháng 150\.000 đ Đã thu trong tháng 50\.000 đ Còn lại tháng này 80\.000 đ Còn lại lấy từ số dư đầu trong sổ gốc: thấp hơn phát sinh trừ đã thu 20\.000 đ\.$/);
+    assert.match(texts[4], /Thu đã trừ vào nợ tháng này 10\.000 đ Còn lại tháng này 120\.000 đ Còn lại lấy từ số dư đầu trong sổ gốc, trừ tiếp tiền thu ghi trên web: cao hơn phát sinh trừ đã thu 20\.000 đ\.$/);
+    assert.match(texts[5], /− Thu đã trừ vào nợ tháng này 50\.000 đ = Còn lại tháng này 50\.000 đ Thu theo ngày trong tháng là 0 đ\. Phần trừ nhiều hơn là tiền thu ở tháng khác/);
+    assert.match(texts[6], /− Thu đã trừ vào nợ tháng này 0 đ = Còn lại tháng này 100\.000 đ Thu theo ngày trong tháng là 50\.000 đ\. Phần còn lại đã trừ vào nợ tháng khác/);
+    assert.match(texts[7], /= Còn lại tháng này 0 đ Tháng này đã tất toán, không còn nợ\.$/);
+    assert.doesNotMatch(texts[8], /tất toán|trả thừa|số dư đầu/);
+  });
+});
+
+test('NT-04: mặc định vẫn đủ khách mọi năm; lọc theo năm gồm cả tháng trả thừa và tháng bù nhau thành 0; xếp theo năm đưa dòng trống xuống cuối', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
+  await open('?nam=' + last + '&xep=con-no');
+  assert.deepEqual(await names(page), ['Mẫu An Phát', 'Mẫu Đông Á 東亞', 'Mẫu Hòa Bình', 'Mẫu Tân Thành', 'Mẫu Bình Minh', 'Mẫu Cửu Long']);
+  assert.deepEqual(await page.locator('#sort option').allInnerTexts(), ['Nhóm theo mặt hàng', 'Nợ nhiều nhất · mọi năm', `Nợ nhiều nhất · năm ${last}`]);
+  await page.locator('#sort').selectOption('year');
+  assert.deepEqual(await names(page), ['Mẫu Hòa Bình', 'Mẫu Bình Minh', 'Mẫu Cửu Long', 'Mẫu An Phát', 'Mẫu Đông Á 東亞', 'Mẫu Tân Thành']);
+  assert.match(await page.locator('label:has(#only-year)').innerText(), new RegExp(`Có số dư trong năm ${last}`));
+  await page.locator('#only-year').check();
+  assert.deepEqual(await names(page), ['Mẫu Hòa Bình', 'Mẫu Bình Minh', 'Mẫu Cửu Long']);
+  assert.match(page.url(), new RegExp(`nam=${last}.*trong-nam=1`));
+  await page.locator('#year-next').click();
+  await page.waitForFunction(year => document.querySelector('#year-cur').textContent === String(year), currentYear);
+  assert.equal((await names(page)).length, 5, 'đổi năm thì lọc theo năm mới');
+  assert.match(await page.locator('label:has(#only-year)').innerText(), new RegExp(`năm ${currentYear}`));
+}));
+
+test('NT-05: dải đầu là toàn bộ khách, dòng Kết quả lọc là các khách đang hiện; 0 khách thì không đóng dấu Khớp; bỏ lọc một lần', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
+  await open();
+  const strip = () => page.locator('.summary').innerText();
+  const whole = await strip();
+  assert.match(whole, /Toàn bộ 6 khách/);
+  assert.equal(await page.locator('#filter-result').isHidden(), true);
+  assert.match(await page.locator('#recon').innerText(), /^✓ Khớp trên toàn bộ 6 khách: cộng 12 tháng/);
+  await page.locator('#commodity').selectOption('Chuối · cảng');
+  const result = async () => (await page.locator('#filter-result > span').innerText()).replace(/\s+/g, ' ');
+  assert.equal(await result(), `Kết quả lọc · 3/6 khách · Mọi năm 113,4 triệu đồng · Năm ${currentYear} 86 triệu đồng (đã trừ 1 khách trả trước)`);
+  assert.equal(await strip(), whole, 'dải tổng không đổi theo bộ lọc');
+  // Số của dòng kết quả bằng đúng dòng ròng ở chân bảng; ba dòng Phải thu, trả trước, ròng còn nguyên.
+  assert.deepEqual(await page.locator('#heat-foot tr').evaluateAll(rows => rows.map(row => [row.cells[0].innerText.replace(/ \d+ khách$/, ''), row.cells[13].innerText, row.cells[14].innerText])),
+    [['Phải thu', '86', '116'], ['Trừ: trả trước', '—', '(2,6)'], ['Còn phải thu ròng', '86', '113,4']]);
+  assert.match(await page.locator('#recon').innerText(), /toàn bộ 6 khách, không theo bộ lọc/);
+  await page.locator('#find').fill('khong co ai');
+  assert.equal(await result(), 'Kết quả lọc · 0/6 khách');
+  assert.equal(await page.locator('#heat-foot tr').count(), 0);
+  assert.doesNotMatch(await page.locator('#recon').innerText(), /✓|Khớp/);
+  await page.locator('#filter-clear').click();
+  assert.deepEqual([(await names(page)).length, await page.locator('#find').inputValue(), await page.locator('#commodity').inputValue(), new URL(page.url()).search], [6, '', '', '']);
+  // Ô lọc khớp như ô Tìm kiếm ở menu: chữ Hán, không dấu, tên khác của khách, mã sổ.
+  for (const [text, want] of [['東亞', ['Mẫu Đông Á 東亞']], ['CUU LONG', ['Mẫu Cửu Long']], ['ttx', ['Mẫu Tân Thành']], ['6', ['Mẫu Bình Minh']]]) {
+    await page.locator('#find').fill(text);
+    await page.waitForFunction(n => document.querySelectorAll('#heat-body td.khach a').length === n, want.length);
+    assert.deepEqual(await names(page), want, text);
+  }
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+}));

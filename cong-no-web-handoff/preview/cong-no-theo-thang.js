@@ -3,12 +3,18 @@
   const F = CongNoFormat;
   const currentYear = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric' }).format(new Date()));
   const currentMonth = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', month: 'numeric' }).format(new Date()));
-  // Mở từ Tổng quan: ?tuoi=0–3 (nhóm tuổi nợ), ?con-no=1 (chỉ khách còn nợ), ?xep=con-no (bỏ nhóm mặt hàng,
-  // nợ Mọi năm nhiều nhất trước), ?khach=<id> (tô và cuộn tới dòng khách đó một lần sau khi tải).
+  const yearMin = 2000;
+  const yearMax = currentYear + 1;
+  // Địa chỉ trang giữ chỗ đang xem (AUDIT-UX-1217, NT-01) để Back, tải lại hay mở thẻ mới về đúng chỗ: ?nam= năm, ?tim= chữ lọc, ?mh= mặt hàng,
+  // ?con-no=1 chỉ khách còn nợ, ?trong-nam=1 chỉ khách có số dư trong năm, ?tuoi=0–3 nhóm tuổi nợ, ?xep=con-no|nam thứ tự (bỏ nhóm
+  // mặt hàng), ?khach=<id> dòng vừa xem (tô và cuộn tới một lần), ?thang=1–12 ô đang mở của khách đó. Tổng quan mở bằng cùng các khóa này.
   const opened = new URLSearchParams(location.search);
-  const state = { year: currentYear, data: null, query: '', commodity: '', onlyOpen: opened.get('con-no') === '1', request: 0, detail: 0, detailFocus: null, open: null,
-    age: /^[0-3]$/.test(opened.get('tuoi') ?? '') ? Number(opened.get('tuoi')) : null,
-    sort: opened.get('xep') === 'con-no' ? 'debt' : 'group', focus: Number(opened.get('khach')) || null, scrolled: false, phoneOpen: new Set() };
+  const whole = (key, min, max) => { const text = opened.get(key) ?? ''; return /^\d{1,9}$/.test(text) && Number(text) >= min && Number(text) <= max ? Number(text) : null; };
+  const SORTS = { 'con-no': 'debt', nam: 'year' };
+  const state = { year: whole('nam', yearMin, yearMax) ?? currentYear, data: null, query: (opened.get('tim') ?? '').slice(0, 100), commodity: opened.get('mh') ?? '',
+    onlyOpen: opened.get('con-no') === '1', onlyYear: opened.get('trong-nam') === '1', request: 0, detail: 0, detailFocus: null, open: null,
+    age: whole('tuoi', 0, 3), sort: SORTS[opened.get('xep')] ?? 'group', focus: whole('khach', 1, 999999999), scrolled: false, phoneOpen: new Set(),
+    restore: whole('thang', 1, 12), gone: null, rows: [], names: null };
   // Khách được chỉ tới (?khach=) mở sẵn trên danh sách điện thoại (DIEN-THOAI-THANG-01).
   if (state.focus != null) state.phoneOpen.add(state.focus);
   const AGES = ['Tháng này', '1–2 tháng trước', '3–6 tháng trước', 'Trên 6 tháng'];
@@ -29,8 +35,6 @@
   const inMillions = value => F.millions(value);
   // Chuẩn kế toán: số âm (khách trả trước, tháng trả thừa) ghi trong ngoặc "(0,02)", không dùng dấu trừ hay chữ "dư".
   const signedMillions = value => (value < 0n ? '(' + inMillions(-value) + ')' : inMillions(value));
-  const yearMin = 2000;
-  const yearMax = currentYear + 1;
   const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
   const yearTotal = customer => vnd(customer.total_year_vnd);
   const allTotal = customer => vnd(customer.total_all_vnd);
@@ -38,6 +42,41 @@
   // Nhóm theo mặt hàng · phương thức, như Tổng quan; '' là chưa phân loại.
   const groupKey = customer => customer.commodity ? commodityText(customer.commodity, customer.transport_mode) : '';
   const groupLabel = key => key || 'Chưa phân loại';
+  const inYear = customer => MONTHS.some(month => monthValue(customer, month) !== 0n);
+  const filtered = () => Boolean(state.query.trim() || state.commodity || state.onlyOpen || state.onlyYear || state.age != null);
+  // Ô lọc khớp như ô Tìm kiếm ở menu: tên Sheet, tên trên web, tên khác của khách, mặt hàng, không cần gõ dấu; gõ số thì khớp cả mã sổ.
+  function matchesText(customer) {
+    const raw = state.query.trim();
+    if (!raw) return true;
+    const loose = F.fold(raw), exact = F.foldText(raw);
+    return /^\d+$/.test(raw) && Number(raw) === customer.customer_id
+      || [customer.name, groupKey(customer), ...(state.names?.get(customer.customer_id) ?? [])]
+        .some(value => (loose && F.fold(value).includes(loose)) || F.foldText(value).includes(exact));
+  }
+  function loadNames() {
+    if (state.names) return;
+    state.names = new Map();
+    CongNoNet.customers().then(body => {
+      state.names = new Map((body.customers ?? []).map(row => [Number(row.id), [row.name, row.display_name, row.label, ...(row.aliases ?? [])].filter(Boolean)]));
+      if (state.query.trim()) render();
+    }).catch(() => { state.names = null; });   // không có danh sách khách thì vẫn lọc theo tên trong bảng
+  }
+  // Mặc định không ghi vào địa chỉ; khóa lạ của trang khác giữ nguyên.
+  function saveView() {
+    const query = new URLSearchParams(location.search);
+    const put = (key, value) => (value ? query.set(key, String(value)) : query.delete(key));
+    put('nam', state.year === currentYear ? '' : state.year);
+    put('tim', state.query.trim());
+    put('mh', state.commodity);
+    put('con-no', state.onlyOpen ? 1 : '');
+    put('trong-nam', state.onlyYear ? 1 : '');
+    put('tuoi', state.age == null ? '' : String(state.age));
+    put('xep', Object.keys(SORTS).find(key => SORTS[key] === state.sort) ?? '');
+    put('khach', state.focus);
+    put('thang', state.open?.month);
+    const text = query.toString();
+    try { history.replaceState(null, '', location.pathname + (text ? '?' + text : '')); } catch { /* trình duyệt chặn thì chỉ mất chỗ nhớ, bảng vẫn chạy */ }
+  }
   const compareDesc = (a, b) => (b > a ? 1 : b < a ? -1 : 0);
 
   function validatePayload(payload, year) {
@@ -88,13 +127,19 @@
     put('#scope-other', other);
     $('#scope-other-label').textContent = state.year === currentYear ? 'Trong đó nợ từ trước ' + state.year : 'Trong đó nợ ngoài năm ' + state.year;
     const closed = data.customers.length - debtors.length - creditors.length;
-    $('#scope-status').innerHTML = '<span><b>' + debtors.length + '</b> khách còn nợ</span><span class="muted">· ' + creditors.length + ' trả trước · ' + closed + ' đã tất toán</span>';
+    $('#scope-all').textContent = 'Toàn bộ ' + data.customers.length + ' khách';
+    $('#scope-debtors').textContent = debtors.length + ' khách';
+    $('#scope-creditors').textContent = creditors.length + ' khách';
+    // Khách có tháng còn số nhưng cộng mọi năm bằng 0: không thuộc hai nhóm trên, ghi ra để ba số cộng đủ tổng.
+    $('#scope-status').hidden = closed === 0;
+    $('#scope-status').textContent = closed + ' khách cộng lại bằng 0';
   }
 
   // Dòng chân theo chuẩn kế toán (VAS 21/IAS 1 không bù trừ phải thu với người mua trả trước): khi có khách trả trước
   // thì ghi ba dòng — Phải thu (khách tổng Mọi năm dương), Trừ: khách trả trước, Còn phải thu ròng; không có thì một dòng.
   // Dòng Phải thu cột Mọi năm bằng đúng số Còn phải thu ở dải đầu khi không lọc.
   function footRows(rows) {
+    if (!rows.length) return '';
     const cell = value => '<td title="' + esc(fmt(value)) + '">' + (value === 0n ? '—' : esc(signedMillions(value))) + '</td>';
     const sums = list => [...MONTHS.map(month => F.sum(list.map(customer => monthValue(customer, month)))),
       F.sum(list.map(customer => customer.total_year_vnd)), F.sum(list.map(customer => customer.total_all_vnd))].map(cell).join('');
@@ -117,9 +162,7 @@
     box.innerHTML = '<span>Đang xem nhóm <b>' + AGES[state.age] + '</b> (' + span + (state.age === 3 ? ', kể cả nợ ngoài năm ở cột Mọi năm' : '') + ') — chỉ hiện khách có nợ trong nhóm này.</span><button type="button" class="btn" id="age-clear">Bỏ chọn nhóm</button>';
     $('#age-clear').addEventListener('click', () => {
       state.age = null;
-      const query = new URLSearchParams(location.search); query.delete('tuoi');
-      history.replaceState(null, '', location.pathname + (query.toString() ? '?' + query : ''));
-      render();
+      changed();
     });
   }
 
@@ -169,18 +212,47 @@
     return '<div class="pl-box">' + groups + phoneFoot(rows) + '</div><p class="pl-note">Dải 12 ô: tháng 1 → 12 năm ' + state.year
       + ', đậm hơn là nợ nhiều hơn, xanh lá là tháng trả thừa. Chạm khách xem các tháng còn số; chạm tháng xem chi tiết.</p>';
   }
+  // NT-05: dải tổng ở đầu trang là toàn bộ khách, dòng này là đúng các khách đang hiện trong bảng.
+  function paintResult(rows, all) {
+    const box = $('#filter-result');
+    box.hidden = !filtered();
+    if (box.hidden) { box.innerHTML = ''; return; }
+    const money = (label, value) => ' · ' + label + ' <b title="' + esc(fmt(value)) + '">' + esc(F.short(value, 'triệu đồng')) + '</b>';
+    const prepaid = rows.filter(customer => allTotal(customer) < 0n).length;
+    box.innerHTML = '<span>' + (rows.length ? 'Kết quả lọc · <b>' + rows.length + '</b>/' + all + ' khách' + money('Mọi năm', F.sum(rows.map(customer => customer.total_all_vnd)))
+      + money('Năm ' + state.year, F.sum(rows.map(customer => customer.total_year_vnd))) + (prepaid ? ' <small>(đã trừ ' + prepaid + ' khách trả trước)</small>' : '')
+      : 'Kết quả lọc · <b>0</b>/' + all + ' khách') + '</span><button type="button" class="btn" id="filter-clear">Bỏ lọc</button>';
+    $('#filter-clear').addEventListener('click', () => {
+      Object.assign(state, { query: '', commodity: '', onlyOpen: false, onlyYear: false, age: null });
+      changed();
+      $('#find').focus();
+    });
+  }
+  // NT-01: quay lại mà dòng vừa xem không còn trong bảng thì nói vì sao, giữ nguyên bộ lọc.
+  function paintGone() {
+    const box = $('#seen-gone');
+    box.hidden = state.gone == null;
+    if (state.gone == null) { box.innerHTML = ''; return; }
+    const customer = state.data.customers.find(row => row.customer_id === state.gone);
+    box.innerHTML = (customer ? '<b>' + esc(customer.name) + '</b> vừa xem không còn khớp bộ lọc đang chọn. Bộ lọc giữ nguyên.'
+      : 'Khách vừa xem không còn số dư ở năm nào nên không còn trong bảng.') + ' <a href="/so-khach-v7-live.html?customer=' + esc(state.gone) + '">Mở sổ khách ›</a>';
+  }
+  // Người dùng vừa đổi bộ lọc hay thứ tự: vẽ lại, ghi địa chỉ, bỏ câu báo của lần quay lại.
+  function changed() { state.gone = null; render(); saveView(); }
   function render() {
     const data = state.data;
     if (!data) return;
     const rows = data.customers.filter(customer => {
-      const matchesText = !state.query || (customer.name + ' ' + groupKey(customer)).toLocaleLowerCase('vi').includes(state.query);
       const matchesCommodity = state.commodity === '' ? true : groupKey(customer) === (state.commodity === '__none' ? '' : state.commodity);
       // Nhóm trên 6 tháng gồm cả nợ ngoài năm đang xem (cột Mọi năm lớn hơn cột Năm).
       const inAge = state.age == null || MONTHS.some(month => ageOf(month) === state.age && monthValue(customer, month) > 0n)
         || (state.age === 3 && allTotal(customer) > yearTotal(customer));
-      return matchesText && matchesCommodity && inAge && (!state.onlyOpen || allTotal(customer) > 0n);
+      return matchesText(customer) && matchesCommodity && inAge && (!state.onlyOpen || allTotal(customer) > 0n) && (!state.onlyYear || inYear(customer));
     });
+    state.rows = rows;
     paintAgePick();
+    paintResult(rows, data.customers.length);
+    paintGone();
     const groups = new Map();
     rows.forEach(customer => {
       const key = groupKey(customer);
@@ -189,7 +261,9 @@
     });
     const groupAll = members => F.sum(members.map(customer => customer.total_all_vnd));
     const byDebt = (a, b) => compareDesc(allTotal(a), allTotal(b)) || a.name.localeCompare(b.name, 'vi');
-    const ordered = state.sort === 'debt' ? [[null, rows.slice()]] : [...groups.entries()].sort((a, b) => {
+    // Xếp theo năm: khách có số trong năm đứng trước, nợ năm đó nhiều trước; khách trống cả 12 tháng xuống cuối.
+    const byYear = (a, b) => Number(inYear(b)) - Number(inYear(a)) || compareDesc(yearTotal(a), yearTotal(b)) || byDebt(a, b);
+    const ordered = state.sort !== 'group' ? [[null, rows.slice()]] : [...groups.entries()].sort((a, b) => {
       if (a[0] === '') return 1;
       if (b[0] === '') return -1;
       return compareDesc(groupAll(a[1]), groupAll(b[1])) || a[0].localeCompare(b[0], 'vi');
@@ -200,7 +274,7 @@
       '<th class="tot" scope="col">Năm ' + state.year + '</th><th class="tot" scope="col">Mọi năm</th>';
     const parts = [];
     for (const [key, members] of ordered) {
-      members.sort(byDebt);
+      members.sort(state.sort === 'year' ? byYear : byDebt);
       // Xếp theo nợ: một danh sách liền, không dòng nhóm (dòng Tổng cuối bảng vẫn là tổng).
       if (key !== null) parts.push('<tr class="group"><td class="khach" title="' + esc(groupLabel(key)) + '">' + esc(groupLabel(key)) + '<span class="n">(' + members.length + ')</span></td><td colspan="12"></td>' +
         totalCell(F.sum(members.map(customer => customer.total_year_vnd)), 'yr') + totalCell(groupAll(members), 'all') + '</tr>');
@@ -210,7 +284,7 @@
           MONTHS.map(month => heatCell(customer, month)).join('') + totalCell(yearTotal(customer), 'yr') + totalCell(allTotal(customer), 'all') + '</tr>');
       });
     }
-    $('#heat-body').innerHTML = parts.length ? parts.join('') : '<tr><td colspan="15" class="empty-message">Không có khách phù hợp.</td></tr>';
+    $('#heat-body').innerHTML = parts.length ? parts.join('') : '<tr><td colspan="15" class="empty-message">' + (data.customers.length ? 'Không có khách phù hợp bộ lọc đang chọn.' : 'Chưa có khách nào còn số dư.') + '</td></tr>';
     $('#heat-foot').innerHTML = footRows(rows);
     $('#phone-list').innerHTML = phoneList(ordered, rows);
 
@@ -221,13 +295,23 @@
     const customerYearSum = F.sum(data.customers.map(customer => customer.total_year_vnd));
     const customerAllSum = F.sum(data.customers.map(customer => customer.total_all_vnd));
     const matches = monthSum === customerYearSum && customerYearSum === vnd(data.grand_total_year_vnd) && customerAllSum === vnd(data.grand_total_all_vnd);
-    $('#recon').innerHTML = matches ? '<b>✓ Khớp</b> — cộng 12 tháng bằng cột năm, cộng các khách bằng dòng tổng.' : 'LỆCH giữa ô tháng, cột khách và tổng toàn bảng. Cần kiểm tra nguồn.';
+    // Phép đối chiếu chạy trên toàn bộ khách, không theo bộ lọc: nói rõ phạm vi; bảng lọc ra 0 khách thì không đóng dấu Khớp.
+    const scope = 'toàn bộ ' + data.customers.length + ' khách';
+    $('#recon').innerHTML = !matches ? 'LỆCH giữa ô tháng, cột khách và tổng ' + scope + '. Cần kiểm tra nguồn.'
+      : !data.customers.length ? 'Chưa có khách nào còn số dư để đối chiếu.'
+        : !rows.length ? 'Bộ lọc không có khách nào để đối chiếu. Phép cộng của ' + scope + ' được kiểm riêng, không lệch.'
+          : '<b>✓ Khớp</b> trên ' + scope + (filtered() ? ', không theo bộ lọc' : '') + ': cộng 12 tháng bằng cột năm, cộng các khách bằng tổng.';
     $('#recon').classList.toggle('mismatch', !matches);
     $('#year-prev').disabled = state.year <= yearMin;
     $('#year-next').disabled = state.year >= yearMax;
     document.querySelectorAll('.cell-btn[data-id]').forEach(button => button.addEventListener('click', () => openDetail(Number(button.dataset.id), Number(button.dataset.month), button)));
     paintActive();
     $('#sort').value = state.sort;
+    $('#sort').querySelector('[value="year"]').textContent = 'Nợ nhiều nhất · năm ' + state.year;
+    $('#only-year-text').textContent = 'Có số dư trong năm ' + state.year;
+    $('#only-open').checked = state.onlyOpen; $('#only-year').checked = state.onlyYear;
+    $('#commodity').value = state.commodity;
+    if (document.activeElement !== $('#find')) $('#find').value = state.query;
     if (state.focus != null && !state.scrolled) {
       state.scrolled = true;
       document.querySelector('#heat-body tr[data-row="' + state.focus + '"]')?.scrollIntoView({ block: 'center' });
@@ -254,15 +338,33 @@
       select.replaceChildren(new Option('Tất cả mặt hàng', ''));
       values.forEach(value => select.add(new Option(value, value)));
       if (payload.customers.some(customer => !groupKey(customer))) select.add(new Option('Chưa phân loại', '__none'));
-      select.value = state.commodity;
-      state.commodity = select.value;
+      // Mặt hàng đang lọc không còn khách nào: vẫn giữ bộ lọc, bảng ra 0 khách và nói rõ.
+      if (state.commodity && ![...select.options].some(option => option.value === state.commodity)) select.add(new Option(state.commodity === '__none' ? 'Chưa phân loại' : state.commodity, state.commodity));
       render();
+      settleView();
+      saveView();
       markUpdated();
     } catch (error) {
       if (request !== state.request) return;
       showError(error?.invalid ? 'Số liệu ma trận không hợp lệ nên chưa hiện. Báo người quản trị kiểm tra nguồn số liệu.' : F.loadError('ma trận công nợ'), () => load(year));
       if (!state.data) $('#recon').textContent = '';
     }
+  }
+
+  // Sau mỗi lần tải: lần đầu thì mở lại ô theo địa chỉ (?khach=&thang=); ngăn kéo đang mở thì đọc lại theo số và năm mới. Khách không
+  // còn trong bảng thì báo, không mở nhầm dòng khác.
+  function settleView() {
+    const first = state.restore !== undefined;
+    const month = first ? state.restore : state.open?.month;
+    const id = first ? state.focus : state.open?.id;
+    state.restore = undefined;
+    if (id == null || !first && month == null) return;
+    const shown = (first ? state.rows : state.data.customers).some(customer => customer.customer_id === id);
+    if (!shown) {
+      if (!first) closeDrawer();
+      state.gone = id; state.focus = null;
+      paintGone();
+    } else if (month != null) openDetail(id, month, null);
   }
 
   const MONEY_SUFFIX = / đ$/;
@@ -275,6 +377,8 @@
 
   function paintActive() {
     document.querySelectorAll('.cell-btn.active, .pl-month.active').forEach(button => button.classList.remove('active'));
+    // Dòng vừa xem vẫn sáng sau khi đóng ngăn kéo để tìm lại được.
+    document.querySelectorAll('#heat-body tr[data-row], .pl-item').forEach(row => row.classList.toggle('focus', Number(row.dataset.row ?? row.dataset.pl) === state.focus));
     if (!state.open || $('#drawer').hidden) return;
     const at = '[data-id="' + state.open.id + '"][data-month="' + state.open.month + '"]';
     document.querySelectorAll('.cell-btn' + at + ', .pl-month' + at).forEach(button => button.classList.add('active'));
@@ -288,7 +392,9 @@
     $('#drawer-month').textContent = 'Tháng ' + month + '/' + state.year;
   }
 
-  // Phát sinh − thu đã trừ vào tháng = còn lại khi tháng không có số dư đầu; tháng sổ gốc lấy phát sinh/đã thu theo Sheet nên chỉ liệt kê.
+  // NT-02: hiện đúng phép tính nào ra được số còn lại, thử lần lượt: (1) phát sinh − thu đã trừ vào tháng (± khoản dư cấn); (2) phát sinh −
+  // đã thu trong tháng (± khoản dư cấn), là tháng sổ gốc mà số dư đầu đúng bằng phép trừ; (3) không phép nào ra thì chỉ liệt kê, nói chênh
+  // bao nhiêu và số còn lại lấy từ đâu. Số âm nói thẳng là khách trả thừa.
   // Mỗi dòng giải thích chỉ một câu ngắn để phần đầu ngăn kéo thấp, chừa chỗ cho bảng chuyến ở màn 1280x720.
   function summaryHtml(customer, month, ledger) {
     const left = monthValue(customer, month);
@@ -298,17 +404,25 @@
     // CAN-DU-01: khoản dư của tháng âm cấn vào tháng còn nợ cũ nhất; dương là nhận vào, âm là đã chuyển đi.
     const credit = ledger.credit_applied_vnd === undefined ? 0n : vnd(ledger.credit_applied_vnd);
     const bridged = charges - allocated - credit === left;
+    const byMonth = !bridged && charges - received - credit === left;
+    const sums = bridged || byMonth;
     let html = vnd(ledger.outstanding_vnd) !== left ? '<div class="warnbox">Ô ma trận và chi tiết sổ không khớp. Cần kiểm tra nguồn.</div>' : '';
     // Không thành phép tính (tháng sổ gốc): hiện thẳng đã thu trong tháng; "thu đã trừ" chỉ hiện khi có số khác 0 và khác đã thu.
-    const allocatedLine = bridged || (allocated !== 0n && allocated !== received);
+    const allocatedLine = bridged || (!byMonth && allocated !== 0n && allocated !== received);
     html += '<div class="calc">' + line('', 'Phát sinh trong tháng', charges) +
-      (bridged ? '' : line('', 'Đã thu trong tháng', received)) +
+      (bridged ? '' : line(byMonth ? '−' : '', 'Đã thu trong tháng', received)) +
       (allocatedLine ? line(bridged ? '−' : '', 'Thu đã trừ vào nợ tháng này', allocated) : '') +
-      (credit > 0n ? line(bridged ? '−' : '', 'Tiền khách dư tháng khác cấn vào', credit) : '') +
-      (credit < 0n ? line(bridged ? '+' : '', 'Khoản dư đã cấn sang tháng còn nợ', -credit) : '') +
-      line(bridged ? '=' : '', 'Còn lại tháng này', left, 'result') + '</div>';
-    if (!bridged) html += '<p class="note">' + (ledger.opening ? 'Tháng có số dư đầu theo sổ gốc: còn lại tính từ số dư đầu, không bằng phát sinh trừ đã thu.' : 'Còn lại khác phát sinh trừ thu đã trừ; xem chi tiết trong sổ khách.') + '</p>';
-    else if (received !== allocated) html += '<p class="note">Đã thu trong tháng (theo ngày thu): <b class="money">' + signed(received) + '</b> — khác số trừ vào tháng này vì tiền thu trừ nợ cũ trước.</p>';
+      (credit > 0n ? line(sums ? '−' : '', 'Tiền khách dư tháng khác cấn vào', credit) : '') +
+      (credit < 0n ? line(sums ? '+' : '', 'Khoản dư đã cấn sang tháng còn nợ', -credit) : '') +
+      line(sums ? '=' : '', 'Còn lại tháng này', left, 'result') + '</div>';
+    if (left < 0n) html += '<p class="note over">Khách trả thừa <b class="money">' + signed(-left) + '</b></p>';
+    else if (left === 0n && charges > 0n) html += '<p class="note">Tháng này đã tất toán, không còn nợ.</p>';
+    const gap = left - (charges - received - credit);
+    if (!sums) html += '<p class="note">' + (ledger.opening
+      ? 'Còn lại lấy từ số dư đầu trong sổ gốc' + (allocated === 0n ? '' : ', trừ tiếp tiền thu ghi trên web') + ': ' + (gap > 0n ? 'cao' : 'thấp') + ' hơn phát sinh trừ đã thu <b class="money">' + signed(gap < 0n ? -gap : gap) + '</b>.'
+      : 'Còn lại khác phát sinh trừ thu đã trừ; xem chi tiết trong sổ khách.') + '</p>';
+    else if (bridged && received !== allocated) html += '<p class="note">Thu theo ngày trong tháng là <b class="money">' + signed(received) + '</b>. '
+      + (allocated > received ? 'Phần trừ nhiều hơn là tiền thu ở tháng khác, trừ vào nợ cũ trước.' : 'Phần còn lại đã trừ vào nợ tháng khác, vì tiền thu trừ nợ cũ trước.') + '</p>';
     return html;
   }
 
@@ -368,6 +482,8 @@
     const wasHidden = $('#drawer').hidden;
     if (trigger) state.detailFocus = trigger;
     state.open = { id: customerId, month };
+    state.focus = customerId; state.scrolled = true;
+    saveView();
     const date = state.year + '-' + String(month).padStart(2, '0');
     $('#drawer-title').textContent = customer.name;
     // SO-GON-04: sổ thu gọn các tháng cũ, nên mở đúng tháng đang xem.
@@ -400,6 +516,7 @@
     const active = [...document.querySelectorAll('.cell-btn.active, .pl-month.active')].find(button => button.offsetParent !== null);
     $('#drawer').hidden = true; state.open = null; document.body.classList.remove('drawer-open');
     paintActive();
+    saveView();
     (active || (state.detailFocus?.isConnected ? state.detailFocus : null))?.focus();
   }
   const step = delta => { if (state.open) openDetail(state.open.id, state.open.month + delta, null); };
@@ -422,17 +539,22 @@
   $('#error').addEventListener('click', event => { if (event.target.closest('[data-retry]') && retryLoad) retryLoad(); });
   setInterval(() => { if (!document.hidden) refresh(); }, 60_000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  $('#find').addEventListener('input', event => { state.query = event.target.value.trim().toLocaleLowerCase('vi'); render(); });
-  $('#commodity').addEventListener('change', event => { state.commodity = event.target.value; render(); });
-  $('#sort').addEventListener('change', event => {
-    state.sort = event.target.value;
-    const query = new URLSearchParams(location.search);
-    if (state.sort === 'debt') query.set('xep', 'con-no'); else query.delete('xep');
-    history.replaceState(null, '', location.pathname + (query.toString() ? '?' + query : ''));
-    render();
+  $('#find').value = state.query;
+  if (state.query.trim()) loadNames();
+  $('#find').addEventListener('focus', loadNames);
+  $('#find').addEventListener('input', event => { state.query = event.target.value.slice(0, 100); changed(); });
+  $('#commodity').addEventListener('change', event => { state.commodity = event.target.value; changed(); });
+  $('#sort').addEventListener('change', event => { state.sort = event.target.value; changed(); });
+  $('#only-open').addEventListener('change', event => { state.onlyOpen = event.target.checked; changed(); });
+  $('#only-year').addEventListener('change', event => { state.onlyYear = event.target.checked; changed(); });
+  // Mở sổ từ tên khách: nhớ dòng để Back về đúng chỗ.
+  document.addEventListener('click', event => {
+    const link = event.target.closest('#heat-body td.khach a, .pl-open');
+    if (!link) return;
+    state.focus = Number(link.closest('[data-row],[data-pl]').dataset.row ?? link.closest('[data-pl]').dataset.pl);
+    state.scrolled = true;
+    saveView();
   });
-  $('#only-open').checked = state.onlyOpen;
-  $('#only-open').addEventListener('change', event => { state.onlyOpen = event.target.checked; render(); });
   $('#drawer-close').addEventListener('click', closeDrawer);
   $('#drawer-prev').addEventListener('click', () => step(-1));
   $('#drawer-next').addEventListener('click', () => step(1));
