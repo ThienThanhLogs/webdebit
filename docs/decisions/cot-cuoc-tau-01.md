@@ -15,7 +15,7 @@ Người lập sổ của một khách giữ công nợ trong file Excel và nh�
 5. **Sổ có cột Cước tàu gọn lại để đủ chỗ.** Cột chung còn trống ẩn cả ở tháng mở, nút "Hiện N cột phí trống" mở lại. Tháng đang xem chỉ có một shipper thì không có cột Shipper; tháng có hai shipper thì cột trở lại. Ở khung 1265 ô Cước tàu nằm trọn trong màn khi chưa cuộn. Cuộn ngang thì Số container đứng yên bên trái, Thành tiền đứng yên bên phải.
 6. **Dán cả cột từ Excel được ở ba ô Cước tàu, Nội địa và Phí phát sinh**, qua bước xem lại như dán giá.
 
-Debit note in Cước tàu thành một cột số âm khi tháng có khoản này, nên tổng giấy bằng tổng Thành tiền. DV hải quan và Nội địa là cách tách nội bộ, không in.
+Debit note của sổ này in DV hải quan, Nội địa và Cước tàu như file Excel khách đang nhận, tổng giấy bằng tổng Thành tiền ([`DEBIT-NOTE-07`](debit-note-07.md), thay câu "hai cột tách là nội bộ, không in" cùng ngày).
 
 ## Ngày / nguồn
 

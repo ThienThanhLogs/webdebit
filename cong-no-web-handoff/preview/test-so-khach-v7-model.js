@@ -572,7 +572,7 @@ test('COT-CUOC-TAU-01: DV hải quan = đơn giá − cước tàu − nội đ�
   assert.equal(model.parseFeeInput('', 'domestic', { allowBlank: true }), null);
   assert.throws(() => model.parseFeeInput('-1', 'domestic'), /Nội địa nhập số dương/);
   assert.throws(() => model.parseFeeInput('0', 'domestic'), /khác 0/);
-  // Debit note gửi khách: cước tàu là một cột riêng số âm, tổng bằng tổng Thành tiền; Nội địa và DV hải quan là cách tách nội bộ, không in.
+  // Debit note mẫu v3: cước tàu là một cột riêng số âm, tổng bằng tổng Thành tiền; không có Nội địa, DV hải quan (mẫu v4 có, DEBIT-NOTE-07).
   const note = model.debitNote({ trips: [{ ...dnTrip('2025-12', '05', 'NANSHA', 40000000, [[40, -20000000]]), domestic_vnd: '13500000' }], legacy_rows: [], adjustments: [] },
     '2025-12', [...dnFeeTypes, { id: 40, name: 'Cước tàu', system_key: 'ocean' }]);
   assert.equal(note.totalVnd, 20000000n);

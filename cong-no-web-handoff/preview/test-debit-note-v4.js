@@ -539,6 +539,84 @@ test('Cột Consignee (CONSIGNEE-01): chỉ khi GET có phần consignee; sau Sh
   assert.ok(sheet.merges.includes(`A${header + doc.rows.length + 1}:H${header + doc.rows.length + 1}`), sheet.merges.join(' '));
 });
 
+// DEBIT-NOTE-07: sổ có cột Cước tàu (COT-CUOC-TAU-01). Chuyến 1, 2 đủ số; chuyến 3 chưa có cước tàu; chuyến 4 có cước tàu, chưa có Nội địa.
+const oceanModel = { ...model, ...require('./so-khach-v7-phi-model.js') };
+const oceanTypes = [...feeTypes, { id: 40, name: 'Cước tàu', system_key: 'ocean' }, { id: 41, name: 'Phí phát sinh' }];
+function oceanLedger() {
+  const trip = (id, day, extra) => ({ id, month: '2026-11-01', status: 'confirmed', deleted: false, carrier: 'IAL', shipper: 'KH', origin: 'BEN TRE', destination: 'NANSHA',
+    is_missing_price: false, is_fee_only: false, container: `TGHU000000${id}`, event_date: `2026-11-${day}`, unit_price_vnd: '40000000', domestic_vnd: null, fee_lines: [], ...extra });
+  const ocean = amount => ({ fee_type_id: 40, amount_vnd: amount });
+  return { trips: [
+    trip(1, '02', { domestic_vnd: '14000000', fee_lines: [ocean('-20000000')], vat_vnd: '1600000', amount_vnd: '21600000' }),
+    trip(2, '03', { domestic_vnd: '13000000', fee_lines: [ocean('-22000000'), { fee_type_id: 41, amount_vnd: '500000' }], vat_vnd: '1480000', amount_vnd: '19980000' }),
+    trip(3, '04', { domestic_vnd: '14000000', vat_vnd: '3200000', amount_vnd: '43200000' }),
+    trip(4, '05', { fee_lines: [ocean('-21000000')], vat_vnd: '1520000', amount_vnd: '20520000' }),
+  ], legacy_rows: [], months: [] };
+}
+const buildOcean = (data = oceanLedger(), form = { vat: 'book' }, origin = null) => v4.fromLedger(data, '2026-11',
+  { model: oceanModel, feeTypes: oceanTypes, feeColumnIds: [2, 1, 41, 40], config, form, origin });
+
+test('Sổ có cột Cước tàu (DEBIT-NOTE-07): cột tiền như Excel khách đang nhận; cước tàu chỉ đối chiếu, không cộng; chuyến chưa tách được ở Unit price', () => {
+  const doc = buildOcean();
+  assert.deepEqual(doc.columns.map(column => `${column.en} ${column.cn}`), ['Unit price 单价', 'Other fees 其他费用', 'Customs service 报关服务费',
+    'Inland transport 内陆运费', 'Ocean freight (paid by customer) 海运费(客户自付)', 'VAT 8% 增值税']);
+  const shownRow = row => doc.columns.map(column => v4.money(v4.cellValue(row, column.code))).concat(v4.money(row.amount));
+  assert.deepEqual(doc.rows.map(shownRow), [
+    ['–', '–', '6,000,000', '14,000,000', '20,000,000', '1,600,000', '21,600,000'],
+    ['–', '500,000', '5,000,000', '13,000,000', '22,000,000', '1,480,000', '19,980,000'],
+    ['40,000,000', '–', '', '', '', '3,200,000', '43,200,000'],      // chưa có cước tàu: sổ đang tính cả giá trọn gói
+    ['19,000,000', '–', '', '', '21,000,000', '1,520,000', '20,520,000'],   // chưa có Nội địa: phần còn lại chưa tách
+  ]);
+  assert.deepEqual(doc.total.cells, { LUMP_SUM: 59000000n, OTHER: 500000n, CUSTOMS: 11000000n, DOMESTIC: 27000000n, OCEAN_FREIGHT: 63000000n, VAT: 7800000n });
+  assert.equal(doc.total.amount, 105300000n);
+  assert.equal(doc.oceanMissing, 1);
+  assert.deepEqual(v4.checks({ ...doc, showAccount: false }), [], 'cột cước tàu không tính vào phép 1–3');
+  // Đủ số cả tháng: không còn cột Unit price, đúng sáu cột tiền của Excel.
+  const full = oceanLedger();
+  full.trips = full.trips.slice(0, 2);
+  const done = buildOcean(full);
+  assert.deepEqual(done.columns.map(column => column.code), ['OTHER', 'CUSTOMS', 'DOMESTIC', 'OCEAN_FREIGHT', 'VAT']);
+  assert.equal(done.oceanMissing, 0);
+  // Phép 1 vẫn bắt được số sổ lệch với các cột cộng được.
+  full.trips[0].amount_vnd = '21600001';
+  assert.ok(blocks(buildOcean(full)).some(item => item.rule === 1 && /TGHU0000001: Amount 21,600,001/.test(item.text)));
+});
+
+test('Sổ có cột Cước tàu: tháng chưa ghi theo cước tàu chỉ có Unit price, không báo thiếu; chuyến chưa giá để trống; VAT tự chọn tính trên phần khách trả mình', () => {
+  const before = oceanLedger();
+  for (const trip of before.trips) Object.assign(trip, { fee_lines: [], domestic_vnd: null, vat_vnd: '0', amount_vnd: '40000000' });
+  const old = buildOcean(before, {});
+  assert.deepEqual(old.columns.map(column => column.code), ['LUMP_SUM']);
+  assert.equal(old.oceanMissing, 0);
+  const data = oceanLedger();
+  Object.assign(data.trips[2], { unit_price_vnd: null, amount_vnd: null, vat_vnd: null, is_missing_price: true, fee_lines: [{ fee_type_id: 40, amount_vnd: '-20000000' }] });
+  const doc = buildOcean(data), empty = doc.rows[2];
+  assert.deepEqual(['LUMP_SUM', 'CUSTOMS', 'DOMESTIC', 'OCEAN_FREIGHT', 'VAT'].map(code => v4.cellValue(empty, code)), [null, null, null, 20000000n, null]);
+  assert.equal(v4.rowTotal(empty), 0n, 'cước tàu của chuyến chưa có giá không trừ vào Total');
+  // VAT tự chọn (sổ không cộng VAT): Unit price là giá đã trừ cước tàu, dù đang in ở hai cột tách.
+  const plain = oceanLedger();
+  plain.trips = [{ ...plain.trips[1], vat_vnd: '0', amount_vnd: '18500000' }];
+  assert.deepEqual(buildOcean(plain, { vat: 'price' }).rows.map(row => [row.cells.VAT, row.amount]), [[1440000n, 19940000n]]);
+  assert.deepEqual(buildOcean(plain, { vat: 'row' }).rows.map(row => [row.cells.VAT, row.amount]), [[1480000n, 19980000n]]);
+});
+
+test('Sổ có cột Cước tàu: bản in và Excel ghi cước tàu chữ xám, không đậm ở Total; mọi loại phí có tên in, không lộ mã như [OCEAN_FREIGHT]', () => {
+  const xlsx = require('./debit-note-v4-xlsx.js');
+  const doc = buildOcean();
+  const html = v4.pageHtml(doc, 'single', doc.rows);
+  assert.match(html, /color: #5F6B7A; font-weight: 400">22,000,000</);
+  assert.match(html, /color: #5F6B7A; font-weight: 400">63,000,000</);
+  const files = unzip(xlsx.xlsx(doc)), xml = files['xl/worksheets/sheet1.xml'], sheet = readSheet(xml);
+  const header = rowOf(sheet.find('Amount\n金额'));
+  assert.deepEqual(['H', 'I', 'J', 'K', 'L', 'M', 'N'].map(col => sheet.text(`${col}${header}`).split('\n')[0]),
+    ['Unit price', 'Other fees', 'Customs service', 'Inland transport', 'Ocean freight (paid by customer)', 'VAT 8%', 'Amount']);
+  assert.deepEqual(['H', 'I', 'J', 'K', 'L', 'M', 'N'].map(col => sheet.text(`${col}${header + 1}`)), ['0', '0', '6000000', '14000000', '20000000', '1600000', '21600000']);
+  // Kiểu ô cước tàu khác ô tiền bên cạnh (chữ xám), cả ở dòng Total.
+  const style = ref => new RegExp(`<c r="${ref}" s="(\\d+)"`).exec(xml)[1];
+  for (const row of [header + 1, header + doc.rows.length + 1]) assert.notEqual(style(`L${row}`), style(`K${row}`), `hàng ${row}`);
+  for (const code of [...model.DN_FEES.map(fee => fee.code), 'CUSTOMS', 'DOMESTIC']) assert.ok(config.fees[code]?.en && config.fees[code]?.cn, `debit-note-config.default.json thiếu tên in của ${code}`);
+});
+
 test('Số debit note (VAT-DEBIT-01): đuôi là số cuối tên sổ, không có số thì 001', () => {
   assert.equal(model.suggestNumber('HTH', '2026-11', 'DUONG BO KHACH 324'), 'HTH-2611-324');
   assert.equal(model.suggestNumber('HTH', '2026-11', 'KHACH 7 '), 'HTH-2611-007');

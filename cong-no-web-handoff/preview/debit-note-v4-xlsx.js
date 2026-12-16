@@ -47,9 +47,12 @@ const DebitNoteV4Xlsx = (() => {
     statusMoney: ['body', 'none', 'none', FMT.money, 'right', 'top'],
     outText: ['bold', 'outstanding', 'none', 0, 'left', 'top'], outMoney: ['bold', 'outstanding', 'none', FMT.money, 'right', 'top'],
     footer: ['label', 'footer', 'none', 0, 'left', 'center'], footerRight: ['label', 'footer', 'none', 0, 'right', 'center'],
+    // Cột chỉ để đối chiếu (Cước tàu khách tự trả, DEBIT-NOTE-07): chữ xám, dòng Total không đậm.
+    memo: ['fieldLabel', 'line', 'none', FMT.money, 'right', 'center'], memoEnd: ['fieldLabel', 'none', 'none', FMT.money, 'right', 'center'],
+    totalMemo: ['fieldLabel', 'total', 'none', FMT.money, 'right', 'center'],
   };
   // Dòng không container: cùng kiểu ô của dòng bảng, thêm nền EXTRA (tên kiểu + "Extra").
-  for (const key of ['no', 'container', 'text', 'date', 'money']) {
+  for (const key of ['no', 'container', 'text', 'date', 'money', 'memo']) {
     for (const name of [key, `${key}End`]) XF[`${name}Extra`] = XF[name].map((value, index) => index === 2 ? 'extra' : value);
   }
   const FONT_KEYS = Object.keys(FONTS), BORDER_KEYS = Object.keys(BORDERS), XF_KEYS = Object.keys(XF);
@@ -123,7 +126,7 @@ const DebitNoteV4Xlsx = (() => {
     for (const [col, key] of [[1, 'container'], [2, 'line']])
       cols[col] = Math.max(cols[col], ...doc.rows.filter(row => !row.feeOnly).map(row => Math.ceil(textWidth(row[key]) * 1.15 + 3)));
     const moneyWidth = (values, en, cn, px) => Math.ceil(Math.max(px / 5.8, ...values.map(value => money(value).length * 1.05 + 2.5), en.length * 0.95 + 2, textWidth(cn) + 1.5));
-    for (const column of doc.columns) cols.push(moneyWidth([...doc.rows.map(row => row.cells[column.code] ?? null), doc.total.cells[column.code]], column.en, column.cn, column.width));
+    for (const column of doc.columns) cols.push(moneyWidth([...doc.rows.map(row => core.cellValue(row, column.code)), doc.total.cells[column.code]], column.en, column.cn, column.width));
     cols.push(moneyWidth([...doc.rows.map(row => row.amount), doc.total.amount, doc.account?.opening, doc.account?.outstanding,
       core.hasAdjustments(doc.account) ? doc.account.adjustments : null, doc.account?.payments === null || doc.account?.payments === undefined ? null : -doc.account.payments], 'Amount', '金额', 84));
     const width = (from, to) => cols.slice(from, to + 1).reduce((sum, value) => sum + value, 0);
@@ -233,13 +236,13 @@ const DebitNoteV4Xlsx = (() => {
       }
       cell.date(r, 4 + t, item.date, `date${end}`);
       cell.text(r, 5 + t, item.feeOnly ? '' : placeText(doc, item.place), `text${end}`); cell.text(r, 6 + t, item.feeOnly ? '' : placeText(doc, item.pod), `text${end}`);
-      doc.columns.forEach((column, k) => cell.num(r, 7 + t + k, core.cellValue(item, column.code), `money${end}`));
+      doc.columns.forEach((column, k) => cell.num(r, 7 + t + k, core.cellValue(item, column.code), `${column.memo ? 'memo' : 'money'}${end}`));
       cell.num(r, amountCol, item.amount, `money${end}`);
       g.height(r, 18);
     });
     const total = header + doc.rows.length + 1;
     span(total, 0, 6 + t, col => cell.rich(total, col, [run(`Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}`, FONTS.bold), run(' · 合计', FONTS.body)], 'totalText'), 'totalText');
-    doc.columns.forEach((column, k) => cell.num(total, 7 + t + k, doc.total.cells[column.code], 'totalMoney'));
+    doc.columns.forEach((column, k) => cell.num(total, 7 + t + k, doc.total.cells[column.code], column.memo ? 'totalMemo' : 'totalMoney'));
     cell.num(total, amountCol, doc.total.amount, 'totalAmount');
     g.height(total, 21);
     g.height(total + 1, 20);
