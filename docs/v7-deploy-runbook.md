@@ -3895,6 +3895,8 @@ Rollback: `2026-12-08-v7-sua-dieu-chinh-thang.rollback.sql` (bỏ hàm; các dò
 
 ## Cột Cước tàu, Nội địa (COT-CUOC-TAU-01) — nâng DB đang có
 
+**ĐÃ CHẠY trên `hao` 16/12/2026** (bản thử và máy thật, [nhật ký](deploys/2026-12-16-cot-cuoc-tau.md)).
+
 Người dùng giao 16/12/2026 ([quyết định](decisions/cot-cuoc-tau-01.md), [spec](../specs/v7-cot-cuoc-tau.md)). Migration
 `cong-no-web-handoff/tools/migrations/2026-12-16-v7-cot-cuoc-tau.sql`:
 
