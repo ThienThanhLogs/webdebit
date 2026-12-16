@@ -635,6 +635,21 @@ bị trả lại.
    chạy trước bộ kiểm số, dùng chung bộ cũ và Hermes): số khách, số cont "còn lại" theo đúng các khách đã kể; kể rớt một hai khách cuối thì tự
    thêm các khách đó theo khuôn dòng trên. Câu có màn hay ảnh bảng đi kèm thì không đụng.
 
+### Máy in danh sách — ĐÃ CHỐT 16/12/2026
+
+Người dùng hỏi "vấn đề cốt lõi nằm ở đâu"; Claude trả lời là bot để AI làm việc của máy (chép và đếm danh sách), đề xuất để máy tự lập danh sách.
+Người dùng: **"Làm đi"**. Áp cho kênh chỉ chữ: Zalo (bộ cũ và Hermes) và WeChat. Trang Hỏi đáp vẫn đưa danh sách lên màn. Cách làm là của Claude.
+
+1. **AI chọn, máy in.** AI viết một dòng `[[ke t1.khach | so_cont>=3]] {ten} – {so_cont} cont`: in danh sách nào, lọc gì, mỗi dòng có gì. Máy lấy đủ
+   dòng, kể cả phần chưa đưa cho AI, rồi lọc, in, đếm, cộng và ghi còn bao nhiêu (`tools/zalo_bot/ke_ds.py`). Số máy in vẫn qua bộ kiểm số.
+2. **Bao nhiêu dòng:** tới 30 dòng thì in hết, dài hơn thì 10 dòng đầu. Người hỏi xin đủ thì in tới 100 dòng (thay trần 40), kể cả khi AI quên ghi.
+3. **Lọc và đếm:** mức tiền, số cont, ngày, nơi đi, ô trống. Ô trống không tính là 0: cột ghi "chưa có", tổng ghi rõ chưa kể bao nhiêu dòng.
+4. **Ảnh bảng WeChat** lọc cùng cách. Trước đó câu "khách nào nợ trên 500 triệu" ra ảnh mọi khách đang nợ.
+5. **Số đếm AI gõ tay** ("15 chuyến") mà kết quả tra không có thì bản nháp bị trả lại. Số tới 3 được qua, vì kể tên được ngay trong câu.
+
+Hỏi thử 54 câu bằng mã nhánh trên sổ thật, chỉ đọc. Danh sách nào có ghi tổng thì cộng từng dòng đều khớp, dài nhất 47 khách. Hai kiểu sai
+thấy giữa chừng (dấu viết giữa câu, cộng trùng các trang của một danh sách) đã có test.
+
 ### Thuần thông tin — ĐÃ CHỐT 16/12/2026
 
 Người dùng chốt trong chat: **"mình muốn bot thuần thông tin thôi, ko văn phong chào hỏi gì hết"**. Áp cho mọi cổng của bot: Zalo, WeChat, trang

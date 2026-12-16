@@ -265,6 +265,11 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
   - Số lấy từ tầng C luôn gắn nhãn "máy tự tính, không phải số trên web".
   - Cần migration, nên làm spec con riêng.
 - **Công cụ tính.** Cộng, trừ, chia tỉ lệ trên số nguyên VND và trả kết quả để model trích dẫn. Model không tự tính nhẩm.
+- **Danh sách do máy in** (kênh chỉ chữ, từ 16/12/2026, [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md) "Máy in danh sách", `ke_ds.py`). Model viết `[[ke tN.<danh sách> | <điều kiện> | <số dòng hay het>]] <mẫu dòng>`:
+  - Bot chạy lại đúng lần tra đó không cắt (`phan_trang.whole`) trên dữ liệu đã đọc cho câu này, lọc, rồi in mỗi dòng theo mẫu. `{stt}` là số thứ tự; trường không có ở dòng thì lấy ở kết quả (tên sổ).
+  - Điều kiện: `>=`, `<=`, `>`, `<`, `=`, `!=`, `~` (có chữ); `=trống` là ô chưa có số. Số dòng 0 là chỉ đếm. `{so_dong}` và `{tong.<trường>}` tính trên mọi dòng khớp, cả dòng không in; nhiều dấu thì đánh số `{so_dong_2}`.
+  - Dấu sai (không có danh sách, trường không trích được, mẫu có số gõ tay, hai trang của cùng một danh sách) trả lại model kèm các trường dùng được, trong lượt viết lại duy nhất.
+  - Không lấy đủ dòng thì ghi còn bao nhiêu, không nói là đủ.
 - **Số web tính trong trình duyệt** (luật ARCH-03): Tổng quan theo mặt hàng, Tình hình, debit note, Bảng thu, Đội xe và Thu chi gộp hoặc lọc số trong JS của trang. Với các số gộp đó:
   - công cụ tính lại bằng Python và có test so với model JS trên cùng fixture;
   - chưa có test so thì công cụ không trả số gộp, chỉ trả số từng dòng do máy chủ tính.
@@ -286,7 +291,7 @@ Quyền "user" là sáu trang của [`QUYEN-01`](../docs/decisions/quyen-01.md):
 | `bang_thu` | ngày hoặc tháng nào thu bao nhiêu, ai trả | `/api/v7/receipt-book` | user |
 | `hua_tra` | khách X hứa trả khi nào, đã báo chuyển chưa; `hua_lo_hen` là lời hứa sổ chấm lỡ hẹn (`missed`), mỗi dòng kèm tên khách để gộp bảng nhiều khách (câu hỏi chung chỉ tra 5 khách quá hạn nhiều nhất, skill `thu-tien`) | `/api/v7/marks`, bỏ chữ ghi chú tự do | user |
 | `bao_cao_thang` | tháng N có bao nhiêu chuyến theo booking, Sheet, web; thiếu gì | `/api/v7/report/month`, `/api/v7/report/month/missing` | user |
-| `so_cont_khach` | từng khách đi bao nhiêu cont trong tháng N, ai đi nhiều nhất, khách X đi mấy cont (từ 16/12/2026) | `/api/v7/report/month`: chuyến có số cont, ngày chuyến trong tháng, như cột Web của Báo cáo tháng; cont booking chưa vào sổ đếm riêng | user |
+| `so_cont_khach` | từng khách đi bao nhiêu cont trong tháng N hay ngày N, ai đi nhiều nhất, khách X đi mấy cont (từ 16/12/2026) | `/api/v7/report/month`: chuyến có số cont, ngày chuyến trong tháng, như cột Web của Báo cáo tháng; cont booking chưa vào sổ đếm riêng | user |
 | `lan_cuoi_noi_chuyen` | lần cuối nói chuyện với khách X | `/api/v7/zalo/conversations`, chỉ giờ và số tin, bỏ chữ tin | user |
 | `tim_container` | cont X của khách nào, đã tính tiền chưa, chuyến ngày nào (gõ đủ số hoặc vài số cuối, 4–20 ký tự) | `/api/v7/containers/find` ([`TIM-CONT-01`](../docs/decisions/tim-cont-01.md), mọi sổ, tối đa 30 dòng); 10 dòng đầu, mỗi sổ (tối đa 5 sổ) đọc `/api/v7/ledger` một lượt để biết đã tính tiền, chưa có giá hay chờ kiểm. Thêm 4/12/2026; từ 5/12/2026 kèm số cont đầy đủ trong sổ (Q5 nới) | user |
 | `no_cuoi_thang` | tổng nợ cả công ty cuối từng tháng (mặc định 12 tháng, tối đa 36), số khách còn nợ, khách trả dư, nợ tăng hay giảm (từ 8/12/2026) | `/api/v7/month-end-totals` ([`TONG-NO-THANG-01`](../docs/decisions/tong-no-thang-01.md)): mỗi sổ như thanh tháng Sổ khách, cộng như thẻ Tổng nợ | user |

@@ -189,6 +189,11 @@ class AnswererTests(unittest.TestCase):
         self.assertEqual(self.budget.spent, out.cost_nano_usd)
         self.assertEqual(self.sessions._open, {})
 
+    def test_lists_are_printed_by_the_bot(self):
+        out = self.answer([([("danh_sach_khach", {"toi_da": 1})], "Đang nợ:\n[[ke t1.khach]] {ten}: {no_vnd}")], [TOTALS], screens=False)
+        self.assertEqual((out.outcome, out.problems, out.body), ("answered", [], "Đang nợ:\nKhách A: 350.000.000 đ"))
+        self.assertIn(350_000_000, out.money)
+
     def test_group_asker_reaches_hermes_first_message_by_name(self):
         self.hermes = FakeHermes(self.sessions, [([("no_khach", {"khach_id": 7})], "Khách nợ {t1.no_vnd}.")], [TOTALS])
         answerer = hermes.HermesAnswerer("http://172.30.21.10:8642", "k" * 32, sessions=self.sessions, budget=self.budget,

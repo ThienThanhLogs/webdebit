@@ -98,6 +98,17 @@ class TableTests(unittest.TestCase):
         self.assertEqual((table["tu"], [row[0] for row in table["dong"]]), (3, ["Khách C", "Khách D"]))
         self.assertNotIn("khách nữa", anh_bang.as_text(table))
 
+    def test_filter_applies_to_every_customer_and_to_the_totals(self):
+        # 16/12/2026: "khách nào nợ trên 500 triệu" từng ra ảnh mọi khách đang nợ.
+        seen = self.look(toi_da=1)
+        _text, table, problems = self.split("Khách nợ từ 305 đ.\n[[bang t1 | no_vnd>=305]]", seen)
+        self.assertEqual((problems, [row[0] for row in table["dong"]]), ([], ["Khách A", "Khách B", "Khách C"]))
+        self.assertEqual((table["khop"], table["tong"][1], table["tieu_de"]), (3, 10015, "Khách đang nợ, còn nợ từ 305 đ"))
+        _text, table, _problems = self.split("Hai khách đầu.\n[[bang t1 | no_vnd<9000 | 2]]", seen)
+        self.assertEqual(([row[0] for row in table["dong"]], table["khop"], table["tieu_de"]), (["Khách B", "Khách C"], 3, "Khách đang nợ, còn nợ dưới 9.000 đ"))
+        for wrong in ("[[bang t1 | no_vnd>90000000]]", "[[bang t1 | ten=Khách A]]"):
+            self.assertEqual(self.split(f"Khách.\n{wrong}", seen)[1:], (None, [anh_bang.BAD.format(wrong)]), wrong)
+
     def test_late_filter_sorted_by_overdue_uses_the_late_part(self):
         # 15/12/2026: "ai nợ trễ trên 3 tháng" xếp theo tổng quá hạn, khách trễ ít đứng trên khách trễ nhiều.
         for chosen in ({}, {"xep": "qua_han"}):   # model hay quên chọn cách xếp: lọc trễ thì mặc định theo phần đã trễ
@@ -427,6 +438,11 @@ class ModelTests(unittest.TestCase):
         self.assertNotIn("[[", out.text)
         self.assertEqual([row[0] for row in out.bang["dong"]], ["Khách 4", "Khách 3", "Khách 2", "Khách 1"])
         self.assertIn("gửi được ảnh bảng", sent[0])
+
+    def test_filtered_picture_is_counted_and_summed_for_the_text(self):
+        out, _sent = self.run_model(["{so_dong} khách nợ từ 3 triệu, tổng {tong.no_vnd}.\n[[bang t1 | no_vnd>=3000000]]"])
+        self.assertEqual((out.outcome, out.problems, out.body), ("answered", [], "2 khách nợ từ 3 triệu, tổng 7.000.000 đ."))
+        self.assertEqual(([row[0] for row in out.bang["dong"]], out.bang["tieu_de"]), (["Khách 4", "Khách 3"], "Khách đang nợ, còn nợ từ 3 triệu"))
 
     def test_wrong_mark_is_sent_back_once(self):
         out, sent = self.run_model(["Có {t1.so_khach_khop} khách.\n[[bang t7]]", "Có {t1.so_khach_khop} khách.\n[[bang t1]]"])

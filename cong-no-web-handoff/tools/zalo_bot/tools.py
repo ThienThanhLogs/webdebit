@@ -224,7 +224,7 @@ def compact(node: object, tool: str, rows: int = MAX_ROWS) -> object:
     """Chỉ giữ khóa trong `KEEP_COMMON | KEEP[tool]` và khóa tiền `*_vnd`, ở mọi tầng; danh sách dài cắt ở `rows` phần tử kèm số đếm.
 
     Khóa lý do và lỗi (`CODE_KEYS`) chỉ mang mã máy (Q5: không gửi ghi chú tự do)."""
-    keep = KEEP_COMMON | KEEP[tool]
+    keep, rows = KEEP_COMMON | KEEP[tool], phan_trang.cap(rows)
 
     def walk(value: object) -> object:
         if isinstance(value, dict):
@@ -343,8 +343,8 @@ def tim_khach(ctx: Context, args: dict) -> dict:
     near = bool(args.get(GUESSED)) or (bool(found) and all(item["kieu_khop"] not in ("exact", "full", "ma_so") for item in found))
     tip = ("Không có sổ nào đủ các chữ này: nói không thấy đúng tên đó, rồi hỏi có phải một trong các sổ gần giống" if near else
            "Nhiều sổ khớp: ghi tên từng sổ kèm mặt hàng, cảng/bộ và hỏi người dùng muốn sổ nào")
-    return {**ctx.stamp("Tìm khách", None), "so_ket_qua": len(found), "khach": found[:10],
-            "can_chon": bool(found) and not sure, "so_khong_hien": max(0, len(found) - 10), **({"goi_y": tip} if found and not sure else {})}
+    return {**ctx.stamp("Tìm khách", None), "so_ket_qua": len(found), "khach": found[:phan_trang.cap(10)],
+            "can_chon": bool(found) and not sure, "so_khong_hien": max(0, len(found) - phan_trang.cap(10)), **({"goi_y": tip} if found and not sure else {})}
 
 
 def tong_quan(ctx: Context, args: dict) -> dict:
@@ -395,7 +395,7 @@ def danh_sach_khach(ctx: Context, args: dict) -> dict:
     if loc not in LIST_FILTERS or xep not in LIST_ORDERS:
         raise ToolError("loc_hay_xep_sai")
     limit = args.get("toi_da", 20)
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= LIST_MAX:
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= phan_trang.cap(LIST_MAX):
         raise ToolError("toi_da_sai")
     offset = args.get("bo_qua", 0)
     if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset < 10**6:
@@ -549,7 +549,7 @@ def bang_gia(ctx: Context, args: dict) -> dict:
     offset, limit = args.get("bo_qua", 0), args.get("toi_da", 40)
     if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset < 10**6:
         raise ToolError("bo_qua_sai")
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 40:
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= phan_trang.cap(40):
         raise ToolError("toi_da_sai")
     owner, query = (ctx.user.login, ctx.user.role), ("bang_gia", customer)
     token = args.get("phien_du_lieu")
@@ -625,7 +625,7 @@ def so_cont_khach(ctx: Context, args: dict) -> dict:
     month = day[:7] if day else _pattern(args, "thang", MONTH) or _vn_today(ctx).strftime("%Y-%m")
     when = {"ngay": day} if day else {"thang": month}
     limit = args.get("toi_da", LIST_MAX if day else 10)   # một ngày ít khách: đưa đủ
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= LIST_MAX:
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= phan_trang.cap(LIST_MAX):
         raise ToolError("toi_da_sai")
     only = _customer_id(args) if args.get("khach_id") is not None else None
     data = ctx.get("report", month=month)
@@ -657,7 +657,7 @@ def lan_cuoi_noi_chuyen(ctx: Context, args: dict) -> dict:
         raise ToolError("ten_sai")
     data = ctx.get("conversations", q=query.strip())
     rows = []
-    for row in data.get("conversations", [])[:10]:
+    for row in data.get("conversations", [])[:phan_trang.cap(10)]:
         if not isinstance(row, dict):
             continue
         when = {key: dt.datetime.fromtimestamp(row[key] / 1000, VN).isoformat(timespec="minutes")
@@ -832,7 +832,7 @@ def thu_chi(ctx: Context, args: dict) -> dict:
              for row in data.get("items", []) if isinstance(row, dict)]
     return {**ctx.stamp("Thu chi", "/thu-chi.html"), "tu_ngay": data.get("from"), "den_ngay": data.get("to"),
             "tong": {key: str(value) for key, value in totals.items() if isinstance(value, int) and not isinstance(value, bool)},
-            "dem": counts(data.get("counts")), "khoan": items[:MAX_ROWS], "ghi_chu_bot": "không có chữ gốc tin chat hay ảnh"}
+            "dem": counts(data.get("counts")), "khoan": items[:phan_trang.cap(MAX_ROWS)], "ghi_chu_bot": "không có chữ gốc tin chat hay ảnh"}
 
 
 def _target(target: object) -> dict | None:
@@ -871,8 +871,8 @@ def viec_can_lam(ctx: Context, args: dict) -> dict:
     rows.sort(key=lambda book: (-so_con_viec.rank(book), fold(_name(ctx, book.get("customer_id")) or "")))
     shown = [book for book in rows if so_con_viec.count(book, TODO_KINDS[kind])] if kind else rows
     listed = [{"khach_id": book.get("customer_id"), "ten": _name(ctx, book.get("customer_id")),
-               "viec": {f"so_{so_con_viec.WORDS[key]}": so_con_viec.count(book, key) for key in so_con_viec.KEYS if so_con_viec.count(book, key)}}
-              for book in shown[:MAX_ROWS]]
+               "viec": {f"so_{so_con_viec.WORDS[key]}": so_con_viec.count(book, key) for key in so_con_viec.KEYS if so_con_viec.count(book, key) or phan_trang.cap(0)}}
+              for book in shown[:phan_trang.cap(MAX_ROWS)]]
     auto = inbox.get("auto") if isinstance(inbox.get("auto"), dict) else {}
     return {**ctx.stamp("Việc cần làm", "/viec-can-lam.html", board),
             "dang_tinh": inbox.get("state") == "computing", "so_so_chua_tinh_duoc": len(inbox.get("failed") or []),
@@ -934,7 +934,7 @@ def viec_web(ctx: Context, args: dict) -> dict:
     picked.sort(key=lambda card: list(VIEC_COLS).index(card["col"]))
     if col is None:
         picked += sorted((card for card in cards if card["col"] == "xong"), key=recent, reverse=True)[:VIEC_DONE_SHOWN]
-    rows = [shown(card) for card in picked[:MAX_ROWS]]
+    rows = [shown(card) for card in picked[:phan_trang.cap(MAX_ROWS)]]
     return {**ctx.stamp("Theo dõi việc", "/theo-doi-viec.html"),
             "theo_cot": [{"cot": name, "so_viec": sum(1 for card in cards if card["col"] == key)} for key, name in VIEC_COLS.items()],
             "viec": rows, **({"con_lai": len(picked) - len(rows)} if len(picked) > len(rows) else {}),
@@ -991,7 +991,7 @@ def loai_phu_phi(ctx: Context, args: dict) -> dict:
 
 def compact_rows(rows: list) -> list:
     """Cắt danh sách ở MAX_ROWS dòng kèm số dòng còn lại (như `compact`, cho danh sách tự dựng)."""
-    return rows if len(rows) <= MAX_ROWS else [*rows[:MAX_ROWS], {"con_lai": len(rows) - MAX_ROWS}]
+    return rows if len(rows) <= (most := phan_trang.cap(MAX_ROWS)) else [*rows[:most], {"con_lai": len(rows) - most}]
 
 
 def _offset(args: dict) -> int:
@@ -1013,8 +1013,8 @@ def chi_tiet_viec(ctx: Context, args: dict) -> dict:
     rows = lookup.task_rows(ledger, book)
     rows = [row for row in rows if not kind or row["loai"] == kind]
     return {**_book(ctx, customer, "Việc cần làm", f"/so-khach-v7-live.html?customer={customer}", ledger),
-            "pham_vi": "Mọi tháng của sổ", "so_viec": len(rows), "chi_tiet": rows[offset:offset + 20],
-            "bo_qua_tiep": offset + 20 if len(rows) > offset + 20 else None,
+            "pham_vi": "Mọi tháng của sổ", "so_viec": len(rows), "chi_tiet": rows[offset:offset + phan_trang.cap(20)],
+            "bo_qua_tiep": offset + phan_trang.cap(20) if len(rows) > offset + phan_trang.cap(20) else None,
             "nguon_chua_doc_duoc": [key for key in ("sheet_sync", "sheet_road", "ps_fees")
                                    if (ledger.get(key) or {}).get("unavailable")],
             "dang_tinh": inbox.get("state") == "computing", "so_so_chua_tinh_duoc": len(inbox.get("failed") or []),
@@ -1227,7 +1227,7 @@ def run(ctx: Context, name: str, args: object) -> tuple[dict, bool]:
         result = tool.run(ctx, args)
         if "phien_du_lieu" not in result:   # bản tra nhiều trang đã giữ tên web: trang sau không đọc lại danh sách khách
             result = cach_ghi.web_names(result, lambda book, text: _web_name(ctx, book, text))
-        result = fit(result)
+        result = fit(result, phan_trang.cap(MAX_CHARS, phan_trang.WHOLE_CHARS))
         if name == "danh_sach_khach":
             # fit may shorten the page: the next page must start after rows actually delivered.
             delivered = len(result["khach"])

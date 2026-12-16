@@ -28,7 +28,17 @@ from collections.abc import Callable, Iterator
 from typing import Any
 from urllib.parse import quote
 
-from . import cau_de, hermes_luong, loi_dan, man_truoc, model, tools, tra_truoc, verify
+from . import (
+    cau_de,
+    hermes_luong,
+    ke_ds,
+    loi_dan,
+    man_truoc,
+    model,
+    tools,
+    tra_truoc,
+    verify,
+)
 from .budget import Budget
 from .config import User
 from .hermes_tools import Sessions
@@ -352,9 +362,13 @@ class HermesAnswerer:
             held = self.sessions.get(ticket)
             results = held.results if held is not None else []
             draft = verify.strip_urls(_draft(reply)).strip()
-            text, problems = model.check_draft(draft, results, screen=held is not None and held.man is not None)
+            draft, listed, unread = ke_ds.expand(held.ctx if held is not None else None, draft, results, held.recipe if held is not None else [],
+                                                  question=question, text_only=not screens)
+            text, problems = model.check_draft(draft, listed, screen=held is not None and held.man is not None)
+            problems = unread + problems
             if not problems or (retried and problems == ["chua_trich_so"]):
-                tail = model.footer(results, draft) if not problems else ""
+                tail = model.footer(listed, draft) if not problems else ""
+                out.money = sorted(verify.result_money(listed))   # như `model.Answerer`
                 out.text, out.outcome, out.body = "\n\n".join(part for part in (text, tail) if part), "answered", text
                 out.footer, out.problems = tail, problems
                 out.man, out.screen_args = (held.man, held.man_args) if held is not None else (None, None)
