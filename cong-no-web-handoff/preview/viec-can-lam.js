@@ -605,7 +605,6 @@
     event.preventDefault();
     [...inboxRoot.querySelectorAll('[data-price-group]')].find(node => node.dataset.priceGroup === group.dataset.groupPrice && !node.disabled)?.click();
   });
-  // QT-07: chưa chọn sổ nhận thì nút "Vào sổ" của dòng khóa và nói lý do.
   // Bỏ bước xem lại: con trỏ về ô giá hay nút của đúng dòng vừa mở nó, để bàn phím làm tiếp được ngay.
   function dropAction() {
     const key = inbox.action?.rowKey;
@@ -614,6 +613,7 @@
     const row = inboxRoot.querySelector(`[data-detail-key="${CSS.escape(key)}"]`);
     (row?.querySelector('input:not(:disabled),select:not(:disabled),button:not(:disabled)') ?? inboxRoot.querySelector(`[data-command="${CSS.escape(key)}"]`))?.focus({ preventScroll: true });
   }
+  // QT-07: chưa chọn sổ nhận thì nút "Vào sổ" của dòng khóa và nói lý do.
   function setAssignState(select) {
     const button = select.closest('.detail-actions')?.querySelector('[data-assign-trip]');
     if (!button) return;
