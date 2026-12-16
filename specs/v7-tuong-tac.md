@@ -31,7 +31,7 @@ Sếp và người đòi nợ xem một khách; người nhập xem tiền về.
 | Bấm dòng ở Theo ngày | Mở sổ đúng tháng như cũ. |
 | Chip Không rõ ngày | Bỏ lọc ngày, sang Theo ngày, tới nhóm đó. |
 
-Trạng thái: lọc ngày cộng với lọc mặt hàng mà không còn phiếu thì báo "Không có phiếu … ngày dd/mm" và vẫn còn chip ✕. Khi lọc ngày, ẩn nhóm không rõ ngày, cấn trừ và phiếu hủy vì chúng thuộc cả tháng; chip Không rõ ngày vẫn hiện. Ngày lọc ghi lên địa chỉ (`ngay=yyyy-mm-dd`) để Back từ sổ về đúng chỗ; ngày không thuộc tháng đang xem thì bỏ qua. Tự tải mỗi 60 giây giữ nguyên lọc và phần đang mở.
+Trạng thái: lọc ngày cộng với lọc mặt hàng mà không còn phiếu thì báo "Không có phiếu … ngày dd/mm" và vẫn còn chip ✕. Khi lọc ngày, ẩn nhóm không rõ ngày và cấn trừ vì chúng thuộc cả tháng; chip Không rõ ngày vẫn hiện. Phiếu hủy từ 17/12/2026 lọc theo ngày thu ghi trên phiếu, kèm nút xem phiếu hủy cả tháng ([AUDIT-UX-1217](audit-ux-2026-12-17.md), BT-02). Ngày lọc ghi lên địa chỉ (`ngay=yyyy-mm-dd`) để Back từ sổ về đúng chỗ; ngày không thuộc tháng đang xem thì bỏ qua. Tự tải mỗi 60 giây giữ nguyên lọc và phần đang mở.
 
 Dữ liệu: tất cả tính trên trang từ `days[].rows`, `customers[]`, `undated[]` của `GET /api/v7/receipt-book`. Không lọc ngày và mặt hàng thì số vẫn nguyên số server. Có lọc ngày thì cộng BigInt ở `bang-thu-model.js`.
 

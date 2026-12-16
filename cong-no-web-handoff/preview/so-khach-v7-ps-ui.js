@@ -381,5 +381,5 @@
     }
     showNotice(`Đã ghi câu trả lời cho ${done} cont; số nợ không đổi, Lịch sử ghi người chọn. Bảng chi phí đổi thì máy hỏi lại.`);
   }));
-  Object.assign(ctx, { psAfterRender });
+  Object.assign(ctx, { psAfterRender, psOpen: openPop });
 };

@@ -21,7 +21,7 @@ const SoKhachV7Ctx = (() => {
     api: ['core', 'giá trị', 'ask cols debit edit entry fee history images offset price ps sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'debit edit entry head offset presence price split', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'debit entry head images offset presence price ps sheet split', 'mã khách của sổ đang mở'],
-    escape: ['core', 'hàm', 'act ask cols debit edit entry fee head history images month offset pay phone price ps sheet split trips vat', 'thoát HTML (CongNoFormat.esc)'],
+    escape: ['core', 'hàm', 'act ask cols debit edit entry fee head history images loc month offset pay phone price ps sheet split trips vat', 'thoát HTML (CongNoFormat.esc)'],
     fmt: ['core', 'hàm', 'ask edit entry history month pay price trips', 'chuỗi VND nguyên → "1.234.567"; trống → "–"'],
     cell: ['core', 'hàm', 'pay trips', 'ô <td> chữ đã thoát'],
     num: ['core', 'hàm', 'month pay trips', 'ô <td> số, căn phải'],
@@ -124,6 +124,7 @@ const SoKhachV7Ctx = (() => {
     priceAfterRender: ['price', 'móc', 'core', 'chữ nhỏ giá theo bảng ở ô Đơn giá sau khi vẽ'],
     priceTableOn: ['price', 'móc', 'core', 'sổ có bảng giá: ô Đơn giá có thể in nhãn "≠ bảng" hay lý do thiếu giá nên cột rộng 136px (SO-GON-08 gói 8)'],
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
+    psOpen: ['ps', 'móc', 'loc', 'mở hộp phụ phí phát sinh của một dòng ("trip-12", "legacy-5"), khi mở từ Việc cần làm (QT-01)'],
     phoneAfterRender: ['phone', 'móc', 'core', 'bảng chuyến ba cột và khung chi tiết trên điện thoại, sau khi vẽ (DIEN-THOAI-CHUYEN-01)'],
   };
   const PARTS = [

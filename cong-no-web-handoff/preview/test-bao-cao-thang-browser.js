@@ -91,7 +91,7 @@ function makeServer(state) {
     state.calls.push(`${request.method} ${route}${url.search}`);
     if (route === '/api/v7/report/month') {
       if (state.down) return out({ error: 'X', message: 'x' }, 503);
-      return out((state.held ? REPORT_HELD : state.web ? REPORT_WEB : REPORT)(url.searchParams.get('month') ?? '2026-11'));
+      return out((state.report ? state.report : state.held ? REPORT_HELD : state.web ? REPORT_WEB : REPORT)(url.searchParams.get('month') ?? '2026-11'));
     }
     if (route === '/api/v7/report/month/missing') {
       if (state.missingDown) return out({ error: 'X', message: 'x' }, 503);
@@ -169,14 +169,15 @@ test('Báo cáo tháng sau khi thôi Sheet sổ nợ: chỉ so booking với web
     assert.match(await page.locator('.cust-table thead').innerText(), /Số cont[\s\S]*Phát sinh \(đ\)[\s\S]*Booking\s+Web/);
     assert.match(notes, /Đã thu, còn nợ: Tổng quan tháng 12\/2026/);
     assert.equal(await page.locator('.sum-notes a').getAttribute('href'), '/dashboard-v7.html?thang=2026-12');
-    assert.match(await first.innerText(), /KHACH GIA A\s+Dừa\s+Biển\s+3\s+3\s+Web chưa có 1\s+Chờ lượt so 1\s+1\.250\.000$/);
-    assert.match(await page.locator('tr.cust').nth(1).innerText(), /Khớp\s+–$/, 'Phát sinh 0 viết gạch ngắn, khớp là chữ nhạt');
-    assert.match(await page.locator('.cust-table tfoot').innerText(), /Cộng 2 khách\s+5\s+5\s+1\.250\.000/);
+    assert.match(await first.innerText(), /KHACH GIA A\s+Dừa\s+Biển\s+3\s+3\s+Web chưa có 1\s+Chờ lượt so 1\s+1\.250\.000\s+Đã tính 1\/2 · 1 chờ kiểm$/, 'BC-02: thấy còn cont chưa tính ngay ở hàng khách');
+    assert.match(sum, /Web đã ghi, chưa tính tiền\s+1\s+0\s+1/);
+    assert.match(await page.locator('tr.cust').nth(1).innerText(), /Khớp booking\s+–$/, 'Phát sinh 0 viết gạch ngắn, khớp là chữ nhạt');
+    assert.match(await page.locator('.cust-table tfoot').innerText(), /Cộng 2 khách\s+5\s+5\s+1\.250\.000\s+Đã tính 1\/3 · 1 chờ kiểm · 1 tính tháng khác/);
     await first.locator('.cust-btn').click();
     assert.doesNotMatch(await page.locator('.trip-table thead').innerText(), /Sheet/);
     assert.match(await page.locator('.trip-table thead').innerText(), /Container\s+Ngày chuyến\s+Booking\s+Web\s+Đơn giá\s+Phụ phí\s+Thành tiền\s+Tình trạng/);
     const trips = await page.locator('tr.trips').innerText();
-    assert.match(trips, /GIAU1000001\s+03\/12\/2026\s+03\/12 · BKGIA1\s+03\/12\s+1\.000\.000\s+–\s+1\.000\.000\s+Khớp/);
+    assert.match(trips, /GIAU1000001\s+03\/12\/2026\s+03\/12 · BKGIA1\s+03\/12\s+1\.000\.000\s+–\s+1\.000\.000\s+Khớp booking/);
     assert.match(trips, /GIAU1000003\s+01\/12\/2026\s+01\/12 · BKGIA2\s+—\s+—\s+—\s+—\s+Web chưa có/);
     assert.match(trips, /GIAU1000004\s+03\/12\/2026\s+—\s+03\/12\s+—\s+–\s+Chờ kiểm\s+Web mới ghi, chờ lượt so/);
     // Phép cộng cuối bảng: tiền các cont + khoản khác = Phát sinh, đúng số ở hàng khách.
@@ -217,6 +218,45 @@ test('Báo cáo tháng: lọc khách cần xem, biển/bộ, đổi tháng giữ
     assert.equal(await page.locator('#month-newer').isDisabled(), true, 'tháng hiện tại là mới nhất');
     assert.match(page.url(), /month=2026-11/);
   });
+});
+
+test('Báo cáo tháng: lọc riêng khách chờ lượt so và khách còn cont chưa tính tiền, không gộp vào việc người phải xem (BC-02, BC-03)', async () => {
+  const quiet = month => {   // không có việc tay, còn 1 chuyến web ghi sau lượt so
+    const body = REPORT_WEB(month);
+    const [first, road] = body.customers;
+    return { ...body, customers: [{ ...first, issues: 0, web_chua: 0, rows: first.rows.filter(row => row.status !== 'thieu') }, road] };
+  };
+  await withPage({ report: quiet }, async page => {
+    const names = () => page.locator('tr.cust .who').allInnerTexts();
+    const waiting = page.locator('#show-cho-so');
+    assert.match(await waiting.innerText(), /^Chờ lượt so\s+1 khách \/ 1 chuyến$/);
+    await page.locator('#only-issues').check();
+    assert.match(await page.locator('td.empty').innerText(), /Không có khách nào cần xem\. Còn 1 khách \/ 1 chuyến web ghi sau lượt so lúc 10:05 02\/12, máy so ở lượt sau/);
+    await page.locator('td.empty button').click();
+    assert.deepEqual(await names(), ['KHACH GIA A']);
+    assert.equal(await page.locator('#only-issues').isChecked(), false, 'một bộ lọc việc một lúc');
+    assert.equal(await waiting.getAttribute('aria-pressed'), 'true');
+    assert.match(page.url(), /viec=cho-so/);
+    await page.locator('.seg[data-family="BO"]').click();   // kết hợp biển/bộ: không chuyến bộ nào chờ so
+    assert.equal(await page.locator('tr.cust').count(), 0);
+    await page.locator('.seg[data-family="BIEN"]').click();
+    await page.reload();
+    await page.locator('body[data-loaded]').waitFor({ state: 'attached' });
+    assert.deepEqual(await names(), ['KHACH GIA A'], 'mở lại địa chỉ giữ bộ lọc');
+    await waiting.click();
+    await page.locator('#sum-chua_gia').click();   // hàng ở bảng tổng mở đúng danh sách khách còn cont chưa tính
+    assert.deepEqual(await names(), ['KHACH GIA A']);
+    assert.match(page.url(), /viec=chua-gia/);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'sum-chua_gia');
+  }, { query: '?month=2026-12' });
+});
+
+test('Báo cáo tháng: ô Tổng gồm chuyến ngoài biển, bộ thì ghi rõ (BC-01)', async () => {
+  const outside = month => { const body = REPORT_WEB(month); body.totals.ALL.web += 2; return body; };
+  await withPage({ report: outside }, async page => {
+    assert.match(await page.locator('.sum-notes').innerText(), /Ô Tổng của Web đã ghi gồm 2 chuyến không thuộc biển hay bộ/);
+  }, { query: '?month=2026-12' });
+  await withPage({ web: true }, async page => assert.doesNotMatch(await page.locator('.sum-notes').innerText(), /không thuộc biển hay bộ/), { query: '?month=2026-12' });
 });
 
 test('Báo cáo tháng: lỗi tải có nút Thử lại; số cũ báo rõ; khung 1265×560 lọt menu, không cuộn ngang', async () => {

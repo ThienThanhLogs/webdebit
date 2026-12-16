@@ -25,6 +25,8 @@
   // trong tab. Tự cập nhật, bỏ đánh dấu ?loc= hay qua ngày không làm sổ tự nhảy tháng.
   let selected = wanted;
   let scrollTarget = wanted;
+  // Mở tới đúng một chuyến (?chuyen=, ?nguon=): chuyến đã sang tháng khác từ lúc có liên kết thì theo tháng thật của chuyến (QT-01).
+  let exact = ['chuyen', 'nguon'].some(name => new URLSearchParams(location.search).has(name));
   // Tháng đang hiện ở lần vẽ gần nhất (để showMonth biết có cần vẽ lại không).
   let lastOpen = null;
 
@@ -72,6 +74,11 @@
   // rồi tháng gần nhất có số liệu, cuối cùng là tháng hiện tại.
   function openMonths(data, groups, openKey) {
     const keys = groups.map(item => monthKey(item.month));
+    if (exact) {
+      exact = false;
+      const months = (ctx.locMonths?.(data) ?? []).filter(key => keys.includes(key));
+      if (months.length && !months.includes(selected)) { selected = months[0]; scrollTarget = selected; }
+    }
     if (!selected || !keys.includes(selected)) {
       const filled = groups.filter(item => hasRows(data, item)).map(item => monthKey(item.month));
       selected = (ctx.locMonths?.(data) ?? []).find(key => keys.includes(key))

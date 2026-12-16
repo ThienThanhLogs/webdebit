@@ -92,7 +92,7 @@
   "cong-no-web-handoff/web/v7_ledger_api.py": 1,
   "cong-no-web-handoff/web/v7_machine.py": 13,
   "cong-no-web-handoff/web/v7_month_missing.py": 1,
-  "cong-no-web-handoff/web/v7_month_report.py": 6,
+  "cong-no-web-handoff/web/v7_month_report.py": 5,
   "cong-no-web-handoff/web/v7_muc_phuc_tap.py": 14,
   "cong-no-web-handoff/web/v7_nhat_ky.py": 3,
   "cong-no-web-handoff/web/v7_ps_queue.py": 7,

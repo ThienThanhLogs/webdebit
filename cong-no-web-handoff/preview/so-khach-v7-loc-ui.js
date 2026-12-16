@@ -1,7 +1,9 @@
 /* Sổ khách V7 bản live — mở từ "Việc cần làm" ở Tổng quan: ?loc=thieu-gia|cho-kiem tô các chuyến cần xử lý và có nút
- * nhảy tới từng dòng, kể cả dòng ở tháng khác. TIM-CONT-01 (28/11/2026): mở từ kết quả tìm số cont ở ô Tìm khách, ?cont=<số> tô chuyến web và dòng
+ * nhảy tới từng dòng. TIM-CONT-01 (28/11/2026): mở từ kết quả tìm số cont ở ô Tìm khách, ?cont=<số> tô chuyến web và dòng
  * chuyến sổ gốc có đúng số cont đó (bỏ khoảng trắng, gạch, không phân biệt hoa thường), cùng thanh và nút nhảy. HOI-LAM-01 mục 4
- * (8/12/2026): nút mở đúng chỗ của Hỏi đáp mở ?chuyen=<mã>[,<mã>…] (tối đa 20 mã chuyến web) tô đúng các chuyến bot nói tới. Không ẩn dòng nào, để số cộng trong tháng vẫn đọc đúng như sổ. Tách từ so-khach-v7-ui.js
+ * (8/12/2026): nút mở đúng chỗ của Hỏi đáp mở ?chuyen=<mã>[,<mã>…] (tối đa 20 mã chuyến web) tô đúng các chuyến bot nói tới. Không ẩn dòng nào, để số cộng trong tháng vẫn đọc đúng như sổ.
+ * AUDIT-UX-1217 (QT-01): một việc của Việc cần làm mở đúng chuyến của nó: ?chuyen=<mã> (g<mã> là dòng sổ gốc) hay ?nguon=<16 ký tự
+ * đầu dấu vân> (chuyến booking chưa vào sổ), kèm ?mo=ps|booking|viec để mở luôn hộp của việc đó và có đường về Việc cần làm. Tách từ so-khach-v7-ui.js
  * (31/10/2026, DOM không đổi). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).loc = ctx => {
   'use strict';
@@ -30,16 +32,22 @@
   const contKey = value => String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const opened = new URLSearchParams(location.search);
   const contWanted = contKey(opened.get('cont'));
-  const tripsWanted = new Set((opened.get('chuyen') ?? '').split(',').filter(id => /^[1-9]\d{0,11}$/.test(id)).slice(0, 20));
-  let locKind = opened.get('loc') ?? (tripsWanted.size ? 'chuyen' : contWanted ? 'cont' : null);
+  const tripsWanted = new Set((opened.get('chuyen') ?? '').split(',').filter(id => /^g?[1-9]\d{0,11}$/.test(id)).slice(0, 20));
+  const sourceWanted = /^[0-9a-f]{16}$/.exec(opened.get('nguon') ?? '')?.[0] ?? null;
+  const todoWork = ['ps', 'booking', 'viec'].find(name => name === opened.get('mo')) ?? null;   // mở từ Việc cần làm
+  let locKind = opened.get('loc') ?? (tripsWanted.size || sourceWanted ? 'chuyen' : contWanted ? 'cont' : null);
   let locJumped = false;
   // Khóa dòng "Đến dòng tiếp" đang đứng: sổ vẽ lại hay đổi tháng thì vẫn biết đang ở đâu trong danh sách.
   let locKey = null;
+  let bookingOpen = todoWork === 'booking';
+  if (bookingOpen) root.addEventListener?.('click', event => { if (event.isTrusted && event.target.closest('.sheet-diff,.loc-clear')) bookingOpen = false; }, true);
   // Dòng cần tô của ?loc= / ?cont= hiện tại: [khóa dòng của bảng tháng, tháng], cùng nhãn cho thanh việc.
   function targets(data) {
-    if (locKind === 'chuyen' && tripsWanted.size) {
-      const rows = (data.trips ?? []).filter(trip => !trip.deleted && tripsWanted.has(String(trip.id))).map(trip => [`trip-${trip.id}`, trip.month]);
-      return { label: 'chuyến Hỏi đáp chỉ tới', rows };
+    if (locKind === 'chuyen') {
+      const live = (data.trips ?? []).filter(trip => !trip.deleted && tripsWanted.has(String(trip.id))).map(trip => [`trip-${trip.id}`, trip.month]);
+      const legacy = (data.legacy_rows ?? []).filter(row => row.kind === 'trip' && !row.current?.deleted && tripsWanted.has(`g${row.id}`)).map(row => [`legacy-${row.id}`, row.month]);
+      const waiting = (data.sheet_sync?.items ?? []).filter(row => sourceWanted && !row.existing_id && row.source_fingerprint?.startsWith(sourceWanted)).map(row => [`nguon-${sourceWanted}`, row.event_date]);
+      return { label: todoWork ? 'chuyến mở từ Việc cần làm' : 'chuyến Hỏi đáp chỉ tới', rows: [...live, ...legacy, ...waiting] };
     }
     if (locKind === 'cont' && contWanted) {
       const live = (data.trips ?? []).filter(trip => !trip.deleted && contKey(trip.container) === contWanted)
@@ -52,6 +60,20 @@
     if (!rule) return null;
     if (locKind === 'thieu-gia') return { label: rule[0], rows: missingPrice(data).map(item => [item.key, item.month]) };
     return { label: rule[0], rows: (data.trips ?? []).filter(trip => !trip.deleted && rule[1](trip)).map(trip => [`trip-${trip.id}`, trip.month]) };
+  }
+  const rowOf = key => root.querySelector(key.startsWith('nguon-') ? `[data-sheet-source="${key.slice(6)}"]` : `[data-row="${key}"]`);
+  // Việc mở từ Việc cần làm vừa được người khác hay máy xử lý xong trong lúc sổ mở: chuyến vẫn còn, nói rõ để khỏi tìm tiếp.
+  function workDone(data, keys) {
+    const open = list => (list ?? []).some(item => keys.includes(`${item.target_kind ?? item.existing_kind}-${item.target_id ?? item.existing_id}`));
+    if (todoWork === 'ps' && data.ps_fees && !data.ps_fees.unavailable) return open([...(data.ps_fees.ready ?? []), ...(data.ps_fees.review ?? [])]) ? '' : ' · phụ phí đã xử lý xong';
+    if (todoWork === 'booking' && data.sheet_sync && !data.sheet_sync.unavailable && !sourceWanted) return open((data.sheet_sync.items ?? []).filter(item => !item.closed)) ? '' : ' · booking không còn khác sổ';
+    return '';
+  }
+  // Trạng thái bảng Việc cần làm (bộ lọc, sổ, nhóm) trang đó lưu cho tab này, để "Về Việc cần làm" về đúng chỗ.
+  function todoHref() {
+    let query = '';
+    try { query = sessionStorage.getItem('webdebit.viecDangXem') ?? ''; } catch { /* trình duyệt chặn bộ nhớ tab: về trang đầu */ }
+    return `/viec-can-lam.html${/^\?[\w=&%.:-]*$/.test(query) ? query : ''}`;
   }
   // SO-GON-04: tháng có dòng cần xử lý tự hiện chi tiết (so-khach-v7-month-ui.js). Tháng có chuyến web đứng trước: mở từ Việc cần làm
   // (chỉ đếm chuyến web) phải tới đúng chuyến đó, không tới dòng sổ gốc của một tháng cũ.
@@ -69,28 +91,30 @@
     const found = targets(data);
     if (!found) return;
     const shown = ctx.shownMonthKey(data);
-    const rows = found.rows.map(([key, month]) => [key, monthKey(month)]).sort((a, b) => a[1].localeCompare(b[1]));
+    // Chuyến booking chưa có ngày vẽ ngay ở tháng đang xem.
+    const rows = found.rows.map(([key, month]) => [key, monthKey(month) || shown]).sort((a, b) => a[1].localeCompare(b[1]));
     const here = rows.filter(([, month]) => month === shown);
     const others = rows.filter(([, month]) => month !== shown);
-    const hits = here.map(([key]) => root.querySelector(`[data-row="${key}"]`)).filter(Boolean);
+    const hits = here.map(([key]) => rowOf(key)).filter(Boolean);
     hits.forEach(row => row.classList.add('loc-hit'));
     const bar = document.createElement('div');
     bar.className = 'loc-bar';
     bar.setAttribute('role', 'status');
     const clear = label => `<button type="button" class="loc-clear" aria-label="${label}" title="${label}">×</button>`;
+    const back = todoWork ? `<a href="${ctx.escape(todoHref())}">Về Việc cần làm</a>` : '';
     const otherMonths = [...new Set(others.map(([, month]) => month))];
     if (hits.length) {
       const note = locKind === 'thieu-gia' ? `, ${missingPriceNote(missingPrice(data).filter(item => item.month === shown))}` : '';
-      bar.innerHTML = `<span title="Các dòng này được tô vàng trong sổ"><b>${hits.length}</b> ${found.label} ở T${monthLabel(shown)}${note}`
-        + `${others.length ? ` · ${others.length} ở tháng khác` : ''}</span><button type="button" class="loc-next">Đến dòng tiếp ›</button>${clear('Bỏ đánh dấu')}`;
+      bar.innerHTML = `<span title="Các dòng này được tô vàng trong sổ"><b>${hits.length}</b> ${found.label} ở T${monthLabel(shown)}${note}${workDone(data, found.rows.map(([key]) => key))}`
+        + `${others.length ? ` · ${others.length} ở tháng khác` : ''}</span><button type="button" class="loc-next">Đến dòng${rows.length > 1 || !todoWork ? ' tiếp' : ''} ›</button>${back}${clear('Bỏ đánh dấu')}`;
     } else if (others.length) {
       const near = nearestMonth(otherMonths, shown);
       const count = others.filter(([, month]) => month === near).length;
       bar.innerHTML = `<span>T${monthLabel(shown)} không có ${found.label}. T${monthLabel(near)} còn <b>${count}</b> chuyến`
         + `${others.length > count ? `, cả sổ còn <b>${others.length}</b>` : ''}</span>`
-        + `<button type="button" class="loc-go" data-month="${near}">Xem T${monthLabel(near)} ›</button>${clear('Đóng')}`;
+        + `<button type="button" class="loc-go" data-month="${near}">Xem T${monthLabel(near)} ›</button>${back}${clear('Đóng')}`;
     } else {
-      bar.innerHTML = `<span>Sổ này không còn ${found.label} ở tháng nào.</span><a href="/dashboard-v7.html">Về Tổng quan</a>${clear('Đóng')}`;
+      bar.innerHTML = `<span>Sổ này không còn ${found.label}${todoWork ? ': chuyến đã xóa, sang sổ khác hoặc vừa xử lý xong' : ' ở tháng nào'}.</span>${back || '<a href="/dashboard-v7.html">Về Tổng quan</a>'}${clear('Đóng')}`;
     }
     const tasks = root.querySelector('.book-tasks');
     const price = tasks?.querySelector('.price-table-apply');
@@ -102,7 +126,7 @@
       // Dòng ở tháng khác: sổ vẽ lại sang tháng đó (thanh này cũng dựng lại), rồi mới cuộn. Tháng đang xem còn ô gõ dở thì đứng yên.
       const moved = month !== shown;
       if (moved && !ctx.goMonth(month)) return;
-      root.querySelector(`[data-row="${key}"]`)?.scrollIntoView({ block: 'center' });
+      rowOf(key)?.scrollIntoView({ block: 'center' });
       if (moved) root.querySelector('.loc-bar .loc-next')?.focus({ preventScroll: true });
     };
     bar.querySelector('.loc-next')?.addEventListener('click', () => {
@@ -112,12 +136,19 @@
     bar.querySelector('.loc-go')?.addEventListener('click', event => go(rows.find(([, month]) => month === event.currentTarget.dataset.month)));
     bar.querySelector('.loc-clear').addEventListener('click', () => {
       locKind = null;
-      const query = new URLSearchParams(location.search); query.delete('loc'); query.delete('cont'); query.delete('chuyen');
+      const query = new URLSearchParams(location.search); for (const name of ['loc', 'cont', 'chuyen', 'nguon', 'mo']) query.delete(name);
       window.history.replaceState(null, '', `${location.pathname}?${query}`);
       root.querySelectorAll('tr.loc-hit').forEach(row => row.classList.remove('loc-hit'));
       root.querySelectorAll('.loc-bar').forEach(node => node.remove());
     });
-    if (!locJumped && hits.length) { locJumped = true; go(here[0]); }
+    if (!locJumped && hits.length) {
+      locJumped = true;
+      go(here[0]);
+      // Mở luôn hộp của việc vừa bấm; chỉ mở để xem, không ghi quyết định nào.
+      if (todoWork === 'ps') ctx.psOpen?.(hits[0].dataset.row);
+    }
+    // Khung đối chiếu booking mất khi sổ vẽ lại (danh sách khách về muộn, tự cập nhật): mở lại tới khi người dùng tự đóng.
+    if (bookingOpen && hits.length) hits[0].querySelector('.sheet-diff[aria-expanded="false"]')?.click();
   }
   // Bấm "n chưa có giá" trên thanh tháng (so-khach-v7-month-ui.js): mở ?loc= ngay trong trang, không tải lại —
   // ghi loc= lên địa chỉ rồi vẽ lại: tháng có dòng cần xử lý tự hiện chi tiết, dòng được tô và sổ nhảy tới dòng đầu như link cũ.

@@ -52,20 +52,39 @@ svg{flex:none;vertical-align:middle}
 .work-pill.danger{padding:0 10px;background:#fdecea;color:#8f1d14}
 .work-row>td:last-child{padding:0 4px;text-align:center}
 .row-toggle{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid #c9d0d8;border-radius:var(--radius-control);background:#fff;color:#1c5cab;cursor:pointer}
-.expanded .row-toggle{border-color:#1c5cab}.dimmed{opacity:.3}
+.expanded .row-toggle{border-color:var(--accent-ink)}
+/* QT-02: cột ngoài nhóm đang lọc nhạt hơn nhưng vẫn đọc được và bấm được; cột của nhóm đang lọc có tiêu đề xanh. */
+.dimmed,.work-table thead .dimmed,.work-table tfoot .dimmed,.dimmed .work-pill,.dimmed .work-pill strong{color:var(--ink-3);font-weight:400}
+.dimmed .work-pill.danger{background:none}.work-table thead th.focus{color:var(--accent-ink);border-bottom-color:var(--accent-ink)}
 .work-detail>td{padding:4px 16px 10px;background:#f5f8fc;border-bottom:2px solid #c9d6e6}
 .detail-group{padding-top:8px}.detail-group h3{display:flex;align-items:center;gap:8px;min-height:30px;margin:0;font-size:14px;font-weight:700}
 .detail-group h3 i{width:9px;height:9px;border-radius:5px;background:#8f9bab}.detail-group.warn h3 i{background:#e8a33d}.detail-group.danger h3 i{background:#d64541}
 .detail-group h3 span{color:#52514e;font-weight:600}.detail-group h3 small{color:#6f6d67;font-size:13px;font-weight:400}
-.detail-items{list-style:none;padding:0;margin:0;border:1px solid #dfe5ec;border-radius:10px;background:#fff;overflow:hidden}
-.detail-items li{display:grid;grid-template-columns:150px 78px minmax(0,1fr) 72px 268px;align-items:center;column-gap:12px;min-height:50px;padding:0 12px;border-top:1px solid #eef0f3}
+.detail-items{list-style:none;padding:0;margin:0;border:1px solid #dfe5ec;border-radius:10px;background:#fff;overflow:clip}
+.detail-items+.detail-items{margin-top:8px}
+.detail-items li{display:grid;grid-template-columns:150px 92px minmax(0,1fr) 86px 268px;align-items:center;column-gap:12px;min-height:50px;padding:0 12px;border-top:1px solid #eef0f3}
 .detail-items li:first-child{border-top:0}.detail-items li>b:first-child,.detail-description{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .detail-items li>span{color:#52514e}.detail-items .money{text-align:right}.detail-description{min-width:0}
 .detail-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}.detail-actions .btn{height:38px;width:128px;padding:0 8px;border-color:#b9c3cf}.detail-actions .btn.primary{border-color:#1c5cab}.detail-actions .btn.danger{border-color:#b42318}
 .detail-actions input{width:96px;height:38px;padding:0 10px;border:1px solid #b9c3cf;border-radius:var(--radius-control);font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
 .detail-actions a{display:inline-flex;align-items:center;gap:4px;height:38px;color:#1c5cab;font-weight:700;white-space:nowrap}
-.pending-action{background:#eef3f9}.pending-action .detail-description{color:#0d2a4d;font-weight:700;white-space:normal}.pending-action .row-error{grid-column:3/-1}
-.open-book{display:flex;align-items:center;gap:4px;width:max-content;margin:6px 0 0 auto;min-height:36px;color:#1c5cab;font-weight:600}
+.pending-action{background:#eef3f9}.pending-action .detail-description{color:#0d2a4d;font-weight:700;white-space:pre-line}
+.action-lines{grid-column:3/-1;margin:0 0 8px;padding:0 0 0 18px;color:var(--ink-2);font-size:14px}.detail-items .action-lines li{display:list-item;min-height:0;padding:0;border:0}
+/* QT-05: dòng vừa mở sang Sổ khách, sáng lại khi quay về. */
+.detail-items li.is-seen{background:var(--warning-soft)}.work-gone{margin:8px 0 0;padding:8px 12px;border-radius:var(--radius);background:var(--warning-soft);color:var(--ink)}
+.pending-action .row-error{grid-column:3/-1}
+.open-book{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto;min-height:40px;color:var(--accent-ink);font-weight:600}
+/* QT-04: tên khách, nhóm việc và đường mở sổ dính ở đầu màn khi cuộn danh sách dài; hàng tuyến dính ngay dưới. */
+.detail-bar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:6px 14px;min-height:48px;margin:0 -16px;padding:4px 16px;background:#f5f8fc;border-bottom:1px solid var(--line-soft)}
+.detail-bar>strong{flex:0 1 auto;min-width:80px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.detail-bar:not(.is-stuck)>strong{display:none}  /* tên khách chỉ hiện khi dòng tên ở trên đã cuộn khuất */
+.group-tabs{display:flex;flex-wrap:wrap;gap:4px}
+.group-tab{min-height:36px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--ink-2);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+.group-tab:hover{background:var(--accent-soft)}.group-tab[aria-pressed=true]{border-color:var(--accent-ink);background:var(--surface);color:var(--accent-ink)}
+.group-tab b{font-variant-numeric:tabular-nums}.detail-group h3:focus{outline:none}.detail-group h3:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.group-bulk{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:8px;color:var(--ink-2)}.btn.wide{width:auto}
+.detail-group .receipt-review{margin:8px 0 0;padding:12px 16px;border:2px solid var(--accent-ink);border-radius:var(--radius);background:var(--surface)}
+@media(min-width:1060px){.work-scroll:has(.work-table){overflow-x:visible}.detail-items li.price-group:not(.pending-action){position:sticky;top:48px;z-index:2}}
 .work-table tfoot{font-size:14px;color:#52514e}.work-table tfoot th{padding:10px 12px}.work-table tfoot td{padding:10px 8px;font-size:14px;font-weight:600;line-height:1.35;color:#3a3936}
 .work-card .receipt-review{margin:12px 0 0;padding:14px 16px;border:2px solid #1c5cab;border-radius:10px;background:#f5f8fc}
 .receipt-review h3{margin:0 0 8px;font-size:15px}.receipt-review table{min-width:620px;width:100%;border-collapse:collapse}.receipt-review th,.receipt-review td{padding:6px;border-bottom:1px solid #dce5ef}.receipt-review th{font-size:14px;color:#52514e;font-weight:600}.receipt-review .actions{display:flex;gap:10px;margin-top:10px}.receipt-review .actions .btn{height:44px;padding:0 20px}.receipt-review p{margin:8px 0 0;color:#52514e;font-size:13px}
@@ -93,20 +112,25 @@ svg{flex:none;vertical-align:middle}
    co theo nội dung (nút giá gần nhất + ô + nút ghi) nên tên tuyến không bị cắt; ô và nút vẫn thẳng mép phải với các chuyến. */
 .detail-items li.price-group{grid-template-columns:150px 0 minmax(0,1fr) 0 auto;background:#f7f9fc;border-top-color:#dfe5ec}
 .detail-items li.price-group.pending-action{background:#eef3f9}
-.price-group .detail-description{color:var(--ink);font-weight:600;white-space:normal;overflow:visible;line-height:1.35;padding:6px 0}  /* tên tuyến dài hay chữ rộng: xuống dòng, không cắt */
+.price-group .detail-description small{display:block;color:var(--ink-2);font-size:13px;font-weight:400}
+.price-group .detail-description.action-description{white-space:pre-line}
+.price-group .detail-description:not(.action-description){white-space:normal}
+.price-group .detail-description{color:var(--ink);font-weight:600;overflow:visible;line-height:1.35;padding:6px 0}  /* tên tuyến dài hay chữ rộng: xuống dòng, không cắt */
 .use-last,.use-booking{flex:none;height:38px;padding:0 12px;border:1px solid #b9c3cf;border-radius:19px;background:#fff;color:#1c5cab;font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
 .use-last:hover,.use-booking:hover{border-color:#1c5cab}.use-last:disabled,.use-booking:disabled{opacity:.55;cursor:default}
 /* GIA-BOOKING-01: nút "Giá booking …" đứng trước ô giá như nút giá gần nhất. Dòng có nút này: cột thao tác co theo nội dung; màn
    hẹp thì nút gợi ý lên dòng trên, ô giá + Ghi giá dòng dưới, vẫn thẳng mép phải. Hàng tuyến có nút booking luôn hai dòng (nút gợi ý
    trên, ô giá dưới): cột thao tác chỉ rộng bằng dòng nút, tên tuyến giữ chỗ. */
 .price-entry{display:inline-flex;align-items:center;gap:8px}
-.detail-items li.has-suggest{grid-template-columns:150px 78px minmax(0,1fr) 72px auto}
+.detail-items li.has-suggest{grid-template-columns:150px 92px minmax(0,1fr) 0 auto}
 .detail-items li.price-group.has-suggest{grid-template-columns:150px 0 minmax(240px,1fr) 0 auto}
 .has-suggest .detail-actions{flex-wrap:wrap;row-gap:6px;padding:4px 0}
 .detail-actions:has(> .suggest){flex-direction:column;align-items:flex-end}
 .detail-actions .suggest{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 8px}
 .detail-items li.price-child>b:first-child{padding-left:18px;font-weight:600}
-.detail-actions .btn.group-write{width:auto;min-width:128px;padding:0 12px;white-space:nowrap}
+/* Nút ghi của hàng tuyến và của từng chuyến rộng bằng nhau để ô giá thẳng cột. */
+.detail-actions .price-entry .btn{width:160px;padding:0 6px;white-space:nowrap}
+.detail-items li:has(.price-entry):not(.price-group){grid-template-columns:150px 92px minmax(0,1fr) 0 auto}
 .detail-actions .btn.group-write:disabled{border-color:#d7dce3;background:#eef1f5;color:#52514e;opacity:1;cursor:default}
 .detail-actions input[aria-invalid="true"]{border-color:#b42318;background:#fdecea}
 .detail-actions input:disabled{background:#eef1f5;color:#52514e}

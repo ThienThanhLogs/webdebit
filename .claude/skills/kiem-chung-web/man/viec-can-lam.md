@@ -8,8 +8,10 @@ thích và khối "Sheet cần sửa" gỡ 10/12/2026; ô phiếu thu và giá t
 ## Có gì
 
 - Dòng đầu: Sheet sổ nợ đã thôi dùng từ ngày nào, web là sổ chính.
-- Bảng "N sổ còn việc": mỗi sổ một dòng, cột Giá chuyến, Chuyến cần xử lý, Thiết lập sổ; từ 5 sổ có nút lọc theo loại việc và dòng Cộng.
-- Bấm tên sổ hay một ô việc: mở chi tiết ngay dưới dòng (giá chuyến nhập tay, chuyến cần xem, chuyến mới, ô chữ khác).
+- Bảng "N sổ còn việc": mỗi sổ một dòng, cột Giá chuyến, Chuyến cần xử lý, Thiết lập sổ; từ 5 sổ có nút lọc theo loại việc và dòng Cộng. Đang lọc thì ghi "Đang xem n/N sổ" và dòng Cộng chỉ cộng các sổ đang hiện.
+- Bấm tên sổ: mở cả chi tiết. Bấm một ô việc: mở đúng nhóm đó, hàng thẻ trên đầu chi tiết chuyển sang nhóm khác hoặc "Mọi việc".
+- "Mở trong sổ" tới đúng tháng, đúng chuyến ở Sổ khách, mở luôn hộp phụ phí hay khung đối chiếu booking; ở đó có "Về Việc cần làm". Back, tải lại giữ bộ lọc, sổ, nhóm và dòng vừa bấm.
+- Phụ phí chia hai khối: chưa tính khách (cần xem, có số tiền) và tách phí đã tính (giữ nguyên tổng).
 - Trong chi tiết sổ, gõ giá theo tuyến rồi ghi một lượt; Hoàn tác lần vừa ghi.
 - Số trên menu Quản trị bằng số sổ còn việc ở đây.
 
@@ -29,7 +31,11 @@ thích và khối "Sheet cần sửa" gỡ 10/12/2026; ô phiếu thu và giá t
     {"name": "1-so-con-viec", "note": "mở trang: dòng Sheet đã thôi dùng và bảng sổ còn việc",
      "steps": [{"waitFor": ".viec-status"}, {"waitFor": ".work-row >> nth=0"}]},
     {"name": "2-mo-mot-so", "note": "bấm tên sổ: chi tiết mở ngay dưới dòng",
-     "steps": [{"waitFor": ".work-row >> nth=0"}, {"click": "[data-book=\"2\"] .book-name"}, {"waitFor": "#book-detail-2"}]}
+     "steps": [{"waitFor": ".work-row >> nth=0"}, {"click": "[data-book=\"2\"] .book-name"}, {"waitFor": "#book-detail-2"}]},
+    {"name": "3-dung-nhom", "note": "lọc Thiết lập sổ rồi bấm ô phụ phí: chỉ nhóm phụ phí mở, hai khối tách riêng",
+     "steps": [{"click": "[data-filter=\"setup\"]"}, {"click": "[data-pill=\"4:ps\"]"}, {"waitFor": ".work-group[data-group=\"ps\"]"}]},
+    {"name": "4-gia-ca-tuyen", "note": "gõ giá hàng Cả tuyến: điền xuống các chuyến, bấm ghi thì xem lại nêu khách, tuyến, số chuyến",
+     "steps": [{"click": "[data-pill=\"3:missing\"]"}, {"fill": ["[data-group-price] >> nth=0", "48"]}, {"click": "[data-price-group] >> nth=0"}, {"waitFor": ".pending-action"}]}
   ]
 }
 ```
@@ -37,5 +43,6 @@ thích và khối "Sheet cần sửa" gỡ 10/12/2026; ô phiếu thu và giá t
 ## Chỗ hay lừa
 
 - Bảng vẽ lại khi số mới về (mỗi lần mở tab, sau mỗi lần ghi): chờ `.work-row`, đừng chờ theo giây.
-- Dưới 5 sổ thì không có nút lọc hay dòng Cộng; dữ liệu giả có 3 sổ.
+- Dưới 5 sổ thì không có nút lọc hay dòng Cộng; dữ liệu giả có 8 sổ nên có đủ. Một sổ có thể ở nhiều nhóm: số của ba nút lọc cộng lại nhiều hơn số sổ là đúng.
+- Tên khách trên thanh thẻ chỉ hiện khi dòng của khách đã cuộn khuất.
 - Bản thử không ghi gì: nút ghi chỉ chứng minh hộp xem lại, không chứng minh máy chủ nhận.

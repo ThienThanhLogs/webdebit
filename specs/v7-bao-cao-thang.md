@@ -1,5 +1,7 @@
 # Báo cáo tháng: khách, cont, đối chiếu booking ↔ Sheet ↔ web
 
+> Từ 17/12/2026: nhãn "Khớp booking", số chuyến đã tính cạnh Phát sinh, bộ lọc "Chờ lượt so" và "Chưa tính tiền" ([AUDIT-UX-1217](audit-ux-2026-12-17.md), BC-01 tới BC-03).
+
 Trạng thái: ĐÃ CHỐT (người dùng, 16/11/2026, [`BAO-CAO-THANG-01`](../docs/decisions/bao-cao-thang-01.md)): bố cục, cột Web, tháng theo ngày chuyến, bản chép 0đ. Thêm 19/11/2026 ([`BAO-CAO-THANG-02`](../docs/decisions/bao-cao-thang-02.md)): hàng "Booking có, web chưa có" và lý do máy giữ, chỗ hiện do người dùng chốt. Thêm 29/11/2026: từ khi thôi Sheet sổ nợ, bỏ cột Sheet, chỉ so booking với web (người dùng đồng ý; mục [Sau khi thôi Sheet sổ nợ](#sau-khi-thôi-sheet-sổ-nợ-chỉ-so-booking-với-web-r2-từ-1122026)). Cách làm là ĐỀ XUẤT của Claude.
 
 ## Người dùng và luồng (bước 1, bắt buộc với frontend)

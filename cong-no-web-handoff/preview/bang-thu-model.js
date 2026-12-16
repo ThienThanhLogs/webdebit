@@ -46,7 +46,8 @@ const BangThuModel = (() => {
   }
 
   /**
-   * Thu của một ngày, cùng dạng `scoped` (TUONG-TAC-01). Không lọc thì trả nguyên. Không rõ ngày, cấn trừ, phiếu hủy thuộc cả tháng nên để trống.
+   * Thu của một ngày, cùng dạng `scoped` (TUONG-TAC-01). Không lọc thì trả nguyên. Không rõ ngày, cấn trừ thuộc cả tháng nên để trống;
+   * phiếu hủy theo ngày thu ghi trên phiếu, không theo ngày hủy (BT-02, audit 17/12/2026).
    * Khách cộng lại từ dòng trong ngày, nhiều tiền trước, cùng trường với customers[] của server.
    */
   function scopeDay(scoped, date) {
@@ -62,7 +63,7 @@ const BangThuModel = (() => {
       who.set(row.customer_id, line);
     }
     const customers = [...who.values()].sort((a, b) => compare(a.total, b.total)).map(({ total, ...row }) => ({ ...row, total_vnd: String(total) }));
-    return { ...scoped, days, undated: [], customers, offsets: [], voided: [],
+    return { ...scoped, days, undated: [], customers, offsets: [], voided: scoped.voided.filter(row => row.date === date),
       summary: { ...scoped.summary, total_vnd: String(sum(days.map(day => day.total_vnd))), count: rows.length, customers: customers.length,
         undated_vnd: '0', undated_count: 0, has_sheet: rows.some(row => row.source === 'sheet') } };
   }
@@ -172,7 +173,7 @@ const BangThuModel = (() => {
     return rows.map(row => ({ ...row, pct: barWidth(row.total, top), undatedPct: barWidth(row.undated, top) }));
   }
 
-  /** Dải ngày: mỗi ngày của tháng một cột, cột cao theo ngày nhiều tiền nhất; `total` null là ngày không có phiếu; `shares` là phần trăm của từng khách trong cột. */
+  /** Dải ngày: mỗi ngày của tháng một cột, cột cao theo ngày nhiều tiền nhất; `total` null là ngày không có phiếu tính tiền (`voided` là số phiếu đã hủy của ngày); `shares` là phần trăm của từng khách trong cột. */
   function dayStrip(scoped, book) {
     const year = Number(book.month.slice(0, 4));
     const month = Number(book.month.slice(5, 7));
@@ -184,7 +185,7 @@ const BangThuModel = (() => {
       const day = byDate.get(date);
       const who = {};
       for (const row of day?.rows ?? []) who[row.customer_id] = (who[row.customer_id] ?? 0n) + toBig(row.amount_vnd);
-      return { day: index + 1, date, total: day?.total_vnd ?? null, count: day?.count ?? 0, pct: day ? barWidth(day.total_vnd, top) : 0,
+      return { day: index + 1, date, total: day?.total_vnd ?? null, count: day?.count ?? 0, voided: scoped.voided.filter(row => row.date === date).length, pct: day ? barWidth(day.total_vnd, top) : 0,
         customers: Object.keys(who).length, shares: Object.fromEntries(Object.entries(who).map(([id, value]) => [id, barWidth(value, toBig(day.total_vnd))])),
         today: date === book.as_of, future: date > book.as_of };
     });

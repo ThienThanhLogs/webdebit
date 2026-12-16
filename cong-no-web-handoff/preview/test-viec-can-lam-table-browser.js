@@ -62,7 +62,7 @@ async function withPage(opts, fn) {
   const browser = await launchShared();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 560 } });
-    await page.goto(`http://127.0.0.1:${server.address().port}/viec-can-lam.html`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/viec-can-lam.html${opts.query ?? ''}`);
     await page.locator('.viec-status').waitFor();
     // File này kiểm bảng sổ × loại việc và phần ghi của nó. Tab Số nợ lệch (đối soát với Sheet sổ nợ) gỡ 10/12/2026.
     await fn(page);
@@ -230,7 +230,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       assert.equal(await page.getByText('FAKE23').count(), 0);
       assert.match(await page.locator('li', { hasText: 'FAKE21' }).first().innerText(), /Cont khớp nhiều chuyến/);
       await page.locator(`[data-close-source="ps:${ps}"]`).click();
-      assert.match(await page.locator('.action-description').innerText(), /Ẩn việc · nợ không đổi/);
+      assert.match(await page.locator('.action-description').innerText(), /Chỉ ẩn việc này · nợ không đổi/);
       await page.route('**/api/v7/sheet/tasks/keep', async route => { lost.push(route.request().postDataJSON()); await route.abort(); });
       await page.locator('[data-action-write]').click();
       await page.getByText('Thử lại', { exact: true }).waitFor();
@@ -335,11 +335,13 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       await page.route('**/api/v7/ledger*', async route => { await new Promise(done => setTimeout(done, 500)); await route.continue(); });
       await page.locator('[data-book="2"] .book-name').click();
       await page.locator('.work-detail .loading').waitFor({ state: 'hidden' });
-      const rows = page.locator('.detail-group', { hasText: 'Chuyến mới / ở sổ khác' }).locator('li');
+      // QT-04: chuyến mới và chuyến máy chưa dám đưa vào sổ là hai khối; cả ba dòng vẫn ở đó.
+      const rows = page.locator('.detail-group', { hasText: /Chuyến mới|Chưa vào được sổ này/ }).locator('li');
       assert.equal(await rows.count(), 3);
-      assert.match(await rows.nth(0).innerText(), /MAUU0000021[\s\S]*Chuyến bộ theo CONT_BO, chưa có trên sổ/);
-      assert.match(await rows.nth(1).innerText(), /MAUU0000022[\s\S]*Container ở khách khác/);
-      assert.match(await rows.nth(2).innerText(), /MAUU0000023[\s\S]*Sheet khác thông tin trong sổ/);
+      const byCont = cont => rows.filter({ hasText: cont });
+      assert.match(await byCont('MAUU0000021').innerText(), /MAUU0000021[\s\S]*Chuyến bộ theo CONT_BO, chưa có trên sổ/);
+      assert.match(await byCont('MAUU0000022').innerText(), /MAUU0000022[\s\S]*Container ở khách khác/);
+      assert.match(await byCont('MAUU0000023').innerText(), /MAUU0000023[\s\S]*Booking ghi khác sổ/);
       assert.equal(await page.locator('[data-trip-book]').count(), 0);
       assert.equal(await rows.locator('a', { hasText: 'Mở trong sổ' }).count(), 3);
     });
@@ -614,6 +616,145 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     });
   });
   // Việc máy đã ghi xem ở trang Lịch sử ghi sổ, đọc từ Lịch sử DB (LICH-SU-GHI-SO-01, test-lich-su-ghi-so-browser.js).
+  // AUDIT-UX-1217. Mọi cột của dòng Cộng bằng tổng các ô đang hiện, ở cả bốn chế độ lọc.
+  test('QT-02: dòng Cộng và đầu bảng theo đúng các sổ đang xem; loại việc không có ở bộ lọc ghi 0; bỏ lọc về tổng cả bảng', async () => withPage(designFixture(), async page => {
+    const read = () => page.evaluate(() => {
+      const add = (map, text) => { for (const [, n, word] of text.matchAll(/(\d+) (chưa giá|Sheet xóa|cần xem|mới|phụ phí|ô chữ)/g)) map[word] = (map[word] ?? 0) + Number(n); return map; };
+      const cells = [...document.querySelectorAll('.work-row .work-pill')].map(node => `${node.querySelector('strong').textContent} ${node.textContent.slice(node.querySelector('strong').textContent.length)}`);
+      return { rows: cells.reduce(add, {}), foot: add({}, [...document.querySelectorAll('tfoot td')].map(td => td.textContent).join(' · ')),
+        label: document.querySelector('tfoot th').textContent, head: document.querySelector('.band-count').textContent, n: document.querySelectorAll('.work-row').length };
+    });
+    await page.waitForFunction(() => document.querySelectorAll('.work-row').length === 8);
+    const all = await read();
+    assert.deepEqual(all.foot, all.rows);
+    assert.deepEqual([all.label, all.head], ['Cộng', '8sổ còn việc']);
+    for (const [filter, n] of [['money', 4], ['trips', 2], ['setup', 2]]) {
+      await page.locator(`[data-filter="${filter}"]`).click();
+      const seen = await read();
+      assert.deepEqual([seen.n, seen.label, seen.head], [n, `Cộng ${n} sổ đang xem`, `Đang xem${n}/8sổ còn việc`]);
+      for (const word of Object.keys(all.foot)) assert.equal(seen.foot[word], seen.rows[word] ?? 0, `${filter} · ${word}`);
+    }
+    // Cột ngoài nhóm đang lọc vẫn đọc được: không làm mờ bằng độ trong suốt.
+    assert.equal(await page.locator('td.dimmed').first().evaluate(node => getComputedStyle(node).opacity), '1');
+    await page.locator('[data-filter=""]').click();
+    assert.deepEqual(await read(), all);
+  }));
+  // Một sổ có cả phí chờ tách, hai phụ phí chưa tính khách ở hai tháng cũ, một booking khác sổ và nhiều chuyến chưa giá.
+  const mixed = { ...ledger, trips: Array.from({ length: 20 }, (_, i) => ({ id: 101 + i, container: `MAUU${2000000 + i}`, event_date: '2026-11-01', month: '2026-11-01', status: 'confirmed', unit_price_vnd: null, other_fee_vnd: null, editable: i !== 19, origin: `KHO ${i}`, destination: 'CẢNG MẪU' })),
+    sheet_sync: { snapshot_sha256: sha, removed_items: [], items: [{ sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', source_fingerprint: 'd'.repeat(64), container: 'MAUU3000001', event_date: '2026-11-02',
+      changed_fields: ['shipper'], shipper: 'SHIP MỚI', existing_values: { shipper: 'SHIP CŨ' }, existing_kind: 'trip', existing_id: 201, existing_debt_month: '2026-10-01' }] },
+    ps_fees: { snapshot_sha256: sha, ready: [{ status: 'READY', container: 'MAUU3000005', date: '2026-11-02', target_kind: 'legacy', target_id: 55, month: '2026-11', web_total: '800000', ps_total: '800000', before: [{ amount_vnd: '800000' }], after: [{ amount_vnd: '800000' }] }],
+      review: [{ status: 'WEB_NO_FEE', container: 'MAUU3000003', date: '2026-08-28', target_kind: 'trip', target_id: 303, month: '2026-08', ps_total: '1100000', web_total: '0', keepable: true, source_fingerprint: 'e'.repeat(64) },
+        { status: 'NEED_KD', message: 'PS đánh dấu Kiểm định — nhập giá tay', container: 'MAUU3000004', date: '2026-09-02', target_kind: 'trip', target_id: 304, month: '2026-09', keepable: true, source_fingerprint: 'f'.repeat(64) }] } };
+  test('QT-01, QT-03: mỗi việc mở đúng tháng, đúng chuyến; chỉ khoản đã tính mới ghi "giữ nguyên tổng", phụ phí chưa tính nêu số tiền', async () => withPage({ ledger: mixed }, async page => {
+    await page.locator('[data-pill="5:ps"]').click();
+    const review = page.locator('.detail-group', { hasText: 'Phụ phí chưa tính khách' }), ready = page.locator('.detail-group', { hasText: 'Tách phí đã tính' });
+    await review.waitFor();
+    assert.match(await review.locator('li').nth(0).innerText(), /Chưa tính khách · bảng chi phí 1\.100\.000 đ, sổ 0 đ\s+\+1,1 tr/);
+    assert.match(await review.locator('li').nth(1).innerText(), /bảng chi phí đánh dấu Kiểm định/);
+    assert.doesNotMatch(await review.innerText(), /không đổi|giữ nguyên/);
+    assert.match(await ready.innerText(), /giữ nguyên tổng, nợ không đổi/);
+    const go = cont => page.locator('.work-detail li', { hasText: cont }).locator('a').getAttribute('href');
+    assert.equal(await go('MAUU3000003'), '/so-khach-v7-live.html?customer=5&month=2026-08&chuyen=303&mo=ps');
+    assert.equal(await go('MAUU3000004'), '/so-khach-v7-live.html?customer=5&month=2026-09&chuyen=304&mo=ps');
+    assert.equal(await go('MAUU3000005'), '/so-khach-v7-live.html?customer=5&month=2026-11&chuyen=g55&mo=ps');
+    await page.locator('[data-work-group="checks"]').click();
+    assert.match(await page.locator('.detail-group', { hasText: 'Thông tin booking khác sổ' }).innerText(), /nợ không đổi[\s\S]*Booking ghi khác shipper: SHIP CŨ → SHIP MỚI/);
+    assert.equal(await go('MAUU3000001'), '/so-khach-v7-live.html?customer=5&month=2026-10&chuyen=201&mo=booking');
+    await page.locator('[data-work-group="missing"]').click();
+    assert.equal(await go('MAUU2000019'), '/so-khach-v7-live.html?customer=5&month=2026-11&chuyen=120&mo=viec');
+    assert.equal(await page.locator('.open-book').getAttribute('href'), '/so-khach-v7-live.html?customer=5');
+  }));
+  test('QT-04: bấm ô nào mở đúng nhóm đó trong tầm nhìn, tiêu điểm vào tiêu đề nhóm; tên khách dính khi cuộn; bấm tên thì xem cả sổ', async () => withPage({ ledger: mixed }, async page => {
+    await page.locator('[data-pill="5:ps"]').click();
+    await page.locator('.detail-group').first().waitFor();
+    assert.deepEqual(await page.locator('.work-group').evaluateAll(nodes => nodes.map(n => n.dataset.group)), ['ps']);
+    assert.equal(await page.evaluate(() => document.activeElement.tagName === 'H3' && document.activeElement.closest('[data-group="ps"]') !== null), true);
+    const top = await page.locator('.detail-group h3').first().evaluate(node => node.getBoundingClientRect().top);
+    assert.ok(top >= 0 && top < 400, `tiêu đề nhóm ở ${top}px`);
+    await page.locator('[data-work-group=""]').click();
+    assert.deepEqual(await page.locator('.work-group').evaluateAll(nodes => nodes.map(n => n.dataset.group)), ['missing', 'checks', 'ps']);
+    await page.locator('[data-manual-price="112"]').scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 500);
+    await page.waitForFunction(() => document.querySelector('.detail-bar.is-stuck'));
+    const bar = await page.locator('.detail-bar').evaluate(node => ({ top: node.getBoundingClientRect().top, name: node.querySelector('strong').getBoundingClientRect().height > 0 }));
+    assert.ok(Math.abs(bar.top) < 1.5 && bar.name, JSON.stringify(bar));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.locator('[data-work-group="checks"]').click();   // từ giữa danh sách dài: nhóm mới hiện từ đầu
+    assert.ok(await page.locator('.detail-group h3').first().evaluate(node => node.getBoundingClientRect().top >= 40));
+    await page.locator('[data-book="5"] .book-name').click();
+    assert.equal(await page.locator('.work-detail').count(), 0);
+  }));
+  test('QT-05: mở sang Sổ khách rồi Back về đúng bộ lọc, sổ, nhóm và dòng; dòng đã xong thì báo, không sáng dòng khác', async () => {
+    let current = mixed;
+    await withPage({ ledger: () => current }, async page => {
+      await page.route('**/so-khach-v7-live.html*', route => route.fulfill({ contentType: 'text/html', body: '<p>sổ</p>' }));
+      await page.locator('[data-filter="setup"]').click();
+      await page.locator('[data-pill="5:ps"]').click();
+      await page.locator('li', { hasText: 'MAUU3000004' }).locator('a').click();
+      await page.waitForURL('**/so-khach-v7-live.html*');
+      assert.match(await page.evaluate(() => sessionStorage.getItem('webdebit.viecDangXem')), /^\?loc=setup&so=5&nhom=ps&dong=/);
+      await page.goBack();
+      await page.locator('li.is-seen').waitFor();
+      assert.match(await page.locator('li.is-seen').innerText(), /MAUU3000004/);
+      assert.equal(await page.locator('[data-filter="setup"]').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.evaluate(() => document.activeElement.closest('li')?.classList.contains('is-seen')), true);
+      const url = page.url();
+      current = { ...mixed, ps_fees: { ...mixed.ps_fees, review: mixed.ps_fees.review.slice(0, 1) } };
+      await page.goto(url);
+      await page.locator('.work-gone').waitFor();
+      assert.match(await page.locator('.work-gone').innerText(), /đã xong hoặc không còn/);
+      assert.equal(await page.locator('li.is-seen').count(), 0);
+      assert.deepEqual(await page.locator('.work-group').evaluateAll(nodes => nodes.map(n => n.dataset.group)), ['ps']);
+    });
+    // Sổ không còn việc trong bộ lọc: giữ bộ lọc, nói rõ, không mở sổ khác. Địa chỉ gõ sai thì bỏ qua.
+    await withPage({ query: '?loc=trips&so=5&nhom=ps' }, async page => {
+      await page.getByText('không còn việc thuộc nhóm đang lọc').waitFor();
+      assert.equal(await page.locator('.work-detail').count(), 0);
+      assert.match(page.url(), /\?loc=trips$/);
+    });
+    await withPage({ query: '?loc=abc&so=x1&nhom=zz' }, async page => {
+      await page.locator('.work-row').first().waitFor();
+      assert.equal(await page.locator('.work-row').count(), 8);
+      assert.doesNotMatch(page.url(), /\?/);
+    });
+  });
+  test('QT-07: chưa chọn sổ thì "Vào sổ" khóa; nút chung nói rõ bao nhiêu chuyến, không kèm chuyến đã ẩn; ngày đủ năm', async () => {
+    const posted = [];
+    const fresh = (n, extra = {}) => ({ sync_state: 'NEW', closable: true, source_row: 40 + n, source_fingerprint: String(n).repeat(64), container: `MAUU400000${n}`, event_date: `2026-0${n}-03`,
+      candidate_books: [{ id: 4, name: 'Mẫu', commodity: 'Sầu riêng' }, { id: 3, name: 'Mẫu', commodity: 'Dừa' }], ...extra });
+    const detail = { ...ledger, sheet_sync: { snapshot_sha256: sha, removed_items: [], items: [fresh(1), fresh(2), fresh(3, { closed: true })] } };
+    await withPage({ posted, ledger: detail }, async page => {
+      await page.locator('[data-pill="4:trips_new"]').click();
+      const into = page.locator('[data-assign-trip]');
+      await into.first().waitFor();
+      assert.deepEqual(await into.evaluateAll(nodes => nodes.map(n => [n.disabled, n.title])), [[true, 'Chọn sổ nhận chuyến trước'], [true, 'Chọn sổ nhận chuyến trước']]);
+      await page.locator('[data-trip-book]').first().selectOption('3');
+      assert.deepEqual(await into.evaluateAll(nodes => nodes.map(n => n.disabled)), [false, true]);
+      assert.match(await page.locator('.detail-items li').first().innerText(), /03\/01\/2026/);
+      assert.equal(await page.locator('[data-command="approve"]').innerText(), 'Đưa cả 2 chuyến vào sổ này');
+      await page.locator('[data-command="approve"]').click();
+      assert.equal(await page.locator('#h-action').innerText(), 'Đưa 2 chuyến mới vào sổ Công ty Mẫu Hoa Nam');
+      assert.match(await page.locator('.action-description').innerText(), /MAUU4000001 ngày 03\/01\/2026, MAUU4000002 ngày 03\/02\/2026\. Chuyến vào sổ chưa có giá, chưa cộng nợ/);
+      assert.equal(posted.length, 0);
+      await page.locator('[data-action-write]').click();
+      await page.waitForFunction(() => !document.querySelector('[data-action-write]'));
+      assert.deepEqual([posted[0].route, posted[0].body.source_rows], ['/api/v7/sheet/approve', [41, 42]]);
+    });
+  });
+  test('bỏ bước xem lại bằng Esc hay Thôi: con trỏ về đúng dòng vừa mở nó, số đang gõ còn nguyên', async () => withPage({ ledger: mixed }, async page => {
+    await page.locator('[data-pill="5:ps"]').click();
+    await page.locator('[data-work-group="missing"]').click();
+    await page.locator('[data-manual-price="103"]').fill('48');
+    await page.locator('[data-command="price"][data-trip="103"]').click();
+    assert.equal(await page.evaluate(() => document.activeElement.hasAttribute('data-action-cancel')), true);
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.dataset.manualPrice, document.activeElement.value]), ['103', '48']);
+    await page.locator('[data-work-group="ps"]').click();
+    await page.locator('[data-command="ps"]').click();
+    await page.locator('[data-action-cancel]').click();
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.command), 'ps');
+  }));
   test('tìm khách và bàn phím', async () => withPage({}, async page => {
     await page.locator('#customer-search').fill('明珠'); await page.locator('#customer-results a').waitFor();
     assert.equal(await page.locator('#customer-results a').getAttribute('href'), '/so-khach-v7-live.html?customer=2');
