@@ -40,6 +40,8 @@ test('tierLabels names each due tier with a short tile label and its debt months
   assert.deepEqual(M.tierLabels('2027-02-10', rule).map(t => t.span), [
     'nợ T2', 'nợ T1', 'nợ T11/2026–T12/2026', 'nợ T7/2026–T10/2026', 'nợ T6/2026 trở về trước']);
   assert.equal(M.tierLabels('2026-02-03', rule)[1].tile, 'Hạn 28/2');
+  // DASH-09: tên cột tiền khi đang lọc nhóm đó, thay "Nhóm này".
+  assert.deepEqual(M.tierLabels('2026-11-17', rule).map(t => t.col), ['Nợ chưa đến hạn', 'Nợ hạn 30/11', 'Nợ 1–2 tháng', 'Nợ 3–6 tháng', 'Nợ > 6 tháng']);
 });
 
 test('tierOfMonth matches the server rule: due end of next month', () => {
@@ -290,6 +292,33 @@ test('monthRows gắn sổ tháng (đầu + phát sinh − đã thu = cuối); s
   assert.deepEqual(M.filterRows(out, { month: ids, sort: 'prior' }).map(x => x.row.id), [2, 9, 8]);
   assert.deepEqual(M.filterRows(out, { month: ids, sort: 'received' }).map(x => x.row.id), [9, 2, 8]);
   assert.deepEqual(M.filterRows(out, { month: ids, sort: 'end' }).map(x => x.row.id), [2, 8, 9]);
+});
+
+test('listSum (DASH-09): dòng tổng cộng mọi khách khớp lọc; lọc hạn trả là tiền của nhóm, không lọc là còn nợ; rỗng là 0', () => {
+  const rows = M.debtors(debt);
+  const pick = filter => { const sum = M.listSum(M.filterRows(rows, filter), filter.tier ?? null); return [sum.count, sum.amount]; };
+  assert.deepEqual(pick({}), [4, 1600n]);
+  assert.deepEqual(pick({ risk: 'high' }), [2, 800n]);
+  assert.deepEqual(pick({ tier: 2 }), [2, 600n]);
+  assert.deepEqual(pick({ tier: 2, risk: 'high' }), [1, 200n]);
+  assert.deepEqual(pick({ tier: 4, com: 'Chuối' }), [0, 0n]);
+  // Tiền lớn hơn số nguyên an toàn của JavaScript vẫn cộng đúng từng đồng.
+  const big = [{ row: { ...rows[0], total: 9007199254740993n } }, { row: { ...rows[1], total: 2n } }];
+  assert.equal(M.listSum(big).amount, 9007199254740995n);
+  // Không lọc tháng thì không có số của tháng.
+  assert.deepEqual([M.listSum(M.filterRows(rows)).charges, M.listSum(M.filterRows(rows)).end], [null, null]);
+});
+
+test('listSum khi lọc tháng: cộng phát sinh, đã thu, còn nợ cuối tháng (kể cả âm); thiếu số cuối tháng thì null, không như 0', () => {
+  const rows = M.debtors(debt);
+  const coms = M.commodities(rows);
+  const list = [{ id: 9, name: 'Khách P', commodity: 'Chuối' }];
+  const sum = (books, filter = {}) => M.listSum(M.filterRows(M.monthRows(rows, books, list, coms), { ...filter, month: new Set(books.map(b => b.customer_id)), sort: 'charges' }), filter.tier ?? null);
+  const books = [book(2, '350', '50', '0', '400'), book(9, '30', '70', '900', '-800')];
+  assert.deepEqual(sum(books), { count: 2, amount: 400n, charges: 120n, received: 900n, end: -400n });
+  assert.deepEqual(sum(books, { risk: 'high' }), { count: 1, amount: 400n, charges: 50n, received: 0n, end: 400n });
+  const old = sum([books[0], { customer_id: 9, charges_vnd: '70', received_vnd: '100', outstanding_vnd: '0' }]);
+  assert.deepEqual([old.charges, old.received, old.end], [120n, 100n, null]);
 });
 
 test('monthProgress của tháng đã qua: xem như ngày cuối tháng, cờ past; tháng hiện tại giữ như cũ', () => {
