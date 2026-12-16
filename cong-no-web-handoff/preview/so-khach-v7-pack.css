@@ -1349,6 +1349,11 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ledger-book.fee-over.has-ocean .trip-card .ledger-head th:nth-child(2),
 .ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(2):not([colspan]){position:sticky;left:0;z-index:2;padding-left:10px;box-shadow:2px 0 0 var(--pin-line)}
 .ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(2):not([colspan]){background:var(--surface)}
+/* Chữ cột Hãng tàu cách vạch ghim, không dính vào nó. */
+.ledger-book.fee-over.has-ocean .trip-card .ledger-head th:nth-child(3),
+.ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(3):not([colspan]){padding-left:8px}
+/* Ô được chọn hay đang gõ trượt ra khỏi hai cột ghim: 118px Số container, 174px Thành tiền kèm phần che 14px. */
+.ledger-book.fee-over.has-ocean .trip-body-scroll{scroll-padding-inline:118px 174px}
 /* TinhHinh.dc.html: bố cục thẻ Tình hình. Menu trái và đầu trang dùng chung với các thẻ khác (so-khach-v7-priority.css). */
 body[data-the=tinh-hinh]{background:#f3f5f8;color:#1a1a19}
 body[data-the=tinh-hinh] #app{padding:0 16px 32px}

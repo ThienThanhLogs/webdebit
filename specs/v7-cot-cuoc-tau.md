@@ -1,6 +1,6 @@
 # Cột Cước tàu, Nội địa, DV hải quan trên Sổ khách
 
-Trạng thái: ĐÃ CHỐT mục đích (người dùng, 16/12/2026, chat); cách làm ĐỀ XUẤT. Quyết định: [COT-CUOC-TAU-01](../docs/decisions/cot-cuoc-tau-01.md).
+Trạng thái: ĐÃ CHỐT mục đích (người dùng, 16/12/2026, chat); cách làm ĐỀ XUẤT; ĐÃ TRIỂN KHAI 16/12/2026 ([nhật ký](../docs/deploys/2026-12-16-cot-cuoc-tau.md)). Quyết định: [COT-CUOC-TAU-01](../docs/decisions/cot-cuoc-tau-01.md).
 
 ## Người dùng và luồng
 
