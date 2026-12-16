@@ -135,6 +135,8 @@ trên `hao` đứng 36 phút mà không gì báo. Claude đặt chi tiết. Khô
 
 - Nhóm **Zalo** thêm mục "giấy bảo hiểm Zalo": bộ tải và bộ đọc booking (extension trong container `webdebit-zalo-web`), bước
   nhập (cron 5 phút), bước ghi phí (cron 15 phút). Canh cả ngày đêm vì job chạy trên `hao`; máy Zalo ở PC vẫn chỉ 7–20 giờ.
+  Từ 16/12/2026 (F4) kênh bot Zalo làm việc của bộ tải và bộ đọc booking: báo khi kênh chưa đọc lại hai nhóm quá 45 phút, đọc lỗi,
+  sót tin hay còn giấy chưa tải được; mốc "chưa mở nhóm" bỏ.
 - File của job nằm trong nhà `aohanh`, còn máy canh chạy dưới `v7app` với `ProtectHome=true`. Không nới quyền nhà `aohanh` hay
   sandbox của unit: script `insurance_watch_copy.sh` trong crontab của `aohanh` chép ba file trạng thái sang
   `/srv/v7/insurance/watch/` (nhóm `v7app`), máy canh chỉ đọc bản chép. Bước chép dừng thì chỉ báo câu đó.

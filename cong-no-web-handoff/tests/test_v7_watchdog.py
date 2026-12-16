@@ -396,22 +396,18 @@ class CollectTests(Base):
                             insurance=lambda now: (_ for _ in ()).throw(ImportError("v7_insurance_watch")), **rest)
         self.assertIn("Không kiểm được phần giấy bảo hiểm Zalo (ImportError).", found)
 
-    def test_insurance_default_runs_at_night_and_keeps_its_mark_beside_the_disk_mark(self):
-        """Job chạy trên hao cả đêm nên không theo giờ máy Zalo; mốc "chưa mở nhóm" nằm trong `$STATE_DIRECTORY`, --dry-run không ghi."""
+    def test_insurance_default_runs_at_night(self):
+        """Job chạy trên hao cả đêm nên không theo giờ máy Zalo."""
         night = dt.datetime(2026, 12, 9, 2, 0, tzinfo=VN)
-        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as state, \
-                patch.dict("os.environ", {"WEBDEBIT_INSURANCE_WATCH_DIR": folder, "STATE_DIRECTORY": state}):
-            root, mark = Path(folder), Path(state) / "bao-hiem-zalo.json"
-            files = {"copied": "", "status.json": '{"heading": false, "autoDownloads": "allow"}',
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", {"WEBDEBIT_INSURANCE_WATCH_DIR": folder}):
+            root = Path(folder)
+            files = {"copied": "", "status.json": '{"visit": {"at": "2026-12-08T18:50:00.000Z", "gap": false, "error": ""}, "waiting": 0}',
                      "import-last.log": '{"downloads": 1, "known": 1, "failed": 0, "waiting": 0}\n',
                      "post-last.log": '{"cert_rows": 1, "books": 1, "posted": 0, "failed": 0}\n'}
             for name, text in files.items():
                 (root / name).write_text(text, encoding="utf-8")
                 os.utime(root / name, (night.timestamp() - 60, night.timestamp() - 60))
-            self.assertEqual(dog.check_zalo_insurance(night, save_state=False), [])
-            self.assertFalse(mark.exists())
             self.assertEqual(dog.check_zalo_insurance(night), [])
-            self.assertEqual(json.loads(mark.read_text(encoding="utf-8"))["closed_since"], night.timestamp() - 60)
             os.utime(root / "copied", (night.timestamp() - 3600, night.timestamp() - 3600))
             found = dog.check_zalo_insurance(night)
         self.assertEqual(len(found), 1)
@@ -963,9 +959,8 @@ class MainTests(Base):
                 redirect_stdout(io.StringIO()):
             dog.main(["--dry-run"])
             dog.main([])
-        # --dry-run cũng không ghi mốc của lưới an toàn, của ổ cứng (bổ sung 3/12/2026) và của giấy bảo hiểm Zalo (bổ sung 9/12/2026);
-        # lượt thường thì ghi.
-        for name in ("safety", "disk", "insurance"):
+        # --dry-run cũng không ghi mốc của lưới an toàn và của ổ cứng (bổ sung 3/12/2026); lượt thường thì ghi.
+        for name in ("safety", "disk"):
             self.assertEqual([call.kwargs[name].keywords for call in collect.call_args_list],
                              [{"save_state": False}, {"save_state": True}], name)
         code, send, _ = self.run_main(url="http://ping.test/x")

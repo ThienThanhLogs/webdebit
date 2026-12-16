@@ -30,4 +30,4 @@ thường: `booking.messages` là 0 ở mọi lượt trong khi nhóm có gần 
 - **Giấy có thể sót:** bản đồng bộ tin trên PC Windows có đủ tin tới 22:09 ngày 14/12 (giờ VN); nhóm bảo hiểm không có PDF nào từ tối
   9/12 tới lúc đó. Từ đó tới nay chưa biết.
 - Không khởi động lại container: phiên đó sẽ đá kênh bot hay người đang dùng nick làm việc trên Zalo Web.
-- Cách lấy giấy lâu dài chờ người dùng chọn.
+- Người dùng chọn cho kênh bot tải giấy thay Zalo Web ([F4](../../specs/v7-bao-hiem-zalo.md#f4-kênh-bot-zalo-tải-giấy-chốt-16122026)).

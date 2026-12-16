@@ -205,7 +205,9 @@ ra dưới tên nick này. Người dùng chọn "giu nick lam viec".
   phối kiểm). Spec cũ ghi mở Zalo Web thì kênh tự ngắt: theo dõi tiếp; bị đá thì kênh báo `kicked`, trang Bot Zalo báo đỏ.
   **Sửa 16/12/2026:** hai bên không chạy chung được. Zalo Web của job bảo hiểm ngừng nhận tin đúng lúc kênh đăng nhập (11/12/2026 03:04
   UTC), trang vẫn hiện tin cũ nên lúc đó tưởng còn đọc ([nhật ký](../deploys/2026-12-16-bao-hiem-zalo-chay-lai.md)).
-- [`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 1 giữ: bot không thu tin; tin chat của khách không vào model.
+  Người dùng chọn cho kênh tải giấy thay Zalo Web ([`BAO-HIEM-ZALO-01`](bao-hiem-zalo-01.md) F4).
+- [`ZALO-THU-CHI-01`](zalo-thu-chi-01.md) mục 1 giữ: bot không thu tin, trừ giấy và cặp container–booking của hai nhóm ở F4; tin chat
+  của khách không vào model.
 
 ## Chọn nhóm trên trang — ĐÃ CHỐT 11/12/2026
 
