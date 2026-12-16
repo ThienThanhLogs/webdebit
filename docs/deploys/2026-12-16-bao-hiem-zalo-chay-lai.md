@@ -42,8 +42,10 @@ lúc 03:04 UTC, và Zalo chỉ giữ một phiên web cho mỗi nick. Trang vẫ
 **Kiểm.**
 
 - Lượt đọc lại đầu: 635 tin, không lỗi, không `gap`; lượt 11:32 UTC đúng nhịp 15 phút.
-- Nhóm bảo hiểm: đọc về tới các giấy ngày 9/12/2026, không có PDF nào mới từ đó tới nay: **không sót giấy**. Bước nhập 21 PDF, 21 đã biết,
-  0 lỗi.
+- Nhóm bảo hiểm: tải được 3 giấy mới sau ngày 9/12/2026 (tin cuối 15/12), bước nhập đã đưa vào (57 thành 60 dòng giấy); 21 PDF, 0 lỗi.
+  Ghi phí 0 khoản là đúng: container của cả ba nằm ở sổ 149, sổ không thu bảo hiểm. Một giấy ghép được chuyến (`NOT_CHARGED`); hai giấy
+  còn lại ở Việc cần làm vì một giấy không có booking và một giấy ghi booking khác với sổ. **Chưa thấy lượt tự ghi phí nào** cho giấy do kênh
+  tải, vì chưa có giấy của sổ có thu.
 - Nhóm booking: Zalo chỉ trả tin từ khoảng 7 giờ sáng 11/12/2026 (giờ VN), tức hơn 5 ngày, không đủ 10 ngày như đã xin. So với bản đồng bộ
   tin trên PC, 30 ngày có 285 cặp (PC dừng tối 14/12): cặp nào cũng có ở bot hoặc seed, 0 cặp thiếu.
 - Máy canh `--dry-run`: không có câu "Giấy bảo hiểm Zalo".
