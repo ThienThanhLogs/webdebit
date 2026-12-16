@@ -38,7 +38,7 @@ async function typeInto(page, locator, text) {
 }
 const posts = (world, path) => world.requests.filter(item => item.path === path).map(item => item.body);
 
-test('Cột theo thứ tự file Excel; cột chung trống ẩn cả ở tháng mở; cả sổ một shipper thì không có cột Shipper', async () => withPage(async ({ page, world }) => {
+test('Cột theo thứ tự file Excel; cột chung trống ẩn cả ở tháng mở; tháng một shipper thì không có cột Shipper', async () => withPage(async ({ page, world }) => {
   await fee(page, 31, OCEAN).waitFor();
   const names = await heads(page);
   assert.deepEqual(names.slice(names.indexOf('Đơn giá')), ['Đơn giá', 'Phí phát sinh', 'DV hải quan', 'Nội địa', 'Cước tàu', 'Khác', 'VAT 8%', 'Thành tiền']);
@@ -54,7 +54,12 @@ test('Cột theo thứ tự file Excel; cột chung trống ẩn cả ở tháng
   const hint = id => fee(page, id, OCEAN).evaluate(td => getComputedStyle(td, '::before').content);
   assert.equal(await hint(31), '"chưa nhập"');
   assert.notEqual(await hint(33), '"chưa nhập"');
-  // Có chuyến shipper khác thì cột Shipper trở lại.
+  // Shipper khác chỉ có ở tháng khác: tháng này vẫn không có cột. Chính tháng này có hai shipper thì cột trở lại.
+  world.trips.push(trip(34, '05', 'DEMU1000004', { month: '2026-08-01', event_date: '2026-08-05', shipper: 'Chủ khác' }));
+  world.version += 1;
+  await reload(page);
+  await fee(page, 31, OCEAN).waitFor();
+  assert.ok(!(await heads(page)).includes('Shipper'));
   world.trips[1].shipper = 'Chủ khác';
   world.version += 1;
   await reload(page);
@@ -130,6 +135,42 @@ test('Dán cả cột từ Excel vào Cước tàu và Nội địa: số dươn
   assert.deepEqual(posts(world, '/api/v7/trips/domestic').map(body => [body.trip_id, body.domestic_vnd]), [[32, '14500000'], [31, '13500000']]);
   assert.equal(await cell(page, 32, 'DV hải quan'), '4.000.000');
 }, book));
+
+test('Khung 1265: chưa cuộn đã thấy trọn ô Cước tàu; tên "Phí phát sinh" tối đa hai dòng; chữ Hãng tàu không dính vạch ghim', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 1265, height: 560 });
+  await reload(page);
+  await fee(page, 31, OCEAN).waitFor();
+  const at = await page.evaluate(ocean => {
+    const row = document.querySelector('.trip-list tr[data-row]'), box = document.querySelector('.trip-body-scroll');
+    const extra = [...document.querySelectorAll('.ledger-head th')].find(th => th.innerText.includes('phát sinh'));
+    return { scroll: box?.scrollLeft ?? 0, ocean: row.querySelector(`td[data-fee-type="${ocean}"]`).getBoundingClientRect().right, amount: row.lastElementChild.getBoundingClientRect().left,
+      gap: parseFloat(getComputedStyle(row.cells[2]).paddingLeft), head: extra.getBoundingClientRect().width };
+  }, OCEAN);
+  assert.equal(at.scroll, 0);
+  assert.ok(at.ocean <= at.amount - 14, `ô Cước tàu tới ${at.ocean}, cột ghim bắt đầu ở ${at.amount}`);
+  assert.ok(at.gap >= 8 && at.head >= 78, JSON.stringify(at));
+}, world => { book(world); world.consignee = null; }));
+
+test('Cột Phí phát sinh có số thì rộng ra: mở ô Cước tàu bằng phím, ô gõ không nằm dưới cột Thành tiền ghim', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 1265, height: 560 });
+  await reload(page);
+  await fee(page, 32, OCEAN).waitFor();
+  await page.evaluate(([id, ocean]) => {
+    document.querySelector('.trip-body-scroll').scrollLeft = 0;
+    document.querySelector(`td.fee.own[data-fee-target="trip:${id}"][data-fee-type="${ocean}"]`).focus();
+  }, [32, OCEAN]);
+  await page.keyboard.press('Enter');
+  const at = await page.evaluate(() => {
+    const input = document.querySelector('.fee-own-input');
+    return { input: input.getBoundingClientRect().right, amount: input.closest('tr').lastElementChild.getBoundingClientRect().left, pinned: input.closest('tr').cells[1].getBoundingClientRect().right,
+      left: input.getBoundingClientRect().left };
+  });
+  assert.ok(at.input <= at.amount && at.left >= at.pinned, JSON.stringify(at));
+}, world => {
+  book(world);
+  world.trips[0].fee_lines = [{ id: 901, fee_type_id: EXTRA, amount_vnd: '565000', note: null }];
+  world.trips[0].other_fee_vnd = '565000'; world.trips[0].amount_vnd = '40565000';
+}));
 
 test('Cuộn ngang ở 1280×560: Số container đứng yên bên trái, Thành tiền bên phải; hàng cao một dòng', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 1265, height: 560 });
