@@ -440,9 +440,12 @@ thêm chữ tin nhóm (có thể có tên khách) sang Google, trong khi Q5 mớ
    Ép tải với Gemini: 160 tin, 40 tin cùng lúc, không lượt nào lỗi, p95 753 ms. Google không tới được thì Haiku quyết thay sau chừng 4,8 giây.
 9. **Lỗi tìm được và đã sửa trong cùng đợt:** (a) tin có nửa emoji (surrogate lẻ) làm vỡ bộ lọc, mất tin không dấu vết: `protocol.parse` thay bằng
    ký tự thay thế; (b) Google trả lời nhỏ giọt thì hạn 4 giây không có tác dụng (đo được 24 giây): nay tính trên cả lượt; (c) lỗi ngoài dự tính không
-   vào nhật ký và giờ ghi `loc_loi`, lý do `loi`; (d) tin thứ tư tới cùng lúc bị bỏ im: nay chờ tới lượt, vẫn không quá 3 lượt cùng lúc và 20 lượt
+   vào nhật ký, nay ghi `loc_loi`, lý do `loi`; (d) tin thứ tư tới cùng lúc bị bỏ im: nay chờ tới lượt, vẫn không quá 3 lượt cùng lúc và 20 lượt
    mỗi phút; (e) Haiku đỡ thay lúc Gemini lỗi mà nhận nhầm người là bot thì người đó mất tin 24 giờ: nay lượt đỡ thay không nhớ người gửi.
-   Trạng thái điểm 8 và 9: code và test xong, CHƯA TRIỂN KHAI lúc ghi.
+   (f) trên web, câu hỏi có nửa emoji không gửi được sang bộ não: `v7_hoi.unix_transport` thay bằng "?".
+   **Phạm vi ba bot** (người dùng: "apply cho các bot của wechat zalo và web đi", 16/12/2026): cả ba chạy cùng bản phát hành. (a) có ở Zalo và
+   WeChat, (f) ở web; điểm 8 và (b) tới (e) là của bộ lọc tin nhóm nên chỉ Zalo dùng, vì WeChat bỏ tin nhóm và web hỏi thẳng, tin nào cũng trả lời.
+   Trạng thái điểm 8 và 9: ĐÃ CHỐT; triển khai khi merge qua `Deploy hao`.
 
 CÒN MỞ: luật chưa nói bot có nên trả lời khi hỏi đích danh một người về số trong sổ ("chị Mai ơi omega còn nợ nhiêu"), khi tin chỉ có tên khách, hay
 khi nhờ ghi hộ. Xem model đang chọn gì bằng `so_loc --bo map-mo`.
