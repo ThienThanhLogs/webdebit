@@ -66,6 +66,5 @@ Người dùng chốt "Bỏ bảo hiểm" cho sổ này ([`BAO-HIEM-ZALO-01`](..
 
 Bằng chứng: `/srv/v7/backup-20261216-kk-149-bao-hiem/`. Máy thôi ghi phí và thôi nhắc ở sổ này theo `NO_CHARGE_BOOKS`.
 
-**Thấy thêm, chưa sửa:** bản `insurance_post.py` chép tay trong `~/webdebit-insurance/tools/` còn nhập `v7_price_queue`, module đã gỡ
-ngày 11/12/2026 (ThienThanhLogs/webdebit#988). Bước nhập giấy và bước ghi phí dừng ở dòng nhập đó từ bản này, cho mọi sổ. Máy canh có
-báo. Trong hộp tải chưa có PDF nào mới hơn 11/12/2026. Cách sửa: chép lại file từ repo, bản trong repo đã đổi.
+Lúc đó thấy bước nhập giấy và bước ghi phí đang dừng cho mọi sổ; đã sửa cùng ngày, xem
+[nhật ký riêng](2026-12-16-bao-hiem-zalo-chay-lai.md).
