@@ -208,10 +208,13 @@ class CompareTests(unittest.TestCase):
         self.assertIn("0.3: 0+1; 0.4: 1+1; 0.5: 1+1; 0.6: 1+1; 0.7: 1+0", so_loc.thresholds(rows))
 
     def test_the_sample_is_balanced_and_nothing_is_called_without_yes(self):
-        asks = sum(case.related for case in so_loc.CASES)
-        self.assertGreaterEqual(min(asks, len(so_loc.CASES) - asks), 25)
-        self.assertEqual(len({(case.text, case.owner) for case in so_loc.CASES}), len(so_loc.CASES))
-        self.assertFalse(any(case.related for case in so_loc.CASES if case.robot))
+        for name, cases in so_loc.GROUPS:
+            with self.subTest(name):
+                asks = sum(case.related for case in cases)
+                self.assertGreaterEqual(min(asks, len(cases) - asks), 25)
+                self.assertFalse(any(case.related for case in cases if case.robot))
+        texts = [case.text for _, cases in so_loc.GROUPS for case in cases]
+        self.assertEqual(len(set(texts)), len(texts))   # bộ kiểm không chép tin của bộ chỉnh
         with patch.dict("os.environ", {}, clear=True), patch.object(loc_gemini, "post", side_effect=AssertionError), \
                 contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(so_loc.main([]), 0)

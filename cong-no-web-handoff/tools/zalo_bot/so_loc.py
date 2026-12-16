@@ -80,6 +80,35 @@ CASES: tuple[Case, ...] = (
             "[Tự động] 17:00 đã cập nhật lịch tàu, 3 booking thay đổi", "⏰ Nhắc việc: nộp báo cáo tuần trước 17h. Tin nhắn tự động, không cần trả lời"),
 )
 
+# Bộ kiểm: viết và commit trước khi sửa lời hỏi của Gemini theo kết quả `CASES` (16/12/2026). Không sửa lời hỏi theo tin sai ở đây;
+# đã nhìn kết quả để sửa thì phải viết bộ kiểm mới.
+_PRICE = (("Cùng người", "giá chạy cảng của omega bao nhiêu"), ("Bot", "Omega: 3 bảng giá, cảng A 4.500.000 đ, cảng B 5.200.000 đ, áp từ tháng 10."))
+HELD_OUT: tuple[Case, ...] = (
+    *_ask("omega con thieu bao nhieu tien", "cho hỏi delta nợ từ tháng mấy", "tháng 10 thu đc tổng cộng bn v", "khách nào chưa trả đồng nào tháng này",
+          "phiếu thu hôm thứ 2 của omega ghi chưa nhỉ", "có bao nhiêu chuyến chưa có giá", "cont đuôi 7730 đi ngày nào", "bk 5518 có mấy cont v",
+          "so sánh nợ omega với delta giùm", "xe 1234 tháng này chạy được mấy chuyến", "tháng 11 chi dầu hết nhiêu", "omega tháng trước trả mấy lần",
+          "ai nhập phiếu thu của delta hôm qua vậy", "liệt kê mấy khách quá hạn lâu nhất", "delta sao nợ tăng dữ vậy", "doanh thu tuần này",
+          "bot có xem được ảnh chuyển khoản không", "hỏi bot sao cho đúng nhỉ", "bot lấy số liệu ở đâu ra thế", "nợ cty sigma nhiêu", "check cont 7730 giúp"),
+    *[Case(text, True, _PRICE, followed=True) for text in (
+        "cảng B tính phí nâng hạ chưa", "cái đó áp tới khi nào", "có giá kho không", "sai giá rồi, 4tr2 mà", "thế delta nhiêu", "áp là áp sao", "wtf mắc v",
+        "gửi lại giá cảng A coi")],
+    *[Case(text, False, _PRICE, followed=True) for text in (
+        "oke nha", "hihi giỏi", "chị Mai báo khách giá này nha", "để em nhắn khách chốt")],
+    *_chat("trưa nay ai đi ăn bún không", "em tới bãi rồi", "dạ vâng chị", "anh em nhớ đội mũ bảo hộ nha", "cả nhà ơi mất điện rồi", "xe hư giữa đường rồi anh Nam ơi",
+           "chị Mai in giúp em tờ lệnh với", "em chuyển khoản cho khách rồi nha chị", "khách sigma đòi đổi giờ lấy hàng", "mai ai trực", "anh Nam ơi cont lên xe chưa",
+           "tối nay đá banh không", "kẹt xe quá trời", "ok chốt vậy đi", "sao hôm nay im ắng vậy", "bảo vệ kêu dời xe kìa", "em nghỉ trưa xíu", "😂😂",
+           "chị kế toán ơi em nộp hóa đơn dầu ở đâu", "delta họ khen mình làm nhanh"),
+    Case("chạy rồi, tầm 5h tới", False, (("Người khác", "xe delta chạy chưa em"),)),
+    Case("chưa, mai em làm", False, (("Người khác", "em làm phiếu chi chưa"),)),
+    Case("@Chủ mai em xin về sớm nha", False, owner=True),
+    Case("@Chủ khách tới văn phòng rồi ạ", False, owner=True),
+    Case("@Chủ tháng này omega trả được bao nhiêu rồi", True, owner=True),
+    Case("@Chủ coi dùm delta quá hạn mấy tháng", True, owner=True),
+    *_robot("🔁 Booking đổi giờ cắt máng. Thay đổi so với lần báo trước: 10:00 thành 15:00", "Xin lỗi, em chỉ hỗ trợ tra lịch tàu. Vui lòng gửi mã tàu",
+            "🤖 Báo cáo tự động 08:00: 12 lệnh mới, 2 lệnh trễ"),
+)
+GROUPS = (("bộ chỉnh", CASES), ("bộ kiểm", HELD_OUT))
+
 
 @dataclass(frozen=True)
 class Row:
@@ -92,7 +121,7 @@ class Row:
         return self.verdict.reason not in loc_nhom.REASONS
 
 
-def run(judge: Callable[..., loc_nhom.Verdict], cases: tuple[Case, ...] = CASES, clock: Callable[[], float] = time.perf_counter) -> list[Row]:
+def run(judge: Callable[..., loc_nhom.Verdict], cases: tuple[Case, ...], clock: Callable[[], float] = time.perf_counter) -> list[Row]:
     rows = []
     for case in cases:
         started = clock()
@@ -129,15 +158,19 @@ def thresholds(rows: list[Row]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="So bộ lọc tin nhóm Gemini Decision 2 với Haiku trên tin giả (ZALO-BOT-01).")
-    parser.add_argument("--yes", action="store_true", help="gọi model thật (chừng 0,02 USD cả hai bộ)")
+    parser.add_argument("--yes", action="store_true", help="gọi model thật (chừng 0,02 USD một lượt cả hai model)")
+    parser.add_argument("--bo", choices=("chinh", "kiem", "ca-hai"), default="ca-hai", help="bộ chỉnh (đã dùng để sửa lời hỏi), bộ kiểm, hay cả hai")
+    parser.add_argument("--lan", type=int, choices=range(1, 6), default=1, help="số lần hỏi mỗi tin (model có thể đổi ý)")
     args = parser.parse_args(argv)
     try:
         cfg = config.from_env()
     except config.ConfigError as error:
         print(f"so-loc: cấu hình sai ({error})", file=sys.stderr)
         return 2
-    asks = sum(case.related for case in CASES)
-    print(f"so-loc: {len(CASES)} tin giả, {asks} tin hỏi bot, {len(CASES) - asks} tin không")
+    groups = [group for group, choice in zip(GROUPS, ("chinh", "kiem"), strict=True) if args.bo in (choice, "ca-hai")]
+    for name, cases in groups:
+        asks = sum(case.related for case in cases)
+        print(f"so-loc: {name} {len(cases)} tin giả, {asks} tin hỏi bot, {len(cases) - asks} tin không, mỗi tin {args.lan} lần")
     if not args.yes:
         print("so-loc: chưa gọi model; thêm --yes để chạy")
         return 0
@@ -145,9 +178,10 @@ def main(argv: list[str] | None = None) -> int:
         print("so-loc: cần cả GEMINI_API_KEY và ANTHROPIC_API_KEY", file=sys.stderr)
         return 2
     budget = Budget(cfg.state_dir / "so-loc-budget.json", CAP_USD)
-    gemini = run(loc_gemini.LocGemini(cfg.gemini_key, budget))
-    haiku = run(loc_nhom.LocNhom(model.make_client(), budget))
-    print("\n".join([*summary(loc_gemini.MODEL, gemini), thresholds(gemini), *summary(loc_nhom.MODEL, haiku)]))
+    by_gemini, by_haiku = loc_gemini.LocGemini(cfg.gemini_key, budget), loc_nhom.LocNhom(model.make_client(), budget)
+    for name, cases in groups:
+        gemini, haiku = run(by_gemini, cases * args.lan), run(by_haiku, cases * args.lan)
+        print("\n".join([f"== {name}", *summary(loc_gemini.MODEL, gemini), thresholds(gemini), *summary(loc_nhom.MODEL, haiku)]))
     return 0
 
 
