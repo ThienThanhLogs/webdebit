@@ -384,8 +384,8 @@ const BOOKS = [
   [1, 'Mẫu An Phát', 'Sầu riêng', { [currentYear]: { 1: 900000000 } }],
   [2, 'Mẫu Đông Á 東亞', 'Sầu riêng', { [currentYear]: { 1: 500000000 } }],
   [3, 'Mẫu Hòa Bình', 'Chuối', { [currentYear]: { 2: 70000000 }, [last]: { 12: 30000000 } }],
-  [4, 'Mẫu Cửu Long', 'Chuối', { [last]: { 2: -2611000 } }],
-  [5, 'Mẫu Tân Thành', 'Chuối', { [currentYear]: { 2: 16000000 } }],
+  [4, 'Mẫu Cửu Long', 'Chuối', { [last]: { 2: -4150000 } }],
+  [5, 'Mẫu Tân Thành', 'Chuối', { [currentYear]: { 2: 19000000 } }],
   [6, 'Mẫu Bình Minh', null, { [currentYear]: { 1: 4000000 }, [last]: { 5: 12000000, 6: -12000000 } }],
 ];
 function booksMatrix(books = BOOKS) {
@@ -417,7 +417,7 @@ async function withMatrix(options, fn) {
 const names = page => page.locator('#heat-body td.khach a').allInnerTexts();
 
 test('NT-01: đi sang Sổ khách rồi Back về đúng năm, bộ lọc, thứ tự và ô đang mở; cả khi lọc tên còn một khách', async () => {
-  const detail = month => month === `${last}-02-01` ? monthDetail(month, { outstanding_vnd: '-2611000', charges_vnd: '34389000', received_vnd: '37000000', opening: true }) : monthDetail(month);
+  const detail = month => month === `${last}-02-01` ? monthDetail(month, { outstanding_vnd: '-4150000', charges_vnd: '52350000', received_vnd: '56500000', opening: true }) : monthDetail(month);
   await withMatrix({ matrixPayload: booksMatrix(), detail }, async ({ page, open }) => {
     await page.route('**/so-khach-v7-live.html*', route => route.fulfill({ contentType: 'text/html', body: '<p>sổ</p>' }));
     await open('?con-no=1');
@@ -489,7 +489,7 @@ test('NT-01: dòng vừa xem không còn khớp thì báo, giữ bộ lọc; s�
 test('NT-02: phép tính của ô đúng với thành phần thật: trả thừa, số dư đầu không khớp, thu trừ từ và sang tháng khác, tất toán', async () => {
   const details = {
     // Số dư đầu bằng đúng phép trừ: khách trả thừa, không câu nào nói ngược.
-    2: { outstanding_vnd: '-2611000', charges_vnd: '34389000', received_vnd: '37000000', opening: true },
+    2: { outstanding_vnd: '-4150000', charges_vnd: '52350000', received_vnd: '56500000', opening: true },
     // Số dư đầu của sổ gốc không bằng phép trừ: nói thấp hơn bao nhiêu và lấy từ đâu.
     3: { outstanding_vnd: '80000', charges_vnd: '150000', received_vnd: '50000', opening: true },
     4: { outstanding_vnd: '120000', charges_vnd: '150000', received_vnd: '50000', allocated_vnd: '10000', opening: true },
@@ -508,7 +508,7 @@ test('NT-02: phép tính của ô đúng với thành phần thật: trả thừ
       texts[month] = (await page.locator('#drawer-sum').innerText()).replace(/\s+/g, ' ');
       if (month < 8) await page.locator('#drawer-next').click();
     }
-    assert.match(texts[2], /^Phát sinh trong tháng 34\.389\.000 đ − Đã thu trong tháng 37\.000\.000 đ = Còn lại tháng này −2\.611\.000 đ Khách trả thừa 2\.611\.000 đ$/);
+    assert.match(texts[2], /^Phát sinh trong tháng 52\.350\.000 đ − Đã thu trong tháng 56\.500\.000 đ = Còn lại tháng này −4\.150\.000 đ Khách trả thừa 4\.150\.000 đ$/);
     assert.match(texts[3], /^Phát sinh trong tháng 150\.000 đ Đã thu trong tháng 50\.000 đ Còn lại tháng này 80\.000 đ Còn lại lấy từ số dư đầu trong sổ gốc: thấp hơn phát sinh trừ đã thu 20\.000 đ\.$/);
     assert.match(texts[4], /Thu đã trừ vào nợ tháng này 10\.000 đ Còn lại tháng này 120\.000 đ Còn lại lấy từ số dư đầu trong sổ gốc, trừ tiếp tiền thu ghi trên web: cao hơn phát sinh trừ đã thu 20\.000 đ\.$/);
     assert.match(texts[5], /− Thu đã trừ vào nợ tháng này 50\.000 đ = Còn lại tháng này 50\.000 đ Thu theo ngày trong tháng là 0 đ\. Phần trừ nhiều hơn là tiền thu ở tháng khác/);
@@ -543,11 +543,11 @@ test('NT-05: dải đầu là toàn bộ khách, dòng Kết quả lọc là cá
   assert.match(await page.locator('#recon').innerText(), /^✓ Khớp trên toàn bộ 6 khách: cộng 12 tháng/);
   await page.locator('#commodity').selectOption('Chuối · cảng');
   const result = async () => (await page.locator('#filter-result > span').innerText()).replace(/\s+/g, ' ');
-  assert.equal(await result(), `Kết quả lọc · 3/6 khách · Mọi năm 113,4 triệu đồng · Năm ${currentYear} 86 triệu đồng (đã trừ 1 khách trả trước)`);
+  assert.equal(await result(), `Kết quả lọc · 3/6 khách · Mọi năm 114,9 triệu đồng · Năm ${currentYear} 89 triệu đồng (đã trừ 1 khách trả trước)`);
   assert.equal(await strip(), whole, 'dải tổng không đổi theo bộ lọc');
   // Số của dòng kết quả bằng đúng dòng ròng ở chân bảng; ba dòng Phải thu, trả trước, ròng còn nguyên.
   assert.deepEqual(await page.locator('#heat-foot tr').evaluateAll(rows => rows.map(row => [row.cells[0].innerText.replace(/ \d+ khách$/, ''), row.cells[13].innerText, row.cells[14].innerText])),
-    [['Phải thu', '86', '116'], ['Trừ: trả trước', '—', '(2,6)'], ['Còn phải thu ròng', '86', '113,4']]);
+    [['Phải thu', '89', '119'], ['Trừ: trả trước', '—', '(4,2)'], ['Còn phải thu ròng', '89', '114,9']]);
   assert.match(await page.locator('#recon').innerText(), /toàn bộ 6 khách, không theo bộ lọc/);
   await page.locator('#find').fill('khong co ai');
   assert.equal(await result(), 'Kết quả lọc · 0/6 khách');

@@ -9,8 +9,8 @@ const BOOKS = [
   [1, 'Mẫu An Phát', 'Sầu riêng', 'CANG', { '2026-9': 410, '2026-10': 385.5, '2026-11': 620, '2026-12': 148 }, ['ANPHAT']],
   [2, 'Mẫu Đông Á 東亞', 'Sầu riêng', 'CANG', { '2024-8': 96, '2025-11': 310, '2026-10': 275, '2026-12': 92 }, ['Đông Á Logistics']],
   [3, 'Mẫu Hòa Bình', 'Sầu riêng', 'BO', { '2026-11': 264, '2026-12': 187 }],
-  [4, 'Mẫu Cửu Long', 'Chuối', 'CANG', { '2025-2': -2.6 }],
-  [5, 'Mẫu Tân Thành', 'Chuối', 'CANG', { '2026-11': 66, '2026-12': 38.4 }],
+  [4, 'Mẫu Cửu Long', 'Chuối', 'CANG', { '2025-2': -4.2 }],
+  [5, 'Mẫu Tân Thành', 'Chuối', 'CANG', { '2026-11': 71, '2026-12': 45.6 }],
   [6, 'Mẫu Bình Minh', 'Chuối', 'CANG', { '2025-5': 12, '2025-6': -12, '2026-12': 14.2 }],
   [7, 'Mẫu Phú Quý', 'Thanh long', 'BO', { '2026-8': 54, '2026-9': 71.3, '2026-12': 45 }],
   [8, 'Mẫu Kim Long', 'Dừa', 'CANG', { '2026-12': -18 }],
@@ -37,8 +37,8 @@ function matrix(params) {
 
 // Chi tiết mặc định: phát sinh = số dư + một phiếu thu 20 triệu trừ đúng vào tháng. Vài ô có cách ra số riêng.
 const SPECIAL = {
-  // Tháng sổ gốc, số dư đầu đúng bằng phát sinh trừ đã thu (ca NT-02): khách trả thừa 2,6 triệu.
-  '4:2025-2': { charges: 34.4, received: 37, allocated: 0, opening: true },
+  // Tháng sổ gốc, số dư đầu đúng bằng phát sinh trừ đã thu (ca NT-02): khách trả thừa.
+  '4:2025-2': { charges: 52.3, received: 56.5, allocated: 0, opening: true },
   // Tháng sổ gốc, số dư đầu không bằng phép trừ: tiền thu tháng khác đã trừ vào trong sổ gốc.
   '10:2024-12': { charges: 180, received: 30, allocated: 0, opening: true },
   // Phiếu thu tháng 12 trừ vào nợ tháng 10 trước.
