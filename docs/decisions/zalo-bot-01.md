@@ -419,12 +419,15 @@ thêm chữ tin nhóm (có thể có tên khách) sang Google, trong khi Q5 mớ
    - Viết và commit bộ kiểm riêng (62 tin mới) rồi mới sửa lời hỏi Gemini, sửa một lần.
    - Bộ kiểm, mỗi tin 3 lần: Gemini đúng cả 136 lượt có trả lời (hai vòng đầu đủ 124 trên 124), 50 lượt còn lại bị Google chặn `http_429`. Haiku đúng 171
      trên 186, sai 5 tin ở cả 3 lần: 2 tin @nhắc chủ nick bị bỏ sót, 3 tin chuyện riêng bị chen vào. Trung vị 552 ms so với 824 ms.
-7. **Chưa bật:** lời báo `http_429` của Google ghi khóa đang ở gói miễn phí (trần 50.000 token mỗi phút), trái điểm 3. Mới có tin giả được gửi đi.
+   - Chạy lại sau khi khóa lên gói trả phí: Gemini đúng 186 trên 186, không lượt nào bị chặn; Haiku vẫn 171 trên 186. Trung vị 481 ms so với 767 ms.
+7. **Đã bật 16:30 giờ VN ngày 16/12/2026** ([nhật ký](../deploys/2026-12-16-loc-nhom-gemini.md)). Lần so đầu lộ khóa ở gói miễn phí, trái điểm 3, nên
+   chờ người dùng bật thanh toán và nạp trước rồi mới bật. Google bắt nạp trước tối thiểu 5 USD, hết hạn sau 12 tháng; số dư về 0 thì Gemini trả
+   `http_402` và Haiku quyết thay.
 
 Giá 0,10 USD mỗi triệu token vào, không tính token ra: chừng 0,0001 USD một tin, trong hạn mức ngày Q4. Mã: `loc_gemini.py`, `so_loc.py`,
 `loc_nhom.Verdict`, `config.GEMINI_KEY_ENV`; test `test_zalo_bot_loc_gemini.py`. Cài theo
-[runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Trạng thái: ĐÃ CHỐT, đã code, đã so; chờ khóa
-chuyển sang gói trả phí, Haiku vẫn đang lọc.
+[runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Trạng thái: ĐÃ CHỐT, ĐÃ TRIỂN KHAI
+(`hao`, 16/12/2026), Haiku dự phòng.
 
 ## Chấm bộ cũ và Hermes cho Zalo — ĐÃ CHỐT 11/12/2026
 

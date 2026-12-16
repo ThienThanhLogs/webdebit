@@ -3264,10 +3264,10 @@ Mục nháp có `nhap`: bộ chấm bỏ qua cho tới khi người (hay Claude,
      /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.so_loc --bo kiem --lan 3 [--yes]
    ```
 
-   **Có `http_429` trong lần chạy này thì khóa còn ở gói miễn phí** (trần 50.000 token mỗi phút, gặp 16/12/2026): dừng, bật thanh toán cho dự án của khóa ở trang [hạn mức](https://aistudio.google.com/rate-limit) rồi chạy lại. Không bật bot với khóa miễn phí.
+   **Có `http_429` trong lần chạy này thì khóa còn ở gói miễn phí** (trần 50.000 token mỗi phút, gặp 16/12/2026): dừng, bật thanh toán cho dự án của khóa ở trang [hạn mức](https://aistudio.google.com/rate-limit) rồi chạy lại. Không bật bot với khóa miễn phí. **`http_402` là hết tiền nạp trước:** Google bắt nạp tối thiểu 5 USD ở trang [Billing](https://aistudio.google.com/billing), gắn tài khoản thanh toán thôi chưa đủ. Hộp chọn tài khoản ở đó không ghi mã, nên nhìn số thẻ trước khi trả.
 
 3. Gemini không kém Haiku (tổng bỏ sót và chen nhầm) thì bật bằng drop-in `/etc/systemd/system/v7-zalo-bot.service.d/gemini.conf`: `[Service]` và `EnvironmentFile=/etc/webdebit/zalo-bot-gemini.env`. Rồi `systemctl daemon-reload`, `systemctl restart v7-zalo-bot`. Khóa sai khuôn (thừa dấu cách, dán hai lần) thì bộ não không chạy và báo `gemini_key`: bước 2 đã bắt được trước.
-4. Kiểm: nhắn một câu vào nhóm thử, dòng `lien_quan` hay `bo_qua` trong `/srv/v7/zalo-bot/log/<tháng>.jsonl` có `"model": "gemini-decision-2"` và `xac_suat`. Có `loi_gemini` là Haiku vừa quyết thay: `http_400`/`http_403` là khóa sai hay chưa bật thanh toán, `http_429` là hết hạn mức phía Google.
+4. Kiểm: nhắn một câu vào nhóm thử, dòng `lien_quan` hay `bo_qua` trong `/srv/v7/zalo-bot/log/<tháng>.jsonl` có `"model": "gemini-decision-2"` và `xac_suat`. Có `loi_gemini` là Haiku vừa quyết thay: `http_400`/`http_403` là khóa sai hay chưa bật thanh toán, `http_402` là hết tiền nạp trước, `http_429` là hết hạn mức phía Google.
 
 Tắt: xóa `gemini.conf`, `daemon-reload`, `restart`; về Haiku.
 
