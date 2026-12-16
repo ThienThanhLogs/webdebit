@@ -202,19 +202,31 @@ class CompareTests(unittest.TestCase):
         ticks = iter(range(8))
         rows = so_loc.run(lambda *a: next(answers), cases, clock=lambda: next(ticks) / 10)
         lines = so_loc.summary("thu", rows)
-        self.assertTrue(lines[0].startswith("thu: đúng 1/4; bỏ sót 1; chen nhầm 1; nhận nhầm người là bot 1; lỗi 1; trung vị 100 ms"), lines[0])
-        self.assertEqual(lines[1:], ["  bỏ sót: hỏi nợ → bot_khac (xác suất 0.35)", "  chen nhầm: ăn cơm chưa → hoi_bot (xác suất 0.65)",
-                                     "  nhầm là bot: hỏi nợ → bot_khac (xác suất 0.35)", "  mã lỗi: http_403"])
+        self.assertTrue(lines[0].startswith("thu: đúng 1/4 lượt, 2/4 tin đúng mọi lần; bỏ sót 1; chen nhầm 1; nhận nhầm người là bot 1; lỗi 1; trung vị 100 ms"), lines[0])
+        self.assertEqual(lines[1:], ["  bỏ sót 1 lần: hỏi nợ → bot_khac (xác suất 0.35)", "  chen nhầm 1 lần: ăn cơm chưa → hoi_bot (xác suất 0.65)",
+                                     "  nhầm là bot 1 lần: hỏi nợ → bot_khac (xác suất 0.35)", "  mã lỗi: http_403"])
         self.assertIn("0.3: 0+1; 0.4: 1+1; 0.5: 1+1; 0.6: 1+1; 0.7: 1+0", so_loc.thresholds(rows))
 
+    def test_a_message_wrong_every_time_is_one_message_not_three(self):
+        cases = (so_loc.Case("nợ delta", True, kind="hỏi gọn"), so_loc.Case("ok", False, kind="đáp lại"))
+        rows = so_loc.run(lambda text, *_: loc_nhom.Verdict(False, "khac", share=0.4), cases * 3, at_once=4)
+        self.assertEqual([row.case for row in rows], list(cases * 3))   # chạy song song vẫn đúng thứ tự
+        lines = so_loc.summary("thu", rows)
+        self.assertTrue(lines[0].startswith("thu: đúng 3/6 lượt, 1/2 tin đúng mọi lần; bỏ sót 3;"), lines[0])
+        self.assertEqual(lines[1:], ["  bỏ sót 3 lần: nợ delta → khac (xác suất 0.40)"])
+        self.assertEqual(so_loc.by_kind(rows), "  sai theo loại: hỏi gọn 1/1")
+        self.assertEqual(so_loc.leaning("thu", rows)[1], "  hỏi gọn: nợ delta → trả lời 0/3 (xác suất 0.40)")
+
     def test_the_sample_is_balanced_and_nothing_is_called_without_yes(self):
-        for name, cases in so_loc.GROUPS:
+        for name, cases in so_loc.GROUPS.values():
+            if name == "tin mập mờ":
+                continue   # không có đúng sai
             with self.subTest(name):
                 asks = sum(case.related for case in cases)
                 self.assertGreaterEqual(min(asks, len(cases) - asks), 25)
                 self.assertFalse(any(case.related for case in cases if case.robot))
-        texts = [case.text for _, cases in so_loc.GROUPS for case in cases]
-        self.assertEqual(len(set(texts)), len(texts))   # bộ kiểm không chép tin của bộ chỉnh
+        texts = [case.text for _, cases in so_loc.GROUPS.values() for case in cases]
+        self.assertEqual(len(set(texts)), len(texts))   # bộ kiểm không chép tin của bộ đã dùng để sửa
         with patch.dict("os.environ", {}, clear=True), patch.object(loc_gemini, "post", side_effect=AssertionError), \
                 contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(so_loc.main([]), 0)

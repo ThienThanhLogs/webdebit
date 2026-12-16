@@ -6,11 +6,15 @@ gồm tin viết tắt, không dấu, tiếng lóng, hỏi tiếp câu bot vừa
 Chạy trên `hao` với hai file khóa (runbook); không `--yes` thì chỉ in số tin, không gọi model. Tiền tính riêng (`so-loc-budget.json`, trần
 1 USD mỗi ngày), không ăn hạn mức của người hỏi. In cho mỗi bộ: số đúng, bỏ sót (nên trả lời mà im), chen nhầm (nên im mà trả lời), nhận
 nhầm người là bot, trung vị thời gian, tiền; rồi từng tin sai. Dòng ngưỡng cho biết Gemini sai bao nhiêu nếu đổi `RELATED_FROM`.
+Số đúng in cả theo lượt hỏi và theo tin: một tin sai cả 3 lần là 3 lượt nhưng vẫn là một tin. Bộ khó, bộ kiểm 2 và tin mập mờ
+(`so_loc_tin.py`) chia theo loại, in thêm số tin sai mỗi loại; tin mập mờ không có đúng sai, chỉ in model chọn gì.
 """
 
 from __future__ import annotations
 
 import argparse
+import collections
+import concurrent.futures
 import os
 import statistics
 import sys
@@ -18,7 +22,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from . import config, loc_gemini, loc_nhom, model
+from . import config, loc_gemini, loc_nhom, model, so_loc_tin
 from .budget import NANO, Budget
 
 CAP_USD = 1
@@ -35,6 +39,7 @@ class Case:
     owner: bool = False      # tin có @nhắc chủ nick
     followed: bool = False   # người gửi vừa được bot trả lời
     robot: bool = False      # tin của bot khác
+    kind: str = ""           # loại tin (`so_loc_tin.py`)
 
 
 def _ask(*texts: str) -> list[Case]:
@@ -107,7 +112,16 @@ HELD_OUT: tuple[Case, ...] = (
     *_robot("🔁 Booking đổi giờ cắt máng. Thay đổi so với lần báo trước: 10:00 thành 15:00", "Xin lỗi, em chỉ hỗ trợ tra lịch tàu. Vui lòng gửi mã tàu",
             "🤖 Báo cáo tự động 08:00: 12 lệnh mới, 2 lệnh trễ"),
 )
-GROUPS = (("bộ chỉnh", CASES), ("bộ kiểm", HELD_OUT))
+
+
+def _kinds(kinds: so_loc_tin.Kinds) -> tuple[Case, ...]:
+    return tuple(Case(text, related, scene.context, scene.owner, scene.followed, scene.robot, kind)
+                 for kind, (scene, asks, chats) in kinds.items() for related, texts in ((True, asks), (False, chats)) for text in texts)
+
+
+GROUPS = {"chinh": ("bộ chỉnh", CASES), "kiem": ("bộ kiểm", HELD_OUT), "kho": ("bộ khó", _kinds(so_loc_tin.HARD)),
+          "kiem-2": ("bộ kiểm 2", _kinds(so_loc_tin.HELD_OUT_2)), "map-mo": ("tin mập mờ", _kinds(so_loc_tin.GRAY))}
+CHOICES = {name: (name,) for name in GROUPS} | {"ca-hai": ("chinh", "kiem"), "tat-ca": ("chinh", "kiem", "kho", "kiem-2")}
 
 
 @dataclass(frozen=True)
@@ -120,14 +134,41 @@ class Row:
     def broken(self) -> bool:
         return self.verdict.reason not in loc_nhom.REASONS
 
+    @property
+    def wrong(self) -> bool:
+        return not self.broken and self.verdict.related != self.case.related
 
-def run(judge: Callable[..., loc_nhom.Verdict], cases: tuple[Case, ...], clock: Callable[[], float] = time.perf_counter) -> list[Row]:
-    rows = []
-    for case in cases:
+
+def run(judge: Callable[..., loc_nhom.Verdict], cases: tuple[Case, ...], clock: Callable[[], float] = time.perf_counter,
+        at_once: int = 1) -> list[Row]:
+    def ask(case: Case) -> Row:
         started = clock()
         verdict = judge(case.text, list(case.context), case.owner, case.followed)
-        rows.append(Row(case, verdict, round((clock() - started) * 1000)))
-    return rows
+        return Row(case, verdict, round((clock() - started) * 1000))
+
+    with concurrent.futures.ThreadPoolExecutor(at_once) as pool:
+        return list(pool.map(ask, cases))
+
+
+def by_kind(rows: list[Row]) -> str:
+    """Số tin từng bị chấm sai ít nhất một lần, theo loại; loại không sai tin nào thì không in."""
+    wrong = collections.Counter(row.case.kind for row in {row.case: row for row in rows if row.wrong}.values())
+    total = collections.Counter(case.kind for case in {row.case for row in rows})
+    return "  sai theo loại: " + ("; ".join(f"{kind} {count}/{total[kind]}" for kind, count in wrong.most_common()) or "không")
+
+
+def leaning(name: str, rows: list[Row]) -> list[str]:
+    """Tin mập mờ: mỗi tin model cho bot trả lời mấy lần trên số lần hỏi được."""
+    votes: dict[Case, list[Row]] = collections.defaultdict(list)
+    for row in rows:
+        votes[row.case].append(row)
+    lines = [name]
+    for case, asked in votes.items():
+        good = [row for row in asked if not row.broken]
+        shares = [row.verdict.share for row in good if row.verdict.share is not None]
+        share = f" (xác suất {statistics.mean(shares):.2f})" if shares else ""
+        lines.append(f"  {case.kind}: {' '.join(case.text.split())} → trả lời {sum(row.verdict.related for row in good)}/{len(good)}{share}")
+    return lines
 
 
 def summary(name: str, rows: list[Row]) -> list[str]:
@@ -136,13 +177,15 @@ def summary(name: str, rows: list[Row]) -> list[str]:
     butted = [row for row in good if not row.case.related and row.verdict.related]
     muted = [row for row in good if row.verdict.reason == "bot_khac" and not row.case.robot]
     cost = sum(row.verdict.cost for row in rows)
-    lines = [f"{name}: đúng {len(good) - len(missed) - len(butted)}/{len(rows)}; bỏ sót {len(missed)}; chen nhầm {len(butted)}; "
+    cases, wrong_cases = {row.case for row in rows}, {row.case for row in rows if row.wrong}
+    lines = [f"{name}: đúng {len(good) - len(missed) - len(butted)}/{len(rows)} lượt, {len(cases) - len(wrong_cases)}/{len(cases)} tin đúng mọi lần; bỏ sót {len(missed)}; chen nhầm {len(butted)}; "
              f"nhận nhầm người là bot {len(muted)}; lỗi {len(rows) - len(good)}; trung vị {int(statistics.median(row.ms for row in rows))} ms; "
              f"{cost / NANO:.5f} USD"]
     for title, wrong in (("bỏ sót", missed), ("chen nhầm", butted), ("nhầm là bot", muted)):
-        for row in wrong:
+        times = collections.Counter(row.case for row in wrong)
+        for case, row in {row.case: row for row in wrong}.items():
             share = "" if row.verdict.share is None else f" (xác suất {row.verdict.share:.2f})"
-            lines.append(f"  {title}: {row.case.text} → {row.verdict.reason}{share}")
+            lines.append(f"  {title} {times[case]} lần: {' '.join(case.text.split())} → {row.verdict.reason}{share}")
     for code in sorted({row.verdict.gemini_error or row.verdict.reason for row in rows if row.broken}):
         lines.append(f"  mã lỗi: {code}")
     return lines
@@ -159,15 +202,17 @@ def thresholds(rows: list[Row]) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="So bộ lọc tin nhóm Gemini Decision 2 với Haiku trên tin giả (ZALO-BOT-01).")
     parser.add_argument("--yes", action="store_true", help="gọi model thật (chừng 0,02 USD một lượt cả hai model)")
-    parser.add_argument("--bo", choices=("chinh", "kiem", "ca-hai"), default="ca-hai", help="bộ chỉnh (đã dùng để sửa lời hỏi), bộ kiểm, hay cả hai")
+    parser.add_argument("--bo", choices=tuple(CHOICES), default="ca-hai",
+                        help="chinh, kho: đã dùng để sửa lời hỏi; kiem, kiem-2: chỉ để chấm; map-mo: tin luật chưa nói rõ; tat-ca: bốn bộ có đúng sai")
     parser.add_argument("--lan", type=int, choices=range(1, 6), default=1, help="số lần hỏi mỗi tin (model có thể đổi ý)")
+    parser.add_argument("--cung-luc", type=int, choices=range(1, 41), default=1, help="số tin hỏi cùng lúc (ép tải)")
     args = parser.parse_args(argv)
     try:
         cfg = config.from_env()
     except config.ConfigError as error:
         print(f"so-loc: cấu hình sai ({error})", file=sys.stderr)
         return 2
-    groups = [group for group, choice in zip(GROUPS, ("chinh", "kiem"), strict=True) if args.bo in (choice, "ca-hai")]
+    groups = [GROUPS[choice] for choice in CHOICES[args.bo]]
     for name, cases in groups:
         asks = sum(case.related for case in cases)
         print(f"so-loc: {name} {len(cases)} tin giả, {asks} tin hỏi bot, {len(cases) - asks} tin không, mỗi tin {args.lan} lần")
@@ -180,8 +225,12 @@ def main(argv: list[str] | None = None) -> int:
     budget = Budget(cfg.state_dir / "so-loc-budget.json", CAP_USD)
     by_gemini, by_haiku = loc_gemini.LocGemini(cfg.gemini_key, budget), loc_nhom.LocNhom(model.make_client(), budget)
     for name, cases in groups:
-        gemini, haiku = run(by_gemini, cases * args.lan), run(by_haiku, cases * args.lan)
-        print("\n".join([f"== {name}", *summary(loc_gemini.MODEL, gemini), thresholds(gemini), *summary(loc_nhom.MODEL, haiku)]))
+        gemini, haiku = (run(judge, cases * args.lan, at_once=args.cung_luc) for judge in (by_gemini, by_haiku))
+        if name == "tin mập mờ":
+            print("\n".join([f"== {name}", *leaning(loc_gemini.MODEL, gemini), *leaning(loc_nhom.MODEL, haiku)]))
+            continue
+        print("\n".join([f"== {name}", *summary(loc_gemini.MODEL, gemini), by_kind(gemini), thresholds(gemini),
+                         *summary(loc_nhom.MODEL, haiku), by_kind(haiku)]))
     return 0
 
 
