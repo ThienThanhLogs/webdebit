@@ -3,6 +3,7 @@ import json
 
 from pg_v7_harness import (
     COT_CUOC_TAU_MIGRATION,
+    NGUOI_QUA_KHOA_MIGRATION,
     ROOT,
     call,
     fixture_open_month,
@@ -88,4 +89,5 @@ def check_tao_so(pg):
     # COT-PHU-PHI-01 thay thân hàm sau MAY-TAO-SO-01: chạy lại theo đúng thứ tự triển khai thì về bản chuẩn.
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-cot-phu-phi-mac-dinh.sql").read_text(encoding="utf-8"))
     pg.sql(COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"))  # COT-CUOC-TAU-01: set_book_fee_columns hiện hành (file trên trả bản cũ)
+    pg.sql(NGUOI_QUA_KHOA_MIGRATION.read_text(encoding="utf-8"))  # BO-KHOA-THANG-01: _month_open, set_customer_vat, get_ledger hiện hành
     require(pg.value(catalog) == original, "migration changed canonical definition")

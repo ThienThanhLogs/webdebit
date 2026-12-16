@@ -33,10 +33,10 @@ FEE_NAMES = {"neo": "Neo", "dien": "Điện", "ghep": "Ghép", "bao_hiem": "Bả
              "can_hang": "Cân hàng", "local": "Local charge", "luu_bai": "Lưu bãi", "huy": "Phí hủy", "sua_bill": "Sửa bill"}
 FLAG_NAMES = {"health": "Health cert", "kd": "Kiểm định"}
 LABELS = {"khac": "Khác", "giam_tru": "Giảm trừ", **FEE_NAMES}
-REVIEW = ("MONTH_LOCKED", "TOTAL_DIFF", "WEB_NO_FEE", "AMBIGUOUS", "PS_SOURCE_ERROR", "PS_TYPO", "PS_BAD_AMOUNT",
+REVIEW = ("TOTAL_DIFF", "WEB_NO_FEE", "AMBIGUOUS", "PS_SOURCE_ERROR", "PS_TYPO", "PS_BAD_AMOUNT",
           "TYPED_CONFLICT", "FEE_TYPE_MISSING", "NEED_HEALTH", "NEED_KD")
-# Dòng người trả lời được "Không thu, hết báo" (PS-HOI-01): có chuyến đích và là câu hỏi về tiền, không phải việc máy
-# tự làm (tháng khóa) hay cấu hình (thiếu loại phí).
+# Dòng người trả lời được "Không thu, hết báo" (PS-HOI-01): có chuyến đích và là câu hỏi về tiền, không phải
+# cấu hình (thiếu loại phí).
 SOURCE_CLOSABLE = ("AMBIGUOUS", "PS_SOURCE_ERROR", "PS_TYPO", "PS_BAD_AMOUNT")   # K3: khi không gắn được chuyến đích
 KEEPABLE = ("TOTAL_DIFF", "WEB_NO_FEE", "PS_TYPO", "PS_BAD_AMOUNT", "PS_SOURCE_ERROR", "TYPED_CONFLICT", "NEED_HEALTH", "NEED_KD")
 
@@ -145,7 +145,7 @@ def plan_part(fees: dict, lines: list[dict], target: dict, ids: dict, info: dict
                     for (type_id, value), count in sorted(wanted.items()) for _ in range(count)]
     if rest:
         after.append({"fee_type_id": ids["khac"], "amount_vnd": str(rest), "note": None})
-    return ("MONTH_LOCKED" if target["locked"] else "READY"), {**info, "after": after}
+    return "READY", {**info, "after": after}
 
 
 def plan(row: dict, target: dict, ids: dict) -> tuple[str, dict]:
@@ -196,14 +196,12 @@ def _plan(row: dict, target: dict, ids: dict) -> tuple[str, dict]:
     if not fill and (len(kept) == len(lines) or Counter((x["fee_type_id"], x["amount_vnd"]) for x in after) == Counter(
             (x["fee_type_id"], x["amount_vnd"]) for x in lines)):
         return "DONE", info
-    return ("MONTH_LOCKED" if target["locked"] else "READY"), info
+    return "READY", info
 
 
 def message(status: str, row: dict, info: dict) -> str:
     problem = (row.get("problems") or [{}])[0]
-    month = info.get("month") or ""
     return {
-        "MONTH_LOCKED": f"Tháng {month[5:7]}/{month[:4]} đang khóa",
         "TOTAL_DIFF": f"Sổ khách tính {vnd_text(info.get('web_total') or 0)} phụ phí, PS ghi {vnd_text(info.get('ps_total') or 0)}",
         "WEB_NO_FEE": f"PS ghi {vnd_text(info.get('ps_total') or 0)} phụ phí, sổ khách chưa thu",
         "AMBIGUOUS": "Cont khớp nhiều chuyến hoặc nhiều dòng PS cùng một chuyến",
@@ -251,7 +249,7 @@ def project_ps(snapshot: dict, ledger: dict, customers: list[dict], fee_types: l
             # PHU-PHI-01 (11): a typo cell is no money. When the readable cells already equal the web fee, it blocks nothing.
             if target and all(p.get("code") == "PS_TYPO" for p in row["problems"]):
                 exact, exact_info = plan(row, target, ids)
-                if exact in ("READY", "MONTH_LOCKED", "DONE") and exact_info["web_total"] == exact_info["ps_total"]:
+                if exact in ("READY", "DONE") and exact_info["web_total"] == exact_info["ps_total"]:
                     status, info = exact, exact_info
         elif target is None:
             status = "NOT_FOUND"
@@ -301,9 +299,9 @@ def project_ps(snapshot: dict, ledger: dict, customers: list[dict], fee_types: l
 
 
 def auto_ps(ps: dict[str, Any]) -> list[dict[str, Any]]:
-    """Rows the machine may split (MAY-PS-01): READY and month-locked ones, unless replacing lines would lose a note."""
+    """Rows the machine may split (MAY-PS-01), in every month, unless replacing lines would lose a note. The inbox opens and
+    relocks a locked month around its own write; a signed-in person is never stopped by the lock (BO-KHOA-THANG-01)."""
     def keeps_notes(row: dict) -> bool:
         notes = Counter(x.get("note") for x in row.get("before") or [] if x.get("note") and x["note"] not in GENERATED_NOTES)
         return not notes - Counter(x.get("note") for x in row.get("after") or [] if x.get("note"))
-    rows = list(ps.get("ready") or []) + [row for row in ps.get("review") or [] if row.get("status") == "MONTH_LOCKED"]
-    return [row for row in rows if keeps_notes(row)]
+    return [row for row in ps.get("ready") or [] if keeps_notes(row)]

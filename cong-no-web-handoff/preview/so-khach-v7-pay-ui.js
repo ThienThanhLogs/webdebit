@@ -69,15 +69,15 @@
   }
   // Khoản thu Sheet (dòng sổ gốc): ngày, ghi chú, số tiền. Ô ngày trên Sheet hay gõ lẫn chữ ("16/9/2026 tt", "đã tt"): ngày vào cột ngày,
   // chữ vào cột ghi chú; không đọc được ngày thì cột ngày ghi "không ghi ngày". Hình thức thu không suy từ ghi chú (V7-MIG còn mở): cột
-  // hình thức ghi "Sổ gốc"; ghi chú chỉ hiện khi không lặp lại ô ngày. XOA-THU-GOC-01: tháng mở thì xóa hẳn được, bằng nút
-  // ⋯ ở cột cuối như phiếu web (NUT-XOA-DONG-02); tháng khóa thì mục xóa mờ.
-  function legacyPayRow(receipt, locked) {
+  // hình thức ghi "Sổ gốc"; ghi chú chỉ hiện khi không lặp lại ô ngày. XOA-THU-GOC-01: xóa hẳn được bằng nút ⋯ ở cột
+  // cuối như phiếu web (NUT-XOA-DONG-02).
+  function legacyPayRow(receipt) {
     const r = receipt.d;
     const read = sheetDate(r.raw_date);
     const day = r.date ? dateText(r.date) : read.day;
     const note = sheetDate(r.note);
     const noteText = [read.rest, r.note && r.note !== r.raw_date && (note.day !== day || note.rest) ? r.note : ''].filter(Boolean).join(' · ');
-    const deleteCell = toolsCell(rowMore('legacy', receipt.id, `khoản thu sổ gốc ${fmt(receipt.source_total_vnd)}`, { locked }));
+    const deleteCell = toolsCell(rowMore('legacy', receipt.id, `khoản thu sổ gốc ${fmt(receipt.source_total_vnd)}`));
     // SK-N9 (audit 25/11/2026): ô trống ghi rõ thay hai dấu "–" không tên.
     const dayCell = day ? cell(day, 'pay pay-start')
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
@@ -97,10 +97,10 @@
   }
   // Các hàng của danh sách phiếu tháng `key`: legacy là cặp dòng sổ gốc của tháng (so-khach-v7-month-ui.js),
   // receipts là phiếu web và khoản cấn trừ đi đã gắn `line`.
-  function payRows(key, { legacy, receipts, locked }) {
+  function payRows(key, { legacy, receipts }) {
     const kept = receipts.filter(row => row.voided_by_event == null);
     const voided = voidRows(key, receipts.filter(row => row.voided_by_event != null));
-    return legacy.map(line => line.receipt ? legacyPayRow(line.receipt, locked) : '').join('')
+    return legacy.map(line => line.receipt ? legacyPayRow(line.receipt) : '').join('')
       + kept.map(receipt => `<tr class="pay-row">${payCells(receipt, key)}</tr>`).join('') + voided;
   }
   root.addEventListener('click', event => {

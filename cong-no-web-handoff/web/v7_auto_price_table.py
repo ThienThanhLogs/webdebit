@@ -3,7 +3,7 @@
 Máy đi đúng lệnh của nút "Điền giá theo bảng" (`apply_price_table`). Server tra lại giá, không nhận giá từ máy; chỉ ghi
 chuyến chưa có đơn giá (gõ tay thắng bảng), chặn chuyến chờ kiểm và tháng khóa, phân bổ lại phiếu thu theo nợ cũ trước,
 ghi một dòng Lịch sử "Điền giá theo bảng" với người làm là ACTOR. Máy không mở tháng khóa: chuyến ở đó vẫn chờ người bấm
-nút sau khi mở khóa, như BANG-GIA-02. Bật bằng `WEBDEBIT_AUTO_SHEET` có `table` (v7_inbox.AUTO_KINDS).
+nút (người không bị khóa tháng chặn, BO-KHOA-THANG-01). Bật bằng `WEBDEBIT_AUTO_SHEET` có `table` (v7_inbox.AUTO_KINDS).
 """
 
 from __future__ import annotations

@@ -379,12 +379,10 @@ class ToolTests(unittest.TestCase):
         for secret in ("ghi chú riêng", "STK", "chữ thô"):
             self.assertNotIn(secret, text)
 
-    def test_month_view_says_whether_that_month_of_the_book_is_locked(self):
-        """Đo trên hao 8/12/2026: hỏi "tháng trước đã khóa chưa" bot chỉ tra được tài liệu, không thấy ổ khóa của sổ. Như trang Sổ
-        khách: tháng có dòng trạng thái theo dòng đó; không có dòng thì chỉ tháng hiện tại mở; sổ thiếu today_month thì null."""
-        lock = [self.run_tool("so_khach_thang", {"khach_id": khach, "thang": month})[0]["thang_khoa"]
-                for khach, month in ((7, "2026-10"), (7, "2026-11"), (7, "2026-12"), (7, "2026-09"), (9, "2026-10"))]
-        self.assertEqual(lock, [True, False, False, True, None])
+    def test_month_view_does_not_mention_the_machine_lock(self):
+        """BO-KHOA-THANG-01: khóa tháng chỉ còn chặn máy, màn không hiện; sổ có cờ khóa thì bot cũng không kể."""
+        for month in ("2026-10", "2026-11"):
+            self.assertNotIn("khoa", json.dumps(list(self.run_tool("so_khach_thang", {"khach_id": 7, "thang": month})[0])))
 
     def test_q5_reason_and_error_are_codes_only(self):
         """Q5 (24/11/2026): lý do, lỗi gửi model chỉ khi là mã máy; chữ gõ tay thành None."""

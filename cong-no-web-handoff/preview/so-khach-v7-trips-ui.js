@@ -25,7 +25,7 @@
   // CHUYEN-KHONG-HOI-01: container đã có trong sổ, tab khách chưa có dòng riêng. Chỉ để xem: không nút, không tính là việc.
   const WAITING_WHY = 'Container này đã có trong sổ và tab khách trên Sheet chưa có dòng riêng cho chuyến này. '
     + 'Không cần làm gì trên web: tab có dòng riêng thì dòng này thành chuyến mới như thường.';
-  // NHAP-SHEET-01: mọi ô chuyến (web và sổ gốc) sửa đè tại ô, kể cả tháng khóa. Xóa hẳn: nút ⋯ cuối dòng hoặc tích ô ở cột STT
+  // NHAP-SHEET-01: mọi ô chuyến (web và sổ gốc) sửa đè tại ô, ở mọi tháng. Xóa hẳn: nút ⋯ cuối dòng hoặc tích ô ở cột STT
   // rồi "Xóa N dòng" (NUT-XOA-DONG-02, so-khach-v7-row-act-ui.js).
   // Đổi ngày sang tháng khác (góp ý 23/10/2026): dòng vừa chuyển tô vàng ở tháng mới (ctx.moved, so-khach-v7-edit-ui.js).
   const movedTag = rowKey => moved.has(rowKey)
@@ -88,12 +88,6 @@
   const savingCell = () => '<td class="num is-saving" title="Đang lưu, chờ máy chủ tính">…</td>';
   const countedCell = (cur, trip) => (trip.saving ? savingCell()
     : num(cur.unit_price_vnd == null && cur.counted_vnd === '0' ? '–' : fmt(model.legacyShown(cur.counted_vnd, trip))));
-  // KHOA-CHU-01 (1/11/2026): tháng khóa vẫn sửa được bốn ô chữ (hãng tàu, shipper, nơi đi, nơi đến); container, ngày, tiền, xóa thì không.
-  const legacyLocked = (trip, cur, t, stt, unitText) => [cell(stt || '–'), cell(cur.container || 'Phí lẻ'),
-    infoCell('legacy', trip.id, 'carrier', cur.carrier ?? ''), shipperCell(infoCell('legacy', trip.id, 'shipper', cur.shipper ?? '')),
-    consigneeEmpty(), cell(curDay(cur, t)), route(infoCell('legacy', trip.id, 'origin', cur.origin ?? ''), infoCell('legacy', trip.id, 'destination', cur.destination ?? '')),
-    num(unitText[0]), feeCells(`legacy:${trip.id}`, cur.container || 'phí lẻ', trip.fee_lines, false), vatValue(trip, true),
-    withMore(countedCell(cur, trip), rowMore('legacy', trip.id, `dòng sổ gốc ${cur.container || 'phí lẻ'}`, { locked: true }))].join('');
   const legacyEditable = (trip, cur, t, stt, unitText) => {
     const what = cur.container || 'phí lẻ';
     const edit = (field, text, classes) => infoCell('legacy', trip.id, field, text, classes);
@@ -108,7 +102,7 @@
     !t.unit_price && (t.flags ?? []).includes('MISSING_PRICE') ? '<td class="num missing">chưa có giá</td>' : num(moneyCell(t.unit_price)),
     feeCells(`legacy:${trip.id}`, t.container || 'phí lẻ', trip.fee_lines, false), vatValue(trip, true),
     num(fmt(model.legacyShown(trip.source_total_vnd, trip)))].join('');
-  function legacyTripRow(trip, locked) {
+  function legacyTripRow(trip) {
     const t = trip.d;
     const cur = trip.editable && trip.current ? trip.current : null;
     const stt = String(t.stt ?? '').replace(/^(\d+)\.0+$/, '$1');
@@ -116,44 +110,38 @@
     const unitText = cur?.unit_price_vnd != null ? [fmt(cur.unit_price_vnd), '']
       : /^\d+$/.test(t.unit_price ?? '') || !t.unit_price && (t.flags ?? []).includes('MISSING_PRICE')
         ? ['chưa có giá', 'missing'] : [moneyCell(t.unit_price), ''];
-    const tripCells = cur && locked ? legacyLocked(trip, cur, t, stt, unitText)
-      : cur ? legacyEditable(trip, cur, t, stt, unitText) : legacySheet(trip, t, stt);
+    const tripCells = cur ? legacyEditable(trip, cur, t, stt, unitText) : legacySheet(trip, t, stt);
     const rowKey = trip.id != null ? `legacy-${trip.id}` : '';
     return `<tr class="legacy${moved.has(rowKey) ? ' moved' : ''}"${rowKey ? ` data-row="${escape(rowKey)}"` : ''}>${tripCells}</tr>${movedTag(rowKey)}`;
   }
 
   // Chuyến web. STT nối tiếp các dòng chuyến từ Sheet của tháng (`sttBase`, dòng Sheet vẽ trước như thứ tự trên Sheet).
-  function webTripRow(trip, index, { locked, sttBase }) {
+  function webTripRow(trip, index, sttBase) {
     const pending = trip?.status === 'pending_review';
-    const info = !locked && trip?.info_editable === true;
-    // KHOA-CHU-01: tháng khóa chỉ mở bốn ô chữ; chuyến đã loại thì không sửa gì.
-    const text = field => (locked && trip && trip.status !== 'rejected' ? infoCell('trip', trip.id, field, trip[field] ?? '') : cell(trip?.[field] ?? ''));
+    const info = trip?.info_editable === true;
     const infoCells = info
       ? ['container', 'carrier', ...(columns.shipper() ? ['shipper'] : [])].map(field => infoCell('trip', trip.id, field, trip[field] ?? '')).join('')
         + consigneeText(consigneeOf(trip)) + infoCell('trip', trip.id, 'event_date', dateText(trip.event_date))
         + route(infoCell('trip', trip.id, 'origin', trip.origin ?? ''), infoCell('trip', trip.id, 'destination', trip.destination ?? ''))
-      : `${cell(trip?.container ?? '')}${text('carrier')}${shipperCell(text('shipper'))}${consigneeText(consigneeOf(trip))}${cell(dateText(trip?.event_date))}`
-        + route(text('origin').replace(/^<td/, '<span').replace(/<\/td>$/, '</span>'), text('destination').replace(/^<td/, '<span').replace(/<\/td>$/, '</span>'));
+      : `${cell(trip?.container ?? '')}${cell(trip?.carrier ?? '')}${shipperCell(cell(trip?.shipper ?? ''))}${consigneeText(consigneeOf(trip))}`
+        + `${cell(dateText(trip?.event_date))}${routeText(trip?.origin ?? '', trip?.destination ?? '')}`;
     const rowKey = trip ? `trip-${trip.id}` : '';
-    const feeEditable = !locked && trip?.editable === true && trip.status === 'confirmed';
+    const feeEditable = trip?.editable === true && trip.status === 'confirmed';
     const what = trip?.container || 'phí lẻ';
     const number = sttBase + index + 1;
     const stt = info ? pickCell('trip', trip.id, trip.is_fee_only ? '–' : number, `chuyến ${what}`)
       : trip && !trip.is_fee_only ? cell(number) : empty();
-    // Tháng khóa: ⋯ vẫn có, mục xóa mờ "mở khóa tháng trước" (lệnh xóa vẫn bị máy chủ chặn như cũ).
-    const more = info ? rowMore('trip', trip.id, `chuyến ${what}`, { fee: feeEditable })
-      : locked && trip?.info_editable === true ? rowMore('trip', trip.id, `chuyến ${what}`, { locked: true }) : '';
+    const more = info ? rowMore('trip', trip.id, `chuyến ${what}`, { fee: feeEditable }) : '';
     // WEB-CHINH-01: từ 1/12/2026 giá gõ trên web, nên ô chưa giá luôn ghi "chưa có giá", kể cả chuyến máy dán từ booking.
     const priceText = trip?.is_missing_price ? 'chưa có giá' : fmt(trip?.unit_price_vnd);
     // GIA-BOOKING-01: chuyến sửa được có giá booking đọc chắc thì ô hiện giá đó; mở ô là điền sẵn, Enter mới ghi (so-khach-v7-edit-ui.js).
-    const booking = !pending && !locked && trip?.is_missing_price && trip.editable === true ? model.bookingHint(ctx.snapshot, trip) : null;
+    const booking = !pending && trip?.is_missing_price && trip.editable === true ? model.bookingHint(ctx.snapshot, trip) : null;
     const hint = booking?.unit ? `<span class="booking-fill" title="${escape(`Booking ghi "${booking.text}". Bấm để điền ${fmt(booking.unit)} đ, Enter mới ghi.`)}">booking ${escape(millionText(booking.unit))}</span>` : '';
-    const price = pending || trip?.status === 'rejected' || locked ? num(priceText)
+    const price = pending || trip?.status === 'rejected' ? num(priceText)
       : trip ? `<td class="num editable ${trip.is_missing_price ? 'missing' : ''}" data-trip="${trip.id}" data-field="unit_price_vnd" tabindex="0" `
         + `role="button" aria-label="Sửa đơn giá chuyến ${index + 1}${hint ? `, giá booking ${escape(fmt(booking.unit))} đồng` : ''}">${priceText}${hint}</td>` : empty('num');
     // SO-GON-04 (L5): trạng thái dòng là nhãn chữ có nền màu ở cột Thành tiền — "chờ kiểm" bấm mở dòng kết luận, "đã loại" gạch.
-    const amount = withMore(!trip ? empty('num') : pending && locked ? '<td class="num"><span class="row-tag review">chờ kiểm</span></td>'
-      : pending ? `<td class="num review-cell"><button type="button" class="review-open row-tag review" data-trip="${trip.id}" aria-expanded="false" `
+    const amount = withMore(!trip ? empty('num') : pending ? `<td class="num review-cell"><button type="button" class="review-open row-tag review" data-trip="${trip.id}" aria-expanded="false" `
         + `aria-label="Kết luận chuyến ${escape(trip.container)} đang chờ kiểm">chờ kiểm</button></td>`
       : trip.status === 'rejected' ? '<td class="num"><span class="trip-rejected row-tag rejected">đã loại</span></td>'
         : trip.saving ? savingCell() : num(fmt(trip.amount_vnd)), more);
@@ -169,19 +157,19 @@
   // DUYET-TAI-HANG-01: máy tự duyệt chuyến mới chắc chắn (v7_inbox._auto_trips); hàng còn lại ghi vì sao máy chưa duyệt
   // và có nút Duyệt ngay ở cột Thành tiền. Ngày sau hôm nay thì không có nút (máy chặn FUTURE_DATE), tới ngày máy tự duyệt.
   const todayVn = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  // Tháng đầu máy tự đưa chuyến vào sổ cả khi tháng khóa (v7_inbox.AUTO_LOCKED_TRIPS_FROM).
+  // Tháng đầu máy tự đưa chuyến vào sổ dù tháng khóa đối với máy (v7_inbox.AUTO_LOCKED_TRIPS_FROM).
   const AUTO_TRIPS_FROM = '2026-10';
   // Câu ngắn vì sao máy chưa tự duyệt (cùng điều kiện với _auto_trips); câu đủ ở chữ rê chuột. Dòng khớp mặt hàng mà
-  // không vướng tháng cũ khóa là dòng máy chưa tới lượt: trang thấy dòng Sheet ngay, máy chạy theo đợt đọc Sheet.
+  // không vướng tháng cũ là dòng máy chưa tới lượt: trang thấy dòng Sheet ngay, máy chạy theo đợt đọc Sheet.
   const matchedWhy = (row, locked) => locked && String(row.event_date ?? '').slice(0, 7) < AUTO_TRIPS_FROM
-    ? ['Tháng cũ đang khóa', 'Máy không tự thêm chuyến vào tháng khóa trước 10/2026. Bấm Duyệt nếu đúng.']
+    ? ['Tháng cũ, máy không tự thêm', 'Máy không tự thêm chuyến vào tháng trước 10/2026. Bấm Duyệt nếu đúng.']
     : ['Chờ máy duyệt', 'Máy tự đưa vào sổ sau lần đọc Sheet kế tiếp (15 phút một lần). Cần ngay thì bấm Duyệt.'];
   const newWhy = (row, today, locked) => String(row.event_date ?? '') > today ? ['Ngày sau hôm nay', 'Tới ngày máy tự duyệt; chưa duyệt tay được.']
     : row.book_match === 'COMMODITY_UNKNOWN' ? ['Sheet chưa ghi mặt hàng', 'Máy chỉ tự duyệt khi mặt hàng trên Sheet khớp sổ. Đúng khách này thì bấm Duyệt.']
       : row.book_match === 'COMMODITY_MISMATCH' ? [`Sheet ghi ${row.commodity ?? 'mặt hàng khác'}`, 'Mặt hàng trên Sheet khác sổ này. Chỉ duyệt khi chắc chuyến thuộc sổ này.']
         : row.book_match === 'COMMODITY_OK' ? matchedWhy(row, locked)
           : ['Chưa chắc sổ này', 'Máy chưa chắc chuyến thuộc sổ này. Đúng khách này thì bấm Duyệt.'];
-  // `rows` là dòng Sheet của một tháng, `locked` là khóa của tháng đó.
+  // `rows` là dòng Sheet của một tháng, `locked` là máy có bị chặn ở tháng đó không.
   const sheetPendingRows = (rows, locked) => {
     const today = todayVn();
     return rows.map(row => {

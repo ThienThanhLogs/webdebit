@@ -4,7 +4,9 @@ const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const { withPage, settled } = require('./so-khach-v7-browser-world');
 
-const LOCK = '.month-lock[data-month="2026-09-01"]';
+// Dòng hỏi trong bảng: kết luận chuyến CHỜ KIỂM (một chuyến chờ kiểm thêm vào sổ giả).
+const ASK = '.review-open[data-trip="14"]';
+const withPending = world => world.trips.push({ ...world.trips[0], id: 14, container: 'DEMU0000014', status: 'pending_review', amount_vnd: null });
 
 // Đổi khổ xong (trình nghe resize của sổ đã nhận) mới cho đồng hồ chạy.
 async function resize(page, width) {
@@ -14,21 +16,21 @@ async function resize(page, width) {
 }
 const isShown = node => node.evaluate(item => item.isConnected);
 
-test('Đổi cỡ màn lúc đang hỏi khóa tháng: dòng hỏi còn nguyên; đóng rồi sổ mới vẽ theo khổ mới, tiêu điểm về nút', async () => withPage(async ({ page, world }) => {
+test('Đổi cỡ màn lúc đang hỏi kết luận chờ kiểm: dòng hỏi còn nguyên; đóng rồi sổ mới vẽ theo khổ mới, tiêu điểm về nút', async () => withPage(async ({ page, world }) => {
   await page.clock.install();
-  await page.locator(LOCK).click();
+  await page.locator(ASK).click();
   const book = await page.locator('#the-so .ledger-book').elementHandle();
   await resize(page, 1200);
   await page.clock.runFor(2000);
-  assert.equal(await page.locator('.lock-ask').count(), 1, 'dòng hỏi bị xóa khi đổi cỡ màn');
+  assert.equal(await page.locator('.review-prompt').count(), 1, 'dòng hỏi bị xóa khi đổi cỡ màn');
   assert.equal(await isShown(book), true, 'sổ vẽ lại trong lúc đang hỏi');
   await page.keyboard.press('Escape');
   await page.clock.runFor(1000);
   assert.equal(await isShown(book), false, 'đóng dòng hỏi rồi mà sổ không vẽ lại theo khổ mới');
-  assert.equal(await page.evaluate(selector => document.activeElement === document.querySelector(selector), LOCK), true);
+  assert.equal(await page.evaluate(selector => document.activeElement === document.querySelector(selector), ASK), true);
   await settled(page);
   assert.deepEqual(world.requests, [], 'Esc không gửi lệnh');
-}));
+}, withPending));
 
 test('Đổi cỡ màn lúc đang gõ lý do hủy phiếu: chữ đang gõ còn nguyên', async () => withPage(async ({ page }) => {
   await page.clock.install();
@@ -63,20 +65,21 @@ function holdResponse(world, pattern) {
 
 function lateData(name, pattern, prepare, arrived) {
   let release;
-  test(`${name} về muộn lúc đang hỏi khóa tháng: dòng hỏi còn nguyên; đóng rồi sổ mới hiện dữ liệu đó`, async () => withPage(async ({ page }) => {
-    await page.locator(LOCK).click();
+  test(`${name} về muộn lúc đang hỏi kết luận chờ kiểm: dòng hỏi còn nguyên; đóng rồi sổ mới hiện dữ liệu đó`, async () => withPage(async ({ page }) => {
+    await page.locator(ASK).click();
     await release();
-    assert.equal(await page.locator('.lock-ask').count(), 1, 'dòng hỏi bị xóa khi dữ liệu về');
+    assert.equal(await page.locator('.review-prompt').count(), 1, 'dòng hỏi bị xóa khi dữ liệu về');
     await page.keyboard.press('Escape');
     await page.locator(arrived).first().waitFor({ state: 'attached' });
   }, world => {
+    withPending(world);
     prepare(world);
     release = holdResponse(world, pattern);
   }));
 }
 
 // COT-PHU-PHI-02: tên cột phí là nút mở menu cột, nên tìm chữ ở nút.
-lateData('Danh mục phụ phí', /\/api\/v7\/fee-types/, world => { world.feeColumns = [1]; }, '.ledger-head th.fee-h .fee-col-menu:text-is("Neo")');
+lateData('Danh mục phụ phí', /\/api\/v7\/fee-types/, world => { world.feeColumns = [1]; world.todayMonth = '2026-09-01'; }, '.ledger-head th.fee-h .fee-col-menu:text-is("Neo")');
 lateData('Trạng thái bảng giá', /\/api\/v7\/price-table\/status/, world => {
   world.priceStatus = { customer_id: 1, version: 1, has_table: true, ready_count: 0, ready_total_vnd: '0', ready_months: [], reapply_count: 0,
     trips: [{ trip_id: 11, ready: false, differs: true, from_table: false, unit_price_vnd: '50000000', lookup: { unit_price_vnd: '40000000', tier: 'tt' } }] };

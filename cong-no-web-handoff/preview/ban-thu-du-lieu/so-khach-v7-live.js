@@ -1,6 +1,6 @@
 // Dữ liệu giả cho bản bấm thử Sổ khách (THEO-DOI-01 mục 9). Nạp sau ban-thu-shim.js, trước script của trang.
 // Một sổ bịa: tháng trước có hai chuyến và hai phiếu thu, tháng này một chuyến chưa có phiếu. Tên, số cont, số tiền đều giả.
-// Ghi phiếu thu chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
+// Ghi phiếu thu và sửa đơn giá chạy như thật trong RAM tới khi tải lại trang; các lệnh sửa khác không có (shim trả câu báo bản thử).
 (() => {
 'use strict';
 // Trang mở sổ theo ?customer=; bản thử luôn mở sổ giả số 1. Hộp cát không cho đổi địa chỉ thì trang hiện danh sách khách.
@@ -50,7 +50,8 @@ const ledger = () => {
   return { status: 'active', customer_id: 1, version: book.version, demo: true, today_month: cur,
     // Bốn cột phụ phí riêng (tên giả, giống độ dài tên thật) để thấy cách chia bề ngang cột (SO-GON-08 gói 3).
     fee_columns: [1, 2, 3, 4].map(id => ({ fee_type_id: id })),
-    month_locks: [{ month: prev, locked: false }, { month: cur, locked: false }], vat: [], months: rows,
+    // Tháng trước khóa đối với máy; người vẫn sửa được (BO-KHOA-THANG-01).
+    month_locks: [{ month: prev, locked: true }, { month: cur, locked: false }], vat: [], months: rows,
     total_outstanding_vnd: rows.at(-1).end_of_month_vnd, trips: book.trips, adjustments: [], opening: [], source_exceptions: [],
     receipts: book.receipts, outgoing_offsets: [], legacy_rows: [],
     sheet_sync: { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 0, items: [] } };
@@ -89,5 +90,14 @@ BanThu.on('POST', '/api/v7/receipts', body => {
   book.receipts.push({ ...receipt(id, body.date, String(body.amount_vnd)), method: body.method || 'THU TIỀN', reference: body.reference ?? null });
   book.version += 1;
   return { pid: `PH-${pad(id)}`, receipt_id: id, version: book.version, allocations: book.receipts.at(-1).allocations };
+});
+// Sửa đơn giá ở tháng nào cũng ghi ngay: Thành tiền = đơn giá + phụ phí đang có.
+BanThu.on('POST', '/api/v7/trips/price', body => {
+  const row = book.trips.find(item => item.id === body?.trip_id);
+  if (!row || !/^\d+$/.test(String(body.unit_price_vnd ?? ''))) throw BanThu.fail(422, 'BAD_PRICE', 'Bản thử cần đơn giá là số tiền nguyên.');
+  const fees = row.fee_lines.reduce((s, line) => s + BigInt(line.amount_vnd), 0n);
+  Object.assign(row, { unit_price_vnd: String(body.unit_price_vnd), amount_vnd: String(BigInt(body.unit_price_vnd) + fees) });
+  book.version += 1;
+  return { version: book.version };
 });
 })();

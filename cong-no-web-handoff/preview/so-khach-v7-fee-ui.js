@@ -5,7 +5,7 @@
  * Mọi số tiền lấy từ server; model chỉ cộng các khoản để hiện và tính trước Thành tiền khi hỏi lại. */
 (window.SoKhachV7LiveParts ??= {}).fee = ctx => {
   'use strict';
-  const { root, model, api, escape, monthKey, showNotice, redraw, submit } = ctx;
+  const { root, model, api, escape, showNotice, redraw, submit } = ctx;
   const vndText = value => value === null || value === undefined ? '–' : model.formatVnd(BigInt(value));
   // Chuyến đang tích để thêm một khoản cho nhiều chuyến: ô tích và thanh việc làm chung của sổ (NUT-XOA-DONG-02,
   // so-khach-v7-row-act-ui.js); ở đây chỉ lấy các chuyến thêm phụ phí được.
@@ -41,11 +41,6 @@
   const options = (selectedId, keep) => usable(keep).map(type =>
     `<option value="${type.id}"${Number(type.id) === Number(selectedId) ? ' selected' : ''}>${escape(type.name)}</option>`).join('');
 
-  function monthLocked(key) {
-    const snapshot = ctx.snapshot;
-    const flag = (snapshot?.month_locks ?? []).find(row => monthKey(row.month) === key);
-    return flag ? flag.locked : key !== monthKey(snapshot?.today_month);
-  }
   // Đích của một lệnh phụ phí: chuyến web hoặc dòng sổ gốc, kèm lý do không sửa được nếu có.
   function findTarget(target) {
     const [kind, idText] = String(target).split(':');
@@ -54,21 +49,17 @@
     if (kind === 'trip') {
       const row = (snapshot?.trips ?? []).find(trip => trip.id === id);
       if (!row) return null;
-      const locked = monthLocked(monthKey(row.month));
-      const blocked = locked ? 'Tháng đã khóa — mở khóa tháng để sửa phụ phí.'
-        : row.status === 'pending_review' ? 'Chuyến đang CHỜ KIỂM — kết luận chuyến trước rồi mới sửa phụ phí.'
+      const blocked = row.status === 'pending_review' ? 'Chuyến đang CHỜ KIỂM — kết luận chuyến trước rồi mới sửa phụ phí.'
         : row.status !== 'confirmed' ? 'Chuyến đã loại, không sửa phụ phí.' : '';
       return { target, payload: { trip_id: id }, row, lines: row.fee_lines ?? [], what: row.container || 'phí lẻ',
-        date: row.event_date, unitPrice: row.unit_price_vnd, locked, blocked, countedDiffers: false };
+        date: row.event_date, unitPrice: row.unit_price_vnd, blocked, countedDiffers: false };
     }
     const row = (snapshot?.legacy_rows ?? []).find(item => item.id === id && item.kind !== 'receipt');
     if (!row) return null;
     const cur = row.current ?? {};
-    const locked = monthLocked(monthKey(row.month));
-    const blocked = locked ? 'Tháng đã khóa — mở khóa tháng để sửa phụ phí.'
-      : cur.unit_price_vnd == null ? 'Dòng này chưa có đơn giá — điền đơn giá trước rồi mới sửa phụ phí.' : '';
+    const blocked = cur.unit_price_vnd == null ? 'Dòng này chưa có đơn giá — điền đơn giá trước rồi mới sửa phụ phí.' : '';
     return { target, payload: { legacy_row_id: id }, row, lines: row.fee_lines ?? [], what: cur.container || 'phí lẻ',
-      date: cur.event_date, unitPrice: cur.unit_price_vnd, counted: cur.counted_vnd, locked, blocked,
+      date: cur.event_date, unitPrice: cur.unit_price_vnd, counted: cur.counted_vnd, blocked,
       countedDiffers: row.counted_differs === true };
   }
 

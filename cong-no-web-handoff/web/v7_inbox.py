@@ -54,8 +54,8 @@ AUTO_FIELDS = {"carrier", "shipper", "origin", "destination"}
 AUTO_LOG = 2000
 # P3b (HANG-CHO-01 Q2 theo Q5 A, specs/v7-hop-ngoai-le-p3b.md): máy bấm thay "Duyệt" cho chuyến mới khớp đúng sổ theo
 # mặt hàng, tháng mở, ngày không sau hôm nay. Bật bằng WEBDEBIT_AUTO_SHEET=trips (gộp được: "text,trips").
-# MAY-KHOA-01 (3/11/2026): khóa tháng chỉ chặn người. Máy mở tháng khóa, ghi, khóa lại ngay (ba lệnh có sẵn, đều vào
-# Lịch sử) để điền ngày cho dòng sổ gốc không ngày ở mọi tháng, và đưa chuyến mới vào tháng khóa từ tháng này trở đi
+# MAY-KHOA-01 (3/11/2026): máy mở tháng khóa, ghi, khóa lại ngay (ba lệnh có sẵn, đều vào Lịch sử; từ BO-KHOA-THANG-01,
+# 16/12/2026, khóa tháng chỉ còn chặn máy, người ghi thẳng) để điền ngày cho dòng sổ gốc không ngày ở mọi tháng, và đưa chuyến mới vào tháng khóa từ tháng này trở đi
 # (trước đó sổ gốc là chuẩn).
 AUTO_LOCKED_TRIPS_FROM = "2026-10"
 # MAY-XOA-CHUYEN-01 (4/12/2026): chuyến máy lấy từ booking mà booking đã xóa dòng ("Sheet không còn dòng này", chưa ai bấm Giữ)

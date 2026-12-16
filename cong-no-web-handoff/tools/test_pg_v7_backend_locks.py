@@ -30,6 +30,7 @@ from pg_v7_harness import (
     ZALO_GROUP_MIGRATION,
     Pg,
     PsqlSession,
+    actor_sql,
     call,
     fixture_open_month,
     lit,
@@ -242,7 +243,7 @@ def check_csm_migration(pg: Pg) -> None:
                      "2026-12-08-v7-sua-dieu-chinh-thang.sql", "2026-12-08-v7-ten-nhieu-so.sql",
                      "2026-12-08-v7-tong-no-cuoi-thang.sql", "2026-12-12-v7-bao-cao-thang-gia.sql",
                      "2026-12-13-v7-khoa-ten-bao-hiem.sql",
-                     "2026-12-16-v7-cot-cuoc-tau.sql"):
+                     "2026-12-16-v7-cot-cuoc-tau.sql", "2026-12-16-v7-nguoi-qua-khoa-thang.sql"):
         source = (ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8")
         copy.sql(source)
         copy.sql(source)
@@ -427,9 +428,12 @@ def check_locks(pg: Pg) -> str:
     # NHAP-SHEET-01 (7): chuyến có ngày nhập bù vào tháng khóa; audit SQL 23/11 (F2): chỉ dòng phí lẻ không ngày theo khóa tháng.
     require(paste.count("_month_open") == 1 and "IF v_date IS NULL THEN" in paste.split("_month_open")[0][-400:],
             "paste must check the month lock only for undated fee rows")
-    pg.value(f"SELECT sokhach._month_open({c},'2026-10-01','2026-10-31 16:59:59+00')")
-    pg.rejects(f"SELECT sokhach._month_open({c},'2026-10-01','2026-10-31 17:00:00+00')", message="MONTH_LOCKED")
-    pg.value(f"SELECT sokhach._month_open({c},'2026-11-01','2026-10-31 17:00:00+00')")
+    pg.value(actor_sql(f"SELECT sokhach._month_open({c},'2026-10-01','2026-10-31 16:59:59+00')"))
+    after_midnight = f"SELECT sokhach._month_open({c},'2026-10-01','2026-10-31 17:00:00+00')"
+    pg.rejects(actor_sql(after_midnight), message="MONTH_LOCKED")
+    pg.rejects(after_midnight, message="ACTOR_REQUIRED")
+    pg.value(actor_sql(after_midnight, "nguoi@example.test"))   # BO-KHOA-THANG-01: người đăng nhập không bị khóa tháng chặn
+    pg.value(actor_sql(f"SELECT sokhach._month_open({c},'2026-11-01','2026-10-31 17:00:00+00')"))
     current = pg.value("SELECT date_trunc('month',clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date")
     old = pg.value(f"SELECT ({lit(current)}::date-interval '1 month')::date")
     trip = call(pg, "paste_trips", c, 0, "lock-old", old, trip_json(month=old))["trip_ids"][0]

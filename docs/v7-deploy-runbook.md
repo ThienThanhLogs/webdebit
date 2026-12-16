@@ -3929,6 +3929,30 @@ Thứ tự với release: chạy migration trước. Release mới trên DB cũ:
 Rollback: `2026-12-16-v7-cot-cuoc-tau.rollback.sql`, dừng `OCEAN_FEE_IN_USE` khi đã có khoản Cước tàu (chuyển sang Giảm trừ bằng lệnh
 sổ trước); lùi DB thì lùi code cùng lúc.
 
+## Bỏ khóa tháng cho người dùng (BO-KHOA-THANG-01) — nâng DB đang có
+
+Người dùng chốt 16/12/2026 ([quyết định](decisions/bo-khoa-thang-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-16-v7-nguoi-qua-khoa-thang.sql` thay thân bốn hàm:
+
+- `_month_open`: người làm là login web (có `@`) đi qua ở mọi tháng; tên máy, công cụ vẫn nhận `MONTH_LOCKED`;
+- `set_customer_vat`: thôi tự đọc cờ khóa, đi qua chốt trên;
+- `get_ledger`: `editable`, `info_editable` theo trạng thái chuyến, không theo khóa tháng;
+- `get_price_status`: người thấy chuyến chờ điền giá, áp lại giá của mọi tháng; máy chỉ thấy tháng đang mở.
+
+Không đổi bảng, dữ liệu, cờ khóa, tiền, version sổ; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: người sửa được tháng cũ, màn vẫn còn ổ khóa. Release
+mới trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Trước khi áp** (chỉ đọc): mọi người làm là người trong `sokhach.event` có `@`, mọi tên máy không có:
+   `SELECT DISTINCT actor FROM sokhach.event WHERE position('@' in actor) = 0` chỉ ra tên máy và công cụ.
+2. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+3. **Sau release:** mở một sổ ở tháng trước: không có ổ khóa, ô đơn giá bấm vào mở ô nhập; Esc, không ghi. Lượt máy kế tiếp trong
+   journal không có lỗi mới.
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-16-v7-nguoi-qua-khoa-thang.rollback.sql`; lùi DB thì lùi code cùng lúc (màn mới không có nút mở khóa).
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

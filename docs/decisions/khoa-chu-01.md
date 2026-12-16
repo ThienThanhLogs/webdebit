@@ -4,6 +4,8 @@
 
 ## Quyết định
 
+**Từ 16/12/2026 ([`BO-KHOA-THANG-01`](bo-khoa-thang-01.md)) người sửa được mọi ô ở mọi tháng.** Danh sách dưới đây chỉ còn áp cho máy.
+
 Người dùng chốt: ở **tháng đã khóa** vẫn sửa được **bốn ô chữ mô tả** của chuyến, gồm **nơi đi, nơi đến, shipper, hãng tàu**, mà không cần mở khóa tháng.
 - Áp cho chuyến web, dòng chuyến của sổ gốc, và lệnh "lấy theo Sheet" khi giải quyết lệch.
 - Áp cho người sửa tại ô và cho máy tự lấy theo Sheet ([`HANG-CHO-01`](hang-cho-01.md) Q1).

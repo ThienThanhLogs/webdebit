@@ -1,6 +1,6 @@
 /* Sổ khách V7 bản live — hộp hỏi giữa màn trước khi xóa/hủy dòng (NUT-XOA-DONG-02, specs/v7-xoa-dong-c.md): tên việc, các dòng,
  * và số nợ tháng trước → sau do máy chủ tính thử (api.previewDelete: chạy đúng lệnh xóa/hủy rồi hoàn tác, không ghi gì). Nút đỏ
- * chỉ bấm được khi đã có số tính thử; lỗi của lệnh thật (tháng khóa, sổ vừa đổi, dòng không còn) hiện ngay trong hộp. Trang không
+ * chỉ bấm được khi đã có số tính thử; lỗi của lệnh thật (sổ vừa đổi, dòng không còn) hiện ngay trong hộp. Trang không
  * tự cộng trừ (ARCH-03). Hộp nằm ngoài #app nên sổ vẽ lại không làm mất hộp; cong-no-modal.js chặn phần còn lại của trang.
  * Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).ask = ctx => {

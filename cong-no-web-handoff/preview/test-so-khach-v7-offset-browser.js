@@ -55,7 +55,9 @@ function reply(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-test('CSM: optional reference, inline edit/clear, duplicate warns but saves, lock history has both actions', async () => withPage(async ({ page, world, open }) => {
+test('CSM: optional reference, inline edit/clear, duplicate warns but saves, old lock history still readable', async () => withPage(async ({ page, world, open }) => {
+  world.books[1].events = [false, true].map(locked => ({ kind: 'month_lock', actor: 'fake-browser-actor', at: '2026-01-02T03:00:00Z',
+    before: { month: '2026-01-01', locked: !locked }, after: { month: '2026-01-01', locked } }));
   await open(1);
   await openEntry(page);
   assert.equal(await page.getByLabel('Tham chiếu', { exact: true }).count(), 1);
@@ -95,23 +97,14 @@ test('CSM: optional reference, inline edit/clear, duplicate warns but saves, loc
   await pay('FAKE USD/rate text');
   assert.equal(world.books[1].receipts.length, 3);
   assert.match(await page.locator('.saved-strip').innerText(), /Tham chiếu trùng/);
-  // SO-GON-04 (H6): khóa và mở khóa đều hỏi một câu; bấm Khóa/Mở khóa tháng mới gửi lệnh.
-  const lock = page.locator('.month-lock');
-  await lock.click();
-  await page.locator('.lock-yes').click();
-  await page.waitForFunction(() => document.querySelector('.month-lock')?.getAttribute('aria-pressed') === 'false');
-  await lock.click();
-  await page.locator('.lock-yes').click();
-  await page.waitForFunction(() => document.querySelector('.month-lock')?.getAttribute('aria-pressed') === 'true');
   if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
   await page.locator('.history-toggle').click();
   const history = await page.locator('#history-panel').innerText();
-  // SO-GON-04 (L6): một dòng mỗi sự kiện, tên thao tác như chữ trên nút ("Mở khóa tháng").
+  // SO-GON-04 (L6): một dòng mỗi sự kiện. Lần khóa/mở khóa tháng trước 16/12/2026 vẫn đọc được (BO-KHOA-THANG-01).
   assert.match(history, /fake-browser-actor · Khóa tháng \d{1,2}\/\d{4}/);
   assert.match(history, /fake-browser-actor · Mở khóa tháng \d{1,2}\/\d{4}/);
   assert.match(history, /02\/01\/2026 10:00/);
   assert.equal(await page.locator('#history-panel li').count(), 2);
-  assert.equal(world.requests.at(-1).path, '/api/v7/months/lock');
 }));
 
 function handleApi(world, req, res, url, body) {
@@ -190,13 +183,6 @@ function handleApi(world, req, res, url, body) {
     const duplicate = receipt.reference !== null && self.receipts.some(item => item !== receipt && item.reference === receipt.reference);
     bump(self);
     return reply(res, 200, { duplicate_reference: duplicate });
-  }
-  if (url.pathname === '/api/v7/months/lock') {
-    const self = world.books[body.customer_id];
-    self.events.unshift({ kind: 'month_lock', actor: 'fake-browser-actor', at: '2026-01-02T03:00:00Z', before: { month: body.month, locked: !body.locked }, after: { month: body.month, locked: body.locked } });
-    self.locks = [{ month: body.month, locked: body.locked }];
-    bump(self);
-    return reply(res, 200, { locked: body.locked });
   }
   return reply(res, 404, { error: 'NOT_FOUND', message: 'Không có.' });
 }

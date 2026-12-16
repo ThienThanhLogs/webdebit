@@ -1,11 +1,11 @@
-/* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến/phiếu, chuyển tháng, hỏi trước khi khóa/mở khóa tháng.
+/* Sổ khách V7 bản live — CHỜ KIỂM, sửa ô chuyến/phiếu, chuyển tháng.
  * Ghi phiếu thu mới ở so-khach-v7-entry-ui.js (SO-GON-04); xóa/hủy dòng ở so-khach-v7-row-act-ui.js và
  * so-khach-v7-row-ask-ui.js (NUT-XOA-DONG-02).
  * Tách từ so-khach-v7-ui.js (29/10/2026) để các PR ít đụng nhau; nạp trước so-khach-v7-ui.js,
  * dùng chung phạm vi của initLive qua ctx (hợp đồng: so-khach-v7-ctx.js). */
 (window.SoKhachV7LiveParts ??= {}).edit = ctx => {
   'use strict';
-  const { root, model, api, live, escape, fmt, spanOf, dateText, dateInput, monthKey, monthLabel, liveOpenMonth, methods, fieldNames, moved, ghosts, moneyText, reviewReasonText, todayIso, openOffsetReceipt, showNotice, redraw, submit } = ctx;
+  const { root, model, api, live, escape, fmt, spanOf, dateText, dateInput, monthKey, monthLabel, methods, fieldNames, moved, ghosts, moneyText, reviewReasonText, todayIso, openOffsetReceipt, showNotice, redraw, submit } = ctx;
     // CHỜ KIỂM (NEWTRIP-01): mở dòng kết luận ngay dưới chuyến, khuôn như hỏi lý do hủy phiếu.
     const closeReview = () => {
       root.querySelectorAll('.review-prompt').forEach(item => item.remove());
@@ -85,10 +85,8 @@
       function askMove(value, before) {
         state = 'asking';
         const to = monthKey(value);
-        const lock = (ctx.snapshot?.month_locks ?? []).find(row => monthKey(row.month) === to);
-        const locked = lock ? lock.locked : to !== (monthKey(ctx.snapshot?.today_month) || liveOpenMonth);
         const what = `${kind === 'trip' ? 'chuyến' : 'dòng'} ${rowValues(kind, before).container || 'phí lẻ'}`;
-        td.closest('tr').insertAdjacentHTML('afterend', `<tr class="move-ask"><td colspan="${spanOf(td.closest('tr'))}">Ngày ${escape(dateText(value))} thuộc tháng ${monthLabel(to)}${locked ? ' (đã khóa)' : ''}. Chuyển ${escape(what)} sang tháng ${monthLabel(to)}? <button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes">Chuyển sang tháng ${monthLabel(to)}</button></td></tr>`);
+        td.closest('tr').insertAdjacentHTML('afterend', `<tr class="move-ask"><td colspan="${spanOf(td.closest('tr'))}">Ngày ${escape(dateText(value))} thuộc tháng ${monthLabel(to)}. Chuyển ${escape(what)} sang tháng ${monthLabel(to)}? <button type="button" class="move-no">Giữ ngày cũ (${escape(start)})</button> <button type="button" class="move-yes">Chuyển sang tháng ${monthLabel(to)}</button></td></tr>`);
         const row = askRow();
         row.querySelector('.move-yes').addEventListener('click', () => { row.remove(); state = 'editing'; save(true); });
         row.querySelector('.move-no').addEventListener('click', () => { restore(); td.focus(); });
@@ -194,8 +192,6 @@
       if (event.target.closest('.retry-command')) { await api.retry(); return; }
       // Ô tìm khách nằm trên đầu trang, trôi mất khi cuộn: nút ở thanh tiêu đề đưa về đó và mở danh sách.
       if (event.target.closest('.change-customer')) { window.scrollTo(0, 0); live.showCustomers(); return; }
-      const lock = event.target.closest('.month-lock');
-      if (lock) { askLock(lock, lock.dataset.month, lock.getAttribute('aria-pressed') === 'true'); return; }
       const add = event.target.closest('.add-month-adjustment');
       if (add) {
         const row = add.closest('tr');
@@ -209,18 +205,16 @@
       if (editable && !editable.querySelector('input')) {
         const trip = ctx.snapshot.trips.find(row => row.id === Number(editable.dataset.trip));
         const field = editable.dataset.field;
-        const locked = !trip.editable;
-        const original = editable.innerHTML, spot = markOf(editable);
-        const start = locked || trip[field] === null ? '' : fmt(trip[field]);
+        const original = editable.innerHTML;
+        const start = trip[field] === null ? '' : fmt(trip[field]);
         // GIA-BOOKING-01: chuyến chưa giá có giá booking đọc chắc thì ô mở ra đã điền sẵn giá đó, chọn cả để gõ đè. Chỉ Enter mới ghi
         // (vẫn qua câu hỏi đơn vị); rời ô mà chưa sửa gì thì không ghi, vì người chưa xác nhận giá gợi ý.
-        const booking = field === 'unit_price_vnd' && !locked && trip.is_missing_price ? model.bookingHint(ctx.snapshot, trip) : null;
+        const booking = field === 'unit_price_vnd' && trip.is_missing_price ? model.bookingHint(ctx.snapshot, trip) : null;
         const suggested = booking?.unit ? fmt(booking.unit) : '';
         const note = suggested ? `<span class="cell-unit booking-note">giá booking, đồng · Enter để ghi${booking.fee != null ? ` · phụ phí ${escape(fmt(booking.fee))} gõ ở cột phụ phí` : ''}</span>` : unitHint(field);
-        editable.innerHTML = `<input class="money-input" aria-label="${field === 'unit_price_vnd' ? 'Đơn giá mới' : 'Phụ phí mới'}" value="${escape(suggested || start)}">${note}${locked ? '<label>Ghi chú <input class="adjustment-note" aria-label="Ghi chú điều chỉnh chuyến (tùy chọn)"></label>' : ''}<span class="cell-error" role="status"></span>`;
+        editable.innerHTML = `<input class="money-input" aria-label="${field === 'unit_price_vnd' ? 'Đơn giá mới' : 'Phụ phí mới'}" value="${escape(suggested || start)}">${note}<span class="cell-error" role="status"></span>`;
         const input = editable.querySelector('input'); input.focus(); input.select();
-        // SO-GON-04 (L5): Enter lưu rồi xuống ô cùng cột hàng dưới; Tab rời ô cũng lưu như ô chữ (tháng khóa: Tab qua lại giữa
-        // số tiền và Ghi chú thì chưa). Không đổi gì thì chỉ đóng ô nhập — với Tab thì đóng sau khi tiêu điểm đã sang ô kế.
+        // SO-GON-04 (L5): Enter lưu rồi xuống ô cùng cột hàng dưới; Tab rời ô cũng lưu như ô chữ. Không đổi gì thì chỉ đóng ô nhập — với Tab thì đóng sau khi tiêu điểm đã sang ô kế.
         // Sửa 13/11/2026 (NHAP-SHEET-01: rời ô là lưu): bấm chuột ra ngoài ô cũng lưu như ô chữ; trước đây số gõ nằm lại trong ô
         // nhập mà không gửi đi. `state` chặn lưu hai lần (Enter/Tab rồi tới lúc mất tiêu điểm) và lưu sau Esc.
         let state = 'editing';
@@ -241,49 +235,25 @@
               return;
             }
           }
-          if (!locked) {
-            // NHAP-NHANH-01: tháng mở — giá hiện ngay, lệnh ghi nền.
-            let value;
-            try { value = moneyText(input.value, true); } catch (error) { editable.querySelector('.cell-error').textContent = error.message; return; }
-            try {
-              quickSave('price', { trip_id: trip.id, unit_price_vnd: field === 'unit_price_vnd' ? value : trip.unit_price_vnd,
-                other_fee_vnd: field === 'other_fee_vnd' ? value : trip.other_fee_vnd }, `Đơn giá chuyến ${trip.container || 'phí lẻ'}`);
-              state = 'done';
-              savedInPlace(editable, value === null ? '' : fmt(value), true);
-            } catch (error) { editable.querySelector('.cell-error').textContent = error.message; return; }
-            if (down) goDown(editable);
-            return;
-          }
-          // Ô đã gửi lệnh (readOnly) không còn là chữ gõ dở: sổ vẽ lại không báo "Chưa lưu" cho nó.
-          const sent = flag => { state = flag ? 'saving' : 'editing'; for (const box of editable.querySelectorAll('input')) box.readOnly = flag; };
-          sent(true);
+          // NHAP-NHANH-01: giá hiện ngay, lệnh ghi nền.
           try {
-            const value = moneyText(input.value, !locked);
-            if (locked) {
-              const result = await submit('tripAdjust', { trip_id: trip.id, field, new_value_vnd: value,
-                note: editable.querySelector('.adjustment-note').value.trim() });
-              if (result?.message) { sent(false); editable.querySelector('.cell-error').textContent = result.message; return; }
-            }
-            else await submit('price', { trip_id: trip.id, unit_price_vnd: field === 'unit_price_vnd' ? value : trip.unit_price_vnd,
-              other_fee_vnd: field === 'other_fee_vnd' ? value : trip.other_fee_vnd });
-          } catch (error) { sent(false); editable.querySelector('.cell-error').textContent = error.message; return; }
-          state = 'done';
-          if (down && api.lastOutcome()?.status === 'saved') goDown(findMark(spot));
+            const value = moneyText(input.value, true);
+            quickSave('price', { trip_id: trip.id, unit_price_vnd: field === 'unit_price_vnd' ? value : trip.unit_price_vnd,
+              other_fee_vnd: field === 'other_fee_vnd' ? value : trip.other_fee_vnd }, `Đơn giá chuyến ${trip.container || 'phí lẻ'}`);
+            state = 'done';
+            savedInPlace(editable, value === null ? '' : fmt(value), true);
+          } catch (error) { editable.querySelector('.cell-error').textContent = error.message; return; }
+          if (down) goDown(editable);
         };
         const save = keyEvent => {
           if (keyEvent.key === 'Escape') { state = 'done'; editable.innerHTML = original; editable.focus(); return; }
-          const inside = locked && (keyEvent.target === input) !== keyEvent.shiftKey;
-          const leaving = keyEvent.key === 'Tab' && !inside;
+          const leaving = keyEvent.key === 'Tab';
           if (keyEvent.key !== 'Enter' && !leaving) return;
           if (!leaving) keyEvent.preventDefault();
           commit({ leaving, down: !leaving });
         };
         input.addEventListener('keydown', save);
-        editable.querySelector('.adjustment-note')?.addEventListener('keydown', save);
-        // Tháng khóa: chuyển giữa ô số tiền và ô Ghi chú trong cùng ô thì chưa lưu.
-        const away = event => { if (!editable.contains(event.relatedTarget) && editable.contains(input)) commit({ leaving: true, down: false }); };
-        input.addEventListener('blur', away);
-        editable.querySelector('.adjustment-note')?.addEventListener('blur', away);
+        input.addEventListener('blur', () => { if (editable.contains(input)) commit({ leaving: true, down: false }); });
         return;
       }
       // Ô ngày, hình thức, tham chiếu của phiếu: bấm để sửa tại chỗ. Hủy phiếu ở nút ⋯ cuối dòng (NUT-XOA-DONG-02, hộp giữa màn).
@@ -372,7 +342,7 @@
         + `<ul class="paste-list">${list}</ul><div class="price-actions"><button type="button" class="paste-write primary">${escape(label)}</button>`
         + '<button type="button" class="paste-cancel">Thôi</button></div></div>';
     }
-    // Dán vào ô Đơn giá hoặc ô cột phụ phí riêng đang sửa được (tháng mở, chuyến đã duyệt). Ô cột riêng của tháng khóa không nhận dán.
+    // Dán vào ô Đơn giá hoặc ô cột phụ phí riêng đang sửa được (chuyến đã duyệt).
     root.addEventListener('paste', event => {
       const cell = event.target.closest?.('td.editable[data-field="unit_price_vnd"],td.fee.own.fee-edit[data-fee-type]');
       if (!cell || cell.querySelector('input')) return;   // đang gõ trong ô: dán như chữ thường
@@ -480,47 +450,6 @@
         catch (error) { showNotice(error.message); }
       }
     });
-    // ---- Khóa / mở khóa tháng (SO-GON-04, H6): hỏi một câu ngay dưới nút; Thôi hoặc Esc không gửi lệnh ----
-    // Dùng cho ổ khóa trên thanh tháng và các nút "Mở khóa tháng" của phần khác (giá Sheet, chuyến Sheet không còn).
-    let lockFrom = null;
-    function askLock(button, month, lock) {
-      root.querySelectorAll('.lock-ask').forEach(item => item.remove());
-      const key = monthKey(month), label = monthLabel(key);
-      // Khóa tháng 24/10/2026 (thay V7-SO "sửa giá tháng khóa bằng điều chỉnh"): tháng khóa chỉ đọc phần tiền, muốn sửa thì mở khóa;
-      // phiếu thu vẫn ghi. Câu cũ "sửa tiền … thành dòng điều chỉnh" làm người nhập tưởng khóa rồi vẫn sửa tiền được (diễn tập 29/11/2026).
-      const text = lock ? `Khóa tháng ${label}? Sau khi khóa, sửa giá, phụ phí, chuyến hay điều chỉnh phải mở khóa lại; phiếu thu vẫn ghi được.`
-        : `Mở khóa tháng ${label}? Trong tháng mở, sửa ô sẽ ghi đè (vẫn có Lịch sử).`;
-      const body = `<span>${escape(text)}</span> <button type="button" class="lock-yes" data-month="${escape(month)}" data-lock="${lock}">`
-        + `${lock ? 'Khóa' : 'Mở khóa'} tháng ${Number(key.slice(5))}</button> <button type="button" class="lock-no">Thôi</button>`;
-      const row = button.closest('tr'), item = button.closest('li');
-      if (row) row.insertAdjacentHTML('afterend', `<tr class="lock-ask"><td colspan="${spanOf(row)}">${body}</td></tr>`);
-      else if (item) item.insertAdjacentHTML('afterend', `<li class="lock-ask">${body}</li>`);
-      // Ổ khóa nằm trong nhóm nút icon (.trip-tools, nút rộng cố định): dòng hỏi đứng riêng dưới cả thanh công cụ.
-      else (button.closest('.trip-toolbar') || button).insertAdjacentHTML('afterend', `<div class="lock-ask">${body}</div>`);
-      lockFrom = { button, spot: markOf(button) };
-      root.querySelector('.lock-ask .lock-yes')?.focus();
-    }
-    // Thôi/Esc trả tiêu điểm về nút đã hỏi; khóa/mở xong (sổ vẽ lại) về nút cùng tháng trong bảng mới.
-    function dropLockAsk() {
-      root.querySelectorAll('.lock-ask').forEach(item => item.remove());
-      (lockFrom?.button.isConnected ? lockFrom.button : findMark(lockFrom?.spot))?.focus();
-      lockFrom = null;
-    }
-    root.addEventListener('click', async event => {
-      const yes = event.target.closest('.lock-yes');
-      if (yes && !yes.disabled) {
-        yes.disabled = true;
-        const back = lockFrom?.spot;
-        lockFrom = null;
-        await submit('lock', { month: yes.dataset.month, locked: yes.dataset.lock === 'true' });
-        findMark(back)?.focus();
-        return;
-      }
-      if (event.target.closest('.lock-no')) dropLockAsk();
-    });
-    root.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && event.target.closest?.('.lock-ask')) { event.preventDefault(); dropLockAsk(); }
-    });
     // ---- Chuyển tháng: Xem / Hoàn tác ở dòng mờ của tháng cũ ----
     const showRow = rowKey => {
       // SO-GON-04: dòng nằm trong tháng đang thu gọn thì hiện chi tiết tháng đó trước.
@@ -624,19 +553,18 @@
       const td = event.target.closest('.route-cell .info-edit,table.trip-list td');
       if (td && stepRow(td, event.key === 'ArrowDown' ? 1 : -1)) event.preventDefault();
     });
-    // Esc đóng dòng hỏi trong bảng (hủy cấn trừ, chờ kiểm, chuyển tháng, điều chỉnh cả tháng, câu "tháng đang khóa" của chuyến
-    // Sheet không còn; khóa tháng ở askLock; xóa/hủy dòng là hộp giữa màn của so-khach-v7-row-ask-ui.js) và trả tiêu điểm về
+    // Esc đóng dòng hỏi trong bảng (hủy cấn trừ, chờ kiểm, chuyển tháng, điều chỉnh cả tháng; xóa/hủy dòng là hộp giữa màn của so-khach-v7-row-ask-ui.js) và trả tiêu điểm về
     // ô/nút đã mở nó. preventDefault để cùng lần Esc này không đóng luôn khung Lịch sử.
     root.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      const ask = event.target.closest?.('.move-ask,.review-prompt,.delete-prompt,.void-prompt,.month-adjustment-input');
+      const ask = event.target.closest?.('.move-ask,.review-prompt,.void-prompt,.month-adjustment-input');
       if (!ask) return;
       event.preventDefault();
       if (ask.matches('.move-ask')) { ask.querySelector('.move-no').click(); return; }
       const { trip, pair, month } = ask.dataset;
       const back = ask.matches('.review-prompt') ? `.review-open[data-trip="${CSS.escape(trip)}"]`
         : ask.matches('.offset-void-prompt') ? `.row-more[data-pair="${CSS.escape(pair)}"]`
-          : ask.matches('.delete-prompt,.void-prompt') ? null
+          : ask.matches('.void-prompt') ? null
             : ask.dataset.edit ? `.row-more[data-more="adjustment:${CSS.escape(ask.dataset.edit)}"]`
               : `.add-month-adjustment[data-month="${CSS.escape(month)}"]`;
       const before = ask.previousElementSibling;
@@ -644,5 +572,5 @@
       if (ask.matches('.review-prompt')) closeReview(); else ask.remove();
       (back ? root.querySelector(back) : before?.querySelector('button'))?.focus();
     });
-    Object.assign(ctx, { openInfoEdit, editAdjustment, askLock, markOf, findMark, stepRow, focusMark, focusBack });
+    Object.assign(ctx, { openInfoEdit, editAdjustment, markOf, findMark, stepRow, focusMark, focusBack });
 };

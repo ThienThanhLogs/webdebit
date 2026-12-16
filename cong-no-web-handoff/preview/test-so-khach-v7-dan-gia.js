@@ -30,18 +30,18 @@ const trip = (id, extra) => ({ id, container: `DEMU000000${id}`, event_date: '20
 const snapshot = {
   total_outstanding_vnd: '100000000',
   trips: [trip(1, { other_fee_vnd: '500000' }), trip(2, { unit_price_vnd: '40000000', amount_vnd: '40000000' }),
-    trip(3, { status: 'pending_review' }), trip(4, { status: 'rejected' }), trip(5, { editable: false }),
+    trip(3, { status: 'pending_review' }), trip(4, { status: 'rejected' }),
     trip(6, { container: null, is_fee_only: true, other_fee_vnd: '300000', amount_vnd: '300000' }),
     trip(7, { unit_price_vnd: '45000000', amount_vnd: '45000000' })],
   legacy_rows: [{ id: 21, kind: 'trip', current: { container: 'OLDU0000001', event_date: '2026-11-01', unit_price_vnd: null } }],
 };
 
 test('theo thứ tự: chỉ ghi chuyến web sửa được; lý do không ghi; nợ trước → sau đúng tiền từng chuyến', () => {
-  const parsed = M.parsePricePaste(['45000000', '99000000', '47000000', '1', '1', '1', '1', '45000000', '', '500000', '1'].join('\n'));
-  const order = ['trip-1', 'legacy-21', 'trip-2', 'trip-3', 'trip-4', 'trip-5', 'trip-6', 'trip-7', 'trip-8', 'trip-9'];
+  const parsed = M.parsePricePaste(['45000000', '99000000', '47000000', '1', '1', '1', '45000000', '', '500000', '1'].join('\n'));
+  const order = ['trip-1', 'legacy-21', 'trip-2', 'trip-3', 'trip-4', 'trip-6', 'trip-7', 'trip-8', 'trip-9'];
   const plan = M.planPricePaste(parsed, { ...snapshot, trips: [...snapshot.trips, trip(8), trip(9)] }, order);
   assert.deepEqual(plan.items.map(item => item.status === 'skip' ? `skip:${item.reason}` : item.status), [
-    'write', 'skip:dòng sổ gốc: sửa từng ô', 'write', 'skip:chờ kiểm', 'skip:đã loại', 'skip:tháng khóa', 'skip:dòng phí lẻ', 'same', 'empty', 'write',
+    'write', 'skip:dòng sổ gốc: sửa từng ô', 'write', 'skip:chờ kiểm', 'skip:đã loại', 'skip:dòng phí lẻ', 'same', 'empty', 'write',
     'skip:thừa, hết chuyến trong bảng tháng']);
   assert.deepEqual(plan.writes.map(item => [item.tripId, item.priceVnd, item.otherFeeVnd, item.oldPriceVnd]),
     [[1, '45000000', '500000', null], [2, '47000000', null, '40000000'], [9, '500000', null, null]]);
@@ -98,13 +98,13 @@ test('dán phụ phí: chỉ chuyến web sửa được; nợ chỉ đổi ở 
   const fees = { ...snapshot, trips: [
     trip(1, { fee_lines: [] }),
     trip(2, { unit_price_vnd: '40000000', amount_vnd: '40500000', other_fee_vnd: '500000', fee_lines: [line(7, '200000'), line(9, '300000')] }),
-    trip(3, { status: 'pending_review' }), trip(4, { status: 'rejected' }), trip(5, { editable: false }),
+    trip(3, { status: 'pending_review' }), trip(4, { status: 'rejected' }),
     trip(6, { container: null, is_fee_only: true, other_fee_vnd: '300000', amount_vnd: '300000' }),
     trip(7, { unit_price_vnd: '45000000', amount_vnd: '45200000', fee_lines: [line(7, '200000')] })] };
-  const order = ['trip-1', 'legacy-21', 'trip-2', 'trip-3', 'trip-4', 'trip-5', 'trip-6', 'trip-7'];
-  const plan = M.planFeePaste(M.parseFeePaste(['150000', '1', '250000', '1', '1', '1', '1', '200000'].join('\n'), 'positive'), fees, order, 7);
+  const order = ['trip-1', 'legacy-21', 'trip-2', 'trip-3', 'trip-4', 'trip-6', 'trip-7'];
+  const plan = M.planFeePaste(M.parseFeePaste(['150000', '1', '250000', '1', '1', '1', '200000'].join('\n'), 'positive'), fees, order, 7);
   assert.deepEqual(plan.items.map(item => item.status === 'skip' ? `skip:${item.reason}` : item.status), [
-    'write', 'skip:dòng sổ gốc: sửa từng ô', 'write', 'skip:chờ kiểm', 'skip:đã loại', 'skip:tháng khóa', 'skip:dòng phí lẻ', 'same']);
+    'write', 'skip:dòng sổ gốc: sửa từng ô', 'write', 'skip:chờ kiểm', 'skip:đã loại', 'skip:dòng phí lẻ', 'same']);
   assert.deepEqual(plan.writes.map(item => [item.tripId, item.amountVnd, item.oldVnd, item.counted, item.overwrite]),
     [[1, '150000', null, false, false], [2, '250000', 200000n, true, true]]);
   // Chuyến 1 chưa có giá: chưa tính nợ. Chuyến 2: loại 7 từ 200.000 lên 250.000, khoản loại 9 giữ nguyên.

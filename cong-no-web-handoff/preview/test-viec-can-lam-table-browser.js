@@ -155,13 +155,13 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(await page.locator('.work-scroll').evaluate(e => e.scrollWidth > e.clientWidth), true);
   }));
-  test('chi tiết: nhập giá triệu đồng, kết luận cần lý do, PS giữ tổng, xóa có xem lại; không ghi tháng khóa', async () => {
+  test('chi tiết: nhập giá triệu đồng, kết luận cần lý do, PS giữ tổng, xóa có xem lại, cả chuyến ở tháng cũ', async () => {
     const posted = [];
     const detail = { ...ledger,
       trips: [{ id: 11, container: 'MAUU0000011', status: 'confirmed', unit_price_vnd: null, other_fee_vnd: '100000', editable: true },
         { id: 12, container: 'MAUU0000012', status: 'pending_review', unit_price_vnd: '9000000', other_fee_vnd: null, editable: true }],
-      sheet_sync: { snapshot_sha256: sha, items: [], removed_items: [{ trip_id: 13, container: 'MAUU0000013', status: 'confirmed', amount_vnd: '12500000', month_locked: false },
-        { trip_id: 14, container: 'MAUU0000014', amount_vnd: '9000000', month_locked: true }] },
+      sheet_sync: { snapshot_sha256: sha, items: [], removed_items: [{ trip_id: 13, container: 'MAUU0000013', status: 'confirmed', amount_vnd: '12500000' },
+        { trip_id: 14, container: 'MAUU0000014', amount_vnd: '9000000' }] },
       ps_fees: { snapshot_sha256: sha, ready: [{ container: 'MAUU0000011', before: [{ amount_vnd: '100000' }], after: [{ amount_vnd: '100000' }] }], review: [] } };
     await withPage({ posted, ledger: detail }, async page => {
       await page.locator('[data-book="2"] .book-name').click(); await page.locator('[data-manual-price]').waitFor();
@@ -184,7 +184,7 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       await page.locator('[data-command="ps"]').click(); assert.match(await page.locator('.action-description').innerText(), /giữ nguyên/);
       await page.locator('[data-action-cancel]').click();
       await page.locator('[data-book="2"] .book-name').click(); await page.locator('[data-book="2"] .book-name').click();
-      assert.equal(await page.locator('[data-remove-trip="14"]').count(), 0);
+      assert.equal(await page.locator('[data-remove-trip="14"]').count(), 1);
       await page.locator('[data-remove-trip="13"]').click();
       assert.match(await page.locator('.action-description').innerText(), /100 → 87,5 tr/);
       assert.equal(await page.locator('[data-action-cancel]').evaluate(e => e === document.activeElement), true);
