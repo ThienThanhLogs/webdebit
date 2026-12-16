@@ -1,4 +1,4 @@
-"""Browser downloads -> insurance snapshot on hao (tools/insurance_import_downloads.py), with fake PDFs only.
+"""PDFs of the Zalo bot channel -> insurance snapshot on hao (tools/insurance_import_downloads.py), with fake PDFs only.
 
 The OCR runtime and the certificate parser live on hao, so `pymupdf` and `insurance_link` are stand-ins and
 `extract` is replaced per test. Named after test_pg_* on purpose (tools/ goes first on sys.path). Containers and
@@ -39,8 +39,10 @@ class ImportDownloadsTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
         (self.home / "webdebit-insurance").mkdir()
-        self.inbox = self.home / "webdebit-zalo-browser/Downloads/webdebit-insurance/pdf"
-        self.inbox.mkdir(parents=True)
+        self.inbox = self.home / "zalo-giay"
+        self.inbox.mkdir()
+        self.channel, self.seed = self.inbox / "bookings.json", self.home / imp.SEED
+        self.enterContext(mock.patch.object(imp, "INBOX", self.inbox))
         self.read, self.received, self.snapshot, self.chats = [], [], [], []
         self.enterContext(mock.patch.object(Path, "home", lambda: self.home))
         self.enterContext(mock.patch.object(imp, "extract", self.extract))
@@ -60,10 +62,8 @@ class ImportDownloadsTests(unittest.TestCase):
         return [{"sha256": digest, "cert_no": "FAKE-1", "container": "MAUU1000101",
                  "bookings": sorted(chat.get("MAUU1000101", {}).get("bookings", ()))}]
 
-    def write_pairs(self, name, pairs):
-        path = self.home / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"pairs": pairs, "texts": 1}), encoding="utf-8")
+    def write_pairs(self, path, pairs):
+        path.write_text(json.dumps({"pairs": pairs, "updated": "2026-12-16T11:00:00.000Z"}), encoding="utf-8")
 
     def run_job(self, now):
         out, err = io.StringIO(), io.StringIO()
@@ -104,15 +104,15 @@ class ImportDownloadsTests(unittest.TestCase):
         self.assertEqual(sorted(self.read), ["0-broken.pdf", "1-other.pdf", "2-certificate.pdf"])
 
     def test_chat_index_joins_the_reader_and_the_seed(self):
-        self.write_pairs(imp.BOOKINGS[0], {"MAUU1000101": ["BK100001"], "mauu1000102": ["BK100002"]})
-        self.write_pairs(imp.BOOKINGS[1], {"MAUU1000101": ["BK100003", "bk1", 7], "MAUU1000103": ["BK100004"]})
-        self.assertEqual(imp.load_chat([self.home / name for name in imp.BOOKINGS]),
+        self.write_pairs(self.channel, {"MAUU1000101": ["BK100001"], "mauu1000102": ["BK100002"]})
+        self.write_pairs(self.seed, {"MAUU1000101": ["BK100003", "bk1", 7], "MAUU1000103": ["BK100004"]})
+        self.assertEqual(imp.load_chat([self.channel, self.seed]),
                          {"MAUU1000101": {"bookings": {"BK100001", "BK100003"}},
                           "MAUU1000103": {"bookings": {"BK100004"}}})
         self.assertEqual(imp.load_chat([self.home / "none.json"]), {})          # the reader has not run yet
 
     def test_new_certificate_is_linked_with_the_chat_bookings(self):
-        self.write_pairs(imp.BOOKINGS[1], {"MAUU1000101": ["BK100001"]})
+        self.write_pairs(self.seed, {"MAUU1000101": ["BK100001"]})
         self.run_job(1000)
         self.assertEqual(self.chats[-1], {"MAUU1000101": {"bookings": {"BK100001"}}})
 
@@ -124,14 +124,14 @@ class ImportDownloadsTests(unittest.TestCase):
                               "container": "MAUU1000101", "bookings": []})
         _, counts, _ = self.run_job(1000)
         self.assertEqual((self.read, counts["known"]), ([], 1))                 # no booking anywhere: nothing to do
-        self.write_pairs(imp.BOOKINGS[0], {"MAUU1000101": ["BK100001"]})
+        self.write_pairs(self.channel, {"MAUU1000101": ["BK100001"]})
         code, counts, _ = self.run_job(1000)
         self.assertEqual((code, self.read, counts["relinked"], counts["added"], len(self.received)),
                          (0, ["2-certificate.pdf"], 1, 0, 1))
         # The Windows job sends the certificate again without the booking: the same set is not read a second time.
         _, counts, _ = self.run_job(1000)
         self.assertEqual((self.read, counts["known"]), (["2-certificate.pdf"], 1))
-        self.write_pairs(imp.BOOKINGS[1], {"MAUU1000101": ["BK100002"]})      # another booking: read once more
+        self.write_pairs(self.seed, {"MAUU1000101": ["BK100002"]})      # another booking: read once more
         _, counts, _ = self.run_job(1000)
         self.assertEqual((len(self.read), counts["relinked"]), (2, 1))
         self.snapshot[0]["bookings"] = ["BK100001", "BK100002"]                # rows carry them all: nothing to do

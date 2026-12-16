@@ -125,6 +125,7 @@ class ZaloSession extends EventEmitter {
     this.lastMessageAt = this.now(); // tin nào cũng tính, cả tin kênh bỏ: có tin về là phiên còn sống
     this.idleRefreshed = false;
     if (this.state === "online") this.setState("online");
+    this.emit("raw", message); // giay.js chọn tin hai nhóm bảo hiểm và booking
     const result = core.normalize(message);
     if (result.drop) {
       this.emit("note", `drop_${result.drop}`);

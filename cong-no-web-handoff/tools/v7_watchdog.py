@@ -11,7 +11,7 @@ còn chuyến mới, hộp việc của API còn tính được, các timer còn
 `v7_restore_watch.py`), lưu WAL ra ngoài máy còn chạy khi đã cài (WAL-PITR-01, `v7_wal_watch.py`), và lưới an toàn trên sổ
 thật (`v7_safety_net.py`, LUOI-AN-TOAN-01; chỉ ghi file mốc của chính nó), máy
 Zalo còn báo nhịp tim (ZALO-AGENT-01, 7–20 giờ), bot Zalo hỏi đáp còn chạy, còn nhận tin (ZALO-BOT-01, 7–20 giờ) và job giấy bảo
-hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, bổ sung 9/12/2026, `v7_insurance_watch.py`; chỉ ghi file mốc của chính nó), bản thử
+hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, bổ sung 9/12/2026, `v7_insurance_watch.py`), bản thử
 còn được làm mới mỗi đêm (MIGRATION-BAN-THU-01, bổ sung 9/12/2026, `v7_staging_watch.py`; chỉ hỏi systemd), máy PC còn báo và
 job của chúng, container Hermes còn chạy (JOB-01 phần 2, bổ sung 9/12/2026, `web/v7_job_status.py`). Rồi báo về
 healthchecks.io: ổn thì ping thường, có việc thì ping /fail kèm danh sách. hao tắt hay mất mạng thì không còn ping và dịch vụ đó
@@ -364,12 +364,11 @@ def check_disk_health(now: dt.datetime, *, save_state: bool = True) -> list[str]
     return v7_smart_watch.check(now.timestamp(), state_dir=v7_smart_watch.state_dir_from_env(), save_state=save_state)
 
 
-def check_zalo_insurance(now: dt.datetime, *, save_state: bool = True) -> list[str]:
-    """Job giấy bảo hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, CANH-BAO-01 bổ sung 9/12/2026): cả ngày đêm, vì job chạy trong
-    container trên hao chứ không trên máy Zalo. Module riêng, import muộn như ổ cứng; mốc "chưa mở nhóm" ghi cạnh mốc ổ cứng."""
+def check_zalo_insurance(now: dt.datetime) -> list[str]:
+    """Job giấy bảo hiểm Zalo trên hao còn chạy (BAO-HIEM-ZALO-01 F3, CANH-BAO-01 bổ sung 9/12/2026): cả ngày đêm, vì job chạy trên
+    hao chứ không trên máy Zalo. Module riêng, import muộn như ổ cứng."""
     import v7_insurance_watch
-    import v7_smart_watch
-    return v7_insurance_watch.check(now.timestamp(), state_dir=v7_smart_watch.state_dir_from_env(), save_state=save_state)
+    return v7_insurance_watch.check(now.timestamp())
 
 
 ZALO_HOURS = (7, 20)   # ZALO-AGENT-01: chỉ canh máy Zalo từ 7:00 tới trước 20:00 giờ VN (máy có thể tắt ban đêm)
@@ -700,11 +699,10 @@ def main(argv: list[str] | None = None) -> int:
             targets = [routes[args.test_fail]] if args.test_fail in routes else []
         outgoing = dict.fromkeys(targets, found)
     else:
-        # --dry-run không ghi gì, kể cả mốc của lưới an toàn, ổ cứng và giấy bảo hiểm.
+        # --dry-run không ghi gì, kể cả mốc của lưới an toàn và ổ cứng.
         groups = collect_groups(now_vn(), healthz=args.healthz, reconcile=args.reconcile, snapshots=args.snapshots,
                                 safety=functools.partial(check_safety_net, save_state=not args.dry_run),
-                                disk=functools.partial(check_disk_health, save_state=not args.dry_run),
-                                insurance=functools.partial(check_zalo_insurance, save_state=not args.dry_run))
+                                disk=functools.partial(check_disk_health, save_state=not args.dry_run))
         found = [line for _, lines in groups for line in lines]
         for group, lines in groups:
             if group in routes:
