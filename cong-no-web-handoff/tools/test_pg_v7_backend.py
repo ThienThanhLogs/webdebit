@@ -634,7 +634,7 @@ def check_migration(pg: Pg) -> None:
     copy.true("position('FEE_TYPE_NAME_LOCKED' in pg_get_functiondef('sokhach._change_fee_type(text,text,bigint,text,text)'::regprocedure))=0",
               "khoa-ten-bao-hiem rollback left the name lock")
     copy.sql(khoa_ten)
-    # COT-CUOC-TAU-01: loại Cước tàu, bảng và lệnh cước nội địa; nâng hai lượt, rollback trả bốn hàm và bỏ phần mới, rồi nâng lại;
+    # COT-CUOC-TAU-01: loại Cước tàu, bảng và lệnh cước nội địa; nâng hai lượt, rollback trả năm hàm và bỏ phần mới, rồi nâng lại;
     # danh mục có sẵn loại trùng tên thì dừng. Catalog so ở dưới.
     cuoc_tau = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-cot-cuoc-tau.sql").read_text(encoding="utf-8")
     copy.sql("INSERT INTO sokhach.fee_type(name,kind,sign,sort) VALUES('CƯỚC TÀU','service','positive',99)")
@@ -647,7 +647,8 @@ def check_migration(pg: Pg) -> None:
     copy.true("to_regclass('sokhach.trip_domestic_rev') IS NULL AND "
               "to_regprocedure('sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint)') IS NULL AND "
               "NOT EXISTS(SELECT 1 FROM sokhach.fee_type WHERE system_key='ocean') AND "
-              "position('domestic_vnd' in pg_get_functiondef('sokhach.get_ledger(bigint)'::regprocedure))=0",
+              "position('domestic_vnd' in pg_get_functiondef('sokhach.get_ledger(bigint)'::regprocedure))=0 AND "
+              "position('trip_domestic_rev' in pg_get_functiondef('sokhach.get_ledger_stamp(bigint)'::regprocedure))=0",
               "cot-cuoc-tau rollback left objects")
     copy.sql(cuoc_tau)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.

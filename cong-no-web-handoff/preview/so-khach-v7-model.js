@@ -735,25 +735,6 @@ const SoKhachV7Model = (() => {
     return { own: ids.map(id => feeSum(list.filter(line => Number(line.fee_type_id) === id))),
       otherVnd: feeSum(other), otherCount: other.length, totalVnd: feeSum(list) };
   }
-  // COT-CUOC-TAU-01: sổ có cột Cước tàu (khách tự trả hãng tàu, luôn trừ) thì tách Đơn giá trọn gói như file Excel của người lập
-  // sổ. Cước tàu là khoản phụ phí âm; Nội địa (domestic_vnd của chuyến) chỉ để tách, không cộng vào nợ; DV hải quan là phần còn
-  // lại = Đơn giá − Cước tàu − Nội địa. Thiếu một trong ba số thì chưa tính được (null), không coi là 0.
-  const PART_NAMES = { customs: "DV hải quan", domestic: "Nội địa" };
-  function priceParts(row, oceanId) {
-    const ocean = feeCells(row?.fee_lines, [oceanId]).own[0];
-    const domestic = row?.domestic_vnd == null ? null : vnd(String(row.domestic_vnd));
-    const price = row?.unit_price_vnd == null ? null : vnd(String(row.unit_price_vnd));
-    return { domestic, customs: price === null || ocean === null || domestic === null ? null : price + ocean - domestic };
-  }
-  // Dòng Cộng: tổng hai cột tách giá của các chuyến đã tính tiền; chỉ cộng chuyến có số (null khi cả tháng chưa có).
-  function pricePartTotals(trips, oceanId) {
-    const parts = trips.map(trip => priceParts(trip, oceanId));
-    const total = key => { const values = parts.map(part => part[key]).filter(value => value !== null);
-      return values.length ? values.reduce((sum, value) => sum + value, 0n) : null; };
-    return { customs: total("customs"), domestic: total("domestic") };
-  }
-  // Dấu khi gõ số: Cước tàu gõ số dương như trong Excel, máy ghi thành khoản trừ.
-  const feeSign = type => type?.system_key === "ocean" ? "subtract" : type?.sign;
   // Dòng Tổng tháng: tổng từng cột phụ phí của mọi chuyến trong tháng (null khi cột trống cả tháng).
   function feeColumnTotals(lineLists, columnIds) {
     const cells = lineLists.map(lines => feeCells(lines, columnIds));
@@ -821,7 +802,7 @@ const SoKhachV7Model = (() => {
     return { exact: `${formatVnd(whole)},${parts[2]}`, shown: formatVnd(parts[2][0] >= "5" ? whole + 1n : whole) };
   }
   const feeLinesText = (lines, nameOf) => (lines ?? []).map(line => `${nameOf(line.fee_type_id)} ${formatVnd(vnd(String(line.amount_vnd), true))}`).join(" + ");
-  // Số phụ phí gõ tay: trống → null (chỉ ô cột riêng: xóa trắng); khác 0; dấu theo loại (fee_type.sign, feeSign). "domestic" là ô Nội địa.
+  // Số phụ phí gõ tay: trống → null (chỉ ô cột riêng: xóa trắng); khác 0; dấu theo loại (feeSign ở so-khach-v7-phi-model.js); "domestic" là ô Nội địa.
   function parseFeeInput(text, sign, { allowBlank = false } = {}) {
     const value = String(text ?? "").trim().replace(/\s+/g, "");
     if (!value) { if (allowBlank) return null; throw new Error("Nhập số tiền khác 0"); }
@@ -834,25 +815,6 @@ const SoKhachV7Model = (() => {
     if (sign === "negative" && amount > 0n) throw new Error("Giảm trừ nhập số âm");
     if (sign === "positive" && amount < 0n) throw new Error("Loại này nhập số dương — số âm chọn loại Giảm trừ");
     return amount;
-  }
-  // Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí (counted_differs): lần sửa phí đầu tiên tính lại
-  // Thành tiền = đơn giá + tổng khoản sau lệnh. change: {set:{typeId, amountVnd|null}} | {add} | {replace:{lineId,…}} | {void:{lineId}}.
-  function feeTotalAfter(unitPriceVnd, lines, change) {
-    let next = /** @type {{ id?: number, type: number, amount: bigint }[]} */ ((Array.isArray(lines) ? lines : []).map(line => ({ id: Number(line.id), type: Number(line.fee_type_id), amount: vnd(String(line.amount_vnd), true) })));
-    if (change.set) {
-      next = next.filter(line => line.type !== Number(change.set.typeId));
-      if (change.set.amountVnd !== null) next.push({ type: Number(change.set.typeId), amount: change.set.amountVnd });
-    }
-    if (change.add) next.push({ type: Number(change.add.typeId), amount: change.add.amountVnd });
-    if (change.replace) next = next.map(line => line.id === Number(change.replace.lineId) ? { ...line, amount: change.replace.amountVnd } : line);
-    if (change.void) next = next.filter(line => line.id !== Number(change.void.lineId));
-    return vnd(String(unitPriceVnd)) + next.reduce((sum, line) => sum + line.amount, 0n);
-  }
-  // Hộp hỏi lại: Thành tiền trước → sau và phần chênh, khi lần sửa phí đầu tiên tính lại dòng sổ gốc.
-  function recountPreview(countedVnd, unitPriceVnd, lines, change) {
-    const beforeVnd = vnd(String(countedVnd), true);
-    const afterVnd = feeTotalAfter(unitPriceVnd, lines, change);
-    return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
 
   // DEBIT-NOTE-01 + DEBIT-NOTE-02 (mẫu Debit Note v3 sếp duyệt 30/10/2026, specs/v7-debit-note.md): chứng từ của một
@@ -1296,7 +1258,7 @@ const SoKhachV7Model = (() => {
       if (row.is_fee_only || !row.container) return { ...info, status: "skip", reason: "dòng phí lẻ" };
       if (row.editable !== true) return { ...info, status: "skip", reason: "tháng khóa" };
       const domestic = typeId === "domestic";
-      const oldVnd = domestic ? priceParts(row).domestic : feeCells(row.fee_lines, [typeId]).own[0];
+      const oldVnd = domestic ? (row.domestic_vnd == null ? null : vnd(String(row.domestic_vnd))) : feeCells(row.fee_lines, [typeId]).own[0];
       const amount = vnd(pasted.priceVnd, true);
       if (oldVnd === amount) return { ...info, status: "same", tripId: row.id };
       if (domestic) return { ...info, status: "write", tripId: row.id, oldVnd, counted: true, deltaVnd: 0n, vat: false, doubt: feeDoubt(amount), overwrite: oldVnd !== null };
@@ -1409,7 +1371,7 @@ const SoKhachV7Model = (() => {
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, monthSeries, creditOf, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, PART_NAMES, priceParts, pricePartTotals, feeSign, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
+    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();

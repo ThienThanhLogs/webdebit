@@ -589,7 +589,7 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
       window: { scrollY: 0, scrollTo() {} }, location: { search: live ? search : '' },
       URLSearchParams, structuredClone, Date, BigInt, setInterval: () => 0, crypto: { randomUUID: () => 'key' },
       fetch: async () => reply(200, data) });
-    for (const name of live ? liveScripts : ['cong-no-format.js', 'so-khach-v7-fixture.js', 'so-khach-v7-model.js', 'so-khach-v7-ui.js']) {
+    for (const name of live ? liveScripts : ['cong-no-format.js', 'so-khach-v7-fixture.js', 'so-khach-v7-model.js', 'so-khach-v7-phi-model.js', 'so-khach-v7-ui.js']) {
       vm.runInContext(fs.readFileSync(require.resolve(`./${name}`), 'utf8'), context, { filename: name });
     }
     return root;

@@ -3883,8 +3883,8 @@ Người dùng giao 16/12/2026 ([quyết định](decisions/cot-cuoc-tau-01.md),
 - thêm loại phụ phí hệ thống "Cước tàu" (`system_key` `ocean`, luôn âm), dừng `FEE_TYPE_NAME_TAKEN` nếu danh mục đã có loại người
   dùng đặt trùng tên;
 - thêm bảng `trip_domestic_rev` (rỗng, không sửa xóa được) và lệnh `set_trip_domestic(bigint,bigint,text,bigint,bigint)` cấp `sokhach_app`;
-- thay `_fee_columns`, `set_book_fee_columns`, `get_fee_type_overview` (nhận loại `ocean` làm cột riêng của sổ) và `get_ledger` (thêm
-  `domestic_vnd` mỗi chuyến).
+- thay `_fee_columns`, `set_book_fee_columns`, `get_fee_type_overview` (nhận loại `ocean` làm cột riêng của sổ), `get_ledger` (thêm
+  `domestic_vnd` mỗi chuyến) và `get_ledger_stamp` (dấu theo sổ tính thêm bảng mới).
 
 Không đổi khoản phụ phí, tiền, VAT, phân bổ, version sổ; không tăng `schema_level`. Chạy lại được.
 

@@ -174,10 +174,11 @@ class FeeSqlSync(unittest.TestCase):
         stamp = DAU_DOC_MIGRATION.read_text(encoding="utf-8")
         with self.subTest(name="get_read_stamp"):
             self.assertEqual(definition(stamp, "FUNCTION", "get_read_stamp"), definition(canonical, "FUNCTION", "get_read_stamp"))
-        book_stamp = DAU_THEO_SO_MIGRATION.read_text(encoding="utf-8")
-        with self.subTest(name="get_ledger_stamp"):
-            self.assertEqual(definition(book_stamp, "FUNCTION", "get_ledger_stamp"),
+        with self.subTest(name="get_ledger_stamp", latest="cot-cuoc-tau"):
+            self.assertEqual(definition(COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_ledger_stamp"),
                              definition(canonical, "FUNCTION", "get_ledger_stamp"))
+            self.assertEqual(definition(COT_CUOC_TAU_ROLLBACK.read_text(encoding="utf-8"), "FUNCTION", "get_ledger_stamp"),
+                             definition(DAU_THEO_SO_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_ledger_stamp"))
         xoa_nhieu_dong = XOA_NHIEU_DONG_MIGRATION.read_text(encoding="utf-8")
         for name in ("delete_rows", "preview_delete_rows"):
             with self.subTest(name=name):
@@ -337,17 +338,19 @@ class FeeSqlSync(unittest.TestCase):
         # COT-CUOC-TAU-01 thay ba hàm cột phí của COT-PHU-PHI-03 (nhận loại Cước tàu); hoàn tác trả đúng bản COT-PHU-PHI-03.
         cuoc_tau = [m.group() for m in re.finditer(pattern, COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"))]
         names = [re.match(pattern, m).group(1) for m in cuoc_tau]
-        self.assertEqual(names, ["_fee_columns", "set_book_fee_columns", "get_fee_type_overview", "set_trip_domestic", "get_ledger"])
+        self.assertEqual(names, ["_fee_columns", "set_book_fee_columns", "get_fee_type_overview", "set_trip_domestic", "get_ledger",
+                                 "get_ledger_stamp"])
         rollback = COT_CUOC_TAU_ROLLBACK.read_text(encoding="utf-8")
         for block in (b for b in rieng if re.match(pattern, b).group(1) in names):
             self.assertIn(block, rollback)
             self.assertNotIn(block, canonical)
-        self.assertIn(cuoc_tau[3], canonical)   # set_trip_domestic chỉ có ở file hàm, không chép sang schema-draft
+        for block in (cuoc_tau[3], cuoc_tau[5]):   # set_trip_domestic, get_ledger_stamp chỉ có ở file hàm, không chép sang schema-draft
+            self.assertIn(block, canonical)
         cuoc_tau_sql = COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8")
         for created in (re.search(r"(?ms)^CREATE TABLE IF NOT EXISTS sokhach\.trip_domestic_rev\(.*?_immutable_change\(\);$", cuoc_tau_sql),
                         re.search(r"(?ms)^INSERT INTO sokhach\.fee_type.*?;$", cuoc_tau_sql)):
             self.assertIn(created.group(), schema)
-        rieng = [b for b in rieng if re.match(pattern, b).group(1) not in ("_change_fee_type", *names)] + cuoc_tau[:3] + cuoc_tau[4:]
+        rieng = [b for b in rieng if re.match(pattern, b).group(1) not in ("_change_fee_type", *names)] + cuoc_tau[:3] + cuoc_tau[4:5]
         blocks += [m.group() for m in re.finditer(pattern, later) if m.group(1) != "get_ledger"] + khoa_chu + rieng + khoa_ten
         with self.subTest(signature="create_book_from_sheet"):
             self.assertIn(cot[1], canonical)

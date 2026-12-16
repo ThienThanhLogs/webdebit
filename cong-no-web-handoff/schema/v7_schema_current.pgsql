@@ -4741,6 +4741,8 @@ BEGIN
       WHERE x.customer_id=p_customer OR x.trip_id IN (SELECT id FROM t)
     UNION ALL SELECT 'trip_price_rev', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.trip_price_rev x
       WHERE x.customer_id=p_customer OR x.trip_id IN (SELECT id FROM t)
+    UNION ALL SELECT 'trip_domestic_rev', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.trip_domestic_rev x
+      WHERE x.customer_id=p_customer OR x.trip_id IN (SELECT id FROM t)
     UNION ALL SELECT 'trip_fee_line', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.trip_fee_line x
       WHERE x.customer_id=p_customer OR x.trip_id IN (SELECT id FROM t) OR x.legacy_row_id IN (SELECT id FROM l)
     UNION ALL SELECT 'legacy_row', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.legacy_row x

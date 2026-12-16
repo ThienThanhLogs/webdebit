@@ -5,7 +5,7 @@
   'use strict';
   const live = window.SoKhachV7Api;
   const book = live ? null : structuredClone(SO_KHACH_V7_MAU);
-  const model = SoKhachV7Model;
+  const model = { ...SoKhachV7Model, ...SoKhachV7PhiModel };
   const root = document.querySelector('#app');
   const suppliedToday = new URLSearchParams(location.search).get('today');
   let today = '2026-10-19';
@@ -77,7 +77,6 @@
     feeOver = Boolean(fitWidth) && wide.reduce((sum, value) => sum + value, 0) + 30 > Math.floor(fitWidth);
     widths = colTags(0, wide.length);
   }
-  const PART_TITLES = { customs: 'Đơn giá − Cước tàu − Nội địa, máy tính', domestic: 'Cước nội địa nằm trong Đơn giá, không cộng thêm vào nợ' };
   let fitWidth = 0;
   // MO-SO-NHANH-04: vùng sổ đo được bề ngang khác (lần vẽ đầu chưa biết, mở/đóng khung bên) thì chỉ bề ngang cột đổi: sửa tại chỗ
   // các <col class="col-N"> thay vì dựng lại cả sổ. Bảng chuyển sang hay thôi cuộn ngang (fee-over đổi cấu trúc khung bảng chuyến,
@@ -275,7 +274,7 @@
           + `title="Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}">`
           + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
-        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${part ? ' price-part-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${part ? ` title="${PART_TITLES[col]}"` : fee && typeId === undefined ? ' title="Phụ phí"' : ''}>${text}</th>`;
+        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${part ? ' price-part-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : fee && typeId === undefined ? ' title="Phụ phí"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài thẻ Sổ (mở được ở
@@ -479,13 +478,9 @@
     // bảng chuyến đổi tạm cho tháng đang xem (feeOverride), đổi tháng hay tải lại thì về mặc định; không nhớ theo trình duyệt nữa
     // để mọi máy thấy cùng một bảng (khóa cũ 'so-khach.cot-phi-trong' bị xóa).
     let shownFeeIds = [];
-    // COT-CUOC-TAU-01: sổ có cột riêng Cước tàu (fee_columns "ocean") thì ngay trước cột đó có DV hải quan (máy tính) và Nội địa.
-    // shownCols: các cột phí vẽ ra theo thứ tự, gồm mã loại phí và hai tên cột tách giá 'customs', 'domestic'.
-    let oceanId = null;
-    let shownCols = [];
+    let oceanId = null, shownCols = [];   // COT-CUOC-TAU-01: xem feeView ở so-khach-v7-phi-model.js
     const columnName = col => model.PART_NAMES[col] ?? feeTypeName(col);
-    let feeEmpty = 0;
-    let feeShowAll = false;
+    let feeEmpty = 0, feeShowAll = false;
     let feeOverride = null;   // { month, showAll } khi người dùng bấm nút ở tháng đang xem
     try { localStorage.removeItem('so-khach.cot-phi-trong'); } catch { /* trình duyệt chặn lưu: không có gì để xóa */ }
     let feeTypes = [];
@@ -571,8 +566,6 @@
       snapshot = data;
       ctx.imagesOnSnapshot?.(data);
       ctx.priceOnSnapshot?.(data);
-      feeColumnIds = (data.fee_columns ?? []).map(column => Number(column.fee_type_id));
-      bookFeeIds = (data.fee_columns ?? []).filter(column => column.book === true).map(column => Number(column.fee_type_id));
       // Cột Shipper chỉ hiện khi có dòng có shipper: chuyến web, dòng sổ gốc, chuyến Sheet chờ duyệt (các dòng sổ vẽ ra).
       const shipperRows = [...(data.trips ?? []).filter(row => !row.deleted),
         ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted).flatMap(row => [row.current, row.display]),
@@ -581,22 +574,14 @@
       const shownKey = ctx.shownMonthKey(data);
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
-      const usedTypes = new Set(shownRows.flatMap(row => row.fee_lines ?? []).map(line => Number(line.fee_type_id)));
-      oceanId = Number((data.fee_columns ?? []).find(column => column.ocean === true)?.fee_type_id ?? 0) || null;
-      const open = ctx.shownMonthOpen(data);
-      if (oceanId && (open || shownRows.some(row => row.domestic_vnd != null))) usedTypes.add(oceanId);
-      // Sổ có cột Cước tàu nhiều cột tiền: tháng mở cũng ẩn cột chung còn trống, chỉ giữ cột riêng của sổ (nút Hiện vẫn mở đủ).
-      const used = feeColumnIds.filter(id => usedTypes.has(id) || oceanId && open && bookFeeIds.includes(id));
-      feeEmpty = feeColumnIds.length - used.length;
-      feeShowAll = feeOverride?.month === shownKey ? feeOverride.showAll : open && !oceanId;
-      shownFeeIds = feeShowAll ? feeColumnIds : used;
-      shownCols = shownFeeIds.flatMap(id => id === oceanId ? ['customs', 'domestic', id] : [id]);
+      const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthOpen(data), feeOverride?.month === shownKey ? feeOverride.showAll : null);
+      ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
       const shippers = new Set(shipperRows.map(row => String(row?.shipper ?? '').trim()).filter(Boolean));
       const road = live.customerRow?.(customerId)?.transport_mode === 'BO';
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
       // Cả sổ một shipper thì sổ có cột Cước tàu nhường chỗ cột Shipper cho các cột tiền.
       const columnArgs = [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
-        shownCols.map(col => typeof col !== 'number' || usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
+        shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
         shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true];
       useLiveColumns(...columnArgs);
       const updated = document.querySelector('#updated-at');

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const model = require("./so-khach-v7-model.js");
+const phi = require("./so-khach-v7-phi-model.js");
 const fixture = require("./so-khach-v7-fixture.js");
 
 const copy = () => structuredClone(fixture);
@@ -546,28 +547,28 @@ test('PHU-PHI-01: cụm cột phụ phí, tổng tháng, số gõ tay theo dấu
   assert.throws(() => model.parseFeeInput('1,2', 'positive'), /không đọc được/);
   // Dòng sổ gốc 75.000.000 + khoản 5.000.000, Thành tiền đang là 80.500.000: đặt Neo 1.000.000 → 81.000.000.
   const legacy = [{ id: 7, fee_type_id: 9, amount_vnd: '5000000' }];
-  assert.deepEqual(model.recountPreview('80500000', '75000000', legacy, { set: { typeId: 1, amountVnd: 1000000n } }),
+  assert.deepEqual(phi.recountPreview('80500000', '75000000', legacy, { set: { typeId: 1, amountVnd: 1000000n } }),
     { beforeVnd: 80500000n, afterVnd: 81000000n, deltaVnd: 500000n });
-  assert.equal(model.feeTotalAfter('75000000', legacy, { void: { lineId: '7' } }), 75000000n);
-  assert.equal(model.feeTotalAfter('75000000', legacy, { replace: { lineId: 7, amountVnd: 2000000n } }), 77000000n);
-  assert.equal(model.feeTotalAfter('75000000', legacy, { add: { typeId: 8, amountVnd: -1000000n } }), 79000000n);
-  assert.equal(model.feeTotalAfter('75000000', legacy, { set: { typeId: 9, amountVnd: null } }), 75000000n);
+  assert.equal(phi.feeTotalAfter('75000000', legacy, { void: { lineId: '7' } }), 75000000n);
+  assert.equal(phi.feeTotalAfter('75000000', legacy, { replace: { lineId: 7, amountVnd: 2000000n } }), 77000000n);
+  assert.equal(phi.feeTotalAfter('75000000', legacy, { add: { typeId: 8, amountVnd: -1000000n } }), 79000000n);
+  assert.equal(phi.feeTotalAfter('75000000', legacy, { set: { typeId: 9, amountVnd: null } }), 75000000n);
 });
 
 test('COT-CUOC-TAU-01: DV hải quan = đơn giá − cước tàu − nội địa; thiếu một số thì chưa tính, gõ cước tàu số dương ghi thành khoản trừ', () => {
   const row = (price, domestic, ocean) => ({ unit_price_vnd: price, domestic_vnd: domestic, fee_lines: ocean == null ? [] : [{ id: 1, fee_type_id: 40, amount_vnd: ocean }] });
-  assert.deepEqual(model.priceParts(row('40000000', '13500000', '-20000000'), 40), { domestic: 13500000n, customs: 6500000n });
-  assert.deepEqual(model.priceParts(row('40000000', '25000000', '-20000000'), 40).customs, -5000000n);
-  assert.deepEqual(model.priceParts(row('40000000', '13500000', null), 40), { domestic: 13500000n, customs: null });
-  assert.deepEqual(model.priceParts(row('40000000', null, '-20000000'), 40), { domestic: null, customs: null });
-  assert.equal(model.priceParts(row(null, '13500000', '-20000000'), 40).customs, null);
-  assert.deepEqual(model.pricePartTotals([row('40000000', '13500000', '-20000000'), row('40000000', '14500000', null)], 40), { domestic: 28000000n, customs: 6500000n });
-  assert.deepEqual(model.pricePartTotals([row('40000000', null, null)], 40), { domestic: null, customs: null });
+  assert.deepEqual(phi.priceParts(row('40000000', '13500000', '-20000000'), 40), { domestic: 13500000n, customs: 6500000n });
+  assert.deepEqual(phi.priceParts(row('40000000', '25000000', '-20000000'), 40).customs, -5000000n);
+  assert.deepEqual(phi.priceParts(row('40000000', '13500000', null), 40), { domestic: 13500000n, customs: null });
+  assert.deepEqual(phi.priceParts(row('40000000', null, '-20000000'), 40), { domestic: null, customs: null });
+  assert.equal(phi.priceParts(row(null, '13500000', '-20000000'), 40).customs, null);
+  assert.deepEqual(phi.pricePartTotals([row('40000000', '13500000', '-20000000'), row('40000000', '14500000', null)], 40), { domestic: 28000000n, customs: 6500000n });
+  assert.deepEqual(phi.pricePartTotals([row('40000000', null, null)], 40), { domestic: null, customs: null });
   const ocean = { system_key: 'ocean', sign: 'negative' };
-  assert.equal(model.feeSign(ocean), 'subtract');
-  assert.equal(model.feeSign({ system_key: 'discount', sign: 'negative' }), 'negative');
-  assert.equal(model.parseFeeInput('20.000.000', model.feeSign(ocean)), -20000000n);
-  assert.equal(model.parseFeeInput('-20.000.000', model.feeSign(ocean)), -20000000n);
+  assert.equal(phi.feeSign(ocean), 'subtract');
+  assert.equal(phi.feeSign({ system_key: 'discount', sign: 'negative' }), 'negative');
+  assert.equal(model.parseFeeInput('20.000.000', phi.feeSign(ocean)), -20000000n);
+  assert.equal(model.parseFeeInput('-20.000.000', phi.feeSign(ocean)), -20000000n);
   assert.equal(model.parseFeeInput('', 'domestic', { allowBlank: true }), null);
   assert.throws(() => model.parseFeeInput('-1', 'domestic'), /Nội địa nhập số dương/);
   assert.throws(() => model.parseFeeInput('0', 'domestic'), /khác 0/);
@@ -576,6 +577,20 @@ test('COT-CUOC-TAU-01: DV hải quan = đơn giá − cước tàu − nội đ�
     '2025-12', [...dnFeeTypes, { id: 40, name: 'Cước tàu', system_key: 'ocean' }]);
   assert.equal(note.totalVnd, 20000000n);
   assert.deepEqual(note.feeColumns.map(fee => [fee.code, fee.totalVnd]), [['LUMP_SUM', 40000000n], ['OCEAN_FREIGHT', -20000000n]]);
+});
+
+test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng mở hiện đủ, tháng khóa ẩn cột trống; sổ có Cước tàu chỉ giữ cột riêng và chèn hai cột tách giá', () => {
+  const shared = [{ fee_type_id: 1 }, { fee_type_id: 2 }], own = [{ fee_type_id: 41, book: true }, { fee_type_id: 40, book: true, ocean: true }];
+  const row = (types, domestic = null) => ({ domestic_vnd: domestic, fee_lines: types.map(type => ({ fee_type_id: type, amount_vnd: '1' })) });
+  const view = (columns, rows, open, showAll = null) => { const { shownCols, feeEmpty, feeShowAll, oceanId } = phi.feeView(columns, rows, open, showAll); return [shownCols, feeEmpty, feeShowAll, oceanId]; };
+  assert.deepEqual(view(shared, [row([2])], true), [[1, 2], 1, true, null]);
+  assert.deepEqual(view(shared, [row([2])], false), [[2], 1, false, null]);
+  assert.deepEqual(view(shared, [row([2])], false, true), [[1, 2], 1, true, null]);
+  assert.deepEqual(view([...shared, ...own], [row([2])], true), [[2, 41, 'customs', 'domestic', 40], 1, false, 40]);
+  assert.deepEqual(view([...shared, ...own], [row([2])], true, true), [[1, 2, 41, 'customs', 'domestic', 40], 1, true, 40]);
+  // Tháng khóa: chưa nhập gì thì không hiện cột nào; có số nội địa thì hiện đủ ba cột.
+  assert.deepEqual(view([...shared, ...own], [row([])], false), [[], 4, false, 40]);
+  assert.deepEqual(view([...shared, ...own], [row([], '5')], false), [['customs', 'domestic', 40], 3, false, 40]);
 });
 
 // DEBIT-NOTE-02 (mẫu v3): số container giả nhưng đúng chữ số kiểm tra ISO 6346; số tiền theo các trường hợp kiểm thử của đặc tả.
