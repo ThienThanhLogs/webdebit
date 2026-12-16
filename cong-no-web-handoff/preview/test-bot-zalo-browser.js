@@ -39,6 +39,13 @@ function fresh() {
       { id: 'e5e5e5e5e5e5e5e5', ten: 'Kế toán', co_ten: true, thanh_vien: 3, bat: false, co_dinh: false, roi_nhom: false, bat_boi: null, bat_luc: null },
     ],
     history: [{ luc: at('16:00', '2026-12-10'), ai: 'quanly', id: GROUP, ten: 'Nhóm thử nghiệm', bat: true }],
+    bad: [
+      { id: '1'.repeat(16), luc: at('10:20'), cong: 'wechat', loai: 'rieng', ai: 'Chủ', hoi: 'chi tiết 12 khách', dap: 'Khách A – 5 chuyến\nCòn 11 khách chưa kể.',
+        ly_do: ['che', 'chiu'], sau: 'sao không gửi đủ', xong: null },
+      { id: '2'.repeat(16), luc: at('09:00', '2026-12-10'), cong: 'web', loai: 'web', ai: 'boss', hoi: '<b>so</b> khách A với khách B', dap: '', ly_do: ['loi'], sau: null, xong: null },
+      { id: '3'.repeat(16), luc: at('08:00', '2026-12-09'), cong: 'zalo', loai: 'nhom', ai: 'Lan', hoi: 'cụ thể', dap: 'Có 9 khách.', ly_do: ['hoi_lai'], sau: 'cụ thể 9 khách',
+        xong: { luc: at('08:30'), ghi_chu: '#12' } },
+    ],
   };
 }
 const groupView = data => ({ nhom: [...data.groups].sort((a, b) => (b.bat - a.bat) || a.ten.localeCompare(b.ten, 'vi')), lay_luc: at('10:58'), lich_su: data.history });
@@ -93,6 +100,10 @@ function makeServer(state) {
         return out(groupView(data));
       });
       return undefined;
+    }
+    if (route === '/api/v7/bot-zalo/cau-hong') {
+      if (state.badFails) return out({ error: 'CAU_HONG_DOC_LOI', message: 'Chưa đọc được nhật ký của bot. Bạn thử lại sau ít phút.' }, 500);
+      return out({ cau: data.bad, so_chua: data.bad.filter(row => !row.xong).length + (state.badHidden ?? 0), tu: at('11:00', '2026-11-27') });
     }
     if (route === '/api/v7/customers') return out({ customers: [] });
     if (route === '/api/v7/todo-badge') return out({ inbox: { state: 'ready', books: [] }, dashboard: { todo: { missing_price: [], pending_review: [], no_baseline: [], credit: [] } }, debt: { customers: [] } });
@@ -258,7 +269,7 @@ test('Bot Zalo: màn điện thoại xem danh sách rồi cuộc, nút ← về 
 
 const groupNames = page => page.locator('#groups .bz-conv .nm').allInnerTexts();
 
-test('Nhóm Zalo: tab liệt kê nhóm, bot bật lên đầu, tìm không dấu; bật phải gõ đúng tên, xong thì ghi lịch sử và có trong Cuộc trò chuyện', () => withPage({}, async (page, state) => {
+test('Nhóm Zalo: tab liệt kê nhóm, bot bật lên đầu, tìm không dấu; bật phải gõ đúng tên, xong thì ghi lịch sử và có trong Trò chuyện', () => withPage({}, async (page, state) => {
   await page.locator('#chats .bz-conv').first().waitFor();
   assert.equal(state.groupReads, 0);   // chưa mở tab thì không hỏi danh sách nhóm
   await page.locator('#tab-nhom').click();
@@ -320,4 +331,66 @@ test('Nhóm Zalo: màn điện thoại xem danh sách nhóm rồi nhóm, nút �
   await page.locator('#g-back').click();
   assert.equal(await page.locator('.bz-list').isVisible(), true);
   assert.ok(await noSideScroll(page), 'danh sách nhóm tràn ngang');
+}, { width: 390, height: 760 }));
+
+const badNames = page => page.locator('#bad .bz-conv .nm').allInnerTexts();
+
+test('Cần xem: số câu có ngay trên nhãn tab, xếp theo ngày, câu đã xử lý ở cuối; bấm thấy câu hỏi, câu bot, tin sau đó', () => withPage({}, async page => {
+  await page.locator('#b-count', { hasText: '2' }).waitFor();   // câu đã xử lý không tính
+  assert.equal(await page.locator('#bad-box').isVisible(), false);
+  await page.locator('#tab-hong').click();
+  assert.deepEqual(await badNames(page), ['chi tiết 12 khách', '<b>so</b> khách A với khách B', 'cụ thể']);
+  assert.deepEqual(await page.locator('#bad .bz-day').allInnerTexts(), ['Hôm nay', 'Hôm qua', 'Đã xử lý']);
+  assert.match(await page.locator('#bad .bz-conv').nth(0).innerText(), /10:20[\s\S]*WeChat · Người hỏi chê/);
+  assert.match(await page.locator('#bad .bz-conv').nth(2).innerText(), /09\/12[\s\S]*Zalo · Đã xử lý #12/);
+  assert.equal(await page.locator('#tab-cuoc').getAttribute('aria-selected'), 'false');
+  assert.equal(await page.locator('#composer').isVisible(), false);
+  await page.locator('#bad .bz-conv').nth(0).click();
+  assert.equal(await page.locator('#b-title').innerText(), 'Người hỏi chê · Bot chưa tra được hoặc kể thiếu');
+  assert.equal(await page.locator('#b-sub').innerText(), 'WeChat chat riêng');
+  assert.match(await page.locator('#b-body').innerText(), /Chủ[\s\S]*chi tiết 12 khách[\s\S]*Bot trả lời[\s\S]*Còn 11 khách chưa kể\.[\s\S]*Tin ngay sau đó[\s\S]*sao không gửi đủ/);
+  await page.locator('#bad .bz-conv').nth(1).click();
+  assert.match(await page.locator('#b-body').innerText(), /<b>so<\/b> khách A[\s\S]*không còn chữ trả lời/);
+  await page.locator('#bad .bz-conv').nth(2).click();
+  assert.match(await page.locator('#b-body').innerText(), /Đã xử lý 08:30 · #12/);
+  assert.ok(await noSideScroll(page));
+  const chat = await page.locator('#chat').boundingBox();
+  assert.ok(chat.y + chat.height <= 560, `khung tràn màn: ${JSON.stringify(chat)}`);
+  await page.locator('#tab-cuoc').click();
+  assert.equal(await page.locator('#bad-box').isVisible(), false);
+  assert.equal(await page.locator('.bz-bdetail').isVisible(), false);
+  assert.equal(await page.locator('#chats').isVisible(), true);
+}));
+
+test('Cần xem: hết câu, còn câu chưa hiện hết và lúc không đọc được thì nói rõ', async () => {
+  await withPage({ edit: data => { data.bad = []; } }, async page => {
+    await page.locator('#chats .bz-conv').first().waitFor();
+    await page.locator('#tab-hong').click();
+    await page.locator('#bad .empty', { hasText: 'Không có câu nào cần xem' }).waitFor();
+    assert.equal(await page.locator('#b-count').innerText(), '');
+  });
+  await withPage({ badHidden: 40 }, async page => {
+    await page.locator('#b-count', { hasText: '42' }).waitFor();
+    await page.locator('#tab-hong').click();
+    assert.match(await page.locator('#b-note').innerText(), /Hiện 2 câu mới nhất trong 42 câu/);
+  });
+  await withPage({ badFails: true }, async page => {
+    await page.locator('#chats .bz-conv').first().waitFor();
+    await page.locator('#tab-hong').click();
+    await page.locator('#bad .empty', { hasText: 'Chưa đọc được nhật ký của bot' }).waitFor();
+    assert.equal(await page.locator('#error').isVisible(), false);   // phần còn lại của trang vẫn dùng được
+  });
+});
+
+test('Cần xem: màn điện thoại xem danh sách rồi câu, nút ← về danh sách, không cuộn ngang', () => withPage({}, async page => {
+  await page.addStyleTag({ content: 'body { letter-spacing: .8px }' });
+  await page.locator('#chats .bz-conv').first().waitFor();
+  await page.locator('#tab-hong').click();
+  assert.ok(await noSideScroll(page), 'danh sách tràn ngang');
+  await page.locator('#bad .bz-conv').first().click();
+  await page.locator('#b-body .bz-msg').first().waitFor();
+  assert.equal(await page.locator('.bz-list').isVisible(), false);
+  assert.ok(await noSideScroll(page), 'khung câu tràn ngang');
+  await page.locator('#b-back').click();
+  assert.equal(await page.locator('.bz-list').isVisible(), true);
 }, { width: 390, height: 760 }));

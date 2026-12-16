@@ -650,6 +650,21 @@ Người dùng: **"Làm đi"**. Áp cho kênh chỉ chữ: Zalo (bộ cũ và He
 Hỏi thử 54 câu bằng mã nhánh trên sổ thật, chỉ đọc. Danh sách nào có ghi tổng thì cộng từng dòng đều khớp, dài nhất 47 khách. Hai kiểu sai
 thấy giữa chừng (dấu viết giữa câu, cộng trùng các trang của một danh sách) đã có test.
 
+### Câu cần xem — ĐÃ CHỐT 16/12/2026
+
+Claude đề xuất "mỗi ngày tự gom các câu bot trả lời hỏng hoặc không chắc, để biết sửa gì mà không cần người dùng tự phát hiện"; người dùng:
+**"Làm đi"**. Cách làm là của Claude.
+
+1. **Gom bằng luật, không gọi model** (`tools/zalo_bot/cau_hong.py`): mọi cổng (Zalo, WeChat, trang Hỏi đáp), theo kết quả bot tự ghi, chữ bot
+   nói không làm được hay kể thiếu, người hỏi chê, báo sai hay phải hỏi lại. Tính lại mỗi lần xem nên lúc nào cũng mới; không tốn tiền.
+2. **Xem ở đâu:** tab **Cần xem** của trang Bot Zalo (chỉ quản lý), và lệnh `zalo_bot.cau_hong` trên `hao` để Claude đọc khi sửa bot. Sửa xong
+   thì đánh dấu kèm số PR. Không báo Telegram, không tự sửa bot theo danh sách.
+3. **Trang chỉ cho xem câu web của chính mình** (HOI-MAN-01 mục 7). Lệnh trên máy chủ thấy đủ, như nhật ký lâu nay.
+4. **Giới hạn:** câu sai mà trơn tru và không ai chê thì không gom được. Danh sách trống không có nghĩa là bot không sai.
+
+Chạy trên nhật ký thật 4–16/12/2026 (409 lượt, chỉ đọc): 43 câu cần xem, gồm đủ các câu Claude đã đánh dấu hỏng bằng tay. Kết quả bot tự ghi
+chỉ báo 13 câu trong số đó.
+
 ### Thuần thông tin — ĐÃ CHỐT 16/12/2026
 
 Người dùng chốt trong chat: **"mình muốn bot thuần thông tin thôi, ko văn phong chào hỏi gì hết"**. Áp cho mọi cổng của bot: Zalo, WeChat, trang
