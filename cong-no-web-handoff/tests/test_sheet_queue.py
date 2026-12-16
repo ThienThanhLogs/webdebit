@@ -828,11 +828,11 @@ class SheetProjectionBookingTests(unittest.TestCase):
 
 CONSIGNEE_SNAPSHOT = {"sha256": "c" * 64, "row_count": 4, "rows": [
     {"source_row": 2, "container": "MAUU0000001", "event_date": "2026-11-02", "status": "READY", "customer_name": "Khách mẫu",
-     "carrier": "WH", "origin": "A", "destination": "B", "consignee": " Nhận A Co "},
+     "carrier": "WH", "origin": "A", "destination": "B", "consignee": " Nhận A Co ", "vessel": "TAU THU 001N", "etd": "2026-11-05", "eta": ""},
     {"source_row": 3, "container": "MAUU0000002", "event_date": "2026-11-02", "status": "READY", "customer_name": "Khách mẫu",
      "carrier": "WH", "origin": "A", "destination": "B", "consignee": ""},
     {"source_row": 4, "container": "MAUU0000003", "event_date": "2026-11-02", "status": "INVALID", "customer_name": "Khách mẫu",
-     "consignee": "Nhận lỗi"},
+     "consignee": "Nhận lỗi", "vessel": "TAU LOI 009N"},
     {"source_row": 5, "container": "MAUU0000004", "event_date": "2026-11-02", "status": "READY", "customer_name": "Khách khác",
      "carrier": "WH", "origin": "A", "destination": "B", "consignee": "Nhận B"}]}
 CONSIGNEE_LEDGER = {"customer_id": 7, "legacy_rows": [], "events": [], "trips": [
@@ -847,20 +847,21 @@ class ConsigneeTests(unittest.TestCase):
     def test_queue_keeps_consignee_beside_rows_only_for_ready_rows(self):
         queue = build_queue(CONSIGNEE_SNAPSHOT, PROJECTION_CUSTOMERS, BASELINE)
         self.assertEqual(queue["consignees"], {2: "Nhận A Co", 5: "Nhận B"})
-        self.assertTrue(all("consignee" not in item for item in queue["items"]))
+        self.assertEqual(queue["vessels"], {2: {"vessel": "TAU THU 001N", "etd": "2026-11-05", "eta": ""}})
+        self.assertTrue(all(not {"consignee", "vessel", "etd", "eta"} & set(item) for item in queue["items"]))
 
     def test_trip_gets_text_of_its_only_booking_row_in_this_book(self):
-        from v7_consignee import project_consignees
+        from v7_consignee import project_rows
         queue = build_queue(CONSIGNEE_SNAPSHOT, PROJECTION_CUSTOMERS, BASELINE)
         # Chuyến 3 cùng container với dòng của sổ khác: không lấy chữ của khách khác.
-        self.assertEqual(project_consignees(queue, CONSIGNEE_LEDGER), {"1": "Nhận A Co"})
+        self.assertEqual(project_rows(queue, CONSIGNEE_LEDGER, "consignees"), {"1": "Nhận A Co"})
         two_trips = {**CONSIGNEE_LEDGER, "trips": [*CONSIGNEE_LEDGER["trips"], {"id": 9, "container": "MAUU0000001", "event_date": "2026-11-01",
                                                                        "status": "confirmed"}]}
-        self.assertEqual(project_consignees(queue, two_trips), {}, "một dòng ghép hai chuyến: không biết của chuyến nào")
+        self.assertEqual(project_rows(queue, two_trips, "consignees"), {}, "một dòng ghép hai chuyến: không biết của chuyến nào")
         gone = {**CONSIGNEE_LEDGER, "trips": [{**CONSIGNEE_LEDGER["trips"][0], "deleted": True}]}
-        self.assertEqual(project_consignees(queue, gone), {})
+        self.assertEqual(project_rows(queue, gone, "consignees"), {})
 
-    def run_projection(self, customer_id, load=None):
+    def run_projection(self, customer_id, load=None, part="consignee_projection"):
         import v7_api_sheet
 
         class Runner:
@@ -870,9 +871,9 @@ class ConsigneeTests(unittest.TestCase):
         def loader(read, path):
             return CONSIGNEE_SNAPSHOT if read is sheet_queue.load_snapshot else PROJECTION_BASELINE
 
-        books = patch("v7_consignee.CONSIGNEE_BOOKS", frozenset({7}))
+        books = patch.multiple("v7_consignee", CONSIGNEE_BOOKS=frozenset({7}), VESSEL_BOOKS=frozenset({7}))
         with books, patch.object(v7_api_sheet, "cached_load", load or loader), patch.object(v7_api_sheet, "customer_name_mapping", return_value={}):
-            return v7_api_sheet.consignee_projection(Runner(), {**CONSIGNEE_LEDGER, "customer_id": customer_id}, "test")
+            return getattr(v7_api_sheet, part)(Runner(), {**CONSIGNEE_LEDGER, "customer_id": customer_id}, "test")
 
     def test_projection_only_for_chosen_books_and_keeps_the_column_when_snapshot_is_missing(self):
         self.assertEqual(self.run_projection(7), {"trips": {"1": "Nhận A Co"}})
@@ -882,13 +883,17 @@ class ConsigneeTests(unittest.TestCase):
             raise ValueError("Sheet snapshot unavailable")
 
         self.assertEqual(self.run_projection(7, broken), {"unavailable": True, "trips": {}})
+        # DEBIT-NOTE-08: tên tàu, ETD, ETA đi cùng đường, danh sách sổ riêng.
+        self.assertEqual(self.run_projection(7, part="vessel_projection"), {"trips": {"1": {"vessel": "TAU THU 001N", "etd": "2026-11-05", "eta": ""}}})
+        self.assertIsNone(self.run_projection(8, part="vessel_projection"))
+        self.assertEqual(self.run_projection(7, broken, "vessel_projection"), {"unavailable": True, "trips": {}})
 
     def test_sheet_queue_api_does_not_send_consignee_texts(self):
         import v7_api_sheet
         with patch.object(v7_api_sheet, "cached_load", lambda read, path: CONSIGNEE_SNAPSHOT if read is sheet_queue.load_snapshot
                           else PROJECTION_BASELINE), patch.object(v7_api_sheet, "customer_name_mapping", return_value={}):
             body = v7_api_sheet.sheet_queue({"customers": PROJECTION_CUSTOMERS}, "")
-        self.assertNotIn("consignees", body)
+        self.assertFalse({"consignees", "vessels"} & set(body))
 
 
 if __name__ == "__main__":

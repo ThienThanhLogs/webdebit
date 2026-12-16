@@ -197,6 +197,8 @@ def build_queue(snapshot: dict[str, Any], customers: list[dict[str, Any]], basel
     booking_prices: dict[Any, str] = {}
     # CONSIGNEE-01: chữ CONSIGNEE của dòng READY theo số dòng nguồn, để ngoài `items` vì cùng lý do với giá booking.
     consignees: dict[Any, str] = {}
+    # DEBIT-NOTE-08: tên tàu, ETD, ETA của dòng READY, cũng để ngoài `items`.
+    vessels: dict[Any, dict[str, str]] = {}
     skipped_out_of_scope = 0
     for source in snapshot["rows"]:
         if not isinstance(source, dict):
@@ -245,11 +247,15 @@ def build_queue(snapshot: dict[str, Any], customers: list[dict[str, Any]], basel
         consignee = str(source.get("consignee") or "").strip()
         if status == "READY" and consignee:
             consignees[source.get("source_row")] = consignee
+        ship = {key: str(source.get(key) or "") for key in ("vessel", "etd", "eta")}
+        if status == "READY" and any(ship.values()):
+            vessels[source.get("source_row")] = ship
     return {"source": snapshot.get("source"), "snapshot_sha256": snapshot["sha256"],
             "snapshot_created_at": (snapshot.get("runner") or {}).get("created_at"),
             "baseline_cutover_id": baseline["cutover_id"], "items": items,
             "row_count": len(items), "ready_count": 0, "review_count": len(items),
             "skipped_out_of_scope": skipped_out_of_scope, "booking_prices": booking_prices, "consignees": consignees,
+            "vessels": vessels,
             "source_drop": snapshot.get("source_drop"), "name_variants": name_variants}
 
 
@@ -572,7 +578,7 @@ def live_trips(ledger: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def sole_source_rows(queue: dict[str, Any], ledger: dict[str, Any], trips: list[dict[str, Any]]) -> dict[int, Any]:
-    """Mã chuyến → số dòng nguồn, chỉ khi ghép chắc (GIA-BOOKING-01, CONSIGNEE-01).
+    """Mã chuyến → số dòng nguồn, chỉ khi ghép chắc (GIA-BOOKING-01, CONSIGNEE-01, DEBIT-NOTE-08).
 
     Ghép theo NGUON-CHUYEN-01 (1): cùng container, ngày lệch không quá 3 ngày, với dòng hàng chờ READY đã gắn đúng sổ này.
     Chuyến ghép đúng một dòng nguồn và dòng đó cũng chỉ ghép một chuyến trong `trips`: nhiều dòng hay nhiều chuyến thì không

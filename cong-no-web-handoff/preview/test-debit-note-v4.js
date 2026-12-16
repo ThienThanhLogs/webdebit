@@ -617,6 +617,37 @@ test('Sổ có cột Cước tàu: bản in và Excel ghi cước tàu chữ xá
   for (const code of [...model.DN_FEES.map(fee => fee.code), 'CUSTOMS', 'DOMESTIC']) assert.ok(config.fees[code]?.en && config.fees[code]?.cn, `debit-note-config.default.json thiếu tên in của ${code}`);
 });
 
+test('Tên tàu, ETD, ETA từ booking (DEBIT-NOTE-08): Vessel thay Line và Shipper, cột chữ theo thứ tự file Excel khách đang nhận; thiếu thì để trống và đếm', () => {
+  const xlsx = require('./debit-note-v4-xlsx.js');
+  const heads = doc => [...v4.pageHtml(doc, 'single', doc.rows).split('data-row')[0].matchAll(/font-weight: 700[^>]*>([^<]+)<\/span><span style="display: block">/g)].map(match => match[1]);
+  const COMMON = ['Loading place', 'POD', 'Unit price', 'Other fees', 'Customs service', 'Inland transport', 'Ocean freight (paid by customer)', 'VAT 8%', 'Amount'];
+  // Máy chủ không gửi phần `vessel`, hay tháng chưa chuyến nào ghép được: bảng như trước, không báo thiếu.
+  for (const vessel of [undefined, null, { trips: {} }]) {
+    const doc = buildOcean({ ...oceanLedger(), vessel });
+    assert.deepEqual([doc.vessel, doc.vesselMissing, doc.vesselUnread], [false, 0, false]);
+    assert.deepEqual(heads(doc), ['No.', 'Container no.', 'Line', 'Shipper', 'Loading date', ...COMMON]);
+  }
+  assert.equal(buildOcean({ ...oceanLedger(), vessel: { unavailable: true, trips: {} } }).vesselUnread, true);
+
+  const doc = buildOcean({ ...oceanLedger(), vessel: { trips: { 1: { vessel: 'TAU THU 1766-016N', etd: '2026-11-04', eta: '2026-12-03' }, 2: { vessel: 'TAU HAI 002N', etd: '2026-11-05', eta: '' } } },
+    adjustments: [{ month: '2026-11-01', amount_vnd: '700000', note: 'Phí gộp' }] });
+  assert.equal(doc.vessel, true);
+  assert.equal(doc.vesselMissing, 3, 'chuyến 2 thiếu ETA, chuyến 3 và 4 chưa có gì; dòng phí lẻ không tính');
+  assert.deepEqual(heads(doc), ['No.', 'Container no.', 'Vessel', 'Loading date', 'ETD', 'ETA', ...COMMON]);
+  const html = v4.pageHtml(doc, 'single', doc.rows);
+  assert.match(html, />TAU<\/span> <span style="white-space: nowrap">THU<\/span> <span style="white-space: nowrap">1766-016N<\/span><\/span><span style="[^"]*">02 Nov 2026<\/span><span style="[^"]*">04 Nov<\/span><span style="[^"]*">03 Dec<\/span>/);
+  assert.match(html, />03 Nov 2026<\/span><span style="[^"]*">05 Nov<\/span><span style="[^"]*"><\/span>/);
+  assert.match(html, /grid-column: 2 \/ 4; padding-left: 10px/);   // dòng phí lẻ trải tới hết Vessel
+  assert.match(html, /grid-column: 1 \/ 9">Total,/);
+  assert.deepEqual(v4.checks({ ...doc, showAccount: false }), []);
+  // Excel cùng cột với bản in; ETD, ETA là ngày thật; Total gộp A–H; dòng phí lẻ không có ngày tàu.
+  const sheet = readSheet(unzip(xlsx.xlsx(doc))['xl/worksheets/sheet1.xml']), header = rowOf(sheet.find('Amount\n金额'));
+  assert.deepEqual([...'ABCDEFGHIJKLMNO'].map(col => sheet.text(`${col}${header}`).split('\n')[0]), ['No.', 'Container no.', 'Vessel', 'Loading date', 'ETD', 'ETA', ...COMMON]);
+  const serial = iso => String((Date.parse(iso) - Date.UTC(1899, 11, 30)) / 86400000);
+  assert.deepEqual([...'BCDEF'].map(col => sheet.text(`${col}${header + 1}`)), ['TGHU0000001', 'TAU THU 1766-016N', serial('2026-11-02'), serial('2026-11-04'), serial('2026-12-03')]);
+  assert.ok(sheet.merges.includes(`A${header + doc.rows.length + 1}:H${header + doc.rows.length + 1}`), sheet.merges.join(' '));
+});
+
 test('Số debit note (VAT-DEBIT-01): đuôi là số cuối tên sổ, không có số thì 001', () => {
   assert.equal(model.suggestNumber('HTH', '2026-11', 'DUONG BO KHACH 324'), 'HTH-2611-324');
   assert.equal(model.suggestNumber('HTH', '2026-11', 'KHACH 7 '), 'HTH-2611-007');

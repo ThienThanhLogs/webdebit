@@ -13,6 +13,8 @@ tab CONT_NGUON đọc ngày 2/12/2026, để đổi nguồn là thay đổi 0 ch
 - ô đọc chữ hiển thị (FORMATTED_VALUE): IMPORTRANGE mang cả định dạng số sang, nên ô chữ mà Sheet tự hiểu thành ngày (nhiệt độ
   "7/30", chủ hàng gõ như ngày) hiện ở CONT_NGUON đúng như ở file booking; riêng cột "NGÀY…" đọc giá trị gốc (UNFORMATTED_VALUE,
   ngày là số) rồi đổi ra dd/mm/yyyy như cột ngày của CONT_NGUON, kể cả số 0 thành 30/12/1899 ở bảng đếm cuối tab;
+- tên tàu, ETD, ETA (DEBIT-NOTE-08): đối tác chỉ ghi ở dòng đầu nhóm cùng tàu, các dòng dưới lấy theo nhóm (`follow_ship`); ETD, ETA
+  cũng đọc giá trị gốc vì chữ hiển thị là "4.11", không có năm;
 - hai lượt đọc đó không cùng một lúc: cột "SỐ CONT" của hai lượt phải khớp từng dòng, không thì file vừa chèn, xóa hay xếp lại dòng
   giữa hai lượt và ghép lại sẽ gán ngày của dòng này cho chuyến khác; đọc lại một lần, vẫn lệch thì dừng (`read_grids`).
 
@@ -50,6 +52,14 @@ SEA_COLUMNS = {"container": "SỐ CONT", "owner": "CHỦ HÀNG", "date": "NGÀY 
 # cột giá là "GIÁ + NEO + ĐIỆN + GHÉP" (không bắt "ĐƠN GIÁ/…").
 SEA_OPTIONAL = {"nha_xe": r"NHÀ XE", "seal": r"SỐ SEAL", "nhiet_do": r"TEMP?/VENT.*", "ten_tau": r"TÊN TÀU",
                 "booking_price": r"GIÁ( \+.*)?", "consignee": r"CONSIGNEE"}
+# DEBIT-NOTE-08: ETD, ETA của tab tháng, chỉ để tính `vessel`, `etd`, `eta` của dòng; tab thiếu cột thì để trống.
+SHIP_DATES = {"etd": "ETD", "eta": "ETA"}
+# Ô TÊN TÀU còn là chỗ đối tác ghi chú ("DELAY 17-19/11", "SOONER 29-28/11", "MỚI ADD", "CÓ HOÁ ĐƠN ĐẦU VÀO"). Tên tàu thật luôn là chữ
+# không dấu và kết thúc bằng số chuyến có chữ số ("WAN HAI 283 N122"); đo cả 13 tab 12/2025–12/2026 ngày 16/12/2026.
+VESSEL = re.compile(r"[A-Z0-9][A-Z0-9 ./&'-]* (?=[A-Z0-9./-]*\d)[A-Z0-9./-]{2,}")
+VESSEL_NOTE = re.compile(r"^(DELAY|SOONER|EARLY|HOLD|ADD|PKL|XK|UTXK)\b|\d ?[-/] ?\d+ ?/ ?\d")
+# Dòng lấy theo nhóm chỉ nhận khi tàu chạy từ ngày đóng hàng tới 21 ngày sau; ngoài khoảng đó là nhóm mới chưa ai điền tàu.
+SHIP_LEAD_DAYS = 21
 # CAU_HINH!X12:Y23 của CHAU_HAO ngày 2/12/2026, xét từ trên xuống; trống → "(CHƯA GHI)", không khớp → "KHÁC".
 COMMODITY_KEYWORDS = (("BANANA", "CHUỐI"), ("DURIAN", "SẦU RIÊNG"), ("COCONUT", "DỪA"), ("MANGO", "XOÀI"),
                       ("JACKFRUIT", "MÍT"), ("POMELO|GRAPEFRUIT", "BƯỞI"), ("LONGAN", "NHÃN"), ("GINGER", "GỪNG"),
@@ -87,10 +97,11 @@ def _cell(grid: list[list[Any]], r: int, c: int) -> Any:
 
 
 def text_grid(shown: list[list[Any]], raw: list[list[Any]]) -> list[list[str]]:
-    """Lưới chữ như CONT_NGUON hiện: chữ hiển thị (`shown`), riêng cột có tên bắt đầu "NGÀY" lấy số ngày gốc (`raw`) ra dd/mm/yyyy."""
+    """Lưới chữ như CONT_NGUON hiện: chữ hiển thị (`shown`), riêng cột có tên bắt đầu "NGÀY" và ETD, ETA lấy số ngày gốc (`raw`) ra
+    dd/mm/yyyy."""
     if not shown:
         return []
-    dates = {i for i, cell in enumerate(shown[0]) if header_name(cell).startswith("NGÀY")}
+    dates = {i for i, cell in enumerate(shown[0]) if header_name(cell).startswith("NGÀY") or header_name(cell) in SHIP_DATES.values()}
     grid = [[cell_text(cell) for cell in shown[0]]]
     for r in range(1, max(len(shown), len(raw))):
         width = max(len(shown[r]) if r < len(shown) else 0, len(raw[r]) if r < len(raw) else 0)
@@ -136,6 +147,34 @@ def month_tabs(titles: list[str]) -> list[str]:
     return [found[key] for key in sorted(found)]
 
 
+def vessel_name(text: str) -> str:
+    """Tên tàu kèm số chuyến ("WAN HAI 283 N122"); ô trống hay ghi chú thì chuỗi rỗng."""
+    name = header_name(text)
+    return name if VESSEL.fullmatch(name) and not VESSEL_NOTE.search(name) else ""
+
+
+def follow_ship(group: dict[str, Any] | None, cell: dict[str, str]) -> tuple[dict[str, Any], dict[str, str]]:
+    """Nhóm cùng tàu sau dòng này và tên tàu, ETD, ETA của chính dòng (DEBIT-NOTE-08).
+
+    Đối tác xếp các dòng cùng tàu liền nhau, ghi tên tàu và ETD ở dòng đầu, ghi ETA lại khi cảng đến khác. Nhóm mới bắt đầu ở dòng có
+    tên tàu khác, đổi hãng tàu, hay tự ghi ETD khác (tàu khác chưa ghi tên). ETA chỉ theo dòng cùng cảng đến. Không chắc thì để trống."""
+    name, carrier, port = vessel_name(cell["ten_tau"]), header_name(cell["carrier"]), header_name(cell["destination"])
+    etd, eta = connector.parse_date(cell["etd"]) or "", connector.parse_date(cell["eta"]) or ""
+    if (group is None or group["carrier"] != carrier or (name and name != group["vessel"])
+            or (etd and group["etd"] and etd != group["etd"])):
+        group = {"carrier": carrier, "vessel": name, "etd": "", "eta": {}}
+    group["etd"] = group["etd"] or etd
+    if eta:
+        group["eta"][port] = eta
+    ship = {"vessel": group["vessel"], "etd": group["etd"], "eta": group["eta"].get(port, "")}
+    if not (name or etd):
+        packed = connector.parse_date(cell["date"])
+        lead = (dt.date.fromisoformat(ship["etd"]) - dt.date.fromisoformat(packed)).days if ship["etd"] and packed else -1
+        if not 0 <= lead <= SHIP_LEAD_DAYS:
+            ship = {"vessel": "", "etd": "", "eta": eta}
+    return group, ship
+
+
 def parse_month_rows(tab: str, grid: list[list[str]]) -> tuple[list[dict[str, Any]], set[str]]:
     """Dòng chuyến của một tab tháng từ lưới `text_grid` (chưa gán source_row và trạng thái) và các cột tùy chọn tab có."""
     if len(grid) < 2:   # tab mới tạo chưa có dòng: không có chuyến, không phải lỗi
@@ -146,9 +185,12 @@ def parse_month_rows(tab: str, grid: list[list[str]]) -> tuple[list[dict[str, An
     index = {field: header.index(name) for field, name in SEA_COLUMNS.items()}
     extra = {field: next(i for i, name in enumerate(header) if re.fullmatch(pattern, name))
              for field, pattern in SEA_OPTIONAL.items() if any(re.fullmatch(pattern, name) for name in header)}
-    rows = []
+    ship_dates = {field: header.index(name) for field, name in SHIP_DATES.items() if name in header}
+    blank = dict.fromkeys(("ten_tau", *SHIP_DATES), "")
+    rows, group = [], None
     for line, raw in enumerate(grid[1:], start=2):
-        cell = {field: raw[i] if i < len(raw) else "" for field, i in {**index, **extra}.items()}
+        cell = {**blank, **{field: raw[i] if i < len(raw) else "" for field, i in {**index, **extra, **ship_dates}.items()}}
+        group, ship = follow_ship(group, cell)
         container, owner = connector.normalize_container(cell["container"]), clean_owner(cell["owner"])
         if not (container or owner or cell["date"]):
             continue
@@ -161,6 +203,7 @@ def parse_month_rows(tab: str, grid: list[list[str]]) -> tuple[list[dict[str, An
             "customer_name": owner, "durian_type": connector.durian_type(cell["product_name"], kind), "commodity": kind,
             "source_tab": tab, "source_line": str(line), "source_flag": "",
             **{field: cell.get(field, "").strip() for field in connector.OPTIONAL_SOURCE_COLUMNS},
+            **ship,
         })
     return rows, set(extra)
 
