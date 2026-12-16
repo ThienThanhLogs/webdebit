@@ -6959,6 +6959,7 @@ const SoKhachV7ImageViewerHtml = (() => {
     minus: '<path d="M5 12h14"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
     imagePlus: '<path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/><circle cx="9" cy="9" r="2"/>',
+    clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
     folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
     calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
     cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
@@ -7083,14 +7084,14 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
 
   // Số ảnh đã lưu của một phiếu: thẻ Trao đổi, Hồ sơ của trang khách chỉ hiện nút 📎 cho phiếu có ảnh (không đính ảnh ở đó).
   ctx.imageCount = pid => saved.get(pid)?.length ?? 0;
-  // Nút 📎 cạnh số tiền phiếu đã ghi (không áp cho khoản cấn trừ đi và khoản thu sổ gốc).
+  // Nút kẹp giấy cạnh số tiền phiếu đã ghi (không áp cho khoản cấn trừ đi và khoản thu sổ gốc).
   ctx.imageClip = receipt => {
     if (!receipt?.pid || receipt.outgoing) return '';
     const count = saved.get(receipt.pid)?.length ?? 0;
     if (!count && isVoided(receipt)) return '';
     return count
-      ? `<button type="button" class="image-clip" data-pid="${escape(receipt.pid)}" aria-label="Xem ${count} ảnh chứng từ phiếu ${escape(receipt.pid)}">📎 ${count}</button>`
-      : `<button type="button" class="image-clip none" data-pid="${escape(receipt.pid)}" aria-label="Đính ảnh chứng từ cho phiếu ${escape(receipt.pid)}" title="Đính ảnh">📎</button>`;
+      ? `<button type="button" class="image-clip" data-pid="${escape(receipt.pid)}" aria-label="Xem ${count} ảnh chứng từ phiếu ${escape(receipt.pid)}" title="Xem ${count} ảnh chứng từ">${icon('clip', 16)}<span>${count}</span></button>`
+      : `<button type="button" class="image-clip none" data-pid="${escape(receipt.pid)}" aria-label="Đính ảnh chứng từ cho phiếu ${escape(receipt.pid)}" title="Đính ảnh">${icon('clip', 16)}</button>`;
   };
 
   // Chỗ dán ảnh trong khung nhập phiếu (trên nút Ghi phiếu): ảnh vừa dán (bấm để xem lớn), ô nét đứt chọn ảnh, phím Ctrl + V,
@@ -7209,7 +7210,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ImageViewerHtml;
     }
     renderView();
     const missing = list.length - stored;
-    return missing ? `Phiếu đã ghi đúng số tiền, nhưng còn ${missing} ảnh chưa lưu: bấm 📎 của phiếu ${pid} rồi dán lại ảnh.`
+    return missing ? `Phiếu đã ghi đúng số tiền, nhưng còn ${missing} ảnh chưa lưu: bấm nút kẹp giấy của phiếu ${pid} rồi dán lại ảnh.`
       : `Kèm ${stored} ảnh.${warnings.length ? ` ${warnings[0]}` : ''}`;
   };
 
@@ -12219,14 +12220,19 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
         + `aria-label="Thêm tham chiếu ${escape(receipt.pid)}"></small>`;
   };
   // DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền một lần (như Sheet); phần trừ nợ từng tháng chỉ ghi chữ nhỏ,
-  // và chỉ ghi khi phiếu trừ nợ tháng khác tháng của ngày thu hoặc chia nhiều tháng. Mỗi tháng một dòng, số thẳng cột để cộng nhẩm.
+  // và chỉ ghi khi phiếu trừ nợ tháng khác tháng của ngày thu hoặc chia nhiều tháng. SO-GON-08 (24): các cặp tháng và số nằm
+  // ngang, cặp nào cũng cùng bề ngang nên thẳng cột giữa các phiếu; tháng cùng năm với tháng đang xem ghi gọn "T8" như dải tháng,
+  // khác năm mới ghi "T12/2025". Chữ "Trừ nợ" đã ở tiêu đề cột, chỉ điện thoại (không có tiêu đề cột) mới hiện trước cặp đầu.
   const allocationInline = (receipt, key) => {
     const lines = receipt.voided_by_event == null ? receipt.lines ?? [] : [];
-    if (!lines.length || lines.every(line => monthKey(line.month) === key)) return '';
-    const part = line => `<span class="alloc-line"><span>${line.kind === 'advance' ? 'Ứng trước' : `T${escape(monthLabel(monthKey(line.month)))}`}</span>`
+    // Phiếu trừ đúng nợ tháng của mình: dưới tiêu đề cột mà để trống thì trông như thiếu số liệu, nên vẫn ghi "T9" (điện thoại ẩn).
+    const own = lines.every(line => monthKey(line.month) === key);
+    if (!lines.length || (own && (receipt.outgoing || lines.every(line => line.kind === 'advance')))) return '';
+    const short = month => (month.slice(0, 4) === key.slice(0, 4) ? `T${Number(month.slice(5))}` : `T${monthLabel(month)}`);
+    const part = line => `<span class="alloc-line"><span>${line.kind === 'advance' ? 'Ứng trước' : escape(short(monthKey(line.month)))}</span>`
       + `${lines.length > 1 ? ` <span class="alloc-sum">${fmt(line.amount_vnd)}</span>` : ''}</span>`;
     const label = lines.some(line => line.kind !== 'advance') ? '<span class="alloc-label">Trừ nợ</span> ' : '';
-    return `<small class="receipt-allocation">${label}<span class="alloc-lines">${lines.map(part).join(' ')}</span></small>`;
+    return `<small class="receipt-allocation${own ? ' own-month' : ''}">${label}<span class="alloc-lines">${lines.map(part).join(' ')}</span></small>`;
   };
   const methodText = (receipt, voided, plain) => voided ? 'ĐÃ HỦY' : receipt.line.kind === 'advance' ? 'ỨNG TRƯỚC' : plain;
   function payCells(receipt, key) {
@@ -12235,8 +12241,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const dateCell = `<td class="pay pay-start receipt receipt-edit${voided ? ' voided' : ''}" data-pid="${escape(receipt.pid)}" data-field="date"`
       + `${offsetAttrs(receipt)} tabindex="${tab}">${escape(dateText(receipt.date))}</td>`;
     const methodCell = receipt.offset_pair_id != null
-      ? `<td class="pay offset-method${voided ? ' voided-method' : ''}">${escape(methodText(receipt, voided, 'CẤN TRỪ'))}${offsetLink(receipt)}</td>`
-      : `<td class="pay receipt receipt-edit${voided ? ' voided-method' : ''}" data-pid="${escape(receipt.pid)}" data-field="method" tabindex="${tab}">`
+      ? `<td class="pay pay-method offset-method${voided ? ' voided-method' : ''}">${escape(methodText(receipt, voided, 'CẤN TRỪ'))}${offsetLink(receipt)}</td>`
+      : `<td class="pay pay-method receipt receipt-edit${voided ? ' voided-method' : ''}" data-pid="${escape(receipt.pid)}" data-field="method" tabindex="${tab}">`
         + `${escape(methodText(receipt, voided, receipt.method))}</td>`;
     const amountCell = `<td class="pay num pay-amount${voided ? ' voided' : ''}">`
       + `<span class="receipt-money"><span class="receipt-sum">${fmt(receipt.line.amount_vnd)}</span>${ctx.imageClip?.(receipt) ?? ''}</span></td>`;
@@ -12259,7 +12265,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const note = sheetDate(r.note);
     const noteText = [read.rest, r.note && r.note !== r.raw_date && (note.day !== day || note.rest) ? r.note : ''].filter(Boolean).join(' · ');
     const deleteCell = `<td class="pay pay-act">${rowMore('legacy', receipt.id, `khoản thu sổ gốc ${fmt(receipt.source_total_vnd)}`, { locked })}</td>`;
-    // SK-N9 (audit 25/11/2026): ô trống ghi rõ thay hai dấu "–" không tên — bảng phiếu không có hàng tiêu đề.
+    // SK-N9 (audit 25/11/2026): ô trống ghi rõ thay hai dấu "–" không tên.
     const dayCell = day ? cell(day, 'pay pay-start')
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
     const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu">Sổ gốc</td>';
@@ -12495,9 +12501,13 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // SK-G5 (audit 25/11/2026): tháng chưa có phiếu nói một lần, không kèm cả "· 0 phiếu" lẫn "Chưa có phiếu thu".
     const payCount = legacy.filter(line => line.receipt).length + receipts.filter(row => row.voided_by_event == null).length;
     const payBlock = `<tr class="month-pay"><td colspan="${columns.count()}"><div class="pay-block">`
-      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count">· ${payCount ? `${payCount} phiếu` : 'chưa có phiếu thu'}</span></div>`
+      + `<div class="pay-head">Khách trả trong tháng${payCount ? ` <span class="pay-count">· ${payCount} phiếu</span>` : ''}</div>`
+      + (payCount ? '' : '<p class="pay-none">Chưa có phiếu thu trong tháng này</p>')
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
-      + `<colgroup><col style="width:84px"><col style="width:104px"><col><col style="width:112px"><col style="width:104px"><col class="pay-act-col"></colgroup><tbody>${pays}</tbody></table></div></td></tr>`;
+      + '<colgroup><col class="pay-date-col"><col class="pay-method-col"><col class="pay-ref-col"><col class="pay-alloc-col"><col class="pay-amount-col"><col class="pay-act-col"></colgroup>'
+      // SO-GON-08 (24): tiêu đề cột nói một lần cho cả bảng, dòng phiếu không lặp chữ "Trừ nợ".
+      + `${payCount ? '<thead><tr><th scope="col">Ngày trả</th><th scope="col">Hình thức</th><th scope="col">Tham chiếu</th><th scope="col">Trừ nợ tháng</th><th scope="col" class="num">Số tiền</th><td></td></tr></thead>' : ''}`
+      + `<tbody>${pays}</tbody></table></div></td></tr>`;
     const missing = trips.filter(row => row.is_missing_price && row.status === 'confirmed').length
       + legacy.filter(line => line.trip && line.trip.current?.unit_price_vnd == null && (line.trip.d.flags ?? []).includes('MISSING_PRICE')).length;
     const badge = missing ? `<button type="button" class="month-missing" data-missing-month="${escape(key)}" title="Xem ${missing} chuyến chưa có giá">ⓘ ${missing} chưa giá</button>` : '';

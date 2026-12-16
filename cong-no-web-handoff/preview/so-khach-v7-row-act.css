@@ -17,6 +17,8 @@
 :is(.ledger,.ledger-head) .columns th.amount-h,.trip-list td.trip-amount,.ledger tr.subtotal td.amount-total,
 .ledger tr.adjustment>td.num:last-child{padding-right:42px}
 .pay-list td.pay-act:has(>.row-more){padding:0}
+/* Dòng phiếu cao hai ba hàng chữ: ⋯ đứng ngang hàng chữ đầu, cùng dòng với số tiền. */
+.pay-list td.pay-act>.row-more{top:1px;transform:none}
 .row-more{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:30px;height:30px;padding:0;
   border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);cursor:pointer}
 .row-more svg{width:18px;height:18px;fill:currentColor}

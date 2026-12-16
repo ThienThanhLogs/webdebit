@@ -26,14 +26,19 @@
         + `aria-label="Thêm tham chiếu ${escape(receipt.pid)}"></small>`;
   };
   // DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền một lần (như Sheet); phần trừ nợ từng tháng chỉ ghi chữ nhỏ,
-  // và chỉ ghi khi phiếu trừ nợ tháng khác tháng của ngày thu hoặc chia nhiều tháng. Mỗi tháng một dòng, số thẳng cột để cộng nhẩm.
+  // và chỉ ghi khi phiếu trừ nợ tháng khác tháng của ngày thu hoặc chia nhiều tháng. SO-GON-08 (24): các cặp tháng và số nằm
+  // ngang, cặp nào cũng cùng bề ngang nên thẳng cột giữa các phiếu; tháng cùng năm với tháng đang xem ghi gọn "T8" như dải tháng,
+  // khác năm mới ghi "T12/2025". Chữ "Trừ nợ" đã ở tiêu đề cột, chỉ điện thoại (không có tiêu đề cột) mới hiện trước cặp đầu.
   const allocationInline = (receipt, key) => {
     const lines = receipt.voided_by_event == null ? receipt.lines ?? [] : [];
-    if (!lines.length || lines.every(line => monthKey(line.month) === key)) return '';
-    const part = line => `<span class="alloc-line"><span>${line.kind === 'advance' ? 'Ứng trước' : `T${escape(monthLabel(monthKey(line.month)))}`}</span>`
+    // Phiếu trừ đúng nợ tháng của mình: dưới tiêu đề cột mà để trống thì trông như thiếu số liệu, nên vẫn ghi "T9" (điện thoại ẩn).
+    const own = lines.every(line => monthKey(line.month) === key);
+    if (!lines.length || (own && (receipt.outgoing || lines.every(line => line.kind === 'advance')))) return '';
+    const short = month => (month.slice(0, 4) === key.slice(0, 4) ? `T${Number(month.slice(5))}` : `T${monthLabel(month)}`);
+    const part = line => `<span class="alloc-line"><span>${line.kind === 'advance' ? 'Ứng trước' : escape(short(monthKey(line.month)))}</span>`
       + `${lines.length > 1 ? ` <span class="alloc-sum">${fmt(line.amount_vnd)}</span>` : ''}</span>`;
     const label = lines.some(line => line.kind !== 'advance') ? '<span class="alloc-label">Trừ nợ</span> ' : '';
-    return `<small class="receipt-allocation">${label}<span class="alloc-lines">${lines.map(part).join(' ')}</span></small>`;
+    return `<small class="receipt-allocation${own ? ' own-month' : ''}">${label}<span class="alloc-lines">${lines.map(part).join(' ')}</span></small>`;
   };
   const methodText = (receipt, voided, plain) => voided ? 'ĐÃ HỦY' : receipt.line.kind === 'advance' ? 'ỨNG TRƯỚC' : plain;
   function payCells(receipt, key) {
@@ -42,8 +47,8 @@
     const dateCell = `<td class="pay pay-start receipt receipt-edit${voided ? ' voided' : ''}" data-pid="${escape(receipt.pid)}" data-field="date"`
       + `${offsetAttrs(receipt)} tabindex="${tab}">${escape(dateText(receipt.date))}</td>`;
     const methodCell = receipt.offset_pair_id != null
-      ? `<td class="pay offset-method${voided ? ' voided-method' : ''}">${escape(methodText(receipt, voided, 'CẤN TRỪ'))}${offsetLink(receipt)}</td>`
-      : `<td class="pay receipt receipt-edit${voided ? ' voided-method' : ''}" data-pid="${escape(receipt.pid)}" data-field="method" tabindex="${tab}">`
+      ? `<td class="pay pay-method offset-method${voided ? ' voided-method' : ''}">${escape(methodText(receipt, voided, 'CẤN TRỪ'))}${offsetLink(receipt)}</td>`
+      : `<td class="pay pay-method receipt receipt-edit${voided ? ' voided-method' : ''}" data-pid="${escape(receipt.pid)}" data-field="method" tabindex="${tab}">`
         + `${escape(methodText(receipt, voided, receipt.method))}</td>`;
     const amountCell = `<td class="pay num pay-amount${voided ? ' voided' : ''}">`
       + `<span class="receipt-money"><span class="receipt-sum">${fmt(receipt.line.amount_vnd)}</span>${ctx.imageClip?.(receipt) ?? ''}</span></td>`;
@@ -66,7 +71,7 @@
     const note = sheetDate(r.note);
     const noteText = [read.rest, r.note && r.note !== r.raw_date && (note.day !== day || note.rest) ? r.note : ''].filter(Boolean).join(' · ');
     const deleteCell = `<td class="pay pay-act">${rowMore('legacy', receipt.id, `khoản thu sổ gốc ${fmt(receipt.source_total_vnd)}`, { locked })}</td>`;
-    // SK-N9 (audit 25/11/2026): ô trống ghi rõ thay hai dấu "–" không tên — bảng phiếu không có hàng tiêu đề.
+    // SK-N9 (audit 25/11/2026): ô trống ghi rõ thay hai dấu "–" không tên.
     const dayCell = day ? cell(day, 'pay pay-start')
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
     const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu">Sổ gốc</td>';
