@@ -10,7 +10,7 @@ việc của người dùng: tin @nhắc tên nick là nhắc một người th�
 Từ 16/12/2026 có khóa Gemini thì `loc_gemini.LocGemini` quyết trước, Haiku ở file này chỉ trả lời khi Gemini lỗi; không có khóa thì Haiku
 quyết như trên. Luật quanh bộ lọc (số lượt, ngữ cảnh, nhật ký, nhớ bot khác) ở đây dùng chung cho cả hai.
 
-Chi phí: lời dặn chừng 600 token, ngữ cảnh và tin chừng 200 token, nhãn chừng 20 token → chừng 0,0001 USD một tin.
+Chi phí đo 16/12/2026 (`so_loc.py`): chừng 0,00004 USD một tin.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ TIMEOUT_SECONDS = 15.0
 CONTEXT_ROWS = 3           # số tin nhóm ngay trước đưa kèm
 CONTEXT_CHARS = 300        # mỗi tin ngữ cảnh cắt còn chừng này chữ
 BOT_CONTEXT_CHARS = 1500   # câu bot trả lời cắt dài hơn: người hỏi tiếp hay hỏi một chữ ở cuối câu trả lời (11/12/2026)
-MAX_CHECKING = 3           # mỗi nhóm tối đa 3 tin đang lọc cùng lúc; hơn nữa (nhóm nhắn dồn) thì bỏ, không lọc
+MAX_CHECKING = 3           # mỗi nhóm tối đa 3 tin đang lọc cùng lúc; tin thứ tư chờ tới lượt (trước 16/12/2026 bị bỏ, mất cả câu hỏi thật)
 MAX_PER_MINUTE = 20        # mỗi nhóm tối đa 20 lượt lọc mỗi phút; hơn nữa thì bỏ (`dang_ban`)
 OWNER_NOTE = "Lưu ý: tin có @nhắc tên chủ nick (một người thật, không phải bot)."
 FOLLOW_NOTE = "Lưu ý: người gửi tin này vừa được bot trả lời trong 10 phút qua."
@@ -146,11 +146,11 @@ def context_of(service, msg: protocol.Message) -> list[tuple[str, str]]:
 
 
 def _busy(service, thread_id: str, now: float) -> bool:
-    """Nhóm đang có 3 tin lọc dở hay đã lọc 20 tin trong phút qua; không thì ghi một lượt lọc."""
+    """Nhóm đã lọc 20 tin trong phút qua; không thì ghi một lượt lọc."""
     times = service._check_times.setdefault(thread_id, collections.deque())
     while times and now - times[0] >= 60:
         times.popleft()
-    if service._checking.get(thread_id, 0) >= MAX_CHECKING or len(times) >= MAX_PER_MINUTE:
+    if len(times) >= MAX_PER_MINUTE:
         return True
     times.append(now)
     return False
@@ -165,15 +165,16 @@ async def judge(service, user, msg: protocol.Message, question: str) -> Verdict:
     elif _busy(service, msg.thread_id, started):
         verdict = Verdict(False, "dang_ban")
     else:
-        service._checking[msg.thread_id] = service._checking.get(msg.thread_id, 0) + 1
         try:
-            context = await asyncio.to_thread(context_of, service, msg)   # đọc file hộp thư ngoài vòng sự kiện
+            context = await asyncio.to_thread(context_of, service, msg)   # đọc file hộp thư ngoài vòng sự kiện, trước khi chờ chỗ
             followed = service.brain.related_recently(msg, started, core.FOLLOW_SECONDS)
-            verdict = await asyncio.to_thread(service.loc, question, context, service.brain.owner_named(msg), followed)
-        finally:
-            service._checking[msg.thread_id] -= 1
+            async with service._checking.setdefault(msg.thread_id, asyncio.Semaphore(MAX_CHECKING)):
+                verdict = await asyncio.to_thread(service.loc, question, context, service.brain.owner_named(msg), followed)
+        except Exception:  # noqa: BLE001 - lỗi ngoài dự tính (đĩa đầy, chữ lạ): vẫn im, nhưng có dòng nhật ký và bộ đếm để thấy
+            verdict = Verdict(False, "loi")
     now = service.clock()
-    if not verdict.related and verdict.reason == "bot_khac":
+    # Haiku đỡ thay lúc Gemini lỗi thì không nhớ: nó không có mức chắc, nhận nhầm người thật là bot thì mất tin của họ 24 giờ.
+    if not verdict.related and verdict.reason == "bot_khac" and not verdict.gemini_error:
         service.brain.mark_bot(msg, now)
         service.save_memory()
     outcome = "lien_quan" if verdict.related else "bo_qua" if verdict.reason in REASONS else "loc_loi"

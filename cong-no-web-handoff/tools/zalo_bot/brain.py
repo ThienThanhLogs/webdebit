@@ -113,7 +113,7 @@ class Service:
         self.album_wait = anh_zalo.ALBUM_WAIT
         self.photos = anh_luu.Store(cfg.state_dir / anh_luu.DIR_NAME)      # ảnh tin đi qua bot, cho trang Bot Zalo (anh_luu)
         self.loc = loc                                                     # bộ lọc tin nhóm không gọi thẳng bot; None: im
-        self._checking: dict[str, int] = {}                                # nhóm → số tin đang lọc
+        self._checking: dict[str, asyncio.Semaphore] = {}                  # nhóm → chỗ lọc (`loc_nhom.MAX_CHECKING`)
         self._check_times: dict[str, collections.deque] = {}               # nhóm → lúc các lượt lọc trong phút qua
         if self.picks.broken:
             print("zalo-bot: nhom-bat.json hỏng, coi như chưa bật nhóm nào trên trang", file=sys.stderr)

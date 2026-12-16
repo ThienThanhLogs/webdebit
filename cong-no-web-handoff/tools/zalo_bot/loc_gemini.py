@@ -67,12 +67,18 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def post(key: str, body: dict) -> object:
     """Điểm duy nhất gọi Google. Khóa đi ở header, không nằm trong URL. Lỗi nào cũng thành `AskError` có mã ngắn."""
-    request = urllib.request.Request(URL, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-                                     headers={"Content-Type": "application/json", "x-goog-api-key": key})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+    deadline = time.monotonic() + TIMEOUT_SECONDS   # `timeout` chỉ tính từng lần đọc: trả lời nhỏ giọt thì không bao giờ quá giờ
     try:
+        request = urllib.request.Request(URL, data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+                                         headers={"Content-Type": "application/json", "x-goog-api-key": key})
         with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
-            return json.loads(response.read(MAX_REPLY))
+            data = b""
+            while len(data) < MAX_REPLY and (part := response.read1(MAX_REPLY - len(data))):
+                data += part
+                if time.monotonic() > deadline:
+                    raise TimeoutError
+            return json.loads(data)
     except urllib.error.HTTPError as error:
         error.close()
         raise AskError(f"http_{error.code}") from None

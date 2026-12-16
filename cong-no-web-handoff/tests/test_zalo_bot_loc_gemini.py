@@ -34,14 +34,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         self.server.seen.append((self.path, dict(self.headers), body))
         status, headers, data, wait = self.server.answer
-        time.sleep(wait)
+        time.sleep(0 if self.server.drip else wait)
         with contextlib.suppress(OSError):   # bên gọi đã bỏ đi vì quá giờ
             self.send_response(status)
             for name, value in headers.items():
                 self.send_header(name, value)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
-            self.wfile.write(data)
+            for at in range(0, len(data), 1 if self.server.drip else len(data)):
+                self.wfile.write(data[at:at + 1] if self.server.drip else data)
+                time.sleep(wait if self.server.drip else 0)
 
     do_GET = do_POST
 
@@ -52,7 +54,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 class PostTests(unittest.TestCase):
     def setUp(self):
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.server.seen = []
+        self.server.seen, self.server.drip = [], False
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -83,6 +85,18 @@ class PostTests(unittest.TestCase):
         with patch.object(loc_gemini, "TIMEOUT_SECONDS", 0.2), self.assertRaises(loc_gemini.AskError) as caught:
             self.send(wait=0.8)
         self.assertEqual(str(caught.exception), "qua_gio")
+
+    def test_a_dripping_reply_is_late_and_half_an_emoji_is_a_code_not_a_crash(self):
+        # 16/12/2026: `timeout` của socket tính từng lần đọc, trả lời nhỏ giọt giữ người hỏi hàng chục giây; nửa emoji làm vỡ lúc mã hóa.
+        self.server.drip = True
+        started = time.monotonic()
+        with patch.object(loc_gemini, "TIMEOUT_SECONDS", 0.3), self.assertRaises(loc_gemini.AskError) as caught:
+            self.send(data=b" " * 200 + json.dumps(reply()).encode(), wait=0.05)
+        self.assertEqual(str(caught.exception), "qua_gio")
+        self.assertLess(time.monotonic() - started, 3)
+        with self.assertRaises(loc_gemini.AskError) as caught:
+            loc_gemini.post(KEY, {"input": "nợ " + chr(0xD83D)})
+        self.assertEqual(str(caught.exception), "sai_khuon")
 
     def test_an_unreachable_server_is_a_network_code(self):
         with patch.object(loc_gemini, "URL", "http://127.0.0.1:9/"), patch.object(loc_gemini, "TIMEOUT_SECONDS", 5), \
@@ -159,6 +173,13 @@ class FilterTests(unittest.TestCase):
         self.budget.add("claude-opus-5-5", {"output_tokens": 50_000}, NOW)   # đúng 1 USD
         closed = self.judge(reply(), lambda *a: self.fail("hết hạn mức thì Haiku cũng không được gọi"))
         self.assertEqual((closed.related, closed.reason, self.sent), (False, "het_han_muc", []))
+
+    def test_both_models_get_the_same_rules(self):
+        criteria = loc_gemini.QUESTIONS["lien_quan"]["criteria"]
+        for rule in (loc_nhom.SCENE, loc_nhom.RELATED_RULE, loc_nhom.OTHER_RULE):
+            self.assertIn(rule, loc_nhom.SYSTEM)
+        self.assertEqual((criteria["true_description"], criteria["false_description"]), (loc_nhom.RELATED_RULE, loc_nhom.OTHER_RULE))
+        self.assertTrue(loc_gemini.QUESTIONS["lien_quan"]["instructions"].startswith(loc_nhom.SCENE))
 
     def test_questions_follow_the_api_rules(self):
         self.assertEqual(set(loc_gemini.QUESTIONS["ly_do"]["criteria"]), set(loc_nhom.REASONS))

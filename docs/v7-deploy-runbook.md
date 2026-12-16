@@ -3256,12 +3256,12 @@ Mục nháp có `nhap`: bộ chấm bỏ qua cho tới khi người (hay Claude,
 **Bộ lọc tin nhóm bằng Gemini (16/12/2026, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#bộ-lọc-nhóm-dùng-gemini--đã-chốt-16122026)).** Không có khóa thì Haiku lọc như cũ. Khóa phải thuộc dự án Google đã bật thanh toán (gói miễn phí cho Google dùng nội dung); đặt thêm trần chi tiêu ở trang của Google. Bốn bước:
 
 1. Người dùng tự dán khóa vào terminal của mình, không qua chat: `sudo bash -c 'umask 077; read -rs k; printf "GEMINI_API_KEY=%s\n" "$k" > /etc/webdebit/zalo-bot-gemini.env'` (0600, chủ root).
-2. So hai model trên tin giả, chưa đụng bot đang chạy. Không `--yes` thì chỉ in số tin; chạy thật chừng 0,02 USD, tính riêng ở `so-loc-budget.json`. `--bo kiem` là bộ kiểm không dùng để sửa lời hỏi; `--lan 3` hỏi mỗi tin 3 lần:
+2. So hai model trên tin giả, chưa đụng bot đang chạy. Không `--yes` thì chỉ in số tin; chạy thật chừng 0,06 USD (`tat-ca` chừng 0,3 USD), tính riêng ở `so-loc-budget.json`. `--bo kiem-3` là bộ kiểm không dùng để sửa lời hỏi (các bộ khác: `chinh`, `kiem`, `kho`, `kiem-2`, `map-mo`, `ca-hai`, `tat-ca`); `--lan 3` hỏi mỗi tin 3 lần; `--cung-luc 8` hỏi 8 tin một lúc:
 
    ```bash
    systemd-run --uid=v7zalobot --gid=v7zalobot --pipe --wait -p EnvironmentFile=/etc/webdebit/zalo-bot.env \
      -p EnvironmentFile=/etc/webdebit/zalo-bot-gemini.env -p WorkingDirectory=/srv/v7/auto-releases/current/cong-no-web-handoff/tools \
-     /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.so_loc --bo kiem --lan 3 [--yes]
+     /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.so_loc --bo kiem-3 --lan 3 --cung-luc 8 [--yes]
    ```
 
    **Có `http_429` trong lần chạy này thì khóa còn ở gói miễn phí** (trần 50.000 token mỗi phút, gặp 16/12/2026): dừng, bật thanh toán cho dự án của khóa ở trang [hạn mức](https://aistudio.google.com/rate-limit) rồi chạy lại. Không bật bot với khóa miễn phí. **`http_402` là hết tiền nạp trước:** Google bắt nạp tối thiểu 5 USD ở trang [Billing](https://aistudio.google.com/billing), gắn tài khoản thanh toán thôi chưa đủ. Hộp chọn tài khoản ở đó không ghi mã, nên nhìn số thẻ trước khi trả.
@@ -3276,8 +3276,9 @@ Tắt: xóa `gemini.conf`, `daemon-reload`, `restart`; về Haiku.
 **Xem nhóm thử (bổ sung 11/12/2026, chỉ đọc, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#báo-sai-trên-zalo--đã-chốt-11122026)):** gom nhật ký và hộp thư của các nhóm bật thành từng lượt hỏi đáp, kèm báo sai ("sai…" trích tin bot). In ra màn hình, không ghi file; dữ liệu có tên khách và số tiền thật nên không chép vào repo hay nhật ký triển khai.
 
 ```bash
-cd /srv/v7/auto-releases/current/cong-no-web-handoff/tools
-sudo -n /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.xem_nhom [--tu YYYY-MM-DD] [--den YYYY-MM-DD] [--nhom <16 hex chat_id>|--tat-ca] [--json]
+sudo -n systemd-run --uid=v7zalobot --gid=v7zalobot --pipe --wait --quiet -p EnvironmentFile=/etc/webdebit/zalo-bot.env \
+  -p WorkingDirectory=/srv/v7/auto-releases/current/cong-no-web-handoff/tools \
+  /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.xem_nhom [--tu YYYY-MM-DD] [--den YYYY-MM-DD] [--nhom <16 hex chat_id>|--tat-ca] [--json]
 ```
 
 Mặc định 7 ngày gần nhất, nhóm trong mục `groups` và nhóm bật trên trang; `--tat-ca` thêm mọi nhóm có hộp thư.
