@@ -49,6 +49,7 @@ MAX_IMAGE_B64 = 2_000_000  # base64 của ảnh tối đa 1,5 MB (= doc_anh.MAX_
 MAX_IMAGE_LINE = MAX_IMAGE_B64 + 1024   # riêng dòng `image` được dài tới đây
 MAX_MENTIONS = 20
 B64 = re.compile(r"^[A-Za-z0-9+/]+={0,2}$")
+LONE_SURROGATE = re.compile(f"[{chr(0xD800)}-{chr(0xDFFF)}]")
 MAX_TEXT_IN = 4000         # ký tự câu hỏi nhận vào; dài hơn thì cắt và đánh dấu `truncated`
 MAX_TEXT_OUT = 2000        # ký tự mỗi tin gửi; bộ não tự tách trước khi gửi
 ID = re.compile(r"^[0-9A-Za-z_.:-]{1,64}$")
@@ -171,11 +172,17 @@ def _code(data: dict) -> str | None:
     return value
 
 
+def _whole(text: str) -> str:
+    """Nửa emoji (surrogate lẻ: kênh cắt tên theo đơn vị UTF-16, hay người gửi dán chữ hỏng) thành ký tự thay thế, để ghi file và gọi
+    model không vỡ ở bước mã hóa UTF-8 (16/12/2026)."""
+    return LONE_SURROGATE.sub(chr(0xFFFD), text)
+
+
 def _name(value: object) -> str | None:
     """Tên do Zalo đặt: chuỗi bỏ khoảng trắng đầu cuối, cắt `MAX_NAME`; không phải chuỗi hay rỗng thì None (không làm hỏng dòng)."""
     if not isinstance(value, str) or not value.strip():
         return None
-    return value.strip()[:MAX_NAME]
+    return _whole(value.strip()[:MAX_NAME])
 
 
 def _mentions(data: dict) -> tuple[Mention, ...]:
@@ -249,6 +256,7 @@ def parse(line: bytes) -> Hello | State | Message | Sent | GroupName | GroupPage
             raise ProtocolError("bad_text")
         if data["kind"] == "text" and not (text and text.strip()):
             raise ProtocolError("empty_text")
+        text = None if text is None else _whole(text)
         thread_type = data.get("thread_type", "user")
         if thread_type not in THREAD_TYPES:
             raise ProtocolError("bad_thread_type")

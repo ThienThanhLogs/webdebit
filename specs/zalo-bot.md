@@ -138,7 +138,7 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
   `group_cap` ghi nhật ký một lần mỗi cửa sổ.
 - **Tin chữ khác: bộ lọc** (`loc_nhom.py`), kể cả tin @nhắc chủ nick hay @All. `on_message` trả `loc` (`check`), chưa
   báo gõ; `Service` chạy `loc_nhom.run`:
-  1. Mỗi nhóm tối đa 3 tin đang lọc và 20 lượt lọc mỗi phút; hơn nữa thì bỏ (`loc_loi`, `dang_ban`).
+  1. Mỗi nhóm tối đa 3 tin đang lọc cùng lúc, tin sau chờ tới lượt; tối đa 20 lượt lọc mỗi phút, hơn nữa thì bỏ (`loc_loi`, `dang_ban`).
   2. Một lượt `claude-haiku-5-5`, `max_tokens` 128, `thinking` tắt, effort thấp, không công cụ, 15 giây; lời dặn cố định có
      `cache_control`; đầu ra JSON theo khuôn `{"nhan": "lien_quan"|"khong", "ly_do": …}` (`ly_do`: `hoi_bot`, `hoi_ve_bot`,
      `chuyen_phiem`, `bot_khac`, `tra_loi_nguoi_khac`, `khac`). Hạn mức ngày Q4 chung (`Budget`). Kèm tối đa 3 tin chữ ngay trước
@@ -148,7 +148,9 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
      tiếp, chê sai hay hỏi nghĩa một chữ trong câu vừa trả lời là liên quan ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#giọng-văn-và-bộ-lọc-trên-zalo--đã-chốt-11122026)).
      **Có `GEMINI_API_KEY`** ([chốt 16/12/2026](../docs/decisions/zalo-bot-01.md#bộ-lọc-nhóm-dùng-gemini--đã-chốt-16122026)): `loc_gemini.py` hỏi
      `gemini-decision-2` trước, cùng đầu vào, hai câu hỏi đóng: có nói với bot không (xác suất, từ 0,5 là liên quan) và `ly_do` (`bot_khac` cần từ
-     0,8). Chờ 4 giây; lỗi, quá giờ hay sai khuôn thì lượt Haiku ở trên quyết tin đó.
+     0,8). Chờ 4 giây cho cả lượt; lỗi, quá giờ hay sai khuôn thì lượt Haiku ở trên quyết tin đó, và lượt đỡ thay này không nhớ người gửi là bot.
+     Luật liên quan hay không viết một chỗ (`loc_nhom.RELATED_RULE`, `OTHER_RULE`) cho cả hai model. Haiku trả `lien_quan` mà `ly_do` không phải
+     `hoi_bot`, `hoi_ve_bot` thì tính là `khong`.
   3. Nhật ký một dòng mỗi tin lọc: `outcome` `lien_quan`, `bo_qua` hay `loc_loi`; `ly_do`; `model` đã quyết; `cost_nano_usd`; `latency_ms`;
      mã nhóm, người nhắn; `xac_suat` (Gemini); `loi_gemini` và bộ đếm `loc_gemini_loi` khi Haiku phải quyết thay. Không ghi chữ tin. Lỗi, quá giờ, JSON sai, hết hạn mức (`het_han_muc`), chưa có bộ lọc
      (`chua_co_bo_loc`) là `loc_loi`, im.

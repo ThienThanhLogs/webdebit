@@ -11,6 +11,7 @@ import datetime as dt
 import json
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -256,6 +257,9 @@ class LocNhomTests(unittest.TestCase):
             (FakeClient(json.dumps({"nhan": "co"})), loc_nhom.Verdict(False, "loi", 1000)),
             (FakeClient(json.dumps({"nhan": "khong", "ly_do": "bot_khac"})), loc_nhom.Verdict(False, "bot_khac", 1000)),
             (FakeClient(json.dumps({"nhan": "khong", "ly_do": "x"})), loc_nhom.Verdict(False, "khac", 1000)),
+            # 16/12/2026: Haiku trả lien_quan kèm lý do của nhãn khong ("ok" → lien_quan, khac): tự mâu thuẫn thì im.
+            (FakeClient(json.dumps({"nhan": "lien_quan", "ly_do": "khac"})), loc_nhom.Verdict(False, "khac", 1000)),
+            (FakeClient(json.dumps({"nhan": "lien_quan", "ly_do": "hoi_ve_bot"})), loc_nhom.Verdict(True, "hoi_ve_bot", 1000)),
         ]
         for client, expected in cases:
             with self.subTest(expected=expected):
@@ -582,6 +586,60 @@ class FilterServiceTests(unittest.TestCase):
                 run(service, kenh, [group_line("m1", "khách A còn nợ bao nhiêu")])
                 self.assertEqual((asked, [item for item in kenh.lines if item["type"] == "send"]), ([], []))
                 self.assertEqual([(row["outcome"], row["ly_do"]) for row in logs(cfg)], [("loc_loi", reason)])
+
+    def test_an_unexpected_filter_error_is_logged_and_the_next_message_still_goes_through(self):
+        answers = iter([RuntimeError("đĩa đầy"), loc_nhom.Verdict(True, "hoi_bot")])
+
+        def loc(*_):
+            got = next(answers)
+            if isinstance(got, Exception):
+                raise got
+            return got
+
+        service, cfg = make_service(lambda *a, **k: model.Answer("Xong.", "answered", body="Xong."), loc=loc)
+        kenh = FakeKenh(service, {})
+        for i in (1, 2):
+            run(service, kenh, [group_line(f"m{i}", "khách A còn nợ bao nhiêu")])
+        self.assertEqual([(row["outcome"], row.get("ly_do")) for row in logs(cfg)][:2], [("loc_loi", "loi"), ("lien_quan", "hoi_bot")])
+
+    def test_a_burst_waits_its_turn_and_loses_no_question(self):
+        # 16/12/2026: tin thứ tư tới cùng lúc từng bị bỏ im, kể cả câu hỏi thật. Giờ chờ, vẫn không quá 3 lượt model cùng lúc.
+        running, most, lock = [0], [0], threading.Lock()
+
+        def loc(*_):
+            with lock:
+                running[0] += 1
+                most[0] = max(most[0], running[0])
+            time.sleep(0.02)
+            with lock:
+                running[0] -= 1
+            return loc_nhom.Verdict(False, "khac")
+
+        service, cfg = make_service(lambda *a, **k: None, loc=loc)
+        run(service, FakeKenh(service, {}), [group_line(f"m{i}", f"câu {i}", from_id=str(3000 + i)) for i in range(12)])
+        self.assertEqual([row["outcome"] for row in logs(cfg)], ["bo_qua"] * 12)
+        self.assertEqual(most[0], loc_nhom.MAX_CHECKING)
+
+    def test_the_stand_in_filter_never_mutes_a_person_for_a_day(self):
+        calls = []
+        service, cfg = make_service(lambda *a, **k: None, loc=lambda *a: calls.append(1) or loc_nhom.Verdict(False, "bot_khac", 50, gemini_error="qua_gio"))
+        kenh = FakeKenh(service, {})
+        for i in (1, 2):
+            run(service, kenh, [group_line(f"m{i}", "nhắc tự động: mai nghỉ")])
+        self.assertEqual((len(calls), len(logs(cfg))), (2, 2))   # tin sau vẫn được lọc, không bị bỏ
+
+    def test_half_an_emoji_in_text_or_name_reaches_the_filter_whole(self):
+        # Kênh cắt tên người gửi theo đơn vị UTF-16 nên có thể chẻ đôi emoji; chữ đó từng làm vỡ lúc ghi file và gọi model.
+        half, seen = chr(0xD83D), []
+        raw = json.dumps({"v": 1, "type": "message", "msg_id": "m1", "thread_id": "7777", "from_id": "3333", "ts": int(NOW * 1000), "kind": "text",
+                          "text": "nợ khách A " + half, "thread_type": "group", "from_name": "Lan " + half}).encode()
+        service, cfg = make_service(lambda *a, **k: None, loc=lambda text, *_: seen.append(text) or loc_nhom.Verdict(False, "khac"))
+        run(service, FakeKenh(service, {}), [raw])
+        self.assertEqual(seen, ["nợ khách A " + chr(0xFFFD)])
+        self.assertEqual(protocol.parse(raw).from_name, "Lan " + chr(0xFFFD))
+        self.assertEqual(protocol.parse(line(type="message", msg_id="m2", thread_id="7777", from_id="3333", ts=int(NOW * 1000), kind="text",
+                                             text="nợ 😂")).text, "nợ 😂")
+        self.assertEqual([row["outcome"] for row in logs(cfg)], ["bo_qua"])
 
     def test_the_filter_runs_at_most_twenty_times_a_minute_per_group(self):
         calls = []

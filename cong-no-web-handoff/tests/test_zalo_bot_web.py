@@ -458,6 +458,22 @@ class HoiApiTests(unittest.TestCase):
         self.assertEqual(hoi.status(LOGIN), {"bat": False})
         self.assertEqual(v7_hoi.Hoi(v7_hoi.unix_transport("/khong/co/w.sock")).status(LOGIN), {"bat": False})
 
+    def test_half_an_emoji_in_the_question_still_reaches_the_brain(self):
+        # 16/12/2026: chữ có nửa emoji (surrogate lẻ) làm vỡ lúc gửi sang bộ não, người hỏi chỉ nhận câu báo lỗi.
+        sent = []
+
+        class Sock:
+            def __enter__(self): return self
+            def __exit__(self, *_): return None
+            def settimeout(self, _): return None
+            def connect(self, _): return None
+            def sendall(self, data): sent.append(data)
+            def recv(self, _): return b'{"v":1,"type":"web_pong","bat":true}\n'
+
+        with patch.object(v7_hoi.socket, "AF_UNIX", 1, create=True), patch.object(v7_hoi.socket, "socket", lambda *_: Sock()):
+            v7_hoi.unix_transport("/w.sock")({"type": "web_ask", "text": "nợ khách A " + chr(0xD83D) + " 😂"}, 5)
+        self.assertEqual(json.loads(sent[0])["text"], "nợ khách A ? 😂")
+
     def test_answer_goes_only_to_the_asker_and_only_once(self):
         hoi = v7_hoi.Hoi(FakeBrain())
         ma = ask(hoi)
