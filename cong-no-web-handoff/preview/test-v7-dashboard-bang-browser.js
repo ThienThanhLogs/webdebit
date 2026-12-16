@@ -197,6 +197,27 @@ test('UX-05: dòng tổng cộng mọi khách khớp lọc, kể cả dòng chư
   assert.equal(await page.locator('#list-empty').innerText(), 'Không có khách nào khớp bộ lọc.');
 }));
 
+test('UX-05: có khách dư ở nhóm đang lọc thì ô trên dải đầu ít hơn dòng tổng; chú thích của dòng tổng nói rõ phần đã trừ', async () => {
+  // Khách 30 dư 150 triệu ở nợ trên 6 tháng, còn nợ mới: số ròng của nhóm và tổng đều đã trừ khoản này.
+  const minus = 150_000_000n, body = debtOf();
+  const customers = people.map(row => (row.customer_id !== 30 ? row : { ...row, tiers_vnd: row.tiers_vnd.map((value, i) => (i === 4 ? String(-minus) : value)),
+    outstanding_vnd: String(BigInt(row.outstanding_vnd) - minus), overdue_vnd: String(BigInt(row.overdue_vnd) - minus), long_overdue_vnd: String(BigInt(row.long_overdue_vnd) - minus), risk: 'ok' }));
+  const all = pick => String(add(customers.map(pick))), late = customers.filter(row => row.risk !== 'ok');
+  const debt = { ...body, customers, receivable_vnd: all(row => row.outstanding_vnd), due_tiers: TIERS.map((tier, i) => ({ tier, receivable_vnd: all(row => row.tiers_vnd[i]) })),
+    summary: { ...body.summary, overdue_vnd: all(row => row.overdue_vnd), long_overdue_vnd: all(row => row.long_overdue_vnd), overdue_customers: late.length } };
+  await withPage({ debt }, async page => {
+    const rows = inTier(4), money = sumOf(rows, tierMoney(4)), line = page.locator('#list-sum p');
+    await page.locator('.tile[data-tier="4"]').click();
+    assert.equal(await page.locator('.tile[data-tier="4"] b').innerText(), F.short(money - minus));
+    assert.equal(await spaced(line), `${rows.length} khách · ${F.short(money)} nợ > 6 tháng`);
+    assert.equal((await tipLines(line)).at(-1), 'Ô > 6 tháng ở trên đã trừ 1 khách dư 150 triệu ở nhóm này');
+    // Thêm lọc làm khách dư ra khỏi phạm vi: hai số bằng nhau, không còn câu đó.
+    await page.locator('#chips [data-risk="high"]').click();
+    assert.equal(await page.locator('.tile[data-tier="4"] b').innerText(), F.short(money));
+    assert.deepEqual(await tipLines(line), [`${rows.length} khách khớp bộ lọc`, `${F.full(money)} nợ > 6 tháng`]);
+  });
+});
+
 test('UX-05: lọc tháng thì dòng tổng là số của tháng, bằng tổng từng cột; cuối tháng âm ghi "dư", máy chủ chưa có số thì bỏ vế đó', async () => {
   await withPage({ query: '?thang=2026-11' }, async page => {
     const line = page.locator('#list-sum p');

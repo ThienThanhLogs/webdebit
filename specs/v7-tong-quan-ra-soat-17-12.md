@@ -41,6 +41,7 @@ UX-03 (chia hai cột 65/35) **không làm**: chỉ có tác dụng ở màn r�
 2. **Dòng tổng** `#list-sum` giữa hàng chip và bảng, chỉ hiện khi đang lọc, cộng **mọi** khách khớp bộ lọc kể cả khi bảng mới hiện 10 dòng:
    - lọc nhóm hạn trả: "**5 khách · 3,57 tỷ nợ > 6 tháng**" (tiền thuộc nhóm đó);
    - không lọc nhóm hạn trả: "**5 khách · 3,57 tỷ còn nợ**";
+   - có khách dư (âm) ở nhóm hạn trả đang lọc thì ô trên dải đầu, là số ròng, ít hơn dòng tổng: chú thích của dòng tổng ghi "Ô > 6 tháng ở trên đã trừ 1 khách dư … ở nhóm này";
    - đang lọc tháng: "**3 khách · phát sinh … · đã thu … · còn nợ cuối tháng …**", cùng bốn số của bảng tháng (cuối tháng âm ghi "cuối tháng dư …"; máy chủ chưa có số cuối tháng thì bỏ vế đó);
    - không có khách: "0 khách", câu "Không có khách nào khớp bộ lọc." của bảng giữ nguyên.
    Số đồng đầy đủ ở chú thích. Bên phải cùng dòng: nút **"Xóa tất cả bộ lọc"** (`data-clear="all"`) đưa về tất cả tháng, mọi mặt hàng, hạn trả, mức rủi ro, khách mới; cột xếp về mặc định nếu cột đang xếp chỉ có ở bảng tháng; sau khi bấm, focus về chip "Tất cả".

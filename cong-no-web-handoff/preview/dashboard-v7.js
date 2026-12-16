@@ -291,7 +291,9 @@
     const sum = rows && M.listSum(rows, state.tier);
     const parts = !sum?.count ? [] : !state.month ? [['', sum.amount, state.tier == null ? ' còn nợ' : ` ${state.tiers[state.tier].col.toLowerCase()}`]]
       : [['phát sinh ', sum.charges], ['đã thu ', sum.received], sum.end < 0n ? ['cuối tháng dư ', -sum.end] : ['còn nợ cuối tháng ', sum.end]].filter(part => part[1] != null);
-    node.innerHTML = (sum ? `<p tabindex="0"${tipAttr([`${sum.count} khách khớp bộ lọc`, ...parts.map(([before, value, after = '']) => before + F.full(value) + after)])}><b>${sum.count} khách</b>${
+    const minus = sum && !state.month ? M.tierCredit(state.rows, filter()) : { count: 0 };
+    node.innerHTML = (sum ? `<p tabindex="0"${tipAttr([`${sum.count} khách khớp bộ lọc`, ...parts.map(([before, value, after = '']) => before + F.full(value) + after),
+      minus.count ? `Ô ${state.tiers[state.tier].tile} ở trên đã trừ ${minus.count} khách dư ${short(minus.amount)} ở nhóm này` : ''])}><b>${sum.count} khách</b>${
       parts.map(([before, value, after = '']) => ` · ${before}<b>${esc(short(value))}</b>${esc(after)}`).join('')}</p>` : '') + '<button type="button" class="btn" data-clear="all">Xóa tất cả bộ lọc</button>';
   }
 

@@ -294,6 +294,19 @@ test('monthRows gắn sổ tháng (đầu + phát sinh − đã thu = cuối); s
   assert.deepEqual(M.filterRows(out, { month: ids, sort: 'end' }).map(x => x.row.id), [2, 8, 9]);
 });
 
+test('tierCredit (DASH-09): ô hạn trả = dòng tổng trừ phần dư của khách âm ở nhóm đó, theo đúng các lọc còn lại', () => {
+  const [first, ...rest] = M.debtors(debt);
+  const rows = [{ ...first, risk: 'ok', tiers: [0n, 0n, -150n, 0n, 900n] }, ...rest];
+  const tile = filter => M.scope(rows, filter, 'tier').reduce((total, row) => total + row.tiers[filter.tier], 0n);
+  for (const filter of [{ tier: 2 }, { tier: 2, risk: 'ok' }, { tier: 2, risk: 'high' }, { tier: 4 }]) {
+    const { amount } = M.listSum(M.filterRows(rows, filter), filter.tier);
+    assert.equal(amount - M.tierCredit(rows, filter).amount, tile(filter), JSON.stringify(filter));
+  }
+  assert.deepEqual(M.tierCredit(rows, { tier: 2 }), { count: 1, amount: 150n });
+  assert.deepEqual(M.tierCredit(rows, { tier: 2, risk: 'high' }), { count: 0, amount: 0n });
+  assert.deepEqual(M.tierCredit(rows, {}), { count: 0, amount: 0n });
+});
+
 test('listSum (DASH-09): dòng tổng cộng mọi khách khớp lọc; lọc hạn trả là tiền của nhóm, không lọc là còn nợ; rỗng là 0', () => {
   const rows = M.debtors(debt);
   const pick = filter => { const sum = M.listSum(M.filterRows(rows, filter), filter.tier ?? null); return [sum.count, sum.amount]; };

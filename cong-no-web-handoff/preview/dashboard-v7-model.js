@@ -323,8 +323,18 @@ const DashboardModel = (() => {
       charges: month('charges'), received: month('received'), end: month('end') };
   }
 
+  /**
+   * Khách dư ở nhóm hạn trả đang lọc (nợ cũ âm). Ô trên dải đầu là số ròng, đã trừ phần dư này; bảng và dòng tổng chỉ có khách đang
+   * nợ nhóm đó, nên lớn hơn ô đúng bằng `amount`. Không lọc hạn trả thì không có ai.
+   */
+  function tierCredit(rows, filter) {
+    const tier = filter.tier;
+    const members = tier == null ? [] : scope(rows, filter, 'tier').filter(row => row.tiers[tier] < 0n);
+    return { count: members.length, amount: -F.sum(members.map(row => row.tiers[tier])) };
+  }
+
   return { UNSORTED, OTHER, TIERS, RISK, RISKS, commodityKey, monthName, tierLabels, tierOfMonth, reason, ago,
     debtors, totalsMatch, risks, riskMatches, commodities, isNew, watchNew, scope, monthRows, totals, riskView, comView, monthFlow, monthProgress, dayCell,
-    MONTH_SORTS, filterRows, listSum };
+    MONTH_SORTS, filterRows, listSum, tierCredit };
 })();
 if (typeof module !== 'undefined') module.exports = DashboardModel;
