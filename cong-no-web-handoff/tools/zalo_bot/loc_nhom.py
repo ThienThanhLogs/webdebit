@@ -48,10 +48,11 @@ RELATED_RULE = (
     "ghi hay sửa sổ; không cần gọi tên bot. Tin @nhắc chủ nick mà hỏi hay nhờ tra những thứ đó cũng tính. Tin báo một việc rồi hỏi đã "
     "vô sổ chưa hay nhờ kiểm tra cũng tính. Hỏi cách làm một việc trên web công nợ, nghĩa của một chữ hay cách tính trên web, hay bot "
     "làm được gì. Người gửi vừa được bot trả lời mà trả lời câu bot vừa hỏi lại (chọn sổ, \"đúng\"), hỏi lại, hỏi tiếp, hỏi nên làm gì, "
-    "chê sai, nói không hiểu, hỏi nghĩa một chữ hay một số trong câu đó, kể cả viết đùa hay cộc lốc, và kể cả câu ngắn ngạc nhiên về con "
-    "số bot vừa nói (\"nhiều vậy\", \"sao lâu thế\"). Người khác trong nhóm hỏi thêm hay hỏi vì sao về câu bot vừa trả lời.")
+    "chê sai, nói không hiểu, hỏi nghĩa một chữ hay một số trong câu đó, kể cả viết đùa hay cộc lốc; câu ngắn mà cần lời đáp cũng "
+    "tính (\"dư nhiều vậy\", \"sao lâu thế\"). Người khác trong nhóm hỏi thêm hay hỏi vì sao về câu bot vừa trả lời.")
 OTHER_RULE = (
-    "Chuyện phiếm, chào hỏi, cảm ơn, khen, trầm trồ, kể về khách mà không hỏi gì; chỉ đáp cho có như \"ok\", \"dạ\", \"tốt\", \"thôi khỏi\", "
+    "Chuyện phiếm, chào hỏi, cảm ơn, khen, kể về khách mà không hỏi gì; trầm trồ hay đùa về câu bot vừa trả lời mà không cần đáp "
+    "(\"ghê thật\", \"nhiều tiền quá\"); chỉ đáp cho có như \"ok\", \"dạ\", \"tốt\", \"thôi khỏi\", "
     "biểu tượng, dù bot vừa trả lời người đó (trừ khi bot đang hỏi có phải không thì \"ok\", \"ừ\" là trả lời bot); báo việc giữa người "
     "với người, kể cả có tên khách, số tiền hay số container; nói về bot với người khác; hai người đang nói chuyện với nhau mà hỏi tiếp "
     "nhau; tin báo tự động của bot khác; tin trả lời một người khác; hỏi hay nhờ một người được gọi tên làm việc gì, hay hỏi về việc "
