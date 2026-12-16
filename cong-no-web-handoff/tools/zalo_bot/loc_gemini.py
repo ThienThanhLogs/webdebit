@@ -30,30 +30,17 @@ TIMEOUT_SECONDS = 4.0      # thường dưới nửa giây; chậm hơn thì h�
 MAX_REPLY = 100_000        # byte
 RELATED_FROM = 0.5
 BOT_FROM = 0.8
-RELATED_REASONS = ("hoi_bot", "hoi_ve_bot")
+RELATED_REASONS = loc_nhom.RELATED_REASONS
 OTHER_REASONS = tuple(reason for reason in loc_nhom.REASONS if reason not in RELATED_REASONS)
-SCENE = ("Nhóm Zalo nội bộ của một công ty vận tải Việt Nam, nhiều người nói chuyện với nhau và có cả bot khác. Bot hỏi đáp (dòng "
-         "\"Bot:\") tra số trên web công nợ: công nợ khách, phiếu thu, chuyến xe, booking, container, bảng giá, đội xe, thu chi, ai ghi hay "
-         "sửa sổ. Người hỏi bot thường không gọi tên bot, hay viết tắt và không dấu. ")
 QUESTIONS = {
     "lien_quan": {
         "type": "noul",
-        "instructions": SCENE + "Chỉ xét phần sau \"Tin cần xét:\". Tin đó có phải là câu hỏi hay yêu cầu mà bot hỏi đáp trả lời được không?",
-        "criteria": {
-            "true_description": (
-                "Hỏi hay nhờ tra dữ liệu trong sổ: nợ, tiền đã thu hay đã ghi chưa, phiếu, chuyến, khách, booking, container, giá, xe, ai "
-                "ghi hay sửa sổ; không cần gọi tên bot, và tin @nhắc chủ nick mà nhờ tra những thứ đó cũng tính; hỏi bot làm được gì, dùng "
-                "thế nào; hoặc "
-                "người gửi vừa được bot trả lời mà hỏi lại, hỏi tiếp, chê sai, hỏi nghĩa một chữ hay một số trong câu bot vừa trả lời, "
-                "kể cả viết đùa, viết tắt, tiếng lóng."),
-            "false_description": (
-                "Chuyện phiếm, chào hỏi, cảm ơn, báo việc giữa người với người, tin báo tự động của bot khác, tin trả lời một người khác, "
-                "hỏi hay nhờ một người được gọi tên làm việc gì hoặc về việc người đó đang làm ngoài hiện trường, tin không rõ hỏi gì."),
-        },
+        "instructions": loc_nhom.SCENE + "Chỉ xét phần sau \"Tin cần xét:\". Tin đó có phải là câu hỏi hay yêu cầu mà bot hỏi đáp trả lời được không?",
+        "criteria": {"true_description": loc_nhom.RELATED_RULE, "false_description": loc_nhom.OTHER_RULE},
     },
     "ly_do": {
         "type": "choice",
-        "instructions": SCENE + "Chỉ xét phần sau \"Tin cần xét:\". Tin đó thuộc loại nào?",
+        "instructions": loc_nhom.SCENE + "Chỉ xét phần sau \"Tin cần xét:\". Tin đó thuộc loại nào?",
         "criteria": {
             "hoi_bot": "Hỏi hay nhờ tra dữ liệu trong sổ, kể cả không gọi tên bot, và kể cả hỏi tiếp câu bot vừa trả lời.",
             "hoi_ve_bot": "Câu hỏi về chính bot: bot làm được gì, dùng thế nào.",
