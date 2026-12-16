@@ -3364,7 +3364,7 @@ printf 'd /run/v7-wechat-sock 2750 v7zalobot v7wechatkenh -\n' > /etc/tmpfiles.d
 install -d -o v7zalobot -g v7wechatkenh -m 2750 /run/v7-wechat-sock         # như tmpfiles sẽ dựng lại sau mỗi lần khởi động máy
 # API (nhóm v7zaloweb, đã cài ở mục ô chat web) nối bộ não ở đây cho trang Nối WeChat
 printf 'd /run/v7-wechat-web 2750 v7zalobot v7zaloweb -\n' > /etc/tmpfiles.d/v7-wechat-web.conf
-systemd-tmpfiles --create /etc/tmpfiles.d/v7-wechat-web.conf
+install -d -o v7zalobot -g v7zaloweb -m 2750 /run/v7-wechat-web
 install -d -o root -g v7zalobot -m 0750 /etc/webdebit-wechat-bot
 printf '{"users": []}\n' | install -o root -g v7zalobot -m 0640 /dev/stdin /etc/webdebit-wechat-bot/users.json
 ```

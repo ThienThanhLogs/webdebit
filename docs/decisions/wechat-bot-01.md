@@ -37,6 +37,6 @@ Mục 8: 16/12/2026, chat. Người dùng hỏi có làm gì để người mớ
 
 ## Hiệu lực và giới hạn
 
-Không đổi luật tiền, quyền ghi, DB hay cách bot Zalo và ô chat web trả lời. ĐÃ TRIỂN KHAI trên `hao` 15/12/2026 ([nhật ký](../deploys/2026-12-15-bot-wechat.md)); thư viện vẽ của mục 7 cài cùng ngày ([nhật ký](../deploys/2026-12-15-bot-wechat-anh-bang.md)).
+Không đổi luật tiền, quyền ghi, DB hay cách bot Zalo và ô chat web trả lời. ĐÃ TRIỂN KHAI trên `hao` 15/12/2026 ([nhật ký](../deploys/2026-12-15-bot-wechat.md)); thư viện vẽ của mục 7 cài cùng ngày ([nhật ký](../deploys/2026-12-15-bot-wechat-anh-bang.md)); trang Nối WeChat của mục 8 chạy từ 16/12/2026 ([nhật ký](../deploys/2026-12-16-noi-wechat.md)), chưa có người thật quét qua trang.
 
 CÒN MỞ: người đầu tiên tự nối qua trang là ai, nối khi chỉ có điện thoại, nâng hạn mức khi đông người, đọc ảnh người hỏi gửi, ảnh bảng trên Zalo, nhóm, báo đang gõ, máy canh.
