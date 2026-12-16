@@ -1,0 +1,64 @@
+# Tổng quan
+
+Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-05.md), [`DASH-08`](../../../../docs/decisions/dash-08.md), [`KHACH-THANG-01`](../../../../docs/decisions/khach-thang-01.md), [`KHACH-MOI-01`](../../../../docs/decisions/khach-moi-01.md)): còn phải thu theo 5 nhóm hạn trả, thu tháng, công nợ theo mặt hàng, bảng khách cần đòi trước. Số tới ngày 17/12/2026 trên bản thử. Trang `dashboard-v7.html`, test `test-v7-dashboard-browser.js` và `test-v7-dashboard-quay-lai-browser.js`.
+
+## Có gì
+
+- Dải đầu: Còn phải thu, ngoặc Trong hạn / Quá hạn, thanh 5 đoạn, 5 ô nhóm hạn trả; viên số khách, chuyến chưa giá, khách trả thừa.
+- Thẻ Thu tháng: đã thu, phát sinh, thước có vạch hôm nay, số ngày còn lại.
+- Khối Công nợ theo mặt hàng: mỗi dòng còn phải thu, quá hạn, số khách; mặt hàng dưới 1% gộp "Khác", sổ chưa gán mặt hàng ở "Chưa phân loại".
+- Bảng "Khách cần đòi trước": hàng chip mức rủi ro (Rủi ro cao, Theo dõi, Không quá hạn, Khách mới), 10 dòng đầu, nút "Hiện cả N khách", bấm tên cột để xếp.
+- Lọc chồng: bấm ô hạn trả, dòng mặt hàng, chip mức rủi ro, chip Khách mới; mỗi lọc có chip để bỏ, dải đầu, thẻ tháng, khối mặt hàng tính lại theo phạm vi.
+- Bộ chọn tháng ở thanh đầu trang: lọc cả trang theo một tháng; bảng thành sổ tháng (nợ đầu tháng, phát sinh, đã thu, còn nợ cuối tháng), có cả sổ đã hết nợ.
+- Trang khóa mọi lọc khi số từng khách không khớp tổng của máy chủ, và ghi "Số từng khách chưa khớp tổng".
+
+## Vào bằng đường nào
+
+- Menu trái, mục Tổng quan, hoặc mở thẳng `/dashboard-v7.html`.
+- Địa chỉ giữ bộ lọc: `?han=` nhóm hạn trả (0–4), `?muc=` mức rủi ro, `?mh=` mặt hàng, `?moi=1` khách mới, `?xep=` cột xếp, `?thang=yyyy-mm` tháng.
+- Lọc hạn trả: bấm ô nhóm (5 ô dưới Còn phải thu) hoặc một đoạn của thanh. Lọc mặt hàng: bấm một dòng ở khối mặt hàng. Lọc mức rủi ro: bấm chip trên bảng.
+- Lọc tháng: nút có chữ "Tất cả tháng" ở thanh đầu trang, mở bảng 12 tháng; hai nút ‹ › lùi và tiến một tháng; × bỏ lọc.
+- Mở sổ một khách: bấm dòng trong bảng (sang Sổ khách, có `&month=` khi đang lọc tháng). Sang Công nợ theo tháng: nút lịch trên đầu bảng. Việc cần làm: viên chuyến chưa giá.
+
+## Ảnh chụp giao diện
+
+```json
+{
+  "page": "dashboard-v7.html",
+  "viewports": [[1280, 560], [1265, 560]],
+  "states": [
+    {"name": "1-mac-dinh", "note": "mở trang: dải đầu, thẻ Thu tháng, khối mặt hàng, 10 dòng đầu của bảng, không có dòng báo số lệch",
+     "steps": [{"waitFor": ".strip .big-money"}, {"waitFor": "#list tr[data-id] >> nth=9"}, {"waitFor": "#chips .rchip.all"}]},
+    {"name": "2-mo-het", "note": "bấm Hiện cả: đủ 36 dòng, nút Hiện cả biến mất",
+     "steps": [{"waitFor": "#list tr[data-id] >> nth=9"}, {"click": "[data-more]"}, {"waitFor": "#list tr:nth-child(36)"}]},
+    {"name": "3-loc-chong", "note": "lọc nợ trên 6 tháng, mặt hàng Mít, rủi ro cao: còn ít khách, ba chip bỏ lọc cùng hàng",
+     "steps": [{"waitFor": "#list tr[data-id] >> nth=0"}, {"click": ".tile[data-tier=\"4\"]"}, {"click": ".com-line[data-com=\"Mít\"]"},
+               {"click": "#chips [data-risk=\"high\"]"}, {"waitFor": "#chips [data-clear=\"com\"]"}, {"waitFor": "#chips [data-clear=\"tier\"]"},
+               {"waitFor": "#list tr[data-id] >> nth=1"}]},
+    {"name": "4-loc-thang", "note": "chọn tháng 11/2026 ở thanh đầu: bảng thành sổ tháng với bốn cột tiền, chip tháng cùng hàng chip",
+     "steps": [{"waitFor": "#list tr[data-id] >> nth=0"}, {"click": "#month-pick .mp-main"}, {"click": "#month-pick .mp-cell[data-pick=\"2026-11\"]"},
+               {"waitFor": "#chips [data-clear=\"month\"]"}, {"waitFor": "th[data-col=\"end\"]"}, {"waitFor": "#list td.m-end >> nth=0"}]},
+    {"name": "5-thang-het-khach", "note": "tháng 11/2026 rồi chồng nợ trên 6 tháng, mặt hàng Mít, rủi ro cao: không còn khách, báo không khớp bộ lọc",
+     "steps": [{"waitFor": "#list tr[data-id] >> nth=0"}, {"click": "#month-pick .mp-main"}, {"click": "#month-pick .mp-cell[data-pick=\"2026-11\"]"},
+               {"waitFor": "#list td.m-end >> nth=0"}, {"click": ".tile[data-tier=\"4\"]"}, {"click": ".com-line[data-com=\"Mít\"]"},
+               {"click": "#chips [data-risk=\"high\"]"}, {"waitFor": "#list-empty:not([hidden])"}]},
+    {"name": "6-bo-han-tra", "note": "từ trạng thái trên bỏ riêng lọc hạn trả: còn vài khách của tháng 11/2026",
+     "steps": [{"waitFor": "#list tr[data-id] >> nth=0"}, {"click": "#month-pick .mp-main"}, {"click": "#month-pick .mp-cell[data-pick=\"2026-11\"]"},
+               {"waitFor": "#list td.m-end >> nth=0"}, {"click": ".tile[data-tier=\"4\"]"}, {"click": ".com-line[data-com=\"Mít\"]"},
+               {"click": "#chips [data-risk=\"high\"]"}, {"waitFor": "#list-empty:not([hidden])"}, {"click": "#chips [data-clear=\"tier\"]"},
+               {"waitFor": "#list tr[data-id] >> nth=0"}]}
+  ]
+}
+```
+
+## Chỗ hay lừa
+
+- Quay lại từ Sổ khách (bảng giữ chỗ cuộn, dòng đã mở, bộ lọc) không lái được bằng kịch bản này: bản thử không đi sang trang khác. Chạy `node --test cong-no-web-handoff/preview/test-v7-dashboard-quay-lai-browser.js`.
+- Mọi số của bản thử tự khớp (tổng, 5 nhóm, chip rủi ro) vì trang khóa lọc khi lệch. Sửa dữ liệu giả mà ô nhóm bấm không được, chip xám, hoặc có dòng "Số từng khách chưa khớp tổng" là dữ liệu lệch, không phải trang hỏng.
+- Ngày số liệu cố định 17/12/2026, không theo giờ chạy: thẻ Thu tháng luôn "còn 14 ngày". Tháng chọn được là tháng không sau 12/2026.
+- Số tháng của bản thử chỉ có cho ba tháng gần nhất (10, 11, 12/2026); tháng khác ra bảng trống.
+- Trạng thái 5 trống là cố ý: lọc tháng 11 chồng nợ trên 6 tháng, mặt hàng Mít và rủi ro cao không còn khách, nhưng bỏ riêng hạn trả thì còn khách (trạng thái 6).
+- Một số khách ngừng hoạt động không có tiền trong tháng 11, nên chỉ có ở bảng hôm nay, không có ở bảng tháng 11.
+- Trang gọi thêm vài đường ngoài Tổng quan (menu, tìm cont, hỏi đáp): bản thử trả 503 có câu báo, không ảnh hưởng ảnh chụp.
+- Trong bản thử, link sang trang khác chỉ hiện câu "Bản thử chỉ có trang này." và không đi đâu.
+- `[data-tier]` khớp cả ô `.tile` lẫn đoạn của thanh `.age-bar` (hai phần tử cùng nhóm): luôn viết `.tile[data-tier="N"]`, không thì selector khớp hai chỗ.
