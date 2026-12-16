@@ -32,7 +32,8 @@ const DashboardModel = (() => {
 
   /**
    * Nhãn 5 nhóm hạn trả, cùng quy tắc với server: nợ tháng M đến hạn cuối tháng M + `due_after_months`; số tháng
-   * quá hạn dưới 0 · 0 · 1–2 · 3–6 · từ 7. `tile` là tên ngắn trên ô, `label` tên đủ và `span` tháng nợ cho chú thích.
+   * quá hạn dưới 0 · 0 · 1–2 · 3–6 · từ 7. `tile` là tên ngắn trên ô, `label` tên đủ và `span` tháng nợ cho chú thích,
+   * `col` tên cột tiền khi đang lọc nhóm đó (DASH-09, thay "Nhóm này").
    */
   function tierLabels(asOf, rule) {
     const due = rule?.due_after_months ?? 1;
@@ -40,11 +41,11 @@ const DashboardModel = (() => {
     const lastDay = new Date(Date.UTC(Number(asOf.slice(0, 4)), Number(asOf.slice(5, 7)), 0)).getUTCDate();
     const end = `${lastDay}/${Number(asOf.slice(5, 7))}`;
     return [
-      { label: 'Chưa đến hạn', tile: 'Chưa đến hạn', span: `nợ ${span(due - 1, 0)}` },
-      { label: `Đến hạn ${end}`, tile: `Hạn ${end}`, span: `nợ ${monthName(asOf, due)}` },
-      { label: 'Quá hạn 1–2 tháng', tile: '1–2 tháng', span: `nợ ${span(due + 2, due + 1)}` },
-      { label: 'Quá hạn 3–6 tháng', tile: '3–6 tháng', span: `nợ ${span(due + 6, due + 3)}` },
-      { label: 'Quá hạn trên 6 tháng', tile: '> 6 tháng', span: `nợ ${monthName(asOf, due + 7)} trở về trước` },
+      { label: 'Chưa đến hạn', tile: 'Chưa đến hạn', col: 'Nợ chưa đến hạn', span: `nợ ${span(due - 1, 0)}` },
+      { label: `Đến hạn ${end}`, tile: `Hạn ${end}`, col: `Nợ hạn ${end}`, span: `nợ ${monthName(asOf, due)}` },
+      { label: 'Quá hạn 1–2 tháng', tile: '1–2 tháng', col: 'Nợ 1–2 tháng', span: `nợ ${span(due + 2, due + 1)}` },
+      { label: 'Quá hạn 3–6 tháng', tile: '3–6 tháng', col: 'Nợ 3–6 tháng', span: `nợ ${span(due + 6, due + 3)}` },
+      { label: 'Quá hạn trên 6 tháng', tile: '> 6 tháng', col: 'Nợ > 6 tháng', span: `nợ ${monthName(asOf, due + 7)} trở về trước` },
     ];
   }
 
@@ -162,7 +163,7 @@ const DashboardModel = (() => {
    * `month` (KHACH-THANG-01, 28/11/2026 người dùng chọn "Tháng lọc cả trang"): tập mã sổ có phát sinh, đã thu hoặc còn nợ
    * ở tháng đang chọn; null là không lọc tháng (cũng là lúc số của tháng chưa tải xong).
    */
-  function scope(rows, { tier = null, risk = null, com = null, fresh = false, month = /** @type {Set<unknown> | null} */ (null) } = {}, skip = null) {
+  function scope(rows, { tier = null, risk = null, com = null, fresh = false, month = /** @type {Set<unknown> | null} */ (null) } = {}, skip = /** @type {string | null} */ (null)) {
     const t = skip === 'tier' ? null : tier;
     const r = skip === 'risk' ? null : risk;
     const c = skip === 'com' ? null : com;
@@ -310,8 +311,34 @@ const DashboardModel = (() => {
             : compare(a.first, b.first) || compare(a.row.total, b.row.total)) || a.row.name.localeCompare(b.row.name, 'vi'));
   }
 
+  /**
+   * Dòng tổng trên bảng khách (DASH-09): cộng mọi dòng của filterRows, kể cả dòng bảng chưa hiện. `amount` là tiền của nhóm hạn
+   * trả đang lọc, không lọc nhóm thì còn nợ. Ba số của tháng (lọc tháng) cộng từ `mon`; một dòng thiếu số (máy chủ cũ, hoặc
+   * không lọc tháng) thì cả tổng đó là null, không cộng như 0. `credit` là các sổ cuối tháng dư (âm) lẫn trong `end`:
+   * số sổ và phần dư đã trừ; mọi sổ đều dư hoặc thiếu số thì không có gì để nói.
+   */
+  function listSum(items, tier = null) {
+    const rows = items.map(item => item.row);
+    const month = key => (rows.some(row => row.mon?.[key] == null) ? null : F.sum(rows.map(row => row.mon[key])));
+    const end = month('end');
+    const credit = end == null ? [] : rows.map(row => row.mon.end).filter(value => value < 0n);
+    const mixed = credit.length < rows.length ? credit : [];
+    return { count: rows.length, amount: F.sum(rows.map(row => amountOf(row, tier, 'total'))), credit: { count: mixed.length, amount: -F.sum(mixed) },
+      charges: month('charges'), received: month('received'), end };
+  }
+
+  /**
+   * Khách dư ở nhóm hạn trả đang lọc (nợ cũ âm). Ô trên dải đầu là số ròng, đã trừ phần dư này; bảng và dòng tổng chỉ có khách đang
+   * nợ nhóm đó, nên lớn hơn ô đúng bằng `amount`. Không lọc hạn trả thì không có ai.
+   */
+  function tierCredit(rows, filter) {
+    const tier = filter.tier;
+    const members = tier == null ? [] : scope(rows, filter, 'tier').filter(row => row.tiers[tier] < 0n);
+    return { count: members.length, amount: -F.sum(members.map(row => row.tiers[tier])) };
+  }
+
   return { UNSORTED, OTHER, TIERS, RISK, RISKS, commodityKey, monthName, tierLabels, tierOfMonth, reason, ago,
     debtors, totalsMatch, risks, riskMatches, commodities, isNew, watchNew, scope, monthRows, totals, riskView, comView, monthFlow, monthProgress, dayCell,
-    MONTH_SORTS, filterRows };
+    MONTH_SORTS, filterRows, listSum, tierCredit };
 })();
 if (typeof module !== 'undefined') module.exports = DashboardModel;

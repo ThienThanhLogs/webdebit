@@ -28,7 +28,6 @@
     tag: svg('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.2"/><path d="M14 9l-5 5"/>'),
     wallet: svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M12 9v6M9 12h6"/>'),
     calendar: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
-    clock: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'),
     cash: svg('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'),
     truck: svg('<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>'),
     next: svg('<path d="M9 6l6 6-6 6"/>'),
@@ -56,7 +55,7 @@
   let sheetRefresh = null;
   // tier: nhóm hạn trả đang lọc (0–4); risk: mức rủi ro; com: mặt hàng; fresh: chỉ khách mới (KHACH-MOI-01);
   // sort: cột xếp; all: đã mở hết danh sách; month: tháng đang lọc "yyyy-mm" (KHACH-THANG-01), monthData: số từng tháng đã tải.
-  const state = { tier: null, risk: null, com: null, fresh: false, sort: 'overdue', all: false, data: null, debt: null, rows: null, ready: false,
+  const state = { tier: null, risk: null, com: null, fresh: false, sort: 'overdue', all: false, data: null, debt: null, rows: null, listed: null, ready: false,
     tiers: [], rk: null, coms: [], names: new Map(), missingOpen: false, month: null, monthData: new Map(), customers: [] };
   const currentMonth = () => (state.debt?.as_of ?? state.data?.as_of ?? '').slice(0, 7);
   const monthBody = () => (state.month ? state.monthData.get(state.month) ?? null : null);
@@ -83,10 +82,10 @@
   const anyFilter = () => state.tier != null || state.risk != null || state.com != null || state.fresh || state.month != null;
   const FRESH = 'Khách mới';
   const scopeName = skip => [skip !== 'month' && state.month && monthTag(state.month), skip !== 'com' && state.com, skip !== 'risk' && state.risk && M.RISK[state.risk],
-    skip !== 'fresh' && state.fresh && FRESH, skip !== 'tier' && state.tier != null && state.tiers[state.tier].label].filter(Boolean).join(' · ');
+    skip !== 'fresh' && state.fresh && FRESH, state.tier != null && (skip === 'tier' ? 'mọi hạn trả' : state.tiers[state.tier].label)].filter(Boolean).join(' · ');
   const scopeTag = (skip, tip) => {
     const name = state.ready ? scopeName(skip) : '';
-    return name ? `<span class="scope-tag" tabindex="0"${tipAttr([`Đang lọc: ${name}`, tip])}>${esc(name)}</span>` : '';
+    return name ? `<span class="scope-tag" tabindex="0"${tipAttr([`Phạm vi: ${name}`, tip])}>${esc(name)}</span>` : '';
   };
 
   // 1. Dải đầu: Còn phải thu + nút đếm; ngoặc Trong hạn/Quá hạn, thanh 5 đoạn chỉ là hình, số ở 5 ô. Đang lọc mức rủi
@@ -106,7 +105,7 @@
         : `<button type="button" class="pill warn" id="missing-price" aria-expanded="${state.missingOpen}" aria-controls="missing-list"`)
         + `${tipAttr([`${missing} chuyến chưa có đơn giá`, `Chưa tính vào số Còn phải thu · ${admin ? 'bấm để mở Việc cần làm' : 'bấm để xem sổ nào còn chuyến chưa giá'}`])}>${ICON.tag}${missing}<span class="sr-only"> chuyến chưa giá</span>${admin ? '</a>' : '</button>'}` : '')
       + (credit && !scoped ? `<span class="pill credit" id="credit" tabindex="0"${tipAttr([`${data.credit.customers} khách trả thừa ${credit}`, 'Tính riêng, không trừ vào số Còn phải thu'])}>${ICON.wallet}${esc(credit)}<span class="sr-only"> khách trả thừa</span></span>` : '');
-    const head = `<span class="lbl" id="h-owe">Còn phải thu${scopeTag('tier', 'Số của dải đầu chỉ tính khách trong phạm vi lọc')}</span><div class="owe-row"><b class="big-money" tabindex="0"${tipAttr(['Còn phải thu', F.full(total)])}>${esc(short(total))}</b>${pills}</div>`
+    const head = `<span class="lbl" id="h-owe">Còn phải thu${scopeTag('tier', state.tier == null ? 'Số của dải đầu chỉ tính khách trong phạm vi lọc' : 'Dải đầu luôn cộng đủ các nhóm hạn trả; nhóm đang lọc chỉ được tô')}</span><div class="owe-row"><b class="big-money" tabindex="0"${tipAttr(['Còn phải thu', F.full(total)])}>${esc(short(total))}</b>${pills}</div>`
       + (missing && !scoped && !admin && state.missingOpen ? missingList(data.todo.missing_price) : '');
     if (!debt) return `${head}<p class="empty">Chưa tải được phần quá hạn. Bấm Làm mới để thử lại.</p>`;
     const whole = scoped ? sc.total : debt.receivable_vnd;
@@ -161,21 +160,21 @@
     if (state.month && !body) return `${head}<p class="empty">Đang tải số tháng ${esc(monthTag(key))}…</p>`;
     if (state.month && body.error) return `${head}<p class="empty">${esc(body.error)} <button type="button" class="btn" data-month-retry>Thử lại</button></p>`;
     if (!debt && !state.month) return `${head}<p class="empty">Chưa tải được số thu tháng này.</p>`;
-    const ratio = p.percent ? `Đã thu ${p.percent} phát sinh tháng ${name}` : `Tháng ${name} chưa phát sinh`;
+    const ratio = p.percent ? `Đã thu ${p.percent} phát sinh tháng ${name}` : p.charges < 0n ? `Phát sinh tháng ${name} âm, không tính tỷ lệ` : `Tháng ${name} chưa phát sinh`;
     const today = p.past ? '' : `<div class="today" style="left:${p.dayPct}%"></div>`;
     const left = p.past ? `<span class="left">${ICON.calendar}cả tháng ${esc(monthTag(key))}</span>`
-      : `<span class="left" tabindex="0"${tipAttr([`Tới cuối tháng ${p.days}/${p.month}`])}>${ICON.clock}${p.left ? `còn ${p.left} ngày` : 'ngày cuối tháng'}</span>`;
+      : `<span class="left" tabindex="0"${tipAttr([`Tới cuối tháng ${p.days}/${p.month}`])}><i class="mark" aria-hidden="true"></i>hôm nay ${p.day}/${p.month} · ${p.left ? `còn ${p.left} ngày` : 'ngày cuối tháng'}</span>`;
     return `${head}<div class="m-nums"><span class="got"><b tabindex="0"${tipAttr(['Đã thu', F.full(p.received)])}>${esc(short(p.received))}</b><small>đã thu</small></span>
         <span class="chg"><b tabindex="0"${tipAttr([`Phát sinh tháng ${name}`, F.full(p.charges)])}>${esc(short(p.charges))}</b><small>phát sinh</small></span></div>
       <div class="meter" role="img" tabindex="0" aria-label="${esc(p.past ? ratio : `${ratio}; hôm nay ${p.day}/${p.month}`)}"${tipAttr([ratio, p.past ? '' : `Vạch đen: hôm nay ${p.day}/${p.month}`])}><div class="fill" style="width:${p.fill}%"></div>${today}</div>
-      ${left}`;
+      <div class="m-foot"><b>${p.percent ? `Thu bằng ${p.percent} phát sinh` : p.charges < 0n ? 'Phát sinh âm' : 'Không có phát sinh'}</b>${left}</div>`;
   }
 
   // 2. Công nợ theo mặt hàng (DASH-07): mỗi mặt hàng một dòng, chia hai cột; thanh dài theo còn phải thu (cùng thang =
   // mặt hàng nhiều nhất), phần xanh trong hạn, phần đỏ quá hạn. Bấm dòng = lọc bảng khách. Chỉ hiện khi số từng khách
   // khớp tổng server, nên các dòng cộng lại đúng bằng Còn phải thu của dải đầu.
   // Lọc chéo (DASH-08): đang lọc hạn trả hoặc mức rủi ro thì mỗi dòng chỉ còn khách và tiền trong phạm vi đó; lọc hạn trả
-  // thì cột tiền là tiền của nhóm hạn trả ("Nhóm này"), như cột đầu của bảng khách. Nhóm và thứ tự dòng giữ nguyên.
+  // thì cột tiền là tiền của nhóm hạn trả ("Nợ > 6 tháng"), như cột đầu của bảng khách. Nhóm và thứ tự dòng giữ nguyên.
   function comPart() {
     if (!state.ready || !state.coms.length) return '';
     const view = M.comView(M.scope(state.rows, filter(), 'com'), state.coms, state.tier);
@@ -188,15 +187,15 @@
         item.members.length ? `Gồm: ${item.members.join(', ')}` : '',
         item.key === M.UNSORTED ? 'Sổ chưa gán mặt hàng, hoặc sầu riêng chưa ghi cảng/bộ' : '', 'Bấm để lọc bảng khách'])}>
         <span class="cn${item.tone === 'grey' ? ' grey' : ''}">${esc(item.label)}</span>
-        <span class="cbar" aria-hidden="true"><span style="width:${F.barWidth(item.total, max)}%"><i class="in" style="flex:${F.barWidth(item.total - item.late, item.total)} 1 0"></i>${item.late > 0n
+        <span class="cbar" aria-hidden="true"><span style="width:${F.barWidth(item.total, max)}%">${item.total - item.late > 0n && item.total > 0n ? `<i class="in" style="flex:${F.barWidth(item.total - item.late, item.total)} 1 0"></i>` : ''}${item.late > 0n
           ? `<i class="late" style="flex:${F.barWidth(item.late, item.total)} 1 0"></i>` : ''}</span></span>
         <b class="ct">${item.count ? esc(short(item.total)) : '–'}</b><span class="co">${item.late > 0n ? esc(short(item.late)) : '–'}</span>
         <span class="cc">${ICON.people}${item.count}<span class="sr-only"> khách</span></span></button>`;
     const half = Math.ceil(view.length / 2);
-    const col = list => (list.length ? `<div class="com-col"><div class="com-th" aria-hidden="true"><span>Mặt hàng</span><span></span><span>${state.tier == null ? 'Còn phải thu' : 'Nhóm này'}</span><span>Quá hạn</span><span>Khách</span></div>${list.map(line).join('')}</div>` : '');
+    const col = list => (list.length ? `<div class="com-col"><div class="com-th" aria-hidden="true"><span>Mặt hàng</span><span></span><span>${state.tier == null ? 'Còn phải thu' : esc(state.tiers[state.tier].col)}</span><span>Quá hạn</span><span>Khách</span></div>${list.map(line).join('')}</div>` : '');
     return `<section class="com-band" aria-labelledby="h-com"><div class="com-head"><h2 id="h-com">Công nợ theo mặt hàng</h2>${scopeTag('com', 'Mỗi dòng chỉ tính khách trong phạm vi lọc')}
         <span class="legend" aria-hidden="true"><i class="in"></i>Trong hạn<i class="late"></i>Quá hạn</span></div>
-      <div class="com-grid">${col(view.slice(0, half))}${col(view.slice(half))}</div></section>`;
+      <div class="com-grid${state.tier == null ? '' : ' by-tier'}">${col(view.slice(0, half))}${col(view.slice(half))}</div></section>`;
   }
 
   function paintComs() {
@@ -213,7 +212,7 @@
     const head = rule ? '<thead></thead>' : '';
     return `<section class="debtors" aria-labelledby="h-list"><div class="list-head"><h2 id="h-list">Khách cần đòi trước</h2>
         <a class="btn icon-btn" href="${matrixHref()}" aria-label="Mở Công nợ theo tháng"${tipAttr(['Công nợ theo tháng', 'Soi nợ từng khách theo tháng'])}>${ICON.calendar}</a></div>
-      <div class="risk-chips" id="chips" role="group" aria-label="Lọc theo mức rủi ro"></div>
+      <div class="risk-chips" id="chips" role="group" aria-label="Lọc theo mức rủi ro"></div><div class="list-sum" id="list-sum" hidden></div>
       <p class="note" id="list-note" role="note" hidden></p>
       <div class="tbl-wrap"><table class="dtable">${head}<tbody id="list"></tbody></table></div>
       <p class="days-key" id="days-key" hidden></p>
@@ -240,7 +239,7 @@
         + `${go}</tr>`;
     }
     return `<tr>${lead}<th scope="col" class="bar-h">Theo hạn trả</th>
-        ${th('overdue', 'Quá hạn', null, ['Bấm để xếp'])}${th('total', 'Còn nợ', null, ['Bấm để xếp'])}
+        ${th('overdue', state.tier == null ? 'Quá hạn' : esc(state.tiers[state.tier].col), null, ['Bấm để xếp'])}${th('total', 'Còn nợ', null, ['Bấm để xếp'])}
         ${th('pay', 'Trả gần nhất', ICON.cash, ['Lần khách trả gần nhất, cách hôm nay bao lâu', `Vàng khi quá ${rule.active_trip_days} ngày, đỏ khi quá ${rule.no_pay_days} ngày hoặc chưa trả lần nào · bấm để xếp`])}
         ${th('trip', 'Chuyến gần nhất', ICON.truck, ['Chuyến gần nhất, cách hôm nay bao lâu', `Vàng khi quá ${rule.active_trip_days} ngày, đỏ khi quá ${rule.no_trip_days} ngày hoặc chưa có chuyến · bấm để xếp`])}
         ${go}</tr>`;
@@ -259,9 +258,9 @@
     const what = state.tier == null ? 'Tiền quá hạn' : state.tiers[state.tier].label;
     const showAmt = group => group.count > 0 && (state.tier != null ? group.amount !== 0n : group.key !== 'ok');
     const chip = group => `<button type="button" class="rchip r-${group.key}" data-risk="${group.key}" aria-pressed="${state.risk === group.key}"${off}${tipAttr([
-      `${group.label}: ${group.count} khách`, tips[group.key], showAmt(group) ? `${what} ${short(group.amount)}` : '', 'Bấm để lọc bảng'])}>
+      `${group.label}: ${group.count} khách`, tips[group.key], showAmt(group) ? `${what} ${short(group.amount)}` : '', state.risk === group.key ? 'Bấm để bỏ lọc' : 'Bấm để lọc bảng'])}>
         <i class="rdot" aria-hidden="true"></i><span class="rl">${esc(group.label)}</span><span class="n">${ICON.people}${group.count}<span class="sr-only"> khách</span></span>${showAmt(group)
-          ? `<span class="amt">${esc(short(group.amount))}</span>` : ''}</button>`;
+          ? `<span class="amt">${esc(short(group.amount))}</span>` : ''}${state.risk === group.key ? ICON.close : ''}</button>`;
     const tier = state.tier == null ? '' : `<button type="button" class="rchip tier-x" data-clear="tier" aria-label="Bỏ lọc ${esc(state.tiers[state.tier].label)}"${tipAttr([`Đang lọc: ${state.tiers[state.tier].label} (${state.tiers[state.tier].span})`, 'Bấm để bỏ lọc'])}>
         <i class="sw t${state.tier}" aria-hidden="true"></i>${esc(state.tiers[state.tier].tile)}${ICON.close}</button>`;
     // Đang lọc mặt hàng (bấm dòng ở khối Công nợ theo mặt hàng hoặc link ?mh=): chip bỏ lọc cùng hàng, như chip hạn trả.
@@ -279,10 +278,24 @@
     const fresh = rule.new_days == null ? '' : `<button type="button" class="rchip r-new" data-fresh aria-pressed="${state.fresh}"${state.ready && (freshCount || state.fresh) ? '' : ' disabled'}${tipAttr([
       `${FRESH}: ${freshCount} khách, ${watchCount} cần để ý`, `Khách mới: sổ có chuyến đầu trong ${rule.new_days} ngày`,
       `Cần để ý: ${rule.new_no_pay_days} ngày chưa trả lần nào, hoặc có chuyến quá ${rule.new_unpaid_days} ngày chưa trả đủ (nhãn Mới nền đặc, xếp lên đầu)`,
-      'Chỉ để ý thu sớm, không đổi mức rủi ro', 'Bấm để lọc bảng'])}>
+      'Chỉ để ý thu sớm, không đổi mức rủi ro', state.fresh ? 'Bấm để bỏ lọc' : 'Bấm để lọc bảng'])}>
         <i class="rdot" aria-hidden="true"></i><span class="rl">${FRESH}</span><span class="n">${ICON.people}${freshCount}<span class="sr-only"> khách</span></span>${watchCount
-          ? `<span class="watch">${watchCount} cần để ý</span>` : ''}</button>`;
+          ? `<span class="watch">${watchCount} cần để ý</span>` : ''}${state.fresh ? ICON.close : ''}</button>`;
     node.innerHTML = `<button type="button" class="rchip all" data-risk="" aria-pressed="${state.risk == null}"${off}>Tất cả</button>${groups.map(chip).join('')}${fresh}${month}${tier}${com}`;
+  }
+
+  // DASH-09: dòng tổng khi đang lọc, cộng mọi khách khớp (cả dòng bảng chưa hiện); `rows` null: số của tháng chưa về.
+  function paintSum(rows) {
+    const node = $('list-sum');
+    node.hidden = !anyFilter();
+    const sum = rows && M.listSum(rows, state.tier);
+    const parts = !sum?.count ? [] : !state.month ? [['', sum.amount, state.tier == null ? ' còn nợ' : ` ${state.tiers[state.tier].col.toLowerCase()}`]]
+      : [['phát sinh ', sum.charges], ['đã thu ', sum.received], sum.end < 0n ? ['cuối tháng dư ', -sum.end] : ['còn nợ cuối tháng ', sum.end]].filter(part => part[1] != null);
+    const minus = !sum ? { count: 0 } : state.month ? sum.credit : M.tierCredit(state.rows, filter());
+    const where = state.month ? 'Số cuối tháng' : `Ô ${state.tiers[state.tier]?.tile} ở trên`;
+    node.innerHTML = (sum ? `<p tabindex="0"${tipAttr([`${sum.count} khách khớp bộ lọc`, ...parts.map(([before, value, after = '']) => before + F.full(value) + after),
+      minus.count ? `${where} đã trừ ${minus.count} khách dư ${short(minus.amount)}${state.month ? '' : ' ở nhóm này'}` : ''])}><b>${sum.count} khách</b>${
+      parts.map(([before, value, after = '']) => ` · ${before}<b>${esc(short(value))}</b>${esc(after)}`).join('')}</p>` : '') + '<button type="button" class="btn" data-clear="all">Xóa tất cả bộ lọc</button>';
   }
 
   function paintList() {
@@ -290,6 +303,7 @@
     const empty = $('list-empty');
     const key = $('days-key');
     key.hidden = true;
+    state.listed = null;   // mã sổ khớp lọc, kể cả dòng chưa hiện; null khi chưa có danh sách
     $('list-note').hidden = !state.rows || state.ready;
     $('list-note').textContent = 'Số từng khách chưa khớp tổng; xem chi tiết ở Công nợ theo tháng.';
     // KHACH-THANG-02: đang lọc tháng thì tiêu đề nói bảng của tháng nào, không còn "cần đòi trước" (bảng xếp theo tiền của tháng).
@@ -303,7 +317,6 @@
     }
     const head = document.querySelector('#dashboard .dtable thead');
     if (head) head.innerHTML = headHtml(rule);
-    if ($('col-first')) $('col-first').textContent = state.tier != null ? 'Nhóm này' : 'Quá hạn';
     document.querySelectorAll('.dtable th[data-col]').forEach(cell => {
       if (cell.dataset.col === state.sort) cell.setAttribute('aria-sort', 'descending'); else cell.removeAttribute('aria-sort');
     });
@@ -313,11 +326,14 @@
       $('list-more').innerHTML = '';
       empty.hidden = false;
       empty.textContent = body?.error ?? `Đang tải khách của tháng ${monthTag(state.month)}…`;
+      paintSum(null);
       return;
     }
     // Lọc tháng: dòng mang số của tháng, thêm sổ đã hết nợ có số trong tháng (KHACH-THANG-01).
     const source = state.month ? M.monthRows(state.rows, body.customers, state.customers, state.coms) : state.rows;
     const rows = M.filterRows(source, { ...filter(), sort: state.sort });
+    state.listed = new Set(rows.map(item => item.row.id));
+    paintSum(rows);
     const shown = state.all ? rows : rows.slice(0, PAGE_ROWS);
     const max = shown.reduce((top, item) => (item.row.total > top ? item.row.total : top), 0n);
     // Ô lần trả / chuyến gần nhất: chữ "… trước", ngày cụ thể ở chú thích (ngày tượng trưng ghi "khoảng" tháng, như câu lý do).
@@ -339,7 +355,7 @@
     const cells = (row, first) => (state.month
       ? balance(row.mon.prior, ' m-pri', 'Nợ đầu tháng') + money(row.mon.charges, ' m-chg', 'Phát sinh') + money(row.mon.received, ' m-rec', 'Đã thu')
         + balance(row.mon.end, ' m-end', 'Còn nợ cuối tháng')
-      : `<td class="bar"><span class="mbar" aria-hidden="true" style="width:${F.barWidth(row.total, max)}%">${row.tiers.map((value, i) => (value > 0n ? `<i class="t${i}" style="flex:${F.barWidth(value, row.total)} 1 0"></i>` : '')).join('')}</span></td>
+      : `<td class="bar"><span class="mbar" aria-hidden="true" style="width:${F.barWidth(row.total, max)}%">${row.tiers.map((value, i) => (value > 0n && row.total > 0n ? `<i class="t${i}" style="flex:${F.barWidth(value, row.total)} 1 0"></i>` : '')).join('')}</span></td>
         <td class="num od${first > 0n ? (late ? ' red' : '') : ' zero'}">${first === 0n ? '–' : esc(short(first))}</td>
         <td class="num tot${row.total === 0n ? ' zero' : ''}">${row.total === 0n ? '–' : esc(short(row.total))}</td>
         <td class="d">${day(row.payDays, rule.no_pay_days, row.paid, row.payDate, row.payExact, 'Trả gần nhất', 'Chưa trả lần nào')}</td>
@@ -358,6 +374,7 @@
       key.hidden = false;
       key.innerHTML = `Ô trả, chuyến: <span class="days warn">vàng</span> quá ${rule.active_trip_days} ngày · <span class="days bad">đỏ</span> quá ${rule.no_pay_days} ngày chưa trả, quá ${rule.no_trip_days} ngày không có chuyến, hoặc chưa có`;
     }
+    back?.tint();
   }
 
   function paintTiers() {
@@ -411,6 +428,7 @@
     // Tham số của bản cũ (ô ma trận DASH-04, ngăn kéo, tab cũ) không còn nghĩa.
     for (const key of ['nhom', 'khach', 'xem']) query.delete(key);
     history.replaceState(null, '', location.pathname + (query.toString() ? `?${query}` : ''));
+    back?.clear();
   };
   const readUrl = () => {
     const query = params();
@@ -462,9 +480,15 @@
     picker = globalThis.TongQuanChonThang.create({ node: pickNode, pick: setMonth,
       read: () => ({ month: state.month, current: state.data ? currentMonth() : '', ready: state.ready }) });
   }
+  // UX-01: quay lại từ sổ khách thì về đúng dòng vừa xem (tong-quan-quay-lai.js).
+  const back = globalThis.TongQuanQuayLai?.create({ root, state, paintList, nameOf });
 
   root.addEventListener('click', event => {
     if (event.target.closest('[data-clear="month"]')) { setMonth(null); return; }
+    if (event.target.closest('[data-clear="all"]')) {
+      Object.assign(state, { tier: null, risk: null, com: null, fresh: false });
+      setMonth(null); root.querySelector('#chips .rchip.all').focus(); return;
+    }
     if (event.target.closest('[data-month-retry]')) { state.monthData.delete(state.month); paint(); loadMonth(state.month); return; }
     if (event.target.closest('button#missing-price')) {
       state.missingOpen = !state.missingOpen; paint(); root.querySelector('#missing-price')?.focus(); return;
@@ -544,6 +568,7 @@
       globalThis.AppNav?.setCustomers(customers);
       $('error').hidden = true;
       markUpdated(data.as_of);
+      back?.painted();
     } catch {
       const alert = $('error');
       alert.hidden = false;
