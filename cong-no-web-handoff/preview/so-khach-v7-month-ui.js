@@ -202,9 +202,9 @@
       + `<div class="pay-head">Khách trả trong tháng${payCount ? ` <span class="pay-count">· ${payCount} phiếu</span>` : ''}</div>`
       + (payCount ? '' : '<p class="pay-none">Chưa có phiếu thu trong tháng này</p>')
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
-      + '<colgroup><col class="pay-date-col"><col class="pay-method-col"><col class="pay-ref-col"><col class="pay-alloc-col"><col class="pay-amount-col"><col class="pay-act-col"></colgroup>'
-      // SO-GON-08 (24): tiêu đề cột nói một lần cho cả bảng, dòng phiếu không lặp chữ "Trừ nợ".
-      + `${payCount ? '<thead><tr><th scope="col">Ngày trả</th><th scope="col">Hình thức</th><th scope="col">Tham chiếu</th><th scope="col">Trừ nợ tháng</th><th scope="col" class="num">Số tiền</th><td></td></tr></thead>' : ''}`
+      + '<colgroup><col class="pay-date-col"><col class="pay-method-col"><col class="pay-amount-col"><col class="pay-ref-col"><col class="pay-alloc-col"><col class="pay-act-col"></colgroup>'
+      // SO-GON-08 (25): tiêu đề cột nói một lần cho cả bảng, dòng phiếu không lặp chữ "Trừ nợ".
+      + `${payCount ? '<thead><tr><th scope="col">Ngày</th><th scope="col">Hình thức</th><th scope="col" class="num">Số tiền</th><th scope="col" class="pay-reference">Ghi chú</th><th scope="col">Trừ nợ vào tháng</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead>' : ''}`
       + `<tbody>${pays}</tbody></table></div></td></tr>`;
     const missing = trips.filter(row => row.is_missing_price && row.status === 'confirmed').length
       + legacy.filter(line => line.trip && line.trip.current?.unit_price_vnd == null && (line.trip.d.flags ?? []).includes('MISSING_PRICE')).length;

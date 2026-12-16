@@ -26,39 +26,46 @@
         + `aria-label="Thêm tham chiếu ${escape(receipt.pid)}"></small>`;
   };
   // DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền một lần (như Sheet); phần trừ nợ từng tháng chỉ ghi chữ nhỏ,
-  // và chỉ ghi khi phiếu trừ nợ tháng khác tháng của ngày thu hoặc chia nhiều tháng. SO-GON-08 (24): các cặp tháng và số nằm
-  // ngang, cặp nào cũng cùng bề ngang nên thẳng cột giữa các phiếu; tháng cùng năm với tháng đang xem ghi gọn "T8" như dải tháng,
-  // khác năm mới ghi "T12/2025". Chữ "Trừ nợ" đã ở tiêu đề cột, chỉ điện thoại (không có tiêu đề cột) mới hiện trước cặp đầu.
+  // ở cột "Trừ nợ vào tháng". SO-GON-08 (25): các cặp "T9/2025 số tiền" nằm ngang, cặp nào cũng cùng bề ngang nên thẳng cột giữa
+  // các phiếu. Chữ "Trừ nợ" đã ở tiêu đề cột, chỉ điện thoại (không có tiêu đề cột) mới hiện trước cặp đầu.
   const allocationInline = (receipt, key) => {
     const lines = receipt.voided_by_event == null ? receipt.lines ?? [] : [];
-    // Phiếu trừ đúng nợ tháng của mình: dưới tiêu đề cột mà để trống thì trông như thiếu số liệu, nên vẫn ghi "T9" (điện thoại ẩn).
+    // Phiếu trừ đúng nợ tháng của mình: dưới tiêu đề cột mà để trống thì trông như thiếu số liệu, nên vẫn ghi (điện thoại ẩn).
     const own = lines.every(line => monthKey(line.month) === key);
     if (!lines.length || (own && (receipt.outgoing || lines.every(line => line.kind === 'advance')))) return '';
-    const short = month => (month.slice(0, 4) === key.slice(0, 4) ? `T${Number(month.slice(5))}` : `T${monthLabel(month)}`);
-    const part = line => `<span class="alloc-line"><span>${line.kind === 'advance' ? 'Ứng trước' : escape(short(monthKey(line.month)))}</span>`
-      + `${lines.length > 1 ? ` <span class="alloc-sum">${fmt(line.amount_vnd)}</span>` : ''}</span>`;
+    const part = line => `<span class="alloc-line"><span>${line.kind === 'advance' ? 'Ứng trước' : `T${escape(monthLabel(monthKey(line.month)))}`}</span>`
+      + ` <span class="alloc-sum">${fmt(line.amount_vnd)}</span></span>`;
     const label = lines.some(line => line.kind !== 'advance') ? '<span class="alloc-label">Trừ nợ</span> ' : '';
     return `<small class="receipt-allocation${own ? ' own-month' : ''}">${label}<span class="alloc-lines">${lines.map(part).join(' ')}</span></small>`;
   };
+  // SO-GON-08 (25): hình thức là nhãn nhỏ; chữ trong ô vẫn đúng bằng giá trị lưu vì ô sửa hình thức so chữ này để chọn sẵn.
+  const tag = text => `<span class="pay-tag">${escape(text)}</span>`;
+  // Ghi chú một dòng, dài quá thì "…"; title ghi đủ chữ. Cấn trừ: tên sổ bên kia (bấm sang sổ đó) đứng đầu ghi chú.
+  const noteCell = (html, text) => `<td class="pay pay-reference"><div class="pay-note"${text ? ` title="${escape(text)}"` : ''}>${html}</div></td>`;
+  const receiptNoteCell = receipt => {
+    const link = offsetLink(receipt);
+    const side = link ? `${receipt.outgoing ? 'sang' : 'từ'} ${receipt.counterparty_name}` : '';
+    const label = receipt.outgoing ? '' : receiptNote(receipt.reference, receipt.date).label;
+    return noteCell(`${link}${link && label ? ' · ' : ''}${receipt.outgoing ? '' : referenceInline(receipt)}`, [side, label].filter(Boolean).join(' · '));
+  };
   const methodText = (receipt, voided, plain) => voided ? 'ĐÃ HỦY' : receipt.line.kind === 'advance' ? 'ỨNG TRƯỚC' : plain;
+  const toolsCell = html => `<td class="pay pay-act"><div class="pay-tools">${html}</div></td>`;
   function payCells(receipt, key) {
     const voided = receipt.voided_by_event != null;
     const tab = voided ? '-1' : '0';
     const dateCell = `<td class="pay pay-start receipt receipt-edit${voided ? ' voided' : ''}" data-pid="${escape(receipt.pid)}" data-field="date"`
       + `${offsetAttrs(receipt)} tabindex="${tab}">${escape(dateText(receipt.date))}</td>`;
     const methodCell = receipt.offset_pair_id != null
-      ? `<td class="pay pay-method offset-method${voided ? ' voided-method' : ''}">${escape(methodText(receipt, voided, 'CẤN TRỪ'))}${offsetLink(receipt)}</td>`
+      ? `<td class="pay pay-method offset-method${voided ? ' voided-method' : ''}">${tag(methodText(receipt, voided, 'CẤN TRỪ'))}</td>`
       : `<td class="pay pay-method receipt receipt-edit${voided ? ' voided-method' : ''}" data-pid="${escape(receipt.pid)}" data-field="method" tabindex="${tab}">`
-        + `${escape(methodText(receipt, voided, receipt.method))}</td>`;
+        + `${tag(methodText(receipt, voided, receipt.method))}</td>`;
     const amountCell = `<td class="pay num pay-amount${voided ? ' voided' : ''}">`
-      + `<span class="receipt-money"><span class="receipt-sum">${fmt(receipt.line.amount_vnd)}</span>${ctx.imageClip?.(receipt) ?? ''}</span></td>`;
-    // NUT-XOA-DONG-02: nút ⋯ ở cột cuối, luôn hiện: Thêm tham chiếu, ảnh chứng từ, Hủy phiếu… (hoặc Hủy cấn trừ…).
+      + `<span class="receipt-sum">${fmt(receipt.line.amount_vnd)}</span></td>`;
+    // Cột thao tác: kẹp giấy (ảnh chứng từ) rồi ⋯. NUT-XOA-DONG-02: nút ⋯ ở cột cuối, luôn hiện: Thêm tham chiếu, ảnh chứng từ, Hủy phiếu… (hoặc Hủy cấn trừ…).
     const what = `${receipt.offset_pair_id != null ? 'khoản cấn trừ' : 'phiếu'} ${receipt.pid}`;
-    const voidCell = voided ? '<td class="pay pay-act"></td>'
-      : `<td class="pay pay-act">${rowMore('receipt', receipt.pid, what, { attrs: ` data-pid="${escape(receipt.pid)}"${offsetAttrs(receipt)}` })}</td>`;
-    return dateCell + methodCell
-      + `<td class="pay pay-reference">${receipt.outgoing ? '' : referenceInline(receipt)}</td>`
-      + `<td class="pay pay-allocation">${allocationInline(receipt, key)}</td>` + amountCell + voidCell;
+    const more = voided ? '' : rowMore('receipt', receipt.pid, what, { attrs: ` data-pid="${escape(receipt.pid)}"${offsetAttrs(receipt)}` });
+    return dateCell + methodCell + amountCell + receiptNoteCell(receipt)
+      + `<td class="pay pay-allocation">${allocationInline(receipt, key)}</td>` + toolsCell(`${ctx.imageClip?.(receipt) ?? ''}${more}`);
   }
   // Khoản thu Sheet (dòng sổ gốc): ngày, ghi chú, số tiền. Ô ngày trên Sheet hay gõ lẫn chữ ("16/9/2026 tt", "đã tt"): ngày vào cột ngày,
   // chữ vào cột ghi chú; không đọc được ngày thì cột ngày ghi "không ghi ngày". Hình thức thu không suy từ ghi chú (V7-MIG còn mở): cột
@@ -70,12 +77,12 @@
     const day = r.date ? dateText(r.date) : read.day;
     const note = sheetDate(r.note);
     const noteText = [read.rest, r.note && r.note !== r.raw_date && (note.day !== day || note.rest) ? r.note : ''].filter(Boolean).join(' · ');
-    const deleteCell = `<td class="pay pay-act">${rowMore('legacy', receipt.id, `khoản thu sổ gốc ${fmt(receipt.source_total_vnd)}`, { locked })}</td>`;
+    const deleteCell = toolsCell(rowMore('legacy', receipt.id, `khoản thu sổ gốc ${fmt(receipt.source_total_vnd)}`, { locked }));
     // SK-N9 (audit 25/11/2026): ô trống ghi rõ thay hai dấu "–" không tên.
     const dayCell = day ? cell(day, 'pay pay-start')
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
-    const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu">Sổ gốc</td>';
-    return `<tr class="pay-row legacy-pay">${dayCell}${methodCell}${cell(noteText, 'pay pay-reference')}${cell('', 'pay pay-allocation')}${num(fmt(receipt.source_total_vnd), 'pay')}${deleteCell}</tr>`;
+    const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu"><span class="pay-tag">Sổ gốc</span></td>';
+    return `<tr class="pay-row legacy-pay">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}${noteCell(`<span>${escape(noteText)}</span>`, noteText)}${cell('', 'pay pay-allocation')}${deleteCell}</tr>`;
   }
   // Audit P0 29/10/2026: phiếu đã hủy không chiếm chỗ phiếu thật — gom một dòng mờ, bấm Xem mới hiện từng phiếu.
   function voidRows(key, voided) {

@@ -81,21 +81,20 @@
   #the-so .pay-list>:is(colgroup,thead){display:none}
   #the-so .pay-list .alloc-label{display:inline;flex:none}
   #the-so .pay-list .receipt-allocation{display:flex;gap:8px}
-  #the-so .pay-none{padding:8px 0;text-align:left}
+  #the-so .pay-list .pay-note{display:block;contain:none;min-width:0;white-space:normal}
+  #the-so .pay-list .pay-note>:not(.empty){display:inline;overflow:visible}
+  #the-so .pay-list tr.pay-row>td.pay-reference{padding:0}
   #the-so .pay-list>tbody{display:block}
   #the-so .pay-list tr.pay-row{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:10px;padding:6px 0;border-bottom:1px solid #e9ecf0}
   #the-so .pay-list tr.pay-row::after{content:"";order:3;flex-basis:100%}
-  #the-so .pay-list tr.pay-row>td{display:block;height:auto;min-height:0;padding:0;border:0;border-top:0!important;background:none!important;text-align:left;white-space:normal}
+  #the-so .pay-list tr.pay-row>td{display:block;height:auto;min-height:0;padding:0;border:0;border-bottom:0!important;background:none!important;text-align:left;white-space:normal}
   #the-so .pay-list tr.pay-row>td.pay-start{order:1;flex:1 1 auto;min-height:32px;line-height:32px;font-size:15px}
   #the-so .pay-list tr.pay-row>td.num{order:2;padding:0;min-height:32px;line-height:32px;text-align:right}
-  #the-so .pay-list .receipt-money{height:32px}
   #the-so .pay-list tr.pay-row>td:not(.pay-start):not(.num){order:4;color:#52514e;font-size:14px}
   #the-so .pay-list tr.pay-row>td.pay-allocation{flex-basis:100%}
   #the-so .pay-list tr.pay-row>td:is(:empty,:has(>.own-month)){display:none}
-  /* Nút ⋯ (NUT-XOA-DONG-02): ở màn rộng đặt tuyệt đối giữa ô; hàng flex ở đây làm ô co về 0, nên ⋯ nằm trong dòng, cuối dòng
-     đầu cạnh số tiền. */
+  /* Kẹp giấy và ⋯ (NUT-XOA-DONG-02) ở cuối dòng đầu, cạnh số tiền. */
   #the-so .pay-list tr.pay-row>td.pay.pay-act{order:2;display:flex;align-items:center;min-height:32px;padding:0}
-  #the-so .pay-list tr.pay-row>td.pay-act>.row-more{position:static;transform:none}
   #the-so .pay-list .receipt-sum{font-size:16px;font-weight:700}
   #the-so .pay-list tr.void-summary,#the-so .pay-list tr.void-trace{display:block}
   #the-so .pay-list tr.void-summary>td,#the-so .pay-list tr.void-trace>td{display:block;height:auto;padding:6px 0}
@@ -111,7 +110,7 @@
   /* Thanh chuyến có sáu nút (SO-GON-06 sửa đổi 4/12/2026): nút xuống hàng riêng dưới tiêu đề, không tràn khỏi khung. */
   #the-so .trip-toolbar{flex-wrap:wrap;row-gap:8px}
   #the-so .trip-tools{flex-basis:100%;margin-left:0}
-  #the-so .pay-head .entry-open{height:44px;min-height:44px}
+  #the-so .pay-head .entry-open{margin-left:auto;height:44px;min-height:44px}
   #the-so .price-strip button,#the-so .receipt-strip button{min-height:40px;padding:0 12px}
   /* Điện thoại chỉ để xem (DIEN-THOAI-CHUYEN-01): không có ô Khác nên không có nút đến cont. */
   #the-so .ps-next{display:none}

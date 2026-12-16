@@ -56,7 +56,7 @@
 
   // Số ảnh đã lưu của một phiếu: thẻ Trao đổi, Hồ sơ của trang khách chỉ hiện nút 📎 cho phiếu có ảnh (không đính ảnh ở đó).
   ctx.imageCount = pid => saved.get(pid)?.length ?? 0;
-  // Nút kẹp giấy cạnh số tiền phiếu đã ghi (không áp cho khoản cấn trừ đi và khoản thu sổ gốc).
+  // Nút kẹp giấy ở cột thao tác của phiếu đã ghi (không áp cho khoản cấn trừ đi và khoản thu sổ gốc).
   ctx.imageClip = receipt => {
     if (!receipt?.pid || receipt.outgoing) return '';
     const count = saved.get(receipt.pid)?.length ?? 0;

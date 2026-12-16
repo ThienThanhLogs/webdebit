@@ -10,15 +10,12 @@
 .trip-list tr:has(.row-pick:checked)>td,.ledger tr.adjustment:has(.row-pick:checked)>td{background:var(--accent-soft)}
 
 /* Nút ⋯: luôn hiện, không khung (SO-GON-08 gói 8: rê chuột hoặc Tab mới hiện khung). Nằm ở mép phải ô cuối dòng, thẳng mép phải chung của sổ. Nút nằm
- * tuyệt đối trong ô nên hàng giữ chiều cao cũ (35px chuyến, 33px phiếu). */
-.ledger td:has(>.row-more),.pay-list td:has(>.row-more){position:relative;padding-right:42px}
-.ledger td>.row-more,.pay-list td>.row-more{position:absolute;top:50%;right:0;transform:translateY(-50%)}
+ * tuyệt đối trong ô nên hàng giữ chiều cao cũ (35px). Phiếu thu: ⋯ nằm trong .pay-tools cùng kẹp giấy (so-khach-v7-priority.css). */
+.ledger td:has(>.row-more){position:relative;padding-right:42px}
+.ledger td>.row-more{position:absolute;top:50%;right:0;transform:translateY(-50%)}
 /* Cột Thành tiền chừa chỗ cho ⋯ ở mọi hàng (tiêu đề, chuyến, điều chỉnh, dòng cộng): số vẫn thẳng mép phải với tổng. */
 :is(.ledger,.ledger-head) .columns th.amount-h,.trip-list td.trip-amount,.ledger tr.subtotal td.amount-total,
 .ledger tr.adjustment>td.num:last-child{padding-right:42px}
-.pay-list td.pay-act:has(>.row-more){padding:0}
-/* Dòng phiếu cao hai ba hàng chữ: ⋯ đứng ngang hàng chữ đầu, cùng dòng với số tiền. */
-.pay-list td.pay-act>.row-more{top:1px;transform:none}
 .row-more{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:30px;height:30px;padding:0;
   border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);cursor:pointer}
 .row-more svg{width:18px;height:18px;fill:currentColor}
