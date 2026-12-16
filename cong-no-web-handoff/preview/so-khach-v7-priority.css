@@ -98,7 +98,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .month-stats .month-end{grid-row:4;border-top:2px solid var(--ink-2);margin-top:4px}.month-stats b{font-size:16px;font-weight:400;color:var(--ink);white-space:nowrap}.month-stats .month-end{font-size:15px;font-weight:700;color:#0d366b}.month-stats .month-end b{font-size:22px;font-weight:800;color:#0d366b}
 .month-missing{height:26px;min-width:0;padding:0 8px;border:1px solid #f0d9ae;border-radius:13px;background:var(--warning-soft);color:#6b4000;font:600 13px "Segoe UI",sans-serif;white-space:nowrap;cursor:pointer}.month-charges b{margin-left:auto}
 .month-pay-slot{flex:1 1 420px;min-width:0;padding:6px 14px 6px 16px}.pay-block .pay-head{display:flex;align-items:center;gap:6px;margin:0 0 4px;color:var(--ink);font-size:15px;font-weight:700}.pay-count{font-size:14px;font-weight:400;color:var(--ink-2)}
-.pay-head .entry-open{margin-left:auto;height:36px;min-height:36px;padding:0 16px;border:0;border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font-size:14px;font-weight:700;white-space:nowrap}
+.pay-head .entry-open{margin-left:14px;height:36px;min-height:36px;padding:0 16px;border:0;border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font-size:14px;font-weight:700;white-space:nowrap}
 .trip-card{margin-top:8px;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:clip;background:#fff}.trip-toolbar{display:flex;align-items:center;gap:10px;padding:4px 14px}.trip-toolbar h3{margin:0;font-size:15px;font-weight:700}.trip-toolbar h3 span{font-size:13px;font-weight:400;color:#6f6d67}.trip-tools{display:flex;align-items:center;gap:6px;margin-left:auto}
 /* SO-GON-08 gói 8 (PA1, người dùng chọn 10/12/2026): nút phụ không khung khi đứng yên, rê chuột hoặc Tab tới mới hiện khung và nền nhạt;
    chỉ nút đặc "+ Ghi phiếu thu", ổ khóa tháng và nút đang bật giữ khung. Bo góc nút 8px qua --radius-control. */
@@ -231,51 +231,53 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
   .topbar:not(.expanded)>.nav-toggle:first-child{width:48px;margin:0}
   .book-head{padding-top:4px;padding-left:64px}
 }
-/* Khối "Khách trả trong tháng" (SO-GON-08 (24), người dùng chọn giữ bố cục từng dòng 16/12/2026, gọt cho thẳng hàng và hết khoảng
-   trống). Khối rộng hết ô: nút "+ Ghi phiếu thu", ⋯ của phiếu và mép phải bảng chuyến chung một đường; số tiền phiếu thẳng cột với
-   Thành tiền bên dưới. Thay mức trần 800px của gói 3 (màn rộng để trắng khoảng 560px bên phải). Nút vẫn một chỗ ở mọi tháng (SK-N4). */
+/* Khối "Khách trả trong tháng" (SO-GON-08 (25), người dùng duyệt phương án C 16/12/2026): khối chiếm hết phần còn lại của thẻ, nút
+   "+ Ghi phiếu thu" đứng ngay sau tiêu đề như "+ Cột phí", số tiền đứng trước ghi chú và tháng trừ nợ. Bề ngang cột theo phần trăm;
+   ô hẹp (màn 1280) thì ngày, nhãn, số tiền, nút giữ đủ chữ, phần còn lại chia cho ghi chú và tháng trừ nợ. */
 .pay-block{container:so-phieu / inline-size}
 .pay-block .pay-list{width:100%;border:0;table-layout:auto}
-.pay-list .pay-date-col{width:88px}.pay-list .pay-method-col{width:78px}.pay-list .pay-amount-col{width:132px}.pay-list .pay-act-col{width:42px}
-/* Ô đủ rộng thì chia cột theo tỷ lệ cố định: đổi tháng các cột đứng yên. Chỗ dư chia đều cho các khe giữa cột; góp ý 6/11/2026 chê
-   bảng rộng hết khung vì cột ghi chú ôm cả chỗ dư, giữa dòng trống lớn. */
-@container so-phieu (min-width:1000px){.pay-block .pay-list{table-layout:fixed}
-  .pay-list .pay-date-col{width:17%}.pay-list .pay-method-col{width:15%}.pay-list .pay-ref-col{width:20%}.pay-list .pay-alloc-col{width:30%}.pay-list .pay-amount-col{width:auto}}
-.pay-list thead :is(th,td){height:26px;padding:0 10px 0 0;border:0;border-top:1px solid var(--line-soft);background:none;color:var(--ink-2);font-size:13px;font-weight:600;text-align:left;white-space:nowrap}
-.pay-list thead th.num{padding-right:0;text-align:right}
-.pay-list tbody td{height:32px;padding:6px 10px 5px 0;border:0;border-top:1px solid var(--line-soft)!important;background:#fff!important;font-size:14px;line-height:20px;text-align:left;vertical-align:top;white-space:nowrap}
+.pay-list :is(.pay-date-col,.pay-method-col,.pay-amount-col,.pay-act-col){width:1%}.pay-list .pay-ref-col{width:50%}.pay-list .pay-alloc-col{width:20%}
+.pay-list thead th{height:26px;padding:0 10px 0 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink-2);font-size:13px;font-weight:600;text-align:left;white-space:nowrap}
+.pay-list tbody td{height:32px;padding:6px 10px 5px 0;border:0;border-bottom:1px solid var(--line-soft)!important;background:#fff!important;font-size:14px;line-height:20px;text-align:left;vertical-align:top;white-space:nowrap}
+.pay-list tbody tr:last-child td{border-bottom:0!important}
 .pay-list tbody tr:not(.pay-row) td{height:auto;white-space:normal}
-/* Hình thức gần như luôn là một chữ: ghi thường, nhạt, để ngày và số tiền nổi hơn. Giá trị lưu vẫn là "THU TIỀN". */
-.pay-list td.pay-method{color:var(--ink-2);text-transform:lowercase}.pay-list td.pay-method::first-letter{text-transform:uppercase}
-/* Cấn trừ kèm tên sổ bên kia: tên dài xuống dòng trong cột, cột đủ rộng để không bẻ từng chữ. */
-.pay-list td.offset-method{font-size:14px;white-space:normal}.pay-list .offset-link{min-width:128px;text-transform:none}
-/* SK-N9: ô ngày, hình thức của khoản thu sổ gốc không có số liệu ghi chữ nhạt, không ghi "–" không tên. */
+.pay-list :is(thead,tbody) .num{padding-left:8px}.pay-list :is(thead,tbody) .pay-reference{padding-left:28px}
+.pay-list .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pay-tag{display:inline-block;vertical-align:top;padding:0 7px;border-radius:var(--radius-sm);background:var(--line-soft);color:var(--ink-2);font-size:13px;font-weight:600;line-height:20px;white-space:nowrap}
+/* SK-N9: ô ngày của khoản thu sổ gốc không có số liệu ghi chữ nhạt, không ghi "–" không tên. */
 .pay-list td.pay-unset{color:var(--ink-2);font-size:13px}
-/* Tham chiếu dài xuống dòng thay vì "…": dấu "ngày tượng trưng" đứng cuối chữ, cắt mất thì ngày máy đặt trông như ngày tiền về. */
-.pay-list tbody td.pay-reference{min-width:96px;padding-right:20px;white-space:normal;overflow-wrap:break-word}
-.pay-list .receipt-ref{display:inline;color:var(--ink);font-size:14px;line-height:20px;text-align:left}
+.pay-list tbody td.num{font-size:15px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}.pay-list thead th.num{text-align:right}
+.pay-list .receipt-sum{font-size:15px;font-weight:700}
+/* Ghi chú một dòng, dài quá thì "…", rê chuột thấy đủ (title). contain để chữ dài không kéo rộng cột. Chữ tự cắt chứ không để ô cắt,
+   nên vùng bấm và viền focus đúng bằng phần nhìn thấy; clip chứ không hidden vì hidden vẫn cuộn được, Tab vào là chữ trôi mất. */
+.pay-list .pay-note{display:flex;gap:4px;contain:inline-size;min-width:90px;color:var(--ink-2);white-space:nowrap}
+.pay-list .pay-note>*{min-width:0;overflow:clip;text-overflow:ellipsis}
+.pay-list .receipt-ref{display:block;color:inherit;font-size:14px;line-height:20px;text-align:left}
+.pay-list .offset-link{display:block}
 .pay-list tbody td.pay-allocation{white-space:normal}
-.pay-list .receipt-allocation{display:block;color:var(--ink-2);font-size:14px;line-height:20px;text-align:left}
+.pay-list .receipt-allocation{display:block;color:var(--ink-2);font-size:13px;line-height:20px;text-align:left}
 .pay-list .alloc-label{display:none}
-.pay-list .alloc-lines{display:flex;flex-wrap:wrap;gap:0 16px}
-.pay-list .alloc-line{display:inline-flex;gap:6px;white-space:nowrap}.pay-list .alloc-line>span:first-child{min-width:22px}
-.pay-list .alloc-sum{min-width:70px;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
-/* Kẹp giấy đứng trước số nên số tiền của mọi phiếu (kể cả khoản thu sổ gốc, không có kẹp giấy) thẳng một cột. */
-.pay-list tbody td.num{padding-right:0;font-size:15px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
-.pay-list .receipt-money{display:flex;flex-direction:row-reverse;align-items:center;gap:6px;height:20px}
-.pay-list .receipt-sum{font-size:15px;font-weight:600}
-.pay-list .image-clip{display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;gap:2px;flex:none;min-width:28px;height:28px;min-height:0;margin:-4px 0;padding:0 4px;border:0;border-radius:var(--radius-control);background:transparent;color:var(--accent-ink);font-size:13px;font-weight:600}
-.pay-list .image-clip.none{color:var(--ink-3)}
-.pay-list .image-clip:hover{background:var(--accent-soft);color:var(--accent-ink)}
-.pay-list .image-clip:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
-/* Ô đang sửa: cao bằng dòng và lùi trái đúng bề dày viền + đệm, nên dòng không cao lên và chữ không nhảy. Ô tham chiếu nằm đè lên
-   cột bên cạnh để gõ được chữ dài mà không đẩy cột. */
+.pay-list .alloc-lines{display:flex;flex-wrap:wrap;gap:2px 22px}
+.pay-list .alloc-line{display:inline-flex;gap:8px;white-space:nowrap}.pay-list .alloc-line>span:first-child{min-width:54px}
+.pay-list .alloc-sum{min-width:72px;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.pay-list tbody td.pay-act{padding:1px 0 0}
+.pay-tools{display:flex;justify-content:flex-end;gap:2px}
+.pay-list .pay-tools>.image-clip{display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;gap:2px;flex:none;min-width:30px;height:30px;min-height:0;margin:0;padding:0 4px;border:0;border-radius:var(--radius-control);background:transparent;color:var(--accent-ink);font-size:13px;font-weight:600}
+.pay-list .pay-tools>.image-clip.none{color:var(--ink-2)}
+.pay-list .pay-tools>.image-clip:hover{background:var(--accent-soft);color:var(--accent-ink)}
+.pay-list .pay-tools>.image-clip:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+/* Ô rộng (màn từ khoảng 1560px): đúng tỷ lệ cột và độ thoáng của bản thiết kế. Ô hẹp giữ dòng 32px để khung 1280×560 còn thấy đủ chuyến. */
+@container so-phieu (min-width:1000px){
+  .pay-list .pay-date-col{width:8%}.pay-list .pay-method-col{width:7%}.pay-list .pay-amount-col{width:11%}.pay-list .pay-ref-col{width:26%}.pay-list .pay-alloc-col{width:42%}.pay-list .pay-act-col{width:6%}
+  .pay-list tbody tr.pay-row td{padding-top:9px;padding-bottom:9px}.pay-list tbody tr.pay-row td.pay-act{padding-top:4px;padding-bottom:4px}}
+/* Ô đang sửa: cao bằng dòng và lùi trái đúng bề dày viền + đệm, nên dòng không cao lên và chữ không nhảy. Ô ghi chú và ô hình thức
+   nằm đè lên cột bên cạnh để gõ được chữ dài mà không đẩy cột. */
 .pay-list .saved-receipt-input{box-sizing:border-box;display:block;width:calc(100% + 7px);height:26px;margin:-3px 0 -3px -7px}
-.pay-list .receipt-ref:has(>input){display:block;position:relative;z-index:2;height:20px}
+.pay-list .receipt-ref:has(>input){flex:1;overflow:visible;position:relative;z-index:2;height:20px}
 .pay-list .receipt-ref>.saved-receipt-input{position:absolute;top:0;left:0;width:max(calc(100% + 7px),240px)}
-.pay-list select.saved-receipt-input{position:relative;z-index:1;width:116px;margin-right:-41px}
+.pay-list select.saved-receipt-input{position:relative;z-index:1;width:106px;margin-right:-31px;padding:0 2px;font-size:13px}
 .pay-list .saved-receipt-input:focus{outline:2px solid var(--accent-ink);outline-offset:-1px}
-.pay-none{margin:0;padding:26px 0;color:var(--ink-2);font-size:14px;text-align:center}
+.pay-none{margin:0;padding:8px 0;color:var(--ink-2);font-size:14px}
 
 /* Trang chọn khách (chưa mở sổ, góp ý 6/11/2026): đầu trang 52px như các thẻ của sổ, một ô tìm lớn, mọi sổ theo nhóm mặt hàng. Danh sách tự cuộn để ô tìm luôn thấy trên màn 1280×560. */
 .picker-head{display:flex;align-items:baseline;gap:12px;box-sizing:border-box;height:var(--head);margin:0 -16px;padding:13px 28px 0;background:#fff;border-bottom:1px solid #e3e7ec}
