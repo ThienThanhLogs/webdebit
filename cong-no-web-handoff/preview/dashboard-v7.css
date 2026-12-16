@@ -320,3 +320,9 @@ button.pill{font:inherit;font-weight:700}
   .owe-row .pill .sr-only{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:nowrap}
 }
 @media (prefers-reduced-motion:reduce){.age-bar button{transition:none}}
+/* UX-01 (tong-quan-quay-lai.js): quay lại từ sổ khách thì dòng vừa xem có nền nhạt khoảng 3 giây rồi trở lại; bật giảm chuyển
+   động thì giữ nền rồi đổi ngay. Câu "không còn trong danh sách" dính dưới tiêu đề cột khi đang ở giữa bảng dài. */
+@keyframes vua-xem{0%,80%{background-color:var(--accent-soft)}}
+.dtable tbody tr.vua-xem{animation:vua-xem 3s ease-out}
+.tq #list-gone{position:sticky;z-index:1;margin:8px 0 0;padding:8px 12px;border:1px solid var(--blue);border-radius:var(--radius-control);background:var(--accent-soft);color:var(--ink-1);font-weight:600}
+@media (prefers-reduced-motion:reduce){.dtable tbody tr.vua-xem{animation-timing-function:step-end}}
