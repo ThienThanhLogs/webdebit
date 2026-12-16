@@ -328,10 +328,12 @@ test('listSum khi lọc tháng: cộng phát sinh, đã thu, còn nợ cuối th
   const list = [{ id: 9, name: 'Khách P', commodity: 'Chuối' }];
   const sum = (books, filter = {}) => M.listSum(M.filterRows(M.monthRows(rows, books, list, coms), { ...filter, month: new Set(books.map(b => b.customer_id)), sort: 'charges' }), filter.tier ?? null);
   const books = [book(2, '350', '50', '0', '400'), book(9, '30', '70', '900', '-800')];
-  assert.deepEqual(sum(books), { count: 2, amount: 400n, charges: 120n, received: 900n, end: -400n });
-  assert.deepEqual(sum(books, { risk: 'high' }), { count: 1, amount: 400n, charges: 50n, received: 0n, end: 400n });
+  assert.deepEqual(sum(books), { count: 2, amount: 400n, credit: { count: 1, amount: 800n }, charges: 120n, received: 900n, end: -400n });
+  assert.deepEqual(sum(books, { risk: 'high' }), { count: 1, amount: 400n, credit: { count: 0, amount: 0n }, charges: 50n, received: 0n, end: 400n });
+  // Chỉ còn sổ dư: tổng đã là "dư …", không nói thêm phần đã trừ. Thiếu số cuối tháng thì cũng không nói.
+  assert.deepEqual(sum([books[1]]).credit, { count: 0, amount: 0n });
   const old = sum([books[0], { customer_id: 9, charges_vnd: '70', received_vnd: '100', outstanding_vnd: '0' }]);
-  assert.deepEqual([old.charges, old.received, old.end], [120n, 100n, null]);
+  assert.deepEqual([old.charges, old.received, old.end, old.credit.count], [120n, 100n, null, 0]);
 });
 
 test('monthProgress của tháng đã qua: xem như ngày cuối tháng, cờ past; tháng hiện tại giữ như cũ', () => {

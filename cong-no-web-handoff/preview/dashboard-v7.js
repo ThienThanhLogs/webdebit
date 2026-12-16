@@ -55,7 +55,7 @@
   let sheetRefresh = null;
   // tier: nhóm hạn trả đang lọc (0–4); risk: mức rủi ro; com: mặt hàng; fresh: chỉ khách mới (KHACH-MOI-01);
   // sort: cột xếp; all: đã mở hết danh sách; month: tháng đang lọc "yyyy-mm" (KHACH-THANG-01), monthData: số từng tháng đã tải.
-  const state = { tier: null, risk: null, com: null, fresh: false, sort: 'overdue', all: false, data: null, debt: null, rows: null, ready: false,
+  const state = { tier: null, risk: null, com: null, fresh: false, sort: 'overdue', all: false, data: null, debt: null, rows: null, listed: null, ready: false,
     tiers: [], rk: null, coms: [], names: new Map(), missingOpen: false, month: null, monthData: new Map(), customers: [] };
   const currentMonth = () => (state.debt?.as_of ?? state.data?.as_of ?? '').slice(0, 7);
   const monthBody = () => (state.month ? state.monthData.get(state.month) ?? null : null);
@@ -160,14 +160,14 @@
     if (state.month && !body) return `${head}<p class="empty">Đang tải số tháng ${esc(monthTag(key))}…</p>`;
     if (state.month && body.error) return `${head}<p class="empty">${esc(body.error)} <button type="button" class="btn" data-month-retry>Thử lại</button></p>`;
     if (!debt && !state.month) return `${head}<p class="empty">Chưa tải được số thu tháng này.</p>`;
-    const ratio = p.percent ? `Đã thu ${p.percent} phát sinh tháng ${name}` : `Tháng ${name} chưa phát sinh`;
+    const ratio = p.percent ? `Đã thu ${p.percent} phát sinh tháng ${name}` : p.charges < 0n ? `Phát sinh tháng ${name} âm, không tính tỷ lệ` : `Tháng ${name} chưa phát sinh`;
     const today = p.past ? '' : `<div class="today" style="left:${p.dayPct}%"></div>`;
     const left = p.past ? `<span class="left">${ICON.calendar}cả tháng ${esc(monthTag(key))}</span>`
       : `<span class="left" tabindex="0"${tipAttr([`Tới cuối tháng ${p.days}/${p.month}`])}><i class="mark" aria-hidden="true"></i>hôm nay ${p.day}/${p.month} · ${p.left ? `còn ${p.left} ngày` : 'ngày cuối tháng'}</span>`;
     return `${head}<div class="m-nums"><span class="got"><b tabindex="0"${tipAttr(['Đã thu', F.full(p.received)])}>${esc(short(p.received))}</b><small>đã thu</small></span>
         <span class="chg"><b tabindex="0"${tipAttr([`Phát sinh tháng ${name}`, F.full(p.charges)])}>${esc(short(p.charges))}</b><small>phát sinh</small></span></div>
       <div class="meter" role="img" tabindex="0" aria-label="${esc(p.past ? ratio : `${ratio}; hôm nay ${p.day}/${p.month}`)}"${tipAttr([ratio, p.past ? '' : `Vạch đen: hôm nay ${p.day}/${p.month}`])}><div class="fill" style="width:${p.fill}%"></div>${today}</div>
-      <div class="m-foot"><b>${p.percent ? `Thu bằng ${p.percent} phát sinh` : 'Không có phát sinh'}</b>${left}</div>`;
+      <div class="m-foot"><b>${p.percent ? `Thu bằng ${p.percent} phát sinh` : p.charges < 0n ? 'Phát sinh âm' : 'Không có phát sinh'}</b>${left}</div>`;
   }
 
   // 2. Công nợ theo mặt hàng (DASH-07): mỗi mặt hàng một dòng, chia hai cột; thanh dài theo còn phải thu (cùng thang =
@@ -291,9 +291,10 @@
     const sum = rows && M.listSum(rows, state.tier);
     const parts = !sum?.count ? [] : !state.month ? [['', sum.amount, state.tier == null ? ' còn nợ' : ` ${state.tiers[state.tier].col.toLowerCase()}`]]
       : [['phát sinh ', sum.charges], ['đã thu ', sum.received], sum.end < 0n ? ['cuối tháng dư ', -sum.end] : ['còn nợ cuối tháng ', sum.end]].filter(part => part[1] != null);
-    const minus = sum && !state.month ? M.tierCredit(state.rows, filter()) : { count: 0 };
+    const minus = !sum ? { count: 0 } : state.month ? sum.credit : M.tierCredit(state.rows, filter());
+    const where = state.month ? 'Số cuối tháng' : `Ô ${state.tiers[state.tier]?.tile} ở trên`;
     node.innerHTML = (sum ? `<p tabindex="0"${tipAttr([`${sum.count} khách khớp bộ lọc`, ...parts.map(([before, value, after = '']) => before + F.full(value) + after),
-      minus.count ? `Ô ${state.tiers[state.tier].tile} ở trên đã trừ ${minus.count} khách dư ${short(minus.amount)} ở nhóm này` : ''])}><b>${sum.count} khách</b>${
+      minus.count ? `${where} đã trừ ${minus.count} khách dư ${short(minus.amount)}${state.month ? '' : ' ở nhóm này'}` : ''])}><b>${sum.count} khách</b>${
       parts.map(([before, value, after = '']) => ` · ${before}<b>${esc(short(value))}</b>${esc(after)}`).join('')}</p>` : '') + '<button type="button" class="btn" data-clear="all">Xóa tất cả bộ lọc</button>';
   }
 
@@ -302,6 +303,7 @@
     const empty = $('list-empty');
     const key = $('days-key');
     key.hidden = true;
+    state.listed = null;   // mã sổ khớp lọc, kể cả dòng chưa hiện; null khi chưa có danh sách
     $('list-note').hidden = !state.rows || state.ready;
     $('list-note').textContent = 'Số từng khách chưa khớp tổng; xem chi tiết ở Công nợ theo tháng.';
     // KHACH-THANG-02: đang lọc tháng thì tiêu đề nói bảng của tháng nào, không còn "cần đòi trước" (bảng xếp theo tiền của tháng).
@@ -330,6 +332,7 @@
     // Lọc tháng: dòng mang số của tháng, thêm sổ đã hết nợ có số trong tháng (KHACH-THANG-01).
     const source = state.month ? M.monthRows(state.rows, body.customers, state.customers, state.coms) : state.rows;
     const rows = M.filterRows(source, { ...filter(), sort: state.sort });
+    state.listed = new Set(rows.map(item => item.row.id));
     paintSum(rows);
     const shown = state.all ? rows : rows.slice(0, PAGE_ROWS);
     const max = shown.reduce((top, item) => (item.row.total > top ? item.row.total : top), 0n);
@@ -371,6 +374,7 @@
       key.hidden = false;
       key.innerHTML = `Ô trả, chuyến: <span class="days warn">vàng</span> quá ${rule.active_trip_days} ngày · <span class="days bad">đỏ</span> quá ${rule.no_pay_days} ngày chưa trả, quá ${rule.no_trip_days} ngày không có chuyến, hoặc chưa có`;
     }
+    back?.tint();
   }
 
   function paintTiers() {

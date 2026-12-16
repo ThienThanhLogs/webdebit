@@ -181,9 +181,12 @@ button.pill{font:inherit;font-weight:700}
 .com-head .legend i.in,.cbar i.in{background:var(--blue)}
 .com-head .legend i.late,.cbar i.late{background:var(--t3)}
 .com-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin-top:4px}
-.com-th,.com-line{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) var(--com-money,76px) 70px 46px;align-items:center;gap:10px}
-/* DASH-09: lọc nhóm hạn trả thì đầu cột là tên nhóm, dài nhất "Nợ chưa đến hạn"; cột rộng thêm ở cả đầu cột lẫn mọi dòng. */
+.com-th,.com-line{display:grid;grid-template-columns:minmax(var(--com-name,0px),1.1fr) minmax(0,1.3fr) var(--com-money,76px) 70px 46px;align-items:center;gap:10px}
+/* DASH-09: lọc nhóm hạn trả thì đầu cột là tên nhóm, dài nhất "Nợ chưa đến hạn"; cột rộng thêm ở cả đầu cột lẫn mọi dòng.
+   Từ 1010px thì thanh màu nhường chỗ để tên mặt hàng không bị cắt ("Sầu riêng cảng", "Sầu riêng bộ"); hẹp hơn thì hai khối không
+   đủ chỗ cho cả hai bề rộng tối thiểu, giữ bề rộng tối thiểu sẽ làm trang cuộn ngang. */
 .com-grid.by-tier{--com-money:118px}
+@media (min-width:1010px){.com-grid.by-tier{--com-name:118px}}
 .com-th{padding:4px 6px;border-bottom:1px solid var(--edge);color:var(--ink-m);font-size:14px;font-weight:600}
 .com-th span:nth-child(n+3){text-align:right}
 .com-line{width:100%;min-height:40px;padding:0 6px;border:0;border-bottom:1px solid #eef0f3;background:transparent;color:var(--ink-1);font:inherit;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
@@ -356,4 +359,6 @@ button.pill{font:inherit;font-weight:700}
 @keyframes vua-xem{0%,80%{background-color:var(--accent-soft)}}
 .dtable tbody tr.vua-xem{animation:vua-xem 3s ease-out}
 .tq #list-gone{position:sticky;z-index:1;margin:8px 0 0;padding:8px 12px;border:1px solid var(--blue);border-radius:var(--radius-control);background:var(--accent-soft);color:var(--ink-1);font-weight:600}
+/* Đang có câu đó thì phím Tab ngược không đưa dòng ra sau nó. */
+.debtors:has(#list-gone) .dtable .who a{scroll-margin-top:92px}
 @media (prefers-reduced-motion:reduce){.dtable tbody tr.vua-xem{animation-timing-function:step-end}}

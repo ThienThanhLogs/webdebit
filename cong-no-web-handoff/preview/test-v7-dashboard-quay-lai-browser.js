@@ -30,7 +30,7 @@ function debtBody(list) {
       last_receipt_date: '2026-08-01', last_receipt_exact: true, pay_days: item.payDays, last_trip_date: '2026-10-26', last_trip_exact: true, trip_days: 3, months: [] })) };
 }
 
-// `world` đổi được giữa chừng: `list` khách đang nợ, `debtStatus`, `month(key)` số của tháng, `wait` (Promise) giữ số nợ,
+// `world` đổi được giữa chừng: `list` khách đang nợ, `debtStatus`, `month(key)` số của tháng, `wait` (Promise) giữ số nợ, `waitBook` giữ trang sổ khách,
 // `slowLoad` (ms) làm script cuối trang về chậm để sự kiện load tới sau khi bảng đã vẽ.
 async function withDashboard(world, fn, { viewport = { width: 1280, height: 560 }, launch = launchShared, ...context } = {}) {
   Object.assign(world, { list: world.list ?? DANH_SACH, debtStatus: world.debtStatus ?? 200 });
@@ -46,6 +46,7 @@ async function withDashboard(world, fn, { viewport = { width: 1280, height: 560 
     if (url.pathname === '/api/v7/dashboard/debt') { await world.wait; return json(debtBody(world.list), world.debtStatus); }
     if (url.pathname === '/api/v7/customers') return json({ customers: names });
     if (url.pathname === '/api/v7/month-customers') return json(world.month(url.searchParams.get('month')));
+    if (url.pathname === '/so-khach-v7-live.html') await world.waitBook;
     if (['/so-khach-v7-live.html', '/bang-thu.html'].includes(url.pathname)) return send(200, 'text/html', '<!doctype html><title>Trang khác</title>');
     const file = path.join(__dirname, url.pathname);
     if (url.pathname.startsWith('/api/') || !file.startsWith(__dirname) || !fs.existsSync(file)) return send(404, 'text/plain', 'not found');
@@ -294,6 +295,79 @@ test('UX-01: mở trang mới, tải lại trang, hoặc đổi bộ lọc sau k
   assertFresh(await look(page));
 }));
 
+test('UX-01: quay lại rồi rời trang bằng menu hoặc ô tìm khách thì lần quay lại sau không nhảy về khách đã xem trước đó', async () => withDashboard({}, async page => {
+  const visit = async () => { await showAll(page); const top = await place(page, 25, 300); await openBook(page, 25); await back(page); assertLanded(await look(page), 25, top, 30); };
+  await visit();
+  await page.locator('.app-nav a[href="/bang-thu.html"]').click();
+  await page.waitForURL(/bang-thu/);
+  await back(page);
+  assertFresh(await look(page));
+  await visit();
+  await page.locator('#customer-search').click();
+  await page.keyboard.type('Khách 03');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/customer=3(&|$)/);
+  await back(page);
+  assertFresh(await look(page));
+}));
+
+test('UX-01: cuộn theo đà trong lúc trang sổ đang tải không xóa chỗ vừa ghi', async () => {
+  const world = {};
+  await withDashboard(world, async page => {
+    await showAll(page);
+    const top = await place(page, 25, 300);
+    let release;
+    world.waitBook = new Promise(resolve => { release = resolve; });
+    const opened = page.waitForURL(/customer=25(&|$)/);
+    await line(page, 25).locator('.num.tot').click({ noWaitAfter: true });
+    await page.mouse.wheel(0, 120);
+    release();
+    await opened;
+    await back(page);
+    assertLanded(await look(page), 25, top, 30);
+  });
+});
+
+test('UX-01: câu "không còn trong danh sách" hết khi khách có nợ lại dù đứng ngoài 10 dòng đầu, và không đứng cạnh câu báo lỗi tải', async () => {
+  const world = {};
+  await withDashboard(world, async page => {
+    const refresh = () => reloadNumbers(page, () => document.querySelector('#refresh-data').click());
+    await openBook(page, 5);
+    world.list = DANH_SACH.filter(item => item.id !== 5);
+    await back(page);
+    const text = 'Khách 05 không còn trong danh sách khách đang nợ.';
+    assert.deepEqual([(await look(page)).gone, (await look(page)).rows], [text, 10]);
+    world.debtStatus = 503;
+    await refresh();
+    assert.equal((await look(page)).gone, null);
+    assert.match(await page.locator('#list-empty').innerText(), /Chưa tải được danh sách khách/);
+    world.debtStatus = 200;
+    await refresh();
+    assert.equal((await look(page)).gone, text);
+    world.list = DANH_SACH.map(item => (item.id === 5 ? khach(5, { money: 1000000n }) : item));
+    await refresh();
+    assert.deepEqual([(await look(page)).gone, (await look(page)).rows, await line(page, 5).count()], [null, 10, 0]);
+  });
+});
+
+test('UX-01: đang có câu báo dính dưới tiêu đề, phím Tab ngược không đưa dòng ra sau nó', async () => {
+  const world = {};
+  await withDashboard(world, async page => {
+    await showAll(page);
+    await place(page, 12, 250);
+    await openBook(page, 12);
+    world.list = DANH_SACH.filter(item => item.id !== 12);
+    await back(page);
+    await line(page, 25).locator('.who a').evaluate(link => link.focus({ preventScroll: true }));
+    for (let i = 0; i < 18; i++) {
+      await page.keyboard.press('Shift+Tab');
+      const seen = await page.evaluate(() => ({ name: document.activeElement.textContent, top: document.activeElement.closest('#list tr')?.getBoundingClientRect().top,
+        under: document.querySelector('#list-gone').getBoundingClientRect().bottom }));
+      assert.ok(seen.top >= seen.under - 1, JSON.stringify(seen));
+    }
+  });
+});
+
 test('UX-01: bấm tên kèm Ctrl mở tab khác, trang đang xem không ghi gì', async () => withDashboard({}, async page => {
   const [tab] = await Promise.all([page.context().waitForEvent('page'), line(page, 3).locator('.who a').click({ modifiers: ['Control'] })]);
   await tab.close();
@@ -356,6 +430,14 @@ test('UX-01: pageshow persisted chỉ tô dòng vừa xem, không cuộn', async
 // Chrome, Edge thật giữ nguyên trang trong bộ nhớ khi sang sổ khách, quay lại là trang cũ hiện ngay rồi tự tải số mới. Bản Chromium
 // đầy đủ (cùng lệnh `playwright install chromium`) làm được việc đó khi bỏ cờ tắt của Playwright. Sau khi quay lại chỉ dùng
 // page.evaluate: Playwright không hỗ trợ locator trên trang lấy lại từ bộ nhớ. Không giữ được trang thì ca bỏ qua, không đỏ.
+// Đợi phần tử đã đánh dấu bị vẽ thay; quá 10 giây thì đỏ, không treo cả lượt test.
+const replaced = (page, marked) => page.evaluate(async selector => {
+  const end = performance.now() + 10000;
+  while (document.querySelector(selector)) {
+    if (performance.now() > end) throw Error(`${selector} chưa được vẽ lại`);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  }
+}, marked);
 const launchCached = () => chromium.launch({ headless: true, channel: 'chromium', ignoreDefaultArgs: ['--disable-back-forward-cache'] });
 test('UX-01: bộ nhớ trang thật: về nguyên chỗ; số mới về mà khách đổi thứ tự hoặc rời danh sách vẫn giữ chỗ; đã tự cuộn thì không kéo lại', async t => {
   // after: danh sách sau khi ghi sổ; scroll: người dùng cuộn trong lúc chờ số mới.
@@ -380,15 +462,48 @@ test('UX-01: bộ nhớ trang thật: về nguyên chỗ; số mới về mà kh
       await page.waitForURL(/dashboard-v7/, { waitUntil: 'commit' });
       if (!await page.evaluate(() => globalThis.lai)) { release(); t.skip('trình duyệt không giữ trang trong bộ nhớ'); return; }
       assertLanded(await look(page), 12, top, 30);
-      if (scroll != null) await page.evaluate(y => new Promise(resolve => { addEventListener('scroll', () => resolve(), { once: true }); scrollTo(0, y); }), scroll);
+      // Con lăn rồi mới cuộn, như người dùng: riêng sự kiện cuộn thì trình duyệt cũng tự bắn khi bảng ngắn lại.
+      if (scroll != null) await page.evaluate(y => new Promise(resolve => { addEventListener('scroll', () => resolve(), { once: true }); document.body.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); scrollTo(0, y); }), scroll);
       release();
-      await page.evaluate(async () => { while (document.querySelector('#dashboard .strip')?.dataset.old) await new Promise(resolve => requestAnimationFrame(resolve)); });
+      await replaced(page, '#dashboard .strip[data-old]');
       const found = { ...await look(page), ...await page.evaluate(() => ({ list: document.querySelector('#list').getBoundingClientRect().top, row: document.querySelector('#list tr[data-id="12"]')?.getBoundingClientRect().top })) };
       const told = `${name}: ${JSON.stringify(found)}`;
       assert.equal(found.gone, gone, told);
       if (scroll != null) assert.equal(found.y, scroll, told);
       else if (gone) assert.ok(Math.abs(found.list - list) <= 2, told);
       else assert.ok(Math.abs(found.row - top) <= 2, told);
+    }, { launch: launchCached });
+  }
+});
+
+test('UX-01: bộ nhớ trang thật khi đang lọc tháng: số tháng về trước số nợ thì dòng vẫn được tô; khách cuối bảng rời tháng thì vẫn có câu báo', async t => {
+  const month = ids => key => ({ month: key, charges_vnd: '0', received_vnd: '0', outstanding_vnd: '0', customers: DANH_SACH.filter(item => ids(item.id)).map(({ id, money }) => (
+    { customer_id: id, prior_months_vnd: '0', charges_vnd: String(money), received_vnd: '0', end_of_month_vnd: String(money), outstanding_vnd: '0' })) });
+  for (const [id, after] of [[12, () => true], [30, other => other < 28]]) {
+    const world = { month: month(() => true) };
+    await withDashboard(world, async page => {
+      await page.locator('#month-pick .mp-main').click();
+      await page.locator('#month-pick .mp-cell[data-pick="2026-10"]').click();
+      await page.waitForFunction(() => document.querySelector('#list-more button')?.textContent === 'Hiện cả 30 khách');
+      await showAll(page);
+      const top = await place(page, id, 300);
+      await page.evaluate(() => { addEventListener('pageshow', event => { globalThis.lai = event.persisted; }); document.querySelector('#list tr').dataset.old = '1'; });
+      await openBook(page, id);
+      let release;
+      world.wait = new Promise(resolve => { release = resolve; });
+      world.month = month(after);
+      await page.evaluate(() => { setTimeout(() => history.back(), 0); });
+      await page.waitForURL(/dashboard-v7/, { waitUntil: 'commit' });
+      if (!await page.evaluate(() => globalThis.lai)) { release(); t.skip('trình duyệt không giữ trang trong bộ nhớ'); return; }
+      // Đợi số của tháng dựng lại bảng trong lúc số nợ còn chờ.
+      await replaced(page, '#list tr[data-old]');
+      if (after(id)) assertLanded(await look(page), id, top, 30);
+      await page.evaluate(() => { document.querySelector('#dashboard .strip').dataset.old = '1'; });
+      release();
+      await replaced(page, '#dashboard .strip[data-old]');
+      const found = await look(page);
+      if (after(id)) assertLanded(found, id, top, 30);
+      else assert.deepEqual([found.rows, found.gone, found.tinted], [27, 'Khách 30 không còn trong danh sách đang lọc.', []]);
     }, { launch: launchCached });
   }
 });

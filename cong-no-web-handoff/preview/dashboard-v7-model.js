@@ -163,7 +163,7 @@ const DashboardModel = (() => {
    * `month` (KHACH-THANG-01, 28/11/2026 người dùng chọn "Tháng lọc cả trang"): tập mã sổ có phát sinh, đã thu hoặc còn nợ
    * ở tháng đang chọn; null là không lọc tháng (cũng là lúc số của tháng chưa tải xong).
    */
-  function scope(rows, { tier = null, risk = null, com = null, fresh = false, month = /** @type {Set<unknown> | null} */ (null) } = {}, skip = null) {
+  function scope(rows, { tier = null, risk = null, com = null, fresh = false, month = /** @type {Set<unknown> | null} */ (null) } = {}, skip = /** @type {string | null} */ (null)) {
     const t = skip === 'tier' ? null : tier;
     const r = skip === 'risk' ? null : risk;
     const c = skip === 'com' ? null : com;
@@ -314,13 +314,17 @@ const DashboardModel = (() => {
   /**
    * Dòng tổng trên bảng khách (DASH-09): cộng mọi dòng của filterRows, kể cả dòng bảng chưa hiện. `amount` là tiền của nhóm hạn
    * trả đang lọc, không lọc nhóm thì còn nợ. Ba số của tháng (lọc tháng) cộng từ `mon`; một dòng thiếu số (máy chủ cũ, hoặc
-   * không lọc tháng) thì cả tổng đó là null, không cộng như 0.
+   * không lọc tháng) thì cả tổng đó là null, không cộng như 0. `credit` là các sổ cuối tháng dư (âm) lẫn trong `end`:
+   * số sổ và phần dư đã trừ; mọi sổ đều dư hoặc thiếu số thì không có gì để nói.
    */
   function listSum(items, tier = null) {
     const rows = items.map(item => item.row);
     const month = key => (rows.some(row => row.mon?.[key] == null) ? null : F.sum(rows.map(row => row.mon[key])));
-    return { count: rows.length, amount: F.sum(rows.map(row => amountOf(row, tier, 'total'))),
-      charges: month('charges'), received: month('received'), end: month('end') };
+    const end = month('end');
+    const credit = end == null ? [] : rows.map(row => row.mon.end).filter(value => value < 0n);
+    const mixed = credit.length < rows.length ? credit : [];
+    return { count: rows.length, amount: F.sum(rows.map(row => amountOf(row, tier, 'total'))), credit: { count: mixed.length, amount: -F.sum(mixed) },
+      charges: month('charges'), received: month('received'), end };
   }
 
   /**

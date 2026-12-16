@@ -2,10 +2,12 @@
  * Trình duyệt không lo được việc này: bảng khách chỉ có sau khi tải số xong và dựng lại với 10 dòng đầu. Bấm một dòng khách
  * thì ghi vào history.state của chính lượt xem đó: sổ vừa mở, đã mở hết danh sách chưa, dòng và bảng đang cách mép trên
  * khung nhìn bao nhiêu. Quay lại hoặc tiến tới bằng nút trình duyệt thì lượt vẽ đầu tiên mở đủ dòng, cuộn về chỗ đó và tô dòng.
- * Mở trang mới, tải lại trang, đổi bộ lọc: không khôi phục gì.
+ * Mở trang mới, tải lại trang, đổi bộ lọc: không khôi phục gì. Quay lại rồi cuộn, bấm, gõ gì khác thì chỗ đó cũng hết nghĩa: rời
+ * trang bằng menu hay ô tìm khách rồi quay lại không được nhảy về khách đã xem từ trước.
  *
  *   const back = TongQuanQuayLai.create({ root, state, paintList, nameOf });
- *   back.painted() sau mỗi lượt tải số vẽ lại cả trang; back.clear() khi bộ lọc hoặc cột xếp đổi (địa chỉ trang đổi theo)
+ *   back.painted() sau mỗi lượt tải số vẽ lại cả trang; back.tint() sau mỗi lần dựng lại dòng của bảng; back.clear() khi bộ lọc
+ *   hoặc cột xếp đổi (địa chỉ trang đổi theo). `state.listed` là tập mã sổ khớp lọc, kể cả dòng chưa hiện.
  */
 globalThis.TongQuanQuayLai = (() => {
   'use strict';
@@ -15,6 +17,7 @@ globalThis.TongQuanQuayLai = (() => {
   function create({ root, state, paintList, nameOf }) {
     let seen = null;   // dòng đang tô: { id, from }
     let gone = null;   // sổ vừa mở nay không còn trong danh sách đang lọc
+    let leaving = false;   // đã bấm một dòng, trang sổ đang tải: cuộn theo đà lúc này không xóa chỗ vừa ghi
     const rowOf = id => [...root.querySelectorAll('#list tr[data-id]')].find(row => Number(row.dataset.id) === id);
     const saved = () => (Number.isInteger(history.state?.quayLai?.id) ? history.state.quayLai : null);
 
@@ -26,12 +29,22 @@ globalThis.TongQuanQuayLai = (() => {
     history.scrollRestoration = pending ? 'manual' : 'auto';
     if (pending) state.all = Boolean(pending.all);
 
+    // Người dùng làm gì khác thì chỗ đã ghi hết nghĩa. Tổ hợp Alt, Ctrl và hai nút lùi/tiến trên chuột là đi lại trong lịch sử, không tính.
+    // Không nghe `scroll`: bảng ngắn lại cũng làm trình duyệt tự cuộn.
+    const moved = event => {
+      if (leaving || event.altKey || event.ctrlKey || event.metaKey || event.button > 2) return;
+      if (pending?.cached) pending = null;
+      if (saved()) history.replaceState(null, '');
+    };
+    for (const type of ['wheel', 'touchmove', 'pointerdown', 'click', 'keydown']) document.addEventListener(type, moved, { capture: true, passive: true });
+
     // Nghe ở lượt capture: ghi xong rồi dashboard-v7.js mới chuyển trang khi bấm chỗ khác trên dòng.
     root.addEventListener('click', event => {
       const row = event.target.closest('#list tr[data-id]');
       // Bấm tên kèm Ctrl, Shift, Alt là mở tab khác hoặc tải về: trang này đứng yên, không có lượt quay lại.
       const aside = event.target.closest('a') && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
       if (!row || aside) return;
+      leaving = true;
       history.replaceState({ quayLai: { id: Number(row.dataset.id), all: state.all, top: topOf(row), list: topOf(row.parentNode) } }, '');
     }, true);
 
@@ -61,14 +74,11 @@ globalThis.TongQuanQuayLai = (() => {
     function restore(at) {
       gone = null;
       // Danh sách chưa tải được (lỗi máy chủ) thì chưa biết khách còn hay không: không cuộn, không báo gì.
-      if (!state.rows || (state.month && !state.monthData.get(state.month)?.customers)) return;
-      if (!rowOf(at.id) && !state.all) {
-        // Khách có thể đã tụt khỏi 10 dòng đầu: mở hết để tìm, không có thì trả về như cũ.
-        state.all = true; paintList();
-        if (!rowOf(at.id)) { state.all = false; paintList(); }
-      }
-      const row = rowOf(at.id);
-      if (row) {
+      if (!state.listed) return;
+      if (state.listed.has(at.id)) {
+        // Khách đã tụt khỏi 10 dòng đầu thì mở hết danh sách.
+        if (!rowOf(at.id)) { state.all = true; paintList(); }
+        const row = rowOf(at.id);
         // Dòng phải nằm trọn trong khung nhìn và dưới tiêu đề cột, kể cả khi cửa sổ nay thấp hơn lúc bấm.
         const top = Math.max(headHeight(), Math.min(at.top, innerHeight - row.offsetHeight));
         scrollBy(0, topOf(row) - top);
@@ -85,9 +95,8 @@ globalThis.TongQuanQuayLai = (() => {
       const at = pending;
       pending = null;
       if (at) { restore(at); return; }
-      if (gone != null && rowOf(gone)) gone = null;
-      if (gone != null) tellGone();
-      tint();
+      if (state.listed?.has(gone)) gone = null;
+      if (gone != null && state.listed) tellGone();
     }
 
     function clear() {
@@ -97,17 +106,17 @@ globalThis.TongQuanQuayLai = (() => {
 
     // Trang lấy nguyên từ bộ nhớ trình duyệt: danh sách và chỗ cuộn còn đủ, chỉ tô dòng vừa xem. Trang tải lại số ngay sau đó
     // (visibilitychange); sổ vừa sửa có thể đổi chỗ hoặc rời danh sách, nên lượt vẽ đó cũng giữ dòng ở chỗ cũ như khi dựng
-    // lại trang. Người dùng đã tự cuộn trong lúc chờ thì thôi.
+    // lại trang. Người dùng đã tự cuộn trong lúc chờ thì thôi (`moved`).
     addEventListener('pageshow', event => {
+      leaving = false;
       const at = event.persisted ? saved() : null;
       if (!at) return;
       pending = { ...at, cached: true };
       seen = { id: at.id, from: performance.now() };
       tint();
     });
-    addEventListener('scroll', () => { if (pending?.cached) pending = null; }, { passive: true });
 
-    return { painted, clear };
+    return { painted, tint, clear };
   }
 
   return { create };

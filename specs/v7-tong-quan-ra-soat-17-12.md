@@ -31,9 +31,10 @@ UX-03 (chia hai cột 65/35) **không làm**: chỉ có tác dụng ở màn r�
 1. Bấm một dòng khách (tên hoặc chỗ khác trên dòng) thì lưu vào `history.state` của Tổng quan: mã sổ vừa mở, đã mở hết danh sách chưa, khoảng cách từ dòng đó tới mép trên khung nhìn.
 2. Quay lại (hoặc tiến tới) trang bằng nút của trình duyệt: sau khi bảng vẽ xong, mở lại đủ số dòng rồi cuộn sao cho dòng khách đó nằm đúng chỗ cũ trên màn. Khách nay nằm ngoài 10 dòng đầu thì mở hết danh sách. Bộ lọc, cột xếp đã nằm trên địa chỉ trang, giữ nguyên cách cũ.
 3. Dòng vừa xem nền nhạt khoảng 3 giây rồi trở lại; người dùng bật giảm chuyển động thì nền đổi không chuyển dần.
-4. Khách không còn trong kết quả lọc: giữ bộ lọc và chỗ bảng khách trên màn, một dòng `role="status"` phía trên bảng: "<tên> không còn trong danh sách đang lọc." (không lọc gì: "… không còn trong danh sách khách đang nợ."). Câu này dính dưới tiêu đề cột để đang ở giữa bảng vẫn đọc được, hết khi đổi bộ lọc. Không tô dòng nào.
+4. Khách không còn trong kết quả lọc: giữ bộ lọc và chỗ bảng khách trên màn, một dòng `role="status"` phía trên bảng: "<tên> không còn trong danh sách đang lọc." (không lọc gì: "… không còn trong danh sách khách đang nợ."). Câu này dính dưới tiêu đề cột để đang ở giữa bảng vẫn đọc được, hết khi đổi bộ lọc hoặc lượt tải sau có lại khách đó. Không tô dòng nào.
 5. Trang mở lại từ bộ nhớ trình duyệt (`pageshow` với `persisted`): trạng thái còn nguyên, chỉ tô dòng vừa xem. Trang tự tải số mới ngay sau đó; khách đổi thứ tự hoặc rời danh sách thì lượt vẽ đó giữ chỗ và báo như điểm 2, 4, trừ khi người dùng đã tự cuộn.
 6. Mở trang mới, tải lại trang, hoặc đổi bộ lọc sau khi quay lại: không khôi phục gì. Lượt tự tải 60 giây không cuộn trang.
+7. Quay lại rồi cuộn, bấm hay gõ gì khác thì chỗ đã lưu hết nghĩa: rời trang bằng menu hoặc ô tìm khách rồi quay lại không nhảy về khách đã xem từ trước. Trong lúc trang sổ đang tải thì cuộn theo đà không tính.
 
 ### Phần C — bảng khách và nhãn (UX-04, UX-05, UX-06)
 
@@ -42,13 +43,13 @@ UX-03 (chia hai cột 65/35) **không làm**: chỉ có tác dụng ở màn r�
    - lọc nhóm hạn trả: "**5 khách · 3,57 tỷ nợ > 6 tháng**" (tiền thuộc nhóm đó);
    - không lọc nhóm hạn trả: "**5 khách · 3,57 tỷ còn nợ**";
    - có khách dư (âm) ở nhóm hạn trả đang lọc thì ô trên dải đầu, là số ròng, ít hơn dòng tổng: chú thích của dòng tổng ghi "Ô > 6 tháng ở trên đã trừ 1 khách dư … ở nhóm này";
-   - đang lọc tháng: "**3 khách · phát sinh … · đã thu … · còn nợ cuối tháng …**", cùng bốn số của bảng tháng (cuối tháng âm ghi "cuối tháng dư …"; máy chủ chưa có số cuối tháng thì bỏ vế đó);
+   - đang lọc tháng: "**3 khách · phát sinh … · đã thu … · còn nợ cuối tháng …**", cùng bốn số của bảng tháng (cuối tháng âm ghi "cuối tháng dư …"; máy chủ chưa có số cuối tháng thì bỏ vế đó); có sổ dư lẫn trong đó thì chú thích ghi "Số cuối tháng đã trừ 1 khách dư …";
    - không có khách: "0 khách", câu "Không có khách nào khớp bộ lọc." của bảng giữ nguyên.
    Số đồng đầy đủ ở chú thích. Bên phải cùng dòng: nút **"Xóa tất cả bộ lọc"** (`data-clear="all"`) đưa về tất cả tháng, mọi mặt hàng, hạn trả, mức rủi ro, khách mới; cột xếp về mặc định nếu cột đang xếp chỉ có ở bảng tháng; sau khi bấm, focus về chip "Tất cả".
 3. Chip mức rủi ro và Khách mới đang chọn có thêm dấu × ở cuối, cùng nghĩa với chip tháng, hạn trả, mặt hàng: bấm là bỏ. Chip "Tất cả" vẫn chỉ đặt lại mức rủi ro.
 4. Cột đang ghi **"Nhóm này"** (khối mặt hàng và bảng khách) đổi thành tên nhóm: "Nợ > 6 tháng", "Nợ 3–6 tháng", "Nợ 1–2 tháng", "Nợ hạn 30/11", "Nợ chưa đến hạn". Cột đủ rộng để không cắt chữ ở 1280; trên điện thoại được xuống dòng.
 5. Dải đầu khi đang lọc nhóm hạn trả: nhãn phạm vi ghi thêm **"mọi hạn trả"** (dải đầu luôn cộng đủ các nhóm, theo `DASH-08`).
-6. **Thẻ Thu tháng**, hàng dưới thước: trái "**Thu bằng 481% phát sinh**" (không có phát sinh: "**Không có phát sinh**"); phải "▎hôm nay 17/12 · còn 14 ngày", trong đó ▎ là mẫu của vạch đen trên thước. Ngày cuối tháng: "▎hôm nay 31/12 · ngày cuối tháng". Tháng đã qua: không vạch, không ngày còn lại, phải ghi "cả tháng T11/2026" như cũ. Không dùng chữ "hoàn thành" hay "chỉ tiêu". Tỷ lệ lấy từ `monthProgress` (tính trên số gốc), không tính lại.
+6. **Thẻ Thu tháng**, hàng dưới thước: trái "**Thu bằng 481% phát sinh**" (phát sinh bằng 0: "**Không có phát sinh**"; âm: "**Phát sinh âm**"); phải "▎hôm nay 17/12 · còn 14 ngày", trong đó ▎ là mẫu của vạch đen trên thước. Ngày cuối tháng: "▎hôm nay 31/12 · ngày cuối tháng". Tháng đã qua: không vạch, không ngày còn lại, phải ghi "cả tháng T11/2026" như cũ. Không dùng chữ "hoàn thành" hay "chỉ tiêu". Tỷ lệ lấy từ `monthProgress` (tính trên số gốc), không tính lại.
 
 ### Phần D — bản thử và bản đồ màn
 
@@ -63,11 +64,11 @@ Dữ liệu giả `preview/ban-thu-du-lieu/dashboard-v7.js` và bản đồ `.cl
 
 ## Tiêu chí nghiệm thu
 
-- [ ] A: đo trong trình duyệt thanh 1, 2, 3, 5px và 200px với 0/100, 100/0, hỗn hợp, và năm nhóm đều nhau: đoạn 0 không chiếm chỗ, tổng bề rộng các đoạn bằng thanh (sai số 0,5px), không đoạn nào ngoài thanh.
-- [ ] B: 30 khách, mở hết, cuộn, mở sổ dòng 25, quay lại: dòng 25 cách mép trên như cũ (sai số 2px), đủ 30 dòng, được tô; ca có ba bộ lọc + cột xếp; ca khách rời kết quả; ca đổi thứ tự; ca tải lại trang không khôi phục.
-- [ ] C: cuộn bảng 30 khách: tiêu đề ở mép trên, thẳng cột (sai số 1px) ở cả hai chế độ bảng; dòng tổng bằng tổng mọi dòng; gỡ từng lọc; Xóa tất cả; thẻ Thu tháng dưới 100%, bằng 100%, trên 100%, phát sinh 0, tháng đã qua.
-- [ ] D: `node scripts/kiem-chung-web.js dashboard-v7 --ra <thư mục tạm>` thoát 0.
-- [ ] Không cuộn ngang ở 390, 1265, 1280, 1366, 1440, 1920.
+- [x] A: đo trong trình duyệt thanh 1, 2, 3, 5px và 200px với 0/100, 100/0, hỗn hợp, và năm nhóm đều nhau: đoạn 0 không chiếm chỗ, tổng bề rộng các đoạn bằng thanh (sai số 0,5px), không đoạn nào ngoài thanh.
+- [x] B: 30 khách, mở hết, cuộn, mở sổ dòng 25, quay lại: dòng 25 cách mép trên như cũ (sai số 2px), đủ 30 dòng, được tô; ca có ba bộ lọc + cột xếp; ca khách rời kết quả; ca đổi thứ tự; ca tải lại trang không khôi phục.
+- [x] C: cuộn bảng 30 khách: tiêu đề ở mép trên, thẳng cột (sai số 1px) ở cả hai chế độ bảng; dòng tổng bằng tổng mọi dòng; gỡ từng lọc; Xóa tất cả; thẻ Thu tháng dưới 100%, bằng 100%, trên 100%, phát sinh 0, tháng đã qua.
+- [x] D: `node scripts/kiem-chung-web.js dashboard-v7 --ra <thư mục tạm>` thoát 0.
+- [x] Không cuộn ngang ở 390, 701, 1009, 1010, 1265, 1280, 1366, 1440, 1920.
 - [ ] `npm run check:may`, `node scripts/check-secrets.js`, hai test trình duyệt của màn xanh ở máy; `ci-ok` xanh trên GitHub.
 - [ ] Người dùng tự đi lại luồng của bản rà soát trên web.
 

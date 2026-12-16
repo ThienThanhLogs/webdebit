@@ -230,7 +230,8 @@ test('UX-05: lọc tháng thì dòng tổng là số của tháng, bằng tổng
     for (const name of ['m-chg', 'm-rec', 'm-end']) cols[name] = (await column(name)).reduce((total, value) => total + BigInt(value), 0n);
     assert.equal(await page.locator('#list tr').count(), 31);
     assert.equal(await spaced(line), `31 khách · phát sinh ${F.short(cols['m-chg'])} · đã thu ${F.short(cols['m-rec'])} · còn nợ cuối tháng ${F.short(cols['m-end'])}`);
-    assert.deepEqual(await tipLines(line), ['31 khách khớp bộ lọc', `phát sinh ${F.full(cols['m-chg'])}`, `đã thu ${F.full(cols['m-rec'])}`, `còn nợ cuối tháng ${F.full(cols['m-end'])}`]);
+    assert.deepEqual(await tipLines(line), ['31 khách khớp bộ lọc', `phát sinh ${F.full(cols['m-chg'])}`, `đã thu ${F.full(cols['m-rec'])}`, `còn nợ cuối tháng ${F.full(cols['m-end'])}`,
+      'Số cuối tháng đã trừ 1 khách dư 15 triệu']);
     // Cùng số với thẻ Thu tháng.
     assert.deepEqual(await page.locator('.m-nums b').allInnerTexts(), [F.short(cols['m-rec']), F.short(cols['m-chg'])]);
   });
@@ -290,7 +291,7 @@ test('UX-05: bỏ từng lọc bằng dấu × trên chip; chip Tất cả chỉ
 }));
 
 test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và bảng khách, không cắt chữ, thẳng cột số; dải đầu ghi "mọi hạn trả"', async () => {
-  for (const width of [1280, 390]) for (const wide of [false, true]) await withPage({ viewport: { width, height: 720 } }, async page => {
+  for (const width of [1280, 1100, 390]) for (const wide of [false, true]) await withPage({ viewport: { width, height: 720 } }, async page => {
     if (wide) await page.addStyleTag(WIDE);
     for (const [tier, name] of ['Nợ chưa đến hạn', 'Nợ hạn 31/12', 'Nợ 1–2 tháng', 'Nợ 3–6 tháng', 'Nợ > 6 tháng'].entries()) {
       await page.locator(`.tile[data-tier="${tier}"]`).click();
@@ -307,8 +308,10 @@ test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và 
         assert.deepEqual([col.text, col.cut], [name, false], JSON.stringify({ width, wide, col }));
         assert.ok(col.drift <= 1, JSON.stringify({ width, wide, col }));
         // Máy tính: cột rộng đủ cho tên dài nhất trên một dòng (khoảng 110px với Segoe UI); điện thoại thì xuống dòng.
-        if (width === 1280) assert.ok(col.width >= 112, JSON.stringify(col));
+        if (width > 700) assert.ok(col.width >= 112, JSON.stringify(col));
       }
+      // Cửa sổ hẹp: thanh màu nhường chỗ, "Sầu riêng cảng" và "Sầu riêng bộ" không bị cắt thành giống nhau.
+      if (width > 700) assert.deepEqual(await page.locator('.com-line .cn').evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent)), [], `${width}px ${wide}`);
       assert.equal(await sideScroll(page), 0, `${width}px ${name}`);
     }
     await page.locator('#chips [data-risk="high"]').click();
@@ -326,6 +329,7 @@ test('UX-06: thẻ Thu tháng ghi sẵn tỷ lệ và nghĩa của vạch đen; 
     ['bằng 100%', AS_OF, '310000000', '310000000', 'Thu bằng 100% phát sinh', 'hôm nay 17/12 · còn 14 ngày'],
     ['trên 100%', AS_OF, '310000000', '1490000000', 'Thu bằng 480,6% phát sinh', 'hôm nay 17/12 · còn 14 ngày'],
     ['phát sinh 0', AS_OF, '0', '50000000', 'Không có phát sinh', 'hôm nay 17/12 · còn 14 ngày'],
+    ['phát sinh âm', AS_OF, '-5000000', '20000000', 'Phát sinh âm', 'hôm nay 17/12 · còn 14 ngày'],
     ['ngày cuối tháng', '2026-12-31', '310000000', '1490000000', 'Thu bằng 480,6% phát sinh', 'hôm nay 31/12 · ngày cuối tháng'],
   ];
   const inside = page => page.evaluate(() => {
@@ -361,7 +365,7 @@ test('UX-06: thẻ Thu tháng ghi sẵn tỷ lệ và nghĩa của vạch đen; 
 test('không cuộn ngang ở mọi khung, kể cả lọc đủ bộ và bảng tháng có số lẻ; nhãn phạm vi nằm trong thẻ', async () => {
   // Số lẻ ("543,5 triệu") rộng hơn số tròn: điện thoại bỏ khung cuộn ngang của bảng nên bảng phải tự vừa.
   const odd = monthOf(people.map(item => ({ customer_id: item.customer_id, prior_months_vnd: '345678900', charges_vnd: '543456789', received_vnd: '234567890', end_of_month_vnd: '654567799', outstanding_vnd: '0' })));
-  for (const width of [390, 1265, 1280, 1366, 1440, 1920]) for (const query of ['', '?han=0', '?thang=2026-11', ALL])
+  for (const width of [390, 701, 1009, 1010, 1265, 1280, 1366, 1440, 1920]) for (const query of ['', '?han=0', '?thang=2026-11', ALL])
     await withPage({ query, month: odd, viewport: { width, height: 720 } }, async page => {
       const seen = await page.evaluate(() => {
         const right = el => el.getBoundingClientRect().right;
@@ -370,6 +374,7 @@ test('không cuộn ngang ở mọi khung, kể cả lọc đủ bộ và bảng
         return { side: document.documentElement.scrollWidth - innerWidth, table: right(document.querySelector('.dtable')) - right(document.querySelector('.tbl-wrap')),
           out: [...document.querySelectorAll('.scope-tag, .m-link')].filter(el => right(el) > limit(el) + 0.5).map(el => el.textContent) };
       });
-      assert.deepEqual([seen.side <= 0, seen.table <= 0.5, seen.out], [true, true, []], `${query || 'không lọc'} ở ${width}px: ${JSON.stringify(seen)}`);
+      // Từ 701 tới 1009px bảng rộng hơn khung là cố ý: cuộn ngang trong khung, trang thì không.
+      assert.deepEqual([seen.side <= 0, seen.table <= 0.5 || (width > 700 && width < 1010), seen.out], [true, true, []], `${query || 'không lọc'} ở ${width}px: ${JSON.stringify(seen)}`);
     });
 });
