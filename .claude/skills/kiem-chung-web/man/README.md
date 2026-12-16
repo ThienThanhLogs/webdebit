@@ -30,6 +30,7 @@ Một lệnh lái hết: `node scripts/kiem-chung-web.js --tat-ca --ra <thư m�
 
 ### Sổ và tiền
 
+- [dashboard-v7](dashboard-v7.md): Tổng quan: còn phải thu theo hạn trả, thu tháng, công nợ theo mặt hàng, bảng khách cần đòi trước; lọc chồng hạn trả, mặt hàng, rủi ro, tháng.
 - [so-khach-v7-live](so-khach-v7-live.md): sổ của một khách: chuyến theo tháng, ghi phiếu thu, sửa giá và phụ phí ở mọi tháng.
 - [lich-su-ghi-so](lich-su-ghi-so.md): mọi lần ghi sổ trong một ngày, của máy và của người; lọc theo người, đổi ngày.
 
@@ -48,7 +49,7 @@ Một lệnh lái hết: `node scripts/kiem-chung-web.js --tat-ca --ra <thư m�
 
 ## Chưa có bản đồ
 
-Các trang còn lại trong `cong-no-web-handoff/preview/` (Tổng quan, Công nợ theo tháng, Bảng thu, Báo cáo tháng, Đội xe, Người dùng, Khách…) chưa có file ở đây. Kiểm các màn đó bằng test trình duyệt của màn cho tới khi có bản đồ.
+Các trang còn lại trong `cong-no-web-handoff/preview/` (Công nợ theo tháng, Bảng thu, Báo cáo tháng, Đội xe, Người dùng, Khách…) chưa có file ở đây. Kiểm các màn đó bằng test trình duyệt của màn cho tới khi có bản đồ.
 
 ## Thêm một màn
 
