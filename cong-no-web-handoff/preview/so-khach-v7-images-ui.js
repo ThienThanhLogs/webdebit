@@ -56,14 +56,14 @@
 
   // Số ảnh đã lưu của một phiếu: thẻ Trao đổi, Hồ sơ của trang khách chỉ hiện nút 📎 cho phiếu có ảnh (không đính ảnh ở đó).
   ctx.imageCount = pid => saved.get(pid)?.length ?? 0;
-  // Nút 📎 cạnh số tiền phiếu đã ghi (không áp cho khoản cấn trừ đi và khoản thu sổ gốc).
+  // Nút kẹp giấy cạnh số tiền phiếu đã ghi (không áp cho khoản cấn trừ đi và khoản thu sổ gốc).
   ctx.imageClip = receipt => {
     if (!receipt?.pid || receipt.outgoing) return '';
     const count = saved.get(receipt.pid)?.length ?? 0;
     if (!count && isVoided(receipt)) return '';
     return count
-      ? `<button type="button" class="image-clip" data-pid="${escape(receipt.pid)}" aria-label="Xem ${count} ảnh chứng từ phiếu ${escape(receipt.pid)}">📎 ${count}</button>`
-      : `<button type="button" class="image-clip none" data-pid="${escape(receipt.pid)}" aria-label="Đính ảnh chứng từ cho phiếu ${escape(receipt.pid)}" title="Đính ảnh">📎</button>`;
+      ? `<button type="button" class="image-clip" data-pid="${escape(receipt.pid)}" aria-label="Xem ${count} ảnh chứng từ phiếu ${escape(receipt.pid)}" title="Xem ${count} ảnh chứng từ">${icon('clip', 16)}<span>${count}</span></button>`
+      : `<button type="button" class="image-clip none" data-pid="${escape(receipt.pid)}" aria-label="Đính ảnh chứng từ cho phiếu ${escape(receipt.pid)}" title="Đính ảnh">${icon('clip', 16)}</button>`;
   };
 
   // Chỗ dán ảnh trong khung nhập phiếu (trên nút Ghi phiếu): ảnh vừa dán (bấm để xem lớn), ô nét đứt chọn ảnh, phím Ctrl + V,
@@ -182,7 +182,7 @@
     }
     renderView();
     const missing = list.length - stored;
-    return missing ? `Phiếu đã ghi đúng số tiền, nhưng còn ${missing} ảnh chưa lưu: bấm 📎 của phiếu ${pid} rồi dán lại ảnh.`
+    return missing ? `Phiếu đã ghi đúng số tiền, nhưng còn ${missing} ảnh chưa lưu: bấm nút kẹp giấy của phiếu ${pid} rồi dán lại ảnh.`
       : `Kèm ${stored} ảnh.${warnings.length ? ` ${warnings[0]}` : ''}`;
   };
 

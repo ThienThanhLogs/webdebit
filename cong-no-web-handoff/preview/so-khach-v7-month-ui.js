@@ -199,9 +199,13 @@
     // SK-G5 (audit 25/11/2026): tháng chưa có phiếu nói một lần, không kèm cả "· 0 phiếu" lẫn "Chưa có phiếu thu".
     const payCount = legacy.filter(line => line.receipt).length + receipts.filter(row => row.voided_by_event == null).length;
     const payBlock = `<tr class="month-pay"><td colspan="${columns.count()}"><div class="pay-block">`
-      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count">· ${payCount ? `${payCount} phiếu` : 'chưa có phiếu thu'}</span></div>`
+      + `<div class="pay-head">Khách trả trong tháng${payCount ? ` <span class="pay-count">· ${payCount} phiếu</span>` : ''}</div>`
+      + (payCount ? '' : '<p class="pay-none">Chưa có phiếu thu trong tháng này</p>')
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
-      + `<colgroup><col style="width:84px"><col style="width:104px"><col><col style="width:112px"><col style="width:104px"><col class="pay-act-col"></colgroup><tbody>${pays}</tbody></table></div></td></tr>`;
+      + '<colgroup><col class="pay-date-col"><col class="pay-method-col"><col class="pay-ref-col"><col class="pay-alloc-col"><col class="pay-amount-col"><col class="pay-act-col"></colgroup>'
+      // SO-GON-08 (24): tiêu đề cột nói một lần cho cả bảng, dòng phiếu không lặp chữ "Trừ nợ".
+      + `${payCount ? '<thead><tr><th scope="col">Ngày trả</th><th scope="col">Hình thức</th><th scope="col">Tham chiếu</th><th scope="col">Trừ nợ tháng</th><th scope="col" class="num">Số tiền</th><td></td></tr></thead>' : ''}`
+      + `<tbody>${pays}</tbody></table></div></td></tr>`;
     const missing = trips.filter(row => row.is_missing_price && row.status === 'confirmed').length
       + legacy.filter(line => line.trip && line.trip.current?.unit_price_vnd == null && (line.trip.d.flags ?? []).includes('MISSING_PRICE')).length;
     const badge = missing ? `<button type="button" class="month-missing" data-missing-month="${escape(key)}" title="Xem ${missing} chuyến chưa có giá">ⓘ ${missing} chưa giá</button>` : '';
