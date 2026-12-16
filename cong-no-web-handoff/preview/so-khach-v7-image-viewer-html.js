@@ -54,7 +54,7 @@ const SoKhachV7ImageViewerHtml = (() => {
 
   const sentence = text => { const low = String(text ?? '').toLocaleLowerCase('vi'); return low.charAt(0).toLocaleUpperCase('vi') + low.slice(1); };
   const chip = (name, title, text, extra = '') => `<span class="image-fact-chip${extra}" title="${title}">${icon(name, 16)}${text}</span>`;
-  // Phần trừ nợ của phiếu: còn hiệu lực; phiếu đã hủy thì phần bị hủy cùng lệnh hủy (như danh sách phiếu ở thẻ Sổ, DA-THU-01).
+  // Phần trừ nợ của phiếu: còn hiệu lực; phiếu đã hủy thì phần bị hủy cùng lệnh hủy (như danh sách phiếu ở sổ, DA-THU-01).
   function liveLines(receipt) {
     const voided = receipt.voided_by_event != null;
     return (receipt.allocations ?? []).filter(line => (voided ? line.superseded_by_event === receipt.voided_by_event : line.superseded_by_event == null));

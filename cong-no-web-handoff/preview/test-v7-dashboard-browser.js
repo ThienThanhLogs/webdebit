@@ -149,7 +149,7 @@ test('Tổng quan DASH-05: dải đầu, 5 ô hạn trả, thu tháng, chip mứ
   assert.deepEqual(await seen(page.locator('#dashboard .dtable thead th')), ['STT', 'Khách', 'Theo hạn trả', 'Quá hạn', 'Còn nợ', 'Trả gần nhất', 'Chuyến gần nhất', '']);
   assert.equal(await page.locator('#list .rdot.r-high').count(), 2);
   assert.deepEqual(await tipLines(page.locator('#list tr').nth(1)), ['Khách D', 'Rủi ro cao — Nợ từ T5/2026 · chưa trả lần nào · ngừng đi hàng',
-    'Còn nợ 600.000.000 đ', 'Bấm để mở Tình hình']);
+    'Còn nợ 600.000.000 đ', 'Bấm để mở sổ']);
   // Công nợ theo mặt hàng (DASH-07): nhiều tiền trước, Chưa phân loại cuối; quá hạn 0 là "–"; các dòng cộng = Còn phải thu.
   const band = page.locator('.com-band');
   assert.deepEqual(await band.locator('.com-line .cn').allInnerTexts(), ['Chuối', 'Sầu riêng cảng', 'Chưa phân loại']);
@@ -291,7 +291,7 @@ test('chưa có phần quá hạn (API debt lỗi) hay tìm khách lỗi: số t
   });
 });
 
-test('tên Sheet trên bảng; bấm tên hoặc dòng khách mở trang khách thẻ Tình hình (DASH-05)', async () => withDashboard({
+test('tên Sheet trên bảng; bấm tên hoặc dòng khách mở thẳng sổ (BO-THE-KHACH-01)', async () => withDashboard({
   customers: [
     { id: 1, name: 'MẪU -DỪA', display_name: 'MAU LOGISTIC', commodity: 'Dừa', aliases: ['MAU DU A'] },
     { id: 2, name: 'Khách C', display_name: 'KHACH CHUNG TEN', commodity: 'Chuối', aliases: [] },
@@ -301,17 +301,17 @@ test('tên Sheet trên bảng; bấm tên hoặc dòng khách mở trang khách 
   await page.locator('#list .nm').getByText('MAU LOGISTIC', { exact: true }).waitFor();
   assert.equal(await page.locator('#list .nm').first().innerText(), 'KHACH CHUNG TEN · Chuối · sổ 2');
   assert.deepEqual(await page.locator('#list .who a').evaluateAll(links => links.map(link => link.getAttribute('href'))), [
-    '/so-khach-v7-live.html?customer=2&the=tinh-hinh', '/so-khach-v7-live.html?customer=4&the=tinh-hinh',
-    '/so-khach-v7-live.html?customer=5&the=tinh-hinh', '/so-khach-v7-live.html?customer=1&the=tinh-hinh']);
+    '/so-khach-v7-live.html?customer=2', '/so-khach-v7-live.html?customer=4',
+    '/so-khach-v7-live.html?customer=5', '/so-khach-v7-live.html?customer=1']);
   // Ô chú thích khi focus bằng bàn phím: tên, mức rủi ro — lý do, số đồng còn nợ.
   await page.locator('#list .who a').first().focus();
   const tip = await page.locator('#tip > *').allTextContents();
-  assert.deepEqual(tip, ['KHACH CHUNG TEN · Chuối · sổ 2', 'Theo dõi — Nợ T8/2026 quá hạn · có trả 02/10', 'Còn nợ 1.250.000.000 đ', 'Bấm để mở Tình hình']);
+  assert.deepEqual(tip, ['KHACH CHUNG TEN · Chuối · sổ 2', 'Theo dõi — Nợ T8/2026 quá hạn · có trả 02/10', 'Còn nợ 1.250.000.000 đ', 'Bấm để mở sổ']);
   await page.locator('#customer-search').fill('MAU DU A');
   assert.equal(await page.locator('#customer-results a').innerText(), 'MAU LOGISTIC · Dừa');
   await page.locator('#customer-search').fill('');
   await page.locator('#list tr').nth(1).locator('.num.tot').click();
-  await page.waitForURL(/\/so-khach-v7-live\.html\?customer=4&the=tinh-hinh$/);
+  await page.waitForURL(/\/so-khach-v7-live\.html\?customer=4$/);
 }));
 
 test('lọc tại chỗ: nhóm hạn trả + mức rủi ro + mặt hàng kết hợp, các khối tính lại theo lọc (DASH-08), địa chỉ trang', async () => withDashboard({}, async page => {
@@ -506,8 +506,8 @@ test('PRESENCE-01: chấm màu cạnh khách đang có người mở sổ, vòng
   { id: 'p1', name: 'Lan', color: 0, page: 'so-khach', customer_id: 1, month: '2026-10', cell: null, pointer: null },
   { id: 'p2', name: 'Tuấn', color: 3, page: 'so-khach', customer_id: 2, month: '2026-09', cell: null, pointer: null },
 ] }, async page => {
-  await page.locator('#list a[href*="customer=1&"] .presence-dot').waitFor();
-  assert.equal(await page.locator('#list a[href*="customer=1&"] .presence-dot').getAttribute('aria-label'), 'Lan đang mở sổ này');
+  await page.locator('#list a[href$="customer=1"] .presence-dot').waitFor();
+  assert.equal(await page.locator('#list a[href$="customer=1"] .presence-dot').getAttribute('aria-label'), 'Lan đang mở sổ này');
   const labels = await page.locator('.presence-avatar').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
   assert.deepEqual(labels, ['Lan · đang mở sổ Khách A, tháng 10/2026', 'Tuấn · đang mở sổ Khách C, tháng 9/2026']);
 }));

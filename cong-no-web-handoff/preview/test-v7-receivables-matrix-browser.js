@@ -69,9 +69,9 @@ test('real matrix page loads API data, validates totals, changes year, filters a
     // Không có khách trả trước: chân bảng một dòng tổng.
     assert.deepEqual(await page.locator('#heat-foot tr').evaluateAll(rows => rows.map(row => row.className)), ['net']);
     assert.match(await page.locator('#heat-body .group').first().innerText(), /Sầu riêng · cảng/);
-    // TRANG-KHACH-01 (PR A4): tên khách mở trang khách ở thẻ Tình hình.
-    assert.equal(await page.locator('#heat-body a[href="/so-khach-v7-live.html?customer=1&the=tinh-hinh"]').count(), 1);
-    assert.equal(await page.locator('#heat-body a[href^="/so-khach-v7-live.html"]:not([href$="&the=tinh-hinh"])').count(), 0);
+    // BO-THE-KHACH-01: tên khách mở thẳng sổ.
+    assert.equal(await page.locator('#heat-body a[href="/so-khach-v7-live.html?customer=1"]').count(), 1);
+    assert.equal(await page.locator('#heat-body a[href*="the="]').count(), 0);
     await page.locator('#only-open').check();
     assert.doesNotMatch(await page.locator('#heat-body').innerText(), /Khách B/);
     await page.locator('#only-open').uncheck();

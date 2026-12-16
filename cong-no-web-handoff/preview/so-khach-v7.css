@@ -3,7 +3,7 @@
 *{box-sizing:border-box}
 /* SO-GON-04 (UX đợt 2): phần dính đầu trang = thanh trên 56 + đầu sổ 48 + thanh tháng 40 + tiêu đề cột 36 = 180px
    (trước 206px); băng DỮ LIỆU GIẢ cộng thêm 48px. Mọi chỗ dính/cuộn tới tính từ các biến này.
-   TRANG-KHACH-01 (A1): đầu trang khách thay đầu sổ, cao 44px — phần dính ở thẻ Sổ còn 176px. */
+   TRANG-KHACH-01 (A1): đầu trang khách thay đầu sổ, cao 44px — phần dính còn 176px. */
 :root{--banner:0px;--bar:56px;--head:44px;--chips:40px;--cols:36px}
 body:has(#demo-banner:not([hidden])){--banner:48px}
 html{scroll-behavior:smooth}
@@ -653,22 +653,9 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .live-controls time.sheet-busy{color:var(--accent-ink);font-weight:600}.live-controls time.sheet-error{color:var(--critical-ink);font-weight:600}
 #refresh-data,.live-controls .presence-toggle{min-height:40px;padding:0 16px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 #refresh-data:disabled{opacity:.55;cursor:default}#refresh-data:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
-/* TRANG-KHACH-01 (A1): đầu trang khách một dòng: ← Quay lại · tên khách (đủ, không cắt; dài thì xuống dòng) · mặt hàng · thanh
-   bốn thẻ · Tổng còn nợ · Ghi phiếu thu · Lịch sử. Vùng bấm 40px. Thẻ đang mở ghi ở <body data-the>: thẻ khác Sổ thì ẩn thẻ Sổ
-   (#the-so) và các khung của sổ, giữ nguyên DOM nên chữ đang gõ không mất. */
-.page-back{display:inline-flex;flex:none;align-items:center;min-height:40px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);color:var(--control-ink);font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap}
-.page-back:hover{background:var(--accent-soft)}
+/* Đầu trang một dòng: tên khách (đủ, không cắt; dài thì xuống dòng), mặt hàng ở dòng nhỏ dưới tên, nút ⋯. Vùng bấm 40px. */
 .page-who{min-width:0;line-height:1.15;overflow-wrap:break-word}
-.book-head .page-name{display:inline;margin:0 8px 0 0;font-size:18px}.page-who.long .page-name{font-size:16px}
-.page-meta{color:var(--ink-2);font-size:14px}
-.page-tabs{display:flex;flex:none;align-self:stretch;gap:2px}
-.page-tab{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:0;border-bottom:3px solid transparent;background:none;color:var(--ink-2);font:inherit;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
-.page-tab:hover{background:var(--col-head);color:var(--ink)}.page-tab[aria-selected="true"]{border-bottom-color:var(--accent-ink);color:var(--ink)}
-.page-tab:focus-visible,.page-back:focus-visible,.tab-go:focus-visible{outline:3px solid var(--accent-ink);outline-offset:-3px}
-.tab-work{min-width:20px;height:20px;padding:0 5px;border-radius:var(--radius);background:var(--critical);color:#fff;font-size:13px;font-weight:700;line-height:20px;text-align:center}
-body[data-the]:not([data-the="so"]) :is(#the-so,.row-bar,.row-menu,.entry-drawer,.split-drawer,.fee-drawer,.image-viewer),
-body:not([data-the="tinh-hinh"]) #the-tinh-hinh,body:not([data-the="trao-doi"]) #the-trao-doi,body:not([data-the="ho-so"]) #the-ho-so{display:none}
-.tab-go{min-height:40px;padding:0 16px;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:#fff;color:var(--accent-ink);font:inherit;font-weight:700;cursor:pointer}
+.book-head .page-name{display:inline;margin:0 8px 0 0;font-size:18px}
 /* SO-GON-06: phiếu thu là khối riêng ở đầu tháng (bảng 3 cột, rộng vừa nội dung); bảng chuyến bên dưới dùng hết bề ngang. */
 .ledger tr.month-pay>td{height:auto;padding:8px 10px 10px;background:var(--accent-soft);border-right:0}
 .pay-block .pay-head{margin-bottom:6px;font-size:15px;font-weight:700;color:var(--ink)}

@@ -27,6 +27,8 @@ Mặc định Claude chọn, người dùng đã đọc trong chat và không ph
 
 ## Hiệu lực và giới hạn
 
+**Sửa đổi 17/12/2026:** thẻ Trao đổi đã bỏ ([`BO-THE-KHACH-01`](bo-the-khach-01.md)); đánh dấu tin, gắn sổ, hứa trả chỉ còn ở trang Chat Zalo.
+
 ĐÃ CHỐT.
 - **G1** (công cụ dựng gói, FinanceBullkk/webdebit#241) và **G2** (trang chat đọc gói, ảnh, mở đúng tin, FinanceBullkk/webdebit#243): đã lên `hao` 1/11/2026.
 - **G3** (bảng `zalo_link`, `contact_mark`, API, FinanceBullkk/webdebit#244): nâng DB tay trên `hao` 1/11/2026 ([nhật ký](../deploys/2026-11-01-zalo-group.md)).

@@ -185,7 +185,6 @@
     // Phiếu chưa rõ đã có kết quả ở đầu sổ trong lúc khung đóng: xử lý trước (đã lưu thì hiện băng kết quả, không mở khung trống
     // rồi xóa mất phiếu người dùng gõ tiếp).
     if (own && api.pendingKey() !== own.key && await resolveOwn()) return;
-    ctx.showTab('so');   // trang khách (TRANG-KHACH-01): khung thuộc thẻ Sổ, đang ở thẻ khác thì sang thẻ Sổ trước
     if (!drawer.firstChild) drawer.innerHTML = formHtml();
     $('.entry-customer').textContent = live.customerName(customerId) ?? '';
     drawer.hidden = false;

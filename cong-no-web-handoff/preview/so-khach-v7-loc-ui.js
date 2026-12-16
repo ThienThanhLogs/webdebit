@@ -74,7 +74,7 @@
     });
     if (!locJumped && hits.length) { locJumped = true; go(0); }
   }
-  // Trang khách (TRANG-KHACH-01, khối "Còn gì làm số chưa đúng" của thẻ Tình hình): mở ?loc= ngay trong trang, không tải lại —
+  // Bấm "n chưa có giá" trên thanh tháng (so-khach-v7-month-ui.js): mở ?loc= ngay trong trang, không tải lại —
   // ghi loc= lên địa chỉ rồi vẽ lại: tháng có dòng cần xử lý tự hiện chi tiết, dòng được tô và sổ nhảy tới dòng đầu như link cũ.
   function showLoc(kind) {
     if (!Object.hasOwn(LOC, kind)) return;

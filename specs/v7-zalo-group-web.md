@@ -1,5 +1,7 @@
 # Group Zalo trên web: dựng lại tin, đánh dấu tin, nối vào trang khách (ZALO-GROUP-01)
 
+> **17/12/2026:** thẻ Trao đổi đã bỏ ([`BO-THE-KHACH-01`](../docs/decisions/bo-the-khach-01.md)); đánh dấu tin và hứa trả chỉ còn ở trang Chat Zalo.
+
 Trạng thái: ĐÃ CHỐT (người dùng, 1/11/2026, chat). Người dùng chốt hướng và ba câu trả lời; các mặc định Claude tự chọn ghi ở [`ZALO-GROUP-01`](../docs/decisions/zalo-group-01.md). Người dùng chọn **làm luôn**, không chờ hết đợt tạm dừng tính năng của [PLAN](../PLAN.md).
 
 ## Người dùng và luồng (bước 1)

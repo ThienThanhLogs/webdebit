@@ -4,7 +4,7 @@
   // CHO-GHI-01: việc ghi/đọc sổ đang chạy trên trang (hàng đợi ghi nền, lệnh thường, chuỗi giá, đọc lại sổ, lệnh các phần
   // gửi thẳng). Chỉ đếm, không đổi luồng: test trình duyệt chờ idle() — mọi lệnh đã có phản hồi và sổ đã đọc lại — thay vì
   // chờ chữ trên màn hay hẹn giờ. Lệnh kẹt vì mất mạng không còn chạy nên không giữ idle() chờ mãi.
-  // Đọc phụ của sổ (sổ bên kia, danh mục, Tình hình, Trao đổi, Hồ sơ, debit note): mất mạng hay thân hỏng thành câu tiếng
+  // Đọc phụ của sổ (sổ bên kia, danh mục, debit note): mất mạng hay thân hỏng thành câu tiếng
   // Việt thay cho "Failed to fetch" của trình duyệt (cong-no-net.js, audit giao diện 23/11/2026 F3). Lệnh ghi giữ đường riêng.
   const net = () => globalThis.CongNoNet ?? (typeof require === 'function' ? require('./cong-no-net.js') : null);
   const work = new Set();
@@ -65,11 +65,6 @@
   const tripFields = ['date', 'booking', 'container', 'carrier', 'shipper', 'from', 'to', 'note', 'src', 'unitPriceVnd', 'otherFeeVnd'];
   const customerNames = new Map();
   const customerRows = new Map();   // DEBIT-NOTE-02: tên, mặt hàng, phương thức để điền sẵn debit note
-  // Tên Sheet của sổ (display_name, rồi name), như tên Đòi nợ dùng trong tin nhắc và nút Chat; danh sách chưa về thì "".
-  const sheetName = id => String(customerRows.get(id)?.display_name ?? customerRows.get(id)?.name ?? '').trim();
-  // Trang khách: tìm hội thoại Zalo cần tên khách nên đợi danh sách khách về (đọc được hay lỗi).
-  let customersDone = () => {};
-  const customersLoaded = new Promise(resolve => { customersDone = resolve; });
 
   // Danh sách khách tải sau sổ: vẽ lại qua renderer để tên khách vào đúng tiêu đề, không chép đè DOM.
   let redraw = null;
@@ -134,7 +129,7 @@
   async function loadCustomers(fetcher = fetch) {
     const search = document.querySelector('#customer-search');
     const list = document.querySelector('#customer-list');
-    if (!search || !list) { customersDone(); return; }
+    if (!search || !list) return;
     try {
       // Một lần đọc chung cả trang (menu, presence, sổ); test truyền fetcher riêng thì đọc thẳng như trước.
       const data = fetcher === fetch && globalThis.CongNoNet ? await CongNoNet.customers() : await (async () => {
@@ -244,7 +239,7 @@
       redraw?.();
     } catch {
       document.querySelector('#customer-count').textContent = 'Không tải được danh sách khách';
-    } finally { customersDone(); }
+    }
   }
   if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', () => { loadCustomers(); });
 
@@ -614,62 +609,6 @@
       if (!data || !Array.isArray(data.fee_types)) throw Error('Danh mục phụ phí không hợp lệ.');
       return data.fee_types;
     }
-    // Trang khách, thẻ Tình hình (TRANG-KHACH-01): chỉ đọc, không đổi sổ. Tổng quan trả mọi sổ đang nợ; trang lấy dòng của sổ
-    // đang mở (không có dòng: sổ không nợ, row = null), kèm ngày số liệu (giờ VN) và quy tắc hạn trả (DASH-03).
-    async function readDebt() {
-      const response = await net().fetchResponse('/api/v7/dashboard/debt', { fetcher, what: 'số quá hạn' });
-      if (!response.ok) throw Error('Không đọc được số quá hạn.');
-      const data = await net().readJson(response, 'số quá hạn');
-      if (!data || !Array.isArray(data.customers) || !/^\d{4}-\d\d-\d\d$/.test(data.as_of ?? '')) throw Error('Số quá hạn không hợp lệ.');
-      return { asOf: data.as_of, rule: data.rule ?? {}, row: data.customers.find(row => Number(row.customer_id) === customerId) ?? null };
-    }
-    // Thẻ Trao đổi và Tình hình: hội thoại Zalo có tên khớp tên Sheet của sổ (ZALO-CHAT-01). Máy chủ
-    // chưa có bản xuất chat (503 ZALO_EXPORT_UNAVAILABLE, như hao hiện nay) thì conversations = null, không phải lỗi.
-    async function findChats() {
-      await customersLoaded;
-      const name = sheetName(customerId);
-      if (!name) throw Error('Chưa biết tên khách để tìm hội thoại.');
-      const response = await net().fetchResponse(`/api/v7/zalo/conversations?q=${encodeURIComponent(name)}`, { fetcher, what: 'hội thoại Zalo' });
-      const data = await response.json().catch(() => null);
-      if (response.status === 503 && data?.error === 'ZALO_EXPORT_UNAVAILABLE') return { name, conversations: null };
-      if (!response.ok || !Array.isArray(data?.conversations)) throw Error('Không đọc được hội thoại Zalo.');
-      return { name, conversations: data.conversations };
-    }
-    // Thẻ Trao đổi (ZALO-GROUP-01): dấu tin của sổ (hứa trả, khách báo đã chuyển, ghi chú; trạng thái máy chủ tính từ phiếu thu)
-    // và các group Zalo đã gắn với sổ. Chỉ đọc; dấu là ghi chú ngoài đường tiền.
-    async function readMarks() {
-      const response = await net().fetchResponse(`/api/v7/marks?customer=${encodeURIComponent(customerId)}`, { fetcher, what: 'dấu tin Zalo' });
-      if (!response.ok) throw Error('Không đọc được dấu tin Zalo.');
-      const data = await net().readJson(response, 'dấu tin Zalo');
-      if (!Array.isArray(data?.marks)) throw Error('Dấu tin Zalo không hợp lệ.');
-      return data.marks;
-    }
-    async function readZaloLinks() {
-      const response = await net().fetchResponse('/api/v7/zalo/links', { fetcher, what: 'group Zalo đã gắn' });
-      if (!response.ok) throw Error('Không đọc được group Zalo đã gắn.');
-      const data = await net().readJson(response, 'group Zalo đã gắn');
-      if (!Array.isArray(data?.links)) throw Error('Group Zalo đã gắn không hợp lệ.');
-      return data.links.filter(row => Number(row.customer_id) === customerId);
-    }
-    // Thẻ Hồ sơ (HO-SO-01): group Zalo đã gắn với sổ, kèm tên group và giờ tin cuối lấy từ gói chat trên máy chủ (chỉ group đã
-    // chọn lên web). Gói chưa có hoặc đọc lỗi thì vẫn trả group đã gắn, tên để trống.
-    async function readZaloGroups() {
-      const links = await readZaloLinks();
-      if (!links.length) return [];
-      const response = await fetcher('/api/v7/zalo/conversations?q=', { cache: 'no-store' }).catch(() => null);
-      const data = response?.ok ? await response.json().catch(() => null) : null;
-      const known = new Map((Array.isArray(data?.conversations) ? data.conversations : []).map(row => [row.conversation_id, row]));
-      return links.map(link => ({ ...link, display_name: known.get(link.conversation_id)?.display_name ?? null,
-        last_message_at: known.get(link.conversation_id)?.last_message_at ?? null }));
-    }
-    // Thẻ Hồ sơ: bảng giá của sổ (BANG-GIA-01), chỉ đọc.
-    async function readPrices() {
-      const response = await net().fetchResponse(`/api/v7/price-table?customer=${encodeURIComponent(customerId)}`, { fetcher, what: 'bảng giá' });
-      if (!response.ok) throw Error('Không đọc được bảng giá.');
-      const data = await net().readJson(response, 'bảng giá');
-      if (!Array.isArray(data?.price_table?.periods)) throw Error('Bảng giá không hợp lệ.');
-      return data.price_table;
-    }
     // VAT-SO-02: số trước → sau của một mốc VAT do máy chủ tính (cùng phép với lệnh ghi), chỉ đọc.
     async function readVatPreview(month, base) {
       const query = new URLSearchParams({ customer: customerId, month, base });
@@ -704,8 +643,8 @@
       return data;
     }
     redraw = () => { if (snapshot) (onRedraw ? onRedraw() : onSnapshot(snapshot)); };
-    return { read, readEvents, submit, submitSeries, submitOffset, submitCatalog, loadFeeTypes, readOther, loadOffsetSources, readDebt, findChats, readPrices, readVatPreview, previewDelete,
-      readMarks, readZaloLinks, readZaloGroups, readDebitConfig, readCompanyInfo,
+    return { read, readEvents, submit, submitSeries, submitOffset, submitCatalog, loadFeeTypes, readOther, loadOffsetSources, readVatPreview, previewDelete,
+      readDebitConfig, readCompanyInfo,
       lastOutcome: () => outcome, retry: async () => { if (series) await runSeries(); else if (queue) await runQueue(); else if (pending) await send(); },
       // NHAP-NHANH-01: hàng đợi đang ghi bình thường là saving(), không phải "còn lệnh chưa rõ" — các nút khác vẫn bấm được
       // (submit chờ hàng đợi xong); kẹt vì mất mạng thì hasPending() như lệnh thường.
@@ -719,7 +658,7 @@
       track, tracked: handler => (...args) => track(handler(...args)) };
   }
   const api = { create, stale, unknown, groupCustomers, listLabels, recentRows, customerLabel, customerLabels, customerName: id => customerNames.get(String(id)), customerRow: id => customerRows.get(id),
-    sheetName, showCustomers: () => showCustomers(), track, idle, busyCount: () => work.size };
+    showCustomers: () => showCustomers(), track, idle, busyCount: () => work.size };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.SoKhachV7Api = api;
 })();

@@ -39,6 +39,8 @@ Thẻ **Hồ sơ** của trang khách ([`TRANG-KHACH-01`](trang-khach-01.md)) th
 
 ## Hiệu lực và giới hạn
 
+**ĐÃ BỎ 17/12/2026** theo [`BO-THE-KHACH-01`](bo-the-khach-01.md): thẻ Hồ sơ không còn trên web; bốn quy tắc chưa code, chưa có chỗ hiện. Phần dưới là lịch sử.
+
 ĐÃ CHỐT bố cục và bốn quy tắc.
 
 - **Giai đoạn A (code 3/11/2026):** chỉ hiện dữ liệu web đã có — mặt hàng · vận chuyển, bảng giá đang áp + giá sắp áp + nơi đi chưa có giá + giá TT (`GET /api/v7/price-table`), cột phụ phí riêng, quy tắc hạn trả chung, group Zalo đã gắn. Mục cần backend hiện trạng thái trống có hướng dẫn hoặc ẩn; **không bịa dữ liệu trên trang thật**.

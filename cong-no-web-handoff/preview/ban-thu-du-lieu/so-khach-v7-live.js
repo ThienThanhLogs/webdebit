@@ -71,11 +71,6 @@ BanThu.on('POST', '/api/v7/presence', () => ({ people: [] }));
 BanThu.on('POST', '/api/v7/client-log', () => ({ ok: true }));
 BanThu.on('GET', '/api/v7/hoi', () => ({ bat: false }));
 BanThu.on('GET', '/api/v7/fee-types', () => ({ fee_types: feeTypes }));
-BanThu.on('GET', '/api/v7/reminders', () => ({ reminders: [] }));
-BanThu.on('GET', '/api/v7/dashboard/debt', () => ({ as_of: cur, receivable_vnd: '0', customers: [],
-  rule: { due_after_months: 1, long_overdue_months: 3, no_pay_days: 60, no_trip_days: 90, active_trip_days: 30 } }));
-BanThu.on('GET', '/api/v7/marks', () => ({ marks: [] }));
-BanThu.on('GET', '/api/v7/zalo/links', () => ({ links: [] }));
 BanThu.on('GET', '/api/v7/company-info', () => ({ available: false }));
 BanThu.on('GET', '/api/v7/receipt-images', () => ({ images: [] }));
 BanThu.on('GET', '/api/v7/receipt-book', () => ({ days: [], undated: [] }));

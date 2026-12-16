@@ -126,7 +126,7 @@ function applyVat(world) {
 }
 
 // world.todayMonth (tháng hiện tại của server), world.months (cả months[]), world.status và world.total (null khi chưa có số dư
-// đầu) để test thẻ Tình hình dựng sổ nhiều tháng; mặc định như trước.
+// đầu) để test dựng sổ nhiều tháng; mặc định như trước.
 function ledger(world) {
   const trips = world.trips.filter(trip => !trip.deleted);
   const legacy = world.legacy.filter(row => !row.current?.deleted);
@@ -548,25 +548,6 @@ async function withPage(fn, setup = () => {}) {
       send(200, { customer_id: 1, version: world.version, events: world.events });
       return;
     }
-    // Thẻ Tình hình (TRANG-KHACH-01): dòng Tổng quan của sổ giả do test đặt, mặc định sổ không nợ. Vẫn ghi sideReads cho
-    // /reminders để test bắt được nếu trang khách đọc lại lần nhắc khi nhắc nợ đang ẩn (NHAC-NO-01, sửa đổi 4/11/2026).
-    if (url.pathname === '/api/v7/dashboard/debt' || (url.pathname === '/api/v7/reminders' && req.method === 'GET')) {
-      (world.sideReads ??= []).push(url.pathname);
-      send(200, url.pathname.endsWith('/reminders') ? { reminders: [] } : world.debt ?? { as_of: clock,
-        rule: { due_after_months: 1, long_overdue_months: 3, no_pay_days: 60, no_trip_days: 90, active_trip_days: 30 }, receivable_vnd: '0', customers: [] });
-      return;
-    }
-    // Chat Zalo (ZALO-CHAT-01): hội thoại có tên chứa q do test đặt (world.chats); không đặt thì như hao, máy chủ chưa có bản xuất.
-    if (url.pathname === '/api/v7/zalo/conversations') {
-      const q = url.searchParams.get('q') ?? '';
-      (world.chatReads ??= []).push(q);
-      if (!world.chats) send(503, { error: 'ZALO_EXPORT_UNAVAILABLE', message: 'Máy chủ chưa có bản xuất chat Zalo: chưa đặt WEBDEBIT_ZALO_EXPORT_DIR' });
-      else send(200, { conversations: world.chats.filter(row => (row.display_name ?? '').toLowerCase().includes(q.toLowerCase())), total: world.chats.length });
-      return;
-    }
-    // ZALO-GROUP-01: dấu tin và group đã gắn của sổ giả do test đặt (world.marks, world.zaloLinks); mặc định chưa có.
-    if (url.pathname === '/api/v7/marks' && req.method === 'GET') { send(200, { marks: world.marks ?? [] }); return; }
-    if (url.pathname === '/api/v7/zalo/links' && req.method === 'GET') { send(200, { links: world.zaloLinks ?? [] }); return; }
     if (url.pathname === '/api/v7/fee-types' && req.method === 'GET') { send(200, { fee_types: world.feeTypes }); return; }
     // DEBIT-NOTE-03: cấu hình debit note do test đặt (world.debitConfig); không đặt thì như máy chủ cũ chưa có route.
     if (url.pathname === '/api/v7/debit-note/config' && req.method === 'GET') {

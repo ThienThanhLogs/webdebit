@@ -72,9 +72,8 @@ Sổ khách live tách theo khu vực màn hình để các PR ít sửa chung m
 | `so-khach-v7-copy-ui.js` | chọn vùng ô ở bảng chuyến (kéo chuột, Shift+bấm, Shift+mũi tên) và Ctrl+C chép như Sheet (CHEP-O-01) |
 | `so-khach-v7-pay-ui.js` | danh sách phiếu thu bên phải: khoản thu Sheet, phiếu web, phiếu đã hủy |
 | `so-khach-v7-entry-ui.js` | khung "Ghi phiếu thu" (nút ở đầu sổ, khung bên phải nằm ngoài `#app` nên vẽ lại sổ không mất chữ đang gõ), bước xem lại trước khi ghi, băng kết quả và "Hủy phiếu vừa ghi" (`SO-GON-04`); CẤN TRỪ đi hộp của offset-ui |
-| `so-khach-v7-loc-ui.js` | thanh `?loc=thieu-gia\|cho-kiem` khi mở từ Việc cần làm; `showLoc` mở `loc=` ngay trong trang (thẻ Tình hình) |
-| `so-khach-v7-tabs-ui.js` | trang khách (`TRANG-KHACH-01`): phần trái đầu trang (← Quay lại, tên khách, thanh bốn thẻ), đổi thẻ bằng `<body data-the>` và `history.replaceState` |
-| `so-khach-v7-overview-ui.js`, `so-khach-v7-overview.css` | thẻ Tình hình: bốn số và mức rủi ro, hình 12 tháng, số chuyến 6 tháng, việc chờ, lần nhắc gần nhất; đọc `dashboard/debt` và `reminders` chỉ khi thẻ đang mở |
+| `so-khach-v7-loc-ui.js` | thanh `?loc=thieu-gia\|cho-kiem` khi mở từ Việc cần làm; `showLoc` mở `loc=` ngay trong trang |
+| `so-khach-v7-head-ui.js` | phần trái đầu trang khách: tên khách ▾ (mở hộp đổi khách), mặt hàng; đưa ô tìm khách lên thanh trên (`TRANG-KHACH-01`, `BO-THE-KHACH-01`) |
 | `so-khach-v7-history-ui.js` | Lịch sử: diễn giải sự kiện, danh sách trong khung Lịch sử |
 | `so-khach-v7-sheet-ui.js` | đối chiếu chuyến theo nguồn booking: chuyến mới, ô khác, chuyến nguồn không còn, chuyến bộ chờ chọn sổ |
 | `so-khach-v7-offset-ui.js` | cấn trừ hai sổ (CT-2SO): ô chọn sổ nguồn trong khung Ghi phiếu thu, hộp xác nhận, hủy/đổi ngày cấn trừ |

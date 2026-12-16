@@ -134,7 +134,7 @@ globalThis.AppNav = (() => {
     customers = list;
   }
 
-  // Số vừa đếm được lưu trên máy để trang không tự đếm (Sổ khách: thẻ Sổ không gọi thêm API) vẫn hiện cùng số.
+  // Số vừa đếm được lưu trên máy để trang không tự đếm (Sổ khách không gọi thêm API) vẫn hiện cùng số.
   const CACHE = 'webdebit.todoCount';
   function paint(count) {
     for (const badge of document.querySelectorAll('#todo-badge, [data-todo-badge]')) {

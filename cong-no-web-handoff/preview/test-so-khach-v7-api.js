@@ -649,15 +649,14 @@ test('fixture renderer stays in tab; live renderer uses GET values and flags', a
   // SO-GON-05: tháng hiện tại chưa có số liệu vẫn có chip; sổ mở tháng gần nhất có số liệu.
   assert.match(newMonth.innerHTML, /class="month-chip"[^>]*data-month="2026-11"/);
   assert.match(newMonth.innerHTML, /id="thang-2026-09"/);
-  // SO-GON-04 (H2, L7) và TRANG-KHACH-01 (A1): đầu trang một dòng — về trang trước, tên khách, thanh bốn thẻ (địa chỉ không ghi
-  // thẻ thì mở Sổ), tổng còn nợ, nút chính "Ghi phiếu thu", Lịch sử; các nút khác ở dải đầu thẻ Sổ. Không còn khung nhập phiếu ở
-  // từng tháng.
+  // SO-GON-04 (H2, L7) và TRANG-KHACH-01 (A1): đầu trang một dòng — tên khách, tổng còn nợ, nút chính "Ghi phiếu
+  // thu", Lịch sử; các nút khác ở dải đầu sổ. Không còn khung nhập phiếu ở từng tháng, không còn thanh thẻ (BO-THE-KHACH-01).
   assert.match(newMonth.innerHTML, /class="customer-switch"[^>]*popovertarget="customer-picker"/);
   assert.match(newMonth.innerHTML, /<details class="page-more">.*class="history-toggle"/);
-  assert.match(newMonth.innerHTML, /<button type="button" role="tab" class="page-tab" id="tab-so" data-the="so" aria-controls="the-so" aria-selected="true" tabindex="0">Sổ<\/button>/);
+  assert.doesNotMatch(newMonth.innerHTML, /role="tab|page-tab|the-tinh-hinh|the-trao-doi|the-ho-so/);
   // SO-GON-06: một thanh việc — việc cần làm, chỗ cho giờ Sheet và Làm mới. Sửa đổi 4/12/2026: cài đặt sổ là nút hình (bảng
   // giá, VAT ghi trạng thái ở tên đọc; COT-PHU-PHI-02 bỏ nút phụ phí); trên trình duyệt chúng dời lên thanh chuyến (test-so-khach-v7-chu-browser.js).
-  assert.match(newMonth.innerHTML, /<div id="the-so" class="tab-pane" role="tabpanel" aria-labelledby="tab-so"><div class="book-bar"><div class="book-tasks">(?:(?!<\/div>).)*<\/div><div class="live-slot"><\/div><div class="book-tools" role="group" aria-label="Cài đặt sổ"><button class="price-table-open" aria-haspopup="dialog" aria-label="Bảng giá" title="Bảng giá"><svg[^>]*>(?:(?!<\/button>).)*<\/svg><\/button><button class="vat-settings-open" aria-haspopup="dialog" aria-label="VAT 8%: Không" title="VAT 8%: Không">VAT<\/button><\/div><\/div>/s);
+  assert.match(newMonth.innerHTML, /<div id="the-so"><div class="book-bar"><div class="book-tasks">(?:(?!<\/div>).)*<\/div><div class="live-slot"><\/div><div class="book-tools" role="group" aria-label="Cài đặt sổ"><button class="price-table-open" aria-haspopup="dialog" aria-label="Bảng giá" title="Bảng giá"><svg[^>]*>(?:(?!<\/button>).)*<\/svg><\/button><button class="vat-settings-open" aria-haspopup="dialog" aria-label="VAT 8%: Không" title="VAT 8%: Không">VAT<\/button><\/div><\/div>/s);
   assert.doesNotMatch(newMonth.innerHTML, /book-settings|settings-menu|Cài đặt ▾/);
   assert.doesNotMatch(newMonth.innerHTML, /receipt-amount|receipt-date|pay-entry|Ghi phiếu mới/);
   const block = (root, key) => root.innerHTML.match(new RegExp(`<section id="thang-${key}">.*?</section>`, 's'))[0];

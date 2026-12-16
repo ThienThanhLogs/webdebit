@@ -5,7 +5,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 ## Có gì
 
 - Chọn khách: ô tìm theo tên khách, mặt hàng hoặc số cont; nút đổi khách trên tiêu đề, dòng nhỏ dưới tên là mặt hàng của sổ (chưa gán hay sầu riêng thiếu cảng/bộ thì chữ nâu).
-- Bốn thẻ trang: Tình hình, Sổ, Trao đổi, Hồ sơ.
+- Trang khách chỉ có Sổ, không có thanh thẻ (BO-THE-KHACH-01); link cũ còn `the=` vẫn mở Sổ.
 - Dải tháng theo năm; tháng đang xem là thẻ trắng nối với khối bên dưới, tháng khác chỉ là chữ (rê chuột hiện thẻ), tháng không dữ liệu là chữ mờ.
 - Bảng chuyến của tháng: sửa tại ô số cont, hãng tàu, ngày chuyến, nơi đi, nơi đến, đơn giá; ô phụ phí mở chi tiết từng khoản; nút việc với từng chuyến; ô chọn nhiều chuyến.
 - Cột Consignee (CONSIGNEE-01) chỉ ở sổ có mã trong `CONSIGNEE_BOOKS` (`web/v7_consignee.py`): ngay sau Shipper, chỉ xem, chữ lấy từ cột CONSIGNEE của file booking cho chuyến web ghép chắc; sổ gốc và dòng Sheet để trống. Debit note v4 của sổ đó cũng có cột này. Test trình duyệt: `test-so-khach-v7-consignee-browser.js`.

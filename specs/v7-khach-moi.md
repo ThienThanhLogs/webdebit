@@ -1,5 +1,7 @@
 # Khách mới: để ý thu sớm (KHACH-MOI-01)
 
+> **17/12/2026:** dòng khách mới ở thẻ Tình hình bỏ cùng thẻ đó ([`BO-THE-KHACH-01`](../docs/decisions/bo-the-khach-01.md)); bấm tên khách nay mở Sổ. Phần Tổng quan còn hiệu lực.
+
 Trạng thái: ĐÃ CHỐT (người dùng, 19/11/2026: ba mốc 90 / 30 / 45 ngày và chỗ hiện như dưới, cùng ngày rút mốc sổ mới còn 60 ngày; quyết định [`KHACH-MOI-01`](../docs/decisions/khach-moi-01.md)). Mốc ngày lấy từ phép đo chỉ đọc trên `hao` ở mục Số đo. Backend: migration `2026-11-19-v7-khach-moi.sql` (ĐÃ TRIỂN KHAI trên `hao` 19/11/2026), rồi `2026-11-19-v7-khach-moi-60-ngay.sql` rút mốc sổ mới còn 60 ngày. Frontend: Tổng quan và thẻ Tình hình (ĐÃ CODE 19/11/2026, kiểm trên máy chủ giả).
 
 ## Vấn đề

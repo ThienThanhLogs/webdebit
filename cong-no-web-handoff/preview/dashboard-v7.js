@@ -14,8 +14,6 @@
   const $ = id => document.getElementById(id);
   const { esc, commodityText } = F;
   const ledgerHref = id => `/so-khach-v7-live.html?customer=${encodeURIComponent(id)}`;
-  // DASH-05 (2): bấm tên khách mở trang khách ở thẻ Tình hình; ô tìm khách vẫn mở thẻ Sổ.
-  const pageHref = id => `${ledgerHref(id)}&the=tinh-hinh`;
   // Sang Công nợ theo tháng: chỉ khách còn nợ, xếp nợ nhiều nhất trước.
   const matrixHref = () => '/cong-no-theo-thang.html?con-no=1&xep=con-no';
   // Một đơn vị cho mọi số tiền của Tổng quan (audit giao diện 23/11/2026; mục 4.4 audit UX 31/10: không dùng "tr"): rút gọn
@@ -334,7 +332,7 @@
     // Nợ đầu/cuối tháng âm là khách dư (audit UX 4.4: "dư 15 triệu", không dấu trừ); máy chủ cũ chưa có hai số này thì "—", không như 0.
     const balance = (value, cls, tip) => (value == null ? `<td class="num none${cls}"${tipAttr([tip, 'Chưa có số: máy chủ chưa cập nhật'])}>—</td>`
       : value < 0n ? `<td class="num${cls}"${tipAttr([tip, `Khách dư ${F.full(-value)}`])}>dư ${esc(short(-value))}</td>` : money(value, cls, tip));
-    const href = id => (state.month ? `${ledgerHref(id)}&month=${encodeURIComponent(state.month)}` : pageHref(id));
+    const href = id => (state.month ? `${ledgerHref(id)}&month=${encodeURIComponent(state.month)}` : ledgerHref(id));
     // KHACH-MOI-01: nhãn "Mới" sau tên, xanh dương; nền đặc khi cần để ý. Câu dữ kiện nằm trong chú thích của dòng.
     const freshTag = row => (row.fresh ? ` <span class="new-tag${row.fresh.flag ? ' warn' : ''}"><span class="sr-only">, khách mới: ${esc(row.fresh.text)}</span><span aria-hidden="true">Mới</span></span>` : '');
     // KHACH-THANG-02: lọc tháng là bốn số của sổ tháng (mỗi dòng tự khớp: đầu + phát sinh − đã thu = cuối); không lọc là số hôm nay.
@@ -348,7 +346,7 @@
         <td class="d">${day(row.tripDays, rule.no_trip_days, row.paid, row.tripDate, row.tripExact, 'Chuyến gần nhất', 'Chưa có chuyến')}</td>`);
     // STT đánh theo thứ tự đang xếp/lọc, đếm tiếp khi bấm Hiện cả (#694).
     $('list').innerHTML = shown.map(({ row, first }, i) => `<tr data-id="${row.id}"${tipAttr([nameOf(row.id), row.paid ? row.why : `${M.RISK[row.risk] ?? ''} — ${row.why}`,
-        row.fresh ? `Mới: ${row.fresh.text}` : '', row.paid || state.month ? '' : `Còn nợ ${F.full(row.total)}`, state.month ? `Bấm để mở sổ tháng ${monthTag(state.month)}` : 'Bấm để mở Tình hình'])}>
+        row.fresh ? `Mới: ${row.fresh.text}` : '', row.paid || state.month ? '' : `Còn nợ ${F.full(row.total)}`, state.month ? `Bấm để mở sổ tháng ${monthTag(state.month)}` : 'Bấm để mở sổ'])}>
         <td class="stt">${i + 1}</td><td class="who"><a href="${href(row.id)}">${row.paid ? '<i class="rdot none" aria-hidden="true"></i>' : `<i class="rdot r-${esc(row.risk)}" aria-hidden="true"></i><span class="sr-only">${esc(M.RISK[row.risk] ?? '')}: </span>`}<span class="nm">${esc(nameOf(row.id))}</span>${freshTag(row)}</a></td>
         ${cells(row, first)}
         <td class="go" aria-hidden="true">${ICON.next}</td></tr>`).join('');
@@ -491,7 +489,7 @@
     const sort = event.target.closest('[data-sort]');
     if (sort) { state.sort = sort.dataset.sort; writeUrl(); paintList(); return; }
     if (event.target.closest('[data-more]')) { state.all = true; paintList(); return; }
-    // Bấm chỗ khác trên dòng khách cũng mở trang khách như bấm tên.
+    // Bấm chỗ khác trên dòng khách cũng mở sổ như bấm tên.
     const line = event.target.closest('#list tr[data-id]');
     if (line && !event.target.closest('a')) location.href = line.querySelector('td.who a').href;
   });
