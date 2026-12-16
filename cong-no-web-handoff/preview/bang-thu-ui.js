@@ -367,8 +367,11 @@
     const only = !scoped.days.length ? `<p class="list-note" id="only-undated">${esc(`${monthTitle(book.month)} chưa có phiếu nào rõ ngày thu. ${count(scoped.undated.length)} không rõ ngày ở dưới cộng ${full(scoped.summary.undated_vnd)}, chưa tính vào số tháng.`)}</p>` : '';
     const shown = [...scoped.days.flatMap(day => day.rows), ...scoped.undated].some(row => receiptKey(row) === state.receipt);
     const gone = state.receipt && !shown ? '<p class="list-note" id="receipt-gone">Phiếu vừa xem không còn trong danh sách này: có thể đã hủy, đổi ngày hoặc chuyển tháng.</p>' : '';
-    const table = { khach: () => byCustomerTable(scoped, year), 'mat-hang': () => byCommodityTable(scoped, year), 'thang-no': () => byDebtTable(scoped, year) }[state.view];
-    return only + gone + (table ? table() : byDayTable(scoped, book, year));
+    const notes = only + gone;
+    if (state.view === 'khach') return notes + byCustomerTable(scoped, year);
+    if (state.view === 'mat-hang') return notes + byCommodityTable(scoped, year);
+    if (state.view === 'thang-no') return notes + byDebtTable(scoped, year);
+    return notes + byDayTable(scoped, book, year);
   }
 
   function monthOptions(book) {
