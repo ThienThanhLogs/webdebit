@@ -124,7 +124,7 @@ def unix_transport(path: str) -> Transport:
             sock.settimeout(CONNECT_SECONDS)
             sock.connect(path)
             sock.settimeout(timeout)
-            sock.sendall((json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
+            sock.sendall((json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8", "replace"))   # nửa emoji thành "?"
             for raw in read_lines(sock, deadline, limit):
                 reply = json.loads(raw)
                 if not isinstance(reply, dict):

@@ -34,14 +34,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         self.server.seen.append((self.path, dict(self.headers), body))
         status, headers, data, wait = self.server.answer
-        time.sleep(wait)
+        time.sleep(0 if self.server.drip else wait)
         with contextlib.suppress(OSError):   # bên gọi đã bỏ đi vì quá giờ
             self.send_response(status)
             for name, value in headers.items():
                 self.send_header(name, value)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
-            self.wfile.write(data)
+            for at in range(0, len(data), 1 if self.server.drip else len(data)):
+                self.wfile.write(data[at:at + 1] if self.server.drip else data)
+                time.sleep(wait if self.server.drip else 0)
 
     do_GET = do_POST
 
@@ -52,7 +54,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 class PostTests(unittest.TestCase):
     def setUp(self):
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.server.seen = []
+        self.server.seen, self.server.drip = [], False
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -83,6 +85,18 @@ class PostTests(unittest.TestCase):
         with patch.object(loc_gemini, "TIMEOUT_SECONDS", 0.2), self.assertRaises(loc_gemini.AskError) as caught:
             self.send(wait=0.8)
         self.assertEqual(str(caught.exception), "qua_gio")
+
+    def test_a_dripping_reply_is_late_and_half_an_emoji_is_a_code_not_a_crash(self):
+        # 16/12/2026: `timeout` của socket tính từng lần đọc, trả lời nhỏ giọt giữ người hỏi hàng chục giây; nửa emoji làm vỡ lúc mã hóa.
+        self.server.drip = True
+        started = time.monotonic()
+        with patch.object(loc_gemini, "TIMEOUT_SECONDS", 0.3), self.assertRaises(loc_gemini.AskError) as caught:
+            self.send(data=b" " * 200 + json.dumps(reply()).encode(), wait=0.05)
+        self.assertEqual(str(caught.exception), "qua_gio")
+        self.assertLess(time.monotonic() - started, 3)
+        with self.assertRaises(loc_gemini.AskError) as caught:
+            loc_gemini.post(KEY, {"input": "nợ " + chr(0xD83D)})
+        self.assertEqual(str(caught.exception), "sai_khuon")
 
     def test_an_unreachable_server_is_a_network_code(self):
         with patch.object(loc_gemini, "URL", "http://127.0.0.1:9/"), patch.object(loc_gemini, "TIMEOUT_SECONDS", 5), \
@@ -160,6 +174,13 @@ class FilterTests(unittest.TestCase):
         closed = self.judge(reply(), lambda *a: self.fail("hết hạn mức thì Haiku cũng không được gọi"))
         self.assertEqual((closed.related, closed.reason, self.sent), (False, "het_han_muc", []))
 
+    def test_both_models_get_the_same_rules(self):
+        criteria = loc_gemini.QUESTIONS["lien_quan"]["criteria"]
+        for rule in (loc_nhom.SCENE, loc_nhom.RELATED_RULE, loc_nhom.OTHER_RULE):
+            self.assertIn(rule, loc_nhom.SYSTEM)
+        self.assertEqual((criteria["true_description"], criteria["false_description"]), (loc_nhom.RELATED_RULE, loc_nhom.OTHER_RULE))
+        self.assertTrue(loc_gemini.QUESTIONS["lien_quan"]["instructions"].startswith(loc_nhom.SCENE))
+
     def test_questions_follow_the_api_rules(self):
         self.assertEqual(set(loc_gemini.QUESTIONS["ly_do"]["criteria"]), set(loc_nhom.REASONS))
         self.assertEqual(set(loc_gemini.RELATED_REASONS) | set(loc_gemini.OTHER_REASONS), set(loc_nhom.REASONS))
@@ -202,19 +223,31 @@ class CompareTests(unittest.TestCase):
         ticks = iter(range(8))
         rows = so_loc.run(lambda *a: next(answers), cases, clock=lambda: next(ticks) / 10)
         lines = so_loc.summary("thu", rows)
-        self.assertTrue(lines[0].startswith("thu: đúng 1/4; bỏ sót 1; chen nhầm 1; nhận nhầm người là bot 1; lỗi 1; trung vị 100 ms"), lines[0])
-        self.assertEqual(lines[1:], ["  bỏ sót: hỏi nợ → bot_khac (xác suất 0.35)", "  chen nhầm: ăn cơm chưa → hoi_bot (xác suất 0.65)",
-                                     "  nhầm là bot: hỏi nợ → bot_khac (xác suất 0.35)", "  mã lỗi: http_403"])
+        self.assertTrue(lines[0].startswith("thu: đúng 1/4 lượt, 2/4 tin đúng mọi lần; bỏ sót 1; chen nhầm 1; nhận nhầm người là bot 1; lỗi 1; trung vị 100 ms"), lines[0])
+        self.assertEqual(lines[1:], ["  bỏ sót 1 lần: hỏi nợ → bot_khac (xác suất 0.35)", "  chen nhầm 1 lần: ăn cơm chưa → hoi_bot (xác suất 0.65)",
+                                     "  nhầm là bot 1 lần: hỏi nợ → bot_khac (xác suất 0.35)", "  mã lỗi: http_403"])
         self.assertIn("0.3: 0+1; 0.4: 1+1; 0.5: 1+1; 0.6: 1+1; 0.7: 1+0", so_loc.thresholds(rows))
 
+    def test_a_message_wrong_every_time_is_one_message_not_three(self):
+        cases = (so_loc.Case("nợ delta", True, kind="hỏi gọn"), so_loc.Case("ok", False, kind="đáp lại"))
+        rows = so_loc.run(lambda text, *_: loc_nhom.Verdict(False, "khac", share=0.4), cases * 3, at_once=4)
+        self.assertEqual([row.case for row in rows], list(cases * 3))   # chạy song song vẫn đúng thứ tự
+        lines = so_loc.summary("thu", rows)
+        self.assertTrue(lines[0].startswith("thu: đúng 3/6 lượt, 1/2 tin đúng mọi lần; bỏ sót 3;"), lines[0])
+        self.assertEqual(lines[1:], ["  bỏ sót 3 lần: nợ delta → khac (xác suất 0.40)"])
+        self.assertEqual(so_loc.by_kind(rows), "  sai theo loại: hỏi gọn 1/1")
+        self.assertEqual(so_loc.leaning("thu", rows)[1], "  hỏi gọn: nợ delta → trả lời 0/3 (xác suất 0.40)")
+
     def test_the_sample_is_balanced_and_nothing_is_called_without_yes(self):
-        for name, cases in so_loc.GROUPS:
+        for name, cases in so_loc.GROUPS.values():
+            if name == "tin mập mờ":
+                continue   # không có đúng sai
             with self.subTest(name):
                 asks = sum(case.related for case in cases)
                 self.assertGreaterEqual(min(asks, len(cases) - asks), 25)
                 self.assertFalse(any(case.related for case in cases if case.robot))
-        texts = [case.text for _, cases in so_loc.GROUPS for case in cases]
-        self.assertEqual(len(set(texts)), len(texts))   # bộ kiểm không chép tin của bộ chỉnh
+        texts = [(case.text, case.context) for _, cases in so_loc.GROUPS.values() for case in cases]
+        self.assertEqual(len(set(texts)), len(texts))   # bộ kiểm không chép tin của bộ đã dùng để sửa
         with patch.dict("os.environ", {}, clear=True), patch.object(loc_gemini, "post", side_effect=AssertionError), \
                 contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(so_loc.main([]), 0)

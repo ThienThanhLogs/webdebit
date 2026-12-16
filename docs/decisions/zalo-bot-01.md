@@ -85,8 +85,8 @@ danh sách là nhóm để người dùng thử bot và tìm chỗ bot còn hạ
      Tin @nhắc chủ nick thì bộ lọc được báo "tin có @nhắc tên chủ nick (một người thật, không phải bot)". Bộ lọc nhận kèm tối đa 3
      tin nhóm ngay trước (từ hộp thư trang Bot Zalo, chỉ ghi là bot, cùng người hay người khác, không gửi tên). Liên quan thì trả
      lời như (1); không liên quan thì im, nhật ký ghi `bo_qua` với lý do ngắn và tiền, không ghi chữ tin.
-  4. Bộ lọc lỗi, quá 15 giây hay hết hạn mức ngày: im, nhật ký `loc_loi`. Mỗi nhóm tối đa 3 tin đang lọc cùng lúc và 20 lượt lọc
-     mỗi phút; hơn nữa thì bỏ (`loc_loi`, lý do `dang_ban`).
+  4. Bộ lọc lỗi, quá 15 giây hay hết hạn mức ngày: im, nhật ký `loc_loi`. Mỗi nhóm tối đa 3 tin đang lọc cùng lúc, tin
+     sau chờ tới lượt (trước 16/12/2026 thì bỏ), và 20 lượt lọc mỗi phút; quá 20 thì bỏ (`loc_loi`, lý do `dang_ban`).
   5. **Ảnh trong nhóm** (Claude chốt chi tiết 11/12/2026 theo câu người dùng "phải nhận ra tin nào liên quan", vì ảnh làm việc
      như ảnh cont, seal không phải hỏi bot mà mỗi loạt đọc tốn chừng 0,03 USD): đọc khi (a) ảnh trích một tin bot gửi, (b) chú thích
      qua bộ lọc là liên quan, hay (c) cùng người vừa có một tin chữ được trả lời (gọi thẳng hay liên quan) trong 2 phút trước, ví
@@ -423,12 +423,41 @@ thêm chữ tin nhóm (có thể có tên khách) sang Google, trong khi Q5 mớ
    - Viết và commit bộ kiểm riêng (62 tin mới) rồi mới sửa lời hỏi Gemini, sửa một lần.
    - Bộ kiểm, mỗi tin 3 lần: Gemini đúng cả 136 lượt có trả lời (hai vòng đầu đủ 124 trên 124), 50 lượt còn lại bị Google chặn `http_429`. Haiku đúng 171
      trên 186, sai 5 tin ở cả 3 lần: 2 tin @nhắc chủ nick bị bỏ sót, 3 tin chuyện riêng bị chen vào. Trung vị 552 ms so với 824 ms.
-7. **Chưa bật:** lời báo `http_429` của Google ghi khóa đang ở gói miễn phí (trần 50.000 token mỗi phút), trái điểm 3. Mới có tin giả được gửi đi.
+   - Chạy lại sau khi khóa lên gói trả phí: Gemini đúng 186 trên 186, không lượt nào bị chặn; Haiku vẫn 171 trên 186. Trung vị 481 ms so với 767 ms.
+7. **Đã bật 16:30 giờ VN ngày 16/12/2026** ([nhật ký](../deploys/2026-12-16-loc-nhom-gemini.md)). Lần so đầu lộ khóa ở gói miễn phí, trái điểm 3, nên
+   chờ người dùng bật thanh toán và nạp trước rồi mới bật. Google bắt nạp trước tối thiểu 5 USD, hết hạn sau 12 tháng; số dư về 0 thì Gemini trả
+   `http_402` và Haiku quyết thay.
 
-Giá 0,10 USD mỗi triệu token vào, không tính token ra: chừng 0,0001 USD một tin, trong hạn mức ngày Q4. Mã: `loc_gemini.py`, `so_loc.py`,
+8. **Thử kỹ lại (16/12/2026).** Người dùng hỏi vì sao Gemini đúng hơn Haiku nhiều, rồi yêu cầu "stress test và tìm tất cả các case để test thật kỹ".
+   Phép so ở điểm 6 không công bằng: lời hỏi của Gemini đã được sửa, lời dặn của Haiku thì chưa. Nay hai model dùng chung một bộ luật
+   (`loc_nhom.SCENE`, `RELATED_RULE`, `OTHER_RULE`), và nhãn "liên quan" của Haiku kèm lý do trái ngược thì tính là không. Thêm bộ khó (225 tin),
+   bộ kiểm 2 (169), bộ kiểm 3 (134) và 30 tin mập mờ, chia theo loại. Bộ khó và bộ kiểm 2 đã dùng để sửa luật. Bộ kiểm 3 viết trước lần sửa cuối
+   và chỉ chấm một lần nên là số đáng tin nhất: số tin đúng cả 3 lần hỏi trên 134 tin:
+
+   | Luật | Gemini | Haiku |
+   | --- | --- | --- |
+   | Cũ, đang chạy trên `hao` lúc đo | 126 (bỏ sót 7 tin, chen nhầm 1) | 111 (bỏ sót 3, chen nhầm 20) |
+   | Mới, chung cho hai model | 128 (bỏ sót 6, chen nhầm 0) | 127 (bỏ sót 2, chen nhầm 5; 1 tin khác bị nhận nhầm là của bot) |
+
+   Vậy phần lớn khoảng cách trước đây là do lời dặn. Cùng luật thì hai bên đúng ngang nhau; Gemini không chen nhầm và nhanh hơn (trung vị 463 ms so
+   với 737 ms), nên vẫn để Gemini quyết trước. Bộ kiểm cũ ở điểm 6, hỏi 2 lần với luật mới: Gemini 60 trên 62 (bỏ sót thêm 2 tin), Haiku 60 trên 62.
+   Ép tải với Gemini: 160 tin, 40 tin cùng lúc, không lượt nào lỗi, p95 753 ms. Google không tới được thì Haiku quyết thay sau chừng 4,8 giây.
+9. **Lỗi tìm được và đã sửa trong cùng đợt:** (a) tin có nửa emoji (surrogate lẻ) làm vỡ bộ lọc, mất tin không dấu vết: `protocol.parse` thay bằng
+   ký tự thay thế; (b) Google trả lời nhỏ giọt thì hạn 4 giây không có tác dụng (đo được 24 giây): nay tính trên cả lượt; (c) lỗi ngoài dự tính không
+   vào nhật ký, nay ghi `loc_loi`, lý do `loi`; (d) tin thứ tư tới cùng lúc bị bỏ im: nay chờ tới lượt, vẫn không quá 3 lượt cùng lúc và 20 lượt
+   mỗi phút; (e) Haiku đỡ thay lúc Gemini lỗi mà nhận nhầm người là bot thì người đó mất tin 24 giờ: nay lượt đỡ thay không nhớ người gửi.
+   (f) trên web, câu hỏi có nửa emoji không gửi được sang bộ não: `v7_hoi.unix_transport` thay bằng "?".
+   **Phạm vi ba bot** (người dùng: "apply cho các bot của wechat zalo và web đi", 16/12/2026): cả ba chạy cùng bản phát hành. (a) có ở Zalo và
+   WeChat, (f) ở web; điểm 8 và (b) tới (e) là của bộ lọc tin nhóm nên chỉ Zalo dùng, vì WeChat bỏ tin nhóm và web hỏi thẳng, tin nào cũng trả lời.
+   Trạng thái điểm 8 và 9: ĐÃ CHỐT; triển khai khi merge qua `Deploy hao`.
+
+CÒN MỞ: luật chưa nói bot có nên trả lời khi hỏi đích danh một người về số trong sổ ("chị Mai ơi omega còn nợ nhiêu"), khi tin chỉ có tên khách, hay
+khi nhờ ghi hộ. Xem model đang chọn gì bằng `so_loc --bo map-mo`.
+
+Giá 0,10 USD mỗi triệu token vào, không tính token ra: chừng 0,0001 USD một tin, trong hạn mức ngày Q4. Mã: `loc_gemini.py`, `so_loc.py`, `so_loc_tin.py`,
 `loc_nhom.Verdict`, `config.GEMINI_KEY_ENV`; test `test_zalo_bot_loc_gemini.py`. Cài theo
-[runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Trạng thái: ĐÃ CHỐT, đã code, đã so; chờ khóa
-chuyển sang gói trả phí, Haiku vẫn đang lọc.
+[runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Trạng thái: ĐÃ CHỐT, ĐÃ TRIỂN KHAI
+(`hao`, 16/12/2026), Haiku dự phòng.
 
 ## Chấm bộ cũ và Hermes cho Zalo — ĐÃ CHỐT 11/12/2026
 
