@@ -57,7 +57,7 @@ test('dán ảnh vào khung Ghi phiếu thu, ghi phiếu: phiếu trước, ản
   await settled(page);
   assert.equal(world.requests.length, 0, 'xem lại chưa gửi lệnh nào');
   await entry.locator('.receipt-save').click();
-  await page.waitForFunction(() => document.querySelector('.image-clip:not(.none)')?.textContent.includes('📎 1'));
+  await page.waitForFunction(() => document.querySelector('.image-clip:not(.none)')?.textContent === '1');
   const [first, second] = world.requests;
   assert.equal(first.path, '/api/v7/receipts');
   assert.equal(second.path, '/api/v7/receipts/images');

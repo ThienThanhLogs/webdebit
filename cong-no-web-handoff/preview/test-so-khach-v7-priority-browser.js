@@ -14,26 +14,27 @@ test('Handoff: kích thước, vị trí, năm cột phiếu và một cột tuy
       const card = box('.month-card'), trips = box('.trip-card');
       return { nav: box('.topbar').width, header: box('.book-head').height, card: card.height,
         gap: trips.top - card.bottom, toolbar: box('.trip-toolbar').height,
-        row: box('.trip-list tr').height, pay: box('.pay-list tr').height,
+        row: box('.trip-list tr').height, pay: box('.pay-list tr.pay-row').height, payHead: box('.pay-list thead tr').height,
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     });
     // SO-GON-08 gói 8 (PA1): khối tháng gọn lại (dòng số 32px, đệm 6px), khe giữa hai thẻ 8px, thanh chuyến 44px, dòng phiếu
     // 32px để khung 1280×560 thấy trọn 6 chuyến (trước 4).
     assert.ok(geometry.card >= 150 && geometry.card <= 180, `khối số dư đủ chỗ theo font, không cắt chữ hoặc số: ${geometry.card}`);
-    assert.deepEqual({ ...geometry, card: 0 }, { nav: 76, header: 52, card: 0, gap: 8, toolbar: 44, row: 35, pay: 32, overflow: 0 });
+    assert.deepEqual({ ...geometry, card: 0 }, { nav: 76, header: 52, card: 0, gap: 8, toolbar: 44, row: 35, pay: 32, payHead: 26, overflow: 0 });
     const attachments = page.locator('.receipt-money>.image-clip');
-    assert.deepEqual(await attachments.allTextContents(), ['📎', '📎']);
+    assert.deepEqual(await attachments.evaluateAll(all => all.map(node => [node.textContent, node.querySelectorAll('svg').length])), [['', 1], ['', 1]]);
     for (const button of await attachments.all()) {
       assert.equal(await button.isVisible(), true);
       assert.equal(await button.evaluate(node => {
         const amount = node.closest('tr').querySelector('.receipt-sum').getBoundingClientRect();
         const box = node.getBoundingClientRect();
-        return box.height >= 24 && box.left - amount.right >= 8 && Math.abs(box.top + box.height / 2 - amount.top - amount.height / 2) < 1;
-      }), true, 'icon cạnh số tiền, cách 8px, cùng hàng và không che tiền');
+        return box.height >= 24 && amount.left - box.right >= 6 && Math.abs(box.top + box.height / 2 - amount.top - amount.height / 2) < 1;
+      }), true, 'kẹp giấy đứng trước số tiền, cùng hàng và không che tiền');
     }
     assert.deepEqual(await page.locator('.ledger-head th').allTextContents(), ['STT', 'Số container', 'Hãng tàu', 'Shipper', 'Ngày chuyến', 'Tuyến', 'Đơn giá', 'Nâng hạ', 'Khác', 'Thành tiền']);
     // Năm cột phiếu và cột nút hủy/xóa ở cuối (NUT-XOA-DONG-01).
-    assert.equal(await page.locator('.pay-list tr').first().locator('td').count(), 6);
+    assert.equal(await page.locator('.pay-list tr.pay-row').first().locator('td').count(), 6);
+    assert.deepEqual(await page.locator('.pay-list thead th').allTextContents(), ['Ngày trả', 'Hình thức', 'Tham chiếu', 'Trừ nợ tháng', 'Số tiền']);
     assert.equal(await page.locator('.trip-list .route-cell').count(), 8);
     // Bảng giá, VAT | Làm mới, ổ khóa, Debit note (SO-GON-06 sửa đổi 4/12/2026); nút Phụ phí thôi có từ COT-PHU-PHI-02,
     // "+ Cột phí" đứng ngoài nhóm công cụ, cạnh tên bảng.
@@ -230,12 +231,12 @@ function payWorld(world) {
   ];
 }
 
-test('Phiếu thu: ngày và ghi chú tách đúng cột, Trừ nợ mỗi tháng một dòng, số tiền thẳng cột, không hiện mã máy', async () => withPage(async ({ page, shot }) => {
+test('Phiếu thu: ngày và ghi chú tách đúng cột, tháng trừ nợ và số đi liền nhau, số tiền thẳng cột, không hiện mã máy', async () => withPage(async ({ page, shot }) => {
   for (const width of [1280, 1895]) {
     await page.setViewportSize({ width, height: 848 });
     await reload(page);
     await viewMonth(page, '2026-09');
-    const rows = await page.locator('.pay-list tr').evaluateAll(all => all.map(row => {
+    const rows = await page.locator('.pay-list tbody tr').evaluateAll(all => all.map(row => {
       const cells = [...row.children];
       const money = cells[4].querySelector('.receipt-sum') ?? cells[4];
       const range = document.createRange();
@@ -251,23 +252,24 @@ test('Phiếu thu: ngày và ghi chú tách đúng cột, Trừ nợ mỗi thán
     assert.equal(rows.some(row => row.day === '–' || row.method === '–'), false);
     assert.deepEqual(rows.filter(row => row.clipped), [], 'không ô nào bị cắt chữ');
     assert.equal(new Set(rows.map(row => row.right)).size, 1, 'số tiền sổ gốc và phiếu web thẳng một cột: ' + rows.map(row => row.right));
-    assert.ok(rows[3].height <= 76, 'phiếu chia ba tháng cao ba dòng chữ, không bẻ tháng và số: ' + rows[3].height);
+    assert.ok(rows[3].height <= (width === 1280 ? 72 : 32), `${width}px: phiếu chia ba tháng nằm một dòng khi đủ rộng, hẹp thì xuống dòng: ${rows[3].height}`);
     assert.equal(rows[0].height, 32, 'khoản thu ghi chú ngắn giữ một dòng (32px từ SO-GON-08 gói 8)');
     // Ghi chú dài xuống dòng, không cắt: dấu "ngày tượng trưng" đứng cuối vẫn phải thấy đủ.
     const long = page.locator('td:has(>.receipt-ref[data-pid="PH-004"])');
     assert.ok(await long.evaluate(cell => cell.scrollHeight <= cell.clientHeight && cell.scrollWidth <= cell.clientWidth), 'ghi chú dài hiện đủ');
     const pairs = await page.locator('tr:has([data-pid="PH-001"]) .alloc-sum').evaluateAll(all => all.map(sum => {
       const box = sum.getBoundingClientRect(), month = sum.previousElementSibling.getBoundingClientRect();
-      return { right: Math.round(box.right), sameLine: Math.abs(box.top - month.top) < 2 };
+      return { top: Math.round(box.top), right: Math.round(box.right), sameLine: Math.abs(box.top - month.top) < 2, gap: box.left - month.right };
     }));
     assert.equal(pairs.length, 3);
-    assert.ok(pairs.every(pair => pair.sameLine && pair.right === pairs[0].right), 'tháng và số cùng dòng, số thẳng cột phải');
+    assert.ok(pairs.every(pair => pair.sameLine && pair.gap >= 4), 'không bẻ tháng và số thành hai dòng');
+    assert.ok(pairs.every(pair => pairs.every(other => pair === other || pair.top !== other.top || Math.abs(pair.right - other.right) > 40)), 'hai tháng cùng dòng không đè lên nhau');
     assert.doesNotMatch(await page.locator('.pay-block').innerText(), /Sheet|5bd3cb|46295/);
     await shot(`phieu-thu-${width}`);
   }
 }, payWorld));
 
-test('Còn nợ cuối tháng cùng một hàng với nhãn; ghi chú, trừ nợ và số tiền của phiếu đứng gần nhau', async () => withPage(async ({ page }) => {
+test('Còn nợ cuối tháng cùng một hàng với nhãn; phiếu không có khoảng trống lớn giữa dòng, mép phải thẳng với bảng chuyến', async () => withPage(async ({ page }) => {
   for (const width of [1280, 1895]) {
     await page.setViewportSize({ width, height: 848 });
     await reload(page);
@@ -280,22 +282,24 @@ test('Còn nợ cuối tháng cùng một hàng với nhãn; ghi chú, trừ n�
       return { sameLine: label.bottom > money.top && money.bottom > label.top, right: Math.round(money.right - up.right) };
     });
     assert.deepEqual(line, { sameLine: true, right: 0 }, `${width}px: số không rơi xuống dòng dưới, thẳng mép phải với các số trên`);
-    const gaps = await page.locator('.pay-row:has(.alloc-lines)').first().evaluate(row => {
-      const box = selector => row.querySelector(selector).getBoundingClientRect();
-      const list = document.querySelector('.pay-list').getBoundingClientRect(), entry = document.querySelector('.pay-head .entry-open').getBoundingClientRect();
+    const gaps = await page.locator('.pay-row').first().evaluate(row => {
+      const text = selector => {
+        const range = document.createRange();
+        range.selectNodeContents(row.querySelector(selector));
+        return range.getBoundingClientRect();
+      };
+      const right = selector => Math.round(document.querySelector(selector).getBoundingClientRect().right);
+      const cells = [text('.pay-start'), text('.pay-method'), text('.receipt-ref'), text('.alloc-lines'), text('.receipt-money')];
       const slot = document.querySelector('.month-pay-slot');
-      const edge = slot.getBoundingClientRect().right - parseFloat(getComputedStyle(slot).paddingRight);
-      const block = document.querySelector('.pay-block').getBoundingClientRect();
-      return { note: box('.alloc-label').left - box('.receipt-ref').right, money: box('.receipt-sum').left - box('.alloc-lines').right,
-        entryEdge: Math.round(block.right - entry.right), slotEdge: Math.round(edge - entry.right), block: block.width, list: list.width };
+      return { gaps: cells.slice(1).map((cell, index) => Math.round(cell.left - cells[index].right)),
+        edges: [right('.pay-head .entry-open'), right('.pay-list'), Math.round(slot.getBoundingClientRect().right - parseFloat(getComputedStyle(slot).paddingRight))],
+        money: [Math.round(text('.receipt-sum').right), Math.round(document.querySelector('.amount-total').getBoundingClientRect().right - 42)] };
     });
-    assert.ok(gaps.note < 120, `${width}px: từ ghi chú sang Trừ nợ không phải đi qua khoảng trống: ${gaps.note}`);
-    assert.ok(gaps.money < 120, `${width}px: từ Trừ nợ sang số tiền: ${gaps.money}`);
-    // SO-GON-08 gói 3: khối phiếu rộng tối đa 800px; nút ở mép phải khối (mọi tháng một chỗ), màn 1280 vẫn chạm mép thẻ tháng.
-    assert.equal(gaps.entryEdge, 0, 'SK-N4: nút Ghi phiếu thu ở mép phải khối phiếu');
-    assert.ok(gaps.block <= 800, `${width}px: nút đứng gần bảng phiếu: khối ${gaps.block}`);
-    if (width === 1280) assert.equal(gaps.slotEdge, 0, '1280: nút vẫn ở mép phải ô phiếu như trước');
-    assert.ok(gaps.list <= 860, `${width}px: bảng phiếu ôm theo nội dung: ${gaps.list}`);
+    // Góp ý 6/11/2026: giữa các ô của một phiếu không có khoảng trống lớn. SO-GON-08 (24): khối rộng hết ô, chỗ dư chia đều cho các khe.
+    assert.ok(Math.max(...gaps.gaps) < (width === 1280 ? 150 : 300), `${width}px: khe giữa các ô của phiếu: ${gaps.gaps}`);
+    // SK-N4, SO-GON-08 (24): nút Ghi phiếu thu, bảng phiếu và mép ô phiếu chung một đường; số tiền phiếu thẳng cột Thành tiền.
+    assert.equal(new Set(gaps.edges).size, 1, `${width}px: mép phải nút, bảng phiếu, ô phiếu: ${gaps.edges}`);
+    assert.ok(Math.abs(gaps.money[0] - gaps.money[1]) <= 1, `${width}px: số tiền phiếu và Thành tiền: ${gaps.money}`);
   }
 }, world => {
   world.monthValues = { '2026-09-01': { prior_months_vnd: '25334328759', charges_vnd: '860000000', received_vnd: '6594000000', end_of_month_vnd: '19600328759' } };

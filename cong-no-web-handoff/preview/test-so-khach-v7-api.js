@@ -241,18 +241,19 @@ test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền, gh
   }
   const block = key => blocks[key];
   assert.doesNotMatch(block('2026-08'), /data-pid="PH-/);
-  // SK-G5: tháng chưa có phiếu nói một lần ở chỗ đếm phiếu, không "· 0 phiếu" kèm dòng "Chưa có phiếu thu".
-  assert.match(block('2026-08'), /class="pay-head">Khách trả trong tháng <span class="pay-count">· chưa có phiếu thu<\/span><\/div>/);
-  assert.doesNotMatch(block('2026-08'), /· 0 phiếu|pay-empty/);
-  assert.match(block('2026-09'), /<span class="alloc-label">Trừ nợ<\/span> <span class="alloc-lines"><span class="alloc-line"><span>T8\/2026<\/span><\/span><\/span><\/small>/);
+  // SK-G5: tháng chưa có phiếu nói một lần, ở giữa khối (SO-GON-08 (24)); tiêu đề không kèm "· 0 phiếu", không có tiêu đề cột.
+  assert.match(block('2026-08'), /class="pay-head">Khách trả trong tháng<\/div><p class="pay-none">Chưa có phiếu thu trong tháng này<\/p>/);
+  assert.doesNotMatch(block('2026-08'), /· 0 phiếu|pay-empty|<thead>/);
+  assert.match(block('2026-09'), /<span class="alloc-label">Trừ nợ<\/span> <span class="alloc-lines"><span class="alloc-line"><span>T8<\/span><\/span><\/span><\/small>/);
   // Số tiền chỉ để đọc; việc với phiếu (hủy, tham chiếu, ảnh) ở nút ⋯ cột cuối cùng hàng (NUT-XOA-DONG-02).
   assert.match(block('2026-09'), /<span class="receipt-sum">30<\/span>(?:(?!<tr).)*<td class="pay pay-act"><button type="button" class="row-more" data-more="receipt:PH-001"/);
   assert.doesNotMatch(block('2026-09'), /PH-002/);
-  assert.match(block('2026-10'), /<span>T8\/2026<\/span> <span class="alloc-sum">70<\/span><\/span> <span class="alloc-line"><span>T9\/2026<\/span> <span class="alloc-sum">30<\/span>/);
+  assert.match(block('2026-10'), /<span>T8<\/span> <span class="alloc-sum">70<\/span><\/span> <span class="alloc-line"><span>T9<\/span> <span class="alloc-sum">30<\/span>/);
   assert.match(block('2026-10'), /<span class="receipt-sum">100<\/span>(?:(?!<tr).)*<td class="pay pay-act"><button type="button" class="row-more" data-more="receipt:PH-002"/);
-  // Phiếu trừ đúng nợ tháng của mình: không ghi thêm chữ.
+  // Phiếu trừ đúng nợ tháng của mình: ghi gọn tháng đó, không ghi lại số tiền (SO-GON-08 (24)).
+  assert.match(block('2026-10'), /<small class="receipt-allocation own-month">(?:(?!<\/small>).)*<span class="alloc-line"><span>T10<\/span><\/span><\/span><\/small>(?:(?!<tr).)*<span class="receipt-sum">5<\/span>/);
   assert.match(block('2026-10'), /<span class="receipt-sum">5<\/span>(?:(?!<tr).)*<td class="pay pay-act"><button type="button" class="row-more" data-more="receipt:PH-003"/);
-  assert.match(block('2026-10'), /<button type="button" class="image-clip none" data-pid="PH-003"[^>]*>📎<\/button>/);
+  assert.match(block('2026-10'), /<button type="button" class="image-clip none" data-pid="PH-003"[^>]*><svg [^>]*>.*?<\/svg><\/button>/);
   // SO-GON-05: thanh tháng có dòng tóm tắt Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng, số nguyên từ GET.
   // SO-GON-06: phiếu thu là khối đầu tháng; dòng Tổng tháng chỉ còn phụ phí và Thành tiền (Đã thu ở dòng tóm tắt).
   assert.match(block('2026-10'), /class="pay-head">Khách trả trong tháng <span class="pay-count">· 2 phiếu/);
