@@ -72,8 +72,9 @@ async function withPage(options, fn) {
 
 
 const ALL = '?thang=2026-11&han=4&muc=cao&mh=S%E1%BA%A7u%20ri%C3%AAng%20c%E1%BA%A3ng';
-// Phông của CI Linux (DejaVu) rộng hơn Segoe UI khoảng 15%: giãn chữ 1px để đo cùng cảnh đó ở mọi máy.
-const WIDE = { content: 'body.tq *{letter-spacing:1px!important}' };
+// Phông của CI Linux (DejaVu) rộng hơn Segoe UI khoảng 15%: trên Windows giãn chữ 1px để đo cùng cảnh đó. Linux đã là phông rộng,
+// giãn nữa thì thành rộng gấp đôi, không máy nào có.
+const WIDE = { content: process.platform === 'win32' ? 'body.tq *{letter-spacing:1px!important}' : '/* phông đã rộng */' };
 const search = page => page.evaluate(() => location.search);
 const spaced = async locator => (await locator.innerText()).replace(/\s+/g, ' ').trim();
 const tipLines = async locator => (await locator.getAttribute('data-tip')).split('\n');

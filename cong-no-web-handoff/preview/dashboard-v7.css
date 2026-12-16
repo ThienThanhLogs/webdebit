@@ -260,6 +260,8 @@ button.pill{font:inherit;font-weight:700}
   /* Đi bằng phím Tab ngược lên: dòng đang chọn không nằm khuất dưới tiêu đề ghim. */
   .dtable .who a{scroll-margin-top:48px}
 }
+/* Lọc hạn trả thì tên cột dài ("Nợ chưa đến hạn"): cửa sổ hẹp cho xuống dòng, kẻo phông rộng làm bảng thò khỏi khung. */
+@media (min-width:1010px) and (max-width:1264px){.dtable th[data-col="overdue"]{white-space:normal}}
 .dtable td{padding:0 6px;border-bottom:1px solid #eef0f3}
 .dtable tbody tr{cursor:pointer}
 .dtable tbody tr:hover{background:#f6f8fb}
