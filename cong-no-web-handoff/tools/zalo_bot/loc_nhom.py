@@ -7,6 +7,9 @@ tin). Kèm tối đa 3 tin ngay trước trong nhóm (hộp thư trang Bot Zalo)
 Người gửi bị nhận là bot khác thì bộ não nhớ 24 giờ và bỏ mọi tin của họ trong nhóm đó (`core.Brain.mark_bot`). Nick là nick làm
 việc của người dùng: tin @nhắc tên nick là nhắc một người thật, bộ lọc được báo điều đó để quyết.
 
+Từ 16/12/2026 có khóa Gemini thì `loc_gemini.LocGemini` quyết trước, Haiku ở file này chỉ trả lời khi Gemini lỗi; không có khóa thì Haiku
+quyết như trên. Luật quanh bộ lọc (số lượt, ngữ cảnh, nhật ký, nhớ bot khác) ở đây dùng chung cho cả hai.
+
 Chi phí: lời dặn chừng 600 token, ngữ cảnh và tin chừng 200 token, nhãn chừng 20 token → chừng 0,0001 USD một tin.
 """
 
@@ -64,6 +67,9 @@ class Verdict:
     related: bool
     reason: str        # một trong REASONS; lỗi: "loi", "qua_gio", "het_han_muc", "chua_co_bo_loc", "dang_ban"
     cost: int = 0      # nano-USD
+    model: str = MODEL          # model đã quyết tin này
+    share: float | None = None  # xác suất liên quan (chỉ Gemini), để chỉnh ngưỡng
+    gemini_error: str = ""      # mã lỗi khi Gemini hỏng và Haiku quyết thay
 
 
 def _usage(usage: object) -> dict:
@@ -158,9 +164,13 @@ async def judge(service, user, msg: protocol.Message, question: str) -> Verdict:
         service.save_memory()
     outcome = "lien_quan" if verdict.related else "bo_qua" if verdict.reason in REASONS else "loc_loi"
     service.counters.add(outcome, now)
+    if verdict.gemini_error:
+        service.counters.add("loc_gemini_loi", now)
     service.write_log({"login": user.login, "msg_id": msg.msg_id, "kind": msg.kind, "outcome": outcome, "ly_do": verdict.reason,
-                       "model": MODEL, "cost_nano_usd": verdict.cost, "latency_ms": int((now - started) * 1000), "replies": 0,
-                       "group_id": msg.thread_id, "from_id": msg.from_id}, now)
+                       "model": verdict.model, "cost_nano_usd": verdict.cost, "latency_ms": int((now - started) * 1000), "replies": 0,
+                       "group_id": msg.thread_id, "from_id": msg.from_id,
+                       **({"xac_suat": verdict.share} if verdict.share is not None else {}),
+                       **({"loi_gemini": verdict.gemini_error} if verdict.gemini_error else {})}, now)
     return verdict
 
 

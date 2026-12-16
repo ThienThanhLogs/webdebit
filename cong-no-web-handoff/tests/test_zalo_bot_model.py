@@ -16,7 +16,18 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from zalo_bot import brain, budget, config, core, model, protocol, tools, verify, webapi  # noqa: E402
+from zalo_bot import (  # noqa: E402
+    brain,
+    budget,
+    config,
+    core,
+    loc_gemini,
+    model,
+    protocol,
+    tools,
+    verify,
+    webapi,
+)
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 NOW = dt.datetime(2026, 11, 22, 15, 0, tzinfo=VN).timestamp()
@@ -182,7 +193,7 @@ class AnswererTests(unittest.TestCase):
         self.assertTrue(self.budget.allows(tomorrow))
 
     def test_price_table_covers_every_allowed_model(self):
-        self.assertEqual(set(budget.PRICES), set(config.MODELS))
+        self.assertEqual(set(budget.PRICES), {*config.MODELS, loc_gemini.MODEL})   # Gemini chỉ lọc tin nhóm, không trả lời
 
     def test_history_goes_in_as_text_and_old_numbers_still_need_a_fresh_lookup(self):
         client = FakeClient(final("Khách A vẫn nợ 350.000.000 đ."), final("Khách A vẫn nợ 350.000.000 đ."))

@@ -20,7 +20,7 @@ Bản chốt đầu cùng ngày gửi mọi ảnh ra Gemini. Sau khi P0 đo OCR 
 
    Không đường Gemini nào tự quyết một mình.
 5. **Kết quả chỉ đọc.** Số Gemini đọc được chỉ để hiện và đối chiếu, **không bao giờ ghi tiền**, không đổi phân bổ hay tháng khóa (giữ `ZALO-THU-CHI-01` mục 3).
-6. **Ngoài phạm vi:** ảnh dán vào phiếu thu trên web (`CHUNG-TU-01` mục 1–3) vẫn không gửi ra ngoài `hao`. Chữ của tin nhắn không gửi ra Gemini; trang Thu chi vẫn đọc mẫu `thu|chi|ứng` tại chỗ.
+6. **Ngoài phạm vi:** ảnh dán vào phiếu thu trên web (`CHUNG-TU-01` mục 1–3) vẫn không gửi ra ngoài `hao`. Chữ của tin nhắn không gửi ra Gemini; trang Thu chi vẫn đọc mẫu `thu|chi|ứng` tại chỗ. (Riêng bộ lọc tin nhóm nội bộ của bot hỏi đáp gửi chữ tin sang Gemini từ 16/12/2026, quyết định riêng ở [`ZALO-BOT-01`](zalo-bot-01.md#bộ-lọc-nhóm-dùng-gemini--đã-chốt-16122026).)
 
 ## Ràng buộc kỹ thuật
 

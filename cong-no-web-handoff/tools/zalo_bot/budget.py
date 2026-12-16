@@ -1,7 +1,7 @@
 """Trần chi phí model của bot (ZALO-BOT-01 Q4): cộng tiền theo token mỗi lượt gọi, vượt trần ngày thì dừng gọi model.
 
 Đơn vị là nano-USD (1e-9 USD), số nguyên: giá "USD mỗi triệu token" nhân 1000 là nano-USD mỗi token. Giá lấy theo bảng giá
-Anthropic tháng 11/2026 (skill claude-api); đổi giá thì sửa `PRICES`. Ngày tính theo giờ Việt Nam.
+Anthropic tháng 11/2026 (skill claude-api), riêng Gemini theo Google; đổi giá thì sửa `PRICES`. Ngày tính theo giờ Việt Nam.
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ PRICES = {
     "claude-opus-5-5": Price(4000, 20000, 5000, 8000, 200),
     "claude-sonnet-5-5": Price(2000, 10000, 2500, 4000, 100),
     "claude-haiku-5-5": Price(100, 500, 125, 200, 10),          # lời nhắc tới 100K token
+    "gemini-decision-2": Price(100, 0, 0, 0, 0),                # bảng giá Google 16/12/2026, chỉ tính token vào; chỉ bộ lọc nhóm dùng
 }
 HAIKU_LONG = Price(500, 2500, 625, 1000, 50)                    # Haiku 5.5 khi lời nhắc trên 100K token
 HAIKU_LONG_FROM = 100_000

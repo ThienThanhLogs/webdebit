@@ -528,6 +528,17 @@ class FilterServiceTests(unittest.TestCase):
         self.assertNotIn("ăn cơm", json.dumps(rows[0], ensure_ascii=False))   # tin bỏ qua: nhật ký không có chữ tin
         self.assertEqual(rows[0]["model"], "claude-haiku-5-5")
 
+    def test_the_log_names_the_model_its_certainty_and_why_haiku_stepped_in(self):
+        verdicts = iter([loc_nhom.Verdict(False, "chuyen_phiem", 90, "gemini-decision-2", 0.12),
+                         loc_nhom.Verdict(False, "chuyen_phiem", 100, gemini_error="http_429")])
+        service, cfg = make_service(lambda *a, **k: self.fail("không liên quan thì im"), loc=lambda *a: next(verdicts))
+        kenh = FakeKenh(service, {})
+        run(service, kenh, [group_line("m1", "ăn cơm chưa")])
+        run(service, kenh, [group_line("m2", "trưa nay ăn gì")])
+        self.assertEqual([(row["model"], row.get("xac_suat"), row.get("loi_gemini")) for row in logs(cfg)],
+                         [("gemini-decision-2", 0.12, None), ("claude-haiku-5-5", None, "http_429")])
+        self.assertEqual(service.counters.snapshot(NOW).get("loc_gemini_loi"), 1)
+
     def test_a_sender_judged_as_another_bot_is_remembered_and_dropped_even_when_quoting_the_bot(self):
         calls = []
         service, cfg = make_service(lambda *a, **k: self.fail("không trả lời bot khác"),
