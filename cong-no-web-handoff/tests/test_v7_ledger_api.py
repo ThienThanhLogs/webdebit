@@ -1166,23 +1166,31 @@ class LedgerApiTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         base = ["api", "--container", "fake", "--behind-tailscale-serve", "--allowed-login", "boss@example.test"]
+        # main() đặt file lưu hộp việc cạnh file người dùng rồi chạy luồng nền ghi vào đó. Hộp việc thật thì luồng còn ghi lúc dọn
+        # thư mục tạm (CI Windows 16/12/2026: WinError 145) và INBOX toàn cục giữ đường dẫn đã xóa: ở đây thay bằng bản giả.
         def run(env):
             with patch.dict(os.environ, env, clear=True), patch.object(sys, "argv", base), ExitStack() as stack:
-                for item in (patch.object(api, "Psql"), patch.object(api, "ThreadingHTTPServer"), patch.object(api.v7_access, "STORE", None),
+                inbox = stack.enter_context(patch.object(v7_api_state, "INBOX", Mock(cache_path=None)))
+                for item in (patch.object(v7_api_state, "WARMER"), patch.object(v7_api_state, "BOOKS"),
+                             patch.object(api.v7_nhat_ky, "journal"), patch.object(api.v7_theo_doi, "board"),
+                             patch.object(api, "Psql"), patch.object(api, "ThreadingHTTPServer"), patch.object(api.v7_access, "STORE", None),
                              patch.object(api.v7_last_seen, "SEEN", None),
                              patch.object(api.Handler, "allowed_logins", None), patch.object(api.Handler, "admin_logins", None),
                              patch.object(api.Handler, "behind_tailscale_serve", False), patch.object(api.Handler, "serve_hosts", ()),
                              patch.object(api.Handler, "default_actor", None), patch.object(api.Handler, "dev_actor_mode", None)):
                     stack.enter_context(item)
                 api.main()
-                return api.v7_access.STORE, api.v7_last_seen.SEEN
-        store, seen = run({"WEBDEBIT_ACCESS_FILE": str(Path(folder.name) / "access.json")})
+                inbox.start.assert_called_once()
+                return api.v7_access.STORE, api.v7_last_seen.SEEN, inbox
+        store, seen, inbox = run({"WEBDEBIT_ACCESS_FILE": str(Path(folder.name) / "access.json")})
         self.assertEqual(store.path, Path(folder.name) / "access.json")
         self.assertEqual(seen.path, Path(folder.name) / "lan-vao.json")   # LAN-VAO-01: cạnh file danh sách, không cần cấu hình mới
+        self.assertEqual(Path(inbox.cache_path), Path(folder.name) / "hop-viec.json")   # KHOI-DONG-LAI-01: cùng thư mục
         self.assertEqual(store.fixed_allowed, frozenset({"boss@example.test"}))
-        store, seen = run({})
+        store, seen, inbox = run({})
         self.assertIsNone(store.path)   # không đặt: chỉ xem, ghi trả ACCESS_NOT_CONFIGURED
         self.assertIsNone(seen.path)    # lần vào chỉ giữ trong bộ nhớ
+        self.assertIsNone(inbox.cache_path)
         with self.assertRaises(SystemExit) as caught:
             run({"WEBDEBIT_ACCESS_FILE": str(Path(folder.name) / "khong-co" / "access.json")})
         self.assertEqual(caught.exception.code, 2)
