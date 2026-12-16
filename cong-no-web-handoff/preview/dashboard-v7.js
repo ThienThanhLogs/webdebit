@@ -422,6 +422,7 @@
     // Tham số của bản cũ (ô ma trận DASH-04, ngăn kéo, tab cũ) không còn nghĩa.
     for (const key of ['nhom', 'khach', 'xem']) query.delete(key);
     history.replaceState(null, '', location.pathname + (query.toString() ? `?${query}` : ''));
+    back?.clear();
   };
   const readUrl = () => {
     const query = params();
@@ -473,6 +474,8 @@
     picker = globalThis.TongQuanChonThang.create({ node: pickNode, pick: setMonth,
       read: () => ({ month: state.month, current: state.data ? currentMonth() : '', ready: state.ready }) });
   }
+  // UX-01: quay lại từ sổ khách thì về đúng dòng vừa xem (tong-quan-quay-lai.js).
+  const back = globalThis.TongQuanQuayLai?.create({ root, state, paintList, nameOf });
 
   root.addEventListener('click', event => {
     if (event.target.closest('[data-clear="month"]')) { setMonth(null); return; }
@@ -559,6 +562,7 @@
       globalThis.AppNav?.setCustomers(customers);
       $('error').hidden = true;
       markUpdated(data.as_of);
+      back?.painted();
     } catch {
       const alert = $('error');
       alert.hidden = false;
