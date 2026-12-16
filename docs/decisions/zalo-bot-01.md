@@ -433,7 +433,7 @@ thêm chữ tin nhóm (có thể có tên khách) sang Google, trong khi Q5 mớ
    | Luật | Gemini | Haiku |
    | --- | --- | --- |
    | Cũ, đang chạy trên `hao` lúc đo | 126 (bỏ sót 7 tin, chen nhầm 1) | 111 (bỏ sót 3, chen nhầm 20) |
-   | Mới, chung cho hai model | 128 (bỏ sót 6, chen nhầm 0) | 127 (bỏ sót 2, chen nhầm 4, nhận nhầm là bot 1) |
+   | Mới, chung cho hai model | 128 (bỏ sót 6, chen nhầm 0) | 127 (bỏ sót 2, chen nhầm 5; 1 tin khác bị nhận nhầm là của bot) |
 
    Vậy phần lớn khoảng cách trước đây là do lời dặn. Cùng luật thì hai bên đúng ngang nhau; Gemini không chen nhầm và nhanh hơn (trung vị 463 ms so
    với 737 ms), nên vẫn để Gemini quyết trước. Bộ kiểm cũ ở điểm 6, hỏi 2 lần với luật mới: Gemini 60 trên 62 (bỏ sót thêm 2 tin), Haiku 60 trên 62.
