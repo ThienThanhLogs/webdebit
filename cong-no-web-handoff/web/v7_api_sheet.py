@@ -34,7 +34,7 @@ from v7_book_match import (
     debt_sheet_off,
     load_price_snapshot,
 )
-from v7_consignee import consignee_projection  # noqa: F401  PROJECTION_PARTS gọi theo tên
+from v7_consignee import consignee_projection, vessel_projection  # noqa: F401  PROJECTION_PARTS gọi theo tên
 from v7_insurance_queue import (
     ContainerIndex,
     cert_pdf,
@@ -199,7 +199,7 @@ def sheet_queue(customers: dict, parts_query: str) -> dict:
     except ValueError as exc:
         raise ApiError(503, "SHEET_SNAPSHOT_UNAVAILABLE", str(exc)) from exc
     queue = build_queue(snapshot, with_display_names(customers).get("customers", []), baseline)
-    queue = {key: value for key, value in queue.items() if key not in ("booking_prices", "consignees")}   # GIA-BOOKING-01, CONSIGNEE-01: chỉ khi chiếu từng sổ
+    queue = {key: value for key, value in queue.items() if key not in ("booking_prices", "consignees", "vessels")}   # chỉ khi chiếu từng sổ
     if parts_query:
         customer = int(parse_qs(parts_query, keep_blank_values=True)["customer"][0])
         queue["items"] = [item for item in queue["items"] if item["customer_id"] == customer]
@@ -833,6 +833,7 @@ PROJECTION_PARTS = (
     ("sheet_road", "road_projection", {"unavailable": True, "items": [], "new_count": 0, "conflict_count": 0}),
     ("booking_missing", "booking_projection", {"unavailable": True, "items": []}),
     ("consignee", "consignee_projection", None),
+    ("vessel", "vessel_projection", None),
 )
 
 

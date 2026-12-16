@@ -79,6 +79,8 @@ Bốn khối, mỗi khối trả lời một câu hỏi:
 | 6 | Loading date | 装柜日期 | 74px | trái | luôn |
 | 7 | Loading place | 装柜地点 | 76px | trái | luôn |
 | 8 | POD | 目的港 | 66px | trái | luôn |
+| 4–5 | Vessel | 船名航次 | **1fr** | trái | thay Line và Shipper khi tháng có số liệu tàu (phần `vessel` của GET, [DEBIT-NOTE-08](../decisions/debit-note-08.md)) |
+| 6b | ETD, ETA | 开船日, 到港日 | theo chữ, `04 Nov` | trái | cùng điều kiện với Vessel, ngay sau Loading date |
 | 9 | Lump-sum | 单价 | 78px | phải | luôn |
 | 10 | Storage | 早装产生费用 | 76px | phải | khi tổng ≠ 0 |
 | 11 | Generator / electricity fee | 发电机/电费 | 129px | phải | khi tổng ≠ 0 |

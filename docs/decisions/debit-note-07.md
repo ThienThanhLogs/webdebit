@@ -31,5 +31,4 @@ cột lấy từ file Excel người lập sổ đang gửi khách. Điểm 2–
 ĐÃ CHỐT mục đích theo lời người dùng; cách làm là ĐỀ XUẤT. Thay câu "DV hải quan và Nội địa là cách tách nội bộ, không in" của
 COT-CUOC-TAU-01: file Excel gửi khách vốn đã có hai cột này.
 
-CÒN MỞ: so với file Excel, debit note web còn thiếu số tờ khai, số bill, tên tàu, ETD, ETA. File booking có tên tàu, ETD, ETA; chưa có
-nguồn cho số tờ khai và số bill.
+So với file Excel, debit note web có thêm tên tàu, ETD, ETA từ [`DEBIT-NOTE-08`](debit-note-08.md). CÒN MỞ: chưa có nguồn cho số tờ khai và số bill.

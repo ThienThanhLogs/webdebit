@@ -50,7 +50,7 @@ def trip(header, **cells):
     names = {"container": "SỐ CONT", "owner": "CHỦ HÀNG", "date": "Ngày đóng hàng", "product": "TEN HANG", "booking": "BOOKING",
              "carrier": "HÃNG TÀU", "origin": "KHO", "destination": "CẢNG ĐẾN", "shipper": "SHIPPER", "price": "GIÁ + NEO +\n ĐIỆN + GHÉP",
              "temp": "TEMP/VENT" if "TEMP/VENT" in header else "TEM/VENT", "seal": "SỐ SEAL", "truck": "NHÀ XE", "ship": "TÊN TÀU",
-             "count": "STT", "consignee": "CONSIGNEE"}
+             "count": "STT", "consignee": "CONSIGNEE", "etd": "ETD", "eta": "ETA"}
     base = {"carrier": "WH", "origin": "Kho Thử", "destination": "Cảng Thử", "shipper": "Ship Thử", "booking": "bk 01"}
     row = [""] * len(header)
     for key, value in {**base, **cells}.items():
@@ -161,13 +161,63 @@ class BookingFileSourceTests(unittest.TestCase):
             list(connector.SOURCE_COLUMNS.values()) + list(connector.OPTIONAL_SOURCE_COLUMNS.values()),
             ["FAKU1000001", "30/12/2025", "BK01", "Khách A", "Ship", "WH", "Kho", "Cảng", "FROZEN DURIAN", "SẦU RIÊNG", "BIỂN",
              "THÁNG 12/2025", "2", ""]])
-        self.assertEqual(list(first), list(cont_nguon[0]))
+        # Tên tàu, ETD, ETA theo nhóm (DEBIT-NOTE-08) chỉ file booking có: CONT_NGUON không mang ETD, ETA.
+        self.assertEqual([key for key in first if key not in ("vessel", "etd", "eta")], list(cont_nguon[0]))
         self.assertEqual(snapshot["columns"], sorted(connector.OPTIONAL_SOURCE_COLUMNS))
         self.assertEqual(snapshot["source"]["tabs"], {"THÁNG 12/2025": 2, "THÁNG 01/2026": 0, "THÁNG 02/2026": 0, "THÁNG 11/2026": 5})
         self.assertEqual((snapshot["row_count"], snapshot["customer_aliases"]), (7, {"KHÁCH A": "KHÁCH A"}))
         self.assertRegex(snapshot["sha256"], "^[0-9a-f]{64}$")
         self.assertTrue(any("/mapping-id/values/WEB_GHEP_KHACH" in url for url in sheets.urls))
         self.assertEqual(sum(":batchGet" in url for url in sheets.urls), 2)   # mọi tab tháng, một lượt mỗi cách hiện
+
+    def ships(self, *lines, header=NEW_HEADER):
+        """(tên tàu, ETD, ETA) từng dòng của một tab; ngày ETD, ETA hiện "d.m" như file thật, giá trị gốc là số ngày."""
+        shown = lambda day: Shown(serial(day), f"{int(day[8:])}.{int(day[5:7])}") if day else ""  # noqa: E731
+        rows = [header]
+        for number, (cells, ship, etd, eta) in enumerate(lines, start=1):
+            rows.append(trip(header, **{"container": f"FAKU{number:07d}", "owner": "Khách A", "date": serial("2026-11-10"), "ship": ship,
+                                        "etd": shown(etd), "eta": shown(eta), **cells}))
+        parsed, _ = booking.parse_month_rows("THÁNG 11/2026", booking.text_grid(render(rows, "shown"), render(rows, "raw")))
+        return [(row["vessel"], row["etd"], row["eta"]) for row in parsed]
+
+    def test_vessel_name_is_not_a_note_typed_in_the_same_column(self):
+        for text in ("TAU THU 001N", " tau  thu / NCX030N89 ", "TAU THU 1766-016N", "TAU V.2602N"):
+            self.assertTrue(booking.vessel_name(text), text)
+        self.assertEqual(booking.vessel_name(" tau  thu / NCX030N89 "), "TAU THU / NCX030N89")
+        for text in ("", "`", "DELAY 17-19/11", "DELAY 10-12", "SOONER 29-28/11", "EARLY 24-23/8-24/8", "MỚI ADD", "HOLD - NHẢ",
+                     "CÓ HOÁ ĐƠN ĐẦU VÀO 20020KG", "PKL ADD NSX: 242T (1/7/2026)", "UTXK - AB", "HẠ SP-ITC", "TAU THU"):
+            self.assertEqual(booking.vessel_name(text), "", text)
+
+    def test_rows_below_the_first_row_of_a_ship_follow_it(self):
+        ship = ("TAU THU 001N", "2026-11-13", "2026-11-17")
+        self.assertEqual(self.ships(({}, *ship), ({}, "DELAY 11-13/11", "", ""), ({"booking": "bk 02"}, "", "", "")), [ship] * 3)
+        # Cảng đến khác: ETA ghi lại thì nhận, không ghi thì để trống, không lấy ETA của cảng khác; dòng sau về đúng cảng của nó.
+        self.assertEqual(self.ships(({}, *ship), ({"destination": "Cảng Hai"}, "", "2026-11-13", "2026-11-22"), ({"destination": "Cảng Ba"}, "", "", ""),
+                                    ({}, "", "", ""), ({"destination": "cảng  hai"}, "", "", ""))[1:],
+                         [("TAU THU 001N", "2026-11-13", "2026-11-22"), ("TAU THU 001N", "2026-11-13", ""), ship,
+                          ("TAU THU 001N", "2026-11-13", "2026-11-22")])
+
+    def test_a_row_that_may_be_on_another_ship_stays_blank(self):
+        ship = ("TAU THU 001N", "2026-11-13", "2026-11-17")
+        blank = ("", "", "")
+        # Đổi hãng tàu; tự ghi ETD khác mà không ghi tên tàu (dòng dưới nó theo nó); tên tàu mới chưa có ngày.
+        self.assertEqual(self.ships(({}, *ship), ({"carrier": "YM"}, "", "", ""), ({}, "", "", "")), [ship, blank, blank])
+        self.assertEqual(self.ships(({}, *ship), ({}, "", "2026-11-15", "2026-11-19"), ({}, "", "", "")),
+                         [ship, ("", "2026-11-15", "2026-11-19"), ("", "2026-11-15", "2026-11-19")])
+        self.assertEqual(self.ships(({}, *ship), ({}, "TAU HAI 002N", "", ""), ({}, "", "", "")), [ship, ("TAU HAI 002N", "", ""), blank])
+        # Nhóm mới thêm ở cuối tab, chưa ai điền tàu: ngày đóng sau ngày tàu chạy, hay trước quá 21 ngày.
+        late, early = ({"date": serial("2026-11-14")}, "", "", ""), ({"date": serial("2026-10-22")}, "", "", "")
+        edges = ({"date": serial("2026-11-13")}, "", "", ""), ({"date": serial("2026-10-23")}, "", "", "")
+        self.assertEqual(self.ships(({}, *ship), late, early, *edges), [ship, blank, blank, ship, ship])
+
+    def test_unreadable_dates_and_a_tab_without_etd_columns_leave_blanks(self):
+        rows = [NEW_HEADER, trip(NEW_HEADER, container="FAKU1000001", owner="Khách A", date=serial("2026-11-10"), ship="TAU THU 001N", etd="3/10//2026")]
+        parsed, _ = booking.parse_month_rows("THÁNG 11/2026", booking.text_grid(render(rows, "shown"), render(rows, "raw")))
+        self.assertEqual((parsed[0]["vessel"], parsed[0]["etd"], parsed[0]["eta"]), ("TAU THU 001N", "", ""))
+        header = [name for name in NEW_HEADER if name not in ("TÊN TÀU", "ETD", "ETA")]
+        rows = [header, trip(header, container="FAKU1000001", owner="Khách A", date=serial("2026-11-10"))]
+        parsed, _ = booking.parse_month_rows("THÁNG 11/2026", booking.text_grid(render(rows, "shown"), render(rows, "raw")))
+        self.assertEqual((parsed[0]["vessel"], parsed[0]["etd"], parsed[0]["eta"], parsed[0]["ten_tau"]), ("", "", "", ""))
 
     def test_missing_required_column_or_month_tabs_stops_the_read(self):
         broken = [h if h != "HÃNG TÀU" else "HÃNG" for h in NEW_HEADER]

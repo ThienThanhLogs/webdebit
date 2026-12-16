@@ -144,7 +144,7 @@ function ledger(world) {
       counted_differs: row.current?.unit_price_vnd != null && BigInt(row.current.counted_vnd) !== BigInt(row.current.unit_price_vnd) + feeSum(row.fee_lines ?? []) })), sheet_sync: world.sheetSync,
     ...(world.psFees ? { ps_fees: world.psFees } : {}),
     ...(world.bookingMissing ? { booking_missing: world.bookingMissing } : {}), ...(world.sheetRoad ? { sheet_road: world.sheetRoad } : {}),
-    ...(world.consignee !== undefined ? { consignee: world.consignee } : {}) };
+    ...(world.consignee !== undefined ? { consignee: world.consignee } : {}), ...(world.vessel !== undefined ? { vessel: world.vessel } : {}) };
 }
 
 // Lệnh phụ phí giả: một đích (chuyến web / dòng sổ gốc); tháng khóa và dòng sổ gốc chưa có đơn giá bị chặn như server.

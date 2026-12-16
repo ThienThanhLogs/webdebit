@@ -22,6 +22,7 @@ const DebitNoteV4 = (() => {
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const isoDay = value => /^\d{4}-\d{2}-\d{2}/.test(String(value ?? '')) ? String(value).slice(0, 10) : null;
   const dateText = iso => isoDay(iso) ? `${iso.slice(8, 10)} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}` : null;
+  const shortDate = iso => dateText(iso)?.slice(0, 6) ?? '';   // "04 Nov": ETD, ETA ở bản in, năm đã có ở Loading date
   const periodText = monthKey => `${MONTHS[Number(monthKey.slice(5, 7)) - 1]} ${monthKey.slice(0, 4)}`;
   // "02 Nov 2026" → "2026-11-02" (dữ liệu mẫu ghi ngày dạng in).
   function parseDateText(text) {
@@ -96,7 +97,7 @@ const DebitNoteV4 = (() => {
       }
       const place = model.dnPlace(info.origin, model.DN_PLACES), pod = model.dnPlace(info.destination, model.DN_PORTS);
       rows.push({ feeOnly, container: feeOnly ? '' : model.containerCheck(info.container).id, line: latin(info.carrier), shipper: latin(info.shipper),
-        consignee: latin(info.consignee),
+        consignee: latin(info.consignee), vessel: latin(info.ship?.vessel), etd: isoDay(info.ship?.etd), eta: isoDay(info.ship?.eta),
         date: isoDay(info.date), place: { text: latin(place.text), cn: place.cn, known: place.known }, pod: { text: latin(pod.text), cn: pod.cn, known: pod.known },
         cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note), ocean: freight === null ? null : -freight });
     };
@@ -115,10 +116,12 @@ const DebitNoteV4 = (() => {
     let pendingCount = 0;
     // CONSIGNEE-01: chữ CONSIGNEE của booking cho chuyến web ghép chắc (phần `consignee` của GET); dòng sổ gốc để trống.
     const consignees = ledger.consignee?.trips ?? {};
+    // DEBIT-NOTE-08: tên tàu, ETD, ETA của booking, cùng cách ghép (phần `vessel` của GET).
+    const ships = ledger.vessel?.trips ?? {};
     for (const trip of ledger.trips ?? []) {
       if (month(trip) !== monthKey || trip.deleted) continue;
       if (trip.status !== 'confirmed') { if (trip.status === 'pending_review' && (selected === null || selected === originKey(trip.origin))) pendingCount++; continue; }
-      const info = { container: trip.container, carrier: trip.carrier, shipper: trip.shipper, consignee: consignees[String(trip.id)],
+      const info = { container: trip.container, carrier: trip.carrier, shipper: trip.shipper, consignee: consignees[String(trip.id)], ship: ships[String(trip.id)],
         date: trip.event_date, origin: trip.origin, destination: trip.destination };
       add(info, trip.fee_lines, trip.is_missing_price ? null : big(trip.unit_price_vnd), trip.is_missing_price ? null : big(trip.amount_vnd), trip.is_fee_only === true,
         trip.is_missing_price ? null : big(trip.vat_vnd), trip);
@@ -145,6 +148,11 @@ const DebitNoteV4 = (() => {
     doc.oceanMissing = priced.some(row => row.ocean !== null) ? priced.filter(row => row.ocean === null).length : 0;
     // CONSIGNEE-01: sổ có phần `consignee` (máy chủ chỉ gửi cho sổ được chọn) thì bảng có cột Consignee sau Shipper.
     doc.consignee = ledger.consignee != null;
+    // DEBIT-NOTE-08: tháng có số liệu tàu thì cột Vessel thay Line và Shipper (file Excel khách đang nhận không có hai cột đó), thêm ETD, ETA.
+    const unshipped = rows.filter(row => !row.feeOnly && !(row.vessel && row.etd && row.eta)).length;
+    doc.vessel = rows.some(row => row.vessel || row.etd || row.eta);
+    doc.vesselMissing = doc.vessel ? unshipped : 0;
+    doc.vesselUnread = ledger.vessel?.unavailable === true;
     doc.origins = [...origins].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
     doc.origin = selected;
     doc.originLabel = selected === null ? null : origins.get(selected) ?? originText(origin);
@@ -317,7 +325,11 @@ const DebitNoteV4 = (() => {
     ['POD', '目的港', 'auto', `padding-right: ${COL_GAP}px`]];
   // CONSIGNEE-01: cột Consignee co giãn như Shipper, ngay sau Shipper; chỉ có khi doc.consignee. Hai cột chia đều chỗ còn lại.
   const CONSIGNEE_COLUMN = ['Consignee', '收货人', '1fr', `padding-right: ${COL_GAP}px`];
-  const textColumns = doc => doc.consignee ? [...TEXT_COLUMNS.slice(0, 4), CONSIGNEE_COLUMN, ...TEXT_COLUMNS.slice(4)] : TEXT_COLUMNS;
+  // DEBIT-NOTE-08: có doc.vessel thì Vessel (co giãn) thay Line và Shipper, đủ chỗ cho một dòng mỗi container; thêm ETD, ETA.
+  const VESSEL_COLUMN = ['Vessel', '船名航次', '1fr', `padding-right: ${COL_GAP}px`];
+  const SHIP_DATE_COLUMNS = [['ETD', '开船日', 'auto', `padding-right: ${COL_GAP}px`], ['ETA', '到港日', 'auto', `padding-right: ${COL_GAP}px`]];
+  const textColumns = doc => [...TEXT_COLUMNS.slice(0, 2), ...(doc.vessel ? [VESSEL_COLUMN] : TEXT_COLUMNS.slice(2, 4)), ...(doc.consignee ? [CONSIGNEE_COLUMN] : []),
+    TEXT_COLUMNS[4], ...(doc.vessel ? SHIP_DATE_COLUMNS : []), ...TEXT_COLUMNS.slice(5)];
   // Tên tiếng Trung nằm cùng dòng, bên phải tên Latin (người dùng 11/11/2026). Không đủ chỗ (Shipper dưới SHIPPER_MIN) thì
   // chữ hai cột nơi/cảng thu nhỏ đều, nhỏ nhất 75% (9px), vẫn một dòng; cờ tắt thì hai cột này hẹp lại và chữ xuống dòng.
   const placeLine = place => [place.text, place.cn].filter(Boolean).join(' ');
@@ -339,26 +351,29 @@ const DebitNoteV4 = (() => {
     const width = (text, size, bold = false) => measure(text, size * zoom, bold);
     const rows = doc.rows.filter(row => !row.feeOnly);
     const head = (/** @type {string[]} */ [en, cn]) => Math.max(width(en, 11, true), width(cn, 11));
-    const natural = (index, texts, extra = 0) => Math.ceil(Math.max(head(TEXT_COLUMNS[index]), ...texts.map(text => width(text, 12)))) + COL_GAP + extra;
+    const naturalOf = (column, texts, extra = 0) => Math.ceil(Math.max(head(column), ...texts.map(text => width(text, 12)))) + COL_GAP + extra;
+    const natural = (index, texts, extra = 0) => naturalOf(TEXT_COLUMNS[index], texts, extra);
     stack = stack && doc.showPlaceCn;
     const placeOf = place => stack ? [place.text ?? '', place.cn ?? ''] : [(doc.showPlaceCn ? placeLine(place) : place.text) ?? ''];
     const layout = {
       zoom, compact, stack, no: Math.ceil(NO_WIDTH * zoom), amount: Math.ceil(AMOUNT_WIDTH * zoom),
-      container: natural(1, rows.map(row => row.container ?? ''), 10), line: natural(2, rows.map(row => row.line ?? '')),
+      container: natural(1, rows.map(row => row.container ?? ''), 10), line: doc.vessel ? 0 : natural(2, rows.map(row => row.line ?? '')),
       date: natural(4, doc.rows.map(row => dateText(row.date) ?? '')), place: natural(5, rows.flatMap(row => placeOf(row.place))),
       pod: natural(6, rows.flatMap(row => placeOf(row.pod))), scale: 1,
+      etd: doc.vessel ? naturalOf(SHIP_DATE_COLUMNS[0], rows.map(row => shortDate(row.etd))) : 0,
+      eta: doc.vessel ? naturalOf(SHIP_DATE_COLUMNS[1], rows.map(row => shortDate(row.eta))) : 0,
     };
     // Cột phí hẹp: vừa số dài nhất (kể cả số Total in đậm), tiêu đề Anh tối đa hai dòng (chỗ ngắt cân nhất), tên Trung một dòng
     // khi ≤ 4 chữ, dài hơn thì hai dòng.
-    const twoLines = text => {
-      const words = String(text ?? '').split(/\s+/).filter(Boolean), line = list => width(list.join(' '), 11, true);
+    const twoLines = (text, size = 11, bold = true) => {
+      const words = String(text ?? '').split(/\s+/).filter(Boolean), line = list => width(list.join(' '), size, bold);
       return words.length < 2 ? line(words) : Math.min(...words.slice(1).map((_, index) => Math.max(line(words.slice(0, index + 1)), line(words.slice(index + 1)))));
     };
     const cnHead = text => { const chars = [...String(text ?? '')]; return width(chars.slice(0, chars.length <= 4 ? chars.length : Math.ceil(chars.length / 2)).join(''), 11); };
     const feeNatural = column => Math.ceil(Math.max(twoLines(column.en), cnHead(column.cn),
       ...doc.rows.map(row => width(money(cellValue(row, column.code)), 12)), width(money(doc.total.cells[column.code] ?? null), 12, true))) + 8;
     layout.fees = doc.columns.map(column => compact ? Math.min(column.width, feeNatural(column)) : column.width);
-    layout.fixed = layout.no + layout.container + layout.line + layout.date + layout.amount + layout.fees.reduce((total, value) => total + value, 0);
+    layout.fixed = layout.no + layout.container + layout.line + layout.date + layout.etd + layout.eta + layout.amount + layout.fees.reduce((total, value) => total + value, 0);
     layout.shipperMin = Math.ceil(SHIPPER_MIN * zoom);
     // Chữ Trung cùng dòng co tới 9px thật (người dùng 11/11/2026) — bảng đã thu nhỏ thì tỉ lệ co còn ít hơn.
     const sameLine = layout.sameLine = doc.showPlaceCn && !stack;
@@ -366,12 +381,14 @@ const DebitNoteV4 = (() => {
     // Bậc 1 (bố cục cũ) chấp nhận nơi/cảng co tới minRatio như trước; từ bậc 2 thì cờ tắt không bóp nơi/cảng (tiêu đề sẽ tràn),
     // chữ Trung cùng dòng vẫn được co tới 9px.
     const shrunk = value => compact && !sameLine ? value : Math.floor((value - COL_GAP) * layout.minRatio) + COL_GAP;
-    layout.shipper = natural(3, rows.map(row => row.shipper ?? ''));
+    layout.shipper = doc.vessel ? naturalOf(VESSEL_COLUMN, rows.map(row => row.vessel)) : natural(3, rows.map(row => row.shipper ?? ''));
     layout.consignee = doc.consignee ? Math.ceil(Math.max(head(CONSIGNEE_COLUMN), ...rows.map(row => width(row.consignee ?? '', 12)))) + COL_GAP : 0;
     // Bố cục mới với tên Trung cùng dòng: Shipper phải được tới gấp đôi tối thiểu (tên dài hai dòng thay vì bốn), không thì
     // bậc sau cho tên Trung xuống dòng tốt hơn. Có cột Consignee thì cột đó cũng cần chừng ấy (CONSIGNEE-01).
     const want = natural => compact && sameLine ? Math.min(natural, 2 * layout.shipperMin) : layout.shipperMin;
-    layout.shipperWant = want(layout.shipper) + (doc.consignee ? want(layout.consignee) : 0);
+    // Tên tàu không bẻ nhỏ như Shipper: một dòng, tới bậc tên Trung xuống dòng thì được hai dòng (DEBIT-NOTE-08).
+    const vesselWant = () => stack ? Math.ceil(Math.max(head(VESSEL_COLUMN), ...rows.map(row => twoLines(row.vessel, 12, false)))) + COL_GAP : layout.shipper;
+    layout.shipperWant = (doc.vessel ? vesselWant() : want(layout.shipper)) + (doc.consignee ? want(layout.consignee) : 0);
     layout.fits = layout.fixed + layout.shipperWant + shrunk(layout.place) + shrunk(layout.pod) <= ROW_WIDTH;
     return layout;
   }
@@ -394,11 +411,12 @@ const DebitNoteV4 = (() => {
       layout.place = Math.floor((layout.place - COL_GAP) * ratio) + COL_GAP;
       layout.pod = Math.floor((layout.pod - COL_GAP) * ratio) + COL_GAP;
     } else {
-      // Còn dư sau khi Shipper đủ một dòng: chia đều cho sáu cột chữ (tối đa SPREAD_MAX mỗi cột) để khoảng cách giữa các cột
+      // Còn dư sau khi Shipper đủ một dòng: chia đều cho các cột chữ (tối đa SPREAD_MAX mỗi cột) để khoảng cách giữa các cột
       // đều nhau, không dồn hết vào sau Shipper; phần lẻ còn lại Shipper (1fr) nhận.
       const spare = ROW_WIDTH - layout.fixed - need - layout.shipper - layout.consignee;
-      const share = spare > 0 ? Math.min(SPREAD_MAX, Math.floor(spare / 6)) : 0;
-      for (const key of ['container', 'line', 'date', 'place', 'pod']) layout[key] += share;
+      const keys = ['container', ...(doc.vessel ? ['date', 'etd', 'eta'] : ['line', 'date']), 'place', 'pod'];
+      const share = spare > 0 ? Math.min(SPREAD_MAX, Math.floor(spare / (keys.length + 1))) : 0;
+      for (const key of keys) layout[key] += share;
     }
     layouts.set(doc, layout);
     return layout;
@@ -411,8 +429,8 @@ const DebitNoteV4 = (() => {
   }
   const gridOf = doc => {
     const layout = columnLayout(doc);
-    return [`${layout.no}px`, `${layout.container}px`, `${layout.line}px`, '1fr', ...(doc.consignee ? ['1fr'] : []), `${layout.date}px`,
-      `${layout.place}px`, `${layout.pod}px`,
+    return [`${layout.no}px`, `${layout.container}px`, ...(doc.vessel ? [] : [`${layout.line}px`]), '1fr', ...(doc.consignee ? ['1fr'] : []), `${layout.date}px`,
+      ...(doc.vessel ? [`${layout.etd}px`, `${layout.eta}px`] : []), `${layout.place}px`, `${layout.pod}px`,
       ...layout.fees.map(fee => `${fee}px`), `${layout.amount}px`].join(' ');
   };
   const MEMO = '; color: #5F6B7A; font-weight: 400';   // cột chỉ để đối chiếu: chữ xám, không đậm cả ở dòng Total
@@ -471,20 +489,24 @@ const DebitNoteV4 = (() => {
         .map(([en, cn, style, wrap]) => `<span style="${style}"><span style="display: block; font-weight: 700${wrap ? '' : '; white-space: nowrap'}">${esc(en)}</span>`
           + `<span style="display: block">${esc(cn)}</span></span>`).join('')
       + '</div>';
+    const texts = textColumns(doc), dateAt = texts.indexOf(TEXT_COLUMNS[4]);
+    // Tên tàu xuống dòng ở dấu cách, không bẻ giữa số chuyến ("1766-016N").
+    const vesselText = row => (row.vessel ?? '').split(' ').map(word => `<span style="white-space: nowrap">${esc(word)}</span>`).join(' ');
     const line = (row, last) => {
       const border = last ? '' : '; border-bottom: 1px solid #B8C0CB';
       const lead = row.feeOnly
-        ? `<span style="text-align: right"></span><span style="grid-column: 2 / ${doc.consignee ? 6 : 5}; padding-left: 10px; ${CELL}">${esc(extraLabel(row))}</span><span style="${CELL}">${esc(dateText(row.date) ?? '')}</span><span></span><span></span>`
-        : `<span style="text-align: right">${row.no}</span><span style="padding-left: 10px; ${CELL}">${esc(row.container)}</span><span style="${CELL}">${esc(row.line)}</span>`
-          + `<span style="${CELL}">${esc(row.shipper)}</span>${doc.consignee ? `<span style="${CELL}">${esc(row.consignee ?? '')}</span>` : ''}`
-          + `<span style="${CELL}">${esc(dateText(row.date) ?? '')}</span><span style="${CELL}">${placeText(doc, row.place)}</span><span style="${CELL}">${placeText(doc, row.pod)}</span>`;
+        ? `<span style="text-align: right"></span><span style="grid-column: 2 / ${dateAt + 1}; padding-left: 10px; ${CELL}">${esc(extraLabel(row))}</span><span style="${CELL}">${esc(dateText(row.date) ?? '')}</span>${'<span></span>'.repeat(texts.length - dateAt - 1)}`
+        : `<span style="text-align: right">${row.no}</span><span style="padding-left: 10px; ${CELL}">${esc(row.container)}</span>${doc.vessel ? '' : `<span style="${CELL}">${esc(row.line)}</span>`}`
+          + `<span style="${CELL}">${doc.vessel ? vesselText(row) : esc(row.shipper)}</span>${doc.consignee ? `<span style="${CELL}">${esc(row.consignee ?? '')}</span>` : ''}`
+          + `<span style="${CELL}">${esc(dateText(row.date) ?? '')}</span>${doc.vessel ? [row.etd, row.eta].map(day => `<span style="${CELL}">${shortDate(day)}</span>`).join('') : ''}`
+          + `<span style="${CELL}">${placeText(doc, row.place)}</span><span style="${CELL}">${placeText(doc, row.pod)}</span>`;
       return `<div data-row style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 3px 8px 3px 0${border}${row.feeOnly ? `; background: ${EXTRA_BG}` : ''}">${lead}`
         + `${doc.columns.map(column => moneySpan(cellValue(row, column.code), column.memo ? MEMO : '')).join('')}${moneySpan(row.amount)}</div>`;
     };
     const body = rows.map((row, index) => line(row, index === rows.length - 1)).join('');
     const total = withTotal
       ? `<div data-total style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 5px 8px 5px 0; border-top: 1px solid #14304F; border-bottom: 3px double #14304F; font-weight: 700">`
-        + `<span style="grid-column: 1 / ${textColumns(doc).length + 1}">Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}<span style="font-weight: 400"> · 合计</span></span>`
+        + `<span style="grid-column: 1 / ${texts.length + 1}">Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}<span style="font-weight: 400"> · 合计</span></span>`
         + `${doc.columns.map(column => moneySpan(doc.total.cells[column.code], column.memo ? MEMO : '')).join('')}${moneySpan(doc.total.amount, '; color: #14304F')}</div>`
       : '';
     return `<div data-blk="TABLE" style="flex: none; padding: 0 40px; margin-top: 0.00px; margin-bottom: 0.00px${size}">${head}${body}${total}</div>`;

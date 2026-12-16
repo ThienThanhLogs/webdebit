@@ -106,6 +106,7 @@ Người dùng thật (chat 12/11/2026, thay giả định "cuối tháng làm c
 | Amount của dòng | thành tiền của sổ (`amount_vnd`, `counted_vnd`, `source_total_vnd`); phép 1 so với Unit price + phí; chuyến chưa có giá thì trống và phép 1 bỏ qua dòng đó |
 | Dòng điều chỉnh cả tháng | `adjustments[]` của tháng có `trip_id` và `legacy_row_id` trống: mỗi khoản một dòng `Additional charge · <ghi chú bỏ dấu>` cuối bảng, không ngày, số ở cột Other fees ([`DEBIT-NOTE-06`](../docs/decisions/debit-note-06.md)) |
 | Total Amount | cộng mọi ô phí đang in (= cộng Amount khi không có dòng trống), gồm dòng điều chỉnh cả tháng |
+| Vessel, ETD, ETA | phần `vessel` của GET sổ (`v7_consignee.vessel_projection`): file booking, đọc theo nhóm cùng tàu, chuyến ghép chắc; chỉ sổ trong `VESSEL_BOOKS`; thay cột Line và Shipper ([`DEBIT-NOTE-08`](../docs/decisions/debit-note-08.md)) |
 | B/L no. | không có (sổ chưa có số B/L) |
 | Opening balance | `months[].prior_months_vnd` của tháng |
 | This debit note | Total Amount |

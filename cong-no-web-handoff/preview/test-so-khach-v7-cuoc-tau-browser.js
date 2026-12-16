@@ -125,6 +125,31 @@ test('Debit note của sổ có cột Cước tàu (DEBIT-NOTE-07): tách DV h�
   trip(32, '03', 'DEMU1000002', { origin: 'KHO THỬ - TIỀN GIANG', destination: 'NANSHA', vat_vnd: '3200000', amount_vnd: '43200000' })];
 }));
 
+test('Debit note có tên tàu, ETD, ETA (DEBIT-NOTE-08): mỗi container một dòng, chữ không tràn cột; nhắc chuyến chưa đủ', async () => withPage(async ({ page }) => {
+  await page.locator('.debit-open').first().click();
+  await page.waitForFunction(() => document.querySelector('.debit-status')?.textContent.includes('container'));
+  assert.match(await page.locator('.debit-status').innerText(), /^3 container · .* · 1 chuyến chưa nhập cước tàu · 1 chuyến chưa đủ tên tàu, ETD, ETA$/);
+  const sheet = page.frameLocator('.debit-preview').locator('[data-page]');
+  const heads = await sheet.locator('[data-reftop] > span > span:first-child').allInnerTexts();
+  assert.deepEqual(heads.slice(0, 8), ['No.', 'Container no.', 'Vessel', 'Loading date', 'ETD', 'ETA', 'Loading place', 'POD']);
+  const row = index => sheet.locator('[data-row]').nth(index).locator(':scope > span').allInnerTexts();
+  assert.deepEqual((await row(0)).slice(1, 6), ['DEMU1000001', 'INTERASIA THU NGHIEM N099', '02 Sep 2026', '05 Sep', '09 Sep']);
+  assert.deepEqual((await row(2)).slice(1, 6), ['DEMU1000003', '', '04 Sep 2026', '', '']);
+  const cells = await sheet.locator('[data-reftop] > span, [data-row] > span, [data-total] > span').evaluateAll(nodes =>
+    nodes.filter(cell => cell.scrollWidth > cell.clientWidth + 1).map(cell => cell.textContent));
+  assert.deepEqual(cells, []);
+  const heights = await sheet.locator('[data-row]').evaluateAll(nodes => nodes.map(node => /** @type {HTMLElement} */ (node).offsetHeight));
+  assert.ok(Math.max(...heights) < 1.5 * Math.min(...heights), `tên tàu dài không làm dòng cao gấp đôi: ${heights}`);
+}, world => {
+  book(world);
+  world.debitConfig = { ...require('./debit-note-config-thu.js'), template: 'v4', show_place_cn: true };
+  const paid = { domestic_vnd: '13500000', vat_vnd: '1600000', amount_vnd: '21600000', fee_lines: [{ id: 900, fee_type_id: OCEAN, amount_vnd: '-20000000' }] };
+  world.trips = [trip(31, '02', 'DEMU1000001', { origin: 'KHO THỬ DÀI - TIỀN GIANG', destination: 'SHEKOU', ...paid }),
+    trip(32, '03', 'DEMU1000002', { origin: 'KHO THỬ - LONG AN', destination: 'NANSHA', ...paid, fee_lines: [{ ...paid.fee_lines[0], id: 901 }] }),
+    trip(33, '04', 'DEMU1000003', { origin: 'KHO THỬ - BẾN TRE', destination: 'NANSHA', vat_vnd: '3200000', amount_vnd: '43200000' })];
+  world.vessel = { trips: { 31: { vessel: 'INTERASIA THU NGHIEM N099', etd: '2026-09-05', eta: '2026-09-09' }, 32: { vessel: 'TAU THU 002N', etd: '2026-09-06', eta: '2026-09-10' } } };
+}));
+
 test('Nội địa cộng cước tàu vượt đơn giá: DV hải quan âm, tô đỏ và nói kiểm lại', async () => withPage(async ({ page }) => {
   await fee(page, 31, OCEAN).waitFor();
   const bad = page.locator('tr[data-row="trip-31"] td.part-bad');
