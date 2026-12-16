@@ -579,7 +579,7 @@ test('COT-CUOC-TAU-01: DV hải quan = đơn giá − cước tàu − nội đ�
   assert.deepEqual(note.feeColumns.map(fee => [fee.code, fee.totalVnd]), [['LUMP_SUM', 40000000n], ['OCEAN_FREIGHT', -20000000n]]);
 });
 
-test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng mở hiện đủ, tháng khóa ẩn cột trống; sổ có Cước tàu chỉ giữ cột riêng và chèn hai cột tách giá', () => {
+test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng hiện tại hiện đủ, tháng cũ ẩn cột trống; sổ có Cước tàu chỉ giữ cột riêng và chèn hai cột tách giá', () => {
   const shared = [{ fee_type_id: 1 }, { fee_type_id: 2 }], own = [{ fee_type_id: 41, book: true }, { fee_type_id: 40, book: true, ocean: true }];
   const row = (types, domestic = null) => ({ domestic_vnd: domestic, fee_lines: types.map(type => ({ fee_type_id: type, amount_vnd: '1' })) });
   const view = (columns, rows, open, showAll = null) => { const { shownCols, feeEmpty, feeShowAll, oceanId } = phi.feeView(columns, rows, open, showAll); return [shownCols, feeEmpty, feeShowAll, oceanId]; };
@@ -588,7 +588,7 @@ test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng mở hiện đủ, tháng khó
   assert.deepEqual(view(shared, [row([2])], false, true), [[1, 2], 1, true, null]);
   assert.deepEqual(view([...shared, ...own], [row([2])], true), [[2, 41, 'customs', 'domestic', 40], 1, false, 40]);
   assert.deepEqual(view([...shared, ...own], [row([2])], true, true), [[1, 2, 41, 'customs', 'domestic', 40], 1, true, 40]);
-  // Tháng khóa: chưa nhập gì thì không hiện cột nào; có số nội địa thì hiện đủ ba cột.
+  // Tháng cũ: chưa nhập gì thì không hiện cột nào; có số nội địa thì hiện đủ ba cột.
   assert.deepEqual(view([...shared, ...own], [row([])], false), [[], 4, false, 40]);
   assert.deepEqual(view([...shared, ...own], [row([], '5')], false), [['customs', 'domestic', 40], 3, false, 40]);
 });
@@ -950,7 +950,7 @@ test('parseReceiptPaste: cột cố định theo Tab (ô trống giữ chỗ), d
   assert.match(model.parseReceiptPaste(`1/11/2026${T}5000000\nhôm qua${T}5`, '2026-11-25').errors[0], /Dòng 2: ngày “hôm qua”/, 'sau dòng đầu thì không còn là tiêu đề');
 });
 
-test('parseReceiptPaste: số nghi nhầm đơn vị cùng luật ô giá; ngày có thể đảo; lô nhiều tháng; tháng khóa; dòng có thể đã ghi (review #676)', () => {
+test('parseReceiptPaste: số nghi nhầm đơn vị cùng luật ô giá; ngày có thể đảo; lô nhiều tháng; dòng có thể đã ghi (review #676)', () => {
   const T = '\t';
   const small = model.parseReceiptPaste(`1/11/2026${T}50\n2/11/2026${T}1,500\n3/11/2026${T}2.000.000.000\n4/11/2026${T}5.000.000\n5/11/2026${T}500.000\n6/11/2026${T}100.000`, '2026-11-25').rows;
   assert.deepEqual(small.map(row => [row.amountVnd, row.doubt]), [[50n, 'small'], [1500n, 'small'], [2000000000n, 'large'], [5000000n, null], [500000n, null], [100000n, null]],
@@ -963,9 +963,6 @@ test('parseReceiptPaste: số nghi nhầm đơn vị cùng luật ô giá; ngày
   assert.match(swap.warnings[0], /Dòng 2 ghi ngày kiểu tháng\/ngày[^.]*\. Kiểm ngày của dòng 1 /);
   assert.match(swap.warnings[1], /Các phiếu nằm ở 3 tháng: 1\/2026, 5\/2026, 11\/2026\./);
   assert.equal(model.parseReceiptPaste(`11/1/2026${T}5.000.000`, '2026-11-25').warnings.length, 0, 'không có dấu hiệu thì không nhắc đảo ngày');
-  const locked = model.parseReceiptPaste(`20/10/2026${T}5.000.000\n20/11/2026${T}5.000.000`, '2026-11-25', { isLocked: key => key === '2026-10' });
-  assert.deepEqual(locked.rows.map(row => row.locked), [true, false]);
-  assert.match(locked.warnings.at(-1), /Dòng 1 nằm ở tháng đang khóa; phiếu vẫn ghi được\./);
   const receipts = [{ pid: 'PH-001', date: '2026-11-18', amount_vnd: '5000000', voided_by_event: null },
     { pid: 'PH-002', date: '2026-11-20', amount_vnd: '7000000', voided_by_event: 9 }];
   const dup = model.parseReceiptPaste(`20/11/2026${T}5.000.000\n22/11/2026${T}5.000.000\n20/11/2026${T}7.000.000`, '2026-11-25', { receipts });

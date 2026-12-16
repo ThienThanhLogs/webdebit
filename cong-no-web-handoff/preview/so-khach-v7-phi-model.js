@@ -26,8 +26,8 @@ const SoKhachV7PhiModel = (() => {
   const feeSign = type => (type?.system_key === 'ocean' ? 'subtract' : type?.sign);
 
   /**
-   * Cột phí của tháng đang xem. `rows` là chuyến và dòng sổ gốc của tháng; `open` tháng sửa được; `showAll` lựa chọn vừa bấm (null: mặc định).
-   * Tháng mở hiện đủ cột riêng, tháng khóa ẩn cột trống. Sổ có cột Cước tàu nhiều cột tiền nên tháng mở cũng ẩn cột chung còn trống,
+   * Cột phí của tháng đang xem. `rows` là chuyến và dòng sổ gốc của tháng; `open` là tháng hiện tại; `showAll` lựa chọn vừa bấm (null: mặc định).
+   * Tháng hiện tại hiện đủ cột riêng, tháng cũ ẩn cột trống. Sổ có cột Cước tàu nhiều cột tiền nên tháng hiện tại cũng ẩn cột chung còn trống,
    * chỉ giữ cột riêng của sổ. shownCols: cột vẽ ra theo thứ tự, gồm mã loại phí và hai cột tách giá 'customs', 'domestic' ngay trước Cước tàu.
    * @param {any[]} columns @param {any[]} rows @param {boolean} open @param {boolean | null} showAll
    */

@@ -60,16 +60,10 @@
         const status = detail.isConnected && detail.querySelector('.sheet-detail-status');
         if (status) { status.textContent = text; status.hidden = false; }
       };
-      const lockedText = 'Tháng đang khóa. Mở khóa tháng (nút 🔒 ở đầu tháng) rồi bấm Lấy Sheet.';
-      // Lấy Sheet đi qua ổ khóa tháng (24/10/2026); chặn trước khi gửi để khỏi nhận lỗi muộn.
-      if (action.dataset.sheetDecision === 'use_sheet' && detail.closest('table.ledger')?.classList.contains('locked')) {
-        detailNotice(lockedText);
-        return;
-      }
       if (action.dataset.sheetField === 'event_date' && action.dataset.sheetDecision === 'use_sheet') {
-        // Lấy ngày Sheet = sửa ô ngày như gõ tay: hỏi khi sang tháng khác, tháng khóa thì không sửa được.
+        // Lấy ngày Sheet = sửa ô ngày như gõ tay: hỏi khi sang tháng khác.
         const dateCell = root.querySelector(`td.info-edit[data-kind="${CSS.escape(trip.existing_kind)}"][data-id="${CSS.escape(String(trip.existing_id))}"][data-field="event_date"]`);
-        if (!dateCell) { detailNotice(lockedText); return; }
+        if (!dateCell) { detailNotice('Dòng này không sửa được ngày ở đây.'); return; }
         detail.remove();
         const diffButton = row.querySelector('.sheet-diff');
         if (diffButton) { diffButton.textContent = 'Xem'; diffButton.setAttribute('aria-expanded', 'false'); }
@@ -159,10 +153,9 @@
       if (items.length) root.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', `<div class="price-strip sheet-removed-strip">Sheet không còn dòng của <strong>${items.length}</strong> chuyến đang tính trên web. Máy tự xóa sau khoảng 1 giờ nếu booking vẫn không có; chuyến có thật thì bấm Giữ. <button type="button" class="sheet-removed-next">Xem</button></div>`);
     }
     root.addEventListener('click', api.tracked(async event => {
-      const button = event.target.closest('.sheet-removed-delete,.sheet-removed-keep,.sheet-removed-next,.sheet-removed-unlock');
+      const button = event.target.closest('.sheet-removed-delete,.sheet-removed-keep,.sheet-removed-next');
       if (!button || !ctx.snapshot) return;
       event.stopImmediatePropagation();
-      if (button.matches('.sheet-removed-unlock')) { ctx.askLock(button, button.dataset.month, false); return; }
       const items = removedRows(ctx.snapshot);
       if (button.matches('.sheet-removed-next')) {
         if (!items.length) return;
@@ -177,7 +170,6 @@
       }
       const item = items.find(entry => String(entry.trip_id) === button.dataset.trip);
       if (!item) return;
-      const row = button.closest('tr');
       if (button.matches('.sheet-removed-keep')) {
         let body = keepRequests.get(item.trip_id);
         if (!body) {
@@ -195,17 +187,6 @@
           showNotice(`Đã giữ chuyến ${item.container}. Dòng Sheet liên quan đổi thì hỏi lại.`);
         } catch { showNotice('Chưa rõ kết quả giữ chuyến. Bấm Giữ để thử lại cùng thao tác.'); }
         finally { button.disabled = false; }
-        return;
-      }
-      const wasOpen = row.nextElementSibling?.classList.contains('delete-prompt');
-      root.querySelectorAll('.delete-prompt').forEach(prompt => prompt.remove());
-      if (wasOpen) return;
-      const what = `chuyến ${escape(item.container)} (${escape(dateText(item.event_date))}`;
-      // Xóa chuyến tháng khóa vẫn bị chặn (24/10/2026): mở khóa là một thao tác riêng, có ghi Lịch sử.
-      if (item.month_locked || row.closest('table.ledger')?.classList.contains('locked')) {
-        const month = monthKey(item.month);
-        row.insertAdjacentHTML('afterend', `<tr class="void-prompt delete-prompt"><td colspan="${spanOf(row)}">Tháng ${monthLabel(month)} đang khóa nên chưa xóa được ${what}). Mở khóa tháng rồi bấm lại "Xóa trên web". <button type="button" class="sheet-removed-unlock" data-month="${escape(month)}-01">Mở khóa tháng ${Number(month.slice(5))}</button> <button type="button" class="cancel-delete">Thôi</button></td></tr>`);
-        row.nextElementSibling.querySelector('.sheet-removed-unlock').focus();
         return;
       }
       // Cùng hộp hỏi giữa màn với xóa dòng (NUT-XOA-DONG-02): số nợ trước → sau, rồi lệnh xóa nhiều dòng với một dòng.

@@ -106,6 +106,7 @@ test('ô giá và ô cột phụ phí riêng: Tab ghi rồi sang ô kế, Enter 
 
   // Cột phụ phí riêng (PHU-PHI-01): Enter ghi rồi xuống ô cùng cột hàng dưới.
   world.feeColumns = [1];
+  world.todayMonth = '2026-09-01';   // tháng hiện tại hiện cả cột phí trống (SO-GON-07)
   await page.click('#refresh-data');
   const own = id => page.locator(`td.fee.own[data-fee-target="trip:${id}"][data-fee-type="1"]`);
   await own(11).waitFor();
@@ -155,7 +156,6 @@ test('Esc đóng mọi dòng hỏi trong bảng, không gửi lệnh, tiêu đi�
   assert.equal(await tripCell(page, 'event_date', 13).innerText(), '20/09/2026');
   await escAsk('receipt:PH-001');
   await esc('.add-month-adjustment[data-month="2026-09-01"]', '.month-adjustment-input');
-  await esc('.month-lock[data-month="2026-09-01"]', '.lock-ask');
   await settled(page);
   assert.deepEqual(posts(world).filter(([path]) => !path.endsWith('/preview')), []);   // tính thử của hộp hỏi không ghi gì
 

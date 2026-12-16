@@ -7,7 +7,7 @@ dung đã cũ, xem lịch sử Git.
 | Khi sửa | Đọc trước |
 | --- | --- |
 | Tiền, số dư, FIFO, phụ phí trống, ngày ghi sổ | [`V7-BE`](../docs/decisions/v7-be.md), [`CAN-DU-01`](../docs/decisions/can-du-01.md), [`FUTURE-01`](../docs/decisions/future-01.md), [`OPENING-SO-GOC`](../docs/decisions/opening-so-goc.md) |
-| Khóa tháng | [`V7-SO`](../docs/decisions/v7-so.md), [khóa tháng 24/10/2026](../docs/decisions/khoa-thang-2026-10-24.md), [`KHOA-CHU-01`](../docs/decisions/khoa-chu-01.md), [`V7-CSM`](../docs/decisions/v7-csm.md) |
+| Khóa tháng | [`BO-KHOA-THANG-01`](../docs/decisions/bo-khoa-thang-01.md) (người sửa mọi tháng, khóa chỉ chặn máy), [`MAY-KHOA-01`](../docs/decisions/may-khoa-01.md); trước đó [`V7-SO`](../docs/decisions/v7-so.md), [khóa tháng 24/10/2026](../docs/decisions/khoa-thang-2026-10-24.md), [`KHOA-CHU-01`](../docs/decisions/khoa-chu-01.md), [`V7-CSM`](../docs/decisions/v7-csm.md) |
 | Người làm, đăng nhập, quyền trang | [`V7-ID`](../docs/decisions/v7-id.md), [`ACCESS-01`](../docs/decisions/access-01.md), [`QUYEN-01`](../docs/decisions/quyen-01.md); không có người duyệt thứ hai: [`V6-DB`](../docs/decisions/v6-db.md) |
 | Chuyến vào sổ, khách mới | [`NGUON-CHUYEN-01`](../docs/decisions/nguon-chuyen-01.md), [`DU-CHUYEN-01`](../docs/decisions/du-chuyen-01.md), [`NHAP-SHEET-02`](../docs/decisions/nhap-sheet-02.md), [`KHACH-WEB-01`](../docs/decisions/khach-web-01.md) |
 | Phiếu thu, cấn trừ | [`PHIEU-WEB-01`](../docs/decisions/phieu-web-01.md), [`CT-2SO`](../docs/decisions/ct-2so.md) |

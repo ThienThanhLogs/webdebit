@@ -88,7 +88,7 @@
     else if (event.key === 'End') go(list.length - 1);
   }
   const notShown = id => ctx.shownFeeIds.includes(id) ? ''
-    : ` Tháng đang xem ${ctx.shownMonthOpen(ctx.snapshot) ? '' : 'khóa và '}không có khoản loại này nên cột chưa hiện.`;
+    : ` Tháng đang xem không có khoản loại này nên cột chưa hiện.`;
   function choose(event) {
     const button = event.target.closest('.fee-col-item');
     if (!button || button.disabled) return;

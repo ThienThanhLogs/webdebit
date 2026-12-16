@@ -41,6 +41,7 @@ async function holdLedgerUntil(page, paths) {
 // Phiếu có ảnh chứng từ, chuyến lệch bảng giá, một cột phụ phí riêng: cả ba chỉ hiện khi dữ liệu phụ đã về.
 function withAuxData(world) {
   world.feeColumns = [1];
+  world.todayMonth = '2026-09-01';   // tháng hiện tại hiện cả cột phí trống (SO-GON-07)
   world.receipts.push({ id: 1, pid: 'PH-001', date: '2026-09-11', method: 'THU TIỀN', amount_vnd: '2000000', reference: null, voided_by_event: null,
     void_reason: null, allocations: [{ id: 1, month: '2026-09-01', kind: 'debt', amount_vnd: '2000000', superseded_by_event: null }] });
   world.images.push({ id: 901, pid: 'PH-001', sha256: 'a'.repeat(64), content_type: 'image/png', data: 'iVBORw0KGgo=', removed: false });

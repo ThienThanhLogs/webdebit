@@ -13,6 +13,12 @@ function world(w) {
     trip(14, '2026-09-22', { status: 'pending_review', review_reason: 'WEB_DUPLICATE' }));
   w.total = '100000000';
 }
+// Sổ giả ở tháng 9/2026: để đó là tháng hiện tại cho hiện đủ cột phí trống (SO-GON-07, BO-KHOA-THANG-01).
+function feeWorld(w, columns) {
+  world(w);
+  w.feeColumns = columns;
+  w.todayMonth = '2026-09-01';
+}
 const price = (page, id) => page.locator(`td.editable[data-trip="${id}"]`);
 const pricePosts = w => posts(w).filter(([path]) => path === '/api/v7/trips/price').map(([, body]) => body);
 async function paste(page, id, text) {
@@ -222,7 +228,7 @@ test('dán cột phụ phí: xem lại cũ → mới, chuyến chưa giá không
   assert.deepEqual(feePosts(w).map(body => [body.target.trip_id, body.fee_type_id, body.amount_vnd, body.expected_version]),
     [[11, 1, '1200000', 1], [13, 1, '300000', 2], [15, 1, '5000', 3]]);
   assert.match(await toast(page).innerText(), /Đã ghi 3 ô phụ phí\./);
-}, wb => { world(wb); wb.feeColumns = [1]; }));
+}, wb => { feeWorld(wb, [1]); }));
 
 test('dán cột Giảm trừ: số dương bị chặn kèm dòng, không gửi lệnh', async () => withPage(async ({ page, world: w }) => {
   await own(page, 11, 8).focus();
@@ -244,7 +250,7 @@ test('dán cột Giảm trừ: số dương bị chặn kèm dòng, không gửi
   assert.match(text, /Dòng 1: “abc” không đọc được thành số tiền\./);
   assert.doesNotMatch(text, /số âm/);
   assert.equal(feePosts(w).length, 0);
-}, wb => { world(wb); wb.feeColumns = [8]; }));
+}, wb => { feeWorld(wb, [8]); }));
 
 test('dán phụ phí theo container: ghép đúng chuyến, dán hai lần một chuyến thì bỏ cả hai', async () => withPage(async ({ page, world: w }) => {
   await own(page, 15, 1).focus();
@@ -262,25 +268,7 @@ test('dán phụ phí theo container: ghép đúng chuyến, dán hai lần mộ
   await page.locator('.paste-write').click();
   await page.waitForFunction(() => document.querySelector('td.fee.own[data-fee-target="trip:13"][data-fee-type="1"]')?.textContent === '300.000');
   assert.deepEqual(feePosts(w).map(body => [body.target.trip_id, body.amount_vnd]), [[13, '300000']]);
-}, wb => { world(wb); wb.feeColumns = [1]; }));
-
-test('tháng khóa: ô cột phụ phí không nhận dán, không mở khung xem lại', async () => withPage(async ({ page, world: w }) => {
-  const cell = page.locator('td.fee.own[data-fee-target="trip:11"][data-fee-type="1"]');
-  await cell.waitFor();
-  assert.equal(await cell.evaluate(el => el.classList.contains('fee-edit')), false);
-  await cell.evaluate(el => {
-    const data = new DataTransfer();
-    data.setData('text/plain', '300000\n200000');
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  });
-  await page.waitForTimeout(50);
-  assert.equal(await page.locator('.paste-review').count(), 0);
-  assert.equal(feePosts(w).length, 0);
-}, wb => {
-  world(wb); wb.feeColumns = [1]; wb.locks = [{ month: '2026-09-01', locked: true }];
-  // Tháng khóa ẩn cột phí trống (SK-G7): cho chuyến 11 một khoản Neo để cột còn hiện.
-  Object.assign(wb.trips.find(trip => trip.id === 11), { fee_lines: [{ id: 900, fee_type_id: 1, amount_vnd: '100000', note: null }], other_fee_vnd: '100000', amount_vnd: '50100000' });
-}));
+}, wb => { feeWorld(wb, [1]); }));
 
 // GIA-BOOKING-01 trong ô giá Sổ khách: ô chưa giá ghi "chưa có giá" kèm giá booking; mở ô là điền sẵn, chỉ Enter mới ghi.
 test('ô chưa giá có giá booking: mở ô điền sẵn, rời ô không ghi, Enter ghi đúng giá booking', async () => withPage(async ({ page, world: w }) => {

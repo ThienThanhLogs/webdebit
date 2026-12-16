@@ -52,7 +52,7 @@
   }
   const tripsOf = () => new Map((ctx.snapshot?.trips ?? []).map(trip => [trip.id, trip]));
   const lookupOf = id => status?.trips.find(row => row.trip_id === id)?.lookup ?? {};
-  // Áp lại giá mới chỉ cho chuyến đang theo bảng, tính vào sổ và ô giá đang sửa được (tháng mở).
+  // Áp lại giá mới chỉ cho chuyến đang theo bảng và tính vào sổ, ở mọi tháng (BO-KHOA-THANG-01).
   function confirmIds(kind) {
     const trips = tripsOf();
     return (status?.trips ?? []).filter(row => kind === 'ready' ? row.ready
@@ -824,7 +824,7 @@
       [`${repriced.length} chuyến`, 'tự đổi sang giá mới'],
       [delta === 0n ? '0 đ' : `${signed(delta)} đ`, delta === 0n ? 'còn nợ của khách không đổi' : `còn nợ của khách ${delta > 0n ? 'tăng' : 'giảm'}`],
     ] : [];
-    const kept = result ? [result.typed_trips ? `${result.typed_trips} chuyến giá gõ tay khác bảng` : '', result.locked_trips ? `${result.locked_trips} chuyến ở tháng khóa` : '',
+    const kept = result ? [result.typed_trips ? `${result.typed_trips} chuyến giá gõ tay khác bảng` : '', result.locked_trips ? `${result.locked_trips} chuyến ở tháng cũ` : '',
       result.no_price_trips ? `${result.no_price_trips} chuyến bảng mới không còn giá` : ''].filter(Boolean) : [];
     const tripRows = repriced.map(item => {
       const trip = trips.get(item.trip_id) ?? {};
@@ -861,7 +861,7 @@
       parts.push(`Đã đổi giá ${trips.length} chuyến: ${shown}${more}.`,
         delta === 0n ? 'Tổng tiền các chuyến không đổi.' : `Tổng tiền các chuyến ${delta > 0n ? 'tăng' : 'giảm'} ${fmt(String(delta < 0n ? -delta : delta))} đ.`);
     }
-    if (locked) parts.push(`${locked} chuyến ở tháng khóa chưa đổi: mở khóa tháng rồi bấm "Áp lại giá mới".`);
+    if (locked) parts.push(`${locked} chuyến ở tháng cũ chưa đổi: bấm "Áp lại giá mới" nếu muốn đổi.`);
     if (noPrice) parts.push(`${noPrice} chuyến không còn giá trong bảng mới, giữ giá đang ghi.`);
     return parts.join(' ');
   }

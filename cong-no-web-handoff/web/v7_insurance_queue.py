@@ -9,7 +9,7 @@ Ghép (sau P0, người dùng chốt 19/11/2026):
 2. Booking + container chỉ ghép được với chuyến web: dòng sổ gốc không có booking.
 3. Giấy không ghép được theo booking (NO_BOOKING, NOT_FOUND) mà trong mọi sổ có đúng một chuyến cùng container và tổng các khoản
    Bảo hiểm của chuyến đó bằng đúng số giấy → DONE `match: "container"`. Khớp container chỉ để hiện: không sinh trạng thái nào khác.
-4. CLASSIFY / MONTH_LOCKED hiện trong "Bảo hiểm cần xem" (chưa có máy đổi loại: PR-3 hoãn).
+4. CLASSIFY hiện trong "Bảo hiểm cần xem" (chưa có máy đổi loại: PR-3 hoãn).
 5. Sổ trong `NO_CHARGE_BOOKS` không thu bảo hiểm: giấy của chuyến chưa có phí Bảo hiểm là NOT_CHARGED, không nhắc, và job ghi phí
    (`tools/insurance_post.py`, chỉ nhận SHEET_MISSING) bỏ qua.
 """
@@ -33,7 +33,7 @@ CERT_PREFIX = "/api/v7/insurance/cert/"
 MAX_PDF_BYTES = 25 * 1024 * 1024
 HEX64 = re.compile(r"[0-9a-f]{64}")
 # Hiện trong "Bảo hiểm cần xem" của sổ có chuyến; ba mã còn lại không có chuyến nên nằm ở Việc cần làm.
-REVIEW = ("SHEET_MISSING", "AMOUNT_DIFF", "AMBIGUOUS", "CLASSIFY", "MONTH_LOCKED")
+REVIEW = ("SHEET_MISSING", "AMOUNT_DIFF", "AMBIGUOUS", "CLASSIFY")
 NO_TRIP = ("NO_BOOKING", "NOT_FOUND", "CERT_REVIEW")
 # Mã sổ (sokhach.customer.id), không ghi tên khách trong repo. Người dùng chốt 16/12/2026: bảng công nợ của khách không tính bảo hiểm.
 NO_CHARGE_BOOKS = frozenset({149})
@@ -123,7 +123,7 @@ def _plan(trip: dict, cert: int) -> tuple[str, bool]:
         return ("DONE" if trip["insured"] == cert else "AMOUNT_DIFF"), False
     same = [amount for amount in trip["plain"] if amount == cert]
     if len(same) == 1:
-        return ("MONTH_LOCKED" if trip["locked"] else "CLASSIFY"), False
+        return "CLASSIFY", False
     return "SHEET_MISSING", len(same) > 1
 
 
@@ -171,10 +171,8 @@ def evaluate(rows: list[dict], lookup, complete: bool) -> list[dict]:
 def message(result: dict, target: dict | None) -> str:
     status, container, cert = result["status"], result["container"] or "(không có container)", result["cert"]
     head = f"{container} · "
-    if status in ("CLASSIFY", "MONTH_LOCKED"):
-        month = (target or {}).get("month") or ""
-        locked = f" Tháng {month[5:7]}/{month[:4]} đang khóa." if status == "MONTH_LOCKED" else ""
-        return head + CLASSIFY_HINT + locked
+    if status == "CLASSIFY":
+        return head + CLASSIFY_HINT
     if status == "SHEET_MISSING":
         if result["same_amount"]:
             return head + f"giấy bảo hiểm {vnd_text(cert)}; sổ có hai khoản cùng số này, chọn tay khoản nào là Bảo hiểm."

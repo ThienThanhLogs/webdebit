@@ -620,13 +620,13 @@ class RemovedSheetTripTests(unittest.TestCase):
         # Ghép như dòng nguồn: cùng container, ngày lệch không quá 3 ngày; GONE1 mất ngày khác nên vẫn báo.
         self.assertEqual([item["trip_id"] for item in self.project(rows, trips, source_drop=held)["removed_items"]], [11])
 
-    def test_trip_without_sheet_row_is_reported_with_amount_and_lock(self):
+    def test_trip_without_sheet_row_is_reported_with_amount(self):
         result = self.project([self.ready("KEEP1", "2026-10-20")], [
-            self.trip(9, "GONE1", "2026-09-10", info_editable=False),
+            self.trip(9, "GONE1", "2026-09-10"),
             self.trip(10, "KEEP1", "2026-10-20")])
         self.assertRegex(result["removed_items"][0].pop("source_fingerprint"), r"^[0-9a-f]{64}$")
         self.assertEqual(result["removed_items"], [{"trip_id": 9, "container": "GONE1", "event_date": "2026-09-10",
-            "month": "2026-09-01", "status": "confirmed", "amount_vnd": "5000000", "month_locked": True}])
+            "month": "2026-09-01", "status": "confirmed", "amount_vnd": "5000000"}])
         self.assertEqual(result["removed_count"], 1)
         self.assertEqual(result["items"], [])
 

@@ -9,7 +9,7 @@ Người dùng chốt: **lưu bảng giá thì chuyến đang theo bảng tự �
 | Chuyến | Khi lưu bảng giá |
 | --- | --- |
 | Đang theo bảng, đã tính vào sổ, tháng mở, tra được giá mới | **Tự đổi** trong cùng lệnh lưu, ghi Lịch sử trước → sau, phiếu thu phân bổ lại theo nợ cũ trước |
-| Đang theo bảng, tháng khóa | Không đổi. Báo số chuyến; mở khóa tháng rồi bấm "Áp lại giá mới" |
+| Đang theo bảng, tháng khóa | Không đổi. Báo số chuyến; bấm "Áp lại giá mới" nếu muốn đổi (không phải mở khóa từ 16/12/2026, [`BO-KHOA-THANG-01`](bo-khoa-thang-01.md)) |
 | Đang theo bảng, bảng mới không còn giá cho chuyến đó | Giữ giá đang ghi (không thành trống, không thành 0). Báo số chuyến |
 | Giá gõ tay hoặc lấy từ Sheet | Không đổi, chỉ tô "khác bảng" như cũ. Gõ tay vẫn thắng bảng |
 | Chưa có giá | Vẫn bấm "Điền giá theo bảng", vì đây là cộng thêm nợ mới |

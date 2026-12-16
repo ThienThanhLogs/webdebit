@@ -74,8 +74,8 @@ Người nhập: mỗi người nhập các dòng mình ghi (vắng thì chủ s
 1. Dòng "chưa rõ": mở sổ, xem Bảng thu và Lịch sử trước. Có rồi thì cột Đã nhập web ghi "đã có sẵn", không nhập lại.
 2. Ngày trên phiếu là ngày ở cột Ngày, không phải hôm nay. Nhập theo thứ tự nào cũng được: mỗi lần ghi phiếu, sổ chia lại mọi
    phiếu chưa hủy theo ngày phiếu ([`V7-SO`](decisions/v7-so.md), sửa 29/10/2026), kết quả như nhập đúng giờ.
-3. Phiếu thu ghi được cả ở tháng đã khóa. Giá, phụ phí, sửa chuyến của tháng đã khóa (web dừng qua cuối tháng thì tháng cũ
-   khóa theo mặc định) phải mở khóa tháng, sửa, rồi khóa lại (bài 7 của [bài làm thử](bai-thu-nhap-web.md)).
+3. Web dừng qua cuối tháng thì cứ nhập vào tháng cũ như thường: giá, phụ phí, chuyến, phiếu thu đều ghi được, không phải mở khóa
+   ([`BO-KHOA-THANG-01`](decisions/bo-khoa-thang-01.md)).
 4. Nhập xong dòng nào điền ngay cột Đã nhập web của dòng đó, để không ai nhập lần hai. Web báo "Tham chiếu trùng với phiếu
    khác trong sổ" thì dừng xem có ghi hai lần không; trùng thật thì Hủy phiếu, lý do "nhập trùng từ sổ tạm".
 

@@ -9,7 +9,7 @@ Người dùng chốt: **sổ có bảng giá thì máy tự điền giá theo b
 | Chuyến | Máy làm gì |
 | --- | --- |
 | Đã xác nhận, có container, chưa có đơn giá, tháng đang mở, bảng tra ra giá | **Tự điền** giá bảng (giá TT hay giá khách theo shipper như nút), phiếu thu phân bổ lại theo nợ cũ trước, ghi Lịch sử "Điền giá theo bảng", người làm "Máy (theo bảng giá)" |
-| Chưa có giá, tháng khóa | Không đụng. Mở khóa tháng rồi bấm "Điền giá theo bảng" như cũ |
+| Chưa có giá, tháng khóa | Máy không đụng. Người bấm "Điền giá theo bảng" (không phải mở khóa từ 16/12/2026, [`BO-KHOA-THANG-01`](bo-khoa-thang-01.md)) |
 | Chưa có giá, bảng không tra ra (ngoài ngày có giá, thiếu nơi đi, thiếu giá nhóm) | Để trống (không thành 0), ô vẫn hiện lý do |
 | Chuyến chờ kiểm | Không đụng |
 | Đã có giá (gõ tay, từ Sheet hay từ bảng) | Không đổi. Gõ tay vẫn thắng bảng; chuyến đang theo bảng vẫn tự đổi khi lưu bảng giá như `BANG-GIA-02` |

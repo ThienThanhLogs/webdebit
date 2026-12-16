@@ -103,7 +103,7 @@ const BaoCaoThangModel = (() => {
     ROAD_AMBIGUOUS_SOURCE: ['Booking bộ ghi container này hai lần', 'person'],
     ROAD_EARLY: ['Trước tháng 10/2026: chuyến bộ đã tính theo sổ gốc', 'book'],
     NEEDS_REVIEW: ['Khác thông tin với sổ, cần người xem', 'person'],
-    MONTH_LOCKED: ['Tháng đã khóa, cần người duyệt', 'person'],
+    MONTH_LOCKED: ['Tháng cũ, máy không tự thêm: duyệt ở Sổ khách', 'person'],
     NEXT_RUN: ['Đủ điều kiện; máy đưa vào ở lượt tới', 'machine'],
     IN_BOOK_OTHER_DATE: ['Sổ đã có chuyến này ở ngày khác', 'book'],
     FUTURE: ['Ngày chuyến sau hôm nay', 'machine'],

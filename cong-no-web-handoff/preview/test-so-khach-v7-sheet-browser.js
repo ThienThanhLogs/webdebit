@@ -65,9 +65,9 @@ test('chuyến mới hiện vàng; dòng khác hiện đỏ; duyệt lô giữ g
   ] };
 }));
 
-test('DUYET-TAI-HANG-01: chuyến mới khớp mặt hàng chỉ ghi "Tháng cũ đang khóa" khi tháng khóa thật và trước 10/2026', async () => withPage(async ({ page, shot }) => {
+test('DUYET-TAI-HANG-01: chuyến mới khớp mặt hàng chỉ ghi "Tháng cũ, máy không tự thêm" khi máy thấy tháng khóa và trước 10/2026', async () => withPage(async ({ page, shot }) => {
   // Cùng điều kiện với v7_inbox._auto_trips: máy chỉ bỏ qua tháng vừa khóa vừa trước 10/2026, còn lại là máy chưa tới lượt.
-  const cases = [['2026-08', 'Chờ máy duyệt'], ['2026-09', 'Tháng cũ đang khóa'], ['2026-10', 'Chờ máy duyệt'], [clock, 'Chờ máy duyệt']];
+  const cases = [['2026-08', 'Chờ máy duyệt'], ['2026-09', 'Tháng cũ, máy không tự thêm'], ['2026-10', 'Chờ máy duyệt'], [clock, 'Chờ máy duyệt']];
   for (const [month, why] of cases) {
     await viewMonth(page, month);
     assert.equal(await page.locator('tr.sheet-new .sheet-why').innerText(), why, month);
@@ -76,7 +76,7 @@ test('DUYET-TAI-HANG-01: chuyến mới khớp mặt hàng chỉ ghi "Tháng cũ
   assert.match(await page.locator('tr.sheet-new .sheet-why').getAttribute('title'), /sau lần đọc Sheet kế tiếp[\s\S]*bấm Duyệt/);
   await shot('cho-may-duyet');
 }, world => {
-  // Tháng 8 trước 10/2026 nhưng đang mở; tháng 10 khóa nhưng máy vẫn tự mở, dán, khóa lại (MAY-KHOA-01).
+  // Tháng 8 trước 10/2026 nhưng máy thấy mở; tháng 10 khóa nhưng máy vẫn tự mở, dán, khóa lại (MAY-KHOA-01).
   world.locks = [{ month: '2026-08-01', locked: false }, { month: '2026-09-01', locked: true }, { month: '2026-10-01', locked: true }];
   const row = (source_row, event_date) => ({ sync_state: 'NEW', source_row, book_match: 'COMMODITY_OK', event_date,
     container: `NEWU000000${source_row}`, carrier: 'WH', origin: 'A', destination: 'B' });
@@ -160,26 +160,14 @@ test('lệch ngày/booking: booking chỉ giữ bản đã ghi; Lấy Sheet đ�
   assert.equal(world.requests.filter(item => item.path === '/api/v7/sheet/resolve' && item.body.field === 'event_date').length, 0);
 }, dateBookingConflict));
 
-test('lệch ngày ở tháng khóa: Lấy Sheet không gửi lệnh, báo mở khóa', async () => withPage(async ({ page, world }) => {
-  await page.locator('[data-row="trip-11"] .sheet-diff').click();
-  await page.locator('.sheet-detail [data-sheet-field="event_date"][data-sheet-decision="use_sheet"]').click();
-  assert.match(await page.locator('.live-notice').innerText(), /Mở khóa tháng/);
-  await settled(page);
-  assert.equal(world.requests.length, 0);
-}, world => { dateBookingConflict(world); world.locks = [{ month: '2026-09-01', locked: true }]; world.trips[0].editable = false; world.trips[0].info_editable = false; }));
-
-test('lệch shipper ở tháng khóa: Lấy Sheet báo ngay trong khung, Giữ web vẫn gửi', async () => withPage(async ({ page, world }) => {
+test('BO-KHOA-THANG-01: lệch shipper ở tháng máy thấy khóa: Lấy Sheet gửi lệnh ngay, không bảo mở khóa', async () => withPage(async ({ page, world }) => {
   await page.locator('[data-row="trip-11"] .sheet-diff').click();
   await page.locator('.sheet-detail [data-sheet-field="shipper"][data-sheet-decision="use_sheet"]').click();
-  assert.match(await page.locator('.sheet-detail .sheet-detail-status').innerText(), /Mở khóa tháng/);
-  await settled(page);
-  assert.equal(world.requests.length, 0);
-  await page.locator('.sheet-detail [data-sheet-field="shipper"][data-sheet-decision="keep_web"]').click();
   await page.waitForFunction(() => !document.querySelector('[data-row="trip-11"].sheet-conflict'));
   await settled(page);
-  assert.deepEqual([world.requests.at(-1).path, world.requests.at(-1).body.decision], ['/api/v7/sheet/resolve', 'keep_web']);
+  assert.deepEqual(world.requests.map(item => [item.path, item.body.decision]), [['/api/v7/sheet/resolve', 'use_sheet']]);
 }, world => {
-  world.locks = [{ month: '2026-09-01', locked: true }]; world.trips[0].editable = false; world.trips[0].info_editable = false;
+  world.locks = [{ month: '2026-09-01', locked: true }];
   world.sheetSync = { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 1, items: [
     { sync_state: 'CONFLICT', source_row: 9, event_date: '2026-09-15', container: 'DEMU1234567', carrier: 'Tàu thử', shipper: 'Xe Sheet',
       origin: 'Nơi A', destination: 'Nơi B', existing_kind: 'trip', existing_id: 11, changed_fields: ['shipper'], existing_values: { shipper: null } },
@@ -227,7 +215,7 @@ test('Làm mới đọc Sheet ngay: đang lấy → xong thì tải lại sổ; 
 
 const removedTrip = (world, extra = {}) => {
   world.sheetSync = { ...world.sheetSync, removed_count: 1, removed_items: [{ source_fingerprint: 'c'.repeat(64), trip_id: 11, container: 'DEMU1234567',
-    event_date: '2026-09-15', month: '2026-09-01', status: 'confirmed', amount_vnd: '50000000', month_locked: false, ...extra }] };
+    event_date: '2026-09-15', month: '2026-09-01', status: 'confirmed', amount_vnd: '50000000', ...extra }] };
 };
 
 test('Sheet không còn dòng: báo trên dòng chuyến, Xóa trên web qua lệnh xóa có sẵn', async () => withPage(async ({ page, world, shot }) => {
@@ -258,24 +246,13 @@ test('Sheet không còn dòng: báo trên dòng chuyến, Xóa trên web qua l�
   assert.deepEqual(writes().map(([url, body]) => [url, body.rows]), [['/api/v7/rows/delete', [{ kind: 'trip', id: 11 }]]]);
 }, world => removedTrip(world)));
 
-test('Sheet không còn dòng: tháng khóa phải mở khóa trước; Giữ lưu server; bản chụp khác vẫn giữ, dòng liên quan đổi thì hiện lại', async () => withPage(async ({ page, world }) => {
-  await page.locator('.sheet-removed-delete').click();
-  const prompt = page.locator('.delete-prompt');
-  assert.match(await prompt.innerText(), /Tháng 9\/2026 đang khóa nên chưa xóa được/);
-  assert.equal(await prompt.locator('.confirm-delete').count(), 0);
-  await prompt.locator('.sheet-removed-unlock').click();
-  await page.locator('.lock-yes').click();
-  await page.waitForFunction(() => !document.querySelector('.delete-prompt'));
-  await settled(page);
-  assert.deepEqual(posts(world).map(([url, body]) => [url, body.month, body.locked]), [['/api/v7/months/lock', '2026-09-01', false]]);
+test('Sheet không còn dòng: Giữ lưu server; bản chụp khác vẫn giữ, dòng liên quan đổi thì hiện lại', async () => withPage(async ({ page, world }) => {
   await page.locator('.sheet-removed-keep').click();
   await page.waitForFunction(() => !document.querySelector('.sheet-removed'));
   assert.equal(await page.locator('.sheet-removed').count(), 0);
   assert.equal(await page.locator('.sheet-removed-strip').count(), 0);
   await settled(page);
-  assert.equal(posts(world).length, 2, 'Giữ lưu trên server');
-  await settled(page);
-  assert.equal(posts(world)[1][0], '/api/v7/sheet/tasks/keep');
+  assert.deepEqual(posts(world).map(([url]) => url), ['/api/v7/sheet/tasks/keep'], 'Giữ lưu trên server');
   await reload(page);
   await page.waitForSelector('.book-head');
   assert.equal(await page.locator('.sheet-removed').count(), 0, 'Giữ nhớ qua lần tải lại cùng bản chụp');
@@ -286,7 +263,7 @@ test('Sheet không còn dòng: tháng khóa phải mở khóa trước; Giữ l�
   removedTrip(world, { source_fingerprint: 'd'.repeat(64) });
   await reload(page);
   await page.waitForSelector('[data-row="trip-11"].sheet-removed');
-}, world => removedTrip(world, { month_locked: true })));
+}, world => removedTrip(world)));
 
 test('WEB-CHINH-01: chuyến bộ chờ chọn sổ hiện ở sổ ứng viên đầu, người nhập chọn sổ và xác nhận ngay trên Sổ khách', async () => withPage(async ({ page, world, shot }) => {
   const strip = page.locator('.road-choice-strip');

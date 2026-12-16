@@ -15,7 +15,7 @@ const MONTHS = Array.from({ length: 9 }, (_, index) => shift(todayMonth.slice(0,
 const endOf = index => String((index + 1) * 125000000);
 const dots = value => value.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
-// Sổ 9 tháng, mỗi tháng 30 chuyến đã có giá; chỉ tháng hiện tại mở khóa; mặc định của trang (không ?month=).
+// Sổ 9 tháng, mỗi tháng 30 chuyến đã có giá; mặc định của trang (không ?month=).
 function nineMonths(world) {
   world.month = null;
   world.locks = [];
@@ -43,17 +43,16 @@ test('Sổ 9 tháng: lúc mở chỉ một tháng (tháng hiện tại) với d�
   // Dòng tóm tắt: Nợ đầu tháng, Phát sinh, Khách trả, Còn nợ cuối tháng, số lấy nguyên từ GET. SO-GON-08 gói 8: dấu + và − vẽ
   // bằng CSS sát số (chỉ để nhìn), không nằm trong chữ; dòng cộng không còn dấu "=".
   assert.match(list[0].bar, new RegExp(`Nợ đầu tháng 0\\s*Phát sinh 30\\.000\\.000\\s*Khách trả 0\\s*Còn nợ cuối tháng ${dots(endOf(8))}`));
-  assert.equal(await page.locator('.month-lock').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.month-lock, .month-chip.locked, .chip-lock').count(), 0, 'BO-KHOA-THANG-01: không còn ổ khóa tháng');
   assert.equal(await page.locator('.month-toggle, table.month-collapsed').count(), 0);
   // 9 tháng × 30 chuyến: lúc mở chỉ vẽ 30 dòng.
   assert.equal(await page.locator('.trip-list tr[data-row]').count(), 30);
   assert.equal(await page.locator('.month-chip.on[aria-current="true"]').getAttribute('data-month'), MONTHS[8]);
-  // Thanh chip thay danh sách tháng bên phải: 9 chip, còn nợ rút gọn, tháng khóa có dấu khóa.
+  // Thanh chip thay danh sách tháng bên phải: 9 chip, còn nợ rút gọn.
   const chips = await page.locator('.month-chip').allInnerTexts();
   assert.equal(chips.length, 9);
   assert.doesNotMatch(chips[0], /125 triệu/);
   assert.doesNotMatch(chips[7], /1 tỷ/);
-  assert.equal(await page.locator('.month-chip.locked').count(), 8);
   assert.equal(await page.locator('.months-nav').count(), 0);
 }, nineMonths));
 
@@ -195,8 +194,6 @@ test('SK-C1 + THANH-THANG-01: thanh tháng chia nhóm năm, năm cũ gom lại, 
   const bar = (await page.locator(`#thang-${now} .month-stats`).innerText()).replace(/\s+/g, ' ');
   // SO-GON-08 gói 8: dấu + và − là chữ CSS sát số (chỉ để nhìn), không nằm trong chữ của khối.
   assert.match(bar, /^Nợ đầu tháng 2\.000\.000 Phát sinh 0 Khách trả 0 Còn nợ cuối tháng 2\.000\.000 đ$/);
-  // SK-N11: tháng hiện tại mở; tháng cũ khóa thì nút điều chỉnh tắt có chữ lý do.
-  assert.equal(await page.locator(`#thang-${now} .month-lock`).getAttribute('title'), `Đang mở · bấm để khóa tháng ${Number(now.slice(5, 7))}/${now.slice(0, 4)}`);
   await shot('sk-c1-thang-hien-tai');
   // Bấm nút năm hiện tại: nhóm thu lại (chip ẩn, sổ không vẽ lại), bấm lần nữa thì mở ra.
   const nowYear = page.locator(`.month-year[data-year="${yearOf(now)}"]`);
@@ -211,7 +208,7 @@ test('SK-C1 + THANH-THANG-01: thanh tháng chia nhóm năm, năm cũ gom lại, 
   if (await secondYear.getAttribute('aria-expanded') === 'false') await secondYear.click();
   await page.locator(`.month-chip[data-month="${second}"]`).click();
   await page.waitForFunction(id => document.querySelector(`.month-chip[data-month="${id}"]`)?.getAttribute('aria-current') === 'true', second);
-  assert.equal(await page.locator(`#thang-${second} .add-month-adjustment`).getAttribute('title'), 'Tháng đang khóa, mở khóa trước');
+  assert.equal(await page.locator(`#thang-${second} .add-month-adjustment`).isDisabled(), false, 'tháng cũ điều chỉnh được như tháng này');
 }, world => {
   world.month = null;
   world.locks = [];

@@ -45,7 +45,7 @@ Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, 
 
 1. Trên Sheet hoặc Excel, chọn một cột giá nhiều dòng (đúng thứ tự chuyến như trên sổ web), Ctrl+C.
 2. Trên Sổ khách, đứng ở ô giá của chuyến đầu tiên, Ctrl+V.
-3. Khung xem lại hiện từng chuyến và nợ trước → sau. Kiểm từng dòng. Dòng nào bị bỏ qua (tháng khóa, chuyến chờ kiểm, dòng sổ gốc) thì khung nói rõ.
+3. Khung xem lại hiện từng chuyến và nợ trước → sau. Kiểm từng dòng. Dòng nào bị bỏ qua (chuyến chờ kiểm, dòng sổ gốc) thì khung nói rõ.
 4. Bấm ghi.
 
 Đạt khi: đúng chuyến nhận đúng giá; không chuyến nào bị lệch dòng.
@@ -78,9 +78,9 @@ Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, 
 | Khách gửi ảnh chuyển khoản trong Zalo | Mở sổ của khách, bấm **+ Ghi phiếu thu** (bài 5), gõ ngày, số tiền, tham chiếu theo ảnh. Trang Thu chi chỉ quản lý ([`QUYEN-01`](decisions/quyen-01.md), từ 30/11/2026) |
 | Cấn trừ giữa hai sổ | Khung Ghi phiếu thu, hình thức CẤN TRỪ, chọn sổ lấy tiền. Cần ngày cụ thể |
 
-## Bài 7 — Sửa ở tháng đã khóa (chỉ khi có ca thật)
+## Bài 7 — Sửa ở tháng cũ (chỉ khi có ca thật)
 
-Mặc định chỉ tháng hiện tại mở. Tháng khóa thì giá, phụ phí, chuyến chỉ đọc; bốn ô chữ (nơi đi, nơi đến, shipper, hãng tàu) vẫn sửa được. Sửa giá hay phụ phí chuyến tháng cũ: bấm ổ khóa ("Đã khóa") của tháng đó, chọn **Mở khóa tháng N**, sửa, rồi bấm ổ khóa lần nữa, chọn **Khóa tháng N**. Phiếu thu thì ghi được cả ở tháng khóa, không cần mở. Riêng tháng 11: tối 30/11 máy sẽ mở sẵn tháng 11 ở các sổ còn chuyến chưa giá, tới 15/12 thì khóa lại ([runbook](v7-deploy-runbook.md#giữ-tháng-11-mở-ở-sổ-còn-chuyến-chưa-giá-web-chinh-01--chưa-chạy)).
+Chọn tháng cũ ở dải tháng rồi sửa giá, phụ phí, ngày hay chuyến như tháng này; không phải mở khóa ([`BO-KHOA-THANG-01`](decisions/bo-khoa-thang-01.md), từ 16/12/2026). Web ghi ngay, nên nhìn tên tháng ở đầu bảng trước khi gõ. Sửa nhầm thì mở **Lịch sử** xem số cũ rồi gõ lại.
 
 ## Bài 8 — Chuyến bộ chờ chọn sổ (chỉ khi có)
 
@@ -108,7 +108,7 @@ Người nhập điền, chủ sổ giữ. Không ghi tên khách hay số tiề
 | 4 Phụ phí | | | |
 | 5 Phiếu thu | | | |
 | 6 Kiểu phiếu khác | | | |
-| 7 Tháng khóa | | | |
+| 7 Tháng cũ | | | |
 | 8 Chuyến bộ chọn sổ | | | |
 | 9 Hai người cùng sổ | | | |
 

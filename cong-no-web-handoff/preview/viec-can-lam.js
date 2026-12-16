@@ -249,7 +249,7 @@
     if (inbox.action) return;
     const ledger = inbox.details.get(inbox.open);
     const row = ledger?.sheet_sync?.removed_items?.find(r => r.trip_id === id);
-    if (!row || row.month_locked || !Number.isInteger(ledger.version)) return;
+    if (!row || !Number.isInteger(ledger.version)) return;
     const counted = row.status === 'confirmed' ? row.amount_vnd : '0';
     if (counted == null) return;
     const preview = `Còn nợ ${F.full(ledger.total_outstanding_vnd)} → ${F.full(globalThis.InboxTable.changePreview(ledger.total_outstanding_vnd, counted, '0'))}.`;
@@ -389,7 +389,7 @@
   }
 
   // Ghi lần lượt; lệnh sau dùng phiên bản lệnh trước trả về. Mất mạng: giữ nguyên lệnh chưa rõ (cùng khóa), Thử lại không ghi trùng.
-  // Lỗi giữa chừng (sổ vừa đổi, tháng vừa khóa…): dừng, báo đã ghi bao nhiêu, đọc lại sổ; chuyến còn lại vẫn ở danh sách.
+  // Lỗi giữa chừng (sổ vừa đổi…): dừng, báo đã ghi bao nhiêu, đọc lại sổ; chuyến còn lại vẫn ở danh sách.
   async function writePriceBatch(a) {
     inbox.undo = null;
     const total = a.tasks.length;

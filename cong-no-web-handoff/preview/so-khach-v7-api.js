@@ -19,7 +19,6 @@
   const routes = {
     paste: ['/api/v7/trips/paste', ['debt_month', 'trips']],
     price: ['/api/v7/trips/price', ['trip_id', 'unit_price_vnd', 'other_fee_vnd']],
-    tripAdjust: ['/api/v7/trips/adjust', ['trip_id', 'new_amount_vnd', 'field', 'new_value_vnd', 'note']],
     monthAdjust: ['/api/v7/months/adjust', ['debt_month', 'amount_vnd', 'note']],
     monthAdjustDelete: ['/api/v7/months/adjust/delete', ['adjustment_id']],
     monthAdjustEdit: ['/api/v7/months/adjust/edit', ['adjustment_id', 'amount_vnd', 'note']],   // SUA-DC-THANG-01
@@ -29,9 +28,8 @@
     // CHUNG-TU-01: ảnh chứng từ gắn phiếu đã ghi; ảnh gửi base64, không đổi số tiền.
     imageAttach: ['/api/v7/receipts/images', ['pid', 'content_type', 'data_base64']],
     imageRemove: ['/api/v7/receipts/images/remove', ['image_id', 'reason']],
-    lock: ['/api/v7/months/lock', ['month', 'locked']],
     tripReview: ['/api/v7/trips/review', ['trip_id', 'decision', 'reason']],
-    // NHAP-SHEET-01: sửa một ô / xóa hẳn, mọi tháng kể cả tháng khóa; value luôn là chuỗi.
+    // NHAP-SHEET-01: sửa một ô / xóa hẳn, ở mọi tháng; value luôn là chuỗi.
     tripInfo: ['/api/v7/trips/info', ['trip_id', 'field', 'value']],
     tripDelete: ['/api/v7/trips/delete', ['trip_id']],
     tripDomestic: ['/api/v7/trips/domestic', ['trip_id', 'domestic_vnd']],   // COT-CUOC-TAU-01: cước nội địa, không tính nợ
@@ -503,7 +501,7 @@
     }
     // GIA-O-01 (B): chuỗi lệnh cùng loại trên sổ đang mở (dán cột giá). Lệnh sau dùng phiên bản lệnh trước trả về; đọc lại sổ
     // một lần ở cuối. Mất mạng: `pending` giữ đúng lệnh chưa rõ (cùng khóa), `series` giữ phần còn lại; retry() gửi lại lệnh đó
-    // rồi đi tiếp. Lệnh lỗi (sổ vừa đổi, tháng vừa khóa…): dừng, đọc lại sổ. Trả {status: saved|stopped|unknown, done, total}.
+    // rồi đi tiếp. Lệnh lỗi (sổ vừa đổi…): dừng, đọc lại sổ. Trả {status: saved|stopped|unknown, done, total}.
     let series = null, running = null;
     // Một vòng ghi một lúc: Thử lại (hay bấm đúp) trong lúc vòng đang chạy chỉ chờ vòng đó, không chạy vòng thứ hai trên cùng
     // `series` (hai vòng cùng tăng chỉ số sẽ bỏ sót một chuyến mà vẫn báo đã ghi đủ).
@@ -681,8 +679,8 @@
       return data;
     }
     // NUT-XOA-DONG-02: số tháng trước → sau khi xóa các dòng `rows` (hoặc hủy một phiếu: [{kind:'receipt', pid}]). Máy chủ chạy
-    // đúng lệnh xóa/hủy rồi hoàn tác, không ghi gì: không đổi phiên bản sổ, không cần giữ khóa. Lỗi của lệnh thật (tháng khóa,
-    // sổ vừa đổi) ném ra với `code` của máy chủ để hộp hỏi hiện trước khi bấm.
+    // đúng lệnh xóa/hủy rồi hoàn tác, không ghi gì: không đổi phiên bản sổ, không cần giữ khóa. Lỗi của lệnh thật (sổ vừa đổi)
+    // ném ra với `code` của máy chủ để hộp hỏi hiện trước khi bấm.
     async function previewDelete(rows) {
       if (queueRun) await queueRun;   // lệnh ghi nền chưa xong thì phiên bản sổ chưa phải bản mới
       if (snapshot?.status !== 'active') throw Error('Khách chưa có số dư đầu hiệu lực.');
