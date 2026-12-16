@@ -24,7 +24,9 @@
         button.setAttribute('aria-expanded', 'false');
         return;
       }
-      const sheetFields = ['carrier', 'shipper', 'event_date', 'origin', 'destination', 'booking'].map(field => {
+      // Ô khác nhau đứng trước, mỗi ô đặt chữ trên web cạnh chữ trên Sheet; các ô giống nhau gom một dòng chữ nhạt bên dưới.
+      const changedFields = [], sameFields = [];
+      for (const field of ['carrier', 'shipper', 'event_date', 'origin', 'destination', 'booking']) {
         const value = field === 'event_date' ? dateText(trip.event_date) : trip[field] || '–';
         const changed = resolvableSheetFields.has(field) && (trip.changed_fields || []).includes(field);
         const webValue = field === 'event_date' ? dateText(trip.existing_values?.[field]) : trip.existing_values?.[field] || '–';
@@ -32,9 +34,14 @@
         const actions = !changed ? '' : field === 'booking'
           ? `<small class="sheet-choice-hint">Sheet sửa booking sau khi chuyến đã vào sổ. Sổ giữ booking cũ, tiền không đổi.</small><div class="sheet-choice-actions"><button type="button" data-sheet-decision="keep_web" data-sheet-field="booking">Đã xem, hết báo</button></div>`
           : `<div class="sheet-choice-actions"><button type="button" data-sheet-decision="keep_web" data-sheet-field="${escape(field)}">Giữ web</button><button type="button" data-sheet-decision="use_sheet" data-sheet-field="${escape(field)}">Lấy Sheet</button></div>`;
-        return `<div class="sheet-detail-field${changed ? ' sheet-value-conflict' : ''}"><span class="sheet-detail-label">${escape(sheetFieldLabel(field))}</span>${changed ? `<span class="sheet-detail-web">Web: ${escape(webValue)}</span><strong>Sheet: ${escape(value)}</strong>${actions}` : `<strong>${escape(value)}</strong>`}</div>`;
-      }).join('');
-      const detailRow = `<tr class="sheet-detail"><td colspan="${spanOf(tableRow)}"><div class="sheet-detail-content"><div class="sheet-detail-heading"><strong>↳ Dữ liệu từ Sheet</strong><span>${escape(trip.container)}</span></div><div class="sheet-detail-fields">${sheetFields}</div><p class="sheet-detail-status" role="status" hidden></p></div></td></tr>`;
+        if (changed) changedFields.push(`<div class="sheet-detail-field sheet-value-conflict"><span class="sheet-detail-label">${escape(sheetFieldLabel(field))}</span>`
+          + `<div class="sheet-detail-pair"><span class="sheet-detail-web">Web: <b>${escape(webValue)}</b></span><span class="sheet-detail-new">Sheet: <b>${escape(value)}</b></span></div>${actions}</div>`);
+        else sameFields.push(`<span>${escape(sheetFieldLabel(field))}: ${escape(value)}</span>`);
+      }
+      const info = tableRow.classList.contains('sheet-info');
+      const heading = info ? 'Chỉ đổi thông tin, tiền không đổi' : 'Sheet ghi khác sổ, cần chọn';
+      const detailRow = `<tr class="sheet-detail${info ? ' sheet-info' : ''}"><td colspan="${spanOf(tableRow)}"><div class="sheet-detail-content"><div class="sheet-detail-heading"><strong>↳ ${heading}</strong><span>${escape(trip.container)}</span></div>`
+        + `<div class="sheet-detail-fields">${changedFields.join('')}</div>${sameFields.length ? `<p class="sheet-detail-same"><span>Các ô khác trên Sheet</span>${sameFields.join('')}</p>` : ''}<p class="sheet-detail-status" role="status" hidden></p></div></td></tr>`;
       tableRow.insertAdjacentHTML('afterend', detailRow);
       button.textContent = 'Đóng';
       button.setAttribute('aria-expanded', 'true');

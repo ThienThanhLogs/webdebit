@@ -29,3 +29,12 @@ Thay (1). Người dùng chọn phương án A (chat, 25/11/2026), vì từ 1/12
 3. Nút ở thanh bảng chuyến ("Ẩn n cột phí trống" / "Hiện n cột phí trống") chỉ đổi tạm cho tháng đang xem; đổi tháng hay tải lại thì về mặc định. **Không nhớ theo trình duyệt** nữa: mọi máy thấy cùng một bảng.
 
 ĐÃ CHỐT. Chỉ đổi cách hiện; (2), (3) và dòng phụ phí, tiền, số dư, phân bổ, quyền ghi không đổi.
+
+## Sửa đổi 17/12/2026: lựa chọn cột phí giữ qua các tháng
+
+Thay phần "đổi tháng thì về mặc định" ở (3) của sửa đổi 25/11/2026. Bản soát UX người dùng gửi nêu đối chiếu hai tháng phải bấm lại nút vì bộ cột đổi theo tháng.
+
+1. Bấm "Ẩn n cột phí trống" hay "Hiện n cột phí trống" thì mọi tháng của lần mở sổ này theo lựa chọn đó, tới khi tải lại trang. Chưa bấm thì mỗi tháng theo mặc định cũ.
+2. Vẫn không nhớ theo trình duyệt. Phụ phí phát sinh cần xem luôn nằm ở ô Khác, cột này không bao giờ ẩn.
+
+ĐÃ CHỐT. Chỉ đổi cách hiện.

@@ -1,0 +1,204 @@
+/* Trình duyệt (Playwright) cho đợt đối soát 17/12/2026 (SO-GON-08): câu báo nói đúng phạm vi tháng, khoản chưa tính khách
+ * không mang dấu cộng, kỳ ghi sổ của phiếu sổ gốc, menu ⋯, lựa chọn cột phí giữ qua các tháng, nhãn khác Sheet không đụng tiền.
+ * Máy chủ giả, số giả, không chạm DB. */
+const { test } = require('./shared-browser.js');
+const assert = require('node:assert/strict');
+const { withPage, posts, settled } = require('./so-khach-v7-browser-world');
+
+const text = async locator => (await locator.innerText()).replace(/\s+/g, ' ').trim();
+const goMonth = async (page, key) => {
+  await page.locator(`.month-chip[data-month="${key}"]`).click();
+  await page.locator(`#thang-${key}`).waitFor();
+};
+const trip = (world, id, month, day, price, extra = {}) => ({ ...world.trips[0], id, month: `${month}-01`, container: `DEMU70000${id}`,
+  event_date: `${month}-${day}`, unit_price_vnd: price, amount_vnd: price, is_missing_price: price === null, ...extra });
+const legacyPay = (id, month, raw, amount) => ({ id, month: `${month}-01`, kind: 'receipt', source_total_vnd: amount, editable: true,
+  display: { row: 200 + id, raw_date: raw, flags: [] } });
+
+test('Câu báo thiếu giá nói đúng phạm vi tháng, còn tháng khác thì có nút mở đúng tháng; hết cả sổ mới nói "không còn"', async () => withPage(async ({ page }) => {
+  const bar = page.locator('.loc-bar');
+  // Tháng đang xem sạch: chỉ nói cho tháng đó, kèm tháng còn và nút đi tới.
+  await goMonth(page, '2026-12');
+  await page.evaluate(() => scrollTo(0, 0));
+  assert.match(await text(bar), /^T12\/2026 không có chuyến thiếu đơn giá\. T10\/2026 còn 2 chuyến, cả sổ còn 3 Xem T10\/2026 ›/);
+  await bar.locator('.loc-go').click();
+  await page.locator('#thang-2026-10').waitFor();
+  assert.deepEqual(await page.locator('tr.loc-hit').evaluateAll(rows => rows.map(row => row.dataset.row)), ['legacy-23', 'trip-12']);
+  // "Đến dòng tiếp" đi hết tháng này thì sang tháng kế còn thiếu, đúng dòng.
+  for (const [month, row] of [['2026-10', 'trip-12'], ['2026-09', 'legacy-21'], ['2026-10', 'legacy-23']]) {
+    await bar.locator('.loc-next').click();
+    await page.locator(`#thang-${month} tr[data-row="${row}"]`).waitFor();
+    await page.waitForFunction(key => {
+      const box = document.querySelector(`tr[data-row="${key}"]`).getBoundingClientRect();
+      return box.top > 0 && box.bottom < window.innerHeight;
+    }, row);
+  }
+  // Dòng sổ gốc không có đơn giá nhưng có Thành tiền: nói rõ số trên màn đang gồm gì.
+  assert.match(await text(bar), /^2 chuyến thiếu đơn giá ở T10\/2026, 1 chưa cộng vào Phát sinh, 1 tính theo Thành tiền của sổ gốc · 1 ở tháng khác/);
+  assert.match(await page.locator('.month-missing').getAttribute('title'), /1 chưa cộng vào Phát sinh, 1 tính theo Thành tiền của sổ gốc/);
+}, world => {
+  world.query = '&loc=thieu-gia';
+  world.todayMonth = '2026-12-01';
+  world.trips.push(trip(world, 12, '2026-10', '05', null), trip(world, 13, '2026-12', '02', '7000000'));
+  const bare = structuredClone(world.legacy[0]);
+  world.legacy.push({ ...bare, id: 23, month: '2026-10-01', source_total_vnd: '9000000', display: { ...bare.display, container: 'OLDU0000023', date: '2026-10-08' },
+    current: { ...bare.current, container: 'OLDU0000023', event_date: '2026-10-08', counted_vnd: '9000000', month: '2026-10-01' } });
+}));
+
+test('Nhập đơn giá cho chuyến cuối cùng còn thiếu: câu báo đổi sang "không còn ở tháng nào"', async () => withPage(async ({ page }) => {
+  const bar = page.locator('.loc-bar');
+  assert.match(await text(bar), /^1 chuyến thiếu đơn giá ở T9\/2026/);
+  await page.locator('tr[data-row="trip-12"] td.missing').click();
+  const input = page.locator('tr[data-row="trip-12"] input').last();
+  await input.fill('4000000');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  await page.waitForFunction(() => /không còn/.test(document.querySelector('.loc-bar')?.innerText ?? ''));
+  assert.match(await text(bar), /^Sổ này không còn chuyến thiếu đơn giá ở tháng nào\./);
+  assert.equal(await page.locator('.month-missing').count(), 0);
+}, world => {
+  world.query = '&loc=thieu-gia';
+  world.todayMonth = '2026-09-01';
+  world.legacy.shift();
+  world.trips.push(trip(world, 12, '2026-09', '20', null));
+}));
+
+test('Phụ phí phát sinh: chưa tính, lệch và không tính khách đọc được ngay trên dòng; chỉ khoản chênh mang dấu cộng', async () => withPage(async ({ page, world }) => {
+  const other = id => page.locator(`tr[data-row="trip-${id}"] td.fee`).last();
+  assert.equal(await text(page.locator('tr[data-row="trip-11"] .ps-chip')), 'chưa tính 3.000.000');
+  assert.match(await page.locator('tr[data-row="trip-11"] .ps-chip').getAttribute('aria-label'), /chưa tính/i);
+  // Khoản đã thu đứng riêng, khoản lệch có chữ trước số.
+  assert.equal(await text(page.locator('tr[data-row="trip-12"] .ps-chip')), 'lệch +2.000.000');
+  assert.match(await text(other(12)), /500\.000$/);
+  assert.equal(await text(other(13)), 'không tính');
+  assert.match(await other(13).getAttribute('title'), /1\.500\.000.*Không tính khách/);
+  assert.equal(await text(other(14)), '–');
+  // Nhãn không đổi số tiền của dòng.
+  assert.match(await text(page.locator('tr[data-row="trip-11"]')), / 3\.000\.000 50\.000\.000$/);
+  // Đến cont: nhãn cam không nằm dưới cột Thành tiền ghim, kể cả khung hẹp.
+  await page.setViewportSize({ width: 1000, height: 560 });
+  await page.locator('.ps-next').click();
+  await page.locator('.ps-pop').waitFor();
+  assert.equal(await page.evaluate(() => {
+    const chip = document.querySelector('.ps-chip[aria-expanded="true"]'), box = chip.getBoundingClientRect();
+    return box.right <= chip.closest('tr').lastElementChild.getBoundingClientRect().left + 1;
+  }), true, 'nhãn lộ hết, không bị cột ghim che');
+  assert.deepEqual(posts(world), []);
+}, world => {
+  world.todayMonth = '2026-09-01';
+  world.feeColumns = [1, 2, 3];
+  world.trips.push(trip(world, 12, '2026-09', '16', '7000000', { fee_lines: [{ id: 610, fee_type_id: 7, amount_vnd: '500000', note: null }], other_fee_vnd: '500000', amount_vnd: '7500000' }),
+    trip(world, 13, '2026-09', '17', '7000000'), trip(world, 14, '2026-09', '18', '7000000'));
+  const ask = (id, status, ps, web) => ({ key: `k${id}`, source_row: id, container: `DEMU70000${id}`, date: '2026-09-15', month: '2026-09', bill_month: '09/2026', ps_source: 'PS T9',
+    target_kind: 'trip', target_id: id, status, keepable: true, ps_total: ps, web_total: web, before: [], after: [], message: '', source_fingerprint: String(id % 10).repeat(64) });
+  world.psFees = { snapshot_sha256: 'b'.repeat(64), ready_count: 0, ready: [], review_count: 2,
+    review: [ask(11, 'WEB_NO_FEE', '3000000', '0'), ask(12, 'TOTAL_DIFF', '2500000', '500000')],
+    waived: [{ target_kind: 'trip', target_id: 13, ps_total: '1500000' }] };
+}));
+
+test('Phiếu sổ gốc ngày khác tháng: ghi kỳ ghi sổ, chỉ hỏi khi ngày có thể đảo; không tự đổi ngày', async () => withPage(async ({ page, world }) => {
+  const rows = page.locator('.pay-list tr.pay-row');
+  assert.equal(await page.locator('.pay-list thead th').first().innerText(), 'Ngày thu');
+  // Ngày serial 46032 = 10/01/2026: đảo lại là 01/10/2026, sau tháng ghi sổ. Web giữ ngày của Sheet và chỉ hỏi.
+  assert.match(await text(rows.nth(0)), /^10\/01\/2026 .*kỳ ghi sổ T9\/2026 ngày có thể là 01\/10\/2026\?/);
+  // Chữ người gõ "1/10/2026 tt": đọc được ngày, không nghi đảo.
+  assert.match(await text(rows.nth(1)), /^01\/10\/2026 .*kỳ ghi sổ T9\/2026/);
+  assert.equal(await rows.nth(1).locator('.pay-swap').count(), 0);
+  // Ngày nằm trong tháng: không thêm chữ nào.
+  assert.equal(await rows.nth(2).locator('.pay-period').count(), 0);
+  assert.deepEqual(posts(world), []);
+}, world => {
+  world.todayMonth = '2026-09-01';
+  world.legacy.push(legacyPay(31, '2026-09', '46032', '1000000'), legacyPay(32, '2026-09', '1/10/2026 tt', '2000000'), legacyPay(33, '2026-09', '15/9/2026', '3000000'));
+}));
+
+test('Còn nợ hiện tại ở đầu sổ, số cuối tháng ghi rõ tháng; menu ⋯ đóng khi Esc, bấm ra ngoài hoặc đổi tháng', async () => withPage(async ({ page }) => {
+  assert.match(await text(page.locator('.book-head .head-item.total')), /^Còn nợ hiện tại 12\.345\.000 đ$/);
+  assert.equal(await page.locator('.page-more .head-item').count(), 0);
+  assert.match(await text(page.locator('.month-end')), /^Còn nợ cuối T9\/2026 /);
+  const more = page.locator('.page-more'), open = () => more.evaluate(node => node.open);
+  await more.locator('summary').click();
+  assert.equal(await open(), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await open(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.matches('.page-more > summary')), true);
+  await more.locator('summary').click();
+  await page.locator('.month-end').click();
+  assert.equal(await open(), false, 'bấm ra ngoài');
+  await more.locator('summary').click();
+  await goMonth(page, '2026-10');
+  assert.equal(await open(), false, 'đổi tháng');
+  assert.match(await text(page.locator('.month-end')), /^Còn nợ cuối T10\/2026 /);
+  assert.match(await text(page.locator('.book-head .head-item.total')), /12\.345\.000 đ$/);
+}, world => {
+  world.todayMonth = '2026-09-01';
+  world.total = '12345000';
+  world.trips.push(trip(world, 12, '2026-10', '05', '7000000'));
+}));
+
+test('Lựa chọn cột phí giữ qua các tháng; nút VAT nói trạng thái của tháng đang xem', async () => withPage(async ({ page }) => {
+  const heads = () => page.locator('.ledger-head th').allTextContents();
+  const vat = () => page.locator('.vat-settings-open').innerText();
+  await goMonth(page, '2026-12');
+  assert.equal(await vat(), 'VAT 8% · Đơn giá');
+  const now = await heads();
+  assert.ok(now.includes('Neo') && now.includes('Ghép'), 'tháng hiện tại hiện đủ cột phí');
+  await page.locator('.fee-cols-toggle').click();
+  assert.equal((await heads()).includes('Neo'), false);
+  await goMonth(page, '2026-10');
+  assert.equal((await heads()).includes('Neo'), false, 'tháng khác giữ lựa chọn ẩn');
+  assert.equal(await vat(), 'VAT 8% · Tắt');
+  await page.locator('.fee-cols-toggle').click();
+  assert.equal((await heads()).includes('Neo'), true);
+  await goMonth(page, '2026-12');
+  assert.equal((await heads()).includes('Neo'), true, 'tháng khác giữ lựa chọn hiện');
+  await goMonth(page, '2026-10');
+  assert.equal((await heads()).includes('Neo'), true);
+}, world => {
+  world.todayMonth = '2026-12-01';
+  world.feeColumns = [1, 2, 3];
+  world.vat = [{ from_month: '2026-12-01', base: 'price' }];
+  world.trips.push(trip(world, 12, '2026-10', '05', '7000000'), trip(world, 13, '2026-12', '05', '7000000'));
+}));
+
+test('Khác Sheet chỉ ở booking: nhãn nói tiền không đổi, không tô màu cảnh báo tiền; chi tiết đưa ô khác lên trước', async () => withPage(async ({ page }) => {
+  const info = page.locator('tr[data-row="trip-11"]'), decide = page.locator('tr[data-row="trip-12"]');
+  assert.match(await text(info.locator('.sheet-tag')), /^Booking đổi Xem Tiền không đổi$/);
+  assert.match(await text(decide.locator('.sheet-tag')), /^KHÁC: ngày Xem$/);
+  assert.equal(await info.evaluate(node => node.classList.contains('sheet-info')), true);
+  assert.equal(await decide.evaluate(node => node.classList.contains('sheet-info')), false);
+  const ink = row => row.locator('.sheet-tag').evaluate(node => getComputedStyle(node).color);
+  assert.notEqual(await ink(info), await ink(decide));
+  await info.locator('.sheet-diff').click();
+  const detail = page.locator('.sheet-detail');
+  await detail.waitFor();
+  assert.match(await text(detail), /Chỉ đổi thông tin, tiền không đổi/);
+  assert.match(await text(detail.locator('.sheet-detail-pair').first()), /^Web: BK-1 Sheet: BK-2$/);
+  // Ô khác nhau đứng trước các ô giống nhau, kể cả khi đọc theo thứ tự trong trang.
+  assert.equal(await detail.evaluate(node => {
+    const pair = node.querySelector('.sheet-detail-pair'), same = node.querySelector('.sheet-detail-same');
+    return !same || Boolean(pair.compareDocumentPosition(same) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }), true);
+}, world => {
+  world.todayMonth = '2026-09-01';
+  world.trips[0].booking = 'BK-1';
+  world.trips.push(trip(world, 12, '2026-09', '16', '7000000'));
+  const conflict = (row, fields, was, now) => ({ ...row, source_row: row.id, sync_state: 'CONFLICT', sync_reason: 'DIFFERENT_FIELDS', changed_fields: fields,
+    existing_kind: 'trip', existing_id: row.id, existing_values: was, ...now });
+  world.sheetSync = { snapshot_sha256: 'a'.repeat(64), new_count: 0, conflict_count: 2, items: [
+    conflict(world.trips[0], ['booking'], { booking: 'BK-1' }, { booking: 'BK-2' }),
+    conflict(world.trips[1], ['event_date'], { event_date: '2026-09-16' }, { event_date: '2026-09-14' })] };
+}));
+
+test('STT sổ gốc không tăng dần: có chú thích không thiếu dòng; STT tăng dần thì không', async () => withPage(async ({ page }) => {
+  assert.match(await text(page.locator('#thang-2026-09 .trip-toolbar')), /STT nhảy số theo sổ gốc, không thiếu dòng/);
+  assert.equal(await page.locator('#thang-2026-09 .trip-list tr[data-row]').count(), 4);
+  await goMonth(page, '2026-10');
+  assert.equal(await page.locator('.stt-order').count(), 0);
+}, world => {
+  world.todayMonth = '2026-09-01';
+  const base = structuredClone(world.legacy[1]);
+  world.legacy[1].display.stt = '7';
+  world.legacy.push({ ...base, id: 24, display: { ...base.display, row: 7, stt: '2', container: 'OLDU0000024' }, current: { ...base.current, container: 'OLDU0000024' }, fee_lines: [{ ...base.fee_lines[0], id: 524 }] });
+  world.trips.push(trip(world, 12, '2026-10', '05', '7000000'));
+}));

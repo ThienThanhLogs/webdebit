@@ -167,7 +167,7 @@ test('Esc đóng mọi dòng hỏi trong bảng, không gửi lệnh, tiêu đi�
   assert.equal(await panel.isVisible(), true, 'Esc của hộp hỏi không đóng Lịch sử');
   await page.keyboard.press('Escape');
   await panel.waitFor({ state: 'hidden' });
-  assert.equal(await focused(page), 'BUTTON.history-toggle');
+  assert.equal(await page.evaluate(() => document.activeElement.matches('.page-more > summary')), true);
 }, world => {
   moreTrips(world);
   world.receipts.push({ id: 1, pid: 'PH-001', date: '2026-09-25', method: 'THU TIỀN', amount_vnd: '1000000', reference: null,
@@ -187,6 +187,7 @@ test('Lịch sử nạp riêng: mở sổ không gọi; mở khung gọi một l
   await page.keyboard.press('Escape');
   await panel.waitFor({ state: 'hidden' });
   await page.keyboard.press('Enter');
+  await page.locator('.history-toggle').click();
   await panel.locator('.history-items').waitFor();
   assert.equal(world.eventReads, 1);
   assert.equal(await panel.locator('.history-items > li:visible').count(), 1);
@@ -214,6 +215,7 @@ test('Lịch sử nạp lỗi: câu lỗi và Thử lại trong khung, sổ khô
   assert.match(await panel.innerText(), /Không tải được lịch sử\./);
   assert.equal(await page.locator('tr[data-row]').count(), rows);
   await page.locator('.history-close').click();
+  await page.locator('.page-more > summary').click();
   await page.locator('.history-toggle').click();
   await panel.locator('.history-retry').waitFor();
   assert.equal(world.eventReads, 1);
@@ -249,11 +251,12 @@ test('Lịch sử: mỗi sự kiện một câu có tên ngắn người làm; l
   assert.deepEqual(await lines(), []);
   assert.equal(await panel.locator('.history-none').innerText(), 'Không có thay đổi loại này.');
   assert.equal(await panel.locator('.history-filter button[aria-pressed="true"]').innerText(), 'Giá/phụ phí (0)');
-  // Esc ở nút lọc đóng Lịch sử, tiêu điểm về nút Lịch sử; mở lại vẫn đang lọc.
+  // Esc ở nút lọc đóng Lịch sử, tiêu điểm về nút ⋯; mở lại vẫn đang lọc.
   await page.keyboard.press('Escape');
   await panel.waitFor({ state: 'hidden' });
-  assert.equal(await focused(page), 'BUTTON.history-toggle');
+  assert.equal(await page.evaluate(() => document.activeElement.matches('.page-more > summary')), true);
   await page.keyboard.press('Enter');
+  await page.locator('.history-toggle').click();
   await panel.waitFor();
   assert.equal(await panel.locator('.history-filter button[aria-pressed="true"]').innerText(), 'Giá/phụ phí (0)');
   await panel.locator('.history-filter button', { hasText: 'Tất cả' }).click();

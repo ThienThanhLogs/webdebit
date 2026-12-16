@@ -64,7 +64,8 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .page-more{position:relative;margin-left:auto}.page-more>summary{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;font-size:20px;cursor:pointer;list-style:none}.page-more>summary::-webkit-details-marker{display:none}
 .page-more>summary:hover,.page-more[open]>summary{border-color:var(--line);background:var(--col-head)}
 .page-more-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:70;display:flex;flex-direction:column;gap:8px;min-width:240px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px #1f293733}
-.page-more-menu .head-item.total{align-items:flex-start;margin:0;padding:6px}.page-more-menu .head-item.total strong{font-size:16px}
+/* Còn nợ hiện tại của cả sổ đứng cạnh tên khách, luôn thấy khi cuộn vì đầu trang dính (soát UX 17/12/2026 mục 4). */
+.book-head .head-item.total{align-items:flex-start;margin:0;padding-left:16px;border-left:1px solid var(--line)}.book-head .head-item.total span{font-size:13px;line-height:17px}.book-head .head-item.total strong{font-size:16px;line-height:19px;font-variant-numeric:tabular-nums}
 .book-head>.entry-open{display:none}
 /* SO-GON-06 sửa đổi 4/12/2026: "Hiện/Ẩn con trỏ" nằm thẳng trong menu ⋯, cỡ như nút Lịch sử. */
 .page-more-menu .presence-toggle{min-height:40px;padding:0 14px;font-size:15px;text-align:left}
@@ -103,7 +104,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 :is(.trip-tools,.book-tools) button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}:is(.trip-tools,.book-tools) .vat-settings-open.is-on{border-color:#a7d8cf;background:#e3f4f1;color:#0f766e}
 /* SO-GON-06 sửa đổi 4/12/2026: nút cài đặt sổ (Phụ phí, Bảng giá, VAT) cùng kiểu nút hình, vạch mờ tách với nút của tháng.
    Tháng không có bảng chuyến thì nhóm nút ở lại dải đầu sổ (.book-tools). */
-:is(.trip-tools,.book-tools) .vat-settings-open{font:inherit;font-size:13px;font-weight:700}
+:is(.trip-tools,.book-tools) .vat-settings-open{width:auto;padding:0 8px;font:inherit;font-size:13px;font-weight:700;white-space:nowrap}
 .tools-sep{flex:none;width:1px;height:24px;margin:0 4px;background:var(--line)}
 .book-tools{display:flex;align-items:center;gap:6px;margin-left:auto}
 #refresh-data{font-size:0}
@@ -226,7 +227,8 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
   .topbar:not(.expanded){position:absolute;bottom:auto;width:60px;padding:6px;background:transparent}
   .topbar:not(.expanded)>:not(.nav-toggle:first-child){display:none}
   .topbar:not(.expanded)>.nav-toggle:first-child{width:48px;margin:0}
-  .book-head{padding-top:4px;padding-left:64px}
+  .book-head{padding-top:4px;padding-left:64px;padding-bottom:6px}
+  .book-head .head-item.total{order:3;flex:1 0 100%;flex-direction:row;align-items:baseline;gap:8px;padding:0 0 0 3px;border:0}
 }
 /* Khối "Khách trả trong tháng" (SO-GON-08 (25), người dùng duyệt phương án C 16/12/2026): khối chiếm hết phần còn lại của thẻ, nút
    "+ Ghi phiếu thu" đứng ngay sau tiêu đề như "+ Cột phí", số tiền đứng trước ghi chú và tháng trừ nợ. Bề ngang cột theo phần trăm;
@@ -251,6 +253,9 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .pay-list .pay-note>*{min-width:0;overflow:clip;text-overflow:ellipsis}
 .pay-list .receipt-ref{display:block;color:inherit;font-size:14px;line-height:20px;text-align:left}
 .pay-list .offset-link{display:block}
+.pay-list .pay-period{flex:none}
+/* Ngày sổ gốc có thể bị đảo: câu nghi ngờ xuống dòng riêng để đọc đủ ở màn 1280, chỉ phiếu đó cao hai dòng. */
+.pay-list .pay-note:has(.pay-swap){flex-wrap:wrap;gap:0 4px}.pay-list .pay-swap{flex:1 0 100%;color:var(--warning);font-weight:600}
 .pay-list tbody td.pay-allocation{white-space:normal}
 .pay-list .receipt-allocation{display:block;color:var(--ink-2);font-size:13px;line-height:20px;text-align:left}
 .pay-list .alloc-label{display:none}
