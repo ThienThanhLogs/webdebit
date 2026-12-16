@@ -12,7 +12,7 @@ Người lập sổ của một khách giữ công nợ trong file Excel và nh�
    - **Nội địa** là số người nhập gõ, lưu theo chuyến. Sửa số này không đổi nợ.
    - **DV hải quan** do máy tính: Đơn giá trừ Cước tàu trừ Nội địa. Thiếu một trong ba số thì ô để trống, không coi số thiếu là 0. Ra số âm thì ô chữ đỏ, rê chuột có lời nhắc kiểm lại.
 4. **Chuyến đã có giá mà chưa có cước tàu thì ô Cước tàu ghi "chưa nhập".** Nợ của chuyến đó đang cao hơn thật đúng bằng phần cước tàu, nên màn phải cho thấy.
-5. **Sổ có cột Cước tàu gọn lại để đủ chỗ.** Cột chung còn trống ẩn cả ở tháng mở, nút "Hiện N cột phí trống" mở lại. Cả sổ chỉ có một shipper thì không có cột Shipper. Cuộn ngang thì Số container đứng yên bên trái, Thành tiền đứng yên bên phải.
+5. **Sổ có cột Cước tàu gọn lại để đủ chỗ.** Cột chung còn trống ẩn cả ở tháng mở, nút "Hiện N cột phí trống" mở lại. Tháng đang xem chỉ có một shipper thì không có cột Shipper; tháng có hai shipper thì cột trở lại. Ở khung 1265 ô Cước tàu nằm trọn trong màn khi chưa cuộn. Cuộn ngang thì Số container đứng yên bên trái, Thành tiền đứng yên bên phải.
 6. **Dán cả cột từ Excel được ở ba ô Cước tàu, Nội địa và Phí phát sinh**, qua bước xem lại như dán giá.
 
 Debit note in Cước tàu thành một cột số âm khi tháng có khoản này, nên tổng giấy bằng tổng Thành tiền. DV hải quan và Nội địa là cách tách nội bộ, không in.
@@ -23,7 +23,7 @@ Debit note in Cước tàu thành một cột số âm khi tháng có khoản n�
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT mục đích (điền được như Excel) theo lời người dùng; cách làm là ĐỀ XUẤT. [Spec](../../specs/v7-cot-cuoc-tau.md). Trạng thái triển khai ghi ở [nhật ký](../deploys/).
+ĐÃ CHỐT mục đích (điền được như Excel) theo lời người dùng; cách làm là ĐỀ XUẤT. [Spec](../../specs/v7-cot-cuoc-tau.md). ĐÃ TRIỂN KHAI trên `hao` 16/12/2026, đã bật ở sổ 149 ([nhật ký](../deploys/2026-12-16-cot-cuoc-tau.md)).
 
 - Không đổi quy tắc tiền: không thêm công thức nợ nào. Thành tiền vẫn là đơn giá cộng phụ phí cộng VAT ([VAT-SO-02](../decisions.md#vat-so-02)); cước tàu là một khoản phụ phí âm.
 - Dòng sổ gốc (nhập từ Sheet cũ) có ô Cước tàu như mọi cột phí, không có ô Nội địa.
