@@ -121,13 +121,14 @@ test('Tổng quan DASH-05: dải đầu, 5 ô hạn trả, thu tháng, chip mứ
   assert.equal(await strip.locator('.tile').nth(1).isDisabled(), true);
   assert.deepEqual(await strip.locator('.tile b.red').allInnerTexts(), ['600 triệu', '250 triệu']);
   assert.deepEqual(await strip.locator('.tile b.amber').allInnerTexts(), ['950 triệu']);
-  // Thu tháng: đã thu / phát sinh, vạch hôm nay 29/31, còn 2 ngày.
+  // Thu tháng: đã thu / phát sinh, vạch hôm nay 29/31; dưới thước ghi sẵn tỷ lệ, nghĩa của vạch, còn 2 ngày (DASH-09).
   const month = page.locator('.month-card');
   assert.match(await month.locator('.m-nums').innerText(), /186 triệu\s+đã thu\s+700 triệu\s+phát sinh/);
   assert.equal(await month.locator('a.m-link').getAttribute('href'), '/bang-thu.html');
   assert.equal(await month.locator('.meter .fill').evaluate(el => el.style.width), '26.6%');
   assert.equal(await month.locator('.meter .today').evaluate(el => el.style.left), '94%');
-  assert.equal(await month.locator('.left').innerText(), 'còn 2 ngày');
+  assert.equal(await month.locator('.m-foot b').innerText(), 'Thu bằng 26,6% phát sinh');
+  assert.equal(await month.locator('.left').innerText(), 'hôm nay 29/10 · còn 2 ngày');
   assert.match(await month.locator('.meter').getAttribute('data-tip'), /^Đã thu 26,6% phát sinh tháng 10/);
   // Chip: số khách + tiền quá hạn của mỗi mức; ba chip cộng lại = 4 khách đang nợ; Rủi ro cao = summary của server.
   assert.deepEqual(await seen(page.locator('#chips .rchip')),
@@ -320,14 +321,15 @@ test('lọc tại chỗ: nhóm hạn trả + mức rủi ro + mặt hàng kết 
   assert.equal(await page.locator('.scope-tag').count(), 0);
   await page.locator('.tile[data-tier="3"]').click();
   assert.deepEqual(await page.locator('#list .nm').allInnerTexts(), ['Khách D']);
-  assert.equal(await page.locator('#col-first').innerText(), 'Nhóm này');
+  assert.equal(await page.locator('#col-first').innerText(), 'Nợ 3–6 tháng');
   assert.equal(await page.locator('.tile[data-tier="3"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('.age-bar .dim').count(), 3);
   // Lọc chéo: dải đầu là chiều hạn trả nên giữ số; chip và khối mặt hàng chỉ còn khách/tiền của nhóm 3–6 tháng.
   assert.equal(await page.locator('.owe-row').innerText(), owe);
   assert.deepEqual((await seen(page.locator('#chips .rchip[data-risk]'))).slice(1), ['Rủi ro cao 1 600 triệu', 'Theo dõi 0', 'Không quá hạn 0']);
   assert.deepEqual(await page.locator('.com-line .ct').allInnerTexts(), ['–', '–', '600 triệu']);
-  assert.equal(await page.locator('.com-th span').nth(2).innerText(), 'Nhóm này');
+  assert.equal(await page.locator('.com-th span').nth(2).innerText(), 'Nợ 3–6 tháng');
+  assert.equal(await page.locator('.owe .scope-tag').innerText(), 'mọi hạn trả');
   assert.equal(await page.locator('.com-head .scope-tag').innerText(), 'Quá hạn 3–6 tháng');
   assert.equal(await page.locator('.month-card .scope-tag').innerText(), 'cả công ty');
   // Focus bàn phím ở lại ô vừa bấm dù khối được vẽ lại.
@@ -496,7 +498,8 @@ test('đầu tháng: còn 28 ngày, vạch hôm nay gần đầu thước, thán
 }, async page => {
   await page.locator('.meter .today').waitFor();
   assert.equal(await page.locator('.month-card h2').innerText(), 'Thu tháng 11');
-  assert.equal(await page.locator('.month-card .left').innerText(), 'còn 28 ngày');
+  assert.equal(await page.locator('.month-card .m-foot b').innerText(), 'Không có phát sinh');
+  assert.equal(await page.locator('.month-card .left').innerText(), 'hôm nay 2/11 · còn 28 ngày');
   assert.equal(await page.locator('.meter .today').evaluate(el => el.style.left), '7%');
   assert.match(await page.locator('.meter').getAttribute('data-tip'), /^Tháng 11 chưa phát sinh\nVạch đen: hôm nay 2\/11$/);
   assert.equal(await page.locator('.tile[data-tier="1"] .tl').innerText(), 'Hạn 30/11');

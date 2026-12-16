@@ -147,7 +147,8 @@ button.pill{font:inherit;font-weight:700}
 .tq .tile b.red,.tq .num.red{color:var(--red)}
 .month-card{flex:2 1 300px;min-width:0;display:flex;flex-direction:column;gap:10px;padding:16px 20px;border-radius:12px;background:#fff;box-shadow:0 1px 3px #1f29371f}
 .m-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.m-link{margin:-10px 0;padding:10px 0;color:var(--blue);font-size:13px;font-weight:600}
+.m-head h2{min-width:0}
+.m-link{flex:none;margin:-10px 0;padding:10px 0;color:var(--blue);font-size:13px;font-weight:600}
 .m-link:hover{text-decoration:underline}
 .m-nums{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .m-nums span{display:flex;flex-direction:column}
@@ -158,10 +159,15 @@ button.pill{font:inherit;font-weight:700}
 .meter{position:relative;height:12px;border-radius:6px;background:#e6ebf0}
 .meter .fill{height:12px;border-radius:6px;background:#2f9e8a}
 .meter .today{position:absolute;top:-5px;width:3px;height:22px;margin-left:-1px;border-radius:2px;background:var(--ink-1)}
-.tq .month-card .left{display:inline-flex;align-items:center;gap:6px;align-self:flex-end;color:var(--ink-m);font-size:13px}
+/* DASH-09: tỷ lệ và nghĩa của vạch đen ghi sẵn dưới thước; phông rộng hơn thì câu bên phải xuống dòng, không tràn thẻ. */
+.m-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;font-size:13px;font-variant-numeric:tabular-nums}
+.m-foot b{font-weight:600}
+.tq .month-card .left{display:inline-flex;align-items:center;gap:6px;color:var(--ink-m)}
+.month-card .mark{flex:none;width:3px;height:14px;background:var(--ink-1)}
 
 /* Lọc chéo (DASH-08): nhãn phạm vi cạnh tên khối khi số của khối đang tính theo lọc; "cả công ty" xám ở thẻ chưa tách. */
-.scope-tag{display:inline-block;max-width:420px;margin:-3px 0 -3px 8px;padding:0 8px;border:1px solid #c9d8ea;border-radius:10px;background:#eef3f9;color:var(--blue);font-size:13px;font-weight:700;line-height:17px;vertical-align:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scope-tag{display:inline-block;max-width:min(420px,100%);margin:-3px 0 -3px 8px;padding:0 8px;border:1px solid #c9d8ea;border-radius:10px;background:#eef3f9;color:var(--blue);font-size:13px;font-weight:700;line-height:17px;vertical-align:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.owe .scope-tag{max-width:min(560px,100%)}
 .scope-tag.all{border-color:#dde1e6;background:#f1f2f4;color:var(--ink-m);font-weight:600}
 .com-line.none .cn{color:var(--ink-l);font-weight:400}
 
@@ -175,7 +181,9 @@ button.pill{font:inherit;font-weight:700}
 .com-head .legend i.in,.cbar i.in{background:var(--blue)}
 .com-head .legend i.late,.cbar i.late{background:var(--t3)}
 .com-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin-top:4px}
-.com-th,.com-line{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) 76px 70px 46px;align-items:center;gap:10px}
+.com-th,.com-line{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) var(--com-money,76px) 70px 46px;align-items:center;gap:10px}
+/* DASH-09: lọc nhóm hạn trả thì đầu cột là tên nhóm, dài nhất "Nợ chưa đến hạn"; cột rộng thêm ở cả đầu cột lẫn mọi dòng. */
+.com-grid.by-tier{--com-money:118px}
 .com-th{padding:4px 6px;border-bottom:1px solid var(--edge);color:var(--ink-m);font-size:14px;font-weight:600}
 .com-th span:nth-child(n+3){text-align:right}
 .com-line{width:100%;min-height:40px;padding:0 6px;border:0;border-bottom:1px solid #eef0f3;background:transparent;color:var(--ink-1);font:inherit;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
@@ -218,11 +226,15 @@ button.pill{font:inherit;font-weight:700}
 .new-tag{display:inline-block;margin-left:2px;padding:0 7px;border:1px solid #b9cbe0;border-radius:9px;background:#eef3f9;color:var(--blue);font-size:13px;font-weight:700;line-height:18px;white-space:nowrap}
 .new-tag.warn{border-color:var(--blue);background:var(--blue);color:#fff}
 .rchip.tier-x{gap:6px;padding:0 12px;border:2px solid var(--blue);background:#eef3f9;color:var(--blue);font-weight:700}
-.rchip.tier-x svg{width:12px;height:12px;stroke-width:2.8}
+.rchip.tier-x svg,.rchip[aria-pressed="true"]>svg{width:12px;height:12px;stroke-width:2.8}
 .rdot{display:inline-block;flex:none;width:9px;height:9px;border-radius:5px;background:#2f9e8a}
 .rdot.r-high,.r-high>.rdot{background:#d64541}
 .rdot.r-watch,.r-watch>.rdot{background:#e8a33d}
 .tq .debtors .note{margin:8px 0 0;color:var(--amber);font-size:13.5px;font-weight:600}
+/* DASH-09: dòng tổng của bộ lọc và nút xóa mọi lọc, giữa hàng chip và bảng. */
+.list-sum{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-top:10px}
+.list-sum p{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
+.list-sum .btn{margin-left:auto}
 .tbl-wrap{overflow-x:auto;margin-top:6px}
 .dtable{width:100%;min-width:820px;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .dtable th{padding:8px 6px;border-bottom:1px solid var(--edge);color:var(--ink-m);font-size:14px;font-weight:600;text-align:left;white-space:nowrap}
@@ -236,6 +248,15 @@ button.pill{font:inherit;font-weight:700}
 .dtable th[aria-sort] button span{text-decoration:underline;text-underline-offset:3px}
 .dtable th small{font-size:inherit;font-weight:400;color:var(--ink-l)}
 .dtable th svg{width:15px;height:15px}
+/* DASH-09: tên cột ghim ở mép trên khi cuộn. Khung cuộn ngang của bảng chặn sticky nên chỉ giữ khung đó ở 701–1009px, chỗ bảng
+   820px không vừa; từ 1010px (trừ menu, lề, thanh cuộn còn 821px) và ở điện thoại thì bỏ. Đường kẻ dưới là bóng trong vì viền của
+   ô ghim trong bảng border-collapse nằm lại với bảng. Thanh đầu trang cuộn theo trang nên top là 0. */
+@media (min-width:1010px),(max-width:700px){
+  .tbl-wrap{overflow-x:visible}
+  .dtable thead th{position:sticky;top:0;z-index:2;border-bottom:0;background:var(--surface);box-shadow:inset 0 -1px 0 var(--edge)}
+  /* Đi bằng phím Tab ngược lên: dòng đang chọn không nằm khuất dưới tiêu đề ghim. */
+  .dtable .who a{scroll-margin-top:48px}
+}
 .dtable td{padding:0 6px;border-bottom:1px solid #eef0f3}
 .dtable tbody tr{cursor:pointer}
 .dtable tbody tr:hover{background:#f6f8fb}
@@ -307,6 +328,14 @@ button.pill{font:inherit;font-weight:700}
   .tq .days-key{display:none}
   /* KHACH-THANG-02: bảng lọc tháng bỏ cột Nợ đầu tháng (suy ra được: cuối − phát sinh + đã thu) để Còn nợ cuối tháng luôn trong màn. */
   .dtable th[data-col="prior"],.dtable td.m-pri{display:none}
+  /* DASH-09: bỏ khung cuộn ngang để ghim được tiêu đề, nên bảng phải tự vừa màn: lọc tháng bỏ thêm mũi tên (cả dòng vẫn bấm được), ô
+     sát hơn, nhãn Mới xuống dòng theo tên. Không rê chuột được thì nhãn phạm vi xuống dòng thay vì cắt. */
+  .dtable:has([data-col="end"]) .go{display:none}
+  .dtable:has([data-col="end"]) :is(th,td){padding-left:4px;padding-right:4px}
+  .dtable:has([data-col="end"]) .who a{display:block;align-content:center}
+  .dtable:has([data-col="end"]) .rdot{margin-right:8px}
+  .dtable .nm{overflow-wrap:anywhere}
+  .scope-tag{white-space:normal}
   .dtable th{white-space:normal}
   .dtable th button{text-align:right}
   .month-pick{margin-left:8px}
