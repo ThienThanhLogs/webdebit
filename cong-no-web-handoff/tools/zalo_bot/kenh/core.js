@@ -198,6 +198,13 @@ function parseCommand(raw) {
     if (typeof data.msg_id !== "string" || !ID.test(data.msg_id)) return { drop: "bad_msg_id" };
     return { command: { type: "fetch_image", msgId: data.msg_id } };
   }
+  // Nối WeChat từ web (WECHAT-BOT-01 mục 8): bộ não chỉ gửi cho kênh đã khai `noi` trong `hello`.
+  if (data.type === "login" || data.type === "login_cancel") {
+    return typeof data.ref === "string" && ID.test(data.ref) ? { command: { type: data.type, ref: data.ref } } : { drop: "bad_ref" };
+  }
+  if (data.type === "logout") {
+    return typeof data.owner === "string" && ID.test(data.owner) ? { command: { type: "logout", owner: data.owner } } : { drop: "bad_owner" };
+  }
   if (typeof data.thread_id !== "string" || !ID.test(data.thread_id)) return { drop: "bad_thread_id" };
   const threadType = data.thread_type ?? "user";
   if (threadType !== "user" && threadType !== "group") return { drop: "bad_thread_type" };

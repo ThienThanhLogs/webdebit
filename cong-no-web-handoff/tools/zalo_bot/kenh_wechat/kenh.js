@@ -7,7 +7,8 @@
 //   WECHAT_KENH_STATE    thư mục trạng thái 0700: account.json, account-2.json…, login-request, qr-link.txt
 //                        (mặc định /srv/v7/wechat-kenh)
 //
-// Quét QR: tạo file `<WECHAT_KENH_STATE>/login-request`; kênh ghi `qr-link.txt` (chữ phải vẽ thành QR) rồi tự xóa khi xong.
+// Quét QR có hai đường: trang Nối WeChat trên web (bộ não gửi `login`, mục 8 của WECHAT-BOT-01), hay trên máy chủ: tạo file
+// `<WECHAT_KENH_STATE>/login-request`; kênh ghi `qr-link.txt` (chữ phải vẽ thành QR) rồi tự xóa khi xong.
 // Nhật ký chỉ có mã trạng thái, không có chữ tin, mã người hay token.
 
 const fs = require("node:fs");
@@ -19,12 +20,15 @@ const ilink = require("./ilink");
 // Dưới 0.5.0 thì bộ não không xin ảnh (`anh_zalo.kenh_reads`): tin ảnh nhận câu "chưa đọc ảnh".
 // 0.2.0 (15/12/2026): giữ nhiều tài khoản bot, mỗi người hỏi một bot.
 // 0.3.0 (15/12/2026): gửi ảnh bảng (`send_image`), khai `gui_anh` trong `hello`.
-const VERSION = "0.3.0";
+// 0.4.0 (16/12/2026): ghép và bỏ từng người theo lệnh của bộ não (`login`, `logout`), khai `noi` trong `hello`, báo từng bot (`accounts`).
+const VERSION = "0.4.0";
 const RELEASE = "/srv/v7/auto-releases/current";
 const RELEASE_CHECK_MS = 60000;
 const TICK_MS = 5000;
 const IDLE_MS = 1000; // nghỉ sau mỗi lượt không có tin, phòng khi iLink trả lời ngay thay vì giữ lượt chờ
 const EXPIRED_MS = 600000; // hết phiên: cứ 10 phút thử lại một lần
+const MAX_TOLD = 100; // bot mỗi dòng `accounts` (protocol.MAX_ACCOUNTS)
+const MAX_LOGINS = 5; // lượt quét QR từ web chạy cùng lúc
 const ACCOUNT_FILE = /^account(-[0-9]+)?[.]json$/;
 
 function log(text) {
@@ -44,14 +48,20 @@ class Kenh {
     this.routes = new Map();
     this.sending = new Map(); // cuộc → lượt gửi đang chờ
     this.scanning = false;
+    this.logins = new Map(); // ref → lượt quét QR từ web đang chờ ({ cancelled })
     this.loginError = null;
     this.current = { state: "connecting", code: null };
     bridge.on("connect", () => {
-      bridge.write({ type: "hello", kenh_version: VERSION, own_id: null, gui_anh: true });
+      bridge.write({ type: "hello", kenh_version: VERSION, own_id: null, gui_anh: true, noi: true });
       bridge.write({ type: "state", ...this.current });
+      for (const job of this.logins.values()) job.cancelled = true; // bộ não vừa chạy lại không biết lượt quét cũ là của ai
+      this.tellAccounts();
     });
     // Câu dài đi thành nhiều lệnh `send`: mỗi cuộc gửi lần lượt để tới đúng thứ tự, cuộc này chậm không giữ cuộc khác.
     bridge.on("command", (command) => {
+      if (command.type === "login") this.pair(command.ref);
+      if (command.type === "login_cancel" && this.logins.has(command.ref)) this.logins.get(command.ref).cancelled = true;
+      if (command.type === "logout") this.logout(command.owner);
       if (command.type !== "send" && command.type !== "send_image") return;
       const before = this.sending.get(command.threadId) ?? Promise.resolve();
       this.sending.set(command.threadId, before.then(() => this.send(command)));
@@ -108,7 +118,7 @@ class Kenh {
   showAll() {
     const broken = this.accounts.find((account) => account.code);
     if (this.accounts.some((account) => account.state === "online")) this.show("online", broken?.code);
-    else if (this.scanning) this.show("login_pending");
+    else if (this.scanning || this.logins.size) this.show("login_pending");
     else if (broken) this.show(broken.state, broken.code);
     else if (!this.accounts.length) this.show("login_required", this.loginError ?? "no_credentials");
   }
@@ -119,6 +129,13 @@ class Kenh {
     Object.assign(account, { state, code });
     this.note(`${account.name} ${state}${code ? ` ${code}` : ""}`);
     this.showAll();
+    this.tellAccounts();
+  }
+
+  // Trạng thái từng bot cho trang Nối WeChat; file cũ không có `owner` thì không biết của ai nên bỏ qua.
+  tellAccounts() {
+    const rows = this.accounts.filter((account) => account.saved.owner).slice(0, MAX_TOLD);
+    this.bridge.write({ type: "accounts", accounts: rows.map(({ saved, state, code }) => ({ owner: saved.owner, state, code })) });
   }
 
   async send({ ref, threadId, text, image, group }) {
@@ -147,7 +164,65 @@ class Kenh {
   }
 
   // Quét QR xong thì thêm một bot; người đã có bot (cùng `owner`) quét lại thì bot mới thay bot cũ của họ, trong cùng file.
-  // Hết hạn hay lỗi thì mọi tài khoản còn nguyên. Trả tài khoản mới, hay null.
+  adopt(saved) {
+    const old = this.accounts.find((account) => account.saved.bot_id === saved.bot_id || (saved.owner && account.saved.owner === saved.owner));
+    const account = this.open(old?.name ?? this.freeName(), saved);
+    this.save(account);
+    this.accounts = [...this.accounts.filter((other) => other !== old), account];
+    this.forget(old);
+    this.note(`${account.name} ${old ? "replaced" : "added"}`);
+    return { account, replaced: Boolean(old) };
+  }
+
+  forget(account) {
+    for (const [thread, route] of this.routes) if (route.account === account) this.routes.delete(thread);
+  }
+
+  // Bỏ một bot: thôi lấy tin (vòng `serve` tự dừng) và xóa file có token.
+  drop(account) {
+    this.accounts = this.accounts.filter((other) => other !== account);
+    this.forget(account);
+    fs.rmSync(this.file(account.name), { force: true });
+    this.note(`${account.name} removed`);
+  }
+
+  // Lệnh `logout`: luôn báo lại danh sách bot, kể cả khi không còn bot nào của người đó, để bộ não thôi gửi lại.
+  logout(owner) {
+    for (const account of this.accounts.filter((entry) => entry.saved.owner === owner)) this.drop(account);
+    this.showAll();
+    this.tellAccounts();
+  }
+
+  // Lượt quét QR từ trang Nối WeChat: mã mới gửi thẳng cho bộ não, không ghi đĩa. Chỉ giữ bot mới khi bộ não đã nhận được kết quả,
+  // vì chỉ bộ não biết lượt này của ai.
+  async pair(ref) {
+    const answer = (result) => this.bridge.write({ type: "login_done", ref, code: null, ...result });
+    if (this.logins.size >= MAX_LOGINS || this.logins.has(ref)) {
+      answer({ ok: false, code: "busy" });
+      return;
+    }
+    const job = { cancelled: false };
+    this.logins.set(ref, job);
+    this.showAll();
+    try {
+      const saved = await ilink.login((link) => this.bridge.write({ type: "qr", ref, link }),
+        { ...this.net, onScan: () => this.bridge.write({ type: "qr_scanned", ref }), cancelled: () => job.cancelled });
+      if (!saved.owner) throw new core.KenhError("no_owner");
+      const { account, replaced } = this.adopt(saved);
+      if (!answer({ ok: true, owner: saved.owner }) && !replaced) this.drop(account);
+      else this.serve(account);
+    } catch (error) {
+      const code = codeOf(error, "login_failed");
+      this.note(`pair ${code}`);
+      answer({ ok: false, code });
+    } finally {
+      this.logins.delete(ref);
+      this.showAll();
+      this.tellAccounts();
+    }
+  }
+
+  // Quét QR bằng file `login-request` trên máy chủ. Hết hạn hay lỗi thì mọi tài khoản còn nguyên. Trả tài khoản mới, hay null.
   async login() {
     fs.rmSync(this.file("login-request"), { force: true });
     this.scanning = true;
@@ -155,13 +230,7 @@ class Kenh {
     this.showAll();
     try {
       const saved = await ilink.login((link) => this.write("qr-link.txt", link), this.net);
-      const old = this.accounts.find((account) => account.saved.bot_id === saved.bot_id || (saved.owner && account.saved.owner === saved.owner));
-      const account = this.open(old?.name ?? this.freeName(), saved);
-      this.save(account);
-      this.accounts = [...this.accounts.filter((other) => other !== old), account];
-      for (const [thread, route] of this.routes) if (route.account === old) this.routes.delete(thread);
-      this.note(`${account.name} ${old ? "replaced" : "added"}`);
-      return account;
+      return this.adopt(saved).account;
     } catch (error) {
       this.loginError = codeOf(error, "login_failed");
       this.note(`login ${this.loginError}`);

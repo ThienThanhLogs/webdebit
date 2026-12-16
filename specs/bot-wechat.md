@@ -62,7 +62,7 @@ Chưa có ảnh: khách trả dư, container, phiếu thu, so sánh hai khách.
 2. Người ngoài danh sách nhắn thì không có trả lời.
 3. Khởi động lại kênh và bộ não, câu hỏi sau vẫn được trả lời một lần.
 4. Bot Zalo, ô chat web và Hermes Telegram chạy như trước.
-5. Nhiều người: người thứ hai quét QR và được trả lời qua bot của mình theo quyền login của mình; trong lúc đó và sau đó bot của người thứ nhất vẫn trả lời.
+5. Nhiều người (từ 16/12/2026 nối bằng [trang Nối WeChat](noi-wechat.md)): người thứ hai quét QR và được trả lời qua bot của mình theo quyền login của mình; trong lúc đó và sau đó bot của người thứ nhất vẫn trả lời.
 6. Hỏi danh sách khách trễ nợ thì nhận một câu tóm tắt và một ảnh bảng, số trong ảnh khớp Tổng quan; hỏi một con số thì không có ảnh.
 
 Test tự động: `tools/zalo_bot/kenh_wechat/test-kenh-wechat.js` (mạng giả), `tests/test_zalo_bot_anh_bang.py`. Các tiêu chí trên kiểm trên `hao`, ghi trong nhật ký triển khai.

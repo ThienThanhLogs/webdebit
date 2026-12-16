@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Nối WeChat: quét một mã để hỏi công nợ ngay trong WeChat; quản lý chọn ai được dùng.">
+  <title>Công nợ HTH · Nối WeChat</title>
+  <link rel="stylesheet" href="cong-no-theme.css">
+  <link rel="stylesheet" href="noi-wechat.css">
+  <link rel="stylesheet" href="app-nav.css">
+<link rel="stylesheet" href="hoi-dap.css">
+<link rel="stylesheet" href="ban-moi.css">
+</head>
+<body class="nwx">
+  <div id="demo-banner" hidden role="status"></div>
+  <aside class="app-nav" data-active="hoi-dap"></aside>
+  <main class="page app-page">
+    <div class="page-head topbar"><h1>Nối WeChat</h1></div>
+    <div class="nwx-main">
+      <div id="error" role="alert" hidden></div>
+      <section class="nwx-card" aria-labelledby="mine-title">
+        <div class="nwx-head"><h2 id="mine-title">WeChat của bạn</h2></div>
+        <div id="mine" class="nwx-body"><p class="nwx-note">Đang tải…</p></div>
+      </section>
+      <section class="nwx-card" id="people-card" aria-labelledby="people-title" hidden>
+        <div class="nwx-head">
+          <h2 id="people-title">Ai được dùng <span class="nwx-count" id="people-count"></span></h2>
+          <button type="button" class="nwx-btn" id="copy-link">Chép link trang này</button>
+        </div>
+        <div id="people"><p class="nwx-note pad">Đang tải…</p></div>
+        <p class="nwx-foot" id="people-foot" hidden></p>
+      </section>
+    </div>
+  </main>
+  <p id="say" class="nwx-an" role="status"></p>
+  <script src="cong-no-format.js"></script>
+  <script src="cong-no-net.js"></script>
+  <script src="ban-moi.js"></script>
+  <script src="app-nav.js"></script>
+  <script src="hoi-dap-chu.js"></script>
+  <script src="noi-wechat-qr.js"></script>
+  <script src="noi-wechat-ui.js"></script>
+  <script src="hoi-dap-chung.js"></script>
+  <script src="hoi-dap.js"></script>
+</body>
+</html>

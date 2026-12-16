@@ -18,6 +18,7 @@ import asyncio
 import contextlib
 import json
 import os
+import sys
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -160,6 +161,8 @@ class Listing:
 
 def merge(service) -> None:
     """Lúc chạy: nhóm bật từ trang vào danh sách trả lời của bộ não (nhóm cấu hình giữ người hỏi của cấu hình)."""
+    if service.picks.broken:
+        print("zalo-bot: nhom-bat.json hỏng, coi như chưa bật nhóm nào trên trang", file=sys.stderr)
     for gid, row in service.picks.groups.items():
         service.brain.groups.setdefault(gid, config.User(f"g:{gid}", row["login"], "admin"))
 

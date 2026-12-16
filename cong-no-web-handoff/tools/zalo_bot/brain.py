@@ -46,6 +46,7 @@ from . import (
     man_truoc,
     model,
     nhom_zalo,
+    noi_wechat,
     protocol,
     state,
     tools,
@@ -108,6 +109,7 @@ class Service:
         self.picks = nhom_zalo.Picks(cfg.state_dir / nhom_zalo.FILE_NAME)   # nhóm bật/tắt trên trang Bot Zalo
         self.listing = nhom_zalo.Listing()                             # mọi nhóm nick đang ở, lượt kênh trả gần nhất
         nhom_zalo.merge(self)
+        self.noi = noi_wechat.Noi(self)                                # người nối WeChat từ web, gộp vào `users` (WECHAT-BOT-01 mục 8)
         self._albums: dict[tuple[str, str], list[protocol.Message]] = {}   # loạt ảnh đang gom của (cuộc, người gửi), anh_zalo
         self._images: dict[str, asyncio.Future] = {}                       # mã tin → chờ kênh trả dòng `image`
         self.album_wait = anh_zalo.ALBUM_WAIT
@@ -115,8 +117,6 @@ class Service:
         self.loc = loc                                                     # bộ lọc tin nhóm không gọi thẳng bot; None: im
         self._checking: dict[str, asyncio.Semaphore] = {}                  # nhóm → chỗ lọc (`loc_nhom.MAX_CHECKING`)
         self._check_times: dict[str, collections.deque] = {}               # nhóm → lúc các lượt lọc trong phút qua
-        if self.picks.broken:
-            print("zalo-bot: nhom-bat.json hỏng, coi như chưa bật nhóm nào trên trang", file=sys.stderr)
 
     def _spawn(self, coroutine) -> None:
         task = asyncio.get_running_loop().create_task(coroutine)
@@ -171,7 +171,9 @@ class Service:
             if event.own_id:   # kênh gửi lại `hello` khi đã đăng nhập; dòng lúc mới nối chưa có uid thì giữ uid cũ
                 self.brain.own_id = event.own_id
             self.brain.read_images = self.doc_anh is not None and anh_zalo.kenh_reads(event.kenh_version)
-            return []
+            return self.noi.on_hello(event)
+        if isinstance(event, (protocol.Qr, protocol.QrScanned, protocol.LoginDone, protocol.Accounts)):
+            return self.noi.on_event(event, now)
         if isinstance(event, protocol.ImageData):
             anh_luu.on_image(self, event, now)   # ảnh xin lúc tin tới: lưu cho trang Bot Zalo
             waiter = self._images.get(event.msg_id)
