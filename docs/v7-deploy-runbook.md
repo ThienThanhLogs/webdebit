@@ -3253,6 +3253,24 @@ Mục nháp có `nhap`: bộ chấm bỏ qua cho tới khi người (hay Claude,
 
 **Thử lời dặn trước khi lưu (bổ sung 12/12/2026, [`HOI-LOI-DAN-01`](decisions/hoi-loi-dan-01.md)).** Quản lý thử một lời dặn ngay trong hộp "Lời dặn cho bot" trên trang Hỏi đáp (nút "Thử với câu mẫu"), không cần lệnh. Bộ não chạy lần thử ở luồng nền (`zalo_bot/thu_loi_dan.py`, `thu_chay.py`): tối đa 10 câu khó dựng từ sổ, mỗi câu hỏi hai lần (lời dặn đang gõ, lời dặn đang lưu) bằng bộ trả lời web đang dùng (Hermes, không có thì bộ cũ), chấm đúng/sai và văn phong như bộ chấm. Kết quả (có tên khách) chỉ nằm trong RAM bộ não và trên trang của quản lý, không vào nhật ký hay file. Trần 6 lần mỗi ngày giờ VN (đếm trong RAM, khởi động lại bộ não thì đếm lại) và một lần một lúc; tiền (khoảng 1,4 USD một lần với Hermes, bên đang lưu dùng lại kết quả 1 giờ nếu lời dặn đang lưu không đổi) tính vào `cham-budget.json`, hạn mức ngày còn ít hơn một lần thử thì từ chối. Kiểm sau triển khai: đăng nhập quản lý, mở hộp, sửa một chữ rồi Thử, thấy tiến độ rồi bảng hai bên; `journalctl -u v7-zalo-bot` có dòng `kenh: cham`, `outcome: thu_loi_dan` với `so_cau` và `cost_nano_usd` (không có chữ câu hỏi); lời dặn đang lưu không đổi. Hoàn tác: revert PR, không có dữ liệu cần dọn.
 
+**Bộ lọc tin nhóm bằng Gemini (16/12/2026, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#bộ-lọc-nhóm-dùng-gemini--đã-chốt-16122026)).** Không có khóa thì Haiku lọc như cũ. Khóa phải thuộc dự án Google đã bật thanh toán (gói miễn phí cho Google dùng nội dung); đặt thêm trần chi tiêu ở trang của Google. Bốn bước:
+
+1. Người dùng tự dán khóa vào terminal của mình, không qua chat: `sudo bash -c 'umask 077; read -rs k; printf "GEMINI_API_KEY=%s\n" "$k" > /etc/webdebit/zalo-bot-gemini.env'` (0600, chủ root).
+2. So hai model trên tin giả, chưa đụng bot đang chạy. Không `--yes` thì chỉ in số tin; chạy thật chừng 0,02 USD, tính riêng ở `so-loc-budget.json`. `--bo kiem` là bộ kiểm không dùng để sửa lời hỏi; `--lan 3` hỏi mỗi tin 3 lần:
+
+   ```bash
+   systemd-run --uid=v7zalobot --gid=v7zalobot --pipe --wait -p EnvironmentFile=/etc/webdebit/zalo-bot.env \
+     -p EnvironmentFile=/etc/webdebit/zalo-bot-gemini.env -p WorkingDirectory=/srv/v7/auto-releases/current/cong-no-web-handoff/tools \
+     /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.so_loc --bo kiem --lan 3 [--yes]
+   ```
+
+   **Có `http_429` trong lần chạy này thì khóa còn ở gói miễn phí** (trần 50.000 token mỗi phút, gặp 16/12/2026): dừng, bật thanh toán cho dự án của khóa ở trang [hạn mức](https://aistudio.google.com/rate-limit) rồi chạy lại. Không bật bot với khóa miễn phí.
+
+3. Gemini không kém Haiku (tổng bỏ sót và chen nhầm) thì bật bằng drop-in `/etc/systemd/system/v7-zalo-bot.service.d/gemini.conf`: `[Service]` và `EnvironmentFile=/etc/webdebit/zalo-bot-gemini.env`. Rồi `systemctl daemon-reload`, `systemctl restart v7-zalo-bot`. Khóa sai khuôn (thừa dấu cách, dán hai lần) thì bộ não không chạy và báo `gemini_key`: bước 2 đã bắt được trước.
+4. Kiểm: nhắn một câu vào nhóm thử, dòng `lien_quan` hay `bo_qua` trong `/srv/v7/zalo-bot/log/<tháng>.jsonl` có `"model": "gemini-decision-2"` và `xac_suat`. Có `loi_gemini` là Haiku vừa quyết thay: `http_400`/`http_403` là khóa sai hay chưa bật thanh toán, `http_429` là hết hạn mức phía Google.
+
+Tắt: xóa `gemini.conf`, `daemon-reload`, `restart`; về Haiku.
+
 **Hoàn tác:** `systemctl disable --now v7-zalo-kenh v7-zalo-bot`, xóa hai unit và `/etc/tmpfiles.d/v7-zalo-sock.conf`, `rm -rf /srv/v7/zalo-kenh` (file đăng nhập nick phụ).
 
 **Xem nhóm thử (bổ sung 11/12/2026, chỉ đọc, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#báo-sai-trên-zalo--đã-chốt-11122026)):** gom nhật ký và hộp thư của các nhóm bật thành từng lượt hỏi đáp, kèm báo sai ("sai…" trích tin bot). In ra màn hình, không ghi file; dữ liệu có tên khách và số tiền thật nên không chép vào repo hay nhật ký triển khai.

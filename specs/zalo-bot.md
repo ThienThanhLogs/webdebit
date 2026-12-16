@@ -146,8 +146,11 @@ Quyết định: [`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#nhóm-bot-tự
      "Cùng người" hay "Người khác" (không gửi tên). Tin @nhắc chủ nick thì thêm dòng "tin có @nhắc tên chủ nick (một người thật, không
      phải bot)". Người gửi có tin chữ được trả lời trong 10 phút qua thì thêm dòng "người gửi tin này vừa được bot trả lời"; hỏi
      tiếp, chê sai hay hỏi nghĩa một chữ trong câu vừa trả lời là liên quan ([`ZALO-BOT-01`](../docs/decisions/zalo-bot-01.md#giọng-văn-và-bộ-lọc-trên-zalo--đã-chốt-11122026)).
-  3. Nhật ký một dòng mỗi tin lọc: `outcome` `lien_quan`, `bo_qua` hay `loc_loi`; `ly_do`; `model`; `cost_nano_usd`; `latency_ms`;
-     mã nhóm, người nhắn. Không ghi chữ tin. Lỗi, quá giờ, JSON sai, hết hạn mức (`het_han_muc`), chưa có bộ lọc
+     **Có `GEMINI_API_KEY`** ([chốt 16/12/2026](../docs/decisions/zalo-bot-01.md#bộ-lọc-nhóm-dùng-gemini--đã-chốt-16122026)): `loc_gemini.py` hỏi
+     `gemini-decision-2` trước, cùng đầu vào, hai câu hỏi đóng: có nói với bot không (xác suất, từ 0,5 là liên quan) và `ly_do` (`bot_khac` cần từ
+     0,8). Chờ 4 giây; lỗi, quá giờ hay sai khuôn thì lượt Haiku ở trên quyết tin đó.
+  3. Nhật ký một dòng mỗi tin lọc: `outcome` `lien_quan`, `bo_qua` hay `loc_loi`; `ly_do`; `model` đã quyết; `cost_nano_usd`; `latency_ms`;
+     mã nhóm, người nhắn; `xac_suat` (Gemini); `loi_gemini` và bộ đếm `loc_gemini_loi` khi Haiku phải quyết thay. Không ghi chữ tin. Lỗi, quá giờ, JSON sai, hết hạn mức (`het_han_muc`), chưa có bộ lọc
      (`chua_co_bo_loc`) là `loc_loi`, im.
   4. Liên quan: báo gõ rồi tra như tin gọi bot (`Service.ask`: hàng chờ 3 câu, `BUSY_REPLY`).
 - **Câu hỏi**: chữ tin, hay chú thích ảnh, giữ nguyên (cả xuống dòng); chat riêng như trước.
@@ -361,6 +364,7 @@ Chỗ thiếu đã biết:
   - người dùng đặt thêm trần chi tiêu ở trang của Anthropic cho khóa của bot.
 - **Dữ liệu gửi ra ngoài:**
   - Tới Anthropic: câu hỏi, gói kiến thức (đã sạch), và phần dữ liệu công cụ trả về cho câu hỏi đó, chỉ các khóa trong danh sách giữ lại (danh sách thật ở Q5). Đã có tiền lệ gửi gói đối soát một khách tới Claude ở nút "Giải thích với AI" ([spec](v7-ai-explain.md)), nhưng nút đó hỏi đồng ý từng lần; bot gửi theo mỗi câu hỏi, nên cần người dùng chốt (Q5). Câu hỏi người dùng gõ cho nick phụ là đầu vào của model; tin chat của khách vẫn ở ngoài model như [`ZALO-THU-CHI-01`](../docs/decisions/zalo-thu-chi-01.md) mục 3.
+  - Tới Google (từ 16/12/2026, chỉ khi có khóa Gemini trả phí): chữ tin nhóm nội bộ cần lọc và tối đa 3 tin ngay trước, không tên người nhắn. Tin trước là câu bot vừa trả lời thì có thể có tên khách và số tiền; ngoài chữ trong các tin đó không gửi gì từ sổ ([chốt](../docs/decisions/zalo-bot-01.md#bộ-lọc-nhóm-dùng-gemini--đã-chốt-16122026)).
   - Tới Zalo: câu hỏi và câu trả lời, như mọi tin chat giữa hai nick. Tin nằm trong lịch sử chat của nick chính, kể cả Zalo PC trên msi; `zalo-agent` chỉ đẩy lên web chat đã chọn, nên không chọn chat với nick phụ.
   - **Không gửi:** chữ gốc của tin chat Zalo hoặc WeChat của khách, ảnh chuyển khoản, số tài khoản. Giữ [`ZALO-THU-CHI-01`](../docs/decisions/zalo-thu-chi-01.md) mục 3 và [`ZALO-AGENT-01`](../docs/decisions/zalo-agent-01.md) mục 4. Về thu chi, bot nói được số tiền, giờ và trạng thái đối chiếu, nhưng không nói chữ gốc của tin.
 

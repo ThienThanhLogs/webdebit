@@ -40,6 +40,7 @@ from . import (
     hermes,
     hermes_tools,
     hop_thu,
+    loc_gemini,
     loc_nhom,
     loi_dan,
     man_truoc,
@@ -68,7 +69,7 @@ class Service:
                  answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
                  hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset(),
                  doc: doc_anh.DocAnh | None = None, groups: dict[str, config.User] | None = None,
-                 loc: loc_nhom.LocNhom | None = None):
+                 loc: loc_nhom.LocNhom | loc_gemini.LocGemini | None = None):
         self.cfg = cfg
         self.tiers = web.tier_answerers(answerer)   # mức model quản lý chọn trên trang Hỏi đáp (HOI-MAN-01 mục 8)
         self.doc_anh = doc   # đọc ảnh gửi kèm trên trang Hỏi đáp (HOI-MAN-01 mục 9); None: câu có ảnh báo chưa đọc được
@@ -516,7 +517,7 @@ async def serve(cfg: config.Config, users: dict[str, config.User], *, ready: Cal
                 answerer: model.Answerer | None = None, web_users: dict[str, config.User] | None = None,
                 hermes_answerer: hermes.HermesAnswerer | None = None, hermes_logins: frozenset[str] = frozenset(),
                 doc: doc_anh.DocAnh | None = None, groups: dict[str, config.User] | None = None,
-                loc: loc_nhom.LocNhom | None = None) -> int:
+                loc: loc_nhom.LocNhom | loc_gemini.LocGemini | None = None) -> int:
     """Chạy tới khi nhận SIGTERM/SIGINT hoặc bản phát hành đổi. `ready` (cho test) nhận `Service` khi socket đã nghe."""
     service = Service(cfg, users, state.load_memory(cfg.memory_file), answerer=answerer, web_users=web_users,
                       hermes_answerer=hermes_answerer, hermes_logins=hermes_logins, doc=doc, groups=groups, loc=loc)
@@ -576,8 +577,10 @@ def main(argv: list[str] | None = None) -> int:
         askers = f"mọi login web cho vào ({named} login có dòng riêng)" if config.EVERYONE in web_users else f"{named} login"
         hermes_mode = ("tắt" if not cfg.hermes_url else "mọi người hỏi web" if config.EVERYONE in hermes_logins
                        else f"{len(hermes_logins)} login")
+        filter_mode = "tắt" if not cfg.model else f"{loc_gemini.MODEL}, dự phòng Haiku" if cfg.gemini_key else "Haiku"
         print(f"zalo-bot: {len(users)} người trong danh sách, {len(groups)} nhóm Zalo, {askers} hỏi trên web; "
-              f"trả lời {'bật' if cfg.enabled else 'tắt'}; {brain_mode}; Hermes web: {hermes_mode}")
+              f"trả lời {'bật' if cfg.enabled else 'tắt'}; {brain_mode}; Hermes web: {hermes_mode}; "
+              f"lọc tin nhóm: {filter_mode}")
         return 0
     if os.name != "posix":
         print("zalo-bot: chỉ chạy trên Linux (socket Unix)", file=sys.stderr)
@@ -586,8 +589,7 @@ def main(argv: list[str] | None = None) -> int:
         answerer = make_answerer(cfg)
         # Đọc ảnh gửi kèm (HOI-MAN-01 mục 9) dùng chung khóa và hạn mức ngày với bộ trả lời cũ: một lượt Sonnet mỗi ảnh.
         doc = doc_anh.DocAnh(answerer.client, answerer.budget) if answerer is not None else None
-        # Bộ lọc tin nhóm (11/12/2026): một lượt Haiku mỗi tin nhóm không gọi thẳng bot, cùng khóa và hạn mức ngày.
-        loc = loc_nhom.LocNhom(answerer.client, answerer.budget) if answerer is not None else None
+        loc = loc_gemini.make(cfg.gemini_key, answerer.client, answerer.budget) if answerer is not None else None   # lọc tin nhóm
         return asyncio.run(serve(cfg, users, answerer=answerer, web_users=web_users,
                                  hermes_answerer=make_hermes(cfg, answerer), hermes_logins=hermes_logins, doc=doc,
                                  groups=groups, loc=loc))

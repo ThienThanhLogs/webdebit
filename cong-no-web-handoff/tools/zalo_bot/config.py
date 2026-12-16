@@ -25,6 +25,7 @@ import json
 import os
 import re
 import stat
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -45,6 +46,7 @@ API_ENV = "WEBDEBIT_ZALO_BOT_API"
 HERMES_URL_ENV = "WEBDEBIT_ZALO_BOT_HERMES_URL"      # HERMES-WEB-01: API của container hermes-web (http://<IP>:<cổng>)
 HERMES_KEY_ENV = "WEBDEBIT_ZALO_BOT_HERMES_KEY"      # API_SERVER_KEY của container đó, file môi trường trên hao
 HERMES_SOCKET_ENV = "WEBDEBIT_ZALO_BOT_HERMES_SOCKET"
+GEMINI_KEY_ENV = "GEMINI_API_KEY"                # bộ lọc tin nhóm (loc_gemini); trống: Haiku lọc như trước
 DOCS_ENV = "WEBDEBIT_ZALO_BOT_DOCS"              # gốc có docs/ và specs/ cho công cụ tra tài liệu (mặc định: bản phát hành)
 USERS_FILE = "/etc/webdebit-zalo-bot/zalo-bot.json"
 SOCKET_FILE = "/run/v7-zalo-sock/kenh.sock"
@@ -55,11 +57,12 @@ RELEASE_LINK = "/srv/v7/auto-releases/current"
 ROLES = ("admin", "user")
 EVERYONE = "*"                                   # mục `web`: mọi login web cho vào (HOI-WEB-01, chốt 4/12/2026)
 LOGIN = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}$")
-MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")   # phải trùng bảng giá ở budget.py
+MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")   # phải có trong bảng giá ở budget.py
 EFFORTS = ("low", "medium", "high")   # xhigh/max chưa đo: suy nghĩ dài hơn dễ chạm MAX_TOKENS (F10)
 LINK = re.compile(r"^https://[A-Za-z0-9.-]{1,253}(:\d{1,5})?$")
 HERMES_URL = re.compile(r"^http://\d{1,3}(\.\d{1,3}){3}:\d{1,5}$")   # chỉ IP: không phân giải tên, không đi qua proxy
 HERMES_KEY = re.compile(r"^[A-Za-z0-9._~+/=-]{16,256}$")
+GEMINI_KEY = re.compile(r"^[A-Za-z0-9._-]{20,256}$")
 
 
 class ConfigError(ValueError):
@@ -90,6 +93,7 @@ class Config:
     hermes_url: str = ""
     hermes_key: str = field(default="", repr=False)
     hermes_socket: Path | None = None
+    gemini_key: str = field(default="", repr=False)
 
     @property
     def status_file(self) -> Path:
@@ -104,7 +108,7 @@ class Config:
         return self.state_dir / "log"
 
 
-def from_env(env: dict[str, str] | None = None) -> Config:
+def from_env(env: Mapping[str, str] | None = None) -> Config:
     """Đọc cấu hình từ biến môi trường của unit. Giá trị sai: `ConfigError` (không chạy với cấu hình đoán)."""
     env = os.environ if env is None else env
     model = env.get(MODEL_ENV) or None
@@ -122,13 +126,16 @@ def from_env(env: dict[str, str] | None = None) -> Config:
     hermes_url, hermes_key = env.get(HERMES_URL_ENV) or "", env.get(HERMES_KEY_ENV) or ""
     if bool(hermes_url) != bool(hermes_key) or (hermes_url and not (HERMES_URL.fullmatch(hermes_url) and HERMES_KEY.fullmatch(hermes_key))):
         raise ConfigError("hermes_config")
+    gemini_key = env.get(GEMINI_KEY_ENV) or ""
+    if gemini_key and not GEMINI_KEY.fullmatch(gemini_key):
+        raise ConfigError("gemini_key")
     return Config(enabled=env.get(ENABLED_ENV) == "1", users_file=Path(env.get(USERS_ENV) or USERS_FILE),
                   socket=Path(env.get(SOCKET_ENV) or SOCKET_FILE), state_dir=Path(env.get(STATE_ENV) or STATE_DIR),
                   release_link=Path(env.get(RELEASE_ENV) or RELEASE_LINK), model=model, effort=effort, cap_usd=int(cap),
                   link_base=link, api_base=env.get(API_ENV) or "http://127.0.0.1:8780",
                   docs_root=Path(env.get(DOCS_ENV) or env.get(RELEASE_ENV) or RELEASE_LINK),
                   web_socket=Path(env.get(WEB_SOCKET_ENV) or WEB_SOCKET_FILE), hermes_url=hermes_url, hermes_key=hermes_key,
-                  hermes_socket=Path(env.get(HERMES_SOCKET_ENV) or HERMES_SOCKET_FILE))
+                  hermes_socket=Path(env.get(HERMES_SOCKET_ENV) or HERMES_SOCKET_FILE), gemini_key=gemini_key)
 
 
 def _read(path: Path) -> object:

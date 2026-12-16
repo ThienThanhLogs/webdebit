@@ -78,7 +78,8 @@ danh sách là nhóm để người dùng thử bot và tìm chỗ bot còn hạ
      (tối đa 2000 mã, qua khởi động lại; tin quản lý gõ trên trang Bot Zalo không tính). Trả lời luôn, không qua bộ lọc. Kênh cũ
      không báo mã: không có gọi thẳng, mọi tin qua bộ lọc.
   2. Tin nhắc một người khác (không phải chủ nick, không phải @All) mà không gọi thẳng bot: im lặng, không gọi model.
-  3. Tin chữ khác, kể cả tin @nhắc chủ nick, qua **bộ lọc rẻ**: một lượt Haiku (`claude-haiku-5-5`), không công cụ, không suy
+  3. Tin chữ khác, kể cả tin @nhắc chủ nick, qua **bộ lọc rẻ** (từ 16/12/2026 Gemini quyết trước khi có khóa, xem
+     [mục dưới](#bộ-lọc-nhóm-dùng-gemini--đã-chốt-16122026)): một lượt Haiku (`claude-haiku-5-5`), không công cụ, không suy
      nghĩ, trả nhãn liên quan hay không. Liên quan là câu hỏi hay yêu cầu dành cho bot về dữ liệu, việc của web công nợ, hay hỏi về
      chính bot. Không liên quan là chuyện phiếm, tin báo tự động của bot khác, tin trả lời người khác; phân vân thì coi là không.
      Tin @nhắc chủ nick thì bộ lọc được báo "tin có @nhắc tên chủ nick (một người thật, không phải bot)". Bộ lọc nhận kèm tối đa 3
@@ -392,6 +393,38 @@ Không đổi DB, quyền, hạn mức người hỏi thật, luật tiền hay 
 CÒN MỞ: tin gõ từ chính nick làm việc không tới bot (kênh tắt nghe tin của chính nick, chống vòng lặp); muốn hỏi bằng nick đó cần
 quyết định riêng. Câu đầu sau vài giờ không ai hỏi có lúc quá 90 giây (Hermes, đệm và máy chủ công cụ nguội) và nhận câu "Tra lâu
 quá".
+
+## Bộ lọc nhóm dùng Gemini — ĐÃ CHỐT 16/12/2026
+
+Người dùng hỏi có dùng được Gemini Decision 2 (Google ra 15/12/2026) cho bot không, rồi hỏi nó với Jev của TypeSafe bên nào hơn. Claude đưa bảng
+so và nêu ba điều: model này chỉ chấm câu hỏi đóng nên chỉ hợp bộ lọc tin nhóm, không trả lời thay bot; tiền gần như không đổi; dùng nó là gửi
+thêm chữ tin nhóm (có thể có tên khách) sang Google, trong khi Q5 mới chốt cho Anthropic, và phải là gói trả phí. Người dùng chốt (chat,
+16/12/2026): **"ok dùng gemini"**. Cách làm dưới đây là của Claude.
+
+1. **Phạm vi:** chỉ bước quyết "tin nhóm này có nói với bot không" (mục [Nhóm](#nhóm-bot-tự-nhận-ra-tin-liên-quan-đọc-ảnh-trên-zalo--đã-chốt-11122026)
+   điểm 3). Trả lời, tra sổ, chọn sổ, đọc ảnh, chấm văn phong không đổi.
+2. **Dữ liệu gửi Google:** đúng phần đã gửi Haiku cho bước này, gồm chữ tin nhóm nội bộ trong danh sách và tối đa 3 tin ngay trước, ghi người nói là
+   "Bot", "Cùng người" hay "Người khác". Câu bot vừa trả lời có thể có tên khách và số tiền. Ngoài chữ trong các tin đó không gửi gì từ sổ, không tên
+   người nhắn, ảnh hay lời dặn của quản lý. Nhóm có khách vẫn không được trả lời nên tin của khách không đi đâu thêm. Câu "chữ của tin nhắn không gửi ra Gemini" của
+   [`ANH-GEMINI-01`](anh-gemini-01.md) vẫn giữ nguyên cho đường `zalo-agent`.
+3. **Khóa trả phí.** Gói miễn phí cho Google dùng nội dung để cải thiện sản phẩm, gói trả phí thì không
+   ([bảng giá](https://ai.google.dev/gemini-api/docs/pricing)). Người dùng tự tạo khóa ở dự án đã bật thanh toán và tự dán lên `hao`; Claude không gõ hay đọc khóa.
+4. **Haiku dự phòng.** Không có khóa thì Haiku lọc như cũ. Có khóa mà Gemini lỗi, quá 4 giây hay trả sai khuôn thì Haiku quyết tin đó, nhật ký ghi
+   `loi_gemini`, bộ đếm `loc_gemini_loi`. Gemini Decision 2 đang là bản xem trước nên cần đường lui này.
+5. **Ngưỡng:** xác suất từ 0,5 là liên quan; người gửi chỉ bị nhận là bot khác khi chắc từ 0,8, vì nhận nhầm thì tin của họ bị bỏ 24 giờ. Nhật ký ghi
+   xác suất từng tin (`xac_suat`) để chỉnh ngưỡng bằng số thật.
+6. **So trước khi bật:** `zalo_bot.so_loc` hỏi cả hai model trên tin giả do Claude tự đặt và gán nhãn. Gemini không sai nhiều hơn Haiku thì mới bật.
+   Kết quả 16/12/2026 trên `hao`:
+   - Bộ chỉnh (63 tin), lời hỏi đầu tiên: Gemini đúng 58, Haiku đúng 60. Gemini bỏ sót câu hỏi không gọi tên bot và tin @nhắc chủ nick mà nhờ tra số.
+   - Viết và commit bộ kiểm riêng (62 tin mới) rồi mới sửa lời hỏi Gemini, sửa một lần.
+   - Bộ kiểm, mỗi tin 3 lần: Gemini đúng cả 136 lượt có trả lời (hai vòng đầu đủ 124 trên 124), 50 lượt còn lại bị Google chặn `http_429`. Haiku đúng 171
+     trên 186, sai 5 tin ở cả 3 lần: 2 tin @nhắc chủ nick bị bỏ sót, 3 tin chuyện riêng bị chen vào. Trung vị 552 ms so với 824 ms.
+7. **Chưa bật:** lời báo `http_429` của Google ghi khóa đang ở gói miễn phí (trần 50.000 token mỗi phút), trái điểm 3. Mới có tin giả được gửi đi.
+
+Giá 0,10 USD mỗi triệu token vào, không tính token ra: chừng 0,0001 USD một tin, trong hạn mức ngày Q4. Mã: `loc_gemini.py`, `so_loc.py`,
+`loc_nhom.Verdict`, `config.GEMINI_KEY_ENV`; test `test_zalo_bot_loc_gemini.py`. Cài theo
+[runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Trạng thái: ĐÃ CHỐT, đã code, đã so; chờ khóa
+chuyển sang gói trả phí, Haiku vẫn đang lọc.
 
 ## Chấm bộ cũ và Hermes cho Zalo — ĐÃ CHỐT 11/12/2026
 
