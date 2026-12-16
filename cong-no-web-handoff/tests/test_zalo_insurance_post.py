@@ -18,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import insurance_post
+import v7_insurance_queue
 from insurance_post import eligible
 from v7_insurance_queue import rows_hash
 
@@ -46,6 +47,11 @@ class InsurancePostingTests(unittest.TestCase):
                      {"bookings": []}, {"cert_no": None}]:
             with self.subTest(case=case):
                 self.assertEqual(self.candidates(rows=[self.row | case]), [])
+
+    def test_book_that_does_not_charge_insurance_is_skipped(self):
+        with mock.patch.object(v7_insurance_queue, "NO_CHARGE_BOOKS", frozenset({3})):
+            self.assertEqual(self.candidates(), [])
+            self.assertEqual(len(self.candidates(trips=[self.trip | {"customer_id": 4}])), 1)
 
     def test_ambiguous_or_reissued(self):
         self.assertEqual(self.candidates(trips=[self.trip, self.trip | {"id": 2}]), [])

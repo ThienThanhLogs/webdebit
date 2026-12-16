@@ -10,6 +10,8 @@ Ghép (sau P0, người dùng chốt 19/11/2026):
 3. Giấy không ghép được theo booking (NO_BOOKING, NOT_FOUND) mà trong mọi sổ có đúng một chuyến cùng container và tổng các khoản
    Bảo hiểm của chuyến đó bằng đúng số giấy → DONE `match: "container"`. Khớp container chỉ để hiện: không sinh trạng thái nào khác.
 4. CLASSIFY / MONTH_LOCKED hiện trong "Bảo hiểm cần xem" (chưa có máy đổi loại: PR-3 hoãn).
+5. Sổ trong `NO_CHARGE_BOOKS` không thu bảo hiểm: giấy của chuyến chưa có phí Bảo hiểm là NOT_CHARGED, không nhắc, và job ghi phí
+   (`tools/insurance_post.py`, chỉ nhận SHEET_MISSING) bỏ qua.
 """
 
 from __future__ import annotations
@@ -33,6 +35,8 @@ HEX64 = re.compile(r"[0-9a-f]{64}")
 # Hiện trong "Bảo hiểm cần xem" của sổ có chuyến; ba mã còn lại không có chuyến nên nằm ở Việc cần làm.
 REVIEW = ("SHEET_MISSING", "AMOUNT_DIFF", "AMBIGUOUS", "CLASSIFY", "MONTH_LOCKED")
 NO_TRIP = ("NO_BOOKING", "NOT_FOUND", "CERT_REVIEW")
+# Mã sổ (sokhach.customer.id), không ghi tên khách trong repo. Người dùng chốt 16/12/2026: bảng công nợ của khách không tính bảo hiểm.
+NO_CHARGE_BOOKS = frozenset({149})
 CLASSIFY_HINT = "Khoản Khác bằng đúng số giấy: đổi loại thành Bảo hiểm bằng nút sửa loại phí, tổng không đổi."
 
 
@@ -139,6 +143,8 @@ def judge(row: dict, lookup, complete: bool) -> dict:
         status = "NOT_FOUND"
     if found:
         out["match"], out["targets"] = "booking", found
+        if all(t["customer_id"] in NO_CHARGE_BOOKS and t["insured"] is None for t in found):
+            return {**out, "status": "NOT_CHARGED"}
         if len(found) > 1:
             return {**out, "status": "AMBIGUOUS"}
         status, out["same_amount"] = _plan(found[0], cert)
@@ -156,7 +162,7 @@ def evaluate(rows: list[dict], lookup, complete: bool) -> list[dict]:
     used = Counter((r["targets"][0]["customer_id"], r["targets"][0]["kind"], r["targets"][0]["id"])
                    for r in results if r["match"] == "booking" and len(r["targets"]) == 1)
     for r in results:
-        if r["match"] == "booking" and len(r["targets"]) == 1 and used[
+        if r["status"] != "NOT_CHARGED" and r["match"] == "booking" and len(r["targets"]) == 1 and used[
                 (r["targets"][0]["customer_id"], r["targets"][0]["kind"], r["targets"][0]["id"])] > 1:
             r["status"] = "AMBIGUOUS"
     return results

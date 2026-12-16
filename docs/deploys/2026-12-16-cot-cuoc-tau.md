@@ -49,6 +49,23 @@ Kịch bản chạy dưới `v7app`, dùng đúng các lệnh web dùng, ngườ
 
 ## Còn mở
 
-- Mười chuyến chỉ web có và ba chuyến thiếu cước tàu: người lập sổ điền tiếp. Một chuyến tháng 11 trong số đó cần hỏi còn hay đã hủy.
-- Năm container web để ở sổ 148, Excel để chung: người dùng chốt để ở đâu.
-- Phí bảo hiểm có thu của khách này hay không: chờ người dùng trả lời, web đang giữ.
+- Mười chuyến chỉ web có và ba chuyến thiếu cước tàu: người lập sổ điền tiếp tiền. Danh sách container giữ theo booking, không thêm
+  bớt theo Excel (người dùng chốt 16/12/2026), gồm cả năm container web để ở sổ 148.
+- Bảo hiểm: người dùng đã chốt bỏ, xem mục cuối.
+
+## Bỏ bảo hiểm ở sổ 149 (09:37–09:38 UTC cùng ngày)
+
+Người dùng chốt "Bỏ bảo hiểm" cho sổ này ([`BAO-HIEM-ZALO-01`](../decisions/bao-hiem-zalo-01.md)): Excel của người lập sổ không tính khoản đó.
+
+1. Chạy thử trọn vẹn trên DB bản thử, rồi sao lưu (`v7-backup-hourly`, thành công) và chạy thử không ghi trên máy thật.
+2. Hủy 13 khoản Bảo hiểm do job giấy Zalo thêm (7 khoản tháng 11, 6 khoản tháng 12) bằng lệnh `void_trip_fee` của web, người làm
+   `claude`. Tháng 11 mở lúc hủy rồi khóa lại.
+3. Kiểm sau khi ghi: sổ không còn khoản Bảo hiểm; nợ giảm đúng bằng tổng 13 khoản; 256 sổ còn lại không đổi tổng; khóa tháng như
+   trước. 49 container có ở cả hai bên bằng Excel từng đồng. Phần còn lệch là container chỉ có ở một bên và ba container Excel chưa
+   điền cước tàu.
+
+Bằng chứng: `/srv/v7/backup-20261216-kk-149-bao-hiem/`. Máy thôi ghi phí và thôi nhắc ở sổ này theo `NO_CHARGE_BOOKS`.
+
+**Thấy thêm, chưa sửa:** bản `insurance_post.py` chép tay trong `~/webdebit-insurance/tools/` còn nhập `v7_price_queue`, module đã gỡ
+ngày 11/12/2026 (ThienThanhLogs/webdebit#988). Bước nhập giấy và bước ghi phí dừng ở dòng nhập đó từ bản này, cho mọi sổ. Máy canh có
+báo. Trong hộp tải chưa có PDF nào mới hơn 11/12/2026. Cách sửa: chép lại file từ repo, bản trong repo đã đổi.
