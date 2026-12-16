@@ -3256,13 +3256,15 @@ Mục nháp có `nhap`: bộ chấm bỏ qua cho tới khi người (hay Claude,
 **Bộ lọc tin nhóm bằng Gemini (16/12/2026, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#bộ-lọc-nhóm-dùng-gemini--đã-chốt-16122026)).** Không có khóa thì Haiku lọc như cũ. Khóa phải thuộc dự án Google đã bật thanh toán (gói miễn phí cho Google dùng nội dung); đặt thêm trần chi tiêu ở trang của Google. Bốn bước:
 
 1. Người dùng tự dán khóa vào terminal của mình, không qua chat: `sudo bash -c 'umask 077; read -rs k; printf "GEMINI_API_KEY=%s\n" "$k" > /etc/webdebit/zalo-bot-gemini.env'` (0600, chủ root).
-2. So hai bộ trên tin giả, chưa đụng bot đang chạy. Không `--yes` thì chỉ in số tin; chạy thật chừng 0,02 USD, tính riêng ở `so-loc-budget.json`:
+2. So hai model trên tin giả, chưa đụng bot đang chạy. Không `--yes` thì chỉ in số tin; chạy thật chừng 0,02 USD, tính riêng ở `so-loc-budget.json`. `--bo kiem` là bộ kiểm không dùng để sửa lời hỏi; `--lan 3` hỏi mỗi tin 3 lần:
 
    ```bash
    systemd-run --uid=v7zalobot --gid=v7zalobot --pipe --wait -p EnvironmentFile=/etc/webdebit/zalo-bot.env \
      -p EnvironmentFile=/etc/webdebit/zalo-bot-gemini.env -p WorkingDirectory=/srv/v7/auto-releases/current/cong-no-web-handoff/tools \
-     /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.so_loc [--yes]
+     /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.so_loc --bo kiem --lan 3 [--yes]
    ```
+
+   **Có `http_429` trong lần chạy này thì khóa còn ở gói miễn phí** (trần 50.000 token mỗi phút, gặp 16/12/2026): dừng, bật thanh toán cho dự án của khóa ở trang [hạn mức](https://aistudio.google.com/rate-limit) rồi chạy lại. Không bật bot với khóa miễn phí.
 
 3. Gemini không kém Haiku (tổng bỏ sót và chen nhầm) thì bật bằng drop-in `/etc/systemd/system/v7-zalo-bot.service.d/gemini.conf`: `[Service]` và `EnvironmentFile=/etc/webdebit/zalo-bot-gemini.env`. Rồi `systemctl daemon-reload`, `systemctl restart v7-zalo-bot`. Khóa sai khuôn (thừa dấu cách, dán hai lần) thì bộ não không chạy và báo `gemini_key`: bước 2 đã bắt được trước.
 4. Kiểm: nhắn một câu vào nhóm thử, dòng `lien_quan` hay `bo_qua` trong `/srv/v7/zalo-bot/log/<tháng>.jsonl` có `"model": "gemini-decision-2"` và `xac_suat`. Có `loi_gemini` là Haiku vừa quyết thay: `http_400`/`http_403` là khóa sai hay chưa bật thanh toán, `http_429` là hết hạn mức phía Google.

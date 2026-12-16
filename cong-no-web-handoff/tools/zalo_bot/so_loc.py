@@ -1,6 +1,6 @@
 """So hai bộ lọc tin nhóm, Gemini Decision 2 và Haiku, trên cùng một bộ tin giả (ZALO-BOT-01, mục "Bộ lọc nhóm dùng Gemini").
 
-Mọi tin trong `CASES` là tự đặt: không lấy từ nhóm thật, tên khách là tên giả. Nhãn đúng đặt theo luật của bộ lọc (`loc_nhom.SYSTEM`),
+Mọi tin trong `CASES` (bộ chỉnh) và `HELD_OUT` (bộ kiểm) là tự đặt: không lấy từ nhóm thật, tên khách là tên giả. Nhãn đúng đặt theo luật của bộ lọc (`loc_nhom.SYSTEM`),
 gồm tin viết tắt, không dấu, tiếng lóng, hỏi tiếp câu bot vừa trả lời, tin của bot khác, việc giữa người với người.
 
 Chạy trên `hao` với hai file khóa (runbook); không `--yes` thì chỉ in số tin, không gọi model. Tiền tính riêng (`so-loc-budget.json`, trần

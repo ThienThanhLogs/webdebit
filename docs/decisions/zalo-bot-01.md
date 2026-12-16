@@ -413,12 +413,18 @@ thêm chữ tin nhóm (có thể có tên khách) sang Google, trong khi Q5 mớ
    `loi_gemini`, bộ đếm `loc_gemini_loi`. Gemini Decision 2 đang là bản xem trước nên cần đường lui này.
 5. **Ngưỡng:** xác suất từ 0,5 là liên quan; người gửi chỉ bị nhận là bot khác khi chắc từ 0,8, vì nhận nhầm thì tin của họ bị bỏ 24 giờ. Nhật ký ghi
    xác suất từng tin (`xac_suat`) để chỉnh ngưỡng bằng số thật.
-6. **So trước khi bật:** `zalo_bot.so_loc` hỏi cả hai bộ trên 63 tin giả (31 tin hỏi bot, 32 tin không). Gemini không kém Haiku thì mới bật.
+6. **So trước khi bật:** `zalo_bot.so_loc` hỏi cả hai model trên tin giả do Claude tự đặt và gán nhãn. Gemini không sai nhiều hơn Haiku thì mới bật.
+   Kết quả 16/12/2026 trên `hao`:
+   - Bộ chỉnh (63 tin), lời hỏi đầu tiên: Gemini đúng 58, Haiku đúng 60. Gemini bỏ sót câu hỏi không gọi tên bot và tin @nhắc chủ nick mà nhờ tra số.
+   - Viết và commit bộ kiểm riêng (62 tin mới) rồi mới sửa lời hỏi Gemini, sửa một lần.
+   - Bộ kiểm, mỗi tin 3 lần: Gemini đúng cả 136 lượt có trả lời (hai vòng đầu đủ 124 trên 124), 50 lượt còn lại bị Google chặn `http_429`. Haiku đúng 171
+     trên 186, sai 5 tin ở cả 3 lần: 2 tin @nhắc chủ nick bị bỏ sót, 3 tin chuyện riêng bị chen vào. Trung vị 552 ms so với 824 ms.
+7. **Chưa bật:** lời báo `http_429` của Google ghi khóa đang ở gói miễn phí (trần 50.000 token mỗi phút), trái điểm 3. Mới có tin giả được gửi đi.
 
 Giá 0,10 USD mỗi triệu token vào, không tính token ra: chừng 0,0001 USD một tin, trong hạn mức ngày Q4. Mã: `loc_gemini.py`, `so_loc.py`,
 `loc_nhom.Verdict`, `config.GEMINI_KEY_ENV`; test `test_zalo_bot_loc_gemini.py`. Cài theo
-[runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Trạng thái: ĐÃ CHỐT, đã code; chưa có khóa trên
-`hao` nên Haiku vẫn đang lọc.
+[runbook](../v7-deploy-runbook.md#bot-zalo-hỏi-đáp-zalo-bot-01--unit-v7-zalo-bot-và-v7-zalo-kenh). Trạng thái: ĐÃ CHỐT, đã code, đã so; chờ khóa
+chuyển sang gói trả phí, Haiku vẫn đang lọc.
 
 ## Chấm bộ cũ và Hermes cho Zalo — ĐÃ CHỐT 11/12/2026
 
