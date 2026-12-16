@@ -3264,6 +3264,18 @@ sudo -n /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.xem_nhom [--tu YYY
 
 Mặc định 7 ngày gần nhất, nhóm trong mục `groups` và nhóm bật trên trang; `--tat-ca` thêm mọi nhóm có hộp thư.
 
+**Câu bot trả lời hỏng (bổ sung 16/12/2026, [`ZALO-BOT-01`](decisions/zalo-bot-01.md#câu-cần-xem--đã-chốt-16122026)):** cùng danh sách với tab Cần xem của trang Bot Zalo, thêm câu web của mọi người. Đọc trước khi sửa bot; sửa xong, bản mới đã lên `hao` và hỏi lại thấy đúng thì đánh dấu kèm số PR. Chạy dưới user của bộ não để file đánh dấu không đổi chủ. Màn hình có tên khách thật: không chép vào repo hay nhật ký triển khai.
+
+```bash
+sudo -n systemd-run -q --uid=v7zalobot --gid=v7zalobot --pipe --wait -p EnvironmentFile=/etc/webdebit/zalo-bot.env \
+  -p WorkingDirectory=/srv/v7/auto-releases/current/cong-no-web-handoff/tools \
+  /opt/webdebit-zalo-bot/venv/bin/python -B -m zalo_bot.cau_hong [--tu YYYY-MM-DD] [--den YYYY-MM-DD] [--ca-xong]
+# đánh dấu đã xử lý: cùng tiền tố, thay phần tham số
+... -m zalo_bot.cau_hong --xong <mã 16 hex> [<mã> …] --ghi-chu "#<PR>"
+```
+
+Mặc định 7 ngày gần nhất, bỏ câu đã đánh dấu. Đánh dấu nhầm thì xóa mã đó trong `/srv/v7/zalo-bot/cau-hong.json`; xóa cả file thì mọi câu hiện lại.
+
 ### Ô chat hỏi đáp trên web (HOI-WEB-01) — kênh web của bộ não
 
 ĐÃ CÀI trên `hao` 4/12/2026 ([nhật ký](deploys/2026-12-04-hoi-dap-web.md)).

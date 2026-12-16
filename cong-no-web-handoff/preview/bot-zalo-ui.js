@@ -2,7 +2,7 @@
   'use strict';
   // Trang Bot Zalo (ZALO-BOT-01, specs/bot-zalo-trang.md), chỉ quản lý: tình trạng kênh và bot, các cuộc trong danh sách của bot
   // (người ở `users`, nhóm bật cho bot), tin đi qua bot, nhắn qua nick của bot. Dữ liệu ở bộ não; trang đọc lại mỗi 8 giây khi tab
-  // mở. Tab "Nhóm Zalo" (bật/tắt bot từng nhóm) ở bot-zalo-nhom.js.
+  // mở. Tab "Nhóm Zalo" (bật/tắt bot từng nhóm) ở bot-zalo-nhom.js, tab "Cần xem" ở bot-zalo-cau-hong.js.
   // Chữ gõ dở giữ riêng từng cuộc: đổi cuộc không mang chữ sang cuộc khác (tránh gửi nhầm nhóm).
   const F = CongNoFormat;
   const { esc } = F;
@@ -36,7 +36,19 @@
     const day = dayName(ms);
     return day === 'Hôm nay' ? hm(ms) : day === 'Hôm qua' ? day : day.slice(0, 5);
   }
-  window.BotZaloTime = { short: shortWhen, full: ms => (dayName(ms) === 'Hôm nay' ? hm(ms) : `${hm(ms)} ${dayName(ms)}`) };   // tab Nhóm Zalo
+  window.BotZaloTime = { short: shortWhen, full: ms => (dayName(ms) === 'Hôm nay' ? hm(ms) : `${hm(ms)} ${dayName(ms)}`), day: dayName, hm };   // hai tab kia
+  // Ba tab của khung trái: mỗi tab một lớp `mode-…` trên #chat, tab nào cần đọc dữ liệu thì đăng ký bằng `on(tab, fn(đang mở))`.
+  const TABS = { cuoc: 'tab-cuoc', nhom: 'tab-nhom', hong: 'tab-hong' }, listeners = {};
+  function showTab(name) {
+    $('chat').classList.remove('show-detail', 'show-group');
+    for (const [tab, button] of Object.entries(TABS)) {
+      $('chat').classList.toggle(`mode-${tab}`, tab === name);
+      $(button).setAttribute('aria-selected', String(tab === name));
+      listeners[tab]?.(tab === name);
+    }
+  }
+  window.BotZaloTab = { on: (tab, fn) => { listeners[tab] = fn; } };
+  Object.entries(TABS).forEach(([tab, button]) => $(button).addEventListener('click', () => showTab(tab)));
   const usd = nano => (nano / NANO).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const online = () => overview?.tinh_trang.kenh.trang_thai === 'online';
 

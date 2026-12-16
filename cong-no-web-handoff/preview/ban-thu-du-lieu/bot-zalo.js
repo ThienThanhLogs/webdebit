@@ -78,6 +78,15 @@ BanThu.on('POST', '/api/v7/bot-zalo/nhom', body => {
   }
   return groupView();
 });
+// Tab Cần xem: câu bịa, mới trước; câu đã xử lý xếp cuối.
+const bad = [
+  { id: '0a0a0a0a0a0a0a0a', luc: ago(35), cong: 'wechat', loai: 'rieng', ai: 'Chủ', hoi: 'chi tiết 12 khách', dap: 'Có 12 khách:\nKhách A – 5 chuyến\nKhách B – 3 chuyến\nCòn 10 khách, 14 chuyến chưa kể.', ly_do: ['che', 'chiu'], sau: 'sao không gửi đủ', xong: null },
+  { id: '1b1b1b1b1b1b1b1b', luc: ago(80), cong: 'zalo', loai: 'nhom', ai: 'Lan', hoi: 'hôm qua có chuyến nào', dap: 'Chưa tra được chuyến theo từng ngày. Xem trong Sổ khách trên web.', ly_do: ['chiu'], sau: null, xong: null },
+  { id: '2c2c2c2c2c2c2c2c', luc: ago(1500), cong: 'web', loai: 'web', ai: 'quanly', hoi: 'so nợ khách A với khách B giúp mình, tính từ đầu năm tới giờ', dap: 'Chưa chắc số này. Xem trên web.', ly_do: ['chua_chac'], sau: null, xong: null },
+  { id: '3d3d3d3d3d3d3d3d', luc: ago(1600), cong: 'zalo', loai: 'nhom', ai: 'Minh', hoi: 'khách A trả lúc nào', dap: '', ly_do: ['loi'], sau: null, xong: null },
+  { id: '4e4e4e4e4e4e4e4e', luc: ago(3000), cong: 'wechat', loai: 'rieng', ai: 'Chủ', hoi: 'cụ thể', dap: 'Có 9 khách, kể 3 khách.', ly_do: ['hoi_lai'], sau: 'cụ thể 9 khách', xong: { luc: ago(600), ghi_chu: '#12' } },
+];
+BanThu.on('GET', '/api/v7/bot-zalo/cau-hong', () => ({ cau: bad, so_chua: 4, tu: ago(14 * 1440) }));
 BanThu.on('GET', '/api/v7/customers', () => ({ customers: [] }));
 BanThu.on('GET', '/api/v7/todo-badge', () => ({ inbox: { state: 'ready', books: [] },
   dashboard: { todo: { missing_price: [], pending_review: [], no_baseline: [], credit: [] } }, debt: { customers: [] } }));
