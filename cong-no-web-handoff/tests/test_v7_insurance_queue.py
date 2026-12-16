@@ -133,6 +133,20 @@ class MatchTest(unittest.TestCase):
         _, results = project([cert()], ledger(7, [trip(11, SOLD)]), ledger(8, [trip(21, SOLD)]))
         self.assertEqual([statuses(r) for r in results], [[("GIAY-a", "AMBIGUOUS")]] * 2)
 
+    def test_book_that_does_not_charge_insurance_is_left_alone(self):
+        with patch.object(v7_insurance_queue, "NO_CHARGE_BOOKS", frozenset({9})):
+            # chưa có phí, khoản Khác bằng số giấy, hai giấy cùng chuyến, hai chuyến cùng booking: không nhắc, không lọt Việc cần làm
+            for rows, trips in (([cert()], [trip(11, SOLD)]), ([cert()], [trip(11, SOLD, lines=[line(1, KHAC, 1234567)])]),
+                                ([cert("a"), cert("b")], [trip(11, SOLD)]), ([cert()], [trip(11, SOLD), trip(12, SOLD)])):
+                index, (result,) = project(rows, ledger(9, trips))
+                self.assertEqual((result["review"], result["done"]), ([], []))
+                self.assertEqual(orphan_items(snapshot(*rows), index)["items"], [])
+            # người nhập tự thêm phí Bảo hiểm thì vẫn đối chiếu với giấy; sổ khác cùng booking vẫn phải có người chọn
+            _, (result,) = project([cert()], ledger(9, [trip(11, SOLD, lines=[line(1, BH, 1)])]))
+            self.assertEqual(statuses(result), [("GIAY-a", "AMOUNT_DIFF")])
+            _, results = project([cert()], ledger(9, [trip(11, SOLD)]), ledger(7, [trip(21, SOLD)]))
+            self.assertEqual([statuses(r) for r in results], [[("GIAY-a", "AMBIGUOUS")]] * 2)
+
     def test_no_booking_and_not_found_go_to_work_list(self):
         book = ledger(trips=[trip(11, SOLD, booking="OTHER")])
         index, (result,) = project([cert("a", bookings=()), cert("b", container="FAKEU0000002"), cert("c")], book)
