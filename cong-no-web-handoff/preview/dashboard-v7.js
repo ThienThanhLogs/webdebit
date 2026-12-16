@@ -188,7 +188,7 @@
         item.members.length ? `Gồm: ${item.members.join(', ')}` : '',
         item.key === M.UNSORTED ? 'Sổ chưa gán mặt hàng, hoặc sầu riêng chưa ghi cảng/bộ' : '', 'Bấm để lọc bảng khách'])}>
         <span class="cn${item.tone === 'grey' ? ' grey' : ''}">${esc(item.label)}</span>
-        <span class="cbar" aria-hidden="true"><span style="width:${F.barWidth(item.total, max)}%"><i class="in" style="flex:${F.barWidth(item.total - item.late, item.total)} 1 0"></i>${item.late > 0n
+        <span class="cbar" aria-hidden="true"><span style="width:${F.barWidth(item.total, max)}%">${item.total - item.late > 0n && item.total > 0n ? `<i class="in" style="flex:${F.barWidth(item.total - item.late, item.total)} 1 0"></i>` : ''}${item.late > 0n
           ? `<i class="late" style="flex:${F.barWidth(item.late, item.total)} 1 0"></i>` : ''}</span></span>
         <b class="ct">${item.count ? esc(short(item.total)) : '–'}</b><span class="co">${item.late > 0n ? esc(short(item.late)) : '–'}</span>
         <span class="cc">${ICON.people}${item.count}<span class="sr-only"> khách</span></span></button>`;
@@ -339,7 +339,7 @@
     const cells = (row, first) => (state.month
       ? balance(row.mon.prior, ' m-pri', 'Nợ đầu tháng') + money(row.mon.charges, ' m-chg', 'Phát sinh') + money(row.mon.received, ' m-rec', 'Đã thu')
         + balance(row.mon.end, ' m-end', 'Còn nợ cuối tháng')
-      : `<td class="bar"><span class="mbar" aria-hidden="true" style="width:${F.barWidth(row.total, max)}%">${row.tiers.map((value, i) => (value > 0n ? `<i class="t${i}" style="flex:${F.barWidth(value, row.total)} 1 0"></i>` : '')).join('')}</span></td>
+      : `<td class="bar"><span class="mbar" aria-hidden="true" style="width:${F.barWidth(row.total, max)}%">${row.tiers.map((value, i) => (value > 0n && row.total > 0n ? `<i class="t${i}" style="flex:${F.barWidth(value, row.total)} 1 0"></i>` : '')).join('')}</span></td>
         <td class="num od${first > 0n ? (late ? ' red' : '') : ' zero'}">${first === 0n ? '–' : esc(short(first))}</td>
         <td class="num tot${row.total === 0n ? ' zero' : ''}">${row.total === 0n ? '–' : esc(short(row.total))}</td>
         <td class="d">${day(row.payDays, rule.no_pay_days, row.paid, row.payDate, row.payExact, 'Trả gần nhất', 'Chưa trả lần nào')}</td>

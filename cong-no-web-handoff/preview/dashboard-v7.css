@@ -185,8 +185,9 @@ button.pill{font:inherit;font-weight:700}
 .com-line .cn{overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .com-line .cn.grey{color:var(--ink-m);font-weight:400}
 .cbar{display:block;height:12px}
-.cbar>span{display:flex;gap:1px;height:12px;border-radius:3px;overflow:hidden}
-.cbar i{display:block;min-width:2px}
+.cbar>span{display:flex;min-width:3px;height:12px;border-radius:3px;overflow:hidden;container-type:inline-size}
+.cbar i{display:block}
+@container (min-width:24px){.cbar i{min-width:2px}.cbar i+i{margin-left:1px}}
 .com-line .ct{text-align:right;font-weight:700}
 .com-line .co{text-align:right;color:var(--red);font-weight:600}
 .com-line .cc{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;color:var(--ink-m)}
@@ -241,8 +242,9 @@ button.pill{font:inherit;font-weight:700}
 .dtable .who{height:44px}
 .dtable .who a{display:inline-flex;align-items:center;gap:9px;min-height:44px;color:var(--ink-1);font-weight:600}
 .dtable .who a:hover .nm{text-decoration:underline}
-.tq .mbar{display:flex;gap:1px;height:12px;border-radius:3px;overflow:hidden}
-.tq .mbar i{display:block;min-width:2px}
+.tq .mbar{display:flex;min-width:3px;height:12px;border-radius:3px;overflow:hidden;container-type:inline-size}
+.tq .mbar i{display:block}
+@container (min-width:24px){.tq .mbar i{min-width:2px}.tq .mbar i+i{margin-left:1px}}
 .tq .num{text-align:right;white-space:nowrap}
 .tq .num.od{font-weight:700}
 .tq .num.zero{font-weight:400;color:var(--ink-l)}
