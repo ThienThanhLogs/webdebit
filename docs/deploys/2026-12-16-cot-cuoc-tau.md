@@ -29,6 +29,7 @@ Kịch bản chạy dưới `v7app`, dùng đúng các lệnh web dùng, ngườ
 2. Thêm loại phụ phí "Phí phát sinh"; sổ 149 có hai cột riêng: Phí phát sinh, Cước tàu.
 3. Tháng 12: ghi Nội địa cho 5 chuyến và Cước tàu cho 2 chuyến Excel đã có số.
 4. Bật VAT 8% trên cả chuyến từ tháng 12/2026. Tháng 11 trở về trước đơn giá đã gồm VAT nên không bật.
+   Tối cùng ngày tháng 11 đã tách lại và bật VAT, xem mục cuối.
 
 | Kiểm (đọc lại sổ sau khi ghi, so từng container với Excel) | Kết quả |
 | --- | --- |
@@ -68,3 +69,26 @@ Bằng chứng: `/srv/v7/backup-20261216-kk-149-bao-hiem/`. Máy thôi ghi phí 
 
 Lúc đó thấy bước nhập giấy và bước ghi phí đang dừng cho mọi sổ; đã sửa cùng ngày, xem
 [nhật ký riêng](2026-12-16-bao-hiem-zalo-chay-lai.md).
+
+## Tách lại tháng 11 sổ 149 (15:00–15:02 UTC cùng ngày)
+
+Tháng 11 đang ghi một số gộp mỗi chuyến (đã trừ cước tàu, đã gồm VAT), nên khác cách ghi của tháng 12 và 25 chuyến hiện nhãn
+"≠ bảng". Người dùng chốt "Tách lại tháng 11" trong chat 16/12/2026.
+
+1. Chạy trọn vẹn trên DB bản thử, rồi sao lưu (`v7-backup-hourly`, thành công) và chạy trên máy thật: 104 lệnh web, người làm `claude`.
+2. 31 chuyến có trong Excel: đơn giá về giá trọn gói, thêm Cước tàu và Nội địa cho cả 31, Phí phát sinh cho 8 chuyến (kèm ghi chú
+   của Excel). Bật VAT 8% trên cả chuyến từ tháng 11/2026. Tháng 11 mở lúc ghi rồi khóa lại.
+
+| Kiểm sau khi ghi | Kết quả |
+| --- | --- |
+| 31 chuyến so với cột tổng của Excel | Đủ các khoản, lệch tối đa 1 đồng; tổng 31 chuyến không đổi |
+| Chuyến còn lại của tháng | 1 chuyến Excel chưa có, vẫn giá trọn gói, chưa có cước tàu; nay cộng thêm VAT 8% |
+| Tổng sổ 149 | Tăng đúng bằng VAT của chuyến đó |
+| Tháng khác, sổ khác | Phát sinh và đã thu các tháng khác không đổi; 256 sổ còn lại không đổi tổng |
+| Nhãn "≠ bảng" tháng 11 | Không còn |
+| Khóa tháng | Như trước khi ghi |
+
+Bằng chứng: `/srv/v7/backup-20261216-kk-149-t11/` (kịch bản, kế hoạch từng chuyến, sổ và tổng mọi sổ trước và sau, log). Lùi lại:
+mở tháng 11, tắt VAT tháng 11, bỏ Cước tàu, Phí phát sinh, Nội địa và đặt lại đơn giá cũ theo `so-149-truoc.json`.
+
+Còn mở: 13 chuyến chưa có cước tàu (1 chuyến tháng 11, 12 chuyến tháng 12), nợ đang cao hơn thật tới khi người lập sổ điền.
