@@ -606,6 +606,14 @@
     [...inboxRoot.querySelectorAll('[data-price-group]')].find(node => node.dataset.priceGroup === group.dataset.groupPrice && !node.disabled)?.click();
   });
   // QT-07: chưa chọn sổ nhận thì nút "Vào sổ" của dòng khóa và nói lý do.
+  // Bỏ bước xem lại: con trỏ về ô giá hay nút của đúng dòng vừa mở nó, để bàn phím làm tiếp được ngay.
+  function dropAction() {
+    const key = inbox.action?.rowKey;
+    inbox.action = null; paintInbox();
+    if (!key) return;
+    const row = inboxRoot.querySelector(`[data-detail-key="${CSS.escape(key)}"]`);
+    (row?.querySelector('input:not(:disabled),select:not(:disabled),button:not(:disabled)') ?? inboxRoot.querySelector(`[data-command="${CSS.escape(key)}"]`))?.focus({ preventScroll: true });
+  }
   function setAssignState(select) {
     const button = select.closest('.detail-actions')?.querySelector('[data-assign-trip]');
     if (!button) return;
@@ -755,14 +763,14 @@
           idempotency_key: crypto.randomUUID(), task_kind: 'removed', target_kind: 'trip', target_id: row.trip_id, source_fingerprint: row.source_fingerprint } };
       paintInbox(); inboxRoot.querySelector('[data-action-cancel]')?.focus(); return;
     }
-    if (button.hasAttribute('data-action-cancel')) { inbox.action = null; paintInbox(); loadInbox(); return; }
+    if (button.hasAttribute('data-action-cancel')) { dropAction(); loadInbox(); return; }
     if (button.hasAttribute('data-action-write')) { await writeAction(); return; }
     if (event.target.closest('[data-inbox-retry]')) { loadInbox(); return; }
   });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || inbox.busy) return;
-    if (inbox.action?.unknown) return;
-    inbox.action = null; paintInbox();
+    if (!inbox.action || inbox.action.unknown) return;
+    dropAction();
   });
 
   // Có bản gần nhất của tab thì vẽ ngay, rồi đọc lại như thường: lần vào trang không còn phải ngồi đợi.

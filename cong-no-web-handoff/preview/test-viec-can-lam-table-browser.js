@@ -742,6 +742,19 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
       assert.deepEqual([posted[0].route, posted[0].body.source_rows], ['/api/v7/sheet/approve', [41, 42]]);
     });
   });
+  test('bỏ bước xem lại bằng Esc hay Thôi: con trỏ về đúng dòng vừa mở nó, số đang gõ còn nguyên', async () => withPage({ ledger: mixed }, async page => {
+    await page.locator('[data-pill="5:ps"]').click();
+    await page.locator('[data-work-group="missing"]').click();
+    await page.locator('[data-manual-price="103"]').fill('48');
+    await page.locator('[data-command="price"][data-trip="103"]').click();
+    assert.equal(await page.evaluate(() => document.activeElement.hasAttribute('data-action-cancel')), true);
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.dataset.manualPrice, document.activeElement.value]), ['103', '48']);
+    await page.locator('[data-work-group="ps"]').click();
+    await page.locator('[data-command="ps"]').click();
+    await page.locator('[data-action-cancel]').click();
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.command), 'ps');
+  }));
   test('tìm khách và bàn phím', async () => withPage({}, async page => {
     await page.locator('#customer-search').fill('明珠'); await page.locator('#customer-results a').waitFor();
     assert.equal(await page.locator('#customer-results a').getAttribute('href'), '/so-khach-v7-live.html?customer=2');
