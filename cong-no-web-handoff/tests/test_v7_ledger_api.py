@@ -522,6 +522,20 @@ class LedgerApiTest(unittest.TestCase):
         for missing in ("adjustment_id", "amount_vnd"):
             with self.subTest(missing=missing), self.assertRaises(api.ApiError):
                 self.call("/api/v7/months/adjust/edit", {k: v for k, v in edit.items() if k != missing})
+        # COT-CUOC-TAU-01: cước nội địa là số nguyên dương hoặc null (xóa ô); 0, số âm, thiếu trường, trường thừa bị chặn trước DB.
+        domestic = self.common | {"trip_id": 7, "domestic_vnd": "13500000"}
+        self.assertEqual(self.call("/api/v7/trips/domestic", domestic)[0], 200)
+        self.assertEqual(self.runner.calls[-1], ("set_trip_domestic", domestic, "configured"))
+        self.call("/api/v7/trips/domestic", domestic | {"domestic_vnd": None})
+        self.assertIn("sokhach.set_trip_domestic(", api.SQL["set_trip_domestic"])
+        self.assertIn("(j->>'domestic_vnd')::bigint", api.SQL["set_trip_domestic"])
+        for change in ({"domestic_vnd": "0"}, {"domestic_vnd": "-1"}, {"domestic_vnd": "1.5"}, {"domestic_vnd": 5},
+                       {"domestic_vnd": "1000000000001"}, {"trip_id": 0}, {"unit_price_vnd": "1"}):
+            with self.subTest(change=change), self.assertRaises(api.ApiError):
+                self.call("/api/v7/trips/domestic", domestic | change)
+        for missing in ("trip_id", "domestic_vnd"):
+            with self.subTest(missing=missing), self.assertRaises(api.ApiError):
+                self.call("/api/v7/trips/domestic", {k: v for k, v in domestic.items() if k != missing})
         for route, id_field in [("/api/v7/trips/info", "trip_id"), ("/api/v7/legacy/edit", "legacy_row_id")]:
             for field in ("container", "carrier", "shipper", "origin", "destination", "event_date"):
                 self.call(route, self.common | {id_field: 1, "field": field,

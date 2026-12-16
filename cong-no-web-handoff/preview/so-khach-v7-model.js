@@ -802,7 +802,7 @@ const SoKhachV7Model = (() => {
     return { exact: `${formatVnd(whole)},${parts[2]}`, shown: formatVnd(parts[2][0] >= "5" ? whole + 1n : whole) };
   }
   const feeLinesText = (lines, nameOf) => (lines ?? []).map(line => `${nameOf(line.fee_type_id)} ${formatVnd(vnd(String(line.amount_vnd), true))}`).join(" + ");
-  // Số phụ phí gõ tay: trống → null (chỉ ô cột riêng: xóa trắng); khác 0; dấu theo loại (fee_type.sign).
+  // Số phụ phí gõ tay: trống → null (chỉ ô cột riêng: xóa trắng); khác 0; dấu theo loại (feeSign ở so-khach-v7-phi-model.js); "domestic" là ô Nội địa.
   function parseFeeInput(text, sign, { allowBlank = false } = {}) {
     const value = String(text ?? "").trim().replace(/\s+/g, "");
     if (!value) { if (allowBlank) return null; throw new Error("Nhập số tiền khác 0"); }
@@ -810,28 +810,11 @@ const SoKhachV7Model = (() => {
     try { amount = value.startsWith("-") ? -parseVnd(value.slice(1)) : parseVnd(value.replace(/^\+/, "")); }
     catch { throw new Error("Số tiền không đọc được"); }
     if (amount === 0n) throw new Error("Nhập số tiền khác 0");
+    if (sign === "subtract") return amount > 0n ? -amount : amount;
+    if (sign === "domestic" && amount < 0n) throw new Error("Nội địa nhập số dương");
     if (sign === "negative" && amount > 0n) throw new Error("Giảm trừ nhập số âm");
     if (sign === "positive" && amount < 0n) throw new Error("Loại này nhập số dương — số âm chọn loại Giảm trừ");
     return amount;
-  }
-  // Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí (counted_differs): lần sửa phí đầu tiên tính lại
-  // Thành tiền = đơn giá + tổng khoản sau lệnh. change: {set:{typeId, amountVnd|null}} | {add} | {replace:{lineId,…}} | {void:{lineId}}.
-  function feeTotalAfter(unitPriceVnd, lines, change) {
-    let next = /** @type {{ id?: number, type: number, amount: bigint }[]} */ ((Array.isArray(lines) ? lines : []).map(line => ({ id: Number(line.id), type: Number(line.fee_type_id), amount: vnd(String(line.amount_vnd), true) })));
-    if (change.set) {
-      next = next.filter(line => line.type !== Number(change.set.typeId));
-      if (change.set.amountVnd !== null) next.push({ type: Number(change.set.typeId), amount: change.set.amountVnd });
-    }
-    if (change.add) next.push({ type: Number(change.add.typeId), amount: change.add.amountVnd });
-    if (change.replace) next = next.map(line => line.id === Number(change.replace.lineId) ? { ...line, amount: change.replace.amountVnd } : line);
-    if (change.void) next = next.filter(line => line.id !== Number(change.void.lineId));
-    return vnd(String(unitPriceVnd)) + next.reduce((sum, line) => sum + line.amount, 0n);
-  }
-  // Hộp hỏi lại: Thành tiền trước → sau và phần chênh, khi lần sửa phí đầu tiên tính lại dòng sổ gốc.
-  function recountPreview(countedVnd, unitPriceVnd, lines, change) {
-    const beforeVnd = vnd(String(countedVnd), true);
-    const afterVnd = feeTotalAfter(unitPriceVnd, lines, change);
-    return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
 
   // DEBIT-NOTE-01 + DEBIT-NOTE-02 (mẫu Debit Note v3 sếp duyệt 30/10/2026, specs/v7-debit-note.md): chứng từ của một
@@ -845,13 +828,14 @@ const SoKhachV7Model = (() => {
     { code: "CANCELLATION", en: "CANCELLATION FEE", cn: "取消订柜费" }, { code: "AMENDMENT", en: "AMD FEE", cn: "改单费" },
     { code: "INSURANCE", en: "INSURANCE", cn: "保险", extra: true }, { code: "INSPECTION", en: "INSPECTION (O+CD+VS)", cn: "检验费", extra: true },
     { code: "OTHER", en: "OTHER FEES", cn: "其他费用", extra: true }, { code: "DISCOUNT", en: "DISCOUNT", cn: "折扣", extra: true },
+    { code: "OCEAN_FREIGHT", en: "OCEAN FREIGHT (PAID BY CUSTOMER)", cn: "海运费(客户自付)", extra: true },   // COT-CUOC-TAU-01: khoản trừ
   ];
   const dnFold = text => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
   // Tên loại phụ phí trên sổ web → mã loại phí trên chứng từ. Neo = 押车 (OVERSTAY), Điện = GENSET, Ghép = 拼柜 (TRUCKING).
   const FEE_RULES = /** @type {[RegExp, string][]} */ ([[/^(neo|overstay|epxe)/, "OVERSTAY"], [/^(dien|phidien|genset|generator|electric)/, "GENSET"],
     [/^(ghep|dongghep|trucking)/, "TRUCKING"], [/^(health|hc|vesinh)/, "HC_FEE"], [/^(storage|luukho|luubai|dongsom)/, "STORAGE"],
     [/^(huy|phihuy|cancel)/, "CANCELLATION"], [/^(amd|amend|suabill|suadon|doibill)/, "AMENDMENT"], [/^(baohiem|insurance)/, "INSURANCE"],
-    [/^(kiemdinh|inspection)/, "INSPECTION"], [/^(giamtru|discount)/, "DISCOUNT"]]);
+    [/^(kiemdinh|inspection)/, "INSPECTION"], [/^(giamtru|discount)/, "DISCOUNT"], [/^cuoctau/, "OCEAN_FREIGHT"]]);
   const dnFeeCode = name => FEE_RULES.find(([pattern]) => pattern.test(dnFold(name)))?.[1] ?? "OTHER";
 
   // Số container theo ISO 6346: 3 chữ chủ, 1 chữ loại (U/J/Z/R), 6 số, 1 chữ số kiểm tra.
@@ -1245,7 +1229,7 @@ const SoKhachV7Model = (() => {
 
   // Kế hoạch dán cột phụ phí riêng `typeId`: cùng cách chọn dòng và cùng luật bỏ qua như dán giá (chỉ chuyến web đã duyệt, có container,
   // tháng mở). Mỗi chuyến một lệnh "đặt loại = số" (feeSet): mọi khoản cùng loại thay bằng số dán. Chuyến chưa có đơn giá chưa tính nợ
-  // nên nợ không đổi; chuyến có giá thì nợ đổi đúng phần chênh của loại đó.
+  // nên nợ không đổi; chuyến có giá thì nợ đổi đúng phần chênh của loại đó. `typeId` "domestic" (COT-CUOC-TAU-01): ô Nội địa, nợ không đổi.
   function planFeePaste(parsed, snapshot, order = [], typeId) {
     const trips = (snapshot?.trips ?? []).filter(trip => !trip.deleted);
     const legacy = (snapshot?.legacy_rows ?? []).filter(row => row.kind !== "receipt");
@@ -1273,9 +1257,11 @@ const SoKhachV7Model = (() => {
       if (row.status !== "confirmed") return { ...info, status: "skip", reason: "đã loại" };
       if (row.is_fee_only || !row.container) return { ...info, status: "skip", reason: "dòng phí lẻ" };
       if (row.editable !== true) return { ...info, status: "skip", reason: "tháng khóa" };
-      const oldVnd = feeCells(row.fee_lines, [typeId]).own[0];
+      const domestic = typeId === "domestic";
+      const oldVnd = domestic ? (row.domestic_vnd == null ? null : vnd(String(row.domestic_vnd))) : feeCells(row.fee_lines, [typeId]).own[0];
       const amount = vnd(pasted.priceVnd, true);
       if (oldVnd === amount) return { ...info, status: "same", tripId: row.id };
+      if (domestic) return { ...info, status: "write", tripId: row.id, oldVnd, counted: true, deltaVnd: 0n, vat: false, doubt: feeDoubt(amount), overwrite: oldVnd !== null };
       const counted = row.unit_price_vnd != null;
       // VAT tính trên cả dòng ('row') đổi theo phụ phí; VAT theo đơn giá thì không. Phần VAT đó do máy chủ tính.
       return { ...info, status: "write", tripId: row.id, oldVnd, counted, deltaVnd: counted ? amount - (oldVnd ?? 0n) : 0n,
@@ -1308,7 +1294,7 @@ const SoKhachV7Model = (() => {
   // Không đổi bản gốc; lệnh có thể đổi tiền (đơn giá, phụ phí, ô *_vnd) thì dòng mang `saving: true` (ô Thành tiền hiện "…");
   // sửa chữ, ngày thì không. Không tính tiền: Thành tiền, số tổng tháng
   // và còn nợ giữ nguyên số máy chủ tới lần đọc lại. Lệnh không vá được (không thấy dòng, loại lệnh khác) thì trả null.
-  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "rowsDelete", "feeSet", "feeVoid"];
+  const QUICK_ACTIONS = ["tripInfo", "legacyEdit", "price", "tripDelete", "legacyDelete", "rowsDelete", "feeSet", "feeVoid", "tripDomestic"];
   function patchLedger(ledger, action, fields) {
     if (!ledger || !QUICK_ACTIONS.includes(action)) return null;
     const copy = { ...ledger, trips: [...(ledger.trips ?? [])], legacy_rows: [...(ledger.legacy_rows ?? [])] };
@@ -1342,6 +1328,7 @@ const SoKhachV7Model = (() => {
     const editTripFees = (id, change) => change !== null && editTrip(id, change);
     let done = false;
     if (action === "tripInfo") done = editTrip(fields.trip_id, { [fields.field]: fields.value });
+    else if (action === "tripDomestic") done = editTrip(fields.trip_id, { domestic_vnd: fields.domestic_vnd ?? null });
     else if (action === "price") done = editTrip(fields.trip_id, { unit_price_vnd: fields.unit_price_vnd ?? null,
       other_fee_vnd: fields.other_fee_vnd ?? null, is_missing_price: fields.unit_price_vnd == null });
     else if (action === "legacyEdit") done = editLegacy(fields.legacy_row_id, { [fields.field]: fields.value });
@@ -1384,7 +1371,7 @@ const SoKhachV7Model = (() => {
     nextReceiptPid, receiptNotice, receiptDetails, voidedLines, planVoid, planReceiptEdit, planAdjustment, planMonthAdjustment,
     parseSignedVnd, adjustmentAmount, monthSeries, creditOf, isMonthOpen, pendingCounts, parseCellEdit, sumAdjustments,
     OFFSET_OUTSIDE, parseOffsetSources, filterOffsetSources, planOffsetEntry, planOffsetPreview, offsetErrorMessage,
-    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput, feeTotalAfter, recountPreview,
+    priceTableChange, planReceiptPreview, planReceiptSplit, parseReceiptPaste, feeCells, feeColumnTotals, unitPriceTotal, vatAt, VAT_PREVIEW_NOTE, hasVat, vatTotal, legacyShown, planPsFees, psOddText, feeLinesText, parseFeeInput,
     parseOffsetResult, parseOffsetLink, parseOutgoingOffsets, DN_FEES, DN_PLACES, DN_PORTS, dnFeeCode, containerCheck, vndInWords,
     parseRate, usdCents, usdText, dnDate, dnPeriod, addDays, dnPlace, dnPlaceText, dnCell, debitNote, debitNoteChecks, suggestNumber };
 })();

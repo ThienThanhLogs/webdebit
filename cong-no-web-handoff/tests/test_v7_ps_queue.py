@@ -48,7 +48,8 @@ TYPES = [{"id": 1, "name": "Khác", "system_key": "other", "active": True},
          {"id": 7, "name": "Bảo hiểm", "system_key": None, "active": True},
          {"id": 8, "name": "Health cert", "system_key": None, "active": True},
          {"id": 9, "name": "Kiểm định", "system_key": None, "active": True},
-         {"id": 10, "name": "Health + KĐ", "system_key": None, "active": True}]
+         {"id": 10, "name": "Health + KĐ", "system_key": None, "active": True},
+         {"id": 11, "name": "Cước tàu", "system_key": "ocean", "active": True}]
 CUSTOMERS = [{"id": 7, "name": "KHACH A"}, {"id": 8, "name": "KHACH B"}]
 ALIASES = {"CHU HANG A 101": "KHACH A", "CHU HANG B": "KHACH B"}
 
@@ -317,6 +318,26 @@ class QueueTest(unittest.TestCase):
         self.assertEqual(item["after"], [{"fee_type_id": 5, "amount_vnd": "3000000", "note": "giữ"},
                                          {"fee_type_id": 4, "amount_vnd": "1500000", "note": None},
                                          {"fee_type_id": 1, "amount_vnd": "500000", "note": None}])
+
+    def test_ocean_freight_is_not_a_ps_fee_and_survives_the_split(self):
+        ocean = {"fee_type_id": 11, "amount_vnd": "-20000000", "note": None}
+        # Cước tàu không kéo tổng phụ phí xuống âm: hai bên cùng 1,5 triệu thì tách như thường, khoản cước tàu ghi lại nguyên.
+        book = ledger([trip(lines=[line(91, 3, 1500000), line(92, 11, -20000000)])])
+        item = project([ps_row(neo="1500000")], book)["ready"][0]
+        self.assertEqual((item["web_total"], item["ps_total"]), ("1500000", "1500000"))
+        self.assertEqual([x["id"] for x in item["before"]], [91, 92], "lệnh ghi đối chiếu đủ khoản đang có")
+        self.assertEqual(item["after"], [{"fee_type_id": 4, "amount_vnd": "1500000", "note": None}, ocean])
+        # PS ít hơn web: phần còn lại nằm ở Khác, cước tàu không bị coi là giảm trừ.
+        part = project([ps_row(neo="1500000")], ledger([trip(lines=[line(91, 3, 5000000), line(92, 11, -20000000)])]))["ready"][0]
+        self.assertEqual(part["after"], [{"fee_type_id": 4, "amount_vnd": "1500000", "note": None},
+                                         {"fee_type_id": 1, "amount_vnd": "3500000", "note": None}, ocean])
+        # Chuyến chỉ có cước tàu: web chưa có phụ phí nào.
+        none = project([ps_row(neo="1500000")], ledger([trip(lines=[line(92, 11, -20000000)])]))
+        self.assertEqual([r["status"] for r in none["review"]], ["WEB_NO_FEE"])
+        # Dòng sổ gốc: Thành tiền đã trừ cước tàu vẫn so đúng phần phụ phí.
+        legacy = project([ps_row(neo="1500000")], ledger(legacy=[self.legacy([line(91, 3, 1500000), line(92, 11, -20000000)],
+                                                                             counted="61500000")]))
+        self.assertEqual(legacy["ready"][0]["after"], [{"fee_type_id": 4, "amount_vnd": "1500000", "note": None}, ocean])
 
     def test_partial_split_refuses_what_it_cannot_be_sure_of(self):
         cases = {

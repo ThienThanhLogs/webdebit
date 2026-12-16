@@ -134,7 +134,8 @@ function ledger(world) {
   const keys = [...new Set([...trips, ...legacy].map(row => row.month).concat(today))].sort();
   const feeSum = lines => lines.reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n);
   return { status: world.status ?? 'active', customer_id: 1, version: world.version, demo: true, today_month: today,
-    fee_columns: [...world.feeColumns.map(id => ({ fee_type_id: id })), ...bookColumns(world).map(id => ({ fee_type_id: id, book: true }))]
+    fee_columns: [...world.feeColumns.map(id => ({ fee_type_id: id })), ...bookColumns(world).map(id => ({ fee_type_id: id, book: true,
+      ...(world.feeTypes.find(type => type.id === id)?.system_key === 'ocean' ? { ocean: true } : {}) }))]
       .map((column, index) => ({ ...column, position: index + 1 })),
     month_locks: world.locks, vat: world.vat ?? [],
     months: world.months ?? monthsOf(world, keys, trips, legacy),
@@ -187,6 +188,7 @@ function applyFee(world, url, body) {
     if (!url.endsWith('/void') && body.amount_vnd != null) info.lines.push({ id: world.nextFeeLine++, fee_type_id: body.fee_type_id, amount_vnd: body.amount_vnd, note: body.note ?? null });
     syncFee(info);
   }
+  if (world.vat?.length) applyVat(world);
   const kind = { add: 'add_trip_fees', set: 'set_trip_fee_type', replace: 'replace_trip_fee', void: 'void_trip_fee' }[url.split('/').pop()];
   world.events.unshift({ kind, actor: 'nguoi-thu', at: '2026-10-01T03:00:00Z', before: { targets: before, batch_count: infos.length },
     after: { targets: infos.map(info => ({ ...(info.legacy ? { legacy_row_id: info.row.id, counted_vnd: info.row.current.counted_vnd } : { trip_id: info.row.id }), fee_lines: info.lines })), batch_count: infos.length } });
@@ -419,6 +421,11 @@ function apply(world, url, body) {
     const after = { trip: { ...before, value: body.value, debt_month: trip.month } };
     if (trip.month !== before.debt_month) Object.assign(after, { moved_from_month: before.debt_month, moved_to_month: trip.month });
     event('trip_edit', { trip: before }, after);
+  } else if (url === '/api/v7/trips/domestic') {   // COT-CUOC-TAU-01: như set_trip_domestic, không đổi tiền
+    const trip = world.trips.find(row => row.id === body.trip_id && !row.deleted);
+    const before = { id: trip.id, field: 'domestic_vnd', value: trip.domestic_vnd ?? null, debt_month: trip.month, status: trip.status };
+    trip.domestic_vnd = body.domestic_vnd;
+    event('trip_edit', { trip: before }, { trip: { ...before, value: body.domestic_vnd } });
   } else if (url === '/api/v7/trips/delete') {
     const trip = world.trips.find(row => row.id === body.trip_id);
     event('trip_delete', { trip: { ...trip } }, { trip: { id: trip.id, deleted: true } });

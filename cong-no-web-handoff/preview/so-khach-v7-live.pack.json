@@ -24,6 +24,7 @@
     "tim-cont.js",
     "app-nav.js",
     "so-khach-v7-model.js",
+    "so-khach-v7-phi-model.js",
     "so-khach-v7-tinh-hinh-model.js",
     "so-khach-v7-api.js",
     "sheet-refresh.js",

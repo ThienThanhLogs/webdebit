@@ -22,6 +22,7 @@ from pathlib import Path
 import v7_safety_net as net  # thêm web/ vào sys.path cho adapter bên dưới
 from pg_v7_harness import (
     AUDIT_SQL_MIGRATION,
+    COT_CUOC_TAU_MIGRATION,
     DATABASE,
     DIEU_CHINH_THEO_GIA_MIGRATION,
     GOM_NO_CHUYEN_MIGRATION,
@@ -209,6 +210,7 @@ def scenario(pg: Pg, folder: Path, cases: list[str]) -> None:
     pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     pg.sql(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
     pg.sql(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
+    pg.sql(COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"))  # COT-CUOC-TAU-01: get_ledger, cột phí hiện hành
     pg.sql(VIEW_SO_SANH_HANG_MIGRATION.read_text(encoding="utf-8"))  # v_vat_row_legacy hiện hành
     probe.quiet("sau migration")
     require(pg.value("SELECT has_function_privilege('v7_app','sokhach.get_safety_net(jsonb)','EXECUTE') AND NOT "

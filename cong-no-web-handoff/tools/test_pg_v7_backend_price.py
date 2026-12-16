@@ -9,6 +9,7 @@ from pg_v7_harness import (
     CAN_DU_MIGRATION,
     CHAN_TRUNG_MIGRATION,
     CONTAINER_INDEX_MIGRATION,
+    COT_CUOC_TAU_MIGRATION,
     DIEU_CHINH_THEO_GIA_MIGRATION,
     GIA_TU_DOI_MIGRATION,
     GOM_NO_CHUYEN_MIGRATION,
@@ -374,6 +375,7 @@ def check_price_migration(pg):
     pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     pg.sql(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
     pg.sql(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
+    pg.sql(COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"))  # COT-CUOC-TAU-01: get_ledger, cột phí hiện hành
     after = [pg.value(q) for q in (catalog, cols, constraints)]
     if after != fresh:
         diff = [k for k in json.loads(after[0]).keys() | json.loads(fresh[0]).keys()
@@ -424,7 +426,8 @@ def check_price_migration(pg):
                      "2026-12-06-v7-ps-phan-bo-lai.sql", "2026-12-07-v7-bot-container-trung.sql",
                      "2026-12-08-v7-sua-dieu-chinh-thang.sql", "2026-12-08-v7-ten-nhieu-so.sql",
                      "2026-12-08-v7-tong-no-cuoi-thang.sql", "2026-12-08-v7-bang-ghi-migration.sql",
-                     "2026-12-12-v7-bao-cao-thang-gia.sql", "2026-12-13-v7-khoa-ten-bao-hiem.sql"):
+                     "2026-12-12-v7-bao-cao-thang-gia.sql", "2026-12-13-v7-khoa-ten-bao-hiem.sql",
+                     "2026-12-16-v7-cot-cuoc-tau.sql"):
         pg.sql((ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8"), database=db)
     for name, query, expected in zip(("functions", "columns", "constraints"), (catalog, cols, constraints), fresh, strict=True):
         got = pg.sql(query, database=db).stdout.strip()

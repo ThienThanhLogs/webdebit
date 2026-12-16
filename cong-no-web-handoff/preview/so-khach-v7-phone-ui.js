@@ -76,9 +76,13 @@
       .map(([label, index]) => `<dt>${escape(label)}</dt><dd>${escape(textOf(cells[index]))}</dd>`).join('');
     const status = statusOf(row);
     const last = labels.length - 1;
-    const money = labels.map((label, index) => [label, index]).filter(([, index]) => index >= unit).map(([label, index]) => {
+    // COT-CUOC-TAU-01: DV hải quan, Nội địa nằm trong Đơn giá: đứng ngay dưới Đơn giá, không có dấu cộng.
+    const inPrice = index => Boolean(cells[index]?.classList.contains('price-part'));
+    const lines = labels.map((label, index) => [label, index]).filter(([, index]) => index >= unit);
+    const money = [lines[0], ...lines.filter(([, index]) => inPrice(index)), ...lines.slice(1).filter(([, index]) => !inPrice(index))].map(([label, index]) => {
       const value = index === last && status ? TAGS[status] : textOf(cells[index]);
       if (index === last) return `<div class="ph-line total"><span>=</span><span>${escape(label)}</span><span>${escape(value)}</span></div>`;
+      if (inPrice(index)) return `<div class="ph-line"><span></span><span>trong đó ${escape(label)}</span><span>${escape(value)}</span></div>`;
       const minus = /^-\d/.test(value);
       const sign = index === unit ? '' : minus ? '−' : '+';
       return `<div class="ph-line"><span>${sign}</span><span>${escape(label)}</span><span>${escape(minus ? value.slice(1) : value)}</span></div>`;

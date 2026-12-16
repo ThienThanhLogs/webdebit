@@ -19,7 +19,7 @@ GRANT USAGE ON SCHEMA sokhach TO sokhach_reader;
 -- ALTER DEFAULT PRIVILEGES FOR ROLE sokhach_owner ON FUNCTIONS: ACL còn lại {sokhach_owner=X/sokhach_owner} (không có '=' đầu = PUBLIC bị thu)
 
 -- ------------------------------------------------------------------------------------------------------------
--- BẢNG (38)
+-- BẢNG (39)
 -- ------------------------------------------------------------------------------------------------------------
 
 CREATE TABLE sokhach.adjustment (
@@ -807,6 +807,21 @@ COMMENT ON COLUMN sokhach.trip.container IS 'Phân loại phí lẻ theo JS trut
 COMMENT ON COLUMN sokhach.trip.source_ref IS 'Tham chiếu nguồn nếu có; không chứa chứng từ thật trong bản nháp.';
 COMMENT ON COLUMN sokhach.trip.reviewed_by_event IS 'Event kết luận CHỜ KIỂM (NEWTRIP-01); chỉ đổi một lần từ pending_review sang confirmed/rejected.';
 
+CREATE TABLE sokhach.trip_domestic_rev (
+    id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+    trip_id bigint NOT NULL,
+    customer_id bigint NOT NULL,
+    domestic_vnd bigint,
+    created_by_event bigint NOT NULL,
+    CONSTRAINT trip_domestic_rev_created_by_event_customer_id_fkey FOREIGN KEY (created_by_event, customer_id) REFERENCES sokhach.event(id, customer_id),
+    CONSTRAINT trip_domestic_rev_domestic_vnd_check CHECK ((domestic_vnd > 0)),
+    CONSTRAINT trip_domestic_rev_pkey PRIMARY KEY (id),
+    CONSTRAINT trip_domestic_rev_trip_id_customer_id_fkey FOREIGN KEY (trip_id, customer_id) REFERENCES sokhach.trip(id, customer_id)
+);
+ALTER TABLE sokhach.trip_domestic_rev OWNER TO sokhach_owner;
+CREATE INDEX trip_domestic_rev_latest ON sokhach.trip_domestic_rev USING btree (trip_id, id DESC);
+CREATE TRIGGER trip_domestic_rev_immutable BEFORE DELETE OR UPDATE ON sokhach.trip_domestic_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+
 CREATE TABLE sokhach.trip_fee_line (
     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
     customer_id bigint NOT NULL,
@@ -1181,7 +1196,7 @@ ALTER VIEW sokhach.v_vat_row_web OWNER TO sokhach_owner;
 
 
 -- ------------------------------------------------------------------------------------------------------------
--- HÀM (171), sắp theo tên + chữ ký
+-- HÀM (172), sắp theo tên + chữ ký
 -- ------------------------------------------------------------------------------------------------------------
 
 -- FUNCTION sokhach._actor()
@@ -2037,12 +2052,13 @@ CREATE OR REPLACE FUNCTION sokhach._fee_columns(p_customer bigint)
  SET search_path TO 'pg_catalog', 'sokhach', 'pg_temp'
 AS $function$
  SELECT coalesce(jsonb_agg(jsonb_build_object('fee_type_id',c.id,'position',c.n)
-          ||CASE WHEN c.own THEN '{"book":true}'::jsonb ELSE '{}'::jsonb END ORDER BY c.n),'[]')
- FROM (SELECT x.id,x.own,row_number() OVER (ORDER BY x.own,x.pos) n
-         FROM (SELECT f.id,false own,f.default_position pos FROM sokhach.fee_type f WHERE f.default_position IS NOT NULL
+          ||CASE WHEN c.own THEN '{"book":true}'::jsonb ELSE '{}'::jsonb END
+          ||CASE WHEN c.ocean THEN '{"ocean":true}'::jsonb ELSE '{}'::jsonb END ORDER BY c.n),'[]')
+ FROM (SELECT x.id,x.own,x.ocean,row_number() OVER (ORDER BY x.own,x.pos) n
+         FROM (SELECT f.id,false own,false ocean,f.default_position pos FROM sokhach.fee_type f WHERE f.default_position IS NOT NULL
                UNION ALL
-               SELECT b.fee_type_id,true,b.position FROM sokhach.book_fee_column b JOIN sokhach.fee_type f ON f.id=b.fee_type_id
-                WHERE b.customer_id=p_customer AND f.default_position IS NULL AND f.active AND f.system_key IS NULL) x) c
+               SELECT b.fee_type_id,true,f.system_key IS NOT NULL,b.position FROM sokhach.book_fee_column b JOIN sokhach.fee_type f ON f.id=b.fee_type_id
+                WHERE b.customer_id=p_customer AND f.default_position IS NULL AND f.active AND coalesce(f.system_key,'ocean')='ocean') x) c
 $function$;
 ALTER FUNCTION sokhach._fee_columns(bigint) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach._fee_columns(bigint) FROM PUBLIC;
@@ -4441,7 +4457,7 @@ BEGIN
  RETURN jsonb_build_object(
    'fee_types',(SELECT coalesce(jsonb_agg((to_jsonb(f)-'name_key')
                   ||jsonb_build_object('trips',coalesce(u.trips,0),'books',coalesce(u.books,0),
-                     'own_books',CASE WHEN f.default_position IS NULL AND f.active AND f.system_key IS NULL
+                     'own_books',CASE WHEN f.default_position IS NULL AND f.active AND coalesce(f.system_key,'ocean')='ocean'
                                       THEN coalesce(o.books,0) ELSE 0 END) ORDER BY f.sort,f.id),'[]')
      FROM sokhach.fee_type f
      LEFT JOIN (SELECT l.fee_type_id,count(DISTINCT (l.trip_id,l.legacy_row_id)) trips,count(DISTINCT l.customer_id) books
@@ -4573,6 +4589,8 @@ BEGIN
         'origin',t.origin,'destination',t.destination,'note',t.note,
         'unit_price_vnd',p.unit_price_vnd::text,'other_fee_vnd',p.other_fee_vnd::text,
         'fee_lines',sokhach._fee_lines(t.id,NULL),
+        -- COT-CUOC-TAU-01: cước nội địa người nhập ghi để tách đơn giá trọn gói; không nằm trong phép cộng nợ nào.
+        'domestic_vnd',(SELECT d.domestic_vnd::text FROM sokhach.trip_domestic_rev d WHERE d.trip_id=t.id ORDER BY d.id DESC LIMIT 1),
         'has_typed_fee',EXISTS (SELECT 1 FROM sokhach.trip_fee_line fl JOIN sokhach.fee_type ft ON ft.id=fl.fee_type_id
             WHERE fl.trip_id=t.id AND fl.voided_by_event IS NULL
               AND coalesce(ft.system_key,'') NOT IN ('other','discount','initial')),
@@ -4722,6 +4740,8 @@ BEGIN
     UNION ALL SELECT 'trip_info_rev', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.trip_info_rev x
       WHERE x.customer_id=p_customer OR x.trip_id IN (SELECT id FROM t)
     UNION ALL SELECT 'trip_price_rev', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.trip_price_rev x
+      WHERE x.customer_id=p_customer OR x.trip_id IN (SELECT id FROM t)
+    UNION ALL SELECT 'trip_domestic_rev', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.trip_domestic_rev x
       WHERE x.customer_id=p_customer OR x.trip_id IN (SELECT id FROM t)
     UNION ALL SELECT 'trip_fee_line', count(*)||':'||coalesce(sum(x.xmin::text::bigint),0) FROM sokhach.trip_fee_line x
       WHERE x.customer_id=p_customer OR x.trip_id IN (SELECT id FROM t) OR x.legacy_row_id IN (SELECT id FROM l)
@@ -6998,7 +7018,7 @@ BEGIN
    IF jsonb_typeof(v_type)<>'number' OR v_type::text !~ '^[1-9][0-9]*$' OR v_type::text::bigint=ANY(v_seen)
    THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
    SELECT f.default_position IS NOT NULL INTO v_shared FROM sokhach.fee_type f
-    WHERE f.id=v_type::text::bigint AND f.active AND f.system_key IS NULL;
+    WHERE f.id=v_type::text::bigint AND f.active AND coalesce(f.system_key,'ocean')='ocean';
    IF NOT FOUND THEN RAISE EXCEPTION 'FEE_TYPE_INACTIVE'; END IF;
    IF v_shared THEN RAISE EXCEPTION 'FEE_COLUMNS_CHANGED'; END IF;
    v_seen:=array_append(v_seen,v_type::text::bigint);
@@ -7304,6 +7324,38 @@ END $function$;
 ALTER FUNCTION sokhach.set_month_lock(bigint,bigint,text,date,boolean) OWNER TO sokhach_owner;
 REVOKE ALL ON FUNCTION sokhach.set_month_lock(bigint,bigint,text,date,boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sokhach.set_month_lock(bigint,bigint,text,date,boolean) TO sokhach_app;
+
+-- FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint)
+CREATE OR REPLACE FUNCTION sokhach.set_trip_domestic(customer_id bigint, expected_version bigint, idempotency_key text, trip_id bigint, domestic_vnd bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'sokhach', 'pg_temp'
+AS $function$
+DECLARE v_payload jsonb:=jsonb_build_object('command','set_trip_domestic','trip_id',trip_id,'domestic_vnd',domestic_vnd::text);
+ v_retry jsonb; t sokhach.v_trip_current%ROWTYPE; v_old bigint; v_event bigint;
+BEGIN
+ v_retry:=sokhach._begin_command(customer_id,expected_version,idempotency_key,v_payload);
+ IF v_retry IS NOT NULL THEN RETURN v_retry; END IF;
+ PERFORM sokhach._baseline(customer_id);
+ SELECT * INTO t FROM sokhach.v_trip_current v WHERE v.id=trip_id AND v.customer_id=set_trip_domestic.customer_id AND NOT v.deleted;
+ IF NOT FOUND THEN RAISE EXCEPTION 'TRIP_NOT_FOUND'; END IF;
+ IF t.status<>'confirmed' THEN RAISE EXCEPTION 'TRIP_PENDING_REVIEW'; END IF;
+ PERFORM sokhach._month_open(customer_id,t.debt_month,clock_timestamp());
+ IF domestic_vnd<=0 THEN RAISE EXCEPTION 'INVALID_VND'; END IF;
+ SELECT d.domestic_vnd INTO v_old FROM sokhach.trip_domestic_rev d WHERE d.trip_id=t.id ORDER BY d.id DESC LIMIT 1;
+ IF v_old IS NOT DISTINCT FROM domestic_vnd THEN RAISE EXCEPTION 'NO_CHANGE'; END IF;
+ INSERT INTO sokhach.event(customer_id,kind,actor,"before","after",idempotency_key)
+ VALUES(customer_id,'trip_edit',sokhach._actor(),
+   jsonb_build_object('trip',jsonb_build_object('id',t.id,'field','domestic_vnd','value',v_old::text,'debt_month',t.debt_month,'status',t.status)),
+   jsonb_build_object('trip',jsonb_build_object('id',t.id,'field','domestic_vnd','value',domestic_vnd::text,'debt_month',t.debt_month,'status',t.status)),
+   idempotency_key) RETURNING id INTO v_event;
+ INSERT INTO sokhach.trip_domestic_rev(trip_id,customer_id,domestic_vnd,created_by_event) VALUES(t.id,customer_id,domestic_vnd,v_event);
+ RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,jsonb_build_object('trip_id',t.id,'domestic_vnd',domestic_vnd::text));
+END $function$;
+ALTER FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint) OWNER TO sokhach_owner;
+REVOKE ALL ON FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sokhach.set_trip_domestic(bigint,bigint,text,bigint,bigint) TO sokhach_app;
 
 -- FUNCTION sokhach.set_trip_fee_type(bigint,bigint,text,jsonb,bigint,bigint)
 CREATE OR REPLACE FUNCTION sokhach.set_trip_fee_type(customer_id bigint, expected_version bigint, idempotency_key text, target jsonb, fee_type_id bigint, amount_vnd bigint)
