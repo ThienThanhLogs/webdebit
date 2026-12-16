@@ -83,7 +83,7 @@ globalThis.LichSuCau = (() => {
       BASELINE_UNDATED_MONTH: 'Cùng container, cùng tháng với dòng sổ gốc không có ngày',
       WEB_DUPLICATE: 'Trùng chuyến đã nhập trên web', BATCH_DUPLICATE: 'Trùng trong cùng lô dán' };
     const fieldLabels = { container: 'Container', carrier: 'Hãng tàu', shipper: 'Shipper', event_date: 'Ngày chuyến', origin: 'Nơi đi',
-      destination: 'Nơi đến', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí' };
+      destination: 'Nơi đến', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí', domestic_vnd: 'Nội địa' };
     const cellText = (field, value) => value === null || value === undefined || value === '' ? '–'
       : field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value);
     // Một ô trước → sau, kèm chuyển tháng và số tính của dòng sổ gốc nếu đổi.

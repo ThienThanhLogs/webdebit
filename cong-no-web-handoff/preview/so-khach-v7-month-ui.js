@@ -219,7 +219,9 @@
     const feeTotals = model.feeColumnTotals([...legacyRows.filter(row => row.kind === 'trip'),
       ...trips.filter(trip => trip.status === 'confirmed')].map(row => row.fee_lines ?? []), ctx.shownFeeIds);
     const vatTotal = model.vatTotal(trips, legacyRows);
-    const feeTotalCells = [...feeTotals.own, feeTotals.otherVnd].map(value => num(value === null ? '' : model.formatVnd(value), 'fee')).join('')
+    const partTotals = ctx.oceanId ? model.pricePartTotals(trips.filter(trip => trip.status === 'confirmed'), ctx.oceanId) : null;
+    const feeTotalCells = [...ctx.shownCols.map(col => partTotals && col in partTotals ? partTotals[col] : feeTotals.own[ctx.shownFeeIds.indexOf(col)]), feeTotals.otherVnd]
+      .map(value => num(value === null ? '' : model.formatVnd(value), 'fee')).join('')
       + (columns.vat() ? num(vatTotal === null ? '' : model.formatVnd(vatTotal), 'vat') : '');
     return [`<section id="thang-${escape(key)}"><table class="ledger${locked ? ' locked' : ''}" aria-label="Sổ khách tháng ${monthLabel(key)}">`
       + `<colgroup>${columns.all()}</colgroup><tbody>`,

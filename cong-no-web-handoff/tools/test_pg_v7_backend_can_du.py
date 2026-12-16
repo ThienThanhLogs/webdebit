@@ -5,6 +5,7 @@ import json
 
 from pg_v7_harness import (
     CAN_DU_MIGRATION,
+    COT_CUOC_TAU_MIGRATION,
     GOM_NO_CHUYEN_MIGRATION,
     SO_DOC_NHANH_MIGRATION,
     VAT_SO_GOC_MIGRATION,
@@ -42,6 +43,7 @@ def check_can_du(pg) -> str:
     pg.sql(VAT_SO_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-01: bản hiện hành
     pg.sql(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"))  # VAT-SO-02: bản hiện hành
     pg.sql(SO_DOC_NHANH_MIGRATION.read_text(encoding="utf-8"))  # SO-DOC-NHANH: get_ledger hiện hành
+    pg.sql(COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"))  # COT-CUOC-TAU-01: get_ledger, cột phí hiện hành
     require((pg.value(CATALOG), pg.value(VIEWS)) == fresh, "can-du migration rerun changed catalog or views")
     for role in ("v7_app", "v7_reader"):
         pg.rejects("SELECT * FROM sokhach.v_outstanding_month_raw", user=role)

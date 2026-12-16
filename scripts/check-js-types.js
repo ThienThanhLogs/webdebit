@@ -22,6 +22,7 @@ const MONEY_MODELS = [
   "doi-xe-model.js",
   "doi-xe-thu-model.js",
   "so-khach-v7-model.js",
+  "so-khach-v7-phi-model.js",
   "so-khach-v7-tinh-hinh-model.js",
   "thu-chi-model.js",
 ].map((name) => `${PREVIEW}/${name}`);

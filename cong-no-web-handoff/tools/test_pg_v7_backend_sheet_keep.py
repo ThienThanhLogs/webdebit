@@ -64,7 +64,8 @@ def check_sheet_keep(pg):
                                "2026-12-01-v7-dau-theo-so.sql", "2026-12-03-v7-xoa-nhieu-dong.sql", "2026-12-04-v7-cot-phu-phi-chung.sql",
                                "2026-12-04-v7-cot-rieng-cua-so.sql",
                      "2026-12-06-v7-ps-phan-bo-lai.sql",
-                     "2026-12-13-v7-khoa-ten-bao-hiem.sql")]   # cot-rieng trả _change_fee_type cũ; SOAT-TIEN-02 trả về bản hiện hành
+                     "2026-12-13-v7-khoa-ten-bao-hiem.sql",   # cot-rieng trả _change_fee_type cũ; SOAT-TIEN-02 trả về bản hiện hành
+                     "2026-12-16-v7-cot-cuoc-tau.sql")]   # COT-CUOC-TAU-01: get_ledger, cột phí hiện hành
     catalog = "SELECT pg_get_functiondef('sokhach.keep_sheet_task(bigint,bigint,text,text,text,bigint,text,jsonb)'::regprocedure)"
     original = pg.value(catalog)
     for _ in range(2):

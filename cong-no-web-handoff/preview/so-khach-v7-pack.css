@@ -1043,8 +1043,10 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* SO-GON-07 (23/11/2026, người dùng chọn A): bảng vẫn rộng hơn khung (nhiều cột phí có khoản trong tháng) thì chỉ phần giữa
    cuộn ngang; cột Thành tiền ghim phải, luôn thấy. */
 .ledger-book.fee-over .trip-card .ledger-head th.amount-h,.ledger-book.fee-over .trip-card .trip-list tr>td:last-child,
-.ledger-book.fee-over .trip-card tr.subtotal>td.amount-total{position:sticky;right:0;z-index:2;box-shadow:-2px 0 0 var(--pin-line)}
-.ledger-book.fee-over .trip-card .trip-list tr>td:last-child{background:#fff}
+.ledger-book.fee-over .trip-card tr.subtotal>td.amount-total{position:sticky;right:0;z-index:2;
+  /* bóng 14px bên phải che phần đệm của khung cuộn: không có nó thì số của cột khuất lộ ra sau cột ghim */
+  box-shadow:-2px 0 0 var(--pin-line),14px 0 0 var(--pin-gap,var(--col-head))}
+.ledger-book.fee-over .trip-card .trip-list tr>td:last-child{--pin-gap:var(--surface);background:#fff}
 /* Nút phụ có chữ của bảng chuyến; "+ Điều chỉnh cả tháng" cùng kiểu (SO-GON-08 gói 7), chữ thường dù nằm trong dòng cộng đậm. */
 .fee-cols-toggle,.add-month-adjustment{min-height:36px;padding:0 12px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;vertical-align:middle;cursor:pointer}
 .fee-cols-toggle:hover,.add-month-adjustment:not(:disabled):hover{border-color:var(--control-line);background:var(--control-hover)}
@@ -1323,6 +1325,16 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{background:var(--hit);transition:background-color .4s}
 @media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{transition:none}}
 @media print{.fee-col-add,.fee-col-pop{display:none}.fee-col-menu::after{content:none}}
+
+/* COT-CUOC-TAU-01: sổ có cột Cước tàu tách Đơn giá thành DV hải quan, Nội địa, Cước tàu. Hai cột đầu chỉ là phần trong Đơn giá
+   nên chữ nhạt hơn cột cộng vào nợ; chuyến có giá mà chưa có cước tàu thì ô ghi "chưa nhập". */
+.ledger td.price-part,.ledger .columns th.price-part-h{color:var(--ink-2)}
+.ledger td.price-part.part-bad{color:var(--critical);font-weight:600}
+.ledger td.fee.fee-ask:empty::before{content:'chưa nhập';color:var(--warning);font-size:14px}
+/* Bảng này thường rộng hơn khung: cuộn ngang thì cột Số container đứng yên bên trái, như cột Thành tiền đứng bên phải. */
+.ledger-book.fee-over.has-ocean .trip-card .ledger-head th:nth-child(2),
+.ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(2):not([colspan]){position:sticky;left:0;z-index:2;padding-left:10px;box-shadow:2px 0 0 var(--pin-line)}
+.ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(2):not([colspan]){background:var(--surface)}
 /* TinhHinh.dc.html: bố cục thẻ Tình hình. Menu trái và đầu trang dùng chung với các thẻ khác (so-khach-v7-priority.css). */
 body[data-the=tinh-hinh]{background:#f3f5f8;color:#1a1a19}
 body[data-the=tinh-hinh] #app{padding:0 16px 32px}

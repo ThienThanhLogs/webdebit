@@ -59,6 +59,8 @@ def fee_type_ids(fee_types: list[dict]) -> dict[str, int | None]:
     ids["khac"] = next((t["id"] for t in active if t.get("system_key") == "other"), None)
     # Ô âm trên tab khách (TACH-PHI-TIEU-DE-01, bổ sung 20/11/2026); bảng PS không có giảm trừ.
     ids["giam_tru"] = next((t["id"] for t in active if t.get("system_key") == "discount"), None)
+    # Cước tàu khách tự trả (COT-CUOC-TAU-01): phần tách của đơn giá, không phải phụ phí bảng PS nói tới.
+    ids["ocean"] = next((t["id"] for t in fee_types if isinstance(t, dict) and t.get("system_key") == "ocean"), None)
     ids["unclassified"] = {t["id"] for t in fee_types if isinstance(t, dict) and t.get("system_key") in UNCLASSIFIED}
     return ids
 
@@ -147,6 +149,20 @@ def plan_part(fees: dict, lines: list[dict], target: dict, ids: dict, info: dict
 
 
 def plan(row: dict, target: dict, ids: dict) -> tuple[str, dict]:
+    """`_plan` without the ocean freight line (COT-CUOC-TAU-01): it is not a PS fee, and a split must write it back."""
+    ocean = [line for line in target["lines"] if ids.get("ocean") is not None and line["fee_type_id"] == ids["ocean"]]
+    if not ocean:
+        return _plan(row, target, ids)
+    counted = target.get("counted_fee")
+    rest = {**target, "lines": [line for line in target["lines"] if line not in ocean],
+            "counted_fee": None if counted is None else counted - sum(int(line["amount_vnd"]) for line in ocean)}
+    status, info = _plan(row, rest, ids)
+    back = [{"fee_type_id": x["fee_type_id"], "amount_vnd": str(x["amount_vnd"]), "note": x.get("note")} for x in ocean]
+    return status, {**info, "before": info["before"] + [{"id": x["id"], **y} for x, y in zip(ocean, back, strict=True)],
+                    "after": info["after"] + back if info["after"] else []}
+
+
+def _plan(row: dict, target: dict, ids: dict) -> tuple[str, dict]:
     """Status and the line set a split would write; money stays exactly as on the web."""
     fees = {field: int(value) for field, value in row_fees(row).items() if value is not None}
     ps_total = sum(fees.values())

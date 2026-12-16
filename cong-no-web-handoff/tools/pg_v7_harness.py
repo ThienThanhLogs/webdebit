@@ -386,6 +386,9 @@ VAT_SO_GOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-30-v
 # SO-DOC-NHANH 1/12/2026: get_ledger tính nợ tháng một lần; bản get_ledger hiện hành, chạy sau mỗi lần chạy
 # VAT_SO_GOC_MIGRATION.
 SO_DOC_NHANH_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql"
+# COT-CUOC-TAU-01 16/12/2026: bản get_ledger, _fee_columns, set_book_fee_columns, get_fee_type_overview hiện hành; chuỗi nâng nào chạy
+# SO_DOC_NHANH hay cot-rieng-cua-so thì chạy nó sau cùng.
+COT_CUOC_TAU_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-cot-cuoc-tau.sql"
 # BANG-GIA-02 5/11/2026: bản save_price_table hiện hành; ai chạy lại 2026-10-29-v7-bang-gia.sql thì chạy file này sau.
 GIA_TU_DOI_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-05-v7-gia-tu-doi.sql"
 BANG_GIA_NOI_DEN_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-10-v7-bang-gia-noi-den.sql"

@@ -382,9 +382,11 @@
       // Excel trên Windows chép kèm ảnh các ô: không để ảnh đó đi tiếp tới phần ảnh chứng từ (nghe ở document).
       event.stopPropagation();
       if (pasteWriting) return;
-      const typeId = cell.dataset.feeType ? Number(cell.dataset.feeType) : null;
-      const fee = typeId === null ? null : { typeId, name: ctx.feeTypeName(typeId) };
-      const sign = fee ? (ctx.feeTypes ?? []).find(type => Number(type.id) === typeId)?.sign : null;
+      // COT-CUOC-TAU-01: ô Nội địa ("domestic") dán như cột phụ phí riêng, ghi bằng lệnh tripDomestic, nợ không đổi.
+      const domestic = cell.dataset.feeType === 'domestic';
+      const typeId = domestic ? 'domestic' : cell.dataset.feeType ? Number(cell.dataset.feeType) : null;
+      const fee = typeId === null ? null : { typeId, name: domestic ? model.PART_NAMES.domestic : ctx.feeTypeName(typeId) };
+      const sign = domestic ? 'domestic' : fee ? model.feeSign((ctx.feeTypes ?? []).find(type => Number(type.id) === typeId)) : null;
       const parsed = fee ? model.parseFeePaste(text, sign) : model.parsePricePaste(text);
       const rows = [...cell.closest('table.trip-list').querySelectorAll('tr[data-row]')];
       const order = rows.slice(rows.indexOf(cell.closest('tr'))).map(row => row.dataset.row);
@@ -409,10 +411,11 @@
       if (cancel) cancel.disabled = true;
       pastePlan = null; pasteWriting = true;
       // Phụ phí: mỗi chuyến một lệnh "đặt loại = số" như gõ ô cột riêng (fee-ui), không đụng khoản loại khác.
-      const list = plan.fee
-        ? plan.writes.map(item => ({ target: { trip_id: item.tripId }, fee_type_id: plan.fee.typeId, amount_vnd: item.amountVnd }))
+      const action = !plan.fee ? 'price' : plan.fee.typeId === 'domestic' ? 'tripDomestic' : 'feeSet';
+      const list = action === 'tripDomestic' ? plan.writes.map(item => ({ trip_id: item.tripId, domestic_vnd: item.amountVnd }))
+        : plan.fee ? plan.writes.map(item => ({ target: { trip_id: item.tripId }, fee_type_id: plan.fee.typeId, amount_vnd: item.amountVnd }))
         : plan.writes.map(item => ({ trip_id: item.tripId, unit_price_vnd: item.priceVnd, other_fee_vnd: item.otherFeeVnd }));
-      try { await api.submitSeries(plan.fee ? 'feeSet' : 'price', list); }
+      try { await api.submitSeries(action, list); }
       catch (error) {
         pasteWriting = false; pastePlan = plan;
         write.disabled = false; write.textContent = label;

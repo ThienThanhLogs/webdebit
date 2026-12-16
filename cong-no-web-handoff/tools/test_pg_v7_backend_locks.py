@@ -241,7 +241,8 @@ def check_csm_migration(pg: Pg) -> None:
                      "2026-12-06-v7-ps-phan-bo-lai.sql", "2026-12-07-v7-bot-container-trung.sql",
                      "2026-12-08-v7-sua-dieu-chinh-thang.sql", "2026-12-08-v7-ten-nhieu-so.sql",
                      "2026-12-08-v7-tong-no-cuoi-thang.sql", "2026-12-12-v7-bao-cao-thang-gia.sql",
-                     "2026-12-13-v7-khoa-ten-bao-hiem.sql"):
+                     "2026-12-13-v7-khoa-ten-bao-hiem.sql",
+                     "2026-12-16-v7-cot-cuoc-tau.sql"):
         source = (ROOT / "cong-no-web-handoff/tools/migrations" / filename).read_text(encoding="utf-8")
         copy.sql(source)
         copy.sql(source)
@@ -461,6 +462,7 @@ def check_locks(pg: Pg) -> str:
     for name, args in (
             ("edit_trip_info", (current_trip, "container", "FAKENEW1")),   # ô chữ thì sửa được (KHOA-CHU-01)
             ("delete_trip", (current_trip,)),
+            ("set_trip_domestic", (current_trip, 5)),
             ("adjust_trip", (current_trip, 120, "fake")),
             ("adjust_month", (current, 5, "fake"))):
         reject_call(pg, name, c, 4, "locked-" + name, *args, error="MONTH_LOCKED")

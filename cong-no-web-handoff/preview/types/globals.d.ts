@@ -5,6 +5,7 @@ declare var module: { exports: any } | undefined;
 declare function require(id: string): any;
 
 declare const CongNoFormat: typeof import("../cong-no-format.js");
+declare const SoKhachV7Model: typeof import("../so-khach-v7-model.js");
 declare const DashboardModel: typeof import("../dashboard-v7-model.js");
 // `var`: model đội xe đọc nhau qua `root.DoiXeModel`.
 declare var DoiXeModel: typeof import("../doi-xe-model.js");

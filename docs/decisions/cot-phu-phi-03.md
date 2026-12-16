@@ -31,6 +31,8 @@ Như COT-PHU-PHI-02, đây chỉ là đổi cách hiện: không đổi dòng ph
 
 ĐÃ TRIỂN KHAI trên `hao` 4/12/2026 ([nhật ký](../deploys/2026-12-04-cot-rieng-cua-so.md)): migration và release `3aaee188`. 3/254 sổ có lại 4 cột riêng, migration không xóa dòng nào. ĐÃ KIỂM CHỨNG phía máy chủ: dấu vân tiền trùng, checker đạt, lưới an toàn sạch. CÒN MỞ: người dùng tự đi hết luồng trên web.
 
+Từ 16/12/2026 loại hệ thống Cước tàu cũng làm cột riêng của sổ được ([COT-CUOC-TAU-01](cot-cuoc-tau-01.md)).
+
 Thay (1) "bộ cột riêng của từng sổ thôi dùng" và (2) "+ Cột phí thêm vào cuối bộ cột" của COT-PHU-PHI-02. Phần còn lại của COT-PHU-PHI-02 giữ nguyên.
 
 Lưu trữ:
