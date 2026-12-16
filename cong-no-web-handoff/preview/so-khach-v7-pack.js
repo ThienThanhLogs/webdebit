@@ -7821,6 +7821,13 @@ const DebitNoteV4 = (() => {
     return { code, en: item?.en ?? `[${code}]`, cn: item?.cn ?? '', width: Number.isInteger(item?.width) ? item.width : 84 };
   }
 
+  // DEBIT-NOTE-07: sổ có cột Cước tàu (khách tự trả hãng tàu, COT-CUOC-TAU-01) in cột tiền như file Excel khách đang nhận. Giá trọn gói
+  // đã trừ cước tàu tách thành hai cột cộng được: DV hải quan (CUSTOMS) và Nội địa (DOMESTIC). Cước tàu (OCEAN) chỉ để khách đối
+  // chiếu: không nằm trong `cells`, không vào Amount, in chữ xám. Chuyến chưa tách được thì phần còn lại của giá ở cột Unit price.
+  const OCEAN = 'OCEAN_FREIGHT', PRICE_PARTS = ['CUSTOMS', 'DOMESTIC'];
+  // Số của một dòng ở một cột, đúng như có (undefined/null khi không có); ô in ra xem cellValue.
+  const rawValue = (row, code) => code === OCEAN ? row.ocean : row.cells[code];
+
   // ---- Dựng chứng từ từ sổ V7 (bản GET đang vẽ) ----
   // form: { number, issueDate, book (tên sổ), customer: { nameEn, nameZh, legal } } do người lập điền ở hộp.
   const originText = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
@@ -7836,25 +7843,34 @@ const DebitNoteV4 = (() => {
     const always = model.DN_FEES.filter(fee => !fee.extra && fee.code !== 'LUMP_SUM').map(fee => fee.code);
     const own = [...new Set(feeColumnIds.map(codeOfType))].filter(code => code !== 'OTHER' && !always.includes(code));
     const named = [...always, ...own];
+    const oceanId = feeColumnIds.find(id => codeOfType(id) === OCEAN) ?? null;   // sổ có cột Cước tàu (DEBIT-NOTE-07)
     const lineCode = line => line.code ?? (named.includes(codeOfType(line.fee_type_id)) ? codeOfType(line.fee_type_id) : 'OTHER');
     const issues = [];
     const rows = [];
-    const add = (info, lines, unitVnd, ledgerVnd, feeOnly, vatVnd = /** @type {bigint | null} */ (null)) => {
+    const add = (info, lines, unitVnd, ledgerVnd, feeOnly, vatVnd = /** @type {bigint | null} */ (null), trip = /** @type {any} */ (null)) => {
       const key = originKey(info.origin);
       if (!origins.has(key)) origins.set(key, originText(info.origin) || 'Chưa có kho / phí chung');
       if (selected !== null && selected !== key) return;
       const cells = { LUMP_SUM: feeOnly ? null : unitVnd };
       // VAT-SO-01: tháng sổ có VAT thì ô VAT là số máy chủ tính cho chuyến (Amount của sổ đã gồm VAT).
       if (form.vat === 'book' && vatVnd !== null) cells.VAT = vatVnd;
+      let freight = /** @type {bigint | null} */ (null);   // khoản Cước tàu của chuyến, số âm như sổ
       for (const line of Array.isArray(lines) ? lines : []) {
         const code = lineCode(line);
-        cells[code] = (cells[code] ?? 0n) + big(line.amount_vnd);
+        if (code === OCEAN && !feeOnly) { freight = (freight ?? 0n) + (big(line.amount_vnd) ?? 0n); continue; }
+        const at = code === OCEAN ? 'OTHER' : code;   // phí lẻ không có đơn giá để trừ vào
+        cells[at] = (cells[at] ?? 0n) + big(line.amount_vnd);
+      }
+      if (oceanId !== null && !feeOnly && unitVnd !== null) {
+        const parts = trip ? model.priceParts(trip, oceanId) : null;
+        if (parts?.customs == null) cells.LUMP_SUM = unitVnd + (freight ?? 0n);
+        else Object.assign(cells, { LUMP_SUM: 0n, CUSTOMS: parts.customs, DOMESTIC: parts.domestic });
       }
       const place = model.dnPlace(info.origin, model.DN_PLACES), pod = model.dnPlace(info.destination, model.DN_PORTS);
       rows.push({ feeOnly, container: feeOnly ? '' : model.containerCheck(info.container).id, line: latin(info.carrier), shipper: latin(info.shipper),
         consignee: latin(info.consignee),
         date: isoDay(info.date), place: { text: latin(place.text), cn: place.cn, known: place.known }, pod: { text: latin(pod.text), cn: pod.cn, known: pod.known },
-        cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note) });
+        cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note), ocean: freight === null ? null : -freight });
     };
     for (const row of ledger.legacy_rows ?? []) {
       if (row.kind !== 'trip' || month(row) !== monthKey || row.current?.deleted) continue;
@@ -7877,7 +7893,7 @@ const DebitNoteV4 = (() => {
       const info = { container: trip.container, carrier: trip.carrier, shipper: trip.shipper, consignee: consignees[String(trip.id)],
         date: trip.event_date, origin: trip.origin, destination: trip.destination };
       add(info, trip.fee_lines, trip.is_missing_price ? null : big(trip.unit_price_vnd), trip.is_missing_price ? null : big(trip.amount_vnd), trip.is_fee_only === true,
-        trip.is_missing_price ? null : big(trip.vat_vnd));
+        trip.is_missing_price ? null : big(trip.vat_vnd), trip);
     }
     // DEBIT-NOTE-06 (người dùng 03/12/2026): điều chỉnh cả tháng là khoản ngoài container người dùng thêm riêng, Sổ khách đã
     // hiện nó thành một dòng của tháng; chứng từ cũng vậy: mỗi điều chỉnh một dòng phí lẻ (Additional charge, không ngày), số
@@ -7891,8 +7907,14 @@ const DebitNoteV4 = (() => {
     // Bảng có gì xuất nấy (người dùng 12/11/2026): chuyến chưa có giá không chặn, in Unit price và Amount trống.
     if (pendingCount) issues.push({ level: 'info', text: `${pendingCount} chuyến đang CHỜ KIỂM không lên chứng từ.` });
 
-    const codes = ['LUMP_SUM', ...named, 'OTHER'];
-    const doc = assemble({ rows, codes, always: ['LUMP_SUM', ...always], config, monthKey, form });
+    // Sổ có cột Cước tàu: bảy cột phí của mẫu chỉ in khi có số, như Sổ khách ẩn cột chung còn trống của sổ này; Unit price chỉ in khi
+    // còn chuyến chưa tách được (DEBIT-NOTE-07).
+    const split = rows.some(row => row.cells.CUSTOMS !== undefined);
+    const codes = oceanId === null ? ['LUMP_SUM', ...named, 'OTHER'] : ['LUMP_SUM', ...named.filter(code => code !== OCEAN), 'OTHER', ...PRICE_PARTS, OCEAN];
+    const doc = assemble({ rows, codes, always: oceanId === null ? ['LUMP_SUM', ...always] : split ? [] : ['LUMP_SUM'], config, monthKey, form });
+    // Tháng đã ghi theo cước tàu mà còn chuyến có giá chưa có cước tàu: Amount của chuyến đó đang gồm cả cước tàu.
+    const priced = rows.filter(row => !row.feeOnly && !row.missingPrice);
+    doc.oceanMissing = priced.some(row => row.ocean !== null) ? priced.filter(row => row.ocean === null).length : 0;
     // CONSIGNEE-01: sổ có phần `consignee` (máy chủ chỉ gửi cho sổ được chọn) thì bảng có cột Consignee sau Shipper.
     doc.consignee = ledger.consignee != null;
     doc.origins = [...origins].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
@@ -7944,7 +7966,9 @@ const DebitNoteV4 = (() => {
   // Số một dòng góp vào Total: Amount của sổ; dòng chưa có giá (Amount trống) góp các ô phí đang in (12/11/2026: Total cộng mọi ô in ra).
   const rowTotal = row => row.amount ?? sum(Object.values(row.cells).filter(value => value !== null));
   // Ô in ở một cột phí: ô Unit price (và VAT) của phí lẻ và của chuyến chưa có giá để trống, ô phí không có thì in "–" (0).
-  const cellValue = (row, code) => row.cells[code] ?? ((code === 'LUMP_SUM' || code === 'VAT') && (row.feeOnly || row.amount === null || row.missingPrice) ? null : 0n);
+  // Cước tàu, DV hải quan, Nội địa (DEBIT-NOTE-07) chưa có số thì để trống, không phải 0.
+  const cellValue = (row, code) => rawValue(row, code) ?? (code === OCEAN || PRICE_PARTS.includes(code)
+    || ((code === 'LUMP_SUM' || code === 'VAT') && (row.feeOnly || row.amount === null || row.missingPrice)) ? null : 0n);
   // Chữ của dòng phí lẻ (không container): nhãn chung, dòng điều chỉnh cả tháng có ghi chú thì thêm ghi chú (DEBIT-NOTE-06).
   const extraLabel = row => `Additional charge · 附加费用${row.note ? ` · ${row.note}` : ''}`;
   // Dòng Adjustments của ACCOUNT STATUS chỉ in khi tháng có chênh (khác 0); bản in và Excel dùng chung (DEBIT-NOTE-05).
@@ -7960,7 +7984,7 @@ const DebitNoteV4 = (() => {
   function addVat(rows, base) {
     return rows.map(row => {
       if (row.amount === null) return { ...row, cells: { ...row.cells, VAT: null } };
-      const vat = vatOf(base === 'price' ? row.cells.LUMP_SUM ?? 0n : row.amount);
+      const vat = vatOf(base === 'price' ? sum(['LUMP_SUM', ...PRICE_PARTS].map(code => row.cells[code] ?? 0n)) : row.amount);
       return { ...row, cells: { ...row.cells, VAT: vat }, amount: row.amount + vat };
     });
   }
@@ -7974,9 +7998,11 @@ const DebitNoteV4 = (() => {
     const containers = rows.filter(row => !row.feeOnly).sort((a, b) => key(a).localeCompare(key(b)) || a.container.localeCompare(b.container));
     const extras = rows.filter(row => row.feeOnly).sort((a, b) => key(a).localeCompare(key(b)));
     const ordered = [...containers.map((row, index) => ({ ...row, no: index + 1 })), ...extras.map(row => ({ ...row, no: null }))];
-    const used = codes.filter(code => always.includes(code) || ordered.some(row => row.cells[code] != null && row.cells[code] !== 0n));
-    const columns = used.map(code => code === 'VAT' ? { code, en: `VAT ${VAT_RATE}%`, cn: '增值税', width: 84 } : feeLabel(config, code));
-    const columnTotal = code => sum(ordered.map(row => row.cells[code] ?? 0n));
+    const used = codes.filter(code => always.includes(code) || ordered.some(row => (rawValue(row, code) ?? 0n) !== 0n));
+    // memo: cột chỉ để đối chiếu, không cộng vào Amount.
+    const columns = used.map(code => code === 'VAT' ? { code, en: `VAT ${VAT_RATE}%`, cn: '增值税', width: 84 }
+      : { ...feeLabel(config, code), ...(code === OCEAN ? { memo: true } : {}) });
+    const columnTotal = code => sum(ordered.map(row => rawValue(row, code) ?? 0n));
     const customer = form.customer ?? {};
     const company = config?.company ?? {}, payment = config?.payment ?? {};
     return {
@@ -7995,7 +8021,7 @@ const DebitNoteV4 = (() => {
       columns, rows: ordered,
       total: { cells: Object.fromEntries(used.map(code => [code, columnTotal(code)])), amount: sum(ordered.map(rowTotal)),
         count: containers.length },
-      account: /** @type {any} */ (null), issues: /** @type {{ level: string, text: string }[]} */ ([]),
+      oceanMissing: 0, account: /** @type {any} */ (null), issues: /** @type {{ level: string, text: string }[]} */ ([]),
     };
   }
 
@@ -8003,7 +8029,7 @@ const DebitNoteV4 = (() => {
   function checks(doc) {
     const out = [];
     const fail = (rule, text) => out.push({ level: 'block', rule, text: `Phép ${rule}: ${text}` });
-    const visible = doc.columns.map(column => column.code);
+    const visible = doc.columns.filter(column => !column.memo).map(column => column.code);   // cột cộng vào Amount
     for (const row of doc.rows) {
       const parts = Object.values(row.cells).filter(value => value !== null);
       const expected = sum(parts);
@@ -8161,6 +8187,7 @@ const DebitNoteV4 = (() => {
       `${layout.place}px`, `${layout.pod}px`,
       ...layout.fees.map(fee => `${fee}px`), `${layout.amount}px`].join(' ');
   };
+  const MEMO = '; color: #5F6B7A; font-weight: 400';   // cột chỉ để đối chiếu: chữ xám, không đậm cả ở dòng Total
   const moneySpan = (value, extra = '') => `<span style="${NUM}${value !== null && value < 0n ? '; margin-right: -0.333em' : ''}${extra}">${money(value)}</span>`;
   const pair = (label, value, bold = false) => `<div style="display: flex; align-items: baseline"><span style="width: 136px; flex: none; color: #5F6B7A">${esc(label)}</span>`
     + `<span${bold ? ' style="font-weight: 700"' : ''}>${esc(value)}</span></div>`;
@@ -8224,13 +8251,13 @@ const DebitNoteV4 = (() => {
           + `<span style="${CELL}">${esc(row.shipper)}</span>${doc.consignee ? `<span style="${CELL}">${esc(row.consignee ?? '')}</span>` : ''}`
           + `<span style="${CELL}">${esc(dateText(row.date) ?? '')}</span><span style="${CELL}">${placeText(doc, row.place)}</span><span style="${CELL}">${placeText(doc, row.pod)}</span>`;
       return `<div data-row style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 3px 8px 3px 0${border}${row.feeOnly ? `; background: ${EXTRA_BG}` : ''}">${lead}`
-        + `${doc.columns.map(column => moneySpan(cellValue(row, column.code))).join('')}${moneySpan(row.amount)}</div>`;
+        + `${doc.columns.map(column => moneySpan(cellValue(row, column.code), column.memo ? MEMO : '')).join('')}${moneySpan(row.amount)}</div>`;
     };
     const body = rows.map((row, index) => line(row, index === rows.length - 1)).join('');
     const total = withTotal
       ? `<div data-total style="display: grid; grid-template-columns: ${grid}; align-items: baseline; padding: 5px 8px 5px 0; border-top: 1px solid #14304F; border-bottom: 3px double #14304F; font-weight: 700">`
         + `<span style="grid-column: 1 / ${textColumns(doc).length + 1}">Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}<span style="font-weight: 400"> · 合计</span></span>`
-        + `${doc.columns.map(column => moneySpan(doc.total.cells[column.code])).join('')}${moneySpan(doc.total.amount, '; color: #14304F')}</div>`
+        + `${doc.columns.map(column => moneySpan(doc.total.cells[column.code], column.memo ? MEMO : '')).join('')}${moneySpan(doc.total.amount, '; color: #14304F')}</div>`
       : '';
     return `<div data-blk="TABLE" style="flex: none; padding: 0 40px; margin-top: 0.00px; margin-bottom: 0.00px${size}">${head}${body}${total}</div>`;
   }
@@ -8371,9 +8398,12 @@ const DebitNoteV4Xlsx = (() => {
     statusMoney: ['body', 'none', 'none', FMT.money, 'right', 'top'],
     outText: ['bold', 'outstanding', 'none', 0, 'left', 'top'], outMoney: ['bold', 'outstanding', 'none', FMT.money, 'right', 'top'],
     footer: ['label', 'footer', 'none', 0, 'left', 'center'], footerRight: ['label', 'footer', 'none', 0, 'right', 'center'],
+    // Cột chỉ để đối chiếu (Cước tàu khách tự trả, DEBIT-NOTE-07): chữ xám, dòng Total không đậm.
+    memo: ['fieldLabel', 'line', 'none', FMT.money, 'right', 'center'], memoEnd: ['fieldLabel', 'none', 'none', FMT.money, 'right', 'center'],
+    totalMemo: ['fieldLabel', 'total', 'none', FMT.money, 'right', 'center'],
   };
   // Dòng không container: cùng kiểu ô của dòng bảng, thêm nền EXTRA (tên kiểu + "Extra").
-  for (const key of ['no', 'container', 'text', 'date', 'money']) {
+  for (const key of ['no', 'container', 'text', 'date', 'money', 'memo']) {
     for (const name of [key, `${key}End`]) XF[`${name}Extra`] = XF[name].map((value, index) => index === 2 ? 'extra' : value);
   }
   const FONT_KEYS = Object.keys(FONTS), BORDER_KEYS = Object.keys(BORDERS), XF_KEYS = Object.keys(XF);
@@ -8447,7 +8477,7 @@ const DebitNoteV4Xlsx = (() => {
     for (const [col, key] of [[1, 'container'], [2, 'line']])
       cols[col] = Math.max(cols[col], ...doc.rows.filter(row => !row.feeOnly).map(row => Math.ceil(textWidth(row[key]) * 1.15 + 3)));
     const moneyWidth = (values, en, cn, px) => Math.ceil(Math.max(px / 5.8, ...values.map(value => money(value).length * 1.05 + 2.5), en.length * 0.95 + 2, textWidth(cn) + 1.5));
-    for (const column of doc.columns) cols.push(moneyWidth([...doc.rows.map(row => row.cells[column.code] ?? null), doc.total.cells[column.code]], column.en, column.cn, column.width));
+    for (const column of doc.columns) cols.push(moneyWidth([...doc.rows.map(row => core.cellValue(row, column.code)), doc.total.cells[column.code]], column.en, column.cn, column.width));
     cols.push(moneyWidth([...doc.rows.map(row => row.amount), doc.total.amount, doc.account?.opening, doc.account?.outstanding,
       core.hasAdjustments(doc.account) ? doc.account.adjustments : null, doc.account?.payments === null || doc.account?.payments === undefined ? null : -doc.account.payments], 'Amount', '金额', 84));
     const width = (from, to) => cols.slice(from, to + 1).reduce((sum, value) => sum + value, 0);
@@ -8557,13 +8587,13 @@ const DebitNoteV4Xlsx = (() => {
       }
       cell.date(r, 4 + t, item.date, `date${end}`);
       cell.text(r, 5 + t, item.feeOnly ? '' : placeText(doc, item.place), `text${end}`); cell.text(r, 6 + t, item.feeOnly ? '' : placeText(doc, item.pod), `text${end}`);
-      doc.columns.forEach((column, k) => cell.num(r, 7 + t + k, core.cellValue(item, column.code), `money${end}`));
+      doc.columns.forEach((column, k) => cell.num(r, 7 + t + k, core.cellValue(item, column.code), `${column.memo ? 'memo' : 'money'}${end}`));
       cell.num(r, amountCol, item.amount, `money${end}`);
       g.height(r, 18);
     });
     const total = header + doc.rows.length + 1;
     span(total, 0, 6 + t, col => cell.rich(total, col, [run(`Total, ${doc.total.count} container${doc.total.count === 1 ? '' : 's'}`, FONTS.bold), run(' · 合计', FONTS.body)], 'totalText'), 'totalText');
-    doc.columns.forEach((column, k) => cell.num(total, 7 + t + k, doc.total.cells[column.code], 'totalMoney'));
+    doc.columns.forEach((column, k) => cell.num(total, 7 + t + k, doc.total.cells[column.code], column.memo ? 'totalMemo' : 'totalMoney'));
     cell.num(total, amountCol, doc.total.amount, 'totalAmount');
     g.height(total, 21);
     g.height(total + 1, 20);
@@ -9024,7 +9054,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     dialog.querySelector('.debit-excel').textContent = narrow() ? 'Gửi Excel' : 'Tải Excel';
     const missing = doc.rows.filter(row => !row.feeOnly && row.amount === null).length;
     dialog.querySelector('.debit-status').textContent = [doc.originLabel, `${doc.total.count} container`, `${dotted(doc.total.amount)} đ`,
-      missing ? `${missing} chuyến chưa có giá` : ''].filter(Boolean).join(' · ');
+      missing ? `${missing} chuyến chưa có giá` : '', doc.oceanMissing ? `${doc.oceanMissing} chuyến chưa nhập cước tàu` : ''].filter(Boolean).join(' · ');
     const target = dialog.querySelector('.debit-preview')?.contentDocument;
     if (target) {
       if (!target.querySelector('.debit-root')) {
