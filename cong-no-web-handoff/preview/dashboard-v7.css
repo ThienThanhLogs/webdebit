@@ -136,6 +136,7 @@ button.pill{font:inherit;font-weight:700}
 .tq .age-bar button.dim{opacity:.35}
 .t0{background:var(--t0)}.t1{background:var(--t1)}.t2{background:var(--t2)}.t3{background:var(--t3)}.t4{background:var(--t4)}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:8px}
+@media (min-width:701px) and (max-width:1199px){.tiles{grid-template-columns:repeat(5,auto)}}   /* ô "Chưa đến hạn" rộng hơn, không chạm viền */
 .tile{display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:48px;padding:4px 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .tile:hover:not(:disabled){background:#fff}
 .tile:disabled{cursor:default}
@@ -183,10 +184,12 @@ button.pill{font:inherit;font-weight:700}
 .com-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin-top:4px}
 .com-th,.com-line{display:grid;grid-template-columns:minmax(var(--com-name,0px),1.1fr) minmax(0,1.3fr) var(--com-money,76px) 70px 46px;align-items:center;gap:10px}
 /* DASH-09: lọc nhóm hạn trả thì đầu cột là tên nhóm, dài nhất "Nợ chưa đến hạn"; cột rộng thêm ở cả đầu cột lẫn mọi dòng.
-   Từ 1010px thì thanh màu nhường chỗ để tên mặt hàng không bị cắt ("Sầu riêng cảng", "Sầu riêng bộ"); hẹp hơn thì hai khối không
-   đủ chỗ cho cả hai bề rộng tối thiểu, giữ bề rộng tối thiểu sẽ làm trang cuộn ngang. */
+   Cửa sổ hẹp thì thanh màu nhường chỗ để tên mặt hàng không bị cắt ("Sầu riêng cảng", "Sầu riêng bộ"); dưới 1100px hai khối cạnh
+   nhau không đủ chỗ cho tên nên xếp thành một cột. */
+.com-grid{--com-name:118px}
 .com-grid.by-tier{--com-money:118px}
-@media (min-width:1010px){.com-grid.by-tier{--com-name:118px}}
+@media (max-width:1099px){.com-grid{grid-template-columns:1fr}.com-col+.com-col .com-th{display:none}}
+@media (min-width:701px) and (max-width:1099px){.com-grid{--com-money:118px}}
 .com-th{padding:4px 6px;border-bottom:1px solid var(--edge);color:var(--ink-m);font-size:14px;font-weight:600}
 .com-th>span:nth-child(n+3){text-align:right}
 .com-line{width:100%;min-height:40px;padding:0 6px;border:0;border-bottom:1px solid #eef0f3;background:transparent;color:var(--ink-1);font:inherit;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
@@ -367,8 +370,6 @@ button.pill{font:inherit;font-weight:700}
   .meter,.m-foot{display:none}
   .m-link,.list-head .icon-btn .slim{font-size:15px;font-weight:600}
 
-  .com-grid{grid-template-columns:1fr}
-  .com-col+.com-col .com-th{display:none}
   .com-th,.com-line,.com-grid.by-tier :is(.com-th,.com-line){grid-template-columns:minmax(0,1fr) 92px 84px;gap:8px;padding-left:0;padding-right:0;font-size:15px}
   .com-grid.by-tier :is(.com-th,.com-line){grid-template-columns:minmax(0,1fr) 104px}
   .com-th>span:nth-child(2),.com-th>span:nth-child(5),.com-line :is(.cbar,.cc),.com-head .legend,.com-line.none,
