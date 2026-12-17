@@ -1818,13 +1818,14 @@ const SoKhachV7Model = (() => {
     { code: "INSURANCE", en: "INSURANCE", cn: "保险", extra: true }, { code: "INSPECTION", en: "INSPECTION (O+CD+VS)", cn: "检验费", extra: true },
     { code: "OTHER", en: "OTHER FEES", cn: "其他费用", extra: true }, { code: "DISCOUNT", en: "DISCOUNT", cn: "折扣", extra: true },
     { code: "OCEAN_FREIGHT", en: "OCEAN FREIGHT (PAID BY CUSTOMER)", cn: "海运费(客户自付)", extra: true },   // COT-CUOC-TAU-01: khoản trừ
+    { code: "OCEAN_PAID", en: "OCEAN FREIGHT (PAID ON BEHALF)", cn: "代付海运费", extra: true },   // CUOC-TAU-TRA-HO-01: công ty trả, thu lại
   ];
   const dnFold = text => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
   // Tên loại phụ phí trên sổ web → mã loại phí trên chứng từ. Neo = 押车 (OVERSTAY), Điện = GENSET, Ghép = 拼柜 (TRUCKING).
   const FEE_RULES = /** @type {[RegExp, string][]} */ ([[/^(neo|overstay|epxe)/, "OVERSTAY"], [/^(dien|phidien|genset|generator|electric)/, "GENSET"],
     [/^(ghep|dongghep|trucking)/, "TRUCKING"], [/^(health|hc|vesinh)/, "HC_FEE"], [/^(storage|luukho|luubai|dongsom)/, "STORAGE"],
     [/^(huy|phihuy|cancel)/, "CANCELLATION"], [/^(amd|amend|suabill|suadon|doibill)/, "AMENDMENT"], [/^(baohiem|insurance)/, "INSURANCE"],
-    [/^(kiemdinh|inspection)/, "INSPECTION"], [/^(giamtru|discount)/, "DISCOUNT"], [/^cuoctau/, "OCEAN_FREIGHT"]]);
+    [/^(kiemdinh|inspection)/, "INSPECTION"], [/^(giamtru|discount)/, "DISCOUNT"], [/^cuoctautraho/, "OCEAN_PAID"], [/^cuoctau/, "OCEAN_FREIGHT"]]);
   const dnFeeCode = name => FEE_RULES.find(([pattern]) => pattern.test(dnFold(name)))?.[1] ?? "OTHER";
 
   // Số container theo ISO 6346: 3 chữ chủ, 1 chữ loại (U/J/Z/R), 6 số, 1 chữ số kiểm tra.
@@ -2288,7 +2289,8 @@ const SoKhachV7Model = (() => {
     const same = (a, b) => a != null && b != null && String(a) === String(b);
     const tripAt = id => copy.trips.findIndex(row => same(row.id, id));
     const legacyAt = id => copy.legacy_rows.findIndex(row => same(row.id, id));
-    const money = action === "price" || action === "feeSet" || action === "feeVoid" || String(fields?.field ?? "").endsWith("_vnd");
+    const domestic = fields?.field === "domestic_vnd";   // cước nội địa chỉ để tách giá, Thành tiền không đổi
+    const money = action === "price" || action === "feeSet" || action === "feeVoid" || (!domestic && String(fields?.field ?? "").endsWith("_vnd"));
     const mark = row => (money ? { saving: true } : row.saving ? { saving: true } : {});
     const editTrip = (id, change) => {
       const at = tripAt(id);
@@ -2318,6 +2320,7 @@ const SoKhachV7Model = (() => {
     else if (action === "tripDomestic") done = editTrip(fields.trip_id, { domestic_vnd: fields.domestic_vnd ?? null });
     else if (action === "price") done = editTrip(fields.trip_id, { unit_price_vnd: fields.unit_price_vnd ?? null,
       other_fee_vnd: fields.other_fee_vnd ?? null, is_missing_price: fields.unit_price_vnd == null });
+    else if (action === "legacyEdit" && domestic) done = editLegacy(fields.legacy_row_id, {}, { domestic_vnd: fields.value || null });
     else if (action === "legacyEdit") done = editLegacy(fields.legacy_row_id, { [fields.field]: fields.value });
     else if (action === "tripDelete") { done = tripAt(fields.trip_id) >= 0; copy.trips = copy.trips.filter(row => !same(row.id, fields.trip_id)); }
     else if (action === "legacyDelete") { done = legacyAt(fields.legacy_row_id) >= 0; copy.legacy_rows = copy.legacy_rows.filter(row => !same(row.id, fields.legacy_row_id)); }
@@ -2386,7 +2389,8 @@ const SoKhachV7PhiModel = (() => {
   const PACKAGE_PRICE = 'Giá trọn gói';
   function priceParts(row, oceanId) {
     const ocean = M.feeCells(row?.fee_lines, [oceanId]).own[0];
-    const domestic = big(row?.domestic_vnd), price = big(row?.unit_price_vnd);
+    // Dòng sổ gốc để đơn giá đang tính ở `current` (CUOC-TAU-TRA-HO-01).
+    const domestic = big(row?.domestic_vnd), price = big(row?.unit_price_vnd ?? row?.current?.unit_price_vnd);
     return { domestic, customs: price === null || ocean === null || domestic === null ? null : price + ocean - domestic };
   }
   // Dòng Cộng: tổng hai cột tách giá của các chuyến đã tính tiền; chỉ cộng chuyến có số (null khi cả tháng chưa có).
@@ -2403,8 +2407,10 @@ const SoKhachV7PhiModel = (() => {
   const VAT_RATE = 8n;
   const sumOf = terms => terms.reduce((sum, term) => sum + term.vnd, 0n);
   const vatOf = value => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * VAT_RATE + 50n) / 100n);
-  // Loại Bảo hiểm không chịu VAT (VAT-SO-01 điểm 4): cùng điều kiện với sokhach._vat_exempt.
-  const vatExempt = type => !type.system_key && String(type.name).trim().toLowerCase() === 'bảo hiểm';
+  // Bảo hiểm (VAT-SO-01 điểm 4) và cước tàu công ty trả hộ (CUOC-TAU-TRA-HO-01) không chịu VAT: cùng điều kiện với sokhach._vat_exempt.
+  const typeKey = type => (type?.system_key ? '' : String(type?.name ?? '').trim().toLowerCase());
+  const paidOcean = type => typeKey(type) === 'cước tàu trả hộ';
+  const vatExempt = type => typeKey(type) === 'bảo hiểm' || paidOcean(type);
   // Phần trước VAT của Thành tiền, theo đúng các ô đang vẽ: đủ số tách giá thì DV hải quan + Nội địa như Excel, không thì Đơn giá và Cước tàu.
   function preTaxTerms(info, view) {
     const { own, otherVnd } = M.feeCells(info.lines, view.shownFeeIds);
@@ -2444,17 +2450,18 @@ const SoKhachV7PhiModel = (() => {
   /**
    * Cột phí của tháng đang xem. `rows` là chuyến và dòng sổ gốc của tháng; `open` là tháng hiện tại; `showAll` lựa chọn vừa bấm (null: mặc định).
    * Tháng hiện tại hiện đủ cột riêng, tháng cũ ẩn cột trống. Sổ có cột Cước tàu nhiều cột tiền nên tháng hiện tại cũng ẩn cột chung còn trống,
-   * chỉ giữ cột riêng của sổ. shownCols: cột vẽ ra theo thứ tự. Sổ có cột Cước tàu: Cước tàu đứng ngay sau Đơn giá, rồi 'customs', 'domestic' và
+   * chỉ giữ cột riêng của sổ, trừ cột Cước tàu trả hộ (`feeTypes` để nhận ra loại đó): chỉ vài cont có, còn trống thì ẩn. shownCols: cột vẽ ra theo thứ tự. Sổ có cột Cước tàu: Cước tàu đứng ngay sau Đơn giá, rồi 'customs', 'domestic' và
    * các cột phí, để từ DV hải quan trở đi cộng ngang với VAT ra Thành tiền như file Excel của người lập sổ.
-   * @param {any[]} columns @param {any[]} rows @param {boolean} open @param {boolean | null} showAll
+   * @param {any[]} columns @param {any[]} rows @param {boolean} open @param {boolean | null} showAll @param {any[]} [feeTypes]
    */
-  function feeView(columns, rows, open, showAll) {
+  function feeView(columns, rows, open, showAll, feeTypes = []) {
     const ids = columns.map(column => Number(column.fee_type_id));
     const bookFeeIds = columns.filter(column => column.book === true).map(column => Number(column.fee_type_id));
     const oceanId = Number(columns.find(column => column.ocean === true)?.fee_type_id ?? 0) || null;
     const usedTypes = new Set(rows.flatMap(row => row.fee_lines ?? []).map(line => Number(line.fee_type_id)));
     if (oceanId && (open || rows.some(row => row.domestic_vnd != null))) usedTypes.add(oceanId);
-    const used = ids.filter(id => usedTypes.has(id) || (oceanId && open && bookFeeIds.includes(id)));
+    const rare = feeTypes.filter(paidOcean).map(type => Number(type.id));
+    const used = ids.filter(id => usedTypes.has(id) || (oceanId && open && bookFeeIds.includes(id) && !rare.includes(id)));
     const feeShowAll = showAll ?? (open && !oceanId);
     const shownFeeIds = feeShowAll ? ids : used;
     return { feeColumnIds: ids, bookFeeIds, oceanId, usedTypes, feeEmpty: ids.length - used.length, feeShowAll, shownFeeIds,
@@ -3286,7 +3293,7 @@ const SoKhachV7Ctx = (() => {
     submit: ['core', 'hàm', 'ask edit entry fee images vat', 'gửi lệnh; lỗi thì hiện ở băng thông báo'],
     columns: ['core', 'giá trị', 'edit month price trips', 'khung cột hiện tại: count, trip, feeStart, unitPrice, tags, all, shipper, shipperCell, consignee, consigneeCell'],
     feeTypeName: ['core', 'hàm', 'cols edit fee formula history ps trips', 'mã loại phụ phí → tên'],
-    feeTypes: ['core+fee', 'đọc/ghi', 'cols debit edit fee formula', 'danh mục loại phụ phí (fee nạp)'],
+    feeTypes: ['core+fee', 'đọc/ghi', 'core cols debit edit fee formula', 'danh mục loại phụ phí (fee nạp)'],
     feeColumnIds: ['core', 'đọc', 'cols debit fee', 'cột phụ phí của sổ theo bản GET đang vẽ: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ'],
     bookFeeIds: ['core', 'đọc', 'cols', 'cột riêng của sổ (sau bộ chung, chỉ sổ này; COT-PHU-PHI-03), theo thứ tự'],
     shownFeeIds: ['core', 'đọc', 'cols fee formula month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
@@ -5557,7 +5564,7 @@ globalThis.LichSuCau = (() => {
     const info = findTarget(td.dataset.feeTarget);
     if (!info) return;
     if (info.blocked) { showNotice(info.blocked); return; }
-    // COT-CUOC-TAU-01: ô Nội địa gõ như ô cột riêng nhưng là lệnh khác (tripDomestic) và không đổi Thành tiền.
+    // COT-CUOC-TAU-01: ô Nội địa gõ như ô cột riêng nhưng là lệnh khác (chuyến web: tripDomestic, dòng sổ gốc: legacyEdit) và không đổi Thành tiền.
     const domestic = td.dataset.feeType === 'domestic', typeId = Number(td.dataset.feeType), spot = ctx.markOf(td);
     const name = domestic ? model.PART_NAMES.domestic : ctx.feeTypeName(typeId);
     td.querySelector('.cell-error')?.remove();   // câu "Chưa lưu …" trong ô không phải số của ô
@@ -5581,8 +5588,10 @@ globalThis.LichSuCau = (() => {
       input.readOnly = true;
       if (!domestic && !await confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }])) { close(); ctx.findMark(spot)?.focus(); return; }
       // NHAP-NHANH-01: ô hiện số ngay, Thành tiền của dòng "…" tới khi máy chủ tính; lệnh "đặt loại = số" ghi nền.
-      const sent = amount === null ? null : amount.toString(), action = domestic ? 'tripDomestic' : 'feeSet';
-      const fields = domestic ? { ...info.payload, domestic_vnd: sent } : { target: info.payload, fee_type_id: typeId, amount_vnd: sent };
+      const sent = amount === null ? null : amount.toString(), old = info.payload.legacy_row_id != null;
+      const action = !domestic ? 'feeSet' : old ? 'legacyEdit' : 'tripDomestic';
+      const fields = !domestic ? { target: info.payload, fee_type_id: typeId, amount_vnd: sent }
+        : { ...info.payload, ...(old ? { field: 'domestic_vnd', value: sent ?? '' } : { domestic_vnd: sent }) };
       try { api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label: `${name} của ${info.what}` }); }
       catch (problem) { input.readOnly = false; showNotice(problem.message); if (td.isConnected) td.querySelector('.cell-error').textContent = problem.message; return; }
       if (!td.isConnected) { ctx.findMark(spot)?.focus(); return; }
@@ -7780,9 +7789,8 @@ const DebitNoteV4 = (() => {
   // DEBIT-NOTE-07: sổ có cột Cước tàu (khách tự trả hãng tàu, COT-CUOC-TAU-01) in cột tiền như file Excel khách đang nhận. Giá trọn gói
   // đã trừ cước tàu tách thành hai cột cộng được: DV hải quan (CUSTOMS) và Nội địa (DOMESTIC). Cước tàu (OCEAN) chỉ để khách đối
   // chiếu: không nằm trong `cells`, không vào Amount, in chữ xám. Chuyến chưa tách được thì phần còn lại của giá ở cột Unit price.
-  const OCEAN = 'OCEAN_FREIGHT', PRICE_PARTS = ['CUSTOMS', 'DOMESTIC'];
-  // Số của một dòng ở một cột, đúng như có (undefined/null khi không có); ô in ra xem cellValue.
-  const rawValue = (row, code) => code === OCEAN ? row.ocean : row.cells[code];
+  const OCEAN = 'OCEAN_FREIGHT', OCEAN_PAID = 'OCEAN_PAID', PRICE_PARTS = ['CUSTOMS', 'DOMESTIC'];
+  const rawValue = (row, code) => code === OCEAN ? row.ocean : row.cells[code];   // số đúng như có (undefined/null khi không có); ô in ra xem cellValue
 
   // ---- Dựng chứng từ từ sổ V7 (bản GET đang vẽ) ----
   // form: { number, issueDate, book (tên sổ), customer: { nameEn, nameZh, legal } } do người lập điền ở hộp.
@@ -7810,10 +7818,11 @@ const DebitNoteV4 = (() => {
       const cells = { LUMP_SUM: feeOnly ? null : unitVnd };
       // VAT-SO-01: tháng sổ có VAT thì ô VAT là số máy chủ tính cho chuyến (Amount của sổ đã gồm VAT).
       if (form.vat === 'book' && vatVnd !== null) cells.VAT = vatVnd;
-      let freight = /** @type {bigint | null} */ (null);   // khoản Cước tàu của chuyến, số âm như sổ
+      let freight = /** @type {bigint | null} */ (null), paid = 0n;   // khoản Cước tàu của chuyến, số âm như sổ; phần công ty trả hộ (CUOC-TAU-TRA-HO-01): cộng vào Amount, trừ khỏi cột "khách tự trả"
       for (const line of Array.isArray(lines) ? lines : []) {
         const code = lineCode(line);
         if (code === OCEAN && !feeOnly) { freight = (freight ?? 0n) + (big(line.amount_vnd) ?? 0n); continue; }
+        if (line.fee_type_id != null && codeOfType(line.fee_type_id) === OCEAN_PAID) paid += big(line.amount_vnd) ?? 0n;
         const at = code === OCEAN ? 'OTHER' : code;   // phí lẻ không có đơn giá để trừ vào
         cells[at] = (cells[at] ?? 0n) + big(line.amount_vnd);
       }
@@ -7826,7 +7835,7 @@ const DebitNoteV4 = (() => {
       rows.push({ feeOnly, container: feeOnly ? '' : model.containerCheck(info.container).id, line: latin(info.carrier), shipper: latin(info.shipper),
         consignee: latin(info.consignee), vessel: latin(info.ship?.vessel), etd: isoDay(info.ship?.etd), eta: isoDay(info.ship?.eta),
         date: isoDay(info.date), place: { text: latin(place.text), cn: place.cn, known: place.known }, pod: { text: latin(pod.text), cn: pod.cn, known: pod.known },
-        cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note), ocean: freight === null ? null : -freight });
+        cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note), ocean: freight === null ? null : -freight - paid, paid });
     };
     for (const row of ledger.legacy_rows ?? []) {
       if (row.kind !== 'trip' || month(row) !== monthKey || row.current?.deleted) continue;
@@ -7838,7 +7847,7 @@ const DebitNoteV4 = (() => {
         : { container: d.container, carrier: d.carrier, shipper: d.shipper, date: d.date, origin: d.from, destination: d.to };
       // VAT-SO-02: dòng sổ gốc của tháng có VAT: Amount của sổ = số đang tính của dòng + VAT máy chủ trả.
       const vatVnd = ledgerVnd === null ? null : big(row.vat_vnd);
-      add(info, row.fee_lines, unitVnd, ledgerVnd === null ? null : ledgerVnd + (vatVnd ?? 0n), !info.container, vatVnd);
+      add(info, row.fee_lines, unitVnd, ledgerVnd === null ? null : ledgerVnd + (vatVnd ?? 0n), !info.container, vatVnd, cur ? row : null);
     }
     let pendingCount = 0;
     // CONSIGNEE-01: chữ CONSIGNEE của booking cho chuyến web ghép chắc (phần `consignee` của GET); dòng sổ gốc để trống.
@@ -7938,7 +7947,7 @@ const DebitNoteV4 = (() => {
   const hasAdjustments = account => typeof account?.adjustments === 'bigint' && account.adjustments !== 0n;
 
   // ---- VAT 8% (VAT-DEBIT-01, người dùng 29/11/2026) ----
-  // Người xuất chọn ở hộp: không VAT | 'price' (8% × Unit price) | 'row' (8% × cả dòng: giá + phí) | 'book' (tháng sổ có VAT,
+  // Người xuất chọn ở hộp: không VAT | 'price' (8% × Unit price) | 'row' (8% × cả dòng: giá + phí, trừ cước tàu trả hộ) | 'book' (tháng sổ có VAT,
   // VAT-SO-01: dòng đã mang VAT của sổ, không tính lại). VAT làm tròn tới đồng ở
   // từng dòng (nửa lên, số âm đối xứng), là một cột trước Amount; Amount và Total đã gồm VAT. Dòng chưa có giá: ô VAT trống.
   const VAT_RATE = 8n;
@@ -7947,7 +7956,7 @@ const DebitNoteV4 = (() => {
   function addVat(rows, base) {
     return rows.map(row => {
       if (row.amount === null) return { ...row, cells: { ...row.cells, VAT: null } };
-      const vat = vatOf(base === 'price' ? sum(['LUMP_SUM', ...PRICE_PARTS].map(code => row.cells[code] ?? 0n)) : row.amount);
+      const vat = vatOf(base === 'price' ? sum(['LUMP_SUM', ...PRICE_PARTS].map(code => row.cells[code] ?? 0n)) : row.amount - (row.paid ?? 0n));
       return { ...row, cells: { ...row.cells, VAT: vat }, amount: row.amount + vat };
     });
   }
@@ -10303,14 +10312,14 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 };
 ;
 /* Sổ khách V7 bản live — VAT 8% của sổ (VAT-SO-01/02, specs/v7-so-vat.md): nút ở menu Cài đặt và khung đặt mốc VAT.
- * Khung cho chọn Không / Trên đơn giá / Trên cả chuyến (trừ Bảo hiểm) và tháng áp. Mọi số xem trước do máy chủ
+ * Khung cho chọn Không / Trên đơn giá / Trên cả chuyến (trừ Bảo hiểm, Cước tàu trả hộ) và tháng áp. Mọi số xem trước do máy chủ
  * tính (GET /api/v7/books/vat/preview, cùng phép với lệnh ghi): từng tháng bị đổi, số chuyến web và dòng sổ gốc, VAT trước → sau,
  * dòng đã có khoản phụ phí đúng bằng VAT (phải tích xác nhận) và tháng mà cài đặt VAT khác bắt đầu đè.
  * Trang không tự tính VAT. Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).vat = ctx => {
   'use strict';
   const { root, model, api, escape, monthLabel, submit } = ctx;
-  const CHOICES = [['none', 'Không VAT'], ['price', 'Trên đơn giá'], ['row', 'Trên cả chuyến (đơn giá + phụ phí, trừ Bảo hiểm)']];
+  const CHOICES = [['none', 'Không VAT'], ['price', 'Trên đơn giá'], ['row', 'Trên cả chuyến (đơn giá + phụ phí, trừ Bảo hiểm, Cước tàu trả hộ)']];
   const NAMES = { none: 'Không', price: 'Trên đơn giá', row: 'Trên cả chuyến' };
   let form = null;   // { month, base, preview, confirmTyped, error, saving }
   let asked = 0;     // lượt xem trước mới nhất: câu trả lời của lựa chọn cũ về sau thì bỏ
@@ -12098,7 +12107,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const withMore = (html, more) => html.replace(/<\/td>$/, `${more}</td>`);
   // PHU-PHI-01: cụm cột phụ phí = cột riêng của sổ (0–3, theo fee_columns) + Khác. Số lấy từ fee_lines của server,
   // model cộng để hiện (ARCH-03). Ô cột riêng: bấm gõ số; ô Khác: mở khung chi tiết (so-khach-v7-fee-ui.js).
-  // COT-CUOC-TAU-01: `trip` (chuyến web) cho hai cột tách giá: DV hải quan máy tính, Nội địa gõ được. Dòng sổ gốc để trống hai cột đó.
+  // COT-CUOC-TAU-01: `trip` (chuyến web hoặc dòng sổ gốc sửa được, CUOC-TAU-TRA-HO-01) cho hai cột tách giá: DV hải quan máy tính, Nội địa gõ được.
   // Chuyến đã có giá mà chưa có cước tàu: ô Cước tàu nhắc "chưa nhập", Thành tiền chữ cam. Tháng không vẽ cột Cước tàu thì không nhắc.
   const lacksOcean = (trip, editable) => editable && ctx.shownFeeIds.includes(ctx.oceanId) && model.oceanMissing(trip, ctx.oceanId);
   const feeCells = (target, what, lines, editable, trip = null) => {
@@ -12147,7 +12156,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     return [pickCell('legacy', trip.id, stt || '–', `dòng sổ gốc ${what}`),
       edit('container', cur.container || 'Phí lẻ'), edit('carrier', cur.carrier ?? ''), shipperCell(edit('shipper', cur.shipper ?? '')),
       consigneeEmpty(), edit('event_date', curDay(cur, t)), route(edit('origin', cur.origin ?? ''), edit('destination', cur.destination ?? '')),
-      edit('unit_price_vnd', unitText[0], `num ${unitText[1]}`), feeCells(`legacy:${trip.id}`, what, trip.fee_lines, cur.unit_price_vnd != null),
+      edit('unit_price_vnd', unitText[0], `num ${unitText[1]}`), feeCells(`legacy:${trip.id}`, what, trip.fee_lines, cur.unit_price_vnd != null, trip),
       vatValue(trip, true), withMore(countedCell(cur, trip), rowMore('legacy', trip.id, `dòng sổ gốc ${what}`, { fee: cur.unit_price_vnd != null }))].join('');
   };
   const legacySheet = (trip, t, stt) => [cell(stt), cell(t.container || 'Phí lẻ'), cell(t.carrier ?? ''), shipperCell(cell(t.shipper ?? '')),
@@ -12635,10 +12644,10 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const body = `${payBlock}<tr class="month-body"><td class="trip-side" colspan="${columns.trip()}">`
       + `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`
       + `<tbody>${tripRows}</tbody></table></td></tr>`;
-    const feeTotals = model.feeColumnTotals([...legacyRows.filter(row => row.kind === 'trip'),
-      ...trips.filter(trip => trip.status === 'confirmed')].map(row => row.fee_lines ?? []), ctx.shownFeeIds);
+    const counted = [...legacyRows.filter(row => row.kind === 'trip'), ...trips.filter(trip => trip.status === 'confirmed')];
+    const feeTotals = model.feeColumnTotals(counted.map(row => row.fee_lines ?? []), ctx.shownFeeIds);
     const vatTotal = model.vatTotal(trips, legacyRows);
-    const partTotals = ctx.oceanId ? model.pricePartTotals(trips.filter(trip => trip.status === 'confirmed'), ctx.oceanId) : null;
+    const partTotals = ctx.oceanId ? model.pricePartTotals(counted, ctx.oceanId) : null;
     const feeTotalCells = [...ctx.shownCols.map(col => partTotals && col in partTotals ? partTotals[col] : feeTotals.own[ctx.shownFeeIds.indexOf(col)]), feeTotals.otherVnd]
       .map((value, index) => num(value === null ? '' : model.formatVnd(value), ctx.oceanId && ctx.shownCols[index] === ctx.oceanId ? 'fee price-cut' : 'fee')).join('')
       + (columns.vat() ? num(vatTotal === null ? '' : model.formatVnd(vatTotal), 'vat') : '');
@@ -13831,7 +13840,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
       const shownKey = ctx.shownMonthKey(data);
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
-      const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), feeOverride);
+      const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), feeOverride, ctx.feeTypes ?? []);
       ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
       // Sổ có cột Cước tàu: tháng đang xem chỉ một shipper thì cột Shipper nhường chỗ cho các cột tiền; tháng có hai shipper thì hiện.
       const ofMonth = row => monthKey(row?.month ?? row?.event_date) === shownKey;

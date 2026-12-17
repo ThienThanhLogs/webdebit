@@ -199,16 +199,17 @@ def validate(path: str, raw: bytes) -> tuple[str, dict]:
         if name in fields and (name not in body or not valid_date(body[name], month=True)):
             bad()
     if function in ("edit_trip_info", "edit_legacy_trip"):
-        allowed = {"container", "carrier", "shipper", "origin", "destination", "event_date", "unit_price_vnd", "other_fee_vnd"}
+        allowed = {"container", "carrier", "shipper", "origin", "destination", "event_date", "unit_price_vnd", "other_fee_vnd", "domestic_vnd"}
         if function == "edit_trip_info":
-            allowed -= {"unit_price_vnd", "other_fee_vnd"}
+            allowed -= {"unit_price_vnd", "other_fee_vnd", "domestic_vnd"}
         if not isinstance(body.get("field"), str) or body["field"] not in allowed:
             bad("INVALID_FIELD", ERRORS["INVALID_FIELD"][1])
         if "value" not in body or not isinstance(body["value"], str):
             bad()
         if body["field"] == "event_date" and not valid_date(body["value"]):
             bad("INVALID_DATE", ERRORS["INVALID_DATE"][1])
-        if body["field"] in ("unit_price_vnd", "other_fee_vnd") and body["value"].strip() and not money(body["value"], signed=body["field"] == "other_fee_vnd"):
+        if ((body["field"].endswith("_vnd") and body["value"].strip() and not money(body["value"], signed=body["field"] == "other_fee_vnd"))
+                or (body["field"] == "domestic_vnd" and body["value"] == "0")):
             bad("INVALID_VND", "Số tiền phải là chuỗi số nguyên VND.")
     if function == "adjust_trip":
         by_field = "field" in body or "new_value_vnd" in body

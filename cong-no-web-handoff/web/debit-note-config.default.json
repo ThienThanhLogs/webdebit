@@ -30,7 +30,8 @@
     "OTHER": { "en": "Other fees", "cn": "其他费用", "width": 76 },
     "CUSTOMS": { "en": "Customs service", "cn": "报关服务费", "width": 92 },
     "DOMESTIC": { "en": "Inland transport", "cn": "内陆运费", "width": 94 },
-    "OCEAN_FREIGHT": { "en": "Ocean freight (paid by customer)", "cn": "海运费(客户自付)", "width": 176 }
+    "OCEAN_FREIGHT": { "en": "Ocean freight (paid by customer)", "cn": "海运费(客户自付)", "width": 176 },
+    "OCEAN_PAID": { "en": "Ocean freight (paid on behalf)", "cn": "代付海运费", "width": 176 }
   },
   "show_place_cn": false
 }

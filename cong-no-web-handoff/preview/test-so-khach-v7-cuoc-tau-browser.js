@@ -4,7 +4,7 @@ const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
 const { withPage, reload, settled } = require('./so-khach-v7-browser-world');
 
-const OCEAN = 40, EXTRA = 41;
+const OCEAN = 40, EXTRA = 41, PAID = 42;
 const trip = (id, day, container, extra = {}) => ({ id, month: '2026-09-01', container, carrier: 'Tàu thử', shipper: 'Chủ thử',
   event_date: `2026-09-${day}`, origin: 'Nơi A', destination: 'Nơi B', unit_price_vnd: '40000000', other_fee_vnd: null, amount_vnd: '40000000',
   status: 'confirmed', is_missing_price: false, is_fee_only: false, editable: true, info_editable: true, deleted: false, fee_lines: [], ...extra });
@@ -289,6 +289,55 @@ test('Tháng cũ: có cước tàu thì hiện đủ ba cột, gõ được như
   assert.equal(await page.locator('.fee-add-type option', { hasText: 'Cước tàu' }).count(), 0);
 }, world => { book(world); world.todayMonth = '2026-10-01'; world.locks = [{ month: '2026-09-01', locked: true }];
   Object.assign(world.trips[0], { domestic_vnd: '13500000', fee_lines: [{ id: 1, fee_type_id: OCEAN, amount_vnd: '-20000000', note: null }], other_fee_vnd: '-20000000' }); }));
+
+// CUOC-TAU-TRA-HO-01: tháng cũ là dòng sổ gốc, công ty trả hộ cước tàu. Số tự bịa, cộng ngang khớp: 6.600.000 + 15.000.000 + 3.029.630 + 43.400.000 + VAT 1.970.370.
+const paidBook = world => {
+  book(world);
+  world.todayMonth = '2026-10-01';
+  world.feeTypes.push({ id: PAID, name: 'Cước tàu trả hộ', kind: 'pass_through', sign: 'positive', system_key: null, active: true, sort: 13 });
+  world.bookColumns = [EXTRA, OCEAN, PAID];
+  world.trips = [];
+  const line = (id, type, amount) => ({ id, fee_type_id: type, amount_vnd: amount, note: null });
+  world.legacy = [{ id: 61, month: '2026-09-01', kind: 'trip', source_total_vnd: '70000000', editable: true, domestic_vnd: null, vat_vnd: '1970370',
+    fee_lines: [line(1, OCEAN, '-43400000'), line(2, EXTRA, '3029630'), line(3, PAID, '43400000')],
+    display: { row: 5, stt: '1', container: 'DEMU2000001', carrier: 'Tàu thử', date: '2026-09-02', from: 'Nơi A', to: 'Nơi B', unit_price: '65000000', flags: [] },
+    current: { container: 'DEMU2000001', carrier: 'Tàu thử', event_date: '2026-09-02', origin: 'Nơi A', destination: 'Nơi B', unit_price_vnd: '65000000', other_fee_vnd: '3029630',
+      counted_vnd: '68029630', month: '2026-09-01', deleted: false } }];
+};
+test('Tháng cũ, dòng sổ gốc: gõ được Nội địa, DV hải quan máy tính, Cước tàu trả hộ có cột riêng và không chịu VAT; các cột cộng ngang ra Thành tiền', async () => withPage(async ({ page, world }) => {
+  const names = await heads(page);
+  assert.deepEqual(names.slice(names.indexOf('Giá trọn gói')), ['Giá trọn gói', 'Cước tàu', 'DV hải quan', 'Nội địa', 'Phí phát sinh', 'Cước tàu trả hộ', 'Khác', 'VAT 8%', 'Thành tiền']);
+  const texts = () => page.locator('tr[data-row="legacy-61"] > td.num').evaluateAll(list => list.map(td => {
+    const copy = td.cloneNode(true);
+    for (const node of copy.querySelectorAll('button, .fee-dash, .fee-plus')) node.remove();
+    return copy.textContent.trim();
+  }));
+  assert.deepEqual(await texts(), ['65.000.000', '-43.400.000', '', '', '3.029.630', '43.400.000', '', '1.970.370', '70.000.000']);
+  await typeInto(page, page.locator('td.fee.own[data-fee-target="legacy:61"][data-fee-type="domestic"]'), '15000000');
+  assert.deepEqual(await texts(), ['65.000.000', '-43.400.000', '6.600.000', '15.000.000', '3.029.630', '43.400.000', '', '1.970.370', '70.000.000']);
+  assert.deepEqual(posts(world, '/api/v7/legacy/edit').map(({ legacy_row_id, field, value }) => ({ legacy_row_id, field, value })), [{ legacy_row_id: 61, field: 'domestic_vnd', value: '15000000' }]);
+  assert.equal(posts(world, '/api/v7/trips/domestic').length, 0);
+  // Dòng Cộng có cả hai cột tách giá của dòng sổ gốc; công thức VAT bỏ phần trả hộ.
+  assert.match(await page.locator('tr.month-sum, tr.subtotal, tfoot tr').first().innerText(), /6\.600\.000[\s\S]*15\.000\.000[\s\S]*1\.970\.370[\s\S]*70\.000\.000/);
+  await page.locator('tr[data-row="legacy-61"] td.vat.calc').click();
+  assert.equal((await page.locator('#cong-thuc-o').textContent()).replace(/\s+/g, ' '), '= (DV hải quan 6.600.000 + Nội địa 15.000.000 + Phí phát sinh 3.029.630) × 8%');
+  // Xóa trắng ô: gửi chữ trống, hai cột tách giá trống lại, Thành tiền không đổi.
+  const box = page.locator('td.fee.own[data-fee-target="legacy:61"][data-fee-type="domestic"]');
+  await box.click();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  assert.equal(posts(world, '/api/v7/legacy/edit').at(-1).value, '');
+  assert.equal((await texts()).at(-1), '70.000.000');
+  // Tháng hiện tại không có cont nào công ty trả hộ: cột đó không chiếm chỗ.
+  world.todayMonth = '2026-09-01';
+  world.legacy[0].fee_lines.pop();
+  Object.assign(world.legacy[0].current, { counted_vnd: '24629630' });
+  world.version += 1;
+  await reload(page);
+  await page.locator('tr[data-row="legacy-61"]').waitFor();
+  assert.ok(!(await heads(page)).includes('Cước tàu trả hộ') && (await heads(page)).includes('Phí phát sinh'));
+}, paidBook));
 
 test('Điện thoại: khung chuyến ghi DV hải quan, Nội địa ngay dưới Giá trọn gói, cước tàu là dòng trừ', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

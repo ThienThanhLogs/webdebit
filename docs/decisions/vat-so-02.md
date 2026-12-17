@@ -8,7 +8,7 @@ VAT của sổ cộng cho mọi dòng chuyến, tính ở một chỗ duy nhất
 [`specs/v7-so-vat.md`](../../specs/v7-so-vat.md).
 
 1. **Cả dòng sổ gốc.** Tháng có mốc VAT thì dòng chuyến sổ gốc cũng cộng VAT 8% (trên đơn giá, hoặc trên số đang tính nợ của
-   dòng trừ Bảo hiểm). Số dư đầu, điều chỉnh, phiếu thu và cấn trừ vẫn không chịu VAT. Dòng chưa có đơn giá và đang tính 0
+   dòng trừ Bảo hiểm, từ 18/12/2026 trừ cả Cước tàu trả hộ ([`CUOC-TAU-TRA-HO-01`](cuoc-tau-tra-ho-01.md))). Số dư đầu, điều chỉnh, phiếu thu và cấn trừ vẫn không chịu VAT. Dòng chưa có đơn giá và đang tính 0
    thì không có VAT.
 2. **Một chỗ tính.** Mọi số nợ đọc `sokhach.v_charge_computed`; phép VAT chỉ có ở `sokhach._row_vat`. Trình duyệt không tự
    tính VAT, kể cả số xem trước.

@@ -16,7 +16,8 @@ const SoKhachV7PhiModel = (() => {
   const PACKAGE_PRICE = 'Giá trọn gói';
   function priceParts(row, oceanId) {
     const ocean = M.feeCells(row?.fee_lines, [oceanId]).own[0];
-    const domestic = big(row?.domestic_vnd), price = big(row?.unit_price_vnd);
+    // Dòng sổ gốc để đơn giá đang tính ở `current` (CUOC-TAU-TRA-HO-01).
+    const domestic = big(row?.domestic_vnd), price = big(row?.unit_price_vnd ?? row?.current?.unit_price_vnd);
     return { domestic, customs: price === null || ocean === null || domestic === null ? null : price + ocean - domestic };
   }
   // Dòng Cộng: tổng hai cột tách giá của các chuyến đã tính tiền; chỉ cộng chuyến có số (null khi cả tháng chưa có).
@@ -33,8 +34,10 @@ const SoKhachV7PhiModel = (() => {
   const VAT_RATE = 8n;
   const sumOf = terms => terms.reduce((sum, term) => sum + term.vnd, 0n);
   const vatOf = value => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * VAT_RATE + 50n) / 100n);
-  // Loại Bảo hiểm không chịu VAT (VAT-SO-01 điểm 4): cùng điều kiện với sokhach._vat_exempt.
-  const vatExempt = type => !type.system_key && String(type.name).trim().toLowerCase() === 'bảo hiểm';
+  // Bảo hiểm (VAT-SO-01 điểm 4) và cước tàu công ty trả hộ (CUOC-TAU-TRA-HO-01) không chịu VAT: cùng điều kiện với sokhach._vat_exempt.
+  const typeKey = type => (type?.system_key ? '' : String(type?.name ?? '').trim().toLowerCase());
+  const paidOcean = type => typeKey(type) === 'cước tàu trả hộ';
+  const vatExempt = type => typeKey(type) === 'bảo hiểm' || paidOcean(type);
   // Phần trước VAT của Thành tiền, theo đúng các ô đang vẽ: đủ số tách giá thì DV hải quan + Nội địa như Excel, không thì Đơn giá và Cước tàu.
   function preTaxTerms(info, view) {
     const { own, otherVnd } = M.feeCells(info.lines, view.shownFeeIds);
@@ -74,17 +77,18 @@ const SoKhachV7PhiModel = (() => {
   /**
    * Cột phí của tháng đang xem. `rows` là chuyến và dòng sổ gốc của tháng; `open` là tháng hiện tại; `showAll` lựa chọn vừa bấm (null: mặc định).
    * Tháng hiện tại hiện đủ cột riêng, tháng cũ ẩn cột trống. Sổ có cột Cước tàu nhiều cột tiền nên tháng hiện tại cũng ẩn cột chung còn trống,
-   * chỉ giữ cột riêng của sổ. shownCols: cột vẽ ra theo thứ tự. Sổ có cột Cước tàu: Cước tàu đứng ngay sau Đơn giá, rồi 'customs', 'domestic' và
+   * chỉ giữ cột riêng của sổ, trừ cột Cước tàu trả hộ (`feeTypes` để nhận ra loại đó): chỉ vài cont có, còn trống thì ẩn. shownCols: cột vẽ ra theo thứ tự. Sổ có cột Cước tàu: Cước tàu đứng ngay sau Đơn giá, rồi 'customs', 'domestic' và
    * các cột phí, để từ DV hải quan trở đi cộng ngang với VAT ra Thành tiền như file Excel của người lập sổ.
-   * @param {any[]} columns @param {any[]} rows @param {boolean} open @param {boolean | null} showAll
+   * @param {any[]} columns @param {any[]} rows @param {boolean} open @param {boolean | null} showAll @param {any[]} [feeTypes]
    */
-  function feeView(columns, rows, open, showAll) {
+  function feeView(columns, rows, open, showAll, feeTypes = []) {
     const ids = columns.map(column => Number(column.fee_type_id));
     const bookFeeIds = columns.filter(column => column.book === true).map(column => Number(column.fee_type_id));
     const oceanId = Number(columns.find(column => column.ocean === true)?.fee_type_id ?? 0) || null;
     const usedTypes = new Set(rows.flatMap(row => row.fee_lines ?? []).map(line => Number(line.fee_type_id)));
     if (oceanId && (open || rows.some(row => row.domestic_vnd != null))) usedTypes.add(oceanId);
-    const used = ids.filter(id => usedTypes.has(id) || (oceanId && open && bookFeeIds.includes(id)));
+    const rare = feeTypes.filter(paidOcean).map(type => Number(type.id));
+    const used = ids.filter(id => usedTypes.has(id) || (oceanId && open && bookFeeIds.includes(id) && !rare.includes(id)));
     const feeShowAll = showAll ?? (open && !oceanId);
     const shownFeeIds = feeShowAll ? ids : used;
     return { feeColumnIds: ids, bookFeeIds, oceanId, usedTypes, feeEmpty: ids.length - used.length, feeShowAll, shownFeeIds,

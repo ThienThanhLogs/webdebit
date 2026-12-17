@@ -582,6 +582,25 @@ test('Sổ có cột Cước tàu (DEBIT-NOTE-07): cột tiền như Excel khác
   assert.ok(blocks(buildOcean(full)).some(item => item.rule === 1 && /TGHU0000001: Amount 21,600,001/.test(item.text)));
 });
 
+test('Cước tàu công ty trả hộ (CUOC-TAU-TRA-HO-01): cột riêng cộng vào Amount, cột "khách tự trả" chỉ còn phần khách trả; dòng sổ gốc tách giá như chuyến web', () => {
+  const ocean = amount => ({ fee_type_id: 40, amount_vnd: amount }), paid = amount => ({ fee_type_id: 42, amount_vnd: amount });
+  const old = (id, domestic, lines, vat, counted) => ({ id, kind: 'trip', month: '2026-11-01', editable: true, display: {}, domestic_vnd: domestic, fee_lines: lines, vat_vnd: vat,
+    current: { month: '2026-11-01', container: `TGHU000000${id}`, carrier: 'IAL', event_date: `2026-11-0${id}`, origin: 'BEN TRE', destination: 'NANSHA', unit_price_vnd: '65000000', counted_vnd: counted } });
+  const data = { trips: [], months: [], legacy_rows: [
+    old(1, '15000000', [ocean('-43400000'), paid('43400000')], '1728000', '65000000'),      // công ty trả hết
+    old(2, '14000000', [ocean('-43400000'), paid('3400000')], '1728000', '25000000') ] };   // khách trả 40.000.000, công ty trả 3.400.000
+  const build = form => v4.fromLedger(data, '2026-11', { model: oceanModel, feeTypes: [...oceanTypes, { id: 42, name: 'Cước tàu trả hộ' }], feeColumnIds: [2, 1, 41, 40, 42], config, form });
+  const doc = build({ vat: 'book' });
+  assert.deepEqual(doc.columns.map(column => column.en), ['Ocean freight (paid on behalf)', 'Customs service', 'Inland transport', 'Ocean freight (paid by customer)', 'VAT 8%']);
+  assert.deepEqual(doc.rows.map(row => doc.columns.map(column => v4.money(v4.cellValue(row, column.code))).concat(v4.money(row.amount))), [
+    ['43,400,000', '6,600,000', '15,000,000', '–', '1,728,000', '66,728,000'],
+    ['3,400,000', '7,600,000', '14,000,000', '40,000,000', '1,728,000', '26,728,000']]);
+  assert.deepEqual([doc.oceanMissing, v4.checks({ ...doc, showAccount: false })], [0, []]);
+  // VAT tự chọn "cả dòng" cũng không tính trên phần trả hộ.
+  for (const row of data.legacy_rows) row.vat_vnd = null;
+  assert.deepEqual(build({ vat: 'row' }).rows.map(row => [row.cells.VAT, row.amount]), [[1728000n, 66728000n], [1728000n, 26728000n]]);
+});
+
 test('Sổ có cột Cước tàu: tháng chưa ghi theo cước tàu chỉ có Unit price, không báo thiếu; chuyến chưa giá để trống; VAT tự chọn tính trên phần khách trả mình', () => {
   const before = oceanLedger();
   for (const trip of before.trips) Object.assign(trip, { fee_lines: [], domestic_vnd: null, vat_vnd: '0', amount_vnd: '40000000' });

@@ -53,7 +53,8 @@ function monthsOf(world, keys, trips, legacy) {
   let prior = 0n;
   return keys.map(month => {
     const charges = sum([...trips.filter(trip => trip.month === month && trip.status === 'confirmed').map(trip => trip.amount_vnd),
-      ...legacy.filter(row => (row.current?.month ?? row.month) === month && row.kind !== 'receipt').map(row => row.current?.counted_vnd ?? row.source_total_vnd),
+      ...legacy.filter(row => (row.current?.month ?? row.month) === month && row.kind !== 'receipt')
+        .map(row => String(BigInt(row.current?.counted_vnd ?? row.source_total_vnd ?? 0) + BigInt(row.vat_vnd ?? 0))),   // VAT-SO-02: phát sinh gồm VAT dòng sổ gốc
       // Điều chỉnh gắn dòng sổ gốc (legacy_row_id) là phần chênh đã nằm trong counted_vnd của dòng: cộng nữa là tính hai lần.
       ...world.adjustments.filter(row => row.month === month && row.legacy_row_id == null).map(row => row.amount_vnd)]);
     const received = sum(world.receipts.filter(row => row.voided_by_event == null && `${row.date.slice(0, 7)}-01` === month).map(row => row.amount_vnd));
@@ -66,8 +67,8 @@ function monthsOf(world, keys, trips, legacy) {
 }
 
 // VAT-SO-02: phép VAT của máy chủ giả (bản thật ở SQL _row_vat): tròn tới đồng, nửa lên, số âm đối xứng; 'price' trên đơn giá,
-// 'row' trên số trước thuế trừ Bảo hiểm; dòng chưa có nợ thì null.
-const VAT_INSURANCE = 4;
+// 'row' trên số trước thuế trừ Bảo hiểm và Cước tàu trả hộ; dòng chưa có nợ thì null.
+const VAT_EXEMPT = ['Bảo hiểm', 'Cước tàu trả hộ'];
 const vat8 = value => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * 8n + 50n) / 100n);
 function vatRows(world) {
   const web = world.trips.filter(trip => !trip.deleted && trip.status === 'confirmed').map(trip => {
@@ -84,11 +85,12 @@ function vatRows(world) {
   });
   return [...web, ...old];
 }
-function rowVat(row, base) {
+function rowVat(world, row, base) {
   if (row.pre === null) return null;
   if (base === 'price') return row.unit === null ? 0n : vat8(row.unit);
   if (base !== 'row') return 0n;
-  return vat8(row.pre - row.lines.filter(line => Number(line.fee_type_id) === VAT_INSURANCE).reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n));
+  const exempt = world.feeTypes.filter(type => VAT_EXEMPT.includes(type.name)).map(type => type.id);
+  return vat8(row.pre - row.lines.filter(line => exempt.includes(Number(line.fee_type_id))).reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n));
 }
 function vatPreview(world, month, base) {
   const model = require('./so-khach-v7-model.js');
@@ -102,7 +104,7 @@ function vatPreview(world, month, base) {
     const mine = rows.filter(row => row.month.slice(0, 7) === monthKey);
     const old = model.vatAt(world.vat, monthKey);
     const sum = pick => mine.reduce((total, row) => total + (pick(row) ?? 0n), 0n);
-    const before = sum(row => rowVat(row, old)), after = sum(row => rowVat(row, base));
+    const before = sum(row => rowVat(world, row, old)), after = sum(row => rowVat(world, row, base));
     delta += after - before;
     const typed = mine.filter(row => old === null && base !== 'none' && row.unit
       && row.lines.some(line => BigInt(line.amount_vnd) === vat8(row.unit))).length;
@@ -119,7 +121,7 @@ function applyVat(world) {
   const model = require('./so-khach-v7-model.js');
   for (const row of vatRows(world)) {
     const base = model.vatAt(world.vat, row.month.slice(0, 7));
-    const vat = rowVat(row, base);
+    const vat = rowVat(world, row, base);
     if (row.legacy) row.legacy.vat_vnd = base === null || vat === null ? null : String(vat);
     else Object.assign(row.trip, { vat_vnd: vat === null ? null : String(vat), amount_vnd: row.pre === null ? null : String(row.pre + (vat ?? 0n)) });
   }
@@ -429,6 +431,10 @@ function apply(world, url, body) {
     const row = world.legacy.find(item => item.id === body.legacy_row_id);
     const old = { ...row.current };
     const next = { ...old };
+    if (body.field === 'domestic_vnd') {   // CUOC-TAU-TRA-HO-01: cước nội địa của dòng sổ gốc, không đổi tiền
+      event('legacy_edit', { legacy: { ...old, field: body.field, value: row.domestic_vnd ?? null } }, { legacy: { ...old, field: body.field, value: body.value || null } });
+      row.domestic_vnd = body.value || null;
+    } else {
     if (url.endsWith('delete')) Object.assign(next, { deleted: true, counted_vnd: '0' });
     else {
       next[body.field] = body.value === '' ? null : body.value;
@@ -439,6 +445,7 @@ function apply(world, url, body) {
     if (delta !== 0n) world.adjustments.push({ id: world.adjustments.length + 1, month: old.month, trip_id: null, legacy_row_id: row.id, amount_vnd: delta.toString(), note: null });
     row.current = next;
     event(url.endsWith('delete') ? 'legacy_delete' : 'legacy_edit', { legacy: { ...old, field: body.field, value: old[body.field] } }, { legacy: { ...next, field: body.field, value: next[body.field] } });
+    }
   } else if (url === '/api/v7/price-table/preview') {
     // BANG-GIA-05: xem trước không ghi gì, không tăng version; số do test đặt như lệnh lưu. world.previewFail: máy chủ chưa tính được.
     if (body.expected_version !== world.version) return [409, { error: 'STALE_LEDGER', message: 'Sổ đã thay đổi. Tải lại rồi thử tiếp.' }];

@@ -791,13 +791,14 @@ const SoKhachV7Model = (() => {
     { code: "INSURANCE", en: "INSURANCE", cn: "保险", extra: true }, { code: "INSPECTION", en: "INSPECTION (O+CD+VS)", cn: "检验费", extra: true },
     { code: "OTHER", en: "OTHER FEES", cn: "其他费用", extra: true }, { code: "DISCOUNT", en: "DISCOUNT", cn: "折扣", extra: true },
     { code: "OCEAN_FREIGHT", en: "OCEAN FREIGHT (PAID BY CUSTOMER)", cn: "海运费(客户自付)", extra: true },   // COT-CUOC-TAU-01: khoản trừ
+    { code: "OCEAN_PAID", en: "OCEAN FREIGHT (PAID ON BEHALF)", cn: "代付海运费", extra: true },   // CUOC-TAU-TRA-HO-01: công ty trả, thu lại
   ];
   const dnFold = text => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
   // Tên loại phụ phí trên sổ web → mã loại phí trên chứng từ. Neo = 押车 (OVERSTAY), Điện = GENSET, Ghép = 拼柜 (TRUCKING).
   const FEE_RULES = /** @type {[RegExp, string][]} */ ([[/^(neo|overstay|epxe)/, "OVERSTAY"], [/^(dien|phidien|genset|generator|electric)/, "GENSET"],
     [/^(ghep|dongghep|trucking)/, "TRUCKING"], [/^(health|hc|vesinh)/, "HC_FEE"], [/^(storage|luukho|luubai|dongsom)/, "STORAGE"],
     [/^(huy|phihuy|cancel)/, "CANCELLATION"], [/^(amd|amend|suabill|suadon|doibill)/, "AMENDMENT"], [/^(baohiem|insurance)/, "INSURANCE"],
-    [/^(kiemdinh|inspection)/, "INSPECTION"], [/^(giamtru|discount)/, "DISCOUNT"], [/^cuoctau/, "OCEAN_FREIGHT"]]);
+    [/^(kiemdinh|inspection)/, "INSPECTION"], [/^(giamtru|discount)/, "DISCOUNT"], [/^cuoctautraho/, "OCEAN_PAID"], [/^cuoctau/, "OCEAN_FREIGHT"]]);
   const dnFeeCode = name => FEE_RULES.find(([pattern]) => pattern.test(dnFold(name)))?.[1] ?? "OTHER";
 
   // Số container theo ISO 6346: 3 chữ chủ, 1 chữ loại (U/J/Z/R), 6 số, 1 chữ số kiểm tra.
@@ -1261,7 +1262,8 @@ const SoKhachV7Model = (() => {
     const same = (a, b) => a != null && b != null && String(a) === String(b);
     const tripAt = id => copy.trips.findIndex(row => same(row.id, id));
     const legacyAt = id => copy.legacy_rows.findIndex(row => same(row.id, id));
-    const money = action === "price" || action === "feeSet" || action === "feeVoid" || String(fields?.field ?? "").endsWith("_vnd");
+    const domestic = fields?.field === "domestic_vnd";   // cước nội địa chỉ để tách giá, Thành tiền không đổi
+    const money = action === "price" || action === "feeSet" || action === "feeVoid" || (!domestic && String(fields?.field ?? "").endsWith("_vnd"));
     const mark = row => (money ? { saving: true } : row.saving ? { saving: true } : {});
     const editTrip = (id, change) => {
       const at = tripAt(id);
@@ -1291,6 +1293,7 @@ const SoKhachV7Model = (() => {
     else if (action === "tripDomestic") done = editTrip(fields.trip_id, { domestic_vnd: fields.domestic_vnd ?? null });
     else if (action === "price") done = editTrip(fields.trip_id, { unit_price_vnd: fields.unit_price_vnd ?? null,
       other_fee_vnd: fields.other_fee_vnd ?? null, is_missing_price: fields.unit_price_vnd == null });
+    else if (action === "legacyEdit" && domestic) done = editLegacy(fields.legacy_row_id, {}, { domestic_vnd: fields.value || null });
     else if (action === "legacyEdit") done = editLegacy(fields.legacy_row_id, { [fields.field]: fields.value });
     else if (action === "tripDelete") { done = tripAt(fields.trip_id) >= 0; copy.trips = copy.trips.filter(row => !same(row.id, fields.trip_id)); }
     else if (action === "legacyDelete") { done = legacyAt(fields.legacy_row_id) >= 0; copy.legacy_rows = copy.legacy_rows.filter(row => !same(row.id, fields.legacy_row_id)); }

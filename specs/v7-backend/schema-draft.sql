@@ -365,6 +365,9 @@ INSERT INTO sokhach.fee_type(name,kind,sign,system_key,sort) VALUES
 -- dùng) nhưng được làm cột riêng của sổ; luôn là số âm nên đi cùng đường tiền và VAT như mọi phụ phí.
 INSERT INTO sokhach.fee_type(name,kind,sign,system_key,sort) VALUES('Cước tàu','service','negative','ocean',103)
  ON CONFLICT(name_key) DO NOTHING;
+-- CUOC-TAU-TRA-HO-01 (18/12/2026): cước tàu công ty trả thay khách rồi thu lại: cộng vào nợ, không tính VAT (_vat_exempt), tên bị khóa.
+INSERT INTO sokhach.fee_type(name,kind,sign,system_key,sort) VALUES('Cước tàu trả hộ','pass_through','positive',NULL,13)
+ ON CONFLICT(name_key) DO NOTHING;
 
 CREATE TABLE sokhach.receipt (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -671,6 +674,12 @@ CREATE TABLE IF NOT EXISTS sokhach.trip_domestic_rev(
  FOREIGN KEY(created_by_event,customer_id) REFERENCES sokhach.event(id,customer_id));
 CREATE INDEX IF NOT EXISTS trip_domestic_rev_latest ON sokhach.trip_domestic_rev(trip_id,id DESC);
 CREATE OR REPLACE TRIGGER trip_domestic_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.trip_domestic_rev FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
+-- CUOC-TAU-TRA-HO-01: cùng bảng cho dòng sổ gốc (edit_legacy_trip ô domestic_vnd); mỗi bản thuộc đúng một chuyến hoặc một dòng.
+ALTER TABLE sokhach.trip_domestic_rev ALTER COLUMN trip_id DROP NOT NULL;
+ALTER TABLE sokhach.trip_domestic_rev ADD COLUMN IF NOT EXISTS legacy_row_id bigint REFERENCES sokhach.legacy_row(id);
+ALTER TABLE sokhach.trip_domestic_rev DROP CONSTRAINT IF EXISTS trip_domestic_rev_one_target;
+ALTER TABLE sokhach.trip_domestic_rev ADD CONSTRAINT trip_domestic_rev_one_target CHECK((trip_id IS NOT NULL)<>(legacy_row_id IS NOT NULL));
+CREATE INDEX IF NOT EXISTS trip_domestic_rev_legacy ON sokhach.trip_domestic_rev(legacy_row_id,id DESC) WHERE legacy_row_id IS NOT NULL;
 CREATE TRIGGER trip_immutable BEFORE UPDATE OR DELETE ON sokhach.trip
     FOR EACH ROW EXECUTE FUNCTION sokhach.reject_immutable_change();
 CREATE TRIGGER trip_price_rev_immutable BEFORE UPDATE OR DELETE ON sokhach.trip_price_rev
@@ -1282,9 +1291,11 @@ BEGIN
    INSERT INTO sokhach.fee_type(name,kind,sign,sort) SELECT btrim(p_value),p_kind,'positive',coalesce(max(sort),0)+1
      FROM sokhach.fee_type RETURNING * INTO v_new;
  WHEN 'rename_fee_type' THEN
-   -- SOAT-TIEN-02 (13/12/2026): phí loại Bảo hiểm miễn VAT theo tên (_vat_exempt so name_key), nên tên đó cố định: không đổi
-   -- tên loại Bảo hiểm sang tên khác, không đặt tên loại khác thành Bảo hiểm. Đổi mà name_key vẫn là 'bảo hiểm' thì được.
-   IF (v_old.name_key='bảo hiểm') IS DISTINCT FROM (lower(btrim(p_value))='bảo hiểm') THEN
+   -- SOAT-TIEN-02 (13/12/2026), CUOC-TAU-TRA-HO-01 (18/12/2026): hai loại Bảo hiểm và Cước tàu trả hộ miễn VAT theo tên (_vat_exempt
+   -- so name_key), nên hai tên đó cố định: không đổi sang tên khác, không đặt tên loại khác thành tên đó. Đổi mà name_key vẫn
+   -- như cũ (chữ hoa, khoảng trắng) thì được.
+   IF v_old.name_key IS DISTINCT FROM lower(btrim(p_value))
+      AND (v_old.name_key IN ('bảo hiểm','cước tàu trả hộ') OR lower(btrim(p_value)) IN ('bảo hiểm','cước tàu trả hộ')) THEN
      RAISE EXCEPTION 'FEE_TYPE_NAME_LOCKED'; END IF;
    UPDATE sokhach.fee_type SET name=btrim(p_value) WHERE id=p_id RETURNING * INTO v_new;
  WHEN 'set_fee_type_kind' THEN UPDATE sokhach.fee_type SET kind=p_kind WHERE id=p_id RETURNING * INTO v_new;
@@ -1461,6 +1472,12 @@ BEGIN
       SELECT sum(amount_vnd)::bigint INTO v_fee FROM sokhach.trip_fee_line
         WHERE trip_fee_line.legacy_row_id=l.id AND voided_by_event IS NULL;
       v_old:=v_old||jsonb_build_object('other_fee_vnd',v_fee::text,'fee_lines',sokhach._fee_lines(NULL,l.id)); v_new:=v_old;
+      -- CUOC-TAU-TRA-HO-01 (18/12/2026): cước nội địa của dòng sổ gốc, như set_trip_domestic của chuyến web: chỉ để màn tách giá trọn
+      -- gói, không đổi số đang tính, không phân bổ lại; lưu ở trip_domestic_rev, không thêm bản sửa dòng.
+      IF field='domestic_vnd' THEN
+        v_old:=v_old||jsonb_build_object('domestic_vnd',(SELECT d.domestic_vnd::text FROM sokhach.trip_domestic_rev d
+          WHERE d.legacy_row_id=l.id ORDER BY d.id DESC LIMIT 1)); v_new:=v_old;
+      END IF;
     END IF;
     IF (v_old->>'deleted')::boolean THEN RAISE EXCEPTION 'LEGACY_NOT_FOUND'; END IF;
     v_old_month:=(v_old->>'month')::date; v_month:=v_old_month; v_old_count:=(v_old->>'counted_vnd')::bigint;
@@ -1474,12 +1491,13 @@ BEGIN
     THEN RAISE EXCEPTION 'LEGACY_NO_UNIT_PRICE'; END IF;
     IF p_delete THEN v_count:=0; v_new:=v_new||jsonb_build_object('deleted',true);
     ELSE
-      IF field IS NULL OR field NOT IN ('container','carrier','shipper','origin','destination','event_date','unit_price_vnd','other_fee_vnd') THEN RAISE EXCEPTION 'INVALID_FIELD'; END IF;
+      IF field IS NULL OR field NOT IN ('container','carrier','shipper','origin','destination','event_date','unit_price_vnd','other_fee_vnd','domestic_vnd') THEN RAISE EXCEPTION 'INVALID_FIELD'; END IF;
       v_value:=nullif(btrim(value),'');
-      IF field IN ('unit_price_vnd','other_fee_vnd') THEN
+      IF field IN ('unit_price_vnd','other_fee_vnd','domestic_vnd') THEN
         IF v_value IS NOT NULL AND v_value !~ (CASE WHEN field='other_fee_vnd' THEN '^-?[0-9]+$' ELSE '^[0-9]+$' END) THEN RAISE EXCEPTION 'INVALID_VND'; END IF;
         v_value:=((v_value)::bigint)::text;
         IF p_fee_event IS NULL AND field='other_fee_vnd' AND v_value='0' THEN v_value:=NULL; END IF;
+        IF field='domestic_vnd' AND v_value='0' THEN RAISE EXCEPTION 'INVALID_VND'; END IF;
       ELSIF field='event_date' THEN v_value:=sokhach._trip_date(value)::text;
         -- Khoản thu ở nguyên khối tháng sổ gốc đã ghi: ngày thu khác tháng nợ là chuyện thường.
         IF l.kind='trip' THEN v_month:=date_trunc('month',v_value::date)::date; END IF;
@@ -1540,6 +1558,11 @@ BEGIN
         SELECT customer_id,l.id,id,v_value::bigint,v_event FROM sokhach.fee_type
         WHERE system_key=CASE WHEN v_value::bigint<0 THEN 'discount' ELSE 'other' END;
       END IF;
+    END IF;
+    IF field='domestic_vnd' AND NOT p_delete THEN
+      INSERT INTO sokhach.trip_domestic_rev(customer_id,domestic_vnd,created_by_event,legacy_row_id) VALUES(customer_id,v_value::bigint,v_event,l.id);
+      RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,jsonb_build_object('legacy_row_id',l.id,'deleted',false,
+        'review_trips',v_review,'reallocated','[]'::jsonb));
     END IF;
     INSERT INTO sokhach.legacy_trip_rev(legacy_row_id,customer_id,debt_month,event_date,container,carrier,shipper,origin,destination,unit_price_vnd,other_fee_vnd,deleted,counted_vnd,created_by_event)
       VALUES(l.id,customer_id,v_month,(v_new->>'event_date')::date,v_new->>'container',v_new->>'carrier',v_new->>'shipper',v_new->>'origin',v_new->>'destination',
@@ -1796,6 +1819,8 @@ BEGIN
                 WHERE fl.legacy_row_id=l.id AND fl.voided_by_event IS NULL),0),
         -- VAT-SO-02: VAT của dòng sổ gốc (NULL khi tháng của dòng không VAT); Thành tiền trên màn = counted_vnd + số này.
         'vat_vnd',lv.vat_vnd::text,
+        -- CUOC-TAU-TRA-HO-01: cước nội địa để tách giá trọn gói, như domestic_vnd của chuyến web; không nằm trong phép cộng nợ nào.
+        'domestic_vnd',(SELECT d.domestic_vnd::text FROM sokhach.trip_domestic_rev d WHERE d.legacy_row_id=l.id ORDER BY d.id DESC LIMIT 1),
         -- NGAY-THU-GOC-01: khoản thu sổ gốc chỉ có current khi ngày thu đã sửa trên web; display giữ nguyên ô của sổ gốc.
         'historical',true,'editable',l.kind='trip','current',CASE WHEN l.kind='trip' THEN cur.data
             WHEN cur.data ? 'created_by_event' AND cur.data->>'event_date' IS NOT NULL
