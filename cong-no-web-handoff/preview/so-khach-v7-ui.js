@@ -58,15 +58,16 @@
     ownCount = ownNames.length;
     ownTypeIds = ownIds;
     bookOnly = ownBook;
+    const price = ownIds.includes('customs') ? model.PACKAGE_PRICE : 'Đơn giá';
     labels = ['STT', 'Số container', carrier, ...(shipper ? ['Shipper'] : []), ...(consignee ? ['Consignee'] : []), 'Ngày chuyến', 'Tuyến',
-      'Đơn giá', ...ownNames, 'Khác',
+      price, ...ownNames, 'Khác',
       ...(vat ? ['VAT 8%'] : []), 'Thành tiền'];
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     const family = globalThis.getComputedStyle?.(root)?.fontFamily;
     wide = SoKhachV7ChiaCot.baseWidths({ shipper, consignee, vat, priceTable, family, empty: ownEmpty, book: ownBook, ocean: ownIds.includes('domestic') });
     // SO-GON-08 gói 3: chỗ dư cho tên cột phí một dòng trước, Tuyến và Shipper có trần (so-khach-v7-chia-cot.js).
     const font = family ? `600 14px ${family}` : '';
-    const fees = ownNames.map((name, index) => ({ index: labels.indexOf('Đơn giá') + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
+    const fees = ownNames.map((name, index) => ({ index: labels.indexOf(price) + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
     // Chỗ cho cột = vùng sổ trừ lề bảng 14px và viền thẻ 1px mỗi bên; Đơn giá 116px, sổ có bảng giá 136px (SO-GON-08 gói 8).
     wide = SoKhachV7ChiaCot.spread(wide, { fit: fitWidth ? Math.floor(fitWidth) - 30 : 0, route: labels.indexOf('Tuyến'), shipper: shipper ? 3 : -1, fees });
     // Vẫn không vừa (nhiều cột riêng ở màn 1280): bảng chuyến cuộn ngang trong khung như màn hẹp; tiêu đề cột đi cùng bảng.
@@ -267,10 +268,10 @@
       const book = typeId !== undefined && bookOnly[index - feeStart()];
       const text = typeId === undefined ? escape(label)
         : `<button type="button" class="fee-col-menu${book ? ' is-book' : ''}" data-fee-type="${typeId}" aria-haspopup="menu" aria-expanded="false" `
-          + `title="${cut ? 'Khách tự trả hãng tàu, trừ khỏi Đơn giá' : `Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}`}">`
+          + `title="${cut ? 'Khách tự trả hãng tàu, trừ khỏi Giá trọn gói' : `Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}`}">`
           + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
-        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : fee && typeId === undefined ? ' title="Phụ phí"' : ''}>${text}</th>`;
+        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : fee && typeId === undefined ? ' title="Phụ phí"' : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.

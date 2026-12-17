@@ -2350,7 +2350,9 @@ const SoKhachV7PhiModel = (() => {
   // khoản phụ phí âm; Nội địa (domestic_vnd của chuyến) chỉ để tách, không cộng vào nợ; DV hải quan là phần còn lại = Đơn giá −
   // Cước tàu − Nội địa. Thiếu một trong ba số thì chưa tính được (null), không coi là 0.
   const PART_NAMES = { customs: 'DV hải quan', domestic: 'Nội địa' };
-  const PART_TITLES = { customs: 'Đơn giá − Cước tàu − Nội địa, máy tính', domestic: 'Phần nội địa trong Đơn giá; sửa số này không đổi Thành tiền' };
+  const PART_TITLES = { customs: 'Giá trọn gói − Cước tàu − Nội địa, máy tính', domestic: 'Phần nội địa trong Giá trọn gói; sửa số này không đổi Thành tiền' };
+  // Tên cột Đơn giá khi tháng đang xem có cột Cước tàu: giá đã gồm cước tàu, không phải khoản cộng vào nợ.
+  const PACKAGE_PRICE = 'Giá trọn gói';
   function priceParts(row, oceanId) {
     const ocean = M.feeCells(row?.fee_lines, [oceanId]).own[0];
     const domestic = big(row?.domestic_vnd), price = big(row?.unit_price_vnd);
@@ -2406,7 +2408,7 @@ const SoKhachV7PhiModel = (() => {
     return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
 
-  return { PART_NAMES, PART_TITLES, priceParts, pricePartTotals, oceanMissing, feeSign, feeView, feeTotalAfter, recountPreview };
+  return { PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, feeSign, feeView, feeTotalAfter, recountPreview };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
 ;
@@ -3173,7 +3175,7 @@ const SoKhachV7Ctx = (() => {
   const FIELDS = {
     // Lõi: dữ liệu và hàm dùng chung.
     root: ['core', 'giá trị', 'act ask cols copy debit edit entry fee head history loc month offset pay phone presence price ps sheet split trips vat', 'phần tử #app chứa cả sổ'],
-    model: ['core', 'giá trị', 'act ask cols debit edit entry fee history month offset price ps split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
+    model: ['core', 'giá trị', 'act ask cols debit edit entry fee history month offset phone price ps split trips vat', 'SoKhachV7Model — mọi phép tính tiền (ARCH-03)'],
     api: ['core', 'giá trị', 'ask cols debit edit entry fee history images offset price ps sheet split vat', 'phiên API của sổ (đọc, gửi lệnh, giữ phiên bản)'],
     live: ['core', 'giá trị', 'debit edit entry head offset presence price split', 'SoKhachV7Api (tên khách, câu báo dùng chung)'],
     customerId: ['core', 'giá trị', 'debit entry head images offset presence price ps sheet split', 'mã khách của sổ đang mở'],
@@ -3645,7 +3647,7 @@ globalThis.LichSuCau = (() => {
     const labels = labelsOf(card());
     const at = name => labels.indexOf(name);
     const cells = [...row.cells];
-    const unit = at('Đơn giá');
+    const unit = labels.findIndex(label => label === 'Đơn giá' || label === ctx.model.PACKAGE_PRICE);
     const infos = labels.map((label, index) => [label, index]).filter(([label, index]) => index > 1 && index < unit && label !== 'Ngày chuyến')
       .map(([label, index]) => `<dt>${escape(label)}</dt><dd>${escape(textOf(cells[index]))}</dd>`).join('');
     const status = statusOf(row);
@@ -11998,8 +12000,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   };
   // Âm: Cước tàu cộng Nội địa vượt Đơn giá, thường là gõ thừa số 0 hay nhầm dòng.
   const customsCell = value => value === null ? empty('num fee price-part') : value < 0n
-    ? `<td class="num fee price-part part-bad" title="Cước tàu cộng Nội địa lớn hơn Đơn giá: kiểm lại ba ô này">${model.formatVnd(value)}</td>`
-    : `<td class="num fee price-part" title="Đơn giá − Cước tàu − Nội địa, máy tính">${model.formatVnd(value)}</td>`;
+    ? `<td class="num fee price-part part-bad" title="Cước tàu cộng Nội địa lớn hơn Giá trọn gói: kiểm lại ba ô này">${model.formatVnd(value)}</td>`
+    : `<td class="num fee price-part" title="${model.PART_TITLES.customs}">${model.formatVnd(value)}</td>`;
   const feeEmpty = () => ctx.shownCols.map(() => empty('num fee')).join('') + empty('num fee') + vatEmpty();
   // VAT-SO-01/02: ô VAT lấy nguyên vat_vnd của GET, cả chuyến web lẫn dòng sổ gốc.
   function vatEmpty() { return columns.vat() ? empty('num vat') : ''; }
@@ -13081,15 +13083,16 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
     ownCount = ownNames.length;
     ownTypeIds = ownIds;
     bookOnly = ownBook;
+    const price = ownIds.includes('customs') ? model.PACKAGE_PRICE : 'Đơn giá';
     labels = ['STT', 'Số container', carrier, ...(shipper ? ['Shipper'] : []), ...(consignee ? ['Consignee'] : []), 'Ngày chuyến', 'Tuyến',
-      'Đơn giá', ...ownNames, 'Khác',
+      price, ...ownNames, 'Khác',
       ...(vat ? ['VAT 8%'] : []), 'Thành tiền'];
     ownEmpty = ownNames.map((_, index) => !ownUsed[index]);
     const family = globalThis.getComputedStyle?.(root)?.fontFamily;
     wide = SoKhachV7ChiaCot.baseWidths({ shipper, consignee, vat, priceTable, family, empty: ownEmpty, book: ownBook, ocean: ownIds.includes('domestic') });
     // SO-GON-08 gói 3: chỗ dư cho tên cột phí một dòng trước, Tuyến và Shipper có trần (so-khach-v7-chia-cot.js).
     const font = family ? `600 14px ${family}` : '';
-    const fees = ownNames.map((name, index) => ({ index: labels.indexOf('Đơn giá') + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
+    const fees = ownNames.map((name, index) => ({ index: labels.indexOf(price) + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
     // Chỗ cho cột = vùng sổ trừ lề bảng 14px và viền thẻ 1px mỗi bên; Đơn giá 116px, sổ có bảng giá 136px (SO-GON-08 gói 8).
     wide = SoKhachV7ChiaCot.spread(wide, { fit: fitWidth ? Math.floor(fitWidth) - 30 : 0, route: labels.indexOf('Tuyến'), shipper: shipper ? 3 : -1, fees });
     // Vẫn không vừa (nhiều cột riêng ở màn 1280): bảng chuyến cuộn ngang trong khung như màn hẹp; tiêu đề cột đi cùng bảng.
@@ -13290,10 +13293,10 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
       const book = typeId !== undefined && bookOnly[index - feeStart()];
       const text = typeId === undefined ? escape(label)
         : `<button type="button" class="fee-col-menu${book ? ' is-book' : ''}" data-fee-type="${typeId}" aria-haspopup="menu" aria-expanded="false" `
-          + `title="${cut ? 'Khách tự trả hãng tàu, trừ khỏi Đơn giá' : `Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}`}">`
+          + `title="${cut ? 'Khách tự trả hãng tàu, trừ khỏi Giá trọn gói' : `Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}`}">`
           + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
-        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : fee && typeId === undefined ? ' title="Phụ phí"' : ''}>${text}</th>`;
+        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : fee && typeId === undefined ? ' title="Phụ phí"' : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.
