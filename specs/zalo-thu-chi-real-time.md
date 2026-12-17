@@ -74,7 +74,7 @@ Nguồn sống ở máy có Zalo (`live-sync`) cập nhật mỗi giây khi Zalo
    - thu/chi, số tiền, đối tượng;
    - **trạng thái đối chiếu**;
    - ảnh nhỏ và nút **Mở tin**, bấm vào thì sang Chat Zalo đúng tin.
-4. Có lọc: Chưa vào sổ, Lệch số, Chưa rõ đối tượng, Tất cả.
+4. Có lọc: Chờ vào sổ, Quá 3 ngày, Lệch số, Chưa rõ đối tượng, Tất cả (18/12/2026 tách "Chưa vào sổ" làm hai).
 5. Trang tự thêm khoản mới vài giây sau khi tin được gửi ([Phần A](#phần-a-gần-thời-gian-thực)), không cần tải lại.
 
 **Trạng thái đối chiếu** (máy tự chấm, chỉ đọc sổ):
@@ -83,7 +83,7 @@ Nguồn sống ở máy có Zalo (`live-sync`) cập nhật mỗi giây khi Zalo
 | --- | --- | --- |
 | `RECORDED` | Thu có sổ: có phiếu thu chưa hủy cùng sổ, đúng số, ngày phiếu từ 1 ngày trước tới 3 ngày sau ngày báo. Chi hoặc ứng có xe/tài xế: có dòng chi hoặc ứng đúng số, đúng xe/tài xế, cùng khoảng ngày | Đã vào sổ (có nút mở phiếu hoặc dòng) |
 | `WAITING` | Chưa thấy trong sổ, chưa quá 3 ngày | Chờ vào sổ |
-| `MISSING` | Quá 3 ngày vẫn chưa thấy | **Chưa vào sổ** |
+| `MISSING` | Quá 3 ngày vẫn chưa thấy | **Quá 3 ngày chưa vào sổ** |
 | `AMOUNT_DIFF` | Có đúng một phiếu hoặc dòng cùng đối tượng trong khoảng ngày nhưng khác số | Lệch: báo X, sổ Y |
 | `SUGGEST` | Thu chưa rõ sổ: có **đúng một** phiếu thu ở bất kỳ sổ nào đúng số trong khoảng ngày | Có thể là phiếu của sổ … (người xác nhận) |
 | `UNKNOWN_TARGET` | Không rõ đối tượng, không có gợi ý | Chưa rõ của ai |

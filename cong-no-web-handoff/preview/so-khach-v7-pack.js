@@ -12941,7 +12941,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (hits.length) {
       const note = locKind === 'thieu-gia' ? `, ${missingPriceNote(missingPrice(data).filter(item => item.month === shown))}` : '';
       bar.innerHTML = `<span title="Các dòng này được tô vàng trong sổ"><b>${hits.length}</b> ${found.label} ở T${monthLabel(shown)}${note}${workDone(data, found.rows.map(([key]) => key))}`
-        + `${others.length ? ` · ${others.length} ở tháng khác` : ''}</span><button type="button" class="loc-next">Đến dòng${rows.length > 1 || !todoWork ? ' tiếp' : ''} ›</button>${back}${clear('Bỏ đánh dấu')}`;
+        + `${others.length ? ` · ${others.length} ở tháng khác` : ''}</span><button type="button" class="loc-next">Đến dòng${rows.length > 1 || !(todoWork || found.unit) ? ' tiếp' : ''} ›</button>${back}${clear('Bỏ đánh dấu')}`;
     } else if (others.length) {
       const near = nearestMonth(otherMonths, shown);
       const count = others.filter(([, month]) => month === near).length;
