@@ -63,26 +63,34 @@ test('Nhập đơn giá cho chuyến cuối cùng còn thiếu: câu báo đổi
   world.trips.push(trip(world, 12, '2026-09', '20', null));
 }));
 
-test('Phụ phí phát sinh: chưa tính, lệch và không tính khách đọc được ngay trên dòng; chỉ khoản chênh mang dấu cộng', async () => withPage(async ({ page, world }) => {
+test('Phụ phí phát sinh: ô có dấu góc vẫn ghi số sổ đang tính, câu hỏi ở chú thích; đã trả lời không tính thì ghi "không tính"', async () => withPage(async ({ page, world }) => {
   const other = id => page.locator(`tr[data-row="trip-${id}"] td.fee`).last();
-  assert.equal(await text(page.locator('tr[data-row="trip-11"] .ps-chip')), 'chưa tính 3.000.000');
-  assert.match(await page.locator('tr[data-row="trip-11"] .ps-chip').getAttribute('aria-label'), /chưa tính/i);
-  // Khoản đã thu đứng riêng, khoản lệch có chữ trước số.
-  assert.equal(await text(page.locator('tr[data-row="trip-12"] .ps-chip')), 'lệch +2.000.000');
-  assert.match(await text(other(12)), /500\.000$/);
+  const mark = id => page.locator(`tr[data-row="trip-${id}"] .ps-mark`);
+  // Khoản chưa tính không hiện trong cột tiền: ô ghi "–", số nằm ở chú thích và nhãn đọc màn hình.
+  assert.equal(await text(other(11)), '–');
+  assert.match(await mark(11).getAttribute('data-tip'), /^Chưa tính khách 3\.000\.000 đ/);
+  assert.match(await mark(11).getAttribute('aria-label'), /chưa tính khách 3\.000\.000 đ: DEMU7000011/);
+  // Khoản lệch: ô giữ đúng số sổ đang tính.
+  assert.equal(await text(other(12)), '500.000');
+  assert.match(await mark(12).getAttribute('data-tip'), /^Bảng chi phí ghi 2\.500\.000 đ, sổ tính 500\.000 đ/);
   assert.equal(await text(other(13)), 'không tính');
   assert.match(await other(13).getAttribute('title'), /1\.500\.000.*Không tính khách/);
   assert.equal(await text(other(14)), '–');
-  // Nhãn không đổi số tiền của dòng.
-  assert.match(await text(page.locator('tr[data-row="trip-11"]')), / 3\.000\.000 50\.000\.000$/);
-  // Đến cont: nhãn cam không nằm dưới cột Thành tiền ghim, kể cả khung hẹp.
+  assert.equal(await mark(13).count() + await mark(14).count(), 0);
+  // Dấu không đổi số tiền của dòng.
+  assert.match(await text(page.locator('tr[data-row="trip-11"]')), / – 50\.000\.000$/);
+  await mark(12).click();
+  assert.match(await text(page.locator('.ps-pop')), /Bảng chi phí ghi 2\.500\.000 đ Sổ khách đang tính 500\.000 đ Sổ khách tính thiếu 2\.000\.000 đ Thành tiền nếu sửa 7\.500\.000 →.* 9\.500\.000 Giữ như sổ Sửa theo bảng…/);
+  await page.keyboard.press('Escape');
+  // Đến cont: dấu không nằm dưới cột Thành tiền ghim, kể cả khung hẹp.
   await page.setViewportSize({ width: 1000, height: 560 });
+  await page.locator('.ledger-book.fee-over').waitFor();   // sổ xếp lại theo khung mới rồi mới ghim cột Thành tiền
   await page.locator('.ps-next').click();
   await page.locator('.ps-pop').waitFor();
   assert.equal(await page.evaluate(() => {
-    const chip = document.querySelector('.ps-chip[aria-expanded="true"]'), box = chip.getBoundingClientRect();
-    return box.right <= chip.closest('tr').lastElementChild.getBoundingClientRect().left + 1;
-  }), true, 'nhãn lộ hết, không bị cột ghim che');
+    const mark = document.querySelector('.ps-mark[aria-expanded="true"]'), box = mark.getBoundingClientRect();
+    return box.right <= mark.closest('tr').lastElementChild.getBoundingClientRect().left + 1;
+  }), true, 'dấu lộ hết, không bị cột ghim che');
   assert.deepEqual(posts(world), []);
 }, world => {
   world.todayMonth = '2026-09-01';

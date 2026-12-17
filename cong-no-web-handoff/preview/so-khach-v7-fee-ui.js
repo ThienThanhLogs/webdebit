@@ -52,14 +52,14 @@
       const blocked = row.status === 'pending_review' ? 'Chuyến đang CHỜ KIỂM — kết luận chuyến trước rồi mới sửa phụ phí.'
         : row.status !== 'confirmed' ? 'Chuyến đã loại, không sửa phụ phí.' : '';
       return { target, payload: { trip_id: id }, row, lines: row.fee_lines ?? [], what: row.container || 'phí lẻ',
-        date: row.event_date, unitPrice: row.unit_price_vnd, blocked, countedDiffers: false };
+        date: row.event_date, unitPrice: row.unit_price_vnd, amount: row.amount_vnd, blocked, countedDiffers: false };
     }
     const row = (snapshot?.legacy_rows ?? []).find(item => item.id === id && item.kind !== 'receipt');
     if (!row) return null;
     const cur = row.current ?? {};
     const blocked = cur.unit_price_vnd == null ? 'Dòng này chưa có đơn giá — điền đơn giá trước rồi mới sửa phụ phí.' : '';
     return { target, payload: { legacy_row_id: id }, row, lines: row.fee_lines ?? [], what: cur.container || 'phí lẻ',
-      date: cur.event_date, unitPrice: cur.unit_price_vnd, counted: cur.counted_vnd, blocked,
+      date: cur.event_date, unitPrice: cur.unit_price_vnd, counted: cur.counted_vnd, amount: model.legacyShown(cur.counted_vnd, row), blocked,
       countedDiffers: row.counted_differs === true };
   }
 
@@ -255,7 +255,7 @@
   }
   // Thành tiền ngay trong khung (khung che cột Thành tiền của sổ): số server, phép tính chỉ để đọc.
   function calcLine(info, total) {
-    const amount = info.target.startsWith('trip:') ? info.row.amount_vnd : model.legacyShown(info.counted, info.row);
+    const { amount } = info;
     if (info.row.saving) return '<span>Thành tiền</span><b title="Đang lưu, chờ máy chủ tính">…</b>';
     if (amount == null) return '<span>Thành tiền</span><b>chưa tính — thiếu đơn giá</b>';
     if (info.countedDiffers) return `<span>Thành tiền đang là</span><b>${vndText(amount)}</b>`;
@@ -395,6 +395,7 @@
   });
 
   // ---- Gắn vào vòng vẽ của sổ ----
+  ctx.feeTarget = findTarget;
   ctx.feeAfterRender = () => {
     if (typeof document.createElement !== 'function') return;   // trang thử không có DOM thật
     renderDrawer();

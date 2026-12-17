@@ -108,6 +108,7 @@ const SoKhachV7Ctx = (() => {
     newTripsAfterRender: ['sheet', 'móc', 'core', 'dải "n chuyến mới từ Sheet chờ duyệt" trên thanh việc, sau khi vẽ'],
     removedAfterRender: ['sheet', 'móc', 'core', 'báo dòng Sheet không còn, sau khi vẽ'],
     roadChoicesAfterRender: ['sheet', 'móc', 'core', 'chuyến bộ chờ chọn sổ (WEB-CHINH-01): dải và khung chọn sổ, sau khi vẽ'],
+    feeTarget: ['fee', 'hàm', 'ps', 'chuyến hay dòng sổ gốc của một đích phụ phí ("trip:12", "legacy:5"): đơn giá, Thành tiền, các khoản; null khi không có'],
     feeAfterRender: ['fee', 'móc', 'core', 'khôi phục khung phụ phí sau khi vẽ'],
     colsAfterRender: ['cols', 'móc', 'core', 'cột phí vừa đổi sáng lại và menu cột bám lại nút của nó sau khi vẽ (COT-PHU-PHI-02)'],
     feeColumnAdd: ['cols', 'móc', 'month', 'nút "+ Cột phí" trên thanh bảng chuyến: thêm cột phụ phí cho sổ này (COT-PHU-PHI-03)'],

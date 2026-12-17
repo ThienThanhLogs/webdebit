@@ -184,11 +184,10 @@
     const tripRows = legacy.map(line => line.trip ? legacyTripRow(line.trip) : '').join('')
       + trips.map((trip, index) => webTripRow(trip, index, sttBase)).join('');
     const pays = payRows(key, { legacy, receipts });
-    // SK-G5 (audit 25/11/2026): tháng chưa có phiếu nói một lần, không kèm cả "· 0 phiếu" lẫn "Chưa có phiếu thu".
+    // SK-G5 (audit 25/11/2026): tháng chưa có phiếu nói một lần, đúng chỗ của "· 3 phiếu"; dòng dưới chỉ còn phiếu đã hủy, nếu có.
     const payCount = legacy.filter(line => line.receipt).length + receipts.filter(row => row.voided_by_event == null).length;
     const payBlock = `<tr class="month-pay"><td colspan="${columns.count()}"><div class="pay-block">`
-      + `<div class="pay-head">Khách trả trong tháng${payCount ? ` <span class="pay-count">· ${payCount} phiếu</span>` : ''}</div>`
-      + (payCount ? '' : '<p class="pay-none">Chưa có phiếu thu trong tháng này</p>')
+      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count">· ${payCount ? `${payCount} phiếu` : 'chưa có phiếu'}</span></div>`
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
       + '<colgroup><col class="pay-date-col"><col class="pay-method-col"><col class="pay-amount-col"><col class="pay-ref-col"><col class="pay-alloc-col"><col class="pay-act-col"></colgroup>'
       // SO-GON-08 (25): tiêu đề cột nói một lần cho cả bảng, dòng phiếu không lặp chữ "Trừ nợ".

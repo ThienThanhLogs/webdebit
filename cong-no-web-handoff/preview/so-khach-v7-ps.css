@@ -17,33 +17,61 @@
 .ledger tr.ps-flash td{animation:ps-flash 1.6s ease-out}
 @keyframes ps-flash{0%,40%{background:#ffd27a}}
 @media (prefers-reduced-motion:reduce){.ledger tr.ps-flash td{animation:none;background:#ffd27a}}
-/* PS-O-KHAC-01: nhãn cam trong ô Khác của chuyến có phụ phí phát sinh cần xem; bấm mở hộp nhỏ cạnh ô (vị trí cố định theo
-   nhãn, tính lại khi cuộn). Khung .ps-review chỉ còn cho dòng không gắn được chuyến. */
-.ledger tr.ps-asked>td{background:#fffbea}
-/* Nhãn thay chữ "–"/"+ thêm" của ô; ô đã có số thì nhãn nằm dòng trên, số dòng dưới (không tràn sang Thành tiền). */
-.trip-list tr td.fee-other:has(.ps-chip) :is(.fee-dash,.fee-plus){display:none}
-.trip-list td.fee-other:has(.fee-sum) .ps-chip{display:block;width:max-content;margin:0 0 2px auto}
-.ps-chip{display:inline-block;max-width:100%;min-height:26px;padding:1px 7px;border:1.5px dashed #c27a00;border-radius:4px;background:#fff;color:#9a4b00;font:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
-/* "chưa tính", "lệch" đứng trên số: ô Khác chỉ rộng 100px, hai dòng mới đủ chỗ cho chữ và số hàng chục triệu. */
-.ps-chip small{display:block;font-size:13px;font-weight:600}
-.ps-chip:has(small){max-width:none;margin-left:-8px;padding:1px 5px;line-height:1.15;text-align:right}
+/* PS-O-KHAC-01 (sửa đổi 17/12/2026): ô Khác của chuyến có phụ phí phát sinh cần xem mang dấu tam giác ở góc như ghi chú của
+   Google Sheets. Nút phủ cả ô, không chiếm chỗ: cột giữ bề rộng, số trong ô vẫn thẳng hàng và là số sổ đang tính. */
+.trip-list td:has(>.ps-mark){position:relative}
+.ps-mark{position:absolute;inset:0;width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;cursor:pointer}
+.ps-mark::before,.ps-key{border:5.5px solid;border-color:var(--ps-mark) var(--ps-mark) transparent transparent}
+.ps-mark::before{content:"";position:absolute;top:0;right:0}
+/* Cùng dấu ở đầu câu "n cont có phụ phí…" làm chú giải. */
+.ps-key{display:inline-block;width:0;height:0;margin-right:6px}
+.ledger td.fee-other:has(>.ps-mark):hover{outline:0}
+.trip-list tr[data-row]>td:has(>.ps-mark:is(:hover,[aria-expanded="true"])){background:var(--ask)}
+.ps-mark:is(:hover,[aria-expanded="true"]){outline:1px solid var(--warning);outline-offset:-1px}
+.ps-mark:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .ledger td.fee-other .fee-dash.ps-waived{font-size:13px}
-.ps-chip:hover,.ps-chip[aria-expanded="true"]{background:#fff2c6;border-style:solid}
-.ps-chip:focus-visible{outline:3px solid #145fa9;outline-offset:2px}
-.ps-pop{position:fixed;z-index:45;width:400px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;box-sizing:border-box;padding:12px 16px 14px;background:#fff;border:1px solid #c27a00;border-radius:8px;box-shadow:0 10px 30px #0003;font-family:"Segoe UI",sans-serif;letter-spacing:normal;font-size:15px;color:#1f2d3d;text-align:left}
-.ps-pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#3e5871;font-size:14px}
-.ps-pop-close{width:36px;height:36px;border:0;background:none;color:#475d73;font-size:22px;line-height:1;cursor:pointer}
-.ps-pop-item+.ps-pop-item{margin-top:12px;padding-top:12px;border-top:1px solid #e3e9ef}
-.ps-pop h3{margin:2px 0 8px;font-size:17px}
-.ps-pop p{margin:0 0 8px}
-.ps-nums{display:grid;row-gap:4px;margin:0 0 10px}.ps-nums div{display:flex;justify-content:space-between;gap:12px}
-.ps-nums dt{margin:0}.ps-nums dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
-.ps-nums .ps-diff{color:#9a4b00}
-.ps-q{font-weight:700}
-.ps-group{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;color:#3e5871}.ps-group input{width:18px;height:18px}
-.ps-pop-actions{display:flex;flex-wrap:wrap;gap:10px}
-.ps-pop-actions button{flex:1 1 150px;min-height:44px;padding:0 12px;border:1px solid #1e4e8c;border-radius:var(--radius-control);background:#fff;color:#1e4e8c;font:inherit;font-weight:700;cursor:pointer}
-.ps-pop-actions button.primary{background:#1e4e8c;color:#fff}
-.ps-pop-actions button:disabled{opacity:.6;cursor:default}
-.ps-pop button:focus-visible{outline:3px solid #145fa9;outline-offset:2px}
-.ps-how{margin:10px 0 0;padding:8px 10px;border-radius:4px;background:#f4f7fa;font-size:14px;color:#3e5871}
+/* Chú thích khi rê chuột (data-tip.js), như .tip của cong-no-theme.css; trang này chưa nạp file đó. */
+.tip{position:fixed;z-index:50;max-width:300px;padding:8px 12px;border-radius:var(--radius-control);background:var(--nav);color:#fff;font-size:14px;line-height:20px;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
+.tip[hidden]{display:none}.tip b{display:block}.tip span{display:block;color:var(--nav-ink);font-size:13px;line-height:18px}
+
+/* Hộp trả lời một chuyến và danh sách mọi câu: cùng viền, bóng, bo góc với danh sách việc của dòng (.row-menu). */
+.ps-pop,.ps-asks{position:fixed;z-index:45;box-sizing:border-box;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px var(--shadow-pop);color:var(--ink);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;text-align:left}
+.ps-pop{width:364px}
+.ps-pop::before{content:"";position:absolute;top:-7px;left:calc(var(--tip-at,50%) - 6px);width:12px;height:12px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-width:1px 0 0 1px;transform:rotate(45deg)}
+.ps-pop[data-side="up"]::before{top:auto;bottom:-7px;border-width:0 1px 1px 0}
+.ps-pop[data-side="left"]::before{top:calc(var(--tip-at) - 6px);right:-7px;left:auto;border-width:1px 1px 0 0}
+.ps-pop-body{position:relative;box-sizing:border-box;overflow-y:auto;padding:16px;border-radius:var(--radius)}
+.ps-close{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--ink-2);cursor:pointer}
+.ps-close:hover{background:var(--col-head)}
+.ps-pop-close{position:absolute;top:7px;right:7px}
+.ps-pop-item+.ps-pop-item{margin:16px -16px 0;padding:14px 16px 0;border-top:1px solid var(--line)}
+.ps-pop h3,.ps-asks h3{margin:0;font-size:16px;font-weight:700;line-height:22px}
+.ps-pop-item:first-child>:is(h3,.ps-pop-what){padding-right:32px}
+.ps-pop-what{margin:0 0 12px;color:var(--ink-2);font-size:14px;line-height:20px}
+.ps-pop-text{margin:0;font-size:14px;line-height:20px}
+.ps-nums{margin:0;border-top:1px solid var(--line-soft)}
+.ps-nums div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-bottom:1px solid var(--line-soft)}
+.ps-nums dt{color:var(--ink-2);font-size:14px}.ps-nums dd{margin:0;white-space:nowrap}
+.ps-nums .ps-diff :is(dt,dd){color:var(--col-fee-ink)}
+.ps-group{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;font-size:14px;line-height:20px;cursor:pointer}
+.ps-group input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent-ink)}
+.ps-group small,.ps-asks td small{display:block;color:var(--ink-2);font-size:13px;line-height:18px}
+.ps-pop-actions{display:flex;gap:8px;margin:16px 0 0}.ps-list-actions{display:flex;gap:6px}
+:is(.ps-pop-actions,.ps-list-actions) button{flex:1;min-height:40px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+.ps-list-actions button{flex:1 1 0;font-size:14px}
+:is(.ps-pop-actions,.ps-list-actions) button:hover{background:var(--control-hover)}
+.ps-pop-actions button.primary{border-color:var(--accent-ink);background:var(--accent-ink);color:#fff}
+.ps-pop-actions button.primary:hover{background:var(--col-price-ink)}
+:is(.ps-pop,.ps-asks) button:disabled{opacity:.6;cursor:default}
+:is(.ps-pop,.ps-asks) :is(button,input):focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+
+.ps-asks{display:flex;flex-direction:column;width:820px;overflow:hidden}.ps-asks:focus{outline:0}
+.ps-asks header{display:flex;flex:none;align-items:center;justify-content:space-between;padding:6px 8px 6px 16px}
+.ps-asks-body{min-height:0;overflow-y:auto;border-top:1px solid var(--line)}
+.ps-asks table{width:100%;border-collapse:collapse}
+.ps-asks th{position:sticky;top:0;z-index:1;height:32px;padding:0 6px;background:var(--col-head);color:var(--ink-2);font-size:14px;font-weight:600;text-align:left}
+.ps-asks td{height:56px;box-sizing:border-box;padding:4px 6px;border-top:1px solid var(--line-soft);vertical-align:middle}
+.ps-asks :is(th,td):first-child{width:130px;padding-left:16px}.ps-asks :is(th,td):last-child{width:284px;padding-right:16px}
+.ps-asks :is(th,td).num{width:110px;text-align:right}.ps-asks td.num{font-weight:600}
+.ps-asks tbody tr:is(:hover,:focus-visible){outline:0;background:var(--accent-soft)}
+.ps-asks .sr-only,.ps-nums .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}

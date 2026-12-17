@@ -40,15 +40,14 @@
       .map(item => `<li><div class="what">${what(item)} · ${escape(item.message)}${HINTS[item.status] ? `<small>${HINTS[item.status]}</small>` : ''}</div></li>`).join('');
     return `<div class="price-panel ps-panel ps-review" role="region" aria-label="Dòng PS không gắn được chuyến"><ul>${loose}</ul></div>`;
   }
-  // PS-O-KHAC-01 (13/11/2026, thay hàng hỏi của PS-TAI-HANG-01): mỗi chuyến có phụ phí phát sinh cần xem có một nhãn cam trong
-  // ô Khác; bấm nhãn mở hộp nhỏ cạnh ô: bảng chi phí ghi bao nhiêu, sổ khách đang tính bao nhiêu, chênh bao nhiêu, và hai nút
-  // ngang nhau. Nút "không" chỉ ghi Lịch sử, không đổi tiền (PS-HOI-01); nút "có" chỉ chỗ sửa vì web không cộng tiền theo PS.
+  // PS-O-KHAC-01 (sửa đổi 17/12/2026): chuyến có phụ phí phát sinh cần xem mang dấu tam giác ở góc ô Khác, như ghi chú của Google
+  // Sheets. Số trong ô vẫn là số sổ đang tính nên cột cộng ra đúng dòng Cộng. Rê chuột hiện câu ngắn, bấm ô mở hộp trả lời;
+  // "Xem danh sách" trên thanh việc trả lời nhiều chuyến một lượt. Nút "Không tính" chỉ ghi Lịch sử, không đổi tiền (PS-HOI-01);
+  // nút "Tính khách…" mở Chi tiết phụ phí của chuyến, vì web không tự cộng tiền theo bảng chi phí.
   const big = value => value == null || value === '' ? null : BigInt(value);
-  const money = value => `${model.formatVnd(value)} đ`;
-  const signed = value => `${value > 0n ? '+' : ''}${model.formatVnd(value)}`;
-  // Phụ phí nhập ngay trên Sổ khách: web là sổ chính thức (WEB-CHINH-01), từ 1/12/2026 không máy nào chép phụ phí từ Sheet sổ nợ nữa
-  // (R4 của specs/go-ma-theo-sheet-so-no.md). Bấm nhãn cam chỉ mở hộp này; bấm chỗ khác trong ô Khác mới mở khung Chi tiết phụ phí.
-  const FEE_WHERE = 'bấm vào ô Khác của chuyến này (chỗ ngoài nhãn cam) để mở Chi tiết phụ phí';
+  const vnd = value => model.formatVnd(value);
+  const strong = value => `<b>${escape(value)}</b>`;
+  const CLOSE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   // Ô PS số lẻ: nói đúng tab, dòng, số thật và số Sheet đang hiện để người dùng tìm được ô (model.psOddText).
   function badAmountText(item) {
     const odd = model.psOddText(item.ps_value);
@@ -57,45 +56,61 @@
     if (odd) return `${field}${where} là ${odd.exact} đ (trên Sheet hiện tròn ${odd.shown}), không phải số đồng nguyên nên máy không đọc được.`;
     return item.ps_value != null ? `${field}${where} ghi "${item.ps_value}", không phải số đồng nguyên nên máy không đọc được.` : item.message;
   }
-  // Chữ trong nhãn (soát UX 17/12/2026 mục 2): khoản chưa vào nợ ghi "chưa tính" và số trơn; dấu + chỉ đứng sau chữ "lệch", vì số
-  // có dấu + đứng một mình trong ô tiền đọc như đã cộng vào Thành tiền.
+  // Dòng "Thành tiền nếu …" của hộp; model trả null khi không tính chắc được (sổ cộng VAT, dòng sổ gốc tính khác) thì không có dòng này.
+  function afterRow(item, label) {
+    const info = ctx.feeTarget?.(`${item.target_kind}:${item.target_id}`);
+    const sum = info && !info.row.saving ? model.psFeePreview(info.amount, info.unitPrice, item.web_total, item.ps_total) : null;
+    return sum ? [[label, `${vnd(sum.beforeVnd)} <span aria-hidden="true">→</span><span class="sr-only"> thành </span> ${strong(vnd(sum.afterVnd))}`]] : [];
+  }
+  // Một câu hỏi thành chữ cho từng chỗ: short, sub, sum là một dòng của danh sách; tip là chú thích khi rê chuột; title, rows, text là
+  // hộp trả lời; note là câu cho khung chi tiết trên điện thoại. no: nút chỉ ghi Lịch sử; fee: nút mở Chi tiết phụ phí.
+  // Khoản chưa vào nợ ghi "chưa tính" và số trơn, dấu + chỉ đứng sau chữ "lệch" (soát UX 17/12/2026 mục 2).
   function explain(item) {
     const ps = big(item.ps_total), web = big(item.web_total) ?? 0n;
-    const nums = value => [['Bảng chi phí ghi', money(value)], ['Sổ khách đang tính', money(web)], ['Chênh', `${signed(value - web)} đ`, 'ps-diff']];
     const cell = item.ps_value != null ? `${item.ps_field ?? ''} ${item.ps_value}`.trim() : null;
     switch (item.status) {
-      case 'WEB_NO_FEE': return ps === null ? null : { tag: 'chưa tính', chip: model.formatVnd(ps), title: 'Phụ phí phát sinh chưa tính khách', nums: nums(ps),
-        no: 'Không tính khách', yes: 'Tính khách…', how: `Nhập phụ phí ngay trên sổ: ${FEE_WHERE}, rồi Thêm khoản.` };
-      case 'TOTAL_DIFF': return ps === null ? null : { tag: 'lệch', chip: signed(ps - web), title: 'Phụ phí phát sinh khác sổ khách', nums: nums(ps),
-        no: 'Sổ khách đúng', yes: 'Theo bảng chi phí…', how: `Sửa phụ phí ngay trên sổ: ${FEE_WHERE}, rồi sửa các khoản cho bằng bảng chi phí.` };
-      case 'PS_BAD_AMOUNT': return { chip: `${model.psOddText(item.ps_value)?.exact ?? item.ps_value ?? 'số lẻ'} ?`, title: 'Bảng chi phí ghi số lẻ',
-        text: badAmountText(item),
-        ask: 'Khoản này có tính khách không?', no: 'Không tính khách', yes: 'Tính khách…',
-        how: `Nhập phụ phí (số đồng nguyên) ngay trên sổ: ${FEE_WHERE}, rồi Thêm khoản.` };
-      case 'PS_TYPO': return { chip: `${cell ?? 'số lạ'} ?`, title: 'Bảng chi phí có thể gõ sai',
-        text: cell ? `Ô ${cell} nhỏ bất thường.` : item.message, ask: 'Số này có đúng không?', no: 'Số đúng, bỏ qua', yes: 'Gõ sai…',
-        how: 'Sửa trên bảng chi phí; lần đọc sau web tự cập nhật.' };
-      case 'TYPED_CONFLICT': return { chip: 'loại ?', title: 'Loại phụ phí khác bảng chi phí',
-        text: 'Tổng tiền bằng nhau, nhưng sổ khách chia loại phụ phí khác bảng chi phí.', ask: 'Giữ cách chia trên sổ khách?',
-        no: 'Giữ như sổ khách', fee: 'Chia lại từng khoản' };
+      case 'WEB_NO_FEE': return ps === null ? null : { short: 'Chưa tính khách', sum: vnd(ps), tip: `Chưa tính khách ${vnd(ps)} đ`,
+        title: 'Phụ phí chưa tính khách', rows: [['Bảng chi phí ghi', strong(`${vnd(ps)} đ`)], ...afterRow(item, 'Thành tiền nếu tính')],
+        note: `Bảng chi phí ghi phụ phí ${vnd(ps)} đ, chưa tính khách nên chưa có trong Thành tiền.`, no: 'Không tính', fee: 'Tính khách…' };
+      case 'TOTAL_DIFF': {
+        if (ps === null) return null;
+        const diff = ps - web, size = vnd(diff < 0n ? -diff : diff);
+        return { short: 'Lệch bảng chi phí', sub: `Sổ đang tính ${vnd(web)}`, sum: vnd(ps), tip: `Bảng chi phí ghi ${vnd(ps)} đ, sổ tính ${vnd(web)} đ`,
+          title: 'Phụ phí lệch bảng chi phí', rows: [['Bảng chi phí ghi', `${vnd(ps)} đ`], ['Sổ khách đang tính', `${vnd(web)} đ`],
+            [`Sổ khách tính ${diff > 0n ? 'thiếu' : 'thừa'}`, strong(`${size} đ`), 'ps-diff'], ...afterRow(item, 'Thành tiền nếu sửa')],
+          note: `Phụ phí trên bảng chi phí lệch ${diff > 0n ? '+' : ''}${vnd(diff)} đ so với sổ; Thành tiền theo số của sổ.`, no: 'Giữ như sổ', fee: 'Sửa theo bảng…' };
+      }
+      case 'PS_BAD_AMOUNT': {
+        const odd = model.psOddText(item.ps_value)?.exact ?? item.ps_value ?? '–';
+        return { short: 'Bảng ghi số lẻ', sub: item.ps_source, sum: odd, tip: `Bảng chi phí ghi số lẻ ${odd}`,
+          title: 'Bảng chi phí ghi số lẻ', text: badAmountText(item), no: 'Không tính', fee: 'Tính khách…' };
+      }
+      case 'PS_TYPO': return { short: 'Bảng có thể gõ sai', sub: 'Gõ sai thì sửa trên bảng chi phí', sum: item.ps_value ?? '–', tip: `Bảng chi phí ghi ${cell ?? 'số lạ'}, có thể gõ sai`,
+        title: 'Bảng chi phí có thể gõ sai', text: `${cell ? `Ô ${cell} nhỏ bất thường.` : item.message} Gõ sai thì sửa trên bảng chi phí, lần đọc sau web tự cập nhật.`, no: 'Số đúng, bỏ qua' };
+      case 'TYPED_CONFLICT': return { short: 'Khác loại phụ phí', sub: 'Tổng tiền bằng nhau', sum: ps === null ? '–' : vnd(ps), tip: 'Bảng chi phí chia loại phụ phí khác sổ',
+        title: 'Loại phụ phí khác bảng chi phí', text: 'Tổng tiền bằng nhau, nhưng sổ khách chia loại phụ phí khác bảng chi phí.', no: 'Giữ như sổ', fee: 'Chia lại…' };
       case 'NEED_HEALTH': case 'NEED_KD': {
         const name = item.status === 'NEED_HEALTH' ? 'Health cert' : 'Kiểm định';
-        return { chip: `${item.status === 'NEED_HEALTH' ? 'Health' : 'KĐ'} ?`, title: `Bảng chi phí đánh dấu ${name}`,
-          text: `Bảng chi phí đánh dấu chuyến này có ${name} nhưng không ghi giá.`, ask: `Chuyến này có tính ${name} không?`,
-          no: 'Không tính', fee: `Có tính: nhập giá ${name}` };
+        return { short: `Có ${name}`, sub: 'Bảng không ghi giá', sum: '–', tip: `Có ${name}, chưa có giá`, title: `Có ${name}, chưa có giá`,
+          text: `Bảng chi phí đánh dấu chuyến này có ${name} nhưng không ghi giá.`, no: 'Không tính', fee: 'Nhập giá…' };
       }
-      case 'PS_SOURCE_ERROR': return { chip: 'lỗi ?', title: 'Bộ lập bill báo lỗi ở dòng này', text: item.message,
-        no: 'Bỏ qua', yes: 'Cần sửa…', how: 'Sửa trong bộ lập bill; lần đọc sau web tự cập nhật.' };
-      default: return { chip: '?', title: item.message || 'Phụ phí phát sinh cần xem', text: HINTS[item.status] ?? '' };
+      case 'PS_SOURCE_ERROR': return { short: 'Bộ lập bill báo lỗi', sub: item.message, sum: '–', tip: 'Bộ lập bill báo lỗi ở dòng này',
+        title: 'Bộ lập bill báo lỗi ở dòng này', text: `${item.message} Sửa trong bộ lập bill, lần đọc sau web tự cập nhật.`, no: 'Bỏ qua' };
+      default: {
+        const title = item.message || 'Phụ phí phát sinh cần xem';
+        return { short: title, sub: HINTS[item.status], sum: '–', tip: title, title, text: HINTS[item.status] };
+      }
     }
   }
+  const lower = text => text.charAt(0).toLowerCase() + text.slice(1);
   const keyOf = item => `${item.source_fingerprint}:${rowKey(item)}`;
   const contList = items => items.length > 3 ? `${items.slice(0, 2).map(item => item.container).join(', ')} và ${items.length - 2} cont khác` : items.map(item => item.container).join(', ');
-  // Chuyến đang mở hộp, câu đã bấm "có…" (hiện cách làm), câu bỏ tick "trả lời luôn cho cont cùng khoản"; giữ qua lần vẽ lại.
+  // Chuyến đang mở hộp, danh sách đang mở, câu bỏ tick "trả lời luôn cho cont cùng khoản"; giữ qua lần vẽ lại.
   let openKey = null;
-  const shown = new Set();
+  let listOpen = false;
   const alone = new Set();
   let asked = { byRow: new Map(), groups: new Map() };
+  const markOf = key => key && root.querySelector(`.ps-mark[data-ps-row="${CSS.escape(key)}"]`);
   function decorateAsks(review) {
     const groups = new Map();
     for (const item of review.filter(item => item.keepable && ASK.has(item.status))) {
@@ -110,19 +125,21 @@
     asked = { byRow, groups };
     for (const [key, items] of byRow) {
       const row = root.querySelector(`[data-row="${CSS.escape(key)}"]`);
-      if (!row) continue;   // tháng khác: hiện khi xem tháng đó
-      row.classList.add('ps-asked');
-      const cell = row.querySelector('td.fee-other') ?? row.querySelector('td:last-child');
-      const { tag, chip, title } = explain(items[0]);
-      const note = tag === 'chưa tính' ? `Bảng chi phí ghi phụ phí ${chip} đ, chưa tính khách nên chưa có trong Thành tiền.`
-        : tag ? `Phụ phí trên bảng chi phí lệch ${chip} đ so với sổ; Thành tiền theo số của sổ.` : `${title}.`;
-      const label = `${chip}${items.length > 1 ? ` · ${items.length}` : ''}`;
-      cell?.insertAdjacentHTML('afterbegin', `<button type="button" class="ps-chip" data-ps-row="${escape(key)}" data-note="${escape(note)}" aria-haspopup="dialog" `
-        + `aria-expanded="${openKey === key}" aria-label="Phụ phí phát sinh cần xem${tag ? `, ${tag} ${escape(label)}` : ''}: ${escape(items[0].container ?? '')}">`
-        + `${tag ? `<small>${tag}</small> ` : ''}${escape(label)}</button>`);
+      // Tháng khác: hiện khi xem tháng đó. Chuyến chưa xác nhận không có ô Khác bấm được thì dùng ô phí cuối.
+      const cell = row?.querySelector('td.fee-other') ?? [...row?.querySelectorAll('td.fee') ?? []].at(-1);
+      if (!cell) continue;
+      const views = items.map(explain);
+      const tip = views.length > 1 ? `${views.length} câu: ${views.map(view => lower(view.short)).join(', ')}` : views[0].tip;
+      if (!cell.textContent) cell.insertAdjacentHTML('beforeend', '<span class="fee-dash" aria-hidden="true">–</span>');
+      cell.removeAttribute('title');   // chữ "Phụ phí khác (n khoản)" của ô sẽ hiện chồng lên chú thích của dấu
+      cell.removeAttribute('role');   // cả ô là nút trả lời: Tab dừng một lần ở nút, không dừng thêm ở ô
+      cell.setAttribute('tabindex', '-1');
+      cell.insertAdjacentHTML('beforeend', `<button type="button" class="ps-mark" data-ps-row="${escape(key)}" data-tip="${escape(tip)}&#10;Bấm để trả lời" data-tip-align="end" `
+        + `data-note="${escape(views[0].note ?? `${views[0].title}.`)}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
+        + `aria-label="Phụ phí phát sinh cần xem, ${escape(lower(tip))}: ${escape(items[0].container ?? '')}"></button>`);
     }
   }
-  // Khoản đã trả lời "Không tính khách": ô Khác còn trống thì ghi "không tính", để phân biệt với chuyến không có khoản nào.
+  // Khoản đã trả lời "Không tính": ô Khác còn trống thì ghi "không tính", để phân biệt với chuyến không có khoản nào.
   function markWaived(waived) {
     for (const item of waived) {
       const cell = root.querySelector(`[data-row="${CSS.escape(rowKey(item))}"] td.fee-other`);
@@ -131,106 +148,164 @@
       if (!dash || ps === null) continue;
       dash.textContent = 'không tính';
       dash.classList.add('ps-waived');
-      cell.title = `Bảng chi phí ghi ${money(ps)}; đã trả lời Không tính khách`;
+      cell.title = `Bảng chi phí ghi ${vnd(ps)} đ; đã trả lời Không tính khách`;
     }
   }
+  const keepButton = (item, view, group, many = '') => item.keepable && view.no
+    ? `<button type="button" class="ps-keep" data-own="${escape(keyOf(item))}" data-keys="${escape(group.map(keyOf).join(' '))}">${escape(view.no)}${many}</button>` : '';
+  const feeButton = (item, view, main = '') => view.fee ? `<button type="button" class="ps-fee-open${main}" data-target="${escape(rowKey(item))}">${escape(view.fee)}</button>` : '';
   function popItem(item) {
     const view = explain(item);
     const group = asked.groups.get(groupKey(item)) ?? [item];
-    const mates = group.filter(entry => entry !== item);
-    const keep = item.keepable && view.no
-      ? `<button type="button" class="ps-keep primary" data-own="${escape(keyOf(item))}" data-keys="${escape(group.map(keyOf).join(' '))}">${escape(view.no)}</button>` : '';
-    const yes = view.fee ? `<button type="button" class="ps-fee-open" data-target="${escape(rowKey(item))}">${escape(view.fee)}</button>`
-      : view.yes ? `<button type="button" class="ps-yes" data-item="${escape(keyOf(item))}" aria-expanded="${shown.has(keyOf(item))}">${escape(view.yes)}</button>` : '';
-    return `<section class="ps-pop-item"><h3>${escape(view.title)}</h3>`
-      + (view.nums ? `<dl class="ps-nums">${view.nums.map(([label, value, cls]) => `<div${cls ? ` class="${cls}"` : ''}><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>` : '')
-      + (view.text ? `<p>${escape(view.text)}</p>` : '') + (view.ask ? `<p class="ps-q">${escape(view.ask)}</p>` : '')
-      + (keep && mates.length ? `<label class="ps-group"><input type="checkbox" class="ps-group-pick" data-item="${escape(keyOf(item))}"${alone.has(keyOf(item)) ? '' : ' checked'}> Trả lời luôn cho ${escape(contList(mates))} (cùng khoản)</label>` : '')
-      + `<div class="ps-pop-actions">${keep}${yes}</div>`
-      + (view.how ? `<p class="ps-how"${shown.has(keyOf(item)) ? '' : ' hidden'}>${escape(view.how)}</p>` : '') + '</section>';
+    const mates = item.keepable && view.no ? group.filter(entry => entry !== item) : [];
+    const only = alone.has(keyOf(item));
+    const actions = keepButton(item, view, group, mates.length ? `<span class="ps-many"${only ? ' hidden' : ''}> ${group.length} cont</span>` : '') + feeButton(item, view, ' primary');
+    return `<section class="ps-pop-item"><h3>${escape(view.title)}</h3><p class="ps-pop-what">${what(item)}</p>`
+      + (view.rows ? `<dl class="ps-nums">${view.rows.map(([label, value, cls]) => `<div${cls ? ` class="${cls}"` : ''}><dt>${escape(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>` : '')
+      + (view.text ? `<p class="ps-pop-text">${escape(view.text)}</p>` : '')
+      + (mates.length ? `<label class="ps-group"><input type="checkbox" class="ps-group-pick" data-item="${escape(keyOf(item))}"${only ? '' : ' checked'}>`
+        + `<span>Trả lời luôn cho ${mates.length} cont cùng khoản<small>${escape(contList(mates))}</small></span></label>` : '')
+      + (actions ? `<div class="ps-pop-actions">${actions}</div>` : '') + '</section>';
   }
   function placePop() {
     const pop = root.querySelector('.ps-pop');
-    const chip = openKey && root.querySelector(`.ps-chip[data-ps-row="${CSS.escape(openKey)}"]`);
-    if (!pop || !chip) return;
-    const rect = chip.getBoundingClientRect();
-    pop.style.maxHeight = '';
+    const mark = markOf(openKey);
+    if (!pop || !mark) return;
+    const body = pop.querySelector('.ps-pop-body');
+    const rect = mark.getBoundingClientRect();
+    body.style.maxHeight = '';
     const width = pop.offsetWidth, height = pop.offsetHeight;
-    // Hộp không che dải "Đến cont tiếp" (người dùng bấm tiếp khi hộp đang mở): trần là mép dưới dải. Dưới nhãn không đủ chỗ thì
-    // mở lên trên nếu trên rộng hơn; không phía nào đủ thì hộp cao bằng khoảng trống của phía đó và cuộn bên trong.
+    // Hộp không che dải "Đến cont tiếp" (người dùng bấm tiếp khi hộp đang mở): trần là mép dưới dải. Mở xuống dưới ô; không đủ chỗ
+    // thì lên trên; màn thấp mà dòng nằm giữa, hai phía đều thiếu, thì sang trái ô để hàng nút không bị cắt.
     const strip = root.querySelector('.ps-strip')?.getBoundingClientRect();
     const ceiling = strip && strip.bottom > 0 ? strip.bottom + 8 : 8;
-    const below = innerHeight - 8 - (rect.bottom + 8), above = rect.top - 8 - ceiling;
-    const up = height > below && above > below;
-    const room = Math.max(up ? above : below, 120);
-    if (height > room) pop.style.maxHeight = `${room}px`;
-    pop.style.left = `${Math.max(8, Math.min(rect.right - width, innerWidth - width - 8))}px`;
-    pop.style.top = `${up ? rect.top - 8 - Math.min(height, room) : rect.bottom + 8}px`;
+    const floor = innerHeight - 8;
+    const below = floor - (rect.bottom + 8), above = rect.top - 8 - ceiling;
+    const side = height <= below ? 'down' : height <= above ? 'up' : rect.left - 8 - width >= 8 ? 'left' : above > below ? 'up' : 'down';
+    const room = Math.max({ down: below, up: above, left: floor - ceiling }[side], 120);
+    if (height > room) body.style.maxHeight = `${room - 2}px`;   // trừ viền của hộp
+    const tall = Math.min(height, room);
+    const left = side === 'left' ? rect.left - 8 - width : Math.max(8, Math.min(rect.right - width, innerWidth - width - 8));
+    const middle = rect.top + rect.height / 2;
+    const top = { down: rect.bottom + 8, up: rect.top - 8 - tall, left: Math.max(ceiling, Math.min(middle - tall / 2, floor - tall)) }[side];
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+    // Mũi nhọn chỉ vào giữa ô, hộp mở phía nào cũng vậy.
+    pop.dataset.side = side;
+    pop.style.setProperty('--tip-at', side === 'left' ? `${Math.max(12, Math.min(middle - top, tall - 12))}px`
+      : `${Math.max(12, Math.min(rect.left + rect.width / 2 - left, width - 12))}px`);
   }
   function renderPop() {
     root.querySelectorAll('.ps-pop').forEach(node => node.remove());
     const items = openKey && asked.byRow.get(openKey);
-    if (!items || !root.querySelector(`.ps-chip[data-ps-row="${CSS.escape(openKey)}"]`)) { openKey = null; return; }
+    if (!items || !markOf(openKey)) { openKey = null; return; }
     root.insertAdjacentHTML('beforeend', `<div class="ps-pop" role="dialog" aria-label="Phụ phí phát sinh ${escape(items[0].container ?? '')}">`
-      + `<div class="ps-pop-head"><span>${what(items[0])}</span><button type="button" class="ps-pop-close" aria-label="Đóng">×</button></div>${items.map(popItem).join('')}</div>`);
+      + `<div class="ps-pop-body">${items.map(popItem).join('')}</div><button type="button" class="ps-close ps-pop-close" aria-label="Đóng">${CLOSE}</button></div>`);
     placePop();
   }
-  // Bảng rộng hơn khung thì cột Khác nằm dưới cột Thành tiền đang ghim: cuộn ngang vừa đủ để thấy nhãn.
-  function uncover(chip) {
-    const box = chip?.closest('.trip-body-scroll');
+  // Bảng rộng hơn khung thì cột Khác nằm dưới cột Thành tiền đang ghim: cuộn ngang vừa đủ để thấy ô.
+  function uncover(mark) {
+    const box = mark?.closest('.trip-body-scroll');
     if (!box) return;
-    const over = chip.getBoundingClientRect().right + 8 - chip.closest('tr').lastElementChild.getBoundingClientRect().left;
+    const over = mark.getBoundingClientRect().right + 8 - mark.closest('tr').lastElementChild.getBoundingClientRect().left;
     if (over > 0) box.scrollLeft += over;
   }
   function openPop(key) {
     openKey = key;
-    root.querySelectorAll('.ps-chip').forEach(chip => chip.setAttribute('aria-expanded', String(chip.dataset.psRow === key)));
+    root.querySelectorAll('.ps-mark').forEach(mark => mark.setAttribute('aria-expanded', String(mark.dataset.psRow === key)));
     renderPop();
-    root.querySelector('.ps-pop .ps-pop-actions button')?.focus({ preventScroll: true });
+    (root.querySelector('.ps-pop .primary') ?? root.querySelector('.ps-pop button'))?.focus({ preventScroll: true });
   }
-  function closePop(focusChip) {
+  function closePop(focusMark) {
     const key = openKey;
     openKey = null;
     root.querySelectorAll('.ps-pop').forEach(node => node.remove());
-    root.querySelectorAll('.ps-chip[aria-expanded="true"]').forEach(chip => chip.setAttribute('aria-expanded', 'false'));
-    if (focusChip && key) root.querySelector(`.ps-chip[data-ps-row="${CSS.escape(key)}"]`)?.focus();
+    root.querySelectorAll('.ps-mark[aria-expanded="true"]').forEach(mark => mark.setAttribute('aria-expanded', 'false'));
+    if (focusMark) markOf(key)?.focus();
   }
-  // Nhãn nằm trong ô Khác (ô mở chi tiết phụ phí): bắt ở pha bắt sự kiện để bấm nhãn chỉ mở hộp. Bấm ngoài hộp thì đóng.
+  // Danh sách mọi câu của sổ, trả lời từng dòng ngay tại đó: khỏi rê từng ô, và không câu nào chỉ nằm trong chú thích rê chuột.
+  function listRow(item) {
+    const view = explain(item);
+    return `<tr tabindex="-1"><td><span class="ps-cont">${escape(item.container ?? '')}</span><small>${escape(dateText(item.date))}</small></td>`
+      + `<td>${escape(view.short)}${view.sub ? `<small>${escape(view.sub)}</small>` : ''}</td><td class="num">${escape(view.sum)}</td>`
+      + `<td><div class="ps-list-actions">${keepButton(item, view, [item])}${feeButton(item, view)}</div></td></tr>`;
+  }
+  function placeList() {
+    const list = root.querySelector('.ps-asks');
+    const strip = root.querySelector('.ps-strip')?.getBoundingClientRect();
+    if (!list || !strip) return;
+    const top = Math.max(8, strip.bottom + 6);
+    list.style.top = `${top}px`;
+    list.style.left = `${Math.max(8, Math.min(strip.left, innerWidth - list.offsetWidth - 8))}px`;
+    list.style.maxHeight = `${Math.max(200, innerHeight - top - 8)}px`;
+  }
+  function renderList() {
+    const scroll = root.querySelector('.ps-asks-body')?.scrollTop ?? 0;
+    root.querySelectorAll('.ps-asks').forEach(node => node.remove());
+    const items = [...asked.byRow.values()].flat();
+    if (!items.length || !root.querySelector('.ps-list-open')) listOpen = false;
+    if (!listOpen) return;
+    const keys = [...new Set(items.map(item => monthKey(item.month)).filter(Boolean))];
+    root.insertAdjacentHTML('beforeend', `<section class="ps-asks" role="dialog" aria-label="Phụ phí cần xem" tabindex="-1"><header><h3>Phụ phí cần xem · ${keys.length === 1 ? `T${monthLabel(keys[0])}` : `${keys.length} tháng`}</h3>`
+      + `<button type="button" class="ps-close ps-asks-close" aria-label="Đóng">${CLOSE}</button></header><div class="ps-asks-body"><table><thead><tr><th scope="col">Container</th><th scope="col">Câu hỏi</th>`
+      + `<th scope="col" class="num">Bảng chi phí</th><th scope="col"><span class="sr-only">Trả lời</span></th></tr></thead><tbody>${items.map(listRow).join('')}</tbody></table></div></section>`);
+    placeList();
+    root.querySelector('.ps-asks-body').scrollTop = scroll;
+  }
+  function setList(open, focusOpener) {
+    listOpen = open;
+    const opener = root.querySelector('.ps-list-open');
+    opener?.setAttribute('aria-expanded', String(open));
+    renderList();
+    if (open) root.querySelector('.ps-asks')?.focus({ preventScroll: true });
+    else if (focusOpener) opener?.focus();
+  }
+  // Nút phủ ô Khác (ô bấm vào là mở Chi tiết phụ phí): bắt ở pha bắt sự kiện để bấm dấu chỉ mở hộp. Bấm ngoài hộp, ngoài danh sách thì đóng.
   document.addEventListener('click', event => {
-    const chip = event.target.closest?.('.ps-chip');
-    if (chip && root.contains(chip)) {
+    const inside = selector => event.target.closest?.(selector);
+    if (listOpen && !inside('.ps-asks,.ps-list-open')) setList(false);
+    const mark = inside('.ps-mark');
+    if (mark && root.contains(mark)) {
       event.stopPropagation();
       event.preventDefault();
-      if (openKey === chip.dataset.psRow) closePop(); else openPop(chip.dataset.psRow);
+      if (openKey === mark.dataset.psRow) closePop(); else openPop(mark.dataset.psRow);
       return;
     }
-    if (openKey && !event.target.closest?.('.ps-pop')) closePop();
+    if (openKey && !inside('.ps-pop')) closePop();
   }, true);
-  document.addEventListener('keydown', event => { if (openKey && event.key === 'Escape') { event.preventDefault(); closePop(true); } });
-  document.addEventListener('scroll', placePop, { capture: true, passive: true });
-  window.addEventListener?.('resize', placePop);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !(openKey || listOpen)) return;
+    event.preventDefault();
+    if (openKey) closePop(true); else setList(false, true);
+  });
+  const place = () => { placePop(); placeList(); };
+  document.addEventListener('scroll', place, { capture: true, passive: true });
+  window.addEventListener?.('resize', place);
+  globalThis.DataTip?.mount('.ledger');
   root.addEventListener('change', event => {
     const pick = event.target.closest('.ps-group-pick');
     if (!pick) return;
     if (pick.checked) alone.delete(pick.dataset.item); else alone.add(pick.dataset.item);
+    const many = pick.closest('.ps-pop-item')?.querySelector('.ps-many');
+    if (many) many.hidden = !pick.checked;
   });
+  const rowOf = item => {
+    ctx.showMonth(monthKey(item.month));
+    return root.querySelector(`[data-row="${CSS.escape(rowKey(item))}"]`);
+  };
   root.addEventListener('click', event => {
-    const button = event.target.closest('.ps-pop-close,.ps-yes,.ps-fee-open');
+    const button = event.target.closest('.ps-close,.ps-list-open,.ps-fee-open');
     if (!button) return;
     if (button.matches('.ps-pop-close')) { closePop(true); return; }
-    if (button.matches('.ps-yes')) {
-      const key = button.dataset.item;
-      if (shown.has(key)) shown.delete(key); else shown.add(key);
-      button.setAttribute('aria-expanded', String(shown.has(key)));
-      const how = button.closest('.ps-pop-item')?.querySelector('.ps-how');
-      if (how) how.hidden = !shown.has(key);
-      placePop();
-      return;
-    }
-    // "Có tính" với khoản theo loại: mở đúng khung chi tiết phụ phí của chuyến (cùng chỗ bấm ô Khác).
-    const cell = root.querySelector(`[data-row="${CSS.escape(button.dataset.target)}"] td.fee-other`);
+    if (button.matches('.ps-asks-close')) { setList(false, true); return; }
+    if (button.matches('.ps-list-open')) { setList(!listOpen, true); return; }
+    // "Tính khách…", "Sửa theo bảng…", "Nhập giá…": mở khung Chi tiết phụ phí của đúng chuyến (cùng khung mở từ ô Khác), đúng tháng.
+    const item = asked.byRow.get(button.dataset.target)?.[0];
     closePop();
-    cell?.click();
+    setList(false);
+    const row = item && rowOf(item);
+    row?.scrollIntoView({ block: 'nearest' });
+    row?.querySelector('td.fee-other')?.click();
   });
   // Cụm ô phụ phí của một dòng hiện theo danh sách khoản (khi xác nhận: kết quả dự kiến sau khi tách).
   function showLines(row, lines) {
@@ -269,11 +344,14 @@
     const conts = new Set(review.filter(item => item.target_kind).map(rowKey)).size;
     if (!loose && psView === 'review') psView = null;
     const toggle = ps.unavailable ? '<span class="ps-unavailable">Chưa đọc được bảng PS; nút tách phụ phí tạm ẩn tới lần đọc sau.</span>'
-      : review.length ? (placed ? `<span><strong>${conts}</strong> cont có phụ phí phát sinh cần xem</span><button type="button" class="ps-next">Đến cont${conts > 1 ? ' tiếp' : ''}</button>` : '')
+      : review.length ? (placed ? `<span><i class="ps-key" aria-hidden="true"></i><strong>${conts}</strong> cont có phụ phí phát sinh cần xem</span>`
+        + (conts > 1 || listOpen ? `<button type="button" class="ps-list-open" aria-haspopup="dialog" aria-expanded="${listOpen}">Xem danh sách</button>` : '')
+        + `<button type="button" class="ps-next">Đến cont${conts > 1 ? ' tiếp' : ''}</button>` : '')
         + (loose ? `${placed ? '<span class="ps-sep">·</span>' : ''}<span>${loose} dòng phụ phí phát sinh không gắn chuyến</span> <button type="button" class="ps-review-toggle" aria-expanded="${psView === 'review'}">${psView === 'review' ? 'Đóng' : 'Xem'}</button>` : '') : '';
     if (toggle) bar.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', `<div class="price-strip ps-strip">${toggle}</div>`);
     anchor.insertAdjacentHTML('afterend', panel(ps));
     renderPop();
+    renderList();
   }
   root.addEventListener('click', api.tracked(async event => {
     const target = event.target.closest('.ps-approve,.ps-cancel,.ps-review-toggle,.ps-reload,.ps-write,.ps-next');
@@ -283,11 +361,10 @@
       const keys = [...asked.byRow.values()].map(items => items[0]);
       if (!keys.length) return;
       const item = keys[nextJump++ % keys.length];
-      ctx.showMonth(monthKey(item.month));
-      const row = root.querySelector(`[data-row="${CSS.escape(rowKey(item))}"]`);
+      const row = rowOf(item);
       if (!row) { showNotice(`Không thấy chuyến ${item.container ?? ''} trên sổ đang xem.`); return; }
       row.scrollIntoView({ block: 'center' });
-      uncover(row.querySelector('.ps-chip'));
+      uncover(row.querySelector('.ps-mark'));
       row.classList.remove('ps-flash');
       void row.offsetWidth;
       row.classList.add('ps-flash');
@@ -349,7 +426,10 @@
     if (api.hasPending()) { showNotice('Còn thao tác chưa rõ kết quả. Thử lại thao tác đó trước.'); return; }
     // Bỏ tick "trả lời luôn cho cont cùng khoản" thì chỉ trả lời chuyến đang mở.
     const wanted = (button.closest('.ps-pop-item')?.querySelector('.ps-group-pick')?.checked === false ? button.dataset.own : button.dataset.keys).split(' ');
-    button.disabled = true;
+    // Mỗi lần một câu: lệnh sau cần version của lần đọc sau lệnh trước, nên khóa mọi nút trả lời tới khi xong.
+    const busy = value => root.querySelectorAll('.ps-keep').forEach(item => { item.disabled = value; });
+    const at = [...root.querySelectorAll('.ps-asks tbody tr')].indexOf(button.closest('tr'));
+    busy(true);
     let done = 0;
     for (const key of wanted) {
       const [fingerprint, target] = key.split(':');
@@ -365,13 +445,14 @@
         response = await fetch('/api/v7/sheet/tasks/keep', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         result = await response.json();
       } catch {
-        button.disabled = false;
+        busy(false);
         showNotice(`Chưa rõ kết quả${done ? ` (đã xong ${done}/${wanted.length})` : ''}. Bấm lại để thử đúng thao tác đó.`);
         return;
       }
       keepBodies.delete(key);
       if (!response.ok) {
         await api.read().catch(() => {});
+        busy(false);   // sổ không đổi hoặc không đọc được thì trang không vẽ lại, nút phải bấm lại được
         showNotice(`${done ? `Đã trả lời ${done}/${wanted.length} cont. ` : ''}${result.message || 'Dòng PS hoặc sổ vừa đổi. Xem lại câu hỏi.'}`);
         return;
       }
@@ -379,6 +460,9 @@
       if (done === wanted.length) openKey = null;
       try { await api.read(); } catch { showNotice('Đã ghi câu trả lời; không tải được sổ mới. Tải lại trang để kiểm tra.'); return; }
     }
+    // Trả lời từ danh sách: tiêu điểm sang dòng kế, không vào thẳng nút, để Enter hai lần không trả lời luôn câu sau.
+    const rows = root.querySelectorAll('.ps-asks tbody tr');
+    if (at >= 0 && rows.length) rows[Math.min(at, rows.length - 1)].focus();
     showNotice(`Đã ghi câu trả lời cho ${done} cont; số nợ không đổi, Lịch sử ghi người chọn. Bảng chi phí đổi thì máy hỏi lại.`);
   }));
   Object.assign(ctx, { psAfterRender, psOpen: openPop });

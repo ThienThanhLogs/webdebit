@@ -97,7 +97,7 @@
             : rowTag?.classList.contains('review') ? 'Đang chờ kiểm, chưa tính vào nợ.'
               : rowTag?.classList.contains('rejected') ? 'Đã loại, không tính vào nợ.' : '';
     // Phụ phí phát sinh chưa có trong Thành tiền: màn hẹp không vẽ nhãn ở ô Khác nên nói ở đây.
-    const pending = row.querySelector('.ps-chip')?.dataset.note ?? '';
+    const pending = row.querySelector('.ps-mark')?.dataset.note ?? '';
     const stt = textOf(cells[0]);
     return { title: textOf(cells[at('Số container')]), sub: `${stt === '–' ? 'Phí lẻ' : `Chuyến ${stt}`} · ${textOf(cells[at('Ngày chuyến')])}`,
       infos, money, note: [note, pending].filter(Boolean).join(' ') };

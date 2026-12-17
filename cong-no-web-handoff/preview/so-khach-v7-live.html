@@ -13,6 +13,7 @@
 <div id="live-controls" class="live-controls"><time id="updated-at" aria-live="polite">Tự cập nhật mỗi 60 giây</time><button id="refresh-data" type="button">Làm mới</button></div>
 <div id="customer-picker"><a class="dashboard-link" href="/dashboard-v7.html">← Tổng quan</a><label for="customer-search">Tìm kiếm</label><input id="customer-search" type="search" autocomplete="off" aria-controls="customer-list" placeholder="Gõ tên khách, mặt hàng hoặc số cont"><span id="customer-count" role="status"></span><nav id="customer-list" aria-label="Danh sách khách tìm được"></nav></div>
 <main id="app"></main>
+<div class="tip" id="tip" role="tooltip" hidden></div>
 <!-- Gói JS/CSS: so-khach-v7-live.pack.json. Thêm file vào đó rồi chạy node scripts/build-so-khach-pack.js. Prefetch đứng riêng để GET sổ chạy trong lúc gói đang tải. -->
 <script src="so-khach-v7-pack.js"></script>
 </body>

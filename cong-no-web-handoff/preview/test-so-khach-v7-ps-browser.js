@@ -68,51 +68,53 @@ test('tách PS: nút đúng số, khung xác nhận "Tổng tiền không đổi
   await shot('ps-da-tach');
 }, setup));
 
-test('phụ phí phát sinh trong ô Khác: nhãn cam, bấm mở hộp nhỏ, cùng khoản trả lời một lần, Đến cont, không đổi tiền', async () => withPage(async ({ page, world, shot }) => {
+test('phụ phí phát sinh trong ô Khác: dấu góc, rê chuột có câu ngắn, bấm mở hộp, cùng khoản trả lời một lần, Đến cont, không đổi tiền', async () => withPage(async ({ page, world, shot }) => {
   await page.waitForSelector('.ps-next');
   const strip = page.locator('.ps-strip');
-  assert.match(await strip.innerText(), /2 cont có phụ phí phát sinh cần xem\s*Đến cont tiếp\s*·\s*1 dòng phụ phí phát sinh không gắn chuyến\s*Xem/);
+  assert.match(await strip.innerText(), /2 cont có phụ phí phát sinh cần xem\s*Xem danh sách\s*Đến cont tiếp\s*·\s*1 dòng phụ phí phát sinh không gắn chuyến\s*Xem/);
   assert.equal(await page.locator('.ps-review').count(), 0, 'không có khung lớn giữa đầu sổ và bảng chuyến');
   assert.equal(await page.locator('tr.ps-ask-row').count(), 0, 'không chen hàng nào vào bảng chuyến');
-  // PS-O-KHAC-01: nhãn nằm trong ô Khác của đúng chuyến.
-  const chip = key => page.locator(`[data-row="${key}"] td.fee-other .ps-chip`);
-  // Ô PS ghi =631579/2: Sheet hiện tròn 315.790 nên người dùng không tìm thấy "315789.5"; hộp chỉ đúng tab, dòng và cả hai số.
-  assert.equal(await chip('legacy-21').innerText(), '315.789,5 ?');
-  assert.equal(await chip('trip-11').innerText(), 'Health ? · 2', 'một chuyến hai câu: nhãn ghi số câu');
-  await shot('ps-nhan-trong-o-khac');
+  // PS-O-KHAC-01 (sửa đổi 17/12/2026): ô mang dấu góc, chữ trong ô vẫn là số sổ đang tính; cột và dòng không phình theo câu hỏi.
+  const cell = key => page.locator(`[data-row="${key}"] td.fee-other`);
+  const mark = key => cell(key).locator('.ps-mark');
+  assert.equal(await cell('trip-11').innerText(), '2.000.000');
+  assert.equal(await cell('legacy-21').innerText(), '–');
+  const size = key => cell(key).evaluate(td => [td.offsetWidth, td.closest('tr').offsetHeight]);
+  assert.deepEqual(await size('trip-11'), await size('legacy-22'), 'ô có dấu rộng và cao như ô không có');
+  // Rê chuột: câu ngắn, không mời "+ thêm". Ô PS ghi =631579/2 (Sheet hiện tròn 315.790): hộp chỉ đúng tab, dòng và cả hai số.
+  await mark('legacy-21').hover();
+  assert.equal(await page.locator('#tip').innerText(), 'Bảng chi phí ghi số lẻ 315.789,5\nBấm để trả lời');
+  assert.equal(await cell('legacy-21').innerText(), '–');
+  await mark('trip-11').hover();
+  assert.match(await page.locator('#tip').innerText(), /^2 câu: có Health cert, bảng ghi số lẻ/);
+  await shot('ps-dau-goc-re-chuot');
 
-  // Bấm nhãn chỉ mở hộp, không mở khung chi tiết phụ phí của ô.
-  await chip('trip-11').click();
+  // Bấm ô chỉ mở hộp, không mở khung chi tiết phụ phí của ô.
+  await mark('trip-11').click();
   const pop = page.locator('.ps-pop');
   assert.equal(await page.locator('.fee-other.open').count(), 0, 'khung chi tiết phụ phí không mở');
   const items = await pop.locator('.ps-pop-item').allInnerTexts();
   assert.equal(items.length, 2);
-  assert.match(items[0], /Bảng chi phí đánh dấu Health cert[\s\S]*Chuyến này có tính Health cert không\?[\s\S]*Không tính[\s\S]*Có tính: nhập giá Health cert/);
-  assert.match(items[1], /Bảng chi phí ghi số lẻ[\s\S]*Phí khác ở CHI PHI PS THANG 9 · dòng 73 là 315\.789,5 đ \(trên Sheet hiện tròn 315\.790\), không phải số đồng nguyên nên máy không đọc được\.[\s\S]*Khoản này có tính khách không\?[\s\S]*Trả lời luôn cho OLDU0000001 \(cùng khoản\)[\s\S]*Không tính khách[\s\S]*Tính khách…/);
-  assert.equal(await pop.locator('.ps-how').first().isHidden(), true, 'cách làm khi có tính chỉ hiện khi bấm');
-  await pop.locator('.ps-yes').click();
-  // R4 (specs/go-ma-theo-sheet-so-no.md): phụ phí nhập ngay trên sổ, không còn chỉ sang tab khách ở Sheet sổ nợ.
-  const how = await pop.locator('.ps-how').first().innerText();
-  assert.equal(how, 'Nhập phụ phí (số đồng nguyên) ngay trên sổ: bấm vào ô Khác của chuyến này (chỗ ngoài nhãn cam) để mở Chi tiết phụ phí, rồi Thêm khoản.');
-  assert.doesNotMatch(how, /Sheet/);
+  assert.match(items[0], /Có Health cert, chưa có giá\s*DEMU1234567 · 15\/09\/2026\s*Bảng chi phí đánh dấu chuyến này có Health cert nhưng không ghi giá\.\s*Không tính\s*Nhập giá…/);
+  assert.match(items[1], /Bảng chi phí ghi số lẻ[\s\S]*Phí khác ở CHI PHI PS THANG 9 · dòng 73 là 315\.789,5 đ \(trên Sheet hiện tròn 315\.790\), không phải số đồng nguyên nên máy không đọc được\.\s*Trả lời luôn cho 1 cont cùng khoản\s*OLDU0000001\s*Không tính 2 cont\s*Tính khách…/);
   await settled(page);
-  assert.equal(world.requests.length, 0, 'mở hộp, bấm "Tính khách…" không gửi lệnh nào');
+  assert.equal(world.requests.length, 0, 'mở hộp không gửi lệnh nào');
   await shot('ps-hop-nho');
   await page.keyboard.press('Escape');
   assert.equal(await pop.count(), 0);
-  assert.equal(await page.evaluate(() => document.activeElement?.className), 'ps-chip', 'Esc đưa con trỏ về nhãn');
+  assert.equal(await page.evaluate(() => document.activeElement?.className), 'ps-mark', 'Esc đưa con trỏ về ô');
 
-  // Đến cont: lần lượt từng chuyến, mở hộp, con trỏ vào nút đầu.
+  // Đến cont: lần lượt từng chuyến, mở hộp. Con trỏ vào nút chỉ mở khung nhập, không vào nút ghi câu trả lời: Enter thừa không trả lời hộ.
   await page.click('.ps-next');
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Không tính');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Nhập giá…');
   await page.click('.ps-next');
   assert.equal(await page.locator('[data-row="legacy-21"]').evaluate(row => row.classList.contains('ps-flash')), true);
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Không tính khách');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Tính khách…');
   await strip.locator('span').first().click();
   assert.equal(await pop.count(), 0, 'bấm ra ngoài thì đóng');
 
   const total = await page.locator('.book-head .head-item.total strong').textContent();
-  await chip('legacy-21').click();
+  await mark('legacy-21').click();
   await pop.locator('.ps-keep').click();
   await page.waitForFunction(() => /Đã ghi câu trả lời cho 2 cont/.test(document.querySelector('.live-notice')?.textContent ?? ''));
   const keeps = posts(world).filter(([path]) => path === '/api/v7/sheet/tasks/keep').map(([, body]) => body);
@@ -120,18 +122,52 @@ test('phụ phí phát sinh trong ô Khác: nhãn cam, bấm mở hộp nhỏ, c
     [['ps', 'legacy', 21, 'c'.repeat(64)], ['ps', 'trip', 11, 'd'.repeat(64)]]);
   assert.equal(keeps[1].expected_version, keeps[0].expected_version + 1, 'lệnh sau dùng version mới');
   assert.equal(await pop.count(), 0, 'trả lời xong thì hộp đóng');
-  assert.equal(await chip('legacy-21').count(), 0, 'đã trả lời: nhãn mất');
-  assert.equal(await chip('trip-11').innerText(), 'Health ?', 'chuyến còn câu Health cert');
+  assert.equal(await mark('legacy-21').count(), 0, 'đã trả lời: dấu mất');
+  assert.match(await mark('trip-11').getAttribute('aria-label'), /có Health cert, chưa có giá/, 'chuyến còn câu Health cert');
+  assert.equal(await page.locator('.ps-list-open').count(), 0, 'còn một cont thì không cần danh sách');
   assert.equal(await page.locator('.book-head .head-item.total strong').textContent(), total, 'số nợ không đổi');
 }, setup));
 
+test('Xem danh sách: mọi câu trong một bảng, trả lời từng dòng tại chỗ, danh sách còn mở tới câu cuối', async () => withPage(async ({ page, world, shot }) => {
+  await page.click('.ps-list-open');
+  const list = page.locator('.ps-asks');
+  const rows = list.locator('tbody tr');
+  assert.match(await list.locator('h3').innerText(), /Phụ phí cần xem · T9\/2026/);
+  assert.deepEqual((await rows.allInnerTexts()).map(row => row.replace(/\s+/g, ' ').trim()), [
+    'DEMU1234567 15/09/2026 Có Health cert Bảng không ghi giá – Không tính Nhập giá…',
+    'DEMU1234567 15/09/2026 Bảng ghi số lẻ CHI PHI PS THANG 9 · dòng 73 315.789,5 Không tính Tính khách…',
+    'OLDU0000001 02/09/2026 Bảng ghi số lẻ CHI PHI PS THANG 9 · dòng 73 315.789,5 Không tính Tính khách…']);
+  const box = await list.boundingBox();
+  assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height && box.x + box.width <= page.viewportSize().width, `danh sách nằm trọn trong màn ${JSON.stringify(box)}`);
+  await shot('ps-danh-sach');
+  // Mỗi dòng chỉ trả lời đúng câu của nó; con trỏ sang dòng kế chứ không vào nút, để Enter thừa không trả lời luôn câu sau.
+  await rows.nth(1).locator('.ps-keep').click();
+  await page.waitForFunction(() => document.querySelectorAll('.ps-asks tbody tr').length === 2);
+  assert.deepEqual(posts(world).map(([path, body]) => [path, body.target_kind, body.target_id, body.source_fingerprint]), [['/api/v7/sheet/tasks/keep', 'trip', 11, 'd'.repeat(64)]]);
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.tagName, document.activeElement.querySelector('.ps-cont')?.textContent]), ['TR', 'OLDU0000001']);
+  // "Tính khách…" từ danh sách mở Chi tiết phụ phí của đúng chuyến.
+  await rows.nth(1).locator('.ps-fee-open').click();
+  await page.waitForSelector('[data-row="legacy-21"] .fee-other.open');
+  assert.equal(await list.count(), 0);
+  await page.keyboard.press('Escape');
+  await page.click('.ps-list-open');
+  await page.keyboard.press('Escape');
+  assert.equal(await list.count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.className), 'ps-list-open', 'Esc đưa con trỏ về nút mở danh sách');
+  await page.click('.ps-list-open');
+  await rows.nth(0).locator('.ps-keep').click();
+  await page.waitForFunction(() => document.querySelectorAll('.ps-asks tbody tr').length === 1);
+  await rows.nth(0).locator('.ps-keep').click();
+  await page.waitForFunction(() => !document.querySelector('.ps-asks') && !document.querySelector('.ps-mark'));
+}, setup));
+
 // CI ubuntu 3/12/2026: font Linux làm hộp mở lên trên và che nút "Đến cont tiếp" (cột Khác lùi trái khi cột Thành tiền chừa chỗ cho ⋯).
-// Đẩy bảng chuyến xuống từng nấc để nhãn nằm ở các độ cao khác nhau: hộp không bao giờ đè lên dải, không tràn khỏi màn.
+// Đẩy bảng chuyến xuống từng nấc để ô nằm ở các độ cao khác nhau: hộp không bao giờ đè lên dải, không tràn khỏi màn.
 test('hộp phụ phí phát sinh không che dải "Đến cont tiếp", không tràn khỏi màn; thiếu chỗ thì cuộn bên trong', async () => withPage(async ({ page }) => {
   await page.waitForSelector('.ps-next');
   for (const push of [0, 40, 80, 120]) {
     await page.addStyleTag({ content: `.trip-card{margin-top:${push}px!important}` });
-    await page.locator('[data-row="trip-11"] td.fee-other .ps-chip').click();
+    await page.locator('[data-row="trip-11"] td.fee-other .ps-mark').click();
     const box = await page.evaluate(() => {
       const pop = document.querySelector('.ps-pop').getBoundingClientRect();
       const strip = document.querySelector('.ps-strip').getBoundingClientRect();
@@ -145,47 +181,49 @@ test('hộp phụ phí phát sinh không che dải "Đến cont tiếp", không 
   }
 }, setup));
 
-test('phụ phí phát sinh: bỏ tick cùng khoản thì chỉ trả lời chuyến đang mở; "Có tính" mở chi tiết phụ phí', async () => withPage(async ({ page, world }) => {
-  const chip = key => page.locator(`[data-row="${key}"] td.fee-other .ps-chip`);
-  await chip('legacy-21').click();
+test('phụ phí phát sinh: bỏ tick cùng khoản thì chỉ trả lời chuyến đang mở; "Nhập giá…" mở thẳng chi tiết phụ phí', async () => withPage(async ({ page, world }) => {
+  const mark = key => page.locator(`[data-row="${key}"] td.fee-other .ps-mark`);
+  await mark('legacy-21').click();
   await page.locator('.ps-pop .ps-group-pick').uncheck();
+  assert.equal((await page.locator('.ps-pop .ps-keep').innerText()).trim(), 'Không tính', 'nút đổi theo tick, không còn "2 cont"');
   await page.locator('.ps-pop .ps-keep').click();
   await page.waitForFunction(() => /Đã ghi câu trả lời cho 1 cont/.test(document.querySelector('.live-notice')?.textContent ?? ''));
   await settled(page);
   assert.deepEqual(posts(world).filter(([path]) => path === '/api/v7/sheet/tasks/keep').map(([, body]) => [body.target_kind, body.target_id]), [['legacy', 21]]);
-  await chip('trip-11').click();
-  await page.locator('.ps-pop .ps-fee-open').click();
+  await mark('trip-11').click();
+  await page.locator('.ps-pop .ps-fee-open').first().click();
   assert.equal(await page.locator('.ps-pop').count(), 0);
   await page.waitForFunction(() => document.querySelector('.fee-other.open[data-fee-target]'));
 }, setup));
 
-test('câu "Tính khách…" làm theo được: bấm ô Khác chỗ ngoài nhãn cam mở Chi tiết phụ phí, không mở hộp (R4)', async () => withPage(async ({ page }) => {
-  const cell = page.locator('[data-row="trip-11"] td.fee-other');
-  const label = cell.locator('.ps-chip');
-  await label.waitFor();
-  const [box, chipBox] = [await cell.boundingBox(), await label.boundingBox()];
-  // Dải trống quanh nhãn trong ô (đo 29/11/2026 ở khổ 1280 trên Windows: ô 100px, nhãn 80px, chừa khoảng 10px mỗi bên; font Linux rộng
-  // hơn thì hẹp lại, padding ô vẫn giữ ít nhất 4px). Bấm giữa dải rộng nhất.
-  const left = chipBox.x - box.x, right = box.x + box.width - chipBox.x - chipBox.width, below = box.y + box.height - chipBox.y - chipBox.height;
-  const strips = [[left, left / 2, box.height / 2], [right, box.width - right / 2, box.height / 2], [below, box.width / 2, box.height - below / 2]];
-  const [size, x, y] = strips.sort((a, b) => b[0] - a[0])[0];
-  assert.ok(size >= 4, `còn chỗ bấm trong ô Khác ngoài nhãn cam (${size}px)`);
-  await cell.click({ position: { x: Math.floor(x), y: Math.floor(y) } });
-  await page.waitForFunction(() => document.querySelector('.fee-other.open[data-fee-target]'));
-  assert.equal(await page.locator('.ps-pop').count(), 0, 'không mở hộp phụ phí phát sinh');
+// Màn 1280 chỉ thấy khoảng 560px: dòng nằm giữa thì trên và dưới đều thiếu chỗ, hộp sang trái ô để không mất hàng nút.
+test('hộp phụ phí phát sinh ở dòng giữa màn thấp: mở sang trái ô, thấy đủ hai nút, không phải cuộn', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.addStyleTag({ content: 'body{padding-bottom:900px}' });   // sổ giả ngắn: thêm chỗ để cuộn được dòng lên giữa màn
+  const mark = page.locator('[data-row="legacy-21"] td.fee-other .ps-mark');
+  await mark.evaluate(node => scrollBy(0, node.getBoundingClientRect().top - 262));
+  await mark.click();
+  const box = await page.evaluate(() => {
+    const rect = selector => { const { left, right, top, bottom } = document.querySelector(selector).getBoundingClientRect(); return { left, right, top, bottom }; };
+    const body = document.querySelector('.ps-pop-body');
+    return { pop: rect('.ps-pop'), mark: rect('.ps-mark[aria-expanded="true"]'), actions: rect('.ps-pop-actions'), side: document.querySelector('.ps-pop').dataset.side, scroll: body.scrollHeight - body.clientHeight };
+  });
+  assert.equal(box.side, 'left', JSON.stringify(box));
+  assert.ok(box.pop.right <= box.mark.left, 'hộp không che ô đang hỏi');
+  assert.ok(box.pop.top >= 0 && box.actions.bottom <= 560 && box.scroll <= 0, `hai nút nằm trong màn ${JSON.stringify(box)}`);
 }, setup));
 
-test('phụ phí phát sinh ở tháng khác: Đến cont mở đúng tháng, hộp có ba số', async () => withPage(async ({ page }) => {
+test('phụ phí phát sinh ở tháng khác: Đến cont mở đúng tháng, hộp có số bảng chi phí và Thành tiền trước, sau', async () => withPage(async ({ page }) => {
   await page.waitForSelector('.ps-next');
-  assert.equal(await page.locator('.ps-chip').count(), 0, 'tháng đang xem không có nhãn');
+  assert.equal(await page.locator('.ps-mark').count(), 0, 'tháng đang xem không có dấu');
   assert.equal(await page.locator('.ps-next').innerText(), 'Đến cont');
   await page.click('.ps-next');
-  await page.waitForSelector('[data-row="trip-11"] .ps-chip');
+  await page.waitForSelector('[data-row="trip-11"] .ps-mark');
   // Khoản chưa tính khách không mang dấu cộng: "+" dễ đọc là đã nằm trong Thành tiền (SO-GON-08).
-  assert.equal((await page.locator('[data-row="trip-11"] .ps-chip').innerText()).replace(/\s+/g, ' '), 'chưa tính 315.789');
+  assert.equal(await page.locator('[data-row="trip-11"] .ps-mark').getAttribute('data-tip'), 'Chưa tính khách 315.789 đ\nBấm để trả lời');
   assert.match(await page.locator('.ps-pop').innerText(),
-    /ABCU1000099 · 15\/09\/2026[\s\S]*Phụ phí phát sinh chưa tính khách\s*Bảng chi phí ghi\s*315\.789 đ\s*Sổ khách đang tính\s*0 đ\s*Chênh\s*\+315\.789 đ[\s\S]*Không tính khách\s*Tính khách…/);
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Không tính khách');
+    /Phụ phí chưa tính khách\s*ABCU1000099 · 15\/09\/2026\s*Bảng chi phí ghi\s*315\.789 đ\s*Thành tiền nếu tính\s*50\.000\.000 →[\s\S]*50\.315\.789\s*Không tính\s*Tính khách…/);
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Tính khách…');
 }, world => {
   world.month = clock.slice(0, 7);   // tháng hiện tại; chuyến có câu hỏi ở tháng 9
   world.psFees = { snapshot_sha256: sha, ready_count: 0, review_count: 1, ready: [], review: [
