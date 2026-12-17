@@ -11,9 +11,12 @@ const ThuChiModel = (() => {
   // Mọi mã trạng thái của máy chủ: trang hỏi đủ, kể cả khoản đã loại, để bộ lọc "Đã loại" không phải hỏi riêng.
   const STATUSES = ['RECORDED', 'WAITING', 'MISSING', 'AMOUNT_DIFF', 'SUGGEST', 'UNKNOWN_TARGET', 'NO_LEDGER', 'NO_AMOUNT', 'NOT_CASH'];
   const dropped = item => item.status === 'NOT_CASH';
+  // Chờ vào sổ và quá 3 ngày là hai nhóm, đọc riêng ở bộ lọc (TC-01, audit 17/12/2026). Chưa đối chiếu được hay ảnh cũ thì không phải "chờ".
+  const waiting = item => item.status === 'WAITING' && !item.unchecked && !item.old_txn;
   const FILTERS = [
     { id: 'all', label: 'Tất cả', match: item => !dropped(item) },
-    { id: 'missing', label: 'Chưa vào sổ', match: item => item.status === 'MISSING' },
+    { id: 'waiting', label: 'Chờ vào sổ', match: waiting },
+    { id: 'missing', label: 'Quá 3 ngày', match: item => item.status === 'MISSING' },
     { id: 'diff', label: 'Lệch số', match: item => item.status === 'AMOUNT_DIFF' || Boolean(item.image_diff) },
     { id: 'unknown', label: 'Chưa rõ đối tượng', match: item => item.status === 'UNKNOWN_TARGET' || item.status === 'SUGGEST' },
     { id: 'noamount', label: 'Không đọc được số', match: item => item.status === 'NO_AMOUNT' },
@@ -104,7 +107,7 @@ const ThuChiModel = (() => {
     switch (item.status) {
       case 'RECORDED': return { tone: 'ok', text: 'Đã vào sổ', note: markImage };
       case 'WAITING': return { tone: 'wait', text: 'Chờ vào sổ', note: markImage };
-      case 'MISSING': return { tone: 'warn', text: 'Chưa vào sổ', note: joinNotes('Quá 3 ngày vẫn chưa thấy trong sổ.', markImage) };
+      case 'MISSING': return { tone: 'warn', text: 'Quá 3 ngày chưa vào sổ', note: markImage };
       case 'AMOUNT_DIFF': return { tone: 'warn', text: `Lệch: báo ${money(item.amount_vnd)}, sổ ${money(item.ledger_vnd)}`, note: shared };
       case 'SUGGEST': return { tone: 'warn', text: `Có thể là phiếu của sổ ${item.ledger_ref?.name ?? ''}`.trim(), note: joinNotes('Người xác nhận.', shared) };
       case 'UNKNOWN_TARGET':

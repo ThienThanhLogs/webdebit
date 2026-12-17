@@ -275,7 +275,7 @@ const CongNoFormat = (() => {
     const stale = beat.state === 'silent' || closed || unread || idle;
     const label = at ? `Zalo cập nhật ${stale ? 'lần cuối ' : ''}lúc ${stamp(at)}` : 'Zalo: chưa có tin';
     const minutes = Number(beat.quiet_minutes).toLocaleString('vi-VN');
-    const warn = beat.state === 'silent' ? `Máy Zalo không báo về${beat.at ? ` từ ${stamp(beat.at)}` : ''}. Tin mới có thể chưa lên.`
+    const warn = beat.state === 'silent' ? 'Máy Zalo không báo về. Tin mới có thể chưa lên.'
       : closed ? `Zalo chưa mở trên máy Zalo (${minutes} phút). Tin Zalo mới chưa lên.`
         : unread ? `Zalo đã mở trên máy Zalo nhưng chưa đọc được tin (${minutes} phút), có thể đang chờ đăng nhập lại. Tin Zalo mới chưa lên.`
           : idle ? `Zalo trên máy Zalo không có tin mới nào ${beat.idle_minutes.toLocaleString('vi-VN')} phút, có thể đang ở màn đăng nhập. Tin Zalo mới có thể chưa lên.` : '';
