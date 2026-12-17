@@ -13,6 +13,8 @@ loại phụ phí từ chối (mã `FEE_TYPE_NAME_LOCKED`, 422, không ghi gì) 
 Đổi mà tên khóa (`name_key`, chữ thường bỏ khoảng trắng hai đầu) vẫn là "bảo hiểm" thì vẫn được. Các lệnh khác của loại phụ phí
 (thêm, đổi kiểu, ngừng/dùng lại) không đổi.
 
+Từ 18/12/2026 loại Cước tàu trả hộ cũng bị khóa tên như vậy, vì cũng miễn VAT theo tên ([`CUOC-TAU-TRA-HO-01`](cuoc-tau-tra-ho-01.md)).
+
 ## Vì sao
 
 Phí loại Bảo hiểm không chịu VAT khi sổ tính VAT trên cả chuyến ([`VAT-SO-01`](vat-so-01.md) điểm 4). Web nhận ra loại đó bằng tên

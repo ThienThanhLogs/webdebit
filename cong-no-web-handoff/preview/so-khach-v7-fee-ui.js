@@ -118,7 +118,7 @@
     const info = findTarget(td.dataset.feeTarget);
     if (!info) return;
     if (info.blocked) { showNotice(info.blocked); return; }
-    // COT-CUOC-TAU-01: ô Nội địa gõ như ô cột riêng nhưng là lệnh khác (tripDomestic) và không đổi Thành tiền.
+    // COT-CUOC-TAU-01: ô Nội địa gõ như ô cột riêng nhưng là lệnh khác (chuyến web: tripDomestic, dòng sổ gốc: legacyEdit) và không đổi Thành tiền.
     const domestic = td.dataset.feeType === 'domestic', typeId = Number(td.dataset.feeType), spot = ctx.markOf(td);
     const name = domestic ? model.PART_NAMES.domestic : ctx.feeTypeName(typeId);
     td.querySelector('.cell-error')?.remove();   // câu "Chưa lưu …" trong ô không phải số của ô
@@ -142,8 +142,10 @@
       input.readOnly = true;
       if (!domestic && !await confirmRecount([{ info, change: { set: { typeId, amountVnd: amount } } }])) { close(); ctx.findMark(spot)?.focus(); return; }
       // NHAP-NHANH-01: ô hiện số ngay, Thành tiền của dòng "…" tới khi máy chủ tính; lệnh "đặt loại = số" ghi nền.
-      const sent = amount === null ? null : amount.toString(), action = domestic ? 'tripDomestic' : 'feeSet';
-      const fields = domestic ? { ...info.payload, domestic_vnd: sent } : { target: info.payload, fee_type_id: typeId, amount_vnd: sent };
+      const sent = amount === null ? null : amount.toString(), old = info.payload.legacy_row_id != null;
+      const action = !domestic ? 'feeSet' : old ? 'legacyEdit' : 'tripDomestic';
+      const fields = !domestic ? { target: info.payload, fee_type_id: typeId, amount_vnd: sent }
+        : { ...info.payload, ...(old ? { field: 'domestic_vnd', value: sent ?? '' } : { domestic_vnd: sent }) };
       try { api.quick(action, fields, { patch: data => model.patchLedger(data, action, fields), label: `${name} của ${info.what}` }); }
       catch (problem) { input.readOnly = false; showNotice(problem.message); if (td.isConnected) td.querySelector('.cell-error').textContent = problem.message; return; }
       if (!td.isConnected) { ctx.findMark(spot)?.focus(); return; }

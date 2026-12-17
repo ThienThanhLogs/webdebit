@@ -22,7 +22,7 @@ Dùng lại `ctx.feeTarget` (chuyến và dòng sổ gốc), `model.feeCells`, `
 ## Hành vi và bất biến
 
 - Công thức lấy đúng các ô đang vẽ: loại phí không có cột riêng nằm trong số của ô Khác.
-- Phần chịu VAT theo mốc VAT của tháng: trên đơn giá, hoặc cả chuyến trừ Bảo hiểm (cùng điều kiện với `sokhach._vat_exempt`). Bảo hiểm nằm trong ô Khác thì hiện thành một số trừ riêng.
+- Phần chịu VAT theo mốc VAT của tháng: trên đơn giá, hoặc cả chuyến trừ Bảo hiểm và Cước tàu trả hộ (cùng điều kiện với `sokhach._vat_exempt`). Bảo hiểm nằm trong ô Khác thì hiện thành một số trừ riêng.
 - Cộng lại không đúng bằng số máy chủ trả thì không hiện công thức.
 - Ô trống, "chưa có giá", "chờ kiểm", đang lưu: không bấm được.
 - Khung không bắt chuột: kéo chọn vùng để chép và bấm hàng dưới như cũ. Nút ⋯ như cũ.

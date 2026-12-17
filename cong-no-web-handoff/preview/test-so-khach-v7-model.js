@@ -594,6 +594,10 @@ test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng hiện tại hiện đủ, th�
   // Tháng cũ: chưa nhập gì thì không hiện cột nào; có số nội địa thì hiện đủ ba cột.
   assert.deepEqual(view([...shared, ...own], [row([])], false), [[], 4, false, 40]);
   assert.deepEqual(view([...shared, ...own], [row([], '5')], false), [[40, 'customs', 'domestic'], 3, false, 40]);
+  // CUOC-TAU-TRA-HO-01: cột Cước tàu trả hộ chỉ vài cont có: còn trống thì ẩn cả ở tháng hiện tại, có số thì hiện.
+  const paid = [...shared, ...own, { fee_type_id: 42, book: true }], types = [{ id: 42, name: 'Cước tàu trả hộ', system_key: null }];
+  assert.deepEqual(phi.feeView(paid, [row([40])], true, null, types).shownCols, [40, 'customs', 'domestic', 41]);
+  assert.deepEqual(phi.feeView(paid, [row([40, 42])], true, null, types).shownCols, [40, 'customs', 'domestic', 41, 42]);
 });
 
 // DEBIT-NOTE-02 (mẫu v3): số container giả nhưng đúng chữ số kiểm tra ISO 6346; số tiền theo các trường hợp kiểm thử của đặc tả.
@@ -681,6 +685,7 @@ test("DEBIT-NOTE-02 số container ISO 6346, số bằng chữ, mã loại phí,
   assert.deepEqual(dnFeeTypes.map(type => model.dnFeeCode(type.name)), ["OVERSTAY", "GENSET", "TRUCKING", "INSURANCE", "INSPECTION", "HC_FEE", "OTHER", "DISCOUNT",
     "OTHER", "STORAGE", "CANCELLATION"]);
   assert.equal(model.dnFeeCode("Nâng hạ"), "OTHER");
+  assert.deepEqual(["Cước tàu", "Cước tàu trả hộ"].map(model.dnFeeCode), ["OCEAN_FREIGHT", "OCEAN_PAID"]);
   assert.deepEqual(model.dnPlace("GIA LAI + DAKLAK", model.DN_PLACES), { text: "Gia Lai + Dak Lak", cn: "嘉莱省 + 多乐省", known: true });
   assert.deepEqual(model.dnPlace("KHO MOI", model.DN_PLACES), { text: "Kho Moi", cn: "", known: false });
 });
@@ -823,6 +828,10 @@ test('NHAP-NHANH-01: patchLedger vá đúng dòng, không đổi bản gốc; ch
 
   const legacy = model.patchLedger(ledger, 'legacyEdit', { legacy_row_id: 21, field: 'unit_price_vnd', value: '70' });
   assert.deepEqual([legacy.legacy_rows[0].current.unit_price_vnd, legacy.legacy_rows[0].current.counted_vnd, legacy.legacy_rows[0].saving], ['70', '0', true]);
+  // CUOC-TAU-TRA-HO-01: cước nội địa của dòng sổ gốc nằm ngoài `current`, không làm Thành tiền chờ; xóa trắng là null.
+  const inland = model.patchLedger(ledger, 'legacyEdit', { legacy_row_id: 21, field: 'domestic_vnd', value: '15' });
+  assert.deepEqual([inland.legacy_rows[0].domestic_vnd, inland.legacy_rows[0].current, inland.legacy_rows[0].saving], ['15', ledger.legacy_rows[0].current, undefined]);
+  assert.equal(model.patchLedger(inland, 'legacyEdit', { legacy_row_id: 21, field: 'domestic_vnd', value: '' }).legacy_rows[0].domestic_vnd, null);
 
   const fee = model.patchLedger(ledger, 'feeSet', { target: { trip_id: 11 }, fee_type_id: 2, amount_vnd: '9' });
   assert.deepEqual(fee.trips[0].fee_lines.map(line => [line.fee_type_id, line.amount_vnd]), [[3, '7'], [2, '9']]);

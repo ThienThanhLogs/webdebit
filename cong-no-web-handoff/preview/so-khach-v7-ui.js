@@ -576,7 +576,7 @@
       const shownKey = ctx.shownMonthKey(data);
       const inShown = row => monthKey(row.current?.month ?? row.month) === shownKey;
       const shownRows = [...(data.trips ?? []).filter(row => !row.deleted), ...(data.legacy_rows ?? []).filter(row => !row.current?.deleted)].filter(inShown);
-      const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), feeOverride);
+      const cols = model.feeView(data.fee_columns ?? [], shownRows, ctx.shownMonthCurrent(data), feeOverride, ctx.feeTypes ?? []);
       ({ feeColumnIds, bookFeeIds, oceanId, feeEmpty, feeShowAll, shownFeeIds, shownCols } = cols);
       // Sổ có cột Cước tàu: tháng đang xem chỉ một shipper thì cột Shipper nhường chỗ cho các cột tiền; tháng có hai shipper thì hiện.
       const ofMonth = row => monthKey(row?.month ?? row?.event_date) === shownKey;

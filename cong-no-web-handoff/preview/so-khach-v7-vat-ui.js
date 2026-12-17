@@ -1,12 +1,12 @@
 /* Sổ khách V7 bản live — VAT 8% của sổ (VAT-SO-01/02, specs/v7-so-vat.md): nút ở menu Cài đặt và khung đặt mốc VAT.
- * Khung cho chọn Không / Trên đơn giá / Trên cả chuyến (trừ Bảo hiểm) và tháng áp. Mọi số xem trước do máy chủ
+ * Khung cho chọn Không / Trên đơn giá / Trên cả chuyến (trừ Bảo hiểm, Cước tàu trả hộ) và tháng áp. Mọi số xem trước do máy chủ
  * tính (GET /api/v7/books/vat/preview, cùng phép với lệnh ghi): từng tháng bị đổi, số chuyến web và dòng sổ gốc, VAT trước → sau,
  * dòng đã có khoản phụ phí đúng bằng VAT (phải tích xác nhận) và tháng mà cài đặt VAT khác bắt đầu đè.
  * Trang không tự tính VAT. Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).vat = ctx => {
   'use strict';
   const { root, model, api, escape, monthLabel, submit } = ctx;
-  const CHOICES = [['none', 'Không VAT'], ['price', 'Trên đơn giá'], ['row', 'Trên cả chuyến (đơn giá + phụ phí, trừ Bảo hiểm)']];
+  const CHOICES = [['none', 'Không VAT'], ['price', 'Trên đơn giá'], ['row', 'Trên cả chuyến (đơn giá + phụ phí, trừ Bảo hiểm, Cước tàu trả hộ)']];
   const NAMES = { none: 'Không', price: 'Trên đơn giá', row: 'Trên cả chuyến' };
   let form = null;   // { month, base, preview, confirmTyped, error, saving }
   let asked = 0;     // lượt xem trước mới nhất: câu trả lời của lựa chọn cũ về sau thì bỏ

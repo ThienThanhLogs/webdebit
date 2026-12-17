@@ -36,6 +36,7 @@ Người dùng xem bảng trên web và hỏi "nhìn có vẻ khó hiểu". Tron
 ĐÃ CHỐT mục đích (điền được như Excel) theo lời người dùng; cách làm là ĐỀ XUẤT. [Spec](../../specs/v7-cot-cuoc-tau.md). ĐÃ TRIỂN KHAI trên `hao` 16/12/2026, đã bật ở sổ 149 ([nhật ký](../deploys/2026-12-16-cot-cuoc-tau.md)).
 
 - Không đổi quy tắc tiền: không thêm công thức nợ nào. Thành tiền vẫn là đơn giá cộng phụ phí cộng VAT ([VAT-SO-02](../decisions.md#vat-so-02)); cước tàu là một khoản phụ phí âm.
-- Dòng sổ gốc (nhập từ Sheet cũ) có ô Cước tàu như mọi cột phí, không có ô Nội địa.
+- Dòng sổ gốc (nhập từ Sheet cũ) có ô Cước tàu như mọi cột phí; từ 18/12/2026 có cả ô Nội địa ([`CUOC-TAU-TRA-HO-01`](cuoc-tau-tra-ho-01.md)).
+- Công ty trả cước tàu thay khách thì ghi thêm khoản Cước tàu trả hộ, không chịu VAT (cùng quyết định đó).
 - Tháng khóa theo luật phụ phí: phải mở khóa mới sửa được Cước tàu và Nội địa.
 - Bảng phụ phí của kho (hàng chờ PS) không nói tới cước tàu, nên phép so với bảng đó bỏ khoản này ra ngoài và ghi lại nguyên khi tách phí.

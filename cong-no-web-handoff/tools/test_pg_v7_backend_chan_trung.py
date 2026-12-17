@@ -8,6 +8,7 @@ from pg_v7_harness import (
     CHAN_TRUNG_MIGRATION,
     CONTAINER_INDEX_MIGRATION,
     COT_CUOC_TAU_MIGRATION,
+    CUOC_TAU_TRA_HO_MIGRATION,
     DIEU_CHINH_THEO_GIA_MIGRATION,
     GOM_NO_CHUYEN_MIGRATION,
     NGAY_THU_GOC_MIGRATION,
@@ -68,6 +69,7 @@ def check_chan_trung(pg) -> str:
     pg.sql(COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"))  # COT-CUOC-TAU-01: get_ledger, cột phí hiện hành
     pg.sql(NGUOI_QUA_KHOA_MIGRATION.read_text(encoding="utf-8"))  # BO-KHOA-THANG-01: _month_open, set_customer_vat, get_ledger hiện hành
     pg.sql(NGAY_THU_GOC_MIGRATION.read_text(encoding="utf-8"))  # NGAY-THU-GOC-01: _change_legacy, get_ledger, get_receipt_book, get_dashboard_debt hiện hành
+    pg.sql(CUOC_TAU_TRA_HO_MIGRATION.read_text(encoding="utf-8"))  # CUOC-TAU-TRA-HO-01: _vat_exempt, _change_fee_type, _change_legacy, get_ledger hiện hành
     require(pg.value(CATALOG) == fresh, "chan-trung migration rerun changed function catalog")
     for name, allowed in (("list_legacy_trip_refs", True), ("_legacy_undated_match", False)):
         require(pg.value(f"SELECT bool_and(has_function_privilege('v7_app',oid,'EXECUTE')) FROM pg_proc "

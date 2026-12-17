@@ -3980,6 +3980,27 @@ trên DB cũ: bảng băm hàm bắt thiếu.
 Rollback: `2026-12-17-v7-ngay-thu-goc.rollback.sql`; lùi DB thì lùi code cùng lúc. Bản sửa ngày còn trong `legacy_trip_rev` nhưng không màn
 nào đọc, khoản thu hiện lại ngày của sổ gốc. Muốn bỏ riêng một lần sửa thì gọi lại `edit_legacy_trip` với ngày cũ.
 
+## Cước tàu trả hộ, Nội địa của dòng sổ gốc (CUOC-TAU-TRA-HO-01) — nâng DB đang có
+
+Người dùng chốt 18/12/2026 ([quyết định](decisions/cuoc-tau-tra-ho-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-18-v7-cuoc-tau-tra-ho.sql`: thêm loại phụ phí "Cước tàu trả hộ"; bảng `trip_domestic_rev`
+nhận thêm cột `legacy_row_id` (mỗi bản thuộc đúng một chuyến hoặc một dòng sổ gốc); thay thân năm hàm `_vat_exempt`,
+`_vat_exempt_legacy`, `_change_fee_type`, `_change_legacy`, `get_ledger`.
+
+Không đổi tiền, VAT, phân bổ, version sổ, quyền; không tăng `schema_level`. Chạy lại được. Dừng với `FEE_TYPE_NAME_TAKEN` nếu danh mục đã
+có loại người dùng tự đặt đúng tên đó và loại ấy đang có khoản: khoản đó đang chịu VAT, đổi hàm là đổi nợ; khi đó hỏi người dùng trước.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước, vì loại mới chưa có khoản nào. Release mới
+trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Chỉ ghi khoản trả hộ sau khi release mới chạy**: màn, debit note và hàng chờ phụ phí cũ chưa biết loại này.
+3. **Kiểm từ PC** (chỉ đọc): Quản trị › Loại phụ phí có "Cước tàu trả hộ"; tổng nợ các sổ như trước.
+4. Ghi nhật ký trong `docs/deploys/`.
+
+Rollback: `2026-12-18-v7-cuoc-tau-tra-ho.rollback.sql`; lùi DB thì lùi code cùng lúc. Rollback dừng với `PAID_OCEAN_FEE_IN_USE` khi đã có
+khoản Cước tàu trả hộ (kể cả khoản đã hủy), `LEGACY_DOMESTIC_IN_USE` khi dòng sổ gốc nào đã có số Nội địa.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration
