@@ -121,7 +121,8 @@
     const item = el('li', 'hdt-ls-dong');
     const current = row.id === state.cuoc;
     const blocked = Boolean(state.pending) && !current;
-    const open = el('button', 'hdt-ls-cuoc', row.tieu_de);
+    const open = el('button', 'hdt-ls-cuoc');
+    open.append(el('span', '', row.tieu_de));   // tên dài hiện hai dòng: nhiều câu hỏi mở đầu giống nhau (HD-01, audit 17/12/2026)
     open.type = 'button';
     open.dataset.id = row.id;
     if (current) open.setAttribute('aria-current', 'true');

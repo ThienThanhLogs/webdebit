@@ -16,9 +16,9 @@
   <main class="page app-page">
     <div class="page-head topbar">
       <h1>Lịch sử ghi sổ</h1>
+      <label class="filter"><span aria-hidden="true">⌕</span><input id="find" type="search" placeholder="Tìm sổ, số cont" aria-label="Tìm trong ngày: tên sổ, số cont, số phiếu" autocomplete="off"></label>
       <div class="live-controls"><time id="as-of" class="asof"></time><button id="refresh-data" class="ls-icon" type="button" aria-label="Đọc lại" title="Đọc lại"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
     </div>
-    <p class="ls-lead">Mọi lần ghi vào sổ trong ngày, của máy và của người. Thấy sai thì bấm Mở sổ để sửa.</p>
     <div id="lich-su" aria-live="polite"></div>
   </main>
   <script src="cong-no-format.js"></script>

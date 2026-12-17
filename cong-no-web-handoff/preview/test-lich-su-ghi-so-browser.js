@@ -33,7 +33,7 @@ function serverFor(opts = {}) {
     if (url.pathname === '/api/v7/activity') {
       const day = url.searchParams.get('day') ?? '2026-11-06';
       opts.asked?.push(day);
-      return opts.status ? send(opts.status, {}) : send(200, activityDays[day] ?? empty(day));
+      return opts.status ? send(opts.status, {}) : send(200, (opts.days ?? activityDays)[day] ?? empty(day));
     }
     if (url.pathname === '/api/v7/customers') return send(200, { customers: [] });
     if (url.pathname.startsWith('/api/')) return send(404, {});
@@ -60,7 +60,7 @@ async function withPage(opts, fn, { width = 1280, height = 560, search = '' } = 
     assert.deepEqual(errors, []);
   } finally { await browser.close(); server.close(); }
 }
-const rows = page => page.locator('.act-table tbody tr:not(.act-group-head)');
+const rows = page => page.locator('.act-table tbody tr:not(.act-group-head,.act-more)');
 const chipTexts = async page => (await page.locator('[data-act-filter]').allInnerTexts()).map(text => text.replace(/\s+/g, ' '));
 
 if (process.argv.includes('--preview')) {
@@ -96,6 +96,41 @@ if (process.argv.includes('--preview')) {
     await page.locator('[data-act-filter="all"]').click();
     assert.equal(await rows(page).count(), 4);
   }));
+
+  // LS-01 (audit 17/12/2026): máy lặp cùng một việc thì gom, việc của người luôn hiện đủ; tìm thì không gom.
+  test('LS-01: việc máy lặp lại gom sau ba dòng kèm số việc và khoảng giờ, việc của người không gom; tìm theo tên sổ bỏ dấu, theo số cont; giữ web nói rõ ô nào', async () => {
+    const day = '2026-11-06', at = minute => `2026-11-06T02:${String(minute).padStart(2, '0')}:00+00:00`;
+    const paste = (id, actor, minute) => ({ id, customer_id: id % 2 ? 1 : 3, customer: id % 2 ? 'Mẫu An Phát' : 'Mẫu Phú Gia', kind: 'paste', actor, actor_name: 'Lan', at: at(minute), before: {},
+      after: { trips: [{ trip_id: id, container: `MAUU00000${id}`, event_date: '2026-11-05', unitPriceVnd: null, status: 'confirmed' }] } });
+    const kept = (id, field, value) => ({ id, customer_id: 1, customer: 'Mẫu An Phát', kind: 'sheet_conflict_resolved', actor: 'thu.ke@example.test', actor_name: 'Thu', at: at(1),
+      before: { field, value }, after: { field, target_value: value, decision: 'keep_web' } });
+    const events = [...[20, 19, 18, 17, 16, 15, 14].map(id => paste(id, 'may-theo-sheet', id)), paste(13, 'lan@example.test', 13), paste(12, 'lan@example.test', 12),
+      kept(11, 'container', 'MAUU0000099'), kept(10, 'task_source', { scope: 'price' })];
+    await withPage({ days: { [day]: { ...empty(day), prev_day: null, next_day: null, total: events.length, events } } }, async page => {
+      await page.locator('.act-table').waitFor();
+      const trips = page.locator('[data-act-group="chuyen"]'), more = page.locator('[data-act-more]');
+      const actors = async () => (await trips.locator('.act-who').allInnerTexts()).join(' ');
+      assert.equal(await actors(), 'Máy Máy Máy Lan Lan Thu Thu');
+      assert.equal((await trips.locator('.act-more').innerText()).replace(/\s+/g, ' ').trim(), 'Xem thêm 4 việc của máy 09:14–09:17');
+      assert.equal((await trips.locator('.act-group-title').innerText()).replace(/\s+/g, ' '), 'Chuyến 11', 'số của nhóm vẫn đủ');
+      await more.click();
+      assert.equal(await trips.locator('.act-who').count(), 11);
+      assert.deepEqual([await more.innerText(), await more.getAttribute('aria-expanded'), await page.evaluate(() => document.activeElement?.hasAttribute('data-act-more'))], ['Thu gọn 4 việc của máy', 'true', true]);
+      await more.click();
+      const texts = await page.locator('.act-what').allInnerTexts();
+      assert.ok(texts.includes('Container: giữ giá trị web MAUU0000099 · không đổi') && texts.includes('Bỏ qua một dòng Sheet (giá) · nợ không đổi'), texts.join(' | '));
+      await page.locator('#find').fill('phu gia');
+      assert.equal(await rows(page).count(), 5, 'đang tìm thì hiện đủ, không gom');
+      assert.deepEqual([await more.count(), await page.evaluate(() => document.activeElement?.id)], [0, 'find']);
+      await page.locator('#find').fill('mauu0000017');
+      assert.equal(await rows(page).count(), 1);
+      await page.locator('#find').fill('xyz');
+      assert.equal(await page.locator('.ls-state').innerText(), 'Không có việc nào khớp “xyz” trong ngày này.');
+      await page.locator('#find').fill('');
+      await page.locator('[data-act-filter="may"]').click();
+      assert.deepEqual([await rows(page).count(), await more.count()], [7, 0], 'lọc riêng máy thì hiện đủ');
+    });
+  });
 
   test('đổi ngày: lùi về ngày gần nhất có việc, ô ngày, ngày trống nói rõ, địa chỉ giữ ngày khi tải lại, lỗi có Thử lại', async () => {
     const opts = { asked: [] };

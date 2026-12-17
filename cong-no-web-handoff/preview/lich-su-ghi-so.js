@@ -11,16 +11,16 @@
   const asked = new URLSearchParams(location.search).get('ngay') ?? '';
   // day null là hôm nay; data: ngày → thân API (null là đọc lỗi); loading: ngày đang đọc.
   // names: login → tên ngắn gặp ở các ngày đã đọc, để nút lọc một người vẫn đúng tên khi đổi sang ngày người đó không ghi gì.
-  const state = { day: DAY.test(asked) && asked < vnToday() ? asked : null, filter: 'all', data: new Map(), loading: null, names: new Map() };
+  const state = { day: DAY.test(asked) && asked < vnToday() ? asked : null, filter: 'all', query: '', opened: new Set(), data: new Map(), loading: null, names: new Map() };
   const day = () => state.day ?? vnToday();
 
   // Vẽ lại thay cả khối: giữ tiêu điểm ở đúng nút/ô người vừa dùng để bàn phím không bị đẩy về đầu trang.
-  const FOCUS = ['data-act-filter', 'data-act-date', 'data-act-day', 'data-act-retry'];
+  const FOCUS = ['data-act-filter', 'data-act-date', 'data-act-day', 'data-act-retry', 'data-act-more'];
   function paint() {
     const active = root.contains(document.activeElement) ? document.activeElement : null;
     const attr = active && FOCUS.find(key => active.hasAttribute(key));
     const value = attr && active.getAttribute(attr);
-    root.innerHTML = V.html({ day: day(), today: vnToday(), filter: state.filter, body: state.data.get(day()), names: state.names });
+    root.innerHTML = V.html({ day: day(), today: vnToday(), filter: state.filter, query: state.query, opened: state.opened, body: state.data.get(day()), names: state.names });
     if (attr) (root.querySelector(`[${attr}="${CSS.escape(value)}"]`) ?? root.querySelector(`[${attr}]:not(:disabled)`))?.focus();
   }
 
@@ -46,6 +46,7 @@
   function show(value) {
     state.day = !value || value === 'today' || value >= vnToday() ? null : value;
     if (state.data.get(day()) === null) state.data.delete(day());
+    state.opened.clear();
     const url = new URL(location.href);
     if (state.day) url.searchParams.set('ngay', state.day); else url.searchParams.delete('ngay');
     history.replaceState(null, '', url);
@@ -58,12 +59,17 @@
     if (!button) return;
     if (button.hasAttribute('data-act-day')) show(button.dataset.actDay);
     else if (button.hasAttribute('data-act-filter')) { state.filter = button.dataset.actFilter; paint(); }
-    else if (button.hasAttribute('data-act-retry')) { state.data.delete(day()); paint(); load(true); }
+    else if (button.hasAttribute('data-act-more')) {
+      const id = button.dataset.actMore;
+      if (!state.opened.delete(id)) state.opened.add(id);
+      paint();
+    } else if (button.hasAttribute('data-act-retry')) { state.data.delete(day()); paint(); load(true); }
   });
   root.addEventListener('change', event => {
     const input = event.target.closest('[data-act-date]');
     if (input && DAY.test(input.value)) show(input.value);
   });
+  document.getElementById('find')?.addEventListener('input', event => { state.query = event.target.value; paint(); });
   document.getElementById('refresh-data')?.addEventListener('click', () => load(true));
   const again = () => { if (!document.hidden && day() === vnToday()) load(); };
   setInterval(again, 60_000);
