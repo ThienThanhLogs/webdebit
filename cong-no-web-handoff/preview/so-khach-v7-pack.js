@@ -12900,7 +12900,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
 
   function formulaAfterRender() {
     hide();
-    for (const row of root.querySelectorAll('.trip-list tr[data-row]')) {
+    for (const row of root.querySelectorAll?.('.trip-list tr[data-row]') ?? []) {
       for (const selector of Object.values(CELLS)) {
         const td = row.querySelector(selector);
         // Ô trống, "–", "…" đang lưu hay nhãn "chờ kiểm" không phải số thì không có công thức.
