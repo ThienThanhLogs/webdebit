@@ -126,6 +126,7 @@ test('Nối WeChat: Thôi bỏ lượt quét; lượt hỏng nói rõ vì sao v�
   assert.deepEqual(state.posts, [{ viec: 'bat_dau' }, { viec: 'thoi' }]);
   for (const [loi, words] of [['het_gio', 'Mã đã hết hạn'], ['nick_khac', 'đang nối với tài khoản của người khác']]) {
     await button(page, 'Nối WeChat').click();
+    await page.locator('#mine', { hasText: 'Đang lấy mã' }).waitFor();   // lệnh bat_dau đã tới máy chủ, không ghi đè trạng thái đặt dưới đây
     state.mine.phien = { tt: 'loi', ma: null, loi };
     await page.locator('#mine [role="alert"]', { hasText: words }).waitFor();
     assert.ok(await button(page, 'Nối WeChat').isVisible());
@@ -214,6 +215,7 @@ test('Nối WeChat: bot không chạy thì báo và Thử lại được; điệ
   await button(page, 'Thử lại').click();
   await page.locator('.nwx-dt', { hasText: 'mở trang này trên máy tính' }).waitFor();
   await button(page, 'Nối WeChat').click();
+  await page.locator('#mine', { hasText: 'Đang lấy mã' }).waitFor();
   state.mine.phien = { tt: 'cho_quet', ma: CODE, loi: null };
   await page.getByRole('img', { name: 'Mã QR để quét bằng WeChat' }).waitFor();
   assert.ok(await noSideScroll(page));
