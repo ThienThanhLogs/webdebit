@@ -44,7 +44,7 @@ test('điện thoại 390px: bảng chuyến ba cột, nhãn trạng thái thay 
   assert.equal(await amount('NEWU1234567'), 'Chờ duyệt');
   assert.equal(await amount('OTHU7654321'), 'Sheet khác');
   assert.equal(await row(page, 'NEWU1234567').locator('.ph-cont').innerText(), 'NEWU1234567');
-  assert.match(await page.locator('.trip-card tr.subtotal').innerText(), /^Cộng tháng, bằng Phát sinh\s+143\.000\.000$/);
+  assert.match(await page.locator('.trip-card tr.subtotal').innerText(), /^Cộng tháng\s+143\.000\.000$/);
   await shot('dien-thoai-390');
 }, allStates));
 
@@ -54,11 +54,11 @@ test('điện thoại 390px: bấm hàng mở khung chi tiết, không mở ô s
   const panel = page.locator('.ph-sheet');
   await panel.waitFor();
   assert.equal(await page.locator('#ph-title').textContent(), 'OLDU0000002');
-  assert.equal(await page.locator('.ph-sub').textContent(), 'Chuyến 2 · 03/09/2026');
-  assert.deepEqual(await page.locator('.ph-info dt').allTextContents(), ['Hãng tàu', 'Shipper', 'Tuyến']);
-  assert.deepEqual(await page.locator('.ph-info dd').allTextContents(), ['Xe 2', '–', 'Nơi C → Nơi D']);
+  assert.equal(await page.locator('.ph-sub').textContent(), '03/09/2026');
+  // Tiền trước, thông tin chuyến sau; ô trống (Shipper) không chiếm dòng.
   assert.deepEqual(await page.locator('.ph-line').evaluateAll(lines => lines.map(line => line.innerText.replace(/\s+/g, ' ').trim())),
-    ['Đơn giá 90.000.000', '+ Khác 3.000.000', '= Thành tiền 93.000.000']);
+    ['Đơn giá 90.000.000', 'Khác 3.000.000', 'Thành tiền 93.000.000 đ', 'Hãng tàu Xe 2', 'Tuyến Nơi C → Nơi D']);
+  assert.equal(await page.locator('.ph-at').textContent(), 'Chuyến 2/6');
   assert.equal(await page.locator('.ph-close').evaluate(el => el === document.activeElement), true);
   await shot('dien-thoai-390-chi-tiet');
   // Chuyến chưa giá: câu vì sao chưa tính vào nợ.
@@ -87,7 +87,7 @@ test('điện thoại 390px: bấm hàng mở khung chi tiết, không mở ô s
 test('điện thoại: sổ tự tải lại khi khung đang mở thì khung đọc số mới; màn rộng không có khung', async () => withPage(async ({ page, world }) => {
   await phone(page);
   await row(page, 'DEMU1234567').click();
-  assert.match(await sheetText(page), /= Thành tiền 50\.000\.000/);
+  assert.match(await sheetText(page), /Thành tiền 50\.000\.000 đ/);
   world.trips[0].unit_price_vnd = '55000000';
   world.trips[0].amount_vnd = '55000000';
   world.version += 1;

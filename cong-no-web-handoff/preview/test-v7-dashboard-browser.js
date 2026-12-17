@@ -173,7 +173,7 @@ test('Tổng quan DASH-05: dải đầu, 5 ô hạn trả, thu tháng, chip mứ
   assert.equal(layout.stripBottom <= 560 && layout.bandBottom <= 560 && layout.small.length === 0, true, JSON.stringify(layout));
   assert.equal(await noSideScroll(page), true);
   await page.locator('#customer-search').fill('Khách C');
-  assert.equal(await page.locator('#customer-results a').getAttribute('href'), '/so-khach-v7-live.html?customer=2');
+  assert.equal(await page.locator('#customer-results a').first().getAttribute('href'), '/so-khach-v7-live.html?customer=2');
   await page.locator('#customer-search').fill('');
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await noSideScroll(page), true);
@@ -309,7 +309,7 @@ test('tên Sheet trên bảng; bấm tên hoặc dòng khách mở thẳng sổ 
   const tip = await page.locator('#tip > *').allTextContents();
   assert.deepEqual(tip, ['KHACH CHUNG TEN · Chuối · sổ 2', 'Theo dõi — Nợ T8/2026 quá hạn · có trả 02/10', 'Còn nợ 1.250.000.000 đ', 'Bấm để mở sổ']);
   await page.locator('#customer-search').fill('MAU DU A');
-  assert.equal(await page.locator('#customer-results a').innerText(), 'MAU LOGISTIC · Dừa');
+  assert.equal(await page.locator('#customer-results a').innerText(), 'MAU LOGISTIC\nDừa');
   await page.locator('#customer-search').fill('');
   await page.locator('#list tr').nth(1).locator('.num.tot').click();
   await page.waitForURL(/\/so-khach-v7-live\.html\?customer=4$/);
@@ -523,8 +523,12 @@ test('điện thoại 390px: menu thu về nút ☰, năm người online nằm 
   await page.locator('.strip .big-money').waitFor();
   await page.waitForFunction(() => document.querySelectorAll('.presence-avatar').length === 5);
   const box = selector => page.locator(selector).first().evaluate(el => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width }; });
-  const [head, bar, h1, main, toggle] = await Promise.all(['.page-head.topbar', '.presence', '.page-head.topbar h1', 'main', '#nav-toggle'].map(box));
-  assert.ok(bar.bottom <= head.bottom && h1.left >= toggle.right, JSON.stringify({ head, bar, h1, toggle }));
+  const [head, bar, h1, main, toggle, pick] = await Promise.all(['.page-head.topbar', '.presence', '.page-head.topbar h1', 'main', '#nav-toggle', '.month-pick'].map(box));
+  assert.ok(bar.bottom <= head.bottom && h1.left + 40 >= toggle.right, JSON.stringify({ head, bar, h1, toggle }));   // tên trang lùi 40px cho nút ☰
+  // AUDIT-UX-1217: ba ảnh tròn và "+2" đứng cùng hàng với ô chọn tháng, không chiếm riêng một hàng.
+  assert.ok(pick.right <= bar.left && bar.top >= pick.top && bar.bottom <= pick.bottom, JSON.stringify({ pick, bar }));
+  assert.equal(await page.locator('.presence-avatar:visible').count(), 3);
+  assert.equal(await page.locator('.presence-more').innerText(), '+2');
   assert.equal(main.left, 0);
   assert.equal(await page.locator('.app-nav nav').isVisible(), false);
   assert.equal(await noSideScroll(page), true);
@@ -786,3 +790,28 @@ test('TIM-CONT-01: ô Tìm khách gõ số cont thì có khối Số cont; mỗi
     await page.waitForFunction(() => !document.querySelector('#customer-results a.cont-hit'));
   });
 });
+
+test('AUDIT-UX-1217: điện thoại, menu có Tìm kiếm đứng đầu, kết quả hiện ngay dưới trong màn; bấm phần trang bên cạnh thì đóng; không còn nút nổi Hỏi đáp', async () => withDashboard({}, async page => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#list tr').first().waitFor();
+  assert.equal(await page.locator('.hoi-dap').count(), 0);
+  await page.locator('#nav-toggle').click();
+  const top = selector => page.locator(selector).first().evaluate(node => node.getBoundingClientRect().top);
+  assert.ok(await top('.app-nav .search') < await top('.app-nav nav a'), 'Tìm kiếm trên mục đầu');
+  await page.locator('#customer-search').fill('Khách C');
+  const result = await page.locator('#customer-results a').first().evaluate(node => { const box = node.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, right: box.right }; });
+  assert.ok(result.bottom <= 844 && result.right <= 390 && result.top >= await top('.app-nav .search'), JSON.stringify(result));
+  await page.locator('#customer-search').fill('');
+  await page.mouse.click(330, 500);
+  assert.equal(await page.locator('.app-nav nav').isVisible(), false);
+  assert.match(page.url(), /dashboard-v7\.html/, 'bấm phần tối chỉ đóng menu, không mở gì bên dưới');
+}));
+
+test('AUDIT-UX-1217: đang lọc ở Tổng quan thì nút Nợ tháng mang đúng các khách đang hiện và tên bộ lọc', async () => withDashboard({}, async page => {
+  await page.locator('#list tr').first().waitFor();
+  assert.equal(await page.locator('#to-matrix').getAttribute('href'), '/cong-no-theo-thang.html?con-no=1&xep=con-no');
+  await page.locator('#chips [data-risk="high"]').click();
+  const ids = await page.locator('#list tr').evaluateAll(rows => rows.map(row => row.dataset.id));
+  const link = new URL(await page.locator('#to-matrix').getAttribute('href'), page.url());
+  assert.deepEqual([link.searchParams.get('ds').split(',').sort(), link.searchParams.get('nhom'), link.searchParams.get('xep')], [ids.sort(), 'Rủi ro cao', 'con-no']);
+}));

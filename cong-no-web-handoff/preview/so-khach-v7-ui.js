@@ -995,6 +995,8 @@
       const expanded = topbar.classList.toggle('expanded');
       menuToggle.setAttribute('aria-expanded', String(expanded));
     });
+    // Điện thoại: bấm phần trang tối cạnh menu (::after của .topbar) thì đóng, như app-nav.js.
+    topbar?.addEventListener('click', event => event.target === topbar && event.clientX > 240 && topbar.classList.contains('expanded') && menuToggle.click());
     initLive();
   } else render();
 })();

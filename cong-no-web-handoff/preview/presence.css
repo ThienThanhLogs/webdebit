@@ -25,3 +25,13 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .presence-pointer svg{display:block;filter:drop-shadow(0 1px 1px #0005)}
 .presence-pointer b{position:absolute;left:14px;top:16px;padding:1px 7px;background:var(--pc);color:#fff;font:600 13px/1.4 "Segoe UI",system-ui,sans-serif;white-space:nowrap;border-radius:9px}
 @media (prefers-reduced-motion:reduce){.presence-pointer{transition:none}}
+/* Điện thoại: tối đa ba ảnh tròn chồng nhẹ, còn lại là "+2", để đứng cùng hàng với ô bên cạnh (AUDIT-UX-1217). */
+.presence-more{display:none}
+@media (max-width:760px){
+  .topbar .presence{gap:0}
+  .topbar .presence-avatar{width:30px;height:30px;font-size:14px}
+  .topbar .presence-avatar.away{opacity:1}
+  .topbar .presence-avatar+.presence-avatar{margin-left:-8px}
+  .topbar .presence-avatar:nth-of-type(n+4){display:none}
+  .topbar .presence-more{display:inline;margin-left:4px;color:var(--ink-2);font-size:13px;font-weight:600}
+}

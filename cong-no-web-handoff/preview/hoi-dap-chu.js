@@ -1,13 +1,12 @@
-/* Chữ của ô chat Hỏi đáp (HOI-WEB-01 mục 8): hàm thuần, không đụng DOM, để hoi-dap.js vẽ và test Node gọi thẳng.
+/* Chữ của ô chat Hỏi đáp (HOI-WEB-01 mục 8): hàm thuần, không đụng DOM, để hoi-dap-chung.js vẽ và test Node gọi thẳng.
  *
  * phanTich(text): câu trả lời của bot là chữ thường (bot viết cho Zalo), tách thành khối để vẽ dễ đọc:
  *   - dòng "1. …" / "2) …" liền nhau thành danh sách đánh số (giữ đúng số bot viết);
  *   - dòng "- …" / "• …" / "* …" liền nhau thành danh sách gạch đầu dòng;
  *   - dòng khác mỗi dòng một đoạn; dòng trống tạo khoảng cách lớn hơn trước đoạn sau.
  *   Trong mỗi dòng, số tiền ("1.234.567 đ", "0 đ", "1.000 đồng") và chữ bọc **…** thành đoạn in đậm.
- *   Kết quả chỉ là chữ và cờ: hoi-dap.js gán bằng textContent, không bao giờ thành HTML.
- * goiY(trang, khach): câu gợi ý ở khung trống theo trang đang mở; trang có tên khách thì câu ghi rõ tên (bot không biết trang
- *   đang mở sổ nào, câu hỏi phải tự đủ nghĩa). Câu nào cũng phải là câu bot tra được bằng công cụ của mọi vai trò (QUYEN-01).
+ *   Kết quả chỉ là chữ và cờ: hoi-dap-chung.js gán bằng textContent, không bao giờ thành HTML.
+ * GOI_Y: bốn câu gợi ý ở màn chào của trang Hỏi đáp; trang Nối WeChat lấy ba câu đầu làm ví dụ.
  * gio(ms): giờ:phút theo giờ Việt Nam (DATE-01) để ghi dưới câu hỏi. ngay(ms): "dd/mm/yyyy" theo giờ Việt Nam. ngaySo(ms): số
  *   thứ tự ngày theo giờ Việt Nam (UTC+7, không đổi giờ), để so "hôm nay", "hôm qua" (lịch sử cuộc hỏi, HOI-MAN-01 mục 7). */
 (() => {
@@ -62,26 +61,9 @@
     return blocks;
   }
 
-  const CHUNG = ['Khách nào đang nợ nhiều nhất?', 'Tháng này thu được bao nhiêu tiền?', 'Bao nhiêu khách đang quá hạn?'];
-  const NO = ['Khách nào đang nợ nhiều nhất?', 'Bao nhiêu khách đang quá hạn?', 'Nợ trễ trên 3 tháng tổng bao nhiêu?'];
-  const THEO_TRANG = {
-    'bang-thu': ['Hôm nay thu được bao nhiêu tiền?', 'Tháng này thu được bao nhiêu tiền?', 'Tháng trước thu được bao nhiêu tiền?'],
-    'dashboard-v7': NO,
-    'cong-no-theo-thang': NO,
-    'doi-no': NO,
-    'bao-cao-thang': ['Tháng này bao nhiêu chuyến theo booking, Sheet và web?', 'Tháng này web còn thiếu chuyến nào?',
-      'Tháng trước bao nhiêu chuyến theo booking, Sheet và web?'],
-    // Màn chào của trang Hỏi đáp (HOI-MAN-01): bốn câu chung, mọi vai trò tra được.
-    'hoi-dap': ['Khách nào đang nợ nhiều nhất?', 'Tháng này thu được bao nhiêu tiền?', 'Bao nhiêu khách đang quá hạn?',
-      'Nợ trễ trên 3 tháng tổng bao nhiêu?'],
-  };
-
-  // `trang`: tên file trang không đuôi (so-khach-v7-live); `khach`: tên sổ đang mở như đầu trang ghi, rỗng nếu không có.
-  function goiY(trang, khach) {
-    const ten = String(khach ?? '').trim();
-    if (ten) return [`${ten} còn nợ bao nhiêu, quá hạn bao nhiêu?`, `${ten} trả tiền lần cuối khi nào?`, `${ten} hứa trả khi nào?`];
-    return THEO_TRANG[trang] ?? CHUNG;
-  }
+  // Màn chào của trang Hỏi đáp (HOI-MAN-01): câu nào cũng phải là câu bot tra được bằng công cụ của mọi vai trò (QUYEN-01).
+  const GOI_Y = ['Khách nào đang nợ nhiều nhất?', 'Tháng này thu được bao nhiêu tiền?', 'Bao nhiêu khách đang quá hạn?',
+    'Nợ trễ trên 3 tháng tổng bao nhiêu?'];
 
   const GIO = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false });
   const gio = ms => (Number.isFinite(ms) ? GIO.format(ms) : '');
@@ -89,7 +71,7 @@
   const ngay = ms => (Number.isFinite(ms) ? NGAY.format(ms) : '');
   const ngaySo = ms => Math.floor((ms + 7 * 3600 * 1000) / 86_400_000);
 
-  const api = { phanTich, goiY, gio, ngay, ngaySo };
+  const api = { phanTich, GOI_Y, gio, ngay, ngaySo };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else globalThis.HoiDapChu = api;
 })();

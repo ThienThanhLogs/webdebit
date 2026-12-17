@@ -22,6 +22,8 @@
   --ask:#fff3c4;
   /* Thanh điều hướng: ô tìm, viền, chữ mờ, gạch dưới mục đang mở. */
   --nav-2:#21405f;--nav-line:#3d5876;--nav-muted:#9fb3c8;--nav-active:#6da7ec;
+  /* Phần trang tối cạnh menu đang mở trên điện thoại. */
+  --scrim:#0d1b2a59;
 }
 *{box-sizing:border-box}
 html{background:var(--page)}

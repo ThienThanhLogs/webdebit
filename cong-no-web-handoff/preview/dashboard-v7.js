@@ -15,7 +15,8 @@
   const { esc, commodityText } = F;
   const ledgerHref = id => `/so-khach-v7-live.html?customer=${encodeURIComponent(id)}`;
   // Sang Công nợ theo tháng: chỉ khách còn nợ, xếp nợ nhiều nhất trước.
-  const matrixHref = () => '/cong-no-theo-thang.html?con-no=1&xep=con-no';
+  const matrixHref = rows => (rows ? `/cong-no-theo-thang.html?ds=${rows.map(item => item.row.id).join(',')}&nhom=${encodeURIComponent(scopeName())}&xep=con-no`
+    : '/cong-no-theo-thang.html?con-no=1&xep=con-no');
   // Một đơn vị cho mọi số tiền của Tổng quan (audit giao diện 23/11/2026; mục 4.4 audit UX 31/10: không dùng "tr"): rút gọn
   // "2,48 tỷ" / "350 triệu" / dưới 1 triệu đủ số, ở dải đầu, chip và cả bảng khách. Số đồng đầy đủ ở chữ rê chuột.
   const short = value => F.short(value);
@@ -211,7 +212,7 @@
     const rule = state.debt?.rule;
     const head = rule ? '<thead></thead>' : '';
     return `<section class="debtors" aria-labelledby="h-list"><div class="list-head"><h2 id="h-list">Khách cần đòi trước</h2>
-        <a class="btn icon-btn" href="${matrixHref()}" aria-label="Mở Công nợ theo tháng"${tipAttr(['Công nợ theo tháng', 'Soi nợ từng khách theo tháng'])}>${ICON.calendar}</a></div>
+        <a class="btn icon-btn" id="to-matrix" href="${matrixHref()}" aria-label="Mở Công nợ theo tháng"${tipAttr(['Nợ tháng'])}>${ICON.calendar}</a></div>
       <div class="risk-chips" id="chips" role="group" aria-label="Lọc theo mức rủi ro"></div><div class="list-sum" id="list-sum" hidden></div>
       <p class="note" id="list-note" role="note" hidden></p>
       <div class="tbl-wrap"><table class="dtable">${head}<tbody id="list"></tbody></table></div>
@@ -288,6 +289,10 @@
   function paintSum(rows) {
     const node = $('list-sum');
     node.hidden = !anyFilter();
+    const go = $('to-matrix'), picked = anyFilter() && rows?.length ? rows : null;
+    go.href = matrixHref(picked);
+    go.dataset.tip = picked ? `Nợ tháng · ${picked.length} khách` : 'Nợ tháng';
+    go.setAttribute('aria-label', picked ? `Mở nợ theo tháng của ${picked.length} khách đang lọc` : 'Mở Công nợ theo tháng');
     const sum = rows && M.listSum(rows, state.tier);
     const parts = !sum?.count ? [] : !state.month ? [['', sum.amount, state.tier == null ? ' còn nợ' : ` ${state.tiers[state.tier].col.toLowerCase()}`]]
       : [['phát sinh ', sum.charges], ['đã thu ', sum.received], sum.end < 0n ? ['cuối tháng dư ', -sum.end] : ['còn nợ cuối tháng ', sum.end]].filter(part => part[1] != null);

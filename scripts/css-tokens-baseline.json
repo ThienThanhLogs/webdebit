@@ -80,12 +80,11 @@
     "mau": 2
   },
   "so-khach-v7-phone.css": {
-    "mau": 40,
-    "chu": 2,
-    "bo": 4
+    "mau": 31,
+    "bo": 3
   },
   "so-khach-v7-priority.css": {
-    "mau": 44,
+    "mau": 43,
     "chu": 1,
     "bo": 7
   },

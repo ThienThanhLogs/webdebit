@@ -242,7 +242,7 @@ test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền, gh
   const block = key => blocks[key];
   assert.doesNotMatch(block('2026-08'), /data-pid="PH-/);
   // SK-G5: tháng chưa có phiếu nói một lần ngay cạnh tiêu đề (SO-GON-08 (28)); không "· 0 phiếu", không có tiêu đề cột.
-  assert.match(block('2026-08'), /class="pay-head">Khách trả trong tháng <span class="pay-count">· chưa có phiếu<\/span><\/div>/);
+  assert.match(block('2026-08'), /class="pay-head">Khách trả trong tháng <span class="pay-count"><i class="ph-dot">· <\/i>chưa có phiếu<\/span><\/div>/);
   assert.doesNotMatch(block('2026-08'), /· 0 phiếu|pay-none|pay-empty|<thead>/);
   assert.match(block('2026-09'), /<span class="alloc-label">Trừ nợ<\/span> <span class="alloc-lines"><span class="alloc-line"><span>T8\/2026<\/span> <span class="alloc-sum">30<\/span><\/span><\/span><\/small>/);
   // Số tiền chỉ để đọc; việc với phiếu (hủy, tham chiếu, ảnh) ở cột cuối cùng hàng: kẹp giấy rồi ⋯ (NUT-XOA-DONG-02, SO-GON-08 (25)).
@@ -256,7 +256,7 @@ test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền, gh
   assert.match(block('2026-10'), /<button type="button" class="image-clip none" data-pid="PH-003"[^>]*><svg [^>]*>.*?<\/svg><\/button>/);
   // SO-GON-05: thanh tháng có dòng tóm tắt Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng, số nguyên từ GET.
   // SO-GON-06: phiếu thu là khối đầu tháng; dòng Tổng tháng chỉ còn phụ phí và Thành tiền (Đã thu ở dòng tóm tắt).
-  assert.match(block('2026-10'), /class="pay-head">Khách trả trong tháng <span class="pay-count">· 2 phiếu/);
+  assert.match(block('2026-10'), /class="pay-head">Khách trả trong tháng <span class="pay-count"><i class="ph-dot">· <\/i>2 phiếu/);
   assert.match(block('2026-10'), /<tr class="subtotal">.*?<td class="num amount-total">30<\/td><\/tr>/s);
   assert.doesNotMatch(block('2026-10'), /subtotal-pay|pay-side|pay-stick/);
   assert.match(block('2026-10'), /<em class="month-stats"[^>]*><span class="month-prior">Nợ đầu tháng <b>120<\/b><\/span><span class="month-charges">Phát sinh <b>30<\/b><\/span><span class="month-received">Khách trả <b>100<\/b><\/span><span class="month-end">Còn nợ cuối T10\/2026 <b>50 đ<\/b><\/span><\/em>/);

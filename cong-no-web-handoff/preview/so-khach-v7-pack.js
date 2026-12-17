@@ -103,6 +103,27 @@ const CongNoFormat = (() => {
    *  gõ "sau rieng bo" khớp "Sầu riêng · bộ". */
   const fold = value => foldText(value).replace(/[^a-z0-9]+/g, ' ').trim();
 
+  /** Khóa so tên khách: như fold nhưng giữ chữ Hán, để "安富" không thành chuỗi rỗng rồi khớp mọi khách. */
+  const nameKey = value => foldText(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+  /** Hạng khớp của một khách với chữ đang gõ, nhỏ là gần hơn; null là không khớp. Đúng tên, rồi bắt đầu bằng chữ gõ, rồi đầu
+   *  một từ, rồi nằm giữa tên, rồi đúng mặt hàng, cuối cùng là đủ mọi từ ở tên cộng mặt hàng. Cùng hạng thì tên ngắn hơn (chữ gõ
+   *  chiếm phần lớn hơn của tên) đứng trước. */
+  function customerRank(query, names, group = '') {
+    const wanted = nameKey(query);
+    if (!wanted) return null;
+    const keys = names.map(nameKey).filter(Boolean), kind = nameKey(group);
+    let best = /** @type {number | null} */ (null);
+    for (const key of keys) {
+      const at = ` ${key}`.indexOf(` ${wanted}`);
+      const step = key === wanted ? 0 : at === 0 ? 1 : at > 0 ? 2 : key.includes(wanted) ? 3 : null;
+      if (step !== null) best = Math.min(best ?? Infinity, step * 1000 + Math.min(key.length, 999));
+    }
+    if (best === null && kind.includes(wanted)) best = 4000;
+    if (best === null && wanted.split(' ').every(word => [...keys, kind].some(key => key.includes(word)))) best = 5000;
+    return best;
+  }
+
   /** Phương thức vận chuyển: CANG → "cảng", BO → "bộ" (DB chỉ có hai mã này); mã lạ hạ chữ thường, trống → "". */
   const transportText = mode => ({ CANG: 'cảng', 'CẢNG': 'cảng', BO: 'bộ', 'BỘ': 'bộ' })[mode] ?? (mode ? String(mode).toLowerCase() : '');
 
@@ -275,7 +296,7 @@ const CongNoFormat = (() => {
   }
 
   return { toBig, readVnd, full, short, billions, millions, percent, barWidth, sum, heatStep,
-    UNSORTED, esc, foldText, fold, transportText, commodityText, customerLabel, customerLabels, monthLabel, monthTitle, monthTag,
+    UNSORTED, esc, foldText, fold, customerRank, transportText, commodityText, customerLabel, customerLabels, monthLabel, monthTitle, monthTag,
     dateText, sheetDate, receiptNote, receiptReference, symbolicDate, symbolicReference, vnDay, loadError, reminderText, newCustomer, zaloFreshness };
 })();
 if (typeof module !== 'undefined') module.exports = CongNoFormat;
@@ -820,7 +841,7 @@ globalThis.AppNav = (() => {
     // LICH-SU-GHI-SO-01 (4/12/2026): mọi lần ghi vào sổ theo ngày, cho mọi người; trước là tab Đã làm trong Việc cần làm (chỉ quản lý).
     // Đồng hồ quay ngược theo bộ Lucide "history" (giấy phép ISC).
     ['lich-su-ghi-so', '/lich-su-ghi-so.html', 'Lịch sử', ICON_LICH_SU],
-    // HOI-MAN-01 mục 3 (6/12/2026, người dùng chốt "thêm vào menu"): trang Hỏi đáp, mọi login; trước chỉ vào từ nút trên khung nổi.
+    // HOI-MAN-01 mục 3 (6/12/2026, người dùng chốt "thêm vào menu"): trang Hỏi đáp, mọi login; từ 17/12/2026 là lối vào duy nhất (bỏ khung chat nổi, AUDIT-UX-1217).
     // Bong bóng chat theo bộ Lucide "message-circle" (giấy phép ISC).
     ['hoi-dap', '/hoi-dap.html', 'Hỏi đáp', ICON_HOI_DAP],
     ...(isAdmin() ? [['quan-tri', '/viec-can-lam.html', 'Quản trị', ICON_QUAN_TRI]] : []),
@@ -860,6 +881,10 @@ globalThis.AppNav = (() => {
       event.currentTarget.setAttribute('aria-label', expanded ? 'Thu gọn menu' : 'Mở menu');
       root.classList.toggle('menu-open', expanded);
     });
+    // Điện thoại: phần trang tối cạnh menu là ::after của dải menu, nên chạm vào đó tính là chạm đúng dải (root).
+    root.addEventListener('click', event => {
+      if (event.target === root && event.clientX > 240 && root.classList.contains('menu-open')) root.querySelector('#nav-toggle').click();
+    });
     setupSearch();
   }
 
@@ -884,12 +909,18 @@ globalThis.AppNav = (() => {
     const draw = () => {
       const raw = input.value.trim();
       if (!raw) { results.hidden = true; return; }
-      const loose = F.fold(raw), exact = F.foldText(raw);
       const labels = customers ? F.customerLabels(customers) : new Map();
-      const found = (customers ?? []).filter(item => [item.name, item.display_name, item.label, item.commodity, ...(item.aliases ?? [])]
-        .some(value => (loose && F.fold(value).includes(loose)) || F.foldText(value).includes(exact))).slice(0, 20);
+      const ranked = (customers ?? []).map(item => ({ item, rank: F.customerRank(raw, [item.name, item.display_name, labels.get(String(item.id)),
+        ...(item.aliases ?? [])], F.commodityText(item.commodity, item.transport_mode)) })).filter(row => row.rank !== null).sort((a, b) => a.rank - b.rank);
+      const found = ranked.slice(0, 20).map(row => row.item);
       const contPart = cont?.query === raw ? globalThis.TimCont.html(cont, labels, 'search-head') : '';
-      results.innerHTML = found.map(item => `<a role="option" href="${ledgerHref(item.id)}">${F.esc(labels.get(String(item.id)))}</a>`).join('') + contPart;
+      // Dòng đầu tô sẵn là dòng Enter sẽ mở.
+      results.innerHTML = found.map((item, index) => {
+        const label = labels.get(String(item.id)), kind = ` · ${F.commodityText(item.commodity, item.transport_mode)}`;
+        const text = kind.length > 3 && label.endsWith(kind) ? `<span>${F.esc(label.slice(0, -kind.length))}</span> <small>${F.esc(kind.slice(3))}</small>` : `<span>${F.esc(label)}</span>`;
+        return `<a role="option"${index ? '' : ' class="is-first"'} href="${ledgerHref(item.id)}">${text}</a>`;
+      }).join('') + (customers && !found.length ? '<p class="search-none">Không tìm thấy khách</p>' : '')
+        + (ranked.length > found.length ? `<p class="search-none">+${ranked.length - found.length} khách</p>` : '') + contPart;
       results.hidden = !results.innerHTML;
     };
     const findCont = globalThis.TimCont ? globalThis.TimCont.searcher(state => { cont = state; draw(); }) : () => {};
@@ -904,7 +935,7 @@ globalThis.AppNav = (() => {
     input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { results.hidden = true; input.blur(); return; }
       if (event.key === 'ArrowDown' && !results.hidden) { event.preventDefault(); results.querySelector('a')?.focus(); }
-      if (event.key === 'Enter' && !results.hidden) results.querySelector('a')?.click();
+      if (event.key === 'Enter' && !event.isComposing && !results.hidden) results.querySelector('a')?.click();
     });
     results.addEventListener('keydown', event => {
       if (event.key === 'Escape') { results.hidden = true; input.focus(); }
@@ -2483,24 +2514,31 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
 
   const F = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
   // MH-01: fold hạ chữ thường, bỏ dấu, gộp ký tự lạ thành khoảng trắng — gõ "sau rieng bo" khớp "Sầu riêng · bộ".
-  const { fold, commodityText, customerLabel, customerLabels } = F;
+  const { customerRank, commodityText, customerLabel, customerLabels } = F;
   const unclassified = F.UNSORTED;
   const groupLabel = row => commodityText(row.commodity, row.transport_mode);
 
   // Nhóm theo mặt hàng + phương thức, nhóm xếp theo tên, "Chưa phân loại" cuối; trong nhóm giữ thứ tự server.
+  // Đang gõ thì khách khớp nhất đứng đầu (customerRank): nhóm có khách khớp nhất lên trước, trong nhóm cũng vậy.
   // found theo đúng thứ tự hiển thị để Enter mở dòng đầu tiên người dùng thấy.
   function groupCustomers(customers, query = '') {
-    const wanted = fold(query);
+    const typed = Boolean(query.trim());
+    const ranks = new Map();
     const groups = new Map();
     for (const row of customers) {
       const label = groupLabel(row);
-      const names = [row.name, row.display_name, row.label, ...(row.aliases ?? [])];
-      if (wanted && !names.some(name => fold(name).includes(wanted)) && !fold(label).includes(wanted)) continue;
+      if (typed) {
+        const rank = customerRank(query, [row.name, row.display_name, customerLabel(row), ...(row.aliases ?? [])], label);
+        if (rank === null) continue;
+        ranks.set(row, rank);
+      }
       if (!groups.has(label)) groups.set(label, { label, rows: [] });
       groups.get(label).rows.push(row);
     }
-    const ordered = [...groups.values()].sort((a, b) =>
-      (a.label === unclassified) - (b.label === unclassified) || a.label.localeCompare(b.label, 'vi'));
+    const byRank = (a, b) => (ranks.get(a) ?? 0) - (ranks.get(b) ?? 0);
+    if (typed) for (const group of groups.values()) group.rows.sort(byRank);
+    const ordered = [...groups.values()].sort((a, b) => (typed && byRank(a.rows[0], b.rows[0]))
+      || (a.label === unclassified) - (b.label === unclassified) || a.label.localeCompare(b.label, 'vi'));
     // Chưa khách nào có mặt hàng (DB chưa gán): danh sách phẳng như cũ, không hiện một nhóm "Chưa phân loại" thừa.
     return { groups: ordered, found: ordered.flatMap(group => group.rows),
       labelled: customers.some(row => row.commodity) };
@@ -2612,7 +2650,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
         // Có gõ thì dòng đầu là dòng Enter sẽ mở; chưa gõ thì chưa dòng nào được tô.
         setActive(query ? links()[0] : null);
         document.querySelector('#customer-count').textContent = query && !found.length
-          ? `Không có khách nào khớp “${query}”`
+          ? 'Không tìm thấy khách'
           : query || listAll
             ? `${found.length} khách${found.length > shown.size ? ` · hiện ${shown.size}, gõ thêm để lọc` : ''}`
             : `${customers.length} khách · gõ tên để đổi khách`;
@@ -2626,7 +2664,7 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
           event.preventDefault();
           const all = links(), at = all.findIndex(link => link.classList.contains('is-active'));
           setActive(all[at < 0 ? 0 : Math.min(all.length - 1, Math.max(0, at + (event.key === 'ArrowDown' ? 1 : -1)))]);
-        } else if (event.key === 'Enter') {
+        } else if (event.key === 'Enter' && !event.isComposing) {
           const target = list.querySelector('a.is-active');
           if (target) target.click();
         } else if (event.key === 'Escape' && !inPopover() && search.value) {   // trong hộp đổi khách, Esc đóng hộp (trình duyệt lo)
@@ -3226,7 +3264,7 @@ const SoKhachV7Ctx = (() => {
     shownMonthKey: ['month', 'hàm', 'cols core loc vat', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
     shownMonthCurrent: ['month', 'hàm', 'core', 'tháng sẽ vẽ có phải tháng hiện tại không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07)'],
     monthsAfterRender: ['month', 'hàm', 'core', 'cuộn tới tháng của ?month= và tô chip tháng đang xem sau khi vẽ'],
-    showMonth: ['month', 'hàm', 'edit entry ps sheet', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
+    showMonth: ['month', 'hàm', 'edit entry phone ps sheet', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
     goMonth: ['month', 'hàm', 'loc', 'người bấm sang tháng khác: như showMonth nhưng tháng đang xem còn ô gõ dở thì báo và trả về false'],
     locAfterRender: ['loc', 'hàm', 'core', 'tô dòng và thanh ?loc= sau khi vẽ'],
     locMonths: ['loc', 'hàm', 'month', 'tháng có dòng ?loc= cần xử lý (để tự hiện chi tiết)'],
@@ -3279,6 +3317,7 @@ const SoKhachV7Ctx = (() => {
     priceTableOn: ['price', 'móc', 'core', 'sổ có bảng giá: ô Đơn giá có thể in nhãn "≠ bảng" hay lý do thiếu giá nên cột rộng 136px (SO-GON-08 gói 8)'],
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
     psOpen: ['ps', 'móc', 'loc', 'mở hộp phụ phí phát sinh của một dòng ("trip-12", "legacy-5"), khi mở từ Việc cần làm (QT-01)'],
+    phoneAsks: ['phone', 'hàm', 'ps', 'điện thoại: mở lần lượt khung chi tiết của các cont có phụ phí cần xem; màn rộng trả false'],
     phoneAfterRender: ['phone', 'móc', 'core', 'bảng chuyến ba cột và khung chi tiết trên điện thoại, sau khi vẽ (DIEN-THOAI-CHUYEN-01)'],
   };
   const PARTS = [
@@ -3587,6 +3626,8 @@ globalThis.LichSuCau = (() => {
   let sheet = null;
   let openKey = null;
   let returnFocus = null;
+  // Đang xem lần lượt các cont có phụ phí cần xem (nút ở dải việc): { rows: [{ key, month }], at }. Null là đi theo từng chuyến như thường.
+  let asks = null;
 
   const card = () => root.querySelector?.('#the-so .trip-card') ?? null;
   const labelsOf = box => [...box.querySelectorAll('.ledger-head th')].map(th => th.textContent.trim());
@@ -3631,7 +3672,7 @@ globalThis.LichSuCau = (() => {
         amount.insertAdjacentHTML('beforeend', `<span class="ph-tag ${status}">${TAGS[status]}</span>`);
       }
     }
-    box.querySelector('tr.subtotal > td')?.insertAdjacentHTML('afterbegin', '<span class="ph-only">Cộng tháng, bằng Phát sinh</span>');
+    box.querySelector('tr.subtotal > td')?.insertAdjacentHTML('afterbegin', '<span class="ph-only">Cộng tháng</span>');
     if (openKey) {
       const row = findRow(openKey);
       if (row) fill(row); else close(false);
@@ -3643,8 +3684,12 @@ globalThis.LichSuCau = (() => {
     const at = name => labels.indexOf(name);
     const cells = [...row.cells];
     const unit = at('Đơn giá');
-    const infos = labels.map((label, index) => [label, index]).filter(([label, index]) => index > 1 && index < unit && label !== 'Ngày chuyến')
-      .map(([label, index]) => `<dt>${escape(label)}</dt><dd>${escape(textOf(cells[index]))}</dd>`).join('');
+    // Thông tin chuyến (hãng tàu, shipper, tuyến): ô trống không chiếm dòng, nơi đi và nơi đến gộp một dòng.
+    const info = labels.map((label, index) => [label, index > 1 && index < unit && label !== 'Ngày chuyến' ? textOf(cells[index]) : '–'])
+      .filter(([, value]) => value !== '–');
+    const [from, to] = ['Nơi đi', 'Nơi đến'].map(name => info.find(([label]) => label === name)?.[1]);
+    const infos = (from && to ? [['Tuyến', `${from} → ${to}`], ...info.filter(([label]) => !/^Nơi đ/.test(label))] : info)
+      .map(([label, value]) => `<div class="ph-line"><span>${escape(label)}</span><span>${escape(value)}</span></div>`).join('');
     const status = statusOf(row);
     const last = labels.length - 1;
     // COT-CUOC-TAU-01: DV hải quan, Nội địa nằm trong Đơn giá: đứng ngay dưới Đơn giá, không có dấu cộng.
@@ -3652,11 +3697,10 @@ globalThis.LichSuCau = (() => {
     const lines = labels.map((label, index) => [label, index]).filter(([, index]) => index >= unit);
     const money = [lines[0], ...lines.filter(([, index]) => inPrice(index)), ...lines.slice(1).filter(([, index]) => !inPrice(index))].map(([label, index]) => {
       const value = index === last && status ? TAGS[status] : textOf(cells[index]);
-      if (index === last) return `<div class="ph-line total"><span>=</span><span>${escape(label)}</span><span>${escape(value)}</span></div>`;
-      if (inPrice(index)) return `<div class="ph-line"><span></span><span>trong đó ${escape(label)}</span><span>${escape(value)}</span></div>`;
-      const minus = /^-\d/.test(value);
-      const sign = index === unit ? '' : minus ? '−' : '+';
-      return `<div class="ph-line"><span>${sign}</span><span>${escape(label)}</span><span>${escape(minus ? value.slice(1) : value)}</span></div>`;
+      if (index === last) return `<div class="ph-line total"><span>${escape(label)}</span><span>${escape(value)}${/\d$/.test(value) ? ' đ' : ''}</span></div>`;
+      if (index !== unit && value === '–') return '';   // phí trống: không chiếm dòng
+      if (inPrice(index)) return `<div class="ph-line part"><span>trong đó ${escape(label)}</span><span>${escape(value)}</span></div>`;
+      return `<div class="ph-line"><span>${escape(label)}</span><span>${escape(value.replace(/^-(?=\d)/, '−'))}</span></div>`;
     }).join('');
     const why = row.querySelector('.sheet-why')?.textContent.trim();
     const sheetTag = row.querySelector('.sheet-tag')?.textContent.replace(/^KHÁC:\s*/, '').trim();
@@ -3667,11 +3711,11 @@ globalThis.LichSuCau = (() => {
           : sheetTag ? row.querySelector('.sheet-tag').dataset.note ?? ''
             : rowTag?.classList.contains('review') ? 'Đang chờ kiểm, chưa tính vào nợ.'
               : rowTag?.classList.contains('rejected') ? 'Đã loại, không tính vào nợ.' : '';
-    // Phụ phí phát sinh chưa có trong Thành tiền: màn hẹp không vẽ nhãn ở ô Khác nên nói ở đây.
-    const pending = row.querySelector('.ps-mark')?.dataset.note ?? '';
+    // Phụ phí phát sinh chưa có trong Thành tiền: màn hẹp không vẽ ô Khác nên có một dòng cam ngay dưới Thành tiền.
+    const ask = row.querySelector('.ps-mark')?.dataset;
     const stt = textOf(cells[0]);
-    return { title: textOf(cells[at('Số container')]), sub: `${stt === '–' ? 'Phí lẻ' : `Chuyến ${stt}`} · ${textOf(cells[at('Ngày chuyến')])}`,
-      infos, money, note: [note, pending].filter(Boolean).join(' ') };
+    return { infos, ask: ask ? `<span>${escape(ask.ask)}${ask.sub ? `<small>${escape(ask.sub)}</small>` : ''}</span><b>${escape(ask.sum)}</b>` : '', title: textOf(cells[at('Số container')]),
+      sub: `${stt === '–' ? 'Phí lẻ · ' : ''}${textOf(cells[at('Ngày chuyến')])}`, money, note };
   }
 
   function ensureSheet() {
@@ -3680,15 +3724,15 @@ globalThis.LichSuCau = (() => {
     sheet.className = 'ph-sheet';
     sheet.hidden = true;
     sheet.innerHTML = '<div class="ph-veil" data-ph="close"></div><div class="ph-panel" role="dialog" aria-modal="true" aria-labelledby="ph-title">'
-      + '<div class="ph-grip" aria-hidden="true"></div><div class="ph-head"><div class="ph-name"><h2 id="ph-title" class="ph-title"></h2>'
-      + '<div class="ph-sub"></div></div><button type="button" class="ph-close" data-ph="close" aria-label="Đóng">'
+      + '<div class="ph-grip" aria-hidden="true"></div><div class="ph-head"><h2 id="ph-title" class="ph-title"></h2><button type="button" class="ph-close" data-ph="close" aria-label="Đóng">'
       + '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
-      + '</button></div><dl class="ph-info"></dl><div class="ph-money"></div><p class="ph-note"></p><p class="ph-desk">Sửa chuyến trên máy tính.</p>'
-      + '<div class="ph-nav"><button type="button" data-ph="prev">‹ Chuyến trước</button><button type="button" data-ph="next">Chuyến sau ›</button></div></div>';
+      + '</button></div><div class="ph-sub"></div><div class="ph-money"></div><div class="ph-ask" hidden></div><p class="ph-note"></p><div class="ph-info"></div>'
+      + '<div class="ph-nav"><button type="button" data-ph="prev" aria-label="Chuyến trước"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
+      + '<span class="ph-at" aria-live="polite"></span><button type="button" data-ph="next" aria-label="Chuyến sau"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>';
     sheet.addEventListener('click', event => {
       const act = event.target.closest('[data-ph]')?.dataset.ph;
       if (act === 'close') close(true);
-      else if (act === 'prev' || act === 'next') step(act === 'next' ? 1 : -1);
+      else if (act === 'prev' || act === 'next') (asks ? openAsk(asks.at + (act === 'next' ? 1 : -1)) : step(act === 'next' ? 1 : -1));
     });
     // Esc đóng khung ở bất kỳ đâu khi khung đang mở (tiêu điểm có thể đã rơi về trang khi nút vừa bấm bị tắt).
     document.addEventListener('keydown', event => {
@@ -3710,8 +3754,15 @@ globalThis.LichSuCau = (() => {
     note.hidden = !view.note;
     const rows = [...card().querySelectorAll('tr.ph-row')];
     const index = rows.indexOf(row);
-    box.querySelector('[data-ph="prev"]').disabled = index <= 0;
-    box.querySelector('[data-ph="next"]').disabled = index < 0 || index >= rows.length - 1;
+    const at = asks ? asks.at : index, count = asks ? asks.rows.length : rows.length;
+    const ask = box.querySelector('.ph-ask');
+    ask.hidden = !view.ask;
+    ask.innerHTML = view.ask;
+    box.querySelector('.ph-at').textContent = `${asks ? 'Cần xem' : 'Chuyến'} ${at + 1}/${count}`;
+    box.querySelector('.ph-nav').hidden = count < 2;
+    const [prev, next] = ['prev', 'next'].map(name => box.querySelector(`[data-ph="${name}"]`));
+    prev.disabled = at <= 0;
+    next.disabled = at < 0 || at >= count - 1;
     if (!box.hidden && document.activeElement?.disabled) box.querySelector('.ph-close').focus();
     openKey = keyOf(row) ?? `index:${index}`;
   }
@@ -3724,7 +3775,28 @@ globalThis.LichSuCau = (() => {
     sheet.querySelector('.ph-close').focus();
   }
 
+  // Mở khung của cont thứ `at` trong các cont cần xem, sang đúng tháng của cont đó trước. Không thấy hàng thì trả false, khung giữ nguyên.
+  function openAsk(at) {
+    const item = asks?.rows[at];
+    if (!item) return false;
+    ctx.showMonth(item.month);
+    const row = root.querySelector(`tr.ph-row[data-row="${CSS.escape(item.key)}"]`);
+    if (!row) return false;
+    asks.at = at;
+    row.scrollIntoView({ block: 'center' });
+    if (sheet && !sheet.hidden) { returnFocus = row; fill(row); } else open(row);
+    return true;
+  }
+  function phoneAsks(rows) {
+    if (!narrow()) return false;
+    asks = { rows, at: 0 };
+    if (openAsk(0)) return true;
+    asks = null;
+    return false;
+  }
+
   function close(back) {
+    asks = null;
     if (!sheet || sheet.hidden) { openKey = null; return; }
     sheet.hidden = true;
     openKey = null;
@@ -3755,7 +3827,7 @@ globalThis.LichSuCau = (() => {
   root.addEventListener('keydown', intercept, true);
   media?.addEventListener?.('change', () => { if (!narrow()) close(false); });
 
-  Object.assign(ctx, { phoneAfterRender });
+  Object.assign(ctx, { phoneAfterRender, phoneAsks });
 };
 ;
 /* Sổ khách V7 bản live — Lịch sử thay đổi: mỗi sự kiện một dòng "giờ · người làm · câu", ghi chú/lý do chỉ hiện khi có,
@@ -6253,7 +6325,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
       bar.innerHTML = (lost ? '<span class="presence-lost">Không thấy được người khác</span>' : '') + sorted.map(person => {
         const text = `${person.name} · ${where(person)}`;
         return `<button type="button" class="presence-avatar${sameBook(person) ? '' : ' away'}" data-person="${esc(person.id)}" style="--pc:${COLORS[person.color % COLORS.length]}" aria-label="${esc(text)}">${esc(person.name.slice(0, 1).toUpperCase())}<span class="presence-tip" aria-hidden="true">${esc(text)}</span></button>`;
-      }).join('');
+      }).join('') + (sorted.length > 3 ? `<span class="presence-more" title="${esc(sorted.slice(3).map(person => person.name).join(', '))}">+${sorted.length - 3}</span>` : '');
       decorate();
     }
 
@@ -10478,7 +10550,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       cell.removeAttribute('role');   // cả ô là nút trả lời: Tab dừng một lần ở nút, không dừng thêm ở ô
       cell.setAttribute('tabindex', '-1');
       cell.insertAdjacentHTML('beforeend', `<button type="button" class="ps-mark" data-ps-row="${escape(key)}" data-tip="${escape(tip)}&#10;Bấm để trả lời" data-tip-align="end" `
-        + `data-note="${escape(views[0].note ?? `${views[0].title}.`)}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
+        + `data-ask="${escape(views[0].title)}" data-sum="${escape(views[0].sum === '–' ? '' : views[0].sum)}" data-sub="${escape(views.length > 1 ? tip : items[0].status === 'TOTAL_DIFF' ? views[0].sub : '')}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
         + `aria-label="Phụ phí phát sinh cần xem, ${escape(lower(tip))}: ${escape(items[0].container ?? '')}"></button>`);
     }
   }
@@ -10687,9 +10759,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const conts = new Set(review.filter(item => item.target_kind).map(rowKey)).size;
     if (!loose && psView === 'review') psView = null;
     const toggle = ps.unavailable ? '<span class="ps-unavailable">Chưa đọc được bảng PS; nút tách phụ phí tạm ẩn tới lần đọc sau.</span>'
-      : review.length ? (placed ? `<span><i class="ps-key" aria-hidden="true"></i><strong>${conts}</strong> cont có phụ phí phát sinh cần xem</span>`
+      : review.length ? (placed ? `<span><i class="ps-key" aria-hidden="true"></i><strong>${conts}</strong> cont có phụ phí <span class="ps-wide">phát sinh </span>cần xem</span>`
         + (conts > 1 || listOpen ? `<button type="button" class="ps-list-open" aria-haspopup="dialog" aria-expanded="${listOpen}">Xem danh sách</button>` : '')
-        + `<button type="button" class="ps-next">Đến cont${conts > 1 ? ' tiếp' : ''}</button>` : '')
+        + `<button type="button" class="ps-next"><span class="ps-wide">Đến cont${conts > 1 ? ' tiếp' : ''}</span><span class="ph-only">Xem</span></button>` : '')
         + (loose ? `${placed ? '<span class="ps-sep">·</span>' : ''}<span>${loose} dòng phụ phí phát sinh không gắn chuyến</span> <button type="button" class="ps-review-toggle" aria-expanded="${psView === 'review'}">${psView === 'review' ? 'Đóng' : 'Xem'}</button>` : '') : '';
     if (toggle) bar.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', `<div class="price-strip ps-strip">${toggle}</div>`);
     anchor.insertAdjacentHTML('afterend', panel(ps));
@@ -10703,6 +10775,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       // Lần lượt từng chuyến có câu hỏi: mở đúng tháng, cuộn tới hàng, con trỏ vào nút trả lời.
       const keys = [...asked.byRow.values()].map(items => items[0]);
       if (!keys.length) return;
+      // Điện thoại chỉ để xem: mở khung chi tiết của từng cont, không có hộp trả lời.
+      if (ctx.phoneAsks?.(keys.map(entry => ({ key: rowKey(entry), month: monthKey(entry.month) })))) return;
       const item = keys[nextJump++ % keys.length];
       const row = rowOf(item);
       if (!row) { showNotice(`Không thấy chuyến ${item.container ?? ''} trên sổ đang xem.`); return; }
@@ -12476,7 +12550,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // SK-G5 (audit 25/11/2026): tháng chưa có phiếu nói một lần, đúng chỗ của "· 3 phiếu"; dòng dưới chỉ còn phiếu đã hủy, nếu có.
     const payCount = legacy.filter(line => line.receipt).length + receipts.filter(row => row.voided_by_event == null).length;
     const payBlock = `<tr class="month-pay"><td colspan="${columns.count()}"><div class="pay-block">`
-      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count">· ${payCount ? `${payCount} phiếu` : 'chưa có phiếu'}</span></div>`
+      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count"><i class="ph-dot">· </i>${payCount ? `${payCount} phiếu` : 'chưa có phiếu'}</span></div>`
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
       + '<colgroup><col class="pay-date-col"><col class="pay-method-col"><col class="pay-amount-col"><col class="pay-ref-col"><col class="pay-alloc-col"><col class="pay-act-col"></colgroup>'
       // SO-GON-08 (25): tiêu đề cột nói một lần cho cả bảng, dòng phiếu không lặp chữ "Trừ nợ".
@@ -12491,7 +12565,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     const jumbled = sheetStt.some((value, index) => index > 0 && value < sheetStt[index - 1]);
     const web = trips.filter(row => !row.deleted).length;
     const order = jumbled ? ` <span class="stt-order" title="Dòng xếp đúng thứ tự trên sổ gốc, STT cũng là số sổ gốc đã đánh. Bảng có đủ ${sttBase} dòng sổ gốc${web ? ` và ${web} chuyến trên web` : ''}.">· STT nhảy số theo sổ gốc, không thiếu dòng</span>` : '';
-    const heading = `<h3>Chuyến trong tháng <span>· ${sttBase + web} chuyến</span>${order}</h3>`;
+    const heading = `<h3>Chuyến trong tháng <span><i class="ph-dot">· </i>${sttBase + web} chuyến</span>${order}</h3>`;
     // SO-GON-07: tháng hiện tại hiện đủ cột phụ phí riêng, tháng cũ ẩn cột trống; bấm nút thì mọi tháng theo lựa chọn đó tới khi tải lại.
     // Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
     const feeToggle = !ctx.feeEmpty ? ''
@@ -12606,8 +12680,17 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   function showMonth(key) {
     if (!key || lastOpen === key) return false;
     selected = key;
+    keepMonth(key);
     redraw();
     return true;
+  }
+  // Tháng đang xem nằm trên địa chỉ để F5, Back hay gửi link vẫn đúng tháng. Tham số của đúng một chuyến thì bỏ: giữ lại thì lần
+  // mở sau theo tháng của chuyến đó, không theo tháng vừa chọn.
+  function keepMonth(key) {
+    const query = new URLSearchParams(location.search);
+    query.set('month', key);
+    for (const name of ['chuyen', 'nguon', 'cont', 'mo']) query.delete(name);
+    try { window.history.replaceState(window.history.state, '', `${location.pathname}?${query}`); } catch { /* trình duyệt chặn thì chỉ mất chỗ nhớ */ }
   }
   // Người bấm sang tháng khác (chip, "Xem T7/2026" của ?loc=): tháng đang xem còn ô gõ dở thì báo và đứng yên, trả về false.
   function goMonth(key) {
@@ -12868,8 +12951,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     // Hai sổ trùng nhãn thì nhãn có thêm " · sổ <id>" (customerLabels): giữ phần đó để phân biệt.
     const shown = name && label.startsWith(`${name} · `) ? `${name}${/ · sổ \d+$/.exec(label)?.[0] ?? ''}` : label;
     return '<div class="page-who"><button type="button" class="customer-switch" popovertarget="customer-picker" title="Đổi sang khách khác">'
-      // data-hoi-dap-khach: ô chat Hỏi đáp đọc tên này để gợi ý câu hỏi về đúng khách đang mở (HOI-WEB-01 mục 8).
-      + `<span><span class="page-name" role="heading" aria-level="1" data-hoi-dap-khach>${escape(shown)}</span>${goods(row)}</span>`
+      + `<span><span class="page-name" role="heading" aria-level="1">${escape(shown)}</span>${goods(row)}</span>`
       + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>';
   }
 
@@ -14011,806 +14093,8 @@ if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;
       const expanded = topbar.classList.toggle('expanded');
       menuToggle.setAttribute('aria-expanded', String(expanded));
     });
+    // Điện thoại: bấm phần trang tối cạnh menu (::after của .topbar) thì đóng, như app-nav.js.
+    topbar?.addEventListener('click', event => event.target === topbar && event.clientX > 240 && topbar.classList.contains('expanded') && menuToggle.click());
     initLive();
   } else render();
-})();
-;
-/* Chữ của ô chat Hỏi đáp (HOI-WEB-01 mục 8): hàm thuần, không đụng DOM, để hoi-dap.js vẽ và test Node gọi thẳng.
- *
- * phanTich(text): câu trả lời của bot là chữ thường (bot viết cho Zalo), tách thành khối để vẽ dễ đọc:
- *   - dòng "1. …" / "2) …" liền nhau thành danh sách đánh số (giữ đúng số bot viết);
- *   - dòng "- …" / "• …" / "* …" liền nhau thành danh sách gạch đầu dòng;
- *   - dòng khác mỗi dòng một đoạn; dòng trống tạo khoảng cách lớn hơn trước đoạn sau.
- *   Trong mỗi dòng, số tiền ("1.234.567 đ", "0 đ", "1.000 đồng") và chữ bọc **…** thành đoạn in đậm.
- *   Kết quả chỉ là chữ và cờ: hoi-dap.js gán bằng textContent, không bao giờ thành HTML.
- * goiY(trang, khach): câu gợi ý ở khung trống theo trang đang mở; trang có tên khách thì câu ghi rõ tên (bot không biết trang
- *   đang mở sổ nào, câu hỏi phải tự đủ nghĩa). Câu nào cũng phải là câu bot tra được bằng công cụ của mọi vai trò (QUYEN-01).
- * gio(ms): giờ:phút theo giờ Việt Nam (DATE-01) để ghi dưới câu hỏi. ngay(ms): "dd/mm/yyyy" theo giờ Việt Nam. ngaySo(ms): số
- *   thứ tự ngày theo giờ Việt Nam (UTC+7, không đổi giờ), để so "hôm nay", "hôm qua" (lịch sử cuộc hỏi, HOI-MAN-01 mục 7). */
-(() => {
-  'use strict';
-  const SO = /^\s*(\d{1,3})[.)]\s+(.*)$/;
-  const GACH = /^\s*[-•*–]\s+(.*)$/;
-  // Số tiền: nhóm nghìn bằng dấu chấm, theo sau là đ/đồng (không dính chữ khác: "đơn", "đồng hồ" vẫn là đ + chữ nên phải chặn).
-  const TIEN = /-?\d{1,3}(?:\.\d{3})*\s?(?:đồng|đ)(?![\p{L}\p{M}])/gu;
-  const DAM = /\*\*([^*\n]+)\*\*/g;
-
-  // Một dòng → các đoạn { chu, dam }. Chữ **…** in đậm (bỏ dấu sao); số tiền in đậm, đánh dấu `tien` để dùng chữ số cùng độ rộng.
-  function doan(line) {
-    const out = [];
-    const push = (chu, dam = false, tien = false) => {
-      if (!chu) return;
-      const last = out.at(-1);
-      if (last && !dam && !last.dam) last.chu += chu; else out.push({ chu, dam, tien });
-    };
-    let at = 0;
-    for (const match of line.matchAll(DAM)) {
-      tachTien(line.slice(at, match.index), push);
-      push(match[1], true);
-      at = match.index + match[0].length;
-    }
-    tachTien(line.slice(at), push);
-    return out;
-  }
-
-  function tachTien(text, push) {
-    let at = 0;
-    for (const match of text.matchAll(TIEN)) {
-      push(text.slice(at, match.index));
-      push(match[0], true, true);
-      at = match.index + match[0].length;
-    }
-    push(text.slice(at));
-  }
-
-  function phanTich(text) {
-    const blocks = [];
-    let cach = false;
-    for (const raw of String(text ?? '').replace(/\r\n?/g, '\n').split('\n')) {
-      if (!raw.trim()) { cach = blocks.length > 0; continue; }
-      const so = SO.exec(raw), gach = so ? null : GACH.exec(raw);
-      const loai = so ? 'ol' : gach ? 'ul' : 'p';
-      const muc = so ? { so: Number(so[1]), doan: doan(so[2]) } : { doan: doan(gach ? gach[1] : raw.trim()) };
-      const last = blocks.at(-1);
-      if (loai !== 'p' && last?.loai === loai && !cach) last.muc.push(muc);
-      else blocks.push(loai === 'p' ? { loai, doan: muc.doan, cach } : { loai, muc: [muc], cach });
-      cach = false;
-    }
-    return blocks;
-  }
-
-  const CHUNG = ['Khách nào đang nợ nhiều nhất?', 'Tháng này thu được bao nhiêu tiền?', 'Bao nhiêu khách đang quá hạn?'];
-  const NO = ['Khách nào đang nợ nhiều nhất?', 'Bao nhiêu khách đang quá hạn?', 'Nợ trễ trên 3 tháng tổng bao nhiêu?'];
-  const THEO_TRANG = {
-    'bang-thu': ['Hôm nay thu được bao nhiêu tiền?', 'Tháng này thu được bao nhiêu tiền?', 'Tháng trước thu được bao nhiêu tiền?'],
-    'dashboard-v7': NO,
-    'cong-no-theo-thang': NO,
-    'doi-no': NO,
-    'bao-cao-thang': ['Tháng này bao nhiêu chuyến theo booking, Sheet và web?', 'Tháng này web còn thiếu chuyến nào?',
-      'Tháng trước bao nhiêu chuyến theo booking, Sheet và web?'],
-    // Màn chào của trang Hỏi đáp (HOI-MAN-01): bốn câu chung, mọi vai trò tra được.
-    'hoi-dap': ['Khách nào đang nợ nhiều nhất?', 'Tháng này thu được bao nhiêu tiền?', 'Bao nhiêu khách đang quá hạn?',
-      'Nợ trễ trên 3 tháng tổng bao nhiêu?'],
-  };
-
-  // `trang`: tên file trang không đuôi (so-khach-v7-live); `khach`: tên sổ đang mở như đầu trang ghi, rỗng nếu không có.
-  function goiY(trang, khach) {
-    const ten = String(khach ?? '').trim();
-    if (ten) return [`${ten} còn nợ bao nhiêu, quá hạn bao nhiêu?`, `${ten} trả tiền lần cuối khi nào?`, `${ten} hứa trả khi nào?`];
-    return THEO_TRANG[trang] ?? CHUNG;
-  }
-
-  const GIO = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false });
-  const gio = ms => (Number.isFinite(ms) ? GIO.format(ms) : '');
-  const NGAY = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
-  const ngay = ms => (Number.isFinite(ms) ? NGAY.format(ms) : '');
-  const ngaySo = ms => Math.floor((ms + 7 * 3600 * 1000) / 86_400_000);
-
-  const api = { phanTich, goiY, gio, ngay, ngaySo };
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  else globalThis.HoiDapChu = api;
-})();
-;
-/* Phần chung của Hỏi đáp (HOI-WEB-01, HOI-MAN-01): phiên hỏi và cách vẽ chữ trả lời, cho khung nổi (hoi-dap.js) và trang
- * Hỏi đáp (hoi-dap-trang.js). Hai nơi đọc cùng một phiên trong sessionStorage của tab, nên mở trang Hỏi đáp từ khung nổi (hay
- * quay lại trang khác) vẫn là một cuộc hỏi: lịch sử 30 dòng, câu đang tra vẫn nhận được trả lời. Đóng tab là hết.
- *
- * Câu hỏi đi qua API (POST /api/v7/hoi) tới bộ não bot hỏi đáp trên máy chủ; phiên hỏi lại kết quả theo mã
- * (GET /api/v7/hoi/tra-loi), mỗi lượt máy chủ chờ tối đa 15 giây. "Thôi chờ" ngừng hỏi lại câu đang tra và hủy lượt đang chờ;
- * câu về muộn bị bỏ. "Báo sai" (POST /api/v7/hoi/bao-sai) chỉ cho câu đã trả lời. Không ghi gì lên sổ.
- *
- * Lịch sử cuộc hỏi (HOI-MAN-01 mục 7): mỗi cuộc có mã (`state.cuoc`, 16 hex, đặt ở câu đầu) gửi kèm từng câu; bộ não giữ ngữ cảnh
- * theo cuộc và lưu cuộc theo login, trang Hỏi đáp liệt kê ở thanh bên trái (hoi-dap-cuoc.js). "Cuộc mới" bỏ mã và về màn chào,
- * cuộc cũ vẫn còn trong danh sách. `openChat` thay cuộc trong tab bằng một cuộc đã lưu.
- *
- * Bước tra (6/12/2026): lượt hỏi lại gửi số bước đã thấy (`&buoc=N`); bot gọi công cụ mới thì máy chủ trả ngay danh sách tên công
- * cụ, trang hiện dần "Tìm sổ khách", "Xem nợ của khách"… như khung chat của Claude Code. `buocTen` đổi tên công cụ ra lời thường.
- * Phần nghĩ (HOI-MAN-01 mục 6): lượt hỏi lại gửi thêm số đoạn nghĩ đã thấy (`&nghi=M`); câu đang tra và câu trả lời giữ các đoạn
- * { sau, chu } (chữ đã che số ở máy chủ) để trang Hỏi đáp xen giữa các bước (hoi-dap-nghi.js); khung nổi không vẽ.
- *
- * Chữ trả lời luôn gán bằng textContent, không HTML: hoi-dap-chu.js chỉ tách chữ thành đoạn, danh sách và số tiền in đậm.
- * Cần cong-no-net.js và hoi-dap-chu.js nạp trước. Mỗi lần phiên đổi (câu mới, câu trả lời, lỗi) thì gọi các hàm đã đăng ký `on`;
- * có bước tra mới thì gọi các hàm đăng ký `onStep` (vẽ tại chỗ, không vẽ lại cả khung để chỗ cuộn giữ nguyên). */
-globalThis.HoiDapChung = (() => {
-  'use strict';
-  const KEY = 'hoi-dap-v1';
-  const MAX_ITEMS = 30;
-  const MAX_QUESTION = 1000;
-  const STALE_MS = 10 * 60 * 1000;          // máy chủ giữ câu trả lời 10 phút
-  const LINK = /^\/[a-z0-9-]+\.html(\?[A-Za-z0-9_.~%&=+-]*)?$/;
-  const ERRORS = new Set(['loi', 'error']);
-  const MAX_STEPS = 40;
-  const MAX_THINKS = 24;                     // đoạn nghĩ mỗi câu, như máy chủ
-  const MAX_THINK_CHARS = 1000;
-  const TOOL = /^[a-z_]{1,40}$/;
-  const CHAT = /^[0-9a-f]{16}$/;
-  // Tên công cụ của bot (tools/zalo_bot) → việc nó làm, bằng lời người dùng quen. Tên lạ thì "Tra thêm".
-  const STEP_WORDS = {
-    tim_khach: 'Tìm sổ khách', tong_quan: 'Xem tổng quan nợ', danh_sach_khach: 'Lọc danh sách khách nợ', no_khach: 'Xem nợ của khách',
-    no_theo_thang: 'Xem nợ theo tháng', so_khach_thang: 'Mở sổ khách theo tháng', lich_su_so: 'Xem lịch sử sửa sổ', bang_gia: 'Xem bảng giá',
-    bang_thu: 'Xem phiếu thu', hua_tra: 'Xem hứa trả', bao_cao_thang: 'Xem báo cáo tháng', lan_cuoi_noi_chuyen: 'Xem lần nhắn gần nhất',
-    tim_container: 'Tìm container', tra_tai_lieu: 'Tra quy tắc trong tài liệu', viec_da_lam: 'Xem việc đã làm', may_chay: 'Xem máy chạy',
-    doi_xe: 'Xem đội xe', thu_chi: 'Xem thu chi', nhat_ky_web: 'Xem nhật ký web', viec_can_lam: 'Xem việc cần làm', tinh: 'Tính số',
-    dung_man: 'Dựng màn', man_co_san: 'Tra và dựng màn', viec_web: 'Xem bảng theo dõi việc', nguoi_dung_web: 'Xem ai dùng web', loai_phu_phi: 'Xem loại phụ phí',
-    doc_anh: 'Đọc ảnh gửi kèm', phieu_thu_nhap: 'Soạn phiếu thu nháp', mo_dung_cho: 'Đặt nút mở đúng chỗ',
-  };
-  const buocTen = name => (Object.hasOwn(STEP_WORDS, name) ? STEP_WORDS[name] : 'Tra thêm');
-  const cleanSteps = list => (Array.isArray(list) ? list.filter(name => typeof name === 'string' && TOOL.test(name)).slice(0, MAX_STEPS) : []);
-  // Đoạn nghĩ máy chủ gửi → [{ sau, chu }] đúng khuôn, theo thứ tự `sau` (sort ổn định: đoạn cùng chỗ giữ thứ tự về).
-  const cleanThinks = list => (Array.isArray(list) ? list
-    .filter(item => item && Number.isInteger(item.sau) && item.sau >= 0 && item.sau <= MAX_STEPS && typeof item.chu === 'string' && item.chu.trim())
-    .slice(0, MAX_THINKS)
-    .map(item => ({ sau: item.sau, chu: item.chu.trim().slice(0, MAX_THINK_CHARS) }))
-    .sort((a, b) => a.sau - b.sau) : []);
-  // Phiếu thu nháp bot soạn (HOI-LAM-01 mục 1) → [{ khach_id, ten, so_tien_vnd, ngay, tham_chieu }] đúng khuôn, tối đa 4.
-  const cleanDrafts = list => (Array.isArray(list) ? list.filter(item => item?.loai === 'phieu_thu' && Number.isInteger(item.khach_id)
-      && item.khach_id > 0 && typeof item.ten === 'string' && item.ten.trim() && /^[1-9]\d{0,12}$/.test(item.so_tien_vnd ?? '')
-      && (item.ngay === null || /^\d{4}-\d\d-\d\d$/.test(item.ngay ?? '')) && typeof item.tham_chieu === 'string')
-    .slice(0, 4).map(item => ({ khach_id: item.khach_id, ten: item.ten.trim().slice(0, 200), so_tien_vnd: item.so_tien_vnd,
-      ngay: item.ngay, tham_chieu: item.tham_chieu.slice(0, 500) })) : []);
-  // Nút mở đúng chỗ bot đặt (HOI-LAM-01 mục 4) → [{ nhan, link }] đúng khuôn, tối đa 3, link là trang của chính web như nút Mở trang.
-  const cleanOpens = list => (Array.isArray(list) ? list.filter(item => typeof item?.nhan === 'string' && item.nhan.trim()
-      && LINK.test(item.link ?? '')).slice(0, 3).map(item => ({ nhan: item.nhan.trim().slice(0, 120), link: item.link })) : []);
-  // Bấm "Mở sổ để ghi": để phiếu nháp ở sessionStorage rồi mở Sổ khách của sổ đó với ?ghi-phieu=1. Sổ khách (so-khach-v7-entry-ui.js,
-  // PHIEU-WEB-01 mục 4) mở khung Ghi phiếu thu, điền sẵn, ghi rõ là từ Hỏi đáp; người tự kiểm rồi bấm Ghi. Nháp dùng một lần, 15 phút.
-  function moPhieu(draft) {
-    try {
-      sessionStorage.setItem('webdebit:phieu-nhap', JSON.stringify({ customerId: draft.khach_id, date: draft.ngay ?? '',
-        amount: draft.so_tien_vnd, reference: draft.tham_chieu, at: Date.now(), nguon: 'hoi-dap' }));
-    } catch { /* không lưu được thì vẫn mở sổ, khung trống */ }
-    location.assign(`/so-khach-v7-live.html?customer=${encodeURIComponent(draft.khach_id)}&ghi-phieu=1`);
-  }
-  const net = globalThis.CongNoNet;
-  const chu = globalThis.HoiDapChu;
-  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const state = load();
-  const listeners = new Set();
-  const stepListeners = new Set();
-  const flagging = new Set();                // mã câu đang gửi "Báo sai"
-  let polling = false;
-  let waitAbort = null;                      // lượt GET câu trả lời đang chờ: Thôi chờ hủy nó ngay
-  // Ảnh gửi kèm (HOI-MAN-01 mục 9) chỉ ở bộ nhớ trang, không vào sessionStorage: câu hỏi chỉ mang cờ `anh`. `thumbs`: câu hỏi → ảnh
-  // nhỏ để vẽ; `lastImage`: ảnh của câu gửi gần nhất, để Hỏi lại gửi lại đúng ảnh (tải lại trang thì mất, phải chọn lại ảnh).
-  const thumbs = new WeakMap();
-  let lastImage = null;
-
-  // `open`, `big`: khung nổi mở không, phóng to không (trang Hỏi đáp không dùng). `pending`: câu đang tra { question, at, ma, buoc, nghi }.
-  // `cuoc`: mã cuộc đang hỏi, null khi chưa hỏi câu nào (câu đầu đặt mã mới).
-  function load() {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(KEY));
-      if (saved && Array.isArray(saved.items)) {
-        return { open: saved.open === true, big: saved.big === true, items: saved.items.slice(-MAX_ITEMS), pending: saved.pending ?? null,
-          cuoc: CHAT.test(saved.cuoc ?? '') ? saved.cuoc : null };
-      }
-    } catch { /* sessionStorage tắt hoặc dữ liệu hỏng: bắt đầu trống */ }
-    return { open: false, big: false, items: [], pending: null, cuoc: null };
-  }
-
-  // Mã cuộc mới: 8 byte ngẫu nhiên viết hex. Chỉ để nhận ra cuộc của chính login này trên máy chủ, không phải bí mật.
-  function newChatId() {
-    const bytes = new Uint8Array(8);
-    crypto.getRandomValues(bytes);
-    return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-  }
-
-  function save() {
-    state.items = state.items.slice(-MAX_ITEMS);
-    try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch { /* đầy hoặc bị tắt: vẫn chạy trong trang này */ }
-  }
-
-  function changed() {
-    for (const listener of listeners) listener();
-  }
-
-  function fail(question, message) {
-    const image = Boolean(state.pending?.anh);
-    state.pending = null;
-    state.items.push({ k: 'a', text: message, error: true, retry: question, ...(image ? { anh: true } : {}) });
-    save();
-    changed();
-  }
-
-  function giveUp() {
-    const pending = state.pending;
-    if (!pending) return;
-    state.pending = null;
-    waitAbort?.abort();
-    state.items.push({ k: 'a', text: 'Đã thôi chờ câu này. Bấm Hỏi lại để hỏi lần nữa.', thoi: true, retry: pending.question,
-      ...(pending.anh ? { anh: true } : {}) });
-    save();
-    changed();
-  }
-
-  // `again`: Hỏi lại câu vừa lỗi; câu hỏi đã có trong lịch sử nên không thêm lần nữa (nút Hỏi lại tự bỏ dòng lỗi trước khi gọi).
-  // `pin`: mã màn đã ghim (HOI-MAN-01 mục 5): `question` chỉ là dòng hiện trong cuộc hỏi, máy chủ tra lại màn đó; lỗi thì không có
-  // nút Hỏi lại (gửi dòng đó như câu hỏi là sai), câu trả lời mang mã ghim để nút Ghim biết màn này đã ghim.
-  // `image`: ảnh gửi kèm { loai, du_lieu, url } (hoi-dap-anh.js).
-  async function send(question, again = false, pin = null, image = null) {
-    question = String(question ?? '').trim().slice(0, MAX_QUESTION);
-    if (!question || state.pending) return;
-    image = !pin && image?.du_lieu ? image : null;
-    if (!again) {
-      const asked = { k: 'q', text: question, at: Date.now(), ...(image ? { anh: true } : {}) };
-      if (image?.url) thumbs.set(asked, image.url);
-      state.items.push(asked);
-    }
-    lastImage = image;
-    state.cuoc ??= newChatId();   // câu đầu của cuộc: đặt mã, bộ não lưu cuộc theo mã này
-    const cuoc = state.cuoc;
-    const mine = { question: pin ? null : question, at: Date.now(), ma: null, buoc: [], nghi: [], ghim: pin, ...(image ? { anh: true } : {}) };
-    state.pending = mine;
-    save();
-    changed();
-    try {
-      const body = pin ? await net.postJson('/api/v7/hoi/ghim/mo', { id: pin, cuoc }, { what: 'màn đã ghim' })
-        : await net.postJson('/api/v7/hoi', { cau_hoi: question, cuoc, ...tier(), ...(image ? { anh: { loai: image.loai, du_lieu: image.du_lieu } } : {}) },
-          { what: 'câu hỏi' });
-      if (state.pending !== mine) return;   // đã bấm Thôi chờ trong lúc gửi
-      mine.ma = body.ma;
-      save();
-      poll();
-    } catch (error) {
-      if (state.pending === mine) fail(mine.question, net.messageOf(error, 'Chưa gửi được câu hỏi. Bấm Hỏi lại.'));
-    }
-  }
-
-  // Ảnh nhỏ của một câu hỏi đã gửi trong trang này (null nếu không có hay đã tải lại trang); ảnh để Hỏi lại câu có ảnh.
-  const anhCua = item => thumbs.get(item) ?? null;
-  const anhCuoi = () => lastImage;
-
-  // Mức model quản lý chọn trên trang Hỏi đáp (hoi-dap-quan-ly.js, HOI-MAN-01 mục 8); khung nổi không nạp file đó: "Thường".
-  function tier() {
-    const chosen = globalThis.HoiDapQuanLy?.muc?.();
-    return chosen ? { model: chosen } : {};
-  }
-
-  async function poll() {
-    if (polling) return;
-    polling = true;
-    let misses = 0;
-    try {
-      while (state.pending?.ma) {
-        const { ma, question, ghim } = state.pending;
-        const seen = cleanSteps(state.pending.buoc).length;
-        const thought = cleanThinks(state.pending.nghi).length;
-        waitAbort = new AbortController();
-        try {
-          const body = await net.fetchJson(`/api/v7/hoi/tra-loi?ma=${encodeURIComponent(ma)}&buoc=${seen}&nghi=${thought}`,
-            { what: 'câu trả lời', signal: waitAbort.signal });
-          if (state.pending?.ma !== ma) continue;   // đã thôi chờ (hay đã hỏi câu khác): bỏ câu về muộn
-          misses = 0;
-          const steps = cleanSteps(body.buoc);
-          const thinks = cleanThinks(body.nghi);
-          if (!body.xong) {
-            if (steps.length > seen || thinks.length > thought) {   // bot vừa gọi công cụ hay vừa nghĩ: vẽ rồi hỏi lại ngay
-              if (steps.length > seen) state.pending.buoc = steps;
-              if (thinks.length > thought) state.pending.nghi = thinks;
-              save();
-              for (const listener of stepListeners) listener();
-              continue;
-            }
-            await sleep(500);   // máy chủ đã chờ tới 15 giây; khi nó trả ngay (đông người) thì nghỉ chút
-            continue;
-          }
-          const askedAt = state.pending.at;
-          const doneSteps = steps.length ? steps : cleanSteps(state.pending.buoc);
-          const doneThinks = thinks.length ? thinks : cleanThinks(state.pending.nghi);
-          const image = Boolean(state.pending.anh);
-          state.pending = null;
-          const error = ERRORS.has(body.ket_qua);
-          state.items.push({ k: 'a', text: String(body.tra_loi ?? ''), notes: Array.isArray(body.ghi_chu) ? body.ghi_chu.map(String) : [],
-            link: LINK.test(body.mo ?? '') ? body.mo : null, error, retry: error ? question : null,
-            ...(error && image ? { anh: true } : {}),   // Hỏi lại câu có ảnh phải gửi lại ảnh
-            ma: body.ket_qua === 'answered' ? ma : null,   // chỉ câu đã trả lời mới báo sai được
-            tra: Math.max(0, Date.now() - askedAt),   // mili giây từ lúc gửi tới lúc nhận: trang Hỏi đáp ghi "Đã tra · N giây"
-            buoc: error ? [] : doneSteps,              // tên công cụ bot đã gọi: trang Hỏi đáp mở lại được danh sách bước
-            nghi: error ? [] : doneThinks,             // đoạn nghĩ (đã che số): trang Hỏi đáp xen giữa các bước
-            man: !error && body.man && typeof body.man === 'object' ? body.man : null,   // màn bot dựng (HOI-MAN-01 mục 4), trang vẽ
-            viec: body.ket_qua === 'answered' ? cleanDrafts(body.viec) : [],   // phiếu thu nháp (HOI-LAM-01 mục 1): chỉ câu đã trả lời
-            moThem: body.ket_qua === 'answered' ? cleanOpens(body.mo_them) : [],   // nút mở đúng chỗ (HOI-LAM-01 mục 4)
-            ghim: body.ket_qua === 'answered' && ghim ? ghim : null,   // màn mở từ danh sách ghim
-            chiPhi: body.chi_phi && typeof body.chi_phi === 'object' ? body.chi_phi : null });   // chỉ quản lý: hoi-dap-quan-ly.js vẽ
-          save();
-          changed();
-        } catch (error) {
-          if (state.pending?.ma !== ma) continue;
-          if (error.status === 404) { fail(question, 'Máy chủ vừa khởi động lại nên mất câu này. Bấm Hỏi lại.'); return; }
-          misses += 1;
-          if (misses >= 3) { fail(question, net.messageOf(error, 'Chưa nhận được câu trả lời. Bấm Hỏi lại.')); return; }
-          await sleep(3000);
-        }
-      }
-    } finally {
-      polling = false;
-      waitAbort = null;
-    }
-  }
-
-  // Cuộc mới: về màn chào với mã cuộc trống (câu sau đặt mã mới, bộ não bắt đầu ngữ cảnh mới). Cuộc vừa rồi vẫn lưu ở máy chủ.
-  function startOver() {
-    if (state.pending) return;
-    state.items = [];
-    state.cuoc = null;
-    save();
-    changed();
-  }
-
-  // Một lượt đã lưu (GET /api/v7/hoi/cuoc/xem) → câu hỏi và câu trả lời như lúc vừa về. `luc` của câu trả lời là lúc nhận:
-  // trang Hỏi đáp dựa vào đó để không cho Báo sai câu quá một ngày (máy chủ chỉ nhận trong một ngày).
-  function fromTurn(turn) {
-    const asked = Number.isFinite(turn?.luc) ? turn.luc : null;
-    const took = Number.isFinite(turn?.tra) ? Math.max(0, turn.tra) : 0;
-    const error = ERRORS.has(turn?.ket_qua);
-    const answer = { k: 'a', text: String(turn?.tra_loi ?? ''), notes: Array.isArray(turn?.ghi_chu) ? turn.ghi_chu.map(String) : [],
-      link: LINK.test(turn?.mo ?? '') ? turn.mo : null, error, retry: error && !turn?.ghim ? String(turn?.hoi ?? '') : null,
-      ma: turn?.ket_qua === 'answered' && typeof turn?.ma === 'string' ? turn.ma : null, tra: took,
-      buoc: error ? [] : cleanSteps(turn?.buoc), nghi: error ? [] : cleanThinks(turn?.nghi),
-      man: !error && turn?.man && typeof turn.man === 'object' ? turn.man : null, ghim: turn?.ghim ?? null,
-      viec: turn?.ket_qua === 'answered' ? cleanDrafts(turn?.viec) : [],
-      moThem: turn?.ket_qua === 'answered' ? cleanOpens(turn?.mo_them) : [],
-      flagged: turn?.da_bao === true, luc: asked === null ? null : asked + took };
-    return [{ k: 'q', text: String(turn?.hoi ?? ''), at: asked }, answer];
-  }
-
-  // Mở một cuộc đã lưu thay cuộc đang có trong tab. Đang tra thì không đổi (câu về sau sẽ vào nhầm cuộc): trả false.
-  function openChat(chat) {
-    if (state.pending || !chat || !CHAT.test(chat.id ?? '') || !Array.isArray(chat.luot)) return false;
-    state.items = chat.luot.flatMap(fromTurn).filter(item => item.text).slice(-MAX_ITEMS);
-    state.cuoc = chat.id;
-    save();
-    changed();
-    return true;
-  }
-
-  // Trả câu báo lỗi để hiện dưới nút, hoặc null khi đã báo. Không gọi `changed`: nút đổi tại chỗ để focus và chỗ cuộn giữ nguyên.
-  async function flag(item) {
-    if (!item?.ma || item.flagged || flagging.has(item.ma)) return null;
-    flagging.add(item.ma);
-    try {
-      await net.postJson('/api/v7/hoi/bao-sai', { ma: item.ma }, { what: 'báo sai' });
-      item.flagged = true;
-      save();
-      return null;
-    } catch (error) {
-      return net.messageOf(error, 'Chưa báo được. Bấm Báo sai lại.');
-    } finally {
-      flagging.delete(item.ma);
-    }
-  }
-
-  // 'bat': được hỏi; 'tat': máy chủ báo login này không hỏi được (hay bộ não chưa chạy); 'loi': không đọc được trạng thái.
-  // Được hỏi thì câu đang tra còn mã thì hỏi tiếp, câu bị ngắt khi chuyển trang (chưa có mã hay quá 10 phút) thì báo Hỏi lại.
-  async function start() {
-    if (!net || !chu) return 'loi';
-    let status;
-    try { status = await net.fetchJson('/api/v7/hoi', { what: 'ô hỏi đáp' }); } catch { return 'loi'; }
-    if (status?.bat !== true) return 'tat';
-    const pending = state.pending;
-    if (pending && (!pending.ma || Date.now() - pending.at > STALE_MS)) {
-      fail(pending.question, 'Câu hỏi bị ngắt khi chuyển trang. Bấm Hỏi lại.');
-    }
-    if (state.pending?.ma) poll();
-    return 'bat';
-  }
-
-  const waitingSeconds = () => (state.pending ? Math.max(0, Math.round((Date.now() - state.pending.at) / 1000)) : 0);
-
-  function el(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
-
-  // Một dòng chữ đã tách: số tiền và chữ **…** in đậm; số tiền dùng chữ số cùng độ rộng.
-  function line(target, pieces) {
-    for (const piece of pieces) {
-      target.append(piece.dam ? el('strong', piece.tien ? 'hoi-dap-tien' : '', piece.chu) : document.createTextNode(piece.chu));
-    }
-    return target;
-  }
-
-  function textNode(text) {
-    const box = el('div', 'hoi-dap-chu');
-    for (const block of chu.phanTich(text)) {
-      let node;
-      if (block.loai === 'p') node = line(el('p'), block.doan);
-      else {
-        node = el(block.loai);
-        for (const item of block.muc) {
-          const li = line(el('li'), item.doan);
-          if (item.so !== undefined) li.value = item.so;
-          node.append(li);
-        }
-      }
-      if (block.cach) node.classList.add('cach');
-      box.append(node);
-    }
-    return box;
-  }
-
-  return { state, save, on: listener => listeners.add(listener), onStep: listener => stepListeners.add(listener), send, giveUp, startOver,
-    openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, cleanDrafts, cleanOpens, moPhieu, el, textNode, anhCua, anhCuoi,
-    LINK, MAX_QUESTION, CHAT };
-})();
-;
-/* Khung chat nổi Hỏi đáp (HOI-WEB-01 mục 8, specs/hoi-web.md): nút "Hỏi đáp" góc phải dưới mọi trang, bấm mở khung chat. Phiên
- * hỏi (gửi câu, chờ trả lời, Thôi chờ, Báo sai, Cuộc mới, lịch sử trong tab) ở hoi-dap-chung.js, dùng chung với trang Hỏi đáp
- * (HOI-MAN-01): nút mở trang trên đầu khung sang trang đó, cuộc hỏi vẫn tiếp. Máy chủ báo `bat` = false (không trong danh sách
- * hỏi, bộ não chưa chạy) thì không vẽ gì. Cỡ khung (thường / phóng to) và khung đang mở nhớ trong tab.
- *
- * Nút "Mở trang" dưới câu trả lời chỉ nhận trang .html của chính web. Nút "Báo sai" báo xong thành "Đã báo", không bấm lại; nút
- * đổi tại chỗ, không vẽ lại khung, để focus và chỗ cuộn giữ nguyên. Cần cong-no-net.js, hoi-dap-chu.js, hoi-dap-chung.js nạp trước. */
-globalThis.HoiDap = (() => {
-  'use strict';
-  // Hình cố định trong mã, không có dữ liệu: gán bằng innerHTML được.
-  const svg = path => '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
-    + `stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
-  const ICON = svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"></path>');
-  const ICON_TO = svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>');
-  const ICON_NHO = svg('<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"></path>');
-  const ICON_XUONG = svg('<path d="M12 5v14M5 12l7 7 7-7"></path>');
-  const ICON_MO = svg('<path d="M5 12h14M13 6l6 6-6 6"></path>');
-  // Ô vuông có mũi tên ra ngoài: mở trang Hỏi đáp (HOI-MAN-01).
-  const ICON_TRANG = svg('<path d="M14 4h6v6M20 4l-8 8"></path><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"></path>');
-  const chu = globalThis.HoiDapChu;
-  const phien = globalThis.HoiDapChung;
-  const state = phien?.state;
-  const { el, textNode, LINK, MAX_QUESTION } = phien ?? {};
-  let els = null;
-  let ticker = null;
-
-  function iconButton(className, icon, label) {
-    const button = el('button', className);
-    button.type = 'button';
-    button.innerHTML = icon;
-    button.setAttribute('aria-label', label);
-    button.title = label;
-    return button;
-  }
-
-  function mount() {
-    const root = el('div', 'hoi-dap');
-    const button = el('button', 'hoi-dap-nut');
-    button.type = 'button';
-    button.setAttribute('aria-expanded', 'false');
-    button.setAttribute('aria-controls', 'hoi-dap-khung');
-    button.innerHTML = ICON;
-    button.append('Hỏi đáp');
-    const panel = el('section', 'hoi-dap-khung');
-    panel.id = 'hoi-dap-khung';
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-labelledby', 'hoi-dap-ten');
-    panel.hidden = true;
-    const head = el('div', 'hoi-dap-dau');
-    const badge = el('span', 'hoi-dap-huy-hieu');
-    badge.innerHTML = ICON;
-    const names = el('div', 'hoi-dap-tieu-de');
-    const title = el('h2', '', 'Hỏi đáp');
-    title.id = 'hoi-dap-ten';
-    names.append(title, el('p', 'hoi-dap-phu', 'Chỉ đọc, không sửa sổ'));
-    const fresh = el('button', 'hoi-dap-nut-phu', 'Câu mới');
-    fresh.type = 'button';
-    fresh.title = 'Bắt đầu cuộc hỏi mới; cuộc này vẫn lưu ở trang Hỏi đáp';
-    const big = iconButton('hoi-dap-icon hoi-dap-to', ICON_TO, 'Phóng to khung');
-    const full = el('a', 'hoi-dap-icon hoi-dap-trang');
-    full.href = '/hoi-dap.html';
-    full.innerHTML = ICON_TRANG;
-    full.setAttribute('aria-label', 'Mở trang Hỏi đáp');
-    full.title = 'Mở trang Hỏi đáp (cuộc hỏi vẫn tiếp)';
-    const close = el('button', 'hoi-dap-icon hoi-dap-dong', '×');
-    close.type = 'button';
-    close.setAttribute('aria-label', 'Đóng khung hỏi đáp');
-    close.title = 'Đóng (Esc)';
-    head.append(badge, names, fresh, big, full, close);
-    const body = el('div', 'hoi-dap-than');
-    const log = el('div', 'hoi-dap-log');
-    log.setAttribute('aria-live', 'polite');
-    const down = iconButton('hoi-dap-xuong', ICON_XUONG, 'Xuống câu mới nhất');
-    down.hidden = true;
-    body.append(log, down);
-    const form = el('form', 'hoi-dap-go');
-    const input = el('textarea');
-    input.rows = 1;
-    input.maxLength = MAX_QUESTION;
-    input.placeholder = 'Gõ câu hỏi, Enter để gửi';
-    input.setAttribute('aria-label', 'Câu hỏi');
-    const submit = el('button', 'hoi-dap-gui', 'Gửi');
-    submit.type = 'submit';
-    form.append(input, submit);
-    panel.append(head, body, form);
-    root.append(button, panel);
-    document.body.append(root);
-    els = { button, panel, fresh, big, close, log, down, form, input, submit };
-    showSize();
-
-    button.addEventListener('click', () => open(true));
-    close.addEventListener('click', shut);
-    fresh.addEventListener('click', startOver);
-    big.addEventListener('click', () => { state.big = !state.big; phien.save(); showSize(); });
-    down.addEventListener('click', () => {
-      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      log.scrollTo({ top: log.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
-      input.focus();
-    });
-    log.addEventListener('scroll', syncDown, { passive: true });
-    // Esc đóng khung khi focus ở trong khung, hoặc rơi về body (nút vừa bấm bị vẽ lại); hộp của trang đang mở thì không đụng.
-    document.addEventListener('keydown', event => {
-      const where = document.activeElement;
-      if (event.key === 'Escape' && !panel.hidden && (panel.contains(where) || where === document.body)) { event.preventDefault(); shut(); }
-    });
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      const question = input.value.trim();
-      if (!question || state.pending) return;
-      input.value = '';
-      grow();
-      phien.send(question);
-    });
-    input.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
-    });
-    input.addEventListener('input', () => { grow(); syncButtons(); });
-  }
-
-  function grow() {
-    els.input.style.height = 'auto';
-    els.input.style.height = `${els.input.scrollHeight + 2}px`;
-  }
-
-  function syncButtons() {
-    els.submit.disabled = !els.input.value.trim() || Boolean(state.pending);
-    els.fresh.hidden = !state.items.length;   // khung trống thì không có gì để xóa
-    els.fresh.disabled = Boolean(state.pending);
-  }
-
-  // Cuộn lên đọc câu cũ (cách đáy hơn 80px) thì hiện nút ↓ về câu mới nhất.
-  function syncDown() {
-    const { log } = els;
-    els.down.hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-  }
-
-  function showSize() {
-    els.panel.classList.toggle('is-to', state.big);
-    els.big.innerHTML = state.big ? ICON_NHO : ICON_TO;
-    const label = state.big ? 'Thu nhỏ khung' : 'Phóng to khung';
-    els.big.setAttribute('aria-label', label);
-    els.big.title = label;
-    els.big.setAttribute('aria-pressed', String(state.big));
-  }
-
-  function open(focus) {
-    state.open = true;
-    phien.save();
-    els.panel.hidden = false;
-    els.button.hidden = true;
-    els.button.setAttribute('aria-expanded', 'true');
-    render();
-    if (focus) els.input.focus();
-  }
-
-  function shut() {
-    state.open = false;
-    phien.save();
-    els.panel.hidden = true;
-    els.button.hidden = false;
-    els.button.setAttribute('aria-expanded', 'false');
-    els.button.focus();
-  }
-
-  // Trang đang mở: tên file không đuôi; tên khách do trang đánh dấu [data-hoi-dap-khach] (đầu Sổ khách), không có thì rỗng.
-  const page = () => location.pathname.split('/').pop().replace(/\.html$/, '');
-  // Sổ khách ghi tạm "#<mã sổ>" tới khi danh sách khách tải xong: coi như chưa có tên.
-  const customer = () => {
-    const name = document.querySelector('[data-hoi-dap-khach]')?.textContent.trim() ?? '';
-    return /^#\d+$/.test(name) ? '' : name;
-  };
-  let waitName = null;
-
-  function intro() {
-    const box = el('div', 'hoi-dap-mo-dau');
-    box.append(el('p', 'hoi-dap-chao', 'Hỏi về công nợ, tiền thu, chuyến, số cont, ai sửa sổ.'),
-      el('p', '', 'Máy tra trên web rồi trả lời, số luôn kèm nguồn. Thử hỏi:'));
-    const list = el('div', 'hoi-dap-mau');
-    const name = customer();
-    for (const sample of chu.goiY(page(), name)) {
-      const pick = el('button');
-      pick.type = 'button';
-      pick.append(el('span', '', sample));
-      pick.insertAdjacentHTML('beforeend', ICON_MO);
-      pick.addEventListener('click', () => { phien.send(sample); els.input.focus(); });   // nút mẫu biến mất khi vẽ lại: giữ focus trong khung
-      list.append(pick);
-    }
-    box.append(list);
-    // Sổ khách vẽ đầu trang sau khi tải sổ: khung mở sẵn từ trang trước có thể vẽ trước tên khách. Chờ tên tối đa 10 giây rồi vẽ lại.
-    if (!name && /[?&]customer=/.test(location.search) && !waitName) {
-      waitName = new MutationObserver(() => {
-        if (!customer()) return;
-        stopWaitName();
-        if (!state.items.length && !state.pending) render();
-      });
-      waitName.observe(document.body, { childList: true, subtree: true });
-      setTimeout(stopWaitName, 10000);
-    }
-    return box;
-  }
-
-  function stopWaitName() {
-    waitName?.disconnect();
-    waitName = null;
-  }
-
-  function questionNode(item) {
-    const row = el('div', 'hoi-dap-hoi-dong');
-    row.append(el('div', 'hoi-dap-hoi', item.text));
-    if (item.anh) row.append(el('span', 'hoi-dap-gio', 'Kèm một ảnh'));   // gửi từ trang Hỏi đáp; khung nổi không vẽ ảnh
-    if (item.at) {
-      const time = el('time', 'hoi-dap-gio', chu.gio(item.at));
-      time.dateTime = new Date(item.at).toISOString();
-      row.append(time);
-    }
-    return row;
-  }
-
-  function answerNode(item, index) {
-    const box = el('div', `hoi-dap-dap${item.error ? ' loi' : ''}${item.thoi ? ' thoi' : ''}`);
-    box.append(textNode(item.text));
-    if (item.notes?.length) {
-      const notes = el('ul', 'hoi-dap-ghi');
-      for (const note of item.notes) notes.append(el('li', '', note));
-      box.append(notes);
-    }
-    const actions = el('div', 'hoi-dap-viec');
-    if (typeof item.link === 'string' && LINK.test(item.link)) {
-      const link = el('a', '', 'Mở trang');
-      link.href = item.link;
-      link.insertAdjacentHTML('beforeend', ICON_MO);
-      actions.append(link);
-    }
-    // Nút mở đúng chỗ bot đặt (HOI-LAM-01 mục 4): sổ, tháng, chuyến được tô; trùng link Mở trang thì không lặp.
-    for (const place of item.error ? [] : item.moThem ?? []) {
-      if (!LINK.test(place?.link ?? '') || place.link === item.link) continue;
-      const open = el('a', 'hoi-dap-mo-cho');
-      open.href = place.link;
-      open.title = String(place.nhan ?? '');
-      open.append(el('span', '', String(place.nhan ?? '')));
-      open.insertAdjacentHTML('beforeend', ICON_MO);
-      actions.append(open);
-    }
-    // Màn bot dựng (HOI-MAN-01 mục 4) chỉ vẽ trên trang Hỏi đáp: câu trả lời mới nhất có màn kèm nút mở trang đó ở màn này.
-    if (item.man && !item.error && item === state.items.findLast(other => other.k === 'a' && other.man)) {
-      const view = el('a', '', { bang: 'Xem bảng', cot: 'Xem biểu đồ', the_so: 'Xem thẻ số' }[item.man.loai] ?? 'Xem màn');
-      view.href = '/hoi-dap.html#man';
-      view.title = 'Mở trang Hỏi đáp, màn hiện bên phải câu trả lời';
-      actions.append(view);
-    }
-    // Phiếu thu nháp bot soạn (HOI-LAM-01 mục 1): mỗi phiếu một nút mở Sổ khách với khung Ghi phiếu thu điền sẵn; bot không ghi gì.
-    for (const draft of item.error ? [] : item.viec ?? []) {
-      const open = el('button', 'hoi-dap-phieu', `Ghi phiếu: ${draft.ten}`);
-      open.type = 'button';
-      const amount = globalThis.CongNoFormat?.full(draft.so_tien_vnd) ?? draft.so_tien_vnd;
-      open.title = `Mở sổ ${draft.ten} với khung Ghi phiếu thu điền sẵn ${amount}. Kiểm lại rồi tự bấm Ghi.`;
-      open.addEventListener('click', () => phien.moPhieu(draft));
-      actions.append(open);
-    }
-    let flagError = null;
-    if (item.ma && !item.error) {
-      flagError = el('p', 'hoi-dap-bao-loi');
-      flagError.hidden = true;
-      actions.append(flagButton(item, flagError));
-    }
-    // Câu có ảnh chỉ hỏi lại được khi ảnh còn trong trang (ảnh không lưu, HOI-MAN-01 mục 9).
-    if (item.retry && index === state.items.length - 1 && !state.pending && (!item.anh || phien.anhCuoi())) {
-      const again = el('button', '', 'Hỏi lại');
-      again.type = 'button';
-      again.addEventListener('click', () => { state.items.pop(); phien.send(item.retry, true, null, item.anh ? phien.anhCuoi() : null); });
-      actions.append(again);
-    }
-    if (actions.childElementCount) box.append(actions);
-    if (flagError) box.append(flagError);
-    return box;
-  }
-
-  // Đang gửi hay đã báo thì nút giữ focus (aria-disabled, không disabled) nhưng bấm không gửi lại.
-  function showFlag(button, item) {
-    const busy = phien.flagging.has(item.ma);
-    button.textContent = item.flagged ? 'Đã báo' : 'Báo sai';
-    if (busy) button.prepend(el('span', 'hoi-dap-quay'));
-    button.title = item.flagged ? 'Đã báo câu này sai, sẽ có người xem lại' : 'Báo câu trả lời này sai để người xem lại';
-    button.setAttribute('aria-disabled', String(Boolean(item.flagged) || busy));
-    if (busy) button.setAttribute('aria-busy', 'true'); else button.removeAttribute('aria-busy');
-  }
-
-  function flagButton(item, flagError) {
-    const button = el('button', 'hoi-dap-bao');
-    button.type = 'button';
-    showFlag(button, item);
-    button.addEventListener('click', async () => {
-      if (item.flagged || phien.flagging.has(item.ma)) return;
-      flagError.hidden = true;
-      const sent = phien.flag(item);   // đánh dấu đang gửi ngay, trước lượt chờ đầu tiên
-      showFlag(button, item);
-      const problem = await sent;
-      if (!button.isConnected) { render(); return; }   // khung vừa vẽ lại (có câu trả lời mới): vẽ lại theo trạng thái mới
-      showFlag(button, item);
-      flagError.textContent = problem ?? '';
-      flagError.hidden = !problem;
-    });
-    return button;
-  }
-
-  // Bot đã gọi công cụ thì nói việc đang làm ("Xem nợ của khách… 7 giây"), chưa thì "Đang tra…".
-  const waitingText = () => {
-    const steps = phien.cleanSteps(state.pending?.buoc);
-    return `${steps.length ? phien.buocTen(steps.at(-1)) : 'Đang tra'}… ${phien.waitingSeconds()} giây`;
-  };
-  let waitLabel = null;
-
-  function waitingNode() {
-    const wait = el('div', 'hoi-dap-dap hoi-dap-cho');
-    const dots = el('span', 'hoi-dap-cham');
-    dots.append(el('span'), el('span'), el('span'));
-    const text = el('span', 'hoi-dap-cho-chu', waitingText());
-    waitLabel = text;
-    text.setAttribute('aria-live', 'off');   // đồng hồ đếm giây không đọc to mỗi giây
-    const stop = el('button', 'hoi-dap-thoi', 'Thôi chờ');
-    stop.type = 'button';
-    stop.title = 'Ngừng chờ câu này; hỏi lại sau được';
-    stop.addEventListener('click', () => { phien.giveUp(); els.input.focus(); });
-    wait.append(dots, text, stop);
-    ticker = setInterval(() => { if (state.pending) text.textContent = waitingText(); }, 1000);
-    return wait;
-  }
-
-  function render() {
-    if (!els) return;
-    const log = els.log;
-    log.replaceChildren();
-    if (!state.items.length && !state.pending) log.append(intro());
-    state.items.forEach((item, index) => log.append(item.k === 'q' ? questionNode(item) : answerNode(item, index)));
-    clearInterval(ticker);
-    if (state.pending) log.append(waitingNode());
-    log.scrollTop = log.scrollHeight;
-    syncDown();
-    syncButtons();
-  }
-
-  function startOver() {
-    if (state.pending) return;
-    phien.startOver();
-    els.input.focus();
-  }
-
-  async function start() {
-    if (!phien || !chu || !document.body) return;
-    if (await phien.start() !== 'bat') return;
-    mount();
-    phien.on(render);
-    phien.onStep(() => { if (waitLabel?.isConnected) waitLabel.textContent = waitingText(); });
-    if (state.open) open(false);
-  }
-
-  start();
-  return { send: question => phien?.send(question) };
 })();

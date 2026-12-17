@@ -135,7 +135,7 @@
       cell.removeAttribute('role');   // cả ô là nút trả lời: Tab dừng một lần ở nút, không dừng thêm ở ô
       cell.setAttribute('tabindex', '-1');
       cell.insertAdjacentHTML('beforeend', `<button type="button" class="ps-mark" data-ps-row="${escape(key)}" data-tip="${escape(tip)}&#10;Bấm để trả lời" data-tip-align="end" `
-        + `data-note="${escape(views[0].note ?? `${views[0].title}.`)}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
+        + `data-ask="${escape(views[0].title)}" data-sum="${escape(views[0].sum === '–' ? '' : views[0].sum)}" data-sub="${escape(views.length > 1 ? tip : items[0].status === 'TOTAL_DIFF' ? views[0].sub : '')}" aria-haspopup="dialog" aria-expanded="${openKey === key}" `
         + `aria-label="Phụ phí phát sinh cần xem, ${escape(lower(tip))}: ${escape(items[0].container ?? '')}"></button>`);
     }
   }
@@ -344,9 +344,9 @@
     const conts = new Set(review.filter(item => item.target_kind).map(rowKey)).size;
     if (!loose && psView === 'review') psView = null;
     const toggle = ps.unavailable ? '<span class="ps-unavailable">Chưa đọc được bảng PS; nút tách phụ phí tạm ẩn tới lần đọc sau.</span>'
-      : review.length ? (placed ? `<span><i class="ps-key" aria-hidden="true"></i><strong>${conts}</strong> cont có phụ phí phát sinh cần xem</span>`
+      : review.length ? (placed ? `<span><i class="ps-key" aria-hidden="true"></i><strong>${conts}</strong> cont có phụ phí <span class="ps-wide">phát sinh </span>cần xem</span>`
         + (conts > 1 || listOpen ? `<button type="button" class="ps-list-open" aria-haspopup="dialog" aria-expanded="${listOpen}">Xem danh sách</button>` : '')
-        + `<button type="button" class="ps-next">Đến cont${conts > 1 ? ' tiếp' : ''}</button>` : '')
+        + `<button type="button" class="ps-next"><span class="ps-wide">Đến cont${conts > 1 ? ' tiếp' : ''}</span><span class="ph-only">Xem</span></button>` : '')
         + (loose ? `${placed ? '<span class="ps-sep">·</span>' : ''}<span>${loose} dòng phụ phí phát sinh không gắn chuyến</span> <button type="button" class="ps-review-toggle" aria-expanded="${psView === 'review'}">${psView === 'review' ? 'Đóng' : 'Xem'}</button>` : '') : '';
     if (toggle) bar.querySelector('.book-tasks')?.insertAdjacentHTML('beforeend', `<div class="price-strip ps-strip">${toggle}</div>`);
     anchor.insertAdjacentHTML('afterend', panel(ps));
@@ -360,6 +360,8 @@
       // Lần lượt từng chuyến có câu hỏi: mở đúng tháng, cuộn tới hàng, con trỏ vào nút trả lời.
       const keys = [...asked.byRow.values()].map(items => items[0]);
       if (!keys.length) return;
+      // Điện thoại chỉ để xem: mở khung chi tiết của từng cont, không có hộp trả lời.
+      if (ctx.phoneAsks?.(keys.map(entry => ({ key: rowKey(entry), month: monthKey(entry.month) })))) return;
       const item = keys[nextJump++ % keys.length];
       const row = rowOf(item);
       if (!row) { showNotice(`Không thấy chuyến ${item.container ?? ''} trên sổ đang xem.`); return; }

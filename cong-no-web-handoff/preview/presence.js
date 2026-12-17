@@ -98,7 +98,7 @@
       bar.innerHTML = (lost ? '<span class="presence-lost">Không thấy được người khác</span>' : '') + sorted.map(person => {
         const text = `${person.name} · ${where(person)}`;
         return `<button type="button" class="presence-avatar${sameBook(person) ? '' : ' away'}" data-person="${esc(person.id)}" style="--pc:${COLORS[person.color % COLORS.length]}" aria-label="${esc(text)}">${esc(person.name.slice(0, 1).toUpperCase())}<span class="presence-tip" aria-hidden="true">${esc(text)}</span></button>`;
-      }).join('');
+      }).join('') + (sorted.length > 3 ? `<span class="presence-more" title="${esc(sorted.slice(3).map(person => person.name).join(', '))}">+${sorted.length - 3}</span>` : '');
       decorate();
     }
 
