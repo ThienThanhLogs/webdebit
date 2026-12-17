@@ -19,7 +19,7 @@ Sổ khách (bản live) giữ nguyên cách dùng; chỉ sửa chất lượng 
 **Chốt thêm** (người dùng trả lời từng câu):
 
 8. Tháng chỉ một chuyến vẫn giữ dòng cộng (nút "+ Điều chỉnh cả tháng" luôn một chỗ).
-9. Hỏi đáp giữ cả hai lối vào: mục menu trái và nút nổi góc phải dưới.
+9. Hỏi đáp giữ cả hai lối vào: mục menu trái và nút nổi góc phải dưới. (Từ 17/12/2026 bỏ nút nổi, chỉ còn mục menu: [`AUDIT-UX-1217`](audit-ux-1217.md) mục 5.)
 10. Bỏ chữ "Sổ khách /" trước tên khách ở đầu trang (menu trái đã cho biết đang ở Sổ khách).
 11. Tháng không có dữ liệu giữ chỗ mờ trên dải tháng (từ mục 21: chữ mờ, không khung).
 12. Dòng cont có phụ phí phát sinh cần xem được gắn dấu ngay trên dòng, ngoài dải báo.

@@ -16,4 +16,6 @@ Trang Công nợ theo tháng, phương án A người dùng chọn ("Một dải
 
 ## Hiệu lực và giới hạn
 
+**Sửa đổi 17/12/2026** ([`AUDIT-UX-1217`](audit-ux-1217.md)): nợ ngoài năm bằng 0 thì không hiện; đầu cột tháng ghi T1…T12; kết quả lọc (số khách, số còn nợ) đứng cùng hàng các ô lọc.
+
 ĐÃ CHỐT. Chỉ đổi cách hiện; số, dòng chân và đối soát "Khớp" không đổi. Dữ liệu giả ở 1265×560: 7 khách và dòng nhóm trọn dòng (trước 5).

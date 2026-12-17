@@ -18,6 +18,8 @@ Trên điện thoại (màn rộng dưới 760px), bảng chuyến của Sổ kh
 
 ## Hiệu lực và giới hạn
 
+**Sửa đổi 17/12/2026** ([`AUDIT-UX-1217`](audit-ux-1217.md) mục 4): khung chi tiết bỏ dấu + và =, ô trống không chiếm dòng, Thành tiền có "đ"; dòng cuối bảng còn "Cộng tháng"; đầu sổ ghi "Còn nợ hiện tại" lớn nhất (22px), số cuối tháng 18px; phụ phí cần xem mở bằng nút "Xem", lần lượt từng cont.
+
 ĐÃ CHỐT. Spec: [`specs/v7-so-khach-dien-thoai.md`](../../specs/v7-so-khach-dien-thoai.md).
 
 ## Mở rộng 12/11/2026: bảng kê và phiếu thu

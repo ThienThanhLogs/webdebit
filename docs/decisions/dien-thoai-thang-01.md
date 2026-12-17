@@ -17,4 +17,6 @@ Trên điện thoại (dưới 760px), Công nợ theo tháng thay ma trận 15 
 
 ## Hiệu lực và giới hạn
 
+**Sửa đổi 17/12/2026** ([`AUDIT-UX-1217`](audit-ux-1217.md) mục 4): câu dưới tên khách còn "Nợ từ trước 2026", không kèm số tháng; đầu danh sách ghi "triệu đồng"; các ô lọc, sắp xếp gom sau nút "Lọc, sắp xếp"; đang lọc thì chỉ hiện tổng của các khách đang xem.
+
 ĐÃ CHỐT. Thay ý 4 (mở sẵn ở tháng hiện tại) của `DIEN-THOAI-SEP-01` cho màn hẹp vì ma trận không còn hiện ở đó. Quy tắc tuổi nợ và cấn khoản dư theo [`CAN-DU-01`](can-du-01.md) không đổi.
