@@ -33,8 +33,8 @@ Chữ trên màn: nhãn ngắn thay cho câu, số cùng mép phải, không dò
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT mục 6. Mục 8 ĐÃ CHỐT ý, mục 7 là cách Claude sắp theo lời chê. Mục 1–9 ĐÃ TRIỂN KHAI trên `hao` 17/12/2026 (mục 1–8 người dùng: "Đưa lên web"; cách sắp mục 9 là của Claude). Mục 10 ĐÃ CODE, người dùng giao "xử lý các việc đang chờ", cách làm là của Claude; trạng thái triển khai ghi theo lượt `Deploy hao`.
+ĐÃ CHỐT mục 6. Mục 8 ĐÃ CHỐT ý, mục 7 là cách Claude sắp theo lời chê. Mục 1–9 ĐÃ TRIỂN KHAI trên `hao` 17/12/2026 (mục 1–8 người dùng: "Đưa lên web"; cách sắp mục 9 là của Claude). Mục 10 ĐÃ TRIỂN KHAI trên `hao` 18/12/2026, người dùng giao "xử lý các việc đang chờ", cách làm là của Claude.
 
-CÒN MỞ: ở Tổng quan đưa bảng Khách cần đòi trước lên trên khối mặt hàng, chờ người dùng xem bản vẽ ([`DASH-07`](dash-07.md), [`DASH-09`](dash-09.md) từng giữ thứ tự hiện nay). Ẩn cột phí trống ở Sổ khách (SK-04 của audit) không làm vì trái quyết định cũ của người dùng.
+Thứ tự khối ở Tổng quan (DB-01 của audit) người dùng đã chốt: [`DASH-10`](dash-10.md). Ẩn cột phí trống ở Sổ khách (SK-04 của audit) không làm vì trái quyết định cũ của người dùng.
 
 Lọc Tổng quan theo tháng thì sổ đã trả hết không có ở Nợ tháng (trang đó chỉ liệt kê sổ còn số dư), nên số khách hai bên có thể lệch.

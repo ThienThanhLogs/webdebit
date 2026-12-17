@@ -137,7 +137,7 @@
       + '</ul></div>';
   }
 
-  // Thẻ Thu tháng: đã thu, phát sinh, hai thanh cùng thang tiền, số ngày còn lại của tháng (ngày không chung trục với tiền, DB-02).
+  // Thẻ Đã thu: cùng khuôn với Còn phải thu bên cạnh (nhãn, số lớn, thanh, hàng số nhỏ); hai thanh chung một thang tiền (DB-02).
   // KHACH-THANG-01: đang lọc tháng (bộ chọn ở thanh đầu) thì ra số tháng đó, không đếm ngày còn lại. Số tháng lấy từ monthData.
   function monthPart(data, debt) {
     const now = (debt?.as_of ?? data.as_of).slice(0, 7);
@@ -156,19 +156,19 @@
     const whole = !others ? '' : flow ? scopeTag('month', only)
       : `<span class="scope-tag all" tabindex="0"${tipAttr(['Số cả công ty', 'Thẻ này chưa tính theo lọc'])}>cả công ty</span>`;
     const name = esc(key.slice(0, 4) === now.slice(0, 4) ? String(p.month) : `${p.month}/${Number(key.slice(0, 4))}`);
-    const head = `<div class="m-head"><h2 id="h-month">Thu tháng ${name}${whole}</h2><a class="m-link" href="/bang-thu.html">Bảng thu ›</a></div>`;
+    const head = `<div class="m-head"><h2 id="h-month">Đã thu tháng ${name}${whole}</h2><a class="m-link" href="/bang-thu.html">Bảng thu ›</a></div>`;
     if (state.month && !body) return `${head}<p class="empty">Đang tải số tháng ${esc(monthTag(key))}…</p>`;
     if (state.month && body.error) return `${head}<p class="empty">${esc(body.error)} <button type="button" class="btn" data-month-retry>Thử lại</button></p>`;
     if (!debt && !state.month) return `${head}<p class="empty">Chưa tải được số thu tháng này.</p>`;
-    const ratio = p.percent ? `Thu bằng ${p.percent} phát sinh` : p.charges < 0n ? 'Phát sinh âm' : p.past ? 'Không có phát sinh' : 'Chưa có phát sinh';
-    const left = p.past ? `<span class="left">${ICON.calendar}cả tháng ${esc(monthTag(key))}</span>`
-      : `<span class="left" tabindex="0"${tipAttr([`Tới cuối tháng ${p.days}/${p.month}`])}>${p.left ? `còn ${p.left} ngày` : 'ngày cuối tháng'}</span>`;
-    const row = (key, label, value) => `<div class="m-row ${key}"><span>${label}</span><i class="m-bar" aria-hidden="true"><i style="width:${p.bars[key]}%"></i></i><b tabindex="0"${tipAttr([`${label} tháng ${name}`, F.full(value)])}>${esc(short(value))}</b></div>`;
-    return `${head}<div class="m-nums">${row('received', 'Đã thu', p.received)}${row('charges', 'Phát sinh', p.charges)}</div>
-      <div class="m-foot"><b>${ratio}</b>${left}</div>`;
+    const none = p.charges < 0n ? 'Phát sinh âm' : p.past ? 'Không có phát sinh' : 'Chưa có phát sinh';
+    const tile = (label, value, tip, sw = '') => `<div class="m-tile" tabindex="0"${tipAttr(tip)}><span class="tl">${sw}${label}</span><b>${value}</b></div>`;
+    return `${head}<b class="m-big" tabindex="0"${tipAttr([`Đã thu tháng ${name}`, F.full(p.received)])}>${esc(short(p.received))}</b>
+      <div class="m-bars" aria-hidden="true">${['received', 'charges'].map(key => `<i class="m-bar ${key}"><i style="width:${p.bars[key]}%"></i></i>`).join('')}</div>
+      <div class="m-tiles">${tile('Phát sinh', esc(short(p.charges)), [`Phát sinh tháng ${name}`, F.full(p.charges)], '<i class="sw t0" aria-hidden="true"></i>')}${tile('Tỷ lệ thu', p.percent ?? '–', [p.percent ? `Thu bằng ${p.percent} phát sinh` : none])}${
+        p.past ? '' : tile('Còn lại', p.left ? `${p.left} ngày` : 'ngày cuối', [`Tới cuối tháng ${p.days}/${p.month}`])}</div>`;
   }
 
-  // 2. Công nợ theo mặt hàng (DASH-07): mỗi mặt hàng một dòng, chia hai cột; thanh dài theo còn phải thu (cùng thang =
+  // 3. Công nợ theo mặt hàng (DASH-07), sau bảng khách, từ 1640px đứng bên phải (DASH-10): mỗi mặt hàng một dòng, chia hai cột; thanh dài theo còn phải thu (cùng thang =
   // mặt hàng nhiều nhất), phần xanh trong hạn, phần đỏ quá hạn. Bấm dòng = lọc bảng khách. Chỉ hiện khi số từng khách
   // khớp tổng server, nên các dòng cộng lại đúng bằng Còn phải thu của dải đầu.
   // Lọc chéo (DASH-08): đang lọc hạn trả hoặc mức rủi ro thì mỗi dòng chỉ còn khách và tiền trong phạm vi đó; lọc hạn trả
@@ -204,12 +204,12 @@
     });
   }
 
-  // 3. Bảng khách: hàng chip mức rủi ro, tiền rút gọn như dải đầu, ô ngày là viên màu theo ngưỡng.
+  // 2. Bảng khách: hàng chip mức rủi ro, tiền rút gọn như dải đầu, ô ngày là viên màu theo ngưỡng.
   function listPart() {
     const rule = state.debt?.rule;
     const head = rule ? '<thead></thead>' : '';
     return `<section class="debtors" aria-labelledby="h-list"><div class="list-head"><h2 id="h-list">Khách cần đòi trước</h2><button type="button" class="how" id="how" aria-label="Cách xếp nhóm">?</button>
-        <a class="btn icon-btn" id="to-matrix" href="${matrixHref()}" aria-label="Mở Công nợ theo tháng"${tipAttr(['Nợ tháng'])}>${ICON.calendar}<span class="slim">Nợ tháng ›</span></a></div>
+        <a class="m-link" id="to-matrix" href="${matrixHref()}">Nợ tháng ›</a></div>
       <div class="risk-chips" id="chips" role="group" aria-label="Lọc theo mức rủi ro"></div><div class="list-sum" id="list-sum" hidden></div>
       <p class="note" id="list-note" role="note" hidden></p>
       <div class="tbl-wrap"><table class="dtable">${head}<tbody id="list"></tbody></table></div>
@@ -412,7 +412,7 @@
   function render(data, debt, customers = []) {
     state.names = shortLabels(customers);
     root.innerHTML = `<section class="strip" aria-labelledby="h-owe"><div class="owe"></div>
-      <div class="month-card" role="group" aria-labelledby="h-month"></div></section>${comPart()}${listPart()}`;
+      <div class="month-card" role="group" aria-labelledby="h-month"></div></section>${listPart()}${comPart()}`;
     paint();
   }
 

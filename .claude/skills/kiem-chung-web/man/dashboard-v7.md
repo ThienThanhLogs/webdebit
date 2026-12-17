@@ -1,16 +1,16 @@
 # Tổng quan
 
-Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-05.md), [`DASH-08`](../../../../docs/decisions/dash-08.md), [`KHACH-THANG-01`](../../../../docs/decisions/khach-thang-01.md), [`KHACH-MOI-01`](../../../../docs/decisions/khach-moi-01.md), [`DASH-09`](../../../../docs/decisions/dash-09.md)): còn phải thu theo 5 nhóm hạn trả, thu tháng, công nợ theo mặt hàng, bảng khách cần đòi trước. Số tới ngày 17/12/2026 trên bản thử. Trang `dashboard-v7.html`, test `test-v7-dashboard-browser.js`, `test-v7-dashboard-thanh-browser.js` (thanh màu), `test-v7-dashboard-bang-browser.js` (tiêu đề ghim, dòng tổng, thẻ tháng) và `test-v7-dashboard-quay-lai-browser.js`.
+Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-05.md), [`DASH-08`](../../../../docs/decisions/dash-08.md), [`KHACH-THANG-01`](../../../../docs/decisions/khach-thang-01.md), [`KHACH-MOI-01`](../../../../docs/decisions/khach-moi-01.md), [`DASH-09`](../../../../docs/decisions/dash-09.md), [`DASH-10`](../../../../docs/decisions/dash-10.md)): còn phải thu theo 5 nhóm hạn trả, đã thu tháng, bảng khách cần đòi trước, công nợ theo mặt hàng (từ 1640px đứng bên phải bảng khách). Số tới ngày 17/12/2026 trên bản thử. Trang `dashboard-v7.html`, test `test-v7-dashboard-browser.js`, `test-v7-dashboard-thanh-browser.js` (thanh màu), `test-v7-dashboard-bang-browser.js` (tiêu đề ghim, dòng tổng, thẻ tháng) và `test-v7-dashboard-quay-lai-browser.js`.
 
 ## Có gì
 
 - Dải đầu: Còn phải thu, ngoặc Trong hạn / Quá hạn, thanh 5 đoạn, 5 ô nhóm hạn trả; viên số khách, chuyến chưa giá, khách trả thừa.
-- Thẻ Thu tháng: hai thanh Đã thu và Phát sinh cùng một thang tiền; dưới ghi "Thu bằng N% phát sinh" và "còn n ngày".
+- Thẻ Đã thu tháng: số đã thu, hai thanh Đã thu và Phát sinh cùng một thang tiền, dưới là ba ô Phát sinh, Tỷ lệ thu, Còn lại (tháng đã qua không có Còn lại).
 - Khối Công nợ theo mặt hàng: mỗi dòng còn phải thu, quá hạn, số khách; mặt hàng dưới 1% gộp "Khác", sổ chưa gán mặt hàng ở "Chưa phân loại".
 - Bảng "Khách cần đòi trước": hàng chip mức rủi ro (Rủi ro cao, Theo dõi, Không quá hạn), chip Khách mới đứng riêng, nút "?" hiện cách xếp nhóm, 10 dòng đầu, nút "Hiện cả N khách", bấm tên cột để xếp; tên cột ghim ở mép trên khi cuộn (trừ khung 701–1009px).
 - Lọc chồng: bấm ô hạn trả, dòng mặt hàng, chip mức rủi ro, chip Khách mới; mỗi lọc có chip để bỏ (dấu ×), dòng tổng trên bảng cộng mọi khách khớp, nút "Xóa tất cả bộ lọc"; dải đầu, thẻ tháng, khối mặt hàng tính lại theo phạm vi.
 - Bộ chọn tháng ở thanh đầu trang: lọc cả trang theo một tháng; bảng thành sổ tháng (nợ đầu tháng, phát sinh, đã thu, còn nợ cuối tháng), có cả sổ đã hết nợ.
-- Điện thoại (từ 700px trở xuống, AUDIT-UX-1217): mỗi thẻ là nhãn trái, số phải; năm nhóm hạn trả là năm dòng dưới Trong hạn và Quá hạn; đang lọc gì nằm ở dải viên có ✕ ghim trên cùng (`.dt-filters`), không có nhãn phạm vi ở từng khối; lọc tháng thì tên khách một dòng, ba số ở dòng dưới. Test: `test-v7-dashboard-browser.js`.
+- Điện thoại (từ 700px trở xuống, AUDIT-UX-1217): mỗi thẻ là nhãn trái, số phải; khách cần đòi đứng ngay sau Còn phải thu; năm nhóm hạn trả gập dưới Trong hạn và Quá hạn, chạm hàng thì mở (`.brk-more[data-fold]`); đang lọc gì nằm ở dải viên có ✕ ghim trên cùng (`.dt-filters`), không có nhãn phạm vi ở từng khối; lọc tháng thì tên khách một dòng, ba số ở dòng dưới. Test: `test-v7-dashboard-browser.js`.
 - Trang khóa mọi lọc khi số từng khách không khớp tổng của máy chủ, và ghi "Số từng khách chưa khớp tổng".
 
 ## Vào bằng đường nào
@@ -19,7 +19,7 @@ Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-0
 - Địa chỉ giữ bộ lọc: `?han=` nhóm hạn trả (0–4), `?muc=` mức rủi ro, `?mh=` mặt hàng, `?moi=1` khách mới, `?xep=` cột xếp, `?thang=yyyy-mm` tháng.
 - Lọc hạn trả: bấm ô nhóm (5 ô dưới Còn phải thu) hoặc một đoạn của thanh. Lọc mặt hàng: bấm một dòng ở khối mặt hàng. Lọc mức rủi ro: bấm chip trên bảng.
 - Lọc tháng: nút có chữ "Tất cả tháng" ở thanh đầu trang, mở bảng 12 tháng; hai nút ‹ › lùi và tiến một tháng; × bỏ lọc.
-- Mở sổ một khách: bấm dòng trong bảng (sang Sổ khách, có `&month=` khi đang lọc tháng). Bấm Quay lại của trình duyệt thì về đúng dòng đó, dòng tô nền khoảng 3 giây. Sang Công nợ theo tháng: nút lịch trên đầu bảng; đang lọc thì trang đó mở đúng các khách đang hiện, có viên tên bộ lọc và ✕ để bỏ (AUDIT-UX-1217). Việc cần làm: viên chuyến chưa giá.
+- Mở sổ một khách: bấm dòng trong bảng (sang Sổ khách, có `&month=` khi đang lọc tháng). Bấm Quay lại của trình duyệt thì về đúng dòng đó, dòng tô nền khoảng 3 giây. Sang Công nợ theo tháng: link "Nợ tháng ›" trên đầu bảng; đang lọc thì trang đó mở đúng các khách đang hiện, có viên tên bộ lọc và ✕ để bỏ (AUDIT-UX-1217). Việc cần làm: viên chuyến chưa giá.
 
 ## Ảnh chụp giao diện
 
@@ -28,7 +28,7 @@ Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-0
   "page": "dashboard-v7.html",
   "viewports": [[1280, 560], [1265, 560]],
   "states": [
-    {"name": "1-mac-dinh", "note": "mở trang: dải đầu, thẻ Thu tháng, khối mặt hàng, 10 dòng đầu của bảng, không có dòng báo số lệch",
+    {"name": "1-mac-dinh", "note": "mở trang: hai thẻ Còn phải thu và Đã thu ngang nhau, 10 dòng đầu của bảng khách, khối mặt hàng ở dưới, không có dòng báo số lệch",
      "steps": [{"waitFor": ".strip .big-money"}, {"waitFor": "#list tr[data-id] >> nth=9"}, {"waitFor": "#chips .rchip.all"}]},
     {"name": "2-mo-het", "note": "bấm Hiện cả: đủ 36 dòng, nút Hiện cả biến mất",
      "steps": [{"waitFor": "#list tr[data-id] >> nth=9"}, {"click": "[data-more]"}, {"waitFor": "#list tr:nth-child(36)"}]},
@@ -59,7 +59,7 @@ Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-0
 
 - Quay lại từ Sổ khách (bảng giữ chỗ cuộn, dòng đã mở, bộ lọc) không lái được bằng kịch bản này: bản thử không đi sang trang khác. Chạy `node --test cong-no-web-handoff/preview/test-v7-dashboard-quay-lai-browser.js`.
 - Mọi số của bản thử tự khớp (tổng, 5 nhóm, chip rủi ro) vì trang khóa lọc khi lệch. Sửa dữ liệu giả mà ô nhóm bấm không được, chip xám, hoặc có dòng "Số từng khách chưa khớp tổng" là dữ liệu lệch, không phải trang hỏng.
-- Ngày số liệu cố định 17/12/2026, không theo giờ chạy: thẻ Thu tháng luôn "còn 14 ngày". Tháng chọn được là tháng không sau 12/2026.
+- Ngày số liệu cố định 17/12/2026, không theo giờ chạy: thẻ Đã thu luôn "Còn lại 14 ngày". Tháng chọn được là tháng không sau 12/2026.
 - Số tháng của bản thử chỉ có cho ba tháng gần nhất (10, 11, 12/2026); tháng khác ra bảng trống.
 - Trạng thái 5 trống là cố ý: lọc tháng 11 chồng nợ trên 6 tháng, mặt hàng Mít và rủi ro cao không còn khách, nhưng bỏ riêng hạn trả thì còn khách (trạng thái 6).
 - Một số khách ngừng hoạt động không có tiền trong tháng 11, nên chỉ có ở bảng hôm nay, không có ở bảng tháng 11.
