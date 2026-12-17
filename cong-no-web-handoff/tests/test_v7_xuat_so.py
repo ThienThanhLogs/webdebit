@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "web"))
 import v7_api_send  # noqa: E402
 import v7_book_export as export_module  # noqa: E402
+import v7_book_export_rows  # noqa: E402
 import v7_ledger_api as api  # noqa: E402
 from v7_api_validate import ApiError  # noqa: E402
 from v7_xlsx_writer import Month, read_workbook  # noqa: E402
@@ -234,6 +235,12 @@ class ExportTest(unittest.TestCase):
             [81, Month(2026, 10, 1), -5000, "cả tháng", "làm tròn", dt.date(2026, 10, 31)],
             [82, Month(2026, 9, 1), 10000, "dòng sổ gốc 901", None, dt.date(2026, 11, 1)],   # 01:00 UTC là 08:00 giờ VN
             [83, Month(2026, 11, 1), 3000, "chuyến 501", "phí thêm", dt.date(2026, 11, 8)]])
+
+    def test_corrected_legacy_receipt_date_exports_with_source_cell_kept(self):
+        ledger = {"legacy_rows": [{"id": 905, "month": "2026-07-01", "kind": "receipt", "source_total_vnd": "1000", "fee_lines": [],
+                                   "current": {"event_date": "2026-10-01"}, "display": {"raw_date": "46032.0"}}]}   # 46032 = 10/01/2026
+        row = v7_book_export_rows.book_rows({"id": 1, "name": "KHÁCH GIẢ"}, ledger, {})["PHIẾU THU"][0]
+        self.assertEqual(row[2:], ["sổ gốc", None, 905, dt.date(2026, 10, 1), None, "46032.0", 1000, None, None, "07/2026"])
 
     def test_demo_prefix_and_snapshot_error_raises(self):
         self.assertTrue(export_module.export(FakeDb(world()), "a", NOW, prefix="so-web-du-lieu-gia").filename

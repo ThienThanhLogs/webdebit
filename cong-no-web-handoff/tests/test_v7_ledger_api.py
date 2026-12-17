@@ -570,7 +570,7 @@ class LedgerApiTest(unittest.TestCase):
                     api._PsqlRunner()._run_psql([], "delete_legacy_trip", self.common | {"legacy_row_id": 1}, "fake")
                 self.assertEqual((caught.exception.status, caught.exception.code), (422, code))
         self.assertEqual(api.ERRORS["LEGACY_NOT_FOUND"][1], "Không tìm thấy dòng sổ gốc.")
-        self.assertEqual(api.ERRORS["LEGACY_NOT_TRIP"][1], "Dòng sổ gốc này là khoản thu, không sửa ở đây.")
+        self.assertEqual(api.ERRORS["LEGACY_NOT_TRIP"][1], "Dòng sổ gốc này là khoản thu: chỉ sửa được ngày thu hoặc xóa.")
 
     def test_optional_receipt_reference_and_reference_only_edit(self):
         receipt = self.common | {"date": "2026-01-02", "method": "THU TIỀN", "amount_vnd": "10"}

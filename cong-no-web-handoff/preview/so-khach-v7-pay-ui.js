@@ -87,15 +87,19 @@
   function legacyPayRow(receipt) {
     const r = receipt.d;
     const read = sheetDate(r.raw_date);
-    const day = r.date ? dateText(r.date) : read.day;
+    const source = r.date ? dateText(r.date) : read.day;
+    // NGAY-THU-GOC-01: máy chủ chỉ gửi current.event_date khi ngày thu đã sửa trên web; ngày của ô sổ gốc còn trong lời nhắc của ô.
+    const fixed = receipt.current?.event_date ? dateText(receipt.current.event_date) : '';
+    const day = fixed || source;
     const note = sheetDate(r.note);
-    const noteText = [read.rest, r.note && r.note !== r.raw_date && (note.day !== day || note.rest) ? r.note : ''].filter(Boolean).join(' · ');
+    const noteText = [read.rest, r.note && r.note !== r.raw_date && (note.day !== source || note.rest) ? r.note : ''].filter(Boolean).join(' · ');
     const deleteCell = toolsCell(rowMore('legacy', receipt.id, `khoản thu sổ gốc ${fmt(receipt.source_total_vnd)}`));
     // SK-N9 (audit 25/11/2026): ô trống ghi rõ thay hai dấu "–" không tên.
-    const dayCell = day ? cell(day, 'pay pay-start')
+    const dayCell = fixed ? `<td class="pay pay-start" title="Ngày thu đã sửa trên web. Sổ gốc ghi: ${escape(source || 'không ghi ngày')}">${escape(day)}</td>`
+      : day ? cell(day, 'pay pay-start')
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
     const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu"><span class="pay-tag">Sổ gốc</span></td>';
-    const period = legacyPeriod(receipt, day, !r.date && read.serial);
+    const period = legacyPeriod(receipt, day, !fixed && !r.date && read.serial);
     return `<tr class="pay-row legacy-pay">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}${noteCell([noteText && `<span>${escape(noteText)}</span>`, period.html].filter(Boolean).join(' · '), [noteText, period.tip].filter(Boolean).join(' · '))}${cell('', 'pay pay-allocation')}${deleteCell}</tr>`;
   }
   // Audit P0 29/10/2026: phiếu đã hủy không chiếm chỗ phiếu thật — gom một dòng mờ, bấm Xem mới hiện từng phiếu.

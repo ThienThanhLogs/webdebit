@@ -29,9 +29,9 @@
       const row = find(data.legacy_rows);
       if (!row) return null;
       if (row.kind === 'receipt') {
-        const shown = row.display ?? {};
+        const shown = row.display ?? {}, paidOn = row.current?.event_date ?? shown.date;   // ngày đã sửa trên web đứng trước
         return { key, kind, paid: true, what: 'Khoản thu sổ gốc', amount: row.source_total_vnd, note: '',
-          day: shown.date ? dateText(shown.date) : (window.CongNoFormat?.sheetDate(shown.raw_date).day || '') };
+          day: paidOn ? dateText(paidOn) : (window.CongNoFormat?.sheetDate(shown.raw_date).day || '') };
       }
       const cur = row.current ?? {};
       return { key, kind, what: `Dòng sổ gốc ${cur.container || 'phí lẻ'}`, day: day(cur.event_date),

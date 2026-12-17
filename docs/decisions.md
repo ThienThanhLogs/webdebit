@@ -66,7 +66,8 @@ Mỗi quyết định là một file trong [`decisions/`](decisions/); bảng d�
 | <a id="so-chi-tiet-01"></a>[SO-CHI-TIET-01](decisions/so-chi-tiet-01.md) | Sổ hai dòng hiện một dòng mỗi container, chỉ xem; mặc định bảng gọn (phí + cước mình thu = Tổng), có chế độ Đủ cột theo file; nguồn là tab `CHI TIET ...` trên Sheet | Hết hiệu lực 11/12/2026 ([đợt 3](../specs/go-ma-theo-sheet-so-no.md)) |
 | <a id="ct-2so"></a>[CT-2SO](decisions/ct-2so.md) | Cấn trừ giữa hai sổ |  |
 | <a id="phu-phi-01"></a>[PHU-PHI-01](decisions/phu-phi-01.md) | Phụ phí nhiều loại | Cột riêng theo sổ thay bởi [COT-PHU-PHI-02](#cot-phu-phi-02) |
-| <a id="xoa-thu-goc-01"></a>[XOA-THU-GOC-01](decisions/xoa-thu-goc-01.md) | Xóa khoản thu sổ gốc | Lối "bấm ô số tiền" thay bởi [NUT-XOA-DONG-01](#nut-xoa-dong-01), rồi nút ⋯ của [NUT-XOA-DONG-02](#nut-xoa-dong-02) |
+| <a id="xoa-thu-goc-01"></a>[XOA-THU-GOC-01](decisions/xoa-thu-goc-01.md) | Xóa khoản thu sổ gốc | Lối "bấm ô số tiền" thay bởi [NUT-XOA-DONG-01](#nut-xoa-dong-01), rồi nút ⋯ của [NUT-XOA-DONG-02](#nut-xoa-dong-02); điểm (3) nới cho ngày thu ([NGAY-THU-GOC-01](#ngay-thu-goc-01)) |
+| <a id="ngay-thu-goc-01"></a>[NGAY-THU-GOC-01](decisions/ngay-thu-goc-01.md) | Khoản thu sổ gốc sửa được ngày thu, có Lịch sử, không đụng tiền; sửa sáu khoản bị đảo ngày và tháng | Chốt 17/12/2026 ("Sửa cả sáu phiếu"); migration `2026-12-17-v7-ngay-thu-goc.sql` |
 | <a id="da-thu-01"></a>[DA-THU-01](decisions/da-thu-01.md) | Đã thu theo ngày thu, như Sheet |  |
 | <a id="claude-all-01"></a>[CLAUDE-ALL-01](decisions/claude-all-01.md) | Claude làm hết, bỏ bắt buộc mockup Penpot |  |
 | <a id="bang-gia-01"></a>[BANG-GIA-01](decisions/bang-gia-01.md) | Bảng giá theo ngày hiệu lực, giá TT/giá khách |  |

@@ -165,8 +165,9 @@ def book_rows(customer: dict, ledger: dict, fee_names: dict[int, str]) -> dict[s
                                    for a in lines]
     for row in _legacy(ledger, "receipt"):
         shown = row.get("display") or {}
+        fixed = (row.get("current") or {}).get("event_date")   # NGAY-THU-GOC-01: ngày thu đã sửa trên web; ô sổ gốc vẫn ở cột ghi chú
         notes = [text(v) for v in (shown.get("raw_date"), shown.get("note")) if text(v)]
-        out["PHIẾU THU"].append(head + ["sổ gốc", None, row["id"], day(shown.get("date")), None,
+        out["PHIẾU THU"].append(head + ["sổ gốc", None, row["id"], day(fixed or shown.get("date")), None,
                                         text(" · ".join(dict.fromkeys(notes))), vnd(row.get("source_total_vnd")), None, None,
                                         month_text([row.get("month")])])
     for o in ledger.get("outgoing_offsets") or []:

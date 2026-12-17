@@ -95,7 +95,7 @@ ALTER TABLE sokhach.adjustment ADD CONSTRAINT adjustment_one_target CHECK (trip_
 
 **`edit_legacy_trip(customer_id, expected_version, idempotency_key, legacy_row_id, field, value text)`**
 
-- `field` ∈ `container, carrier, origin, destination, event_date, unit_price_vnd, other_fee_vnd`. Dòng `kind='receipt'` → `LEGACY_NOT_TRIP`; không thuộc cutover active của khách → `LEGACY_NOT_FOUND`; đã xóa → `LEGACY_NOT_FOUND`.
+- `field` ∈ `container, carrier, origin, destination, event_date, unit_price_vnd, other_fee_vnd`. Dòng `kind='receipt'` → `LEGACY_NOT_TRIP`, trừ ô `event_date` ([`NGAY-THU-GOC-01`](../docs/decisions/ngay-thu-goc-01.md): giữ tháng, không điều chỉnh, không phân bổ lại); không thuộc cutover active của khách → `LEGACY_NOT_FOUND`; đã xóa → `LEGACY_NOT_FOUND`.
 - Tiền: chuỗi chữ số; rỗng = NULL. Số góp mới = `unit_price + coalesce(other_fee, 0)` khi có đơn giá, **0 khi chưa có giá** (chưa có giá vẫn ngoài số dư; `V7-BE` cho phụ phí trống).
 - Ngày: như `edit_trip_info`; đổi tháng thì `debt_month` mới theo ngày.
 - Không kiểm khóa tháng (`NHAP-SHEET-01` (3), (6)).
@@ -133,7 +133,7 @@ Thêm `trip_edit`, `trip_delete`, `legacy_edit`, `legacy_delete` vào CHECK, m�
 "/api/v7/legacy/delete": ("delete_legacy_trip", {"legacy_row_id"}),
 ```
 
-Lỗi mới: `INVALID_FIELD` (422), `LEGACY_NOT_FOUND` (422, "Không tìm thấy dòng sổ gốc."), `LEGACY_NOT_TRIP` (422, "Dòng sổ gốc này là khoản thu, không sửa ở đây."). Dùng lại `TRIP_NOT_FOUND`, `FUTURE_DATE`, `INVALID_DATE`, `INVALID_VND`, `NO_CHANGE`, `STALE_LEDGER`. `GRANT EXECUTE` 4 hàm mới cho `sokhach_app`, cập nhật `test_pg_v7_grants.py`.
+Lỗi mới: `INVALID_FIELD` (422), `LEGACY_NOT_FOUND` (422, "Không tìm thấy dòng sổ gốc."), `LEGACY_NOT_TRIP` (422, "Dòng sổ gốc này là khoản thu: chỉ sửa được ngày thu hoặc xóa."). Dùng lại `TRIP_NOT_FOUND`, `FUTURE_DATE`, `INVALID_DATE`, `INVALID_VND`, `NO_CHANGE`, `STALE_LEDGER`. `GRANT EXECUTE` 4 hàm mới cho `sokhach_app`, cập nhật `test_pg_v7_grants.py`.
 
 ## Migration và triển khai
 

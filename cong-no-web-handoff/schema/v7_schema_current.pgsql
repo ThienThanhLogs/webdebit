@@ -1527,9 +1527,14 @@ BEGIN
     SELECT l0.* INTO l FROM sokhach.legacy_row l0 JOIN sokhach.cutover_customer cc USING(customer_id,cutover_id)
       JOIN sokhach.cutover c ON c.id=cc.cutover_id WHERE l0.id=legacy_row_id AND l0.customer_id=_change_legacy.customer_id AND cc.status='active' AND c.status='active';
     IF NOT FOUND THEN RAISE EXCEPTION 'LEGACY_NOT_FOUND'; END IF;
-    -- Khoản thu sổ gốc chỉ xóa được, không sửa ô (XOA-THU-GOC-01).
-    IF l.kind<>'trip' AND NOT p_delete THEN RAISE EXCEPTION 'LEGACY_NOT_TRIP'; END IF;
-    v_old:=sokhach._legacy_current(l.id)||jsonb_build_object('kind',l.kind); v_new:=v_old;
+    -- Khoản thu sổ gốc chỉ xóa được (XOA-THU-GOC-01) hoặc sửa ngày thu (NGAY-THU-GOC-01, 17/12/2026); ô khác thì không.
+    IF l.kind<>'trip' AND NOT p_delete AND field IS DISTINCT FROM 'event_date' THEN RAISE EXCEPTION 'LEGACY_NOT_TRIP'; END IF;
+    v_old:=sokhach._legacy_current(l.id)||jsonb_build_object('kind',l.kind);
+    -- Ngày cũ ghi vào Lịch sử là ngày web đang đọc, kể cả khi sổ gốc chỉ có ô ngày thô.
+    IF l.kind='receipt' AND NOT p_delete THEN
+      v_old:=v_old||jsonb_build_object('event_date',coalesce((v_old->>'event_date')::date,sokhach._legacy_pay_date(l.display->>'raw_date')));
+    END IF;
+    v_new:=v_old;
     IF l.kind='trip' THEN
       SELECT sum(amount_vnd)::bigint INTO v_fee FROM sokhach.trip_fee_line
         WHERE trip_fee_line.legacy_row_id=l.id AND voided_by_event IS NULL;
@@ -1538,7 +1543,9 @@ BEGIN
     IF (v_old->>'deleted')::boolean THEN RAISE EXCEPTION 'LEGACY_NOT_FOUND'; END IF;
     v_old_month:=(v_old->>'month')::date; v_month:=v_old_month; v_old_count:=(v_old->>'counted_vnd')::bigint;
     -- KHOA-CHU-01 (1/11/2026): sửa một trong bốn ô chữ mô tả không cần tháng mở; xóa, tiền, ngày, container vẫn theo khóa.
-    IF p_delete OR p_fee_event IS NOT NULL OR field IS NULL OR field NOT IN ('carrier','shipper','origin','destination') THEN
+    -- NGAY-THU-GOC-01: ngày thu của khoản thu sổ gốc không đổi tiền hay tháng nợ, nên như sửa phiếu thu, tháng khóa vẫn sửa được.
+    IF (p_delete OR p_fee_event IS NOT NULL OR field IS NULL OR field NOT IN ('carrier','shipper','origin','destination'))
+       AND (p_delete OR l.kind='trip') THEN
       PERFORM sokhach._month_open(customer_id,v_old_month,clock_timestamp());
     END IF;
     IF NOT p_delete AND field='other_fee_vnd' AND v_old->>'unit_price_vnd' IS NULL
@@ -1551,7 +1558,9 @@ BEGIN
         IF v_value IS NOT NULL AND v_value !~ (CASE WHEN field='other_fee_vnd' THEN '^-?[0-9]+$' ELSE '^[0-9]+$' END) THEN RAISE EXCEPTION 'INVALID_VND'; END IF;
         v_value:=((v_value)::bigint)::text;
         IF p_fee_event IS NULL AND field='other_fee_vnd' AND v_value='0' THEN v_value:=NULL; END IF;
-      ELSIF field='event_date' THEN v_value:=sokhach._trip_date(value)::text; v_month:=date_trunc('month',v_value::date)::date;
+      ELSIF field='event_date' THEN v_value:=sokhach._trip_date(value)::text;
+        -- Khoản thu ở nguyên khối tháng sổ gốc đã ghi: ngày thu khác tháng nợ là chuyện thường.
+        IF l.kind='trip' THEN v_month:=date_trunc('month',v_value::date)::date; END IF;
       ELSIF field='container' THEN v_value:=nullif(sokhach._normalize_key(value),''); END IF;
       IF p_fee_event IS NULL AND field='other_fee_vnd' AND EXISTS (SELECT 1 FROM sokhach.trip_fee_line fl JOIN sokhach.fee_type ft ON ft.id=fl.fee_type_id
           WHERE fl.legacy_row_id=l.id AND fl.voided_by_event IS NULL
@@ -1619,7 +1628,8 @@ BEGIN
         SELECT v_old_month AS m,CASE WHEN v_month=v_old_month THEN v_count-v_old_count ELSE -v_old_count END AS delta
         UNION ALL SELECT v_month,v_count WHERE v_month<>v_old_month) d WHERE delta<>0;
     IF p_fee_event IS NOT NULL THEN RETURN v_new; END IF;
-    v_changes:=sokhach.reallocate(customer_id,idempotency_key);
+    -- Sửa ngày thu sổ gốc không đổi tiền tháng hay tập phiếu nên không phân bổ lại.
+    v_changes:=CASE WHEN l.kind='trip' OR p_delete THEN sokhach.reallocate(customer_id,idempotency_key) ELSE '[]'::jsonb END;
     RETURN sokhach._finish_command(customer_id,idempotency_key,v_payload,jsonb_build_object('legacy_row_id',l.id,'deleted',p_delete,
       'review_trips',v_review,'reallocated',v_changes));
 EXCEPTION WHEN numeric_value_out_of_range THEN
@@ -4276,7 +4286,7 @@ AS $function$
 -- hơn 90 ngày không đi hàng hay chưa có chuyến); còn nợ quá hạn khác là theo dõi. Lần trả: phiếu chưa hủy
 -- (cả cấn trừ) và dòng thu sổ gốc chưa xóa; lần đi hàng: chuyến chưa xóa, không tính đã loại, và dòng chuyến
 -- sổ gốc chưa xóa. Ngày của dòng không có ngày lấy cuối tháng của dòng (exact=false).
--- Ngày trả là ngày tiền về, đọc cùng luật với get_receipt_book (BANG-THU-01): dòng thu sổ gốc lấy display.date rồi raw_date, chỉ nhận
+-- Ngày trả là ngày tiền về, đọc cùng luật với get_receipt_book (BANG-THU-01): dòng thu sổ gốc lấy ngày đã sửa trên web, rồi display.date, rồi raw_date, chỉ nhận
 -- ngày từ 12 tháng trước tháng nợ tới lúc nạp sổ và hôm nay, bỏ dòng số tiền 0 hoặc trống; phiếu web có đuôi ngày tạm giữ ngày phiếu
 -- nhưng exact=false. Lấy ngày muộn nhất, cả ngày tạm; bằng ngày thì ưu tiên dòng rõ ngày.
 -- Thu/phát sinh tháng này cộng đúng dòng Tổng tháng của get_ledger (DA-THU-01) qua mọi sổ đang hoạt động.
@@ -4326,8 +4336,8 @@ BEGIN
     leg_pay AS (SELECT l.customer_id,l.debt_month AS mon,
         CASE WHEN p.dt BETWEEN (l.debt_month-interval '12 months')::date AND least(b.frozen,d) THEN p.dt END AS dt
         FROM sokhach.legacy_row l JOIN debtor b ON (b.id,b.cutover_id)=(l.customer_id,l.cutover_id)
-        CROSS JOIN LATERAL (SELECT coalesce(sokhach._legacy_date(l.display->>'date'),sokhach._legacy_pay_date(l.display->>'raw_date')) AS dt) p
-        LEFT JOIN LATERAL (SELECT x.deleted FROM sokhach.legacy_trip_rev x WHERE x.legacy_row_id=l.id ORDER BY x.id DESC LIMIT 1) r ON true
+        LEFT JOIN LATERAL (SELECT x.deleted,x.event_date FROM sokhach.legacy_trip_rev x WHERE x.legacy_row_id=l.id ORDER BY x.id DESC LIMIT 1) r ON true
+        CROSS JOIN LATERAL (SELECT coalesce(r.event_date,sokhach._legacy_date(l.display->>'date'),sokhach._legacy_pay_date(l.display->>'raw_date')) AS dt) p
        WHERE l.kind='receipt' AND l.source_total_vnd IS NOT NULL AND l.source_total_vnd<>0 AND NOT coalesce(r.deleted,false)),
     pay_day AS (SELECT r.customer_id,r.date AS dt,
                coalesce(r.reference !~ '( \(ngày tượng trưng\)| · ngày theo cuối tháng khối Sheet)$',true) AS exact
@@ -4657,7 +4667,10 @@ BEGIN
                 WHERE fl.legacy_row_id=l.id AND fl.voided_by_event IS NULL),0),
         -- VAT-SO-02: VAT của dòng sổ gốc (NULL khi tháng của dòng không VAT); Thành tiền trên màn = counted_vnd + số này.
         'vat_vnd',lv.vat_vnd::text,
-        'historical',true,'editable',l.kind='trip','current',CASE WHEN l.kind='trip' THEN cur.data END) ORDER BY l.debt_month,l.id),'[]'::jsonb)
+        -- NGAY-THU-GOC-01: khoản thu sổ gốc chỉ có current khi ngày thu đã sửa trên web; display giữ nguyên ô của sổ gốc.
+        'historical',true,'editable',l.kind='trip','current',CASE WHEN l.kind='trip' THEN cur.data
+            WHEN cur.data ? 'created_by_event' AND cur.data->>'event_date' IS NOT NULL
+            THEN jsonb_build_object('event_date',cur.data->'event_date') END) ORDER BY l.debt_month,l.id),'[]'::jsonb)
     INTO v_legacy FROM sokhach.legacy_row l
     CROSS JOIN LATERAL (SELECT sokhach._legacy_current(l.id) AS data) cur
     LEFT JOIN (SELECT c.legacy_row_id,c.vat_vnd FROM sokhach.v_charge_computed c
@@ -5092,9 +5105,10 @@ BEGIN
                ELSE nullif(t.note,'') END),'') AS note
         FROM sokhach.legacy_row l JOIN act a ON (a.id,a.cutover_id)=(l.customer_id,l.cutover_id)
         CROSS JOIN LATERAL (SELECT btrim(coalesce(l.display->>'raw_date','')) AS raw,btrim(coalesce(l.display->>'note','')) AS note) t
-        CROSS JOIN LATERAL (SELECT coalesce(sokhach._legacy_date(l.display->>'date'),sokhach._legacy_pay_date(t.raw)) AS dt) p
+        LEFT JOIN LATERAL (SELECT r.deleted,r.event_date FROM sokhach.legacy_trip_rev r WHERE r.legacy_row_id=l.id ORDER BY r.id DESC LIMIT 1) rev ON true
+        -- NGAY-THU-GOC-01: ngày đã sửa trên web đứng trước ngày đọc từ ô sổ gốc.
+        CROSS JOIN LATERAL (SELECT coalesce(rev.event_date,sokhach._legacy_date(l.display->>'date'),sokhach._legacy_pay_date(t.raw)) AS dt) p
         CROSS JOIN LATERAL (SELECT CASE WHEN p.dt BETWEEN (l.debt_month-interval '12 months')::date AND least(a.frozen,d) THEN p.dt END AS dt) q
-        LEFT JOIN LATERAL (SELECT r.deleted FROM sokhach.legacy_trip_rev r WHERE r.legacy_row_id=l.id ORDER BY r.id DESC LIMIT 1) rev ON true
        WHERE l.kind='receipt' AND l.source_total_vnd IS NOT NULL AND l.source_total_vnd<>0 AND NOT coalesce(rev.deleted,false)),
     web AS (
       SELECT r.id,r.pid,r.customer_id,a.name,date_trunc('month',r.date)::date AS book_month,r.amount_vnd AS amount,r.method,
@@ -5949,7 +5963,7 @@ BEGIN
                 CASE WHEN r.id IS NULL THEN l.display->>'container' ELSE r.container END AS container,
                 CASE WHEN r.id IS NULL THEN sokhach._legacy_date(l.display->>'date') ELSE r.event_date END AS event_date,
                 coalesce(r.debt_month,l.debt_month) AS debt_month
-            FROM cand JOIN sokhach.legacy_row l ON l.id=cand.id
+            FROM cand JOIN sokhach.legacy_row l ON l.id=cand.id AND l.kind='trip'   -- khoản thu đã sửa ngày (NGAY-THU-GOC-01) cũng có bản sửa mang container
             JOIN sokhach.cutover_customer cc ON (cc.customer_id,cc.cutover_id)=(l.customer_id,l.cutover_id) AND cc.status='active'
             LEFT JOIN LATERAL (SELECT y.id,y.debt_month,y.event_date,y.container,y.deleted FROM sokhach.legacy_trip_rev y
                 WHERE y.legacy_row_id=l.id ORDER BY y.id DESC LIMIT 1) r ON true
