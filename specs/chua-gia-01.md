@@ -69,6 +69,6 @@ Người nhập ghi giá cho nhiều sổ bằng một màn, một lần bấm g
 ## Tiêu chí nghiệm thu
 
 - [x] `test-chua-gia-model.js`: đọc ô giá, gom hàng, gợi ý, nợ trước → sau, lệnh ghi.
-- [x] `test-chua-gia-browser.js`: cả luồng trên, kể cả ô sai, giá lạ, sổ vừa đổi, mất mạng, đọc lỗi, 360 và 390.
+- [x] `test-chua-gia-browser.js`: cả luồng trên, kể cả ô sai, giá lạ, ghi nhiều sổ một lượt, sổ vừa đổi, mất mạng, đọc lỗi, mọi bề rộng từ 360 đến 1280.
 - [x] Mở với sổ thật chỉ đọc (mọi lệnh ghi bị chặn): đủ sổ, không cuộn ngang ở 1265 và 390.
 - [ ] Bước 8: người nhập ghi giá vài tuyến thật, kiểm Lịch sử và tổng nợ.

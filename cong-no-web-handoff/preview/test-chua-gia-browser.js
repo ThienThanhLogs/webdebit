@@ -363,6 +363,24 @@ test('đọc lỗi: cả trang có Thử lại, một sổ lỗi không chặn s
   }, { world });
 });
 
+// 18/12/2026: mở trong khung rộng 800px thì cột Tuyến bị ép mỗi dòng một chữ, ô tích tràn khỏi khung bảng.
+test('mọi bề rộng từ 360 đến 1280: ô tích nằm trong khung bảng, tên tuyến không quá hai dòng, không cuộn ngang', () => withPage(async page => {
+  await ready(page);
+  await page.getByRole('button', { name: '2 chuyến' }).click();
+  await tick(page, ROW.booking).check();
+  for (const width of [360, 500, 700, 760, 761, 800, 900, 1024, 1160, 1161, 1200, 1265, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    const seen = await page.evaluate(() => {
+      const box = document.querySelector('.cg-box').getBoundingClientRect(), cells = [...document.querySelectorAll('.cg-box td, .cg-box th')].filter(node => node.offsetParent);
+      const lines = node => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects().length; };
+      return { tran: cells.filter(node => node.getBoundingClientRect().right > box.right + 1).length,
+        dong: Math.max(...cells.filter(node => node.matches('td.cg-route') && node.textContent).map(lines)),
+        ngang: document.documentElement.scrollWidth > innerWidth };
+    });
+    assert.ok(seen.tran === 0 && !seen.ngang && seen.dong <= 2, `${width}: ${JSON.stringify(seen)}`);
+  }
+}));
+
 test('điện thoại 360 và 390: không cuộn ngang, ô giá và nút ghi đủ lớn để chạm', async () => {
   for (const width of [360, 390]) await withPage(async page => {
     await ready(page);
