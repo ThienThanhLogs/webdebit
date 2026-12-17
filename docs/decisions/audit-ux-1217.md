@@ -16,7 +16,7 @@ Năm việc P1 của bản audit "UX, UI và luồng" ngày 17/12/2026, thêm me
 8. **Ô Khác của Sổ khách hiện thẳng số chưa tính khách**, chữ nhạt ([`PS-O-KHAC-01`](ps-o-khac-01.md), sửa đổi lượt hai 17/12/2026).
 9. **Hai màn ở cửa sổ hẹp** (người dùng: "Sửa cả hai"). Tổng quan: từ 701 tới 1099px khối mặt hàng xếp một cột, tên mặt hàng luôn đủ chữ. Báo cáo tháng từ 900px trở xuống không cuộn ngang: mỗi khách, mỗi chuyến là một khối, tiền ở mép phải; chuyến khớp booking đứng một dòng, chuyến lệch mới hiện ngày booking và ngày web; các câu giải thích thu vào "Cách tính". Từ 1200px không đổi.
 10. **Các mục P2 của bản audit (18/12/2026), phần không đổi bố cục:**
-    - Báo cáo tháng: chuyến booking đi hôm nay hoặc chưa tới ngày là "Chờ ngày", không báo đỏ ([`BAO-CAO-THANG-03`](bao-cao-thang-03.md)); mở một khách thì chuyến cần xem đứng đầu.
+    - Báo cáo tháng: chuyến booking chưa tới ngày đi (từ ngày mai) là "Chờ ngày", không báo đỏ ([`BAO-CAO-THANG-03`](bao-cao-thang-03.md)); mở một khách thì chuyến cần xem đứng đầu.
     - Tổng quan: thẻ Thu tháng là hai thanh Đã thu và Phát sinh cùng một thang tiền, bỏ vạch ngày; viên số ghi rõ "chưa giá", "trả thừa"; Khách mới tách khỏi ba nhóm rủi ro; dòng tổng ghi tiền quá hạn một lần; nút "?" hiện cách xếp nhóm bằng chạm hay bàn phím; cột đang xếp có mũi tên.
     - Nợ tháng: từ 761 tới 1100px cột Mọi năm ghim ở mép phải, mở ra ở các tháng gần nhất.
     - Bảng thu: bấm một dòng thì Sổ khách mở đúng phiếu đó và tô nền (`?phieu=`), kể cả hai phiếu cùng ngày cùng tiền.

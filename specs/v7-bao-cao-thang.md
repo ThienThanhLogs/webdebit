@@ -129,7 +129,7 @@ Tình trạng một chuyến:
 | `khop` | Khớp; chuyến web đã xóa sau lượt so thì "Web chưa có" | xanh; vàng |
 | `lech_ngay` | Lệch ngày N ngày | vàng |
 | `thieu` | Web chưa có; web vừa ghi sau lượt so thì "Khớp" | đỏ; xanh |
-| `thieu`, `khop` kèm `cho_ngay` (booking đi từ hôm nay trở đi, web chưa có; 18/12/2026) | Chờ ngày dd/mm | xám |
+| `thieu`, `khop` kèm `cho_ngay` (booking đi từ ngày mai trở đi, web chưa có; 18/12/2026) | Chờ ngày dd/mm | xám |
 | `khong_booking` | Booking không có | đỏ |
 | `khong_ngay` | Web không ghi ngày | vàng |
 | `ngoai` | Không thuộc biển/bộ | xám |
