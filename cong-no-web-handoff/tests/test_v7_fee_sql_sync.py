@@ -231,8 +231,10 @@ class FeeSqlSync(unittest.TestCase):
             self.assertEqual(definition(chan_trung, "FUNCTION", "_legacy_undated_match"),
                              definition(canonical, "FUNCTION", "_legacy_undated_match"))
         container_index = CONTAINER_INDEX_MIGRATION.read_text(encoding="utf-8").replace("\r\n", "\n")
-        self.assertEqual(definition(container_index, "FUNCTION", "list_legacy_trip_refs"),
-                         definition(canonical, "FUNCTION", "list_legacy_trip_refs"))
+        # NGAY-THU-GOC-01 thay bản index-container; hoàn tác trả đúng bản đó.
+        for path, expected in ((NGAY_THU_GOC_MIGRATION, canonical), (NGAY_THU_GOC_ROLLBACK, container_index)):
+            self.assertEqual(definition(path.read_text(encoding="utf-8"), "FUNCTION", "list_legacy_trip_refs"),
+                             definition(expected, "FUNCTION", "list_legacy_trip_refs"))
         indexes = re.findall(r"(?m)^CREATE INDEX IF NOT EXISTS .*_container_key .*;$", container_index)
         self.assertEqual(len(indexes), 2)
         for index in indexes:

@@ -3961,8 +3961,9 @@ Rollback: `2026-12-16-v7-nguoi-qua-khoa-thang.rollback.sql`; lùi DB thì lùi c
 ## Sửa ngày thu của khoản thu sổ gốc (NGAY-THU-GOC-01) — nâng DB đang có
 
 Người dùng chốt 17/12/2026 ([quyết định](decisions/ngay-thu-goc-01.md)). Migration
-`cong-no-web-handoff/tools/migrations/2026-12-17-v7-ngay-thu-goc.sql` thay thân bốn hàm: `_change_legacy` (nhận ô ngày của khoản thu,
-không đổi tiền), `get_ledger` (trả ngày đã sửa), `get_receipt_book` và `get_dashboard_debt` (đọc ngày đã sửa trước).
+`cong-no-web-handoff/tools/migrations/2026-12-17-v7-ngay-thu-goc.sql` thay thân năm hàm: `_change_legacy` (nhận ô ngày của khoản thu,
+không đổi tiền), `get_ledger` (trả ngày đã sửa), `get_receipt_book` và `get_dashboard_debt` (đọc ngày đã sửa trước),
+`list_legacy_trip_refs` (chỉ trả dòng chuyến).
 
 Không đổi bảng, dữ liệu, tiền, version sổ, quyền; không tăng `schema_level`. Chạy lại được.
 

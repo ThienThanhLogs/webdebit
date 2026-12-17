@@ -20,8 +20,9 @@ Người dùng chốt: **sửa ngày thu của sáu khoản thu sổ gốc bị 
 
 - `sokhach._change_legacy` nhận ô `event_date` của dòng `kind='receipt'`, ghi một hàng `legacy_trip_rev` và một event `legacy_edit`. Không cập nhật `legacy_row` (bảng này có trigger chặn sửa).
 - `get_ledger` trả `current.event_date` cho khoản thu đã sửa ngày; chưa sửa thì `current` vẫn NULL. `get_receipt_book` và `get_dashboard_debt` đọc ngày đã sửa trước ngày của ô sổ gốc.
+- `list_legacy_trip_refs` (tìm chuyến trùng theo container) chỉ trả dòng chuyến: bản sửa của khoản thu mang container của hàng Sheet nó nằm cùng, không lọc thì khoản thu bị coi là một chuyến.
 - Ngày không được ở tương lai (`FUTURE_DATE`) và phải có thật (`INVALID_DATE`).
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT (sửa sáu khoản); cách làm là của Claude theo [`CLAUDE-ALL-01`](claude-all-01.md). Migration `2026-12-17-v7-ngay-thu-goc.sql` (bốn hàm, có rollback). Trạng thái triển khai ghi ở `docs/deploys/`.
+ĐÃ CHỐT (sửa sáu khoản); cách làm là của Claude theo [`CLAUDE-ALL-01`](claude-all-01.md). Migration `2026-12-17-v7-ngay-thu-goc.sql` (năm hàm, có rollback). Trạng thái triển khai ghi ở `docs/deploys/`.

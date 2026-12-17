@@ -293,7 +293,7 @@ CASES.append(case("KHOA-CHU.01", "BEHAVIOR", "Locked month: four text fields edi
 CASES.append(case("BO-KHOA-THANG.01", "BEHAVIOR", "Locked month blocks machines only: a signed-in person writes every money command, the flag and the machine price rules stay",
                   check="bo_khoa_thang", functions=("_month_open", "set_customer_vat", "get_ledger", "edit_trip_price", "delete_rows")))
 CASES.append(case("NGAY-THU-GOC.01", "BEHAVIOR", "Original-book receipt date: edited with audit on ledger, receipt book and dashboard; money, month and source row untouched",
-                  check="ngay_thu_goc", functions=("_change_legacy", "get_ledger", "get_receipt_book", "get_dashboard_debt")))
+                  check="ngay_thu_goc", functions=("_change_legacy", "get_ledger", "get_receipt_book", "get_dashboard_debt", "list_legacy_trip_refs")))
 
 # KIEM-TAB-01 16/11/2026 (K4): chạy sau KHOA-CHU.01, migration của nó là bản mới nhất của edit_trip_info/resolve_sheet_conflict.
 CASES.append(case("KIEM-TAB.01", "BEHAVIOR", "Empty string and NULL are one value for text fields in Sheet resolution and trip edit; money untouched",
@@ -670,16 +670,16 @@ def check_migration(pg: Pg) -> None:
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-nguoi-qua-khoa-thang.rollback.sql").read_text(encoding="utf-8"))
     require(copy.value(four) == before_lock_change, "nguoi-qua-khoa-thang rollback did not restore the four functions")
     copy.sql(qua_khoa)
-    # NGAY-THU-GOC-01: sửa ngày khoản thu sổ gốc; nâng hai lượt, rollback trả bốn hàm bản trước, rồi nâng lại. Catalog so ở dưới.
-    four = ("SELECT jsonb_agg(md5(pg_get_functiondef(x::regprocedure)) ORDER BY x) FROM unnest(ARRAY['sokhach.get_ledger(bigint)',"
+    # NGAY-THU-GOC-01: sửa ngày khoản thu sổ gốc; nâng hai lượt, rollback trả năm hàm bản trước, rồi nâng lại. Catalog so ở dưới.
+    five = ("SELECT jsonb_agg(md5(pg_get_functiondef(x::regprocedure)) ORDER BY x) FROM unnest(ARRAY['sokhach.get_ledger(bigint)',"
             "'sokhach._change_legacy(bigint,bigint,text,bigint,text,text,boolean,bigint)','sokhach.get_dashboard_debt()',"
-            "'sokhach.get_receipt_book(date)']) x")
-    before_pay_date = copy.value(four)
+            "'sokhach.get_receipt_book(date)','sokhach.list_legacy_trip_refs(jsonb)']) x")
+    before_pay_date = copy.value(five)
     ngay_thu = (ROOT / "cong-no-web-handoff/tools/migrations/2026-12-17-v7-ngay-thu-goc.sql").read_text(encoding="utf-8")
     copy.sql(ngay_thu)
     copy.sql(ngay_thu)
     copy.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-17-v7-ngay-thu-goc.rollback.sql").read_text(encoding="utf-8"))
-    require(copy.value(four) == before_pay_date, "ngay-thu-goc rollback did not restore the four functions")
+    require(copy.value(five) == before_pay_date, "ngay-thu-goc rollback did not restore the five functions")
     copy.sql(ngay_thu)
     # Chuỗi trên viết tay nên dễ thiếu file mới; migration chỉ đổi dữ liệu thì so catalog không phát hiện được.
     outside_chain = {"2026-10-16-ledger-f2f3.sql",  # DB legacy webdebit_ledger, không thuộc V7

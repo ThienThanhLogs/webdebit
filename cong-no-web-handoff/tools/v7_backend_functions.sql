@@ -480,7 +480,7 @@ BEGIN
                 CASE WHEN r.id IS NULL THEN l.display->>'container' ELSE r.container END AS container,
                 CASE WHEN r.id IS NULL THEN sokhach._legacy_date(l.display->>'date') ELSE r.event_date END AS event_date,
                 coalesce(r.debt_month,l.debt_month) AS debt_month
-            FROM cand JOIN sokhach.legacy_row l ON l.id=cand.id
+            FROM cand JOIN sokhach.legacy_row l ON l.id=cand.id AND l.kind='trip'   -- khoản thu đã sửa ngày (NGAY-THU-GOC-01) cũng có bản sửa mang container
             JOIN sokhach.cutover_customer cc ON (cc.customer_id,cc.cutover_id)=(l.customer_id,l.cutover_id) AND cc.status='active'
             LEFT JOIN LATERAL (SELECT y.id,y.debt_month,y.event_date,y.container,y.deleted FROM sokhach.legacy_trip_rev y
                 WHERE y.legacy_row_id=l.id ORDER BY y.id DESC LIMIT 1) r ON true

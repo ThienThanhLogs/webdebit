@@ -39,7 +39,7 @@ def _book(pg: Pg, month: str | None = None) -> dict:
     return call(pg, "get_receipt_book", month)
 
 
-def _with_sheet_rows(pg: Pg, rows: list[tuple[str, int, str, str]], charges: list[int]) -> int:
+def _with_sheet_rows(pg: Pg, rows: list[tuple[str, int, str, str]], charges: list[int], container: str | None = None) -> int:
     """Sổ có dòng thu sổ gốc: (tháng khối, số tiền, raw_date, note). Số dư đầu là phát sinh sau khi trừ thu vào tháng cũ nhất trước."""
     months = [f"2026-{n:02d}-01" for n in range(1, len(charges) + 1)]
     receipts = [sum(amount for month, amount, _, _ in rows if month == m) for m in months]
@@ -52,7 +52,7 @@ def _with_sheet_rows(pg: Pg, rows: list[tuple[str, int, str, str]], charges: lis
     total = sum(balances)
     customer, cutover = cutover_book(pg, total)
     openings, _, checks = import_data(balances, charges=charges, receipts=receipts)
-    legacy = json.dumps([{"debt_month": month, "kind": "receipt", "display": {"row": n, "raw_date": raw, "note": note},
+    legacy = json.dumps([{"debt_month": month, "kind": "receipt", "display": {"row": n, "raw_date": raw, "note": note, "container": container},
                           "source_total_vnd": amount, "source_tab": "FAKE", "source_row": n}
                          for n, (month, amount, raw, note) in enumerate(rows, 100)])
     call(pg, "import_cutover", customer, 0, f"bang-thu-import-{customer}", cutover, openings, legacy, checks, total, "a" * 64)

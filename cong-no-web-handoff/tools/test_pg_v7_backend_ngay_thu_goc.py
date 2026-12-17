@@ -13,7 +13,7 @@ def check_ngay_thu_goc(pg) -> str:
     # 46032 là 10/01/2026: người gõ 1/10/2026, Sheet hiểu tháng/ngày. Tháng 7 đang khóa (không có hàng trong month_state).
     serial = str((date(2026, 1, 10) - date(1899, 12, 30)).days)
     c = _with_sheet_rows(pg, [("2026-07-01", 100, f"{serial}.0", "2026-01-10 00:00:00"), ("2026-07-01", 50, "20/07/2026", "20/07/2026")],
-                         [1000] * 7)
+                         [1000] * 7, container="FAKE-NTG-1")   # dòng thu thật mang container của hàng Sheet nó nằm cùng
     call(pg, "record_receipt", c, version(pg, c), "ntg-thu", "2026-08-05", "THU TIỀN", 300)
 
     def rows():
@@ -59,6 +59,8 @@ def check_ngay_thu_goc(pg) -> str:
             and (event[2]["field"], event[2]["value"], event[3]["value"]) == ("event_date", "2026-01-10", "2026-10-01")
             and event[2]["month"] == event[3]["month"] == "2026-07-01" and event[2]["counted_vnd"] == event[3]["counted_vnd"] == "100",
             f"history: {event}")
+    # Bản sửa mang container của hàng Sheet, nhưng khoản thu không thành một chuyến khi hỏi theo container.
+    require(call(pg, "list_legacy_trip_refs", json.dumps(["FAKE-NTG-1"])) == {"items": []}, "a receipt row is listed as a trip after its date edit")
     # Lần trả gần nhất của Tổng quan: phiếu web 5/8 nhường chỗ cho khoản thu sổ gốc vừa sửa thành 1/10.
     require(last_pay() == ("2026-10-01", True), f"dashboard: {last_pay()}")
 
