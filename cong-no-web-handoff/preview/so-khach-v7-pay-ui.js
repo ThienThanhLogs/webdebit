@@ -100,7 +100,7 @@
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
     const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu"><span class="pay-tag">Sổ gốc</span></td>';
     const period = legacyPeriod(receipt, day, !fixed && !r.date && read.serial);
-    return `<tr class="pay-row legacy-pay">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}${noteCell([noteText && `<span>${escape(noteText)}</span>`, period.html].filter(Boolean).join(' · '), [noteText, period.tip].filter(Boolean).join(' · '))}${cell('', 'pay pay-allocation')}${deleteCell}</tr>`;
+    return `<tr class="pay-row legacy-pay" data-legacy-pay="g${receipt.id}">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}${noteCell([noteText && `<span>${escape(noteText)}</span>`, period.html].filter(Boolean).join(' · '), [noteText, period.tip].filter(Boolean).join(' · '))}${cell('', 'pay pay-allocation')}${deleteCell}</tr>`;
   }
   // Audit P0 29/10/2026: phiếu đã hủy không chiếm chỗ phiếu thật — gom một dòng mờ, bấm Xem mới hiện từng phiếu.
   function voidRows(key, voided) {

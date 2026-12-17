@@ -112,7 +112,7 @@ test('Thu chi: hôm nay và 7 ngày, gom theo ngày mới trên cùng, trạng t
   assert.match(clean(today), /2\.500\.000 đ Chi · 1 khoản/);
   assert.match(clean(today), /0 đ Ứng · 0 khoản/);
   assert.match(clean(week), /136.000.000 đ Thu · 5 khoản/);   // 50 + 30 + 40 + 7 + 9 triệu; khoản không đọc được số không tính
-  assert.match(clean(week), /Chưa vào sổ: 1/);
+  assert.match(clean(week), /Quá 3 ngày: 1/);
   assert.match(clean(week), /Lệch số: 1/);
   assert.match(clean(week), /Không đọc được số: 1/);
   assert.deepEqual((await page.locator('.tc-day h3').allInnerTexts()).map(clean), ['Hôm nay 20/11', 'Hôm qua 19/11', '18/11', '17/11', '16/11', '15/11']);
@@ -121,7 +121,7 @@ test('Thu chi: hôm nay và 7 ngày, gom theo ngày mới trên cùng, trạng t
   assert.match(clean(rows[1]), /Chi 2\.500\.000 đ Xe 51C-12345 .* Chờ vào sổ/);
   assert.match(clean(rows[2]), /Lệch: báo 30\.000\.000 đ, sổ 28\.000\.000 đ/);
   assert.match(clean(rows[3]), /Ứng 3\.000\.000 đ Tài xế Bình .* Đã vào sổ Mở Đội xe/);
-  assert.match(clean(await page.locator('.tc-row[data-status="MISSING"]').innerText()), /Chưa vào sổ Quá 3 ngày/);
+  assert.match(clean(await page.locator('.tc-row[data-status="MISSING"]').innerText()), /Quá 3 ngày chưa vào sổ/);
   assert.match(clean(await page.locator('.tc-row[data-status="SUGGEST"]').innerText()), /Có thể là phiếu của sổ SỔ D Người xác nhận/);
   assert.match(clean(await page.locator('.tc-row[data-status="UNKNOWN_TARGET"]').innerText()), /Chưa rõ của ai/);
   assert.match(clean(await page.locator('.tc-row[data-status="NO_LEDGER"]').innerText()), /Web chưa có sổ chi này/);
@@ -152,12 +152,12 @@ test('PHIEU-WEB-01 mục 4: khoản thu chưa vào sổ đã gắn sổ có nút
   assert.deepEqual({ ...draft, at: typeof draft.at }, { customerId: 3, date: '2026-11-15', amount: '40000000', reference: 'Zalo: thu 40000000 thử', at: 'number' });
 }));
 
-test('Thu chi: lọc Chưa vào sổ, Lệch số, Chưa rõ đối tượng ghi số đúng với danh sách; bàn phím bấm được', () => withPage(ok(ITEMS), async page => {
+test('Thu chi: lọc Chờ vào sổ, Quá 3 ngày, Lệch số, Chưa rõ đối tượng ghi số đúng với danh sách; bàn phím bấm được', () => withPage(ok(ITEMS), async page => {
   await ready(page);
-  assert.deepEqual((await page.locator('.tc-chip').allInnerTexts()).map(clean), ['Tất cả9', 'Chưa vào sổ1', 'Lệch số1', 'Chưa rõ đối tượng2', 'Không đọc được số1']);
-  await page.locator('.tc-chip', { hasText: 'Chưa vào sổ' }).click();
+  assert.deepEqual((await page.locator('.tc-chip').allInnerTexts()).map(clean), ['Tất cả9', 'Chờ vào sổ1', 'Quá 3 ngày1', 'Lệch số1', 'Chưa rõ đối tượng2', 'Không đọc được số1']);
+  await page.locator('.tc-chip', { hasText: 'Quá 3 ngày' }).click();
   assert.equal(await page.locator('.tc-row').count(), 1);
-  assert.equal(await page.locator('.tc-chip[aria-pressed="true"]').innerText().then(clean), 'Chưa vào sổ1');
+  assert.equal(await page.locator('.tc-chip[aria-pressed="true"]').innerText().then(clean), 'Quá 3 ngày1');
   await page.locator('.tc-chip', { hasText: 'Chưa rõ đối tượng' }).click();
   assert.equal(await page.locator('.tc-row').count(), 2);
   // Bàn phím: Tab tới chip, Space bấm; chip giữ tiêu điểm sau khi vẽ lại.
@@ -226,16 +226,15 @@ test('Thu chi: tab ẩn thì ngừng hỏi, hiện lại thì hỏi ngay', () =>
   assert.equal(state.calls.length, before + 2);
 }, { clock: true }));
 
-test('Thu chi: Zalo cũ hiện "cập nhật lần cuối" và cảnh báo, Zalo chưa mở ghi số phút', async () => {
+test('Thu chi: Zalo cũ thì một cảnh báo ghi giờ tin gần nhất, đầu trang không lặp giờ; Zalo chưa mở ghi số phút', async () => {
   await withPage(() => ({ body: body(ITEMS, { zalo: { state: 'silent', at: '2026-11-20T08:05:00+07:00', silent_minutes: 200, identity: 'attached', quiet_minutes: 0 } }) }), async page => {
     await ready(page);
-    assert.equal(await page.locator('#zalo-at').innerText(), 'Zalo cập nhật lần cuối lúc 08:05');
-    assert.match(await page.locator('#zalo-warn').innerText(), /Máy Zalo không báo về từ 08:05/);
+    assert.equal(await page.locator('#zalo-at').isHidden(), true);
+    assert.equal(await page.locator('#zalo-warn').innerText(), 'Tin gần nhất 11:00. Máy Zalo không báo về. Tin mới có thể chưa lên.');
   });
   await withPage(() => ({ body: body(ITEMS, { zalo: { state: 'ok', at: '2026-11-20T11:30:00+07:00', silent_minutes: 0, identity: 'waiting_for_zalo', quiet_minutes: 42 } }) }), async page => {
     await ready(page);
     assert.match(await page.locator('#zalo-warn').innerText(), /Zalo chưa mở trên máy Zalo \(42 phút\)/);
-    assert.equal(await page.locator('#zalo-at').getAttribute('class'), 'tc-zalo stale');
   });
   await withPage(() => ({ body: body(ITEMS, { zalo: { state: 'missing' }, bundle_at: '2026-11-19T22:00:00+07:00' }) }), async page => {
     await ready(page);
@@ -421,12 +420,29 @@ test('Thu chi: giờ Zalo là ISO có múi giờ, đổi đúng sang giờ Việ
   });
 });
 
+test('TC-01: Chờ vào sổ và Quá 3 ngày lọc riêng; lọc trống có lối xem tất cả; Ghi phiếu chỉ nổi khi đã có người xác nhận hoặc tự gắn sổ', () => withPage(ok([
+  item('w1', TODAY, 9, 'thu', 1_000_000, 'WAITING', { target: so(1, 'SỔ A') }),
+  item('w2', TODAY, 8, 'thu', 2_000_000, 'WAITING', { target: so(1, 'SỔ A'), review: { decision: 'confirm', last_action: 'confirm', reviews: 1 } }),
+  item('w3', TODAY, 7, 'thu', 3_000_000, 'WAITING', { target: so(1, 'SỔ A'), target_from: 'sua' }),
+  item('w4', TODAY, 6, 'thu', 4_000_000, 'WAITING', { unchecked: true }),
+]), async page => {
+  await ready(page);
+  const sure = id => page.locator(`.tc-row[data-k*="${id}"] .tc-write.sure`).count();
+  assert.deepEqual([await sure('w1'), await sure('w2'), await sure('w3')], [0, 1, 1]);
+  await page.locator('.tc-chip', { hasText: 'Chờ vào sổ' }).click();
+  assert.equal(await page.locator('.tc-row').count(), 3, 'chưa đối chiếu được thì không phải đang chờ');
+  await page.locator('.tc-chip', { hasText: 'Quá 3 ngày' }).click();
+  assert.equal(clean(await page.locator('.empty').innerText()), 'Không có khoản nào. Xem tất cả 4 khoản');
+  await page.locator('.empty [data-f="all"]').click();
+  assert.equal(await page.locator('.tc-row').count(), 4);
+}));
+
 test('Thu chi: nguồn sổ đọc lỗi thì báo rõ và khoản liên quan ghi "Chưa đối chiếu được", không phải "Chưa vào sổ"', () => withPage(
   () => ({ body: body([item('u1', '2026-11-10', 9, 'thu', 5_000_000, 'WAITING', { target: so(1, 'SỔ A'), unchecked: true })], { sources_failed: ['receipt', 'marks'] }) }), async page => {
     await ready(page);
     assert.match(await page.locator('#source-warn').innerText(), /Không đọc được phiếu thu, dấu khách báo đã chuyển lúc này/);
     assert.match(clean(await page.locator('.tc-row').innerText()), /Chưa đối chiếu được Không đọc được sổ lúc này/);
-    assert.equal(await page.locator('.tc-chip', { hasText: 'Chưa vào sổ' }).innerText().then(clean), 'Chưa vào sổ0');
+    assert.equal(await page.locator('.tc-chip', { hasText: 'Quá 3 ngày' }).innerText().then(clean), 'Quá 3 ngày0');
   }));
 
 test('Thu chi: nhóm chat thứ 21 trở đi không được đọc thì nói rõ số nhóm; đủ nhóm thì không có dòng đó', async () => {
@@ -469,7 +485,7 @@ test('Thu chi: ảnh chuyển khoản máy đọc hiện như khoản thu, ghi "
   assert.match(clean(await row('t1').innerText()), /Lệch: mẫu 5\.000\.000 đ, ảnh 5\.500\.000 đ Đã vào sổ\. Mở sổ/);   // đối chiếu vẫn giữ, có nút mở sổ
   assert.equal(await row('t1').locator('.tc-src').count(), 0);   // số gõ theo mẫu: không ghi "đọc từ ảnh"
   assert.equal(await page.locator('.tc-row[data-source="anh"] img').first().getAttribute('alt'), 'Ảnh chuyển khoản');
-  assert.deepEqual((await page.locator('.tc-chip').allInnerTexts()).map(clean), ['Tất cả4', 'Chưa vào sổ0', 'Lệch số1', 'Chưa rõ đối tượng1', 'Không đọc được số1']);
+  assert.deepEqual((await page.locator('.tc-chip').allInnerTexts()).map(clean), ['Tất cả4', 'Chờ vào sổ0', 'Quá 3 ngày0', 'Lệch số1', 'Chưa rõ đối tượng1', 'Không đọc được số1']);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
 }));
 
@@ -773,20 +789,20 @@ test('Thu chi ở điện thoại 390×844: khoản mới tự hiện, đang đ�
     assert.equal(await page.locator('.tc-row').count(), 10, 'không vẽ lại dưới tay người đọc');
     await page.locator('#new-pill').click();
     assert.equal(await page.locator('.tc-row').count(), 11);
-    await page.locator('.tc-chip', { hasText: 'Chưa vào sổ' }).focus();
+    await page.locator('.tc-chip', { hasText: 'Quá 3 ngày' }).focus();
     await page.keyboard.press('Space');
-    assert.equal(await page.locator('.tc-chip[aria-pressed="true"]').innerText().then(clean), 'Chưa vào sổ1');
+    assert.equal(await page.locator('.tc-chip[aria-pressed="true"]').innerText().then(clean), 'Quá 3 ngày1');
     assert.equal(await page.locator('.tc-row').count(), 1);
     assert.equal(await page.locator('.tc-row .tc-open').getAttribute('href'), `/zalo-chat.html?c=${GROUP}&m=t5&from=thu-chi`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   }, { clock: true, viewport: { width: 390, height: 844 } });
 });
 
-test('Thu chi ở điện thoại 390×844: Zalo cũ ghi "cập nhật lần cuối" và cảnh báo gọn trong màn', () => withPage(
+test('Thu chi ở điện thoại 390×844: Zalo cũ thì một cảnh báo gọn trong màn', () => withPage(
   () => ({ body: body(ITEMS, { zalo: { state: 'silent', at: '2026-11-20T08:05:00+07:00', silent_minutes: 200, identity: 'attached', quiet_minutes: 0 } }) }), async page => {
     await ready(page);
-    assert.equal(await page.locator('#zalo-at').innerText(), 'Zalo cập nhật lần cuối lúc 08:05');
+    assert.equal(await page.locator('#zalo-at').isHidden(), true);
     const warn = await page.locator('#zalo-warn').boundingBox();
     assert.ok(warn && warn.x >= 0 && warn.x + warn.width <= 390, `cảnh báo: ${JSON.stringify(warn)}`);
-    assert.match(await page.locator('#zalo-warn').innerText(), /Máy Zalo không báo về từ 08:05/);
+    assert.equal(await page.locator('#zalo-warn').innerText(), 'Tin gần nhất 11:00. Máy Zalo không báo về. Tin mới có thể chưa lên.');
   }, { viewport: { width: 390, height: 844 } }));

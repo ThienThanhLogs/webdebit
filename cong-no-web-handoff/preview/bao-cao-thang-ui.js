@@ -78,7 +78,7 @@
     const web = webOnly(body);
     const rows = M.summaryRows(body.totals, body.current, web, { customers: body.customers, month: body.month });
     const outside = M.outsideFamilies(body.totals);
-    const cell = (value, flag) => `<td class="num${flag && value ? ' flag' : ''}">${number(value)}</td>`;
+    const cell = (value, row, i) => `<td class="num${row.flag && value && !row.quiet?.[i] ? ' flag' : ''}">${number(value)}</td>`;
     // "Booking có, web chưa có": màn hẹp chỉ còn "Web chưa có" để không rớt dòng.
     const name = row => `<span>${esc(row.label).replace(/^[^,]+, /, '<span class="wide">$&</span>')}</span>`;
     const label = row => (row.list && row.values[2] ? `<button type="button" class="sum-open" id="show-missing" aria-expanded="${state.showMissing}" aria-controls="missing"><span class="caret" aria-hidden="true"></span>${name(row)}</button>`
@@ -94,7 +94,7 @@
       web ? `Phát sinh: tiền chuyến, phụ phí, điều chỉnh của tháng, đơn vị đồng; cont chưa có giá chưa cộng vào. Đã thu, còn nợ: <a href="/dashboard-v7.html?thang=${esc(body.month)}">Tổng quan ${esc(monthTitle(body.month).toLowerCase())}</a>.` : '',
     ].filter(Boolean);
     return `<section class="sum" aria-label="Tổng tháng"><table class="sum-table"><thead><tr><th scope="col">${esc(monthTitle(body.month))}</th><th scope="col">Biển</th><th scope="col">Bộ</th><th scope="col">Tổng</th></tr></thead>
-      <tbody>${rows.map(row => `<tr class="${row.flag ? 'gap' : ''}${row.list && state.showMissing && row.values[2] ? ' open' : ''}"><th scope="row">${label(row)}</th>${row.values.map(value => cell(value, row.flag)).join('')}</tr>`).join('')}</tbody></table>
+      <tbody>${rows.map(row => `<tr class="${row.sub ? 'sub' : row.flag ? 'gap' : ''}${row.list && state.showMissing && row.values[2] ? ' open' : ''}"><th scope="row">${label(row)}</th>${row.values.map((value, i) => cell(value, row, i)).join('')}</tr>`).join('')}</tbody></table>
       <details class="sum-notes"${!narrow.matches || notesOpen ? ' open' : ''}><summary>Cách tính</summary><ul>${notes.map(text => `<li>${text}</li>`).join('')}</ul></details></section>`;
   }
 
@@ -200,7 +200,7 @@
     const priceCells = web => (!web ? none.repeat(3)
       : `${web.unit_price_vnd == null ? (web.status === 'pending_review' ? none : '<td class="num"><span class="chip warn">Chưa có giá</span></td>') : `<td class="num">${number(web.unit_price_vnd)}</td>`}`
         + `<td class="num">${web.other_fee_vnd == null ? '<span class="muted">–</span>' : number(web.other_fee_vnd)}</td>${amountCell(web)}`);
-    const lines = item.rows.map(row => {
+    const lines = M.tripOrder(item.rows, state.show).map(row => {
       const status = M.statusOf(row, body.current, true);
       const day = row.booking?.date ?? row.date ?? row.web?.date;
       const booking = row.booking ? `${dayMonth(row.booking.date)}${row.booking.ref ? ` · ${esc(row.booking.ref)}` : ''}` : '—';
@@ -234,9 +234,11 @@
   // chưa có sổ web (hay máy chủ chưa có số), không như 0. Đã thu, còn nợ ở Tổng quan lọc tháng (link ở ghi chú đầu trang).
   // BC-02: còn cont chưa tính thì ghi ngay dưới số tiền; chưa tính cont nào thì ghi "Chưa tính", không để giống tháng phát sinh 0.
   const moneyCell = (value, tip = '', count = null) => {
-    const left = M.pricingText(count);
+    // Chưa tính cont nào thì số tiền đã ghi "Chưa tính", bỏ câu "Đã tính 0/4" ở dòng dưới.
+    const left = M.pricingText(count).replace(/^Đã tính 0\/\d+ · /, '');
+    const lead = left.startsWith('Đã tính');
     // Màn hẹp bỏ "Đã tính 12/13", chỉ ghi phần còn lại, mỗi ý một dòng ("1 chưa giá").
-    const part = (text, i) => (i ? `<span><span class="wide"> · </span>${esc(text)}</span>` : `<span class="wide">${esc(text)}</span>`);
+    const part = (text, i) => (i ? `<span><span class="wide"> · </span>${esc(text)}</span>` : `<span${lead ? ' class="wide"' : ''}>${esc(text)}</span>`);
     const under = left ? `<small class="left">${left.split(' · ').map(part).join('')}</small>` : '';
     if (value == null) return '<td class="num money none">—</td>';
     if (F.sum([value]) === 0n) return `<td class="num money zero">${left ? 'Chưa tính' : '–'}${under}</td>`;

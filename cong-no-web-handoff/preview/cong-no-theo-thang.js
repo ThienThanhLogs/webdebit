@@ -131,7 +131,7 @@
     // Phần của số Còn phải thu nằm ngoài năm đang xem; âm là các khách này trả thừa ở năm khác. Bằng 0 thì không hiện.
     put('#scope-other', other < 0n ? -other : other);
     $('#scope-other').parentElement.hidden = other === 0n;
-    $('#scope-other-label').textContent = (other < 0n ? 'Trả thừa ' : 'Nợ ') + (state.year === currentYear ? 'trước ' : 'ngoài năm ') + state.year;
+    $('#scope-other-label').textContent = (other < 0n ? 'Trả thừa ' : 'Trong đó ') + (state.year === currentYear ? 'trước ' : 'ngoài năm ') + state.year;
     const closed = data.customers.length - debtors.length - creditors.length;
     $('#scope-all').textContent = 'Toàn bộ ' + data.customers.length + ' khách';
     $('#scope-debtors').textContent = debtors.length + ' khách';
@@ -326,6 +326,8 @@
     $('#only-open').checked = state.onlyOpen; $('#only-year').checked = state.onlyYear;
     $('#commodity').value = state.commodity;
     if (document.activeElement !== $('#find')) $('#find').value = state.query;
+    // Màn hẹp cuộn ngang: mở ra là thấy các tháng gần nhất (năm cũ thì tháng 12), không phải T1.
+    if (!state.placed) { state.placed = true; document.querySelector('.table-wrap').scrollLeft = 9999; }
     if (state.focus != null && !state.scrolled) {
       state.scrolled = true;
       document.querySelector('#heat-body tr[data-row="' + state.focus + '"]')?.scrollIntoView({ block: 'center' });
@@ -435,8 +437,8 @@
     if (!sums) html += '<p class="note">' + (ledger.opening
       ? 'Còn lại lấy từ số dư đầu trong sổ gốc' + (allocated === 0n ? '' : ', trừ tiếp tiền thu ghi trên web') + ': ' + (gap > 0n ? 'cao' : 'thấp') + ' hơn phát sinh trừ đã thu <b class="money">' + signed(gap < 0n ? -gap : gap) + '</b>.'
       : 'Còn lại khác phát sinh trừ thu đã trừ; xem chi tiết trong sổ khách.') + '</p>';
-    else if (bridged && received !== allocated) html += '<p class="note">Thu theo ngày trong tháng là <b class="money">' + signed(received) + '</b>. '
-      + (allocated > received ? 'Phần trừ nhiều hơn là tiền thu ở tháng khác, trừ vào nợ cũ trước.' : 'Phần còn lại đã trừ vào nợ tháng khác, vì tiền thu trừ nợ cũ trước.') + '</p>';
+    // NT-01 (audit 17/12/2026): tiền nhận trong tháng và tiền đã trừ vào tháng là hai số khác nhau, đứng hai dòng; phiếu nào trừ tháng nào ở bảng phiếu.
+    else if (bridged && received !== allocated) html += '<p class="note aside"><span>Tiền nhận trong tháng ' + month + '</span><b class="money">' + signed(received) + '</b></p>';
     return html;
   }
 

@@ -46,15 +46,15 @@
   const SOURCE_NAMES = { receipt: 'phiếu thu', fleet: 'sổ Đội xe', directory: 'danh sách khách và xe', marks: 'dấu khách báo đã chuyển', links: 'danh sách nhóm gắn sổ' };
   // Tuổi dữ liệu Zalo: lấy từ nhịp tim của máy Zalo, không giả là mới. Máy im hoặc Zalo chưa mở thì có dòng cảnh báo riêng.
   function paintZalo(data) {
-    // Cùng luật và cùng câu với trang Chat Zalo (CongNoFormat.zaloFreshness).
+    // Cùng luật và cùng câu với trang Chat Zalo (CongNoFormat.zaloFreshness). Có cảnh báo thì giờ của tin gần nhất nằm trong dòng cảnh báo, đầu trang không lặp.
     const fresh = F.zaloFreshness(data.zalo, data.bundle_at, iso => stamp(iso, data.today));
     const label = $('zalo-at');
     label.textContent = fresh.label;
-    label.classList.toggle('stale', fresh.stale);
+    label.hidden = Boolean(fresh.warn);
     label.dataset.tip = data.last_message_at ? `Tin gần nhất lúc ${clock(data.last_message_at)}` : '';
     label.title = label.dataset.tip;
     const warn = $('zalo-warn');
-    warn.textContent = fresh.warn;
+    warn.textContent = fresh.warn && [data.last_message_at ? `Tin gần nhất ${stamp(new Date(data.last_message_at).toISOString(), data.today)}.` : '', fresh.warn].filter(Boolean).join(' ');
     warn.hidden = !warn.textContent;
     // Nguồn sổ đọc lỗi: các khoản liên quan ghi "Chưa đối chiếu được", không kết luận chưa vào sổ.
     // File kết quả đọc ảnh hỏng thì khoản từ ảnh không hiện: nói rõ để không ai tưởng là không có ảnh chuyển khoản nào.
@@ -74,12 +74,12 @@
   function card(title, sum) {
     const pill = (n, text, warn) => `<span class="tc-pill${n ? (warn ? ' warn' : '') : ' zero'}">${esc(text)}: ${count(n)}</span>`;
     return `<section class="tc-card" aria-label="${esc(title)}"><h2>${esc(title)}</h2><div class="tc-figs">${['thu', 'chi', 'ung'].map(kind => fig(kind, sum)).join('')}</div>`
-      + `<div class="tc-flags">${pill(sum.missing, 'Chưa vào sổ', true)}${pill(sum.diff, 'Lệch số', true)}${sum.noAmount ? pill(sum.noAmount, 'Không đọc được số', false) : ''}</div></section>`;
+      + `<div class="tc-flags">${pill(sum.missing, 'Quá 3 ngày', true)}${pill(sum.diff, 'Lệch số', true)}${sum.noAmount ? pill(sum.noAmount, 'Không đọc được số', false) : ''}</div></section>`;
   }
 
   function sumLine(sum) {
     const parts = ['thu', 'chi', 'ung'].filter(kind => sum[kind].n).map(kind => `${M.KIND_LABEL[kind]} ${money(sum[kind].vnd)}`);
-    if (sum.missing) parts.push(`${count(sum.missing)} chưa vào sổ`);
+    if (sum.missing) parts.push(`${count(sum.missing)} quá 3 ngày`);
     return parts.join(' · ');
   }
 
@@ -146,9 +146,10 @@
       ? `<a class="tc-open" href="/zalo-chat.html?c=${encodeURIComponent(item.conversation_id)}${item.message_id ? `&amp;m=${encodeURIComponent(item.message_id)}` : ''}&amp;from=thu-chi">Mở tin</a>` : '';
     const can = M.reviewable(item, state.data.items);
     const act = can.ok ? `<button type="button" class="tc-act" data-act="open" data-k="${esc(key)}" aria-expanded="${edit.open === key}">Xử lý</button>` : '';
+    // Nút nổi (sure) chỉ khi đã có người xác nhận khoản hoặc tự gắn sổ; máy tự khớp thì nút thường (TC-01, audit 17/12/2026).
     // PHIEU-WEB-01 mục 4: khoản thu chưa vào sổ đã gắn sổ → mở khung Ghi phiếu thu của sổ đó, điền sẵn; người xem rồi tự bấm ghi.
     const draft = M.receiptDraft(item);
-    const write = draft ? `<a class="tc-write" href="/so-khach-v7-live.html?customer=${encodeURIComponent(draft.customerId)}&amp;ghi-phieu=1" data-k="${esc(key)}">Ghi phiếu</a>` : '';
+    const write = draft ? `<a class="tc-write${item.review?.decision === 'confirm' || item.target_from === 'sua' ? ' sure' : ''}" href="/so-khach-v7-live.html?customer=${encodeURIComponent(draft.customerId)}&amp;ghi-phieu=1" data-k="${esc(key)}">Ghi phiếu</a>` : '';
     const note = [status.note, can.ok || item.source === 'mark' ? '' : can.why].filter(Boolean).join(' ');
     const amount = item.amount_vnd == null ? '<span class="dash">—</span>' : esc(money(item.amount_vnd));
     const from = item.amount_from === 'anh' ? 'đọc từ ảnh' : item.amount_from === 'sua' ? 'đã sửa tay' : '';
@@ -408,14 +409,14 @@
       .map(filter => `<button type="button" class="tc-chip" data-f="${filter.id}" aria-pressed="${filter.id === state.filter}">${esc(filter.label)}<b>${count(counts[filter.id])}</b></button>`).join('');
     const empty = !all.some(item => item.status !== 'NOT_CASH') && state.filter !== 'notcash'
       ? `<p class="empty">Chưa có khoản thu chi nào trong ${range}. Ở đây hiện ảnh chuyển khoản khách gửi mà máy đọc được, và tin bắt đầu bằng thu, chi hoặc ứng kèm số tiền, ví dụ: thu 50tr Khách A.</p>`
-      : !shown.length ? '<p class="empty">Không có khoản nào trong bộ lọc này.</p>' : '';
+      : !shown.length ? `<p class="empty">Không có khoản nào. <button type="button" class="btn" data-f="all">Xem tất cả ${count(counts.all)} khoản</button></p>` : '';
     // Ảnh cũ gửi lại có giao dịch trước khoảng đang xem: không cộng vào khoảng này, nói rõ số ảnh để không ai tưởng bị sót.
     const before = data.images_before ? `<p class="tc-note">${count(data.images_before)} ảnh chuyển khoản gửi trong ${range} là giao dịch trước đó, không cộng vào tổng.</p>` : '';
     root.innerHTML = `<div class="tc-band">${card('Hôm nay', M.summarize(all.filter(item => item.day === data.today)))}${card(`${range} gần nhất`, M.summarize(all))}</div>`
       + `<div class="tc-filters" role="group" aria-label="Lọc khoản">${filters}</div>${before}${empty}`
       + shown.map(group => `<section class="tc-day" aria-label="${esc(dayLabel(group.day, data.today))}"><header><h3>${esc(dayLabel(group.day, data.today))}</h3>`
         + `<span class="sums">${esc(sumLine(group.sum))}</span></header>${group.rows.map(row).join('')}</section>`).join('');
-    if (keepFocus) root.querySelector(`[data-f="${keepFocus}"]`)?.focus();
+    if (keepFocus) root.querySelector(`.tc-chip[data-f="${keepFocus}"]`)?.focus();
     // Khoản đang mở không còn trên màn (lọc khác, người khác vừa loại): đóng khung, không giữ trang ở trạng thái "đang sửa".
     if (edit.open && !root.querySelector('.tc-panel')) Object.assign(edit, { open: null, mode: null, busy: false, form: {}, error: null });
   }

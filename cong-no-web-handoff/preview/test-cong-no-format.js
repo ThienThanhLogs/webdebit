@@ -200,7 +200,7 @@ test('zaloFreshness: cùng một câu cho Thu chi và Chat Zalo; máy im, Zalo c
   const ok = F.zaloFreshness({ state: 'ok', at: '2026-11-22T09:30:00+07:00', identity: 'attached', quiet_minutes: 0 }, '2026-11-22T03:00:00+07:00', stamp);
   assert.deepEqual(ok, { label: 'Zalo cập nhật lúc 09:30', stale: false, warn: '' });   // nhịp tim thắng giờ dựng gói
   const silent = F.zaloFreshness({ state: 'silent', at: '2026-11-22T08:05:00+07:00' }, null, stamp);
-  assert.deepEqual(silent, { label: 'Zalo cập nhật lần cuối lúc 08:05', stale: true, warn: 'Máy Zalo không báo về từ 08:05. Tin mới có thể chưa lên.' });
+  assert.deepEqual(silent, { label: 'Zalo cập nhật lần cuối lúc 08:05', stale: true, warn: 'Máy Zalo không báo về. Tin mới có thể chưa lên.' });
   const unknown = F.zaloFreshness({ state: 'silent', at: null }, '2026-11-22T03:00:00+07:00', stamp);
   assert.equal(unknown.warn, 'Máy Zalo không báo về. Tin mới có thể chưa lên.');   // không ghi "từ ." khi không có giờ
   const waiting = F.zaloFreshness({ state: 'ok', at: '2026-11-22T09:30:00+07:00', identity: 'waiting_for_zalo', quiet_minutes: 1234 }, null, stamp);
@@ -222,7 +222,7 @@ test('zaloFreshness: cùng một câu cho Thu chi và Chat Zalo; máy im, Zalo c
   const lively = F.zaloFreshness({ state: 'ok', at: '2026-12-15T14:20:00+07:00', identity: 'attached', quiet_minutes: 196, idle_minutes: null }, null, stamp);
   assert.deepEqual([lively.stale, lively.warn], [false, '']);
   const gone = F.zaloFreshness({ state: 'silent', at: '2026-12-15T14:20:00+07:00', identity: 'attached', idle_minutes: 120 }, null, stamp);
-  assert.match(gone.warn, /^Máy Zalo không báo về từ 14:20/);   // máy im thì nói máy im
+  assert.match(gone.warn, /^Máy Zalo không báo về\./);   // máy im thì nói máy im
   assert.deepEqual(F.zaloFreshness({ state: 'missing' }, '2026-11-22T03:00:00+07:00', stamp), { label: 'Zalo cập nhật lúc 03:00', stale: false, warn: '' });
   assert.deepEqual(F.zaloFreshness(undefined, null, stamp), { label: 'Zalo: chưa có tin', stale: false, warn: '' });
 });

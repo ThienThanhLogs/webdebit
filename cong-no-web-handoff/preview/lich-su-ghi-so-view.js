@@ -25,10 +25,16 @@ globalThis.LichSuGhiSoView = (() => {
   const noteCell = note => [...new Set(String(note ?? '').replace(/^Ghi chú:\s*/, '').split('; ').filter(Boolean))].join('; ');
   // Lọc: 'all', 'may' (mọi máy) hoặc 'nguoi:<login>' (một người).
   const matches = (event, filter) => (filter === 'may' ? isMachine(event) : filter.startsWith('nguoi:') ? event.actor === filter.slice(6) : true);
-  function items(body, filter, cau) {
+  // Ô tìm: có đủ mọi chữ đã gõ trong tên sổ, việc, chi tiết hay ghi chú; bỏ dấu, không phân biệt hoa thường.
+  const found = (item, query) => {
+    const text = F.foldText([item.event.customer, item.label, item.text, item.note].filter(Boolean).join(' '));
+    return F.foldText(query).split(/\s+/).filter(Boolean).every(word => text.includes(word));
+  };
+  function items(body, filter, cau, query) {
     return (body.events ?? []).filter(event => matches(event, filter))
       .map(event => ({ event, label: cau.labelOf(event), text: cau.describeEvent(event), note: noteCell(cau.noteOf(event)),
-        who: isMachine(event) ? 'Máy' : cau.actorName(event), group: cau.groupOf(event) }));
+        who: isMachine(event) ? 'Máy' : cau.actorName(event), group: cau.groupOf(event) }))
+      .filter(item => !query || found(item, query));
   }
   // Mỗi người một nút lọc (nhiều việc lên trước), để chủ sổ thấy ngay ai đã ghi bao nhiêu mà không cần dòng tóm tắt riêng.
   function people(events, cau) {
@@ -67,30 +73,46 @@ globalThis.LichSuGhiSoView = (() => {
       + `${isToday ? '' : '<button type="button" class="ls-btn" data-act-day="today">Hôm nay</button>'}${chips}</div>`;
   }
 
-  function tableHtml(list, day) {
+  // Máy lặp một việc nhiều lần trong ngày: hiện mấy dòng mới nhất, phần còn lại gom vào một nút ghi số việc và khoảng giờ. Việc của
+  // người luôn hiện đủ; đang tìm hay đang lọc riêng thì không gom (LS-01, audit 17/12/2026).
+  const SHOWN = 3;
+  function folded(rows, { opened, flat }) {
+    const machine = rows.filter(item => isMachine(item.event));
+    if (flat || machine.length <= SHOWN + 1) return { rows, more: null };
+    const hidden = machine.slice(SHOWN), gone = new Set(opened ? [] : hidden);
+    return { rows: rows.filter(item => !gone.has(item)), more: { n: hidden.length, from: clock(hidden.at(-1).event.at), to: clock(hidden[0].event.at), opened } };
+  }
+
+  function tableHtml(list, day, { opened, flat }) {
     const row = ({ event, label, text, note, who }) => `<tr><td class="act-time"><time>${esc(clock(event.at))}</time></td><td><span class="act-who${isMachine(event) ? ' machine' : ''}">${esc(who)}</span></td>`
       + `<th scope="row" class="act-book" title="${esc(event.customer ?? '')}">${esc(event.customer ?? `Sổ #${event.customer_id}`)}</th><td class="act-label">${esc(label)}</td>`
       + `<td class="act-what">${text ? esc(text) : '<span class="muted">—</span>'}</td><td class="act-note">${note ? esc(note) : ''}</td>`
       + `<td class="act-open">${event.customer_id ? `<a href="${href(event.customer_id)}">Mở sổ</a>` : ''}</td></tr>`;
+    const block = (key, label, rows) => {
+      const id = `${key || 'khac'}:${label}`, { rows: shown, more } = folded(rows, { opened: opened.has(id), flat });
+      return shown.map(row).join('') + (more ? `<tr class="act-more"><td colspan="7"><button type="button" class="ls-btn" data-act-more="${esc(id)}" aria-expanded="${more.opened}">`
+        + `${more.opened ? `Thu gọn ${more.n} việc của máy` : `Xem thêm ${more.n} việc của máy`}</button> <span>${more.from}–${more.to}</span></td></tr>` : '');
+    };
     const group = ({ key, title, labels, rows }) => `<tbody class="act-group" data-act-group="${key || 'khac'}"><tr class="act-group-head"><th scope="rowgroup" colspan="7">`
-      + `<span class="act-group-title">${esc(title)} <b>${rows.length}</b></span>${labels.length > 1 ? `<span class="act-group-kinds">${labels.map(([label, n]) => `${esc(label)} ${n}`).join(' · ')}</span>` : ''}</th></tr>${rows.map(row).join('')}</tbody>`;
+      + `<span class="act-group-title">${esc(title)} <b>${rows.length}</b></span>${labels.length > 1 ? `<span class="act-group-kinds">${labels.map(([label, n]) => `${esc(label)} ${n}`).join(' · ')}</span>` : ''}</th></tr>${labels.map(([label]) => block(key, label, rows.filter(item => item.label === label))).join('')}</tbody>`;
     return `<div class="act-scroll"><table class="act-table" aria-label="Việc đã ghi ngày ${esc(dayText(day))}"><thead><tr><th scope="col">Giờ</th><th scope="col">Người làm</th><th scope="col">Sổ</th>`
       + `<th scope="col">Việc</th><th scope="col">Chi tiết</th><th scope="col">Ghi chú</th><th scope="col"><span class="sr-only">Mở sổ</span></th></tr></thead>${groups(list).map(group).join('')}</table></div>`;
   }
 
-  // view: { day, today, filter, body, names }; body undefined là đang tải, null là đọc lỗi; names: login → tên ngắn đã gặp ở các ngày đã đọc.
+  // view: { day, today, filter, query, opened, body, names }; query là chữ đang tìm, opened là các khối việc máy đã bấm Xem thêm; body undefined là đang tải, null là đọc lỗi; names: login → tên ngắn đã gặp ở các ngày đã đọc.
   function html(view) {
-    const { day, today, filter, body } = view;
+    const { day, today, filter, body } = view, query = (view.query ?? '').trim();
     const cau = body ? sentences(body) : null;
     let list;
     if (body === undefined) list = '<p class="ls-state">Đang tải việc đã ghi…</p>';
     else if (body === null) list = `<p class="ls-state ls-failed" role="alert">Không tải được việc đã ghi ngày ${esc(dayText(day))}. <button type="button" class="ls-btn" data-act-retry>Thử lại</button></p>`;
     else {
       const events = body.events ?? [];
-      const shown = items(body, filter, cau);
+      const shown = items(body, filter, cau, query);
       const more = body.total > events.length ? `<p class="ls-note">Ngày này có ${body.total} việc, đang hiện ${events.length} việc mới nhất.</p>` : '';
       const whom = filter === 'may' ? 'máy' : filter.startsWith('nguoi:') ? 'người đang lọc' : '';
-      list = shown.length ? `${tableHtml(shown, day)}${more}`
+      list = shown.length ? `${tableHtml(shown, day, { opened: view.opened ?? new Set(), flat: Boolean(query) || filter !== 'all' })}${more}`
+        : query ? `<p class="ls-state">Không có việc nào khớp “${esc(query)}” trong ngày này.</p>`
         : `<p class="ls-state">${events.length && whom ? `Ngày này không có việc nào của ${whom}.` : day === today ? 'Hôm nay chưa ai ghi gì.' : `Ngày ${esc(dayText(day))} không ai ghi gì.`}</p>`;
     }
     return `${barHtml(view, cau)}${list}`;

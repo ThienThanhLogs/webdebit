@@ -125,3 +125,34 @@ test('việc booking khác sổ (?mo=booking): mở luôn khung đối chiếu c
     world.sheetSync = { ...world.sheetSync, new_count: 1, items: [{ ...row, container: 'DEMU0000088', source_fingerprint: 'f'.repeat(64), sync_state: 'NEW', sync_reason: '', changed_fields: [], existing_kind: null, existing_id: null }] };
   });
 });
+
+// PT-01 (audit 17/12/2026): một dòng của Bảng thu mở đúng phiếu, kể cả hai phiếu cùng khách, cùng ngày, cùng số tiền.
+const receipt = (id, extra = {}) => ({ id, pid: `PH-00${id}`, date: '2026-09-11', method: 'THU TIỀN', amount_vnd: '2000000', reference: null, voided_by_event: null, void_reason: null,
+  allocations: [{ id, month: '2026-09-01', kind: 'debt', amount_vnd: '2000000', superseded_by_event: null }], ...extra });
+const hits = page => page.locator('tr.loc-hit').evaluateAll(rows => rows.map(row => row.dataset.legacyPay ?? row.querySelector('[data-pid]').dataset.pid));
+const bar = async page => { await page.locator('.loc-bar').waitFor(); return (await page.locator('.loc-bar').innerText()).replace(/\s+/g, ' '); };
+
+test('mở từ Bảng thu (?phieu=): tô đúng phiếu theo số phiếu, có nền tô; bỏ đánh dấu xóa ?phieu=', async () => withPage(async ({ page }) => {
+  assert.match(await bar(page), /^1 phiếu mở từ Bảng thu ở T9\/2026/);
+  assert.deepEqual(await hits(page), ['PH-002']);
+  const paint = key => page.locator(`td[data-pid="${key}"][data-field="date"]`).evaluate(el => getComputedStyle(el).backgroundColor);
+  assert.notEqual(await paint('PH-002'), await paint('PH-001'));
+  await page.locator('.loc-clear').click();
+  assert.deepEqual(await hits(page), []);
+  assert.doesNotMatch(await page.evaluate(() => location.search), /phieu=/);
+}, world => { world.query = '&month=2026-09&phieu=PH-002'; world.receipts.push(receipt(1), receipt(2)); }));
+
+test('?phieu=g<mã> tô khoản thu sổ gốc; phiếu đã hủy thì báo rõ và có đường về Bảng thu', async () => {
+  await withPage(async ({ page }) => {
+    assert.match(await bar(page), /^1 phiếu mở từ Bảng thu/);
+    assert.deepEqual(await hits(page), ['g23']);
+  }, world => {
+    world.query = '&month=2026-09&phieu=g23';
+    world.receipts.push(receipt(1));
+    world.legacy.push({ id: 23, month: '2026-09-01', kind: 'receipt', source_total_vnd: '1000000', editable: false, current: { month: '2026-09-01', deleted: false }, display: { row: 5, raw_date: '15/9/2026', note: 'tt' } });
+  });
+  await withPage(async ({ page }) => {
+    assert.match(await bar(page), /^Sổ này không còn phiếu mở từ Bảng thu: phiếu đã hủy hoặc sang sổ khác\. ?Về Bảng thu/);
+    assert.deepEqual(await hits(page), []);
+  }, world => { world.query = '&month=2026-09&phieu=PH-001'; world.receipts.push(receipt(1, { voided_by_event: 9, voided_on: '2026-09-12', void_reason: 'ghi trùng' })); });
+});

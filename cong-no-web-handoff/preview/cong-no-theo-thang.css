@@ -154,6 +154,7 @@
 .drawer .missing{color:var(--warning);font-weight:600}
 .drawer .note{margin:10px 0 0;font-size:14px;color:var(--ink-3)}
 .drawer-top .note{margin:8px 0 0;font-size:13.5px;line-height:1.4}
+.drawer-top .note.aside{display:flex;justify-content:space-between;gap:12px;padding:0 12px 0 34px;font-size:15px;color:var(--ink-2)}
 .drawer-top .note.over{padding:6px 12px;border-radius:var(--radius-control);background:var(--credit-soft);color:var(--credit);font-size:15px;font-weight:600}
 .drawer .warnbox{margin:8px 0;padding:10px 12px;border-radius:8px;background:var(--warning-soft);color:var(--warning);font-weight:600;font-size:14px}
 /* Điện thoại: thu lề và khoảng ô để bảng chuyến có phụ phí vừa bề ngang. */
@@ -167,7 +168,15 @@
   .table-wrap{overflow-x:auto}
   .heat{min-width:1080px}
   .heat thead th{top:0}
-  .summary{flex-wrap:wrap}
+}
+/* NT-01 (audit 17/12/2026): màn 761–1100px không đủ chỗ cho 15 cột: ghim cột Mọi năm ở mép phải, bóng hai bên báo còn cột phía sau, mở ra ở các tháng gần nhất; dải tổng một dòng. */
+@media (min-width:761px) and (max-width:1100px){
+  body:not(.drawer-open) .heat tr>:last-child:not(.empty-message){position:sticky;right:0;z-index:2;box-shadow:-1px 0 0 var(--line),-6px 0 8px -6px var(--ink-3)}
+  body:not(.drawer-open) .heat tbody tr:not(.alt,.group)>.tot:last-child{background:var(--surface)}
+  body:not(.drawer-open) .heat :is(thead,tfoot) tr>:last-child:not(.empty-message){z-index:4}
+  body:not(.drawer-open) .heat .khach{box-shadow:1px 0 0 var(--line),6px 0 8px -6px var(--ink-3)}
+  .summary>div{gap:6px;padding:0 10px}
+  #scope-creditors{display:none}
 }
 /* Điện thoại (DIEN-THOAI-SEP-01): bỏ dòng "Cập nhật … tự tải mỗi 60 giây" ở đầu trang, còn "Số liệu đến" và nút Làm mới. */
 @media (max-width:760px){#updated-at{display:none}}

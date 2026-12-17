@@ -847,7 +847,7 @@ test('Chat Zalo: máy Zalo im thì dòng đầu ghi "cập nhật lần cuối" 
     await page.locator('.conv').first().waitFor();
     assert.match(await page.locator('#summary').innerText(), /· Zalo cập nhật lần cuối lúc 08:05 01\/11\/2026 · chỉ xem$/);
     assert.equal(await page.locator('#summary').getAttribute('class'), 'summary stale');
-    assert.equal(await page.locator('#zalo-warn').innerText(), 'Máy Zalo không báo về từ 08:05 01/11/2026. Tin mới có thể chưa lên.');
+    assert.equal(await page.locator('#zalo-warn').innerText(), 'Máy Zalo không báo về. Tin mới có thể chưa lên.');
   });
   await withPage({ bundled: true, beat: { value: { state: 'ok', at: OLD_BEAT, silent_minutes: 0, identity: 'waiting_for_zalo', quiet_minutes: 42 } } }, async page => {
     await page.locator('.conv').first().waitFor();
