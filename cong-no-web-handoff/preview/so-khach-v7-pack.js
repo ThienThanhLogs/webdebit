@@ -276,7 +276,7 @@ const CongNoFormat = (() => {
     const stale = beat.state === 'silent' || closed || unread || idle;
     const label = at ? `Zalo cập nhật ${stale ? 'lần cuối ' : ''}lúc ${stamp(at)}` : 'Zalo: chưa có tin';
     const minutes = Number(beat.quiet_minutes).toLocaleString('vi-VN');
-    const warn = beat.state === 'silent' ? `Máy Zalo không báo về${beat.at ? ` từ ${stamp(beat.at)}` : ''}. Tin mới có thể chưa lên.`
+    const warn = beat.state === 'silent' ? 'Máy Zalo không báo về. Tin mới có thể chưa lên.'
       : closed ? `Zalo chưa mở trên máy Zalo (${minutes} phút). Tin Zalo mới chưa lên.`
         : unread ? `Zalo đã mở trên máy Zalo nhưng chưa đọc được tin (${minutes} phút), có thể đang chờ đăng nhập lại. Tin Zalo mới chưa lên.`
           : idle ? `Zalo trên máy Zalo không có tin mới nào ${beat.idle_minutes.toLocaleString('vi-VN')} phút, có thể đang ở màn đăng nhập. Tin Zalo mới có thể chưa lên.` : '';
@@ -3605,8 +3605,11 @@ globalThis.LichSuCau = (() => {
         if (after.field === 'task_removed') return `Giữ chuyến ${after.target_value?.container || ''} · nợ không đổi`;
         if (after.field === 'task_ps') return `Phụ phí PS: trả lời hết báo, giữ phụ phí web ${fmt(after.target_value?.other_fee_vnd)} · nợ không đổi`;
 
-        const label = { carrier: 'Hãng tàu', shipper: 'Shipper', origin: 'Điểm đi', destination: 'Điểm đến' }[after.field] ?? 'Ô';
-        return `${label}: ${cellText(after.field, before.value)} → ${cellText(after.field, after.target_value)} · ${after.decision === 'use_sheet' ? 'Lấy Sheet' : 'Giữ web'}`;
+        if (after.field === 'task_source') return `Bỏ qua một dòng Sheet${{ price: ' (giá)', ps: ' (phụ phí)', trip: ' (chuyến)' }[after.target_value?.scope] ?? ''} · nợ không đổi`;
+        // LS-01 (audit 17/12/2026): nói rõ ô nào; giữ web mà giá trị như cũ thì ghi một lần, không vẽ mũi tên giữa hai giá trị giống nhau.
+        const label = fieldLabels[after.field] ?? 'Ô', was = cellText(after.field, before.value), now = cellText(after.field, after.target_value);
+        if (after.decision !== 'use_sheet' && was === now) return `${label}: giữ giá trị web ${now} · không đổi`;
+        return `${label}: ${was} → ${now} · ${after.decision === 'use_sheet' ? 'Lấy Sheet' : 'Giữ web'}`;
       }
       // BANG-GIA-01: sửa bảng giá ghi cả bảng trước → sau; áp giá ghi từng chuyến {container, unit_price_vnd} trước → sau.
       if (event.kind === 'price_table_edit') {
@@ -11203,6 +11206,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     readParts();
     clearErrors();
     let date;
+    if (!$('.split-date').value.trim()) { $('.split-date-error').textContent = 'Nhập ngày trả.'; $('.split-date').focus(); return; }
     try { date = model.parseCellEdit('event_date', $('.split-date').value, null); }
     catch { $('.split-date-error').textContent = 'Ngày trả phải dạng dd/mm/yyyy.'; $('.split-date').focus(); return; }
     if (date > ctx.todayIso()) { $('.split-date-error').textContent = 'Ngày trả không được sau hôm nay.'; $('.split-date').focus(); return; }
@@ -11740,6 +11744,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       if (!$('.receipt-month').value) { fieldError('receipt-month', 'Chọn tháng khách trả.'); return; }
       date = CongNoFormat.symbolicDate($('.receipt-month').value, ctx.todayIso());
     } else {
+      if (!$('.receipt-date').value.trim()) { fieldError('receipt-date', 'Nhập ngày trả, hoặc chọn Không rõ ngày trả.'); return; }
       try { date = model.parseCellEdit('event_date', $('.receipt-date').value, null); }
       catch { fieldError('receipt-date', 'Ngày trả phải dạng dd/mm/yyyy.'); return; }
       if (date > ctx.todayIso()) { fieldError('receipt-date', 'Ngày trả không được sau hôm nay.'); return; }
@@ -12401,7 +12406,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
     const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu"><span class="pay-tag">Sổ gốc</span></td>';
     const period = legacyPeriod(receipt, day, !fixed && !r.date && read.serial);
-    return `<tr class="pay-row legacy-pay">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}${noteCell([noteText && `<span>${escape(noteText)}</span>`, period.html].filter(Boolean).join(' · '), [noteText, period.tip].filter(Boolean).join(' · '))}${cell('', 'pay pay-allocation')}${deleteCell}</tr>`;
+    return `<tr class="pay-row legacy-pay" data-legacy-pay="g${receipt.id}">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}${noteCell([noteText && `<span>${escape(noteText)}</span>`, period.html].filter(Boolean).join(' · '), [noteText, period.tip].filter(Boolean).join(' · '))}${cell('', 'pay pay-allocation')}${deleteCell}</tr>`;
   }
   // Audit P0 29/10/2026: phiếu đã hủy không chiếm chỗ phiếu thật — gom một dòng mờ, bấm Xem mới hiện từng phiếu.
   function voidRows(key, voided) {
@@ -12459,8 +12464,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   // trong tab. Tự cập nhật, bỏ đánh dấu ?loc= hay qua ngày không làm sổ tự nhảy tháng.
   let selected = wanted;
   let scrollTarget = wanted;
-  // Mở tới đúng một chuyến (?chuyen=, ?nguon=): chuyến đã sang tháng khác từ lúc có liên kết thì theo tháng thật của chuyến (QT-01).
-  let exact = ['chuyen', 'nguon'].some(name => new URLSearchParams(location.search).has(name));
+  // Mở tới đúng một chuyến hay một phiếu (?chuyen=, ?nguon=, ?phieu=): chuyến đã sang tháng khác từ lúc có liên kết thì theo tháng thật của chuyến (QT-01).
+  let exact = ['chuyen', 'nguon', 'phieu'].some(name => new URLSearchParams(location.search).has(name));
   // Tháng đang hiện ở lần vẽ gần nhất (để showMonth biết có cần vẽ lại không).
   let lastOpen = null;
 
@@ -12760,7 +12765,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   function keepMonth(key) {
     const query = new URLSearchParams(location.search);
     query.set('month', key);
-    for (const name of ['chuyen', 'nguon', 'cont', 'mo']) query.delete(name);
+    for (const name of ['chuyen', 'nguon', 'phieu', 'cont', 'mo']) query.delete(name);
     try { window.history.replaceState(window.history.state, '', `${location.pathname}?${query}`); } catch { /* trình duyệt chặn thì chỉ mất chỗ nhớ */ }
   }
   // Người bấm sang tháng khác (chip, "Xem T7/2026" của ?loc=): tháng đang xem còn ô gõ dở thì báo và đứng yên, trả về false.
@@ -12827,7 +12832,8 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
  * chuyến sổ gốc có đúng số cont đó (bỏ khoảng trắng, gạch, không phân biệt hoa thường), cùng thanh và nút nhảy. HOI-LAM-01 mục 4
  * (8/12/2026): nút mở đúng chỗ của Hỏi đáp mở ?chuyen=<mã>[,<mã>…] (tối đa 20 mã chuyến web) tô đúng các chuyến bot nói tới. Không ẩn dòng nào, để số cộng trong tháng vẫn đọc đúng như sổ.
  * AUDIT-UX-1217 (QT-01): một việc của Việc cần làm mở đúng chuyến của nó: ?chuyen=<mã> (g<mã> là dòng sổ gốc) hay ?nguon=<16 ký tự
- * đầu dấu vân> (chuyến booking chưa vào sổ), kèm ?mo=ps|booking|viec để mở luôn hộp của việc đó và có đường về Việc cần làm. Tách từ so-khach-v7-ui.js
+ * đầu dấu vân> (chuyến booking chưa vào sổ), kèm ?mo=ps|booking|viec để mở luôn hộp của việc đó và có đường về Việc cần làm. PT-01: một
+ * dòng của Bảng thu mở đúng phiếu: ?phieu=<số phiếu> (g<mã> là khoản thu sổ gốc). Tách từ so-khach-v7-ui.js
  * (31/10/2026, DOM không đổi). Trường ctx đọc/ghi: so-khach-v7-ctx.js. */
 (window.SoKhachV7LiveParts ??= {}).loc = ctx => {
   'use strict';
@@ -12858,8 +12864,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   const contWanted = contKey(opened.get('cont'));
   const tripsWanted = new Set((opened.get('chuyen') ?? '').split(',').filter(id => /^g?[1-9]\d{0,11}$/.test(id)).slice(0, 20));
   const sourceWanted = /^[0-9a-f]{16}$/.exec(opened.get('nguon') ?? '')?.[0] ?? null;
+  const payWanted = /^[A-Za-z0-9][\w.-]{0,39}$/.exec(opened.get('phieu') ?? '')?.[0] ?? null;
   const todoWork = ['ps', 'booking', 'viec'].find(name => name === opened.get('mo')) ?? null;   // mở từ Việc cần làm
-  let locKind = opened.get('loc') ?? (tripsWanted.size || sourceWanted ? 'chuyen' : contWanted ? 'cont' : null);
+  let locKind = opened.get('loc') ?? (tripsWanted.size || sourceWanted ? 'chuyen' : payWanted ? 'phieu' : contWanted ? 'cont' : null);
   let locJumped = false;
   // Khóa dòng "Đến dòng tiếp" đang đứng: sổ vẽ lại hay đổi tháng thì vẫn biết đang ở đâu trong danh sách.
   let locKey = null;
@@ -12873,6 +12880,11 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
       const waiting = (data.sheet_sync?.items ?? []).filter(row => sourceWanted && !row.existing_id && row.source_fingerprint?.startsWith(sourceWanted)).map(row => [`nguon-${sourceWanted}`, row.event_date]);
       return { label: todoWork ? 'chuyến mở từ Việc cần làm' : 'chuyến Hỏi đáp chỉ tới', rows: [...live, ...legacy, ...waiting] };
     }
+    if (locKind === 'phieu' && payWanted) {
+      const live = (data.receipts ?? []).filter(row => row.pid === payWanted && row.voided_by_event == null).map(row => [`phieu-${row.pid}`, row.date]);
+      const legacy = (data.legacy_rows ?? []).filter(row => row.kind === 'receipt' && !row.current?.deleted && `g${row.id}` === payWanted).map(row => [`phieu-g${row.id}`, row.month]);
+      return { label: 'phiếu mở từ Bảng thu', unit: 'phiếu', rows: [...live, ...legacy] };
+    }
     if (locKind === 'cont' && contWanted) {
       const live = (data.trips ?? []).filter(trip => !trip.deleted && contKey(trip.container) === contWanted)
         .map(trip => [`trip-${trip.id}`, trip.month]);
@@ -12885,7 +12897,9 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (locKind === 'thieu-gia') return { label: rule[0], rows: missingPrice(data).map(item => [item.key, item.month]) };
     return { label: rule[0], rows: (data.trips ?? []).filter(trip => !trip.deleted && rule[1](trip)).map(trip => [`trip-${trip.id}`, trip.month]) };
   }
-  const rowOf = key => root.querySelector(key.startsWith('nguon-') ? `[data-sheet-source="${key.slice(6)}"]` : `[data-row="${key}"]`);
+  const rowOf = key => (key.startsWith('phieu-')
+    ? root.querySelector(`td.receipt[data-pid="${CSS.escape(key.slice(6))}"],[data-legacy-pay="${CSS.escape(key.slice(6))}"]`)?.closest('tr')
+    : root.querySelector(key.startsWith('nguon-') ? `[data-sheet-source="${key.slice(6)}"]` : `[data-row="${key}"]`));
   // Việc mở từ Việc cần làm vừa được người khác hay máy xử lý xong trong lúc sổ mở: chuyến vẫn còn, nói rõ để khỏi tìm tiếp.
   function workDone(data, keys) {
     const open = list => (list ?? []).some(item => keys.includes(`${item.target_kind ?? item.existing_kind}-${item.target_id ?? item.existing_id}`));
@@ -12930,15 +12944,15 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     if (hits.length) {
       const note = locKind === 'thieu-gia' ? `, ${missingPriceNote(missingPrice(data).filter(item => item.month === shown))}` : '';
       bar.innerHTML = `<span title="Các dòng này được tô vàng trong sổ"><b>${hits.length}</b> ${found.label} ở T${monthLabel(shown)}${note}${workDone(data, found.rows.map(([key]) => key))}`
-        + `${others.length ? ` · ${others.length} ở tháng khác` : ''}</span><button type="button" class="loc-next">Đến dòng${rows.length > 1 || !todoWork ? ' tiếp' : ''} ›</button>${back}${clear('Bỏ đánh dấu')}`;
+        + `${others.length ? ` · ${others.length} ở tháng khác` : ''}</span><button type="button" class="loc-next">Đến dòng${rows.length > 1 || !(todoWork || found.unit) ? ' tiếp' : ''} ›</button>${back}${clear('Bỏ đánh dấu')}`;
     } else if (others.length) {
       const near = nearestMonth(otherMonths, shown);
       const count = others.filter(([, month]) => month === near).length;
-      bar.innerHTML = `<span>T${monthLabel(shown)} không có ${found.label}. T${monthLabel(near)} còn <b>${count}</b> chuyến`
+      bar.innerHTML = `<span>T${monthLabel(shown)} không có ${found.label}. T${monthLabel(near)} còn <b>${count}</b> ${found.unit ?? 'chuyến'}`
         + `${others.length > count ? `, cả sổ còn <b>${others.length}</b>` : ''}</span>`
         + `<button type="button" class="loc-go" data-month="${near}">Xem T${monthLabel(near)} ›</button>${back}${clear('Đóng')}`;
     } else {
-      bar.innerHTML = `<span>Sổ này không còn ${found.label}${todoWork ? ': chuyến đã xóa, sang sổ khác hoặc vừa xử lý xong' : ' ở tháng nào'}.</span>${back || '<a href="/dashboard-v7.html">Về Tổng quan</a>'}${clear('Đóng')}`;
+      bar.innerHTML = `<span>Sổ này không còn ${found.label}${todoWork ? ': chuyến đã xóa, sang sổ khác hoặc vừa xử lý xong' : found.unit ? ': phiếu đã hủy hoặc sang sổ khác' : ' ở tháng nào'}.</span>${back || (found.unit ? '<a href="/bang-thu.html">Về Bảng thu</a>' : '<a href="/dashboard-v7.html">Về Tổng quan</a>')}${clear('Đóng')}`;
     }
     const tasks = root.querySelector('.book-tasks');
     const price = tasks?.querySelector('.price-table-apply');
@@ -12960,7 +12974,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
     bar.querySelector('.loc-go')?.addEventListener('click', event => go(rows.find(([, month]) => month === event.currentTarget.dataset.month)));
     bar.querySelector('.loc-clear').addEventListener('click', () => {
       locKind = null;
-      const query = new URLSearchParams(location.search); for (const name of ['loc', 'cont', 'chuyen', 'nguon', 'mo']) query.delete(name);
+      const query = new URLSearchParams(location.search); for (const name of ['loc', 'cont', 'chuyen', 'nguon', 'phieu', 'mo']) query.delete(name);
       window.history.replaceState(null, '', `${location.pathname}?${query}`);
       root.querySelectorAll('tr.loc-hit').forEach(row => row.classList.remove('loc-hit'));
       root.querySelectorAll('.loc-bar').forEach(node => node.remove());

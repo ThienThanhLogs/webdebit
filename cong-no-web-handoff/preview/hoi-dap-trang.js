@@ -438,7 +438,7 @@
       if (focused) els.input.focus();
     }
     root.dataset.cheDo = chatting ? 'chat' : mode;
-    els.input.placeholder = chatting ? 'Hỏi tiếp…' : 'Hỏi về sổ, ví dụ: khách nào đang nợ nhiều nhất?';
+    els.input.placeholder = chatting ? 'Hỏi tiếp…' : 'Hỏi về công nợ…';
     clearInterval(ticker);
     stepView = null;
     if (!chatting || !state.items.includes(shown)) closePanel();   // Cuộc mới, hay câu đã ra khỏi lịch sử

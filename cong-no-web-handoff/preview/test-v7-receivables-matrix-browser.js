@@ -516,8 +516,8 @@ test('NT-02: phép tính của ô đúng với thành phần thật: trả thừ
     assert.match(texts[2], /^Phát sinh trong tháng 52\.350\.000 đ − Đã thu trong tháng 56\.500\.000 đ = Còn lại tháng này −4\.150\.000 đ Khách trả thừa 4\.150\.000 đ$/);
     assert.match(texts[3], /^Phát sinh trong tháng 150\.000 đ Đã thu trong tháng 50\.000 đ Còn lại tháng này 80\.000 đ Còn lại lấy từ số dư đầu trong sổ gốc: thấp hơn phát sinh trừ đã thu 20\.000 đ\.$/);
     assert.match(texts[4], /Thu đã trừ vào nợ tháng này 10\.000 đ Còn lại tháng này 120\.000 đ Còn lại lấy từ số dư đầu trong sổ gốc, trừ tiếp tiền thu ghi trên web: cao hơn phát sinh trừ đã thu 20\.000 đ\.$/);
-    assert.match(texts[5], /− Thu đã trừ vào nợ tháng này 50\.000 đ = Còn lại tháng này 50\.000 đ Thu theo ngày trong tháng là 0 đ\. Phần trừ nhiều hơn là tiền thu ở tháng khác/);
-    assert.match(texts[6], /− Thu đã trừ vào nợ tháng này 0 đ = Còn lại tháng này 100\.000 đ Thu theo ngày trong tháng là 50\.000 đ\. Phần còn lại đã trừ vào nợ tháng khác/);
+    assert.match(texts[5], /− Thu đã trừ vào nợ tháng này 50\.000 đ = Còn lại tháng này 50\.000 đ Tiền nhận trong tháng 5 0 đ$/);
+    assert.match(texts[6], /− Thu đã trừ vào nợ tháng này 0 đ = Còn lại tháng này 100\.000 đ Tiền nhận trong tháng 6 50\.000 đ$/);
     assert.match(texts[7], /= Còn lại tháng này 0 đ Tháng này đã tất toán, không còn nợ\.$/);
     assert.doesNotMatch(texts[8], /tất toán|trả thừa|số dư đầu/);
   });
@@ -555,6 +555,25 @@ test('AUDIT-UX-1217: mở từ Tổng quan với đúng các khách đang lọc 
   assert.doesNotMatch(page.url(), /ds=|nhom=/);
   await open('?ds=1;drop&nhom=x');
   assert.equal((await names(page)).length, 6);
+}));
+
+// NT-01 (audit 17/12/2026): 1024px không đủ chỗ cho 15 cột. Cột Mọi năm ghim ở mép phải, mở ra ở các tháng gần nhất, dải tổng một dòng.
+test('NT-01: ở 1024px cột Mọi năm luôn trong màn khi cuộn ngang, mở ra thấy tháng hiện tại; từ 1280px không ghim', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await open();
+  const look = () => page.evaluate(() => {
+    const wrap = document.querySelector('.table-wrap'), box = wrap.getBoundingClientRect(), right = cell => Math.round(box.right - cell.getBoundingClientRect().right);
+    const row = document.querySelector('#heat-body .khach a').closest('tr'), cells = [document.querySelector('#heat-head th:last-child'), row.lastElementChild, document.querySelector('#heat-foot tr').lastElementChild];
+    return { over: wrap.scrollWidth - wrap.clientWidth, left: Math.round(wrap.scrollLeft), gaps: cells.map(right), solid: cells.every(cell => !/, 0\)$|transparent/.test(getComputedStyle(cell).backgroundColor)),
+      bar: document.querySelector('.summary').getBoundingClientRect().height };
+  });
+  const first = await look();
+  assert.ok(first.over > 0 && first.left === first.over, JSON.stringify(first));
+  assert.ok(first.gaps.every(gap => gap <= 2) && first.solid && first.bar <= 48, JSON.stringify(first));
+  await page.locator('.table-wrap').evaluate(el => { el.scrollLeft = 0; });
+  assert.ok((await look()).gaps.every(gap => gap <= 2), 'cuộn về T1 vẫn thấy cột Mọi năm');
+  await page.setViewportSize({ width: 1280, height: 700 });
+  assert.equal(await page.locator('#heat-head th').last().evaluate(el => getComputedStyle(el).right), 'auto');
 }));
 
 test('NT-05: dải đầu là toàn bộ khách, kết quả lọc cạnh các ô lọc là số khách và số còn nợ đang hiện; 0 khách thì không đóng dấu Khớp; bỏ lọc một lần', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {

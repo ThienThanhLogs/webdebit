@@ -185,14 +185,14 @@ test('UX-05: dòng tổng cộng mọi khách khớp lọc, kể cả dòng chư
   await page.locator('#chips .tier-x').click();
   // Mức rủi ro: tiền còn nợ; bảng mới hiện 10 dòng hay đã mở hết thì tổng vẫn vậy và bằng tổng mọi dòng.
   await page.locator('#chips [data-risk="watch"]').click();
-  const watch = people.filter(row => row.risk === 'watch'), owed = sumOf(watch, row => BigInt(row.outstanding_vnd));
+  const watch = people.filter(row => row.risk === 'watch'), owed = sumOf(watch, row => BigInt(row.outstanding_vnd)), late = sumOf(watch, row => BigInt(row.overdue_vnd));
   assert.ok(watch.length > 10);
   assert.equal(await page.locator('#list tr').count(), 10);
-  assert.equal(await spaced(line), `${watch.length} khách · ${F.short(owed)} còn nợ`);
+  assert.equal(await spaced(line), `${watch.length} khách · ${F.short(late)} quá hạn · ${F.short(owed)} còn nợ`);
   await page.locator('[data-more]').click();
   const dong = await page.locator('#list tr').evaluateAll(rows => rows.map(row => /Còn nợ ([\d.]+) đ/.exec(row.dataset.tip)[1].replaceAll('.', '')));
   assert.equal(dong.length, watch.length);
-  assert.deepEqual(await tipLines(line), [`${watch.length} khách khớp bộ lọc`, `${F.full(dong.reduce((total, value) => total + BigInt(value), 0n))} còn nợ`]);
+  assert.deepEqual(await tipLines(line), [`${watch.length} khách khớp bộ lọc`, `${F.full(late)} quá hạn`, `${F.full(dong.reduce((total, value) => total + BigInt(value), 0n))} còn nợ`]);
   // Không có khách khớp: "0 khách", câu của bảng giữ nguyên.
   await page.locator('#chips .rchip.all').click();
   await page.locator('.tile[data-tier="4"]').click();
@@ -333,14 +333,14 @@ test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và 
   });
 });
 
-test('UX-06: thẻ Thu tháng ghi sẵn tỷ lệ và nghĩa của vạch đen; hai câu nằm trong thẻ, dải đầu không cao thêm kể cả phông rộng', async () => {
+test('UX-06, DB-02: thẻ Thu tháng ghi sẵn tỷ lệ và số ngày còn lại, hai thanh cùng thang tiền; hai câu nằm trong thẻ, dải đầu không cao thêm kể cả phông rộng', async () => {
   const cases = [
-    ['dưới 100%', AS_OF, '400000000', '100000000', 'Thu bằng 25% phát sinh', 'hôm nay 17/12 · còn 14 ngày'],
-    ['bằng 100%', AS_OF, '310000000', '310000000', 'Thu bằng 100% phát sinh', 'hôm nay 17/12 · còn 14 ngày'],
-    ['trên 100%', AS_OF, '310000000', '1490000000', 'Thu bằng 480,6% phát sinh', 'hôm nay 17/12 · còn 14 ngày'],
-    ['phát sinh 0', AS_OF, '0', '50000000', 'Không có phát sinh', 'hôm nay 17/12 · còn 14 ngày'],
-    ['phát sinh âm', AS_OF, '-5000000', '20000000', 'Phát sinh âm', 'hôm nay 17/12 · còn 14 ngày'],
-    ['ngày cuối tháng', '2026-12-31', '310000000', '1490000000', 'Thu bằng 480,6% phát sinh', 'hôm nay 31/12 · ngày cuối tháng'],
+    ['dưới 100%', AS_OF, '400000000', '100000000', 'Thu bằng 25% phát sinh', 'còn 14 ngày'],
+    ['bằng 100%', AS_OF, '310000000', '310000000', 'Thu bằng 100% phát sinh', 'còn 14 ngày'],
+    ['trên 100%', AS_OF, '310000000', '1490000000', 'Thu bằng 480,6% phát sinh', 'còn 14 ngày'],
+    ['phát sinh 0', AS_OF, '0', '50000000', 'Chưa có phát sinh', 'còn 14 ngày'],
+    ['phát sinh âm', AS_OF, '-5000000', '20000000', 'Phát sinh âm', 'còn 14 ngày'],
+    ['ngày cuối tháng', '2026-12-31', '310000000', '1490000000', 'Thu bằng 480,6% phát sinh', 'ngày cuối tháng'],
   ];
   const inside = page => page.evaluate(() => {
     const box = name => document.querySelector(name).getBoundingClientRect();
@@ -352,9 +352,10 @@ test('UX-06: thẻ Thu tháng ghi sẵn tỷ lệ và nghĩa của vạch đen; 
     const card = page.locator('.month-card');
     assert.equal(await card.locator('.m-foot b').innerText(), ratio, name);
     assert.equal(await card.locator('.left').innerText(), left, name);
-    assert.equal(await card.locator('.m-foot .mark').count(), 1);
-    // Mẫu vạch cùng màu và bề rộng với vạch trên thước.
-    assert.deepEqual(...await Promise.all(['.mark', '.today'].map(part => card.locator(part).evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).width]))));
+    // Độ dài hai thanh đúng tỷ lệ tiền: số lớn hơn đầy thanh, số âm hay 0 không vẽ.
+    const [got, owe] = [received, charges].map(value => Math.max(0, Number(value))), top = Math.max(got, owe);
+    const widths = await card.locator('.m-bar').evaluateAll(bars => bars.map(bar => bar.firstElementChild.getBoundingClientRect().width / bar.getBoundingClientRect().width));
+    assert.ok([got / top, owe / top].every((share, i) => Math.abs(widths[i] - share) < 0.02), `${name}: ${widths}`);
     assert.doesNotMatch(await card.innerText(), /hoàn thành|chỉ tiêu/i);
     const normal = await inside(page);
     await page.addStyleTag(WIDE);
@@ -362,13 +363,12 @@ test('UX-06: thẻ Thu tháng ghi sẵn tỷ lệ và nghĩa của vạch đen; 
     for (const seen of [normal, wide]) assert.deepEqual([seen.inCard, seen.apart], [true, true], `${name}: ${JSON.stringify({ normal, wide })}`);
     assert.ok(wide.strip <= normal.strip + 1 && wide.bottom <= 560, `${name}: ${JSON.stringify({ normal, wide })}`);
   });
-  // Tháng đã qua: không vạch, không ngày còn lại.
+  // Tháng đã qua: không có ngày còn lại.
   await withPage({ query: '?thang=2026-11' }, async page => {
     const card = page.locator('.month-card');
     const { charges_vnd: charges, received_vnd: received } = november('2026-11-01');
     assert.equal(await card.locator('.m-foot b').innerText(), `Thu bằng ${F.percent(received, charges)} phát sinh`);
     assert.equal(await card.locator('.left').innerText(), 'cả tháng T11/2026');
-    assert.equal(await card.locator('.today, .mark').count(), 0);
   });
 });
 

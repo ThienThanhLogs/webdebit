@@ -168,8 +168,11 @@ globalThis.LichSuCau = (() => {
         if (after.field === 'task_removed') return `Giữ chuyến ${after.target_value?.container || ''} · nợ không đổi`;
         if (after.field === 'task_ps') return `Phụ phí PS: trả lời hết báo, giữ phụ phí web ${fmt(after.target_value?.other_fee_vnd)} · nợ không đổi`;
 
-        const label = { carrier: 'Hãng tàu', shipper: 'Shipper', origin: 'Điểm đi', destination: 'Điểm đến' }[after.field] ?? 'Ô';
-        return `${label}: ${cellText(after.field, before.value)} → ${cellText(after.field, after.target_value)} · ${after.decision === 'use_sheet' ? 'Lấy Sheet' : 'Giữ web'}`;
+        if (after.field === 'task_source') return `Bỏ qua một dòng Sheet${{ price: ' (giá)', ps: ' (phụ phí)', trip: ' (chuyến)' }[after.target_value?.scope] ?? ''} · nợ không đổi`;
+        // LS-01 (audit 17/12/2026): nói rõ ô nào; giữ web mà giá trị như cũ thì ghi một lần, không vẽ mũi tên giữa hai giá trị giống nhau.
+        const label = fieldLabels[after.field] ?? 'Ô', was = cellText(after.field, before.value), now = cellText(after.field, after.target_value);
+        if (after.decision !== 'use_sheet' && was === now) return `${label}: giữ giá trị web ${now} · không đổi`;
+        return `${label}: ${was} → ${now} · ${after.decision === 'use_sheet' ? 'Lấy Sheet' : 'Giữ web'}`;
       }
       // BANG-GIA-01: sửa bảng giá ghi cả bảng trước → sau; áp giá ghi từng chuyến {container, unit_price_vnd} trước → sau.
       if (event.kind === 'price_table_edit') {

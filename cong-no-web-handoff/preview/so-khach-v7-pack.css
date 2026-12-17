@@ -316,7 +316,7 @@ a:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .sheet-removed-actions button{min-height:28px;padding:2px 8px;border:1px solid var(--removed-line);border-radius:var(--radius-control);background:#fff;color:var(--removed);font:inherit;font-size:14px;cursor:pointer}
 .sheet-removed-actions .sheet-removed-delete{background:var(--removed);color:#fff}
 .sheet-removed-actions button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
-.ledger tr.loc-hit td:not(.pay){background:var(--hit)!important}
+.ledger tr.loc-hit td:not(.pay),tr.pay-row.loc-hit,tr.pay-row.loc-hit td{background:var(--hit)!important}
 .loc-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0;padding:10px 14px;border:1px solid var(--warning-line);border-radius:var(--radius-lg);background:var(--warning-soft);font-size:16px}
 .loc-bar button,.loc-bar a{padding:6px 12px;border:1px solid var(--warning);border-radius:var(--radius-control);background:#fff;color:var(--warning);font-weight:600;cursor:pointer}
 .loc-bar .loc-next{margin-left:auto}

@@ -184,13 +184,14 @@ test('monthFlow (DASH-08): cộng sổ trong phạm vi; sổ hết nợ chỉ kh
   assert.deepEqual(pick({ com: 'Bơ' }), [0n, 0n, 0]);
 });
 
-test('monthProgress: received over charges, today and days left in the month; charges 0 has no ratio; over 100% caps the fill', () => {
+test('monthProgress: received over charges, today and days left in the month; charges 0 has no ratio; both bars share one money scale (DB-02)', () => {
   const p = M.monthProgress('2026-10-29', { charges_vnd: '700000000', received_vnd: '186000000' });
-  assert.deepEqual([p.month, p.day, p.days, p.left, p.dayPct, p.fill, p.percent], [10, 29, 31, 2, 94, 26.6, '26,6%']);
+  assert.deepEqual([p.month, p.day, p.days, p.left, p.bars, p.percent], [10, 29, 31, 2, { received: 26.6, charges: 100 }, '26,6%']);
   const none = M.monthProgress('2026-02-01', { charges_vnd: '0', received_vnd: '5' });
-  assert.deepEqual([none.days, none.left, none.dayPct, none.fill, none.percent, none.received], [28, 27, 4, 0, null, 5n]);
+  assert.deepEqual([none.days, none.left, none.bars, none.percent, none.received], [28, 27, { received: 100, charges: 0 }, null, 5n]);
   const over = M.monthProgress('2026-10-31', { charges_vnd: '100', received_vnd: '250' });
-  assert.deepEqual([over.left, over.dayPct, over.fill, over.percent], [0, 100, 100, '250%']);
+  assert.deepEqual([over.left, over.bars, over.percent], [0, { received: 100, charges: 40 }, '250%']);
+  assert.deepEqual(M.monthProgress('2026-10-29', { charges_vnd: '-5', received_vnd: '0' }).bars, { received: 0, charges: 0 }, 'phát sinh âm không vẽ thanh');
   assert.deepEqual(M.monthProgress('2026-10-29', undefined).charges, 0n);
 });
 
@@ -328,8 +329,8 @@ test('listSum khi lọc tháng: cộng phát sinh, đã thu, còn nợ cuối th
   const list = [{ id: 9, name: 'Khách P', commodity: 'Chuối' }];
   const sum = (books, filter = {}) => M.listSum(M.filterRows(M.monthRows(rows, books, list, coms), { ...filter, month: new Set(books.map(b => b.customer_id)), sort: 'charges' }), filter.tier ?? null);
   const books = [book(2, '350', '50', '0', '400'), book(9, '30', '70', '900', '-800')];
-  assert.deepEqual(sum(books), { count: 2, amount: 400n, credit: { count: 1, amount: 800n }, charges: 120n, received: 900n, end: -400n });
-  assert.deepEqual(sum(books, { risk: 'high' }), { count: 1, amount: 400n, credit: { count: 0, amount: 0n }, charges: 50n, received: 0n, end: 400n });
+  assert.deepEqual(sum(books), { count: 2, amount: 400n, overdue: 400n, credit: { count: 1, amount: 800n }, charges: 120n, received: 900n, end: -400n });
+  assert.deepEqual(sum(books, { risk: 'high' }), { count: 1, amount: 400n, overdue: 400n, credit: { count: 0, amount: 0n }, charges: 50n, received: 0n, end: 400n });
   // Chỉ còn sổ dư: tổng đã là "dư …", không nói thêm phần đã trừ. Thiếu số cuối tháng thì cũng không nói.
   assert.deepEqual(sum([books[1]]).credit, { count: 0, amount: 0n });
   const old = sum([books[0], { customer_id: 9, charges_vnd: '70', received_vnd: '100', outstanding_vnd: '0' }]);

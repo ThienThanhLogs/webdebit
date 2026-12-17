@@ -12,6 +12,7 @@ Tab **Đã làm** của Việc cần làm ([`HOAT-DONG-01`](hoat-dong-01.md)) th
 4. **Ngày đang xem nằm trên địa chỉ** (`?ngay=yyyy-mm-dd`): tải lại hay gửi link vẫn mở đúng ngày. Bot hỏi đáp trả link tới trang này, kèm ngày đã hỏi.
 5. **Việc cần làm bỏ tab Đã làm.** Đã thôi dùng Sheet sổ nợ thì chỉ còn Dọn chi tiết, nên không vẽ dải tab một nút.
 6. **Quyền**: trang vào `USER_PAGES` của [`QUYEN-01`](quyen-01.md). `GET /api/v7/activity` vốn không nằm dưới tiền tố quản lý nên không đổi. Nhân viên vốn đã xem được Lịch sử từng sổ trong Sổ khách; trang này gom Lịch sử mọi sổ theo ngày.
+7. **Tìm và gom (18/12/2026, [`AUDIT-UX-1217`](audit-ux-1217.md) mục 10).** Ô tìm ở thanh đầu lọc theo tên sổ, số cont, việc, ghi chú của ngày đang xem. Cùng một việc của máy quá 3 dòng thì gom, "Xem thêm N việc của máy" kèm khoảng giờ; đang tìm hoặc lọc một người thì không gom.
 
 Để bảy mục menu lọt khung thấy thật 1280×560 kể cả với chữ rộng (máy không có Segoe UI), ô menu tối thiểu hạ từ 56px còn 50px, đệm trên dưới 4px còn 2px, cách nhau 4px còn 3px (đo bằng chữ DejaVu Sans như máy CI: nhãn dài xuống hai, ba dòng).
 

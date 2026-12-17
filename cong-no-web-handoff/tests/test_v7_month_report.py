@@ -5,7 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -192,6 +192,18 @@ class WebModeTests(unittest.TestCase):
         total = body["totals"]["ALL"]
         self.assertEqual((total["booking"], total["sheet"], total["web"], total["web_chua"]), (5, None, 5, 2))
         self.assertNotIn("compare", report.build("2026-10", json.loads(json.dumps(FILE)), WEB, NOW), "báo cáo Sheet không đổi")
+
+    def test_booking_ahead_of_today_waits_for_its_day(self):
+        """BC-01 (audit 17/12/2026, P2): chuyến booking chưa tới ngày máy tự ghi khi tới ngày, vẫn đếm ở "web chưa có" nhưng không là cần xem."""
+        rows = [web_row("AAAU1000001", "thieu", booking="2026-10-15"), web_row("AAAU1000002", "thieu", booking="2026-10-16"),
+                web_row("AAAU1000003", "thieu", booking="2026-10-17"), web_row("AAAU1000004", "khong_booking", date="2026-10-17")]
+        now = datetime(2026, 10, 16, 23, 30, tzinfo=report.v7_machine.VN)
+        web = {"books": WEB["books"], "trips": [{"customer_id": 1, "date": "2026-10-17", "container": "AAAU1000004", "source": "web"}]}
+        a = report.build("2026-10", {**WEB_FILE, "months": {"2026-10": rows}}, web, now)["customers"][0]
+        self.assertEqual((a["web_chua"], a["cho_ngay"], a["issues"]), (3, 1, 3), "hôm nay và trước đó vẫn là cần xem; số chênh gốc giữ nguyên")
+        self.assertEqual([r["cont"] for r in a["rows"] if r.get("cho_ngay")], ["AAAU1000003"])
+        later = report.build("2026-10", {**WEB_FILE, "months": {"2026-10": json.loads(json.dumps(rows))}}, web, now + timedelta(hours=1))
+        self.assertEqual((later["totals"]["ALL"]["cho_ngay"], later["customers"][0]["issues"]), (0, 4), "tới ngày mà web chưa có thì lên cần xem")
 
     def test_new_web_trip_counts_in_the_family_of_its_book(self):
         """BC-01: chuyến ghi sau lượt so vào sổ chưa khai cảng/bộ vẫn vào ô Biển hay Bộ như lượt so kế tiếp sẽ xếp, để hai ô cộng bằng Tổng."""

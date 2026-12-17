@@ -64,6 +64,26 @@ test('chỉ so booking với web (đã thôi Sheet sổ nợ, R2): không chữ 
   for (const row of rows) assert.doesNotMatch(row.label, /Sheet/);
 });
 
+// BC-01 (audit 17/12/2026, P2): chuyến chưa tới ngày máy tự ghi, không báo đỏ; số chênh gốc giữ nguyên.
+test('chuyến booking chưa tới ngày: ghi chờ ngày nào, không là web chưa có; chuyến cần xem lên đầu', () => {
+  const wait = { status: 'thieu', web: null, cho_ngay: true, booking: { date: '2026-12-19' } };
+  assert.deepEqual(M.statusOf(wait, true, true), { text: 'Chờ ngày 19/12', tone: 'muted' });
+  assert.deepEqual(M.chips(customer('A', { web_chua: 3, cho_ngay: 1, rows: [wait] }), true, true), [{ text: 'Web chưa có 2', tone: 'bad' }, { text: 'Chờ ngày 19/12', tone: 'muted' }]);
+  const two = { web_chua: 2, cho_ngay: 2, rows: [wait, { ...wait, booking: { date: '2026-12-20' } }] };
+  assert.deepEqual(M.chips(customer('B', two), true, true).map(chip => chip.text), ['Chờ tới ngày · 2']);
+  const totals = { BIEN: { web_chua: 1, cho_ngay: 1 }, BO: { web_chua: 2, cho_ngay: 0 }, ALL: { web_chua: 3, cho_ngay: 1 } };
+  const rows = M.summaryRows(totals, true, true);
+  assert.deepEqual(rows.slice(2).map(row => [row.label, row.values]), [['Booking có, web chưa có', [1, 2, 3]], ['Chờ tới ngày', [1, 0, 1]]]);
+  assert.deepEqual(rows[2].quiet, [true, false, false], 'ô chỉ còn chuyến chờ thì không tô đỏ');
+  assert.equal(M.summaryRows({ ALL: { web_chua: 3, cho_ngay: 0 } }, true, true).length, 3, 'không có chuyến chờ thì không thêm hàng');
+
+  const web = { date: '2026-12-05', amount_vnd: '5', status: 'confirmed' };
+  const trips = [{ cont: 'a', status: 'khop', web }, { cont: 'b', status: 'khop', web: { ...web, amount_vnd: null } }, { ...wait, cont: 'c' },
+    { cont: 'd', status: 'lech_ngay', web, date: '2026-12-09', booking: { date: '2026-12-05' } }, { cont: 'e', status: 'thieu', web: null }];
+  assert.deepEqual(M.tripOrder(trips).map(row => row.cont), ['d', 'e', 'a', 'b', 'c']);
+  assert.deepEqual(M.tripOrder(trips, 'chua-gia').map(row => row.cont), ['b', 'a', 'c', 'd', 'e']);
+});
+
 // BC-02, BC-03 (audit 17/12/2026): khớp booking khác với đã tính tiền; chờ lượt so là việc của máy, có bộ lọc riêng.
 const priced = (status, amount_vnd, extra = {}) => ({ family: 'BIEN', status: 'khop', web: { status, amount_vnd, debt_month: '2026-12-01' }, ...extra });
 const many = (n, make) => Array.from({ length: n }, make);

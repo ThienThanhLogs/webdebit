@@ -4,6 +4,9 @@ const BaoCaoThangModel = (() => {
   'use strict';
   const FAMILY = { BIEN: 'Biển', BO: 'Bộ' };
   const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+  const dayMonth = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  // BC-01 (audit 17/12/2026, P2): chuyến booking chưa tới ngày (`cho_ngay` của máy chủ) máy tự ghi khi tới ngày: không là việc cần xem.
+  const waitText = days => (days.length === 1 ? `Chờ ngày ${dayMonth(days[0])}` : 'Chờ tới ngày');
 
   // Trạng thái một chuyến → chữ người dùng quen và mức màu (ok, warn, bad, muted). `web`: báo cáo chỉ so booking với sổ web (đã thôi
   // Sheet sổ nợ, R2 của specs/go-ma-theo-sheet-so-no.md): không chữ nào nói về Sheet nữa. BC-02 (audit 17/12/2026): "Khớp booking" chỉ
@@ -12,7 +15,9 @@ const BaoCaoThangModel = (() => {
     const onWeb = Boolean(row.web);
     if (web) {
       switch (row.status) {
-        case 'khop': case 'thieu':   // thieu mà đã có chuyến web: web vừa ghi sau lượt so, cùng luật ghép là khớp
+        case 'khop': case 'thieu':
+          if (!onWeb && row.cho_ngay) return { text: waitText([row.booking?.date ?? row.date]), tone: 'muted' };
+          // thieu mà đã có chuyến web: web vừa ghi sau lượt so, cùng luật ghép là khớp
           return onWeb ? { text: 'Khớp booking', tone: 'ok' } : { text: 'Web chưa có', tone: row.status === 'thieu' ? 'bad' : 'warn' };
         case 'khong_ngay': return { text: 'Web không ghi ngày', tone: 'warn' };
         case 'chi_web': return { text: 'Web mới ghi, chờ lượt so', tone: 'muted' };
@@ -46,11 +51,13 @@ const BaoCaoThangModel = (() => {
     const out = [];
     const add = (count, text, tone) => { if (count) out.push({ text: `${text} ${count}`, tone }); };
     if (web) {   // chỉ so booking với sổ web: chuyến web ghi sau lượt so chỉ chờ lượt sau, không là việc cần xem
-      add(customer.web_chua, 'Web chưa có', 'bad');
+      add((customer.web_chua ?? 0) - (customer.cho_ngay ?? 0), 'Web chưa có', 'bad');
       add(customer.khong_booking, 'Booking không có', 'bad');
       add(customer.lech_ngay, 'Lệch ngày', 'warn');
       add(customer.khong_ngay, 'Không ngày', 'warn');
       add(customer.chi_web, 'Chờ lượt so', 'muted');
+      const days = [...new Set((customer.rows ?? []).filter(row => row.cho_ngay).map(row => row.booking?.date ?? row.date))];
+      if (customer.cho_ngay) out.push({ text: `${waitText(days)}${customer.cho_ngay > 1 ? ` · ${customer.cho_ngay}` : ''}`, tone: 'muted' });
       return out;
     }
     add(customer.thieu, current ? 'Chưa lên Sheet' : 'Sheet chưa ghi', current ? 'warn' : 'bad');
@@ -109,6 +116,14 @@ const BaoCaoThangModel = (() => {
     return { customers: list.length, trips: list.reduce((sum, item) => sum + showTrips(item, show, family, month), 0) };
   }
 
+  // Thứ tự chuyến khi mở một khách: chuyến cần người xem lên đầu (đang lọc chưa tính tiền thì chuyến chưa có tiền), phần còn lại theo ngày
+  // như máy chủ gửi. Xem theo ngày thì mở sổ.
+  function tripOrder(rows, show = null) {
+    const first = row => (show === 'chua-gia' ? Boolean(row.web) && row.web.amount_vnd == null
+      : row.web?.status === 'pending_review' || ['bad', 'warn'].includes(statusOf(row, false, true).tone));
+    return [...rows.filter(first), ...rows.filter(row => !first(row))];
+  }
+
   // Bảng tổng trên cùng: mỗi hàng ba ô Biển, Bộ, Tổng; null là chưa có số (hiện "—", không như 0). `web`: chỉ các hàng booking và web, kèm
   // hàng cont web chưa tính tiền (`priced`: { customers, month }) để số Phát sinh không bị hiểu là đã đủ mọi cont (BC-02).
   function summaryRows(totals, current = false, web = false, priced = null) {
@@ -116,11 +131,14 @@ const BaoCaoThangModel = (() => {
     const booking = { key: 'booking', label: 'Booking có', values: pick('booking') };
     const onWeb = { key: 'web', label: 'Web đã ghi', values: pick('web') };
     const missing = { key: 'web_chua', label: 'Booking có, web chưa có', values: pick('web_chua'), flag: true, list: true };
+    // Số chênh gốc giữ nguyên; phần chờ tới ngày ghi ngay dưới, ô nào chỉ còn phần chờ thì không tô đỏ.
+    const waiting = { key: 'cho_ngay', label: 'Chờ tới ngày', values: pick('cho_ngay'), sub: true };
+    missing.quiet = missing.values.map((value, i) => value != null && value === waiting.values[i]);
     if (web) {
       const left = priced ? ['BIEN', 'BO', null].map(family => pricingSum(priced.customers, priced.month, family)) : [];
       const open = left.length && !left.includes(null)
         ? [{ key: 'chua_gia', label: 'Web đã ghi, chưa tính tiền', values: left.map(unpriced), flag: true, show: 'chua-gia' }] : [];
-      return [booking, onWeb, missing, ...open];
+      return [booking, onWeb, missing, ...(waiting.values[2] ? [waiting] : []), ...open];
     }
     return [
       booking,
@@ -202,6 +220,6 @@ const BaoCaoThangModel = (() => {
 
   const customerKey = item => `${item.book_id ?? ''}|${item.name ?? ''}|${item.owner ?? ''}`;
 
-  return { statusOf, chips, familyText, filter, showCount, SHOWS, pricing, pricingSum, pricingText, unpriced, outsideFamilies, summaryRows, reasonOf, unnamedOwners, months, shift, customerKey, MONTH };
+  return { statusOf, chips, familyText, filter, showCount, SHOWS, pricing, pricingSum, pricingText, unpriced, outsideFamilies, tripOrder, summaryRows, reasonOf, unnamedOwners, months, shift, customerKey, MONTH };
 })();
 if (typeof module !== 'undefined') module.exports = BaoCaoThangModel;

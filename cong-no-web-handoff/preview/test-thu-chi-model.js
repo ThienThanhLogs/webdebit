@@ -22,7 +22,7 @@ test('Bộ lọc: số đếm khớp danh sách sau khi lọc', () => {
   const items = [item('d', 'thu', 1, 'MISSING'), item('d', 'thu', 2, 'MISSING'), item('d', 'thu', 3, 'AMOUNT_DIFF'), item('d', 'thu', 4, 'SUGGEST'), item('d', 'chi', 5, 'UNKNOWN_TARGET'),
     item('d', 'thu', null, 'NO_AMOUNT'), item('d', 'thu', 6, 'RECORDED')];
   const counts = M.counts(items);
-  assert.deepEqual(counts, { all: 7, missing: 2, diff: 1, unknown: 2, noamount: 1, notcash: 0 });
+  assert.deepEqual(counts, { all: 7, waiting: 0, missing: 2, diff: 1, unknown: 2, noamount: 1, notcash: 0 });
   for (const filter of M.FILTERS) assert.equal(M.filterItems(items, filter.id).length, counts[filter.id]);
   assert.equal(M.filterItems(items, 'khong-co').length, 7);
 });
@@ -97,7 +97,7 @@ test('Ảnh chứng khác số gõ: "Lệch: mẫu X, ảnh Y", câu đối chi�
   const suggest = item('d', 'thu', 5_000_000, 'SUGGEST', { image_vnd: 5_500_000, image_diff: true, ledger_ref: { name: 'SỔ D' } });
   assert.equal(M.statusText(suggest).note, 'Có thể là phiếu của sổ SỔ D. Người xác nhận.');   // gợi ý vẫn là gợi ý, không thành "sổ ghi"
   const missing = item('d', 'thu', 5_000_000, 'MISSING', { image_vnd: 5_500_000, image_diff: true });
-  assert.equal(M.statusText(missing).note, 'Chưa vào sổ. Quá 3 ngày vẫn chưa thấy trong sổ.');
+  assert.equal(M.statusText(missing).note, 'Quá 3 ngày chưa vào sổ.');
   assert.deepEqual([M.counts([diff, missing]).diff, M.counts([diff, missing]).missing, M.summarize([diff, missing]).diff], [2, 1, 2]);
   assert.equal(M.imageDiff(item('d', 'thu', 5_000_000, 'RECORDED', { image_vnd: 5_000_000, image_diff: false })), false);
   assert.equal(M.statusText(item('d', 'thu', 5, 'AMOUNT_DIFF', { ledger_vnd: 4 })).text, 'Lệch: báo 5 đ, sổ 4 đ');   // lệch với sổ như cũ
@@ -177,7 +177,7 @@ test('Luồng 4: cùng giao dịch gửi lại thì ghi chú "gửi lại thêm 
   const twice = item('d', 'thu', 7_000_000, 'RECORDED', { resent: 2 });
   assert.deepEqual([M.statusText(twice).text, M.statusText(twice).note], ['Đã vào sổ', 'Ảnh chuyển khoản gửi lại thêm 2 lần (cùng giao dịch): chỉ tính một lần.']);
   const missing = item('d', 'thu', 7_000_000, 'MISSING', { resent: 1 });
-  assert.equal(M.statusText(missing).note, 'Quá 3 ngày vẫn chưa thấy trong sổ. Ảnh chuyển khoản gửi lại thêm 1 lần (cùng giao dịch): chỉ tính một lần.');
+  assert.equal(M.statusText(missing).note, 'Ảnh chuyển khoản gửi lại thêm 1 lần (cùng giao dịch): chỉ tính một lần.');
   const diff = item('d', 'thu', 5_000_000, 'RECORDED', { image_vnd: 5_500_000, image_diff: true, resent: 1 });
   assert.equal(M.statusText(diff).text, 'Lệch: mẫu 5.000.000 đ, ảnh 5.500.000 đ');
   assert.match(M.statusText(diff).note, /^Đã vào sổ\. Ảnh chuyển khoản gửi lại thêm 1 lần/);

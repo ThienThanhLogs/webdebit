@@ -27,6 +27,9 @@ tháng ([`KHACH-THANG-02`](khach-thang-02.md)).
    nợ tháng khác vẫn hiện, chữ nhạt, rê chuột thấy tháng nợ.
 5. **Dòng khớp ghi chữ nhạt "Khớp", không chip.** Chỉ chỗ cần xem có nền màu, để mắt dừng ở chỗ lệch.
 6. **Không thêm cột Cont vào Tổng quan.** Đã phác ngày 12/12 rồi bỏ: Tổng quan trả lời tiền, Báo cáo tháng trả lời cont.
+7. **Chuyến chưa tới ngày không phải chuyến thiếu (18/12/2026, [`AUDIT-UX-1217`](audit-ux-1217.md) mục 10).** Booking đi từ ngày mai trở
+   đi mà web chưa ghi thì đếm ở "Chờ tới ngày", vẫn nằm trong "Web chưa có" nhưng không tính vào Cần xem và không báo đỏ. Bung một khách
+   thì chuyến cần xem đứng đầu, rồi tới các chuyến khớp theo ngày.
 
 ## Ngày / nguồn
 

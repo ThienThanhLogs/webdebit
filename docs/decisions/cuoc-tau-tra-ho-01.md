@@ -27,7 +27,7 @@ Ví dụ, số bịa: trọn gói 65.000.000, cước tàu 43.400.000 công ty t
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT. Migration `2026-12-18-v7-cuoc-tau-tra-ho.sql`: loại mới chưa có khoản nào nên không sổ nào đổi số khi nâng cấp. Migration tự dừng (`FEE_TYPE_NAME_TAKEN`) nếu danh mục đã có loại trùng tên đang được dùng.
+ĐÃ CHỐT, ĐÃ TRIỂN KHAI trên `hao` và đã ghi 11 tháng cũ của sổ 149 ngày 18/12/2026 ([nhật ký](../deploys/2026-12-18-tach-thang-cu-so-149.md)). Migration `2026-12-18-v7-cuoc-tau-tra-ho.sql`: loại mới chưa có khoản nào nên không sổ nào đổi số khi nâng cấp. Migration tự dừng (`FEE_TYPE_NAME_TAKEN`) nếu danh mục đã có loại trùng tên đang được dùng.
 
 - Không đổi công thức nợ, phân bổ phiếu thu hay VAT của khoản nào đang có.
 - Hoàn tác dừng khi đã có khoản Cước tàu trả hộ hoặc số Nội địa của dòng sổ gốc.

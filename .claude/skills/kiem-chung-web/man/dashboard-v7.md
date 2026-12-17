@@ -5,9 +5,9 @@ Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-0
 ## Có gì
 
 - Dải đầu: Còn phải thu, ngoặc Trong hạn / Quá hạn, thanh 5 đoạn, 5 ô nhóm hạn trả; viên số khách, chuyến chưa giá, khách trả thừa.
-- Thẻ Thu tháng: đã thu, phát sinh, thước có vạch hôm nay; dưới thước ghi sẵn "Thu bằng N% phát sinh" và "hôm nay d/m · còn n ngày".
+- Thẻ Thu tháng: hai thanh Đã thu và Phát sinh cùng một thang tiền; dưới ghi "Thu bằng N% phát sinh" và "còn n ngày".
 - Khối Công nợ theo mặt hàng: mỗi dòng còn phải thu, quá hạn, số khách; mặt hàng dưới 1% gộp "Khác", sổ chưa gán mặt hàng ở "Chưa phân loại".
-- Bảng "Khách cần đòi trước": hàng chip mức rủi ro (Rủi ro cao, Theo dõi, Không quá hạn, Khách mới), 10 dòng đầu, nút "Hiện cả N khách", bấm tên cột để xếp; tên cột ghim ở mép trên khi cuộn (trừ khung 701–1009px).
+- Bảng "Khách cần đòi trước": hàng chip mức rủi ro (Rủi ro cao, Theo dõi, Không quá hạn), chip Khách mới đứng riêng, nút "?" hiện cách xếp nhóm, 10 dòng đầu, nút "Hiện cả N khách", bấm tên cột để xếp; tên cột ghim ở mép trên khi cuộn (trừ khung 701–1009px).
 - Lọc chồng: bấm ô hạn trả, dòng mặt hàng, chip mức rủi ro, chip Khách mới; mỗi lọc có chip để bỏ (dấu ×), dòng tổng trên bảng cộng mọi khách khớp, nút "Xóa tất cả bộ lọc"; dải đầu, thẻ tháng, khối mặt hàng tính lại theo phạm vi.
 - Bộ chọn tháng ở thanh đầu trang: lọc cả trang theo một tháng; bảng thành sổ tháng (nợ đầu tháng, phát sinh, đã thu, còn nợ cuối tháng), có cả sổ đã hết nợ.
 - Điện thoại (từ 700px trở xuống, AUDIT-UX-1217): mỗi thẻ là nhãn trái, số phải; năm nhóm hạn trả là năm dòng dưới Trong hạn và Quá hạn; đang lọc gì nằm ở dải viên có ✕ ghim trên cùng (`.dt-filters`), không có nhãn phạm vi ở từng khối; lọc tháng thì tên khách một dòng, ba số ở dòng dưới. Test: `test-v7-dashboard-browser.js`.

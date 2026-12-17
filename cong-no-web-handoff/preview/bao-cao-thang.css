@@ -41,6 +41,9 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .bc .sum-table tr.gap td{font-size:15px;color:var(--ink-l)}
 .bc .sum-table tr.gap td.flag{color:var(--critical);font-weight:700}
 .bc .sum-table tbody tr:last-child > *{border-bottom:0}
+/* Phần chờ tới ngày là một phần của hàng trên: thụt vào, chữ nhạt, không tô đỏ. */
+.bc .sum-table tr.sub :is(th,td){color:var(--ink-l);font-size:14px;font-weight:400}
+.bc .sum-table tr.sub th{padding-left:31px}
 .bc .sum-notes{flex:1 1 300px;color:var(--ink-m);font-size:13px}
 .bc .sum-notes summary{display:none}
 .bc .sum-notes ul{margin:0;padding:0 0 0 18px}
@@ -132,6 +135,7 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
   .bc .sum-table{width:100%;min-width:0}
   .bc .sum-table th,.bc .sum-table td{padding:8px 0;font-size:15px}
   .bc .sum-table thead th:not(:first-child),.bc .sum-table td{width:56px}
+  .bc .sum-table tr.sub th{padding-left:19px}
   .bc .sum-open .caret{order:1}
   .bc .sum-open>span:not(.caret){display:inline-block}
   .bc :is(.sum-open>span,.only span)::first-letter{text-transform:uppercase}

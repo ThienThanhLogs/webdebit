@@ -25,8 +25,8 @@
   // trong tab. Tự cập nhật, bỏ đánh dấu ?loc= hay qua ngày không làm sổ tự nhảy tháng.
   let selected = wanted;
   let scrollTarget = wanted;
-  // Mở tới đúng một chuyến (?chuyen=, ?nguon=): chuyến đã sang tháng khác từ lúc có liên kết thì theo tháng thật của chuyến (QT-01).
-  let exact = ['chuyen', 'nguon'].some(name => new URLSearchParams(location.search).has(name));
+  // Mở tới đúng một chuyến hay một phiếu (?chuyen=, ?nguon=, ?phieu=): chuyến đã sang tháng khác từ lúc có liên kết thì theo tháng thật của chuyến (QT-01).
+  let exact = ['chuyen', 'nguon', 'phieu'].some(name => new URLSearchParams(location.search).has(name));
   // Tháng đang hiện ở lần vẽ gần nhất (để showMonth biết có cần vẽ lại không).
   let lastOpen = null;
 
@@ -326,7 +326,7 @@
   function keepMonth(key) {
     const query = new URLSearchParams(location.search);
     query.set('month', key);
-    for (const name of ['chuyen', 'nguon', 'cont', 'mo']) query.delete(name);
+    for (const name of ['chuyen', 'nguon', 'phieu', 'cont', 'mo']) query.delete(name);
     try { window.history.replaceState(window.history.state, '', `${location.pathname}?${query}`); } catch { /* trình duyệt chặn thì chỉ mất chỗ nhớ */ }
   }
   // Người bấm sang tháng khác (chip, "Xem T7/2026" của ?loc=): tháng đang xem còn ô gõ dở thì báo và đứng yên, trả về false.

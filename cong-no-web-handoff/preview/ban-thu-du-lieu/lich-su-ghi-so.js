@@ -23,6 +23,10 @@ const events = [
     after: { pid: 'PH-030', date: today, method: 'TM', amount_vnd: '5500000', allocations: [] } },
   may(54, 6, 'Mẫu Lộc Phát', '08:05', [trip(83, 'MAUU1000083', today)]),
   may(53, 1, 'Mẫu An Phát', '07:40', [trip(82, 'MAUU1000082', today)]),
+  may(51, 2, 'Mẫu Đông Á 東亞', '07:10', [trip(80, 'MAUU1000080', today)]),
+  may(50, 6, 'Mẫu Lộc Phát', '06:55', [trip(79, 'MAUU1000079', today)]),
+  { id: 49, customer_id: 3, customer: 'Mẫu Phú Gia', kind: 'sheet_conflict_resolved', actor: 'lan@example.test', actor_name: 'Lan', at: at(today, '06:40'),
+    before: { field: 'container', value: 'MAUU1000088' }, after: { field: 'container', target_value: 'MAUU1000088', decision: 'keep_web' } },
   { id: 52, customer_id: 3, customer: 'Mẫu Phú Gia', kind: 'price_edit', actor: 'may-theo-bang-gia', actor_name: 'Máy (theo bảng giá)', at: at(today, '07:20'),
     before: { price: { trip_id: 81, unit_price_vnd: null, other_fee_vnd: null } }, after: { price: { trip_id: 81, unit_price_vnd: '38000000', other_fee_vnd: null } } },
 ];
