@@ -1,6 +1,6 @@
 /* Sổ khách V7 — công thức của ô máy tính, như Excel (CONG-THUC-O-01, so-khach-v7-cong-thuc-ui.js). Mỗi số trong công thức và ô nguồn
- * của nó cùng một màu; không dùng đỏ vì đỏ để dành cho lệch tiền. Sáu màu đều đạt 4,5:1 trên nền trắng. */
-:root{--calc-1:#1c5cab;--calc-2:#8a2e9b;--calc-3:#1a7340;--calc-4:#a84300;--calc-5:#0b6e7d;--calc-6:#7a5b00}
+ * của nó cùng một màu; không dùng đỏ (dành cho lệch tiền) và xanh dương (viền ô đang chọn). Sáu màu đều đạt 4,5:1 trên nền trắng. */
+:root{--calc-1:#8a2e9b;--calc-2:#1a7340;--calc-3:#a84300;--calc-4:#0b6e7d;--calc-5:#b01f6b;--calc-6:#7a5b00}
 .calc-1{--calc:var(--calc-1)}.calc-2{--calc:var(--calc-2)}.calc-3{--calc:var(--calc-3)}
 .calc-4{--calc:var(--calc-4)}.calc-5{--calc:var(--calc-5)}.calc-6{--calc:var(--calc-6)}
 .trip-list td.calc{cursor:pointer}

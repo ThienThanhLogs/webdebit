@@ -1261,6 +1261,22 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ledger-book.fee-over.has-ocean .trip-card .trip-list tr>td:nth-child(3):not([colspan]){padding-left:8px}
 /* Ô được chọn hay đang gõ trượt ra khỏi hai cột ghim: 118px Số container, 174px Thành tiền kèm phần che 14px. */
 .ledger-book.fee-over.has-ocean .trip-body-scroll{scroll-padding-inline:118px 174px}
+/* Sổ khách V7 — công thức của ô máy tính, như Excel (CONG-THUC-O-01, so-khach-v7-cong-thuc-ui.js). Mỗi số trong công thức và ô nguồn
+ * của nó cùng một màu; không dùng đỏ (dành cho lệch tiền) và xanh dương (viền ô đang chọn). Sáu màu đều đạt 4,5:1 trên nền trắng. */
+:root{--calc-1:#8a2e9b;--calc-2:#1a7340;--calc-3:#a84300;--calc-4:#0b6e7d;--calc-5:#b01f6b;--calc-6:#7a5b00}
+.calc-1{--calc:var(--calc-1)}.calc-2{--calc:var(--calc-2)}.calc-3{--calc:var(--calc-3)}
+.calc-4{--calc:var(--calc-4)}.calc-5{--calc:var(--calc-5)}.calc-6{--calc:var(--calc-6)}
+.trip-list td.calc{cursor:pointer}
+.trip-list td.calc:hover:not(.calc-on){outline:1px solid var(--accent);outline-offset:-1px}
+.trip-list td.calc:is(.calc-on,:focus-visible){outline:2px solid var(--accent-ink);outline-offset:-2px}
+.trip-list td.calc-src{outline:2px solid var(--calc);outline-offset:-2px}
+/* Khung không bắt chuột: kéo chọn vùng hay bấm hàng dưới vẫn như không có nó. */
+.calc-box{position:fixed;z-index:29;box-sizing:border-box;max-width:calc(100vw - 16px);padding:5px 10px;border:1px solid var(--control-line);border-radius:var(--radius-sm);
+  background:var(--surface);color:var(--ink);font-size:15px;line-height:22px;font-variant-numeric:tabular-nums;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
+.calc-box[hidden]{display:none}
+.calc-box b{color:var(--calc);font-weight:600;white-space:nowrap}
+.calc-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media print{.calc-box{display:none}}
 /* Bảng chuyến Sổ khách trên điện thoại (DIEN-THOAI-CHUYEN-01, specs/v7-so-khach-dien-thoai.md). Lớp ph-* do
    so-khach-v7-phone-ui.js gắn sau mỗi lần vẽ; ngoài @media chúng không đổi gì, trừ nhãn phụ ẩn sẵn. */
 .ph-tag,.ph-only{display:none}

@@ -7,7 +7,7 @@
   // Ô máy tính của một hàng chuyến. Ô Nội địa cùng lớp price-part nhưng người gõ, nhận ra bằng data-fee-type.
   const CELLS = { customs: 'td.price-part:not([data-fee-type])', vat: 'td.vat', amount: 'td.trip-amount' };
   const SOURCES = { price: 'td.unit-price', customs: CELLS.customs, other: 'td.fee-other', vat: CELLS.vat };
-  const NAMES = { ...model.PART_NAMES, price: 'Đơn giá', other: 'Khác', vat: 'VAT' };
+  const nameOf = key => ({ ...model.PART_NAMES, price: ctx.shownCols.includes('customs') ? model.PACKAGE_PRICE : 'Đơn giá', other: 'Khác', vat: 'VAT' })[key] ?? feeTypeName(key);
   const COLORS = 6;
   let box = null, open = null;
 
@@ -44,8 +44,7 @@
     }
     const sum = (found?.terms ?? []).map((term, index) => {
       const minus = term.vnd < 0n;
-      const name = NAMES[term.key] ?? feeTypeName(term.key);
-      return `${index ? (minus ? ' − ' : ' + ') : minus ? '−' : ''}<b class="${color(term.key)}"><span class="calc-name">${escape(name)} </span>${model.formatVnd(minus ? -term.vnd : term.vnd)}</b>`;
+      return `${index ? (minus ? ' − ' : ' + ') : minus ? '−' : ''}<b class="${color(term.key)}"><span class="calc-name">${escape(nameOf(term.key))} </span>${model.formatVnd(minus ? -term.vnd : term.vnd)}</b>`;
     }).join('');
     box.innerHTML = !found ? 'Số ghi sẵn, không cộng từ các ô'
       : `= ${found.rate && found.terms.length > 1 ? `(${sum})` : sum}${found.rate ? ` × ${found.rate}%` : ''}`;
