@@ -12045,7 +12045,7 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   // Âm: Cước tàu cộng Nội địa vượt Đơn giá, thường là gõ thừa số 0 hay nhầm dòng.
   const customsCell = value => value === null ? empty('num fee price-part') : value < 0n
     ? `<td class="num fee price-part part-bad" title="Cước tàu cộng Nội địa lớn hơn Giá trọn gói: kiểm lại ba ô này">${model.formatVnd(value)}</td>`
-    : `<td class="num fee price-part" title="${model.PART_TITLES.customs}">${model.formatVnd(value)}</td>`;
+    : num(model.formatVnd(value), 'fee price-part');
   const feeEmpty = () => ctx.shownCols.map(() => empty('num fee')).join('') + empty('num fee') + vatEmpty();
   // VAT-SO-01/02: ô VAT lấy nguyên vat_vnd của GET, cả chuyến web lẫn dòng sổ gốc.
   function vatEmpty() { return columns.vat() ? empty('num vat') : ''; }
