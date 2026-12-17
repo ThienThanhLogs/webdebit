@@ -47,6 +47,11 @@
 .app-nav .search:focus-within input{position:static;opacity:1;font-size:15px;text-align:left;color:#fff}
 .app-nav .search #customer-results{position:absolute;z-index:5;left:0;top:56px;min-width:300px;max-height:300px;overflow:auto;background:#fff;border:1px solid #d7dce3;border-radius:8px;box-shadow:0 8px 24px #1f293733}
 .app-nav .search #customer-results a{display:block;padding:10px 12px;color:#1a1a19;border-bottom:1px solid #eef0f3;text-decoration:none;font-size:14px;font-weight:400}
+.app-nav .search #customer-results:not(:has(a:hover,a:focus)) a.is-first{background:#eaf2fc;font-weight:600}
+.app-nav .search #customer-results a[role=option]:has(small){display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.app-nav .search #customer-results{min-width:min(340px,100vw - 24px)}
+.app-nav .search #customer-results a small{flex:none;color:var(--ink-2);font-size:13px;font-weight:400}
+.app-nav .search #customer-results .search-none{margin:0;padding:10px 12px;color:var(--ink-2);font-size:14px}
 .app-nav .search #customer-results a:hover,.app-nav .search #customer-results a:focus{background:#eaf2fc;outline:none}
 /* TIM-CONT-01: tiêu đề khối "Số cont" trong danh sách tìm; số cont in đậm ở đầu mỗi dòng. */
 .app-nav .search #customer-results .search-head{padding:8px 12px 4px;color:var(--ink-3);font-size:13px;font-weight:600;background:var(--head)}
@@ -69,9 +74,10 @@
    Thanh đầu trang là .page-head.topbar (presence.js gắn người đang xem vào .topbar) kéo tràn hết bề ngang, nền trắng 52px. */
 .page.app-page{margin:0 0 0 76px;width:auto;max-width:none}
 body:has(> .app-nav) > #demo-banner{margin-left:76px}
-.page.app-page > .page-head.topbar{position:relative;top:auto;z-index:auto;height:auto;min-height:52px;margin:-20px -24px 16px;padding:0 28px;
+.page.app-page > .page-head.topbar{position:relative;top:auto;z-index:auto;height:auto;min-height:52px;margin:-20px -24px 16px;padding:0 24px;
   gap:12px;flex-wrap:wrap;border-bottom:1px solid #e3e7ec;background:#fff;color:#1a1a19}
 .page.app-page > .page-head.topbar h1{font-size:18px}
+.page.app-page > .page-head.topbar .presence:empty{display:none}
 .page.app-page > .page-head.topbar .asof{color:#6f6d67;font-size:13px;white-space:nowrap}
 .page.app-page > .page-head.topbar .live-controls{margin-left:auto}
 .page.app-page > .page-head.topbar .filter{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border:1px solid #c9d0d8;border-radius:var(--radius-control);background:#fff;color:#52514e}
@@ -83,17 +89,24 @@ body:has(> .app-nav) > #demo-banner{margin-left:76px}
    trang (cuộn theo trang); bấm ☰ thì bung đủ menu 240px (màn rộng không có ☰ từ 10/12/2026). Thanh đầu trang chừa 64px cho nút và cao theo nội dung:
    cao cố định 53px làm hàng người online xuống dòng rồi đè lên chữ bên dưới. */
 @media (max-width:760px){
-  .app-nav.menu-open{width:240px;box-shadow:6px 0 24px #0d1b2a40}
+  /* Menu mở (17/12/2026): ô Tìm kiếm đứng đầu như màn máy tính; cong-no-theme.css có .search{order:4} cho thanh trên cũ, từng đẩy
+     ô này xuống đáy menu và danh sách kết quả ra ngoài màn. ☰ thẳng cột biểu tượng, phần trang còn lại tối đi, chạm vào đó thì đóng. */
+  .app-nav.menu-open{width:240px}
+  .app-nav.menu-open::after{content:"";position:fixed;inset:0 0 0 240px;background:var(--scrim)}
+  .app-nav .search{order:0}
+  .app-nav>button:hover{background:transparent}
+  .app-nav.menu-open>button{width:48px;margin:0 0 2px 9px}
+  .app-nav.menu-open .search:focus-within{width:auto;height:48px;margin:0 8px;padding:0 14px;box-shadow:none;background:var(--nav-2)}
   .app-nav.menu-open nav a{flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;margin:0 8px;padding:0 14px;font-size:15px;text-align:left}
   .app-nav.menu-open .badge{position:static;margin-left:auto;box-shadow:none}
   .app-nav.menu-open nav a.nav-admin{margin-top:auto}
   .app-nav.menu-open nav a.active::before{left:-8px}
   .app-nav.menu-open .search:not(:focus-within){width:auto;height:48px;margin:0 8px;padding:0 14px;flex-direction:row;justify-content:flex-start;gap:12px}
   .app-nav.menu-open .search:not(:focus-within) .search-label{font-size:15px}
-  .app-nav:not(.menu-open){position:absolute;bottom:auto;width:60px;padding:6px;background:transparent}
+  .app-nav:not(.menu-open){position:absolute;bottom:auto;width:60px;padding:6px 0;background:transparent}
   .app-nav:not(.menu-open) nav,.app-nav:not(.menu-open) .search{display:none}
   .admin-tabs{margin-left:0;padding-left:64px}
-  .app-nav:not(.menu-open)>button{width:48px;margin:0}
+  .app-nav:not(.menu-open)>button{width:48px;margin:0;color:var(--ink)}
   .app-nav ~ .page{margin-left:0}
   body:has(> .app-nav) > #demo-banner{margin-left:0}
   .page.app-page > .page-head.topbar{margin:-16px -12px 12px}

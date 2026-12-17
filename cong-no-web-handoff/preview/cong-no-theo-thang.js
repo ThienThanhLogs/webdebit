@@ -14,6 +14,8 @@
   const state = { year: whole('nam', yearMin, yearMax) ?? currentYear, data: null, query: (opened.get('tim') ?? '').slice(0, 100), commodity: opened.get('mh') ?? '',
     onlyOpen: opened.get('con-no') === '1', onlyYear: opened.get('trong-nam') === '1', request: 0, detail: 0, detailFocus: null, open: null,
     age: whole('tuoi', 0, 3), sort: SORTS[opened.get('xep')] ?? 'group', focus: whole('khach', 1, 999999999), scrolled: false, phoneOpen: new Set(),
+    // ?ds=<mã khách,…>&nhom=<tên>: đúng các khách đang lọc ở Tổng quan, kèm tên bộ lọc để nói ra.
+    only: /^\d{1,9}(,\d{1,9}){0,499}$/.test(opened.get('ds') ?? '') ? new Set(opened.get('ds').split(',').map(Number)) : null, onlyName: (opened.get('nhom') ?? '').slice(0, 100),
     restore: whole('thang', 1, 12), gone: null, rows: [], names: null };
   // Khách được chỉ tới (?khach=) mở sẵn trên danh sách điện thoại (DIEN-THOAI-THANG-01).
   if (state.focus != null) state.phoneOpen.add(state.focus);
@@ -43,7 +45,7 @@
   const groupKey = customer => customer.commodity ? commodityText(customer.commodity, customer.transport_mode) : '';
   const groupLabel = key => key || 'Chưa phân loại';
   const inYear = customer => MONTHS.some(month => monthValue(customer, month) !== 0n);
-  const filtered = () => Boolean(state.query.trim() || state.commodity || state.onlyOpen || state.onlyYear || state.age != null);
+  const filtered = () => Boolean(state.query.trim() || state.commodity || state.onlyOpen || state.onlyYear || state.age != null || state.only);
   // Ô lọc khớp như ô Tìm kiếm ở menu: tên Sheet, tên trên web, tên khác của khách, mặt hàng, không cần gõ dấu; gõ số thì khớp cả mã sổ.
   function matchesText(customer) {
     const raw = state.query.trim();
@@ -71,6 +73,8 @@
     put('con-no', state.onlyOpen ? 1 : '');
     put('trong-nam', state.onlyYear ? 1 : '');
     put('tuoi', state.age == null ? '' : String(state.age));
+    put('ds', state.only ? [...state.only].join(',') : '');
+    put('nhom', state.only ? state.onlyName : '');
     put('xep', Object.keys(SORTS).find(key => SORTS[key] === state.sort) ?? '');
     put('khach', state.focus);
     put('thang', state.open?.month);
@@ -124,8 +128,10 @@
     const put = (id, value) => { $(id).textContent = F.short(value); $(id).title = fmt(value); };
     put('#scope-receivable', receivable);
     put('#scope-credit', credit);
-    put('#scope-other', other);
-    $('#scope-other-label').textContent = state.year === currentYear ? 'Trong đó nợ từ trước ' + state.year : 'Trong đó nợ ngoài năm ' + state.year;
+    // Phần của số Còn phải thu nằm ngoài năm đang xem; âm là các khách này trả thừa ở năm khác. Bằng 0 thì không hiện.
+    put('#scope-other', other < 0n ? -other : other);
+    $('#scope-other').parentElement.hidden = other === 0n;
+    $('#scope-other-label').textContent = (other < 0n ? 'Trả thừa ' : 'Nợ ') + (state.year === currentYear ? 'trước ' : 'ngoài năm ') + state.year;
     const closed = data.customers.length - debtors.length - creditors.length;
     $('#scope-all').textContent = 'Toàn bộ ' + data.customers.length + ' khách';
     $('#scope-debtors').textContent = debtors.length + ' khách';
@@ -176,7 +182,7 @@
     const outside = total - yearTotal(customer);
     const debts = MONTHS.filter(month => monthValue(customer, month) > 0n);
     const since = total < 0n ? 'Trả trước'
-      : outside > 0n && state.year === currentYear ? 'Nợ từ trước ' + state.year + (debts.length ? ' · ' + debts.length + ' tháng ' + state.year : '')
+      : outside > 0n && state.year === currentYear ? 'Nợ từ trước ' + state.year
         : debts.length ? 'Nợ từ T' + debts[0] + (debts.length > 1 ? ' · ' + debts.length + ' tháng' : '')
           : outside !== 0n ? 'Nợ ngoài năm ' + state.year : 'Không còn nợ';
     const strip = MONTHS.map(month => {
@@ -209,21 +215,29 @@
     if (!rows.length) return '<p class="pl-empty">Không có khách phù hợp.</p>';
     const groups = ordered.map(([key, members]) => (key === null ? '' : '<div class="pl-group"><span>' + esc(groupLabel(key)) + ' <small>(' + members.length + ')</small></span><b>'
       + esc(signedMillions(F.sum(members.map(customer => customer.total_all_vnd)))) + '</b></div>') + members.map(phoneItem).join('')).join('');
-    return '<div class="pl-box">' + groups + phoneFoot(rows) + '</div><p class="pl-note">Dải 12 ô: tháng 1 → 12 năm ' + state.year
-      + ', đậm hơn là nợ nhiều hơn, xanh lá là tháng trả thừa. Chạm khách xem các tháng còn số; chạm tháng xem chi tiết.</p>';
+    return '<div class="pl-box"><div class="pl-cols"><span>Khách</span><span>triệu đồng</span></div>' + groups + phoneFoot(rows) + '</div><p class="pl-note">12 ô: tháng 1–12/' + state.year + ' · đậm: nợ nhiều · xanh lá: trả thừa</p>';
   }
   // NT-05: dải tổng ở đầu trang là toàn bộ khách, dòng này là đúng các khách đang hiện trong bảng.
+  const ONLY_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   function paintResult(rows, all) {
     const box = $('#filter-result');
     box.hidden = !filtered();
+    document.body.classList.toggle('is-filtered', !box.hidden);   // điện thoại: đang lọc thì chỉ hiện tổng của các khách đang xem
     if (box.hidden) { box.innerHTML = ''; return; }
-    const money = (label, value) => ' · ' + label + ' <b title="' + esc(fmt(value)) + '">' + esc(F.short(value, 'triệu đồng')) + '</b>';
-    const prepaid = rows.filter(customer => allTotal(customer) < 0n).length;
-    box.innerHTML = '<span>' + (rows.length ? 'Kết quả lọc · <b>' + rows.length + '</b>/' + all + ' khách' + money('Mọi năm', F.sum(rows.map(customer => customer.total_all_vnd)))
-      + money('Năm ' + state.year, F.sum(rows.map(customer => customer.total_year_vnd))) + (prepaid ? ' <small>(đã trừ ' + prepaid + ' khách trả trước)</small>' : '')
-      : 'Kết quả lọc · <b>0</b>/' + all + ' khách') + '</span><button type="button" class="btn" id="filter-clear">Bỏ lọc</button>';
-    $('#filter-clear').addEventListener('click', () => {
-      Object.assign(state, { query: '', commodity: '', onlyOpen: false, onlyYear: false, age: null });
+    const total = F.sum(rows.map(customer => customer.total_all_vnd));
+    const others = Boolean(state.query.trim() || state.commodity || state.onlyOpen || state.onlyYear || state.age != null);
+    const onlyName = state.onlyName || 'Tổng quan';
+    // Tổng theo năm và phần khách trả trước đã có ở dòng Tổng của bảng; ở đây chỉ số khách và số còn nợ.
+    box.innerHTML = (state.only ? '<button type="button" class="only-chip" id="only-clear" aria-label="Bỏ lọc ' + esc(onlyName) + '">' + esc(onlyName) + ONLY_X + '</button>' : '')
+      + (others ? '<button type="button" class="btn" id="filter-clear">Bỏ lọc</button>' : '')
+      + '<span class="res"><span><b>' + rows.length + '</b>/' + all + ' khách</span>' + (rows.length ? '<b class="res-sum" title="' + esc(fmt(total)) + '">' + esc(F.short(total, 'triệu đồng')) + '</b>' : '') + '</span>';
+    $('#only-clear')?.addEventListener('click', () => {
+      Object.assign(state, { only: null, onlyName: '' });
+      changed();
+      $('#find').focus();
+    });
+    $('#filter-clear')?.addEventListener('click', () => {
+      Object.assign(state, { query: '', commodity: '', onlyOpen: false, onlyYear: false, age: null, only: null, onlyName: '' });
       changed();
       $('#find').focus();
     });
@@ -247,7 +261,7 @@
       // Nhóm trên 6 tháng gồm cả nợ ngoài năm đang xem (cột Mọi năm lớn hơn cột Năm).
       const inAge = state.age == null || MONTHS.some(month => ageOf(month) === state.age && monthValue(customer, month) > 0n)
         || (state.age === 3 && allTotal(customer) > yearTotal(customer));
-      return matchesText(customer) && matchesCommodity && inAge && (!state.onlyOpen || allTotal(customer) > 0n) && (!state.onlyYear || inYear(customer));
+      return (!state.only || state.only.has(customer.customer_id)) && matchesText(customer) && matchesCommodity && inAge && (!state.onlyOpen || allTotal(customer) > 0n) && (!state.onlyYear || inYear(customer));
     });
     state.rows = rows;
     paintAgePick();
@@ -270,7 +284,7 @@
     });
     const isCurrent = month => state.year === currentYear && month === currentMonth;
     $('#heat-head').innerHTML = '<th class="khach" scope="col">Khách <span class="unit">(triệu đồng)</span></th>' +
-      MONTHS.map(month => '<th class="mh' + (month % 2 ? '' : ' even') + (isCurrent(month) ? ' cur' : '') + pickClass(month).replace(' dim', '') + '" scope="col">Tháng ' + month + '</th>').join('') +
+      MONTHS.map(month => '<th class="mh' + (month % 2 ? '' : ' even') + (isCurrent(month) ? ' cur' : '') + pickClass(month).replace(' dim', '') + '" scope="col" aria-label="Tháng ' + month + '">T' + month + '</th>').join('') +
       '<th class="tot" scope="col">Năm ' + state.year + '</th><th class="tot" scope="col">Mọi năm</th>';
     const parts = [];
     for (const [key, members] of ordered) {
@@ -307,8 +321,8 @@
     document.querySelectorAll('.cell-btn[data-id]').forEach(button => button.addEventListener('click', () => openDetail(Number(button.dataset.id), Number(button.dataset.month), button)));
     paintActive();
     $('#sort').value = state.sort;
-    $('#sort').querySelector('[value="year"]').textContent = 'Nợ nhiều nhất · năm ' + state.year;
-    $('#only-year-text').textContent = 'Có số dư trong năm ' + state.year;
+    $('#sort').querySelector('[value="year"]').textContent = 'Nợ nhiều nhất năm ' + state.year;
+    $('#only-year-text').textContent = 'Có số dư năm ' + state.year;
     $('#only-open').checked = state.onlyOpen; $('#only-year').checked = state.onlyYear;
     $('#commodity').value = state.commodity;
     if (document.activeElement !== $('#find')) $('#find').value = state.query;
@@ -547,6 +561,8 @@
   $('#sort').addEventListener('change', event => { state.sort = event.target.value; changed(); });
   $('#only-open').addEventListener('change', event => { state.onlyOpen = event.target.checked; changed(); });
   $('#only-year').addEventListener('change', event => { state.onlyYear = event.target.checked; changed(); });
+  // Điện thoại: bốn ô lọc gom sau một nút để danh sách khách lên ngay đầu màn.
+  $('#more-filters').addEventListener('click', event => { const open = $('#toolbar').classList.toggle('open'); event.currentTarget.setAttribute('aria-expanded', String(open)); });
   // Mở sổ từ tên khách: nhớ dòng để Back về đúng chỗ.
   document.addEventListener('click', event => {
     const link = event.target.closest('#heat-body td.khach a, .pl-open');

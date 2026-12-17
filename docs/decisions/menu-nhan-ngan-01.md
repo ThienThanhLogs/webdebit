@@ -21,4 +21,6 @@ Không đổi DB, SQL, API, tiền hay quyền.
 
 ## Hiệu lực và giới hạn
 
+**Sửa đổi 17/12/2026** ([`AUDIT-UX-1217`](audit-ux-1217.md) mục 6, người dùng chốt "Đúng kiểu này"): trên điện thoại menu bung ra giống nhau ở mọi trang, Tìm kiếm đứng đầu, phần trang bên cạnh tối đi và bấm vào đó là đóng. Thứ tự các mục không đổi.
+
 ĐÃ CHỐT (phương án A). Trạng thái triển khai ghi theo lượt `Deploy hao`. Nếu sau này muốn làm phương án B (gom nhóm, đổi chỗ Báo cáo, chấm thay số trên Quản trị) thì phải hỏi lại người dùng, vì đổi thứ tự mục làm người dùng bấm nhầm trong vài ngày đầu.

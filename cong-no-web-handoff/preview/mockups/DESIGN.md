@@ -51,6 +51,7 @@ Cần màu mới thì khai biến ở `cong-no-theme.css` trước, không viế
 | `--nav-line` | `#3d5876` | viền trên thanh |
 | `--nav-muted` | `#9fb3c8` | chữ gợi ý trên thanh |
 | `--nav-active` | `#6da7ec` | gạch dưới mục đang mở |
+| `--scrim` | `#0d1b2a59` | phần trang tối cạnh menu đang mở trên điện thoại |
 
 **Trạng thái**
 

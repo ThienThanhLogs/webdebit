@@ -204,7 +204,7 @@ test('Ưu tiên: điện thoại 390px, khối tổng tháng không có khoảng
   await page.setViewportSize({ width: 390, height: 844 });
   const geo = await page.evaluate(() => {
     const r = el => document.querySelector(el).getBoundingClientRect();
-    return { rail: r('.topbar').width, app: r('#app').left, who: r('.page-who').left, toggle: r('.topbar>.nav-toggle').right,
+    return { rail: r('.topbar').width, app: r('#app').left, who: r('.page-name').left, toggle: r('.topbar>.nav-toggle').right,
       navShown: getComputedStyle(document.querySelector('.topbar>nav')).display !== 'none' };
   });
   assert.ok(geo.rail <= 60 && geo.app === 0 && geo.who >= geo.toggle && !geo.navShown, JSON.stringify(geo));
@@ -347,7 +347,7 @@ test('Trang chọn khách: ô tìm sẵn con trỏ, đủ mọi sổ theo nhóm,
     list: document.querySelector('#customer-list').scrollHeight > document.querySelector('#customer-list').clientHeight }));
   assert.deepEqual({ overflow: geometry.overflow, page: geometry.page, list: geometry.list }, { overflow: 0, page: 0, list: true }, 'danh sách tự cuộn, ô tìm không trôi khỏi màn');
   await page.locator('#customer-search').fill('khong co ai');
-  assert.equal(await page.locator('#customer-count').innerText(), 'Không có khách nào khớp “khong co ai”');
+  assert.equal(await page.locator('#customer-count').innerText(), 'Không tìm thấy khách');
   assert.equal(await page.locator('#customer-list').isVisible(), false);
   await page.locator('#customer-search').fill('thanh long');
   assert.equal(await page.locator('#customer-list a').count(), 30);

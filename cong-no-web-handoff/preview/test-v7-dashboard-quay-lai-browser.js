@@ -38,7 +38,7 @@ async function withDashboard(world, fn, { viewport = { width: 1280, height: 560 
   const names = [...DANH_SACH, khach(31), khach(32)].map(({ id, name, commodity }) => ({ id, name, commodity }));
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
-    const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': type === 'application/json' || url.pathname === '/hoi-dap.js' ? 'no-store' : 'private, no-cache' }); res.end(body); };
+    const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': type === 'application/json' || url.pathname === '/presence.js' ? 'no-store' : 'private, no-cache' }); res.end(body); };
     const json = (body, status = 200) => send(status, 'application/json', JSON.stringify(body));
     if (url.pathname === '/api/v7/dashboard') {
       return json({ as_of: '2026-10-29', receivable: { total_vnd: String(sum(world.list.map(item => item.money))), customers: world.list.length }, credit: { total_vnd: '0', customers: 0 },
@@ -51,7 +51,7 @@ async function withDashboard(world, fn, { viewport = { width: 1280, height: 560 
     if (['/so-khach-v7-live.html', '/bang-thu.html'].includes(url.pathname)) return send(200, 'text/html', '<!doctype html><title>Trang khác</title>');
     const file = path.join(__dirname, url.pathname);
     if (url.pathname.startsWith('/api/') || !file.startsWith(__dirname) || !fs.existsSync(file)) return send(404, 'text/plain', 'not found');
-    if (url.pathname === '/hoi-dap.js') await world.waitLast;
+    if (url.pathname === '/presence.js') await world.waitLast;
     send(200, file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'text/javascript', fs.readFileSync(file));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

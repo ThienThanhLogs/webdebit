@@ -102,6 +102,27 @@ const CongNoFormat = (() => {
    *  gõ "sau rieng bo" khớp "Sầu riêng · bộ". */
   const fold = value => foldText(value).replace(/[^a-z0-9]+/g, ' ').trim();
 
+  /** Khóa so tên khách: như fold nhưng giữ chữ Hán, để "安富" không thành chuỗi rỗng rồi khớp mọi khách. */
+  const nameKey = value => foldText(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+  /** Hạng khớp của một khách với chữ đang gõ, nhỏ là gần hơn; null là không khớp. Đúng tên, rồi bắt đầu bằng chữ gõ, rồi đầu
+   *  một từ, rồi nằm giữa tên, rồi đúng mặt hàng, cuối cùng là đủ mọi từ ở tên cộng mặt hàng. Cùng hạng thì tên ngắn hơn (chữ gõ
+   *  chiếm phần lớn hơn của tên) đứng trước. */
+  function customerRank(query, names, group = '') {
+    const wanted = nameKey(query);
+    if (!wanted) return null;
+    const keys = names.map(nameKey).filter(Boolean), kind = nameKey(group);
+    let best = /** @type {number | null} */ (null);
+    for (const key of keys) {
+      const at = ` ${key}`.indexOf(` ${wanted}`);
+      const step = key === wanted ? 0 : at === 0 ? 1 : at > 0 ? 2 : key.includes(wanted) ? 3 : null;
+      if (step !== null) best = Math.min(best ?? Infinity, step * 1000 + Math.min(key.length, 999));
+    }
+    if (best === null && kind.includes(wanted)) best = 4000;
+    if (best === null && wanted.split(' ').every(word => [...keys, kind].some(key => key.includes(word)))) best = 5000;
+    return best;
+  }
+
   /** Phương thức vận chuyển: CANG → "cảng", BO → "bộ" (DB chỉ có hai mã này); mã lạ hạ chữ thường, trống → "". */
   const transportText = mode => ({ CANG: 'cảng', 'CẢNG': 'cảng', BO: 'bộ', 'BỘ': 'bộ' })[mode] ?? (mode ? String(mode).toLowerCase() : '');
 
@@ -274,7 +295,7 @@ const CongNoFormat = (() => {
   }
 
   return { toBig, readVnd, full, short, billions, millions, percent, barWidth, sum, heatStep,
-    UNSORTED, esc, foldText, fold, transportText, commodityText, customerLabel, customerLabels, monthLabel, monthTitle, monthTag,
+    UNSORTED, esc, foldText, fold, customerRank, transportText, commodityText, customerLabel, customerLabels, monthLabel, monthTitle, monthTag,
     dateText, sheetDate, receiptNote, receiptReference, symbolicDate, symbolicReference, vnDay, loadError, reminderText, newCustomer, zaloFreshness };
 })();
 if (typeof module !== 'undefined') module.exports = CongNoFormat;

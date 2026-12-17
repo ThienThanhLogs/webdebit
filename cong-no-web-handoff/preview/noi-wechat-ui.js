@@ -64,7 +64,7 @@
       const why = mine.kenh ? 'Máy chủ đang tự nối lại, thường trong vài phút. Chờ lâu không được thì quét mã mới.' : 'Kênh WeChat đang không chạy. Báo quản trị kiểm.';
       return `${head}<p class="nwx-hint">${why}</p>${acts(button('bat_dau', 'Quét mã mới'), ...rest)}`;
     }
-    const samples = `<ul class="nwx-samples">${Chu.goiY('noi-wechat', '').map(text => `<li>${esc(text)}</li>`).join('')}</ul>`;
+    const samples = `<ul class="nwx-samples">${Chu.GOI_Y.slice(0, 3).map(text => `<li>${esc(text)}</li>`).join('')}</ul>`;
     const next = link.tin_cuoi ? '<p class="nwx-hint">Hỏi bot trong WeChat như nhắn tin cho một người, ví dụ:</p>'
       : '<p class="nwx-hint"><b>Còn một bước:</b> mở cuộc chat với bot trong WeChat và nhắn câu đầu tiên. Bot không tự nhắn trước được. Ví dụ:</p>';
     return `${head}${next}${samples}${acts(button('bat_dau', 'Nối WeChat khác'), ...rest)}`;

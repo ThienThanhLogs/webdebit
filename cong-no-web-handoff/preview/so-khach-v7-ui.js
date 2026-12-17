@@ -997,6 +997,7 @@
       const expanded = topbar.classList.toggle('expanded');
       menuToggle.setAttribute('aria-expanded', String(expanded));
     });
+    topbar?.addEventListener('click', event => event.target === topbar && event.clientX > 240 && topbar.classList.contains('expanded') && menuToggle.click());   // điện thoại: bấm phần tối cạnh menu thì đóng, như app-nav.js
     initLive();
   } else render();
 })();

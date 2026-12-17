@@ -58,7 +58,7 @@ const GOODS = [['Chuối', null, 'Chuối', false], ['Sầu riêng', 'BO', 'Sầ
 for (const [commodity, mode, text, missing] of GOODS) {
   test(`Đầu trang ghi "${text}" dưới tên khách`, async () => withPage(async ({ page }) => {
     assert.equal(await page.locator('.customer-switch .page-goods').innerText(), text);
-    assert.equal(await page.locator('[data-hoi-dap-khach]').innerText(), 'KHÁCH 九龙', 'Hỏi đáp vẫn đọc đúng tên, không dính mặt hàng');
+    assert.equal(await page.locator('.page-name').innerText(), 'KHÁCH 九龙', 'tên riêng một khối, không dính mặt hàng');
     const got = await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
       return { below: box('.page-goods').top >= box('.page-name').bottom, button: box('.customer-switch').height, head: box('.book-head').height,
@@ -113,6 +113,8 @@ test('Hộp đổi khách: Gần đây ở đầu, ↓ Enter mở khách đượ
   await page.locator('.customer-switch').click();
   await search.fill('khach');
   assert.equal(await page.locator('#customer-list .customer-group', { hasText: 'Gần đây' }).count(), 0, 'đang gõ lọc thì không có Gần đây');
+  assert.deepEqual(await page.locator('#customer-list a').allInnerTexts(), ['Khách Ba', 'Khách Một', 'Khách Hai', 'Khách Bốn'], 'cùng mức khớp thì tên ngắn trước');
+  await search.press('ArrowDown');
   await search.press('ArrowDown');
   assert.deepEqual(await page.locator('#customer-list a.is-active').allInnerTexts(), ['Khách Hai']);
   await search.press('Enter');

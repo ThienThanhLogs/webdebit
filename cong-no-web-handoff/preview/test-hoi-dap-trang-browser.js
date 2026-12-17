@@ -8,10 +8,8 @@ const { launchShared, test } = require('./shared-browser.js');
 // Dữ liệu giả: tên khách, số tiền không phải của sổ thật.
 const ANSWER = { xong: true, ket_qua: 'answered', tra_loi: 'KHACH BAY còn nợ 12.500.000 đ, trong đó quá hạn 2.000.000 đ.\n\n1. Tháng 10: 8.000.000 đ\n2. Tháng 11: 4.500.000 đ',
   ghi_chu: ['Sổ: KHACH BAY (mã 7) · số hiện tại', 'Nguồn: Sổ khách · dữ liệu lúc 15:00'], mo: '/so-khach-v7-live.html?customer=7' };
-// Trang có khung nổi, để thử mở trang Hỏi đáp từ khung mà cuộc hỏi vẫn tiếp.
-const BUBBLE_PAGE = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>thử</title><link rel="stylesheet" href="hoi-dap.css"></head>'
-  + '<body><main>Trang</main><script src="cong-no-net.js"></script><script src="hoi-dap-chu.js"></script><script src="hoi-dap-chung.js"></script>'
-  + '<script src="hoi-dap.js"></script></body></html>';
+// Một trang khác của web, để thử rời trang Hỏi đáp giữa lúc tra.
+const OTHER_PAGE = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>thử</title></head><body><main>Trang</main></body></html>';
 
 function makeServer(state) {
   return http.createServer((request, response) => {
@@ -21,7 +19,7 @@ function makeServer(state) {
     let raw = '';
     request.on('data', chunk => { raw += chunk; });
     request.on('end', () => {
-      if (route === '/thu.html') return send(200, 'text/html', BUBBLE_PAGE);
+      if (route === '/thu.html') return send(200, 'text/html', OTHER_PAGE);
       if (route === '/api/v7/hoi' && request.method === 'GET') {
         if (state.statusFails > 0) { state.statusFails -= 1; return out({ error: 'X', message: 'lỗi' }, 503); }
         return out({ bat: state.on });
@@ -31,10 +29,12 @@ function makeServer(state) {
         const { cuoc, ...body } = JSON.parse(raw);
         state.chats.push(cuoc);
         state.posts.push(body);
+        if (state.postFails-- > 0) return out({ error: 'BAN', message: 'Nhiều người đang hỏi. Đợi chút rồi hỏi lại.' }, 429);
         return out({ ma: `000000000000000${state.posts.length}` });
       }
       if (route === '/api/v7/hoi/bao-sai' && request.method === 'POST') {
         state.flags.push(JSON.parse(raw));
+        if (state.flagFails-- > 0) return out({ error: 'HOI_BAO_SAI_LOI', message: 'Chưa báo được. Bạn bấm Báo sai lại sau ít phút.' }, 503);
         return out({ da_bao: true });
       }
       if (route === '/api/v7/hoi/tra-loi') {
@@ -104,8 +104,8 @@ function makeServer(state) {
   });
 }
 
-async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, reducedMotion = 'reduce', start = '/hoi-dap.html' } = {}) {
-  const shared = { posts: [], chats: [], views: [], deletes: [], listReads: 0, flags: [], seen: [], thought: [], pinPosts: [], opens: [], on: true, release: true, statusFails: 0, answer: () => ANSWER, ...state };
+async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, reducedMotion = 'reduce' } = {}) {
+  const shared = { posts: [], chats: [], views: [], deletes: [], listReads: 0, flags: [], seen: [], thought: [], pinPosts: [], opens: [], on: true, release: true, statusFails: 0, postFails: 0, flagFails: 0, answer: () => ANSWER, ...state };
   const server = makeServer(shared);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await launchShared();
@@ -115,7 +115,7 @@ async function withPage(state, fn, { viewport = { width: 1265, height: 560 }, re
     page.on('pageerror', error => errors.push(error.message));
     page.on('dialog', dialog => { errors.push(`dialog ${dialog.message()}`); dialog.dismiss(); });
     shared.base = `http://127.0.0.1:${server.address().port}`;
-    await page.goto(shared.base + start);
+    await page.goto(shared.base + '/hoi-dap.html');
     await fn(page, shared);
     assert.deepEqual(errors, []);
   } finally {
@@ -159,7 +159,7 @@ test('Trang Hỏi đáp: màn chào giữa khung, bốn gợi ý, ô gõ sẵn s
   assert.ok(box.y > 100 && box.y + box.height < 460, `ô gõ ở giữa khung: ${JSON.stringify(box)}`);
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
   // Màu theo cả web (HOI-MAN-01 mục 3, 6/12/2026: người dùng chê trang "tự nhiên đổi màu, đơn sắc"): menu xanh như mọi trang,
-  // dải 76px; ô gõ đang gõ viền màu nhấn; có chữ thì nút gửi xanh đậm như nút Gửi của khung nổi, không đen.
+  // dải 76px; ô gõ đang gõ viền màu nhấn; có chữ thì nút gửi xanh đậm, không đen.
   const nav = await page.locator('.app-nav').evaluate(n => ({ nen: getComputedStyle(n).backgroundColor,
     rong: Math.round(n.getBoundingClientRect().width), chu: getComputedStyle(n.querySelector('nav a')).color }));
   assert.deepEqual(nav, { nen: 'rgb(22, 50, 79)', rong: 76, chu: 'rgb(195, 209, 224)' });
@@ -193,7 +193,7 @@ test('Trang Hỏi đáp: gửi câu thì thành cột chat; đang tra có số g
   assert.equal(await page.locator('.hdt-dap ol li').count(), 2);
   assert.deepEqual(await page.locator('.hdt-ghi li').allTextContents(), ANSWER.ghi_chu);
   assert.equal(await page.locator('.hdt-viec a').getAttribute('href'), '/so-khach-v7-live.html?customer=7');
-  // Câu mình hỏi nền xanh nhạt, Mở trang chữ màu nhấn (như khung nổi), không đơn sắc.
+  // Câu mình hỏi nền xanh nhạt, Mở trang chữ màu nhấn, không đơn sắc.
   assert.deepEqual(await page.evaluate(() => ({ hoi: getComputedStyle(document.querySelector('.hdt-hoi')).backgroundColor,
     mo: getComputedStyle(document.querySelector('.hdt-viec a')).color })), { hoi: 'rgb(234, 242, 252)', mo: 'rgb(28, 92, 171)' });
   const flag = page.locator('.hdt-bao');
@@ -410,21 +410,52 @@ test('Trang Hỏi đáp: ô trống bấm ↑ gọi lại câu đã hỏi, ↓ v
   assert.deepEqual(state.posts.map(post => post.cau_hoi), ['Câu một', 'Câu hai', 'Câu ba']);   // Cuộc mới không gửi gì (mã cuộc mới, #877)
 }));
 
-test('Trang Hỏi đáp: hỏi ở khung nổi rồi bấm mở trang Hỏi đáp thì cuộc hỏi vẫn tiếp, câu trả lời về trên trang', () => withPage({ release: false }, async (page, state) => {
-  await page.waitForSelector('.hoi-dap-nut');
-  await page.click('.hoi-dap-nut');
-  await page.fill('#hoi-dap-khung textarea', 'Bao nhiêu khách đang quá hạn?');
+test('Trang Hỏi đáp: rời trang giữa lúc tra rồi quay lại thì cuộc hỏi vẫn tiếp, câu trả lời về, không gửi lại', () => withPage({ release: false }, async (page, state) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'Bao nhiêu khách đang quá hạn?');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('hoi-dap-v1'))?.pending?.ma);
-  assert.equal(await page.locator('.hoi-dap-trang').getAttribute('href'), '/hoi-dap.html');
-  await page.click('.hoi-dap-trang');
-  await page.waitForURL(/\/hoi-dap\.html$/);
+  await page.goto(`${state.base}/thu.html`);
+  await page.goto(`${state.base}/hoi-dap.html`);
   await page.waitForSelector('.hdt-cho');
   assert.equal(await page.locator('.hdt-hoi').textContent(), 'Bao nhiêu khách đang quá hạn?');
   state.release = true;
   await page.waitForSelector('.hdt-dap');
-  assert.equal(state.posts.length, 1);   // không gửi lại câu hỏi khi chuyển trang
-}, { start: '/thu.html' }));
+  assert.equal(state.posts.length, 1);
+}));
+
+test('Trang Hỏi đáp: gửi lỗi thì báo câu của máy chủ, Hỏi lại gửi đúng câu đó, không lặp câu hỏi', () => withPage({ postFails: 1 }, async (page, state) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'Tháng này thu bao nhiêu?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.hdt-dap.loi');
+  assert.equal(await page.locator('.hdt-dap.loi .hoi-dap-chu').innerText(), 'Nhiều người đang hỏi. Đợi chút rồi hỏi lại.');
+  await page.getByRole('button', { name: 'Hỏi lại' }).click();
+  await page.waitForSelector('.hdt-dap:not(.loi)');
+  assert.deepEqual(state.posts.map(post => post.cau_hoi), ['Tháng này thu bao nhiêu?', 'Tháng này thu bao nhiêu?']);
+  assert.equal(await page.locator('.hdt-hoi').count(), 1);
+  assert.equal(await page.locator('.hdt-dap.loi').count(), 0);
+}));
+
+test('Trang Hỏi đáp: Báo sai lỗi thì báo và bấm lại được; báo xong giữ focus, không gửi lại, tải lại trang vẫn nhớ', () => withPage({ flagFails: 1 }, async (page, state) => {
+  await ready(page);
+  await page.fill('#hdt-cau', 'khách bảy nợ bao nhiêu');
+  await page.keyboard.press('Enter');
+  const bao = page.locator('.hdt-bao');
+  await bao.click();
+  await page.locator('.hdt-bao-loi').waitFor();
+  assert.equal(await page.locator('.hdt-bao-loi').innerText(), 'Chưa báo được. Bạn bấm Báo sai lại sau ít phút.');
+  assert.equal(await bao.getAttribute('aria-disabled'), 'false');
+  await bao.click();
+  await page.waitForFunction(() => document.querySelector('.hdt-bao')?.textContent === 'Đã báo');
+  assert.equal(await page.locator('.hdt-bao-loi').isVisible(), false);
+  assert.ok(await page.evaluate(() => document.activeElement.classList.contains('hdt-bao')));   // nút đổi tại chỗ, focus không mất
+  await bao.click({ force: true });   // aria-disabled: bấm thẳng để chắc không gửi lại
+  await page.waitForTimeout(100);
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('.hdt-bao')?.textContent === 'Đã báo');
+  assert.equal(state.flags.length, 2);
+}));
 
 test('Trang Hỏi đáp: điện thoại 390px không tràn ngang, nút menu không đè câu chào; cột chat đủ chỗ', () => withPage({}, async page => {
   await ready(page);
@@ -618,20 +649,6 @@ test('Trang Hỏi đáp: màn so sánh hai bên cạnh nhau, khối cùng hàng 
   await page.waitForFunction(() => document.querySelectorAll('.hdt-dap').length === 2);
   assert.equal(await page.locator('.hdt-the-man').count(), 1, 'hai nửa khác loại khối: không thẻ, không vẽ');
 }));
-
-test('Trang Hỏi đáp: khung nổi có nút Xem bảng ở câu mới nhất có màn, bấm thì trang mở sẵn màn', () => withPage({ answer: withScreen(TABLE) }, async page => {
-  await page.waitForSelector('.hoi-dap-nut');
-  await page.click('.hoi-dap-nut');
-  await page.fill('#hoi-dap-khung textarea', 'Ai nợ nhiều nhất?');
-  await page.keyboard.press('Enter');
-  const view = page.locator('.hoi-dap-viec a', { hasText: 'Xem bảng' });
-  await view.waitFor();
-  assert.equal(await view.getAttribute('href'), '/hoi-dap.html#man');
-  await view.click();
-  await page.waitForSelector('#hdt-man:not([hidden])');
-  assert.equal(await page.locator('#hdt-man-ten').textContent(), 'Khách nợ nhiều nhất');
-  assert.equal(await page.evaluate(() => location.hash), '');
-}, { start: '/thu.html' }));
 
 test('Trang Hỏi đáp: điện thoại thì màn không tự mở; bấm thẻ thì màn phủ cả trang, đóng thì về chat', () => withPage({ answer: withScreen(TABLE) }, async page => {
   await ready(page);

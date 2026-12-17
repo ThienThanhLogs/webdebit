@@ -1,7 +1,7 @@
 /* Trình duyệt (Playwright) cho tách phụ phí theo bảng PS (specs/v7-phu-phi-tu-ps.md, PR-2). Máy chủ giả, số giả, không chạm DB. */
 const { test } = require('./shared-browser.js');
 const assert = require('node:assert/strict');
-const { clock, withPage, posts, settled } = require('./so-khach-v7-browser-world');
+const { clock, withPage, posts, reload, settled } = require('./so-khach-v7-browser-world');
 
 const sha = 'b'.repeat(64);
 const item = (fields) => ({ key: `${fields.container}|${fields.date}`, source_row: 3, bill_month: '09/2026', ps_source: 'PS T9',
@@ -224,6 +224,12 @@ test('phụ phí phát sinh ở tháng khác: Đến cont mở đúng tháng, h�
   assert.match(await page.locator('.ps-pop').innerText(),
     /Phụ phí chưa tính khách\s*ABCU1000099 · 15\/09\/2026\s*Bảng chi phí ghi\s*315\.789 đ\s*Thành tiền nếu tính\s*50\.000\.000 →[\s\S]*50\.315\.789\s*Không tính\s*Tính khách…/);
   assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Tính khách…');
+  // Số của bảng chi phí hiện thẳng trong ô, nhạt hơn số đã tính; chưa vào Thành tiền và dòng Cộng.
+  const cell = page.locator('[data-row="trip-11"] td.fee-other');
+  assert.equal(await cell.innerText(), '315.789');
+  assert.equal(await cell.locator('.ps-suggest').evaluate(node => getComputedStyle(node).color !== getComputedStyle(node.parentElement).color), true);
+  assert.match(await page.locator('[data-row="trip-11"]').innerText(), /50\.000\.000/);
+  assert.doesNotMatch(await page.locator('.ledger tr.subtotal').first().innerText(), /315\.789/);
 }, world => {
   world.month = clock.slice(0, 7);   // tháng hiện tại; chuyến có câu hỏi ở tháng 9
   world.psFees = { snapshot_sha256: sha, ready_count: 0, review_count: 1, ready: [], review: [
@@ -249,3 +255,46 @@ test('chưa đọc được bảng PS: sổ vẫn dùng, nút tách ẩn', async
   assert.match(await page.locator('.price-strip').innerText(), /Chưa đọc được bảng PS; nút tách phụ phí tạm ẩn/);
   assert.equal(await page.locator('.ps-approve').count(), 0);
 }, world => { world.psFees = { unavailable: true, ready: [], review: [], ready_count: 0, review_count: 0 }; }));
+
+test('AUDIT-UX-1217: điện thoại bấm Xem thì mở lần lượt khung chi tiết các cont cần xem, có dòng số tiền cần xem; đóng thì thôi', async () => withPage(async ({ page, world }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await reload(page);
+  await page.locator('.ps-next').waitFor();
+  assert.equal(await page.locator('.ps-next').evaluate(button => button.getBoundingClientRect().right <= innerWidth), true);
+  await page.click('.ps-next');
+  await page.locator('.ph-sheet:not([hidden])').waitFor();
+  const title = await page.locator('#ph-title').textContent();
+  assert.equal(await page.locator('.ph-at').textContent(), 'Cần xem 1/2');
+  assert.equal(await page.locator('.ph-ask').isVisible(), true);
+  await page.locator('.ph-sheet [data-ph="next"]').click();
+  assert.equal(await page.locator('.ph-at').textContent(), 'Cần xem 2/2');
+  assert.notEqual(await page.locator('#ph-title').textContent(), title);
+  assert.equal(await page.locator('.ph-sheet [data-ph="next"]').isDisabled(), true);
+  await page.keyboard.press('Escape');
+  // Bấm một hàng sau đó thì lại là thứ tự của bảng, không còn là danh sách cần xem.
+  await page.locator('.trip-card tr.ph-row').first().click();
+  assert.match(await page.locator('.ph-at').textContent(), /^Chuyến 1\//);
+  assert.equal(await page.locator('.ps-pop').count(), 0);
+  await settled(page);
+  assert.equal(posts(world).length, 0);
+}, setup));
+
+test('AUDIT-UX-1217: điện thoại, cont cần xem nằm ở hai tháng: bấm tới, lùi vẫn trong khung, sổ theo đúng tháng của cont', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await reload(page);
+  await page.locator('.ps-next').click();
+  const seen = () => page.evaluate(() => [document.querySelector('.ph-at').textContent, document.querySelector('#ph-title').textContent,
+    document.querySelector('.month-chip.on').dataset.month, document.querySelector('.ph-sheet').hidden]);
+  const [first, second] = [['Cần xem 1/2', 'DEMU1234567', '2026-09', false], ['Cần xem 2/2', 'DEMU1000012', '2026-08', false]];
+  assert.deepEqual(await seen(), first);
+  await page.locator('.ph-sheet [data-ph="next"]').click();
+  assert.deepEqual(await seen(), second);
+  await page.locator('.ph-sheet [data-ph="prev"]').click();
+  assert.deepEqual(await seen(), first);
+}, world => {
+  setup(world);
+  world.trips.push({ ...world.trips[0], id: 12, month: '2026-08-01', container: 'DEMU1000012', event_date: '2026-08-15', fee_lines: [] });
+  const ask = (container, id, month, print) => item({ container, date: `${month}-15`, target_kind: 'trip', target_id: id, month, status: 'NEED_HEALTH',
+    keepable: true, source_fingerprint: print.repeat(64), message: 'PS đánh dấu Health cert — nhập giá tay' });
+  world.psFees = { ...world.psFees, ready: [], ready_count: 0, review_count: 2, review: [ask('DEMU1234567', 11, '2026-09', 'e'), ask('DEMU1000012', 12, '2026-08', 'd')] };
+}));

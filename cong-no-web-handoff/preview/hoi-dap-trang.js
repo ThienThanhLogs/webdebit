@@ -1,6 +1,6 @@
 /* Trang Hỏi đáp (HOI-MAN-01, specs/hoi-web.md): kiểu khung chat AI nền sáng. Chưa hỏi gì thì là màn chào (câu hỏi lớn, ô gõ,
  * gợi ý); có câu hỏi thì thành cột chat. Phiên hỏi (gửi, chờ, Thôi chờ, Báo sai, Cuộc mới, lịch sử trong tab) ở hoi-dap-chung.js,
- * dùng chung với khung nổi ở các trang khác, nên mở trang này từ khung nổi vẫn thấy cuộc hỏi đang có.
+ * nên rời trang giữa lúc tra rồi quay lại vẫn thấy cuộc hỏi đang có.
  *
  * Lúc chờ, mỗi công cụ bot gọi hiện một dòng ("Tìm sổ khách", "Xem nợ của khách"…), dòng đang chạy có vòng quay, như khung chat
  * của Claude Code; câu trả lời về thì gập lại thành "Đã tra sổ · N bước · M giây", bấm để mở lại danh sách. Bot nghĩ thì bản tóm
@@ -99,7 +99,7 @@
 
   function picks() {
     els.picks.replaceChildren();
-    for (const sample of chu.goiY('hoi-dap', '')) {
+    for (const sample of chu.GOI_Y) {
       const pick = el('button');
       pick.type = 'button';
       pick.innerHTML = ICON.hoi;
@@ -112,7 +112,7 @@
   function questionNode(item) {
     const row = el('div', 'hdt-hoi-dong');
     if (item.anh) {
-      // Ảnh nhỏ khi ảnh còn trong trang; tải lại trang hay mở từ khung nổi thì chỉ còn dòng ghi có ảnh (ảnh không lưu).
+      // Ảnh nhỏ khi ảnh còn trong trang; tải lại trang thì chỉ còn dòng ghi có ảnh (ảnh không lưu).
       const url = phien.anhCua(item);
       if (url) {
         const image = el('img', 'hdt-hoi-anh');
@@ -495,12 +495,6 @@
     else if (mode === 'loi') showStatus('Chưa nối được máy hỏi đáp. Bấm Thử lại sau ít phút.', true);
     render();
     if (mode === 'bat') els.input.focus();
-    // Nút "Xem màn" của khung nổi mở trang với #man: mở màn của câu trả lời gần nhất có màn.
-    if (location.hash === '#man') {
-      history.replaceState(null, '', location.pathname + location.search);
-      const last = state.items.findLast(item => item.k === 'a' && screens?.ok(item.man));
-      if (mode === 'bat' && last) openPanel(last, false);
-    }
   }
 
   // Gửi một câu: ghi vào danh sách ↑ ↓ rồi hỏi máy chủ. `image`: ảnh trong ô gõ (chỉ khi bấm Gửi, câu chờ và lệnh "/" không mang

@@ -4,23 +4,26 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 
 ## Có gì
 
-- Chọn khách: ô tìm theo tên khách, mặt hàng hoặc số cont; nút đổi khách trên tiêu đề, dòng nhỏ dưới tên là mặt hàng của sổ (chưa gán hay sầu riêng thiếu cảng/bộ thì chữ nâu).
+- Chọn khách: ô tìm theo tên khách, mặt hàng hoặc số cont (đúng tên trước, rồi đầu tên, đầu từ, giữa tên); nút đổi khách trên tiêu đề, dòng nhỏ dưới tên là mặt hàng của sổ (chưa gán hay sầu riêng thiếu cảng/bộ thì chữ nâu).
 - Trang khách chỉ có Sổ, không có thanh thẻ (BO-THE-KHACH-01); link cũ còn `the=` vẫn mở Sổ.
 - Đầu trang: "Còn nợ hiện tại" của cả sổ cạnh tên khách; menu ⋯ chỉ còn Lịch sử và ẩn, hiện con trỏ, đóng khi bấm Esc, bấm ra ngoài hay đổi tháng (SO-GON-08 mục 26). Khối tháng ghi "Còn nợ cuối T…".
 - Câu báo thiếu đơn giá (`?loc=thieu-gia` hoặc bấm "n chưa giá"): nói cho tháng đang xem, nêu tháng khác còn và có nút mở; đếm cả dòng sổ gốc. "Đến dòng tiếp" đi qua các tháng.
-- Phụ phí phát sinh ở ô Khác (PS-O-KHAC-01): dấu tam giác cam ở góc ô, số trong ô vẫn là số sổ đang tính; rê chuột hiện câu ngắn, bấm ô mở hộp trả lời (nút chính mở Chi tiết phụ phí, nút kia chỉ ghi Lịch sử); "Xem danh sách" trên thanh việc trả lời từng dòng trong một bảng; đã trả lời Không tính khách thì ô ghi "không tính". Test trình duyệt: `test-so-khach-v7-ps-browser.js`.
+- Phụ phí phát sinh ở ô Khác (PS-O-KHAC-01): dấu tam giác cam ở góc ô, số trong ô là số sổ đang tính; sổ chưa có số thì số của bảng chi phí hiện chữ nhạt, không nằm trong dòng Cộng; rê chuột hiện câu ngắn, bấm ô mở hộp trả lời (nút chính mở Chi tiết phụ phí, nút kia chỉ ghi Lịch sử); "Xem danh sách" trên thanh việc trả lời từng dòng trong một bảng; đã trả lời Không tính khách thì ô ghi "không tính". Test trình duyệt: `test-so-khach-v7-ps-browser.js`.
 - Khác Sheet: "Booking đổi · Tiền không đổi" nền xanh nhạt khi chỉ đổi thông tin, "KHÁC: …" nền vàng nâu khi cần chọn. Test trình duyệt của ba mục trên: `test-so-khach-v7-doi-soat-browser.js`.
 - Dải tháng theo năm; tháng đang xem là thẻ trắng nối với khối bên dưới, tháng khác chỉ là chữ (rê chuột hiện thẻ), tháng không dữ liệu là chữ mờ.
 - Bảng chuyến của tháng: sửa tại ô số cont, hãng tàu, ngày chuyến, nơi đi, nơi đến, đơn giá; ô phụ phí mở chi tiết từng khoản; nút việc với từng chuyến; ô chọn nhiều chuyến.
 - Cột Consignee (CONSIGNEE-01) chỉ ở sổ có mã trong `CONSIGNEE_BOOKS` (`web/v7_consignee.py`): ngay sau Shipper, chỉ xem, chữ lấy từ cột CONSIGNEE của file booking cho chuyến web ghép chắc; sổ gốc và dòng Sheet để trống. Debit note v4 của sổ đó cũng có cột này. Test trình duyệt: `test-so-khach-v7-consignee-browser.js`.
 - Cột Cước tàu (COT-CUOC-TAU-01) chỉ ở sổ đã thêm nó bằng "+ Cột phí": đứng cố định ngay sau cột giá, cột giá lúc này tên "Giá trọn gói", hai cột cùng nền xanh chữ nhạt, rồi tới DV hải quan (máy tính, chỉ xem) và Nội địa (gõ được, không đổi nợ); các cột nền vàng cộng VAT ra Thành tiền. Gõ Cước tàu số dương, máy ghi số âm; chuyến có giá mà thiếu cước tàu thì ô ghi "chưa nhập", Thành tiền chữ cam. Sổ này ẩn cột chung trống cả ở tháng hiện tại, bỏ cột Shipper khi tháng đang xem chỉ một shipper, ở khung 1265 chưa cuộn đã thấy trọn ô Cước tàu, cuộn ngang thì Số container đứng yên. Debit note của sổ này (DEBIT-NOTE-07) in DV hải quan, Nội địa, cước tàu chữ xám không cộng vào tổng, không có bảy cột phí trống; tiêu đề hộp nhắc số chuyến chưa nhập cước tàu. Sổ có mã trong `VESSEL_BOOKS` (`web/v7_consignee.py`, DEBIT-NOTE-08): debit note có Vessel, ETD, ETA từ file booking thay Line và Shipper, mỗi container một dòng, tiêu đề hộp nhắc số chuyến chưa đủ tên tàu, ETD, ETA. Test trình duyệt: `test-so-khach-v7-cuoc-tau-browser.js`.
-- Dòng cộng cuối bảng chuyến: nút "+ Điều chỉnh cả tháng" bên trái, chữ "Cộng" sát tổng từng cột tiền (điện thoại: "Cộng tháng, bằng Phát sinh", không có nút). Tháng một chuyến vẫn có dòng này.
+- Dòng cộng cuối bảng chuyến: nút "+ Điều chỉnh cả tháng" bên trái, chữ "Cộng" sát tổng từng cột tiền (điện thoại: "Cộng tháng", không có nút). Tháng một chuyến vẫn có dòng này.
 - Ghi phiếu thu: ngày trả, hình thức, số tiền, tham chiếu, ảnh chuyển khoản; bước Xem lại rồi mới Ghi phiếu. Còn có chia cho nhiều sổ và dán nhiều phiếu.
 - Khối "Khách trả trong tháng" (SO-GON-08 mục 25): nút "+ Ghi phiếu thu" ngay sau tiêu đề; mỗi phiếu một dòng dưới tiêu đề Ngày thu, Hình thức, Số tiền, Ghi chú, Trừ nợ vào tháng. Bấm ô ngày, hình thức, ghi chú để sửa; ghi chú dài cắt "…", rê chuột thấy đủ; cuối dòng có kẹp giấy (ảnh chứng từ) rồi ⋯ cho việc khác. Phiếu cấn trừ có đường sang sổ bên kia ở cột Ghi chú; phiếu sổ gốc có ngày khác tháng ghi "kỳ ghi sổ T…", ngày nghi đảo thì có câu hỏi, web không tự đổi; khoản đã sửa ngày (NGAY-THU-GOC-01, chưa có nút trên màn) hiện ngày mới, hết câu hỏi, rê chuột ô ngày thấy sổ gốc ghi gì. Điện thoại: mỗi phiếu hai ba dòng chữ, không có tiêu đề cột, ghi chú hiện đủ. Tháng chưa có phiếu: tiêu đề ghi "· chưa có phiếu", dưới chỉ còn dòng phiếu đã hủy nếu có.
 - Tháng cũ sửa được mọi ô như tháng này, không có ổ khóa hay câu hỏi mở khóa (BO-KHOA-THANG-01); khác một chỗ: tháng cũ ẩn cột phụ phí trống, có nút "Hiện N cột phí trống"; bấm rồi thì tháng nào cũng theo tới khi tải lại trang. Dữ liệu giả để tháng trước ở trạng thái khóa với máy để kiểm đúng chỗ này.
 - Theo tháng: debit note, điều chỉnh cả tháng (thêm; ⋯ của dòng: sửa số/ghi chú, xóa).
 - Trên bảng chuyến: thêm cột phí, bảng giá, VAT (chữ trên nút nói tháng đang xem có tính VAT không), làm mới.
 - Lịch sử của sổ và ai đang xem.
+
+- Điện thoại (dưới 760px): bảng chuyến ba cột, bấm hàng mở khung chi tiết, chỉ để xem. Có cont cần xem phụ phí thì nút "Xem" mở lần lượt từng cont, ô đếm ghi "Cần xem 1/3". Test: `test-so-khach-v7-phone-browser.js`, `test-so-khach-v7-ps-browser.js`.
+- Menu điện thoại (mọi trang): ☰ mở menu, Tìm kiếm đứng đầu, kết quả ngay dưới; bấm phần tối bên cạnh là đóng.
 
 ## Vào bằng đường nào
 
@@ -30,7 +33,7 @@ Sổ công nợ của một khách: chuyến theo tháng, phiếu thu, nợ cu�
 - Từ "Mở trong sổ" ở Việc cần làm: địa chỉ thêm `&mo=ps|booking|viec`; sổ tô đúng chuyến, mở luôn hộp phụ phí hoặc khung đối chiếu booking, có "Về Việc cần làm". Việc vừa xong hay chuyến không còn thì thanh đó nói rõ.
 - Từ nút mở đúng chỗ của Hỏi đáp (HOI-LAM-01 mục 4): địa chỉ có `&month=` và `&chuyen=<mã>%2C<mã>` (tối đa 20 mã chuyến web) hay `&cont=<số>`. Sổ mở đúng tháng, dải lọc trên bảng ghi "N chuyến Hỏi đáp chỉ tới", các chuyến đó tô; nút bỏ lọc xóa `chuyen` khỏi địa chỉ. Chuyến đã xóa hết thì dải báo "Sổ này không còn chuyến Hỏi đáp chỉ tới". Có trong test trình duyệt (`test-so-khach-v7-tim-cont-browser.js`).
 - Sửa một ô: bấm vào ô. Việc khác với chuyến: nút cuối dòng.
-- Đổi tháng: bấm ô tháng trên dải tháng. Đầu tháng còn thấy thì trang đứng yên; đang cuộn giữa tháng thì cuộn về đầu tháng mới.
+- Đổi tháng: bấm ô tháng trên dải tháng; tháng ghi vào địa chỉ nên F5 vẫn ở tháng đó. Đầu tháng còn thấy thì trang đứng yên; đang cuộn giữa tháng thì cuộn về đầu tháng mới.
 
 ## Ảnh chụp giao diện
 

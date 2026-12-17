@@ -7,22 +7,28 @@
 .ph-panel{position:absolute;left:0;right:0;bottom:0;max-height:80vh;overflow-y:auto;box-sizing:border-box;padding:8px 16px 20px;background:#fff;
   border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(13,27,42,.25);color:#1a1a19;font:15px/1.35 "Segoe UI",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
 .ph-grip{width:40px;height:4px;margin:0 auto 8px;border-radius:2px;background:#c3cad3}
+/* Một lưới cho cả khung: lề 16px hai bên, nhãn bám lề trái, số bám lề phải. Thứ tự đọc: số cont, Thành tiền, phụ phí chưa tính, thông tin chuyến. */
 .ph-head{display:flex;align-items:center;gap:8px}
-.ph-name{flex:1 1 auto;min-width:0}
-.ph-title{margin:0;font:700 18px/1.25 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
-.ph-sub{color:#52514e;font-size:14px}
-.ph-close{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;padding:0;border:1px solid #d7dce3;border-radius:22px;background:#fff;color:#1a1a19;cursor:pointer}
-.ph-info{display:grid;grid-template-columns:104px minmax(0,1fr);gap:6px 10px;margin:12px 0}
-.ph-info dt{color:#52514e}.ph-info dd{margin:0;overflow-wrap:anywhere}
-.ph-line{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:6px;padding:5px 0}
-.ph-line>span:first-child{color:#52514e}.ph-line>span:nth-child(2){color:#3f3e3b}
-.ph-line.total{margin-top:2px;padding-top:8px;border-top:2px solid #1a1a19;font-size:17px;font-weight:700}
-.ph-line.total>span{color:#1a1a19}
-.ph-note{margin:10px 0 0;color:#3f3e3b;font-size:14px}
-.ph-desk{margin:6px 0 0;color:#52514e;font-size:14px}
-.ph-nav{display:flex;gap:8px;margin-top:16px}
-.ph-nav button{flex:1 1 0;min-height:44px;border:1px solid #7d8a98;border-radius:var(--radius-control);background:#fff;color:#1a1a19;font:inherit;font-weight:600;cursor:pointer}
-.ph-nav button:disabled{opacity:.45;cursor:default}
+.ph-title{flex:1 1 auto;min-width:0;margin:0;font:700 18px/1.25 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
+.ph-close{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin-right:-12px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:#1a1a19;cursor:pointer}
+.ph-sub{margin-top:-6px;color:var(--ink-2);font-size:14px}
+.ph-money{margin-top:12px}
+.ph-line{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:5px 0}
+.ph-line>span:first-child{flex:none;color:var(--ink-2)}.ph-line>span:last-child{min-width:0;text-align:right;overflow-wrap:anywhere}
+.ph-line.part{padding-left:16px}
+.ph-line.total{margin-top:4px;padding:8px 0;border-top:2px solid #1a1a19;font-size:22px;font-weight:700}
+.ph-line.total>span:first-child{color:inherit;font-size:15px}
+.ph-ask{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;margin:4px -16px 0;padding:4px 16px;background:var(--warning-soft);color:var(--warning);font-weight:600}
+.ph-ask small{display:block;font-size:14px;font-weight:400}
+.ph-ask b{flex:none;font-size:16px}
+.ph-note{margin:8px 0 0;color:#3f3e3b;font-size:14px}
+.ph-info{margin-top:8px}.ph-info:empty{display:none}
+.ph-money+.ph-ask[hidden]+.ph-note[hidden]+.ph-info{margin-top:0;padding-top:4px;border-top:1px solid var(--line-soft)}
+.ph-ask[hidden],.ph-note[hidden],.ph-nav[hidden]{display:none}
+.ph-nav{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.ph-nav button{display:flex;align-items:center;justify-content:center;width:64px;height:44px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:#fff;color:var(--accent-ink);cursor:pointer}
+.ph-nav button:disabled{opacity:.35;cursor:default}
+.ph-at{color:var(--ink-2);font-size:14px}
 .ph-close:focus-visible,.ph-nav button:focus-visible{outline:3px solid #1c5cab;outline-offset:2px}
 .ph-lock,.ph-lock body{overflow:hidden}
 
@@ -38,7 +44,7 @@
   #the-so .trip-card tr.columns>th:not(.ph-date):not(.ph-cont):not(.ph-amt),
   #the-so .trip-card tr.ph-row>td:not(.ph-date):not(.ph-cont):not(.ph-amt){display:none}
   #the-so .trip-card tr.columns{min-height:36px;background:#f3f5f8;border-bottom:1px solid #d7dce3}
-  #the-so .trip-card tr.columns>th{position:static;padding:0;border:0;background:none;color:#3f3e3b;font-size:14px;font-weight:700;text-align:left}
+  #the-so .trip-card tr.columns>th{position:static;height:auto;padding:0;border:0;box-shadow:none;background:none;color:#3f3e3b;font-size:14px;font-weight:700;text-align:left}
   #the-so .trip-card .ph-date{order:1}
   #the-so .trip-card .ph-cont{order:2}
   #the-so .trip-card .ph-amt{order:3;text-align:right}
@@ -64,10 +70,10 @@
   /* Dòng điều chỉnh và dòng cộng tháng: nhãn trái, số phải. */
   #the-so .trip-card tr.adjustment{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;min-height:44px;padding:0 12px;border-bottom:1px solid #e9ecf0}
   #the-so .trip-card tr.adjustment>td{display:block;padding:0;border:0;background:none}
-  #the-so .trip-card tr.subtotal{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:52px;padding:0 12px;background:#f3f5f8;border-top:2px solid #d7dce3}
-  #the-so .trip-card tr.subtotal>td{display:none;padding:0;border:0;background:none}
+  #the-so .trip-card tr.subtotal{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:44px;padding:0 12px;background:#f3f5f8;border-top:2px solid #d7dce3}
+  #the-so .trip-card tr.subtotal>td{display:none;height:auto;min-height:0;padding:0;border:0;background:none;box-shadow:none}
   #the-so .trip-card tr.subtotal>td:first-child,#the-so .trip-card tr.subtotal>td.amount-total{display:block}
-  #the-so .trip-card tr.subtotal>td.amount-total{font-size:17px;font-weight:700;color:#16324f}
+  #the-so .trip-card tr.subtotal>td.amount-total{font-size:16px;font-weight:700;color:#16324f}
   #the-so .trip-card tr.subtotal .add-month-adjustment,#the-so .trip-card tr.subtotal .subtotal-label{display:none}
   #the-so .trip-card tr.subtotal .ph-only{display:inline;font-weight:700}
   #the-so .trip-card tr:not(.columns):not(.ph-row):not(.adjustment):not(.subtotal):not(.month-body)>td{display:block;height:auto;min-height:0;padding:8px 12px;white-space:normal}
@@ -85,39 +91,67 @@
   #the-so .pay-list .pay-note>:not(.empty){display:inline;overflow:visible}
   #the-so .pay-list tr.pay-row>td.pay-reference{padding:0}
   #the-so .pay-list>tbody{display:block}
-  #the-so .pay-list tr.pay-row{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:10px;padding:6px 0;border-bottom:1px solid #e9ecf0}
+  #the-so .pay-list tr.pay-row{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:10px;padding:6px 0 4px;border-bottom:1px solid #e9ecf0}
+  #the-so .pay-list tr.pay-row:last-child{border-bottom:0}
   #the-so .pay-list tr.pay-row::after{content:"";order:3;flex-basis:100%}
   #the-so .pay-list tr.pay-row>td{display:block;height:auto;min-height:0;padding:0;border:0;border-bottom:0!important;background:none!important;text-align:left;white-space:normal}
-  #the-so .pay-list tr.pay-row>td.pay-start{order:1;flex:1 1 auto;min-height:32px;line-height:32px;font-size:15px}
-  #the-so .pay-list tr.pay-row>td.num{order:2;padding:0;min-height:32px;line-height:32px;text-align:right}
-  #the-so .pay-list tr.pay-row>td:not(.pay-start):not(.num){order:4;color:#52514e;font-size:14px}
+  #the-so .pay-list tr.pay-row>td.pay-start{order:1;flex:1 1 auto;min-height:28px;line-height:28px;font-size:15px}
+  #the-so .pay-list tr.pay-row>td.num{order:2;padding:0;min-height:28px;line-height:28px;text-align:right}
+  #the-so .pay-list tr.pay-row>td:not(.pay-start):not(.num){order:4;align-self:center;color:#52514e;font-size:14px}
   #the-so .pay-list tr.pay-row>td.pay-allocation{flex-basis:100%}
   #the-so .pay-list tr.pay-row>td:is(:empty,:has(>.own-month)){display:none}
-  /* Kẹp giấy và ⋯ (NUT-XOA-DONG-02) ở cuối dòng đầu, cạnh số tiền. */
-  #the-so .pay-list tr.pay-row>td.pay.pay-act{order:2;display:flex;align-items:center;min-height:32px;padding:0}
+  /* Kẹp giấy và ⋯ (NUT-XOA-DONG-02) ở cuối dòng dưới, để số tiền bám lề phải cùng các số khác của thẻ. */
+  #the-so .pay-list tr.pay-row>td.pay.pay-act{order:5;display:flex;align-items:center;min-height:32px;margin:0 -9px 0 auto;padding:0}
+  #the-so .pay-list tr.pay-row>td.pay-allocation{order:6}
   #the-so .pay-list .receipt-sum{font-size:16px;font-weight:700}
   #the-so .pay-list tr.void-summary,#the-so .pay-list tr.void-trace{display:block}
   #the-so .pay-list tr.void-summary>td,#the-so .pay-list tr.void-trace>td{display:block;height:auto;padding:6px 0}
   #the-so .pay-list .void-toggle{min-height:40px}
 }
 
-/* Nút trên Sổ dưới 760px (DIEN-THOAI-NUT-01): thẻ tháng, nút trên thanh chuyến và nút Ghi phiếu thu cao ít nhất 40px. */
+/* Khung màn Sổ khách dưới 760px (DIEN-THOAI-NUT-01, AUDIT-UX-1217): lề trang 16px, lề trong thẻ 12px, mọi số tiền bám lề phải của thẻ,
+   tiêu đề khối có số đếm ở dòng dưới và nút ở cuối dòng. Nút bấm cao ít nhất 40px. */
 @media (max-width:760px){
-  #the-so .month-chips{height:46px}
-  #the-so .month-chip,#the-so .month-empty{height:40px}
-  #the-so .month-chip.on{height:46px}
-  #the-so .trip-tools button,#the-so .trip-tools #refresh-data{width:40px;min-width:40px;height:40px;min-height:40px}
-  #the-so .trip-tools .vat-settings-open{width:auto}
-  /* Thanh chuyến có sáu nút (SO-GON-06 sửa đổi 4/12/2026): nút xuống hàng riêng dưới tiêu đề, không tràn khỏi khung. */
-  #the-so .trip-toolbar{flex-wrap:wrap;row-gap:8px}
-  #the-so .trip-tools{flex-basis:100%;margin-left:0}
-  /* Số phiếu ("· chưa có phiếu") xuống dưới tiêu đề để nút vẫn ở cùng hàng trên máy hẹp. */
-  #the-so .pay-head{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center}
+  /* Đầu sổ: tên khách và ⋯ ở dòng trên; dưới là nhãn bên trái, tổng còn nợ bên phải, số lớn nhất màn. */
+  .topbar:not(.expanded){padding:10px 0}
+  .book-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:8px 16px 10px}
+  .book-head .page-who{max-width:none;padding-left:36px}
+  .book-head .page-more{margin-right:-11px}
+  .book-head .head-item.total{grid-column:1/-1;justify-content:space-between;align-items:baseline;gap:12px;padding:0}
+  .book-head .head-item.total span{font-size:14px}
+  .book-head .head-item.total strong{font-size:22px;line-height:1.2}
+  #the-so .month-chips{height:45px;margin-bottom:-1px;padding-left:0}
+  #the-so .month-group{align-items:flex-start}
+  #the-so :is(.month-chip,.month-empty,.month-year){height:44px;align-self:flex-start}
+  #the-so .month-year{padding-left:1px;font-size:14px}
+  #the-so .month-chip.on{height:44px}
+  #the-so .month-stats{grid-template-rows:none;grid-auto-rows:minmax(34px,auto);padding:6px 12px}
+  #the-so .month-stats .month-end{min-height:44px;flex-flow:row nowrap;align-items:center;justify-content:space-between}
+  #the-so .month-stats .month-end b{font-size:18px}
+  #the-so .month-pay-slot{padding:8px 12px 4px;border-top:1px solid var(--line-soft)}
+  #the-so .ph-dot,#the-so .stt-order{display:none}
+  #the-so .pay-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;min-width:0;margin:0}
   #the-so .pay-head .pay-count{grid-area:2/1}
-  #the-so .pay-head .entry-open{grid-area:1/2/3/3;margin-left:0;height:44px;min-height:44px}
+  #the-so .pay-head .pay-count::first-letter{text-transform:uppercase}
+  #the-so .pay-head .entry-open{grid-area:1/2/3/3;margin:0;height:44px;min-height:44px;padding:0 12px}
+  /* Cột phí, VAT là việc của bảng đủ cột trên máy tính; ở đây bảng chỉ có ba cột. */
+  #the-so :is(.fee-cols-toggle,.fee-col-add,.vat-settings-open,.tools-sep){display:none}
+  #the-so .trip-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 12px}
+  #the-so .trip-toolbar h3>span{display:block}
+  #the-so .trip-tools{gap:0;margin:0 -11px 0 0}
+  #the-so .trip-tools button,#the-so .trip-tools #refresh-data{width:40px;min-width:40px;height:40px;min-height:40px}
   #the-so .price-strip button,#the-so .receipt-strip button{min-height:40px;padding:0 12px}
-  /* Điện thoại chỉ để xem (DIEN-THOAI-CHUYEN-01): không có ô Khác nên không có dấu góc, danh sách trả lời và nút đến cont. */
-  #the-so :is(.ps-next,.ps-list-open,.ps-key){display:none}
+  /* Cont có phụ phí cần xem: cả dải là một nút mở khung chi tiết của từng cont; trả lời thì ở máy tính (DIEN-THOAI-CHUYEN-01). */
+  #the-so .book-tasks{flex:1 1 100%}
+  #the-so .book-tasks>.ps-strip{flex:1 1 100%}
+  #the-so .ps-strip{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px}
+  #the-so .ps-strip>span:first-child{flex:1 1 auto}
+  #the-so :is(.ps-list-open,.ps-wide){display:none}
+  #the-so .ps-strip .ph-only{display:inline}
+  #the-so .ps-strip .ps-next{min-height:0;padding:0;border:0;background:none;text-decoration:none;white-space:nowrap}
+  #the-so .ps-strip .ps-next::before{content:"";position:absolute;inset:0}
+  #the-so .ps-strip .ps-next::after{content:" ›"}
+  #the-so .trip-card tr.ph-row:has(.ps-mark){background:linear-gradient(45deg,transparent 50%,var(--ps-mark) 50%) top right/11px 11px no-repeat}
 }
 
 /* Hộp Debit note dưới 760px (DIEN-THOAI-DEBIT-01): bản màn rộng hai cột (form 320px + cột kiểm/xem trước) bóp cột phải còn

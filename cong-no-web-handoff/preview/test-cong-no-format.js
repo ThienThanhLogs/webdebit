@@ -244,3 +244,15 @@ test('readVnd: số liền hoặc nhóm ngăn nghìn đều; số lẻ, nhóm sa
   assert.equal(F.readVnd('1,5 đ', { unit: true }), null);
   assert.equal(F.readVnd('50.000.000 đ'), null);
 });
+
+test('customerRank: đúng tên trước, rồi đầu tên, đầu từ, giữa tên, mặt hàng, đủ mọi từ; không khớp là null; chữ Hán không khớp bừa', () => {
+  const khach = [['BAY', 'Sầu riêng · cảng'], ['BAY HOA', 'Chuối'], ['CÔNG TY BAY', 'Dừa'], ['THUBAYA', 'Dừa'], ['HOA AN', 'Bay · bộ'], ['九龍', 'Chuối']];
+  const tim = query => khach.map(([name, group]) => [name, F.customerRank(query, [name], group)]).filter(([, rank]) => rank !== null)
+    .sort((a, b) => a[1] - b[1]).map(([name]) => name);
+  assert.deepEqual(tim('bay'), ['BAY', 'BAY HOA', 'CÔNG TY BAY', 'THUBAYA', 'HOA AN']);
+  assert.deepEqual(tim('bay chuoi'), ['BAY HOA'], 'đủ mọi từ ở tên cộng mặt hàng');
+  assert.deepEqual(tim('九'), ['九龍']);
+  assert.deepEqual(tim('khong co'), []);
+  assert.equal(F.customerRank('  ', ['BAY']), null);
+  assert.ok(F.customerRank('bay', ['KHÁCH X', 'BAY']) < F.customerRank('bay', ['BAY HOA']), 'tên khác của khách cũng tính');
+});
