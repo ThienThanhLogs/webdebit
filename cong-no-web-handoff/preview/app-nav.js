@@ -33,7 +33,7 @@ globalThis.AppNav = (() => {
     // LICH-SU-GHI-SO-01 (4/12/2026): mọi lần ghi vào sổ theo ngày, cho mọi người; trước là tab Đã làm trong Việc cần làm (chỉ quản lý).
     // Đồng hồ quay ngược theo bộ Lucide "history" (giấy phép ISC).
     ['lich-su-ghi-so', '/lich-su-ghi-so.html', 'Lịch sử', ICON_LICH_SU],
-    // HOI-MAN-01 mục 3 (6/12/2026, người dùng chốt "thêm vào menu"): trang Hỏi đáp, mọi login; trước chỉ vào từ nút trên khung nổi.
+    // HOI-MAN-01 mục 3 (6/12/2026, người dùng chốt "thêm vào menu"): trang Hỏi đáp, mọi login; từ 17/12/2026 là lối vào duy nhất (bỏ khung chat nổi, AUDIT-UX-1217).
     // Bong bóng chat theo bộ Lucide "message-circle" (giấy phép ISC).
     ['hoi-dap', '/hoi-dap.html', 'Hỏi đáp', ICON_HOI_DAP],
     ...(isAdmin() ? [['quan-tri', '/viec-can-lam.html', 'Quản trị', ICON_QUAN_TRI]] : []),
@@ -73,6 +73,10 @@ globalThis.AppNav = (() => {
       event.currentTarget.setAttribute('aria-label', expanded ? 'Thu gọn menu' : 'Mở menu');
       root.classList.toggle('menu-open', expanded);
     });
+    // Điện thoại: phần trang tối cạnh menu là ::after của dải menu, nên chạm vào đó tính là chạm đúng dải (root).
+    root.addEventListener('click', event => {
+      if (event.target === root && event.clientX > 240 && root.classList.contains('menu-open')) root.querySelector('#nav-toggle').click();
+    });
     setupSearch();
   }
 
@@ -97,12 +101,18 @@ globalThis.AppNav = (() => {
     const draw = () => {
       const raw = input.value.trim();
       if (!raw) { results.hidden = true; return; }
-      const loose = F.fold(raw), exact = F.foldText(raw);
       const labels = customers ? F.customerLabels(customers) : new Map();
-      const found = (customers ?? []).filter(item => [item.name, item.display_name, item.label, item.commodity, ...(item.aliases ?? [])]
-        .some(value => (loose && F.fold(value).includes(loose)) || F.foldText(value).includes(exact))).slice(0, 20);
+      const ranked = (customers ?? []).map(item => ({ item, rank: F.customerRank(raw, [item.name, item.display_name, labels.get(String(item.id)),
+        ...(item.aliases ?? [])], F.commodityText(item.commodity, item.transport_mode)) })).filter(row => row.rank !== null).sort((a, b) => a.rank - b.rank);
+      const found = ranked.slice(0, 20).map(row => row.item);
       const contPart = cont?.query === raw ? globalThis.TimCont.html(cont, labels, 'search-head') : '';
-      results.innerHTML = found.map(item => `<a role="option" href="${ledgerHref(item.id)}">${F.esc(labels.get(String(item.id)))}</a>`).join('') + contPart;
+      // Dòng đầu tô sẵn là dòng Enter sẽ mở.
+      results.innerHTML = found.map((item, index) => {
+        const label = labels.get(String(item.id)), kind = ` · ${F.commodityText(item.commodity, item.transport_mode)}`;
+        const text = kind.length > 3 && label.endsWith(kind) ? `<span>${F.esc(label.slice(0, -kind.length))}</span> <small>${F.esc(kind.slice(3))}</small>` : `<span>${F.esc(label)}</span>`;
+        return `<a role="option"${index ? '' : ' class="is-first"'} href="${ledgerHref(item.id)}">${text}</a>`;
+      }).join('') + (customers && !found.length ? '<p class="search-none">Không tìm thấy khách</p>' : '')
+        + (ranked.length > found.length ? `<p class="search-none">+${ranked.length - found.length} khách</p>` : '') + contPart;
       results.hidden = !results.innerHTML;
     };
     const findCont = globalThis.TimCont ? globalThis.TimCont.searcher(state => { cont = state; draw(); }) : () => {};
@@ -117,7 +127,7 @@ globalThis.AppNav = (() => {
     input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { results.hidden = true; input.blur(); return; }
       if (event.key === 'ArrowDown' && !results.hidden) { event.preventDefault(); results.querySelector('a')?.focus(); }
-      if (event.key === 'Enter' && !results.hidden) results.querySelector('a')?.click();
+      if (event.key === 'Enter' && !event.isComposing && !results.hidden) results.querySelector('a')?.click();
     });
     results.addEventListener('keydown', event => {
       if (event.key === 'Escape') { results.hidden = true; input.focus(); }

@@ -1,7 +1,7 @@
 /* Tách chữ câu trả lời và câu gợi ý của ô chat Hỏi đáp (HOI-WEB-01 mục 8). Hàm thuần, không cần trình duyệt. Dữ liệu giả. */
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { phanTich, goiY, gio, ngay, ngaySo } = require('./hoi-dap-chu.js');
+const { phanTich, GOI_Y, gio, ngay, ngaySo } = require('./hoi-dap-chu.js');
 
 const plain = blocks => blocks.map(block => (block.loai === 'p'
   ? ['p', block.doan.map(piece => piece.chu).join(''), block.cach]
@@ -37,13 +37,9 @@ test('phanTich: chữ có thẻ HTML giữ nguyên là chữ', () => {
   assert.deepEqual(plain(phanTich('<img src=x onerror="alert(1)"> <b>đậm</b>')), [['p', '<img src=x onerror="alert(1)"> <b>đậm</b>', false]]);
 });
 
-test('goiY: theo trang; trang có tên khách thì câu ghi rõ tên; trang khác dùng câu chung', () => {
-  assert.deepEqual(goiY('so-khach-v7-live', ' Khách Thử '), ['Khách Thử còn nợ bao nhiêu, quá hạn bao nhiêu?',
-    'Khách Thử trả tiền lần cuối khi nào?', 'Khách Thử hứa trả khi nào?']);
-  assert.equal(goiY('bang-thu', '')[0], 'Hôm nay thu được bao nhiêu tiền?');
-  assert.equal(goiY('bao-cao-thang')[0], 'Tháng này bao nhiêu chuyến theo booking, Sheet và web?');
-  assert.deepEqual(goiY('dashboard-v7'), goiY('cong-no-theo-thang'));
-  assert.deepEqual(goiY('khong-co', ''), ['Khách nào đang nợ nhiều nhất?', 'Tháng này thu được bao nhiêu tiền?', 'Bao nhiêu khách đang quá hạn?']);
+test('GOI_Y: bốn câu khác nhau, câu nào cũng là câu hỏi đủ nghĩa', () => {
+  assert.equal(new Set(GOI_Y).size, 4);
+  for (const cau of GOI_Y) assert.match(cau, /^\p{Lu}.{10,}\?$/u);
 });
 
 test('gio: giờ:phút theo giờ Việt Nam; không có thời điểm thì rỗng', () => {

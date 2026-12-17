@@ -1,11 +1,8 @@
-/* Tổng quan công nợ (DASH-05, 2/11/2026: bản ít chữ theo canvas): dải đầu Còn phải thu + hạn trả, thẻ Thu tháng,
-   khối Công nợ theo mặt hàng (DASH-07, 9/11/2026), chip mức rủi ro lọc bảng khách. Mỗi số một chỗ; chữ đầy đủ ở ô chú
-   thích khi rê chuột hoặc focus (data-tip).
-   KHACH-THANG-01 (28/11/2026, người dùng chọn "Tháng lọc cả trang"; audit cùng ngày: bộ chọn ở thanh đầu trang,
-   tong-quan-chon-thang.js): chọn một tháng; tháng là một
-   chiều lọc như hạn trả, mức rủi ro, mặt hàng: thẻ ra số của tháng đó, dải đầu và khối mặt hàng chỉ tính sổ có số trong tháng,
-   bảng khách còn các sổ đó (cả sổ đã hết nợ) với cột Phát sinh · Đã thu · Còn nợ của tháng. Số tháng do GET
-   /api/v7/month-customers tính. */
+/* Tổng quan công nợ (DASH-05, 2/11/2026: bản ít chữ theo canvas): dải đầu Còn phải thu + hạn trả, thẻ Thu tháng, khối Công nợ theo mặt hàng (DASH-07,
+   9/11/2026), chip mức rủi ro lọc bảng khách. Mỗi số một chỗ; chữ đầy đủ ở ô chú thích khi rê chuột hoặc focus (data-tip).
+   KHACH-THANG-01 (28/11/2026, người dùng chọn "Tháng lọc cả trang"; audit cùng ngày: bộ chọn ở thanh đầu trang, tong-quan-chon-thang.js): tháng là một
+   chiều lọc như hạn trả, mức rủi ro, mặt hàng: thẻ ra số của tháng đó, dải đầu và khối mặt hàng chỉ tính sổ có số trong tháng, bảng khách còn các sổ đó
+   (cả sổ đã hết nợ) với cột Phát sinh · Đã thu · Còn nợ của tháng. Số tháng do GET /api/v7/month-customers tính. */
 (() => {
   'use strict';
   const F = CongNoFormat;
@@ -15,12 +12,14 @@
   const { esc, commodityText } = F;
   const ledgerHref = id => `/so-khach-v7-live.html?customer=${encodeURIComponent(id)}`;
   // Sang Công nợ theo tháng: chỉ khách còn nợ, xếp nợ nhiều nhất trước.
-  const matrixHref = () => '/cong-no-theo-thang.html?con-no=1&xep=con-no';
+  const matrixHref = rows => (rows ? `/cong-no-theo-thang.html?ds=${rows.map(item => item.row.id).join(',')}&nhom=${encodeURIComponent(scopeName())}&xep=con-no`
+    : '/cong-no-theo-thang.html?con-no=1&xep=con-no');
   // Một đơn vị cho mọi số tiền của Tổng quan (audit giao diện 23/11/2026; mục 4.4 audit UX 31/10: không dùng "tr"): rút gọn
   // "2,48 tỷ" / "350 triệu" / dưới 1 triệu đủ số, ở dải đầu, chip và cả bảng khách. Số đồng đầy đủ ở chữ rê chuột.
   const short = value => F.short(value);
   const positive = value => String(value).replace(/^-/, '');
   const admin = globalThis.AppNav?.isAdmin() ?? true;
+  const slim = (lead, name) => `<span class="wide">${lead} </span>${esc(name)}`;   // tên cột: điện thoại ẩn chữ đầu
   const tipAttr = lines => ` data-tip="${esc(lines.filter(Boolean).join('\n'))}"`;
   const svg = body => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
   const ICON = {
@@ -81,8 +80,9 @@
   const filter = () => ({ tier: state.tier, risk: state.risk, com: state.com, fresh: state.fresh, month: monthIds() });
   const anyFilter = () => state.tier != null || state.risk != null || state.com != null || state.fresh || state.month != null;
   const FRESH = 'Khách mới';
-  const scopeName = skip => [skip !== 'month' && state.month && monthTag(state.month), skip !== 'com' && state.com, skip !== 'risk' && state.risk && M.RISK[state.risk],
-    skip !== 'fresh' && state.fresh && FRESH, state.tier != null && (skip === 'tier' ? 'mọi hạn trả' : state.tiers[state.tier].label)].filter(Boolean).join(' · ');
+  const scopes = () => [['month', state.month && monthTag(state.month)], ['com', state.com], ['risk', M.RISK[state.risk]], ['fresh', state.fresh && FRESH],
+    ['tier', state.tiers[state.tier]?.label]].filter(([, name]) => name);
+  const scopeName = skip => scopes().filter(([key]) => key !== skip || key === 'tier').map(([key, name]) => (key === skip ? 'mọi hạn trả' : name)).join(' · ');
   const scopeTag = (skip, tip) => {
     const name = state.ready ? scopeName(skip) : '';
     return name ? `<span class="scope-tag" tabindex="0"${tipAttr([`Phạm vi: ${name}`, tip])}>${esc(name)}</span>` : '';
@@ -192,7 +192,7 @@
         <b class="ct">${item.count ? esc(short(item.total)) : '–'}</b><span class="co">${item.late > 0n ? esc(short(item.late)) : '–'}</span>
         <span class="cc">${ICON.people}${item.count}<span class="sr-only"> khách</span></span></button>`;
     const half = Math.ceil(view.length / 2);
-    const col = list => (list.length ? `<div class="com-col"><div class="com-th" aria-hidden="true"><span>Mặt hàng</span><span></span><span>${state.tier == null ? 'Còn phải thu' : esc(state.tiers[state.tier].col)}</span><span>Quá hạn</span><span>Khách</span></div>${list.map(line).join('')}</div>` : '');
+    const col = list => (list.length ? `<div class="com-col"><div class="com-th" aria-hidden="true"><span>Mặt hàng</span><span></span><span>${state.tier == null ? 'Còn phải thu' : slim('Nợ', state.tiers[state.tier].col.slice(3))}</span><span>Quá hạn</span><span>Khách</span></div>${list.map(line).join('')}</div>` : '');
     return `<section class="com-band" aria-labelledby="h-com"><div class="com-head"><h2 id="h-com">Công nợ theo mặt hàng</h2>${scopeTag('com', 'Mỗi dòng chỉ tính khách trong phạm vi lọc')}
         <span class="legend" aria-hidden="true"><i class="in"></i>Trong hạn<i class="late"></i>Quá hạn</span></div>
       <div class="com-grid${state.tier == null ? '' : ' by-tier'}">${col(view.slice(0, half))}${col(view.slice(half))}</div></section>`;
@@ -211,7 +211,7 @@
     const rule = state.debt?.rule;
     const head = rule ? '<thead></thead>' : '';
     return `<section class="debtors" aria-labelledby="h-list"><div class="list-head"><h2 id="h-list">Khách cần đòi trước</h2>
-        <a class="btn icon-btn" href="${matrixHref()}" aria-label="Mở Công nợ theo tháng"${tipAttr(['Công nợ theo tháng', 'Soi nợ từng khách theo tháng'])}>${ICON.calendar}</a></div>
+        <a class="btn icon-btn" id="to-matrix" href="${matrixHref()}" aria-label="Mở Công nợ theo tháng"${tipAttr(['Nợ tháng'])}>${ICON.calendar}<span class="slim">Nợ tháng ›</span></a></div>
       <div class="risk-chips" id="chips" role="group" aria-label="Lọc theo mức rủi ro"></div><div class="list-sum" id="list-sum" hidden></div>
       <p class="note" id="list-note" role="note" hidden></p>
       <div class="tbl-wrap"><table class="dtable">${head}<tbody id="list"></tbody></table></div>
@@ -234,12 +234,12 @@
       return `<tr>${lead}${th('prior', 'Nợ đầu tháng', null, [`Nợ đầu tháng ${tag}`, 'Còn nợ cuối tháng trước, như thanh tháng của Sổ khách', sorted])}`
         + th('charges', 'Phát sinh', null, [`Phát sinh tháng ${tag}`, 'Chuyến, phụ phí, điều chỉnh của tháng (như dòng Tổng tháng của sổ)', sorted], op('+'))
         + th('received', 'Đã thu', null, [`Đã thu tháng ${tag}`, 'Tiền khách trả trong tháng, theo ngày tiền về; trừ vào nợ cũ trước', sorted], op('−'))
-        + th('end', 'Còn nợ cuối tháng', null, [`Còn nợ cuối tháng ${tag}`, 'Nợ đầu tháng + Phát sinh − Đã thu',
+        + th('end', slim('Còn nợ', 'cuối tháng'), null, [`Còn nợ cuối tháng ${tag}`, 'Nợ đầu tháng + Phát sinh − Đã thu',
           state.month === currentMonth() ? 'Tháng chưa hết: là còn nợ đến hôm nay' : '', sorted], op('='))
         + `${go}</tr>`;
     }
     return `<tr>${lead}<th scope="col" class="bar-h">Theo hạn trả</th>
-        ${th('overdue', state.tier == null ? 'Quá hạn' : esc(state.tiers[state.tier].col), null, ['Bấm để xếp'])}${th('total', 'Còn nợ', null, ['Bấm để xếp'])}
+        ${th('overdue', state.tier == null ? 'Quá hạn' : slim('Nợ', state.tiers[state.tier].col.slice(3)), null, ['Bấm để xếp'])}${th('total', 'Còn nợ', null, ['Bấm để xếp'])}
         ${th('pay', 'Trả gần nhất', ICON.cash, ['Lần khách trả gần nhất, cách hôm nay bao lâu', `Vàng khi quá ${rule.active_trip_days} ngày, đỏ khi quá ${rule.no_pay_days} ngày hoặc chưa trả lần nào · bấm để xếp`])}
         ${th('trip', 'Chuyến gần nhất', ICON.truck, ['Chuyến gần nhất, cách hôm nay bao lâu', `Vàng khi quá ${rule.active_trip_days} ngày, đỏ khi quá ${rule.no_trip_days} ngày hoặc chưa có chuyến · bấm để xếp`])}
         ${go}</tr>`;
@@ -288,14 +288,18 @@
   function paintSum(rows) {
     const node = $('list-sum');
     node.hidden = !anyFilter();
+    const go = $('to-matrix'), picked = anyFilter() && rows?.length ? rows : null;
+    go.href = matrixHref(picked);
+    go.dataset.tip = picked ? `Nợ tháng · ${picked.length} khách` : 'Nợ tháng';
+    go.setAttribute('aria-label', picked ? `Mở nợ theo tháng của ${picked.length} khách đang lọc` : 'Mở Công nợ theo tháng');
     const sum = rows && M.listSum(rows, state.tier);
     const parts = !sum?.count ? [] : !state.month ? [['', sum.amount, state.tier == null ? ' còn nợ' : ` ${state.tiers[state.tier].col.toLowerCase()}`]]
-      : [['phát sinh ', sum.charges], ['đã thu ', sum.received], sum.end < 0n ? ['cuối tháng dư ', -sum.end] : ['còn nợ cuối tháng ', sum.end]].filter(part => part[1] != null);
+      : [['phát sinh ', sum.charges, '', 'wide'], ['đã thu ', sum.received, '', 'wide'], sum.end < 0n ? ['cuối tháng dư ', -sum.end] : ['còn nợ cuối tháng ', sum.end]].filter(part => part[1] != null);
     const minus = !sum ? { count: 0 } : state.month ? sum.credit : M.tierCredit(state.rows, filter());
     const where = state.month ? 'Số cuối tháng' : `Ô ${state.tiers[state.tier]?.tile} ở trên`;
     node.innerHTML = (sum ? `<p tabindex="0"${tipAttr([`${sum.count} khách khớp bộ lọc`, ...parts.map(([before, value, after = '']) => before + F.full(value) + after),
       minus.count ? `${where} đã trừ ${minus.count} khách dư ${short(minus.amount)}${state.month ? '' : ' ở nhóm này'}` : ''])}><b>${sum.count} khách</b>${
-      parts.map(([before, value, after = '']) => ` · ${before}<b>${esc(short(value))}</b>${esc(after)}`).join('')}</p>` : '') + '<button type="button" class="btn" data-clear="all">Xóa tất cả bộ lọc</button>';
+      parts.map(([before, value, after = '', only = '']) => `<span class="${only}"> · ${before}<b>${esc(short(value))}</b>${esc(after)}</span>`).join('')}</p>` : '') + '<button type="button" class="btn" data-clear="all">Xóa tất cả bộ lọc</button>';
   }
 
   function paintList() {
@@ -403,8 +407,8 @@
   }
 
   // Bộ chọn tháng ở thanh đầu (ngoài #dashboard): tạo sau khi khai báo setMonth, vẽ lại cùng mỗi lần paint.
-  let picker = null;
-  function paint() { const refocus = repaintBlocks(); paintTiers(); paintComs(); paintChips(); paintList(); picker?.paint(); refocus(); }
+  let picker = null, strip = null;
+  function paint() { const refocus = repaintBlocks(); paintTiers(); paintComs(); paintChips(); paintList(); picker?.paint(); strip?.paint(); refocus(); }
 
   function render(data, debt, customers = []) {
     state.names = shortLabels(customers);
@@ -475,6 +479,12 @@
     state.all = false;
     writeUrl(); paint(); loadMonth(key);
   };
+  const NO_FILTER = { month: null, tier: null, risk: null, com: null, fresh: false };
+  const drop = keys => {
+    for (const key of keys) state[key] = NO_FILTER[key];
+    if (keys.includes('month')) setMonth(null); else { writeUrl(); paint(); }
+  };
+  strip = globalThis.TongQuanDienThoai?.create({ root, drop, names: () => (state.ready ? scopes().filter(([key]) => key !== 'month') : []) });
   const pickNode = document.getElementById('month-pick');
   if (globalThis.TongQuanChonThang && pickNode) {
     picker = globalThis.TongQuanChonThang.create({ node: pickNode, pick: setMonth,
@@ -484,11 +494,8 @@
   const back = globalThis.TongQuanQuayLai?.create({ root, state, paintList, nameOf });
 
   root.addEventListener('click', event => {
-    if (event.target.closest('[data-clear="month"]')) { setMonth(null); return; }
-    if (event.target.closest('[data-clear="all"]')) {
-      Object.assign(state, { tier: null, risk: null, com: null, fresh: false });
-      setMonth(null); root.querySelector('#chips .rchip.all').focus(); return;
-    }
+    const off = event.target.closest('[data-clear]')?.dataset.clear;
+    if (off) { drop(off === 'all' ? Object.keys(NO_FILTER) : [off]); if (off === 'all') root.querySelector('#chips .rchip.all').focus(); return; }
     if (event.target.closest('[data-month-retry]')) { state.monthData.delete(state.month); paint(); loadMonth(state.month); return; }
     if (event.target.closest('button#missing-price')) {
       state.missingOpen = !state.missingOpen; paint(); root.querySelector('#missing-price')?.focus(); return;
@@ -506,8 +513,6 @@
       state.risk = state.risk === key ? null : key;
       writeUrl(); paint(); return;
     }
-    if (event.target.closest('[data-clear="tier"]')) { state.tier = null; writeUrl(); paint(); return; }
-    if (event.target.closest('[data-clear="com"]')) { state.com = null; writeUrl(); paint(); return; }
     const com = event.target.closest('[data-com]');
     if (com) { state.com = state.com === com.dataset.com ? null : com.dataset.com; writeUrl(); paint(); return; }
     const sort = event.target.closest('[data-sort]');

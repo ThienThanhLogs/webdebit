@@ -57,7 +57,8 @@ test('real matrix page loads API data, validates totals, changes year, filters a
     });
     // Mockup v4.1 (duyệt 29/10/2026): 12 cột tháng rộng bằng nhau, bảng không có khung cuộn riêng ở 1280px.
     assert.equal(layout.months.length === 12 && layout.equal && !layout.innerScroll && !layout.pageScrollX && layout.separated, true, JSON.stringify(layout));
-    assert.equal(await page.locator('#heat-head th.mh').first().innerText(), 'Tháng 1');
+    assert.equal(await page.locator('#heat-head th.mh').first().innerText(), 'T1');
+    assert.equal(await page.locator('#heat-head th.mh').first().getAttribute('aria-label'), 'Tháng 1');
     // Audit UX 31/10/2026 (P0-6): ô và cột tổng ghi số triệu đồng không kèm đơn vị (không còn "tr"); đơn vị ghi một lần ở tiêu đề.
     assert.match(await page.locator('#heat-head th.khach').innerText(), /^Khách \(triệu đồng\)$/);
     assert.equal(await page.locator('.cell-btn[data-id="1"][data-month="1"]').innerText(), '0,1');
@@ -149,7 +150,11 @@ test('real matrix page loads API data, validates totals, changes year, filters a
     // ma trận; chạm khách bung các tháng còn số, chạm tháng mở đúng ngăn kéo, Esc trả tiêu điểm về tháng đó.
     assert.equal(await page.locator('.table-wrap').isVisible(), false);
     // DIEN-THOAI-NUT-01: khung ô lọc (bấm đâu cũng vào ô), nút năm, ô chọn, Làm mới và ô "Chỉ khách còn nợ" (cả nhãn) cao ít nhất 44px.
-    const low = await page.evaluate(() => ['.filter:has(#find)', '#year-prev', '#year-next', '#commodity', '#sort', '#refresh-data', 'label:has(#only-open)']
+    // AUDIT-UX-1217: ô lọc, sắp xếp gom sau một nút; mở ra mới đo được.
+    assert.equal(await page.locator('#sort').isVisible(), false);
+    await page.locator('#more-filters').click();
+    assert.equal(await page.locator('#more-filters').getAttribute('aria-expanded'), 'true');
+    const low = await page.evaluate(() => ['.filter:has(#find)', '#more-filters', '#year-prev', '#year-next', '#commodity', '#sort', '#refresh-data', 'label:has(#only-open)']
       .map(sel => [sel, Math.round(document.querySelector(sel)?.getBoundingClientRect().height ?? 0)]).filter(([, height]) => height < 44));
     assert.deepEqual(low, []);
     assert.deepEqual(await page.locator('#only-open').evaluate(el => [el.offsetWidth, el.offsetHeight]), [22, 22]);
@@ -331,7 +336,7 @@ test('mở từ Tổng quan (?tuoi=&con-no=1): tô cột tháng của nhóm tu�
     await page.locator('#heat-body .khach').first().waitFor();
     assert.equal(await page.locator('#age-pick').isVisible(), true);
     assert.equal(await page.locator('#only-open').isChecked(), true);
-    assert.ok((await page.locator('#heat-head th.mh.pick').allInnerTexts()).includes('Tháng 1'));
+    assert.ok((await page.locator('#heat-head th.mh.pick').allInnerTexts()).includes('T1'));
     assert.doesNotMatch(await page.locator('#heat-body').innerText(), /Khách B/);
     assert.match(await page.locator('#heat-body').innerText(), /Khách A/);
     await page.locator('#age-clear').click();
@@ -521,10 +526,10 @@ test('NT-02: phép tính của ô đúng với thành phần thật: trả thừ
 test('NT-04: mặc định vẫn đủ khách mọi năm; lọc theo năm gồm cả tháng trả thừa và tháng bù nhau thành 0; xếp theo năm đưa dòng trống xuống cuối', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
   await open('?nam=' + last + '&xep=con-no');
   assert.deepEqual(await names(page), ['Mẫu An Phát', 'Mẫu Đông Á 東亞', 'Mẫu Hòa Bình', 'Mẫu Tân Thành', 'Mẫu Bình Minh', 'Mẫu Cửu Long']);
-  assert.deepEqual(await page.locator('#sort option').allInnerTexts(), ['Nhóm theo mặt hàng', 'Nợ nhiều nhất · mọi năm', `Nợ nhiều nhất · năm ${last}`]);
+  assert.deepEqual(await page.locator('#sort option').allInnerTexts(), ['Nhóm theo mặt hàng', 'Nợ nhiều nhất', `Nợ nhiều nhất năm ${last}`]);
   await page.locator('#sort').selectOption('year');
   assert.deepEqual(await names(page), ['Mẫu Hòa Bình', 'Mẫu Bình Minh', 'Mẫu Cửu Long', 'Mẫu An Phát', 'Mẫu Đông Á 東亞', 'Mẫu Tân Thành']);
-  assert.match(await page.locator('label:has(#only-year)').innerText(), new RegExp(`Có số dư trong năm ${last}`));
+  assert.match(await page.locator('label:has(#only-year)').innerText(), new RegExp(`Có số dư năm ${last}`));
   await page.locator('#only-year').check();
   assert.deepEqual(await names(page), ['Mẫu Hòa Bình', 'Mẫu Bình Minh', 'Mẫu Cửu Long']);
   assert.match(page.url(), new RegExp(`nam=${last}.*trong-nam=1`));
@@ -534,7 +539,25 @@ test('NT-04: mặc định vẫn đủ khách mọi năm; lọc theo năm gồm 
   assert.match(await page.locator('label:has(#only-year)').innerText(), new RegExp(`năm ${currentYear}`));
 }));
 
-test('NT-05: dải đầu là toàn bộ khách, dòng Kết quả lọc là các khách đang hiện; 0 khách thì không đóng dấu Khớp; bỏ lọc một lần', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
+test('AUDIT-UX-1217: mở từ Tổng quan với đúng các khách đang lọc (?ds=&nhom=): chip tên bộ lọc, bấm ✕ là đủ khách; tải lại vẫn giữ; ds sai khuôn thì bỏ', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
+  await open();
+  const all = await page.locator('#heat-body td.khach a').evaluateAll(links => links.map(link => [new URL(link.href).searchParams.get('customer'), link.innerText.trim()]));
+  const [first, , third] = all;
+  await open(`?ds=${first[0]},${third[0]}&nhom=${encodeURIComponent('Rủi ro cao')}&xep=con-no`);
+  assert.deepEqual((await names(page)).sort(), [first[1], third[1]].sort());
+  assert.equal(await page.locator('#only-clear').getAttribute('aria-label'), 'Bỏ lọc Rủi ro cao');
+  assert.match(await page.locator('#filter-result .res').innerText(), /^2\/6 khách/);
+  await page.reload();
+  await page.locator('#only-clear').waitFor();
+  assert.equal((await names(page)).length, 2);
+  await page.locator('#only-clear').click();
+  assert.equal((await names(page)).length, 6);
+  assert.doesNotMatch(page.url(), /ds=|nhom=/);
+  await open('?ds=1;drop&nhom=x');
+  assert.equal((await names(page)).length, 6);
+}));
+
+test('NT-05: dải đầu là toàn bộ khách, kết quả lọc cạnh các ô lọc là số khách và số còn nợ đang hiện; 0 khách thì không đóng dấu Khớp; bỏ lọc một lần', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
   await open();
   const strip = () => page.locator('.summary').innerText();
   const whole = await strip();
@@ -542,15 +565,15 @@ test('NT-05: dải đầu là toàn bộ khách, dòng Kết quả lọc là cá
   assert.equal(await page.locator('#filter-result').isHidden(), true);
   assert.match(await page.locator('#recon').innerText(), /^✓ Khớp trên toàn bộ 6 khách: cộng 12 tháng/);
   await page.locator('#commodity').selectOption('Chuối · cảng');
-  const result = async () => (await page.locator('#filter-result > span').innerText()).replace(/\s+/g, ' ');
-  assert.equal(await result(), `Kết quả lọc · 3/6 khách · Mọi năm 114,9 triệu đồng · Năm ${currentYear} 89 triệu đồng (đã trừ 1 khách trả trước)`);
+  const result = async () => (await page.locator('#filter-result .res').innerText()).replace(/\s+/g, ' ');
+  assert.equal(await result(), '3/6 khách 114,9 triệu đồng');
   assert.equal(await strip(), whole, 'dải tổng không đổi theo bộ lọc');
   // Số của dòng kết quả bằng đúng dòng ròng ở chân bảng; ba dòng Phải thu, trả trước, ròng còn nguyên.
   assert.deepEqual(await page.locator('#heat-foot tr').evaluateAll(rows => rows.map(row => [row.cells[0].innerText.replace(/ \d+ khách$/, ''), row.cells[13].innerText, row.cells[14].innerText])),
     [['Phải thu', '89', '119'], ['Trừ: trả trước', '—', '(4,2)'], ['Còn phải thu ròng', '89', '114,9']]);
   assert.match(await page.locator('#recon').innerText(), /toàn bộ 6 khách, không theo bộ lọc/);
   await page.locator('#find').fill('khong co ai');
-  assert.equal(await result(), 'Kết quả lọc · 0/6 khách');
+  assert.equal(await result(), '0/6 khách');
   assert.equal(await page.locator('#heat-foot tr').count(), 0);
   assert.doesNotMatch(await page.locator('#recon').innerText(), /✓|Khớp/);
   await page.locator('#filter-clear').click();

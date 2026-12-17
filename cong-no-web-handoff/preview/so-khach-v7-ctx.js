@@ -73,7 +73,7 @@ const SoKhachV7Ctx = (() => {
     shownMonthKey: ['month', 'hàm', 'cols core loc vat', 'tháng sẽ vẽ của một bản GET, để dựng khung cột trước khi vẽ (SO-GON-07)'],
     shownMonthCurrent: ['month', 'hàm', 'core', 'tháng sẽ vẽ có phải tháng hiện tại không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07)'],
     monthsAfterRender: ['month', 'hàm', 'core', 'cuộn tới tháng của ?month= và tô chip tháng đang xem sau khi vẽ'],
-    showMonth: ['month', 'hàm', 'edit entry ps sheet', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
+    showMonth: ['month', 'hàm', 'edit entry phone ps sheet', 'hiện chi tiết một tháng đang thu gọn (vẽ lại) trước khi tìm dòng của tháng đó'],
     goMonth: ['month', 'hàm', 'loc', 'người bấm sang tháng khác: như showMonth nhưng tháng đang xem còn ô gõ dở thì báo và trả về false'],
     locAfterRender: ['loc', 'hàm', 'core', 'tô dòng và thanh ?loc= sau khi vẽ'],
     locMonths: ['loc', 'hàm', 'month', 'tháng có dòng ?loc= cần xử lý (để tự hiện chi tiết)'],
@@ -127,6 +127,7 @@ const SoKhachV7Ctx = (() => {
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
     psOpen: ['ps', 'móc', 'loc', 'mở hộp phụ phí phát sinh của một dòng ("trip-12", "legacy-5"), khi mở từ Việc cần làm (QT-01)'],
     formulaAfterRender: ['formula', 'móc', 'core', 'ô máy tính của hàng chuyến bấm được để xem công thức, sau khi vẽ (CONG-THUC-O-01)'],
+    phoneAsks: ['phone', 'hàm', 'ps', 'điện thoại: mở lần lượt khung chi tiết của các cont có phụ phí cần xem; màn rộng trả false'],
     phoneAfterRender: ['phone', 'móc', 'core', 'bảng chuyến ba cột và khung chi tiết trên điện thoại, sau khi vẽ (DIEN-THOAI-CHUYEN-01)'],
   };
   const PARTS = [

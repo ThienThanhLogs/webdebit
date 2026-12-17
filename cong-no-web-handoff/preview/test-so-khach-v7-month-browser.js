@@ -218,3 +218,14 @@ test('SK-C1 + THANH-THANG-01: thanh tháng chia nhóm năm, năm cũ gom lại, 
     destination: 'Nơi B', unit_price_vnd: '1000000', other_fee_vnd: null, amount_vnd: '1000000', status: 'confirmed',
     is_missing_price: false, is_fee_only: false, editable: false, info_editable: false, deleted: false }));
 }));
+
+test('AUDIT-UX-1217: đổi tháng thì tháng nằm trên địa chỉ, F5 vẫn ở tháng đó; tham số mở đúng một chuyến thì bỏ', async () => withPage(async ({ page }) => {
+  const customer = new URL(page.url()).searchParams.get('customer');
+  await page.locator(`.month-chip[data-month="${MONTHS[6]}"]`).click();
+  await page.locator(`#thang-${MONTHS[6]} .month-body`).waitFor();
+  const query = new URL(page.url()).searchParams;
+  assert.deepEqual([query.get('customer'), query.get('month'), query.get('mo')], [customer, MONTHS[6], null]);
+  await page.reload();
+  await page.locator('.month-chip.on').waitFor();
+  assert.equal(await page.locator('.month-chip.on').getAttribute('data-month'), MONTHS[6]);
+}, world => { nineMonths(world); world.query = '&mo=viec'; }));

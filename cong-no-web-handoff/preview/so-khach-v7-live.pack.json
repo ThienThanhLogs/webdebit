@@ -9,7 +9,6 @@
     "so-khach-v7-cong-thuc.css",
     "so-khach-v7-phone.css",
     "cong-no-thong-bao.css",
-    "hoi-dap.css",
     "ban-moi.css"
   ],
   "js": [
@@ -61,9 +60,6 @@
     "so-khach-v7-cong-thuc-ui.js",
     "so-khach-v7-head-ui.js",
     "so-khach-v7-chia-cot.js",
-    "so-khach-v7-ui.js",
-    "hoi-dap-chu.js",
-    "hoi-dap-chung.js",
-    "hoi-dap.js"
+    "so-khach-v7-ui.js"
   ]
 }

@@ -26,11 +26,21 @@ Thay cách hiện ở mục 1, 2, 3 và 5. Mục 4 và 6, lệnh ghi và luật 
 5. Thanh việc có dấu góc nhỏ làm chú giải và nút **Xem danh sách** (khi từ hai cont): bảng mọi câu của sổ, kể cả tháng khác, trả lời từng dòng tại chỗ. Trả lời xong danh sách còn mở, con trỏ sang dòng kế chứ không vào nút; hết câu thì tự đóng. "Đến cont tiếp" giữ như cũ.
 6. Màn thấp mà dòng nằm giữa thì hộp mở sang trái ô, không cắt mất hàng nút. Điện thoại vẫn chỉ xem: không có dấu góc, không có danh sách.
 
+### Sửa đổi lượt hai 17/12/2026: số chưa tính khách hiện thẳng, chữ nhạt
+
+Sổ chưa có phụ phí nào ở chuyến đó mà bảng chi phí có đúng một khoản rõ số tiền: ô Khác ghi luôn số đó bằng chữ nhạt, thay dấu "–" ở mục 1 trên. Dấu góc, chú thích và hộp trả lời giữ nguyên.
+
+- Số nhạt chưa tính khách: không vào Thành tiền, không vào dòng Cộng, không theo khi chép dòng.
+- Ô đã có số của sổ thì giữ số đó; phần lệch xem ở chú thích và hộp.
+- Nhiều câu trong một ô, số lẻ hoặc chưa có giá thì vẫn "–" kèm dấu góc: không có một số chắc chắn để hiện.
+
 ## Ngày / nguồn
 
 13/11/2026, chat. Sau khi PS-TAI-HANG-01 lên `hao`, người dùng gửi ảnh hàng hỏi và nói "thiết kế và ghi chú như hiện tại thì sẽ không người dùng nào hiểu, không trực quan và không hợp lý". Claude nêu ba chỗ khó hiểu (chữ của máy, số không nằm ở cột tiền nào, chỉ có nút "Không thu"), người dùng chọn tên "Phụ phí phát sinh" và xin mockup trên canvas; Claude vẽ bốn khung (bây giờ, bảng so sánh riêng, số trong ô Khác, sang Việc cần làm), người dùng chọn "B · Trong ô Khác".
 
 Sửa đổi 17/12/2026, chat: người dùng gửi ảnh ô Khác có nhãn bị cắt và "+ thêm" chen cạnh; chê bản vẽ nhãn mới "làm cái cột bị phình to ra", muốn rê hoặc bấm mới hiện, rồi hỏi ngành làm thế nào. Claude tra tài liệu: Google Sheets và Excel đánh dấu góc ô có ghi chú; IBM Sterling để dấu trong ô và chữ khi rê; Carbon và NN/g khuyên không để thông tin cần hành động chỉ nằm trong chú thích rê chuột, nên có thêm hộp khi bấm và danh sách. Người dùng xem bản vẽ ba cách và chọn "Dùng dấu góc".
+
+Sửa đổi lượt hai 17/12/2026, chat: người dùng xem bản bấm thử, gửi ảnh chú thích của một ô: "mấy cái đề xuất như thế này thì nên hiện số trực tiếp lên nhưng làm mờ để người dùng biết".
 
 ## Hiệu lực và giới hạn
 

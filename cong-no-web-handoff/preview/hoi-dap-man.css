@@ -1,6 +1,6 @@
 /* Màn bot dựng trên trang Hỏi đáp (HOI-MAN-01 mục 4): thẻ dưới câu trả lời và ngăn bên phải. Ngăn mở thì cột chat thu còn
    400px như bản thử người dùng chốt ("Chốt chat sáng"); màn hẹp thì ngăn phủ cả trang. Màu lấy từ biến --hdt-* của
-   hoi-dap-trang.css (ngăn nằm trong .hdt) và token của web: ô biểu tượng, nút Mở trang, thẻ đang mở dùng màu nhấn như khung nổi;
+   hoi-dap-trang.css (ngăn nằm trong .hdt) và token của web: ô biểu tượng, nút Mở trang, thẻ đang mở dùng màu nhấn;
    bảng, cột, thẻ số vẽ ở hoi-dap-man.js. */
 .hdt[data-man="mo"] .hdt-chat{flex:0 0 400px;min-width:0;border-right:1px solid var(--hdt-compose)}
 .hdt-man{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--surface)}

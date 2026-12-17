@@ -709,6 +709,16 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .presence-pointer svg{display:block;filter:drop-shadow(0 1px 1px #0005)}
 .presence-pointer b{position:absolute;left:14px;top:16px;padding:1px 7px;background:var(--pc);color:#fff;font:600 13px/1.4 "Segoe UI",system-ui,sans-serif;white-space:nowrap;border-radius:9px}
 @media (prefers-reduced-motion:reduce){.presence-pointer{transition:none}}
+/* Điện thoại: tối đa ba ảnh tròn chồng nhẹ, còn lại là "+2", để đứng cùng hàng với ô bên cạnh (AUDIT-UX-1217). */
+.presence-more{display:none}
+@media (max-width:760px){
+  .topbar .presence{gap:0}
+  .topbar .presence-avatar{width:30px;height:30px;font-size:14px}
+  .topbar .presence-avatar.away{opacity:1}
+  .topbar .presence-avatar+.presence-avatar{margin-left:-8px}
+  .topbar .presence-avatar:nth-of-type(n+4){display:none}
+  .topbar .presence-more{display:inline;margin-left:4px;color:var(--ink-2);font-size:13px;font-weight:600}
+}
 /* Tách phụ phí theo bảng PS (so-khach-v7-ps-ui.js). Khung và dải dùng chung kiểu .price-panel / .price-strip. */
 .ps-approve{min-height:40px;padding:0 14px;border:1px solid #1e4e8c;border-radius:var(--radius-control);background:#1e4e8c;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .ps-approve:focus-visible{outline:3px solid #145fa9;outline-offset:2px}
@@ -729,7 +739,8 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 @keyframes ps-flash{0%,40%{background:#ffd27a}}
 @media (prefers-reduced-motion:reduce){.ledger tr.ps-flash td{animation:none;background:#ffd27a}}
 /* PS-O-KHAC-01 (sửa đổi 17/12/2026): ô Khác của chuyến có phụ phí phát sinh cần xem mang dấu tam giác ở góc như ghi chú của
-   Google Sheets. Nút phủ cả ô, không chiếm chỗ: cột giữ bề rộng, số trong ô vẫn thẳng hàng và là số sổ đang tính. */
+   Google Sheets. Nút phủ cả ô, không chiếm chỗ: cột giữ bề rộng, số đậm trong ô là số sổ đang tính. Sổ chưa có số thì số của bảng
+   chi phí hiện mờ (.ps-suggest): chưa tính khách, không nằm trong dòng Cộng. */
 .trip-list td:has(>.ps-mark){position:relative}
 .ps-mark{position:absolute;inset:0;width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;cursor:pointer}
 .ps-mark::before,.ps-key{border:5.5px solid;border-color:var(--ps-mark) var(--ps-mark) transparent transparent}
@@ -741,6 +752,7 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .ps-mark:is(:hover,[aria-expanded="true"]){outline:1px solid var(--warning);outline-offset:-1px}
 .ps-mark:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .ledger td.fee-other .fee-dash.ps-waived{font-size:13px}
+.ledger td .fee-dash.ps-suggest{color:var(--ps-suggest)}
 /* Chú thích khi rê chuột (data-tip.js), như .tip của cong-no-theme.css; trang này chưa nạp file đó. */
 .tip{position:fixed;z-index:50;max-width:300px;padding:8px 12px;border-radius:var(--radius-control);background:var(--nav);color:#fff;font-size:14px;line-height:20px;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
 .tip[hidden]{display:none}.tip b{display:block}.tip span{display:block;color:var(--nav-ink);font-size:13px;line-height:18px}
@@ -815,7 +827,9 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
   /* Nền tô vàng của dòng ?loc= (so-khach-v7.css .loc-hit) và của chuyến mới chờ duyệt: mục tương ứng trên thanh việc cùng màu. */
   --hit:#fff1c2;--hit-line:#e3c98f;--new:#fff1ad;--new-line:#d9b84a;
   /* Dấu góc ô "có phụ phí phát sinh cần xem" (PS-O-KHAC-01): cam đậm hơn nền cột phí để thấy được dấu 11px. */
-  --ps-mark:#c2570c}
+  --ps-mark:#c2570c;
+  /* Số bảng chi phí có mà sổ chưa tính khách: nhạt hơn số đã tính (--col-fee-ink), vẫn đủ 4,5:1 trên nền cột phí và nền hỏi. */
+  --ps-suggest:#776d5c}
 body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
 #app{padding:0 16px 24px}
 .topbar{position:fixed;inset:var(--banner) auto 0 0;width:76px;height:auto;padding:8px 0 10px;background:#16324f;display:flex;flex-direction:column;align-items:stretch;gap:0;z-index:55}
@@ -836,7 +850,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .topbar .picker-open{min-height:48px}
 .topbar>nav a span,.picker-open span{position:static;width:auto;height:auto;max-width:none;overflow:visible;clip-path:none;white-space:normal;font-size:13px;font-weight:600;line-height:1.15;text-align:center;text-wrap:balance}
 .topbar>nav a.active{--ring:#2a5179;background:#2a5179;color:#fff}.topbar>nav a:hover,.picker-open:hover{--ring:#21405f;background:#21405f;color:#fff}
-.topbar.expanded{width:240px;box-shadow:6px 0 24px #0d1b2a40}.topbar.expanded .brand{display:block;padding:0 16px}
+.topbar.expanded{width:240px}
 .topbar.expanded>nav a,.topbar.expanded .picker-open{flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;margin:0 8px}
 .topbar.expanded>nav a span,.topbar.expanded .picker-open span{font-size:15px;white-space:nowrap;max-width:none}
 /* Số "sổ còn việc" trên mục Quản trị: cùng chỗ, cùng màu với app-nav.css (app-nav.js đếm). */
@@ -1018,7 +1032,12 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
   body{padding-left:0}
   .topbar:not(.expanded){position:absolute;bottom:auto;width:60px;padding:6px;background:transparent}
   .topbar:not(.expanded)>:not(.nav-toggle:first-child){display:none}
-  .topbar:not(.expanded)>.nav-toggle:first-child{width:48px;margin:0}
+  .topbar:not(.expanded)>.nav-toggle:first-child{width:48px;margin:0;color:var(--ink)}
+  /* Menu mở giống app-nav.css (17/12/2026): không tên web, ☰ thẳng cột biểu tượng, phần trang còn lại tối đi, chạm vào đó thì đóng. */
+  .topbar .presence:empty{display:none}
+  .topbar.expanded::after{content:"";position:fixed;inset:0 0 0 240px;background:var(--scrim)}
+  .topbar>.nav-toggle:first-child:hover{background:transparent}
+  .topbar.expanded>.nav-toggle:first-child{width:48px;margin:0 0 2px 9px}
   .book-head{padding-top:4px;padding-left:64px;padding-bottom:6px}
   .book-head .head-item.total{order:3;flex:1 0 100%;flex-direction:row;align-items:baseline;gap:8px;padding:0 0 0 3px;border:0}
 }
@@ -1286,22 +1305,28 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .ph-panel{position:absolute;left:0;right:0;bottom:0;max-height:80vh;overflow-y:auto;box-sizing:border-box;padding:8px 16px 20px;background:#fff;
   border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(13,27,42,.25);color:#1a1a19;font:15px/1.35 "Segoe UI",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
 .ph-grip{width:40px;height:4px;margin:0 auto 8px;border-radius:2px;background:#c3cad3}
+/* Một lưới cho cả khung: lề 16px hai bên, nhãn bám lề trái, số bám lề phải. Thứ tự đọc: số cont, Thành tiền, phụ phí chưa tính, thông tin chuyến. */
 .ph-head{display:flex;align-items:center;gap:8px}
-.ph-name{flex:1 1 auto;min-width:0}
-.ph-title{margin:0;font:700 18px/1.25 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
-.ph-sub{color:#52514e;font-size:14px}
-.ph-close{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;padding:0;border:1px solid #d7dce3;border-radius:22px;background:#fff;color:#1a1a19;cursor:pointer}
-.ph-info{display:grid;grid-template-columns:104px minmax(0,1fr);gap:6px 10px;margin:12px 0}
-.ph-info dt{color:#52514e}.ph-info dd{margin:0;overflow-wrap:anywhere}
-.ph-line{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:6px;padding:5px 0}
-.ph-line>span:first-child{color:#52514e}.ph-line>span:nth-child(2){color:#3f3e3b}
-.ph-line.total{margin-top:2px;padding-top:8px;border-top:2px solid #1a1a19;font-size:17px;font-weight:700}
-.ph-line.total>span{color:#1a1a19}
-.ph-note{margin:10px 0 0;color:#3f3e3b;font-size:14px}
-.ph-desk{margin:6px 0 0;color:#52514e;font-size:14px}
-.ph-nav{display:flex;gap:8px;margin-top:16px}
-.ph-nav button{flex:1 1 0;min-height:44px;border:1px solid #7d8a98;border-radius:var(--radius-control);background:#fff;color:#1a1a19;font:inherit;font-weight:600;cursor:pointer}
-.ph-nav button:disabled{opacity:.45;cursor:default}
+.ph-title{flex:1 1 auto;min-width:0;margin:0;font:700 18px/1.25 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
+.ph-close{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin-right:-12px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:#1a1a19;cursor:pointer}
+.ph-sub{margin-top:-6px;color:var(--ink-2);font-size:14px}
+.ph-money{margin-top:12px}
+.ph-line{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:5px 0}
+.ph-line>span:first-child{flex:none;color:var(--ink-2)}.ph-line>span:last-child{min-width:0;text-align:right;overflow-wrap:anywhere}
+.ph-line.part{padding-left:16px}
+.ph-line.total{margin-top:4px;padding:8px 0;border-top:2px solid #1a1a19;font-size:22px;font-weight:700}
+.ph-line.total>span:first-child{color:inherit;font-size:15px}
+.ph-ask{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;margin:4px -16px 0;padding:4px 16px;background:var(--warning-soft);color:var(--warning);font-weight:600}
+.ph-ask small{display:block;font-size:14px;font-weight:400}
+.ph-ask b{flex:none;font-size:16px}
+.ph-note{margin:8px 0 0;color:#3f3e3b;font-size:14px}
+.ph-info{margin-top:8px}.ph-info:empty{display:none}
+.ph-money+.ph-ask[hidden]+.ph-note[hidden]+.ph-info{margin-top:0;padding-top:4px;border-top:1px solid var(--line-soft)}
+.ph-ask[hidden],.ph-note[hidden],.ph-nav[hidden]{display:none}
+.ph-nav{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.ph-nav button{display:flex;align-items:center;justify-content:center;width:64px;height:44px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:#fff;color:var(--accent-ink);cursor:pointer}
+.ph-nav button:disabled{opacity:.35;cursor:default}
+.ph-at{color:var(--ink-2);font-size:14px}
 .ph-close:focus-visible,.ph-nav button:focus-visible{outline:3px solid #1c5cab;outline-offset:2px}
 .ph-lock,.ph-lock body{overflow:hidden}
 
@@ -1317,7 +1342,7 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   #the-so .trip-card tr.columns>th:not(.ph-date):not(.ph-cont):not(.ph-amt),
   #the-so .trip-card tr.ph-row>td:not(.ph-date):not(.ph-cont):not(.ph-amt){display:none}
   #the-so .trip-card tr.columns{min-height:36px;background:#f3f5f8;border-bottom:1px solid #d7dce3}
-  #the-so .trip-card tr.columns>th{position:static;padding:0;border:0;background:none;color:#3f3e3b;font-size:14px;font-weight:700;text-align:left}
+  #the-so .trip-card tr.columns>th{position:static;height:auto;padding:0;border:0;box-shadow:none;background:none;color:#3f3e3b;font-size:14px;font-weight:700;text-align:left}
   #the-so .trip-card .ph-date{order:1}
   #the-so .trip-card .ph-cont{order:2}
   #the-so .trip-card .ph-amt{order:3;text-align:right}
@@ -1343,10 +1368,10 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   /* Dòng điều chỉnh và dòng cộng tháng: nhãn trái, số phải. */
   #the-so .trip-card tr.adjustment{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;min-height:44px;padding:0 12px;border-bottom:1px solid #e9ecf0}
   #the-so .trip-card tr.adjustment>td{display:block;padding:0;border:0;background:none}
-  #the-so .trip-card tr.subtotal{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:52px;padding:0 12px;background:#f3f5f8;border-top:2px solid #d7dce3}
-  #the-so .trip-card tr.subtotal>td{display:none;padding:0;border:0;background:none}
+  #the-so .trip-card tr.subtotal{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:44px;padding:0 12px;background:#f3f5f8;border-top:2px solid #d7dce3}
+  #the-so .trip-card tr.subtotal>td{display:none;height:auto;min-height:0;padding:0;border:0;background:none;box-shadow:none}
   #the-so .trip-card tr.subtotal>td:first-child,#the-so .trip-card tr.subtotal>td.amount-total{display:block}
-  #the-so .trip-card tr.subtotal>td.amount-total{font-size:17px;font-weight:700;color:#16324f}
+  #the-so .trip-card tr.subtotal>td.amount-total{font-size:16px;font-weight:700;color:#16324f}
   #the-so .trip-card tr.subtotal .add-month-adjustment,#the-so .trip-card tr.subtotal .subtotal-label{display:none}
   #the-so .trip-card tr.subtotal .ph-only{display:inline;font-weight:700}
   #the-so .trip-card tr:not(.columns):not(.ph-row):not(.adjustment):not(.subtotal):not(.month-body)>td{display:block;height:auto;min-height:0;padding:8px 12px;white-space:normal}
@@ -1364,39 +1389,67 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   #the-so .pay-list .pay-note>:not(.empty){display:inline;overflow:visible}
   #the-so .pay-list tr.pay-row>td.pay-reference{padding:0}
   #the-so .pay-list>tbody{display:block}
-  #the-so .pay-list tr.pay-row{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:10px;padding:6px 0;border-bottom:1px solid #e9ecf0}
+  #the-so .pay-list tr.pay-row{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:10px;padding:6px 0 4px;border-bottom:1px solid #e9ecf0}
+  #the-so .pay-list tr.pay-row:last-child{border-bottom:0}
   #the-so .pay-list tr.pay-row::after{content:"";order:3;flex-basis:100%}
   #the-so .pay-list tr.pay-row>td{display:block;height:auto;min-height:0;padding:0;border:0;border-bottom:0!important;background:none!important;text-align:left;white-space:normal}
-  #the-so .pay-list tr.pay-row>td.pay-start{order:1;flex:1 1 auto;min-height:32px;line-height:32px;font-size:15px}
-  #the-so .pay-list tr.pay-row>td.num{order:2;padding:0;min-height:32px;line-height:32px;text-align:right}
-  #the-so .pay-list tr.pay-row>td:not(.pay-start):not(.num){order:4;color:#52514e;font-size:14px}
+  #the-so .pay-list tr.pay-row>td.pay-start{order:1;flex:1 1 auto;min-height:28px;line-height:28px;font-size:15px}
+  #the-so .pay-list tr.pay-row>td.num{order:2;padding:0;min-height:28px;line-height:28px;text-align:right}
+  #the-so .pay-list tr.pay-row>td:not(.pay-start):not(.num){order:4;align-self:center;color:#52514e;font-size:14px}
   #the-so .pay-list tr.pay-row>td.pay-allocation{flex-basis:100%}
   #the-so .pay-list tr.pay-row>td:is(:empty,:has(>.own-month)){display:none}
-  /* Kẹp giấy và ⋯ (NUT-XOA-DONG-02) ở cuối dòng đầu, cạnh số tiền. */
-  #the-so .pay-list tr.pay-row>td.pay.pay-act{order:2;display:flex;align-items:center;min-height:32px;padding:0}
+  /* Kẹp giấy và ⋯ (NUT-XOA-DONG-02) ở cuối dòng dưới, để số tiền bám lề phải cùng các số khác của thẻ. */
+  #the-so .pay-list tr.pay-row>td.pay.pay-act{order:5;display:flex;align-items:center;min-height:32px;margin:0 -9px 0 auto;padding:0}
+  #the-so .pay-list tr.pay-row>td.pay-allocation{order:6}
   #the-so .pay-list .receipt-sum{font-size:16px;font-weight:700}
   #the-so .pay-list tr.void-summary,#the-so .pay-list tr.void-trace{display:block}
   #the-so .pay-list tr.void-summary>td,#the-so .pay-list tr.void-trace>td{display:block;height:auto;padding:6px 0}
   #the-so .pay-list .void-toggle{min-height:40px}
 }
 
-/* Nút trên Sổ dưới 760px (DIEN-THOAI-NUT-01): thẻ tháng, nút trên thanh chuyến và nút Ghi phiếu thu cao ít nhất 40px. */
+/* Khung màn Sổ khách dưới 760px (DIEN-THOAI-NUT-01, AUDIT-UX-1217): lề trang 16px, lề trong thẻ 12px, mọi số tiền bám lề phải của thẻ,
+   tiêu đề khối có số đếm ở dòng dưới và nút ở cuối dòng. Nút bấm cao ít nhất 40px. */
 @media (max-width:760px){
-  #the-so .month-chips{height:46px}
-  #the-so .month-chip,#the-so .month-empty{height:40px}
-  #the-so .month-chip.on{height:46px}
-  #the-so .trip-tools button,#the-so .trip-tools #refresh-data{width:40px;min-width:40px;height:40px;min-height:40px}
-  #the-so .trip-tools .vat-settings-open{width:auto}
-  /* Thanh chuyến có sáu nút (SO-GON-06 sửa đổi 4/12/2026): nút xuống hàng riêng dưới tiêu đề, không tràn khỏi khung. */
-  #the-so .trip-toolbar{flex-wrap:wrap;row-gap:8px}
-  #the-so .trip-tools{flex-basis:100%;margin-left:0}
-  /* Số phiếu ("· chưa có phiếu") xuống dưới tiêu đề để nút vẫn ở cùng hàng trên máy hẹp. */
-  #the-so .pay-head{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center}
+  /* Đầu sổ: tên khách và ⋯ ở dòng trên; dưới là nhãn bên trái, tổng còn nợ bên phải, số lớn nhất màn. */
+  .topbar:not(.expanded){padding:10px 0}
+  .book-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:8px 16px 10px}
+  .book-head .page-who{max-width:none;padding-left:36px}
+  .book-head .page-more{margin-right:-11px}
+  .book-head .head-item.total{grid-column:1/-1;justify-content:space-between;align-items:baseline;gap:12px;padding:0}
+  .book-head .head-item.total span{font-size:14px}
+  .book-head .head-item.total strong{font-size:22px;line-height:1.2}
+  #the-so .month-chips{height:45px;margin-bottom:-1px;padding-left:0}
+  #the-so .month-group{align-items:flex-start}
+  #the-so :is(.month-chip,.month-empty,.month-year){height:44px;align-self:flex-start}
+  #the-so .month-year{padding-left:1px;font-size:14px}
+  #the-so .month-chip.on{height:44px}
+  #the-so .month-stats{grid-template-rows:none;grid-auto-rows:minmax(34px,auto);padding:6px 12px}
+  #the-so .month-stats .month-end{min-height:44px;flex-flow:row nowrap;align-items:center;justify-content:space-between}
+  #the-so .month-stats .month-end b{font-size:18px}
+  #the-so .month-pay-slot{padding:8px 12px 4px;border-top:1px solid var(--line-soft)}
+  #the-so .ph-dot,#the-so .stt-order{display:none}
+  #the-so .pay-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;min-width:0;margin:0}
   #the-so .pay-head .pay-count{grid-area:2/1}
-  #the-so .pay-head .entry-open{grid-area:1/2/3/3;margin-left:0;height:44px;min-height:44px}
+  #the-so .pay-head .pay-count::first-letter{text-transform:uppercase}
+  #the-so .pay-head .entry-open{grid-area:1/2/3/3;margin:0;height:44px;min-height:44px;padding:0 12px}
+  /* Cột phí, VAT là việc của bảng đủ cột trên máy tính; ở đây bảng chỉ có ba cột. */
+  #the-so :is(.fee-cols-toggle,.fee-col-add,.vat-settings-open,.tools-sep){display:none}
+  #the-so .trip-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 12px}
+  #the-so .trip-toolbar h3>span{display:block}
+  #the-so .trip-tools{gap:0;margin:0 -11px 0 0}
+  #the-so .trip-tools button,#the-so .trip-tools #refresh-data{width:40px;min-width:40px;height:40px;min-height:40px}
   #the-so .price-strip button,#the-so .receipt-strip button{min-height:40px;padding:0 12px}
-  /* Điện thoại chỉ để xem (DIEN-THOAI-CHUYEN-01): không có ô Khác nên không có dấu góc, danh sách trả lời và nút đến cont. */
-  #the-so :is(.ps-next,.ps-list-open,.ps-key){display:none}
+  /* Cont có phụ phí cần xem: cả dải là một nút mở khung chi tiết của từng cont; trả lời thì ở máy tính (DIEN-THOAI-CHUYEN-01). */
+  #the-so .book-tasks{flex:1 1 100%}
+  #the-so .book-tasks>.ps-strip{flex:1 1 100%}
+  #the-so .ps-strip{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px}
+  #the-so .ps-strip>span:first-child{flex:1 1 auto}
+  #the-so :is(.ps-list-open,.ps-wide){display:none}
+  #the-so .ps-strip .ph-only{display:inline}
+  #the-so .ps-strip .ps-next{min-height:0;padding:0;border:0;background:none;text-decoration:none;white-space:nowrap}
+  #the-so .ps-strip .ps-next::before{content:"";position:absolute;inset:0}
+  #the-so .ps-strip .ps-next::after{content:" ›"}
+  #the-so .trip-card tr.ph-row:has(.ps-mark){background:linear-gradient(45deg,transparent 50%,var(--ps-mark) 50%) top right/11px 11px no-repeat}
 }
 
 /* Hộp Debit note dưới 760px (DIEN-THOAI-DEBIT-01): bản màn rộng hai cột (form 320px + cột kiểm/xem trước) bóp cột phải còn
@@ -1491,137 +1544,6 @@ td.is-saving,.info-edit.is-saving{color:#5b6b7d}
 .book-status-row .retry-command:hover{background:#fff5f5}
 @media (max-width:760px){.book-status-row{flex-wrap:wrap;padding:8px 12px}.book-status-row span{flex-basis:calc(100% - 30px)}
   .book-status-row .retry-command{min-height:40px;margin-left:30px}}
-/* Ô chat hỏi đáp (HOI-WEB-01): nút "Hỏi đáp" góc phải dưới và khung chat nổi. Trang nào nạp hoi-dap.js thì nạp file này.
-   Token khai cục bộ cùng giá trị với cong-no-theme.css, vì Sổ khách không nạp theme chung. Lớp nổi z-index 48: trên bảng,
-   dưới ngăn kéo (50–70) và hộp hỏi (80–95) của các trang. */
-.hoi-dap{
-  --hd-surface:#fff;--hd-line:#d7dce3;--hd-line-soft:#e9ecf0;--hd-head:#f3f5f8;
-  --hd-ink:#1a1a19;--hd-ink-2:#52514e;--hd-ink-3:#64625c;
-  --hd-accent:#2a78d6;--hd-accent-ink:#1c5cab;--hd-accent-soft:#eaf2fc;
-  --hd-critical:#c8322f;--hd-nav:#16324f;--hd-shadow:#1f293740;
-  --radius:10px;--radius-control:8px;
-  font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--hd-ink)
-}
-.hoi-dap [hidden]{display:none !important}
-.hoi-dap button{font:inherit;cursor:pointer}
-.hoi-dap :focus-visible{outline:2px solid var(--hd-accent);outline-offset:2px}
-
-.hoi-dap-nut{position:fixed;right:20px;bottom:20px;z-index:48;display:flex;align-items:center;gap:8px;height:48px;padding:0 20px 0 16px;
-  border:0;border-radius:999px;background:var(--hd-nav);color:#fff;font-weight:600;box-shadow:0 4px 14px var(--hd-shadow)}
-.hoi-dap-nut:hover{background:var(--hd-accent-ink)}
-.hoi-dap-nut svg{flex:none}
-/* Sổ khách: dòng "Đang lưu" nằm đúng góc này trong lúc ghi; nút nhường chỗ lên trên. */
-body:has(.book-status-row.is-saving) .hoi-dap-nut{bottom:72px}
-/* Nút nổi che góc phải dưới; cuối trang có khoảng trống cao bằng nút + lề dưới + 8px, cuộn hết thì dòng cuối (thường là
-   cột tiền, dòng tổng) nằm trên nút. Đặt ở body::after để luôn là phần tử cuối, kể cả khi trang thêm phần tử sau ô chat. */
-body:has(>.hoi-dap)::after{content:"";display:block;height:76px}
-/* Màn chọn khách của Sổ khách vừa khít màn hình, danh sách tự cuộn: đệm cuối trang ở đây chỉ sinh thanh cuộn thừa, nên đệm
-   đáy danh sách thay (đáy danh sách cách đáy màn 24px, nút cao 68px tính từ đáy: 44px chồng + 8px hở). */
-body.picker-home:has(>.hoi-dap)::after{content:none}
-body.picker-home:has(>.hoi-dap) #customer-list{padding-bottom:52px}
-
-/* Khung chat (HOI-WEB-01 mục 8, học cách bày của các bộ chat phổ biến: câu mình hỏi là bong bóng đậm bên phải, câu trả lời là thẻ
-   trắng trên nền xám nhạt, chờ có ba chấm, cuộn lên có nút về câu mới nhất). Phóng to: rộng tới 680px (dòng chữ không quá dài), cao gần hết màn. */
-.hoi-dap-khung{box-sizing:border-box;position:fixed;right:16px;bottom:16px;z-index:48;display:flex;flex-direction:column;width:420px;max-width:calc(100vw - 32px);
-  height:min(600px,calc(100vh - 32px));background:var(--hd-surface);border:1px solid var(--hd-line);border-radius:var(--radius);
-  box-shadow:0 12px 32px var(--hd-shadow);overflow:hidden}
-.hoi-dap-khung.is-to{width:min(680px,calc(100vw - 108px));height:calc(100vh - 32px)}
-.hoi-dap-dau{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 8px 8px 14px;background:var(--hd-surface);border-bottom:1px solid var(--hd-line)}
-.hoi-dap-huy-hieu{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--hd-accent-soft);color:var(--hd-accent-ink)}
-.hoi-dap-tieu-de{min-width:0;margin-right:auto}
-.hoi-dap-tieu-de h2{margin:0;font-size:16px;font-weight:700;line-height:1.3}
-.hoi-dap-phu{margin:0;color:var(--hd-ink-3);font-size:13px;line-height:1.35}
-.hoi-dap-nut-phu{flex:none;height:40px;padding:0 12px;border:1px solid transparent;border-radius:var(--radius-control);background:none;color:var(--hd-accent-ink);font-weight:600}
-.hoi-dap-nut-phu:hover{border-color:var(--hd-line);background:var(--hd-head)}
-.hoi-dap-nut-phu:disabled{color:var(--hd-ink-3);cursor:default;border-color:transparent;background:none}
-.hoi-dap-icon{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:var(--hd-ink-2)}
-.hoi-dap-icon:hover{background:var(--hd-line-soft);color:var(--hd-ink)}
-.hoi-dap-dong{font-size:22px;line-height:1}
-
-.hoi-dap-than{position:relative;flex:1;min-height:0;display:flex;background:var(--hd-head)}
-.hoi-dap-log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin}
-.hoi-dap-xuong{position:absolute;left:50%;bottom:12px;translate:-50% 0;display:grid;place-items:center;width:40px;height:40px;padding:0;
-  border:1px solid var(--hd-line);border-radius:50%;background:var(--hd-surface);color:var(--hd-ink-2);box-shadow:0 2px 8px var(--hd-shadow)}
-.hoi-dap-xuong:hover{color:var(--hd-accent-ink);border-color:var(--hd-accent)}
-
-.hoi-dap-mo-dau{color:var(--hd-ink-2)}
-.hoi-dap-mo-dau p{margin:0 0 6px}
-.hoi-dap-mo-dau .hoi-dap-chao{color:var(--hd-ink);font-size:16px;font-weight:600}
-.hoi-dap-mau{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.hoi-dap-mau button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 12px 8px 14px;
-  border:1px solid var(--hd-line);border-radius:var(--radius-control);background:var(--hd-surface);color:var(--hd-ink);text-align:left}
-.hoi-dap-mau button:hover{border-color:var(--hd-accent);background:var(--hd-accent-soft)}
-.hoi-dap-mau svg{flex:none;width:16px;height:16px;color:var(--hd-ink-3)}
-.hoi-dap-mau button:hover svg{color:var(--hd-accent-ink)}
-
-.hoi-dap-hoi-dong{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:2px;max-width:85%}
-.hoi-dap-hoi{padding:9px 14px;border-radius:var(--radius);background:var(--hd-nav);color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
-.hoi-dap-gio{color:var(--hd-ink-3);font-size:13px;font-variant-numeric:tabular-nums}
-.hoi-dap-dap{align-self:stretch;padding:12px 14px;border:1px solid var(--hd-line);border-radius:var(--radius);background:var(--hd-surface)}
-.hoi-dap-chu{overflow-wrap:anywhere}
-.hoi-dap-chu>*{margin:4px 0 0}
-.hoi-dap-chu>:first-child{margin-top:0}
-.hoi-dap-chu>.cach{margin-top:12px}
-.hoi-dap-chu ol,.hoi-dap-chu ul{padding-left:26px}
-.hoi-dap-chu li+li{margin-top:4px}
-.hoi-dap-chu li::marker{color:var(--hd-ink-3);font-variant-numeric:tabular-nums}
-.hoi-dap-chu strong{font-weight:700}
-.hoi-dap-tien{font-variant-numeric:tabular-nums;white-space:nowrap}
-.hoi-dap-ghi{margin:10px 0 0;padding:8px 0 0;border-top:1px solid var(--hd-line-soft);list-style:none;color:var(--hd-ink-3);font-size:13px;
-  line-height:1.45;overflow-wrap:anywhere}
-.hoi-dap-ghi li+li{margin-top:2px}
-.hoi-dap-viec{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
-.hoi-dap-viec a,.hoi-dap-viec button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--hd-line);
-  border-radius:var(--radius-control);background:var(--hd-surface);color:var(--hd-accent-ink);font-weight:600;text-decoration:none}
-.hoi-dap-viec a:hover,.hoi-dap-viec button:hover{border-color:var(--hd-accent);background:var(--hd-accent-soft)}
-.hoi-dap-viec svg{width:16px;height:16px}
-.hoi-dap-viec .hoi-dap-phieu{border-color:var(--hd-accent);color:var(--hd-accent)}
-/* Nút mở đúng chỗ bot đặt (HOI-LAM-01 mục 4): nhãn dài (tên sổ, tháng, cont) cắt bằng dấu …, đủ chữ ở title. */
-.hoi-dap-viec .hoi-dap-mo-cho{max-width:100%}
-.hoi-dap-mo-cho span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hoi-dap-mo-cho svg{flex:none}
-/* "Báo sai": việc phụ, nhẹ hơn "Mở trang" (không viền, chữ xám), nằm cuối hàng. Đã báo thì mờ, không đổi khi rê chuột. */
-.hoi-dap-viec .hoi-dap-bao{margin-left:auto;border-color:transparent;background:none;color:var(--hd-ink-2);font-weight:400}
-.hoi-dap-viec .hoi-dap-bao:hover{border-color:var(--hd-line);background:var(--hd-surface)}
-.hoi-dap-viec .hoi-dap-bao[aria-disabled="true"]{color:var(--hd-ink-3);cursor:default;border-color:transparent;background:none}
-.hoi-dap-bao .hoi-dap-quay{width:10px;height:10px}
-.hoi-dap-bao-loi{margin:6px 0 0;color:var(--hd-critical);font-size:13px}
-.hoi-dap-dap.loi{border-color:var(--hd-critical)}
-.hoi-dap-dap.loi .hoi-dap-chu{color:var(--hd-critical)}
-/* Đã thôi chờ: không phải lỗi, chỉ là ghi chú của chính người hỏi. */
-.hoi-dap-dap.thoi{border-style:dashed;background:none;color:var(--hd-ink-2)}
-
-/* Đang tra: ba chấm sáng lần lượt (trả lời thao tác gửi), số giây, nút Thôi chờ. Giảm chuyển động thì ba chấm đứng yên. */
-.hoi-dap-cho{display:flex;align-items:center;gap:10px;min-height:52px;padding-block:6px;color:var(--hd-ink-2)}
-.hoi-dap-cham{display:inline-flex;gap:4px}
-.hoi-dap-cham span{width:7px;height:7px;border-radius:50%;background:var(--hd-accent-ink);opacity:.3;animation:hoi-dap-cham 1.2s ease-in-out infinite}
-.hoi-dap-cham span:nth-child(2){animation-delay:.2s}
-.hoi-dap-cham span:nth-child(3){animation-delay:.4s}
-@keyframes hoi-dap-cham{0%,80%,100%{opacity:.3}40%{opacity:1}}
-.hoi-dap-cho-chu{font-variant-numeric:tabular-nums}
-.hoi-dap-thoi{margin-left:auto;height:36px;padding:0 12px;border:1px solid var(--hd-line);border-radius:var(--radius-control);background:var(--hd-surface);color:var(--hd-ink-2)}
-.hoi-dap-thoi:hover{border-color:var(--hd-ink-3);color:var(--hd-ink)}
-.hoi-dap-quay{display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid var(--hd-line);border-top-color:var(--hd-accent-ink);
-  border-radius:50%;vertical-align:-1px;animation:hoi-dap-quay 1s linear infinite}
-@keyframes hoi-dap-quay{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.hoi-dap-quay,.hoi-dap-cham span{animation:none}.hoi-dap-cham span{opacity:.6}}
-
-.hoi-dap-go{display:flex;align-items:flex-end;gap:8px;padding:12px;border-top:1px solid var(--hd-line);background:var(--hd-surface)}
-.hoi-dap-go textarea{flex:1;min-height:44px;max-height:132px;padding:10px 12px;border:1px solid var(--hd-line);border-radius:var(--radius-control);
-  font:inherit;color:inherit;resize:none;overflow-y:auto}
-.hoi-dap-go textarea:focus{border-color:var(--hd-accent);outline:none;box-shadow:0 0 0 3px var(--hd-accent-soft)}
-.hoi-dap-go textarea::placeholder{color:var(--hd-ink-3)}
-.hoi-dap-gui{height:44px;padding:0 18px;border:0;border-radius:var(--radius-control);background:var(--hd-accent-ink);color:#fff;font-weight:600}
-.hoi-dap-gui:hover{background:var(--hd-nav)}
-.hoi-dap-gui:disabled{background:var(--hd-line);color:var(--hd-ink-3);cursor:default}
-
-@media (max-width:600px){
-  .hoi-dap-nut{right:12px;bottom:12px}
-  body:has(>.hoi-dap)::after{height:68px}
-  .hoi-dap-khung,.hoi-dap-khung.is-to{inset:0;width:auto;max-width:none;height:auto;border:0;border-radius:0}
-  .hoi-dap-to{display:none}
-}
-@media print{.hoi-dap{display:none !important}body:has(>.hoi-dap)::after{content:none}}
 /* Băng "Web vừa có bản mới" (BAN-MOI-01, ban-moi.js). Góc dưới bên trái vùng trang như thông báo nổi của sổ, nhưng nằm
    dưới thông báo, hộp và ngăn kéo (z-index 40; menu trái 45, thông báo 70–95): tin về việc vừa làm luôn được thấy trước.
    Trang sổ và vài trang không nạp cong-no-theme.css nên màu khai biến cục bộ, cùng giá trị token (--accent, --accent-ink,

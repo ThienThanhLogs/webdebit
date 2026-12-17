@@ -187,7 +187,7 @@
     // SK-G5 (audit 25/11/2026): tháng chưa có phiếu nói một lần, đúng chỗ của "· 3 phiếu"; dòng dưới chỉ còn phiếu đã hủy, nếu có.
     const payCount = legacy.filter(line => line.receipt).length + receipts.filter(row => row.voided_by_event == null).length;
     const payBlock = `<tr class="month-pay"><td colspan="${columns.count()}"><div class="pay-block">`
-      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count">· ${payCount ? `${payCount} phiếu` : 'chưa có phiếu'}</span></div>`
+      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count"><i class="ph-dot">· </i>${payCount ? `${payCount} phiếu` : 'chưa có phiếu'}</span></div>`
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
       + '<colgroup><col class="pay-date-col"><col class="pay-method-col"><col class="pay-amount-col"><col class="pay-ref-col"><col class="pay-alloc-col"><col class="pay-act-col"></colgroup>'
       // SO-GON-08 (25): tiêu đề cột nói một lần cho cả bảng, dòng phiếu không lặp chữ "Trừ nợ".
@@ -202,7 +202,7 @@
     const jumbled = sheetStt.some((value, index) => index > 0 && value < sheetStt[index - 1]);
     const web = trips.filter(row => !row.deleted).length;
     const order = jumbled ? ` <span class="stt-order" title="Dòng xếp đúng thứ tự trên sổ gốc, STT cũng là số sổ gốc đã đánh. Bảng có đủ ${sttBase} dòng sổ gốc${web ? ` và ${web} chuyến trên web` : ''}.">· STT nhảy số theo sổ gốc, không thiếu dòng</span>` : '';
-    const heading = `<h3>Chuyến trong tháng <span>· ${sttBase + web} chuyến</span>${order}</h3>`;
+    const heading = `<h3>Chuyến trong tháng <span><i class="ph-dot">· </i>${sttBase + web} chuyến</span>${order}</h3>`;
     // SO-GON-07: tháng hiện tại hiện đủ cột phụ phí riêng, tháng cũ ẩn cột trống; bấm nút thì mọi tháng theo lựa chọn đó tới khi tải lại.
     // Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
     const feeToggle = !ctx.feeEmpty ? ''
@@ -317,8 +317,17 @@
   function showMonth(key) {
     if (!key || lastOpen === key) return false;
     selected = key;
+    keepMonth(key);
     redraw();
     return true;
+  }
+  // Tháng đang xem nằm trên địa chỉ để F5, Back hay gửi link vẫn đúng tháng. Tham số của đúng một chuyến thì bỏ: giữ lại thì lần
+  // mở sau theo tháng của chuyến đó, không theo tháng vừa chọn.
+  function keepMonth(key) {
+    const query = new URLSearchParams(location.search);
+    query.set('month', key);
+    for (const name of ['chuyen', 'nguon', 'cont', 'mo']) query.delete(name);
+    try { window.history.replaceState(window.history.state, '', `${location.pathname}?${query}`); } catch { /* trình duyệt chặn thì chỉ mất chỗ nhớ */ }
   }
   // Người bấm sang tháng khác (chip, "Xem T7/2026" của ?loc=): tháng đang xem còn ô gõ dở thì báo và đứng yên, trả về false.
   function goMonth(key) {

@@ -74,24 +74,31 @@
 
   const F = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
   // MH-01: fold hạ chữ thường, bỏ dấu, gộp ký tự lạ thành khoảng trắng — gõ "sau rieng bo" khớp "Sầu riêng · bộ".
-  const { fold, commodityText, customerLabel, customerLabels } = F;
+  const { customerRank, commodityText, customerLabel, customerLabels } = F;
   const unclassified = F.UNSORTED;
   const groupLabel = row => commodityText(row.commodity, row.transport_mode);
 
   // Nhóm theo mặt hàng + phương thức, nhóm xếp theo tên, "Chưa phân loại" cuối; trong nhóm giữ thứ tự server.
+  // Đang gõ thì khách khớp nhất đứng đầu (customerRank): nhóm có khách khớp nhất lên trước, trong nhóm cũng vậy.
   // found theo đúng thứ tự hiển thị để Enter mở dòng đầu tiên người dùng thấy.
   function groupCustomers(customers, query = '') {
-    const wanted = fold(query);
+    const typed = Boolean(query.trim());
+    const ranks = new Map();
     const groups = new Map();
     for (const row of customers) {
       const label = groupLabel(row);
-      const names = [row.name, row.display_name, row.label, ...(row.aliases ?? [])];
-      if (wanted && !names.some(name => fold(name).includes(wanted)) && !fold(label).includes(wanted)) continue;
+      if (typed) {
+        const rank = customerRank(query, [row.name, row.display_name, customerLabel(row), ...(row.aliases ?? [])], label);
+        if (rank === null) continue;
+        ranks.set(row, rank);
+      }
       if (!groups.has(label)) groups.set(label, { label, rows: [] });
       groups.get(label).rows.push(row);
     }
-    const ordered = [...groups.values()].sort((a, b) =>
-      (a.label === unclassified) - (b.label === unclassified) || a.label.localeCompare(b.label, 'vi'));
+    const byRank = (a, b) => (ranks.get(a) ?? 0) - (ranks.get(b) ?? 0);
+    if (typed) for (const group of groups.values()) group.rows.sort(byRank);
+    const ordered = [...groups.values()].sort((a, b) => (typed && byRank(a.rows[0], b.rows[0]))
+      || (a.label === unclassified) - (b.label === unclassified) || a.label.localeCompare(b.label, 'vi'));
     // Chưa khách nào có mặt hàng (DB chưa gán): danh sách phẳng như cũ, không hiện một nhóm "Chưa phân loại" thừa.
     return { groups: ordered, found: ordered.flatMap(group => group.rows),
       labelled: customers.some(row => row.commodity) };
@@ -203,7 +210,7 @@
         // Có gõ thì dòng đầu là dòng Enter sẽ mở; chưa gõ thì chưa dòng nào được tô.
         setActive(query ? links()[0] : null);
         document.querySelector('#customer-count').textContent = query && !found.length
-          ? `Không có khách nào khớp “${query}”`
+          ? 'Không tìm thấy khách'
           : query || listAll
             ? `${found.length} khách${found.length > shown.size ? ` · hiện ${shown.size}, gõ thêm để lọc` : ''}`
             : `${customers.length} khách · gõ tên để đổi khách`;
@@ -217,7 +224,7 @@
           event.preventDefault();
           const all = links(), at = all.findIndex(link => link.classList.contains('is-active'));
           setActive(all[at < 0 ? 0 : Math.min(all.length - 1, Math.max(0, at + (event.key === 'ArrowDown' ? 1 : -1)))]);
-        } else if (event.key === 'Enter') {
+        } else if (event.key === 'Enter' && !event.isComposing) {
           const target = list.querySelector('a.is-active');
           if (target) target.click();
         } else if (event.key === 'Escape' && !inPopover() && search.value) {   // trong hộp đổi khách, Esc đóng hộp (trình duyệt lo)

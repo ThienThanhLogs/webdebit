@@ -16,6 +16,8 @@
   let sheet = null;
   let openKey = null;
   let returnFocus = null;
+  // Đang xem lần lượt các cont có phụ phí cần xem (nút ở dải việc): { rows: [{ key, month }], at }. Null là đi theo từng chuyến như thường.
+  let asks = null;
 
   const card = () => root.querySelector?.('#the-so .trip-card') ?? null;
   const labelsOf = box => [...box.querySelectorAll('.ledger-head th')].map(th => th.textContent.trim());
@@ -60,7 +62,7 @@
         amount.insertAdjacentHTML('beforeend', `<span class="ph-tag ${status}">${TAGS[status]}</span>`);
       }
     }
-    box.querySelector('tr.subtotal > td')?.insertAdjacentHTML('afterbegin', '<span class="ph-only">Cộng tháng, bằng Phát sinh</span>');
+    box.querySelector('tr.subtotal > td')?.insertAdjacentHTML('afterbegin', '<span class="ph-only">Cộng tháng</span>');
     if (openKey) {
       const row = findRow(openKey);
       if (row) fill(row); else close(false);
@@ -72,8 +74,12 @@
     const at = name => labels.indexOf(name);
     const cells = [...row.cells];
     const unit = labels.findIndex(label => label === 'Đơn giá' || label === ctx.model.PACKAGE_PRICE);
-    const infos = labels.map((label, index) => [label, index]).filter(([label, index]) => index > 1 && index < unit && label !== 'Ngày chuyến')
-      .map(([label, index]) => `<dt>${escape(label)}</dt><dd>${escape(textOf(cells[index]))}</dd>`).join('');
+    // Thông tin chuyến (hãng tàu, shipper, tuyến): ô trống không chiếm dòng, nơi đi và nơi đến gộp một dòng.
+    const info = labels.map((label, index) => [label, index > 1 && index < unit && label !== 'Ngày chuyến' ? textOf(cells[index]) : '–'])
+      .filter(([, value]) => value !== '–');
+    const [from, to] = ['Nơi đi', 'Nơi đến'].map(name => info.find(([label]) => label === name)?.[1]);
+    const infos = (from && to ? [['Tuyến', `${from} → ${to}`], ...info.filter(([label]) => !/^Nơi đ/.test(label))] : info)
+      .map(([label, value]) => `<div class="ph-line"><span>${escape(label)}</span><span>${escape(value)}</span></div>`).join('');
     const status = statusOf(row);
     const last = labels.length - 1;
     // COT-CUOC-TAU-01: DV hải quan, Nội địa nằm trong Đơn giá: đứng ngay dưới Đơn giá, không có dấu cộng.
@@ -81,11 +87,10 @@
     const lines = labels.map((label, index) => [label, index]).filter(([, index]) => index >= unit);
     const money = [lines[0], ...lines.filter(([, index]) => inPrice(index)), ...lines.slice(1).filter(([, index]) => !inPrice(index))].map(([label, index]) => {
       const value = index === last && status ? TAGS[status] : textOf(cells[index]);
-      if (index === last) return `<div class="ph-line total"><span>=</span><span>${escape(label)}</span><span>${escape(value)}</span></div>`;
-      if (inPrice(index)) return `<div class="ph-line"><span></span><span>trong đó ${escape(label)}</span><span>${escape(value)}</span></div>`;
-      const minus = /^-\d/.test(value);
-      const sign = index === unit ? '' : minus ? '−' : '+';
-      return `<div class="ph-line"><span>${sign}</span><span>${escape(label)}</span><span>${escape(minus ? value.slice(1) : value)}</span></div>`;
+      if (index === last) return `<div class="ph-line total"><span>${escape(label)}</span><span>${escape(value)}${/\d$/.test(value) ? ' đ' : ''}</span></div>`;
+      if (index !== unit && value === '–') return '';   // phí trống: không chiếm dòng
+      if (inPrice(index)) return `<div class="ph-line part"><span>trong đó ${escape(label)}</span><span>${escape(value)}</span></div>`;
+      return `<div class="ph-line"><span>${escape(label)}</span><span>${escape(value.replace(/^-(?=\d)/, '−'))}</span></div>`;
     }).join('');
     const why = row.querySelector('.sheet-why')?.textContent.trim();
     const sheetTag = row.querySelector('.sheet-tag')?.textContent.replace(/^KHÁC:\s*/, '').trim();
@@ -96,11 +101,11 @@
           : sheetTag ? row.querySelector('.sheet-tag').dataset.note ?? ''
             : rowTag?.classList.contains('review') ? 'Đang chờ kiểm, chưa tính vào nợ.'
               : rowTag?.classList.contains('rejected') ? 'Đã loại, không tính vào nợ.' : '';
-    // Phụ phí phát sinh chưa có trong Thành tiền: màn hẹp không vẽ nhãn ở ô Khác nên nói ở đây.
-    const pending = row.querySelector('.ps-mark')?.dataset.note ?? '';
+    // Phụ phí phát sinh chưa có trong Thành tiền: màn hẹp không vẽ ô Khác nên có một dòng cam ngay dưới Thành tiền.
+    const ask = row.querySelector('.ps-mark')?.dataset;
     const stt = textOf(cells[0]);
-    return { title: textOf(cells[at('Số container')]), sub: `${stt === '–' ? 'Phí lẻ' : `Chuyến ${stt}`} · ${textOf(cells[at('Ngày chuyến')])}`,
-      infos, money, note: [note, pending].filter(Boolean).join(' ') };
+    return { infos, ask: ask ? `<span>${escape(ask.ask)}${ask.sub ? `<small>${escape(ask.sub)}</small>` : ''}</span><b>${escape(ask.sum)}</b>` : '', title: textOf(cells[at('Số container')]),
+      sub: `${stt === '–' ? 'Phí lẻ · ' : ''}${textOf(cells[at('Ngày chuyến')])}`, money, note };
   }
 
   function ensureSheet() {
@@ -109,15 +114,15 @@
     sheet.className = 'ph-sheet';
     sheet.hidden = true;
     sheet.innerHTML = '<div class="ph-veil" data-ph="close"></div><div class="ph-panel" role="dialog" aria-modal="true" aria-labelledby="ph-title">'
-      + '<div class="ph-grip" aria-hidden="true"></div><div class="ph-head"><div class="ph-name"><h2 id="ph-title" class="ph-title"></h2>'
-      + '<div class="ph-sub"></div></div><button type="button" class="ph-close" data-ph="close" aria-label="Đóng">'
+      + '<div class="ph-grip" aria-hidden="true"></div><div class="ph-head"><h2 id="ph-title" class="ph-title"></h2><button type="button" class="ph-close" data-ph="close" aria-label="Đóng">'
       + '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
-      + '</button></div><dl class="ph-info"></dl><div class="ph-money"></div><p class="ph-note"></p><p class="ph-desk">Sửa chuyến trên máy tính.</p>'
-      + '<div class="ph-nav"><button type="button" data-ph="prev">‹ Chuyến trước</button><button type="button" data-ph="next">Chuyến sau ›</button></div></div>';
+      + '</button></div><div class="ph-sub"></div><div class="ph-money"></div><div class="ph-ask" hidden></div><p class="ph-note"></p><div class="ph-info"></div>'
+      + '<div class="ph-nav"><button type="button" data-ph="prev" aria-label="Chuyến trước"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
+      + '<span class="ph-at" aria-live="polite"></span><button type="button" data-ph="next" aria-label="Chuyến sau"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>';
     sheet.addEventListener('click', event => {
       const act = event.target.closest('[data-ph]')?.dataset.ph;
       if (act === 'close') close(true);
-      else if (act === 'prev' || act === 'next') step(act === 'next' ? 1 : -1);
+      else if (act === 'prev' || act === 'next') (asks ? openAsk(asks.at + (act === 'next' ? 1 : -1)) : step(act === 'next' ? 1 : -1));
     });
     // Esc đóng khung ở bất kỳ đâu khi khung đang mở (tiêu điểm có thể đã rơi về trang khi nút vừa bấm bị tắt).
     document.addEventListener('keydown', event => {
@@ -139,8 +144,15 @@
     note.hidden = !view.note;
     const rows = [...card().querySelectorAll('tr.ph-row')];
     const index = rows.indexOf(row);
-    box.querySelector('[data-ph="prev"]').disabled = index <= 0;
-    box.querySelector('[data-ph="next"]').disabled = index < 0 || index >= rows.length - 1;
+    const at = asks ? asks.at : index, count = asks ? asks.rows.length : rows.length;
+    const ask = box.querySelector('.ph-ask');
+    ask.hidden = !view.ask;
+    ask.innerHTML = view.ask;
+    box.querySelector('.ph-at').textContent = `${asks ? 'Cần xem' : 'Chuyến'} ${at + 1}/${count}`;
+    box.querySelector('.ph-nav').hidden = count < 2;
+    const [prev, next] = ['prev', 'next'].map(name => box.querySelector(`[data-ph="${name}"]`));
+    prev.disabled = at <= 0;
+    next.disabled = at < 0 || at >= count - 1;
     if (!box.hidden && document.activeElement?.disabled) box.querySelector('.ph-close').focus();
     openKey = keyOf(row) ?? `index:${index}`;
   }
@@ -153,7 +165,27 @@
     sheet.querySelector('.ph-close').focus();
   }
 
+  // Mở khung của cont thứ `at` trong các cont cần xem, sang đúng tháng của cont đó trước. Không thấy hàng thì đóng khung, trả false.
+  function openAsk(at) {
+    const item = asks?.rows[at];
+    if (!item) return false;
+    openKey = null;   // hàng đang mở thuộc tháng cũ: không để lần vẽ sang tháng mới coi là mất hàng mà đóng khung
+    ctx.showMonth(item.month);
+    const row = root.querySelector(`tr.ph-row[data-row="${CSS.escape(item.key)}"]`);
+    if (!row) { close(false); return false; }
+    asks.at = at;
+    row.scrollIntoView({ block: 'center' });
+    if (sheet && !sheet.hidden) { returnFocus = row; fill(row); } else open(row);
+    return true;
+  }
+  function phoneAsks(rows) {
+    if (!narrow()) return false;
+    asks = { rows, at: 0 };
+    return openAsk(0);
+  }
+
   function close(back) {
+    asks = null;
     if (!sheet || sheet.hidden) { openKey = null; return; }
     sheet.hidden = true;
     openKey = null;
@@ -184,5 +216,5 @@
   root.addEventListener('keydown', intercept, true);
   media?.addEventListener?.('change', () => { if (!narrow()) close(false); });
 
-  Object.assign(ctx, { phoneAfterRender });
+  Object.assign(ctx, { phoneAfterRender, phoneAsks });
 };

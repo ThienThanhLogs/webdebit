@@ -9,7 +9,6 @@
 <link rel="stylesheet" href="cong-no-theo-thang.css">
 <link rel="stylesheet" href="presence.css">
   <link rel="stylesheet" href="app-nav.css">
-<link rel="stylesheet" href="hoi-dap.css">
 <link rel="stylesheet" href="ban-moi.css">
 </head>
 <body data-presence="cong-no-theo-thang">
@@ -27,21 +26,23 @@
   </section>
 
   <div id="error" role="alert" hidden></div>
-  <div class="toolbar">
+  <div class="toolbar" id="toolbar">
     <div class="years" role="group" aria-label="Chọn năm">
       <button id="year-prev" type="button" aria-label="Năm trước">‹</button>
       <span class="cur" id="year-cur">—</span>
       <button id="year-next" type="button" aria-label="Năm sau">›</button>
     </div>
+    <button type="button" class="more-filters" id="more-filters" aria-expanded="false" aria-controls="filters">Lọc, sắp xếp<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button>
+    <div class="filters" id="filters">
     <select id="commodity" aria-label="Lọc mặt hàng"><option value="">Tất cả mặt hàng</option></select>
-    <select id="sort" aria-label="Thứ tự khách"><option value="group">Nhóm theo mặt hàng</option><option value="debt">Nợ nhiều nhất · mọi năm</option><option value="year">Nợ nhiều nhất · năm đang chọn</option></select>
+    <select id="sort" aria-label="Thứ tự khách"><option value="group">Nhóm theo mặt hàng</option><option value="debt">Nợ nhiều nhất</option><option value="year">Nợ nhiều nhất trong năm</option></select>
     <label><input type="checkbox" id="only-open"> Chỉ khách còn nợ</label>
     <label title="Có ít nhất một tháng khác 0 trong năm đang chọn, kể cả tháng trả thừa và các tháng bù nhau thành 0"><input type="checkbox" id="only-year"> <span id="only-year-text">Có số dư trong năm</span></label>
-    <span class="legend" aria-hidden="true"><span>ít</span><i style="background:var(--heat-1)"></i><i style="background:var(--heat-3)"></i><i style="background:var(--heat-5)"></i><i style="background:var(--heat-6)"></i><span>nhiều</span><i style="background:var(--credit-soft);margin-left:12px"></i><span>trả thừa</span></span>
+    </div>
+    <div class="filter-result" id="filter-result" role="status" hidden></div>
   </div>
   <div class="age-pick" id="age-pick" role="status" hidden></div>
   <p class="seen-gone" id="seen-gone" role="status" hidden></p>
-  <div class="filter-result" id="filter-result" role="status" hidden></div>
   <div class="table-wrap">
     <table class="heat" aria-label="Ma trận công nợ còn lại: khách theo 12 tháng của năm đang chọn">
       <colgroup><col class="c-khach"><col span="12"><col class="c-total" span="2"></colgroup>
@@ -51,7 +52,8 @@
     </table>
   </div>
   <div class="phone-list" id="phone-list" aria-label="Công nợ theo khách"></div>
-  <p class="recon" id="recon" role="status">Đang tải số liệu…</p>
+  <div class="table-end"><p class="recon" id="recon" role="status">Đang tải số liệu…</p>
+    <span class="legend" aria-hidden="true">Nợ ít<i style="background:var(--heat-1)"></i><i style="background:var(--heat-3)"></i><i style="background:var(--heat-5)"></i><i style="background:var(--heat-6)"></i>nợ nhiều<i class="over"></i>trả thừa</span></div>
   <p class="rule-note">Bấm ô để xem chi tiết tháng. Mọi khách có tháng còn số dư ở bất kỳ năm nào đều hiện, kể cả tổng bằng 0. Số trong ngoặc, ví dụ (65), là khách trả trước hoặc tháng trả thừa; dòng Trừ: khách trả trước đặt riêng như sổ kế toán, không bù vào Phải thu; thu phân bổ theo tháng, không theo container.</p>
 </main>
 
@@ -74,8 +76,5 @@
   <script src="app-nav.js"></script>
 <script src="cong-no-theo-thang.js"></script>
 <script src="presence.js"></script>
-<script src="hoi-dap-chu.js"></script>
-<script src="hoi-dap-chung.js"></script>
-<script src="hoi-dap.js"></script>
 </body>
 </html>

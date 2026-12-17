@@ -27,7 +27,9 @@
   /* Nền tô vàng của dòng ?loc= (so-khach-v7.css .loc-hit) và của chuyến mới chờ duyệt: mục tương ứng trên thanh việc cùng màu. */
   --hit:#fff1c2;--hit-line:#e3c98f;--new:#fff1ad;--new-line:#d9b84a;
   /* Dấu góc ô "có phụ phí phát sinh cần xem" (PS-O-KHAC-01): cam đậm hơn nền cột phí để thấy được dấu 11px. */
-  --ps-mark:#c2570c}
+  --ps-mark:#c2570c;
+  /* Số bảng chi phí có mà sổ chưa tính khách: nhạt hơn số đã tính (--col-fee-ink), vẫn đủ 4,5:1 trên nền cột phí và nền hỏi. */
+  --ps-suggest:#776d5c}
 body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
 #app{padding:0 16px 24px}
 .topbar{position:fixed;inset:var(--banner) auto 0 0;width:76px;height:auto;padding:8px 0 10px;background:#16324f;display:flex;flex-direction:column;align-items:stretch;gap:0;z-index:55}
@@ -48,7 +50,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .topbar .picker-open{min-height:48px}
 .topbar>nav a span,.picker-open span{position:static;width:auto;height:auto;max-width:none;overflow:visible;clip-path:none;white-space:normal;font-size:13px;font-weight:600;line-height:1.15;text-align:center;text-wrap:balance}
 .topbar>nav a.active{--ring:#2a5179;background:#2a5179;color:#fff}.topbar>nav a:hover,.picker-open:hover{--ring:#21405f;background:#21405f;color:#fff}
-.topbar.expanded{width:240px;box-shadow:6px 0 24px #0d1b2a40}.topbar.expanded .brand{display:block;padding:0 16px}
+.topbar.expanded{width:240px}
 .topbar.expanded>nav a,.topbar.expanded .picker-open{flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;margin:0 8px}
 .topbar.expanded>nav a span,.topbar.expanded .picker-open span{font-size:15px;white-space:nowrap;max-width:none}
 /* Số "sổ còn việc" trên mục Quản trị: cùng chỗ, cùng màu với app-nav.css (app-nav.js đếm). */
@@ -230,7 +232,12 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
   body{padding-left:0}
   .topbar:not(.expanded){position:absolute;bottom:auto;width:60px;padding:6px;background:transparent}
   .topbar:not(.expanded)>:not(.nav-toggle:first-child){display:none}
-  .topbar:not(.expanded)>.nav-toggle:first-child{width:48px;margin:0}
+  .topbar:not(.expanded)>.nav-toggle:first-child{width:48px;margin:0;color:var(--ink)}
+  /* Menu mở giống app-nav.css (17/12/2026): không tên web, ☰ thẳng cột biểu tượng, phần trang còn lại tối đi, chạm vào đó thì đóng. */
+  .topbar .presence:empty{display:none}
+  .topbar.expanded::after{content:"";position:fixed;inset:0 0 0 240px;background:var(--scrim)}
+  .topbar>.nav-toggle:first-child:hover{background:transparent}
+  .topbar.expanded>.nav-toggle:first-child{width:48px;margin:0 0 2px 9px}
   .book-head{padding-top:4px;padding-left:64px;padding-bottom:6px}
   .book-head .head-item.total{order:3;flex:1 0 100%;flex-direction:row;align-items:baseline;gap:8px;padding:0 0 0 3px;border:0}
 }

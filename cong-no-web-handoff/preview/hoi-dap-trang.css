@@ -1,8 +1,8 @@
 /* Trang Hỏi đáp (HOI-MAN-01): kiểu khung chat AI nền sáng, theo bản người dùng chốt 5/12/2026 ("Chốt chat sáng"). Lúc trống là
    màn chào giữa trang (câu hỏi lớn, ô gõ bo tròn, gợi ý dạng viên thuốc); hỏi rồi thành cột chat giữa rộng tối đa 760px: câu hỏi
    là bong bóng bên phải, câu trả lời là chữ thẳng trên nền trắng, không khung. Màu theo cả web (6/12/2026, người dùng chê trang
-   "tự nhiên đổi màu, đơn sắc"): menu xanh như mọi trang (app-nav.css); xám ngả xanh và màu nhấn của cong-no-theme.css, nhấn ở cùng
-   chỗ như khung nổi (hoi-dap.css): nút gửi, Cuộc mới, Mở trang, viền ô gõ khi gõ, ô biểu tượng, câu mình hỏi, dòng đang chọn.
+   "tự nhiên đổi màu, đơn sắc"): menu xanh như mọi trang (app-nav.css); xám ngả xanh và màu nhấn của cong-no-theme.css, nhấn ở
+   nút gửi, Cuộc mới, Mở trang, viền ô gõ khi gõ, ô biểu tượng, câu mình hỏi, dòng đang chọn.
    Biến --hdt-* khai ở .hdt trỏ vào token; hoi-dap-man.css, hoi-dap-ghim.css, hoi-dap-lenh.css dùng chung. */
 html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
 .hdt{
@@ -96,7 +96,7 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
   color:var(--ink-2);font-size:14px;white-space:nowrap}
 .hdt-ghost:hover:not(:disabled){background:var(--hdt-hover);color:var(--ink)}
 .hdt-ghost:disabled{color:var(--ink-3);cursor:default}
-/* Cuộc mới: việc duy nhất trên thanh đầu, chữ màu nhấn như "Câu mới" của khung nổi. */
+/* Cuộc mới: việc duy nhất trên thanh đầu, chữ màu nhấn. */
 .hdt-dau .hdt-ghost{font-weight:600}
 .hdt-dau .hdt-ghost:not(:disabled){color:var(--accent-ink)}
 .hdt-cuon{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
@@ -108,7 +108,7 @@ html:has(body.hdt-body),body.hdt-body{background:var(--surface)}
   border:1px solid var(--hdt-compose);border-radius:50%;background:var(--surface);color:var(--ink-2);box-shadow:var(--hdt-shadow)}
 .hdt-xuong:hover{border-color:var(--accent);color:var(--accent-ink)}
 
-/* Câu hỏi: bong bóng xanh nhạt bên phải (câu của mình có màu, như bong bóng xanh đậm của khung nổi); giờ hỏi dưới, chữ nhỏ. */
+/* Câu hỏi: bong bóng xanh nhạt bên phải (câu của mình có màu); giờ hỏi dưới, chữ nhỏ. */
 .hdt-hoi-dong{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:3px;max-width:82%}
 .hdt-hoi{padding:9px 16px;border-radius:calc(var(--radius) * 2);background:var(--hdt-bubble);white-space:pre-wrap;overflow-wrap:anywhere}
 .hdt-gio{color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums}

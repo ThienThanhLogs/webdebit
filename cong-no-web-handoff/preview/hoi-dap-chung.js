@@ -1,6 +1,6 @@
-/* Phần chung của Hỏi đáp (HOI-WEB-01, HOI-MAN-01): phiên hỏi và cách vẽ chữ trả lời, cho khung nổi (hoi-dap.js) và trang
- * Hỏi đáp (hoi-dap-trang.js). Hai nơi đọc cùng một phiên trong sessionStorage của tab, nên mở trang Hỏi đáp từ khung nổi (hay
- * quay lại trang khác) vẫn là một cuộc hỏi: lịch sử 30 dòng, câu đang tra vẫn nhận được trả lời. Đóng tab là hết.
+/* Phần chung của trang Hỏi đáp (HOI-WEB-01, HOI-MAN-01): phiên hỏi và cách vẽ chữ trả lời (hoi-dap-trang.js và các phần của nó).
+ * Phiên nằm trong sessionStorage của tab, nên sang trang khác rồi quay lại vẫn là một cuộc hỏi: lịch sử 30 dòng, câu đang tra vẫn
+ * nhận được trả lời. Đóng tab là hết. Khung chat nổi ở mọi trang đã bỏ 17/12/2026 (AUDIT-UX-1217): Hỏi đáp vào từ menu.
  *
  * Câu hỏi đi qua API (POST /api/v7/hoi) tới bộ não bot hỏi đáp trên máy chủ; phiên hỏi lại kết quả theo mã
  * (GET /api/v7/hoi/tra-loi), mỗi lượt máy chủ chờ tối đa 15 giây. "Thôi chờ" ngừng hỏi lại câu đang tra và hủy lượt đang chờ;
@@ -13,7 +13,7 @@
  * Bước tra (6/12/2026): lượt hỏi lại gửi số bước đã thấy (`&buoc=N`); bot gọi công cụ mới thì máy chủ trả ngay danh sách tên công
  * cụ, trang hiện dần "Tìm sổ khách", "Xem nợ của khách"… như khung chat của Claude Code. `buocTen` đổi tên công cụ ra lời thường.
  * Phần nghĩ (HOI-MAN-01 mục 6): lượt hỏi lại gửi thêm số đoạn nghĩ đã thấy (`&nghi=M`); câu đang tra và câu trả lời giữ các đoạn
- * { sau, chu } (chữ đã che số ở máy chủ) để trang Hỏi đáp xen giữa các bước (hoi-dap-nghi.js); khung nổi không vẽ.
+ * { sau, chu } (chữ đã che số ở máy chủ) để trang Hỏi đáp xen giữa các bước (hoi-dap-nghi.js).
  *
  * Chữ trả lời luôn gán bằng textContent, không HTML: hoi-dap-chu.js chỉ tách chữ thành đoạn, danh sách và số tiền in đậm.
  * Cần cong-no-net.js và hoi-dap-chu.js nạp trước. Mỗi lần phiên đổi (câu mới, câu trả lời, lỗi) thì gọi các hàm đã đăng ký `on`;
@@ -81,17 +81,17 @@ globalThis.HoiDapChung = (() => {
   const thumbs = new WeakMap();
   let lastImage = null;
 
-  // `open`, `big`: khung nổi mở không, phóng to không (trang Hỏi đáp không dùng). `pending`: câu đang tra { question, at, ma, buoc, nghi }.
+  // `pending`: câu đang tra { question, at, ma, buoc, nghi }.
   // `cuoc`: mã cuộc đang hỏi, null khi chưa hỏi câu nào (câu đầu đặt mã mới).
   function load() {
     try {
       const saved = JSON.parse(sessionStorage.getItem(KEY));
       if (saved && Array.isArray(saved.items)) {
-        return { open: saved.open === true, big: saved.big === true, items: saved.items.slice(-MAX_ITEMS), pending: saved.pending ?? null,
+        return { items: saved.items.slice(-MAX_ITEMS), pending: saved.pending ?? null,
           cuoc: CHAT.test(saved.cuoc ?? '') ? saved.cuoc : null };
       }
     } catch { /* sessionStorage tắt hoặc dữ liệu hỏng: bắt đầu trống */ }
-    return { open: false, big: false, items: [], pending: null, cuoc: null };
+    return { items: [], pending: null, cuoc: null };
   }
 
   // Mã cuộc mới: 8 byte ngẫu nhiên viết hex. Chỉ để nhận ra cuộc của chính login này trên máy chủ, không phải bí mật.
@@ -166,7 +166,7 @@ globalThis.HoiDapChung = (() => {
   const anhCua = item => thumbs.get(item) ?? null;
   const anhCuoi = () => lastImage;
 
-  // Mức model quản lý chọn trên trang Hỏi đáp (hoi-dap-quan-ly.js, HOI-MAN-01 mục 8); khung nổi không nạp file đó: "Thường".
+  // Mức model quản lý chọn trên trang Hỏi đáp (hoi-dap-quan-ly.js, HOI-MAN-01 mục 8).
   function tier() {
     const chosen = globalThis.HoiDapQuanLy?.muc?.();
     return chosen ? { model: chosen } : {};
@@ -339,5 +339,5 @@ globalThis.HoiDapChung = (() => {
 
   return { state, save, on: listener => listeners.add(listener), onStep: listener => stepListeners.add(listener), send, giveUp, startOver,
     openChat, flag, flagging, start, waitingSeconds, buocTen, cleanSteps, cleanThinks, cleanDrafts, cleanOpens, moPhieu, el, textNode, anhCua, anhCuoi,
-    LINK, MAX_QUESTION, CHAT };
+    LINK, CHAT };
 })();

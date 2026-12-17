@@ -24,7 +24,7 @@ Không làm trên điện thoại: sửa ô, xóa dòng, duyệt chuyến, thêm
    - "Sửa chuyến trên máy tính.";
    - nút Chuyến trước / Chuyến sau (theo thứ tự hàng trên bảng), nút Đóng; Esc hoặc bấm nền tối cũng đóng.
 4. Sổ tự tải lại khi khung đang mở: khung đọc lại hàng cùng khóa; hàng không còn thì đóng.
-5. Dòng điều chỉnh: nhãn và số tiền. Dòng cộng: "Cộng tháng, bằng Phát sinh" và số tổng.
+5. Dòng điều chỉnh: nhãn và số tiền. Dòng cộng: "Cộng tháng" và số tổng (đến 17/12/2026 ghi "Cộng tháng, bằng Phát sinh").
 
 ## Dữ liệu
 

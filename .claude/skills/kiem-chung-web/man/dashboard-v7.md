@@ -10,6 +10,7 @@ Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-0
 - Bảng "Khách cần đòi trước": hàng chip mức rủi ro (Rủi ro cao, Theo dõi, Không quá hạn, Khách mới), 10 dòng đầu, nút "Hiện cả N khách", bấm tên cột để xếp; tên cột ghim ở mép trên khi cuộn (trừ khung 701–1009px).
 - Lọc chồng: bấm ô hạn trả, dòng mặt hàng, chip mức rủi ro, chip Khách mới; mỗi lọc có chip để bỏ (dấu ×), dòng tổng trên bảng cộng mọi khách khớp, nút "Xóa tất cả bộ lọc"; dải đầu, thẻ tháng, khối mặt hàng tính lại theo phạm vi.
 - Bộ chọn tháng ở thanh đầu trang: lọc cả trang theo một tháng; bảng thành sổ tháng (nợ đầu tháng, phát sinh, đã thu, còn nợ cuối tháng), có cả sổ đã hết nợ.
+- Điện thoại (từ 700px trở xuống, AUDIT-UX-1217): mỗi thẻ là nhãn trái, số phải; năm nhóm hạn trả là năm dòng dưới Trong hạn và Quá hạn; đang lọc gì nằm ở dải viên có ✕ ghim trên cùng (`.dt-filters`), không có nhãn phạm vi ở từng khối; lọc tháng thì tên khách một dòng, ba số ở dòng dưới. Test: `test-v7-dashboard-browser.js`.
 - Trang khóa mọi lọc khi số từng khách không khớp tổng của máy chủ, và ghi "Số từng khách chưa khớp tổng".
 
 ## Vào bằng đường nào
@@ -18,7 +19,7 @@ Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-0
 - Địa chỉ giữ bộ lọc: `?han=` nhóm hạn trả (0–4), `?muc=` mức rủi ro, `?mh=` mặt hàng, `?moi=1` khách mới, `?xep=` cột xếp, `?thang=yyyy-mm` tháng.
 - Lọc hạn trả: bấm ô nhóm (5 ô dưới Còn phải thu) hoặc một đoạn của thanh. Lọc mặt hàng: bấm một dòng ở khối mặt hàng. Lọc mức rủi ro: bấm chip trên bảng.
 - Lọc tháng: nút có chữ "Tất cả tháng" ở thanh đầu trang, mở bảng 12 tháng; hai nút ‹ › lùi và tiến một tháng; × bỏ lọc.
-- Mở sổ một khách: bấm dòng trong bảng (sang Sổ khách, có `&month=` khi đang lọc tháng). Bấm Quay lại của trình duyệt thì về đúng dòng đó, dòng tô nền khoảng 3 giây. Sang Công nợ theo tháng: nút lịch trên đầu bảng. Việc cần làm: viên chuyến chưa giá.
+- Mở sổ một khách: bấm dòng trong bảng (sang Sổ khách, có `&month=` khi đang lọc tháng). Bấm Quay lại của trình duyệt thì về đúng dòng đó, dòng tô nền khoảng 3 giây. Sang Công nợ theo tháng: nút lịch trên đầu bảng; đang lọc thì trang đó mở đúng các khách đang hiện, có viên tên bộ lọc và ✕ để bỏ (AUDIT-UX-1217). Việc cần làm: viên chuyến chưa giá.
 
 ## Ảnh chụp giao diện
 

@@ -20,6 +20,8 @@ Màn rộng không đổi.
 
 ## Hiệu lực và giới hạn
 
+**Sửa đổi 17/12/2026** ([`AUDIT-UX-1217`](audit-ux-1217.md) mục 4): đầu trang Tổng quan một hàng tên trang với nút tải về, làm mới; ô chọn tháng chiếm hàng dưới. Cùng ngày, mục 7 của quyết định đó sắp lại cả màn: thay "ba viên số" ở mục 1 bằng các dòng nhãn và số của thẻ Còn phải thu; khách vẫn ba cột.
+
 **Sửa đổi 17/12/2026:** mục 2 (Tình hình) bỏ cùng thẻ đó theo [`BO-THE-KHACH-01`](bo-the-khach-01.md).
 
 ĐÃ CHỐT. Ngoài phạm vi: bảng chi tiết theo bảng kê ([`SO-CHI-TIET-01`](so-chi-tiet-01.md)), ma trận theo tháng vẫn là bảng cuộn ngang (chỉ mở sẵn ở tháng hiện tại), nút nhỏ hơn 40px ở Công nợ theo tháng và Bảng thu.
