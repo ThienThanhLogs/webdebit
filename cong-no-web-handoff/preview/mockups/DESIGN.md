@@ -158,6 +158,10 @@ Tóm ngày 5/12/2026 từ code Sổ khách đang chạy (`preview/so-khach-v7-*.
    - Dùng khi: một ô trong bảng số có việc chờ người trả lời, nhiều dòng cùng có, và số trong ô phải giữ nguyên để cột cộng ra đúng tổng.
    - Không dùng khi: cả dòng có vấn đề (nhãn cạnh số cont, nền dòng); lỗi vừa gõ (hiện tại ô, mẫu 1); câu hỏi chặn việc đang làm (mẫu 2).
    - Bắt buộc: dấu không chiếm chỗ của số; cả ô bấm được, có `aria-label` đủ câu hỏi; chú thích rê chuột chỉ là lối xem nhanh, mọi chữ trong đó cũng có ở hộp và danh sách; đầu trang có câu đếm kèm dấu làm chú giải và "Xem danh sách"; trả lời trong danh sách thì tiêu điểm sang dòng kế, không vào nút.
+7. **Công thức của ô** (`so-khach-v7-cong-thuc-ui.js`, kiểu `.calc-box`, `.calc-src`)
+   - Dùng khi: một ô trong bảng số là kết quả máy tính từ các ô cùng hàng, người xem cần biết nó từ đâu ra.
+   - Không dùng khi: ô người gõ (mẫu 1); phép tính đã bày sẵn trên màn (khối nợ đầu tháng, phát sinh, khách trả); số không cộng ra được từ các ô đang thấy (nói thẳng là số ghi sẵn).
+   - Bắt buộc: một dòng, ngay dưới ô, không che hàng đang xem; mỗi số cùng màu với viền ô nguồn, màu ô đang chọn để riêng; tên ô nguồn có trong chữ cho trình đọc màn hình; chỉ hiện khi cộng lại đúng số đang có; không bắt chuột.
 
 ## Cấu trúc 3 trang (đề xuất)
 
