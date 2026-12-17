@@ -165,15 +165,15 @@ body.bc{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
   .bc .grouped .left>span:not(.wide){display:block}
   .bc .grouped .fam,.bc .grouped>:is(tbody,tfoot)>tr>[data-name]{grid-row:2;color:var(--ink-m);font-size:14px;font-weight:400;white-space:normal}
   .bc .grouped .fam:empty{display:none}
-  .bc [data-name]::before{content:attr(data-name) " "}
-  .bc .see{grid-column:1/-1}
-  .bc .see:not(:has(.chip)){display:none}
-  .bc .cust-btn{position:relative;display:block;padding:0;font-size:15px;overflow-wrap:anywhere}
-  .bc .cust-btn .who{margin-right:4px}
-  .bc .cust-btn .caret{position:absolute;left:-18px;top:6px}
-  .bc .cust-btn::after{content:"";position:absolute;inset:-10px 0 -30px -34px}
+  .bc :is(.grouped,.priced) [data-name]::before{content:attr(data-name) " "}
+  .bc .grouped .see{grid-column:1/-1}
+  .bc .grouped .see:not(:has(.chip)){display:none}
+  .bc .grouped .cust-btn{position:relative;display:block;padding:0;font-size:15px;overflow-wrap:anywhere}
+  .bc .grouped .cust-btn .who{margin-right:4px}
+  .bc .grouped .cust-btn .caret{position:absolute;left:-18px;top:6px}
+  .bc .grouped .cust-btn::after{content:"";position:absolute;inset:-10px 0 -30px -34px}
 
-  .bc tr.trips,.bc tr.trips>td{display:block}
+  .bc .grouped tr.trips,.bc .grouped tr.trips>td{display:block}
   .bc .grouped>tbody>tr.trips>td{padding:0 16px 12px;background:var(--accent-soft)}
   .bc .trips-box{padding:4px 12px 12px}
   .bc .priced tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--line-soft)}

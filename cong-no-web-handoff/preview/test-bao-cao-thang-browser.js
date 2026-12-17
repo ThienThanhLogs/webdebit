@@ -389,7 +389,12 @@ test('Báo cáo tháng trên điện thoại và máy tính bảng: không cuộ
     assert.match(page.url(), /lech=1/);
   }, { viewport: { width, height: 780 }, query: '?month=2026-12' });
   // Báo cáo còn cột Sheet (tháng cũ): bảng bảy cột vuốt trong khung của nó, trang không cuộn ngang.
-  await withPage({}, async page => assert.equal((await sideScroll(page))[0], 0), { viewport: { width: 390, height: 780 } });
+  await withPage({}, async page => {
+    assert.equal((await sideScroll(page))[0], 0);
+    const lefts = row => page.locator(row).first().evaluate(node => [...node.children].map(cell => Math.round(cell.getBoundingClientRect().left)));
+    assert.deepEqual(await lefts('tr.cust'), await lefts('.cust-table thead tr'), 'bảy ô thẳng bảy tiêu đề');
+    assert.equal(await page.locator('tr.cust [data-name]').first().evaluate(node => getComputedStyle(node, '::before').content), 'none');
+  }, { viewport: { width: 390, height: 780 } });
 });
 
 test('Báo cáo tháng: kéo cửa sổ từ hẹp sang rộng thì hiện lại đủ bảng và phần Cách tính', async () => {
