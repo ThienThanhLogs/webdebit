@@ -12,7 +12,7 @@ Tổng quan sửa năm chỗ theo bản rà soát UX 17/12/2026, không đổi c
 4. **Phạm vi lọc đọc được ngay:** dòng tổng trên bảng (số khách, tiền khớp bộ lọc), nút "Xóa tất cả bộ lọc", cột "Nhóm này" ghi thẳng tên nhóm, dải đầu ghi "mọi hạn trả" khi đang lọc hạn trả. Quy tắc lọc chéo của [`DASH-08`](dash-08.md) giữ nguyên.
 5. **Thẻ Thu tháng ghi sẵn tỷ lệ** "Thu bằng N% phát sinh" và nghĩa của vạch đen ("hôm nay"; vạch bỏ 18/12/2026 vì tiền và ngày không chung thước, [`AUDIT-UX-1217`](audit-ux-1217.md) mục 10). Đây là ngoại lệ của bản ít chữ ([`DASH-05`](dash-05.md)): hai câu này trước chỉ có khi rê chuột.
 
-Không làm: chia hai cột 65/35 với bảng khách bên trái. Chỉ có tác dụng ở màn rộng từ khoảng 1490px trong khi khung chính là 1280×560, và đổi bố cục người dùng đã chọn ở [`DASH-07`](dash-07.md).
+Không làm: chia hai cột 65/35 với bảng khách bên trái. Chỉ có tác dụng ở màn rộng từ khoảng 1490px trong khi khung chính là 1280×560, và đổi bố cục người dùng đã chọn ở [`DASH-07`](dash-07.md). Từ 18/12/2026 người dùng chốt bố cục mới ở [`DASH-10`](dash-10.md): có hai cột từ 1640px.
 
 Spec: [`specs/v7-tong-quan-ra-soat-17-12.md`](../../specs/v7-tong-quan-ra-soat-17-12.md).
 

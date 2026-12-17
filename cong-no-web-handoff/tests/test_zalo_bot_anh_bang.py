@@ -238,7 +238,7 @@ class PictureTests(unittest.TestCase):
         due = {**DUE, "tien": [10**9, 10**8, 10**9, 10**9, 10**7]}
         tall = self.opened({**TABLE, "dong": rows, "muc": ["high", "watch", "ok"] * 10, "khop": 99, "han": due}).convert("RGB")
         colours = {"#{:02x}{:02x}{:02x}".format(*rgb) for _count, rgb in tall.getcolors(1 << 24)}
-        self.assertLessEqual({*ve_bang.TIERS, *(risk[0] for risk in ve_bang.RISK.values()), ve_bang.PAGE, ve_bang.STRIP}, colours)
+        self.assertLessEqual({*ve_bang.TIERS, *(risk[0] for risk in ve_bang.RISK.values()), ve_bang.PAGE, ve_bang.SURFACE}, colours)
 
     def drawn(self, table, **options):
         """Chữ đã vẽ: (chữ, dòng, mép trái, mép phải), tính bằng điểm ảnh."""

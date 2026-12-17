@@ -34,7 +34,7 @@ GAP = 14                       # khoảng cách giữa hai cột
 NAME_LINES = 4                 # đủ để hai công ty trùng phần đầu tên không bị cắt thành giống nhau
 
 PAGE, SURFACE, LINE_EDGE, ROW_EDGE = "#f3f5f8", "#ffffff", "#e3e7ec", "#eef0f3"
-STRIP, STRIP_EDGE, BIG, PILL_EDGE = "#f5f8fc", "#dce5ef", "#0d2a4d", "#d7dce3"
+BIG, PILL_EDGE = "#0d2a4d", "#d7dce3"
 INK, INK_M, INK_L, BLUE, RED, AMBER = "#1a1a19", "#52514e", "#64625c", "#1c5cab", "#b42318", "#8a5300"
 TIERS = ("#a9cdf5", "#1c5cab", "#e8a33d", "#d64541", "#9b1c1c")
 TIER_INK = (INK, INK, AMBER, RED, RED)
@@ -145,7 +145,7 @@ class Pen:
         """Thanh chia phần theo tiền, khe `gap`, cả thanh bo góc; phần quá nhỏ vẫn rộng 3px để thấy được."""
         room, total = w - gap * (len(parts) - 1), sum(value for _color, value in parts)
         least = [max(room * value / total, 3) for _color, value in parts]
-        tile = Image.new("RGB", (round(w * S), round(h * S)), STRIP)
+        tile = Image.new("RGB", (round(w * S), round(h * S)), SURFACE)
         pen, at = ImageDraw.Draw(tile), 0.0
         for (color, _value), wide in zip(parts, (item * room / sum(least) for item in least), strict=True):
             pen.rectangle((round(at * S), 0, round((at + wide) * S) - 1, tile.height), fill=color)
@@ -171,7 +171,7 @@ def _strip(pen: Pen, table: dict, top: float, exact: bool) -> None:
     """Dải tổng của mọi khách khớp: số đang hỏi, số khách, thanh và năm ô hạn trả."""
     ages = (table["han"] or {}).get("tien")
     left, right = EDGE + STRIP_PAD, PAGE_W - EDGE - STRIP_PAD
-    pen.rounded(EDGE, top, PAGE_W - 2 * EDGE, _strip_height(table), 14, STRIP, STRIP_EDGE)
+    pen.rounded(EDGE, top, PAGE_W - 2 * EDGE, _strip_height(table), 12, SURFACE, LINE_EDGE)
     y, free, main = top + 16, right, table["lon"]
     label, big = table["cot"][main + 1]["nhan"], money(table["tong"][main], exact=exact)
     if main == 0:

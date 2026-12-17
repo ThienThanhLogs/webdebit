@@ -1,5 +1,5 @@
 // DASH-09, Phần C của specs/v7-tong-quan-ra-soat-17-12.md: tiêu đề cột ghim, dòng tổng và Xóa tất cả bộ lọc, tên nhóm hạn trả ở
-// đầu cột, nhãn phạm vi của dải đầu, hàng dưới thước thẻ Thu tháng.
+// đầu cột, nhãn phạm vi của dải đầu, ba số nhỏ của thẻ Đã thu.
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -236,8 +236,8 @@ test('UX-05: lọc tháng thì dòng tổng là số của tháng, bằng tổng
     assert.equal(await spaced(line), `31 khách · phát sinh ${F.short(cols['m-chg'])} · đã thu ${F.short(cols['m-rec'])} · còn nợ cuối tháng ${F.short(cols['m-end'])}`);
     assert.deepEqual(await tipLines(line), ['31 khách khớp bộ lọc', `phát sinh ${F.full(cols['m-chg'])}`, `đã thu ${F.full(cols['m-rec'])}`, `còn nợ cuối tháng ${F.full(cols['m-end'])}`,
       'Số cuối tháng đã trừ 1 khách dư 15 triệu']);
-    // Cùng số với thẻ Thu tháng.
-    assert.deepEqual(await page.locator('.m-nums b').allInnerTexts(), [F.short(cols['m-rec']), F.short(cols['m-chg'])]);
+    // Cùng số với thẻ Đã thu.
+    assert.deepEqual(await page.locator('.m-big, .m-tile:first-child b').allInnerTexts(), [F.short(cols['m-rec']), F.short(cols['m-chg'])]);
   });
   await withPage({ query: '?thang=2026-11', month: monthOf([PAID]) }, async page => {
     assert.equal(await spaced(page.locator('#list-sum p')), '1 khách · phát sinh 20 triệu · đã thu 45 triệu · cuối tháng dư 15 triệu');
@@ -303,6 +303,7 @@ test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và 
       : assert.equal(await page.locator('.owe .scope-tag').innerText(), text));
     const cutNames = () => page.locator('.com-line .cn').evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent));
     if (!phone) assert.deepEqual(await cutNames(), [], `${width}px ${wide} chưa lọc`);
+    else for (const key of ['in', 'late']) await page.locator(`.brk-more[data-fold="${key}"]`).click();   // nhóm hạn trả gập dưới hai mức
     for (const [tier, name] of ['Nợ chưa đến hạn', 'Nợ hạn 31/12', 'Nợ 1–2 tháng', 'Nợ 3–6 tháng', 'Nợ > 6 tháng'].entries()) {
       await page.locator(`.tile[data-tier="${tier}"]`).click();
       assert.equal((await page.locator('#col-first').innerText()).toLowerCase(), (phone ? name.slice(3) : name).toLowerCase());
@@ -333,25 +334,26 @@ test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và 
   });
 });
 
-test('UX-06, DB-02: thẻ Thu tháng ghi sẵn tỷ lệ và số ngày còn lại, hai thanh cùng thang tiền; hai câu nằm trong thẻ, dải đầu không cao thêm kể cả phông rộng', async () => {
+test('UX-06, DB-02: thẻ Đã thu ghi sẵn tỷ lệ và số ngày còn lại, hai thanh cùng thang tiền; ba số nhỏ một hàng trong thẻ, ngang hàng số của Còn phải thu, kể cả phông rộng', async () => {
   const cases = [
-    ['dưới 100%', AS_OF, '400000000', '100000000', 'Thu bằng 25% phát sinh', 'còn 14 ngày'],
-    ['bằng 100%', AS_OF, '310000000', '310000000', 'Thu bằng 100% phát sinh', 'còn 14 ngày'],
-    ['trên 100%', AS_OF, '310000000', '1490000000', 'Thu bằng 480,6% phát sinh', 'còn 14 ngày'],
-    ['phát sinh 0', AS_OF, '0', '50000000', 'Chưa có phát sinh', 'còn 14 ngày'],
-    ['phát sinh âm', AS_OF, '-5000000', '20000000', 'Phát sinh âm', 'còn 14 ngày'],
-    ['ngày cuối tháng', '2026-12-31', '310000000', '1490000000', 'Thu bằng 480,6% phát sinh', 'ngày cuối tháng'],
+    ['dưới 100%', AS_OF, '400000000', '100000000', '25%', '14 ngày'],
+    ['bằng 100%', AS_OF, '310000000', '310000000', '100%', '14 ngày'],
+    ['trên 100%', AS_OF, '310000000', '1490000000', '480,6%', '14 ngày'],
+    ['phát sinh 0', AS_OF, '0', '50000000', '–', '14 ngày', 'Chưa có phát sinh'],
+    ['phát sinh âm', AS_OF, '-5000000', '20000000', '–', '14 ngày', 'Phát sinh âm'],
+    ['ngày cuối tháng', '2026-12-31', '310000000', '1490000000', '480,6%', 'ngày cuối'],
   ];
   const inside = page => page.evaluate(() => {
-    const box = name => document.querySelector(name).getBoundingClientRect();
-    const card = box('.month-card'), foot = box('.m-foot'), ratio = box('.m-foot b'), left = box('.m-foot .left'), strip = box('.strip');
-    return { inCard: ratio.left >= foot.left - 0.5 && left.right <= foot.right + 0.5 && Math.max(ratio.bottom, left.bottom) <= card.bottom - 10,
-      apart: left.left >= ratio.right + 4 || left.top >= ratio.bottom - 1, strip: strip.height, bottom: strip.bottom };
+    const box = el => el.getBoundingClientRect(), card = box(document.querySelector('.month-card')), strip = box(document.querySelector('.strip'));
+    const nums = [...document.querySelectorAll('.m-tile b')].map(box), tiles = [...document.querySelectorAll('.m-tile')].map(box);
+    return { inCard: tiles.every(r => r.left >= card.left + 19 && r.right <= card.right - 19 && r.bottom <= card.bottom - 10),
+      apart: tiles.every((r, i) => !i || r.left >= tiles[i - 1].right + 4), level: nums.every(r => Math.abs(r.top - box(document.querySelector('.tile b')).top) <= 1),
+      strip: strip.height, bottom: strip.bottom };
   });
-  for (const [name, asOf, charges, received, ratio, left] of cases) await withPage({ debt: debtOf({ as_of: asOf, this_month: thisMonth(charges, received) }) }, async page => {
+  for (const [name, asOf, charges, received, ratio, left, why] of cases) await withPage({ debt: debtOf({ as_of: asOf, this_month: thisMonth(charges, received) }) }, async page => {
     const card = page.locator('.month-card');
-    assert.equal(await card.locator('.m-foot b').innerText(), ratio, name);
-    assert.equal(await card.locator('.left').innerText(), left, name);
+    assert.deepEqual((await card.locator('.m-tile b').allInnerTexts()).slice(1), [ratio, left], name);
+    if (why) assert.deepEqual(await tipLines(card.locator('.m-tile').nth(1)), [why]);
     // Độ dài hai thanh đúng tỷ lệ tiền: số lớn hơn đầy thanh, số âm hay 0 không vẽ.
     const [got, owe] = [received, charges].map(value => Math.max(0, Number(value))), top = Math.max(got, owe);
     const widths = await card.locator('.m-bar').evaluateAll(bars => bars.map(bar => bar.firstElementChild.getBoundingClientRect().width / bar.getBoundingClientRect().width));
@@ -360,15 +362,14 @@ test('UX-06, DB-02: thẻ Thu tháng ghi sẵn tỷ lệ và số ngày còn l�
     const normal = await inside(page);
     await page.addStyleTag(WIDE);
     const wide = await inside(page);
-    for (const seen of [normal, wide]) assert.deepEqual([seen.inCard, seen.apart], [true, true], `${name}: ${JSON.stringify({ normal, wide })}`);
+    for (const seen of [normal, wide]) assert.deepEqual([seen.inCard, seen.apart, seen.level], [true, true, true], `${name}: ${JSON.stringify({ normal, wide })}`);
     assert.ok(wide.strip <= normal.strip + 1 && wide.bottom <= 560, `${name}: ${JSON.stringify({ normal, wide })}`);
   });
   // Tháng đã qua: không có ngày còn lại.
   await withPage({ query: '?thang=2026-11' }, async page => {
     const card = page.locator('.month-card');
     const { charges_vnd: charges, received_vnd: received } = november('2026-11-01');
-    assert.equal(await card.locator('.m-foot b').innerText(), `Thu bằng ${F.percent(received, charges)} phát sinh`);
-    assert.equal(await card.locator('.left').innerText(), 'cả tháng T11/2026');
+    assert.deepEqual(await card.locator('.m-tile b').allInnerTexts(), [F.short(charges), F.percent(received, charges)]);
   });
 });
 
@@ -379,8 +380,8 @@ test('không cuộn ngang ở mọi khung, kể cả lọc đủ bộ và bảng
     await withPage({ query, month: odd, viewport: { width, height: 720 } }, async page => {
       const seen = await page.evaluate(() => {
         const right = el => el.getBoundingClientRect().right;
-        // Nhãn của thẻ Thu tháng dừng trước link Bảng thu; nhãn khác và link dừng trong khối của mình.
-        const limit = el => (el.matches('.month-card .scope-tag') ? document.querySelector('.m-link').getBoundingClientRect().left : right(el.closest('.month-card, .owe, .com-band')));
+        // Nhãn của thẻ Đã thu dừng trước link Bảng thu; nhãn khác và link dừng trong khối của mình.
+        const limit = el => (el.matches('.month-card .scope-tag') ? document.querySelector('.month-card .m-link').getBoundingClientRect().left : right(el.closest('.month-card, .owe, .com-band, .debtors')));
         return { side: document.documentElement.scrollWidth - innerWidth, table: right(document.querySelector('.dtable')) - right(document.querySelector('.tbl-wrap')),
           out: [...document.querySelectorAll('.scope-tag, .m-link')].filter(el => right(el) > limit(el) + 0.5).map(el => el.textContent) };
       });

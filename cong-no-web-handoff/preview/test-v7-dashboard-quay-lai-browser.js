@@ -255,7 +255,7 @@ test('UX-01: số về trước khi trang tải xong và khách lên đầu bả
   await withDashboard(world, async page => {
     await showAll(page);
     // Khách lên đầu bảng: muốn giữ chỗ cũ thì phải cuộn quá đầu trang, nên trang đứng ở đầu, dòng đó nằm trọn trong màn.
-    await place(page, 12, 850);
+    await place(page, 12, 600);
     assert.ok((await look(page)).y > 200);
     await openBook(page, 12);
     world.list = DANH_SACH.map(item => (item.id === 12 ? khach(12, { money: 200000000n }) : item));
