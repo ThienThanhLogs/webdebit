@@ -38,7 +38,7 @@ function tripRows(family, total, gaps, unit = 0, noPrice = 0) {
     const missing = i < (gaps.web_chua ?? 0);
     const late = !missing && i < (gaps.web_chua ?? 0) + (gaps.lech_ngay ?? 0);
     const webDate = late ? day(Math.min(30, 4 + (i * 29) % 30)) : date;
-    rows.push({ cont: cont(), family, booking, date, amount_vnd: null, row: null, block: null,
+    rows.push({ cont: cont(), family, booking, date: webDate, amount_vnd: null, row: null, block: null,
       status: late ? 'lech_ngay' : missing ? 'thieu' : 'khop', web: missing ? null : webTrip(webDate, unit, i, i >= total - noPrice) });
   }
   for (let i = 0; i < (gaps.khong_booking ?? 0); i += 1) {
@@ -73,7 +73,11 @@ const body = {
   customers,
 };
 BanThu.on('GET', '/api/v7/report/month', () => body);
-BanThu.on('GET', '/api/v7/report/month/missing', () => ({ month: MONTH, rows: [] }));
+// Lý do máy giữ của từng chuyến web chưa có, đúng các chuyến trong `customers`.
+const missing = customers.flatMap(c => c.rows.filter(row => !row.web).map((row, i) => ({ cont: row.cont, date: row.date, family: row.family,
+  owner: c.owner ?? row.booking.owner, book_id: c.book_id, name: c.name, machine_book: c.book_id,
+  reason: c.book_id === null ? 'NO_BOOK' : i ? 'NEXT_RUN' : 'CONTAINER_REUSED_OR_CHANGED' })));
+BanThu.on('GET', '/api/v7/report/month/missing', () => ({ month: MONTH, rows: missing }));
 BanThu.on('GET', '/api/v7/customers', () => ({ customers: BOOKS.map(([id, name]) => ({ id, name })) }));
 BanThu.on('GET', '/api/v7/todo-badge', () => ({ inbox: { items: [] }, dashboard: { todo: { missing_price: [], pending_review: [] } }, debt: { customers: [] } }));
 BanThu.on('GET', '/api/v7/presence', () => ({ people: [] }));

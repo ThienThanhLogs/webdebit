@@ -349,3 +349,61 @@ test('Báo cáo tháng: chuyến máy giữ vì tên chủ hàng chưa gắn s�
     assert.equal(await page.locator('a[href="/khach.html"]').count(), 0);
   }, { query: '?month=2026-12' });
 });
+
+// Lề phải của mọi phần tử khớp `selector` đang hiện, làm tròn px, bỏ trùng.
+const rights = (page, selector) => page.locator(selector).evaluateAll(nodes => [...new Set(nodes.filter(node => node.offsetParent).map(node => Math.round(node.getBoundingClientRect().right)))]);
+const sideScroll = page => page.evaluate(() => [document.documentElement, document.querySelector('.cust-box')].map(node => node.scrollWidth - node.clientWidth));
+
+test('Báo cáo tháng trên điện thoại và máy tính bảng: không cuộn ngang, số thẳng một lề phải, đủ tiền và nút lọc (AUDIT-UX-1217)', async () => {
+  for (const width of [360, 390, 414, 761, 900]) await withPage({ web: true }, async page => {
+    assert.deepEqual(await sideScroll(page), [0, 0], `${width}px`);
+    const edge = await rights(page, '.cust-tools .segs');
+    for (const selector of ['.sum-table td:last-child', 'tr.cust .money', '.cust-table>tfoot .money']) assert.deepEqual(await rights(page, selector), edge, `${width}px ${selector}`);
+    // Bảng tổng: tên hàng ngắn, đứng một dòng; phần Cách tính thu lại, bấm mới mở.
+    assert.deepEqual((await page.locator('.sum-table tbody th').allInnerTexts()).map(text => text.trim().toLowerCase()), ['booking có', 'web đã ghi', 'web chưa có', 'chưa tính tiền']);
+    assert.equal(await page.locator('.sum-notes li').first().isVisible(), false);
+    await page.locator('.sum-notes summary').click();
+    assert.equal(await page.locator('.sum-notes li').first().isVisible(), true);
+    // Khách: tên cách mặt hàng, số cont có tên cột, còn cont chưa tính thì nói ngay dưới tiền.
+    const first = page.locator('tr.cust').first();
+    assert.match(await first.innerText(), /KHACH GIA A\s+Dừa[\s\S]*1\.250\.000\s+1 chờ kiểm$/);
+    assert.deepEqual(await first.locator('[data-name]').evaluateAll(nodes => nodes.map(node => getComputedStyle(node, '::before').content + node.textContent)), ['"Booking "3', '"Web "3']);
+    // Bung khách: chuyến khớp một dòng, chuyến lệch hiện lý do; phép cộng thẳng cột với từng chuyến.
+    await first.locator('.cust-btn').click();
+    const trips = page.locator('.priced>tbody tr');
+    assert.equal((await trips.nth(0).innerText()).replace(/\s+/g, ' ').trim(), 'GIAU1000001 03/12 1.000.000', 'đơn giá bằng thành tiền thì không nhắc lại');
+    assert.match(await trips.nth(1).innerText(), /Web chưa có/);
+    assert.match(await trips.nth(2).innerText(), /Chờ kiểm/);
+    const inner = await rights(page, '.priced>tbody td:nth-child(7)');
+    assert.equal(inner.length, 1, `${width}px ${inner}`);
+    assert.deepEqual(await rights(page, '.priced>tfoot td.num'), inner);
+    // Danh sách web chưa có: mỗi chuyến một khối, đủ lý do và link.
+    await page.locator('#show-missing').click();
+    await page.locator('.miss-table tbody tr').first().waitFor();
+    assert.equal(await page.locator('.miss-table tbody tr').count(), 3);
+    assert.deepEqual(await sideScroll(page), [0, 0], `${width}px đã mở`);
+    // Nút lọc đủ cỡ bấm và bấm được.
+    for (const box of await page.locator('.cust-tools :is(.only,.work,.seg)').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))) assert.ok(box >= 40, `${box}px`);
+    await page.locator('.only').click();
+    assert.equal(await page.locator('tr.cust').count(), 1);
+    assert.match(page.url(), /lech=1/);
+  }, { viewport: { width, height: 780 }, query: '?month=2026-12' });
+  // Báo cáo còn cột Sheet (tháng cũ): bảng bảy cột vuốt trong khung của nó, trang không cuộn ngang.
+  await withPage({}, async page => {
+    assert.equal((await sideScroll(page))[0], 0);
+    const lefts = row => page.locator(row).first().evaluate(node => [...node.children].map(cell => Math.round(cell.getBoundingClientRect().left)));
+    assert.deepEqual(await lefts('tr.cust'), await lefts('.cust-table thead tr'), 'bảy ô thẳng bảy tiêu đề');
+    assert.equal(await page.locator('tr.cust [data-name]').first().evaluate(node => getComputedStyle(node, '::before').content), 'none');
+  }, { viewport: { width: 390, height: 780 } });
+});
+
+test('Báo cáo tháng: kéo cửa sổ từ hẹp sang rộng thì hiện lại đủ bảng và phần Cách tính', async () => {
+  await withPage({ web: true }, async page => {
+    assert.equal(await page.locator('.sum-notes ul').isVisible(), false);
+    await page.setViewportSize({ width: 1280, height: 560 });
+    await page.locator('.sum-notes ul').waitFor();
+    assert.equal(await page.locator('.sum-notes summary').isVisible(), false);
+    assert.equal(await page.locator('#show-missing').innerText(), 'Booking có, web chưa có');
+    assert.equal(await page.locator('.cust-table thead .sub').isVisible(), true);
+  }, { viewport: { width: 390, height: 780 }, query: '?month=2026-12' });
+});
