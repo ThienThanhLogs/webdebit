@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { launchShared, test } = require('./shared-browser.js');
 const { build, sandboxCsp, ORIGIN } = require('./ban-thu.js');
 
@@ -70,6 +72,24 @@ test('Bản thử Theo dõi việc: bảng từ dữ liệu giả, mở thẻ, t
     assert.equal(new URL(page.url()).pathname, '/');
     assert.equal(await page.evaluate(() => { localStorage.setItem('k', 'v'); return localStorage.getItem('k'); }), 'v');
   }));
+
+// 18/12/2026: người dùng mở file bản thử từ máy Windows thì trang báo "Không tải được" vì "/api/x" thành "/C:/api/x".
+test('Bản thử mở thẳng từ ổ đĩa hay trong khung xem file vẫn có dữ liệu giả', async () => {
+  const html = build({ page: 'theo-doi-viec.html', data: DATA }), folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ban-thu-')), file = path.join(folder, 'ban-thu.html');
+  const browser = await launchShared();
+  try {
+    fs.writeFileSync(file, html);
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL(file).href);
+    await page.locator('.td-card').first().waitFor({ state: 'attached' });
+    await page.setContent('<iframe sandbox="allow-scripts"></iframe>');
+    await page.locator('iframe').evaluate((frame, text) => { frame.srcdoc = text; }, html);
+    await page.frameLocator('iframe').locator('.td-card').first().waitFor({ state: 'attached' });
+  } finally {
+    await browser.close();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
 
 test('Bản thử: ảnh "Trước" dựng được từ một nhánh git cùng dữ liệu giả', () => {
   const html = build({ page: 'theo-doi-viec.html', data: DATA, ref: 'HEAD' });
