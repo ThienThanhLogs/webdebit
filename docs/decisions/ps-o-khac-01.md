@@ -15,10 +15,23 @@ Thay cách đặt của [PS-TAI-HANG-01](ps-tai-hang-01.md): phụ phí phát si
 
 Không đổi: luật "không tính" của [PS-HOI-01](ps-hoi-01.md) (chỉ ghi Lịch sử, không đổi tiền, bảng chi phí đổi thì hỏi lại), lệnh ghi, luật tiền. Điện thoại không có ô Khác nên chỉ hiện số đếm.
 
+### Sửa đổi 17/12/2026: dấu góc thay nhãn cam
+
+Thay cách hiện ở mục 1, 2, 3 và 5. Mục 4 và 6, lệnh ghi và luật tiền không đổi.
+
+1. Ô Khác **không chứa nhãn**: góc trên bên phải có dấu tam giác cam như ghi chú của Google Sheets, số trong ô vẫn là số sổ đang tính (trống thì "–"), nên cột giữ bề rộng và cộng ra đúng dòng Cộng. Dòng không tô nền vàng.
+2. Rê chuột hoặc Tab tới ô: chú thích hai dòng, ví dụ "Chưa tính khách (số tiền) đ / Bấm để trả lời". Nhiều câu thì ghi số câu. Nhãn đọc màn hình có cùng câu và số cont.
+3. Bấm ô mở hộp trả lời. Hộp ghi **Bảng chi phí ghi**; khi lệch thêm **Sổ khách đang tính** và "Sổ khách tính thiếu/thừa"; thêm **Thành tiền nếu tính** (hoặc nếu sửa) trước → sau, chỉ khi Thành tiền của dòng đúng bằng đơn giá cộng phụ phí đang tính, còn lại không đoán. Nút chính ("Tính khách…", "Sửa theo bảng…", "Nhập giá…", "Chia lại…") mở thẳng Chi tiết phụ phí của chuyến; nút kia ("Không tính", "Giữ như sổ"…) ghi câu trả lời. Con trỏ vào nút chính khi hộp mở: nút đó chưa ghi gì, Enter thừa không trả lời hộ.
+4. Cùng khoản nhiều cont: ô tick "Trả lời luôn cho n cont cùng khoản", tick sẵn; nút ghi số cont sẽ trả lời ("Không tính 2 cont") và đổi theo tick.
+5. Thanh việc có dấu góc nhỏ làm chú giải và nút **Xem danh sách** (khi từ hai cont): bảng mọi câu của sổ, kể cả tháng khác, trả lời từng dòng tại chỗ. Trả lời xong danh sách còn mở, con trỏ sang dòng kế chứ không vào nút; hết câu thì tự đóng. "Đến cont tiếp" giữ như cũ.
+6. Màn thấp mà dòng nằm giữa thì hộp mở sang trái ô, không cắt mất hàng nút. Điện thoại vẫn chỉ xem: không có dấu góc, không có danh sách.
+
 ## Ngày / nguồn
 
 13/11/2026, chat. Sau khi PS-TAI-HANG-01 lên `hao`, người dùng gửi ảnh hàng hỏi và nói "thiết kế và ghi chú như hiện tại thì sẽ không người dùng nào hiểu, không trực quan và không hợp lý". Claude nêu ba chỗ khó hiểu (chữ của máy, số không nằm ở cột tiền nào, chỉ có nút "Không thu"), người dùng chọn tên "Phụ phí phát sinh" và xin mockup trên canvas; Claude vẽ bốn khung (bây giờ, bảng so sánh riêng, số trong ô Khác, sang Việc cần làm), người dùng chọn "B · Trong ô Khác".
 
+Sửa đổi 17/12/2026, chat: người dùng gửi ảnh ô Khác có nhãn bị cắt và "+ thêm" chen cạnh; chê bản vẽ nhãn mới "làm cái cột bị phình to ra", muốn rê hoặc bấm mới hiện, rồi hỏi ngành làm thế nào. Claude tra tài liệu: Google Sheets và Excel đánh dấu góc ô có ghi chú; IBM Sterling để dấu trong ô và chữ khi rê; Carbon và NN/g khuyên không để thông tin cần hành động chỉ nằm trong chú thích rê chuột, nên có thêm hộp khi bấm và danh sách. Người dùng xem bản vẽ ba cách và chọn "Dùng dấu góc".
+
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT theo lựa chọn của người dùng. Thay PS-TAI-HANG-01 mục 1–4. Chỉ đổi giao diện trang live và thêm hai trường đọc ở GET sổ; không đổi DB hay luật tiền. CÒN MỞ: người dùng tự đi hết luồng trên `hao`; các khung Giá/Phiếu thu từ Sheet chưa đổi.
+ĐÃ CHỐT theo lựa chọn của người dùng. Thay PS-TAI-HANG-01 mục 1–4. Chỉ đổi giao diện trang live và thêm hai trường đọc ở GET sổ; không đổi DB hay luật tiền. Sửa đổi 17/12/2026 ĐÃ CHỐT, thay nhãn cam và hộp ba số của bản 13/11/2026. CÒN MỞ: người dùng tự đi hết luồng trên `hao`; các khung Giá/Phiếu thu từ Sheet chưa đổi.

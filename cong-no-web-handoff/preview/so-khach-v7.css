@@ -89,8 +89,9 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .ledger td.fee.fee-edit:focus-visible,.ledger td.fee-other:focus-visible,.ledger td.fee-other.open{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .ledger td.fee-other small{display:block;color:var(--ink-3);font-size:14px;line-height:1.1;font-weight:400}
 .ledger td.fee-other .fee-plus{display:none;color:var(--accent-ink);font-size:14px}.ledger td.fee-other .fee-dash{color:var(--ink-3)}
-.trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other .fee-plus{display:inline}
-.trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other .fee-dash{display:none}
+/* Ô có dấu góc (.ps-mark) thì cả ô là nút trả lời phụ phí phát sinh nên không mời "+ thêm"; thêm khoản vẫn có ở ⋯ cuối dòng. */
+.trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other:not(:has(.ps-mark)) .fee-plus{display:inline}
+.trip-list tr:is(:hover,:focus-within,:has(.row-pick:checked)) td.fee-other:not(:has(.ps-mark)) .fee-dash{display:none}
 .ledger td.fee input.fee-own-input{width:100%;height:28px;border:1px solid var(--accent-ink);border-radius:var(--radius-sm);text-align:right;padding:0 4px;font:inherit}
 .fee-drawer{position:fixed;top:0;right:0;width:360px;height:100vh;z-index:70;display:flex;flex-direction:column;background:#fff;border-left:3px solid var(--accent-ink);box-shadow:-6px 0 18px var(--shadow-pop);font-size:14px}
 .fee-drawer[hidden],.fee-confirm[hidden]{display:none}

@@ -3,8 +3,8 @@
  * so-khach-v7-priority.css (lint:tok). */
 
 /* Ô tích + số thứ tự: bấm cả ô là tích (nhãn bọc cả hai). */
-.ledger td.row-stt{padding-left:0;white-space:nowrap}
-.row-pick-hit{display:inline-flex;align-items:center;gap:8px;color:var(--ink-2);cursor:pointer}
+.ledger td.row-stt{padding-left:0;white-space:nowrap;vertical-align:middle}
+.row-pick-hit{display:inline-flex;vertical-align:middle;align-items:center;gap:8px;color:var(--ink-2);cursor:pointer}
 .row-pick{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent-ink);cursor:pointer}
 .row-pick:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
 .trip-list tr:has(.row-pick:checked)>td,.ledger tr.adjustment:has(.row-pick:checked)>td{background:var(--accent-soft)}

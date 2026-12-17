@@ -241,9 +241,9 @@ test('DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền, gh
   }
   const block = key => blocks[key];
   assert.doesNotMatch(block('2026-08'), /data-pid="PH-/);
-  // SK-G5: tháng chưa có phiếu nói một lần dưới tiêu đề (SO-GON-08 (25)); tiêu đề không kèm "· 0 phiếu", không có tiêu đề cột.
-  assert.match(block('2026-08'), /class="pay-head">Khách trả trong tháng<\/div><p class="pay-none">Chưa có phiếu thu trong tháng này<\/p>/);
-  assert.doesNotMatch(block('2026-08'), /· 0 phiếu|pay-empty|<thead>/);
+  // SK-G5: tháng chưa có phiếu nói một lần ngay cạnh tiêu đề (SO-GON-08 (28)); không "· 0 phiếu", không có tiêu đề cột.
+  assert.match(block('2026-08'), /class="pay-head">Khách trả trong tháng <span class="pay-count">· chưa có phiếu<\/span><\/div>/);
+  assert.doesNotMatch(block('2026-08'), /· 0 phiếu|pay-none|pay-empty|<thead>/);
   assert.match(block('2026-09'), /<span class="alloc-label">Trừ nợ<\/span> <span class="alloc-lines"><span class="alloc-line"><span>T8\/2026<\/span> <span class="alloc-sum">30<\/span><\/span><\/span><\/small>/);
   // Số tiền chỉ để đọc; việc với phiếu (hủy, tham chiếu, ảnh) ở cột cuối cùng hàng: kẹp giấy rồi ⋯ (NUT-XOA-DONG-02, SO-GON-08 (25)).
   assert.match(block('2026-09'), /<span class="receipt-sum">30<\/span>(?:(?!<tr).)*<td class="pay pay-act"><div class="pay-tools"><button type="button" class="image-clip none"(?:(?!<\/td>).)*<button type="button" class="row-more" data-more="receipt:PH-001"/);

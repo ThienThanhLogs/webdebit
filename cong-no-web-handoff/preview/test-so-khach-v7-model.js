@@ -782,6 +782,11 @@ test("tách phụ phí theo bảng PS: chỉ ghi 'Tổng tiền không đổi' k
   assert.deepEqual(model.psOddText("315789.47"), { exact: "315.789,47", shown: "315.789" });
   assert.deepEqual(model.psOddText(" 999.5 "), { exact: "999,5", shown: "1.000" });
   for (const raw of ["315789", "-5.5", "1,500.5", "abc", "", null, undefined]) assert.equal(model.psOddText(raw), null, String(raw));
+  // Thành tiền trước, sau trong hộp trả lời: chỉ khi Thành tiền đúng bằng đơn giá cộng phụ phí đang tính; thiếu số hay sổ cộng VAT thì không đoán.
+  assert.deepEqual(model.psFeePreview("14000000", "14000000", null, "2500000"), { beforeVnd: 14000000n, afterVnd: 16500000n });
+  assert.deepEqual(model.psFeePreview("14500000", "14000000", "500000", "2500000"), { beforeVnd: 14500000n, afterVnd: 16500000n });
+  assert.equal(model.psFeePreview("15120000", "14000000", "0", "2500000"), null, "Thành tiền đã cộng VAT");
+  for (const row of [[null, "14000000", "0", "1"], ["14000000", null, "0", "1"], ["14000000", "14000000", "0", null]]) assert.equal(model.psFeePreview(...row), null);
   const names = { 1: "Neo", 2: "Điện" };
   assert.equal(model.feeLinesText(ready[0].after, id => names[id]), "Neo 1.500.000 + Điện 500.000");
 });

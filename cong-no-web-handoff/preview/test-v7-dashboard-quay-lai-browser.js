@@ -31,13 +31,14 @@ function debtBody(list) {
 }
 
 // `world` đổi được giữa chừng: `list` khách đang nợ, `debtStatus`, `month(key)` số của tháng, `wait` (Promise) giữ số nợ, `waitBook` giữ trang sổ khách,
-// `slowLoad` (ms) làm script cuối trang về chậm để sự kiện load tới sau khi bảng đã vẽ.
+// `waitLast` (Promise) giữ script cuối trang để sự kiện load tới sau khi bảng đã vẽ (script đó no-store: bấm Quay lại thì trình duyệt
+// dùng lại bản nhớ đệm dù có no-cache, không hỏi máy chủ nên không giữ được).
 async function withDashboard(world, fn, { viewport = { width: 1280, height: 560 }, launch = launchShared, ...context } = {}) {
   Object.assign(world, { list: world.list ?? DANH_SACH, debtStatus: world.debtStatus ?? 200 });
   const names = [...DANH_SACH, khach(31), khach(32)].map(({ id, name, commodity }) => ({ id, name, commodity }));
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
-    const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': type === 'application/json' ? 'no-store' : 'private, no-cache' }); res.end(body); };
+    const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': type === 'application/json' || url.pathname === '/hoi-dap.js' ? 'no-store' : 'private, no-cache' }); res.end(body); };
     const json = (body, status = 200) => send(status, 'application/json', JSON.stringify(body));
     if (url.pathname === '/api/v7/dashboard') {
       return json({ as_of: '2026-10-29', receivable: { total_vnd: String(sum(world.list.map(item => item.money))), customers: world.list.length }, credit: { total_vnd: '0', customers: 0 },
@@ -50,7 +51,7 @@ async function withDashboard(world, fn, { viewport = { width: 1280, height: 560 
     if (['/so-khach-v7-live.html', '/bang-thu.html'].includes(url.pathname)) return send(200, 'text/html', '<!doctype html><title>Trang khác</title>');
     const file = path.join(__dirname, url.pathname);
     if (url.pathname.startsWith('/api/') || !file.startsWith(__dirname) || !fs.existsSync(file)) return send(404, 'text/plain', 'not found');
-    if (world.slowLoad && url.pathname === '/hoi-dap.js') await new Promise(resolve => setTimeout(resolve, world.slowLoad));
+    if (url.pathname === '/hoi-dap.js') await world.waitLast;
     send(200, file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'text/javascript', fs.readFileSync(file));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -258,9 +259,14 @@ test('UX-01: số về trước khi trang tải xong và khách lên đầu bả
     assert.ok((await look(page)).y > 200);
     await openBook(page, 12);
     world.list = DANH_SACH.map(item => (item.id === 12 ? khach(12, { money: 200000000n }) : item));
-    world.slowLoad = 500;
-    await page.goBack();
-    assert.equal(await page.evaluate(() => document.readyState), 'complete');
+    // Thả script cuối trang sau khi bảng đã vẽ, không canh theo mili giây: máy CI chậm thì số về sau 500ms.
+    let release;
+    world.waitLast = new Promise(resolve => { release = resolve; });
+    await page.goBack({ waitUntil: 'commit' });
+    await line(page, 12).waitFor();
+    assert.notEqual(await page.evaluate(() => document.readyState), 'complete', 'bảng vẽ xong trước sự kiện load');
+    release();
+    await page.waitForLoadState('load');
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const found = await look(page);
     assert.deepEqual([found.y, found.tinted.map(item => item.id), found.rows], [0, [12], 30]);
