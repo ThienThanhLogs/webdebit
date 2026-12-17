@@ -73,7 +73,7 @@
     const labels = labelsOf(card());
     const at = name => labels.indexOf(name);
     const cells = [...row.cells];
-    const unit = at('Đơn giá');
+    const unit = labels.findIndex(label => label === 'Đơn giá' || label === ctx.model.PACKAGE_PRICE);
     // Thông tin chuyến (hãng tàu, shipper, tuyến): ô trống không chiếm dòng, nơi đi và nơi đến gộp một dòng.
     const info = labels.map((label, index) => [label, index > 1 && index < unit && label !== 'Ngày chuyến' ? textOf(cells[index]) : '–'])
       .filter(([, value]) => value !== '–');

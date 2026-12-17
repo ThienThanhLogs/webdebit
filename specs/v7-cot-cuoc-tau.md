@@ -6,7 +6,7 @@ Trạng thái: ĐÃ CHỐT mục đích (người dùng, 16/12/2026, chat); các
 
 Người lập sổ giữ công nợ một khách trong Excel, mỗi container một dòng: giá trọn gói, phí phát sinh, dịch vụ hải quan, cước nội địa, cước tàu, VAT, tổng. Khách tự trả cước tàu cho hãng tàu.
 
-1. Ở sổ của khách, bấm "+ Cột phí", chọn Cước tàu (một lần cho cả sổ). Ba cột DV hải quan, Nội địa, Cước tàu hiện ra.
+1. Ở sổ của khách, bấm "+ Cột phí", chọn Cước tàu (một lần cho cả sổ). Ba cột Cước tàu, DV hải quan, Nội địa hiện ra.
 2. Với mỗi container: gõ Đơn giá trọn gói, Phí phát sinh (nếu có), Nội địa, Cước tàu. DV hải quan, VAT, Thành tiền máy tính.
 3. Nhiều container: chép cả cột trong Excel, dán vào ô đầu, xem lại rồi ghi.
 4. So Thành tiền từng dòng với cột tổng của Excel.
@@ -15,7 +15,7 @@ Bị chặn: tháng khóa; Nội địa số âm hoặc 0; chuyến đã xóa.
 
 ## Đầu ra
 
-Bảng chuyến của sổ có cột theo đúng thứ tự file Excel, gõ và dán được như Excel, Thành tiền bằng cột tổng của Excel.
+Bảng chuyến của sổ có Giá trọn gói (tên cột Đơn giá ở sổ này), Cước tàu, rồi DV hải quan, Nội địa, các cột phí, Khác, VAT: từ DV hải quan trở đi cộng ngang ra Thành tiền như file Excel (sửa đổi 17/12/2026). Gõ và dán được như Excel, Thành tiền bằng cột tổng của Excel.
 
 ## Đối chiếu dữ liệu và code hiện có
 
@@ -49,7 +49,7 @@ Phụ phí âm đã đi đúng đường tiền từ trước (Giảm trừ), n�
 
 - [x] Harness PostgreSQL ca `COT-CUOC-TAU.01`: loại luôn âm, làm cột riêng được, không vào bộ chung; Nội địa không đổi nợ; tháng khóa từ chối; VAT trên cả chuyến tính trên giá đã trừ cước tàu.
 - [x] Migration chạy hai lần, rollback trả bản cũ, rollback dừng khi loại đã có khoản.
-- [x] `test-so-khach-v7-cuoc-tau-browser.js`: thứ tự cột, gõ, dán, xóa, Lịch sử, số âm, tháng khóa, cuộn ngang ở 1265×560, điện thoại.
+- [x] `test-so-khach-v7-cuoc-tau-browser.js`: thứ tự cột, cộng ngang các cột nền vàng và VAT bằng Thành tiền, chữ cam khi thiếu cước tàu, gõ, dán, xóa, Lịch sử, số âm, tháng khóa, cuộn ngang ở 1265×560, điện thoại.
 - [x] `test-so-khach-v7-model.js`: tách giá, dấu số gõ, debit note mẫu v3.
 - [x] `test-debit-note-v4.js`, `test-so-khach-v7-cuoc-tau-browser.js`: debit note v4 tách DV hải quan, Nội địa, cước tàu không cộng ([DEBIT-NOTE-07](../docs/decisions/debit-note-07.md)).
 - [x] `test_v7_ps_queue.py`: cước tàu ngoài phép so và còn nguyên sau khi tách phí.

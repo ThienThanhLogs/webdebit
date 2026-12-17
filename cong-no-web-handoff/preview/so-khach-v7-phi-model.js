@@ -11,7 +11,9 @@ const SoKhachV7PhiModel = (() => {
   // khoản phụ phí âm; Nội địa (domestic_vnd của chuyến) chỉ để tách, không cộng vào nợ; DV hải quan là phần còn lại = Đơn giá −
   // Cước tàu − Nội địa. Thiếu một trong ba số thì chưa tính được (null), không coi là 0.
   const PART_NAMES = { customs: 'DV hải quan', domestic: 'Nội địa' };
-  const PART_TITLES = { customs: 'Đơn giá − Cước tàu − Nội địa, máy tính', domestic: 'Cước nội địa nằm trong Đơn giá, không cộng thêm vào nợ' };
+  const PART_TITLES = { customs: 'Giá trọn gói − Cước tàu − Nội địa, máy tính', domestic: 'Phần nội địa trong Giá trọn gói; sửa số này không đổi Thành tiền' };
+  // Tên cột Đơn giá khi tháng đang xem có cột Cước tàu: giá đã gồm cước tàu, không phải khoản cộng vào nợ.
+  const PACKAGE_PRICE = 'Giá trọn gói';
   function priceParts(row, oceanId) {
     const ocean = M.feeCells(row?.fee_lines, [oceanId]).own[0];
     const domestic = big(row?.domestic_vnd), price = big(row?.unit_price_vnd);
@@ -22,13 +24,16 @@ const SoKhachV7PhiModel = (() => {
     const parts = trips.map(trip => priceParts(trip, oceanId));
     return { customs: total(parts.map(part => part.customs)), domestic: total(parts.map(part => part.domestic)) };
   }
+  /** Chuyến đã có giá mà chưa có cước tàu: nợ đang tính cả phần khách tự trả, cao hơn thật. @param {any} row @param {number | null} oceanId */
+  const oceanMissing = (row, oceanId) => Boolean(oceanId) && row?.unit_price_vnd != null && M.feeCells(row.fee_lines, [oceanId]).own[0] === null;
   // Dấu khi gõ số: Cước tàu gõ số dương như trong Excel, máy ghi thành khoản trừ.
   const feeSign = type => (type?.system_key === 'ocean' ? 'subtract' : type?.sign);
 
   /**
    * Cột phí của tháng đang xem. `rows` là chuyến và dòng sổ gốc của tháng; `open` là tháng hiện tại; `showAll` lựa chọn vừa bấm (null: mặc định).
    * Tháng hiện tại hiện đủ cột riêng, tháng cũ ẩn cột trống. Sổ có cột Cước tàu nhiều cột tiền nên tháng hiện tại cũng ẩn cột chung còn trống,
-   * chỉ giữ cột riêng của sổ. shownCols: cột vẽ ra theo thứ tự, gồm mã loại phí và hai cột tách giá 'customs', 'domestic' ngay trước Cước tàu.
+   * chỉ giữ cột riêng của sổ. shownCols: cột vẽ ra theo thứ tự. Sổ có cột Cước tàu: Cước tàu đứng ngay sau Đơn giá, rồi 'customs', 'domestic' và
+   * các cột phí, để từ DV hải quan trở đi cộng ngang với VAT ra Thành tiền như file Excel của người lập sổ.
    * @param {any[]} columns @param {any[]} rows @param {boolean} open @param {boolean | null} showAll
    */
   function feeView(columns, rows, open, showAll) {
@@ -41,7 +46,7 @@ const SoKhachV7PhiModel = (() => {
     const feeShowAll = showAll ?? (open && !oceanId);
     const shownFeeIds = feeShowAll ? ids : used;
     return { feeColumnIds: ids, bookFeeIds, oceanId, usedTypes, feeEmpty: ids.length - used.length, feeShowAll, shownFeeIds,
-      shownCols: shownFeeIds.flatMap(id => (id === oceanId ? ['customs', 'domestic', id] : [id])) };
+      shownCols: oceanId && shownFeeIds.includes(oceanId) ? [oceanId, 'customs', 'domestic', ...shownFeeIds.filter(id => id !== oceanId)] : shownFeeIds };
   }
 
   // Dòng sổ gốc có Thành tiền khác đơn giá + phụ phí (counted_differs): lần sửa phí đầu tiên tính lại
@@ -64,6 +69,6 @@ const SoKhachV7PhiModel = (() => {
     return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
 
-  return { PART_NAMES, PART_TITLES, priceParts, pricePartTotals, feeSign, feeView, feeTotalAfter, recountPreview };
+  return { PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, feeSign, feeView, feeTotalAfter, recountPreview };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
