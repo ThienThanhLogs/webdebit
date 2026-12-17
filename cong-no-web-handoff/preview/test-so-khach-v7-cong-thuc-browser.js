@@ -90,7 +90,7 @@ test('Bàn phím: mũi tên lên xuống đổi công thức theo ô, Esc đóng
   assert.ok(await page.evaluate(() => document.activeElement.matches('tr[data-row="trip-31"] .row-more')));
 }, book));
 
-test('Kéo chọn vùng để chép như trước, công thức không chen vào; bấm nút ⋯ không mở công thức', async () => withPage(async ({ page }) => {
+test('Kéo chọn vùng để chép như trước, công thức không chen vào', async () => withPage(async ({ page }) => {
   const [from, to] = [await amount(page, 31).boundingBox(), await amount(page, 32).boundingBox()];
   await page.mouse.move(from.x + 12, from.y + 10);
   await page.mouse.down();
@@ -98,7 +98,11 @@ test('Kéo chọn vùng để chép như trước, công thức không chen vào
   await page.mouse.up();
   assert.equal(await page.locator('td.cell-range').count(), 2);
   assert.equal(await shown(page), null);
-  // Bấm bằng tọa độ: locator.click() cuộn ngang bảng trước khi bấm, mà cuộn thì danh sách việc đóng.
+}, book));
+
+// Ca riêng, không kéo chọn trước: bảng rộng hơn khung (phông Linux) thì trình duyệt tự cuộn ngang lúc kéo, sự kiện cuộn cuối tới trễ
+// sau cú bấm và đóng danh sách. Bấm bằng tọa độ cũng vì vậy: locator.click() cuộn ngang bảng trước khi bấm.
+test('Bấm nút ⋯ của dòng mở danh sách việc, không mở công thức', async () => withPage(async ({ page }) => {
   const more = await row(page, 31).locator('.row-more').boundingBox();
   await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
   assert.equal(await page.locator('.row-menu:not([hidden])').count(), 1);
