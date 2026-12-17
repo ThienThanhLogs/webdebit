@@ -49,7 +49,8 @@ TYPES = [{"id": 1, "name": "Khác", "system_key": "other", "active": True},
          {"id": 8, "name": "Health cert", "system_key": None, "active": True},
          {"id": 9, "name": "Kiểm định", "system_key": None, "active": True},
          {"id": 10, "name": "Health + KĐ", "system_key": None, "active": True},
-         {"id": 11, "name": "Cước tàu", "system_key": "ocean", "active": True}]
+         {"id": 11, "name": "Cước tàu", "system_key": "ocean", "active": True},
+         {"id": 12, "name": "Cước tàu trả hộ", "system_key": None, "active": True}]
 CUSTOMERS = [{"id": 7, "name": "KHACH A"}, {"id": 8, "name": "KHACH B"}]
 ALIASES = {"CHU HANG A 101": "KHACH A", "CHU HANG B": "KHACH B"}
 
@@ -350,6 +351,14 @@ class QueueTest(unittest.TestCase):
         legacy = project([ps_row(neo="1500000")], ledger(legacy=[self.legacy([line(91, 3, 1500000), line(92, 11, -20000000)],
                                                                              counted="61500000")]))
         self.assertEqual(legacy["ready"][0]["after"], [{"fee_type_id": 4, "amount_vnd": "1500000", "note": None}, ocean])
+
+    def test_freight_paid_on_behalf_is_not_a_ps_fee(self):
+        # CUOC-TAU-TRA-HO-01: cước công ty trả hộ là tiền trả hãng tàu, bảng PS không có: bỏ khỏi phép so, ghi lại nguyên khi tách.
+        freight = [{"fee_type_id": 11, "amount_vnd": "-20000000", "note": None}, {"fee_type_id": 12, "amount_vnd": "20000000", "note": None}]
+        lines = [line(91, 3, 1500000), line(92, 11, -20000000), line(93, 12, 20000000)]
+        for book in (ledger([trip(lines=lines)]), ledger(legacy=[self.legacy(lines, counted="81500000")])):
+            item = project([ps_row(neo="1500000")], book)["ready"][0]
+            self.assertEqual((item["web_total"], item["after"]), ("1500000", [{"fee_type_id": 4, "amount_vnd": "1500000", "note": None}, *freight]))
 
     def test_partial_split_refuses_what_it_cannot_be_sure_of(self):
         cases = {

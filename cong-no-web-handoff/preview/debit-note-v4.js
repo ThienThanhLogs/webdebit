@@ -53,9 +53,8 @@ const DebitNoteV4 = (() => {
   // DEBIT-NOTE-07: sổ có cột Cước tàu (khách tự trả hãng tàu, COT-CUOC-TAU-01) in cột tiền như file Excel khách đang nhận. Giá trọn gói
   // đã trừ cước tàu tách thành hai cột cộng được: DV hải quan (CUSTOMS) và Nội địa (DOMESTIC). Cước tàu (OCEAN) chỉ để khách đối
   // chiếu: không nằm trong `cells`, không vào Amount, in chữ xám. Chuyến chưa tách được thì phần còn lại của giá ở cột Unit price.
-  const OCEAN = 'OCEAN_FREIGHT', PRICE_PARTS = ['CUSTOMS', 'DOMESTIC'];
-  // Số của một dòng ở một cột, đúng như có (undefined/null khi không có); ô in ra xem cellValue.
-  const rawValue = (row, code) => code === OCEAN ? row.ocean : row.cells[code];
+  const OCEAN = 'OCEAN_FREIGHT', OCEAN_PAID = 'OCEAN_PAID', PRICE_PARTS = ['CUSTOMS', 'DOMESTIC'];
+  const rawValue = (row, code) => code === OCEAN ? row.ocean : row.cells[code];   // số đúng như có (undefined/null khi không có); ô in ra xem cellValue
 
   // ---- Dựng chứng từ từ sổ V7 (bản GET đang vẽ) ----
   // form: { number, issueDate, book (tên sổ), customer: { nameEn, nameZh, legal } } do người lập điền ở hộp.
@@ -83,10 +82,11 @@ const DebitNoteV4 = (() => {
       const cells = { LUMP_SUM: feeOnly ? null : unitVnd };
       // VAT-SO-01: tháng sổ có VAT thì ô VAT là số máy chủ tính cho chuyến (Amount của sổ đã gồm VAT).
       if (form.vat === 'book' && vatVnd !== null) cells.VAT = vatVnd;
-      let freight = /** @type {bigint | null} */ (null);   // khoản Cước tàu của chuyến, số âm như sổ
+      let freight = /** @type {bigint | null} */ (null), paid = 0n;   // khoản Cước tàu của chuyến, số âm như sổ; phần công ty trả hộ (CUOC-TAU-TRA-HO-01): cộng vào Amount, trừ khỏi cột "khách tự trả"
       for (const line of Array.isArray(lines) ? lines : []) {
         const code = lineCode(line);
         if (code === OCEAN && !feeOnly) { freight = (freight ?? 0n) + (big(line.amount_vnd) ?? 0n); continue; }
+        if (line.fee_type_id != null && codeOfType(line.fee_type_id) === OCEAN_PAID) paid += big(line.amount_vnd) ?? 0n;
         const at = code === OCEAN ? 'OTHER' : code;   // phí lẻ không có đơn giá để trừ vào
         cells[at] = (cells[at] ?? 0n) + big(line.amount_vnd);
       }
@@ -99,7 +99,7 @@ const DebitNoteV4 = (() => {
       rows.push({ feeOnly, container: feeOnly ? '' : model.containerCheck(info.container).id, line: latin(info.carrier), shipper: latin(info.shipper),
         consignee: latin(info.consignee), vessel: latin(info.ship?.vessel), etd: isoDay(info.ship?.etd), eta: isoDay(info.ship?.eta),
         date: isoDay(info.date), place: { text: latin(place.text), cn: place.cn, known: place.known }, pod: { text: latin(pod.text), cn: pod.cn, known: pod.known },
-        cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note), ocean: freight === null ? null : -freight });
+        cells, amount: ledgerVnd, missingPrice: !feeOnly && unitVnd === null, note: latin(info.note), ocean: freight === null ? null : -freight - paid, paid });
     };
     for (const row of ledger.legacy_rows ?? []) {
       if (row.kind !== 'trip' || month(row) !== monthKey || row.current?.deleted) continue;
@@ -111,7 +111,7 @@ const DebitNoteV4 = (() => {
         : { container: d.container, carrier: d.carrier, shipper: d.shipper, date: d.date, origin: d.from, destination: d.to };
       // VAT-SO-02: dòng sổ gốc của tháng có VAT: Amount của sổ = số đang tính của dòng + VAT máy chủ trả.
       const vatVnd = ledgerVnd === null ? null : big(row.vat_vnd);
-      add(info, row.fee_lines, unitVnd, ledgerVnd === null ? null : ledgerVnd + (vatVnd ?? 0n), !info.container, vatVnd);
+      add(info, row.fee_lines, unitVnd, ledgerVnd === null ? null : ledgerVnd + (vatVnd ?? 0n), !info.container, vatVnd, cur ? row : null);
     }
     let pendingCount = 0;
     // CONSIGNEE-01: chữ CONSIGNEE của booking cho chuyến web ghép chắc (phần `consignee` của GET); dòng sổ gốc để trống.
@@ -211,7 +211,7 @@ const DebitNoteV4 = (() => {
   const hasAdjustments = account => typeof account?.adjustments === 'bigint' && account.adjustments !== 0n;
 
   // ---- VAT 8% (VAT-DEBIT-01, người dùng 29/11/2026) ----
-  // Người xuất chọn ở hộp: không VAT | 'price' (8% × Unit price) | 'row' (8% × cả dòng: giá + phí) | 'book' (tháng sổ có VAT,
+  // Người xuất chọn ở hộp: không VAT | 'price' (8% × Unit price) | 'row' (8% × cả dòng: giá + phí, trừ cước tàu trả hộ) | 'book' (tháng sổ có VAT,
   // VAT-SO-01: dòng đã mang VAT của sổ, không tính lại). VAT làm tròn tới đồng ở
   // từng dòng (nửa lên, số âm đối xứng), là một cột trước Amount; Amount và Total đã gồm VAT. Dòng chưa có giá: ô VAT trống.
   const VAT_RATE = 8n;
@@ -220,7 +220,7 @@ const DebitNoteV4 = (() => {
   function addVat(rows, base) {
     return rows.map(row => {
       if (row.amount === null) return { ...row, cells: { ...row.cells, VAT: null } };
-      const vat = vatOf(base === 'price' ? sum(['LUMP_SUM', ...PRICE_PARTS].map(code => row.cells[code] ?? 0n)) : row.amount);
+      const vat = vatOf(base === 'price' ? sum(['LUMP_SUM', ...PRICE_PARTS].map(code => row.cells[code] ?? 0n)) : row.amount - (row.paid ?? 0n));
       return { ...row, cells: { ...row.cells, VAT: vat }, amount: row.amount + vat };
     });
   }

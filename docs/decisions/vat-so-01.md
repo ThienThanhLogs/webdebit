@@ -11,7 +11,7 @@ Sổ web cộng VAT 8% theo từng sổ. Spec: [`specs/v7-so-vat.md`](../../spec
 3. **Chỉ áp từ tháng đang mở trở đi**. Không áp ngược tháng khóa; muốn áp tháng cũ thì mở khóa tháng đó trước, như mọi
    thao tác tiền khác.
 4. **Phụ phí loại Bảo hiểm không chịu VAT** khi tính trên cả chuyến, vì số theo giấy đã gồm VAT (`BAO-HIEM-ZALO-01`).
-   Loại khác chịu VAT.
+   Loại khác chịu VAT. Từ 18/12/2026 loại Cước tàu trả hộ cũng không chịu VAT ([`CUOC-TAU-TRA-HO-01`](cuoc-tau-tra-ho-01.md)).
 5. **Không tự đối soát hay điều chỉnh tháng cũ** khi bật. Nếu khách đã trả số có VAT trước khi bật, sổ hiện khoản trả dư
    như hiện nay; người lập sổ tự điều chỉnh nếu cần.
 6. **Mức cố định 8%**. DB lưu mức thuế để đổi sau, màn chưa cho chọn.

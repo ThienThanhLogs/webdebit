@@ -493,7 +493,7 @@ def _in_month(row: dict, month: str) -> bool:
     return any(isinstance(value, str) and value.startswith(month) for key, value in row.items() if "date" in key or "month" in key)
 
 
-VAT_BASES = {"price": "trên đơn giá", "row": "trên cả chuyến (giá và phụ phí, trừ bảo hiểm)"}
+VAT_BASES = {"price": "trên đơn giá", "row": "trên cả chuyến (giá và phụ phí, trừ bảo hiểm và cước tàu trả hộ)"}
 
 
 def _vat(ledger: object, month: str | None) -> dict:

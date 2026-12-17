@@ -536,6 +536,16 @@ class LedgerApiTest(unittest.TestCase):
         for missing in ("trip_id", "domestic_vnd"):
             with self.subTest(missing=missing), self.assertRaises(api.ApiError):
                 self.call("/api/v7/trips/domestic", {k: v for k, v in domestic.items() if k != missing})
+        # CUOC-TAU-TRA-HO-01: cước nội địa của dòng sổ gốc đi đường sửa ô có sẵn; chữ trống là xóa ô; chuyến web không nhận ô này ở đường info.
+        for value in ("13500000", ""):
+            self.assertEqual(self.call("/api/v7/legacy/edit", self.common | {"legacy_row_id": 8, "field": "domestic_vnd", "value": value})[0], 200)
+        for value, code in (("0", "INVALID_VND"), ("-1", "INVALID_VND"), ("1.5", "INVALID_VND"), ("1000000000001", "VND_TOO_LARGE")):
+            with self.subTest(legacy_domestic=value), self.assertRaises(api.ApiError) as caught:
+                self.call("/api/v7/legacy/edit", self.common | {"legacy_row_id": 8, "field": "domestic_vnd", "value": value})
+            self.assertEqual(caught.exception.code, code)
+        with self.assertRaises(api.ApiError) as caught:
+            self.call("/api/v7/trips/info", self.common | {"trip_id": 8, "field": "domestic_vnd", "value": "5"})
+        self.assertEqual(caught.exception.code, "INVALID_FIELD")
         for route, id_field in [("/api/v7/trips/info", "trip_id"), ("/api/v7/legacy/edit", "legacy_row_id")]:
             for field in ("container", "carrier", "shipper", "origin", "destination", "event_date"):
                 self.call(route, self.common | {id_field: 1, "field": field,
@@ -870,7 +880,8 @@ class LedgerApiTest(unittest.TestCase):
         # SOAT-TIEN-02: SQL từ chối đổi tên loại Bảo hiểm trước khi ghi; API trả mã riêng, không phải lỗi chung.
         status, message = api.ERRORS["FEE_TYPE_NAME_LOCKED"]
         self.assertEqual(status, 422)
-        self.assertIn("Bảo hiểm", message)
+        for name in ("Bảo hiểm", "Cước tàu trả hộ"):   # CUOC-TAU-TRA-HO-01: cước trả hộ cũng miễn VAT theo tên
+            self.assertIn(name, message)
         sql = (ROOT / "tools/v7_backend_functions.sql").read_text(encoding="utf-8")
         body = sql.split("CREATE OR REPLACE FUNCTION sokhach._change_fee_type(", 1)[1].split("END $$;", 1)[0]
         rename = body.split("WHEN 'rename_fee_type' THEN", 1)[1].split("WHEN 'set_fee_type_kind'", 1)[0]

@@ -52,15 +52,17 @@ def vnd_text(value: int) -> str:
     return f"{value:,}".replace(",", ".") + " đ"
 
 
-def fee_type_ids(fee_types: list[dict]) -> dict[str, int | None]:
+def fee_type_ids(fee_types: list[dict]) -> dict:
     active = [t for t in fee_types if isinstance(t, dict) and t.get("active") and type(t.get("id")) is int]
     by_name = {_name(t.get("name")): t["id"] for t in active if not t.get("system_key")}
-    ids: dict[str, int | None] = {field: by_name.get(_name(name)) for field, name in {**FEE_NAMES, **FLAG_NAMES}.items()}
+    ids: dict = {field: by_name.get(_name(name)) for field, name in {**FEE_NAMES, **FLAG_NAMES}.items()}
     ids["khac"] = next((t["id"] for t in active if t.get("system_key") == "other"), None)
     # Ô âm trên tab khách (TACH-PHI-TIEU-DE-01, bổ sung 20/11/2026); bảng PS không có giảm trừ.
     ids["giam_tru"] = next((t["id"] for t in active if t.get("system_key") == "discount"), None)
-    # Cước tàu khách tự trả (COT-CUOC-TAU-01): phần tách của đơn giá, không phải phụ phí bảng PS nói tới.
-    ids["ocean"] = next((t["id"] for t in fee_types if isinstance(t, dict) and t.get("system_key") == "ocean"), None)
+    # Cước tàu khách tự trả (COT-CUOC-TAU-01: phần tách của đơn giá) và cước công ty trả hộ (CUOC-TAU-TRA-HO-01): không phải phụ phí
+    # bảng PS nói tới.
+    ids["freight"] = {t["id"] for t in fee_types if isinstance(t, dict)
+                      and (t.get("system_key") == "ocean" or (not t.get("system_key") and _name(t.get("name")) == _name("Cước tàu trả hộ")))}
     ids["unclassified"] = {t["id"] for t in fee_types if isinstance(t, dict) and t.get("system_key") in UNCLASSIFIED}
     return ids
 
@@ -149,8 +151,8 @@ def plan_part(fees: dict, lines: list[dict], target: dict, ids: dict, info: dict
 
 
 def plan(row: dict, target: dict, ids: dict) -> tuple[str, dict]:
-    """`_plan` without the ocean freight line (COT-CUOC-TAU-01): it is not a PS fee, and a split must write it back."""
-    ocean = [line for line in target["lines"] if ids.get("ocean") is not None and line["fee_type_id"] == ids["ocean"]]
+    """`_plan` without the ocean freight lines (COT-CUOC-TAU-01, CUOC-TAU-TRA-HO-01): not PS fees, and a split must write them back."""
+    ocean = [line for line in target["lines"] if line["fee_type_id"] in ids.get("freight", ())]
     if not ocean:
         return _plan(row, target, ids)
     counted = target.get("counted_fee")

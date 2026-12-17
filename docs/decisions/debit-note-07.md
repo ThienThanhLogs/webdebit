@@ -19,6 +19,9 @@ khách đó đang nhận, thay cho Unit price, bảy cột phí trống và mộ
 5. Bảy cột phí của mẫu ([`DEBIT-NOTE-04`](debit-note-04.md)) ở sổ này chỉ in khi có số, như Sổ khách ẩn cột chung còn trống.
 6. VAT tự chọn "Trên Unit price" (khi sổ không cộng VAT) tính trên giá đã trừ cước tàu.
 
+Từ 18/12/2026 ([`CUOC-TAU-TRA-HO-01`](cuoc-tau-tra-ho-01.md)): phần cước tàu công ty trả thay khách in ở cột riêng Ocean freight (paid on
+behalf) `代付海运费`, cộng vào Amount, không chịu VAT; cột "paid by customer" chỉ còn phần khách tự trả. Dòng sổ gốc tách cột như chuyến web.
+
 Không đổi: số nợ, VAT và Total của sổ; debit note của sổ không có cột Cước tàu; mẫu v3.
 
 ## Ngày / nguồn

@@ -26,6 +26,7 @@ Bảng chuyến của sổ có Giá trọn gói (tên cột Đơn giá ở sổ 
 | DV hải quan | DV hải quan | máy tính, không lưu |
 | Cước nội địa | Nội địa | `trip_domestic_rev.domestic_vnd`, bảng mới |
 | Cước tàu | Cước tàu | `trip_fee_line` loại hệ thống `ocean`, số âm |
+| Cước tàu công ty trả thay khách | Cước tàu trả hộ | `trip_fee_line` loại thường tên cố định, số dương, không chịu VAT ([CUOC-TAU-TRA-HO-01](../docs/decisions/cuoc-tau-tra-ho-01.md)) |
 | VAT 8% | VAT 8% | mốc VAT `row` của sổ, đã có |
 | Tổng | Thành tiền | đã có |
 
@@ -35,6 +36,7 @@ Phụ phí âm đã đi đúng đường tiền từ trước (Giảm trừ), n�
 
 - `GET /api/v7/ledger`: mỗi chuyến thêm `domestic_vnd` (chuỗi số hoặc null); `fee_columns` của cột Cước tàu có `"ocean": true`.
 - `POST /api/v7/trips/domestic` → `set_trip_domestic(customer_id, expected_version, idempotency_key, trip_id, domestic_vnd)`: số nguyên dương dạng chuỗi, null là bỏ số. Lỗi: `INVALID_VND`, `TRIP_NOT_FOUND`, `MONTH_LOCKED`, `NO_CHANGE`, `STALE_LEDGER`. Sự kiện `trip_edit`, field `domestic_vnd`, trước → sau.
+- Dòng sổ gốc: `GET /api/v7/ledger` trả `domestic_vnd` ở `legacy_rows`; ghi bằng `POST /api/v7/legacy/edit` với `field: "domestic_vnd"`, `value` là số nguyên dương dạng chuỗi, chữ trống là bỏ số. Sự kiện `legacy_edit`, trước → sau; không thêm bản sửa dòng, không phân bổ lại.
 - `POST /api/v7/trips/fees/set` và các lệnh phụ phí: như cũ, loại `ocean` chỉ nhận số âm.
 - `POST /api/v7/books/fee-columns`: nhận loại `ocean`. `POST /api/v7/fee-columns` (bộ chung) vẫn từ chối loại hệ thống.
 
@@ -42,8 +44,9 @@ Phụ phí âm đã đi đúng đường tiền từ trước (Giảm trừ), n�
 
 - VND nguyên; thiếu số là NULL, không phải 0. DV hải quan chỉ tính khi đủ ba số.
 - Ghi hoặc sửa Nội địa không đổi nợ, VAT, phân bổ của sổ.
+- Cột Cước tàu trả hộ: tháng chưa có container nào được trả hộ thì ẩn, cả ở tháng hiện tại; nút "Hiện N cột phí trống" mở lại.
 - Sổ không có cột Cước tàu: không đổi gì trên màn, không chọn được Cước tàu trong khung thêm khoản.
-- Hàng chờ phụ phí theo bảng kho: bỏ khoản cước tàu ra khỏi phép so; tách phí thì ghi lại khoản đó nguyên số.
+- Hàng chờ phụ phí theo bảng kho: bỏ khoản cước tàu và cước tàu trả hộ ra khỏi phép so; tách phí thì ghi lại khoản đó nguyên số.
 
 ## Tiêu chí nghiệm thu
 
@@ -53,6 +56,7 @@ Phụ phí âm đã đi đúng đường tiền từ trước (Giảm trừ), n�
 - [x] `test-so-khach-v7-model.js`: tách giá, dấu số gõ, debit note mẫu v3.
 - [x] `test-debit-note-v4.js`, `test-so-khach-v7-cuoc-tau-browser.js`: debit note v4 tách DV hải quan, Nội địa, cước tàu không cộng ([DEBIT-NOTE-07](../docs/decisions/debit-note-07.md)).
 - [x] `test_v7_ps_queue.py`: cước tàu ngoài phép so và còn nguyên sau khi tách phí.
+- [x] Cước tàu trả hộ và Nội địa của dòng sổ gốc: harness ca `CUOC-TAU-TRA-HO.01`, `test-so-khach-v7-cuoc-tau-browser.js`, `test-so-khach-v7-cong-thuc.js`, `test-debit-note-v4.js`.
 - [ ] Người lập sổ tự nhập một tháng trên web và so từng dòng với Excel.
 
 ## Ảnh chụp giao diện
