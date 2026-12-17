@@ -39,10 +39,10 @@ async function typeInto(page, locator, text) {
 }
 const posts = (world, path) => world.requests.filter(item => item.path === path).map(item => item.body);
 
-test('Cột theo thứ tự file Excel; cột chung trống ẩn cả ở tháng hiện tại; tháng một shipper thì không có cột Shipper', async () => withPage(async ({ page, world }) => {
+test('Cước tàu ngay sau Đơn giá rồi tới các cột cộng ra Thành tiền; cột chung trống ẩn cả ở tháng hiện tại; tháng một shipper thì không có cột Shipper', async () => withPage(async ({ page, world }) => {
   await fee(page, 31, OCEAN).waitFor();
   const names = await heads(page);
-  assert.deepEqual(names.slice(names.indexOf('Đơn giá')), ['Đơn giá', 'Phí phát sinh', 'DV hải quan', 'Nội địa', 'Cước tàu', 'Khác', 'VAT 8%', 'Thành tiền']);
+  assert.deepEqual(names.slice(names.indexOf('Đơn giá')), ['Đơn giá', 'Cước tàu', 'DV hải quan', 'Nội địa', 'Phí phát sinh', 'Khác', 'VAT 8%', 'Thành tiền']);
   assert.ok(!names.includes('Shipper'));
   await page.getByRole('button', { name: 'Hiện 3 cột phí trống' }).waitFor();
   // DV hải quan, Nội địa không phải cột phí: tên cột chỉ là chữ. Cước tàu có menu nhưng không có "Dùng cho mọi sổ".
@@ -50,11 +50,19 @@ test('Cột theo thứ tự file Excel; cột chung trống ẩn cả ở tháng
   await page.locator(`.fee-col-menu[data-fee-type="${OCEAN}"]`).click();
   assert.equal(await page.locator('.fee-col-pop [data-act="drop"]').count(), 1);
   assert.equal(await page.locator('.fee-col-pop [data-act="share"]').count(), 0);
+  assert.equal(await page.locator('.fee-col-pop :is([data-act="left"], [data-act="right"])').count(), 0, 'Cước tàu đứng cố định, không dời');
+  await page.keyboard.press('Escape');
+  // Phí phát sinh là cột riêng duy nhất còn dời được, nên cả hai mục dời đều tắt.
+  await page.locator(`.fee-col-menu[data-fee-type="${EXTRA}"]`).click();
+  assert.equal(await page.locator('.fee-col-pop :is([data-act="left"], [data-act="right"]):disabled').count(), 2);
   await page.keyboard.press('Escape');
   // Chuyến có giá mà chưa có cước tàu: ô nhắc "chưa nhập"; chuyến chưa giá thì không.
   const hint = id => fee(page, id, OCEAN).evaluate(td => getComputedStyle(td, '::before').content);
   assert.equal(await hint(31), '"chưa nhập"');
   assert.notEqual(await hint(33), '"chưa nhập"');
+  // Thành tiền của chuyến thiếu cước tàu chữ cam (đang cao hơn thật); chuyến chưa giá thì không.
+  assert.equal(await page.locator('tr[data-row="trip-31"] td.trip-amount.amount-over').count(), 1);
+  assert.equal(await page.locator('tr[data-row="trip-33"] td.amount-over').count(), 0);
   // Shipper khác chỉ có ở tháng khác: tháng này vẫn không có cột. Chính tháng này có hai shipper thì cột trở lại.
   world.trips.push(trip(34, '05', 'DEMU1000004', { month: '2026-08-01', event_date: '2026-08-05', shipper: 'Chủ khác' }));
   world.version += 1;
@@ -85,7 +93,7 @@ test('Gõ cước tàu bằng số dương: ghi thành khoản trừ; gõ Nội 
   await typeInto(page, fee(page, 31, EXTRA), '1000000');
   assert.equal(await cell(page, 31, 'Thành tiền'), '22.680.000');
   assert.equal(await cell(page, 31, 'DV hải quan'), '6.500.000');
-  assert.deepEqual((await page.locator('tr.subtotal td.fee').allInnerTexts()).map(text => text.trim()), ['1.000.000', '6.500.000', '13.500.000', '-20.000.000', '']);
+  assert.deepEqual((await page.locator('tr.subtotal td.fee').allInnerTexts()).map(text => text.trim()), ['-20.000.000', '6.500.000', '13.500.000', '1.000.000', '']);
   // Số âm gõ vào ô Cước tàu cũng là khoản trừ; ô Nội địa không nhận số âm; xóa trắng là bỏ số.
   await fee(page, 32, 'domestic').click();
   await page.keyboard.type('-5');
@@ -104,6 +112,28 @@ test('Gõ cước tàu bằng số dương: ghi thành khoản trừ; gõ Nội 
   await page.locator('.history-toggle').click();
   await page.locator('.history-panel', { hasText: 'Chuyến DEMU1000001 · Nội địa: – → 13.500.000' }).waitFor();
 }, book));
+
+test('Cộng ngang như Excel: các cột nền vàng và VAT cộng lại đúng bằng Thành tiền, ở dòng chuyến và dòng Cộng; Cước tàu cùng nền với Đơn giá', async () => withPage(async ({ page }) => {
+  await fee(page, 31, OCEAN).waitFor();
+  const rows = await page.evaluate(() => {
+    const read = td => { const copy = td.cloneNode(true); for (const node of copy.querySelectorAll('button')) node.remove(); return Number(copy.textContent.replace(/[^\d-]/g, '') || 0); };
+    const color = td => getComputedStyle(td).backgroundColor;
+    const take = (tr, unit, total) => {
+      const fees = [...tr.querySelectorAll('td.fee')], yellow = fees.filter(td => color(td) === color(fees.at(-1)));
+      return { sum: yellow.reduce((sum, td) => sum + read(td), 0) + read(tr.querySelector('td.vat')), yellow: yellow.length,
+        total: read(tr.querySelector(total)), sameAsPrice: color(tr.querySelector('td.price-cut')) === color(tr.querySelector(unit)), over: tr.querySelectorAll('td.amount-over').length };
+    };
+    return [take(document.querySelector('tr[data-row="trip-31"]'), 'td.unit-price', 'td.trip-amount'), take(document.querySelector('tr.subtotal'), 'td.unit-total', 'td.amount-total')];
+  });
+  for (const row of rows) {
+    assert.equal(row.sum, 22680000);
+    assert.deepEqual([row.sum, row.yellow, row.sameAsPrice, row.over], [row.total, 4, true, 0]);
+  }
+}, world => {
+  book(world);
+  world.trips = [trip(31, '02', 'DEMU1000001', { domestic_vnd: '13500000', vat_vnd: '1680000', amount_vnd: '22680000', other_fee_vnd: '-19000000',
+    fee_lines: [{ id: 900, fee_type_id: OCEAN, amount_vnd: '-20000000', note: null }, { id: 901, fee_type_id: EXTRA, amount_vnd: '1000000', note: null }] })];
+}));
 
 test('Debit note của sổ có cột Cước tàu (DEBIT-NOTE-07): tách DV hải quan, Nội địa; bảy cột phí trống không in; chữ không tràn cột; nhắc chuyến chưa nhập cước tàu', async () => withPage(async ({ page }) => {
   await page.locator('.debit-open').first().click();
@@ -240,8 +270,14 @@ test('Tháng cũ: có cước tàu thì hiện đủ ba cột, gõ được như
   await fee(page, 31, OCEAN).waitFor();
   assert.equal(await fee(page, 31, OCEAN).evaluate(td => td.classList.contains('fee-edit')), true);
   assert.equal(await cell(page, 31, 'DV hải quan'), '6.500.000');
-  world.bookColumns = [];
+  // Tháng cũ ghi một số gộp, chưa có khoản Cước tàu nào: không có cột thì Thành tiền cũng không tô cam.
   world.trips = [trip(31, '02', 'DEMU1000001')];
+  world.version += 1;
+  await reload(page);
+  await page.locator('tr[data-row="trip-31"]').waitFor();
+  assert.ok(!(await heads(page)).includes('Cước tàu'));
+  assert.equal(await page.locator('td.amount-over').count(), 0);
+  world.bookColumns = [];
   world.todayMonth = '2026-09-01';
   world.version += 1;
   await reload(page);
@@ -259,7 +295,7 @@ test('Điện thoại: khung chuyến ghi DV hải quan, Nội địa ngay dư�
   await reload(page);
   await page.locator('tr[data-row="trip-31"]').click();
   const lines = await page.locator('.ph-line').evaluateAll(list => list.map(line => [...line.children].map(node => node.textContent.trim()).filter(Boolean).join(' ')));
-  assert.deepEqual(lines.slice(0, 5), ['Đơn giá 40.000.000', 'trong đó DV hải quan 6.500.000', 'trong đó Nội địa 13.500.000', '+ Phí phát sinh –', '− Cước tàu 20.000.000']);
+  assert.deepEqual(lines.slice(0, 5), ['Đơn giá 40.000.000', 'trong đó DV hải quan 6.500.000', 'trong đó Nội địa 13.500.000', '− Cước tàu 20.000.000', '+ Phí phát sinh –']);
   assert.equal(lines.at(-1), '= Thành tiền 21.600.000');
 }, world => { book(world); Object.assign(world.trips[0], { domestic_vnd: '13500000', fee_lines: [{ id: 1, fee_type_id: OCEAN, amount_vnd: '-20000000', note: null }], other_fee_vnd: '-20000000' });
   world.trips[0].vat_vnd = '1600000'; world.trips[0].amount_vnd = '21600000'; }));

@@ -8,7 +8,7 @@ Người lập sổ của một khách giữ công nợ trong file Excel và nh�
 
 1. **Cột Cước tàu.** Đây là khoản khách tự trả hãng tàu, trừ khỏi tiền. Người nhập gõ số dương như trong Excel, máy ghi thành khoản trừ. Khoản này đi đúng đường của phụ phí: vào Thành tiền, VAT trên cả chuyến, số dư, Lịch sử và phân bổ.
 2. **Cột Cước tàu chỉ của từng sổ.** Thêm bằng "+ Cột phí" ở sổ cần dùng ([COT-PHU-PHI-03](cot-phu-phi-03.md)). Không đưa vào bộ cột chung được, vì đa số khách không tự trả cước tàu.
-3. **Sổ có cột Cước tàu thì có thêm hai cột đứng ngay trước nó: DV hải quan và Nội địa.** Hai cột này tách giá trọn gói ra như Excel, không cộng thêm vào nợ.
+3. **Sổ có cột Cước tàu thì có thêm hai cột đứng ngay sau nó: DV hải quan và Nội địa** (trước 17/12/2026 đứng ngay trước, xem Sửa đổi). Hai cột này tách giá trọn gói ra như Excel, không cộng thêm vào nợ.
    - **Nội địa** là số người nhập gõ, lưu theo chuyến. Sửa số này không đổi nợ.
    - **DV hải quan** do máy tính: Đơn giá trừ Cước tàu trừ Nội địa. Thiếu một trong ba số thì ô để trống, không coi số thiếu là 0. Ra số âm thì ô chữ đỏ, rê chuột có lời nhắc kiểm lại.
 4. **Chuyến đã có giá mà chưa có cước tàu thì ô Cước tàu ghi "chưa nhập".** Nợ của chuyến đó đang cao hơn thật đúng bằng phần cước tàu, nên màn phải cho thấy.
@@ -17,9 +17,18 @@ Người lập sổ của một khách giữ công nợ trong file Excel và nh�
 
 Debit note của sổ này in DV hải quan, Nội địa và Cước tàu như file Excel khách đang nhận, tổng giấy bằng tổng Thành tiền ([`DEBIT-NOTE-07`](debit-note-07.md), thay câu "hai cột tách là nội bộ, không in" cùng ngày).
 
+## Sửa đổi 17/12/2026: cộng ngang được như Excel
+
+Người dùng xem bảng trên web và hỏi "nhìn có vẻ khó hiểu". Trong Excel mọi cột tiền trên dòng của một container đều là tiền phải thu, cộng ngang ra tổng: cước tàu nằm riêng ở hàng trên, giá trọn gói chỉ nằm trong công thức của ô hải quan. Web thì cùng một nền vàng có cột cộng, cột trừ và cột chỉ để xem. Người dùng chốt trong chat: "Sửa theo Excel".
+
+- **Thứ tự cột:** Đơn giá, Cước tàu, rồi DV hải quan, Nội địa, các cột phí, Khác, VAT, Thành tiền. Cước tàu đứng cố định sau Đơn giá nên menu cột của nó không có mục dời.
+- **Màu:** Cước tàu cùng nền xanh với Đơn giá, chữ nhạt. Nền vàng chỉ còn các cột cộng vào: các cột vàng cộng VAT đúng bằng Thành tiền khi chuyến đã đủ cước tàu và nội địa.
+- **Chuyến có giá mà chưa có cước tàu:** ngoài chữ "chưa nhập", Thành tiền hiện chữ cam vì đang cao hơn số phải thu. Tháng cũ không vẽ cột Cước tàu thì không tô.
+- Không đổi phép tính nợ, dữ liệu, debit note, khung chuyến trên điện thoại (chỉ dòng Cước tàu lên trước các khoản phí) và sổ không có cột Cước tàu.
+
 ## Ngày / nguồn
 
-16/12/2026, chat. Người dùng giao việc và mục đích; công thức lấy từ file Excel người lập sổ gửi cùng ngày. Cách làm (1)–(6) là ĐỀ XUẤT của Claude theo mục đích đó.
+16/12/2026, chat. Người dùng giao việc và mục đích; công thức lấy từ file Excel người lập sổ gửi cùng ngày. Cách làm (1)–(6) là ĐỀ XUẤT của Claude theo mục đích đó. Thứ tự cột và màu: người dùng chốt 17/12/2026, chat.
 
 ## Hiệu lực và giới hạn
 

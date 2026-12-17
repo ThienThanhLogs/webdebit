@@ -31,7 +31,8 @@
     return new Map(ids.map((id, index) => [id, own[index]]).filter(([, sum]) => sum !== null));
   }
   const groupOf = id => ctx.bookFeeIds.includes(id) ? bookIds() : sharedIds();
-  const shownIn = list => ctx.shownFeeIds.filter(id => list.includes(id));
+  // Cột Cước tàu luôn đứng ngay sau Đơn giá (COT-CUOC-TAU-01) nên không tính vào hàng cột dời được.
+  const shownIn = list => ctx.shownFeeIds.filter(id => id !== ctx.oceanId && list.includes(id));
   function columnMenu(id) {
     const shown = shownIn(groupOf(id));
     return menus.column({ escape, money, name: name(id), book: ctx.bookFeeIds.includes(id), at: shown.indexOf(id), ocean: id === ctx.oceanId,
