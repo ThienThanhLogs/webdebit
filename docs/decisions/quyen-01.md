@@ -22,6 +22,7 @@ Web V7 có hai vai trò theo login Tailscale:
    người dùng tự gõ giá trên web từ 1/12): viên chuyến chưa giá của người dùng là nút bung danh sách sổ còn chuyến chưa giá
    ngay tại khối (số đếm có sẵn trong API Tổng quan), mỗi sổ mở Sổ khách tô chuyến thiếu giá (`?loc=thieu-gia`). Không mở
    Việc cần làm cho người dùng.
+   Từ 18/12/2026 ([`CHUA-GIA-01`](chua-gia-01.md)): viên này là link tới trang Chưa giá (`/chua-gia.html`, trong `USER_PAGES`) cho mọi vai trò; danh sách bung tại chỗ bỏ.
 
 Danh sách quản lý là cấu hình vận hành trên máy chạy, **ngoài Git** vì chứa login: biến `WEBDEBIT_ADMIN_LOGINS`
 (phân cách bằng dấu phẩy hoặc khoảng trắng) trong drop-in của unit API, hoặc cờ `--admin-login` lặp. Mỗi login quản lý

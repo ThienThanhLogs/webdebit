@@ -22,7 +22,7 @@
   background:linear-gradient(#ffffff24,#ffffff24) 14px 0/calc(100% - 28px) 1px no-repeat}
 /* MENU-NHAN-NGAN-01 (11/12/2026, người dùng chốt phương án A trên canvas): nhãn một dòng ("Nợ tháng", "Báo cáo"; tên đủ ở
    title và tiêu đề trang), mọi ô tối thiểu 48px. Màn máy tính không còn ☰ (10/12/2026) nên dư 42px: tám mục 48px cộng ô Tìm
-   kiếm vẫn lọt 1280×560, kể cả khi phông rộng (DejaVu Sans của CI) làm nhãn hai chữ xuống dòng và ô cao hơn 48px.
+   kiếm vẫn lọt 1280×560, kể cả khi phông rộng (DejaVu Sans của CI) làm nhãn hai chữ xuống dòng và ô cao hơn 48px. 18/12/2026 thêm mục Chưa giá (CHUA-GIA-01): chín mục vẫn lọt.
    Mục đang mở: thêm vạch 3px màu --nav-active sát mép trái dải và nét biểu tượng đậm hơn, ngoài nền sáng có sẵn. */
 .app-nav nav a{--ring:#16324f;position:relative;display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;margin:0 4px;padding:0 2px;
   border-radius:10px;font-size:13px;line-height:1.15;font-weight:600;text-align:center;text-wrap:balance;color:#c3d1e0;text-decoration:none}

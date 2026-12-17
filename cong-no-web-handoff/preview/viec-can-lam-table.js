@@ -47,7 +47,7 @@ globalThis.InboxTable = (() => {
       const k = key(r);
       if (!k || r.status !== 'confirmed' || r.unit_price_vnd == null || BigInt(r.unit_price_vnd) <= 0n) continue;
       const seen = last.get(k), date = r.event_date ?? '';
-      if (!seen || date > seen.date || (date === seen.date && r.id > seen.id)) last.set(k, { price: r.unit_price_vnd, date, id: r.id });
+      if (!seen || date > seen.date || (date === seen.date && r.id > seen.id)) last.set(k, { price: r.unit_price_vnd, fee: r.other_fee_vnd ?? null, date, id: r.id });
     }
     const groups = new Map();
     for (const r of trips) {
@@ -267,5 +267,5 @@ globalThis.InboxTable = (() => {
   }
   // Tổng nợ sau khi một khoản `before` thành `after` (chuỗi VND nguyên), cho câu xác nhận "nợ trước → sau".
   const changePreview = (total, before, after) => (BigInt(total) - BigInt(before) + BigInt(after)).toString();
-  return { render, books, count, inFilter, groupOf, parseMillions, million, millionInput, priceGroups, bookingHint, groupBooking, icon, changePreview };
+  return { render, books, count, inFilter, groupOf, parseMillions, million, millionInput, isMissing, priceGroups, bookingHint, groupBooking, icon, changePreview };
 })();

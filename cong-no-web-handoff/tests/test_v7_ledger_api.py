@@ -1066,7 +1066,8 @@ class LedgerApiTest(unittest.TestCase):
                     status, kind, _, data = request("boss@example.test", "/api/v7/bot-zalo/anh?id=abababababababab&ma=" + "c" * 64)
                 self.assertEqual((status, kind, data), (200, "image/png", png))
                 for path in ("/", "/dashboard-v7.html", "/so-khach-v7-live.html", "/bang-thu.html", "/bao-cao-thang.html",
-                             "/cong-no-theo-thang.html", "/zalo-chat.html", "/lich-su-ghi-so.html", "/noi-wechat.html"):
+                             "/cong-no-theo-thang.html", "/zalo-chat.html", "/lich-su-ghi-so.html", "/noi-wechat.html",
+                             "/chua-gia.html"):
                     with self.subTest(path=path):
                         status, _, user_tag, user_page = request("staff@example.test", path)
                         _, _, boss_tag, boss_page = request("boss@example.test", path)

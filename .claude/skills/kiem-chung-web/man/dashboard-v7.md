@@ -19,7 +19,7 @@ Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-0
 - Địa chỉ giữ bộ lọc: `?han=` nhóm hạn trả (0–4), `?muc=` mức rủi ro, `?mh=` mặt hàng, `?moi=1` khách mới, `?xep=` cột xếp, `?thang=yyyy-mm` tháng.
 - Lọc hạn trả: bấm ô nhóm (5 ô dưới Còn phải thu) hoặc một đoạn của thanh. Lọc mặt hàng: bấm một dòng ở khối mặt hàng. Lọc mức rủi ro: bấm chip trên bảng.
 - Lọc tháng: nút có chữ "Tất cả tháng" ở thanh đầu trang, mở bảng 12 tháng; hai nút ‹ › lùi và tiến một tháng; × bỏ lọc.
-- Mở sổ một khách: bấm dòng trong bảng (sang Sổ khách, có `&month=` khi đang lọc tháng). Bấm Quay lại của trình duyệt thì về đúng dòng đó, dòng tô nền khoảng 3 giây. Sang Công nợ theo tháng: nút lịch trên đầu bảng; đang lọc thì trang đó mở đúng các khách đang hiện, có viên tên bộ lọc và ✕ để bỏ (AUDIT-UX-1217). Việc cần làm: viên chuyến chưa giá.
+- Mở sổ một khách: bấm dòng trong bảng (sang Sổ khách, có `&month=` khi đang lọc tháng). Bấm Quay lại của trình duyệt thì về đúng dòng đó, dòng tô nền khoảng 3 giây. Sang Công nợ theo tháng: nút lịch trên đầu bảng; đang lọc thì trang đó mở đúng các khách đang hiện, có viên tên bộ lọc và ✕ để bỏ (AUDIT-UX-1217). Trang Chưa giá: viên chuyến chưa giá (CHUA-GIA-01).
 
 ## Ảnh chụp giao diện
 

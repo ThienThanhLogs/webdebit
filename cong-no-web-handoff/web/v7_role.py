@@ -20,6 +20,7 @@ CURRENT: ContextVar[str] = ContextVar("v7_role", default=USER)
 USER_PAGES = frozenset({
     "/", "/dashboard-v7.html", "/cong-no-theo-thang.html", "/so-khach-v7-live.html",
     "/bang-thu.html", "/bao-cao-thang.html", "/zalo-chat.html",
+    "/chua-gia.html",   # CHUA-GIA-01: người nhập gõ giá chuyến của mọi sổ
     "/lich-su-ghi-so.html",   # LICH-SU-GHI-SO-01: chỉ đọc Lịch sử mọi sổ, như khung Lịch sử của sổ
     "/hoi-dap.html",   # HOI-MAN-01: trang Hỏi đáp; bot vẫn tra theo vai trò của người hỏi
     "/noi-wechat.html",   # WECHAT-BOT-01 mục 8: nối WeChat của mình; phần chọn ai được dùng ở API /api/v7/admin

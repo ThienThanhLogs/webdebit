@@ -32,6 +32,7 @@ Một lệnh lái hết: `node scripts/kiem-chung-web.js --tat-ca --ra <thư m�
 
 - [dashboard-v7](dashboard-v7.md): Tổng quan: còn phải thu theo hạn trả, thu tháng, công nợ theo mặt hàng, bảng khách cần đòi trước; lọc chồng hạn trả, mặt hàng, rủi ro, tháng.
 - [so-khach-v7-live](so-khach-v7-live.md): sổ của một khách: chuyến theo tháng, ghi phiếu thu, sửa giá và phụ phí ở mọi tháng.
+- [chua-gia](chua-gia.md): mọi chuyến chưa có giá của mọi sổ: nhận giá gợi ý hay gõ giá, ghi một lần, hoàn tác.
 - [lich-su-ghi-so](lich-su-ghi-so.md): mọi lần ghi sổ trong một ngày, của máy và của người; lọc theo người, đổi ngày.
 
 ### Hỏi sổ

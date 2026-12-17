@@ -828,14 +828,17 @@ globalThis.AppNav = (() => {
   // Bánh răng (25/11/2026, nét theo bộ Lucide, giấy phép ISC): hình mặt trời cũ khó nhận ra là Quản trị.
   const ICON_QUAN_TRI = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle>';
   const ICON_LICH_SU = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path>';
+  const ICON_GIA = '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"></path><circle cx="7.5" cy="7.5" r="1"></circle>';
   const ICON_HOI_DAP = '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path>';
-  // QUYEN-02 (20/11/2026): các trang làm sổ cho mọi người (năm trang, thêm Lịch sử ghi sổ từ 4/12/2026, Hỏi đáp từ 6/12/2026); quản lý có thêm một mục Quản trị (vào thẳng Việc cần làm, mang số
+  // QUYEN-02 (20/11/2026): các trang làm sổ cho mọi người (năm trang, thêm Lịch sử ghi sổ từ 4/12/2026, Hỏi đáp từ 6/12/2026, Chưa giá từ 18/12/2026); quản lý có thêm một mục Quản trị (vào thẳng Việc cần làm, mang số
   // "sổ còn việc"), các màn quản lý chuyển nhau bằng dải thẻ ở đầu trang.
   // MENU-NHAN-NGAN-01 (11/12/2026): nhãn trên dải một dòng; tên đủ của trang ở phần tử thứ năm, hiện khi rê chuột (title).
   const PAGES = [
     ['tong-quan', '/dashboard-v7.html', 'Tổng quan', '<rect x="4" y="4" width="7" height="7" rx="1"></rect><rect x="13" y="4" width="7" height="7" rx="1"></rect><rect x="4" y="13" width="7" height="7" rx="1"></rect><rect x="13" y="13" width="7" height="7" rx="1"></rect>'],
     ['theo-thang', '/cong-no-theo-thang.html', 'Nợ tháng', '<rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path>', 'Công nợ theo tháng'],
     ['so-khach', '/so-khach-v7-live.html', 'Sổ khách', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"></path><path d="M5 17a3 3 0 0 1 3-3h11"></path>'],
+    // CHUA-GIA-01 (18/12/2026): gõ giá mọi sổ ở một chỗ, cho mọi người. Nhãn giá theo bộ Lucide "tag" (giấy phép ISC).
+    ['chua-gia', '/chua-gia.html', 'Chưa giá', ICON_GIA],
     ['bang-thu', '/bang-thu.html', 'Bảng thu', '<rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6.5 9.5v.01M17.5 14.5v.01"></path>'],
     ['bao-cao-thang', '/bao-cao-thang.html', 'Báo cáo', '<path d="M5 3h10l4 4v14H5z"></path><path d="M15 3v4h4M8 17v-3M12 17v-6M16 17v-4"></path>', 'Báo cáo tháng'],
     // LICH-SU-GHI-SO-01 (4/12/2026): mọi lần ghi vào sổ theo ngày, cho mọi người; trước là tab Đã làm trong Việc cần làm (chỉ quản lý).
@@ -6284,7 +6287,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.SoKhachV7ColMenu;
   const HEARTBEAT = 10000, POLL = 2000, RETRY_STREAM = 30000, LOST_AFTER = 30000, DEBOUNCE = 150, MOVE_GAP = 200;
   const HIDE_KEY = 'presence-hide-pointers';
   const LINE = 'v7-presence-line';   // MOT-DUONG-01: tên khóa (Web Locks) và kênh (BroadcastChannel) của luồng dùng chung
-  const PAGE_NAMES = { dashboard: 'Tổng quan', 'cong-no-theo-thang': 'Công nợ theo tháng', 'sheet-queue': 'Chuyến từ Sheet', 'viec-can-lam': 'Việc cần làm', 'doi-no': 'Đòi nợ', 'bang-thu': 'Bảng thu', 'zalo-chat': 'Chat Zalo', 'may-chay': 'Máy chạy', 'thong-tin-cty': 'Thông tin cty', 'nguoi-dung': 'Người dùng', 'lich-su-ghi-so': 'Lịch sử ghi sổ' };
+  const PAGE_NAMES = { dashboard: 'Tổng quan', 'cong-no-theo-thang': 'Công nợ theo tháng', 'sheet-queue': 'Chuyến từ Sheet', 'viec-can-lam': 'Việc cần làm', 'doi-no': 'Đòi nợ', 'bang-thu': 'Bảng thu', 'zalo-chat': 'Chat Zalo', 'may-chay': 'Máy chạy', 'thong-tin-cty': 'Thông tin cty', 'nguoi-dung': 'Người dùng', 'lich-su-ghi-so': 'Lịch sử ghi sổ', 'chua-gia': 'Chưa giá' };
   const BOOK_LINK = /so-khach-v7-live\.html\?customer=([1-9][0-9]*)/;
   const { esc } = CongNoFormat;
 

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Chưa giá: mọi chuyến chưa có đơn giá của mọi sổ, gõ giá ở một chỗ.">
+  <title>Công nợ HTH · Chưa giá</title>
+  <link rel="stylesheet" href="cong-no-theme.css">
+  <link rel="stylesheet" href="chua-gia.css">
+  <link rel="stylesheet" href="presence.css">
+  <link rel="stylesheet" href="app-nav.css">
+  <link rel="stylesheet" href="ban-moi.css">
+</head>
+<body class="cg" data-presence="chua-gia">
+  <aside class="app-nav" data-active="chua-gia"></aside>
+  <main class="page app-page">
+    <div class="page-head topbar">
+      <h1>Chưa giá</h1>
+      <span id="cg-count" class="cg-count"></span>
+      <div class="live-controls">
+        <span id="cg-added" class="cg-added num"></span>
+        <button id="cg-write" class="cg-write" type="button" disabled>Ghi giá</button>
+        <button id="refresh-data" class="cg-icon" type="button" aria-label="Đọc lại" title="Đọc lại"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+      </div>
+    </div>
+    <div id="cg-notice"></div>
+    <div id="chua-gia"><p class="loading">Đang tải…</p></div>
+  </main>
+  <script src="cong-no-format.js"></script>
+  <script src="cong-no-net.js"></script>
+  <script src="ban-moi.js"></script>
+  <script src="so-khach-v7-model.js"></script>
+  <script src="viec-can-lam-table.js"></script>
+  <script src="chua-gia-model.js"></script>
+  <script src="tim-cont.js"></script>
+  <script src="app-nav.js"></script>
+  <script src="chua-gia-ui.js"></script>
+  <script src="presence.js"></script>
+</body>
+</html>

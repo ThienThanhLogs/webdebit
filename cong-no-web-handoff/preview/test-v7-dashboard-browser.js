@@ -111,7 +111,7 @@ test('Tổng quan DASH-05: dải đầu, 5 ô hạn trả, thu tháng, chip mứ
   assert.deepEqual(await tipLines(strip.locator('.big-money')), ['Còn phải thu', '2.480.000.000 đ']);
   assert.deepEqual(await seen(strip.locator('.owe-row .pill')), ['4', '3', '125 triệu']);
   assert.equal(await strip.locator('.pill').first().getAttribute('data-tip'), '4 khách đang nợ');
-  assert.equal(await page.locator('#missing-price').getAttribute('href'), '/viec-can-lam.html');
+  assert.equal(await page.locator('#missing-price').getAttribute('href'), '/chua-gia.html');
   assert.match(await page.locator('#credit').getAttribute('data-tip'), /^3 khách trả thừa 125 triệu\nTính riêng/);
   // Ngoặc là tổng phụ; thanh chỉ là hình (không số); số mỗi nhóm ở đúng một chỗ: 5 ô.
   assert.match(await strip.locator('.brk').innerText(), /Trong hạn\s+680 triệu\s+Quá hạn\s+1,8 tỷ/);
@@ -184,39 +184,14 @@ test('Tổng quan DASH-05: dải đầu, 5 ô hạn trả, thu tháng, chip mứ
   }
 }));
 
-test('QUYEN-01 + WEB-CHINH-01: người dùng không có link sang Việc cần làm; viên chưa giá bung danh sách sổ, mỗi sổ mở Sổ khách tô chuyến thiếu giá', async () => withDashboard({ role: 'user' }, async page => {
-  const pill = page.locator('button#missing-price');
+test('QUYEN-01 + CHUA-GIA-01: người dùng không có link sang Việc cần làm; viên chưa giá mở trang Chưa giá', async () => withDashboard({ role: 'user' }, async page => {
+  const pill = page.locator('#missing-price');
   await pill.waitFor();
   assert.equal(await page.locator('a[href="/viec-can-lam.html"]').count(), 0);
+  assert.equal(await pill.getAttribute('href'), '/chua-gia.html');
   assert.doesNotMatch(await pill.getAttribute('data-tip'), /Việc cần làm/);
-  assert.equal(await pill.getAttribute('aria-expanded'), 'false');
-  assert.equal(await page.locator('#missing-list').count(), 0);
-  await pill.click();
-  const list = page.locator('#missing-list');
-  assert.equal(await page.locator('#missing-price').getAttribute('aria-expanded'), 'true');
-  assert.equal(await list.locator('a').getAttribute('href'), '/so-khach-v7-live.html?customer=2&loc=thieu-gia');
-  assert.match(await list.innerText(), /Khách C\s*3 chuyến/);
-  if (process.env.SHOTS_DIR) {
-    fs.mkdirSync(process.env.SHOTS_DIR, { recursive: true });
-    await page.setViewportSize({ width: 1280, height: 560 });
-    await page.screenshot({ path: path.join(process.env.SHOTS_DIR, 'dashboard-v7-chua-gia-nguoi-dung.png') });
-  }
-  await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#missing-list').count(), 0);
-  assert.equal(await page.evaluate(() => document.activeElement?.id), 'missing-price', 'Esc trả tiêu điểm về viên');
   assert.deepEqual((await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]),
-    ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp']);
-}));
-
-test('WEB-CHINH-01: danh sách chưa giá nhiều sổ xếp theo hàng, cuộn dọc, không tràn ngang (25 sổ như hao 25/11)', async () => withDashboard({ role: 'user',
-  payload: { ...dashboard, todo: { ...dashboard.todo, missing_price: Array.from({ length: 25 }, (_, i) => ({ customer_id: 100 + i, name: `Sổ thử có tên khá dài số ${i + 1}`, count: 30 - i })) } } }, async page => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.locator('button#missing-price').click();
-  const box = await page.locator('#missing-list ul').evaluate(ul => ({ items: ul.children.length, wide: ul.scrollWidth - ul.clientWidth, tall: ul.scrollHeight > ul.clientHeight }));
-  assert.equal(box.items, 25);
-  assert.ok(box.wide <= 0, `không tràn ngang (${box.wide}px)`);
-  assert.equal(box.tall, true, 'dài thì cuộn dọc trong khung');
-  assert.equal(await page.locator('#missing-list li').first().locator('span').innerText(), '30 chuyến', 'nhiều chuyến đứng đầu');
+    ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Chưa giá', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp']);
 }));
 
 test('Tổng quan không có khách đang nợ: không bịa số', async () => withDashboard({
@@ -544,7 +519,7 @@ test('điện thoại 390px: menu thu về nút ☰, năm người online nằm 
   assert.deepEqual(table, { cells: ['who', 'num', 'num'], inside: true, wrap: true });
   assert.match((await page.locator('.owe-row .pill').first().innerText()).replace(/\s+/g, ' ').trim(), /^\d+ khách đang nợ$/);
   await page.locator('#nav-toggle').click();
-  assert.equal(await page.locator('.app-nav nav a').evaluateAll(links => links.filter(a => a.getBoundingClientRect().width > 0).length), 8);   // QUYEN-02, thêm Lịch sử (LICH-SU-GHI-SO-01), Hỏi đáp (HOI-MAN-01)
+  assert.equal(await page.locator('.app-nav nav a').evaluateAll(links => links.filter(a => a.getBoundingClientRect().width > 0).length), 9);   // QUYEN-02, thêm Lịch sử (LICH-SU-GHI-SO-01), Hỏi đáp (HOI-MAN-01), Chưa giá (CHUA-GIA-01)
   await page.setViewportSize({ width: 1280, height: 720 });
   assert.equal(await page.locator('.dtable td.bar').first().isVisible(), true, 'màn rộng vẫn có thanh hạn trả');
   // Menu đang bung từ điện thoại, kéo rộng quá 760px: màn máy tính không có ☰ (như Sổ khách, SO-GON-08 mục 16), menu về dải 76px.

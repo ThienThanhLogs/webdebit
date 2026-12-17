@@ -33,7 +33,7 @@ Mở web công nợ bằng login của mình. Menu bên trái có: Tìm kiếm, 
 
 ## Bài 2 — Gõ giá cho chuyến chưa có giá
 
-1. Ở **Tổng quan**, bấm viên **chuyến chưa giá**: hiện danh sách sổ còn chuyến chưa giá. Bấm một sổ: Sổ khách mở và tô các chuyến thiếu giá.
+1. Ở **Tổng quan**, bấm viên **chuyến chưa giá**: trang Chưa giá mở, mọi sổ một bảng. Bấm tên khách: Sổ khách mở và tô các chuyến thiếu giá.
 2. Ô giá ghi **"chưa có giá"**. Có giá booking thì dưới chữ đó có dòng nhỏ "booking … tr".
 3. Bấm vào ô (hoặc Enter): ô điền sẵn giá booking. Kiểm với giá thật, gõ đè nếu khác, rồi Enter. Giá booking điền sẵn mà chưa sửa thì rời ô không ghi gì; **đã gõ số khác thì rời ô (bấm chỗ khác, Tab) cũng ghi** như Enter. Không có giá booking thì đứng ở ô rồi gõ số luôn.
 4. Số dưới 1 triệu hay trên 1 tỷ đồng thì máy hỏi lại (ví dụ gõ "45"): bấm **Sửa lại** rồi gõ đủ số đồng; chỉ bấm **Ghi … đ** khi đúng là số đó.

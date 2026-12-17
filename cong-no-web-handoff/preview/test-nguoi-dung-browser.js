@@ -102,10 +102,10 @@ const NOW = '2026-12-03T14:30:00+07:00';
 // Chữ của ô Lần vào gần nhất, không kể nhãn "Vào lần cuối:" (nhãn chỉ để đọc khi không có dòng tiêu đề cột).
 const seenOf = row => row.locator('.nd-seen').evaluate(node => node.lastChild.textContent);
 
-test('Người dùng: menu tám mục có Quản trị sáng, dải thẻ mười thẻ, dòng cố định và dòng của mình không đổi được', () => withPage({}, async page => {
+test('Người dùng: menu chín mục có Quản trị sáng, dải thẻ mười thẻ, dòng cố định và dòng của mình không đổi được', () => withPage({}, async page => {
   await page.locator('#users .nd-row').first().waitFor();
   const menu = (await page.locator('.app-nav nav a').allInnerTexts()).map(text => text.split('\n')[0]);
-  assert.deepEqual(menu, ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp', 'Quản trị']);
+  assert.deepEqual(menu, ['Tổng quan', 'Nợ tháng', 'Sổ khách', 'Chưa giá', 'Bảng thu', 'Báo cáo', 'Lịch sử', 'Hỏi đáp', 'Quản trị']);
   assert.equal((await page.locator('.app-nav nav a.active').innerText()).split('\n')[0], 'Quản trị');
   assert.equal(await page.locator('.app-nav nav a.active').getAttribute('href'), '/viec-can-lam.html');
   const tabs = page.locator('nav.admin-tabs a');

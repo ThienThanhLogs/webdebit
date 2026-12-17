@@ -30,6 +30,7 @@ PAGES = {
     "/viec-can-lam.html": "viec-can-lam.html",
     "/cong-no-theo-thang.html": "cong-no-theo-thang.html",
     "/so-khach-v7-live.html": "so-khach-v7-live.html",
+    "/chua-gia.html": "chua-gia.html",   # CHUA-GIA-01: gõ giá mọi sổ ở một chỗ, mọi login
     "/doi-no.html": "doi-no.html",
     "/bang-thu.html": "bang-thu.html",
     "/doi-xe.html": "doi-xe.html",
