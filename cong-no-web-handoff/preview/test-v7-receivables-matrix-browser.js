@@ -557,6 +557,25 @@ test('AUDIT-UX-1217: mở từ Tổng quan với đúng các khách đang lọc 
   assert.equal((await names(page)).length, 6);
 }));
 
+// NT-01 (audit 17/12/2026): 1024px không đủ chỗ cho 15 cột. Cột Mọi năm ghim ở mép phải, mở ra ở các tháng gần nhất, dải tổng một dòng.
+test('NT-01: ở 1024px cột Mọi năm luôn trong màn khi cuộn ngang, mở ra thấy tháng hiện tại; từ 1280px không ghim', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await open();
+  const look = () => page.evaluate(() => {
+    const wrap = document.querySelector('.table-wrap'), box = wrap.getBoundingClientRect(), right = cell => Math.round(box.right - cell.getBoundingClientRect().right);
+    const row = document.querySelector('#heat-body .khach a').closest('tr'), cells = [document.querySelector('#heat-head th:last-child'), row.lastElementChild, document.querySelector('#heat-foot tr').lastElementChild];
+    return { over: wrap.scrollWidth - wrap.clientWidth, left: Math.round(wrap.scrollLeft), gaps: cells.map(right), solid: cells.every(cell => !/, 0\)$|transparent/.test(getComputedStyle(cell).backgroundColor)),
+      bar: document.querySelector('.summary').getBoundingClientRect().height };
+  });
+  const first = await look();
+  assert.ok(first.over > 0 && first.left === first.over, JSON.stringify(first));
+  assert.ok(first.gaps.every(gap => gap <= 2) && first.solid && first.bar <= 48, JSON.stringify(first));
+  await page.locator('.table-wrap').evaluate(el => { el.scrollLeft = 0; });
+  assert.ok((await look()).gaps.every(gap => gap <= 2), 'cuộn về T1 vẫn thấy cột Mọi năm');
+  await page.setViewportSize({ width: 1280, height: 700 });
+  assert.equal(await page.locator('#heat-head th').last().evaluate(el => getComputedStyle(el).right), 'auto');
+}));
+
 test('NT-05: dải đầu là toàn bộ khách, kết quả lọc cạnh các ô lọc là số khách và số còn nợ đang hiện; 0 khách thì không đóng dấu Khớp; bỏ lọc một lần', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
   await open();
   const strip = () => page.locator('.summary').innerText();

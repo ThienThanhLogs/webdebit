@@ -208,7 +208,7 @@
   function listPart() {
     const rule = state.debt?.rule;
     const head = rule ? '<thead></thead>' : '';
-    return `<section class="debtors" aria-labelledby="h-list"><div class="list-head"><h2 id="h-list">Khách cần đòi trước</h2>
+    return `<section class="debtors" aria-labelledby="h-list"><div class="list-head"><h2 id="h-list">Khách cần đòi trước</h2><button type="button" class="how" id="how" aria-label="Cách xếp nhóm">?</button>
         <a class="btn icon-btn" id="to-matrix" href="${matrixHref()}" aria-label="Mở Công nợ theo tháng"${tipAttr(['Nợ tháng'])}>${ICON.calendar}<span class="slim">Nợ tháng ›</span></a></div>
       <div class="risk-chips" id="chips" role="group" aria-label="Lọc theo mức rủi ro"></div><div class="list-sum" id="list-sum" hidden></div>
       <p class="note" id="list-note" role="note" hidden></p>
@@ -250,6 +250,7 @@
     const off = state.ready ? '' : ' disabled';
     const tips = { high: `Có quá hạn và: quá hạn từ 3 tháng, hoặc trên ${state.debt.rule.no_pay_days} ngày chưa trả, hoặc trên ${state.debt.rule.no_trip_days} ngày không đi hàng`,
       watch: 'Có quá hạn, chưa tới mức rủi ro cao', ok: 'Không có nợ quá hạn' };
+    $('how').dataset.tip = ['Cách xếp nhóm', ...state.rk.groups.map(group => `${group.label}: ${tips[group.key].charAt(0).toLowerCase()}${tips[group.key].slice(1)}`)].join('\n');
     // Lọc chéo (DASH-08): số khách và tiền tính trong phạm vi lọc hạn trả + mặt hàng; lọc hạn trả thì tiền là tiền nhóm đó.
     const groups = state.ready ? M.riskView(M.scope(state.rows, filter(), 'risk'), state.tier)
       : state.rk.groups.map(group => ({ ...group, amount: group.overdue }));

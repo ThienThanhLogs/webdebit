@@ -261,6 +261,7 @@
       if (!$('.receipt-month').value) { fieldError('receipt-month', 'Chọn tháng khách trả.'); return; }
       date = CongNoFormat.symbolicDate($('.receipt-month').value, ctx.todayIso());
     } else {
+      if (!$('.receipt-date').value.trim()) { fieldError('receipt-date', 'Nhập ngày trả, hoặc chọn Không rõ ngày trả.'); return; }
       try { date = model.parseCellEdit('event_date', $('.receipt-date').value, null); }
       catch { fieldError('receipt-date', 'Ngày trả phải dạng dd/mm/yyyy.'); return; }
       if (date > ctx.todayIso()) { fieldError('receipt-date', 'Ngày trả không được sau hôm nay.'); return; }

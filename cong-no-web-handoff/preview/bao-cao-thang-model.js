@@ -119,7 +119,8 @@ const BaoCaoThangModel = (() => {
   // Thứ tự chuyến khi mở một khách: chuyến cần người xem lên đầu (đang lọc chưa tính tiền thì chuyến chưa có tiền), phần còn lại theo ngày
   // như máy chủ gửi. Xem theo ngày thì mở sổ.
   function tripOrder(rows, show = null) {
-    const first = row => (show === 'chua-gia' ? Boolean(row.web) && row.web.amount_vnd == null : ['bad', 'warn'].includes(statusOf(row, false, true).tone));
+    const first = row => (show === 'chua-gia' ? Boolean(row.web) && row.web.amount_vnd == null
+      : row.web?.status === 'pending_review' || ['bad', 'warn'].includes(statusOf(row, false, true).tone));
     return [...rows.filter(first), ...rows.filter(row => !first(row))];
   }
 

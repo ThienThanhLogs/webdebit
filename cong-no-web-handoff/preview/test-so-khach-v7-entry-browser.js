@@ -129,6 +129,8 @@ test('Bấm Ghi phiếu hai lần nhanh vẫn một phiếu; vượt tổng nợ
 }, world => { world.total = '10000000'; }));
 
 test('Chặn tại ô trước khi gửi: ngày sai, ngày sau hôm nay, thiếu số tiền, số 0; Esc đóng khung', async () => withPage(async ({ page, world }) => {
+  await fill(page, '', '1000');
+  assert.equal(await drawer(page).locator('.receipt-date-error').innerText(), 'Nhập ngày trả, hoặc chọn Không rõ ngày trả.');
   await fill(page, '32/13/2026', '1000');
   assert.equal(await drawer(page).locator('.receipt-date-error').innerText(), 'Ngày trả phải dạng dd/mm/yyyy.');
   await fill(page, '01/01/2099', '1000');

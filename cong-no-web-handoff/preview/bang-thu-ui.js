@@ -58,7 +58,9 @@
   const monthKey = iso => String(iso ?? '').slice(0, 7);
   const dayMonth = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
   const count = (n, what = 'phiếu') => `${n.toLocaleString('vi-VN')} ${what}`;
-  const ledgerHref = (id, month) => `/so-khach-v7-live.html?customer=${encodeURIComponent(id)}&amp;month=${esc(monthKey(month))}`;
+  // `pay`: mở đúng phiếu trong sổ (PT-01, audit 17/12/2026), số phiếu web hay g<mã> của khoản thu sổ gốc.
+  const ledgerHref = (id, month, pay = null) => `/so-khach-v7-live.html?customer=${encodeURIComponent(id)}&amp;month=${esc(monthKey(month))}${pay ? `&amp;phieu=${esc(encodeURIComponent(pay))}` : ''}`;
+  const payId = row => (row.source === 'sheet' ? `g${row.id}` : row.pid);
   // Bộ lọc chỉ có tác dụng khi đã biết mặt hàng của sổ và không ở tab 12 tháng (dữ liệu tháng chỉ có tổng).
   const activeCom = () => (state.coms && state.view !== YEAR_VIEW ? state.com : null);
   // TUONG-TAC-01: ngày đang lọc chỉ có hiệu lực trong đúng tháng đang xem và không ở tab 12 tháng.
@@ -72,10 +74,10 @@
     const label = state.labels?.get(String(id)) ?? name;
     return { name, label, extra: label.startsWith(`${name} · `) ? label.slice(name.length + 3) : '' };
   }
-  function whoCell(id, fallback, month, { hideCommodity = false } = {}) {
+  function whoCell(id, fallback, month, { hideCommodity = false, pay = null } = {}) {
     const { name, label, extra } = whoOf(id, fallback);
     const shown = hideCommodity ? /(?:^| · )(sổ \d+)$/.exec(extra)?.[1] ?? '' : extra;
-    return `<td class="who"><a class="row-link" href="${ledgerHref(id, month)}" title="Mở sổ ${esc(label)}, tháng ${esc(monthLabel(month))}"><span class="nm">${esc(name)}</span>${shown ? ` <small>${esc(shown)}</small>` : ''}</a></td>`;
+    return `<td class="who"><a class="row-link" href="${ledgerHref(id, month, pay)}" title="Mở sổ ${esc(label)}, tháng ${esc(monthLabel(month))}"><span class="nm">${esc(name)}</span>${shown ? ` <small>${esc(shown)}</small>` : ''}</a></td>`;
   }
   const DASH = '<span class="dash">—</span>';
   const moneyOr = (has, value) => (has ? esc(number(value)) : DASH);
@@ -132,7 +134,7 @@
   function receiptRow(row, year) {
     const note = noteText(row);
     const key = receiptKey(row);
-    return `<tr class="pay${state.receipt === key ? ' is-target' : ''}" id="phieu-${esc(key)}" data-receipt="${esc(key)}" data-customer="${esc(row.customer_id)}">${whoCell(row.customer_id, row.name, row.book_month)}<td class="num amt">${esc(number(row.amount_vnd))}</td>`
+    return `<tr class="pay${state.receipt === key ? ' is-target' : ''}" id="phieu-${esc(key)}" data-receipt="${esc(key)}" data-customer="${esc(row.customer_id)}">${whoCell(row.customer_id, row.name, row.book_month, { pay: payId(row) })}<td class="num amt">${esc(number(row.amount_vnd))}</td>`
       + `<td class="note"${note ? ` title="${esc(note)}"` : ''}>${esc(note)}</td>${debtCell(row, year)}<td class="go">${goText(row.book_month)}</td></tr>`;
   }
 

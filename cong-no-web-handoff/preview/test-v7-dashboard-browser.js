@@ -132,6 +132,9 @@ test('Tổng quan DASH-05: dải đầu, 5 ô hạn trả, thu tháng, chip mứ
   // Chip: số khách + tiền quá hạn của mỗi mức; ba chip cộng lại = 4 khách đang nợ; Rủi ro cao = summary của server.
   assert.deepEqual(await seen(page.locator('#chips .rchip')),
     ['Tất cả', 'Rủi ro cao 2 850 triệu', 'Theo dõi 1 950 triệu', 'Không quá hạn 1']);
+  // DB-03 (audit 17/12/2026): luật xếp nhóm đọc được bằng chạm hay bàn phím, không phải rê vào từng chip.
+  await page.locator('#how').focus();
+  assert.match(await page.locator('#tip').innerText(), /^Cách xếp nhóm\s+Rủi ro cao: có quá hạn và: quá hạn từ 3 tháng[\s\S]*Theo dõi: có quá hạn, chưa tới mức rủi ro cao\s+Không quá hạn: không có nợ quá hạn$/);
   assert.equal(await page.locator('#chips .rchip.all').getAttribute('aria-pressed'), 'true');
   // Bảng: xếp theo tiền quá hạn; quá hạn 0 là "–". KHACH-THANG-02: ô lần trả / chuyến gần nhất ghi "… trước" (quá 90 ngày đếm tháng),
   // null là "chưa có"; ngày cụ thể ở chú thích; chú giải màu hiện sẵn dưới bảng.

@@ -212,6 +212,9 @@ button.pill{font:inherit;font-weight:700}
 .list-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .list-head h2{margin:0;font-size:16px}
 .list-head .icon-btn{margin-left:auto}
+/* Nút giải thích cách xếp nhóm (DB-03, audit 17/12/2026): rê, chạm hay Tab tới đều hiện. Vòng tròn 20px, vùng bấm 40px. */
+.how{position:relative;width:20px;height:20px;margin-left:-2px;padding:0;border:1px solid var(--ink-l);border-radius:50%;background:none;color:var(--ink-m);font-size:13px;font-weight:700;line-height:1;cursor:help}
+.how::before{content:"";position:absolute;inset:-10px}
 .risk-chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 .rchip{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px solid #d7dce3;border-radius:20px;background:#fff;color:var(--ink-1);font:inherit;cursor:pointer;font-variant-numeric:tabular-nums}
 .rchip:disabled{cursor:not-allowed;opacity:.6}

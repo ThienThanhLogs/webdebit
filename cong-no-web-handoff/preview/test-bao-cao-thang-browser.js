@@ -371,9 +371,11 @@ test('Báo cáo tháng trên điện thoại và máy tính bảng: không cuộ
     // Bung khách: chuyến khớp một dòng, chuyến lệch hiện lý do; phép cộng thẳng cột với từng chuyến.
     await first.locator('.cust-btn').click();
     const trips = page.locator('.priced>tbody tr');
-    assert.equal((await trips.nth(0).innerText()).replace(/\s+/g, ' ').trim(), 'GIAU1000001 03/12 1.000.000', 'đơn giá bằng thành tiền thì không nhắc lại');
-    assert.match(await trips.nth(1).innerText(), /Web chưa có/);
-    assert.match(await trips.nth(2).innerText(), /Chờ kiểm/);
+    // BC-01 (audit 17/12/2026): chuyến cần xem đứng đầu, chuyến khớp sau.
+    const texts = (await trips.allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
+    assert.match(texts[0], /Web chưa có/);
+    assert.match(texts[1], /Chờ kiểm/);
+    assert.ok(texts.indexOf('GIAU1000001 03/12 1.000.000') > 1, `đơn giá bằng thành tiền thì không nhắc lại: ${texts.join(' | ')}`);
     const inner = await rights(page, '.priced>tbody td:nth-child(7)');
     assert.equal(inner.length, 1, `${width}px ${inner}`);
     assert.deepEqual(await rights(page, '.priced>tfoot td.num'), inner);

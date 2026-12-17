@@ -187,6 +187,9 @@ test('Chặn tại chỗ: ngày sau hôm nay, thiếu tổng, chỉ một sổ, 
   await page.locator('.entry-drawer .entry-split').click();
   await split(page).locator('.split-form').waitFor();   // mở khung chờ khóa tab (navigator.locks)
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('split-date')), true);
+  await split(page).locator('.split-date').fill('');
+  await split(page).locator('.split-next').click();
+  assert.equal(await split(page).locator('.split-date-error').innerText(), 'Nhập ngày trả.');
   await split(page).locator('.split-date').fill('01/01/2099');
   await split(page).locator('.split-next').click();
   assert.equal(await split(page).locator('.split-date-error').innerText(), 'Ngày trả không được sau hôm nay.');

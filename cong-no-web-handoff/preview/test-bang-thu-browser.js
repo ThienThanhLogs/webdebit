@@ -168,7 +168,7 @@ test('Bảng thu: dòng Sheet mở sổ ở tháng của khối, không phải t
   const row = page.locator('tbody.day').first().locator('tr.pay').first();
   assert.deepEqual(await cells(row), ['SỔ A Sầu riêng · cảng', '150.000.000', '15/07/2026 tt', 'T6', 'Sổ T6/2026']);
   assert.equal(await row.locator('.debt').getAttribute('title'), 'Ghi ở khối 6/2026 trên Sheet');
-  assert.match(await row.locator('a').getAttribute('href'), /customer=7&month=2026-06$/);
+  assert.match(await row.locator('a').getAttribute('href'), /customer=7&month=2026-06&phieu=g21$/);
   assert.equal(await page.locator('.big-money').innerText(), '150 tr');
   const undated = page.locator('tbody.undated');
   assert.match(clean(await undated.locator('th').innerText()), /Không rõ ngày thu 2 phiếu/);
