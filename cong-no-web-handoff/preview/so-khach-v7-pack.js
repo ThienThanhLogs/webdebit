@@ -3402,6 +3402,8 @@ globalThis.LichSuCau = (() => {
         return `${who} · ${cellText('event_date', before.event_date)} · tháng ${monthLabel(monthKey(before.month ?? before.debt_month))} · ${legacy ? 'Số đang tính' : 'Thành tiền'}: ${fmt(amount)}`;
       }
       const field = after.field ?? before.field;
+      // NGAY-THU-GOC-01: khoản thu sổ gốc chỉ sửa được ngày thu; nhận ra khoản bằng số tiền vì không có container.
+      if (paid) return `Khoản thu sổ gốc ${fmt(before.counted_vnd)} · Ngày thu: ${cellText(field, before.value)} → ${cellText(field, after.value)}`;
       const parts = [`${who} · ${fieldLabels[field] ?? 'Ô'}: ${cellText(field, before.value)} → ${cellText(field, after.value)}`];
       const from = legacy ? before.month : event.after?.moved_from_month, to = legacy ? after.month : event.after?.moved_to_month;
       if (from && to && monthKey(from) !== monthKey(to)) parts.push(`Chuyển tháng ${monthLabel(monthKey(from))} → ${monthLabel(monthKey(to))}`);
@@ -4307,9 +4309,9 @@ globalThis.LichSuCau = (() => {
       const row = find(data.legacy_rows);
       if (!row) return null;
       if (row.kind === 'receipt') {
-        const shown = row.display ?? {};
+        const shown = row.display ?? {}, paidOn = row.current?.event_date ?? shown.date;   // ngày đã sửa trên web đứng trước
         return { key, kind, paid: true, what: 'Khoản thu sổ gốc', amount: row.source_total_vnd, note: '',
-          day: shown.date ? dateText(shown.date) : (window.CongNoFormat?.sheetDate(shown.raw_date).day || '') };
+          day: paidOn ? dateText(paidOn) : (window.CongNoFormat?.sheetDate(shown.raw_date).day || '') };
       }
       const cur = row.current ?? {};
       return { key, kind, what: `Dòng sổ gốc ${cur.container || 'phí lẻ'}`, day: day(cur.event_date),
@@ -12118,15 +12120,19 @@ if (typeof module !== 'undefined') module.exports = DebitNoteV4Xlsx;
   function legacyPayRow(receipt) {
     const r = receipt.d;
     const read = sheetDate(r.raw_date);
-    const day = r.date ? dateText(r.date) : read.day;
+    const source = r.date ? dateText(r.date) : read.day;
+    // NGAY-THU-GOC-01: máy chủ chỉ gửi current.event_date khi ngày thu đã sửa trên web; ngày của ô sổ gốc còn trong lời nhắc của ô.
+    const fixed = receipt.current?.event_date ? dateText(receipt.current.event_date) : '';
+    const day = fixed || source;
     const note = sheetDate(r.note);
-    const noteText = [read.rest, r.note && r.note !== r.raw_date && (note.day !== day || note.rest) ? r.note : ''].filter(Boolean).join(' · ');
+    const noteText = [read.rest, r.note && r.note !== r.raw_date && (note.day !== source || note.rest) ? r.note : ''].filter(Boolean).join(' · ');
     const deleteCell = toolsCell(rowMore('legacy', receipt.id, `khoản thu sổ gốc ${fmt(receipt.source_total_vnd)}`));
     // SK-N9 (audit 25/11/2026): ô trống ghi rõ thay hai dấu "–" không tên.
-    const dayCell = day ? cell(day, 'pay pay-start')
+    const dayCell = fixed ? `<td class="pay pay-start" title="Ngày thu đã sửa trên web. Sổ gốc ghi: ${escape(source || 'không ghi ngày')}">${escape(day)}</td>`
+      : day ? cell(day, 'pay pay-start')
       : '<td class="pay pay-start pay-unset" title="Sổ gốc không ghi ngày thu">không ghi ngày</td>';
     const methodCell = '<td class="pay pay-unset" title="Khoản thu chép từ sổ gốc; sổ gốc không ghi hình thức thu"><span class="pay-tag">Sổ gốc</span></td>';
-    const period = legacyPeriod(receipt, day, !r.date && read.serial);
+    const period = legacyPeriod(receipt, day, !fixed && !r.date && read.serial);
     return `<tr class="pay-row legacy-pay">${dayCell}${methodCell}${num(fmt(receipt.source_total_vnd), 'pay pay-amount')}${noteCell([noteText && `<span>${escape(noteText)}</span>`, period.html].filter(Boolean).join(' · '), [noteText, period.tip].filter(Boolean).join(' · '))}${cell('', 'pay pay-allocation')}${deleteCell}</tr>`;
   }
   // Audit P0 29/10/2026: phiếu đã hủy không chiếm chỗ phiếu thật — gom một dòng mờ, bấm Xem mới hiện từng phiếu.

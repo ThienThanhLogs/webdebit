@@ -274,4 +274,5 @@ def check_vat_so_goc_migration(pg) -> None:
     pg.sql(forward)
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-01-v7-so-doc-nhanh.sql").read_text(encoding="utf-8"))
     pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-cot-cuoc-tau.sql").read_text(encoding="utf-8"))
-    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-nguoi-qua-khoa-thang.sql").read_text(encoding="utf-8"))  # _month_open, set_customer_vat, get_ledger hiện hành
+    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-nguoi-qua-khoa-thang.sql").read_text(encoding="utf-8"))  # _month_open, set_customer_vat, get_ledger
+    pg.sql((ROOT / "cong-no-web-handoff/tools/migrations/2026-12-17-v7-ngay-thu-goc.sql").read_text(encoding="utf-8"))  # NGAY-THU-GOC-01: get_ledger, _change_legacy hiện hành

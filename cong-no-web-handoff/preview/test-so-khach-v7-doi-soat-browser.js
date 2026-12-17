@@ -112,6 +112,30 @@ test('Phiếu sổ gốc ngày khác tháng: ghi kỳ ghi sổ, chỉ hỏi khi 
   world.legacy.push(legacyPay(31, '2026-09', '46032', '1000000'), legacyPay(32, '2026-09', '1/10/2026 tt', '2000000'), legacyPay(33, '2026-09', '15/9/2026', '3000000'));
 }));
 
+test('NGAY-THU-GOC-01: khoản thu sổ gốc đã sửa ngày hiện ngày mới, hết câu nghi đảo ngày, ngày sổ gốc còn trong lời nhắc và hộp xóa nói ngày mới', async () => withPage(async ({ page, world }) => {
+  const rows = page.locator('#thang-2026-09 tr.legacy-pay');
+  assert.equal(await rows.count(), 2);
+  // Ngày mới ngoài tháng ghi sổ: vẫn nói kỳ ghi sổ, không còn "ngày có thể là", không in lại ngày thô của Sheet thành ghi chú.
+  assert.match(await text(rows.nth(0)), /^01\/10\/2026 Sổ gốc 1\.000\.000 kỳ ghi sổ T9\/2026/);
+  assert.equal(await rows.nth(0).locator('.pay-swap').count(), 0);
+  assert.doesNotMatch(await text(rows.nth(0)), /2026-01-10/);
+  assert.equal(await rows.nth(0).locator('td.pay-start').getAttribute('title'), 'Ngày thu đã sửa trên web. Sổ gốc ghi: 10/01/2026');
+  // Ghi chú chữ của sổ gốc vẫn còn khi ngày đã sửa.
+  assert.match(await text(rows.nth(1)), /^12\/09\/2026 Sổ gốc 2\.000\.000 tt$/);
+  await rows.nth(0).locator('.row-more').click();
+  await page.locator('.row-menu').getByRole('menuitem').last().click();
+  const ask = page.locator('.row-ask');
+  await ask.waitFor();
+  assert.match(await text(ask), /Khoản thu sổ gốc · 01\/10\/2026/);
+  assert.deepEqual(posts(world).map(([path]) => path), ['/api/v7/rows/delete/preview']);   // chỉ xem trước, chưa xóa
+}, world => {
+  world.todayMonth = '2026-09-01';
+  const fixed = (row, day) => ({ ...row, current: { event_date: day, counted_vnd: row.source_total_vnd } });   // counted_vnd: máy chủ giả cần cho hộp xóa
+  const swapped = legacyPay(31, '2026-09', '46032', '1000000');
+  swapped.display.note = '2026-01-10 00:00:00';
+  world.legacy.push(fixed(swapped, '2026-10-01'), fixed(legacyPay(32, '2026-09', '9/12/2026 tt', '2000000'), '2026-09-12'));
+}));
+
 test('Còn nợ hiện tại ở đầu sổ, số cuối tháng ghi rõ tháng; menu ⋯ đóng khi Esc, bấm ra ngoài hoặc đổi tháng', async () => withPage(async ({ page }) => {
   assert.match(await text(page.locator('.book-head .head-item.total')), /^Còn nợ hiện tại 12\.345\.000 đ$/);
   assert.equal(await page.locator('.page-more .head-item').count(), 0);

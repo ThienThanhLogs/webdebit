@@ -3958,6 +3958,27 @@ mới trên DB cũ: bảng băm hàm bắt thiếu.
 
 Rollback: `2026-12-16-v7-nguoi-qua-khoa-thang.rollback.sql`; lùi DB thì lùi code cùng lúc (màn mới không có nút mở khóa).
 
+## Sửa ngày thu của khoản thu sổ gốc (NGAY-THU-GOC-01) — nâng DB đang có
+
+Người dùng chốt 17/12/2026 ([quyết định](decisions/ngay-thu-goc-01.md)). Migration
+`cong-no-web-handoff/tools/migrations/2026-12-17-v7-ngay-thu-goc.sql` thay thân bốn hàm: `_change_legacy` (nhận ô ngày của khoản thu,
+không đổi tiền), `get_ledger` (trả ngày đã sửa), `get_receipt_book` và `get_dashboard_debt` (đọc ngày đã sửa trước).
+
+Không đổi bảng, dữ liệu, tiền, version sổ, quyền; không tăng `schema_level`. Chạy lại được.
+
+Thứ tự với release: chạy migration trước, release ngay sau. Release cũ trên DB mới: như trước, vì chưa khoản nào có bản sửa. Release mới
+trên DB cũ: bảng băm hàm bắt thiếu.
+
+1. **Áp** theo [Áp một migration V7](#áp-một-migration-v7): bản thử rồi máy thật.
+2. **Sửa ngày** chỉ sau khi release mới chạy: backup riêng ngay trước; với từng khoản, đọc lại `legacy_row.display->>'raw_date'` và so với
+   ngày đã đối chiếu, khớp mới gọi `edit_legacy_trip(sổ, version, khóa chống lặp, id, 'event_date', 'yyyy-mm-dd')`. Cả lượt trong một giao
+   dịch; tổng nợ và từng tháng của mọi sổ phải trùng trước và sau, lệch thì `ROLLBACK`.
+3. **Kiểm từ PC** (chỉ đọc): sổ hiện ngày mới, Lịch sử có ngày cũ → ngày mới, Bảng thu xếp khoản vào tháng của ngày mới.
+4. Ghi nhật ký trong `docs/deploys/`: mã sổ và số đếm, không ghi số tiền.
+
+Rollback: `2026-12-17-v7-ngay-thu-goc.rollback.sql`; lùi DB thì lùi code cùng lúc. Bản sửa ngày còn trong `legacy_trip_rev` nhưng không màn
+nào đọc, khoản thu hiện lại ngày của sổ gốc. Muốn bỏ riêng một lần sửa thì gọi lại `edit_legacy_trip` với ngày cũ.
+
 ## Một tên chủ hàng nhiều sổ theo mặt hàng (TEN-MAT-HANG-01) — nâng DB đang có
 
 Người dùng chốt "làm A + B" (chat 8/12/2026, [quyết định](decisions/ten-mat-hang-01.md)). Migration

@@ -66,6 +66,8 @@ COT_CUOC_TAU_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-
 # BO-KHOA-THANG-01 16/12/2026: _month_open, set_customer_vat, get_ledger, get_price_status (khóa tháng chỉ chặn máy) bằng migration này.
 NGUOI_QUA_KHOA_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-nguoi-qua-khoa-thang.sql"
 NGUOI_QUA_KHOA_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-16-v7-nguoi-qua-khoa-thang.rollback.sql"
+NGAY_THU_GOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-17-v7-ngay-thu-goc.sql"
+NGAY_THU_GOC_ROLLBACK = ROOT / "cong-no-web-handoff/tools/migrations/2026-12-17-v7-ngay-thu-goc.rollback.sql"
 # HIEU-NANG-01 13/11/2026: get_read_stamp chỉ có ở migration này.
 DAU_DOC_MIGRATION = ROOT / "cong-no-web-handoff/tools/migrations/2026-11-13-v7-dau-doc.sql"
 # HIEU-NANG-03 1/12/2026: get_ledger_stamp chỉ có ở migration này.
@@ -153,7 +155,7 @@ class FeeSqlSync(unittest.TestCase):
             with self.subTest(name=name, latest="vat-so-goc"):
                 self.assertEqual(definition(so_goc, kind, name), definition(canonical, kind, name))
         qua_khoa, tra_khoa = (path.read_text(encoding="utf-8") for path in (NGUOI_QUA_KHOA_MIGRATION, NGUOI_QUA_KHOA_ROLLBACK))
-        for name in ("_month_open", "set_customer_vat", "get_ledger", "get_price_status"):
+        for name in ("_month_open", "set_customer_vat", "get_price_status"):
             with self.subTest(name=name, latest="nguoi-qua-khoa-thang"):
                 self.assertEqual(definition(qua_khoa, "FUNCTION", name), definition(canonical, "FUNCTION", name))
         with self.subTest(name="set_customer_vat", latest="nguoi-qua-khoa-thang hoàn tác"):   # trả đúng bản vat-so-goc
@@ -249,8 +251,11 @@ class FeeSqlSync(unittest.TestCase):
                             definition(canonical, "FUNCTION", "edit_trip_info"))   # bản A12 đã bị audit SQL (F8) thay
         self.assertEqual(definition(audit, "FUNCTION", "record_mark"), definition(canonical, "FUNCTION", "record_mark"))
         overload = r"(?ms)^CREATE OR REPLACE FUNCTION sokhach\._change_legacy\([^)]*p_fee_event bigint\).*?\$\$;"
-        self.assertEqual(re.search(overload, audit_sql).group().replace("\r\n", "\n"),
-                         re.search(overload, canonical).group().replace("\r\n", "\n"))
+        # NGAY-THU-GOC-01 thay bản audit SQL; hoàn tác trả đúng bản đó.
+        ngay_thu, tra_ngay_thu = (path.read_text(encoding="utf-8") for path in (NGAY_THU_GOC_MIGRATION, NGAY_THU_GOC_ROLLBACK))
+        for source, expected in ((ngay_thu, canonical), (tra_ngay_thu, audit_sql)):
+            self.assertEqual(re.search(overload, source).group().replace("\r\n", "\n"),
+                             re.search(overload, expected).group().replace("\r\n", "\n"))
         can_du = CAN_DU_MIGRATION.read_text(encoding="utf-8")
         for kind, name in (("FUNCTION", "record_receipt"), ("FUNCTION", "get_receivables_detail"),
                            ("VIEW", "v_outstanding_month")):
@@ -265,9 +270,11 @@ class FeeSqlSync(unittest.TestCase):
                 self.assertEqual(definition(schema_copy, "FUNCTION", name), expected)
                 if name in ("_ledger_events", "get_ledger"):   # audit SQL F4: bản mới nhất ở so-gon, get_ledger giữ SET jit = off
                     latest = SO_GON_MIGRATION
-                    if name == "get_ledger":   # SK-C1, gom nợ chuyến, VAT-SO-01, VAT-SO-02, SO-DOC-NHANH, COT-CUOC-TAU-01 rồi BO-KHOA-THANG-01
+                    if name == "get_ledger":   # SK-C1, gom nợ chuyến, VAT-SO-01, VAT-SO-02, SO-DOC-NHANH, COT-CUOC-TAU-01, BO-KHOA-THANG-01 rồi NGAY-THU-GOC-01
                         self.assertEqual(expected.count(jit_off), 1)
-                        latest = NGUOI_QUA_KHOA_MIGRATION
+                        latest = NGAY_THU_GOC_MIGRATION
+                        self.assertEqual(definition(NGAY_THU_GOC_ROLLBACK.read_text(encoding="utf-8"), "FUNCTION", name),
+                                         definition(NGUOI_QUA_KHOA_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", name))
                         self.assertEqual(definition(NGUOI_QUA_KHOA_ROLLBACK.read_text(encoding="utf-8"), "FUNCTION", name),
                                          definition(COT_CUOC_TAU_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", name))
                         self.assertEqual(definition(COT_CUOC_TAU_ROLLBACK.read_text(encoding="utf-8"), "FUNCTION", name),
@@ -283,8 +290,9 @@ class FeeSqlSync(unittest.TestCase):
         with self.subTest(name="get_dashboard_debt"):   # KHACH-MOI-01: migration mới nhất mang cả SET jit = off
             expected = definition(canonical, "FUNCTION", "get_dashboard_debt")
             self.assertEqual(expected.count(jit_off), 1)
-            self.assertEqual(definition(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_dashboard_debt"),
-                             expected)
+            self.assertEqual(definition(ngay_thu, "FUNCTION", "get_dashboard_debt"), expected)
+            self.assertEqual(definition(tra_ngay_thu, "FUNCTION", "get_dashboard_debt"),   # hoàn tác trả bản vat-so-goc
+                             definition(VAT_SO_GOC_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_dashboard_debt"))
         with self.subTest(name="get_dashboard_debt jit off"):
             self.assertEqual(statements(DASHBOARD_DEBT_JIT_MIGRATION), jit_off_migration("get_dashboard_debt()"))
         with self.subTest(name="get_ledger rollback"):
@@ -323,8 +331,8 @@ class FeeSqlSync(unittest.TestCase):
         later = LEDGER_MIGRATION.read_text(encoding="utf-8")
         replaced = {m.group(1) for m in re.finditer(pattern, later)}
         self.assertEqual(replaced, {"_change_trip_fees", "get_ledger"})
-        # Audit SQL 23/11/2026 (sau KHOA-CHU-01) thay _change_legacy bản 8 tham số; bản của nó phải có ở cả file chuẩn lẫn schema-draft.
-        khoa_chu = [m.group() for m in re.finditer(pattern, AUDIT_SQL_MIGRATION.read_text(encoding="utf-8"))
+        # NGAY-THU-GOC-01 (sau audit SQL 23/11/2026) thay _change_legacy bản 8 tham số; bản của nó phải có ở cả file chuẩn lẫn schema-draft.
+        khoa_chu = [m.group() for m in re.finditer(pattern, NGAY_THU_GOC_MIGRATION.read_text(encoding="utf-8"))
                     if m.group(1) == "_change_legacy"]
         self.assertEqual(len(khoa_chu), 1)
         blocks = [m.group() for m in re.finditer(pattern, PR_B_MIGRATION.read_text(encoding="utf-8"))
@@ -362,8 +370,8 @@ class FeeSqlSync(unittest.TestCase):
                         re.search(r"(?ms)^INSERT INTO sokhach\.fee_type.*?;$", cuoc_tau_sql)):
             self.assertIn(created.group(), schema)
         rieng = [b for b in rieng if re.match(pattern, b).group(1) not in ("_change_fee_type", *names)] + cuoc_tau[:3]
-        # BO-KHOA-THANG-01 thay get_ledger của COT-CUOC-TAU-01 (cuoc_tau[4]); bản của nó phải có ở cả file chuẩn lẫn schema-draft.
-        rieng.append(definition(NGUOI_QUA_KHOA_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_ledger"))
+        # NGAY-THU-GOC-01 là bản get_ledger mới nhất (sau COT-CUOC-TAU-01, BO-KHOA-THANG-01); phải có ở cả file chuẩn lẫn schema-draft.
+        rieng.append(definition(NGAY_THU_GOC_MIGRATION.read_text(encoding="utf-8"), "FUNCTION", "get_ledger"))
         blocks += [m.group() for m in re.finditer(pattern, later) if m.group(1) != "get_ledger"] + khoa_chu + rieng + khoa_ten
         with self.subTest(signature="create_book_from_sheet"):
             self.assertIn(cot[1], canonical)

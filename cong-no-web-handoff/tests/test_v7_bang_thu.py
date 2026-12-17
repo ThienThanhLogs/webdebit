@@ -13,7 +13,9 @@ from v7_receipt_queue import NO_DATE_NOTE, reference, review_reference  # noqa: 
 
 FUNCTIONS = ROOT / "tools/v7_backend_functions.sql"
 MIGRATION = ROOT / "tools/migrations/2026-11-04-v7-bang-thu.sql"
-LATEST = ROOT / "tools/migrations/2026-11-04-v7-bang-thu-2.sql"   # bản mới nhất của get_receipt_book
+BANG_THU_2 = ROOT / "tools/migrations/2026-11-04-v7-bang-thu-2.sql"
+LATEST = ROOT / "tools/migrations/2026-12-17-v7-ngay-thu-goc.sql"   # bản mới nhất của get_receipt_book (NGAY-THU-GOC-01)
+LATEST_ROLLBACK = ROOT / "tools/migrations/2026-12-17-v7-ngay-thu-goc.rollback.sql"
 HARNESS = ROOT / "tools/test_pg_v7_backend_bang_thu.py"
 
 
@@ -69,6 +71,8 @@ class SqlTextTest(unittest.TestCase):
         functions = FUNCTIONS.read_text(encoding="utf-8")
         self.assertEqual(definition(MIGRATION.read_text(encoding="utf-8"), "_legacy_pay_date"), definition(functions, "_legacy_pay_date"))
         self.assertEqual(definition(LATEST.read_text(encoding="utf-8"), "get_receipt_book"), definition(functions, "get_receipt_book"))
+        self.assertEqual(definition(LATEST_ROLLBACK.read_text(encoding="utf-8"), "get_receipt_book"),
+                         definition(BANG_THU_2.read_text(encoding="utf-8"), "get_receipt_book"))
 
     def test_machine_strings_match_the_sql(self):
         """SQL nhận phiếu máy đặt ngày và bỏ tiền tố kỹ thuật bằng đúng chuỗi mà máy ghi; đổi một bên thì test này đỏ."""
@@ -82,7 +86,7 @@ class SqlTextTest(unittest.TestCase):
         self.assertIn("'^Sheet( #[^:]*)?(: ?|$)'", sql)
 
     def test_function_is_read_only(self):
-        for path in (MIGRATION, LATEST):
+        for path in (MIGRATION, BANG_THU_2, LATEST):
             self.assertIsNone(re.search(r"\b(INSERT|UPDATE|DELETE|TRUNCATE)\b", definition(path.read_text(encoding="utf-8"), "get_receipt_book")))
 
 

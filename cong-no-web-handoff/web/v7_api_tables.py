@@ -131,7 +131,7 @@ ERRORS = {
     "LEGACY_NO_UNIT_PRICE": (422, "Dòng sổ gốc chưa có đơn giá. Bổ sung đơn giá trước khi sửa phụ phí; số tiền hiện tại được giữ nguyên."),
     "LEGACY_NOT_FOUND": (422, "Không tìm thấy dòng sổ gốc."),
     "ADJUSTMENT_NOT_FOUND": (422, "Không tìm thấy dòng điều chỉnh cả tháng, có thể đã xóa. Tải lại sổ."),
-    "LEGACY_NOT_TRIP": (422, "Dòng sổ gốc này là khoản thu, không sửa ở đây."),
+    "LEGACY_NOT_TRIP": (422, "Dòng sổ gốc này là khoản thu: chỉ sửa được ngày thu hoặc xóa."),
     "STALE_LEDGER": (409, "Sổ đã thay đổi. Tải lại rồi thử tiếp."),
     "MONTH_LOCKED": (409, "Tháng đang khóa."),
     "IDEMPOTENCY_CONFLICT": (409, "Mã yêu cầu đã dùng cho nội dung khác."),

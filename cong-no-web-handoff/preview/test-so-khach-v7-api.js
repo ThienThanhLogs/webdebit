@@ -451,6 +451,8 @@ test('history: price edit lists only changed fields; typed notes and reasons esc
     { kind: 'legacy_delete', before: { legacy: { kind: 'receipt', container: 'OLD', counted_vnd: '-5', month: '2026-09-01' } }, after: { legacy: { deleted: true } } },
     { kind: 'legacy_edit', before: { legacy: { container: 'OLD', field: 'shipper', value: 'A', counted_vnd: '20', month: '2026-09-01' } },
       after: { legacy: { container: 'OLD', field: 'shipper', value: 'B', counted_vnd: '20', month: '2026-09-01' } } },
+    { kind: 'legacy_edit', before: { legacy: { kind: 'receipt', container: null, field: 'event_date', value: '2026-01-10', counted_vnd: '1000', month: '2026-09-01' } },
+      after: { legacy: { kind: 'receipt', container: null, field: 'event_date', value: '2026-10-01', counted_vnd: '1000', month: '2026-09-01' } } },
   ] });
   const items = historyItems(root.innerHTML);
   assert.deepEqual(items.map(item => [item.group, item.line.replace('Chưa rõ thời điểm · Chưa rõ người làm · ', ''), item.note]), [
@@ -459,7 +461,8 @@ test('history: price edit lists only changed fields; typed notes and reasons esc
     ['thu', 'Hủy phiếu PH-001: 100 đ', 'Lý do hủy: nhập trùng'],
     ['gia', 'Sửa dòng sổ gốc Dòng sổ gốc OLD · Đơn giá: 10 → 20 · Số tính: 10 → 20', ''],
     ['thu', 'Xóa dòng sổ gốc Khoản thu sổ gốc OLD · tháng 9/2026 · Số đã trừ nợ: -5', ''],
-    ['chuyen', 'Sửa dòng sổ gốc Dòng sổ gốc OLD · Shipper: A → B', '']]);
+    ['chuyen', 'Sửa dòng sổ gốc Dòng sổ gốc OLD · Shipper: A → B', ''],
+    ['thu', 'Sửa dòng sổ gốc Khoản thu sổ gốc 1.000 · Ngày thu: 10/01/2026 → 01/10/2026', '']]);
   assert.doesNotMatch(root.innerHTML, /<script>|price_edit|void_reason|unitPriceVnd/);
 });
 
