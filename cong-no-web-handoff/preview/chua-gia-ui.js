@@ -250,7 +250,8 @@
     }
     if (taken) book.message = `${taken} chuyến vừa được ghi giá ở chỗ khác. ${book.message}`.trim();
     // Chuyến đã ghi rời bảng ngay cả khi lượt đọc lại sau đây lỗi.
-    if (done.length) Object.assign(book, { ledger, rows: G.rows(ledger), stale: true });
+    // Danh sách hàng đổi thì phải vẽ lại ngay: sổ khác còn đang ghi vẫn gọi sync() trên bảng này.
+    if (done.length) { Object.assign(book, { ledger, rows: G.rows(ledger), stale: true }); paint(); }
     return { book, done, version: ledger.version, lost };
   }
   async function write() {

@@ -37,5 +37,4 @@ Gõ giá chuyến của mọi sổ ở một chỗ: giá gợi ý sẵn trong ô
 ## Chỗ hay lừa
 
 - Bảng hiện dần: hàng của sổ đầu có trước, sổ cuối có sau. Chờ ô của đúng sổ cần bấm, không chờ ô đầu tiên của trang.
-- Sổ cuối của dữ liệu giả cố ý đọc lỗi lần đầu để thấy dòng "Thử lại"; đó không phải trang hỏng.
 - Chữ nhạt trong ô là giá gợi ý thật (không phải placeholder): đọc `value` thì thấy số dù chưa tích. Biết hàng có được ghi hay không phải nhìn ô tích.

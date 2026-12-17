@@ -109,6 +109,9 @@ test('mở trang: mọi sổ một bảng, giá gợi ý sẵn trong ô mà chư
     await page.setViewportSize({ width, height: 560 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `không cuộn ngang ở ${width}`);
   }
+  await page.setViewportSize({ width: 1920, height: 900 });
+  const right = selector => page.locator(selector).evaluate(node => Math.round(node.getBoundingClientRect().right));
+  assert.equal(await right('#refresh-data'), await right('.cg-box'), 'màn rộng: nút đứng thẳng mép phải bảng');
 }));
 
 test('Enter nhận giá gợi ý rồi xuống ô dưới, gõ giá thì tự tích; nợ trước → sau; ghi đúng lệnh, đúng thứ tự phiên bản; hoàn tác trả lại', () => withPage(async (page, world) => {
@@ -248,6 +251,22 @@ test('mất mạng giữa chừng: bấm Ghi lại thì gửi đúng lệnh cũ,
   assert.ok(sent.length >= 3);
   for (const body of sent.slice(1)) assert.deepEqual(body, sent[1]);
   assert.equal(world.books.get(1).version, 12);
+}));
+
+test('ghi nhiều sổ một lần: sổ xong trước không làm kẹt sổ đang ghi dở; hoàn tác trả lại cả hai sổ', () => withPage(async (page, world) => {
+  await ready(page);
+  await cell(page, ROW.booking).press('Enter');
+  await cell(page, ROW.last).press('Enter');
+  await cell(page, ROW.other).press('Enter');
+  assert.equal(await writeButton(page).innerText(), 'Ghi 4 chuyến');
+  await writeButton(page).click();
+  await page.locator('#cg-notice', { hasText: 'Đã ghi 4 chuyến · 2 sổ' }).waitFor();
+  await page.locator('#cg-count', { hasText: '1 chuyến · 1 sổ' }).waitFor();
+  assert.deepEqual([1, 2].map(id => missing(world.books.get(id)).length), [1, 0]);
+  await page.getByRole('button', { name: 'Hoàn tác' }).click();
+  await page.locator('#cg-notice', { hasText: 'Đã hoàn tác 4 chuyến' }).waitFor();
+  await page.locator('#cg-count', { hasText: '5 chuyến · 2 sổ' }).waitFor();
+  assert.deepEqual([1, 2].map(id => world.books.get(id).total_outstanding_vnd), ['100000000', '100000000']);
 }));
 
 test('giá đã nhận giữ nguyên khi booking đổi sau đó; ô chưa nhận thì theo booking mới', () => withPage(async (page, world) => {

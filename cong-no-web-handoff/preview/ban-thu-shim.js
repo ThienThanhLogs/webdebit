@@ -31,8 +31,12 @@ for (const name of ['localStorage', 'sessionStorage']) {
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 
+// Bản thử còn được mở thẳng từ ổ đĩa hay trong khung xem file: ở file:// trình duyệt Windows đổi "/api/x" thành "/C:/api/x", ở about:srcdoc
+// thì không có địa chỉ gốc để ghép. Đường dẫn vì vậy ghép vào một địa chỉ cố định và bỏ ký tự ổ đĩa.
+const BASE = /^https?:$/.test(location.protocol) ? location.href : 'https://ban-thu.invalid/';
 window.fetch = async (input, init = {}) => {
-  const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.href);
+  const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, BASE);
+  const path = url.pathname.replace(/^\/[A-Za-z]:(?=\/)/, '');
   const method = String(init.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
   let body = init.body;
   if (typeof body === 'string') {
@@ -42,7 +46,7 @@ window.fetch = async (input, init = {}) => {
       // Không phải JSON: đưa nguyên chữ cho đường dữ liệu giả.
     }
   }
-  const route = routes.find(r => r.method === method && r.path === url.pathname);
+  const route = routes.find(r => r.method === method && r.path === path);
   if (!route) return json(503, { error: 'BAN_THU', message: 'Bản thử không có dữ liệu cho mục này.' });
   try {
     const out = await route.fn(body, url.searchParams);

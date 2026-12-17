@@ -1,6 +1,6 @@
 // Dữ liệu giả cho bản bấm thử trang Chưa giá (CHUA-GIA-01). Nạp sau ban-thu-shim.js, trước script của trang. Tên sổ, container, giá đều
 // bịa. Năm sổ: sổ 3 nhiều tuyến (booking khớp chuyến trước, booking khác chuyến trước, booking không đọc được, chưa có gì để gợi ý),
-// sổ 5 có VAT, sổ 2 tên có chữ Hán, sổ 6 đọc lỗi lần đầu. Ghi và hoàn tác chạy được như thật trên sổ giả.
+// sổ 5 có VAT, sổ 2 tên có chữ Hán. Ghi và hoàn tác chạy được như thật trên sổ giả.
 (() => {
 'use strict';
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());   // hôm nay theo giờ VN (DATE-01)
@@ -32,17 +32,12 @@ const customers = Object.entries(names).map(([id, name]) => ({ id: Number(id), n
 const dashboard = () => ({ as_of: today, todo: { pending_review: [], no_baseline: [], credit: [], missing_price: [...ledgers.values()]
   .map(book => ({ customer_id: book.customer_id, name: names[book.customer_id], count: book.trips.filter(row => row.is_missing_price).length })).filter(item => item.count) } });
 
-let broken = true;
 const written = new Map();
 const add = (book, value) => { book.total_outstanding_vnd = String(BigInt(book.total_outstanding_vnd) + value); book.version += 1; };
 const amount = row => BigInt(row.unit_price_vnd ?? 0) + BigInt(row.other_fee_vnd ?? 0);
 BanThu.on('GET', '/api/v7/dashboard', dashboard);
 BanThu.on('GET', '/api/v7/customers', () => ({ customers }));
-BanThu.on('GET', '/api/v7/ledger', (_body, params) => {
-  const id = Number(params.get('customer'));
-  if (id === 6 && broken) { broken = false; throw Error('lỗi đọc giả'); }
-  return structuredClone(ledgers.get(id));
-});
+BanThu.on('GET', '/api/v7/ledger', (_body, params) => structuredClone(ledgers.get(Number(params.get('customer')))));
 BanThu.on('POST', '/api/v7/trips/price', body => {
   const book = ledgers.get(body.customer_id), row = book.trips.find(item => item.id === body.trip_id);
   written.set(body.idempotency_key, { id: row.id, unit: row.unit_price_vnd, fee: row.other_fee_vnd });

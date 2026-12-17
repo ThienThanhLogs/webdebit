@@ -2,7 +2,8 @@
    một chỗ. Giá gợi ý chữ nhạt; giá đã tích chữ đậm trên nền nhấn. Màu, bo góc lấy từ cong-no-theme.css. */
 .cg svg{flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .cg .page.app-page{padding:20px 28px 32px}
-.cg .page.app-page > .page-head.topbar{position:sticky;top:0;z-index:20;flex-wrap:nowrap;margin:-20px -28px 12px;padding:0 28px}
+.cg .page.app-page > .page-head.topbar{position:sticky;top:0;z-index:20;flex-wrap:nowrap;margin:-20px -28px 12px;
+  padding:0 max(28px,calc(100% - 1116px)) 0 28px}   /* màn rộng: nút Ghi thẳng mép phải bảng (1144px), không dạt ra mép màn */
 .cg-count{min-width:0;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cg-added{font-weight:600}
 .cg-write{min-width:132px;height:40px;padding:0 16px;border:1px solid var(--accent-ink);border-radius:var(--radius-control);background:var(--accent-ink);color:var(--surface);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
