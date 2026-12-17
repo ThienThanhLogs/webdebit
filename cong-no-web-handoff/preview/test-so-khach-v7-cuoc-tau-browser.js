@@ -258,8 +258,8 @@ test('Điện thoại: khung chuyến ghi DV hải quan, Nội địa ngay dư�
   await page.setViewportSize({ width: 390, height: 844 });
   await reload(page);
   await page.locator('tr[data-row="trip-31"]').click();
-  const lines = await page.locator('.ph-line').evaluateAll(list => list.map(line => [...line.children].map(node => node.textContent.trim()).filter(Boolean).join(' ')));
-  assert.deepEqual(lines.slice(0, 5), ['Đơn giá 40.000.000', 'trong đó DV hải quan 6.500.000', 'trong đó Nội địa 13.500.000', '+ Phí phát sinh –', '− Cước tàu 20.000.000']);
-  assert.equal(lines.at(-1), '= Thành tiền 21.600.000');
+  const lines = await page.locator('.ph-money .ph-line').evaluateAll(list => list.map(line => [...line.children].map(node => node.textContent.trim()).filter(Boolean).join(' ')));
+  assert.deepEqual(lines, ['Đơn giá 40.000.000', 'trong đó DV hải quan 6.500.000', 'trong đó Nội địa 13.500.000', 'Cước tàu −20.000.000', 'VAT 8% 1.600.000',
+    'Thành tiền 21.600.000 đ'], 'AUDIT-UX-1217: phí trống không chiếm dòng, dấu trừ nằm ở số');
 }, world => { book(world); Object.assign(world.trips[0], { domestic_vnd: '13500000', fee_lines: [{ id: 1, fee_type_id: OCEAN, amount_vnd: '-20000000', note: null }], other_fee_vnd: '-20000000' });
   world.trips[0].vat_vnd = '1600000'; world.trips[0].amount_vnd = '21600000'; }));
