@@ -295,12 +295,14 @@ test('UX-05: bỏ từng lọc bằng dấu × trên chip; chip Tất cả chỉ
 }));
 
 test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và bảng khách, không cắt chữ, thẳng cột số; dải đầu ghi "mọi hạn trả"', async () => {
-  for (const width of [1280, 1100, 390]) for (const wide of [false, true]) await withPage({ viewport: { width, height: 720 } }, async page => {
+  for (const width of [1280, 1100, 1010, 761, 390]) for (const wide of [false, true]) await withPage({ viewport: { width, height: 720 } }, async page => {
     if (wide) await page.addStyleTag(WIDE);
     // Điện thoại bỏ chữ "Nợ" đầu tên cột và nhãn phạm vi: dải đang lọc ở trên cùng đã nói (AUDIT-UX-1217).
     const phone = width <= 700;
     const scope = async text => (phone ? assert.equal(await page.locator('.owe .scope-tag').isVisible(), false)
       : assert.equal(await page.locator('.owe .scope-tag').innerText(), text));
+    const cutNames = () => page.locator('.com-line .cn').evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent));
+    if (!phone) assert.deepEqual(await cutNames(), [], `${width}px ${wide} chưa lọc`);
     for (const [tier, name] of ['Nợ chưa đến hạn', 'Nợ hạn 31/12', 'Nợ 1–2 tháng', 'Nợ 3–6 tháng', 'Nợ > 6 tháng'].entries()) {
       await page.locator(`.tile[data-tier="${tier}"]`).click();
       assert.equal((await page.locator('#col-first').innerText()).toLowerCase(), (phone ? name.slice(3) : name).toLowerCase());
@@ -319,7 +321,7 @@ test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và 
         if (width > 700) assert.ok(col.width >= 112, JSON.stringify(col));
       }
       // Cửa sổ hẹp: thanh màu nhường chỗ, "Sầu riêng cảng" và "Sầu riêng bộ" không bị cắt thành giống nhau.
-      if (width > 700) assert.deepEqual(await page.locator('.com-line .cn').evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent)), [], `${width}px ${wide}`);
+      if (width > 700) assert.deepEqual(await cutNames(), [], `${width}px ${wide}`);
       assert.equal(await sideScroll(page), 0, `${width}px ${name}`);
     }
     await page.locator('#chips [data-risk="high"]').click();
