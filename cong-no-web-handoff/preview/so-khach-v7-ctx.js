@@ -126,6 +126,7 @@ const SoKhachV7Ctx = (() => {
     priceTableOn: ['price', 'móc', 'core', 'sổ có bảng giá: ô Đơn giá có thể in nhãn "≠ bảng" hay lý do thiếu giá nên cột rộng 136px (SO-GON-08 gói 8)'],
     psAfterRender: ['ps', 'móc', 'core', 'nút và khung tách phụ phí theo PS sau khi vẽ'],
     psOpen: ['ps', 'móc', 'loc', 'mở hộp phụ phí phát sinh của một dòng ("trip-12", "legacy-5"), khi mở từ Việc cần làm (QT-01)'],
+    formulaAfterRender: ['formula', 'móc', 'core', 'ô máy tính của hàng chuyến bấm được để xem công thức, sau khi vẽ (CONG-THUC-O-01)'],
     phoneAfterRender: ['phone', 'móc', 'core', 'bảng chuyến ba cột và khung chi tiết trên điện thoại, sau khi vẽ (DIEN-THOAI-CHUYEN-01)'],
   };
   const PARTS = [
@@ -153,6 +154,7 @@ const SoKhachV7Ctx = (() => {
     ['pay', 'so-khach-v7-pay-ui.js', ['rowMore']],
     ['month', 'so-khach-v7-month-ui.js', ['legacyTripRow', 'webTripRow', 'sheetPendingRows', 'bookingMissingRows', 'payRows', 'rowPick', 'rowMore']],
     ['loc', 'so-khach-v7-loc-ui.js', []],
+    ['formula', 'so-khach-v7-cong-thuc-ui.js', []],
   ];
   const KINDS = ['giá trị', 'hàm', 'đọc', 'đọc/ghi', 'danh sách', 'móc'];
   const writer = name => FIELDS[name][0].split('+')[0];

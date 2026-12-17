@@ -26,6 +26,48 @@ const SoKhachV7PhiModel = (() => {
   }
   /** Chuyến đã có giá mà chưa có cước tàu: nợ đang tính cả phần khách tự trả, cao hơn thật. @param {any} row @param {number | null} oceanId */
   const oceanMissing = (row, oceanId) => Boolean(oceanId) && row?.unit_price_vnd != null && M.feeCells(row.fee_lines, [oceanId]).own[0] === null;
+  // CONG-THUC-O-01: công thức của một ô máy tính ('customs', 'vat', 'amount') như thanh công thức của Excel: các số cộng ra ô đó, mỗi số
+  // mang `key` của ô cùng hàng mà nó lấy từ đó ('price', mã loại, 'customs', 'domestic', 'other', 'vat'). Chỉ trả khi cộng lại đúng bằng
+  // số máy chủ trả; khác (dòng sổ gốc ghi số riêng, thiếu số) thì null, không bịa phép tính. Phép nhân VAT ở đây chỉ để đối chiếu,
+  // không hiện ra: VAT trên màn luôn là vat_vnd của máy chủ (VAT-SO-02).
+  const VAT_RATE = 8n;
+  const sumOf = terms => terms.reduce((sum, term) => sum + term.vnd, 0n);
+  const vatOf = value => (value < 0n ? -1n : 1n) * (((value < 0n ? -value : value) * VAT_RATE + 50n) / 100n);
+  // Loại Bảo hiểm không chịu VAT (VAT-SO-01 điểm 4): cùng điều kiện với sokhach._vat_exempt.
+  const vatExempt = type => !type.system_key && String(type.name).trim().toLowerCase() === 'bảo hiểm';
+  // Phần trước VAT của Thành tiền, theo đúng các ô đang vẽ: đủ số tách giá thì DV hải quan + Nội địa như Excel, không thì Đơn giá và Cước tàu.
+  function preTaxTerms(info, view) {
+    const { own, otherVnd } = M.feeCells(info.lines, view.shownFeeIds);
+    const parts = view.shownCols.includes('customs') ? priceParts(info.row, view.oceanId) : { customs: null, domestic: null };
+    const split = parts.customs !== null;
+    const fees = view.shownCols.filter(id => view.shownFeeIds.includes(id) && !(split && id === view.oceanId));
+    return [...(split ? [{ key: 'customs', vnd: parts.customs }, { key: 'domestic', vnd: parts.domestic }] : [{ key: 'price', vnd: big(info.unitPrice) }]),
+      ...fees.map(id => ({ key: id, vnd: own[view.shownFeeIds.indexOf(id)] })), { key: 'other', vnd: otherVnd }].filter(term => term.vnd !== null);
+  }
+  /**
+   * @param {string} cell @param {any} info chuyến hay dòng sổ gốc theo ctx.feeTarget: row, unitPrice, amount, lines
+   * @param {{ shownFeeIds: number[], shownCols: any[], oceanId: number | null, vatBase: 'price' | 'row' | null, feeTypes: any[] }} view
+   * @returns {{ terms: { key: any, vnd: bigint }[], rate: number | null } | null}
+   */
+  function cellFormula(cell, info, view) {
+    const vat = big(info.row.vat_vnd);
+    if (cell === 'customs') {
+      const { customs, domestic } = priceParts(info.row, view.oceanId);
+      if (customs === null) return null;
+      const price = big(info.unitPrice);
+      return { terms: [{ key: 'price', vnd: price }, { key: view.oceanId, vnd: customs + domestic - price }, { key: 'domestic', vnd: -domestic }], rate: null };
+    }
+    const pre = preTaxTerms(info, view);
+    if (cell === 'amount') {
+      const terms = vat ? [...pre, { key: 'vat', vnd: vat }] : pre;
+      return terms.length && sumOf(terms) === big(info.amount) ? { terms, rate: null } : null;
+    }
+    const exempt = (view.feeTypes ?? []).filter(vatExempt).map(type => Number(type.id));
+    const hidden = M.feeCells(info.lines.filter(line => exempt.includes(Number(line.fee_type_id))), view.shownFeeIds).otherVnd;
+    const terms = view.vatBase === 'price' ? [{ key: 'price', vnd: big(info.unitPrice) }]
+      : [...pre.filter(term => !exempt.includes(term.key)), ...(hidden ? [{ key: 'other', vnd: -hidden }] : [])];
+    return view.vatBase && terms.length && terms.every(term => term.vnd !== null) && vatOf(sumOf(terms)) === vat ? { terms, rate: Number(VAT_RATE) } : null;
+  }
   // Dấu khi gõ số: Cước tàu gõ số dương như trong Excel, máy ghi thành khoản trừ.
   const feeSign = type => (type?.system_key === 'ocean' ? 'subtract' : type?.sign);
 
@@ -69,6 +111,6 @@ const SoKhachV7PhiModel = (() => {
     return { beforeVnd, afterVnd, deltaVnd: afterVnd - beforeVnd };
   }
 
-  return { PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, feeSign, feeView, feeTotalAfter, recountPreview };
+  return { PART_NAMES, PART_TITLES, PACKAGE_PRICE, priceParts, pricePartTotals, oceanMissing, cellFormula, feeSign, feeView, feeTotalAfter, recountPreview };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7PhiModel;
