@@ -262,11 +262,11 @@ const DashboardModel = (() => {
   }
 
   /**
-   * Thước đo tháng: đã thu so với phát sinh tháng này, hôm nay là ngày mấy và còn mấy ngày tới cuối tháng (theo `as_of`,
-   * giờ VN). Phát sinh 0 thì không có tỉ lệ (`percent` null, `fill` 0); thu vượt phát sinh thì thước đầy, % vẫn đúng.
+   * Thu tháng: đã thu, phát sinh tháng này và còn mấy ngày tới cuối tháng (theo `as_of`, giờ VN). `bars` là bề rộng hai thanh trên cùng
+   * một thang tiền: số lớn hơn đầy thanh (DB-02, audit 17/12/2026). Phát sinh 0 thì không có tỉ lệ (`percent` null).
    */
   function monthProgress(asOf, thisMonth, month = /** @type {string | null} */ (null)) {
-    // KHACH-THANG-01: tháng đã qua thì xem như ngày cuối tháng (thước không có vạch hôm nay, không đếm ngày còn lại).
+    // KHACH-THANG-01: tháng đã qua thì xem như ngày cuối tháng (không đếm ngày còn lại).
     if (month && month < asOf.slice(0, 7)) {
       const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
       return { ...monthProgress(`${month}-${String(last).padStart(2, '0')}`, thisMonth), past: true };
@@ -275,8 +275,9 @@ const DashboardModel = (() => {
     const days = new Date(Date.UTC(Number(asOf.slice(0, 4)), Number(asOf.slice(5, 7)), 0)).getUTCDate();
     const charges = F.toBig(thisMonth?.charges_vnd ?? '0');
     const received = F.toBig(thisMonth?.received_vnd ?? '0');
-    return { month: Number(asOf.slice(5, 7)), day, days, left: days - day, dayPct: Math.round(day / days * 100), charges, received,
-      fill: charges > 0n ? F.barWidth(received, charges) : 0, percent: charges > 0n ? F.percent(received, charges) : null };
+    const top = received > charges ? received : charges;
+    return { month: Number(asOf.slice(5, 7)), day, days, left: days - day, charges, received,
+      bars: { received: F.barWidth(received, top), charges: F.barWidth(charges, top) }, percent: charges > 0n ? F.percent(received, charges) : null };
   }
 
   /**
@@ -323,7 +324,7 @@ const DashboardModel = (() => {
     const end = month('end');
     const credit = end == null ? [] : rows.map(row => row.mon.end).filter(value => value < 0n);
     const mixed = credit.length < rows.length ? credit : [];
-    return { count: rows.length, amount: F.sum(rows.map(row => amountOf(row, tier, 'total'))), credit: { count: mixed.length, amount: -F.sum(mixed) },
+    return { count: rows.length, amount: F.sum(rows.map(row => amountOf(row, tier, 'total'))), overdue: F.sum(rows.map(row => row.overdue)), credit: { count: mixed.length, amount: -F.sum(mixed) },
       charges: month('charges'), received: month('received'), end };
   }
 
