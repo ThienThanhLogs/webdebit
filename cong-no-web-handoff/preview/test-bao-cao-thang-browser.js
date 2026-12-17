@@ -372,6 +372,8 @@ test('Báo cáo tháng trên điện thoại và máy tính bảng: không cuộ
     await first.locator('.cust-btn').click();
     const trips = page.locator('.priced>tbody tr');
     // BC-01 (audit 17/12/2026): chuyến cần xem đứng đầu, chuyến khớp sau.
+    // Đọc ngay sau cú bấm thì bảng có lúc chưa dựng xong, innerText trả cả chữ ẩn (đỏ trên CI 18/12/2026): chờ tới khi bảng đã hiện.
+    await page.waitForFunction(() => [...document.querySelectorAll('.priced>tbody tr')].some(row => row.innerText.replace(/\s+/g, ' ').trim() === 'GIAU1000001 03/12 1.000.000'));
     const texts = (await trips.allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
     assert.match(texts[0], /Web chưa có/);
     assert.match(texts[1], /Chờ kiểm/);
