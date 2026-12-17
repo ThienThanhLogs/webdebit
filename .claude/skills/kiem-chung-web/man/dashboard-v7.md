@@ -10,6 +10,7 @@ Trang đầu của web công nợ ([`DASH-05`](../../../../docs/decisions/dash-0
 - Bảng "Khách cần đòi trước": hàng chip mức rủi ro (Rủi ro cao, Theo dõi, Không quá hạn, Khách mới), 10 dòng đầu, nút "Hiện cả N khách", bấm tên cột để xếp; tên cột ghim ở mép trên khi cuộn (trừ khung 701–1009px).
 - Lọc chồng: bấm ô hạn trả, dòng mặt hàng, chip mức rủi ro, chip Khách mới; mỗi lọc có chip để bỏ (dấu ×), dòng tổng trên bảng cộng mọi khách khớp, nút "Xóa tất cả bộ lọc"; dải đầu, thẻ tháng, khối mặt hàng tính lại theo phạm vi.
 - Bộ chọn tháng ở thanh đầu trang: lọc cả trang theo một tháng; bảng thành sổ tháng (nợ đầu tháng, phát sinh, đã thu, còn nợ cuối tháng), có cả sổ đã hết nợ.
+- Điện thoại (từ 700px trở xuống, AUDIT-UX-1217): mỗi thẻ là nhãn trái, số phải; năm nhóm hạn trả là năm dòng dưới Trong hạn và Quá hạn; đang lọc gì nằm ở dải viên có ✕ ghim trên cùng (`.dt-filters`), không có nhãn phạm vi ở từng khối; lọc tháng thì tên khách một dòng, ba số ở dòng dưới. Test: `test-v7-dashboard-browser.js`.
 - Trang khóa mọi lọc khi số từng khách không khớp tổng của máy chủ, và ghi "Số từng khách chưa khớp tổng".
 
 ## Vào bằng đường nào

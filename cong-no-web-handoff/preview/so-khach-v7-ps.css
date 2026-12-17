@@ -18,7 +18,8 @@
 @keyframes ps-flash{0%,40%{background:#ffd27a}}
 @media (prefers-reduced-motion:reduce){.ledger tr.ps-flash td{animation:none;background:#ffd27a}}
 /* PS-O-KHAC-01 (sửa đổi 17/12/2026): ô Khác của chuyến có phụ phí phát sinh cần xem mang dấu tam giác ở góc như ghi chú của
-   Google Sheets. Nút phủ cả ô, không chiếm chỗ: cột giữ bề rộng, số trong ô vẫn thẳng hàng và là số sổ đang tính. */
+   Google Sheets. Nút phủ cả ô, không chiếm chỗ: cột giữ bề rộng, số đậm trong ô là số sổ đang tính. Sổ chưa có số thì số của bảng
+   chi phí hiện mờ (.ps-suggest): chưa tính khách, không nằm trong dòng Cộng. */
 .trip-list td:has(>.ps-mark){position:relative}
 .ps-mark{position:absolute;inset:0;width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;cursor:pointer}
 .ps-mark::before,.ps-key{border:5.5px solid;border-color:var(--ps-mark) var(--ps-mark) transparent transparent}
@@ -30,6 +31,7 @@
 .ps-mark:is(:hover,[aria-expanded="true"]){outline:1px solid var(--warning);outline-offset:-1px}
 .ps-mark:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
 .ledger td.fee-other .fee-dash.ps-waived{font-size:13px}
+.ledger td .fee-dash.ps-suggest{color:var(--ps-suggest)}
 /* Chú thích khi rê chuột (data-tip.js), như .tip của cong-no-theme.css; trang này chưa nạp file đó. */
 .tip{position:fixed;z-index:50;max-width:300px;padding:8px 12px;border-radius:var(--radius-control);background:var(--nav);color:#fff;font-size:14px;line-height:20px;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
 .tip[hidden]{display:none}.tip b{display:block}.tip span{display:block;color:var(--nav-ink);font-size:13px;line-height:18px}

@@ -92,9 +92,12 @@ async function scrollToRow(page, n) {
   return page.evaluate(index => {
     const box = el => el.getBoundingClientRect();
     const shown = cells => [...cells].filter(el => getComputedStyle(el).display !== 'none');
-    const heads = shown(document.querySelectorAll('.dtable thead th')), cells = shown(document.querySelectorAll('#list tr')[index].cells);
+    const heads = shown(document.querySelectorAll('.dtable thead th')), cells = shown(document.querySelectorAll('#list tr')[index].cells)
+      .filter(el => !(el.matches('.who') && getComputedStyle(el.parentElement).display === 'grid'));   // điện thoại lọc tháng: tên khách ở dòng riêng, trên ba số
     const under = [...document.querySelectorAll('#list tr')].some(row => box(row).top < box(heads[0]).bottom - 4 && box(row).bottom > 4);
-    return { tops: heads.map(el => box(el).top), count: [heads.length, cells.length], under,
+    // Điện thoại: tiêu đề ghim ngay dưới dải đang lọc (cao 0 khi không lọc).
+    const strip = document.querySelector('.dt-filters').offsetHeight;
+    return { tops: heads.map(el => box(el).top - strip), count: [heads.length, cells.length], under,
       drift: Math.max(...heads.flatMap((el, i) => [Math.abs(box(el).left - box(cells[i]).left), Math.abs(box(el).right - box(cells[i]).right)])),
       // Điểm giữa mỗi ô tiêu đề là chính ô đó, không phải dòng khách lộ ra; nền đặc, có đường kẻ dưới.
       onTop: heads.every(el => el.contains(document.elementFromPoint(box(el).left + box(el).width / 2, box(el).top + box(el).height / 2))),
@@ -294,16 +297,20 @@ test('UX-05: bỏ từng lọc bằng dấu × trên chip; chip Tất cả chỉ
 test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và bảng khách, không cắt chữ, thẳng cột số; dải đầu ghi "mọi hạn trả"', async () => {
   for (const width of [1280, 1100, 390]) for (const wide of [false, true]) await withPage({ viewport: { width, height: 720 } }, async page => {
     if (wide) await page.addStyleTag(WIDE);
+    // Điện thoại bỏ chữ "Nợ" đầu tên cột và nhãn phạm vi: dải đang lọc ở trên cùng đã nói (AUDIT-UX-1217).
+    const phone = width <= 700;
+    const scope = async text => (phone ? assert.equal(await page.locator('.owe .scope-tag').isVisible(), false)
+      : assert.equal(await page.locator('.owe .scope-tag').innerText(), text));
     for (const [tier, name] of ['Nợ chưa đến hạn', 'Nợ hạn 31/12', 'Nợ 1–2 tháng', 'Nợ 3–6 tháng', 'Nợ > 6 tháng'].entries()) {
       await page.locator(`.tile[data-tier="${tier}"]`).click();
-      assert.equal(await page.locator('#col-first').innerText(), name);
-      assert.equal(await page.locator('.owe .scope-tag').innerText(), 'mọi hạn trả');
+      assert.equal((await page.locator('#col-first').innerText()).toLowerCase(), (phone ? name.slice(3) : name).toLowerCase());
+      await scope('mọi hạn trả');
       const cols = await page.locator('.com-col').evaluateAll(nodes => nodes.map(node => {
         const head = node.querySelector('.com-th span:nth-child(3)'), range = document.createRange();
         range.selectNodeContents(head);
         const cell = head.getBoundingClientRect(), text = range.getBoundingClientRect();
         return { text: head.textContent, shown: cell.width > 0, width: cell.width, cut: text.left < cell.left - 0.5 || text.right > cell.right + 0.5,
-          drift: Math.max(...[...node.querySelectorAll('.ct')].map(el => Math.abs(el.getBoundingClientRect().right - cell.right))) };
+          drift: Math.max(0, ...[...node.querySelectorAll('.ct')].filter(el => el.getBoundingClientRect().width).map(el => Math.abs(el.getBoundingClientRect().right - cell.right))) };
       }));
       for (const col of cols.filter(item => item.shown)) {
         assert.deepEqual([col.text, col.cut], [name, false], JSON.stringify({ width, wide, col }));
@@ -316,10 +323,10 @@ test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và 
       assert.equal(await sideScroll(page), 0, `${width}px ${name}`);
     }
     await page.locator('#chips [data-risk="high"]').click();
-    assert.equal(await page.locator('.owe .scope-tag').innerText(), 'Rủi ro cao · mọi hạn trả');
+    await scope('Rủi ro cao · mọi hạn trả');
     assert.match(await page.locator('.owe .scope-tag').getAttribute('data-tip'), /^Phạm vi: Rủi ro cao · mọi hạn trả\nDải đầu luôn cộng đủ các nhóm hạn trả/);
-    await page.locator('#chips .tier-x').click();
-    assert.equal(await page.locator('.owe .scope-tag').innerText(), 'Rủi ro cao');
+    await page.locator(phone ? '.dt-filters [data-drop="tier"]' : '#chips .tier-x').click();
+    await scope('Rủi ro cao');
     assert.equal(await page.locator('#col-first').innerText(), 'Quá hạn');
   });
 });

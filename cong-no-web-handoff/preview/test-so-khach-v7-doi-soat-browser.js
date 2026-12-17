@@ -63,11 +63,12 @@ test('Nhập đơn giá cho chuyến cuối cùng còn thiếu: câu báo đổi
   world.trips.push(trip(world, 12, '2026-09', '20', null));
 }));
 
-test('Phụ phí phát sinh: ô có dấu góc vẫn ghi số sổ đang tính, câu hỏi ở chú thích; đã trả lời không tính thì ghi "không tính"', async () => withPage(async ({ page, world }) => {
+test('Phụ phí phát sinh: ô có dấu góc ghi số sổ đang tính, sổ chưa có thì số chưa tính khách hiện nhạt, câu hỏi ở chú thích; đã trả lời không tính thì ghi "không tính"', async () => withPage(async ({ page, world }) => {
   const other = id => page.locator(`tr[data-row="trip-${id}"] td.fee`).last();
   const mark = id => page.locator(`tr[data-row="trip-${id}"] .ps-mark`);
-  // Khoản chưa tính không hiện trong cột tiền: ô ghi "–", số nằm ở chú thích và nhãn đọc màn hình.
-  assert.equal(await text(other(11)), '–');
+  // Khoản chưa tính khách hiện thẳng trong ô bằng chữ nhạt (người dùng chọn 17/12/2026); không vào Thành tiền.
+  assert.equal(await text(other(11)), '3.000.000');
+  assert.equal(await other(11).locator('.ps-suggest').count(), 1);
   assert.match(await mark(11).getAttribute('data-tip'), /^Chưa tính khách 3\.000\.000 đ/);
   assert.match(await mark(11).getAttribute('aria-label'), /chưa tính khách 3\.000\.000 đ: DEMU7000011/);
   // Khoản lệch: ô giữ đúng số sổ đang tính.
@@ -78,7 +79,7 @@ test('Phụ phí phát sinh: ô có dấu góc vẫn ghi số sổ đang tính, 
   assert.equal(await text(other(14)), '–');
   assert.equal(await mark(13).count() + await mark(14).count(), 0);
   // Dấu không đổi số tiền của dòng.
-  assert.match(await text(page.locator('tr[data-row="trip-11"]')), / – 50\.000\.000$/);
+  assert.match(await text(page.locator('tr[data-row="trip-11"]')), / 3\.000\.000 50\.000\.000$/);
   await mark(12).click();
   assert.match(await text(page.locator('.ps-pop')), /Bảng chi phí ghi 2\.500\.000 đ Sổ khách đang tính 500\.000 đ Sổ khách tính thiếu 2\.000\.000 đ Thành tiền nếu sửa 7\.500\.000 →.* 9\.500\.000 Giữ như sổ Sửa theo bảng…/);
   await page.keyboard.press('Escape');

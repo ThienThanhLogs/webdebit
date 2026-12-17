@@ -12,15 +12,17 @@ Năm việc P1 của bản audit "UX, UI và luồng" ngày 17/12/2026, thêm me
 4. **Điện thoại:** tiền có đơn vị, nhãn bám lề trái và số bám lề phải, khung chi tiết ghi tiền trước rồi tới thông tin chuyến, ô trống không chiếm dòng. Cont có phụ phí cần xem: nút "Xem" mở lần lượt từng cont ("Cần xem 1/3"); trả lời vẫn làm trên máy tính ([`DIEN-THOAI-CHUYEN-01`](dien-thoai-chuyen-01.md) ý 3).
 5. **Bỏ khung chat nổi Hỏi đáp ở mọi trang.** Hỏi đáp chỉ vào từ mục trên menu trái. Cuộc hỏi trong tab vẫn giữ khi sang trang khác rồi quay lại. Thay [`SO-GON-08`](so-gon-08.md) mục 9, [`HOI-WEB-01`](hoi-web-01.md) mục 8 (khung nổi, Phóng to, gợi ý theo trang), [`HOI-MAN-01`](hoi-man-01.md) mục 2 và phần khung nổi của [`HOI-LAM-01`](hoi-lam-01.md).
 6. **Menu điện thoại một kiểu cho mọi trang, kể cả Sổ khách.** Tìm kiếm đứng đầu và kết quả hiện ngay dưới nó; phần trang bên cạnh tối đi, bấm vào đó là đóng. Trước đó Tìm kiếm nằm cuối menu nên kết quả rơi ra ngoài màn.
+7. **Tổng quan trên điện thoại sắp lại.** Mỗi thẻ là nhãn bên trái, số bên phải: Còn phải thu chia Trong hạn và Quá hạn, nhóm hạn trả nằm ngay dưới; Thu tháng hai dòng; Mặt hàng ba cột; Khách ba cột. Đỏ chỉ cho tiền quá hạn. Đang lọc gì nói một chỗ: dải viên có ✕ ghim trên cùng, thay nhãn phạm vi lặp ở từng khối. Lọc theo tháng thì tên khách một dòng, ba số của tháng ở dòng dưới. Bỏ khỏi màn hẹp: nút ‹ › tháng, giờ cập nhật, thước thu tháng, số khách của từng mặt hàng, số tiền trên chip. Màn rộng không đổi.
+8. **Ô Khác của Sổ khách hiện thẳng số chưa tính khách**, chữ nhạt ([`PS-O-KHAC-01`](ps-o-khac-01.md), sửa đổi lượt hai 17/12/2026).
 
 Chữ trên màn: nhãn ngắn thay cho câu, số cùng mép phải, không dòng nào rớt chữ ở 360–414px và 1265px. Người đang xem trên điện thoại: tối đa ba ảnh tròn cùng hàng với ô bên cạnh, còn lại ghi "+2".
 
 ## Ngày / nguồn
 
-17/12/2026, chat. Người dùng gửi file audit, chọn xem trên canvas trước ("ok sửa lên canvas cho mình xem trước"). Bản vẽ qua ba lượt theo góp ý: bớt chữ; câu chữ tự nhiên hơn, thẳng lề, không rớt dòng; rồi menu. Người dùng chốt menu: "Đúng kiểu này". Danh sách màn đã sửa và test ở [spec](../../specs/audit-ux-2026-12-17.md#đợt-2-năm-việc-p1-của-bản-audit-thứ-ba).
+17/12/2026, chat. Người dùng gửi file audit, chọn xem trên canvas trước ("ok sửa lên canvas cho mình xem trước"). Bản vẽ qua ba lượt theo góp ý: bớt chữ; câu chữ tự nhiên hơn, thẳng lề, không rớt dòng; rồi menu. Người dùng chốt menu: "Đúng kiểu này". Xem bản bấm thử, người dùng chê Tổng quan điện thoại "lộn xộn điên, ai mà dùng dc nhỉ" (mục 7) và muốn số đề xuất ở ô Khác "hiện số trực tiếp lên nhưng làm mờ" (mục 8). Danh sách màn đã sửa và test ở [spec](../../specs/audit-ux-2026-12-17.md#đợt-2-năm-việc-p1-của-bản-audit-thứ-ba).
 
 ## Hiệu lực và giới hạn
 
-ĐÃ CHỐT mục 6. Mục 1–5 ĐÃ CODE theo bản vẽ người dùng đã xem; lên web khi người dùng gật ở PR. Trạng thái triển khai ghi theo lượt `Deploy hao`.
+ĐÃ CHỐT mục 6. Mục 8 ĐÃ CHỐT ý, mục 7 là cách Claude sắp theo lời chê. Mục 1–5, 7, 8 ĐÃ CODE; lên web khi người dùng gật ở PR. Trạng thái triển khai ghi theo lượt `Deploy hao`.
 
 Lọc Tổng quan theo tháng thì sổ đã trả hết không có ở Nợ tháng (trang đó chỉ liệt kê sổ còn số dư), nên số khách hai bên có thể lệch.

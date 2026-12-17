@@ -224,6 +224,12 @@ test('phụ phí phát sinh ở tháng khác: Đến cont mở đúng tháng, h�
   assert.match(await page.locator('.ps-pop').innerText(),
     /Phụ phí chưa tính khách\s*ABCU1000099 · 15\/09\/2026\s*Bảng chi phí ghi\s*315\.789 đ\s*Thành tiền nếu tính\s*50\.000\.000 →[\s\S]*50\.315\.789\s*Không tính\s*Tính khách…/);
   assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Tính khách…');
+  // Số của bảng chi phí hiện thẳng trong ô, nhạt hơn số đã tính; chưa vào Thành tiền và dòng Cộng.
+  const cell = page.locator('[data-row="trip-11"] td.fee-other');
+  assert.equal(await cell.innerText(), '315.789');
+  assert.equal(await cell.locator('.ps-suggest').evaluate(node => getComputedStyle(node).color !== getComputedStyle(node.parentElement).color), true);
+  assert.match(await page.locator('[data-row="trip-11"]').innerText(), /50\.000\.000/);
+  assert.doesNotMatch(await page.locator('.ledger tr.subtotal').first().innerText(), /315\.789/);
 }, world => {
   world.month = clock.slice(0, 7);   // tháng hiện tại; chuyến có câu hỏi ở tháng 9
   world.psFees = { snapshot_sha256: sha, ready_count: 0, review_count: 1, ready: [], review: [

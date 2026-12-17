@@ -27,7 +27,9 @@
   /* Nền tô vàng của dòng ?loc= (so-khach-v7.css .loc-hit) và của chuyến mới chờ duyệt: mục tương ứng trên thanh việc cùng màu. */
   --hit:#fff1c2;--hit-line:#e3c98f;--new:#fff1ad;--new-line:#d9b84a;
   /* Dấu góc ô "có phụ phí phát sinh cần xem" (PS-O-KHAC-01): cam đậm hơn nền cột phí để thấy được dấu 11px. */
-  --ps-mark:#c2570c}
+  --ps-mark:#c2570c;
+  /* Số bảng chi phí có mà sổ chưa tính khách: nhạt hơn số đã tính (--col-fee-ink), vẫn đủ 4,5:1 trên nền cột phí và nền hỏi. */
+  --ps-suggest:#776d5c}
 body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
 #app{padding:0 16px 24px}
 .topbar{position:fixed;inset:var(--banner) auto 0 0;width:76px;height:auto;padding:8px 0 10px;background:#16324f;display:flex;flex-direction:column;align-items:stretch;gap:0;z-index:55}

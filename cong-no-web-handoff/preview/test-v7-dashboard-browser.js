@@ -541,7 +541,7 @@ test('điện thoại 390px: menu thu về nút ☰, năm người online nằm 
     return { cells: [...row.cells].filter(shown).map(td => td.className.split(' ')[0]), inside: row.querySelector('.tot').getBoundingClientRect().right <= innerWidth,
       wrap: document.querySelector('.tbl-wrap').scrollWidth <= document.querySelector('.tbl-wrap').clientWidth };
   });
-  assert.deepEqual(table, { cells: ['who', 'num', 'num', 'go'], inside: true, wrap: true });
+  assert.deepEqual(table, { cells: ['who', 'num', 'num'], inside: true, wrap: true });
   assert.match((await page.locator('.owe-row .pill').first().innerText()).replace(/\s+/g, ' ').trim(), /^\d+ khách đang nợ$/);
   await page.locator('#nav-toggle').click();
   assert.equal(await page.locator('.app-nav nav a').evaluateAll(links => links.filter(a => a.getBoundingClientRect().width > 0).length), 8);   // QUYEN-02, thêm Lịch sử (LICH-SU-GHI-SO-01), Hỏi đáp (HOI-MAN-01)
@@ -561,6 +561,37 @@ test('điện thoại 390px: menu thu về nút ☰, năm người online nằm 
   }), { w: '3px', left: 0, nen: 'rgb(109, 167, 236)' });
 }));
 
+// Người dùng 17/12/2026 xem bản điện thoại cũ: "lộn xộn". Mỗi khối là nhãn trái, số phải; đang lọc gì nói một chỗ, bấm là bỏ.
+test('AUDIT-UX-1217: điện thoại: mọi số của thẻ Còn phải thu cùng một mép phải, dải đang lọc ghim trên cùng, bấm ✕ thì bỏ lọc; màn rộng không có dải', async () => withDashboard({}, async page => {
+  for (const width of [360, 390, 414]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.locator('#list tr').first().waitFor();
+    const rights = await page.locator('.brk > div strong, .tile b').evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().right)));
+    assert.equal(rights.length, 7);
+    assert.equal(new Set(rights).size, 1, `${width}px: ${rights}`);
+    const lines = await page.locator('.rchip:visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+    assert.ok(lines.every(height => height <= 41), `${width}px, chip một dòng: ${lines}`);
+    assert.equal(await noSideScroll(page), true);
+  }
+  const strip = page.locator('.dt-filters');
+  assert.equal(await strip.isVisible(), false, 'chưa lọc thì không có dải');
+  await page.locator('.tile[data-tier="3"]').click();
+  await page.locator('#chips [data-risk="high"]').click();
+  assert.deepEqual(await strip.locator('button').allInnerTexts(), ['Rủi ro cao', 'Quá hạn 3–6 tháng', 'Bỏ hết']);
+  assert.equal(await page.locator('.scope-tag:visible, .rchip.tier-x:visible').count(), 0, 'phạm vi không nhắc lại ở từng khối');
+  await page.evaluate(() => scrollTo(0, 600));
+  assert.equal(await strip.evaluate(node => node.getBoundingClientRect().top), 0);
+  await strip.getByRole('button', { name: 'Bỏ lọc Rủi ro cao' }).click();
+  assert.deepEqual(await strip.locator('button').allInnerTexts(), ['Quá hạn 3–6 tháng']);
+  assert.equal(await page.evaluate(() => location.search), '?han=3');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  assert.equal(await strip.isVisible(), false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await strip.getByRole('button', { name: 'Bỏ lọc Quá hạn 3–6 tháng' }).click();
+  assert.equal(await page.evaluate(() => location.search), '');
+  assert.equal(await strip.isVisible(), false);
+}));
+
 // Thấy 18/11/2026 (ca thử nút Tải cả sổ): cả sổ chỉ 350.000 đ, toàn bộ còn trong hạn. Vạch Trong hạn rộng 100% cộng khối
 // Quá hạn tối thiểu 9.5em vượt bề ngang dải đầu, cả trang cuộn ngang ở 390px. Dữ liệu cũ toàn số tỷ nên không lộ.
 test('dải đầu toàn trong hạn, số nhỏ: khối Quá hạn nằm trong dải, không cuộn ngang ở 390px và 1280px', async () => withDashboard({
@@ -572,7 +603,7 @@ test('dải đầu toàn trong hạn, số nhỏ: khối Quá hạn nằm trong 
   await page.locator('.brk .late').waitFor();
   const fits = () => page.evaluate(() => {
     const box = el => el.getBoundingClientRect();
-    const brk = box(document.querySelector('.brk'));
+    const brk = box(document.querySelector(innerWidth <= 700 ? '.owe' : '.brk'));   // điện thoại: hai mức là hai dòng của thẻ
     const parts = [...document.querySelectorAll('.brk > div, .brk strong')].map(box);
     return { inside: parts.every(r => r.left >= brk.left - 0.5 && r.right <= brk.right + 0.5), page: document.documentElement.scrollWidth <= innerWidth };
   });
