@@ -22,13 +22,13 @@ globalThis.SoKhachV7ColMenu = (() => {
   const sumNote = (sum, money) => sum === undefined ? 'Tháng này cột trống' : `Tháng này ${money(sum)} → cột Khác`;
 
   // Menu một cột. book: cột riêng của sổ; at/count: chỗ của cột trong nhóm đang hiện; sum: tiền loại đó tháng đang xem.
-  // ocean: cột Cước tàu (COT-CUOC-TAU-01) chỉ làm cột riêng của một sổ, không có mục Dùng cho mọi sổ.
+  // ocean: cột Cước tàu (COT-CUOC-TAU-01) chỉ làm cột riêng của một sổ, luôn đứng ngay sau Đơn giá: không có mục dời hay Dùng cho mọi sổ.
   function column({ escape, money, name, book, at, count, sum, admin, ocean = false }) {
     const label = escape(name);
     return `<p class="fee-col-pop-head">Cột <b>${label}</b> · ${book ? 'chỉ sổ này' : 'áp dụng cho mọi sổ'}</p>`
-      + item(escape, 'left', '← Dời sang trái', { disabled: at <= 0 })
-      + item(escape, 'right', 'Dời sang phải →', { disabled: at < 0 || at >= count - 1 })
-      + '<div class="fee-col-pop-sep" role="separator"></div>'
+      + (ocean ? '' : item(escape, 'left', '← Dời sang trái', { disabled: at <= 0 })
+        + item(escape, 'right', 'Dời sang phải →', { disabled: at < 0 || at >= count - 1 })
+        + '<div class="fee-col-pop-sep" role="separator"></div>')
       + (book
         ? (ocean ? '' : item(escape, 'share', 'Dùng cho mọi sổ', { note: 'Thêm vào bộ cột chung, hiện ở mọi sổ' }))
           + item(escape, 'drop', `Bỏ cột ${label} khỏi sổ này`, { note: sumNote(sum, money) })

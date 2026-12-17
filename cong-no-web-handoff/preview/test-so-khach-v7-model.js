@@ -564,6 +564,9 @@ test('COT-CUOC-TAU-01: DV hải quan = đơn giá − cước tàu − nội đ�
   assert.equal(phi.priceParts(row(null, '13500000', '-20000000'), 40).customs, null);
   assert.deepEqual(phi.pricePartTotals([row('40000000', '13500000', '-20000000'), row('40000000', '14500000', null)], 40), { domestic: 28000000n, customs: 6500000n });
   assert.deepEqual(phi.pricePartTotals([row('40000000', null, null)], 40), { domestic: null, customs: null });
+  // Chuyến đã có giá mà chưa có cước tàu: nợ đang cao hơn thật. Chưa có giá, đã có cước tàu hay sổ không có cột đó thì không phải.
+  assert.deepEqual([row('40000000', null, null), row('40000000', null, '-20000000'), row(null, null, null)].map(trip => phi.oceanMissing(trip, 40)), [true, false, false]);
+  assert.equal(phi.oceanMissing(row('40000000', null, null), null), false);
   const ocean = { system_key: 'ocean', sign: 'negative' };
   assert.equal(phi.feeSign(ocean), 'subtract');
   assert.equal(phi.feeSign({ system_key: 'discount', sign: 'negative' }), 'negative');
@@ -579,18 +582,18 @@ test('COT-CUOC-TAU-01: DV hải quan = đơn giá − cước tàu − nội đ�
   assert.deepEqual(note.feeColumns.map(fee => [fee.code, fee.totalVnd]), [['LUMP_SUM', 40000000n], ['OCEAN_FREIGHT', -20000000n]]);
 });
 
-test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng hiện tại hiện đủ, tháng cũ ẩn cột trống; sổ có Cước tàu chỉ giữ cột riêng và chèn hai cột tách giá', () => {
+test('COT-CUOC-TAU-01: cột phí vẽ ra: tháng hiện tại hiện đủ, tháng cũ ẩn cột trống; sổ có Cước tàu chỉ giữ cột riêng, Cước tàu và hai cột tách giá đứng đầu', () => {
   const shared = [{ fee_type_id: 1 }, { fee_type_id: 2 }], own = [{ fee_type_id: 41, book: true }, { fee_type_id: 40, book: true, ocean: true }];
   const row = (types, domestic = null) => ({ domestic_vnd: domestic, fee_lines: types.map(type => ({ fee_type_id: type, amount_vnd: '1' })) });
   const view = (columns, rows, open, showAll = null) => { const { shownCols, feeEmpty, feeShowAll, oceanId } = phi.feeView(columns, rows, open, showAll); return [shownCols, feeEmpty, feeShowAll, oceanId]; };
   assert.deepEqual(view(shared, [row([2])], true), [[1, 2], 1, true, null]);
   assert.deepEqual(view(shared, [row([2])], false), [[2], 1, false, null]);
   assert.deepEqual(view(shared, [row([2])], false, true), [[1, 2], 1, true, null]);
-  assert.deepEqual(view([...shared, ...own], [row([2])], true), [[2, 41, 'customs', 'domestic', 40], 1, false, 40]);
-  assert.deepEqual(view([...shared, ...own], [row([2])], true, true), [[1, 2, 41, 'customs', 'domestic', 40], 1, true, 40]);
+  assert.deepEqual(view([...shared, ...own], [row([2])], true), [[40, 'customs', 'domestic', 2, 41], 1, false, 40]);
+  assert.deepEqual(view([...shared, ...own], [row([2])], true, true), [[40, 'customs', 'domestic', 1, 2, 41], 1, true, 40]);
   // Tháng cũ: chưa nhập gì thì không hiện cột nào; có số nội địa thì hiện đủ ba cột.
   assert.deepEqual(view([...shared, ...own], [row([])], false), [[], 4, false, 40]);
-  assert.deepEqual(view([...shared, ...own], [row([], '5')], false), [['customs', 'domestic', 40], 3, false, 40]);
+  assert.deepEqual(view([...shared, ...own], [row([], '5')], false), [[40, 'customs', 'domestic'], 3, false, 40]);
 });
 
 // DEBIT-NOTE-02 (mẫu v3): số container giả nhưng đúng chữ số kiểm tra ISO 6346; số tiền theo các trường hợp kiểm thử của đặc tả.

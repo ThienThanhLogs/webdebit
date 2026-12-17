@@ -55,6 +55,8 @@
   // PHU-PHI-01: cụm cột phụ phí = cột riêng của sổ (0–3, theo fee_columns) + Khác. Số lấy từ fee_lines của server,
   // model cộng để hiện (ARCH-03). Ô cột riêng: bấm gõ số; ô Khác: mở khung chi tiết (so-khach-v7-fee-ui.js).
   // COT-CUOC-TAU-01: `trip` (chuyến web) cho hai cột tách giá: DV hải quan máy tính, Nội địa gõ được. Dòng sổ gốc để trống hai cột đó.
+  // Chuyến đã có giá mà chưa có cước tàu: ô Cước tàu nhắc "chưa nhập", Thành tiền chữ cam. Tháng không vẽ cột Cước tàu thì không nhắc.
+  const lacksOcean = (trip, editable) => editable && ctx.shownFeeIds.includes(ctx.oceanId) && model.oceanMissing(trip, ctx.oceanId);
   const feeCells = (target, what, lines, editable, trip = null) => {
     const cells = model.feeCells(lines ?? [], ctx.shownFeeIds);
     const parts = trip && ctx.oceanId ? model.priceParts(trip, ctx.oceanId) : { customs: null, domestic: null };
@@ -65,9 +67,8 @@
       if (col === 'customs') return customsCell(parts.customs);
       if (col === 'domestic') return ownCell(col, model.PART_NAMES.domestic, parts.domestic, editable && trip !== null, ' price-part');
       const value = cells.own[ctx.shownFeeIds.indexOf(col)];
-      // Chuyến đã có giá mà chưa có cước tàu thì nợ đang tính cả phần khách tự trả: ô nhắc "chưa nhập" (CSS) ở tháng mở.
-      const ask = col === ctx.oceanId && editable && value === null && trip?.unit_price_vnd != null;
-      return ownCell(col, feeTypeName(col), value, editable, ask ? ' fee-ask' : '', ask ? ', chưa nhập' : '');
+      const ask = col === ctx.oceanId && lacksOcean(trip, editable);
+      return ownCell(col, feeTypeName(col), value, editable, `${col === ctx.oceanId ? ' price-cut' : ''}${ask ? ' fee-ask' : ''}`, ask ? ', chưa nhập' : '');
     }).join('');
     // SO-GON-04 (P0-4): ô Khác trống ghi "–"; "+ thêm" chỉ hiện khi rê chuột, đứng ở dòng hoặc tick chọn dòng (CSS).
     // SO-GON-05: ô có khoản chỉ hiện số (hàng đều một dòng); số khoản ở chữ rê chuột và nhãn đọc màn hình.
@@ -152,7 +153,9 @@
     const amount = withMore(!trip ? empty('num') : pending ? `<td class="num review-cell"><button type="button" class="review-open row-tag review" data-trip="${trip.id}" aria-expanded="false" `
         + `aria-label="Kết luận chuyến ${escape(trip.container)} đang chờ kiểm">chờ kiểm</button></td>`
       : trip.status === 'rejected' ? '<td class="num"><span class="trip-rejected row-tag rejected">đã loại</span></td>'
-        : trip.saving ? savingCell() : num(fmt(trip.amount_vnd)), more);
+        : trip.saving ? savingCell()
+          : lacksOcean(trip, feeEditable) ? `<td class="num amount-over" title="Chưa trừ cước tàu, đang cao hơn số phải thu">${fmt(trip.amount_vnd)}</td>`
+            : num(fmt(trip.amount_vnd)), more);
     return `<tr${rowKey ? ` data-row="${rowKey}"` : ''}${moved.has(rowKey) ? ' class="moved"' : ''}>${stt}
             ${infoCells}
             ${price}

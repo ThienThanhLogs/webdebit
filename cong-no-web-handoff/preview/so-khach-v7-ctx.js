@@ -52,7 +52,7 @@ const SoKhachV7Ctx = (() => {
     feeColumnIds: ['core', 'đọc', 'cols debit fee', 'cột phụ phí của sổ theo bản GET đang vẽ: bộ chung mọi sổ (COT-PHU-PHI-02) rồi cột riêng của sổ'],
     bookFeeIds: ['core', 'đọc', 'cols', 'cột riêng của sổ (sau bộ chung, chỉ sổ này; COT-PHU-PHI-03), theo thứ tự'],
     shownFeeIds: ['core', 'đọc', 'cols fee month ps trips', 'cột riêng đang hiện: có khoản trong tháng đang xem, hoặc mọi cột khi đã bấm Hiện (SO-GON-07)'],
-    shownCols: ['core', 'đọc', 'month trips', 'cột phí vẽ ra theo thứ tự: shownFeeIds cộng hai cột tách giá customs, domestic trước Cước tàu (COT-CUOC-TAU-01)'],
+    shownCols: ['core', 'đọc', 'month trips', 'cột phí vẽ ra theo thứ tự: Cước tàu, customs, domestic rồi các loại còn lại của shownFeeIds (COT-CUOC-TAU-01)'],
     oceanId: ['core', 'đọc', 'cols fee month trips', 'mã loại Cước tàu khi sổ có cột riêng đó, không thì null (COT-CUOC-TAU-01)'],
     feeEmpty: ['core', 'đọc', 'month', 'số cột riêng trống cả tháng đang xem (SO-GON-07)'],
     feeShowAll: ['core', 'đọc', 'month', 'đang hiện cả cột phí trống: tháng mở, hoặc đã bấm nút (SO-GON-07 sửa đổi 25/11 và 17/12/2026)'],
