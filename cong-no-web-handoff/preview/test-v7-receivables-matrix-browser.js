@@ -516,8 +516,8 @@ test('NT-02: phép tính của ô đúng với thành phần thật: trả thừ
     assert.match(texts[2], /^Phát sinh trong tháng 52\.350\.000 đ − Đã thu trong tháng 56\.500\.000 đ = Còn lại tháng này −4\.150\.000 đ Khách trả thừa 4\.150\.000 đ$/);
     assert.match(texts[3], /^Phát sinh trong tháng 150\.000 đ Đã thu trong tháng 50\.000 đ Còn lại tháng này 80\.000 đ Còn lại lấy từ số dư đầu trong sổ gốc: thấp hơn phát sinh trừ đã thu 20\.000 đ\.$/);
     assert.match(texts[4], /Thu đã trừ vào nợ tháng này 10\.000 đ Còn lại tháng này 120\.000 đ Còn lại lấy từ số dư đầu trong sổ gốc, trừ tiếp tiền thu ghi trên web: cao hơn phát sinh trừ đã thu 20\.000 đ\.$/);
-    assert.match(texts[5], /− Thu đã trừ vào nợ tháng này 50\.000 đ = Còn lại tháng này 50\.000 đ Thu theo ngày trong tháng là 0 đ\. Phần trừ nhiều hơn là tiền thu ở tháng khác/);
-    assert.match(texts[6], /− Thu đã trừ vào nợ tháng này 0 đ = Còn lại tháng này 100\.000 đ Thu theo ngày trong tháng là 50\.000 đ\. Phần còn lại đã trừ vào nợ tháng khác/);
+    assert.match(texts[5], /− Thu đã trừ vào nợ tháng này 50\.000 đ = Còn lại tháng này 50\.000 đ Tiền nhận trong tháng 5 0 đ$/);
+    assert.match(texts[6], /− Thu đã trừ vào nợ tháng này 0 đ = Còn lại tháng này 100\.000 đ Tiền nhận trong tháng 6 50\.000 đ$/);
     assert.match(texts[7], /= Còn lại tháng này 0 đ Tháng này đã tất toán, không còn nợ\.$/);
     assert.doesNotMatch(texts[8], /tất toán|trả thừa|số dư đầu/);
   });

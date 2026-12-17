@@ -303,7 +303,7 @@
     const where = picked ? 'trong ngày' : 'trong tháng';
     // Tháng có cả phiếu không rõ ngày: viết chữ cạnh số để biết 26 khách, 38 phiếu là của phần có ngày (BT-04).
     const split = monthly.undated_count > 0 && !picked;
-    const pill = (id, view, icon, value, what, tip) => `<button type="button" class="pill" id="${id}" data-view="${view}" aria-pressed="${state.view === view}"${tipAttr(tip)}>${icon}${value}<span${split ? '' : ' class="sr-only"'}> ${what}</span></button>`;
+    const pill = (id, view, icon, value, what, tip) => `<button type="button" class="pill" id="${id}" data-view="${view}" aria-pressed="${state.view === view}"${tipAttr(tip)}>${icon}${value}<span> ${what}</span></button>`;
     const counts = s.count ? (split ? '<span class="lead">Có ngày thu</span>' : '') + pill('pill-customers', 'khach', ICON.people, s.customers, 'khách', [`${count(s.customers, 'khách')} trả ${where}`, 'Bấm để xem theo khách'])
       + pill('pill-receipts', DEFAULT_VIEW, ICON.receipt, s.count, 'phiếu', [`${count(s.count)} có ngày thu ${where}`, 'Bấm để xem từng phiếu']) : '';
     const dayChip = picked ? `<button type="button" class="pill picked" id="chip-day" aria-label="${esc(`Bỏ lọc ngày ${dayMonth(picked)}`)}">${esc(dayMonth(picked))}${ICON.close}</button>` : '';
