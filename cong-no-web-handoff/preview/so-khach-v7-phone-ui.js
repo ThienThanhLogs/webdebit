@@ -71,7 +71,7 @@
     const labels = labelsOf(card());
     const at = name => labels.indexOf(name);
     const cells = [...row.cells];
-    const unit = at('Đơn giá');
+    const unit = labels.findIndex(label => label === 'Đơn giá' || label === ctx.model.PACKAGE_PRICE);
     const infos = labels.map((label, index) => [label, index]).filter(([label, index]) => index > 1 && index < unit && label !== 'Ngày chuyến')
       .map(([label, index]) => `<dt>${escape(label)}</dt><dd>${escape(textOf(cells[index]))}</dd>`).join('');
     const status = statusOf(row);

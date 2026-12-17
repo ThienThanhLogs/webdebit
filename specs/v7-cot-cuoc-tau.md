@@ -15,7 +15,7 @@ Bị chặn: tháng khóa; Nội địa số âm hoặc 0; chuyến đã xóa.
 
 ## Đầu ra
 
-Bảng chuyến của sổ có Cước tàu ngay sau Đơn giá, rồi DV hải quan, Nội địa, các cột phí, Khác, VAT: từ DV hải quan trở đi cộng ngang ra Thành tiền như file Excel (sửa đổi 17/12/2026). Gõ và dán được như Excel, Thành tiền bằng cột tổng của Excel.
+Bảng chuyến của sổ có Giá trọn gói (tên cột Đơn giá ở sổ này), Cước tàu, rồi DV hải quan, Nội địa, các cột phí, Khác, VAT: từ DV hải quan trở đi cộng ngang ra Thành tiền như file Excel (sửa đổi 17/12/2026). Gõ và dán được như Excel, Thành tiền bằng cột tổng của Excel.
 
 ## Đối chiếu dữ liệu và code hiện có
 

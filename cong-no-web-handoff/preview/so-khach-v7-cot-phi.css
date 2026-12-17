@@ -50,10 +50,11 @@
 @media (prefers-reduced-motion:reduce){.ledger td.fee-col-lit,.ledger .columns th.fee-col-lit{transition:none}}
 @media print{.fee-col-add,.fee-col-pop{display:none}.fee-col-menu::after{content:none}}
 
-/* COT-CUOC-TAU-01: Cước tàu đứng ngay sau Đơn giá, nền của nhóm giá và chữ nhạt vì khách trả hãng tàu; từ DV hải quan trở đi (nền vàng)
+/* COT-CUOC-TAU-01: Giá trọn gói (cột Đơn giá) và Cước tàu cùng nền của nhóm giá, chữ nhạt vì chỉ để xem; từ DV hải quan trở đi (nền vàng)
    cộng ngang ra Thành tiền. Chuyến có giá mà chưa có cước tàu: ô ghi "chưa nhập", Thành tiền chữ cam vì đang cao hơn thật. */
 .ledger .columns th.price-cut-h:not(.fee-col-lit),.ledger tr.subtotal td.price-cut{background:var(--col-price);color:var(--ink-2)}
 .trip-list tr[data-row]>td.price-cut{background:var(--col-price-body);color:var(--ink-2)}
+.ledger-book.has-ocean :is(.columns th.unit-h,tr.subtotal td.unit-total,.trip-list tr[data-row]>td.unit-price:not(.missing):not(.price-differs)){color:var(--ink-2)}
 .trip-list tr[data-row]>td.amount-over{color:var(--warning)}
 .ledger td.price-part.part-bad{color:var(--critical);font-weight:600}
 .ledger td.fee.fee-ask:empty::before{content:'chưa nhập';color:var(--warning);font-size:14px}

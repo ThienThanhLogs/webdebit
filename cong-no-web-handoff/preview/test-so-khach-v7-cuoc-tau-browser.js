@@ -39,10 +39,10 @@ async function typeInto(page, locator, text) {
 }
 const posts = (world, path) => world.requests.filter(item => item.path === path).map(item => item.body);
 
-test('Cước tàu ngay sau Đơn giá rồi tới các cột cộng ra Thành tiền; cột chung trống ẩn cả ở tháng hiện tại; tháng một shipper thì không có cột Shipper', async () => withPage(async ({ page, world }) => {
+test('Đơn giá mang tên Giá trọn gói, Cước tàu ngay sau rồi tới các cột cộng ra Thành tiền; cột chung trống ẩn cả ở tháng hiện tại; tháng một shipper thì không có cột Shipper', async () => withPage(async ({ page, world }) => {
   await fee(page, 31, OCEAN).waitFor();
   const names = await heads(page);
-  assert.deepEqual(names.slice(names.indexOf('Đơn giá')), ['Đơn giá', 'Cước tàu', 'DV hải quan', 'Nội địa', 'Phí phát sinh', 'Khác', 'VAT 8%', 'Thành tiền']);
+  assert.deepEqual(names.slice(names.indexOf('Tuyến') + 1), ['Giá trọn gói', 'Cước tàu', 'DV hải quan', 'Nội địa', 'Phí phát sinh', 'Khác', 'VAT 8%', 'Thành tiền']);
   assert.ok(!names.includes('Shipper'));
   await page.getByRole('button', { name: 'Hiện 3 cột phí trống' }).waitFor();
   // DV hải quan, Nội địa không phải cột phí: tên cột chỉ là chữ. Cước tàu có menu nhưng không có "Dùng cho mọi sổ".
@@ -113,7 +113,7 @@ test('Gõ cước tàu bằng số dương: ghi thành khoản trừ; gõ Nội 
   await page.locator('.history-panel', { hasText: 'Chuyến DEMU1000001 · Nội địa: – → 13.500.000' }).waitFor();
 }, book));
 
-test('Cộng ngang như Excel: các cột nền vàng và VAT cộng lại đúng bằng Thành tiền, ở dòng chuyến và dòng Cộng; Cước tàu cùng nền với Đơn giá', async () => withPage(async ({ page }) => {
+test('Cộng ngang như Excel: các cột nền vàng và VAT cộng lại đúng bằng Thành tiền, ở dòng chuyến và dòng Cộng; Cước tàu cùng nền, cùng màu chữ nhạt với Giá trọn gói', async () => withPage(async ({ page }) => {
   await fee(page, 31, OCEAN).waitFor();
   const rows = await page.evaluate(() => {
     const read = td => { const copy = td.cloneNode(true); for (const node of copy.querySelectorAll('button')) node.remove(); return Number(copy.textContent.replace(/[^\d-]/g, '') || 0); };
@@ -121,7 +121,7 @@ test('Cộng ngang như Excel: các cột nền vàng và VAT cộng lại đún
     const take = (tr, unit, total) => {
       const fees = [...tr.querySelectorAll('td.fee')], yellow = fees.filter(td => color(td) === color(fees.at(-1)));
       return { sum: yellow.reduce((sum, td) => sum + read(td), 0) + read(tr.querySelector('td.vat')), yellow: yellow.length,
-        total: read(tr.querySelector(total)), sameAsPrice: color(tr.querySelector('td.price-cut')) === color(tr.querySelector(unit)), over: tr.querySelectorAll('td.amount-over').length };
+        total: read(tr.querySelector(total)), sameAsPrice: ['backgroundColor', 'color'].every(key => getComputedStyle(tr.querySelector('td.price-cut'))[key] === getComputedStyle(tr.querySelector(unit))[key]), over: tr.querySelectorAll('td.amount-over').length };
     };
     return [take(document.querySelector('tr[data-row="trip-31"]'), 'td.unit-price', 'td.trip-amount'), take(document.querySelector('tr.subtotal'), 'td.unit-total', 'td.amount-total')];
   });
@@ -275,7 +275,7 @@ test('Tháng cũ: có cước tàu thì hiện đủ ba cột, gõ được như
   world.version += 1;
   await reload(page);
   await page.locator('tr[data-row="trip-31"]').waitFor();
-  assert.ok(!(await heads(page)).includes('Cước tàu'));
+  assert.ok(!(await heads(page)).includes('Cước tàu') && (await heads(page)).includes('Đơn giá'), 'số gộp thì vẫn là Đơn giá');
   assert.equal(await page.locator('td.amount-over').count(), 0);
   world.bookColumns = [];
   world.todayMonth = '2026-09-01';
@@ -290,12 +290,12 @@ test('Tháng cũ: có cước tàu thì hiện đủ ba cột, gõ được như
 }, world => { book(world); world.todayMonth = '2026-10-01'; world.locks = [{ month: '2026-09-01', locked: true }];
   Object.assign(world.trips[0], { domestic_vnd: '13500000', fee_lines: [{ id: 1, fee_type_id: OCEAN, amount_vnd: '-20000000', note: null }], other_fee_vnd: '-20000000' }); }));
 
-test('Điện thoại: khung chuyến ghi DV hải quan, Nội địa ngay dưới Đơn giá, cước tàu là dòng trừ', async () => withPage(async ({ page }) => {
+test('Điện thoại: khung chuyến ghi DV hải quan, Nội địa ngay dưới Giá trọn gói, cước tàu là dòng trừ', async () => withPage(async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await reload(page);
   await page.locator('tr[data-row="trip-31"]').click();
   const lines = await page.locator('.ph-line').evaluateAll(list => list.map(line => [...line.children].map(node => node.textContent.trim()).filter(Boolean).join(' ')));
-  assert.deepEqual(lines.slice(0, 5), ['Đơn giá 40.000.000', 'trong đó DV hải quan 6.500.000', 'trong đó Nội địa 13.500.000', '− Cước tàu 20.000.000', '+ Phí phát sinh –']);
+  assert.deepEqual(lines.slice(0, 5), ['Giá trọn gói 40.000.000', 'trong đó DV hải quan 6.500.000', 'trong đó Nội địa 13.500.000', '− Cước tàu 20.000.000', '+ Phí phát sinh –']);
   assert.equal(lines.at(-1), '= Thành tiền 21.600.000');
 }, world => { book(world); Object.assign(world.trips[0], { domestic_vnd: '13500000', fee_lines: [{ id: 1, fee_type_id: OCEAN, amount_vnd: '-20000000', note: null }], other_fee_vnd: '-20000000' });
   world.trips[0].vat_vnd = '1600000'; world.trips[0].amount_vnd = '21600000'; }));

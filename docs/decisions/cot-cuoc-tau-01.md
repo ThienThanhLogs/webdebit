@@ -24,6 +24,7 @@ Người dùng xem bảng trên web và hỏi "nhìn có vẻ khó hiểu". Tron
 - **Thứ tự cột:** Đơn giá, Cước tàu, rồi DV hải quan, Nội địa, các cột phí, Khác, VAT, Thành tiền. Cước tàu đứng cố định sau Đơn giá nên menu cột của nó không có mục dời.
 - **Màu:** Cước tàu cùng nền xanh với Đơn giá, chữ nhạt. Nền vàng chỉ còn các cột cộng vào: các cột vàng cộng VAT đúng bằng Thành tiền khi chuyến đã đủ cước tàu và nội địa.
 - **Chuyến có giá mà chưa có cước tàu:** ngoài chữ "chưa nhập", Thành tiền hiện chữ cam vì đang cao hơn số phải thu. Tháng cũ không vẽ cột Cước tàu thì không tô.
+- **Tên cột giá:** cột Đơn giá mang tên "Giá trọn gói", chữ nhạt như Cước tàu (người dùng chốt cùng ngày: "Đổi tên, làm nhạt"). Excel không có ô cho giá tổng, trên web giá này phần lớn do máy điền theo bảng giá, nên nó chỉ để xem và để gõ khi bảng giá chưa có. Tháng không vẽ cột Cước tàu và các sổ khác vẫn là "Đơn giá"; Lịch sử sổ vẫn ghi "Đơn giá".
 - Không đổi phép tính nợ, dữ liệu, debit note, khung chuyến trên điện thoại (chỉ dòng Cước tàu lên trước các khoản phí) và sổ không có cột Cước tàu.
 
 ## Ngày / nguồn
