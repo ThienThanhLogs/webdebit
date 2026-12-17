@@ -272,3 +272,23 @@ test('AUDIT-UX-1217: điện thoại bấm Xem thì mở lần lượt khung chi
   await settled(page);
   assert.equal(posts(world).length, 0);
 }, setup));
+
+test('AUDIT-UX-1217: điện thoại, cont cần xem nằm ở hai tháng: bấm tới, lùi vẫn trong khung, sổ theo đúng tháng của cont', async () => withPage(async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await reload(page);
+  await page.locator('.ps-next').click();
+  const seen = () => page.evaluate(() => [document.querySelector('.ph-at').textContent, document.querySelector('#ph-title').textContent,
+    document.querySelector('.month-chip.on').dataset.month, document.querySelector('.ph-sheet').hidden]);
+  const [first, second] = [['Cần xem 1/2', 'DEMU1234567', '2026-09', false], ['Cần xem 2/2', 'DEMU1000012', '2026-08', false]];
+  assert.deepEqual(await seen(), first);
+  await page.locator('.ph-sheet [data-ph="next"]').click();
+  assert.deepEqual(await seen(), second);
+  await page.locator('.ph-sheet [data-ph="prev"]').click();
+  assert.deepEqual(await seen(), first);
+}, world => {
+  setup(world);
+  world.trips.push({ ...world.trips[0], id: 12, month: '2026-08-01', container: 'DEMU1000012', event_date: '2026-08-15', fee_lines: [] });
+  const ask = (container, id, month, print) => item({ container, date: `${month}-15`, target_kind: 'trip', target_id: id, month, status: 'NEED_HEALTH',
+    keepable: true, source_fingerprint: print.repeat(64), message: 'PS đánh dấu Health cert — nhập giá tay' });
+  world.psFees = { ...world.psFees, ready: [], ready_count: 0, review_count: 2, review: [ask('DEMU1234567', 11, '2026-09', 'e'), ask('DEMU1000012', 12, '2026-08', 'd')] };
+}));

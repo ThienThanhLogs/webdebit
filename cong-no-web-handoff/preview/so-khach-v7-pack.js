@@ -3775,13 +3775,14 @@ globalThis.LichSuCau = (() => {
     sheet.querySelector('.ph-close').focus();
   }
 
-  // Mở khung của cont thứ `at` trong các cont cần xem, sang đúng tháng của cont đó trước. Không thấy hàng thì trả false, khung giữ nguyên.
+  // Mở khung của cont thứ `at` trong các cont cần xem, sang đúng tháng của cont đó trước. Không thấy hàng thì đóng khung, trả false.
   function openAsk(at) {
     const item = asks?.rows[at];
     if (!item) return false;
+    openKey = null;   // hàng đang mở thuộc tháng cũ: không để lần vẽ sang tháng mới coi là mất hàng mà đóng khung
     ctx.showMonth(item.month);
     const row = root.querySelector(`tr.ph-row[data-row="${CSS.escape(item.key)}"]`);
-    if (!row) return false;
+    if (!row) { close(false); return false; }
     asks.at = at;
     row.scrollIntoView({ block: 'center' });
     if (sheet && !sheet.hidden) { returnFocus = row; fill(row); } else open(row);
@@ -3790,9 +3791,7 @@ globalThis.LichSuCau = (() => {
   function phoneAsks(rows) {
     if (!narrow()) return false;
     asks = { rows, at: 0 };
-    if (openAsk(0)) return true;
-    asks = null;
-    return false;
+    return openAsk(0);
   }
 
   function close(back) {
