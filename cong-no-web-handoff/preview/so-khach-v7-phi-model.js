@@ -53,8 +53,8 @@ const SoKhachV7PhiModel = (() => {
     const vat = big(info.row.vat_vnd);
     if (cell === 'customs') {
       const { customs, domestic } = priceParts(info.row, view.oceanId);
-      if (customs === null) return null;
       const price = big(info.unitPrice);
+      if (customs === null || domestic === null || price === null) return null;
       return { terms: [{ key: 'price', vnd: price }, { key: view.oceanId, vnd: customs + domestic - price }, { key: 'domestic', vnd: -domestic }], rate: null };
     }
     const pre = preTaxTerms(info, view);

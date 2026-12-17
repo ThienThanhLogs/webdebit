@@ -66,7 +66,7 @@
   // Ngay dưới ô, thẳng mép phải; sát đáy màn thì lên trên. Cuộn tới khi ô khuất (sau hàng tiêu đề dính) thì ẩn, cuộn lại thì hiện.
   function place() {
     if (!open) return;
-    const at = open.getBoundingClientRect();
+    const at = open.getBoundingClientRect();   // khung rộng theo chữ (max-content), không theo vị trí cũ
     const seen = document.elementFromPoint(at.left + 4, at.top + at.height / 2);
     box.hidden = !(seen && open.contains(seen));
     if (box.hidden) return;

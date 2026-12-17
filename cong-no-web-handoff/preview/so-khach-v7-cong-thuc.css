@@ -8,7 +8,7 @@
 .trip-list td.calc:is(.calc-on,:focus-visible){outline:2px solid var(--accent-ink);outline-offset:-2px}
 .trip-list td.calc-src{outline:2px solid var(--calc);outline-offset:-2px}
 /* Khung không bắt chuột: kéo chọn vùng hay bấm hàng dưới vẫn như không có nó. */
-.calc-box{position:fixed;z-index:29;box-sizing:border-box;max-width:calc(100vw - 16px);padding:5px 10px;border:1px solid var(--control-line);border-radius:var(--radius-sm);
+.calc-box{position:fixed;z-index:29;box-sizing:border-box;width:max-content;max-width:calc(100vw - 16px);padding:5px 10px;border:1px solid var(--control-line);border-radius:var(--radius-sm);
   background:var(--surface);color:var(--ink);font-size:15px;line-height:22px;font-variant-numeric:tabular-nums;pointer-events:none;box-shadow:0 4px 14px var(--shadow-pop)}
 .calc-box[hidden]{display:none}
 .calc-box b{color:var(--calc);font-weight:600;white-space:nowrap}
