@@ -477,6 +477,80 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(verify.fill("{t1.so_phieu_huy} phiếu đã hủy, hủy ngày {t1.phieu_huy.0.voided_on}", [day])[0],
                          "1 phiếu đã hủy, hủy ngày 17/11/2026")
 
+    def test_receipt_book_over_a_date_range_is_added_up_in_code(self):
+        """Audit bot 18/12/2026 (BOT-16, BOT-19): câu "7 ngày gần nhất thu bao nhiêu" phải tra 7 lần từng ngày rồi nhờ model cộng,
+        hết trần lần tra. Một lần gọi `tu_ngay`, `den_ngay`: bot đọc các tháng dính tới, cộng tổng, đếm phiếu, ngày không thu ghi 0."""
+        row = {"source": "web", "customer_id": 7, "name": "KHACH A - SR", "method": "THU TIỀN"}
+        november = {"as_of": "2026-12-03", "summary": {"total_vnd": "156000", "count": 4},
+                    "days": [{"date": "2026-11-30", "total_vnd": "7000", "count": 1, "rows": [{**row, "pid": 33, "date": "2026-11-30", "amount_vnd": "7000"}]},
+                             {"date": "2026-11-28", "total_vnd": "50000", "count": 2, "rows": [
+                                 {**row, "pid": 31, "date": "2026-11-28", "amount_vnd": "30000", "allocations": [
+                                     {"month": "2026-10-01", "kind": "trip", "amount_vnd": "20000"},
+                                     {"month": "2026-10-01", "kind": "fee", "amount_vnd": "4000"},
+                                     {"month": "2026-11-01", "kind": "trip", "amount_vnd": "6000"}]},
+                                 {**row, "pid": None, "source": "sheet", "customer_id": 9, "name": "KHACH B", "date": "2026-11-28",
+                                  "amount_vnd": "20000", "book_month": "2026-09-01", "allocations": []}]},
+                             {"date": "2026-11-16", "total_vnd": "99000", "count": 1, "rows": [{**row, "pid": 30, "date": "2026-11-16", "amount_vnd": "99000"}]}],
+                    "voided": [{"pid": 13, "customer_id": 7, "name": "KHACH A - SR", "date": "2026-11-29", "amount_vnd": "25000", "voided_on": "2026-11-30"},
+                               {"pid": 14, "customer_id": 9, "name": "KHACH B", "date": "2026-11-03", "amount_vnd": "8000", "voided_on": "2026-11-04"}],
+                    "offsets": [{"id": 4, "date": "2026-11-30", "amount_vnd": "5000", "source_customer_id": 7, "source_name": "KHACH A - SR",
+                                 "target_customer_id": 8, "target_name": "KHACH A2"}]}
+        december = {"as_of": "2026-12-03", "summary": {"total_vnd": "12000", "count": 1},
+                    "days": [{"date": "2026-12-02", "total_vnd": "12000", "count": 1, "rows": [
+                        {**row, "pid": 41, "customer_id": 9, "name": "KHACH B", "date": "2026-12-02", "amount_vnd": "12000"}]}],
+                    "voided": [{"pid": 21, "customer_id": 9, "name": "KHACH B", "date": "2026-12-01", "amount_vnd": "3000", "voided_on": "2026-12-02"}],
+                    "offsets": []}
+        span = {"tu_ngay": "2026-11-28", "den_ngay": "2026-12-03"}
+        with mock.patch.dict(DATA, {"/api/v7/receipt-book?month=2026-11-01": november, "/api/v7/receipt-book?month=2026-12-01": december}):
+            whole, failed = self.run_tool("bang_thu", span)
+            mine, _ = self.run_tool("bang_thu", {**span, "khach_id": 7})
+            day, _ = self.run_tool("bang_thu", {"thang": "2026-11", "ngay": "2026-11-28"})
+        self.assertFalse(failed)
+        self.assertEqual(whole["tong_khoang"], {"total_vnd": "69000", "count": 4, "so_ngay": 6, "so_ngay_co_thu": 3})
+        self.assertEqual(whole["theo_ngay"], [
+            {"date": "2026-12-03", "total_vnd": "0", "so_phieu": 0}, {"date": "2026-12-02", "total_vnd": "12000", "so_phieu": 1},
+            {"date": "2026-12-01", "total_vnd": "0", "so_phieu": 0}, {"date": "2026-11-30", "total_vnd": "7000", "so_phieu": 1},
+            {"date": "2026-11-29", "total_vnd": "0", "so_phieu": 0}, {"date": "2026-11-28", "total_vnd": "50000", "so_phieu": 2}])
+        self.assertEqual((whole["tu_ngay"], whole["den_ngay"]), ("2026-11-28", "2026-12-03"))
+        self.assertFalse({"thang", "tong_thang", "ngay"} & set(whole), "khoảng ngày không mang tổng của một tháng nào")
+        self.assertEqual(model.period(whole), "28/11/2026–03/12/2026")
+        self.assertTrue(whole["link"].endswith("/bang-thu.html?month=2026-12"))
+        self.assertEqual((whole["so_phieu_huy"], [item["pid"] for item in whole["phieu_huy"]], whole["so_can_tru"]), (2, [21, 13], 1))
+        self.assertIn("tong_khoang", whole["ghi_chu_bot"])
+        # Một khách trong khoảng ngày: chỉ phiếu của khách đó, tổng do bot cộng từ chính các phiếu ấy.
+        self.assertEqual((mine["khach_id"], mine["tong_khoang"]), (7, {"total_vnd": "37000", "count": 2, "so_ngay": 6, "so_ngay_co_thu": 2}))
+        self.assertEqual([item["pid"] for item in mine["phieu_cua_khach"]], [33, 31])
+        self.assertEqual((mine["so_phieu_huy"], mine["so_can_tru"]), (1, 1))
+        # Phiếu trả vào tháng nợ nào: gộp theo tháng (câu "phiếu này phân bổ vào những tháng nào" không phải tra Sổ khách từng tháng).
+        paid = [{"month": "2026-10", "amount_vnd": "24000"}, {"month": "2026-11", "amount_vnd": "6000"}]
+        self.assertEqual(mine["phieu_cua_khach"][1]["tra_vao_thang"], paid)
+        self.assertEqual(day["ngay"]["rows"][0]["tra_vao_thang"], paid)
+        self.assertNotIn("tra_vao_thang", day["ngay"]["rows"][1], "dòng thu sổ gốc không có phân bổ: tháng nợ ở book_month")
+        self.assertNotIn("allocations", json.dumps([whole, mine, day]))
+        self.assertEqual(verify.fill("{t1.tong_khoang.total_vnd} trong {t1.tong_khoang.so_ngay} ngày, {t1.tong_khoang.count} phiếu, "
+                                     "{t1.tong_khoang.so_ngay_co_thu} ngày có thu; tháng {t2.ngay.rows.0.tra_vao_thang.0.month}", [whole, day])[0],
+                         "69.000 đ trong 6 ngày, 4 phiếu, 3 ngày có thu; tháng 10/2026")
+        # Khoảng ngày sai: mã lỗi để model sửa tham số, không đoán.
+        for bad, code in (({"tu_ngay": "2026-11-28"}, "thieu_den_ngay"), ({"den_ngay": "2026-11-28"}, "thieu_tu_ngay"),
+                          ({"tu_ngay": "2026-12-03", "den_ngay": "2026-11-28"}, "tu_ngay_sau_den_ngay"),
+                          ({"tu_ngay": "2026-09-01", "den_ngay": "2026-12-03"}, "khoang_ngay_qua_62_ngay"),
+                          ({**span, "ngay": "2026-11-28"}, "ngay_hoac_khoang_ngay"), ({**span, "tu_ngay": "28/11/2026"}, "tu_ngay_sai"),
+                          ({"tu_ngay": "2026-02-27", "den_ngay": "2026-02-31"}, "khoang_ngay_sai")):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.run_tool("bang_thu", bad), ({"loi": code}, True))
+
+    def test_a_day_whose_amount_cannot_be_read_leaves_the_range_total_unknown(self):
+        """NULL không phải 0: một ngày trong khoảng không đọc được tổng thì tổng khoảng để trống, không cộng thiếu."""
+        book = {"days": [{"date": "2026-11-28", "total_vnd": None, "count": 1, "rows": [{"customer_id": 7, "name": "Khách A", "amount_vnd": None}]},
+                         {"date": "2026-11-29", "total_vnd": "4000", "count": 1, "rows": [{"customer_id": 7, "name": "Khách A", "amount_vnd": "4000"}]}]}
+        with mock.patch.dict(DATA, {"/api/v7/receipt-book?month=2026-11-01": book}):
+            whole, _ = self.run_tool("bang_thu", {"tu_ngay": "2026-11-28", "den_ngay": "2026-11-29"})
+            mine, _ = self.run_tool("bang_thu", {"tu_ngay": "2026-11-28", "den_ngay": "2026-11-29", "khach_id": 7})
+        for result in (whole, mine):
+            self.assertIsNone(result["tong_khoang"]["total_vnd"])
+            self.assertEqual(result["tong_khoang"]["count"], 2)
+            self.assertEqual([item["total_vnd"] for item in result["theo_ngay"]], ["4000", None])
+
     def test_last_chat_gives_times_only(self):
         result, error = self.run_tool("lan_cuoi_noi_chuyen", {"ten": "Khách A"})
         self.assertFalse(error)

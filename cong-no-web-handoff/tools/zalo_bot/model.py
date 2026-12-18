@@ -41,6 +41,7 @@ from . import (
     man_truoc,
     mo_cho,
     nghi,
+    nguon_dan,
     phieu_nhap,
     tools,
     tra_truoc,
@@ -49,6 +50,10 @@ from . import (
 from .budget import Budget
 from .config import User
 from .cong_chon_so import BookGate
+from .nguon_dan import _clock as _clock  # chân câu trả lời, dời sang nguon_dan.py
+from .nguon_dan import cited as cited
+from .nguon_dan import footer as footer
+from .nguon_dan import period as period
 from .webapi import ApiError, WebApi
 
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -188,14 +193,6 @@ def _usage(usage: object) -> dict:
     return out
 
 
-def _clock(iso: object) -> str:
-    try:
-        at = dt.datetime.fromisoformat(str(iso))
-    except ValueError:
-        return str(iso)
-    return at.astimezone(VN).strftime("%H:%M %d/%m")
-
-
 HISTORY_NOTE = ("Các lượt trước trong 2 giờ qua, chỉ để hiểu câu hỏi mới (ví dụ \"khách đó\", \"tháng trước nữa\"). "
                 "Không dùng lại số trong đó: muốn nói số thì tra lại bằng công cụ.")
 
@@ -245,52 +242,6 @@ def with_history(question: str, history: list[tuple[str, str]] | tuple, now: flo
     if ready:
         parts.append(tra_truoc.note(ready, (len(previous.results) if previous is not None else 0) + 1))
     return head + "\n\n".join([*parts, f"Câu hỏi mới: {question}"])
-
-
-def period(result: dict) -> str | None:
-    """Kỳ của số trong một kết quả công cụ: tháng, ngày, khoảng ngày hay năm; None nếu kết quả không ghi kỳ."""
-    if result.get("den_thang_no") and result.get("ngay_chot"):
-        return f"kỳ nợ đến {result['den_thang_no']}, chốt ngày {result['ngay_chot']}"
-    day = result.get("ngay")
-    if isinstance(day, dict):
-        day = day.get("date")
-    if isinstance(result.get("thang"), str) and verify.format_date(result["thang"]):
-        return f"tháng {verify.format_date(result['thang'])}"
-    if isinstance(day, str) and verify.format_date(day):
-        return f"ngày {verify.format_date(day)}"
-    start, end = verify.format_date(result.get("tu_ngay")), verify.format_date(result.get("den_ngay"))
-    if start and end:
-        return f"{start}–{end}"
-    if isinstance(result.get("nam"), (str, int)) and str(result["nam"]).isdigit():
-        return f"năm {result['nam']}"
-    return None
-
-
-def cited(results: list[dict], draft: str) -> list[dict]:
-    used = sorted({int(match.group(1)) for match in verify.PLACEHOLDER.finditer(draft)})
-    return [results[i - 1] for i in used if 1 <= i <= len(results)]
-
-
-def footer(results: list[dict], draft: str) -> str:
-    """Dòng sổ (tên, mã, kỳ), nguồn, giờ dữ liệu và link, chỉ từ các kết quả được trích. Không trích kết quả nào thì không có
-    dòng nào (câu trả lời không có số thì không trông như đã kiểm). Không còn dòng "khớp Sheet": máy thôi đối chiếu với Sheet sổ
-    nợ từ 1/12/2026 (WEB-CHINH-01)."""
-    picked = [result for result in cited(results, draft) if isinstance(result, dict) and result.get("trang")]
-    if not picked:
-        return ""
-    books: list[str] = []
-    periods: list[str] = []
-    for result in picked:
-        when = period(result)
-        if isinstance(result.get("khach_id"), int):
-            name = result.get("ten") or "chưa rõ tên"
-            books.append(f"Sổ: {name} (mã {result['khach_id']}) · {when or 'số hiện tại'}")
-        elif when:
-            periods.append(f"Kỳ: {when} ({result['trang']})")
-    pages = list(dict.fromkeys(result["trang"] for result in picked))
-    line = f"Nguồn: {', '.join(pages)} · dữ liệu lúc {_clock(picked[0].get('du_lieu_luc'))}"
-    link = next((result["link"] for result in picked if result.get("link")), None)
-    return "\n".join([*dict.fromkeys(books), *dict.fromkeys(periods), line, *([f"Mở: {link}"] if link else [])])
 
 
 def _sentences(text: str) -> list[str]:
@@ -499,7 +450,7 @@ class Answerer:
                 out.footer = tail
                 out.problems = problems
                 out.man, out.screen_args = screen, screen_args
-                out.viec, out.mo_them = drafts, opens
+                out.viec, out.mo_them = drafts, opens or (nguon_dan.opens(listed, draft) if screens else [])
                 return out
             out.problems = problems
             if retried:
