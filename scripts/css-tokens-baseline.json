@@ -4,18 +4,14 @@
     "bo": 6
   },
   "bang-thu.css": {
-    "mau": 36,
+    "mau": 32,
     "chu": 4,
-    "bo": 10
-  },
-  "bao-cao-thang-ui.js": {
-    "gay": 1
+    "bo": 9
   },
   "bao-cao-thang.css": {
     "mau": 7,
     "bo": 6,
-    "vien": 1,
-    "gay": 2
+    "vien": 1
   },
   "cong-no-theme.css": {
     "mau": 9,
@@ -130,16 +126,14 @@
     "gay": 1
   },
   "thu-chi.css": {
-    "mau": 23,
+    "mau": 17,
     "chu": 1,
-    "bo": 10,
-    "gay": 2
+    "bo": 6
   },
   "viec-can-lam.css": {
-    "mau": 103,
-    "chu": 2,
-    "bo": 10,
-    "gay": 2
+    "mau": 73,
+    "chu": 1,
+    "bo": 6
   },
   "zalo-chat.css": {
     "mau": 13,
