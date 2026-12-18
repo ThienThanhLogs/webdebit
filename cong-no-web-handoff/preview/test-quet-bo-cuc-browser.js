@@ -74,10 +74,14 @@ test('5. dải tab bị cắt; dải cuộn được thì không, dải cuộn m
   assert.equal(of(tablist, 'dai-bi-cat').length, 1, JSON.stringify(tablist));
 });
 
-test('Thêm: bảng trong khung cuộn chỉ thấy dưới hai phần ba bề rộng', async () => {
-  const frame = tableW => `<div style="width:300px;overflow-x:auto"><table style="width:${tableW}px"><tr><td>a</td></tr></table></div>`;
+test('Thêm: bảng trong khung cuộn chỉ thấy dưới hai phần ba bề rộng, trừ khi ghim cột đầu', async () => {
+  const frame = (tableW, firstCell = '<td>a</td>') => `<div style="width:300px;overflow-x:auto"><table style="width:${tableW}px"><tr>${firstCell}<td>b</td></tr><tr>${firstCell}<td>c</td></tr></table></div>`;
   assert.equal(of(await measure(frame(900)), 'bang-cuon-hep').length, 1);
   assert.equal(of(await measure(frame(400)), 'bang-cuon-hep').length, 0);
+  const pin = '<td style="position:sticky;left:0;background:#fff">a</td>';
+  assert.equal(of(await measure(frame(900, pin)), 'bang-cuon-hep').length, 0, 'cột đầu ghim bên trái thì được miễn');
+  const stickyNoLeft = '<td style="position:sticky;top:0">a</td>';
+  assert.equal(of(await measure(frame(900, stickyNoLeft)), 'bang-cuon-hep').length, 1, 'sticky mà không có left thì không ghim cột');
 });
 
 test('Phông cố định nạp được ở bản thử: chữ đo bằng DejaVu Sans nhúng sẵn, không phải phông máy', async () => {

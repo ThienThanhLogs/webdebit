@@ -14,7 +14,8 @@
 //                     Dải nằm trong khung cuộn mà thanh cuộn bị ẩn (scrollbar-width: none) cũng tính: người dùng chuột không có
 //                     cách cuộn và không có dấu hiệu còn mục phía sau.
 // Thêm một loại ngoài năm loại trên, vì người kiểm thử gặp ở Việc cần làm (bảng 860px trong vùng 325px):
-//   bang-cuon-hep     bảng nằm trong khung cuộn ngang mà khung chỉ cho thấy dưới hai phần ba bề rộng bảng (nhiều cột khuất).
+//   bang-cuon-hep     bảng nằm trong khung cuộn ngang mà khung chỉ cho thấy dưới hai phần ba bề rộng bảng (nhiều cột khuất)
+//                     và cột đầu không ghim bên trái (ô đầu dòng position: sticky, left khác auto). Bảng ghim cột đầu là mẫu đã chốt.
 // Dung sai 2px cho khung cắt và khung nhìn; trang cuộn ngang thì đo đúng từng px (scrollWidth > innerWidth).
 function doTrang() {
   const TOL = 2;
@@ -143,10 +144,19 @@ function doTrang() {
     if (pageScrolls) add('cuon-long', desc(s), s.scrollWidth - s.clientWidth, `trang cũng cuộn ngang (tràn ${pageW - W}px)`);
     else if (outer) add('cuon-long', desc(s), s.scrollWidth - s.clientWidth, `nằm trong khung cuộn ${desc(outer)}`);
   }
-  // Bảng trong khung cuộn ngang chỉ cho thấy dưới hai phần ba bề rộng bảng.
+  // Bảng trong khung cuộn ngang chỉ cho thấy dưới hai phần ba bề rộng bảng. Miễn khi cột đầu ghim bên trái (ô đầu dòng
+  // `position: sticky` với `left` khác auto, ở dòng đầu và dòng cuối): cuộn mà vẫn thấy tên dòng là mẫu bảng đã chốt (CHUAN-GIAO-DIEN-01).
+  const pinned = table => {
+    const rows = table.querySelectorAll('tr');
+    if (!rows.length) return false;
+    return [rows[0], rows[rows.length - 1]].every(row => {
+      const cell = row.firstElementChild;
+      return cell && style(cell).position === 'sticky' && style(cell).left !== 'auto';
+    });
+  };
   for (const s of scrollers) {
     const table = s.querySelector('table');
-    if (table && s.clientWidth * 1.5 <= s.scrollWidth) add('bang-cuon-hep', desc(s), s.scrollWidth - s.clientWidth, `thấy ${s.clientWidth} trong ${s.scrollWidth}px`);
+    if (table && s.clientWidth * 1.5 <= s.scrollWidth && !pinned(table)) add('bang-cuon-hep', desc(s), s.scrollWidth - s.clientWidth, `thấy ${s.clientWidth} trong ${s.scrollWidth}px, cột đầu không ghim`);
   }
   return { rong: W, trang: pageW, muc };
 }

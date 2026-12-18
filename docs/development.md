@@ -244,7 +244,7 @@ GitHub) cộng `scripts/quet-bo-cuc.js` (lệnh chạy tay), `scripts/quet-bo-cu
   khung chứa mà không nằm trong khung cuộn ngang); `dai-bi-cat` (dải tab/viên lọc: một hàng từ ba nút, hoặc `role=tablist`, có mục
   không tới được; khung cuộn mà `scrollbar-width: none` cũng tính vì người dùng chuột không có cách cuộn và không thấy còn mục).
   Loại thứ sáu `bang-cuon-hep` thêm ngoài năm loại giao: bảng trong khung cuộn ngang mà khung chỉ cho thấy dưới hai phần ba
-  bề rộng bảng (ca "bảng 860px trong vùng 325px" của Việc cần làm là khung cuộn có chủ đích nên năm loại kia không thấy). Mục
+  bề rộng bảng và cột đầu không ghim bên trái (ca "bảng 860px trong vùng 325px" của Việc cần làm là khung cuộn có chủ đích nên năm loại kia không thấy). Bảng cuộn mà ghim cột đầu (ô đầu dòng `position: sticky`, `left` khác `auto`, ở dòng đầu và dòng cuối) được miễn: đó là mẫu bảng đã chốt ở `CHUAN-GIAO-DIEN-01`, cuộn mà vẫn thấy tên dòng. Mục
   của dải tab chỉ tính ở `dai-bi-cat`, không tính lại ở `khoi-bi-cat` và `ngoai-khung`.
 - **Mức trần chỉ được giảm**, làm như `check-css-tokens.js`: file mức trần ghi theo `trang#trạng-thái` → cỡ → loại → số lượng
   (và `boQua`). Lỗi mới hay nhiều hơn thì đỏ, in trang, cỡ, phần tử và số px thò ra; hết lỗi mà file còn ghi thì cũng đỏ kèm lời

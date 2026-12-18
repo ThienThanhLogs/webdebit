@@ -39,7 +39,7 @@ const KINDS = {
   'cuon-long': 'hai thanh cuộn ngang lồng nhau',
   'ngoai-khung': 'nút/link/tiêu đề cột ngoài khung nhìn hoặc ngoài khung chứa',
   'dai-bi-cat': 'dải tab/viên lọc bị cắt',
-  'bang-cuon-hep': 'bảng trong khung cuộn chỉ thấy dưới 2/3 bề rộng',
+  'bang-cuon-hep': 'bảng trong khung cuộn chỉ thấy dưới 2/3 bề rộng, không ghim cột đầu',
 };
 
 // Trạng thái quét thêm ngoài trạng thái mặc định, theo tên trạng thái trong bản đồ màn (.claude/skills/kiem-chung-web/man/).
