@@ -221,14 +221,12 @@
 
   // Tiêu đề bảng khách. KHACH-THANG-02 (28/11/2026, người dùng chọn phương án A): mỗi bảng một mốc thời gian. Đang lọc tháng thì
   // bảng là sổ tháng như thanh tháng của Sổ khách (SO-GON-05): Nợ đầu tháng + Phát sinh − Đã thu = Còn nợ cuối tháng, không kèm số
-  // của hôm nay; không lọc tháng thì mọi cột là số hôm nay (hạn trả, quá hạn, còn nợ, lần trả và chuyến gần nhất).
+  // của hôm nay; không lọc tháng thì mọi cột là số hôm nay (hạn trả, quá hạn, còn nợ, lần trả và chuyến gần nhất). STT (#694) đứng đầu
+  // cả hai bảng; cột chính (.is-key: Quá hạn, hoặc Còn nợ cuối tháng khi lọc tháng) đứng cạnh tên khách ở mẫu 2 (điện thoại).
   function headHtml(rule) {
-    // Cột chính của dòng (.is-key): Quá hạn ở bảng hôm nay, Còn nợ cuối tháng ở bảng tháng; điện thoại (mẫu 2) đặt cột này cạnh tên khách.
     const th = (sort, label, icon, tip, pre = '') => `<th scope="col" class="r${sort === 'overdue' || sort === 'end' ? ' is-key' : ''}" data-col="${sort}"><button type="button" data-sort="${sort}"${tipAttr(tip)}>${pre}${icon ?? ''}<span${sort === 'overdue' ? ' id="col-first"' : ''}>${label}</span></button></th>`;
     const op = sign => `<i class="op" aria-hidden="true">${sign}</i>`;
-    const go = '<th scope="col" class="go"><span class="sr-only">Mở</span></th>';
-    // STT (#694) đứng đầu cả hai bảng.
-    const lead = '<th scope="col" class="stt r">STT</th><th scope="col" class="who-h cn-pin">Khách</th>';
+    const go = '<th scope="col" class="go"><span class="sr-only">Mở</span></th>', lead = '<th scope="col" class="stt r">STT</th><th scope="col" class="who-h cn-pin">Khách</th>';
     if (state.month) {
       const tag = esc(monthTag(state.month));
       const sorted = 'Bấm để xếp';
@@ -349,11 +347,8 @@
       return `<span class="days${cell.tone ? ` ${cell.tone}` : ''}"${tip ? tipAttr([tip]) : ''}>${esc(cell.text)}</span>`;
     };
     const late = state.tier == null || state.tier >= 2;
-    // Ô tiền rút gọn như dải đầu; số 0 là "0" nhạt, chưa có số là "—" (CHUAN-GIAO-DIEN-01, người dùng chốt 18/12/2026). `label` là nhãn
-    // của ô trên điện thoại (mẫu 2: "nhãn … số" dưới tên khách).
-    const money = (value, cls, tip, label = tip) => (value === 0n ? `<td class="num cn-money is-zero${cls}" data-label="${esc(label)}">0</td>`
-      : `<td class="num cn-money${cls}" data-label="${esc(label)}"${tipAttr([tip, F.full(value)])}>${esc(short(value))}</td>`);
-    // Nợ đầu/cuối tháng âm là khách dư (audit UX 4.4: "dư 15 triệu", không dấu trừ); máy chủ cũ chưa có hai số này thì "—", không như 0.
+    // Ô tiền rút gọn: 0 là "0" nhạt, chưa có số "—" như máy chủ cũ thiếu nợ đầu/cuối tháng (CHUAN-GIAO-DIEN-01); nợ âm là "dư 15 triệu" (audit UX 4.4).
+    const money = (value, cls, tip) => `<td class="num cn-money${value === 0n ? ' is-zero' : ''}${cls}" data-label="${esc(tip)}"${value === 0n ? '' : tipAttr([tip, F.full(value)])}>${value === 0n ? '0' : esc(short(value))}</td>`;
     const balance = (value, cls, tip) => (value == null ? `<td class="num cn-money is-blank none${cls}" data-label="${esc(tip)}"${tipAttr([tip, 'Chưa có số: máy chủ chưa cập nhật'])}>—</td>`
       : value < 0n ? `<td class="num cn-money${cls}" data-label="${esc(tip)}"${tipAttr([tip, `Khách dư ${F.full(-value)}`])}>dư ${esc(short(-value))}</td>` : money(value, cls, tip));
     const href = id => (state.month ? `${ledgerHref(id)}&month=${encodeURIComponent(state.month)}` : ledgerHref(id));
@@ -382,8 +377,7 @@
       key.hidden = false;
       key.innerHTML = `Ô trả, chuyến: <span class="days warn">vàng</span> quá ${rule.active_trip_days} ngày · <span class="days bad">đỏ</span> quá ${rule.no_pay_days} ngày chưa trả, quá ${rule.no_trip_days} ngày không có chuyến, hoặc chưa có`;
     }
-    // Mẫu 1 ở màn rộng (vừa khung thì đầu cột ghim theo trang, hẹp thì khung cuộn và cột Khách ghim); mẫu 2 tới 760px (CHUAN-GIAO-DIEN-01).
-    CongNoThanhPhan.table($('list-wrap'), { label: 'Bảng khách' });
+    CongNoThanhPhan.table($('list-wrap'), { label: 'Bảng khách' });   // mẫu 1 trên 760px, mẫu 2 tới 760px (CHUAN-GIAO-DIEN-01)
     back?.tint();
   }
 
