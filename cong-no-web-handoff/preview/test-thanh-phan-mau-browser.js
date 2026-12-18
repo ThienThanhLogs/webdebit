@@ -191,6 +191,8 @@ const pinnedToPage = (page, past) => page.evaluate(async offset => {
     headTop: Math.round(head.top), onTop: Boolean(document.elementFromPoint(first.left + 8, first.top + first.height / 2)?.closest('thead')),
     footGap: Math.round(innerHeight - table.tFoot.rows[0].cells[0].getBoundingClientRect().bottom), tableTop: Math.round(table.getBoundingClientRect().top) };
 }, past);
+// Trang đã cuộn quá mép trên bảng thật chưa (vị trí cuộn làm tròn theo điểm ảnh nên cho lệch 1px): không ghim thì đầu cột đã khuất.
+const scrolledPast = (view, past) => Math.abs(view.tableTop + past) <= 1;
 
 test('1280px: bảng dài vừa khung thì trang cuộn dọc, đầu cột ghim ở mép trên khung nhìn (lùi theo --cn-top), dòng cộng ghim mép dưới', async t => {
   const { page, errors } = await openPage(t, 1280);
@@ -203,9 +205,9 @@ test('1280px: bảng dài vừa khung thì trang cuộn dọc, đầu cột ghim
   // Bảng cao hơn khung nhìn: vừa cuộn qua mép trên bảng thì đầu cột bám mép trên, dòng cộng bám mép dưới khung nhìn
   // (lùi xuống 1px để che khe làm tròn điểm ảnh, xem cong-no-thanh-phan.css).
   const top = await pinnedToPage(page, 40);
-  assert.deepEqual([top.tops, top.onTop, top.footGap, top.tableTop], [[0], true, -1, -40], JSON.stringify(top));
+  assert.deepEqual([top.tops, top.onTop, top.footGap, scrolledPast(top, 40)], [[0], true, -1, true], JSON.stringify(top));
   const deep = await pinnedToPage(page, 90);
-  assert.deepEqual([deep.tops, deep.onTop, deep.tableTop], [[0], true, -90], JSON.stringify(deep));
+  assert.deepEqual([deep.tops, deep.onTop, scrolledPast(deep, 90)], [[0], true, true], JSON.stringify(deep));
   // Màn có thanh ghim phía trên (thanh tên sổ, dải lọc) khai chiều cao của nó ở --cn-top.
   await page.evaluate(() => document.documentElement.style.setProperty('--cn-top', '48px'));
   const lower = await pinnedToPage(page, 90);
@@ -249,7 +251,7 @@ test('390px: bảng dài mẫu 2 là danh sách không có khung cuộn, dòng �
   });
   assert.deepEqual(state, { overflow: 'visible/visible', maxHeight: 'none', scrolls: false });
   const top = await pinnedToPage(page, 400);
-  assert.deepEqual([top.headTop, top.onTop, top.tableTop], [0, true, -400], JSON.stringify(top));
+  assert.deepEqual([top.headTop, top.onTop, scrolledPast(top, 400)], [0, true, true], JSON.stringify(top));
   await page.evaluate(() => document.documentElement.style.setProperty('--cn-top', '48px'));
   assert.equal((await pinnedToPage(page, 400)).headTop, 48);
   assert.deepEqual(errors, []);

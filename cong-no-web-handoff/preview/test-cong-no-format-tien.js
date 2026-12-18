@@ -6,7 +6,7 @@ const F = require('./cong-no-format.js');
 test('money: ô chưa có số là "—", không bao giờ thành 0, không kèm đ hay dấu', () => {
   for (const blank of [null, undefined, '']) {
     assert.equal(F.money(blank), '—');
-    assert.equal(F.money(blank, { unit: true, sign: true, paren: true }), '—');
+    assert.equal(F.money(blank, { unit: true, sign: true }), '—');
     assert.equal(F.amountOrNull(blank), null);
   }
   assert.equal(F.BLANK, '—');
@@ -43,18 +43,15 @@ test('money: dấu + chỉ khi khai sign (khoản cộng thêm, khoản lệch);
   assert.equal(F.money('1200', { sign: true, unit: true }), '+1.200 đ');
 });
 
-test('money: paren ghi số âm trong ngoặc cho ma trận Nợ tháng, số dương không đổi', () => {
-  assert.equal(F.money('-20000', { paren: true }), '(20.000)');
-  assert.equal(F.money('20000', { paren: true }), '20.000');
-  assert.equal(F.money('-20000', { paren: true, unit: true }), '(20.000) đ');
-});
-
-test('money: zeroDash hiện số 0 bằng gạch cho màn đang quen kiểu đó; ô vẫn mang lớp số 0 và đọc lên là 0', () => {
-  assert.equal(F.money('0', { zeroDash: true }), '—');
-  assert.equal(F.money('0', { zeroDash: true, unit: true, sign: true }), '—');
-  assert.equal(F.money('20000', { zeroDash: true }), '20.000');
-  assert.equal(F.moneyHtml('0', { tag: 'td', zeroDash: true }), '<td class="cn-money is-zero"><span class="cn-sr">0</span><span aria-hidden="true">—</span></td>');
-  assert.equal(F.moneyHtml(null, { tag: 'td', zeroDash: true }), F.moneyHtml(null, { tag: 'td' }));
+// Người dùng chốt 18/12/2026: "Đổi sang dấu trừ và 0". Hai tùy chọn giữ kiểu cũ (ngoặc cho số âm, gạch cho số 0) đã bỏ;
+// màn nào còn truyền chúng cũng không đổi được kiểu, để gạch chỉ còn một nghĩa là chưa có số.
+test('money: không màn nào chọn được kiểu riêng: số âm luôn là dấu trừ, số 0 luôn là "0"', () => {
+  const old = /** @type {any} */ ({ paren: true, zeroDash: true });
+  assert.equal(F.money('-20000', old), '−20.000');
+  assert.equal(F.money('0', old), '0');
+  assert.equal(F.moneyHtml('-20000', { tag: 'td', ...old }), '<td class="cn-money is-negative">−20.000</td>');
+  assert.equal(F.moneyHtml('0', { tag: 'td', ...old }), '<td class="cn-money is-zero">0</td>');
+  assert.equal(F.moneyHtml(null, { tag: 'td', ...old }), '<td class="cn-money is-blank"><span class="cn-sr">chưa có số</span><span aria-hidden="true">—</span></td>');
 });
 
 test('moneyClass: trống, 0, âm, chưa tính mỗi thứ một lớp; số dương thường không thêm lớp', () => {

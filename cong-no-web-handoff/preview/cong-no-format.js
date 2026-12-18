@@ -49,16 +49,15 @@ const CongNoFormat = (() => {
   /** Chữ của một ô tiền VND đầy đủ: "1.234.567", số âm "−1.234.567", số 0 là "0", chưa có số là "—".
    *  `unit`: kèm " đ" khi số đứng một mình (thẻ, câu, nút, hộp); trong bảng thì đầu cột ghi đơn vị một lần, ô không kèm.
    *  `sign`: khoản cộng thêm hay khoản lệch, số dương có dấu "+" ("+1.200"); không dùng cho số dư hay khoản chưa tính.
-   *  Hai tùy chọn giữ kiểu cũ của vài màn tới khi người dùng chọn (CHUAN-GIAO-DIEN-01, mục ĐỀ XUẤT a và b):
-   *  `paren`: số âm trong ngoặc "(1.234)" thay dấu trừ (ma trận Nợ tháng);
-   *  `zeroDash`: số 0 hiện gạch như ô trống (ma trận Nợ tháng, bảng khách Tổng quan, Còn nợ của Sổ khách).
+   *  Mọi màn một kiểu, không có tùy chọn ngoặc cho số âm hay gạch cho số 0 (người dùng chốt 18/12/2026,
+   *  CHUAN-GIAO-DIEN-01): gạch chỉ có một nghĩa là chưa có số. Debit note gửi khách là chứng từ, có hàm riêng.
    *  @param {string | bigint | null | undefined} value
-   *  @param {{ unit?: boolean, sign?: boolean, paren?: boolean, zeroDash?: boolean }} [options] */
-  function money(value, { unit = false, sign: plus = false, paren = false, zeroDash = false } = {}) {
+   *  @param {{ unit?: boolean, sign?: boolean }} [options] */
+  function money(value, { unit = false, sign: plus = false } = {}) {
     const amount = amountOrNull(value);
-    if (amount === null || (zeroDash && amount === 0n)) return BLANK;
+    if (amount === null) return BLANK;
     const digits = abs(amount).toLocaleString('vi-VN');
-    const text = amount < 0n ? (paren ? `(${digits})` : `${MINUS}${digits}`) : `${plus && amount > 0n ? '+' : ''}${digits}`;
+    const text = amount < 0n ? `${MINUS}${digits}` : `${plus && amount > 0n ? '+' : ''}${digits}`;
     return unit ? `${text} đ` : text;
   }
 
@@ -74,16 +73,15 @@ const CongNoFormat = (() => {
 
   /** Ô tiền dạng HTML đã thoát ký tự: `<td class="cn-money">1.234.567</td>`. `tag` là thẻ bọc (span, td, b, strong);
    *  `cls` là lớp thêm của trang. Khoản chưa tính (`pending`) không bao giờ có dấu "+", và có chữ "chưa tính" cho trình đọc
-   *  màn hình vì màu nhạt không đọc lên được; ô trống đọc là "chưa có số", số 0 hiện gạch (`zeroDash`) vẫn đọc là "0".
+   *  màn hình vì màu nhạt không đọc lên được; ô trống đọc là "chưa có số" thay cho dấu gạch.
    *  @param {string | bigint | null | undefined} value
-   *  @param {{ unit?: boolean, sign?: boolean, paren?: boolean, zeroDash?: boolean, pending?: boolean, tag?: string, cls?: string }} [options] */
-  function moneyHtml(value, { unit = false, sign: plus = false, paren = false, zeroDash = false, pending = false, tag = 'span', cls = '' } = {}) {
+   *  @param {{ unit?: boolean, sign?: boolean, pending?: boolean, tag?: string, cls?: string }} [options] */
+  function moneyHtml(value, { unit = false, sign: plus = false, pending = false, tag = 'span', cls = '' } = {}) {
     if (!/^[a-z]+$/.test(tag)) throw Error('Thẻ bọc ô tiền không hợp lệ.');
-    const amount = amountOrNull(value);
-    const text = money(value, { unit, sign: plus && !pending, paren, zeroDash });
-    const dashed = text === BLANK;
-    const spoken = amount === null ? '<span class="cn-sr">chưa có số</span>' : dashed ? '<span class="cn-sr">0</span>' : pending ? '<span class="cn-sr">chưa tính </span>' : '';
-    const shown = dashed ? `<span aria-hidden="true">${text}</span>` : esc(text);
+    const blank = amountOrNull(value) === null;
+    const text = money(value, { unit, sign: plus && !pending });
+    const spoken = blank ? '<span class="cn-sr">chưa có số</span>' : pending ? '<span class="cn-sr">chưa tính </span>' : '';
+    const shown = blank ? `<span aria-hidden="true">${text}</span>` : esc(text);
     return `<${tag} class="${esc([moneyClass(value, { pending }), cls].filter(Boolean).join(' '))}">${spoken}${shown}</${tag}>`;
   }
 

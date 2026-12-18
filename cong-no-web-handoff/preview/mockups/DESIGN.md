@@ -153,9 +153,8 @@ Chốt 18/12/2026 ([CHUAN-GIAO-DIEN-01](../../../docs/decisions/chuan-giao-dien-
 - **Đơn vị "đ":** trong bảng, đầu cột ghi "(đ)" một lần, ô không kèm. Số đứng một mình (thẻ, câu, nút, hộp thoại, dòng nhãn – số) kèm " đ", có dấu cách. Số rút gọn ("1,2 tỷ", "350 triệu") vẫn dùng `short()`.
 - **Hàm:** `CongNoFormat.money(value, { unit, sign })` trả chữ; `moneyHtml(value, { unit, sign, pending, tag, cls })` trả thẻ đã thoát ký tự kèm lớp trạng thái; `moneyClass`, `amountOrNull`; ô nhập đọc bằng `readVnd`. Màn không tự viết hàm định dạng tiền. Chép sang Excel và xuất file lấy số thô, không lấy chữ đã định dạng.
 - **Kiểu:** `.cn-money` (chữ số đều, không rớt dòng); ô bảng căn phải nên cả cột chung một mép phải. Trạng thái `.is-blank`, `.is-zero`, `.is-pending` nhạt, `.is-negative` không đổi màu. Ngoài bảng dùng `.cn-pair`: nhãn bám lề trái, số bám lề phải.
-- **Ngoại lệ:** debit note gửi khách giữ dạng chứng từ (nhóm phẩy, số âm trong ngoặc).
-- **ĐỀ XUẤT:** ma trận Nợ tháng đang ghi số âm trong ngoặc; đổi sang dấu trừ như mọi màn. Tới khi người dùng chọn, màn đó gọi `paren: true`.
-- **ĐỀ XUẤT:** ô bằng 0 đang hiện gạch ở ma trận Nợ tháng, bảng khách của Tổng quan và ô Còn nợ của Sổ khách; đổi sang `0` nhạt để gạch chỉ còn một nghĩa là chưa có số. Tới khi người dùng chọn, ba chỗ đó gọi `zeroDash: true`.
+- **Ngoại lệ:** debit note gửi khách giữ dạng chứng từ bằng hàm riêng (nhóm phẩy, số âm trong ngoặc, số 0 là gạch); đợt 2 không đổi.
+- **ĐÃ CHỐT (người dùng, 18/12/2026):** "Đổi sang dấu trừ và 0". Ma trận Nợ tháng bỏ ngoặc cho số âm; ma trận Nợ tháng, bảng khách của Tổng quan và ô Còn nợ của Sổ khách bỏ gạch cho ô bằng 0. Hàm không có tùy chọn giữ kiểu cũ: gạch chỉ có một nghĩa là chưa có số.
 
 ### Bảng trên màn hẹp
 
@@ -185,7 +184,7 @@ Sổ khách trên điện thoại (ba cột và khung chi tiết, `so-khach-v7-p
 | Điện thoại | tới 760px | `@media (max-width:760px)` |
 | Máy tính bảng, cửa sổ hẹp | 761–1100px | `(min-width:761px)`, `(max-width:1100px)` |
 | Máy tính | từ 1101px | `(min-width:1101px)` |
-| Màn rộng (**ĐỀ XUẤT**) | từ 1600px | `(min-width:1600px)`, `(max-width:1599px)` |
+| Màn rộng (Sổ khách hai cột, lưới rộng của Tổng quan) | từ 1600px | `(min-width:1600px)`, `(max-width:1599px)` |
 
 `lint:tok` đếm điều kiện bề rộng ngoài bộ này, mỗi file một mức trần chỉ được hạ (ngày 18/12/2026 có 27 mốc khác nhau, 43 điều kiện ngoài bộ). JavaScript hỏi bề rộng bằng đúng các mốc trên. `@container` không tính: đó là bề rộng của một khối.
 
@@ -215,7 +214,7 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 
 - **Đóng** là cất hộp đi, không mất gì. Hộp nhập giữ chữ đã gõ làm nháp (trong tab, theo khóa việc và đối tượng); mở lại thì hộp có dòng "Nháp chưa ghi" kèm nút "Xóa nháp". Nháp hết khi ghi xong, bấm "Xóa nháp" hoặc tải lại trang.
 - Hộp nhập bắt buộc có `draftKey`: thiếu thì `CongNoModal.open` ném lỗi ngay khi mở, để không hộp nhập nào Đóng hay Esc mà lặng lẽ bỏ chữ đã gõ.
-- Khung phiếu thu của Sổ khách (`so-khach-v7-entry-ui.js`) đang được sửa cùng hướng trong đợt kiểm thử 18/12/2026: giữ nháp, báo nháp, có nút "Xóa nháp". Giữ nháp vì vậy không còn là mục chờ chọn.
+- Khung phiếu thu của Sổ khách (`so-khach-v7-entry-ui.js`) đã sửa cùng hướng trong đợt kiểm thử 18/12/2026: giữ nháp, báo nháp, có nút "Xóa nháp".
 - **Thôi** là không làm việc đang hỏi. Chữ "Hủy" không làm nút thoát hộp: trên web này "Hủy" là hủy phiếu, hủy dòng (đụng tiền, bắt buộc lý do).
 - Nút làm việc nói đúng việc ("Ghi phiếu", "Xóa dòng"), đứng cuối hàng nút; mỗi hộp một nút chính. Việc xóa hay hủy dùng nút đỏ. Trong hộp nhập, Enter ở ô nhập một dòng là bấm nút chính; việc đụng tiền thì nút chính dẫn tới bước xem lại, không ghi thẳng (mẫu tương tác 3).
 - Đang gửi lệnh thì hộp không đóng được; kết quả hoặc lỗi hiện ngay trong hộp. Đóng xong tiêu điểm về nút đã mở hộp.
