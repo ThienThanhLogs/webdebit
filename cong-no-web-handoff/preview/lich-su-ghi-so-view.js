@@ -109,10 +109,13 @@ globalThis.LichSuGhiSoView = (() => {
     else {
       const events = body.events ?? [];
       const shown = items(body, filter, cau, query);
-      const more = body.total > events.length ? `<p class="ls-note">Ngày này có ${body.total} việc, đang hiện ${events.length} việc mới nhất.</p>` : '';
+      // Kiểm thử 18/12/2026 (LS-1): đang tìm thì chân bảng nói số kết quả trước, phạm vi tìm (chỉ khi ngày có hơn số việc tải về) sau.
+      const cut = body.total > events.length, range = `${VND(events.length)}/${VND(body.total)} việc mới nhất`;
+      const more = query ? `<p class="ls-note"><b>${shown.length}</b> kết quả${cut ? ` · tìm trong ${range} của ngày` : ''}</p>`
+        : cut ? `<p class="ls-note">Ngày này có ${VND(body.total)} việc, đang hiện ${VND(events.length)} việc mới nhất.</p>` : '';
       const whom = filter === 'may' ? 'máy' : filter.startsWith('nguoi:') ? 'người đang lọc' : '';
       list = shown.length ? `${tableHtml(shown, day, { opened: view.opened ?? new Set(), flat: Boolean(query) || filter !== 'all' })}${more}`
-        : query ? `<p class="ls-state">Không có việc nào khớp “${esc(query)}” trong ngày này.</p>`
+        : query ? `<p class="ls-state">Không có việc nào khớp “${esc(query)}” trong ${cut ? range : 'ngày này'}.</p>`
         : `<p class="ls-state">${events.length && whom ? `Ngày này không có việc nào của ${whom}.` : day === today ? 'Hôm nay chưa ai ghi gì.' : `Ngày ${esc(dayText(day))} không ai ghi gì.`}</p>`;
     }
     return `${barHtml(view, cau)}${list}`;

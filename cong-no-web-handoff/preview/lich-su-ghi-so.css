@@ -30,7 +30,7 @@
 .ls-note{margin:8px 2px 0;font-size:14px;color:var(--ink-2)}
 
 /* Bảng: Giờ · Người làm · Sổ · Việc · Chi tiết · Ghi chú · Mở sổ; mỗi nhóm loại việc có dòng tiêu đề kèm số việc. */
-.act-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.act-scroll{position:relative;overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}  /* relative: chữ ẩn "Mở sổ" của cột cuối không thoát khỏi hộp cuộn làm cả trang cuộn ngang (kiểm thử 18/12/2026, LS-1) */
 .act-table{width:100%;min-width:900px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 .act-table thead th{padding:7px 8px;background:var(--head);border-bottom:1px solid var(--line);color:var(--ink-2);text-align:left;white-space:nowrap}
 .act-table thead th:first-child,.act-table td:first-child{padding-left:14px}

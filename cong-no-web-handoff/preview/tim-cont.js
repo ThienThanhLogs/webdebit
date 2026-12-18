@@ -53,5 +53,14 @@ globalThis.TimCont = (() => {
       + (state.body.more ? head('Còn nữa · gõ thêm số để lọc') : '');
   }
 
-  return { wants, href, searcher, html };
+  // Câu ngắn cho vùng đếm (role="status") của ô tìm: đang tìm, hay số chuyến tìm được; '' khi chuỗi không phải số cont hoặc không có
+  // chuyến nào. Có chuyến mà không có khách khớp thì vùng đếm không được báo "Không tìm thấy" (kiểm thử 18/12/2026, SK-1).
+  function countText(state) {
+    if (!state) return '';
+    if (state.loading) return 'đang tìm số cont';
+    const items = state.body?.items ?? [];
+    return items.length ? `${items.length}${state.body.more ? '+' : ''} container` : '';
+  }
+
+  return { wants, href, searcher, html, countText };
 })();

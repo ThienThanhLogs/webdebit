@@ -32,6 +32,7 @@
   const formHtml = () => `<header><h2>Ghi phiếu thu<small class="entry-customer"></small></h2><button type="button" class="entry-close">Đóng</button></header>
     <div class="entry-body"><div class="entry-form">
       <p class="entry-note entry-from" hidden></p>
+      <p class="entry-note entry-kept" hidden>Nháp lần trước, chưa ghi. Đóng khung vẫn giữ nháp; tải lại trang thì mất.</p>
       <label class="entry-field"><span>Ngày trả</span><span class="entry-date"><input class="receipt-date" aria-label="Ngày trả" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" class="entry-today">Hôm nay</button></span></label>
       <span class="cell-error receipt-date-error" role="status"></span>
       <label class="entry-unknown"><input type="checkbox" class="receipt-unknown"> Không rõ ngày trả</label>
@@ -46,7 +47,7 @@
       <label class="entry-field"><span>Tham chiếu</span><input class="receipt-reference" aria-label="Tham chiếu" maxlength="500" placeholder="Tùy chọn" autocomplete="off"></label>
       <div class="entry-images"></div>
       <div class="entry-more"><button type="button" class="entry-split">Chia cho nhiều sổ…</button><button type="button" class="entry-paste-open">Dán nhiều phiếu…</button></div>
-      <div class="entry-actions"><button type="button" class="entry-next">Xem lại</button></div>
+      <div class="entry-actions"><button type="button" class="entry-clear" hidden>Xóa nháp</button><button type="button" class="entry-next">Xem lại</button></div>
     </div><div class="entry-review" role="region" aria-label="Xem lại phiếu thu trước khi ghi" hidden></div>
     <div class="entry-paste" role="region" aria-label="Dán nhiều phiếu thu" hidden>
       <p class="entry-hint">Chép từ Sheet các cột theo thứ tự <b>Ngày trả · Số tiền · Hình thức · Tham chiếu</b> (Hình thức để trống là THU TIỀN; hai cột sau không bắt buộc), rồi dán vào ô dưới. Mỗi dòng một phiếu của sổ này.</p>
@@ -55,7 +56,12 @@
       <p class="cell-error paste-error" role="alert"></p>
       <div class="entry-actions"><button type="button" class="paste-back">Quay lại</button><button type="button" class="paste-save" disabled>Ghi phiếu</button></div>
     </div></div>`;
-  const paintImages = () => { if (drawer?.firstChild) $('.entry-images').innerHTML = ctx.imageEntryBox?.(KEY) ?? ''; };
+  const paintImages = () => { if (drawer?.firstChild) { $('.entry-images').innerHTML = ctx.imageEntryBox?.(KEY) ?? ''; paintDraft(); } };
+  // Kiểm thử 18/12/2026 (SK-5): Đóng giữ chữ đã gõ, nên khung có nút Xóa nháp khi còn gì chưa ghi, và mở lại thì nói nháp được giữ tới bao giờ.
+  let kept = false;
+  const hasDraft = () => [...drawer.querySelectorAll('.receipt-date,.receipt-amount,.receipt-reference')].some(box => box.value.trim())
+    || $('.receipt-unknown').checked || $('.receipt-method').value !== methods[0] || (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
+  const paintDraft = () => { if (drawer?.firstChild) $('.entry-clear').hidden = Boolean(own) || !hasDraft(); };
   function showStep(next) {
     step = next;
     $('.entry-form').hidden = next !== 'form';
@@ -188,6 +194,7 @@
     if (!drawer.firstChild) drawer.innerHTML = formHtml();
     $('.entry-customer').textContent = live.customerName(customerId) ?? '';
     drawer.hidden = false;
+    $('.entry-kept').hidden = !kept || step !== 'form';
     paintImages();
     showStep(step);
     (step === 'review' ? $('.entry-review .entry-sum') : step === 'paste' ? $('.paste-receipts')
@@ -227,6 +234,7 @@
     if (!isOpen()) return;
     drawer.hidden = true;
     if (step === 'review' && !own) { review = null; showStep('form'); }   // phiếu chưa rõ: giữ bước xem lại của đúng phiếu đó
+    kept = hasDraft();
     root.querySelector('.entry-open')?.focus();
   }
   // Khung về trống cho phiếu sau; hình thức về THU TIỀN (sự kiện change để ô chọn sổ cấn trừ tự ẩn).
@@ -240,6 +248,9 @@
     if (method.value !== methods[0]) { method.value = methods[0]; method.dispatchEvent(new Event('change', { bubbles: true })); }
     review = null;
     showStep('form');
+    kept = false;
+    $('.entry-kept').hidden = true;
+    paintDraft();
   }
   function fieldError(field, text) {
     $(`.${field}-error`).textContent = text;
@@ -450,6 +461,7 @@
       if (button.matches('.entry-close')) close();
       else if (button.matches('.entry-today')) { $('.receipt-date').value = dateText(ctx.todayIso()); $('.receipt-amount').focus(); }
       else if (button.matches('.entry-next')) await next();
+      else if (button.matches('.entry-clear') && !own) { ctx.imageEntryClear?.(KEY); resetForm(); paintImages(); $('.receipt-date').focus(); }
       else if (button.matches('.entry-paste-open')) { showStep('paste'); paintPaste(); $('.paste-receipts').focus(); }
       else if (button.matches('.paste-back')) { showStep('form'); $('.entry-paste-open').focus(); }
       else if (button.matches('.paste-save')) await savePaste();
@@ -515,10 +527,12 @@
       if (event.target.matches('.receipt-date')) $('.receipt-date-error').textContent = '';
       if (event.target.matches('.receipt-amount')) { $('.receipt-amount-error').textContent = ''; paintAmountHint(); }
       if (event.target.matches('.receipt-date') && event.target.value.length === 10) $('.receipt-amount').focus();
+      paintDraft();
     });
     drawer.addEventListener('change', event => {
       if (event.target.matches('.receipt-unknown')) { paintUnknown(); (event.target.checked ? $('.receipt-month') : $('.receipt-date')).focus(); }
       if (event.target.matches('.receipt-month')) { $('.receipt-month-error').textContent = ''; paintSymbolicHint(); }
+      paintDraft();
     });
     // Rời ô Số tiền: số đọc được thì ghi lại có nhóm nghìn (cùng số, dễ soát thừa thiếu số 0); chưa đọc được thì giữ nguyên chữ gõ.
     drawer.addEventListener('focusout', event => {
@@ -558,6 +572,7 @@
       ? 'Điền sẵn từ Hỏi đáp (bot soạn, chưa ghi). Kiểm đúng sổ, ngày và số tiền với chứng từ rồi bấm Xem lại.'
       : 'Điền sẵn từ Thu chi (tin, ảnh Zalo). Kiểm ngày và số tiền với chứng từ rồi bấm Xem lại.';
     note.hidden = false;
+    paintDraft();
     $('.receipt-amount').focus();
   }
   function entryAfterRender() { paintStrip(); markJustSaved(); paintImages(); if (fromThuChi) openFromThuChi(); }

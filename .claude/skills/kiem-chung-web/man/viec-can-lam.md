@@ -11,7 +11,8 @@ thích và khối "Sheet cần sửa" gỡ 10/12/2026; ô phiếu thu và giá t
 - Bảng "N sổ còn việc": mỗi sổ một dòng, cột Giá chuyến, Chuyến cần xử lý, Thiết lập sổ; từ 5 sổ có nút lọc theo loại việc và dòng Cộng. Đang lọc thì ghi "Đang xem n/N sổ" và dòng Cộng chỉ cộng các sổ đang hiện.
 - Bấm tên sổ: mở cả chi tiết. Bấm một ô việc: mở đúng nhóm đó, hàng thẻ trên đầu chi tiết chuyển sang nhóm khác hoặc "Mọi việc".
 - "Mở trong sổ" tới đúng tháng, đúng chuyến ở Sổ khách, mở luôn hộp phụ phí hay khung đối chiếu booking; ở đó có "Về Việc cần làm". Back, tải lại giữ bộ lọc, sổ, nhóm và dòng vừa bấm.
-- Phụ phí chia hai khối: chưa tính khách (cần xem, có số tiền) và tách phí đã tính (giữ nguyên tổng).
+- Phụ phí chia hai khối: chưa tính khách (cần xem, có số tiền, không dấu +; dấu + chỉ cho khoản lệch) và tách phí đã tính (giữ nguyên tổng).
+- Cửa sổ dưới 1060px (bảng sổ cuộn ngang): khung chi tiết đứng yên trong phần đang thấy, mỗi việc là thẻ, "Mở trong sổ" ngay dưới lời giải thích.
 - Trong chi tiết sổ, gõ giá theo tuyến rồi ghi một lượt; Hoàn tác lần vừa ghi.
 - Số trên menu Quản trị bằng số sổ còn việc ở đây.
 

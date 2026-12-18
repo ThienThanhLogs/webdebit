@@ -124,6 +124,7 @@ if (process.argv.includes('--preview')) {
       assert.deepEqual([await more.count(), await page.evaluate(() => document.activeElement?.id)], [0, 'find']);
       await page.locator('#find').fill('mauu0000017');
       assert.equal(await rows(page).count(), 1);
+      assert.equal(await page.locator('.ls-note').innerText(), '1 kết quả', 'đang tìm thì chân bảng nói số kết quả (kiểm thử 18/12/2026, LS-1)');
       await page.locator('#find').fill('xyz');
       assert.equal(await page.locator('.ls-state').innerText(), 'Không có việc nào khớp “xyz” trong ngày này.');
       await page.locator('#find').fill('');
@@ -162,6 +163,27 @@ if (process.argv.includes('--preview')) {
       await page.locator('[data-act-retry]').click();
       await page.locator('.ls-state', { hasText: 'Ngày 01/11/2026 không ai ghi gì.' }).waitFor();
     });
+  });
+
+  // Kiểm thử 18/12/2026 (LS-1): ngày có hơn số việc tải về thì tìm nói số kết quả trước, phạm vi tìm sau; ở 800px chỉ bảng cuộn ngang,
+  // không cả trang (chữ ẩn "Mở sổ" của cột cuối từng thoát khỏi hộp cuộn, trang rộng 952px).
+  test('LS-1: tìm trong ngày có hơn 2000 việc nói rõ số kết quả và phạm vi; 800px chỉ bảng cuộn ngang', async () => {
+    const day = '2026-11-06';
+    const trip = (id, container) => ({ id, customer_id: 1, customer: 'Mẫu An Phát', kind: 'paste', actor: 'lan@example.test', actor_name: 'Lan', at: `2026-11-06T02:${String(id).padStart(2, '0')}:00+00:00`,
+      before: {}, after: { trips: [{ trip_id: id, container, event_date: '2026-11-05', unitPriceVnd: null, status: 'confirmed' }] } });
+    const events = [trip(12, 'MAUU0000012'), trip(11, 'MAUU0000011')];
+    await withPage({ days: { [day]: { ...empty(day), prev_day: null, next_day: null, total: 2203, events } } }, async page => {
+      await page.locator('.act-table').waitFor();
+      assert.equal(await page.locator('.ls-note').innerText(), 'Ngày này có 2.203 việc, đang hiện 2 việc mới nhất.');
+      await page.locator('#find').fill('MAUU0000011');
+      assert.equal(await rows(page).count(), 1);
+      assert.equal(await page.locator('.ls-note').innerText(), '1 kết quả · tìm trong 2/2.203 việc mới nhất của ngày');
+      const size = await page.evaluate(() => ({ side: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        table: (box => box.scrollWidth > box.clientWidth)(document.querySelector('.act-scroll')) }));
+      assert.deepEqual(size, { side: 0, table: true }, 'bảng cuộn trong hộp của nó, trang không cuộn');
+      await page.locator('#find').fill('xyz');
+      assert.equal(await page.locator('.ls-state').innerText(), 'Không có việc nào khớp “xyz” trong 2/2.203 việc mới nhất.');
+    }, { width: 800, height: 900 });
   });
 
   test('địa chỉ có ngày tương lai hay sai dạng thì mở hôm nay', async () => withPage({}, async page => {

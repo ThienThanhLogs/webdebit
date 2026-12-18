@@ -364,9 +364,9 @@ test('Báo cáo tháng trên điện thoại và máy tính bảng: không cuộ
     assert.equal(await page.locator('.sum-notes li').first().isVisible(), false);
     await page.locator('.sum-notes summary').click();
     assert.equal(await page.locator('.sum-notes li').first().isVisible(), true);
-    // Khách: tên cách mặt hàng, số cont có tên cột, còn cont chưa tính thì nói ngay dưới tiền.
+    // Khách: tên cách mặt hàng, số cont có tên cột, còn cont chưa tính thì nói ngay dưới tiền, giữ cả số đã tính (kiểm thử 18/12/2026, BC-1).
     const first = page.locator('tr.cust').first();
-    assert.match(await first.innerText(), /KHACH GIA A\s+Dừa[\s\S]*1\.250\.000\s+1 chờ kiểm$/);
+    assert.match(await first.innerText(), /KHACH GIA A\s+Dừa[\s\S]*1\.250\.000\s+Đã tính 1\/2\n1 chờ kiểm$/);
     assert.deepEqual(await first.locator('[data-name]').evaluateAll(nodes => nodes.map(node => getComputedStyle(node, '::before').content + node.textContent)), ['"Booking "3', '"Web "3']);
     // Bung khách: chuyến khớp một dòng, chuyến lệch hiện lý do; phép cộng thẳng cột với từng chuyến.
     await first.locator('.cust-btn').click();
