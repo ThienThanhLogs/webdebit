@@ -162,6 +162,11 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
   /* bóng 14px bên phải che phần đệm của khung cuộn: không có nó thì số của cột khuất lộ ra sau cột ghim */
   box-shadow:-2px 0 0 var(--pin-line),14px 0 0 var(--pin-gap,var(--col-head))}
 .ledger-book.fee-over .trip-card .trip-list tr>td:last-child{--pin-gap:var(--surface);background:#fff}
+/* SO-GON-08 mục 31: số bị cột ghim che một phần thì hiện "…" ở phía còn thấy (so-khach-v7-kieu-bang-ui.js markCutNumbers), không hiện nửa con số. */
+.trip-body-scroll td[data-cut]:not(:has(input)){position:relative;color:transparent!important}
+.trip-body-scroll td[data-cut]:not(:has(input))>*{visibility:hidden}
+.trip-body-scroll td[data-cut]:not(:has(input))::after{content:"…";position:absolute;left:10px;color:var(--ink-2)}
+.trip-body-scroll td[data-cut="left"]:not(:has(input))::after{left:auto;right:10px}
 /* Nút phụ có chữ của bảng chuyến; "+ Điều chỉnh cả tháng" cùng kiểu (SO-GON-08 gói 7), chữ thường dù nằm trong dòng cộng đậm. */
 .fee-cols-toggle,.add-month-adjustment{min-height:36px;padding:0 12px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;vertical-align:middle;cursor:pointer}
 .fee-cols-toggle:hover,.add-month-adjustment:not(:disabled):hover{border-color:var(--control-line);background:var(--control-hover)}
@@ -192,7 +197,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .trip-list tr[data-row]>td.unit-price:not(.missing):not(.price-differs){background:var(--col-price-body);color:var(--col-price-ink)}
 .ledger .columns th.fee-h,.ledger tr.subtotal td.fee{background:var(--col-fee);color:var(--col-fee-ink)}
 .trip-list tr[data-row]>td.fee{background:var(--col-fee-body);color:var(--col-fee-ink)}
-.ledger .columns th.amount-h,.ledger tr.subtotal td.amount-total{background:var(--col-total);color:var(--col-total-ink)}
+.ledger .columns th:is(.vat-h,.amount-h),.ledger tr.subtotal td.amount-total{background:var(--col-total);color:var(--col-total-ink)}
 .trip-list tr[data-row]>td.trip-amount{background:var(--col-total-body);color:var(--col-total-ink);font-weight:600}
 /* Cùng khoảng đệm ở tiêu đề, ô tiền và tổng để số không dính mép màu. */
 .ledger .columns th.num,.trip-list td.num,.ledger tr.subtotal td.num{padding-left:10px;padding-right:10px;font-variant-numeric:tabular-nums}

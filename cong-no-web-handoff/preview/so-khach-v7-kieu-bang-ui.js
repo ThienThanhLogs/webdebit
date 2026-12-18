@@ -34,6 +34,28 @@
       if (todo) row.lastElementChild.insertAdjacentHTML('afterbegin', `<button type="button" class="trip-todo cn-tag is-warning">${todo[1]}</button>`);
     }
   }
+  // SO-GON-08 mục 31: bảng cuộn ngang dừng giữa một cột thì cột ghim che một phần con số, đọc nhầm thành số khác ("81.200" của
+  // 81.200.000). Ô có chữ số bị che hiện "…" ở phía còn thấy; cuộn tới đủ ô thì số hiện lại. Chữ trong ô giữ nguyên (chép, trình đọc màn).
+  function markCutNumbers() {
+    if (typeof root.querySelectorAll !== 'function') return;
+    const cells = [...root.querySelectorAll('.trip-body-scroll tr>td.num:not(:last-child)')];
+    const sides = cells.map(td => {
+      const row = td.parentElement, right = row.lastElementChild.getBoundingClientRect().left;
+      // Dòng cộng và dòng điều chỉnh không ghim Số container: số trượt ra ở mép trái của khung cuộn.
+      const left = getComputedStyle(row.cells[1]).position === 'sticky' ? row.cells[1].getBoundingClientRect().right : td.closest('.trip-body-scroll').getBoundingClientRect().left;
+      const text = document.createTreeWalker(td, NodeFilter.SHOW_TEXT).nextNode();
+      if (!text) return '';
+      const range = document.createRange();
+      range.selectNode(text);
+      const shown = range.getBoundingClientRect();
+      if (shown.left >= right - 1 || shown.right <= left + 1) return '';   // khuất hẳn (1px sai số)
+      return shown.right > right + 1 ? 'right' : shown.left < left - 1 ? 'left' : '';
+    });
+    cells.forEach((td, index) => { if (sides[index]) td.dataset.cut = sides[index]; else delete td.dataset.cut; });
+  }
+  // Sự kiện cuộn không nổi lên, nghe ở pha bắt.
+  root.addEventListener('scroll', event => { if (event.target.matches?.('.trip-body-scroll')) markCutNumbers(); }, { capture: true, passive: true });
+
   function showAllColumns() {
     if (!reconOn()) return;
     chosen = false;
@@ -60,5 +82,5 @@
     cell?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     cell?.focus({ preventScroll: true });
   });
-  Object.assign(ctx, { reconOn, showAllColumns, viewButtons, viewAfterRender });
+  Object.assign(ctx, { reconOn, showAllColumns, viewButtons, viewAfterRender, markCutNumbers });
 };
