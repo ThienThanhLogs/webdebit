@@ -713,6 +713,22 @@ test('Trang Hỏi đáp: điện thoại thì màn không tự mở; bấm thẻ
   assert.equal(await page.locator('.hdt-dap').isVisible(), true);
 }, { viewport: { width: 390, height: 700 } }));
 
+test('Trang Hỏi đáp: cửa sổ 800px thì màn không tự mở; bấm thẻ thì ngăn phủ cột chat, đủ nút, trang không tràn ngang; đóng thì về chat', () => withPage({ answer: withScreen(TABLE) }, async page => {
+  await ready(page);
+  await page.locator('#hdt-goi-y button').first().click();
+  await page.waitForSelector('.hdt-the-man');
+  assert.equal(await page.locator('#hdt-man').isHidden(), true);
+  await page.click('.hdt-the-man');
+  const panel = await page.locator('#hdt-man').boundingBox(), close = await page.locator('#hdt-man-dong').boundingBox();
+  assert.deepEqual([panel.x, panel.width], [76, 724]);   // menu bên trái vẫn thấy
+  assert.ok(close.x + close.width <= 800, JSON.stringify(close));
+  assert.equal(await page.locator('#hdt-cau').isVisible(), false, 'ô gõ nằm dưới ngăn không nhận phím Tab');
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  await page.click('#hdt-man-dong');
+  assert.equal(await page.locator('#hdt-man').isHidden(), true);
+  assert.equal(await page.locator('#hdt-cau').isVisible(), true);
+}, { viewport: { width: 800, height: 900 } }));
+
 test('Trang Hỏi đáp: gõ / ra bảng lệnh, lọc, Enter gửi câu sẵn; /no điền câu mẫu rồi mở chọn khách, chọn thì điền tên và mã sổ; Esc đóng', () => withPage({}, async (page, state) => {
   await ready(page);
   assert.equal(await page.locator('#hdt-meo').textContent(), '/ lệnh · @ khách · ↑ câu cũ');

@@ -86,9 +86,9 @@
 .bz-hint { margin: 0; color: var(--ink-3); font-size: 13px; }
 .bz-send-error { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--critical-soft); color: var(--critical); font-size: 14px; }
 
-/* Tab trái: Cuộc trò chuyện | Nhóm Zalo | Câu cần xem; `mode-…` trên .bz-chat chọn khung trái và khung phải của tab đang mở (bot-zalo-ui.js). */
+/* Tab trái: Cuộc trò chuyện | Nhóm Zalo | Câu cần xem; cột hẹp hay số đếm dài thì số xuống dưới tên tab, không tab nào bị khung cắt; `mode-…` trên .bz-chat chọn khung trái và khung phải của tab đang mở (bot-zalo-ui.js). */
 .bz-tabs { display: flex; min-height: 48px; border-bottom: 1px solid var(--line); background: var(--head); }
-.bz-tabs [role="tab"] { flex: 1 1 auto; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 8px;
+.bz-tabs [role="tab"] { flex: 1 1 auto; min-width: 0; white-space: nowrap; display: inline-flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 0 6px; min-height: 48px; padding: 0 4px;
   border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; }
 .bz-tabs [aria-selected="true"] { border-bottom-color: var(--accent); color: var(--ink); }
 .bz-tabs .count { color: var(--ink-3); font-size: 13px; font-weight: 400; }

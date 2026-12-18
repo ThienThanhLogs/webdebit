@@ -15,7 +15,8 @@
 //                     cách cuộn và không có dấu hiệu còn mục phía sau.
 // Thêm một loại ngoài năm loại trên, vì người kiểm thử gặp ở Việc cần làm (bảng 860px trong vùng 325px):
 //   bang-cuon-hep     bảng nằm trong khung cuộn ngang mà khung chỉ cho thấy dưới hai phần ba bề rộng bảng (nhiều cột khuất)
-//                     và cột đầu không ghim bên trái (ô đầu dòng position: sticky, left khác auto). Bảng ghim cột đầu là mẫu đã chốt.
+//                     và cột tên không ghim bên trái (position: sticky, left khác auto). Cột tên là cột đầu, hoặc cột hai khi cột đầu chỉ là
+//                     số thứ tự (Sổ khách ghim Số container, STT trôi đi). Bảng ghim cột tên là mẫu đã chốt.
 // Dung sai 2px cho khung cắt và khung nhìn; trang cuộn ngang thì đo đúng từng px (scrollWidth > innerWidth).
 function doTrang() {
   const TOL = 2;
@@ -147,12 +148,13 @@ function doTrang() {
   // Bảng trong khung cuộn ngang chỉ cho thấy dưới hai phần ba bề rộng bảng. Miễn khi cột đầu ghim bên trái (ô đầu dòng
   // `position: sticky` với `left` khác auto, ở dòng đầu và dòng cuối): cuộn mà vẫn thấy tên dòng là mẫu bảng đã chốt (CHUAN-GIAO-DIEN-01).
   const pinned = table => {
-    const rows = table.querySelectorAll('tr');
+    const stuck = cell => style(cell).position === 'sticky' && style(cell).left !== 'auto';
+    const rows = [...table.querySelectorAll('tr')].map(row => [...row.children].slice(0, 2)).filter(cells => cells.length);
     if (!rows.length) return false;
-    return [rows[0], rows[rows.length - 1]].every(row => {
-      const cell = row.firstElementChild;
-      return cell && style(cell).position === 'sticky' && style(cell).left !== 'auto';
-    });
+    if ([rows[0], rows[rows.length - 1]].every(cells => stuck(cells[0]))) return true;
+    // Cột hai ghim: bỏ dòng có ô gộp cột ở đầu (dòng cộng, dòng hỏi), dòng đó không có ô tên riêng.
+    const named = rows.filter(cells => cells.length === 2 && cells.every(cell => cell.colSpan === 1));
+    return named.length > 0 && named.every(cells => stuck(cells[1]));
   };
   for (const s of scrollers) {
     const table = s.querySelector('table');
