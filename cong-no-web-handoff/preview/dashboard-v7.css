@@ -250,8 +250,8 @@ button.pill{font:inherit;font-weight:700}
 .list-sum{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-top:10px}
 .list-sum p{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
 .list-sum .btn{margin-left:auto}
-.tbl-wrap{overflow-x:auto;margin-top:6px}
-.dtable{width:100%;min-width:820px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl-wrap{margin-top:6px}
+.dtable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .dtable th{padding:8px 6px;border-bottom:1px solid var(--edge);color:var(--ink-m);font-size:14px;font-weight:600;text-align:left;white-space:nowrap}
 .dtable th.bar-h{width:32%}
 @media (max-width:1199px){.dtable th.bar-h{width:22%}}
@@ -264,14 +264,18 @@ button.pill{font:inherit;font-weight:700}
 .dtable th[aria-sort] button::after{content:"↓";color:var(--blue)}
 .dtable th small{font-size:inherit;font-weight:400;color:var(--ink-l)}
 .dtable th svg{width:15px;height:15px}
-/* DASH-09: tên cột ghim ở mép trên khi cuộn. Khung cuộn ngang của bảng chặn sticky nên chỉ giữ khung đó ở 701–1009px, chỗ bảng
-   820px không vừa; từ 1010px (trừ menu, lề, thanh cuộn còn 821px) và ở điện thoại thì bỏ. Đường kẻ dưới là bóng trong vì viền của
-   ô ghim trong bảng border-collapse nằm lại với bảng. Thanh đầu trang cuộn theo trang nên top là 0. */
-@media (min-width:1010px),(max-width:700px){
-  .tbl-wrap{overflow-x:visible}
-  .dtable thead th{position:sticky;top:0;z-index:2;border-bottom:0;background:var(--surface);box-shadow:inset 0 -1px 0 var(--edge)}
-  /* Đi bằng phím Tab ngược lên: dòng đang chọn không nằm khuất dưới tiêu đề ghim. */
-  .dtable .who a{scroll-margin-top:48px}
+/* DASH-09: tên cột ghim ở mép trên khi cuộn, ở mọi khung: bảng luôn vừa khung nên không có khung cuộn ngang chặn sticky. Đường kẻ dưới
+   là bóng trong vì viền của ô ghim trong bảng border-collapse nằm lại với bảng. Thanh đầu trang cuộn theo trang nên top là 0. */
+.dtable thead th{position:sticky;top:0;z-index:2;border-bottom:0;background:var(--surface);box-shadow:inset 0 -1px 0 var(--edge)}
+/* Đi bằng phím Tab ngược lên: dòng đang chọn không nằm khuất dưới tiêu đề ghim. */
+.dtable .who a{scroll-margin-top:48px}
+/* Kiểm thử 18/12/2026 (TQ-1, TQ-3): từ 701 tới 1009px bảng từng rộng 820px trong thẻ 590–830px nên phải kéo ngang mới thấy hai cột
+   cuối. Khung này bỏ cột STT, thanh hạn trả của từng dòng (năm ô hạn trả ở dải đầu đã có) và hình nhỏ, dấu + − = ở tiêu đề (chú thích
+   vẫn nói), tiêu đề dài thì xuống dòng: bảng hôm nay và bảng tháng đều vừa khung, như điện thoại. */
+@media (min-width:701px) and (max-width:1009px){
+  .dtable :is(.stt,.bar-h,td.bar),.dtable th :is(svg,.op){display:none}
+  .dtable :is(th,td):nth-child(2){padding-left:0}
+  .dtable th{white-space:normal}
 }
 /* Lọc hạn trả thì tên cột dài ("Nợ chưa đến hạn"): cửa sổ hẹp cho xuống dòng, kẻo phông rộng làm bảng thò khỏi khung. */
 @media (min-width:1010px) and (max-width:1264px){.dtable th[data-col="overdue"]{white-space:normal}}
@@ -343,7 +347,7 @@ button.pill{font:inherit;font-weight:700}
 .mp-all{width:100%;margin-top:8px}
 .rdot.none{background:var(--line)}
 .days.zero{color:var(--ink-3)}
-.tq .tip{max-width:300px;background:#16324f}
+.tq .tip{max-width:340px;background:#16324f}
 .tq .tip b{font-size:14px}
 .tq .slim,.dt-filters,.brk-more{display:none}
 @media (max-width:700px){
@@ -452,9 +456,10 @@ button.pill{font:inherit;font-weight:700}
   .dtable thead th{top:var(--dt-filters,0px)}
 
   /* Dải đang lọc (tong-quan-dien-thoai.js). */
-  .dt-filters{position:sticky;top:0;z-index:3;display:flex;gap:8px;padding:8px 16px;overflow-x:auto;border-bottom:1px solid var(--edge);background:var(--surface)}
+  /* Kiểm thử 18/12/2026 (TQ-2): ba lọc trở lên thì xuống dòng, không cuộn ngang: viên nào cũng thấy đủ tên và dấu ✕. */
+  .dt-filters{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px;border-bottom:1px solid var(--edge);background:var(--surface)}
   .dt-filters button{display:inline-flex;flex:none;align-items:center;gap:8px;height:40px;padding:0 12px;border:1px solid var(--blue);border-radius:var(--radius-control);background:var(--accent-soft);color:var(--blue);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
-  .dt-filters .all{position:sticky;right:-16px;margin-right:-16px;padding-right:16px;border:0;border-radius:0;background:var(--surface)}
+  .dt-filters .all{padding:0 4px;border:0;background:none}
   .dt-filters svg{width:12px;height:12px}
 }
 @media (prefers-reduced-motion:reduce){.age-bar button{transition:none}}

@@ -306,6 +306,31 @@ test('Còn nợ cuối tháng cùng một hàng với nhãn; bảng phiếu chi�
     allocations: ['2026-06-01', '2026-07-01', '2026-08-01'].map(month => ({ month, amount_vnd: '2198000000', kind: 'debt', superseded_by_event: null })) }];
 }));
 
+// Kiểm thử 18/12/2026 ở 800px: khối phiếu thu còn bề ngang tối thiểu 760px từ trước phương án C nên cột trừ nợ bị cắt, kẹp giấy và ⋯
+// nằm ngoài, phải kéo ngang (SK-5); "Hiện N cột phí trống" và "+ Cột phí" bẻ chữ thành hai dòng sát nhau (SK-3). Dưới 800px phông rộng
+// của CI vẫn có thể thò ra vài chục px; khi đó khung phiếu tự cuộn ngang như trước, không đè cột.
+test('Kiểm thử 18/12/2026 (SK-3, SK-5): 800–1100px thấy đủ khối phiếu thu không cần kéo ngang; nút trên thanh bảng chuyến không bẻ chữ', async () => withPage(async ({ page }) => {
+  for (const width of [800, 1100]) {
+    await page.setViewportSize({ width, height: 848 });
+    await reload(page);
+    await viewMonth(page, '2026-09');
+    // Giãn chữ trên Windows để giống phông DejaVu (rộng hơn Segoe UI) của máy CI Ubuntu.
+    if (process.platform === 'win32') await page.addStyleTag({ content: '.pay-block *, .trip-toolbar *{letter-spacing:1px}' });
+    const got = await page.evaluate(() => {
+      const box = el => el.getBoundingClientRect();
+      const slot = document.querySelector('.month-pay-slot'), edge = box(slot).right - parseFloat(getComputedStyle(slot).paddingRight);
+      return { wide: slot.scrollWidth - slot.clientWidth, tools: document.querySelectorAll('.pay-list .row-more').length,
+        out: [...document.querySelectorAll('.pay-list :is(.row-more, .image-clip, .alloc-sum)')].filter(el => box(el).right > edge + 0.5).map(el => el.className),
+        buttons: [...document.querySelectorAll('.trip-toolbar > :is(.fee-cols-toggle, .fee-col-add)')].map(el => [el.textContent, Math.round(box(el).height)]),
+        count: Math.round(box(document.querySelector('.trip-toolbar h3 > span')).height) };
+    });
+    const where = `${width}px: ${JSON.stringify(got)}`;
+    assert.deepEqual([got.wide, got.out, got.tools > 0], [0, [], true], where);
+    assert.deepEqual(got.buttons.map(([text]) => text.replace(/\d+/, 'N')), ['Hiện N cột phí trống', '+ Cột phí'], where);
+    assert.ok(got.buttons.every(([, height]) => height <= 36) && got.count <= 20, where);
+  }
+}, world => { payWorld(world); world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-10-01'; }));
+
 // SO-GON-08 gói 6: số Còn nợ 22px. Phông rộng hơn Segoe UI thì khối tổng tháng nở theo nội dung chứ không bẻ số xuống dòng.
 // Gói 8 bỏ cột dấu 22px bên trái nên ô rộng thêm (DejaVu Sans của runner Ubuntu cần 372px, nay vừa); giãn chữ của số mạnh
 // hơn (7px) để vẫn thử trường hợp số dài hơn ô trên mọi máy.

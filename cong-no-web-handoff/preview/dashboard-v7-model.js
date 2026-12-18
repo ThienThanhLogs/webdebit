@@ -328,6 +328,13 @@ const DashboardModel = (() => {
       charges: month('charges'), received: month('received'), end };
   }
 
+  /** Câu giải thích từng mức rủi ro cho chip và nút "?" (`rule` là luật của API nợ quá hạn). Kiểm thử 18/12/2026 (TQ-5): ba dấu hiệu của
+   * Rủi ro cao mỗi cái một dòng; chú thích vẽ mỗi dòng một khối. */
+  function riskTips(rule) {
+    return { high: ['Đã quá hạn và có ít nhất một dấu hiệu:', '• quá hạn từ 3 tháng', `• trên ${rule.no_pay_days} ngày chưa trả`,
+      `• trên ${rule.no_trip_days} ngày không đi hàng`].join('\n'), watch: 'Có quá hạn, chưa tới mức rủi ro cao', ok: 'Không có nợ quá hạn' };
+  }
+
   /**
    * Khách dư ở nhóm hạn trả đang lọc (nợ cũ âm). Ô trên dải đầu là số ròng, đã trừ phần dư này; bảng và dòng tổng chỉ có khách đang
    * nợ nhóm đó, nên lớn hơn ô đúng bằng `amount`. Không lọc hạn trả thì không có ai.
@@ -340,6 +347,6 @@ const DashboardModel = (() => {
 
   return { UNSORTED, OTHER, TIERS, RISK, RISKS, commodityKey, monthName, tierLabels, tierOfMonth, reason, ago,
     debtors, totalsMatch, risks, riskMatches, commodities, isNew, watchNew, scope, monthRows, totals, riskView, comView, monthFlow, monthProgress, dayCell,
-    MONTH_SORTS, filterRows, listSum, tierCredit };
+    MONTH_SORTS, filterRows, listSum, tierCredit, riskTips };
 })();
 if (typeof module !== 'undefined') module.exports = DashboardModel;
