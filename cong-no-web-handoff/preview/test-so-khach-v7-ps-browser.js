@@ -144,15 +144,23 @@ test('Xem danh sách: mọi câu trong một bảng, trả lời từng dòng t�
   const wide = page.viewportSize();
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 });
-    const panel = await list.boundingBox();
+    // Danh sách đặt chỗ trong sự kiện resize (so-khach-v7-ps-ui.js); máy CI chậm hơn PC (CI đỏ 18/12/2026): chờ trang nhận cỡ mới và hai
+    // khung hình, rồi đo mọi thứ trong một lần đọc để không đọc lẫn giữa hai lần vẽ.
+    await page.waitForFunction(w => innerWidth === w, width);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const seen = await list.evaluate(node => {
+      const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, width: r.width, height: r.height }; };
+      return { panel: box(node), rows: [...node.querySelectorAll('tbody tr')].map(row => ({ ask: box(row.querySelectorAll('td')[1]),
+        buttons: [...row.querySelectorAll('.ps-list-actions button')].map(button => ({ text: button.textContent, ...box(button), cut: button.scrollWidth > button.clientWidth })) })) };
+    });
+    const { panel } = seen;
     assert.ok(panel.x >= 0 && panel.x + panel.width <= width, `${width}px danh sách trong màn ${JSON.stringify(panel)}`);
-    for (const row of await rows.all()) {
-      const ask = await row.locator('td').nth(1).boundingBox();
-      assert.ok(ask.width >= panel.width - 40, `${width}px câu hỏi rộng ${ask.width}`);
-      for (const button of await row.locator('.ps-list-actions button').all()) {
-        const box = await button.boundingBox();
-        assert.ok(box.x >= panel.x && box.x + box.width <= panel.x + panel.width && box.height >= 40, `${width}px nút ${await button.innerText()} ${JSON.stringify(box)}`);
-        assert.equal(await button.evaluate(node => node.scrollWidth <= node.clientWidth), true, `${width}px nút ${await button.innerText()} cắt chữ`);
+    assert.equal(seen.rows.length, 3);
+    for (const row of seen.rows) {
+      assert.ok(row.ask.width >= panel.width - 40, `${width}px câu hỏi rộng ${row.ask.width}`);
+      for (const box of row.buttons) {
+        assert.ok(box.x >= panel.x && box.x + box.width <= panel.x + panel.width && box.height >= 40, `${width}px nút ${box.text} ${JSON.stringify(box)}`);
+        assert.equal(box.cut, false, `${width}px nút ${box.text} cắt chữ`);
       }
     }
   }
