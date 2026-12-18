@@ -35,6 +35,8 @@ Skill này bổ sung cho [quy trình frontend](../../../docs/development.md#quy-
 
 Tách điều đã biết với giả định. Đọc tài liệu và code trước khi hỏi; chỉ hỏi khi câu trả lời đổi đáng kể phương án. Hỏi "có thật cần màn hay khối này không?".
 
+Màn hay khối mới: trước khi đề xuất, đo xem việc đó người ta đang làm ở đâu và nhanh tới đâu. Nguồn là Lịch sử thao tác (`/api/v7/activity?day=yyyy-mm-dd` trên `hao`, chỉ đọc): ai làm, ở màn nào, mỗi lần cách nhau bao lâu. Chỗ cũ đã nhanh thì sửa tại chỗ cũ, hoặc hỏi người nhập một câu trước khi dựng màn. Trang Chưa giá (PR 1072, 18/12/2026) làm xong rồi bỏ vì suy ra "gõ giá mất công" từ số chuyến trống mà không đo: Lịch sử cho thấy người nhập gõ giá thẳng ở Sổ khách, mỗi giá chừng 2 giây.
+
 **2. Cấu trúc trước hình thức.** Màn mới hoặc thay đổi lớn: đưa hai phương án khác nhau về cách tổ chức thông tin (không chỉ khác màu hay vị trí card), nêu ưu và nhược, đề xuất một theo tác vụ. Đưa cho người dùng chọn bằng AskUserQuestion kèm phác thảo. Chốt rõ:
 - nhìn gì thứ nhất, thứ hai, thứ ba trong khung 1280×560;
 - cái gì luôn hiện, cái gì chỉ mở khi cần;
@@ -47,6 +49,8 @@ Thay đổi nhỏ thì phân tích tương xứng, không cần hai phương án
 
 Màu, cỡ chữ, bo góc lấy từ token có sẵn: `npm run check` có bước `lint:tok` (`scripts/check-css-tokens.js`) chặn màu viết thẳng, cỡ chữ ngoài thang 13/14/15/16/18/22/28, bo góc không qua `var(--radius)` và viền màu một bên vượt mức trần của từng file. Sửa màn cũ thì dọn luôn giá trị tự đặt ở chỗ đụng tới rồi chạy `--update` để hạ mức trần. Cần màu mới thì khai biến trước, không viết mã màu thẳng.
 
+Đổi một kiểu dáng dùng chung (bo góc, màu, khoảng cách, cỡ nút): tìm mọi chỗ trong CSS của mọi trang bằng một lượt `grep` trước khi sửa, gom vào một PR. Bo góc 8px từng đi ba PR (968, 970, 972 "còn sót", 10/12/2026) vì sửa theo chỗ nhìn thấy.
+
 **4. Hành vi và trạng thái.** Ngoài màn đủ dữ liệu, xét:
 - đang tải, trống, thiếu dữ liệu (NULL hiện `—`, không như 0), lỗi, mất mạng;
 - chữ dài, tên khách có chữ Hán, sổ nhiều dòng, màn hẹp;
@@ -57,7 +61,7 @@ Dùng từ nghiệp vụ người dùng quen; không để thuật ngữ kỹ th
 
 **5. Kiểm sau khi làm.** Phải xem bản render thật trước khi kết luận: chụp giao diện thật (trang `*-live.html` hay trang gọi `/api/`), không chụp bản fixture cũ như `so-khach-v7.html`. Cách chụp Trước/Sau:
 - `cong-no-web-handoff/preview/ban-thu.js` dựng bản thử: trang thật cộng dữ liệu giả trong `preview/ban-thu-du-lieu/`. Trang chưa có file dữ liệu giả thì thêm (chỉ dữ liệu giả). Trước lấy trang ở `origin/main` (`--tu`), Sau lấy worktree; hai bản đặt cùng tên tệp trong hai thư mục.
-- `scripts/ui-capture.js` mở bản thử dưới địa chỉ https giả, làm theo các bước khai trong mục `## Ảnh chụp giao diện` của spec (mẫu ở `specs/_template.md`, `"page"` là tên tệp bản thử), chụp ảnh và đo. Sửa nhỏ không có spec thì viết riêng mục đó vào một file `.md` trong scratchpad. Khung nên là `[[1280, 560], [1265, 560]]`: 1265 là 1280 trừ thanh cuộn 15px mà headless không vẽ.
+- `scripts/ui-capture.js` mở bản thử dưới địa chỉ https giả, làm theo các bước khai trong mục `## Ảnh chụp giao diện` của spec (mẫu ở `specs/_template.md`, `"page"` là tên tệp bản thử), chụp ảnh và đo. Sửa nhỏ không có spec thì viết riêng mục đó vào một file `.md` trong scratchpad. Khung nên là `[[1280, 560], [1265, 560]]`: 1265 là 1280 trừ thanh cuộn 15px mà headless không vẽ. Màn có bố cục điện thoại thì thêm `[360, 740], [390, 844], [414, 896]`.
 - Chạy từ gốc worktree, sau `npm ci --ignore-scripts`. `$S` là scratchpad của phiên:
 
   ```bash
@@ -68,6 +72,7 @@ Dùng từ nghiệp vụ người dùng quen; không để thuật ngữ kỹ th
   node scripts/ui-capture.js --spec <spec.md> --root "$S/sau" --out "$S/ui-after" --label after --compare "$S/ui-before/report.json"
   ```
 - Đọc `$S/ui-after/checks.md`: dòng "MỚI" là do lần sửa này (cỡ chữ dưới 12px, tương phản dưới 4.5:1, chữ kỹ thuật hay tiền viết tắt lọt lên màn, vùng bấm dưới 40px, cuộn ngang, focus không có viền). Mở ảnh PNG để tự xem thứ tự chú ý.
+- Phần đo bố cục trong cùng `checks.md`: chữ ngắn (nút, tiêu đề, số tiền, nhãn) rớt dòng, khối bị cắt mà không có "…", mép thẻ cùng cấp lệch 1–6px, số tiền cùng thẻ hay bảng lệch mép phải, thẻ lồng trong thẻ, hai hàng thẻ cùng số thẻ mà chia cột ở chỗ khác nhau. Đây là các lỗi người dùng đã chê 17–18/12/2026 ("lệch", "rớt dòng tùm lum", "thẻ lồng trong khung xanh", "không cân đối"); chạy trên bản Tổng quan trước PR 1075, script bắt đúng thẻ lồng và chữ rớt dòng. **Trước khi đưa người dùng xem** ảnh, bản bấm thử hay canvas: không còn dòng MỚI thuộc các loại này, dòng nào giữ lại thì nói lý do trong báo cáo. Người dùng không phải là người soát lỗi đo được.
 - Lớp giả chỉ trả những gì file dữ liệu giả có. Trạng thái cần dữ liệu khác thì thêm vào file đó; không dựng được thì xem bằng trình duyệt trên bản diễn tập hoặc `hao` chỉ đọc, và nói rõ phần nào chưa chụp được.
 
 Kiểm:
