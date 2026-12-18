@@ -251,6 +251,11 @@ GitHub) cộng `scripts/quet-bo-cuc.js` (lệnh chạy tay), `scripts/quet-bo-cu
   Loại thứ sáu `bang-cuon-hep` thêm ngoài năm loại giao: bảng trong khung cuộn ngang mà khung chỉ cho thấy dưới hai phần ba
   bề rộng bảng và cột đầu không ghim bên trái (ca "bảng 860px trong vùng 325px" của Việc cần làm là khung cuộn có chủ đích nên năm loại kia không thấy). Bảng cuộn mà ghim cột đầu (ô đầu dòng `position: sticky`, `left` khác `auto`, ở dòng đầu và dòng cuối) được miễn: đó là mẫu bảng đã chốt ở `CHUAN-GIAO-DIEN-01`, cuộn mà vẫn thấy tên dòng. Mục
   của dải tab chỉ tính ở `dai-bi-cat`, không tính lại ở `khoi-bi-cat` và `ngoai-khung`.
+- **Chưa đo, đã kiểm tay: phần tử bấm được bị phần tử khác đè.** Người kiểm thử 18/12/2026 thấy ở Tổng quan 390px đang lọc chồng viên
+  thứ ba và dấu ✕ bị nút "Bỏ hết" che; bộ quét không bắt vì nó đo tràn và cắt, không đo đè. Kiểm lại trên `main` sau #1077/#1079:
+  dải viên bỏ lọc xuống dòng, "Bỏ hết" nằm cạnh viên cuối, không che (dò `elementFromPoint` ở tâm mọi nút, link, ô nhập ở trạng thái
+  đó: chỉ còn ô lọc trượt dưới dải ghim khi cuộn, đúng ý của dải ghim). Nên chưa thêm loại đo thứ bảy; gặp ca che thật thì thêm loại
+  dò `elementFromPoint` ở tâm (bỏ vùng `sticky`/`fixed`) kèm test, như các loại hiện có.
 - **Mức trần chỉ được giảm**, làm như `check-css-tokens.js`: file mức trần ghi theo `trang#trạng-thái` → cỡ → loại → số lượng
   (và `boQua`). Lỗi mới hay nhiều hơn thì đỏ, in trang, cỡ, phần tử và số px thò ra; hết lỗi mà file còn ghi thì cũng đỏ kèm lời
   nhắc `node scripts/quet-bo-cuc.js --update` (hạ mức, không nâng; còn lỗi mới thì từ chối). Trang mới có trần 0. Mức trần đếm
