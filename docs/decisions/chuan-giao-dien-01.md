@@ -24,7 +24,7 @@ Quy ước đầy đủ: [`mockups/DESIGN.md`](../../cong-no-web-handoff/preview
 
 ## Ngày / nguồn
 
-18/12/2026, chat. Người dùng xem bản chấm UX/UI của người ngoài (6,5/10) và chốt phạm vi, nguyên văn: "cải thiện lại hết". Quy ước chi tiết ở trên do Claude đề xuất sau khi kiểm kê 23 màn trên `main` (26 mốc `@media` khác nhau; hơn 100 tên lớp cho viên, nhãn, số đếm; hơn 15 hàm định dạng tiền; hơn 10 màn tự dựng hộp thoại; 582 trên 685 khai báo độ đậm là 600 trở lên).
+18/12/2026, chat. Người dùng xem bản chấm UX/UI của người ngoài (6,5/10) và chốt phạm vi, nguyên văn: "cải thiện lại hết". Quy ước chi tiết ở trên do Claude đề xuất sau khi kiểm kê 23 màn trên `main` (27 mốc `@media` khác nhau; hơn 100 tên lớp cho viên, nhãn, số đếm; hơn 15 hàm định dạng tiền; hơn 10 màn tự dựng hộp thoại; 577 trên 679 khai báo độ đậm là 600 trở lên).
 
 ## Hiệu lực và giới hạn
 

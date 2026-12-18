@@ -20,7 +20,7 @@ Kết quả cần có: một thứ ở đâu cũng trông và cư xử như nhau
 
 ## 1. Kiểm kê hiện trạng
 
-Đo trên `origin/main` tại `1f12322d` (18/12/2026), thư mục `cong-no-web-handoff/preview/`, không tính `mockups/` và gói sinh `so-khach-v7-pack.*`. Có 23 trang `.html`. Đường dẫn dưới đây tính từ thư mục đó.
+Đo trên `origin/main` tại `04adc407` (18/12/2026), thư mục `cong-no-web-handoff/preview/`, không tính `mockups/` và gói sinh `so-khach-v7-pack.*`. Có 23 trang `.html`. Đường dẫn dưới đây tính từ thư mục đó.
 
 ### 1.1 Tiền
 
@@ -29,8 +29,8 @@ Hàm chung đã có: `cong-no-format.js` với `full` ("1.200 đ", số âm dấ
 | Màn | Hàm đang dùng | Ô trống (NULL) | Số 0 | Số âm | Dấu `+` | Đơn vị |
 | --- | --- | --- | --- | --- | --- | --- |
 | Sổ khách | `formatVnd` tự viết, `so-khach-v7-model.js:68-72`; mỗi file UI bọc lại một lần (`so-khach-v7-ui.js:25`, `so-khach-v7-fee-ui.js:9`, `so-khach-v7-row-ask-ui.js:13`) | `–` gạch ngắn; ô phí trống để trắng (`so-khach-v7-trips-ui.js:65`) | Còn nợ bằng 0 hiện `–` (`so-khach-v7-model.js:74-76`) | `-` gạch nối ASCII (`so-khach-v7-model.js:71`) | Khoản lệch và điều chỉnh, mỗi chỗ tự ghép (`so-khach-v7-fee-ui.js:76`, `so-khach-v7-ps-ui.js:81`, `so-khach-v7-price-ui.js:821`, `so-khach-v7-edit-ui.js:415`) | Trong bảng không kèm; hộp và câu tự ghép " đ" (`so-khach-v7-cot-phi-ui.js:16`) |
-| Tổng quan | `F.short`, `dashboard-v7.js:350` | | `–` gạch ngắn, lớp `zero` (`dashboard-v7.js:190`, `:350`, `:362-363`) | `−` | không | rút gọn "tỷ", "triệu" |
-| Nợ tháng | `F.full`, `F.millions`, `cong-no-theo-thang.js:33-39` | `—` (`:34`) | `—` (`:149`) | trong ngoặc "(0,02)" (`:39`) | không | đầu cột ghi "(triệu đồng)"; khung chi tiết cắt " đ" (`:388`), đầu cột "Số tiền (đ)" (`:459`) |
+| Tổng quan | `F.short`, `dashboard-v7.js:19` | | `–` gạch ngắn, lớp `zero` (`dashboard-v7.js:192`, `:363-364`) | `−` | không | rút gọn "tỷ", "triệu" |
+| Nợ tháng | `F.full`, `F.millions`, `cong-no-theo-thang.js:33-39` | `—` (`:34`) | `—` (`:149`) | trong ngoặc "(0,02)" (`:39`) | không | đầu cột ghi "(triệu đồng)"; khung chi tiết cắt " đ" (`:390`), đầu cột "Số tiền (đ)" (`:461`) |
 | Việc cần làm | `million` tự viết, `viec-can-lam-table.js:26-31`; `F.full` (`:226`) | `—` | số | `−` | không | triệu, không ghi đơn vị ở ô |
 | Bảng thu | `number` (`bang-thu-ui.js:10`), `short` (`:11`) | `—` (`:82`) | số | theo `toLocaleString` | không | không kèm |
 | Thu chi | `money`, `thu-chi-model.js:75` | `—` | "0 đ" | `−` | không | luôn kèm " đ" |
@@ -88,7 +88,7 @@ Tên `.tag`, `.chip`, `.pill`, `.badge`, `.count`, `.status` mỗi tên có 2–
 | Hỏi đáp, lời dặn | `<dialog>`, `hoi-dap-loi-dan.js:88` | `[data-dong]` (`:92-93`) | đóng | | |
 | Bot Zalo, xem ảnh | `<dialog>`, `bot-zalo-anh.js:89` | | đóng | đóng (`:91`) | |
 | Việc cần làm, xem lại phiếu | khung `role=dialog` không chặn, `viec-can-lam-table.js:153`, `viec-can-lam.js:521,771` | | | | |
-| Nợ tháng, ngăn kéo khách | `aria-modal=false`, `cong-no-theo-thang.html:61` | "Đóng" | đóng (`cong-no-theo-thang.js:579`) | | |
+| Nợ tháng, ngăn kéo khách | `aria-modal=false`, `cong-no-theo-thang.html:61` | "Đóng" | đóng (`cong-no-theo-thang.js:581`) | | |
 | Thu chi, khung chi tiết | khung bên, `thu-chi-ui.js:545` | | đóng | | |
 
 Kết luận: bấm nền có ba nghĩa (đóng, Thôi, không làm gì), kể cả đóng hộp đang nhập dở (Theo dõi việc, Khách, Người dùng). Chữ đã gõ có ba số phận (bỏ, giữ không báo, xóa lúc mở lại). Nút thoát có ba tên: Đóng, Thôi, Bỏ (`doi-xe-ui.js:666`, `zalo-chat.html:88`). Không màn nào dùng nút "Hủy" đứng một mình để thoát hộp; "Hủy" chỉ có trong "Hủy phiếu", "Hủy dòng".
@@ -100,7 +100,7 @@ Lỗi người kiểm thử nêu (nhập phiếu, Xem lại, Đóng, mở lại 
 | Màn | Bảng | Cách xử lý màn hẹp hiện tại |
 | --- | --- | --- |
 | Nợ tháng | ma trận `.heat`, cột đầu ghim (`cong-no-theo-thang.css:51,61`) | Tới 1100px cuộn trong `.table-wrap`, bảng tối thiểu 1080px (`:167-171`); 761–1100px ghim thêm cột cuối (`:173-177`); tới 760px ẩn bảng, dựng danh sách `.phone-list` riêng (`:220-224`) |
-| Tổng quan | `.dtable` tối thiểu 820px trong `.tbl-wrap` (`dashboard-v7.css:253-254`) | Bảng chỉ hiện từ 1010px hoặc tới 700px (`:270-271`); tới 700px thành lưới ba cột (`:443`) |
+| Tổng quan | `.dtable` trong `.tbl-wrap` (`dashboard-v7.css:253-254`) | 701–1009px bỏ cột STT, thanh hạn trả và cho đầu cột xuống dòng để bảng vừa khung (`:275-282`); tới 700px ẩn thêm sáu loại cột (`:442-443`) |
 | Sổ khách | `.ledger` | Tới 760px còn ba cột, bấm dòng mở khung chi tiết (`so-khach-v7-phone.css:37-108`) |
 | Việc cần làm | `.work-table` tối thiểu 860px trong `.work-scroll` (`viec-can-lam.css:37-38`) | Cuộn trong khung; danh sách chi tiết là lưới cột cố định (`:65`) |
 | Bảng thu | bảng `.thu` (`bang-thu-ui.js:151,209`) | Tới 760px ẩn cột phụ và cho `.list` cuộn ngang (`bang-thu.css:193-198`) |
@@ -110,18 +110,18 @@ Lỗi người kiểm thử nêu (nhập phiếu, Xem lại, Đóng, mở lại 
 | Máy chạy | `.jobwrap`, `.bk-tablewrap` | Cuộn trong khung (`may-chay.css:55,106`) |
 | Đội xe, Bảng kê | `.dx-scroll`, `.dxt-scroll` | Cuộn trong khung |
 
-Kết luận: đã có đủ cả hai cách làm (cuộn trong khung có ghim cột; mỗi dòng thành khối), nhưng mỗi màn tự viết, gãy ở mốc khác nhau (700, 760, 900, 1000, 1010, 1100), và có hai kiểu nên bỏ: ẩn cột không có chỗ khác để xem (Bảng thu), dựng danh sách thứ hai song song với bảng (Nợ tháng).
+Kết luận: đã có đủ cả hai cách làm (cuộn trong khung có ghim cột; mỗi dòng thành khối), nhưng mỗi màn tự viết, gãy ở mốc khác nhau (700, 760, 900, 1000, 1009, 1100), và có hai kiểu nên bỏ: ẩn cột không có chỗ khác để xem (Bảng thu), dựng danh sách thứ hai song song với bảng (Nợ tháng).
 
 ### 1.5 Điểm gãy
 
-95 điều kiện bề rộng, 26 mốc px khác nhau:
+95 điều kiện bề rộng, 27 mốc px khác nhau:
 
 | Mốc (px) | Số lần | Ghi chú |
 | --- | --- | --- |
 | 760 và 761 | 44 | đa số màn |
 | 700 và 701 | 10 | Tổng quan, Sổ khách, Thu chi, Việc cần làm |
 | 1100 và 1101 | 9 | Nợ tháng, Sổ khách, Theo dõi việc |
-| 1010 và 1011 | 6 | Tổng quan, Nhật ký, Theo dõi hôm nay |
+| 1009, 1010 và 1011 | 6 | Tổng quan, Nhật ký, Theo dõi hôm nay |
 | 640 | 3 | Theo dõi việc |
 | 900 | 4 | Báo cáo tháng, Nợ tháng, Tổng quan, Thông tin cty |
 | 1099, 1199, 1200 | 6 | Tổng quan |
@@ -133,7 +133,7 @@ Chọn 760 và 1100 vì hai mốc này đã chiếm 53 trên 95 điều kiện; 
 
 ### 1.6 Độ đậm chữ
 
-685 khai báo: 400 có 93, 500 có 9, 600 có 373, 700 có 197, 800 có 12. Tức 582 khai báo là 600 trở lên. Riêng `so-khach-v7.css` có 61 lần 700; `dashboard-v7.css` 19; `cong-no-theo-thang.css` 14; `doi-xe.css` 13. Ô thân bảng đậm 700 ở nhiều màn: `bao-cao-thang.css:38`, `so-khach-v7-priority.css:259`, `cong-no-theo-thang.css:70`. Mức 800 dùng cho nhiều số trên cùng màn ở Bảng thu (4 chỗ) và Thu chi (3 chỗ).
+679 khai báo `font-weight` bằng số trong `.css` và `.html`: 400 có 93, 500 có 9, 600 có 370, 700 có 196, 800 có 11. Tức 577 khai báo là 600 trở lên. Riêng `so-khach-v7.css` có 61 lần 700; `dashboard-v7.css` 19; `cong-no-theo-thang.css` 14; `doi-xe.css` 13. Ô thân bảng đậm 700 ở nhiều màn: `bao-cao-thang.css:38`, `so-khach-v7-priority.css:259`, `cong-no-theo-thang.css:70`. Mức 800 dùng cho nhiều số trên cùng màn ở Bảng thu (4 chỗ) và Thu chi (3 chỗ).
 
 ## 2. Quy ước
 
@@ -200,7 +200,7 @@ Cách dùng ở một màn: nạp `cong-no-thanh-phan.css` sau `cong-no-theme.cs
 | Khách, Người dùng, Loại phụ phí | | | 0 | `.kh-chip`, `.kh-tag`, `.kh-kind`, `.lpp-tag`, `.nd-count` | `<dialog>` thêm khách, thêm người: bấm nền không đóng, giữ nháp có báo | |
 | Thông tin cty, Nối WeChat, Bot Zalo | | | 1: 900 (Thông tin cty) | `.bz-status`, `.bz-pill`, `.count`, `.nwx-count` | hộp xem ảnh là hộp xem (đã đúng) | |
 | Hỏi đáp | giữ `F.full` | | 0 | `.hdt-chip` | hộp lời dặn là hộp nhập | |
-| Theo dõi việc, Nhật ký | | | 6: 640 (3 chỗ), 600, 1011 (2 chỗ) | giữ kiểu GitHub có chủ đích | hộp có ô nhập: bấm nền không đóng | 500 dùng 7 chỗ: giữ, theo kiểu GitHub |
+| Theo dõi việc, Nhật ký | | | 6: 640 (3 chỗ), 600, 1011 (2 chỗ) | giữ kiểu GitHub có chủ đích | hộp có ô nhập: bấm nền không đóng | 500 dùng 7 chỗ (`theo-doi-kieu-github.css`, `theo-doi-hom-nay*.css`): giữ, theo kiểu GitHub |
 | Khung chung (theme, menu) | | | 2: 1180, 1279 ở `cong-no-theme.css` | `.tag` của theme trỏ về `.cn-tag`; `.badge` của menu | | |
 
 ## 5. Chia nhóm cho đợt 2

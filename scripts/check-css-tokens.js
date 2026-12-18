@@ -17,7 +17,7 @@
 //   vien  viền màu một bên dày từ 2px (border-left/right/inline-start/inline-end): kiểu đánh dấu trạng thái
 //         dễ nhận ra là "AI làm". Dùng viền đủ bốn cạnh, nền nhạt hoặc chữ/biểu tượng đứng đầu.
 //   gay   điều kiện bề rộng của `@media` ngoài bộ điểm gãy chung (CHUAN-GIAO-DIEN-01, 18/12/2026; ngày đó CSS giao diện
-//         có 26 mốc px khác nhau): chỉ `max-width` 760 / 1100 / 1599 và `min-width` 761 / 1101 / 1600, đơn vị px.
+//         có 27 mốc px khác nhau): chỉ `max-width` 760 / 1100 / 1599 và `min-width` 761 / 1101 / 1600, đơn vị px.
 //         `@container` là bề rộng của một khối, không phải của màn hình, nên không tính.
 //
 // Phạm vi giống `check-font-size.js`: CSS trong `cong-no-web-handoff/preview/` (không đệ quy, `mockups/` là bản vẽ

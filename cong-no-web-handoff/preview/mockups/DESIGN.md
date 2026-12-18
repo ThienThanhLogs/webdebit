@@ -91,7 +91,7 @@ Sổ khách thêm ba nhóm màu cột riêng, chỉ khai trong `so-khach-v7-prio
 
 - Stack `"Segoe UI", system-ui, sans-serif`; body 14px/1.5; số tiền `.money` (tabular-nums, nowrap), thành phần mới dùng `.cn-money` (mục [Ô tiền](#ô-tiền)).
 - Scale: 13 · 14 · 15 · 16 · 18 · 22 · 28 (`lint:tok` trong `npm run check` chặn cỡ ngoài thang này; thang cũ 11/12/20/27/46 của vòng mockup 24/10 không dùng nữa).
-- Trọng số, mỗi mức một việc ([CHUAN-GIAO-DIEN-01](../../../docs/decisions/chuan-giao-dien-01.md); ngày 18/12/2026 có 582 trên 685 khai báo là 600 trở lên nên không còn gì nổi):
+- Trọng số, mỗi mức một việc ([CHUAN-GIAO-DIEN-01](../../../docs/decisions/chuan-giao-dien-01.md); ngày 18/12/2026 có 577 trên 679 khai báo là 600 trở lên nên không còn gì nổi):
   - 400: thân chữ, ô bảng (tên khách, ngày, số tiền thường, ô trống, số 0, khoản chưa tính).
   - 600: nhãn, nút, đầu cột, viên lọc, nhãn trạng thái, số đếm.
   - 700: tiêu đề trang, tiêu đề thẻ và hộp thoại, dòng cộng của bảng.
@@ -179,7 +179,7 @@ Sổ khách trên điện thoại (ba cột và khung chi tiết, `so-khach-v7-p
 | Máy tính | từ 1101px | `(min-width:1101px)` |
 | Màn rộng (**ĐỀ XUẤT**) | từ 1600px | `(min-width:1600px)`, `(max-width:1599px)` |
 
-`lint:tok` đếm điều kiện bề rộng ngoài bộ này, mỗi file một mức trần chỉ được hạ (ngày 18/12/2026 có 26 mốc khác nhau, 43 điều kiện ngoài bộ). JavaScript hỏi bề rộng bằng đúng các mốc trên. `@container` không tính: đó là bề rộng của một khối.
+`lint:tok` đếm điều kiện bề rộng ngoài bộ này, mỗi file một mức trần chỉ được hạ (ngày 18/12/2026 có 27 mốc khác nhau, 43 điều kiện ngoài bộ). JavaScript hỏi bề rộng bằng đúng các mốc trên. `@container` không tính: đó là bề rộng của một khối.
 
 ### Viên lọc, nhãn trạng thái, số đếm
 
