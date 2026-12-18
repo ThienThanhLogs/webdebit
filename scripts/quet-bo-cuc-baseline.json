@@ -34,12 +34,6 @@
         "dai-bi-cat": 2
       }
     },
-    "doi-no.html#mac-dinh": {
-      "800x900": {
-        "khoi-bi-cat": 13,
-        "ngoai-khung": 24
-      }
-    },
     "doi-xe-bang-ke.html#2-thang-da-gui": {
       "390x844": {
         "dai-bi-cat": 1
@@ -58,9 +52,7 @@
     },
     "doi-xe-bang-ke.html#mac-dinh": {
       "390x844": {
-        "cuon-long": 2,
-        "dai-bi-cat": 1,
-        "trang-cuon-ngang": 1
+        "dai-bi-cat": 1
       },
       "800x900": {
         "dai-bi-cat": 1
@@ -88,8 +80,7 @@
     },
     "doi-xe.html#mac-dinh": {
       "390x844": {
-        "dai-bi-cat": 1,
-        "khoi-bi-cat": 6
+        "dai-bi-cat": 1
       },
       "800x900": {
         "dai-bi-cat": 1
@@ -176,12 +167,6 @@
       },
       "800x900": {
         "dai-bi-cat": 1
-      }
-    },
-    "sheet-trip-queue-live.html#mac-dinh": {
-      "390x844": {
-        "ngoai-khung": 2,
-        "trang-cuon-ngang": 1
       }
     },
     "so-khach-v7-live.html#1-mo-so": {
