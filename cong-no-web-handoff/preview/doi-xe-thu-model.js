@@ -1,8 +1,8 @@
 // @ts-check
 /* Đội xe đợt 2 (DOI-XE-THU-01, specs/doi-xe-thu-01.md): đọc chữ, kiểm ô và tính trước → sau của màn Bảng kê gửi HTH và Bảng
  * giá (ARCH-03: tiền chỉ tính ở model). Số đòi, tổng dòng, công nợ cước do hàm SQL `doixe.*` tính; ở đây chỉ cộng trừ để cho
- * người dùng thấy số trước → sau khi đang gõ, và chặn ô sai trước khi gửi. Tiền từ API là chuỗi số nguyên VND; ô trống là null,
- * không phải 0. Dùng lại cách đọc số, ngày của doi-xe-model.js. Không gọi mạng, không đụng DOM; test ở test-doi-xe-thu-model.js. */
+ * người dùng thấy số trước → sau khi đang gõ, và chặn ô sai trước khi gửi. Tiền từ API là chuỗi số nguyên VND, trong model là BigInt
+ * (CHUAN-GIAO-DIEN-01); ô trống là null, không phải 0. Dùng lại cách đọc số, ngày của doi-xe-model.js. Không gọi mạng, không đụng DOM; test ở test-doi-xe-thu-model.js. */
 (function (root, factory) {
   const base = typeof module === 'object' && module.exports ? require('./doi-xe-model.js') : root.DoiXeModel;
   const api = factory(base);
@@ -46,9 +46,9 @@
   // Tổng dòng như file debit: cước + đóng ghép + phát sinh; null khi cả ba trống.
   function tongDong(d) {
     const parts = [tien(d.cuoc_vnd), tien(d.ghep_vnd), tien(d.ps_vnd)].filter(v => v !== null);
-    return parts.length ? parts.reduce((s, v) => s + v, 0) : null;
+    return parts.length ? parts.reduce((s, v) => s + v, 0n) : null;
   }
-  const dcDong = d => tien(d.dc_vnd) ?? 0;
+  const dcDong = d => tien(d.dc_vnd) ?? 0n;
   const khacGia = d => Boolean(d.cuoc_tay) && d.gia_bang_vnd !== null && d.gia_bang_vnd !== undefined && d.gia_bang_vnd !== d.cuoc_vnd;
   const LOC = [
     ['all', 'Tất cả', () => true],
@@ -128,13 +128,13 @@
   // ---- Điều chỉnh dòng (bảng kê đã gửi) ----
   // dau: 'bot' | 'them'. Trả {v (có dấu) | null, loi, xem (trước → sau)}.
   function dcXem(tong, d, dau, tienText, lyDo) {
-    const doi = so(tong.doi_vnd), dong = (tongDong(d) ?? 0) + dcDong(d);
+    const doi = so(tong.doi_vnd), dong = (tongDong(d) ?? 0n) + dcDong(d);
     const t = docTien(tienText);
     if (t.loi) return { v: null, loi: `Số tiền: ${t.loi.toLowerCase()}. VND là số nguyên.`, xem: `Đòi HTH hiện tại: ${fmt(doi)}` };
-    if (t.v === null || t.v === 0) return { v: null, loi: 'Nhập số tiền điều chỉnh.', xem: `Đòi HTH hiện tại: ${fmt(doi)}` };
+    if (t.v === null || t.v === 0n) return { v: null, loi: 'Nhập số tiền điều chỉnh.', xem: `Đòi HTH hiện tại: ${fmt(doi)}` };
     const v = dau === 'bot' ? -t.v : t.v;
     const xem = `Đòi HTH: ${fmt(doi)} → ${fmt(doi + v)} · dòng này ${fmt(dong)} → ${fmt(dong + v)}`;
-    if (dong + v < 0) return { v: null, loi: `Bớt nhiều hơn tổng dòng (${fmt(dong)}).`, xem };
+    if (dong + v < 0n) return { v: null, loi: `Bớt nhiều hơn tổng dòng (${fmt(dong)}).`, xem };
     if (!String(lyDo ?? '').trim()) return { v, loi: 'Ghi lý do: HTH thắc mắc gì, ai báo.', xem };
     return { v, loi: '', xem };
   }
@@ -154,7 +154,7 @@
       else if (t.v > con) loi = `Lớn hơn số còn phải thu (${fmt(con)}). HTH trả trước cho tháng sau thì ghi ở tháng sau.`;
     }
     if (t.v && !t.loi) {
-      xem = `Còn phải thu: ${fmt(con)} → ${fmt(Math.max(con - t.v, 0))}`;
+      xem = `Còn phải thu: ${fmt(con)} → ${fmt(con > t.v ? con - t.v : 0n)}`;
       if (t.v < con) canh = `Trả thiếu ${fmt(con - t.v)}: tháng ${m} vẫn chờ phần còn lại.`;
     }
     // Đã có lần tiền về cùng ngày, cùng số (audit DX-03): hỏi lại trước khi ghi, tránh hai người ghi cùng một lần chuyển khoản.
@@ -224,7 +224,7 @@
     const muc = docTien(f.muc), them = docTien(f.them);
     if (f.cach !== 'nhap_tay' && muc.loi) return { loi: `Mức: ${muc.loi.toLowerCase()}.` };
     if (f.cach === 'theo_ngay' && them.loi) return { loi: `Mức thêm mỗi ngày: ${them.loi.toLowerCase()}.` };
-    if (f.cach !== 'nhap_tay' && muc.v === 0) return { loi: 'Mức phải lớn hơn 0, hoặc để trống.' };
+    if (f.cach !== 'nhap_tay' && muc.v === 0n) return { loi: 'Mức phải lớn hơn 0, hoặc để trống.' };
     const tens = String(f.tenGoc ?? '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
     if (!tens.length) return { loi: 'Cần ít nhất một tên đọc được trong ghi chú.' };
     return { body: { ma: p.ma, ten: p.ten, cach: f.cach, muc_vnd: f.cach === 'nhap_tay' || muc.v === null ? null : String(muc.v),

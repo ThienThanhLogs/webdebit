@@ -41,10 +41,11 @@ globalThis.LichSuCau = (() => {
     }
     const containerOf = id => id == null ? '' : (ctx.snapshot?.trips ?? []).find(trip => String(trip.id) === String(id))?.container || `#${id}`;
     const receiptOf = id => (ctx.snapshot?.receipts ?? []).find(item => String(item.id) === String(id));
-    const day = value => dateText(value) || '–';
-    const signed = value => { const text = fmt(value); return /^[0-9]/.test(text) ? `+${text}` : text; };
+    const day = value => dateText(value) || CongNoFormat.BLANK;
+    // Khoản cộng thêm hay khoản lệch: "+1.200", "−350", số 0 là "0" (CongNoFormat.money, CHUAN-GIAO-DIEN-01).
+    const signed = value => value === null || value === undefined ? CongNoFormat.BLANK : CongNoFormat.money(BigInt(value), { sign: true });
     // Phân bổ của phiếu: "trừ T8 1.000.000 · T9 199.000.000; ứng trước T10 5.000.000" (tháng khác năm của phiếu ghi thêm năm).
-    const monthShort = (value, year) => { const key = monthKey(value); return key ? `T${Number(key.slice(5))}${key.slice(0, 4) === year ? '' : `/${key.slice(0, 4)}`}` : '–'; };
+    const monthShort = (value, year) => { const key = monthKey(value); return key ? `T${Number(key.slice(5))}${key.slice(0, 4) === year ? '' : `/${key.slice(0, 4)}`}` : CongNoFormat.BLANK; };
     function allocText(lines, year) {
       const list = Array.isArray(lines) ? lines : [];
       const part = (advance, word) => {
@@ -60,7 +61,7 @@ globalThis.LichSuCau = (() => {
         : (snapshot?.legacy_rows ?? []).find(item => item.id === Number(target.legacy_row_id));
       return (target.trip_id != null ? row?.container : row?.current?.container) || `#${target.trip_id ?? target.legacy_row_id}`;
     };
-    const feeTotalText = lines => { const total = model.feeCells(lines ?? [], []).totalVnd; return total === null ? '–' : model.formatVnd(total); };
+    const feeTotalText = lines => { const total = model.feeCells(lines ?? [], []).totalVnd; return total === null ? CongNoFormat.BLANK : model.formatVnd(total); };
     function describeFeeEvent(event) {
       if (event.kind === 'set_book_fee_columns') {
         // COT-PHU-PHI-03: trước → sau là cột chỉ của sổ này (sau bộ chung); rỗng là sổ không có cột riêng.
@@ -84,7 +85,7 @@ globalThis.LichSuCau = (() => {
       WEB_DUPLICATE: 'Trùng chuyến đã nhập trên web', BATCH_DUPLICATE: 'Trùng trong cùng lô dán' };
     const fieldLabels = { container: 'Container', carrier: 'Hãng tàu', shipper: 'Shipper', event_date: 'Ngày chuyến', origin: 'Nơi đi',
       destination: 'Nơi đến', unit_price_vnd: 'Đơn giá', other_fee_vnd: 'Phụ phí', domestic_vnd: 'Nội địa' };
-    const cellText = (field, value) => value === null || value === undefined || value === '' ? '–'
+    const cellText = (field, value) => value === null || value === undefined || value === '' ? CongNoFormat.BLANK
       : field === 'event_date' ? dateText(value) : field.endsWith('_vnd') ? fmt(value) : String(value);
     // Một ô trước → sau, kèm chuyển tháng và số tính của dòng sổ gốc nếu đổi.
     function describeCellEvent(event) {
@@ -94,7 +95,7 @@ globalThis.LichSuCau = (() => {
       // Sự kiện sửa ô chuyến web chỉ mang id: lấy container từ sổ đang xem (chuyến đã xóa có ảnh đủ ở `before`).
       const known = legacy ? null : (ctx.snapshot?.trips ?? []).find(row => String(row.id) === String(before.id ?? after.id));
       const paid = before.kind === 'receipt';
-      const who = `${paid ? 'Khoản thu sổ gốc' : legacy ? 'Dòng sổ gốc' : 'Chuyến'} ${before.container || after.container || known?.container || '–'}`;
+      const who = `${paid ? 'Khoản thu sổ gốc' : legacy ? 'Dòng sổ gốc' : 'Chuyến'} ${before.container || after.container || known?.container || CongNoFormat.BLANK}`;
       if (event.kind.endsWith('_delete')) {
         const amount = legacy ? before.counted_vnd : before.amount_vnd;
         if (paid) return `${who} · tháng ${monthLabel(monthKey(before.month ?? before.debt_month))} · Số đã trừ nợ: ${fmt(amount)}`;
@@ -118,10 +119,10 @@ globalThis.LichSuCau = (() => {
       const alloc = allocText(after.allocations, String(after.date ?? '').slice(0, 4));
       return `${head}${after.method ? ` · ${after.method}` : ''}${after.reference ? ` · tham chiếu ${CongNoFormat.receiptNote(after.reference, after.date).label}` : ''}${alloc ? ` (${alloc})` : ''}`;
     }
-    const metaFields = [['date', 'ngày', day], ['method', 'hình thức', String], ['reference', 'tham chiếu', value => CongNoFormat.receiptNote(value).label || '–']];
+    const metaFields = [['date', 'ngày', day], ['method', 'hình thức', String], ['reference', 'tham chiếu', value => CongNoFormat.receiptNote(value).label || CongNoFormat.BLANK]];
     function receiptEditText(event) {
       const before = event.before ?? {}, after = event.after ?? {};
-      const show = (value, format) => value === null || value === undefined || value === '' ? '–' : format(value);
+      const show = (value, format) => value === null || value === undefined || value === '' ? CongNoFormat.BLANK : format(value);
       const changes = metaFields.filter(([field]) => Object.hasOwn(after, field) && (before[field] ?? '') !== (after[field] ?? ''))
         .map(([field, word, format]) => `${word} ${show(before[field], format)} → ${show(after[field], format)}`);
       return `${after.pid ?? before.pid ?? ''}: ${changes.join(' · ') || 'không đổi'}`;
@@ -144,7 +145,7 @@ globalThis.LichSuCau = (() => {
       const before = event.before ?? {}, after = event.after ?? {};
       const field = after.field ?? before.field;
       const fieldLabel = field === 'unit_price_vnd' ? 'Đơn giá' : field === 'other_fee_vnd' ? 'Phụ phí' : null;
-      const parts = [`Chuyến ${containerOf(before.trip ?? after.trip_id) || '–'}`];
+      const parts = [`Chuyến ${containerOf(before.trip ?? after.trip_id) || CongNoFormat.BLANK}`];
       if (fieldLabel) parts.push(`${fieldLabel}: ${fmt(before.new_value_vnd)} → ${fmt(after.new_value_vnd)}`);
       parts.push(`Thành tiền: ${fmt(before.amount_vnd ?? after.old_amount_vnd)} → ${fmt(after.new_amount_vnd)}`, `Điều chỉnh: ${signed(after.delta_vnd)}`);
       return parts.join(' · ');
@@ -185,21 +186,21 @@ globalThis.LichSuCau = (() => {
         return `${trips.length} chuyến · ${parts.join(' · ')}${trips.length > 5 ? ` · và ${trips.length - 5} chuyến khác` : ''}`;
       }
       // CHUNG-TU-01: ảnh không đổi tiền, chỉ ghi phiếu nào (lý do gỡ ở dòng lý do).
-      if (event.kind === 'receipt_image' || event.kind === 'receipt_image_remove') return `phiếu ${after.image?.pid ?? '–'}`;
+      if (event.kind === 'receipt_image' || event.kind === 'receipt_image_remove') return `phiếu ${after.image?.pid ?? CongNoFormat.BLANK}`;
       if (event.kind === 'adjust_month_delete') {
         const old = before.adjustment ?? {};
         return `${monthLabel(monthKey(old.month))}: ${fmt(old.amount_vnd)}${old.note ? ` (${old.note})` : ''} → 0`;
       }
       if (FEE_KINDS.includes(event.kind)) return describeFeeEvent(event);
       if (event.kind === 'month_lock') return monthLabel(monthKey(after.month));
-      if (event.kind === 'trip_review') return `chuyến ${after.container || '–'}: ${after.status === 'confirmed' ? 'tính vào sổ' : 'loại, không tính'}`;
+      if (event.kind === 'trip_review') return `chuyến ${after.container || CongNoFormat.BLANK}: ${after.status === 'confirmed' ? 'tính vào sổ' : 'loại, không tính'}`;
       if (['trip_edit', 'trip_delete', 'legacy_edit', 'legacy_delete'].includes(event.kind)) return describeCellEvent(event);
       if (event.kind === 'receipt') return receiptText(event);
       if (event.kind === 'receipt_edit') return receiptEditText(event);
       if (event.kind === 'void') return [before.pid ?? after.pid, before.amount_vnd == null ? '' : `${fmt(before.amount_vnd)} đ`].filter(Boolean).join(': ');
       if (event.kind === 'reallocation') {
         const id = after.receipt ?? before.receipt, year = String(receiptOf(id)?.date ?? '').slice(0, 4);
-        return `phiếu ${receiptOf(id)?.pid ?? `#${id ?? '–'}`}: ${allocText(before.allocations, year) || 'chưa trừ'} → ${allocText(after.allocations, year) || 'chưa trừ'}`;
+        return `phiếu ${receiptOf(id)?.pid ?? `#${id ?? CongNoFormat.BLANK}`}: ${allocText(before.allocations, year) || 'chưa trừ'} → ${allocText(after.allocations, year) || 'chưa trừ'}`;
       }
       if (event.kind === 'import') return `${after.openings ?? 0} kỳ số dư đầu, ${after.legacy ?? 0} dòng sổ gốc`;
       if (event.kind === 'adjust_month') return `${monthLabel(monthKey(after.month))}: ${signed(after.amount_vnd)}`;

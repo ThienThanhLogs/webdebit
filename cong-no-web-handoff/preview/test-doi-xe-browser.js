@@ -272,7 +272,7 @@ test('Đội xe: hai bảng, người công ty nợ nhiều lên đầu, hai c�
 test('Sổ tài xế: thẻ tiền như sổ, dòng người khác trả hiện xám không cộng, VETC xám, lọc nhanh, Đủ cột', () => withPage(async page => {
   await shot(page, '2-so-nguoi');
   const the = await page.locator('.dx-the-so').innerText();
-  assert.match(the, /Số dư đầu tháng\s+800\.000\s+\+ Tài xế chi\s+350\.000\s+− Công ty đã hoàn\s+0\s+− Công ty đã ứng\s+500\.000\s+Công ty còn nợ Tài xế Gia A\s+650\.000/);
+  assert.match(the, /Số dư đầu tháng\s+800\.000 đ\s+\+ Tài xế chi\s+350\.000 đ\s+− Công ty đã hoàn\s+0 đ\s+− Công ty đã ứng\s+500\.000 đ\s+Công ty còn nợ Tài xế Gia A\s+650\.000 đ/);
   assert.match(await page.locator('.dx-the-ds').first().innerText(), /01\/11\s+ứng đầu tháng\s+500\.000/);
   const rows = page.locator('.dx-r:not(.moi)');
   assert.equal(await rows.count(), 2);
@@ -325,24 +325,44 @@ test('Ghi ứng: đọc chữ, trước → sau, bấm hai lần chỉ một l�
   await page.locator('#dx-ung-tien').fill('3000000');
   assert.match(await page.locator('#dx-ung-doc').innerText(), /= 3 triệu/);
   await shot(page, '4-ghi-ung');
-  assert.match(await page.locator('.dx-dlg .dx-du').innerText(), /Công ty còn nợ 650\.000 → Tài xế Gia A đang giữ 2\.350\.000/);
+  assert.match(await page.locator('.cn-dialog .dx-du').innerText(), /Công ty còn nợ 650\.000 → Tài xế Gia A đang giữ 2\.350\.000/);
   await page.locator('#dx-ung-ngay').fill('2026-11-19');
-  await page.locator('.dx-dlg .dx-loi').waitFor();
-  assert.equal(await page.locator('[data-act="ghi-ung"]').isDisabled(), true);
-  assert.match(await page.locator('.dx-dlg .dx-loi').innerText(), /sau hôm nay/);
+  await page.locator('.cn-dialog .dx-loi').waitFor();
+  assert.equal(await page.locator('.cn-dialog .cn-dialog-foot .is-primary').isDisabled(), true);
+  assert.match(await page.locator('.cn-dialog .dx-loi').innerText(), /sau hôm nay/);
   await page.locator('#dx-ung-ngay').fill('2026-11-18');
   // Lệnh tới máy chủ và được ghi, nhưng trả lời mất trên đường về: trang không biết đã lưu chưa.
   await page.route('**/api/v7/doixe/ung', async route => { await route.fetch(); await route.abort('failed'); }, { times: 1 });
-  await page.locator('[data-act="ghi-ung"]').click();
+  await page.locator('.cn-dialog .cn-dialog-foot .is-primary').click();
   await page.locator('.dx-toast.err', { hasText: 'Mất kết nối' }).waitFor();
   w.delay = 400;
-  await page.locator('[data-act="ghi-ung"]').dblclick();
+  await page.locator('.cn-dialog .cn-dialog-foot .is-primary').dblclick();
   await page.locator('.dx-toast', { hasText: 'Đã ghi ứng 3.000.000' }).waitFor();
   const sent = posts(w, '/api/v7/doixe/ung');
   assert.equal(sent.length, 2, 'một lần mất trả lời + một lần gửi lại; bấm đúp không gửi thêm');
   assert.equal(sent[0].body.idempotency_key, sent[1].body.idempotency_key, 'gửi lại dùng lại mã yêu cầu');
   assert.equal(w.ung.length, 2, 'máy chủ chỉ ghi một lần ứng mới');
   assert.match(await page.locator('.dx-cuoi').innerText(), /đang giữ tiền ứng\s+2\.350\.000/);
+}, { query: '?nguoi=1' }));
+
+test('Ghi ứng (CHUAN-GIAO-DIEN-01): bấm nền không đóng hộp nhập; Esc hay Đóng giữ chữ đã gõ làm nháp; Xóa nháp trả hộp về trống', () => withPage(async (page, w) => {
+  await page.locator('[data-act="mo-ung"]').click();
+  await page.locator('#dx-ung-tien').fill('1200000');
+  await page.locator('#dx-ung-gc').fill('nháp thử');
+  await page.mouse.click(5, 300);   // bấm vào nền sau hộp
+  assert.equal(await page.locator('.cn-dialog').count(), 1, 'bấm nền không đóng hộp nhập');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.cn-dialog').count(), 0, 'Esc là Đóng');
+  assert.equal(posts(w, '/api/v7/doixe/ung').length, 0, 'đóng hộp không ghi gì');
+  await page.locator('[data-act="mo-ung"]').click();
+  assert.equal(await page.locator('.cn-draft').isVisible(), true, 'mở lại thấy dòng Nháp chưa ghi');
+  assert.equal(await page.locator('#dx-ung-gc').inputValue(), 'nháp thử');
+  assert.match(await page.locator('#dx-ung-doc').innerText(), /= 1 triệu/, 'số đã gõ được hiểu lại sau khi khôi phục nháp');
+  await page.locator('.cn-draft button').click();
+  assert.equal(await page.locator('#dx-ung-tien').inputValue(), '');
+  assert.equal(await page.locator('#dx-ung-gc').inputValue(), '');
+  await page.locator('.cn-dialog .cn-dialog-close').click();
+  assert.equal(await page.locator('.cn-dialog').count(), 0);
 }, { query: '?nguoi=1' }));
 
 test('Hoàn theo đợt: chỉ còn dòng chưa hoàn, tích sẵn, trừ tiền ứng đang giữ, ghi đợt; hủy ứng bắt buộc lý do', () => withPage(async (page, w) => {
@@ -353,7 +373,7 @@ test('Hoàn theo đợt: chỉ còn dòng chưa hoàn, tích sẵn, trừ tiền
   await page.locator('[data-act="tru-ung"]').click();
   assert.equal(await page.locator('#dx-hoan-tien').inputValue(), '650.000');
   await shot(page, '5-hoan');
-  assert.match(await page.locator('.dx-hoan').innerText(), /Chuyển ít hơn tổng các dòng 500\.000: phần thiếu trừ vào tiền ứng đang giữ/);
+  assert.match(await page.locator('.dx-hoan').innerText(), /Chuyển ít hơn tổng các dòng 500\.000 đ: phần thiếu trừ vào tiền ứng đang giữ/);
   await page.locator('[data-act="ghi-hoan"]').click();
   await page.locator('.dx-toast', { hasText: 'Đã ghi đợt hoàn 650.000' }).waitFor();
   const body = posts(w, '/api/v7/doixe/hoan')[0].body;
@@ -362,9 +382,9 @@ test('Hoàn theo đợt: chỉ còn dòng chưa hoàn, tích sẵn, trừ tiền
   assert.match(await page.locator('.dx-r').first().innerText(), /✓ Đã hoàn 18\/11/);
   assert.equal(await page.locator('[data-act="mo-hoan"]').isDisabled(), true);
   await page.locator('[data-act="xem-huy"][data-loai="ung"]').click();
-  assert.equal(await page.locator('[data-act="huy"]').isDisabled(), true, 'chưa có lý do thì không hủy được');
+  assert.equal(await page.locator('.cn-dialog .cn-dialog-foot .is-danger').isDisabled(), true, 'chưa có lý do thì không hủy được');
   await page.locator('#dx-huy-lydo').fill('ghi trùng');
-  await page.locator('[data-act="huy"]').click();
+  await page.locator('.cn-dialog .cn-dialog-foot .is-danger').click();
   await page.locator('.dx-item.huy').waitFor();
   assert.match(await page.locator('.dx-item.huy').innerText(), /Đã hủy · ghi trùng/);
 }, { query: '?nguoi=1' }));
@@ -514,7 +534,7 @@ const MANG_T10 = ['/doi-xe.html?thang=2026-10', '/doi-xe-bang-ke.html?thang=2026
 test('Đổi mục giữ tháng: mở thẳng thì địa chỉ như cũ; bấm chip tháng thì cả ba mục mang tháng đó', () => withPage(async (page, w) => {
   assert.deepEqual(await hrefs(page), ['/doi-xe.html', '/doi-xe-bang-ke.html', '/doi-xe-bang-ke.html?man=gia'], 'tháng mặc định do máy chủ chọn thì không mang');
   await page.locator('[data-act="thang"][data-thang="2026-10-01"]').click();
-  await page.locator('.dx-chip.on', { hasText: 'tháng 10' }).waitFor();
+  await page.locator('.cn-chip[aria-pressed="true"]', { hasText: 'tháng 10' }).waitFor();
   assert.ok(w.calls.some(call => call === 'GET /api/v7/doixe?thang=2026-10-01'), 'chip tháng đọc đúng tháng');
   assert.deepEqual(await hrefs(page), MANG_T10);
 }));
@@ -547,7 +567,7 @@ test('Đổi mục giữ tháng: tháng mặc định không thành "đã chọn
 test('Tháng trong địa chỉ mà máy chủ không nhận (tháng sau): bỏ tháng, đọc tháng mặc định, không kẹt lỗi', () => withPage(async (page, w) => {
   assert.equal(await page.locator('.dx-err').count(), 0, 'không hiện lỗi');
   assert.ok(await page.locator('.dx-card').first().isVisible());
-  assert.equal(await page.locator('.dx-chip.on').innerText(), 'Chặng tháng 11', 'về tháng mặc định');
+  assert.equal(await page.locator('.cn-chip[aria-pressed="true"]').innerText(), 'Chặng tháng 11', 'về tháng mặc định');
   const doc = w.calls.filter(call => call.startsWith('GET /api/v7/doixe'));
   assert.deepEqual(doc, ['GET /api/v7/doixe?thang=2026-12-01', 'GET /api/v7/doixe'], 'đọc tháng sau bị từ chối, rồi đọc lại không kèm tháng');
   assert.doesNotMatch(page.url(), /thang=/);
@@ -628,14 +648,14 @@ test('Ghi ứng (audit DX-03): gửi kèm số dư đang thấy; khoản trùng 
   await page.locator('[data-act="mo-ung"]').click();
   await page.locator('#dx-ung-ngay').fill('2026-11-01');
   await page.locator('#dx-ung-tien').fill('500000');
-  assert.match(await page.locator('.dx-dlg .dx-canh').innerText(), /Đã có lần ứng 500\.000 ngày 01\/11 cho Tài xế Gia A/);
-  assert.equal(await page.locator('[data-act="ghi-ung"]').innerText(), 'Vẫn ghi thêm 500.000');
+  assert.match(await page.locator('.cn-dialog .dx-canh').innerText(), /Đã có lần ứng 500\.000 đ ngày 01\/11 cho Tài xế Gia A/);
+  assert.equal(await page.locator('.cn-dialog .cn-dialog-foot .is-primary').innerText(), 'Vẫn ghi thêm 500.000 đ');
   await page.locator('#dx-ung-tien').fill('700000');
-  assert.equal(await page.locator('.dx-dlg .dx-canh').count(), 0);
-  assert.equal(await page.locator('[data-act="ghi-ung"]').innerText(), 'Ghi ứng 700.000');
+  assert.equal(await page.locator('.cn-dialog .dx-canh').count(), 0);
+  assert.equal(await page.locator('.cn-dialog .cn-dialog-foot .is-primary').innerText(), 'Ghi ứng 700.000 đ');
   // Máy khác vừa ghi một lần ứng: số dư màn này đang thấy đã cũ.
   w.ung.push({ id: 900, nguoi_id: 1, ngay: '2026-11-02', so_tien_vnd: '700000', ghi_chu: null, actor: 'nv2@gia', luc: '18/11 09:00', huy: null });
-  await page.locator('[data-act="ghi-ung"]').click();
+  await page.locator('.cn-dialog .cn-dialog-foot .is-primary').click();
   await page.locator('.dx-toast.err', { hasText: 'Số dư vừa đổi ở máy khác' }).waitFor();
   const sent = posts(w, '/api/v7/doixe/ung');
   assert.equal(sent.length, 1);
@@ -643,9 +663,9 @@ test('Ghi ứng (audit DX-03): gửi kèm số dư đang thấy; khoản trùng 
   assert.equal(w.ung.length, 2, 'không ghi thêm');
   // Màn đã tải lại: hộp vẫn mở, giờ thấy khoản của máy kia (cùng ngày khác nên không trùng), bấm lại thì ghi được.
   await page.locator('#dx-ung-ngay').fill('2026-11-02');
-  await page.locator('.dx-dlg .dx-canh').waitFor();
-  assert.equal(await page.locator('[data-act="ghi-ung"]').innerText(), 'Vẫn ghi thêm 700.000');
-  await page.locator('[data-act="ghi-ung"]').click();
+  await page.locator('.cn-dialog .dx-canh').waitFor();
+  assert.equal(await page.locator('.cn-dialog .cn-dialog-foot .is-primary').innerText(), 'Vẫn ghi thêm 700.000 đ');
+  await page.locator('.cn-dialog .cn-dialog-foot .is-primary').click();
   await page.locator('.dx-toast', { hasText: 'Đã ghi ứng 700.000' }).waitFor();
   assert.equal(posts(w, '/api/v7/doixe/ung')[1].body.so_du_vnd, '-50000');
 }, { query: '?nguoi=1' }));
@@ -664,21 +684,21 @@ test('Tháng khóa (DX-05): ứng, đợt hoàn và hủy vẫn ghi; báo trư�
   // Ứng ngày ở tháng 10.
   await page.locator('[data-act="mo-ung"]').click();
   await page.locator('#dx-ung-tien').fill('200000');
-  assert.equal(await page.locator('.dx-dlg .dx-sk-bao').count(), 0, 'chưa đổi ngày: hôm nay, tháng mở');
+  assert.equal(await page.locator('.cn-dialog .dx-sk-bao').count(), 0, 'chưa đổi ngày: hôm nay, tháng mở');
   await page.locator('#dx-ung-ngay').fill('2026-10-20');
-  assert.match(await page.locator('.dx-dlg .dx-sk-bao').innerText(), /Tháng 10 đã khóa/);
+  assert.match(await page.locator('.cn-dialog .dx-sk-bao').innerText(), /Tháng 10 đã khóa/);
   await shot(page, '10-ung-thang-khoa');
-  await page.locator('[data-act="ghi-ung"]').click();
-  await page.locator('.dx-toast', { hasText: 'Đã ghi ứng 200.000 cho Tài xế Gia A (1 khoản vào tháng đã khóa, ghi là thêm sau khóa).' }).waitFor();
+  await page.locator('.cn-dialog .cn-dialog-foot .is-primary').click();
+  await page.locator('.dx-toast', { hasText: 'Đã ghi ứng 200.000 đ cho Tài xế Gia A (1 khoản vào tháng đã khóa, ghi là thêm sau khóa).' }).waitFor();
   const item = page.locator('[data-act="xem-huy"][data-loai="ung"]').first();
   assert.match(await item.innerText(), /sau khóa/);
   // Hủy ở tháng khóa: vẫn đòi lý do, hộp nói trước, phần hủy gắn nhãn.
   await item.click();
-  assert.match(await page.locator('.dx-dlg').innerText(), /Người ghi\s+nv · 18\/11 09:15 · sau khóa/);
-  assert.match(await page.locator('.dx-dlg .dx-sk-bao').innerText(), /Tháng 10 đã khóa: vẫn hủy được/);
-  assert.equal(await page.locator('[data-act="huy"]').isDisabled(), true, 'tháng khóa vẫn bắt buộc lý do');
+  assert.match(await page.locator('.cn-dialog').innerText(), /Người ghi\s+nv · 18\/11 09:15 · sau khóa/);
+  assert.match(await page.locator('.cn-dialog .dx-sk-bao').innerText(), /Tháng 10 đã khóa: vẫn hủy được/);
+  assert.equal(await page.locator('.cn-dialog .cn-dialog-foot .is-danger').isDisabled(), true, 'tháng khóa vẫn bắt buộc lý do');
   await page.locator('#dx-huy-lydo').fill('ghi nhầm ngày');
-  await page.locator('[data-act="huy"]').click();
+  await page.locator('.cn-dialog .cn-dialog-foot .is-danger').click();
   await page.locator('.dx-toast', { hasText: 'Đã hủy lần ứng (khoản ở tháng đã khóa, ghi là hủy sau khóa)' }).waitFor();
   assert.match(await page.locator('[data-act="xem-huy"][data-loai="ung"]').first().innerText(), /Đã hủy sau khóa · ghi nhầm ngày/);
   assert.equal(posts(w, '/api/v7/doixe/ung/huy')[0].body.ly_do, 'ghi nhầm ngày');

@@ -8,11 +8,13 @@
 .summary>div{display:flex;align-items:baseline;gap:8px;padding:0 16px}
 .summary>div:first-child{padding-left:0}
 .summary>div+div{border-left:1px solid var(--line-soft)}
-.summary .scope{font-size:14px;font-weight:700;color:var(--ink)}
+.summary .scope{font-size:14px;font-weight:600;color:var(--ink)}
 .summary .label{font-size:14px;color:var(--ink-2)}
-.summary .value{font-size:18px;font-weight:700}
+.summary .value{font-size:18px;font-weight:600}
+#scope-receivable{font-weight:700}
 .summary .value.credit{color:var(--credit)}
-.summary small,.summary .status{font-size:14px;color:var(--ink-2)}
+.summary small{font-size:14px;color:var(--ink-2)}
+.summary .cn-tag{align-self:center}
 .summary [hidden]{display:none}
 
 /* Thanh công cụ */
@@ -20,7 +22,7 @@
 .years{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);overflow:hidden}
 .years button{width:36px;height:36px;border:0;background:none;cursor:pointer;font-size:18px;color:var(--ink-2)}
 .years button:disabled{color:var(--line);cursor:default}
-.years .cur{padding:0 8px;font-size:15px;font-weight:700}
+.years .cur{padding:0 8px;font-size:15px;font-weight:600}
 .toolbar select{field-sizing:content;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface)}
 .toolbar label{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-2);cursor:pointer}
 .filters{display:contents}.more-filters{display:none}
@@ -35,20 +37,19 @@
 .filter-result{display:flex;flex:1 1 auto;align-items:center;gap:12px;font-size:15px}
 .filter-result[hidden],.seen-gone[hidden]{display:none}
 .filter-result .btn{min-height:36px;padding:0 12px}
-/* Nhóm khách đang lọc ở Tổng quan mang sang: cùng viên xanh với thẻ phạm vi ở đó, bấm là bỏ. */
-.only-chip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--accent);border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font:inherit;font-weight:600;cursor:pointer}
-.only-chip{white-space:nowrap}.only-chip:hover{background:var(--surface)}
 .res{display:flex;align-items:baseline;gap:14px;margin-left:auto;white-space:nowrap}.res>span{color:var(--ink-2)}.res-sum{margin-left:4px;color:var(--ink);font-size:18px}
 .seen-gone{margin:0 0 8px;padding:8px 14px;border-radius:var(--radius);background:var(--warning-soft);font-size:15px}
 .seen-gone a{font-weight:600;color:var(--accent-ink);white-space:nowrap}
 
-/* Ma trận: 12 cột tháng rộng bằng nhau */
+/* Ma trận: 12 cột tháng rộng bằng nhau. Bảng mẫu 1 của thành phần chung (cong-no-thanh-phan.css, CHUAN-GIAO-DIEN-01): vừa khung thì
+   đầu cột ghim theo trang; rộng hơn khung (761–1100px, ngăn kéo đang mở) thì khung cuộn cả hai chiều, đầu cột, cột Khách, cột Mọi năm
+   và dòng cộng ghim trong khung. Dòng chân dùng #heat-foot để thắng kiểu dòng cộng chung (nền sẫm, chữ trắng). */
 .table-wrap{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 .heat{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px}
 .heat col.c-khach{width:188px}
 .heat col.c-total{width:104px}
 .heat th,.heat td{padding:0;border-bottom:1px solid var(--line-soft)}
-.heat thead th{position:sticky;top:0;z-index:3;padding:10px 2px;background:var(--head);border-bottom:1px solid var(--line);font-size:13px;font-weight:700;color:var(--ink-2);text-align:right;white-space:nowrap;line-height:1.2}
+.heat thead th{position:sticky;top:0;z-index:3;padding:10px 2px;background:var(--head);border-bottom:1px solid var(--line);font-size:13px;font-weight:600;color:var(--ink-2);text-align:right;white-space:nowrap;line-height:1.2}
 /* Tiêu đề tháng, số trong ô và số ở chân bảng cùng một lề phải (ô đệm 3px, nút trong ô đệm 6px). */
 .heat thead th.mh{padding-right:9px}
 .heat thead th:first-child{border-top-left-radius:var(--radius)}
@@ -66,8 +67,8 @@
 .heat td.khach{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .heat td.khach a{display:block;padding:8px 0;overflow:hidden;text-overflow:ellipsis}
 .heat td.khach a:hover{color:var(--accent-ink)}
-.heat tr.focus td.khach{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent-ink),1px 0 0 var(--line);font-weight:700}
-.heat tr.group td{padding:8px 10px;background:#dfe7f1;border-top:1px solid #c5d3e3;font-weight:700;text-align:right}
+.heat tr.focus td.khach{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent-ink),1px 0 0 var(--line);font-weight:600}
+.heat tr.group td{padding:8px 10px;background:#dfe7f1;border-top:1px solid #c5d3e3;font-weight:600;text-align:right}
 .heat tr.group td.khach{padding:8px 12px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .heat tr.group td.khach .n{margin-left:6px;font-weight:400;font-size:13px;color:var(--ink-2)}
 .heat td.m{padding:3px}
@@ -79,22 +80,23 @@
 .heat td.m.dim .cell-btn{opacity:.28}
 .heat .cell-btn{display:block;width:100%;height:30px;padding:0 6px;border:0;border-radius:4px;background:none;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
 .heat .cell-btn:hover{outline:2px solid var(--ink);outline-offset:-2px}
-.heat .cell-btn.neg{background:var(--credit-soft);color:var(--credit);font-weight:600}
+.heat .cell-btn.neg{background:var(--credit-soft);color:var(--credit)}
 .heat td.tot{padding:0 10px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
-.heat td.tot.yr{padding-left:14px}
+.heat td.tot.yr{padding-left:14px;font-weight:400}
 .heat td.tot.neg{color:var(--credit)}
 .heat td.empty-message{padding:20px;text-align:left;color:var(--ink-3)}
-.heat tfoot td{position:sticky;bottom:0;z-index:3;padding:10px 9px 10px 0;background:var(--nav);color:#fff;border:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.heat tfoot td.khach{z-index:4;padding:8px 12px;background:var(--nav);text-align:left;border-bottom-left-radius:var(--radius)}
-.heat tfoot tr.net td:last-child{border-bottom-right-radius:var(--radius)}
+#heat-foot td{padding:10px 9px 10px 0;background:var(--nav);color:#fff;border:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#heat-foot td.is-zero{color:var(--nav-ink)}
+#heat-foot td.khach{z-index:4;padding:8px 12px;background:var(--nav);text-align:left;border-bottom-left-radius:var(--radius)}
+#heat-foot tr.net td:last-child{border-bottom-right-radius:var(--radius)}
 /* Phải thu và Trừ: trả trước theo tháng chỉ ở cuối bảng; dính đáy màn chỉ còn dòng ròng (THEO-THANG-GON-01). */
-.heat tfoot tr td:nth-last-child(-n+2){padding-right:10px}
-.heat tfoot tr.sub td{position:static;padding:6px 9px 6px 0;font-weight:600;color:var(--nav-ink);border-bottom:1px solid rgba(255,255,255,.12)}
-.heat tfoot tr.sub td.khach{padding:6px 12px;font-weight:600;border-bottom-left-radius:0}
-.heat tfoot td.khach{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.heat tfoot td.khach small{font-size:13px;font-weight:400;color:var(--nav-ink);white-space:nowrap}
-.heat tfoot tr.net td.khach small{font-size:13px}
-.heat tfoot td.khach span{display:block;font-size:13px;font-weight:400;color:var(--nav-ink)}
+#heat-foot tr td:nth-last-child(-n+2){padding-right:10px}
+#heat-foot tr.sub td{position:static;padding:6px 9px 6px 0;font-weight:600;color:var(--nav-ink);border-bottom:1px solid rgba(255,255,255,.12)}
+#heat-foot tr.sub td.khach{padding:6px 12px;font-weight:600;border-bottom-left-radius:0}
+#heat-foot td.khach{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#heat-foot td.khach small{font-size:13px;font-weight:400;color:var(--nav-ink);white-space:nowrap}
+#heat-foot tr.net td.khach small{font-size:13px}
+#heat-foot td.khach span{display:block;font-size:13px;font-weight:400;color:var(--nav-ink)}
 .recon{margin:0;font-size:13.5px;color:var(--ink-3)}
 .recon b{color:var(--credit);font-weight:600}
 .recon.mismatch{padding:10px 14px;background:var(--critical-soft);border-radius:8px;color:#8a1f1f}
@@ -124,19 +126,17 @@
 /* Phép tính gói trong một khối nền nhạt: nhìn là biết đây là tóm tắt của ô đang mở. */
 .drawer .calc{padding:6px 12px;border-radius:8px;background:var(--head);font-size:15px}
 .drawer .calc>div{display:grid;grid-template-columns:16px 1fr auto;gap:6px;padding:3px 0}
-.drawer .calc .op{color:var(--ink-3);font-weight:700}
+.drawer .calc .op{color:var(--ink-3)}
 .drawer .calc b{font-variant-numeric:tabular-nums}
 .drawer .calc .result{margin-top:3px;padding-top:6px;border-top:1px solid var(--line);font-weight:700}
 .drawer .calc .result b{font-size:18px}
 .drawer-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 20px}
 .drawer-scroll>:last-child{margin-bottom:16px}
 .drawer-scroll>table:last-child{margin-bottom:0}
-/* Màn rộng: ngăn kéo đứng cạnh bảng, không đè; bảng thu hẹp và cuộn ngang tới ô đang mở. */
-@media (min-width:900px){
+/* Màn rộng: ngăn kéo đứng cạnh bảng, không đè; bảng rộng hơn khung nên khung cuộn tới ô đang mở. Hẹp hơn thì ngăn kéo đè lên bảng. */
+@media (min-width:1101px){
   body.drawer-open .page{padding-right:544px}
-  body.drawer-open .table-wrap{overflow-x:auto}
   body.drawer-open .heat{min-width:1200px}
-  body.drawer-open .heat thead th{top:0}
 }
 .drawer .mini-table{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px;font-variant-numeric:tabular-nums}
 .drawer .mini-table th,.drawer .mini-table td{padding:6px;border-bottom:1px solid var(--line-soft);text-align:left;white-space:nowrap}
@@ -148,8 +148,8 @@
 .drawer-scroll h3{margin:14px 0 6px;font-size:15px;font-weight:700}
 .drawer-scroll h3 .h-sub{margin-left:8px;font-size:13.5px;font-weight:400;color:var(--ink-3)}
 .drawer .mini-table tr.part td{padding:8px 6px 4px;font-size:14px;font-weight:600;color:var(--ink-2);background:var(--surface)}
-.drawer .mini-table .money{text-align:right}
-.drawer .mini-table .tag{margin-left:6px;padding:1px 8px;font-size:13px}
+.drawer .mini-table .cn-money{text-align:right}
+.drawer .mini-table .cn-tag{margin-left:6px}
 .drawer .mini-table tr.excluded td{color:var(--ink-3)}
 .drawer .missing{color:var(--warning);font-weight:600}
 .drawer .note{margin:10px 0 0;font-size:14px;color:var(--ink-3)}
@@ -158,23 +158,18 @@
 .drawer-top .note.over{padding:6px 12px;border-radius:var(--radius-control);background:var(--credit-soft);color:var(--credit);font-size:15px;font-weight:600}
 .drawer .warnbox{margin:8px 0;padding:10px 12px;border-radius:8px;background:var(--warning-soft);color:var(--warning);font-weight:600;font-size:14px}
 /* Điện thoại: thu lề và khoảng ô để bảng chuyến có phụ phí vừa bề ngang. */
-@media (max-width:560px){
+@media (max-width:760px){
   .drawer-top,.drawer-scroll{padding-left:12px;padding-right:12px}
   .drawer .mini-table{font-size:14px}
   .drawer .mini-table th,.drawer .mini-table td{padding:6px 3px}
 }
 
-@media (max-width:1100px){
-  .table-wrap{overflow-x:auto}
-  .heat{min-width:1080px}
-  .heat thead th{top:0}
-}
-/* NT-01 (audit 17/12/2026): màn 761–1100px không đủ chỗ cho 15 cột: ghim cột Mọi năm ở mép phải, bóng hai bên báo còn cột phía sau, mở ra ở các tháng gần nhất; dải tổng một dòng. */
+/* NT-01 (audit 17/12/2026): màn 761–1100px không đủ chỗ cho 15 cột: bảng rộng hơn khung, cột Khách và Mọi năm ghim hai bên (.cn-pin,
+   .cn-pin-end), mở ra ở các tháng gần nhất; bóng hai bên báo còn cột phía sau; dải tổng một dòng. */
+@media (max-width:1100px){.heat{min-width:1080px}}
 @media (min-width:761px) and (max-width:1100px){
-  body:not(.drawer-open) .heat tr>:last-child:not(.empty-message){position:sticky;right:0;z-index:2;box-shadow:-1px 0 0 var(--line),-6px 0 8px -6px var(--ink-3)}
-  body:not(.drawer-open) .heat tbody tr:not(.alt,.group)>.tot:last-child{background:var(--surface)}
-  body:not(.drawer-open) .heat :is(thead,tfoot) tr>:last-child:not(.empty-message){z-index:4}
-  body:not(.drawer-open) .heat .khach{box-shadow:1px 0 0 var(--line),6px 0 8px -6px var(--ink-3)}
+  .heat .cn-pin-end{box-shadow:-1px 0 0 var(--line),-6px 0 8px -6px var(--ink-3)}
+  .heat .khach{box-shadow:1px 0 0 var(--line),6px 0 8px -6px var(--ink-3)}
   .summary>div{gap:6px;padding:0 10px}
   #scope-creditors{display:none}
 }
@@ -211,7 +206,7 @@
   .toolbar label:has(input){min-height:44px;gap:8px}
   #only-open,#only-year{width:22px;height:22px;margin:0}
   .filter-result{grid-column:1/-1;flex-wrap:wrap;gap:6px 10px}
-  .filter-result .btn,.only-chip{min-height:44px}
+  .filter-result .btn{min-height:44px}
   .res{flex:1 1 auto;justify-content:space-between;gap:10px;margin:0}.res-sum{font-size:22px}
   .table-end .legend{display:none}
 }
@@ -222,7 +217,7 @@
   .phone-list{display:block;margin-top:4px}
   .pl-box{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-variant-numeric:tabular-nums}
   .pl-cols{display:flex;justify-content:space-between;padding:6px 36px 6px 12px;background:var(--head);border-bottom:1px solid var(--line);color:var(--ink-2);font-size:14px}
-  .pl-group{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 36px 0 12px;background:#e3eaf3;font-weight:700}
+  .pl-group{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 36px 0 12px;background:#e3eaf3;font-weight:600}
   .pl-group span{flex:1 1 auto}.pl-group small{color:var(--ink-3);font-size:inherit;font-weight:400}
   .pl-item{border-bottom:1px solid #eef0f3}
   .pl-row{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;align-items:center;gap:4px 10px;width:100%;min-height:64px;padding:8px 12px;border:0;background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -230,7 +225,7 @@
   .pl-row:focus-visible,.pl-month:focus-visible,.pl-open:focus-visible{outline:3px solid #145fa9;outline-offset:-3px}
   /* Tên dài xuống dòng thì số và mũi tên vẫn đứng ngang dòng đầu. */
   .pl-name,.pl-total,.pl-caret{align-self:start}
-  .pl-name{font-weight:700;overflow-wrap:anywhere}
+  .pl-name{font-weight:600;overflow-wrap:anywhere}
   .pl-total{font-size:16px}.pl-total.neg{color:var(--credit)}
   .pl-caret{justify-self:center;width:8px;height:8px;margin-top:5px;border-right:2.5px solid var(--accent-ink);border-bottom:2.5px solid var(--accent-ink);transform:rotate(45deg)}
   .pl-row[aria-expanded="true"] .pl-caret{margin-top:9px;transform:rotate(-135deg)}

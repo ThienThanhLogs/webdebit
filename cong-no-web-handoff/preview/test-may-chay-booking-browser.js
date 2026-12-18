@@ -77,11 +77,11 @@ test('Kiểm booking: lượt đạt hiện giờ, số chuyến đã có trên 
 
 test('Kiểm booking: mở nhóm thấy từng dòng, link mở sổ đúng tháng, lọc theo sổ, bấm lại thì đóng', () => withPage(ok(), async page => {
   await page.locator('[data-group="dup"]').click();
-  assert.equal(await page.locator('[data-group="dup"]').getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.locator('[data-group="dup"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('#bk-list-name').innerText(), 'Nghi tính hai lần · 3');
   const rows = await page.locator('#bk-body tr').allInnerTexts();
   assert.equal(rows.length, 3);
-  assert.ok(rows[0].includes('DUPU1111111') && rows[0].includes('10/03/2026') && rows[0].includes('40.000.000đ') && rows[0].includes('KHACH BAY'), rows[0]);
+  assert.ok(rows[0].includes('DUPU1111111') && rows[0].includes('10/03/2026') && rows[0].includes('40.000.000') && rows[0].includes('KHACH BAY'), rows[0]);
   assert.ok(rows[0].includes('booking chỉ có 1 chuyến'), rows[0]);
   assert.ok(!rows[1].includes('không có'), 'dòng thứ hai của cặp: chuyến đã ghép dòng kia, không ghi "không có"');
   assert.ok(rows[2].includes('Đảo ngày/tháng thì trùng chuyến booking 06/03/2026, đã tính ở KHACH BAY dòng 20'), rows[2]);

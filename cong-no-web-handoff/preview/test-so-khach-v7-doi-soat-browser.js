@@ -76,7 +76,7 @@ test('Phụ phí phát sinh: ô có dấu góc ghi số sổ đang tính, sổ c
   assert.match(await mark(12).getAttribute('data-tip'), /^Bảng chi phí ghi 2\.500\.000 đ, sổ tính 500\.000 đ/);
   assert.equal(await text(other(13)), 'không tính');
   assert.match(await other(13).getAttribute('title'), /1\.500\.000.*Không tính khách/);
-  assert.equal(await text(other(14)), '–');
+  assert.equal(await text(other(14)), '—');
   assert.equal(await mark(13).count() + await mark(14).count(), 0);
   // Dấu không đổi số tiền của dòng.
   assert.match(await text(page.locator('tr[data-row="trip-11"]')), / 3\.000\.000 50\.000\.000$/);

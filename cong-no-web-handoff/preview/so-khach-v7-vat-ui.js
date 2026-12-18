@@ -8,7 +8,10 @@
   const { root, model, api, escape, monthLabel, submit } = ctx;
   const CHOICES = [['none', 'Không VAT'], ['price', 'Trên đơn giá'], ['row', 'Trên cả chuyến (đơn giá + phụ phí, trừ Bảo hiểm, Cước tàu trả hộ)']];
   const NAMES = { none: 'Không', price: 'Trên đơn giá', row: 'Trên cả chuyến' };
-  let form = null;   // { month, base, preview, confirmTyped, error, saving }
+  let form = null;   // { month, base, preview, confirmTyped, error, saving, kept }
+  // Hộp nhập (CHUAN-GIAO-DIEN-01): Đóng và Esc cất khung nhưng giữ lựa chọn chưa lưu làm nháp (trong tab, theo sổ); mở lại thì
+  // khung có dòng "Nháp chưa ghi" kèm "Xóa nháp". Lưu xong, Xóa nháp hay tải lại trang thì hết nháp.
+  let draft = null;  // { book, month, base }
   let asked = 0;     // lượt xem trước mới nhất: câu trả lời của lựa chọn cũ về sau thì bỏ
   const dialog = typeof document.createElement === 'function' ? Object.assign(document.createElement('div'), {
     className: 'vat-settings', hidden: true }) : null;
@@ -19,6 +22,7 @@
     document.body.append(dialog);
   }
   const data = () => ctx.snapshot ?? {};
+  const bookId = () => String(data().customer_id ?? '');
   const key = value => String(value ?? '').slice(0, 7);
   const today = () => key(data().today_month);
   // Tháng chọn được: tháng hiện tại và các tháng cũ của sổ (khóa tháng không chặn người, BO-KHOA-THANG-01).
@@ -67,8 +71,9 @@
     const preview = form.preview;
     const blocked = same || !preview || (preview.typed_rows > 0 && !form.confirmTyped);
     const change = same ? '<p class="fee-muted">Đang là lựa chọn này: không có gì để lưu.</p>' : form.error && !preview ? '' : previewHtml();
-    dialog.innerHTML = `<div class="fee-panel vat-panel"><header><h2>VAT 8% của sổ</h2><button type="button" class="vat-close">Đóng</button></header>
+    dialog.innerHTML = `<div class="fee-panel vat-panel"><header><h2>VAT 8% của sổ</h2><button type="button" class="vat-close"${form.saving ? ' disabled' : ''}>Đóng</button></header>
       <form class="fee-panel-body vat-form">
+      ${form.kept ? '<p class="cn-draft vat-draft"><span>Nháp chưa ghi</span><button type="button" class="cn-btn is-quiet vat-clear">Xóa nháp</button></p>' : ''}
       <p class="fee-muted">Cộng VAT vào từng chuyến, kể cả dòng sổ gốc, tròn từng chuyến. Không áp cho số dư đầu, điều chỉnh và phiếu
       thu. Tháng mà đơn giá đã gồm sẵn VAT thì để Không VAT.</p>
       <label class="vat-month">Áp từ tháng <select name="month">${months.map(month =>
@@ -103,12 +108,17 @@
   }
   function open() {
     const month = today() || pickMonths().at(-1);
-    form = { month, base: current(month), preview: null, confirmTyped: false, error: '', saving: false };
+    const kept = draft?.book === bookId() && pickMonths().includes(draft.month) ? draft : null;
+    form = { month: kept?.month ?? month, base: kept?.base ?? current(month), preview: null, confirmTyped: false, error: '', saving: false, kept: Boolean(kept) };
     dialog.hidden = false;
     render();
     dialog.querySelector('input[name="base"]:checked')?.focus();
+    if (kept) ask();
   }
-  function close() {
+  // Đóng (nút Đóng, Esc): lựa chọn khác với đang dùng thì giữ làm nháp. `saved`: vừa lưu xong, bỏ nháp. Đang lưu thì không đóng.
+  function close(saved = false) {
+    if (!form || (form.saving && !saved)) return;
+    draft = !saved && form.base !== current(form.month) ? { book: bookId(), month: form.month, base: form.base } : null;
     form = null;
     dialog.hidden = true;
     dialog.innerHTML = '';
@@ -123,7 +133,7 @@
     const sent = { month: `${form.month}-01`, base: form.base, confirm_typed: form.confirmTyped };
     const result = await submit('bookVat', sent);
     const outcome = api.lastOutcome();
-    if (outcome?.status === 'saved') { close(); return; }
+    if (outcome?.status === 'saved') { close(true); return; }
     if (!form) return;
     form.saving = false;
     const message = result?.message || outcome?.result?.message || 'Chưa lưu được. Thử lại.';
@@ -136,8 +146,16 @@
   root.addEventListener('click', event => {
     if (event.target.closest('.vat-settings-open')) open();
   });
+  // Bấm ra nền không làm gì (hộp nhập, CHUAN-GIAO-DIEN-01): bấm trượt không làm mất lựa chọn đang xem.
   dialog?.addEventListener('click', event => {
-    if (event.target.closest('.vat-close') || event.target === dialog) close();
+    if (event.target.closest('.vat-close')) { close(); return; }
+    if (event.target.closest('.vat-clear') && form && !form.saving) {
+      draft = null;
+      const month = today() || pickMonths().at(-1);
+      Object.assign(form, { month, base: current(month), preview: null, confirmTyped: false, error: '', kept: false });
+      render();
+      dialog.querySelector('input[name="base"]:checked')?.focus();
+    }
   });
   dialog?.addEventListener('change', event => {
     if (!form) return;

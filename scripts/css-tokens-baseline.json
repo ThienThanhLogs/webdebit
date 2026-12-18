@@ -4,18 +4,14 @@
     "bo": 6
   },
   "bang-thu.css": {
-    "mau": 36,
+    "mau": 32,
     "chu": 4,
-    "bo": 10
-  },
-  "bao-cao-thang-ui.js": {
-    "gay": 1
+    "bo": 9
   },
   "bao-cao-thang.css": {
     "mau": 7,
     "bo": 6,
-    "vien": 1,
-    "gay": 2
+    "vien": 1
   },
   "cong-no-theme.css": {
     "mau": 9,
@@ -27,8 +23,7 @@
     "mau": 17,
     "chu": 6,
     "bo": 9,
-    "vien": 1,
-    "gay": 2
+    "vien": 1
   },
   "cong-no-thong-bao.css": {
     "mau": 26,
@@ -36,33 +31,31 @@
     "vien": 1
   },
   "dashboard-v7.css": {
-    "mau": 39,
+    "mau": 21,
     "chu": 12,
-    "bo": 17,
-    "gay": 17
+    "bo": 13
   },
   "doi-no.css": {
-    "mau": 19,
+    "mau": 14,
     "bo": 1
   },
   "doi-xe-thu.css": {
-    "mau": 46,
+    "mau": 30,
     "chu": 5,
-    "bo": 14
+    "bo": 10
   },
   "doi-xe.css": {
-    "mau": 74,
+    "mau": 61,
     "chu": 5,
-    "bo": 18
+    "bo": 14
   },
   "khach.css": {
     "mau": 20
   },
   "may-chay.css": {
     "mau": 3,
-    "chu": 10,
-    "bo": 8,
-    "gay": 1
+    "chu": 9,
+    "bo": 4
   },
   "nguoi-dung.css": {
     "mau": 43,
@@ -81,34 +74,27 @@
     "bo": 4
   },
   "sheet-trip-queue-live.html": {
-    "mau": 10,
-    "bo": 1,
     "vien": 1
   },
   "so-khach-v7-live.html": {
     "mau": 2
   },
   "so-khach-v7-phone.css": {
-    "mau": 31,
-    "bo": 3
+    "mau": 21,
+    "bo": 2
   },
   "so-khach-v7-priority.css": {
     "mau": 43,
     "chu": 1,
-    "bo": 7,
-    "gay": 3
+    "bo": 7
   },
   "so-khach-v7-ps.css": {
     "mau": 16,
     "bo": 1
   },
-  "so-khach-v7-ui.js": {
-    "gay": 1
-  },
   "so-khach-v7.css": {
     "mau": 1,
-    "vien": 9,
-    "gay": 3
+    "vien": 9
   },
   "so-khach-v7.html": {
     "mau": 54,
@@ -130,19 +116,17 @@
     "gay": 1
   },
   "thu-chi.css": {
-    "mau": 23,
+    "mau": 17,
     "chu": 1,
-    "bo": 10,
-    "gay": 2
+    "bo": 6
   },
   "viec-can-lam.css": {
-    "mau": 103,
-    "chu": 2,
-    "bo": 10,
-    "gay": 2
+    "mau": 73,
+    "chu": 1,
+    "bo": 6
   },
   "zalo-chat.css": {
-    "mau": 13,
+    "mau": 12,
     "chu": 2,
     "bo": 13,
     "vien": 3

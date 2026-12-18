@@ -6,7 +6,7 @@
 (window.SoKhachV7LiveParts ??= {}).fee = ctx => {
   'use strict';
   const { root, model, api, escape, showNotice, redraw, submit } = ctx;
-  const vndText = value => value === null || value === undefined ? '–' : model.formatVnd(BigInt(value));
+  const vndText = value => value === null || value === undefined ? CongNoFormat.BLANK : model.formatVnd(BigInt(value));
   // Chuyến đang tích để thêm một khoản cho nhiều chuyến: ô tích và thanh việc làm chung của sổ (NUT-XOA-DONG-02,
   // so-khach-v7-row-act-ui.js); ở đây chỉ lấy các chuyến thêm phụ phí được.
   const selected = () => ctx.rowPicks({ fee: true });
@@ -73,7 +73,7 @@
       <ul>${rows}</ul><p class="fee-muted">Số dư đầu không đổi; phần chênh ghi ở Lịch sử.</p>`, 'Ghi', '.fee-yes');
   }
   const recountItem = (info, preview) => `<li><b>${escape(info.what)}</b>: Thành tiền đang là <b>${model.formatVnd(preview.beforeVnd)}</b> → <b>${model.formatVnd(preview.afterVnd)}</b>
-    (${preview.deltaVnd >= 0n ? '+' : ''}${model.formatVnd(preview.deltaVnd)})</li>`;
+    (${CongNoFormat.money(preview.deltaVnd, { sign: true })})</li>`;
   // Hộp hỏi một câu: trả true khi bấm nút ghi; Thôi, Esc hoặc bấm ra nền là false.
   function ask(body, yes, focus) {
     return new Promise(resolve => {
@@ -95,7 +95,7 @@
       confirmEl.onclick = event => {
         if (event.target.closest('.fee-yes')) close(true, `${yes} (${by(event)})`);
         else if (event.target.closest('.fee-no')) close(false, `Thôi (${by(event)})`);
-        else if (event.target === confirmEl) close(false, 'Thôi (bấm ra nền)');
+        // Hộp hỏi (CHUAN-GIAO-DIEN-01): bấm ra nền không làm gì.
       };
       // Esc chỉ đóng hộp hỏi: không lan lên document, nơi Esc đóng tiếp khung chi tiết nằm dưới.
       confirmEl.onkeydown = event => { if (event.key === 'Escape') { event.stopPropagation(); close(false, 'Thôi (Esc)'); } };
@@ -236,8 +236,8 @@
     const frozen = Boolean(info.blocked);
     const rows = info.lines.map(line => {
       const type = typeOf(line.fee_type_id);
-      const tags = (ctx.feeColumnIds.includes(Number(line.fee_type_id)) ? '<span class="fee-tag">cột riêng</span>' : '')
-        + (type?.kind === 'pass_through' ? '<span class="fee-tag pass">chi hộ</span>' : '');
+      const tags = (ctx.feeColumnIds.includes(Number(line.fee_type_id)) ? '<span class="fee-tag cn-tag is-info">cột riêng</span>' : '')
+        + (type?.kind === 'pass_through' ? '<span class="fee-tag cn-tag is-ok">chi hộ</span>' : '');
       if (frozen || line.id == null) return `<tr><td>${escape(type?.name ?? ctx.feeTypeName(line.fee_type_id))}${tags ? `<br>${tags}` : ''}</td><td class="num"><b>${vndText(line.amount_vnd)}</b></td><td>${escape(line.note ?? '')}</td><td></td></tr>`;
       const amount = editingLine === line.id
         ? `<input class="fee-line-amount" data-line="${line.id}" inputmode="numeric" value="${vndText(line.amount_vnd)}" aria-label="Số tiền mới">`
@@ -251,7 +251,7 @@
     return `<header><h2>Chi tiết phụ phí<small>${escape(info.what)}${info.date ? ` · ${escape(ctx.dateText(info.date))}` : ''}${info.unitPrice != null ? ` · đơn giá ${vndText(info.unitPrice)}` : ''}</small></h2><button type="button" class="fee-close">Đóng</button></header>
       <div class="fee-body">${typesError ? `<p class="fee-error">${escape(typesError)}</p>` : ''}${info.blocked ? `<p class="fee-info">${escape(info.blocked)}</p>` : ''}
         ${info.lines.length ? `<table class="fee-lines"><thead><tr><th>Loại</th><th class="num">Số tiền</th><th>Ghi chú</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="fee-muted">Chưa có khoản phụ phí nào.</p>'}
-        <div class="fee-sumline"><span>Tổng phụ phí</span><span>${total === null ? '–' : model.formatVnd(total)}</span></div>
+        <div class="fee-sumline"><span>Tổng phụ phí</span><span>${vndText(total)}</span></div>
         <div class="fee-sumline calc">${calcLine(info, total)}</div>
         ${frozen ? '' : addForm('Thêm')}</div>`;
   }

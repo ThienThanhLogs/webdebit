@@ -65,14 +65,16 @@ const SoKhachV7Model = (() => {
     return size > FEE_HIGH ? "large" : null;
   }
 
+  // Chữ số tiền của sổ đi qua ô tiền chung (CHUAN-GIAO-DIEN-01): số âm dấu trừ "−" (U+2212), số 0 là "0". Chưa có số ("—")
+  // do nơi gọi quyết vì hàm này chỉ nhận BigInt. Debit note gửi khách có hàm riêng của chứng từ, không qua đây.
   function formatVnd(amount) {
     if (typeof amount !== "bigint") throw new Error("Invalid VND amount");
-    const digits = (amount < 0n ? -amount : amount).toString();
-    return (amount < 0n ? "-" : "") + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return Fmt.money(amount);
   }
 
+  // Còn nợ: số 0 là "0" như mọi ô tiền (người dùng chốt 18/12/2026, "Đổi sang dấu trừ và 0"); trước đó hiện gạch.
   function formatOutstanding(amount) {
-    return amount === 0n ? "–" : formatVnd(amount);
+    return formatVnd(amount);
   }
 
   function parsePositiveVnd(text) {
@@ -422,11 +424,12 @@ const SoKhachV7Model = (() => {
 
   function parseSignedVnd(text) {
     if (typeof text !== "string") throw new Error("Invalid VND amount");
-    const match = /^([+-]?)(.+)$/.exec(text.trim());
+    // Nhận cả dấu trừ "−" (U+2212) mà ô tiền hiện ra, để chép số trên màn vào ô vẫn đọc được.
+    const match = /^([+\-\u2212]?)(.+)$/.exec(text.trim());
     if (!match) throw new Error("Invalid VND amount");
     const amount = parseVnd(match[2]);
     if (amount === 0n) throw new Error("Adjustment must be nonzero");
-    return match[1] === "-" ? -amount : amount;
+    return match[1] === "-" || match[1] === "\u2212" ? -amount : amount;
   }
 
   function planMonthAdjustment(book, { monthKey, amount, reason }) {
@@ -766,7 +769,7 @@ const SoKhachV7Model = (() => {
   const feeLinesText = (lines, nameOf) => (lines ?? []).map(line => `${nameOf(line.fee_type_id)} ${formatVnd(vnd(String(line.amount_vnd), true))}`).join(" + ");
   // Số phụ phí gõ tay: trống → null (chỉ ô cột riêng: xóa trắng); khác 0; dấu theo loại (feeSign ở so-khach-v7-phi-model.js); "domestic" là ô Nội địa.
   function parseFeeInput(text, sign, { allowBlank = false } = {}) {
-    const value = String(text ?? "").trim().replace(/\s+/g, "");
+    const value = String(text ?? "").trim().replace(/\s+/g, "").replace(/^\u2212/, "-");   // ô tiền hiện số âm bằng "−"
     if (!value) { if (allowBlank) return null; throw new Error("Nhập số tiền khác 0"); }
     let amount;
     try { amount = value.startsWith("-") ? -parseVnd(value.slice(1)) : parseVnd(value.replace(/^\+/, "")); }

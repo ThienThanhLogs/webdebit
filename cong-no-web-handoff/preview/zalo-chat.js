@@ -26,7 +26,8 @@
     if (Number.isNaN(ms)) return 'không rõ';
     return vnDay(ms) === vnDay(Date.now()) ? timeText(ms) : `${timeText(ms)} ${dayKey(ms)}`;
   };
-  const number = value => Number(value ?? 0).toLocaleString('vi-VN');
+  // Số đếm (tin, người, hội thoại): chưa có số là "—", không thành 0 (CHUAN-GIAO-DIEN-01).
+  const number = value => (value == null ? '—' : Number(value).toLocaleString('vi-VN'));
   // Kích thước tệp (không phải tiền): số nguyên phần mười MB để khỏi dùng số thực.
   const sizeText = bytes => {
     if (bytes >= 1048576) { const tenths = Math.round((bytes * 10) / 1048576); return `${Math.floor(tenths / 10)},${tenths % 10} MB`; }
@@ -308,7 +309,7 @@
     const e = plain ? String : esc;
     const book = linkedBooks().length > 1 || !linkedBooks().some(item => item.customer_id === row.customer_id)
       ? ` · sổ ${e(row.customer_name ?? row.customer_id)}` : '';
-    const status = row.status ? ` · ${STATUS[row.status] ?? e(row.status)}${row.status === 'missed' ? ` (đã trả ${full(row.paid_vnd ?? '0')})` : ''}` : '';
+    const status = row.status ? ` · ${STATUS[row.status] ?? e(row.status)}${row.status === 'missed' && row.paid_vnd != null ? ` (đã trả ${full(row.paid_vnd)})` : ''}` : '';
     const money = row.kind === 'note' ? `: ${e(row.note ?? '')}`
       : ` ${full(row.amount_vnd)} · ${row.kind === 'promise' ? 'hẹn' : 'ngày'} ${e(dateText(row.on_date))}`;
     return `${KIND[row.kind] ?? e(row.kind)}${money}${status}${book}`;
@@ -324,8 +325,9 @@
     const box = $('links');
     box.hidden = !links.ok || !state.selected;
     if (box.hidden) return;
-    const chips = linkedBooks().map(row => `<span class="chip"><a href="/so-khach-v7-live.html?customer=${encodeURIComponent(row.customer_id)}">`
-      + `${esc(row.customer_name)}</a><button type="button" class="chip-x" data-unlink="${esc(row.customer_id)}" aria-label="Bỏ gắn sổ ${esc(row.customer_name)}">×</button></span>`);
+    // Sổ đã gắn là viên đang áp (.cn-chip.is-applied): tên mở sổ, ✕ bỏ gắn (hỏi lý do).
+    const chips = linkedBooks().map(row => `<span class="cn-chip is-applied"><a href="/so-khach-v7-live.html?customer=${encodeURIComponent(row.customer_id)}">`
+      + `${esc(row.customer_name)}</a><button type="button" class="cn-chip-x" data-unlink="${esc(row.customer_id)}" aria-label="Bỏ gắn sổ ${esc(row.customer_name)}">✕</button></span>`);
     box.innerHTML = `${chips.length ? `Sổ: ${chips.join('')}` : '<span class="hint">Chưa gắn sổ.</span>'}`
       + `<button type="button" class="link-btn" data-open-link>${chips.length ? 'Gắn thêm sổ' : 'Gắn sổ'}</button>`;
   }
@@ -337,9 +339,37 @@
     box.scrollTop = top;
   }
 
-  // Hộp Đánh dấu: một mã yêu cầu cho mỗi lần mở, bấm Lưu lặp (mất mạng rồi bấm lại) không tạo hai dấu.
+  // Hộp nhập giữ nháp (CHUAN-GIAO-DIEN-01): Đóng hay Esc cất chữ đã gõ; mở lại đúng việc đó (cùng tin, cùng dấu, cùng sổ) thì chữ còn
+  // nguyên, có dòng "Nháp chưa ghi" và nút Xóa nháp. Ghi xong thì bỏ nháp; tải lại trang thì mất. Đang lưu thì Esc và Đóng không đóng hộp.
+  const drafts = new Map();                                   // khóa việc → { fields, key }
+  const fieldKey = field => (field.type === 'radio' ? `${field.name}=${field.value}` : field.name);
+  const formFields = form => [...form.querySelectorAll('input[name],select[name],textarea[name]')];
+  const readForm = form => Object.fromEntries(formFields(form).map(field => [fieldKey(field), field.type === 'radio' ? field.checked : field.value]));
+  const writeForm = (form, saved) => {
+    for (const field of formFields(form)) {
+      const key = fieldKey(field);
+      if (key in saved) { if (field.type === 'radio') field.checked = saved[key]; else field.value = saved[key]; }
+    }
+  };
+  const sameForm = (a, b) => Object.keys(b).every(key => a[key] === b[key]);
+  // Mỗi hộp nhập: khóa nháp đang mở, ảnh chụp hộp trống lúc mở, đã ghi xong chưa.
+  const inputBox = (dialog, form, onClose) => {
+    const box = { key: '', blank: null, done: false };
+    dialog.addEventListener('close', () => {
+      if (!box.key) return;
+      const now = readForm(form);
+      if (box.done || sameForm(now, box.blank)) drafts.delete(box.key); else drafts.set(box.key, { fields: now, ...onClose?.() });
+      box.key = '';
+    });
+    dialog.addEventListener('cancel', event => { if (dialog.querySelector('[type="submit"]')?.disabled) event.preventDefault(); });
+    return box;
+  };
+
+  // Hộp Đánh dấu: một mã yêu cầu cho mỗi lần mở, bấm Lưu lặp (mất mạng rồi bấm lại) không tạo hai dấu. Nháp giữ cả mã đó: mở lại nháp
+  // rồi bấm Lưu sau lần mất mạng vẫn chỉ một dấu.
   const markDialog = $('mark-dialog');
   let marking = null;
+  const markBox = inputBox(markDialog, $('mark-form'), () => ({ key: marking?.key }));
   const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
   function messageExcerpt(message) {
     const text = message.body_text || (message.media?.length ? '[Ảnh]' : `[${message.type_label}]`);
@@ -366,10 +396,12 @@
       if (!date.value || date.value > today()) date.value = marking?.message.timestamp_ms ? vnDay(marking.message.timestamp_ms) : today();
     }
   }
-  function openMark(id) {
+  function openMark(id, useDraft = true) {
     const message = state.messages.find(item => item.message_id === id);
     if (!message) return;
-    marking = { message, key: newKey() };
+    const draftKey = `danh-dau:${state.selected}:${id}`;
+    const draft = useDraft ? drafts.get(draftKey) : null;
+    marking = { message, key: draft?.key ?? newKey() };
     $('mark-form').reset();
     $('mark-quote').innerHTML = `<b>${esc(senderText(message))}</b> · ${esc(timeText(message.timestamp_ms))} ${esc(dayKey(message.timestamp_ms))}<br>${esc(messageExcerpt(message))}`;
     $('mark-error').hidden = true;
@@ -377,7 +409,10 @@
     $('mark-save').textContent = 'Lưu dấu';
     fillBooks();
     syncKind();
-    markDialog.showModal();
+    Object.assign(markBox, { key: draftKey, blank: readForm($('mark-form')), done: false });
+    if (draft) { writeForm($('mark-form'), draft.fields); syncKind(); }
+    $('mark-draft').hidden = !draft;
+    if (!markDialog.open) markDialog.showModal();
   }
   function markBody() {
     const form = new FormData($('mark-form'));
@@ -413,6 +448,7 @@
     errorBox.hidden = true;
     try {
       await post('/api/v7/marks', body);
+      markBox.done = true;
       markDialog.close();
       await loadMarks(state.selected);
       repaintKeep();
@@ -422,6 +458,7 @@
       // mới dưới khóa cũ (audit 19/11/2026, A08). Hiện dấu đã lưu; muốn đổi thì bỏ dấu đó và đánh dấu lại bằng khóa mới.
       if (error.code === 'IDEMPOTENCY_CONFLICT') {
         marking.key = newKey();
+        markBox.done = true;
         markDialog.close();
         try { await loadMarks(state.selected); repaintKeep(); } catch { /* danh sách dấu cũ vẫn hiện; tải lại trang để xem */ }
         $('subtitle').textContent = 'Lần bấm trước đã lưu dấu với nội dung cũ. Kiểm tra dấu trên tin; muốn sửa thì bỏ dấu rồi đánh dấu lại.';
@@ -475,15 +512,21 @@
 
   // Bỏ dấu, bỏ gắn: lý do bắt buộc, giữ vết như hủy phiếu.
   const reasonDialog = $('reason-dialog');
+  const reasonBox = inputBox(reasonDialog, $('reason-form'));
   let reasonAction = null;
-  function askReason(title, what, action) {
+  // `draftKey`: việc đang hỏi lý do ("bo-dau:12", "bo-gan:<group>:7"), để lý do gõ dở của việc này không hiện ở việc khác.
+  function askReason(title, what, action, draftKey, useDraft = true) {
     reasonAction = action;
     $('reason-title').textContent = title;
     $('reason-what').textContent = what;
     $('reason-text').value = '';
     $('reason-error').hidden = true;
     $('reason-save').disabled = false;
-    reasonDialog.showModal();
+    Object.assign(reasonBox, { key: draftKey, blank: readForm($('reason-form')), done: false, ask: [title, what, action, draftKey] });
+    const draft = useDraft ? drafts.get(draftKey) : null;
+    if (draft) writeForm($('reason-form'), draft.fields);
+    $('reason-draft').hidden = !draft;
+    if (!reasonDialog.open) reasonDialog.showModal();
   }
   async function saveReason(event) {
     event.preventDefault();
@@ -493,6 +536,7 @@
     $('reason-save').disabled = true;
     try {
       await reasonAction(reason);
+      reasonBox.done = true;
       reasonDialog.close();
     } catch (error) {
       $('reason-error').textContent = saveError(error, 'lưu');
@@ -507,7 +551,7 @@
       await post('/api/v7/marks/cancel', { id: row.id, reason });
       await loadMarks(state.selected);
       repaintKeep();
-    });
+    }, `bo-dau:${row.id}`);
   }
   function unlink(customer) {
     const row = linkedBooks().find(item => String(item.customer_id) === String(customer));
@@ -518,12 +562,27 @@
       paintLinks();
       paintList();
       repaintKeep();
-    });
+    }, `bo-gan:${state.selected}:${row.customer_id}`);
   }
 
   for (const dialog of [markDialog, linkDialog, reasonDialog]) {
-    dialog.addEventListener('click', event => { if (event.target.closest('[data-close]')) dialog.close(); });
+    dialog.addEventListener('click', event => {
+      if (event.target.closest('[data-close]') && !dialog.querySelector('[type="submit"]')?.disabled) dialog.close();
+    });
   }
+  // Xóa nháp: hộp về như lúc mới mở, khóa yêu cầu mới.
+  $('mark-draft').addEventListener('click', event => {
+    if (!event.target.closest('[data-clear-draft]')) return;
+    drafts.delete(markBox.key);
+    openMark(marking.message.message_id, false);
+    $('mark-form').querySelector('input:checked')?.focus();
+  });
+  $('reason-draft').addEventListener('click', event => {
+    if (!event.target.closest('[data-clear-draft]')) return;
+    drafts.delete(reasonBox.key);
+    askReason(...reasonBox.ask, false);
+    $('reason-text').focus();
+  });
   $('mark-form').addEventListener('change', event => { if (event.target.name === 'kind') syncKind(); });
   $('mark-form').addEventListener('submit', saveMark);
   $('mark-no-book').addEventListener('click', event => { if (event.target.closest('[data-open-link]')) openLink(); });

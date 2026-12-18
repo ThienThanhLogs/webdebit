@@ -23,12 +23,6 @@ globalThis.InboxTable = (() => {
     if (value <= 0n || value > 9223372036854775807n) throw Error('Giá phải lớn hơn 0 và trong giới hạn số tiền.');
     return value.toString();
   }
-  function million(value) {
-    if (value == null) return '—';
-    const n = BigInt(value), abs = n < 0n ? -n : n;
-    const rounded = (abs + 50000n) / 100000n;
-    return `${n < 0n ? '−' : ''}${(rounded / 10n).toLocaleString('vi-VN')}${rounded % 10n ? `,${rounded % 10n}` : ''}`;
-  }
   function millionInput(value) {
     const n = BigInt(value), fraction = (n % 1000000n).toString().padStart(6, '0').replace(/0+$/, '');
     return `${n / 1000000n}${fraction ? ',' + fraction : ''}`;
@@ -97,19 +91,24 @@ globalThis.InboxTable = (() => {
     const computing = data?.state === 'computing' ? `đang tính việc từ Sheet ${data.books_done ?? 0}/${data.books_total ?? '—'} sổ` : '';
     const errors = !data ? `<p class="inbox-error" role="alert">${esc(opts.failedText)} <button type="button" class="btn" data-inbox-retry>Thử lại</button></p>` : data.state === 'unavailable' ? '<p class="inbox-note warn">Chưa đọc được bản lấy từ Sheet. Bấm Làm mới để lấy lại; việc dưới đây có thể thiếu.</p>' : data.failed?.length ? `<p class="inbox-note warn">${data.failed.length} sổ chưa tính được, việc của các sổ này có thể thiếu.</p>` : '';
     const showFilters = list.length >= 5;
-    const chips = !showFilters ? '' : `<button type="button" class="filter-chip" data-filter="" aria-pressed="${!filter}">Tất cả</button>${groups.map(g => `<button type="button" class="filter-chip" data-filter="${g.key}" aria-pressed="${filter === g.key}" title="Số sổ có việc nhóm này · bấm để lọc"><span>${g.label}</span><b>${icon('book')}${list.filter(b => inFilter(b, g.key)).length}</b></button>`).join('')}`;
+    const chips = !showFilters ? '' : `<div class="cn-chips filter-chips" role="group" aria-label="Lọc theo nhóm việc"><button type="button" class="cn-chip filter-chip" data-filter="" aria-pressed="${!filter}">Tất cả</button>${groups.map(g => `<button type="button" class="cn-chip filter-chip" data-filter="${g.key}" aria-pressed="${filter === g.key}" title="Số sổ có việc nhóm này · bấm để lọc">${g.label}<span class="cn-count">${list.filter(b => inFilter(b, g.key)).length}</span></button>`).join('')}</div>`;
     const toggle = b => `data-open-book="${b.customer_id}" aria-expanded="${open === b.customer_id}" aria-controls="book-detail-${b.customer_id}"`;
-    const pill = (b, key, n, text, tone = '') => `<button type="button" class="work-pill ${tone}" data-open-book="${b.customer_id}" data-pill="${b.customer_id}:${key}" aria-expanded="${open === b.customer_id && [null, groupOf[key]].includes(opts.group ?? null)}" aria-controls="book-detail-${b.customer_id}" title="Bấm để mở đúng nhóm việc này của sổ"><strong>${n}</strong>${text}</button>`;
+    const pill = (b, key, n, text, tone = '') => `<button type="button" class="cn-chip work-pill ${tone}" data-open-book="${b.customer_id}" data-pill="${b.customer_id}:${key}" aria-expanded="${open === b.customer_id && [null, groupOf[key]].includes(opts.group ?? null)}" aria-controls="book-detail-${b.customer_id}" title="Bấm để mở đúng nhóm việc này của sổ">${n === '' ? '' : `<span class="cn-count${tone === 'danger' ? ' is-alert' : ''}">${n}</span>`}${text}</button>`;
     const cell = (b, key) => {
       const n = count(b, key); if (!n) return '';
       const words = { missing: 'chưa giá', removed: 'Sheet xóa', trips_new: 'mới', baseline: 'số dư', commodity: 'mặt hàng', transport: 'cảng/bộ', ps: 'phụ phí', text_diff: 'ô chữ' };
       return pill(b, key, ['baseline', 'commodity', 'transport'].includes(key) ? '' : n, words[key], key === 'removed' ? 'danger' : key === 'missing' ? 'warn' : '');
     };
     const columns = [['missing'], ['removed', 'checks', 'trips_new'], ['baseline', 'commodity', 'transport', 'ps', 'text_diff']];
-    const dim = i => !filter ? '' : (i === 0 ? 'money' : i === 1 ? 'trips' : 'setup') !== filter ? ' class="dimmed"' : ' class="focus"';
+    // Cột ngoài nhóm đang lọc nhạt đi (dimmed), cột của nhóm đang lọc có đầu xanh (focus); ô không có việc là is-blank (mẫu 2 ẩn ô trống).
+    const dim = (i, extra = '') => {
+      const own = filter ? ((i === 0 ? 'money' : i === 1 ? 'trips' : 'setup') !== filter ? 'dimmed' : 'focus') : '';
+      const all = [own, extra].filter(Boolean).join(' ');
+      return all ? ` class="${all}"` : '';
+    };
     const rows = shown.map(b => {
       const detail = open === b.customer_id ? `<tr class="work-detail" id="book-detail-${b.customer_id}"><td colspan="5">${detailHtml(b, details?.get(b.customer_id), opts)}</td></tr>` : '';
-      return `<tr class="work-row${open === b.customer_id ? ' expanded' : ''}${count(b, 'removed') ? ' has-removed' : ''}" data-book="${b.customer_id}"><th scope="row"><button class="book-name" type="button" ${toggle(b)} title="Bấm để xử lý việc của ${esc(label(b))} ngay tại đây">${esc(label(b))}</button></th>${columns.map((keys, i) => `<td${dim(i)}><div class="cell-pills">${keys.map(key => key === 'checks' ? count(b, 'trips_check') + count(b, 'pending') ? pill(b, 'checks', count(b, 'trips_check') + count(b, 'pending'), 'cần xem', 'warn') : '' : cell(b, key)).join('')}</div></td>`).join('')}<td><button class="row-toggle" type="button" ${toggle(b)} aria-label="${open === b.customer_id ? 'Đóng' : 'Xử lý'} sổ ${esc(label(b))}">${icon(open === b.customer_id ? 'up' : 'down', 16)}</button></td></tr>${detail}`;
+      return `<tr class="work-row${open === b.customer_id ? ' expanded' : ''}${count(b, 'removed') ? ' has-removed' : ''}" data-book="${b.customer_id}"><th scope="row" class="cn-pin"><button class="book-name" type="button" ${toggle(b)} title="Bấm để xử lý việc của ${esc(label(b))} ngay tại đây">${esc(label(b))}</button></th>${columns.map((keys, i) => { const pills = keys.map(key => key === 'checks' ? count(b, 'trips_check') + count(b, 'pending') ? pill(b, 'checks', count(b, 'trips_check') + count(b, 'pending'), 'cần xem', 'warn') : '' : cell(b, key)).join(''); return `<td${dim(i, pills ? '' : 'is-blank')}><div class="cell-pills">${pills}</div></td>`; }).join('')}<td class="is-key cn-pin-end"><button class="row-toggle" type="button" ${toggle(b)} aria-label="${open === b.customer_id ? 'Đóng' : 'Xử lý'} sổ ${esc(label(b))}">${icon(open === b.customer_id ? 'up' : 'down', 16)}</button></td></tr>${detail}`;
     }).join('');
     // QT-02: dòng Cộng chỉ cộng các sổ đang xem. Loại việc có ở sổ khác mà bộ lọc này không có thì ghi 0, không bỏ trống.
     const totalCount = (key, rows = shown) => rows.reduce((sum, b) => sum + (key === 'checks' ? count(b, 'trips_check') + count(b, 'pending') : count(b, key)), 0);
@@ -118,15 +117,15 @@ globalThis.InboxTable = (() => {
       if (!n && !totalCount(key, list)) return '';
       return `${n} ${{ missing: 'chưa giá', removed: 'Sheet xóa', checks: 'cần xem', trips_new: 'mới', baseline: 'số dư đầu', commodity: 'mặt hàng', transport: 'cảng/bộ', ps: 'phụ phí', text_diff: 'ô chữ' }[key]}`;
     };
-    const foot = showFilters ? `<tfoot><tr><th scope="row">${filter ? `Cộng ${shown.length} sổ đang xem` : 'Cộng'}</th>${columns.map((keys, i) => `<td${dim(i)}>${keys.map(footPart).filter(Boolean).join(' · ')}</td>`).join('')}<td></td></tr></tfoot>` : '';
-    const table = shown.length ? `<div class="work-scroll"><table class="work-table"><thead><tr><th scope="col">Khách</th>${['Giá chuyến', 'Chuyến cần xử lý', 'Thiết lập sổ'].map((text, i) => `<th scope="col"${dim(i)}>${text}</th>`).join('')}<th scope="col"><span class="sr-only">Mở</span></th></tr></thead><tbody>${rows}</tbody>${foot}</table></div>` : `<p class="empty">${icon('check', 28)}${filter ? 'Không có sổ nào có việc loại này.' : partial ? 'Đang chờ đủ dữ liệu để tính việc.' : 'Hôm nay không còn việc.'}</p>`;
+    const foot = showFilters ? `<tfoot><tr><th scope="row" class="cn-pin">${filter ? `Cộng ${shown.length} sổ đang xem` : 'Cộng'}</th>${columns.map((keys, i) => `<td${dim(i)}>${keys.map(footPart).filter(Boolean).join(' · ')}</td>`).join('')}<td class="cn-pin-end"></td></tr></tfoot>` : '';
+    const table = shown.length ? `<div class="cn-table-wrap work-scroll"><table class="cn-table is-stack work-table"><thead><tr><th scope="col" class="cn-pin">Khách</th>${['Giá chuyến', 'Chuyến cần xử lý', 'Thiết lập sổ'].map((text, i) => `<th scope="col"${dim(i)}>${text}</th>`).join('')}<th scope="col" class="is-key cn-pin-end"><span class="sr-only">Mở</span></th></tr></thead><tbody>${rows}</tbody>${foot}</table></div>` : `<p class="empty">${icon('check', 28)}${filter ? 'Không có sổ nào có việc loại này.' : partial ? 'Đang chờ đủ dữ liệu để tính việc.' : 'Hôm nay không còn việc.'}</p>`;
     const textCount = totalCount('text_diff', list);
     const textNote = textCount ? `<p class="inbox-note">Lệch chữ: ${textCount} chỗ ở ${list.filter(b => b.text_diff > 0).length} sổ. Không đụng tiền; ${data?.auto?.text_enabled ? 'máy lấy theo Sheet ở lượt tính tới.' : 'máy chưa bật tự lấy theo Sheet.'}</p>` : '';
     const shared = showFilters ? list.filter(b => groups.filter(g => inFilter(b, g.key)).length > 1).length : 0;
     const don = `<section class="inbox work-card" aria-labelledby="h-inbox"><div class="work-toolbar"><h2 id="h-inbox" class="band-count">${total}</h2>${chips}</div><p class="dc-lead">Việc còn dở trên từng sổ web.${shared ? ` Có ${shared} sổ nằm ở hơn một nhóm, nên số sổ của ba nhóm cộng lại nhiều hơn ${list.length}.` : ''}</p>${opts.actionHtml ?? ''}${opts.undoHtml ?? ''}${table}${textNote}</section>`;
     // WEB-CHINH-01: dòng đầu nói Sheet sổ nợ đã thôi dùng (ngày từ file đánh dấu), kèm cờ đang tính và đang cập nhật.
     const since = /^\d{4}-\d{2}-\d{2}$/.test(sheetOff ?? '') ? ` từ ${sheetOff.slice(8, 10)}/${sheetOff.slice(5, 7)}/${sheetOff.slice(0, 4)}` : '';
-    const status = `<section class="viec-status" aria-label="Sheet sổ nợ"><div class="status-line"><i aria-hidden="true"></i><strong>Sheet sổ nợ đã thôi dùng${esc(since)}</strong><span>Web là sổ chính. Máy không còn so hay chép từ Sheet sổ nợ.</span>${computing ? `<span class="computing">${esc(computing)}</span>` : ''}${opts.stale ? '<span class="muted refreshing" role="status">Đang cập nhật…</span>' : ''}</div></section>`;
+    const status = `<section class="viec-status" aria-label="Sheet sổ nợ"><div class="status-line"><strong class="cn-tag is-ok">Sheet sổ nợ đã thôi dùng${esc(since)}</strong><span>Web là sổ chính. Máy không còn so hay chép từ Sheet sổ nợ.</span>${computing ? `<span class="cn-tag is-warning computing">${esc(computing)}</span>` : ''}${opts.stale ? '<span class="muted refreshing" role="status">Đang cập nhật…</span>' : ''}</div></section>`;
     return `${status}${errors}${opts.notice ? (opts.notice.warn ? `<p class="inbox-result warn" role="alert">${esc(opts.notice.text)}</p>` : `<p class="inbox-result" role="status">${icon('check', 18)}${esc(opts.notice)}</p>`) : ''}${opts.gone && open === null ? `<p class="inbox-result warn" role="status">${esc(opts.gone)}</p>` : ''}<div class="viec-panel">${don}</div>`;
   }
   function detailHtml(book, ledger, opts) {
@@ -144,7 +143,7 @@ globalThis.InboxTable = (() => {
     // `more.cls`: lớp thêm cho dòng (hàng tuyến, chuyến trong tuyến); `more.dateText`: chữ ở cột ngày thay cho ngày của dòng.
     const item = (obj, date, desc, amount, buttons, key = '', more = {}) => {
       const pending = action?.rowKey === key;
-      return `<li class="${[pending ? 'pending-action' : key && key === opts.row ? 'is-seen' : '', more.cls ?? ''].join(' ').trim()}"${key ? ` data-detail-key="${esc(key)}"` : ''}><b title="${esc(obj)}">${esc(obj)}</b><span>${esc(more.dateText ?? day(date))}</span><span class="detail-description${pending ? ' action-description' : ''}" title="${esc(pending ? action.text : desc)}">${pending ? `<span id="h-action">${esc(action.inlineText ?? action.text)}</span>` : `${esc(desc)}${more.note ?? ''}`}</span><b class="money" title="${amount == null ? '' : esc(F.full(amount))}">${amount == null ? '' : `${more.signed && BigInt(amount) > 0n ? '+' : ''}${million(amount)} tr`}</b><div class="detail-actions">${pending ? `${action.path ? btn(action.unknown ? 'Thử lại' : 'Xác nhận', 'data-action-write', 'primary') : ''}${action.unknown ? '' : btn('Thôi', 'data-action-cancel')}` : buttons}</div>${pending && action.reasonRequired ? `<label class="review-reason">Lý do kết luận <input data-action-reason maxlength="500" required aria-label="Lý do kết luận ${esc(obj)}" value="${esc(action.body.reason)}"${action.unknown ? ' disabled' : ''}></label>` : ''}${pending && action.error ? `<p class="row-error" role="alert">${esc(action.error)}</p>` : ''}${pending && action.lines?.length ? `<ul class="action-lines">${action.lines.map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : ''}</li>`;
+      return `<li class="${[pending ? 'pending-action' : key && key === opts.row ? 'is-seen' : '', more.cls ?? ''].join(' ').trim()}"${key ? ` data-detail-key="${esc(key)}"` : ''}><b title="${esc(obj)}">${esc(obj)}</b><span>${esc(more.dateText ?? day(date))}</span><span class="detail-description${pending ? ' action-description' : ''}" title="${esc(pending ? action.text : desc)}">${pending ? `<span id="h-action">${esc(action.inlineText ?? action.text)}</span>` : `${esc(desc)}${more.note ?? ''}`}</span>${amount == null ? '<b class="money"></b>' : F.moneyHtml(amount, { unit: true, sign: Boolean(more.signed), pending: Boolean(more.pending), tag: 'b', cls: 'money' })}<div class="detail-actions">${pending ? `${action.path ? btn(action.unknown ? 'Thử lại' : 'Xác nhận', 'data-action-write', 'primary') : ''}${action.unknown ? '' : btn('Thôi', 'data-action-cancel')}` : buttons}</div>${pending && action.reasonRequired ? `<label class="review-reason">Lý do kết luận <input data-action-reason maxlength="500" required aria-label="Lý do kết luận ${esc(obj)}" value="${esc(action.body.reason)}"${action.unknown ? ' disabled' : ''}></label>` : ''}${pending && action.error ? `<p class="row-error" role="alert">${esc(action.error)}</p>` : ''}${pending && action.lines?.length ? `<ul class="action-lines">${action.lines.map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : ''}</li>`;
     };
     const list = rows => rows.length ? `<ul class="detail-items">${rows.join('')}</ul>` : '';
     const section = (label, rows, hint, tone = '', { countText = null, body = null, after = '' } = {}) => rows.length ? `<section class="detail-group ${tone}"><h3 tabindex="-1"><i></i>${label}<span>${countText ?? `${rows.length} ${{ 'Thiết lập sổ': 'việc' }[label] ?? 'chuyến'}`}</span><small>· ${hint}</small></h3>${body ?? list(rows)}${after}</section>` : '';
@@ -197,7 +196,7 @@ globalThis.InboxTable = (() => {
     const routeCount = groups.length + missingTrips.length - grouped.size;
     const missingCount = `${missingTrips.length} chuyến${groups.length ? ` · ${routeCount} tuyến` : ''}`;
     const pending = (ledger.trips ?? []).filter(r => r.status === 'pending_review').map(r => item(r.container, r.event_date, r.review_reason || 'Nghi trùng, chưa cộng vào nợ', r.unit_price_vnd == null ? null : SoKhachV7Model.tripAmount({ unitPriceVnd: r.unit_price_vnd, otherFeeVnd: r.other_fee_vnd, container: r.container, status: 'confirmed' }).amountVnd?.toString(),
-      r.editable === true ? `${btn(r.unit_price_vnd == null ? 'Đúng, giữ' : 'Đúng, tính nợ', `data-command="confirm" data-trip="${r.id}"`)}${btn('Trùng, bỏ', `data-command="reject" data-trip="${r.id}"`)}` : link('Mở trong sổ', tripAt(r)), `review:${r.id}`));
+      r.editable === true ? `${btn(r.unit_price_vnd == null ? 'Đúng, giữ' : 'Đúng, tính nợ', `data-command="confirm" data-trip="${r.id}"`)}${btn('Trùng, bỏ', `data-command="reject" data-trip="${r.id}"`)}` : link('Mở trong sổ', tripAt(r)), `review:${r.id}`, { pending: true }));
     // Chuyến bộ (NGUON-CHUYEN-01): dòng của sheet_road mang sẵn `message`; máy đưa vào sổ, người mở sổ khi vướng.
     // TEN-MAT-HANG-01 (B3–B4): chuyến giữ ở sổ này vì booking ghi mặt hàng khác; sổ gợi ý theo dấu vân, bấm thì web nhớ tên cho sổ đó.
     const remember = r => `<select class="inline-price" data-remember-book="${r.source_fingerprint}" aria-label="Sổ gợi ý cho chuyến ${esc(r.container)}">${r.suggested_books.map(c => `<option value="${c.id}" title="${esc(c.reasons.join(', ') || 'cùng mặt hàng')}">${esc(c.name)} · ${esc(c.commodity)}</option>`).join('')}</select>${btn('Vào sổ, nhớ tên', `data-remember-trip="${r.source_fingerprint}"`)}${r.closable ? closeBtn('trip', r.source_fingerprint) : ''}`;
@@ -229,10 +228,10 @@ globalThis.InboxTable = (() => {
       const total = r.web_total ?? (r.before ?? []).reduce((sum, line) => sum + BigInt(line.amount_vnd), 0n).toString();
       return item(r.container || 'Dòng phụ phí', r.event_date ?? r.date, 'Đã tính trong sổ, chỉ chia lại đúng loại phí', total, psButtons(r), psKey(r, i));
     });
-    // Dấu + chỉ cho khoản lệch (sổ thiếu so với bảng chi phí); khoản chưa tính thì số là cả khoản, chữ "Chưa tính khách" đã nói rõ (kiểm thử 18/12/2026, VC-1).
+    // Dấu + chỉ cho khoản lệch (sổ thiếu so với bảng chi phí); khoản chưa tính khách thì số là cả khoản, hiện chữ nhạt không dấu +, như Sổ khách (CHUAN-GIAO-DIEN-01).
     const psReview = (ledger.ps_fees?.review ?? []).map((r, i) => item(r.container || 'Dòng phụ phí', r.event_date ?? r.date, psText(r),
       ['WEB_NO_FEE', 'TOTAL_DIFF'].includes(r.status) && r.ps_total != null ? (BigInt(r.ps_total) - BigInt(r.web_total ?? 0)).toString() : null, psButtons(r), psKey(r, i),
-      { signed: r.status === 'TOTAL_DIFF' }));
+      { signed: r.status === 'TOTAL_DIFF', pending: r.status === 'WEB_NO_FEE' }));
     const setup = [book.baseline ? item('Số dư đầu kỳ', null, 'Chưa có · đối chiếu sổ gốc rồi nhập', null, link('Mở sổ để nhập')) : '', book.commodity ? item('Mặt hàng', null, 'Chưa gán mặt hàng chính của sổ', null, `<select class="inline-price" data-commodity="${book.customer_id}" aria-label="Mặt hàng của sổ"><option value="">Chọn mặt hàng</option>${['Sầu riêng', 'Thanh long', 'Chuối', 'Mít', 'Dừa'].map(name => `<option>${name}</option>`).join('')}</select>${btn('Lưu', 'data-save-commodity')}`, 'commodity') : '',
       book.transport ? item('Cảng/bộ', null, 'Sổ sầu riêng chưa rõ đi cảng hay đi bộ', null, `<select class="inline-price" data-transport="${book.customer_id}" aria-label="Cảng hay bộ của sổ"><option value="">Chọn cảng/bộ</option><option value="CANG">Cảng</option><option value="BO">Bộ</option></select>${btn('Lưu', 'data-save-transport')}`, 'transport') : ''].filter(Boolean);
     // ponytail: phụ phí và số dư đầu chưa có lệnh xử lý tại dòng; hai nhóm này mở đúng chỗ trong sổ thật.
@@ -269,5 +268,5 @@ globalThis.InboxTable = (() => {
   }
   // Tổng nợ sau khi một khoản `before` thành `after` (chuỗi VND nguyên), cho câu xác nhận "nợ trước → sau".
   const changePreview = (total, before, after) => (BigInt(total) - BigInt(before) + BigInt(after)).toString();
-  return { render, books, count, inFilter, groupOf, parseMillions, million, millionInput, priceGroups, bookingHint, groupBooking, icon, changePreview };
+  return { render, books, count, inFilter, groupOf, parseMillions, millionInput, priceGroups, bookingHint, groupBooking, icon, changePreview };
 })();

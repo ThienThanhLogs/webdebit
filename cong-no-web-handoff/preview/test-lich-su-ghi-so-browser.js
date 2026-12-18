@@ -71,12 +71,12 @@ if (process.argv.includes('--preview')) {
     await page.locator('.act-table').waitFor();
     assert.equal(await page.title(), 'Công nợ HTH · Lịch sử ghi sổ');
     assert.equal((await page.locator('.app-nav nav a.active').innerText()).split('\n')[0], 'Lịch sử');   // nhãn menu ngắn để tám mục lọt khung 560; tên đủ ở tiêu đề trang
-    assert.deepEqual((await page.locator('.act-table thead th').allInnerTexts()).slice(0, 6), ['Giờ', 'Người làm', 'Sổ', 'Việc', 'Chi tiết', 'Ghi chú']);
+    assert.deepEqual((await page.locator('.act-table thead th').allInnerTexts()).slice(0, 6), ['Sổ', 'Giờ', 'Người làm', 'Việc', 'Chi tiết', 'Ghi chú']);
     assert.deepEqual((await page.locator('.act-group-title').allInnerTexts()).map(text => text.replace(/\s+/g, ' ')), ['Chuyến 1', 'Thu tiền 2', 'Giá và phụ phí 1']);
     const cells = async group => page.locator(`[data-act-group="${group}"] tr:not(.act-group-head)`).first().locator('td,th').allInnerTexts();
-    assert.deepEqual((await cells('chuyen')).slice(0, 6), ['09:05', 'Máy', 'Mẫu An Phát', 'Dán lô chuyến', '2 chuyến: MAUU0000002 (05/11/2026) · MAUU0000004 (05/11/2026)', 'Chuyến đồng bộ']);
-    assert.deepEqual((await cells('thu')).slice(0, 4), ['10:40', 'Kế toán', 'Mẫu Phú Gia', 'Ghi phiếu thu']);
-    assert.deepEqual((await cells('gia')).slice(0, 5), ['09:50', 'Máy', 'Mẫu Phú Gia', 'Sửa giá', 'Chuyến MAUU0000003 · Đơn giá: – → 42.000.000']);
+    assert.deepEqual((await cells('chuyen')).slice(0, 6), ['Mẫu An Phát', '09:05', 'Máy', 'Dán lô chuyến', '2 chuyến: MAUU0000002 (05/11/2026) · MAUU0000004 (05/11/2026)', 'Chuyến đồng bộ']);
+    assert.deepEqual((await cells('thu')).slice(0, 4), ['Mẫu Phú Gia', '10:40', 'Kế toán', 'Ghi phiếu thu']);
+    assert.deepEqual((await cells('gia')).slice(0, 5), ['Mẫu Phú Gia', '09:50', 'Máy', 'Sửa giá', 'Chuyến MAUU0000003 · Đơn giá: — → 42.000.000']);
     assert.equal(await page.locator('.act-table a').first().getAttribute('href'), '/so-khach-v7-live.html?customer=1');
     // Máy theo Sheet và máy theo bảng giá cùng là "Máy"; mỗi người một nút, nhiều việc lên trước rồi theo tên.
     assert.deepEqual(await chipTexts(page), ['Tất cả 4', 'Máy 2', 'Kế toán 1', 'Thu 1']);
@@ -89,12 +89,13 @@ if (process.argv.includes('--preview')) {
 
     await page.locator('[data-act-filter="nguoi:thu.ke@example.test"]').click();
     assert.equal(await rows(page).count(), 1);
-    assert.match(await rows(page).innerText(), /Thu[\s\S]*Mẫu An Phát[\s\S]*PH-007/);
+    assert.match(await rows(page).innerText(), /Mẫu An Phát[\s\S]*Thu[\s\S]*PH-007/);
     assert.equal(await page.evaluate(() => document.activeElement?.dataset.actFilter), 'nguoi:thu.ke@example.test', 'vẽ lại vẫn giữ tiêu điểm ở nút vừa bấm');
     await page.locator('[data-act-filter="may"]').click();
     assert.equal(await rows(page).count(), 2);
     await page.locator('[data-act-filter="all"]').click();
     assert.equal(await rows(page).count(), 4);
+    assert.equal(await page.locator('.ls-note').count(), 0, 'không lọc, không tìm, ngày tải đủ thì không có dòng số kết quả');
   }));
 
   // LS-01 (audit 17/12/2026): máy lặp cùng một việc thì gom, việc của người luôn hiện đủ; tìm thì không gom.
@@ -144,7 +145,7 @@ if (process.argv.includes('--preview')) {
       await page.locator('.ls-state', { hasText: 'Ngày này không có việc nào của người đang lọc.' }).waitFor();
       assert.deepEqual(await chipTexts(page), ['Tất cả 1', 'Máy 0', 'Kế toán 1', 'Thu 0']);
       await page.locator('[data-act-filter="all"]').click();
-      assert.match(await rows(page).innerText(), /15:00[\s\S]*Kế toán[\s\S]*Mẫu Đông Á[\s\S]*Hủy phiếu\tPH-002: 1\.000\.000 đ\tLý do hủy: ghi trùng/);
+      assert.match(await rows(page).innerText(), /Mẫu Đông Á[\s\S]*15:00[\s\S]*Kế toán[\s\S]*Hủy phiếu\tPH-002: 1\.000\.000 đ\tLý do hủy: ghi trùng/);
       assert.equal(new URL(page.url()).searchParams.get('ngay'), '2026-11-03');
       await page.reload();
       await page.locator('.act-table').waitFor();
@@ -179,8 +180,19 @@ if (process.argv.includes('--preview')) {
       assert.equal(await rows(page).count(), 1);
       assert.equal(await page.locator('.ls-note').innerText(), '1 kết quả · tìm trong 2/2.203 việc mới nhất của ngày');
       const size = await page.evaluate(() => ({ side: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        table: (box => box.scrollWidth > box.clientWidth)(document.querySelector('.act-scroll')) }));
+        table: (box => box.scrollWidth > box.clientWidth)(document.querySelector('.cn-table-wrap')) }));
       assert.deepEqual(size, { side: 0, table: true }, 'bảng cuộn trong hộp của nó, trang không cuộn');
+      // Cột Sổ ghim cả đầu cột lẫn các dòng: cuộn hết sang phải vẫn đứng ở mép trái khung (spec mục 6, điểm 8).
+      const pinned = await page.evaluate(() => {
+        const wrap = document.querySelector('.cn-table-wrap');
+        wrap.scrollLeft = wrap.scrollWidth;
+        const edge = wrap.getBoundingClientRect().left;
+        return [...document.querySelectorAll('.act-table thead th:first-child, .act-table tbody th.act-book')].map(node => Math.round(node.getBoundingClientRect().left - edge));
+      });
+      assert.ok(pinned.length >= 2 && pinned.every(offset => offset === 0), `cột Sổ đứng yên khi cuộn ngang: ${pinned}`);
+      await page.locator('#find').fill('');
+      await page.locator('[data-act-filter="nguoi:lan@example.test"]').click();
+      assert.equal(await page.locator('.ls-note').innerText(), '2 kết quả · lọc trong 2/2.203 việc mới nhất của ngày', 'đang lọc trong ngày bị cắt thì cũng nói số kết quả (CHUAN-GIAO-DIEN-01)');
       await page.locator('#find').fill('xyz');
       assert.equal(await page.locator('.ls-state').innerText(), 'Không có việc nào khớp “xyz” trong 2/2.203 việc mới nhất.');
     }, { width: 800, height: 900 });
@@ -196,12 +208,12 @@ if (process.argv.includes('--preview')) {
     await page.locator('.act-table').waitFor();
     const layout = await page.evaluate(() => ({
       side: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      wrap: [...document.querySelectorAll('.act-scroll')].every(el => el.scrollWidth <= el.clientWidth),
+      wrap: [...document.querySelectorAll('.cn-table-wrap')].every(el => el.scrollWidth <= el.clientWidth),
       outside: [...document.querySelectorAll('.act-table .act-label, .act-table .act-what, .act-table .act-open a')]
         .filter(el => el.getBoundingClientRect().right > innerWidth).length,
     }));
     assert.deepEqual(layout, { side: 0, wrap: true, outside: 0 });
-    assert.match(await page.locator('[data-act-group="chuyen"] tr:not(.act-group-head)').first().innerText(), /09:05[\s\S]*Máy[\s\S]*Mẫu An Phát[\s\S]*Dán lô chuyến[\s\S]*2 chuyến: MAUU0000002/);
+    assert.match(await page.locator('[data-act-group="chuyen"] tr:not(.act-group-head)').first().innerText(), /Mẫu An Phát[\s\S]*09:05[\s\S]*Máy[\s\S]*Dán lô chuyến[\s\S]*2 chuyến: MAUU0000002/);
   }, { width: 390, height: 844 }));
 
   test('QUYEN-01: người dùng mở được trang, menu có mục Lịch sử và Hỏi đáp, không có Quản trị', async () => withPage({ role: 'user' }, async page => {

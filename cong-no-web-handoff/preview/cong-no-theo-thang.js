@@ -31,12 +31,14 @@
   const { esc, commodityText, monthTag } = F;
   const vnd = F.toBig;
   const fmt = value => F.full(typeof value === 'bigint' ? value : vnd(String(value)));
-  const signed = value => value == null ? '—' : F.full(typeof value === 'bigint' ? value : vnd(value));
+  // Số đứng một mình (ngăn kéo): đủ từng đồng kèm " đ"; chưa có số là "—" (CHUAN-GIAO-DIEN-01).
+  const signed = value => F.money(value ?? null, { unit: true });
   // Audit UX 31/10/2026 (P0-6): ô, cột tổng và dòng tổng ghi số triệu đồng không kèm đơn vị (không còn "tr");
   // Đơn vị "(triệu đồng)" ghi một lần ở tiêu đề cột Khách, cùng dòng để tiêu đề một dòng (THEO-THANG-GON-01), cho 12 cột tháng vừa màn 1280 không cuộn ngang.
+  // Số âm (khách trả trước, tháng trả thừa) dùng dấu trừ "−0,02" như mọi màn; số 0 là "0" nhạt (người dùng chốt 18/12/2026: "Đổi sang dấu trừ và 0").
   const inMillions = value => F.millions(value);
-  // Chuẩn kế toán: số âm (khách trả trước, tháng trả thừa) ghi trong ngoặc "(0,02)", không dùng dấu trừ hay chữ "dư".
-  const signedMillions = value => (value < 0n ? '(' + inMillions(-value) + ')' : inMillions(value));
+  const millionsCell = (value, cls = '', title = '') => '<td class="' + esc([cls, value === 0n ? 'cn-money is-zero' : 'cn-money'].filter(Boolean).join(' ')) + '"'
+    + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(inMillions(value)) + '</td>';
   const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
   const yearTotal = customer => vnd(customer.total_year_vnd);
   const allTotal = customer => vnd(customer.total_all_vnd);
@@ -109,14 +111,14 @@
     const value = monthValue(customer, month);
     const attrs = 'data-id="' + esc(customer.customer_id) + '" data-month="' + month + '" type="button" title="' + esc(fmt(value < 0n ? -value : value)) + (value < 0n ? ' trả thừa' : '') + '"';
     if (value === 0n) return '<td class="' + monthClass(month) + '"></td>';
-    if (value < 0n) return '<td class="' + monthClass(month) + '"><button class="cell-btn neg money" ' + attrs + '>' + esc(signedMillions(value)) + '</button></td>';
+    if (value < 0n) return '<td class="' + monthClass(month) + '"><button class="cell-btn neg money" ' + attrs + '>' + esc(inMillions(value)) + '</button></td>';
     const step = F.heatStep(value);
     return '<td class="' + monthClass(month) + '"><button class="cell-btn money" ' + attrs + ' style="background:var(--heat-' + step + ');color:' + (step >= 5 ? '#fff' : 'var(--ink)') + '">' + esc(inMillions(value)) + '</button></td>';
   }
 
+  // Cột Mọi năm là cột kết quả: ghim mép phải khi bảng cuộn ngang (.cn-pin-end).
   function totalCell(value, cls) {
-    if (value === 0n) return '<td class="tot ' + cls + ' muted">—</td>';
-    return '<td class="tot ' + cls + (value < 0n ? ' neg' : '') + '" title="' + esc(fmt(value < 0n ? -value : value)) + '">' + esc(signedMillions(value)) + '</td>';
+    return millionsCell(value, 'tot ' + cls + (cls === 'all' ? ' cn-pin-end' : '') + (value < 0n ? ' neg' : ''), value === 0n ? '' : fmt(value));
   }
 
   function renderSummary(data) {
@@ -146,14 +148,14 @@
   // Dòng Phải thu cột Mọi năm bằng đúng số Còn phải thu ở dải đầu khi không lọc.
   function footRows(rows) {
     if (!rows.length) return '';
-    const cell = value => '<td title="' + esc(fmt(value)) + '">' + (value === 0n ? '—' : esc(signedMillions(value))) + '</td>';
+    const cell = (value, index) => millionsCell(value, index === 13 ? 'cn-pin-end' : '', fmt(value));
     const sums = list => [...MONTHS.map(month => F.sum(list.map(customer => monthValue(customer, month)))),
       F.sum(list.map(customer => customer.total_year_vnd)), F.sum(list.map(customer => customer.total_all_vnd))].map(cell).join('');
     const prepaid = rows.filter(customer => allTotal(customer) < 0n);
-    if (!prepaid.length) return '<tr class="net"><td class="khach">Tổng ' + rows.length + ' khách</td>' + sums(rows) + '</tr>';
+    if (!prepaid.length) return '<tr class="net"><td class="khach cn-pin">Tổng ' + rows.length + ' khách</td>' + sums(rows) + '</tr>';
     const owing = rows.filter(customer => allTotal(customer) >= 0n);
     // Dòng ròng dính đáy chỉ in nhãn (một dòng vừa cột Khách kể cả font rộng); số khách ở chữ rê chuột và ở dải tổng (THEO-THANG-GON-01).
-    const label = (text, count, full, shown = true) => '<td class="khach" title="' + esc(full + ' · ' + count + ' khách') + '">' + text + (shown ? ' <small>' + count + ' khách</small>' : '') + '</td>';
+    const label = (text, count, full, shown = true) => '<td class="khach cn-pin" title="' + esc(full + ' · ' + count + ' khách') + '">' + text + (shown ? ' <small>' + count + ' khách</small>' : '') + '</td>';
     return '<tr class="sub">' + label('Phải thu', owing.length, 'Phải thu khách hàng') + sums(owing) + '</tr>'
       + '<tr class="sub">' + label('Trừ: trả trước', prepaid.length, 'Trừ: khách trả trước') + sums(prepaid) + '</tr>'
       + '<tr class="net">' + label('Còn phải thu ròng', rows.length, 'Còn phải thu ròng', false) + sums(rows) + '</tr>';
@@ -190,22 +192,22 @@
       return value === 0n ? '<i></i>' : value < 0n ? '<i class="neg"></i>' : '<i style="background:var(--heat-' + F.heatStep(value) + ')"></i>';
     }).join('');
     const out = outside === 0n ? '' : '<div class="pl-month pl-out"><span>' + (state.year === currentYear ? 'Trước ' : 'Ngoài năm ') + state.year + '</span><b'
-      + (outside < 0n ? ' class="neg"' : '') + '>' + esc(signedMillions(outside)) + '</b></div>';
+      + (outside < 0n ? ' class="neg"' : '') + '>' + esc(inMillions(outside)) + '</b></div>';
     const months = MONTHS.filter(month => monthValue(customer, month) !== 0n).map(month => {
       const value = monthValue(customer, month);
       return '<button type="button" class="pl-month" data-id="' + esc(id) + '" data-month="' + month + '"><span>Tháng ' + month + '/' + state.year + (value < 0n ? ' · trả thừa' : '')
-        + '</span><b' + (value < 0n ? ' class="neg"' : ' style="' + heatStyle(value) + '"') + '>' + esc(signedMillions(value)) + '</b><span aria-hidden="true">›</span></button>';
+        + '</span><b' + (value < 0n ? ' class="neg"' : ' style="' + heatStyle(value) + '"') + '>' + esc(inMillions(value)) + '</b><span aria-hidden="true">›</span></button>';
     }).join('');
     const open = state.phoneOpen.has(id);
     return '<div class="pl-item' + (id === state.focus ? ' focus' : '') + '" data-pl="' + esc(id) + '"><button type="button" class="pl-row" aria-expanded="' + open + '" aria-controls="pl-m-' + esc(id) + '">'
-      + '<span class="pl-name">' + esc(customer.name) + '</span><b class="pl-total' + (total < 0n ? ' neg' : '') + '">' + esc(signedMillions(total)) + '</b><span class="pl-caret" aria-hidden="true"></span>'
+      + '<span class="pl-name">' + esc(customer.name) + '</span><b class="pl-total' + (total < 0n ? ' neg' : '') + '">' + esc(inMillions(total)) + '</b><span class="pl-caret" aria-hidden="true"></span>'
       + '<span class="pl-line"><span class="pl-strip" aria-hidden="true">' + strip + '</span><span class="pl-since">' + esc(since) + '</span></span></button>'
       + '<div class="pl-months" id="pl-m-' + esc(id) + '"' + (open ? '' : ' hidden') + '>' + out + months
       + '<a class="pl-open" href="/so-khach-v7-live.html?customer=' + esc(id) + '">Mở sổ ›</a></div></div>';
   }
   function phoneFoot(rows) {
     const total = list => F.sum(list.map(customer => customer.total_all_vnd));
-    const line = (label, count, value, cls = '') => '<div class="pl-foot' + cls + '"><span>' + label + ' <small>' + count + ' khách</small></span><b>' + esc(signedMillions(value)) + '</b></div>';
+    const line = (label, count, value, cls = '') => '<div class="pl-foot' + cls + '"><span>' + label + ' <small>' + count + ' khách</small></span><b>' + esc(inMillions(value)) + '</b></div>';
     const prepaid = rows.filter(customer => allTotal(customer) < 0n);
     if (!prepaid.length) return line('Tổng', rows.length, total(rows), ' net');
     const owing = rows.filter(customer => allTotal(customer) >= 0n);
@@ -214,11 +216,10 @@
   function phoneList(ordered, rows) {
     if (!rows.length) return '<p class="pl-empty">Không có khách phù hợp.</p>';
     const groups = ordered.map(([key, members]) => (key === null ? '' : '<div class="pl-group"><span>' + esc(groupLabel(key)) + ' <small>(' + members.length + ')</small></span><b>'
-      + esc(signedMillions(F.sum(members.map(customer => customer.total_all_vnd)))) + '</b></div>') + members.map(phoneItem).join('')).join('');
+      + esc(inMillions(F.sum(members.map(customer => customer.total_all_vnd)))) + '</b></div>') + members.map(phoneItem).join('')).join('');
     return '<div class="pl-box"><div class="pl-cols"><span>Khách</span><span>triệu đồng</span></div>' + groups + phoneFoot(rows) + '</div><p class="pl-note">12 ô: tháng 1–12/' + state.year + ' · đậm: nợ nhiều · xanh lá: trả thừa</p>';
   }
   // NT-05: dải tổng ở đầu trang là toàn bộ khách, dòng này là đúng các khách đang hiện trong bảng.
-  const ONLY_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   function paintResult(rows, all) {
     const box = $('#filter-result');
     box.hidden = !filtered();
@@ -228,7 +229,8 @@
     const others = Boolean(state.query.trim() || state.commodity || state.onlyOpen || state.onlyYear || state.age != null);
     const onlyName = state.onlyName || 'Tổng quan';
     // Tổng theo năm và phần khách trả trước đã có ở dòng Tổng của bảng; ở đây chỉ số khách và số còn nợ.
-    box.innerHTML = (state.only ? '<button type="button" class="only-chip" id="only-clear" aria-label="Bỏ lọc ' + esc(onlyName) + '">' + esc(onlyName) + ONLY_X + '</button>' : '')
+    // Nhóm khách mang từ Tổng quan là viên đang lọc chung (cn-chip is-applied), bấm ✕ là bỏ.
+    box.innerHTML = (state.only ? '<span class="cn-chip is-applied">' + esc(onlyName) + '<button type="button" class="cn-chip-x" id="only-clear" aria-label="Bỏ lọc ' + esc(onlyName) + '">✕</button></span>' : '')
       + (others ? '<button type="button" class="btn" id="filter-clear">Bỏ lọc</button>' : '')
       // Kiểm thử 18/12/2026 (NT-1): từ Tổng quan sang, số này là tổng cột Mọi năm chứ không phải tiền của nhóm đã lọc bên đó: ghi nhãn ngay cạnh số.
       + '<span class="res"><span><b>' + rows.length + '</b>/' + all + ' khách</span>' + (rows.length ? '<span>còn nợ mọi năm <b class="res-sum" title="' + esc(fmt(total)) + '">'
@@ -285,24 +287,27 @@
       return compareDesc(groupAll(a[1]), groupAll(b[1])) || a[0].localeCompare(b[0], 'vi');
     });
     const isCurrent = month => state.year === currentYear && month === currentMonth;
-    $('#heat-head').innerHTML = '<th class="khach" scope="col">Khách <span class="unit">(triệu đồng)</span></th>' +
+    $('#heat-head').innerHTML = '<th class="khach cn-pin" scope="col">Khách <span class="unit">(triệu đồng)</span></th>' +
       MONTHS.map(month => '<th class="mh' + (month % 2 ? '' : ' even') + (isCurrent(month) ? ' cur' : '') + pickClass(month).replace(' dim', '') + '" scope="col" aria-label="Tháng ' + month + '">T' + month + '</th>').join('') +
-      '<th class="tot" scope="col">Năm ' + state.year + '</th><th class="tot" scope="col">Mọi năm</th>';
+      '<th class="tot" scope="col">Năm ' + state.year + '</th><th class="tot cn-pin-end" scope="col">Mọi năm</th>';
     const parts = [];
     for (const [key, members] of ordered) {
       members.sort(state.sort === 'year' ? byYear : byDebt);
       // Xếp theo nợ: một danh sách liền, không dòng nhóm (dòng Tổng cuối bảng vẫn là tổng).
-      if (key !== null) parts.push('<tr class="group"><td class="khach" title="' + esc(groupLabel(key)) + '">' + esc(groupLabel(key)) + '<span class="n">(' + members.length + ')</span></td><td colspan="12"></td>' +
+      if (key !== null) parts.push('<tr class="group"><td class="khach cn-pin" title="' + esc(groupLabel(key)) + '">' + esc(groupLabel(key)) + '<span class="n">(' + members.length + ')</span></td><td colspan="12"></td>' +
         totalCell(F.sum(members.map(customer => customer.total_year_vnd)), 'yr') + totalCell(groupAll(members), 'all') + '</tr>');
       // Tên khách mở sổ; ô tháng và ngăn kéo mở sổ đúng tháng.
       members.forEach((customer, index) => {
-        parts.push('<tr class="' + (index % 2 ? 'alt' : '') + (customer.customer_id === state.focus ? ' focus' : '') + '" data-row="' + esc(customer.customer_id) + '"><td class="khach"><a href="/so-khach-v7-live.html?customer=' + esc(customer.customer_id) + '" title="Mở sổ ' + esc(customer.name) + '">' + esc(customer.name) + '</a></td>' +
+        parts.push('<tr class="' + (index % 2 ? 'alt' : '') + (customer.customer_id === state.focus ? ' focus' : '') + '" data-row="' + esc(customer.customer_id) + '"><td class="khach cn-pin"><a href="/so-khach-v7-live.html?customer=' + esc(customer.customer_id) + '" title="Mở sổ ' + esc(customer.name) + '">' + esc(customer.name) + '</a></td>' +
           MONTHS.map(month => heatCell(customer, month)).join('') + totalCell(yearTotal(customer), 'yr') + totalCell(allTotal(customer), 'all') + '</tr>');
       });
     }
     $('#heat-body').innerHTML = parts.length ? parts.join('') : '<tr><td colspan="15" class="empty-message">' + (data.customers.length ? 'Không có khách phù hợp bộ lọc đang chọn.' : 'Chưa có khách nào còn số dư.') + '</td></tr>';
     $('#heat-foot').innerHTML = footRows(rows);
     $('#phone-list').innerHTML = phoneList(ordered, rows);
+    // Mẫu 1 (CHUAN-GIAO-DIEN-01): bảng vừa khung thì đầu cột ghim theo trang; rộng hơn khung (761–1100px, ngăn kéo đang mở) thì
+    // khung cuộn cả hai chiều, đầu cột và dòng cộng ghim trong khung, cột Khách và Mọi năm ghim hai bên.
+    CongNoThanhPhan.table($('#heat-wrap'), { label: 'Ma trận công nợ theo tháng' });
 
     renderSummary(data);
     $('#year-cur').textContent = state.year;
@@ -385,9 +390,8 @@
     } else if (month != null) openDetail(id, month, null);
   }
 
-  const MONEY_SUFFIX = / đ$/;
-  // Bảng chuyến: số không kèm "đ" (tiêu đề cột đã ghi), ngày dd/mm vì tháng đã ở đầu ngăn kéo.
-  const plain = value => value == null ? '—' : F.full(value).replace(MONEY_SUFFIX, '');
+  // Bảng chuyến: số không kèm "đ" (tiêu đề cột đã ghi), ngày dd/mm vì tháng đã ở đầu ngăn kéo. Ô tiền một kiểu (CHUAN-GIAO-DIEN-01).
+  const moneyTd = value => F.moneyHtml(value ?? null, { tag: 'td' });
   const dayMonth = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso ?? '') ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '—';
   // Chuyến chờ kiểm và chuyến thiếu giá không vào phát sinh, như dòng Tổng tháng của Sổ khách.
   const counted = trip => trip.status !== 'pending_review' && trip.amount_vnd != null;
@@ -416,7 +420,7 @@
   // Mỗi dòng giải thích chỉ một câu ngắn để phần đầu ngăn kéo thấp, chừa chỗ cho bảng chuyến ở màn 1280x720.
   function summaryHtml(customer, month, ledger) {
     const left = monthValue(customer, month);
-    const line = (op, label, value, cls) => '<div' + (cls ? ' class="' + cls + '"' : '') + '><span class="op">' + op + '</span><span>' + label + '</span><b class="money">' + signed(value) + '</b></div>';
+    const line = (op, label, value, cls) => '<div' + (cls ? ' class="' + cls + '"' : '') + '><span class="op">' + op + '</span><span>' + label + '</span><b class="cn-money">' + signed(value) + '</b></div>';
     if (!ledger) return '<div class="calc">' + line('', 'Còn lại tháng này', left, 'result') + '</div>';
     const charges = vnd(ledger.charges_vnd), received = vnd(ledger.received_vnd), allocated = vnd(ledger.allocated_vnd);
     // CAN-DU-01: khoản dư của tháng âm cấn vào tháng còn nợ cũ nhất; dương là nhận vào, âm là đã chuyển đi.
@@ -433,14 +437,14 @@
       (credit > 0n ? line(sums ? '−' : '', 'Tiền khách dư tháng khác cấn vào', credit) : '') +
       (credit < 0n ? line(sums ? '+' : '', 'Khoản dư đã cấn sang tháng còn nợ', -credit) : '') +
       line(sums ? '=' : '', 'Còn lại tháng này', left, 'result') + '</div>';
-    if (left < 0n) html += '<p class="note over">Khách trả thừa <b class="money">' + signed(-left) + '</b></p>';
+    if (left < 0n) html += '<p class="note over">Khách trả thừa <b class="cn-money">' + signed(-left) + '</b></p>';
     else if (left === 0n && charges > 0n) html += '<p class="note">Tháng này đã tất toán, không còn nợ.</p>';
     const gap = left - (charges - received - credit);
     if (!sums) html += '<p class="note">' + (ledger.opening
-      ? 'Còn lại lấy từ số dư đầu trong sổ gốc' + (allocated === 0n ? '' : ', trừ tiếp tiền thu ghi trên web') + ': ' + (gap > 0n ? 'cao' : 'thấp') + ' hơn phát sinh trừ đã thu <b class="money">' + signed(gap < 0n ? -gap : gap) + '</b>.'
+      ? 'Còn lại lấy từ số dư đầu trong sổ gốc' + (allocated === 0n ? '' : ', trừ tiếp tiền thu ghi trên web') + ': ' + (gap > 0n ? 'cao' : 'thấp') + ' hơn phát sinh trừ đã thu <b class="cn-money">' + signed(gap < 0n ? -gap : gap) + '</b>.'
       : 'Còn lại khác phát sinh trừ thu đã trừ; xem chi tiết trong sổ khách.') + '</p>';
     // NT-01 (audit 17/12/2026): tiền nhận trong tháng và tiền đã trừ vào tháng là hai số khác nhau, đứng hai dòng; phiếu nào trừ tháng nào ở bảng phiếu.
-    else if (bridged && received !== allocated) html += '<p class="note aside"><span>Tiền nhận trong tháng ' + month + '</span><b class="money">' + signed(received) + '</b></p>';
+    else if (bridged && received !== allocated) html += '<p class="note aside"><span>Tiền nhận trong tháng ' + month + '</span><b class="cn-money">' + signed(received) + '</b></p>';
     return html;
   }
 
@@ -455,11 +459,11 @@
     const row = receipt => {
       const what = [receipt.pid, CongNoFormat.receiptNote(receipt.reference, receipt.date).label, receipt.counterparty_name ? 'cấn trừ từ ' + receipt.counterparty_name : ''].filter(Boolean).join(' · ');
       const into = (receipt.allocations || []).map(line => line.kind === 'advance' ? 'trả trước' : monthTag(line.month, state.year)).join(', ') || '—';
-      return '<tr><td>' + dayMonth(receipt.date) + '</td><td class="wrap">' + esc(what || '—') + '</td><td class="money">' + plain(receipt.amount_vnd) + '</td><td class="wrap">' + esc(into) + '</td></tr>';
+      return '<tr><td>' + dayMonth(receipt.date) + '</td><td class="wrap">' + esc(what || '—') + '</td>' + moneyTd(receipt.amount_vnd) + '<td class="wrap">' + esc(into) + '</td></tr>';
     };
     let html = '<h3>Phiếu thu trong tháng (' + receipts.length + ')</h3>';
-    html += '<table class="mini-table receipts"><thead><tr><th>Ngày</th><th>Phiếu</th><th class="money">Số tiền (đ)</th><th>Trừ vào</th></tr></thead><tbody>' +
-      receipts.map(row).join('') + '</tbody><tfoot><tr><td colspan="2">Tổng ' + receipts.length + ' phiếu</td><td class="money">' + plain(total) + '</td><td></td></tr></tfoot></table>';
+    html += '<table class="mini-table receipts"><thead><tr><th>Ngày</th><th>Phiếu</th><th class="cn-money">Số tiền (đ)</th><th>Trừ vào</th></tr></thead><tbody>' +
+      receipts.map(row).join('') + '</tbody><tfoot><tr><td colspan="2">Tổng ' + receipts.length + ' phiếu</td>' + moneyTd(total) + '<td></td></tr></tfoot></table>';
     if (total !== received) html += '<p class="note">Chênh ' + esc(signed(received - total)) + ' so với đã thu trong tháng: phần thu theo sổ gốc (Sheet) hoặc cấn trừ sang sổ khác — xem sổ khách.</p>';
     return html;
   }
@@ -474,19 +478,19 @@
     const hasFee = trips.some(trip => trip.other_fee_vnd != null && vnd(trip.other_fee_vnd) !== 0n);
     const included = trips.filter(counted);
     const total = F.sum(included.map(trip => trip.amount_vnd));
-    const head = '<th>Ngày</th><th>Container</th>' + (hasFee ? '<th class="money">Đơn giá</th><th class="money">Phụ phí</th>' : '') + '<th class="money">Thành tiền (đ)</th>';
+    const head = '<th>Ngày</th><th>Container</th>' + (hasFee ? '<th class="cn-money">Đơn giá</th><th class="cn-money">Phụ phí</th>' : '') + '<th class="cn-money">Thành tiền (đ)</th>';
     const row = trip => {
-      const tag = trip.status === 'pending_review' ? ' <span class="tag warning" title="Chưa tính vào phát sinh">chờ kiểm</span>' : '';
-      const amount = trip.amount_vnd == null ? '<span class="missing">chưa có giá</span>' : plain(trip.amount_vnd);
+      const tag = trip.status === 'pending_review' ? ' <span class="cn-tag is-warning" title="Chưa tính vào phát sinh">chờ kiểm</span>' : '';
+      const amount = trip.amount_vnd == null ? '<td class="cn-money"><span class="missing">chưa có giá</span></td>' : moneyTd(trip.amount_vnd);
       return '<tr' + (counted(trip) ? '' : ' class="excluded"') + '><td>' + dayMonth(trip.event_date) + '</td><td' + (tag ? ' class="wrap"' : '') + '>' + esc(trip.container || '—') + tag + '</td>' +
-        (hasFee ? '<td class="money">' + plain(trip.unit_price_vnd) + '</td><td class="money">' + plain(trip.other_fee_vnd) + '</td>' : '') +
-        '<td class="money">' + amount + '</td></tr>';
+        (hasFee ? moneyTd(trip.unit_price_vnd) + moneyTd(trip.other_fee_vnd) : '') +
+        amount + '</tr>';
     };
     const part = (title, list) => '<tr class="part"><td colspan="' + (hasFee ? 5 : 3) + '">' + title + ' · ' + list.length + ' chuyến</td></tr>' + list.map(row).join('');
     const body = historical.length && web.length ? part('Theo sổ gốc (đã nằm trong số dư đầu)', historical) + part('Nhập trên web', web) : trips.map(row).join('');
     const label = 'Tổng ' + included.length + ' chuyến' + (included.length < trips.length ? ' có tính' : '');
     html += '<table class="mini-table"><thead><tr>' + head + '</tr></thead><tbody>' + body +
-      '</tbody><tfoot><tr><td colspan="' + (hasFee ? 4 : 2) + '">' + label + '</td><td class="money">' + plain(total) + '</td></tr></tfoot></table>';
+      '</tbody><tfoot><tr><td colspan="' + (hasFee ? 4 : 2) + '">' + label + '</td>' + moneyTd(total) + '</tr></tfoot></table>';
     if (included.length < trips.length) html += '<p class="note">' + (trips.length - included.length) + ' chuyến chờ kiểm hoặc chưa có giá chưa tính vào phát sinh.</p>';
     const charges = vnd(ledger.charges_vnd);
     if (total !== charges) html += '<p class="note">Tổng chuyến chênh ' + esc(signed(charges - total)) + ' so với phát sinh trong tháng: phần này là dòng không phải chuyến (điều chỉnh, phí lẻ) hoặc số theo Sheet — xem sổ khách.</p>';
@@ -578,6 +582,12 @@
   $('#drawer-close').addEventListener('click', closeDrawer);
   $('#drawer-prev').addEventListener('click', () => step(-1));
   $('#drawer-next').addEventListener('click', () => step(1));
+  // Ngăn kéo là hộp xem (CHUAN-GIAO-DIEN-01): Đóng, Esc và bấm nền đều đóng. Ngăn kéo không chặn trang nên "nền" là chỗ trống
+  // ngoài ngăn kéo; bấm ô tháng khác thì ngăn kéo đổi theo ô đó, bấm nút hay ô lọc (Làm mới, đổi năm) thì ngăn kéo giữ nguyên.
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('#drawer').hidden) closeDrawer(); });
+  document.addEventListener('click', event => {
+    if ($('#drawer').hidden || !event.target.isConnected || event.target.closest('#drawer, button, a, input, select, label, summary')) return;
+    closeDrawer();
+  });
   load(state.year);
 })();

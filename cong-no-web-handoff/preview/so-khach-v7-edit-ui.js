@@ -412,7 +412,7 @@
       if (!adjustment || !row) { showNotice('Dòng này không còn trong sổ. Sổ vừa thay đổi?'); return; }
       root.querySelectorAll('.month-adjustment-input[data-edit]').forEach(item => { item.previousElementSibling.hidden = false; item.remove(); });
       const amount = String(adjustment.amount_vnd);
-      const shown = amount.startsWith('-') ? `-${fmt(amount.slice(1))}` : `+${fmt(amount)}`;
+      const shown = CongNoFormat.money(BigInt(amount), { sign: true });   // khoản điều chỉnh: "+1.200" hoặc "−350"
       row.hidden = true;
       row.insertAdjacentHTML('afterend', `<tr class="month-adjustment-input" data-edit="${escape(String(id))}" data-month="${escape(adjustment.month)}">`
         + `<td colspan="${ctx.columns.trip() - 1}">Sửa điều chỉnh cả tháng · <label>Ghi chú <input class="month-note" aria-label="Ghi chú điều chỉnh cả tháng" `
@@ -429,7 +429,8 @@
         event.preventDefault();
         const row = event.target.closest('tr');
         try {
-          const amount = row.querySelector('.month-amount').value.trim();
+          // Nhận cả dấu trừ "−" (U+2212) mà ô sửa điền sẵn từ số trên màn.
+          const amount = row.querySelector('.month-amount').value.trim().replace(/^\u2212/, '-');
           const negative = amount.startsWith('-');
           const digits = moneyText(negative || amount.startsWith('+') ? amount.slice(1) : amount);
           if (digits === '0') throw Error(row.dataset.edit ? 'Số điều chỉnh phải khác 0. Muốn bỏ dòng thì dùng Xóa điều chỉnh.' : 'Số điều chỉnh phải khác 0.');

@@ -7,7 +7,9 @@
   const root = document.getElementById('bang-thu');
   const $ = id => document.getElementById(id);
   const { esc, dateText, full, monthTag, monthTitle, monthLabel } = F;
-  const number = value => F.toBig(value).toLocaleString('vi-VN');
+  // Tiền: một hàm chung (CHUAN-GIAO-DIEN-01). `number` là chữ (tiêu đề, câu); `money` là ô bảng, trống là "—" nhạt, 0 là "0" nhạt.
+  const number = value => F.money(value);
+  const money = (value, cls = '') => F.moneyHtml(value, { tag: 'td', cls });
   const short = value => F.short(value, 'tr');
   const tipAttr = lines => ` data-tip="${esc(lines.filter(Boolean).join('\n'))}"`;
   const svg = body => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
@@ -80,7 +82,6 @@
     return `<td class="who"><a class="row-link" href="${ledgerHref(id, month, pay)}" title="Mở sổ ${esc(label)}, tháng ${esc(monthLabel(month))}"><span class="nm">${esc(name)}</span>${shown ? ` <small>${esc(shown)}</small>` : ''}</a></td>`;
   }
   const DASH = '<span class="dash">—</span>';
-  const moneyOr = (has, value) => (has ? esc(number(value)) : DASH);
   const shareBar = (pct, head = false) => (pct > 0 ? `<div class="share${head ? ' head' : ''}" aria-hidden="true" style="width:${pct}%"></div>` : '');
   const goCell = `<td class="go" aria-hidden="true">${ICON.next}</td>`;
   // BT-05: sổ mở ra ở tháng khác tháng đang xem thì ghi tháng đó ngay trên mũi tên; cột chỉ rộng ra khi có dòng như vậy.
@@ -134,7 +135,7 @@
   function receiptRow(row, year) {
     const note = noteText(row);
     const key = receiptKey(row);
-    return `<tr class="pay${state.receipt === key ? ' is-target' : ''}" id="phieu-${esc(key)}" data-receipt="${esc(key)}" data-customer="${esc(row.customer_id)}">${whoCell(row.customer_id, row.name, row.book_month, { pay: payId(row) })}<td class="num amt">${esc(number(row.amount_vnd))}</td>`
+    return `<tr class="pay${state.receipt === key ? ' is-target' : ''}" id="phieu-${esc(key)}" data-receipt="${esc(key)}" data-customer="${esc(row.customer_id)}">${whoCell(row.customer_id, row.name, row.book_month, { pay: payId(row) })}${money(row.amount_vnd, 'num amt is-key')}`
       + `<td class="note"${note ? ` title="${esc(note)}"` : ''}>${esc(note)}</td>${debtCell(row, year)}<td class="go">${goText(row.book_month)}</td></tr>`;
   }
 
@@ -144,11 +145,11 @@
       + `<th scope="col" class="c-note">Ghi chú</th><th scope="col" class="c-debt" title="Tháng nợ mà khoản này trừ vào">Trừ nợ</th>${goHead}</tr></thead>`;
     const picked = activeDay(book);
     const days = scoped.days.map(day => `<tbody class="day"><tr class="group-head"><th scope="rowgroup"><button type="button" class="day-pick" id="head-${esc(day.date)}" data-day="${esc(day.date)}" aria-pressed="${picked === day.date}" title="${picked === day.date ? 'Bỏ lọc ngày này' : 'Chỉ xem ngày này'}">${esc(dayLabel(day.date, book.as_of))}</button> <small>${esc(count(day.count))}</small></th>`
-      + `<td class="num">${esc(number(day.total_vnd))}</td><td colspan="3"></td></tr>${day.rows.map(row => receiptRow(row, year)).join('')}</tbody>`).join('');
+      + `${money(day.total_vnd, 'num is-key')}<td colspan="3"></td></tr>${day.rows.map(row => receiptRow(row, year)).join('')}</tbody>`).join('');
     const undated = scoped.undated.length ? `<tbody class="day undated"><tr class="group-head undated-head" id="khong-ro-ngay"><th scope="rowgroup">Không rõ ngày thu <small>${esc(count(scoped.undated.length))}</small></th>`
-      + `<td class="num">${esc(number(scoped.summary.undated_vnd))}</td><td colspan="3" class="hint">chưa cộng vào tổng tháng${state.dropped ? esc(` · đã bỏ lọc ngày ${dayMonth(state.dropped)} vì các phiếu này không rõ ngày`) : ''}</td></tr>${scoped.undated.map(row => receiptRow(row, year)).join('')}</tbody>` : '';
+      + `${money(scoped.summary.undated_vnd, 'num is-key')}<td colspan="3" class="hint">chưa cộng vào tổng tháng${state.dropped ? esc(` · đã bỏ lọc ngày ${dayMonth(state.dropped)} vì các phiếu này không rõ ngày`) : ''}</td></tr>${scoped.undated.map(row => receiptRow(row, year)).join('')}</tbody>` : '';
     const far = farClass([...scoped.days.flatMap(day => day.rows), ...scoped.undated].map(row => row.book_month));
-    return `<table class="thu by-day${far}">${head}${days}${undated}</table>`;
+    return `<table class="cn-table is-stack thu by-day${far}">${head}${days}${undated}</table>`;
   }
 
   // ---- Theo khách, Theo mặt hàng, Theo tháng nợ: cùng bộ cột ----
@@ -171,13 +172,12 @@
     const lines = M.receiptsOf(scoped, row.id, debtKey).map(item => {
       const debt = debtInfo(item.row, year);
       const note = noteText(item.row);
-      const money = esc(number(String(item.amount)));
       // Ở tab Theo tháng nợ, số của dòng chỉ là phần trừ vào tháng đó: ghi cả số phiếu gốc để thấy phép chia.
       const parts = debtParts(item.row, year);
       const split = parts ? `${debtKey == null ? '' : `<span class="part">Cả phiếu <b>${esc(number(item.row.amount_vnd))}</b></span>`}${parts}` : `Trừ ${esc(debt.text)}`;
       return `<tr class="sub${inGroup ? ' in-group' : ''}"><td class="who"><a href="${receiptHref(item.row)}">Xem phiếu ${esc(item.dated ? dateText(item.row.date) : 'không rõ ngày')}</a>${note ? ` <small title="${esc(note)}">${esc(note)}</small>` : ''}</td>`
-        + `<td class="td-share debt"${debt.title ? ` title="${esc(debt.title)}"` : ''}>${split}</td>`
-        + `<td class="num amt">${item.dated ? money : ''}</td><td class="td-count"></td>${showUndated ? `<td class="num und-amt">${item.dated ? '' : money}</td>` : ''}<td class="when"></td><td class="go"></td></tr>`;
+        + `<td class="td-share debt" data-label="Trừ nợ"${debt.title ? ` title="${esc(debt.title)}"` : ''}>${split}</td>`
+        + `${item.dated ? F.moneyHtml(item.amount, { tag: 'td', cls: 'num amt is-key' }) : '<td class="amt is-key"></td>'}<td class="td-count"></td>${showUndated ? `<td class="num und-amt">${item.dated ? '' : F.moneyHtml(item.amount)}</td>` : ''}<td class="when"></td><td class="go"></td></tr>`;
     }).join('');
     return `${lines}<tr class="sub sub-open${inGroup ? ' in-group' : ''}"><td class="who"><a href="${ledgerHref(row.id, row.month)}">${/^\d{4}-/.test(debtKey ?? '') ? `Xem nợ T${esc(monthLabel(debtKey))} trong sổ` : `Mở sổ khách này, T${esc(monthLabel(row.month))}`} ${ICON.next}</a></td><td class="td-share"></td><td class="num"></td>${blank}</tr>`;
   }
@@ -188,32 +188,32 @@
     const { label } = whoOf(row.id, row.name);
     return `<tr class="pay${inGroup ? ' in-group' : ''}${open ? ' open' : ''}" data-customer="${esc(row.id)}">${toggleCell(row, key, open, { hideCommodity })}`
       + `<td class="td-share">${shareBar(row.pct)}</td>`
-      + `<td class="num amt">${moneyOr(row.count, row.total)}</td><td class="num td-count">${row.count || DASH}</td>`
+      + `${money(row.count ? row.total : null, 'num amt is-key')}<td class="num td-count">${row.count || DASH}</td>`
       + `${showUndated ? `<td class="num und-amt">${undatedCell(row)}</td>` : ''}`
       + `<td class="when">${row.lastDate ? esc(dateText(row.lastDate)) : DASH}</td>`
       + `<td class="go"><a class="go-link" href="${ledgerHref(row.id, row.month)}" aria-label="${esc(`Mở sổ ${label}, tháng ${monthLabel(row.month)}`)}" title="${esc(`Mở sổ ${label}, tháng ${monthLabel(row.month)}`)}">${goText(row.month)}</a></td></tr>`
       + (open ? openedLines(scoped, row, showUndated, year, debtKey, inGroup) : '');
   }
   // BT-04: số phiếu không rõ ngày đứng ngay cạnh tiền của nó, không gộp vào số phiếu có ngày.
-  const undatedCell = row => (row.undatedCount ? `<small>${esc(count(row.undatedCount))}</small> ${esc(number(row.undated))}` : DASH);
+  const undatedCell = row => (row.undatedCount ? `<small>${esc(count(row.undatedCount))}</small> ${F.moneyHtml(row.undated)}` : F.moneyHtml(null));
   function groupHead(group, label, tip, showUndated) {
     return `<tr class="group-head"${tip ? ` title="${esc(tip)}"` : ''}><th scope="rowgroup">${esc(label)} <small>${esc(count(group.rows.length, 'khách'))}</small></th>`
       + `<td class="td-share">${shareBar(group.pct, true)}</td>`
-      + `<td class="num">${moneyOr(group.count, group.total)}</td><td class="num td-count">${group.count || DASH}</td>`
+      + `${money(group.count ? group.total : null, 'num is-key')}<td class="num td-count">${group.count || DASH}</td>`
       + `${showUndated ? `<td class="num">${undatedCell(group)}</td>` : ''}<td colspan="2"></td></tr>`;
   }
 
   function byCustomerTable(scoped, year) {
     const rows = M.byCustomer(scoped);
     const showUndated = rows.some(row => row.undatedCount > 0);
-    return `<table class="thu by-customer${farClass(rows.map(row => row.month))}">${groupedHead('Khách', showUndated)}<tbody>${rows.map(row => customerLine(row, showUndated, { scoped, year, group: 'khach' })).join('')}</tbody></table>`;
+    return `<table class="cn-table is-stack thu by-customer${farClass(rows.map(row => row.month))}">${groupedHead('Khách', showUndated)}<tbody>${rows.map(row => customerLine(row, showUndated, { scoped, year, group: 'khach' })).join('')}</tbody></table>`;
   }
   function byCommodityTable(scoped, year) {
     const groups = M.byCommodity(scoped, state.coms);
     const showUndated = groups.some(group => group.undatedCount > 0);
     // Tên nhóm đã nói mặt hàng nên dòng sổ không lặp lại; riêng "Chưa phân loại" giữ chữ để thấy vì sao (ví dụ sầu riêng chưa ghi cảng/bộ).
     const body = groups.map(group => `<tbody class="group">${groupHead(group, group.key, '', showUndated)}${group.rows.map(row => customerLine(row, showUndated, { scoped, year, group: group.key, inGroup: true, hideCommodity: group.key !== F.UNSORTED })).join('')}</tbody>`).join('');
-    return `<table class="thu by-commodity${farClass(groups.flatMap(group => group.rows.map(row => row.month)))}">${groupedHead('Mặt hàng · khách', showUndated)}${body}</table>`;
+    return `<table class="cn-table is-stack thu by-commodity${farClass(groups.flatMap(group => group.rows.map(row => row.month)))}">${groupedHead('Mặt hàng · khách', showUndated)}${body}</table>`;
   }
   function debtGroupLabel(group, year) {
     if (group.kind === 'advance') return { label: 'Ứng trước', tip: 'Phần tiền vượt nợ, còn nằm trong sổ khách' };
@@ -227,7 +227,7 @@
       const { label, tip } = debtGroupLabel(group, year);
       return `<tbody class="group">${groupHead(group, label, tip, showUndated)}${group.rows.map(row => customerLine(row, showUndated, { scoped, year, group: group.key, debtKey: group.key, inGroup: true })).join('')}</tbody>`;
     }).join('');
-    return `<table class="thu by-debt${farClass(groups.flatMap(group => group.rows.map(row => row.month)))}">${groupedHead('Tháng nợ · khách', showUndated)}${body}</table>`;
+    return `<table class="cn-table is-stack thu by-debt${farClass(groups.flatMap(group => group.rows.map(row => row.month)))}">${groupedHead('Tháng nợ · khách', showUndated)}${body}</table>`;
   }
 
   // ---- 12 tháng ----
@@ -240,11 +240,11 @@
         : `<span class="nm none" title="Tháng này không có phiếu thu">${esc(tag)}</span>`;
       const bars = `${row.pct > 0 ? `<i style="width:${row.pct}%"></i>` : ''}${row.undatedPct > 0 ? `<i class="u" style="width:${row.undatedPct}%"></i>` : ''}`;
       return `<tr class="${row.has ? 'pay' : 'idle'}${current ? ' current' : ''}"${current ? ' aria-current="true"' : ''}><td class="who">${name}</td>`
-        + `<td><div class="split" aria-hidden="true">${bars}</div></td>`
-        + `<td class="num amt">${moneyOr(row.count, row.total)}</td><td class="num">${row.count || DASH}</td>`
+        + `<td class="td-share"><div class="split" aria-hidden="true">${bars}</div></td>`
+        + `${money(row.count ? row.total : null, 'num amt is-key')}<td class="num">${row.count || DASH}</td>`
         + `<td class="num und-amt">${undatedCell(row)}</td>${row.has ? goCell : '<td class="go"></td>'}</tr>`;
     }).join('');
-    return `<table class="thu by-year"><thead><tr><th scope="col" class="c-month">Tháng</th><th scope="col" title="Xanh: có ngày thu trong tháng · vàng: không rõ ngày, tính ở tháng ghi trên Sheet">Tiền về</th>`
+    return `<table class="cn-table is-stack thu by-year"><thead><tr><th scope="col" class="c-month">Tháng</th><th scope="col" title="Xanh: có ngày thu trong tháng · vàng: không rõ ngày, tính ở tháng ghi trên Sheet">Tiền về</th>`
       + `<th scope="col" class="num c-amt" title="Đồng, tổng khoản có ngày thu trong tháng">Theo ngày thu <small>đ</small></th><th scope="col" class="num c-count" title="Số phiếu có ngày thu trong tháng">Phiếu có ngày</th>`
       + `<th scope="col" class="num c-und" title="Đồng, nằm ở tháng ghi trên Sheet; chưa cộng vào Theo ngày thu">Không rõ ngày <small>đ</small></th><th scope="col" class="c-go"><span class="sr-only">Mở tháng</span></th></tr></thead><tbody>${rows}</tbody></table>`;
   }
@@ -305,11 +305,11 @@
     const where = picked ? 'trong ngày' : 'trong tháng';
     // Tháng có cả phiếu không rõ ngày: viết chữ cạnh số để biết 26 khách, 38 phiếu là của phần có ngày (BT-04).
     const split = monthly.undated_count > 0 && !picked;
-    const pill = (id, view, icon, value, what, tip) => `<button type="button" class="pill" id="${id}" data-view="${view}" aria-pressed="${state.view === view}"${tipAttr(tip)}>${icon}${value}<span> ${what}</span></button>`;
+    const pill = (id, view, icon, value, what, tip) => `<button type="button" class="cn-chip" id="${id}" data-view="${view}" aria-pressed="${state.view === view}"${tipAttr(tip)}>${icon}<span class="cn-count">${value}</span><span>${what}</span></button>`;
     const counts = s.count ? (split ? '<span class="lead">Có ngày thu</span>' : '') + pill('pill-customers', 'khach', ICON.people, s.customers, 'khách', [`${count(s.customers, 'khách')} trả ${where}`, 'Bấm để xem theo khách'])
       + pill('pill-receipts', DEFAULT_VIEW, ICON.receipt, s.count, 'phiếu', [`${count(s.count)} có ngày thu ${where}`, 'Bấm để xem từng phiếu']) : '';
-    const dayChip = picked ? `<button type="button" class="pill picked" id="chip-day" aria-label="${esc(`Bỏ lọc ngày ${dayMonth(picked)}`)}">${esc(dayMonth(picked))}${ICON.close}</button>` : '';
-    const undated = monthly.undated_count ? `<a class="pill undated" id="fig-undated" href="#khong-ro-ngay"${tipAttr([`${count(monthly.undated_count)} không rõ ngày thu`, `${full(monthly.undated_vnd)} · chưa cộng vào tổng tháng`, 'Sheet không ghi ngày hoặc ngày vô lý', picked ? `Bấm để xem, bỏ lọc ngày ${dayMonth(picked)}` : 'Bấm để xem'])}>${esc(`Không rõ ngày · ${count(monthly.undated_count)} · ${short(monthly.undated_vnd)}`)}</a>` : '';
+    const dayChip = picked ? `<span class="cn-chip is-applied">${esc(dayMonth(picked))}<button type="button" class="cn-chip-x" id="chip-day" aria-label="${esc(`Bỏ lọc ngày ${dayMonth(picked)}`)}">${ICON.close}</button></span>` : '';
+    const undated = monthly.undated_count ? `<a class="cn-chip" id="fig-undated" href="#khong-ro-ngay"${tipAttr([`${count(monthly.undated_count)} không rõ ngày thu`, `${full(monthly.undated_vnd)} · chưa cộng vào tổng tháng`, 'Sheet không ghi ngày hoặc ngày vô lý', picked ? `Bấm để xem, bỏ lọc ngày ${dayMonth(picked)}` : 'Bấm để xem'])}>${esc(`Không rõ ngày · ${count(monthly.undated_count)} · ${short(monthly.undated_vnd)}`)}</a>` : '';
     const strip = state.view !== YEAR_VIEW && (monthScoped.days.length || monthScoped.undated.length || monthScoped.voided.length) ? stripPart(monthScoped, book, picked) : '';
     const ofMonth = picked ? `<small class="of-month">trong ${esc(short(monthly.total_vnd))} của ${esc(monthName)}</small>` : '';
     return `<section class="band" aria-label="Tiền về trong tháng"><div class="band-main" id="fig-month"><span class="lbl">${esc(label)}</span>${ofMonth}<div class="band-row">`
@@ -357,9 +357,11 @@
     return body ? `<div class="foot">${body}</div>` : '';
   }
 
+  // Bảng nằm trong khung chung (một thanh cuộn ngang trong khung, đầu cột ghim; điện thoại thành khối, không ẩn cột).
+  const framed = table => `<div class="cn-table-wrap">${table}</div>`;
   function listBody(scoped, book) {
     const year = Number(book.month.slice(0, 4));
-    if (state.view === YEAR_VIEW) return yearTable(book);
+    if (state.view === YEAR_VIEW) return framed(yearTable(book));
     if (state.view === 'mat-hang' && !state.coms) return '<p class="empty" id="no-commodity">Chưa tải được danh sách mặt hàng. Bấm Làm mới để thử lại.</p>';
     if (!scoped.days.length && !scoped.undated.length) {
       const com = activeCom();
@@ -373,10 +375,10 @@
     const shown = [...scoped.days.flatMap(day => day.rows), ...scoped.undated].some(row => receiptKey(row) === state.receipt);
     const gone = state.receipt && !shown ? '<p class="list-note" id="receipt-gone">Phiếu vừa xem không còn trong danh sách này: có thể đã hủy, đổi ngày hoặc chuyển tháng.</p>' : '';
     const notes = only + gone;
-    if (state.view === 'khach') return notes + byCustomerTable(scoped, year);
-    if (state.view === 'mat-hang') return notes + byCommodityTable(scoped, year);
-    if (state.view === 'thang-no') return notes + byDebtTable(scoped, year);
-    return notes + byDayTable(scoped, book, year);
+    if (state.view === 'khach') return notes + framed(byCustomerTable(scoped, year));
+    if (state.view === 'mat-hang') return notes + framed(byCommodityTable(scoped, year));
+    if (state.view === 'thang-no') return notes + framed(byDebtTable(scoped, year));
+    return notes + framed(byDayTable(scoped, book, year));
   }
 
   function monthOptions(book) {
@@ -405,7 +407,8 @@
     const scoped = M.scopeDay(monthScoped, activeDay(book));
     paintMonthNav(book);
     $('tip').hidden = true;  // phần tử dưới chuột vừa thay: chú thích cũ không còn đúng
-    root.innerHTML = `${bandPart(scoped, monthScoped, book)}<section class="list" aria-label="Danh sách phiếu thu">${barPart(book)}${listBody(scoped, book)}${footPart(scoped, monthScoped, book)}</section>`;
+    root.innerHTML = `${bandPart(scoped, monthScoped, book)}<section class="list card" aria-label="Danh sách phiếu thu">${barPart(book)}${listBody(scoped, book)}${footPart(scoped, monthScoped, book)}</section>`;
+    for (const wrap of root.querySelectorAll('.cn-table-wrap')) CongNoThanhPhan.table(wrap, { label: 'Bảng phiếu thu' });
     if (state.restore) {   // mở từ Back hay link có dòng đang xem: đưa dòng đó vào khung
       state.restore = false;
       const at = state.receipt ? $(`phieu-${state.receipt}`) : state.open ? $(`open-${state.open}`) : null;

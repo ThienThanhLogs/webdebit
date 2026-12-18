@@ -68,7 +68,7 @@ test('Máy chạy: dòng trạng thái nêu lượt so booking kế và job cầ
   for (const gone of ['#office', '#scrub', '#live-pill', '#sheet-off', '.slot', '[data-drill]']) assert.equal(await page.locator(gone).count(), 0, gone);
   const cards = await page.locator('#cards').innerText();
   assert.ok(cards.includes('Hôm nay máy đã ghi 1 việc'), cards);
-  assert.ok(cards.includes('248.300.000đ → 260.800.000đ'), cards);
+  assert.ok(cards.includes('248.300.000 đ → 260.800.000 đ'), cards);
   assert.ok((await page.locator('#cards a').first().getAttribute('href')).includes('customer=7'));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
   const jobs = await page.locator('.jobs h2').boundingBox();
@@ -108,7 +108,7 @@ test('Máy chạy: việc máy ghi qua hộp chờ cũng hiện trong "hôm nay"
   await page.waitForFunction(() => document.getElementById('cards').textContent.includes('Thêm chuyến'));
   const text = await page.locator('#cards').innerText();
   assert.ok(text.includes('Hôm nay máy đã ghi 2 việc'), text);   // một thẻ mỗi sổ và loại việc
-  assert.ok(text.includes('— → 12.000.000đ'), text);
+  assert.ok(text.includes('— → 12.000.000 đ'), text);
   assert.ok(text.includes('2 chuyến theo Sheet; 1 chưa có giá nên chưa cộng nợ'), text);
   assert.ok(text.indexOf('Thêm chuyến') < text.indexOf('Điền giá theo bảng'), 'mới nhất lên trên');
   const cut = await page.evaluate(() => [...document.querySelectorAll('#cards .card, #cards .why, #log span')].filter(node => node.scrollWidth > node.clientWidth + 1 && node.clientWidth > 0).map(node => node.textContent.slice(0, 40)));
@@ -117,7 +117,7 @@ test('Máy chạy: việc máy ghi qua hộp chờ cũng hiện trong "hôm nay"
 
 test('Máy chạy: bảng việc đổi mã khách thành tên, có link sổ, báo do AI viết; đếm và màu trên nhãn', () => withPage({}, async page => {
   assert.equal(await page.locator('#task-n').innerText(), '2');
-  assert.equal(await page.locator('#task-n').getAttribute('class'), 'urgent');
+  assert.equal(await page.locator('#task-n').getAttribute('class'), 'cn-count is-alert');
   await page.locator('#tab-tasks').click();
   const text = await page.locator('#tasks').innerText();
   assert.ok(text.includes('KHACH CHIN còn lệch'), text);
@@ -141,7 +141,7 @@ test('Máy chạy: bảng job hiện tình trạng, thiếu lịch là gạch; k
   assert.ok(rows[0].includes('So sổ với booking'));
   assert.ok(rows[2].includes('Lần trước lỗi'));
   assert.ok(rows[2].includes('—'));
-  const wide = await page.evaluate(() => { const limit = document.documentElement.clientWidth; return document.documentElement.scrollWidth <= limit ? [] : [...document.querySelectorAll('body *')].filter(node => node.getBoundingClientRect().right > limit + 1 && !node.closest('.officebox, .jobwrap')).map(node => `${node.tagName}#${node.id}.${node.className}:${(node.textContent ?? '').slice(0, 30)}:${node.parentElement.className}`).slice(0, 8); });
+  const wide = await page.evaluate(() => { const limit = document.documentElement.clientWidth; return document.documentElement.scrollWidth <= limit ? [] : [...document.querySelectorAll('body *')].filter(node => node.getBoundingClientRect().right > limit + 1 && !node.closest('.officebox, .cn-table-wrap')).map(node => `${node.tagName}#${node.id}.${node.className}:${(node.textContent ?? '').slice(0, 30)}:${node.parentElement.className}`).slice(0, 8); });
   assert.deepEqual(wide, [], 'khổ điện thoại không tràn ngang');
   // DIEN-THOAI-NUT-01: hai tab và Làm mới cao ít nhất 40px trên điện thoại.
   const low = await page.evaluate(() => [...document.querySelectorAll('.mc .tabs button, .mc #refresh-data')]

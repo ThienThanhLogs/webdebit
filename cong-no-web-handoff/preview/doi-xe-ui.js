@@ -5,7 +5,12 @@
 (() => {
   'use strict';
   const M = DoiXeModel;
-  const { esc } = CongNoFormat;
+  const F = CongNoFormat;
+  const { esc } = F;
+  // Ô tiền HTML một kiểu (CHUAN-GIAO-DIEN-01): trống là "—" nhạt, số 0 là "0" nhạt, số âm dùng dấu trừ; `unit` kèm " đ" cho số đứng một mình.
+  const mh = (n, o) => F.moneyHtml(M.so(n), o);
+  // Số tiền đứng trong câu, nút, tiêu đề: kèm " đ" (ô bảng thì không kèm, đơn vị ghi một lần ở đầu bảng).
+  const md = n => M.fmt(n, { unit: true });
   const $ = id => document.getElementById(id);
   const root = $('dx-root'), head = $('dx-head'), layer = $('dx-layer'), toastBox = $('dx-toast');
 
@@ -214,7 +219,7 @@
       const v = M.so(n.so_du_vnd);
       const xe = n.xe_id ? xeOf(n.xe_id) : null;
       return `<button type="button" class="dx-row dx-g-nguoi" data-act="mo" data-loai="nguoi" data-id="${n.id}"><span class="dx-ten"><b>${esc(n.ten)}</b><span>${n.vai === 'tai_xe' ? esc(xe?.bien_so ?? '') : 'Đi lệnh'}</span></span>`
-        + `<span class="r muted">${n.chua_hoan ? `${n.chua_hoan} dòng` : ''}</span><span class="r num b">${v > 0 ? M.fmt(v) : ''}</span><span class="r num b">${v < 0 ? M.fmt(-v) : ''}</span></button>`;
+        + `<span class="r muted" data-label="Chưa hoàn">${n.chua_hoan ? `${n.chua_hoan} dòng` : ''}</span><span class="r num b" data-label="Công ty còn nợ (đ)">${mh(v > 0n ? v : 0n)}</span><span class="r num b" data-label="Đang giữ ứng (đ)">${mh(v < 0n ? -v : 0n)}</span></button>`;
     }).join('');
     const xeLoc = d.xe.filter(x => !f || (fd && M.chuSo(x.bien_so).includes(fd)) || (x.tai_xe_id && M.boDau(d.nguoi.find(n => n.id === x.tai_xe_id)?.ten).includes(f)));
     const xeRow = x => {
@@ -227,11 +232,11 @@
       .filter(([, ds]) => ds.length).map(([ten, ds, ghi]) => `<div class="dx-nhom"><b>${ten}</b><span>${ds.length} xe${ghi}</span></div>${ds.map(xeRow).join('')}`).join('');
     const thangs = M.cacThang(d.thang_co, d.hom_nay, d.thang);
     return `<div class="dx-grid2"><section class="dx-card" aria-labelledby="dx-nguoi-t"><div class="dx-card-h"><h2 id="dx-nguoi-t">Người nhận ứng</h2><span class="muted">${nguoi.length} người</span><span class="muted dx-right">Số dư hôm nay</span></div>`
-      + '<div class="dx-th dx-g-nguoi"><span>Người</span><span class="r">Chưa hoàn</span><span class="r">Công ty còn nợ</span><span class="r">Đang giữ tiền ứng</span></div>'
+      + '<div class="dx-th dx-g-nguoi"><span>Người</span><span class="r">Chưa hoàn</span><span class="r">Công ty còn nợ (đ)</span><span class="r">Đang giữ tiền ứng (đ)</span></div>'
       + (rows || '<p class="dx-empty">Không có người khớp chữ đang tìm.</p>')
-      + `<div class="dx-tong dx-g-nguoi"><span>Tổng</span><span class="r muted">${tong.chuaHoan} dòng</span><span class="r num">${M.fmt(tong.no)}</span><span class="r num">${M.fmt(tong.giu)}</span></div></section>`
-      + `<section class="dx-card" aria-labelledby="dx-xe-t"><div class="dx-card-h"><h2 id="dx-xe-t">Xe</h2><span class="muted">${xeLoc.length} xe</span><div class="dx-right dx-chips" role="group" aria-label="Đếm chặng theo tháng">`
-      + thangs.map(t => `<button type="button" class="dx-chip${t === d.thang ? ' on' : ''}" aria-pressed="${t === d.thang}" data-act="thang" data-thang="${t}">Chặng tháng ${Number(t.slice(5, 7))}</button>`).join('')
+      + `<div class="dx-tong dx-g-nguoi"><span>Tổng</span><span class="r muted" data-label="Chưa hoàn">${tong.chuaHoan} dòng</span><span class="r num" data-label="Công ty còn nợ (đ)">${mh(tong.no)}</span><span class="r num" data-label="Đang giữ ứng (đ)">${mh(tong.giu)}</span></div></section>`
+      + `<section class="dx-card" aria-labelledby="dx-xe-t"><div class="dx-card-h"><h2 id="dx-xe-t">Xe</h2><span class="muted">${xeLoc.length} xe</span><div class="dx-right cn-chips" role="group" aria-label="Đếm chặng theo tháng">`
+      + thangs.map(t => `<button type="button" class="cn-chip" aria-pressed="${t === d.thang}" data-act="thang" data-thang="${t}">Chặng tháng ${Number(t.slice(5, 7))}</button>`).join('')
       + '</div></div><div class="dx-th dx-g-xe"><span>Biển số</span><span>Tài xế đang chạy</span><span class="r">Chặng</span><span class="r">Chưa có phí</span></div>'
       + (nhom || '<p class="dx-empty">Không có xe khớp chữ đang tìm.</p>') + '</section></div>';
   }
@@ -255,17 +260,17 @@
     const item = (x, loai) => {
       const huy = x.huy;
       // DX-05 (DOI-XE-SAU-KHOA-01): khoản ghi hoặc hủy khi tháng đã khóa mang nhãn "sau khóa", như chặng.
-      const ghiChu = huy ? `Đã hủy${huy.sau_khoa ? ' sau khóa' : ''} · ${x.huy.ly_do}` : loai === 'ung' ? (x.ghi_chu ?? '') : `${x.so_dong} dòng${M.chenhDot(x) > 0 ? ` · trừ ứng ${M.fmt(M.chenhDot(x))}` : M.chenhDot(x) < 0 ? ` · chuyển dư ${M.fmt(-M.chenhDot(x))}` : ''}`;
-      return `<button type="button" class="dx-item${huy ? ' huy' : ''}" data-act="xem-huy" data-loai="${loai}" data-id="${x.id}" title="${huy ? esc(`Đã hủy ${huy.luc} · ${huy.actor_name ?? huy.actor} · lý do: ${huy.ly_do}`) : x.sau_khoa ? 'Ghi vào tháng đã khóa · bấm để xem hoặc hủy' : 'Bấm để xem hoặc hủy'}"><span class="num">${M.ddmm(x.ngay)}</span><span class="dx-gc">${x.sau_khoa ? '<span class="dx-sk">sau khóa</span> ' : ''}${esc(ghiChu)}</span><span class="num b">${M.fmt(M.so(x.so_tien_vnd))}</span></button>`;
+      const ghiChu = huy ? `Đã hủy${huy.sau_khoa ? ' sau khóa' : ''} · ${x.huy.ly_do}` : loai === 'ung' ? (x.ghi_chu ?? '') : `${x.so_dong} dòng${M.chenhDot(x) > 0n ? ` · trừ ứng ${md(M.chenhDot(x))}` : M.chenhDot(x) < 0n ? ` · chuyển dư ${md(-M.chenhDot(x))}` : ''}`;
+      return `<button type="button" class="dx-item${huy ? ' huy' : ''}" data-act="xem-huy" data-loai="${loai}" data-id="${x.id}" title="${huy ? esc(`Đã hủy ${huy.luc} · ${huy.actor_name ?? huy.actor} · lý do: ${huy.ly_do}`) : x.sau_khoa ? 'Ghi vào tháng đã khóa · bấm để xem hoặc hủy' : 'Bấm để xem hoặc hủy'}"><span class="num">${M.ddmm(x.ngay)}</span><span class="dx-gc">${x.sau_khoa ? '<span class="cn-tag dx-sk">sau khóa</span> ' : ''}${esc(ghiChu)}</span>${mh(x.so_tien_vnd, { cls: 'num b' })}</button>`;
     };
     const coChuaHoan = M.dongChuaHoan(d.chua_hoan, d.nguoi.id, loaiPhi()).length;
     const thangSo = Number(d.thang.slice(5, 7));
     return `<div class="dx-the"><div class="dx-the-so">`
-      + `<div><span>Số dư đầu tháng</span><span class="num">${M.fmt(M.so(t.dau_vnd))}</span></div>`
-      + `<div><span>+ ${d.nguoi.vai === 'di_lenh' ? 'Đã chi' : 'Tài xế chi'}</span><span class="num">${M.fmt(M.so(t.chi_vnd))}</span></div>`
-      + `<div><span>− Công ty đã hoàn</span><span class="num">${M.fmt(M.so(t.hoan_vnd))}</span></div>`
-      + `<div><span>− Công ty đã ứng</span><span class="num">${M.fmt(M.so(t.ung_vnd))}</span></div>`
-      + `<div class="dx-cuoi"><strong>${esc(M.nhanCuoi(cuoi, ten))}</strong><strong class="num">${M.fmt(Math.abs(cuoi))}</strong></div></div>`
+      + `<div><span>Số dư đầu tháng</span>${mh(t.dau_vnd, { unit: true, cls: 'num' })}</div>`
+      + `<div><span>+ ${d.nguoi.vai === 'di_lenh' ? 'Đã chi' : 'Tài xế chi'}</span>${mh(t.chi_vnd, { unit: true, cls: 'num' })}</div>`
+      + `<div><span>− Công ty đã hoàn</span>${mh(t.hoan_vnd, { unit: true, cls: 'num' })}</div>`
+      + `<div><span>− Công ty đã ứng</span>${mh(t.ung_vnd, { unit: true, cls: 'num' })}</div>`
+      + `<div class="dx-cuoi"><strong>${esc(M.nhanCuoi(cuoi, ten))}</strong>${mh(cuoi < 0n ? -cuoi : cuoi, { unit: true, tag: 'strong', cls: 'num' })}</div></div>`
       + `<div class="dx-the-ds"><div class="dx-the-h"><strong>Ứng tháng ${thangSo}</strong><button type="button" class="dx-btn line" data-act="mo-ung">+ Ghi ứng</button></div>`
       + (d.ung.map(u => item(u, 'ung')).join('') || '<p class="dx-empty">Chưa ứng trong tháng.</p>') + '</div>'
       + `<div class="dx-the-ds"><div class="dx-the-h"><strong>Hoàn tháng ${thangSo}</strong><button type="button" class="dx-btn solid" data-act="mo-hoan" ${coChuaHoan ? '' : 'disabled'} title="${coChuaHoan ? `${coChuaHoan} dòng chưa hoàn` : 'Không còn dòng chưa hoàn'}">Hoàn tiền</button></div>`
@@ -277,9 +282,9 @@
     const tx = d.xe.tai_xe_id ? nguoiById(d.xe.tai_xe_id) : null;
     return `<div class="dx-the"><div class="dx-the-so">`
       + `<div><span>Số chặng</span><span class="num">${t.soChang} (${t.hang} hàng · ${t.phu} phụ)</span></div>`
-      + `<div><span>Tài xế chi</span><span class="num">${M.fmt(t.tx)}</span></div><div><span>+ Người đi lệnh chi</span><span class="num">${M.fmt(t.dl)}</span></div>`
-      + `<div><span>+ Công ty trả (VETC${t.cty ? ', phí khác' : ''})</span><span class="num">${M.fmt(t.vetc + t.cty)}</span></div>`
-      + `<div class="dx-cuoi"><strong>Chi phí chặng trong tháng</strong><strong class="num">${M.fmt(t.tong)}</strong></div></div>`
+      + `<div><span>Tài xế chi</span>${mh(t.tx, { unit: true, cls: 'num' })}</div><div><span>+ Người đi lệnh chi</span>${mh(t.dl, { unit: true, cls: 'num' })}</div>`
+      + `<div><span>+ Công ty trả (VETC${t.cty ? ', phí khác' : ''})</span>${mh(t.vetc + t.cty, { unit: true, cls: 'num' })}</div>`
+      + `<div class="dx-cuoi"><strong>Chi phí chặng trong tháng</strong>${mh(t.tong, { unit: true, tag: 'strong', cls: 'num' })}</div></div>`
       + `<div class="dx-the-ds muted"><p>Ứng và hoàn tiền tính theo người, không theo xe. Chặng do người đi lệnh trả phí vẫn tính vào chi phí xe.</p>`
       + (tx ? `<button type="button" class="dx-btn line" data-act="mo" data-loai="nguoi" data-id="${tx.id}">Mở sổ ${esc(tx.ten)}</button>` : '') + '</div></div>';
   }
@@ -296,22 +301,22 @@
     else if (tv === null) loi = 'Nhập số tiền thực chuyển.';
     else if (!h.ngay) loi = 'Chọn ngày chuyển.';
     else if (h.ngay > d.hom_nay) loi = 'Ngày chuyển sau hôm nay.';
-    const lech = tv === null ? 0 : M.lechHoan(tv, tong);
+    const lech = tv === null ? 0n : M.lechHoan(tv, tong);
     return {
       ds, tong, nChon,
       doc: tv !== null ? `= ${M.docSo(tv)}` : '',
-      tru: nChon && duNay < tong ? `<button type="button" class="dx-lk" data-act="tru-ung">Trừ tiền ứng đang giữ: chuyển ${M.fmt(M.truUngGiu(duNay))}</button>` : '',
+      tru: nChon && duNay < tong ? `<button type="button" class="dx-lk" data-act="tru-ung">Trừ tiền ứng đang giữ: chuyển ${md(M.truUngGiu(duNay))}</button>` : '',
       du: `<div class="muted">Số dư sau khi ghi</div><div class="num"><span class="muted">${esc(M.loiDu(duNay, ten))}</span> → <strong>${tv === null ? '…' : esc(M.loiDu(M.sauKhiGhi(duNay, tv), ten))}</strong></div>`
         + (h.ngay && h.ngay <= d.hom_nay && khoa(M.thangCua(h.ngay)) ? `<div class="dx-sk-bao">${esc(skBao(h.ngay))}</div>` : '')
-        + (lech && nChon ? `<div class="warn">${lech > 0 ? `Chuyển nhiều hơn tổng các dòng ${M.fmt(lech)}: phần dư tính như ứng thêm.` : `Chuyển ít hơn tổng các dòng ${M.fmt(-lech)}: phần thiếu trừ vào tiền ứng đang giữ.`}</div>` : ''),
-      nut: `${loi ? `<span class="dx-loi" role="alert">${esc(loi)}</span>` : ''}<div><button type="button" class="dx-btn" data-act="bo-hoan">Bỏ</button>`
-        + `<button type="button" class="dx-btn solid big" data-act="ghi-hoan" ${loi || S.busy ? 'disabled' : ''}>${S.busy ? 'Đang ghi…' : `Ghi đợt hoàn${tv !== null && !loi ? ` ${M.fmt(tv)}` : ''}`}</button></div>`,
+        + (lech && nChon ? `<div class="warn">${lech > 0n ? `Chuyển nhiều hơn tổng các dòng ${md(lech)}: phần dư tính như ứng thêm.` : `Chuyển ít hơn tổng các dòng ${md(-lech)}: phần thiếu trừ vào tiền ứng đang giữ.`}</div>` : ''),
+      nut: `${loi ? `<span class="dx-loi" role="alert">${esc(loi)}</span>` : ''}<div><button type="button" class="dx-btn" data-act="bo-hoan">Thôi</button>`
+        + `<button type="button" class="dx-btn solid big" data-act="ghi-hoan" ${loi || S.busy ? 'disabled' : ''}>${S.busy ? 'Đang ghi…' : `Ghi đợt hoàn${tv !== null && !loi ? ` ${md(tv)}` : ''}`}</button></div>`,
     };
   }
   function hoanHtml(d) {
     const x = hoanParts(d), h = S.hoan;
     return `<div class="dx-hoan" role="region" aria-label="Hoàn tiền theo đợt"><div class="dx-hoan-a"><div class="dx-hoan-t">Hoàn tiền cho ${esc(d.nguoi.ten)}</div>`
-      + `<div>Đã chọn <strong>${x.nChon}/${x.ds.length} dòng</strong> · tổng <strong class="num">${M.fmt(x.tong)}</strong></div>`
+      + `<div>Đã chọn <strong>${x.nChon}/${x.ds.length} dòng</strong> · tổng ${mh(x.tong, { unit: true, tag: 'strong', cls: 'num' })}</div>`
       + '<div class="dx-links"><button type="button" class="dx-lk" data-act="chon-het">Chọn hết</button><button type="button" class="dx-lk" data-act="bo-het">Bỏ chọn hết</button></div></div>'
       + `<label class="dx-f">Ngày chuyển<input type="date" id="dx-hoan-ngay" data-f="hoan-ngay" value="${esc(h.ngay)}" max="${d.hom_nay}"></label>`
       + `<div class="dx-f"><label for="dx-hoan-tien">Số tiền thực chuyển</label><input id="dx-hoan-tien" data-f="hoan-tien" class="dx-money" value="${esc(h.tien)}" aria-describedby="dx-hoan-doc" autocomplete="off">`
@@ -362,7 +367,7 @@
   function bangHtml(d, ctx, hoanMo) {
     let changs = d.chang;
     const dem = { chuahoan: 0, chuanoi: 0, chuaphi: 0 };
-    const laCH = c => (ctx.laSoXe ? !c.da_bo && c.nguoi_tra_id !== null && c.dong.some(x => x.dot_hoan_id === null && (M.tienDong(x, loaiPhi()) ?? 0) !== 0)
+    const laCH = c => (ctx.laSoXe ? !c.da_bo && c.nguoi_tra_id !== null && c.dong.some(x => x.dot_hoan_id === null && (M.tienDong(x, loaiPhi()) ?? 0n) !== 0n)
       : M.laChuaHoan(c, ctx.nguoiId, loaiPhi()));
     const laCP = c => !c.da_bo && !M.coPhi(c);
     if (!hoanMo) {
@@ -390,7 +395,7 @@
         if (t !== thang) {
           thang = t;
           const trongThang = dsHoan.filter(y => M.thangCua(y.chang.ngay) === t);
-          rows.push(`<div class="dx-nhom-row">Tháng ${Number(t.slice(5, 7))} · ${trongThang.length} dòng chưa hoàn · ${M.fmt(M.tongTien(trongThang))}</div>`);
+          rows.push(`<div class="dx-nhom-row">Tháng ${Number(t.slice(5, 7))} · ${trongThang.length} dòng chưa hoàn · ${md(M.tongTien(trongThang))}</div>`);
         }
         rows.push(dongHoanHtml(x, cols, g, st, cls));
       }
@@ -402,11 +407,13 @@
     }
     const chips = hoanMo ? '' : [['chuahoan', 'Chưa hoàn'], ['chuanoi', 'Chưa nối chuyến khách'], ['chuaphi', 'Chưa có phí']]
       .filter(([k]) => dem[k] > 0 || S.loc === k)
-      .map(([k, t]) => `<button type="button" class="dx-chip${S.loc === k ? ' on' : ''}" aria-pressed="${S.loc === k}" data-act="loc" data-loc="${k}">${t} · ${dem[k]}${S.loc === k ? '  ✕' : ''}</button>`).join('');
+      .map(([k, t]) => (S.loc === k
+        ? `<span class="cn-chip is-applied">${t} · ${dem[k]}<button type="button" class="cn-chip-x" data-f="loc-${k}" data-act="loc" data-loc="${k}" aria-label="Bỏ lọc ${t}">✕</button></span>`
+        : `<button type="button" class="cn-chip" aria-pressed="false" data-f="loc-${k}" data-act="loc" data-loc="${k}">${t} · ${dem[k]}</button>`)).join('');
     const khoaT = khoa(d.thang);
     const nChang = changs.filter(c => !c.da_bo).length;
     const tieuDe = hoanMo ? 'Chọn các dòng sẽ hoàn (mọi tháng)' : `${ctx.laSoXe ? 'Chặng của xe tháng ' : 'Chi phí tháng '}${Number(d.thang.slice(5, 7))} · ${nChang} chặng`;
-    let html = `<div class="dx-bang"><div class="dx-bang-h"><strong>${tieuDe}</strong><div class="dx-chips" role="group" aria-label="Lọc dòng">${chips}</div><span class="dx-sp"></span>`;
+    let html = `<div class="dx-bang"><div class="dx-bang-h"><strong>${tieuDe}</strong><div class="cn-chips" role="group" aria-label="Lọc dòng">${chips}</div><span class="dx-sp"></span><span class="muted sm">Tiền: đồng</span>`;
     if (!hoanMo) {
       html += `<div class="dx-seg" role="group" aria-label="Cách xem bảng"><button type="button" aria-pressed="${!du}" data-act="cach" data-cach="gon">Gọn</button><button type="button" aria-pressed="${du}" data-act="cach" data-cach="du">Đủ cột</button></div>`;
     }
@@ -432,13 +439,17 @@
   }
 
   const cellIn = (f, v, opt = {}) => `<input class="dx-in${opt.tien ? ' r num' : ''}${opt.loi ? ' loi' : ''}${opt.cont ? ' mono' : ''}" data-f="${f}" value="${esc(v ?? '')}"${opt.ph ? ` placeholder="${esc(opt.ph)}"` : ''} aria-label="${esc(opt.aria ?? '')}"${opt.title ? ` title="${esc(opt.title)}"` : ''} autocomplete="off"${opt.dis ? ' disabled' : ''}>`;
-  const tag = (text, tone, title) => `<span class="dx-tag ${tone}" title="${esc(title ?? text)}">${esc(text)}</span>`;
+  // Nhãn trạng thái của ô: thành phần chung cn-tag (CHUAN-GIAO-DIEN-01). "xam" là ghi chú trung tính, không phải trạng thái: chữ nhạt, không viên.
+  const TONE = { ok: 'is-ok', cho: 'is-warning', canh: 'is-warning', loi: 'is-critical', nhap: 'is-info' };
+  const tag = (text, tone, title) => (tone === 'xam'
+    ? `<span class="dx-ghi" title="${esc(title ?? text)}">${esc(text)}</span>`
+    : `<span class="cn-tag ${TONE[tone]}" title="${esc(title ?? text)}">${esc(text)}</span>`);
   const selLoai = (f, v, aria, dis) => `<select class="dx-sel" data-f="${f}" aria-label="${esc(aria)}"${dis ? ' disabled' : ''}>${M.LOAI.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   const selXe = (f, v, aria, loi, dis) => `<select class="dx-sel${loi ? ' loi' : ''}" data-f="${f}" aria-label="${esc(aria)}"${loi ? ` title="${esc(loi)}"` : ''}${dis ? ' disabled' : ''}><option value="">Chọn xe</option>${dm().xe.filter(x => x.dang_dung || x.id === v).map(x => `<option value="${x.id}"${x.id === v ? ' selected' : ''}>${esc(x.bien_so)}</option>`).join('')}</select>`;
   function noiTag(c) {
     if (c.loai !== 'hang' || c.da_bo) return '';
     if (c.chuyen) return `<span class="dx-noi ok" title="${esc(`Đã nối chuyến khách ${c.chuyen.khach} · ${M.ddmm(c.chuyen.ngay)} · ${c.chuyen.tu ?? '?'} → ${c.chuyen.den ?? '?'}`)}">✓</span>`;
-    return '<span class="dx-noi chua" title="Chưa nối chuyến khách: không thấy container này trong chuyến khách lệch tới 10 ngày. Kiểm số cont, ngày, hoặc đổi loại chặng.">chưa nối</span>';
+    return '<span class="cn-tag is-warning dx-noi chua" title="Chưa nối chuyến khách: không thấy container này trong chuyến khách lệch tới 10 ngày. Kiểm số cont, ngày, hoặc đổi loại chặng.">chưa nối</span>';
   }
 
   function changHtml(c, cols, khac, ctx, g, st, cls) {
@@ -456,14 +467,14 @@
         return docOnly ? wrap(M.ddmm(c.ngay)) : wrap(cellIn(`luu:${c.id}:ngay`, goO(`luu:${c.id}:ngay`, M.ddmm(c.ngay)), { ph: 'dd/mm', aria: `Ngày · ${aria}` }));
       }
       if (k === 'cont') {
-        if (phu) return wrap(`<span class="muted sm" title="${dong.dc_phi ? esc(`${M.tenCot(`phi:${dong.dc_phi}`, loaiPhi())}: ${M.fmt(M.so(dong.dc_truoc_vnd)) || '—'} → ${M.fmt(M.so(dong.dc_sau_vnd)) || '—'}`) : 'Bỏ chặng'}">${dong.loai === 'tru_lai' ? 'Bỏ chặng' : 'Đ.chỉnh'} · ${esc(dong.actor_name ?? dong.actor)}</span>`);
+        if (phu) return wrap(`<span class="muted sm" title="${dong.dc_phi ? esc(`${M.tenCot(`phi:${dong.dc_phi}`, loaiPhi())}: ${M.fmt(dong.dc_truoc_vnd)} → ${M.fmt(dong.dc_sau_vnd)}`) : 'Bỏ chặng'}">${dong.loai === 'tru_lai' ? 'Bỏ chặng' : 'Đ.chỉnh'} · ${esc(dong.actor_name ?? dong.actor)}</span>`);
         return docOnly ? wrap(`<span class="mono" title="${esc(tip)}">${esc(c.container)}</span>`) : wrap(cellIn(`luu:${c.id}:container`, goO(`luu:${c.id}:container`, c.container), { cont: true, aria: `Container · ${aria}`, title: tip }));
       }
       if (k === 'tx') return wrap(phu ? '' : esc(c.tai_xe_id ? M.tenNguoi(c.tai_xe_id, dm().nguoi) : 'Xe thuê'));
       if (k === 'xe') return wrap(phu ? '' : docOnly ? esc(xeById(c.xe_id)?.bien_so ?? '') : selXe(`luu:${c.id}:xe_id`, Number(goO(`luu:${c.id}:xe_id`, c.xe_id)), `Xe · ${aria}`));
       if (k === 'loai') {
         if (phu) return wrap(esc(M.TEN_LOAI[c.loai]));
-        return wrap(`${docOnly ? esc(M.TEN_LOAI[c.loai]) : selLoai(`luu:${c.id}:loai`, goO(`luu:${c.id}:loai`, c.loai), `Loại chặng · ${aria}`)}${c.sau_khoa ? '<span class="dx-sk" title="Thêm vào tháng đã khóa">sau khóa</span>' : noiTag(c)}`);
+        return wrap(`${docOnly ? esc(M.TEN_LOAI[c.loai]) : selLoai(`luu:${c.id}:loai`, goO(`luu:${c.id}:loai`, c.loai), `Loại chặng · ${aria}`)}${c.sau_khoa ? '<span class="cn-tag dx-sk" title="Thêm vào tháng đã khóa">sau khóa</span>' : noiTag(c)}`);
       }
       if (k === 'noi_lay' || k === 'noi_ha' || k === 'kho' || k === 'ghi_chu') {
         if (phu) return wrap('');
@@ -482,13 +493,13 @@
         const v = dong.phi[k] === undefined ? null : M.so(dong.phi[k]);
         const xam = col.cty || !tinh ? ' muted' : '';
         if (phu) return wrap(`<span class="sm${xam}">${v === null ? '' : M.fmtDau(v)}</span>`);
-        if (docOnly) return wrap(`<span class="${xam}">${M.fmt(v)}</span>`);
+        if (docOnly) return wrap(mh(v, { cls: xam.trim() }));
         const hl = M.phiHieuLuc(c, k);
-        return wrap(cellIn(`luu:${c.id}:phi:${k}`, goO(`luu:${c.id}:phi:${k}`, M.fmt(v)), { tien: true, aria: `${col.t} · ${aria}`, title: hl !== v ? `Đang tính ${M.fmt(hl) || '—'} (gồm điều chỉnh)` : '' }));
+        return wrap(cellIn(`luu:${c.id}:phi:${k}`, goO(`luu:${c.id}:phi:${k}`, M.fmtNhap(v)), { tien: true, ph: '—', aria: `${col.t} · ${aria}`, title: hl !== v ? `Đang tính ${M.fmt(hl)} (gồm điều chỉnh)` : '' }));
       }
       if (k === 'chi') {
         const v = M.tienDong(dong, loaiPhi());
-        return wrap(`<span class="${tinh ? 'b' : 'muted'}" title="${tinh ? '' : esc(`Không tính vào ${ctx.nhanChi.toLowerCase()}: ${M.tenNguoi(c.nguoi_tra_id, dm().nguoi)} trả`)}">${v === null ? '' : phu ? M.fmtDau(v) : M.fmt(v)}</span>`);
+        return wrap(`<span class="${tinh ? 'b' : 'muted'}" title="${tinh ? '' : esc(`Không tính vào ${ctx.nhanChi.toLowerCase()}: ${M.tenNguoi(c.nguoi_tra_id, dm().nguoi)} trả`)}">${v === null ? (phu ? '' : mh(null)) : phu ? M.fmtDau(v) : mh(v)}</span>`);
       }
       if (k === 'tra') {
         if (phu) return wrap('');
@@ -525,7 +536,7 @@
     if (c.nguoi_tra_id === null) return tag('Công ty trả', 'xam');
     if (!phu && !M.coPhi(c)) return tag('Chưa có phí', 'canh', 'Chặng chưa nhập khoản phí nào');
     const v = M.tienDong(dong, loaiPhi());
-    if (v === null || v === 0) return tag('—', 'xam', 'Không có khoản người nhận ứng trả');
+    if (v === null || v === 0n) return tag('—', 'xam', 'Không có khoản người nhận ứng trả');
     if (dong.dot_hoan_id) return tag(`✓ Đã hoàn ${M.ddmm(dong.dot_ngay)}`, 'ok', `Đã hoàn ngày ${M.ddmm(dong.dot_ngay)}${ctx.laSoXe ? ` · ${M.tenNguoi(c.nguoi_tra_id, dm().nguoi)}` : ''}`);
     return tag('Chưa hoàn', 'cho', ctx.laSoXe ? `Chưa hoàn cho ${M.tenNguoi(c.nguoi_tra_id, dm().nguoi)}` : 'Chưa hoàn');
   }
@@ -543,7 +554,7 @@
       if (k === 'tx') return wrap(esc(M.tenNguoi(c.tai_xe_id, dm().nguoi)));
       if (k === 'loai') return wrap(esc(M.TEN_LOAI[c.loai]) + (phu ? ` <span class="muted sm">· ${dong.loai === 'tru_lai' ? 'trừ lại' : 'đ.chỉnh'}</span>` : ''));
       if (k === 'khac') return wrap('');
-      if (col.tien && k !== 'chi') { const v = dong.phi[k] === undefined ? null : M.so(dong.phi[k]); return wrap(`<span class="${col.cty ? 'muted' : ''}">${v === null ? '' : phu ? M.fmtDau(v) : M.fmt(v)}</span>`); }
+      if (col.tien && k !== 'chi') { const v = dong.phi[k] === undefined ? null : M.so(dong.phi[k]); return wrap(`<span class="${col.cty ? 'muted' : ''}">${v === null ? (phu ? '' : mh(null)) : phu ? M.fmtDau(v) : mh(v)}</span>`); }
       if (k === 'chi') return wrap(`<b>${phu ? M.fmtDau(x.tien) : M.fmt(x.tien)}</b>`);
       if (k === 'tt') return wrap(tag('Chưa hoàn', 'cho'));
       return wrap('');
@@ -561,7 +572,7 @@
       if (k === 'loai') return wrap(selLoai('moi:0:loai', m.loai, 'Loại chặng · hàng trống'));
       if (k === 'noi_lay' || k === 'noi_ha' || k === 'kho' || k === 'ghi_chu') return wrap(cellIn(`moi:0:${k}`, m[k], { aria: `${col.t} · hàng trống` }));
       if (col.sl) return wrap(cellIn(`moi:0:${k}`, m[k], { tien: true, aria: `${col.t} · hàng trống` }));
-      if (col.tien && k !== 'chi' && k !== 'khac') return wrap(cellIn(`moi:0:phi:${k}`, m.phi[k] ?? '', { tien: true, aria: `${col.t} · hàng trống` }));
+      if (col.tien && k !== 'chi' && k !== 'khac') return wrap(cellIn(`moi:0:phi:${k}`, m.phi[k] ?? '', { tien: true, ph: '—', aria: `${col.t} · hàng trống` }));
       if (k === 'tt') return wrap(co ? tag('Enter để thêm', 'xam', 'Bấm Enter để đưa dòng này vào nháp') : '');
       if (k === 'del') return wrap(co ? `<button type="button" class="dx-del" data-act="xoa-moi" aria-label="Xóa chữ đang gõ ở hàng trống" title="Xóa chữ đang gõ ở hàng trống"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>` : '');
       return wrap('');
@@ -591,14 +602,14 @@
       }
       if (col.tien && k !== 'chi') {
         // Ô lỗi giữ nguyên chữ đã dán (ví dụ 157500.5) để người nhập thấy và làm tròn tại chỗ.
-        const v = loi ? x.tho[k] ?? '' : M.fmt(x.phi[k] ?? null);
-        return wrap(cellIn(`nhap:${id}:phi:${k}`, v, { tien: true, loi, title: loi, aria: `${col.t} · ${aria}` }));
+        const v = loi ? x.tho[k] ?? '' : M.fmtNhap(x.phi[k] ?? null);
+        return wrap(cellIn(`nhap:${id}:phi:${k}`, v, { tien: true, ph: '—', loi, title: loi, aria: `${col.t} · ${aria}` }));
       }
       if (k === 'chi') return wrap(`<b>${M.fmt(M.chiNhap(x, loaiPhi()))}</b>`);
       if (k === 'tra') return wrap(esc(x.nguoiTra ? (x.nguoiTra === x.taiXe ? 'Tài xế' : M.tenNguoi(x.nguoiTra, dm().nguoi)) : 'Công ty'));
       if (k === 'tt') {
         if (kq.loi) return wrap(tag(kq.loi, 'loi'));
-        if (kq.canhBao) return wrap(tag(kq.canhBao, 'canh', `${kq.canhBao}, web tính ${M.fmt(M.chiNhap(x, loaiPhi()) ?? 0)}. Kiểm lại cột nào lệch trước khi lưu.`));
+        if (kq.canhBao) return wrap(tag(kq.canhBao, 'canh', `${kq.canhBao}, web tính ${md(M.chiNhap(x, loaiPhi()) ?? 0n)}. Kiểm lại cột nào lệch trước khi lưu.`));
         const sk = khoa(M.thangCua(x.ngay));
         return wrap(tag(sk ? 'Nháp · tháng khóa' : 'Nháp', 'nhap', sk ? `Tháng ${Number(x.ngay.slice(5, 7))} đã khóa: lưu sẽ ghi là thêm sau khóa` : 'Chưa lưu'));
       }
@@ -629,101 +640,23 @@
     const n = changs.filter(c => !c.da_bo).length;
     let daNhan = false;
     return `<div class="dx-tong" style="grid-template-columns:${g}">${cols.map((c, i) => {
-      let v = '';
-      if (!daNhan && c.k === 'ngay') { v = `Tổng · ${n} chặng`; daNhan = true; }
-      else if (c.k === 'chi') v = M.fmt(M.tongChi(changs, loaiPhi(), ctx.nguoiId, ctx.laSoXe));
+      let v = '';   // HTML đã thoát: chữ nhãn qua esc, số qua mh
+      if (!daNhan && c.k === 'ngay') { v = esc(`Tổng · ${n} chặng`); daNhan = true; }
+      else if (c.k === 'chi') v = mh(M.tongChi(changs, loaiPhi(), ctx.nguoiId, ctx.laSoXe));
       else if (c.k === 'khac') {
         let s = null;
-        for (const x of changs) { if (!ctx.laSoXe && x.nguoi_tra_id !== ctx.nguoiId) continue; const t = M.phiKhac(x, khac).tong; if (t !== null) s = (s ?? 0) + t; }
-        v = M.fmt(s);
-      } else if (c.tien) v = M.fmt(M.tongCot(changs, c.k, ctx.nguoiId, ctx.laSoXe));
-      return `<span class="${c.tien ? 'r num' : ''}${st(i) ? ' dx-stick' : ''}${c.cty ? ' muted' : ''}${c.k === 'ngay' ? ' nhan' : ''}"${st(i)}>${esc(v)}</span>`;
+        for (const x of changs) { if (!ctx.laSoXe && x.nguoi_tra_id !== ctx.nguoiId) continue; const t = M.phiKhac(x, khac).tong; if (t !== null) s = (s ?? 0n) + t; }
+        v = mh(s);
+      } else if (c.tien) v = mh(M.tongCot(changs, c.k, ctx.nguoiId, ctx.laSoXe));
+      return `<span class="${c.tien ? 'r num' : ''}${st(i) ? ' dx-stick' : ''}${c.cty ? ' muted' : ''}${c.k === 'ngay' ? ' nhan' : ''}"${st(i)}>${v}</span>`;
     }).join('')}</div>`;
   }
 
-  // ---------- Hộp: ứng, hủy, Lịch sử ----------
-  function drawLayer() {
-    if (!S.data) { layer.innerHTML = ''; return; }
-    layer.innerHTML = S.hop === 'ung' ? ungHtml() : S.hop === 'huy' ? huyHtml() : S.hop === 'lichsu' ? lichSuHtml() : '';
-  }
-  function ungParts() {
-    const d = S.data, f = S.uf, ten = d.nguoi.ten, duNay = M.so(d.so_du_vnd);
-    const t = M.docTien(f.tien);
-    let loi = '';
-    if (f.tien && t.loi) loi = `Số tiền: ${t.loi.toLowerCase()}. VND là số nguyên, ví dụ 3.000.000.`;
-    else if (f.tien && t.v === 0) loi = 'Số tiền phải lớn hơn 0.';
-    else if (f.ngay && f.ngay > d.hom_nay) loi = 'Ngày chuyển sau hôm nay.';
-    else if (!f.ngay) loi = 'Chọn ngày chuyển.';
-    const ok = !loi && t.v > 0;
-    // Đã có lần ứng chưa hủy cùng ngày, cùng số (audit DX-03): báo ngay trong hộp, nút đổi thành "Vẫn ghi thêm" để bấm là cố ý.
-    const tr = ok ? M.khoanTrung(d.ung, f.ngay, t.v) : null;
-    const sk = ok && khoa(M.thangCua(f.ngay)) ? `<div class="dx-sk-bao" role="status">${esc(skBao(f.ngay))}</div>` : '';
-    const trung = tr ? `<div class="dx-canh" role="status">Đã có lần ứng ${esc(M.fmt(t.v))} ngày ${esc(M.ddmm(tr.ngay))} cho ${esc(ten)} (${esc(tr.actor_name ?? tr.actor)} ghi ${esc(tr.luc)}). Chỉ ghi thêm khi chuyển hai lần thật.</div>` : '';
-    return {
-      doc: ok ? `= ${M.docSo(t.v)}` : '',
-      du: `<div class="muted sm">Số dư sau khi ghi</div><div class="num"><span class="muted">${esc(M.loiDu(duNay, ten))}</span> → <strong>${ok ? esc(M.loiDu(M.sauKhiGhi(duNay, t.v), ten)) : '…'}</strong></div>`,
-      loi: (loi ? `<div class="dx-loi" role="alert">${esc(loi)}</div>` : '') + sk + trung,
-      nut: `<button type="button" class="dx-btn" data-act="dong">Bỏ</button><button type="button" class="dx-btn solid big" data-act="ghi-ung" ${!ok || S.busy ? 'disabled' : ''}>${S.busy ? 'Đang ghi…' : `${tr ? 'Vẫn ghi thêm' : 'Ghi ứng'}${ok ? ` ${M.fmt(t.v)}` : ''}`}</button>`,
-    };
-  }
-  function ungHtml() {
-    const d = S.data, f = S.uf, x = ungParts();
-    return `<div class="dx-mask" data-act="dong"></div><div role="dialog" aria-modal="true" aria-labelledby="dx-ung-t" class="dx-dlg"><h2 id="dx-ung-t">Ghi ứng cho ${esc(d.nguoi.ten)}</h2>`
-      + `<label class="dx-f">Số tiền<input id="dx-ung-tien" data-f="uf-tien" class="dx-money big" value="${esc(f.tien)}" placeholder="Ví dụ 3.000.000" aria-describedby="dx-ung-doc" autocomplete="off"><span id="dx-ung-doc" class="dx-doc">${x.doc}</span></label>`
-      + `<div class="dx-row2"><label class="dx-f">Ngày chuyển<input type="date" data-f="uf-ngay" id="dx-ung-ngay" value="${esc(f.ngay)}" max="${d.hom_nay}"></label>`
-      + `<label class="dx-f grow">Ghi chú<input data-f="uf-ghichu" id="dx-ung-gc" value="${esc(f.ghichu)}" placeholder="Không bắt buộc" autocomplete="off" maxlength="500"></label></div>`
-      + `<div class="dx-du" id="dx-ung-du">${x.du}</div><div id="dx-ung-loi">${x.loi}</div><div class="dx-dlg-nut" id="dx-ung-nut">${x.nut}</div></div>`;
-  }
-  function fillUng() {
-    const x = ungParts();
-    $('dx-ung-doc').textContent = x.doc;
-    $('dx-ung-du').innerHTML = x.du;
-    $('dx-ung-loi').innerHTML = x.loi;
-    $('dx-ung-nut').innerHTML = x.nut;
-  }
-  function huyHtml() {
-    const d = S.data, h = S.huy;
-    const it = (h.loai === 'ung' ? d.ung : d.dot).find(x => x.id === h.id);
-    if (!it) return '';
-    const ten = d.nguoi.ten, duNay = M.so(d.so_du_vnd), tien = M.so(it.so_tien_vnd);
-    const dong = [['Ngày chuyển', M.ddmmyyyy(it.ngay)]];
-    if (h.loai === 'ung') dong.push(['Số tiền', M.fmt(tien)], ['Ghi chú', it.ghi_chu || '—']);
-    else {
-      const chenh = M.chenhDot(it);
-      dong.push(['Các dòng đã hoàn', `${it.so_dong} dòng · ${M.fmt(M.so(it.tong_dong_vnd))}`]);
-      if (chenh) dong.push([chenh > 0 ? 'Trừ vào tiền ứng' : 'Chuyển dư (như ứng thêm)', M.fmt(Math.abs(chenh))]);
-      dong.push(['Số tiền thực chuyển', M.fmt(tien)]);
-    }
-    dong.push(['Người ghi', `${it.actor_name ?? it.actor} · ${it.luc}${it.sau_khoa ? ' · sau khóa' : ''}`]);
-    if (it.huy) dong.push(['Đã hủy', `${it.huy.actor_name ?? it.huy.actor} · ${it.huy.luc}${it.huy.sau_khoa ? ' · sau khóa' : ''}`], ['Lý do', it.huy.ly_do]);
-    const coLyDo = Boolean(h.lydo.trim());
-    let html = `<div class="dx-mask" data-act="dong"></div><div role="dialog" aria-modal="true" aria-labelledby="dx-huy-t" class="dx-dlg"><h2 id="dx-huy-t">${h.loai === 'ung' ? 'Lần ứng' : 'Đợt hoàn'} ${M.ddmm(it.ngay)}${it.huy ? ' (đã hủy)' : ''}</h2>`
-      + dong.map(([k, v]) => `<div class="dx-kv"><span class="muted">${esc(k)}</span><span class="num">${esc(v)}</span></div>`).join('');
-    if (!it.huy) {
-      html += `<div class="dx-du"><div class="muted sm">Số dư sau khi hủy</div><div class="num"><span class="muted">${esc(M.loiDu(duNay, ten))}</span> → <strong>${esc(M.loiDu(M.sauKhiHuy(duNay, tien), ten))}</strong></div>`
-        + (h.loai === 'dot' ? `<div class="sm">${it.so_dong} dòng sẽ trở lại Chưa hoàn.</div>` : '') + '</div>'
-        + (khoa(M.thangCua(it.ngay)) ? `<div class="dx-sk-bao">Tháng ${Number(it.ngay.slice(5, 7))} đã khóa: vẫn hủy được, lần hủy gắn nhãn "sau khóa".</div>` : '')
-        + `<label class="dx-f">Lý do hủy (bắt buộc)<input data-f="huy-lydo" id="dx-huy-lydo" value="${esc(h.lydo)}" placeholder="Ví dụ: ghi trùng, chuyển nhầm số" autocomplete="off" maxlength="500"></label>`;
-    }
-    html += `<div class="dx-dlg-nut"><button type="button" class="dx-btn" data-act="dong">Đóng</button>${it.huy ? '' : `<button type="button" class="dx-btn danger big" data-act="huy" ${!coLyDo || S.busy ? 'disabled' : ''}>${S.busy ? 'Đang hủy…' : h.loai === 'ung' ? 'Hủy lần ứng' : 'Hủy đợt hoàn'}</button>`}</div></div>`;
-    return html;
-  }
-  function lichSuHtml() {
-    const ten = S.view === 'tong' ? 'cả đội xe' : S.view === 'nguoi' ? S.data?.nguoi?.ten : S.data?.xe?.bien_so;
-    let body;
-    if (S.lichSu === null) body = '<p class="dx-empty">Đang tải…</p>';
-    else if (S.lichSu === 'loi') body = '<p class="dx-err">Không tải được Lịch sử. <button type="button" class="dx-btn" data-act="lich-su">Thử lại</button></p>';
-    else if (!S.lichSu.length) body = '<p class="dx-empty">Chưa có thay đổi nào.</p>';
-    else {
-      body = S.lichSu.map(e => {
-        const t = M.moTaSuKien(e, dm(), loaiPhi());
-        return `<div class="dx-ev"><div class="muted sm">${esc(e.luc)} · ${esc(e.actor_name ?? e.actor)}</div><div class="b">${esc(t.viec)}</div><div class="sm">${esc(t.chi)}</div>`
-          + (t.truoc || t.sau ? `<div class="sm num"><span class="muted">${esc(t.truoc)}</span> → <strong>${esc(t.sau)}</strong></div>` : '')
-          + (t.lyDo ? `<div class="sm dx-lydo">Lý do: ${esc(t.lyDo)}</div>` : '') + '</div>';
-      }).join('');
-    }
-    return `<div class="dx-mask nhe" data-act="dong"></div><aside role="dialog" aria-modal="true" aria-labelledby="dx-ls-t" class="dx-ls"><div class="dx-ls-h"><h2 id="dx-ls-t">Lịch sử · ${esc(ten ?? '')}</h2><button type="button" class="dx-icon" data-act="dong" aria-label="Đóng lịch sử"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div><div class="dx-ls-b">${body}</div></aside>`;
-  }
+  // ---------- Hộp: ứng, hủy, Lịch sử (doi-xe-hop.js) ----------
+  const { drawLayer, fillUng, fillHuy } = DoiXeHop.tao({
+    S, M, esc, md, $, layer, onAct: (...a) => onAct(...a), khoa: t => khoa(t), skBao: n => skBao(n), dm: () => dm(), loaiPhi: () => loaiPhi(),
+  });
+
   // ---------- Nhập ----------
   function nhapMoi(ctx) {
     const x = M.nhapTuGo(S.moi, ctx, loaiPhi(), dm().xe, S.data.hom_nay);
@@ -846,38 +779,36 @@
       case 'thang': S.chon = el.dataset.thang; go(S.view, S.id, el.dataset.thang); break;
       case 'loc': S.loc = S.loc === el.dataset.loc ? '' : el.dataset.loc; draw(); break;
       case 'cach': S.cach = el.dataset.cach; draw(); break;
-      case 'lich-su': S.hop = 'lichsu'; S.lichSu = null; drawLayer(); loadLichSu(); layer.querySelector('[data-act="dong"].dx-icon')?.focus(); break;
+      case 'lich-su': S.hop = 'lichsu'; S.lichSu = null; drawLayer(); loadLichSu(); layer.querySelector('[data-act="dong"]')?.focus(); break;
       case 'dong': {
         const was = S.hop;
         S.hop = ''; S.huy = null; drawLayer(); drawHead();
-        if (was === 'ung') document.querySelector('[data-act="mo-ung"]')?.focus();
+        if (was === 'lichsu') document.querySelector('[data-act="lich-su"]')?.focus();
         break;
       }
       case 'dong-toast': S.toast = null; drawToast(); break;
-      case 'mo-ung': S.hop = 'ung'; S.uf = { tien: '', ngay: d.hom_nay, ghichu: '' }; drawLayer(); $('dx-ung-tien')?.focus(); break;
+      case 'mo-ung': S.hop = 'ung'; S.uf = { tien: '', ngay: d.hom_nay, ghichu: '' }; drawLayer(); break;
       case 'ghi-ung': {
         const t = M.docTien(S.uf.tien);
-        if (t.loi || !(t.v > 0) || !S.uf.ngay || S.uf.ngay > d.hom_nay) return;
+        if (t.loi || !(t.v > 0n) || !S.uf.ngay || S.uf.ngay > d.hom_nay) return undefined;
         const ten = d.nguoi.ten;
         // Kèm số dư đang thấy: vừa có người ghi ứng, hoàn hay phí thì máy chủ chặn (SO_DU_DOI), tải lại rồi xem lại (audit DX-03).
-        ghi('/api/v7/doixe/ung', { nguoi_id: d.nguoi.id, ngay: S.uf.ngay, so_tien_vnd: String(t.v), so_du_vnd: String(M.so(d.so_du_vnd)),
+        return ghi('/api/v7/doixe/ung', { nguoi_id: d.nguoi.id, ngay: S.uf.ngay, so_tien_vnd: String(t.v), so_du_vnd: String(M.so(d.so_du_vnd)),
           ...(S.uf.ghichu.trim() ? { ghi_chu: S.uf.ghichu.trim() } : {}) },
-          out => { S.hop = ''; S.thang = S.chon = M.thangCua(S.uf.ngay); history.replaceState(null, '', urlOf(S.view, S.id, S.thang)); bao(`Đã ghi ứng ${M.fmt(t.v)} cho ${ten}${skLuu(out)}.${out.lap_lai ? ' (Lần bấm trước đã ghi, không ghi thêm.)' : ''}`); });
-        break;
+          out => { S.hop = ''; S.thang = S.chon = M.thangCua(S.uf.ngay); history.replaceState(null, '', urlOf(S.view, S.id, S.thang)); bao(`Đã ghi ứng ${md(t.v)} cho ${ten}${skLuu(out)}.${out.lap_lai ? ' (Lần bấm trước đã ghi, không ghi thêm.)' : ''}`); });
       }
-      case 'xem-huy': S.hop = 'huy'; S.huy = { loai: el.dataset.loai, id: Number(el.dataset.id), lydo: '' }; drawLayer(); $('dx-huy-lydo')?.focus(); break;
+      case 'xem-huy': S.hop = 'huy'; S.huy = { loai: el.dataset.loai, id: Number(el.dataset.id), lydo: '' }; drawLayer(); break;
       case 'huy': {
         const h = S.huy;
-        if (!h.lydo.trim()) return;
-        ghi(h.loai === 'ung' ? '/api/v7/doixe/ung/huy' : '/api/v7/doixe/hoan/huy', { [h.loai === 'ung' ? 'ung_id' : 'dot_id']: h.id, ly_do: h.lydo.trim() },
+        if (!h.lydo.trim()) return undefined;
+        return ghi(h.loai === 'ung' ? '/api/v7/doixe/ung/huy' : '/api/v7/doixe/hoan/huy', { [h.loai === 'ung' ? 'ung_id' : 'dot_id']: h.id, ly_do: h.lydo.trim() },
           out => { S.hop = ''; S.huy = null; bao(`Đã hủy ${h.loai === 'ung' ? 'lần ứng' : 'đợt hoàn'}${out.sau_khoa ? ' (khoản ở tháng đã khóa, ghi là hủy sau khóa)' : ''}. Số dư: ${M.loiDu(M.so(out.so_du_sau_vnd), d.nguoi.ten)}.`, 'warn'); });
-        break;
       }
       case 'mo-hoan': {
         const ds = M.dongChuaHoan(d.chua_hoan, d.nguoi.id, loaiPhi());
         if (!ds.length) return;
         const chon = new Set(ds.map(x => x.dong.id));
-        S.hoan = { chon, ngay: d.hom_nay, tien: M.fmt(M.tongChon(ds, chon)), sua: false };
+        S.hoan = { chon, ngay: d.hom_nay, tien: M.fmtNhap(M.tongChon(ds, chon)), sua: false };
         Object.assign(S, { loc: '', drafts: [], moi: moiTrong(), danCau: '', xoaHoi: null });
         draw();
         $('dx-hoan-tien')?.focus();
@@ -888,11 +819,11 @@
         const ds = M.dongChuaHoan(d.chua_hoan, d.nguoi.id, loaiPhi());
         if (act === 'chon') { const id = Number(el.dataset.id); if (S.hoan.chon.has(id)) S.hoan.chon.delete(id); else S.hoan.chon.add(id); }
         else S.hoan.chon = new Set(act === 'chon-het' ? ds.map(x => x.dong.id) : []);
-        if (!S.hoan.sua) S.hoan.tien = M.fmt(M.tongChon(ds, S.hoan.chon));
+        if (!S.hoan.sua) S.hoan.tien = M.fmtNhap(M.tongChon(ds, S.hoan.chon));
         draw();
         break;
       }
-      case 'tru-ung': S.hoan.tien = M.fmt(M.truUngGiu(M.so(d.so_du_vnd))); S.hoan.sua = true; draw(); break;
+      case 'tru-ung': S.hoan.tien = M.fmtNhap(M.truUngGiu(M.so(d.so_du_vnd))); S.hoan.sua = true; draw(); break;
       case 'ghi-hoan': {
         const ds = M.dongChuaHoan(d.chua_hoan, d.nguoi.id, loaiPhi());
         const ids = ds.filter(x => S.hoan.chon.has(x.dong.id)).map(x => x.dong.id);
@@ -901,7 +832,7 @@
         const ngay = S.hoan.ngay;
         ghi('/api/v7/doixe/hoan', { nguoi_id: d.nguoi.id, ngay, so_tien_vnd: String(t.v), dong_ids: ids,
           tong_dong_vnd: String(M.tongChon(ds, S.hoan.chon)), so_du_vnd: String(M.so(d.so_du_vnd)) },
-          out => { S.hoan = null; S.thang = S.chon = M.thangCua(ngay); history.replaceState(null, '', urlOf(S.view, S.id, S.thang)); bao(`Đã ghi đợt hoàn ${M.fmt(t.v)}${skLuu(out)}: ${ids.length} dòng đánh dấu Đã hoàn ${M.ddmm(ngay)}.`); });
+          out => { S.hoan = null; S.thang = S.chon = M.thangCua(ngay); history.replaceState(null, '', urlOf(S.view, S.id, S.thang)); bao(`Đã ghi đợt hoàn ${md(t.v)}${skLuu(out)}: ${ids.length} dòng đánh dấu Đã hoàn ${M.ddmm(ngay)}.`); });
         break;
       }
       case 'doi-khoa': {
@@ -944,7 +875,7 @@
     if (f === 'q') { S.q = v; drawBody(); return; }
     if (f === 'doiq') { S.doiQ = v; withFocus(drawHead); return; }
     if (f === 'uf-tien' || f === 'uf-ngay' || f === 'uf-ghichu') { S.uf[f.slice(3)] = v; fillUng(); return; }
-    if (f === 'huy-lydo') { S.huy.lydo = v; const b = layer.querySelector('[data-act="huy"]'); if (b) b.disabled = !v.trim() || S.busy; return; }
+    if (f === 'huy-lydo') { S.huy.lydo = v; fillHuy(); return; }
     if (f === 'hoan-tien') { S.hoan.tien = v; S.hoan.sua = true; fillHoan(); return; }
     if (f === 'hoan-ngay') { S.hoan.ngay = v; fillHoan(); return; }
     const [kind, , ...rest] = f.split(':');
@@ -990,11 +921,11 @@
     const f = e.target.dataset?.f;
     if (f && f.startsWith('hoan-tien')) {
       const x = M.docTien(S.hoan?.tien);
-      if (S.hoan && !x.loi && x.v !== null) { S.hoan.tien = M.fmt(x.v); e.target.value = S.hoan.tien; }
+      if (S.hoan && !x.loi && x.v !== null) { S.hoan.tien = M.fmtNhap(x.v); e.target.value = S.hoan.tien; }
     }
     if (f === 'uf-tien') {
       const x = M.docTien(S.uf?.tien);
-      if (S.uf && !x.loi && x.v !== null) { S.uf.tien = M.fmt(x.v); e.target.value = S.uf.tien; }
+      if (S.uf && !x.loi && x.v !== null) { S.uf.tien = M.fmtNhap(x.v); e.target.value = S.uf.tien; }
     }
   });
   document.addEventListener('keydown', e => {
@@ -1015,8 +946,6 @@
     if (e.key !== 'Enter') return;
     if (f === 'q') { const first = root.querySelector('button[data-act="mo"]'); if (first) { e.preventDefault(); first.click(); } return; }
     if (f === 'doiq') { const first = head.querySelector('.dx-pop button[data-act="mo"]'); if (first) { e.preventDefault(); first.click(); } return; }
-    if (f.startsWith('uf-')) { e.preventDefault(); onAct('ghi-ung', t); return; }
-    if (f === 'huy-lydo') { e.preventDefault(); onAct('huy', t); return; }
     if (f.startsWith('moi:')) {
       e.preventDefault();
       themMoi();

@@ -10,7 +10,8 @@
 /* Một lưới cho cả khung: lề 16px hai bên, nhãn bám lề trái, số bám lề phải. Thứ tự đọc: số cont, Thành tiền, phụ phí chưa tính, thông tin chuyến. */
 .ph-head{display:flex;align-items:center;gap:8px}
 .ph-title{flex:1 1 auto;min-width:0;margin:0;font:700 18px/1.25 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
-.ph-close{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin-right:-12px;padding:0;border:0;border-radius:var(--radius-control);background:none;color:#1a1a19;cursor:pointer}
+/* Hộp xem (CHUAN-GIAO-DIEN-01): nút thoát có chữ "Đóng" như mọi hộp, không chỉ dấu ✕. */
+.ph-close{display:flex;align-items:center;justify-content:center;flex:none;min-width:44px;height:44px;margin-right:-4px;padding:0 12px;border:1px solid var(--control-line);border-radius:var(--radius-control);background:#fff;color:var(--control-ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .ph-sub{margin-top:-6px;color:var(--ink-2);font-size:14px}
 .ph-money{margin-top:12px}
 .ph-line{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:5px 0}
@@ -63,10 +64,8 @@
   #the-so .trip-card .ph-amt small,#the-so .trip-card .ph-amt button:not(.row-tag){display:none}
   #the-so .trip-card .ph-amt .row-tag{min-height:0;padding:2px 8px;font-size:14px}
   #the-so .trip-card tr.ph-tagged>td.ph-amt>.ph-orig{display:none}
-  #the-so .trip-card .ph-tag{display:inline-block;padding:2px 8px;border:1px solid;border-radius:10px;font-size:14px;font-weight:700;line-height:1.3}
-  .ph-tag.chua{border-color:#d9a441;background:#fdf3e1;color:#7a4700}
-  .ph-tag.duyet{border-color:#8daac9;background:#eaf2fc;color:#173d65}
-  .ph-tag.khac{border-color:#b9a3dd;background:#f3edff;color:#4b2a7a}
+  /* Hình dáng và màu là .cn-tag chung (CHUAN-GIAO-DIEN-01); ngoài điện thoại nhãn này ẩn. */
+  #the-so .trip-card .ph-tag{display:inline-flex}
   /* Dòng điều chỉnh và dòng cộng tháng: nhãn trái, số phải. */
   #the-so .trip-card tr.adjustment{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;min-height:44px;padding:0 12px;border-bottom:1px solid #e9ecf0}
   #the-so .trip-card tr.adjustment>td{display:block;padding:0;border:0;background:none}
@@ -103,7 +102,7 @@
   /* Kẹp giấy và ⋯ (NUT-XOA-DONG-02) ở cuối dòng dưới, để số tiền bám lề phải cùng các số khác của thẻ. */
   #the-so .pay-list tr.pay-row>td.pay.pay-act{order:5;display:flex;align-items:center;min-height:32px;margin:0 -9px 0 auto;padding:0}
   #the-so .pay-list tr.pay-row>td.pay-allocation{order:6}
-  #the-so .pay-list .receipt-sum{font-size:16px;font-weight:700}
+  #the-so .pay-list .receipt-sum{font-size:16px;font-weight:600}
   #the-so .pay-list tr.void-summary,#the-so .pay-list tr.void-trace{display:block}
   #the-so .pay-list tr.void-summary>td,#the-so .pay-list tr.void-trace>td{display:block;height:auto;padding:6px 0}
   #the-so .pay-list .void-toggle{min-height:40px}

@@ -29,8 +29,16 @@ test('hôm nay: việc máy ghi qua hộp chờ gom theo sổ và loại việc,
   ];
   const items = M.todayMoney(auto);
   assert.deepEqual(items.map(item => [item.id, item.tag]), [[9, 'Thêm chuyến'], [7, 'Điền giá theo bảng']]);
-  assert.equal(items[1].amt, '100đ → 200đ');
+  assert.equal(items[1].amt, '100 đ → 200 đ');
   assert.deepEqual(M.todayMoney(undefined), []);
+});
+
+test('tiền: dùng hàm chung (đơn vị " đ", dấu trừ −, ô trống —), số lớn hơn 2^53 vẫn đúng từng đồng', () => {
+  assert.equal(M.money('0'), '0 đ');
+  assert.equal(M.money('-1500000'), '−1.500.000 đ');
+  assert.equal(M.money(''), '—');
+  assert.equal(M.money(null), '—');
+  assert.equal(M.money('9007199254740993'), '9.007.199.254.740.993 đ');
 });
 
 test('trực tiếp: nhật ký job theo giờ systemd; đang chạy một dòng, xong một dòng cùng khóa', () => {

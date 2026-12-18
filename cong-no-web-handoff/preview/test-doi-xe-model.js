@@ -22,16 +22,21 @@ const chang = (id, o = {}) => ({ id, ngay: '2026-11-05', container: `MAUU000000$
 test('đọc tiền: trống là null, nhóm nghìn chấm/phẩy là số, lẻ/âm/chữ là lỗi', () => {
   assert.deepEqual(M.docTien(''), { v: null });
   assert.deepEqual(M.docTien(' - '), { v: null });
-  assert.deepEqual(M.docTien('300,000'), { v: 300000 });
-  assert.deepEqual(M.docTien('1.250.000 đ'), { v: 1250000 });
-  assert.deepEqual(M.docTien('0'), { v: 0 });
+  assert.deepEqual(M.docTien('300,000'), { v: 300000n });
+  assert.deepEqual(M.docTien('1.250.000 đ'), { v: 1250000n });
+  assert.deepEqual(M.docTien('0'), { v: 0n });
   assert.equal(M.docTien('157500.5').loi, 'Số lẻ');
   assert.equal(M.docTien('3,5').loi, 'Số lẻ');
   assert.equal(M.docTien('-200').loi, 'Số âm');
   assert.equal(M.docTien('abc').loi, 'Không phải số');
-  assert.equal(M.fmt(-1250000), '−1.250.000');
-  assert.equal(M.fmtDau(100000), '+100.000');
-  assert.equal(M.docSo(3500000), '3 triệu 500 nghìn');
+  assert.equal(M.fmt(-1250000n), '−1.250.000');
+  assert.equal(M.fmt(null), '—', 'chưa có số là gạch dài, không để trắng');
+  assert.equal(M.fmt(0n), '0');
+  assert.equal(M.fmtNhap(null), '', 'ô nhập trống để trắng');
+  assert.equal(M.fmtNhap(1250000n), '1.250.000');
+  assert.equal(M.fmtDau(100000n), '+100.000');
+  assert.equal(M.fmtDau(-5n), '−5');
+  assert.equal(M.docSo(3500000n), '3 triệu 500 nghìn');
 });
 
 test('ngày: Sheet ghi tháng/ngày/năm (số đầu > 12 là ngày/tháng), gõ tay là ngày/tháng của năm hôm nay', () => {
@@ -58,7 +63,7 @@ test('dán khối 29 cột: tiêu đề và dòng trống bỏ, loại đoán t�
   assert.equal(kq.drafts.length, 7);
   assert.match(kq.cau, /^Vừa dán 8 dòng: 7 dòng nháp, 4 dòng có ô đỏ cần sửa · bỏ 1 dòng trống$/);
   const [a, b, c, d, e, f, g] = kq.drafts;
-  assert.deepEqual([a.ngay, a.container, a.loai, a.xe, a.phi], ['2026-11-17', 'MAUU1234567', 'hang', 1, { nang: 450000, nangha: 350000, vetc: 240000 }]);
+  assert.deepEqual([a.ngay, a.container, a.loai, a.xe, a.phi], ['2026-11-17', 'MAUU1234567', 'hang', 1, { nang: 450000n, nangha: 350000n, vetc: 240000n }]);
   assert.equal(b.loai, 'tra_rong');
   assert.equal(M.kiemDong(a, new Set(), kq.drafts, PHI, '2026-11-18').canhBao, '', 'tổng Sheet bằng tài xế chi, VETC không vào');
   assert.equal(M.kiemDong(c, new Set(), kq.drafts, PHI, '2026-11-18').loiCot.ngay, 'Ngày sau hôm nay');
@@ -98,31 +103,32 @@ test('tiền chặng: dòng gốc + điều chỉnh + trừ lại; VETC không v
     { id: 10, loai: 'goc', dot_hoan_id: 5, phi: { nang: '450', nangha: '350', vetc: '120' } },
     { id: 11, loai: 'dieu_chinh', dot_hoan_id: null, phi: { nang: '-50' } },
     { id: 12, loai: 'dieu_chinh', dot_hoan_id: null, phi: { neo: '100' } }] });
-  assert.equal(M.tienDong(c.dong[0], PHI), 800);
-  assert.equal(M.tienChang(c, PHI), 850);
-  assert.equal(M.phiHieuLuc(c, 'nang'), 400);
+  assert.equal(M.tienDong(c.dong[0], PHI), 800n);
+  assert.equal(M.tienChang(c, PHI), 850n);
+  assert.equal(M.phiHieuLuc(c, 'nang'), 400n);
   assert.equal(M.phiHieuLuc(c, 'cau'), null);
   assert.equal(M.tienChang(chang(2), PHI), null);
   assert.equal(M.coPhi(chang(2)), false);
   assert.equal(M.coPhi(chang(3, { dong: [{ id: 30, loai: 'goc', dot_hoan_id: null, phi: { vetc: '90' } }] })), true, 'chỉ có VETC vẫn là có phí');
   const cho = M.dongChuaHoan([c, chang(4, { nguoi_tra_id: 31, dong: [{ id: 40, loai: 'goc', dot_hoan_id: null, phi: { nang: '1' } }] })], 11, PHI);
-  assert.deepEqual(cho.map(x => [x.dong.id, x.tien]), [[11, -50], [12, 100]]);
-  assert.equal(M.tongChon(cho, new Set([11, 12])), 50);
+  assert.deepEqual(cho.map(x => [x.dong.id, x.tien]), [[11, -50n], [12, 100n]]);
+  assert.equal(M.tongChon(cho, new Set([11, 12])), 50n);
   assert.equal(M.laChuaHoan(c, 11, PHI), true);
 });
 
 test('số dư bằng chữ, thẻ tiền, đợt hoàn khác tổng, thứ tự bảng người', () => {
-  assert.equal(M.loiDu(1200000, 'A'), 'Công ty còn nợ 1.200.000');
-  assert.equal(M.loiDu(-300000, 'A'), 'A đang giữ 300.000');
-  assert.equal(M.nhanCuoi(-1, 'A'), 'A đang giữ tiền ứng');
-  assert.equal(M.cuoiThe({ dau_vnd: '1000', chi_vnd: '500', hoan_vnd: '200', ung_vnd: '300' }), 1000);
-  assert.equal(M.chenhDot({ tong_dong_vnd: '1550', so_tien_vnd: '1150' }), 400);
-  assert.equal(M.truUngGiu(-500), 0);
-  assert.equal(M.sauKhiGhi(900, 1150), -250);
+  assert.equal(M.loiDu(1200000n, 'A'), 'Công ty còn nợ 1.200.000');
+  assert.equal(M.loiDu(-300000n, 'A'), 'A đang giữ 300.000');
+  assert.equal(M.nhanCuoi(-1n, 'A'), 'A đang giữ tiền ứng');
+  assert.equal(M.cuoiThe({ dau_vnd: '1000', chi_vnd: '500', hoan_vnd: '200', ung_vnd: '300' }), 1000n);
+  assert.equal(M.chenhDot({ tong_dong_vnd: '1550', so_tien_vnd: '1150' }), 400n);
+  assert.equal(M.truUngGiu(-500n), 0n);
+  assert.equal(M.truUngGiu(500n), 500n);
+  assert.equal(M.sauKhiGhi(900n, 1150n), -250n);
   const rows = [{ id: 1, so_du_vnd: '-300', chua_hoan: 1 }, { id: 2, so_du_vnd: '500', chua_hoan: 2 }, { id: 3, so_du_vnd: '900', chua_hoan: 0 },
     { id: 4, so_du_vnd: '0', chua_hoan: 0 }, { id: 5, so_du_vnd: '-800', chua_hoan: 0 }];
   assert.deepEqual(M.xepNguoi(rows).map(r => r.id), [3, 2, 5, 1, 4]);
-  assert.deepEqual(M.tongNguoi(rows), { no: 1400, giu: 1100, chuaHoan: 3 });
+  assert.deepEqual(M.tongNguoi(rows), { no: 1400n, giu: 1100n, chuaHoan: 3 });
   assert.throws(() => M.so('1.5'));
 });
 
@@ -132,13 +138,13 @@ test('cách xem Gọn: 5 phí dùng nhiều nhất (bằng nhau thì theo thứ 
   const g = M.cotPhiGon(ds, PHI, 5);
   assert.deepEqual(g.hien.map(p => p.ma), ['cau', 'neo', 'seal', 'dau', 'ps']);
   assert.deepEqual(g.khac.map(p => p.ma), ['may']);
-  assert.equal(M.phiKhac(ds[0], g.khac).tong, 3);
+  assert.equal(M.phiKhac(ds[0], g.khac).tong, 3n);
   assert.deepEqual(M.cotPhiGon([chang(9)], PHI, 5).hien.map(p => p.ma), ['nang', 'nangha'], 'tháng chưa có phí vẫn có Phí nâng, Nâng hạ để gõ');
-  assert.equal(M.tongCot(ds, 'neo', 11, false), 1, 'dòng người khác trả không cộng');
-  assert.equal(M.tongCot(ds, 'vetc', 11, false), 7, 'VETC cộng mọi dòng');
-  assert.equal(M.tongCot(ds, 'neo', null, true), 11, 'sổ xe cộng mọi dòng');
-  assert.equal(M.tongChi(ds, PHI, 11, false), 21);
-  assert.deepEqual(M.theXe(ds, PHI, [{ id: 11, vai: 'tai_xe' }, { id: 31, vai: 'di_lenh' }]), { soChang: 2, hang: 2, phu: 0, tx: 21, dl: 30, cty: 0, vetc: 7, tong: 58 });
+  assert.equal(M.tongCot(ds, 'neo', 11, false), 1n, 'dòng người khác trả không cộng');
+  assert.equal(M.tongCot(ds, 'vetc', 11, false), 7n, 'VETC cộng mọi dòng');
+  assert.equal(M.tongCot(ds, 'neo', null, true), 11n, 'sổ xe cộng mọi dòng');
+  assert.equal(M.tongChi(ds, PHI, 11, false), 21n);
+  assert.deepEqual(M.theXe(ds, PHI, [{ id: 11, vai: 'tai_xe' }, { id: 31, vai: 'di_lenh' }]), { soChang: 2, hang: 2, phu: 0, tx: 21n, dl: 30n, cty: 0n, vetc: 7n, tong: 58n });
 });
 
 test('Lịch sử viết thành câu: trước → sau, lý do, khóa tháng', () => {
@@ -177,18 +183,18 @@ test('phiếu chi mới: số lượng (ngày neo, giờ máy, km) không phải
   const [gio, tien, chu] = M.danKhoi([row('5H', 'Long An, 45 km'), row('200,000', 'Bình Dương'), row('3 TIẾNG', '')].join('\n')
     .replace(/MAUU1111111/g, (m, i) => `MAUU111111${i % 10}`), CTX, phi, XE, new Set(), []).drafts;
   assert.deepEqual([gio.may_gio, gio.phi.may, gio.km, gio.loiO.may], [5, undefined, 45, undefined], '5H là giờ máy, không phải tiền');
-  assert.deepEqual([tien.may_gio, tien.phi.may, tien.km], [null, 200000, null], 'số không đơn vị vẫn là tiền như cũ');
+  assert.deepEqual([tien.may_gio, tien.phi.may, tien.km], [null, 200000n, null], 'số không đơn vị vẫn là tiền như cũ');
   assert.equal(chu.may_gio, 3);
-  assert.equal(M.chiNhap(gio, phi), 300000, 'giờ máy không cộng vào tài xế chi');
+  assert.equal(M.chiNhap(gio, phi), 300000n, 'giờ máy không cộng vào tài xế chi');
   const moi = M.nhapTuGo({ ngay: '17/11', container: 'MAUU2222222', loai: 'hang', xe: '1', neo_ngay: '2', may_gio: '1,5', km: '',
     phi: { hasom: '250.000' } }, CTX, phi, XE, '2026-11-18');
-  assert.deepEqual([moi.neo_ngay, moi.loiSL.may_gio, moi.thoSL.may_gio, moi.phi.hasom], [2, 'Số lẻ', '1,5', 250000]);
+  assert.deepEqual([moi.neo_ngay, moi.loiSL.may_gio, moi.thoSL.may_gio, moi.phi.hasom], [2, 'Số lẻ', '1,5', 250000n]);
   assert.equal(M.kiemDong(moi, new Set(), [moi], phi, '2026-11-18').loi, 'Số lẻ');
   M.ganSoLuong(moi, 'may_gio', '4', 999);
   assert.equal(M.kiemDong(moi, new Set(), [moi], phi, '2026-11-18').loi, '');
   const gui = M.dongGui(moi);
   assert.deepEqual([gui.neo_ngay, gui.may_gio, gui.km, gui.phi.hasom], ['2', '4', null, '250000']);
-  assert.equal(M.chiNhap(moi, phi), 250000, 'Hạ sớm/KH là tài xế chi');
+  assert.equal(M.chiNhap(moi, phi), 250000n, 'Hạ sớm/KH là tài xế chi');
   assert.ok(M.moiCo({ km: '12' }), 'hàng trống chỉ gõ km vẫn là có chữ');
   assert.equal(M.moTaSuKien({ viec: 'sua_chang', truoc: { cot: 'may_gio', gia_tri: null, ngay: '2026-11-17', container: 'MAUU1' },
     sau: { gia_tri: '4' } }, { nguoi: [], xe: [] }, phi).chi, 'Giờ máy · 17/11 · MAUU1');
@@ -218,11 +224,48 @@ test('ngày áp giá (audit DX-01): thiếu năm thì lấy năm gần nhất kh
 test('khoản trùng và tổng phí chặng (audit DX-03, DX-06): bỏ khoản đã hủy; tổng gồm cả dòng điều chỉnh và phí công ty trả', () => {
   const ds = [{ id: 1, ngay: '2026-11-05', so_tien_vnd: '3000000', huy: null, actor: 'a' },
     { id: 2, ngay: '2026-11-06', so_tien_vnd: '3000000', huy: { ly_do: 'x' } }];
-  assert.equal(M.khoanTrung(ds, '2026-11-05', 3000000).id, 1);
-  assert.equal(M.khoanTrung(ds, '2026-11-06', 3000000), null, 'khoản đã hủy không tính');
-  assert.equal(M.khoanTrung(ds, '2026-11-05', 2000000), null);
-  assert.equal(M.khoanTrung(undefined, '2026-11-05', 1), null);
+  assert.equal(M.khoanTrung(ds, '2026-11-05', 3000000n).id, 1);
+  assert.equal(M.khoanTrung(ds, '2026-11-06', 3000000n), null, 'khoản đã hủy không tính');
+  assert.equal(M.khoanTrung(ds, '2026-11-05', 2000000n), null);
+  assert.equal(M.khoanTrung(undefined, '2026-11-05', 1n), null);
   assert.equal(M.tongPhiChang(chang(1, { dong: [{ id: 1, loai: 'goc', phi: { nang: '450000', vetc: '120000' } },
-    { id: 2, loai: 'dieu_chinh', phi: { nang: '-50000' } }] })), 520000);
-  assert.equal(M.tongPhiChang(chang(2)), 0, 'chặng chưa có ô phí nào: 0 (máy chủ cũng so 0)');
+    { id: 2, loai: 'dieu_chinh', phi: { nang: '-50000' } }] })), 520000n);
+  assert.equal(M.tongPhiChang(chang(2)), 0n, 'chặng chưa có ô phí nào: 0 (máy chủ cũng so 0)');
+});
+
+// Số tiền là BigInt từ đầu tới cuối (CHUAN-GIAO-DIEN-01): số trên 2^53 (9.007.199.254.740.992) vẫn đúng từng đồng; qua Number thì lệch.
+test('số tiền lớn hơn 2^53 vẫn đúng từng đồng: đọc, cộng, trừ, sắp xếp, đọc thành chữ', () => {
+  const lon = '9007199254740993';   // 2^53 + 1: Number('9007199254740993') ra 9007199254740992
+  assert.equal(M.so(lon), 9007199254740993n);
+  assert.throws(() => M.so('9007199254740993.5'));
+  assert.equal(M.fmt(lon), '9.007.199.254.740.993');
+  assert.equal(M.fmt('-9007199254740993'), '−9.007.199.254.740.993');
+  assert.equal(M.fmtDau(lon), '+9.007.199.254.740.993');
+  assert.deepEqual(M.docTien('9.007.199.254.740.993'), { v: 9007199254740993n }, 'trên 2^53 mà dưới trần 10^16 thì nhận, không làm tròn');
+  assert.equal(M.docTien('10000000000000000').loi, 'Số quá lớn');
+  assert.equal(M.docSo(9007199254740993n), '9007199 tỷ 254 triệu 740 nghìn 993 đồng');
+  const c = chang(1, { dong: [{ id: 10, loai: 'goc', dot_hoan_id: null, phi: { nang: lon, nangha: '1' } },
+    { id: 11, loai: 'dieu_chinh', dot_hoan_id: null, phi: { nang: '-2' } }] });
+  assert.equal(M.tienDong(c.dong[0], PHI), 9007199254740994n, 'cộng hai phí');
+  assert.equal(M.phiHieuLuc(c, 'nang'), 9007199254740991n, 'cộng điều chỉnh âm');
+  assert.equal(M.tienChang(c, PHI), 9007199254740992n);
+  assert.equal(M.tongPhiChang(c), 9007199254740992n);
+  const cho = M.dongChuaHoan([c], 11, PHI);
+  assert.equal(M.tongTien(cho), 9007199254740992n, 'tổng chờ hoàn: (2^53 + 1 + 1) − 2');
+  assert.equal(M.tongChon(cho, new Set([10])), 9007199254740994n);
+  assert.equal(M.chenhDot({ tong_dong_vnd: '9007199254740995', so_tien_vnd: '9007199254740993' }), 2n);
+  assert.equal(M.cuoiThe({ dau_vnd: lon, chi_vnd: '1', hoan_vnd: '0', ung_vnd: '0' }), 9007199254740994n);
+  assert.equal(M.sauKhiGhi(9007199254740993n, 1n), 9007199254740992n);
+  assert.equal(M.loiDu(9007199254740993n, 'A'), 'Công ty còn nợ 9.007.199.254.740.993');
+  // Hai ứng liền nhau cùng số lớn: khoản trùng so từng đồng, không nhầm với số kề bên khi làm tròn.
+  const ung = [{ id: 1, ngay: '2026-11-05', so_tien_vnd: lon, huy: null }];
+  assert.equal(M.khoanTrung(ung, '2026-11-05', 9007199254740993n).id, 1);
+  assert.equal(M.khoanTrung(ung, '2026-11-05', 9007199254740992n), null, '2^53 khác 2^53 + 1');
+  const rows = [{ id: 1, so_du_vnd: '9007199254740993', chua_hoan: 0 }, { id: 2, so_du_vnd: '9007199254740992', chua_hoan: 0 },
+    { id: 3, so_du_vnd: '-9007199254740993', chua_hoan: 1 }, { id: 4, so_du_vnd: '-9007199254740992', chua_hoan: 0 }];
+  assert.deepEqual(M.xepNguoi(rows).map(r => r.id), [1, 2, 3, 4], 'hai số lệch một đồng vẫn xếp đúng thứ tự');
+  assert.deepEqual(M.tongNguoi(rows), { no: 18014398509481985n, giu: 18014398509481985n, chuaHoan: 1 });
+  const nhap = M.nhapTuGo({ ngay: '17/11', container: 'MAUU1', loai: 'hang', xe: '1', phi: { nang: '9.007.199.254.740.993', nangha: '2' } }, CTX, PHI, XE, '2026-11-18');
+  assert.equal(M.chiNhap(nhap, PHI), 9007199254740995n);
+  assert.deepEqual(M.dongGui(nhap).phi, { nang: '9007199254740993', nangha: '2' }, 'gửi lên là chuỗi đủ chữ số');
 });

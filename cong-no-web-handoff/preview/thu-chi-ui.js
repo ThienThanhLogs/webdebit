@@ -31,7 +31,7 @@
     const day = F.vnDay(ms);
     return `${day === today ? '' : `${dayMonth(day)} `}${hhmm.format(ms)}`;
   };
-  const money = value => F.full(String(value));
+  const money = value => F.money(String(value), { unit: true });
   const count = n => n.toLocaleString('vi-VN');
 
   async function fetchData() {
@@ -69,10 +69,10 @@
     sources.hidden = !sources.textContent;
   }
 
-  const fig = (kind, sum) => `<div class="tc-fig ${kind}"><b>${esc(money(sum[kind].vnd))}</b>`
+  const fig = (kind, sum) => `<div class="tc-fig ${kind}">${F.moneyHtml(String(sum[kind].vnd), { unit: true, tag: 'b' })}`
     + `<small>${esc(M.KIND_LABEL[kind])} · ${count(sum[kind].n)} khoản${sum[kind].img ? `, ${count(sum[kind].img)} từ ảnh` : ''}</small></div>`;
   function card(title, sum) {
-    const pill = (n, text, warn) => `<span class="tc-pill${n ? (warn ? ' warn' : '') : ' zero'}">${esc(text)}: ${count(n)}</span>`;
+    const pill = (n, text, warn) => `<span class="cn-tag${n && warn ? ' is-warning' : ''}${n ? '' : ' tc-zero'}">${esc(text)}: ${count(n)}</span>`;
     return `<section class="tc-card" aria-label="${esc(title)}"><h2>${esc(title)}</h2><div class="tc-figs">${['thu', 'chi', 'ung'].map(kind => fig(kind, sum)).join('')}</div>`
       + `<div class="tc-flags">${pill(sum.missing, 'Quá 3 ngày', true)}${pill(sum.diff, 'Lệch số', true)}${sum.noAmount ? pill(sum.noAmount, 'Không đọc được số', false) : ''}</div></section>`;
   }
@@ -128,6 +128,9 @@
     return [when ? `Giao dịch ${when}` : 'Ảnh chuyển khoản', item.image?.bank].filter(Boolean).join(' · ');
   }
 
+  // Khoản thu xanh, chi đỏ, ứng vàng: cùng màu với số của thẻ tổng. Trạng thái: đã vào sổ xanh, cần người xem đỏ, còn lại xám.
+  const KIND_TAG = { thu: 'is-credit', chi: 'is-critical', ung: 'is-warning' };
+  const STATUS_TAG = { ok: 'is-ok', warn: 'is-critical', info: 'is-info' };
   const TARGET = M.TARGET_LABEL;
   const targetText = target => `${TARGET[target.kind] ?? ''} ${target.label ?? ''}`.trim() || '—';
   // Lần xử lý gần nhất, hiện ngay trong ô trạng thái: ai làm, lúc nào, bao nhiêu lần.
@@ -151,7 +154,7 @@
     const draft = M.receiptDraft(item);
     const write = draft ? `<a class="tc-write${item.review?.decision === 'confirm' || item.target_from === 'sua' ? ' sure' : ''}" href="/so-khach-v7-live.html?customer=${encodeURIComponent(draft.customerId)}&amp;ghi-phieu=1" data-k="${esc(key)}">Ghi phiếu</a>` : '';
     const note = [status.note, can.ok || item.source === 'mark' ? '' : can.why].filter(Boolean).join(' ');
-    const amount = item.amount_vnd == null ? '<span class="dash">—</span>' : esc(money(item.amount_vnd));
+    const amount = F.moneyHtml(item.amount_vnd == null ? null : String(item.amount_vnd), { unit: true });
     const from = item.amount_from === 'anh' ? 'đọc từ ảnh' : item.amount_from === 'sua' ? 'đã sửa tay' : '';
     // Khoản nằm ở ngày giao dịch (ảnh cũ gửi lại) hoặc ngày khách báo (dấu): tin gửi ngày khác thì ghi cả ngày tin.
     const sentDay = item.sent_at == null ? null : F.vnDay(item.sent_at);
@@ -159,10 +162,10 @@
     return `<div class="tc-row${state.fresh.has(key) ? ' is-new' : ''}${edit.open === key ? ' is-open' : ''}" data-status="${esc(item.status)}" data-source="${esc(item.source)}" data-k="${esc(key)}">`
       + `<span class="tc-time">${esc(time)}</span>`
       + `<div class="tc-who"><b title="${esc(item.sender_name ?? '')}">${esc(item.sender_name ?? 'Không rõ tên')}</b><small title="${esc(item.conversation_name ?? '')}">${esc(item.conversation_name ?? '')}${item.source === 'mark' ? ' · dấu khách báo' : ''}</small></div>`
-      + `<span class="tc-kind-cell"><span class="tc-kind ${esc(item.direction)}">${esc(M.KIND_LABEL[item.direction])}</span></span>`
+      + `<span class="tc-kind-cell"><span class="cn-tag tc-kind ${KIND_TAG[item.direction] ?? ''}">${esc(M.KIND_LABEL[item.direction])}</span></span>`
       + `<span class="tc-amt">${amount}${from ? `<small class="tc-src">${from}</small>` : ''}</span>`
       + `<div class="tc-target">${esc(targetText(item.target))}${item.target_from === 'sua' ? ' <small class="tc-src">gắn tay</small>' : ''}<span class="tc-text" title="${esc(text)}">${esc(text)}</span></div>`
-      + `<div class="tc-status ${status.tone}"><b>${esc(status.text)}</b>${note ? `<small>${esc(note)}</small>` : ''}${reviewLine(item)}${ledgerLink(item)}</div>`
+      + `<div class="tc-status ${status.tone}"><b class="cn-tag ${STATUS_TAG[status.tone] ?? ''}">${esc(status.text)}</b>${note ? `<small>${esc(note)}</small>` : ''}${reviewLine(item)}${ledgerLink(item)}</div>`
       + `<div class="tc-side">${thumbs(item)}${write}${act}${open}</div></div>`
       + (edit.open === key ? panel(item) : '');
   }
@@ -198,8 +201,8 @@
     if (edit.mode === 'target') {
       const kinds = M.targetKinds(item.direction);
       const kind = edit.form.kind ?? kinds[0];
-      const choose = kinds.length > 1 ? `<div class="tc-kinds" role="radiogroup" aria-label="Loại đối tượng">${kinds.map(one =>
-        `<button type="button" class="tc-chip" role="radio" data-kind="${one}" aria-checked="${one === kind}">${esc(TARGET[one])}</button>`).join('')}</div>` : '';
+      const choose = kinds.length > 1 ? `<div class="tc-kinds cn-chips" role="radiogroup" aria-label="Loại đối tượng">${kinds.map(one =>
+        `<button type="button" class="cn-chip" role="radio" data-kind="${one}" aria-checked="${one === kind}">${esc(TARGET[one])}</button>`).join('')}</div>` : '';
       return `${choose}<label class="tc-field">Tìm ${esc(TARGET[kind].toLowerCase())}<input id="tc-q" autocomplete="off" maxlength="80" value="${esc(edit.form.query ?? '')}"`
         + ` placeholder="${kind === 'xe' ? 'Gõ biển số' : kind === 'so' ? 'Gõ tên sổ' : 'Gõ tên tài xế'}"></label>`
         + `<div class="tc-opts" id="tc-opts" role="listbox" aria-label="Chọn ${esc(TARGET[kind].toLowerCase())}">${options(kind)}</div>`
@@ -406,17 +409,17 @@
     const range = state.days === 7 ? '7 ngày' : `${state.days} ngày`;
     const optional = { noamount: true, notcash: true };   // chip chỉ hiện khi có khoản (hoặc đang chọn)
     const filters = M.FILTERS.filter(filter => !optional[filter.id] || counts[filter.id] || state.filter === filter.id)
-      .map(filter => `<button type="button" class="tc-chip" data-f="${filter.id}" aria-pressed="${filter.id === state.filter}">${esc(filter.label)}<b>${count(counts[filter.id])}</b></button>`).join('');
+      .map(filter => `<button type="button" class="cn-chip" data-f="${filter.id}" aria-pressed="${filter.id === state.filter}">${esc(filter.label)}<span class="cn-count">${count(counts[filter.id])}</span></button>`).join('');
     const empty = !all.some(item => item.status !== 'NOT_CASH') && state.filter !== 'notcash'
       ? `<p class="empty">Chưa có khoản thu chi nào trong ${range}. Ở đây hiện ảnh chuyển khoản khách gửi mà máy đọc được, và tin bắt đầu bằng thu, chi hoặc ứng kèm số tiền, ví dụ: thu 50tr Khách A.</p>`
       : !shown.length ? `<p class="empty">Không có khoản nào. <button type="button" class="btn" data-f="all">Xem tất cả ${count(counts.all)} khoản</button></p>` : '';
     // Ảnh cũ gửi lại có giao dịch trước khoảng đang xem: không cộng vào khoảng này, nói rõ số ảnh để không ai tưởng bị sót.
     const before = data.images_before ? `<p class="tc-note">${count(data.images_before)} ảnh chuyển khoản gửi trong ${range} là giao dịch trước đó, không cộng vào tổng.</p>` : '';
     root.innerHTML = `<div class="tc-band">${card('Hôm nay', M.summarize(all.filter(item => item.day === data.today)))}${card(`${range} gần nhất`, M.summarize(all))}</div>`
-      + `<div class="tc-filters" role="group" aria-label="Lọc khoản">${filters}</div>${before}${empty}`
+      + `<div class="tc-filters cn-chips" role="group" aria-label="Lọc khoản">${filters}</div>${before}${empty}`
       + shown.map(group => `<section class="tc-day" aria-label="${esc(dayLabel(group.day, data.today))}"><header><h3>${esc(dayLabel(group.day, data.today))}</h3>`
         + `<span class="sums">${esc(sumLine(group.sum))}</span></header>${group.rows.map(row).join('')}</section>`).join('');
-    if (keepFocus) root.querySelector(`.tc-chip[data-f="${keepFocus}"]`)?.focus();
+    if (keepFocus) root.querySelector(`.cn-chip[data-f="${keepFocus}"]`)?.focus();
     // Khoản đang mở không còn trên màn (lọc khác, người khác vừa loại): đóng khung, không giữ trang ở trạng thái "đang sửa".
     if (edit.open && !root.querySelector('.tc-panel')) Object.assign(edit, { open: null, mode: null, busy: false, form: {}, error: null });
   }

@@ -120,7 +120,7 @@ test('SK-N10: ô Số tiền hiện số đã hiểu có nhóm nghìn khi gõ v�
 
 test('Bấm Ghi phiếu hai lần nhanh vẫn một phiếu; vượt tổng nợ thì xem lại báo khách dư', async () => withPage(async ({ page, world }) => {
   await fill(page, today, '30000000');
-  assert.match(await drawer(page).locator('.entry-review').innerText(), /Tổng còn nợ: 10\.000\.000 đ → -20\.000\.000 đ\.[\s\S]*Sau phiếu này khách dư 20\.000\.000 đ\./);
+  assert.match(await drawer(page).locator('.entry-review').innerText(), /Tổng còn nợ: 10\.000\.000 đ → −20\.000\.000 đ\.[\s\S]*Sau phiếu này khách dư 20\.000\.000 đ\./);
   await drawer(page).locator('.receipt-save').dblclick();
   await page.locator('.saved-strip').waitFor();
   await settled(page);
@@ -281,7 +281,8 @@ test('Kiểm thử 18/12/2026 (SK-5): Xem lại → Đóng → mở lại giữ 
   await box.locator('.entry-close').click();
   await page.locator('.entry-open').click();
   assert.equal(await box.locator('.receipt-amount').inputValue(), '1.000');
-  assert.match(await box.locator('.entry-kept').innerText(), /^Nháp lần trước, chưa ghi\. Đóng khung vẫn giữ nháp; tải lại trang thì mất\.$/);
+  // CHUAN-GIAO-DIEN-01: cùng chữ với hộp nhập chung ("Nháp chưa ghi" kèm "Xóa nháp").
+  assert.equal(await box.locator('.entry-kept').innerText(), 'Nháp chưa ghi');
   await page.evaluate(async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 40; canvas.height = 40;

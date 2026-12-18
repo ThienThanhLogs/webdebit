@@ -40,7 +40,7 @@
     bar.className = 'row-bar';
     bar.setAttribute('role', 'region');
     bar.setAttribute('aria-label', 'Dòng đã chọn');
-    bar.innerHTML = `<strong>Đã chọn ${picked.size} dòng</strong>${sum === null ? '' : `<span class="row-bar-sum">· cộng ${model.formatVnd(sum)} đ</span>`}`
+    bar.innerHTML = `<strong>Đã chọn ${picked.size} dòng</strong>${sum === null ? '' : `<span class="row-bar-sum">· cộng ${CongNoFormat.money(sum, { unit: true })}</span>`}`
       + '<span class="row-bar-gap"></span>'
       + (fee ? `<button type="button" class="fee-batch">Thêm phụ phí cho ${fee} chuyến</button>` : '')
       + `<button type="button" class="row-bar-delete">${TRASH}Xóa ${picked.size} dòng</button>`
