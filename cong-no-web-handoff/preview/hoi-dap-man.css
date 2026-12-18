@@ -1,8 +1,10 @@
 /* Màn bot dựng trên trang Hỏi đáp (HOI-MAN-01 mục 4): thẻ dưới câu trả lời và ngăn bên phải. Ngăn mở thì cột chat thu còn
-   400px như bản thử người dùng chốt ("Chốt chat sáng"); màn hẹp thì ngăn phủ cả trang. Màu lấy từ biến --hdt-* của
+   400px như bản thử người dùng chốt ("Chốt chat sáng"); màn rộng hơn thì ngăn nhận tới 880px rồi phần dư về cột chat, tối đa
+   680px (audit bot 18/12/2026, BOT-05: ở 1920px cột chat 400px cạnh ngăn 1392px). 52px là thanh cuộc hỏi đã thu. Màn hẹp thì
+   ngăn phủ cả trang. Màu lấy từ biến --hdt-* của
    hoi-dap-trang.css (ngăn nằm trong .hdt) và token của web: ô biểu tượng, nút Mở trang, thẻ đang mở dùng màu nhấn;
    bảng, cột, thẻ số vẽ ở hoi-dap-man.js. */
-.hdt[data-man="mo"] .hdt-chat{flex:0 0 400px;min-width:0;border-right:1px solid var(--hdt-compose)}
+.hdt[data-man="mo"] .hdt-chat{flex:0 0 clamp(400px,calc(100% - 932px),680px);min-width:0;border-right:1px solid var(--hdt-compose)}
 .hdt-man{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--surface)}
 .hdt-man-dau{flex:none;display:flex;align-items:center;gap:10px;height:56px;padding:0 10px 0 20px;border-bottom:1px solid var(--hdt-compose)}
 .hdt-man-o,.hdt-the-man-o{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:calc(var(--radius) * .8);background:var(--accent-soft);color:var(--accent-ink)}
@@ -14,6 +16,9 @@
 .hdt-man-dong{justify-content:center;width:36px;padding:0}
 .hdt-man-dong svg{width:18px;height:18px}
 .hdt-man-than{flex:1;min-height:0;overflow:auto;padding:0 24px 20px;scrollbar-width:thin}
+/* Màn đang mở không phải của câu trả lời mới nhất: một dòng nền vàng nhạt ngay dưới đầu ngăn, tên câu hỏi cắt bằng dấu …. */
+.hdt-man-cu{flex:none;margin:0;padding:8px 24px;border-bottom:1px solid var(--hdt-compose);background:var(--warning-soft);color:var(--ink);font-size:14px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hdt-man-nguon{flex:none;margin:0;padding:10px 24px 12px;border-top:1px solid var(--hdt-compose);color:var(--ink-3);font-size:13px;overflow-wrap:anywhere}
 
 /* Thẻ dưới câu trả lời: biểu tượng loại màn, tên, "Bảng · 12 dòng", trạng thái Mở / Đang mở. */

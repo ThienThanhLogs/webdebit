@@ -53,7 +53,7 @@
     picks: $('hdt-goi-y'), log: $('hdt-log'), scroller: $('hdt-cuon'), down: $('hdt-xuong'), fresh: $('hdt-moi'), form: $('hdt-go'),
     input: $('hdt-cau'), submit: $('hdt-gui'), panel: $('hdt-man'), panelIcon: $('hdt-man-o'), panelTitle: $('hdt-man-ten'),
     panelSub: $('hdt-man-phu'), panelOpen: $('hdt-man-mo'), panelClose: $('hdt-man-dong'), panelBody: $('hdt-man-than'),
-    panelSource: $('hdt-man-nguon'), panelCsv: $('hdt-man-csv'), hint: $('hdt-meo'), title: $('hdt-ten'), queue: $('hdt-xep'),
+    panelSource: $('hdt-man-nguon'), panelCsv: $('hdt-man-csv'), panelOld: $('hdt-man-cu'), hint: $('hdt-meo'), title: $('hdt-ten'), queue: $('hdt-xep'),
     queueText: $('hdt-xep-chu'), queueEdit: $('hdt-xep-sua') };
   let shown = null;                 // câu trả lời có màn đang mở ở ngăn phải
   let mode = 'cho';                 // 'cho' đang hỏi máy chủ; 'bat' được hỏi; 'tat' không được hỏi; 'loi' không đọc được trạng thái
@@ -169,6 +169,20 @@
       card.setAttribute('aria-expanded', String(on));
       card.querySelector('.hdt-the-man-mo').textContent = on ? 'Đang mở' : 'Mở';
     }
+    syncOld();
+  }
+
+  // Audit bot 18/12/2026 (BOT-04): câu trả lời mới không có màn thì ngăn phải vẫn giữ màn của câu trước, trông như số của câu
+  // mới. Màn đang mở không phải của câu trả lời mới nhất thì ngăn ghi rõ nó của câu hỏi nào; màn vẫn mở để đối chiếu.
+  function syncOld() {
+    if (!els.panelOld) return;
+    const latest = state.items.findLast(row => row.k === 'a' && !row.error && !row.thoi);
+    const old = Boolean(shown) && Boolean(latest) && latest !== shown;
+    els.panelOld.hidden = !old;
+    if (!old) return;
+    const asked = state.items.slice(0, state.items.indexOf(shown)).findLast(row => row.k === 'q')?.text ?? '';
+    els.panelOld.textContent = asked ? `Màn của câu hỏi trước: ${asked}` : 'Màn của câu hỏi trước';
+    els.panelOld.title = els.panelOld.textContent;
   }
 
   function closePanel() {
@@ -221,12 +235,22 @@
   }
 
   // Các bước tra và phần nghĩ: công cụ gọi liền nhau trùng tên gộp một dòng "×N", đoạn nghĩ liền nhau gộp một khối chữ xám
-  // (hoi-dap-nghi.js). `live`: dòng cuối là bước đang chạy (vòng quay thay dấu xong); cuối là khối nghĩ thì bước trước đã xong.
+  // (hoi-dap-nghi.js). `live` (đang chờ): chỉ các bước bằng lời thường, dòng cuối có vòng quay; chữ nghĩ không hiện lúc chờ
+  // (audit bot 18/12/2026, BOT-03: chữ nghĩ thường là tiếng Anh, lộ tên công cụ), bot đang nghĩ thì dòng cuối là "Đang nghĩ".
+  // Chữ nghĩ vẫn xem được khi mở dòng "Đã nghĩ và tra sổ" của câu trả lời (HOI-MAN-01 mục 6).
   function stepList(names, thinks, live) {
     const list = el('ol', 'hdt-buoc-ds');
     const rows = nghi ? nghi.rows(names, thinks) : names.map(ten => ({ loai: 'buoc', ten, lan: 1 }));
     rows.forEach((row, index) => {
       const mark = el('span', 'hdt-buoc-dau');
+      if (row.loai === 'nghi' && live) {
+        if (index < rows.length - 1) return;
+        const item = el('li', 'dang');
+        mark.append(el('span', 'hdt-quay'));
+        item.append(mark, el('span', '', 'Đang nghĩ'));
+        list.append(item);
+        return;
+      }
       if (row.loai === 'nghi') {
         mark.innerHTML = ICON.nghi;
         const item = el('li', 'hdt-nghi');
@@ -241,16 +265,18 @@
       item.append(mark, el('span', '', phien.buocTen(row.ten) + (row.lan > 1 ? ` ×${row.lan}` : '')));
       list.append(item);
     });
-    if (nghi?.masked(thinks)) list.append(el('li', 'hdt-nghi-che', nghi.NOTE));
+    if (!live && nghi?.masked(thinks)) list.append(el('li', 'hdt-nghi-che', nghi.NOTE));
     return list;
   }
 
-  // Dòng đầu câu trả lời: "Đã tra sổ · N giây"; có bước hay phần nghĩ thì là nút mở danh sách (gập sẵn).
+  // Dòng đầu câu trả lời: "Đã tra sổ · N giây"; có bước, phần nghĩ hay chi phí thì là nút mở phần chi tiết (gập sẵn). Dòng chi
+  // phí của quản lý (HOI-MAN-01 mục 8) nằm cuối phần gập, không còn đứng cạnh các nút (audit bot 18/12/2026, BOT-06).
   function doneLine(item, index) {
     const seconds = `${Math.max(1, Math.round(item.tra / 1000))} giây`;
     const names = phien.cleanSteps(item.buoc);
     const thinks = phien.cleanThinks(item.nghi);
-    if (!names.length && !thinks.length) {
+    const cost = quanLy?.sach(item.chiPhi);   // chỉ câu của quản lý có chi phí (API bỏ của người dùng)
+    if (!names.length && !thinks.length && !cost) {
       const done = el('span', 'hdt-da-tra');
       done.innerHTML = ICON.xong;
       done.append(`Đã tra sổ · ${seconds}`);
@@ -265,6 +291,11 @@
     caret.innerHTML = ICON.xuong;
     toggle.append(caret);
     const list = stepList(names, thinks, false);
+    if (cost) {
+      const line = el('li', 'hdt-chi-phi-dong');
+      line.append(quanLy.dong(cost));
+      list.append(line);
+    }
     list.id = `hdt-buoc-${index}`;
     toggle.setAttribute('aria-controls', list.id);
     const show = open => {
@@ -289,15 +320,16 @@
       box.append(notes);
     }
     const actions = el('div', 'hdt-viec');
-    if (typeof item.link === 'string' && LINK.test(item.link)) {
+    // Nút mở đúng chỗ (HOI-LAM-01 mục 4): sổ, tháng, chuyến được tô. Nút có nhãn trùng link Mở trang thì đứng thay Mở trang:
+    // câu trích hai sổ có hai nút mang tên sổ, không còn một nút "Mở trang" không rõ của sổ nào (audit bot 18/12/2026, BOT-17).
+    const places = item.error ? [] : (item.moThem ?? []).filter(place => LINK.test(place?.link ?? ''));
+    if (typeof item.link === 'string' && LINK.test(item.link) && !places.some(place => place.link === item.link)) {
       const link = el('a', '', 'Mở trang');
       link.href = item.link;
       link.insertAdjacentHTML('beforeend', ICON.mo);
       actions.append(link);
     }
-    // Nút mở đúng chỗ bot đặt (HOI-LAM-01 mục 4): sổ, tháng, chuyến được tô; trùng link Mở trang thì không lặp.
-    for (const place of item.error ? [] : item.moThem ?? []) {
-      if (!LINK.test(place?.link ?? '') || place.link === item.link) continue;
+    for (const place of places) {
       const open = el('a', 'hdt-mo-cho');
       open.href = place.link;
       open.title = String(place.nhan ?? '');
@@ -312,8 +344,6 @@
       problemLine.hidden = true;
       actions.append(flagButton(item, problemLine));
     }
-    const cost = quanLy?.sach(item.chiPhi);   // chỉ câu của quản lý có chi phí (API bỏ của người dùng)
-    if (cost) actions.append(quanLy.dong(cost));
     // Câu có ảnh chỉ hỏi lại được khi ảnh còn trong trang (ảnh không lưu, HOI-MAN-01 mục 9).
     if (item.retry && index === state.items.length - 1 && !state.pending && (!item.anh || phien.anhCuoi())) {
       const again = el('button', 'hdt-ghost', 'Hỏi lại');
