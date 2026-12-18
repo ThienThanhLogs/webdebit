@@ -21,6 +21,7 @@
     const attr = active && FOCUS.find(key => active.hasAttribute(key));
     const value = attr && active.getAttribute(attr);
     root.innerHTML = V.html({ day: day(), today: vnToday(), filter: state.filter, query: state.query, opened: state.opened, body: state.data.get(day()), names: state.names });
+    for (const wrap of root.querySelectorAll('.cn-table-wrap')) CongNoThanhPhan.table(wrap, { label: 'Việc đã ghi trong ngày' });
     if (attr) (root.querySelector(`[${attr}="${CSS.escape(value)}"]`) ?? root.querySelector(`[${attr}]:not(:disabled)`))?.focus();
   }
 

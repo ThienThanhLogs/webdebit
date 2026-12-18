@@ -31,20 +31,7 @@ body.bt{--ink-1:#1a1a19;--ink-m:#52514e;--ink-l:#64625c;--edge:#e3e7ec;--ctl:#c9
 .band-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .big-money{font-size:40px;font-weight:800;line-height:1.15;letter-spacing:-.5px;color:var(--teal);font-variant-numeric:tabular-nums}
 .big-money.zero{color:var(--ink-l)}
-.pill{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:15px;background:#fff;border:1px solid #d7dce3;color:var(--ink-1);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:default}
-.pill svg{color:var(--ink-m)}
-.pill.warn{background:#fdf0d8;border-color:#f1dfb8;color:var(--amber)}
-.pill.warn svg{color:currentColor}
-a.pill{cursor:pointer}
 .band-row .lead{color:var(--ink-m);font-weight:600}
-.pill.undated{border:1px dashed #b9a06a;color:var(--amber)}
-a.pill:hover{text-decoration:underline}
-button.pill{position:relative;font:inherit;font-weight:700;cursor:pointer}
-button.pill::before{content:"";position:absolute;inset:-5px -2px}
-button.pill:hover{border-color:var(--blue)}
-button.pill[aria-pressed="true"]{background:#e4eefb;border-color:var(--blue)}
-.pill.picked{background:#dbe9f9;border-color:#dbe9f9;color:#0d366b}
-.pill.picked svg{width:14px;height:14px;color:currentColor}
 .of-month{margin-left:8px;color:var(--ink-l);font-size:13px;font-variant-numeric:tabular-nums}
 .today-card{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 20px;border-radius:12px;background:#fff;box-shadow:0 1px 3px #1f29371f}
 .today-card .lbl{color:var(--ink-m);font-weight:600}
@@ -75,7 +62,7 @@ button.today-card[aria-pressed="true"]{border-color:var(--blue)}
 .day-strip .is-picked .lab{font-weight:800}
 
 /* Bảng: hàng tab và bộ lọc ngay trên bảng. */
-#bang-thu .list{background:#fff;border:1px solid var(--edge);border-radius:12px}
+#bang-thu .list{padding:0;border:1px solid var(--edge);border-radius:12px;box-shadow:none}
 #bang-thu .list[aria-busy="true"]{opacity:.55}
 .list-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 10px;border-bottom:1px solid var(--edge)}
 .views{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
@@ -90,11 +77,14 @@ button.today-card[aria-pressed="true"]{border-color:var(--blue)}
 .view-pick{display:none;align-items:center;gap:6px;height:40px;padding:0 4px 0 10px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-m)}
 .view-pick select{height:40px;margin:-1px 0;border:0;background:transparent;color:var(--ink-1);font-weight:600;cursor:pointer}
 
-.thu{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+/* Bảng theo mẫu chung (cong-no-thanh-phan.css): cuộn trong khung và ghim cột đầu ở 761–1100px, khối "tên … số" từ 760px trở xuống
+   (không ẩn cột: Ghi chú, Trừ nợ, Trả gần nhất hiện thành "nhãn … giá trị" trong khối). Phần riêng của trang: bề rộng cột, nền nhóm. */
+.thu{table-layout:fixed;font-variant-numeric:tabular-nums}
 .thu th,.thu td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.thu thead th{position:sticky;top:0;z-index:2;height:34px;padding:0 14px;background:#f3f5f8;border-bottom:1px solid var(--edge);font-size:14px;font-weight:600;color:var(--ink-m);text-align:left}
-.thu thead th small{font-size:inherit;font-weight:400;color:var(--ink-l)}
+.thu thead th{height:34px;padding:0 14px;font-size:14px}
+.thu thead th small{font-size:inherit;font-weight:400;color:var(--ink-3)}
 .thu .num,.thu thead th.num{text-align:right}
+@media (min-width:761px){.thu{min-width:820px}}
 .thu .c-amt{width:160px}
 .thu .c-note{width:auto}
 .thu .c-debt{width:184px}
@@ -132,12 +122,10 @@ button.row-link{display:inline-flex;align-items:baseline;gap:4px;max-width:100%;
 .sub .who{padding-left:34px}
 .sub.in-group .who{padding-left:50px}
 .sub small{margin-left:8px;font-size:13px;color:var(--ink-l)}
-.sub .amt{font-weight:600}
 .sub-open a{display:inline-flex;align-items:center;gap:4px;min-height:40px;color:var(--blue);font-weight:600}
 .sub-open a:hover{text-decoration:underline}
 .sub-open svg{width:14px;height:14px}
 .pay.in-group .who{padding-left:30px}
-.pay .amt{font-weight:600}
 .row-link{color:var(--ink-1)}
 .row-link .nm{font-weight:600}
 .row-link small,.who small{margin-left:4px;font-size:13px;font-weight:400;color:var(--ink-l)}
@@ -169,7 +157,7 @@ button.row-link{display:inline-flex;align-items:baseline;gap:4px;max-width:100%;
 .split i.u{background:#e8c98a;border-radius:0 3px 3px 0}
 tr.current td{background:#eef3f9}
 .und-amt{color:var(--amber)}
-.thu .dash{font-weight:400;color:var(--ink-l)}
+.thu .dash{font-weight:400;color:var(--ink-3)}
 #bang-thu .list-note{margin:0;padding:10px 14px;border-bottom:1px solid var(--edge);background:var(--warning-soft);color:var(--amber)}
 #bang-thu .empty{margin:0;padding:36px 20px;color:var(--ink-m);text-align:center}
 
@@ -192,16 +180,23 @@ tr.current td{background:#eef3f9}
   .band-main,.today-card{flex-basis:100%}
   .big-money{font-size:30px}
   .com-pick{margin-left:0}
-  /* Màn hẹp: bỏ các cột phụ, còn tràn thì cuộn ngay trong bảng, không cuộn cả trang. */
-  #bang-thu .list{overflow-x:auto}
+  /* Mẫu 2 của bảng chung: mỗi dòng là một khối, không ẩn cột. Thanh tỷ lệ và dải "Tiền về" thành một vạch dưới tên, không nhãn. */
+  .thu th,.thu td{overflow:visible;text-overflow:clip}
+  .cn-table.is-stack :is(th,td){height:auto}
+  .cn-table.is-stack thead{display:none}
+  .cn-table.is-stack .group-head,.cn-table.is-stack .undated-head{border-top:1px solid #b4c3d3;background:#e3ecf5}
+  .cn-table.is-stack .undated-head{background:#fdf0d8;border-color:#f1dfb8}
+  .cn-table.is-stack :is(.td-share,.when):is(.td-share){display:block}
+  .cn-table.is-stack td.td-share::before{content:none}
+  .cn-table.is-stack td.td-share:empty{display:none}
+  .cn-table.is-stack :is(tbody,tfoot) td.go{display:none}
+  .cn-table.is-stack tr.sub{background:#f7f9fb}
+  .cn-table.is-stack .who,.cn-table.is-stack .sub .who{padding-left:0}
+  .cn-table.is-stack tr.in-group>:first-child{padding-left:16px}
+  .cn-table.is-stack td.note,.cn-table.is-stack td.debt{white-space:normal}
+  .cn-table.is-stack td.note{overflow-wrap:anywhere}
   .by-day .c-who{width:auto}
-  .sub td:empty{display:none}
-  .thu .c-note,.thu .c-debt,.thu .c-share,.thu .c-last,.thu .c-go,.thu .c-count,.by-day .note,.by-day .debt,.go,.td-share,.when,.td-count,.group-head td:empty{display:none}
-  .thu .c-amt,.thu .c-und{width:132px}
   /* DIEN-THOAI-SEP-01: năm cách xem trên một hàng, không chiếm ba dòng; từ kiểm thử 18/12/2026 (BT-1) là ô chọn thay cho hàng nút vuốt ngang. */
   .views{display:none}
   .view-pick{display:inline-flex}
-  .thu .c-month{width:90px}
-  .thu .c-who{width:auto}
-  .by-year th:nth-child(2),.by-year td:nth-child(2){display:none}
 }

@@ -72,7 +72,7 @@ const ThuChiModel = (() => {
     return after.map(keyOf).filter(key => !seen.has(key));
   };
 
-  const money = value => (value == null ? '—' : F.full(String(value)));
+  const money = value => F.money(value == null ? null : String(value), { unit: true });   // CHUAN-GIAO-DIEN-01: ô trống `—`, 0 là "0 đ", âm `−`; luôn kèm " đ"
 
   /** Mẫu gõ và ảnh chứng đọc ra hai số khác nhau (Luồng 4: "mẫu X, ảnh Y"). Số lấy từ ảnh thì không có gì để so. */
   /** Mẫu gõ và ảnh chứng đọc ra hai số khác nhau (Luồng 4: "mẫu X, ảnh Y"). Máy chủ đặt cờ; trạng thái đối chiếu vẫn giữ nguyên. */
