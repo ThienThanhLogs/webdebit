@@ -118,3 +118,21 @@ test('Đòi nợ: API debt lỗi thì báo lỗi, không để chữ đang tải
   assert.match(await page.locator('#error').innerText(), /Không tải được số liệu đòi nợ/);
 }));
 
+
+// Bộ quét bố cục 18/12/2026: ở 800px lưới rộng khoảng 1000px làm cả trang cuộn ngang, chữ bị cắt. Mẫu 1 (CHUAN-GIAO-DIEN-01): lưới cuộn
+// trong khung, cột Khách ghim, trang không cuộn ngang; viên lọc chung có số đếm, trạng thái là nhãn có chữ.
+test('Đòi nợ: ở 800px lưới cuộn trong khung, cột Khách ghim, trang không cuộn ngang; viên lọc và nhãn trạng thái chung', async () => withPage({}, async page => {
+  await page.setViewportSize({ width: 800, height: 720 });
+  await page.locator('.rrow').first().waitFor();
+  assert.deepEqual(await page.locator('#doi-no [data-filter]').evaluateAll(nodes => nodes.map(node => [node.className, node.querySelector('.cn-count')?.textContent])),
+    [['cn-chip', '3'], ['cn-chip', '2'], ['cn-chip', '1']]);
+  assert.deepEqual(await page.locator('.rrow .st .cn-tag').evaluateAll(nodes => nodes.map(node => node.className)),
+    ['cn-tag is-warning', 'cn-tag is-critical', 'cn-tag is-critical']);
+  const seen = await page.evaluate(() => {
+    const frame = document.querySelector('.rscroll'), who = document.querySelector('.rrow .who');
+    const before = who.getBoundingClientRect().left;
+    frame.scrollLeft = 400;
+    return { side: document.documentElement.scrollWidth - innerWidth, scrolls: frame.scrollLeft > 0, pinned: Math.abs(who.getBoundingClientRect().left - before) <= 1 };
+  });
+  assert.deepEqual(seen, { side: 0, scrolls: true, pinned: true });
+}));

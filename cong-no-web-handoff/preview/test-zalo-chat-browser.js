@@ -466,7 +466,7 @@ test('Đánh dấu (G4): group chưa gắn sổ thì gắn ngay trong hộp, ghi
     assert.deepEqual({ ...sent, idempotency_key: typeof sent.idempotency_key, message_at: typeof sent.message_at }, {
       customer_id: 7, kind: 'promise', idempotency_key: 'string', conversation_id: GROUP, message_id: 'g115', message_at: 'string',
       message_sender: 'Mẫu', message_excerpt: 'Tin số 115', note: 'mai chuyển', amount_vnd: '50000000', on_date: todayVn(3) });
-    assert.deepEqual(await page.locator('#links .chip a').allInnerTexts(), ['Nguyễn Kim Mẫu · Sầu riêng']);
+    assert.deepEqual(await page.locator('#links .cn-chip a').allInnerTexts(), ['Nguyễn Kim Mẫu · Sầu riêng']);
     assert.match(await page.locator('.conv .books').innerText(), /Sổ: Nguyễn Kim Mẫu/);
     assert.equal(await page.locator('#links a').getAttribute('href'), '/so-khach-v7-live.html?customer=7');
   });
@@ -583,6 +583,53 @@ test('Đánh dấu (G4): bỏ dấu và bỏ gắn sổ bắt buộc lý do; đi
     const height = await page.locator('.msg[data-id="g116"] .mark-btn').evaluate(node => node.getBoundingClientRect().height);
     assert.ok(height >= 26, `nút Đánh dấu đủ lớn để chạm (${height}px)`);
   }, { viewport: { width: 375, height: 812 } });
+});
+
+// Hộp nhập giữ nháp (CHUAN-GIAO-DIEN-01): Đóng hay Esc không xóa chữ đã gõ; mở lại đúng tin đó thì còn nguyên, có dòng "Nháp chưa ghi";
+// tin khác không thấy nháp; Xóa nháp về hộp trống; ghi xong thì hết nháp. Lý do bỏ dấu cũng vậy.
+test('Đánh dấu: Đóng hay Esc giữ nháp theo từng tin, Xóa nháp về hộp trống, ghi xong thì hết nháp; lý do bỏ dấu cũng giữ nháp', async () => {
+  const world = ledgerWorld();
+  world.links.push({ conversation_id: GROUP, customer_id: 7, customer_name: 'Nguyễn Kim Mẫu · Sầu riêng' });
+  world.marks.push({ id: 1, customer_id: 7, kind: 'promise', amount_vnd: '2000000', on_date: todayVn(2), conversation_id: GROUP, message_id: 'g119',
+    status: 'pending', paid_vnd: '0', idempotency_key: 'k1' });
+  await withPage({ bundled: true, world }, async page => {
+    await page.locator('.conv').first().click();
+    await page.locator('.msg[data-id="g116"]').waitFor();
+    const open = async id => { await page.locator(`.msg[data-id="${id}"]`).hover(); await page.locator(`.msg[data-id="${id}"] .mark-btn`).click(); };
+    await open('g116');
+    assert.equal(await page.locator('#mark-draft').isVisible(), false);
+    await page.locator('#mark-form input[value="note"]').check();
+    await page.locator('#mark-note').fill('gọi lại thứ hai');
+    await page.locator('#mark-dialog [data-close]').click();
+    await page.locator('#mark-dialog').waitFor({ state: 'hidden' });
+    await open('g117');
+    assert.equal(await page.locator('#mark-draft').isVisible(), false, 'tin khác không thấy nháp');
+    assert.equal(await page.locator('#mark-note').inputValue(), '');
+    await page.keyboard.press('Escape');
+    await open('g116');
+    assert.equal(await page.locator('#mark-draft').innerText(), 'Nháp chưa ghi\nXóa nháp');
+    assert.equal(await page.locator('#mark-note').inputValue(), 'gọi lại thứ hai');
+    assert.equal(await page.locator('#mark-form input[value="note"]').isChecked(), true);
+    await page.keyboard.press('Escape');
+    await open('g116');
+    assert.equal(await page.locator('#mark-note').inputValue(), 'gọi lại thứ hai', 'Esc cũng giữ nháp');
+    await page.locator('#mark-draft [data-clear-draft]').click();
+    assert.deepEqual([await page.locator('#mark-note').inputValue(), await page.locator('#mark-draft').isVisible(),
+      await page.locator('#mark-form input[value="promise"]').isChecked()], ['', false, true]);
+    await page.locator('#mark-form input[value="note"]').check();
+    await page.locator('#mark-note').fill('ghi thật');
+    await page.locator('#mark-save').click();
+    await page.locator('.msg[data-id="g116"] .mark').waitFor();
+    await open('g116');
+    assert.deepEqual([await page.locator('#mark-note').inputValue(), await page.locator('#mark-draft').isVisible()], ['', false], 'ghi xong thì hết nháp');
+    await page.keyboard.press('Escape');
+    // Lý do bỏ dấu: gõ dở, Đóng, mở lại cùng dấu thì còn.
+    await page.locator('.msg[data-id="g119"] [data-unmark]').click();
+    await page.locator('#reason-text').fill('nhầm');
+    await page.locator('#reason-dialog [data-close]').click();
+    await page.locator('.msg[data-id="g119"] [data-unmark]').click();
+    assert.deepEqual([await page.locator('#reason-text').inputValue(), await page.locator('#reason-draft').isVisible()], ['nhầm', true]);
+  });
 });
 
 // ZALO-AGENT-01 (A3): tin mới tự hiện. Đồng hồ giả: trang hỏi `since=` theo nhịp 5 giây, test điều khiển bằng runFor.

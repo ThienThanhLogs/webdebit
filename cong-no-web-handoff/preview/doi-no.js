@@ -34,13 +34,14 @@
   }
   const nameOf = id => state.names.get(String(id)) ?? state.byId.get(id)?.name ?? `Sổ ${id}`;
 
+  // Trạng thái là nhãn chung (.cn-tag, CHUAN-GIAO-DIEN-01): đỏ chưa nhắc, vàng đã nhắc chưa trả, xanh đã trả sau khi nhắc.
   function statusOf(row) {
     const rem = row.reminder;
-    if (!rem || !rem.last_reminded) return { key: 'chua-nhac', label: 'Chưa nhắc', tone: 'bad' };
+    if (!rem || !rem.last_reminded) return { key: 'chua-nhac', label: 'Chưa nhắc', tone: 'is-critical' };
     const paidAfter = row.last_receipt_date && row.last_receipt_date > rem.last_reminded;
-    if (paidAfter) return { key: 'da-tra', label: 'Đã trả sau khi nhắc', tone: 'ok' };
+    if (paidAfter) return { key: 'da-tra', label: 'Đã trả sau khi nhắc', tone: 'is-ok' };
     const days = dayDiff(state.asOf, rem.last_reminded);
-    return { key: 'nhac-cho', label: days ? `Đã nhắc ${days} ngày, chưa trả` : 'Đã nhắc hôm nay', tone: 'watch' };
+    return { key: 'nhac-cho', label: days ? `Đã nhắc ${days} ngày, chưa trả` : 'Đã nhắc hôm nay', tone: 'is-warning' };
   }
 
   function matchFilter(row) {
@@ -92,7 +93,7 @@
     const unreminded = state.rows.filter(r => statusOf(r).key === 'chua-nhac').length;
     const filterBtns = FILTERS.map(([key, label]) => {
       const count = key === 'all' ? state.rows.length : state.rows.filter(r => statusOf(r).key === key).length;
-      return `<button type="button" class="chip" data-filter="${key}" aria-pressed="${state.filter === key}">${esc(label)} <b>${count}</b></button>`;
+      return `<button type="button" class="cn-chip" data-filter="${key}" aria-pressed="${state.filter === key}">${esc(label)}<span class="cn-count">${count}</span></button>`;
     }).join('');
     const list = rows.length ? rows.map(row => {
       const st = statusOf(row);
@@ -107,18 +108,18 @@
       const oldest = /^\d{4}-\d{2}/.exec(row.oldest_open_month ?? '')?.[0];
       return `<div class="rrow s-${st.key}">
         <span class="who"><i class="dot r-${esc(row.risk)}" aria-hidden="true"></i><a class="nm" href="${book}" title="Mở sổ ${esc(nameOf(row.customer_id))}">${esc(nameOf(row.customer_id))}</a><small>${esc(commodityText(row.commodity, row.transport_mode))}</small></span>
-        <a class="num od" href="${book}${oldest ? `&amp;month=${esc(oldest)}` : ''}" title="${esc(F.full(row.overdue_vnd))}${oldest ? ` · mở sổ tháng ${esc(F.monthLabel(oldest))}` : ''}">${esc(F.short(row.overdue_vnd))}</a>
-        <span class="num" title="${esc(F.full(row.outstanding_vnd))}">${esc(F.short(row.outstanding_vnd))}</span>
+        <a class="num cn-money od" href="${book}${oldest ? `&amp;month=${esc(oldest)}` : ''}" title="${esc(F.full(row.overdue_vnd))}${oldest ? ` · mở sổ tháng ${esc(F.monthLabel(oldest))}` : ''}">${esc(F.short(row.overdue_vnd))}</a>
+        <span class="num cn-money" title="${esc(F.full(row.outstanding_vnd))}">${esc(F.short(row.outstanding_vnd))}</span>
         <span class="when">${paid}</span>
         <span class="when">${remText}</span>
-        <span class="st ${st.tone}">${esc(st.label)}</span>
+        <span class="st"><span class="cn-tag ${st.tone}">${esc(st.label)}</span></span>
         <span class="acts"><button type="button" class="btn copy" data-copy="${row.customer_id}">Copy tin nhắc</button><a class="btn chat" href="/zalo-chat.html?q=${encodeURIComponent(nameOf(row.customer_id).replace(/ · sổ \d+$/, ''))}" title="Mở hội thoại Zalo với khách này">Chat</a></span>
       </div>`;
     }).join('') : `<p class="empty">${state.filter === 'all' ? 'Không có khách quá hạn.' : 'Không có khách khớp lọc này.'}</p>`;
     root.innerHTML = `<section class="card">
       <div class="card-head"><h2>Khách quá hạn cần đòi <small>${state.rows.length} khách · ${unreminded} chưa nhắc</small></h2></div>
-      <div class="filters">${filterBtns}</div>
-      <div class="rgrid"><div class="rhead"><span>Khách</span><span class="num">Quá hạn</span><span class="num">Còn nợ</span><span class="when">Trả gần nhất</span><span class="when">Nhắc gần nhất</span><span class="st">Trạng thái</span><span></span></div>${list}</div>
+      <div class="filters cn-chips" role="group" aria-label="Lọc theo nhắc nợ">${filterBtns}</div>
+      <div class="rscroll" role="region" aria-label="Bảng khách quá hạn" tabindex="0"><div class="rgrid"><div class="rhead"><span>Khách</span><span class="num">Quá hạn</span><span class="num">Còn nợ</span><span class="when">Trả gần nhất</span><span class="when">Nhắc gần nhất</span><span class="st">Trạng thái</span><span></span></div>${list}</div></div>
       <p class="tiny">"Đã nhắc" ghi khi bạn bấm Copy tin nhắc (dán vào Zalo). Nút Chat mở lại hội thoại Zalo với khách từ bản xuất (<a href="/zalo-chat.html">xem mọi hội thoại</a>).</p>
     </section>`;
   }

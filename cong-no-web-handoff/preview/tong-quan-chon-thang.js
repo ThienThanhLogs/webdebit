@@ -41,7 +41,9 @@ globalThis.TongQuanChonThang = (() => {
         const key = `${shown}-${String(i + 1).padStart(2, '0')}`;
         return `<button type="button" class="mp-cell" data-pick="${key}" aria-pressed="${key === month}"${key > current ? ' disabled' : ''}>T${i + 1}</button>`;
       }).join('');
+      // Bảng chọn tháng là hộp xem (CHUAN-GIAO-DIEN-01): nút Đóng, Esc và bấm ra ngoài đều đóng, không đổi lọc.
       const pop = !open ? '' : `<div class="mp-pop" role="dialog" aria-label="Chọn tháng">`
+        + `<div class="mp-top"><b>Lọc theo tháng</b><button type="button" class="mp-close">Đóng</button></div>`
         + `<div class="mp-year"><button type="button" data-year="-1" aria-label="Năm trước"${shown <= MIN_YEAR ? ' disabled' : ''}>${ICON.prev}</button>`
         + `<b>${shown}</b><button type="button" data-year="1" aria-label="Năm sau"${shown >= Number(current.slice(0, 4)) ? ' disabled' : ''}>${ICON.next}</button></div>`
         + `<div class="mp-grid">${grid}</div>`
@@ -63,6 +65,7 @@ globalThis.TongQuanChonThang = (() => {
       if (!target || target.disabled) return;
       const { month, current } = read();
       if (target.matches('.mp-main')) { open = !open; year = null; paint(); return; }
+      if (target.matches('.mp-close')) { close(true); return; }
       if (target.matches('.mp-clear')) { open = false; pick(null); return; }
       if (target.dataset.step) {
         // Đang xem tất cả tháng: ‹ là tháng hiện tại; › không vượt tháng hiện tại.

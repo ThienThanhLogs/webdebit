@@ -65,7 +65,7 @@ test('real matrix page loads API data, validates totals, changes year, filters a
     assert.deepEqual(await page.locator('#heat-body tr[data-row="1"] td.tot').allInnerTexts(), ['0,08', '0,08']);
     assert.match(await page.locator('#scope-receivable').innerText(), /80\.000 đ/);
     assert.match(await page.locator('#recon').innerText(), /Khớp/);
-    assert.equal(await page.locator('.neg[data-id="1"]').innerText(), '(0,02)');
+    assert.equal(await page.locator('.neg[data-id="1"]').innerText(), '−0,02');
     assert.equal(await page.locator('.neg[data-id="1"]').getAttribute('title'), '20.000 đ trả thừa');
     // Không có khách trả trước: chân bảng một dòng tổng.
     assert.deepEqual(await page.locator('#heat-foot tr').evaluateAll(rows => rows.map(row => row.className)), ['net']);
@@ -126,7 +126,8 @@ test('real matrix page loads API data, validates totals, changes year, filters a
     assert.equal(await page.locator('#drawer-body').evaluate(el => el.scrollWidth <= el.clientWidth), true);
     assert.equal(await page.locator('#drawer-body tr.part').count(), 0);
     const febRows = await page.locator('#drawer-body table:not(.receipts) tbody tr').allInnerTexts();
-    assert.match(febRows[0], /^04\/02\s+FAKE-C\s+—\s+—\s+chưa có giá$/);
+    // Ô chưa có số là "—" của ô tiền chung, kèm chữ "chưa có số" cho trình đọc màn hình (CHUAN-GIAO-DIEN-01).
+    assert.match(febRows[0], /^04\/02\s+FAKE-C\s+chưa có số\s+—\s+chưa có số\s+—\s+chưa có giá$/);
     assert.match(febRows[2], /FAKE-D\s+chờ kiểm/);
     assert.match(await page.locator('#drawer-body table:not(.receipts) tfoot').innerText(), /Tổng 1 chuyến có tính\s+10\.000/);
     assert.match(await page.locator('#drawer-body').innerText(), /2 chuyến chờ kiểm hoặc chưa có giá/);
@@ -165,7 +166,7 @@ test('real matrix page loads API data, validates totals, changes year, filters a
     assert.equal(await page.locator('.pl-item').first().locator('.pl-months').isVisible(), false);
     await page.locator('.pl-row').first().click();
     const months = await page.locator('.pl-item').first().locator('.pl-month').evaluateAll(nodes => nodes.map(node => node.innerText.replace(/\s+/g, ' ').trim()));
-    assert.deepEqual(months, [`Tháng 1/${currentYear} 0,1 ›`, `Tháng 2/${currentYear} · trả thừa (0,02) ›`]);
+    assert.deepEqual(months, [`Tháng 1/${currentYear} 0,1 ›`, `Tháng 2/${currentYear} · trả thừa −0,02 ›`]);
     await page.locator('.pl-item').first().locator('.pl-month[data-month="2"]').click();
     await page.locator('#drawer-body').getByText('FAKE-B').waitFor();
     assert.equal(await page.locator('.pl-month.active').getAttribute('data-month'), '2');
@@ -290,9 +291,9 @@ test('khách trả trước: chân bảng ba dòng như sổ kế toán, số â
     assert.deepEqual(await page.locator('#scope-all, #scope-debtors, #scope-creditors').allInnerTexts(), ['Toàn bộ 32 khách', '31 khách', '1 khách']);
     assert.equal(await page.locator('#scope-status').isHidden(), true);
     const foot = await page.locator('#heat-foot tr').evaluateAll(rows => rows.map(row => [row.className, row.cells[0].innerText, row.cells[row.cells.length - 1].innerText]));
-    assert.deepEqual(foot, [['sub', 'Phải thu 31 khách', '110'], ['sub', 'Trừ: trả trước 1 khách', '(30)'], ['net', 'Còn phải thu ròng', '80']]);
+    assert.deepEqual(foot, [['sub', 'Phải thu 31 khách', '110'], ['sub', 'Trừ: trả trước 1 khách', '−30'], ['net', 'Còn phải thu ròng', '80']]);
     assert.equal(await page.locator('#heat-foot tr.net td.khach').getAttribute('title'), 'Còn phải thu ròng · 32 khách');
-    assert.equal(await page.locator('#heat-body tr[data-row="2"] td.tot.all').innerText(), '(30)');
+    assert.equal(await page.locator('#heat-body tr[data-row="2"] td.tot.all').innerText(), '−30');
     assert.match(await page.locator('#recon').innerText(), /Khớp/);
     // THEO-THANG-GON-01 (23/11/2026): chỉ dòng ròng dính đáy khi bảng dài hơn màn, một dòng; Phải thu / Trừ: trả trước nằm ở
     // cuối bảng, không dính (trước đó ba dòng dính cao 124px che khách).
@@ -558,7 +559,7 @@ test('AUDIT-UX-1217: mở từ Tổng quan với đúng các khách đang lọc 
 }));
 
 // NT-01 (audit 17/12/2026): 1024px không đủ chỗ cho 15 cột. Cột Mọi năm ghim ở mép phải, mở ra ở các tháng gần nhất, dải tổng một dòng.
-test('NT-01: ở 1024px cột Mọi năm luôn trong màn khi cuộn ngang, mở ra thấy tháng hiện tại; từ 1280px không ghim', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
+test('NT-01: ở 1024px cột Mọi năm luôn trong màn khi cuộn ngang, mở ra thấy tháng hiện tại; từ 1280px bảng vừa khung', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
   await page.setViewportSize({ width: 1024, height: 700 });
   await open();
   const look = () => page.evaluate(() => {
@@ -572,8 +573,37 @@ test('NT-01: ở 1024px cột Mọi năm luôn trong màn khi cuộn ngang, mở
   assert.ok(first.gaps.every(gap => gap <= 2) && first.solid && first.bar <= 48, JSON.stringify(first));
   await page.locator('.table-wrap').evaluate(el => { el.scrollLeft = 0; });
   assert.ok((await look()).gaps.every(gap => gap <= 2), 'cuộn về T1 vẫn thấy cột Mọi năm');
+  // Từ 1280px bảng vừa khung: khung thôi cuộn (data-fit), đầu cột ghim theo trang, cột Mọi năm đứng đúng chỗ của nó.
   await page.setViewportSize({ width: 1280, height: 700 });
-  assert.equal(await page.locator('#heat-head th').last().evaluate(el => getComputedStyle(el).right), 'auto');
+  await page.locator('.table-wrap[data-fit]').waitFor();
+  assert.equal(await page.locator('.table-wrap').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+}));
+
+// CHUAN-GIAO-DIEN-01 (mục 6 điểm 7 của specs/chuan-hoa-giao-dien.md): ở 761–1100px bảng rộng hơn khung thì khung cuộn cả hai chiều,
+// cao không quá khung nhìn; cuộn dọc vẫn thấy đầu cột (trước đây khung chỉ cuộn ngang nên cuộn trang là mất đầu cột). Dòng ròng ghim đáy
+// khung (.is-pin-foot). Ô bằng 0 là "0" nhạt, không phải gạch. Ngăn kéo là hộp xem: bấm nền thì đóng.
+test('Mẫu 1: ở 800px đầu cột và dòng ròng ghim trong khung khi cuộn dọc; ô 0 là "0" nhạt; bấm nền đóng ngăn kéo', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
+  await page.setViewportSize({ width: 800, height: 400 });
+  await open();
+  const wrap = page.locator('.table-wrap');
+  assert.equal(await wrap.getAttribute('data-fit'), null);
+  const look = () => wrap.evaluate(el => {
+    const box = el.getBoundingClientRect(), head = el.querySelector('thead th').getBoundingClientRect(), foot = el.querySelector('#heat-foot tr:last-child td').getBoundingClientRect();
+    return { tall: el.scrollHeight > el.clientHeight, fits: box.height <= innerHeight, head: Math.round(head.top - box.top), foot: Math.round(box.bottom - el.clientLeft - foot.bottom), scroll: el.scrollTop };
+  });
+  const before = await look();
+  assert.ok(before.tall && before.fits, JSON.stringify(before));
+  await wrap.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  const after = await look();
+  assert.ok(after.scroll > 0 && Math.abs(after.head) <= 1 && Math.abs(after.foot) <= 2, JSON.stringify(after));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'trang không cuộn ngang');
+  const zero = page.locator('#heat-body td.tot.is-zero').first();
+  if (await zero.count()) assert.equal(await zero.innerText(), '0');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator('.cell-btn').first().click();
+  await page.locator('#drawer').waitFor();
+  await page.locator('.rule-note').click();
+  assert.equal(await page.locator('#drawer').isHidden(), true);
 }));
 
 test('NT-05: dải đầu là toàn bộ khách, kết quả lọc cạnh các ô lọc là số khách và số còn nợ đang hiện; 0 khách thì không đóng dấu Khớp; bỏ lọc một lần', async () => withMatrix({ matrixPayload: booksMatrix() }, async ({ page, open }) => {
@@ -589,7 +619,7 @@ test('NT-05: dải đầu là toàn bộ khách, kết quả lọc cạnh các �
   assert.equal(await strip(), whole, 'dải tổng không đổi theo bộ lọc');
   // Số của dòng kết quả bằng đúng dòng ròng ở chân bảng; ba dòng Phải thu, trả trước, ròng còn nguyên.
   assert.deepEqual(await page.locator('#heat-foot tr').evaluateAll(rows => rows.map(row => [row.cells[0].innerText.replace(/ \d+ khách$/, ''), row.cells[13].innerText, row.cells[14].innerText])),
-    [['Phải thu', '89', '119'], ['Trừ: trả trước', '—', '(4,2)'], ['Còn phải thu ròng', '89', '114,9']]);
+    [['Phải thu', '89', '119'], ['Trừ: trả trước', '0', '−4,2'], ['Còn phải thu ròng', '89', '114,9']]);
   assert.match(await page.locator('#recon').innerText(), /toàn bộ 6 khách, không theo bộ lọc/);
   await page.locator('#find').fill('khong co ai');
   assert.equal(await result(), '0/6 khách');
