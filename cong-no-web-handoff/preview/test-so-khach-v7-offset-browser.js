@@ -60,7 +60,7 @@ test('CSM: optional reference, inline edit/clear, duplicate warns but saves, old
     before: { month: '2026-01-01', locked: !locked }, after: { month: '2026-01-01', locked } }));
   await open(1);
   await openEntry(page);
-  assert.equal(await page.getByLabel('Tham chiếu', { exact: true }).count(), 1);
+  assert.equal(await page.getByLabel('Ghi chú', { exact: true }).count(), 1);
   // SO-GON-04: khung Ghi phiếu thu → Enter ra bước xem lại → Ghi phiếu; xong thì băng kết quả hiện mã phiếu.
   async function pay(reference) {
     const expected = world.books[1].receipts.length + 1;
@@ -82,12 +82,12 @@ test('CSM: optional reference, inline edit/clear, duplicate warns but saves, old
   assert.equal(world.books[1].receipts[0].reference, null);
   await pay('FAKE USD/rate text');
   const reference = page.locator('.receipt[data-pid="PH-021"][data-field="reference"]');
-  // NUT-XOA-DONG-02: phiếu chưa có tham chiếu thì thêm bằng ⋯ → "Thêm tham chiếu" (không còn chữ chỉ hiện khi rê chuột).
+  // NUT-XOA-DONG-02: phiếu chưa có tham chiếu thì thêm bằng ⋯ → "Thêm ghi chú" (không còn chữ chỉ hiện khi rê chuột).
   await page.locator('.row-more[data-more="receipt:PH-021"]').click();
-  await page.locator('.row-menu').getByRole('menuitem', { name: 'Thêm tham chiếu' }).click();
+  await page.locator('.row-menu').getByRole('menuitem', { name: 'Thêm ghi chú' }).click();
   await reference.locator('input').fill('FAKE USD/rate text');
   await reference.locator('input').press('Enter');
-  await page.waitForFunction(() => /Tham chiếu trùng/.test(document.querySelector('.live-notice')?.textContent ?? ''));
+  await page.waitForFunction(() => /Ghi chú trùng/.test(document.querySelector('.live-notice')?.textContent ?? ''));
   assert.equal(world.books[1].receipts.length, 2);
   assert.equal(world.books[1].receipts[0].reference, 'FAKE USD/rate text');
   await reference.click();
@@ -96,7 +96,7 @@ test('CSM: optional reference, inline edit/clear, duplicate warns but saves, old
   await page.waitForFunction(() => document.querySelector('[data-pid="PH-021"][data-field="reference"]')?.classList.contains('empty'));
   await pay('FAKE USD/rate text');
   assert.equal(world.books[1].receipts.length, 3);
-  assert.match(await page.locator('.saved-strip').innerText(), /Tham chiếu trùng/);
+  assert.match(await page.locator('.saved-strip').innerText(), /Ghi chú trùng/);
   if (!await page.locator('.page-more').evaluate(node => node.open)) await page.locator('.page-more > summary').click();
   await page.locator('.history-toggle').click();
   const history = await page.locator('#history-panel').innerText();
@@ -394,7 +394,7 @@ test('Ngoài sổ ghi như thu thường, không hỏi sổ bên kia', async () 
   assert.match(await page.locator('.offset-source-select').innerText(), /Ngoài sổ/);
   await page.locator('.receipt-amount').press('Enter');
   // Ngoài sổ: không có hộp cấn trừ, đi bước xem lại như phiếu thường.
-  assert.match(await page.locator('.entry-review').innerText(), /Ghi phiếu 5\.000\.000 đ · CẤN TRỪ/);
+  assert.match(await page.locator('.entry-review').innerText(), /Ghi phiếu 5\.000\.000 đ · Cấn trừ/);
   await page.locator('.receipt-save').click();
   await page.locator('.saved-strip').waitFor();
   assert.equal(await page.locator('.offset-dialog').count(), 0);

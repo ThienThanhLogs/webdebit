@@ -29,14 +29,14 @@
   const ownName = () => live.customerName(customerId) ?? `Sổ ${customerId}`;
   const money = value => model.formatVnd(value);
 
-  const formHtml = () => `<header><h2>Một lần chuyển cho nhiều sổ<small>Mỗi sổ một phiếu, cùng ngày và tham chiếu</small></h2><button type="button" class="split-close">Đóng</button></header>
+  const formHtml = () => `<header><h2>Một lần chuyển cho nhiều sổ<small>Mỗi sổ một phiếu, cùng ngày và ghi chú</small></h2><button type="button" class="split-close">Đóng</button></header>
     <div class="entry-body"><div class="entry-form split-form">
       <label class="entry-field"><span>Ngày trả</span><span class="entry-date"><input class="split-date" aria-label="Ngày trả" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" class="split-today">Hôm nay</button></span></label>
       <span class="cell-error split-date-error" role="status"></span>
-      <label class="entry-field"><span>Hình thức</span><select class="split-method" aria-label="Hình thức">${METHODS.map(method => `<option>${escape(method)}</option>`).join('')}</select></label>
+      <label class="entry-field"><span>Hình thức</span><select class="split-method" aria-label="Hình thức">${METHODS.map(method => `<option value="${escape(method)}">${escape(CongNoFormat.methodLabel(method))}</option>`).join('')}</select></label>
       <label class="entry-field"><span>Tổng tiền khách chuyển (VND)</span><input class="split-total receipt-amount" aria-label="Tổng tiền khách chuyển" inputmode="numeric" autocomplete="off"></label>
       <span class="cell-error split-total-error" role="status"></span>
-      <label class="entry-field"><span>Tham chiếu</span><input class="split-reference" aria-label="Tham chiếu" maxlength="500" placeholder="Tùy chọn" autocomplete="off"></label>
+      <label class="entry-field"><span>Ghi chú</span><input class="split-reference" aria-label="Ghi chú" maxlength="500" placeholder="Tùy chọn" autocomplete="off"></label>
       <div class="split-parts" role="group" aria-label="Chia cho các sổ"></div>
       <p class="split-progress" role="status"></p>
       <span class="cell-error split-error" role="alert"></span>
@@ -302,7 +302,7 @@
     const months = reference ? [date.slice(0, 7)] : [...new Set([shift(-3), date.slice(0, 7), shift(3)])].filter(month => month <= ctx.todayIso().slice(0, 7));
     let books;
     try { books = await Promise.all(months.map(month => CongNoNet.fetchJson(`/api/v7/receipt-book?month=${month}-01`, { what: 'phiếu thu trong tháng' }))); }
-    catch { return { warn: reference ? 'Chưa kiểm được tham chiếu này ở sổ khác (không đọc được Bảng thu).' : 'Chưa kiểm được phiếu trùng ở các sổ (không đọc được Bảng thu).', rows: [] }; }
+    catch { return { warn: reference ? 'Chưa kiểm được ghi chú này ở sổ khác (không đọc được Bảng thu).' : 'Chưa kiểm được phiếu trùng ở các sổ (không đọc được Bảng thu).', rows: [] }; }
     const all = books.flatMap(book => [...(book?.days ?? []).flatMap(day => day.rows ?? []), ...(book?.undated ?? [])]);
     // Không tham chiếu: so cả dòng thu sổ gốc (Sheet) lẫn phiếu web. Có tham chiếu: chỉ phiếu web (dòng sổ gốc không có tham chiếu web).
     if (!reference) return { warn: '', rows: all };
@@ -310,7 +310,7 @@
     if (!rows.length) return none;
     // Chữ thường (không HTML): trang thoát khi vẽ, kể cả khi lần chia dở khôi phục từ localStorage.
     const one = row => `sổ ${row.name} (${row.pid ?? ''}, ${F.full(row.amount_vnd)}${row.date ? `, ngày ${dateText(row.date)}` : ''})`;
-    return { rows, warn: `Tham chiếu này đã có ở ${rows.slice(0, 3).map(one).join('; ')}${rows.length > 3 ? ` và ${rows.length - 3} phiếu khác` : ''}. Kiểm lại có phải cùng một lần chuyển đã ghi rồi không.` };
+    return { rows, warn: `Ghi chú này đã có ở ${rows.slice(0, 3).map(one).join('; ')}${rows.length > 3 ? ` và ${rows.length - 3} phiếu khác` : ''}. Kiểm lại có phải cùng một lần chuyển đã ghi rồi không.` };
   }
   const STATUS = { saved: 'Đã ghi', new: '', error: 'Không ghi được', unknown: 'Chưa rõ đã lưu', stale: 'Sổ vừa thay đổi', waiting: 'Chưa ghi' };
   // Phần xong: đã ghi, hoặc người để "không ghi" vì sổ đó đã có phiếu cùng tham chiếu và số tiền.
@@ -324,7 +324,7 @@
       const status = part.skip && part.status !== 'saved' ? ' <b class="split-status split-st-skip">Không ghi</b>'
         : Object.hasOwn(STATUS, part.status) && STATUS[part.status] ? ` <b class="split-status split-st-${escape(part.status)}">${escape(STATUS[part.status])}${part.pid ? ` ${escape(part.pid)}` : ''}</b>` : '';
       const dup = part.dup && part.status !== 'saved'
-        ? `<label class="paste-flag"><input type="checkbox" class="split-dup" data-index="${index}"${part.skip ? '' : ' checked'}${part.status === 'unknown' ? ' disabled' : ''}> Vẫn ghi: sổ này đã có ${escape(part.dup.pid ?? 'phiếu')} ${part.dup.by === 'amount' ? 'cùng số tiền, ngày gần nhau' : 'cùng tham chiếu và số tiền'}${part.dup.date ? `, ngày ${escape(dateText(part.dup.date))}` : ''}</label>` : '';
+        ? `<label class="paste-flag"><input type="checkbox" class="split-dup" data-index="${index}"${part.skip ? '' : ' checked'}${part.status === 'unknown' ? ' disabled' : ''}> Vẫn ghi: sổ này đã có ${escape(part.dup.pid ?? 'phiếu')} ${part.dup.by === 'amount' ? 'cùng số tiền, ngày gần nhau' : 'cùng ghi chú và số tiền'}${part.dup.date ? `, ngày ${escape(dateText(part.dup.date))}` : ''}</label>` : '';
       const amount = step === 'result' && fixable(part)
         ? `<input class="split-fix receipt-amount" data-index="${index}" aria-label="Số tiền cho sổ ${escape(part.label)}" inputmode="numeric" autocomplete="off" value="${escape(part.fixText ?? money(part.amountVnd))}"> đ`
         : `${money(part.amountVnd)} đ`;
@@ -342,11 +342,11 @@
       ? `<div class="entry-actions"><button type="button" class="split-close">Đóng</button><button type="button" class="split-save receipt-save">Ghi tiếp ${left} phiếu</button></div>`
       : step === 'result' ? '<div class="entry-actions"><button type="button" class="split-close">Đóng</button></div>'
         : `<div class="entry-actions"><button type="button" class="split-back">Sửa lại</button><button type="button" class="split-save receipt-save">Ghi ${count} phiếu</button></div>`;
-    $('.split-review').innerHTML = `<p class="entry-sum" tabindex="-1">Ghi <b>${count} phiếu</b>, tổng <b>${escape(money(total))} đ</b> · ${escape(review.method)} · ngày ${escape(dateText(review.date))}, nằm ở tháng ${escape(monthLabel(String(review.date).slice(0, 7)))}.</p>`
+    $('.split-review').innerHTML = `<p class="entry-sum" tabindex="-1">Ghi <b>${count} phiếu</b>, tổng <b>${escape(money(total))} đ</b> · ${escape(CongNoFormat.methodLabel(review.method))} · ngày ${escape(dateText(review.date))}, nằm ở tháng ${escape(monthLabel(String(review.date).slice(0, 7)))}.</p>`
       + `<ul class="split-lines">${lines}</ul>`
-      + (review.reference ? `<p>Tham chiếu (cả ${count} phiếu): ${escape(review.reference)}</p>` : '')
+      + (review.reference ? `<p>Ghi chú (cả ${count} phiếu): ${escape(review.reference)}</p>` : '')
       + (review.warn ? `<p class="entry-note">${escape(review.warn)}</p>` : '')
-      + (review.reference ? '' : '<p class="entry-note">Chưa có tham chiếu. Nên ghi mã giao dịch ngân hàng cho lần chia nhiều sổ: sau này đối chiếu và nhận ra ghi trùng dễ hơn.</p>')
+      + (review.reference ? '' : '<p class="entry-note">Chưa có ghi chú. Nên ghi mã giao dịch ngân hàng cho lần chia nhiều sổ: sau này đối chiếu và nhận ra ghi trùng dễ hơn.</p>')
       + (step === 'result' && left ? `<p class="entry-note">Còn ${left} phiếu chưa ghi. Bấm Ghi tiếp: phiếu đã lưu không bị ghi lại.${review.parts.some(fixable) ? ' Phiếu bị từ chối hay chưa gửi sửa được số tiền; tổng các phần vẫn phải bằng tổng chuyển.' : ''}</p><p class="cell-error split-fix-error" role="alert"></p>` : '')
       + '<p class="entry-hint">Mỗi sổ một phiếu riêng, trừ nợ cũ trước ở sổ đó.</p>' + actions;
   }

@@ -372,7 +372,7 @@
         outcome = settled.get(sentKey);
         pending = null;
         onNotice(!readBack ? 'Đã lưu nhưng không tải lại được sổ. Tải lại trang rồi kiểm tra.'
-          : result.duplicate_reference ? 'Đã lưu. Tham chiếu trùng với phiếu khác trong sổ.' : 'Đã lưu.');
+          : result.duplicate_reference ? 'Đã lưu. Ghi chú trùng với phiếu khác trong sổ.' : 'Đã lưu.');
       } catch {
         outcome = { status: 'unknown' };
         onNotice(unknown);

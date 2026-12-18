@@ -265,8 +265,9 @@
         // Mỗi lần chỉ một ô sửa: đóng các ô sửa phiếu đang mở dở trước khi mở ô mới.
         root.querySelectorAll?.('.receipt-cancel-edit').forEach(open => open.dispatchEvent(new Event('cancel-edit')));
         const original = receipt.innerHTML, field = receipt.dataset.field, pid = receipt.dataset.pid;
-        receipt.innerHTML = field === 'reference' ? `<input class="saved-receipt-input" aria-label="Sửa tham chiếu" maxlength="500" value="${escape(CongNoFormat.receiptNote(ctx.snapshot.receipts.find(item => item.pid === pid)?.reference).text)}">` : field === 'date' ? `<input class="saved-receipt-input" aria-label="Sửa ngày trả" value="${escape(receipt.textContent)}"><span class="cell-error receipt-date-error" role="status"></span>` :
-          `<select class="saved-receipt-input" aria-label="Sửa hình thức">${methods.map(method => `<option${method === receipt.textContent ? ' selected' : ''}>${method}</option>`).join('')}</select>`;
+        const saved = ctx.snapshot.receipts?.find(item => item.pid === pid);
+        receipt.innerHTML = field === 'reference' ? `<input class="saved-receipt-input" aria-label="Sửa ghi chú" maxlength="500" value="${escape(CongNoFormat.receiptNote(saved?.reference).text)}">` : field === 'date' ? `<input class="saved-receipt-input" aria-label="Sửa ngày trả" value="${escape(receipt.textContent)}"><span class="cell-error receipt-date-error" role="status"></span>` :
+          `<select class="saved-receipt-input" aria-label="Sửa hình thức">${methods.map(method => `<option value="${method}"${method === saved?.method ? ' selected' : ''}>${CongNoFormat.methodLabel(method)}</option>`).join('')}</select>`;
         const input = receipt.querySelector('.saved-receipt-input'); input.focus();
         receipt.classList.add?.('receipt-cancel-edit');
         receipt.addEventListener?.('cancel-edit', () => { receipt.innerHTML = original; receipt.classList.remove('receipt-cancel-edit'); }, { once: true });

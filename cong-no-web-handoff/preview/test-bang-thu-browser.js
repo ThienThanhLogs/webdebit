@@ -124,11 +124,11 @@ test('Bảng thu: hôm nay, tháng này, gom theo ngày, mới nhất trên cùn
   assert.deepEqual((await page.locator('.group-head th').allInnerTexts()).map(clean), ['Hôm nay 04/11 1 phiếu', 'Hôm qua 03/11 1 phiếu', '01/11 1 phiếu']);
   assert.deepEqual(await page.locator('.group-head td.num').allInnerTexts(), ['120.000.000', '400.000.000', '88.500.000']);
   assert.deepEqual(await cells(page.locator('tr.pay').first()), ['SỔ A Sầu riêng · cảng', '120.000.000', 'CK VCB', 'T8 70.000.000 T9 50.000.000', '']);
-  // Tháng khác năm ghi kèm năm; ứng trước ghi chữ; hình thức khác THU TIỀN ghi vào ghi chú.
+  // Tháng khác năm ghi kèm năm; ứng trước ghi chữ; hình thức khác Thu tiền ghi vào ghi chú.
   assert.equal(await page.locator('tr.pay').nth(1).locator('.debt').innerText(), 'T12/2025');
   const advance = page.locator('tr.pay').nth(2);
   assert.equal(await advance.locator('.debt').innerText(), 'ứng trước');
-  assert.equal(await advance.locator('.note').innerText(), 'KHÁC');
+  assert.equal(await advance.locator('.note').innerText(), 'Khác');
   assert.equal(await page.locator('tr.pay').first().locator('.debt').getAttribute('title'), 'T8/2026 70.000.000 · T9/2026 50.000.000');
   assert.match(await page.locator('#as-of').getAttribute('data-tip'), /Số liệu đến 04\/11\/2026/);
   assert.match(await page.locator('#as-of').innerText(), /^\d{2}:\d{2}$/);

@@ -932,7 +932,7 @@ test('parseReceiptPaste: cột cố định theo Tab (ô trống giữ chỗ), d
     { line: 4, date: '2026-11-06', method: 'THU TIỀN', amountVnd: 2000000n, reference: null }]);
   assert.deepEqual(plan.errors, ['Dòng 6: “abc” không đọc được thành số tiền.', 'Dòng 7: ngày “31/02/2026” phải dạng dd/mm/yyyy.',
     'Dòng 8: ngày 4/11/2099 sau hôm nay.', 'Dòng 9: cấn trừ phải ghi từng phiếu (chọn sổ lấy tiền).',
-    'Dòng 10: hình thức “CK VCB” không hiểu. Cột 3 để trống (THU TIỀN) hoặc ghi THU TIỀN, ỨNG TRƯỚC, KHÁC.'], 'cột 3 trống không làm lệch cột tham chiếu');
+    'Dòng 10: hình thức “CK VCB” không hiểu. Cột 3 để trống (Thu tiền) hoặc ghi Thu tiền, Ứng trước, Khác.'], 'cột 3 trống không làm lệch cột tham chiếu');
   assert.deepEqual(plan.warnings, []);
   assert.deepEqual(model.parseReceiptPaste('', '2026-11-25').rows, []);
   assert.match(model.parseReceiptPaste(' \n', '2026-11-25').errors[0], /Chưa có dòng nào/);

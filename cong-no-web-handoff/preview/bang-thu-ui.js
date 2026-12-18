@@ -129,7 +129,7 @@
     return `<td class="debt"${title ? ` title="${esc(title)}"` : ''}>${debtParts(row, year, 2) || esc(text)}</td>`;
   }
   function noteText(row) {
-    const method = row.method && row.method !== PLAIN_METHOD ? row.method : '';
+    const method = row.method && row.method !== PLAIN_METHOD ? CongNoFormat.methodLabel(row.method) : '';
     return [method, row.note ?? ''].filter(Boolean).join(' · ');
   }
   function receiptRow(row, year) {

@@ -22,7 +22,7 @@ test('reference remains text; duplicate warning follows successful save and refr
   await api.submit('receipt', { ...receipt, reference: 'FAKE USD/rate text' });
   assert.equal(sent[0].reference, 'FAKE USD/rate text');
   assert.equal(sent[0].amount_vnd, '10');
-  assert.match(notices.at(-1), /Đã lưu.*Tham chiếu trùng/);
+  assert.match(notices.at(-1), /Đã lưu.*Ghi chú trùng/);
   assert.equal(api.hasPending(), false);
   await api.submit('receiptMeta', { pid: 'PH-001', reference: '' });
   assert.equal(sent[1].reference, '');
@@ -160,7 +160,7 @@ test('paste history lists each trip with one date; receipt history is one senten
   ] });
   assert.deepEqual(historyItems(root.innerHTML).map(item => item.line.replace('20/10/2026 08:02 · thu · ', '')), [
     'Dán lô chuyến 3 chuyến: FAKE (01/01/2026, 100) · FAKE-2 (02/01/2026) · FAKE-3 (03/01/2026) · 1 chuyến chờ kiểm',
-    'Ghi phiếu thu PH-001: 200.000.000 đ ngày 15/10/2026 · THU TIỀN (trừ T8 1.000.000 · T9 199.000.000)',
+    'Ghi phiếu thu PH-001: 200.000.000 đ ngày 15/10/2026 · Thu tiền (trừ T8 1.000.000 · T9 199.000.000)',
     // Tháng khác năm của phiếu ghi thêm năm; phần dư thành ứng trước.
     'Ghi phiếu thu PH-002: 300 đ ngày 05/01/2026 (trừ T12/2025 100; ứng trước T2 200)']);
 });
@@ -294,7 +294,7 @@ test('history formats every SQL event kind, snapshots and VN timestamp; hides un
   const kinds = { paste: 'Dán lô chuyến', price_edit: 'Sửa giá', adjust_trip: 'Điều chỉnh chuyến',
     adjust_month: 'Điều chỉnh cả tháng', receipt: 'Ghi phiếu thu', receipt_edit: 'Sửa thông tin phiếu', month_lock: 'Khóa tháng',
     void: 'Hủy phiếu', reallocation: 'Phân bổ lại', import: 'Nhập số dư đầu', trip_review: 'Kết luận CHỜ KIỂM',
-    receipt_image: 'Đính ảnh chứng từ', receipt_image_remove: 'Gỡ ảnh chứng từ',
+    receipt_image: 'Thêm ảnh chứng từ', receipt_image_remove: 'Gỡ ảnh chứng từ',
     price_table_edit: 'Sửa bảng giá', price_table_apply: 'Điền giá theo bảng',
     adjust_month_delete: 'Xóa điều chỉnh cả tháng', customer_attr: 'Gán mặt hàng' };
   // SO-GON-04 (L6): mỗi loại SQL ghi một câu từ đúng khuôn before/after của hàm SQL; ghi chú/lý do chỉ khi người làm gõ.
@@ -309,9 +309,9 @@ test('history formats every SQL event kind, snapshots and VN timestamp; hides un
       'gia', 'Chuyến #3 · Đơn giá: 100 → 150 · Thành tiền: 100 → 150 · Điều chỉnh: +50', 'Ghi chú: giá đúng'],
     adjust_month: [{ month: '2026-01-01', amount_vnd: '0' }, { adjustment: 2, month: '2026-01-01', amount_vnd: '-5000', note: null }, 'gia', '1/2026: −5.000', ''],
     receipt: [{}, { receipt: 1, pid: 'PH-001', date: '2026-10-15', method: 'CHUYỂN KHOẢN', amount_vnd: '200', reference: 'REF <1>',
-      allocations: [{ month: '2026-09-01', kind: 'debt', amount_vnd: '200', id: 9 }] }, 'thu', 'PH-001: 200 đ ngày 15/10/2026 · CHUYỂN KHOẢN · tham chiếu REF &lt;1&gt; (trừ T9 200)', ''],
+      allocations: [{ month: '2026-09-01', kind: 'debt', amount_vnd: '200', id: 9 }] }, 'thu', 'PH-001: 200 đ ngày 15/10/2026 · Chuyển khoản · ghi chú REF &lt;1&gt; (trừ T9 200)', ''],
     receipt_edit: [{ receipt: 1, pid: 'PH-001', date: '2026-10-14', method: 'THU TIỀN', reference: null, allocations: [] },
-      { receipt: 1, pid: 'PH-001', date: '2026-10-15', method: 'THU TIỀN', reference: 'REF', allocations: [] }, 'thu', 'PH-001: ngày 14/10/2026 → 15/10/2026 · tham chiếu — → REF', ''],
+      { receipt: 1, pid: 'PH-001', date: '2026-10-15', method: 'THU TIỀN', reference: 'REF', allocations: [] }, 'thu', 'PH-001: ngày 14/10/2026 → 15/10/2026 · ghi chú — → REF', ''],
     month_lock: [{ month: '2026-09-01', locked: false }, { month: '2026-09-01', locked: true }, 'khoa', '9/2026', ''],
     void: [{ receipt: 1, pid: 'PH-001', amount_vnd: '200', allocations: [] }, { receipt: 1, pid: 'PH-001', void_reason: 'nhập <trùng>', allocations: [] },
       'thu', 'PH-001: 200 đ', 'Lý do hủy: nhập &lt;trùng&gt;'],

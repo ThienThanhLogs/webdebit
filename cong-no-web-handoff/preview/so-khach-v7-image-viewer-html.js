@@ -4,7 +4,7 @@
  * (ARCH-03: trang không tự cộng trừ tiền; độ rộng thanh trừ nợ dùng barWidth tính bằng số nguyên). */
 const SoKhachV7ImageViewerHtml = (() => {
   'use strict';
-  const { esc, full, barWidth, dateText, monthLabel, receiptNote } = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
+  const { esc, full, barWidth, dateText, monthLabel, methodLabel, receiptNote } = typeof CongNoFormat !== 'undefined' ? CongNoFormat : require('./cong-no-format.js');
 
   // Biểu tượng 24×24 nét 2px, vẽ theo bộ Lucide (giấy phép ISC); chỉ giữ các hình khung xem ảnh dùng.
   const PATHS = {
@@ -52,7 +52,6 @@ const SoKhachV7ImageViewerHtml = (() => {
       + '<span class="image-empty-keys"><kbd>Ctrl</kbd>+<kbd>V</kbd> hoặc kéo thả ảnh vào đây</span>'
       + `<button type="button" class="image-add-file">${icon('folder', 18)}Chọn ảnh</button></div>`;
 
-  const sentence = text => { const low = String(text ?? '').toLocaleLowerCase('vi'); return low.charAt(0).toLocaleUpperCase('vi') + low.slice(1); };
   const chip = (name, title, text, extra = '') => `<span class="image-fact-chip${extra}" title="${title}">${icon(name, 16)}${text}</span>`;
   // Phần trừ nợ của phiếu: còn hiệu lực; phiếu đã hủy thì phần bị hủy cùng lệnh hủy (như danh sách phiếu ở sổ, DA-THU-01).
   function liveLines(receipt) {
@@ -76,9 +75,9 @@ const SoKhachV7ImageViewerHtml = (() => {
     return '<aside class="image-facts" aria-label="Số đã ghi trên phiếu">'
       + `<div class="image-facts-sum"><span class="image-facts-label">Số tiền trên phiếu</span><strong>${voided ? `<s>${esc(sum)}</s>` : esc(sum)}<small> đ</small></strong></div>`
       + '<div class="image-facts-chips">'
-      + chip('cash', 'Hình thức', esc(sentence(receipt.method)))
+      + chip('cash', 'Hình thức', esc(methodLabel(receipt.method)))
       + chip('calendar', 'Ngày trả', esc(dateText(receipt.date)))
-      + chip('hash', 'Tham chiếu', note ? esc(note) : '—', note ? '' : ' none')
+      + chip('hash', 'Ghi chú', note ? esc(note) : '—', note ? '' : ' none')
       + `</div>${split}</aside>`;
   }
 

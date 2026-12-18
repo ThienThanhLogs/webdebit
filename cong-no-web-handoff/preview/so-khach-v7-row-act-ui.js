@@ -56,7 +56,7 @@
     const click = selector => () => row?.querySelector(selector)?.click();
     if (kind === 'receipt') {
       const items = [];
-      if (row?.querySelector('.receipt-ref.empty')) items.push({ label: 'Thêm tham chiếu', run: click('.receipt-ref.empty') });
+      if (row?.querySelector('.receipt-ref.empty')) items.push({ label: 'Thêm ghi chú', run: click('.receipt-ref.empty') });
       const clip = row?.querySelector('.image-clip');
       if (clip) items.push({ label: clip.classList.contains('none') ? 'Thêm ảnh chứng từ' : 'Xem ảnh chứng từ', run: click('.image-clip') });
       items.push(button.dataset.pair

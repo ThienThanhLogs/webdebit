@@ -18,8 +18,8 @@ test('Dán nhiều phiếu: xem trước từng dòng và tổng nợ trước �
   await drawer(page).locator('.paste-receipts').fill(`Ngày\tSố tiền\tHình thức\tTham chiếu\n${today}\t1.000.000\t\tCK 1\n${today}\t2000000\tỨng trước\tUNC 2`);
   const preview = drawer(page).locator('.paste-preview');
   assert.match(await preview.innerText(), /2 phiếu, tổng 3\.000\.000 đ\. Tổng còn nợ: 10\.000\.000 đ → 7\.000\.000 đ\./);
-  assert.match(await preview.innerText(), /Dòng 2: [\d/]+ \(\d+ tháng \d+\) · 1\.000\.000 đ · THU TIỀN · CK 1/);
-  assert.match(await preview.innerText(), /Dòng 3: [\d/]+ \(\d+ tháng \d+\) · 2\.000\.000 đ · ỨNG TRƯỚC · UNC 2/);
+  assert.match(await preview.innerText(), /Dòng 2: [\d/]+ \(\d+ tháng \d+\) · 1\.000\.000 đ · Thu tiền · CK 1/);
+  assert.match(await preview.innerText(), /Dòng 3: [\d/]+ \(\d+ tháng \d+\) · 2\.000\.000 đ · Ứng trước · UNC 2/);
   assert.equal(await drawer(page).locator('.paste-save').innerText(), 'Ghi 2 phiếu');
   await settled(page);
   assert.equal(receiptPosts(world).length, 0, 'dán và xem trước chưa gửi lệnh nào');

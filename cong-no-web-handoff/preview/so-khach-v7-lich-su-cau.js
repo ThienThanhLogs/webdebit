@@ -12,7 +12,7 @@ globalThis.LichSuCau = (() => {
       sheet_conflict_resolved: 'Đối chiếu Sheet', fee_migration: 'Tách phụ phí', customer_attr: 'Gán mặt hàng',
       add_trip_fees: 'Thêm phụ phí', set_trip_fee_type: 'Sửa phụ phí', replace_trip_fee: 'Sửa khoản phụ phí',
       void_trip_fee: 'Xóa khoản phụ phí', set_book_fee_columns: 'Đổi cột phụ phí riêng', rewrite_trip_fees: 'Tách phụ phí theo PS',
-      receipt_image: 'Đính ảnh chứng từ', receipt_image_remove: 'Gỡ ảnh chứng từ',
+      receipt_image: 'Thêm ảnh chứng từ', receipt_image_remove: 'Gỡ ảnh chứng từ',
       price_table_edit: 'Sửa bảng giá', price_table_apply: 'Điền giá theo bảng',
       adjust_month_delete: 'Xóa điều chỉnh cả tháng' };
     const counterparty = event => event.counterparty_name ?? event.after?.counterparty_name;
@@ -111,15 +111,15 @@ globalThis.LichSuCau = (() => {
       if (event.after?.review_reason) parts.push(`CHỜ KIỂM: ${reviewReasonText[event.after.review_reason] ?? 'Nghi trùng'}`);
       return parts.join(' · ');
     }
-    // Phiếu thu: "PH-012: 200.000.000 đ ngày 15/10/2026 · THU TIỀN (trừ T8 1.000.000 · T9 199.000.000)".
+    // Phiếu thu: "PH-012: 200.000.000 đ ngày 15/10/2026 · Thu tiền (trừ T8 1.000.000 · T9 199.000.000)".
     function receiptText(event) {
       const after = event.after ?? {};
       const head = [after.pid, `${fmt(after.amount_vnd)} đ ngày ${day(after.date)}`].filter(Boolean).join(': ');
       if (counterparty(event) != null) return `${head} · sổ bên kia ${counterparty(event)}`;
       const alloc = allocText(after.allocations, String(after.date ?? '').slice(0, 4));
-      return `${head}${after.method ? ` · ${after.method}` : ''}${after.reference ? ` · tham chiếu ${CongNoFormat.receiptNote(after.reference, after.date).label}` : ''}${alloc ? ` (${alloc})` : ''}`;
+      return `${head}${after.method ? ` · ${CongNoFormat.methodLabel(after.method)}` : ''}${after.reference ? ` · ghi chú ${CongNoFormat.receiptNote(after.reference, after.date).label}` : ''}${alloc ? ` (${alloc})` : ''}`;
     }
-    const metaFields = [['date', 'ngày', day], ['method', 'hình thức', String], ['reference', 'tham chiếu', value => CongNoFormat.receiptNote(value).label || CongNoFormat.BLANK]];
+    const metaFields = [['date', 'ngày', day], ['method', 'hình thức', CongNoFormat.methodLabel], ['reference', 'ghi chú', value => CongNoFormat.receiptNote(value).label || CongNoFormat.BLANK]];
     function receiptEditText(event) {
       const before = event.before ?? {}, after = event.after ?? {};
       const show = (value, format) => value === null || value === undefined || value === '' ? CongNoFormat.BLANK : format(value);

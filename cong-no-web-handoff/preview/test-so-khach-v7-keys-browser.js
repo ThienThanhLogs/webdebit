@@ -236,7 +236,7 @@ test('Lịch sử: mỗi sự kiện một câu có tên ngắn người làm; l
   await panel.locator('.history-items').waitFor();
   const lines = () => panel.locator('.history-items > li:visible').evaluateAll(items => items.map(item => item.innerText.replace(/\s+/g, ' ').trim()));
   assert.deepEqual(await lines(), [
-    '15/10/2026 10:12 · Thu · Ghi phiếu thu PH-001: 200.000.000 đ ngày 15/10/2026 · CHUYỂN KHOẢN (trừ T8 1.000.000 · T9 199.000.000)',
+    '15/10/2026 10:12 · Thu · Ghi phiếu thu PH-001: 200.000.000 đ ngày 15/10/2026 · Chuyển khoản (trừ T8 1.000.000 · T9 199.000.000)',
     '14/10/2026 09:00 · Thu · Hủy phiếu PH-000: 5.000 đ Lý do hủy: ghi trùng',
     '01/10/2026 08:00 · khoa · Khóa tháng 9/2026',
     '20/09/2026 15:30 · nhap · Sửa ô chuyến Chuyến DEMU1234567 · Hãng tàu: Tàu cũ → Tàu thử']);

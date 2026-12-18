@@ -14,7 +14,7 @@ Cách làm (ĐỀ XUẤT trong phạm vi đã chốt, theo bản thiết kế C 
 1. **Nút ⋯ cuối mỗi dòng** luôn hiện, bấm mở danh sách việc của dòng đó:
    - chuyến web, dòng sổ gốc: "Thêm phụ phí" (khi dòng thêm được), "Xóa chuyến…" / "Xóa dòng…";
    - điều chỉnh cả tháng: "Xóa điều chỉnh…"; khoản thu sổ gốc: "Xóa khoản thu…";
-   - phiếu thu web: "Thêm tham chiếu" (khi chưa có), "Thêm ảnh chứng từ" / "Xem ảnh chứng từ", "Hủy phiếu…"; khoản cấn trừ: "Hủy cấn trừ…" mở hộp
+   - phiếu thu web: "Thêm ghi chú" (khi chưa có; tên cũ "Thêm tham chiếu", đổi 19/12/2026 theo [SO-GON-08](so-gon-08.md) mục 30), "Thêm ảnh chứng từ" / "Xem ảnh chứng từ", "Hủy phiếu…"; khoản cấn trừ: "Hủy cấn trừ…" mở hộp
      hai sổ có sẵn.
    - Tháng khóa: mục xóa vẫn có trong danh sách nhưng mờ, ghi "mở khóa tháng trước" (lệnh vẫn bị máy chủ chặn như cũ).
 2. **Ô tích ở cột STT** luôn hiện trên dòng xóa được của tháng mở (chuyến web, dòng sổ gốc, điều chỉnh cả tháng). Tích một

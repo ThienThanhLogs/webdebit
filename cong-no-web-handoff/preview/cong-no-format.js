@@ -257,6 +257,13 @@ const CongNoFormat = (() => {
     return { day: '', rest: text, serial: false };
   }
 
+  /** Hình thức thu để đọc: "THU TIỀN" → "Thu tiền", cùng kiểu chữ với các nhãn khác. Giá trị lưu và gửi đi vẫn viết hoa như cũ
+   *  (SO-GON-08 mục 30), nên mã lệnh so giá trị, không so chữ trên màn. */
+  function methodLabel(method) {
+    const low = String(method ?? '').toLocaleLowerCase('vi');
+    return low.charAt(0).toLocaleUpperCase('vi') + low.slice(1);
+  }
+
   // Tiền tố và đuôi máy ghi vào tham chiếu phiếu (reference, review_reference, NO_DATE_NOTE ở web/; "ngày tượng trưng" ghi tay),
   // cùng chuỗi với get_receipt_book của Bảng thu.
   const MACHINE_PREFIX = /^Sheet( #[^:]*)?(: ?|$)/;
@@ -349,6 +356,6 @@ const CongNoFormat = (() => {
 
   return { toBig, readVnd, BLANK, MINUS, amountOrNull, money, moneyClass, moneyHtml, full, short, billions, millions, percent, barWidth, sum, heatStep,
     UNSORTED, esc, foldText, fold, customerRank, transportText, commodityText, customerLabel, customerLabels, monthLabel, monthTitle, monthTag,
-    dateText, sheetDate, receiptNote, receiptReference, symbolicDate, symbolicReference, vnDay, loadError, reminderText, newCustomer, zaloFreshness };
+    dateText, sheetDate, methodLabel, receiptNote, receiptReference, symbolicDate, symbolicReference, vnDay, loadError, reminderText, newCustomer, zaloFreshness };
 })();
 if (typeof module !== 'undefined') module.exports = CongNoFormat;

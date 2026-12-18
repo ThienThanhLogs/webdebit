@@ -259,7 +259,8 @@ test('Phiếu thu: ngày và ghi chú tách đúng cột, tháng trừ nợ và 
     for (const index of [0, 4, 6]) assert.ok(Math.abs(rows[index].height - line) <= 1, `${width}px: dòng ${index} cao ${rows[index].height}`);
     const long = await page.locator('.receipt-ref[data-pid="PH-004"]').evaluate(note => ({ cut: note.scrollWidth > note.clientWidth, dots: getComputedStyle(note).textOverflow,
       inCell: note.getBoundingClientRect().right <= note.closest('td').getBoundingClientRect().right }));
-    assert.deepEqual(long, { cut: true, dots: 'ellipsis', inCell: true }, 'ghi chú dài cắt bằng "…", không đè cột bên');
+    // Màn rộng thì cột Ghi chú có thể đủ chỗ cho cả câu (mục 30), nên chỉ màn 1280 chắc chắn phải cắt.
+    assert.deepEqual(long, { cut: width === 1280 || long.cut, dots: 'ellipsis', inCell: true }, 'ghi chú dài cắt bằng "…", không đè cột bên');
     const pairs = await page.locator('tr:has([data-pid="PH-001"]) .alloc-sum').evaluateAll(all => all.map(sum => {
       const box = sum.getBoundingClientRect(), month = sum.previousElementSibling.getBoundingClientRect();
       return { top: Math.round(box.top), right: Math.round(box.right), sameLine: Math.abs(box.top - month.top) < 2, gap: box.left - month.right };
@@ -286,7 +287,8 @@ test('Còn nợ cuối tháng cùng một hàng với nhãn; bảng phiếu chi�
     });
     assert.deepEqual(line, { sameLine: true, right: 0 }, `${width}px: số không rơi xuống dòng dưới, thẳng mép phải với các số trên`);
     // SO-GON-08 (25), phương án C người dùng duyệt 16/12/2026: khối chiếm hết phần còn lại của thẻ; nút "+ Ghi phiếu thu" cùng hàng,
-    // cách tiêu đề 20px như "+ Cột phí"; ô rộng thì cột theo 8/7/11/26/42/6 phần trăm, ô hẹp thì ghi chú và tháng chia phần còn lại.
+    // cách tiêu đề 20px như "+ Cột phí"; mục 30: ô rộng thì phiếu chia ba tháng kéo cột trừ nợ rộng
+    // ra, không quá 42% như trước, và vẫn nằm một dòng; ô hẹp thì ghi chú và tháng chia phần còn lại.
     const pay = await page.evaluate(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
       const slot = document.querySelector('.month-pay-slot'), list = box('.pay-list'), button = box('.pay-head .entry-open'), count = box('.pay-count');
@@ -298,7 +300,10 @@ test('Còn nợ cuối tháng cùng một hàng với nhãn; bảng phiếu chi�
     });
     assert.deepEqual({ ...pay, shares: 0 }, { slot: 0, tools: 0, gap: 20, sameRow: true, shares: 0, overflow: false,
       classes: ['start', 'method', 'amount', 'reference', 'allocation', 'act'] }, `${width}px`);
-    if (width > 1280) assert.ok([8, 7, 11, 26, 42, 6].every((share, index) => Math.abs(share - pay.shares[index]) <= 1), `${width}px: ${pay.shares}`);
+    if (width > 1280) {
+      assert.ok(pay.shares[4] >= 30 && pay.shares[4] <= 43 && pay.shares[3] > 26, `${width}px: ${pay.shares}`);
+      assert.equal(new Set(await page.locator('.pay-row .alloc-line').evaluateAll(all => all.map(one => Math.round(one.getBoundingClientRect().top)))).size, 1, 'ba tháng trừ nợ một dòng');
+    }
   }
 }, world => {
   world.monthValues = { '2026-09-01': { prior_months_vnd: '25334328759', charges_vnd: '860000000', received_vnd: '6594000000', end_of_month_vnd: '19600328759' } };
@@ -472,7 +477,64 @@ test('Đang tải sổ: không hiện băng tìm khách và dải cập nhật k
   assert.equal(await page.locator('#customer-picker').evaluate(node => node.matches(':popover-open')), true, 'menu Tìm khách vẫn mở ô tìm');
 }));
 
-test('Sửa tham chiếu phiếu máy ghi: ô sửa không có mã, lưu vẫn giữ mã để máy nhận ra phiếu', async () => withPage(async ({ page }) => {
+// SO-GON-08 mục 30 (audit 19/12/2026 V01, V02, V03, V12): nhãn hình thức viết thường, tiền sổ gốc và phiếu web cùng kiểu chữ, số đếm
+// của hai khối cùng kiểu, phiếu chỉ trừ một tháng thì chỗ dư vào Ghi chú.
+test('Khối phiếu thu: nhãn, số tiền, số đếm một kiểu; tháng trừ nợ ít thì Ghi chú rộng', async () => withPage(async ({ page }) => {
+  for (const width of [1920, 1280, 390]) {
+    await page.setViewportSize({ width, height: 848 });
+    await reload(page);
+    await viewMonth(page, '2026-09');
+    if (width < 1100) await page.click('.pay-fold');
+    const got = await page.evaluate(() => {
+      const font = node => { const style = getComputedStyle(node); return [style.fontSize, style.fontWeight, style.color].join(' '); };
+      const rows = [...document.querySelectorAll('.pay-row')];
+      return { tags: rows.map(row => row.querySelector('.pay-tag').textContent), sums: [...new Set(rows.map(row => font(row.querySelector('.receipt-sum') ?? row.querySelector('td.num'))))],
+        counts: new Set([...document.querySelectorAll('.pay-count, .trip-toolbar h3 > span:not(.stt-order)')].map(font)).size,
+        note: rows[1].querySelector('.pay-reference').getBoundingClientRect().width, alloc: rows[1].querySelector('.pay-allocation').getBoundingClientRect().width };
+    });
+    assert.deepEqual(got.tags, ['Sổ gốc', 'Khác', 'Ứng trước'], `${width}px`);
+    assert.equal(got.sums.length, 1, `${width}px: ${got.sums}`);
+    assert.match(got.sums[0], width === 390 ? /^16px 600 / : /^15px 600 /);
+    assert.equal(got.counts, 1, `${width}px: số phiếu và số chuyến cùng kiểu chữ`);
+    if (width === 1920) assert.ok(got.note > got.alloc * 1.5, `1920px: ghi chú ${got.note}, trừ nợ ${got.alloc}`);
+  }
+}, world => {
+  const line = (month, kind = 'debt') => [{ month, kind, amount_vnd: '7000000', superseded_by_event: null }];
+  world.legacy.push({ id: 41, month: '2026-09-01', kind: 'receipt', source_total_vnd: '9000000', editable: false,
+    display: { row: 9, raw_date: '16/09/2026 tt', note: '16/09/2026 tt' }, current: { counted_vnd: '-9000000', month: '2026-09-01', deleted: false } });
+  world.receipts = [
+    { id: 1, pid: 'PH-001', date: '2026-09-11', method: 'KHÁC', amount_vnd: '7000000', reference: 'CK', voided_by_event: null, allocations: line('2026-08-01') },
+    { id: 2, pid: 'PH-002', date: '2026-09-12', method: 'THU TIỀN', amount_vnd: '7000000', reference: 'CK', voided_by_event: null, allocations: line('2026-09-01', 'advance') }];
+}));
+
+// Nhãn viết thường nên ô sửa không so được với chữ trên màn: phải chọn sẵn theo giá trị của phiếu, không thì phiếu KHÁC mở ra thành
+// THU TIỀN và Enter ghi sai. Giá trị gửi đi vẫn viết hoa.
+test('Sửa hình thức phiếu: ô chọn mở đúng hình thức đang lưu, gửi đúng mã', async () => withPage(async ({ page }) => {
+  await viewMonth(page, '2026-09');
+  for (const [pid, value, label] of [['PH-001', 'KHÁC', 'Khác'], ['PH-002', 'THU TIỀN', 'Thu tiền']]) {
+    const cell = page.locator(`.pay-row td[data-pid="${pid}"][data-field="method"]`);
+    const before = await cell.innerText();
+    await cell.click();
+    const select = cell.locator('select');
+    assert.equal(await select.inputValue(), value);
+    assert.equal(await select.locator('option:checked').innerText(), label);
+    await select.press('Escape');
+    assert.equal(await cell.innerText(), before);
+  }
+  const cell = page.locator('.pay-row td[data-pid="PH-001"][data-field="method"]');
+  await cell.click();
+  await cell.locator('select').selectOption({ label: 'Ứng trước' });
+  const saved = page.waitForRequest(request => request.url().endsWith('/api/v7/receipts/meta'));
+  await cell.locator('select').press('Enter');
+  assert.equal((await saved).postDataJSON().method, 'ỨNG TRƯỚC');
+}, world => {
+  const line = kind => [{ month: '2026-09-01', kind, amount_vnd: '7000000', superseded_by_event: null }];
+  world.receipts = [
+    { id: 1, pid: 'PH-001', date: '2026-09-11', method: 'KHÁC', amount_vnd: '7000000', reference: 'CK', voided_by_event: null, allocations: line('debt') },
+    { id: 2, pid: 'PH-002', date: '2026-09-12', method: 'THU TIỀN', amount_vnd: '7000000', reference: 'CK', voided_by_event: null, allocations: line('advance') }];
+}));
+
+test('Sửa ghi chú phiếu máy ghi: ô sửa không có mã, lưu vẫn giữ mã để máy nhận ra phiếu', async () => withPage(async ({ page }) => {
   await viewMonth(page, '2026-09');
   const reference = page.locator('.receipt-ref[data-pid="PH-002"][data-field="reference"]');
   await reference.click();

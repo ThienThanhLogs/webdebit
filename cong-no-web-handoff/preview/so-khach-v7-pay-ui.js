@@ -14,16 +14,16 @@
   const offsetLink = receipt => receipt.offset_pair_id == null || receipt.voided_by_event != null ? ''
     : `<a class="offset-link" href="/so-khach-v7-live.html?customer=${encodeURIComponent(receipt.counterparty_customer_id)}">`
       + `${receipt.outgoing ? 'sang' : 'từ'} ${escape(receipt.counterparty_name)}</a>`;
-  // Phiếu có tham chiếu: chữ đọc được (receiptNote), không có mã máy, bấm để sửa. Chưa có: ô ẩn, mở bằng "Thêm tham chiếu" trong
+  // Phiếu có tham chiếu: chữ đọc được (receiptNote), không có mã máy, bấm để sửa. Chưa có: ô ẩn, mở bằng "Thêm ghi chú" trong
   // nút ⋯ của phiếu (NUT-XOA-DONG-02) — không còn nút chỉ hiện khi rê chuột.
   const referenceInline = receipt => {
     const voided = receipt.voided_by_event != null;
     const { label } = receiptNote(receipt.reference, receipt.date);
     return label
       ? `<small class="receipt receipt-edit receipt-ref${voided ? ' voided' : ''}" data-pid="${escape(receipt.pid)}" data-field="reference" `
-        + `tabindex="${voided ? '-1' : '0'}" role="button" aria-label="Sửa tham chiếu ${escape(receipt.pid)}">${escape(label)}</small>`
+        + `tabindex="${voided ? '-1' : '0'}" role="button" aria-label="Sửa ghi chú ${escape(receipt.pid)}">${escape(label)}</small>`
       : `<small class="receipt receipt-edit receipt-ref empty" data-pid="${escape(receipt.pid)}" data-field="reference" tabindex="-1" `
-        + `aria-label="Thêm tham chiếu ${escape(receipt.pid)}"></small>`;
+        + `aria-label="Thêm ghi chú ${escape(receipt.pid)}"></small>`;
   };
   // DA-THU-01: phiếu nằm ở tháng của ngày thu, đủ số tiền một lần (như Sheet); phần trừ nợ từng tháng chỉ ghi chữ nhỏ,
   // ở cột "Trừ nợ vào tháng". SO-GON-08 (25): các cặp "T9/2025 số tiền" nằm ngang, cặp nào cũng cùng bề ngang nên thẳng cột giữa
@@ -38,7 +38,7 @@
     const label = lines.some(line => line.kind !== 'advance') ? '<span class="alloc-label">Trừ nợ</span> ' : '';
     return `<small class="receipt-allocation${own ? ' own-month' : ''}">${label}<span class="alloc-lines">${lines.map(part).join(' ')}</span></small>`;
   };
-  // SO-GON-08 (25): hình thức là nhãn nhỏ; chữ trong ô vẫn đúng bằng giá trị lưu vì ô sửa hình thức so chữ này để chọn sẵn.
+  // SO-GON-08 (25): hình thức là nhãn nhỏ. Mục 30: chữ trên nhãn viết thường, ô sửa hình thức chọn sẵn theo giá trị của phiếu, không theo chữ này.
   const tag = text => `<span class="pay-tag cn-tag">${escape(text)}</span>`;
   // Ghi chú một dòng, dài quá thì "…"; title ghi đủ chữ. Cấn trừ: tên sổ bên kia (bấm sang sổ đó) đứng đầu ghi chú.
   const noteCell = (html, text) => `<td class="pay pay-reference"><div class="pay-note"${text ? ` title="${escape(text)}"` : ''}>${html}</div></td>`;
@@ -48,7 +48,7 @@
     const label = receipt.outgoing ? '' : receiptNote(receipt.reference, receipt.date).label;
     return noteCell(`${link}${link && label ? ' · ' : ''}${receipt.outgoing ? '' : referenceInline(receipt)}`, [side, label].filter(Boolean).join(' · '));
   };
-  const methodText = (receipt, voided, plain) => voided ? 'ĐÃ HỦY' : receipt.line.kind === 'advance' ? 'ỨNG TRƯỚC' : plain;
+  const methodText = (receipt, voided, plain) => CongNoFormat.methodLabel(voided ? 'ĐÃ HỦY' : receipt.line.kind === 'advance' ? 'ỨNG TRƯỚC' : plain);
   const toolsCell = html => `<td class="pay pay-act"><div class="pay-tools">${html}</div></td>`;
   function payCells(receipt, key) {
     const voided = receipt.voided_by_event != null;
@@ -61,7 +61,7 @@
         + `${tag(methodText(receipt, voided, receipt.method))}</td>`;
     const amountCell = `<td class="pay num pay-amount${voided ? ' voided' : ''}">`
       + `<span class="receipt-sum">${fmt(receipt.line.amount_vnd)}</span></td>`;
-    // Cột thao tác: kẹp giấy (ảnh chứng từ) rồi ⋯. NUT-XOA-DONG-02: nút ⋯ ở cột cuối, luôn hiện: Thêm tham chiếu, ảnh chứng từ, Hủy phiếu… (hoặc Hủy cấn trừ…).
+    // Cột thao tác: kẹp giấy (ảnh chứng từ) rồi ⋯. NUT-XOA-DONG-02: nút ⋯ ở cột cuối, luôn hiện: Thêm ghi chú, ảnh chứng từ, Hủy phiếu… (hoặc Hủy cấn trừ…).
     const what = `${receipt.offset_pair_id != null ? 'khoản cấn trừ' : 'phiếu'} ${receipt.pid}`;
     const more = voided ? '' : rowMore('receipt', receipt.pid, what, { attrs: ` data-pid="${escape(receipt.pid)}"${offsetAttrs(receipt)}` });
     return dateCell + methodCell + amountCell + receiptNoteCell(receipt)
