@@ -209,10 +209,11 @@
         if (cont?.query === query) list.insertAdjacentHTML('beforeend', globalThis.TimCont.html(cont, customerNames, 'customer-group'));
         // Có gõ thì dòng đầu là dòng Enter sẽ mở; chưa gõ thì chưa dòng nào được tô.
         setActive(query ? links()[0] : null);
+        const conts = cont?.query === query ? globalThis.TimCont.countText(cont) : '';
         document.querySelector('#customer-count').textContent = query && !found.length
-          ? 'Không tìm thấy khách'
+          ? (conts ? (cont.loading ? 'Không có khách khớp, đang tìm số cont' : `Tìm thấy ${conts}`) : 'Không tìm thấy khách')
           : query || listAll
-            ? `${found.length} khách${found.length > shown.size ? ` · hiện ${shown.size}, gõ thêm để lọc` : ''}`
+            ? `${found.length} khách${found.length > shown.size ? ` · hiện ${shown.size}, gõ thêm để lọc` : ''}${conts && !cont.loading ? ` · ${conts}` : ''}`
             : `${customers.length} khách · gõ tên để đổi khách`;
       };
       search.addEventListener('input', () => { findCont(search.value); render(); });

@@ -6,7 +6,7 @@ Mọi lần ghi vào sổ trong một ngày, của máy và của người, đ�
 
 - Bảng việc trong ngày, chia nhóm theo loại việc (chuyến, giá và phụ phí…), mỗi dòng một câu như Lịch sử của sổ, kèm link Mở sổ.
 - Ô lọc: Tất cả, Máy, và từng người có ghi trong ngày; mỗi ô kèm số việc.
-- Ô tìm ở thanh đầu: tên sổ, số cont, việc, ghi chú. Việc cùng loại của máy quá 3 dòng thì gom, bấm "Xem thêm N việc của máy" để mở.
+- Ô tìm ở thanh đầu: tên sổ, số cont, việc, ghi chú. Đang tìm thì chân bảng ghi số kết quả; ngày có hơn số việc tải về thì ghi thêm "tìm trong N/M việc mới nhất của ngày". Cửa sổ hẹp chỉ bảng cuộn ngang, trang không cuộn. Việc cùng loại của máy quá 3 dòng thì gom, bấm "Xem thêm N việc của máy" để mở.
 - Đổi ngày: nút lùi về ngày gần nhất có việc, ô chọn ngày, nút Sau.
 - Ngày không ai ghi gì thì nói rõ bằng một câu, không để bảng trống.
 - Nút Đọc lại và giờ cập nhật ở góc phải.

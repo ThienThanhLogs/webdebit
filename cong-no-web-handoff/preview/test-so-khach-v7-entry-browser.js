@@ -271,6 +271,43 @@ test('Dán ảnh khi chưa mở khung: khung Ghi phiếu thu tự mở và giữ
   assert.equal(await drawer(page).isVisible(), true);
 }));
 
+test('Kiểm thử 18/12/2026 (SK-5): Xem lại → Đóng → mở lại giữ nháp và nói rõ; Xóa nháp làm khung trống, kể cả ảnh, không gửi lệnh nào', async () => withPage(async ({ page, world }) => {
+  const box = drawer(page);
+  await page.locator('.entry-open').click();
+  assert.equal(await box.locator('.entry-clear').isHidden(), true, 'khung trống thì không có nút Xóa nháp');
+  assert.equal(await box.locator('.entry-kept').isHidden(), true);
+  await fill(page, today, '1000');
+  await box.locator('.entry-review').waitFor();
+  await box.locator('.entry-close').click();
+  await page.locator('.entry-open').click();
+  assert.equal(await box.locator('.receipt-amount').inputValue(), '1.000');
+  assert.match(await box.locator('.entry-kept').innerText(), /^Nháp lần trước, chưa ghi\. Đóng khung vẫn giữ nháp; tải lại trang thì mất\.$/);
+  await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 40; canvas.height = 40;
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const data = new DataTransfer();
+    data.items.add(new File([blob], 'anh-gia.png', { type: 'image/png' }));
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await box.locator('.image-thumb').waitFor();
+  await box.locator('.entry-clear').click();
+  assert.deepEqual(await box.locator('.receipt-date,.receipt-amount,.receipt-reference').evaluateAll(nodes => nodes.map(node => node.value)), ['', '', '']);
+  assert.equal(await box.locator('.image-thumb').count(), 0);
+  assert.equal(await box.locator('.entry-clear').isHidden(), true);
+  assert.equal(await box.locator('.entry-kept').isHidden(), true);
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('receipt-date')), true);
+  // Gõ lại thì nút hiện; đóng rồi mở với khung trống thì không còn câu giữ nháp.
+  await box.locator('.receipt-reference').fill('CK');
+  assert.equal(await box.locator('.entry-clear').isVisible(), true);
+  await box.locator('.receipt-reference').fill('');
+  await box.locator('.entry-close').click();
+  await page.locator('.entry-open').click();
+  assert.equal(await box.locator('.entry-kept').isHidden(), true);
+  await settled(page);
+  assert.equal(world.requests.length, 0);
+}));
+
 // PHIEU-TRUNG-01: sổ đã có phiếu chưa hủy cùng số tiền, ngày trả cách ≤ 31 ngày (ca thật 1/12/2026: lệch 21 ngày, hủy sau 3 phút).
 const daysBefore = days => new Date(Date.parse(`${clock}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
 const oldReceipt = (id, date, amount, extra = {}) => ({ id, pid: `PH-00${id}`, date, method: 'THU TIỀN', amount_vnd: amount, reference: 'CK cũ',

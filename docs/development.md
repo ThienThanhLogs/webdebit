@@ -221,6 +221,56 @@ mà job khác đã chạy cùng môi trường; mã gõ sai thì lệnh dừng v
 khi cố ý chạy thiếu (xem trên) và báo kết quả kèm dòng `CHƯA ĐỦ`. Mọi job của `test.yml` phải nằm trong `needs` của
 `ci-ok`; `scripts/test-check-gates.js` đỏ nếu quên (audit kiến trúc 19/11/2026, A09: job `postgres-v7-xuat-so` từng thiếu).
 
+### Quét bố cục cả web
+
+Người dùng chốt 18/12/2026 "cải thiện lại hết" giao diện sau một lượt chấm UX/UI bên ngoài. Điểm yếu có bằng chứng rõ nhất là màn
+hẹp: người kiểm thử đi web thật ở 1920, 800 và 390px và gặp cột bị khuất, bảng 860px nằm trong vùng 325px, hai thanh cuộn ngang
+cùng lúc, dải tab bị cắt, nút nằm ngoài khung. Mỗi lần sửa một màn thì lỗi cùng loại vẫn còn ở màn khác vì không có gì quét cả
+web, nên có bộ quét: `cong-no-web-handoff/preview/test-quet-bo-cuc-browser.js` (chạy trong `npm run test:browser`, tức là trên
+GitHub) cộng `scripts/quet-bo-cuc.js` (lệnh chạy tay), `scripts/quet-bo-cuc-do.js` (hàm đo chạy trong trang) và mức trần
+`scripts/quet-bo-cuc-baseline.json`.
+
+- **Quét gì:** mỗi trang trong `preview/` có dữ liệu giả ở `preview/ban-thu-du-lieu/` được dựng thành bản thử (`ban-thu.js`, cùng
+  đường với skill `kiem-chung-web`) và mở ở ba cỡ 390×844, 800×900, 1280×800. Trạng thái mặc định là trạng thái đầu của bản đồ màn
+  (`.claude/skills/kiem-chung-web/man/`); trạng thái đổi bố cục (mở nhóm, đang lọc, mở hộp thoại, màn khác của ngăn phải) khai ở
+  `THEM_TRANG_THAI` trong script, chạy lại đúng các bước của bản đồ. Trang chưa có dữ liệu giả không quét được và được liệt kê
+  ở cuối mỗi lượt chạy: viết dữ liệu giả cho trang đó (chỉ dữ liệu bịa) là trang vào bộ quét, với mức trần 0 cho tới khi
+  ghi mức hiện có. Bước của bản đồ không chạy được ở một cỡ (ví dụ nút chỉ có ở màn rộng) thì lượt đó ghi vào `boQua`, không phải
+  lỗi bố cục; `waitFor` hỏng ở trạng thái mặc định ở cỡ hẹp thì vẫn đo trang như đã nạp.
+- **Sáu loại lỗi** (`KINDS` trong `scripts/quet-bo-cuc.js`; dung sai 2px, riêng trang cuộn ngang đo từng px): `trang-cuon-ngang`
+  (`scrollWidth` lớn hơn cửa sổ); `khoi-bi-cat` (bảng, nút, chữ không xuống dòng rộng hơn khung `overflow: hidden/clip`; chữ và liên
+  kết có `text-overflow: ellipsis` là cắt có chủ đích, không tính); `cuon-long` (trang cuộn ngang mà một khung bên trong cũng cuộn
+  ngang, hoặc khung cuộn nằm trong khung cuộn); `ngoai-khung` (nút, link, ô nhập, tiêu đề cột nằm ngoài khung nhìn hoặc ngoài
+  khung chứa mà không nằm trong khung cuộn ngang); `dai-bi-cat` (dải tab/viên lọc: một hàng từ ba nút, hoặc `role=tablist`, có mục
+  không tới được; khung cuộn mà `scrollbar-width: none` cũng tính vì người dùng chuột không có cách cuộn và không thấy còn mục).
+  Loại thứ sáu `bang-cuon-hep` thêm ngoài năm loại giao: bảng trong khung cuộn ngang mà khung chỉ cho thấy dưới hai phần ba
+  bề rộng bảng và cột đầu không ghim bên trái (ca "bảng 860px trong vùng 325px" của Việc cần làm là khung cuộn có chủ đích nên năm loại kia không thấy). Bảng cuộn mà ghim cột đầu (ô đầu dòng `position: sticky`, `left` khác `auto`, ở dòng đầu và dòng cuối) được miễn: đó là mẫu bảng đã chốt ở `CHUAN-GIAO-DIEN-01`, cuộn mà vẫn thấy tên dòng. Mục
+  của dải tab chỉ tính ở `dai-bi-cat`, không tính lại ở `khoi-bi-cat` và `ngoai-khung`.
+- **Mức trần chỉ được giảm**, làm như `check-css-tokens.js`: file mức trần ghi theo `trang#trạng-thái` → cỡ → loại → số lượng
+  (và `boQua`). Lỗi mới hay nhiều hơn thì đỏ, in trang, cỡ, phần tử và số px thò ra; hết lỗi mà file còn ghi thì cũng đỏ kèm lời
+  nhắc `node scripts/quet-bo-cuc.js --update` (hạ mức, không nâng; còn lỗi mới thì từ chối). Trang mới có trần 0. Mức trần đếm
+  số chỗ, không đếm px: một chỗ tệ hơn nhưng không thêm chỗ thì máy không thấy, người review xem `--json <file>` (mọi chỗ kèm số px).
+  Một thành phần dùng chung (ví dụ dải tab của nav quản trị) lỗi thì lỗi lặp ở mọi trang có nó; sửa một chỗ hạ mức trần ở nhiều trang.
+- **Chạy riêng:** `node --test cong-no-web-handoff/preview/test-quet-bo-cuc-browser.js` (khoảng 40 giây, một Chromium), hoặc
+  `node scripts/quet-bo-cuc.js [--trang <chuỗi trong tên trang>]` để xem bảng số lỗi theo trang và cỡ. Phần không cần trình duyệt
+  (so mức trần, danh sách quét, hình dạng file mức trần) ở `scripts/test-quet-bo-cuc.js`, nằm trong bộ test đơn vị.
+- **Vì sao kết quả giống nhau trên Windows và Linux.** Runner Ubuntu không có Segoe UI nên chữ rơi về DejaVu Sans, rộng hơn khoảng
+  20%; Linux còn làm tròn bề rộng ký tự theo hinting còn Windows để phần lẻ. Nếu để trình duyệt tự chọn phông thì cùng một trang cho
+  số lỗi khác nhau trên hai máy và mức trần không giữ được. Cách chọn: bộ quét tự đặt một phông cố định cho mọi máy: DejaVu Sans
+  (thường và đậm; cắt còn chữ Latin, tiếng Việt, dấu câu, mũi tên, ký hiệu: `scripts/quet-bo-cuc-phong/*.woff`, 230 KB, giấy phép
+  DejaVu ở `LICENSE_DEJAVU`) nhúng dạng `data:` vào đầu bản thử, trước mọi script của trang (trang đo chữ lúc nạp không thấy phông
+  của máy), cùng `text-rendering: geometricPrecision` để Linux không làm tròn. Chọn DejaVu vì đó đúng là phông CI Linux đang dùng
+  nên mức trần chặt như CI (rộng hơn Segoe UI của người dùng: một số lỗi trong danh sách có thể không hiện trên máy họ, và ngược
+  lại chỗ vừa khít ở bản thử là chỗ chắc chắn vừa ở máy họ). Đã chứng minh: 12/2026 chạy cùng mã trên Windows (Chromium 1259) và
+  trong WSL Ubuntu (headless shell 1248) cho cùng từng chỗ lỗi và cùng số px (chênh tối đa 0px). Một ca trong file test đo
+  bề rộng hai chữ mẫu để bắt phông bị đổi hay không nạp.
+- **Giờ cố định:** `page.clock.install({ time })` một mình không dừng giờ (Playwright vẫn để đồng hồ chạy theo giờ thật), nên bộ
+  quét gọi thêm `pauseAt`; timer của trang chỉ chạy khi test cho chạy (`runFor`, và một ticker trong lúc một bước đang chờ). Dữ
+  liệu giả tính ngày theo `Date.now()` nên ngày cố định (16/12/2026, giờ Việt Nam) giữ số và nhãn ngày không trôi. Múi giờ
+  `Asia/Ho_Chi_Minh`, tắt hoạt ảnh, mỗi lượt một context mới (không lẫn trạng thái).
+- **Khi đỏ trên CI mà xanh ở máy:** chạy lại riêng file test; nếu vẫn xanh thì so phiên bản Chromium và `npm ci` (bản
+  Playwright ghim trong `package.json`), vì bộ quét không phụ thuộc phông. Không đẩy thử từng lần.
+
 ### CI trên runner GitHub
 
 **ĐÃ TRIỂN KHAI** (nguồn: `.github/workflows/test.yml`): từ 21/10/2026 repo chuyển public và mọi job

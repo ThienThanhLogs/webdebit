@@ -218,7 +218,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .split-status{margin-left:6px}
 .entry-form .cell-error{min-height:0;font-size:14px}
 .entry-images .image-entry{margin-top:10px}.entry-review b{white-space:nowrap}
-.entry-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+.entry-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}.entry-actions .entry-clear{margin-right:auto}
 /* PHIEU-WEB-01 mục 2–3: hai đường nhập khác của khung (chia nhiều sổ, dán nhiều phiếu), nút phụ dưới ô Tham chiếu. */
 .entry-more{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .entry-paste[hidden]{display:none}.entry-paste .entry-hint{margin:0 0 8px;font-size:15px;line-height:1.45}
@@ -230,7 +230,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 :is(.entry-drawer,.split-drawer) .entry-next,:is(.entry-drawer,.split-drawer) .receipt-save,.entry-drawer .paste-save{padding:0 22px;border-color:var(--accent-ink);background:var(--accent-ink);color:#fff;font-weight:700}
 :is(.entry-drawer,.split-drawer) .receipt-save:disabled,.entry-drawer .paste-save:disabled{opacity:.6;cursor:default}
 .entry-review p{margin:0 0 10px;line-height:1.45}.entry-review .entry-sum{font-size:18px}
-.entry-review .entry-note,.entry-form .entry-from,.entry-paste .entry-note{padding:6px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--ink)}
+.entry-review .entry-note,.entry-form :is(.entry-from,.entry-kept),.entry-paste .entry-note{padding:6px 10px;border-radius:var(--radius-sm);background:var(--warning-soft);color:var(--ink)}
 .entry-review .entry-hint,.entry-amount-hint{color:var(--ink-2);font-size:14px}
 .entry-amount-hint{min-height:20px;text-align:right;font-variant-numeric:tabular-nums}
 .entry-review .entry-error:empty{display:none}.entry-review .entry-error button{margin-left:6px}
@@ -798,6 +798,18 @@ td.presence-cell::after{content:attr(data-presence);position:absolute;left:-2px;
 .ps-asks :is(th,td).num{width:110px;text-align:right}.ps-asks td.num{font-weight:600}
 .ps-asks tbody tr:is(:hover,:focus-visible){outline:0;background:var(--accent-soft)}
 .ps-asks .sr-only,.ps-nums .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* Kiểm thử 18/12/2026 (SK-4): danh sách mở ở máy tính rồi co cửa sổ còn cỡ điện thoại thì bảng bốn cột ép cột câu hỏi còn vài chữ
+   mỗi dòng. Màn hẹp: mỗi câu là một thẻ, container và số tiền ở dòng đầu, câu hỏi ở giữa, hai nút trả lời đủ chữ ở dưới. */
+@media (max-width:760px){
+  .ps-asks thead{display:none}
+  .ps-asks :is(table,tbody){display:block}
+  .ps-asks tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 16px;border-top:1px solid var(--line-soft)}
+  .ps-asks tbody tr:first-child{border-top:0}
+  .ps-asks tbody td,.ps-asks tbody td:is(:first-child,:last-child,.num){display:block;width:auto;height:auto;padding:0;border:0}
+  .ps-asks tbody td:nth-child(2){grid-column:1/-1;grid-row:2}
+  .ps-asks tbody td.num{grid-column:2;grid-row:1}
+  .ps-asks tbody td:last-child{grid-column:1/-1;grid-row:3;padding-top:6px}
+}
 /* Kích thước, màu và mật độ lấy trực tiếp từ HTML handoff UuTien.dc.html. */
 :root{--bar:0px;--head:52px;--chips:40px;--cols:34px;--radius-control:8px;
   /* Token cùng tên, cùng giá trị với cong-no-theme.css (trang này chưa nạp file đó, SK-N13): dùng dần khi đụng tới. */
