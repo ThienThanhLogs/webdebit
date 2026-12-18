@@ -169,20 +169,7 @@
       card.setAttribute('aria-expanded', String(on));
       card.querySelector('.hdt-the-man-mo').textContent = on ? 'Đang mở' : 'Mở';
     }
-    syncOld();
-  }
-
-  // Audit bot 18/12/2026 (BOT-04): câu trả lời mới không có màn thì ngăn phải vẫn giữ màn của câu trước, trông như số của câu
-  // mới. Màn đang mở không phải của câu trả lời mới nhất thì ngăn ghi rõ nó của câu hỏi nào; màn vẫn mở để đối chiếu.
-  function syncOld() {
-    if (!els.panelOld) return;
-    const latest = state.items.findLast(row => row.k === 'a' && !row.error && !row.thoi);
-    const old = Boolean(shown) && Boolean(latest) && latest !== shown;
-    els.panelOld.hidden = !old;
-    if (!old) return;
-    const asked = state.items.slice(0, state.items.indexOf(shown)).findLast(row => row.k === 'q')?.text ?? '';
-    els.panelOld.textContent = asked ? `Màn của câu hỏi trước: ${asked}` : 'Màn của câu hỏi trước';
-    els.panelOld.title = els.panelOld.textContent;
+    screens?.cu(els.panelOld, state.items, shown);   // màn của câu trước thì ngăn ghi rõ (audit bot 18/12/2026, BOT-04)
   }
 
   function closePanel() {
