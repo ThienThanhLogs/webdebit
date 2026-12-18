@@ -9,6 +9,8 @@ const CongNoThanhPhan = (() => {
   /** Chuẩn bị một bảng `.cn-table` nằm trong `.cn-table-wrap`. Gọi lại sau mỗi lần vẽ lại bảng.
    *  - Mẫu 2 (.is-stack): mỗi ô thân bảng và dòng cộng nhận `data-label` là chữ đầu cột, để màn hẹp hiện "nhãn … giá trị".
    *  - Ghi vai trò bảng bằng ARIA: bảng đổi `display` ở màn hẹp thì vài trình đọc màn hình thôi coi là bảng.
+   *  - Đầu cột ghim: bảng vừa khung thì khung mang `data-fit` và thôi là vùng cuộn, trang cuộn dọc và đầu cột ghim theo
+   *    trang (cách mép trên `--cn-top`); bảng rộng hơn khung thì khung cuộn cả hai chiều, đầu cột ghim trong khung.
    *  - Khung cuộn: khi bảng rộng hơn khung thì khung nhận tiêu điểm được (cuộn bằng phím mũi tên) và có tên `label`;
    *    đã cuộn khỏi mép trái thì khung mang `data-scrolled` để cột ghim đổ bóng.
    *  @param {HTMLElement} wrap
@@ -27,14 +29,24 @@ const CongNoThanhPhan = (() => {
     wrap.dataset.cnLabel = label;
     if (first) {
       wrap.addEventListener('scroll', () => syncScroll(wrap), { passive: true });
-      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => syncScroll(wrap)).observe(wrap);
+      // Đổi `data-fit` làm khung đổi kích thước: đo ở khung hình kế tiếp để không tự gọi lại trong cùng lượt quan sát.
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => requestAnimationFrame(() => syncScroll(wrap)));
+        observer.observe(wrap);
+        observer.observe(grid);
+      }
     }
     syncScroll(wrap);
   }
 
   /** @param {HTMLElement} wrap */
   function syncScroll(wrap) {
-    const wide = wrap.scrollWidth > wrap.clientWidth + 1;
+    // So bảng với bề rộng khung KHÔNG trừ thanh cuộn dọc: khung đang cuộn dọc hẹp đi một thanh cuộn, nhưng sang trạng thái
+    // vừa khung thì thanh đó mất. Đo thế này kết quả không phụ thuộc khung đang ở trạng thái nào, nên không nhấp nháy.
+    const grid = wrap.querySelector('table');
+    const room = wrap.offsetWidth - wrap.clientLeft * 2;
+    const wide = Math.max(grid?.offsetWidth ?? 0, grid?.scrollWidth ?? wrap.scrollWidth) > room + 1;
+    wrap.toggleAttribute('data-fit', !wide);
     if (wide) {
       wrap.tabIndex = 0;
       wrap.setAttribute('role', 'region');

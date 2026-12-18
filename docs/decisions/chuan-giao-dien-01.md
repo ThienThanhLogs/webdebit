@@ -20,7 +20,7 @@ Quy ước đầy đủ: [`mockups/DESIGN.md`](../../cong-no-web-handoff/preview
 - **(a) Số âm ở ma trận Nợ tháng:** đang ghi trong ngoặc theo kiểu kế toán; đề xuất đổi sang dấu trừ như mọi màn. Chưa chọn thì màn đó giữ ngoặc.
 - **(b) Ô bằng 0:** ma trận Nợ tháng, bảng khách của Tổng quan và ô Còn nợ của Sổ khách đang hiện gạch; đề xuất đổi sang `0` nhạt, để gạch chỉ còn một nghĩa là chưa có số. Chưa chọn thì ba chỗ đó giữ gạch.
 - **(c) Bậc màn rộng 1600px:** thêm mốc thứ ba cho bố cục hai cột của Sổ khách (đang gãy ở 1877px) và lưới rộng của Tổng quan (đang 1640px). Chưa chọn thì hai màn giữ mốc cũ, tính vào mức trần; luật máy đã nhận sẵn mốc 1600.
-- **(d) Giữ nháp khi Đóng hộp nhập:** cách còn lại là Đóng thì bỏ hết chữ đã gõ. Bản này chọn giữ nháp và báo rõ, vì bấm nhầm Đóng lúc đang nhập phiếu mất nhiều hơn là thấy lại nháp.
+- **(d) Giữ nháp khi Đóng hộp nhập:** đã theo hướng giữ nháp, không còn chờ chọn. Khung phiếu thu của Sổ khách đang được sửa cùng hướng trong đợt kiểm thử 18/12/2026 (giữ nháp, báo nháp, nút "Xóa nháp"); hộp nhập dùng khung chung bắt buộc có khóa nháp, thiếu thì không mở. Không ưng thì đổi bằng quyết định mới.
 
 ## Ngày / nguồn
 

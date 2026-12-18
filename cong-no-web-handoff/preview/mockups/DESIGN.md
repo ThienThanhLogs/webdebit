@@ -168,6 +168,14 @@ Trang không bao giờ cuộn ngang. Mỗi bảng nhiều nhất một thanh cu�
 
 Khung bảng không tự vẽ viền hay bo góc: viền là của thẻ `.card` chứa nó, không lồng thẻ trong thẻ. Đầu cột không rớt dòng ở mọi bề rộng; bảng không vừa thì theo một trong hai mẫu trên.
 
+**Đầu cột ghim khi cuộn dọc.** `CongNoThanhPhan.table` đo rồi đặt một trong hai trạng thái, màn không tự chọn:
+
+- Bảng vừa khung (`data-fit`): khung không là vùng cuộn, trang cuộn dọc, đầu cột ghim ở mép trên khung nhìn. Màn có thanh ghim phía trên (thanh tên sổ, dải lọc) khai chiều cao của nó ở biến `--cn-top`. Thẻ `.card` chứa bảng đổi sang `overflow:clip` (file chung đã làm), vì `overflow:hidden` chặn kiểu ghim này.
+- Bảng rộng hơn khung: khung cuộn cả ngang lẫn dọc, cao không quá khung nhìn (`--cn-table-max`, mặc định khung nhìn trừ `--cn-top` và 16px), đầu cột ghim ở mép trên khung, thanh cuộn ngang luôn trong khung nhìn. Không có kiểu "cuộn ngang trong khung, cuộn dọc theo trang": khung `overflow-x:auto` không để đầu cột ghim theo trang (Nợ tháng ở 800px đang mất đầu cột vì vậy).
+- Mẫu 2 ở màn hẹp: dòng đầu danh sách ghim theo trang, cách mép trên `--cn-top`.
+- Dòng cộng muốn ghim mép dưới (Nợ tháng đang có) thì thêm `.is-pin-foot` vào bảng.
+- Sổ cái của Sổ khách giữ dải đầu cột riêng (`.trip-head-scroll`), không chuyển sang mẫu 1.
+
 Sổ khách trên điện thoại (ba cột và khung chi tiết, `so-khach-v7-phone.css`) là mẫu 2 có sẵn, giữ mã riêng. Không ẩn cột mà không có chỗ khác để xem; không dựng danh sách thứ hai song song với bảng.
 
 ### Điểm gãy
@@ -206,7 +214,8 @@ Cùng hình viên thuốc, khác việc; trước đó có hơn 100 tên lớp c
 | Chữ đã gõ | | Giữ làm nháp | |
 
 - **Đóng** là cất hộp đi, không mất gì. Hộp nhập giữ chữ đã gõ làm nháp (trong tab, theo khóa việc và đối tượng); mở lại thì hộp có dòng "Nháp chưa ghi" kèm nút "Xóa nháp". Nháp hết khi ghi xong, bấm "Xóa nháp" hoặc tải lại trang.
-- **ĐỀ XUẤT:** Đóng hộp nhập giữ nháp như trên; cách còn lại là Đóng thì bỏ hết chữ đã gõ. Chờ người dùng chọn.
+- Hộp nhập bắt buộc có `draftKey`: thiếu thì `CongNoModal.open` ném lỗi ngay khi mở, để không hộp nhập nào Đóng hay Esc mà lặng lẽ bỏ chữ đã gõ.
+- Khung phiếu thu của Sổ khách (`so-khach-v7-entry-ui.js`) đang được sửa cùng hướng trong đợt kiểm thử 18/12/2026: giữ nháp, báo nháp, có nút "Xóa nháp". Giữ nháp vì vậy không còn là mục chờ chọn.
 - **Thôi** là không làm việc đang hỏi. Chữ "Hủy" không làm nút thoát hộp: trên web này "Hủy" là hủy phiếu, hủy dòng (đụng tiền, bắt buộc lý do).
 - Nút làm việc nói đúng việc ("Ghi phiếu", "Xóa dòng"), đứng cuối hàng nút; mỗi hộp một nút chính. Việc xóa hay hủy dùng nút đỏ. Trong hộp nhập, Enter ở ô nhập một dòng là bấm nút chính; việc đụng tiền thì nút chính dẫn tới bước xem lại, không ghi thẳng (mẫu tương tác 3).
 - Đang gửi lệnh thì hộp không đóng được; kết quả hoặc lỗi hiện ngay trong hộp. Đóng xong tiêu điểm về nút đã mở hộp.

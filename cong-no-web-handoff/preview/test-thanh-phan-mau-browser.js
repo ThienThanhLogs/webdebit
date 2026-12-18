@@ -85,7 +85,7 @@ for (const width of WIDTHS) {
 
   test(`${width}px: ô tiền cùng cột thẳng một mép phải`, async t => {
     const { page } = await openPage(t, width);
-    for (const id of ['tien', 'thang', 'khach']) assertOneEdge(await moneyEdges(page, id), `bảng #${id}`);
+    for (const id of ['tien', 'thang', 'khach', 'phieu']) assertOneEdge(await moneyEdges(page, id), `bảng #${id}`);
     // Cặp nhãn – số ngoài bảng: số bám mép phải của khung.
     const pairs = await page.evaluate(() => [...document.querySelectorAll('#pairs .cn-pair')].map(pair => {
       const money = pair.querySelector('.cn-money').getBoundingClientRect(), box = pair.getBoundingClientRect();
@@ -99,7 +99,7 @@ for (const width of WIDTHS) {
     const { bad, page: overflow } = await stickingOut(page);
     assert.equal(overflow, 0, 'trang cuộn ngang');
     assert.deepEqual(bad, []);
-    for (const id of ['tien', 'thang', 'khach']) assertOneEdge(await moneyEdges(page, id), `bảng #${id}`);
+    for (const id of ['tien', 'thang', 'khach', 'phieu']) assertOneEdge(await moneyEdges(page, id), `bảng #${id}`);
     await page.click('#open-nhap');
     const box = await page.evaluate(() => {
       const rect = document.querySelector('.cn-dialog').getBoundingClientRect();
@@ -179,6 +179,92 @@ for (const width of WIDTHS) {
     assert.equal(after.page, 0, 'trang không được cuộn ngang theo');
   });
 }
+
+// ---- Đầu cột ghim khi cuộn dọc (bảng 3, 26 dòng). Hai trạng thái của mẫu 1 và danh sách của mẫu 2. ----
+// Cuộn trang cho mép trên bảng vượt quá mép trên khung nhìn `past` px rồi đọc vị trí đầu cột và dòng cộng so với khung nhìn.
+const pinnedToPage = (page, past) => page.evaluate(async offset => {
+  const table = document.getElementById('phieu'), box = table.getBoundingClientRect();
+  window.scrollTo(0, box.top + scrollY + offset);
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const head = table.tHead.getBoundingClientRect(), first = table.tHead.rows[0].cells[0].getBoundingClientRect();
+  return { tops: [...new Set([...table.tHead.rows[0].cells].filter(cell => cell.getClientRects().length).map(cell => Math.round(cell.getBoundingClientRect().top)))],
+    headTop: Math.round(head.top), onTop: Boolean(document.elementFromPoint(first.left + 8, first.top + first.height / 2)?.closest('thead')),
+    footGap: Math.round(innerHeight - table.tFoot.rows[0].cells[0].getBoundingClientRect().bottom), tableTop: Math.round(table.getBoundingClientRect().top) };
+}, past);
+
+test('1280px: bảng dài vừa khung thì trang cuộn dọc, đầu cột ghim ở mép trên khung nhìn (lùi theo --cn-top), dòng cộng ghim mép dưới', async t => {
+  const { page, errors } = await openPage(t, 1280);
+  const state = await page.evaluate(() => {
+    const wrap = document.getElementById('phieu-wrap'), style = getComputedStyle(wrap);
+    return { fit: wrap.hasAttribute('data-fit'), overflow: `${style.overflowX}/${style.overflowY}`, maxHeight: style.maxHeight, focusable: wrap.hasAttribute('tabindex'),
+      tallerThanView: wrap.offsetHeight > innerHeight, card: getComputedStyle(wrap.closest('.card')).overflowY };
+  });
+  assert.deepEqual(state, { fit: true, overflow: 'visible/visible', maxHeight: 'none', focusable: false, tallerThanView: true, card: 'clip' });
+  // Bảng cao hơn khung nhìn: vừa cuộn qua mép trên bảng thì đầu cột bám mép trên, dòng cộng bám mép dưới khung nhìn
+  // (lùi xuống 1px để che khe làm tròn điểm ảnh, xem cong-no-thanh-phan.css).
+  const top = await pinnedToPage(page, 40);
+  assert.deepEqual([top.tops, top.onTop, top.footGap, top.tableTop], [[0], true, -1, -40], JSON.stringify(top));
+  const deep = await pinnedToPage(page, 90);
+  assert.deepEqual([deep.tops, deep.onTop, deep.tableTop], [[0], true, -90], JSON.stringify(deep));
+  // Màn có thanh ghim phía trên (thanh tên sổ, dải lọc) khai chiều cao của nó ở --cn-top.
+  await page.evaluate(() => document.documentElement.style.setProperty('--cn-top', '48px'));
+  const lower = await pinnedToPage(page, 90);
+  assert.deepEqual([lower.tops, lower.onTop], [[48], true], JSON.stringify(lower));
+  assert.deepEqual(errors, []);
+});
+
+test('800px: bảng dài rộng hơn khung thì khung cuộn cả hai chiều, nằm gọn trong khung nhìn, đầu cột và dòng cộng ghim trong khung', async t => {
+  const { page, errors } = await openPage(t, 800);
+  const read = () => page.evaluate(async () => {
+    const wrap = document.getElementById('phieu-wrap'), table = wrap.querySelector('table'), style = getComputedStyle(wrap);
+    wrap.scrollIntoView({ block: 'start' });
+    wrap.scrollTop = 100;
+    wrap.scrollLeft = 60;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const box = wrap.getBoundingClientRect(), cells = [...table.tHead.rows[0].cells], first = cells[0].getBoundingClientRect();
+    return { fit: wrap.hasAttribute('data-fit'), overflow: `${style.overflowX}/${style.overflowY}`, tab: wrap.tabIndex, role: wrap.getAttribute('role'),
+      scrollsBoth: wrap.scrollHeight > wrap.clientHeight + 1 && wrap.scrollWidth > wrap.clientWidth + 1, spare: Math.round(innerHeight - box.height),
+      inView: box.top >= -0.5 && box.bottom <= innerHeight + 0.5, tops: [...new Set(cells.map(cell => Math.round(cell.getBoundingClientRect().top - box.top)))],
+      corner: Math.round(first.left - box.left), onTop: Boolean(document.elementFromPoint(first.left + 8, first.top + first.height / 2)?.closest('thead')),
+      footGap: Math.round(box.top + wrap.clientTop + wrap.clientHeight - table.tFoot.rows[0].cells[0].getBoundingClientRect().bottom), at: [wrap.scrollTop, wrap.scrollLeft], pageX: scrollX };
+  });
+  const view = await read();
+  assert.deepEqual(view, { fit: false, overflow: 'auto/auto', tab: 0, role: 'region', scrollsBoth: true, spare: 16, inView: true, tops: [0], corner: 0, onTop: true, footGap: -1,
+    at: [100, 60], pageX: 0 });
+  // Cuộn dọc bằng bàn phím khi khung đang giữ tiêu điểm.
+  await page.focus('#phieu-wrap');
+  await page.keyboard.press('PageDown');
+  await page.waitForFunction(() => document.getElementById('phieu-wrap').scrollTop > 100);
+  // Thanh ghim phía trên của màn ăn bớt chiều cao khung, để cả khung vẫn nằm trong phần còn lại của khung nhìn.
+  await page.evaluate(() => document.documentElement.style.setProperty('--cn-top', '48px'));
+  assert.equal((await read()).spare, 64);
+  assert.deepEqual(errors, []);
+});
+
+test('390px: bảng dài mẫu 2 là danh sách không có khung cuộn, dòng đầu ghim theo trang', async t => {
+  const { page, errors } = await openPage(t, 390);
+  const state = await page.evaluate(() => {
+    const wrap = document.getElementById('phieu-wrap'), style = getComputedStyle(wrap);
+    return { overflow: `${style.overflowX}/${style.overflowY}`, maxHeight: style.maxHeight, scrolls: wrap.scrollHeight > wrap.clientHeight + 1 || wrap.scrollWidth > wrap.clientWidth + 1 };
+  });
+  assert.deepEqual(state, { overflow: 'visible/visible', maxHeight: 'none', scrolls: false });
+  const top = await pinnedToPage(page, 400);
+  assert.deepEqual([top.headTop, top.onTop, top.tableTop], [0, true, -400], JSON.stringify(top));
+  await page.evaluate(() => document.documentElement.style.setProperty('--cn-top', '48px'));
+  assert.equal((await pinnedToPage(page, 400)).headTop, 48);
+  assert.deepEqual(errors, []);
+});
+
+test('đổi bề rộng cửa sổ thì khung bảng tự đổi giữa hai trạng thái, không cần vẽ lại bảng', async t => {
+  const { page, errors } = await openPage(t, 1280);
+  const fit = () => page.evaluate(() => document.getElementById('phieu-wrap').hasAttribute('data-fit'));
+  assert.equal(await fit(), true);
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.waitForFunction(() => !document.getElementById('phieu-wrap').hasAttribute('data-fit'));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForFunction(() => document.getElementById('phieu-wrap').hasAttribute('data-fit'));
+  assert.deepEqual(errors, [], 'ResizeObserver không được báo lặp');
+});
 
 test('bảng mẫu 2 ở 390px: mỗi dòng một khối, tên trái, Còn nợ phải, số còn lại có nhãn, ô trống ẩn', async t => {
   const { page } = await openPage(t, 390);
@@ -328,6 +414,21 @@ test('hộp nhập: Đóng và Esc giữ nháp và báo "Nháp chưa ghi", bấm
   assert.equal(await page.isVisible('.cn-draft'), false);
 });
 
+test('hộp nhập thiếu draftKey thì ném lỗi ngay khi mở, không để lại hộp hay khóa trang; hộp xem và hộp hỏi không cần', async t => {
+  const { page } = await openPage(t, 1280);
+  const out = await page.evaluate(() => {
+    const tryOpen = options => { try { CongNoModal.open(options).close(); return 'mở được'; } catch (error) { return error.message; } };
+    const body = '<input class="cn-input" name="so_tien">';
+    return { thieu: tryOpen({ kind: 'nhap', title: 'Thiếu khóa', body }), rong: tryOpen({ kind: 'nhap', title: 'Khóa rỗng', draftKey: '', body }),
+      du: tryOpen({ kind: 'nhap', title: 'Đủ khóa', draftKey: 'thu:du-khoa', body }), xem: tryOpen({ kind: 'xem', title: 'Xem', body: '' }),
+      hoi: tryOpen({ kind: 'hoi', title: 'Hỏi', body: '', actions: [{ label: 'Làm', run: box => box.close('xong') }] }) };
+  });
+  const error = 'Hộp nhập phải có draftKey để giữ nháp khi đóng.';
+  assert.deepEqual(out, { thieu: error, rong: error, du: 'mở được', xem: 'mở được', hoi: 'mở được' });
+  assert.equal(await dialogCount(page), 0);
+  assert.deepEqual(await behind(page), { inert: false, locked: false });
+});
+
 test('hộp hỏi: không có Đóng, tiêu điểm ở Thôi, Enter và Esc là Thôi, bấm nền không đóng, nút làm việc đứng sau', async t => {
   const { page } = await openPage(t, 390);
   await page.click('#open-hoi');
@@ -357,7 +458,7 @@ test('hộp đang gửi lệnh không đóng được, lỗi hiện trong hộp;
   const { page } = await openPage(t, 800);
   await page.evaluate(() => {
     globalThis.reasons = [];
-    globalThis.box = CongNoModal.open({ kind: 'nhap', title: 'Đang gửi', body: '<label class="cn-field"><span>Ghi chú</span><input class="cn-input" name="ghi_chu"></label>',
+    globalThis.box = CongNoModal.open({ kind: 'nhap', title: 'Đang gửi', draftKey: 'thu:dang-gui', body: '<label class="cn-field"><span>Ghi chú</span><input class="cn-input" name="ghi_chu"></label>',
       actions: [{ label: 'Ghi', primary: true, run() {} }], onClose: (reason, how) => globalThis.reasons.push(`${reason} ${how}`) });
     globalThis.box.busy(true);
     globalThis.box.error('Máy chủ chưa nhận. Bấm Ghi lại.');
@@ -373,7 +474,7 @@ test('hộp đang gửi lệnh không đóng được, lỗi hiện trong hộp;
   // Nút chính trang tự tắt (chưa đủ điều kiện ghi): Enter không ghi, hết bận cũng không tự bật nút lại.
   await page.evaluate(() => {
     globalThis.ran = 0;
-    globalThis.box2 = CongNoModal.open({ kind: 'nhap', title: 'Chưa đủ', body: '<input class="cn-input" name="so_tien">', actions: [{ label: 'Ghi', primary: true, run() { globalThis.ran += 1; } }] });
+    globalThis.box2 = CongNoModal.open({ kind: 'nhap', title: 'Chưa đủ', draftKey: 'thu:chua-du', body: '<input class="cn-input" name="so_tien">', actions: [{ label: 'Ghi', primary: true, run() { globalThis.ran += 1; } }] });
     globalThis.box2.el.querySelector('.cn-dialog-foot .is-primary').disabled = true;
     globalThis.box2.busy(true);
     globalThis.box2.busy(false);
@@ -400,7 +501,7 @@ test('hộp đang gửi lệnh không đóng được, lỗi hiện trong hộp;
   // Hộp nhiều bước: Esc ở bước xem lại lùi về bước nhập, Esc lần nữa mới đóng.
   await page.evaluate(() => {
     globalThis.step = 2;
-    CongNoModal.open({ kind: 'nhap', title: 'Hai bước', body: '<input class="cn-input" name="so_tien">', onEscape: () => { if (globalThis.step === 2) { globalThis.step = 1; return true; } return false; } });
+    CongNoModal.open({ kind: 'nhap', title: 'Hai bước', draftKey: 'thu:hai-buoc', body: '<input class="cn-input" name="so_tien">', onEscape: () => { if (globalThis.step === 2) { globalThis.step = 1; return true; } return false; } });
   });
   await page.keyboard.press('Escape');
   assert.deepEqual([await dialogCount(page), await page.evaluate(() => globalThis.step)], [1, 1]);

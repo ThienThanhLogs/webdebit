@@ -110,12 +110,14 @@
 
   /** Mở một hộp thoại. `body` là phần tử DOM hoặc chuỗi HTML do trang tự dựng (trang chịu trách nhiệm thoát ký tự).
    *  `actions`: nút ở chân hộp theo thứ tự trái → phải, nút chính đứng cuối: { label, primary, danger, run(box) }.
-   *  `draftKey` (chỉ loại nhap): khóa giữ nháp, gồm tên việc và đối tượng ("phieu-thu:412") để nháp của sổ này không hiện ở sổ khác;
-   *  ô muốn giữ nháp phải có thuộc tính `name`. `onEscape()` trả true khi trang đã tự xử lý Esc (lùi một bước trong hộp nhiều bước).
+   *  `draftKey` (bắt buộc với loại nhap, thiếu thì ném lỗi): khóa giữ nháp, gồm tên việc và đối tượng ("phieu-thu:412") để nháp
+   *  của sổ này không hiện ở sổ khác; ô muốn giữ nháp phải có thuộc tính `name`. `onEscape()` trả true khi trang đã tự xử lý Esc (lùi một bước trong hộp nhiều bước).
    *  `onClose(reason, how)`: lý do 'dong' | 'thoi' | 'xong'; cách đóng 'nut' | 'esc' | 'nen' | 'lenh' (trang tự gọi), cho màn cần
    *  ghi lại người dùng trả lời bằng gì. Trả về { el, body, close(reason), done(), busy(on), error(text), clearDraft() }. */
   function open({ kind = 'xem', title, body, actions = [], draftKey = '', wide = false, onEscape = null, onClose = null } = {}) {
     if (!['xem', 'nhap', 'hoi'].includes(kind)) throw Error('Loại hộp thoại không hợp lệ.');
+    // Hộp nhập không có khóa nháp thì Đóng và Esc lặng lẽ bỏ chữ đã gõ: đúng cái lỗi khung này sinh ra để chặn.
+    if (kind === 'nhap' && !draftKey) throw Error('Hộp nhập phải có draftKey để giữ nháp khi đóng.');
     const opener = document.activeElement;
     const layer = make('div', 'cn-dialog-layer');
     const dialog = make('div', `cn-dialog${wide ? ' is-wide' : ''}`);
@@ -152,7 +154,7 @@
 
     let busy = false, closed = false;
     const initial = readFields(main);
-    const keepsDraft = kind === 'nhap' && Boolean(draftKey);
+    const keepsDraft = kind === 'nhap';
     const box = {
       el: dialog,
       body: main,

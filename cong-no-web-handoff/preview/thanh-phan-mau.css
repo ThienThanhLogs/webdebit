@@ -4,6 +4,9 @@
 .tpm .card>.cn-table-wrap{margin-top:12px}
 .tpm-hero{display:grid;justify-items:start;padding:4px 0 0;color:var(--ink-2);font-weight:600}
 #tien-wrap{max-width:640px}
+/* Bảng dài: trên 760px rộng ít nhất 900px, nên ở 1280px vừa khung (đầu cột ghim theo trang), ở 800px rộng hơn khung
+   (khung cuộn cả hai chiều, đầu cột ghim trong khung). Điện thoại thành danh sách. */
+@media (min-width:761px){#phieu{min-width:900px}}
 .tpm-big{color:var(--ink);font-size:28px;font-weight:800;line-height:1.2}
 .tpm-pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 32px;margin-top:12px}
 .tpm-row{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:12px;padding:8px 0}

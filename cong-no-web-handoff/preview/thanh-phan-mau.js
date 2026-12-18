@@ -99,6 +99,21 @@
   });
   redraw();
 
+  // ---- Bảng 3: bảng dài để thử đầu cột ghim khi cuộn dọc. Số tiền là bội của một mức bịa, chỉ để có nhiều dòng. ----
+  const UNIT = 1250000n;
+  const RECEIPTS = Array.from({ length: 26 }, (_, index) => {
+    const charged = (index * 7) % 11 + 3, paid = (index * 5) % (charged + 1), priced = index % 9 !== 8;
+    const amount = count => (BigInt(count) * UNIT).toString();
+    return { name: `Khách mẫu ${String(index + 1).padStart(2, '0')}`, day: `${String(index % 28 + 1).padStart(2, '0')}/11/2026`, method: index % 3 ? 'Chuyển khoản' : 'Tiền mặt',
+      charges: priced ? amount(charged) : null, paid: priced ? amount(paid) : '0', left: priced ? amount(charged - paid) : null };
+  });
+  $('phieu').tBodies[0].innerHTML = RECEIPTS.map(row => `<tr><th scope="row" class="cn-pin">${esc(row.name)}</th><td>${esc(row.day)}</td><td>${esc(row.method)}</td>`
+    + `${moneyHtml(row.charges, { tag: 'td' })}${moneyHtml(row.paid, { tag: 'td' })}${moneyHtml(row.left, { tag: 'td', cls: 'is-key' })}</tr>`).join('');
+  const receiptTotal = key => F.sum(known(RECEIPTS.map(row => row[key]))).toString();
+  $('phieu').tFoot.innerHTML = `<tr><th scope="row" class="cn-pin">${RECEIPTS.length} dòng</th><td></td><td></td>${moneyHtml(receiptTotal('charges'), { tag: 'td' })}`
+    + `${moneyHtml(receiptTotal('paid'), { tag: 'td' })}${moneyHtml(receiptTotal('left'), { tag: 'td', cls: 'is-key' })}</tr>`;
+  CongNoThanhPhan.table($('phieu-wrap'), { label: 'Bảng dài, cuộn để xem đủ cột và dòng' });
+
   // ---- Hộp thoại: xem, nhập (giữ nháp), hỏi. ----
   const say = text => { $('result').textContent = text; };
   const pair = (label, html) => `<div class="cn-pair"><span>${esc(label)}</span>${html}</div>`;
