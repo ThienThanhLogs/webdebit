@@ -6,11 +6,6 @@
     "hoi-dap.html#4-man-so-sanh@390x844"
   ],
   "loi": {
-    "bang-thu.html#mac-dinh": {
-      "390x844": {
-        "dai-bi-cat": 1
-      }
-    },
     "bot-zalo.html#1-tong-quan": {
       "1280x800": {
         "dai-bi-cat": 1
@@ -61,18 +56,6 @@
     "hoi-dap.html#4-man-so-sanh": {
       "800x900": {
         "cuon-long": 2
-      }
-    },
-    "lich-su-ghi-so.html#1-hom-nay": {
-      "800x900": {
-        "cuon-long": 1,
-        "trang-cuon-ngang": 1
-      }
-    },
-    "lich-su-ghi-so.html#2-loc-mot-nguoi": {
-      "800x900": {
-        "cuon-long": 1,
-        "trang-cuon-ngang": 1
       }
     },
     "loai-phu-phi.html#1-ba-nhom": {

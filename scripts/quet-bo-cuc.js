@@ -123,7 +123,8 @@ async function scanOne(browser, html, state, [w, h]) {
   try {
     await context.clock.install({ time: NOW });
     const page = await context.newPage();
-    await page.clock.pauseAt(new Date(NOW.getTime() + 1000));
+    // 60 giây phía trước: máy bận thì giờ trang đã đi quá NOW + 1s trước khi tới đây, pauseAt giờ quá khứ ném lỗi.
+    await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
     page.on('pageerror', e => errors.push(`lỗi JS: ${e.message}`));
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
