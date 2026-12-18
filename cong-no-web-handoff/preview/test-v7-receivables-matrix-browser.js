@@ -585,7 +585,7 @@ test('NT-05: dải đầu là toàn bộ khách, kết quả lọc cạnh các �
   assert.match(await page.locator('#recon').innerText(), /^✓ Khớp trên toàn bộ 6 khách: cộng 12 tháng/);
   await page.locator('#commodity').selectOption('Chuối · cảng');
   const result = async () => (await page.locator('#filter-result .res').innerText()).replace(/\s+/g, ' ');
-  assert.equal(await result(), '3/6 khách 114,9 triệu đồng');
+  assert.equal(await result(), '3/6 khách còn nợ mọi năm 114,9 triệu đồng');
   assert.equal(await strip(), whole, 'dải tổng không đổi theo bộ lọc');
   // Số của dòng kết quả bằng đúng dòng ròng ở chân bảng; ba dòng Phải thu, trả trước, ròng còn nguyên.
   assert.deepEqual(await page.locator('#heat-foot tr').evaluateAll(rows => rows.map(row => [row.cells[0].innerText.replace(/ \d+ khách$/, ''), row.cells[13].innerText, row.cells[14].innerText])),

@@ -107,7 +107,7 @@ async function scrollToRow(page, n) {
 }
 
 test('UX-04: cuộn bảng 30 khách, tiêu đề ở mép trên và thẳng cột, bảng hôm nay và bảng lọc tháng, máy tính và điện thoại', async () => {
-  for (const query of ['', '?thang=2026-11', '?han=0']) for (const [width, height] of [[1280, 560], [1010, 720], [700, 800], [390, 844]])
+  for (const query of ['', '?thang=2026-11', '?han=0']) for (const [width, height] of [[1280, 560], [1010, 720], [1009, 720], [761, 720], [701, 720], [700, 800], [390, 844]])
     await withPage({ query, viewport: { width, height } }, async page => {
       await page.locator('[data-more]').click();
       const seen = await scrollToRow(page, 14);
@@ -120,21 +120,23 @@ test('UX-04: cuộn bảng 30 khách, tiêu đề ở mép trên và thẳng c�
     });
 });
 
-test('UX-04: từ 701 tới 1009px bảng vẫn cuộn ngang trong khung, không ghim; trang không cuộn ngang ở cả hai bên mốc', async () => {
-  for (const [width, wide] of [[701, true], [1009, false]]) await withPage({ viewport: { width, height: 720 } }, async page => {
-    await page.locator('[data-more]').click();
-    const seen = await scrollToRow(page, 14);
-    assert.ok(seen.tops.every(top => top < 0), `${width}px không ghim: ${JSON.stringify(seen)}`);
-    assert.equal(seen.wrap > 0, wide, `${width}px: ${JSON.stringify(seen)}`);
-    assert.equal(seen.side, 0);
-  });
-  // Đúng mốc 1010px với thanh cuộn 15px của Chrome trên Windows (headless không vẽ): bảng 820px vẫn vừa khung, kể cả phông rộng.
-  for (const query of ['', '?thang=2026-11', '?han=0']) await withPage({ query, viewport: { width: 1010, height: 720 } }, async page => {
-    await page.addStyleTag({ content: `body{margin-right:15px}${WIDE.content}` });
-    const box = await page.evaluate(() => ['.tbl-wrap', '.dtable'].map(name => document.querySelector(name).getBoundingClientRect().right));
-    assert.ok(box[1] <= box[0] + 0.5, `${query}: ${JSON.stringify(box)}`);
-    assert.equal(await sideScroll(page), 0);
-  });
+// Kiểm thử 18/12/2026 (TQ-1, TQ-3): ở 800px bảng từng rộng 820px trong thẻ 626px, phải kéo ngang mới thấy Trả gần nhất, Chuyến gần nhất
+// hay Còn nợ cuối tháng. Nay từ 701 tới 1009px bảng bỏ STT và thanh hạn trả, vừa khung kể cả phông rộng và thanh cuộn 15px của Chrome.
+test('UX-04: từ 701 tới 1010px bảng hôm nay và bảng tháng vừa khung, thấy đủ cột cuối không cần kéo ngang, kể cả phông rộng', async () => {
+  for (const width of [701, 761, 800, 900, 1009, 1010]) for (const query of ['', '?thang=2026-11', '?han=0'])
+    await withPage({ query, viewport: { width, height: 720 } }, async page => {
+      await page.addStyleTag({ content: `body{margin-right:15px}${WIDE.content}` });
+      const seen = await page.evaluate(() => {
+        const wrap = document.querySelector('.tbl-wrap').getBoundingClientRect();
+        const shown = [...document.querySelectorAll('.dtable thead th')].filter(el => getComputedStyle(el).display !== 'none');
+        return { over: document.querySelector('.dtable').getBoundingClientRect().right - wrap.right,
+          last: shown.at(-2).getBoundingClientRect().right - wrap.right, heads: shown.map(el => el.innerText.trim()) };
+      });
+      const where = `${query || 'không lọc'} ở ${width}px: ${JSON.stringify(seen)}`;
+      assert.ok(seen.over <= 0.5 && seen.last <= 0.5, where);
+      assert.ok(seen.heads.at(-2).replace(/^[+−=]\s*/, '').startsWith(query.includes('thang') ? 'Còn nợ' : 'Chuyến gần nhất'), where);
+      assert.equal(await sideScroll(page), 0, where);
+    });
 });
 
 test('UX-04: bấm xếp, dấu cột đang xếp và chú thích vẫn chạy khi tiêu đề đang ghim; phím Tab ngược không đưa dòng ra sau tiêu đề', async () => withPage({}, async page => {
@@ -233,15 +235,19 @@ test('UX-05: lọc tháng thì dòng tổng là số của tháng, bằng tổng
     const cols = {};
     for (const name of ['m-chg', 'm-rec', 'm-end']) cols[name] = (await column(name)).reduce((total, value) => total + BigInt(value), 0n);
     assert.equal(await page.locator('#list tr').count(), 31);
-    assert.equal(await spaced(line), `31 khách · phát sinh ${F.short(cols['m-chg'])} · đã thu ${F.short(cols['m-rec'])} · còn nợ cuối tháng ${F.short(cols['m-end'])}`);
-    assert.deepEqual(await tipLines(line), ['31 khách khớp bộ lọc', `phát sinh ${F.full(cols['m-chg'])}`, `đã thu ${F.full(cols['m-rec'])}`, `còn nợ cuối tháng ${F.full(cols['m-end'])}`,
+    // Kiểm thử 18/12/2026 (TQ-3): dòng tổng ghi "cuối T11", dải đầu ghi "hôm nay", hai mốc không lẫn nhau.
+    assert.equal(await spaced(line), `31 khách · phát sinh ${F.short(cols['m-chg'])} · đã thu ${F.short(cols['m-rec'])} · còn nợ cuối T11 ${F.short(cols['m-end'])}`);
+    assert.deepEqual(await tipLines(line), ['31 khách khớp bộ lọc', `phát sinh ${F.full(cols['m-chg'])}`, `đã thu ${F.full(cols['m-rec'])}`, `còn nợ cuối T11 ${F.full(cols['m-end'])}`,
       'Số cuối tháng đã trừ 1 khách dư 15 triệu']);
     // Cùng số với thẻ Đã thu.
     assert.deepEqual(await page.locator('.m-big, .m-tile:first-child b').allInnerTexts(), [F.short(cols['m-rec']), F.short(cols['m-chg'])]);
+    assert.match(await page.locator('#h-owe').innerText(), /^Còn phải thu hôm nay/);
+    assert.equal((await tipLines(page.locator('.big-money')))[0], 'Còn phải thu hôm nay');
   });
+  await withPage({}, async page => assert.equal((await tipLines(page.locator('.big-money')))[0], 'Còn phải thu'));
   await withPage({ query: '?thang=2026-11', month: monthOf([PAID]) }, async page => {
-    assert.equal(await spaced(page.locator('#list-sum p')), '1 khách · phát sinh 20 triệu · đã thu 45 triệu · cuối tháng dư 15 triệu');
-    assert.equal((await tipLines(page.locator('#list-sum p'))).at(-1), 'cuối tháng dư 15.000.000 đ');
+    assert.equal(await spaced(page.locator('#list-sum p')), '1 khách · phát sinh 20 triệu · đã thu 45 triệu · cuối T11 dư 15 triệu');
+    assert.equal((await tipLines(page.locator('#list-sum p'))).at(-1), 'cuối T11 dư 15.000.000 đ');
   });
   const old = people.slice(0, 2).map((item, i) => ({ ...book(item, i), end_of_month_vnd: undefined, prior_months_vnd: undefined }));
   await withPage({ query: '?thang=2026-11', month: monthOf(old) }, async page => {
@@ -376,7 +382,7 @@ test('UX-06, DB-02: thẻ Đã thu ghi sẵn tỷ lệ và số ngày còn lại
 test('không cuộn ngang ở mọi khung, kể cả lọc đủ bộ và bảng tháng có số lẻ; nhãn phạm vi nằm trong thẻ', async () => {
   // Số lẻ ("543,5 triệu") rộng hơn số tròn: điện thoại bỏ khung cuộn ngang của bảng nên bảng phải tự vừa.
   const odd = monthOf(people.map(item => ({ customer_id: item.customer_id, prior_months_vnd: '345678900', charges_vnd: '543456789', received_vnd: '234567890', end_of_month_vnd: '654567799', outstanding_vnd: '0' })));
-  for (const width of [390, 701, 1009, 1010, 1265, 1280, 1366, 1440, 1920]) for (const query of ['', '?han=0', '?thang=2026-11', ALL])
+  for (const width of [390, 701, 761, 800, 1009, 1010, 1265, 1280, 1366, 1440, 1920]) for (const query of ['', '?han=0', '?thang=2026-11', ALL])
     await withPage({ query, month: odd, viewport: { width, height: 720 } }, async page => {
       const seen = await page.evaluate(() => {
         const right = el => el.getBoundingClientRect().right;
@@ -385,7 +391,6 @@ test('không cuộn ngang ở mọi khung, kể cả lọc đủ bộ và bảng
         return { side: document.documentElement.scrollWidth - innerWidth, table: right(document.querySelector('.dtable')) - right(document.querySelector('.tbl-wrap')),
           out: [...document.querySelectorAll('.scope-tag, .m-link')].filter(el => right(el) > limit(el) + 0.5).map(el => el.textContent) };
       });
-      // Từ 701 tới 1009px bảng rộng hơn khung là cố ý: cuộn ngang trong khung, trang thì không.
-      assert.deepEqual([seen.side <= 0, seen.table <= 0.5 || (width > 700 && width < 1010), seen.out], [true, true, []], `${query || 'không lọc'} ở ${width}px: ${JSON.stringify(seen)}`);
+      assert.deepEqual([seen.side <= 0, seen.table <= 0.5, seen.out], [true, true, []], `${query || 'không lọc'} ở ${width}px: ${JSON.stringify(seen)}`);
     });
 });

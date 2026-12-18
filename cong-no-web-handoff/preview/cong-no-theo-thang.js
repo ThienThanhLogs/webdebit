@@ -230,7 +230,9 @@
     // Tổng theo năm và phần khách trả trước đã có ở dòng Tổng của bảng; ở đây chỉ số khách và số còn nợ.
     box.innerHTML = (state.only ? '<button type="button" class="only-chip" id="only-clear" aria-label="Bỏ lọc ' + esc(onlyName) + '">' + esc(onlyName) + ONLY_X + '</button>' : '')
       + (others ? '<button type="button" class="btn" id="filter-clear">Bỏ lọc</button>' : '')
-      + '<span class="res"><span><b>' + rows.length + '</b>/' + all + ' khách</span>' + (rows.length ? '<b class="res-sum" title="' + esc(fmt(total)) + '">' + esc(F.short(total, 'triệu đồng')) + '</b>' : '') + '</span>';
+      // Kiểm thử 18/12/2026 (NT-1): từ Tổng quan sang, số này là tổng cột Mọi năm chứ không phải tiền của nhóm đã lọc bên đó: ghi nhãn ngay cạnh số.
+      + '<span class="res"><span><b>' + rows.length + '</b>/' + all + ' khách</span>' + (rows.length ? '<span>còn nợ mọi năm <b class="res-sum" title="' + esc(fmt(total)) + '">'
+        + esc(F.short(total, 'triệu đồng')) + '</b></span>' : '') + '</span>';
     $('#only-clear')?.addEventListener('click', () => {
       Object.assign(state, { only: null, onlyName: '' });
       changed();

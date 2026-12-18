@@ -38,7 +38,7 @@
 /* Nhóm khách đang lọc ở Tổng quan mang sang: cùng viên xanh với thẻ phạm vi ở đó, bấm là bỏ. */
 .only-chip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--accent);border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font:inherit;font-weight:600;cursor:pointer}
 .only-chip{white-space:nowrap}.only-chip:hover{background:var(--surface)}
-.res{display:flex;align-items:baseline;gap:14px;margin-left:auto;white-space:nowrap}.res>span{color:var(--ink-2)}.res-sum{font-size:18px}
+.res{display:flex;align-items:baseline;gap:14px;margin-left:auto;white-space:nowrap}.res>span{color:var(--ink-2)}.res-sum{margin-left:4px;color:var(--ink);font-size:18px}
 .seen-gone{margin:0 0 8px;padding:8px 14px;border-radius:var(--radius);background:var(--warning-soft);font-size:15px}
 .seen-gone a{font-weight:600;color:var(--accent-ink);white-space:nowrap}
 
