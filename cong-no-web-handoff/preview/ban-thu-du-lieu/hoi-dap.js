@@ -24,6 +24,11 @@ const TABLE = { loai: 'bang', tieu_de: 'Khách nợ nhiều nhất', nguon: NGUO
   dong: [['KHACH AN', 186400000, 42000000], ['KHACH BAY', 98500000, null], ['KHACH CAU', 61250000, 12000000]], con: 0 };
 
 const ANSWERS = [
+  // Câu trích hai sổ: mỗi sổ một nút mang tên sổ, nút trùng link Mở trang đứng thay Mở trang (audit bot 18/12/2026).
+  [/cộng nợ|hai sổ/i, { tra_loi: 'KHACH AN còn nợ **186.400.000 đ**, KHACH BAY còn nợ **98.500.000 đ**. Cộng hai sổ: **284.900.000 đ**.',
+    ghi_chu: ['Sổ: KHACH AN (mã 7) · số hiện tại', 'Sổ: KHACH BAY (mã 8) · số hiện tại', 'Nguồn: Sổ khách · dữ liệu lúc 15:00 05/12/2026'],
+    mo: '/so-khach-v7-live.html?customer=7', buoc: ['tim_khach', 'tim_khach', 'no_khach', 'no_khach', 'tinh'],
+    mo_them: [{ nhan: 'Sổ KHACH AN', link: '/so-khach-v7-live.html?customer=7' }, { nhan: 'Sổ KHACH BAY', link: '/so-khach-v7-live.html?customer=8' }] }],
   // HOI-LAM-01 mục 4: nút mở đúng chỗ cạnh Mở trang, sổ đúng tháng với các chuyến được tô (link trong bản thử không đi đâu).
   [/chưa có giá/i, { tra_loi: 'KHACH AN còn **2 chuyến chưa có giá** ở tháng 11/2026, chưa cộng vào nợ. Bấm nút bên dưới để mở đúng tháng, '
     + 'hai chuyến đó đã tô sẵn.', ghi_chu: ['Sổ: KHACH AN (mã 7) · tháng 11/2026', 'Nguồn: Sổ khách · dữ liệu lúc 15:00 05/12/2026'],
@@ -137,7 +142,9 @@ BanThu.on('GET', '/api/v7/hoi/tra-loi', (_, query) => {
   const waited = Date.now() - at;
   if (waited < THINK_MS) {
     const steps = hit.buoc ?? ['tong_quan'];
-    return { xong: false, buoc: steps.slice(0, Math.max(1, Math.ceil(steps.length * waited / THINK_MS))) };
+    const seen = steps.slice(0, Math.max(1, Math.ceil(steps.length * waited / THINK_MS)));
+    // Phần nghĩ về cùng các bước như máy chủ thật gửi lúc chờ; trang chỉ hiện "Đang nghĩ", chữ nghĩ nằm trong phần gập.
+    return { xong: false, buoc: seen, nghi: (hit.nghi ?? []).filter(item => item.sau <= seen.length) };
   }
   keep(cuoc, question, at, hit, ma, null);
   return { xong: true, ket_qua: 'answered', ghi_chu: [`Nguồn: ${NGUON}`], mo: hit.man?.mo ?? SO, ...hit, chi_phi: cost(tier) };

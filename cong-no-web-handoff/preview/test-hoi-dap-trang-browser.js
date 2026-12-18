@@ -239,29 +239,26 @@ test('Trang Hỏi đáp: bước tra hiện dần từng dòng khi bot gọi cô
 // HOI-MAN-01 mục 6: đoạn nghĩ máy chủ gửi đã che số (•••); trang xen giữa các bước theo `sau`.
 const THINKS = [{ sau: 0, chu: 'Cần tìm sổ KHACH BAY trước.' }, { sau: 1, chu: 'Có mã sổ 7.' }, { sau: 1, chu: 'Xem nợ, tổng ••• đ.' }];
 
-test('Trang Hỏi đáp: phần nghĩ hiện dần xen giữa các bước, đoạn liền nhau một khối, số che có ghi chú; xong gập thành Đã nghĩ và tra sổ', () => withPage({ release: false, steps: [], thinks: [] }, async (page, state) => {
+test('Trang Hỏi đáp: lúc chờ chỉ có bước bằng lời thường và dòng Đang nghĩ, không hiện chữ nghĩ; xong thì chữ nghĩ nằm trong phần gập Đã nghĩ và tra sổ, số che có ghi chú', () => withPage({ release: false, steps: [], thinks: [] }, async (page, state) => {
   await ready(page);
   await page.fill('#hdt-cau', 'KHACH BAY còn nợ bao nhiêu?');
   await page.keyboard.press('Enter');
   await page.waitForSelector('.hdt-cho');
   state.thinks = THINKS.slice(0, 1);
-  await page.waitForSelector('.hdt-buoc-ds li.hdt-nghi');
-  assert.deepEqual(await page.locator('.hdt-buoc-ds li').allTextContents(), ['Cần tìm sổ KHACH BAY trước.']);
-  assert.equal(await page.locator('.hdt-buoc-ds li.dang').count(), 0);   // đang nghĩ, chưa gọi công cụ: không vòng quay
-  assert.equal(await page.locator('.hdt-nghi-che').count(), 0);   // chưa có số bị che: không ghi chú
+  await page.waitForSelector('.hdt-buoc-ds li.dang');
+  // Audit bot 18/12/2026 (BOT-03): chữ nghĩ (thường tiếng Anh, lộ tên công cụ) không hiện lúc chờ.
+  assert.deepEqual(await page.locator('.hdt-buoc-ds li').allTextContents(), ['Đang nghĩ']);
   state.steps = ['tim_khach'];
   state.thinks = THINKS;
-  await page.waitForSelector('.hdt-nghi-che');
-  assert.deepEqual(await page.locator('.hdt-buoc-ds li').allTextContents(),
-    ['Cần tìm sổ KHACH BAY trước.', 'Tìm sổ khách', 'Có mã sổ 7.\n\nXem nợ, tổng ••• đ.', 'Số trong phần nghĩ được che (•••), số đúng ở câu trả lời.']);
-  assert.equal(await page.locator('.hdt-buoc-ds li.hdt-nghi').nth(1).locator('svg').count(), 1);   // dấu bóng đèn
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-buoc-ds li').length === 2);
+  assert.deepEqual(await page.locator('.hdt-buoc-ds li').allTextContents(), ['Tìm sổ khách', 'Đang nghĩ']);
+  assert.equal(await page.locator('.hdt-buoc-ds li').nth(0).locator('svg').count(), 1);   // bước trước đã xong: dấu tích
   state.steps = ['tim_khach', 'no_khach'];
-  await page.waitForSelector('.hdt-buoc-ds li.dang');
-  assert.equal(await page.locator('.hdt-buoc-ds li.dang').textContent(), 'Xem nợ của khách');
+  await page.waitForFunction(() => document.querySelector('.hdt-buoc-ds li.dang')?.textContent === 'Xem nợ của khách');
+  assert.deepEqual(await page.locator('.hdt-buoc-ds li').allTextContents(), ['Tìm sổ khách', 'Xem nợ của khách']);
+  assert.equal(await page.locator('.hdt-cho-khoi .hdt-nghi, .hdt-cho-khoi .hdt-nghi-che').count(), 0);
+  assert.equal((await page.locator('.hdt-cho-khoi').textContent()).includes('Cần tìm sổ'), false);
   assert.ok(state.thought.includes('1') && state.thought.includes('3'), `trang báo số đoạn nghĩ đã thấy: ${state.thought}`);
-  const box = await page.locator('.hdt-buoc-ds li.hdt-nghi').nth(1).evaluate(node => ({ wrap: getComputedStyle(node.querySelector('.hdt-nghi-chu')).whiteSpace, lines: node.getBoundingClientRect().height }));
-  assert.equal(box.wrap, 'pre-line');   // hai đoạn của một khối xuống dòng như bot viết
-  assert.ok(box.lines > 40, `khối hai đoạn cao hơn một dòng: ${box.lines}`);
   state.answer = () => ({ ...ANSWER, buoc: ['tim_khach', 'no_khach'], nghi: THINKS });
   state.release = true;
   await page.waitForSelector('.hdt-dap');
@@ -271,6 +268,10 @@ test('Trang Hỏi đáp: phần nghĩ hiện dần xen giữa các bước, đo�
   await toggle.click();
   assert.deepEqual(await page.locator('.hdt-dap .hdt-buoc-ds li').allTextContents(),
     ['Cần tìm sổ KHACH BAY trước.', 'Tìm sổ khách', 'Có mã sổ 7.\n\nXem nợ, tổng ••• đ.', 'Xem nợ của khách', 'Số trong phần nghĩ được che (•••), số đúng ở câu trả lời.']);
+  assert.equal(await page.locator('.hdt-dap .hdt-buoc-ds li.hdt-nghi').nth(1).locator('svg').count(), 1);   // dấu bóng đèn
+  const box = await page.locator('.hdt-dap .hdt-buoc-ds li.hdt-nghi').nth(1).evaluate(node => ({ wrap: getComputedStyle(node.querySelector('.hdt-nghi-chu')).whiteSpace, lines: node.getBoundingClientRect().height }));
+  assert.equal(box.wrap, 'pre-line');   // hai đoạn của một khối xuống dòng như bot viết
+  assert.ok(box.lines > 40, `khối hai đoạn cao hơn một dòng: ${box.lines}`);
   assert.equal(await page.locator('.hdt-dap .hdt-buoc-ds li.dang').count(), 0);
   assert.equal((await page.locator('.hdt-dap .hoi-dap-chu').textContent()).includes('Cần tìm sổ'), false);   // phần nghĩ không lẫn vào câu trả lời
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
@@ -495,6 +496,52 @@ test('Trang Hỏi đáp: tra tiếp ở màn mới nhất, không dùng ngữ c�
   await page.locator('.hdt-the-man').first().click();
   assert.equal(await page.getByRole('button', { name: 'Tra tiếp trong cuộc hỏi' }).count(), 0);
 }));
+
+test('Trang Hỏi đáp: câu trả lời mới không có màn thì ngăn ghi rõ màn của câu hỏi trước; câu mới có màn hay đóng ngăn thì hết dòng báo', () => withPage({ answer: withScreen(TABLE) }, async (page, state) => {
+  // Audit bot 18/12/2026 (BOT-04): ngăn phải giữ màn của tháng cũ khi câu sau không có màn, trông như số của câu mới.
+  await ready(page);
+  await page.fill('#hdt-cau', 'Ai nợ nhiều nhất?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#hdt-man:not([hidden])');
+  const note = page.locator('#hdt-man-cu');
+  assert.equal(await note.isVisible(), false, 'màn của câu trả lời mới nhất: không có dòng báo');
+  state.answer = () => ANSWER;   // câu sau chỉ có chữ
+  await page.fill('#hdt-cau', 'Còn KHACH BAY thì sao?');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.hdt-dap').length === 2);
+  assert.equal(await page.locator('#hdt-man').isVisible(), true, 'màn cũ vẫn mở để đối chiếu');
+  assert.equal(await note.textContent(), 'Màn của câu hỏi trước: Ai nợ nhiều nhất?');
+  const box = await note.boundingBox(), panel = await page.locator('#hdt-man').boundingBox();
+  assert.ok(box.x >= panel.x && box.x + box.width <= panel.x + panel.width + 1 && box.height >= 30, JSON.stringify({ box, panel }));
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+  state.answer = withScreen(BARS);   // câu mới có màn: ngăn đổi sang màn mới, hết dòng báo
+  await page.fill('#hdt-cau', 'Thu từng tháng');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#hdt-man-ten').textContent === 'Thu theo tháng');
+  assert.equal(await note.isVisible(), false);
+  await page.locator('.hdt-the-man').first().click();   // tự mở lại màn của câu đầu: vẫn là màn cũ
+  assert.equal(await note.textContent(), 'Màn của câu hỏi trước: Ai nợ nhiều nhất?');
+  await page.locator('#hdt-man-dong').click();
+  assert.equal(await note.isVisible(), false);
+}));
+
+test('Trang Hỏi đáp: màn rộng thì ngăn màn nhận 880px rồi cột chat rộng dần tới 680px, không còn 400px cạnh ngăn rất rộng', () => withPage({ answer: withScreen(TABLE) }, async page => {
+  // Audit bot 18/12/2026 (BOT-05): ở 1920px cột chat 400px, ngăn màn 1392px.
+  await ready(page);
+  await page.fill('#hdt-cau', 'Ai nợ nhiều nhất?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#hdt-man:not([hidden])');
+  const widths = async () => ({ chat: Math.round((await page.locator('#hdt-chat').boundingBox()).width), panel: Math.round((await page.locator('#hdt-man').boundingBox()).width) });
+  const wide = await widths();
+  assert.ok(Math.abs(wide.chat - 680) <= 1 && wide.panel >= 1100, JSON.stringify(wide));
+  assert.ok(await rowFits(page), 'các nút dưới ô gõ nằm trong ô gõ');
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const mid = await widths();
+  assert.ok(Math.abs(mid.panel - 880) <= 1 && mid.chat > 400 && mid.chat < 680, JSON.stringify(mid));
+  await page.setViewportSize({ width: 1265, height: 560 });
+  assert.equal((await widths()).chat, 400);
+  assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
+}, { viewport: { width: 1920, height: 900 } }));
 
 test('Trang Hỏi đáp: câu có màn bảng thì ngăn phải tự mở, chat thu 400px, ô gõ giữ focus; bảng xếp được, trống là —, còn N dòng', () => withPage({ answer: withScreen(TABLE) }, async page => {
   await ready(page);
@@ -1029,7 +1076,7 @@ test('Trang Hỏi đáp: ô tìm đầu thanh cuộc hỏi lọc theo tên khôn
 
 // HOI-MAN-01 mục 8 (người dùng chọn 7/12/2026): quản lý chọn mức model cho câu sau và thấy chi phí dưới câu trả lời.
 const COST = { cau: 51_000_000, hom_nay: 1_231_000_000, tran: 10_000_000_000, model: 'claude-opus-5-5' };
-test('Trang Hỏi đáp: quản lý chọn mức model (nhớ khi tải lại), câu gửi kèm mức; dòng chi phí dưới câu trả lời; người dùng không có ô chọn', async () => {
+test('Trang Hỏi đáp: quản lý chọn mức model (nhớ khi tải lại), câu gửi kèm mức; dòng chi phí nằm trong phần gập của câu trả lời, không cạnh các nút; người dùng không có ô chọn', async () => {
   await withPage({ answer: () => ({ ...ANSWER, chi_phi: COST }) }, async (page, state) => {
     await ready(page);
     const pick = page.locator('#hdt-muc');
@@ -1038,12 +1085,19 @@ test('Trang Hỏi đáp: quản lý chọn mức model (nhớ khi tải lại), 
     assert.equal(await pick.evaluate(node => Math.round(node.getBoundingClientRect().height)), 40);
     await page.fill('#hdt-cau', 'Câu thường');
     await page.keyboard.press('Enter');
-    await page.waitForSelector('.hdt-chi-phi');
+    await page.waitForSelector('.hdt-dap');
+    // Audit bot 18/12/2026 (BOT-06): chi phí không đứng cạnh các nút; mở dòng "Đã tra sổ" mới thấy.
+    const detail = page.locator('button.hdt-da-tra');
+    assert.match(await detail.textContent(), /^Đã tra sổ · \d+ giây$/);
+    assert.equal(await page.locator('.hdt-chi-phi').isVisible(), false);
+    assert.equal(await page.locator('.hdt-viec .hdt-chi-phi').count(), 0);
+    await detail.click();
+    assert.equal(await page.locator('.hdt-dap .hdt-buoc-ds .hdt-chi-phi').isVisible(), true);
     await pick.selectOption('ky');
     assert.match(await pick.getAttribute('title'), /Opus 5\.5/);
     await page.fill('#hdt-cau', 'Câu khó');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.querySelectorAll('.hdt-chi-phi').length === 2);
+    await page.waitForFunction(() => document.querySelectorAll('.hdt-buoc-ds .hdt-chi-phi').length === 2);
     assert.deepEqual(state.posts, [{ cau_hoi: 'Câu thường' }, { cau_hoi: 'Câu khó', model: 'ky' }]);
     assert.equal(await page.locator('.hdt-chi-phi').last().textContent(), 'Opus 5.5 · câu này 0,051 USD · hôm nay 1,23/10 USD');
     await page.reload();
@@ -1182,7 +1236,7 @@ test('Trang Hỏi đáp: phiếu thu nháp (HOI-LAM-01 mục 1) thành thẻ Ch�
     { customerId: 9, date: '2026-11-20', amount: '12500000', reference: 'CK THU · FT0001 (ảnh Hỏi đáp)', at: 'number', nguon: 'hoi-dap' });
 }));
 
-test('Trang Hỏi đáp: nút mở đúng chỗ (HOI-LAM-01 mục 4) nằm cạnh Mở trang, nhãn dài cắt …, không tràn; câu chưa chắc không có nút', () => withPage({
+test('Trang Hỏi đáp: nút mở đúng chỗ (HOI-LAM-01 mục 4) có nhãn, nút trùng link Mở trang đứng thay Mở trang, nhãn dài cắt …, không tràn; câu chưa chắc không có nút', () => withPage({
   answer: () => ({ ...ANSWER, tra_loi: 'KHACH BAY có 2 chuyến chưa có giá, bấm nút bên dưới để mở đúng tháng.', mo_them: [
     { nhan: 'Sổ KHACH BAY · tháng 11/2026 · 2 chuyến', link: '/so-khach-v7-live.html?customer=7&month=2026-11&chuyen=11%2C12' },
     { nhan: `Sổ ${'CONG TY TNHH THUONG MAI DICH VU VAN TAI '.repeat(2).trim()} · tháng 10/2026 · cont DEMU1234567`,
@@ -1194,15 +1248,19 @@ test('Trang Hỏi đáp: nút mở đúng chỗ (HOI-LAM-01 mục 4) nằm cạn
   await page.keyboard.press('Enter');
   await page.waitForSelector('.hdt-dap .hdt-mo-cho');
   const buttons = page.locator('.hdt-dap .hdt-mo-cho');
-  assert.equal(await buttons.count(), 2, 'nút trùng link Mở trang không lặp');
+  // Audit bot 18/12/2026 (BOT-17): nút mang tên sổ thay nút "Mở trang" chung khi cùng link; không nút nào lặp link.
+  assert.equal(await buttons.count(), 3);
+  assert.equal(await page.locator('.hdt-dap .hdt-viec a:not(.hdt-mo-cho)').count(), 0, 'không còn nút Mở trang chung trùng link với nút có nhãn');
   assert.deepEqual(await buttons.evaluateAll(nodes => nodes.map(node => node.getAttribute('href'))),
-    ['/so-khach-v7-live.html?customer=7&month=2026-11&chuyen=11%2C12', '/so-khach-v7-live.html?customer=9&month=2026-10&cont=DEMU1234567']);
+    ['/so-khach-v7-live.html?customer=7&month=2026-11&chuyen=11%2C12', '/so-khach-v7-live.html?customer=9&month=2026-10&cont=DEMU1234567',
+      '/so-khach-v7-live.html?customer=7']);
+  assert.equal(await buttons.nth(2).textContent(), 'Sổ KHACH BAY');
   const fits = await buttons.evaluateAll(nodes => nodes.map(node => {
     const row = node.parentElement.getBoundingClientRect();
     const box = node.getBoundingClientRect();
     return box.left >= row.left - 1 && box.right <= row.right + 1;
   }));
-  assert.deepEqual(fits, [true, true]);
+  assert.deepEqual(fits, [true, true, true]);
   assert.match(await buttons.nth(1).getAttribute('title'), /cont DEMU1234567$/);
   assert.deepEqual(await noOverflow(page), { x: 0, y: 0 });
 
