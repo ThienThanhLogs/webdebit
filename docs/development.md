@@ -233,10 +233,15 @@ GitHub) cộng `scripts/quet-bo-cuc.js` (lệnh chạy tay), `scripts/quet-bo-cu
 - **Quét gì:** mỗi trang trong `preview/` có dữ liệu giả ở `preview/ban-thu-du-lieu/` được dựng thành bản thử (`ban-thu.js`, cùng
   đường với skill `kiem-chung-web`) và mở ở ba cỡ 390×844, 800×900, 1280×800. Trạng thái mặc định là trạng thái đầu của bản đồ màn
   (`.claude/skills/kiem-chung-web/man/`); trạng thái đổi bố cục (mở nhóm, đang lọc, mở hộp thoại, màn khác của ngăn phải) khai ở
-  `THEM_TRANG_THAI` trong script, chạy lại đúng các bước của bản đồ. Trang chưa có dữ liệu giả không quét được và được liệt kê
-  ở cuối mỗi lượt chạy: viết dữ liệu giả cho trang đó (chỉ dữ liệu bịa) là trang vào bộ quét, với mức trần 0 cho tới khi
-  ghi mức hiện có. Bước của bản đồ không chạy được ở một cỡ (ví dụ nút chỉ có ở màn rộng) thì lượt đó ghi vào `boQua`, không phải
-  lỗi bố cục; `waitFor` hỏng ở trạng thái mặc định ở cỡ hẹp thì vẫn đo trang như đã nạp.
+  `THEM_TRANG_THAI` trong script, chạy lại đúng các bước của bản đồ; trang chưa có bản đồ thì kịch bản riêng ở `KICH_BAN_RIENG`.
+  Bước của bản đồ viết cho cửa sổ rộng mà màn hẹp bố trí khác (nhóm gập, bảng nằm trong thẻ phải bấm mở, viên bỏ lọc ở dải ghim
+  trên đầu) thì `BUOC_HEP` đổi bước cho cửa sổ dưới 761px; bước không chạy được ở một cỡ thì lượt đó ghi vào `boQua`, không phải
+  lỗi bố cục. `waitFor` hỏng ở trạng thái mặc định ở cỡ hẹp thì vẫn đo trang như đã nạp.
+- **Trang mới phải vào bộ quét.** Trang `.html` trong `preview/` mà không có dữ liệu giả (`ban-thu-du-lieu/<tên>.js`, chỉ số bịa) và
+  không nằm trong `LOAI_TRU` (kèm lý do thật) thì `scripts/test-quet-bo-cuc.js` đỏ và lệnh quét thoát mã 1. Làm theo thứ tự: viết
+  dữ liệu giả cho trang (xem mẫu ở các file cùng thư mục), chạy `node scripts/quet-bo-cuc.js --trang <tên>` xem trang dựng đúng, rồi
+  `node scripts/quet-bo-cuc.js --update --nhan-trang <tên>.html` để ghi lỗi hiện có của riêng trang đó làm mức trần đầu tiên (không
+  có cờ này, `--update` từ chối vì lỗi mới). Trang không dựng được bằng `ban-thu.js` hay người dùng không mở thì ghi `LOAI_TRU`.
 - **Sáu loại lỗi** (`KINDS` trong `scripts/quet-bo-cuc.js`; dung sai 2px, riêng trang cuộn ngang đo từng px): `trang-cuon-ngang`
   (`scrollWidth` lớn hơn cửa sổ); `khoi-bi-cat` (bảng, nút, chữ không xuống dòng rộng hơn khung `overflow: hidden/clip`; chữ và liên
   kết có `text-overflow: ellipsis` là cắt có chủ đích, không tính); `cuon-long` (trang cuộn ngang mà một khung bên trong cũng cuộn
