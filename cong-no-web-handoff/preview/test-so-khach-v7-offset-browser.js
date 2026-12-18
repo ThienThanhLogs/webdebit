@@ -274,7 +274,7 @@ test('chọn CẤN TRỪ hiện ô Lấy từ sổ; danh sách xếp A→Z, có 
   await page.locator('.offset-outside').waitFor();
   const names = await page.locator('.offset-option:not(.offset-outside) span').allInnerTexts();
   assert.deepEqual(names, ['Khách Thử Ba · chuối', 'Khách Thử Hai · sầu riêng']);
-  assert.deepEqual(await page.locator('.offset-option:not(.offset-outside) strong').allInnerTexts(), ['-30.000.000', '-100.000.000']);
+  assert.deepEqual(await page.locator('.offset-option:not(.offset-outside) strong').allInnerTexts(), ['−30.000.000', '−100.000.000']);
   assert.match(await page.locator('.offset-outside').innerText(), /Ngoài sổ/);
   await shot('1-chon-so-lay-tien');
   await page.locator('.offset-search').fill('sau rieng');
@@ -316,10 +316,12 @@ test('ghi cấn trừ: khung xác nhận có số trước → sau, gửi versio
   await dialog.waitFor();
   const text = await dialog.innerText();
   assert.match(text, /Cấn trừ 50\.000\.000 từ sổ Khách Thử Hai · sầu riêng sang sổ Khách Thử Một/);
-  assert.match(text, /-100\.000\.000\s*→\s*-50\.000\.000/);
+  assert.match(text, /−100\.000\.000\s*→\s*−50\.000\.000/);
   assert.match(text, /50\.000\.000\s*→\s*0/);
   assert.doesNotMatch(text, /sẽ còn/);
   assert.equal(world.requests.length, 0, 'chưa gửi gì trước khi xác nhận');
+  // Hộp hỏi (CHUAN-GIAO-DIEN-01): mở ra tiêu điểm ở nút an toàn "Thôi", Enter lỡ tay không ghi.
+  assert.equal(await page.evaluate(() => document.activeElement?.matches('.offset-back') && document.activeElement.textContent), 'Thôi');
   // Audit giao diện 23/11 (F4): hộp chặn thật — Tab mười lần vẫn ở trong hộp, không lọt xuống sổ phía sau (cong-no-modal.js).
   await page.locator('.offset-dialog button').first().focus();
   for (let step = 0; step < 10; step += 1) {
@@ -337,7 +339,7 @@ test('ghi cấn trừ: khung xác nhận có số trước → sau, gửi versio
   assert.deepEqual({ ...body, idempotency_key: typeof body.idempotency_key }, {
     target_customer_id: 1, target_version: 1, source_customer_id: 2, source_version: 1,
     idempotency_key: 'string', date: dayInMonth, amount_vnd: '50000000' });
-  assert.match(await notice(page).innerText(), /Đã ghi PH-021: cấn trừ 50\.000\.000 từ sổ Khách Thử Hai · sầu riêng \(phiếu PH-013\)\. Sổ đó còn -50\.000\.000\./);
+  assert.match(await notice(page).innerText(), /Đã ghi PH-021: cấn trừ 50\.000\.000 từ sổ Khách Thử Hai · sầu riêng \(phiếu PH-013\)\. Sổ đó còn −50\.000\.000\./);
   const link = page.locator('.offset-link');
   assert.equal(await link.innerText(), 'từ Khách Thử Hai');
   assert.match(await link.getAttribute('href'), /customer=2$/);
@@ -346,8 +348,8 @@ test('ghi cấn trừ: khung xác nhận có số trước → sau, gửi versio
   await open(2);
   assert.equal(await page.locator('.offset-link').innerText(), 'sang Khách Thử Một');
   // Số tiền cấn trừ đi đứng trước nút ⋯ cuối dòng (nút mang cặp cấn trừ, NUT-XOA-DONG-02).
-  assert.equal(await page.locator('tr.pay-row').filter({ has: page.locator('.row-more[data-pair]') }).last().locator('.receipt-sum').innerText(), '-50.000.000');
-  assert.equal(await page.locator('.head-item.total strong').textContent(), '-50.000.000 đ');
+  assert.equal(await page.locator('tr.pay-row').filter({ has: page.locator('.row-more[data-pair]') }).last().locator('.receipt-sum').innerText(), '−50.000.000');
+  assert.equal(await page.locator('.head-item.total strong').textContent(), '−50.000.000 đ');
   await shot('5-so-nguon-sau-khi-ghi');
 }));
 
@@ -357,7 +359,7 @@ test('cấn quá nợ của sổ nhận: khung báo trước số âm, vẫn cho
   await pickSource(page, 'Khách Thử Hai');
   await page.locator('.receipt-amount').press('Enter');
   const text = await page.locator('.offset-dialog').innerText();
-  assert.match(text, /Sổ Khách Thử Một · sầu riêng sẽ còn -20\.000\.000\./);
+  assert.match(text, /Sổ Khách Thử Một · sầu riêng sẽ còn −20\.000\.000\./);
   assert.equal(await page.locator('.offset-confirm').isEnabled(), true);
 }));
 
@@ -436,6 +438,8 @@ test('hủy cấn trừ từ sổ nguồn: bắt buộc lý do, hủy cả hai s
   await prompt.waitFor();
   const head = await prompt.locator('.offset-void-head').innerText();
   assert.match(head, /PH-013 ở sổ Khách Thử Hai · sầu riêng và PH-021 ở sổ Khách Thử Một/);
+  // Số tiền nói không dấu, kể cả khi ô phiếu ở sổ nguồn hiện số âm bằng "−".
+  assert.match(head, / — 50\.000\.000$/);
   await prompt.locator('.confirm-offset-void').click();
   assert.match(await prompt.locator('.offset-void-error').innerText(), /Nhập lý do hủy/);
   assert.equal(world.requests.length, 1, 'chưa lý do thì không gửi');
@@ -453,7 +457,7 @@ test('hủy cấn trừ từ sổ nguồn: bắt buộc lý do, hủy cả hai s
   await page.locator('.void-toggle').click();
   assert.match(await page.locator('.pay-list .void-trace').innerText(), /nhập nhầm/);
   assert.equal(await page.locator('.void-toggle').getAttribute('aria-expanded'), 'true');
-  assert.equal(await page.locator('.head-item.total strong').textContent(), '-100.000.000 đ');
+  assert.equal(await page.locator('.head-item.total strong').textContent(), '−100.000.000 đ');
   await shot('9-sau-khi-huy-so-nguon');
   await open(1);
   assert.match(await page.locator('.void-summary').innerText(), /1 phiếu đã hủy/);

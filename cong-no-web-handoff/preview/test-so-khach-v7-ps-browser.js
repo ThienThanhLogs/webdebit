@@ -78,13 +78,13 @@ test('phụ phí phát sinh trong ô Khác: dấu góc, rê chuột có câu ng�
   const cell = key => page.locator(`[data-row="${key}"] td.fee-other`);
   const mark = key => cell(key).locator('.ps-mark');
   assert.equal(await cell('trip-11').innerText(), '2.000.000');
-  assert.equal(await cell('legacy-21').innerText(), '–');
+  assert.equal(await cell('legacy-21').innerText(), '—');
   const size = key => cell(key).evaluate(td => [td.offsetWidth, td.closest('tr').offsetHeight]);
   assert.deepEqual(await size('trip-11'), await size('legacy-22'), 'ô có dấu rộng và cao như ô không có');
   // Rê chuột: câu ngắn, không mời "+ thêm". Ô PS ghi =631579/2 (Sheet hiện tròn 315.790): hộp chỉ đúng tab, dòng và cả hai số.
   await mark('legacy-21').hover();
   assert.equal(await page.locator('#tip').innerText(), 'Bảng chi phí ghi số lẻ 315.789,5\nBấm để trả lời');
-  assert.equal(await cell('legacy-21').innerText(), '–');
+  assert.equal(await cell('legacy-21').innerText(), '—');
   await mark('trip-11').hover();
   assert.match(await page.locator('#tip').innerText(), /^2 câu: có Health cert, bảng ghi số lẻ/);
   await shot('ps-dau-goc-re-chuot');
@@ -134,7 +134,7 @@ test('Xem danh sách: mọi câu trong một bảng, trả lời từng dòng t�
   const rows = list.locator('tbody tr');
   assert.match(await list.locator('h3').innerText(), /Phụ phí cần xem · T9\/2026/);
   assert.deepEqual((await rows.allInnerTexts()).map(row => row.replace(/\s+/g, ' ').trim()), [
-    'DEMU1234567 15/09/2026 Có Health cert Bảng không ghi giá – Không tính Nhập giá…',
+    'DEMU1234567 15/09/2026 Có Health cert Bảng không ghi giá — Không tính Nhập giá…',
     'DEMU1234567 15/09/2026 Bảng ghi số lẻ CHI PHI PS THANG 9 · dòng 73 315.789,5 Không tính Tính khách…',
     'OLDU0000001 02/09/2026 Bảng ghi số lẻ CHI PHI PS THANG 9 · dòng 73 315.789,5 Không tính Tính khách…']);
   const box = await list.boundingBox();

@@ -818,7 +818,7 @@
     const trips = tripsOf();
     const repriced = result?.repriced_trips ?? [];
     const delta = BigInt(result?.repriced_delta_vnd ?? 0);
-    const signed = value => value > 0n ? `+${fmt(String(value))}` : value < 0n ? `−${fmt(String(-value))}` : '0';
+    const signed = value => CongNoFormat.money(value, { sign: true });
     const diff = row => { const change = model.priceTableChange(row.was, row.is); return change == null ? '' : signed(change); };
     const tiles = result ? [
       [`${repriced.length} chuyến`, 'tự đổi sang giá mới'],
@@ -947,7 +947,7 @@
   });
   dialog.addEventListener('click', event => {
     if (!form) return;
-    if (event.target === dialog) { if (!review) requestClose(); return; }
+    if (event.target === dialog) return;   // hộp nhập (CHUAN-GIAO-DIEN-01): bấm nền không làm gì, thoát bằng Đóng hay Esc
     const button = event.target.closest('button');
     if (!button) return;
     if (button.matches('.price-table-save')) { bar = null; startReview(); }

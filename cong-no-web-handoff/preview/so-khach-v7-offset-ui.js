@@ -74,7 +74,7 @@
         ${preview.targetNegativeVnd === null ? '' : `<p class="offset-over">Sổ ${escape(ownName())} sẽ còn ${f(preview.targetNegativeVnd)}.</p>`}
         <p class="offset-date-note">Ngày phiếu: ${escape(dateText(date))} · Hai sổ được ghi cùng lúc.</p>
         <p class="offset-dialog-error cell-error" role="alert"></p>
-        <div class="offset-actions"><button type="button" class="offset-back">Quay lại</button><button type="button" class="offset-confirm">Ghi cấn trừ</button></div></section></div>`);
+        <div class="offset-actions"><button type="button" class="offset-back">Thôi</button><button type="button" class="offset-confirm">Ghi cấn trừ</button></div></section></div>`);
       const box = root.querySelector('.offset-backdrop');
       // Giữ phím Enter không tự xác nhận khi vừa gõ số tiền xong.
       box.addEventListener('keydown', keyEvent => { if (keyEvent.repeat) keyEvent.preventDefault(); });
@@ -99,7 +99,8 @@
         } catch (error) { showNotice(CongNoNet.messageOf(error)); closeDialog(); }
         button.disabled = false;
       });
-      box.querySelector('.offset-confirm').focus();
+      // Hộp hỏi (CHUAN-GIAO-DIEN-01): "Thôi" đứng trước và nhận tiêu điểm, Enter lỡ tay không ghi cấn trừ; bấm nền không làm gì.
+      box.querySelector('.offset-back').focus();
     }
     // Enter ở ô số tiền khi hình thức là CẤN TRỪ (`row`: phần nhập của khung Ghi phiếu thu). Trả true nếu đã xử lý; false để
     // ghi thu như thường (Ngoài sổ).
@@ -151,7 +152,7 @@
       root.querySelector('.void-prompt')?.remove();
       const theirs = [...(otherLedger.receipts ?? []), ...(otherLedger.outgoing_offsets ?? [])].find(item => String(item.offset_pair_id) === pair);
       const both = `<strong>${escape(pid)}</strong> ở sổ <strong>${escape(ownName())}</strong> và <strong>${escape(theirs?.pid ?? '–')}</strong> ở sổ <strong>${escape(otherName)}</strong>`;
-      rowEl.insertAdjacentHTML('afterend', `<tr class="void-prompt offset-void-prompt" data-pair="${escape(pair)}" data-other-version="${otherLedger.version}"><td colspan="${spanOf(rowEl)}"><div class="offset-void-head">Hủy cấn trừ ở cả hai sổ: ${both} — <strong>${escape((rowEl.querySelector('.receipt-sum') ?? cellEl).textContent.replace('-', ''))}</strong></div><label>Lý do <input class="offset-void-reason" aria-label="Lý do hủy cấn trừ" aria-required="true" autocomplete="off"></label> <button type="button" class="cancel-void">Bỏ qua</button> <button type="button" class="confirm-offset-void">Hủy cả hai dòng</button><span class="cell-error offset-void-error" role="alert"></span></td></tr>`);
+      rowEl.insertAdjacentHTML('afterend', `<tr class="void-prompt offset-void-prompt" data-pair="${escape(pair)}" data-other-version="${otherLedger.version}"><td colspan="${spanOf(rowEl)}"><div class="offset-void-head">Hủy cấn trừ ở cả hai sổ: ${both} — <strong>${escape((rowEl.querySelector('.receipt-sum') ?? cellEl).textContent.replace(/^[-\u2212]/, ''))}</strong></div><label>Lý do <input class="offset-void-reason" aria-label="Lý do hủy cấn trừ" aria-required="true" autocomplete="off"></label> <button type="button" class="cancel-void">Thôi</button> <button type="button" class="confirm-offset-void">Hủy cả hai dòng</button><span class="cell-error offset-void-error" role="alert"></span></td></tr>`);
       rowEl.nextElementSibling.querySelector('input').focus();
     }
     async function confirmOffsetVoid(promptRow) {
@@ -200,7 +201,11 @@
     }
     // Hộp xác nhận cấn trừ và dòng hủy cấn trừ nằm trong sổ (#app).
     root.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && root.querySelector('.offset-backdrop')) { closeDialog(); offsetState.row?.querySelector('.receipt-amount')?.focus(); return; }
+      // Đang gửi lệnh cấn trừ (nút ghi đang tắt) thì Esc không đóng: kết quả hay lỗi hiện trong hộp.
+      if (event.key === 'Escape' && root.querySelector('.offset-backdrop')) {
+        if (root.querySelector('.offset-confirm')?.disabled) return;
+        closeDialog(); offsetState.row?.querySelector('.receipt-amount')?.focus(); return;
+      }
       if (event.key === 'Enter' && event.target.matches('.offset-void-reason')) { event.preventDefault(); confirmOffsetVoid(event.target.closest('tr')); }
     });
     root.addEventListener('click', async event => {

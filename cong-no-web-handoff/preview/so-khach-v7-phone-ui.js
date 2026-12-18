@@ -12,6 +12,8 @@
   // Hàng chuyến của bảng (sổ gốc, web, lệch Sheet đã nối) và hàng Sheet chưa vào sổ (chờ duyệt, lệch chưa nối).
   const ROWS = '.trip-card .trip-list tr[data-row], .trip-card tr.sheet-new, .trip-card tr.sheet-conflict:not([data-row])';
   const TAGS = { chua: 'Chưa có giá', duyet: 'Chờ duyệt', khac: 'Sheet khác' };
+  // Nhãn trạng thái chung .cn-tag (CHUAN-GIAO-DIEN-01): việc phải làm (thiếu giá, Sheet khác) màu vàng, chờ duyệt màu xanh.
+  const TONES = { chua: 'is-warning', duyet: 'is-info', khac: 'is-warning' };
 
   let sheet = null;
   let openKey = null;
@@ -59,7 +61,7 @@
         original.append(...[...amount.childNodes].filter(node => !node.classList?.contains('row-more')));
         amount.append(original);
         row.classList.add('ph-tagged');
-        amount.insertAdjacentHTML('beforeend', `<span class="ph-tag ${status}">${TAGS[status]}</span>`);
+        amount.insertAdjacentHTML('beforeend', `<span class="ph-tag cn-tag ${TONES[status]} ${status}">${TAGS[status]}</span>`);
       }
     }
     box.querySelector('tr.subtotal > td')?.insertAdjacentHTML('afterbegin', '<span class="ph-only">Cộng tháng</span>');
@@ -114,9 +116,7 @@
     sheet.className = 'ph-sheet';
     sheet.hidden = true;
     sheet.innerHTML = '<div class="ph-veil" data-ph="close"></div><div class="ph-panel" role="dialog" aria-modal="true" aria-labelledby="ph-title">'
-      + '<div class="ph-grip" aria-hidden="true"></div><div class="ph-head"><h2 id="ph-title" class="ph-title"></h2><button type="button" class="ph-close" data-ph="close" aria-label="Đóng">'
-      + '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
-      + '</button></div><div class="ph-sub"></div><div class="ph-money"></div><div class="ph-ask" hidden></div><p class="ph-note"></p><div class="ph-info"></div>'
+      + '<div class="ph-grip" aria-hidden="true"></div><div class="ph-head"><h2 id="ph-title" class="ph-title"></h2><button type="button" class="ph-close" data-ph="close">Đóng</button></div><div class="ph-sub"></div><div class="ph-money"></div><div class="ph-ask" hidden></div><p class="ph-note"></p><div class="ph-info"></div>'
       + '<div class="ph-nav"><button type="button" data-ph="prev" aria-label="Chuyến trước"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
       + '<span class="ph-at" aria-live="polite"></span><button type="button" data-ph="next" aria-label="Chuyến sau"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>';
     sheet.addEventListener('click', event => {

@@ -61,3 +61,14 @@ test('đứng ở ô: Ctrl+C chép một ô; Shift+mũi tên, Shift+bấm mở r
   await page.locator('table.trip-list input:not([type="checkbox"])').waitFor();
   assert.equal(await copy(page), null);
 }));
+
+// CHUAN-GIAO-DIEN-01: số âm trên màn viết dấu trừ toán học "−"; chép ra vẫn là dấu "-" thường để Excel, Sheet đọc được là số.
+test('ô số âm hiện "−", Ctrl+C chép ra "-" để Excel đọc là số', async () => withPage(async ({ page }) => {
+  const cell = page.locator('td.fee.own[data-fee-target="legacy:22"][data-fee-type="8"]');
+  assert.equal(await cell.textContent(), '−2.000.000');
+  await cell.focus();
+  assert.equal(await copy(page), '-2000000');
+}, world => {
+  world.feeColumns = [8];
+  world.legacy[1].fee_lines.push({ id: 502, fee_type_id: 8, amount_vnd: '-2000000', note: null });
+}));

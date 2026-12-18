@@ -204,7 +204,7 @@ Bảng: đặt `.cn-table-wrap` trực tiếp trong thẻ `.card` (file chung đ
 
 | Màn | Tiền | Bảng hẹp | Điểm gãy ngoài bộ | Viên, nhãn, đếm | Hộp thoại | Độ đậm |
 | --- | --- | --- | --- | --- | --- | --- |
-| Sổ khách | `formatVnd`, `formatOutstanding` gọi `money`; `–` thành `—`, `-` thành `−`; Còn nợ bằng 0 thành `0` nhạt (đang gạch); bỏ các chỗ tự ghép `+` và " đ" | giữ mã điện thoại riêng (mẫu 2 có sẵn); sổ cái giữ dải đầu cột ghim riêng (`.trip-head-scroll`), không chuyển sang mẫu 1 | 7: 700 (4 chỗ), 1877, 1878, một chỗ JS | `.badge`, `.month-chip`, `.pay-tag`, `.fee-tag`, `.row-tag`, `.sheet-tag`, `.moved-tag`, `.ph-tag`, `.pay-count` về lớp chung | khung ghi phiếu: đã giữ và báo nháp (`366d8a3d`), còn áp nghĩa chung của Đóng và Esc; 8 hộp còn lại theo ba loại; hộp hỏi: bấm nền đang là Thôi, đổi thành không làm gì; giữ dòng ghi cách trả lời của `GHI-CAU-BAO-01` bằng tham số thứ hai của `onClose` | 61 lần 700 ở `so-khach-v7.css`; `pay-list td.num` về 400 |
+| Sổ khách (đã làm, nhóm A đợt 2) | `formatVnd`, `formatOutstanding` gọi `money`: `—` chưa có số, `−` số âm, Còn nợ bằng 0 là `0` nhạt; khoản lệch và câu "… đ" đi qua `money` (`sign`, `unit`); chép ô ra Excel đổi `−` về `-` (`so-khach-v7-copy-ui.js`) | giữ mã điện thoại riêng; sổ cái giữ `.trip-head-scroll` | 0: 700 thành 760, 1877/1878 thành 1599/1600, mốc JS 1599 | `.pay-tag`, `.fee-tag`, `.ph-tag` thành `cn-tag`; còn lại giữ (dưới bảng) | ba loại, chữ "Thôi" cho nút an toàn; hộp hỏi bấm nền không làm gì; VAT là hộp nhập có nháp; khung ghi phiếu chữ "Nháp chưa ghi" | 51 lần 700 thành 600, 9 lần giữ 700 (tiêu đề, dòng cộng); `pay-list td.num` 400 |
 | Tổng quan | ô bằng 0 thành `0` nhạt (đang gạch `–`); ô chưa có số là `—` | bảng khách: mẫu 1 ở 761–1100, mẫu 2 tới 760; đầu cột giữ ghim theo trang, điện thoại khai `--cn-top` bằng chiều cao dải lọc | 17 | `.rchip`, `.pill`, `.scope-tag`, `.new-tag`, `.rdot` | khung chọn tháng là hộp xem | 19 lần 700; còn một số 800 |
 | Nợ tháng | số âm bỏ ngoặc, dùng `−`; ô bằng 0 thành `0` nhạt (đang gạch `—`) | ma trận: mẫu 1, ghim hai cột; dòng cộng ghim bằng `.is-pin-foot`; ở 761–1100px đầu cột ghim trong khung (đang mất); bỏ `.phone-list` song song hoặc ghi rõ vì sao giữ | 2: 560, 900 | `.only-chip`, `.status`, `.tag` | ngăn kéo khách là hộp xem | 14 lần 700; dòng nhóm về 600 |
 | Việc cần làm | `million` tự viết về `F.millions` hoặc `money` | `.work-table`: mẫu 1 | 2: 700, 1060 | `.filter-chip`, `.work-pill`, `.viec-status`, `.band-count` | khung xem lại phiếu là hộp nhập (giữ nháp) | một số 800 |
@@ -221,6 +221,20 @@ Bảng: đặt `.cn-table-wrap` trực tiếp trong thẻ `.card` (file chung đ
 | Hỏi đáp | giữ `F.full` | | 0 | `.hdt-chip` | hộp lời dặn là hộp nhập | |
 | Theo dõi việc, Nhật ký | | | 6: 640 (3 chỗ), 600, 1011 (2 chỗ) | giữ kiểu GitHub có chủ đích | hộp có ô nhập: bấm nền không đóng | 500 dùng 7 chỗ (`theo-doi-kieu-github.css`, `theo-doi-hom-nay*.css`): giữ, theo kiểu GitHub |
 | Khung chung (theme, menu) | | | 2: 1180, 1279 ở `cong-no-theme.css` | `.tag` của theme trỏ về `.cn-tag`; `.badge` của menu | | |
+
+
+Sổ khách, chỗ cố ý giữ (nhóm A đợt 2):
+
+- `.month-chip` là tab tháng nối với khối tháng phía dưới như tab trang tính Excel, không phải viên lọc; `.image-chip` nằm trên nền tối của khung xem ảnh.
+- `.sheet-tag`, `.moved-tag`, `.sheet-removed-tag` là chữ ghi chú nhỏ trong ô như ghi chú Excel; `.row-tag` dùng chung cho nút CHỜ KIỂM và nhãn "đã loại" trong ô Thành tiền. Đổi sang viên làm dòng cao hơn 35px.
+- `.pay-count` là chữ nhạt "· 3 phiếu" cạnh tiêu đề, không phải viên đếm; `.badge` là số việc trên thanh menu (thuộc khung chung).
+- `.pay-tag` theo hình `cn-tag` nhưng cao 20px bằng dòng chữ để dòng phiếu giữ 32px.
+- Ô phụ phí trống vẽ `—` bằng CSS `::before`, không bọc `moneyHtml`: chữ ẩn cho trình đọc màn hình sẽ lọt vào khi chép ô.
+- Dấu `+`/`−` trước Phát sinh, Khách trả ở thanh tháng là phép tính dọc, vẽ bằng CSS.
+- Hộp hỏi lại phụ phí đặt tiêu điểm ở "Ghi": hỏi sau khi gõ, không xóa hay hủy gì, để nhập nhanh không chậm lại.
+- Bảng giá giữ câu hỏi "Lưu / Bỏ thay đổi / Ở lại" thay cho nháp: bảng đọc lại từ máy chủ mỗi lần mở. Debit note là hộp xem, bấm nền vẫn đóng. Ngăn kéo Chi tiết phụ phí ghi từng ô ngay, không phải hộp chặn. Dòng hỏi trong bảng (sửa điều chỉnh tháng) giữ kiểu Excel.
+- Không hộp nào chuyển sang `CongNoModal.open`: hộp nào cũng phải viết lại cách vẽ, hoặc mất dòng ghi cách trả lời của `GHI-CAU-BAO-01`. Mỗi hộp tự giữ đúng nghĩa Đóng, Esc, nền, nháp.
+- Trang Lịch sử nạp `so-khach-v7-lich-su-cau.js` với hàm tiền riêng (`lich-su-ghi-so-view.js:12`), nên câu ở đó vẫn `–` tới khi đổi dòng Lịch sử của bảng trên.
 
 Debit note gửi khách không thuộc bảng này: chứng từ giữ hàm riêng (nhóm phẩy, số âm trong ngoặc, số 0 là gạch `–`, thiếu số để trống; `debit-note-v4.js:15-20`, `debit-note-print.js:7`, `debit-note-v4-xlsx.js:15`). Nhóm A sửa các file Sổ khách nhưng không đổi các hàm đó sang `CongNoFormat.money`.
 

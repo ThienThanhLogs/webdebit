@@ -136,6 +136,36 @@ test('Khung VAT: Esc đóng và trả tiêu điểm về nút; chọn được t
   assert.equal(await dialog.isVisible(), true);
 }));
 
+// CHUAN-GIAO-DIEN-01: khung VAT là hộp nhập. Bấm trượt ra nền không đóng; Đóng hay Esc giữ lựa chọn chưa lưu làm nháp của sổ,
+// mở lại thấy "Nháp chưa ghi" và số xem trước; Xóa nháp trả về lựa chọn đang dùng. Không gửi lệnh nào khi chưa bấm Lưu.
+test('Khung VAT: bấm nền không đóng; Đóng, Esc giữ nháp, mở lại có Nháp chưa ghi; Xóa nháp về lựa chọn đang dùng', async () => withPage(async ({ page, world }) => {
+  let dialog = await openDialog(page);
+  assert.equal(await dialog.locator('.vat-draft').count(), 0);
+  await dialog.getByLabel('Trên đơn giá').check();
+  await dialog.locator('.vat-range').waitFor();
+  await dialog.click({ position: { x: 5, y: 5 } });
+  assert.equal(await dialog.isVisible(), true);
+  await dialog.locator('.vat-close').click();
+  await dialog.waitFor({ state: 'hidden' });
+  dialog = await openDialog(page);
+  assert.equal(await dialog.locator('.vat-draft').innerText(), 'Nháp chưa ghi\nXóa nháp');
+  assert.equal(await dialog.getByLabel('Trên đơn giá').isChecked(), true);
+  await dialog.locator('.vat-range').waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  dialog = await openDialog(page);
+  await dialog.locator('.vat-draft').waitFor();
+  await dialog.getByRole('button', { name: 'Xóa nháp' }).click();
+  assert.equal(await dialog.locator('.vat-draft').count(), 0);
+  assert.equal(await dialog.getByLabel('Trên đơn giá').isChecked(), false);
+  await dialog.locator('.vat-close').click();
+  await dialog.waitFor({ state: 'hidden' });
+  dialog = await openDialog(page);
+  assert.equal(await dialog.locator('.vat-draft').count(), 0);
+  await settled(page);
+  assert.deepEqual(saves(world), []);
+}));
+
 test('Debit note của tháng sổ có VAT: ô VAT khóa theo sổ, VAT cả dòng sổ gốc, ACCOUNT STATUS in được', async () => withPage(async ({ page }) => {
   await page.locator('#thang-2026-09 .debit-open').click();
   const dialog = page.locator('.debit-dialog');

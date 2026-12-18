@@ -10,7 +10,7 @@
   let layer = null;
   const attr = value => (typeof CSS !== 'undefined' ? CSS.escape(value) : String(value));
   const splitKey = key => { const at = String(key).indexOf(':'); return [key.slice(0, at), key.slice(at + 1)]; };
-  const money = value => (value == null ? '–' : `${fmt(value)} đ`);
+  const money = value => (value == null ? CongNoFormat.BLANK : `${fmt(value)} đ`);   // fmt: ô tiền chung, số âm "−"
   const day = value => (value ? dateText(value) : '');
 
   // Một dòng của bản GET đang vẽ: tên, ngày (chữ để hiện), số tiền. Không tính gì; null khi dòng không còn.
@@ -235,7 +235,8 @@
   function onClick(event) {
     if (!state) return;
     const by = event.detail === 0 ? 'phím' : 'chuột';
-    if (event.target === layer) { if (!state.saving) close(false, 'Thôi (bấm ra nền)'); return; }
+    // Hộp hỏi (CHUAN-GIAO-DIEN-01): bấm ra nền không làm gì; trả lời bằng Thôi, Esc hay nút làm việc.
+    if (event.target === layer) return;
     if (event.target.closest('.row-ask-no')) { if (!state.saving) close(false, `Thôi (${by})`); return; }
     if (event.target.closest('.row-ask-retry')) { runPreview(); return; }
     if (event.target.closest('.row-ask-yes')) confirm(by);

@@ -79,7 +79,7 @@ test('Đơn giá mang tên Giá trọn gói, Cước tàu ngay sau rồi tới c
 test('Gõ cước tàu bằng số dương: ghi thành khoản trừ; gõ Nội địa: không đổi Thành tiền; DV hải quan máy tự tính', async () => withPage(async ({ page, world }) => {
   await typeInto(page, fee(page, 31, OCEAN), '20000000');
   assert.deepEqual(posts(world, '/api/v7/trips/fees/set').map(body => [body.target, body.fee_type_id, body.amount_vnd]), [[{ trip_id: 31 }, OCEAN, '-20000000']]);
-  assert.equal(await cell(page, 31, 'Cước tàu'), '-20.000.000');
+  assert.equal(await cell(page, 31, 'Cước tàu'), '−20.000.000');
   assert.equal(await cell(page, 31, 'DV hải quan'), '', 'chưa có Nội địa thì chưa tính');
   assert.equal(await cell(page, 31, 'VAT 8%'), '1.600.000');
   assert.equal(await cell(page, 31, 'Thành tiền'), '21.600.000');
@@ -93,7 +93,7 @@ test('Gõ cước tàu bằng số dương: ghi thành khoản trừ; gõ Nội 
   await typeInto(page, fee(page, 31, EXTRA), '1000000');
   assert.equal(await cell(page, 31, 'Thành tiền'), '22.680.000');
   assert.equal(await cell(page, 31, 'DV hải quan'), '6.500.000');
-  assert.deepEqual((await page.locator('tr.subtotal td.fee').allInnerTexts()).map(text => text.trim()), ['-20.000.000', '6.500.000', '13.500.000', '1.000.000', '']);
+  assert.deepEqual((await page.locator('tr.subtotal td.fee').allInnerTexts()).map(text => text.trim()), ['−20.000.000', '6.500.000', '13.500.000', '1.000.000', '']);
   // Số âm gõ vào ô Cước tàu cũng là khoản trừ; ô Nội địa không nhận số âm; xóa trắng là bỏ số.
   await fee(page, 32, 'domestic').click();
   await page.keyboard.type('-5');
@@ -110,7 +110,7 @@ test('Gõ cước tàu bằng số dương: ghi thành khoản trừ; gõ Nội 
   // Lịch sử nói bằng tên cột.
   await page.locator('.page-more summary').click();
   await page.locator('.history-toggle').click();
-  await page.locator('.history-panel', { hasText: 'Chuyến DEMU1000001 · Nội địa: – → 13.500.000' }).waitFor();
+  await page.locator('.history-panel', { hasText: 'Chuyến DEMU1000001 · Nội địa: — → 13.500.000' }).waitFor();
 }, book));
 
 test('Cộng ngang như Excel: các cột nền vàng và VAT cộng lại đúng bằng Thành tiền, ở dòng chuyến và dòng Cộng; Cước tàu cùng nền, cùng màu chữ nhạt với Giá trọn gói', async () => withPage(async ({ page }) => {
@@ -184,7 +184,7 @@ test('Debit note có tên tàu, ETD, ETA (DEBIT-NOTE-08): mỗi container một 
 test('Nội địa cộng cước tàu vượt đơn giá: DV hải quan âm, tô đỏ và nói kiểm lại', async () => withPage(async ({ page }) => {
   await fee(page, 31, OCEAN).waitFor();
   const bad = page.locator('tr[data-row="trip-31"] td.part-bad');
-  assert.equal(await bad.innerText(), '-5.000.000');
+  assert.equal(await bad.innerText(), '−5.000.000');
   assert.match(await bad.getAttribute('title'), /kiểm lại/);
 }, world => { book(world); Object.assign(world.trips[0], { domestic_vnd: '25000000', fee_lines: [{ id: 1, fee_type_id: OCEAN, amount_vnd: '-20000000', note: null }], other_fee_vnd: '-20000000' }); }));
 
@@ -312,9 +312,9 @@ test('Tháng cũ, dòng sổ gốc: gõ được Nội địa, DV hải quan má
     for (const node of copy.querySelectorAll('button, .fee-dash, .fee-plus')) node.remove();
     return copy.textContent.trim();
   }));
-  assert.deepEqual(await texts(), ['65.000.000', '-43.400.000', '', '', '3.029.630', '43.400.000', '', '1.970.370', '70.000.000']);
+  assert.deepEqual(await texts(), ['65.000.000', '−43.400.000', '', '', '3.029.630', '43.400.000', '', '1.970.370', '70.000.000']);
   await typeInto(page, page.locator('td.fee.own[data-fee-target="legacy:61"][data-fee-type="domestic"]'), '15000000');
-  assert.deepEqual(await texts(), ['65.000.000', '-43.400.000', '6.600.000', '15.000.000', '3.029.630', '43.400.000', '', '1.970.370', '70.000.000']);
+  assert.deepEqual(await texts(), ['65.000.000', '−43.400.000', '6.600.000', '15.000.000', '3.029.630', '43.400.000', '', '1.970.370', '70.000.000']);
   assert.deepEqual(posts(world, '/api/v7/legacy/edit').map(({ legacy_row_id, field, value }) => ({ legacy_row_id, field, value })), [{ legacy_row_id: 61, field: 'domestic_vnd', value: '15000000' }]);
   assert.equal(posts(world, '/api/v7/trips/domestic').length, 0);
   // Dòng Cộng có cả hai cột tách giá của dòng sổ gốc; công thức VAT bỏ phần trả hộ.

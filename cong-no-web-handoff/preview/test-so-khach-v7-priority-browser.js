@@ -166,7 +166,7 @@ test('Ưu tiên: số API cạnh phiếu thu, trên cột chuyến; mỗi số t
 }));
 
 test('Ưu tiên: giữ NULL và số âm từ API; không có ☰ ở màn máy tính; đổi khách bằng bàn phím', async () => withPage(async ({ page, world }) => {
-  assert.deepEqual(await page.locator('.month-stats b').allTextContents(), ['–', '–', '–', '-12.345 đ']);
+  assert.deepEqual(await page.locator('.month-stats b').allTextContents(), ['—', '—', '—', '−12.345 đ']);
   assert.equal(await page.locator('.topbar>.nav-toggle:not(.picker-open)').isVisible(), false, 'SO-GON-08 mục 16: màn máy tính không có nút ☰');
   await page.locator('.customer-switch').focus();
   await page.keyboard.press('Enter');
