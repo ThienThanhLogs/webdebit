@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { measure, compare, toBaseline, kindsOf } = require("./check-css-tokens.js");
+const { measure, compare, toBaseline, kindsOf, offBreakpoints } = require("./check-css-tokens.js");
 
 const kinds = (prop, value) => kindsOf({ prop, value });
 
@@ -37,6 +37,49 @@ test("viền một bên: từ 2px thì tính; 1px, 0, transparent không tính",
   assert.deepEqual(kinds("border-left", "1px solid var(--line)"), []);
   assert.deepEqual(kinds("border-right", "0"), []);
   assert.deepEqual(kinds("border-left", "3px solid transparent"), []);
+});
+
+test("điểm gãy: chỉ max-width 760/1100/1599 và min-width 761/1101/1600 tính bằng px là trong bộ", () => {
+  assert.deepEqual(offBreakpoints("(max-width:760px)"), []);
+  assert.deepEqual(offBreakpoints("screen and (min-width: 761px) and (max-width: 1100px)"), []);
+  assert.deepEqual(offBreakpoints("(min-width:1101px) and (max-width:1599px), (min-width:1600px)"), []);
+  assert.deepEqual(offBreakpoints("(max-width:900px)"), ["max-width:900px"]);
+  // Đúng số nhưng sai chiều: max-width:761px gãy lệch 1px so với mọi file khác.
+  assert.deepEqual(offBreakpoints("(max-width:761px)"), ["max-width:761px"]);
+  assert.deepEqual(offBreakpoints("(min-width:760px) and (max-width:1100px)"), ["min-width:760px"]);
+  assert.deepEqual(offBreakpoints("(max-width:47.5em)"), ["max-width:47.5em"]);
+  assert.deepEqual(offBreakpoints("(max-width:760.5px)"), ["max-width:760.5px"]);
+  // Không phải điều kiện bề rộng thì không xét.
+  assert.deepEqual(offBreakpoints("print"), []);
+  assert.deepEqual(offBreakpoints("(prefers-reduced-motion:reduce) and (max-height:500px)"), []);
+});
+
+test("điểm gãy: cú pháp khoảng không lách được luật", () => {
+  assert.deepEqual(offBreakpoints("(width <= 760px)"), []);
+  assert.deepEqual(offBreakpoints("(761px <= width <= 1100px)"), []);
+  assert.deepEqual(offBreakpoints("(width >= 1101px)"), []);
+  assert.deepEqual(offBreakpoints("(width <= 900px)"), ["max-width:900px"]);
+  assert.deepEqual(offBreakpoints("(600px <= width)"), ["min-width:600px"]);
+  assert.deepEqual(offBreakpoints("(width < 761px)"), ["width < 761px"]);
+  // Phép so sánh thường trong JavaScript không phải câu media.
+  assert.deepEqual(offBreakpoints("if (!(width > 0)) width = 1; const low = (whole < width * 0.95 ? -1 : 0);"), []);
+});
+
+test("điểm gãy: đo @media trong CSS và <style>, chuỗi bề rộng trong JavaScript; @container và chú thích không tính", () => {
+  const got = measure([
+    { name: "a.css", text: "@media (max-width:760px){.a{color:var(--ink)}}\n@media (max-width:700px){.a{margin:0}}\n/* @media (max-width:640px){} */\n@container (min-width:24px){.b{margin:0}}" },
+    { name: "p.html", text: "<style>\n@media (min-width:1180px) and (max-width:1279px){.s{margin:0}}\n</style>" },
+    { name: "a-ui.js", text: "const narrow = matchMedia('(max-width: 760px)');\nconst QUERY = '(max-width:900px)';\n/* (max-width:640px) */\nconst calm = matchMedia('(prefers-reduced-motion: reduce)');" },
+    { name: "sach.js", text: "const narrow = () => matchMedia('(max-width: 760px)').matches;" },
+  ]);
+  assert.deepEqual(got["a.css"].counts, { gay: 1 });
+  assert.deepEqual(got["a.css"].places, [{ line: 2, selector: "@media max-width:700px", kind: "gay" }]);
+  assert.deepEqual(got["p.html"].counts, { gay: 2 });
+  assert.deepEqual(got["p.html"].places.map((p) => `${p.line} ${p.selector}`), ["2 @media min-width:1180px", "2 @media max-width:1279px"]);
+  assert.deepEqual(got["a-ui.js"].places, [{ line: 2, selector: "JavaScript max-width:900px", kind: "gay" }]);
+  assert.equal(got["sach.js"], undefined);
+  // File JavaScript chỉ xét điểm gãy: màu viết trong chuỗi không tính là màu của CSS.
+  assert.equal(measure([{ name: "mau.js", text: "el.style.color = '#123456';" }])["mau.js"], undefined);
 });
 
 test("đo cả <style>, style= trong HTML; chú thích không tính", () => {
