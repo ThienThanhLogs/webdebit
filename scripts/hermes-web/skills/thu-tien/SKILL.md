@@ -8,7 +8,7 @@ description: Tiền thu theo tháng, ngày, khách; vì sao số thu khác nhau 
 - Tháng: `bang_thu` `thang`; ngày: `bang_thu` `ngay`; một khách: `tim_khach` → `bang_thu` `khach_id`. Hứa trả, báo chuyển:
   `tim_khach` → `hua_tra`.
 - Bảng thu tính theo **ngày tiền về**: `tong_thang.total_vnd` tổng tiền, `tong_thang.count` số phiếu, `tong_thang.undated_count`
-  phiếu chưa có ngày tiền về (chưa vào tổng). Phiếu đã hủy không tính.
+  phiếu chưa có ngày tiền về (chưa vào tổng). Phiếu đã hủy không tính, nằm ở `phieu_huy` (`so_phieu_huy`); cấn trừ ở `can_tru`.
 - Hình thức thu: thu tiền, cấn trừ (bù trừ khoản khác, không phải tiền về), ứng trước, khác.
 
 Trả lời: "Tháng {t1.thang} thu **{t1.tong_thang.total_vnd}** từ {t1.tong_thang.count} phiếu." Theo ngày: tối đa 10 ngày gần

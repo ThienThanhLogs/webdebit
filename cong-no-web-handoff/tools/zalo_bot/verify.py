@@ -94,7 +94,9 @@ MONTH_FIELDS = frozenset({"thang", "month", "den_thang_no", "thang_no_cu_nhat"})
 # nháp trỏ các trường này bị trả lại "không trích được", Hermes phải viết lại lần hai.
 DATE_FIELDS = frozenset({"thang", "ngay", "tu_ngay", "den_ngay", "den_thang_no", "tra_lan_cuoi", "chuyen_gan_nhat", "thang_no_cu_nhat", "luc",
                          "as_of", "month", "date", "day", "at", "checked_at", "finished_at", "started_at", "last", "next",
-                         "started", "ended", "valid_from", "valid_to"})
+                         "started", "ended", "valid_from", "valid_to",
+                         # ngày hủy phiếu thu (`bang_thu` `phieu_huy`, `so_khach_thang`): audit bot 18/12/2026
+                         "voided_on"})
 # Số đếm API đặt tên tiếng Anh (`tong_quan` hôm nay: chuyến, phiếu, phiếu hủy; `bang_thu` tháng: số khách trả). 7/12/2026: bản nháp
 # trỏ `tong_thang.customers`, `hom_nay.trips` bị trả lại "không trích được", Hermes phải viết lại lần hai. Số chuyến theo booking, Sheet,
 # web, số thiếu, số việc của Báo cáo tháng (`bao_cao_thang` `tong.ALL.web`): 11/12/2026 bộ chấm thấy bot không nói được số chuyến tháng.

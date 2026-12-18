@@ -428,6 +428,54 @@ class ToolTests(unittest.TestCase):
         self.assertTrue(day["link"].endswith("/bang-thu.html?month=2026-11&ngay=2026-11-02"))
         mine, _ = self.run_tool("bang_thu", {"thang": "2026-11", "khach_id": 7})
         self.assertEqual(len(mine["phieu_cua_khach"]), 1)
+        for result in (day, mine):   # API không gửi phần phiếu hủy, cấn trừ: bot không nói có hay không
+            self.assertFalse({"so_phieu_huy", "phieu_huy", "so_can_tru", "can_tru"} & set(result))
+
+    def test_receipt_book_tells_voided_offset_and_undated_receipts_like_the_page(self):
+        """Audit bot 18/12/2026: ngày có 2 phiếu tính tiền và 1 phiếu đã hủy, Bảng thu ghi cả ba mà công cụ chỉ đưa 2 phiếu, bot đáp
+        "bảng không ghi phiếu hủy". Phiếu hủy theo ngày thu ghi trên phiếu như trang (BT-02); lý do hủy gõ tay không gửi (Q5)."""
+        paid = {"source": "web", "customer_id": 7, "name": "KHACH A - SR", "method": "THU TIỀN"}
+        book = {"as_of": "2026-11-22", "summary": {"total_vnd": "70000", "count": 2, "undated_vnd": "9000", "undated_count": 1},
+                "days": [{"date": "2026-11-16", "total_vnd": "70000", "count": 2, "rows": [
+                    {**paid, "pid": 11, "date": "2026-11-16", "amount_vnd": "40000"},
+                    {**paid, "pid": 12, "customer_id": 9, "name": "KHACH B", "date": "2026-11-16", "amount_vnd": "30000"}]}],
+                "undated": [{**paid, "pid": None, "source": "sheet", "date": None, "amount_vnd": "9000"},
+                            {**paid, "pid": None, "source": "sheet", "customer_id": 9, "name": "KHACH B", "date": None, "amount_vnd": "1"}],
+                "voided": [{"pid": 13, "customer_id": 7, "name": "KHACH A - SR", "date": "2026-11-16", "amount_vnd": "25000",
+                            "voided_on": "2026-11-17", "void_reason": "gõ nhầm, gọi 0901 234 567"},
+                           {"pid": 14, "customer_id": 9, "name": "KHACH B", "date": "2026-11-03", "amount_vnd": "8000",
+                            "voided_on": "2026-11-04", "void_reason": None}],
+                "offsets": [{"id": 4, "date": "2026-11-16", "amount_vnd": "5000", "source_customer_id": 7, "source_name": "KHACH A - SR",
+                             "target_customer_id": 8, "target_name": "KHACH A2"},
+                            {"id": 5, "date": "2026-11-09", "amount_vnd": "6000", "source_customer_id": 9, "source_name": "KHACH B",
+                             "target_customer_id": 8, "target_name": "KHACH A2"}]}
+        with mock.patch.dict(DATA, {"/api/v7/receipt-book?month=2026-11-01": book}):
+            day, _ = self.run_tool("bang_thu", {"thang": "2026-11", "ngay": "2026-11-16"})
+            quiet, _ = self.run_tool("bang_thu", {"thang": "2026-11", "ngay": "2026-11-20"})
+            mine, _ = self.run_tool("bang_thu", {"thang": "2026-11", "khach_id": 7})
+            month, _ = self.run_tool("bang_thu", {"thang": "2026-11"})
+        void_a = {"pid": 13, "customer_id": 7, "name": "Khách A", "date": "2026-11-16", "amount_vnd": "25000", "voided_on": "2026-11-17"}
+        offset_a = {"id": 4, "date": "2026-11-16", "amount_vnd": "5000",
+                    "tu": {"customer_id": 7, "name": "Khách A"}, "sang": {"customer_id": 8, "name": "KHACH A2"}}
+        self.assertEqual((day["ngay"]["count"], len(day["ngay"]["rows"])), (2, 2))
+        self.assertEqual((day["so_phieu_huy"], day["phieu_huy"]), (1, [void_a]), "phiếu hủy của ngày theo ngày thu trên phiếu")
+        self.assertEqual((day["so_can_tru"], day["can_tru"]), (1, [offset_a]))
+        self.assertNotIn("phieu_chua_ro_ngay", day)
+        # Ngày không có gì: số đếm 0 là "không có", khác với thiếu khóa là "bot không đọc được".
+        self.assertEqual((quiet["ngay"]["rows"], quiet["so_phieu_huy"], quiet["phieu_huy"], quiet["so_can_tru"]), ([], 0, [], 0))
+        self.assertEqual((mine["so_phieu_huy"], mine["phieu_huy"], mine["can_tru"]), (1, [void_a], [offset_a]))
+        self.assertEqual([row["amount_vnd"] for row in mine["phieu_chua_ro_ngay"]], ["9000"], "phiếu không rõ ngày của đúng khách đó")
+        self.assertEqual((month["so_phieu_huy"], [row["pid"] for row in month["phieu_huy"]], month["so_can_tru"]), (2, [13, 14], 2))
+        self.assertNotIn("phieu_chua_ro_ngay", month, "cả tháng thì số đếm và tổng đã ở tong_thang")
+        self.assertEqual(month["tong_thang"]["undated_count"], 1)
+        text = json.dumps([day, mine, month], ensure_ascii=False)
+        for secret in ("gõ nhầm", "0901", "void_reason"):
+            self.assertNotIn(secret, text)
+        for words in ("phieu_huy", "so_phieu_huy", "can_tru"):
+            self.assertIn(words, day["ghi_chu_bot"])
+        # Bot trích được ngày hủy và số phiếu hủy bằng chỗ trống (bộ kiểm số).
+        self.assertEqual(verify.fill("{t1.so_phieu_huy} phiếu đã hủy, hủy ngày {t1.phieu_huy.0.voided_on}", [day])[0],
+                         "1 phiếu đã hủy, hủy ngày 17/11/2026")
 
     def test_last_chat_gives_times_only(self):
         result, error = self.run_tool("lan_cuoi_noi_chuyen", {"ten": "Khách A"})

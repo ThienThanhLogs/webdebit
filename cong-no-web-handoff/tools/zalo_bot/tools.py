@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo
 
 from . import bang_gia as price_rows
 from . import (
+    bang_thu_ngoai_tong,
     cach_ghi,
     chon_so,
     dem_theo,
@@ -71,7 +72,7 @@ KEEP = {
     "lich_su_so": frozenset({"counterparty_customer_id", "counterparty_name", "actor_name"}) | EVENT_SHAPE | TRIP_TEXT,
     "bang_gia": frozenset({"valid_from", "valid_to", "rates", "tier", "location", "destination", "any_destination", "trip_id",
                            "from_table", "ready", "differs", "lookup", "reason"}) | TRIP_TEXT,
-    "bang_thu": frozenset({"customers", "undated_count", "today_count", "has_sheet", "rows", "name", "book_month", "source", "method"}),
+    "bang_thu": frozenset({"customers", "undated_count", "today_count", "has_sheet", "rows", "name", "book_month", "source", "method", "voided_on", "tu", "sang"}),
     "hua_tra": frozenset({"on_date", "message_at", "created_at", "created_on", "cancelled_at", "receipt_pid", "actor_name"}),
     "bao_cao_thang": frozenset({"BIEN", "BO", "ALL", "booking", "sheet", "web", "thieu", "khong_booking", "lech_ngay", "khong_ngay",
                                 "chep", "ngoai", "chi_web", "web_thieu", "web_chua", "thieu_web", "issues", "name", "book_id",
@@ -568,9 +569,7 @@ def bang_gia(ctx: Context, args: dict) -> dict:
 def bang_thu(ctx: Context, args: dict) -> dict:
     month = _pattern(args, "thang", MONTH) or _vn_today(ctx).strftime("%Y-%m")
     day = _pattern(args, "ngay", DAY)
-    customer = args.get("khach_id")
-    if customer is not None:
-        customer = _customer_id(args)
+    customer = _customer_id(args) if args.get("khach_id") is not None else None
     data = ctx.get("receipt_book", month=f"{month}-01")
     days = [row for row in data.get("days", []) if isinstance(row, dict)]
     out = {**ctx.stamp("Bảng thu", f"/bang-thu.html?month={month}" + (f"&ngay={day}" if day else ""), data), "thang": month,
@@ -584,7 +583,8 @@ def bang_thu(ctx: Context, args: dict) -> dict:
                                          "bang_thu")
     else:
         out["theo_ngay"] = [{"date": d.get("date"), "total_vnd": d.get("total_vnd"), "so_phieu": len(d.get("rows", []))} for d in days]
-    return out
+    extra, notes = bang_thu_ngoai_tong.parts(data, day, customer)   # phiếu hủy, cấn trừ, phiếu chưa rõ ngày như trang ghi
+    return {**out, **{key: compact(value, "bang_thu") for key, value in extra.items()}, "ghi_chu_bot": ". ".join([out["ghi_chu_bot"], *notes])}
 
 
 def hua_tra(ctx: Context, args: dict) -> dict:
@@ -1119,7 +1119,7 @@ TOOLS: tuple[Tool, ...] = (
          {**ID_PARAM, "toi_da": {"type": "integer", "minimum": 1, "maximum": 40},
           "bo_qua": {"type": "integer", "minimum": 0, "maximum": 999999},
           "phien_du_lieu": {"type": "string", "description": "Mã bản dữ liệu từ kết quả trước, bắt buộc khi xem tiếp."}}, ("khach_id",), bang_gia),
-    Tool("bang_thu", "Tiền thu theo ngày tiền về: tổng tháng, một ngày, hoặc phiếu của một khách trong tháng (trang Bảng thu).",
+    Tool("bang_thu", "Tiền thu theo ngày tiền về: tổng tháng, một ngày, hoặc phiếu của một khách trong tháng (trang Bảng thu). Kèm phiếu đã hủy (so_phieu_huy, phieu_huy) và cấn trừ (can_tru) của đúng ngày, khách hay tháng đó.",
          {"thang": MONTH_PARAM, "ngay": DAY_PARAM, **ID_PARAM}, (), bang_thu),
     Tool("hua_tra", "Một khách hứa trả khi nào, đã báo chuyển chưa, hứa có giữ không (`status` kept giữ, missed lỡ hẹn, pending "
          "chưa tới hẹn); `hua_lo_hen` là các lời hứa đã lỡ hẹn, mỗi dòng có tên khách. Chỉ tra từng khách.",
