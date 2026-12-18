@@ -324,9 +324,12 @@
   }
   function barPart(book) {
     const views = VIEWS.map(view => `<button type="button" class="view" id="view-${view.id}" data-view="${view.id}" aria-pressed="${state.view === view.id}"${tipAttr([view.label, view.tip])}>${view.icon}${esc(view.label)}</button>`).join('');
+    // Điện thoại (≤760px): năm nút không vừa một hàng, vuốt ngang thì người dùng không thấy hai cách sau (kiểm thử 18/12/2026, BT-1);
+    // thay bằng ô chọn ghi cách đang xem, vẫn một hàng như DIEN-THOAI-SEP-01.
+    const pick = `<label class="view-pick"><span>Xem</span><select id="view-pick" aria-label="Cách xem">${VIEWS.map(view => `<option value="${view.id}"${state.view === view.id ? ' selected' : ''}>${esc(view.label)}</option>`).join('')}</select></label>`;
     const filter = state.coms && state.view !== YEAR_VIEW ? `<label class="com-pick" id="com-pick">${ICON.funnel}<span class="sr-only">Mặt hàng</span><select id="com-filter" aria-label="Lọc theo mặt hàng">`
       + `<option value="">Mọi mặt hàng</option>${state.options.map(key => `<option value="${esc(key)}"${key === state.com ? ' selected' : ''}>${esc(key)}</option>`).join('')}</select></label>` : state.view === YEAR_VIEW ? yearScope(book) : '';
-    return `<div class="list-bar"><div class="views" role="group" aria-label="Cách xem">${views}</div>${filter}</div>`;
+    return `<div class="list-bar"><div class="views" role="group" aria-label="Cách xem">${views}</div>${pick}${filter}</div>`;
   }
 
   // ---- Chân bảng ----
@@ -537,6 +540,7 @@
   page.addEventListener('change', event => {
     if (event.target.id === 'month-pick') showMonth(event.target.value);
     if (event.target.id === 'com-filter') { state.com = event.target.value || null; forget(); syncAddress(); paint(); }
+    if (event.target.id === 'view-pick') { state.view = event.target.value; forget(); syncAddress(); paint(); $('view-pick')?.focus(); }
   });
   $('error').addEventListener('click', event => { if (event.target.id === 'retry') load(); });
   $('refresh-data').addEventListener('click', load);
@@ -552,5 +556,5 @@
 
   load();
   // Ô chọn đang mở thì không vẽ lại, tránh đóng mất danh sách đang chọn.
-  setInterval(() => { if (!document.hidden && !['month-pick', 'com-filter'].includes(document.activeElement?.id)) load(); }, 60_000);
+  setInterval(() => { if (!document.hidden && !['month-pick', 'com-filter', 'view-pick'].includes(document.activeElement?.id)) load(); }, 60_000);
 })();

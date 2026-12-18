@@ -87,6 +87,8 @@ button.today-card[aria-pressed="true"]{border-color:var(--blue)}
 .year-scope{margin-left:auto;padding-right:6px;color:var(--ink-m)}
 .year-scope b{color:var(--ink-1);font-weight:600}
 .com-pick select{height:36px;border:0;background:transparent;color:var(--ink-1);cursor:pointer}
+.view-pick{display:none;align-items:center;gap:6px;height:40px;padding:0 4px 0 10px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-m)}
+.view-pick select{height:40px;margin:-1px 0;border:0;background:transparent;color:var(--ink-1);font-weight:600;cursor:pointer}
 
 .thu{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
 .thu th,.thu td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -196,9 +198,9 @@ tr.current td{background:#eef3f9}
   .sub td:empty{display:none}
   .thu .c-note,.thu .c-debt,.thu .c-share,.thu .c-last,.thu .c-go,.thu .c-count,.by-day .note,.by-day .debt,.go,.td-share,.when,.td-count,.group-head td:empty{display:none}
   .thu .c-amt,.thu .c-und{width:132px}
-  /* DIEN-THOAI-SEP-01: năm cách xem trên một hàng, vuốt ngang trong hàng thay vì chiếm ba dòng. */
-  .views{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  .views>*{flex:none}
+  /* DIEN-THOAI-SEP-01: năm cách xem trên một hàng, không chiếm ba dòng; từ kiểm thử 18/12/2026 (BT-1) là ô chọn thay cho hàng nút vuốt ngang. */
+  .views{display:none}
+  .view-pick{display:inline-flex}
   .thu .c-month{width:90px}
   .thu .c-who{width:auto}
   .by-year th:nth-child(2),.by-year td:nth-child(2){display:none}

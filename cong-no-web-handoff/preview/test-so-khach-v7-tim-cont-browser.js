@@ -37,6 +37,13 @@ test('hộp đổi khách: gõ số cont thì có khối Số cont dưới các 
   assert.equal(await hit.getAttribute('href'), '/so-khach-v7-live.html?customer=1&month=2026-09&cont=DEMU1234567');
   assert.deepEqual(world.contReads, ['demu12']);
   assert.equal(await page.locator('#customer-list .customer-group').filter({ hasText: 'Số cont (1)' }).count(), 1);
+  // Không khách nào khớp "demu12" nhưng có một chuyến: vùng đếm (role=status) báo số chuyến, không báo "Không tìm thấy" (kiểm thử 18/12/2026, SK-1).
+  assert.equal(await page.locator('#customer-count').getAttribute('role'), 'status');
+  assert.equal(await page.locator('#customer-count').innerText(), 'Tìm thấy 1 container');
+  world.containers = { query: 'DEMU99', more: false, items: [] };
+  await search.fill('demu99');
+  await page.locator('#customer-list .customer-group').filter({ hasText: 'Không có chuyến nào' }).waitFor();
+  assert.equal(await page.locator('#customer-count').innerText(), 'Không tìm thấy khách');
 }));
 
 test('mở từ nút mở đúng chỗ của Hỏi đáp (?chuyen=, HOI-LAM-01 mục 4): tô đúng chuyến theo mã, không tô dòng cùng cont; bỏ đánh dấu xóa ?chuyen=', async () => withPage(async ({ page }) => {

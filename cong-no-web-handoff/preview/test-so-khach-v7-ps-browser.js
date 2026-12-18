@@ -140,6 +140,32 @@ test('Xem danh sách: mọi câu trong một bảng, trả lời từng dòng t�
   const box = await list.boundingBox();
   assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height && box.x + box.width <= page.viewportSize().width, `danh sách nằm trọn trong màn ${JSON.stringify(box)}`);
   await shot('ps-danh-sach');
+  // Kiểm thử 18/12/2026 (SK-4): danh sách đang mở mà co cửa sổ còn cỡ điện thoại thì mỗi câu là một thẻ đủ hai nút, không câu nào bị ép.
+  const wide = page.viewportSize();
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    // Danh sách đặt chỗ trong sự kiện resize (so-khach-v7-ps-ui.js); máy CI chậm hơn PC (CI đỏ 18/12/2026): chờ trang nhận cỡ mới và hai
+    // khung hình, rồi đo mọi thứ trong một lần đọc để không đọc lẫn giữa hai lần vẽ.
+    await page.waitForFunction(w => innerWidth === w, width);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const seen = await list.evaluate(node => {
+      const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, width: r.width, height: r.height }; };
+      return { panel: box(node), rows: [...node.querySelectorAll('tbody tr')].map(row => ({ ask: box(row.querySelectorAll('td')[1]),
+        buttons: [...row.querySelectorAll('.ps-list-actions button')].map(button => ({ text: button.textContent, ...box(button), cut: button.scrollWidth > button.clientWidth })) })) };
+    });
+    const { panel } = seen;
+    assert.ok(panel.x >= 0 && panel.x + panel.width <= width, `${width}px danh sách trong màn ${JSON.stringify(panel)}`);
+    assert.equal(seen.rows.length, 3);
+    for (const row of seen.rows) {
+      assert.ok(row.ask.width >= panel.width - 40, `${width}px câu hỏi rộng ${row.ask.width}`);
+      for (const box of row.buttons) {
+        assert.ok(box.x >= panel.x && box.x + box.width <= panel.x + panel.width && box.height >= 40, `${width}px nút ${box.text} ${JSON.stringify(box)}`);
+        assert.equal(box.cut, false, `${width}px nút ${box.text} cắt chữ`);
+      }
+    }
+  }
+  await shot('ps-danh-sach-hep');
+  await page.setViewportSize(wide);
   // Mỗi dòng chỉ trả lời đúng câu của nó; con trỏ sang dòng kế chứ không vào nút, để Enter thừa không trả lời luôn câu sau.
   await rows.nth(1).locator('.ps-keep').click();
   await page.waitForFunction(() => document.querySelectorAll('.ps-asks tbody tr').length === 2);

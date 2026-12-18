@@ -492,14 +492,26 @@ test('Bảng thu: tiêu đề cột không bị cắt chữ ở mọi tab, kể 
   }
 }));
 
-test('Bảng thu: màn hẹp không cuộn cả trang', () => withPage({ book: byMonth, search: '?month=2026-07' }, async page => {
+test('Bảng thu: màn hẹp không cuộn cả trang; cách xem là ô chọn ghi cách đang xem, không còn hàng nút vuốt ngang (kiểm thử 18/12/2026, BT-1)', () => withPage({ book: byMonth, search: '?month=2026-07' }, async page => {
   await page.locator('tr.pay').first().waitFor();
-  await page.setViewportSize({ width: 420, height: 800 });
-  for (const view of ['ngay', 'khach', 'mat-hang', 'thang-no', '12-thang']) {
-    await page.locator(`#view-${view}`).click();
-    const size = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
-    assert.ok(size.scroll <= size.client, `cuộn ngang ở ${view}: ${JSON.stringify(size)}`);
+  for (const width of [420, 390, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.equal(await page.locator('.views').isVisible(), false, `${width}px`);
+    const pick = page.locator('#view-pick');
+    const box = await pick.boundingBox();
+    assert.ok(box && box.height >= 36 && box.x + box.width <= width, `${width}px ô chọn ${JSON.stringify(box)}`);
+    for (const view of ['ngay', 'khach', 'mat-hang', 'thang-no', '12-thang']) {
+      await pick.selectOption(view);
+      await page.locator(`#view-${view}[aria-pressed="true"]`).waitFor({ state: 'attached' });
+      assert.equal(await page.locator('#view-pick').inputValue(), view);
+      assert.match(page.url(), view === 'ngay' ? /^(?!.*xem=)/ : new RegExp(`xem=${view}`));
+      const size = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+      assert.ok(size.scroll <= size.client, `${width}px cuộn ngang ở ${view}: ${JSON.stringify(size)}`);
+    }
   }
+  await page.setViewportSize({ width: 1265, height: 560 });
+  assert.equal(await page.locator('#view-pick').isVisible(), false);
+  assert.equal(await page.locator('#view-khach').isVisible(), true);
 }));
 
 test('Bảng thu: đổi tab không tải lại dữ liệu; tải lại khi đổi tháng', () => {
