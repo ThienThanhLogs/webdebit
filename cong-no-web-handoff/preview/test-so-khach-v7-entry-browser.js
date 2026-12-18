@@ -33,7 +33,7 @@ test('Ghi phiếu thu: một nút ở đầu sổ, Enter ra bước xem lại (c
   const review = drawer(page).locator('.entry-review');
   await review.waitFor();
   const text = await review.innerText();
-  assert.match(text, new RegExp(`Ghi phiếu 50\\.000\\.000 đ · Thu tiền · ngày ${today.replace(/\//g, '\\/')}, nằm ở tháng ${thisMonth.replace('/', '\\/')}\\.`));
+  assert.ok(text.includes(`Ghi phiếu 50.000.000 đ · Thu tiền · ngày ${today}, nằm ở tháng ${thisMonth}.`), text);
   assert.match(text, /Tổng còn nợ: 1\.250\.000\.000 đ → 1\.200\.000\.000 đ\./);
   assert.match(text, /Ghi chú: CK 123/);
   assert.match(text, /Phần trừ nợ từng tháng hiện ngay sau khi ghi/);
