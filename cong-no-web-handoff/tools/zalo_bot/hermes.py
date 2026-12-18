@@ -35,6 +35,7 @@ from . import (
     loi_dan,
     man_truoc,
     model,
+    nguon_dan,
     tools,
     tra_truoc,
     verify,
@@ -373,7 +374,7 @@ class HermesAnswerer:
                 out.footer, out.problems = tail, problems
                 out.man, out.screen_args = (held.man, held.man_args) if held is not None else (None, None)
                 out.viec = list(held.viec) if held is not None else []
-                out.mo_them = list(held.mo_them) if held is not None else []
+                out.mo_them = (list(held.mo_them) if held is not None else []) or nguon_dan.opens(listed, draft)
                 return out
             out.problems = problems
             if retried or not session_id:

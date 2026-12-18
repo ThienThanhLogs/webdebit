@@ -28,7 +28,7 @@ from typing import Any
 
 import v7_office_mcp
 
-from . import man, man_co_san, mo_cho, model, phieu_nhap, tools
+from . import calc, man, man_co_san, mo_cho, model, phieu_nhap, tools
 
 SERVER = {"name": "webdebit-so-web", "version": "1"}
 TICKET = re.compile(r"^[0-9a-f]{16}$")
@@ -116,7 +116,7 @@ class Sessions:
         if session.text_only and name in WEB_ONLY:
             return dict(NOT_HERE)   # không tính vào số lần tra
         with session.lock:
-            session.calls += 1
+            session.calls += name != calc.NAME   # phép tính không ăn lần tra (trần riêng ở calc.py)
             session.tools.append(name)
             if name == man.NAME:
                 built, reply = model.run_screen(args, session.results, session.calls)
