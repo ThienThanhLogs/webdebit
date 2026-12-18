@@ -134,7 +134,9 @@ test('Tổng quan DASH-05: dải đầu, 5 ô hạn trả, thu tháng, chip mứ
     ['Tất cả', 'Rủi ro cao 2 850 triệu', 'Theo dõi 1 950 triệu', 'Không quá hạn 1']);
   // DB-03 (audit 17/12/2026): luật xếp nhóm đọc được bằng chạm hay bàn phím, không phải rê vào từng chip.
   await page.locator('#how').focus();
-  assert.match(await page.locator('#tip').innerText(), /^Cách xếp nhóm\s+Rủi ro cao: có quá hạn và: quá hạn từ 3 tháng[\s\S]*Theo dõi: có quá hạn, chưa tới mức rủi ro cao\s+Không quá hạn: không có nợ quá hạn$/);
+  // Kiểm thử 18/12/2026 (TQ-5): ba dấu hiệu của Rủi ro cao mỗi cái một dòng.
+  assert.deepEqual(await page.locator('#tip > *').allInnerTexts(), ['Cách xếp nhóm', 'Rủi ro cao: đã quá hạn và có ít nhất một dấu hiệu:', '• quá hạn từ 3 tháng',
+    '• trên 60 ngày chưa trả', '• trên 90 ngày không đi hàng', 'Theo dõi: có quá hạn, chưa tới mức rủi ro cao', 'Không quá hạn: không có nợ quá hạn']);
   assert.equal(await page.locator('#chips .rchip.all').getAttribute('aria-pressed'), 'true');
   // Bảng: xếp theo tiền quá hạn; quá hạn 0 là "–". KHACH-THANG-02: ô lần trả / chuyến gần nhất ghi "… trước" (quá 90 ngày đếm tháng),
   // null là "chưa có"; ngày cụ thể ở chú thích; chú giải màu hiện sẵn dưới bảng.
@@ -585,6 +587,17 @@ test('AUDIT-UX-1217: điện thoại: mọi số của thẻ Còn phải thu cù
   assert.equal(await page.locator('.scope-tag:visible, .rchip.tier-x:visible').count(), 0, 'phạm vi không nhắc lại ở từng khối');
   await page.evaluate(() => scrollTo(0, 600));
   assert.equal(await strip.evaluate(node => node.getBoundingClientRect().top), 0);
+  // Kiểm thử 18/12/2026 (TQ-2): ba lọc ở 360px thì dải xuống dòng, viên nào cũng thấy đủ tên và dấu ✕, không phải kéo ngang.
+  const com = page.locator('.com-line:not(.none)').first(), comName = await com.getAttribute('data-com');
+  await com.click();
+  await page.setViewportSize({ width: 360, height: 844 });
+  assert.deepEqual(await strip.locator('button').allInnerTexts(), [comName, 'Rủi ro cao', 'Quá hạn 3–6 tháng', 'Bỏ hết']);
+  assert.deepEqual(await strip.evaluate(node => {
+    const edge = node.getBoundingClientRect();
+    return { wide: node.scrollWidth - node.clientWidth, out: [...node.children].filter(el => el.getBoundingClientRect().right > edge.right - 15.5).map(el => el.textContent) };
+  }), { wide: 0, out: [] });
+  await strip.getByRole('button', { name: `Bỏ lọc ${comName}` }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
   await strip.getByRole('button', { name: 'Bỏ lọc Rủi ro cao' }).click();
   assert.deepEqual(await strip.locator('button').allInnerTexts(), ['Quá hạn 3–6 tháng']);
   assert.equal(await page.evaluate(() => location.search), '?han=3');
