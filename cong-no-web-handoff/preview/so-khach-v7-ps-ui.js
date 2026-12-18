@@ -210,11 +210,11 @@
       + `<div class="ps-pop-body">${items.map(popItem).join('')}</div><button type="button" class="ps-close ps-pop-close" aria-label="Đóng">${CLOSE}</button></div>`);
     placePop();
   }
-  // Bảng rộng hơn khung thì cột Khác nằm dưới cột Thành tiền đang ghim: cuộn ngang vừa đủ để thấy ô.
+  // Bảng rộng hơn khung thì cột Khác nằm dưới cột Thành tiền đang ghim: cuộn ngang vừa đủ để thấy trọn ô, cột sau vẫn khuất hẳn.
   function uncover(mark) {
     const box = mark?.closest('.trip-body-scroll');
     if (!box) return;
-    const over = mark.getBoundingClientRect().right + 8 - mark.closest('tr').lastElementChild.getBoundingClientRect().left;
+    const over = mark.closest('td').getBoundingClientRect().right - mark.closest('tr').lastElementChild.getBoundingClientRect().left;
     if (over > 0) box.scrollLeft += over;
   }
   // Tiêu điểm vào chính hộp (SO-DOI-SOAT-01): hộp có thể tự mở từ Việc cần làm, Enter hay phím cách gõ theo đà không được trả lời thay.

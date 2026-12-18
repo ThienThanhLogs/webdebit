@@ -36,11 +36,33 @@ test('vượt mốc ít: cột phí cần ít được trước, Tuyến và Shi
 
 test('thiếu chỗ (1280 nhiều cột): Tuyến nhường tới 110, Shipper giữ 90 (SO-GON-08 mục 20, gói 8)', () => {
   assert.deepEqual(C.spread(base, { fit: sum(base) - 30, route: 5, shipper: 3, fees }).slice(3, 6), [100, 92, 110]);
-  assert.deepEqual(C.spread(base, { fit: sum(base) - 60, route: 5, shipper: 3, fees }).slice(3, 6), [C.SHIPPER_MIN, 92, 110]);
   // Thiếu nhiều hơn chỗ hai cột nhường được: Shipper vẫn 90 (trước bị ép tới 70, chữ chủ hàng thành "…"); bảng cuộn ngang.
   const tight = C.spread(base, { fit: sum(base) - 200, route: 5, shipper: 3, fees });
-  assert.deepEqual(tight.slice(3, 7), [90, 92, 110, 116]);
+  assert.deepEqual([tight[3], tight[4], tight[6]], [C.SHIPPER_MIN, 92, 116]);
   assert.ok(sum(tight) > sum(base) - 200);
+});
+
+test('bảng rộng hơn khung: khi chưa cuộn, mép cột ghim trùng mép một cột, không cột nào hiện nửa con số (SO-GON-08 mục 31)', () => {
+  const least = sum(base) - 40;   // Tuyến đã nhường tới 110, Shipper còn 90
+  for (let fit = 800; fit < least; fit += 13) {
+    const wide = C.spread(base, { fit, route: 5, shipper: 3, fees });
+    const edges = wide.map((_, index) => sum(wide.slice(0, index + 1)));
+    assert.ok(edges.includes(fit - wide.at(-1)), `${fit}: ${wide.join()}`);
+    assert.ok(wide[5] >= 110 && wide[5] < 110 + 116, `Tuyến ${wide[5]}`);
+  }
+  // Khung hẹp tới mức Tuyến còn chưa hiện trọn: chỉ chữ bị che, giữ 110.
+  assert.equal(C.spread(base, { fit: 650, route: 5, shipper: 3, fees })[5], 110);
+});
+
+test('tháng có tuyến dài: Tuyến rộng tới khi hiện đủ, trần 420; tuyến ngắn vẫn theo trần 300', () => {
+  const few = [48, 116, 72, 92, 150, 116, 100, 100, 100, 100, 104, 160];
+  const route = need => C.spread(few, { fit: 1500, route: 4, routeNeed: need })[4];
+  assert.ok(route(0) >= C.ROUTE_MAX && route(0) < 330);
+  assert.equal(route(250), route(0));
+  assert.ok(route(380) >= 380);
+  assert.equal(route(900), route(C.ROUTE_LONG));
+  assert.equal(sum(C.spread(few, { fit: 1500, route: 4, routeNeed: 380 })), 1500);
+  assert.equal(C.routeWidth([['Nơi A', 'Nơi B']], 'Segoe UI'), 0, 'ngoài trình duyệt không đo được chữ');
 });
 
 test('chưa đo được vùng sổ hoặc sổ không có Shipper', () => {

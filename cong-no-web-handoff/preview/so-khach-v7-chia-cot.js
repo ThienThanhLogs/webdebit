@@ -8,10 +8,12 @@
  * Phần rộng hơn mốc (màn rộng) chia theo thứ tự:
  *   1. Cột phí riêng: được trước, tới khi tên loại phí nằm trên một dòng. Cột cần ít được trước, để nhiều tên vừa một dòng nhất.
  *   2. Tuyến và Shipper tới mức trần, để chúng không ăn hết chỗ dư.
- *   3. Phần còn lại chia đều cho mọi cột trừ STT; phần lẻ cho Tuyến. */
+ *   3. Phần còn lại chia đều cho mọi cột trừ STT; phần lẻ cho Tuyến.
+ * Trần của Tuyến là ROUTE_MAX, tháng có tuyến dài hơn thì theo tuyến đó, tới ROUTE_LONG (SO-GON-08 mục 31). */
 const SoKhachV7ChiaCot = (() => {
   'use strict';
   const ROUTE_MAX = 300;
+  const ROUTE_LONG = 420;
   const SHIPPER_MAX = 240;
   const SHIPPER_MIN = 90;
   const RECON_ROUTE_MIN = 100;
@@ -21,11 +23,12 @@ const SoKhachV7ChiaCot = (() => {
 
   /**
    * @param {number[]} base bề ngang tối thiểu của từng cột
-   * @param {{ fit: number, route: number, shipper?: number, fees?: Array<{ index: number, need: number }> }} opts
+   * @param {{ fit: number, route: number, shipper?: number, fees?: Array<{ index: number, need: number }>, routeNeed?: number }} opts
    *   fit: bề ngang dành cho các cột (vùng sổ trừ lề); 0 khi chưa đo được. fees: cột phí riêng và bề ngang cần cho tên một dòng.
+   *   routeNeed: bề ngang để tuyến dài nhất của tháng hiện đủ (routeWidth).
    * @returns {number[]}
    */
-  function spread(base, { fit, route, shipper = -1, fees = [] }) {
+  function spread(base, { fit, route, shipper = -1, fees = [], routeNeed = 0 }) {
     const wide = base.slice();
     const total = () => wide.reduce((sum, value) => sum + value, 0);
     const spare = Math.floor(fit) - total();
@@ -39,6 +42,7 @@ const SoKhachV7ChiaCot = (() => {
         const fromRoute = Math.min(-spare, wide[route] - 110);
         wide[route] -= fromRoute;
         if (shipper >= 0) wide[shipper] -= Math.max(0, Math.min(-spare - fromRoute, wide[shipper] - SHIPPER_MIN));
+        if (total() > Math.floor(fit)) wide[route] += gapBeforePin(wide, Math.floor(fit), route);
       }
       return wide;
     }
@@ -55,7 +59,7 @@ const SoKhachV7ChiaCot = (() => {
       wide[fee.index] += give;
       rest -= give;
     }
-    const routeRoom = Math.max(0, ROUTE_MAX - wide[route]);
+    const routeRoom = Math.max(0, routeCap(routeNeed) - wide[route]);
     const shipperRoom = shipper >= 0 ? Math.max(0, SHIPPER_MAX - wide[shipper]) : 0;
     const pair = Math.min(rest, routeRoom + shipperRoom);
     let toShipper = shipper >= 0 ? Math.min(shipperRoom, pair, Math.floor(pair / 2.4 + 10)) : 0;
@@ -72,14 +76,24 @@ const SoKhachV7ChiaCot = (() => {
     return wide;
   }
 
+  const routeCap = need => Math.max(ROUTE_MAX, Math.min(ROUTE_LONG, Math.ceil(need)));
+  /** Bảng rộng hơn khung (cột cuối ghim bên phải): chỗ hở giữa cột cuối cùng hiện trọn và cột ghim khi chưa cuộn. Cho Tuyến phần này
+   *  thì cột đứng sau nằm hẳn dưới cột ghim, không hiện nửa con số. Tuyến chưa hiện trọn thì 0. */
+  function gapBeforePin(wide, fit, route) {
+    const room = fit - wide[wide.length - 1];
+    let edge = 0, index = 0;
+    while (index < wide.length - 1 && edge + wide[index] <= room) edge += wide[index++];
+    return index > route ? room - edge : 0;
+  }
+
   /**
    * Kiểu xem Đối soát (SO-DOI-SOAT-01): bề ngang 0 là cột ẩn. Ẩn mọi cột từ Đơn giá tới trước Thành tiền; Shipper, Consignee (giữa Hãng tàu
    * và Ngày chuyến) chỉ ẩn khi không đủ chỗ. Thành tiền rộng thêm cho nhãn việc còn thiếu đứng cạnh số. Chỗ dư: Tuyến tới trần, rồi chia đều.
    * @param {number[]} base bề ngang tối thiểu của từng cột (baseWidths)
-   * @param {{ fit: number, route: number }} opts
+   * @param {{ fit: number, route: number, routeNeed?: number }} opts
    * @returns {number[]}
    */
-  function reconWidths(base, { fit, route }) {
+  function reconWidths(base, { fit, route, routeNeed = 0 }) {
     const last = base.length - 1;
     const wide = base.map((value, index) => index > route && index < last ? 0 : value);
     wide[route] = RECON_ROUTE_MIN;
@@ -89,7 +103,7 @@ const SoKhachV7ChiaCot = (() => {
     // Khung 768px: STT, Hãng tàu về mức của sổ có cột Cước tàu để bảng không phải cuộn ngang.
     if (fit && Math.floor(fit) < total()) { wide[0] = Math.min(wide[0], 48); wide[2] = Math.min(wide[2], 72); }
     const spare = Math.max(0, Math.floor(fit) - total());
-    const toRoute = Math.min(spare, ROUTE_MAX - wide[route]);
+    const toRoute = Math.min(spare, routeCap(routeNeed) - wide[route]);
     const grow = wide.flatMap((value, index) => value && index ? [index] : []);
     const each = Math.floor((spare - toRoute) / grow.length);
     for (const index of grow) wide[index] += each;
@@ -114,6 +128,16 @@ const SoKhachV7ChiaCot = (() => {
     const text = String(name ?? '');
     const width = measure(text, font);
     return width === null ? text.length * 8 + FEE_HEAD_PAD : Math.ceil(width) + FEE_HEAD_PAD;
+  }
+
+  /** Bề ngang để tuyến dài nhất hiện đủ: nơi đi, mũi tên (đệm 4px mỗi bên), nơi đến, lề phải 8px và 2px sai số; 0 khi không đo được.
+   * @param {Array<[unknown, unknown]>} routes nơi đi, nơi đến của từng dòng
+   * @param {string} family phông của sổ */
+  function routeWidth(routes, family = '') {
+    const font = family && `400 14px ${family}`, arrow = measure('→', font);
+    if (arrow === null) return 0;
+    const wide = end => measure(String(end ?? ''), font) ?? 0;
+    return Math.max(0, ...routes.map(([origin, destination]) => wide(origin) + Math.ceil(arrow) + wide(destination) + 18));
   }
 
   // Sổ có bảng giá: ô Đơn giá in số hàng trăm triệu và nhãn "≠ bảng" (13px đậm, cách số 6px) cùng dòng, hoặc lý do thiếu giá
@@ -143,6 +167,6 @@ const SoKhachV7ChiaCot = (() => {
       ...empty.map((none, index) => !none ? 100 : ocean && book[index] ? 78 : 60), 100, ...(vat ? [104] : []), 160];
   }
 
-  return { spread, reconWidths, baseWidths, feeHeadWidth, priceTableWidth, ROUTE_MAX, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN, REF_FIT };
+  return { spread, reconWidths, baseWidths, feeHeadWidth, priceTableWidth, routeWidth, ROUTE_MAX, ROUTE_LONG, SHIPPER_MAX, SHIPPER_MIN, PRICE_TABLE_MIN, REF_FIT };
 })();
 if (typeof module !== 'undefined') module.exports = SoKhachV7ChiaCot;

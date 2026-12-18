@@ -51,7 +51,7 @@
   const consigneeCell = html => showConsignee ? html : '';
   // SK-N5: sổ chuyến bộ (transport_mode BO của khách) ghi biển số ở ô carrier nên cột tên "Xe"; chưa biết loại sổ thì giữ "Hãng tàu".
   function useLiveColumns(ownNames, shipper = true, ownUsed = ownNames.map(() => true), carrier = 'Hãng tàu', vat = false, ownIds = [],
-    ownBook = ownNames.map(() => false), consignee = false, priceTable = false, recon = false) {
+    ownBook = ownNames.map(() => false), consignee = false, priceTable = false, recon = false, routes = []) {
     showShipper = shipper;
     showConsignee = consignee;
     showVat = vat;
@@ -69,8 +69,8 @@
     const font = family ? `600 14px ${family}` : '';
     const fees = ownNames.map((name, index) => ({ index: labels.indexOf(price) + 1 + index, need: SoKhachV7ChiaCot.feeHeadWidth(name, font) }));
     // Chỗ cho cột = vùng sổ trừ lề bảng 14px và viền thẻ 1px mỗi bên; Đơn giá 116px, sổ có bảng giá 136px (SO-GON-08 gói 8).
-    const fit = fitWidth ? Math.floor(fitWidth) - 30 : 0, route = labels.indexOf('Tuyến');
-    wide = recon ? SoKhachV7ChiaCot.reconWidths(wide, { fit, route }) : SoKhachV7ChiaCot.spread(wide, { fit, route, shipper: shipper ? 3 : -1, fees });
+    const fit = fitWidth ? Math.floor(fitWidth) - 30 : 0, route = labels.indexOf('Tuyến'), routeNeed = SoKhachV7ChiaCot.routeWidth(routes, family);
+    wide = recon ? SoKhachV7ChiaCot.reconWidths(wide, { fit, route, routeNeed }) : SoKhachV7ChiaCot.spread(wide, { fit, route, shipper: shipper ? 3 : -1, fees, routeNeed });
     // Vẫn không vừa (nhiều cột riêng ở màn 1280): bảng chuyến cuộn ngang trong khung như màn hẹp; tiêu đề cột đi cùng bảng.
     feeOver = Boolean(fitWidth) && wide.reduce((sum, value) => sum + value, 0) + 30 > Math.floor(fitWidth);
     widths = colTags(0, wide.length);
@@ -272,7 +272,7 @@
           + `title="${cut ? 'Khách tự trả hãng tàu, trừ khỏi Giá trọn gói' : `Cột ${escape(label)}${book ? ' · chỉ sổ này: dời, bỏ, dùng cho mọi sổ' : ': dời, ẩn ở mọi sổ'}`}">`
           + `${book ? `<span class="fee-col-name">${escape(label)}</span>` : escape(label)}</button>`;
       return `<th scope="col" class="${pay(index) ? 'pay ' : ''}${!live && index === 9 ? 'pay-start' : ''}`
-        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : 'amount-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : fee && typeId === undefined ? ' title="Phụ phí"' : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
+        + `${fee ? `fee-h num${ownEmpty[index - feeStart()] ? ' fee-narrow' : ''}${cut ? ' price-cut-h' : ''}` : live && index >= columns.unitPrice() ? `num ${index === columns.unitPrice() ? 'unit-h' : index === labels.length - 1 ? 'amount-h' : 'vat-h'}` : ''}"${part ? ` title="${model.PART_TITLES[col]}"` : fee && typeId === undefined ? ' title="Phụ phí"' : label === model.PACKAGE_PRICE ? ' title="Đã gồm cước tàu"' : ''}>${text}</th>`;
     }).join('');
     // Hai lần xuống dòng giữa ba khối giữ đúng như bản trước (DOM không đổi). Bản live (SO-GON-04): thanh chip tháng dính ngay
     // trên tiêu đề cột thay danh sách tháng bên phải; bản fixture giữ danh sách tháng. Khung Lịch sử nằm ngoài #the-so, nút ở đầu trang.
@@ -584,7 +584,7 @@
       fieldNames.carrier = road ? 'xe' : 'hãng tàu';
       const columnArgs = [shownCols.map(columnName), shippers.size > (oceanId ? 1 : 0),
         shownCols.map(col => typeof col !== 'number' || cols.usedTypes.has(col)), road ? 'Xe' : 'Hãng tàu', model.hasVat(data.vat), shownCols,
-        shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, ctx.reconOn()];
+        shownCols.map(col => bookFeeIds.includes(col)), data.consignee != null, ctx.priceTableOn?.() === true, ctx.reconOn(), shownRows.map(row => [(row.current ?? row).origin, (row.current ?? row).destination])];
       useLiveColumns(...columnArgs);
       const updated = paintUpdated();
       const refresh = document.querySelector('#refresh-data');
@@ -619,7 +619,7 @@
         if (!width || Math.abs(width - fitWidth) <= 1) break;
         if (!refitColumns(width, columnArgs)) { renderSnapshot(data); break; }
       }
-      ctx.focusBack(focus);   // sau lần vẽ cuối: trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
+      ctx.markCutNumbers(); ctx.focusBack(focus);   // sau lần vẽ cuối: trả tiêu điểm; ghi chú ô gõ dở không bị lần vẽ theo bề ngang xóa mất
     }
     let resizing = 0;
     if (typeof window.addEventListener === 'function') {

@@ -132,6 +132,7 @@ const SoKhachV7Ctx = (() => {
     showAllColumns: ['view', 'hàm', 'ps', 'đang Đối soát thì về Đủ cột (vẽ lại) trước khi đưa người dùng tới ô giá hay ô phụ phí'],
     viewButtons: ['view', 'hàm', 'month', 'hai nút Đối soát | Đủ cột trên thanh bảng chuyến'],
     viewAfterRender: ['view', 'hàm', 'core', 'ẩn ô của cột bề ngang 0 và đặt nhãn việc còn thiếu cạnh Thành tiền, sau khi vẽ'],
+    markCutNumbers: ['view', 'hàm', 'core', 'số bị cột ghim che một phần thì ghi "…" (SO-GON-08 mục 31), sau khi chia xong bề ngang cột'],
     openPays: ['month', 'hàm', 'entry loc', 'màn hẹp: mở danh sách phiếu đang thu gọn trước khi tới một phiếu'],
     formulaAfterRender: ['formula', 'móc', 'core', 'ô máy tính của hàng chuyến bấm được để xem công thức, sau khi vẽ (CONG-THUC-O-01)'],
     phoneAsks: ['phone', 'hàm', 'ps', 'điện thoại: mở lần lượt khung chi tiết của các cont có phụ phí cần xem; màn rộng trả false'],
