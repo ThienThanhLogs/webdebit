@@ -8,6 +8,7 @@
 // Ghi <out>/<state>-<w>x<h>.png, <out>/report.json, <out>/checks.md. Mã thoát 0 kể cả khi có phát hiện;
 // chỉ khác 0 khi không đọc được khai báo hoặc không mở được trình duyệt.
 // Test: cong-no-web-handoff/preview/test-ui-capture-bo-cuc-browser.js (nạp `auditPage`, `findings`).
+// `runStep` cũng được xuất: scripts/quet-bo-cuc.js chạy lại đúng các bước kịch bản trong bản đồ màn.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -317,4 +318,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.error(e.stack || e.message); process.exit(70); });
-module.exports = {auditPage, findings};
+module.exports = {auditPage, findings, runStep};

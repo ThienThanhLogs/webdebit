@@ -42,6 +42,7 @@ Bản thử không có máy chủ: nó chứng minh giao diện gửi đúng l�
 - Sửa một màn thì sửa file bản đồ của màn đó trong cùng PR: selector đổi, thêm đường vào, thêm chỗ hay lừa mới gặp.
 - Kịch bản đỏ sau một thay đổi giao diện có hai khả năng: bản đồ cũ (sửa bản đồ) hoặc màn hỏng (sửa màn). Không sửa bản đồ để che một màn hỏng.
 - Bẫy của một màn ghi vào mục `## Chỗ hay lừa` của màn đó, không ghi vào memory của phiên.
+- Bản đồ màn cũng là nguồn trạng thái của bộ quét bố cục cả web (`scripts/quet-bo-cuc.js`, [cách làm](../../../docs/development.md#quét-bố-cục-cả-web)): lái màn ở 390, 800, 1280px và đếm trang cuộn ngang, khối bị cắt, nút ngoài khung... so với mức trần. Đổi tên một trạng thái có trong `THEM_TRANG_THAI` của script đó thì sửa danh sách ở script (test đỏ nếu quên); sửa bố cục màn thì chạy `node scripts/quet-bo-cuc.js --trang <màn>` để thấy số lỗi giảm, rồi `--update` (không có `--trang`) hạ mức trần cùng PR.
 - `scripts/test-kiem-chung-web.js` (trong `npm run check`) chặn file bản đồ thiếu mục, kịch bản không đọc được, thiếu trang, thiếu dữ liệu giả hoặc chưa có trong README.
 - Mỗi đêm job `Bản đồ tính năng` của workflow `Flaky nightly` lái mọi màn (`node scripts/kiem-chung-web.js --tat-ca --ra <thư mục>`); màn nào đỏ thì job đỏ và GitHub gửi email. Nhờ vậy bản đồ lệch với màn được biết trong một ngày, không đợi tới lần lái sau. Cách đọc: [Job đêm](../../../docs/development.md#job-đêm-tìm-test-chập-chờn).
 
