@@ -40,6 +40,8 @@ globalThis.HoiDapChung = (() => {
     doi_xe: 'Xem đội xe', thu_chi: 'Xem thu chi', nhat_ky_web: 'Xem nhật ký web', viec_can_lam: 'Xem việc cần làm', tinh: 'Tính số',
     dung_man: 'Dựng màn', man_co_san: 'Tra và dựng màn', viec_web: 'Xem bảng theo dõi việc', nguoi_dung_web: 'Xem ai dùng web', loai_phu_phi: 'Xem loại phụ phí',
     doc_anh: 'Đọc ảnh gửi kèm', phieu_thu_nhap: 'Soạn phiếu thu nháp', mo_dung_cho: 'Đặt nút mở đúng chỗ',
+    chi_tiet_viec: 'Xem việc cần làm của sổ', container_trung: 'Tìm container trùng', no_cuoi_thang: 'Xem tổng nợ cuối tháng',
+    khoang_thoi_gian: 'Tính khoảng thời gian', so_cont_khach: 'Đếm cont theo khách',
   };
   const buocTen = name => (Object.hasOwn(STEP_WORDS, name) ? STEP_WORDS[name] : 'Tra thêm');
   const cleanSteps = list => (Array.isArray(list) ? list.filter(name => typeof name === 'string' && TOOL.test(name)).slice(0, MAX_STEPS) : []);
