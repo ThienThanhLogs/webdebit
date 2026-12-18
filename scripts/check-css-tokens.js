@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Token CSS kiểu "chỉ được giảm": mỗi file giao diện có mức trần cho bốn loại giá trị tự đặt, không được vượt.
+// Token CSS kiểu "chỉ được giảm": mỗi file giao diện có mức trần cho năm loại giá trị tự đặt, không được vượt.
 //
 //   node scripts/check-css-tokens.js            kiểm
 //   node scripts/check-css-tokens.js --update   hạ mức trần về số hiện tại (chỉ hạ, không nâng)
@@ -9,16 +9,21 @@
 // không màn nào giống màn nào — người dùng gọi là "lộn xộn, trông như AI làm". Skill `thiet-ke-ux` nhắc chọn token;
 // luật này giữ cho nhắc không trôi: PR thêm giá trị tự đặt thì đỏ, PR sửa màn cũ thì kéo mức trần xuống.
 //
-// Bốn loại (thang và màu theo mục 4.4 của `docs/ux-audit-2026-10-31.md`, token ở `preview/cong-no-theme.css`):
+// Năm loại (thang và màu theo mục 4.4 của `docs/ux-audit-2026-10-31.md`, token ở `preview/cong-no-theme.css`):
 //   mau   màu viết thẳng (#hex, rgb(), hsl()) ngoài dòng khai báo biến `--ten: …`. Trắng, đen, transparent,
 //         currentColor không tính. Khai biến cục bộ trong file vẫn được: đó là token, chỉ là token hẹp.
 //   chu   cỡ chữ px/rem ngoài thang 13 / 14 / 15 / 16 / 18 / 22 / 28. 15 là thân chữ của theme hiện tại.
 //   bo    bo góc bằng số ngoài `var(--radius)`. 0, 50%, 999px trở lên (viên thuốc) không tính.
 //   vien  viền màu một bên dày từ 2px (border-left/right/inline-start/inline-end): kiểu đánh dấu trạng thái
 //         dễ nhận ra là "AI làm". Dùng viền đủ bốn cạnh, nền nhạt hoặc chữ/biểu tượng đứng đầu.
+//   gay   điều kiện bề rộng của `@media` ngoài bộ điểm gãy chung (CHUAN-GIAO-DIEN-01, 18/12/2026; ngày đó CSS giao diện
+//         có 27 mốc px khác nhau): chỉ `max-width` 760 / 1100 / 1599 và `min-width` 761 / 1101 / 1600, đơn vị px.
+//         `@container` là bề rộng của một khối, không phải của màn hình, nên không tính.
 //
 // Phạm vi giống `check-font-size.js`: CSS trong `cong-no-web-handoff/preview/` (không đệ quy, `mockups/` là bản vẽ
-// cũ), khối `<style>` và `style="…"` trong HTML ở đó. Style gán bằng JavaScript không xét.
+// cũ), khối `<style>` và `style="…"` trong HTML ở đó. Style gán bằng JavaScript không xét; riêng điểm gãy xét thêm
+// điều kiện bề rộng viết trong file JavaScript của trang (chuỗi đưa vào `matchMedia`), vì CSS đổi mốc mà JavaScript
+// còn mốc cũ thì hai bên lệch nhau.
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -32,9 +37,12 @@ const KINDS = {
   chu: "cỡ chữ ngoài thang 13/14/15/16/18/22/28",
   bo: "bo góc bằng số, không qua var(--radius)",
   vien: "viền màu một bên dày từ 2px",
+  gay: "điểm gãy ngoài bộ 760/1100/1600",
 };
 const TYPE_SCALE = new Set([13, 14, 15, 16, 18, 22, 28]);
 const NEUTRAL_COLORS = new Set(["#fff", "#ffffff", "#000", "#000000"]);
+// Điện thoại tới 760px, máy tính bảng 761–1100px, máy tính từ 1101px, màn rộng từ 1600px.
+const BREAKPOINTS = { max: new Set([760, 1100, 1599]), min: new Set([761, 1101, 1600]) };
 
 // Thay chú thích bằng khoảng trắng cùng số dòng để số dòng báo lỗi đúng.
 const blankComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
@@ -105,11 +113,63 @@ function kindsOf({ prop, value }) {
   return found;
 }
 
+// Các điều kiện bề rộng nằm ngoài bộ điểm gãy trong một đoạn chữ (câu `@media`, hoặc một dòng JavaScript).
+// Cú pháp khoảng cũng xét: `width <= 760px` là max-width, `761px <= width` là min-width; dấu < và > trần luôn ngoài bộ.
+// Vế so sánh phải là số kèm đơn vị, để phép so sánh thường trong JavaScript (`width > 0`) không bị tính.
+function offBreakpoints(text) {
+  const found = [];
+  const check = (side, raw) => {
+    const px = /^(\d+(?:\.\d+)?)px$/.exec(raw.trim());
+    if (!px || !BREAKPOINTS[side].has(Number(px[1]))) found.push(`${side}-width:${raw.trim()}`);
+  };
+  const q = text.toLowerCase();
+  for (const m of q.matchAll(/\((min|max)-(?:device-)?width\s*:\s*([^)]*)\)/g)) check(m[1], m[2]);
+  for (const m of q.matchAll(/\(\s*width\s*(<=?|>=?)\s*(\d[\d.]*[a-z]+)\s*\)/g)) {
+    if (m[1].length === 2) check(m[1] === "<=" ? "max" : "min", m[2]);
+    else found.push(`width ${m[1]} ${m[2]}`);
+  }
+  for (const m of q.matchAll(/\(\s*(\d[\d.]*[a-z]+)\s*(<=?|>=?)\s*width\b/g)) {
+    if (m[2].length === 2) check(m[2] === "<=" ? "min" : "max", m[1]);
+    else found.push(`${m[1]} ${m[2]} width`);
+  }
+  return found;
+}
+
+// Mọi `@media` có điều kiện bề rộng ngoài bộ trong một khối CSS: { line, selector, kind: "gay" }.
+function mediaPlaces(css, lineOffset = 0) {
+  const text = blankComments(css);
+  const out = [];
+  for (const m of text.matchAll(/@media\b([^{;]*)\{/g)) {
+    const line = lineOffset + text.slice(0, m.index).split("\n").length;
+    for (const condition of offBreakpoints(m[1])) out.push({ line, selector: `@media ${condition}`, kind: "gay" });
+  }
+  return out;
+}
+
+function htmlMediaPlaces(html) {
+  const out = [];
+  for (const m of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) {
+    out.push(...mediaPlaces(m[1], html.slice(0, m.index + m[0].indexOf(">") + 1).split("\n").length - 1));
+  }
+  return out;
+}
+
+// Điều kiện bề rộng viết trong JavaScript (chuỗi cho matchMedia, hằng QUERY): xét từng dòng, bỏ chú thích khối.
+function scriptPlaces(js) {
+  const out = [];
+  blankComments(js).split("\n").forEach((text, index) => {
+    for (const condition of offBreakpoints(text)) out.push({ line: index + 1, selector: `JavaScript ${condition}`, kind: "gay" });
+  });
+  return out;
+}
+
 // Hàm thuần để test: nhận [{ name, text }], trả { [file]: { counts: {loại: n}, places: [{line, selector, kind}] } }.
 function measure(files) {
   const result = {};
   for (const file of files) {
-    const decls = file.name.endsWith(".html") ? htmlDeclarations(file.text) : declarations(file.text);
+    const script = file.name.endsWith(".js");
+    const html = file.name.endsWith(".html");
+    const decls = script ? [] : html ? htmlDeclarations(file.text) : declarations(file.text);
     const counts = {};
     const places = [];
     for (const d of decls) {
@@ -117,6 +177,10 @@ function measure(files) {
         counts[kind] = (counts[kind] || 0) + 1;
         places.push({ line: d.line, selector: d.selector, kind });
       }
+    }
+    for (const place of script ? scriptPlaces(file.text) : html ? htmlMediaPlaces(file.text) : mediaPlaces(file.text)) {
+      counts.gay = (counts.gay || 0) + 1;
+      places.push(place);
     }
     if (places.length) result[file.name] = { counts, places };
   }
@@ -158,8 +222,9 @@ function shippedFiles() {
   return fs
     .readdirSync(PREVIEW)
     // so-khach-v7-pack.css là bản dựng từ các file CSS nguồn (scripts/build-so-khach-pack.js).
-    // Đếm gói sẽ đếm trùng, và file mới có trần 0. Luật token xét file nguồn.
-    .filter((name) => (name.endsWith(".css") || name.endsWith(".html")) && name !== "so-khach-v7-pack.css")
+    // Đếm gói sẽ đếm trùng, và file mới có trần 0. Luật token xét file nguồn. File JavaScript chỉ xét điểm gãy;
+    // file test tự đặt bề rộng màn hình để thử nên không xét.
+    .filter((name) => /\.(css|html|js)$/.test(name) && !/^so-khach-v7-pack\.(css|js)$/.test(name) && !/^test-.*\.js$/.test(name))
     .sort()
     .map((name) => ({ name, text: fs.readFileSync(path.join(PREVIEW, name), "utf-8") }));
 }
@@ -199,7 +264,8 @@ if (require.main === module) {
     console.error(
       "\nGiá trị tự đặt mới trong CSS giao diện. Dùng token ở preview/cong-no-theme.css (màu var(--…), bo góc " +
         "var(--radius), cỡ chữ theo thang mục 4.4 docs/ux-audit-2026-10-31.md); cần màu mới thì khai biến `--ten:` " +
-        "rồi dùng biến. Viền một bên: thay bằng viền đủ cạnh, nền nhạt hoặc chữ đứng đầu.",
+        "rồi dùng biến. Viền một bên: thay bằng viền đủ cạnh, nền nhạt hoặc chữ đứng đầu. Điểm gãy: chỉ max-width " +
+        "760 / 1100 / 1599 và min-width 761 / 1101 / 1600 (mockups/DESIGN.md, mục Điểm gãy).",
     );
   }
   if (under.length) console.error("\nĐã giảm: chạy `node scripts/check-css-tokens.js --update` rồi commit file mức trần.");
@@ -209,4 +275,4 @@ if (require.main === module) {
   console.log(`token CSS: không vượt mức trần (${Object.keys(KINDS).map((k) => `${k} ${total(k)}`).join(", ")})`);
 }
 
-module.exports = { measure, compare, toBaseline, kindsOf, declarations, KINDS, TYPE_SCALE };
+module.exports = { measure, compare, toBaseline, kindsOf, declarations, offBreakpoints, KINDS, TYPE_SCALE, BREAKPOINTS };

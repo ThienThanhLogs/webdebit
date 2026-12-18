@@ -151,12 +151,22 @@ là tối thiểu, chữ trong bảng và cạnh số 14px — mức 14 máy kh�
 phiên khác đang sửa ghi ở `PENDING` trong script; dòng nợ đã sửa mà chưa bỏ cũng làm bước đỏ.
 
 **Token CSS chỉ được giảm** (từ 25/11/2026, người dùng chê giao diện "lộn xộn, trông như AI"): `check-css-tokens.js` đếm
-trong cùng phạm vi với bước cỡ chữ bốn loại giá trị tự đặt: màu viết thẳng ngoài khai báo biến `--ten:` (trắng, đen không
+trong cùng phạm vi với bước cỡ chữ năm loại giá trị tự đặt: màu viết thẳng ngoài khai báo biến `--ten:` (trắng, đen không
 tính), cỡ chữ ngoài thang 13/14/15/16/18/22/28, bo góc bằng số ngoài `var(--radius)` (0, 50%, viên thuốc không tính), viền màu
-một bên dày từ 2px. Mỗi file có mức trần trong `scripts/css-tokens-baseline.json`; file mới có trần 0. Vượt trần thì đỏ kèm
+một bên dày từ 2px, và điểm gãy ngoài bộ (từ 18/12/2026, [`CHUAN-GIAO-DIEN-01`](decisions/chuan-giao-dien-01.md)): điều kiện
+bề rộng của `@media` chỉ được là `max-width` 760 / 1100 / 1599 hoặc `min-width` 761 / 1101 / 1600, tính bằng px; loại này xét
+thêm chuỗi bề rộng trong file JavaScript của trang (đưa vào `matchMedia`), `@container` không tính. Mỗi file có mức trần trong `scripts/css-tokens-baseline.json`; file mới có trần 0. Vượt trần thì đỏ kèm
 dòng; dưới trần cũng đỏ, kèm lời nhắc chạy `node scripts/check-css-tokens.js --update` để hạ mức (lệnh này không nâng mức).
 Hai PR cùng hạ một file thì gộp `main` rồi chạy lại `--update`. Cách chọn token và những gì nên bỏ: skill
 [`thiet-ke-ux`](../.claude/skills/thiet-ke-ux/reference/chong-giao-dien-ai.md).
+
+**Thành phần giao diện dùng chung** (từ 18/12/2026, `CHUAN-GIAO-DIEN-01`): ô tiền, bảng trên màn hẹp, viên lọc, nhãn, số
+đếm, nút, ô nhập và hộp thoại lấy từ `cong-no-format.js` (`money`, `moneyHtml`), `cong-no-thanh-phan.css` / `.js` và
+`CongNoModal.open` của `cong-no-modal.js`; màn không tự dựng bản riêng. Quy ước ở
+[`mockups/DESIGN.md`](../cong-no-web-handoff/preview/mockups/DESIGN.md#thành-phần-chuẩn), kiểm kê và việc của từng màn ở
+[spec](../specs/chuan-hoa-giao-dien.md). Xem mọi thành phần ở mọi trạng thái: mở thẳng file
+`cong-no-web-handoff/preview/thanh-phan-mau.html` từ ổ đĩa (dữ liệu giả, không cần máy chủ); sửa thành phần chung thì chạy
+`node --test cong-no-web-handoff/preview/test-thanh-phan-mau-browser.js`.
 
 **Kiểu Python** (từ 8/12/2026): `check-py-types.js` chạy pyright (cài từ npm, ghim đúng bản trong `package.json`), chế độ
 basic, trên `cong-no-web-handoff/web` và `cong-no-web-handoff/tools`. `pyrightconfig.json` cố định Python 3.13 và nền Linux;
