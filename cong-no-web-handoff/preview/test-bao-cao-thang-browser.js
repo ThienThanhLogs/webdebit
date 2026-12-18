@@ -433,6 +433,25 @@ test('Báo cáo tháng 761–1100px: bảng khách cuộn trong khung, cột Kh�
   }, { viewport: { width, height: 780 }, query: '?month=2026-12' });
 });
 
+// Gốc của ca chập chờn 18/12/2026 (đỏ ở "đầu cột của bảng cont không dính" và ở các ca đọc bảng cont): bấm khách có chuyến web chưa có
+// thì trang đọc lý do rồi vẽ lại cả vùng khi phản hồi về. Thay cả cây DOM làm mọi nút, ô đang cầm thành nút đã tách khỏi trang:
+// getComputedStyle của nó trả "" (không phải "static"), innerText rơi về textContent, offsetParent là null. Trang chỉ thay cây khi chữ HTML đổi.
+test('Báo cáo tháng: lý do về sau khi bấm khách mà chữ không đổi thì giữ nguyên cây DOM, ô đang cầm vẫn ở trong trang', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await withPage({ web: true, gate }, async page => {
+    await page.locator('tr.cust').first().locator('.cust-btn').click();
+    await page.locator('.priced').waitFor();
+    const held = await page.locator('.priced thead th').first().elementHandle();
+    const answered = page.waitForResponse(response => response.url().includes('/report/month/missing'));
+    release();
+    await (await answered).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await held.evaluate(node => node.isConnected), true, 'bảng cont vẫn là bảng đang hiện, không bị thay');
+    assert.equal(await held.evaluate(node => getComputedStyle(node).position), 'static');
+  }, { query: '?month=2026-12' });
+});
+
 // Độ đậm: ô bảng 400, nhãn đầu cột và tên 600, dòng cộng 700 (CHUAN-GIAO-DIEN-01 mục 1.6).
 test('Báo cáo tháng: chữ ô bảng tổng 400, cột Tổng 600, dòng cộng khách 700', async () => {
   await withPage({ web: true }, async page => {
