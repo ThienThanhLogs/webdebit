@@ -276,6 +276,8 @@ button.pill{font:inherit;font-weight:700}
   .dtable :is(.stt,.bar-h,td.bar),.dtable th :is(svg,.op){display:none}
   .dtable :is(th,td):nth-child(2){padding-left:0}
   .dtable th{white-space:normal}
+  /* "40 ngày trước" không ngắt dòng: phông Linux cần 137px mỗi cột ngày, bảng lố 9px ở 761px nếu giữ đệm đủ. */
+  .dtable td.d{padding:0 4px}.dtable .d .days{padding:1px 4px}
 }
 /* Lọc hạn trả thì tên cột dài ("Nợ chưa đến hạn"): cửa sổ hẹp cho xuống dòng, kẻo phông rộng làm bảng thò khỏi khung. */
 @media (min-width:1010px) and (max-width:1264px){.dtable th[data-col="overdue"]{white-space:normal}}
@@ -336,8 +338,13 @@ button.pill{font:inherit;font-weight:700}
 .mp-step,.mp-clear{width:40px;padding:0}
 .mp-main{padding:0 12px;font-weight:600}
 .mp-main .mp-short{display:none}
-/* Cửa sổ hẹp: bỏ ‹ ›, bảng 12 tháng là đủ; tên trang và tên tháng giữ một dòng. */
-@media (max-width:900px){.tq .page-head .mp-step{display:none}.tq .page-head :is(h1,.mp-main){white-space:nowrap}}
+/* Cửa sổ hẹp: bỏ ‹ ›, bảng 12 tháng là đủ; tên trang và tên tháng giữ một dòng. Nút Tải cả sổ còn biểu tượng (XUAT-SO-01), tên nút
+   vẫn đọc được bằng trình đọc: chọn tháng thêm nút × thì thanh đầu ở 761px lố 14px với phông Linux (kiểm thử 18/12/2026). */
+@media (max-width:900px){
+  .tq .page-head .mp-step{display:none}.tq .page-head :is(h1,.mp-main){white-space:nowrap}
+  .tq #export-books{width:40px;padding:0}
+  .tq #export-books span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+}
 .mp.on .mp-main,.mp.on .mp-clear{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
 .mp-pop{position:absolute;z-index:30;top:46px;left:0;width:264px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
 .mp-year{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -353,9 +360,6 @@ button.pill{font:inherit;font-weight:700}
 @media (max-width:700px){
   .tq-page{margin-left:64px}
   .tq .page-head.topbar{padding:0 12px}
-  /* XUAT-SO-01: màn hẹp không đủ chỗ cho chữ: nút còn biểu tượng, tên nút vẫn đọc được bằng trình đọc. */
-  .tq #export-books{width:40px;padding:0}
-  .tq #export-books span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
   .tq .export-status{margin:12px 16px 0}
   .month-pick{margin-left:8px}
 

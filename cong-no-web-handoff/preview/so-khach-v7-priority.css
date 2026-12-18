@@ -284,7 +284,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
   .pay-list .pay-date-col{width:8%}.pay-list .pay-method-col{width:7%}.pay-list .pay-amount-col{width:11%}.pay-list .pay-ref-col{width:26%}.pay-list .pay-alloc-col{width:42%}.pay-list .pay-act-col{width:6%}
   .pay-list tbody tr.pay-row td{padding-top:9px;padding-bottom:9px}.pay-list tbody tr.pay-row td.pay-act{padding-top:4px;padding-bottom:4px}}
 /* Ô hẹp (cửa sổ 761–1100px, kiểm thử 18/12/2026 SK-5): ghi chú lùi ít hơn để cột trừ nợ, kẹp giấy và ⋯ vẫn nằm trong ô. */
-@container so-phieu (max-width:720px){.pay-list :is(thead th,tbody td){padding-right:6px}.pay-list :is(thead,tbody) .pay-reference{padding-left:12px}}
+@container so-phieu (max-width:720px){.pay-list :is(thead th,tbody td){padding-right:6px}.pay-list :is(thead,tbody) .pay-reference{padding-left:12px}.pay-list .pay-note{min-width:72px}}
 /* Ô đang sửa: cao bằng dòng và lùi trái đúng bề dày viền + đệm, nên dòng không cao lên và chữ không nhảy. Ô ghi chú và ô hình thức
    nằm đè lên cột bên cạnh để gõ được chữ dài mà không đẩy cột. */
 .pay-list .saved-receipt-input{box-sizing:border-box;display:block;width:calc(100% + 7px);height:26px;margin:-3px 0 -3px -7px}
