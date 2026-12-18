@@ -278,6 +278,20 @@ globalThis.HoiDapMan = (() => {
     return box;
   }
 
-  return { ok, ve, ten, cellText, LOAI };
+  // Audit bot 18/12/2026 (BOT-04): câu trả lời mới không có màn thì ngăn phải vẫn giữ màn của câu trước, trông như số của câu
+  // mới. Màn đang mở (`shown`, null khi ngăn đóng) không phải của câu trả lời mới nhất trong `items` thì dòng `node` dưới đầu
+  // ngăn ghi rõ nó của câu hỏi nào; màn vẫn mở để đối chiếu.
+  function cu(node, items, shown) {
+    if (!node) return;
+    const latest = items.findLast(row => row.k === 'a' && !row.error && !row.thoi);
+    const old = Boolean(shown) && Boolean(latest) && latest !== shown;
+    node.hidden = !old;
+    if (!old) return;
+    const asked = items.slice(0, items.indexOf(shown)).findLast(row => row.k === 'q')?.text ?? '';
+    node.textContent = asked ? `Màn của câu hỏi trước: ${asked}` : 'Màn của câu hỏi trước';
+    node.title = node.textContent;
+  }
+
+  return { ok, ve, ten, cellText, cu, LOAI };
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.HoiDapMan;

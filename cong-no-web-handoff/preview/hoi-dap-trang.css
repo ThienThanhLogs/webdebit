@@ -157,7 +157,8 @@ button.hdt-da-tra:hover{background:var(--hdt-hover);color:var(--ink-2)}
 .hdt-ghi{margin:2px 0 0;padding:0;list-style:none;color:var(--ink-3);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
 .hdt-ghi li+li{margin-top:2px}
 .hdt-viec{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-left:-8px}
-.hdt-chi-phi{margin-left:auto;padding-left:8px;color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums}   /* chỉ quản lý */
+.hdt-buoc-ds li.hdt-chi-phi-dong{min-height:0;padding:4px 0 0 24px}   /* chỉ quản lý, cuối phần gập của câu trả lời */
+.hdt-chi-phi{color:var(--ink-3);font-size:13px;font-variant-numeric:tabular-nums}
 .hdt-viec a{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin-right:4px;margin-left:8px;padding:0 14px;border:1px solid var(--hdt-compose);
   border-radius:999px;background:var(--surface);color:var(--accent-ink);font-size:14px;font-weight:600;text-decoration:none}
 .hdt-viec a:hover{border-color:var(--accent);background:var(--accent-soft)}
