@@ -6,6 +6,8 @@
   const M = MayChayModel, F = CongNoFormat, $ = id => document.getElementById(id);
   const esc = F.esc;
   const POLL_LIVE = 2000, POLL_HIDDEN = 30000, FETCH_TIMEOUT = 8000, FEED_KEPT = 60, FEED_SHOWN = 40;
+  // Nhãn trạng thái dùng thành phần chung cn-tag (CHUAN-GIAO-DIEN-01); tông của model (ok, new, warn, bad, info) đổi sang tông của thành phần.
+  const TAG = { ok: 'is-info', new: 'is-credit', warn: 'is-warning', bad: 'is-critical', info: '' };
   const JOB_STATE = { ok: 'Bình thường', running: 'Đang chạy', late: 'Trễ lịch', failed: 'Lần trước lỗi', off: 'Đang tắt', unknown: '—' };
 
   const state = { data: null, labels: new Map(), offline: false, tasksKey: null, jobsKey: null, moneyHtml: null, feedHtml: null, feed: new Map() };
@@ -22,7 +24,7 @@
   // Việc máy đã ghi vào sổ hôm nay qua hộp chờ (gom theo sổ), rồi nhật ký các job theo giờ systemd báo.
   function paintMoney() {
     const items = M.todayMoney(state.data?.auto);
-    const today = items.map(item => `<div class="card"><span class="tag t-${esc(item.tone)}">${esc(item.tag)}</span><b><a href="/so-khach-v7-live.html?customer=${encodeURIComponent(item.id)}">${esc(labelOf(item.id) ?? `Sổ ${item.id}`)}</a></b>${item.amt ? `<div class="amt">${esc(item.amt)}</div>` : ''}<div class="why">${esc(M.hhmm(item.at))} · ${esc(item.why ?? '')}</div></div>`);
+    const today = items.map(item => `<div class="card"><span class="cn-tag ${TAG[item.tone] ?? ''}">${esc(item.tag)}</span><b><a href="/so-khach-v7-live.html?customer=${encodeURIComponent(item.id)}">${esc(labelOf(item.id) ?? `Sổ ${item.id}`)}</a></b>${item.amt ? `<div class="amt">${esc(item.amt)}</div>` : ''}<div class="why">${esc(M.hhmm(item.at))} · ${esc(item.why ?? '')}</div></div>`);
     const html = [`<div class="today-head">${today.length ? `Hôm nay máy đã ghi ${today.length} việc` : 'Hôm nay máy chưa ghi gì vào sổ'}</div>`, ...today].join('');
     if (html !== state.moneyHtml) { $('cards').innerHTML = html; state.moneyHtml = html; }
     const lines = [...state.feed.values()].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, FEED_SHOWN);
@@ -35,16 +37,16 @@
     const items = Object.entries(office.tasks ?? {});
     const badge = $('task-n');
     badge.textContent = items.length || '';
-    badge.className = items.some(([, task]) => task.level === 'urgent') ? 'urgent' : items.length ? 'has' : '';
+    badge.className = items.some(([, task]) => task.level === 'urgent') ? 'cn-count is-alert' : 'cn-count';
     const key = JSON.stringify([office.state, office.updated_at, items, state.labels.size]);
     if (key === state.tasksKey) return;
     state.tasksKey = key;
     const named = text => esc(M.withNames(text, labelOf));
-    const cls = { urgent: 't-bad', warn: 't-warn', info: 't-new' }, tag = { urgent: 'Gấp', warn: 'Cần xem', info: 'Ghi chú' };
+    const cls = { urgent: 'is-critical', warn: 'is-warning', info: 'is-credit' }, tag = { urgent: 'Gấp', warn: 'Cần xem', info: 'Ghi chú' };
     const rows = items.map(([id, task]) => {
       const customer = M.taskCustomer(id);
       const title = customer ? `<a href="/so-khach-v7-live.html?customer=${encodeURIComponent(customer)}">${named(task.title)}</a>` : named(task.title);
-      return `<div class="card"><span class="tag ${cls[task.level] ?? 't-new'}">${tag[task.level] ?? 'Ghi chú'}</span><b>${title}</b><div class="why">${named(task.body)}</div></div>`;
+      return `<div class="card"><span class="cn-tag ${cls[task.level] ?? 'is-credit'}">${tag[task.level] ?? 'Ghi chú'}</span><b>${title}</b><div class="why">${named(task.body)}</div></div>`;
     });
     const updated = office.updated_at ? `Hermes cập nhật lúc ${M.hhmm(office.updated_at)} ngày ${Number(office.updated_at.slice(8, 10))}/${Number(office.updated_at.slice(5, 7))}. Thẻ do AI viết, cần chủ sổ xem lại.` : 'Hermes chưa chạy lần nào.';
     $('tasks').innerHTML = `<div class="mock">${esc(updated)}</div>${rows.join('') || '<div class="none">Chưa có việc cần giao. Lượt không có gì mới thì quản lý không gọi AI.</div>'}`;
@@ -54,7 +56,8 @@
     const jobs = state.data?.jobs ?? [], key = JSON.stringify(jobs);
     if (key === state.jobsKey) return;
     state.jobsKey = key;
-    $('jobs-body').innerHTML = jobs.map(job => `<tr class="job-${esc(job.state)}"><td>${esc(job.name)}</td><td>${esc(job.does)}</td><td>${esc(job.every)}</td><td>${job.last ? esc(`${M.hhmm(job.last)} ${Number(job.last.slice(8, 10))}/${Number(job.last.slice(5, 7))}`) : '—'}</td><td>${job.next ? esc(`${M.hhmm(job.next)} ${Number(job.next.slice(8, 10))}/${Number(job.next.slice(5, 7))}`) : '—'}</td><td>${esc(JOB_STATE[job.state] ?? job.state)}</td></tr>`).join('');
+    $('jobs-body').innerHTML = jobs.map(job => `<tr class="job-${esc(job.state)}"><td class="cn-pin">${esc(job.name)}</td><td>${esc(job.does)}</td><td>${esc(job.every)}</td><td>${job.last ? esc(`${M.hhmm(job.last)} ${Number(job.last.slice(8, 10))}/${Number(job.last.slice(5, 7))}`) : '—'}</td><td>${job.next ? esc(`${M.hhmm(job.next)} ${Number(job.next.slice(8, 10))}/${Number(job.next.slice(5, 7))}`) : '—'}</td><td class="is-key">${esc(JOB_STATE[job.state] ?? job.state)}</td></tr>`).join('');
+    CongNoThanhPhan.table($('jobs-wrap'), { label: 'Các job trên máy chủ' });
   }
 
   // Nhóm "Máy Zalo" (ZALO-AGENT-01): mỗi bộ xử lý một dòng câu thường; chưa có file báo về thì một dòng "Chưa có máy Zalo báo về".

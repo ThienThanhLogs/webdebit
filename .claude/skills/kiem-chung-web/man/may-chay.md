@@ -10,9 +10,9 @@ theo Sheet gỡ 11/12/2026 ([spec gỡ mã theo Sheet](../../../../specs/go-ma-t
 - Dòng trạng thái có đèn: lượt so sổ với booking kế tiếp, job nào đang chạy, job nào cần xem; mất kết nối thì đèn đỏ và nói rõ.
 - Khối hai thẻ: **Đụng vào tiền** (việc máy ghi vào sổ hôm nay, gom theo sổ, link mở sổ; nhật ký lần chạy của job) và **Bảng việc**
   (thẻ Hermes viết, đổi mã khách thành tên).
-- Bảng các job trên máy chủ: làm gì, lịch, lần trước, lần kế, tình trạng.
+- Bảng các job trên máy chủ: làm gì, lịch, lần trước, lần kế, tình trạng. Từ 760px trở xuống mỗi job là một khối (tên job bên trái, tình trạng bên phải).
 - Máy Zalo (Zalo vẫn nối mà đứng tin quá 90 phút trong ngày làm việc thì ghi số phút và nhắc xem màn đăng nhập), Bot Zalo hỏi đáp (ẩn khi chưa cài), Mọi job trên mọi máy (dòng cần xem luôn hiện, dòng ổn gập lại).
-- Kiểm sổ với booking: số chuyến booking đã có trên sổ web, nhóm đụng tiền trước; bấm nhóm thấy từng dòng, lọc theo sổ.
+- Kiểm sổ với booking: số chuyến booking đã có trên sổ web, nhóm đụng tiền trước; bấm nhóm (viên có số đếm, `aria-pressed`) thấy từng dòng, lọc theo sổ. Số tiền hiện không kèm đơn vị, đơn vị ghi ở đầu cột; tiền trống là `—`.
 
 ## Vào bằng đường nào
 

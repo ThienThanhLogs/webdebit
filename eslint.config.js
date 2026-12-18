@@ -62,6 +62,7 @@ module.exports = [
         CongNoThanhPhan: "readonly",
         DashboardModel: "readonly",
         DoiXeChung: "readonly",
+        DoiXeHop: "readonly",
         DoiXeModel: "readonly",
         DoiXeThuModel: "readonly",
         DebitNoteXlsx: "readonly",

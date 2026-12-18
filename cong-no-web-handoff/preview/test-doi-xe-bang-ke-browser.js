@@ -242,7 +242,7 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(process.env.SHOTS_DIR, `doi-xe-bang-ke-${name}.png`), fullPage: true });
 }
 const posts = (w, route) => w.posts.filter(p => p.route === route);
-const idle = page => page.locator('[data-act="nut-chinh"]:not([disabled]), .dxt-pill.tt-du').first().waitFor();
+const idle = page => page.locator('[data-act="nut-chinh"]:not([disabled]), .dxt-card-h .cn-tag.is-ok').first().waitFor();
 
 test('Bảng kê đang gom: ba số, thanh tháng có trạng thái, Trước khi gửi lọc đúng dòng, bấm container xem phát sinh', () => withPage(async page => {
   await shot(page, '1-dang-gom');
@@ -256,7 +256,7 @@ test('Bảng kê đang gom: ba số, thanh tháng có trạng thái, Trước kh
   await viec.getByText('1 chặng chưa có giá').click();
   assert.equal(await page.locator('.dxt-dong').count(), 1);
   assert.match(await page.locator('.dxt-dong').innerText(), /MAUU2000002[\s\S]*HÀNG GIẢ B · TỈNH B[\s\S]*Chưa có giá/);
-  assert.equal(await page.locator('.dxt-loc.on').innerText(), 'Chưa có giá (1)');
+  assert.equal(await page.locator('.dxt-locs .cn-chip[aria-pressed="true"]').innerText(), 'Chưa có giá\n1');
   await page.locator('[data-loc="all"]').click();
   assert.equal(await page.locator('.dxt-dong').count(), 5);
   assert.match(await page.locator('.dxt-dong').nth(2).innerText(), /Rút mooc/);
@@ -316,12 +316,12 @@ test('Gửi bảng kê: khung xác nhận có cảnh báo, gửi đúng số đa
   const download = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Tải Excel và đánh dấu đã gửi' }).dblclick();
   assert.equal((await download).suggestedFilename(), 'BangKe_HTH_T11_2026.xlsx');
-  await page.locator('.dxt-pill', { hasText: 'đang đối chiếu' }).waitFor();
+  await page.locator('.dxt-card-h .cn-tag', { hasText: 'đang đối chiếu' }).waitFor();
   const sent = posts(w, '/api/v7/doixe/bang-ke/gui');
   assert.equal(sent.length, 1, 'bấm đúp chỉ gửi một lệnh');
   assert.match(sent[0].body.dau, /^[0-9a-f]{32}$/, 'gửi kèm dấu các dòng đang thấy');
   assert.deepEqual({ ...sent[0].body, idempotency_key: 'k', dau: 'd' }, { idempotency_key: 'k', thang: '2026-11-01', doi_vnd: '3850000', so_chang: 5, dau: 'd' });
-  assert.match(await page.locator('#dx-toast').innerText(), /Đã đánh dấu gửi bảng kê tháng 11\/2026 \(đòi HTH 3\.850\.000\)\. Đã tải file BangKe_HTH_T11_2026\.xlsx/);
+  assert.match(await page.locator('#dx-toast').innerText(), /Đã đánh dấu gửi bảng kê tháng 11\/2026 \(đòi HTH 3\.850\.000 đ\)\. Đã tải file BangKe_HTH_T11_2026\.xlsx/);
   assert.equal(await page.locator('[data-act="nut-chinh"]').innerText(), 'Đối chiếu xong');
   assert.match(await page.locator('.dxt-ghichu').innerText(), /bấm nút ± ở cuối dòng/);
 }, { query: '?thang=2026-11' }));
@@ -349,9 +349,9 @@ test('Đã gửi: ô điều chỉnh mở ngay dưới dòng, lý do bắt buộ
   assert.match(await page.locator('.dxt-ct').innerText(), /Điều chỉnh −390\.000 · HTH báo hạ sớm tính hai lần · nv 18\/11 09:32/);
   assert.equal(await page.locator('.dxt-dc').count(), 0);
   await page.locator('[data-act="nut-chinh"]').click();
-  assert.match(await page.locator('.dxt-panel').innerText(), /HTH đồng ý đòi 2\.290\.000 sau 1 điều chỉnh \(−390\.000\)[\s\S]*không ghi điều chỉnh nữa/);
+  assert.match(await page.locator('.dxt-panel').innerText(), /HTH đồng ý đòi 2\.290\.000 đ sau 1 điều chỉnh \(−390\.000\)[\s\S]*không ghi điều chỉnh nữa/);
   await page.locator('[data-act="doi-chieu"]').click();
-  await page.locator('.dxt-pill', { hasText: 'chờ HTH trả' }).waitFor();
+  await page.locator('.dxt-card-h .cn-tag', { hasText: 'chờ HTH trả' }).waitFor();
   assert.equal(await page.locator('[data-act="mo-dc"]').count(), 0, 'đối chiếu xong thì không còn nút ±');
   assert.deepEqual(posts(w, '/api/v7/doixe/bang-ke/doi-chieu')[0].body.doi_vnd, '2290000');
 }, { query: '?thang=2026-10' }));
@@ -373,9 +373,9 @@ test('Tiền về: ngày mặc định hôm nay, trả thừa chặn tại ô, t
   assert.match(await page.locator('.dxt-so').innerText(), /HTH đã trả\s+2\.000\.000[\s\S]*Còn phải thu\s+680\.000/);
   await page.locator('[data-act="nut-chinh"]').click();
   await page.locator('[data-act="ghi-tv"]').click();
-  await page.locator('.dxt-pill', { hasText: 'HTH trả đủ 18/11' }).waitFor();
+  await page.locator('.dxt-card-h .cn-tag', { hasText: 'HTH trả đủ 18/11' }).waitFor();
   assert.equal(await page.locator('[data-act="nut-chinh"]').count(), 0, 'thu đủ: không còn nút chính');
-  assert.match(await page.locator('.dxt-thang.on').innerText(), /thu đủ/);
+  assert.match(await page.locator('.dxt-thang[aria-pressed="true"]').innerText(), /thu đủ/);
   // Hủy lần tiền về: lý do bắt buộc.
   await page.locator('[data-act="mo-huy"]').first().click();
   const huy = page.locator('[data-act="huy-tv"]');
@@ -384,7 +384,7 @@ test('Tiền về: ngày mặc định hôm nay, trả thừa chặn tại ô, t
   await page.locator('#dxt-huy-lydo').fill('ghi nhầm số tiền');
   await huy.click();
   await page.locator('.dxt-tv .huy').waitFor();
-  assert.match(await page.locator('.dxt-tv').innerText(), /Đã hủy: 18\/11: 2\.000\.000 \(ghi nhầm số tiền\)/);
+  assert.match(await page.locator('.dxt-tv').innerText(), /Đã hủy: 18\/11: 2\.000\.000 đ \(ghi nhầm số tiền\)/);
 }, { setup: w => { w.bk['2026-10-01'].trang_thai = 'da_doi_chieu'; w.bk['2026-10-01'].doi_chieu_luc = '12/11 11:02'; }, query: '?thang=2026-10' }));
 
 test('Mất mạng khi ghi: bấm lại dùng lại mã yêu cầu, máy chủ không ghi hai lần', () => withPage(async (page, w) => {
@@ -394,7 +394,7 @@ test('Mất mạng khi ghi: bấm lại dùng lại mã yêu cầu, máy chủ k
   await page.locator('[data-act="ghi-tv"]').click();
   await page.locator('.dx-toast.err', { hasText: 'Mất kết nối' }).waitFor();
   await page.locator('[data-act="ghi-tv"]').click();
-  await page.locator('.dxt-pill', { hasText: 'HTH trả đủ' }).waitFor();
+  await page.locator('.dxt-card-h .cn-tag', { hasText: 'HTH trả đủ' }).waitFor();
   const sent = posts(w, '/api/v7/doixe/bang-ke/tien-ve');
   assert.equal(sent.length, 2);
   assert.equal(sent[0].body.idempotency_key, sent[1].body.idempotency_key);
@@ -421,7 +421,7 @@ test('Chặng trùng dòng đã gửi báo trước khi gửi; tháng sau (chặ
 } }));
 
 test('Đối chiếu xong nhắc dòng chưa có giá và chặng đã bỏ (sau bước này không điều chỉnh được nữa)', () => withPage(async page => {
-  assert.match(await page.locator('.dxt-locs').innerText(), /Chặng đã bỏ \(1\)/);
+  assert.match(await page.locator('.dxt-locs').innerText(), /Chặng đã bỏ\s+1/);
   await page.locator('[data-act="nut-chinh"]').click();
   assert.match(await page.locator('.dxt-panel').innerText(),
     /1 dòng chưa có giá: đối chiếu xong thì không thêm tiền[\s\S]*1 dòng có chặng đã xóa hoặc bỏ ở sổ tài xế sau khi gửi/);
@@ -485,7 +485,7 @@ test('Lịch sử bảng kê và lỗi tải: Thử lại', () => withPage(async
   assert.match(await page.locator('.dx-err').innerText(), /Đang hiện số đọc lần trước/);
   w.down = false;
   await page.locator('[data-act="thu-lai"]').click();
-  await page.locator('.dxt-pill', { hasText: 'đang đối chiếu' }).waitFor();
+  await page.locator('.dxt-card-h .cn-tag', { hasText: 'đang đối chiếu' }).waitFor();
   await idle(page);
 }));
 
@@ -494,7 +494,7 @@ test('Đổi mục giữ tháng: mở thẳng thì "Người và xe" như cũ; b
   const nguoi = page.locator('.dx-man a').first();
   assert.equal(await nguoi.getAttribute('href'), '/doi-xe.html', 'tháng mặc định do máy chủ chọn thì không mang');
   await page.locator('[data-act="thang"][data-thang="2026-10-01"]').click();
-  await page.locator('.dxt-pill', { hasText: 'đã gửi' }).waitFor();
+  await page.locator('.dxt-card-h .cn-tag', { hasText: 'đã gửi' }).waitFor();
   assert.equal(await nguoi.getAttribute('href'), '/doi-xe.html?thang=2026-10');
   await page.locator('[data-man="gia"]').click();
   await page.locator('.dxt-gia').waitFor();

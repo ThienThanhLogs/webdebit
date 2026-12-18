@@ -25,7 +25,7 @@ test('thanh tháng: tháng chưa thu đủ luôn hiện, thêm bốn tháng gầ
 });
 
 test('tổng dòng như file debit; ô trống không thành 0; cờ và bộ lọc', () => {
-  assert.equal(T.tongDong(line({ ghep_vnd: '300000', ps_vnd: '200000' })), 1500000);
+  assert.equal(T.tongDong(line({ ghep_vnd: '300000', ps_vnd: '200000' })), 1500000n);
   assert.equal(T.tongDong(line({ cuoc_vnd: null })), null);
   const dong = [line(), line({ cuoc_vnd: null, tuyen: null, gia_bang_vnd: null }), line({ cuoc_tay: true, cuoc_vnd: '900000' }),
     line({ chua_doc: 1 }), line({ loai: 'rut_mooc' }), line({ dc_vnd: '-100000' })];
@@ -53,7 +53,7 @@ test('chi tiết dòng: giá bảng 70% cho mooc, giá tay khác bảng, khoản
 test('điều chỉnh: bớt/thêm, Đòi HTH và dòng trước → sau, lý do bắt buộc, không để dòng âm', () => {
   const d = line({ ps_vnd: '200000', dc_vnd: '-50000' });
   const x = T.dcXem(tong, d, 'bot', '380.000', 'HTH báo trùng');
-  assert.equal(x.v, -380000);
+  assert.equal(x.v, -380000n);
   assert.equal(x.xem, 'Đòi HTH: 4.100.000 → 3.720.000 · dòng này 1.150.000 → 770.000');
   assert.equal(x.loi, '');
   assert.equal(T.dcXem(tong, d, 'them', '100000', ' ').loi, 'Ghi lý do: HTH thắc mắc gì, ai báo.');
@@ -73,7 +73,7 @@ test('tiền về: không trước ngày gửi, không sau hôm nay, thừa ch�
   assert.equal(thieu.xem, 'Còn phải thu: 3.100.000 → 100.000');
   assert.equal(thieu.canh, 'Trả thiếu 100.000: tháng 10/2026 vẫn chờ phần còn lại.');
   assert.equal(T.tvXem(data, '18/11', '3100000').canh, '');
-  assert.equal(T.huyXem(100000, { so_tien_vnd: '3000000' }), 'Còn phải thu: 100.000 → 3.100.000');
+  assert.equal(T.huyXem(100000n, { so_tien_vnd: '3000000' }), 'Còn phải thu: 100.000 → 3.100.000');
 });
 
 test('gửi: tóm tắt và cảnh báo chặng chưa có giá, tháng chưa hết', () => {
@@ -171,4 +171,29 @@ test('container lặp (audit DX-04): lọc, việc trước khi gửi, chi tiế
   assert.match(T.chiTiet(dong[0]).map(c => c.text).join('\n'), /Container này còn chặng hàng ngày 04\/11 \(lệch tới 10 ngày\)/);
   const x = T.guiXem({ tong: { ...tong, chua_gia: 0, khac_gia: 0, chua_doc: 0, cont_lap: 2 }, thang: '2026-10-01', hom_nay: '2026-11-18' });
   assert.deepEqual(x.canh, ['2 chặng có container đã có chặng hàng khác trong 10 ngày: xem có phải một chuyến bị dán hai lần không.']);
+});
+
+// Tiền là BigInt trong model (CHUAN-GIAO-DIEN-01): số trên 2^53 vẫn đúng từng đồng ở mọi phép cộng trừ của màn Bảng kê.
+test('số tiền lớn hơn 2^53 vẫn đúng từng đồng: tổng dòng, điều chỉnh, tiền về, tóm tắt', () => {
+  const lon = '9007199254740993';   // 2^53 + 1
+  assert.equal(T.tongDong(line({ cuoc_vnd: lon, ghep_vnd: '1', ps_vnd: '1' })), 9007199254740995n);
+  assert.equal(T.tongDong(line({ cuoc_vnd: null, ghep_vnd: null, ps_vnd: null })), null);
+  const to = { ...tong, doi_vnd: lon, con_vnd: '9007199254740995', cuoc_vnd: lon, ghep_vnd: '0', ps_vnd: '0', chi_ho_vnd: '0', dc_vnd: '0' };
+  const d = line({ cuoc_vnd: lon });
+  const them = T.dcXem(to, d, 'them', '2', 'HTH báo thiếu');
+  assert.equal(them.v, 2n);
+  assert.equal(them.xem, 'Đòi HTH: 9.007.199.254.740.993 → 9.007.199.254.740.995 · dòng này 9.007.199.254.740.993 → 9.007.199.254.740.995');
+  const bot = T.dcXem(to, d, 'bot', '1', 'x');
+  assert.equal(bot.v, -1n);
+  assert.match(bot.xem, /→ 9\.007\.199\.254\.740\.992 ·/);
+  const data = { thang: '2026-10-01', hom_nay: '2026-11-18', tong: to, bang_ke: { gui_ngay: '2026-11-03' } };
+  assert.equal(T.tvXem(data, '18/11', '9.007.199.254.740.995').loi, '');
+  assert.match(T.tvXem(data, '18/11', '9.007.199.254.740.996').loi, /Lớn hơn số còn phải thu \(9\.007\.199\.254\.740\.995\)/);
+  const thieu = T.tvXem(data, '18/11', '9.007.199.254.740.994');
+  assert.equal(thieu.xem, 'Còn phải thu: 9.007.199.254.740.995 → 1');
+  assert.equal(thieu.canh, 'Trả thiếu 1: tháng 10/2026 vẫn chờ phần còn lại.');
+  assert.equal(thieu.v, 9007199254740994n);
+  assert.equal(T.huyXem(1n, { so_tien_vnd: lon }), 'Còn phải thu: 1 → 9.007.199.254.740.994');
+  assert.equal(T.coCau(to), 'Cước 9.007.199.254.740.993 · 3 chặng');
+  assert.equal(T.guiXem({ tong: to, thang: '2026-11-01', hom_nay: '2026-11-18' }).tom.startsWith('3 chặng · đòi HTH 9.007.199.254.740.993 (cước 9.007.199.254.740.993, đóng ghép 0,'), true);
 });

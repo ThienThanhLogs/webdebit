@@ -4,9 +4,9 @@ const MayChayModel = (() => {
   'use strict';
   const hhmm = iso => String(iso ?? '').slice(11, 16);
 
-  // Tiền là chuỗi số nguyên từ API: chỉ tách nhóm, không đổi sang số thực.
-  const groups = text => { const raw = String(text ?? ''); const sign = raw.startsWith('-') ? '-' : ''; return sign + raw.replace(/^-/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
-  const money = text => (text === null || text === undefined || text === '' ? '—' : `${groups(text)}đ`);
+  // Tiền là chuỗi số nguyên từ API: định dạng một chỗ chung (CongNoFormat.money, BigInt, dấu trừ −, " đ"), không đổi sang số thực.
+  const F = typeof CongNoFormat === 'undefined' ? require('./cong-no-format.js') : CongNoFormat;
+  const money = text => F.money(text === '' ? null : text, { unit: true });
   // Dòng trạng thái: lượt so sổ với booking mỗi giờ, job đang chạy, job cần xem. Không có số giây đếm ngược vì dòng này được đọc cho
   // trình đọc màn hình (aria-live).
   function idleLine({ now, jobs }) {
