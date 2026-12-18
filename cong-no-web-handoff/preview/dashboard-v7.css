@@ -90,7 +90,7 @@ body.tq{--t0:#a9cdf5;--t1:#1c5cab;--t2:#e8a33d;--t3:#d64541;--t4:#9b1c1c;--red:#
 .tq #updated-at:not(.sheet-busy):not(.sheet-error){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 .tq #updated-at.sheet-busy{color:var(--blue);font-size:13px;font-weight:600}
 .tq #updated-at.sheet-error{color:var(--red);font-size:13px;font-weight:600}
-.tq .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-1);font-weight:700;white-space:nowrap}
+.tq .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--ctl);border-radius:var(--radius-control);background:#fff;color:var(--ink-1);font-weight:600;white-space:nowrap}
 .tq .icon-btn{width:40px;padding:0;color:var(--blue)}
 .tq .icon-btn svg{width:18px;height:18px}
 #dashboard{max-width:2000px;padding:20px 28px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
@@ -106,25 +106,27 @@ body.tq{--t0:#a9cdf5;--t1:#1c5cab;--t2:#e8a33d;--t3:#d64541;--t4:#9b1c1c;--red:#
 .tq .empty{margin:10px 0 0;color:var(--ink-m)}
 
 /* DASH-10 (18/12/2026, người dùng chê "ko cân đối"): cả trang một lưới. Mọi khối cùng nền, viền, lề 20px và hai mép thẳng với thanh đầu
-   trang; hàng trên và hàng dưới chung vạch chia 2:1. Từ 1640px khối mặt hàng đứng bên phải bảng khách, hẹp hơn thì xuống dưới. */
+   trang; hàng trên và hàng dưới chung vạch chia 2:1. Từ 1600px khối mặt hàng đứng bên phải bảng khách, hẹp hơn thì xuống dưới.
+   Điểm gãy theo bộ chung 760 / 1100 / 1600 (CHUAN-GIAO-DIEN-01): hàng trên hai khối từ 1101px, một cột khi hẹp hơn. */
 .strip{display:grid;gap:16px;min-width:0}
 .owe,.month-card,.com-band,.tq .debtors{box-sizing:border-box;min-width:0;padding:16px 20px;border:1px solid var(--edge);border-radius:var(--radius);background:var(--surface)}
-@media (min-width:1010px){.strip{grid-template-columns:5fr 3fr}}
-@media (min-width:1010px) and (max-width:1199px){.owe-row .pill svg{display:none}}
-@media (min-width:1200px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.owe{grid-column:span 2}}
+@media (min-width:1101px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.owe{grid-column:span 2}}
 /* Nhãn phạm vi dài thì cắt bằng dấu ba chấm, tên đủ ở chú thích: tiêu đề luôn một dòng, không đẩy số lớn lệch với thẻ bên cạnh. */
 .owe .lbl,.month-card h2{display:flex;align-items:center;min-width:0;margin:0;color:var(--ink-m);font-size:14px;font-weight:600;line-height:20px;white-space:nowrap}
 .owe-row{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 .big-money{margin-right:auto}
+/* Một số 800 mỗi màn (CHUAN-GIAO-DIEN-01): Còn phải thu; số Đã thu cùng cỡ nhưng 700. */
 .big-money,.m-big{font-size:40px;font-weight:800;line-height:1.15;letter-spacing:-.5px;color:#0d2a4d;font-variant-numeric:tabular-nums}
-.pill{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:15px;background:#fff;border:1px solid #d7dce3;color:var(--ink-1);font-weight:700;font-variant-numeric:tabular-nums;cursor:default}
+.m-big{font-weight:700}
+/* Ba viên cạnh số Còn phải thu là nhãn chung (.cn-tag, CHUAN-GIAO-DIEN-01); ở đây chỉ chỉnh cỡ cho hàng số lớn. Viên chưa giá bấm được:
+   mở Việc cần làm hoặc danh sách sổ còn chuyến chưa giá. */
+.pill{height:30px;gap:5px;padding:0 10px;font-size:14px;font-variant-numeric:tabular-nums;cursor:default}
 .pill svg{color:var(--ink-m)}
-.pill .pl{font-weight:600;white-space:nowrap}
-.pill.warn{background:#fdf0d8;border-color:#f1dfb8;color:var(--amber);cursor:pointer}
+.pill .pl{white-space:nowrap}
+.pill.warn{cursor:pointer}
 .pill.warn svg,.pill.credit svg{color:currentColor}
-.pill.credit{background:#dff3ee;border-color:#cfe9e2;color:var(--teal)}
-button.pill{font:inherit;font-weight:700}
-.pill.warn[aria-expanded="true"]{border-color:var(--amber)}
+button.pill{border:0;font:inherit;font-size:14px;font-weight:600}
+.pill.warn[aria-expanded="true"]{box-shadow:inset 0 0 0 1px currentColor}
 /* WEB-CHINH-01: danh sách sổ còn chuyến chưa giá, bung ngay dưới số Còn phải thu (người dùng không vào được Việc cần làm). */
 .missing-list{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .missing-list p{margin:0 0 6px;color:var(--ink-m);font-size:13px}
@@ -144,14 +146,14 @@ button.pill{font:inherit;font-weight:700}
 .tq .age-bar button.dim{opacity:.35}
 .t0{background:var(--t0)}.t1{background:var(--t1)}.t2{background:var(--t2)}.t3{background:var(--t3)}.t4{background:var(--t4)}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:8px -8px 0}
-@media (min-width:701px) and (max-width:1199px){.tiles{grid-template-columns:repeat(5,auto)}}   /* ô "Chưa đến hạn" rộng hơn, không chạm viền */
+@media (min-width:761px) and (max-width:1599px){.tiles{grid-template-columns:repeat(5,auto)}}   /* ô "Chưa đến hạn" rộng hơn, không chạm viền */
 .tile{display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:48px;padding:4px 7px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .tile:hover:not(:disabled){background:var(--zebra)}
 .tile:disabled{cursor:default}
 .tile[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--blue)}
 .tl{display:inline-flex;align-items:center;gap:6px;color:var(--ink-m);font-size:13px;white-space:nowrap}
 .tq .sw{display:inline-block;flex:none;width:9px;height:9px;border-radius:2px}
-.tile b,.m-tile b{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile b,.m-tile b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile b.amber{color:var(--amber)}
 .tq .tile b.red,.tq .num.red{color:var(--red)}
 .m-head{display:flex;align-items:center;justify-content:space-between;gap:12px;height:20px}
@@ -170,10 +172,10 @@ button.pill{font:inherit;font-weight:700}
 .m-tiles{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
 .m-tile{display:flex;flex-direction:column;padding:5px 0;font-variant-numeric:tabular-nums;white-space:nowrap}
 
-/* Lọc chéo (DASH-08): nhãn phạm vi cạnh tên khối khi số của khối đang tính theo lọc; "cả công ty" xám ở thẻ chưa tách. */
-.scope-tag{display:inline-block;max-width:min(420px,100%);margin:-3px 0 -3px 8px;padding:0 8px;border:1px solid #c9d8ea;border-radius:10px;background:#eef3f9;color:var(--blue);font-size:13px;font-weight:700;line-height:17px;vertical-align:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Lọc chéo (DASH-08): nhãn phạm vi cạnh tên khối khi số của khối đang tính theo lọc; "cả công ty" xám ở thẻ chưa tách. Màu, chữ là nhãn
+   chung (.cn-tag.is-info, .cn-tag); tên dài cắt bằng dấu ba chấm nên hiện dạng khối dòng. */
+.scope-tag{display:inline-block;max-width:min(420px,100%);margin:-3px 0 -3px 8px;padding:0 8px;line-height:17px;vertical-align:1px;overflow:hidden;text-overflow:ellipsis}
 .owe .scope-tag{max-width:min(560px,100%)}
-.scope-tag.all{border-color:#dde1e6;background:#f1f2f4;color:var(--ink-m);font-weight:600}
 .com-line.none .cn{color:var(--ink-l);font-weight:400}
 
 /* Công nợ theo mặt hàng (DASH-07): mỗi mặt hàng một dòng là nút lọc; thanh xanh trong hạn, đỏ quá hạn (cùng màu ngoặc
@@ -191,8 +193,8 @@ button.pill{font:inherit;font-weight:700}
    nhau không đủ chỗ cho tên nên xếp thành một cột. */
 .com-grid{--com-name:118px}
 .com-grid.by-tier{--com-money:118px}
-@media (max-width:1099px){.com-grid{grid-template-columns:1fr}.com-col+.com-col .com-th{display:none}}
-@media (min-width:701px) and (max-width:1099px){.com-grid{--com-money:118px}}
+@media (max-width:1100px){.com-grid{grid-template-columns:1fr}.com-col+.com-col .com-th{display:none}}
+@media (min-width:761px) and (max-width:1100px){.com-grid{--com-money:118px}}
 .com-th{padding:4px 0;border-bottom:1px solid var(--edge);color:var(--ink-m);font-size:14px;font-weight:600}
 .com-th>span:nth-child(n+3){text-align:right}
 .com-line{width:100%;min-height:40px;padding:0;border:0;border-bottom:1px solid #eef0f3;background:transparent;color:var(--ink-1);font:inherit;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
@@ -205,42 +207,35 @@ button.pill{font:inherit;font-weight:700}
 .cbar>span{display:flex;min-width:3px;height:12px;border-radius:3px;overflow:hidden;container-type:inline-size}
 .cbar i{display:block}
 @container (min-width:24px){.cbar i{min-width:2px}.cbar i+i{margin-left:1px}}
-.com-line .ct{text-align:right;font-weight:700}
-.com-line .co{text-align:right;color:var(--red);font-weight:600}
+.com-line .ct{text-align:right;font-weight:600}
+.com-line .co{text-align:right;color:var(--red)}
+.com-line .is-zero{color:var(--ink-l)}
 .com-line .cc{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;color:var(--ink-m)}
 .com-line .cc svg{width:13px;height:13px}
 
-/* Bảng khách: chip mức rủi ro lọc bảng; tiền bằng triệu, ô ngày là viên màu theo ngưỡng. */
+/* Bảng khách: chip mức rủi ro lọc bảng (viên lọc chung .cn-chip, số khách .cn-count); tiền bằng triệu, ô ngày là viên màu theo ngưỡng. */
 .list-head{display:flex;align-items:center;gap:10px;min-height:24px}
 .list-head h2{margin:0;font-size:16px}
 .list-head .m-link{margin-left:auto}
 /* Nút giải thích cách xếp nhóm (DB-03, audit 17/12/2026): rê, chạm hay Tab tới đều hiện. Vòng tròn 20px, vùng bấm 40px. */
-.how{position:relative;width:20px;height:20px;margin-left:-2px;padding:0;border:1px solid var(--ink-l);border-radius:50%;background:none;color:var(--ink-m);font-size:13px;font-weight:700;line-height:1;cursor:help}
+.how{position:relative;width:20px;height:20px;margin-left:-2px;padding:0;border:1px solid var(--ink-l);border-radius:50%;background:none;color:var(--ink-m);font-size:13px;font-weight:600;line-height:1;cursor:help}
 .how::before{content:"";position:absolute;inset:-10px}
 .risk-chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
-.rchip{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px solid #d7dce3;border-radius:20px;background:#fff;color:var(--ink-1);font:inherit;cursor:pointer;font-variant-numeric:tabular-nums}
+.rchip{font-size:inherit;font-variant-numeric:tabular-nums}
 .rchip:disabled{cursor:not-allowed;opacity:.6}
-.rchip .rl,.rchip.all{font-weight:600}
-.rchip .n{display:inline-flex;align-items:center;gap:3px;font-weight:700}
-.rchip .n svg{width:14px;height:14px;color:var(--ink-l);stroke-width:2.4}
-.rchip .amt{font-weight:700}
 .rchip.r-high .amt{color:var(--red)}
 .rchip.r-watch .amt{color:var(--amber)}
-.rchip.all[aria-pressed="true"]{background:#eef3f9;border-color:var(--blue)}
-.rchip.r-high[aria-pressed="true"]{background:#fdecea;border-color:var(--red)}
-.rchip.r-watch[aria-pressed="true"]{background:#fdf0d8;border-color:var(--amber)}
-.rchip.r-ok[aria-pressed="true"]{background:#dff3ee;border-color:var(--teal)}
 /* KHACH-MOI-01: khách mới màu xanh dương, khác màu mức rủi ro; nhãn đặc là sổ mới cần để ý. */
 /* DB-03 (audit 17/12/2026): khách mới là điều kiện thêm, không phải nhóm thứ tư: vạch ngăn và ô đánh dấu thay chấm màu. */
 .rchip.r-new{position:relative;margin-left:17px}
 .rchip.r-new::before{content:"";position:absolute;left:-14px;top:8px;bottom:8px;border-left:1px solid var(--line)}
 .rchip.r-new .rdot{box-sizing:border-box;width:14px;height:14px;border:1.5px solid var(--blue);border-radius:var(--radius-sm);background:none}
 .rchip.r-new[aria-pressed="true"] .rdot{background:var(--blue);box-shadow:inset 0 0 0 2px var(--surface)}
-.rchip.r-new[aria-pressed="true"]{background:#eef3f9;border-color:var(--blue)}
-.rchip.r-new .watch{padding:0 7px;border-radius:9px;background:var(--blue);color:#fff;font-size:13px;font-weight:700;line-height:20px}
-.new-tag{display:inline-block;margin-left:2px;padding:0 7px;border:1px solid #b9cbe0;border-radius:9px;background:#eef3f9;color:var(--blue);font-size:13px;font-weight:700;line-height:18px;white-space:nowrap}
-.new-tag.warn{border-color:var(--blue);background:var(--blue);color:#fff}
-.rchip.tier-x{gap:6px;padding:0 12px;border:2px solid var(--blue);background:#eef3f9;color:var(--blue);font-weight:700}
+.rchip.r-new .watch{padding:0 7px;border-radius:9px;background:var(--blue);color:#fff;font-size:13px;line-height:20px}
+.new-tag{margin-left:2px;padding:0 7px}
+.new-tag.warn{background:var(--blue);color:#fff}
+/* Viên đang lọc hạn trả, mặt hàng, tháng: bấm là bỏ lọc, cùng màu viên lọc đang bật. */
+.rchip.tier-x{gap:6px;padding:0 12px;border-color:var(--accent-ink);background:var(--accent-soft);color:var(--accent-ink)}
 .rchip.tier-x svg,.rchip[aria-pressed="true"]>svg{width:12px;height:12px;stroke-width:2.8}
 .rdot{display:inline-block;flex:none;width:9px;height:9px;border-radius:5px;background:#2f9e8a}
 .rdot.r-high,.r-high>.rdot{background:#d64541}
@@ -251,16 +246,28 @@ button.pill{font:inherit;font-weight:700}
 .list-sum p{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
 .list-sum .btn{margin-left:auto}
 .tbl-wrap{margin-top:6px}
+/* Bảng khách là bảng mẫu 1/mẫu 2 chung (CHUAN-GIAO-DIEN-01): vừa khung thì đầu cột ghim theo trang, cách mép trên bằng dải đang lọc của
+   điện thoại; hẹp hơn bảng thì khung cuộn trong thẻ, cột Khách ghim. */
+#dashboard{--cn-top:var(--dt-filters,0px)}
+.tq .dtable{font-size:inherit;line-height:inherit}
+/* Ô bảng không tô nền riêng: nền dòng khi rê chuột và khi vừa quay lại từ sổ (UX-01) nằm ở dòng. Cột Khách chỉ có vạch, nền khi khung cuộn
+   ngang (bảng không vừa khung, mẫu 1). */
+.tq .dtable tbody td{background:none}
+.tq .dtable .cn-pin{min-width:0}
+.tq .cn-table-wrap:not([data-fit]) .dtable tbody .cn-pin{background:var(--surface)}
+.tq [data-fit] .dtable .cn-pin{box-shadow:none}
+.tq .dtable thead .cn-pin,.tq [data-fit] .dtable thead .cn-pin{box-shadow:inset 0 -1px 0 var(--edge)}
+.tq .cn-table-wrap:not([data-fit]) .dtable thead .cn-pin{box-shadow:inset 0 -1px 0 var(--edge),1px 0 0 var(--line)}
 .dtable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .dtable th{padding:8px 6px;border-bottom:1px solid var(--edge);color:var(--ink-m);font-size:14px;font-weight:600;text-align:left;white-space:nowrap}
 .dtable th.bar-h{width:32%}
-@media (max-width:1199px){.dtable th.bar-h{width:22%}}
+@media (max-width:1100px){.dtable th.bar-h{width:22%}}
 .dtable th.r{text-align:right}
 .dtable th.go{width:28px}
 .dtable .stt{width:36px;padding-right:10px;color:var(--ink-l);text-align:right;white-space:nowrap}
 .dtable th button{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .dtable th button:hover{color:var(--ink-1)}
-.dtable th[aria-sort] button{color:var(--ink-1);font-weight:700}
+.dtable th[aria-sort] button{color:var(--ink-1)}
 .dtable th[aria-sort] button::after{content:"↓";color:var(--blue)}
 .dtable th small{font-size:inherit;font-weight:400;color:var(--ink-l)}
 .dtable th svg{width:15px;height:15px}
@@ -269,18 +276,18 @@ button.pill{font:inherit;font-weight:700}
 .dtable thead th{position:sticky;top:0;z-index:2;border-bottom:0;background:var(--surface);box-shadow:inset 0 -1px 0 var(--edge)}
 /* Đi bằng phím Tab ngược lên: dòng đang chọn không nằm khuất dưới tiêu đề ghim. */
 .dtable .who a{scroll-margin-top:48px}
-/* Kiểm thử 18/12/2026 (TQ-1, TQ-3): từ 701 tới 1009px bảng từng rộng 820px trong thẻ 590–830px nên phải kéo ngang mới thấy hai cột
+/* Kiểm thử 18/12/2026 (TQ-1, TQ-3): từ 761 tới 1100px bảng từng rộng 820px trong thẻ 590–830px nên phải kéo ngang mới thấy hai cột
    cuối. Khung này bỏ cột STT, thanh hạn trả của từng dòng (năm ô hạn trả ở dải đầu đã có) và hình nhỏ, dấu + − = ở tiêu đề (chú thích
-   vẫn nói), tiêu đề dài thì xuống dòng: bảng hôm nay và bảng tháng đều vừa khung, như điện thoại. */
-@media (min-width:701px) and (max-width:1009px){
+   vẫn nói), tiêu đề dài thì xuống dòng: bảng hôm nay và bảng tháng đều vừa khung. Phông rộng mà vẫn không vừa thì khung cuộn (mẫu 1). */
+@media (min-width:761px) and (max-width:1100px){
   .dtable :is(.stt,.bar-h,td.bar),.dtable th :is(svg,.op){display:none}
   .dtable :is(th,td):nth-child(2){padding-left:0}
-  .dtable th{white-space:normal}
+  .dtable th,.dtable thead th{white-space:normal}
   /* "40 ngày trước" không ngắt dòng: phông Linux cần 137px mỗi cột ngày, bảng lố 9px ở 761px nếu giữ đệm đủ. */
   .dtable td.d{padding:0 4px}.dtable .d .days{padding:1px 4px}
 }
 /* Lọc hạn trả thì tên cột dài ("Nợ chưa đến hạn"): cửa sổ hẹp cho xuống dòng, kẻo phông rộng làm bảng thò khỏi khung. */
-@media (min-width:1010px) and (max-width:1264px){.dtable th[data-col="overdue"]{white-space:normal}}
+@media (min-width:1101px) and (max-width:1599px){.dtable th[data-col="overdue"]{white-space:normal}}
 .dtable td{padding:0 6px;border-bottom:1px solid #eef0f3}
 .dtable :is(th,td):first-child{padding-left:0}
 .dtable tbody tr{cursor:pointer}
@@ -292,18 +299,18 @@ button.pill{font:inherit;font-weight:700}
 .tq .mbar i{display:block}
 @container (min-width:24px){.tq .mbar i{min-width:2px}.tq .mbar i+i{margin-left:1px}}
 .tq .num{text-align:right;white-space:nowrap}
-.tq .num.od{font-weight:700}
+.tq .num.od{font-weight:600}
 .tq .num.zero{font-weight:400;color:var(--ink-l)}
 .tq .num.tot{color:var(--ink-m)}
 .dtable .d{text-align:right}
 .days{display:inline-block;min-width:40px;padding:1px 8px;box-sizing:border-box;border-radius:10px;color:var(--ink-m);text-align:right;white-space:nowrap}
 .days.warn{background:#fdf0d8;color:var(--amber);font-weight:600}
-.days.bad{background:#fdecea;color:var(--red);font-weight:700}
+.days.bad{background:#fdecea;color:var(--red);font-weight:600}
 .dtable .go{color:var(--ink-l);padding-right:0}
 /* KHACH-THANG-02: bảng lọc tháng là sổ tháng; dấu + − = trước tên cột cho thấy mỗi dòng tự khớp, số cuối tháng đậm như ô kết quả.
    Chú giải màu ô trả, chuyến hiện sẵn dưới bảng hôm nay. */
 .dtable th .op{font-style:normal;font-weight:400;color:var(--ink-l)}
-.tq .num.m-end:not(.zero){font-weight:700}
+.tq .num.m-end:not(.zero){font-weight:600}
 .tq .num.none{color:var(--ink-l)}
 .tq .days-key{margin:8px 0 0;color:var(--ink-m);font-size:13px}
 .tq .days-key .days{min-width:0;padding:0 6px}
@@ -311,7 +318,7 @@ button.pill{font:inherit;font-weight:700}
 .tq .debtors .more:not(:empty){display:flex;justify-content:center;padding-top:10px}
 /* DASH-10: màn rộng, khối mặt hàng đứng cạnh bảng khách: chú thích ngang hàng chip, đầu cột và từng dòng ngang với bảng khách. Bảng khách
    đã mở hết thì khối này thôi kéo dài theo. */
-@media (min-width:1640px){
+@media (min-width:1600px){
   #dashboard{grid-template-columns:repeat(3,minmax(0,1fr))}
   #dashboard>*{grid-column:1/-1}
   #dashboard>.debtors:not(:last-child){grid-column:span 2}
@@ -340,7 +347,7 @@ button.pill{font:inherit;font-weight:700}
 .mp-main .mp-short{display:none}
 /* Cửa sổ hẹp: bỏ ‹ ›, bảng 12 tháng là đủ; tên trang và tên tháng giữ một dòng. Nút Tải cả sổ còn biểu tượng (XUAT-SO-01), tên nút
    vẫn đọc được bằng trình đọc: chọn tháng thêm nút × thì thanh đầu ở 761px lố 14px với phông Linux (kiểm thử 18/12/2026). */
-@media (max-width:900px){
+@media (max-width:1100px){
   .tq .page-head .mp-step{display:none}.tq .page-head :is(h1,.mp-main){white-space:nowrap}
   .tq #export-books{width:40px;padding:0}
   .tq #export-books span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
@@ -350,14 +357,17 @@ button.pill{font:inherit;font-weight:700}
 .mp-year{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .mp-year button{width:40px;padding:0}
 .mp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.mp .mp-cell[aria-pressed="true"],.mp .mp-all[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
+.mp .mp-cell[aria-pressed="true"],.mp .mp-all[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.mp-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-4px 0 8px}
+.mp-top b{font-weight:600}
+.mp .mp-close{padding:0 12px;font-weight:600}
 .mp-all{width:100%;margin-top:8px}
 .rdot.none{background:var(--line)}
 .days.zero{color:var(--ink-3)}
 .tq .tip{max-width:340px;background:#16324f}
 .tq .tip b{font-size:14px}
 .tq .slim,.dt-filters,.brk-more{display:none}
-@media (max-width:700px){
+@media (max-width:760px){
   .tq-page{margin-left:64px}
   .tq .page-head.topbar{padding:0 12px}
   .tq .export-status{margin:12px 16px 0}
@@ -372,7 +382,7 @@ button.pill{font:inherit;font-weight:700}
   .strip{display:contents}
   .debtors{order:1}.month-card{order:2}.com-band{order:3}
   .owe,.month-card,.com-band,.tq .debtors{padding:14px 16px;border-radius:var(--radius)}
-  .owe .lbl,.month-card h2,.com-head h2,.list-head h2{font-size:16px;font-weight:700;color:var(--ink-1)}
+  .owe .lbl,.month-card h2,.com-head h2,.list-head h2{font-size:16px;font-weight:600;color:var(--ink-1)}
 
   /* Còn phải thu: số lớn, thanh tỷ lệ, rồi Trong hạn và Quá hạn có các nhóm của nó ngay dưới. */
   .owe{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline}
@@ -387,7 +397,7 @@ button.pill{font:inherit;font-weight:700}
   .brk>div:is(.in,.late),.tile,.owe .pill:is(.warn,.credit){display:flex;align-items:center;justify-content:space-between;min-height:40px;height:auto;padding:0;border:0;border-radius:0;background:none;color:var(--ink-1);font-size:15px;font-weight:400}
   .brk>.in{order:3;width:auto!important}
   .brk>div.late{order:5;min-width:0;margin-top:6px;border-top:1px solid var(--edge)}
-  .brk>div:is(.in,.late){font-weight:700}
+  .brk>div:is(.in,.late){font-weight:600}
   .brk .late strong{color:var(--red)}
   .tile{order:4;flex-direction:row}
   /* Nhóm hạn trả gập dưới hai mức, bấm hàng nào mở hàng đó; nhóm đang lọc luôn hiện. */
@@ -435,29 +445,23 @@ button.pill{font:inherit;font-weight:700}
      cột ngày bỏ vì chấm màu trước tên đã gộp mức rủi ro. Lọc tháng bỏ Nợ đầu tháng (cuối − phát sinh + đã thu). */
   .rchip:is(.all,.tier-x),.rchip .n svg,.rchip .amt,.rchip .watch,.rchip>svg,.list-sum .btn{display:none}
   .risk-chips{display:grid;grid-template-columns:minmax(max-content,1fr) 1fr;margin-top:12px}
-  .rchip{gap:6px;padding:0 10px;white-space:nowrap;border-radius:var(--radius-control);font-size:15px}
+  .rchip{gap:6px;padding:0 10px;white-space:nowrap;border-radius:var(--radius-control);font-size:14px}
   .rchip .n{margin-left:auto;font-weight:400;color:var(--ink-m)}
   .rchip.r-new{margin-left:0}.rchip.r-new::before{display:none}.rchip.r-new .rdot{width:9px;height:9px}
   .tq .days-key{display:none}
-  .dtable{min-width:0;font-size:15px}
-  .dtable :is(.stt,.bar-h,.bar,.d,.go,.m-pri),.dtable th:is([data-col="pay"],[data-col="trip"],[data-col="prior"]),.dtable th .op{display:none}
-  .dtable :is(th,td){padding-left:4px;padding-right:4px}
-  .dtable :is(th,td):nth-child(2){padding-left:0}
-  .dtable :is(td.tot,th[data-col="total"],td.m-end,th[data-col="end"]){padding-right:0}
-  .dtable td.who{width:auto}
+  /* Bảng khách mẫu 2 (CHUAN-GIAO-DIEN-01): mỗi khách một khối, tên bên trái, số chính bên phải (Quá hạn hôm nay, Còn nợ cuối tháng khi lọc
+     tháng), Còn nợ hoặc Phát sinh, Đã thu thành dòng "nhãn … số" ngay dưới. STT, thanh hạn trả, hai cột ngày và Nợ đầu tháng bỏ như trước:
+     chấm màu trước tên đã gộp mức rủi ro, nợ đầu tháng = cuối − phát sinh + đã thu. Đầu cột còn Khách và cột chính. */
+  .tq .dtable.is-stack :is(.stt,.bar,.d,.go,.m-pri){display:none}
+  .tq .dtable.is-stack tr>.who,.tq .dtable.is-stack thead th.who-h{display:flex;grid-column:1;grid-row:1;height:auto}
+  .tq .dtable.is-stack td.who::before{content:none}
+  .tq .dtable.is-stack thead th{box-shadow:none}
+  .tq .dtable.is-stack .who a{min-height:32px}
   .dtable .who a{display:grid;grid-template-columns:9px minmax(0,1fr);gap:0 8px;align-content:center;align-items:center}
   .dtable .who .new-tag{grid-column:2;justify-self:start;margin:0}
-  /* Lọc tháng: tên khách một dòng, ba số của tháng thẳng cột ngay dưới. */
-  .dtable:has([data-col="end"]) tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line-soft)}
-  .dtable:has([data-col="end"]) thead{position:sticky;top:var(--dt-filters,0px);z-index:2}
-  .dtable:has([data-col="end"]) th:nth-child(2){display:none}
-  .dtable:has([data-col="end"]) td{border:0;padding-bottom:8px}
-  .dtable:has([data-col="end"]) td.who{grid-column:1/-1;height:auto;padding-bottom:0}
-  .dtable:has([data-col="end"]) .who a{min-height:32px}
   .dtable .nm{overflow-wrap:anywhere}
   .dtable th button{display:inline-block;text-align:right}.dtable th[aria-sort] button::after{margin-left:3px}
   .dtable th button::first-letter,.com-th>span::first-letter{text-transform:uppercase}
-  .dtable thead th{top:var(--dt-filters,0px)}
 
   /* Dải đang lọc (tong-quan-dien-thoai.js). */
   /* Kiểm thử 18/12/2026 (TQ-2): ba lọc trở lên thì xuống dòng, không cuộn ngang: viên nào cũng thấy đủ tên và dấu ✕. */

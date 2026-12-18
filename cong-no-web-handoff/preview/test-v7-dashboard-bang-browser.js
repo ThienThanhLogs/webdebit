@@ -92,11 +92,21 @@ async function scrollToRow(page, n) {
   return page.evaluate(index => {
     const box = el => el.getBoundingClientRect();
     const shown = cells => [...cells].filter(el => getComputedStyle(el).display !== 'none');
-    const heads = shown(document.querySelectorAll('.dtable thead th')), cells = shown(document.querySelectorAll('#list tr')[index].cells)
-      .filter(el => !(el.matches('.who') && getComputedStyle(el.parentElement).display === 'grid'));   // điện thoại lọc tháng: tên khách ở dòng riêng, trên ba số
-    const under = [...document.querySelectorAll('#list tr')].some(row => box(row).top < box(heads[0]).bottom - 4 && box(row).bottom > 4);
     // Điện thoại: tiêu đề ghim ngay dưới dải đang lọc (cao 0 khi không lọc).
     const strip = document.querySelector('.dt-filters').offsetHeight;
+    // Mẫu 2 (tới 760px): đầu bảng là một dải Khách … cột chính; cột chính của đầu và của dòng cùng mép phải, dải có nền đặc.
+    const head = document.querySelector('.dtable thead');
+    if (getComputedStyle(head).display === 'block') {
+      const row = document.querySelectorAll('#list tr')[index], key = head.querySelector('.is-key'), bar = head.querySelector('tr');
+      return { tops: [box(head).top - strip], count: [1, 1],
+        under: [...document.querySelectorAll('#list tr')].some(tr => box(tr).top < box(head).bottom - 4 && box(tr).bottom > 4),
+        drift: Math.abs(box(key).right - box(row.querySelector('.is-key')).right),
+        onTop: key.contains(document.elementFromPoint(box(key).left + box(key).width / 2, box(key).top + box(key).height / 2)),
+        solid: !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(bar).backgroundColor),
+        wrap: document.querySelector('.tbl-wrap').scrollWidth - document.querySelector('.tbl-wrap').clientWidth, side: document.documentElement.scrollWidth - innerWidth };
+    }
+    const heads = shown(document.querySelectorAll('.dtable thead th')), cells = shown(document.querySelectorAll('#list tr')[index].cells);
+    const under = [...document.querySelectorAll('#list tr')].some(row => box(row).top < box(heads[0]).bottom - 4 && box(row).bottom > 4);
     return { tops: heads.map(el => box(el).top - strip), count: [heads.length, cells.length], under,
       drift: Math.max(...heads.flatMap((el, i) => [Math.abs(box(el).left - box(cells[i]).left), Math.abs(box(el).right - box(cells[i]).right)])),
       // Điểm giữa mỗi ô tiêu đề là chính ô đó, không phải dòng khách lộ ra; nền đặc, có đường kẻ dưới.
@@ -107,7 +117,7 @@ async function scrollToRow(page, n) {
 }
 
 test('UX-04: cuộn bảng 30 khách, tiêu đề ở mép trên và thẳng cột, bảng hôm nay và bảng lọc tháng, máy tính và điện thoại', async () => {
-  for (const query of ['', '?thang=2026-11', '?han=0']) for (const [width, height] of [[1280, 560], [1010, 720], [1009, 720], [761, 720], [701, 720], [700, 800], [390, 844]])
+  for (const query of ['', '?thang=2026-11', '?han=0']) for (const [width, height] of [[1280, 560], [1101, 720], [1100, 720], [761, 720], [760, 800], [390, 844]])
     await withPage({ query, viewport: { width, height } }, async page => {
       await page.locator('[data-more]').click();
       const seen = await scrollToRow(page, 14);
@@ -121,9 +131,9 @@ test('UX-04: cuộn bảng 30 khách, tiêu đề ở mép trên và thẳng c�
 });
 
 // Kiểm thử 18/12/2026 (TQ-1, TQ-3): ở 800px bảng từng rộng 820px trong thẻ 626px, phải kéo ngang mới thấy Trả gần nhất, Chuyến gần nhất
-// hay Còn nợ cuối tháng. Nay từ 701 tới 1009px bảng bỏ STT và thanh hạn trả, vừa khung kể cả phông rộng và thanh cuộn 15px của Chrome.
-test('UX-04: từ 701 tới 1010px bảng hôm nay và bảng tháng vừa khung, thấy đủ cột cuối không cần kéo ngang, kể cả phông rộng', async () => {
-  for (const width of [701, 761, 800, 900, 1009, 1010]) for (const query of ['', '?thang=2026-11', '?han=0'])
+// hay Còn nợ cuối tháng. Nay từ 761 tới 1100px bảng bỏ STT và thanh hạn trả, vừa khung kể cả phông rộng và thanh cuộn 15px của Chrome.
+test('UX-04: từ 761 tới 1101px bảng hôm nay và bảng tháng vừa khung, thấy đủ cột cuối không cần kéo ngang, kể cả phông rộng', async () => {
+  for (const width of [761, 800, 900, 1100, 1101]) for (const query of ['', '?thang=2026-11', '?han=0'])
     await withPage({ query, viewport: { width, height: 720 } }, async page => {
       await page.addStyleTag({ content: `body{margin-right:15px}${WIDE.content}` });
       const seen = await page.evaluate(() => {
@@ -301,10 +311,10 @@ test('UX-05: bỏ từng lọc bằng dấu × trên chip; chip Tất cả chỉ
 }));
 
 test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và bảng khách, không cắt chữ, thẳng cột số; dải đầu ghi "mọi hạn trả"', async () => {
-  for (const width of [1280, 1100, 1010, 761, 390]) for (const wide of [false, true]) await withPage({ viewport: { width, height: 720 } }, async page => {
+  for (const width of [1280, 1101, 1100, 761, 390]) for (const wide of [false, true]) await withPage({ viewport: { width, height: 720 } }, async page => {
     if (wide) await page.addStyleTag(WIDE);
     // Điện thoại bỏ chữ "Nợ" đầu tên cột và nhãn phạm vi: dải đang lọc ở trên cùng đã nói (AUDIT-UX-1217).
-    const phone = width <= 700;
+    const phone = width <= 760;
     const scope = async text => (phone ? assert.equal(await page.locator('.owe .scope-tag').isVisible(), false)
       : assert.equal(await page.locator('.owe .scope-tag').innerText(), text));
     const cutNames = () => page.locator('.com-line .cn').evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent));
@@ -325,10 +335,10 @@ test('UX-05: đầu cột ghi tên nhóm hạn trả ở khối mặt hàng và 
         assert.deepEqual([col.text, col.cut], [name, false], JSON.stringify({ width, wide, col }));
         assert.ok(col.drift <= 1, JSON.stringify({ width, wide, col }));
         // Máy tính: cột rộng đủ cho tên dài nhất trên một dòng (khoảng 110px với Segoe UI); điện thoại thì xuống dòng.
-        if (width > 700) assert.ok(col.width >= 112, JSON.stringify(col));
+        if (width > 760) assert.ok(col.width >= 112, JSON.stringify(col));
       }
       // Cửa sổ hẹp: thanh màu nhường chỗ, "Sầu riêng cảng" và "Sầu riêng bộ" không bị cắt thành giống nhau.
-      if (width > 700) assert.deepEqual(await cutNames(), [], `${width}px ${wide}`);
+      if (width > 760) assert.deepEqual(await cutNames(), [], `${width}px ${wide}`);
       assert.equal(await sideScroll(page), 0, `${width}px ${name}`);
     }
     await page.locator('#chips [data-risk="high"]').click();
@@ -345,8 +355,8 @@ test('UX-06, DB-02: thẻ Đã thu ghi sẵn tỷ lệ và số ngày còn lại
     ['dưới 100%', AS_OF, '400000000', '100000000', '25%', '14 ngày'],
     ['bằng 100%', AS_OF, '310000000', '310000000', '100%', '14 ngày'],
     ['trên 100%', AS_OF, '310000000', '1490000000', '480,6%', '14 ngày'],
-    ['phát sinh 0', AS_OF, '0', '50000000', '–', '14 ngày', 'Chưa có phát sinh'],
-    ['phát sinh âm', AS_OF, '-5000000', '20000000', '–', '14 ngày', 'Phát sinh âm'],
+    ['phát sinh 0', AS_OF, '0', '50000000', '—', '14 ngày', 'Chưa có phát sinh'],
+    ['phát sinh âm', AS_OF, '-5000000', '20000000', '—', '14 ngày', 'Phát sinh âm'],
     ['ngày cuối tháng', '2026-12-31', '310000000', '1490000000', '480,6%', 'ngày cuối'],
   ];
   const inside = page => page.evaluate(() => {
@@ -382,7 +392,7 @@ test('UX-06, DB-02: thẻ Đã thu ghi sẵn tỷ lệ và số ngày còn lại
 test('không cuộn ngang ở mọi khung, kể cả lọc đủ bộ và bảng tháng có số lẻ; nhãn phạm vi nằm trong thẻ', async () => {
   // Số lẻ ("543,5 triệu") rộng hơn số tròn: điện thoại bỏ khung cuộn ngang của bảng nên bảng phải tự vừa.
   const odd = monthOf(people.map(item => ({ customer_id: item.customer_id, prior_months_vnd: '345678900', charges_vnd: '543456789', received_vnd: '234567890', end_of_month_vnd: '654567799', outstanding_vnd: '0' })));
-  for (const width of [390, 701, 761, 800, 1009, 1010, 1265, 1280, 1366, 1440, 1920]) for (const query of ['', '?han=0', '?thang=2026-11', ALL])
+  for (const width of [390, 760, 761, 800, 1100, 1101, 1280, 1366, 1440, 1599, 1600, 1920]) for (const query of ['', '?han=0', '?thang=2026-11', ALL])
     await withPage({ query, month: odd, viewport: { width, height: 720 } }, async page => {
       const seen = await page.evaluate(() => {
         const right = el => el.getBoundingClientRect().right;

@@ -231,7 +231,7 @@ Mỗi nhóm một phiên, một nhánh, một PR; file không chồng nhau. File
 | Nhóm | Màn | File giữ | Độ khó | Ghi chú |
 | --- | --- | --- | --- | --- |
 | A | Sổ khách | `so-khach-v7-*.js`, `so-khach-v7*.css`, `so-khach-v7-live.html`, `so-khach-v7.html`, gói sinh; **giữ `so-khach-v7-model.js`** | **Phức tạp, cần model mạnh** | 9 hộp, hơn 10 chỗ ghép tiền, 61 lần 700; đụng đường ghi tiền nên chạy đủ test Sổ khách; phải khai biến theme trong `so-khach-v7-priority.css`; bản sửa khung ghi phiếu của đợt kiểm thử đã vào `main` (`366d8a3d`) |
-| B | Tổng quan, Nợ tháng, Đòi nợ, Chat Zalo | `dashboard-v7.*`, `tong-quan-*.js`, `xuat-so.js`, `dashboard-v7-model.js`, `cong-no-theo-thang.*`, `doi-no.*`, `zalo-chat.*`; **giữ `dashboard-v7.css`** | **Phức tạp, cần model mạnh** | 19 điểm gãy ngoài bộ; hai mục người dùng chốt (số âm bỏ ngoặc, ô bằng 0 bỏ gạch) rơi vào nhóm này, đổi luôn trong đợt 2 |
+| B | Tổng quan, Nợ tháng, Đòi nợ, Chat Zalo | `dashboard-v7.*`, `tong-quan-*.js`, `xuat-so.js`, `dashboard-v7-model.js`, `cong-no-theo-thang.*`, `doi-no.*`, `zalo-chat.*`; **giữ `dashboard-v7.css`** | **Phức tạp, cần model mạnh** | 19 điểm gãy ngoài bộ; hai mục người dùng chốt (số âm bỏ ngoặc, ô bằng 0 bỏ gạch) rơi vào nhóm này, đổi luôn trong đợt 2. ĐÃ LÀM (nhóm B, 18/12/2026): mục 4 của bốn màn; giữ `.phone-list` của Nợ tháng vì mẫu 2 mất dải màu theo tháng và mở ngăn kéo từng tháng |
 | C | Việc cần làm, Bảng thu, Thu chi, Lịch sử, Báo cáo tháng | `viec-can-lam.*`, `viec-can-lam-table.js`, `bang-thu*`, `thu-chi*`, `lich-su-ghi-so*`, `bao-cao-thang*` | Vừa | nhiều bảng đổi sang mẫu 2; Báo cáo tháng bỏ số thực |
 | D | Đội xe, Bảng kê, Máy chạy, hàng chờ Sheet | `doi-xe*`, `doi-xe-thu*`, `may-chay*`, `sheet-trip-queue-live.*` | Vừa | đổi `Number` sang BigInt ở Đội xe: kiểm cả model |
 | E | Khách, Người dùng, Loại phụ phí, Thông tin cty, Nối WeChat, Bot Zalo; khung chung | `khach*`, `nguoi-dung*`, `loai-phu-phi*`, `thong-tin-cty*`, `noi-wechat*`, `bot-zalo*`; **giữ `nguoi-dung.css`, `cong-no-theme.css`, `app-nav.*`, `presence.*`, `ban-moi.*`, `cong-no-thong-bao.*`** | Nhẹ | phần khung chung (hai mốc 1180, 1279 của menu, `.tag` của theme) merge sau cùng vì đụng mọi màn |
@@ -246,12 +246,12 @@ Phiên kiểm thử màn hẹp (test quét mọi màn ở 390, 800, 1280px) là 
 Không sửa trong đợt 1; ghi để nhóm tương ứng xử lý.
 
 1. Sổ khách: đóng khung ghi phiếu rồi mở lại vẫn còn số cũ, không báo gì. Đã sửa trên `main` (`366d8a3d`): khung báo nháp và có nút "Xóa nháp" (`so-khach-v7-entry-ui.js:35`, `:50`, `:233-239`).
-2. Chat Zalo: `number` đổi NULL thành 0 (`zalo-chat.js:29`), trái luật NULL khác 0.
+2. Chat Zalo: `number` đổi NULL thành 0 (`zalo-chat.js:29`), trái luật NULL khác 0. Đã sửa ở nhóm B: chưa có số là `—`.
 3. Báo cáo tháng: định dạng tiền qua `Number()` (`bao-cao-thang-ui.js:29`); Đội xe tính và định dạng bằng `Number` (`doi-xe-model.js:25`). Chưa thấy số sai vì số tiền hiện có nhỏ hơn 2^53, nhưng trái luật VND nguyên chính xác bằng BigInt.
 4. Theo dõi việc, Khách, Người dùng: bấm trượt ra nền là đóng hộp đang nhập dở (`theo-doi-viec-ui.js:228`, `khach-ui.js:325`, `nguoi-dung-ui.js:277`).
 5. Bảng thu trên điện thoại ẩn cột phụ, không có chỗ khác để xem (`bang-thu.css:195-200`).
 6. Chỉ ba trang nạp `cong-no-modal.js` (Đội xe, Bảng kê, gói Sổ khách); các trang dùng `<dialog>` chặn nền nhờ trình duyệt, các khung `role=dialog` tự dựng còn lại không chặn.
-7. Nợ tháng ở 761–1100px: cuộn trang là mất đầu cột của ma trận (đo ở 800px trên bản thử), vì `.table-wrap{overflow-x:auto}` (`cong-no-theo-thang.css:168`) thành vùng cuộn mà không cuộn dọc. Mở ngăn kéo khách ở màn từ 900px có cùng khai báo (`:137`), chưa đo.
+7. Nợ tháng ở 761–1100px: cuộn trang là mất đầu cột của ma trận (đo ở 800px trên bản thử), vì `.table-wrap{overflow-x:auto}` (`cong-no-theo-thang.css:168`) thành vùng cuộn mà không cuộn dọc. Mở ngăn kéo khách ở màn từ 900px có cùng khai báo (`:137`), chưa đo. Đã sửa ở nhóm B: ma trận là mẫu 1, khung cuộn hai chiều, đầu cột và dòng ròng ghim trong khung; ngăn kéo đứng cạnh bảng từ 1101px.
 8. Lịch sử: đầu cột của `.act-table` không ghim (`lich-su-ghi-so.css:35`), bảng dài thì cuộn mất đầu cột.
 
 ## Nguồn quyết định

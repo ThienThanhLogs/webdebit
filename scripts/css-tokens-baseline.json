@@ -27,8 +27,7 @@
     "mau": 17,
     "chu": 6,
     "bo": 9,
-    "vien": 1,
-    "gay": 2
+    "vien": 1
   },
   "cong-no-thong-bao.css": {
     "mau": 26,
@@ -36,13 +35,12 @@
     "vien": 1
   },
   "dashboard-v7.css": {
-    "mau": 39,
+    "mau": 21,
     "chu": 12,
-    "bo": 17,
-    "gay": 17
+    "bo": 13
   },
   "doi-no.css": {
-    "mau": 19,
+    "mau": 14,
     "bo": 1
   },
   "doi-xe-thu.css": {
@@ -142,7 +140,7 @@
     "gay": 2
   },
   "zalo-chat.css": {
-    "mau": 13,
+    "mau": 12,
     "chu": 2,
     "bo": 13,
     "vien": 3

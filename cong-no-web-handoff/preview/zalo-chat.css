@@ -78,10 +78,8 @@
 .conv .sub.books { color: var(--accent-ink); }
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; font-size: 13px; color: var(--ink-2); }
 .links[hidden] { display: none; }
-.chip { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 8px; border-radius: 999px; background: var(--accent-soft); }
-.chip a { color: var(--accent-ink); font-weight: 600; text-decoration: none; }
-.chip-x { min-width: 28px; height: 28px; border: 0; background: none; color: var(--ink-3); font-size: 16px; cursor: pointer; border-radius: 50%; }
-.chip-x:hover { background: #d6e6fa; color: var(--critical); }
+.links .cn-chip a { color: inherit; text-decoration: none; }
+.links .cn-chip a:hover { text-decoration: underline; }
 .link-btn { border: 0; background: none; padding: 4px 6px; color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
 .mark-btn { margin-left: auto; padding: 0 10px; height: 26px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
   color: var(--accent-ink); font-size: 13px; font-weight: 600; cursor: pointer; visibility: hidden; }
@@ -98,6 +96,7 @@
 .sheet { width: min(480px, 94vw); padding: 0; border: 0; border-radius: var(--radius); box-shadow: 0 10px 40px #0004; font-size: 16px; }
 .sheet::backdrop { background: rgba(15, 23, 42, .45); }
 .sheet form { display: grid; gap: 12px; padding: 18px 20px; }
+.sheet .cn-draft { margin: 0; }
 .sheet h3 { margin: 0; font-size: 18px; }
 .sheet .quote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--head); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
 .sheet fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -126,7 +125,7 @@
 
 /* ZALO-AGENT-01 (21/11/2026): avatar, trả lời tin, cảm xúc, sticker, ghi âm — như Zalo để người dùng quen mắt. */
 .ava { flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; object-fit: cover; background: var(--head); }
-.ava.none { background: #dfe7f1; color: var(--accent-ink); font-weight: 700; }
+.ava.none { background: #dfe7f1; color: var(--accent-ink); font-weight: 600; }
 .msg-ava { width: 22px; height: 22px; font-size: 13px; }
 .conv { grid-template-columns: 36px minmax(0, 1fr) auto; }
 .conv-ava { grid-row: 1 / span 3; align-self: start; width: 36px; height: 36px; font-size: 15px; }
@@ -135,7 +134,7 @@
   border-radius: 6px; background: rgba(42, 120, 214, .07); text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .reply:hover { background: rgba(42, 120, 214, .13); }
 .reply:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.reply .q-who { font-size: 13px; font-weight: 700; color: var(--accent-ink); }
+.reply .q-who { font-size: 13px; font-weight: 600; color: var(--accent-ink); }
 .reply .q-text { font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reply.gone { cursor: default; border-left-color: var(--ink-3); font-size: 13px; color: var(--ink-3); font-style: italic; }
 .reacts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
@@ -150,7 +149,7 @@
 /* Máy Zalo im hoặc Zalo chưa mở: cùng màu cảnh báo với trang Thu chi; dòng đầu đổi sang "lần cuối" và in đậm màu cảnh báo. */
 .chat-warn { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #f0d49b; border-radius: 8px; background: var(--warning-soft); color: var(--warning); font-weight: 600; }
 .chat-warn[hidden] { display: none; }
-.chat-page .page-head .summary.stale { color: var(--warning); font-weight: 700; }
+.chat-page .page-head .summary.stale { color: var(--warning); font-weight: 600; }
 
 @media (max-width: 760px) {
   .chat-page .page-head { flex-wrap: wrap; gap: 8px 12px; }

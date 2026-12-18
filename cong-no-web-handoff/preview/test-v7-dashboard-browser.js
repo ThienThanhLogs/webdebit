@@ -142,7 +142,7 @@ test('Tổng quan DASH-05: dải đầu, 5 ô hạn trả, thu tháng, chip mứ
   // null là "chưa có"; ngày cụ thể ở chú thích; chú giải màu hiện sẵn dưới bảng.
   assert.deepEqual(await page.locator('#list .nm').allInnerTexts(), ['Khách C', 'Khách D', 'Khách E', 'Khách A']);
   assert.deepEqual(await page.locator('#list .stt').allInnerTexts(), ['1', '2', '3', '4']);
-  assert.deepEqual(await page.locator('#list .num.od').allInnerTexts(), ['950 triệu', '600 triệu', '250 triệu', '–']);
+  assert.deepEqual(await page.locator('#list .num.od').allInnerTexts(), ['950 triệu', '600 triệu', '250 triệu', '0']);
   assert.deepEqual(await page.locator('#list .num.tot').allInnerTexts(), ['1,25 tỷ', '600 triệu', '250 triệu', '380 triệu']);
   assert.deepEqual(await page.locator('#list .days').allInnerTexts(),
     ['27 ngày trước', '3 ngày trước', 'chưa có', '5 tháng trước', '32 tháng trước', 'chưa có', '9 ngày trước', '4 ngày trước']);
@@ -159,7 +159,7 @@ test('Tổng quan DASH-05: dải đầu, 5 ô hạn trả, thu tháng, chip mứ
   const band = page.locator('.com-band');
   assert.deepEqual(await band.locator('.com-line .cn').allInnerTexts(), ['Chuối', 'Sầu riêng cảng', 'Chưa phân loại']);
   assert.deepEqual(await band.locator('.com-line .ct').allInnerTexts(), ['1,25 tỷ', '380 triệu', '850 triệu']);
-  assert.deepEqual(await band.locator('.com-line .co').allInnerTexts(), ['950 triệu', '–', '850 triệu']);
+  assert.deepEqual(await band.locator('.com-line .co').allInnerTexts(), ['950 triệu', '0', '850 triệu']);
   assert.deepEqual(await band.locator('.com-line .cc').allTextContents(), ['1 khách', '1 khách', '2 khách']);
   assert.equal(await band.locator('.com-col').count(), 2);
   assert.equal(await band.locator('.com-line[data-com="Sầu riêng cảng"] .cbar i.late').count(), 0);
@@ -333,7 +333,7 @@ test('lọc tại chỗ: nhóm hạn trả + mức rủi ro + mặt hàng kết 
   // Lọc chéo: dải đầu là chiều hạn trả nên giữ số; chip và khối mặt hàng chỉ còn khách/tiền của nhóm 3–6 tháng.
   assert.equal(await page.locator('.owe-row').innerText(), owe);
   assert.deepEqual((await seen(page.locator('#chips .rchip[data-risk]'))).slice(1), ['Rủi ro cao 1 600 triệu', 'Theo dõi 0', 'Không quá hạn 0']);
-  assert.deepEqual(await page.locator('.com-line .ct').allInnerTexts(), ['–', '–', '600 triệu']);
+  assert.deepEqual(await page.locator('.com-line .ct').allInnerTexts(), ['0', '0', '600 triệu']);
   assert.equal(await page.locator('.com-th span').nth(2).innerText(), 'Nợ 3–6 tháng');
   assert.equal(await page.locator('.owe .scope-tag').innerText(), 'mọi hạn trả');
   assert.equal(await page.locator('.com-head .scope-tag').innerText(), 'Quá hạn 3–6 tháng');
@@ -358,7 +358,7 @@ test('lọc tại chỗ: nhóm hạn trả + mức rủi ro + mặt hàng kết 
   assert.equal(await page.locator('.owe .scope-tag').innerText(), 'Rủi ro cao');
   assert.deepEqual(await page.locator('.tile b').allInnerTexts(), ['0 đ', '0 đ', '0 đ', '600 triệu', '250 triệu']);
   assert.match(await page.locator('.brk .late').innerText(), /850 triệu/);
-  assert.deepEqual(await page.locator('.com-line .ct').allInnerTexts(), ['–', '–', '850 triệu']);
+  assert.deepEqual(await page.locator('.com-line .ct').allInnerTexts(), ['0', '0', '850 triệu']);
   await page.locator('[data-sort="total"]').click();
   assert.equal(await page.locator('th[data-col="total"]').getAttribute('aria-sort'), 'descending');
   assert.match(await page.evaluate(() => location.search), /xep=tong/);
@@ -445,7 +445,7 @@ test('khách quá hạn âm (dư ở nợ cũ) được trừ đúng vào summar
   assert.equal(await page.locator('.com-line[data-com="Chưa phân loại"] .co').innerText(), '820 triệu');
   await page.locator('#chips [data-risk="ok"]').click();
   assert.deepEqual(await page.locator('#list .nm').allInnerTexts(), ['Khách A', 'Khách F']);
-  assert.deepEqual(await page.locator('#list .num.od').allInnerTexts(), ['–', '−30 triệu']);
+  assert.deepEqual(await page.locator('#list .num.od').allInnerTexts(), ['0', '−30 triệu']);
 }));
 
 test('Thu tháng theo lọc (DASH-08): API có số từng sổ thì thẻ tính lại, kể cả sổ đã hết nợ khi lọc mặt hàng', async () => withDashboard({
@@ -504,7 +504,7 @@ test('đầu tháng: còn 28 ngày, tháng chưa phát sinh không có tỉ lệ
 }, async page => {
   await page.locator('.m-tile').first().waitFor();
   assert.equal(await page.locator('.month-card h2').innerText(), 'Đã thu tháng 11');
-  assert.deepEqual(await seen(page.locator('.m-tile')), ['Phát sinh 0 đ', 'Tỷ lệ thu –', 'Còn lại 28 ngày']);
+  assert.deepEqual(await seen(page.locator('.m-tile')), ['Phát sinh 0 đ', 'Tỷ lệ thu —', 'Còn lại 28 ngày']);
   assert.deepEqual(await tipLines(page.locator('.m-tile').nth(1)), ['Chưa có phát sinh']);
   assert.equal(await page.locator('.tile[data-tier="1"] .tl').innerText(), 'Hạn 30/11');
 }));
@@ -576,7 +576,7 @@ test('AUDIT-UX-1217: điện thoại: mọi số của thẻ Còn phải thu cù
     assert.equal(rights.length, 7);
     assert.equal(new Set(rights).size, 1, `${width}px: ${rights}`);
     const lines = await page.locator('.rchip:visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
-    assert.ok(lines.every(height => height <= 41), `${width}px, chip một dòng: ${lines}`);
+    assert.ok(lines.every(height => height <= 45), `${width}px, chip một dòng: ${lines}`);   // viên lọc chung cao 44px trên điện thoại
     assert.equal(await noSideScroll(page), true);
   }
   const strip = page.locator('.dt-filters');
@@ -610,7 +610,7 @@ test('AUDIT-UX-1217: điện thoại: mọi số của thẻ Còn phải thu cù
 }));
 
 // DASH-10 (18/12/2026): màn rộng một lưới chung, điện thoại đưa khách cần đòi lên ngay sau Còn phải thu.
-test('DASH-10: hai hàng khối chung mép trái, vạch chia và mép phải với thanh đầu trang; từ 1640px mặt hàng đứng cạnh bảng khách, đầu cột và dòng ngang nhau', async () => withDashboard({}, async page => {
+test('DASH-10: hai hàng khối chung mép trái, vạch chia và mép phải với thanh đầu trang; từ 1600px mặt hàng đứng cạnh bảng khách, đầu cột và dòng ngang nhau', async () => withDashboard({}, async page => {
   await page.locator('#list tr').first().waitFor();
   const boxes = () => page.evaluate(() => {
     const box = selector => { const { left, right, top, bottom } = document.querySelector(selector).getBoundingClientRect(); return { left, right, top, bottom }; };
@@ -618,12 +618,12 @@ test('DASH-10: hai hàng khối chung mép trái, vạch chia và mép phải v�
       heads: [box('.dtable thead tr').bottom, box('.com-th').bottom], rows: [box('#list tr').bottom, box('.com-line').bottom] };
   });
   const same = (a, b, note) => assert.ok(Math.abs(a - b) <= 1, `${note}: ${a} và ${b}`);
-  for (const width of [1010, 1280, 1536, 1640, 1920]) {
+  for (const width of [1101, 1280, 1536, 1600, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     const b = await boxes();
     same(b.owe.left, b.title.left, `${width}px mép trái`); same(b.month.right, b.bar.right, `${width}px mép phải`);
     same(b.owe.top, b.month.top, `${width}px hai thẻ đầu ngang nhau`); same(b.owe.bottom, b.month.bottom, `${width}px hai thẻ đầu cao bằng nhau`);
-    if (width >= 1640) {
+    if (width >= 1600) {
       same(b.list.right, b.owe.right, `${width}px vạch chia`); same(b.com.left, b.month.left, `${width}px vạch chia`);
       same(b.com.right, b.month.right, `${width}px mép phải hàng dưới`); same(b.com.top, b.list.top, `${width}px hàng dưới`);
       same(...b.heads, `${width}px đầu cột`); same(...b.rows, `${width}px dòng đầu`);
@@ -682,7 +682,7 @@ test('dải đầu toàn trong hạn, số nhỏ: khối Quá hạn nằm trong 
   await page.locator('.brk .late').waitFor();
   const fits = () => page.evaluate(() => {
     const box = el => el.getBoundingClientRect();
-    const brk = box(document.querySelector(innerWidth <= 700 ? '.owe' : '.brk'));   // điện thoại: hai mức là hai dòng của thẻ
+    const brk = box(document.querySelector(innerWidth <= 760 ? '.owe' : '.brk'));   // điện thoại: hai mức là hai dòng của thẻ
     const parts = [...document.querySelectorAll('.brk > div, .brk strong')].map(box);
     return { inside: parts.every(r => r.left >= brk.left - 0.5 && r.right <= brk.right + 0.5), page: document.documentElement.scrollWidth <= innerWidth };
   });
@@ -802,7 +802,7 @@ test('KHACH-THANG-01: bộ chọn tháng ở thanh đầu lọc cả trang; ch�
     assert.equal(await page.locator('#h-list').innerText(), 'Khách tháng 9/2026');
     assert.equal(await page.locator('#days-key').isVisible(), false);
     // Xếp phát sinh nhiều trước; sổ đã hết nợ vẫn có dòng; còn nợ cuối tháng 0 là "–".
-    assert.deepEqual(await seen(page.locator('#list tr')), ['1 Khách C 1,23 tỷ 320 triệu 300 triệu 1,25 tỷ', '2 Khách P 200 triệu 180 triệu 380 triệu –']);
+    assert.deepEqual(await seen(page.locator('#list tr')), ['1 Khách C 1,23 tỷ 320 triệu 300 triệu 1,25 tỷ', '2 Khách P 200 triệu 180 triệu 380 triệu 0']);
     assert.deepEqual(await tipLines(page.locator('#list tr').first().locator('td.m-end')), ['Còn nợ cuối tháng', '1.250.000.000 đ']);
     assert.match(await page.locator('th[data-col="end"] button').getAttribute('data-tip'), /^Còn nợ cuối tháng T9\/2026\nNợ đầu tháng \+ Phát sinh − Đã thu\n/);
     assert.equal(await page.locator('#list tr td.who a').first().getAttribute('href'), '/so-khach-v7-live.html?customer=2&month=2026-09');

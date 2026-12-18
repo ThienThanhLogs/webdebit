@@ -6,6 +6,7 @@
 <meta name="description" content="Công nợ còn lại của từng khách theo 12 tháng phát sinh.">
 <title>Công nợ theo tháng · HTH</title>
 <link rel="stylesheet" href="cong-no-theme.css">
+<link rel="stylesheet" href="cong-no-thanh-phan.css">
 <link rel="stylesheet" href="cong-no-theo-thang.css">
 <link rel="stylesheet" href="presence.css">
   <link rel="stylesheet" href="app-nav.css">
@@ -22,7 +23,7 @@
     <div><div class="label">Còn phải thu</div><div class="value money" id="scope-receivable"></div><small id="scope-debtors"></small></div>
     <div><div class="label" id="scope-other-label">Nợ ngoài năm</div><div class="value money" id="scope-other"></div></div>
     <div><div class="label">Khách trả trước</div><div class="value money credit" id="scope-credit"></div><small id="scope-creditors"></small></div>
-    <div class="status" id="scope-status" hidden></div>
+    <span class="cn-tag" id="scope-status" hidden></span>
   </section>
 
   <div id="error" role="alert" hidden></div>
@@ -43,8 +44,8 @@
   </div>
   <div class="age-pick" id="age-pick" role="status" hidden></div>
   <p class="seen-gone" id="seen-gone" role="status" hidden></p>
-  <div class="table-wrap">
-    <table class="heat" aria-label="Ma trận công nợ còn lại: khách theo 12 tháng của năm đang chọn">
+  <div class="table-wrap cn-table-wrap" id="heat-wrap">
+    <table class="heat cn-table is-pin-foot" aria-label="Ma trận công nợ còn lại: khách theo 12 tháng của năm đang chọn">
       <colgroup><col class="c-khach"><col span="12"><col class="c-total" span="2"></colgroup>
       <thead><tr id="heat-head"></tr></thead>
       <tbody id="heat-body"></tbody>
@@ -54,7 +55,7 @@
   <div class="phone-list" id="phone-list" aria-label="Công nợ theo khách"></div>
   <div class="table-end"><p class="recon" id="recon" role="status">Đang tải số liệu…</p>
     <span class="legend" aria-hidden="true">Nợ ít<i style="background:var(--heat-1)"></i><i style="background:var(--heat-3)"></i><i style="background:var(--heat-5)"></i><i style="background:var(--heat-6)"></i>nợ nhiều<i class="over"></i>trả thừa</span></div>
-  <p class="rule-note">Bấm ô để xem chi tiết tháng. Mọi khách có tháng còn số dư ở bất kỳ năm nào đều hiện, kể cả tổng bằng 0. Số trong ngoặc, ví dụ (65), là khách trả trước hoặc tháng trả thừa; dòng Trừ: khách trả trước đặt riêng như sổ kế toán, không bù vào Phải thu; thu phân bổ theo tháng, không theo container.</p>
+  <p class="rule-note">Bấm ô để xem chi tiết tháng. Mọi khách có tháng còn số dư ở bất kỳ năm nào đều hiện, kể cả tổng bằng 0. Số âm, ví dụ −65, là khách trả trước hoặc tháng trả thừa; dòng Trừ: khách trả trước đặt riêng như sổ kế toán, không bù vào Phải thu; thu phân bổ theo tháng, không theo container.</p>
 </main>
 
 <!-- Ngăn kéo không chặn trang: bảng vẫn bấm được, bấm ô khác thì ngăn kéo đổi theo. -->
@@ -74,6 +75,7 @@
   <script src="viec-can-lam-table.js"></script>
   <script src="tim-cont.js"></script>
   <script src="app-nav.js"></script>
+<script src="cong-no-thanh-phan.js"></script>
 <script src="cong-no-theo-thang.js"></script>
 <script src="presence.js"></script>
 </body>

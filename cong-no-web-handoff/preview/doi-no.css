@@ -1,18 +1,20 @@
 /* NHAC-NO-01: tab Đòi nợ. Dùng chung nền/thẻ của cong-no-theme.css + dashboard-v7.css. */
-#doi-no .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
-#doi-no .filters .chip {
-  border: 1px solid var(--line, #d4d8de); background: var(--surface, #fff);
-  border-radius: 999px; padding: 4px 12px; font: inherit; cursor: pointer; color: inherit;
-}
-#doi-no .filters .chip[aria-pressed="true"] { background: var(--accent, #1f6feb); color: #fff; border-color: transparent; }
-#doi-no .filters .chip b { font-variant-numeric: tabular-nums; opacity: .8; }
+/* Viên lọc, số đếm và nhãn trạng thái là thành phần chung (cong-no-thanh-phan.css, CHUAN-GIAO-DIEN-01). */
+#doi-no .filters { margin: 4px 0 12px; }
 
 /* Audit UX 31/10/2026 P1-2: tiêu đề và mọi dòng nằm trên một lưới cột chung (subgrid), nên cột cuối (nút) rộng bằng nhau
    và tiêu đề luôn thẳng với số bên dưới. */
 #doi-no .rgrid {
   display: grid; column-gap: 10px;
-  grid-template-columns: minmax(160px, 2fr) 92px 92px 108px 150px 150px auto;
+  grid-template-columns: minmax(160px, 2fr) 92px 92px 108px 150px 180px auto;
 }
+/* Mẫu 1 (CHUAN-GIAO-DIEN-01): bảng hẹp hơn lưới thì cuộn ngang trong khung, cột Khách ghim; trang không cuộn ngang. */
+#doi-no .rscroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+#doi-no .rscroll:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+#doi-no .rgrid { min-width: max-content; }
+#doi-no .rrow > .who, #doi-no .rhead > :first-child { position: sticky; left: 0; z-index: 1; align-self: stretch; align-items: center; margin: -8px 0 -8px -8px; padding: 8px 8px 8px 8px; background: var(--surface); }
+#doi-no .rhead > :first-child { margin: -6px 0 -6px -8px; padding: 6px 8px; }
+#doi-no .rrow:hover > .who { background: inherit; }
 #doi-no .rhead, #doi-no .rrow { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 #doi-no .rgrid > .empty { grid-column: 1 / -1; }
 #doi-no .rhead { padding: 6px 8px; font-size: 13px; color: var(--muted, #6b7280); border-bottom: 1px solid var(--line, #e5e7eb); }
@@ -30,9 +32,6 @@
 #doi-no .when { font-variant-numeric: tabular-nums; font-size: 13px; }
 #doi-no .muted { color: var(--muted, #9aa0a6); font-style: normal; }
 #doi-no .st { font-size: 13px; }
-#doi-no .st.bad { color: #b42318; font-weight: 600; }
-#doi-no .st.watch { color: #b54708; }
-#doi-no .st.ok { color: #067647; }
 #doi-no .rrow .acts { display: flex; gap: 6px; justify-content: flex-end; }
 #doi-no .rrow .copy, #doi-no .rrow .chat { white-space: nowrap; }
 #doi-no .rrow .chat { display: inline-flex; align-items: center; color: var(--accent-ink); }
@@ -50,7 +49,8 @@
 .toast.bad { background: #b42318; }
 
 @media (max-width: 760px) {
-  #doi-no .rgrid { display: block; }
+  #doi-no .rgrid { display: block; min-width: 0; }
+  #doi-no .rrow > .who { position: static; margin: 0; padding: 0; background: none; }
   #doi-no .rhead { display: none; }
   #doi-no .rrow { grid-template-columns: 1fr auto; row-gap: 4px; }
   #doi-no .rrow .when, #doi-no .rrow .st { grid-column: 1 / -1; }

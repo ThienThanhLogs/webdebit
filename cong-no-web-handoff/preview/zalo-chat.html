@@ -6,6 +6,7 @@
   <meta name="description" content="Chat Zalo: xem lại hội thoại với khách từ bản xuất, tìm hội thoại và tìm trong hội thoại, chỉ đọc.">
   <title>Công nợ HTH · Chat Zalo, WeChat</title>
   <link rel="stylesheet" href="cong-no-theme.css">
+  <link rel="stylesheet" href="cong-no-thanh-phan.css">
   <link rel="stylesheet" href="dashboard-v7.css">
   <link rel="stylesheet" href="zalo-chat.css">
 <link rel="stylesheet" href="presence.css">
@@ -53,6 +54,7 @@
   <dialog id="mark-dialog" class="sheet" aria-labelledby="mark-title">
     <form id="mark-form" method="dialog" novalidate>
       <h3 id="mark-title">Đánh dấu tin</h3>
+      <p class="cn-draft" id="mark-draft" hidden><span>Nháp chưa ghi</span><button type="button" class="cn-btn is-quiet" data-clear-draft>Xóa nháp</button></p>
       <blockquote id="mark-quote" class="quote"></blockquote>
       <fieldset class="kinds">
         <legend>Loại</legend>
@@ -67,7 +69,7 @@
       <label class="field">Ghi chú <textarea id="mark-note" name="note" rows="2" maxlength="500"></textarea></label>
       <p class="hint">Dấu chỉ để theo dõi, <b>không ghi tiền</b>. Tiền vào sổ bằng phiếu thu.</p>
       <p id="mark-error" class="form-error" role="alert" hidden></p>
-      <div class="actions"><button type="button" class="btn" data-close>Thôi</button><button type="submit" class="btn primary" id="mark-save">Lưu dấu</button></div>
+      <div class="actions"><button type="button" class="btn" data-close>Đóng</button><button type="submit" class="btn primary" id="mark-save">Lưu dấu</button></div>
     </form>
   </dialog>
   <dialog id="link-dialog" class="sheet" aria-labelledby="link-title">
@@ -76,16 +78,17 @@
       <label class="field">Tìm sổ <input id="link-search" type="search" autocomplete="off" placeholder="Gõ tên khách…"></label>
       <div id="link-options" class="options" role="listbox" aria-label="Sổ khớp"></div>
       <p id="link-error" class="form-error" role="alert" hidden></p>
-      <div class="actions"><button type="button" class="btn" data-close>Thôi</button></div>
+      <div class="actions"><button type="button" class="btn" data-close>Đóng</button></div>
     </form>
   </dialog>
   <dialog id="reason-dialog" class="sheet" aria-labelledby="reason-title">
     <form id="reason-form" method="dialog" novalidate>
       <h3 id="reason-title">Bỏ dấu</h3>
+      <p class="cn-draft" id="reason-draft" hidden><span>Nháp chưa ghi</span><button type="button" class="cn-btn is-quiet" data-clear-draft>Xóa nháp</button></p>
       <p id="reason-what"></p>
-      <label class="field">Lý do (bắt buộc) <input id="reason-text" maxlength="200" autocomplete="off"></label>
+      <label class="field">Lý do (bắt buộc) <input id="reason-text" name="reason" maxlength="200" autocomplete="off"></label>
       <p id="reason-error" class="form-error" role="alert" hidden></p>
-      <div class="actions"><button type="button" class="btn" data-close>Thôi</button><button type="submit" class="btn danger" id="reason-save">Bỏ</button></div>
+      <div class="actions"><button type="button" class="btn" data-close>Đóng</button><button type="submit" class="btn danger" id="reason-save">Bỏ</button></div>
     </form>
   </dialog>
   <dialog id="pic-viewer" class="pic-viewer" aria-label="Ảnh lớn">
