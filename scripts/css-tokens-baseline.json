@@ -46,23 +46,22 @@
     "bo": 1
   },
   "doi-xe-thu.css": {
-    "mau": 46,
+    "mau": 30,
     "chu": 5,
-    "bo": 14
+    "bo": 10
   },
   "doi-xe.css": {
-    "mau": 74,
+    "mau": 61,
     "chu": 5,
-    "bo": 18
+    "bo": 14
   },
   "khach.css": {
     "mau": 20
   },
   "may-chay.css": {
     "mau": 3,
-    "chu": 10,
-    "bo": 8,
-    "gay": 1
+    "chu": 9,
+    "bo": 4
   },
   "nguoi-dung.css": {
     "mau": 43,
@@ -81,8 +80,6 @@
     "bo": 4
   },
   "sheet-trip-queue-live.html": {
-    "mau": 10,
-    "bo": 1,
     "vien": 1
   },
   "so-khach-v7-live.html": {
