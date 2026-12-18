@@ -15,7 +15,7 @@
 .mc [hidden]{display:none !important}
 .mc-main{display:block}
 .mc .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
-.mc .jobs h2{font-size:13.5px;margin:0;font-weight:600;white-space:nowrap}
+.mc .jobs h2{font-size:13.5px;margin:0;font-weight:700;white-space:nowrap}
 .mc .ctrl{background:var(--head);border:1px solid var(--line);border-radius:var(--radius-control);padding:2px 8px;min-height:28px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
 .mc .ctrl:hover{border-color:var(--accent)}
 .mc .ctrl:focus-visible,.mc .tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -30,20 +30,12 @@
 .mc .mock{font-size:13px;color:var(--ink-3)}
 .mc .today-head{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--ink-2)}
 .mc #log li.bad span{color:var(--critical);font-weight:600}
-.mc #task-n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;font-size:13px;font-weight:600;text-align:center;background:var(--head);color:var(--ink-2)}
 .mc #task-n:empty{display:none}
-.mc #task-n.has{background:var(--warning-soft);color:var(--warning)}
-.mc #task-n.urgent{background:var(--critical-soft);color:var(--critical)}
 .mc .none{color:var(--ink-3);font-size:13px}
 .mc .card{border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:13px;overflow:visible;overflow-wrap:anywhere}
-.mc .card b{font-weight:600}
+.mc .card b{font-weight:700}
 .mc .card a{color:inherit;text-decoration:underline;text-decoration-color:var(--line)}
-.mc .tag{float:right;font-size:13px;font-weight:600;padding:0 6px;border-radius:5px;margin-left:6px}
-.mc .t-ok{background:var(--accent-soft);color:var(--accent-ink)}
-.mc .t-new{background:var(--credit-soft);color:var(--credit)}
-.mc .t-warn{background:var(--warning-soft);color:var(--warning)}
-.mc .t-bad{background:var(--critical-soft);color:var(--critical)}
-.mc .t-info{background:var(--head);color:var(--ink-2)}
+.mc .card .cn-tag{float:right;margin-left:6px}
 .mc .amt{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .mc .why{color:var(--ink-2);font-size:13px}
 .mc #log{border-top:1px solid var(--line-soft);padding:5px 8px;font-size:13px;color:var(--ink-2);flex:1 0 auto;list-style:none;margin:0}
@@ -52,16 +44,14 @@
 .mc #log li span{min-width:0;overflow-wrap:anywhere}
 .mc #log time{color:var(--ink-3);flex:none;font-variant-numeric:tabular-nums}
 .mc .jobs{margin-top:8px;padding:7px 8px}
-.mc .jobwrap{overflow-x:auto}
-.mc .jobs table{border-collapse:collapse;width:100%;font-size:14px;margin-top:4px}
-.mc .jobs th{text-align:left;font-weight:600;color:var(--ink-2);background:var(--head)}
-.mc .jobs th,.mc .jobs td{padding:3px 8px;border-bottom:1px solid var(--line-soft);white-space:nowrap}
-.mc .job-failed td:last-child,.mc .job-late td:last-child,.mc .job-off td:last-child{color:var(--critical);font-weight:600}
-.mc .job-running td:last-child{color:var(--accent-ink);font-weight:600}
+.mc .jobs .cn-table-wrap{margin-top:4px}
+@media (min-width:761px){.mc .jobs .cn-table td{white-space:nowrap}}
+.mc .job-failed td.is-key,.mc .job-late td.is-key,.mc .job-off td.is-key{color:var(--critical)}
+.mc .job-running td.is-key{color:var(--accent-ink)}
 /* Máy Zalo (ZALO-AGENT-01): mỗi bộ xử lý một dòng câu thường; màu chỉ nhấn thêm, nghĩa nằm ở chữ. */
 .mc .zalo{margin-top:8px;padding:7px 8px;white-space:normal}
 .mc .zalo-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
-.mc .zalo-head h2{font-size:13.5px;margin:0;font-weight:600}
+.mc .zalo-head h2{font-size:13.5px;margin:0;font-weight:700}
 .mc .zalo-sub{font-size:13.5px;color:var(--ink-2)}
 .mc .zalo-bad{color:var(--critical);font-weight:600}
 .mc .zalo-warn{color:var(--warning);font-weight:600}
@@ -72,12 +62,12 @@
 .mc .zr-bad span{color:var(--critical);font-weight:600}
 .mc .zr-off span{color:var(--ink-2)}
 .mc .aj-machine{margin-top:6px}
-.mc .aj-machine h3{font-size:14px;margin:6px 0 0;font-weight:600}
+.mc .aj-machine h3{font-size:14px;margin:6px 0 0;font-weight:700}
 .mc .aj-machine summary{font-size:14px;color:var(--ink-2);padding:4px 0;min-height:24px;cursor:pointer}
 /* Kiểm booking (KIEM-BOOKING-01): dòng trạng thái lượt, nút nhóm có số (nhóm đụng tiền trước), danh sách mở ngay dưới. */
 .mc .booking{margin-top:8px;padding:7px 8px;white-space:normal}
 .mc .bk-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
-.mc .bk-head h2{font-size:13.5px;margin:0;font-weight:600}
+.mc .bk-head h2{font-size:13.5px;margin:0;font-weight:700}
 .mc .bk-status{font-size:13.5px;color:var(--ink-2);border-radius:5px}
 .mc .bk-status.ok{color:var(--credit)}
 .mc .bk-status.warn{background:var(--warning-soft);color:var(--warning);font-weight:600;padding:1px 6px}
@@ -86,33 +76,20 @@
 .mc .bk-scope:empty{display:none}
 .mc .bk-groups{display:grid;gap:6px}
 .mc .bk-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.mc .bk-group{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font:inherit;font-size:13.5px;color:var(--ink-2);cursor:pointer}
-.mc .bk-group b{font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
-.mc .bk-group.money.has{border-color:var(--warning);background:var(--warning-soft);color:var(--ink)}
-.mc .bk-group.money.has b{color:var(--warning)}
 .mc .bk-group:disabled{cursor:default;color:var(--ink-3)}
-.mc .bk-group:disabled b{color:var(--ink-3);font-weight:600}
-.mc .bk-group:not(:disabled):hover{border-color:var(--accent)}
-.mc .bk-group[aria-expanded="true"]{outline:2px solid var(--ink);outline-offset:1px}
-.mc .bk-group:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.mc .bk-info .bk-group{min-height:28px;font-size:13px}
 .mc .bk-sub{color:var(--ink-3);font-size:13px}
 .mc .bk-line{display:block}
 .mc .bk-list{margin-top:8px;border-top:1px solid var(--line-soft);padding-top:6px}
 .mc .bk-list-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-bottom:4px}
-.mc .bk-list-head b{font-size:13.5px;font-weight:600}
+.mc .bk-list-head b{font-size:13.5px;font-weight:700}
 .mc .bk-filter{margin-left:auto;font-size:13px;color:var(--ink-2);display:inline-flex;align-items:center;gap:6px}
 .mc .bk-filter select{max-width:260px}
-.mc .bk-tablewrap{max-height:60vh;overflow:auto;border:1px solid var(--line-soft);border-radius:6px}
-.mc .bk-list table{border-collapse:collapse;width:100%;font-size:14px}
-.mc .bk-list th{position:sticky;top:0;text-align:left;font-weight:600;color:var(--ink-2);background:var(--head);z-index:1}
-.mc .bk-list th,.mc .bk-list td{padding:4px 8px;border-bottom:1px solid var(--line-soft);vertical-align:top;overflow-wrap:anywhere}
+.mc .bk-list .cn-table td{vertical-align:top;overflow-wrap:anywhere}
 .mc .bk-list td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
-.mc .bk-list td:nth-child(4){text-align:right}
-.mc .bk-list.fix td:nth-child(4){text-align:left}
+.mc .bk-list td.cn-money{text-align:right}
 .mc .bk-cont{white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .mc .bk-list a{color:inherit;text-decoration:underline;text-decoration-color:var(--line)}
-@media (max-width:980px){
+@media (max-width:1100px){
   .mc .page.app-page > .page-head.topbar{flex-wrap:wrap;padding:8px 12px}
   .mc .status{flex-basis:100%;order:3}
 }
@@ -123,6 +100,5 @@
   .mc .ctrl{min-height:40px;font-size:14px}
   .mc #refresh-data{width:40px;height:40px}
   .mc .tabs button{min-height:40px;padding:0 10px;font-size:14.5px}
-  .mc .bk-group,.mc .bk-info .bk-group{min-height:40px}
   .mc .bk-filter{margin-left:0}
 }

@@ -6,6 +6,7 @@
   <meta name="description" content="Máy chạy: các job có chạy đúng lịch không, hôm nay máy đã ghi gì vào sổ, và bảng việc của quản lý. Chỉ xem.">
   <title>Công nợ HTH · Máy chạy</title>
   <link rel="stylesheet" href="cong-no-theme.css">
+  <link rel="stylesheet" href="cong-no-thanh-phan.css">
   <link rel="stylesheet" href="may-chay.css">
   <link rel="stylesheet" href="presence.css">
   <link rel="stylesheet" href="app-nav.css">
@@ -26,7 +27,7 @@
       <section class="panel mc-side">
         <div class="tabs" role="group" aria-label="Việc của máy">
           <button id="tab-money" type="button" aria-pressed="true">Đụng vào tiền</button>
-          <button id="tab-tasks" type="button" aria-pressed="false">Bảng việc <span id="task-n"></span></button>
+          <button id="tab-tasks" type="button" aria-pressed="false">Bảng việc <span id="task-n" class="cn-count"></span></button>
         </div>
         <div id="money-box"><div id="cards"></div><ul id="log" aria-label="Nhật ký các job"></ul></div>
         <div id="tasks-box" hidden><div id="tasks"></div></div>
@@ -34,8 +35,8 @@
     </div>
     <section class="panel jobs">
       <h2>Các job trên máy chủ</h2>
-      <div class="jobwrap"><table>
-        <thead><tr><th>Job</th><th>Làm gì</th><th>Lịch</th><th>Lần trước</th><th>Lần kế</th><th>Tình trạng</th></tr></thead>
+      <div class="cn-table-wrap" id="jobs-wrap"><table class="cn-table is-stack">
+        <thead><tr><th class="cn-pin">Job</th><th>Làm gì</th><th>Lịch</th><th>Lần trước</th><th>Lần kế</th><th>Tình trạng</th></tr></thead>
         <tbody id="jobs-body"></tbody>
       </table></div>
     </section>
@@ -57,8 +58,8 @@
       <div id="bk-groups" class="bk-groups" role="group" aria-label="Nhóm cần xem" hidden></div>
       <div id="bk-list" class="bk-list" hidden>
         <div class="bk-list-head"><b id="bk-list-name"></b><span id="bk-list-about" class="bk-sub"></span><label class="bk-filter"><span id="bk-filter-name">Sổ</span> <select id="bk-book" class="ctrl"></select></label></div>
-        <div class="bk-tablewrap"><table>
-          <thead><tr id="bk-headrow"><th>Container</th><th>Ngày trên sổ</th><th>Sổ</th><th>Số tiền</th><th>Booking</th><th>Vì sao</th></tr></thead>
+        <div class="cn-table-wrap" id="bk-wrap"><table class="cn-table is-stack">
+          <thead><tr id="bk-headrow"></tr></thead>
           <tbody id="bk-body"></tbody>
         </table></div>
       </div>
@@ -73,6 +74,7 @@
   <script src="tim-cont.js"></script>
   <script src="app-nav.js"></script>
   <script src="data-tip.js"></script>
+  <script src="cong-no-thanh-phan.js"></script>
   <script src="may-chay-model.js"></script>
   <script src="may-chay-ui.js"></script>
   <script src="may-chay-booking.js"></script>

@@ -18,8 +18,8 @@
     { key: 'fix', name: 'Booking thiếu ngày', money: false, booking: true,
       about: 'Chuyến có số container mà ô ngày trong booking trống hoặc sai, nên không so được với sổ. Người giữ booking sửa ở tab nguồn; lượt sau tự cập nhật.' },
   ];
-  const HEAD = '<th>Container</th><th>Ngày trên sổ</th><th>Sổ</th><th>Số tiền</th><th>Booking</th><th>Vì sao</th>';
-  const FIX_HEAD = '<th>Container</th><th>Ô ngày trong booking</th><th>Tab nguồn</th><th>Booking / số xe</th><th>Chủ hàng</th><th>Việc</th>';
+  const HEAD = '<th class="cn-pin">Container</th><th>Ngày trên sổ</th><th>Sổ</th><th>Số tiền (đ)</th><th>Booking</th><th>Vì sao</th>';
+  const FIX_HEAD = '<th class="cn-pin">Container</th><th>Ô ngày trong booking</th><th>Tab nguồn</th><th>Booking / số xe</th><th>Chủ hàng</th><th>Việc</th>';
   const ERRORS = {
     SEA_MISSING: 'chưa có bản chụp CONT_NGUON', SEA_STALE: 'bản chụp CONT_NGUON cũ quá 3 giờ', SEA_EMPTY: 'bản chụp CONT_NGUON rỗng', SEA_UNREADABLE: 'bản chụp CONT_NGUON đọc không được',
     ROAD_MISSING: 'chưa có bản chụp CONT_BO', ROAD_STALE: 'bản chụp CONT_BO cũ quá 3 giờ', ROAD_EMPTY: 'bản chụp CONT_BO rỗng', ROAD_UNREADABLE: 'bản chụp CONT_BO đọc không được',
@@ -39,7 +39,6 @@
 
   const day = iso => F.dateText(String(iso ?? '').slice(0, 10));
   const hhmm = iso => String(iso ?? '').slice(11, 16);
-  const money = text => (text === null || text === undefined || text === '' ? '—' : `${String(text).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`);
   const count = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const monthText = key => (key ? `${Number(key.slice(5, 7))}/${key.slice(0, 4)}` : '');
   const nameKey = name => String(name ?? '').trim().split(/\s+/).join(' ');
@@ -102,7 +101,7 @@
     // Chỉ dòng "booking không có" mới ghi "không có"; dòng chưa ghép của cặp tính hai lần thì chuyến đã ghép dòng kia, để trống.
     const booking = src ? `${esc(day(src.date))} · ${src.kind === 'BO' ? 'Bộ' : 'Biển'}${src.owner ? `<span class="bk-sub bk-line">${esc(src.owner)}</span>` : ''}`
       : row.code === 'KHONG_NGUON' ? '<span class="bk-sub">không có</span>' : '—';
-    return `<tr><td class="bk-cont">${esc(row.container)}</td><td class="num">${sheetDay}</td><td>${book}</td><td class="num">${esc(money(row.amount_vnd))}</td><td>${booking}</td><td>${reason}</td></tr>`;
+    return `<tr><td class="bk-cont cn-pin">${esc(row.container)}</td><td class="num">${sheetDay}</td><td>${book}</td>${F.moneyHtml(row.amount_vnd === '' ? null : row.amount_vnd, { tag: 'td', cls: 'is-key' })}<td>${booking}</td><td>${reason}</td></tr>`;
   }
 
   function statusLine(data) {
@@ -132,7 +131,7 @@
     if (!hasRows) { $('bk-list').hidden = true; return; }
     const button = group => {
       const n = countOf(group);
-      return `<button type="button" class="bk-group${group.money ? ' money' : ''}${n ? ' has' : ''}" data-group="${group.key}" aria-expanded="${state.open === group.key}"${n ? '' : ' disabled'}><span>${esc(group.name)}</span><b>${count(n)}</b></button>`;
+      return `<button type="button" class="cn-chip bk-group" data-group="${group.key}" aria-pressed="${state.open === group.key}"${n ? '' : ' disabled'}><span>${esc(group.name)}</span><span class="cn-count${group.money && n ? ' is-alert' : ''}">${count(n)}</span></button>`;
     };
     $('bk-groups').innerHTML = `<div class="bk-row">${groups().filter(g => g.money).map(button).join('')}</div><div class="bk-row bk-info"><span class="bk-sub">Không đổi tiền:</span>${groups().filter(g => !g.money).map(button).join('')}</div>`;
     renderList();
@@ -141,7 +140,7 @@
   function fixHtml(row) {
     const raw = String(row.raw_date ?? '').trim();
     const owner = row.owner ? `<span class="bk-sub bk-line">${esc(row.owner)}</span>` : '';
-    return `<tr><td class="bk-cont">${esc(row.cont)}</td><td class="num">${raw ? esc(raw) : '<span class="bk-sub">trống</span>'}</td>`
+    return `<tr><td class="bk-cont cn-pin">${esc(row.cont)}</td><td class="num is-key">${raw ? esc(raw) : '<span class="bk-sub">trống</span>'}</td>`
       + `<td>${esc(row.tab)} <span class="bk-sub">dòng ${esc(row.line ?? '—')}</span></td><td>${esc(row.ref || '—')}</td>`
       + `<td>${row.family === 'BO' ? 'Bộ' : 'Biển'}${owner}</td><td>Ghi ngày vào ô ngày ở tab nguồn</td></tr>`;
   }
@@ -162,6 +161,7 @@
     list.classList.toggle('fix', Boolean(group.booking));
     $('bk-headrow').innerHTML = group.booking ? FIX_HEAD : HEAD;
     $('bk-body').innerHTML = shown.map(group.booking ? fixHtml : rowHtml).join('');
+    CongNoThanhPhan.table($('bk-wrap'), { label: group.name });
   }
 
   async function loadIds() {

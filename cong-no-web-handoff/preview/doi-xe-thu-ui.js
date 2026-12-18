@@ -6,7 +6,8 @@
 (() => {
   'use strict';
   const M = DoiXeModel, T = DoiXeThuModel;
-  const { esc } = CongNoFormat;
+  const F = CongNoFormat;
+  const { esc } = F;
   const $ = id => document.getElementById(id);
   const root = $('dx-root'), head = $('dx-head'), toastBox = $('dx-toast');
 
@@ -124,7 +125,10 @@
     sua: svg('<path d="M4 20h4l10-10-4-4L4 16z"></path><path d="M13 7l4 4"></path>'),
   };
   const so = v => (v === null || v === undefined ? null : M.so(v));
-  const fmt = v => (v === null || v === undefined ? '' : M.fmt(v));
+  // Tiền theo quy ước chung (CHUAN-GIAO-DIEN-01): ô bảng không kèm đơn vị, ô trống là "—" nhạt (không phải 0); số đứng trong câu, nút,
+  // tiêu đề kèm " đ". BigInt suốt đường tính (không dùng Number).
+  const mh = (v, o) => F.moneyHtml(so(v), o);
+  const md = v => M.fmt(so(v), { unit: true });
 
   // ---------- Bảng kê ----------
   function bangKeHtml() {
@@ -132,24 +136,24 @@
     const m = T.tenThang(d.thang);
     const chips = T.cacThang(d.thang_ds, d.thang).map(x => {
       const on = x.thang === d.thang;
-      return `<button type="button" class="dxt-thang${on ? ' on' : ''}" aria-pressed="${on}" data-act="thang" data-thang="${x.thang}"><b>Tháng ${T.thangSo(x.thang)}</b><span class="tt-${x.trang_thai}">${T.CHIP[x.trang_thai]}</span></button>`;
+      return `<button type="button" class="cn-chip dxt-thang${on ? ' on' : ''}" aria-pressed="${on}" data-act="thang" data-thang="${x.thang}"><b>Tháng ${T.thangSo(x.thang)}</b><span class="tt-${x.trang_thai}">${T.CHIP[x.trang_thai]}</span></button>`;
     }).join('');
     const congNo = so(d.cong_no_vnd);
-    let html = `<div class="dxt-thang-h" role="group" aria-label="Chọn tháng"><span class="muted">Tháng</span>${chips}`
-      + `<span class="dxt-congno" title="Công nợ cước = bảng kê đã gửi + điều chỉnh − tiền HTH đã trả, mọi tháng">HTH còn nợ (các tháng đã gửi) <b class="num">${M.fmt(congNo)}</b></span></div>`;
+    let html = `<div class="dxt-thang-h" role="group" aria-label="Chọn tháng"><span class="muted">Tháng</span><span class="cn-chips">${chips}</span>`
+      + `<span class="dxt-congno" title="Công nợ cước = bảng kê đã gửi + điều chỉnh − tiền HTH đã trả, mọi tháng">HTH còn nợ (các tháng đã gửi) <b class="num">${md(congNo)}</b></span></div>`;
     // Tháng sau (chỉ có chặng ghi sau lúc gửi tháng này) chưa gửi được: không có nút chính, chỉ câu giải thích.
     const toi = tt === 'nhap' && T.thangToi(d);
     const nut = T.NUT[tt] && !toi ? `<button type="button" class="dx-btn solid big" data-act="nut-chinh" ${S.busy ? 'disabled' : ''}>${T.NUT[tt]}</button>` : '';
     html += `<section class="dxt-card" aria-labelledby="dxt-tieude"><div class="dxt-card-h"><h2 id="dxt-tieude">Bảng kê tháng ${m} gửi ${esc(d.ben.ten)}</h2>`
-      + `<span class="dxt-pill tt-${tt}">${esc(T.nhanTrangThai(d))}</span>${d.bang_ke ? `<span class="muted sm">Số ${esc(d.bang_ke.so)}</span>` : ''}`
+      + `<span class="cn-tag ${{ nhap: '', gui: 'is-info', doi: 'is-info', du: 'is-ok' }[tt] ?? ''}">${esc(T.nhanTrangThai(d))}</span>${d.bang_ke ? `<span class="muted sm">Số ${esc(d.bang_ke.so)}</span>` : ''}`
       + `<div class="dxt-nut"><button type="button" class="dx-icon big" data-act="excel" aria-label="Tải Excel bảng kê" title="Tải Excel bảng kê${tt === 'nhap' ? ' (bản nháp)' : ''}">${ICON.tai}</button>`
       + `<button type="button" class="dx-icon big" data-act="lich-su" aria-label="Lịch sử bảng kê" title="Lịch sử">${ICON.ls}</button>${nut}</div></div>`
-      + `<div class="dxt-so"><div><span>Đòi ${esc(d.ben.ten)}</span><strong class="num" id="dxt-doi">${M.fmt(so(t.doi_vnd))}</strong></div>`
-      + `<div><span>${esc(d.ben.ten)} đã trả</span><strong class="num">${M.fmt(so(t.tra_vnd))}</strong></div>`
-      + `<div><span>Còn phải thu</span><strong class="num${so(t.con_vnd) === 0 ? ' du' : ''}">${M.fmt(so(t.con_vnd))}</strong></div></div>`
+      + `<div class="dxt-so"><div><span>Đòi ${esc(d.ben.ten)}</span><strong class="num" id="dxt-doi">${md(t.doi_vnd)}</strong></div>`
+      + `<div><span>${esc(d.ben.ten)} đã trả</span><strong class="num">${md(t.tra_vnd)}</strong></div>`
+      + `<div><span>Còn phải thu</span><strong class="num${so(t.con_vnd) === 0n ? ' du' : ''}">${md(t.con_vnd)}</strong></div></div>`
       + `<div class="dxt-cocau num">${esc(T.coCau(t))}</div>`;
     if (d.tien_ve.length) {
-      html += `<div class="dxt-tv">${d.tien_ve.map(v => `<div${v.huy ? ' class="huy"' : ''}><span class="num">${v.huy ? 'Đã hủy: ' : 'Tiền về '}${M.ddmm(v.ngay)}: ${M.fmt(so(v.so_tien_vnd))}${v.huy ? ` (${esc(v.huy.ly_do)})` : ''}</span>`
+      html += `<div class="dxt-tv">${d.tien_ve.map(v => `<div${v.huy ? ' class="huy"' : ''}><span class="num">${v.huy ? 'Đã hủy: ' : 'Tiền về '}${M.ddmm(v.ngay)}: ${md(v.so_tien_vnd)}${v.huy ? ` (${esc(v.huy.ly_do)})` : ''}</span>`
         + `<span class="muted sm">${esc(v.actor_name ?? v.actor)} ${esc(v.luc)}</span>${v.huy ? '' : `<button type="button" class="dx-lk" data-act="mo-huy" data-id="${v.id}">Hủy lần này</button>`}</div>`).join('')}</div>`;
     }
     html += '</section>';
@@ -180,7 +184,7 @@
     if (p.k === 'doi') {
       const n = d.dong.reduce((s, x) => s + (x.dieu_chinh?.length ?? 0), 0), dc = so(d.tong.dc_vnd);
       return `<section class="dxt-panel" aria-labelledby="dxt-p"><h3 id="dxt-p">Đối chiếu xong tháng ${m}</h3>`
-        + `<div class="num">${esc(d.ben.ten)} đồng ý đòi ${M.fmt(so(d.tong.doi_vnd))}${n ? ` sau ${n} điều chỉnh (${M.fmtDau(dc)})` : ', không điều chỉnh dòng nào'}.</div>`
+        + `<div class="num">${esc(d.ben.ten)} đồng ý đòi ${md(d.tong.doi_vnd)}${n ? ` sau ${n} điều chỉnh (${M.fmtDau(dc)})` : ', không điều chỉnh dòng nào'}.</div>`
         + T.doiChieuCanh(d).map(c => `<div class="dxt-canh">${esc(c)}</div>`).join('')
         + '<div class="muted">Sau bước này không ghi điều chỉnh nữa; chỉ còn chờ HTH trả tiền.</div>'
         + `<div class="dxt-p-nut">${nut('doi-chieu', 'Ghi đối chiếu xong')}${thoi}</div></section>`;
@@ -198,7 +202,7 @@
     if (p.k === 'huy') {
       const v = d.tien_ve.find(x => x.id === p.id);
       if (!v) return '';
-      return `<section class="dxt-panel huy" aria-labelledby="dxt-p"><h3 id="dxt-p">Hủy lần tiền về ${M.ddmm(v.ngay)}: ${M.fmt(so(v.so_tien_vnd))}</h3>`
+      return `<section class="dxt-panel huy" aria-labelledby="dxt-p"><h3 id="dxt-p">Hủy lần tiền về ${M.ddmm(v.ngay)}: ${md(v.so_tien_vnd)}</h3>`
         + `<label class="dx-f">Lý do hủy (bắt buộc)<input id="dxt-huy-lydo" data-f="huy-lydo" value="${esc(p.lydo)}" placeholder="ví dụ: ghi nhầm số tiền" autocomplete="off" maxlength="500"></label>`
         + `<div class="num">${esc(T.huyXem(so(d.tong.con_vnd), v))}</div>`
         + `<div class="dxt-p-nut"><button type="button" class="dx-btn danger big" data-act="huy-tv" ${!p.lydo.trim() || S.busy ? 'disabled' : ''}>${S.busy ? 'Đang hủy…' : 'Hủy lần tiền về này'}</button>${thoi}</div></section>`;
@@ -219,21 +223,21 @@
   function bangHtml(d, tt) {
     const loc = T.LOC.some(x => x[0] === S.loc) ? S.loc : 'all';
     const rows = d.dong.filter(T.locFn(loc));
-    const chips = T.locChips(d.dong, loc).map(x => `<button type="button" class="dxt-loc${x.k === loc ? ' on' : ''}" aria-pressed="${x.k === loc}" data-act="loc" data-loc="${x.k}">${esc(x.ten)} (${x.n})</button>`).join('');
+    const chips = T.locChips(d.dong, loc).map(x => `<button type="button" class="cn-chip" aria-pressed="${x.k === loc}" data-act="loc" data-loc="${x.k}">${esc(x.ten)} <span class="cn-count">${x.n}</span></button>`).join('');
     const coDc = tt === 'gui';
-    let html = `<section class="dxt-bang" aria-labelledby="dxt-bang-t"><div class="dxt-bang-h"><h2 id="dxt-bang-t">Các chặng</h2><div class="dxt-locs" role="group" aria-label="Lọc chặng">${chips}</div>`
-      + '<span class="dxt-goi muted">Bấm số container để xem phát sinh, giá bảng</span></div>'
+    let html = `<section class="dxt-bang" aria-labelledby="dxt-bang-t"><div class="dxt-bang-h"><h2 id="dxt-bang-t">Các chặng</h2><div class="dxt-locs cn-chips" role="group" aria-label="Lọc chặng">${chips}</div>`
+      + '<span class="dxt-goi muted">Bấm số container để xem phát sinh, giá bảng · Tiền: đồng</span></div>'
       + `<div class="dxt-scroll"><div class="dxt-inner"><div class="dxt-hd" style="grid-template-columns:${COLS}"><span>Ngày</span><span>Container</span><span>Xe · tài xế</span><span>Tuyến</span>`
       + '<span class="r">Cước</span><span class="r">Đóng ghép</span><span class="r">Phát sinh</span><span class="r">Tổng dòng</span><span class="r">Điều chỉnh</span><span></span></div>';
     for (const x of rows) html += dongHtml(x, d, tt, coDc);
     if (!rows.length) html += `<p class="dx-empty">${d.dong.length ? 'Không có chặng nào khớp bộ lọc.' : `Tháng ${T.tenThang(d.thang)} chưa có chặng nào của xe công ty.`}</p>`;
     // Cột không dòng nào có số thì ô tổng để trống (ô trống không phải 0).
-    const sum = k => (rows.some(x => x[k] !== null && x[k] !== undefined) ? M.fmt(rows.reduce((s, x) => s + (so(x[k]) ?? 0), 0)) : '');
-    const dcSum = rows.reduce((s, x) => s + (so(x.dc_vnd) ?? 0), 0);
-    const tongSum = rows.reduce((s, x) => s + (T.tongDong(x) ?? 0), 0);
+    const sum = k => (rows.some(x => x[k] !== null && x[k] !== undefined) ? M.fmt(rows.reduce((s, x) => s + (so(x[k]) ?? 0n), 0n)) : mh(null));
+    const dcSum = rows.reduce((s, x) => s + (so(x.dc_vnd) ?? 0n), 0n);
+    const tongSum = rows.reduce((s, x) => s + (T.tongDong(x) ?? 0n), 0n);
     html += `<div class="dxt-tong" style="grid-template-columns:${COLS}"><span></span><span>Tổng</span><span class="muted">${rows.length} chặng</span><span></span>`
-      + `<span class="r num">${sum('cuoc_vnd')}</span><span class="r num">${sum('ghep_vnd')}</span><span class="r num">${sum('ps_vnd')}</span>`
-      + `<span class="r num">${M.fmt(tongSum)}</span><span class="r num">${dcSum ? M.fmtDau(dcSum) : ''}</span><span></span></div>`;
+      + `<span class="r num" data-label="Cước">${sum('cuoc_vnd')}</span><span class="r num" data-label="Đóng ghép">${sum('ghep_vnd')}</span><span class="r num" data-label="Phát sinh">${sum('ps_vnd')}</span>`
+      + `<span class="r num" data-label="Tổng dòng">${M.fmt(tongSum)}</span><span class="r num" data-label="Điều chỉnh">${dcSum ? M.fmtDau(dcSum) : mh(null)}</span><span></span></div>`;
     return `${html}</div></div></section>`;
   }
 
@@ -245,21 +249,21 @@
     const canh = nhap && (x.cuoc_vnd === null || T.khacGia(x) || x.chua_doc > 0 || x.khoan_la > 0 || Boolean(x.trung_gui) || lap);
     const tong = T.tongDong(x), dc = so(x.dc_vnd);
     const ps = so(x.ps_vnd);
-    const psTip = (x.ps ?? []).filter(i => !i.loi).map(i => `${i.ten} ${M.fmt(M.so(i.so_tien_vnd))}${i.chi_ho ? ' (chi hộ)' : ''}`).join(' · ');
-    const loai = x.loai !== 'hang' ? `<span class="dxt-loai">${esc(T.LOAI_PHU[x.loai] ?? x.loai)}</span>` : '';
+    const psTip = (x.ps ?? []).filter(i => !i.loi).map(i => `${i.ten} ${md(i.so_tien_vnd)}${i.chi_ho ? ' (chi hộ)' : ''}`).join(' · ');
+    const loai = x.loai !== 'hang' ? `<span class="cn-tag dxt-loai">${esc(T.LOAI_PHU[x.loai] ?? x.loai)}</span>` : '';
     // Chặng phụ đã có nhãn loại: tên tuyến bỏ phần "Chuyển cảng · " lặp lại.
     const tuyenText = T.tenTuyen(x).replace(/^(Chuyển cảng|Trả rỗng) · /, x.loai !== 'hang' ? '' : '$&');
     const cuoc = x.cuoc_vnd === null ? '<span class="dxt-chua">Chưa có giá</span>'
-      : `<span class="${T.khacGia(x) ? 'dxt-khac' : ''}" title="${T.khacGia(x) ? `Bảng giá ${M.fmt(so(x.gia_bang_vnd))}` : ''}">${M.fmt(so(x.cuoc_vnd))}</span>`;
-    const psCell = x.chua_doc > 0 ? '<span class="dxt-chua" title="Có khoản phát sinh chưa tính được: bấm số container xem lý do">Chưa tính</span>' : ps === null ? '' : `<span title="${esc(psTip)}">${M.fmt(ps)}</span>`;
+      : `<span class="${T.khacGia(x) ? 'dxt-khac' : ''}" title="${T.khacGia(x) ? `Bảng giá ${md(x.gia_bang_vnd)}` : ''}">${M.fmt(so(x.cuoc_vnd))}</span>`;
+    const psCell = x.chua_doc > 0 ? '<span class="dxt-chua" title="Có khoản phát sinh chưa tính được: bấm số container xem lý do">Chưa tính</span>' : ps === null ? mh(null) : `<span title="${esc(psTip)}">${M.fmt(ps)}</span>`;
     const xe = `${esc(x.so_xe ?? '')} <span class="muted sm">${esc(x.tai_xe ?? '')}</span>`;
     let html = `<div class="dxt-dong${canh ? ' canh' : ''}${mo ? ' mo' : ''}${x.chang_con === false ? ' bo' : ''}"><div class="dxt-r" style="grid-template-columns:${COLS}">`
       + `<span class="num">${M.ddmm(x.ngay)}</span>`
-      + `<button type="button" class="dxt-cont${lap ? ' lap' : ''}" data-act="mo-dong" data-id="${id}" aria-expanded="${mo}"${lap ? ` title="${esc(`Container còn chặng hàng ngày ${x.cont_lap.map(M.ddmm).join(', ')}: bấm để xem`)}"` : ''}>${esc(x.container)}${lap ? ' <span class="dxt-lap" aria-label="container lặp">×2</span>' : ''}</button>`
+      + `<button type="button" class="dxt-cont${lap ? ' lap' : ''}" data-act="mo-dong" data-id="${id}" aria-expanded="${mo}"${lap ? ` title="${esc(`Container còn chặng hàng ngày ${x.cont_lap.map(M.ddmm).join(', ')}: bấm để xem`)}"` : ''}>${esc(x.container)}${lap ? ' <span class="cn-tag is-warning dxt-lap" aria-label="container lặp">×2</span>' : ''}</button>`
       + `<span class="dxt-cut" title="${esc(`${x.so_xe ?? ''} ${x.tai_xe ?? ''}`)}">${xe}</span>`
       + `<span class="dxt-cut" title="${esc(T.tenTuyen(x))}">${loai}${esc(tuyenText)}</span>`
-      + `<span class="r num">${cuoc}</span><span class="r num">${fmt(so(x.ghep_vnd))}</span><span class="r num">${psCell}</span>`
-      + `<strong class="r num">${tong === null ? '' : M.fmt(tong)}</strong><span class="r num b">${dc ? M.fmtDau(dc) : ''}</span>`
+      + `<span class="r num" data-label="Cước">${cuoc}</span><span class="r num" data-label="Đóng ghép">${mh(x.ghep_vnd)}</span><span class="r num" data-label="Phát sinh">${psCell}</span>`
+      + `<strong class="r num" data-label="Tổng dòng">${tong === null ? mh(null) : M.fmt(tong)}</strong><span class="r num b" data-label="Điều chỉnh">${dc ? M.fmtDau(dc) : mh(null)}</span>`
       + `<span>${coDc ? `<button type="button" class="dx-icon" data-act="mo-dc" data-id="${id}" aria-label="Ghi điều chỉnh dòng ${esc(x.container)}" title="Ghi điều chỉnh dòng này">${ICON.pm}</button>` : ''}</span></div>`;
     if (mo) html += chiTietHtml(x, d, tt, id);
     return `${html}</div>`;
@@ -269,7 +273,7 @@
     let html = `<div class="dxt-ct">${T.chiTiet(x).map(c => `<div class="${c.tone ? `ct-${c.tone}` : ''}">${esc(c.text)}</div>`).join('')}`;
     const f = S.f ?? {};
     if (tt === 'nhap') {
-      if (T.khacGia(x)) html += `<button type="button" class="dx-lk" data-act="dung-gia" data-id="${id}">Dùng giá bảng ${M.fmt(so(x.gia_bang_vnd))}</button>`;
+      if (T.khacGia(x)) html += `<button type="button" class="dx-lk" data-act="dung-gia" data-id="${id}">Dùng giá bảng ${md(x.gia_bang_vnd)}</button>`;
       html += `<div class="dxt-o"><label class="dx-f">Giá cước cho chặng này<input data-f="ct-cuoc" id="dxt-cuoc" value="${esc(f.cuoc ?? '')}" placeholder="${x.gia_bang_vnd ? M.fmt(so(x.gia_bang_vnd)) : 'ví dụ 24.000.000'}" class="dx-money" autocomplete="off"></label>`
         + `<button type="button" class="dx-btn solid" data-act="luu-cuoc" data-id="${id}" ${S.busy ? 'disabled' : ''}>Lưu giá</button>`
         + `<span class="muted sm">Chỉ cho chặng này${x.cuoc_tay ? '. Xóa trống rồi Lưu giá là theo bảng giá' : ''}. Thêm tuyến vào bảng giá ở mục Bảng giá.</span></div>`;
@@ -329,7 +333,7 @@
         + `<span>${esc(t.di)}${t.den ? ` → ${esc(t.den)}` : ''}</span><span class="r num">${nay ? M.fmt(so(nay.gia_vnd)) : '—'}</span>`
         + `<span class="num muted">${nay ? M.ddmmyyyy(nay.tu_ngay) : ''}</span>`
         + `<button type="button" class="dx-icon" data-act="sua-gia" data-id="${t.id}" aria-label="Đổi giá ${esc(t.ten)}" aria-expanded="${sua}" title="Đổi giá">${ICON.sua}</button></div>`;
-      if (sap.length) html += `<div class="dxt-g-lich num">${sap.map(v => `Từ ${M.ddmmyyyy(v.tu_ngay)}: ${M.fmt(so(v.gia_vnd))}`).join(' · ')}</div>`;
+      if (sap.length) html += `<div class="dxt-g-lich num">${sap.map(v => `Từ ${M.ddmmyyyy(v.tu_ngay)}: ${md(v.gia_vnd)}`).join(' · ')}</div>`;
       if (sua) html += giaSuaHtml(t);
       return `${html}</div>`;
     }).join('');
@@ -342,11 +346,11 @@
     return '<div class="dxt-gia">'
       + `<section class="dxt-g" aria-labelledby="dxt-g-tuyen"><div class="dxt-g-h"><h2 id="dxt-g-tuyen">Giá cước theo tuyến</h2><span class="muted">đội xe tính ${esc(g.ben.ten)}</span>`
       + `<button type="button" class="dx-btn line" data-act="mo-tuyen-moi">+ Thêm tuyến</button></div>${S.tuyenMoi ? tuyenMoiHtml() : ''}`
-      + '<div class="dxt-g-hd dxt-g-r"><span>Hàng</span><span>Đi → đến</span><span class="r">Giá hôm nay</span><span>Từ ngày</span><span></span></div>'
+      + '<div class="dxt-g-hd dxt-g-r"><span>Hàng</span><span>Đi → đến</span><span class="r">Giá hôm nay (đ)</span><span>Từ ngày</span><span></span></div>'
       + (rows || '<p class="dx-empty">Chưa có tuyến nào. Bấm + Thêm tuyến.</p>') + tuyenNgungHtml(g.tuyen.filter(t => !t.dang_dung))
       + '<p class="dxt-g-note">Rút mooc, thả mooc: 70% giá tuyến, làm tròn tới nghìn đồng. Tháng đã gửi HTH giữ giá cũ.</p></section>'
       + `<section class="dxt-g" aria-labelledby="dxt-g-ps"><div class="dxt-g-h"><h2 id="dxt-g-ps">Phát sinh</h2><span class="muted">mỗi khoản một cách tính</span></div>`
-      + `<div class="dxt-g-hd dxt-p-r"><span>Khoản</span><span>Cách tính</span><span class="r">Mức</span><span>Chi hộ</span><span></span></div>${ps}`
+      + `<div class="dxt-g-hd dxt-p-r"><span>Khoản</span><span>Cách tính</span><span class="r">Mức (đ)</span><span>Chi hộ</span><span></span></div>${ps}`
       + '<p class="dxt-g-note">Chi hộ: đội xe trả giùm rồi đòi HTH đúng số đã trả, không tính vào lãi đội xe. Web đọc phát sinh từ ghi chú kiểu «_ Kiểm hoá 1150k».</p></section></div>';
   }
   // Nút lưu giá nói rõ khi ngày áp dụng trước tháng này (áp ngược, audit DX-01): bấm là xác nhận, máy chủ nhận kèm xác nhận.
@@ -403,7 +407,7 @@
     const tt = T.trangThai(S.data);
     if (tt === 'nhap') S.panel = { k: 'gui' };
     else if (tt === 'gui') S.panel = { k: 'doi' };
-    else if (tt === 'doi') S.panel = { k: 'tv', ngay: ddmmHomNay(), tien: M.fmt(so(S.data.tong.con_vnd)), daBam: false };
+    else if (tt === 'doi') S.panel = { k: 'tv', ngay: ddmmHomNay(), tien: M.fmtNhap(so(S.data.tong.con_vnd)), daBam: false };
     S.mo = null; S.f = null;
     draw();
     (tt === 'doi' ? $('dxt-tv-tien') : root.querySelector('.dxt-panel .dx-btn.solid'))?.focus();
@@ -415,7 +419,7 @@
       S.panel = null;
       try {
         const name = await taiExcel(thang);
-        bao(`Đã đánh dấu gửi bảng kê tháng ${T.tenThang(thang)} (đòi HTH ${M.fmt(so(out.doi_vnd))}). Đã tải file ${name}.`);
+        bao(`Đã đánh dấu gửi bảng kê tháng ${T.tenThang(thang)} (đòi HTH ${md(out.doi_vnd)}). Đã tải file ${name}.`);
       } catch {
         bao(`Đã đánh dấu gửi bảng kê tháng ${T.tenThang(thang)}, nhưng chưa tải được file. Bấm nút tải Excel ở đầu bảng kê.`, 'warn');
       }
@@ -447,7 +451,7 @@
         ghi('/api/v7/doixe/bang-ke/tien-ve', { thang: d.thang, ngay: x.ngay, so_tien_vnd: String(x.v), con_vnd: d.tong.con_vnd }, out => {
           S.panel = null;
           const con = so(out.con_sau_vnd);
-          bao(con === 0 ? `Đã ghi tiền về. Tháng ${m} thu đủ.` : `Đã ghi tiền về. Tháng ${m} còn thiếu ${M.fmt(con)}.`, con === 0 ? 'ok' : 'warn');
+          bao(con === 0n ? `Đã ghi tiền về. Tháng ${m} thu đủ.` : `Đã ghi tiền về. Tháng ${m} còn thiếu ${md(con)}.`, con === 0n ? 'ok' : 'warn');
         });
         break;
       }
@@ -522,7 +526,7 @@
         const t = S.gia.tuyen.find(x => x.id === f.id);
         // Ngày trước tháng này: nút đã ghi «Lưu, áp ngược từ …» nên bấm là xác nhận; thiếu xác nhận thì máy chủ chặn (NGAY_GIA_CU).
         ghi('/api/v7/doixe/gia', { tuyen_id: f.id, tu_ngay: ng.v, gia_vnd: String(r.v), ...(ng.cu ? { xac_nhan_ngay_cu: true } : {}) },
-          out => { S.giaSua = null; bao(`Đã lưu giá mới cho ${t.ten}: ${M.fmt(r.v)} từ ${M.ddmmyyyy(ng.v)}. ${out.so_chang} chặng tháng đang gom đổi theo.`); });
+          out => { S.giaSua = null; bao(`Đã lưu giá mới cho ${t.ten}: ${md(r.v)} từ ${M.ddmmyyyy(ng.v)}. ${out.so_chang} chặng tháng đang gom đổi theo.`); });
         break;
       }
       case 'hoi-ngung': S.ngungHoi = Number(el.dataset.id); draw(); root.querySelector('.dxt-hoi .dx-btn.danger')?.focus(); break;
@@ -626,7 +630,7 @@
     const money = { 'tv-tien': () => S.panel, 'dc-tien': () => S.f?.dc };
     if (money[f]) {
       const o = money[f](), k = f === 'tv-tien' ? 'tien' : 'tien', x = M.docTien(o?.[k]);
-      if (o && !x.loi && x.v !== null) { o[k] = M.fmt(x.v); e.target.value = o[k]; }
+      if (o && !x.loi && x.v !== null) { o[k] = M.fmtNhap(x.v); e.target.value = o[k]; }
     }
   });
 
