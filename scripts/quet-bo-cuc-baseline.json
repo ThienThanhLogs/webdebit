@@ -1,10 +1,5 @@
 {
-  "boQua": [
-    "dashboard-v7.html#3-loc-chong@390x844",
-    "hoi-dap.html#2-man-bang@390x844",
-    "hoi-dap.html#3-man-tong-hop@390x844",
-    "hoi-dap.html#4-man-so-sanh@390x844"
-  ],
+  "boQua": [],
   "loi": {
     "bot-zalo.html#1-tong-quan": {
       "1280x800": {
@@ -39,6 +34,58 @@
         "dai-bi-cat": 2
       }
     },
+    "doi-xe-bang-ke.html#2-thang-da-gui": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "doi-xe-bang-ke.html#3-thang-da-doi-chieu": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "doi-xe-bang-ke.html#mac-dinh": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "doi-xe.html#2-so-nguoi": {
+      "390x844": {
+        "dai-bi-cat": 1,
+        "khoi-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1,
+        "khoi-bi-cat": 1
+      }
+    },
+    "doi-xe.html#3-so-xe": {
+      "390x844": {
+        "dai-bi-cat": 1,
+        "khoi-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1,
+        "khoi-bi-cat": 1
+      }
+    },
+    "doi-xe.html#mac-dinh": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
     "hoi-dap.html#2-man-bang": {
       "800x900": {
         "cuon-long": 1,
@@ -56,6 +103,14 @@
     "hoi-dap.html#4-man-so-sanh": {
       "800x900": {
         "cuon-long": 2
+      }
+    },
+    "khach.html#mac-dinh": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
       }
     },
     "loai-phu-phi.html#1-ba-nhom": {
@@ -91,6 +146,22 @@
       }
     },
     "may-chay.html#3-kiem-booking": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "nguoi-dung.html#2-them-nguoi": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "nguoi-dung.html#mac-dinh": {
       "390x844": {
         "dai-bi-cat": 1
       },
@@ -138,6 +209,14 @@
       }
     },
     "theo-doi-viec.html#4-them-viec": {
+      "390x844": {
+        "dai-bi-cat": 1
+      },
+      "800x900": {
+        "dai-bi-cat": 1
+      }
+    },
+    "thong-tin-cty.html#mac-dinh": {
       "390x844": {
         "dai-bi-cat": 1
       },

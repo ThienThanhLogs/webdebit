@@ -4,7 +4,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { KINDS, SIZES, BASELINE, plan, compare, toBaseline, describeOver } = require("./quet-bo-cuc.js");
+const { KINDS, SIZES, BASELINE, LOAI_TRU, plan, compare, toBaseline, describeOver } = require("./quet-bo-cuc.js");
 
 const run = (key, cuoc, counts, extra = {}) => ({ key, cuoc, counts, items: Object.keys(counts).map((loai) => ({ loai, el: "div.x", px: 12, ghiChu: "" })), errors: [], loiBuoc: null, ...extra });
 
@@ -45,14 +45,28 @@ test("toBaseline chỉ giữ số khác 0, sắp xếp, và ghi lượt bước 
   assert.deepEqual(Object.keys(out.loi), ["a.html#x", "b.html#y"]);
 });
 
-test("danh sách quét: mỗi trang có dữ liệu giả được quét, trang không có thì nằm ở chuaQuet; trạng thái thêm đều có trong bản đồ", () => {
-  const { quet, chuaQuet } = plan(); // ném lỗi nếu THEM_TRANG_THAI nêu tên trạng thái không có trong bản đồ màn
+test("danh sách quét: mỗi trang có dữ liệu giả được quét; trang không có dữ liệu giả phải nằm trong LOAI_TRU kèm lý do; trạng thái thêm đều có trong bản đồ", () => {
+  const { quet, chuaQuet, loaiTru } = plan(); // ném lỗi nếu THEM_TRANG_THAI nêu tên trạng thái không có trong bản đồ màn
   const preview = path.join(__dirname, "..", "cong-no-web-handoff", "preview");
   const all = fs.readdirSync(preview).filter((f) => f.endsWith(".html")).sort();
-  assert.deepEqual([...quet.map((p) => p.file), ...chuaQuet].sort(), all);
+  assert.deepEqual([...quet.map((p) => p.file), ...chuaQuet, ...loaiTru].sort(), all);
+  // Luật: trang .html mới phải có dữ liệu giả hoặc được loại trừ có lý do; không có cả hai thì đỏ.
+  assert.deepEqual(chuaQuet, [], `Trang chưa có dữ liệu giả và chưa nằm trong LOAI_TRU: ${chuaQuet.join(", ")}. Viết cong-no-web-handoff/preview/ban-thu-du-lieu/<tên>.js hoặc thêm vào LOAI_TRU trong scripts/quet-bo-cuc.js kèm lý do.`);
   for (const p of quet) assert.ok(fs.existsSync(path.join(preview, "ban-thu-du-lieu", `${p.name}.js`)), p.file);
-  for (const f of chuaQuet) assert.ok(!fs.existsSync(path.join(preview, "ban-thu-du-lieu", f.replace(/\.html$/, ".js"))), f);
+  // Mục loại trừ phải còn đúng: trang còn tồn tại, lý do đủ dài, và trang đã có dữ liệu giả thì không loại trừ nữa.
+  for (const [name, reason] of Object.entries(LOAI_TRU)) {
+    assert.ok(all.includes(`${name}.html`), `LOAI_TRU có "${name}" mà preview/ không còn ${name}.html: xóa mục này.`);
+    assert.ok(String(reason).trim().length >= 20, `LOAI_TRU "${name}": ghi lý do thật (từ 20 ký tự).`);
+    assert.ok(!fs.existsSync(path.join(preview, "ban-thu-du-lieu", `${name}.js`)), `"${name}" đã có dữ liệu giả: bỏ khỏi LOAI_TRU để được quét.`);
+  }
   assert.ok(quet.every((p) => p.states[0].macDinh));
+});
+
+test("danh sách quét: bước riêng cho màn hẹp chỉ gắn vào trạng thái có thật", () => {
+  const { quet } = plan();
+  const hep = quet.flatMap((p) => p.states.filter((s) => s.hep).map((s) => `${p.name}#${s.name}`)).sort();
+  assert.deepEqual(hep, ["dashboard-v7#3-loc-chong", "hoi-dap#2-man-bang", "hoi-dap#3-man-tong-hop", "hoi-dap#4-man-so-sanh"]);
+  for (const p of quet) for (const s of p.states) if (s.hep) assert.notDeepEqual(s.hep, s.steps, `${p.name}#${s.name}: bước hẹp trùng bước gốc`);
 });
 
 test("file mức trần: khóa trỏ tới trang và trạng thái có thật, cỡ và loại hợp lệ, số nguyên dương", () => {

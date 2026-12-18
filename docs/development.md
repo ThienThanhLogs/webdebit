@@ -243,10 +243,15 @@ GitHub) cộng `scripts/quet-bo-cuc.js` (lệnh chạy tay), `scripts/quet-bo-cu
 - **Quét gì:** mỗi trang trong `preview/` có dữ liệu giả ở `preview/ban-thu-du-lieu/` được dựng thành bản thử (`ban-thu.js`, cùng
   đường với skill `kiem-chung-web`) và mở ở ba cỡ 390×844, 800×900, 1280×800. Trạng thái mặc định là trạng thái đầu của bản đồ màn
   (`.claude/skills/kiem-chung-web/man/`); trạng thái đổi bố cục (mở nhóm, đang lọc, mở hộp thoại, màn khác của ngăn phải) khai ở
-  `THEM_TRANG_THAI` trong script, chạy lại đúng các bước của bản đồ. Trang chưa có dữ liệu giả không quét được và được liệt kê
-  ở cuối mỗi lượt chạy: viết dữ liệu giả cho trang đó (chỉ dữ liệu bịa) là trang vào bộ quét, với mức trần 0 cho tới khi
-  ghi mức hiện có. Bước của bản đồ không chạy được ở một cỡ (ví dụ nút chỉ có ở màn rộng) thì lượt đó ghi vào `boQua`, không phải
-  lỗi bố cục; `waitFor` hỏng ở trạng thái mặc định ở cỡ hẹp thì vẫn đo trang như đã nạp.
+  `THEM_TRANG_THAI` trong script, chạy lại đúng các bước của bản đồ; trang chưa có bản đồ thì kịch bản riêng ở `KICH_BAN_RIENG`.
+  Bước của bản đồ viết cho cửa sổ rộng mà màn hẹp bố trí khác (nhóm gập, bảng nằm trong thẻ phải bấm mở, viên bỏ lọc ở dải ghim
+  trên đầu) thì `BUOC_HEP` đổi bước cho cửa sổ dưới 761px; bước không chạy được ở một cỡ thì lượt đó ghi vào `boQua`, không phải
+  lỗi bố cục. `waitFor` hỏng ở trạng thái mặc định ở cỡ hẹp thì vẫn đo trang như đã nạp.
+- **Trang mới phải vào bộ quét.** Trang `.html` trong `preview/` mà không có dữ liệu giả (`ban-thu-du-lieu/<tên>.js`, chỉ số bịa) và
+  không nằm trong `LOAI_TRU` (kèm lý do thật) thì `scripts/test-quet-bo-cuc.js` đỏ và lệnh quét thoát mã 1. Làm theo thứ tự: viết
+  dữ liệu giả cho trang (xem mẫu ở các file cùng thư mục), chạy `node scripts/quet-bo-cuc.js --trang <tên>` xem trang dựng đúng, rồi
+  `node scripts/quet-bo-cuc.js --update --nhan-trang <tên>.html` để ghi lỗi hiện có của riêng trang đó làm mức trần đầu tiên (không
+  có cờ này, `--update` từ chối vì lỗi mới). Trang không dựng được bằng `ban-thu.js` hay người dùng không mở thì ghi `LOAI_TRU`.
 - **Sáu loại lỗi** (`KINDS` trong `scripts/quet-bo-cuc.js`; dung sai 2px, riêng trang cuộn ngang đo từng px): `trang-cuon-ngang`
   (`scrollWidth` lớn hơn cửa sổ); `khoi-bi-cat` (bảng, nút, chữ không xuống dòng rộng hơn khung `overflow: hidden/clip`; chữ và liên
   kết có `text-overflow: ellipsis` là cắt có chủ đích, không tính); `cuon-long` (trang cuộn ngang mà một khung bên trong cũng cuộn
@@ -256,6 +261,11 @@ GitHub) cộng `scripts/quet-bo-cuc.js` (lệnh chạy tay), `scripts/quet-bo-cu
   Loại thứ sáu `bang-cuon-hep` thêm ngoài năm loại giao: bảng trong khung cuộn ngang mà khung chỉ cho thấy dưới hai phần ba
   bề rộng bảng và cột đầu không ghim bên trái (ca "bảng 860px trong vùng 325px" của Việc cần làm là khung cuộn có chủ đích nên năm loại kia không thấy). Bảng cuộn mà ghim cột đầu (ô đầu dòng `position: sticky`, `left` khác `auto`, ở dòng đầu và dòng cuối) được miễn: đó là mẫu bảng đã chốt ở `CHUAN-GIAO-DIEN-01`, cuộn mà vẫn thấy tên dòng. Mục
   của dải tab chỉ tính ở `dai-bi-cat`, không tính lại ở `khoi-bi-cat` và `ngoai-khung`.
+- **Chưa đo, đã kiểm tay: phần tử bấm được bị phần tử khác đè.** Người kiểm thử 18/12/2026 thấy ở Tổng quan 390px đang lọc chồng viên
+  thứ ba và dấu ✕ bị nút "Bỏ hết" che; bộ quét không bắt vì nó đo tràn và cắt, không đo đè. Kiểm lại trên `main` sau #1077/#1079:
+  dải viên bỏ lọc xuống dòng, "Bỏ hết" nằm cạnh viên cuối, không che (dò `elementFromPoint` ở tâm mọi nút, link, ô nhập ở trạng thái
+  đó: chỉ còn ô lọc trượt dưới dải ghim khi cuộn, đúng ý của dải ghim). Nên chưa thêm loại đo thứ bảy; gặp ca che thật thì thêm loại
+  dò `elementFromPoint` ở tâm (bỏ vùng `sticky`/`fixed`) kèm test, như các loại hiện có.
 - **Mức trần chỉ được giảm**, làm như `check-css-tokens.js`: file mức trần ghi theo `trang#trạng-thái` → cỡ → loại → số lượng
   (và `boQua`). Lỗi mới hay nhiều hơn thì đỏ, in trang, cỡ, phần tử và số px thò ra; hết lỗi mà file còn ghi thì cũng đỏ kèm lời
   nhắc `node scripts/quet-bo-cuc.js --update` (hạ mức, không nâng; còn lỗi mới thì từ chối). Trang mới có trần 0. Mức trần đếm

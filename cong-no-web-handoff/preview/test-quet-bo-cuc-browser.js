@@ -108,11 +108,12 @@ test('Phông cố định nạp được ở bản thử: chữ đo bằng DejaV
 test('Quét cả web ở ba cỡ màn: không vượt mức trần, mức trần không còn dư', { timeout: 300_000 }, async t => {
   const browser = await launchShared();
   try {
-    const { results, chuaQuet } = await quet.scanAll(browser);
-    t.diagnostic(`đã quét ${results.length} lượt; chưa quét (chưa có dữ liệu giả): ${chuaQuet.join(', ')}`);
+    const { results, chuaQuet, loaiTru } = await quet.scanAll(browser);
+    t.diagnostic(`đã quét ${results.length} lượt; loại trừ: ${loaiTru.join(', ')}`);
     const baseline = JSON.parse(fs.readFileSync(quet.BASELINE, 'utf8'));
     const { over, under, hong } = quet.compare(results, baseline);
     const report = [
+      ...chuaQuet.map(file => `Trang ${file} chưa có dữ liệu giả và chưa nằm trong LOAI_TRU (scripts/quet-bo-cuc.js).`),
       ...hong.map(line => `HỎNG ${line}`),
       ...over.map(quet.describeOver),
       ...under.map(quet.describeUnder),

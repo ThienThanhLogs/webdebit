@@ -57,6 +57,36 @@ const THEM_TRANG_THAI = {
   'viec-can-lam': ['2-mo-mot-so'],
 };
 
+// Trang chưa có bản đồ màn: kịch bản riêng của bộ quét (cùng dạng bước với bản đồ màn, chạy bằng runStep của ui-capture.js).
+const KICH_BAN_RIENG = {
+  'doi-xe': [{ name: '2-so-nguoi', steps: [{ waitFor: '[data-act="mo"][data-loai="nguoi"] >> nth=0' }, { click: '[data-act="mo"][data-loai="nguoi"] >> nth=0' }, { waitFor: '[data-act="ve-tong"]' }] },
+    { name: '3-so-xe', steps: [{ waitFor: '[data-act="mo"][data-loai="xe"] >> nth=0' }, { click: '[data-act="mo"][data-loai="xe"] >> nth=0' }, { waitFor: '[data-act="ve-tong"]' }] }],
+  'doi-xe-bang-ke': [{ name: '2-thang-da-gui', steps: [{ click: '[data-act="thang"][data-thang="2026-11-01"]' }, { waitFor: '.dxt-thang.on[data-thang="2026-11-01"]' }] },
+    { name: '3-thang-da-doi-chieu', steps: [{ click: '[data-act="thang"][data-thang="2026-10-01"]' }, { waitFor: '.dxt-thang.on[data-thang="2026-10-01"]' }] }],
+  'nguoi-dung': [{ name: '2-them-nguoi', steps: [{ waitFor: '#add-open' }, { click: '#add-open' }, { waitFor: '#add-login' }] }],
+  'zalo-chat': [{ name: '2-mo-hoi-thoai', steps: [{ waitFor: '.conv >> nth=0' }, { click: '.conv >> nth=0' }, { waitFor: '.msg >> nth=0' }] }],
+};
+
+// Bước khác cho cửa sổ hẹp (dưới 761px) ở những trạng thái mà bản đồ màn viết cho cửa sổ rộng: màn hẹp bố trí khác (gập nhóm,
+// đưa bảng vào thẻ phải bấm mở) nên cần thêm một cú bấm. Mỗi mục nhận bước gốc, trả bước cho màn hẹp.
+const THE_MAN = { click: '.hdt-the-man >> nth=0' };   // Hỏi đáp: ở màn hẹp, màn bảng/tổng hợp/so sánh chỉ hiện thẻ, bấm thẻ mới mở
+const hoiDapHep = steps => steps.flatMap(step => (step.waitFor && !/hdt-goi-y|hien/.test(step.waitFor) ? [{ waitFor: '.hdt-the-man >> nth=0' }, THE_MAN, step] : [step]));
+const BUOC_HEP = {
+  // Tổng quan ở màn hẹp: nhóm Quá hạn gập (bấm mới thấy ô 4), viên "bỏ lọc" nằm ở dải lọc ghim trên đầu (data-drop), không ở #chips.
+  'dashboard-v7#3-loc-chong': steps => steps.flatMap(step => (step.click === '.tile[data-tier="4"]' ? [{ click: '.brk .late' }, step]
+    : step.waitFor?.startsWith('#chips [data-clear=') ? [{ waitFor: step.waitFor.replace('#chips [data-clear=', '[data-drop=') }] : [step])),
+  'hoi-dap#2-man-bang': hoiDapHep,
+  'hoi-dap#3-man-tong-hop': hoiDapHep,
+  'hoi-dap#4-man-so-sanh': hoiDapHep,
+};
+const NHO_HEP = 761;
+
+// Trang .html trong preview/ không quét, kèm lý do. Trang mới không có dữ liệu giả (ban-thu-du-lieu/<tên>.js) mà không nằm ở đây
+// thì test đỏ (scripts/test-quet-bo-cuc.js): hoặc viết dữ liệu giả, hoặc ghi vào đây với lý do thật.
+const LOAI_TRU = {
+  'so-khach-v7': 'bản fixture Sổ khách cho test trình duyệt (docs/architecture.md), người dùng không mở; Sổ khách thật là so-khach-v7-live.html, đã quét',
+};
+
 const trangFiles = () => fs.readdirSync(PREVIEW).filter(f => f.endsWith('.html')).sort();
 const hasData = name => fs.existsSync(path.join(PREVIEW, 'ban-thu-du-lieu', `${name}.js`));
 
@@ -70,11 +100,12 @@ function manStates(name) {
 }
 
 // Danh sách việc quét: mỗi trang có dữ liệu giả, trạng thái mặc định (trạng thái đầu của bản đồ nếu có) và các
-// trạng thái thêm. Trang chưa có dữ liệu giả trả về ở `chuaQuet`.
+// trạng thái thêm. Trang trong LOAI_TRU trả về ở `loaiTru`; trang còn lại mà chưa có dữ liệu giả trả về ở `chuaQuet` (phải rỗng).
 function plan() {
-  const quet = [], chuaQuet = [];
+  const quet = [], chuaQuet = [], loaiTru = [];
   for (const file of trangFiles()) {
     const name = file.replace(/\.html$/, '');
+    if (LOAI_TRU[name]) { loaiTru.push(file); continue; }
     if (!hasData(name)) { chuaQuet.push(file); continue; }
     const man = manStates(name);
     const states = man.length ? [{ ...man[0], macDinh: true }] : [{ name: 'mac-dinh', steps: [], macDinh: true }];
@@ -83,9 +114,11 @@ function plan() {
       if (!found) throw new Error(`THEM_TRANG_THAI: bản đồ man/${name}.md không có trạng thái "${want}".`);
       states.push(found);
     }
+    states.push(...(KICH_BAN_RIENG[name] || []));
+    for (const state of states) if (BUOC_HEP[`${name}#${state.name}`]) state.hep = BUOC_HEP[`${name}#${state.name}`](state.steps);
     quet.push({ file, name, states });
   }
-  return { quet, chuaQuet };
+  return { quet, chuaQuet, loaiTru };
 }
 
 // Phông và hoạt ảnh cố định, chèn đầu trang trước mọi script của trang. Nhúng dạng data: URI để phông có ngay ở lần dàn
@@ -135,7 +168,7 @@ async function scanOne(browser, html, state, [w, h]) {
     await page.goto(`${ORIGIN}/`);
     await settle(page);
     let loiBuoc = null;
-    for (const [i, step] of state.steps.entries()) {
+    for (const [i, step] of (state.hep && w < NHO_HEP ? state.hep : state.steps).entries()) {
       try { await withTicker(page, () => runStep(page, step)); } catch (e) {
         // Trạng thái mặc định: `waitFor` chỉ chờ nội dung hiện ra. Ở cỡ hẹp trang bố trí khác (ẩn khối, đổi nút) nên có thể
         // không chờ được: vẫn đo trang như đã nạp. Trạng thái khác, hay cỡ rộng nhất, mà bước hỏng thì chưa tới được trạng thái đó.
@@ -153,9 +186,9 @@ async function scanOne(browser, html, state, [w, h]) {
   } finally { await context.close(); }
 }
 
-// Chạy mọi lượt quét với CONCURRENCY lượt cùng lúc. `chon` lọc theo chuỗi trong tên trang. Trả { results, chuaQuet }.
+// Chạy mọi lượt quét với CONCURRENCY lượt cùng lúc. `chon` lọc theo chuỗi trong tên trang. Trả { results, chuaQuet, loaiTru }.
 async function scanAll(browser, { chon = '', log = () => {} } = {}) {
-  const { quet, chuaQuet } = plan();
+  const { quet, chuaQuet, loaiTru } = plan();
   const jobs = [];
   for (const page of quet.filter(p => !chon || p.name.includes(chon))) {
     const html = buildPage(page.name);
@@ -174,7 +207,7 @@ async function scanAll(browser, { chon = '', log = () => {} } = {}) {
       log(`${key} ${cuoc}: ${r.loiBuoc ? 'BỎ QUA ' + r.loiBuoc : JSON.stringify(r.counts)}`);
     }
   }));
-  return { results, chuaQuet };
+  return { results, chuaQuet, loaiTru };
 }
 
 // So kết quả với mức trần. baseline = { boQua: ["khóa@cỡ"], loi: { khóa: { cỡ: { loại: số } } } }.
@@ -258,12 +291,19 @@ async function main() {
   if (jsonAt >= 0) fs.writeFileSync(argv[jsonAt + 1], `${JSON.stringify(scan.results, null, 1)}\n`);
   const baseline = fs.existsSync(BASELINE) ? JSON.parse(fs.readFileSync(BASELINE, 'utf8')) : { boQua: [], loi: {} };
   const { over, under, hong } = compare(scan.results, baseline, { partial: !!chon });
-  console.log(`\n${summaryTable(scan.results)}\n\nChưa quét (chưa có dữ liệu giả): ${scan.chuaQuet.join(', ') || 'không'}`);
+  console.log(`\n${summaryTable(scan.results)}\n\nChưa quét (chưa có dữ liệu giả, phải rỗng): ${scan.chuaQuet.join(', ') || 'không'}\nLoại trừ có lý do: ${scan.loaiTru.join(', ') || 'không'}`);
   if (update) {
+    // Trang mới thêm vào bộ quét (vừa có dữ liệu giả): `--nhan-trang a.html,b.html` cho ghi lỗi hiện có của các trang đó làm mức trần
+    // đầu tiên. Chỉ các trang nêu tên; lỗi mới ở trang khác vẫn chặn --update.
+    const nhanAt = argv.indexOf('--nhan-trang');
+    const nhan = new Set(nhanAt >= 0 ? String(argv[nhanAt + 1] || '').split(',').filter(Boolean) : []);
+    const ngoai = list => list.filter(item => !nhan.has(String(item.key ?? item).split('#')[0].split(' ')[0]));
+    over.splice(0, over.length, ...ngoai(over));
+    hong.splice(0, hong.length, ...ngoai(hong));
     if ((over.length || hong.length) && fs.existsSync(BASELINE)) {
       hong.forEach(line => console.error(`HỎNG ${line}`));
       over.forEach(o => console.error(describeOver(o)));
-      console.error('\nKhông hạ được mức trần khi còn lỗi mới: sửa các chỗ trên trước (--update không nâng mức).');
+      console.error('\nKhông hạ được mức trần khi còn lỗi mới: sửa các chỗ trên trước (--update không nâng mức; riêng trang mới quét lần đầu thì thêm --nhan-trang <tệp.html,...>).');
       process.exit(1);
     }
     fs.writeFileSync(BASELINE, `${JSON.stringify(toBaseline(scan.results), null, 2)}\n`);
@@ -274,10 +314,11 @@ async function main() {
   over.forEach(o => console.error(describeOver(o)));
   under.forEach(u => console.error(describeUnder(u)));
   if (under.length) console.error('\nĐã giảm: chạy `node scripts/quet-bo-cuc.js --update` rồi commit file mức trần.');
-  if (over.length || under.length || hong.length) process.exit(1);
+  if (scan.chuaQuet.length && !chon) console.error(`Trang chưa có dữ liệu giả: ${scan.chuaQuet.join(', ')}. Viết ban-thu-du-lieu/<tên>.js hoặc thêm vào LOAI_TRU kèm lý do.`);
+  if (over.length || under.length || hong.length || (scan.chuaQuet.length && !chon)) process.exit(1);
   console.log('quét bố cục: không vượt mức trần.');
 }
 
 if (require.main === module) main().catch(e => { console.error(e.stack || e.message); process.exit(70); });
 
-module.exports = { SIZES, KINDS, NOW, plan, buildPage, scanOne, scanAll, compare, toBaseline, describeOver, describeUnder, summaryTable, withFixedCss, BASELINE };
+module.exports = { SIZES, KINDS, NOW, LOAI_TRU, plan, buildPage, scanOne, scanAll, compare, toBaseline, describeOver, describeUnder, summaryTable, withFixedCss, BASELINE };
