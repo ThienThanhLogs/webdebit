@@ -136,6 +136,26 @@ test('Người dùng: menu tám mục có Quản trị sáng, dải thẻ mườ
   if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, 'nguoi-dung-1280.png') });
 }));
 
+test('Dải thẻ Quản trị: cửa sổ hẹp xuống hàng thứ hai, đủ mười thẻ; điện thoại là một nút, bấm hiện đủ thẻ, Esc đóng', () => withPage({}, async page => {
+  const tabs = page.locator('nav.admin-tabs a'), button = page.locator('.admin-tabs-mo');
+  await tabs.first().waitFor();
+  const inside = () => tabs.evaluateAll(links => links.every(a => { const r = a.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; }));
+  assert.equal(await inside(), true);
+  assert.equal(await button.isVisible(), false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await button.innerText(), 'Người dùng');
+  assert.equal(await tabs.first().isVisible(), false);
+  await button.click();
+  assert.equal(await button.getAttribute('aria-expanded'), 'true');
+  assert.equal(await tabs.count(), 10);
+  assert.equal(await inside(), true);
+  assert.ok(await noSideScroll(page));
+  await tabs.first().focus();
+  await page.keyboard.press('Escape');
+  assert.equal(await tabs.first().isVisible(), false);
+  assert.equal(await button.evaluate(node => node === document.activeElement), true);
+}, { width: 800, height: 900 }));
+
 test('Người dùng: cho vào login xin vào, đổi vai trò ở ô chọn, bỏ quyền qua nút ⋯ phải hỏi lại, Thôi thì không gửi gì', () => withPage({ slowReload: true }, async (page, state) => {
   const request = page.locator('#denied .nd-row', { hasText: 'la@example.test' });
   await request.waitFor();

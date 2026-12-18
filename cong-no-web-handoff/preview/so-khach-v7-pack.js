@@ -1141,8 +1141,14 @@ globalThis.AppNav = (() => {
     const tabs = document.createElement('nav');
     tabs.className = 'admin-tabs';
     tabs.setAttribute('aria-label', 'Quản trị');
-    tabs.innerHTML = ADMIN_TABS.map(([id, href, label]) => `<a href="${href}"${id === current ? ' class="active" aria-current="page"' : ''}>${label}`
+    // Nút chỉ hiện ở điện thoại (app-nav.css): tên màn đang mở, bấm thì các thẻ hiện ra dưới nút.
+    const here = ADMIN_TABS.find(([id]) => id === current)[2];
+    tabs.innerHTML = `<button type="button" class="admin-tabs-mo" aria-expanded="false" aria-label="${here}, xem các màn quản trị khác">${here}</button>` + ADMIN_TABS.map(([id, href, label]) => `<a href="${href}"${id === current ? ' class="active" aria-current="page"' : ''}>${label}`
       + `${id === 'viec-can-lam' ? '<span class="tab-badge" data-todo-badge hidden></span>' : ''}</a>`).join('');
+    const button = tabs.firstElementChild;
+    const show = open => { tabs.classList.toggle('mo', open); button.setAttribute('aria-expanded', String(open)); };
+    button.addEventListener('click', () => show(!tabs.classList.contains('mo')));
+    tabs.addEventListener('keydown', event => { if (event.key === 'Escape' && tabs.classList.contains('mo')) { show(false); button.focus(); } });
     main.before(tabs);
   }
 

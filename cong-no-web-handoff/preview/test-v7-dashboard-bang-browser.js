@@ -234,7 +234,7 @@ test('UX-05: có khách dư ở nhóm đang lọc thì ô trên dải đầu ít
   });
 });
 
-test('UX-05: lọc tháng thì dòng tổng là số của tháng, bằng tổng từng cột; cuối tháng âm ghi "dư", máy chủ chưa có số thì bỏ vế đó', async () => {
+test('UX-05: lọc tháng thì dòng tổng là số của tháng, bằng tổng từng cột; cuối tháng âm: ô mang dấu trừ, câu tổng ghi "dư"; máy chủ chưa có số thì bỏ vế đó', async () => {
   await withPage({ query: '?thang=2026-11' }, async page => {
     const line = page.locator('#list-sum p');
     await page.locator('[data-more]').click();
@@ -258,6 +258,9 @@ test('UX-05: lọc tháng thì dòng tổng là số của tháng, bằng tổng
   await withPage({ query: '?thang=2026-11', month: monthOf([PAID]) }, async page => {
     assert.equal(await spaced(page.locator('#list-sum p')), '1 khách · phát sinh 20 triệu · đã thu 45 triệu · cuối T11 dư 15 triệu');
     assert.equal((await tipLines(page.locator('#list-sum p'))).at(-1), 'cuối T11 dư 15.000.000 đ');
+    const end = page.locator('#list td.m-end');
+    assert.equal(await spaced(end), '−15 triệu');
+    assert.match((await tipLines(end)).at(-1), /^Khách dư 15\.000\.000/);
   });
   const old = people.slice(0, 2).map((item, i) => ({ ...book(item, i), end_of_month_vnd: undefined, prior_months_vnd: undefined }));
   await withPage({ query: '?thang=2026-11', month: monthOf(old) }, async page => {

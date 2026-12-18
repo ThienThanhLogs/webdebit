@@ -347,10 +347,10 @@
       return `<span class="days${cell.tone ? ` ${cell.tone}` : ''}"${tip ? tipAttr([tip]) : ''}>${esc(cell.text)}</span>`;
     };
     const late = state.tier == null || state.tier >= 2;
-    // Ô tiền rút gọn: 0 là "0" nhạt, chưa có số "—" như máy chủ cũ thiếu nợ đầu/cuối tháng (CHUAN-GIAO-DIEN-01); nợ âm là "dư 15 triệu" (audit UX 4.4).
+    // Ô tiền rút gọn: 0 là "0" nhạt, chưa có số "—" như máy chủ cũ thiếu nợ đầu/cuối tháng (CHUAN-GIAO-DIEN-01); nợ âm mang dấu trừ như Nợ tháng, chú thích nói "Khách dư".
     const money = (value, cls, tip) => `<td class="num cn-money${value === 0n ? ' is-zero' : ''}${cls}" data-label="${esc(tip)}"${value === 0n ? '' : tipAttr([tip, F.full(value)])}>${value === 0n ? '0' : esc(short(value))}</td>`;
     const balance = (value, cls, tip) => (value == null ? `<td class="num cn-money is-blank none${cls}" data-label="${esc(tip)}"${tipAttr([tip, 'Chưa có số: máy chủ chưa cập nhật'])}>—</td>`
-      : value < 0n ? `<td class="num cn-money${cls}" data-label="${esc(tip)}"${tipAttr([tip, `Khách dư ${F.full(-value)}`])}>dư ${esc(short(-value))}</td>` : money(value, cls, tip));
+      : value < 0n ? `<td class="num cn-money${cls}" data-label="${esc(tip)}"${tipAttr([tip, `Khách dư ${F.full(-value)}`])}>${esc(short(value))}</td>` : money(value, cls, tip));
     const href = id => (state.month ? `${ledgerHref(id)}&month=${encodeURIComponent(state.month)}` : ledgerHref(id));
     // KHACH-MOI-01: nhãn "Mới" sau tên, xanh dương; nền đặc khi cần để ý. Câu dữ kiện nằm trong chú thích của dòng.
     const freshTag = row => (row.fresh ? ` <span class="new-tag cn-tag is-info${row.fresh.flag ? ' warn' : ''}"><span class="sr-only">, khách mới: ${esc(row.fresh.text)}</span><span aria-hidden="true">Mới</span></span>` : '');

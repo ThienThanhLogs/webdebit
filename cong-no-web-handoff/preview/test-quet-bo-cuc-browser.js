@@ -74,7 +74,7 @@ test('5. dải tab bị cắt; dải cuộn được thì không, dải cuộn m
   assert.equal(of(tablist, 'dai-bi-cat').length, 1, JSON.stringify(tablist));
 });
 
-test('Thêm: bảng trong khung cuộn chỉ thấy dưới hai phần ba bề rộng, trừ khi ghim cột đầu', async () => {
+test('Thêm: bảng trong khung cuộn chỉ thấy dưới hai phần ba bề rộng, trừ khi ghim cột tên', async () => {
   const frame = (tableW, firstCell = '<td>a</td>') => `<div style="width:300px;overflow-x:auto"><table style="width:${tableW}px"><tr>${firstCell}<td>b</td></tr><tr>${firstCell}<td>c</td></tr></table></div>`;
   assert.equal(of(await measure(frame(900)), 'bang-cuon-hep').length, 1);
   assert.equal(of(await measure(frame(400)), 'bang-cuon-hep').length, 0);
@@ -82,6 +82,10 @@ test('Thêm: bảng trong khung cuộn chỉ thấy dưới hai phần ba bề r
   assert.equal(of(await measure(frame(900, pin)), 'bang-cuon-hep').length, 0, 'cột đầu ghim bên trái thì được miễn');
   const stickyNoLeft = '<td style="position:sticky;top:0">a</td>';
   assert.equal(of(await measure(frame(900, stickyNoLeft)), 'bang-cuon-hep').length, 1, 'sticky mà không có left thì không ghim cột');
+  // Cột đầu là số thứ tự thì ghim cột hai (Số container ở Sổ khách); dòng cộng gộp cột không có ô tên riêng. Ghim thiếu một dòng thì vẫn báo.
+  const second = (cell, last = cell) => `<div style="width:300px;overflow-x:auto"><table style="width:900px"><tr><td>1</td>${cell}<td>b</td></tr><tr><td>2</td>${last}<td>c</td></tr><tr><td colspan="2">Cộng</td><td>d</td></tr></table></div>`;
+  assert.equal(of(await measure(second(pin)), 'bang-cuon-hep').length, 0);
+  assert.equal(of(await measure(second(pin, '<td>a</td>')), 'bang-cuon-hep').length, 1);
 });
 
 test('Phông cố định nạp được ở bản thử: chữ đo bằng DejaVu Sans nhúng sẵn, không phải phông máy', async () => {
