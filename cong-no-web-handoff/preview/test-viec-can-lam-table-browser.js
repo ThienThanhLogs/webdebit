@@ -650,7 +650,8 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     await page.locator('[data-pill="5:ps"]').click();
     const review = page.locator('.detail-group', { hasText: 'Phụ phí chưa tính khách' }), ready = page.locator('.detail-group', { hasText: 'Tách phí đã tính' });
     await review.waitFor();
-    assert.match(await review.locator('li').nth(0).innerText(), /Chưa tính khách · bảng chi phí 1\.100\.000 đ, sổ 0 đ\s+\+1,1 tr/);
+    // Khoản chưa tính: số là cả khoản, không dấu + (dấu + chỉ cho khoản lệch, kiểm thử 18/12/2026 VC-1).
+    assert.match(await review.locator('li').nth(0).innerText(), /Chưa tính khách · bảng chi phí 1\.100\.000 đ, sổ 0 đ\s+1,1 tr$/m);
     assert.match(await review.locator('li').nth(1).innerText(), /bảng chi phí đánh dấu Kiểm định/);
     assert.doesNotMatch(await review.innerText(), /không đổi|giữ nguyên/);
     assert.match(await ready.innerText(), /giữ nguyên tổng, nợ không đổi/);
@@ -664,6 +665,26 @@ if (process.argv.includes('--preview') || process.argv.includes('--design-previe
     await page.locator('[data-work-group="missing"]').click();
     assert.equal(await go('MAUU2000019'), '/so-khach-v7-live.html?customer=5&month=2026-11&chuyen=120&mo=viec');
     assert.equal(await page.locator('.open-book').getAttribute('href'), '/so-khach-v7-live.html?customer=5');
+  }));
+  // Kiểm thử 18/12/2026 (VC-1): dưới 1060px bảng sổ cuộn ngang; khung chi tiết đứng yên trong phần đang thấy, mỗi việc là thẻ có nút
+  // Mở trong sổ ngay dưới lời giải thích, không phải kéo ngang mới thấy.
+  test('VC-1: 390 và 800px mở nhóm phụ phí: mỗi việc nằm trọn trong phần thấy được, đủ lời giải thích và nút Mở trong sổ', async () => withPage({ ledger: mixed }, async page => {
+    for (const width of [800, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      if (!(await page.locator('.detail-group').count())) await page.locator('[data-pill="5:ps"]').click();
+      const review = page.locator('.detail-group', { hasText: 'Phụ phí chưa tính khách' });
+      await review.waitFor();
+      const seen = await page.evaluate(() => {
+        const view = document.querySelector('.work-scroll').getBoundingClientRect();
+        return [...document.querySelectorAll('.detail-group .detail-items>li')].map(li => {
+          const box = li.getBoundingClientRect(), link = li.querySelector('.detail-actions a').getBoundingClientRect(), text = li.querySelector('.detail-description');
+          return { inside: box.left >= view.left - 0.5 && box.right <= view.right + 0.5, link: link.left >= box.left && link.right <= box.right && link.width > 0,
+            cut: text.scrollWidth > text.clientWidth + 1 };
+        });
+      });
+      assert.ok(seen.length >= 3 && seen.every(row => row.inside && row.link && !row.cut), `${width}px ${JSON.stringify(seen)}`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${width}px trang không cuộn ngang`);
+    }
   }));
   test('QT-04: bấm ô nào mở đúng nhóm đó trong tầm nhìn, tiêu điểm vào tiêu đề nhóm; tên khách dính khi cuộn; bấm tên thì xem cả sổ', async () => withPage({ ledger: mixed }, async page => {
     await page.locator('[data-pill="5:ps"]').click();

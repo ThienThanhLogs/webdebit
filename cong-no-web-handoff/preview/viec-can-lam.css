@@ -135,3 +135,19 @@ svg{flex:none;vertical-align:middle}
 .detail-actions input[aria-invalid="true"]{border-color:#b42318;background:#fdecea}
 .detail-actions input:disabled{background:#eef1f5;color:#52514e}
 .price-unit{flex:none;margin:0 0 0 -4px;color:var(--ink-2);font-size:13px;white-space:nowrap}
+/* Kiểm thử 18/12/2026 (VC-1): dưới 1060px bảng sổ (rộng 860px) cuộn ngang; khung chi tiết của sổ đứng yên trong phần đang thấy,
+   rộng đúng phần đó, và mỗi việc thành thẻ: dòng đầu container, ngày, số tiền; rồi lời giải thích; nút Mở trong sổ ngay dưới. */
+.work-scroll{container:viec/inline-size}
+@container viec (max-width:859px){
+  .work-detail>td>*{position:sticky;left:16px;box-sizing:border-box;width:calc(100cqw - 32px)}
+  .work-detail>td>.detail-bar{left:0;width:100cqw;margin:0}
+  .detail-items>li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:8px 12px}
+  .detail-items>li>*{flex:1 1 100%}
+  .detail-items>li>b:first-child{flex:0 1 auto}
+  .detail-items>li>span:nth-child(2),.detail-items>li>.money{flex:0 0 auto}
+  .detail-items>li>.money{margin-left:auto;order:1}
+  .detail-items>li>.detail-description{order:2;white-space:normal;overflow:visible}
+  .detail-items>li>.detail-actions{order:3;flex-wrap:wrap;justify-content:flex-start;padding-top:4px}
+  .detail-items>li>:is(.review-reason,.row-error,.action-lines){order:4}
+  .detail-group h3{flex-wrap:wrap;column-gap:6px}.detail-group h3 small{flex-basis:100%;padding-left:17px}
+}

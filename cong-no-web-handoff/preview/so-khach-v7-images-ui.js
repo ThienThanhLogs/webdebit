@@ -232,6 +232,16 @@
     ctx.redraw();
   }
 
+  // Nút Xóa nháp của khung Ghi phiếu thu: bỏ mọi ảnh chưa ghi của phiếu đang nhập; số ảnh đang chờ cho khung biết còn nháp.
+  ctx.imageEntryClear = month => {
+    for (const item of drafts.get(month) ?? []) URL.revokeObjectURL(item.url);
+    drafts.delete(month);
+    problems.delete(month);
+    if (view?.month === month) view = null;
+    renderView();
+  };
+  ctx.imageEntryCount = month => drafts.get(month)?.length ?? 0;
+
   let zoomer = null;   // bộ phóng/kéo của ảnh đang hiện (so-khach-v7-image-zoom.js)
   function renderView() {
     SoKhachV7ImageZoom.release();
