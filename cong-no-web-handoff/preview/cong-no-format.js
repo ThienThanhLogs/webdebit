@@ -32,6 +32,61 @@ const CongNoFormat = (() => {
     return `${sign(amount)}${abs(amount).toLocaleString('vi-VN')} đ`;
   }
 
+  // ---- Ô tiền một kiểu cho mọi màn (CHUAN-GIAO-DIEN-01, 18/12/2026). Trước đó mỗi màn một hàm: ô trống chỗ "–", chỗ "—",
+  // chỗ để trắng; số âm chỗ "-", chỗ "−", chỗ ngoặc; chỗ có "đ", chỗ không. Quy ước ở specs/chuan-hoa-giao-dien.md. ----
+  /** Ký hiệu của ô chưa có số (NULL, trống). Không phải 0: không cộng, không kèm "đ", không kèm dấu. */
+  const BLANK = '—';
+  /** Dấu trừ của số âm (U+2212), rộng bằng dấu cộng nên cột số không lệch. */
+  const MINUS = '−';
+
+  /** Giá trị tiền từ API thành BigInt; null, undefined và chuỗi rỗng là "chưa có số" → null, không bao giờ thành 0.
+   *  @param {string | bigint | null | undefined} value
+   *  @returns {bigint | null} */
+  function amountOrNull(value) {
+    return value === null || value === undefined || value === '' ? null : toBig(value);
+  }
+
+  /** Chữ của một ô tiền VND đầy đủ: "1.234.567", số âm "−1.234.567", số 0 là "0", chưa có số là "—".
+   *  `unit`: kèm " đ" khi số đứng một mình (thẻ, câu, nút, hộp); trong bảng thì đầu cột ghi đơn vị một lần, ô không kèm.
+   *  `sign`: khoản cộng thêm hay khoản lệch, số dương có dấu "+" ("+1.200"); không dùng cho số dư hay khoản chưa tính.
+   *  Hai tùy chọn giữ kiểu cũ của vài màn tới khi người dùng chọn (CHUAN-GIAO-DIEN-01, mục ĐỀ XUẤT a và b):
+   *  `paren`: số âm trong ngoặc "(1.234)" thay dấu trừ (ma trận Nợ tháng);
+   *  `zeroDash`: số 0 hiện gạch như ô trống (ma trận Nợ tháng, bảng khách Tổng quan, Còn nợ của Sổ khách).
+   *  @param {string | bigint | null | undefined} value
+   *  @param {{ unit?: boolean, sign?: boolean, paren?: boolean, zeroDash?: boolean }} [options] */
+  function money(value, { unit = false, sign: plus = false, paren = false, zeroDash = false } = {}) {
+    const amount = amountOrNull(value);
+    if (amount === null || (zeroDash && amount === 0n)) return BLANK;
+    const digits = abs(amount).toLocaleString('vi-VN');
+    const text = amount < 0n ? (paren ? `(${digits})` : `${MINUS}${digits}`) : `${plus && amount > 0n ? '+' : ''}${digits}`;
+    return unit ? `${text} đ` : text;
+  }
+
+  /** Lớp CSS của ô tiền (cong-no-thanh-phan.css): `cn-money` kèm trạng thái. `pending`: khoản chưa tính (số máy đề xuất,
+   *  chưa vào tổng) hiện chữ nhạt. Ô trống và số 0 cũng nhạt để số thật nổi; số âm không đổi màu (đỏ để dành cho cảnh báo).
+   *  @param {string | bigint | null | undefined} value
+   *  @param {{ pending?: boolean }} [options] */
+  function moneyClass(value, { pending = false } = {}) {
+    const amount = amountOrNull(value);
+    const state = amount === null ? 'is-blank' : pending ? 'is-pending' : amount === 0n ? 'is-zero' : amount < 0n ? 'is-negative' : '';
+    return state ? `cn-money ${state}` : 'cn-money';
+  }
+
+  /** Ô tiền dạng HTML đã thoát ký tự: `<td class="cn-money">1.234.567</td>`. `tag` là thẻ bọc (span, td, b, strong);
+   *  `cls` là lớp thêm của trang. Khoản chưa tính (`pending`) không bao giờ có dấu "+", và có chữ "chưa tính" cho trình đọc
+   *  màn hình vì màu nhạt không đọc lên được; ô trống đọc là "chưa có số", số 0 hiện gạch (`zeroDash`) vẫn đọc là "0".
+   *  @param {string | bigint | null | undefined} value
+   *  @param {{ unit?: boolean, sign?: boolean, paren?: boolean, zeroDash?: boolean, pending?: boolean, tag?: string, cls?: string }} [options] */
+  function moneyHtml(value, { unit = false, sign: plus = false, paren = false, zeroDash = false, pending = false, tag = 'span', cls = '' } = {}) {
+    if (!/^[a-z]+$/.test(tag)) throw Error('Thẻ bọc ô tiền không hợp lệ.');
+    const amount = amountOrNull(value);
+    const text = money(value, { unit, sign: plus && !pending, paren, zeroDash });
+    const dashed = text === BLANK;
+    const spoken = amount === null ? '<span class="cn-sr">chưa có số</span>' : dashed ? '<span class="cn-sr">0</span>' : pending ? '<span class="cn-sr">chưa tính </span>' : '';
+    const shown = dashed ? `<span aria-hidden="true">${text}</span>` : esc(text);
+    return `<${tag} class="${esc([moneyClass(value, { pending }), cls].filter(Boolean).join(' '))}">${spoken}${shown}</${tag}>`;
+  }
+
   /** Rút gọn để đọc nhanh: "63,91 tỷ", "350 triệu", "950.000 đ". `unit` là chữ cho triệu ("triệu" hoặc "tr"). */
   function short(value, unit = 'triệu') {
     const amount = toBig(value);
@@ -294,7 +349,7 @@ const CongNoFormat = (() => {
     return grouped ? value.replace(/[.,\s]/g, '') : null;
   }
 
-  return { toBig, readVnd, full, short, billions, millions, percent, barWidth, sum, heatStep,
+  return { toBig, readVnd, BLANK, MINUS, amountOrNull, money, moneyClass, moneyHtml, full, short, billions, millions, percent, barWidth, sum, heatStep,
     UNSORTED, esc, foldText, fold, customerRank, transportText, commodityText, customerLabel, customerLabels, monthLabel, monthTitle, monthTag,
     dateText, sheetDate, receiptNote, receiptReference, symbolicDate, symbolicReference, vnDay, loadError, reminderText, newCustomer, zaloFreshness };
 })();

@@ -59,6 +59,7 @@ module.exports = [
         CongNoFormat: "readonly",
         CongNoModal: "readonly",
         CongNoNet: "readonly",
+        CongNoThanhPhan: "readonly",
         DashboardModel: "readonly",
         DoiXeChung: "readonly",
         DoiXeModel: "readonly",

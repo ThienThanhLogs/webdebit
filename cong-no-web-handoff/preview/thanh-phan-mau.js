@@ -1,0 +1,142 @@
+/* Trang mẫu thành phần (thanh-phan-mau.html, CHUAN-GIAO-DIEN-01). Mọi tên khách và số tiền dưới đây là bịa; trang không gọi
+   máy chủ. Mỗi khối dùng đúng API và lớp chung mà các màn thật sẽ dùng: CongNoFormat.money / moneyHtml, CongNoThanhPhan.table,
+   CongNoModal.open và các lớp cn-… của cong-no-thanh-phan.css. */
+(() => {
+  'use strict';
+  const F = CongNoFormat;
+  const { esc, money, moneyHtml } = F;
+  const $ = id => document.getElementById(id);
+
+  // ---- Ô tiền: mọi trạng thái, trong bảng (không "đ") và đứng một mình (có "đ"). ----
+  const STATES = [
+    ['Có số', '48500000', {}],
+    ['Số 0', '0', {}],
+    ['Số âm', '-1250000', {}],
+    ['Chưa có số', null, {}],
+    ['Chưa tính', '315000', { pending: true }],
+    ['Cộng thêm', '600000', { sign: true }],
+    ['Lệch', '-80000', { sign: true }],
+  ];
+  $('hero').textContent = money('912400000', { unit: true });
+  $('tien').tBodies[0].innerHTML = STATES.map(([label, value, options]) =>
+    `<tr><td>${esc(label)}</td>${moneyHtml(value, { ...options, tag: 'td' })}${moneyHtml(value, { ...options, tag: 'td', unit: true })}</tr>`).join('');
+  $('pairs').innerHTML = [['Phát sinh', '132000000'], ['Đã thu', '83500000'], ['Phụ phí chưa tính', '315000', { pending: true }], ['Còn nợ', '48500000']]
+    .map(([label, value, options = {}]) => `<div class="cn-pair"><span>${esc(label)}</span>${moneyHtml(value, { ...options, unit: true })}</div>`).join('');
+
+  // ---- Bảng mẫu 1: ma trận khách × tháng, rộng hơn khung nên cuộn trong khung; cột Khách ghim trái, cột Cộng ghim phải. ----
+  const MONTHS = Array.from({ length: 12 }, (_, index) => `T${index + 1}`);
+  const MATRIX = [
+    ['Khách mẫu A', ['0', '0', '12400000', '0', '36150000', '0', '0', '58900000', '0', '41200000', '77300000', '104500000']],
+    ['Khách mẫu B', ['0', '0', '0', '0', '0', '0', '9800000', '0', '0', '0', '23650000', '61000000']],
+    ['Khách mẫu C', [null, null, null, null, null, null, null, null, '0', '18250000', '0', '45700000']],
+    ['Khách mẫu D', ['0', '0', '0', '-2500000', '0', '0', '0', '0', '0', '0', '0', '0']],
+    ['Khách mẫu E', ['7250000', '0', '0', '0', '0', '15600000', '0', '0', '33400000', '0', '52800000', '89150000']],
+  ];
+  const known = values => values.filter(value => value !== null);
+  const rowTotal = values => F.sum(known(values)).toString();
+  $('thang').tHead.innerHTML = `<tr><th scope="col" class="cn-pin">Khách</th>${MONTHS.map(month => `<th scope="col" class="cn-money">${month}</th>`).join('')}<th scope="col" class="cn-money is-key cn-pin-end">Cộng</th></tr>`;
+  $('thang').tBodies[0].innerHTML = MATRIX.map(([name, values]) =>
+    `<tr><th scope="row" class="cn-pin">${esc(name)}</th>${values.map(value => moneyHtml(value, { tag: 'td' })).join('')}${moneyHtml(rowTotal(values), { tag: 'td', cls: 'is-key cn-pin-end' })}</tr>`).join('');
+  $('thang').tFoot.innerHTML = `<tr><th scope="row" class="cn-pin">Cộng</th>${MONTHS.map((_, index) => moneyHtml(F.sum(known(MATRIX.map(([, values]) => values[index]))).toString(), { tag: 'td' })).join('')}`
+    + `${moneyHtml(F.sum(MATRIX.map(([, values]) => rowTotal(values))).toString(), { tag: 'td', cls: 'is-key cn-pin-end' })}</tr>`;
+  CongNoThanhPhan.table($('thang-wrap'), { label: 'Còn nợ theo tháng, cuộn ngang để xem đủ 12 tháng' });
+  CongNoThanhPhan.table($('tien-wrap'));
+
+  // ---- Bảng mẫu 2: mỗi dòng một khách; màn hẹp thành khối tên – Còn nợ, các số khác xuống dưới. Lọc bằng viên. ----
+  const GROUPS = [
+    { key: 'qua-han', label: 'Quá hạn', tone: 'is-critical', alert: true },
+    { key: 'chua-gia', label: 'Chưa giá', tone: 'is-warning' },
+    { key: 'tra-thua', label: 'Trả thừa', tone: 'is-credit' },
+  ];
+  const BOOKS = [
+    { name: 'Khách mẫu A', charges: '132000000', paid: '83500000', left: '48500000', group: 'qua-han' },
+    { name: 'Khách mẫu B', charges: '61000000', paid: '61000000', left: '0', group: '' },
+    { name: 'Khách mẫu C', charges: null, paid: '0', left: null, group: 'chua-gia' },
+    { name: 'Khách mẫu D', charges: '20000000', paid: '22500000', left: '-2500000', group: 'tra-thua' },
+    { name: 'Khách mẫu E, tên dài để thử xuống dòng trên màn hẹp', charges: '198200000', paid: '109050000', left: '89150000', group: 'qua-han' },
+  ];
+  const picked = new Set();
+  const groupOf = key => GROUPS.find(group => group.key === key);
+  const shown = () => BOOKS.filter(book => !picked.size || picked.has(book.group));
+
+  function drawBooks() {
+    const rows = shown();
+    $('khach').tBodies[0].innerHTML = rows.map(book => {
+      const group = groupOf(book.group);
+      return `<tr><td>${esc(book.name)}</td>${moneyHtml(book.charges, { tag: 'td' })}${moneyHtml(book.paid, { tag: 'td' })}${moneyHtml(book.left, { tag: 'td', cls: 'is-key' })}`
+        + `<td>${group ? `<span class="cn-tag ${group.tone}">${esc(group.label)}</span>` : ''}</td></tr>`;
+    }).join('');
+    const total = key => F.sum(known(rows.map(book => book[key]))).toString();
+    $('khach').tFoot.innerHTML = `<tr><td>${rows.length} khách</td>${moneyHtml(total('charges'), { tag: 'td' })}${moneyHtml(total('paid'), { tag: 'td' })}${moneyHtml(total('left'), { tag: 'td', cls: 'is-key' })}<td></td></tr>`;
+    CongNoThanhPhan.table($('khach-wrap'));
+  }
+  function drawChips() {
+    const count = key => BOOKS.filter(book => book.group === key).length;
+    $('chips').innerHTML = `<button type="button" class="cn-chip" data-group="" aria-pressed="${!picked.size}">Tất cả <span class="cn-count">${BOOKS.length}</span></button>`
+      + GROUPS.map(group => `<button type="button" class="cn-chip" data-group="${group.key}" aria-pressed="${picked.has(group.key)}">${esc(group.label)} `
+        + `<span class="cn-count${group.alert ? ' is-alert' : ''}">${count(group.key)}</span></button>`).join('');
+    $('applied').innerHTML = picked.size
+      ? [...picked].map(key => `<span class="cn-chip is-applied">${esc(groupOf(key).label)}<button type="button" class="cn-chip-x" data-drop="${key}" aria-label="Bỏ lọc ${esc(groupOf(key).label)}">✕</button></span>`).join('')
+      : '<span class="cn-tag">Chưa lọc</span>';
+  }
+  function redraw(focusGroup) {
+    drawChips();
+    drawBooks();
+    if (focusGroup !== undefined) $('chips').querySelector(`[data-group="${focusGroup}"]`)?.focus();
+  }
+  $('chips').addEventListener('click', event => {
+    const chip = event.target.closest('.cn-chip');
+    if (!chip) return;
+    const key = chip.dataset.group;
+    if (!key) picked.clear(); else if (picked.has(key)) picked.delete(key); else picked.add(key);
+    redraw(key);
+  });
+  $('applied').addEventListener('click', event => {
+    const drop = event.target.closest('.cn-chip-x');
+    if (!drop) return;
+    picked.delete(drop.dataset.drop);
+    redraw(drop.dataset.drop);   // viên ✕ vừa mất: tiêu điểm về viên lọc cùng tên, không rơi về đầu trang
+  });
+  redraw();
+
+  // ---- Hộp thoại: xem, nhập (giữ nháp), hỏi. ----
+  const say = text => { $('result').textContent = text; };
+  const pair = (label, html) => `<div class="cn-pair"><span>${esc(label)}</span>${html}</div>`;
+
+  $('open-xem').addEventListener('click', () => CongNoModal.open({
+    kind: 'xem', title: 'Phiếu thu 14/12/2026',
+    body: pair('Hình thức', '<span class="cn-tag">Chuyển khoản</span>') + pair('Số tiền', moneyHtml('35000000', { unit: true }))
+      + pair('Trừ nợ T10/2026', moneyHtml('20000000', { unit: true })) + pair('Trừ nợ T11/2026', moneyHtml('15000000', { unit: true })),
+  }));
+
+  const FORM = `<label class="cn-field"><span>Ngày thu</span><input class="cn-input" name="ngay" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off" aria-describedby="e-ngay"></label>
+    <p class="cn-error" id="e-ngay"></p>
+    <label class="cn-field"><span>Số tiền (đ)</span><input class="cn-input cn-money" name="so_tien" inputmode="numeric" autocomplete="off" aria-describedby="e-tien"></label>
+    <p class="cn-error" id="e-tien"></p>
+    <label class="cn-field"><span>Ghi chú</span><input class="cn-input" name="ghi_chu" maxlength="200" autocomplete="off"></label>`;
+  function saveReceipt(box) {
+    const field = name => box.body.querySelector(`[name="${name}"]`);
+    const day = field('ngay').value.trim(), amount = F.readVnd(field('so_tien').value);
+    const dayError = day ? (/^\d{2}\/\d{2}\/\d{4}$/.test(day) ? '' : 'Ngày ghi dạng dd/mm/yyyy') : 'Nhập ngày thu';
+    const amountError = amount && amount !== '0' ? '' : 'Nhập số tiền';
+    box.body.querySelector('#e-ngay').textContent = dayError;
+    box.body.querySelector('#e-tien').textContent = amountError;
+    field('ngay').setAttribute('aria-invalid', String(Boolean(dayError)));
+    field('so_tien').setAttribute('aria-invalid', String(Boolean(amountError)));
+    if (dayError || amountError) { field(dayError ? 'ngay' : 'so_tien').focus(); return; }
+    box.done();
+    say(`Đã ghi phiếu ${day} · ${money(amount, { unit: true })}`);
+  }
+  $('open-nhap').addEventListener('click', () => CongNoModal.open({
+    kind: 'nhap', title: 'Ghi phiếu thu', body: FORM, draftKey: 'phieu-thu:khach-mau',
+    actions: [{ label: 'Ghi phiếu', primary: true, run: saveReceipt }],
+  }));
+
+  $('open-hoi').addEventListener('click', () => CongNoModal.open({
+    kind: 'hoi', title: 'Xóa dòng chuyến 03?',
+    body: pair('Thành tiền của dòng', moneyHtml('4500000', { unit: true })) + pair('Còn nợ trước', moneyHtml('48500000', { unit: true }))
+      + pair('Còn nợ sau', moneyHtml('44000000', { unit: true })),
+    actions: [{ label: 'Xóa dòng', danger: true, run: box => { box.close('xong'); say('Đã xóa dòng chuyến 03'); } }],
+    onClose: reason => { if (reason === 'thoi') say('Chưa xóa gì'); },
+  }));
+})();

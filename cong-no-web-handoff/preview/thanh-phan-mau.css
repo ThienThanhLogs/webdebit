@@ -1,0 +1,21 @@
+/* Bố cục riêng của trang mẫu thành phần (thanh-phan-mau.html). Kiểu của thành phần nằm ở cong-no-thanh-phan.css. */
+.tpm .page{max-width:1280px}
+.tpm .card{margin-bottom:16px;padding-top:0}
+.tpm .card>.cn-table-wrap{margin-top:12px}
+.tpm-hero{display:grid;justify-items:start;padding:4px 0 0;color:var(--ink-2);font-weight:600}
+#tien-wrap{max-width:640px}
+.tpm-big{color:var(--ink);font-size:28px;font-weight:800;line-height:1.2}
+.tpm-pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 32px;margin-top:12px}
+.tpm-row{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:12px;padding:8px 0}
+.tpm-row+.tpm-row{border-top:1px solid var(--line-soft)}
+.tpm-label{color:var(--ink-2);font-size:14px;font-weight:600}
+.tpm-result{min-height:24px;margin:8px 0 0;color:var(--ok);font-weight:600}
+.tpm-weights{display:flex;flex-wrap:wrap;gap:8px 24px}
+.tpm-weights .w400{font-weight:400}
+.tpm-weights .w600{font-weight:600}
+.tpm-weights .w700{font-weight:700}
+.tpm-weights .w800{font-weight:800}
+@media (max-width:760px){
+  .tpm-row{grid-template-columns:minmax(0,1fr);gap:4px}
+  .tpm-big{font-size:22px}
+}

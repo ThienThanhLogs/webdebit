@@ -33,6 +33,61 @@ const CongNoFormat = (() => {
     return `${sign(amount)}${abs(amount).toLocaleString('vi-VN')} đ`;
   }
 
+  // ---- Ô tiền một kiểu cho mọi màn (CHUAN-GIAO-DIEN-01, 18/12/2026). Trước đó mỗi màn một hàm: ô trống chỗ "–", chỗ "—",
+  // chỗ để trắng; số âm chỗ "-", chỗ "−", chỗ ngoặc; chỗ có "đ", chỗ không. Quy ước ở specs/chuan-hoa-giao-dien.md. ----
+  /** Ký hiệu của ô chưa có số (NULL, trống). Không phải 0: không cộng, không kèm "đ", không kèm dấu. */
+  const BLANK = '—';
+  /** Dấu trừ của số âm (U+2212), rộng bằng dấu cộng nên cột số không lệch. */
+  const MINUS = '−';
+
+  /** Giá trị tiền từ API thành BigInt; null, undefined và chuỗi rỗng là "chưa có số" → null, không bao giờ thành 0.
+   *  @param {string | bigint | null | undefined} value
+   *  @returns {bigint | null} */
+  function amountOrNull(value) {
+    return value === null || value === undefined || value === '' ? null : toBig(value);
+  }
+
+  /** Chữ của một ô tiền VND đầy đủ: "1.234.567", số âm "−1.234.567", số 0 là "0", chưa có số là "—".
+   *  `unit`: kèm " đ" khi số đứng một mình (thẻ, câu, nút, hộp); trong bảng thì đầu cột ghi đơn vị một lần, ô không kèm.
+   *  `sign`: khoản cộng thêm hay khoản lệch, số dương có dấu "+" ("+1.200"); không dùng cho số dư hay khoản chưa tính.
+   *  Hai tùy chọn giữ kiểu cũ của vài màn tới khi người dùng chọn (CHUAN-GIAO-DIEN-01, mục ĐỀ XUẤT a và b):
+   *  `paren`: số âm trong ngoặc "(1.234)" thay dấu trừ (ma trận Nợ tháng);
+   *  `zeroDash`: số 0 hiện gạch như ô trống (ma trận Nợ tháng, bảng khách Tổng quan, Còn nợ của Sổ khách).
+   *  @param {string | bigint | null | undefined} value
+   *  @param {{ unit?: boolean, sign?: boolean, paren?: boolean, zeroDash?: boolean }} [options] */
+  function money(value, { unit = false, sign: plus = false, paren = false, zeroDash = false } = {}) {
+    const amount = amountOrNull(value);
+    if (amount === null || (zeroDash && amount === 0n)) return BLANK;
+    const digits = abs(amount).toLocaleString('vi-VN');
+    const text = amount < 0n ? (paren ? `(${digits})` : `${MINUS}${digits}`) : `${plus && amount > 0n ? '+' : ''}${digits}`;
+    return unit ? `${text} đ` : text;
+  }
+
+  /** Lớp CSS của ô tiền (cong-no-thanh-phan.css): `cn-money` kèm trạng thái. `pending`: khoản chưa tính (số máy đề xuất,
+   *  chưa vào tổng) hiện chữ nhạt. Ô trống và số 0 cũng nhạt để số thật nổi; số âm không đổi màu (đỏ để dành cho cảnh báo).
+   *  @param {string | bigint | null | undefined} value
+   *  @param {{ pending?: boolean }} [options] */
+  function moneyClass(value, { pending = false } = {}) {
+    const amount = amountOrNull(value);
+    const state = amount === null ? 'is-blank' : pending ? 'is-pending' : amount === 0n ? 'is-zero' : amount < 0n ? 'is-negative' : '';
+    return state ? `cn-money ${state}` : 'cn-money';
+  }
+
+  /** Ô tiền dạng HTML đã thoát ký tự: `<td class="cn-money">1.234.567</td>`. `tag` là thẻ bọc (span, td, b, strong);
+   *  `cls` là lớp thêm của trang. Khoản chưa tính (`pending`) không bao giờ có dấu "+", và có chữ "chưa tính" cho trình đọc
+   *  màn hình vì màu nhạt không đọc lên được; ô trống đọc là "chưa có số", số 0 hiện gạch (`zeroDash`) vẫn đọc là "0".
+   *  @param {string | bigint | null | undefined} value
+   *  @param {{ unit?: boolean, sign?: boolean, paren?: boolean, zeroDash?: boolean, pending?: boolean, tag?: string, cls?: string }} [options] */
+  function moneyHtml(value, { unit = false, sign: plus = false, paren = false, zeroDash = false, pending = false, tag = 'span', cls = '' } = {}) {
+    if (!/^[a-z]+$/.test(tag)) throw Error('Thẻ bọc ô tiền không hợp lệ.');
+    const amount = amountOrNull(value);
+    const text = money(value, { unit, sign: plus && !pending, paren, zeroDash });
+    const dashed = text === BLANK;
+    const spoken = amount === null ? '<span class="cn-sr">chưa có số</span>' : dashed ? '<span class="cn-sr">0</span>' : pending ? '<span class="cn-sr">chưa tính </span>' : '';
+    const shown = dashed ? `<span aria-hidden="true">${text}</span>` : esc(text);
+    return `<${tag} class="${esc([moneyClass(value, { pending }), cls].filter(Boolean).join(' '))}">${spoken}${shown}</${tag}>`;
+  }
+
   /** Rút gọn để đọc nhanh: "63,91 tỷ", "350 triệu", "950.000 đ". `unit` là chữ cho triệu ("triệu" hoặc "tr"). */
   function short(value, unit = 'triệu') {
     const amount = toBig(value);
@@ -295,7 +350,7 @@ const CongNoFormat = (() => {
     return grouped ? value.replace(/[.,\s]/g, '') : null;
   }
 
-  return { toBig, readVnd, full, short, billions, millions, percent, barWidth, sum, heatStep,
+  return { toBig, readVnd, BLANK, MINUS, amountOrNull, money, moneyClass, moneyHtml, full, short, billions, millions, percent, barWidth, sum, heatStep,
     UNSORTED, esc, foldText, fold, customerRank, transportText, commodityText, customerLabel, customerLabels, monthLabel, monthTitle, monthTag,
     dateText, sheetDate, receiptNote, receiptReference, symbolicDate, symbolicReference, vnDay, loadError, reminderText, newCustomer, zaloFreshness };
 })();
@@ -714,7 +769,188 @@ if (typeof module !== 'undefined') module.exports = CongNoFormat;
   };
   if (document.body) start();
   else document.addEventListener('DOMContentLoaded', start, { once: true });
-  globalThis.CongNoModal = { sync };
+
+  /* ---- Khung hộp thoại chung (CHUAN-GIAO-DIEN-01, 18/12/2026); kiểu dáng ở cong-no-thanh-phan.css. ----
+   * Trước đó hơn 10 màn tự dựng hộp, mỗi hộp một nghĩa cho Đóng, Esc và bấm nền: có hộp bấm trượt ra nền là mất chữ đang gõ,
+   * có hộp Đóng xong mở lại vẫn còn số cũ mà không báo gì. Khung này cho mỗi thứ đúng một nghĩa, theo loại hộp (`kind`):
+   *
+   *   xem   chỉ để đọc. Nút "Đóng" ở đầu hộp; Esc và bấm nền cũng là Đóng.
+   *   nhap  có ô nhập. "Đóng" và Esc cất hộp nhưng GIỮ chữ đã gõ làm nháp (trong tab, tới khi ghi xong, bấm "Xóa nháp" hoặc tải
+   *         lại trang); mở lại thì hộp có dòng "Nháp chưa ghi" kèm nút "Xóa nháp". Bấm nền không làm gì. Enter trong ô nhập
+   *         một dòng là bấm nút chính (`primary`) của hộp.
+   *   hoi   hỏi trước một việc khó đảo lại. Không có nút Đóng: nút "Thôi" đứng trước nút làm việc và nhận tiêu điểm khi hộp mở,
+   *         Enter lỡ tay không làm gì. Esc là Thôi. Bấm nền không làm gì.
+   *
+   * Chữ "Hủy" không làm nút thoát hộp: trên web này "Hủy" là hủy phiếu, hủy dòng (đụng tiền, bắt buộc lý do).
+   * Đang gửi lệnh (`box.busy(true)`) thì hộp không đóng được: kết quả hay lỗi phải hiện trong chính hộp đó. */
+  const drafts = new Map();   // khóa nháp → { tên ô: giá trị }; mất khi tải lại trang
+  const boxes = [];           // các hộp đang mở, hộp trên cùng ở cuối
+
+  const draftFields = root => [...root.querySelectorAll('input[name],select[name],textarea[name]')].filter(field => !['file', 'password', 'hidden'].includes(field.type));
+  const fieldKey = field => (field.type === 'radio' ? `${field.name}=${field.value}` : field.name);
+  const ticked = field => field.type === 'checkbox' || field.type === 'radio';
+  const readFields = root => Object.fromEntries(draftFields(root).map(field => [fieldKey(field), ticked(field) ? field.checked : field.value]));
+  function writeFields(root, values) {
+    for (const field of draftFields(root)) {
+      const key = fieldKey(field);
+      if (!(key in values) || (ticked(field) ? field.checked : field.value) === values[key]) continue;
+      if (ticked(field)) field.checked = values[key]; else field.value = values[key];
+      // Trang nghe `input`/`change` để vẽ lại phần phụ thuộc (số đã hiểu dưới ô tiền, ô ẩn hiện theo lựa chọn).
+      field.dispatchEvent(new Event(ticked(field) || field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    }
+  }
+  const sameFields = (a, b) => Object.keys(a).every(key => (typeof a[key] === 'string' ? a[key].trim() === String(b[key] ?? '').trim() : a[key] === b[key]));
+
+  function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function button(label, className) {
+    const node = make('button', `cn-btn${className ? ` ${className}` : ''}`, label);
+    node.type = 'button';
+    return node;
+  }
+
+  /** Mở một hộp thoại. `body` là phần tử DOM hoặc chuỗi HTML do trang tự dựng (trang chịu trách nhiệm thoát ký tự).
+   *  `actions`: nút ở chân hộp theo thứ tự trái → phải, nút chính đứng cuối: { label, primary, danger, run(box) }.
+   *  `draftKey` (chỉ loại nhap): khóa giữ nháp, gồm tên việc và đối tượng ("phieu-thu:412") để nháp của sổ này không hiện ở sổ khác;
+   *  ô muốn giữ nháp phải có thuộc tính `name`. `onEscape()` trả true khi trang đã tự xử lý Esc (lùi một bước trong hộp nhiều bước).
+   *  `onClose(reason, how)`: lý do 'dong' | 'thoi' | 'xong'; cách đóng 'nut' | 'esc' | 'nen' | 'lenh' (trang tự gọi), cho màn cần
+   *  ghi lại người dùng trả lời bằng gì. Trả về { el, body, close(reason), done(), busy(on), error(text), clearDraft() }. */
+  function open({ kind = 'xem', title, body, actions = [], draftKey = '', wide = false, onEscape = null, onClose = null } = {}) {
+    if (!['xem', 'nhap', 'hoi'].includes(kind)) throw Error('Loại hộp thoại không hợp lệ.');
+    const opener = document.activeElement;
+    const layer = make('div', 'cn-dialog-layer');
+    const dialog = make('div', `cn-dialog${wide ? ' is-wide' : ''}`);
+    const heading = make('h2', '', title);
+    heading.id = `cn-dialog-title-${Date.now().toString(36)}-${boxes.length}`;
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', heading.id);
+    dialog.dataset.kind = kind;
+    dialog.tabIndex = -1;
+
+    const head = make('div', 'cn-dialog-head');
+    head.append(heading);
+    const closeButton = kind === 'hoi' ? null : button('Đóng', 'is-quiet cn-dialog-close');
+    if (closeButton) head.append(closeButton);
+
+    const main = make('div', 'cn-dialog-body');
+    const draftRow = make('p', 'cn-draft');
+    draftRow.hidden = true;
+    const clearButton = button('Xóa nháp', 'is-quiet');
+    draftRow.append(make('span', '', 'Nháp chưa ghi'), clearButton);
+    const errorRow = make('p', 'cn-error');
+    errorRow.setAttribute('role', 'alert');
+    if (typeof body === 'string') main.innerHTML = body; else if (body) main.append(body);
+    main.prepend(draftRow);
+    main.append(errorRow);
+
+    const foot = make('div', 'cn-dialog-foot');
+    const cancelButton = kind === 'hoi' ? button('Thôi', 'cn-dialog-cancel') : null;
+    if (cancelButton) foot.append(cancelButton);
+    dialog.append(head, main);
+    if (cancelButton || actions.length) dialog.append(foot);
+    layer.append(dialog);
+
+    let busy = false, closed = false;
+    const initial = readFields(main);
+    const keepsDraft = kind === 'nhap' && Boolean(draftKey);
+    const box = {
+      el: dialog,
+      body: main,
+      /** Đóng hộp. Hộp nhập đóng bằng 'dong' thì giữ nháp nếu có chữ khác lúc mở; lý do khác thì bỏ nháp. */
+      close(reason = 'dong', how = 'lenh') {
+        if (closed || busy) return false;
+        closed = true;
+        if (keepsDraft) {
+          const now = readFields(main);
+          if (reason === 'dong' && !sameFields(initial, now)) drafts.set(draftKey, now); else drafts.delete(draftKey);
+        }
+        document.removeEventListener('keydown', onKey, true);
+        boxes.splice(boxes.indexOf(box), 1);
+        layer.remove();
+        if (!boxes.length) document.documentElement.classList.remove('cn-dialog-open', 'cn-dialog-gutter');
+        sync();
+        if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+        onClose?.(reason, how);
+        return true;
+      },
+      /** Việc của hộp đã ghi xong: bỏ nháp rồi đóng. */
+      done() { busy = false; return box.close('xong'); },
+      /** Đang gửi lệnh: khóa nút và không cho đóng tới khi `busy(false)`. */
+      busy(on) {
+        busy = Boolean(on);
+        // Chỉ mở lại nút do chính lần khóa này tắt: nút trang đã tự tắt (chưa đủ điều kiện ghi) thì giữ nguyên.
+        for (const node of dialog.querySelectorAll('.cn-dialog-foot .cn-btn,.cn-dialog-close')) {
+          if (busy && !node.disabled) { node.disabled = true; node.dataset.cnBusy = ''; }
+          else if (!busy && 'cnBusy' in node.dataset) { node.disabled = false; delete node.dataset.cnBusy; }
+        }
+      },
+      /** Lỗi của lệnh hiện ngay trong hộp; chuỗi rỗng là xóa lỗi. */
+      error(text) { errorRow.textContent = text ?? ''; },
+      clearDraft() {
+        drafts.delete(draftKey);
+        writeFields(main, initial);
+        draftRow.hidden = true;
+        (draftFields(main)[0] ?? dialog).focus();
+      },
+    };
+
+    let primaryButton = null;
+    for (const action of actions) {
+      const node = button(action.label, action.danger ? 'is-danger' : action.primary ? 'is-primary' : '');
+      node.addEventListener('click', () => { if (!busy) action.run?.(box); });
+      if (action.primary) primaryButton ??= node;
+      foot.append(node);
+    }
+    closeButton?.addEventListener('click', () => box.close('dong', 'nut'));
+    cancelButton?.addEventListener('click', () => box.close('thoi', 'nut'));
+    clearButton.addEventListener('click', () => box.clearDraft());
+    if (kind === 'nhap' && primaryButton) {
+      // Enter trong ô nhập một dòng là bấm nút chính. Nút đang tắt (chưa đủ điều kiện ghi, đang gửi lệnh) thì Enter không làm gì.
+      main.addEventListener('keydown', event => {
+        const field = event.target;
+        if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented) return;
+        if (!(field instanceof HTMLInputElement) || ['checkbox', 'radio', 'button', 'submit', 'file'].includes(field.type)) return;
+        event.preventDefault();
+        primaryButton.click();
+      });
+    }
+    // Chỉ hộp xem đóng khi bấm nền; bấm bắt đầu trong hộp rồi thả ngoài nền (bôi chữ trong ô) không tính.
+    let pressedOnLayer = false;
+    layer.addEventListener('pointerdown', event => { pressedOnLayer = event.target === layer; });
+    // Bấm nền không lấy tiêu điểm khỏi hộp: gõ tiếp, Enter, Tab vẫn ở trong hộp.
+    layer.addEventListener('mousedown', event => { if (event.target === layer) event.preventDefault(); });
+    layer.addEventListener('click', event => { if (kind === 'xem' && event.target === layer && pressedOnLayer) box.close('dong', 'nen'); });
+    function onKey(event) {
+      // Nghe ở pha bắt của document để trình nghe Esc của trang phía sau (đóng ngăn kéo, bỏ chọn) không chạy theo.
+      if (event.key !== 'Escape' || boxes.at(-1) !== box) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (busy || onEscape?.() === true) return;
+      box.close(kind === 'hoi' ? 'thoi' : 'dong', 'esc');
+    }
+    document.addEventListener('keydown', onKey, true);
+
+    // Trang đứng yên sau hộp: khóa cuộn, giữ chỗ thanh cuộn để bố cục không nhảy ngang.
+    const hadScrollbar = window.innerWidth > document.documentElement.clientWidth;
+    document.documentElement.classList.add('cn-dialog-open');
+    if (hadScrollbar) document.documentElement.classList.add('cn-dialog-gutter');
+    boxes.push(box);
+    document.body.append(layer);
+    sync();
+
+    const saved = keepsDraft ? drafts.get(draftKey) : null;
+    if (saved) { writeFields(main, saved); draftRow.hidden = false; }
+    const first = kind === 'hoi' ? cancelButton : kind === 'nhap' ? main.querySelector('[autofocus]') ?? draftFields(main).find(field => !field.disabled) : null;
+    (first ?? dialog).focus();
+    return box;
+  }
+
+  globalThis.CongNoModal = { sync, open };
 })();
 ;
 /* Ô chú thích khi rê chuột hoặc focus bàn phím, dùng chung cho Tổng quan, Bảng thu, Sổ khách (gom từ dashboard-v7.js 4/11/2026): phần tử có

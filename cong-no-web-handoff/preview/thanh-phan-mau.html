@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thành phần mẫu</title>
+<link rel="stylesheet" href="cong-no-theme.css">
+<link rel="stylesheet" href="cong-no-thanh-phan.css">
+<link rel="stylesheet" href="thanh-phan-mau.css">
+</head>
+<body class="tpm">
+<!-- Trang mẫu của bộ thành phần dùng chung (CHUAN-GIAO-DIEN-01). Mọi tên và số ở đây là bịa. Mở thẳng file này từ ổ đĩa là
+     chạy được: không gọi máy chủ, không cần đăng nhập. Trang không có trong PAGES nên không mở được trên web thật. -->
+<main class="page">
+  <div class="page-head"><h1>Thành phần mẫu</h1><span class="cn-tag is-info">Dữ liệu giả</span></div>
+
+  <section class="card" aria-labelledby="h-tien">
+    <div class="card-head"><h2 id="h-tien">Ô tiền</h2></div>
+    <div class="tpm-hero"><span>Còn phải thu</span><b class="cn-money tpm-big" id="hero"></b></div>
+    <div class="cn-table-wrap" id="tien-wrap">
+      <table class="cn-table" id="tien">
+        <thead><tr><th scope="col">Trạng thái</th><th scope="col" class="cn-money">Trong bảng (đ)</th><th scope="col" class="cn-money">Một mình</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="tpm-pairs" id="pairs"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-vien">
+    <div class="card-head"><h2 id="h-vien">Viên lọc, nhãn, số đếm</h2></div>
+    <div class="tpm-row"><span class="tpm-label">Viên lọc</span><div class="cn-chips" id="chips" role="group" aria-label="Lọc theo nhóm"></div></div>
+    <div class="tpm-row"><span class="tpm-label">Đang lọc</span><div class="cn-chips" id="applied" aria-live="polite"></div></div>
+    <div class="tpm-row"><span class="tpm-label">Nhãn</span><div class="cn-chips">
+      <span class="cn-tag">Chờ kiểm</span><span class="cn-tag is-info">Booking đổi</span><span class="cn-tag is-ok">Đã ghi</span>
+      <span class="cn-tag is-warning">Chưa giá</span><span class="cn-tag is-critical">Quá hạn</span><span class="cn-tag is-credit">Trả thừa</span>
+    </div></div>
+    <div class="tpm-row"><span class="tpm-label">Số đếm</span><div class="cn-chips">
+      <span class="cn-count">0</span><span class="cn-count">7</span><span class="cn-count">128</span><span class="cn-count is-alert">3</span>
+    </div></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-bang-1">
+    <div class="card-head"><h2 id="h-bang-1">Bảng 1: cuộn ngang</h2><span class="aside">Đơn vị: đồng</span></div>
+    <div class="cn-table-wrap" id="thang-wrap">
+      <table class="cn-table" id="thang"><thead></thead><tbody></tbody><tfoot></tfoot></table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-bang-2">
+    <div class="card-head"><h2 id="h-bang-2">Bảng 2: thành danh sách</h2></div>
+    <div class="cn-table-wrap" id="khach-wrap">
+      <table class="cn-table is-stack" id="khach">
+        <thead><tr><th scope="col">Khách</th><th scope="col" class="cn-money">Phát sinh (đ)</th><th scope="col" class="cn-money">Đã thu (đ)</th>
+          <th scope="col" class="cn-money is-key">Còn nợ (đ)</th><th scope="col">Trạng thái</th></tr></thead>
+        <tbody></tbody><tfoot></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-hop">
+    <div class="card-head"><h2 id="h-hop">Hộp thoại</h2></div>
+    <div class="tpm-row"><span class="tpm-label">Ba loại</span><div class="cn-chips">
+      <button type="button" class="cn-btn" id="open-xem">Xem phiếu</button>
+      <button type="button" class="cn-btn is-primary" id="open-nhap">Ghi phiếu thu</button>
+      <button type="button" class="cn-btn" id="open-hoi">Xóa dòng</button>
+    </div></div>
+    <p class="tpm-result" id="result" role="status"></p>
+  </section>
+
+  <section class="card" aria-labelledby="h-nut">
+    <div class="card-head"><h2 id="h-nut">Nút và độ đậm chữ</h2></div>
+    <div class="tpm-row"><span class="tpm-label">Nút</span><div class="cn-chips">
+      <button type="button" class="cn-btn is-primary">Ghi phiếu</button><button type="button" class="cn-btn">Sửa lại</button>
+      <button type="button" class="cn-btn is-danger">Xóa dòng</button><button type="button" class="cn-btn is-quiet">Đóng</button>
+      <button type="button" class="cn-btn" disabled>Đang ghi</button>
+    </div></div>
+    <div class="tpm-row"><span class="tpm-label">Độ đậm</span><div class="tpm-weights">
+      <span class="w400">400 Chữ thân, ô bảng</span><span class="w600">600 Nhãn, nút, đầu cột</span>
+      <span class="w700">700 Tiêu đề, dòng cộng</span><span class="w800">800 Số lớn nhất của màn</span>
+    </div></div>
+  </section>
+</main>
+<script src="cong-no-format.js"></script>
+<script src="cong-no-modal.js"></script>
+<script src="cong-no-thanh-phan.js"></script>
+<script src="thanh-phan-mau.js"></script>
+</body>
+</html>
