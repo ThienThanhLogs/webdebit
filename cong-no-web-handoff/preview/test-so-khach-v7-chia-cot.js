@@ -65,6 +65,22 @@ test('tháng có tuyến dài: Tuyến rộng tới khi hiện đủ, trần 420
   assert.equal(C.routeWidth([['Nơi A', 'Nơi B']], 'Segoe UI'), 0, 'ngoài trình duyệt không đo được chữ');
 });
 
+test('màn rộng nhiều cột phí: Tuyến rồi Shipper hiện đủ chữ trước, tên cột phí nhận phần còn lại (THANH-CHUYEN-01)', () => {
+  const many = [60, 116, 88, 90, 92, 150, 116, 60, 60, 60, 60, 60, 60, 60, 100, 160];
+  const names = [87, 74, 70, 67, 118, 88, 87].map((need, index) => ({ index: 7 + index, need }));
+  const wide = C.spread(many, { fit: 1782, route: 5, shipper: 3, fees: names, routeNeed: 380, shipperNeed: 130 });
+  assert.deepEqual([wide[5] >= 380, wide[3] >= 130], [true, true], wide.join());
+  assert.equal(sum(wide), 1782);
+  // Chỗ dư ít hơn Tuyến cần: Tuyến nhận hết, không cột nào hẹp hơn mức tối thiểu.
+  const tight = C.spread(many, { fit: sum(many) + 100, route: 5, shipper: 3, fees: names, routeNeed: 380, shipperNeed: 130 });
+  assert.equal(tight[5], 250);
+  assert.ok(tight.every((width, index) => width >= many[index]), tight.join());
+  // Chữ dài bất thường: dừng ở trần, không lấy hết chỗ của cột phí.
+  const long = C.spread(many, { fit: 2100, route: 5, shipper: 3, fees: names, routeNeed: 900, shipperNeed: 900 });
+  assert.ok(long[5] < C.ROUTE_LONG + 20 && long[3] < C.SHIPPER_MAX + 20, long.join());
+  assert.equal(C.textWidth(['Chủ hàng'], 'Segoe UI'), 0, 'ngoài trình duyệt không đo được chữ');
+});
+
 test('chưa đo được vùng sổ hoặc sổ không có Shipper', () => {
   const noShipper = base.filter((_, index) => index !== 3);
   const wide = C.spread(noShipper, { fit: 1500, route: 4, fees: fees.map(fee => ({ ...fee, index: fee.index - 1 })) });

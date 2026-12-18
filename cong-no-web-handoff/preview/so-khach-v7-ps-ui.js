@@ -291,7 +291,7 @@
   const place = () => { placePop(); placeList(); };
   document.addEventListener('scroll', place, { capture: true, passive: true });
   window.addEventListener?.('resize', place);
-  globalThis.DataTip?.mount('.ledger');
+  globalThis.DataTip?.mount('#app');
   root.addEventListener('change', event => {
     const pick = event.target.closest('.ps-group-pick');
     if (!pick) return;

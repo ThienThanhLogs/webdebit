@@ -105,19 +105,9 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .month-missing{height:26px;min-width:0;padding:0 8px;border:1px solid #f0d9ae;border-radius:13px;background:var(--warning-soft);color:#6b4000;font:600 13px "Segoe UI",sans-serif;white-space:nowrap;cursor:pointer}.month-charges b{margin-left:auto}
 .month-pay-slot{flex:1 1 420px;min-width:0;padding:6px 14px 6px 16px}.pay-block .pay-head{display:flex;align-items:center;gap:6px;margin:0 0 4px;color:var(--ink);font-size:15px;font-weight:700}
 /* SO-GON-08 mục 30: số đếm sau tiêu đề khối (n phiếu, n chuyến) một kiểu. */
-.pay-count,.trip-toolbar h3 span{font-size:14px;font-weight:400;color:var(--ink-2)}.trip-toolbar h3>span:first-of-type{margin-left:2px}
+.pay-count,.trip-count{font-size:14px;font-weight:400;color:var(--ink-2)}
 .pay-head .entry-open{margin-left:14px;height:36px;min-height:36px;padding:0 16px;border:0;border-radius:var(--radius-control);background:var(--accent-ink);color:#fff;font-size:14px;font-weight:700;white-space:nowrap}
-.trip-card{margin-top:8px;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:clip;background:#fff}.trip-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:4px 14px}.trip-toolbar>:is(.fee-cols-toggle,.fee-col-add),.trip-toolbar h3>span:not(.stt-order){white-space:nowrap}.trip-toolbar h3{margin:0;font-size:15px;font-weight:700}.trip-tools{display:flex;align-items:center;gap:6px;margin-left:auto}
-/* SO-GON-08 gói 8 (PA1, người dùng chọn 10/12/2026): nút phụ không khung khi đứng yên, rê chuột hoặc Tab tới mới hiện khung và nền nhạt;
-   chỉ nút đặc "+ Ghi phiếu thu", ổ khóa tháng và nút đang bật giữ khung. Bo góc nút 8px qua --radius-control. */
-:is(.trip-tools,.book-tools) button{margin:0;display:inline-flex;align-items:center;justify-content:center;min-width:36px;width:36px;min-height:36px;height:36px;padding:0;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);cursor:pointer}:is(.trip-tools,.book-tools) button:hover{border-color:var(--line);background:var(--col-head);color:var(--ink)}:is(.trip-tools,.book-tools) .month-lock{border-color:var(--line);background:var(--surface)}
-:is(.trip-tools,.book-tools) button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}:is(.trip-tools,.book-tools) .vat-settings-open.is-on{border-color:#a7d8cf;background:#e3f4f1;color:#0f766e}
-/* SO-GON-06 sửa đổi 4/12/2026: nút cài đặt sổ (Phụ phí, Bảng giá, VAT) cùng kiểu nút hình, vạch mờ tách với nút của tháng.
-   Tháng không có bảng chuyến thì nhóm nút ở lại dải đầu sổ (.book-tools). */
-:is(.trip-tools,.book-tools) .vat-settings-open{width:auto;padding:0 8px;font:inherit;font-size:13px;font-weight:600;white-space:nowrap}
-.tools-sep{flex:none;width:1px;height:24px;margin:0 4px;background:var(--line)}
-.book-tools{display:flex;align-items:center;gap:6px;margin-left:auto}
-#refresh-data{font-size:0}
+.trip-card{margin-top:8px;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:clip;background:#fff}
 .ledger-head{position:sticky;top:calc(var(--banner) + var(--head) + var(--chips));z-index:30;width:100%}
 .ledger{color:var(--ink)}.ledger th,.ledger td{border-right:0;border-color:var(--line-soft)}.ledger .columns th{height:34px;padding:0 5px;background:var(--col-head);color:var(--ink-2);font-size:14px;font-weight:600;line-height:1.2;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ledger .columns th.num{text-align:right}.ledger td{height:34px;min-height:34px;padding:4px 5px;font-size:14px}.ledger td.num{font-size:14px}.ledger-book.tight .ledger td.num{font-size:14px}.ledger .month-body>.trip-side{padding:0;border:0}.ledger-inner td{background:#fff}.ledger tr.subtotal td{height:40px;background:var(--col-head);border:0;border-top:2px solid var(--line);font-size:14px}
@@ -167,19 +157,15 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .trip-body-scroll td[data-cut]:not(:has(input))>*{visibility:hidden}
 .trip-body-scroll td[data-cut]:not(:has(input))::after{content:"…";position:absolute;left:10px;color:var(--ink-2)}
 .trip-body-scroll td[data-cut="left"]:not(:has(input))::after{left:auto;right:10px}
-/* Nút phụ có chữ của bảng chuyến; "+ Điều chỉnh cả tháng" cùng kiểu (SO-GON-08 gói 7), chữ thường dù nằm trong dòng cộng đậm. */
-.fee-cols-toggle,.add-month-adjustment{min-height:36px;padding:0 12px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;vertical-align:middle;cursor:pointer}
-.fee-cols-toggle:hover,.add-month-adjustment:not(:disabled):hover{border-color:var(--control-line);background:var(--control-hover)}
-:is(.trip-tools,.book-tools) button:focus-visible,.page-more>summary:focus-visible,.customer-switch:focus-visible,.fee-cols-toggle:focus-visible,.add-month-adjustment:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
+/* "+ Điều chỉnh cả tháng" cùng kiểu nút của thanh bảng chuyến (so-khach-v7-thanh-chuyen.css, SO-GON-08 gói 7), chữ thường dù nằm trong dòng cộng đậm. */
+.add-month-adjustment{min-height:36px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--accent-ink);font:inherit;font-size:14px;font-weight:600;vertical-align:middle;cursor:pointer}
+.add-month-adjustment:not(:disabled):hover{border-color:var(--control-line);background:var(--control-hover)}
+.page-more>summary:focus-visible,.customer-switch:focus-visible,.add-month-adjustment:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 .ledger .columns th,.trip-list td{padding-left:0;padding-right:0}.trip-list td{height:35px}
 /* SO-GON-08 mục 20 (gói 8): cột chữ có lề phải 8px để chữ hai cột cạnh nhau không dính (cột số giữ đệm 10px). */
 .ledger .columns th:not(.num),.trip-list tr[data-row]>td:not(.num){padding-right:8px}
 .ledger .columns th{height:35px}
-.trip-tools #live-controls{display:none}.trip-tools #live-controls:has(.sheet-error,.sheet-busy){display:flex}
-.trip-tools #live-controls #refresh-data{display:none}
-
-#refresh-data{height:36px;min-height:36px;padding:0;border-color:transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-2)}#refresh-data:not(:disabled):hover{border-color:var(--line);background:var(--col-head);color:var(--ink)}
-#refresh-data svg{flex:none;width:18px;height:18px}.month-stats{align-items:stretch}
+.month-stats{align-items:stretch}
 .ledger .columns th.fee-h{background:var(--col-head);color:var(--ink-2)}.ledger td.fee{background:#fff}
 .book-bar{min-height:0;padding:0;border:0;background:transparent}
 

@@ -31,14 +31,14 @@
     return [...keys].filter(month => month && (!today() || month <= today())).sort();
   }
   const current = month => model.vatAt(data().vat, month) ?? 'none';
-  // Nút VAT trên thanh chuyến (SO-GON-06 sửa đổi 4/12/2026, soát UX 17/12/2026 mục 6): chữ trên nút nói thẳng tháng đang xem có tính
-  // VAT không, khỏi phải rê chuột hay mở khung; đang tính thì nút xanh.
-  const SHORT = { none: 'Tắt', price: 'Đơn giá', row: 'Cả chuyến' };
+  // Nút VAT trên thanh chuyến (SO-GON-06 sửa đổi 4/12/2026, soát UX 17/12/2026 mục 6): nút nền xanh là tháng đang xem có
+  // tính VAT (bảng cũng có cột VAT 8%); mức và tháng ở chú thích (THANH-CHUYEN-01).
   ctx.vatSetting = () => {
     const month = ctx.shownMonthKey(data());
     const base = current(month);
     const say = `VAT 8%: ${escape(NAMES[base])} (tháng ${escape(monthLabel(month))})`;
-    return `<button class="vat-settings-open${base === 'none' ? '' : ' is-on'}" aria-haspopup="dialog" aria-label="${say}" title="${say}">VAT 8% · ${SHORT[base]}</button>`;
+    return `<button class="vat-settings-open${base === 'none' ? '' : ' is-on'}" aria-haspopup="dialog" aria-label="${say}" data-tip="VAT 8%: ${escape(NAMES[base])}\nTháng ${escape(monthLabel(month))}">`
+      + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="17" r="2.6"/></svg></button>';
   };
 
   const money = value => escape(model.formatVnd(BigInt(value)));

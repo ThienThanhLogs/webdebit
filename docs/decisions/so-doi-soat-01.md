@@ -19,6 +19,8 @@ Sửa màn Sổ khách theo bản audit UX 19/12/2026: sắp lại cách đọc 
 
 Không làm theo audit: gom nút trên thanh chuyến vào một menu. Nút có chữ dễ thấy hơn với người đang dùng; kiểu Đối soát đã bớt hai nút cột phí.
 
+**Sửa đổi cùng ngày** bởi [THANH-CHUYEN-01](thanh-chuyen-01.md): nút trên thanh chỉ còn hình, "Đủ cột" đổi tên thành "Chi tiết", công thức (mục 3) nằm giữa thanh thay cho hàng riêng. Phần trên giữ nguyên chữ lúc chốt.
+
 ## Ngày / nguồn
 
 19/12/2026, chat. Người dùng gửi bản audit màn Sổ khách (đo ở 1920, 1280, 800, 390px), kết luận nên sửa riêng màn này ngay và khuyến nghị hai chế độ bảng.

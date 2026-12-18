@@ -80,22 +80,27 @@ test('Thanh xanh trên cùng chỉ còn tên trang và điều hướng; đầu 
   assert.match(await page.locator('.trip-tools #refresh-data').getAttribute('aria-label'), /Làm mới từ Sheet/);
   // SO-GON-06 sửa đổi 4/12/2026: Bảng giá, VAT là nút hình trên thanh chuyến, luôn thấy, đứng trước Làm mới
   // và Debit note, cách bằng vạch mờ; không còn menu "Cài đặt ▾". "Hiện/Ẩn con trỏ" nằm thẳng trong menu ⋯.
-  // COT-PHU-PHI-02: không còn nút Cài đặt phụ phí; cột phí đổi ở tên cột và nút "+ Cột phí" cạnh tên bảng chuyến.
+  // COT-PHU-PHI-02: không còn nút Cài đặt phụ phí; cột phí đổi ở tên cột và nút thêm cột phí.
   const order = await page.locator('.trip-tools > :is(button, .tools-sep)')
     .evaluateAll(nodes => nodes.map(node => node.classList[0] ?? node.id));
-  assert.deepEqual(order.slice(0, 4), ['price-table-open', 'vat-settings-open', 'tools-sep', 'refresh-data']);
+  // THANH-CHUYEN-01: nút thêm cột phí cùng nhóm cài đặt, đứng đầu.
+  assert.deepEqual(order.slice(0, 5), ['fee-col-add', 'price-table-open', 'vat-settings-open', 'tools-sep', 'refresh-data']);
   assert.equal(await page.locator('.fee-settings-open').count(), 0);
-  assert.equal(await page.locator('.trip-toolbar > .fee-col-add').isVisible(), true);
+  assert.equal(await page.locator('.trip-tools > .fee-col-add').isVisible(), true);
   for (const name of ['Bảng giá']) {
     const button = page.locator('.trip-tools').getByRole('button', { name, exact: true });
     assert.equal(await button.isVisible(), true, name);
-    assert.equal(await button.getAttribute('title'), name);
+    assert.equal(await button.getAttribute('data-tip'), name);
   }
   assert.match(await page.locator('.trip-tools .vat-settings-open').getAttribute('aria-label'), /^VAT 8%: /);
-  // Cùng cỡ với ba nút hình đang có; nút VAT có chữ trạng thái nên chỉ cùng chiều cao.
-  assert.equal(await page.locator('.trip-tools > .vat-settings-open').evaluate(node => node.offsetHeight), 36);
-  const sizes = await page.locator('.trip-tools > button:not(.vat-settings-open)').evaluateAll(nodes => [...new Set(nodes.map(node => `${node.offsetWidth}x${node.offsetHeight}`))]);
-  assert.deepEqual(sizes, ['36x36']);
+  // THANH-CHUYEN-01: cả thanh chỉ dùng hình, cùng một cỡ; tên nút có ở chú thích và ở tên đọc.
+  const tools = await page.locator('.trip-toolbar button').evaluateAll(nodes => nodes.map(node => [node.textContent.trim(), node.offsetHeight,
+    Boolean(node.dataset.tip && node.getAttribute('aria-label')), node.hasAttribute('title')].join()));
+  assert.deepEqual([...new Set(tools)], [',36,true,false']);
+  await page.hover('#refresh-data');
+  assert.match(await page.locator('#tip').innerText(), /^Làm mới từ Sheet\s+\S/);
+  await page.hover('.trip-tools .vat-settings-open');
+  assert.equal(await page.locator('#tip').innerText(), await page.locator('.trip-tools .vat-settings-open').evaluate(node => node.dataset.tip));
   assert.equal(await page.locator('.book-settings, .settings-menu, .book-bar > .book-tools').count(), 0);
   assert.equal(await page.locator('.page-more-menu > .presence-toggle').count(), 1);
   // Không còn hàng riêng nào giữa thanh việc và chip tháng.

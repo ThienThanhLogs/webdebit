@@ -1,15 +1,5 @@
-/* Sổ khách V7 — hai kiểu xem bảng chuyến, nút về tháng này và khối phiếu thu thu gọn (SO-DOI-SOAT-01, so-khach-v7-kieu-bang-ui.js,
- * so-khach-v7-month-ui.js). Nạp sau so-khach-v7-priority.css. */
-.view-switch{display:inline-flex;flex:none}
-.view-switch button{min-height:40px;padding:0 12px;border:1px solid var(--control-line);border-radius:var(--radius-control) 0 0 var(--radius-control);background:var(--surface);color:var(--control-ink);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
-.view-switch button+button{margin-left:-1px;border-radius:0 var(--radius-control) var(--radius-control) 0}
-/* Nút cao 40px mà thanh chuyến vẫn 44px như trước. */
-.trip-toolbar:has(.view-switch){padding-top:2px;padding-bottom:2px}
-.view-switch button:hover{background:var(--control-hover)}
-/* Kiểu đang xem nền nhạt, không nền đậm: "+ Ghi phiếu thu" là nút đậm duy nhất của sổ (SK-N3). */
-.view-switch button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
-.view-switch button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:-3px}
-
+/* Sổ khách V7 — cột ẩn và nhãn việc của kiểu Đối soát, nút về tháng này và khối phiếu thu thu gọn (SO-DOI-SOAT-01, so-khach-v7-kieu-bang-ui.js,
+ * so-khach-v7-month-ui.js). Hai nút kiểu xem: so-khach-v7-thanh-chuyen.css. Nạp sau so-khach-v7-priority.css. */
 /* Cột ẩn: ô còn trong hàng, bề ngang 0, không vẽ, không nhận tiêu điểm và không làm hàng cao lên. */
 .ledger .col-off,.ledger .columns th.col-off{width:0;padding:0;border:0;overflow:hidden;visibility:hidden;font-size:0;line-height:0;white-space:nowrap}
 .col-off>*{display:none}
@@ -36,8 +26,7 @@
 }
 /* Điện thoại: bảng chuyến là ba cột của so-khach-v7-phone.css, không có kiểu xem để chọn. */
 @media (max-width:760px){
-  #the-so .view-switch{display:none}
   #the-so .month-pay-slot{padding-left:12px}
   #the-so .pay-head .pay-fold{grid-area:2/1;justify-self:start}
 }
-@media print{.view-switch,.month-now,.trip-todo{display:none}}
+@media print{.month-now,.trip-todo{display:none}}

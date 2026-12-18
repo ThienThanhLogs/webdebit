@@ -1,19 +1,21 @@
 /* Sổ khách V7 bản live — hai kiểu xem bảng chuyến (SO-DOI-SOAT-01, specs/v7-so-khach-doi-soat.md). Đối soát: container, hãng tàu, ngày,
- * tuyến và Thành tiền; chuyến còn thiếu việc có nhãn ngay cạnh Thành tiền, bấm nhãn là tới đúng ô phải làm. Đủ cột: bảng như cũ.
- * Chưa bấm nút thì máy tính bảng (761–1100px, bảng đủ cột không vừa khung) xem Đối soát, máy tính xem Đủ cột; đã bấm thì theo lựa chọn đó
+ * tuyến và Thành tiền; chuyến còn thiếu việc có nhãn ngay cạnh Thành tiền, bấm nhãn là tới đúng ô phải làm. Chi tiết: bảng như cũ.
+ * Chưa bấm nút thì máy tính bảng (761–1100px, bảng Chi tiết không vừa khung) xem Đối soát, máy tính xem Chi tiết; đã bấm thì theo lựa chọn đó
  * tới khi tải lại trang. Cột ẩn chỉ có bề ngang 0 nên số ô của hàng, chép vùng và các phần tìm ô theo cột không đổi. */
 (window.SoKhachV7LiveParts ??= {}).view = ctx => {
   'use strict';
   const { root, redraw, columns } = ctx;
   const match = query => typeof matchMedia === 'function' && matchMedia(query).matches;
-  let chosen = null;   // true: Đối soát, false: Đủ cột, null: theo khổ màn
+  let chosen = null;   // true: Đối soát, false: Chi tiết, null: theo khổ màn
   const reconOn = () => !match('(max-width: 760px)') && (chosen ?? match('(max-width: 1100px)'));
 
   const viewButtons = () => {
     const on = reconOn();
-    const button = (recon, label, title) => `<button type="button" data-recon="${recon}" aria-pressed="${recon === on}" title="${title}">${label}</button>`;
+    const button = (recon, label, note, path) => `<button type="button" data-recon="${recon}" aria-pressed="${recon === on}" aria-label="${label}" data-tip="${label}\n${note}">`
+      + `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg></button>`;
     return '<div class="view-switch" role="group" aria-label="Kiểu xem bảng chuyến">'
-      + `${button(true, 'Đối soát', 'Chỉ container, ngày, tuyến và Thành tiền')}${button(false, 'Đủ cột', 'Thêm giá, phụ phí, VAT')}</div>`;
+      + button(true, 'Đối soát', 'Ẩn giá, phụ phí, VAT', '<path d="M4 6.5 5.5 8 8 5M4 12.5 5.5 14 8 11M4 18.5 5.5 20 8 17M12 6.5h8M12 12.5h8M12 18.5h8"/>')
+      + button(false, 'Chi tiết', 'Thêm giá, phụ phí, VAT', '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9.5h18M9 9.5V20M15 9.5V20"/>') + '</div>';
   };
 
   // Việc còn thiếu của một chuyến: [ô phải tới, chữ trên nhãn]. Chờ kiểm, đã loại, chờ duyệt đã có nhãn sẵn ở ô Thành tiền.
@@ -81,6 +83,11 @@
     const cell = selector && row.querySelector(selector);
     cell?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     cell?.focus({ preventScroll: true });
+  });
+  // Chú thích nút Làm mới đọc câu trạng thái của Sheet ngay lúc rê chuột hay Tab tới: thanh hẹp cắt câu báo lỗi thì ở đây vẫn đủ chữ.
+  for (const type of ['pointerover', 'focusin']) root.addEventListener(type, event => {
+    const refresh = event.target.closest?.('#refresh-data');
+    if (refresh) refresh.dataset.tip = `Làm mới từ Sheet\n${document.querySelector('#updated-at')?.textContent ?? ''}`;
   });
   Object.assign(ctx, { reconOn, showAllColumns, viewButtons, viewAfterRender, markCutNumbers });
 };

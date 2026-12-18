@@ -114,7 +114,7 @@
   // (BO-KHOA-THANG-01): người sửa được mọi tháng, khóa tháng chỉ còn chặn máy.
   function monthBar(item, key, { debit, totals }) {
     const label = monthLabel(key);
-    const debitButton = debit ? `<button class="debit-open" data-month="${escape(key)}" aria-haspopup="dialog" aria-label="Debit note tháng ${label}" title="Debit note tháng ${label}"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></svg></button>` : '';
+    const debitButton = debit ? `<button class="debit-open" data-month="${escape(key)}" aria-haspopup="dialog" aria-label="Debit note tháng ${label}" data-tip="Debit note tháng ${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></button>` : '';
     // Số 0 và ô chưa có số chữ nhạt như mọi ô tiền (lớp cn-money của cong-no-thanh-phan.css, CHUAN-GIAO-DIEN-01).
     const part = (name, value, cls) => `<span class="${cls}">${name} <b class="${CongNoFormat.moneyClass(value == null ? null : BigInt(value))}">`
       + `${fmt(value)}${cls === 'month-end' && value != null ? ' đ' : ''}</b></span>`;
@@ -214,17 +214,18 @@
     const sheetStt = legacy.map(line => /^\d+(\.0+)?$/.test(String(line.trip?.d.stt ?? '')) ? Number(line.trip.d.stt) : null).filter(value => value !== null);
     const jumbled = sheetStt.some((value, index) => index > 0 && value < sheetStt[index - 1]);
     const web = trips.filter(row => !row.deleted).length;
-    const order = jumbled ? ` <span class="stt-order" title="Dòng xếp đúng thứ tự trên sổ gốc, STT cũng là số sổ gốc đã đánh. Bảng có đủ ${sttBase} dòng sổ gốc${web ? ` và ${web} chuyến trên web` : ''}.">· STT nhảy số theo sổ gốc, không thiếu dòng</span>` : '';
-    const heading = `<h3>Chuyến trong tháng <span><i class="ph-dot">· </i>${sttBase + web} chuyến</span>${order}</h3>`;
+    const order = jumbled ? `<span class="stt-order" data-tip="STT nhảy số theo sổ gốc, không thiếu dòng\nDòng xếp đúng thứ tự trên sổ gốc, STT cũng là số sổ gốc đã đánh. Bảng có đủ ${sttBase} dòng sổ gốc${web ? ` và ${web} chuyến trên web` : ''}.">STT nhảy số theo sổ gốc, không thiếu dòng</span>` : '';
+    const heading = `<h3>Chuyến trong tháng <span class="trip-count"><i class="ph-dot">· </i>${sttBase + web}<i class="trip-unit"> chuyến</i></span></h3>`;
     // SO-GON-07: tháng hiện tại hiện đủ cột phụ phí riêng, tháng cũ ẩn cột trống; bấm nút thì mọi tháng theo lựa chọn đó tới khi tải lại.
-    // Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
-    // Kiểu Đối soát không vẽ cột phí nào nên hai nút về cột phí cũng ẩn (SO-DOI-SOAT-01).
+    // Con mắt mở: đang hiện; gạch chéo: đang ẩn. Chú thích ghi số cột (THANH-CHUYEN-01).
+    // Kiểu Đối soát không vẽ cột phí nào nên nút này và nút thêm cột phí cũng ẩn (SO-DOI-SOAT-01).
     const recon = ctx.reconOn();
     const feeToggle = !ctx.feeEmpty || recon ? ''
-      : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}">${ctx.feeShowAll ? `Ẩn ${ctx.feeEmpty} cột phí trống` : `Hiện ${ctx.feeEmpty} cột phí trống`}</button>`;
-    // COT-PHU-PHI-03: "+ Cột phí" thêm cột cho sổ này (so-khach-v7-cot-phi-ui.js).
+      : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}" aria-label="Hiện ${ctx.feeEmpty} cột phí trống" data-tip="${ctx.feeShowAll ? 'Ẩn' : 'Hiện'} ${ctx.feeEmpty} cột phí trống">`
+        + `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>${ctx.feeShowAll ? '' : '<path d="M4 20 20 4"/>'}</svg></button>`;
+    // COT-PHU-PHI-03: nút Thêm cột phí thêm cột cho sổ này (so-khach-v7-cot-phi-ui.js).
     const feeAdd = recon ? '' : ctx.feeColumnAdd?.() ?? '';
-    const toolbar = `<div class="trip-toolbar">${heading}${ctx.viewButtons()}${feeToggle}${feeAdd}<div class="trip-tools"></div></div>`;
+    const toolbar = `<div class="trip-toolbar">${heading}<div class="trip-view">${ctx.viewButtons()}${feeToggle}</div>${order}<div class="trip-tools">${feeAdd}</div></div>`;
     const body = `${payBlock}<tr class="month-body"><td class="trip-side" colspan="${columns.trip()}">`
       + `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`
       + `<tbody>${tripRows}</tbody></table></td></tr>`;
@@ -362,7 +363,11 @@
       || section.querySelector('.review-prompt,.void-prompt,.move-ask,.month-adjustment-input,.paste-review');
   }
   root.addEventListener('click', event => {
-    if (event.target.closest('.fee-cols-toggle')) { ctx.toggleFeeColumns(); return; }
+    if (event.target.closest('.fee-cols-toggle')) {
+      ctx.toggleFeeColumns();
+      root.querySelector('.fee-cols-toggle')?.focus({ preventScroll: true });
+      return;
+    }
     const missing = event.target.closest('.month-missing');
     if (missing) { ctx.showLoc('thieu-gia'); return; }
     const fold = event.target.closest('.pay-fold');

@@ -1,6 +1,5 @@
 /* Sổ khách V7 bản live — công thức của ô máy tính, như Excel (CONG-THUC-O-01, specs/v7-cong-thuc-o.md). Bấm (hay đi bàn phím tới) ô
- * Thành tiền, VAT hoặc DV hải quan: thanh công thức ngay trên tiêu đề cột ghi tên và số từng khoản (SO-DOI-SOAT-01, trước đó là khung
- * nổi dưới ô), mỗi khoản một màu và ô cùng hàng mà số đó lấy từ đó viền cùng màu. Chỉ để xem: không sửa, không gửi lệnh. Số lấy từ model.cellFormula, hàm đó chỉ trả khi cộng lại đúng bằng số đang hiện. */
+ * Thành tiền, VAT hoặc DV hải quan: giữa thanh trên bảng chuyến ghi tên và số từng khoản (THANH-CHUYEN-01), mỗi khoản một màu và ô cùng hàng mà số đó lấy từ đó viền cùng màu. Chỉ để xem: không sửa, không gửi lệnh. Số lấy từ model.cellFormula, hàm đó chỉ trả khi cộng lại đúng bằng số đang hiện. */
 (window.SoKhachV7LiveParts ??= {}).formula = ctx => {
   'use strict';
   const { root, model, escape, feeTypeName } = ctx;
@@ -12,23 +11,23 @@
   const TITLES = { customs: model.PART_NAMES.customs, vat: 'VAT', amount: 'Thành tiền' };
   let bar = null, box = null, open = null;
 
-  // Thanh dựng lại theo mỗi lần vẽ, đứng ngay trước tiêu đề cột để dính cùng nó.
+  // Dựng lại theo mỗi lần vẽ, đứng ngay sau nhóm Cách xem của thanh bảng chuyến.
   function mountBar() {
     open = null;
     bar = box = null;
-    const head = root.querySelector?.('.trip-card')?.querySelector('.trip-head-scroll,.ledger-head');
-    if (!head) return;
+    const view = root.querySelector?.('.trip-card .trip-view');
+    if (!view) return;
     bar = document.createElement('div');
     bar.className = 'calc-bar';
-    bar.innerHTML = '<div class="calc-line"><span class="calc-fx" aria-hidden="true">ƒx</span><span class="calc-cell"></span>'
-      + '<span class="calc-hint">Chọn ô Thành tiền để xem cách tính</span><span class="calc-box" id="cong-thuc-o" hidden></span></div>';
+    bar.innerHTML = '<div class="calc-line"><div><span class="calc-fx" aria-hidden="true">ƒx</span><span class="calc-cell"></span>'
+      + '<span class="calc-box" id="cong-thuc-o" hidden></span></div></div>';
     box = bar.querySelector('.calc-box');
-    head.before(bar);
+    view.after(bar);
+    root.querySelector('.ledger-head .amount-h')?.setAttribute('title', 'Bấm một ô Thành tiền để xem cách tính');
   }
   function paintBar(title) {
     bar.classList.toggle('is-on', Boolean(title));
     bar.querySelector('.calc-cell').textContent = title;
-    bar.querySelector('.calc-hint').hidden = Boolean(title);
     box.hidden = !title;
   }
 
