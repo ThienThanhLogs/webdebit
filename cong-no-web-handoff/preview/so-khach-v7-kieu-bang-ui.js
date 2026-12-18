@@ -14,7 +14,7 @@
     const button = (recon, label, note, path) => `<button type="button" data-recon="${recon}" aria-pressed="${recon === on}" aria-label="${label}" data-tip="${label}\n${note}">`
       + `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg></button>`;
     return '<div class="view-switch" role="group" aria-label="Kiểu xem bảng chuyến">'
-      + button(true, 'Đối soát', 'Chỉ container, ngày, tuyến và Thành tiền', '<path d="M4 6.5 5.5 8 8 5M4 12.5 5.5 14 8 11M4 18.5 5.5 20 8 17M12 6.5h8M12 12.5h8M12 18.5h8"/>')
+      + button(true, 'Đối soát', 'Ẩn giá, phụ phí, VAT', '<path d="M4 6.5 5.5 8 8 5M4 12.5 5.5 14 8 11M4 18.5 5.5 20 8 17M12 6.5h8M12 12.5h8M12 18.5h8"/>')
       + button(false, 'Chi tiết', 'Thêm giá, phụ phí, VAT', '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9.5h18M9 9.5V20M15 9.5V20"/>') + '</div>';
   };
 

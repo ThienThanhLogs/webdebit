@@ -1489,7 +1489,8 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
 .trip-toolbar h3{flex:none;margin:0;font-size:15px;font-weight:700;white-space:nowrap}
 .trip-count{margin-left:2px;font-variant-numeric:tabular-nums}
 /* "Chuyến trong tháng · 17": chữ "chuyến" đã có ở tên bảng nên chỉ trình đọc màn còn nghe; điện thoại ghi đủ vì số xuống dòng riêng. */
-.trip-unit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);font-style:normal;white-space:nowrap}
+.trip-unit{font-style:normal}
+@media (min-width:761px){.trip-unit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 .trip-view,.trip-tools,.book-tools{display:flex;flex:none;align-items:center;gap:2px}
 .trip-tools{flex:0 1 auto;min-width:0}
 .trip-tools,.book-tools{margin-left:auto}
@@ -1688,7 +1689,6 @@ body.picker-home #customer-list a.is-active{background:#eaf2fc;font-weight:600}
   #the-so :is(.trip-view,.fee-col-add,.vat-settings-open,.tools-sep){display:none}
   #the-so .trip-toolbar{position:static;display:grid;height:auto;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:8px 12px}
   #the-so .trip-count{display:block;margin-left:0}
-  #the-so .trip-unit{position:static;clip-path:none}
   #the-so .trip-tools{gap:0;margin:0 -11px 0 0}
   #the-so .trip-tools button{width:40px;height:40px}
   #the-so .price-strip button,#the-so .receipt-strip button{min-height:40px;padding:0 12px}
