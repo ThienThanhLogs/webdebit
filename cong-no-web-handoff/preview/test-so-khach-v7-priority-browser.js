@@ -314,6 +314,9 @@ test('Kiểm thử 18/12/2026 (SK-3, SK-5): 800–1100px thấy đủ khối phi
     await page.setViewportSize({ width, height: 848 });
     await reload(page);
     await viewMonth(page, '2026-09');
+    // SO-DOI-SOAT-01: khổ này mở ở Đối soát, phiếu thu gọn sẵn; hai nút cột phí có ở Đủ cột.
+    await page.click('[data-recon="false"]');
+    await page.click('.pay-fold');
     // Giãn chữ trên Windows để giống phông DejaVu (rộng hơn Segoe UI) của máy CI Ubuntu.
     if (process.platform === 'win32') await page.addStyleTag({ content: '.pay-block *, .trip-toolbar *{letter-spacing:1px}' });
     const got = await page.evaluate(() => {
@@ -331,7 +334,7 @@ test('Kiểm thử 18/12/2026 (SK-3, SK-5): 800–1100px thấy đủ khối phi
   }
 }, world => { payWorld(world); world.feeColumns = [1, 2, 3]; world.todayMonth = '2026-10-01'; }));
 
-// SO-GON-08 gói 6: số Còn nợ 22px. Phông rộng hơn Segoe UI thì khối tổng tháng nở theo nội dung chứ không bẻ số xuống dòng.
+// SO-GON-08 gói 6, SO-DOI-SOAT-01: số Còn nợ cuối tháng 18px. Phông rộng hơn Segoe UI thì khối tổng tháng nở theo nội dung chứ không bẻ số xuống dòng.
 // Gói 8 bỏ cột dấu 22px bên trái nên ô rộng thêm (DejaVu Sans của runner Ubuntu cần 372px, nay vừa); giãn chữ của số mạnh
 // hơn (7px) để vẫn thử trường hợp số dài hơn ô trên mọi máy.
 test('Số Còn nợ dài hơn ô (phông rộng): khối tổng tháng nở ra, số vẫn cùng hàng với nhãn và nằm trong khối', async () => withPage(async ({ page }) => {

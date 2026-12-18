@@ -1,7 +1,7 @@
 /* Kích thước, màu và mật độ lấy trực tiếp từ HTML handoff UuTien.dc.html. */
 :root{--bar:0px;--head:52px;--chips:40px;--cols:34px;--radius-control:8px;
   /* Token cùng tên, cùng giá trị với cong-no-theme.css (trang này chưa nạp file đó, SK-N13): dùng dần khi đụng tới. */
-  --surface:#fff;--line:#d7dce3;--line-soft:#e9ecf0;--ink:#1a1a19;--ink-2:#52514e;--accent-ink:#1c5cab;--accent-soft:#eaf2fc;
+  --surface:#fff;--line:#d7dce3;--line-soft:#e9ecf0;--ink:#1a1a19;--ink-2:#52514e;--accent-ink:#1c5cab;--debt-ink:#0d366b;--accent-soft:#eaf2fc;
   --warning-soft:#fdf3e1;--radius:10px;--shadow:0 1px 3px #1f29371a;--credit:#0f766e;--credit-soft:#e3f4f1;--heat-2:#cde2fb;
   --zebra:#f8f9fb;--nav:#16324f;--nav-ink:#c3d1e0;--ink-3:#64625c;--warning:#9a5b00;
   /* Nút và ô nhập phụ (viền, chữ, nền khi rê); viền nhạt của khung đỏ, vàng; trạng thái tốt (đã ghi, khớp). */
@@ -69,7 +69,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 .page-more>summary:hover,.page-more[open]>summary{border-color:var(--line);background:var(--col-head)}
 .page-more-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:70;display:flex;flex-direction:column;gap:8px;min-width:240px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px #1f293733}
 /* Còn nợ hiện tại của cả sổ đứng cạnh tên khách, luôn thấy khi cuộn vì đầu trang dính (soát UX 17/12/2026 mục 4). */
-.book-head .head-item.total{align-items:flex-start;margin:0;padding-left:16px;border-left:1px solid var(--line)}.book-head .head-item.total span{font-size:13px;line-height:17px}.book-head .head-item.total strong{font-size:16px;line-height:19px;font-variant-numeric:tabular-nums}
+.book-head .head-item.total{align-items:flex-start;margin:0;padding-left:16px;border-left:1px solid var(--line)}.book-head .head-item.total>span{font-size:13px;line-height:17px}.book-head .head-item.total strong{font-size:22px;line-height:26px;font-weight:800;color:var(--debt-ink);font-variant-numeric:tabular-nums}
 .book-head>.entry-open{display:none}
 /* SO-GON-06 sửa đổi 4/12/2026: "Hiện/Ẩn con trỏ" nằm thẳng trong menu ⋯, cỡ như nút Lịch sử. */
 .page-more-menu .presence-toggle{min-height:40px;padding:0 14px;font-size:15px;text-align:left}
@@ -99,7 +99,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
    cần dấu "=". Dấu chỉ để nhìn: chữ thay thế rỗng nên trình đọc màn hình đọc như cũ. */
 .month-stats .month-charges b::before{content:"+ " / "";color:var(--ink-2)}.month-stats .month-received b::before{content:"− " / "";color:var(--ink-2)}
 .month-stats .month-prior{grid-row:1;border-bottom:1px solid #eef0f3}.month-stats .month-charges{grid-row:2}.month-stats .month-received{grid-row:3;border-top:1px solid #eef0f3}
-.month-stats .month-end{grid-row:4;border-top:2px solid var(--ink-2);margin-top:4px}.month-stats b{font-size:16px;font-weight:400;color:var(--ink);white-space:nowrap}.month-stats .month-end{font-size:15px;font-weight:700;color:#0d366b}.month-stats .month-end b{font-size:22px;font-weight:800;color:#0d366b}
+.month-stats .month-end{grid-row:4;border-top:2px solid var(--ink-2);margin-top:4px}.month-stats b{font-size:16px;font-weight:400;color:var(--ink);white-space:nowrap}.month-stats .month-end{font-size:15px;font-weight:700;color:var(--debt-ink)}.month-stats .month-end b{font-size:18px;font-weight:700;color:var(--debt-ink)}
 /* CHUAN-GIAO-DIEN-01: số 0 và ô chưa có số chữ nhạt như mọi ô tiền, kể cả còn nợ cuối tháng và còn nợ hiện tại (người dùng chốt 18/12/2026). */
 .month-stats b.cn-money:is(.is-zero,.is-blank),.head-item.total .cn-money:is(.is-zero,.is-blank){color:var(--ink-3);font-weight:400}
 .month-missing{height:26px;min-width:0;padding:0 8px;border:1px solid #f0d9ae;border-radius:13px;background:var(--warning-soft);color:#6b4000;font:600 13px "Segoe UI",sans-serif;white-space:nowrap;cursor:pointer}.month-charges b{margin-left:auto}
@@ -215,7 +215,7 @@ body{margin:0;padding-left:76px;background:var(--line-soft);color:var(--ink);fon
 /* Còn nợ cuối tháng: nhãn và số cùng một hàng như ba dòng trên, không bẻ số xuống dòng dưới (góp ý 6/11/2026). Cột 420px đủ cho số hàng chục tỷ; thiếu chỗ thật mới xuống dòng. */
 .month-stats{flex-basis:420px;grid-template-rows:32px 32px 32px minmax(44px,auto)}
 .month-stats .month-end{flex-wrap:wrap;white-space:nowrap;gap:0 12px;font-size:14px}
-/* SO-GON-08 gói 6: số còn nợ cuối tháng 22px (thang chữ của DESIGN.md, đặt ở dòng .month-end b phía trên), là số nổi nhất màn. */
+/* SO-DOI-SOAT-01: số nổi nhất màn là Còn nợ hiện tại ở đầu sổ (22px); còn nợ cuối tháng đang xem 18px, như trên điện thoại. */
 .month-stats .month-end b{margin-left:auto}
 /* Phông rộng hơn Segoe UI (DejaVu Sans của Ubuntu: nhãn và số hàng chục tỷ cần 372px, ô 420px chỉ có 357px) thì khối
    rộng theo nội dung, không hẹp hơn 420px, thay vì bẻ số xuống dòng. Segoe UI cần 313px nên vẫn đúng 420px. */

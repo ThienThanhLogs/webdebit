@@ -22,21 +22,19 @@ const book = world => {
     trip(33, '04', 'DEMU1000003', { unit_price_vnd: null, amount_vnd: null, is_missing_price: true })];
 };
 const row = (page, id) => page.locator(`tr[data-row="trip-${id}"]`);
-const box = page => page.locator('#cong-thuc-o');
 const amount = (page, id) => row(page, id).locator('td.trip-amount');
-// Chữ đang thấy: bỏ tên ô chỉ dành cho trình đọc màn hình.
+// Công thức đang hiện trên thanh; null khi chưa chọn ô nào.
 const shown = page => page.evaluate(() => {
   const el = document.querySelector('#cong-thuc-o');
-  if (!el || el.hidden) return null;
-  const copy = el.cloneNode(true);
-  for (const node of copy.querySelectorAll('.calc-name')) node.remove();
-  return copy.textContent;
+  return !el || el.hidden ? null : el.innerText;
 });
+const cellName = page => page.locator('.calc-cell').textContent();
 
 test('Bấm Thành tiền, VAT, DV hải quan: công thức một dòng, ô nguồn viền cùng màu với số của nó', async () => withPage(async ({ page }) => {
   await amount(page, 31).click({ position: { x: 12, y: 10 } });
-  assert.equal(await shown(page), '= 7.000.000 + 13.000.000 + 1.000.000 + 1.680.000');
-  assert.equal(await box(page).textContent(), '= DV hải quan 7.000.000 + Nội địa 13.000.000 + Phí phát sinh 1.000.000 + VAT 1.680.000');
+  // Tên từng khoản hiện thành chữ, không chỉ phân biệt bằng màu (SO-DOI-SOAT-01).
+  assert.equal(await shown(page), '= DV hải quan 7.000.000 + Nội địa 13.000.000 + Phí phát sinh 1.000.000 + VAT 1.680.000');
+  assert.equal(await cellName(page), 'Thành tiền DEMU1000001');
   // Đúng bốn ô được viền, mỗi ô cùng màu với số của nó trong công thức; ô đang chọn khác màu với mọi ô nguồn.
   const pairs = await page.evaluate(() => {
     const row = document.querySelector('tr[data-row="trip-31"]');
@@ -46,26 +44,24 @@ test('Bấm Thành tiền, VAT, DV hải quan: công thức một dòng, ô ngu�
   });
   assert.deepEqual(pairs.cells, pairs.numbers);
   assert.equal(new Set([...pairs.cells.map(([, color]) => color), pairs.own]).size, 5);
-  // Khung nằm ngay dưới ô, thẳng mép phải.
-  const placed = async td => {
-    const [cell, frame] = [await td.boundingBox(), await box(page).boundingBox()];
-    assert.ok(Math.abs(cell.x + cell.width - frame.x - frame.width) < 1, 'thẳng mép phải ô');
-    assert.ok(frame.y >= cell.y + cell.height && frame.y < cell.y + cell.height + 6, 'ngay dưới ô');
-    assert.ok(frame.height < 40, 'một dòng');
+  // Thanh đứng yên trên tiêu đề cột: chọn ô nào bảng cũng không nhảy và không dòng nào bị che.
+  const placed = async () => {
+    const [line, head, first] = [await page.locator('.calc-bar').boundingBox(), await page.locator('.ledger-head').boundingBox(),
+      await page.locator('.trip-list tr[data-row]').first().boundingBox()];
+    assert.ok(line.height <= 33 && line.y + line.height <= head.y + 1 && head.y + head.height <= first.y + 1, JSON.stringify({ line, head, first }));
+    return first.y;
   };
-  await placed(amount(page, 31));
+  const top = await placed();
 
   await row(page, 31).locator('td.vat').click();
-  assert.equal(await shown(page), '= (7.000.000 + 13.000.000 + 1.000.000) × 8%');
+  assert.equal(await shown(page), '= (DV hải quan 7.000.000 + Nội địa 13.000.000 + Phí phát sinh 1.000.000) × 8%');
   await row(page, 31).locator('td.price-part.calc').click();
-  assert.equal(await shown(page), '= 40.000.000 − 20.000.000 − 13.000.000');
+  assert.equal(await shown(page), '= Giá trọn gói 40.000.000 − Cước tàu 20.000.000 − Nội địa 13.000.000');
   assert.equal(await page.locator('td.calc-on').count(), 1);
   // Chuyến chưa nhập cước tàu: lấy Giá trọn gói. Chuyến chưa giá: ô trống, không bấm được.
   await amount(page, 32).click({ position: { x: 12, y: 10 } });
-  assert.equal(await shown(page), '= 40.000.000 + 3.200.000');
-  await placed(amount(page, 32));
-  await amount(page, 31).click({ position: { x: 12, y: 10 } });
-  await placed(amount(page, 31));   // công thức dài mở sau công thức ngắn: không xuống dòng theo vị trí lần trước
+  assert.equal(await shown(page), '= Giá trọn gói 40.000.000 + VAT 3.200.000');
+  assert.equal(await placed(), top);
   assert.equal(await row(page, 33).locator('td.calc').count(), 0);
   // Bấm chỗ khác thì đóng, không còn ô nào viền; không có lệnh nào được gửi.
   await page.locator('.trip-card h2, .trip-card h3').first().click();
@@ -76,14 +72,14 @@ test('Bấm Thành tiền, VAT, DV hải quan: công thức một dòng, ô ngu�
 test('Bàn phím: mũi tên lên xuống đổi công thức theo ô, Esc đóng, Enter mở lại', async () => withPage(async ({ page }) => {
   await amount(page, 31).click({ position: { x: 12, y: 10 } });
   await page.keyboard.press('ArrowDown');
-  assert.equal(await shown(page), '= 40.000.000 + 3.200.000');
+  assert.equal(await shown(page), '= Giá trọn gói 40.000.000 + VAT 3.200.000');
   assert.equal(await amount(page, 32).getAttribute('aria-describedby'), 'cong-thuc-o');
   await page.keyboard.press('Escape');
   assert.equal(await shown(page), null);
   await page.keyboard.press('Enter');
-  assert.equal(await shown(page), '= 40.000.000 + 3.200.000');
+  assert.equal(await shown(page), '= Giá trọn gói 40.000.000 + VAT 3.200.000');
   await page.keyboard.press('ArrowUp');
-  assert.equal(await shown(page), '= 7.000.000 + 13.000.000 + 1.000.000 + 1.680.000');
+  assert.equal(await shown(page), '= DV hải quan 7.000.000 + Nội địa 13.000.000 + Phí phát sinh 1.000.000 + VAT 1.680.000');
   // Tab tới nút ⋯ của dòng: công thức đóng, nút dùng như trước.
   await page.keyboard.press('Tab');
   assert.equal(await shown(page), null);

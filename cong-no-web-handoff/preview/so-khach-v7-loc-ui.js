@@ -135,6 +135,7 @@
       // Dòng ở tháng khác: sổ vẽ lại sang tháng đó (thanh này cũng dựng lại), rồi mới cuộn. Tháng đang xem còn ô gõ dở thì đứng yên.
       const moved = month !== shown;
       if (moved && !ctx.goMonth(month)) return;
+      if (key.startsWith('phieu-')) ctx.openPays();
       rowOf(key)?.scrollIntoView({ block: 'center' });
       if (moved) root.querySelector('.loc-bar .loc-next')?.focus({ preventScroll: true });
     };

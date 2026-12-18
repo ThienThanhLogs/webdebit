@@ -34,6 +34,7 @@
       <p class="entry-note entry-from" hidden></p>
       <p class="entry-note entry-kept" hidden>Nháp chưa ghi</p>
       <label class="entry-field"><span>Ngày trả</span><span class="entry-date"><input class="receipt-date" aria-label="Ngày trả" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" class="entry-today">Hôm nay</button></span></label>
+      <span class="entry-month-hint" role="status"></span>
       <span class="cell-error receipt-date-error" role="status"></span>
       <label class="entry-unknown"><input type="checkbox" class="receipt-unknown"> Không rõ ngày trả</label>
       <label class="entry-field entry-month" hidden><span>Tháng khách trả</span><select class="receipt-month" aria-label="Tháng khách trả"></select></label>
@@ -61,7 +62,7 @@
   let kept = false;
   const hasDraft = () => [...drawer.querySelectorAll('.receipt-date,.receipt-amount,.receipt-reference')].some(box => box.value.trim())
     || $('.receipt-unknown').checked || $('.receipt-method').value !== methods[0] || (ctx.imageEntryCount?.(KEY) ?? 0) > 0;
-  const paintDraft = () => { if (drawer?.firstChild) $('.entry-clear').hidden = Boolean(own) || !hasDraft(); };
+  const paintDraft = () => { if (drawer?.firstChild) { $('.entry-clear').hidden = Boolean(own) || !hasDraft(); paintMonthHint(); } };
   function showStep(next) {
     step = next;
     $('.entry-form').hidden = next !== 'form';
@@ -226,6 +227,12 @@
     $('.receipt-month-error').textContent = '';
     paintSymbolicHint();
   }
+  const paintMonthHint = () => {   // SO-DOI-SOAT-01: phiếu vào sổ theo tháng của ngày trả; khác tháng đang xem thì nói ngay dưới ô ngày
+    const shown = ctx.snapshot && ctx.shownMonthKey(ctx.snapshot);
+    let key = $('.receipt-month').value;
+    if (!$('.receipt-unknown').checked) try { key = monthKey(model.parseCellEdit('event_date', $('.receipt-date').value, null)); } catch { /* ngày đang gõ dở */ }
+    $('.entry-month-hint').textContent = key && shown && key !== shown ? `Phiếu vào T${monthLabel(key)}, đang xem T${monthLabel(shown)}` : '';
+  };
   const paintSymbolicHint = () => {
     const month = $('.receipt-unknown').checked && $('.receipt-month').value;
     $('.entry-symbolic-hint').textContent = month ? `Ghi ngày ${dateText(CongNoFormat.symbolicDate(month, ctx.todayIso()))} (ngày tượng trưng).` : '';
@@ -415,6 +422,7 @@
     const row = root.querySelector(`td.receipt[data-pid="${CSS.escape(highlightPid)}"][data-field="date"]`)?.closest('tr');
     if (!row) return;
     highlightPid = null;
+    ctx.openPays();
     row.classList.add('just-saved');
     row.scrollIntoView({ block: 'center' });
     setTimeout(() => row.classList.remove('just-saved'), 3000);
@@ -459,7 +467,7 @@
       const button = event.target.closest('button');
       if (!button || button.disabled) return;
       if (button.matches('.entry-close')) close();
-      else if (button.matches('.entry-today')) { $('.receipt-date').value = dateText(ctx.todayIso()); $('.receipt-amount').focus(); }
+      else if (button.matches('.entry-today')) { $('.receipt-date').value = dateText(ctx.todayIso()); $('.receipt-date-error').textContent = ''; paintDraft(); $('.receipt-amount').focus(); }
       else if (button.matches('.entry-next')) await next();
       else if (button.matches('.entry-clear') && !own) { ctx.imageEntryClear?.(KEY); resetForm(); paintImages(); $('.receipt-date').focus(); }
       else if (button.matches('.entry-paste-open')) { showStep('paste'); paintPaste(); $('.paste-receipts').focus(); }

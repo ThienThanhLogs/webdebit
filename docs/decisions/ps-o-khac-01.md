@@ -26,6 +26,10 @@ Thay cách hiện ở mục 1, 2, 3 và 5. Mục 4 và 6, lệnh ghi và luật 
 5. Thanh việc có dấu góc nhỏ làm chú giải và nút **Xem danh sách** (khi từ hai cont): bảng mọi câu của sổ, kể cả tháng khác, trả lời từng dòng tại chỗ. Trả lời xong danh sách còn mở, con trỏ sang dòng kế chứ không vào nút; hết câu thì tự đóng. "Đến cont tiếp" giữ như cũ.
 6. Màn thấp mà dòng nằm giữa thì hộp mở sang trái ô, không cắt mất hàng nút. Điện thoại vẫn chỉ xem: không có dấu góc, không có danh sách.
 
+### Sửa đổi 19/12/2026: tiêu điểm vào hộp
+
+Hộp vừa mở (bấm ô, "Đến cont", hay từ Việc cần làm) thì tiêu điểm ở chính hộp, không ở nút chính nữa; Enter, phím cách không bấm nút nào ([SO-DOI-SOAT-01](so-doi-soat-01.md) mục 5).
+
 ### Sửa đổi lượt hai 17/12/2026: số chưa tính khách hiện thẳng, chữ nhạt
 
 Sổ chưa có phụ phí nào ở chuyến đó mà bảng chi phí có đúng một khoản rõ số tiền: ô Khác ghi luôn số đó bằng chữ nhạt, thay dấu "–" ở mục 1 trên. Dấu góc, chú thích và hộp trả lời giữ nguyên.

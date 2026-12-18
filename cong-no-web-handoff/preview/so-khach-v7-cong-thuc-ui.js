@@ -1,6 +1,6 @@
 /* Sổ khách V7 bản live — công thức của ô máy tính, như Excel (CONG-THUC-O-01, specs/v7-cong-thuc-o.md). Bấm (hay đi bàn phím tới) ô
- * Thành tiền, VAT hoặc DV hải quan: công thức một dòng hiện ngay dưới ô, mỗi số một màu và ô cùng hàng mà số đó lấy từ đó viền cùng
- * màu. Chỉ để xem: không sửa, không gửi lệnh. Số lấy từ model.cellFormula, hàm đó chỉ trả khi cộng lại đúng bằng số đang hiện. */
+ * Thành tiền, VAT hoặc DV hải quan: thanh công thức ngay trên tiêu đề cột ghi tên và số từng khoản (SO-DOI-SOAT-01, trước đó là khung
+ * nổi dưới ô), mỗi khoản một màu và ô cùng hàng mà số đó lấy từ đó viền cùng màu. Chỉ để xem: không sửa, không gửi lệnh. Số lấy từ model.cellFormula, hàm đó chỉ trả khi cộng lại đúng bằng số đang hiện. */
 (window.SoKhachV7LiveParts ??= {}).formula = ctx => {
   'use strict';
   const { root, model, escape, feeTypeName } = ctx;
@@ -9,10 +9,31 @@
   const SOURCES = { price: 'td.unit-price', customs: CELLS.customs, other: 'td.fee-other', vat: CELLS.vat };
   const nameOf = key => ({ ...model.PART_NAMES, price: ctx.shownCols.includes('customs') ? model.PACKAGE_PRICE : 'Đơn giá', other: 'Khác', vat: 'VAT' })[key] ?? feeTypeName(key);
   const COLORS = 6;
-  let box = null, open = null;
+  const TITLES = { customs: model.PART_NAMES.customs, vat: 'VAT', amount: 'Thành tiền' };
+  let bar = null, box = null, open = null;
+
+  // Thanh dựng lại theo mỗi lần vẽ, đứng ngay trước tiêu đề cột để dính cùng nó.
+  function mountBar() {
+    open = null;
+    bar = box = null;
+    const head = root.querySelector?.('.trip-card')?.querySelector('.trip-head-scroll,.ledger-head');
+    if (!head) return;
+    bar = document.createElement('div');
+    bar.className = 'calc-bar';
+    bar.innerHTML = '<div class="calc-line"><span class="calc-fx" aria-hidden="true">ƒx</span><span class="calc-cell"></span>'
+      + '<span class="calc-hint">Chọn ô Thành tiền để xem cách tính</span><span class="calc-box" id="cong-thuc-o" hidden></span></div>';
+    box = bar.querySelector('.calc-box');
+    head.before(bar);
+  }
+  function paintBar(title) {
+    bar.classList.toggle('is-on', Boolean(title));
+    bar.querySelector('.calc-cell').textContent = title;
+    bar.querySelector('.calc-hint').hidden = Boolean(title);
+    box.hidden = !title;
+  }
 
   function formulaAfterRender() {
-    hide();
+    mountBar();
     for (const row of root.querySelectorAll?.('.trip-list tr[data-row]') ?? []) {
       for (const selector of Object.values(CELLS)) {
         const td = row.querySelector(selector);
@@ -23,25 +44,21 @@
       }
     }
   }
+  const kindOf = td => Object.keys(CELLS).find(key => td.matches(CELLS[key]));
   function formulaOf(td) {
     const info = ctx.feeTarget?.(td.closest('tr[data-row]').dataset.row.replace('-', ':'));
-    const name = Object.keys(CELLS).find(key => td.matches(CELLS[key]));
+    const name = kindOf(td);
     return info && model.cellFormula(name, info, { shownFeeIds: ctx.shownFeeIds, shownCols: ctx.shownCols, oceanId: ctx.oceanId,
       vatBase: model.vatAt(ctx.snapshot?.vat, String(info.row.month ?? '').slice(0, 7)), feeTypes: ctx.feeTypes });
   }
   function show(td) {
     hide();
+    if (!bar) return;
     const row = td.closest('tr[data-row]');
     const found = formulaOf(td);
     const keys = found ? [...new Set(found.terms.map(term => term.key))] : [];
     const color = key => `calc-${keys.indexOf(key) % COLORS + 1}`;
     for (const key of keys) row.querySelector(SOURCES[key] ?? `td[data-fee-type="${key}"]`)?.classList.add('calc-src', color(key));
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'cong-thuc-o';
-      box.className = 'calc-box';
-      document.body.append(box);
-    }
     const sum = (found?.terms ?? []).map((term, index) => {
       const minus = term.vnd < 0n;
       return `${index ? (minus ? ' − ' : ' + ') : minus ? '−' : ''}<b class="${color(term.key)}"><span class="calc-name">${escape(nameOf(term.key))} </span>${model.formatVnd(minus ? -term.vnd : term.vnd)}</b>`;
@@ -51,7 +68,7 @@
     td.classList.add('calc-on');
     td.setAttribute('aria-describedby', box.id);
     open = td;
-    place();
+    paintBar(`${TITLES[kindOf(td)]} ${row.cells[1].firstChild?.textContent.trim() ?? ''}`.trim());
   }
   function hide() {
     if (!open) return;
@@ -61,20 +78,8 @@
       td.classList.remove('calc-src', ...Array.from({ length: COLORS }, (_, index) => `calc-${index + 1}`));
     }
     open = null;
-    box.hidden = true;
+    paintBar('');
   }
-  // Ngay dưới ô, thẳng mép phải; sát đáy màn thì lên trên. Cuộn tới khi ô khuất (sau hàng tiêu đề dính) thì ẩn, cuộn lại thì hiện.
-  function place() {
-    if (!open) return;
-    const at = open.getBoundingClientRect();   // khung rộng theo chữ (max-content), không theo vị trí cũ
-    const seen = document.elementFromPoint(at.left + 4, at.top + at.height / 2);
-    box.hidden = !(seen && open.contains(seen));
-    if (box.hidden) return;
-    const below = at.bottom + 3;
-    box.style.left = `${Math.max(8, Math.min(at.right, innerWidth - 8) - box.offsetWidth)}px`;
-    box.style.top = `${below + box.offsetHeight > innerHeight ? at.top - box.offsetHeight - 3 : below}px`;
-  }
-
   root.addEventListener('click', event => {
     const td = event.target.closest('td.calc');
     if (td && !event.target.closest('button')) show(td);
@@ -89,9 +94,5 @@
     if (event.key === 'Escape' && open) { event.preventDefault(); hide(); }
     else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); show(event.target); }
   });
-  if (typeof window.addEventListener === 'function') {
-    window.addEventListener('scroll', place, { capture: true, passive: true });
-    window.addEventListener('resize', place);
-  }
   Object.assign(ctx, { formulaAfterRender });
 };

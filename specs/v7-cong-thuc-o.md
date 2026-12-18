@@ -7,7 +7,7 @@ Trạng thái: ĐÃ CHỐT mục đích và cách hiện (người dùng, 17/12/
 Người lập sổ quen Excel: thấy một số lạ thì bấm vào ô xem công thức. Trên web chỉ thấy kết quả, phải tự cộng nhẩm các cột.
 
 1. Bấm ô Thành tiền, VAT 8% hoặc DV hải quan của một chuyến (hay đi bàn phím tới ô đó).
-2. Công thức một dòng hiện ngay dưới ô; các ô tham gia trên cùng hàng viền đúng màu của số trong công thức.
+2. Công thức một dòng hiện trên thanh ngay trên tiêu đề cột, kèm tên khoản ([SO-DOI-SOAT-01](../docs/decisions/so-doi-soat-01.md)); các ô tham gia trên cùng hàng viền đúng màu của số trong công thức.
 3. Bấm ô khác, mũi tên lên xuống: công thức đổi theo ô. Bấm chỗ khác hoặc Esc: đóng.
 
 ## Đối chiếu dữ liệu và code hiện có
@@ -25,8 +25,8 @@ Dùng lại `ctx.feeTarget` (chuyến và dòng sổ gốc), `model.feeCells`, `
 - Phần chịu VAT theo mốc VAT của tháng: trên đơn giá, hoặc cả chuyến trừ Bảo hiểm và Cước tàu trả hộ (cùng điều kiện với `sokhach._vat_exempt`). Bảo hiểm nằm trong ô Khác thì hiện thành một số trừ riêng.
 - Cộng lại không đúng bằng số máy chủ trả thì không hiện công thức.
 - Ô trống, "chưa có giá", "chờ kiểm", đang lưu: không bấm được.
-- Khung không bắt chuột: kéo chọn vùng để chép và bấm hàng dưới như cũ. Nút ⋯ như cũ.
-- Cuộn thì khung đi theo ô, ô khuất thì ẩn. Sổ vẽ lại thì đóng.
+- Thanh không che dòng nào: kéo chọn vùng để chép như cũ. Nút ⋯ như cũ.
+- Cuộn thì thanh dính cùng tiêu đề cột. Sổ vẽ lại thì về trống, ô còn tiêu điểm bằng bàn phím thì hiện lại.
 
 ## Tiêu chí nghiệm thu
 

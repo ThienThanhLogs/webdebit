@@ -30,7 +30,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 #customer-list a{scroll-margin-top:32px}#customer-list a.is-active{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:-2px}
 #customer-list a[aria-current=page]{font-weight:600}
 #customer-list .customer-group{position:sticky;top:0;padding:4px 10px;background:var(--accent-soft);color:var(--ink);font-size:14px;font-weight:600;border-bottom:1px solid var(--line)}
-.head-item{display:flex;flex-direction:column;min-width:0}.head-item span{color:var(--ink-2);font-size:14px}.head-item strong{font-size:16px}.head-item.total{flex:none;margin-left:auto;align-items:flex-end;line-height:1.2;white-space:nowrap}.head-item.total strong{font-size:18px;color:var(--ink)}
+.head-item{display:flex;flex-direction:column;min-width:0}.head-item>span{color:var(--ink-2);font-size:14px}.head-item strong{font-size:16px}.head-item.total{flex:none;margin-left:auto;align-items:flex-end;line-height:1.2;white-space:nowrap}.head-item.total strong{font-size:18px;color:var(--ink)}
 .layout{display:flex;gap:12px;align-items:flex-start;max-width:1696px;margin:0 auto}
 .ledger-book{width:1696px;flex:0 0 1696px}
 .ledger-book section{scroll-margin-top:calc(var(--banner) + var(--bar) + var(--head) + var(--chips) + var(--cols))}
@@ -203,7 +203,7 @@ body{margin:0;background:var(--col-head);color:var(--ink);font:14px/1.35 "Segoe 
 .entry-unknown{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;cursor:pointer}
 .entry-unknown input{width:20px;height:20px;margin:0}
 .entry-field[hidden]{display:none}.entry-date input:disabled{opacity:.55}
-.entry-symbolic-hint{font-size:15px;font-weight:600}.entry-symbolic-hint:empty{display:none}
+.entry-symbolic-hint{font-size:15px;font-weight:600}.entry-symbolic-hint:empty,.entry-month-hint:empty{display:none}.entry-month-hint{align-self:flex-start;padding:4px 10px;border-radius:var(--radius-control);background:var(--warning-soft);color:var(--warning);font-size:14px;font-weight:600}
 /* PHIEU-WEB-01 mục 2: một lần chuyển chia nhiều sổ (khung split-drawer, cùng mẫu khung Ghi phiếu thu). */
 .split-caption{margin-top:12px;font-size:15px;font-weight:700}
 .split-row{display:grid;grid-template-columns:1fr auto;align-items:end;gap:0 8px}.split-row .cell-error{grid-column:1/-1}

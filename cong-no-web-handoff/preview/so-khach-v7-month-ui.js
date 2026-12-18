@@ -159,6 +159,17 @@
       + `${feeTotalCells}${num(fmt(totals.chargesVnd), 'amount-total')}</tr><tr class="spacer"><td colspan="${columns.count()}"></td></tr>`;
   }
 
+  // SO-DOI-SOAT-01: màn tới 1100px danh sách phiếu nằm trên bảng chuyến, đẩy chuyến ra khỏi màn: thu gọn sẵn còn số phiếu, tổng tiền ở
+  // dòng Khách trả ngay trên. Máy tính có hai cột nên nút này ẩn và danh sách luôn mở (so-khach-v7-kieu-bang.css).
+  let paysOpen = false;
+  const foldButton = count => `<button type="button" class="pay-fold" aria-expanded="${paysOpen}">${count ? `${count} phiếu` : 'Phiếu đã hủy'}</button>`;
+  function setPays(open) {
+    paysOpen = open;
+    root.querySelector('.pay-block')?.classList.toggle('is-folded', !open);
+    root.querySelector('.pay-fold')?.setAttribute('aria-expanded', String(open));
+  }
+  const openPays = () => setPays(true);
+
   function monthSection(item, { data, active, openKey, machineLocks, historical, outgoing }) {
     const key = monthKey(item.month);
     const legacyRows = historical.get(key) ?? [];
@@ -188,8 +199,8 @@
     const pays = payRows(key, { legacy, receipts });
     // SK-G5 (audit 25/11/2026): tháng chưa có phiếu nói một lần, đúng chỗ của "· 3 phiếu"; dòng dưới chỉ còn phiếu đã hủy, nếu có.
     const payCount = legacy.filter(line => line.receipt).length + receipts.filter(row => row.voided_by_event == null).length;
-    const payBlock = `<tr class="month-pay"><td colspan="${columns.count()}"><div class="pay-block">`
-      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count"><i class="ph-dot">· </i>${payCount ? `${payCount} phiếu` : 'chưa có phiếu'}</span></div>`
+    const payBlock = `<tr class="month-pay"><td colspan="${columns.count()}"><div class="pay-block${pays && !paysOpen ? ' is-folded' : ''}">`
+      + `<div class="pay-head">Khách trả trong tháng <span class="pay-count"><i class="ph-dot">· </i>${payCount ? `${payCount} phiếu` : 'chưa có phiếu'}</span>${pays ? foldButton(payCount) : ''}</div>`
       + `<table class="ledger-inner pay-list${pays ? '' : ' empty'}" aria-label="Tiền khách trả tháng ${monthLabel(key)}">`
       + '<colgroup><col class="pay-date-col"><col class="pay-method-col"><col class="pay-amount-col"><col class="pay-ref-col"><col class="pay-alloc-col"><col class="pay-act-col"></colgroup>'
       // SO-GON-08 (25): tiêu đề cột nói một lần cho cả bảng, dòng phiếu không lặp chữ "Trừ nợ".
@@ -207,11 +218,13 @@
     const heading = `<h3>Chuyến trong tháng <span><i class="ph-dot">· </i>${sttBase + web} chuyến</span>${order}</h3>`;
     // SO-GON-07: tháng hiện tại hiện đủ cột phụ phí riêng, tháng cũ ẩn cột trống; bấm nút thì mọi tháng theo lựa chọn đó tới khi tải lại.
     // Nút ghi số cột sẽ ẩn/hiện để người dùng biết bảng đang thiếu cột nào.
-    const feeToggle = !ctx.feeEmpty ? ''
+    // Kiểu Đối soát không vẽ cột phí nào nên hai nút về cột phí cũng ẩn (SO-DOI-SOAT-01).
+    const recon = ctx.reconOn();
+    const feeToggle = !ctx.feeEmpty || recon ? ''
       : `<button type="button" class="fee-cols-toggle" aria-pressed="${ctx.feeShowAll}">${ctx.feeShowAll ? `Ẩn ${ctx.feeEmpty} cột phí trống` : `Hiện ${ctx.feeEmpty} cột phí trống`}</button>`;
     // COT-PHU-PHI-03: "+ Cột phí" thêm cột cho sổ này (so-khach-v7-cot-phi-ui.js).
-    const feeAdd = ctx.feeColumnAdd?.() ?? '';
-    const toolbar = `<div class="trip-toolbar">${heading}${feeToggle}${feeAdd}<div class="trip-tools"></div></div>`;
+    const feeAdd = recon ? '' : ctx.feeColumnAdd?.() ?? '';
+    const toolbar = `<div class="trip-toolbar">${heading}${ctx.viewButtons()}${feeToggle}${feeAdd}<div class="trip-tools"></div></div>`;
     const body = `${payBlock}<tr class="month-body"><td class="trip-side" colspan="${columns.trip()}">`
       + `<table class="ledger-inner trip-list${columns.shipper() ? '' : ' no-shipper'}"><colgroup>${columns.tags(0, columns.trip())}</colgroup>`
       + `<tbody>${tripRows}</tbody></table></td></tr>`;
@@ -300,7 +313,8 @@
     const book = { data, active, openKey, machineLocks, historical, outgoing };
     // Chỉ vẽ tháng đang xem (SO-GON-05).
     return { sections: groups.filter(item => monthKey(item.month) === open).map(item => monthSection(item, book)).join(''),
-      chips: `<nav class="month-chips" aria-label="Các tháng của sổ">${monthStrip(groups, data, open)}</nav>` };
+      chips: `<nav class="month-chips" aria-label="Các tháng của sổ">${monthStrip(groups, data, open)}${open === openKey || !groups.some(item => monthKey(item.month) === openKey) ? ''
+        : `<button type="button" class="month-now" data-month="${escape(openKey)}" title="Về tháng hiện tại, T${monthLabel(openKey)}">Tháng này</button>`}</nav>` };
   }
 
   // ---- Chip tháng, tháng đang xem ----
@@ -351,9 +365,11 @@
     if (event.target.closest('.fee-cols-toggle')) { ctx.toggleFeeColumns(); return; }
     const missing = event.target.closest('.month-missing');
     if (missing) { ctx.showLoc('thieu-gia'); return; }
+    const fold = event.target.closest('.pay-fold');
+    if (fold) { setPays(fold.getAttribute('aria-expanded') !== 'true'); return; }
     const year = event.target.closest('.month-year');
     if (year) { toggleYear(year); return; }
-    const chip = event.target.closest('.month-chip');
+    const chip = event.target.closest('.month-chip,.month-now');
     if (!chip) return;
     event.preventDefault();
     const key = chip.dataset.month;
@@ -387,5 +403,5 @@
   // Tháng đang xem có phải tháng hiện tại (giờ VN của server) không: tháng hiện tại hiện đủ cột phí, tháng cũ ẩn cột trống (SO-GON-07).
   const shownMonthCurrent = data => data.status === 'active' && shownMonthKey(data) === (monthKey(data.today_month) || liveOpenMonth);
 
-  Object.assign(ctx, { monthSections, monthsAfterRender, showMonth, goMonth, shownMonthKey, shownMonthCurrent });
+  Object.assign(ctx, { monthSections, monthsAfterRender, showMonth, goMonth, shownMonthKey, shownMonthCurrent, openPays });
 };
