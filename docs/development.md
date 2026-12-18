@@ -27,7 +27,7 @@ Từ 29/10/2026, để giảm PR lỗi thời và conflict khi nhiều người/
 2. **Merge qua hàng đợi** (từ 25/11/2026, [`MERGE-QUEUE-01`](decisions/merge-queue-01.md)): PR xanh thì `gh pr merge <số>` (không thêm `--squash`: hàng đợi tự squash; hoặc *Merge when ready*) đưa vào merge queue; PR chưa xanh thì `gh pr merge <số> --auto` để tự vào hàng khi xanh; hàng đợi tự ghép lên `main` mới nhất và chạy lại CI, không cần update-branch. Conflict văn bản thì gộp `origin/main` ở máy. Repo chỉ cho **squash merge**, lịch sử `main` thẳng; required check duy nhất là `ci-ok` ([CI](#ci-trên-runner-github)). PR xếp chồng: retarget PR con về `main` trước khi merge PR cha, rồi rebase PR con.
 3. **Quyết định** ghi trong đúng file `docs/decisions/<id>.md` của nó; quyết định mới tạo file mới và thêm một dòng vào bảng của [`decisions.md`](decisions.md). Hai PR sửa hai quyết định khác nhau không còn đụng nhau.
 4. **Triển khai app không cần PR tài liệu riêng.** Merge vào `main` là tự triển khai lên `hao`; bằng chứng là lượt `Deploy hao` (bảng *Tóm tắt triển khai*: kết quả, SHA trước/sau, commit trong đợt) và tab *Environments → hao* trên GitHub. Trong PR của tính năng, file quyết định ghi "triển khai tự động khi merge qua `Deploy hao`", không ghi trước "ĐÃ TRIỂN KHAI". Lượt đỏ thì sửa và báo lại, không ghi là đã triển khai.
-5. **Triển khai tay** (gate SQL/migration/loader dừng `Deploy hao`; từ 29/10/2026 Claude tự chạy phần SQL/migration theo [`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md), từ 22/11/2026 cả loader/nạp dữ liệu theo [`TU-LAM-01`](decisions/tu-lam-01.md)): nhật ký mỗi đợt là một file mới trong [`docs/deploys/`](deploys/README.md), không chèn thêm mục vào [runbook](v7-deploy-runbook.md); runbook chỉ giữ quy trình. Đợt đó cập nhật trạng thái trong file quyết định liên quan ở cùng PR. Trong lúc `main` có migration chưa chạy trên `hao`, mọi lượt `Deploy hao` sau đó cũng dừng ở bước kiểm diff (so với bản đang chạy) cho tới đợt triển khai tay.
+5. **Triển khai tay** (gate SQL/migration/loader dừng `Deploy hao`; từ 29/10/2026 Claude tự chạy phần SQL/migration theo [`DEPLOY-CLAUDE-01`](decisions/deploy-claude-01.md), từ 22/11/2026 cả loader/nạp dữ liệu theo [`TU-LAM-01`](decisions/tu-lam-01.md)): nhật ký mỗi đợt là một file mới trong [`docs/deploys/`](deploys/README.md), không chèn thêm mục vào [runbook](v7-deploy-runbook.md); runbook chỉ giữ quy trình. Đợt đó cập nhật trạng thái trong file quyết định liên quan ở cùng PR. **Gom nhật ký** (từ 18/12/2026; 8–17/12 có 25 trên 179 PR chỉ để ghi nhật ký, mỗi PR một lượt CI và hàng đợi): phiên còn việc kế tiếp (việc mới, PR sửa sau triển khai) thì commit nhật ký vào nhánh của việc đó; chỉ khi phiên hết việc mới mở PR nhật ký riêng, và một PR gom mọi file nhật ký phiên đó còn chưa merge. Trong lúc `main` có migration chưa chạy trên `hao`, mọi lượt `Deploy hao` sau đó cũng dừng ở bước kiểm diff (so với bản đang chạy) cho tới đợt triển khai tay.
 
 ### Nhiều phiên Claude Code cùng lúc
 
@@ -99,6 +99,15 @@ câu của API (mã `error` của API), hay câu theo mã HTTP khi proxy trả t
 `response.ok`; `messageOf(error, fallback)` đổi lỗi gốc của trình duyệt ("Failed to fetch", "Load failed" của Safari, JSON
 hỏng) thành câu tiếng Việt ở `catch`. Không hiện `error.message` của fetch thẳng lên màn. Lệnh ghi tiền có khóa chống trùng
 giữ đường riêng ("chưa rõ đã ghi"), không đi qua module này.
+
+## Sửa bot hỏi đáp khi trả lời sai
+
+Đặt ra 18/12/2026: 8–17/12 có 35 PR `ZALO-BOT-01`, phần lớn vá từng câu sai bằng lời dặn. Các câu kể danh sách, đếm, cộng sai được vá lần lượt (PR 1031, 1032, 1037, 1038, 1039) rồi mới tới cách gốc ở PR 1040: máy in danh sách, model chỉ chọn. Lời dặn của Hermes web đã sát trần 20.000 ký tự.
+
+1. **Đọc câu hỏng trước khi sửa:** tab *Cần xem* trên trang Bot Zalo hay `python -B -m zalo_bot.cau_hong` trên `hao` (`tools/zalo_bot/cau_hong.py`); gom các câu cùng kiểu sai, không sửa từng câu một.
+2. **Câu sai thành câu chấm trước:** `python -B -m zalo_bot.bao_sai_nhap` thêm câu vào file câu thật của [bộ chấm](../specs/zalo-bot.md#phần-6-nhật-ký-đo-nhịp-tim); sửa xong thì chấm lại đúng câu đó.
+3. **Sai về số, danh sách, đếm, cộng, ngày hay chọn sổ thì sửa bằng code:** công cụ trả sẵn con số hay danh sách, bộ kiểm số, máy in danh sách. Không thêm câu vào lời dặn cho loại sai này. Lời dặn chỉ dùng cho văn phong và cách hỏi lại.
+4. **Một kiểu sai đã vá bằng lời dặn mà còn tái hiện** thì chuyển sang code, không vá lời dặn lần hai.
 
 ## Lint và lệnh check
 
